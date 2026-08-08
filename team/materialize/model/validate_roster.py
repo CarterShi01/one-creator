@@ -7,7 +7,7 @@
 不变式:
   1. schema      —— roster.yaml 过 roster.schema.json
   2. selector 键 —— 每条 binding/inline 的 selector 只引用 axes ∪ 已用标签键 ∪ name
-  3. 资源存在    —— give 的 skill ∈ skills/+capdesc · mcp ∈ resources.yaml(无悬空引用)
+  3. 资源存在    —— give 的 skill ∈ skills/+capdesc · mcp ∈ capability catalog(无悬空引用)
   4. card↔string 同源 —— 二者都从同一 role.description 派生(不可能两份真相)
   4b. 硬轴显式 —— axes 里每个硬轴(hand/project)必须在每个 role/resource 的 labels 显式出现,不许继承(ADR 0045 防漂移)
   4c. hand-fused kind —— 个性化 kind 名带 hand 前缀(cc-/codex-)→ 该资源 labels.hand 必须==前缀对应手,不许 '*'(ADR 0045 结构不变式)
@@ -55,7 +55,7 @@ def _known_skills():
 
 
 def _known_mcp():
-    return set(rres.tools_view())   # ADR 0036:派生自 resources.yaml(取代 tools.yaml)
+    return set(rres.tools_view())   # ADR 0036:派生自 capability catalog(取代 tools.yaml)
 
 
 def main():
@@ -385,7 +385,7 @@ def main():
     for r in reg.get("resources", []):
         nm = r.get("name")
         if nm in seen_r:
-            errs.append(f"[资源] resources.yaml 重名:{nm}")
+            errs.append(f"[资源] capability catalog 重名:{nm}")
         seen_r.add(nm)
     for b in roster.get("bindings", []) or []:
         give = b["give"]

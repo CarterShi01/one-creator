@@ -36,7 +36,7 @@ HOME = os.path.expanduser(os.environ.get("OC_CODEX_HOME") or os.environ.get("COD
 roster = yaml.safe_load(open(os.path.join(team, "core", "roster.yaml"), encoding="utf-8")) or {}
 defaults = roster.get("defaults", {}) or {}
 roles = roster.get("roles", []) or []
-# flat-artifact-kinds:command/hook 清单从 render/emit.py hand-global 解析(resources.yaml),策略从 capability-matrix。
+# flat-artifact-kinds:command/hook 清单从 render/emit.py hand-global 解析(capability catalog),策略从 capability-matrix。
 sys.path.insert(0, os.path.join(team, "materialize", "compile"))
 import emit as _emit
 _hook_strat = _emit.emit_strategy("codex", "hook")        # degrade(Codex 无 hook → AGENTS standing)
@@ -154,7 +154,7 @@ lines += [
 ]
 
 # 命令降级(capability-matrix emit.command=degrade;Codex 无 slash → 提该意图时读对应 spec 照做)。
-# 清单从 emit.commands_for_hand('codex')(resources.yaml kind:command,hand∈{'*',codex}),本体在 core/commands/;
+# 清单从 emit.commands_for_hand('codex')(capability catalog kind:command,hand∈{'*',codex}),本体在 core/commands/;
 # description 从注册表取(不再解析 frontmatter surfaces)。spec 随 AGENTS.md ship 到盒子本地(盒子无 repo → 离线可读)。
 cmd_dir = os.path.join(team, "core", "commands")
 cmd_out = os.path.join(HOME, "oc-commands")   # 盒子本地 spec 副本(盒子无 repo → 随 AGENTS.md ship,指针指本地)
@@ -202,7 +202,7 @@ if _runner:
           (f"(新写默认配置 {_runner['config_path']},enabled: false)" if _runner["wrote_config"] else "(配置已存在,未覆盖)"))
 
 print(f"# [codex adapter] materialize → {HOME}")
-print(f"# AGENTS.md 生成(部署池 {len(deployed)} 角色 · standing ambient 降级自 resources.yaml kind:hook)")
+print(f"# AGENTS.md 生成(部署池 {len(deployed)} 角色 · standing ambient 降级自 capability catalog kind:hook)")
 _squad_note = ("脑不可达/未判定→保守空" if squad_roles is None else
                ("未配置=B 全拦,无 .toml" if not _enabled else f"squad={_written}"))
 print(f"# agents/*.toml(subagents,只写本项目 squad,选 B):{len(_written)} 个 — {_squad_note}")
@@ -249,5 +249,5 @@ else:
     print(f"codex mcp add brain-mcp --url {_url}{_hdr_hint}")
 PY
 
-# resources.yaml 里 mcp targets 命中 codex 的外部 MCP → 复用派发器 generate 段(已输出真 `codex mcp add` 命令)。
+# capability catalog 里 mcp targets 命中 codex 的外部 MCP → 复用派发器 generate 段(已输出真 `codex mcp add` 命令)。
 exec env -u TEAM_DIR bash "$TEAM_DIR/materialize/compile/dispatch.sh" codex

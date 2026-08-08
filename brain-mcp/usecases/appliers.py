@@ -296,7 +296,7 @@ def _upsert_yaml_entry(text, list_key, name, entry, id_key="name"):
     """在 `<list_key>:` 列表里按 `- <id_key>: <name>` upsert 一条,**保留文件其余部分的注释**。
 
     为什么是纯文本手术而不是 yaml round-trip:`safe_load` + `safe_dump` 会把
-    resources.yaml / roster.yaml 里**上百行承载设计理由的注释全部吃掉**(labels 值域说明、
+    capability catalog / roster.yaml 里**上百行承载设计理由的注释全部吃掉**(labels 值域说明、
     tags 的 boundary_only 规则、各资源的取舍记录…)。那是不可接受的破坏。
     代价:被更新的**那一条**自身的行内注释会丢 —— diff 里看得见,由 review 兜。
 

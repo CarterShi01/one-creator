@@ -151,7 +151,7 @@ def emit_ruler(manifest, label=None):
     open(os.path.join(rdir, "AGENTS.md"), "w", encoding="utf-8").write("\n".join(body) + "\n")
 
     # ruler.toml — [mcp_servers.<name>]
-    lines = ["# OC-generated ruler config (mcp_servers from resources.yaml endpoints).", ""]
+    lines = ["# OC-generated ruler config (mcp_servers from capability catalog endpoints).", ""]
     for e in sorted(mcp, key=lambda x: x["name"]):
         ep, tr = e.get("endpoint") or "", e.get("transport")
         lines.append(f"[mcp_servers.{e['name']}]")
@@ -324,12 +324,12 @@ def selftest():
     if rc not in (0, 2):
         errs.append(f"project(codex ruler 后端) 应 0(在场)/2(降级),实 {rc}")
 
-    # ★失明结构不变式★:equip/ruler 线只能投 resources.yaml 里的资源;注册表绝不含 brain-mcp
+    # ★失明结构不变式★:equip/ruler 线只能投 capability catalog 里的资源;注册表绝不含 brain-mcp
     # 板/特权工具(team_*/plan_commit/recall_board/board)→ ruler 投不出板权限。worker 失明面归 cc-apply(self)。
     _priv = [r["name"] for r in rres.load_resources().get("resources", [])
              if any(k in r["name"].lower() for k in ("team_", "plan_commit", "recall_board", "brain-mcp"))]
     if _priv:
-        errs.append(f"失明不变式破:resources.yaml 含特权/板工具 {_priv}(equip/ruler 不该能投板权限)")
+        errs.append(f"失明不变式破:capability catalog 含特权/板工具 {_priv}(equip/ruler 不该能投板权限)")
 
     # ★conformance:ruler 在场则真投到临时 dest,断言到达★
     avail = ruler_available()

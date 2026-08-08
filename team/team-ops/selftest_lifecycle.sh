@@ -17,7 +17,7 @@ sec(){ echo; echo "== $1 =="; }
 KW_PLUGIN="security"; KW_MCP="filesystem"; KW_PROFILE="backend"; KW_SKILL="pdf"
 REPO="semgrep/semgrep"
 
-sec "站2 搜内部 — LLM 读全表的数据底座(roster+resources 可读)"
+sec "站2 搜内部 — LLM 读全表的数据底座(roster+catalog 可读)"
 n_roles=$(cd team/materialize/model && python3 -c "import roster_resolver as r;print(len(r.load_roster('../../core/roster.yaml')['roles']))" 2>/dev/null)
 n_res=$(cd team/materialize/model && python3 -c "import roster_resolver as r;print(len(r.load_resources().get('resources',[])))" 2>/dev/null)
 [ "${n_roles:-0}" -ge 20 ] && [ "${n_res:-0}" -ge 50 ] && ok "整表可读(roster=$n_roles 资源=$n_res,够喂 LLM)" || no "整表读取异常"

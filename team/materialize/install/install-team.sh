@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # install-team.sh — 把 team 的声明安装/同步到 hermes-home/profiles/<role>/(运行实例)。
-# ADR 0015:源 = roster + roles/<role>.md(=SOUL)+ skills/ + resources.yaml + bridge/hands.yaml;Hermes 分发样板由 gen-profiles.py
+# ADR 0015:源 = roster + roles/<role>.md(=SOUL)+ skills/ + capability/core/catalog.yaml + hands.yaml;Hermes 分发样板由 gen-profiles.py
 #   物化时生成到 .gen/profiles/<role>/(本脚本消费它)。单向 git→机器;运行态(memories/sessions/creds)永不动。
 #
 # 在容器内跑(hermes + pyyaml 都在容器里):
@@ -132,7 +132,7 @@ PY
     [ -f "$cc/.claude.json" ] || { [ -f "$HOME_DIR/claude-code/.claude.json" ] && cp "$HOME_DIR/claude-code/.claude.json" "$cc/.claude.json"; }
     echo "   ✓ CC 手已挂"
 
-    # 5b) CC config = 插件清单(team/core/resources.yaml)→ 用官方 `claude plugin` CLI 装(blessed path,
+    # 5b) CC config = 插件清单(capability/core/catalog.yaml)→ 用官方 `claude plugin` CLI 装(blessed path,
     #     避开手写 settings.json 的静默合并 bug #27247/#17832)。division 取自 roster.yaml。
     #     ⚠️ marketplace/plugin 名以各 repo 实际为准;per-profile 隔离 bug anthropics/claude-code#15071。
     if [ -f "$CAPABILITY_CATALOG" ]; then
@@ -253,7 +253,7 @@ fi
 
 echo; echo "✅ team 已安装到 hermes-home。源在 team/core/roster.yaml + roles/<role>.md;改了它重跑本脚本即同步。"
 echo "   全景:team/.gen/TEAM.md(materialize/compile/views/gen-team.sh 生成)· 路由:team/docs/routing.md · 手层:team/docs/HANDS.md"
-echo "   CC config:已据 team/core/resources.yaml 写各 profile claude-code/settings.json(enabledPlugins)。"
+echo "   CC config:已据 capability/core/catalog.yaml 写各 profile claude-code/settings.json(enabledPlugins)。"
 echo "   ⚠️ 真正装插件:CC 启动会按 settings 提示安装;headless 强装用 'CLAUDE_CONFIG_DIR=<profile>/claude-code claude plugin install <p>@<mkt>'。"
 echo "   ⚠️ marketingskills(skillkit)需另跑:cd <profile>/claude-code && npx skillkit install coreyhaines31/marketingskills。"
 echo "   跑一轮:webui 切 cto → /goal 拆你的项目 roadmap。"

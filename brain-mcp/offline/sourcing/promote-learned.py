@@ -5,7 +5,7 @@
 你看顺眼的才搬进资源中心(team 唯一真相源),搬进去之后跟普通声明 skill 一样被 install-team 发下去。
 
 做法:找到 profiles/<role>/skills 下名为 <skill> 的 SKILL.md → 复用 learn-skill.py 写进资源中心
-(team/core/skills/ + resources.yaml,带 labels 绑定)→ 删掉原候选副本。已在资源中心则报错。
+(team/core/skills/ + capability/core/catalog.yaml,带 labels 绑定)→ 删掉原候选副本。已在资源中心则报错。
 
 用法:
   promote-learned.py --role dev --skill <name>

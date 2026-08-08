@@ -373,7 +373,7 @@ async function applyIntent(intent: Intent, principal: Principal): Promise<unknow
       kind: intent.scope === "role" ? "role_candidate" : "scope_change",
       title: intent.title ?? `${intent.scope}:${intent.slug}`,
       reason: "cockpit 提交的 team 声明变更;按新架构先进入候选审批队列。",
-      effect: "批准后经 team_upsert 写入 team/core 真相源并运行 validate_roster。",
+      effect: "批准后经 team_upsert 写入 Team/Capability 声明源并运行 validate_roster。",
       name: intent.slug,
       target_scope: intent.scope,
       body: intent.content,
@@ -394,8 +394,10 @@ function evidenceFor(intent: Intent): { label: string; href: string }[] {
   if (intent.target === "project") return [{ label: `${slug} 项目声明`, href: `repo://one-creator/project/core/${slug}.yaml` }];
   if (intent.target === "goal") return [{ label: `${slug} 目标声明`, href: "repo://one-creator/goal/core/goals.yaml" }];
   if (intent.target === "area") return [{ label: `${slug} 领域声明`, href: "repo://one-creator/goal/core/areas.yaml" }];
-  const file = intent.scope === "role" ? "roster.yaml" : "resources.yaml";
-  return [{ label: `${slug} 团队声明`, href: `repo://one-creator/team/core/${file}` }];
+  const href = intent.scope === "role"
+    ? "repo://one-creator/team/core/roster.yaml"
+    : "repo://one-creator/capability/core/catalog.yaml";
+  return [{ label: `${slug} 团队声明`, href }];
 }
 
 async function applyCheckedIntent(intent: Intent, principal: Principal): Promise<unknown> {

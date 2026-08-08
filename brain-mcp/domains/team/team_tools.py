@@ -241,7 +241,7 @@ def project_resource_candidates(project=None, hand="cc"):
 
 
 def _load_tools():
-    # ADR 0036 底座对称:tools registry 派生自 resources.yaml(单一真相源),形状不变。
+    # ADR 0036 底座对称:tools registry 派生自 capability catalog(单一真相源),形状不变。
     try:
         return {"tools": _api().resolver.tools_view()}
     except Exception:  # noqa: BLE001 — 派生失败兜底空,never crash(同 _load_yaml 语义)

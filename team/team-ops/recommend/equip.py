@@ -86,7 +86,7 @@ def cmd_equip(task, project=None, role=None, scope_select=None, any_select=None)
     if any_select:
         print("# ⚠ --any 逃生舱:绕过 roster 作用域、从全注册表选。装前请写一行理由(防能力面无序膨胀)。")
     skdesc = rres.skill_descriptions()   # ADR 0036:统一资源注册表(取代 capability-descriptions.yaml）
-    tools = rres.tools_view()            # ADR 0036:派生自 resources.yaml(取代 tools.yaml）
+    tools = rres.tools_view()            # ADR 0036:派生自 capability catalog(取代 tools.yaml）
     cands = ([f"[skill] {s}: {skdesc.get(s, '')}" for s in resolved["skills"]]
              + [f"[tool] {t}: {tools.get(t, {}).get('does', '')}" for t in resolved["tools"]])
     if not cands:

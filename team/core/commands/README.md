@@ -2,7 +2,7 @@
 
 本目录(`team/core/commands/`)的 `*.md` 是 OC 手命令 prompt 本体的**单一真相源**
 (`/ask` `/do` `/next` `/result` `/learn` `/brain` + 显式域入口 `/team` `/work` `/project` `/ocgoal`)。
-命令自身作为 **`kind:command` 资源**登记进 `team/core/resources.yaml`(name+labels.hand+tier:0+argument_hint);
+命令自身作为 **`kind:command` 资源**登记进 `capability/core/catalog.yaml`(name+labels.hand+tier:0+argument_hint);
 投哪些手、native 装 slash 还是降级 = `render/hands.yaml` 的 **capability-matrix**(`projection.emit.command`)决定,
 不再靠 frontmatter `surfaces`(已退役,flat-artifact-kinds.md §5.1)。
 
@@ -57,7 +57,7 @@
 | Codex `degrade` | `$CODEX_HOME/oc-commands/<name>.md` + AGENTS.md 指针(无 slash) | 现行(降级) |
 | Hermes `skip` | 不物化(动词在 Hermes 原生) | 现行 |
 
-**加命令 = 放个 `core/commands/<name>.md`(本体)+ `resources.yaml` 登记一条 `kind:command`(hand+tier:0+argument_hint);不改 adapter。**
+**加命令 = 放个 `core/commands/<name>.md`(本体)+ `capability/core/catalog.yaml` 登记一条 `kind:command`(hand+tier:0+argument_hint);不改 adapter。**
 清单/策略由 `render/emit.py`(hand-global 解析)+ `hands.yaml` capability-matrix 统一给出(flat-artifact-kinds.md §5)。
 
 ## ⚠️ 绝不物化进 Hermes —— 这些动词在 Hermes 是【原生】

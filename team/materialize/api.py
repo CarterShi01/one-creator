@@ -71,7 +71,7 @@ def role_by_name(roster_data, name):
 
 
 def tools_view(registry=None):
-    """资源→端点视图({name: {transport, endpoint, targets, kind, ...}}),派生自 resources.yaml。"""
+    """资源→端点视图({name: {transport, endpoint, targets, kind, ...}}),派生自 capability catalog。"""
     return resolver.tools_view(registry)
 
 

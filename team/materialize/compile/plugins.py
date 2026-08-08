@@ -10,8 +10,8 @@
 apply 真跑 CLI(零计费)。
 
 CLI:
-  python3 materialize.py --emit-install-team <resources.json> <resources.yaml>  # 印 MARKETPLACE/INSTALL/SKILLKIT 行(install-team.sh 消费)
-  python3 materialize.py --apply <resources.json> <resources.yaml> <config_dir> # 真跑 claude plugin ... 到 config_dir
+  python3 materialize.py --emit-install-team <resources.json> <capability catalog>  # 印 MARKETPLACE/INSTALL/SKILLKIT 行(install-team.sh 消费)
+  python3 materialize.py --apply <resources.json> <capability catalog> <config_dir> # 真跑 claude plugin ... 到 config_dir
   python3 materialize.py --selftest
 """
 import json
@@ -31,7 +31,7 @@ RESOURCES = os.path.join(REPO, "capability", "core", "catalog.yaml")
 
 def load_marketplaces(resources_yaml=None):
     """cc-plugin 装源目录(OC 别名 → {type, repo, name?})。ADR 0047:marketplace 是 Claude Code 专属机制,
-    住 hands.yaml 的 claude-code 条目(不在通用 resources.yaml 顶层)。"""
+    住 hands.yaml 的 claude-code 条目(不在通用 capability catalog 顶层)。"""
     p = os.path.join(TEAM, "core", "hands.yaml")   # ADR 0055:hands.yaml 迁 core/(声明层)
     d = yaml.safe_load(open(p, encoding="utf-8")) or {}
     return ((d.get("hands") or {}).get("claude-code") or {}).get("marketplaces", {}) or {}

@@ -41,7 +41,7 @@ def fm_tools(agent_md):
 
 
 def expected_hooks_by_event():
-    """Derive expected installed hooks per CC event from the unified resources.yaml registry
+    """Derive expected installed hooks per CC event from the unified capability catalog
     (flat-artifact-kinds: hook is a first-class kind, resolved hand-global via emit.py).
     Anti-drift: don't hardcode counts — track whatever the registry declares enabled+global for
     claude-code; map platform-neutral intent→CC event like the CC adapter does."""

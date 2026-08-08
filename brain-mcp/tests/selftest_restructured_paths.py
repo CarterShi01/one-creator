@@ -25,6 +25,15 @@ TEXT_GLOBS = (
     "brain-mcp/kernel/**/*.py",
     "brain-mcp/offline/**/*.py",
     "brain-mcp/tests/selftest_*.py",
+    "team/core/**/*.md",
+    "team/core/**/*.yaml",
+    "team/materialize/**/*.md",
+    "team/materialize/**/*.py",
+    "team/materialize/**/*.sh",
+    "team/materialize/**/*.yaml",
+    "team/team-ops/**/*.md",
+    "team/team-ops/**/*.py",
+    "team/team-ops/**/*.sh",
     "cockpit/DEPLOY.md",
     "cockpit/contract/**/*.ts",
     "cockpit/gateway/**/*.md",
@@ -67,6 +76,7 @@ FORBIDDEN_TEXT = (
     "intent/serve",
     "serve/cockpit_routes.py",
     "serve/admission_routes.py",
+    "team/core/resources.yaml",
 )
 FORBIDDEN_CODE = re.compile(
     r"""(?:os\.path\.join|Path)\([^\n]*(["'])(gate|native|projection|serve|registry)\1"""
@@ -75,6 +85,10 @@ FORBIDDEN_CODE = re.compile(
 ALLOW = {
     Path("brain-mcp/_paths.py"),  # explicitly documents the pre-restructure hardcoded list
     Path("brain-mcp/tests/selftest_restructured_paths.py"),
+    Path("team/materialize/model/roster_resolver.py"),  # legacy fallback path for old checkouts
+    Path("team/materialize/install/install-team.sh"),  # legacy fallback path for old checkouts
+    Path("team/team-ops/mcp/server.py"),  # legacy fallback path for old checkouts
+    Path("team/team-ops/selftest_lifecycle.sh"),  # legacy fallback path for old checkouts
 }
 
 
@@ -102,7 +116,8 @@ def main():
         text = path.read_text(encoding="utf-8", errors="replace")
         for lineno, line in enumerate(text.splitlines(), 1):
             hit = next((token for token in FORBIDDEN_TEXT if token in line), None)
-            if hit or FORBIDDEN_CODE.search(line):
+            code_hit = rel.startswith("brain-mcp/") and FORBIDDEN_CODE.search(line)
+            if hit or code_hit:
                 failures.append(f"{rel}:{lineno}: {line.strip()}")
     for glob in PRODUCTION_ENV_GLOBS:
         for path in REPO.glob(glob):

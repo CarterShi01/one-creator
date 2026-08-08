@@ -119,8 +119,13 @@ last_reconciled: "2026-08-08"
   `write_authorities` 校验,默认要求 mutation writes 落在本 domain `truth.paths` 内;
   `team_upsert` 写 `capability/core/catalog.yaml` 时必须显式标为 `capability-catalog`,
   避免把全局能力目录继续误认为 Team truth。
-- 下一步是 P5-y:继续清理当前运行文档/命令注释中仍把 `team/core/resources.yaml`
-  当现行事实源的残留,统一改成 `capability/core/catalog.yaml` 或明确标为 legacy/historical。
+- P5-y 已落地:当前运行面、命令本体、team materializer、team-ops、Cockpit evidence、
+  workflow path 与 fixture 中仍把 `team/core/resources.yaml` 当现行事实源的残留已改为
+  `capability/core/catalog.yaml` / capability catalog;`selftest_restructured_paths.py`
+  扩展扫描 Team/Capability 旧路径,只允许明确 legacy fallback。
+- 下一步是 P5-z:审查 `team_upsert(scope=resource)` 的命名是否还会让人误以为能力目录属于
+  Team truth,评估是否需要拆出 `capability_upsert` facade 或在 command/cockpit 层重命名为
+  capability mutation。
 
 ### P1. Manifest 和校验门
 

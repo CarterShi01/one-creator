@@ -20,7 +20,7 @@ import type { TeamPortal } from "../../types";
  *     `panel` 侧加一条经隧道的转发,别在前端直连。
  *
  * 心智不变:**team = 资源管理器**。资源是一等公民,角色是消费者。
- * 门户只读;真相仍在 `team/core/roster.yaml` + `resources.yaml`,前端零绑定逻辑。
+ * 门户只读;真相仍在 `team/core/roster.yaml` + `capability/core/catalog.yaml`,前端零绑定逻辑。
  */
 
 export type Selection = { kind: "role" | "resource"; name: string } | null;

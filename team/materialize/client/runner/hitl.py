@@ -12,7 +12,7 @@
 
 现在:runner 只**描述**这条请求(问题、选项、续跑句柄),
 `work_signal(sig="blocked", question=…)` 一次调用,格式与状态机全在大脑侧
-(`brain-mcp/native/kanban/pending.py`)。**一份实现,两个面读同一份。**
+(`brain-mcp/domains/execution/pending.py`)。**一份实现,两个面读同一份。**
 
 ## 形状照抄 ACP
 

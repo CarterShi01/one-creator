@@ -1,7 +1,7 @@
 ---
 description: "团队统一前门(队伍的事):看团队 · 咨询(默认,含该开什么推荐)· 议事 · enable/disable 配本地队 —— 一条对话共享上下文"
 argument-hint: "[<问题> | discuss <议题> | enable <资源…> | disable <资源…>]"
-# surfaces 退役(flat-artifact-kinds):投哪些手 = resources.yaml 的 hand label + hands.yaml capability-matrix,不再写 frontmatter。绝不物化进 Hermes:动词在 Hermes 是原生(见 README)。
+# surfaces 退役(flat-artifact-kinds):投哪些手 = capability catalog 的 hand label + hands.yaml capability-matrix,不再写 frontmatter。绝不物化进 Hermes:动词在 Hermes 是原生(见 README)。
 # 注:/team 的【只读咨询】(`team://surface`/`team://roster`/`team://resources`,查询时 team_* tools)= **任何手可读**(ADR 0041:读团队真相不在执行路径,不违反失明)。
 # 【写/编排】(enable→写 squad / discuss→team_discuss)= cockpit-only(:8932);远程打工手能咨询、改不了,跑写会得到清晰"不在本面"。拆卡已迁 /work plan(看板/卡归 /work)。
 ---
@@ -21,7 +21,7 @@ argument-hint: "[<问题> | discuss <议题> | enable <资源…> | disable <资
 3. 只有 MCP resource/tool 都不可用时,才回退读 `<当前项目目录>/.oc/team.json`(SessionStart 从脑物化的本地缓存)。
 
 **路由面 = 角色描述本身**(ADR 0033;`team_surface` 不返回原生私有 prompt)。整段对话复用,别重复拉。
-> 🔒 **铁律(团队信息只源自脑)**:roster / 资源候选 / squad / 描述 —— **要么读 MCP Resource,要么调 brain-mcp 意图,要么读 `.oc/` 缓存(脑物化的)**。**绝不跨进 OC 项目读 `team/` 源文件**(roster.yaml / resources.yaml / equip.py / projector.py / .gen)。**默认你这只手在远端、没有 one-creator repo。** 能读的本地文件只有【你自己当前工作项目】的(README / 代码)+ 上面那个 `.oc/` 缓存。
+> 🔒 **铁律(团队信息只源自脑)**:roster / 资源候选 / squad / 描述 —— **要么读 MCP Resource,要么调 brain-mcp 意图,要么读 `.oc/` 缓存(脑物化的)**。**绝不跨进 OC 项目读 `team/` 源文件**(roster.yaml / capability catalog / equip.py / projector.py / .gen)。**默认你这只手在远端、没有 one-creator repo。** 能读的本地文件只有【你自己当前工作项目】的(README / 代码)+ 上面那个 `.oc/` 缓存。
 
 ## A. `/team`(无参)→ 看团队 + 已装能力
 渲染三块:
@@ -30,7 +30,7 @@ argument-hint: "[<问题> | discuss <议题> | enable <资源…> | disable <资
 
 **(2) 已装能力(skill / mcp / plugin)**:本项目 squad 里 enable 的 **skill** 和 **mcp**(及 plugin)各列一行 + 一句解释。
 - **只列已开的**——候选 skill/mcp 太多,**不在此铺**;要看全部候选 / 该开什么 → `/team <问题>` 咨询(B,经 `team_resources`)。
-- enabled 集 = 本项目 squad 的 `skills[]` / `mcp[]` / `plugins[]`(= 你判定 ✅ 角色用的同一份 squad 数据,经脑/缓存);**一句解释优先取自 `.oc/team.json` 的 `resources`(脑物化缓存)、缺则 `team_resources`(经脑)** —— 别读本地 `team/core/resources.yaml`;查不到就标资源名 + kind。
+- enabled 集 = 本项目 squad 的 `skills[]` / `mcp[]` / `plugins[]`(= 你判定 ✅ 角色用的同一份 squad 数据,经脑/缓存);**一句解释优先取自 `.oc/team.json` 的 `resources`(脑物化缓存)、缺则 `team_resources`(经脑)** —— 别读本地 `capability/core/catalog.yaml`;查不到就标资源名 + kind。
 - 该 kind 一个都没开 → 标 `(无;按需 /team enable <skill/mcp>)`。
 
 **(3) 收尾给选项**(让用户知道下一步可干啥,**含开和关**):

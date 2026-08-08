@@ -83,7 +83,7 @@ def main():
     # --- ADR 0007: tools / team_manifest / executor 映射 ---
     th = TEAM._load_tools()
     thn = th.get("tools") or {}
-    check("tools_view(派生自 resources.yaml,ADR 0036)读到 a-browser/lark", "a-browser" in thn and "lark" in thn,
+    check("tools_view(派生自 capability catalog,ADR 0036)读到 a-browser/lark", "a-browser" in thn and "lark" in thn,
           str(list(thn.keys())[:4]))
     mani = TEAM.team_manifest()
     check(f"team_manifest roles=={N}(== roster.yaml)", mani["super_team"]["roles"] == N,

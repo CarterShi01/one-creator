@@ -300,7 +300,7 @@ roles:
   - {mcp: team-ops}               # R1:team-ops 工具层(typed:discover/evaluate/vet/checkup/roster_read/apply,stdio),取代"经 terminal 重构 bash"
       # 注:team-ops 流水线节点脚本(pipeline/{discover,evaluate,vet,apply}/ + checkup)经上面的 team-ops-mcp
       #     包成 typed 工具供 team-builder 调(描述路由);第三方扫描器(skill-scanner/mcp-scanner/gitleaks/promptfoo)
-      #     仍登记 resources.yaml(checkup 治理 + 可发现),装本身=deploy 后人工复核,vet 工具未装时降级提示。
+      #     仍登记 capability catalog(checkup 治理 + 可发现),装本身=deploy 后人工复核,vet 工具未装时降级提示。
 - name: workflow-builder
   labels: {hand: hermes, project: "*", division: meta}
   model: brain-model                      # ★默认走 Anthropic(tool-calling 强);webui 下拉框选了别的则以下拉为准

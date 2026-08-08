@@ -1,7 +1,7 @@
 ---
 description: "问 OC / 后台 Hermes 通天窗:把自然语言问题交给 Hermes 回答;本地手册只是隐藏兜底"
 argument-hint: "[自然语言问题]"
-# surfaces 退役(flat-artifact-kinds):投哪些手 = resources.yaml hand label + capability-matrix。
+# surfaces 退役(flat-artifact-kinds):投哪些手 = capability catalog hand label + capability-matrix。
 ---
 
 # /brain — 问 OC

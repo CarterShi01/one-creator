@@ -35,7 +35,7 @@ def engine_for_hand(hand):
 
 
 def _mcp_entry(name, registry=None):
-    """资源名 → MCP 端点条目(transport/endpoint/identity),派生自 resources.yaml(tools_view)。"""
+    """资源名 → MCP 端点条目(transport/endpoint/identity),派生自 capability catalog(tools_view)。"""
     t = rres.tools_view(registry).get(name, {}) or {}
     return {"name": name, "transport": t.get("transport"),
             "endpoint": t.get("endpoint"), "identity": t.get("identity")}

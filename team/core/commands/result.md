@@ -1,7 +1,7 @@
 ---
 description: "用你自己的话讲清一张卡到底发生了什么:按你当初写下的关注点逐条给判定,其余是黑盒"
 argument-hint: "<card ref / workitem ref / 卡号>"
-# surfaces 退役(flat-artifact-kinds):投哪些手 = resources.yaml hand label + capability-matrix。不进 Hermes(Hermes 是脑,它不需要把自己讲给自己听)。
+# surfaces 退役(flat-artifact-kinds):投哪些手 = capability catalog hand label + capability-matrix。不进 Hermes(Hermes 是脑,它不需要把自己讲给自己听)。
 ---
 
 # /result — 这张卡到底发生了什么

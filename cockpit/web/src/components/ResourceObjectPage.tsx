@@ -324,7 +324,7 @@ function TeamResourceObject({
       summaryFallback="资源尚未声明用途"
       tags={[resource.kind, resource.source ?? "自建", ...(resource.division ? [resource.division] : [])]}
       gap={gap}
-      evidence={{ label: "资源声明", href: `repo://one-creator/team/core/resources.yaml#${resource.name}` }}
+      evidence={{ label: "资源声明", href: `repo://one-creator/capability/core/catalog.yaml#${resource.name}` }}
       onBack={onBack}
     >
       <ObjectSection title="基本信息">

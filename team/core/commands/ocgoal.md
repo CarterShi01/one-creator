@@ -1,7 +1,7 @@
 ---
 description: "OC 目标域入口:查看 area/goal/focus,审查 Project 与目标链,起草或更新 Goal/Area 声明"
 argument-hint: "[areas | goals | focus | goal <slug> | area <slug> | new <目标> | area new <领域> | review | check]"
-# surfaces 退役(flat-artifact-kinds):投哪些手 = resources.yaml hand label + capability-matrix。注意:这里的 ocgoal 不是 Codex thread goal。
+# surfaces 退役(flat-artifact-kinds):投哪些手 = capability catalog hand label + capability-matrix。注意:这里的 ocgoal 不是 Codex thread goal。
 ---
 
 > `/ocgoal` 管 OC 自己的 Area/Goal 声明与焦点,不是当前聊天线程的 goal。

@@ -1,7 +1,7 @@
 ---
 description: "把这次 session 值得复利的东西分流到项目记忆、项目资料、共享 resource 或 team 资源 draft"
 argument-hint: "(无需参数;可选:一句话提示这次想沉淀什么)"
-# surfaces 退役(flat-artifact-kinds):投哪些手 = resources.yaml hand label + capability-matrix。codex 无 slash → adapter 降级成 AGENTS.md 指令(读本 spec 照做)
+# surfaces 退役(flat-artifact-kinds):投哪些手 = capability catalog hand label + capability-matrix。codex 无 slash → adapter 降级成 AGENTS.md 指令(读本 spec 照做)
 ---
 
 # /learn — 统一沉淀入口:先分流,再落点
@@ -55,7 +55,7 @@ argument-hint: "(无需参数;可选:一句话提示这次想沉淀什么)"
 	   - skill → `learn-skill.py`。
 	   - 旧 Line-B candidate → `promote-learned.py`。
 	   - role/resource/binding → `team_upsert` + `validate_roster.py`。
-	   绝不直接 Edit/Write `resources.yaml`、`roster.yaml`、`team/core/skills/`。
+	   绝不直接 Edit/Write `capability/core/catalog.yaml`、`roster.yaml`、`team/core/skills/`。
 8. 回答我:写入/创建/晋级了哪条,影响谁,下一步在哪里审批或验证。
 
 ## 边界(别乱塞)

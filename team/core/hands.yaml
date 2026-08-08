@@ -30,10 +30,10 @@
 #
 # ── flat-artifact-kinds capability-matrix(projection.emit;吸收原 apply.sh command/hook 特判)──
 # 每手 projection.emit 逐 flat-kind(command/hook)声明投影策略:native(原生 emit)| degrade(降级)| skip(不投)。
-# 清单由 render/emit.py 按 hand-global 作用域从 resources.yaml 解析(kind:command/hook,hand ∈ {'*',该手});
+# 清单由 render/emit.py 按 hand-global 作用域从 capability catalog 解析(kind:command/hook,hand ∈ {'*',该手});
 # 各 adapter(cc/apply.sh · codex/apply.sh)按策略落盘,平台机制留各 adapter(加一路手 = 写它的 adapter)。
 #
-# 平台中立 hook intent 词汇(原 render/hooks.yaml 已退役,声明迁入 resources.yaml,词汇迁此):
+# 平台中立 hook intent 词汇(原 render/hooks.yaml 已退役,声明迁入 capability catalog,词汇迁此):
 #   session-start   会话开场注入一次(standing 纪律,整会话有效)
 #   periodic-nudge  会话中周期/节流注入(提醒类,不打断)
 #   post-turn       每轮结束后注入(回合级反馈)
@@ -65,7 +65,7 @@ hands:
       content:
         skills_dir: "skills/ (profile 内,install-team 按 resources.json 裁剪)"
         rules_file: "SOUL.md"
-        mcp: "config.yaml mcp_servers(resources.json.mcp → resources.yaml 端点)"
+        mcp: "config.yaml mcp_servers(resources.json.mcp → capability catalog 端点)"
       ambient: {supported: true, mechanism: "Hermes 原生(cron/background_review/dispatcher)"}
       emit:                              # flat-artifact-kinds capability-matrix
         command: skip                    #   动词在 Hermes 原生(跟 orchestrator 对话即拆派)→ OC 不投 command
@@ -105,7 +105,7 @@ hands:
     creds: {mode: shared, file: .credentials.json, from: "hermes-home/claude-code (Max OAuth, softlink)"}
     config:
       kind: plugins
-      source: team/resources.yaml   # ADR 0036 统一注册表(marketplaces + plugin 资源;原 bridge/plugins.yaml）
+      source: capability/core/catalog.yaml   # ADR 0036 统一注册表(marketplaces + plugin 资源;原 bridge/plugins.yaml）
       applied: "<config_dir>/settings.json (enabledPlugins + extraKnownMarketplaces)"
     # 平台投影描述符(platform-projection §4.5 + l2-platforms 两轴模型)。projector 读 content。
     projection:

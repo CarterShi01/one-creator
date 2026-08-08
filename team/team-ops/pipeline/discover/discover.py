@@ -68,7 +68,7 @@ def do_mcp(kw):
         srv = s.get("server") or {}
         repo = (srv.get("repository") or {}).get("url", "?")
         print(f"• {srv.get('name', '?')}\n    {srv.get('description', '')}\n    repo: {repo}")
-    print(f"—— MCP server 命中 {len(servers)}(发现≠安装:命中→vet→注册 resources.yaml kind:mcp)")
+    print(f"—— MCP server 命中 {len(servers)}(发现≠安装:命中→vet→注册 capability catalog kind:mcp)")
     return 0
 
 
@@ -93,7 +93,7 @@ def do_plugin(kw):
             print(f"• {p.get('name', '?')}  [{tag}]\n    {p.get('description', '')}\n    src: {src}")
     if not hit:
         _egress("plugin marketplace"); return 4
-    print("—— plugin(发现≠安装:命中→vet→resources.yaml kind:plugin + 创始人 /plugin install)")
+    print("—— plugin(发现≠安装:命中→vet→capability catalog kind:plugin + 创始人 /plugin install)")
     return 0
 
 

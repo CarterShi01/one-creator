@@ -54,7 +54,7 @@ def main():
         for i, line in enumerate(open(p, encoding="utf-8"), 1):
             for tok in DENY:
                 if tok in line and not any(m in line for m in MARKERS):
-                    errs.append(f"{rel}:{i}  仍引用已删件 {tok!r}(无迁移标记)→ 改成 resources.yaml/manifest.py/projector.py 或加 ADR 0036 说明")
+                    errs.append(f"{rel}:{i}  仍引用已删件 {tok!r}(无迁移标记)→ 改成 capability catalog/manifest.py/projector.py 或加 ADR 0036 说明")
     print("=== check_doc_drift(设计文档↔现实一致)===")
     print(f"扫 {len(ACTIVE_DOCS)} 个活跃真相文档 · deny={DENY}")
     if errs:

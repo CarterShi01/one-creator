@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """emit.py — flat-artifact-kinds:command / hook 的 hand-global 解析 + capability-matrix 策略层。
 
-打平后,command/hook 与 skill/mcp/cc-plugin 同注册进 resources.yaml,但**解析作用域不同**:
+打平后,command/hook 与 skill/mcp/cc-plugin 同注册进 capability catalog,但**解析作用域不同**:
 skill/mcp/cc-plugin 是 per-subagent 能力(走 roster_resolver.resolve_resources,per-role);
 command/hook 是**每手全局面 / plumbing**(装一次全手可见)→ 走 **hand-global** 解析(本模块),
 不进 RESOURCE_KINDS、不污染 per-role profile。理由见 docs/design/flat-artifact-kinds.md §4。

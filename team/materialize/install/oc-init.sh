@@ -134,7 +134,7 @@ else
 fi
 
 # 2) 脑侧 registry 记录 + board(同机 / 共享 hermes-home 直写;board=slug)
-if python3 "$REPO/brain-mcp/registry/projects_registry.py" ensure "$SLUG" "$PROJ_DIR"; then :; else
+if python3 "$REPO/brain-mcp/domains/project/projects_registry.py" ensure "$SLUG" "$PROJ_DIR"; then :; else
   echo "  ⚠ registry 写失败 —— 跨机/远程手需经 brain-mcp(见 docs/design/onboarding.md §5)" >&2
 fi
 
@@ -152,7 +152,7 @@ else
 fi
 
 # 3) webui workspace(壳 + workspaces.json 软链;非阻断,容器内 projects_sync 才完整)
-if python3 "$REPO/brain-mcp/registry/projects_sync.py" >/dev/null 2>&1; then
+if python3 "$REPO/brain-mcp/domains/project/projects_sync.py" >/dev/null 2>&1; then
   echo "  ✓ webui workspace 同步"
 else
   echo "  · webui workspace 同步跳过(容器内跑 projects_sync.py 才全)"
