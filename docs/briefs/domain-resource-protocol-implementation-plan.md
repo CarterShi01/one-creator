@@ -149,8 +149,12 @@ last_reconciled: "2026-08-08"
   不得混入,并确认 `disclosure.l3.tools` 中的非 mutation 工具也确实由该 domain 的 API binding
   暴露。WorkItem 因此可以明确表达 `workitem_get/list` 是非 mutation L3 工具,
   `workitem_cancel/ledger` 是已实现但不进 `/work` command bundle 的 mutation。
-- 下一步是 P6-i:让 disclosure/control plane 的运行期查询优先消费 catalog 中的
-  `tool/api_binding/command_exposure`,减少手写 persona/command bundle 对 mutation 工具集合的重复判断。
+- P6-i 已落地: `brain-mcp/kernel/disclosure_catalog.py` 新增 `mutation_tools(...)` 运行期 helper。
+  `persona.DECLARE` 与 `persona.WORKITEM_MUTATIONS` 改为从 capability catalog 读取 mutation 工具事实;
+  `HAND/BOT/COCKPIT` 等权限分层仍留在 persona,因为那是控制策略而不是资源事实。新增自测确认
+  persona 与 catalog 的 mutation tool 集合一致。
+- 下一步是 P6-j:审查 Cockpit/Panel 侧的 hard-coded approval/mutation tool 清单,
+  能由 generated contract 派生的改为派生,不能派生的加 drift gate。
 
 ### P1. Manifest 和校验门
 

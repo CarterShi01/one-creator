@@ -8,6 +8,7 @@ import sys
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, os.path.dirname(HERE))  # restructure: tests/ → brain-mcp 根(import _paths 解析)
 import _paths  # noqa: F401,E402  (restructure: 子目录入 sys.path)
+import disclosure_catalog  # noqa: E402
 results = []
 
 
@@ -79,6 +80,14 @@ def main():
     # 它是**报告**不是变更(不改范围/验收/执行图),且 broken 只会提高人的介入,故进手面。
     check("INTENTS = 31(既有 30 + workitem_ledger)",
           len(INT) == 31, str(sorted(INT)))
+    check("DECLARE 从 capability catalog 的 command-visible mutation tools 派生",
+          DECLARE == set(disclosure_catalog.mutation_tools(
+              domains={"team", "project", "goal"}, command_exposure="l3")),
+          str(sorted(DECLARE)))
+    check("WORKITEM mutation tools 从 capability catalog 派生",
+          set(P.WORKITEM_MUTATIONS) == set(disclosure_catalog.mutation_tools(
+              domains={"workitem"})),
+          str(sorted(P.WORKITEM_MUTATIONS)))
     # 2026-08-07(storage-convergence M1c):32 → 37,+5 = `MEMORY_SPACE`(中心 Memory 空间)。
     # ★ 判据不是"多给一点权限",是**这个存储形态成立的前提**:手侧只有可丢弃 cache,
     #   不给这一组,手就没有任何办法把产物送回中心(docs/design/memory-plane.md §6)。

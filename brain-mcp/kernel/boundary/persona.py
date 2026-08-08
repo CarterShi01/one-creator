@@ -19,6 +19,15 @@ can't write control structure.
 (my_work 行为),整板视图(view≠mine)非 orchestrator 即 denied,守住 ADR 0011 失明。
 """
 import os
+import sys
+
+_HERE = os.path.dirname(os.path.abspath(__file__))
+_KERNEL = os.path.dirname(_HERE)
+_BRAIN = os.path.dirname(_KERNEL)
+for _p in (_KERNEL, _BRAIN):
+    if _p not in sys.path:
+        sys.path.insert(0, _p)
+import disclosure_catalog as DISCLOSURE
 
 # ── L2 意图面(30 个,纵切 5 类)——这是 brain-mcp 对外的全部意图工具 ────────────────
 # ⚠️ 这个数字此前是 22,而同文件 docstring 写 23 —— 两处**本来就已经对不上**
@@ -48,10 +57,9 @@ WORK_INTENTS = frozenset({
 LEARN_INTENTS = frozenset({"learn_deposit"})
 RECALL_INTENTS = frozenset({"recall_memory", "recall_notebook", "recall_board"})
 
-WORKITEM_INTENTS = frozenset({
-    "workitem_create", "workitem_get", "workitem_list", "workitem_update",
-    "workitem_accept", "workitem_cancel", "workitem_abandon", "workitem_ledger",
-})
+WORKITEM_MUTATIONS = frozenset(DISCLOSURE.mutation_tools(domains={"workitem"}))
+WORKITEM_READ_TOOLS = frozenset({"workitem_get", "workitem_list"})
+WORKITEM_INTENTS = WORKITEM_MUTATIONS | WORKITEM_READ_TOOLS
 
 # 公网 Panel 的 WorkItem 面(ADR 0071 功能对等 · 2026-08-03 扩)。
 # 原本只有 `workitem_create` —— 于是公网**能建一件活,却看不到它、列不出它、验收不了它**。
@@ -250,7 +258,8 @@ SQUAD = frozenset({"squad_get", "squad_set"})
 # ★ 三个工具各有一个**不可写字段**(它们是控制器不是数据,只能创始人在私域手改):
 #     project_upsert → exposure(单向门,已出境收不回)
 #     goal_upsert    → budget / status(Goodhart:指标不能被被测者修改)
-DECLARE = frozenset({"project_upsert", "team_upsert", "goal_upsert", "area_upsert"})
+DECLARE = frozenset(DISCLOSURE.mutation_tools(domains={"project", "team", "goal"},
+                                              command_exposure="l3"))
 
 # Team resource drafts:所有会改 `team/core/*` 的学习/治理/装备变更先进入人审队列。
 # 它不是第二套写面;approve 后仍复用 learn-skill/promote-learned/team_upsert。

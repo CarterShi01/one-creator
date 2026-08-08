@@ -56,5 +56,13 @@ ok.append(check("L1 /ocgoal bundle carries command metadata",
 ok.append(check("runtime helper agrees with generated L1 bundle",
                 disclosure_catalog.command_bundle("project")["argument_hint"]
                 == project["argument_hint"]))
+ok.append(check("runtime helper exposes command-visible declare mutation tools",
+                set(disclosure_catalog.mutation_tools(
+                    domains={"team", "project", "goal"}, command_exposure="l3"))
+                == {"team_upsert", "project_upsert", "goal_upsert", "area_upsert"}))
+ok.append(check("runtime helper exposes all WorkItem mutation tools",
+                set(disclosure_catalog.mutation_tools(domains={"workitem"}))
+                == {"workitem_create", "workitem_update", "workitem_accept",
+                    "workitem_cancel", "workitem_abandon", "workitem_ledger"}))
 
 raise SystemExit(0 if all(ok) else 1)

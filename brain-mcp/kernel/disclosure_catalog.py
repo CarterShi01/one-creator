@@ -42,6 +42,20 @@ def implemented_resource_templates(catalog=None):
     return sorted(templates)
 
 
+def mutation_tools(*, domains=None, command_exposure=None, catalog=None):
+    catalog = catalog or load()
+    wanted_domains = set(domains or [])
+    out = []
+    for name, item in ((catalog.get("indexes") or {}).get("mutations_by_name") or {}).items():
+        domain = item.get("domain")
+        if wanted_domains and domain not in wanted_domains:
+            continue
+        if command_exposure and item.get("command_exposure") != command_exposure:
+            continue
+        out.append(item.get("tool") or name)
+    return sorted(set(out))
+
+
 def command_bundle(name, catalog=None):
     catalog = catalog or load()
     command = ((catalog.get("indexes") or {}).get("commands_by_name") or {}).get(name)
