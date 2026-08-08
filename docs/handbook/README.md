@@ -34,7 +34,7 @@ python brain-mcp/app/semantic/compiler/inventory.py --cockpit-root ../oc-cockpit
 | ID | 类型 | 摘要 | 实现 | 部署 |
 |---|---|---|---|---|
 | `concept.cockpit.snapshot` | concept | 多个私域 authority 经白名单与人分辨率投影后的实时 metadata read-model；null、空数组与零保留不同含义。 | verified | deployed |
-| `concept.context.carrier` | concept | 上下文按持久度分三档（卡内/单期/长期），每档分 archive 与 curated 两挡；context-registry.yaml 是条目的出生控制，也是 context_read 合法 scheme 的单一真相源。 | implemented | deployed |
+| `concept.context.carrier` | concept | 上下文按主体四层组织，tier 从 subject×medium 派生；domain.yaml 的 carriers[] 是条目的出生控制，context/domain.yaml 的 resources.read 是 context_read 合法 scheme 的单一真相源。 | implemented | deployed |
 | `concept.context.context-plane` | concept | 上下文的横切面：五域回答“工作怎么分配”，Context 回答“每一层的上下文用什么承载、按什么规矩流动”；它与五域正交，不是第六个域。 | implemented | not_deployed |
 | `concept.context.records` | concept | 住 git、经 repo:// 读的文档条目；tier 2 长期档记“系统的状态”(6 文种)，tier 1 单期档记“一次改变的状态”(3 文种)，两档共用一台生命周期机器。 | implemented | partial |
 | `concept.goal.area` | concept | 永不结束的长期领域；持有注意力配额、健康标准和一等对象语汇，不会进入 done。 | verified | deployed |

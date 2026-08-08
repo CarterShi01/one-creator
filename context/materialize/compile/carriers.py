@@ -2,28 +2,12 @@
 """carriers[] 编译器 —— 各 `domain.yaml` 的声明 → `context/.gen/carrier-catalog.yaml`(M5)。
 
     各 domain.yaml 的 carriers[]  ──编译──▶  context/.gen/carrier-catalog.yaml(派生物)
-                                                  │
-                                                  └──▶ context/core/context-registry.yaml
-                                                       (兼容视图 —— ★ 本轮**未接**,见下)
 
 ★ **派生物必须有 `--check`,且不进备份**(storage-plane.md §1 规则 1):进了备份 =
   备份里有两份同一事实,恢复时不知道信哪份。故 `context/.gen/` 入 .gitignore。
 
-## 本轮做到哪一步(诚实的边界)
-
-`context-registry.yaml` **尚未**降为编译产物。原因不是没写编译器,是**它编不出来**:
-注册表里有六个字段不在 carrier 的字段闭集里 ——
-
-    kind · form · dir · template · harvest · note
-
-它们既不在 §5 的 17 个契约字段里,也不在 §5.1 的 4 个登记字段里。要让 registry 成为
-编译产物,得先裁决这六个字段的归属(补进登记字段组?还是 registry 保留一段
-「非 carrier 的文种落点」?)。**在那之前把 registry 标成 generated 是撒谎** ——
-它会让人以为改 domain.yaml 就能改 registry,而实际上六个字段改不动。
-
-于是本轮只做**前半段**:出 `carrier-catalog.yaml` 这个派生物 + 它自己的漂移门。
-后半段(registry 降级 + `git diff --exit-code -- context/core/context-registry.yaml`)
-等那条裁决。
+M6 后旧 registry 文件已退役;`entries()` 兼容视图由 `context/api.py` 从 carriers[] 派生,
+读模板与 harvest_specials 住 `context/domain.yaml`。
 
 用法:
   python3 context/materialize/compile/carriers.py           # 重新生成

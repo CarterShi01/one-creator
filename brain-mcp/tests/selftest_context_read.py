@@ -43,17 +43,21 @@ def main():
     projects_root = tempfile.mkdtemp()
     runlog_root = tempfile.mkdtemp()
     repo_root = tempfile.mkdtemp()
-    old = {name: os.environ.get(name) for name in ("OC_MEMORY_ROOT", "OC_PROJECTS_ROOT")}
+    old = {name: os.environ.get(name) for name in ("OC_MEMORY_ROOT", "OC_PROJECTS_ROOT",
+                                                   "OC_CURATED_MEMORY_ROOT")}
     os.environ["OC_MEMORY_ROOT"] = memory_root
+    os.environ["OC_CURATED_MEMORY_ROOT"] = memory_root
     os.environ["OC_PROJECTS_ROOT"] = projects_root
     try:
         os.makedirs(os.path.join(projects_root, "public"))
         os.makedirs(os.path.join(projects_root, "private"))
         with open(os.path.join(projects_root, "public", "project.yaml"), "w", encoding="utf-8") as stream:
             stream.write("slug: public\nboard: public\nlocal_workdir: %s\n" % repo_root.replace("\\", "/"))
-        with open(os.path.join(projects_root, "public", "memory.md"), "w", encoding="utf-8") as stream:
+        os.makedirs(os.path.join(memory_root, "public"))
+        os.makedirs(os.path.join(memory_root, "private"))
+        with open(os.path.join(memory_root, "public", "memory.md"), "w", encoding="utf-8") as stream:
             stream.write("public memory body")
-        with open(os.path.join(projects_root, "private", "memory.md"), "w", encoding="utf-8") as stream:
+        with open(os.path.join(memory_root, "private", "memory.md"), "w", encoding="utf-8") as stream:
             stream.write("private memory body")
         os.makedirs(os.path.join(runlog_root, "public"))
         with open(os.path.join(runlog_root, "public", "run-1.md"), "w", encoding="utf-8") as stream:
@@ -151,7 +155,7 @@ def main():
         assert planned["items"][0]["error"] == "not_found"
         assert planned["items"][1]["content"] == "public memory body"
 
-        # 注册表本身取不到 = 部署故障,必须响亮报错,不能退化成"全都 not_found"
+        # 声明视图本身取不到 = 部署故障,必须响亮报错,不能退化成"全都 not_found"
         original = _repo.context_api
         _repo.context_api = _boom
         try:
@@ -160,12 +164,12 @@ def main():
             try:
                 broken.read(["memory://project/public"], audience="founder", byte_budget=500)
             except ContextReadError as error:
-                assert "carrier registry unavailable" in str(error), error
+                assert "carrier declarations unavailable" in str(error), error
             else:
-                raise AssertionError("registry 不可达时必须抛 ContextReadError,不得静默降级")
+                raise AssertionError("声明视图不可达时必须抛 ContextReadError,不得静默降级")
         finally:
             _repo.context_api = original
-        print("PASS context_read carrier registry drives the scheme whitelist")
+        print("PASS context_read carrier declarations drive the scheme whitelist")
     finally:
         for name, value in old.items():
             if value is None:

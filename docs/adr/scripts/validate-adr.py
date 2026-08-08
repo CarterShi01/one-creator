@@ -42,7 +42,7 @@ def _find(*names_env):
     return None
 
 def _candidates(env_value, filename):
-    """Schema/registry lookup order (ADR 0080 C2:源布局搬进 context/,安装布局一字不改)。
+    """Schema lookup order (ADR 0080 C2:源布局搬进 context/,安装布局一字不改)。
 
     1. 环境变量显式指定
     2. `../core/<file>`   —— **源布局**:脚本在 context/context-ops/,声明在 context/core/
@@ -76,36 +76,29 @@ def find_ops_schema():
 def find_work_schema():
     return _find(*_candidates(os.environ.get("OC_WORK_SCHEMA"), "work-doc.schema.json"))
 
-def find_registry():
-    """Context 注册表(ADR 0086 合并表)。返回 (path, is_legacy)。
+def load_context_declarations():
+    """work 文种 + harvest 闭集。
 
-    旧名 `genres.yaml` 留作**迁移期 fallback** —— 已装出去的项目还没重跑 install,
-    找到它时打 warning(不阻塞),否则下游会一直停在旧名而没人知道。
+    源仓从 `context.api` 的 derived view 派生;安装到外部项目后没有 one-creator 源树,
+    就退回到当前协议稳定闭集。这里不再读旧 registry 文件。
     """
-    path = _find(*_candidates(os.environ.get("OC_CONTEXT_REGISTRY"), "context-registry.yaml"))
-    if path:
-        return path, False
-    return _find(*_candidates(os.environ.get("OC_GENRES"), "genres.yaml")), True
-
-
-def load_registry(path, is_legacy, yaml):
-    """注册表 → {work_docs, harvest}。两种布局都要通(源 ../core/ 与安装 ../)。
-
-    ★ `plane == "work"` ≡ `tier == 1 and form == "doc"` —— 两面一协议可从 tier+form
-      无损复原(ADR 0086),所以 `plane` 字段可以死。
-    """
-    doc = yaml.safe_load(open(path, encoding="utf-8")) or {}
-    if is_legacy:      # 旧表:只有 plane,推不出 harvest 闭集 → 退回与 0085 ⑨ 一致的硬编码
-        return ({g["genre"] for g in doc.get("genres", [])
-                 if isinstance(g, dict) and g.get("plane") == "work"},
-                {"adr", "design", "learn", "todo", "research", "none"})
-    entries = [e for e in doc.get("entries", []) if isinstance(e, dict)]
-    work_docs = {e["id"] for e in entries
-                 if e.get("tier") == 1 and e.get("form") == "doc" and e.get("id")}
-    harvest = ({e["harvest"] for e in entries if e.get("harvest")} |
-               {s["token"] for s in doc.get("harvest_specials", [])
-                if isinstance(s, dict) and s.get("token")})
-    return work_docs, harvest
+    roots = []
+    here = os.path.dirname(__file__)
+    cursor = os.path.abspath(here)
+    for _ in range(5):
+        roots.append(cursor)
+        cursor = os.path.dirname(cursor)
+    for root in roots:
+        if not os.path.isfile(os.path.join(root, "context", "api.py")):
+            continue
+        if root not in sys.path:
+            sys.path.insert(0, root)
+        try:
+            from context import api as context_api  # type: ignore
+            return set(context_api.doc_ids(tier=1)), set(context_api.harvest_destinations()), "Context derived view"
+        except Exception:
+            continue
+    return {"spec", "plan", "report"}, {"adr", "design", "learn", "todo", "research", "none"}, "embedded context defaults"
 
 def parse_frontmatter(text, yaml):
     m = FM_RE.match(text)
@@ -439,7 +432,7 @@ def main():
 
     # ── 工作面(docs/work/,ADR 0061 ②④)—— present 时才校验 ─────────────
     # 两面一协议:同一台生命周期机器的第二个刀头(知识面 6 文种与 0057 规则零改动,0061 硬边界)。
-    # 规则:①frontmatter 合 work-doc schema ②doc 必须在 context-registry.yaml 注册且 tier1+form:doc(出生控制)
+    # 规则:①frontmatter 合 work-doc schema ②doc 必须在 Context derived view 注册且 tier1+form:doc(出生控制)
     # ③integrated 滞留即红(退役必经积分边:归档 research/ 或删,历史在 git)
     # ④done/integrated 必带 harvest 收割清单(schema 条件必填;无 jsonschema 时内置回退)
     # ⑤spec 的 prd_ref:空 → warn 引导(product/ 出生前不硬门,D4 只守形);非空 → 条目必须存在
@@ -450,8 +443,7 @@ def main():
         w_schema_path = find_work_schema()
         w_validator = None
         W_STATUSES = {"draft", "approved", "in-progress", "done", "integrated"}
-        # ★ADR 0086:harvest 去向闭集**从注册表派生**,不再硬编码(此前 schema / 本脚本 /
-        #   workitem_service 三处各持一份,漏改一处就静默漂移 —— 实际发生过)。
+        # ★ADR 0100/M6:harvest 去向闭集从 Context derived view 派生,不再读 registry 文件。
         W_REPORT_KINDS = {"qa", "review", "handoff", "acceptance"}
         if w_schema_path:
             import json as _json
@@ -461,24 +453,7 @@ def main():
                 w_validator = jsonschema.Draft202012Validator(w_schema)
             except ImportError:
                 pass
-        # 注册表:work 面 doc 合法值 + harvest 闭集的单源(schema 不硬编码枚举防双源漂移)
-        work_genres = None
-        W_HARVEST = {"adr", "design", "learn", "todo", "research", "none"}
-        g_path, g_legacy = find_registry()
-        if g_path:
-            try:
-                work_genres, W_HARVEST = load_registry(g_path, g_legacy, yaml)
-                if g_legacy:
-                    warnings.append(
-                        f"{g_path}: 用的是旧名 genres.yaml —— ADR 0086 已合并为 "
-                        f"context-registry.yaml。重跑 install-context.sh 即可迁移;"
-                        f"迁移期兼容,不阻塞")
-            except Exception as e:
-                errors.append(f"{g_path}: Context 注册表解析失败({e})")
-        else:
-            errors.append(f"{work_dir}: 存在工作面但找不到 Context 注册表"
-                          f"(源布局 context/core/context-registry.yaml / 安装布局 "
-                          f"<ADR>/context-registry.yaml / $OC_CONTEXT_REGISTRY)")
+        work_genres, W_HARVEST, context_source = load_context_declarations()
         W_HARVEST_RE = re.compile(r"^(%s): *\S" % "|".join(sorted(W_HARVEST)))
         for p in sorted(glob.glob(os.path.join(work_dir, "**", "*.md"), recursive=True)):
             base = os.path.basename(p).lower()
@@ -513,19 +488,19 @@ def main():
             for h in _as_list(wfm.get("harvest")):
                 if not W_HARVEST_RE.match(str(h)):
                     errors.append(f"{p}: harvest 条目 {h!r} 去向非法"
-                                  f"(应 '<去向>: <内容>',去向 ∈ {sorted(W_HARVEST)};ADR 0086 查册)")
+                                  f"(应 '<去向>: <内容>',去向 ∈ {sorted(W_HARVEST)};Context derived view 查册)")
             if wfm.get("doc") == "report" and wfm.get("report_kind") not in W_REPORT_KINDS:
                 errors.append(f"{p}: report 必带合法 report_kind"
                               f"(应 {sorted(W_REPORT_KINDS)},得到 {wfm.get('report_kind')!r};ADR 0085 ⑨)")
             # 出生控制:doc 必须在册(tier 1 + form doc)
-            if work_genres is not None and wfm.get("doc") and wfm["doc"] not in work_genres:
+            if wfm.get("doc") and wfm["doc"] not in work_genres:
                 legacy_tasks = (wfm.get("doc") == "tasks" and wfm.get("card")
                                 and not wfm.get("workitem_ref"))
                 if legacy_tasks:
                     warnings.append(f"{p}: legacy tasks.md 只读兼容一个发布周期;"
                                     f"不得据此重建 Hermes DAG 或继续回填")
                 else:
-                    errors.append(f"{p}: doc='{wfm['doc']}' 未在 context-registry.yaml 注册为"
+                    errors.append(f"{p}: doc='{wfm['doc']}' 未在 {context_source} 注册为"
                                   f"单期文种(tier 1 + form doc)"
                                   f"(在册:{sorted(work_genres)};新文种先注册,ADR 0061 出生控制)")
             # 退役死门:integrated 不许滞留 work/
@@ -562,7 +537,8 @@ def main():
     # 治"README 复述架构真相 → 双源漂移":子系统 README 不复述、改持指针。带机读标记
     # `<!-- design-ref: <stem> -->` 的 README,其指向的设计章节必须存在(指针不悬空)。
     # opt-in(只查带标记的 README,不强制每个 README 都有)+ scope-guard(排除 vendor/.gen 等)。
-    repo_root = os.path.dirname(os.path.dirname(os.path.normpath(adr_dir))) or "."
+    repo_root = os.path.dirname(docs_dir) if os.path.basename(docs_dir) == "docs" else docs_dir
+    repo_root = repo_root or "."
     if os.path.isdir(repo_root):
         SKIP = ("/vendor/", "/.gen/", "/node_modules/", "/reference/", "/.git/")
         DREF_RE = re.compile(r"<!--\s*design-ref:\s*([A-Za-z0-9._-]+)\s*-->")

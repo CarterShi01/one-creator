@@ -21,18 +21,21 @@ def check(name, cond, detail=""):
 
 def main():
     d = tempfile.mkdtemp()
-    pr = tempfile.mkdtemp()                       # 项目记忆已迁到 projects/(独立根),隔离它
+    cr = tempfile.mkdtemp()
+    pr = tempfile.mkdtemp()                       # project registry 根,与中心 memory 根隔离
     os.environ["OC_MEMORY_ROOT"] = d
+    os.environ["OC_CURATED_MEMORY_ROOT"] = cr
     os.environ["OC_PROJECTS_ROOT"] = pr
     os.environ.pop("HERMES_HOME", None)
 
-    # seed global (curated) + one project namespace(项目记忆在 projects/<slug>/memory.md)
-    with open(os.path.join(d, "MEMORY.md"), "w", encoding="utf-8") as f:
+    # seed global (curated) + one project namespace(项目记忆在 memory/<slug>/memory.md)
+    with open(os.path.join(cr, "MEMORY.md"), "w", encoding="utf-8") as f:
         f.write("# Memory\n- 用户偏好 TypeScript 严格模式\n")
-    with open(os.path.join(d, "USER.md"), "w", encoding="utf-8") as f:
+    with open(os.path.join(cr, "USER.md"), "w", encoding="utf-8") as f:
         f.write("# User\nsolo founder, architect-minded\n")
     os.makedirs(os.path.join(pr, "monge-ai"))
-    with open(os.path.join(pr, "monge-ai", "memory.md"), "w", encoding="utf-8") as f:
+    os.makedirs(os.path.join(d, "monge-ai"))
+    with open(os.path.join(d, "monge-ai", "memory.md"), "w", encoding="utf-8") as f:
         f.write("# monge-ai\n- 蒙文整形用 FVS\n")
 
     # --- read ---
@@ -52,15 +55,15 @@ def main():
 
     # --- write project (default) ---
     w = M.write("决定:dispatcher 用 60s 轮询", scope="project", slug="monge-ai")
-    check("write project ok", w.get("ok") and w["file"] == "projects/monge-ai/memory.md", str(w))
+    check("write project ok", w.get("ok") and w["file"] == "monge-ai/memory.md", str(w))
     r2 = M.read(scope="project", slug="monge-ai")
     check("write 后可读回", "60s 轮询" in r2["project"]["content"])
 
     # --- write global → global-notes.md, NOT the curated MEMORY.md ---
     wg = M.write("跨项目教训:别 headless claude -p", scope="global", title="cost")
     check("write global → global-notes.md",
-          wg.get("ok") and wg["file"] == "global-notes.md", str(wg))
-    with open(os.path.join(d, "MEMORY.md"), encoding="utf-8") as f:
+          wg.get("ok") and wg["file"] == "_global/global-notes.md", str(wg))
+    with open(os.path.join(cr, "MEMORY.md"), encoding="utf-8") as f:
         check("global write 不碰 curated MEMORY.md", "headless" not in f.read())
 
     # --- guards ---
@@ -95,6 +98,7 @@ def main():
           "monge-ai" in pslugs and lst["current"] == "monge-ai", str(pslugs))
 
     shutil.rmtree(d, ignore_errors=True)
+    shutil.rmtree(cr, ignore_errors=True)
     shutil.rmtree(pr, ignore_errors=True)
     ok, n = sum(results), len(results)
     print(f"\n== {ok}/{n} checks passed ==")

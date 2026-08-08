@@ -30,9 +30,7 @@ ADR-as-code:**决策与代码同 repo、同 PR 评审、CI 强制、状态机演
 context/
   core/                        ← **本目录**:声明 + schema
     README.md                  ← 本文:records 承载的机制与标准
-    context-registry.yaml      ← **Context 注册表**(ADR 0086:carriers+genres 合并;
-                                  templates 访问层 + entries 条目层,按持久度 tier 组织)
-    context-registry.schema.json ← 注册表 schema(出生控制:新字段/新取值先改它)
+    domain-manifest.schema.json ← domain.yaml schema(出生控制:新字段/新取值先改它)
     product-doc.schema.json    ← 产品记录 PRD(根/题)frontmatter Schema(idp-standards-layer §3.1)
     adr.schema.json            ← ADR(diff)frontmatter JSON Schema(标准的心脏;含 prd_ref 产品锚点)
     design-doc.schema.json     ← 设计文档(integral)frontmatter Schema(ADR-0026)
@@ -54,7 +52,7 @@ context/
     install-records.sh         ← 旧名转发壳(过渡期)
   materialize/ci/adr-validate.yml ← 落进项目 .github/workflows/ 的校验门
   context-ops/
-    validate_registry.py       ← 注册表形检 + 11 条不变量红绿例(取代 validate_carriers.py)
+    validate_registry.py       ← Context derived view 形检 + 不变量红绿例
     validate-adr.py            ← 校验全部记录类 frontmatter + 编号/状态链 + prd_ref 形检 + design_refs 指针存在 + 调研档 banner + 单期档六条
     gen-{adr,design,work}-index.py ← 生成三份索引(产品/调研人工精选,不生成)
     create-workitem-context.py ← 从已存在的 workitem:// ref 幂等物化共享 Context 目录

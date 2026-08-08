@@ -7,7 +7,7 @@ ADR 0020 把交互/发起闭合在手(CC),但 Hermes 的核心价值是「从跟
 
   ① DETERMINISTIC deposit(常开,手侧重建 background_review 的「主动持久化」那半):
      CC 在会话末把「会改变未来跨任务决策」的高价值结论经 brain-mcp 写进**项目记忆**
-     (hermes-home/memories/projects/<slug>/memory.md,git 备份/可移植),并排进每周「待回放」摘要。
+     (hermes-home/memory/<slug>/memory.md,git 备份/可移植),并排进每周「待回放」摘要。
      —— 复用 memory_tools.write(),不碰人工策展的 MEMORY.md/USER.md。
 
   ② skill 自进化(reflux v2,每周,见 ADR 0021 2026-06-14 修订 + docs/research/oc-1n-modeling/reflux-v2-design.md):
@@ -28,7 +28,9 @@ import os
 import sys
 import time
 
+import memory_center as MC
 import memory_tools as M  # sibling — reuse the portable write path (never touches curated MEMORY/USER)
+import principal_ctx
 
 
 def _emit_usage(**kw):
@@ -85,6 +87,9 @@ def deposit(content, slug=None, role=None, title=None, queue=True):
     if not content:
         return {"error": "empty content"}
     slug = slug or _default_slug()
+    principal = principal_ctx.current_or("") or ""
+    if not MC.can_see(slug, principal):
+        return {"error": "not_authorized"}
     role = (role or "general").strip() or "general"
     persisted = M.write(content, scope="project", slug=slug, title=title)
     queued = None

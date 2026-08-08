@@ -1,7 +1,7 @@
 """brain-mcp · squad_api — 每项目 squad 的中心化读写(ADR 0039)。
 
 squad = "本项目这只手开了哪些资源(profile/skill/mcp/plugin)"。真相**脑侧按 slug 存**于
-`hermes-home/projects/<slug>/squad.yaml`(与 memory.md/project.yaml 同处,随 hermes-home git 备份),
+`hermes-home/projects/<slug>/squad.yaml`(与 project.yaml 同处,随 hermes-home git 备份),
 手经 brain-mcp 按 slug 读、物化到平台原生可见位 —— 这样**手与脑不同机**、**项目非 git** 都成立,
 session 断/换机按 slug 拉回即恢复。
 

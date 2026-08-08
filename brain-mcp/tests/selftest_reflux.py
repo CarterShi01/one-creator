@@ -31,15 +31,23 @@ def main():
     usage_ledger = os.path.join(d, "usage.jsonl")
     os.environ["OC_USAGE_LEDGER"] = usage_ledger   # 漏斗埋点(ADR 0056)隔离到临时账本 + 可断言
     import reflux
+    import principal_ctx as PC
     importlib.reload(reflux)
 
+    check("deposit 无 principal → not_authorized",
+          reflux.deposit("无身份不得写", slug="one-creator").get("error") == "not_authorized")
+    token = PC.set_current("alice")
+
     # --- deposit with role: durable project write + queue tagged [slug][role] ---
-    r = reflux.deposit("CC 以 dev 身份验证 plan_commit 与升级版 hermes_cli 兼容",
-                       slug="one-creator", role="dev", title="兼容性")
+    try:
+        r = reflux.deposit("CC 以 dev 身份验证 plan_commit 与升级版 hermes_cli 兼容",
+                           slug="one-creator", role="dev", title="兼容性")
+    finally:
+        PC.reset(token)
     check("deposit 持久化成功(项目记忆,scope=project)", r.get("persisted", {}).get("ok") is True,
           str(r.get("persisted"))[:60])
-    mem_file = os.path.join(d, "projects", "one-creator", "memory.md")
-    check("deposit 写进 hermes-home/projects/<slug>/memory.md(可移植/共享)",
+    mem_file = os.path.join(d, "memory", "one-creator", "memory.md")
+    check("deposit 写进 hermes-home/memory/<slug>/memory.md(中心 Memory truth)",
           os.path.isfile(mem_file) and "plan_commit" in open(mem_file, encoding="utf-8").read())
     check("deposit 排进每周待回放队列", r.get("queued", {}).get("ok") is True)
     pending = reflux._pending_path()
@@ -52,19 +60,27 @@ def main():
     check("deposit 空内容→error", "error" in reflux.deposit(""))
 
     # --- deposit without role → 'general' (不绑某职责) ---
-    reflux.deposit("一条没指定 role 的学习", slug="one-creator")
+    token = PC.set_current("alice")
+    try:
+        reflux.deposit("一条没指定 role 的学习", slug="one-creator")
+    finally:
+        PC.reset(token)
     ptext = open(pending, encoding="utf-8").read()
     check("deposit 无 role → [general]", "[one-creator][general]" in ptext)
 
     # New learn destinations are deliberately outside reflux. Reflux stays the
     # project-memory + weekly-reflect path so existing hooks do not change shape.
     check("reflux deposit 仍只负责 project-memory + reflect 队列",
-          r.get("persisted", {}).get("file") == "projects/one-creator/memory.md"
+          r.get("persisted", {}).get("file") == "one-creator/memory.md"
           and r.get("queued", {}).get("ok") is True)
 
     # --- default slug ---
     os.environ["OC_REFLUX_SLUG"] = "demo-proj"
-    r2 = reflux.deposit("用默认 slug 的一条", role="qa")
+    token = PC.set_current("alice")
+    try:
+        r2 = reflux.deposit("用默认 slug 的一条", role="qa")
+    finally:
+        PC.reset(token)
     check("deposit 默认 slug 生效", r2.get("persisted", {}).get("slug") == "demo-proj",
           str(r2.get("persisted", {}).get("slug")))
     os.environ.pop("OC_REFLUX_SLUG", None)

@@ -12,9 +12,9 @@
 
 ## 名字为什么不是 `memory_read` / `memory_write`
 
-`memory_write` / `memory_ingest_adr` 已被**旧的项目记忆写面**占用(`memory_tools.py`,
-写 `hermes-home/projects/<slug>/memory.md`)。那一面按迁移表要在 M2 被本空间吸收,
-但 M1 不能先把它打断。故新面用 `memory_<noun>_<verb>`,零碰撞、且吸收后不必再改名。
+`memory_write` / `memory_ingest_adr` 是座舱兼容写面(`memory_tools.py`)。M6 #1 后
+它们的运行期落点也收到了中心 Memory 空间,但工具名仍保留给旧座舱调用。
+故新单元面继续用 `memory_<noun>_<verb>`,零碰撞。
 
 ## 三条边界(逐条对应 memory-plane.md)
 
@@ -31,6 +31,7 @@ except ModuleNotFoundError:            # selftest 环境无 mcp
     Context = object
 
 import memory_center as MC
+import mutation_contract as MUTATION
 import principal_ctx
 
 TOOLS = frozenset({
@@ -82,10 +83,11 @@ def register(mcp, *, io, persona=None, tools=None):
         """把一篇产物写回中心。**手侧 cache 不是真相,写回必须经这里。**
 
         ⚠️ 没有 `owner` 参数是刻意的:它由调用者身份决定。
-        `doc` 是文种(闭集见 `context/core/context-registry.yaml`),`tier` ∈ {1, 3}。
+        `doc` 是文种(闭集见 Context derived view),`tier` ∈ {1, 3}。
         """
         front = {"doc": str(doc or "note"), "tier": int(tier)}
-        return await _call(MC.write, ref, _who(), body=body, front=front)
+        return await MUTATION.execute_async(
+            "memory_doc_write", _call, MC.write, ref, _who(), body=body, front=front)
 
     @expose("memory_find")
     async def memory_find(query: str, project: str | None = None, limit: int = 20,
@@ -98,7 +100,8 @@ def register(mcp, *, io, persona=None, tools=None):
     async def memory_unit_open(project: str, unit: str,
                                ctx: Context | None = None) -> dict:
         """建一个单期 Context 单元的目录骨架(幂等)。`unit` = `<wi_id>-<slug>`。"""
-        return await _call(MC.create_unit, project, unit, _who())
+        return await MUTATION.execute_async(
+            "memory_unit_open", _call, MC.create_unit, project, unit, _who())
 
     @expose("memory_unit_list")
     async def memory_unit_list(project: str, ctx: Context | None = None) -> dict:

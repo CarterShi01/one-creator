@@ -3,10 +3,10 @@ domain: context
 title: Context
 summary: 文档载体、ref scheme、读模板与生命周期规则的横切协议域。
 truth:
-  kind: registry
+  kind: declaration-yaml
   owner: context
   paths:
-    - context/core/context-registry.yaml
+    - context/domain.yaml
     - context/core/*.schema.json
   public_read_boundary: context/api.py
 refs:
@@ -17,24 +17,63 @@ resources:
   api_bindings:
     - brain-mcp/app/context_resources_api.py
   read:
-    - uriTemplate: repo://{project}/{path}
+    - name: project-document
+      uriTemplate: repo://{project}/{path}
+      title: 项目文档(tier 1 与 tier 2 的全部 form:doc 条目)
+      mimeType: text/markdown
+      annotations: {audience: [user, assistant], priority: 0.8}
+      description: >-
+        项目 repo 内的记录:docs/{product,design,adr,research,work}/ 与顶层 docs/*.md。
+        手在本地已 checkout 的项目应直接读文件;本模板是给座舱/Bot/跨项目的手用的。
       visibility: scoped
       status: implemented
-    - uriTemplate: work://{project}/{path}
+    - name: work-unit
+      uriTemplate: work://{project}/{path}
+      title: 中心化 Context 单元(tier 1 单期正文)
+      mimeType: text/markdown
+      annotations: {audience: [user, assistant], priority: 0.85}
+      description: >-
+        中心 Memory 空间里的单期 Context:`work://<project>/<wi_id>-<slug>/<file>`。
+        真相在核心机 `<center>/memory/<project>/<unit>/`;手侧只有可丢弃 cache,不是真相。
       visibility: scoped
       status: implemented
-    - uriTemplate: memory://global/{name}
+    - name: global-memory
+      uriTemplate: memory://global/{name}
+      title: 全局记忆(有界精选)
+      mimeType: text/markdown
+      annotations: {audience: [assistant], priority: 0.9}
+      description: MEMORY.md / USER.md / global-notes.md。跨项目长期有效的高层事实与用户画像;仅 founder 座舱可读。
       visibility: founder
       status: implemented
-    - uriTemplate: memory://project/{project}
+    - name: project-memory
+      uriTemplate: memory://project/{project}
+      title: 项目记忆
+      mimeType: text/markdown
+      annotations: {audience: [assistant], priority: 0.7}
+      description: 该项目自己的记忆。`memory://{project}` 是等价简写(parser 里兜,不单列模板)。
       visibility: scoped
       status: implemented
-    - uriTemplate: runlog://{project}/{entry}
+    - name: runlog-entry
+      uriTemplate: runlog://{project}/{entry}
+      title: 运行日志条目
+      mimeType: text/markdown
+      annotations: {audience: [assistant], priority: 0.3}
+      description: 对话/运行细节。写侧 runlog-export 未建,读侧可用但目前无内容。
       visibility: scoped
       status: implemented
-    - uriTemplate: artifact://{workitem}/{artifact}
+    - name: workitem-artifact
+      uriTemplate: artifact://{workitem}/{artifact}
+      title: WorkItem 正式交付物
+      mimeType: application/vnd.one-creator.artifact+json
+      annotations: {audience: [user, assistant], priority: 0.8}
+      description: A2A Artifact。经 WorkItem Artifact Index 定位;WorkItem accepted 后不可变。
       visibility: scoped
       status: implemented
+harvest_specials:
+  - token: todo
+    note: docs/TODO.md 的一行。活的待办台账,不是一种上下文,所以没有 tier。
+  - token: none
+    note: 明确不留(须附一句理由)。它是“没有去向”的名字,不是一个去向。
 mutations: []
 ops:
   validate:

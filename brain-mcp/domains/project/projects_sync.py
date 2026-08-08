@@ -8,7 +8,7 @@
 然后把所有句柄写进【全局 workspaces.json】(写实文件,经 hermes-home bind 共享;旧全员软链方案已退役)。
 
 为什么要壳:webui chat 的项目上下文来自选中 workspace;远程项目本机没 repo,给个壳(指向中心记录)
-→ 远程项目也能在 chat 里被选中、scope 到它的 board + projects/<slug>/memory.md。壳是 handle,不是 repo。
+→ 远程项目也能在 chat 里被选中、scope 到它的 board + memory/<slug>/memory.md。壳是 handle,不是 repo。
 
 容器内跑(/workspace 等是容器路径)。路径可配:HERMES_HOME / HERMES_WEBUI_STATE_DIR / OC_WORKSPACE_ROOT。
   python3 brain-mcp/projects_sync.py [--seed-from-workspaces] [--dry-run]

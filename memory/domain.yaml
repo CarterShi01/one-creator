@@ -9,9 +9,8 @@
 #   · `resources.read: []`。`memory://` 的读模板今天登记在 `context/domain.yaml` ——
 #     那正是协议 §1.3 刺 #6(context 被误当第六个管理域)。在这里再写一份就是第二张模板表
 #     (违反 §9 不变量 5)。收口归 M6,不在本轮。
-#   · `mutations: []`。写口今天是双轨(`memory_tools.py` vs `memory_center.py`),
-#     登记会一次登记两套写口、把违反固化成声明。收口是 M6 #1(**优先级最高**:
-#     旧模型下只是「迁移没做完」,新模型下是协议 §2.1「同一主体两个 truth」的违反)。
+#   · 写口已在 M6 #1 收口:旧 `memory_tools.py` API 形状保留,但项目记忆与 global-notes
+#     的运行期落点改到 `memory_space.py` 管的中心 Memory 根。
 schema_version: 1
 domain: memory
 title: Memory
@@ -37,8 +36,74 @@ resources:
   providers: []
   api_bindings: []
   read: []
-mutations: []
-ops: {}
+mutations:
+  - name: memory_unit_open
+    kind: create-unit
+    writes:
+      - $OC_MEMORY_ROOT
+    approval: writer-has-workitem-scope
+    tool: memory_unit_open
+    api_binding: brain-mcp/domains/memory/memory_api.py
+    implemented_by: brain-mcp/domains/memory/memory_api.py
+    command_exposure: l3
+    validate_after:
+      - PYTHONPATH=brain-mcp python3 brain-mcp/tests/selftest_memory_center.py
+    status: implemented
+  - name: memory_doc_write
+    kind: upsert-document
+    writes:
+      - $OC_MEMORY_ROOT
+    approval: writer-has-workitem-scope
+    tool: memory_doc_write
+    api_binding: brain-mcp/domains/memory/memory_api.py
+    implemented_by: brain-mcp/domains/memory/memory_api.py
+    command_exposure: l3
+    validate_after:
+      - PYTHONPATH=brain-mcp python3 brain-mcp/tests/selftest_memory_center.py
+    status: implemented
+  - name: learn_deposit
+    kind: append-note
+    writes:
+      - $OC_MEMORY_ROOT
+    approval: writer-has-workitem-scope
+    tool: learn_deposit
+    api_binding: brain-mcp/app/learn_api.py
+    implemented_by: brain-mcp/app/learn_api.py
+    command_exposure: l3
+    validate_after:
+      - PYTHONPATH=brain-mcp python3 brain-mcp/tests/selftest_reflux.py
+      - PYTHONPATH=brain-mcp python3 brain-mcp/tests/selftest_memory.py
+    status: implemented
+  - name: memory_write
+    kind: append-note
+    writes:
+      - $OC_MEMORY_ROOT
+    approval: explicit-human-confirmation
+    tool: memory_write
+    api_binding: brain-mcp/app/cockpit_api.py
+    implemented_by: brain-mcp/app/cockpit_api.py
+    command_exposure: l3
+    validate_after:
+      - PYTHONPATH=brain-mcp python3 brain-mcp/tests/selftest_memory.py
+    status: implemented
+    note: 座舱兼容面;项目与 global-notes 均已写入中心 Memory 根,不再写旧 projects/<slug>/memory.md。
+  - name: memory_ingest_adr
+    kind: append-index
+    writes:
+      - $OC_MEMORY_ROOT
+    approval: explicit-human-confirmation
+    tool: memory_ingest_adr
+    api_binding: brain-mcp/app/cockpit_api.py
+    implemented_by: brain-mcp/app/cockpit_api.py
+    command_exposure: l3
+    validate_after:
+      - PYTHONPATH=brain-mcp python3 brain-mcp/tests/selftest_memory.py
+    status: implemented
+ops:
+  validate:
+    - PYTHONPATH=brain-mcp python3 brain-mcp/tests/selftest_memory.py
+    - PYTHONPATH=brain-mcp python3 brain-mcp/tests/selftest_memory_center.py
+    - PYTHONPATH=brain-mcp python3 brain-mcp/tests/selftest_reflux.py
 manager:
   status: planned
   note: >-
@@ -48,6 +113,13 @@ commands: []
 disclosure:
   l0:
     route: domain-summary
+  l3:
+    tools:
+      - learn_deposit
+      - memory_doc_write
+      - memory_ingest_adr
+      - memory_unit_open
+      - memory_write
 
 # ══ carriers[] —— C3 principal 与 C2 project 的 memory-center 那一格 ═══════════
 # ★ brief §2.1 警告的那条拆分在这里落地(§4.5):存量注册表的 `memory` 一条挂着两个

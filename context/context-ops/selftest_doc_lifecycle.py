@@ -24,7 +24,6 @@ def _run(docs_root, strict=False):
     env["OC_PRODUCT_SCHEMA"] = os.path.join(SCHEMA_DIR, "product-doc.schema.json")
     env["OC_OPS_SCHEMA"] = os.path.join(SCHEMA_DIR, "ops-doc.schema.json")
     env["OC_WORK_SCHEMA"] = os.path.join(SCHEMA_DIR, "work-doc.schema.json")
-    env["OC_CONTEXT_REGISTRY"] = os.path.join(SCHEMA_DIR, "context-registry.yaml")
     if strict:
         env["OC_DOC_LIFECYCLE_STRICT"] = "1"
     r = subprocess.run([sys.executable, VALIDATOR, os.path.join(docs_root, "adr")],
@@ -165,12 +164,12 @@ def main():
     chk("红:work status 非法值 → rc!=0", rc != 0 and "spec.md" in out)
     shutil.rmtree(d)
 
-    # 红:doc 文种不在 context-registry.yaml 注册(出生控制)
+    # 红:doc 文种不在 Context derived view 注册(出生控制)
     d = _scaffold()
     _write(os.path.join(d, "work", "042-x", "banana.md"),
            "---\ndoc: banana\ntitle: b\nstatus: draft\nowner: pm\ncard: \"042\"\n---\n# b\n")
     rc, out = _run(d)
-    chk("红:work 文种未注册 → rc!=0 + 出生控制提示", rc != 0 and "context-registry.yaml" in out)
+    chk("红:work 文种未注册 → rc!=0 + 出生控制提示", rc != 0 and "出生控制" in out)
     shutil.rmtree(d)
 
     # 红:integrated 滞留 docs/work/(退役死门)

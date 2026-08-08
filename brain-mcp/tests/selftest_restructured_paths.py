@@ -17,7 +17,6 @@ TEXT_GLOBS = (
     "infra/core/*.yaml",
     "infra/README.md",
     "infra/infra-ops/*.py",
-    "docs/adr/context-registry.yaml",
     "docs/handbook/**/*.md",
     "brain-mcp/server.py",
     "brain-mcp/app/**/*.py",

@@ -12,7 +12,6 @@
                        remote · git_remote · remote_host · note(私域备注,永不出境)。
                        同一项目在 Hermes 容器里是 /workspace/x、在 Windows 上是 D 盘某目录
                        —— 故它们是物化产物,不是项目属性。
-     · memory.md     — 项目维度记忆(由 memory_tools 读写)。
      · squad.yaml    — 本项目开了哪些角色/能力(ADR 0039)。
 
 **方向单向**:声明 → 这里。声明字段永不写回 project.yaml(见 `write()` 的 `_DECL_ONLY` 剥离)
@@ -34,7 +33,7 @@
 两个维度别混(原生只有这俩 + 它):
   · profile 维度:MEMORY.md/USER.md(原生,学习型,profile 的 HERMES_HOME)
   · 项目静态上下文:AGENTS.md/.hermes.md/CLAUDE.md(原生 build_context_files_prompt 从 cwd 读,留在 repo)
-  · 项目维度记忆:projects/<slug>/memory.md(本模块,中心化,脑经 brain-mcp 读)— 原生缺,这里补
+  · 项目维度记忆:hermes-home/memory/<slug>/memory.md(memory 域中心空间)— 原生缺,brain-mcp 补
 """
 import os
 import sys
@@ -114,12 +113,13 @@ def yaml_path(slug):
 
 
 def memory_path(slug):
+    """旧项目记忆路径。仅供迁移/兼容探测;运行期 memory_tools 不再注册它。"""
     return os.path.join(project_dir(slug), "memory.md")
 
 
 def squad_path(slug):
     """本项目手上开了哪些资源 = projects/<slug>/squad.yaml(ADR 0039,运行态,按 slug,
-    脑侧权威;手经 brain-mcp 读、物化到平台可见位)。与 memory.md/project.yaml 同处。"""
+    脑侧权威;手经 brain-mcp 读、物化到平台可见位)。与 project.yaml 同处。"""
     return os.path.join(project_dir(slug), "squad.yaml")
 
 

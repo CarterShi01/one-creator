@@ -4,7 +4,7 @@ kind: concept
 title: Records 文档
 summary: 住 git、经 repo:// 读的文档条目；tier 2 长期档记“系统的状态”(6 文种)，tier 1 单期档记“一次改变的状态”(3 文种)，两档共用一台生命周期机器。
 domain: context
-meaning: 判据是“任务结束后这份文档还成立、还被引用吗”——成立落 tier 2 长期档(产品/设计/决策/调研/运维/参考)，随任务完结落 tier 1 单期档(spec/plan/report)；单期档的单元键是 workitem_ref，卡带指针、文档承载荷。两档由 tier+form 判定，注册表里不再有 plane 字段——doc_ids(tier=1) 与 doc_ids(tier=2) 精确复原旧的两面划分。
+meaning: 判据是“任务结束后这份文档还成立、还被引用吗”——成立落长期档(产品/设计/决策/调研/运维/参考)，随任务完结落单期档(spec/plan/report)；单期档的单元键是 workitem_ref，卡带指针、文档承载荷。两档由派生 entry 的 tier+form 判定，doc_ids(tier=1) 与 doc_ids(tier=2) 精确复原旧的两面划分。
 not:
   - 不是文档工具；它治的是“角色间经结构化文档交接而非对话”，防的是逐跳传话失真。
   - 不是平行的分类体系；文档是上下文在 Hermes 卡内承载能力之外的溢出。
@@ -17,7 +17,8 @@ deployment_status: partial
 audiences: [founder]
 exposure: private
 source_refs:
-  - context/core/context-registry.yaml
+  - context/api.py
+  - workitem/domain.yaml
   - docs/design/idp-standards-layer.md
 deployment_evidence:
   - context/context-ops/validate-adr.py

@@ -18,6 +18,7 @@ housekeeping/memory_tools 里**始终导出**,bridge/housekeeping/plan_tools 直
 import housekeeping as HK
 import kanban_tools as K
 import memory_tools as M
+import mutation_contract as MUTATION
 import persona as PERSONA
 import principal_ctx as PC
 import project as P
@@ -289,12 +290,16 @@ def register(mcp, *, io, persona=None, tools=None):
         NEVER 写策展的 MEMORY.md/USER.md(上浮那步留人工)。手回流走 learn_deposit(经每周 reflect 把关)。"""
         if not PERSONA.is_orchestrator():
             return PERSONA.denied("memory_write")
-        if scope == "global":
-            return await io(M.write, content, scope="global", title=title)
-        sc = await P.resolve(ctx, project=project, board=board)
-        if "error" in sc:
-            return sc
-        return await io(M.write, content, scope="project", slug=sc["board"], title=title)
+
+        async def _write():
+            if scope == "global":
+                return await io(M.write, content, scope="global", title=title)
+            sc = await P.resolve(ctx, project=project, board=board)
+            if "error" in sc:
+                return sc
+            return await io(M.write, content, scope="project", slug=sc["board"], title=title)
+
+        return await MUTATION.execute_async("memory_write", _write)
 
     @expose("memory_ingest_adr")
     async def memory_ingest_adr(markdown: str, project: str | None = None,
@@ -303,7 +308,11 @@ def register(mcp, *, io, persona=None, tools=None):
         repo 也能召回该决策 — ADR 0005 多源吸收)。读一个 docs/adr/*.md 内容传进来,每 ADR 调一次。"""
         if not PERSONA.is_orchestrator():
             return PERSONA.denied("memory_ingest_adr")
-        sc = await P.resolve(ctx, project=project, board=board)
-        if "error" in sc:
-            return sc
-        return await io(M.ingest_adr, markdown, slug=sc["board"])
+
+        async def _ingest():
+            sc = await P.resolve(ctx, project=project, board=board)
+            if "error" in sc:
+                return sc
+            return await io(M.ingest_adr, markdown, slug=sc["board"])
+
+        return await MUTATION.execute_async("memory_ingest_adr", _ingest)

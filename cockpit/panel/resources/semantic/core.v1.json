@@ -48,7 +48,7 @@
         "承载",
         "持久档",
         "tier",
-        "Context 注册表"
+        "Context derived view"
       ],
       "audiences": [
         "founder"
@@ -63,14 +63,14 @@
       "id": "concept.context.carrier",
       "implementation_status": "implemented",
       "kind": "concept",
-      "last_reconciled": "2026-08-02",
-      "meaning": "卡内归 Hermes、零文档；单期(tier 1)与一个 WorkItem 同生共死、关单即退役；长期(tier 2/3)出了这单还成立。两个动词就是两次跃迁——溢出即写下来(进 tier 1)、关单即汇总留长期(上浮到 tier 2/3，实现是 harvest)。注册表分两段：templates 是访问层(MCP Resource Template)，entries 是条目层；新增条目是加一条数据加一个 handler，不是在读门里加一个分支。",
+      "last_reconciled": "2026-08-08",
+      "meaning": "主体是 hand-session / workitem / project / principal；根常驻、枝按需，tier 只从 subject×medium 派生。读模板在 context/domain.yaml 的 resources.read，条目兼容视图由各 domain.yaml 的 carriers[] 派生；新增条目是加声明加 handler，不是在读门里加一个分支。",
       "not": [
         "不是存储实现；条目只声明“住哪、怎么读、活多久”，正文真相仍在各自老家。",
         "不是平行的文档分类体系；文档是上下文在 Hermes 承载能力之外的溢出（补集）。",
         "planned 不是缺陷；它是一等状态，让“已声明未实现”进机检而不是躺在待办里。",
         "读不到不等于不存在；未注册、未实现与无权限三者返回同一外观。",
-        "tier 0（瞬时/消息）刻意不入表；它是向上投影，真相在别处。"
+        "C0 hand-session 不是 OC 存正文的一层；它是 harness 装配点，真相在别处。"
       ],
       "relations": {
         "contains": [
@@ -85,10 +85,12 @@
       },
       "schema_version": 1,
       "source_refs": [
-        "context/core/context-registry.yaml",
+        "context/domain.yaml",
+        "workitem/domain.yaml",
+        "memory/domain.yaml",
         "context/api.py"
       ],
-      "summary": "上下文按持久度分三档（卡内/单期/长期），每档分 archive 与 curated 两挡；context-registry.yaml 是条目的出生控制，也是 context_read 合法 scheme 的单一真相源。",
+      "summary": "上下文按主体四层组织，tier 从 subject×medium 派生；domain.yaml 的 carriers[] 是条目的出生控制，context/domain.yaml 的 resources.read 是 context_read 合法 scheme 的单一真相源。",
       "tags": [
         "registry",
         "birth-control",
@@ -164,7 +166,7 @@
       "implementation_status": "implemented",
       "kind": "concept",
       "last_reconciled": "2026-08-02",
-      "meaning": "判据是“任务结束后这份文档还成立、还被引用吗”——成立落 tier 2 长期档(产品/设计/决策/调研/运维/参考)，随任务完结落 tier 1 单期档(spec/plan/report)；单期档的单元键是 workitem_ref，卡带指针、文档承载荷。两档由 tier+form 判定，注册表里不再有 plane 字段——doc_ids(tier=1) 与 doc_ids(tier=2) 精确复原旧的两面划分。",
+      "meaning": "判据是“任务结束后这份文档还成立、还被引用吗”——成立落长期档(产品/设计/决策/调研/运维/参考)，随任务完结落单期档(spec/plan/report)；单期档的单元键是 workitem_ref，卡带指针、文档承载荷。两档由派生 entry 的 tier+form 判定，doc_ids(tier=1) 与 doc_ids(tier=2) 精确复原旧的两面划分。",
       "not": [
         "不是文档工具；它治的是“角色间经结构化文档交接而非对话”，防的是逐跳传话失真。",
         "不是平行的分类体系；文档是上下文在 Hermes 卡内承载能力之外的溢出。",
@@ -181,7 +183,8 @@
       },
       "schema_version": 1,
       "source_refs": [
-        "context/core/context-registry.yaml",
+        "context/api.py",
+        "workitem/domain.yaml",
         "docs/design/idp-standards-layer.md"
       ],
       "summary": "住 git、经 repo:// 读的文档条目；tier 2 长期档记“系统的状态”(6 文种)，tier 1 单期档记“一次改变的状态”(3 文种)，两档共用一台生命周期机器。",
@@ -1308,9 +1311,9 @@
       "title": "动态正文上下文读取"
     }
   ],
-  "content_sha256": "82f2f3891a0d66ecacd112d81cb140451747beb6cde84f5f6825e6d98c2634bd",
+  "content_sha256": "cb108de82576f2f2db646b9b1446f3d568e3933285c944de5d9e89cc49b96b51",
   "package": "one-creator-core",
   "schema_version": 1,
   "source_repo": "one-creator",
-  "source_revision": "sha256:82f2f3891a0d66ecacd112d81cb140451747beb6cde84f5f6825e6d98c2634bd"
+  "source_revision": "sha256:cb108de82576f2f2db646b9b1446f3d568e3933285c944de5d9e89cc49b96b51"
 }

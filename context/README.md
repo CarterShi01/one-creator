@@ -4,18 +4,17 @@
 
 > 🧭 **架构/现状见 [`docs/design/context-plane.md`](../docs/design/context-plane.md)**(`canon: context`)。
 > 本文只讲「目录里有啥、怎么跑」,**不复述架构真相**(ADR 0030)。
-> 决策增量:[ADR 0086](../docs/adr/0086-context-registry-merge-persistence-tiers.md)(注册表合一 · 持久度三档)·
+> 决策增量:[ADR 0100](../docs/adr/0100-context-layers-subject-axis-root-branch-compact-promote.md)(主体轴 · carrier 派生视图)·
+> [ADR 0086](../docs/adr/0086-context-registry-merge-persistence-tiers.md)(注册表合一 · 持久度三档)·
 > [ADR 0085](../docs/adr/0085-context-three-layer-attribution-a2a-mcp-lifecycle.md)(三层归位)·
 > [ADR 0080](../docs/adr/0080-context-plane-first-class-carriers-registry.md)(立为一级模块)。
 
 ## 先记住三句
 
-1. **Context 的本体是「一个 WorkItem 从开到关的生命周期 + 每一步什么必须写下来」。**
-   传归 A2A、读归 MCP、卡内归 Hermes;**OC 自己只有两个动作:溢出即写下来、关单即汇总留长期。**
-2. **组织轴是「持久度」一根**(ADR 0086):卡内(Hermes 自足,零文档,不入表)→ **单期** `tier 1`
-   (与一个 WorkItem 同生共死)→ **长期** `tier 2`(系统存续)/ `tier 3`(跨任务累积)。
-   每档分 `archive`(全收 · 不可变)与 `curated`(精选 · integral)两挡。
-   **两个动词就是两次跃迁。** 三档全表见 [context-plane §2.4](../docs/design/context-plane.md)。
+1. **Context 的本体是「喂给某个用户逻辑计算主体的输入」:无界增长、不断积累、可定期清理或精简。**
+   主体是 `hand-session` / `workitem` / `project` / `principal`;`tier` 从 `(subject, medium)` 派生。
+2. **声明住各 domain 的 `domain.yaml`。** `context/` 只保留 schema、ref 语法、读模板、
+   生命周期规则与派生校验;旧 registry 文件已退役。
 3. **本目录一份实例文档都不装。** 只装声明(该长什么样)。实例住各项目 `docs/**` 与
    `hermes-home/memories/`;运行态住 `brain-mcp/`。三层分离见 ADR 0069。
 
@@ -23,7 +22,8 @@
 
 | 路径 | 干什么 |
 |---|---|
-| `core/context-registry.yaml` · `core/context-registry.schema.json` | **Context 注册表**(ADR 0086 合并表):`templates:` 访问层(5 条 MCP Resource Template)+ `harvest_specials:` + `entries:` 条目层(13 条,按 tier×kind 排) |
+| `domain.yaml` | Context 自己拥有的读模板(`resources.read`)与 `harvest_specials`;条目兼容视图由各域 `carriers[]` 派生 |
+| `core/domain-manifest.schema.json` | 各 domain manifest 的 schema,含 `carriers[]` 与 Context 读模板扩展字段 |
 | `core/*.schema.json` | 各文种 frontmatter schema;单期档以 `workitem_ref` 为键 |
 | `materialize/` | 分发与生成:`templates/{durable,single}/` · `install/install-context.sh` · `ci/adr-validate.yml` |
 | `context-ops/` | 验收/物化:`validate_registry.py` · `validate-adr.py` · `gen-{adr,design,work}-index.py` · `create-workitem-context.py` · selftests |
@@ -39,7 +39,7 @@
 ```bash
 export PYTHONUTF8=1 PYTHONIOENCODING=utf-8      # Windows 开发机:脚本假定 UTF-8
 
-python3 context/context-ops/validate_registry.py             # 校验真实注册表
+python3 context/context-ops/validate_registry.py             # 校验 Context derived view
 python3 context/context-ops/validate_registry.py --selftest   # 11 条不变量的红绿例 + 派生断言
 python3 context/context-ops/validate-adr.py docs/adr          # 记录类 frontmatter + 生命周期
 python3 context/context-ops/selftest_doc_lifecycle.py
@@ -54,13 +54,12 @@ context/materialize/install/install-context.sh . one-creator docs/adr
 git checkout -- .github/workflows/adr-validate.yml    # 本仓那份是「本仓实例」(STRICT=1),不随模板
 ```
 
-## 加一个条目 / 一条模板
+## 加一个 carrier / 一条模板
 
-1. 往 `core/context-registry.yaml` 加一条(新字段/新取值 → **先改 schema**,出生控制);
-2. `entries[]` 必填 `id/tier/kind/form/reads_via/harvest/status`;
-   `form: doc` 还要 `dir`+`schema`,`form: store` 则这三键**不得出现**(判别式,不是留空);
-3. `reads_via` 指向 `templates[].name`;新 scheme 就先加一条 template(scheme 从 `uriTemplate` 派生);
-4. 实现读法后再把 `status` 从 `planned` 翻成 `implemented`;
-5. 运行侧从 `api.read_schemes()` 取白名单 —— **不要**在 `context_reader.py` 里加 `elif`;
+1. 在拥有真相的 domain 的 `domain.yaml` 加 `carriers[]` 条目;新字段/新取值先改 `core/domain-manifest.schema.json`。
+2. `reads_via` 指向 `context/domain.yaml` 的 `resources.read[].name`;新 scheme 先加一条 read template。
+3. 若要暴露成旧 entry 兼容视图,同步 `context/context-ops/derive_tier.py` 的 legacy 映射与 `context/api.py` 的派生规则。
+4. 实现读法后再把 carrier `status` 从 `planned` 翻成 `implemented`。
+5. 运行侧从 `api.read_schemes()` 取白名单;ref 解析集中在 `context/api.py`。
 6. 新加的 `schema`/`template` 文件**必须同时进 `install-context.sh` 的 cp 清单**(validator 查这条;
    教训:0057 曾只加 CI 引用没加 cp,新装项目 CI 必红)。

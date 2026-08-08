@@ -1,10 +1,10 @@
 """Scoped body reader for Context carriers (Memory, runlog, Artifact, repo files).
 
 The set of **legal ref schemes is not hardcoded here** — it comes from the Context
-registry (`context/core/context-registry.yaml`, ADR 0080 ② · 0086). Adding an entry is a
-data change plus a handler; it is never an `elif` in this file.
+derived view (`context/api.py`, ADR 0100 · M6). Adding an entry is a declaration
+change plus a handler; it is never an `elif` in this file.
 
-Fail-closed twice over: a scheme the registry does not declare, a scheme the registry
+Fail-closed twice over: a scheme the derived view does not declare, a scheme it
 declares but this reader has no handler for (e.g. `status: planned`), and an object the
 caller may not see all return the **same** `not_found` shape — absence and denial must
 be indistinguishable (ADR 0078).
@@ -51,9 +51,9 @@ class ContextReadError(ValueError):
 
 
 def registry_schemes():
-    """Legal ref schemes, from the Context carrier registry (single source of truth).
+    """Legal ref schemes, from the Context carrier declarations (single source of truth).
 
-    A broken/absent registry is a **deployment fault, not a missing object**, so it
+    A broken/absent declaration view is a **deployment fault, not a missing object**, so it
     raises loudly instead of degrading into a silent empty whitelist (which would make
     every ref look like `not_found`).
     """
@@ -61,7 +61,7 @@ def registry_schemes():
         return set(_repo.context_api().read_schemes())
     except Exception as exc:  # noqa: BLE001
         raise ContextReadError(
-            "context carrier registry unavailable: %s: %s" % (type(exc).__name__, exc)) from exc
+            "context carrier declarations unavailable: %s: %s" % (type(exc).__name__, exc)) from exc
 
 
 def _trim(text, budget):
@@ -372,7 +372,7 @@ class ContextReader:
         for value in refs:
             ref = str(value or "").strip()
             resolved = resolver.resolve(ref)
-            # Two gates, one outcome: the registry must declare the scheme AND this reader
+            # Two gates, one outcome: declarations must expose the scheme AND this reader
             # must implement it. A declared-but-unimplemented carrier (status: planned)
             # therefore looks exactly like a missing object, never like a crash.
             handler = handlers.get(resolved.scheme) if resolved else None

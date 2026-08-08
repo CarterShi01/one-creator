@@ -4,7 +4,7 @@
 > 规矩:一项一行块,写清 **状态 · 归属 · 堵点 · 下一步 · 引用**;做完就删(不留已完成噪音,历史在 git)。
 > 详情各归其位(ADR / runbook / design),这里只放指针 + 当前卡在哪。**不写真 IP/凭证**(见 [[dont-commit-ips-acl-to-git]])。
 
-最近更新:2026-08-04
+最近更新:2026-08-08
 
 ---
 
@@ -45,6 +45,16 @@ auto-company 那批提案已有出处(见「目标层/组合层治理」节的�
   引用:`project/project-ops/sensors.py:281-345` · `project/project-ops/thresholds.yaml`(0.7/0.3)。
 
 ---
+
+## runlog 写侧导出与备份接线
+
+- **状态**:⏸ 暂不做 · **归属**:context/memory · **决定**:2026-08-08 本轮先不施工,只留 TODO
+- **堵点/why**:Context layers M6 #2 已登记 `runlog` carrier 为 `planned`,读侧 `runlog://` 可用,
+  但写侧 `runlog-export` 尚未设计。未决三点:① 导出格式(每 run 一个 md / 按天聚合 / JSONL);
+  ② 触发时机(run 结束即导 / 收工批量 / cron);③ 备份接到 `oc-brain-bus` 哪条线。
+- **下一步**:先定上述三项设计;再建 runlog-export;确认能写出真内容后,把 `memory/domain.yaml`
+  里的 `runlog.status` 从 `planned` 改为 `implemented`,并同步更新 registry parity 相关兼容视图。
+- **引用**:`docs/handoff/2026-08-08-context-layers/002-dev-brief.md` · `memory/domain.yaml`
 
 ## bridge.py 常驻进程堆积(每张派发卡一个,永不退出)
 
@@ -370,18 +380,6 @@ auto-company 那批提案已有出处(见「目标层/组合层治理」节的�
 ---
 
 ## records 工作面收尾(ADR 0061)
-
-- **`genres.yaml` 迁移期 fallback 需要退役期限**(ADR 0086):注册表已合并为
-  `context/core/context-registry.yaml`,但 `validate-adr.py::find_registry()` 仍把旧名
-  `genres.yaml` 当 fallback(命中时打 warning、不阻塞)—— 为的是已装出去、还没重跑 install 的项目。
-  ⚠️ **fallback 不设期限就等于永久双源**:下游会一直停在旧名而没人知道,而旧表推不出 harvest 闭集
-  (走的是硬编码退路)。本机 `hermes-home/projects/` 目前只有 one-creator 一个,且已追平,
-  所以现在删 fallback 的实际影响是零 —— 但别的机器上的项目状态未核实。
-  状态:☐ 待做 · 归属:architect · 堵点:需先确认核心机/北京机上有无别的已装项目 ·
-  下一步:①核实各机 `docs/adr/` 是否已有 `context-registry.yaml` → ②对没有的重跑
-  `install-context.sh` → ③删 `find_registry()` 的 fallback 分支与 `load_registry()` 的 `is_legacy` 路径 ·
-  引用:`context/context-ops/validate-adr.py::find_registry`、
-  [ADR 0086](adr/0086-context-registry-merge-persistence-tiers.md) 后果节。
 
 - **CI 引用完整性检查常驻化**:G4 两次抓到"CI 引用了 install 没拷的文件"(0057 两件 + ops-doc.schema),
   该把"workflow 引用的每个脚本/schema 必须存在"做成 selftest/CI 常驻检查而非一次性回归。

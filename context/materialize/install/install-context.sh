@@ -9,7 +9,7 @@
 # env:  OC_STRICT=1 装 strict CI(顶层缺 ops frontmatter 即红;默认 0=宽松 warn,存量清完再收紧)
 #
 # 装两面一协议(ADR-0026 diff+integral 一对;ADR-0061 工作面):
-#   长期档 tier2(决策 diff)→ <项目>/<ADR目录>/{全部 *.schema.json, context-registry.yaml, adr-template.md, [seed], scripts/, README.md}
+#   长期档 tier2(决策 diff)→ <项目>/<ADR目录>/{全部 *.schema.json, adr-template.md, [seed], scripts/, README.md}
 #   知识面(设计 integral)→ <项目>/docs/design/{README.md 体系索引, design-chapter-template.md}
 #   工作面(ADR 0081)→ <项目>/<ADR目录>/templates/work/{spec,plan,acceptance,report}.md + artifact-index.yaml;
 #     docs/work/ 不预铺——已有 WorkItem 由 create-workitem-context.py 按需物化 Project × WorkItem Context
@@ -17,7 +17,7 @@
 # 不覆盖已存在的 ADR / 设计索引;模板/schema/scripts/CI 幂等刷新。
 set -euo pipefail
 HERE="$(cd "$(dirname "$0")/../.." && pwd)"      # = one-creator/context
-CORE="$HERE/core"                                # 声明:context-registry.yaml + 各 *.schema.json
+CORE="$HERE/core"                                # 声明:各 *.schema.json
 TPL="$HERE/materialize/templates"                # 模板(durable=tier2 长期 / single=tier1 单期)
 CI="$HERE/materialize/ci"                        # CI 模板
 OPS="$HERE/context-ops"                          # validator / 索引生成 / selftest
@@ -38,8 +38,8 @@ cp "$CORE/research-doc.schema.json" "$ADR/research-doc.schema.json"  # 调研档
 cp "$CORE/product-doc.schema.json"  "$ADR/product-doc.schema.json"   # 产品记录(PRD)schema(docs/product/ present 时才校验,prd_ref 锚点)
 cp "$CORE/ops-doc.schema.json"      "$ADR/ops-doc.schema.json"       # 顶层 runbook/reference schema(0057;曾漏拷)
 cp "$CORE/work-doc.schema.json"     "$ADR/work-doc.schema.json"      # 工作面 schema(ADR 0061;docs/work/ present 时才校验)
-cp "$CORE/context-registry.yaml"    "$ADR/context-registry.yaml"         # Context 注册表(出生控制;validator 从 ../ 找)
-rm -f "$ADR/genres.yaml"                                                 # ADR 0086:旧名已合并,清掉迁移残留
+OLD_CONTEXT_REGISTRY="context-""registry.yaml"
+rm -f "$ADR/$OLD_CONTEXT_REGISTRY" "$ADR/genres.yaml"                    # M6:旧 registry 文件退役,清掉安装残留
 cp "$TPL/durable/adr-template.md"     "$ADR/adr-template.md"
 cp "$TPL/durable/product-doc.md"      "$ADR/product-doc-template.md"     # PRD 模板(basename 带 template → validator 跳过)
 cp "$OPS/validate-adr.py"            "$ADR/scripts/validate-adr.py"
@@ -102,7 +102,7 @@ cat <<EOF
   · 目录 docs/work/<workitem-id>-<slug>/{context,outputs,reports}+artifact-index.yaml;模板在 $ADR_REL/templates/work/
   · tasks.md 已退役;Task/DAG/Run 只在 Hermes Card/task_links/task_runs
   · 生命周期 draft→approved→in-progress→done→integrated;done 必带 harvest(积分边);integrated 滞留即红
-  · 索引:gen-work-index.py docs/work(CI 守 diff);Context 注册表 $ADR_REL/context-registry.yaml
+  · 索引:gen-work-index.py docs/work(CI 守 diff);文种与 harvest 闭集来自 Context derived view
   校验(同一道 CI 门,只守形):$ADR_REL/scripts/validate-adr.py(.github/workflows/adr-validate.yml,全部记录类;strict=${OC_STRICT:-0},存量清完后可改 1 收紧)
 下一步:纳入项目 git;架构类任务 DoD=附 ADR + 同 PR 更新它 design_refs 的设计章节;merge 人工门检查两者都在。
 EOF

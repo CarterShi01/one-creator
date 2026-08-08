@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""selftest:projects 注册表 + 项目记忆迁移 + project.py 反查 + projects_sync 建壳(方案 A)。
+"""selftest:projects 注册表 + 中心项目记忆 + project.py 反查 + projects_sync 建壳。
 
 全程临时根(OC_PROJECTS_ROOT / OC_MEMORY_ROOT / HERMES_WEBUI_STATE_DIR / OC_WORKSPACE_ROOT),
 不碰真 hermes-home。本机独立可跑:python3 brain-mcp/selftest_projects.py
@@ -24,7 +24,7 @@ def check(desc, cond, got=None):
 def main():
     tmp = tempfile.mkdtemp(prefix="oc-projtest-")
     os.environ["OC_PROJECTS_ROOT"] = os.path.join(tmp, "projects")
-    os.environ["OC_MEMORY_ROOT"] = os.path.join(tmp, "memories")
+    os.environ["OC_MEMORY_ROOT"] = os.path.join(tmp, "memory")
     os.environ["HERMES_WEBUI_STATE_DIR"] = os.path.join(tmp, "webui")
     os.environ["OC_WORKSPACE_ROOT"] = os.path.join(tmp, "workspace")
     os.environ["HERMES_HOME"] = tmp   # 隔离 _hermes_home()(materialize 写 profiles 目录),不碰真 hermes-home
@@ -36,6 +36,7 @@ def main():
     import memory_tools as mem
     import project as P
     import projects_sync as sync
+    mem.register_projects(root=reg.root, list_all=reg.list_all)
 
     # ── 1. 注册表 write/read/ensure/list/反查 ──────────────────────────────
     missing_monge = os.path.join(tmp, "missing-workspace", "monge-ai")
@@ -100,18 +101,18 @@ def main():
           all(k not in raw for k in ("title:", "category:", "description:", "exposure:")), raw)
     check("剥离后物化字段完好", ("local_workdir: %s" % missing_monge) in raw, raw)
 
-    # ── 2. 项目记忆落到 projects/<slug>/memory.md(不在 memories/)──────────
+    # ── 2. 项目记忆落到中心 memory/<slug>/memory.md(不在 projects/)──────────
     mp = mem._project_file("monge-ai")
-    check("项目记忆路径 = projects/<slug>/memory.md", mp.endswith("/projects/monge-ai/memory.md"), mp)
-    check("项目记忆不在 memories/ 下", "/memories/" not in mp, mp)
+    check("项目记忆路径 = memory/<slug>/memory.md", mp.endswith("/memory/monge-ai/memory.md"), mp)
+    check("项目记忆不在 projects/ 下", "/projects/" not in mp, mp)
     w = mem.write("脑记一条:蒙文 TTS 用 X", scope="project", slug="monge-ai", title="决策")
     check("项目记忆 write ok", w.get("ok") and os.path.isfile(mp), w)
-    check("write 返回的 file 名干净", w.get("file") == "projects/monge-ai/memory.md", w.get("file"))
+    check("write 返回的 file 名干净", w.get("file") == "monge-ai/memory.md", w.get("file"))
     rd = mem.read(scope="project", slug="monge-ai")
     check("项目记忆 read 回得到内容", "蒙文 TTS" in rd["project"]["content"], rd["project"])
     srch = mem.search("蒙文", scope="project", slug="monge-ai")
     check("项目记忆 search 命中且 source 正确",
-          srch["count"] >= 1 and srch["hits"][0]["source"] == "projects/monge-ai/memory.md", srch)
+          srch["count"] >= 1 and srch["hits"][0]["source"] == "monge-ai/memory.md", srch)
     lst = mem.list_()
     check("list_ 经 registry 列项目(含 remote 标志)",
           any(p["slug"] == "mogo-remote" and p["remote"] for p in lst["projects"]), lst["projects"])
@@ -204,7 +205,7 @@ def main():
         for d in _fails:
             print("   -", d)
         sys.exit(1)
-    print("✅ 全部通过(projects 注册表 + 记忆迁移 + 反查 + 建壳)")
+    print("✅ 全部通过(projects 注册表 + 中心记忆 + 反查 + 建壳)")
 
 
 if __name__ == "__main__":

@@ -32,7 +32,6 @@ def wire():
         known=kanban_tools.known_boards,
     )
     memory_tools.register_projects(
-        memory_path=projects_registry.memory_path,
         root=projects_registry.root,
         list_all=projects_registry.list_all,
     )

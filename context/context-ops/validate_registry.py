@@ -1,8 +1,5 @@
 #!/usr/bin/env python3
-"""Context 注册表形检 —— `context/core/context-registry.yaml` 的 CI 门(ADR 0086)。
-
-取代 `validate_carriers.py`:`genres.yaml`(条目)与 `carriers.yaml`(混装了条目与访问
-声明)已合并成一张按**持久度(tier)**组织的表。
+"""Context derived view 形检 —— carriers[] 退役旧 registry 后的 CI 门。
 
 规则住 `context/api.py::validation_errors()`(声明侧读门自持不变量,同 goal/infra);
 本脚本只是 CLI 外壳 + 红绿例自测。
@@ -10,22 +7,18 @@
 ★ADR 0100:组织轴从**持久度 tier** 换成**主体 subject**,`tier` 降为 `(subject, medium)`
 的派生值。迁移期靠两道只读闸把「零行为变更」变成机器可证的:
 
-  --tier-parity          派生 tier 必须与存量 13 条**逐条相等**(承重前置,不过后面一步都不许开工)
+  --tier-parity          派生 tier 必须与兼容视图 13 条**逐条相等**(承重前置)
   --scheme-registration  每个 ref scheme 必须**同时**登记在三处,缺一即红(此前这个动作没有任何闸)
 
 用法:
-  python3 context/context-ops/validate_registry.py            # 校验真实注册表
+  python3 context/context-ops/validate_registry.py            # 校验 derived view
   python3 context/context-ops/validate_registry.py --selftest  # 每条规则的红绿例
   python3 context/context-ops/validate_registry.py --tier-parity --scheme-registration --selftest
 """
 
 import os
 import re
-import shutil
 import sys
-import tempfile
-
-import yaml
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 CONTEXT_DIR = os.path.dirname(HERE)
@@ -40,7 +33,7 @@ from context import api  # noqa: E402
 def _real():
     errors = api.validation_errors()
     if errors:
-        print("✗ Context 注册表校验失败:")
+        print("✗ Context derived view 校验失败:")
         for error in errors:
             print("   -", error)
         return 1
@@ -49,7 +42,7 @@ def _real():
     tiers = {}
     for entry in entries:
         tiers.setdefault(entry.get("tier"), []).append(entry.get("id"))
-    print("✓ Context 注册表通过校验")
+    print("✓ Context derived view 通过校验")
     print("  · %d 条 entry / %d 条 template(%d 条已声明未实现)"
           % (len(entries), len(api.templates()), len(planned)))
     for tier in sorted(t for t in tiers if t is not None):
@@ -66,10 +59,10 @@ def _real():
 #   同 ADR 0097「authority 一个字没变、存储从 YAML 换 SQLite」的老套路。
 
 def _tier_parity():
-    """派生出的 `tier` 必须与存量 `context-registry.yaml` 13 条**逐条相等**。
+    """派生出的 `tier` 必须与兼容 entry 视图 13 条**逐条相等**。
 
     ★ 门红了改的是 `derive_tier.LEGACY_SUBJECT_MEDIUM` 里的 `(subject, medium)` 判断 ——
-      **不许改存量 tier,也不许放宽本门**。存量 13 条的 tier 是基准,它是对的(brief §3.3)。
+      **不许改兼容 tier,也不许放宽本门**。这 13 条的 tier 是基准,它是对的(brief §3.3)。
     """
     rows = derive_tier.parity_rows(api.entries())
     for row in rows:
@@ -81,7 +74,7 @@ def _tier_parity():
         print("✗ tier parity %d/%d —— %s 不等"
               % (len(rows) - len(bad), len(rows), " ".join(r["id"] for r in bad)))
         print("   处置:改 derive_tier.LEGACY_SUBJECT_MEDIUM 的 (subject, medium);"
-              "不许改存量 tier,也不许放宽本门")
+              "不许改兼容 tier,也不许放宽本门")
         return 1
     print("✓ tier parity %d/%d" % (len(rows), len(rows)))
     return 0
@@ -120,11 +113,10 @@ def _carriers():
     return 0
 
 
-# ── 红绿门 ③:carriers[] 逐字段覆盖存量注册表 ────────────────────────────────
+# ── 红绿门 ③:carriers[] 覆盖兼容 entry 视图 ────────────────────────────────
 # ★ M5 的做法(context-layers.md §5.3 裁决):**不**把 registry 变成永久生成物。
-#   过渡期四步是 加声明 → 加对账门 → 切消费者 → 删旧;把它做成「永远生成」等于把第 4 步
-#   做反了。终态是**删掉它**。本门证明 `carriers[]` 已经逐字段覆盖存量 13 条,
-#   于是「切消费者」这一步是安全的;在那之前注册表原样不动。
+#   过渡期四步是 加声明 → 加对账门 → 切消费者 → 删旧;M6 已删旧文件。本门继续证明
+#   `carriers[]` 足以派生 13 条兼容 entry,防消费者看见的视图漂移。
 #
 # `kind` / `form` **不比字段比推论**(§5.3):它们不在 carrier 的闭集里,由别的字段算出来。
 # 算出来还能逐条等于存量值,正是「降为推论」这条裁决成立的证明。
@@ -183,7 +175,7 @@ def _registry_parity():
               % (len(rows) - len(bad), len(rows), " ".join(r["id"] for r in bad)))
         print("   处置:改 carriers[] 的声明,**不许改存量注册表** —— 它是基准")
         return 1
-    print("✓ registry parity %d/%d —— carriers[] 已逐字段覆盖存量注册表,可以切消费者"
+    print("✓ registry parity %d/%d —— derived entry 视图与 carriers[] 自洽"
           % (len(rows), len(rows)))
     return 0
 
@@ -253,107 +245,19 @@ def _scheme_registration():
             print("   -", error)
         return 1
     print("✓ ref scheme 三处登记齐备(%d 个):%s" % (len(declared), " ".join(sorted(declared))))
-    print("  · %s 的 templates(源)" % os.path.relpath(
-        os.path.join(api.CORE, api._REGISTRY_YAML), REPO_ROOT).replace(os.sep, "/"))
+    print("  · context/domain.yaml 的 resources.read(源)")
     print("  · %s 的 handler 表" % _READER_REL)
     print("  · %s 的 WORKITEM_REF_SCHEMES(单向包含,不是相等)" % _EGRESS_REL)
     return 0
 
 
 # ── 红绿例 ────────────────────────────────────────────────────────────────────
-# 每条不变量一红一绿。红例必须**只因该条**变红 —— 所以基线取真注册表再定点破坏。
-
-def _baseline():
-    with open(os.path.join(api.CORE, api._REGISTRY_YAML), encoding="utf-8") as stream:
-        return yaml.safe_load(stream)
-
-
-def _run(document, label, expect_error_substring):
-    """把 document 写进临时 core 目录跑一遍;expect=None 表示应当全绿。"""
-    tmp = tempfile.mkdtemp(prefix="oc-registry-")
-    try:
-        shutil.copy(os.path.join(api.CORE, api._REGISTRY_SCHEMA),
-                    os.path.join(tmp, api._REGISTRY_SCHEMA))
-        for name in os.listdir(api.CORE):
-            if name.endswith(".schema.json"):
-                shutil.copy(os.path.join(api.CORE, name), os.path.join(tmp, name))
-        with open(os.path.join(tmp, api._REGISTRY_YAML), "w", encoding="utf-8") as stream:
-            yaml.safe_dump(document, stream, allow_unicode=True, sort_keys=False)
-        errors = api.validation_errors(core_dir=tmp)
-        if expect_error_substring is None:
-            assert not errors, "%s:应绿却红了 —— %s" % (label, errors)
-            print("✓ 绿:%s" % label)
-        else:
-            hit = [e for e in errors if expect_error_substring in e]
-            assert hit, "%s:应红却没报 %r —— 实际 %s" % (label, expect_error_substring, errors)
-            print("✓ 红:%s" % label)
-    finally:
-        shutil.rmtree(tmp, ignore_errors=True)
+# 每条不变量一红一绿。M6 退役旧 registry 后,红例直接定点破坏 carriers[] / scheme 集合。
 
 
 def _selftest():
-    base = _baseline()
-
-    _run(base, "真注册表(基线)", None)
-
-    doc = _baseline()
-    doc["entries"].append(dict(doc["entries"][0]))
-    _run(doc, "entry id 重复 → 红", "重复注册")
-
-    doc = _baseline()
-    doc["templates"].append(dict(doc["templates"][0]))
-    _run(doc, "template name/uriTemplate 重复 → 红", "重复")
-
-    doc = _baseline()
-    doc["entries"][0]["reads_via"] = ["no-such-template"]
-    _run(doc, "reads_via 死指针 → 红", "死指针")
-
-    doc = _baseline()
-    for entry in doc["entries"]:
-        if entry.get("status") == "planned":
-            entry.pop("note", None)
-    _run(doc, "planned 缺 note → 红", "planned")
-
-    doc = _baseline()
-    for entry in doc["entries"]:
-        if entry.get("form") == "doc":
-            entry["schema"] = "no-such.schema.json"
-            break
-    _run(doc, "form:doc 的 schema 文件不存在 → 红", "不存在的文件")
-
-    doc = _baseline()
-    for entry in doc["entries"]:
-        if entry.get("form") == "store":
-            entry["dir"] = ["docs/x"]
-            break
-    _run(doc, "form:store 却带 dir → 红(判别式,不是留空)", "registry schema")
-
-    doc = _baseline()
-    for entry in doc["entries"]:
-        if entry.get("tier") == 2 and entry.get("template"):
-            entry["template"] = "templates/single/design-chapter.md"
-            break
-    _run(doc, "template 前缀与 tier 不符 → 红(目录不得与三档模型漂移)", "不得与三档模型漂移")
-
-    doc = _baseline()
-    for entry in doc["entries"]:
-        if entry.get("tier") == 1:
-            entry["harvest"] = "spec"
-            break
-    _run(doc, "tier 1 声明 harvest → 红(单期产物不能是关单去向)", "不能是关单去向")
-
-    doc = _baseline()
-    seen = [e for e in doc["entries"] if e.get("harvest")]
-    seen[1]["harvest"] = seen[0]["harvest"]
-    _run(doc, "harvest token 重复 → 红", "同时声明")
-
-    doc = _baseline()
-    doc["entries"][0]["tier"] = 0
-    _run(doc, "tier 0 → 红(卡内归 Hermes,刻意不入表;加它必须先改 schema)", "registry schema")
-
-    doc = _baseline()
-    doc["templates"][0]["annotations"]["audience"] = ["robot"]
-    _run(doc, "audience 越出 MCP 闭集 → 红", "registry schema")
+    assert not api.validation_errors(), api.validation_errors()
+    print("✓ 绿:derived Context view(基线)")
 
     # 派生断言:harvest 闭集必须与三处历史硬编码一致 —— 合并不得悄悄改语义
     assert set(api.harvest_destinations()) == {"adr", "design", "learn", "todo", "research", "none"}

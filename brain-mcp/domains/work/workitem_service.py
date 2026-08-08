@@ -619,7 +619,7 @@ class WorkItemService:
         于是「共享 Context」是否真的存在,系统自己不知道。现在它知道了。
 
         派生、不存储、不回写 manifest —— 与 `execution()` 同构(承载不回写五域)。
-        「该有哪些文档」来自 Context 注册表的 `dir`(ADR 0085 ⑨ 修正后才可用:
+        「该有哪些文档」来自 Context derived view 的 `dir`(ADR 0085 ⑨ 修正后才可用:
         此前它零读者且工作面三条全部错一级)。
         """
         ref = ((manifest.get("context") or {}).get("root_ref") or "")
@@ -663,9 +663,9 @@ class WorkItemService:
     def _expected_documents(unit):
         """工作面文种 → 该单元内的期望落点。
 
-        真相源是 Context 注册表(`context-registry.yaml`)的 `dir`,不在此硬编码 ——
+        真相源是 Context derived view 的 `dir`,不在此硬编码 ——
         这正是 ADR 0085 ⑨ 修正 `dir` 之后才可能做的事(此前它零读者,且工作面三条全部错一级)。
-        ★ADR 0086:经 `context_api()` 读,不再硬编码文件路径 —— 注册表改名时自动跟随。
+        ★M6:经 `context_api()` 读,不再硬编码文件路径 —— carrier 派生视图变化时自动跟随。
           筛选条件 `tier == 1 and form == "doc"` 精确等价于旧的 `plane == "work"`。
         只把**开工与关单必备**的三份算作缺失:spec(要做什么)· plan(怎么做)·
         acceptance(做完的标准);qa/review/handoff 报告按需产出,不算缺。
@@ -673,7 +673,7 @@ class WorkItemService:
         required = {"spec": "spec.md", "plan": "plan.md"}
         try:
             entries = _repo.context_api().entries()
-        except Exception:      # noqa: BLE001 —— 取不到注册表 = 检测不了,不假装「没缺」
+        except Exception:      # noqa: BLE001 —— 取不到声明视图 = 检测不了,不假装「没缺」
             return ()
         out = {}
         for entry in entries:
@@ -691,9 +691,9 @@ class WorkItemService:
                     out["acceptance.md"] = os.path.join(unit, *tail.split("/"), "acceptance.md")
         return tuple(out.items())
 
-    # 关单汇总的去向闭集 —— ★ADR 0086:从 Context 注册表**派生**,不再硬编码。
+    # 关单汇总的去向闭集 —— ★M6:从 Context derived view 派生,不再硬编码。
     # 此前 schema / validate-adr.py / 本处三份拷贝,漏改一处就静默漂移(实际发生过)。
-    # 取不到注册表就让 brain 起不来 —— 与读门 fail-loud 同纪律,不静默降级成旧值。
+    # 取不到声明视图就让 brain 起不来 —— 与读门 fail-loud 同纪律,不静默降级成旧值。
     HARVEST_DESTINATIONS = _repo.context_api().harvest_destinations()
     # 「留长期」= 出了这个 WorkItem 还活着的那几个去向;todo 是活的待办,none 是明确不留。
     LONG_TERM = _repo.context_api().long_term_destinations()

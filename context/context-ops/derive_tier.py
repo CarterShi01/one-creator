@@ -11,9 +11,8 @@
 ## 两张表,职责不同
 
 - `TIER`:`(subject, medium) → tier`。**永久**,是新模型的一部分。
-- `LEGACY_SUBJECT_MEDIUM`:存量 13 条 entry id → `(subject, medium)`。**过渡期专用** ——
-  M2 起 `carriers[]` 自己声明 subject/medium,这张桥表随 `context-registry.yaml`
-  降为编译产物(M5)一起退役。
+- `LEGACY_SUBJECT_MEDIUM`:旧 13 条 entry id → `(subject, medium)`。**兼容视图专用** ——
+  M6 后 registry 文件已退役,但 `entries()` 还要给既有消费者提供旧 entry id。
 
 ## ★ 表外组合一律抛错,不 fallback
 

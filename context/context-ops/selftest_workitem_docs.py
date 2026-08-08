@@ -34,7 +34,6 @@ def _run(work_path, content):
         env.update({
             "ADR_SCHEMA": os.path.join(CORE, "adr.schema.json"),
             "OC_WORK_SCHEMA": os.path.join(CORE, "work-doc.schema.json"),
-            "OC_CONTEXT_REGISTRY": os.path.join(CORE, "context-registry.yaml"),
         })
         result = subprocess.run(
             [sys.executable, VALIDATOR, os.path.join(root, "docs", "adr")],
@@ -278,7 +277,7 @@ def main():
     check("legacy card is read-only compatible", code == 0 and "只读兼容" in output, output)
 
     code, output = _run("wi_042-change/tasks.md", _frontmatter(doc="tasks"))
-    check("tasks genre cannot be born", code != 0 and "context-registry.yaml" in output, output)
+    check("tasks genre cannot be born", code != 0 and "出生控制" in output, output)
 
     code, output = _run(
         "042-change/tasks.md",

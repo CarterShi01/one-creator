@@ -3,19 +3,19 @@
 Two federation layers (CLAUDE.md):
   - GLOBAL (跟你走): hermes-home/memories/{MEMORY.md, USER.md} — human-curated /
     brain-injected, char-budgeted; tools READ them but NEVER auto-append (so the
-    curated index stays clean) — plus global-notes.md, the tool-written global
-    accumulation inbox.
-  - PER-PROJECT (跟项目走): hermes-home/projects/<slug>/memory.md — slug-keyed by
-    the ADR 0004 resolver; lives in the centralized per-project home (projects_registry),
-    NOT under memories/; survives the repo, served to any tool, backed up to notebook.
+    curated index stays clean) — plus memory/_global/global-notes.md, the tool-written
+    global accumulation inbox.
+  - PER-PROJECT (跟项目走): hermes-home/memory/<slug>/memory.md — slug-keyed by
+    the ADR 0004 resolver; lives in the centralized Memory space, not the project
+    registry home. That keeps project memory and work:// units under one truth root.
 
 Zone 0: pure plain-md file ops, NO model call. read/search = recall context;
 write = accumulate experience (default → the project namespace). Promotion of a
 note into the curated MEMORY.md stays a deliberate human/curation step, not a tool
 side effect — that's how "联邦记忆,引用而不吞并" stays true.
 
-方案 A 迁移:项目记忆从 memories/projects/<slug>.md 搬到 projects/<slug>/memory.md
-(与 project.yaml 同住每项目之家)。项目记忆路径经 projects_registry 取。
+M6 收口:项目记忆从 projects/<slug>/memory.md 搬到 memory/<slug>/memory.md。
+旧路径只作为迁移源保留;运行期读写不再经 projects_registry.memory_path。
 """
 import glob
 import os
@@ -23,6 +23,7 @@ import re
 import time
 
 from ports import PortSet
+import memory_space as SPACE
 
 # Human-curated / brain-injected — tools READ but never auto-append.
 CURATED = ["MEMORY.md", "USER.md"]
@@ -42,44 +43,21 @@ def _projects_root():
     base = os.environ.get("OC_PROJECTS_ROOT")
     if base:
         return os.path.abspath(os.path.expanduser(base))
-    home = _home_for_caller() or os.environ.get("HERMES_HOME")
-    return os.path.abspath(os.path.expanduser(
-        os.path.join(home, "projects") if home else "~/workspace/one-creator/hermes-home/projects"))
+    return SPACE.root()
 
 
 def _project_memory_path(slug):
     fn = _PORTS.get("memory_path")
     if fn:
         return fn(slug)
-    return os.path.join(_projects_root(), str(slug or ""), "memory.md")
+    return os.path.join(SPACE.project_dir(str(slug or "")), "memory.md")
 
 
 def _list_projects():
     fn = _PORTS.get("list_all")
     if fn:
         return fn()
-    root = _projects_root()
-    out = []
-    try:
-        names = sorted(os.listdir(root))
-    except OSError:
-        return []
-    for name in names:
-        path = os.path.join(root, name)
-        if not os.path.isdir(path):
-            continue
-        record = {"slug": name}
-        try:
-            import yaml
-            with open(os.path.join(path, "project.yaml"), encoding="utf-8") as stream:
-                data = yaml.safe_load(stream) or {}
-            if isinstance(data, dict):
-                record.update(data)
-                record.setdefault("slug", name)
-        except Exception:
-            pass
-        out.append(record)
-    return out
+    return [{"slug": slug} for slug in SPACE.projects()]
 
 
 def _home_for_caller():
@@ -98,26 +76,39 @@ def _home_for_caller():
 
 
 def _root():
+    """中心 Memory 根。保留函数名给旧调用方,但语义已收口到 memory_space.root()."""
+    return SPACE.root()
+
+
+def _curated_root():
+    """Hermes 原生 curated 根。MEMORY.md/USER.md 是联邦引用,不迁入中心。"""
     base = os.environ.get("OC_MEMORY_ROOT")
-    if not base:
+    curated = os.environ.get("OC_CURATED_MEMORY_ROOT")
+    if curated:
+        base = curated
+    else:
         hh = _home_for_caller() or os.environ.get("HERMES_HOME")
-        base = (hh.rstrip("/") + "/memories") if hh else \
-            "~/workspace/one-creator/hermes-home/memories"
+        if hh:
+            base = hh.rstrip("/") + "/memories"
+        elif not base:
+            base = "~/workspace/one-creator/hermes-home/memories"
     return os.path.abspath(os.path.expanduser(base))
 
 
 def _global_files():
-    root = _root()
     out = []
-    for n in CURATED + [GLOBAL_INBOX]:
-        p = os.path.join(root, n)
+    for n in CURATED:
+        p = os.path.join(_curated_root(), n)
         if os.path.isfile(p):
             out.append((n, p))
+    inbox = os.path.join(SPACE.global_dir(), GLOBAL_INBOX)
+    if os.path.isfile(inbox):
+        out.append((GLOBAL_INBOX, inbox))
     return out
 
 
 def _project_file(slug, create=False):
-    """项目记忆文件 = projects/<slug>/memory.md(中心化每项目之家,经 registry)。"""
+    """项目记忆文件 = memory/<slug>/memory.md(中心 Memory 空间)。"""
     p = _project_memory_path(slug)
     if create:
         os.makedirs(os.path.dirname(p), exist_ok=True)
@@ -125,11 +116,14 @@ def _project_file(slug, create=False):
 
 
 def _rel(path):
-    """显示名:全局文件相对 memories 根;项目记忆相对 projects 根(→ projects/<slug>/memory.md)。"""
-    pr = _projects_root()
-    if path.startswith(pr):
-        return "projects/" + os.path.relpath(path, pr)
-    return os.path.relpath(path, _root())
+    """显示名:中心 Memory 相对 memory/ 根;curated 文件相对 memories/ 根。"""
+    center = _root()
+    curated = _curated_root()
+    if os.path.realpath(path).startswith(os.path.realpath(center) + os.sep):
+        return os.path.relpath(path, center)
+    if os.path.realpath(path).startswith(os.path.realpath(curated) + os.sep):
+        return os.path.relpath(path, curated)
+    return os.path.basename(path)
 
 
 def _read(p, limit=20000):
@@ -167,7 +161,7 @@ def search(query, scope="auto", slug=None, max_hits=40):
     if scope in ("auto", "project") and slug:
         p = _project_file(slug)
         if os.path.isfile(p):
-            sources.append((f"projects/{slug}/memory.md", p))
+            sources.append((f"{slug}/memory.md", p))
     hits = []
     for name, path in sources:
         for i, line in enumerate(_read(path).splitlines(), 1):
@@ -182,14 +176,14 @@ def search(query, scope="auto", slug=None, max_hits=40):
 
 
 def write(content, scope="project", slug=None, title=None):
-    """Append a note. scope project(default)→projects/<slug>/memory.md; global→global-notes.md.
+    """Append a note. scope project(default)→memory/<slug>/memory.md; global→_global/global-notes.md.
     NEVER writes the curated MEMORY.md/USER.md."""
     content = (content or "").strip()
     if not content:
         return {"error": "empty content"}
     if scope == "global":
-        os.makedirs(_root(), exist_ok=True)
-        path = os.path.join(_root(), GLOBAL_INBOX)
+        os.makedirs(SPACE.global_dir(), exist_ok=True)
+        path = os.path.join(SPACE.global_dir(), GLOBAL_INBOX)
     else:
         if not slug:
             return {"error": "project write needs a resolved project (pass project= "

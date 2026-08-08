@@ -7,7 +7,7 @@
 
 | 处 | 后果 |
 |---|---|
-| `context/core/context-registry.yaml` `templates` | `read_schemes()` 无 `work` → `parse_ref()` 返回 None |
+| Context derived view `resources.read` | `read_schemes()` 无 `work` → `parse_ref()` 返回 None |
 | `native/context/context_reader.py` handler 表 | `context_read("work://…")` 一律 `not_found` |
 | `kernel/boundary/egress.py::WORKITEM_REF_SCHEMES` | **座舱里每个新 WorkItem 的 `context_ref` 恒为 null** |
 
@@ -22,7 +22,7 @@
 - **context read scheme ⊆ WORKITEM_REF_SCHEMES**,不是相等。
   后者还含 `agent`/`goal`/`kanban`/`principal`/`workitem`/… 那些**不是可读正文承载**的 ref 族,
   它们本来就不该有 reader handler。
-- 注册表是**源**,其余四处是**消费点**。缺任一消费点即红;多出一个消费点也红
+- Context derived view 是**源**,其余四处是**消费点**。缺任一消费点即红;多出一个消费点也红
   (那是"实现了但没声明",同样会漂)。
 """
 import os
@@ -59,10 +59,10 @@ def _module_src(name):
     raise FileNotFoundError(filename)
 
 
-# ── ① 源:注册表 templates ───────────────────────────────────────────────────
+# ── ① 源:Context read templates ─────────────────────────────────────────────
 api = _repo.context_api()
 declared = set(api.read_schemes())
-check("注册表至少声明了 5 个 scheme", len(declared) >= 5, sorted(declared))
+check("Context derived view 至少声明了 5 个 scheme", len(declared) >= 5, sorted(declared))
 check("★ `work` 已登记(storage-convergence M1a)", "work" in declared, sorted(declared))
 
 templates = {t["uriTemplate"] for t in api.templates() if t.get("uriTemplate")}

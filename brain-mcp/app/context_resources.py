@@ -45,7 +45,7 @@ def _api():
 
 def templates():
     """`resources/templates/list`。声明源是 `context/api.py`,本模块不自持语法。"""
-    return [{k: v for k, v in item.items() if k not in ("carrier", "carrier_status")}
+    return [{k: v for k, v in item.items() if k not in ("carrier", "carrier_status", "visibility", "status")}
             for item in _api().resource_templates()]
 
 

@@ -2,13 +2,13 @@
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "$id": "https://one-creator.local/schema/carrier.schema.json",
   "title": "Carrier 条目(主体 subject 四层 · 根/枝索引树)",
-  "description": "出生控制:`carriers[]` 一条条目的字段闭集。单一真相源是 docs/design/context-layers.md §5 + §5.1(决策 ADR 0100),本文件逐行照抄,**一个不多一个不少**。★ 判据沿用 context-registry.yaml 头注那把尺:从定义四子句(喂给某个**主体**的**输入** / **无界**增长、不断**积累** / 可**定期清理或精简** / 住在某处、被多主体读)推不出来的字段就是死字段 —— 它判死过 divisions/external/direction/scope/authority,也判死了看似必要的 `injection`(它是 root/root_ref 的推论)。★ 字段分两组(§5.1 裁决 2026-08-08):【契约字段】17 个,从四子句推出,说的是「这份上下文**是什么**」;【登记字段】4 个(id/status/reads_via/schema),说的是「**登记这件事**本身」,推不出四子句但没有它们 carriers[] 写不出来。分两组不是放松那把尺,是承认它量不到「在册子里怎么记」。加新字段前先判它属于哪一组,再问它对应哪条机器闸。",
+  "description": "出生控制:`carriers[]` 一条条目的字段闭集。单一真相源是 docs/design/context-layers.md §5 + §5.1(决策 ADR 0100),本文件逐行照抄,**一个不多一个不少**。★ 判据:从定义四子句(喂给某个**主体**的**输入** / **无界**增长、不断**积累** / 可**定期清理或精简** / 住在某处、被多主体读)推不出来的字段就是死字段 —— 它判死过 divisions/external/direction/scope/authority,也判死了看似必要的 `injection`(它是 root/root_ref 的推论)。★ 字段分两组(§5.1 裁决 2026-08-08):【契约字段】17 个,从四子句推出,说的是「这份上下文**是什么**」;【登记字段】4 个(id/status/reads_via/schema),说的是「**登记这件事**本身」,推不出四子句但没有它们 carriers[] 写不出来。分两组不是放松那把尺,是承认它量不到「在册子里怎么记」。加新字段前先判它属于哪一组,再问它对应哪条机器闸。",
   "type": "object",
   "additionalProperties": false,
   "required": ["id", "subject", "medium", "status"],
   "allOf": [
     {
-      "$comment": "status: planned 必须写明缺的是什么(照抄 context-registry.schema.json 的同名规则)",
+      "$comment": "status: planned 必须写明缺的是什么",
       "if": { "properties": { "status": { "const": "planned" } }, "required": ["status"] },
       "then": { "required": ["note"] }
     }
@@ -132,7 +132,7 @@
       "pattern": "^[a-z][a-z0-9+.-]*://\\S+$"
     },
     "audience": {
-      "description": "【存储】MCP `annotations.audience` 闭集,**不自造**(ADR 0085 ⑦)。形状与 context-registry.schema.json 的 templates[].annotations.audience 逐字同构。注意与 context_read 的 `visibility`(权限轴 {founder, partner})同名不同义。",
+      "description": "【存储】MCP `annotations.audience` 闭集,**不自造**(ADR 0085 ⑦)。注意与 context_read 的 `visibility`(权限轴 {founder, partner})同名不同义。",
       "type": "array",
       "minItems": 1,
       "uniqueItems": true,

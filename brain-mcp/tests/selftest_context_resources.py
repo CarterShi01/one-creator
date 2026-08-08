@@ -69,8 +69,10 @@ def main():
     runlog_root = tempfile.mkdtemp()
     repo_root = tempfile.mkdtemp()
     memory_root = tempfile.mkdtemp()
-    old = {n: os.environ.get(n) for n in ("OC_MEMORY_ROOT", "OC_PROJECTS_ROOT")}
+    old = {n: os.environ.get(n) for n in ("OC_MEMORY_ROOT", "OC_PROJECTS_ROOT",
+                                           "OC_CURATED_MEMORY_ROOT")}
     os.environ["OC_MEMORY_ROOT"] = memory_root
+    os.environ["OC_CURATED_MEMORY_ROOT"] = memory_root
     os.environ["OC_PROJECTS_ROOT"] = projects_root
     try:
         for slug in ("public", "private"):
@@ -78,7 +80,8 @@ def main():
             with open(os.path.join(projects_root, slug, "project.yaml"), "w", encoding="utf-8") as s:
                 s.write("slug: %s\nboard: %s\nlocal_workdir: %s\n"
                         % (slug, slug, repo_root.replace("\\", "/")))
-            with open(os.path.join(projects_root, slug, "memory.md"), "w", encoding="utf-8") as s:
+            os.makedirs(os.path.join(memory_root, slug), exist_ok=True)
+            with open(os.path.join(memory_root, slug, "memory.md"), "w", encoding="utf-8") as s:
                 s.write("%s memory body" % slug)
         with open(os.path.join(repo_root, "doc.md"), "w", encoding="utf-8") as s:
             s.write("# 文档正文")
@@ -222,7 +225,7 @@ def main():
         full = service.context_state(manifest)
         assert full["materialized"] is True and not full["missing"], full
         assert service.context_state({"context": {"root_ref": "kanban://a/1"}})["materialized"] is False
-        # 期望文档来自 Context 注册表的 dir,不是硬编码 —— P1 修 dir 之后才成立
+        # 期望文档来自 Context derived view 的 dir,不是硬编码 —— P1 修 dir 之后才成立
         assert "acceptance.md" in dict(WorkItemService._expected_documents(unit)), \
             "acceptance 必须能被定位(report_kind 闭集 + dir 修正的意义所在)"
         print("PASS WorkItem 共享 Context:root_ref 真被解引用 · 缺口可见 · 只检测不创建")
