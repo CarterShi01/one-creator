@@ -132,8 +132,13 @@ last_reconciled: "2026-08-08"
   这把 domain manifest 的 manager contract 与 Team roster 的真实能力绑定收成一条机器门。
 - P6-e 已落地: `validate_domains.py` 现在要求每个 `mutation.validate_after[]` 必须已声明在同一
   domain 的 `ops.validate[]` 中。当前六个一级资源已满足这个规则,mutation 不能再自带一份游离校验清单。
-- 下一步是 P6-f:审查 `resources.providers` / `resources.api_bindings` / `resources.read`
-  与 generated disclosure/catalog 是否仍有双清单;若有,把注册面改为从 domain catalog 派生或加 drift gate。
+- P6-f 已落地: generated catalog/disclosure 已是 `domain.yaml -> .gen/domain-capabilities ->
+  .gen/disclosure-plane` 单向派生;真正的双清单在 provider `templates()`、API binding
+  `@mcp.resource()` 与 `resources.read[]` 之间。`validate_domains.py` 现在要求 provider
+  模板与 implemented read 集合完全一致,且每个 provider 模板必须被 api binding 注册。binding
+  仍可额外暴露 index/list 类运行期清单资源,但不能悄悄扩张一级资源协议读面。
+- 下一步是 P6-g:继续审查一级资源的写面命令/工具注册是否还有绕开 domain mutation 的入口,
+  优先从 `declare_api.py`、`workitem_api.py`、goal/project ops 写入口开始收口。
 
 ### P1. Manifest 和校验门
 

@@ -8,6 +8,7 @@
 
 from __future__ import annotations
 
+import ast
 import glob
 import importlib.util
 import json
@@ -163,6 +164,50 @@ def _validate_mutation_validate_after(path: Path, mutation: dict,
     return errors
 
 
+def _binding_resource_templates(path_spec: str) -> set[str]:
+    path = REPO / path_spec
+    tree = ast.parse(path.read_text(encoding="utf-8"), filename=str(path))
+    templates = set()
+    for node in ast.walk(tree):
+        if not isinstance(node, (ast.FunctionDef, ast.AsyncFunctionDef)):
+            continue
+        for decorator in node.decorator_list:
+            if not isinstance(decorator, ast.Call):
+                continue
+            func = decorator.func
+            if not isinstance(func, ast.Attribute) or func.attr != "resource":
+                continue
+            if decorator.args and isinstance(decorator.args[0], ast.Constant):
+                value = decorator.args[0].value
+                if isinstance(value, str):
+                    templates.add(value)
+    return templates
+
+
+def _implemented_read_templates(resources: dict) -> set[str]:
+    return {
+        str(item.get("uriTemplate"))
+        for item in resources.get("read") or []
+        if item.get("status") == "implemented" and item.get("uriTemplate")
+    }
+
+
+def _validate_resource_read_surface(path: Path, resources: dict,
+                                    provider_templates: set[str],
+                                    binding_templates: set[str]) -> list[str]:
+    errors = []
+    implemented = _implemented_read_templates(resources)
+    for uri in sorted(implemented - provider_templates):
+        errors.append("%s: implemented uriTemplate not provided: %s" % (_rel(path), uri))
+    for uri in sorted(provider_templates - implemented):
+        errors.append("%s: provider uriTemplate not declared implemented in resources.read: %s"
+                      % (_rel(path), uri))
+    for uri in sorted(provider_templates - binding_templates):
+        errors.append("%s: provider uriTemplate not registered by api binding: %s"
+                      % (_rel(path), uri))
+    return errors
+
+
 def _load_team_catalogs() -> tuple[set[str], set[str], dict[str, dict], dict[str, set[str]]]:
     roster = _load_yaml(REPO / "team" / "core" / "roster.yaml")
     resources = capability_api.load(REPO)
@@ -313,6 +358,7 @@ def _validate_one(path: Path, document: dict, roles: set[str], capability_names:
         for item in ((document.get("ops") or {}).get("validate") or [])
     }
     provider_templates = set(context_templates if domain == "context" else ())
+    binding_templates = set()
     for provider in resources.get("providers") or []:
         if not _path_exists(str(provider)):
             errors.append("%s: provider does not exist: %s" % (_rel(path), provider))
@@ -324,10 +370,10 @@ def _validate_one(path: Path, document: dict, roles: set[str], capability_names:
     for binding in resources.get("api_bindings") or []:
         if not _path_exists(str(binding)):
             errors.append("%s: api binding does not exist: %s" % (_rel(path), binding))
-    for item in resources.get("read") or []:
-        if item.get("status") == "implemented" and item.get("uriTemplate") not in provider_templates:
-            errors.append("%s: implemented uriTemplate not provided: %s"
-                          % (_rel(path), item.get("uriTemplate")))
+            continue
+        binding_templates |= _binding_resource_templates(str(binding))
+    errors.extend(_validate_resource_read_surface(path, resources, provider_templates,
+                                                  binding_templates))
 
     for mutation in document.get("mutations") or []:
         errors.extend(_validate_write_authorities(path, mutation, truth_paths))

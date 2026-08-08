@@ -54,6 +54,41 @@ if not any("must be declared in ops.validate" in error for error in probe_errors
     print("✗ mutation validate_after outside ops.validate should fail")
     raise SystemExit(1)
 
+probe_errors = validate_domains._validate_resource_read_surface(
+    validate_domains.Path(probe_path),
+    {
+        "read": [
+            {"uriTemplate": "team://surface/{project}", "status": "implemented"},
+            {"uriTemplate": "team://planned/{id}", "status": "planned"},
+        ],
+    },
+    {"team://surface/{project}"},
+    {"team://surface/{project}"},
+)
+if probe_errors:
+    print("✗ implemented provider/binding read surface should pass:", probe_errors)
+    raise SystemExit(1)
+
+probe_errors = validate_domains._validate_resource_read_surface(
+    validate_domains.Path(probe_path),
+    {"read": [{"uriTemplate": "team://surface/{project}", "status": "implemented"}]},
+    {"team://surface/{project}", "team://extra/{id}"},
+    {"team://surface/{project}"},
+)
+if not any("not declared implemented" in error for error in probe_errors):
+    print("✗ provider template outside resources.read should fail")
+    raise SystemExit(1)
+
+probe_errors = validate_domains._validate_resource_read_surface(
+    validate_domains.Path(probe_path),
+    {"read": [{"uriTemplate": "team://surface/{project}", "status": "implemented"}]},
+    {"team://surface/{project}"},
+    set(),
+)
+if not any("not registered by api binding" in error for error in probe_errors):
+    print("✗ provider template missing from api binding should fail")
+    raise SystemExit(1)
+
 probe_errors = validate_domains._validate_manager(
     validate_domains.Path(probe_path),
     {"status": "implemented", "profile": "project-manager", "skills": ["project-governance"]},
