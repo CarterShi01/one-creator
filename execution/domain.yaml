@@ -1,0 +1,51 @@
+# execution/domain.yaml —— Execution 域 manifest(协议 §1.2 · ADR 0100 ③⑨ · ADR 0033)
+#
+# 【为什么现在建】brief §4.1 前置 B:C0 那三条(harness payload / session transcript /
+#   Hermes 卡内)归 Execution 域,而六份 manifest 里没有它。
+#
+# 【本域最特别的一点:它登记的东西 OC 大部分管不着】
+#   Hermes 的 `kanban.db` 与 `cron/jobs.json` 是**上游 authority**(storage-plane.md §3 ⑥):
+#   OC 不碰、只读导出补备份缺口。C0 的 payload 由 harness 组装,`truth_owner: federated`,
+#   **OC 在里面一个字节都不存**(ADR 0100 ③)。
+#   代价是接受一份「登记了但管不着」的条目 —— ADR 0100「坏/代价」第三条已明写。
+#   收益是**跨界的上浮边第一次可表达**:没有这份登记,session 的结论永远上不来。
+schema_version: 1
+domain: execution
+title: Execution
+summary: Hermes Task/Card/Run 与手侧会话的执行域;OC 只做 adapter,不复制本地执行真相。
+truth:
+  kind: adapter-external
+  owner: execution
+  paths:
+    # 上游 authority(⑥ 外部介质):OC 不写,只读导出
+    - $HERMES_HOME/kanban.db
+    - $HERMES_HOME/cron/jobs.json
+    - brain-mcp/domains/execution/hermes_native.py
+  # 全 OC 唯一一处直 import `hermes_cli.kanban_db` 的站点(ADR 0033 的纪律)。
+  # 读边界落在这里,而不是 kanban_tools.py —— 后者是工具面,经它取。
+  public_read_boundary: brain-mcp/domains/execution/hermes_native.py
+refs:
+  schemes: [board, kanban]
+resources:
+  providers:
+    - brain-mcp/app/board_resources.py
+  api_bindings:
+    - brain-mcp/app/board_resources_api.py
+  read:
+    - uriTemplate: board://{project}/mine
+      visibility: scoped
+      status: implemented
+mutations: []
+ops: {}
+manager:
+  status: none
+  note: >-
+    刻意 none:Execution 的 authority 在 Hermes,不在 OC。给一个 OC 侧 manager
+    等于声称能管一份自己不拥有的真相。
+commands: []
+disclosure:
+  l0:
+    route: domain-summary
+  l2:
+    resources:
+      - board://{project}/mine

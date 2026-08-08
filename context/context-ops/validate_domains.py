@@ -26,7 +26,10 @@ if str(REPO) not in sys.path:
 from capability import api as capability_api  # noqa: E402
 
 SCHEMA = REPO / "context" / "core" / "domain-manifest.schema.json"
-DOMAIN_DIRS = ("team", "project", "goal", "infra", "context", "workitem")
+# ADR 0100 ⑨ / brief §4.1 前置 B:memory 与 execution 是 carriers[] 的落点,
+# 协议 §1.2 早已判它们「终态需要自己的 manifest」,本轮补齐(只描述现状,不改行为)。
+DOMAIN_DIRS = ("team", "project", "goal", "infra", "context", "workitem",
+               "memory", "execution")
 HUMAN_CONFIRMATION_MARKERS = ("明确点头", "显式点头", "用户点头", "用户确认", "确认?")
 APPROVAL_CONTEXT_MARKERS = ("approval_prepare", "approval_ref", "approval_choice", "approval_source")
 

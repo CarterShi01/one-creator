@@ -1,0 +1,50 @@
+# memory/domain.yaml —— Memory 域 manifest(协议 §1.2「终态需要自己的 manifest」· ADR 0100 ⑨)
+#
+# 【为什么现在建】brief §4.1 前置 B:`MEMORY.md` / `USER.md` / 项目记忆 / `runlog` 这几条
+#   carrier 归 Memory 域,而六份 manifest 里没有它 —— 没有落点,carriers 一写就红。
+#
+# 【本轮只描述现状,不改行为】三处刻意留白,都是现状不是遗漏:
+#   · 没有声明侧 `<domain>/api.py`。Memory 的 truth 是**文件树**不是声明 YAML,
+#     与 goal/infra/context 形态不同;读边界落在业务层的归属闸上(见 public_read_boundary)。
+#   · `resources.read: []`。`memory://` 的读模板今天登记在 `context/domain.yaml` ——
+#     那正是协议 §1.3 刺 #6(context 被误当第六个管理域)。在这里再写一份就是第二张模板表
+#     (违反 §9 不变量 5)。收口归 M6,不在本轮。
+#   · `mutations: []`。写口今天是双轨(`memory_tools.py` vs `memory_center.py`),
+#     登记会一次登记两套写口、把违反固化成声明。收口是 M6 #1(**优先级最高**:
+#     旧模型下只是「迁移没做完」,新模型下是协议 §2.1「同一主体两个 truth」的违反)。
+schema_version: 1
+domain: memory
+title: Memory
+summary: 中心 Memory 空间与全局/项目记忆正文的资源域;C3 principal 与 C2 project 记忆的落点。
+truth:
+  kind: file-tree
+  owner: memory
+  paths:
+    # 中心 Memory 根:OC_MEMORY_ROOT > <HERMES_HOME>/memory > 仓内兜底
+    # (唯一解析站点 brain-mcp/domains/memory/memory_space.py::root())
+    - $OC_MEMORY_ROOT
+    - $HERMES_HOME/memories/MEMORY.md
+    - $HERMES_HOME/memories/USER.md
+    - brain-mcp/domains/memory/memory_space.py
+  # 归属闸:读 Memory 正文必经它判可见性(can_see → project.members)。
+  # 不是 memory_api.py —— 那是 MCP 门面,门面不是边界。
+  public_read_boundary: brain-mcp/domains/memory/memory_center.py
+refs:
+  # ⚠️ `context/domain.yaml` 今天**也**列着这两个 scheme —— 那是刺 #6 的现状,不是重复声明。
+  #    这里登记的是「本域资源的地址用什么 scheme」,收口后 context 那份该缩回去。
+  schemes: [memory, runlog]
+resources:
+  providers: []
+  api_bindings: []
+  read: []
+mutations: []
+ops: {}
+manager:
+  status: planned
+  note: >-
+    Memory 尚无 manager profile。前置是 M6 #1 双轨收口 —— 在同一主体还有两个 truth 时
+    立 manager,等于给违反配一个负责人。
+commands: []
+disclosure:
+  l0:
+    route: domain-summary
