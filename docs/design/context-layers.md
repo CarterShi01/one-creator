@@ -187,7 +187,7 @@ accrual: upsert + compact: curate     ≡ 有 promote-gate 的 curated    MEMORY
 | **索引树** | `root` | `true` | 每个 subject 的根**恰好一个** |
 | | `root_ref` | 枝必填,指回根 | 孤儿枝闸(§3.2) |
 | | `budget` | 字节数,**只对根有意义** | 可读出、**不设 CI 门** |
-| **积累** | `writer` | `human` · `agent` · `machine` | `agent` ⟹ 必须能追溯到一条 `mutations[]`;`machine` ⟹ 必须有 doctor |
+| **积累** | `writer` | **数组**,取自 `human` · `agent` · `machine` | `agent` ⟹ 必须能追溯到一条 `mutations[]`;`machine` ⟹ 必须有 doctor |
 | | `accrual` | `append` · `upsert` | 与 `compact` 组合派生 archive/curated(§4.3) |
 | **精简** | `compact` | `never` · `in-place` · `curate` | |
 | | `promote_to` | 上一层的 `subject` 值 | 只许向寿命更长的主体 |
@@ -200,6 +200,29 @@ accrual: upsert + compact: curate     ≡ 有 promote-gate 的 curated    MEMORY
 
 **`injection` 字段刻意不存在** —— 它是 `root`/`root_ref` 的推论(根常驻、枝按需),
 留着就是第二套词汇。
+
+### 5.1 契约字段 ≠ 登记字段(创始人裁决 2026-08-08)
+
+上表 17 个是**契约字段** —— 它们全部从 §1 的定义四子句推出,是「这份上下文**是什么**」。
+另有四个键是「**登记这件事**本身」的属性,推不出定义四子句,但没有它们 `carriers[]` 写不出来:
+
+| 登记字段 | 为什么不在上表 | 谁在用 |
+|---|---|---|
+| `id` | 不是上下文的属性,是**条目的名字** | `root_ref` 指它;§4.4 根唯一/孤儿枝两条闸靠它 |
+| `status` | `implemented` / `planned` —— 说的是**实现进度**,不是上下文性质 | 让缺口可被 doctor 看见(同 `context-registry.yaml` 既有约定) |
+| `reads_via` | 指向 `resources.read[]` 的模板名 | 协议 §9 不变量 5:不得新写第二份模板表 |
+| `schema` | frontmatter 形检文件 | 只对 `form: doc` 类有意义 |
+
+**判据没有放松,而是分了两层**:§1 那把尺量的是「这份上下文是什么」,量不到「它在册子里怎么记」。
+把 `id` 塞进上表会让「全部字段都由四子句推出」这句话变假;把它排除在 schema 之外则 `carriers[]`
+根本写不出来。故 `carrier.schema.json` 分两组声明,两组各自闭集,`additionalProperties: false` 不变。
+
+> **推论**:`ref` 与 `reads_via` 不重复 —— 前者是这条 carrier 自己的地址(契约),
+> 后者是它经哪条已登记模板被读到(登记)。同时写两份模板表才是协议 §9 不变量 5 要挡的东西。
+
+**`writer` 收成数组**(同裁决):§6 的 `docs/design/*.md` · `docs/adr/*.md` · `docs/research/*.md`
+三行本来就写着「agent+human」,单值 enum 表达不了。取值闭集不变,只是形状与
+`promote_to` / `audience` 对齐 —— 单写者写 `[agent]`,不再有第二种写法。
 
 ## 6. 全量登记
 

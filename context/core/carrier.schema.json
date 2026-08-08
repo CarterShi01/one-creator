@@ -2,11 +2,35 @@
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "$id": "https://one-creator.local/schema/carrier.schema.json",
   "title": "Carrier 条目(主体 subject 四层 · 根/枝索引树)",
-  "description": "出生控制:`carriers[]` 一条条目的字段闭集。字段表的单一真相源是 docs/design/context-layers.md §5(决策 ADR 0100),本文件逐行照抄,**一个不多一个不少**。★ 判据沿用 context-registry.yaml 头注那把尺:从定义四子句(喂给某个**主体**的**输入** / **无界**增长、不断**积累** / 可**定期清理或精简** / 住在某处、被多主体读)推不出来的字段就是死字段 —— 它判死过 divisions/external/direction/scope/authority,也判死了看似必要的 `injection`(它是 root/root_ref 的推论)。加新字段前先过 §1 那张推导表,再问它对应哪条机器闸。M1 阶段本 schema **尚无消费者**:`carriers[]` 落进各 domain.yaml 是 M2,那时由 context/core/domain-manifest.schema.json 以 $ref 引本文件(见 briefs/context-layers-spec-and-plan.md §4.1 前置 A)。M1 只立字段闭集与派生 tier 的红绿门,零行为变更。",
+  "description": "出生控制:`carriers[]` 一条条目的字段闭集。单一真相源是 docs/design/context-layers.md §5 + §5.1(决策 ADR 0100),本文件逐行照抄,**一个不多一个不少**。★ 判据沿用 context-registry.yaml 头注那把尺:从定义四子句(喂给某个**主体**的**输入** / **无界**增长、不断**积累** / 可**定期清理或精简** / 住在某处、被多主体读)推不出来的字段就是死字段 —— 它判死过 divisions/external/direction/scope/authority,也判死了看似必要的 `injection`(它是 root/root_ref 的推论)。★ 字段分两组(§5.1 裁决 2026-08-08):【契约字段】17 个,从四子句推出,说的是「这份上下文**是什么**」;【登记字段】4 个(id/status/reads_via/schema),说的是「**登记这件事**本身」,推不出四子句但没有它们 carriers[] 写不出来。分两组不是放松那把尺,是承认它量不到「在册子里怎么记」。加新字段前先判它属于哪一组,再问它对应哪条机器闸。",
   "type": "object",
   "additionalProperties": false,
-  "required": ["subject"],
+  "required": ["id", "subject", "medium", "status"],
   "properties": {
+    "id": {
+      "$comment": "登记字段(§5.1)",
+      "description": "【登记】稳定 id,同一 domain.yaml 内唯一。`root_ref` 指的就是它;§4.4 的根唯一闸与孤儿枝闸都靠它。刻意不在 §5 的契约表里 —— 它不是上下文的属性,是条目的名字。",
+      "type": "string",
+      "pattern": "^[a-z][a-z0-9-]*$"
+    },
+    "status": {
+      "$comment": "登记字段(§5.1)",
+      "description": "【登记】implemented 已建 | planned 已声明未实现(让缺口可被 doctor 看见,不躺在 TODO 里)| federated 归 harness/外部,OC 登记但管不着(ADR 0100「坏/代价」第三条:C0 就是这一档)。",
+      "enum": ["implemented", "planned", "federated"]
+    },
+    "reads_via": {
+      "$comment": "登记字段(§5.1)",
+      "description": "【登记】指向所在 domain.yaml 的 resources.read[] 模板;`[]` = 尚无读法(**显式空**,不是缺省 —— C0 那三条就是刻意空:OC 读不到)。机器闸:协议 §9 不变量 5,不得新写第二份模板表。与契约字段 ref 不重复:ref 是这条 carrier 自己的地址,reads_via 是它经哪条已登记模板被读到。",
+      "type": "array",
+      "uniqueItems": true,
+      "items": { "type": "string", "minLength": 1 }
+    },
+    "schema": {
+      "$comment": "登记字段(§5.1)",
+      "description": "【登记】frontmatter 形检文件(相对 context/core/)。只对有 frontmatter 的文档类有意义。",
+      "type": "string",
+      "minLength": 1
+    },
     "subject": {
       "description": "【定位】主体 —— 本轴取代旧的持久度 tier(ADR 0100 ②)。主体同时承担两件事:它**消费**这份上下文,且它的**生死界定**这份上下文的生死。机器闸:主体终结 ⟹ 必须命中一条 promote_to 或 evict(§4;孤儿闸落在 M4 的关单路径)。",
       "enum": ["hand-session", "workitem", "project", "principal"]
@@ -35,8 +59,11 @@
       "minimum": 1
     },
     "writer": {
-      "description": "【积累】谁写。机器闸:agent ⟹ 必须能追溯到一条 mutations[];machine ⟹ 必须有 doctor。",
-      "enum": ["human", "agent", "machine"]
+      "description": "【积累】谁写。**数组**(§5.1 裁决):§6 的 docs/design · docs/adr · docs/research 三行本来就写着「agent+human」,单值 enum 表达不了。取值闭集不变,形状与 promote_to / audience 对齐 —— 单写者写 [agent],不留第二种写法。机器闸:agent ⟹ 必须能追溯到一条 mutations[];machine ⟹ 必须有 doctor。",
+      "type": "array",
+      "minItems": 1,
+      "uniqueItems": true,
+      "items": { "enum": ["human", "agent", "machine"] }
     },
     "accrual": {
       "description": "【积累】追加还是就地覆写。与 compact 组合派生旧词汇(§4.3):append + never ≡ archive;upsert + in-place ≡ curated;upsert + curate ≡ 有 promote-gate 的 curated。旧词全部活下来,但不再是原语。",

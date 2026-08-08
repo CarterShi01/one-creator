@@ -37,6 +37,13 @@ jobs:
         run: |
           python3 context/context-ops/validate_registry.py
           python3 context/context-ops/validate_registry.py --selftest
+      - name: 上下文分层的两道门(ADR 0100)—— 派生 tier 逐条相等 · ref scheme 三处齐备
+        # ★ 第一道是承重前置:它成立 = 新旧模型同时为真 = 主体轴的重排是零行为变更。
+        #   门红了改的是 derive_tier 的 (subject, medium) 判断,不是存量 tier,更不是放宽本门。
+        # ★ 第二道守的是「加 scheme」这个动作 —— 它此前没有任何闸,而少登记一处的后果是
+        #   context_read 一律 not_found 且静默(work:// 是第一例,runlog 是第二例)。
+        #   靠人记得跑一次的门不是门,所以接在这里。
+        run: python3 context/context-ops/validate_registry.py --tier-parity --scheme-registration
       - name: records 承载的 validator 与生命周期红绿例(源布局)
         run: |
           python3 context/context-ops/validate-adr.py docs/adr
