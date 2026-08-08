@@ -167,7 +167,17 @@
     "mutation": {
       "type": "object",
       "additionalProperties": false,
-      "required": ["name", "kind", "writes", "approval", "implemented_by", "validate_after"],
+      "required": [
+        "name",
+        "kind",
+        "writes",
+        "approval",
+        "tool",
+        "api_binding",
+        "implemented_by",
+        "command_exposure",
+        "validate_after"
+      ],
       "properties": {
         "name": { "$ref": "#/$defs/token" },
         "kind": { "$ref": "#/$defs/token" },
@@ -176,13 +186,27 @@
           "minItems": 1,
           "items": { "type": "string", "minLength": 1 }
         },
+        "write_authorities": {
+          "type": "object",
+          "additionalProperties": {
+            "enum": [
+              "domain-truth",
+              "capability-catalog",
+              "external-runtime",
+              "adapter-external"
+            ]
+          }
+        },
         "forbidden_fields": {
           "type": "array",
           "items": { "$ref": "#/$defs/token" },
           "uniqueItems": true
         },
         "approval": { "type": "string", "minLength": 1 },
+        "tool": { "$ref": "#/$defs/token" },
+        "api_binding": { "type": "string", "minLength": 1 },
         "implemented_by": { "type": "string", "minLength": 1 },
+        "command_exposure": { "enum": ["l3", "hidden"] },
         "validate_after": {
           "type": "array",
           "minItems": 1,

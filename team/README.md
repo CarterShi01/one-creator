@@ -21,7 +21,6 @@ team/
 ├── core/            ① 源:唯一手写真相源
 │   ├── roster.yaml(+schema)   名册:有哪些角色 + 配装(labels/descriptor/bind)
 │   ├── roles/<role>.md         角色身份 SOUL(物化成原生 profile 的 SOUL.md)
-│   ├── resources.yaml(+schema) 统一资源注册表:skill/mcp/cc-plugin(toolset/cli 已移出=引擎原生/底座)
 │   ├── skills/<name>.md         OC 自建 SKILL.md 本体
 │   └── roster.example.yaml      roster v2 样例
 ├── materialize/     ② 确定性编译器:core → 运行的手(无 agent;机器/CI 跑)
@@ -77,9 +76,11 @@ bash team/materialize/views/gen-team.sh
 `config.overrides`/`distribution`/分发样板**不用手写** —— `install-team.sh` 先跑 `materialize/render/hermes/gen-profiles.py`
 (经 `materialize/assemble/manifest.py` IR)从 core 展开成 `.gen/profiles/<role>/`,再单向 git→机器。
 
-## 边界(与 brain-mcp 的缝)
+## 边界(与 brain-mcp / capability 的缝)
 
 - **team/** = 设计时 as-code(声明 + 编译 + 治理 + 验证)。
+- **capability/** = 全局能力目录:`capability/core/catalog.yaml` 登记 skill/mcp/cc-plugin/command/hook,
+  Team 只通过 roster bindings 选择和分发这些能力。
 - **brain-mcp/** = 运行时:手经 MCP 调的意图(work/team/squad/learn/recall)+ 运行态(squad/projects/bridge worker)+ **学习闭环本体(reflux)**。
 - **共享缝**:brain-mcp `import materialize/resolve/roster_resolver` 读 `core/roster.yaml` —— team 是源、brain 是消费者。
 

@@ -9,7 +9,7 @@
 - **harness / 执行器** = agent 的运行时/CLI(Claude Code、Codex 都是一个 harness)。本目录 = OC 对**某个执行器的工作模式适配**,
   与 `bridge/` 已有的执行层关注点同族(`hands.yaml` = 引擎注册表 · `bridge.py` = 人驱动 worker),
   所以归 `team/bridge/<executor>/`(`cc` 现在,`codex` 将来)。与下列概念正交:
-  - `roster.yaml` = 角色 + 能力(`description` 路由面 + bindings/selector) · `resources.yaml` = 资源端点(skill/mcp/cc-plugin,ADR 0036 合并旧 tools.yaml/capability-descriptions.yaml/plugins.yaml) · `roles/<role>.md` = 角色身份。
+  - `roster.yaml` = 角色 + 能力(`description` 路由面 + bindings/selector) · `capability/core/catalog.yaml` = 资源端点(skill/mcp/cc-plugin,ADR 0036 合并旧 tools.yaml/capability-descriptions.yaml/plugins.yaml) · `roles/<role>.md` = 角色身份。
   - 这些都不是"CC 该怎么操作"。**"CC 的工作模式(命令/hook/subagent 装配)"是执行器关注点 → `team/bridge/<executor>/`**。
   - ⚠️ 注意区分:组队**方法论**(seat-validator/模式/team-architect)在 `team/team-ops/`,不在这里;本目录只管"把声明投影到某个执行器"。
 - 这是 ADR 0007 **③物化层**的 CC 目标声明源(物理 `.claude/` 永不手写,从这里 + roster 派生)。
@@ -20,7 +20,7 @@ team/bridge/cc/
 ├── README.md                 # 本文 = 设计
 ├── oc-init.sh                # ★一条命令初始化(tailnet 自检→条件 pull→cc --apply→brain-mcp 座舱自动注册→可选 Windows 手→登录提示)
 ├── tool-policy.yaml          # role→CC 工具类(read_only/read_test/write)最小授权映射(ADR 0013)
-├── commands/                 # slash 命令 prompt 本体(清单以 resources.yaml kind:command 为准)
+├── commands/                 # slash 命令 prompt 本体(清单以 capability catalog kind:command 为准)
 │   ├── do.md                 # /do slash 命令(提一件事→一次摊开建活/拆图/配队→确认后同步后台)
 │   ├── next.md               # /next slash 命令(先对账→再给出当前轮到你的卡/升级/验收)
 │   ├── team.md               # /team 显式团队域入口(看团队/咨询/能力开关/议事)
@@ -47,7 +47,7 @@ team/bridge/project.sh cc --apply
 ```
 它做四件,把 OC work-mode 物化进 **用户级 `~/.claude/`**(装一次,所有 project 的 CC 都有):
 1. **subagents**:遍历 roster → 生成 `~/.claude/agents/<role>.md`(`tools` 从 owns/does_not 最小授权;只读角色锁 Read/Grep/Glob,写角色给最小写集;`skills`/`mcpServers` 从 roster/tools)。
-2. **commands**:从 `resources.yaml` 的 `kind:command` 投影 `core/commands/<name>.md` → `~/.claude/commands/`(于是有 `/ask` `/do` `/next` `/result` `/learn` `/brain` 及显式域入口 `/team` `/work` `/project` `/ocgoal`)。
+2. **commands**:从 `capability/core/catalog.yaml` 的 `kind:command` 投影 `core/commands/<name>.md` → `~/.claude/commands/`(于是有 `/ask` `/do` `/next` `/result` `/learn` `/brain` 及显式域入口 `/team` `/work` `/project` `/ocgoal`)。
 3. **hooks**:读 `hooks.yaml` 注册表 → 把每条声明的 hook 复制为 `~/.claude/hooks/oc-<name>.sh` 并幂等**合并**进 `~/.claude/settings.json`(声明驱动,加 hook 零代码改动)。
 4. **brain-mcp 手面**:注册 `claude mcp add --scope user brain-mcp …`(默认 hand persona,ADR 0011 失明)。
 

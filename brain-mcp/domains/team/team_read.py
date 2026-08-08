@@ -44,7 +44,7 @@ def register(mcp, *, io, persona=None):
     @mcp.tool()
     def team_resources(project: str | None = None, hand: str = "cc") -> dict:
         """本项目可装的**资源候选**(skill/mcp/plugin,带描述),供 `/team` 咨询面挑装备 —— 经 brain 返回,
-        **任何项目手都能查**(不依赖本地 `team/`;这才让"装备咨询"在项目手里成立)。候选 = `resources.yaml`
+        **任何项目手都能查**(不依赖本地 `team/`;这才让"装备咨询"在项目手里成立)。候选 = `capability/core/catalog.yaml`
         按 labels.project/hand scope 过滤(单一真相源,ADR 0036);手侧 Opus 据描述挑最小子集(只读,不 enable;
         真开走 `/team enable`)。cli/toolset 不收(ADR 0038)。**只读、任何手可读**(ADR 0041)。"""
         return TEAM.project_resource_candidates(project, hand)

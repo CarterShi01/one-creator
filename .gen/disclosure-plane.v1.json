@@ -184,6 +184,6 @@
   "schema_version": 1,
   "source": {
     "path": ".gen/domain-capabilities.v1.json",
-    "sha256": "4a73ceeacd345e6a840e07107a3666de83786a2c0f20a1ff2f3c24ba6b86d796"
+    "sha256": "bb69a1c7a56ae4d3cf1758bda967b8b707579a708f2d29c1eb47ecc53169fa42"
   }
 }

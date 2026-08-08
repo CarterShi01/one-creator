@@ -9,7 +9,7 @@ role 能力面是 A2A-native descriptor,这里渲染成两份投影:
 每个角色产出 .gen/profiles/<role>/:
   · SOUL.md             ← roles/<role>.md
   · profile.yaml        ← name + description(渲染串)+ external_bridge marker
-  · config.overrides.yaml ← model + toolsets(resolved)+ agent.disabled_toolsets + mcp_servers(resolved→resources.yaml 端点)
+  · config.overrides.yaml ← model + toolsets(resolved)+ agent.disabled_toolsets + mcp_servers(resolved→capability catalog 端点)
   · distribution.yaml   ← native manifest
   · resources.json      ← 压平后的 {skills,mcp,plugins,toolsets}(install-team / cc-adapter 消费,不再 re-parse roster)
 另:.gen/roles.tsv(name|hand,install-team 角色清单)· .gen/agent-cards/<role>.json
@@ -49,7 +49,7 @@ DIST_TMPL = {
 # (手经 agentgateway 收窄+聚合视图消费,不再直连 upstream;凭证集中网关、进 ADR 0059
 # 用量账本)。名单/host/port 单一真相源 = roster_resolver(CC 侧 install-team 5d 同源消费)。
 def _mcp_cfg(t, name=None, role=None, n_http=1):
-    """resources.yaml 端点 → Hermes profile config.yaml 的 mcp_servers 条目。
+    """capability catalog 端点 → Hermes profile config.yaml 的 mcp_servers 条目。
     Hermes 按 transport 分:stdio = command + args(端点是命令串,空格切分);
     http/streamable = url;sse = url + transport: sse(见 vendor mcp_tool.py / native-mcp.md)。
     旧实现无脑写 url,stdio 会当 URL 解析失败 → 这里按 transport 正确投影。"""
@@ -84,7 +84,7 @@ def tier0_shelf(resources, hand):
 def main(roster_path=None):
     roster = rres.load_roster(roster_path or os.path.join(TEAM, "core", "roster.yaml"))
     defaults = roster.get("defaults", {}) or {}
-    tools = rres.tools_view()   # ADR 0036:派生自 resources.yaml(取代 tools.yaml 端点表)
+    tools = rres.tools_view()   # ADR 0036:派生自 capability catalog(取代 tools.yaml 端点表)
     reg = rres.load_resources()
     # Hermes 纯脑角色 toolset 收窄:源 = render/hermes/toolset-policy.yaml(镜像 CC tool-policy;hand-specific
     #   收窄归 adapter,不进中立 roster —— flat-artifact-kinds)。role → 禁用 toolset 列表;未列 = 不禁用。

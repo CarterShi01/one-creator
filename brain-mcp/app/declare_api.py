@@ -69,7 +69,11 @@ def project_upsert(slug, description, title=None, category=None, division=None,
 
 def team_upsert(scope, name, body, intent_id=None,
                 approval_ref=None, approval_choice=None, approval_source=None):
-    """建/改一条 team 声明。scope=resource → capability catalog;scope=role → roster.yaml。
+    """建/改一条 team/capability 声明。
+
+    `scope=role` 写 `team/core/roster.yaml`;`scope=resource` 是兼容 façade,
+    写 `capability/core/catalog.yaml`。在 Capability 拥有独立 domain contract 之前,
+    不新增裸 `capability_upsert` 工具,避免出现"有 mutation、无 domain"的第二套事实源。
 
     `body` = 该条目的 YAML 映射体(**不含 name**,name 从参数来)。
     写入后跑 `validate_roster.py`,**红则整文件回滚并报错** —— 安全不靠"不让写",
@@ -141,7 +145,7 @@ def register(mcp, *, io, persona=None):
                                approval_choice: str | None = None,
                                approval_source: str | None = None,
                                ctx: Context | None = None) -> dict:
-        """建/改 team 声明。scope=resource|role;body=条目 YAML 体(不含 name)。过 validate_roster 否则回滚。"""
+        """建/改 team/capability 声明。scope=role 写 roster;scope=resource 写 capability catalog。"""
         return await io(team_upsert, scope, name, body, None, approval_ref,
                         approval_choice, approval_source)
 

@@ -1,7 +1,7 @@
 ---
 description: "落地之前先推敲:这个要求合不合理、时机对不对、视角对不对、天花板在哪;产物是一份丰富到位的 agent prompt"
 argument-hint: "<一个想法 / 一个问题 / 一句要求>"
-# surfaces 退役(flat-artifact-kinds):投哪些手 = resources.yaml hand label + capability-matrix。不进 Hermes(它是被问的脑本身)。
+# surfaces 退役(flat-artifact-kinds):投哪些手 = capability catalog hand label + capability-matrix。不进 Hermes(它是被问的脑本身)。
 ---
 
 # /ask — 把一个想法推敲到能交给 agent

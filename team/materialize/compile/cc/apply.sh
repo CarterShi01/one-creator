@@ -122,7 +122,7 @@ for _r in roles:
                 os.remove(_ap)
 
 # 命令(flat-artifact-kinds:command 一等 kind):清单从 render/emit.py hand-global 解析
-# (resources.yaml kind:command,hand ∈ {'*',claude-code}),策略从 hands.yaml capability-matrix
+# (capability catalog kind:command,hand ∈ {'*',claude-code}),策略从 hands.yaml capability-matrix
 # (projection.emit.command);本体在 core/commands/<name>.md。不再 listdir + 读 frontmatter surfaces。
 # **绝不物化进 Hermes**——动词在 Hermes 原生(matrix hermes.emit.command=skip;见 commands/README.md)。
 sys.path.insert(0, os.path.join(team, "materialize", "compile"))
@@ -141,9 +141,9 @@ for _dep in ("track.md", "reflux.md"):
         os.remove(_dp)
 
 # hooks(flat-artifact-kinds:hook 一等 kind):清单从 render/emit.py hand-global 解析
-# (resources.yaml kind:hook,hand ∈ {'*',claude-code},enabled != false),策略从 capability-matrix
+# (capability catalog kind:hook,hand ∈ {'*',claude-code},enabled != false),策略从 capability-matrix
 # (projection.emit.hook=native)→ intent 映射成 CC 事件 → 复制 oc-<name>.sh + 幂等合并 settings.json。
-# ★加 ambient 注入 = render/cc/hooks/ 放脚本 + resources.yaml 加一条 kind:hook;不改本 adapter(范式可扩展)。
+# ★加 ambient 注入 = render/cc/hooks/ 放脚本 + capability catalog 加一条 kind:hook;不改本 adapter(范式可扩展)。
 INTENT_TO_CC_EVENT = {
     "session-start": "SessionStart",
     "periodic-nudge": "UserPromptSubmit",

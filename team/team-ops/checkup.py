@@ -237,7 +237,7 @@ def main():
     print(f"\n【资源治理】(零 LLM)注册 {n_res} 资源 · 角色实际用到 {n_used}")
     if rf["orphan"]:
         print(f"  ◐ 孤儿(注册但无角色 resolve 到的 skill/plugin):{rf['orphan']}")
-        print(f"     → STEWARDSHIP:① 给某角色 bind/binding 用上,或 ② 从 resources.yaml 下线")
+        print(f"     → STEWARDSHIP:① 给某角色 bind/binding 用上,或 ② 从 capability catalog 下线")
     if rf["no_desc"]:
         print(f"  ❌ 资源缺 does 描述(equip 无法标注、推荐失准):{rf['no_desc']}")
     if rf["dup_desc"]:

@@ -38,12 +38,18 @@ mutations:
     writes:
       - team/core/roster.yaml
       - capability/core/catalog.yaml
+    write_authorities:
+      capability/core/catalog.yaml: capability-catalog
     forbidden_fields: []
     approval: explicit-human-confirmation
+    tool: team_upsert
+    api_binding: brain-mcp/app/declare_api.py
     implemented_by: brain-mcp/usecases/declare.py
+    command_exposure: l3
     validate_after:
       - python3 team/materialize/model/validate_roster.py
     status: implemented
+    note: scope=resource is a compatibility facade for capability/core/catalog.yaml until Capability has its own domain contract.
 ops:
   validate:
     - python3 team/materialize/model/validate_roster.py

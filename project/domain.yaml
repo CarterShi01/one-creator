@@ -29,7 +29,10 @@ mutations:
       - project/core
     forbidden_fields: [exposure]
     approval: explicit-human-confirmation
+    tool: project_upsert
+    api_binding: brain-mcp/app/declare_api.py
     implemented_by: brain-mcp/usecases/declare.py
+    command_exposure: l3
     validate_after:
       - python3 project/materialize/model/validate_projects.py
     status: implemented

@@ -1,7 +1,7 @@
 ---
 description: "OC 工作模式(活的事):/work 领卡执行 · /work new 起草并建 WorkItem · /work items 看业务项 · /work plan 拆卡落板(软分派/硬落卡)· /work <卡号> 干指定卡"
 argument-hint: "[new <目标> | items | plan [<orchestrator>] <目标> | <卡号> | [n] [project]]"
-# surfaces 退役(flat-artifact-kinds):投哪些手 = resources.yaml hand label + capability-matrix。不进 Hermes(动词在 Hermes 是原生,见 README)。plan 段任何手可跑(ADR 0089:team_commit 已进手面)。
+# surfaces 退役(flat-artifact-kinds):投哪些手 = capability catalog hand label + capability-matrix。不进 Hermes(动词在 Hermes 是原生,见 README)。plan 段任何手可跑(ADR 0089:team_commit 已进手面)。
 ---
 
 > **恢复为显式域命令(2026-08-08):** `/do` / `/next` 仍是默认人机入口。

@@ -218,7 +218,7 @@ def _record_team_drafts(role, changed_paths, note):
             "skill_candidate",
             f"Line-B 候选 skill: {name}",
             (note or "Line-B reflux reflect 从项目 memory 中提炼出的 procedural 经验。")[:500],
-            effect="批准后进入 team/core/skills 与 team/core/resources.yaml,成为受治理的团队能力。",
+            effect="批准后进入 team/core/skills 与 capability/core/catalog.yaml,成为受治理的团队能力。",
             name=name,
             skill_content=content,
             description=desc,

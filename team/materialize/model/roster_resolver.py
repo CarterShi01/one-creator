@@ -470,9 +470,11 @@ def scope_resources(roster, select="*", role=None):
     return {k: sorted(v) for k, v in acc.items()}
 
 
-# ─────────── 资源注册表(底座对称:resource 也带 label,同一 selector 可选中)───────────
+# ─────────── 能力目录(底座对称:resource 也带 label,同一 selector 可选中)───────────
 def load_resources(path=None, normalize=True):
-    """统一资源注册表(resources.yaml):{resources:[{name,labels:{kind,...},description,...}]}。
+    """统一能力目录(canonical: capability/core/catalog.yaml).
+
+    Shape: {resources:[{name,labels:{kind,...},description,...}]}.
     ★归一化(normalize=True):两处回升(运行期便利,非持久;文件/schema 真相在嵌套形)——
       ① kind 真相源 = labels.kind(ADR 0047:OC 分类→K8s labels)→ 回升到顶层 r['kind']。
       ② kind-exclusive payload 块(flat-artifact-kinds opt-B:mcp/cc-plugin/command/hook 各一个 <kind> 块)
@@ -535,7 +537,7 @@ def resources_in_scope(project=None, hand=None, registry=None):
     return out
 
 
-# ── legacy 形状派生(零漂移:旧 3 文件的消费者改读这些,resources.yaml 是唯一真相)──
+# ── legacy 形状派生(零漂移:旧 3 文件的消费者改读这些,capability catalog 是唯一真相)──
 def tools_view(registry=None):
     """派生旧 tools.yaml 的 {tools: {name: {invoke,kind,transport,endpoint,identity,targets,does,note?,ref?}}}。
     只含 mcp 服务件(cli 已移出资源注册表:底座二进制按名直接调)。"""

@@ -21,7 +21,7 @@
 list/show/validate/instantiate。真跑统一创建 WorkItem/root graph；authoring 走直接编辑 `workflows/*.yaml`。
 
 ## 注册(as-code,自动物化)
-两者在 `team/core/resources.yaml` 登记为 `transport: stdio` + `endpoint: python3 /one-creator/workflows/mcp/<x>.py`,
+两者在 `capability/core/catalog.yaml` 登记为 `transport: stdio` + `endpoint: python3 /one-creator/workflows/mcp/<x>.py`,
 经 roster bind(oc-workflows→info-interaction-officer / workflow-ops→workflow-builder)+ gen-profiles 物化成
 profile `config.yaml` 的 `mcp_servers`(stdio command),install-team 部署。**无独立容器**。
 

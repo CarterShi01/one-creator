@@ -8,6 +8,7 @@
 
 from __future__ import annotations
 
+import ast
 import glob
 import importlib.util
 import json
@@ -32,6 +33,12 @@ DOMAIN_DIRS = ("team", "project", "goal", "infra", "context", "workitem",
                "memory", "execution")
 HUMAN_CONFIRMATION_MARKERS = ("明确点头", "显式点头", "用户点头", "用户确认", "确认?")
 APPROVAL_CONTEXT_MARKERS = ("approval_prepare", "approval_ref", "approval_choice", "approval_source")
+KNOWN_WRITE_AUTHORITIES = {
+    "domain-truth",
+    "capability-catalog",
+    "external-runtime",
+    "adapter-external",
+}
 
 
 def _load_yaml(path: Path):
@@ -111,10 +118,257 @@ def _command_paths(command: str) -> list[str]:
     return found
 
 
-def _load_team_catalogs() -> tuple[set[str], set[str], dict[str, dict]]:
+def _path_spec_subject(spec: str) -> str:
+    """Return the path-like subject of a manifest path spec.
+
+    Manifest paths may carry a suffix such as `$HERMES_HOME/oc.db:workitem`.
+    The file path remains the authority boundary; the suffix narrows the store
+    table/collection and should not break write-to-truth matching.
+    """
+    text = str(spec)
+    head = text.split(":", 1)[0]
+    if ":" in text and "/" in head:
+        return head
+    return text
+
+
+def _write_is_covered_by_truth(write: str, truth_paths: list[str]) -> bool:
+    subject = _path_spec_subject(write).rstrip("/")
+    for raw in truth_paths:
+        truth = _path_spec_subject(raw).rstrip("/")
+        if subject == truth or write == raw:
+            return True
+        if "*" in truth:
+            static_prefix = truth.split("*", 1)[0].rstrip("/")
+            if subject == static_prefix or subject.startswith(static_prefix + "/"):
+                return True
+        elif truth.startswith(subject + "/"):
+            return True
+    return False
+
+
+def _validate_write_authorities(path: Path, mutation: dict, truth_paths: list[str]) -> list[str]:
+    errors = []
+    writes = [str(item) for item in (mutation.get("writes") or [])]
+    authority_by_write = {
+        str(key): str(value)
+        for key, value in (mutation.get("write_authorities") or {}).items()
+    }
+    for entry, authority in authority_by_write.items():
+        if entry not in writes:
+            errors.append("%s: mutation %s write_authorities key is not in writes: %s"
+                          % (_rel(path), mutation.get("name"), entry))
+        if authority not in KNOWN_WRITE_AUTHORITIES:
+            errors.append("%s: mutation %s unknown write authority %s for %s"
+                          % (_rel(path), mutation.get("name"), authority, entry))
+        if authority == "capability-catalog" and entry != str(capability_api.CANONICAL):
+            errors.append("%s: mutation %s capability-catalog authority must target %s, got %s"
+                          % (_rel(path), mutation.get("name"), capability_api.CANONICAL, entry))
+
+    for entry in writes:
+        if _write_is_covered_by_truth(entry, truth_paths):
+            continue
+        if entry in authority_by_write:
+            continue
+        errors.append("%s: mutation %s writes outside domain truth without write_authorities: %s"
+                      % (_rel(path), mutation.get("name"), entry))
+    return errors
+
+
+def _validate_mutation_validate_after(path: Path, mutation: dict,
+                                      ops_validate: set[str]) -> list[str]:
+    errors = []
+    for command in mutation.get("validate_after") or []:
+        if str(command) not in ops_validate:
+            errors.append("%s: mutation %s validate_after must be declared in ops.validate: %s"
+                          % (_rel(path), mutation.get("name"), command))
+    return errors
+
+
+def _binding_resource_templates(path_spec: str) -> set[str]:
+    path = REPO / path_spec
+    tree = ast.parse(path.read_text(encoding="utf-8"), filename=str(path))
+    templates = set()
+    for node in ast.walk(tree):
+        if not isinstance(node, (ast.FunctionDef, ast.AsyncFunctionDef)):
+            continue
+        for decorator in node.decorator_list:
+            if not isinstance(decorator, ast.Call):
+                continue
+            func = decorator.func
+            if not isinstance(func, ast.Attribute) or func.attr != "resource":
+                continue
+            if decorator.args and isinstance(decorator.args[0], ast.Constant):
+                value = decorator.args[0].value
+                if isinstance(value, str):
+                    templates.add(value)
+    return templates
+
+
+def _binding_tool_names(path_spec: str) -> set[str]:
+    path = REPO / path_spec
+    tree = ast.parse(path.read_text(encoding="utf-8"), filename=str(path))
+    names = set()
+    for node in ast.walk(tree):
+        if isinstance(node, (ast.FunctionDef, ast.AsyncFunctionDef)):
+            for decorator in node.decorator_list:
+                if not isinstance(decorator, ast.Call):
+                    continue
+                func = decorator.func
+                if isinstance(func, ast.Attribute) and func.attr == "tool":
+                    names.add(node.name)
+                if isinstance(func, ast.Name) and func.id == "expose":
+                    if decorator.args and isinstance(decorator.args[0], ast.Constant):
+                        value = decorator.args[0].value
+                        if isinstance(value, str):
+                            names.add(value)
+        if isinstance(node, ast.Assign):
+            for target in node.targets:
+                if not isinstance(target, ast.Attribute) or target.attr != "__name__":
+                    continue
+                if isinstance(node.value, ast.Constant) and isinstance(node.value.value, str):
+                    names.add(node.value.value)
+    return names
+
+
+def _mutation_execution_names(path_spec: str) -> set[str]:
+    path = REPO / path_spec
+    tree = ast.parse(path.read_text(encoding="utf-8"), filename=str(path))
+    names = set()
+    for node in ast.walk(tree):
+        if not isinstance(node, ast.Call):
+            continue
+        func = node.func
+        if not isinstance(func, ast.Attribute) or func.attr not in ("execute", "execute_async"):
+            continue
+        if not isinstance(func.value, ast.Name) or func.value.id != "MUTATION":
+            continue
+        if node.args and isinstance(node.args[0], ast.Constant):
+            value = node.args[0].value
+            if isinstance(value, str):
+                names.add(value)
+    return names
+
+
+def _mutation_execution_sources() -> dict[str, set[str]]:
+    sources: dict[str, set[str]] = {}
+    roots = (REPO / "brain-mcp" / "app", REPO / "brain-mcp" / "domains")
+    for root in roots:
+        for path in root.rglob("*.py"):
+            rel = str(path.relative_to(REPO))
+            for name in _mutation_execution_names(rel):
+                sources.setdefault(name, set()).add(rel)
+    return sources
+
+
+def _validate_mutation_entrypoint(path: Path, mutation: dict) -> list[str]:
+    errors = []
+    name = mutation.get("name")
+    tool = mutation.get("tool")
+    api_binding = mutation.get("api_binding")
+    if tool != name:
+        errors.append("%s: mutation %s tool must match mutation name: %s"
+                      % (_rel(path), name, tool))
+    if not api_binding or not _path_exists(str(api_binding)):
+        errors.append("%s: mutation %s api_binding does not exist: %s"
+                      % (_rel(path), name, api_binding))
+        return errors
+    if mutation.get("status", "implemented") != "implemented":
+        return errors
+    tool_names = _binding_tool_names(str(api_binding))
+    if tool not in tool_names:
+        errors.append("%s: mutation %s tool not exposed by api_binding %s: %s"
+                      % (_rel(path), name, api_binding, tool))
+    execution_names = _mutation_execution_names(str(api_binding))
+    if name not in execution_names:
+        errors.append("%s: mutation %s not executed through mutation_contract in %s"
+                      % (_rel(path), name, api_binding))
+    return errors
+
+
+def _implemented_read_templates(resources: dict) -> set[str]:
+    return {
+        str(item.get("uriTemplate"))
+        for item in resources.get("read") or []
+        if item.get("status") == "implemented" and item.get("uriTemplate")
+    }
+
+
+def _validate_resource_read_surface(path: Path, resources: dict,
+                                    provider_templates: set[str],
+                                    binding_templates: set[str]) -> list[str]:
+    errors = []
+    implemented = _implemented_read_templates(resources)
+    for uri in sorted(implemented - provider_templates):
+        errors.append("%s: implemented uriTemplate not provided: %s" % (_rel(path), uri))
+    for uri in sorted(provider_templates - implemented):
+        errors.append("%s: provider uriTemplate not declared implemented in resources.read: %s"
+                      % (_rel(path), uri))
+    for uri in sorted(provider_templates - binding_templates):
+        errors.append("%s: provider uriTemplate not registered by api binding: %s"
+                      % (_rel(path), uri))
+    return errors
+
+
+def _validate_disclosure_tools(path: Path, document: dict,
+                               mutation_tool_domains: dict[str, str]) -> list[str]:
+    errors = []
+    domain = document.get("domain")
+    disclosure = document.get("disclosure") or {}
+    l3_tools = {
+        str(item)
+        for item in ((disclosure.get("l3") or {}).get("tools") or [])
+    }
+    mutations = document.get("mutations") or []
+    mutation_by_tool = {
+        str(item.get("tool")): item
+        for item in mutations
+        if item.get("tool")
+    }
+    expected = {
+        str(item.get("tool"))
+        for item in mutations
+        if item.get("status", "implemented") == "implemented"
+        and item.get("command_exposure") == "l3"
+        and item.get("tool")
+    }
+    disclosed_mutations = l3_tools & set(mutation_by_tool)
+    for tool in sorted(expected - disclosed_mutations):
+        errors.append("%s: mutation command_exposure=l3 missing from disclosure.l3.tools: %s"
+                      % (_rel(path), tool))
+    for tool in sorted(disclosed_mutations - expected):
+        errors.append("%s: mutation command_exposure=hidden listed in disclosure.l3.tools: %s"
+                      % (_rel(path), tool))
+
+    binding_paths = set(str(item) for item in (document.get("resources") or {}).get("api_bindings")
+                        or [])
+    binding_paths |= set(str(item.get("api_binding")) for item in mutations
+                         if item.get("api_binding"))
+    exposed_tools = set()
+    for binding in binding_paths:
+        if _path_exists(binding):
+            exposed_tools |= _binding_tool_names(binding)
+    for tool in sorted(l3_tools):
+        owner = mutation_tool_domains.get(tool)
+        if owner and owner != domain:
+            errors.append("%s: disclosure.l3.tools exposes mutation from another domain %s: %s"
+                          % (_rel(path), owner, tool))
+            continue
+        if tool not in exposed_tools:
+            errors.append("%s: disclosure.l3.tools not exposed by domain api bindings: %s"
+                          % (_rel(path), tool))
+    return errors
+
+
+def _load_team_catalogs() -> tuple[set[str], set[str], dict[str, dict], dict[str, set[str]]]:
     roster = _load_yaml(REPO / "team" / "core" / "roster.yaml")
     resources = capability_api.load(REPO)
-    roles = {str(item.get("name")) for item in (roster.get("roles") or []) if item.get("name")}
+    role_items = {
+        str(item.get("name")): item
+        for item in (roster.get("roles") or [])
+        if isinstance(item, dict) and item.get("name")
+    }
+    roles = set(role_items)
     commands = set()
     command_resources = {}
     skills = set()
@@ -126,7 +380,42 @@ def _load_team_catalogs() -> tuple[set[str], set[str], dict[str, dict]]:
             command_resources[str(name)] = item
         if labels.get("kind") == "skill" and name:
             skills.add(str(name))
-    return roles, commands | skills, command_resources
+    manager_skills_by_profile: dict[str, set[str]] = {}
+    model_path = str(REPO / "team" / "materialize" / "model")
+    if model_path not in sys.path:
+        sys.path.insert(0, model_path)
+    try:
+        import roster_resolver  # noqa: PLC0415
+        registry = roster_resolver.load_resources()
+        for name, role in role_items.items():
+            resolved = roster_resolver.resolve_resources(role, roster, registry)
+            manager_skills_by_profile[name] = set(str(item) for item in
+                                                  (resolved.get("skill") or []))
+    except Exception:
+        manager_skills_by_profile = {name: set() for name in roles}
+    return roles, commands | skills, command_resources, manager_skills_by_profile
+
+
+def _validate_manager(path: Path, manager: dict, roles: set[str], capability_names: set[str],
+                      manager_skills_by_profile: dict[str, set[str]]) -> list[str]:
+    errors = []
+    if manager.get("status") != "implemented":
+        return errors
+    profile = manager.get("profile")
+    if profile not in roles:
+        errors.append("%s: implemented manager profile missing from roster: %s"
+                      % (_rel(path), profile))
+    for skill in manager.get("skills") or []:
+        if skill not in capability_names:
+            errors.append("%s: implemented manager skill missing from capability catalog: %s"
+                          % (_rel(path), skill))
+    if profile in roles:
+        resolved_skills = manager_skills_by_profile.get(str(profile)) or set()
+        for skill in manager.get("skills") or []:
+            if skill in capability_names and skill not in resolved_skills:
+                errors.append("%s: implemented manager skill not bound to profile %s: %s"
+                              % (_rel(path), profile, skill))
+    return errors
 
 
 def _command_frontmatter(name: str) -> dict:
@@ -199,11 +488,14 @@ def _declared_function(path_spec: str, name: str) -> bool:
 
 def _validate_one(path: Path, document: dict, roles: set[str], capability_names: set[str],
                   command_resources: dict[str, dict],
-                  context_templates: set[str]) -> list[str]:
+                  manager_skills_by_profile: dict[str, set[str]],
+                  context_templates: set[str],
+                  mutation_tool_domains: dict[str, str]) -> list[str]:
     errors: list[str] = []
     domain = document.get("domain") or _rel(path)
 
     truth = document.get("truth") or {}
+    truth_paths = [str(entry) for entry in (truth.get("paths") or [])]
     if truth.get("owner") != document.get("domain"):
         errors.append("%s: truth.owner must equal domain" % _rel(path))
     for entry in truth.get("paths") or []:
@@ -214,7 +506,12 @@ def _validate_one(path: Path, document: dict, roles: set[str], capability_names:
         errors.append("%s: public_read_boundary does not exist: %s" % (_rel(path), boundary))
 
     resources = document.get("resources") or {}
+    ops_validate = {
+        str(item)
+        for item in ((document.get("ops") or {}).get("validate") or [])
+    }
     provider_templates = set(context_templates if domain == "context" else ())
+    binding_templates = set()
     for provider in resources.get("providers") or []:
         if not _path_exists(str(provider)):
             errors.append("%s: provider does not exist: %s" % (_rel(path), provider))
@@ -226,12 +523,16 @@ def _validate_one(path: Path, document: dict, roles: set[str], capability_names:
     for binding in resources.get("api_bindings") or []:
         if not _path_exists(str(binding)):
             errors.append("%s: api binding does not exist: %s" % (_rel(path), binding))
-    for item in resources.get("read") or []:
-        if item.get("status") == "implemented" and item.get("uriTemplate") not in provider_templates:
-            errors.append("%s: implemented uriTemplate not provided: %s"
-                          % (_rel(path), item.get("uriTemplate")))
+            continue
+        binding_templates |= _binding_resource_templates(str(binding))
+    errors.extend(_validate_resource_read_surface(path, resources, provider_templates,
+                                                  binding_templates))
+    errors.extend(_validate_disclosure_tools(path, document, mutation_tool_domains))
 
     for mutation in document.get("mutations") or []:
+        errors.extend(_validate_write_authorities(path, mutation, truth_paths))
+        errors.extend(_validate_mutation_validate_after(path, mutation, ops_validate))
+        errors.extend(_validate_mutation_entrypoint(path, mutation))
         if not mutation.get("writes"):
             errors.append("%s: mutation %s missing writes" % (_rel(path), mutation.get("name")))
         if not mutation.get("approval"):
@@ -262,15 +563,8 @@ def _validate_one(path: Path, document: dict, roles: set[str], capability_names:
                                   % (_rel(path), group, target))
 
     manager = document.get("manager") or {}
-    if manager.get("status") == "implemented":
-        profile = manager.get("profile")
-        if profile not in roles:
-            errors.append("%s: implemented manager profile missing from roster: %s"
-                          % (_rel(path), profile))
-        for skill in manager.get("skills") or []:
-            if skill not in capability_names:
-                errors.append("%s: implemented manager skill missing from resources: %s"
-                              % (_rel(path), skill))
+    errors.extend(_validate_manager(path, manager, roles, capability_names,
+                                    manager_skills_by_profile))
 
     for command in document.get("commands") or []:
         name = command.get("name")
@@ -321,7 +615,7 @@ def _validate_one(path: Path, document: dict, roles: set[str], capability_names:
 
 def validate() -> list[str]:
     errors: list[str] = []
-    roles, capability_names, command_resources = _load_team_catalogs()
+    roles, capability_names, command_resources, manager_skills_by_profile = _load_team_catalogs()
     context_templates = _context_templates()
     manifests = []
 
@@ -344,9 +638,27 @@ def validate() -> list[str]:
                 errors.append("%s is not unique: %s" % (label, item))
             seen.add(item)
 
+    mutation_tool_domains = {
+        str(mutation.get("tool")): str(document.get("domain"))
+        for _, document in manifests
+        for mutation in document.get("mutations") or []
+        if mutation.get("tool")
+    }
+
     for path, document in manifests:
         errors.extend(_validate_one(path, document, roles, capability_names,
-                                    command_resources, context_templates))
+                                    command_resources, manager_skills_by_profile,
+                                    context_templates, mutation_tool_domains))
+    declared_mutations = {
+        str(mutation.get("name"))
+        for _, document in manifests
+        for mutation in document.get("mutations") or []
+        if mutation.get("name")
+    }
+    for name, paths in sorted(_mutation_execution_sources().items()):
+        if name not in declared_mutations:
+            errors.append("mutation_contract execution is not declared in domain manifests: %s (%s)"
+                          % (name, ",".join(sorted(paths))))
     return errors
 
 

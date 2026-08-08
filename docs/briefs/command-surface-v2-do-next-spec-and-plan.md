@@ -294,7 +294,7 @@ CLI 打印「更早的改动请去座舱看」。**静默截断会让人以为"�
 |---|---|
 | `team/core/commands/work.md` · `team.md` | **删**,换成 `do.md` · `next.md` |
 | `team/core/commands/README.md` | 四轴改为 `/do`=提事 · `/next`=轮到我 · `/learn`=回流 · `/brain`=理解 |
-| `team/core/resources.yaml` 的 `kind:command` 条目 | 改 name + argument_hint |
+| `capability/core/catalog.yaml` 的 `kind:command` 条目 | 改 name + argument_hint |
 | hooks 里对 `/work` `/team` 的引用 | 全仓 grep 换掉 |
 | `docs/design/command-surface.md` | 重写;`adrs` 加 `0093` |
 | `docs/design/opc-cockpit.md` | 补 §双面分工与对账;`adrs` 加 `0093` |

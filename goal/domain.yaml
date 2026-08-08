@@ -40,7 +40,10 @@ mutations:
       - goal/core/goals.yaml
     forbidden_fields: [status, budget]
     approval: explicit-human-confirmation
+    tool: goal_upsert
+    api_binding: brain-mcp/app/declare_api.py
     implemented_by: brain-mcp/usecases/declare.py
+    command_exposure: l3
     validate_after:
       - python3 goal/goal-ops/validate_goals.py
     status: implemented
@@ -50,7 +53,10 @@ mutations:
       - goal/core/areas.yaml
     forbidden_fields: [status, budget]
     approval: explicit-human-confirmation
+    tool: area_upsert
+    api_binding: brain-mcp/app/declare_api.py
     implemented_by: brain-mcp/usecases/declare.py
+    command_exposure: l3
     validate_after:
       - python3 goal/goal-ops/validate_goals.py
     status: implemented

@@ -25,7 +25,7 @@ metadata:
 | `team_checkup(mode)` | 体检(`resource`/`roster`/`usage`)| 8·9 |
 | `team_apply(message)` | 落地:提交 team/ + 脑侧部署,立即生效 | 7 |
 
-> 写 as-code(改 `roster.yaml`/`roles/<role>.md`/`resources.yaml`/`skills/`)= 你**直接用 file 工具编辑文件**(第 5 站),改完用 `team_apply` 落地。
+> 写 as-code(改 `roster.yaml`/`roles/<role>.md`/`capability/core/catalog.yaml`/`skills/`)= 你**直接用 file 工具编辑文件**(第 5 站),改完用 `team_apply` 落地。
 
 ## 0. 铁律
 - **一切落 as-code**(`team/` 下),`git diff` 即变更记录;**绝不手塞项目 repo 的 `.claude`**(那是仓主自管的;OC 角色走 roster→投影)。
@@ -51,7 +51,7 @@ metadata:
 - 干净可抄 → 复用;没有/不对位/很薄 → 自写。
 
 ## 5. 写 / 取(落进 as-code,用 file 工具直接编辑)
-- **L1 装备**:自写 skill → `team/skills/<name>.md`(SKILL.md 格式);mcp/cc-plugin → `team/core/resources.yaml` 加一条(带 `labels`,ADR 0036)。(toolset/cli 已非资源 kind:引擎原生工具面/底座二进制,不登记。)
+- **L1 装备**:自写 skill → `team/skills/<name>.md`(SKILL.md 格式);mcp/cc-plugin → `capability/core/catalog.yaml` 加一条(带 `labels`,ADR 0036)。(toolset/cli 已非资源 kind:引擎原生工具面/底座二进制,不登记。)
   - **🔒 无飘铁律(ADR 0047/0048,E5=`validate_roster` 4d 硬门)**:加 citizen(skill/mcp/cc-plugin)→ **必须当场在 `roster.yaml` 绑给 ≥1 profile**(per-role `bind:` 或组级 `bindings:` selector,声明即绑),**不许只登记不绑**(孤儿=CI 红)。kind 收敛后无 kind 级豁免。区分:内容件(拷进 profile)vs 服务件(leaf mcp,持指针)。
 - **L2 角色**:`roles/<相近>.md` 起底改 SOUL → `roster.yaml` 加一行(labels 两轴 + descriptor;项目专属加 `project:<slug>`)。
 - **边界写进 `description`**(【交付物】/【不做】)——那是唯一路由面(ADR 0033)。
@@ -82,7 +82,7 @@ metadata:
 ```
 python3 team/learn/promote-learned.py --role <role> --skill <name> --division <div> [--dry-run]
 ```
-改了 resources.yaml = 改真相源 → `team_apply` 落地。先 `--dry-run` 看计划再真跑。
+改了 `capability/core/catalog.yaml` = 改能力真相源 → `team_apply` 落地。先 `--dry-run` 看计划再真跑。
 
 ## 收尾
 每完成一次,给创始人:**做了什么 + diff/影响 + 验证结果 + 下一步建议**。大动作(push/装第三方/改运行栈)永远等 YES。

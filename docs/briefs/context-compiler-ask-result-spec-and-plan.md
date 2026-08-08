@@ -176,7 +176,7 @@ HAND_WORKITEM_INTENTS = frozenset({..., "workitem_ledger"})   # 判据见 ADR 00
 
 ## 4. 命令 spec
 
-新增两份 `team/core/commands/{ask,result}.md`,并在 `team/core/resources.yaml` 各登记一条
+新增两份 `team/core/commands/{ask,result}.md`,并在 `capability/core/catalog.yaml` 各登记一条
 `kind: command`(`hand: '*'`, `project: '*'`, `tier: 0`, 带 `argument-hint`)。
 **不改 adapter** —— 物化由 capability-matrix 统一给出(`commands/README.md`)。
 
