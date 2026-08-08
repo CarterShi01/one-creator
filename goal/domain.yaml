@@ -43,6 +43,7 @@ mutations:
     tool: goal_upsert
     api_binding: brain-mcp/app/declare_api.py
     implemented_by: brain-mcp/usecases/declare.py
+    command_exposure: l3
     validate_after:
       - python3 goal/goal-ops/validate_goals.py
     status: implemented
@@ -55,6 +56,7 @@ mutations:
     tool: area_upsert
     api_binding: brain-mcp/app/declare_api.py
     implemented_by: brain-mcp/usecases/declare.py
+    command_exposure: l3
     validate_after:
       - python3 goal/goal-ops/validate_goals.py
     status: implemented

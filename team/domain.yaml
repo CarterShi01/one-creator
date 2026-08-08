@@ -45,6 +45,7 @@ mutations:
     tool: team_upsert
     api_binding: brain-mcp/app/declare_api.py
     implemented_by: brain-mcp/usecases/declare.py
+    command_exposure: l3
     validate_after:
       - python3 team/materialize/model/validate_roster.py
     status: implemented

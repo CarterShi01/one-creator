@@ -143,8 +143,14 @@ last_reconciled: "2026-08-08"
   `MUTATION.execute(_async)` 执行;同时反向扫描 `brain-mcp/app` 与 `brain-mcp/domains`
   中所有 mutation contract 调用,发现未声明名称即红。Capability catalog 的 mutation index
   也携带 `tool/api_binding`,供 disclosure/control plane 后续派生。
-- 下一步是 P6-h:把 command/disclosure L3 tools 与 mutation `tool` 字段改成同源校验,
-  消除 command 手写 tool 列表和 mutation 入口字段之间的最后一层漂移。
+- P6-h 已落地: mutation schema 增加 `command_exposure: l3|hidden`,把“这个 mutation 是否属于
+  该 domain command 的 L3 工具包”移到 mutation 本体。`validate_domains.py` 现在要求
+  `command_exposure=l3` 的 mutation tool 必须出现在 `disclosure.l3.tools`,hidden mutation
+  不得混入,并确认 `disclosure.l3.tools` 中的非 mutation 工具也确实由该 domain 的 API binding
+  暴露。WorkItem 因此可以明确表达 `workitem_get/list` 是非 mutation L3 工具,
+  `workitem_cancel/ledger` 是已实现但不进 `/work` command bundle 的 mutation。
+- 下一步是 P6-i:让 disclosure/control plane 的运行期查询优先消费 catalog 中的
+  `tool/api_binding/command_exposure`,减少手写 persona/command bundle 对 mutation 工具集合的重复判断。
 
 ### P1. Manifest 和校验门
 

@@ -112,6 +112,7 @@ def compile_catalog() -> dict:
                 "approval": item["approval"],
                 "tool": item.get("tool"),
                 "api_binding": item.get("api_binding"),
+                "command_exposure": item.get("command_exposure"),
                 "status": item.get("status", "implemented"),
             }
         for item in domain["commands"]:

@@ -289,6 +289,56 @@ def _validate_resource_read_surface(path: Path, resources: dict,
     return errors
 
 
+def _validate_disclosure_tools(path: Path, document: dict,
+                               mutation_tool_domains: dict[str, str]) -> list[str]:
+    errors = []
+    domain = document.get("domain")
+    disclosure = document.get("disclosure") or {}
+    l3_tools = {
+        str(item)
+        for item in ((disclosure.get("l3") or {}).get("tools") or [])
+    }
+    mutations = document.get("mutations") or []
+    mutation_by_tool = {
+        str(item.get("tool")): item
+        for item in mutations
+        if item.get("tool")
+    }
+    expected = {
+        str(item.get("tool"))
+        for item in mutations
+        if item.get("status", "implemented") == "implemented"
+        and item.get("command_exposure") == "l3"
+        and item.get("tool")
+    }
+    disclosed_mutations = l3_tools & set(mutation_by_tool)
+    for tool in sorted(expected - disclosed_mutations):
+        errors.append("%s: mutation command_exposure=l3 missing from disclosure.l3.tools: %s"
+                      % (_rel(path), tool))
+    for tool in sorted(disclosed_mutations - expected):
+        errors.append("%s: mutation command_exposure=hidden listed in disclosure.l3.tools: %s"
+                      % (_rel(path), tool))
+
+    binding_paths = set(str(item) for item in (document.get("resources") or {}).get("api_bindings")
+                        or [])
+    binding_paths |= set(str(item.get("api_binding")) for item in mutations
+                         if item.get("api_binding"))
+    exposed_tools = set()
+    for binding in binding_paths:
+        if _path_exists(binding):
+            exposed_tools |= _binding_tool_names(binding)
+    for tool in sorted(l3_tools):
+        owner = mutation_tool_domains.get(tool)
+        if owner and owner != domain:
+            errors.append("%s: disclosure.l3.tools exposes mutation from another domain %s: %s"
+                          % (_rel(path), owner, tool))
+            continue
+        if tool not in exposed_tools:
+            errors.append("%s: disclosure.l3.tools not exposed by domain api bindings: %s"
+                          % (_rel(path), tool))
+    return errors
+
+
 def _load_team_catalogs() -> tuple[set[str], set[str], dict[str, dict], dict[str, set[str]]]:
     roster = _load_yaml(REPO / "team" / "core" / "roster.yaml")
     resources = capability_api.load(REPO)
@@ -418,7 +468,8 @@ def _declared_function(path_spec: str, name: str) -> bool:
 def _validate_one(path: Path, document: dict, roles: set[str], capability_names: set[str],
                   command_resources: dict[str, dict],
                   manager_skills_by_profile: dict[str, set[str]],
-                  context_templates: set[str]) -> list[str]:
+                  context_templates: set[str],
+                  mutation_tool_domains: dict[str, str]) -> list[str]:
     errors: list[str] = []
     domain = document.get("domain") or _rel(path)
 
@@ -455,6 +506,7 @@ def _validate_one(path: Path, document: dict, roles: set[str], capability_names:
         binding_templates |= _binding_resource_templates(str(binding))
     errors.extend(_validate_resource_read_surface(path, resources, provider_templates,
                                                   binding_templates))
+    errors.extend(_validate_disclosure_tools(path, document, mutation_tool_domains))
 
     for mutation in document.get("mutations") or []:
         errors.extend(_validate_write_authorities(path, mutation, truth_paths))
@@ -565,10 +617,17 @@ def validate() -> list[str]:
                 errors.append("%s is not unique: %s" % (label, item))
             seen.add(item)
 
+    mutation_tool_domains = {
+        str(mutation.get("tool")): str(document.get("domain"))
+        for _, document in manifests
+        for mutation in document.get("mutations") or []
+        if mutation.get("tool")
+    }
+
     for path, document in manifests:
         errors.extend(_validate_one(path, document, roles, capability_names,
                                     command_resources, manager_skills_by_profile,
-                                    context_templates))
+                                    context_templates, mutation_tool_domains))
     declared_mutations = {
         str(mutation.get("name"))
         for _, document in manifests

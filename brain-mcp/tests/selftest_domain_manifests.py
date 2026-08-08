@@ -128,6 +128,89 @@ if not any("not executed through mutation_contract" in error for error in probe_
     print("✗ mutation api binding without mutation_contract execution should fail")
     raise SystemExit(1)
 
+probe_errors = validate_domains._validate_disclosure_tools(
+    validate_domains.Path(probe_path),
+    {
+        "domain": "workitem",
+        "resources": {"api_bindings": []},
+        "mutations": [
+            {
+                "tool": "workitem_create",
+                "status": "implemented",
+                "command_exposure": "l3",
+                "api_binding": "brain-mcp/domains/work/workitem_api.py",
+            },
+            {
+                "tool": "workitem_cancel",
+                "status": "implemented",
+                "command_exposure": "hidden",
+                "api_binding": "brain-mcp/domains/work/workitem_api.py",
+            },
+        ],
+        "disclosure": {"l3": {"tools": ["workitem_create", "workitem_get"]}},
+    },
+    {"workitem_create": "workitem", "workitem_cancel": "workitem"},
+)
+if probe_errors:
+    print("✗ disclosure l3 tools aligned with mutation exposure should pass:", probe_errors)
+    raise SystemExit(1)
+
+probe_errors = validate_domains._validate_disclosure_tools(
+    validate_domains.Path(probe_path),
+    {
+        "domain": "workitem",
+        "resources": {"api_bindings": []},
+        "mutations": [
+            {
+                "tool": "workitem_create",
+                "status": "implemented",
+                "command_exposure": "l3",
+                "api_binding": "brain-mcp/domains/work/workitem_api.py",
+            },
+        ],
+        "disclosure": {"l3": {"tools": ["workitem_get"]}},
+    },
+    {"workitem_create": "workitem"},
+)
+if not any("missing from disclosure.l3.tools" in error for error in probe_errors):
+    print("✗ command_exposure l3 mutation missing from disclosure should fail")
+    raise SystemExit(1)
+
+probe_errors = validate_domains._validate_disclosure_tools(
+    validate_domains.Path(probe_path),
+    {
+        "domain": "workitem",
+        "resources": {"api_bindings": []},
+        "mutations": [
+            {
+                "tool": "workitem_cancel",
+                "status": "implemented",
+                "command_exposure": "hidden",
+                "api_binding": "brain-mcp/domains/work/workitem_api.py",
+            },
+        ],
+        "disclosure": {"l3": {"tools": ["workitem_cancel"]}},
+    },
+    {"workitem_cancel": "workitem"},
+)
+if not any("command_exposure=hidden" in error for error in probe_errors):
+    print("✗ hidden mutation listed in disclosure should fail")
+    raise SystemExit(1)
+
+probe_errors = validate_domains._validate_disclosure_tools(
+    validate_domains.Path(probe_path),
+    {
+        "domain": "workitem",
+        "resources": {"api_bindings": []},
+        "mutations": [],
+        "disclosure": {"l3": {"tools": ["workitem_typo"]}},
+    },
+    {},
+)
+if not any("not exposed by domain api bindings" in error for error in probe_errors):
+    print("✗ disclosure non-mutation tool missing from api binding should fail")
+    raise SystemExit(1)
+
 probe_errors = validate_domains._validate_manager(
     validate_domains.Path(probe_path),
     {"status": "implemented", "profile": "project-manager", "skills": ["project-governance"]},
