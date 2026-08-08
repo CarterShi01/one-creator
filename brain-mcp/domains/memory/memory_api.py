@@ -1,8 +1,8 @@
-"""brain-mcp · intent/serve/memory_api —— 中心 Memory 空间的 MCP 面(storage-convergence M1c)。
+"""brain-mcp · domains/memory/memory_api —— 中心 Memory 空间的 MCP 面(storage-convergence M1c)。
 
 设计见 [`docs/design/memory-plane.md`](../../../docs/design/memory-plane.md)。
 
-## 为什么写面也在这里(而不是 intent/control/)
+## 为什么写面也在这里(而不是另开 usecase 门)
 
 `memory-plane.md` §6 定了**写回走 MCP**:手侧只有可丢弃 cache,产物经这几个工具回中心。
 读写是同一个域的两半,拆到两个目录会让"这个域的工具在哪"这个问题没有答案。

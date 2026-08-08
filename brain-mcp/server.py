@@ -44,8 +44,8 @@ import project_resources_api  # noqa: E402 (disclosure-plane:project:// stable r
 import goal_resources_api  # noqa: E402 (disclosure-plane:area:// + goal:// stable read resources)
 import board_resources_api  # noqa: E402 (disclosure-plane ①:board:// stable read resources)
 import notebook_resources_api  # noqa: E402 (disclosure-plane ①:notebook:// stable read resources)
-import team_read  # noqa: E402  (模式 A 资源中心:team 只读咨询,任何手可读 ADR 0041 — intent/serve)
-import dispatch  # noqa: E402   (模式 B 控制中心:team 写/编排 commit/discuss,cockpit-only — intent/control)
+import team_read  # noqa: E402  (模式 A 资源中心:team 只读咨询,任何手可读 ADR 0041)
+import dispatch  # noqa: E402   (模式 B 控制中心:team 写/编排 commit/discuss,cockpit-only)
 import declare_api  # noqa: E402 (ADR 0072: 声明层写 project_upsert/team_upsert,复用 usecases/appliers)
 import team_draft_api  # noqa: E402 (team resource drafts: /learn/cockpit/next 共用的人审队列)
 import profile_ask  # noqa: E402 (ADR 0075: 座舱咨询面 —— 同步借具名 profile 问一次,座舱专属)
@@ -163,7 +163,7 @@ if PERSONA.CONTEXT <= _surface:
                                 board_resources_api.board_resources,
                                 notebook_resources_api.notebook_resources))
 # 只读团队咨询(team_surface/roster/resources)= 任何手可读(ADR 0041:读团队真相不在执行路径、不违反失明)。
-# 资源中心(模式 A):team 本身即资源 → intent/serve/team_read。
+# 资源中心(模式 A):team 本身即资源 → domains/team/team_read。
 if PERSONA.READ_TEAM <= _surface:
     team_read.register(mcp, io=_io, persona=_per)
     _register_mcp_resources(team_resources_api, "Team")
@@ -187,7 +187,7 @@ cockpit_routes.register(mcp)
 # ⚠️ 它**不在网关 ALLOW 白名单里** —— 是网关自己要的东西,不是给手的。
 admission_routes.register(mcp)
 # 落卡(手面,ADR 0089)/ 议事(cockpit-only)+ squad 管理(cockpit-only)。
-# 控制中心(模式 B):落卡/议事 → intent/control/dispatch。
+# 控制中心(模式 B):落卡/议事 → app/dispatch。
 #
 # ⚠️ **闸键必须是 `(PLAN_INTENTS | TEAM_INTENTS) & _surface`,不能再是 `TEAM_INTENTS <= _surface`。**
 #   ADR 0089 把 `team_commit` 从 `TEAM_INTENTS` 移进了 `PLAN_INTENTS`/手面,于是在手面上

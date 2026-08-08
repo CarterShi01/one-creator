@@ -1,0 +1,108 @@
+#!/usr/bin/env python3
+"""Reject stale pre-restructure entrypoint paths in current operational surfaces."""
+from __future__ import annotations
+
+import re
+from pathlib import Path
+
+
+BRAIN = Path(__file__).resolve().parents[1]
+REPO = BRAIN.parent
+SELF = Path(__file__).resolve()
+
+TEXT_GLOBS = (
+    ".github/workflows/*.yml",
+    ".github/workflows/*.yaml",
+    "docker-compose.yml",
+    "infra/core/*.yaml",
+    "infra/README.md",
+    "infra/infra-ops/*.py",
+    "docs/adr/context-registry.yaml",
+    "docs/handbook/**/*.md",
+    "brain-mcp/server.py",
+    "brain-mcp/app/**/*.py",
+    "brain-mcp/domains/**/*.py",
+    "brain-mcp/kernel/**/*.py",
+    "brain-mcp/offline/**/*.py",
+    "brain-mcp/tests/selftest_*.py",
+    "cockpit/DEPLOY.md",
+    "cockpit/contract/**/*.ts",
+    "cockpit/gateway/**/*.md",
+    "cockpit/gateway/**/*.ts",
+    "cockpit/panel/README.md",
+    "cockpit/panel/src/**/*.ts",
+    "cockpit/web/e2e/**/*.ts",
+    "cockpit/web/src/**/*.ts",
+)
+
+# These directories were only kept as ignored __pycache__ shells after the 2026-08
+# brain-mcp restructure. Current docs, CI triggers, doctor commands, source refs,
+# and sys.path injections must point at app/, domains/, kernel/, usecases/, or
+# offline/ instead.
+FORBIDDEN_TEXT = (
+    "brain-mcp/gate/",
+    "brain-mcp/projection/",
+    "brain-mcp/native/",
+    "brain-mcp/intent/",
+    "brain-mcp/serve/",
+    "brain-mcp/registry/",
+    "gate/persona.py",
+    "gate/admission.py",
+    "gate/egress.py",
+    "gate/audit.py",
+    "projection/snapshot.py",
+    "projection/semantic",
+    "intent/control",
+    "intent/serve",
+    "serve/cockpit_routes.py",
+    "serve/admission_routes.py",
+)
+FORBIDDEN_CODE = re.compile(
+    r"""(?:os\.path\.join|Path)\([^\n]*(["'])(gate|native|projection|serve|registry)\1"""
+)
+
+ALLOW = {
+    Path("brain-mcp/_paths.py"),  # explicitly documents the pre-restructure hardcoded list
+    Path("brain-mcp/tests/selftest_restructured_paths.py"),
+}
+
+
+def iter_files():
+    seen = set()
+    for glob in TEXT_GLOBS:
+        for path in REPO.glob(glob):
+            if not path.is_file():
+                continue
+            rel = path.relative_to(REPO)
+            if rel in ALLOW or path.resolve() == SELF:
+                continue
+            if any(part in {"node_modules", "dist", "__pycache__"} for part in rel.parts):
+                continue
+            if path in seen:
+                continue
+            seen.add(path)
+            yield path
+
+
+def main():
+    failures = []
+    for path in iter_files():
+        rel = path.relative_to(REPO).as_posix()
+        text = path.read_text(encoding="utf-8", errors="replace")
+        for lineno, line in enumerate(text.splitlines(), 1):
+            hit = next((token for token in FORBIDDEN_TEXT if token in line), None)
+            if hit or FORBIDDEN_CODE.search(line):
+                failures.append(f"{rel}:{lineno}: {line.strip()}")
+    if failures:
+        print("FAIL stale restructured paths remain:")
+        for item in failures[:80]:
+            print("  " + item)
+        if len(failures) > 80:
+            print(f"  ... {len(failures) - 80} more")
+        return 1
+    print("PASS restructured path references checked")
+    return 0
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())

@@ -55,9 +55,12 @@ import sys
 import time
 
 _HERE = os.path.dirname(os.path.abspath(__file__))
-_STORE = os.path.join(os.path.dirname(os.path.dirname(_HERE)), "native", "store")
-if os.path.isdir(_STORE) and _STORE not in sys.path:
-    sys.path.insert(0, _STORE)
+_BRAIN = _HERE
+while _BRAIN != os.path.dirname(_BRAIN) and not os.path.isfile(os.path.join(_BRAIN, "_paths.py")):
+    _BRAIN = os.path.dirname(_BRAIN)
+if _BRAIN not in sys.path:
+    sys.path.insert(0, _BRAIN)
+import _paths  # noqa: F401,E402
 
 import oc_store  # noqa: E402
 

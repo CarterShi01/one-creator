@@ -93,7 +93,7 @@ check("没有实现了却没声明的 handler(那是反向漂移)",
       not (handled - declared), sorted(handled - declared))
 
 # ── ④ egress 白名单 ─────────────────────────────────────────────────────────
-sys.path.insert(0, os.path.join(BRAIN, "gate"))
+sys.path.insert(0, os.path.join(BRAIN, "kernel", "boundary"))
 import egress as W  # noqa: E402
 
 check("★ context read scheme ⊆ WORKITEM_REF_SCHEMES(单向,不是相等)",
@@ -121,7 +121,7 @@ leaked = [b for b in BAD if api.parse_ref(b) is not None]
 check("★ 负例一律 None(穿越 / 非法单元 / 未注册 scheme 同貌)", not leaked, leaked)
 
 # ── ⑦ memory_space 的第二道(布局)与 parse_ref 的第一道(语法)不重不漏 ────
-sys.path.insert(0, os.path.join(BRAIN, "native", "memory"))
+sys.path.insert(0, os.path.join(BRAIN, "domains", "memory"))
 import memory_space as MS  # noqa: E402
 
 check("memory_space 认单元 ref", MS.parse_work_ref("work://one-creator/wi_a-b") ==

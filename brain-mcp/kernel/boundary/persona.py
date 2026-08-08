@@ -106,7 +106,7 @@ READ_TEAM = frozenset({"team_surface", "team_roster", "team_resources"})
 #   ① 看不见整板/整团队 —— 团队那半 0041 已开,**整板那半仍关**;
 #   ② 不能写控制结构   —— 本 ADR **只开规划**,`team_discuss` 仍关。
 #   **规划一件新活需要看见团队,不需要看见别人的卡。**
-#   `recall_board` 的整板失明由 `intent/serve/recall_api.py` 的 `PERSONA.is_orchestrator()`
+#   `recall_board` 的整板失明由 `app/recall_api.py` 的 `PERSONA.is_orchestrator()`
 #   **独立运行时判定**,不依赖面成员关系 —— 故把 team_commit 移进手面不会波及它
 #   (2026-08-04 核心机 preflight 已实证)。
 #

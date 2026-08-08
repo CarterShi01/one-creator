@@ -71,7 +71,8 @@ else
                 selftest_pending selftest_project_gate selftest_recall_scope
                 selftest_scope_exhaustive selftest_store_scope selftest_tool_audit)
   VENDOR_FREE+=(selftest_do_next_manual_ux selftest_projection_board selftest_squad
-                selftest_memory_center selftest_memory_migration selftest_runs_projection)
+                selftest_memory_center selftest_memory_migration selftest_runs_projection
+                selftest_restructured_paths)
   TESTS=()
   for t in "${VENDOR_FREE[@]}"; do TESTS+=("$TESTDIR/$t.py"); done
 fi

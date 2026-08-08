@@ -35,11 +35,12 @@ import os
 import sys
 
 _HERE = os.path.dirname(os.path.abspath(__file__))
-if _HERE not in sys.path:
-    sys.path.insert(0, _HERE)
-_KANBAN = os.path.join(os.path.dirname(os.path.dirname(_HERE)), "native", "kanban")
-if os.path.isdir(_KANBAN) and _KANBAN not in sys.path:
-    sys.path.insert(0, _KANBAN)
+_BRAIN = _HERE
+while _BRAIN != os.path.dirname(_BRAIN) and not os.path.isfile(os.path.join(_BRAIN, "_paths.py")):
+    _BRAIN = os.path.dirname(_BRAIN)
+if _BRAIN not in sys.path:
+    sys.path.insert(0, _BRAIN)
+import _paths  # noqa: F401,E402
 
 import atomic_file  # noqa: E402
 import oc_store  # noqa: E402

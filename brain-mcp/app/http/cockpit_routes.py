@@ -27,9 +27,8 @@ import time
 # 这样开发机没装 fastmcp/starlette 也能跑 `python cockpit_routes.py` 拿到真反馈。
 
 _HERE = os.path.dirname(os.path.abspath(__file__))
-_REPO = os.path.dirname(os.path.dirname(_HERE))   # brain-mcp/serve → brain-mcp → repo
 
-# 本文件可被**直接执行**(自检),那时只有 serve/ 在 sys.path,`import snapshot` 会失败
+# 本文件可被**直接执行**(自检),那时只有 app/http/ 在 sys.path,`import snapshot` 会失败
 # → 上溯找 brain-mcp 根 + import _paths。写法照抄 `bridge/dispatch/bridge.py`。
 # 由 server.py 正常导入时,_paths 早已被引导过,这里是幂等的。
 _R = os.path.dirname(_HERE)
@@ -38,6 +37,7 @@ while _R != os.path.dirname(_R) and not os.path.isfile(os.path.join(_R, "_paths.
 if _R not in sys.path:
     sys.path.insert(0, _R)
 import _paths  # noqa: F401,E402 — brain-mcp 全子目录入 path(app/kernel/domains 在其中)
+_REPO = os.path.dirname(_R)
 
 _CACHE = {"at": 0.0, "key": None, "doc": None}
 _BUILD_LOCK = asyncio.Lock()

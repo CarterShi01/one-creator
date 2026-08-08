@@ -1,4 +1,4 @@
-"""brain-mcp · intent/control/workitem_dispatch — 卡 → owner 的归属解析(实施计划 W3)。
+"""brain-mcp · domains/work/workitem_dispatch — 卡 → owner 的归属解析(实施计划 W3)。
 
 ## 这个模块解决什么
 
@@ -34,10 +34,12 @@ import sys
 from ports import PortSet
 
 _HERE = os.path.dirname(os.path.abspath(__file__))
-_BRAIN = os.path.dirname(os.path.dirname(_HERE))
-for _p in (os.path.join(_BRAIN, "native", "workitem"), os.path.join(_BRAIN, "tenancy")):
-    if os.path.isdir(_p) and _p not in sys.path:
-        sys.path.insert(0, _p)
+_BRAIN = _HERE
+while _BRAIN != os.path.dirname(_BRAIN) and not os.path.isfile(os.path.join(_BRAIN, "_paths.py")):
+    _BRAIN = os.path.dirname(_BRAIN)
+if _BRAIN not in sys.path:
+    sys.path.insert(0, _BRAIN)
+import _paths  # noqa: F401,E402
 
 # 活板的形状:`wi_<id>`(ADR 0087 的一活一板)。项目板则是裸 slug。
 _WI_BOARD = re.compile(r"^wi_[a-z0-9][a-z0-9._-]*$", re.I)

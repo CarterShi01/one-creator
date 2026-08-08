@@ -19,7 +19,10 @@ import sys
 import time
 
 _HERE = os.path.dirname(os.path.abspath(__file__))
-_REPO = os.path.dirname(os.path.dirname(_HERE))   # brain-mcp/gate → brain-mcp → repo
+_BRAIN = _HERE
+while _BRAIN != os.path.dirname(_BRAIN) and not os.path.isfile(os.path.join(_BRAIN, "_paths.py")):
+    _BRAIN = os.path.dirname(_BRAIN)
+_REPO = os.path.dirname(_BRAIN)
 
 HAND_HEADER = "x-oc-hand"
 FACE_HEADER = "x-oc-face"

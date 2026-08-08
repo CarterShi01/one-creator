@@ -1,11 +1,11 @@
 """brain-mcp · _repo — 伸到 **brain-mcp 之外**的仓库目录取东西。
 
 与 `_paths.py` 的分工(别混):
-  `_paths.py`  管**包内**扁平导入(gate / intent/* / native/* / projection / …)——无条件、启动即挂。
+  `_paths.py`  管**包内**扁平导入(app / domains / kernel / usecases / …)——无条件、启动即挂。
   `_repo.py`   管**包外**依赖(infra/ · team/ · project/ · goal/)——**惰性、允许失败**。
 
 为什么必须惰性且允许失败:裸 host(无 hermes / docker / infra)上这些目录可能压根不在,
-而 `projection` 的设计不变式是「可用性不做乘法」——某个源接不上只该把它自己标 `ok:false`,
+而 `app/snapshot` 的设计不变式是「可用性不做乘法」——某个源接不上只该把它自己标 `ok:false`,
 不能在 import 期就把整个进程炸掉。故 `ensure_*()` 抛 RuntimeError,由 `snapshot.probe()` 兜住。
 
 来历:2026-07-28 由 `dumper/_bootstrap.py` 迁入(ADR 0072 收尾:dumper 并入 brain-mcp)。
@@ -34,7 +34,7 @@ def _add(*parts):
 
 
 def ensure_brain_mcp():
-    """挂 brain-mcp 包内扁平路径,供 projection adapters 惰性 import native/gate/registry。"""
+    """挂 brain-mcp 包内扁平路径,供 app adapters 惰性 import domains/kernel/usecases。"""
     if HERE not in sys.path:
         sys.path.insert(0, HERE)
     try:

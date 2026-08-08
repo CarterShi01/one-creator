@@ -99,8 +99,12 @@ last_reconciled: "2026-08-08"
 - P5-s 已落地:清理/修正当前 CI、runbook、contract 注释、Infra 声明和 Brain MCP
   运行说明里仍指向旧 `brain-mcp/gate` / `projection` / `native` / `intent/control`
   / `serve` 的入口路径;历史说明只在明确标注“改造前”的位置保留。
-- 下一步是 P5-t:给这类重构后的活入口补轻量漂移闸,至少覆盖 GitHub Actions
-  `paths`、Infra doctor check、Cockpit source refs 与 Brain MCP 当前 runbook 入口。
+- P5-t 已落地:新增 `selftest_restructured_paths.py` 并接入 `run-selftests.sh`,
+  覆盖 GitHub Actions `paths`、Infra doctor check、Cockpit source refs、Brain MCP
+  当前 runbook/源码入口和旧目录 `sys.path` 注入;同时修正迁目录后仍靠旧上溯层级
+  计算 repo 根的 `cockpit_routes.py` / `audit.py`。
+- 下一步是 P5-u:处理 project view 生成器把 `project/core/*.yaml.lock` 当声明源读入的
+  自检副作用,让全自检后无需手动还原 `project/.gen/projects.v1.json`。
 
 ### P1. Manifest 和校验门
 

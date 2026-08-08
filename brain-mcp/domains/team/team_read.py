@@ -1,9 +1,9 @@
-"""brain-mcp · team_read — 模式 A「资源中心」的 team 只读面(intent/serve;原 team_api.register_read)。
+"""brain-mcp · domains/team/team_read — 模式 A「资源中心」的 team 只读面(原 team_api.register_read)。
 
 team 本身是一种资源:**只读团队咨询**(team_surface / team_roster / team_resources)= **任何手可读**(ADR 0041)——
 读 roster / 资源候选不在执行路径上,不违反失明(ADR 0011 护的是干卡时的收窄,不是禁读团队真相)。
 薄包装 L3 适配层(team_tools / routing),**不碰 hermes_cli**(routing 内部才 import 原生)。
-写 / 编排面已拆到 intent/control/dispatch.py(cockpit-only 单写者,ADR 0009)。
+写 / 编排面已拆到 app/dispatch.py(cockpit-only 单写者,ADR 0009)。
 """
 import routing as ROUTING
 import team_tools as TEAM

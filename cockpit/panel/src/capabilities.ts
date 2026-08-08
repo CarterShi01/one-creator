@@ -129,7 +129,7 @@ export const L0_CAPABILITIES: readonly CapabilityDescriptor[] = [
       aliases: ["正文读取", "展开上下文"],
       tags: ["memory", "artifact", "runlog"],
       exposure: "scoped",
-      source_refs: ["panel/src/bot/tools/registry.ts", "brain-mcp/intent/serve/context_read.py"],
+      source_refs: ["panel/src/bot/tools/registry.ts", "brain-mcp/app/context_read.py"],
     },
   },
   {
@@ -337,7 +337,7 @@ export const L0_CAPABILITIES: readonly CapabilityDescriptor[] = [
       aliases: ["查笔记", "我之前的结论", "以前想明白的"],
       tags: ["notebook", "recall", "memory"],
       exposure: "private",
-      source_refs: ["brain-mcp/intent/serve/recall_api.py", "one-creator/docs/design/action-plane.md"],
+      source_refs: ["brain-mcp/app/recall_api.py", "one-creator/docs/design/action-plane.md"],
     },
   },
   {

@@ -118,7 +118,7 @@ leaked = {f: ds for f, ds in leaked.items() if ds}
 check("work/recall/learn_api 不 @mcp.tool 任何 团队意图/规划/降级原语", not leaked, str(leaked))
 
 # ── 3. team_*/降级原语 的 @mcp.tool def 只在 team_read+dispatch / cockpit_api ──────
-# restructure: team_api 拆成 intent/serve/team_read(读) + intent/control/dispatch(写)。
+# restructure: team_api 拆成 domains/team/team_read(读) + app/dispatch(写)。
 team_api_src = _read("team_read.py") + "\n" + _read("dispatch.py")
 cockpit_src = _read("cockpit_api.py")
 check("team_*(含规划 team_commit)的 @mcp.tool def 在 team_read.py/dispatch.py",

@@ -1,7 +1,7 @@
 import { SLUG_RE } from "./intent.js";
 
 /**
- * 具名 profile 分发契约(ADR 0075)—— **权威在私域** `one-creator/brain-mcp/intent/consult/profile_ask.py`,
+ * 具名 profile 分发契约(ADR 0075)—— **权威在私域** `one-creator/brain-mcp/domains/team/profile_ask.py`,
  * 本文件是它的 TS 镜像。
  *
  * ⚠️ 与 `intent.ts` 同一条纪律:**每一条允许集都必须与私域逐字对齐,不许在公网侧发明**。

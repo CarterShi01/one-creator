@@ -47,7 +47,7 @@
 schema_version: 1
 
 # ══ 访问层 ═══════════════════════════════════════════════════════════════════
-# ⚠️ 每条 uriTemplate 必须与 brain-mcp/intent/serve/context_resources_api.py 的
+# ⚠️ 每条 uriTemplate 必须与 brain-mcp/app/context_resources_api.py 的
 #    @mcp.resource("...") 逐字一致 —— validator 用文本断言守这条(那一层开发机验不了)。
 templates:
 - name: project-document

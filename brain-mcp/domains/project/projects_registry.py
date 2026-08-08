@@ -40,11 +40,14 @@ import os
 import sys
 
 # ADR 0097 W6:原子写 + 跨进程锁。`atomic_file` 与本模块同样只依赖 stdlib,
-# 不破"依赖极薄"的纪律。防御性插 path——本模块历来靠调用方先 import _paths,
+# 不破"依赖极薄"的纪律。防御性加载 `_paths`——本模块历来靠调用方先 import _paths,
 # 这里补一道不依赖调用方纪律的保险(同 workitem_store.py 的写法)。
-_STORE_DIR = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "native", "store")
-if _STORE_DIR not in sys.path:
-    sys.path.insert(0, _STORE_DIR)
+_BRAIN = os.path.dirname(os.path.abspath(__file__))
+while _BRAIN != os.path.dirname(_BRAIN) and not os.path.isfile(os.path.join(_BRAIN, "_paths.py")):
+    _BRAIN = os.path.dirname(_BRAIN)
+if _BRAIN not in sys.path:
+    sys.path.insert(0, _BRAIN)
+import _paths  # noqa: F401,E402
 import atomic_file  # noqa: E402
 
 # project.yaml 的字段(扁平 k:v,顺序即写出顺序)—— 物化层字段,只有这些落盘。

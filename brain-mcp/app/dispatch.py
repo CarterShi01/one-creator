@@ -1,4 +1,4 @@
-"""brain-mcp · dispatch — 模式 B「控制中心」的 team 写 / 编排面(intent/control;原 team_api.register_write)。
+"""brain-mcp · app/dispatch — 模式 B「控制中心」的 team 写 / 编排面(原 team_api.register_write)。
 
 两件工具,**面已经不同**(ADR 0089 拆开):
   · 落卡(team_commit)  —— **任何手可发起**(`PLAN_INTENTS` ⊂ `HAND_SURFACE`)。判据是
@@ -7,7 +7,7 @@
   · 议事(team_discuss)—— 仍 **cockpit-only**:召集全队注意力是控制动作,无判据支持放开。
 
 打工手失明不破(ADR 0011):失明的第一半(看不见整板)由 `recall_api` 的运行时判定独立守住,
-不依赖本面的成员关系。team 只读咨询面(资源中心)已拆到 intent/serve/team_read.py(ADR 0041)。
+不依赖本面的成员关系。team 只读咨询面(资源中心)已拆到 domains/team/team_read.py(ADR 0041)。
 薄包装 L3 适配层(plan_tools / kanban_tools),**不碰 hermes_cli**。
 """
 import scope as SCOPE

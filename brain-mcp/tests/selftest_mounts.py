@@ -45,7 +45,7 @@ PREFIX = "/one-creator/"
 SERVICES = ("brain-mcp-orchestrator", "brain-mcp-cockpit-bot")
 
 # 扫这些顶层目录下的 .py —— 即"会跑在那两个容器里的代码"。
-# 2026-07-28:`dumper/` 已并入 `brain-mcp/`(gate/ · projection/ · intent/control/),故只剩一个。
+# 2026-07-28:`dumper/` 已并入 `brain-mcp/`;后续重构落到 app/ · domains/ · kernel/ · usecases/。
 SCAN = ("brain-mcp",)
 
 # 引用了 <repo根>/X 但**故意不挂 X** 的,连同理由。
