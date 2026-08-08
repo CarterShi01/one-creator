@@ -157,19 +157,23 @@ last_reconciled: "2026-08-08"
   `.gen/domain-capabilities.v1.json::indexes.mutations_by_name` 派生
   `cockpit/contract/mutation-approvals.gen.ts`。Panel 的 `approval.ts` 不再手写
   explicit-human-confirmation mutation tools,只消费生成物并透传 `approval_prepare` 三元组。
-- 下一步是 P6-k/final sweep:最后审查一级资源列表、catalog/disclosure、命令包、Panel contract
-  四条链路是否还有第二清单,补最终状态说明并完整回归。
+- P6-k/final sweep 已落地:远端 context-layers 合并后一级资源从 6 个扩到 8 个
+  (`memory`、`execution` 加入 manifest gate)。`gen-domain-capabilities.py` 已改为复用
+  `validate_domains.DOMAIN_DIRS`,不再维护第二份 domain 列表。最终静态扫描确认:
+  domain 列表、catalog/disclosure、mutation approval、Panel contract 四条链路均由
+  domain/capability catalog 派生或由 validator 约束;剩余手写工具名属于具体 wire contract
+  或测试断言,不是资源事实第二清单。
 
 ### P1. Manifest 和校验门
 
 - 新增 schema: `context/core/domain-manifest.schema.json`。
-- 新增六份 manifest。
+- 新增八份 manifest。
 - 新增 `validate_domains.py` 和 `brain-mcp/tests/selftest_domain_manifests.py`。
 - 把 selftest 加入 `brain-mcp/run-selftests.sh` vendor-free 集合。
 
 ### P2. Capability Catalog 编译器
 
-- 从六份 manifest 生成中间 catalog,字段覆盖 domain summary、refs、resources、mutations、commands、managers。
+- 从八份 manifest 生成中间 catalog,字段覆盖 domain summary、refs、resources、mutations、commands、managers。
 - 先输出只读 JSON 到 `.gen/domain-capabilities.v1.json`。
 - 校验 `team/core/commands/README.md` 中的资源/工具清单与 catalog 一致,暂不反写。
 
