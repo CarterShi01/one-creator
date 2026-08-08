@@ -27,6 +27,8 @@ mutations:
     writes:
       - $HERMES_HOME/oc.db:workitem
     approval: explicit-human-confirmation
+    tool: workitem_create
+    api_binding: brain-mcp/domains/work/workitem_api.py
     implemented_by: brain-mcp/domains/work/workitem_api.py
     validate_after:
       - python3 workitem/workitem-ops/validate_workitems.py
@@ -36,6 +38,8 @@ mutations:
     writes:
       - $HERMES_HOME/oc.db:workitem
     approval: explicit-human-confirmation
+    tool: workitem_update
+    api_binding: brain-mcp/domains/work/workitem_api.py
     implemented_by: brain-mcp/domains/work/workitem_api.py
     validate_after:
       - python3 workitem/workitem-ops/validate_workitems.py
@@ -45,6 +49,8 @@ mutations:
     writes:
       - $HERMES_HOME/oc.db:workitem
     approval: explicit-human-confirmation
+    tool: workitem_accept
+    api_binding: brain-mcp/domains/work/workitem_api.py
     implemented_by: brain-mcp/domains/work/workitem_api.py
     validate_after:
       - python3 workitem/workitem-ops/validate_workitems.py
@@ -54,6 +60,8 @@ mutations:
     writes:
       - $HERMES_HOME/oc.db:workitem
     approval: explicit-human-confirmation
+    tool: workitem_cancel
+    api_binding: brain-mcp/domains/work/workitem_api.py
     implemented_by: brain-mcp/domains/work/workitem_api.py
     validate_after:
       - python3 workitem/workitem-ops/validate_workitems.py
@@ -63,6 +71,8 @@ mutations:
     writes:
       - $HERMES_HOME/oc.db:workitem
     approval: explicit-human-confirmation
+    tool: workitem_abandon
+    api_binding: brain-mcp/domains/work/workitem_api.py
     implemented_by: brain-mcp/domains/work/workitem_api.py
     validate_after:
       - python3 workitem/workitem-ops/validate_workitems.py
@@ -72,6 +82,8 @@ mutations:
     writes:
       - $HERMES_HOME/oc.db:workitem
     approval: writer-has-workitem-scope
+    tool: workitem_ledger
+    api_binding: brain-mcp/domains/work/workitem_api.py
     implemented_by: brain-mcp/domains/work/workitem_api.py
     validate_after:
       - python3 workitem/workitem-ops/validate_workitems.py

@@ -54,6 +54,7 @@
       },
       "mutations": [
         {
+          "api_binding": "brain-mcp/app/declare_api.py",
           "approval": "explicit-human-confirmation",
           "forbidden_fields": [],
           "implemented_by": "brain-mcp/usecases/declare.py",
@@ -61,6 +62,7 @@
           "name": "team_upsert",
           "note": "scope=resource is a compatibility facade for capability/core/catalog.yaml until Capability has its own domain contract.",
           "status": "implemented",
+          "tool": "team_upsert",
           "validate_after": [
             "python3 team/materialize/model/validate_roster.py"
           ],
@@ -188,6 +190,7 @@
       },
       "mutations": [
         {
+          "api_binding": "brain-mcp/app/declare_api.py",
           "approval": "explicit-human-confirmation",
           "forbidden_fields": [
             "exposure"
@@ -196,6 +199,7 @@
           "kind": "upsert",
           "name": "project_upsert",
           "status": "implemented",
+          "tool": "project_upsert",
           "validate_after": [
             "python3 project/materialize/model/validate_projects.py"
           ],
@@ -304,6 +308,7 @@
       },
       "mutations": [
         {
+          "api_binding": "brain-mcp/app/declare_api.py",
           "approval": "explicit-human-confirmation",
           "forbidden_fields": [
             "status",
@@ -313,6 +318,7 @@
           "kind": "upsert",
           "name": "goal_upsert",
           "status": "implemented",
+          "tool": "goal_upsert",
           "validate_after": [
             "python3 goal/goal-ops/validate_goals.py"
           ],
@@ -321,6 +327,7 @@
           ]
         },
         {
+          "api_binding": "brain-mcp/app/declare_api.py",
           "approval": "explicit-human-confirmation",
           "forbidden_fields": [
             "status",
@@ -330,6 +337,7 @@
           "kind": "upsert",
           "name": "area_upsert",
           "status": "implemented",
+          "tool": "area_upsert",
           "validate_after": [
             "python3 goal/goal-ops/validate_goals.py"
           ],
@@ -643,11 +651,13 @@
       },
       "mutations": [
         {
+          "api_binding": "brain-mcp/domains/work/workitem_api.py",
           "approval": "explicit-human-confirmation",
           "implemented_by": "brain-mcp/domains/work/workitem_api.py",
           "kind": "create",
           "name": "workitem_create",
           "status": "implemented",
+          "tool": "workitem_create",
           "validate_after": [
             "python3 workitem/workitem-ops/validate_workitems.py"
           ],
@@ -656,11 +666,13 @@
           ]
         },
         {
+          "api_binding": "brain-mcp/domains/work/workitem_api.py",
           "approval": "explicit-human-confirmation",
           "implemented_by": "brain-mcp/domains/work/workitem_api.py",
           "kind": "cas-update",
           "name": "workitem_update",
           "status": "implemented",
+          "tool": "workitem_update",
           "validate_after": [
             "python3 workitem/workitem-ops/validate_workitems.py"
           ],
@@ -669,11 +681,13 @@
           ]
         },
         {
+          "api_binding": "brain-mcp/domains/work/workitem_api.py",
           "approval": "explicit-human-confirmation",
           "implemented_by": "brain-mcp/domains/work/workitem_api.py",
           "kind": "terminal-accept",
           "name": "workitem_accept",
           "status": "implemented",
+          "tool": "workitem_accept",
           "validate_after": [
             "python3 workitem/workitem-ops/validate_workitems.py"
           ],
@@ -682,11 +696,13 @@
           ]
         },
         {
+          "api_binding": "brain-mcp/domains/work/workitem_api.py",
           "approval": "explicit-human-confirmation",
           "implemented_by": "brain-mcp/domains/work/workitem_api.py",
           "kind": "terminal-cancel",
           "name": "workitem_cancel",
           "status": "implemented",
+          "tool": "workitem_cancel",
           "validate_after": [
             "python3 workitem/workitem-ops/validate_workitems.py"
           ],
@@ -695,11 +711,13 @@
           ]
         },
         {
+          "api_binding": "brain-mcp/domains/work/workitem_api.py",
           "approval": "explicit-human-confirmation",
           "implemented_by": "brain-mcp/domains/work/workitem_api.py",
           "kind": "converge-plan",
           "name": "workitem_abandon",
           "status": "implemented",
+          "tool": "workitem_abandon",
           "validate_after": [
             "python3 workitem/workitem-ops/validate_workitems.py"
           ],
@@ -708,11 +726,13 @@
           ]
         },
         {
+          "api_binding": "brain-mcp/domains/work/workitem_api.py",
           "approval": "writer-has-workitem-scope",
           "implemented_by": "brain-mcp/domains/work/workitem_api.py",
           "kind": "append-audit",
           "name": "workitem_ledger",
           "status": "implemented",
+          "tool": "workitem_ledger",
           "validate_after": [
             "python3 workitem/workitem-ops/validate_workitems.py"
           ],
@@ -882,64 +902,84 @@
     },
     "mutations_by_name": {
       "area_upsert": {
+        "api_binding": "brain-mcp/app/declare_api.py",
         "approval": "explicit-human-confirmation",
         "domain": "goal",
         "kind": "upsert",
-        "status": "implemented"
+        "status": "implemented",
+        "tool": "area_upsert"
       },
       "goal_upsert": {
+        "api_binding": "brain-mcp/app/declare_api.py",
         "approval": "explicit-human-confirmation",
         "domain": "goal",
         "kind": "upsert",
-        "status": "implemented"
+        "status": "implemented",
+        "tool": "goal_upsert"
       },
       "project_upsert": {
+        "api_binding": "brain-mcp/app/declare_api.py",
         "approval": "explicit-human-confirmation",
         "domain": "project",
         "kind": "upsert",
-        "status": "implemented"
+        "status": "implemented",
+        "tool": "project_upsert"
       },
       "team_upsert": {
+        "api_binding": "brain-mcp/app/declare_api.py",
         "approval": "explicit-human-confirmation",
         "domain": "team",
         "kind": "scoped-upsert",
-        "status": "implemented"
+        "status": "implemented",
+        "tool": "team_upsert"
       },
       "workitem_abandon": {
+        "api_binding": "brain-mcp/domains/work/workitem_api.py",
         "approval": "explicit-human-confirmation",
         "domain": "workitem",
         "kind": "converge-plan",
-        "status": "implemented"
+        "status": "implemented",
+        "tool": "workitem_abandon"
       },
       "workitem_accept": {
+        "api_binding": "brain-mcp/domains/work/workitem_api.py",
         "approval": "explicit-human-confirmation",
         "domain": "workitem",
         "kind": "terminal-accept",
-        "status": "implemented"
+        "status": "implemented",
+        "tool": "workitem_accept"
       },
       "workitem_cancel": {
+        "api_binding": "brain-mcp/domains/work/workitem_api.py",
         "approval": "explicit-human-confirmation",
         "domain": "workitem",
         "kind": "terminal-cancel",
-        "status": "implemented"
+        "status": "implemented",
+        "tool": "workitem_cancel"
       },
       "workitem_create": {
+        "api_binding": "brain-mcp/domains/work/workitem_api.py",
         "approval": "explicit-human-confirmation",
         "domain": "workitem",
         "kind": "create",
-        "status": "implemented"
+        "status": "implemented",
+        "tool": "workitem_create"
       },
       "workitem_ledger": {
+        "api_binding": "brain-mcp/domains/work/workitem_api.py",
         "approval": "writer-has-workitem-scope",
         "domain": "workitem",
         "kind": "append-audit",
-        "status": "implemented"
+        "status": "implemented",
+        "tool": "workitem_ledger"
       },
       "workitem_update": {
+        "api_binding": "brain-mcp/domains/work/workitem_api.py",
         "approval": "explicit-human-confirmation",
         "domain": "workitem",
         "kind": "cas-update",
-        "status": "implemented"
+        "status": "implemented",
+        "tool": "workitem_update"
       }
     },
     "refs_by_scheme": {
@@ -1053,7 +1093,7 @@
     }
   },
   "schema_version": 1,
-  "source_sha256": "246553e56d516d9c23781000c8fe2e331ec482883321aa1f06b5cd6fc450fdbb",
+  "source_sha256": "da4562ed8277cfc347380432d4327d80b722527122f2dd994d0f810f570ef43b",
   "sources": [
     "team/domain.yaml",
     "project/domain.yaml",

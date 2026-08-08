@@ -137,8 +137,14 @@ last_reconciled: "2026-08-08"
   `@mcp.resource()` 与 `resources.read[]` 之间。`validate_domains.py` 现在要求 provider
   模板与 implemented read 集合完全一致,且每个 provider 模板必须被 api binding 注册。binding
   仍可额外暴露 index/list 类运行期清单资源,但不能悄悄扩张一级资源协议读面。
-- 下一步是 P6-g:继续审查一级资源的写面命令/工具注册是否还有绕开 domain mutation 的入口,
-  优先从 `declare_api.py`、`workitem_api.py`、goal/project ops 写入口开始收口。
+- P6-g 已落地: mutation schema 增加 `tool` 与 `api_binding`,区分 L3 暴露入口与
+  `implemented_by` 的领域实现。`validate_domains.py` 现在验证 mutation tool 名必须等于
+  mutation 名、api binding 必须实际暴露该工具、并且 binding 内必须通过同名
+  `MUTATION.execute(_async)` 执行;同时反向扫描 `brain-mcp/app` 与 `brain-mcp/domains`
+  中所有 mutation contract 调用,发现未声明名称即红。Capability catalog 的 mutation index
+  也携带 `tool/api_binding`,供 disclosure/control plane 后续派生。
+- 下一步是 P6-h:把 command/disclosure L3 tools 与 mutation `tool` 字段改成同源校验,
+  消除 command 手写 tool 列表和 mutation 入口字段之间的最后一层漂移。
 
 ### P1. Manifest 和校验门
 

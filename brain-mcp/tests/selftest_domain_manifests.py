@@ -89,6 +89,45 @@ if not any("not registered by api binding" in error for error in probe_errors):
     print("✗ provider template missing from api binding should fail")
     raise SystemExit(1)
 
+probe_errors = validate_domains._validate_mutation_entrypoint(
+    validate_domains.Path(probe_path),
+    {
+        "name": "team_upsert",
+        "tool": "team_upsert",
+        "api_binding": "brain-mcp/app/declare_api.py",
+        "status": "implemented",
+    },
+)
+if probe_errors:
+    print("✗ declared mutation tool entrypoint should pass:", probe_errors)
+    raise SystemExit(1)
+
+probe_errors = validate_domains._validate_mutation_entrypoint(
+    validate_domains.Path(probe_path),
+    {
+        "name": "team_upsert",
+        "tool": "capability_upsert",
+        "api_binding": "brain-mcp/app/declare_api.py",
+        "status": "implemented",
+    },
+)
+if not any("tool must match mutation name" in error for error in probe_errors):
+    print("✗ mutation tool alias should fail")
+    raise SystemExit(1)
+
+probe_errors = validate_domains._validate_mutation_entrypoint(
+    validate_domains.Path(probe_path),
+    {
+        "name": "team_upsert",
+        "tool": "team_upsert",
+        "api_binding": "brain-mcp/app/team_resources_api.py",
+        "status": "implemented",
+    },
+)
+if not any("not executed through mutation_contract" in error for error in probe_errors):
+    print("✗ mutation api binding without mutation_contract execution should fail")
+    raise SystemExit(1)
+
 probe_errors = validate_domains._validate_manager(
     validate_domains.Path(probe_path),
     {"status": "implemented", "profile": "project-manager", "skills": ["project-governance"]},

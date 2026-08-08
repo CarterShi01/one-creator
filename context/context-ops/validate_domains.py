@@ -184,6 +184,87 @@ def _binding_resource_templates(path_spec: str) -> set[str]:
     return templates
 
 
+def _binding_tool_names(path_spec: str) -> set[str]:
+    path = REPO / path_spec
+    tree = ast.parse(path.read_text(encoding="utf-8"), filename=str(path))
+    names = set()
+    for node in ast.walk(tree):
+        if isinstance(node, (ast.FunctionDef, ast.AsyncFunctionDef)):
+            for decorator in node.decorator_list:
+                if not isinstance(decorator, ast.Call):
+                    continue
+                func = decorator.func
+                if isinstance(func, ast.Attribute) and func.attr == "tool":
+                    names.add(node.name)
+                if isinstance(func, ast.Name) and func.id == "expose":
+                    if decorator.args and isinstance(decorator.args[0], ast.Constant):
+                        value = decorator.args[0].value
+                        if isinstance(value, str):
+                            names.add(value)
+        if isinstance(node, ast.Assign):
+            for target in node.targets:
+                if not isinstance(target, ast.Attribute) or target.attr != "__name__":
+                    continue
+                if isinstance(node.value, ast.Constant) and isinstance(node.value.value, str):
+                    names.add(node.value.value)
+    return names
+
+
+def _mutation_execution_names(path_spec: str) -> set[str]:
+    path = REPO / path_spec
+    tree = ast.parse(path.read_text(encoding="utf-8"), filename=str(path))
+    names = set()
+    for node in ast.walk(tree):
+        if not isinstance(node, ast.Call):
+            continue
+        func = node.func
+        if not isinstance(func, ast.Attribute) or func.attr not in ("execute", "execute_async"):
+            continue
+        if not isinstance(func.value, ast.Name) or func.value.id != "MUTATION":
+            continue
+        if node.args and isinstance(node.args[0], ast.Constant):
+            value = node.args[0].value
+            if isinstance(value, str):
+                names.add(value)
+    return names
+
+
+def _mutation_execution_sources() -> dict[str, set[str]]:
+    sources: dict[str, set[str]] = {}
+    roots = (REPO / "brain-mcp" / "app", REPO / "brain-mcp" / "domains")
+    for root in roots:
+        for path in root.rglob("*.py"):
+            rel = str(path.relative_to(REPO))
+            for name in _mutation_execution_names(rel):
+                sources.setdefault(name, set()).add(rel)
+    return sources
+
+
+def _validate_mutation_entrypoint(path: Path, mutation: dict) -> list[str]:
+    errors = []
+    name = mutation.get("name")
+    tool = mutation.get("tool")
+    api_binding = mutation.get("api_binding")
+    if tool != name:
+        errors.append("%s: mutation %s tool must match mutation name: %s"
+                      % (_rel(path), name, tool))
+    if not api_binding or not _path_exists(str(api_binding)):
+        errors.append("%s: mutation %s api_binding does not exist: %s"
+                      % (_rel(path), name, api_binding))
+        return errors
+    if mutation.get("status", "implemented") != "implemented":
+        return errors
+    tool_names = _binding_tool_names(str(api_binding))
+    if tool not in tool_names:
+        errors.append("%s: mutation %s tool not exposed by api_binding %s: %s"
+                      % (_rel(path), name, api_binding, tool))
+    execution_names = _mutation_execution_names(str(api_binding))
+    if name not in execution_names:
+        errors.append("%s: mutation %s not executed through mutation_contract in %s"
+                      % (_rel(path), name, api_binding))
+    return errors
+
+
 def _implemented_read_templates(resources: dict) -> set[str]:
     return {
         str(item.get("uriTemplate"))
@@ -378,6 +459,7 @@ def _validate_one(path: Path, document: dict, roles: set[str], capability_names:
     for mutation in document.get("mutations") or []:
         errors.extend(_validate_write_authorities(path, mutation, truth_paths))
         errors.extend(_validate_mutation_validate_after(path, mutation, ops_validate))
+        errors.extend(_validate_mutation_entrypoint(path, mutation))
         if not mutation.get("writes"):
             errors.append("%s: mutation %s missing writes" % (_rel(path), mutation.get("name")))
         if not mutation.get("approval"):
@@ -487,6 +569,16 @@ def validate() -> list[str]:
         errors.extend(_validate_one(path, document, roles, capability_names,
                                     command_resources, manager_skills_by_profile,
                                     context_templates))
+    declared_mutations = {
+        str(mutation.get("name"))
+        for _, document in manifests
+        for mutation in document.get("mutations") or []
+        if mutation.get("name")
+    }
+    for name, paths in sorted(_mutation_execution_sources().items()):
+        if name not in declared_mutations:
+            errors.append("mutation_contract execution is not declared in domain manifests: %s (%s)"
+                          % (name, ",".join(sorted(paths))))
     return errors
 
 

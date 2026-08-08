@@ -42,6 +42,8 @@ mutations:
       capability/core/catalog.yaml: capability-catalog
     forbidden_fields: []
     approval: explicit-human-confirmation
+    tool: team_upsert
+    api_binding: brain-mcp/app/declare_api.py
     implemented_by: brain-mcp/usecases/declare.py
     validate_after:
       - python3 team/materialize/model/validate_roster.py

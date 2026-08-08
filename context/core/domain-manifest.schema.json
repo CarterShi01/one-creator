@@ -155,7 +155,16 @@
     "mutation": {
       "type": "object",
       "additionalProperties": false,
-      "required": ["name", "kind", "writes", "approval", "implemented_by", "validate_after"],
+      "required": [
+        "name",
+        "kind",
+        "writes",
+        "approval",
+        "tool",
+        "api_binding",
+        "implemented_by",
+        "validate_after"
+      ],
       "properties": {
         "name": { "$ref": "#/$defs/token" },
         "kind": { "$ref": "#/$defs/token" },
@@ -181,6 +190,8 @@
           "uniqueItems": true
         },
         "approval": { "type": "string", "minLength": 1 },
+        "tool": { "$ref": "#/$defs/token" },
+        "api_binding": { "type": "string", "minLength": 1 },
         "implemented_by": { "type": "string", "minLength": 1 },
         "validate_after": {
           "type": "array",
