@@ -34,10 +34,11 @@ REPO = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(REPO / "brain-mcp"))
 
 import _paths  # noqa: F401,E402
+import disclosure_catalog as DISCLOSURE  # noqa: E402
 import persona as P  # noqa: E402
 
 CONTRACT = REPO / "cockpit" / "contract"
-BANNER = "// ⚠️ 生成物,**勿手改** —— 由 `tools/gen-cockpit-artifacts.py` 从 `brain-mcp/kernel/boundary/persona.py` 产出。\n// 改这里不会改变 brain 的行为,只会让下一次 `--check` 报漂。\n"
+BANNER = "// ⚠️ 生成物,**勿手改** —— 由 `tools/gen-cockpit-artifacts.py` 从 brain 真相源产出。\n// 改这里不会改变 brain 的行为,只会让下一次 `--check` 报漂。\n"
 
 
 def _ts_list(name: str, items) -> str:
@@ -82,9 +83,35 @@ def board_actions_ts() -> str:
     )
 
 
+def mutation_approvals_ts() -> str:
+    catalog = DISCLOSURE.load()
+    mutations = (catalog.get("indexes") or {}).get("mutations_by_name") or {}
+    tools = sorted(
+        (item.get("tool") or name)
+        for name, item in mutations.items()
+        if item.get("approval") == "explicit-human-confirmation"
+    )
+    digest = hashlib.sha256(
+        json.dumps(tools, ensure_ascii=False).encode("utf-8")
+    ).hexdigest()
+    return (
+        BANNER
+        + "//\n"
+        + "// 需要 durable approval triplet 的 mutation tool 闭集,由\n"
+        + "// `.gen/domain-capabilities.v1.json::indexes.mutations_by_name[*].approval` 派生。\n"
+        + "// Panel 只负责把 `approval_prepare` 返回的三元组透传给这些工具;是否允许调用仍由\n"
+        + "// Brain MCP 的 persona/surface 与 mutation_contract 决定。\n\n"
+        + _ts_list("EXPLICIT_CONFIRMATION_TOOLS", tools)
+        + "\n"
+        + "export type ExplicitConfirmationTool = (typeof EXPLICIT_CONFIRMATION_TOOLS)[number];\n"
+        + f'export const MUTATION_APPROVALS_REVISION = "sha256:{digest}";\n'
+    )
+
+
 OUTPUTS = {
     CONTRACT / "brain-surface.gen.ts": brain_surface_ts,
     CONTRACT / "board-actions.gen.ts": board_actions_ts,
+    CONTRACT / "mutation-approvals.gen.ts": mutation_approvals_ts,
 }
 
 

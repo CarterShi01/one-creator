@@ -1,3 +1,5 @@
+import { EXPLICIT_CONFIRMATION_TOOLS } from "../../contract/mutation-approvals.gen.js";
+
 export interface ApprovalArgs {
   approval_ref: string;
   approval_choice: "once";
@@ -9,17 +11,7 @@ export interface ToolCall {
   args: Record<string, unknown>;
 }
 
-const EXPLICIT_CONFIRMATION_TOOLS = new Set([
-  "project_upsert",
-  "team_upsert",
-  "goal_upsert",
-  "area_upsert",
-  "workitem_create",
-  "workitem_update",
-  "workitem_accept",
-  "workitem_cancel",
-  "workitem_abandon",
-]);
+const EXPLICIT_CONFIRMATION_TOOL_SET = new Set<string>(EXPLICIT_CONFIRMATION_TOOLS);
 
 export function approvalArgs(approvalRef: string, approvalSource: string): ApprovalArgs {
   return {
@@ -30,7 +22,7 @@ export function approvalArgs(approvalRef: string, approvalSource: string): Appro
 }
 
 export function withApproval<T extends ToolCall>(call: T, approval?: ApprovalArgs): T {
-  if (!approval || !EXPLICIT_CONFIRMATION_TOOLS.has(call.tool)) return call;
+  if (!approval || !EXPLICIT_CONFIRMATION_TOOL_SET.has(call.tool)) return call;
   return {
     ...call,
     args: { ...call.args, ...approval },

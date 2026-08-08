@@ -1,4 +1,4 @@
-// ⚠️ 生成物,**勿手改** —— 由 `tools/gen-cockpit-artifacts.py` 从 `brain-mcp/kernel/boundary/persona.py` 产出。
+// ⚠️ 生成物,**勿手改** —— 由 `tools/gen-cockpit-artifacts.py` 从 brain 真相源产出。
 // 改这里不会改变 brain 的行为,只会让下一次 `--check` 报漂。
 //
 // `BRAIN_PANEL_SURFACE` = 一个**被攻陷的公网 panel 进程**最多能调到的 brain 工具集

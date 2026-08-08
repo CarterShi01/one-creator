@@ -153,8 +153,12 @@ last_reconciled: "2026-08-08"
   `persona.DECLARE` 与 `persona.WORKITEM_MUTATIONS` 改为从 capability catalog 读取 mutation 工具事实;
   `HAND/BOT/COCKPIT` 等权限分层仍留在 persona,因为那是控制策略而不是资源事实。新增自测确认
   persona 与 catalog 的 mutation tool 集合一致。
-- 下一步是 P6-j:审查 Cockpit/Panel 侧的 hard-coded approval/mutation tool 清单,
-  能由 generated contract 派生的改为派生,不能派生的加 drift gate。
+- P6-j 已落地: `tools/gen-cockpit-artifacts.py` 现在从
+  `.gen/domain-capabilities.v1.json::indexes.mutations_by_name` 派生
+  `cockpit/contract/mutation-approvals.gen.ts`。Panel 的 `approval.ts` 不再手写
+  explicit-human-confirmation mutation tools,只消费生成物并透传 `approval_prepare` 三元组。
+- 下一步是 P6-k/final sweep:最后审查一级资源列表、catalog/disclosure、命令包、Panel contract
+  四条链路是否还有第二清单,补最终状态说明并完整回归。
 
 ### P1. Manifest 和校验门
 
