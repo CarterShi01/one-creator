@@ -216,9 +216,13 @@ accrual: upsert + compact: curate     ≡ 有 promote-gate 的 curated    MEMORY
 | 登记字段 | 为什么不在上表 | 谁在用 |
 |---|---|---|
 | `id` | 不是上下文的属性,是**条目的名字** | `root_ref` 指它;§4.4 根唯一/孤儿枝两条闸靠它 |
-| `status` | `implemented` / `planned` —— 说的是**实现进度**,不是上下文性质 | 让缺口可被 doctor 看见(同 `context-registry.yaml` 既有约定) |
+| `status` | `implemented` / `planned` / `federated` —— 说的是**实现进度**与归属,不是上下文性质 | 让缺口可被 doctor 看见(同 `context-registry.yaml` 既有约定) |
 | `reads_via` | 指向 `resources.read[]` 的模板名 | 协议 §9 不变量 5:不得新写第二份模板表 |
-| `schema` | frontmatter 形检文件 | 只对 `form: doc` 类有意义 |
+| `schema` | frontmatter 形检文件 | 形检;且是 `form` 的判别式(§5.3) |
+| `dir` | 正文落点目录 | `workitem_service._expected_documents()` |
+| `template` | 起草模板 | scaffold;前缀须与派生 tier 对齐 |
+| `harvest` | 作为**收割目标**时的别名(★ 与 `promote_to` 方向相反) | 关单汇总的去向闭集(ADR 0086 ⑦) |
+| `note` | 一句话人读说明 | `status: planned` 必带 |
 
 **判据没有放松,而是分了两层**:§1 那把尺量的是「这份上下文是什么」,量不到「它在册子里怎么记」。
 把 `id` 塞进上表会让「全部字段都由四子句推出」这句话变假;把它排除在 schema 之外则 `carriers[]`
@@ -254,6 +258,32 @@ accrual: upsert + compact: curate     ≡ 有 promote-gate 的 curated    MEMORY
 
 配套多一条闸:**`root_ref` 必须指向同一 `(subject, medium)` 的根** —— 否则跨树挂靠会静默
 通过,而那正是 #4 的形状。
+
+### 5.3 `kind` / `form` 是派生,不是字段(创始人裁决 2026-08-08)
+
+要让 `carriers[]` 完整到**足以取代** `context-registry.yaml`,注册表那六个字段得有归属。
+裁下来是三类,不是一类 —— **那把尺不能只用一次**:
+
+| 字段 | 归属 | 判据 |
+|---|---|---|
+| `kind` | **派生** | ADR 0100 ⑦ 已判:`append + never ≡ archive`、`upsert + in-place ≡ curated`、`upsert + curate ≡ 有 promote-gate 的 curated`。它是推论,声明它就是留第二套词汇 |
+| `form` | **派生** | 注册表自己的规则就是判别式:`form: doc ⟹ 必填 schema`、`form: store ⟹ 禁止 schema`。故 **doc ⟺ 有 `schema`**,13 条逐条对得上 |
+| `dir` · `template` · `harvest` · `note` | **登记字段**(§5.1) | 都是「登记这件事本身」:落点 / 起草模板 / 收割别名 / 人读说明 |
+
+**为什么不把六个一起塞进登记组**:`kind`/`form` 能从别的字段算出来,声明它们等于给漂移开一道口子。
+这比注册表现在的样子**更严**,不是更松。
+
+> **`harvest` 与 `promote_to` 方向相反,别读串**:
+> `promote_to` 是**出向** —— 我的结论上浮到哪个主体;
+> `harvest` 是**入向** —— 别人可以收割进我,用什么 token 指代我。
+> 两者同时存在不是重复。`global-memory` 的 token 是 `learn`(写的是**动作**不是落点),
+> 这正是 ADR 0086 ⑦ 说它不能直接复用 `id` 的原因。
+
+**这条同时改掉 M5 的做法**:brief §7.1 要把 `context-registry.yaml` 变成编译产物。
+把它做成**永久生成物**是把过渡期四步(加声明 → 加对账门 → 切消费者 → 删旧)的第 4 步
+做成了「永远生成」。终态应该是**删掉它**,故本轮做的是**全字段对账门**
+(`--registry-parity`):证明 `carriers[]` 已经逐字段覆盖存量 13 条,于是「切消费者」这一步
+是安全的。注册表在那之前原样不动。
 
 ## 6. 全量登记
 

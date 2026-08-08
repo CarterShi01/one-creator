@@ -71,6 +71,8 @@ carriers:
     evict: retire
     audience: [assistant]
     reads_via: [global-memory]
+    harvest: learn           # ★ token 是动作(经 /learn 上浮)不是落点 —— 故不能直接复用 id
+    note: C3 的 curated 挡(有界精选,promote-gate,每轮注入系统提示)。大脑记忆是索引不是仓库。
     status: implemented
 
   - id: user-profile
@@ -114,6 +116,9 @@ carriers:
     evict: archive
     audience: [assistant]
     reads_via: [runlog-entry]
+    note: >-
+      机制待建:runlog-export 尚未实现,当前这一挡没有落点,别按「已经在自动归档」推理。
+      读侧 scheme 已可用,缺的是写侧导出与自动 git 备份。修法是 M6 #2。
     # ★ 写侧从未建(runlog-export 尚未实现)。新模型下的归因:C3 的 append 枝**没有落点**。
     #   读侧 scheme 已可用,缺的是写侧导出与自动 git 备份。修法是 M6 #2。
     status: planned

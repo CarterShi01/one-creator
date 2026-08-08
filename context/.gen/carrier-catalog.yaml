@@ -12,7 +12,7 @@ generated_from:
 - execution/domain.yaml
 - memory/domain.yaml
 - workitem/domain.yaml
-count: 24
+count: 23
 roots:
   principal/federated: user-profile
   principal/memory-center: global-memory
@@ -62,27 +62,6 @@ carriers:
   status: federated
   domain: execution
   tier: 0
-- id: acceptance
-  subject: workitem
-  role: truth
-  truth_owner: workitem
-  root_ref: spec
-  medium: memory-center
-  writer:
-  - agent
-  accrual: upsert
-  compact: in-place
-  trigger: subject_end
-  evict: retire
-  audience:
-  - user
-  - assistant
-  reads_via:
-  - work-unit
-  schema: work-doc.schema.json
-  status: implemented
-  domain: workitem
-  tier: 1
 - id: artifact-index
   subject: workitem
   role: truth
@@ -96,6 +75,8 @@ carriers:
   evict: archive
   reads_via:
   - workitem-artifact
+  note: 真相在 <center>/memory/<project>/<unit>/artifact-index.yaml,由 coordinator 单写;artifact:// 先经 WorkItem
+    Store 定位 Project 与 Index。
   status: implemented
   domain: workitem
   tier: 1
@@ -117,6 +98,9 @@ carriers:
   reads_via:
   - work-unit
   schema: work-doc.schema.json
+  dir:
+  - <unit>/context
+  template: templates/single/plan.md
   status: implemented
   domain: workitem
   tier: 1
@@ -128,8 +112,8 @@ carriers:
   medium: memory-center
   writer:
   - agent
-  accrual: append
-  compact: never
+  accrual: upsert
+  compact: in-place
   trigger: subject_end
   evict: archive
   audience:
@@ -138,6 +122,12 @@ carriers:
   reads_via:
   - work-unit
   schema: work-doc.schema.json
+  dir:
+  - <unit>/reports
+  - <unit>/context
+  template: templates/single/report.md
+  note: report_kind ∈ {qa, review, handoff, acceptance}(闭集在 work-doc.schema.json)。 qa|review|handoff 住
+    <unit>/reports/report-<kind>.md;acceptance 住 <unit>/context/acceptance.md。
   status: implemented
   domain: workitem
   tier: 1
@@ -163,6 +153,9 @@ carriers:
   reads_via:
   - work-unit
   schema: work-doc.schema.json
+  dir:
+  - <unit>/context
+  template: templates/single/spec.md
   status: implemented
   domain: workitem
   tier: 1
@@ -184,6 +177,11 @@ carriers:
   reads_via:
   - project-document
   schema: adr.schema.json
+  dir:
+  - docs/adr
+  template: templates/durable/adr-template.md
+  harvest: adr
+  note: 决策 diff,append-only,永不删;被取代就新写一份回链(supersedes/superseded_by)。
   status: implemented
   domain: context
   tier: 2
@@ -246,6 +244,11 @@ carriers:
   reads_via:
   - project-document
   schema: design-doc.schema.json
+  dir:
+  - docs/design
+  template: templates/durable/design-chapter.md
+  harvest: design
+  note: 现状 integral,当前状态唯一真相源;每域恰好一篇 canon 持有者。
   status: implemented
   domain: context
   tier: 2
@@ -307,6 +310,10 @@ carriers:
   reads_via:
   - project-document
   schema: product-doc.schema.json
+  dir:
+  - docs/product
+  template: templates/durable/product-doc.md
+  note: 产品真相的根。刻意不设 harvest —— 扩闭集是行为改变,须单独裁决(ADR 0086 明确不做)。
   status: implemented
   domain: context
   tier: 2
@@ -328,6 +335,9 @@ carriers:
   reads_via:
   - project-document
   schema: ops-doc.schema.json
+  dir:
+  - docs
+  note: 顶层活参考。与 runbook 共用 ops schema。
   status: implemented
   domain: context
   tier: 2
@@ -349,6 +359,11 @@ carriers:
   reads_via:
   - project-document
   schema: research-doc.schema.json
+  dir:
+  - docs/research
+  template: templates/durable/research-doc.md
+  harvest: research
+  note: 去锚定归档,无权威;正文首行必带 banner(历史调研档 / 设计深挖)。
   status: implemented
   domain: context
   tier: 2
@@ -370,6 +385,9 @@ carriers:
   reads_via:
   - project-document
   schema: ops-doc.schema.json
+  dir:
+  - docs
+  note: 顶层运维面:会再执行的操作程序。一次性记录/调查/评估归 research/。暂无模板(0057 P3 补齐 frontmatter 即可)。
   status: implemented
   domain: context
   tier: 2
@@ -382,6 +400,7 @@ carriers:
   - machine
   accrual: upsert
   reads_via: []
+  note: 语义卡 Catalog(ADR 0078/0079),内容寻址、有 lock 与 hash 漂移门。刻意无 harvest —— 编译产物,人往里留不了东西。
   status: implemented
   domain: context
   tier: 2
@@ -401,6 +420,8 @@ carriers:
   - assistant
   reads_via:
   - global-memory
+  harvest: learn
+  note: C3 的 curated 挡(有界精选,promote-gate,每轮注入系统提示)。大脑记忆是索引不是仓库。
   status: implemented
   domain: memory
   tier: 3
@@ -455,6 +476,7 @@ carriers:
   - assistant
   reads_via:
   - runlog-entry
+  note: '机制待建:runlog-export 尚未实现,当前这一挡没有落点,别按「已经在自动归档」推理。 读侧 scheme 已可用,缺的是写侧导出与自动 git 备份。修法是 M6 #2。'
   status: planned
   domain: memory
   tier: 3

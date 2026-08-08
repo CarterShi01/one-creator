@@ -89,6 +89,48 @@ LEGACY_SUBJECT_MEDIUM = {
 }
 
 
+# ── 存量 entry → carrier 的对应(M5 的全字段对账用)──────────────────────────
+#
+# ★ 不是 1:1。三处不同,都是**刻意**的:
+#   · `artifact`  → carrier 叫 `artifact-index`(注册表用简名,carrier 用落点名)
+#   · `memory`    → 拆成了 `global-memory`(principal)+ `project-memory`(project),
+#                   注册表字段以**第一条**为准(它是 MEMORY.md 那半,harvest: learn 挂在它身上)
+#   · `report`    → 吃下了 acceptance(注册表 note 明写 acceptance 是一种 report_kind,
+#                   且它的 dir 本来就是两个目录)
+LEGACY_ENTRY_CARRIERS = {
+    "spec":      ["spec"],
+    "plan":      ["plan"],
+    "report":    ["report"],
+    "artifact":  ["artifact-index"],
+    "adr":       ["adr"],
+    "research":  ["research"],
+    "design":    ["design"],
+    "product":   ["product"],
+    "runbook":   ["runbook"],
+    "reference": ["reference"],
+    "semantic":  ["semantic"],
+    "runlog":    ["runlog"],
+    "memory":    ["global-memory", "project-memory"],
+}
+
+
+def derive_kind(carrier):
+    """`kind` 是**推论**不是字段(ADR 0100 ⑦ · context-layers.md §5.3)。
+
+        append + never      ≡ archive
+        upsert + in-place   ≡ curated
+        upsert + curate     ≡ 有 promote-gate 的 curated
+    """
+    if carrier.get("accrual") == "append" and carrier.get("compact") == "never":
+        return "archive"
+    return "curated"
+
+
+def derive_form(carrier):
+    """`form` 也是推论:注册表自己的规则就是判别式 —— `doc ⟺ 有 schema`(§5.3)。"""
+    return "doc" if carrier.get("schema") else "store"
+
+
 class ParityCoverageError(ValueError):
     """存量条目与桥表对不上号 —— 少一条即「13/13」变成「11/11 也全绿」的假门。"""
 

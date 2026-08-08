@@ -39,7 +39,7 @@ mutations: []
 ops:
   validate:
     - python3 context/context-ops/validate_registry.py
-    - python3 context/context-ops/validate_registry.py --tier-parity --carriers --scheme-registration
+    - python3 context/context-ops/validate_registry.py --tier-parity --carriers --registry-parity --scheme-registration
     - python3 context/context-ops/validate-adr.py
     - python3 context/materialize/compile/carriers.py --check
   materialize:
@@ -150,6 +150,10 @@ carriers:
     audience: [user, assistant]
     reads_via: [project-document]
     schema: design-doc.schema.json
+    dir: ["docs/design"]
+    template: templates/durable/design-chapter.md
+    harvest: design
+    note: 现状 integral,当前状态唯一真相源;每域恰好一篇 canon 持有者。
     status: implemented
 
   - id: adr
@@ -165,6 +169,10 @@ carriers:
     audience: [user, assistant]
     reads_via: [project-document]
     schema: adr.schema.json
+    dir: ["docs/adr"]
+    template: templates/durable/adr-template.md
+    harvest: adr
+    note: 决策 diff,append-only,永不删;被取代就新写一份回链(supersedes/superseded_by)。
     status: implemented
 
   - id: research
@@ -180,6 +188,10 @@ carriers:
     audience: [user, assistant]
     reads_via: [project-document]
     schema: research-doc.schema.json
+    dir: ["docs/research"]
+    template: templates/durable/research-doc.md
+    harvest: research
+    note: 去锚定归档,无权威;正文首行必带 banner(历史调研档 / 设计深挖)。
     status: implemented
 
   - id: product
@@ -196,6 +208,9 @@ carriers:
     audience: [user, assistant]
     reads_via: [project-document]
     schema: product-doc.schema.json
+    dir: ["docs/product"]
+    template: templates/durable/product-doc.md
+    note: 产品真相的根。刻意不设 harvest —— 扩闭集是行为改变,须单独裁决(ADR 0086 明确不做)。
     status: implemented
 
   - id: runbook
@@ -212,6 +227,8 @@ carriers:
     audience: [user, assistant]
     reads_via: [project-document]
     schema: ops-doc.schema.json
+    dir: ["docs"]
+    note: 顶层运维面:会再执行的操作程序。一次性记录/调查/评估归 research/。暂无模板(0057 P3 补齐 frontmatter 即可)。
     status: implemented
 
   - id: reference
@@ -228,6 +245,8 @@ carriers:
     audience: [user, assistant]
     reads_via: [project-document]
     schema: ops-doc.schema.json
+    dir: ["docs"]
+    note: 顶层活参考。与 runbook 共用 ops schema。
     status: implemented
 
   - id: semantic
@@ -240,4 +259,5 @@ carriers:
     writer: [machine]
     accrual: upsert
     reads_via: []            # 经 Panel 编译期注入,不走运行时读门 —— 实情不是遗漏
+    note: 语义卡 Catalog(ADR 0078/0079),内容寻址、有 lock 与 hash 漂移门。刻意无 harvest —— 编译产物,人往里留不了东西。
     status: implemented

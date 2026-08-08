@@ -127,6 +127,8 @@ carriers:
     audience: [user, assistant]
     reads_via: [work-unit]
     schema: work-doc.schema.json
+    dir: ["<unit>/context"]
+    template: templates/single/spec.md
     status: implemented
 
   - id: plan
@@ -143,22 +145,8 @@ carriers:
     audience: [user, assistant]
     reads_via: [work-unit]
     schema: work-doc.schema.json
-    status: implemented
-
-  - id: acceptance
-    subject: workitem
-    role: truth
-    truth_owner: workitem
-    root_ref: spec
-    medium: memory-center
-    writer: [agent]
-    accrual: upsert
-    compact: in-place
-    trigger: subject_end
-    evict: retire
-    audience: [user, assistant]
-    reads_via: [work-unit]
-    schema: work-doc.schema.json
+    dir: ["<unit>/context"]
+    template: templates/single/plan.md
     status: implemented
 
   - id: report
@@ -168,13 +156,21 @@ carriers:
     root_ref: spec
     medium: memory-center
     writer: [agent]
-    accrual: append          # append + never ≡ archive(§4.3,旧词是推论不是原语)
-    compact: never
+    # ★ acceptance 折在这一条里:注册表的 note 明写 report_kind ∈ {qa, review, handoff,
+    #   acceptance},qa|review|handoff 住 <unit>/reports/,acceptance 住 <unit>/context/。
+    #   §6 把 acceptance 与 plan 并成一行是另一种分组;此处以**存量注册表**为基准(它是对的)。
+    accrual: upsert          # upsert + in-place ≡ curated —— 与存量 kind: curated 一致
+    compact: in-place
     trigger: subject_end
     evict: archive
     audience: [user, assistant]
     reads_via: [work-unit]
     schema: work-doc.schema.json
+    dir: ["<unit>/reports", "<unit>/context"]
+    template: templates/single/report.md
+    note: >-
+      report_kind ∈ {qa, review, handoff, acceptance}(闭集在 work-doc.schema.json)。
+      qa|review|handoff 住 <unit>/reports/report-<kind>.md;acceptance 住 <unit>/context/acceptance.md。
     status: implemented
 
   - id: artifact-index
@@ -188,4 +184,5 @@ carriers:
     compact: never
     evict: archive           # = A2A Artifact,accepted 后不可变
     reads_via: [workitem-artifact]
+    note: 真相在 <center>/memory/<project>/<unit>/artifact-index.yaml,由 coordinator 单写;artifact:// 先经 WorkItem Store 定位 Project 与 Index。
     status: implemented

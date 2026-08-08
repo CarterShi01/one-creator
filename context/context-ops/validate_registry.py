@@ -120,7 +120,75 @@ def _carriers():
     return 0
 
 
-# ── 红绿门 ③:ref scheme 必须三处齐备 ─────────────────────────────────────────
+# ── 红绿门 ③:carriers[] 逐字段覆盖存量注册表 ────────────────────────────────
+# ★ M5 的做法(context-layers.md §5.3 裁决):**不**把 registry 变成永久生成物。
+#   过渡期四步是 加声明 → 加对账门 → 切消费者 → 删旧;把它做成「永远生成」等于把第 4 步
+#   做反了。终态是**删掉它**。本门证明 `carriers[]` 已经逐字段覆盖存量 13 条,
+#   于是「切消费者」这一步是安全的;在那之前注册表原样不动。
+#
+# `kind` / `form` **不比字段比推论**(§5.3):它们不在 carrier 的闭集里,由别的字段算出来。
+# 算出来还能逐条等于存量值,正是「降为推论」这条裁决成立的证明。
+
+_PARITY_FIELDS = ("tier", "kind", "form", "dir", "template", "schema", "harvest", "status")
+
+
+def _registry_parity_rows(carriers=None, entries=None):
+    by_id = {c["id"]: c for c in (api.carriers() if carriers is None else carriers)}
+    rows = []
+    for entry in (api.entries() if entries is None else entries):
+        entry_id = entry.get("id")
+        carrier_ids = derive_tier.LEGACY_ENTRY_CARRIERS.get(entry_id)
+        if not carrier_ids:
+            rows.append({"id": entry_id, "diffs": ["存量 entry 在 LEGACY_ENTRY_CARRIERS 里没有对应 carrier"]})
+            continue
+        carrier = by_id.get(carrier_ids[0])
+        if carrier is None:
+            rows.append({"id": entry_id, "diffs": ["对应 carrier '%s' 不存在" % carrier_ids[0]]})
+            continue
+        derived = {
+            "tier": carrier.get("tier"),
+            "kind": derive_tier.derive_kind(carrier),
+            "form": derive_tier.derive_form(carrier),
+            "dir": carrier.get("dir"),
+            "template": carrier.get("template"),
+            "schema": carrier.get("schema"),
+            "harvest": carrier.get("harvest"),
+            "status": carrier.get("status"),
+        }
+        diffs = []
+        for field in _PARITY_FIELDS:
+            want, got = entry.get(field), derived.get(field)
+            if (want or None) != (got or None):
+                diffs.append("%s:存量 %r ≠ 派生 %r" % (field, want, got))
+        # note 只比**有无**不比正文:它是人读说明,逐字比会把改一个错别字变成红门
+        if bool(str(entry.get("note") or "").strip()) != bool(str(carrier.get("note") or "").strip()):
+            diffs.append("note:存量%s有 ≠ carrier%s有"
+                         % ("" if entry.get("note") else "没", "" if carrier.get("note") else "没"))
+        rows.append({"id": entry_id, "carrier": carrier_ids[0], "diffs": diffs,
+                     "extra": carrier_ids[1:]})
+    return rows
+
+
+def _registry_parity():
+    rows = _registry_parity_rows()
+    bad = [r for r in rows if r["diffs"]]
+    for row in rows:
+        mark = "✓" if not row["diffs"] else "✗"
+        extra = ("  (+ %s)" % " ".join(row["extra"])) if row.get("extra") else ""
+        print("  %s %-10s ← %s%s" % (mark, row["id"], row.get("carrier", "?"), extra))
+        for diff in row["diffs"]:
+            print("        %s" % diff)
+    if bad:
+        print("✗ registry parity %d/%d —— %s 有差异"
+              % (len(rows) - len(bad), len(rows), " ".join(r["id"] for r in bad)))
+        print("   处置:改 carriers[] 的声明,**不许改存量注册表** —— 它是基准")
+        return 1
+    print("✓ registry parity %d/%d —— carriers[] 已逐字段覆盖存量注册表,可以切消费者"
+          % (len(rows), len(rows)))
+    return 0
+
+
+# ── 红绿门 ④:ref scheme 必须三处齐备 ─────────────────────────────────────────
 # 加 scheme 这个动作今天**没有任何闸**,而少登记一处的后果是 `context_read` 一律
 # not_found、且**静默**(与「对象不存在」同貌)。`work://` 是第一例,`runlog` 是
 # 同一道闸抓出来的第二例 —— 说明这不是个人疏忽,是这个动作缺一道门。
@@ -392,6 +460,34 @@ def _selftest():
         "C0 三条与 USER.md 单独拿出来也应绿(它们不入索引树)"
     print("✓ 绿:truth_owner: federated 的条目不参与根唯一/孤儿枝(§10 豁免)")
 
+    # ── registry 全字段对账的红绿例(M5)──────────────────────────────────
+    def _parity_run(mutate, label, expect_field):
+        items = [dict(i) for i in live]
+        mutate(items)
+        bad = [r for r in _registry_parity_rows(carriers=items) if r["diffs"]]
+        if expect_field is None:
+            assert not bad, "%s:应绿却红了 —— %s" % (label, bad)
+            print("✓ 绿:%s" % label)
+        else:
+            hit = [r for r in bad if any(d.startswith(expect_field) for d in r["diffs"])]
+            assert hit, "%s:应红却没报 %s —— 实际 %s" % (label, expect_field, bad)
+            print("✓ 红:%s" % label)
+
+    _parity_run(lambda items: None, "carriers[] 逐字段覆盖存量 13 条(基线)", None)
+
+    # kind 是推论:改 accrual 就该让派生的 kind 变,从而与存量不等
+    _parity_run(lambda items: _pick(items, "adr").update(accrual="upsert", compact="in-place"),
+                "改 adr 的 accrual → 派生 kind 由 archive 变 curated ≠ 存量", "kind")
+    # form 是推论:拿掉 schema 就该由 doc 变 store
+    _parity_run(lambda items: _pick(items, "design").pop("schema", None),
+                "拿掉 design 的 schema → 派生 form 由 doc 变 store ≠ 存量", "form")
+    _parity_run(lambda items: _pick(items, "adr").update(dir=["docs/decisions"]),
+                "改 adr 的 dir → 与存量落点不等", "dir")
+    _parity_run(lambda items: _pick(items, "global-memory").update(harvest="memory"),
+                "改 global-memory 的 harvest token(learn→memory)→ 与存量不等", "harvest")
+    _parity_run(lambda items: _pick(items, "runlog").update(status="implemented"),
+                "把 runlog 报成 implemented → 与存量 planned 不等", "status")
+
     # ── scheme 三处登记的红绿例 ────────────────────────────────────────────
     real = set(api.read_schemes())
     assert not _scheme_errors(real, real, real | {"agent", "goal"}), "真实形状应绿"
@@ -410,6 +506,7 @@ def _selftest():
 # 无参 = 校验真注册表(CI 既有调用,行为不变);带参 = 只跑选中的门,退出码取最坏。
 _CHECKS = (("--tier-parity", _tier_parity),
            ("--carriers", _carriers),
+           ("--registry-parity", _registry_parity),
            ("--scheme-registration", _scheme_registration),
            ("--selftest", _selftest))
 

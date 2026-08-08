@@ -6,6 +6,13 @@
   "type": "object",
   "additionalProperties": false,
   "required": ["id", "subject", "medium", "status"],
+  "allOf": [
+    {
+      "$comment": "status: planned 必须写明缺的是什么(照抄 context-registry.schema.json 的同名规则)",
+      "if": { "properties": { "status": { "const": "planned" } }, "required": ["status"] },
+      "then": { "required": ["note"] }
+    }
+  ],
   "properties": {
     "id": {
       "$comment": "登记字段(§5.1)",
@@ -27,7 +34,33 @@
     },
     "schema": {
       "$comment": "登记字段(§5.1)",
-      "description": "【登记】frontmatter 形检文件(相对 context/core/)。只对有 frontmatter 的文档类有意义。",
+      "description": "【登记】frontmatter 形检文件(相对 context/core/)。只对有 frontmatter 的文档类有意义。★ 它同时是 `form` 的判别式:**有 schema ⟺ form: doc**,故 `form` 不设字段(派生,§5.3)。",
+      "type": "string",
+      "minLength": 1
+    },
+    "dir": {
+      "$comment": "登记字段(§5.1 / §5.3)",
+      "description": "【登记】正文落点目录(数组)。C1 的 `<unit>` = `<center>/memory/<project>/<wi_id>-<slug>`。唯一消费者:`workitem_service._expected_documents()`。与 `medium` 不重复:medium 说住六介质的哪一格,dir 说那一格里的哪个目录。",
+      "type": "array",
+      "minItems": 1,
+      "uniqueItems": true,
+      "items": { "type": "string", "minLength": 1 }
+    },
+    "template": {
+      "$comment": "登记字段(§5.1 / §5.3)",
+      "description": "【登记】起草模板(相对 context/materialize/)。机器闸:路径前缀须与派生 tier 对齐(tier1 → templates/single/,tier2 → templates/durable/)—— 目录结构不得与模型漂移。",
+      "type": "string",
+      "minLength": 1
+    },
+    "harvest": {
+      "$comment": "登记字段(§5.1 / §5.3)",
+      "description": "【登记】关单汇总的**去向 token** —— 这条 carrier 作为**收割目标**时的别名。★ 与 `promote_to` 方向相反:promote_to 是出向(我的结论上浮到哪个主体),harvest 是入向(别人可以收割进我,叫什么名字)。token 可以不等于 id —— `global-memory` 的 token 是 `learn`,写的是**动作**不是落点,这正是它不能直接复用 id 的原因(ADR 0086 ⑦)。",
+      "type": "string",
+      "pattern": "^[a-z][a-z0-9-]*$"
+    },
+    "note": {
+      "$comment": "登记字段(§5.1 / §5.3)",
+      "description": "【登记】一句话人读说明。机器闸:`status: planned` 必带 —— 否则「名字先在」会退化成「名字挂着没人管」。",
       "type": "string",
       "minLength": 1
     },
