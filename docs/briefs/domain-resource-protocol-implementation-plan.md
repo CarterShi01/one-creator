@@ -127,8 +127,11 @@ last_reconciled: "2026-08-08"
   `capability_upsert` MCP 工具;因为 Capability 还没有独立 domain contract,直接拆工具会制造
   “有 mutation、无 domain”的新事实源刺。当前做法是把 `scope=resource` 明确标为 compatibility
   facade,manifest note 与 API docstring 都钉明它写的是 `capability/core/catalog.yaml` authority。
-- 下一步是 P6-c:如果后续要把 Capability 升成一级 domain,先补 `capability/domain.yaml`、
-  refs/resources/mutations/manager/disclosure,再把 `team_upsert(scope=resource)` 迁成兼容别名。
+- P6-d 已落地: `validate_domains.py` 不再只检查 manager profile 与 manager skill 的名字存在,
+  还会复用 `roster_resolver.resolve_resources()` 确认 `manager.skills[]` 已被对应 profile 实际解析到。
+  这把 domain manifest 的 manager contract 与 Team roster 的真实能力绑定收成一条机器门。
+- 下一步是 P6-e:审查各 domain `mutation.validate_after` 与 `ops.validate` 是否存在两份校验命令清单,
+  若有漂移风险,把 mutation validate-after 约束为 ops validate 的子集或显式外部 authority。
 
 ### P1. Manifest 和校验门
 

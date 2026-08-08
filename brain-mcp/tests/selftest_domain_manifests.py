@@ -36,6 +36,28 @@ if probe_errors:
     print("✗ canonical capability-catalog write authority should pass:", probe_errors)
     raise SystemExit(1)
 
+probe_errors = validate_domains._validate_manager(
+    validate_domains.Path(probe_path),
+    {"status": "implemented", "profile": "project-manager", "skills": ["project-governance"]},
+    {"project-manager"},
+    {"project-governance"},
+    {"project-manager": {"project-governance"}},
+)
+if probe_errors:
+    print("✗ manager skill resolved by profile should pass:", probe_errors)
+    raise SystemExit(1)
+
+probe_errors = validate_domains._validate_manager(
+    validate_domains.Path(probe_path),
+    {"status": "implemented", "profile": "project-manager", "skills": ["project-governance"]},
+    {"project-manager"},
+    {"project-governance"},
+    {"project-manager": set()},
+)
+if not any("not bound to profile" in error for error in probe_errors):
+    print("✗ manager skill missing from resolved profile should fail")
+    raise SystemExit(1)
+
 errors = validate_domains.validate()
 if errors:
     for error in errors:

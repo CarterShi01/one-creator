@@ -153,10 +153,15 @@ def _validate_write_authorities(path: Path, mutation: dict, truth_paths: list[st
     return errors
 
 
-def _load_team_catalogs() -> tuple[set[str], set[str], dict[str, dict]]:
+def _load_team_catalogs() -> tuple[set[str], set[str], dict[str, dict], dict[str, set[str]]]:
     roster = _load_yaml(REPO / "team" / "core" / "roster.yaml")
     resources = capability_api.load(REPO)
-    roles = {str(item.get("name")) for item in (roster.get("roles") or []) if item.get("name")}
+    role_items = {
+        str(item.get("name")): item
+        for item in (roster.get("roles") or [])
+        if isinstance(item, dict) and item.get("name")
+    }
+    roles = set(role_items)
     commands = set()
     command_resources = {}
     skills = set()
@@ -168,7 +173,42 @@ def _load_team_catalogs() -> tuple[set[str], set[str], dict[str, dict]]:
             command_resources[str(name)] = item
         if labels.get("kind") == "skill" and name:
             skills.add(str(name))
-    return roles, commands | skills, command_resources
+    manager_skills_by_profile: dict[str, set[str]] = {}
+    model_path = str(REPO / "team" / "materialize" / "model")
+    if model_path not in sys.path:
+        sys.path.insert(0, model_path)
+    try:
+        import roster_resolver  # noqa: PLC0415
+        registry = roster_resolver.load_resources()
+        for name, role in role_items.items():
+            resolved = roster_resolver.resolve_resources(role, roster, registry)
+            manager_skills_by_profile[name] = set(str(item) for item in
+                                                  (resolved.get("skill") or []))
+    except Exception:
+        manager_skills_by_profile = {name: set() for name in roles}
+    return roles, commands | skills, command_resources, manager_skills_by_profile
+
+
+def _validate_manager(path: Path, manager: dict, roles: set[str], capability_names: set[str],
+                      manager_skills_by_profile: dict[str, set[str]]) -> list[str]:
+    errors = []
+    if manager.get("status") != "implemented":
+        return errors
+    profile = manager.get("profile")
+    if profile not in roles:
+        errors.append("%s: implemented manager profile missing from roster: %s"
+                      % (_rel(path), profile))
+    for skill in manager.get("skills") or []:
+        if skill not in capability_names:
+            errors.append("%s: implemented manager skill missing from capability catalog: %s"
+                          % (_rel(path), skill))
+    if profile in roles:
+        resolved_skills = manager_skills_by_profile.get(str(profile)) or set()
+        for skill in manager.get("skills") or []:
+            if skill in capability_names and skill not in resolved_skills:
+                errors.append("%s: implemented manager skill not bound to profile %s: %s"
+                              % (_rel(path), profile, skill))
+    return errors
 
 
 def _command_frontmatter(name: str) -> dict:
@@ -241,6 +281,7 @@ def _declared_function(path_spec: str, name: str) -> bool:
 
 def _validate_one(path: Path, document: dict, roles: set[str], capability_names: set[str],
                   command_resources: dict[str, dict],
+                  manager_skills_by_profile: dict[str, set[str]],
                   context_templates: set[str]) -> list[str]:
     errors: list[str] = []
     domain = document.get("domain") or _rel(path)
@@ -306,15 +347,8 @@ def _validate_one(path: Path, document: dict, roles: set[str], capability_names:
                                   % (_rel(path), group, target))
 
     manager = document.get("manager") or {}
-    if manager.get("status") == "implemented":
-        profile = manager.get("profile")
-        if profile not in roles:
-            errors.append("%s: implemented manager profile missing from roster: %s"
-                          % (_rel(path), profile))
-        for skill in manager.get("skills") or []:
-            if skill not in capability_names:
-                errors.append("%s: implemented manager skill missing from resources: %s"
-                              % (_rel(path), skill))
+    errors.extend(_validate_manager(path, manager, roles, capability_names,
+                                    manager_skills_by_profile))
 
     for command in document.get("commands") or []:
         name = command.get("name")
@@ -365,7 +399,7 @@ def _validate_one(path: Path, document: dict, roles: set[str], capability_names:
 
 def validate() -> list[str]:
     errors: list[str] = []
-    roles, capability_names, command_resources = _load_team_catalogs()
+    roles, capability_names, command_resources, manager_skills_by_profile = _load_team_catalogs()
     context_templates = _context_templates()
     manifests = []
 
@@ -390,7 +424,8 @@ def validate() -> list[str]:
 
     for path, document in manifests:
         errors.extend(_validate_one(path, document, roles, capability_names,
-                                    command_resources, context_templates))
+                                    command_resources, manager_skills_by_profile,
+                                    context_templates))
     return errors
 
 

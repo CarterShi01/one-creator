@@ -80,7 +80,7 @@ def compile_catalog() -> dict:
 
     domain_paths = [REPO / domain / "domain.yaml" for domain in DOMAIN_DIRS]
     domains = [_compact_domain(_load_yaml(path)) for path in domain_paths]
-    _, _, command_resources = validate_domains._load_team_catalogs()
+    _, _, command_resources, _ = validate_domains._load_team_catalogs()
     command_paths = []
     for domain in domains:
         for item in domain["commands"]:
