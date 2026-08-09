@@ -57,6 +57,7 @@ HAND_HITL = set(P.HAND_HITL_INTENTS)
 BRAIN_ASK = set(P.BRAIN_ASK_INTENTS)
 MEMORY_SPACE = set(P.MEMORY_SPACE)
 APPROVAL = set(P.APPROVAL)
+ARCHITECTURE = set(P.ARCHITECTURE)   # 系统全景查询,只读(ADR 0102)
 WORKITEM = set(P.WORKITEM_INTENTS)
 BOT = set(P.PANEL_SURFACE)
 
@@ -66,9 +67,9 @@ BOT = set(P.PANEL_SURFACE)
 check("len(INTENTS)==31", len(INT) == 31)
 # ★ 旧断言 `HAND_SURFACE ⊆ INTENTS` 被非顺利路径与 ADR 0094 HITL 回复作废。
 #   不得只删不补:钉住「漏进来的**恰好**是具名例外」,多一件少一件都红。
-check("HAND_SURFACE 里的非意图工具恰好 = UNDO_INTENTS + HAND_HITL_INTENTS + BRAIN_ASK_INTENTS + MEMORY_SPACE + APPROVAL(判过的例外,不是漂移)",
-      (HAND - INT) == (UNDO | HAND_HITL | BRAIN_ASK | MEMORY_SPACE | APPROVAL), str(sorted(HAND - INT)))
-check("HAND_SURFACE 恰好 39",
+check("HAND_SURFACE 里的非意图工具恰好 = UNDO + HAND_HITL + BRAIN_ASK + MEMORY_SPACE + APPROVAL + ARCHITECTURE(都是判过的例外,不是漂移)",
+      (HAND - INT) == (UNDO | HAND_HITL | BRAIN_ASK | MEMORY_SPACE | APPROVAL | ARCHITECTURE), str(sorted(HAND - INT)))
+check("HAND_SURFACE 恰好 42(39 + architecture 三件,ADR 0102)",
       HAND == {"work_next", "work_context", "work_signal", "work_alive", "work_changes", "work_report",
                "work_pending", "work_respond",
                "learn_deposit", "recall_memory", "recall_notebook", "recall_board",
@@ -81,7 +82,8 @@ check("HAND_SURFACE 恰好 39",
            "kanban_unblock",
            "memory_cache_pull", "memory_doc_read", "memory_doc_write",
            "memory_find", "memory_unit_list", "memory_unit_open",
-           "approval_prepare"},
+           "approval_prepare",
+           "architecture_map", "architecture_locate", "architecture_impact"},
       str(sorted(HAND)))
 check("context_read 只在 Cockpit surface", set(P.CONTEXT) == {"context_read"} and set(P.CONTEXT).isdisjoint(HAND))
 # ★ ADR 0084:按【intake vs 变更】切。变更三件不进手面是新的失明红线 —— 旧断言只删不补 = 边界没人守。

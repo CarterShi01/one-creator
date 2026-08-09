@@ -954,6 +954,75 @@
         ],
         "public_read_boundary": "workitem/api.py"
       }
+    },
+    {
+      "commands": [],
+      "disclosure": {
+        "l0": {
+          "route": "domain-summary"
+        },
+        "l1": {
+          "command_bundle": null
+        },
+        "l2": {
+          "resources": []
+        },
+        "l3": {
+          "tools": [
+            "architecture_map",
+            "architecture_locate",
+            "architecture_impact"
+          ]
+        }
+      },
+      "domain": "architecture",
+      "manager": {
+        "hand": "hermes",
+        "note": "与 roster 里的 `architect` 是两回事:那个是写代码那条线的系统架构师(选型/接口契约/技术路线), 这个是 meta role,管的是「系统模型本身」。前者产出一次具体设计,后者产出「系统怎么组织」的真相。",
+        "profile": "system-architect",
+        "profile_ask": {},
+        "skills": [
+          "system-architecture"
+        ],
+        "status": "implemented",
+        "tasks": [
+          "review",
+          "propose",
+          "validate",
+          "materialize"
+        ]
+      },
+      "mutations": [],
+      "ops": {
+        "materialize": [
+          "python3 architecture/materialize/compile/model.py"
+        ],
+        "validate": [
+          "python3 architecture/architecture-ops/validate_model.py",
+          "python3 architecture/architecture-ops/validate_model.py --selftest",
+          "python3 architecture/materialize/compile/model.py --check"
+        ]
+      },
+      "refs": [],
+      "resources": {
+        "api_bindings": [
+          "brain-mcp/app/architecture_api.py"
+        ],
+        "providers": [],
+        "read": []
+      },
+      "summary": "系统全景模型:六根功能轴的定义、概念图与模块边界;把散在各处的声明 join 成一张可查询的图。",
+      "title": "Architecture",
+      "truth": {
+        "kind": "declaration-yaml",
+        "owner": "architecture",
+        "paths": [
+          "architecture/core/axes.yaml",
+          "architecture/core/vocabulary.yaml",
+          "architecture/core/model.schema.json"
+        ],
+        "public_read_boundary": "architecture/api.py"
+      }
     }
   ],
   "generated_by": "domain/ops/gen-domain-capabilities.py",
@@ -1058,6 +1127,15 @@
         "profile_ask": {},
         "skills": [
           "project-governance"
+        ],
+        "status": "implemented"
+      },
+      "system-architect": {
+        "domain": "architecture",
+        "hand": "hermes",
+        "profile_ask": {},
+        "skills": [
+          "system-architecture"
         ],
         "status": "implemented"
       },
@@ -1333,7 +1411,7 @@
     }
   },
   "schema_version": 1,
-  "source_sha256": "b9adf48ff7570f048dfe097ecaab847c96b29feb457eaa9f50f24efae4b74ffa",
+  "source_sha256": "797f7876f1841aa0865f0f3d2f671db8ba5ec3b42a6c5cd1a15178c106b6ee13",
   "sources": [
     "team/domain.yaml",
     "project/domain.yaml",
@@ -1341,6 +1419,7 @@
     "infra/domain.yaml",
     "context/domain.yaml",
     "workitem/domain.yaml",
+    "architecture/domain.yaml",
     "team/core/catalog.yaml",
     "team/core/commands/team.md",
     "team/core/commands/project.md",

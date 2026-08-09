@@ -4,7 +4,7 @@ title: "声明层模块骨架 — core 声明源 · api 唯一读门 · material
 status: current
 summary: "六个一级公民(team/project/goal/workitem/context/infra)共用一套四段骨架:core/ 人手写的声明源、api 唯一公共读门、materialize/ 确定性编译器、<x>-ops/ 治理工具箱;读门唯一让声明格式可迁移,编译器与工具箱分开让编译保持确定性,派生视图入库让 CI 能用 diff 当 in-sync 闸;含各目录当前的对齐情况与两处有意偏离"
 canon: declaration-modules
-adrs: ["0101", "0034", "0039", "0040", "0055", "0058", "0073", "0076", "0080", "0099", "0100"]
+adrs: ["0102", "0101", "0034", "0039", "0040", "0055", "0058", "0073", "0076", "0080", "0099", "0100"]
 last_reconciled: "2026-08-08"
 ---
 

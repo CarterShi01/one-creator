@@ -9,6 +9,8 @@
 export const EXPLICIT_CONFIRMATION_TOOLS = [
   "area_upsert",
   "goal_upsert",
+  "memory_ingest_adr",
+  "memory_write",
   "project_upsert",
   "team_upsert",
   "workitem_abandon",
@@ -19,4 +21,4 @@ export const EXPLICIT_CONFIRMATION_TOOLS = [
 ] as const;
 
 export type ExplicitConfirmationTool = (typeof EXPLICIT_CONFIRMATION_TOOLS)[number];
-export const MUTATION_APPROVALS_REVISION = "sha256:cd4b55f0114542b94f56df4cd53e9767435ce70f520d9d78de685192c9edd3ab";
+export const MUTATION_APPROVALS_REVISION = "sha256:0a0d89b94887fc39880c9730ee9cf5720d29e46d0922e4f68099bac64b195700";

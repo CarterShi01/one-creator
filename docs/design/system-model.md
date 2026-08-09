@@ -4,7 +4,7 @@ title: "OC 系统模型 — 六根功能轴 · 两根工作轴 · 四根正交�
 status: current
 summary: "系统按六根功能轴分解:声明面(有哪些一级公民)· 上下文面(交互沟通与基本操作)· 控制面(控制动作:CRUD/状态机/append/正文写)· 命令面(渐进披露体现在命令设计)· 存储面(sqlite/文件/markdown)· 治理面(meta role + 各公民自己的 *-ops)。另有两根工作轴(业务/执行)与四根正交轴(Role/Engine/Hand/A2A),三套分解回答不同问题,别混"
 canon: system-axes
-adrs: ["0009", "0010", "0021", "0033", "0034", "0079", "0080", "0081", "0083", "0097", "0098", "0099", "0100", "0101", "0035"]
+adrs: ["0102", "0009", "0010", "0021", "0033", "0034", "0079", "0080", "0081", "0083", "0097", "0098", "0099", "0100", "0101", "0035"]
 last_reconciled: "2026-08-08"
 ---
 
@@ -27,7 +27,7 @@ OC 是超级个体的上下文操作系统。它不自造规划脑或执行平�
 | | |
 |---|---|
 | **管什么** | 一级公民的**存在与自我声明**:它的真相在哪、有哪些 ref/resource、能怎么改、谁管、出哪些命令 |
-| **落在哪** | **6 个公民**各自的目录:`goal/` `team/` `project/` `infra/` `workitem/` `context/`<br>每个 = `<citizen>/domain.yaml`(声明) + `<citizen>/core/`(as-code 声明源) + `<x>-ops/`(治理) + `manager` |
+| **落在哪** | **7 个公民**各自的目录:`goal/` `team/` `project/` `infra/` `workitem/` `context/` `architecture/`<br>每个 = `<citizen>/domain.yaml`(声明) + `<citizen>/core/`(as-code 声明源) + `<x>-ops/`(治理) + `manager` |
 | **判据(三条都要)** | 有 as-code 声明源 · 有自己的 manager · 有自己的 `*-ops/`。缺一条就不是公民 —— ADR 0101 据此删掉 `capability/`(只占第一条)与 `memory/`·`execution/`(一条都不占) |
 | **元规范** | **`domain/`** —— `core/domain-manifest.schema.json`(什么算一个一级公民)+ `ops/validate_domains.py`(跨 8 份校验)+ `ops/gen-domain-capabilities.py`(编成全局名录) |
 | **为什么元规范单独一个顶层** | manifest 的 8 项必填**横跨全部六轴**(见 §0.1),它不归任何单一公民。放进任何一个公民目录都会让那个公民变成**母域** —— `resources.yaml` 让 team 成过母域(ADR 0099 拆的就是它),`context/` 也当过一次(ADR 0101 拆的是它) |
@@ -50,7 +50,7 @@ OC 是超级个体的上下文操作系统。它不自造规划脑或执行平�
 | **管什么** | **所有的控制动作**。⚠️ **不是 CRUD** —— CRUD 只是其中一类 |
 | **动作四类**(实测 15 个 mutation) | **CRUD**:`area_upsert` `goal_upsert` `project_upsert` `team_upsert` `workitem_create` `workitem_update`<br>**状态机**:`workitem_accept` `workitem_cancel` `workitem_abandon`<br>**append**:`workitem_ledger` `learn_deposit`<br>**正文写**:`memory_write` `memory_doc_write` `memory_ingest_adr` `memory_unit_open` |
 | **落在哪** | `brain-mcp/` —— `domains/`(13 域,**与①的 6 个公民是两份清单**,别混)· `usecases/`(11 用例)· `kernel/`(横切边界)· `app/`(组装与聚合)· `offline/`(不在请求路径上) |
-| **面的收窄** | `kernel/boundary/persona.py` 按 principal×role 出三个面:hand 39 / cockpit 94 / panel 56 |
+| **面的收窄** | `kernel/boundary/persona.py` 按 principal×role 出三个面:hand 42 / cockpit 97 / panel 59 |
 | **展开** | [`control-plane.md`](control-plane.md) · [`brain-mcp-architecture.md`](brain-mcp-architecture.md) |
 
 ### ④ 命令面 · Command —— 「人与手**怎么触达**」
@@ -78,8 +78,8 @@ OC 是超级个体的上下文操作系统。它不自造规划脑或执行平�
 | | |
 |---|---|
 | **管什么** | 一级公民资源的管理。**最终体现在 team 的 meta role 上** |
-| **谁管(meta role)** | `team/core/roster.yaml` 的 6 个 manager:`team-builder` · `context-manager` · `goal-manager` · `project-manager` · `infra-manager` · `workitem-manager`<br>每个公民的 `domain.yaml` 用 `manager` 字段指向它们 |
-| **用什么管(治理工具箱)** | **各公民自己的 `*-ops/`**,不是只有 team 的:<br>`goal/goal-ops/` · `team/team-ops/` · `project/project-ops/` · `infra/infra-ops/` · `workitem/workitem-ops/` · `context/ops/`<br>**6 个公民 6 套,一一对应** —— 这正是①判据第三条 |
+| **谁管(meta role)** | `team/core/roster.yaml` 的 **7 个** manager:`team-builder` · `context-manager` · `goal-manager` · `project-manager` · `infra-manager` · `workitem-manager` · **`system-architect`**(管系统模型本身,ADR 0102)<br>每个公民的 `domain.yaml` 用 `manager` 字段指向它们 |
+| **用什么管(治理工具箱)** | **各公民自己的 `*-ops/`**,不是只有 team 的:<br>`goal/goal-ops/` · `team/team-ops/` · `project/project-ops/` · `infra/infra-ops/` · `workitem/workitem-ops/` · `context/ops/` · `architecture/architecture-ops/`<br>**7 个公民 7 套,一一对应** —— 这正是①判据第三条 |
 | **判据** | `<x>-ops/` = **带判断**的治理动作(校验 · 体检 · 清扫 · 生成索引);`materialize/` = **确定性**编译器。两者分开,否则派生视图的 diff 不能当 in-sync 闸用 |
 | **展开** | [`declaration-modules.md`](declaration-modules.md) · [`team-meta-model.md`](team-meta-model.md) |
 
@@ -115,16 +115,16 @@ Domain Manifest 的 8 项必填**每一项都落在不同的轴上** —— 这�
         │  ③ 控制面 · Control          「怎么操作」                    │
         │     控制动作 = CRUD ∪ 状态机 ∪ append ∪ 正文写               │
         │     brain-mcp/{domains,usecases,kernel,app,offline}         │
-        │     三面按 principal×role 收窄  39 / 94 / 56                │
+        │     三面按 principal×role 收窄  42 / 97 / 59                │
         └────────────────────────────┬───────────────────────────────┘
                                      ▼
    ┌──────────────────────────────────────────────┐   ┌─────────────────────────┐
    │  ① 声明面 · Declaration    「有什么」          │◀──│ ⑥ 治理面 · Governance   │
    │                                               │管理│    「谁管 + 用什么管」    │
    │   goal · team · project · infra               │   │                         │
-   │   workitem · context             (6 个)        │   │ meta role(谁)           │
+   │   workitem · context · architecture  (7 个)    │   │ meta role(谁)           │
    │   每个 = <citizen>/domain.yaml + core/        │   │  team/core/roster.yaml  │
-   │                                               │   │  6 个 manager           │
+   │                                               │   │  7 个 manager           │
    │   元规范:domain/                              │   │                         │
    │     core/domain-manifest.schema.json          │   │ 治理工具箱(用什么)       │
    │     ops/validate_domains.py                   │   │  goal/goal-ops          │
@@ -133,7 +133,7 @@ Domain Manifest 的 8 项必填**每一项都落在不同的轴上** —— 这�
                        │ 用什么描述自己 / 产生了什么      │  infra/infra-ops        │
                        ▼                               │  workitem/workitem-ops  │
    ┌──────────────────────────────────────────────┐   │  context/ops            │
-   │  ② 上下文面 · Context   「交互沟通 + 基本操作」 │   │  (6 公民 6 套一一对应)  │
+   │  ② 上下文面 · Context   「交互沟通 + 基本操作」 │   │  (7 公民 7 套一一对应)  │
    │                                               │   └─────────────────────────┘
    │   总:api.py · core/carrier.schema.json        │
    │       ops/ · materialize/compile/             │
@@ -151,7 +151,37 @@ Domain Manifest 的 8 项必填**每一项都落在不同的轴上** —— 这�
 
 **读法**:④③ 是**动作**,自上而下穿过;①② 是**事实**,②描述①;⑥ 从旁边管①;⑤ 托住全部。
 
-### 0.3 不在这六轴上的顶层目录
+### 0.3 这张图是**可查询的**(ADR 0102)
+
+上面这些不只是散文 —— 它们编成了一张机读的图,住 `architecture/`:
+
+```bash
+python3 architecture/materialize/compile/model.py    # 94 节点 · 100 边
+```
+
+三个只读查询动词(MCP 面同名工具,**三面都给**):
+
+| 动词 | 回答 |
+|---|---|
+| `architecture_map()` | 这个系统由什么组成 —— 六轴 + 每轴挂着谁 |
+| `architecture_locate(x)` | X 是什么 · 归哪根轴 · canon 在哪 · 谁管 · 声明源在哪 |
+| `architecture_impact(x)` | 改 X 要动哪些地方(沿边走一跳) |
+
+**`locate` 是 `/brain` 与座舱行动窗口的第一落点** —— 认出来就直接答并转派,认不出才走原路。
+
+图由**五份已有声明 join** 而来,一条不重抄:`architecture/core/axes.yaml`(唯一新增的手写事实)+
+7 份 `domain.yaml` + 29 张语义卡 + 35 篇 canon frontmatter + 落点目录。
+大部分边是**推**出来的(`concept→axis` 经卡的 `domain`、`meta-role→citizen` 经 `manager` 字段、
+`canon→concept` 经卡自己 `source_refs` 里指的设计章),所以**改声明源图就自动跟着变**。
+
+> ⚠️ **出生控制**:`architecture/` 只声明「轴」与两类边,**不声明任何节点的事实** ——
+> 每个非 `axis` 节点必须能追到别处的声明源,追不到的不许存在(闸 `validate_model.py` 规则 1)。
+> 没有这条它会变成第四个母域(team / context / capability 已各犯过一次)。
+
+**它上线当天自己报出两个缺口**:10 张语义卡没有 canon 章节 · 33 篇设计章没有 `canon:` 字段。
+两条都是**声明侧**的缺口 —— 模型的价值正在于让原本看不见的东西可见。
+
+### 0.4 不在这六轴上的顶层目录
 
 `cockpit/`(座舱 UI)· `external/`(第三方预构建件)· `docs/` · `e2e/` · `tools/` ·
 `workflows/` · `founder-ambient/` —— 它们是**部署面与外围**,不参与这套职责分解。

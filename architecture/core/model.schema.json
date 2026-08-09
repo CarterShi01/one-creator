@@ -1,0 +1,78 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://one-creator.local/schema/architecture-model.schema.json",
+  "title": "System Model — 节点与边",
+  "description": "系统全景模型的字段闭集。★ 出生控制:除 `kind: axis` 外,**每个节点必须有 source_ref 指向别处的声明源** —— 这条是 architecture 不变成母域的唯一保证。它只声明「轴」与两类边(module→axis · citizen→axis),其余节点与边全部从各自的声明源 join 进来。`kind` 与 `rel` 刻意**不设 enum**:开放词汇登记在 core/vocabulary.yaml,加一类东西是加一行、不是改 schema —— 这是本模型全部扩展性的来源。",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["schema_version", "generated_from", "nodes", "edges"],
+  "properties": {
+    "schema_version": { "const": 1 },
+    "generated_from": {
+      "description": "这张图是从哪几份声明 join 出来的(可重建的证据)。",
+      "type": "array",
+      "minItems": 1,
+      "items": { "type": "string", "minLength": 1 }
+    },
+    "counts": {
+      "description": "按 kind 的节点计数(人读用;派生值)。",
+      "type": "object"
+    },
+    "nodes": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["id", "kind", "title"],
+        "properties": {
+          "id": {
+            "description": "`<kind>.<slug>` 或 `<kind>.<domain>.<slug>`;全图唯一。",
+            "type": "string",
+            "pattern": "^[a-z][a-z0-9-]*(\\.[a-z0-9][a-z0-9.-]*)+$"
+          },
+          "kind": {
+            "description": "开放词汇,必须登记在 core/vocabulary.yaml 的 node_kinds。",
+            "type": "string",
+            "pattern": "^[a-z][a-z0-9-]*$"
+          },
+          "title": { "type": "string", "minLength": 1 },
+          "summary": { "type": "string" },
+          "source_ref": {
+            "description": "★ 它**自己的**声明源(仓内相对路径)。除 kind:axis 外必填,且文件必须存在 —— 这是出生控制那道闸读的字段。",
+            "type": "string",
+            "minLength": 1
+          },
+          "status": {
+            "description": "实现状态,原样透传自声明源(如语义卡的 implementation_status)。",
+            "type": "string"
+          },
+          "meta": {
+            "description": "kind 特有的附加字段,原样透传;不参与任何闸。",
+            "type": "object"
+          }
+        }
+      }
+    },
+    "edges": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["from", "rel", "to"],
+        "properties": {
+          "from": { "type": "string", "minLength": 1 },
+          "rel": {
+            "description": "开放词汇,必须登记在 core/vocabulary.yaml 的 edge_rels。",
+            "type": "string",
+            "pattern": "^[a-z][a-z0-9_]*$"
+          },
+          "to": { "type": "string", "minLength": 1 },
+          "why": {
+            "description": "这条边是怎么来的(哪份声明的哪个字段)——让「推出来的」可追。",
+            "type": "string"
+          }
+        }
+      }
+    }
+  }
+}

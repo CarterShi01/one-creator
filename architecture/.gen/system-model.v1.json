@@ -1,0 +1,1641 @@
+{
+  "counts": {
+    "axis": 6,
+    "canon": 35,
+    "citizen": 7,
+    "concept": 27,
+    "meta-role": 7,
+    "module": 10,
+    "surface": 1,
+    "trace": 1
+  },
+  "edges": [
+    {
+      "from": "citizen.architecture",
+      "rel": "belongs_to",
+      "to": "axis.declaration",
+      "why": "axes.yaml: axes[].citizens[]"
+    },
+    {
+      "from": "citizen.context",
+      "rel": "belongs_to",
+      "to": "axis.context",
+      "why": "axes.yaml: axes[].citizens[]"
+    },
+    {
+      "from": "citizen.goal",
+      "rel": "belongs_to",
+      "to": "axis.declaration",
+      "why": "axes.yaml: axes[].citizens[]"
+    },
+    {
+      "from": "citizen.infra",
+      "rel": "belongs_to",
+      "to": "axis.declaration",
+      "why": "axes.yaml: axes[].citizens[]"
+    },
+    {
+      "from": "citizen.project",
+      "rel": "belongs_to",
+      "to": "axis.declaration",
+      "why": "axes.yaml: axes[].citizens[]"
+    },
+    {
+      "from": "citizen.team",
+      "rel": "belongs_to",
+      "to": "axis.declaration",
+      "why": "axes.yaml: axes[].citizens[]"
+    },
+    {
+      "from": "citizen.workitem",
+      "rel": "belongs_to",
+      "to": "axis.declaration",
+      "why": "axes.yaml: axes[].citizens[]"
+    },
+    {
+      "from": "concept.cockpit.snapshot",
+      "rel": "belongs_to",
+      "to": "axis.command",
+      "why": "axes.yaml: card_domain_axis[cockpit]"
+    },
+    {
+      "from": "concept.context.carrier",
+      "rel": "belongs_to",
+      "to": "axis.context",
+      "why": "axes.yaml: card_domain_axis[context]"
+    },
+    {
+      "from": "concept.context.context-plane",
+      "rel": "belongs_to",
+      "to": "axis.context",
+      "why": "axes.yaml: card_domain_axis[context]"
+    },
+    {
+      "from": "concept.context.records",
+      "rel": "belongs_to",
+      "to": "axis.context",
+      "why": "axes.yaml: card_domain_axis[context]"
+    },
+    {
+      "from": "concept.goal.area",
+      "rel": "belongs_to",
+      "to": "axis.declaration",
+      "why": "axes.yaml: card_domain_axis[goal]"
+    },
+    {
+      "from": "concept.goal.goal",
+      "rel": "belongs_to",
+      "to": "axis.declaration",
+      "why": "axes.yaml: card_domain_axis[goal]"
+    },
+    {
+      "from": "concept.infra.component",
+      "rel": "belongs_to",
+      "to": "axis.declaration",
+      "why": "axes.yaml: card_domain_axis[infra]"
+    },
+    {
+      "from": "concept.infra.hand",
+      "rel": "belongs_to",
+      "to": "axis.declaration",
+      "why": "axes.yaml: card_domain_axis[infra]"
+    },
+    {
+      "from": "concept.infra.infra",
+      "rel": "belongs_to",
+      "to": "axis.declaration",
+      "why": "axes.yaml: card_domain_axis[infra]"
+    },
+    {
+      "from": "concept.infra.machine",
+      "rel": "belongs_to",
+      "to": "axis.declaration",
+      "why": "axes.yaml: card_domain_axis[infra]"
+    },
+    {
+      "from": "concept.memory.artifact",
+      "rel": "belongs_to",
+      "to": "axis.context",
+      "why": "axes.yaml: card_domain_axis[memory]"
+    },
+    {
+      "from": "concept.memory.memory",
+      "rel": "belongs_to",
+      "to": "axis.context",
+      "why": "axes.yaml: card_domain_axis[memory]"
+    },
+    {
+      "from": "concept.memory.runlog",
+      "rel": "belongs_to",
+      "to": "axis.context",
+      "why": "axes.yaml: card_domain_axis[memory]"
+    },
+    {
+      "from": "concept.project.project",
+      "rel": "belongs_to",
+      "to": "axis.declaration",
+      "why": "axes.yaml: card_domain_axis[project]"
+    },
+    {
+      "from": "concept.system.cockpit",
+      "rel": "belongs_to",
+      "to": "axis.command",
+      "why": "axes.yaml: card_domain_axis[cockpit]"
+    },
+    {
+      "from": "concept.system.semantic-catalog",
+      "rel": "belongs_to",
+      "to": "axis.command",
+      "why": "axes.yaml: card_domain_axis[cockpit]"
+    },
+    {
+      "from": "concept.task.hermes-card",
+      "rel": "belongs_to",
+      "to": "axis.control",
+      "why": "axes.yaml: card_domain_axis[task]"
+    },
+    {
+      "from": "concept.task.record",
+      "rel": "belongs_to",
+      "to": "axis.control",
+      "why": "axes.yaml: card_domain_axis[task]"
+    },
+    {
+      "from": "concept.task.run",
+      "rel": "belongs_to",
+      "to": "axis.control",
+      "why": "axes.yaml: card_domain_axis[task]"
+    },
+    {
+      "from": "concept.task.task",
+      "rel": "belongs_to",
+      "to": "axis.control",
+      "why": "axes.yaml: card_domain_axis[task]"
+    },
+    {
+      "from": "concept.task.work-item",
+      "rel": "belongs_to",
+      "to": "axis.control",
+      "why": "axes.yaml: card_domain_axis[task]"
+    },
+    {
+      "from": "concept.team.agent",
+      "rel": "belongs_to",
+      "to": "axis.governance",
+      "why": "axes.yaml: card_domain_axis[team]"
+    },
+    {
+      "from": "concept.team.engine",
+      "rel": "belongs_to",
+      "to": "axis.governance",
+      "why": "axes.yaml: card_domain_axis[team]"
+    },
+    {
+      "from": "concept.team.profile",
+      "rel": "belongs_to",
+      "to": "axis.governance",
+      "why": "axes.yaml: card_domain_axis[team]"
+    },
+    {
+      "from": "concept.team.team",
+      "rel": "belongs_to",
+      "to": "axis.governance",
+      "why": "axes.yaml: card_domain_axis[team]"
+    },
+    {
+      "from": "surface.system.cockpit",
+      "rel": "belongs_to",
+      "to": "axis.command",
+      "why": "axes.yaml: card_domain_axis[cockpit]"
+    },
+    {
+      "from": "trace.system.dynamic-context",
+      "rel": "belongs_to",
+      "to": "axis.context",
+      "why": "axes.yaml: card_domain_axis[memory]"
+    },
+    {
+      "from": "canon.brain-mcp-architecture",
+      "rel": "canon_of",
+      "to": "axis.control",
+      "why": "axes.yaml: axes[].canon"
+    },
+    {
+      "from": "canon.concept-hierarchy",
+      "rel": "canon_of",
+      "to": "concept.goal.area",
+      "why": "语义卡 source_refs 指向该设计章"
+    },
+    {
+      "from": "canon.concept-hierarchy",
+      "rel": "canon_of",
+      "to": "concept.goal.goal",
+      "why": "语义卡 source_refs 指向该设计章"
+    },
+    {
+      "from": "canon.context",
+      "rel": "canon_of",
+      "to": "citizen.context",
+      "why": "canon 名与公民同名"
+    },
+    {
+      "from": "canon.context",
+      "rel": "canon_of",
+      "to": "concept.context.context-plane",
+      "why": "语义卡 source_refs 指向该设计章"
+    },
+    {
+      "from": "canon.context-layers",
+      "rel": "canon_of",
+      "to": "axis.context",
+      "why": "axes.yaml: axes[].canon"
+    },
+    {
+      "from": "canon.disclosure-plane",
+      "rel": "canon_of",
+      "to": "axis.command",
+      "why": "axes.yaml: axes[].canon"
+    },
+    {
+      "from": "canon.doc-standard",
+      "rel": "canon_of",
+      "to": "concept.context.records",
+      "why": "语义卡 source_refs 指向该设计章"
+    },
+    {
+      "from": "canon.domain-resource-protocol",
+      "rel": "canon_of",
+      "to": "concept.task.record",
+      "why": "语义卡 source_refs 指向该设计章"
+    },
+    {
+      "from": "canon.semantic-handbook",
+      "rel": "canon_of",
+      "to": "concept.system.cockpit",
+      "why": "语义卡 source_refs 指向该设计章"
+    },
+    {
+      "from": "canon.semantic-handbook",
+      "rel": "canon_of",
+      "to": "concept.system.semantic-catalog",
+      "why": "语义卡 source_refs 指向该设计章"
+    },
+    {
+      "from": "canon.semantic-handbook",
+      "rel": "canon_of",
+      "to": "trace.system.dynamic-context",
+      "why": "语义卡 source_refs 指向该设计章"
+    },
+    {
+      "from": "canon.storage-plane",
+      "rel": "canon_of",
+      "to": "axis.storage",
+      "why": "axes.yaml: axes[].canon"
+    },
+    {
+      "from": "canon.system-axes",
+      "rel": "canon_of",
+      "to": "axis.declaration",
+      "why": "axes.yaml: axes[].canon"
+    },
+    {
+      "from": "canon.system-axes",
+      "rel": "canon_of",
+      "to": "concept.system.brain-mcp",
+      "why": "语义卡 source_refs 指向该设计章"
+    },
+    {
+      "from": "canon.system-axes",
+      "rel": "canon_of",
+      "to": "concept.system.one-creator",
+      "why": "语义卡 source_refs 指向该设计章"
+    },
+    {
+      "from": "canon.system-axes",
+      "rel": "canon_of",
+      "to": "concept.team.agent",
+      "why": "语义卡 source_refs 指向该设计章"
+    },
+    {
+      "from": "canon.system-axes",
+      "rel": "canon_of",
+      "to": "concept.team.engine",
+      "why": "语义卡 source_refs 指向该设计章"
+    },
+    {
+      "from": "canon.system-axes",
+      "rel": "canon_of",
+      "to": "concept.team.profile",
+      "why": "语义卡 source_refs 指向该设计章"
+    },
+    {
+      "from": "canon.system-topology",
+      "rel": "canon_of",
+      "to": "concept.infra.infra",
+      "why": "语义卡 source_refs 指向该设计章"
+    },
+    {
+      "from": "canon.team-abstraction",
+      "rel": "canon_of",
+      "to": "axis.governance",
+      "why": "axes.yaml: axes[].canon"
+    },
+    {
+      "from": "canon.team-abstraction",
+      "rel": "canon_of",
+      "to": "concept.team.agent",
+      "why": "语义卡 source_refs 指向该设计章"
+    },
+    {
+      "from": "canon.team-abstraction",
+      "rel": "canon_of",
+      "to": "concept.team.team",
+      "why": "语义卡 source_refs 指向该设计章"
+    },
+    {
+      "from": "canon.workitem-execution",
+      "rel": "canon_of",
+      "to": "concept.memory.artifact",
+      "why": "语义卡 source_refs 指向该设计章"
+    },
+    {
+      "from": "canon.workitem-execution",
+      "rel": "canon_of",
+      "to": "concept.task.hermes-card",
+      "why": "语义卡 source_refs 指向该设计章"
+    },
+    {
+      "from": "canon.workitem-execution",
+      "rel": "canon_of",
+      "to": "concept.task.task",
+      "why": "语义卡 source_refs 指向该设计章"
+    },
+    {
+      "from": "canon.workitem-execution",
+      "rel": "canon_of",
+      "to": "concept.task.work-item",
+      "why": "语义卡 source_refs 指向该设计章"
+    },
+    {
+      "from": "concept.context.carrier",
+      "rel": "contains",
+      "to": "concept.context.records",
+      "why": "brain-mcp/app/semantic/cards/context/concept.context.carrier.yaml: relations.contains"
+    },
+    {
+      "from": "concept.context.carrier",
+      "rel": "contains",
+      "to": "concept.memory.artifact",
+      "why": "brain-mcp/app/semantic/cards/context/concept.context.carrier.yaml: relations.contains"
+    },
+    {
+      "from": "concept.context.carrier",
+      "rel": "contains",
+      "to": "concept.memory.memory",
+      "why": "brain-mcp/app/semantic/cards/context/concept.context.carrier.yaml: relations.contains"
+    },
+    {
+      "from": "concept.context.carrier",
+      "rel": "contains",
+      "to": "concept.memory.runlog",
+      "why": "brain-mcp/app/semantic/cards/context/concept.context.carrier.yaml: relations.contains"
+    },
+    {
+      "from": "concept.context.context-plane",
+      "rel": "contains",
+      "to": "concept.context.carrier",
+      "why": "brain-mcp/app/semantic/cards/context/concept.context.context-plane.yaml: relations.contains"
+    },
+    {
+      "from": "concept.infra.infra",
+      "rel": "contains",
+      "to": "concept.infra.component",
+      "why": "brain-mcp/app/semantic/cards/infra/concept.infra.infra.yaml: relations.contains"
+    },
+    {
+      "from": "concept.infra.infra",
+      "rel": "contains",
+      "to": "concept.infra.hand",
+      "why": "brain-mcp/app/semantic/cards/infra/concept.infra.infra.yaml: relations.contains"
+    },
+    {
+      "from": "concept.infra.infra",
+      "rel": "contains",
+      "to": "concept.infra.machine",
+      "why": "brain-mcp/app/semantic/cards/infra/concept.infra.infra.yaml: relations.contains"
+    },
+    {
+      "from": "concept.project.project",
+      "rel": "contains",
+      "to": "concept.task.work-item",
+      "why": "brain-mcp/app/semantic/cards/project/concept.project.project.yaml: relations.contains"
+    },
+    {
+      "from": "concept.system.one-creator",
+      "rel": "contains",
+      "to": "concept.system.brain-mcp",
+      "why": "brain-mcp/app/semantic/cards/system/concept.system.one-creator.yaml: relations.contains"
+    },
+    {
+      "from": "concept.system.one-creator",
+      "rel": "contains",
+      "to": "concept.system.cockpit",
+      "why": "brain-mcp/app/semantic/cards/system/concept.system.one-creator.yaml: relations.contains"
+    },
+    {
+      "from": "concept.team.team",
+      "rel": "contains",
+      "to": "concept.team.agent",
+      "why": "brain-mcp/app/semantic/cards/team/concept.team.team.yaml: relations.contains"
+    },
+    {
+      "from": "concept.team.team",
+      "rel": "contains",
+      "to": "concept.team.profile",
+      "why": "brain-mcp/app/semantic/cards/team/concept.team.team.yaml: relations.contains"
+    },
+    {
+      "from": "meta-role.context-manager",
+      "rel": "manages",
+      "to": "citizen.context",
+      "why": "context/domain.yaml: manager.profile"
+    },
+    {
+      "from": "meta-role.goal-manager",
+      "rel": "manages",
+      "to": "citizen.goal",
+      "why": "goal/domain.yaml: manager.profile"
+    },
+    {
+      "from": "meta-role.infra-manager",
+      "rel": "manages",
+      "to": "citizen.infra",
+      "why": "infra/domain.yaml: manager.profile"
+    },
+    {
+      "from": "meta-role.project-manager",
+      "rel": "manages",
+      "to": "citizen.project",
+      "why": "project/domain.yaml: manager.profile"
+    },
+    {
+      "from": "meta-role.system-architect",
+      "rel": "manages",
+      "to": "citizen.architecture",
+      "why": "architecture/domain.yaml: manager.profile"
+    },
+    {
+      "from": "meta-role.team-builder",
+      "rel": "manages",
+      "to": "citizen.team",
+      "why": "team/domain.yaml: manager.profile"
+    },
+    {
+      "from": "meta-role.workitem-manager",
+      "rel": "manages",
+      "to": "citizen.workitem",
+      "why": "workitem/domain.yaml: manager.profile"
+    },
+    {
+      "from": "concept.context.carrier",
+      "rel": "part_of",
+      "to": "concept.context.context-plane",
+      "why": "brain-mcp/app/semantic/cards/context/concept.context.carrier.yaml: relations.part_of"
+    },
+    {
+      "from": "concept.context.context-plane",
+      "rel": "part_of",
+      "to": "concept.system.one-creator",
+      "why": "brain-mcp/app/semantic/cards/context/concept.context.context-plane.yaml: relations.part_of"
+    },
+    {
+      "from": "concept.context.records",
+      "rel": "part_of",
+      "to": "concept.context.carrier",
+      "why": "brain-mcp/app/semantic/cards/context/concept.context.records.yaml: relations.part_of"
+    },
+    {
+      "from": "concept.infra.component",
+      "rel": "part_of",
+      "to": "concept.infra.infra",
+      "why": "brain-mcp/app/semantic/cards/infra/concept.infra.component.yaml: relations.part_of"
+    },
+    {
+      "from": "concept.infra.hand",
+      "rel": "part_of",
+      "to": "concept.infra.infra",
+      "why": "brain-mcp/app/semantic/cards/infra/concept.infra.hand.yaml: relations.part_of"
+    },
+    {
+      "from": "concept.infra.machine",
+      "rel": "part_of",
+      "to": "concept.infra.infra",
+      "why": "brain-mcp/app/semantic/cards/infra/concept.infra.machine.yaml: relations.part_of"
+    },
+    {
+      "from": "concept.system.brain-mcp",
+      "rel": "part_of",
+      "to": "concept.system.one-creator",
+      "why": "brain-mcp/app/semantic/cards/system/concept.system.brain-mcp.yaml: relations.part_of"
+    },
+    {
+      "from": "concept.system.cockpit",
+      "rel": "part_of",
+      "to": "concept.system.one-creator",
+      "why": "brain-mcp/app/semantic/cards/system/concept.system.cockpit.yaml: relations.part_of"
+    },
+    {
+      "from": "concept.system.semantic-catalog",
+      "rel": "part_of",
+      "to": "concept.system.cockpit",
+      "why": "brain-mcp/app/semantic/cards/system/concept.system.semantic-catalog.yaml: relations.part_of"
+    },
+    {
+      "from": "module.architecture",
+      "rel": "serves",
+      "to": "axis.declaration",
+      "why": "axes.yaml: axes[].modules[]"
+    },
+    {
+      "from": "module.architecture.architecture-ops",
+      "rel": "serves",
+      "to": "axis.governance",
+      "why": "axes.yaml: axes[].modules[]"
+    },
+    {
+      "from": "module.brain-mcp",
+      "rel": "serves",
+      "to": "axis.control",
+      "why": "axes.yaml: axes[].modules[]"
+    },
+    {
+      "from": "module.brain-mcp.domains.memory",
+      "rel": "serves",
+      "to": "axis.storage",
+      "why": "axes.yaml: axes[].modules[]"
+    },
+    {
+      "from": "module.brain-mcp.kernel.oc_store.py",
+      "rel": "serves",
+      "to": "axis.storage",
+      "why": "axes.yaml: axes[].modules[]"
+    },
+    {
+      "from": "module.context",
+      "rel": "serves",
+      "to": "axis.context",
+      "why": "axes.yaml: axes[].modules[]"
+    },
+    {
+      "from": "module.domain",
+      "rel": "serves",
+      "to": "axis.declaration",
+      "why": "axes.yaml: axes[].modules[]"
+    },
+    {
+      "from": "module.team.core.commands",
+      "rel": "serves",
+      "to": "axis.command",
+      "why": "axes.yaml: axes[].modules[]"
+    },
+    {
+      "from": "module.team.core.roster.yaml",
+      "rel": "serves",
+      "to": "axis.governance",
+      "why": "axes.yaml: axes[].modules[]"
+    },
+    {
+      "from": "module.team.materialize.compile",
+      "rel": "serves",
+      "to": "axis.command",
+      "why": "axes.yaml: axes[].modules[]"
+    }
+  ],
+  "generated_from": [
+    "architecture/core/axes.yaml",
+    "architecture/domain.yaml",
+    "brain-mcp/app/semantic/cards/",
+    "context/domain.yaml",
+    "docs/design/*.md",
+    "goal/domain.yaml",
+    "infra/domain.yaml",
+    "project/domain.yaml",
+    "team/domain.yaml",
+    "workitem/domain.yaml"
+  ],
+  "nodes": [
+    {
+      "id": "axis.command",
+      "kind": "axis",
+      "meta": {
+        "canon": "disclosure-plane",
+        "name_en": "Command",
+        "note": "常驻只给路标、下钻按需;常驻成本 = O(域数) 不是 O(能力数)。",
+        "ordinal": 4
+      },
+      "summary": "人与手**怎么触达** —— 渐进披露体现在命令的设计上",
+      "title": "命令面"
+    },
+    {
+      "id": "axis.context",
+      "kind": "axis",
+      "meta": {
+        "canon": "context-layers",
+        "name_en": "Context",
+        "note": "两个概念没有第三个:carrier 是「真实存在、有地址的东西」,exposure 说它怎么到 LLM 手里。 ⚠️ exposure 的**语义归属是 disclosure**(④),字段声明在这里只因为它跟着被描述的对象走。",
+        "ordinal": 2
+      },
+      "summary": "工作过程中**产生了什么**,以及这一类东西的基本操作",
+      "title": "上下文面"
+    },
+    {
+      "id": "axis.control",
+      "kind": "axis",
+      "meta": {
+        "canon": "brain-mcp-architecture",
+        "name_en": "Control",
+        "note": "动作四类:CRUD · 状态机 · append · 正文写。domain-resource-protocol §2.2 原话 「操作统一为 Mutation Contract,不统一为 CRUD」。",
+        "ordinal": 3
+      },
+      "summary": "**怎么操作** —— 所有控制动作(不只是 CRUD)",
+      "title": "控制面"
+    },
+    {
+      "id": "axis.declaration",
+      "kind": "axis",
+      "meta": {
+        "canon": "system-axes",
+        "name_en": "Declaration",
+        "note": "2026-08-08(ADR 0101)公民从 8 收窄到 6:capability 只占三条判据的第一条、 memory 与 execution 一条都不占(各只有一份 manifest,是为了给 carrier 一个落点才建的)。",
+        "ordinal": 1
+      },
+      "summary": "系统里**有哪些**一级公民,各自是什么",
+      "title": "声明面"
+    },
+    {
+      "id": "axis.governance",
+      "kind": "axis",
+      "meta": {
+        "canon": "team-abstraction",
+        "name_en": "Governance",
+        "note": "治理工具箱是**各公民自己的 `*-ops/`**,不是只有 team 的: goal-ops · team-ops · project-ops · infra-ops · workitem-ops · context/ops —— 6 公民 6 套,一一对应。",
+        "ordinal": 6
+      },
+      "summary": "**谁来管** + **用什么管**",
+      "title": "治理面"
+    },
+    {
+      "id": "axis.storage",
+      "kind": "axis",
+      "meta": {
+        "canon": "storage-plane",
+        "name_en": "Storage",
+        "note": "形态由四问推导(谁写 · 增长有没有界 · 归谁 · 谁读),不由技术偏好选。 本地文件那一格是 git repo:人写的声明 · 六文种 · 派生物。",
+        "ordinal": 5
+      },
+      "summary": "真相**住在哪** —— sqlite · 本地文件 · markdown",
+      "title": "存储面"
+    },
+    {
+      "id": "canon.action-plane",
+      "kind": "canon",
+      "source_ref": "docs/design/action-plane.md",
+      "status": "draft",
+      "summary": "Cockpit 此前只有输出端(把无界系统状态压缩成人能看的 exception-first 摘要),缺输入端;行动面补上放大端——把人的一句模糊话编译成 agent 能吃的保真上下文。三层模型 L0 工具/L1 行动/L2 会话;推理编排交给 Hermes Gateway 的 /v1/runs + SSE + approval 并经 brain-mcp 中继(Gateway :8643 只在内网),但确定性读写仍 panel 直连 brain-mcp(全迁会丢 partner scope 并慢一个数量级);chat 能力对齐 hermes-webui 但砍掉 YOLO/永久允许;Notebook 以读/写/觉/浏览四接点接入,前三个不新增频道、第四个是 ADR 0090 的只读页",
+      "title": "行动面 — 双向上下文编译器的输入端:主动 Action × Hermes Gateway 运行时 × Notebook 四接点"
+    },
+    {
+      "id": "canon.agent-relay",
+      "kind": "canon",
+      "source_ref": "docs/design/agent-relay.md",
+      "status": "draft",
+      "summary": "确立总原则:oc-cockpit 只负责页面导航与讲解(可直调确定性后台读写),其余全部 action 与 bot 经 brain-mcp 的 MCP 面路由到 Hermes Gateway /v1。chat 体感对齐 hermes-webui(流式 token、工具卡、审批卡、澄清卡、中断/插话/排队、断线续传),差别只在 local vs remote-over-gateway。三跳:browser ←SSE← panel ←MCP← brain-mcp ←HTTP /v1← Gateway。事件词汇原样透传不发明第二套;Gateway 本身是 cursor 轮询而非 SSE,轮询→SSE 的转换落在 panel。",
+      "title": "Agent 中继 — 座舱只做导航与讲解,一切「问 OC / 让 OC 干活」经 MCP 路由到后台 Hermes"
+    },
+    {
+      "id": "canon.ask-command",
+      "kind": "canon",
+      "source_ref": "docs/design/ask-command.md",
+      "status": "current",
+      "summary": "落地之前推敲一个想法:主线冲突查四张表带出处、枚举被当成理所当然的前提、按返工代价排分歧点、给天花板;交互纪律借 Matt Pocock grilling(一次一问 · 自带推荐答案 · 能查的不问);主产物是给 agent 的结构化 prompt,硬判准是只有会改变某个决策的内容才进;零存储,关注点三件交给 /do 落 WorkItem",
+      "title": "/ask — 人→agent 的编译前端:重建摩擦 · 四维可判定 · 产物是一份 agent prompt"
+    },
+    {
+      "id": "canon.brain-home",
+      "kind": "canon",
+      "source_ref": "docs/design/brain-home.md",
+      "status": "current",
+      "summary": "hermes-home 是大脑的原生 home,也是唯一自带 git 的一级目录;OC 借它的形状不改它的机制,内容各归各的 authority;家可嵌套——实例/用户/profile/workspace 四层各管一件事,平台表住在所有用户家之外;记忆自 ADR 0098 起分两处:上游原生 memories/(curated,不碰)与 OC 的中心 memory/ 空间(tier1+tier3),运行日志一层仍未建;备份是白名单制,oc.db 与看板库不在其中(前者靠导出、后者是已知取舍)",
+      "title": "hermes-home/ — 大脑运行时之家:内容分类 · authority 联邦 · 备份边界"
+    },
+    {
+      "id": "canon.brain-mcp-architecture",
+      "kind": "canon",
+      "source_ref": "docs/design/brain-mcp-architecture.md",
+      "status": "current",
+      "summary": "brain-mcp 从按机制分层改为按域分解:13 个域各自持有它的不变量与端口(store 或 adapter 二选一,按语义判不按文件名判),跨域写逻辑上提到 usecases 层的 13 个用例(次序与补偿),横切件降为 kernel(永不反向依赖,靠 ports.py 端口注入拿域数据、默认 fail-closed),聚合与注册留在 app;九条结构不变量可机检且 KNOWN_VIOLATIONS 必须为空 + kernel 两条准入纪律防它变成新的 native/",
+      "title": "brain-mcp 架构 — 域优先 · 用例编排 · 共享内核 · 组装根"
+    },
+    {
+      "id": "canon.cockpit-bot",
+      "kind": "canon",
+      "source_ref": "docs/design/cockpit-bot.md",
+      "status": "current",
+      "summary": "座舱的 bot 终态:两条规则(分流=这次操作需不需要判断;写权限=bot 永不执行业务声明写)推导出全部结构。Panel 本地 Function Calling 编排器整体退役(净删 3920 行),座舱侧零 LLM 代码;唯一入口是行动面那个经 brain-mcp 中继到后台 Hermes 的 chat,固定对齐 `oc-cockpit` profile;L0 能力表退化为纯声明(供 L1 出口契约与语义卡),L1 行动自带 prompt;`BOT_SURFACE` 重定义为 `PANEL_SURFACE`(= 被攻陷的 panel 进程的爆炸半径),顺带修好中继与会话工具从未注册的结构性 bug。",
+      "title": "座舱 Bot — 一条中继、一个会话面、一个常量 profile"
+    },
+    {
+      "id": "canon.cockpit-layout",
+      "kind": "canon",
+      "source_ref": "docs/design/cockpit-layout.md",
+      "status": "current",
+      "summary": "cockpit/ 的模块骨架:contract/shared 是公共契约(含由 brain 生成的三份闭集:面/看板动作/审批 mutation),panel 与 gateway 是两个独立进程按受众分(创始人浏览器 vs 任意机器上的手),web 是 oneshot 构建产物交 nginx 发;人只写 one-creator,机器把 cockpit/ 子树单向投影到公网仓,公网机 ff-only pull",
+      "title": "cockpit/ 顶层目录设计 — 五件套 · 两个不互相 import 的服务 · 单向子树投影"
+    },
+    {
+      "id": "canon.concept-hierarchy",
+      "kind": "canon",
+      "source_ref": "docs/design/concept-hierarchy.md",
+      "status": "current",
+      "summary": "OC 顶层概念的单一真相源:使命/领域/目标/项目/WorkItem 五海拔 + 消息与记忆两横切;WorkItem 是业务改变与共享 Context 的最小持久单元，具体 Task/DAG/Run 下沉 Hermes 执行面;七内容域贯穿注意力链",
+      "title": "概念层级 — 五海拔(使命/领域/目标/项目/WorkItem)+ 两横切 · 执行 Task 下沉 Hermes"
+    },
+    {
+      "id": "canon.context",
+      "kind": "canon",
+      "source_ref": "docs/design/context-plane.md",
+      "status": "current",
+      "summary": "Context 的本体是一个 WorkItem(= A2A contextId)从开到关的生命周期,加上每一步『什么必须写下来、关单时什么该留下来』的规则;agent 之间怎么传归 A2A,agent 怎么读归 MCP Resource,Hermes 管卡内且自足,OC 只保留溢出与收单两个动作",
+      "title": "Context — 一个 WorkItem 的生命周期 · 溢出即写下来 · 关单即汇总留长期;传归 A2A、读归 MCP"
+    },
+    {
+      "id": "canon.context-layers",
+      "kind": "canon",
+      "source_ref": "docs/design/context-layers.md",
+      "status": "current",
+      "summary": "Context 的模型收成两个概念:一条 Source 是『真实存在、有地址的东西』(19 条),exposure 说它怎么到 LLM 手里(injected 系统自动注入 / documented 靠一句说明 agent 自己去读 / flowed 走 OC 流程经工具拿到 / none 不进 LLM)。subject 与 medium 降为属性;tier 是派生的历史编号。唯一守真实机制的闸:documented 的目录必须真的在 CLAUDE.md 里被提过",
+      "title": "上下文 — 有哪些东西 · 各自怎么到 LLM 手里"
+    },
+    {
+      "id": "canon.cross-domain-data-plane",
+      "kind": "canon",
+      "source_ref": "docs/design/cross-domain-data-plane.md",
+      "status": "draft",
+      "summary": "",
+      "title": "跨域数据面 — team 产物与项目 memory/squad 的公私双活:exposure 分级 · append-only 回流 · bus 载荷契约 · 手双栈接入"
+    },
+    {
+      "id": "canon.declaration-modules",
+      "kind": "canon",
+      "source_ref": "docs/design/declaration-modules.md",
+      "status": "current",
+      "summary": "六个一级公民(team/project/goal/workitem/context/infra)共用一套四段骨架:core/ 人手写的声明源、api 唯一公共读门、materialize/ 确定性编译器、<x>-ops/ 治理工具箱;读门唯一让声明格式可迁移,编译器与工具箱分开让编译保持确定性,派生视图入库让 CI 能用 diff 当 in-sync 闸;含各目录当前的对齐情况与两处有意偏离",
+      "title": "声明层模块骨架 — core 声明源 · api 唯一读门 · materialize 确定性编译器 · ops 治理工具箱"
+    },
+    {
+      "id": "canon.disclosure-plane",
+      "kind": "canon",
+      "source_ref": "docs/design/disclosure-plane.md",
+      "status": "draft",
+      "summary": "把「上下文该列什么」立成第三样东西(与权限、数据隔离并列);四层披露 + 统一能力名录取代手写白名单;判据从「有没有副作用」换成「有没有地址」,顺带解掉工具+参数的粒度问题;常驻成本从 O(能力数) 降为 O(域数),故 53→数百工具、40→数百角色都不涨常驻;跨手三级降级(CLI 兜底 → resources → 手侧检索器)保证不锁死",
+      "title": "暴露面 — 能力名录的渐进式披露"
+    },
+    {
+      "id": "canon.doc-standard",
+      "kind": "canon",
+      "source_ref": "docs/design/idp-standards-layer.md",
+      "status": "current",
+      "summary": "",
+      "title": "IDP 标准层 + records 标准 — 装 vs 跑分层、记录六类+工作面、生命周期与 canon 仲裁、skill/契约/review 三分、分发模型"
+    },
+    {
+      "id": "canon.domain-resource-protocol",
+      "kind": "canon",
+      "source_ref": "docs/design/domain-resource-protocol.md",
+      "status": "current",
+      "summary": "把一级资源统一成 Domain Manifest 驱动的 truth / ops / facade / manager / disclosure 协议；Team 只管理角色和能力，不再充当所有资源的母域；Progressive Disclosure 消费 manifest 派生的目录，而不是手写第二套暴露清单。已落地:8 份 domain.yaml + 122 条能力目录 → 两级 .gen 派生物(带 sha256 与 5 张索引);6 个 manager 已补齐,余 memory/execution 两格。",
+      "title": "Domain Resource Protocol — 一级资源管理协议"
+    },
+    {
+      "id": "canon.external-layout",
+      "kind": "canon",
+      "source_ref": "docs/design/external-layout.md",
+      "status": "current",
+      "summary": "external/ 是『第三方·预构建/只配置』这个桶,内部按执行层功能角色切六个功能区(cli/mcp/router/gateway/connectors/notebook);分区判据是『跟谁同生共死』而非『谁写的』,所以自研薄 glue 也住功能区内;同一角色永远同一区、具体实现随时可换",
+      "title": "external/ 顶层目录设计 — 按执行层功能角色分区,不按作者分区"
+    },
+    {
+      "id": "canon.founder-ambient",
+      "kind": "canon",
+      "source_ref": "docs/design/founder-ambient.md",
+      "status": "current",
+      "summary": "founder-ambient 是两个孪生主体(创始人 / OC 系统)的事实底座:声明式 markdown,无 schema、无采集管线、无端点;数据层只记录,推理只允许在消费层(角色)发生,只读挂载让这条边界在文件系统上兑现",
+      "title": "founder-ambient/ — 数字孪生:只记录不判断的事实层"
+    },
+    {
+      "id": "canon.info-interaction",
+      "kind": "canon",
+      "source_ref": "docs/design/info-interaction.md",
+      "status": "current",
+      "summary": "",
+      "title": "外部信息交互 — 总览(A/B双线 · 种类×方向 · L1/L2/L3 · 三角色)"
+    },
+    {
+      "id": "canon.install-distribution",
+      "kind": "canon",
+      "source_ref": "docs/design/install-architecture.md",
+      "status": "current",
+      "summary": "",
+      "title": "安装与分发平面 — 脑=编译器+分发服务器 · oc 客户端动词 · materialize 引擎库化(api 唯一门)"
+    },
+    {
+      "id": "canon.learning-loop",
+      "kind": "canon",
+      "source_ref": "docs/design/learning-loop.md",
+      "status": "current",
+      "summary": "",
+      "title": "学习回流 — reflux v2(记忆按项目共享 / skill 按职责私有)+ 学习漏斗观测(ADR 0056)"
+    },
+    {
+      "id": "canon.memory-plane",
+      "kind": "canon",
+      "source_ref": "docs/design/memory-plane.md",
+      "status": "current",
+      "summary": "OC 的正文层:tier1 单期 Context 与 tier3 项目长期记忆合并成一个中心化 markdown 空间,位置从状态降为常量,ADR 0096 整套跨机机制随之删除;owner 记在 frontmatter 只表达归属,可见性走 project.members(已承重,唯一判据源 members_of);memory 域内部分布局/业务/索引三层,换引擎只动第三层;手侧只有可丢弃 cache,写回走 MCP",
+      "title": "Memory 面 — 中心化 markdown · owner 记录 / members 可见 · Basic Memory 只被 brain-mcp 消费"
+    },
+    {
+      "id": "canon.repo-topology",
+      "kind": "canon",
+      "source_ref": "docs/design/repo-topology.md",
+      "status": "current",
+      "summary": "OC 的存储面共四处:三个 git 仓(one-creator 本体 · oc-brain-bus 大脑之家备份 · oc-notebook-bus 个人知识库;oc-work-bus 已随 ADR 0098 退役)+ 一处【完全无备份】的脑侧运行态(kanban 129 个板库 1231 张卡、state.db、sessions);oc-cockpit 是 cockpit/ 的 subtree 投影不是独立真相源;分仓唯一判据是『最广的分发面与最敏感的内容不能同仓』",
+      "title": "存储拓扑 — 四个 git 仓 + 一处无备份的运行态 · 五种关系 · 分仓判据是分发面 × 敏感度"
+    },
+    {
+      "id": "canon.resource-model",
+      "kind": "canon",
+      "source_ref": "docs/design/resource-model.md",
+      "status": "current",
+      "summary": "",
+      "title": "资源模型 — 底座/资源/profile 三层 · profile 自包含分发 · 两使用模式(A严/B松)"
+    },
+    {
+      "id": "canon.result-command",
+      "kind": "canon",
+      "source_ref": "docs/design/result-command.md",
+      "status": "current",
+      "summary": "链路上每一份摘要的接收者都是 agent,人是在偷听;/result 是唯一一份写给人的:以人当初写下的关注点为轴逐条给 met/shifted/broken/new 四态判定,其余黑盒;听得懂靠词汇约束(主语必须是用户原词)而非祈使;broken 上浮成 /next 第 5 类,是问错问题在执行期唯一的现形机会",
+      "title": "/result — agent→人 的编译后端:按人当初的关注点为轴 · 四态闭集 · 词汇约束换黑盒授权"
+    },
+    {
+      "id": "canon.runtime-storage-plane",
+      "kind": "canon",
+      "source_ref": "docs/design/runtime-storage-plane.md",
+      "status": "current",
+      "summary": "运行期结构化真相源(WorkItem/records/work-lease/session)迁进每家一个的 <home>/oc.db(SQLite WAL),声明期原样留 repo 文件;DB 永不进 git,写时同步导出成与今天布局同构的文本由 hermes-home 备份携带,导出格式同时是回滚路径;Card/Run 只读导出补零备份缺口,cron/output 移出备份;唯一实现 kernel/oc_store.py + kernel/oc_export.py",
+      "title": "运行期存储面 — 运行期真相源迁 SQLite,存储格式与备份格式分离"
+    },
+    {
+      "id": "canon.semantic-handbook",
+      "kind": "canon",
+      "source_ref": "docs/design/semantic-handbook.md",
+      "status": "current",
+      "summary": "Brain 持有 Bot MCP surface 与核心语义投影，Panel 按 principal/页面/意图编译 Function Manifest 并运行 tool loop，Web 只执行 UI Effect；读写均复用 authority，完成必须有 Observation/Receipt",
+      "title": "Cockpit Bot 终态 — Semantic Projection · Scoped Function Calling · Observation Loop"
+    },
+    {
+      "id": "canon.storage-plane",
+      "kind": "canon",
+      "source_ref": "docs/design/storage-plane.md",
+      "status": "current",
+      "summary": "存储形态由四问(谁写·增长有没有界·归谁·谁读)推导,不由技术偏好选;先把介质/派生物/备份通道三层分开,再落六种介质;oc.db 存有界结构(workitem/record/work_lease/session/export_state 五张表)、Memory 存无界正文;三条不变量:一处 authority 其余非派生即引用、隔离结构性、authority≠存储形态且没有任何逻辑读备份 —— M0–M4 已落地,squad/usage/ownership 三样经论证留在 oc.db 之外",
+      "title": "存储面 — 六种介质 · 介质/派生物/备份通道三层 · 有界结构 vs 无界正文"
+    },
+    {
+      "id": "canon.system-axes",
+      "kind": "canon",
+      "source_ref": "docs/design/system-model.md",
+      "status": "current",
+      "summary": "系统按六根功能轴分解:声明面(有哪些一级公民)· 上下文面(交互沟通与基本操作)· 控制面(控制动作:CRUD/状态机/append/正文写)· 命令面(渐进披露体现在命令设计)· 存储面(sqlite/文件/markdown)· 治理面(meta role + 各公民自己的 *-ops)。另有两根工作轴(业务/执行)与四根正交轴(Role/Engine/Hand/A2A),三套分解回答不同问题,别混",
+      "title": "OC 系统模型 — 六根功能轴 · 两根工作轴 · 四根正交轴"
+    },
+    {
+      "id": "canon.system-topology",
+      "kind": "canon",
+      "source_ref": "docs/design/system-topology.md",
+      "status": "current",
+      "summary": "系统由什么组成怎么恢复:五层期望态 + Machine/Hand/Component 协议 + Infra 运维闭环 + 穿透分级",
+      "title": "系统拓扑 — 五层异构模型 + Infra core/API/ops + doctor 体检 + 裸机恢复"
+    },
+    {
+      "id": "canon.team-abstraction",
+      "kind": "canon",
+      "source_ref": "docs/design/team-meta-model.md",
+      "status": "current",
+      "summary": "",
+      "title": "team 元模型 — 坐标系(节点·硬轴·标签·selector 绑定·Role 描述符·adapter)"
+    },
+    {
+      "id": "canon.team-layout",
+      "kind": "canon",
+      "source_ref": "docs/design/team-layout.md",
+      "status": "current",
+      "summary": "team/ 的目录结构:一源 core/ + 确定性编译器 materialize/(api 门 → model → compile → install,外围 serve/state/client/tests)+ team-builder 的治理工具箱 team-ops/ + 验证闸 eval/ + 只挖不跑的 reference/;三者正交靠『答哪个问题』判,不靠目录名对齐;边界铁律 = team 是设计时、brain-mcp 是运行时",
+      "title": "team/ 顶层目录设计 — 一源 + 确定性编译器(materialize)+ team-builder 治理工具箱(team-ops)+ 验证(现状)"
+    },
+    {
+      "id": "canon.tenancy",
+      "kind": "canon",
+      "source_ref": "docs/design/tenancy.md",
+      "status": "current",
+      "summary": "除 team/infra 的声明期资源外,一切运行期资源(WorkItem/Card/cron/会话/记忆/凭证/手)带 owner;用户轴挂 HERMES_HOME 层级而非 profile,家可嵌套;隔离不靠『看不见这个工具』而靠『这个工具查不到别人的数据』,故零上游依赖;平台表住所有用户家之外,归属走旁表不改上游记录;默认单用户行为逐字节不变,多用户 opt-in",
+      "title": "用户维度 — 运行期资源归人、声明期资源共享;能力面与数据面分开"
+    },
+    {
+      "id": "canon.usage-telemetry",
+      "kind": "canon",
+      "source_ref": "docs/design/usage-telemetry.md",
+      "status": "current",
+      "summary": "usage 怎么统一:合流点探头借原生账,role 自看板/资源自账本,一扇门读面",
+      "title": "用量遥测 — 一信封 + 四合流点探头 + 联邦读面 + 单采集入口 + 休眠修剪(一脑N手)"
+    },
+    {
+      "id": "canon.verification-plane",
+      "kind": "canon",
+      "source_ref": "docs/design/verification-plane.md",
+      "status": "current",
+      "summary": "系统怎么知道自己没坏:一条『声明契约↔现实漂移即编译失败』的主线贯穿五档——按 paths 触发的十道模块闸、把人手抄第二遍改成生成器 + --check、跟代码同目录的离线 selftest、e2e 的功能断言层/旅程层/全景层三层、以及发布侧的构造式白名单;默认档位不花钱",
+      "title": "验证面 — 生成物 in-sync · 形检红绿例 · 就地 selftest · e2e 两层 · 发布白名单"
+    },
+    {
+      "id": "canon.workitem-execution",
+      "kind": "canon",
+      "source_ref": "docs/design/workitem-execution.md",
+      "status": "current",
+      "summary": "WorkItem 是一次完整业务改变及其共享 Context/整体验收；本地 Task/DAG/Run 唯一 authority 是 Hermes Kanban，Workflow 只生成 Card DAG，Role/Profile 经 worker lane 落到不同 Hand/Engine，A2A 只在真实远端 Task authority 出现时经 agentgateway 按需接入",
+      "title": "WorkItem 与执行模型 — 业务 Context · Hermes Task DAG · Worker Lane · 按需 A2A"
+    },
+    {
+      "id": "citizen.architecture",
+      "kind": "citizen",
+      "meta": {
+        "truth_kind": "declaration-yaml"
+      },
+      "source_ref": "architecture/domain.yaml",
+      "summary": "系统全景模型:六根功能轴的定义、概念图与模块边界;把散在各处的声明 join 成一张可查询的图。",
+      "title": "Architecture"
+    },
+    {
+      "id": "citizen.context",
+      "kind": "citizen",
+      "meta": {
+        "truth_kind": "declaration-yaml"
+      },
+      "source_ref": "context/domain.yaml",
+      "summary": "文档载体、ref scheme、读模板与生命周期规则的横切协议域。",
+      "title": "Context"
+    },
+    {
+      "id": "citizen.goal",
+      "kind": "citizen",
+      "meta": {
+        "truth_kind": "declaration-yaml"
+      },
+      "source_ref": "goal/domain.yaml",
+      "summary": "OC Area、Goal 与 Focus 的注意力声明域。",
+      "title": "Goal"
+    },
+    {
+      "id": "citizen.infra",
+      "kind": "citizen",
+      "meta": {
+        "truth_kind": "declaration-yaml"
+      },
+      "source_ref": "infra/domain.yaml",
+      "summary": "Machine、Hand 与 Component 的基础设施 as-code 声明域。",
+      "title": "Infra"
+    },
+    {
+      "id": "citizen.project",
+      "kind": "citizen",
+      "meta": {
+        "truth_kind": "declaration-yaml"
+      },
+      "source_ref": "project/domain.yaml",
+      "summary": "项目身份、归属 Area/Goal、成员可见性与物化落点的声明域。",
+      "title": "Project"
+    },
+    {
+      "id": "citizen.team",
+      "kind": "citizen",
+      "meta": {
+        "truth_kind": "declaration-yaml"
+      },
+      "source_ref": "team/domain.yaml",
+      "summary": "Agent 身份、角色路由、能力绑定与 team-owned 内容件的声明域。",
+      "title": "Team"
+    },
+    {
+      "id": "citizen.workitem",
+      "kind": "citizen",
+      "meta": {
+        "truth_kind": "sqlite-store"
+      },
+      "source_ref": "workitem/domain.yaml",
+      "summary": "业务工作项、验收、关注点台账与执行图绑定的运行态资源域。",
+      "title": "WorkItem"
+    },
+    {
+      "id": "concept.cockpit.snapshot",
+      "kind": "concept",
+      "meta": {
+        "aliases": [
+          "座舱快照",
+          "实时读模型"
+        ],
+        "domain": "cockpit"
+      },
+      "source_ref": "brain-mcp/app/semantic/cards/cockpit/concept.cockpit.snapshot.yaml",
+      "status": "verified",
+      "summary": "多个私域 authority 经白名单与人分辨率投影后的实时 metadata read-model；null、空数组与零保留不同含义。",
+      "title": "CockpitSnapshot"
+    },
+    {
+      "id": "concept.context.carrier",
+      "kind": "concept",
+      "meta": {
+        "aliases": [
+          "carrier",
+          "source",
+          "承载",
+          "exposure",
+          "tier"
+        ],
+        "domain": "context"
+      },
+      "source_ref": "brain-mcp/app/semantic/cards/context/concept.context.carrier.yaml",
+      "status": "implemented",
+      "summary": "一条 carrier 是「真实存在、有地址的东西」，exposure 说它怎么到 LLM 手里(injected/documented/flowed/none)；domain.yaml 的 carriers[] 是出生控制，context/domain.yaml 的 resources.read 是 context_read 合法 scheme 的单一真相源。",
+      "title": "上下文持久档"
+    },
+    {
+      "id": "concept.context.context-plane",
+      "kind": "concept",
+      "meta": {
+        "aliases": [
+          "上下文平面",
+          "context plane",
+          "横切面"
+        ],
+        "domain": "context"
+      },
+      "source_ref": "brain-mcp/app/semantic/cards/context/concept.context.context-plane.yaml",
+      "status": "implemented",
+      "summary": "上下文的横切面：五域回答“工作怎么分配”，Context 回答“每一层的上下文用什么承载、按什么规矩流动”；它与五域正交，不是第六个域。",
+      "title": "Context 平面"
+    },
+    {
+      "id": "concept.context.records",
+      "kind": "concept",
+      "meta": {
+        "aliases": [
+          "records",
+          "记录",
+          "文档条目",
+          "两面一协议"
+        ],
+        "domain": "context"
+      },
+      "source_ref": "brain-mcp/app/semantic/cards/context/concept.context.records.yaml",
+      "status": "implemented",
+      "summary": "住 git、经 repo:// 读的文档条目；tier 2 长期档记“系统的状态”(6 文种)，tier 1 单期档记“一次改变的状态”(3 文种)，两档共用一台生命周期机器。",
+      "title": "Records 文档"
+    },
+    {
+      "id": "concept.goal.area",
+      "kind": "concept",
+      "meta": {
+        "aliases": [
+          "领域",
+          "长期责任域"
+        ],
+        "domain": "goal"
+      },
+      "source_ref": "brain-mcp/app/semantic/cards/goal/concept.goal.area.yaml",
+      "status": "verified",
+      "summary": "永不结束的长期领域；持有注意力配额、健康标准和一等对象语汇，不会进入 done。",
+      "title": "Area"
+    },
+    {
+      "id": "concept.goal.goal",
+      "kind": "concept",
+      "meta": {
+        "aliases": [
+          "目标",
+          "阶段成果"
+        ],
+        "domain": "goal"
+      },
+      "source_ref": "brain-mcp/app/semantic/cards/goal/concept.goal.goal.yaml",
+      "status": "verified",
+      "summary": "有 horizon 和可验证 success 的阶段性成果；属于一个 Area，可完成、放弃或到期复盘。",
+      "title": "Goal"
+    },
+    {
+      "id": "concept.infra.component",
+      "kind": "concept",
+      "meta": {
+        "aliases": [
+          "基础设施组件",
+          "机制"
+        ],
+        "domain": "infra"
+      },
+      "source_ref": "brain-mcp/app/semantic/cards/infra/concept.infra.component.yaml",
+      "status": "verified",
+      "summary": "Infra 中非 Machine/Hand 的机制、硬件或账号能力原子；声明提供什么、依赖什么、健康和恢复方式。",
+      "title": "Component"
+    },
+    {
+      "id": "concept.infra.hand",
+      "kind": "concept",
+      "meta": {
+        "aliases": [
+          "手",
+          "执行席位"
+        ],
+        "domain": "infra"
+      },
+      "source_ref": "brain-mcp/app/semantic/cards/infra/concept.infra.hand.yaml",
+      "status": "verified",
+      "summary": "某个 Engine 在某台 Machine 上可实际执行的具体席位；Role 的 Engine/Hand 绑定说明工作由哪个席位完成。",
+      "title": "Hand"
+    },
+    {
+      "id": "concept.infra.infra",
+      "kind": "concept",
+      "meta": {
+        "aliases": [
+          "基础设施",
+          "产能层"
+        ],
+        "domain": "infra"
+      },
+      "source_ref": "brain-mcp/app/semantic/cards/infra/concept.infra.infra.yaml",
+      "status": "verified",
+      "summary": "系统可调动的产能和运行资源声明域；回答“靠什么跑”，并提供 Machine、Hand、Component 的唯一读门。",
+      "title": "Infra"
+    },
+    {
+      "id": "concept.infra.machine",
+      "kind": "concept",
+      "meta": {
+        "aliases": [
+          "机器",
+          "节点"
+        ],
+        "domain": "infra"
+      },
+      "source_ref": "brain-mcp/app/semantic/cards/infra/concept.infra.machine.yaml",
+      "status": "verified",
+      "summary": "可承载 Engine、服务与数据的计算节点；描述平台、位置、健康和恢复方式，不是 Task 的执行身份。",
+      "title": "Machine"
+    },
+    {
+      "id": "concept.memory.artifact",
+      "kind": "concept",
+      "meta": {
+        "aliases": [
+          "交付物",
+          "产物"
+        ],
+        "domain": "memory"
+      },
+      "source_ref": "brain-mcp/app/semantic/cards/memory/concept.memory.artifact.yaml",
+      "status": "verified",
+      "summary": "WorkItem 正式接受的逻辑交付物；Artifact Index 只保存 refs 与生产/验证元数据，正文留在原 authority。",
+      "title": "Artifact"
+    },
+    {
+      "id": "concept.memory.memory",
+      "kind": "concept",
+      "meta": {
+        "aliases": [
+          "记忆",
+          "项目记忆"
+        ],
+        "domain": "memory"
+      },
+      "source_ref": "brain-mcp/app/semantic/cards/memory/concept.memory.memory.yaml",
+      "status": "verified",
+      "summary": "为未来上下文编译保留的精选、累积知识；全局层跟人走，项目层随项目作用域隔离。",
+      "title": "Memory"
+    },
+    {
+      "id": "concept.memory.runlog",
+      "kind": "concept",
+      "meta": {
+        "aliases": [
+          "运行日志",
+          "对话流水"
+        ],
+        "domain": "memory"
+      },
+      "source_ref": "brain-mcp/app/semantic/cards/memory/concept.memory.runlog.yaml",
+      "status": "designed",
+      "summary": "对话和运行细节的项目级流水层；用于追溯与后续筛选上浮，不应全部灌入有界长期 Memory。",
+      "title": "Runlog"
+    },
+    {
+      "id": "concept.project.project",
+      "kind": "concept",
+      "meta": {
+        "aliases": [
+          "项目",
+          "工作归属"
+        ],
+        "domain": "project"
+      },
+      "source_ref": "brain-mcp/app/semantic/cards/project/concept.project.project.yaml",
+      "status": "verified",
+      "summary": "有终点的多步交付与唯一归属容器；单值属于 Area，可同时服务多个 Goal，但不保存快变 Card 列表。",
+      "title": "Project"
+    },
+    {
+      "id": "concept.system.brain-mcp",
+      "kind": "concept",
+      "meta": {
+        "aliases": [
+          "控制内核",
+          "大脑协议面"
+        ],
+        "domain": "system"
+      },
+      "source_ref": "brain-mcp/app/semantic/cards/system/concept.system.brain-mcp.yaml",
+      "status": "verified",
+      "summary": "OC 的中央协议、身份、权限、WorkItem、Context、Command、Event 与投影控制内核；它不是中央规划 Agent，也不持本地 Task runtime。",
+      "title": "Brain MCP"
+    },
+    {
+      "id": "concept.system.cockpit",
+      "kind": "concept",
+      "meta": {
+        "aliases": [
+          "座舱",
+          "人分辨率投影"
+        ],
+        "domain": "cockpit"
+      },
+      "source_ref": "brain-mcp/app/semantic/cards/system/concept.system.cockpit.yaml",
+      "status": "verified",
+      "summary": "系统在人的吸收上限上的生命周期投影；把无界底层压成收件箱、运行、记录、地图和常驻意图入口。",
+      "title": "OC Cockpit"
+    },
+    {
+      "id": "concept.system.one-creator",
+      "kind": "concept",
+      "meta": {
+        "aliases": [
+          "OC",
+          "上下文操作系统"
+        ],
+        "domain": "system"
+      },
+      "source_ref": "brain-mcp/app/semantic/cards/system/concept.system.one-creator.yaml",
+      "status": "verified",
+      "summary": "超级个体的上下文操作系统；在人与 Agent 的边界上把上下文编译到接收者恰好能吸收、又不丢核心意图的分辨率。",
+      "title": "One-Creator"
+    },
+    {
+      "id": "concept.system.semantic-catalog",
+      "kind": "concept",
+      "meta": {
+        "aliases": [
+          "语义说明书",
+          "系统说明书",
+          "Runtime Catalog"
+        ],
+        "domain": "cockpit"
+      },
+      "source_ref": "brain-mcp/app/semantic/cards/system/concept.system.semantic-catalog.yaml",
+      "status": "verified",
+      "summary": "当前系统真相面向 Cockpit Bot 的有界语义投影；按问题检索少量概念、页面、动作和后台 trace 卡片。",
+      "title": "Semantic Catalog"
+    },
+    {
+      "id": "concept.task.hermes-card",
+      "kind": "concept",
+      "meta": {
+        "aliases": [
+          "Kanban Card",
+          "旧 Hermes Task"
+        ],
+        "domain": "task"
+      },
+      "source_ref": "brain-mcp/app/semantic/cards/task/concept.task.hermes-card.yaml",
+      "status": "verified",
+      "summary": "Hermes 本地 Task 的物理形态；持有状态、依赖边、事件和 current_run_id，是本地执行权威。",
+      "title": "Hermes Card"
+    },
+    {
+      "id": "concept.task.record",
+      "kind": "concept",
+      "meta": {
+        "aliases": [
+          "记录",
+          "回执"
+        ],
+        "domain": "task"
+      },
+      "source_ref": "brain-mcp/app/semantic/cards/task/concept.task.record.yaml",
+      "status": "verified",
+      "summary": "metadata-only 的持久回执索引；保存发生了什么、谁做、结果、证据引用和 domain mutation approval receipt，不复制源正文或草案 payload。",
+      "title": "Record"
+    },
+    {
+      "id": "concept.task.run",
+      "kind": "concept",
+      "meta": {
+        "aliases": [
+          "运行",
+          "执行实例"
+        ],
+        "domain": "task"
+      },
+      "source_ref": "brain-mcp/app/semantic/cards/task/concept.task.run.yaml",
+      "status": "verified",
+      "summary": "Hermes Card 的一次具体执行尝试；由 task_runs/current_run_id 持有并发、结果和终止事实。",
+      "title": "Run"
+    },
+    {
+      "id": "concept.task.task",
+      "kind": "concept",
+      "meta": {
+        "aliases": [
+          "本地任务",
+          "Hermes Task"
+        ],
+        "domain": "task"
+      },
+      "source_ref": "brain-mcp/app/semantic/cards/task/concept.task.task.yaml",
+      "status": "verified",
+      "summary": "Hermes Kanban 内的本地执行单元；物理形态是 Card，依赖关系在 task_links，尝试在 task_runs。",
+      "title": "Task"
+    },
+    {
+      "id": "concept.task.work-item",
+      "kind": "concept",
+      "meta": {
+        "aliases": [
+          "工作项",
+          "业务改变"
+        ],
+        "domain": "task"
+      },
+      "source_ref": "brain-mcp/app/semantic/cards/task/concept.task.work-item.yaml",
+      "status": "verified",
+      "summary": "一次完整业务改变及其 Project 级共享 Context、执行约束、正式 Artifact 与整体验收对象。",
+      "title": "WorkItem"
+    },
+    {
+      "id": "concept.team.agent",
+      "kind": "concept",
+      "meta": {
+        "aliases": [
+          "智能体",
+          "逻辑执行身份"
+        ],
+        "domain": "team"
+      },
+      "source_ref": "brain-mcp/app/semantic/cards/team/concept.team.agent.yaml",
+      "status": "verified",
+      "summary": "可被 Hermes Card 分配职责的逻辑身份；通过 Team Role/AgentCard 表达，与具体 Engine、Hand 和 Machine 解耦。",
+      "title": "Agent"
+    },
+    {
+      "id": "concept.team.engine",
+      "kind": "concept",
+      "meta": {
+        "aliases": [
+          "执行引擎",
+          "L2 平台"
+        ],
+        "domain": "team"
+      },
+      "source_ref": "brain-mcp/app/semantic/cards/team/concept.team.engine.yaml",
+      "status": "verified",
+      "summary": "执行 Agent 的软件类型，例如 Hermes、Claude Code 或 Codex；可替换，不等于逻辑 Agent 或具体运行席位。",
+      "title": "Engine"
+    },
+    {
+      "id": "concept.team.profile",
+      "kind": "concept",
+      "meta": {
+        "aliases": [
+          "角色配置",
+          "Hermes profile"
+        ],
+        "domain": "team"
+      },
+      "source_ref": "brain-mcp/app/semantic/cards/team/concept.team.profile.yaml",
+      "status": "verified",
+      "summary": "Agent 身份在某平台上的配置包；组合 SOUL、模型、记忆、skills、工具和凭据，但不是文件系统安全沙箱。",
+      "title": "Profile"
+    },
+    {
+      "id": "concept.team.team",
+      "kind": "concept",
+      "meta": {
+        "aliases": [
+          "团队",
+          "资源管理器"
+        ],
+        "domain": "team"
+      },
+      "source_ref": "brain-mcp/app/semantic/cards/team/concept.team.team.yaml",
+      "status": "verified",
+      "summary": "管理 Agent 身份、角色路由和可分发能力资源的声明域；回答“谁能做、缺什么本事”。",
+      "title": "Team"
+    },
+    {
+      "id": "meta-role.context-manager",
+      "kind": "meta-role",
+      "source_ref": "team/core/roster.yaml",
+      "summary": "管 context 的 meta role",
+      "title": "context-manager"
+    },
+    {
+      "id": "meta-role.goal-manager",
+      "kind": "meta-role",
+      "source_ref": "team/core/roster.yaml",
+      "summary": "管 goal 的 meta role",
+      "title": "goal-manager"
+    },
+    {
+      "id": "meta-role.infra-manager",
+      "kind": "meta-role",
+      "source_ref": "team/core/roster.yaml",
+      "summary": "管 infra 的 meta role",
+      "title": "infra-manager"
+    },
+    {
+      "id": "meta-role.project-manager",
+      "kind": "meta-role",
+      "source_ref": "team/core/roster.yaml",
+      "summary": "管 project 的 meta role",
+      "title": "project-manager"
+    },
+    {
+      "id": "meta-role.system-architect",
+      "kind": "meta-role",
+      "source_ref": "team/core/roster.yaml",
+      "summary": "管 architecture 的 meta role",
+      "title": "system-architect"
+    },
+    {
+      "id": "meta-role.team-builder",
+      "kind": "meta-role",
+      "source_ref": "team/core/roster.yaml",
+      "summary": "管 team 的 meta role",
+      "title": "team-builder"
+    },
+    {
+      "id": "meta-role.workitem-manager",
+      "kind": "meta-role",
+      "source_ref": "team/core/roster.yaml",
+      "summary": "管 workitem 的 meta role",
+      "title": "workitem-manager"
+    },
+    {
+      "id": "module.architecture",
+      "kind": "module",
+      "meta": {
+        "role": "model"
+      },
+      "source_ref": "architecture",
+      "summary": "系统全景模型自己 —— 它也是一级公民(三条判据齐),只是它描述的对象是这六根轴本身。",
+      "title": "architecture"
+    },
+    {
+      "id": "module.architecture.architecture-ops",
+      "kind": "module",
+      "meta": {
+        "role": "ops"
+      },
+      "source_ref": "architecture/architecture-ops",
+      "summary": "系统模型自己的治理工具箱(system-architect 用)。",
+      "title": "architecture/architecture-ops"
+    },
+    {
+      "id": "module.brain-mcp",
+      "kind": "module",
+      "meta": {
+        "role": "owner"
+      },
+      "source_ref": "brain-mcp",
+      "summary": "13 个运行期域 + 11 用例 + kernel 边界 + app 组装。⚠️ 那 13 个域与 ① 的 6 个公民是**两份清单**,别混。",
+      "title": "brain-mcp"
+    },
+    {
+      "id": "module.brain-mcp.domains.memory",
+      "kind": "module",
+      "meta": {
+        "role": "markdown"
+      },
+      "source_ref": "brain-mcp/domains/memory",
+      "summary": "无界正文:tier1 单期 Context + tier3 长期记忆,住 <HERMES_HOME>/memory/。",
+      "title": "brain-mcp/domains/memory"
+    },
+    {
+      "id": "module.brain-mcp.kernel.oc_store.py",
+      "kind": "module",
+      "meta": {
+        "role": "sqlite"
+      },
+      "source_ref": "brain-mcp/kernel/oc_store.py",
+      "summary": "有界结构:workitem · record · work_lease · session · export_state 五张表。",
+      "title": "brain-mcp/kernel/oc_store.py"
+    },
+    {
+      "id": "module.context",
+      "kind": "module",
+      "meta": {
+        "role": "owner"
+      },
+      "source_ref": "context",
+      "summary": "总-分-分:总持协议与读门,分是 component(documents/workitem/memory/session)。",
+      "title": "context"
+    },
+    {
+      "id": "module.domain",
+      "kind": "module",
+      "meta": {
+        "role": "meta-spec"
+      },
+      "source_ref": "domain",
+      "summary": "① 的**出生控制** —— 什么算一个一级公民。manifest 的 8 项必填横跨全部六轴,故不归任何单一公民。",
+      "title": "domain"
+    },
+    {
+      "id": "module.team.core.commands",
+      "kind": "module",
+      "meta": {
+        "role": "owner"
+      },
+      "source_ref": "team/core/commands",
+      "summary": "编译/收敛四条 + 四条域前门 + 两条横切。渐进披露不是一个模块,是命令怎么设计。",
+      "title": "team/core/commands"
+    },
+    {
+      "id": "module.team.core.roster.yaml",
+      "kind": "module",
+      "meta": {
+        "role": "meta-roles"
+      },
+      "source_ref": "team/core/roster.yaml",
+      "summary": "meta role 在这里声明;每个公民的 domain.yaml 用 manager 字段指过来。",
+      "title": "team/core/roster.yaml"
+    },
+    {
+      "id": "module.team.materialize.compile",
+      "kind": "module",
+      "meta": {
+        "role": "materializer"
+      },
+      "source_ref": "team/materialize/compile",
+      "summary": "同一份 command spec 投到各手(cc / codex)。",
+      "title": "team/materialize/compile"
+    },
+    {
+      "id": "surface.system.cockpit",
+      "kind": "surface",
+      "meta": {
+        "aliases": [
+          "座舱首页"
+        ],
+        "domain": "cockpit"
+      },
+      "source_ref": "brain-mcp/app/semantic/cards/system/surface.system.cockpit.yaml",
+      "status": "verified",
+      "summary": "面向人的统一入口；读取生命周期页和对象页，并从右侧意图栏发起问、定、派、控、记。",
+      "title": "Cockpit 工作面"
+    },
+    {
+      "id": "trace.system.dynamic-context",
+      "kind": "trace",
+      "meta": {
+        "aliases": [
+          "正文读取",
+          "context read"
+        ],
+        "domain": "memory"
+      },
+      "source_ref": "brain-mcp/app/semantic/cards/system/trace.system.dynamic-context.yaml",
+      "status": "verified",
+      "summary": "Panel 认证终端用户并委派范围，Cockpit-only 核心读面再按 exposure、对象 authority 与预算收窄正文。",
+      "title": "动态正文上下文读取"
+    }
+  ],
+  "schema_version": 1
+}

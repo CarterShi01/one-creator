@@ -35,7 +35,7 @@ SCHEMA = REPO / "domain" / "core" / "domain-manifest.schema.json"
 #   没有 core/ 也没有 *-ops/,是 M2 为了给 carrier 一个落点才建的(commit 22e20e2a)。
 #   它们的 truth 在别处(中心 Memory 文件树 / Hermes kanban),运行期实现在
 #   brain-mcp/domains/{memory,execution}/ —— 那是 ③ 控制面,不是 ① 声明面。
-DOMAIN_DIRS = ("team", "project", "goal", "infra", "context", "workitem")
+DOMAIN_DIRS = ("team", "project", "goal", "infra", "context", "workitem", "architecture")
 HUMAN_CONFIRMATION_MARKERS = ("明确点头", "显式点头", "用户点头", "用户确认", "确认?")
 APPROVAL_CONTEXT_MARKERS = ("approval_prepare", "approval_ref", "approval_choice", "approval_source")
 KNOWN_WRITE_AUTHORITIES = {

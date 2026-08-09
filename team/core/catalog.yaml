@@ -139,6 +139,13 @@ resources:
     project: '*'
     division: meta
   description: Goal/Area 管理协议:读 goal:// 与 area://,起草注意力声明变更,只经 goal_upsert/area_upsert 写,保持 budget/status 人工边界。goal-manager 角色用。
+- name: system-architecture
+  labels:
+    kind: skill
+    hand: '*'
+    project: '*'
+    division: meta
+  description: 系统模型管理:六根功能轴的定义与边界、概念归属裁定、canon 仲裁;先查 architecture_locate 再答,不凭印象。system-architect 角色用。
 - name: context-governance
   labels:
     kind: skill

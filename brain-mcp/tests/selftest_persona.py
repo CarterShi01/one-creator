@@ -93,8 +93,11 @@ def main():
     #   不给这一组,手就没有任何办法把产物送回中心(docs/design/memory-plane.md §6)。
     #   作用域是它自己那件活的 Context 单元,且每次调用都过 `memory_center.can_see()`
     #   (项目成员关系)—— 比失明更窄,不是更宽。
-    check("HAND_SURFACE = 39(38 + approval_prepare)", len(HAND) == 39, str(len(HAND)))
-    check("HAND_SURFACE 恰好 = work/learn/recall/team-read/workitem-intake/plan/undo/accept/hitl-response/brain-ask/approval",
+    # ★ +3 = architecture_{map,locate,impact}(系统全景查询,只读零副作用)。
+    #   给手面的理由:手要先知道「这属于哪根轴、谁管」才好决定下一步;
+    #   不给等于让每只手自己去读 68 篇设计文档。
+    check("HAND_SURFACE = 42(39 + architecture 三件)", len(HAND) == 42, str(len(HAND)))
+    check("HAND_SURFACE 恰好 = work/learn/recall/team-read/workitem-intake/plan/undo/accept/hitl-response/brain-ask/approval/architecture",
           HAND == {"work_next", "work_context", "work_signal", "work_alive", "work_changes", "work_report",
                    "work_pending", "work_respond",
                    "learn_deposit", "recall_memory", "recall_notebook", "recall_board",
@@ -108,7 +111,8 @@ def main():
                    "memory_unit_open", "memory_unit_list",
                    "memory_doc_read", "memory_doc_write", "memory_find",
                    "memory_cache_pull",
-                   "approval_prepare"},
+                   "approval_prepare",
+                   "architecture_map", "architecture_locate", "architecture_impact"},
           str(sorted(HAND)))
     check("context_read 只在 Cockpit surface", CONTEXT == {"context_read"} and CONTEXT.isdisjoint(HAND))
     # 2026-08-03(ADR 0088):27 → 36,且这个集合的**含义变了** ——
@@ -137,8 +141,8 @@ def main():
     # 座舱要能读/搜中心 Memory 的正文(运行页的 Context 面),而 panel 是它的服务进程。
     # ⚠️ 与 `context_read` 不同:那一件仍**不在**本面(:8932 专属),因为它是**跨承载聚合**;
     #    这五件的作用域是单一 Memory 空间,且逐次过项目成员关系闸。
-    check("PANEL_SURFACE 恰好 56(声明写 + approval_prepare + team draft + WorkItem 建/读/验收 + Board 九件 + cron 只读 + 笔记读写 + 会话 + 中继 + 登录四件 + 我的手三件 + 中心 Memory 六件)",
-            len(BOT) == 56
+    check("PANEL_SURFACE 恰好 59(声明写 + approval_prepare + team draft + WorkItem 建/读/验收 + Board 九件 + cron 只读 + 笔记读写 + 会话 + 中继 + 登录四件 + 我的手三件 + 中心 Memory 六件 + architecture 三件)",
+            len(BOT) == 59
             and "recall_notebook" in BOT
             and TEAM_DRAFTS <= BOT
             and {"memory_write", "record_append",
@@ -218,8 +222,8 @@ def main():
     #     ⓒ 判据本身可断言:开的是**作废**,不是**改图**。
     # 2026-08-07:非意图集 +MEMORY_SPACE。它与前三组同性质 —— 都是「判过的例外」:
     # 中心 Memory 五件是**手侧无状态**这个存储形态的前提,不是顺手放宽(见 HAND_SURFACE 那条注释)。
-    check("ⓐ 手面里的非意图工具**恰好**是作废/留痕 + HITL 回复/解阻 + `/brain` 后台问答 + 中心 Memory + approval_prepare(这是判过的例外,不是漂移)",
-          (HAND - INT) == (UNDO | HAND_HITL | BRAIN_ASK | P.MEMORY_SPACE | APPROVAL),
+    check("ⓐ 手面里的非意图工具**恰好**是作废/留痕 + HITL 回复/解阻 + `/brain` 后台问答 + 中心 Memory + approval_prepare + architecture(都是判过的例外,不是漂移)",
+          (HAND - INT) == (UNDO | HAND_HITL | BRAIN_ASK | P.MEMORY_SPACE | APPROVAL | P.ARCHITECTURE),
           str(sorted(HAND - INT)))
     check("ⓑ 其余降级原语仍全在手面之外(claim/sweep/complete/block/改图/写记忆)",
           (DEM - UNDO - {"kanban_unblock"}).isdisjoint(HAND),

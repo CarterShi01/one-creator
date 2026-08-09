@@ -1,0 +1,177 @@
+#!/usr/bin/env python3
+"""系统全景模型的**出生控制**闸。
+
+## 它守的那一条(本模块存在的全部理由)
+
+    architecture/ 只声明「轴」与两类边;
+    **每个非 axis 节点必须能追到别处的声明源** —— 追不到的节点不许存在。
+
+没有这条,`architecture/` 会在半年内长成第四个母域。本仓已经犯过三次同一个错:
+team 装过全系统能力(ADR 0099 拆的)· context 装过 domain 协议(ADR 0101 拆的)·
+capability 只有半套骨架却当了顶层(ADR 0101 删的)。**每一次都是「一个具体的东西
+开始装比它大的东西」**,而 architecture 天然知道一切,风险最高。
+
+用法:
+    python3 architecture/architecture-ops/validate_model.py
+    python3 architecture/architecture-ops/validate_model.py --selftest
+"""
+
+import os
+import sys
+
+import yaml
+
+HERE = os.path.dirname(os.path.abspath(__file__))
+ARCH = os.path.dirname(HERE)
+REPO = os.path.dirname(ARCH)
+sys.path.insert(0, os.path.join(ARCH, "materialize", "compile"))
+
+import model as compiler  # noqa: E402
+
+_ok = []
+
+
+def check(desc, cond, got=None):
+    _ok.append(bool(cond))
+    print(("  PASS " if cond else "  FAIL ") + desc
+          + ("" if cond or got is None else " — %r" % (got,)))
+
+
+def _vocab():
+    with open(os.path.join(ARCH, "core", "vocabulary.yaml"), encoding="utf-8") as stream:
+        doc = yaml.safe_load(stream) or {}
+    kinds = {k["id"]: k for k in (doc.get("node_kinds") or [])}
+    rels = {r["id"]: r for r in (doc.get("edge_rels") or [])}
+    return kinds, rels
+
+
+def errors(graph=None, kinds=None, rels=None):
+    """纯函数规则。与读盘分开是为了让红绿例能定点破坏 —— 没有红例的门是假门。"""
+    graph = graph or compiler.build()
+    if kinds is None or rels is None:
+        kinds, rels = _vocab()
+    out = []
+    nodes = graph.get("nodes") or []
+    index = {n["id"]: n for n in nodes}
+
+    # ★ 规则 1(承重):非 axis 节点必须有 source_ref,且文件真的存在。
+    self_declared = {k for k, v in kinds.items() if v.get("self_declared")}
+    for item in nodes:
+        if item["kind"] in self_declared:
+            continue
+        ref = item.get("source_ref")
+        if not ref:
+            out.append("节点 '%s'(%s)没有 source_ref —— architecture 不许自持事实,"
+                       "它必须追到别处的声明源" % (item["id"], item["kind"]))
+        elif not os.path.exists(os.path.join(REPO, ref)):
+            out.append("节点 '%s' 的 source_ref 指向不存在的文件:%s" % (item["id"], ref))
+
+    # 规则 2:id 全图唯一
+    seen = set()
+    for item in nodes:
+        if item["id"] in seen:
+            out.append("节点 id 重复:%s" % item["id"])
+        seen.add(item["id"])
+
+    # 规则 3:kind / rel 必须登记在开放词汇表(用了没登记即红)
+    for item in nodes:
+        if item["kind"] not in kinds:
+            out.append("节点 '%s' 的 kind '%s' 没登记在 core/vocabulary.yaml"
+                       % (item["id"], item["kind"]))
+    for edge in graph.get("edges") or []:
+        if edge["rel"] not in rels:
+            out.append("边 '%s --%s--> %s' 的 rel 没登记在 core/vocabulary.yaml"
+                       % (edge["from"], edge["rel"], edge["to"]))
+
+    # 规则 4:边的两端必须都是图里真实存在的节点(死指针即红)
+    for edge in graph.get("edges") or []:
+        for side in ("from", "to"):
+            if edge[side] not in index:
+                out.append("边 '%s --%s--> %s' 的 %s 端指向不存在的节点"
+                           % (edge["from"], edge["rel"], edge["to"], side))
+
+    # 规则 5:每根轴必须有 canon 章节,且那一章真的在图里
+    for item in nodes:
+        if item["kind"] != "axis":
+            continue
+        canon = (item.get("meta") or {}).get("canon")
+        if not canon:
+            out.append("轴 '%s' 没声明 canon —— 一根没有真相源章节的轴无从查证" % item["id"])
+        elif ("canon.%s" % canon) not in index:
+            out.append("轴 '%s' 的 canon '%s' 在 docs/design/ 里找不到(章节没了或 canon 字段改了)"
+                       % (item["id"], canon))
+    return out
+
+
+def main(argv):
+    if "--selftest" in argv:
+        return _selftest()
+    problems = errors()
+    if problems:
+        print("✗ 系统模型校验失败(%d 条):" % len(problems))
+        for problem in problems:
+            print("   -", problem)
+        return 1
+    graph = compiler.build()
+    print("✓ 系统模型通过校验")
+    print("  · %d 节点 · %d 边" % (len(graph["nodes"]), len(graph["edges"])))
+    for kind, count in graph["counts"].items():
+        print("      %-10s %d" % (kind, count))
+    return 0
+
+
+def _selftest():
+    kinds, rels = _vocab()
+    real = compiler.build()
+    print("出生控制闸红绿例:")
+
+    check("绿:真实模型零错", not errors(real, kinds, rels))
+
+    ghost = {"schema_version": 1, "generated_from": [], "counts": {},
+             "nodes": [{"id": "concept.x.y", "kind": "concept", "title": "无源之物"}],
+             "edges": []}
+    check("★ 红:非 axis 节点没有 source_ref(architecture 自持了事实)",
+          any("不许自持事实" in e for e in errors(ghost, kinds, rels)))
+
+    dead = {"schema_version": 1, "generated_from": [], "counts": {},
+            "nodes": [{"id": "concept.x.y", "kind": "concept", "title": "t",
+                       "source_ref": "no/such/file.yaml"}],
+            "edges": []}
+    check("红:source_ref 指向不存在的文件",
+          any("不存在的文件" in e for e in errors(dead, kinds, rels)))
+
+    dup = {"schema_version": 1, "generated_from": [], "counts": {},
+           "nodes": [{"id": "axis.a", "kind": "axis", "title": "t", "meta": {"canon": None}},
+                     {"id": "axis.a", "kind": "axis", "title": "t", "meta": {"canon": None}}],
+           "edges": []}
+    check("红:节点 id 重复", any("id 重复" in e for e in errors(dup, kinds, rels)))
+
+    bad_kind = {"schema_version": 1, "generated_from": [], "counts": {},
+                "nodes": [{"id": "gizmo.x", "kind": "gizmo", "title": "t",
+                           "source_ref": "README.md"}],
+                "edges": []}
+    check("红:用了没登记的 node kind", any("没登记" in e for e in errors(bad_kind, kinds, rels)))
+
+    bad_rel = {"schema_version": 1, "generated_from": [], "counts": {},
+               "nodes": [{"id": "axis.a", "kind": "axis", "title": "t",
+                          "meta": {"canon": None}}],
+               "edges": [{"from": "axis.a", "rel": "wat", "to": "axis.a"}]}
+    check("红:用了没登记的 edge rel", any("没登记" in e for e in errors(bad_rel, kinds, rels)))
+
+    dangling = {"schema_version": 1, "generated_from": [], "counts": {},
+                "nodes": [{"id": "axis.a", "kind": "axis", "title": "t",
+                           "meta": {"canon": None}}],
+                "edges": [{"from": "axis.a", "rel": "serves", "to": "axis.nope"}]}
+    check("红:边指向不存在的节点", any("不存在的节点" in e for e in errors(dangling, kinds, rels)))
+
+    no_canon = {"schema_version": 1, "generated_from": [], "counts": {},
+                "nodes": [{"id": "axis.a", "kind": "axis", "title": "t", "meta": {}}],
+                "edges": []}
+    check("红:轴没有 canon 章节", any("没声明 canon" in e for e in errors(no_canon, kinds, rels)))
+
+    print("\nselftest: %d 过 · %d 败" % (sum(_ok), len(_ok) - sum(_ok)))
+    return 0 if all(_ok) else 1
+
+
+if __name__ == "__main__":
+    sys.exit(main(sys.argv[1:]))

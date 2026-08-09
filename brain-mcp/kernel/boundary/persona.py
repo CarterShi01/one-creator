@@ -57,6 +57,10 @@ WORK_INTENTS = frozenset({
 LEARN_INTENTS = frozenset({"learn_deposit"})
 RECALL_INTENTS = frozenset({"recall_memory", "recall_notebook", "recall_board"})
 
+# 系统全景查询(只读,零副作用)。**三面都给** —— 手、座舱、公网 panel 都可能需要先问
+# 「这属于哪根轴、谁管」再决定下一步;不给等于让每只手自己去读 68 篇设计文档。
+ARCHITECTURE = frozenset({"architecture_map", "architecture_locate", "architecture_impact"})
+
 WORKITEM_MUTATIONS = frozenset(DISCLOSURE.mutation_tools(domains={"workitem"}))
 WORKITEM_READ_TOOLS = frozenset({"workitem_get", "workitem_list"})
 WORKITEM_INTENTS = WORKITEM_MUTATIONS | WORKITEM_READ_TOOLS
@@ -229,7 +233,7 @@ HAND_SURFACE = frozenset({
     "work_pending", "work_respond",
     "learn_deposit",
     "recall_memory", "recall_notebook", "recall_board",
-}) | READ_TEAM | HAND_WORKITEM_INTENTS | PLAN_INTENTS | UNDO_INTENTS | HAND_ACCEPT_INTENTS | HAND_HITL_INTENTS | BRAIN_ASK_INTENTS | MEMORY_SPACE | APPROVAL
+}) | READ_TEAM | HAND_WORKITEM_INTENTS | PLAN_INTENTS | UNDO_INTENTS | HAND_ACCEPT_INTENTS | HAND_HITL_INTENTS | BRAIN_ASK_INTENTS | MEMORY_SPACE | APPROVAL | ARCHITECTURE
 
 # 议事 = 控制面,只 founder 座舱(单写者,ADR 0009)。
 # ⚠️ ADR 0089 把 `team_commit` 从本集移进了 `PLAN_INTENTS`/手面 —— **议事与规划不是一回事**:
@@ -501,7 +505,7 @@ PANEL_SURFACE = (DECLARE | TEAM_DRAFTS | BOT_RECORDS | APPROVAL | BOT_WORKITEM_I
                  # 读是为了座舱的只读浏览页;partner 由 panel 侧 `/api/notebook/read` 硬拒。
                  | BOT_NOTEBOOK | CRON_READ | SESSIONS | AGENT_INTENTS | MEMORY_SPACE
                  # ★ 只有 USER_AUTH,**没有** USER_ADMIN(理由见 USER_ADMIN 上方那段)。
-                 | USER_AUTH | HAND_INTENTS)
+                 | USER_AUTH | HAND_INTENTS | ARCHITECTURE)
 
 # 座舱面(:8932)= 手面 + 议事 + 降级原语 + squad + 声明层写 + 咨询面 + Records + 定时任务 + 账号。
 # 注:落卡(team_commit)已在手面(ADR 0089),座舱经 `HAND_SURFACE` 并集拿到它,不重复列。

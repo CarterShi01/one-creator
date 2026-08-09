@@ -1,0 +1,131 @@
+# architecture/core/axes.yaml —— 六根功能轴的**唯一**声明源。
+#
+# ★ 出生控制:本文件是 `architecture/` 里**唯一**手写的事实声明。
+#   其余节点(公民 / 概念 / canon / 模块)都从**它们自己的声明源** join 进来 ——
+#   citizen ← <citizen>/domain.yaml · concept ← 语义卡 · canon ← 设计章 frontmatter。
+#   往这里抄任何一个节点的事实,就是让 architecture 变成母域(本仓已犯过三次:
+#   team 装过全系统能力、context 装过 domain 协议、capability 半套骨架)。
+#
+# 判据:**只声明「轴」与两类边(citizen→axis · module→axis),其余全推。**
+#
+# canon:docs/design/system-model.md(canon: system-axes)
+
+schema_version: 1
+
+axes:
+  - id: declaration
+    ordinal: 1
+    name: 声明面
+    name_en: Declaration
+    question: 系统里**有哪些**一级公民,各自是什么
+    canon: system-axes
+    # 一级公民的三条判据(缺一不是公民):as-code 声明源 + 自己的 manager + 自己的 *-ops/
+    citizens: [team, project, goal, infra, workitem, context, architecture]
+    modules:
+      - path: architecture
+        role: model
+        note: "系统全景模型自己 —— 它也是一级公民(三条判据齐),只是它描述的对象是这六根轴本身。"
+      - path: domain
+        role: meta-spec
+        note: "① 的**出生控制** —— 什么算一个一级公民。manifest 的 8 项必填横跨全部六轴,故不归任何单一公民。"
+    note: >-
+      2026-08-08(ADR 0101)公民从 8 收窄到 6:capability 只占三条判据的第一条、
+      memory 与 execution 一条都不占(各只有一份 manifest,是为了给 carrier 一个落点才建的)。
+
+  - id: context
+    ordinal: 2
+    name: 上下文面
+    name_en: Context
+    question: 工作过程中**产生了什么**,以及这一类东西的基本操作
+    canon: context-layers
+    citizens: [context]
+    modules:
+      - path: context
+        role: owner
+        note: "总-分-分:总持协议与读门,分是 component(documents/workitem/memory/session)。"
+    note: >-
+      两个概念没有第三个:carrier 是「真实存在、有地址的东西」,exposure 说它怎么到 LLM 手里。
+      ⚠️ exposure 的**语义归属是 disclosure**(④),字段声明在这里只因为它跟着被描述的对象走。
+
+  - id: control
+    ordinal: 3
+    name: 控制面
+    name_en: Control
+    question: "**怎么操作** —— 所有控制动作(不只是 CRUD)"
+    canon: brain-mcp-architecture
+    citizens: []
+    modules:
+      - path: brain-mcp
+        role: owner
+        note: "13 个运行期域 + 11 用例 + kernel 边界 + app 组装。⚠️ 那 13 个域与 ① 的 6 个公民是**两份清单**,别混。"
+    note: >-
+      动作四类:CRUD · 状态机 · append · 正文写。domain-resource-protocol §2.2 原话
+      「操作统一为 Mutation Contract,不统一为 CRUD」。
+
+  - id: command
+    ordinal: 4
+    name: 命令面
+    name_en: Command
+    question: 人与手**怎么触达** —— 渐进披露体现在命令的设计上
+    canon: disclosure-plane
+    citizens: []
+    modules:
+      - path: team/core/commands
+        role: owner
+        note: "编译/收敛四条 + 四条域前门 + 两条横切。渐进披露不是一个模块,是命令怎么设计。"
+      - path: team/materialize/compile
+        role: materializer
+        note: "同一份 command spec 投到各手(cc / codex)。"
+    note: >-
+      常驻只给路标、下钻按需;常驻成本 = O(域数) 不是 O(能力数)。
+
+  - id: storage
+    ordinal: 5
+    name: 存储面
+    name_en: Storage
+    question: 真相**住在哪** —— sqlite · 本地文件 · markdown
+    canon: storage-plane
+    citizens: []
+    modules:
+      - path: brain-mcp/kernel/oc_store.py
+        role: sqlite
+        note: "有界结构:workitem · record · work_lease · session · export_state 五张表。"
+      - path: brain-mcp/domains/memory
+        role: markdown
+        note: "无界正文:tier1 单期 Context + tier3 长期记忆,住 <HERMES_HOME>/memory/。"
+    note: >-
+      形态由四问推导(谁写 · 增长有没有界 · 归谁 · 谁读),不由技术偏好选。
+      本地文件那一格是 git repo:人写的声明 · 六文种 · 派生物。
+
+  - id: governance
+    ordinal: 6
+    name: 治理面
+    name_en: Governance
+    question: "**谁来管** + **用什么管**"
+    canon: team-abstraction
+    citizens: []
+    modules:
+      - path: team/core/roster.yaml
+        role: meta-roles
+        note: "meta role 在这里声明;每个公民的 domain.yaml 用 manager 字段指过来。"
+      - path: architecture/architecture-ops
+        role: ops
+        note: "系统模型自己的治理工具箱(system-architect 用)。"
+    note: >-
+      治理工具箱是**各公民自己的 `*-ops/`**,不是只有 team 的:
+      goal-ops · team-ops · project-ops · infra-ops · workitem-ops · context/ops —— 6 公民 6 套,一一对应。
+
+# ── 语义卡的 domain 取值 → 轴(推 concept→axis 边用)────────────────────────────
+#
+# 卡自己只声明 `domain:`,**不声明 axis** —— 否则每次轴变动都要改 29 张卡。
+# 轴的归属是 architecture 的事实,声明在这里。
+card_domain_axis:
+  context: context
+  memory: context        # 中心 Memory 是②的落盘处;字节住哪归⑤,谁负责它归②
+  goal: declaration
+  project: declaration
+  team: governance       # team 的卡讲的是角色与装备治理
+  infra: declaration
+  task: control          # WorkItem/Card/Run 的执行语义
+  cockpit: command       # 座舱是人触达系统的一个面
+  system: null           # 跨轴的系统级概念(one-creator / brain-mcp / semantic-catalog),不挂单轴

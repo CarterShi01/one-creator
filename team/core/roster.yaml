@@ -325,6 +325,16 @@ roles:
   description: "Goal/Area 声明管理者:读 area:// 与 goal://,起草/更新 OC 注意力 Area/Goal/Focus 协议;【交付物】Goal/Area 声明变更草案或 goal_upsert/area_upsert 后的校验报告;【不做】改 budget/status 这类人工判断字段 / 把当前 Codex thread goal 当 OC Goal / 改 Project 执行态"
   bind:
   - {skill: goal-governance}
+- name: system-architect
+  labels: {hand: hermes, project: "*", division: meta}
+  model: brain-model
+  description: "系统模型管理者(meta):维护六根功能轴的定义、概念图与模块边界;回答『这属于哪根轴、canon 在哪、谁管、改它要动哪些地方』;【交付物】architecture/core/axes.yaml 变更 + 概念边界裁定 + canon 归属仲裁 + validate_model 结果;【不做】写实现 / 拥有任何一根轴的实例事实 / 改别的域的声明源"
+  bind:
+    - skill: system-architecture
+# ★ 与 roster 里的 `architect` 是两回事,别混:
+#   architect        = 写代码那条线的系统架构师(选型 · 接口契约 · 技术路线 · 架构评审)
+#   system-architect = **meta role**,管的是「系统模型本身」(六轴 · 概念图 · 边界)
+#   前者产出一次具体设计,后者产出「系统怎么组织」的真相。
 - name: context-manager
   labels: {hand: hermes, project: "*", division: meta}
   model: brain-model

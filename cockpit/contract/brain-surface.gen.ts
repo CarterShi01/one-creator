@@ -18,6 +18,9 @@ export const BRAIN_PANEL_SURFACE = [
   "agent_run_start",
   "agent_run_status",
   "approval_prepare",
+  "architecture_impact",
+  "architecture_locate",
+  "architecture_map",
   "area_upsert",
   "cron_get",
   "cron_run_output",
@@ -68,4 +71,4 @@ export const BRAIN_PANEL_SURFACE = [
   "workitem_list",
 ] as const;
 
-export const BRAIN_SURFACE_REVISION = "sha256:68a174dc27a68a795e7463afd8ec7716f82f5f9879df1dbcc75d7f49b7e61323";
+export const BRAIN_SURFACE_REVISION = "sha256:6c7c24520b07a2245308cc8ad4ee5c41655180eb76b3a28253f35a8ecc55e5b6";

@@ -3,7 +3,7 @@ doc: design
 title: "team 元模型 — 坐标系(节点·硬轴·标签·selector 绑定·Role 描述符·adapter)"
 status: current
 canon: team-abstraction
-adrs: ["0034", "0036", "0077", "0081"]
+adrs: ["0102", "0034", "0036", "0077", "0081"]
 last_reconciled: "2026-08-08"
 ---
 

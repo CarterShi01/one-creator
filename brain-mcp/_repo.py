@@ -112,6 +112,11 @@ def infra_api():
     return _public_api("oc_infra_api", "infra", "api.py")
 
 
+def architecture_api():
+    """系统全景模型的读门(只读;ADR:architecture 作为一级公民)。"""
+    return _public_api("oc_architecture_api", "architecture", "api.py")
+
+
 def capability_api():
     """Team 的能力目录读写门(ADR 0101:从 capability/ 并回 team/)。
 

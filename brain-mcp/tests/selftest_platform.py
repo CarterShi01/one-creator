@@ -77,11 +77,11 @@ check("MCP 总闸:INTENTS == 各领域意图集合并集",
 # 与前三组同性质、判据同样是"判过的例外":手侧无状态之后,这五件是产物回中心的唯一通道
 # (docs/design/memory-plane.md §6)。这条断言与 `selftest_persona.py` 的 ⓐ 是同一条,
 # 两处都改才不会一边绿一边红。
-check("MCP 总闸:hand surface well-defined;非意图部分恰好是作废/留痕 + HITL 回复/解阻 + `/brain` 问脑 + 中心 Memory + approval_prepare",
+check("MCP 总闸:hand surface well-defined;非意图部分恰好是作废/留痕 + HITL 回复/解阻 + `/brain` 问脑 + 中心 Memory + approval_prepare + architecture 三件",
       P.surface_for("hand") == P.HAND_SURFACE
       and (P.HAND_SURFACE - P.INTENTS) == (set(P.UNDO_INTENTS) | set(P.HAND_HITL_INTENTS)
                                            | set(P.BRAIN_ASK_INTENTS) | set(P.MEMORY_SPACE)
-                                           | set(P.APPROVAL)),
+                                           | set(P.APPROVAL) | set(P.ARCHITECTURE)),
       str(sorted(P.HAND_SURFACE - P.INTENTS)))
 check("MCP 总闸:orchestrator surface ⊇ hand(座舱含手面)",
       P.surface_for("orchestrator") == P.COCKPIT_SURFACE and P.HAND_SURFACE <= P.COCKPIT_SURFACE,
