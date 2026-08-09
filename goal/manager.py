@@ -1,0 +1,144 @@
+"""Goal 域的**操作接口**(ADR 0103)—— 同时是 `goal-manager` profile 的定义。
+
+取代 `goal/domain.yaml` 的 `resources[]`/`mutations[]`/`manager`/`commands`/`disclosure`,
+以及 brain-mcp 里的 `domains/goal/goal_resources.py` + `app/goal_resources_api.py` +
+`app/declare_api.py` 的 goal/area 部分。
+
+## 两个端口(过渡期 + 长期)
+
+    egress   —— `area_record` / `goal_record` 出境白名单。**长期端口**:
+                出境裁剪是 brain-mcp 的横切安全边界(ADR 0091 一族),不属任何单一公民。
+    legacy   —— G3–G5 过渡期,写方法转调 `usecases/appliers.py` 的旧实现。
+                **G6 搬完实现后与 `_LEGACY` 一并删除。**
+
+## 读面为什么不再读 `projects.v1.json`
+
+今天 `goal_resources._load_view()` 从 **project 域的派生视图**取 goal 的数据 ——
+公民读自己的真相才对。内容集合逐条相同,只差排序;这里复刻视图那两条排序规则
+(`areas` 按 `(-budget, slug)`、`goals` 按 `(area, slug)`,理由见
+`project/materialize/compile/views/gen-projects-view.py:37-44`),故读面输出逐字节不变。
+"""
+from domain import Manager, compile, read, register_validator, write
+from domain import HumanConfirmation
+from goal.model import Area, Focus, Goal
+
+# ── 写后校验(基类按名字查,不硬编码路径)──────────────────────────────────
+register_validator("goal", ["goal/goal-ops/validate_goals.py"])
+register_validator("project", ["project/materialize/model/validate_projects.py"])
+
+# ── 端口 ─────────────────────────────────────────────────────────────────────
+_PORTS = {"area_record": None, "goal_record": None, "refresh_view": None}
+_LEGACY = {"goal_upsert": None, "area_upsert": None}
+
+
+def configure_ports(**kw):
+    """brain-mcp 在注册期注入出境裁剪器与派生视图刷新器。"""
+    _PORTS.update({k: v for k, v in kw.items() if k in _PORTS})
+
+
+def configure_legacy(**kw):
+    """⚠️ **过渡期专用(G3–G5)**。G6 搬完实现后删除本函数与 `_LEGACY`。"""
+    _LEGACY.update({k: v for k, v in kw.items() if k in _LEGACY})
+
+
+def _shape(kind, row):
+    port = _PORTS.get(kind)
+    if port is None:
+        raise RuntimeError(
+            "%s 端口未注入 —— 出境裁剪属 brain-mcp 的横切边界,"
+            "声明层不自带第二份实现(ADR 0103)" % kind)
+    return port(row)
+
+
+def _sorted_areas():
+    """与 `gen-projects-view.py:41` 同一条:budget 降序,重要的在前。"""
+    return sorted(Area.rows(), key=lambda a: (-int(a.get("budget") or 0), a.get("slug") or ""))
+
+
+def _sorted_goals():
+    """与 `gen-projects-view.py:44` 同一条:同一领域的目标聚在一起。"""
+    return sorted(Goal.rows(), key=lambda g: (g.get("area") or "", g.get("slug") or ""))
+
+
+class GoalManager(Manager, owns=[Area, Goal], profile="goal-manager", domain="goal"):
+    """OC 的注意力声明域:领域(永不结束·持配额)与目标(有终点·持判据)。
+
+    【交付物】Goal/Area 声明变更草案,或 `goal_upsert`/`area_upsert` 后的校验报告
+    【不做】改 budget/status 这类人工判断字段 / 把当前 Codex thread goal 当 OC Goal /
+            改 Project 执行态
+    """
+
+    # ── @read ────────────────────────────────────────────────────────────
+    @read(address="area://index")
+    def areas(self):
+        """领域名册:配额与维持标准。"""
+        records = [_shape("area_record", a) for a in _sorted_areas()]
+        return {"count": len(records),
+                "active_budget_sum": sum(r.get("budget") or 0 for r in records
+                                         if r.get("status") == "active"),
+                "areas": records}
+
+    @read(address="area://{area}")
+    def area(self, area: str):
+        """单个领域声明。"""
+        for row in _sorted_areas():
+            if row.get("slug") == area:
+                return _shape("area_record", row)
+        raise KeyError("area://%s" % area)
+
+    @read(address="goal://index")
+    def goals(self):
+        """目标名册:期限与成功判据。"""
+        records = [_shape("goal_record", g) for g in _sorted_goals()]
+        return {"count": len(records), "goals": records}
+
+    @read(address="goal://{goal}")
+    def goal(self, goal: str):
+        """单个目标声明。"""
+        for row in _sorted_goals():
+            if row.get("slug") == goal:
+                return _shape("goal_record", row)
+        raise KeyError("goal://%s" % goal)
+
+    @read(address="goal://focus", visibility="founder")
+    def focus(self):
+        """当前主线与不做清单(founder-only)。"""
+        return Focus.current()
+
+    # ── @write ───────────────────────────────────────────────────────────
+    @write(approval=HumanConfirmation, revalidate=("goal", "project"),
+           writes=("goal/core/goals.yaml",))
+    def goal_upsert(self, slug: str, why: str, area: Area | None = None,
+                    title: str | None = None, horizon: str | None = None,
+                    success: list[str] | None = None):
+        """建/改**目标**声明(goal/core/goals.yaml —— 有终点的那一层)。
+        **status 不可由此设**(完成/放弃是创始人的判断);budget 已搬至领域。
+        area = 归属领域(单值,新建必填,ADR 0076)。"""
+        legacy = _LEGACY.get("goal_upsert")
+        if legacy is None:
+            raise RuntimeError("goal_upsert 未接线(G3 过渡期须注入 legacy 端口)")
+        return legacy(slug, why, area, title, horizon, success)
+
+    @write(approval=HumanConfirmation, revalidate=("goal", "project"),
+           writes=("goal/core/areas.yaml",))
+    def area_upsert(self, slug: str, why: str, title: str | None = None,
+                    standard: str | None = None, objects: list[str] | None = None):
+        """建/改**领域**声明(goal/core/areas.yaml —— 永不结束、持配额的那一层)。
+        **budget 与 status 不可由此设** —— 它们是 project-learner 被考核的分母,
+        指标不能被被测者修改(Goodhart,ADR 0073 裁决 D / 0076)。
+        新建一律 budget=0 / status=paused,激活须创始人在私域手改。"""
+        legacy = _LEGACY.get("area_upsert")
+        if legacy is None:
+            raise RuntimeError("area_upsert 未接线(G3 过渡期须注入 legacy 端口)")
+        return legacy(slug, why, title, standard, objects)
+
+    # ── @compile ─────────────────────────────────────────────────────────
+    @compile(gate=lambda mgr: bool(Goal.rows()))
+    def review(self):
+        """审查 Project→Area→Goal 链所需素材:断链 / 过期 / 无承载 / 预算错位。
+
+        **只给素材,不给结论** —— join 是确定性的,在服务端做完;判断是模型的活。
+        """
+        raise NotImplementedError(
+            "review 的方法体不在打样范围(ADR 0103 §不在本次范围)。"
+            "本步只落 kind 与反射,让它进 L1 阶段档。")

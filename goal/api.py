@@ -1,42 +1,36 @@
-"""Public read boundary for Goal and Area declarations."""
+"""Public read boundary for Goal and Area declarations.
 
-import os
+★ **ADR 0103:真身已迁至 `goal/model.py`。** 本模块保留为**兼容转发**,
+让既有消费者(`brain-mcp/_repo.goal_api()` · project 侧的外键校验)零改动。
+打样收尾(G8)时删除,消费者改 import `goal.model`。
 
-import yaml
-
-
-HERE = os.path.dirname(os.path.abspath(__file__))
-CORE = os.path.join(HERE, "core")
-
-
-def _items(filename, key):
-    path = os.path.join(CORE, filename)
-    with open(path, encoding="utf-8") as stream:
-        document = yaml.safe_load(stream) or {}
-    return [dict(item) for item in document.get(key, []) or []]
+不要往这里加新函数 —— 新读面写在 `goal/manager.py` 的 `@read` 上。
+"""
+from goal.model import Area, Goal
 
 
 def goals():
-    return _items("goals.yaml", "goals")
+    return [g.to_dict(with_key=True) for g in Goal.all()]
 
 
 def areas():
-    return _items("areas.yaml", "areas")
+    return [a.to_dict(with_key=True) for a in Area.all()]
 
 
 def goal_refs():
-    return {"goal://%s" % goal["slug"] for goal in goals() if goal.get("slug")}
+    return {"goal://%s" % slug for slug in Goal.keys()}
 
 
 def area_refs():
-    return {"area://%s" % area["slug"] for area in areas() if area.get("slug")}
+    return {"area://%s" % slug for slug in Area.keys()}
 
 
 def get_goal(goal_ref):
+    """⚠️ 必须继续抛 `KeyError` —— 既有调用方按 KeyError 接,不是 CitizenNotFound。
+
+    (`CitizenNotFound` 本身继承 `KeyError`,所以直接透出也成立;这里显式写出来
+    是为了让"不许改成别的异常类型"这条约束在代码里可见。)
+    """
     if not isinstance(goal_ref, str) or not goal_ref.startswith("goal://"):
         raise KeyError(goal_ref)
-    slug = goal_ref[len("goal://"):]
-    for goal in goals():
-        if goal.get("slug") == slug:
-            return goal
-    raise KeyError(goal_ref)
+    return Goal.get(goal_ref[len("goal://"):]).to_dict(with_key=True)
