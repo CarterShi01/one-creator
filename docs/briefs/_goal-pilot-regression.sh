@@ -1,0 +1,25 @@
+#!/usr/bin/env bash
+# goal 对象化打样 —— 全量回归。任一红即停。
+# 用法:bash docs/briefs/_goal-pilot-regression.sh
+set -uo pipefail
+cd "$(dirname "$0")/../.."
+fail=0
+run() { printf '── %-34s' "$1"; shift; if "$@" >/tmp/gp.out 2>&1; then echo "✓"; else echo "✗ rc=$?"; tail -15 /tmp/gp.out; fail=1; fi; }
+
+run "validate_goals"            python3 goal/goal-ops/validate_goals.py
+run "validate_domains"          python3 domain/ops/validate_domains.py
+run "gen-catalog --check"       python3 domain/ops/gen-domain-capabilities.py --check
+run "validate_projects"         python3 project/materialize/model/validate_projects.py
+run "declare_api selftest"      python3 brain-mcp/app/declare_api.py
+run "selftest_persona"          python3 brain-mcp/tests/selftest_persona.py
+run "selftest_layering"         python3 brain-mcp/tests/selftest_layering.py
+run "selftest_domain_manifests" python3 brain-mcp/tests/selftest_domain_manifests.py
+run "selftest_context_resources" python3 brain-mcp/tests/selftest_context_resources.py
+run "selftest_disclosure_resources" python3 brain-mcp/tests/selftest_disclosure_resources.py
+run "validate-adr"              python3 docs/adr/scripts/validate-adr.py
+[ -f brain-mcp/tests/selftest_goal_reflect.py ] && \
+  run "selftest_goal_reflect"   python3 brain-mcp/tests/selftest_goal_reflect.py
+[ -f domain/ops/selftest_domain_kernel.py ] && \
+  run "selftest_domain_kernel"  python3 domain/ops/selftest_domain_kernel.py
+
+if [ $fail -eq 0 ]; then echo "全绿"; else echo "有红"; exit 1; fi
