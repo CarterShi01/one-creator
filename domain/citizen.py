@@ -1,0 +1,336 @@
+"""`Citizen` —— 一级公民的**实例类型**(ADR 0103)。
+
+它取代 `domain/core/domain-manifest.schema.json` 回答的那个问题:**什么算一个一级公民**。
+子类声明**字段**,不声明行为;行为归 `Manager`。
+
+    class Goal(Citizen, store=YamlList("goal/core/goals.yaml", "goals"), key="slug"):
+        area:  Area                     # 活引用 → 反射成 schema enum
+        title: str = maxlen(30)
+        status: str = founder_only("active")
+
+## 五条硬性质
+
+1. **`get()` 缺失就抛 `CitizenNotFound`,不返回 None。**
+   同 `architecture/api.py::ArchitectureModelError` 的 fail-loud 纪律。
+2. **`keys()` 是闭集的唯一来源。** schema enum / 外键校验 / 命令候选列表都从它来。
+3. **字段声明顺序 == 落盘顺序。** `upsert()` 按 `__fields__` 声明序组装 ——
+   这是与 `appliers.py::_apply_goal` 那段 `ordered = {...}` **逐字节对齐**的前提。
+4. **读不跑不变量。** `all()` / `get()` 只加载与解引用;`check()` 只在写后与 ops 里跑。
+   否则手改坏一个字段会让整个读面全炸,那比问题本身更坏。
+5. **引用解析失败不抛,置 `BrokenRef`。** 一条坏引用不该让 `all()` 整体不可用;
+   `check()` 负责报出来。与①不冲突:`get("不存在")` 是"你要的不在"(抛),
+   `all()` 里某条指不到是"数据有一处坏"(标记)。
+
+## 依赖面
+
+stdlib + `domain/{field,store}.py`。**不许 import pydantic,不许 import brain-mcp。**
+"""
+import copy
+
+from .field import MISSING, Field
+from .store import StoreError, YamlDoc, YamlList          # noqa: F401 (转出给公民用)
+
+
+class CitizenError(RuntimeError):
+    """公民层的通用失败。"""
+
+
+class CitizenNotFound(KeyError):
+    """按 key 取不到。**刻意继承 KeyError** —— 既有调用方按 KeyError 接(goal/api.py)。"""
+
+
+class InvariantError(CitizenError):
+    """不变量不成立。写路径据此回滚。"""
+
+
+class BrokenRef:
+    """一条指不到的引用。读面照常返回,`check()` 把它报出来。"""
+
+    __slots__ = ("raw", "target")
+
+    def __init__(self, raw, target):
+        self.raw, self.target = raw, target
+
+    def __bool__(self):
+        return False
+
+    def __eq__(self, other):
+        return isinstance(other, BrokenRef) and self.raw == other.raw
+
+    def __repr__(self):
+        return "<BrokenRef %s→%s>" % (self.raw, getattr(self.target, "__name__", "?"))
+
+
+_REGISTRY = {}
+
+
+def registry():
+    """全部已声明的公民类型。`domain/ops/` 的结构闸用它。"""
+    return dict(_REGISTRY)
+
+
+def _collect_fields(cls):
+    """按 `__annotations__` 的**声明顺序**收集字段。顺序即落盘顺序,不许排序。"""
+    fields = {}
+    for base in reversed(cls.__mro__[1:]):
+        fields.update(getattr(base, "__fields__", {}) or {})
+    for name, annotation in (cls.__dict__.get("__annotations__") or {}).items():
+        if name.startswith("_"):
+            continue
+        raw = cls.__dict__.get(name, MISSING)
+        spec = raw if isinstance(raw, Field) else Field(raw)
+        spec.name = name
+        spec.annotation = annotation
+        if isinstance(annotation, type) and issubclass(annotation, Citizen):
+            spec.ref_to = annotation
+        fields[name] = spec
+        if isinstance(raw, Field):
+            delattr(cls, name)          # 别让 Field 对象留在类上冒充默认值
+    return fields
+
+
+def _collect_invariants(cls):
+    out = []
+    for name in dir(cls):
+        if name.startswith("__"):
+            continue
+        member = getattr(cls, name, None)
+        scope = getattr(member, "__invariant__", None)
+        if scope:
+            out.append((name, member, scope))
+    return out
+
+
+class Citizen:
+    __store__ = None
+    __key__ = "slug"
+    __fields__ = {}
+    __invariants__ = ()
+
+    def __init_subclass__(cls, *, store=None, key="slug", **kw):
+        super().__init_subclass__(**kw)
+        cls.__store__ = store
+        cls.__key__ = key
+        cls.__fields__ = _collect_fields(cls)
+        cls.__invariants__ = _collect_invariants(cls)
+        _REGISTRY[cls.__name__] = cls
+
+    # ── 构造 ─────────────────────────────────────────────────────────────
+    def __init__(self, **values):
+        setattr(self, self.__class__.__key__, values.get(self.__class__.__key__))
+        self._extra = {}
+        for name, spec in self.__class__.__fields__.items():
+            if name in values:
+                setattr(self, name, values[name])
+            else:
+                default = spec.get_default()
+                setattr(self, name, None if default is MISSING else default)
+        for k, v in values.items():
+            if k not in self.__class__.__fields__ and k != self.__class__.__key__:
+                self._extra[k] = v
+
+    @classmethod
+    def _from_row(cls, row):
+        data = dict(row)
+        resolved = {}
+        for name, spec in cls.__fields__.items():
+            if name not in data:
+                continue
+            value = data.pop(name)
+            if spec.ref_to is not None and isinstance(value, str):
+                try:
+                    value = spec.ref_to.get(value)
+                except CitizenNotFound:
+                    value = BrokenRef(value, spec.ref_to)     # ★ 性质 5
+            resolved[name] = value
+        resolved[cls.__key__] = row.get(cls.__key__)
+        resolved.update(data)
+        obj = cls(**resolved)
+        obj._row = dict(row)
+        return obj
+
+    # ── 类级读面(性质 1/2/4)────────────────────────────────────────────
+    @classmethod
+    def rows(cls):
+        """原始行,不解引用。写路径与 schema enum 用它 —— 避免解引用递归。"""
+        if cls.__store__ is None:
+            raise CitizenError("%s 没有 store,读不了" % cls.__name__)
+        return cls.__store__.read()
+
+    @classmethod
+    def all(cls):
+        return [cls._from_row(r) for r in cls.rows()]
+
+    @classmethod
+    def get(cls, key):
+        for row in cls.rows():
+            if row.get(cls.__key__) == key:
+                return cls._from_row(row)
+        raise CitizenNotFound("%s://%s" % (cls.scheme(), key))
+
+    @classmethod
+    def keys(cls, **where):
+        """闭集。`where` 是原始行上的等值过滤(如 `status="active"`)。
+
+        ★ **schema enum 的唯一来源。** 走 `rows()` 而不是 `all()`:
+        取闭集不需要解引用,而解引用会反过来调 `keys()`。
+        """
+        out = []
+        for row in cls.rows():
+            if all(row.get(k) == v for k, v in where.items()):
+                key = row.get(cls.__key__)
+                if key:
+                    out.append(key)
+        return out
+
+    @classmethod
+    def scheme(cls):
+        """ref scheme = 类名小写。`Area` → `area://`,`Goal` → `goal://`。"""
+        return cls.__name__.lower()
+
+    @property
+    def key(self):
+        return getattr(self, self.__class__.__key__, None)
+
+    def ref(self):
+        return "%s://%s" % (self.__class__.scheme(), self.key)
+
+    # ── 落盘形状(性质 3)────────────────────────────────────────────────
+    def to_dict(self, with_key=False):
+        """按**声明顺序**输出。`with_key` 时把主键放最前(对齐 YAML 列表项形状)。"""
+        out = {}
+        if with_key:
+            out[self.__class__.__key__] = self.key
+        for name in self.__class__.__fields__:
+            value = getattr(self, name, None)
+            if value is None:
+                continue
+            if isinstance(value, Citizen):
+                value = value.key
+            elif isinstance(value, BrokenRef):
+                value = value.raw
+            out[name] = copy.deepcopy(value) if isinstance(value, (list, dict)) else value
+        out.update(getattr(self, "_extra", {}) or {})
+        return out
+
+    # ── 不变量(性质 4)──────────────────────────────────────────────────
+    def check(self):
+        """跑本实例的 `@invariant` + 坏引用检查。返回错误串列表(空 = 过)。"""
+        errors = []
+        for name, spec in self.__class__.__fields__.items():
+            value = getattr(self, name, None)
+            if isinstance(value, BrokenRef):
+                errors.append("%s.%s 指不到:%s" % (self.ref(), name, value.raw))
+            elif spec.nonempty and not value:
+                errors.append("%s.%s 不许为空" % (self.ref(), name))
+        for name, member, scope in self.__class__.__invariants__:
+            if scope != "instance":
+                continue
+            try:
+                getattr(self, name)()
+            except AssertionError as error:
+                errors.append("%s: %s" % (self.ref(), error or name))
+        return errors
+
+    @classmethod
+    def check_all(cls):
+        items = cls.all()
+        errors = [e for item in items for e in item.check()]
+        for name, member, scope in cls.__invariants__:
+            if scope != "all":
+                continue
+            try:
+                member(items)
+            except AssertionError as error:
+                errors.append("%s: %s" % (cls.__name__, error or name))
+        return errors
+
+    # ── 写(性质 3 的另一半)──────────────────────────────────────────────
+    @classmethod
+    def upsert(cls, key, changes, *, revalidate=(), after_write=None):
+        """幂等 upsert 到声明源。**通用五步在这里,不在每个方法体里重抄。**
+
+        合并规则(逐条对齐 `appliers.py::_apply_goal` / `_apply_area`):
+          · `founder_only` 字段 → **既有值原样保留**,新建落默认(工具永远改不了)
+          · 其余字段 → 给了就用(经 `Field.coerce`),没给保留旧值,都没有才落默认
+          · 旧行里的**未知键原样保留**,追加在声明序之后
+
+        写后跑 `revalidate` 里的校验脚本;**任一红 → 整文件回滚**,不留半成品。
+        """
+        store = cls.__store__
+        if not isinstance(store, YamlList):
+            raise CitizenError("%s 的 store 不支持 upsert" % cls.__name__)
+
+        with store.lock():
+            original = store.snapshot()
+            old = next((r for r in store.read() if r.get(cls.__key__) == key), None) or {}
+
+            entry = {k: v for k, v in old.items() if k != cls.__key__}
+            for name, spec in cls.__fields__.items():
+                if spec.founder_only:
+                    default = spec.get_default()
+                    entry[name] = old.get(name, None if default is MISSING else default)
+                    continue
+                given = changes.get(name)
+                if given is not None:
+                    entry[name] = spec.coerce(given)
+                elif name in entry:
+                    pass
+                else:
+                    default = spec.get_default()
+                    if default is not MISSING:
+                        entry[name] = default
+
+            ordered = {n: entry[n] for n in cls.__fields__ if n in entry}
+            ordered.update({k: v for k, v in entry.items() if k not in ordered})
+
+            probe = cls._from_row(dict(ordered, **{cls.__key__: key}))
+            errors = probe.check()
+            if errors:
+                raise InvariantError("; ".join(errors))
+
+            created = store.write_entry(key, ordered)
+            try:
+                _run_validators(revalidate)
+            except Exception:
+                store.restore(original)                       # ★ 整文件回滚
+                raise
+            if after_write:
+                after_write()
+
+        return {"ok": True, "file": store.path, cls.__key__: key,
+                "created": created, "entry": ordered}
+
+
+# ── 写后校验 ────────────────────────────────────────────────────────────────
+
+_VALIDATORS = {}
+
+
+def register_validator(name, argv):
+    """登记一条写后校验命令。公民在自己的 `manager.py` 里登记,基类不硬编码路径。"""
+    _VALIDATORS[name] = list(argv)
+
+
+def _run_validators(names):
+    import os
+    import subprocess
+    import sys
+    from .store import REPO
+    for name in names:
+        argv = _VALIDATORS.get(name)
+        if not argv:
+            continue
+        script = argv[0] if os.path.isabs(argv[0]) else os.path.join(REPO, argv[0])
+        if not os.path.isfile(script):
+            continue
+        try:
+            result = subprocess.run([sys.executable, script, *argv[1:]],
+                                    capture_output=True, text=True, timeout=120)
+        except (OSError, subprocess.TimeoutExpired) as error:
+            raise CitizenError("%s 没跑起来,已回滚:%s"
+                               % (os.path.basename(script), type(error).__name__))
+        if result.returncode != 0:
+            tail = "\n".join((result.stdout + result.stderr).strip().splitlines()[-4:])[:400]
+            raise CitizenError("改动过不了 %s,已回滚 —— %s"
+                               % (os.path.basename(script), tail))

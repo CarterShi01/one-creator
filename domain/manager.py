@@ -1,0 +1,109 @@
+"""`Manager` —— 一级公民的**操作面**(ADR 0103)。
+
+一个类两个身份:
+
+  ① 这个域对外的方法面 —— `brain-mcp/app/reflect.py` 把它反射成 MCP 的 tool / resource
+  ② 这个域的 **profile 定义** —— `roster.yaml` 与 `profile_ask` 的白名单是它的投影
+
+②是 manager 同步问题的解:今天 `manager.profile` 写在 manifest、role 写在 roster、
+白名单写在 `profile_ask.py`,三处手工对齐;收成一个类之后**没有第二份可漂**。
+
+## 三种方法 kind(闭集,不要加第四种)
+
+    @read(address=...)   有稳定地址 → MCP resource;没地址(要查询)→ tool
+    @write(...)          改 truth。自动挂 approval 参数 + 审计 + 写后校验 + 回滚
+    @compile(gate=...)   把判断素材 join 好交给【手的】LLM。服务端不下判断
+
+`@read` 的分流判据来自 `disclosure-plane.md` 主张一:**有没有地址**。
+由 `address=` 有没有给自动判,不用人裁。
+
+## ⚠️ 方法体不许是 `...`
+
+论文那条「`...` 由 LLM 补全」需要拥有 agent loop —— OC 不拥有手的 loop,
+而声明层的写必须确定性。`domain/ops/` 里这是断言,不是注释。
+"""
+import inspect
+
+_KINDS = ("read", "write", "compile")
+
+
+class HumanConfirmation:
+    """`approval=HumanConfirmation` —— 写前必须有人看过草案并点头。
+
+    对应 manifest 的 `approval: explicit-human-confirmation`,落
+    `records://approval:<surface>:<name>:<confirmation_id>` 回执。
+    """
+
+    name = "explicit-human-confirmation"
+
+
+def _mark(kind, **attrs):
+    def decorate(fn):
+        fn.__kind__ = kind
+        for key, value in attrs.items():
+            setattr(fn, "__%s__" % key, value)
+        return fn
+    return decorate
+
+
+def read(*, address=None, visibility="scoped"):
+    """读面。给了 `address` 就是 resource(零常驻),没给就是查询型 tool。"""
+    return _mark("read", address=address, visibility=visibility)
+
+
+def write(*, approval=None, revalidate=(), writes=()):
+    """写面。`revalidate` 是写后要跑的校验名(在 `citizen.register_validator` 登记)。"""
+    return _mark("write", approval=approval,
+                 revalidate=tuple(revalidate), writes=tuple(writes))
+
+
+def compile(*, gate=None):                                   # noqa: A001
+    """编译面 —— 返回**判断素材**,不返回结论。
+
+    门上的动词名故意与 builtin 同名(同 `architecture/api.py::map`、`team/…/api.py::compile`)。
+    `gate(manager) -> bool`:不满足就不列进 L1 阶段档(状态门控,不是权限)。
+    """
+    return _mark("compile", gate=gate)
+
+
+class Manager:
+    __owns__ = ()
+    __profile__ = None
+    __domain__ = None
+
+    def __init_subclass__(cls, *, owns=(), profile=None, domain=None, **kw):
+        super().__init_subclass__(**kw)
+        cls.__owns__ = tuple(owns)
+        cls.__profile__ = profile
+        cls.__domain__ = domain or cls.__name__.replace("Manager", "").lower()
+        _REGISTRY[cls.__name__] = cls
+
+    # ── 反射入口 ─────────────────────────────────────────────────────────
+    @classmethod
+    def methods(cls, kind=None):
+        """公共方法面,按**定义顺序**返回 `[(name, fn)]`。"""
+        out = []
+        for name, member in inspect.getmembers(cls, inspect.isfunction):
+            member_kind = getattr(member, "__kind__", None)
+            if member_kind in _KINDS and (kind is None or member_kind == kind):
+                out.append((name, member))
+        out.sort(key=lambda pair: getattr(pair[1], "__code__").co_firstlineno)
+        return out
+
+    @classmethod
+    def summary(cls):
+        """L0 常驻那一行 = 类 docstring 首行。"""
+        return (cls.__doc__ or "").strip().splitlines()[0] if cls.__doc__ else ""
+
+    @classmethod
+    def description(cls):
+        """roster 里那条 description = 完整 docstring。"""
+        return inspect.cleandoc(cls.__doc__ or "")
+
+
+_REGISTRY = {}
+
+
+def registry():
+    """全部已声明的 manager。`domain/ops/` 的结构闸与 roster 投影用它。"""
+    return dict(_REGISTRY)
