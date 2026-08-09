@@ -4,14 +4,21 @@ title: "声明层模块骨架 — core 声明源 · api 唯一读门 · material
 status: current
 summary: "六个一级公民(team/project/goal/workitem/context/infra)共用一套四段骨架:core/ 人手写的声明源、api 唯一公共读门、materialize/ 确定性编译器、<x>-ops/ 治理工具箱;读门唯一让声明格式可迁移,编译器与工具箱分开让编译保持确定性,派生视图入库让 CI 能用 diff 当 in-sync 闸;含各目录当前的对齐情况与两处有意偏离"
 canon: declaration-modules
-adrs: ["0102", "0101", "0034", "0039", "0040", "0055", "0058", "0073", "0076", "0080", "0099", "0100"]
-last_reconciled: "2026-08-08"
+adrs: ["0103", "0102", "0101", "0034", "0039", "0040", "0055", "0058", "0073", "0076", "0080", "0099", "0100"]
+last_reconciled: "2026-08-09"
 ---
 
 # 声明层模块骨架
 
 > **本章讲一个跨目录复用的模块形态:声明层目录长什么样、四段各自的职责与边界。**
 > 每个目录**声明的内容是什么**归各自的章节 —— 见 §7。
+
+> ⚠️ **ADR 0103 起,`goal/` 正在打样一套五段骨架**:`core/` 只剩人手写的声明数据、
+> 新增 `model.py`(数据接口,取代 `core/*.schema.json` 与 `api.py` 读门)与
+> `manager.py`(操作接口,取代 `domain.yaml` 与 brain-mcp 里的 tool/resource 定义),
+> MCP 面与 manifest 全部由反射派生。**本章描述的四段骨架对其余六个公民仍然成立**;
+> 目标形态见 [`citizen-object-model.md`](citizen-object-model.md)。
+> 打样跑通并铺到第二个公民时,两章合并或明确分工。
 
 ## 1. 哪些目录属于这一族
 
