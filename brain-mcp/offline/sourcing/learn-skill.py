@@ -7,7 +7,7 @@
 
 写两处:
   ① team/core/skills/<name>.md  —— 成型 SKILL.md(本地源)
-  ② capability/core/catalog.yaml —— 加一条 kind:skill(带 labels 绑定:给哪些角色/项目用)
+  ② team/core/catalog.yaml —— 加一条 kind:skill(带 labels 绑定:给哪些角色/项目用)
 然后你跑 install-team,它就被发到相关角色 profile。
 
 用法:
@@ -35,7 +35,8 @@ def _repo_root(start):
 REPO = _repo_root(os.path.dirname(os.path.abspath(__file__)))
 if REPO not in sys.path:
     sys.path.insert(0, REPO)
-from capability import api as capability_api  # noqa: E402
+sys.path.insert(0, os.path.join(REPO, "team", "materialize", "model"))
+import catalog_api as capability_api  # noqa: E402
 
 
 def _emit_promoted(name, source):
@@ -97,7 +98,7 @@ def write_skill(name, content, desc, labels, source, team_dir, force, dry_run):
         return {"error": f"capability catalog 已有同名资源 {name}(换个 name 或 --force)。"}
 
     if dry_run:
-        return {"dry_run": True, "writes": [f"team/core/skills/{name}.md", "capability/core/catalog.yaml(+1)"],
+        return {"dry_run": True, "writes": [f"team/core/skills/{name}.md", "team/core/catalog.yaml(+1)"],
                 "labels": labels, "skill_md_head": skill_md[:300], "resources_entry": res_entry}
 
     os.makedirs(os.path.join(team_dir, "core", "skills"), exist_ok=True)

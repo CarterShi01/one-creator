@@ -6,7 +6,7 @@
 set -uo pipefail
 cd "$(dirname "$0")/../.."          # repo 根
 export OC_TEAM_DIR="$PWD/team"
-CATALOG="${PWD}/capability/core/catalog.yaml"
+CATALOG="${PWD}/team/core/catalog.yaml"
 [ -f "$CATALOG" ] || CATALOG="${PWD}/team/core/resources.yaml"
 P=0; F=0
 ok(){ echo "  ✅ $1"; P=$((P+1)); }

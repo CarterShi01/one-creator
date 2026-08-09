@@ -5,7 +5,7 @@ status: current
 summary: "座舱的 bot 终态:两条规则(分流=这次操作需不需要判断;写权限=bot 永不执行业务声明写)推导出全部结构。Panel 本地 Function Calling 编排器整体退役(净删 3920 行),座舱侧零 LLM 代码;唯一入口是行动面那个经 brain-mcp 中继到后台 Hermes 的 chat,固定对齐 `oc-cockpit` profile;L0 能力表退化为纯声明(供 L1 出口契约与语义卡),L1 行动自带 prompt;`BOT_SURFACE` 重定义为 `PANEL_SURFACE`(= 被攻陷的 panel 进程的爆炸半径),顺带修好中继与会话工具从未注册的结构性 bug。"
 canon: cockpit-bot
 adrs: ["0011", "0037", "0072", "0075", "0079", "0082", "0083", "0088"]
-last_reconciled: "2026-08-03"
+last_reconciled: "2026-08-08"
 ---
 
 # 座舱 Bot(Cockpit Bot)

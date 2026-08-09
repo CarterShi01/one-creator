@@ -55,7 +55,7 @@ argument-hint: "(无需参数;可选:一句话提示这次想沉淀什么)"
 	   - skill → `learn-skill.py`。
 	   - 旧 Line-B candidate → `promote-learned.py`。
 	   - role/resource/binding → `team_upsert` + `validate_roster.py`。
-	   绝不直接 Edit/Write `capability/core/catalog.yaml`、`roster.yaml`、`team/core/skills/`。
+	   绝不直接 Edit/Write `team/core/catalog.yaml`、`roster.yaml`、`team/core/skills/`。
 8. 回答我:写入/创建/晋级了哪条,影响谁,下一步在哪里审批或验证。
 
 ## 边界(别乱塞)

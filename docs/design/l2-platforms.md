@@ -3,7 +3,7 @@ doc: design
 title: "L2 通用平台 — 特性与约束(可投影/可移植性模型)"
 status: current
 adrs: ["0024", "0009", "0016"]
-last_reconciled: "2026-07-04"
+last_reconciled: "2026-08-08"
 ---
 
 # L2 通用平台 · 特性与约束
@@ -42,7 +42,7 @@ last_reconciled: "2026-07-04"
 ## 3. 能力 = 填进网格的 1.5 公民(不是第三根轴)
 
 `skill / mcp / rules` 是**放进 `profile × project` 网格格子里的装备/内容**,不是组织轴(它被 profile 携带,不与之正交)。
-**现状落点**:scope 由 `team/core/resources.yaml` 的 labels(`project` / `division`)+ `team/core/roster.yaml` 的 bind 承载 —— 即 1.5 公民的作用域,正是用 `(project × profile/role)` 两轴坐标表达的。详见 [`team-roster.md`](team-roster.md) 1.5 公民 + [`capability-projection-plan`](../research/capability-projection-plan.md)。
+**现状落点**:scope 由 `team/core/catalog.yaml` 的 labels(`project` / `division`)+ `team/core/roster.yaml` 的 bind 承载 —— 即 1.5 公民的作用域,正是用 `(project × profile/role)` 两轴坐标表达的。详见 [`team-roster.md`](team-roster.md) 1.5 公民 + [`capability-projection-plan`](../research/capability-projection-plan.md)。
 
 ## 4. 五特征 / 五约束
 

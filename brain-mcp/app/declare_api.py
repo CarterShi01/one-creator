@@ -72,7 +72,7 @@ def team_upsert(scope, name, body, intent_id=None,
     """建/改一条 team/capability 声明。
 
     `scope=role` 写 `team/core/roster.yaml`;`scope=resource` 是兼容 façade,
-    写 `capability/core/catalog.yaml`。在 Capability 拥有独立 domain contract 之前,
+    写 `team/core/catalog.yaml`。在 Capability 拥有独立 domain contract 之前,
     不新增裸 `capability_upsert` 工具,避免出现"有 mutation、无 domain"的第二套事实源。
 
     `body` = 该条目的 YAML 映射体(**不含 name**,name 从参数来)。

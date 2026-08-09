@@ -3,7 +3,7 @@ doc: design
 title: "团队定期治理体检 → 优化建议(team-builder 产 + webui 浮现)"
 status: current
 adrs: ["0019", "0025"]
-last_reconciled: "2026-07-04"
+last_reconciled: "2026-08-08"
 ---
 
 # 团队定期治理体检环(team-suggestions)
@@ -100,7 +100,7 @@ prescribe 节点【综合】纪律:同一根因合一条(别把一个磁铁拆 5
 | `team/materialize/compile/views/gen-portal-view.py` | +`_suggestions()`(读台账)+ portal `suggestions[]`;`_candidates`/`_suggestions` 改经 oc_paths(见 §8)| 前端数据(只读)|
 | `vendor/hermes-webui/static/team.js` | Health 建议卡 + 红点 + `_teamSuggestCopy` | 前端浮现 |
 | `team/materialize/state/oc_paths.py` | 新:OC 母项目台账规范路径单一真相源(见 §8)| glue |
-| `brain-mcp/bridge/sourcing/oc-reflux-reflect.py` · `promote-learned.py` · `e2e/cases/learn-lines.sh` | 候选台账一并经 oc_paths 收敛(见 §8)| glue |
+| `brain-mcp/offline/sourcing/oc-reflux-reflect.py` · `promote-learned.py` · `e2e/cases/learn-lines.sh` | 候选台账一并经 oc_paths 收敛(见 §8)| glue |
 | `docs/design/team-suggestions.md` | 本文 | — |
 
 **没碰**:brain-mcp(0)· 团队核心真相源 roster/resources/roles/bridge(0)· **通用 `team-ops-lifecycle.md` skill(0,治理 prompt 内嵌 workflow 节点,不污染通用 playbook)**· **没有 `recommend.py`**(机械生成器删,team-builder 的 LLM 替)。

@@ -26,7 +26,7 @@ while os.path.basename(TEAM) != "team" and TEAM != os.path.dirname(TEAM):
 REPO = os.path.dirname(TEAM)
 if REPO not in sys.path:
     sys.path.insert(0, REPO)
-from capability import api as capability_api  # noqa: E402
+import catalog_api as capability_api  # noqa: E402   ← 同目录,无需 path 插入
 EXAMPLE = os.path.join(TEAM, "core", "roster.example.yaml")
 LEGACY_RESOURCES = os.path.join(TEAM, "core", "resources.yaml")
 CAPABILITY_CATALOG = os.path.join(REPO, "capability", "core", "catalog.yaml")
@@ -214,7 +214,7 @@ _REG_CACHE = None
 
 
 def resource_catalog_path():
-    """全局能力注册表路径。P4 后 canonical 在 capability/core,legacy team/core 只用于旧 checkout 回落。"""
+    """能力注册表路径 = `team/core/catalog.yaml`(ADR 0101:并回 team,旧回落已删)。"""
     return str(capability_api.catalog_path(REPO))
 
 
@@ -472,7 +472,7 @@ def scope_resources(roster, select="*", role=None):
 
 # ─────────── 能力目录(底座对称:resource 也带 label,同一 selector 可选中)───────────
 def load_resources(path=None, normalize=True):
-    """统一能力目录(canonical: capability/core/catalog.yaml).
+    """统一能力目录(canonical: team/core/catalog.yaml).
 
     Shape: {resources:[{name,labels:{kind,...},description,...}]}.
     ★归一化(normalize=True):两处回升(运行期便利,非持久;文件/schema 真相在嵌套形)——

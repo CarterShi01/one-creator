@@ -4,8 +4,10 @@ title: "团队 — team-as-code(roster→profile)+ 概念对齐 + team-builder �
 status: current
 canon_ref: team-abstraction
 adrs: ["0007", "0024", "0025", "0034", "0035", "0037"]
-last_reconciled: "2026-07-04"
+last_reconciled: "2026-08-08"
 ---
+
+> 📌 **命名换算(ADR 0099,2026-08-08)**:本章旧称的统一资源注册表 `resources.yaml` 已从 team 搬出、升级为**全局能力目录** `team/core/catalog.yaml`(122 条);schema 同步为 `team/core/catalog.schema.json`。语义一字未改 —— Team 从此只留 role/profile/binding。
 
 # 团队(team-as-code)
 
@@ -56,7 +58,7 @@ team/core/roster.yaml(角色 + 能力分配 + 边界=description 路由面)+ rol
    │ dispatch.sh cc --apply   项目感知投影(materialize/compile/)
    ▼ ~/.claude/agents/<role>.md(CC subagent;按活动项目 prune)  ← L2 在手
 ```
-skill/mcp/cc-plugin(+一等 command/hook)全在**统一资源注册表** `resources.yaml`(ADR 0036,带 labels;旧三表 tools.yaml/capability-descriptions.yaml/bridge/plugins.yaml 已合一),roster 按 slug 分配(零重复)。
+skill/mcp/cc-plugin(+一等 command/hook)全在**统一资源注册表** `team/core/catalog.yaml`(ADR 0036,带 labels;旧三表 tools.yaml/capability-descriptions.yaml/bridge/plugins.yaml 已合一),roster 按 slug 分配(零重复)。
 
 ## 两个维度看 team
 
@@ -69,7 +71,7 @@ team 有两张正交的图,**别混**:**维度一 = 代码怎么组织**(`team/`
 team/
 ├── core/ ★                    # 唯一手写真相源(全在这,不再散顶层):
 │   ├── roster.yaml            #   角色 × 元数据 + 能力分配(bind;+roster.schema.json)
-│   ├── resources.yaml         #   〈ADR 0036〉统一资源注册表:skill/mcp/cc-plugin/command/hook(带 labels;+schema)
+│   ├── team/core/catalog.yaml         #   〈ADR 0036〉统一资源注册表:skill/mcp/cc-plugin/command/hook(带 labels;+schema)
 │   ├── hands.yaml             #   执行器(hermes/CC/Codex)注册表 + capability-matrix(projection)
 │   ├── labels.yaml            #   label 闭集(kind/division/tier…)
 │   ├── roles/                 #   每角色 SOUL .md(唯一不可派生物;+ _HUMAN.md)

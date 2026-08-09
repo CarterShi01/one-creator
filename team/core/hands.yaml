@@ -105,7 +105,7 @@ hands:
     creds: {mode: shared, file: .credentials.json, from: "hermes-home/claude-code (Max OAuth, softlink)"}
     config:
       kind: plugins
-      source: capability/core/catalog.yaml   # ADR 0036 统一注册表(marketplaces + plugin 资源;原 bridge/plugins.yaml）
+      source: team/core/catalog.yaml   # ADR 0036 统一注册表(marketplaces + plugin 资源;原 bridge/plugins.yaml）
       applied: "<config_dir>/settings.json (enabledPlugins + extraKnownMarketplaces)"
     # 平台投影描述符(platform-projection §4.5 + l2-platforms 两轴模型)。projector 读 content。
     projection:

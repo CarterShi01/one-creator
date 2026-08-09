@@ -5,7 +5,7 @@ status: current
 summary: "迁移指针：ADR 0081 已取代本地 A2A Task Plane；WorkItem/Task/Run/Workflow/A2A 的 current 边界见 workitem-execution.md，本文不再拥有 canon"
 canon_ref: workitem-execution
 adrs: ["0081", "0077"]
-last_reconciled: "2026-07-30"
+last_reconciled: "2026-08-08"
 ---
 
 # Task Plane（迁移指针）

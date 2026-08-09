@@ -4,8 +4,10 @@ title: "team 精简范式 — 正交轴 · 资源(标准件/个性化) · 物化
 canon_ref: team-abstraction
 status: current
 adrs: ["0024", "0034", "0036", "0038", "0039", "0044", "0021", "0009", "0011", "0045", "0046", "0052"]
-last_reconciled: "2026-07-04"
+last_reconciled: "2026-08-08"
 ---
+
+> 📌 **命名换算(ADR 0099,2026-08-08)**:本章旧称的统一资源注册表 `resources.yaml` 已从 team 搬出、升级为**全局能力目录** `team/core/catalog.yaml`(122 条);schema 同步为 `team/core/catalog.schema.json`。语义一字未改 —— Team 从此只留 role/profile/binding。
 
 # team 精简范式
 
@@ -127,7 +129,7 @@ last_reconciled: "2026-07-04"
 
 | store 对象 | 落点 | 感知共享 | 执行可移植 |
 |---|---|---|---|
-| **可投影原子**(skill/mcp,标准件)| 入册 `resources.yaml` + 广告进归属 role 的 `descriptor.skills[]` | ✅ 自动 | ✅ 任何手可绑 |
+| **可投影原子**(skill/mcp,标准件)| 入册 `team/core/catalog.yaml` + 广告进归属 role 的 `descriptor.skills[]` | ✅ 自动 | ✅ 任何手可绑 |
 | **手特化**(cc-plugin/cc-workflow,个性化)| 注册成 hand-fused kind | ✅ 自动 | ⚠️ 锁在该手 |
 | **peer 产品/agent**(如 Codex 桌面独立产品)| 注册成独立 **A2A 名片 / MCP peer**,路由委派 | ✅ 自动 | — 它自己跑 |
 
@@ -145,7 +147,7 @@ last_reconciled: "2026-07-04"
 
 ## 7. 控制面可移植:slash 命令是糖,实质是 MCP + skill
 
-**【现状 2026-08-06 复核】** 四命令(`/do /next /learn /brain`)已升**一等 `kind:command`**:本体 `team/core/commands/<name>.md`、登记 `resources.yaml`、hand-global 解析、per-hand 投影由 `core/hands.yaml` capability-matrix 分流(CC=native slash / Codex=degrade 进 AGENTS.md)——canonical 见 [`flat-artifact-kinds.md`](flat-artifact-kinds.md) 与 [`command-surface.md`](command-surface.md)。"困在 CC 糖"的旧现状已不存在。
+**【现状 2026-08-06 复核】** 四命令(`/do /next /learn /brain`)已升**一等 `kind:command`**:本体 `team/core/commands/<name>.md`、登记 `team/core/catalog.yaml`、hand-global 解析、per-hand 投影由 `core/hands.yaml` capability-matrix 分流(CC=native slash / Codex=degrade 进 AGENTS.md)——canonical 见 [`flat-artifact-kinds.md`](flat-artifact-kinds.md) 与 [`command-surface.md`](command-surface.md)。"困在 CC 糖"的旧现状已不存在。
 
 **【决议】分层:**
 - **slash 命令 = CC 糖**(个性化,无跨 L2 标准)。
@@ -159,7 +161,7 @@ last_reconciled: "2026-07-04"
 ## 8. 命名对齐(去自造词)
 
 **【决议】两处改名/重归类,对齐标准:**
-1. **`does` → `description`**:`does` 就是资源的一句话描述(代码里直接当 description 用:`roster_resolver` skill_descriptions/tools_view、gen-roster-view `v["does"]=v.get("description")`),与 role 的 `descriptor.summary`、A2A 卡 `description` 同概念。**改名统一**(touch `resources.yaml` + `resources.schema.json` + `equip.py`/`gen-portal-view.py`/`gen-roster-view.py`/`roster_resolver.py`/`team_tools.py` + regen)。
+1. **`does` → `description`**:`does` 就是资源的一句话描述(代码里直接当 description 用:`roster_resolver` skill_descriptions/tools_view、gen-roster-view `v["does"]=v.get("description")`),与 role 的 `descriptor.summary`、A2A 卡 `description` 同概念。**改名统一**(touch `team/core/catalog.yaml` + `team/core/catalog.schema.json` + `equip.py`/`gen-portal-view.py`/`gen-roster-view.py`/`roster_resolver.py`/`team_tools.py` + regen)。
    - **不对称备注**:role 的描述(summary)是**功能件**(喂路由);resource 的描述(原 does)现仅显示/推荐消费,**待 §6 落地后**升为 A2A `skill.description` 功能件。
 2. **`toolset` 移出资源 → 引擎原生/enforcement**(同 §2 异类)。
 
@@ -211,4 +213,4 @@ last_reconciled: "2026-07-04"
 - ★ [`resource-model.md`](resource-model.md)(ADR 0047/0048)—— **更根一层**:底座/资源(内容件·服务件)/profile 三层 · profile 自包含分发 · gateway 工具收窄 · 两使用模式(A严/B松)+ squad↔roster 边界。本章"标准件/个性化"是其"内容件/服务件 + kind"的投影。
 - [`team-meta-model.md`](team-meta-model.md)(骨架真相源:节点/2 硬轴/标签/selector/A2A/adapter)· [`capability-materialization.md`](capability-materialization.md)(三类资源 + (kind×hand) 物化器缺口)· [`l2-platforms.md`](l2-platforms.md)(标准件/平移悬崖)· [`platform-projection.md`](platform-projection.md)(投影机制 self/ruler)· [`team-roster.md`](team-roster.md)(花名册/1.5 公民)· [`info-interaction.md`](info-interaction.md)(agentgateway / B 线)。
 - ADR 0024(能力联邦)· 0034(元模型 v2)· 0036(底座编译器 + ruler)· 0038(/team↔/work)· 0039(每项目 squad)· 0044(单 MCP gateway)· 0021(reflux)· 0009(Hermes 中心)· 0011(hand 失明)。
-- 代码锚点:`team/core/roster.yaml`(axes/defaults)· `team/materialize/model/roster_resolver.py`(`_resource_ctx`/`render_*`/`resolve_resources`)· `team/materialize/compile/projector.py`(self/ruler 双后端)· `team/materialize/compile/hermes/gen-profiles.py`· `team/core/resources.yaml`· `team/schema/{roster,resources}.schema.json`· `team/core/hands.yaml`· `external/gateway/`(agentgateway)。
+- 代码锚点:`team/core/roster.yaml`(axes/defaults)· `team/materialize/model/roster_resolver.py`(`_resource_ctx`/`render_*`/`resolve_resources`)· `team/materialize/compile/projector.py`(self/ruler 双后端)· `team/materialize/compile/hermes/gen-profiles.py`· `team/core/catalog.yaml`· `team/schema/{roster,resources}.schema.json`· `team/core/hands.yaml`· `external/gateway/`(agentgateway)。

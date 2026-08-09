@@ -2,7 +2,7 @@
 """C0 三个槽的常驻成本(ADR 0100 ③ · context-layers.md §2.1 · brief §5)。
 
 **「OC 在每只手上的常驻成本」= 三个槽的字节和。这个数在槽被声明之前算不出来。**
-槽声明住 `execution/domain.yaml` 的 `context_slots`,本脚本只负责把它量出来。
+槽声明住 `context/domain.yaml` 的 `context_slots`(ADR 0101 自 execution/ 迁入),本脚本只负责把它量出来。
 
 ★ **不设 CI 门**(创始人裁决 2026-08-08):可读出、可审计,但不拦每一次改 `CLAUDE.md`。
   故本脚本**恒返回 0**,除非声明本身缺失(那是声明缺陷,不是成本超标)。
@@ -31,7 +31,7 @@ sys.path.insert(0, REPO_ROOT)
 
 import yaml  # noqa: E402
 
-_MANIFEST = os.path.join(REPO_ROOT, "execution", "domain.yaml")
+_MANIFEST = os.path.join(REPO_ROOT, "context", "domain.yaml")
 
 # brief §5.3 的纪律:harness 已经在 payload 的 System Prompt 里投 gitStatus,
 # slot.resident 再投一遍 = 白烧常驻预算,而今天没有任何东西在看这件事。
@@ -187,7 +187,7 @@ def measure():
 def main():
     rows = measure()
     if not rows:
-        print("✗ execution/domain.yaml 没有 context_slots 声明 —— 成本无从算起")
+        print("✗ context/domain.yaml 没有 context_slots 声明 —— 成本无从算起")
         return 1
     if "--json" in sys.argv:
         print(json.dumps(rows, ensure_ascii=False, indent=2))

@@ -132,7 +132,7 @@ last_reconciled: "2026-08-08"
 |---|---|
 | ① 按**调用次数**定薄面 | ❌ `workitem_create` 在 753 条审计里**零调用**,但它是新活入口、`/ask` 产物的落点。频次分不出"确实不需要"与"这个窗口没触发";且调用数本身受限于"当初可不可见",用它决定未来可见性是**循环论证** |
 | ② 按 **docstring 自我声明**推导 | ❌ 87 个里只有 **29** 个带标记。且规则有假阳性(`workitem_abandon` 里的"座舱专属"是在描述 `workitem_cancel`)、标记错位(`workitem_cancel` 自己零标记)、**粒度不对**(见下 `recall_board`) |
-| ③ **去找已有的权威声明** | ✅ `brain-mcp/gate/persona.py:191` `HAND_SURFACE` |
+| ③ **去找已有的权威声明** | ✅ `brain-mcp/kernel/boundary/persona.py` `HAND_SURFACE` |
 
 **教训**:问题从来不是"用哪个标准推导",是**没先找现成的权威源就开始自己造** —— 与 glue-only 同一条纪律。
 凭判断猜出的 24 个 vs 权威 32 个,**错了 14 个(44% 偏差)**:漏掉整个 `agent_run_*`(7,`/brain` 起临时 Hermes run 要它)、
@@ -151,7 +151,7 @@ UNDO_INTENTS | HAND_ACCEPT_INTENTS | HAND_HITL_INTENTS | BRAIN_ASK_INTENTS`),且
 
 ### ⚠️ 它今天已无强制力 —— 这恰恰说明 P6 补的是第三样东西
 
-实测(2026-08-08,核心机):`gate/surface.py::surface_for()` **无条件返回 `FULL_SURFACE`**、
+实测(2026-08-08,核心机):`kernel/boundary/surface.py::surface_for()` **无条件返回 `FULL_SURFACE`**、
 `is_cockpit()` **恒真** —— 这是 [ADR 0091](../adr/0091-authentication-as-the-only-authorization-boundary.md) 的**正确实现**,不是 bug。
 于是 `server.py` 里所有 `PERSONA.X <= _surface` 恒真,persona 的 frozenset 退化成**词汇**,闸已拆除。
 
@@ -160,7 +160,7 @@ UNDO_INTENTS | HAND_ACCEPT_INTENTS | HAND_HITL_INTENTS | BRAIN_ASK_INTENTS`),且
 | 问题 | 谁负责 | 状态 |
 |---|---|---|
 | **权限**(能不能调) | 认证一道门(ADR 0091) | ✅ 已解决,非本设计范围 |
-| **数据隔离**(能碰谁的行) | `intent/control/scope.py` 行级 fail-closed | ✅ 已解决,非本设计范围 |
+| **数据隔离**(能碰谁的行) | `brain-mcp/kernel/boundary/scope.py` 行级 fail-closed | ✅ 已解决,非本设计范围 |
 | **上下文该列什么**(进不进 context) | **无人负责** | ⬅ **这就是 P6** |
 
 **裁清单 ≠ 裁权限**(与 0091 §4 的 `denied → default` 一致):不列 ≠ 拒绝,手真要用照样调得到。

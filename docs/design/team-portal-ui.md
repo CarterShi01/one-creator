@@ -3,12 +3,14 @@ doc: design
 title: "Team 资源管理总门户 UI(从 0 重设计 · resource-centric · webui Team tab)"
 status: current
 adrs: ["0034", "0036", "0037"]
-last_reconciled: "2026-07-04"
+last_reconciled: "2026-08-08"
 ---
+
+> 📌 **命名换算(ADR 0099,2026-08-08)**:本章旧称的统一资源注册表 `resources.yaml` 已从 team 搬出、升级为**全局能力目录** `team/core/catalog.yaml`(122 条);schema 同步为 `team/core/catalog.schema.json`。语义一字未改 —— Team 从此只留 role/profile/binding。
 
 # Team 资源管理总门户 UI
 
-> **取代** `docs/team-panel-design.md`(role-centric org-chart 旧设计,v2 元模型前);旧 4 视图(Graph/Roster/Reuse/Calibrate)作为镜头之一并入本设计。
+> **取代** ~~docs/team-panel-design.md~~(旧设计,已随 ADR 0057 P3.2 出清)(role-centric org-chart 旧设计,v2 元模型前);旧 4 视图(Graph/Roster/Reuse/Calibrate)作为镜头之一并入本设计。
 > 状态:**已实现并部署(创始人 2026-07-04 确认):数据层(`gen-portal-view.py`→`team/.gen/portal.json`)+ webui 前端 8 镜头均已就绪可看**;本章保留设计论证与信息架构作现状真相。 缘起:v2 元模型(ADR 0034/0036/0037)后 team 的中心从"角色"变成"资源",且 team = 我所有 agent 工具的**资源管理器**(治理资源 + 分发到下游手)。webui 的 Team tab 要重做成一个**独立的资源管理总门户**,从不同视角看同一真相源。
 > 调研:现有 UI(原 team-panel-design,已退役删除 + `gen-roster-view.py`)+ 业界资源门户范式(Backstage/Port/DataHub/AWS Resource Explorer/npm·crates + 矩阵/血缘可视化论文,2026-06 subagent 实证)。
 
@@ -19,7 +21,7 @@ last_reconciled: "2026-07-04"
 | | 旧(role-centric) | 新(resource-centric) |
 |---|---|---|
 | 中心对象 | role(组织树节点) | **resource**(skill/mcp/cli/plugin/toolset,68 个) |
-| 真相源 | roster.yaml + plugins.yaml + hands.yaml(三表) | **resources.yaml**(统一注册表)+ roster bindings/selector |
+| 真相源 | roster.yaml + plugins.yaml + hands.yaml(三表) | **team/core/catalog.yaml**(统一注册表)+ roster bindings/selector |
 | 角色的地位 | 主角 | **资源的一个消费者 + 一个镜头** |
 | 缺的主线 | —— | **分发管线**(真相源→selector→manifest→projector→手) |
 
@@ -35,7 +37,7 @@ last_reconciled: "2026-07-04"
 真相源不在 webui(铁律)。前端**永不在 JS 复刻 v2 binding/selector 逻辑**(避免声明↔现实漂移,延续 `gen-roster-view` 原则)。新增一个 gen 步把全部视图所需数据一次性派生:
 
 ```
-roster.yaml + resources.yaml ──(gen 期跑 Python,持 selector 引擎)──▶ team/.gen/portal.json
+roster.yaml + team/core/catalog.yaml ──(gen 期跑 Python,持 selector 引擎)──▶ team/.gen/portal.json
                                   team/materialize/compile/views/gen-portal-view.py
                                   复用 roster_resolver.* + manifest.* + checkup.*
 team_routes.py  GET /api/team/portal  ──▶ portal.json(整包)
@@ -158,7 +160,7 @@ golden set task→role → 混淆矩阵 + per-role precision/recall。off-diagon
 > L4(组织)/L8(校准)是旧实现并入,P1 起即可显示(降级为镜头);新主轴 L1/L2/L3 优先。
 
 ## 8. 关联 / 取代
-- **取代** `docs/team-panel-design.md`(role-centric 旧设计;其 4 视图作镜头并入)。
-- 元模型 ADR 0034(资源/selector)· 0036(resources.yaml/manifest/projector)· 0037(面↔profile)· `team-meta-model.md` · 工具选型裁决见 [`team-roster.md`](team-roster.md) §team-ops 现状(原 glue-plan 已退役)。
+- **取代** ~~docs/team-panel-design.md~~(旧设计,已随 ADR 0057 P3.2 出清)(role-centric 旧设计;其 4 视图作镜头并入)。
+- 元模型 ADR 0034(资源/selector)· 0036(team/core/catalog.yaml/manifest/projector)· 0037(面↔profile)· `team-meta-model.md` · 工具选型裁决见 [`team-roster.md`](team-roster.md) §team-ops 现状(原 glue-plan 已退役)。
 - 数据派生延续 `gen-roster-view.py` 原则(JS 不复刻绑定)。
 - 业界范式源:Backstage Catalog/CatalogGraph · Port/AWS Resource Explorer Views · DataHub/OpenMetadata lineage · npm/PyPI/crates 信任脊 · 矩阵(Ghoniem/Okoe/Abdelaal/Behrisch)· lineage(dbt/DataHub)· Terraform/Inframap/NodeTrix。

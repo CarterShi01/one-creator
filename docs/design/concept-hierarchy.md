@@ -5,7 +5,7 @@ status: current
 summary: "OC 顶层概念的单一真相源:使命/领域/目标/项目/WorkItem 五海拔 + 消息与记忆两横切;WorkItem 是业务改变与共享 Context 的最小持久单元，具体 Task/DAG/Run 下沉 Hermes 执行面;七内容域贯穿注意力链"
 canon: concept-hierarchy
 adrs: ["0062", "0065", "0069", "0073", "0074", "0075", "0076", "0077", "0081", "0086"]
-last_reconciled: "2026-08-02"
+last_reconciled: "2026-08-08"
 ---
 
 # 概念层级(concept-hierarchy)
@@ -117,18 +117,23 @@ WorkItem 替换旧图里的“行动/Task”作为业务海拔，但不吞消息
 |---|---|---|
 | 方向 | 向上投影 | 向下沉淀 |
 | 时间 | 瞬时 | 累积 |
-| 持久档 | **卡内之前**(tier 0,刻意不入注册表) | **长期**(tier 3:`runlog` archive + `memory` curated) |
+| 主体(ADR 0100) | C0 `hand-session` | C3 `principal` / C2 `project` |
+| 持久档 | **卡内之前**(旧 tier 0;C0 已登记但 `truth_owner: federated`) | **长期**(旧 tier 3:`runlog` archive + `memory` curated) |
 | 给谁 | 给人**现在**看 | 给**未来的编译**用 |
-| 真相 | 不持(指回老家) | 不持(指回老家:项目 / hermes-home) |
-| 状态 | ✅ 已建 | 🚧 **待建**(`memory` 已实现,`runlog` 写侧未建、且座舱无读面) |
+| 真相 | 不持(指回老家) | **持** —— 中心 Memory 空间自 ADR 0098 起是 authority,不再"指回老家" |
+| 状态 | ✅ 已建 | 🟡 **部分已建**:`memory` 落地(中心空间 + 六个工具 + 归属闸),`runlog` 写侧仍未建、座舱仍无读面 |
 
 > ★ **两横切不是与「持久度三档」竞争的第二套模型 —— 它们是那根轴的两个端点。**
 > 消息 = 最短的一端(瞬时,投影出去就没了),记忆 = 最长的一端(跨任务累积)。
 > 中间那两段(**单期** = 一次改变的存续期、**长期 tier 2** = 系统存续)此前没被命名,
 > 由 [`context-plane.md`](context-plane.md) §2.4 补齐。
 > 同一根轴、四个刻度;本章只拥有两端,中间两段归 `context` canon。
+>
+> ⚠️ **ADR 0100 换了轴**:组织轴从持久度改成**主体**(C0 手侧会话 / C1 WorkItem / C2 project /
+> C3 principal),`tier` 降为 `(subject, medium)` 的派生值。上表加了一行标出两端的 subject;
+> 「两端 + 中间两段」这个结构没变,只是编号方式换了。现状见 [`context-layers.md`](context-layers.md)。
 
-**记忆横切面目前未建**,但名字必须先在(§1.2 那条教训)。缺口是实在的、有三条硬证据:
+**记忆横切面此前未建**,但名字必须先在(§1.2 那条教训)。当时缺口是实在的、有三条硬证据:
 
 1. `BrainSnapshot` 有一等键 `learning: {memory, notebook}`,编译到 `CockpitSnapshot` 时**整个被丢**
    —— 而 `contract/snapshot.ts` 的注释自己写着:那一步转换在 `panel/src/project.ts`,
@@ -138,8 +143,12 @@ WorkItem 替换旧图里的“行动/Task”作为业务海拔，但不吞消息
    team 有频道,memory 没有。
 
 按使命,这一层的分量最重:**"复利仍在,但复利的是被管理好的上下文"** —— 记忆就是那个被复利的东西。
-意图与目标见 [`../briefs/memory-plane-intent-and-goals.md`](../briefs/memory-plane-intent-and-goals.md);
-当前卡在哪见 [`../TODO.md`](../TODO.md)。
+
+**进展(2026-08-08)**:三条证据里的第 1、3 条已被 ADR 0098 解掉 —— 中心 Memory 空间落地、
+`project.members` 承重成可见性判据、memory 域三层(布局/业务/索引)建起。
+**第 2 条仍成立**:`memory` 依旧**能写不能看**,`audience: user` 那一份编译还没有;
+这正是 [`context-layers.md`](context-layers.md) §11 缺口 #3。设计见
+[`memory-plane.md`](memory-plane.md);当前卡在哪见 [`../TODO.md`](../TODO.md)。
 
 ## 3. 两个采样率:焦点顶条与消息甲板
 
@@ -209,7 +218,7 @@ Card/DAG/Run 只留在 Hermes Kanban。
 | 能力(团队 × 基建) | 两个频道,共用能力性质轴 |
 | 消息(横切) | 「收件箱」—— 系统主动找人的异常投影 |
 | Artifact/Record | 「记录」—— 结果与证据索引 |
-| 记忆(横切) | 🚧 未建 |
+| 记忆(横切) | 🟡 部分已建(中心空间 ✅ · 人面读面 ⬜ · `runlog` ⬜) |
 
 **导航可以按人工作流平铺,概念仍按五海拔与两横切分层。**
 
@@ -225,4 +234,5 @@ Card/DAG/Run 只留在 Hermes Kanban。
 - **频道内部是 gap 卡片**,不是分类 —— 这是"恒定尺寸"的唯一满足形态
 - **两横切都不持真相**,每条携引用指回老家
 - **L 编号禁止裸用**,跨镜头引用必须带镜头名
-- **记忆横切面已命名但未建** —— 名字先在,是为了不重蹈"一等对象被降级后消失"的覆辙
+- **记忆横切面已命名,且已建起大半** —— 名字先在是为了不重蹈"一等对象被降级后消失"的覆辙;
+  ADR 0098 之后它有了自己的 authority(中心 Memory 空间),仍缺人面读面与 `runlog`

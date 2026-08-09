@@ -697,7 +697,7 @@ def selftest_appliers():
                 chk("team resource 条目直接写进 capability catalog", r1["created"]
                     and f"- name: {new_name}\n" in after)
                 chk("文件其余注释未被吃掉(yaml round-trip 会吃)",
-                    "# capability/core/catalog.yaml" in after
+                    "# team/core/catalog.yaml" in after
                     and after.count("#") >= res_before.count("#"))
 
                 _apply_team({**it_team, "id": "t-2",

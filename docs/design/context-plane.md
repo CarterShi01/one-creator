@@ -16,14 +16,17 @@ last_reconciled: "2026-08-08"
 >
 > **一条纪律贯穿全章:OC 自己那半必须保持小。凡 A2A 或 MCP 已有的,一律不自造。**
 
-> ⚠️ **分层那一半已移交(2026-08-08,待 ADR)** —— [`context-layers.md`](context-layers.md)
-> (canon `context-layers`)**取代**本章 **§2.3(溢出)· §2.4(持久度三档)· §3(六步生命周期)**:
-> 组织轴从「持久度 tier」改为「**主体 subject** 四层」,`tier` 降为 `(subject, medium)` 的派生值,
-> 并补上本章从未表达过的三样东西 —— **根/枝索引树**、**budget**、以及把 `harvest` 拆成
-> **`compact`(层内精简)+ `promote`(跨层上浮)**。
+> ⚠️ **分层那一半已移交(2026-08-08)** —— [`context-layers.md`](context-layers.md)
+> (canon `context-layers`)**取代**本章 **§2.3(溢出)· §2.4(持久度三档)· §3(六步生命周期)**。
+>
+> 那一章自己也改过两版,现状是**第二版**:第一版(ADR 0100)把组织轴换成「主体 subject 四层」
+> 并引入根/枝索引树与 budget;**2026-08-08 简化时把索引树整套删了** ——
+> 它守的是声明自洽而非机制通畅。今天的模型只有两个概念:**Source**(真实存在、有地址的东西)
+> + **`exposure`**(它怎么到 LLM 手里:injected / documented / flowed / none),
+> `subject` 与 `medium` 降为属性,`tier` 是派生的历史编号。
 >
 > **本章 §1(A2A/MCP/OC 三层归属)· §4(本地文件 vs MCP Resource 的读法)· §5(协议映射不自造清单)
-> 继续有效且与之正交,未被取代。** 章节号一律不动:它们被 `context-registry.yaml` 头注、
+> 继续有效且与之正交,未被取代。** 章节号一律不动:它们被旧 `context-registry.yaml` 头注、
 > `memory-plane.md`、`storage-plane.md` 与若干 **append-only 的 ADR** 按号引用,搬动 = 成批锚点失效
 > (同 §7 对 `idp-standards-layer.md` 的处置:**物理不动,逻辑归属由新章声明**)。
 
@@ -108,7 +111,12 @@ Hermes 的原话说明这是设计选择而非能力不足:
 ### 2.4 持久度三档(ADR 0086)
 
 **溢出去哪、活多久,是同一个问题。** §2.3 说清了文档为什么存在(卡内装不下的补集),
-本节说清它落在哪一档 —— 这是 Context 注册表(`context/core/context-registry.yaml`)的组织轴。
+本节说清它落在哪一档 —— 这曾是 Context 注册表的组织轴。
+
+> ⚠️ **本节已被 ADR 0100 取代**:组织轴从**持久度 tier** 换成**主体 subject**,`tier` 降为
+> `(subject, medium)` 的派生值;~~context/core/context-registry.yaml~~(已删) 本身已随 M6 **删除**,
+> 声明源改为各域 `domain.yaml` 的 `carriers[]`。下表作为**兼容视图**仍逐条为真
+> (迁移期有 13/13 逐条对账门证过),但要改分层请去 [`context-layers.md`](context-layers.md)。
 
 | 档 | 生命 | 归属 | `archive`(全收 · 不可变) | `curated`(精选 · integral) |
 |---|---|---|---|---|
@@ -137,7 +145,9 @@ Hermes 的原话说明这是设计选择而非能力不足:
 >
 > ★ **两面一协议可从 tier+form 无损复原**:`plane == "work"` ≡ `tier == 1 ∧ form == "doc"`,
 > `plane == "knowledge"` ≡ `tier == 2 ∧ form == "doc"`。这是 ADR 0061 规则零改动的机器证明
-> (`api.doc_ids(tier=...)`,`validate_registry.py --selftest` 常驻断言),不是承诺。
+> (`context/api.py::doc_ids(tier=…)`,`context/ops/validate_registry.py --selftest`
+> 常驻断言),不是承诺。注册表删了之后这条仍成立 —— `doc_ids` 今天从 `carriers[]` 派生,
+> 断言本身没变。
 
 ## 3. 生命周期 —— OC 那半的本体
 

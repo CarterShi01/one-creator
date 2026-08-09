@@ -4,7 +4,7 @@ title: "team + 项目 memory 的公网化与双向同步 — dumper 意图流实
 status: draft
 summary: "bus 意图流字段白名单(memory 已实现/team 落 .oc-suggestions.json)+ 公网 bundle 只读端点契约 + 私域侧 materialize 暴露改动清单"
 adrs: ["0055", "0062", "0063", "0064"]
-last_reconciled: "2026-07-26"
+last_reconciled: "2026-08-08"
 ---
 
 # team + 项目 memory 的公网化与双向同步(线 B 实现设计)

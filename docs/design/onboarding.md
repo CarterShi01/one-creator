@@ -3,7 +3,7 @@ doc: design
 title: "接入 / 初始化 — oc-init 锚驱动的项目接入 + 机器前置惰性确保"
 status: current
 adrs: ["0061", "0040", "0039", "0038", "0007", "0004", "0094"]
-last_reconciled: "2026-08-06"
+last_reconciled: "2026-08-08"
 ---
 
 # 接入 / 初始化(oc-init)
@@ -48,7 +48,7 @@ last_reconciled: "2026-08-06"
 |---|---|---|
 | 建 `.oc/project` 锚(一行 slug) | 项目目录 `.oc/project`(免 git,gitignore) | ✅ `oc-init`:slug = arg 或 basename + 回显确认 |
 | **T1 地板:本地 git**(ADR 0061 ⑨) | 项目目录 `.git/`(免托管) | ✅ `oc-init` 1b:无 .git 惰性 `git init`(文档退役"历史在 git"依赖它) |
-| **records 文档标准**(两面一协议,ADR 0061 ⑧) | 项目 `docs/adr/`(schema×6+context-registry+scripts+单期档模板)+ CI(strict 默认 0) | ✅ `oc-init` 1c 调 `context/materialize/install/install-context.sh`(幂等;docs/work 不预铺,write-spec 按需建) |
+| **records 文档标准**(两面一协议,ADR 0061 ⑧) | 项目 `docs/adr/`(schema×6:adr/design-doc/research-doc/product-doc/ops-doc/work-doc + scripts×5 + 单期档模板;⚠️ 旧 `context-registry.yaml` 与 `genres.yaml` 已随 ADR 0100 M6 退役,`install-context.sh` 现在**主动 `rm -f` 清掉安装残留**)+ CI(strict 默认 0) | ✅ `oc-init` 1c 调 `context/materialize/install/install-context.sh`(幂等;docs/work 不预铺,write-spec 按需建) |
 | 建/确认 registry 记录 | 脑侧 `hermes-home/projects/<slug>/project.yaml`(slug·board·local_workdir·remote) | ✅ `oc-init` 调 `projects_registry.py ensure`(幂等;board=slug) |
 | board(= slug) | 脑侧 kanban,registry 即带出 | ✅ 随 registry |
 | **不预建** squad | —(选 B:缺=空=没 team) | `/team enable` 首次写 `squad.yaml`;接入不碰(摩擦驱动、按需开) |
@@ -101,7 +101,7 @@ last_reconciled: "2026-08-06"
 - 入口:`team/materialize/install/oc-init.sh`(✅ 两动词:`oc-init [slug]` 接入 / `oc-init --fresh(别名 --refresh)` 刷 env)· `team/materialize/compile/dispatch.sh`(`--apply` 派发到 `materialize/compile/<平台>/apply.sh`)。
 - 物化:`team/materialize/compile/cc/apply.sh`(全加载 + 命令 + hooks + 注册脑)。
 - 门:`oc-gate.py`(hook 激活门)· `squad_gate.py`(路由门)· `squad-sync.py`(enable/disable 写路径)—— 全锚驱动,共用 `oc_project.py`。
-- 项目资产:`brain-mcp/registry/{projects_registry,projects_sync,project}.py` + `brain-mcp/intent/cockpit/squad_api.py`(per-project-home §维护)。
+- 项目资产:`brain-mcp/domains/project/{projects_registry,projects_sync,project}.py` + `brain-mcp/app/squad_api.py`(per-project-home §维护)。
 - **已落(`work/oc-dogfood-polish`)**:`oc_project.py` 唯一判据;`squad_gate`/`oc-gate`/`squad-sync` 判据改锚;修 `.oc/project` 漂移 + 撞名漏;**全仓删旧 `.oc-project`**(脑侧 `project.py` + 手侧门/`squad-sync` 统一锚;`projects_registry.py` 加 `ensure` CLI);`oc-init.sh` 两动词重构(basename 默认 + 回显确认 + ensure registry/board + `--fresh` + `OC_INIT_NO_APPLY`);迁移补锚(one-creator/monge-ai/idea-factory)。测试:`selftest_oc_gate` 11/11 · `selftest_squad_sync` 11/11 · 脑侧 `selftest_project` 27/27 · `selftest_squad` 9/9。**部署需 `oc-init --fresh`(或 `team/materialize/compile/dispatch.sh cc --apply`)重物化到 `~/.claude`;该分支当时只改 repo 源。**
 - **commands 不纳门(创始人定)**:CC 的 slash 命令全局可见但惰性,不主动敲无干扰 → 接受现状,不做 per-project 门。
 - **webui 项目下拉物化**(ADR 0040 续):`projects_sync.py:materialize_views()` = registry × squad → 全局 + per-profile scoped 视图(实文件,三触发含 squad_set 实时)。详见 [per-project-home §7](per-project-home.md)。

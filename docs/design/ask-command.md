@@ -5,7 +5,7 @@ status: current
 summary: "落地之前推敲一个想法:主线冲突查四张表带出处、枚举被当成理所当然的前提、按返工代价排分歧点、给天花板;交互纪律借 Matt Pocock grilling(一次一问 · 自带推荐答案 · 能查的不问);主产物是给 agent 的结构化 prompt,硬判准是只有会改变某个决策的内容才进;零存储,关注点三件交给 /do 落 WorkItem"
 canon: ask-command
 adrs: ["0095", "0093"]
-last_reconciled: "2026-08-06"
+last_reconciled: "2026-08-08"
 ---
 
 # `/ask`

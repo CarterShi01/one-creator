@@ -24,13 +24,18 @@ HERE = Path(__file__).resolve().parent
 REPO = HERE.parent.parent
 if str(REPO) not in sys.path:
     sys.path.insert(0, str(REPO))
-from capability import api as capability_api  # noqa: E402
+sys.path.insert(0, str(REPO / "team" / "materialize" / "model"))
+import catalog_api as capability_api  # noqa: E402
 
-SCHEMA = REPO / "context" / "core" / "domain-manifest.schema.json"
+SCHEMA = REPO / "domain" / "core" / "domain-manifest.schema.json"
 # ADR 0100 ⑨ / brief §4.1 前置 B:memory 与 execution 是 carriers[] 的落点,
 # 协议 §1.2 早已判它们「终态需要自己的 manifest」,本轮补齐(只描述现状,不改行为)。
-DOMAIN_DIRS = ("team", "project", "goal", "infra", "context", "workitem",
-               "memory", "execution")
+# ★ 6 个一级公民 —— 判据:**有 as-code 声明源(`core/`)+ 自己的 manager + 自己的 `*-ops/`**。
+#   2026-08-08(ADR 0101)去掉 memory / execution:那两个顶层目录各只有一份 domain.yaml,
+#   没有 core/ 也没有 *-ops/,是 M2 为了给 carrier 一个落点才建的(commit 22e20e2a)。
+#   它们的 truth 在别处(中心 Memory 文件树 / Hermes kanban),运行期实现在
+#   brain-mcp/domains/{memory,execution}/ —— 那是 ③ 控制面,不是 ① 声明面。
+DOMAIN_DIRS = ("team", "project", "goal", "infra", "context", "workitem")
 HUMAN_CONFIRMATION_MARKERS = ("明确点头", "显式点头", "用户点头", "用户确认", "确认?")
 APPROVAL_CONTEXT_MARKERS = ("approval_prepare", "approval_ref", "approval_choice", "approval_source")
 KNOWN_WRITE_AUTHORITIES = {

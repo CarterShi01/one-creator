@@ -1,8 +1,21 @@
-"""Public read/write boundary for the global Capability Catalog.
+"""Team 的能力目录读写门(skill / mcp / cc-plugin / command / hook)。
 
-The registry's canonical path is `capability/core/catalog.yaml`.  Older checkouts
-may still carry `team/core/resources.yaml`; this module is the only place that is
-allowed to fall back to that legacy path.
+真相源 `team/core/catalog.yaml` —— 122 条**角色装备**的统一注册表。
+
+## 为什么它在 team 而不是自己一个顶层(ADR 0101,2026-08-08)
+
+它曾短暂住过 `capability/`(ADR 0099 从 team 拆出),理由是「名义上属于 Team、事实上
+登记了全系统」。六轴模型给了它反驳:**⑥ 治理面说「一级公民资源管理就是 team 的 meta role」**
+—— team 管全系统的装备不是越权,那正是它的职责。而 `capability/` 那半套骨架
+(只有 core + api、没有 domain.yaml、没有 *-ops、manager 就是 team-builder)
+说明它从来不是一个独立公民,只是 team 的一部分被搬了出去。
+
+判据:**一级公民 = 有 as-code 声明源 + 自己的 manager + 自己的治理工具箱。**
+capability 三条只占第一条。
+
+⚠️ 2026-08-08:旧路径的兼容回落已删。它当初是为「catalog 搬去 capability/」那次迁移留的
+过渡,而现在 catalog 就住 `team/core/` —— 回落指向的是同一个目录下一个不存在的旧文件名,
+留着只会让 `selftest_restructured_paths` 恒红,且掩盖真正的缺文件。
 """
 from __future__ import annotations
 
@@ -13,11 +26,9 @@ import yaml
 
 
 HERE = Path(__file__).resolve().parent
-REPO = HERE.parent
-CANONICAL = Path("capability/core/catalog.yaml")
-CANONICAL_SCHEMA = Path("capability/core/catalog.schema.json")
-LEGACY = Path("team/core/resources.yaml")
-LEGACY_SCHEMA = Path("team/core/resources.schema.json")
+REPO = HERE.parent.parent.parent   # model/ → materialize/ → team/ → repo
+CANONICAL = Path("team/core/catalog.yaml")
+CANONICAL_SCHEMA = Path("team/core/catalog.schema.json")
 
 
 def _repo(repo_root=None) -> Path:
@@ -25,9 +36,9 @@ def _repo(repo_root=None) -> Path:
 
 
 def catalog_path(repo_root=None, *, require=False) -> Path:
-    """Return the canonical catalog path, with legacy fallback for old checkouts."""
+    """Return the canonical catalog path。"""
     root = _repo(repo_root)
-    for rel in (CANONICAL, LEGACY):
+    for rel in (CANONICAL,):
         path = root / rel
         if path.exists():
             return path
@@ -39,7 +50,7 @@ def catalog_path(repo_root=None, *, require=False) -> Path:
 
 def schema_path(repo_root=None, *, require=False) -> Path:
     root = _repo(repo_root)
-    for rel in (CANONICAL_SCHEMA, LEGACY_SCHEMA):
+    for rel in (CANONICAL_SCHEMA,):
         path = root / rel
         if path.exists():
             return path

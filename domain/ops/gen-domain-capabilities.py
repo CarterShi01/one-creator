@@ -18,7 +18,8 @@ OUT = REPO / ".gen" / "domain-capabilities.v1.json"
 
 sys.path.insert(0, str(HERE))
 import validate_domains  # noqa: E402
-from capability import api as capability_api  # noqa: E402
+sys.path.insert(0, str(REPO / "team" / "materialize" / "model"))
+import catalog_api as capability_api  # noqa: E402
 
 
 def _load_yaml(path: Path):
@@ -142,7 +143,7 @@ def compile_catalog() -> dict:
 
     return {
         "schema_version": 1,
-        "generated_by": "context/context-ops/gen-domain-capabilities.py",
+        "generated_by": "domain/ops/gen-domain-capabilities.py",
         "sources": [str(path.relative_to(REPO)) for path in source_paths],
         "source_sha256": _source_digest(source_paths),
         "domains": domains,

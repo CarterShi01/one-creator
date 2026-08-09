@@ -5,7 +5,7 @@ status: current
 summary: "项目声明层与四表对称:声明单向下行 · 运行态横向同步 · 物化可弃;team/project/area/goal 四张声明表共用同一条编译器管线与同一份 applier,含两份闭集必须同步的清单"
 canon_ref: concept-hierarchy
 adrs: ["0076", "0075", "0074", "0073", "0072", "0071", "0069", "0066", "0065", "0041", "0040", "0039", "0004", "0077"]
-last_reconciled: "2026-07-28"
+last_reconciled: "2026-08-08"
 ---
 
 # 项目声明层(与三表对称)
@@ -25,7 +25,7 @@ last_reconciled: "2026-07-28"
 
 代价是实打实的:`title` / `category` / `exposure` 三个字段已经写进
 [`dumper/whitelist.py`](../../dumper/whitelist.py) 的 `PROJECT_KEYS` 和 oc-cockpit 的
-`ProjectRecord` 契约,而 [`brain-mcp/registry/projects_registry.py`](../../brain-mcp/registry/projects_registry.py)
+`ProjectRecord` 契约,而 [`brain-mcp/domains/project/projects_registry.py`](../../brain-mcp/domains/project/projects_registry.py)
 的 `_FIELDS` 至今不认这三个键。这个漂移能悄悄存在数日没人发现,正因为项目名册**没有 schema、
 没有 CI、没有 diff 可 review** —— team 侧同类漂移由 `validate_roster.py` 编译期拦死。
 
@@ -134,6 +134,8 @@ last_reconciled: "2026-07-28"
    `core/<slug>.yaml` 带 `description: >` 块标量,解它要引 pyyaml,而
    `projects_registry` 有**零依赖纪律**(`project.py` 靠它做目录→slug 反查)。
    这也与 team 同构:webui 读 `team/.gen/roster.v1.json`,不各自解析 core。
+   (⚠️ 该派生物的落点由 `OC_TEAM_GEN_DIR` 覆盖,默认 `team/.gen/`;工作树里出现过
+   `team/.gen/.gen/.gen/` 这样的嵌套误落,见 [`team-layout.md`](team-layout.md) 的同名提醒。)
 2. **`read()` 语义不变** —— 仍 = "该项目在这只手上物化了没有"(未物化 → None)。
    `projects_sync` 靠它判"要不要 seed",改了就不再 seed。物化了才叠声明(声明优先)。
    `list_all()` 则升为**名册全集 = 物化 ∪ 声明**—— 声明了但本手未物化的项目照样在册。
@@ -317,7 +319,9 @@ CC 开会话
 被 `gen-projects-view` 读来并进派生视图,被 `checkup.py` 读来算错配度。
 
 所以 goal 的形校验住 [`goal/goal-ops/validate_goals.py`](../../goal/goal-ops/validate_goals.py),
-**不是** `goal/materialize/model/`(那才是 team/project 的 validator 位置)。
+**不是** `goal/materialize/model/` —— `goal/` 根本没有 `materialize/`(§ 见
+[`declaration-modules.md`](declaration-modules.md) §6:goal 复用 project 那条管线,不建第二套);
+`materialize/model/` 是 team/project 的 validator 位置。
 
 > **这条是实施 B1 时创始人当场纠正的:**
 > 建一个永远不会装编译器的 `materialize/`,是让**目录名承诺一个不存在的东西** ——
@@ -339,7 +343,7 @@ goal/
 
 ### 8.5 applier 复用纪律(不重写实现)
 
-[`brain-mcp/intent/control/declare_api.py`](../../brain-mcp/intent/control/declare_api.py)
+[`brain-mcp/app/declare_api.py`](../../brain-mcp/app/declare_api.py)
 的模块注释把这条讲透了:
 
 > **不重写实现**:两个工具直接调 `dumper/apply.py` 的 `_apply_project` / `_apply_team` ——

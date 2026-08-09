@@ -5,7 +5,7 @@ status: draft
 summary: "座舱 = 概念层级在【人分辨率】上的 UI 投影:收件箱/运行/记录/地图按生命周期组织;运行看 WorkItem 与异常优先摘要,Card 按需下钻;Brain MCP 是统一控制入口,Cockpit 不持真相"
 canon_ref: concept-hierarchy
 adrs: ["0062", "0063", "0064", "0065", "0073", "0076", "0077", "0081", "0082", "0083"]
-last_reconciled: "2026-07-31"
+last_reconciled: "2026-08-08"
 ---
 
 # OPC Cockpit

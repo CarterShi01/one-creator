@@ -43,16 +43,16 @@ _BANNER = (
 
 def build():
     items = api.carriers()
-    roots = {}
+    by_exposure = {}
     for item in items:
-        if item.get("root"):
-            roots["%s/%s" % (item.get("subject"), item.get("medium"))] = item.get("id")
+        by_exposure.setdefault(item.get("exposure"), []).append(item.get("id"))
     return {
         "schema_version": 1,
         "generated_from": sorted({i["domain"] + "/domain.yaml" for i in items}),
         "count": len(items),
-        # 索引入口一览:每个 (subject, medium) 恰好一个根(context-layers.md §5.2)
-        "roots": dict(sorted(roots.items())),
+        # ★ 全局透视:每样东西**怎么到 LLM 手里**。
+        #   取代了旧的 `roots`(索引树的入口一览)—— 树已随 2026-08-08 简化退役。
+        "by_exposure": {k: sorted(v) for k, v in sorted(by_exposure.items())},
         "carriers": sorted(items, key=lambda i: (i.get("tier"), i.get("domain"), i.get("id"))),
     }
 
@@ -95,8 +95,8 @@ def main():
     catalog = build()
     print("✓ 已生成 %s" % os.path.relpath(OUT, REPO_ROOT))
     print("  · %d 条 carrier,来自 %s" % (catalog["count"], " ".join(catalog["generated_from"])))
-    for cell, root in catalog["roots"].items():
-        print("  · 根 (%s) → %s" % (cell.replace("/", ", "), root))
+    for exposure, ids in catalog["by_exposure"].items():
+        print("  · %-11s %s" % (exposure, " ".join(ids)))
     return 0
 
 

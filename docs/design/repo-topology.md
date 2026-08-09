@@ -4,8 +4,8 @@ title: "存储拓扑 — 四个 git 仓 + 一处无备份的运行态 · 五种�
 status: current
 summary: "OC 的存储面共四处:三个 git 仓(one-creator 本体 · oc-brain-bus 大脑之家备份 · oc-notebook-bus 个人知识库;oc-work-bus 已随 ADR 0098 退役)+ 一处【完全无备份】的脑侧运行态(kanban 129 个板库 1231 张卡、state.db、sessions);oc-cockpit 是 cockpit/ 的 subtree 投影不是独立真相源;分仓唯一判据是『最广的分发面与最敏感的内容不能同仓』"
 canon: repo-topology
-adrs: ["0096", "0072", "0082", "0049"]
-last_reconciled: "2026-08-06"
+adrs: ["0098", "0096", "0072", "0082", "0049"]
+last_reconciled: "2026-08-08"
 ---
 
 # 存储拓扑
@@ -31,7 +31,7 @@ last_reconciled: "2026-08-06"
 | 仓 | 关系 | 物理位置 | 装什么 | 谁 clone |
 |---|---|---|---|---|
 | **`one-creator`** | **本体** | 本仓 | 声明层(`team/` `project/` `goal/` `infra/` `context/` `workitem/`)· 代码 · `docs/{design,adr,product,research}` | 所有开发机;`windows-vps` **只读** |
-| **`oc-brain-bus`** | **备份**(单向上行) | `hermes-home/`(本仓 gitignored,自带 git) | `memories/` · `profiles/*/SOUL.md` · `cron/` · **WorkItem manifest** | **只有核心机** |
+| **`oc-brain-bus`** | **备份**(单向上行) | `hermes-home/`(本仓 gitignored,自带 git) | `memories/` · **`memory/`(中心 Memory 空间,ADR 0098 新增)** · `profiles/*/SOUL.md` · `cron/` · **WorkItem manifest** | **只有核心机** |
 | **`oc-notebook-bus`** | **双向同步** | `notebook/`(本仓 gitignored,自带 git) | 个人知识库(纯 md) | 核心机 + Mac(Obsidian) |
 | ~~`oc-work-bus`~~ | ⛔ **已退役(ADR 0098)** | — | 过程文件已并入中心 Memory 空间,随 `oc-brain-bus` 备份 | — |
 

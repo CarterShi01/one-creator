@@ -5,7 +5,7 @@ status: current
 summary: "第五频道「目标」的声明层:areas.yaml(永不结束·持配额)与 goals.yaml(有终点·持 horizon)两张表 · 项目归属唯一使错配度不再均分 · 阈值与基准 · FocusFrame 降为派生"
 canon_ref: concept-hierarchy
 adrs: ["0076", "0073", "0074", "0065", "0069"]
-last_reconciled: "2026-07-27"
+last_reconciled: "2026-08-08"
 ---
 
 # 领域与目标层(goal-attention-layer)

@@ -3,7 +3,7 @@ doc: design
 title: "交互对齐 — 手(CC/Codex)↔ Hermes 三处一致 + 四轴命令"
 status: current
 adrs: ["0011", "0013", "0020", "0021", "0004", "0009", "0029", "0093", "0094"]
-last_reconciled: "2026-08-06"
+last_reconciled: "2026-08-08"
 ---
 
 # 交互对齐(手 ↔ Hermes)
@@ -126,7 +126,7 @@ P1–P5 打底 + #1–#8 收口,**本章设计已全部实现并各自测过**(�
 |---|---|---|
 | **#1** | 门改 **gate-B(board 有活卡)** + 空队列闭嘴(修正 P1 钉错 marker) | `hooks/lib/oc-gate.py` + 4 hook + projector |
 | **#2** | **历史:** `/team` 统一命令(咨询↔拆↔落卡一条对话 · 显式落卡门 · 递归 · 项目作用域 · 执行下放 subagent);当前已由 `/do` 取代 | `command-surface.md` · `team/core/roles/cto.md` |
-| **#3** | ~~consult 暴露原生 `_SYSTEM_PROMPT`+roster~~ → **ADR 0033 步① 改:`routing_surface` 只返 roster 描述,CC 读描述自路由(去私有 prompt 脆耦合;路由面=描述本身,ADR 0016)** | `brain-mcp/native/team/routing.py` |
+| **#3** | ~~consult 暴露原生 `_SYSTEM_PROMPT`+roster~~ → **ADR 0033 步① 改:`routing_surface` 只返 roster 描述,CC 读描述自路由(去私有 prompt 脆耦合;路由面=描述本身,ADR 0016)** | `brain-mcp/domains/team/routing.py` |
 | **#4** | **`/track` 退役**并入 `/team`(projector 删 stale,不碰用户命令) | `project.sh` |
 | **#5** | ~~routing 必须 import 原生、prompt==`_SYSTEM_PROMPT`~~ → **ADR 0033 退役 `selftest_routing`(它在给一个已删的耦合兜底);改由 `selftest_hermes_contract` 守残留 kanban_db 面** | (retired) |
 | **#6** | **command projector** = per-hand 物化(`surfaces:` 声明 cc/codex);**绝不进 Hermes**(动词原生,不对称) | `commands/README.md` · `project.sh` |
@@ -201,7 +201,7 @@ L0  卡内 subagent（失明层，tool-policy 已强制）：只 Read/Edit/Bash�
    (work_*/learn_deposit/recall_*);创始人座舱 `:8932`(persona=orchestrator)再注册 team_*(规划)+ cockpit_api
    原语/家务。**手 persona 干脆不注册 team/cockpit** → thin `tools/list` 恰好 9,写原语连出现都不出现 =
    ADR 0011 失明在 wire 上成立,不是纪律。(12 意图中 team_* 3 个是 cockpit-only,故手面 = 9。)
-   > **ADR 0034 Phase 3**:注册真相源升级为 `surface.surface_for(principal, role)` 能力清单(`brain-mcp/gate/surface.py:30`,
+   > **ADR 0034 Phase 3**:注册真相源升级为 `surface.surface_for(principal, role)` 能力清单(`brain-mcp/kernel/boundary/surface.py`,
    > fail-closed),取代 `is_orchestrator()` env 二分。**向后兼容**:旧 `OC_MCP_PERSONA` 派生 role,两实例部署与
    > 9/12 意图分割不变;新增 principal 维度供审计/单独收权。完整 role-in-URL(单进程按连接发不同面)待 FastMCP 多挂载。
 2. **brain-mcp 按纵切重组**:意图层 = `intent/{control,serve,cockpit}/` 三目录 —— `intent/control/{dispatch,work_api,learn_api}.py`
@@ -222,11 +222,20 @@ Phase A–C + `/brain` + ADR 重编号已并入 master(a209859),vendor-free 自�
 > **thin=12 / 座舱=24** —— thin 加了 `team_surface/team_roster/team_resources`(只读咨询下放打工面,/team 咨询
 > 与 `.oc/team.json` 缓存刷新靠它);座舱另加 `squad_get/squad_set`(squad 权威,cockpit-only)、`team_discuss`、
 > `team_resources`。上段 9/20 是当时快照,别拿来对表;分层原则(写经 L1 门 / 只读可直调)不变。
+>
+> **⚠️ 目录形态已被 ADR 0099 取代(2026-08-08)**:上面第 2 条的**纵切三目录**
+> `intent/{control,serve,cockpit}/` 已不存在 —— brain-mcp 改为**按域分解**
+> `domains/`(13 个域)+ `usecases/` + `kernel/` + `app/` + `offline/`。
+> 意图层的 `*_api.py` 现在住 `app/`,L3 适配层住对应的 `domains/<d>/`。
+> **"绝不 import hermes_cli"这条纪律没变,只是升级成了可机检的九条结构不变量**
+> (`brain-mcp/tests/selftest_architecture.py`);当年的 `selftest_layering.py` 是它的前身。
+> 现役面实测 **hand=39 / cockpit=94 / panel=56**,见 [`control-plane.md`](control-plane.md)。
+> 骨架见 [`brain-mcp-architecture.md`](brain-mcp-architecture.md)。
 
 ### 9.1 recall 检索实现分级(2026-07-04 定;现在不动,只记触发条件)
 
 **现状**:`recall_memory` / `recall_notebook` 的实现是**精确子串 grep**(逐行 `q in line.lower()`,
-max 40 hits,无排序;`brain-mcp/native/memory/memory_tools.py` / `native/notebook/notebook_tools.py`)。
+max 40 hits,无排序;`brain-mcp/domains/memory/memory_tools.py` / `brain-mcp/domains/notebook/notebook_tools.py`)。
 语料 ~130 个 md(memories 67 + notebook 65),一轮 grep 全覆盖;语义容错靠调用方本身是 LLM
 (多关键词改写重试 = agentic retrieval)。**embedding RAG 现阶段是负收益**:embedding 索引是派生状态、
 源一改就漂移(违反 as-code 一致性不变式)、常驻向量库吃小机器、多一个可锁死依赖;OC 真正的

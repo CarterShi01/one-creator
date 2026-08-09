@@ -113,5 +113,9 @@ def infra_api():
 
 
 def capability_api():
-    """Load the global Capability Catalog public API."""
-    return _public_api("oc_capability_api", "capability", "api.py")
+    """Team 的能力目录读写门(ADR 0101:从 capability/ 并回 team/)。
+
+    函数名保持 `capability_api` 不变 —— 它描述的是**读什么**(能力目录),
+    不是**住哪**;改名会波及十几处调用点却零语义收益。
+    """
+    return _public_api("oc_capability_api", "team/materialize/model", "catalog_api.py")

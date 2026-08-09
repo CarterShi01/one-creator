@@ -1,11 +1,11 @@
 ---
 doc: design
 title: "存储面 — 六种介质 · 介质/派生物/备份通道三层 · 有界结构 vs 无界正文"
-status: draft
-summary: "存储形态由四问(谁写·增长有没有界·归谁·谁读)推导,不由技术偏好选;先把介质/派生物/备份通道三层分开,再落六种介质;oc.db 存有界结构、Memory 存无界正文;三条不变量:一处 authority 其余非派生即引用、隔离结构性、authority≠存储形态且没有任何逻辑读备份"
+status: current
+summary: "存储形态由四问(谁写·增长有没有界·归谁·谁读)推导,不由技术偏好选;先把介质/派生物/备份通道三层分开,再落六种介质;oc.db 存有界结构(workitem/record/work_lease/session/export_state 五张表)、Memory 存无界正文;三条不变量:一处 authority 其余非派生即引用、隔离结构性、authority≠存储形态且没有任何逻辑读备份 —— M0–M4 已落地,squad/usage/ownership 三样经论证留在 oc.db 之外"
 canon: storage-plane
-adrs: ["0099", "0097", "0096", "0091", "0086", "0081", "0066", "0062", "0049", "0033", "0021", "0005"]
-last_reconciled: "2026-08-07"
+adrs: ["0100", "0099", "0098", "0097", "0096", "0091", "0086", "0081", "0066", "0062", "0049", "0033", "0021", "0005"]
+last_reconciled: "2026-08-08"
 ---
 
 # 存储面(storage-plane)
@@ -14,7 +14,10 @@ last_reconciled: "2026-08-07"
 > [`memory-plane.md`](memory-plane.md);迁移动作在
 > [`../briefs/storage-convergence-spec-and-plan.md`](../briefs/storage-convergence-spec-and-plan.md)。
 >
-> 落地后本章**吸收** [`runtime-storage-plane.md`](runtime-storage-plane.md)(它讲的是 §3 的 ② 那一格)。
+> **落地状态(2026-08-08)**:storage-convergence M0–M4 已进 master ——中心 Memory 空间建成、
+> ADR 0096 的整套跨机机制删除、`record` 表补上 `owner` 列、`project.members` 从死字段变承重。
+> 本章下文的"终态"因此**已经是现状**,§6 保留迁移表是为了让读者知道东西**从哪搬来的**。
+> [`runtime-storage-plane.md`](runtime-storage-plane.md) 仍单独存在(它展开 §3 的 ② 那一格)。
 
 ## 0. 一句话
 
@@ -36,7 +39,10 @@ last_reconciled: "2026-08-07"
 2. **备份通道只出不进。** 任何逻辑读备份格式即 bug —— 那等于拿一份可能落后的副本当基准。
 3. **介质必须进备份。** 不在备份白名单里的介质 = 一次磁盘故障就永久丢失。
 
-> ⚠️ 三条今天各有一处现役违反,见 §6 与实施计划;它们不是零散 bug,是缺这个分层的同一后果。
+> ✅ 三条曾各有一处现役违反(它们不是零散 bug,是缺这个分层的同一后果),已随 storage-convergence
+> M0–M4 修完:备份格式当基准的陈旧检测已退役(§5 I-3)、`record` 补上 owner 列(§5 I-2)、
+> `oc-work-bus` 整仓退役(§6.1)。派生物今天集中在 `.gen/`(根)· `context/.gen/` ·
+> `project/.gen/` · `workitem/.gen/` · `team/.gen/`,各自带 `--check` 由模块闸守。
 
 ## 2. 四问定介质
 
@@ -58,16 +64,21 @@ last_reconciled: "2026-08-07"
    goal/core  project/core  team/core  infra/core  context/core  workitem/core(契约)
 
 ② oc.db         B 块 · 机器写 · 恒有 owner · 无界 · 【有界结构】
-   work · execution_ref · agent_run · record · lease · session · ownership · usage · squad
+   五张表(`brain-mcp/kernel/oc_store.py::SCHEMA_SQL`):
+   workitem · record · work_lease · session · export_state
+   ⚠️ squad / usage / ownership **不在**这五张表里,见下方"② 之外还没进来的"
 
 ③ Memory        tier1 + tier3 · 中心化 · 恒有 owner · 【无界正文】
-   <center>/memory/<project>/            项目长期
-   <center>/memory/<project>/<wi>-<slug>/ 单期 Context
+   根 = `OC_MEMORY_ROOT` > `<HERMES_HOME>/memory` > 仓内兜底
+   (`brain-mcp/domains/memory/memory_space.py::root()`)
+   <root>/<project>/                项目长期(tier3)
+   <root>/<project>/<wi>-<slug>/    单期 Context(tier1)
    引擎 Basic Memory(只被 brain-mcp 消费)· 详见 memory-plane.md
 
 ④ Notebook      人的学习笔记 · SilverBullet · 独立 repo · 不与 ③ 合并
 
-⑤ 平台          _platform/users.json · 在所有用户家之外 · 原子写
+⑤ 平台          _platform/users.json · _platform/ownership.json
+                在所有用户家之外 · 原子写(`brain-mcp/domains/identity/ownership.py`)
 
 ⑥ 外部 authority(不碰,只读导出补备份)
    Hermes kanban.db · Hermes cron/jobs.json · Gateway(无存储)
@@ -83,6 +94,16 @@ last_reconciled: "2026-08-07"
 | ④ Notebook | 人写给人的 |
 | ⑤ 平台 | 跨用户的事实 |
 | ⑥ 外部 | 不是我的 |
+
+### ② 之外还没进来的三样(诚实清单)
+
+设计上属于 ②(机器写 · 有 owner),实现上还在别处 —— 写在这里是为了别让读者以为 `oc.db` 已经收全:
+
+| 什么 | 今天住哪 | 为什么还没进 |
+|---|---|---|
+| `squad`(项目开了哪些角色/能力) | `hermes-home/projects/<slug>/squad.yaml`(`domains/project/projects_registry.py::squad_path()`) | 它同时是 ADR 0039 的运行态**与**人可手改的开关,搬进 DB 会失去后者 |
+| `usage` 事件流 | JSONL,`team/materialize/state/oc_usage.py::record()` | 遥测第一纪律是不阻塞主流程;M4c 只给信封加了**可选** `user` 键,没搬存储 |
+| `ownership` 旁表 | `_platform/ownership.json`(⑤) | 它是**跨用户**事实,按定义住在所有人家之外,不属于任何一家的 `oc.db` |
 
 ## 4. ② 与 ③ 的边界:有界结构 vs 无界正文
 
@@ -119,51 +140,65 @@ WorkItem 只持 ref。
 不靠"每个查询记得带 owner"。**custody 层永不发裸连接**,只发 `Store(principal)` —— 它的每个方法
 都已经带上归属条件。忘不了,因为没有能忘的地方。
 
-这是把 [`tenancy.md`](tenancy.md) 那句"承重墙是数据面"从**纪律**变成**类型**。今天
-`record` 表没有 `owner` 列而 `workitem`/`session` 有(`brain-mcp/kernel/oc_store.py`),
-正是"一张表一张表 ad-hoc 加"的结果。
+这是把 [`tenancy.md`](tenancy.md) 那句"承重墙是数据面"从**纪律**变成**类型**。
+
+**已修**(storage-convergence M4 / ADR 0098):`record` 曾是唯一没有 `owner` 列的运行期表,
+而 `records_api` 又零归属闸、快照也不裁 —— 四层都没有,于是任何已认证用户 `record_list`
+就能拿到全部用户的回执(含 `actor: principal://<别人>` 与别人 WorkItem 的 id)。
+今天四张运行期表 `workitem` / `record` / `session` 都带 `owner` 列
+(`brain-mcp/kernel/oc_store.py::SCHEMA_SQL`),`work_lease` 靠 `(board, card_id)` 主键
+经板归属间接判。
+
+⚠️ `owner` 默认值是 `''` = **未归属**,不是"属于创始人" —— 同 `ownership.owner_of` 纪律。
+存量行升级后一律是 `''`,`records_tools.list_(principal=…)` 对它们的处置是这条纪律的落点。
 
 ### I-3 · authority ≠ 存储形态;且没有任何逻辑读备份
 
 ADR 0097 已经证明两者可分离:WorkItem 的 authority 一个字没变,存储从 YAML 换成 SQLite,
 YAML 降级为**写时导出的备份格式**。
 
-推论:**导出只出不进。** 今天 `context/context-ops/create-workitem-context.py` 的跨机陈旧检测读的是
-`<home>/projects/*/workitems/<id>.yaml` —— 那是备份格式。用备份当正确性基准,在导出脏窗口里会
-静默判错。
+推论:**导出只出不进。** 曾经的一处违反已修:`context/workitem/materialize/create-context.py`
+的跨机陈旧检测读的是 `<home>/projects/*/workitems/<id>.yaml` —— 那是备份格式,用它当正确性
+基准会在导出脏窗口里静默判错。M3 随「索引 · 陈旧」两道检查一并退役,只留下第 3 道漂移检查。
 
-## 6. 终态字段归属
+## 6. 字段归属(M0–M4 已落地)
 
-> 本节只写**终态在哪**;**怎么搬**在实施计划。
+> 本节写**东西现在在哪、从哪搬来的**;搬的过程在实施计划。
 
-### 6.1 删(位置不再是状态)
+### 6.1 已删(位置不再是状态)
 
-③ 中心化之后,ADR 0096 那条"ref 是身份、位置是状态"里的**位置变成了常量**,于是整套跨机机制失去存在理由:
+③ 中心化之后,ADR 0096 那条"ref 是身份、位置是状态"里的**位置变成了常量**,于是整套跨机机制
+失去存在理由,已随 M3 删除:
 
-| 删什么 | 今天在哪 |
-|---|---|
-| `context.locations[]` · `context.shared_at` · `context.shared_revision` · `context.origin_hand_ref` | `workitem/core/workitem.schema.json` |
-| `sharing_required()` · `staleness()` | `brain-mcp/domains/work/workitem_service.py` |
-| **`oc-work-bus` 整个 git 仓** | [`repo-topology.md`](repo-topology.md) |
-| 跨机陈旧检测 | `context/context-ops/create-workitem-context.py` |
+| 删了什么 | 原来在哪 | 现状 |
+|---|---|---|
+| `context.locations[]` · `context.shared_at` · `context.shared_revision` · `context.origin_hand_ref` | `workitem/core/workitem.schema.json` | 已删净 |
+| `sharing_required()` · `staleness()` | `brain-mcp/domains/work/workitem_service.py` | 已删,原址留一行退役说明 |
+| **`oc-work-bus` 整个 git 仓** | [`repo-topology.md`](repo-topology.md) | 已退役,仅 ADR 里留作决策史 |
+| 跨机陈旧检测 / `index.yaml` / `.gitignore` 三件套 | `context/workitem/materialize/create-context.py` | 三道检查剩一道(漂移) |
 
 **顺带解掉一处错名**:`execution_policy` 今天同时编码"谁能做"(路由)与"要不要推总线"(分发),
 `sharing_required()` 直接读它 —— 给一件活多加一只备选手会静默把"一个字节都不出本地"翻成"必须推总线"。
 删掉分发那半,`execution_policy` 回到只管路由。
 
-### 6.2 迁
+### 6.2 已迁
 
-| 今天 | 终态 | 备注 |
+| 原来在 | 现在在 | 备注 |
 |---|---|---|
 | `~/.oc/work/<user>/<proj>/<wi>-<slug>/` | **③ 中心** | 位置反转;手侧只留可丢弃 cache |
 | `hermes-home/projects/<slug>/memory.md` | ③ tier3 | |
 | `hermes-home/projects/<slug>/{docs,notes,resources}/` | ③ | |
-| `hermes-home/resources/` | ③ 全局空间 | |
+| `hermes-home/resources/` | ③ 全局空间 | `memory_space.global_dir()` |
 | `hermes-home/memories/global-notes.md` | ③ 全局空间 | |
-| `artifact-index.yaml`(项目 repo) | ③ 单期目录内 | `artifact_index_ref` 从 `repo://` 改 `work://` |
-| `hermes-home/projects/<slug>/squad.yaml` | ② | 运行态,有 owner |
-| `hermes-home/projects/<slug>/hermes-usage-state.json` | ② + **加 owner 列** | 今天事件信封 `{ts,kind,name,hand,outcome}` 无 user |
-| `hermes-home/memories/.reflux/pending.md` | ② | 运行期队列 |
+| `artifact-index.yaml`(项目 repo) | ③ 单期目录内 | `artifact_index_ref` 已从 `repo://` 改 `work://`(`workitem/core/workitem.schema.json`) |
+
+**未迁,且判断是对的**(原计划要搬进 ②,实施时推翻):
+
+| 什么 | 留在哪 | 推翻理由 |
+|---|---|---|
+| `squad.yaml` | 原地 | 它同时是运行态与人手改的开关 |
+| `hermes-usage-state.json` | JSONL 原地 | 遥测不阻塞主流程;M4c 只加了可选 `user` 键 |
+| `hermes-home/memories/.reflux/pending.md` | 原地 | `domains/memory/reflux.py::_pending_path()`,git-backed 的周报累加器,不是需要事务的队列 |
 
 ### 6.3 不迁(联邦引用不吞并)
 
@@ -176,15 +211,18 @@ YAML 降级为**写时导出的备份格式**。
 
 ### 6.4 死字段归位
 
-③ 一旦建立,两个今天零承重的声明字段会重新承重:
+③ 建立之后,原先零承重的声明字段重新承重:
 
-| 字段 | 今天 | 终态 |
+| 字段 | 原来 | 现在 |
 |---|---|---|
-| `project.members` | **5 个项目 0 个写**,`project_upsert` 连参数都没有 | **③ 的可见性判据** |
-| `project.exposure` | 承重塌成"description 能不能出境"(`kernel/boundary/egress.py`) | **③ 正文能否出私域** —— 恢复 ADR 0066 原职责 |
-| `project.category` | 与 `area` 字面撞名、语义重叠 | **建议废** |
-| `infra hands.capacity.max_active` | 零消费者 | 接基建频道产能 gap,或删 |
-| `infra machines.trust_zone` | 零消费者 | 接 ADR 0082 穿透分级,或删 |
+| `project.members` | **5 个项目 0 个写**,`project_upsert` 连参数都没有 | ✅ **已承重** = ③ 的可见性判据。唯一判据源是 `projects_registry.members_of()`,由 `app/wiring.py` 同时注入 `memory_center` 与 `workitem_dispatch` —— **刻意不另写第二份**,否则会出现"手读得到但座舱看不见"这类最难查的不一致 |
+| `project.exposure` | 承重塌成"description 能不能出境"(`kernel/boundary/egress.py`) | ③ 正文能否出私域(恢复 ADR 0066 原职责) |
+| `project.category` | 与 `area` 字面撞名、语义重叠 | **建议废**(未动) |
+| `infra hands.capacity.max_active` | 零消费者 | 未动 |
+| `infra machines.trust_zone` | 零消费者 | 未动 |
+
+> `members` 需要人**手写一次**才生效 —— 迁移不会凭空造出成员名单,空 members 在
+> `memory_center` 里按 fail-closed 处理(看不见 · 不存在 · 语法不合三者同貌 `MemoryNotFound`)。
 
 ## 7. 关键不变量 / 边界
 

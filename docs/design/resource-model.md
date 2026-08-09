@@ -4,8 +4,10 @@ title: "资源模型 — 底座/资源/profile 三层 · profile 自包含分发
 canon: resource-model
 status: current
 adrs: ["0047", "0048", "0034", "0036", "0044", "0024", "0051", "0052", "0053", "0060", "0077"]
-last_reconciled: "2026-07-28"
+last_reconciled: "2026-08-08"
 ---
+
+> 📌 **命名换算(ADR 0099,2026-08-08)**:本章旧称的统一资源注册表 `resources.yaml` 已从 team 搬出、升级为**全局能力目录** `team/core/catalog.yaml`(122 条);schema 同步为 `team/core/catalog.schema.json`。语义一字未改 —— Team 从此只留 role/profile/binding。
 
 # 资源模型(底座 / 资源 / profile · 自包含分发 · 两模式)
 
@@ -18,7 +20,7 @@ last_reconciled: "2026-07-28"
 
 > **术语边界(ADR 0077):**本文的“资源”专指 **Team 能力域内部**可 bind/分发的
 > skill/mcp/plugin 等 capability citizen,不是 Goal/Project/Task/Team/Infra 五个管理域的总称。
-> Task 不是 `resources.yaml` 的新 kind;Task 通过 `assignedAgentRef` 消费 Team 能力,通过
+> Task 不是 `team/core/catalog.yaml` 的新 kind;Task 通过 `assignedAgentRef` 消费 Team 能力,通过
 > `backendRef` 消费 Infra provider。Brain MCP 在本文镜头中是共享 substrate,在全系统结构镜头中
 > 同时是 Central Control Kernel——两个判断分属不同维度,不冲突。
 
@@ -52,7 +54,7 @@ last_reconciled: "2026-07-28"
 
 | 族 | 本质 | 与 profile 的包含 | 分发 | 判据(数据里就有) |
 |---|---|---|---|---|
-| **内容件** | 内容/prompt-ware/文件/bundle | **被包含**(拷进 profile) | 随 profile,从不单独 | `resources.yaml` 无 transport/endpoint |
+| **内容件** | 内容/prompt-ware/文件/bundle | **被包含**(拷进 profile) | 随 profile,从不单独 | `team/core/catalog.yaml` 无 transport/endpoint |
 | **服务件** | 共享运行服务(端点/进程/二进制) | **不被包含**,profile 持**指针** | 服务独立部署(infra),profile 带指针 | 有 `transport`/`endpoint`/`invoke:tool` |
 
 > **两种"共享"必须分开**:① superpowers 绑给多 profile、**各含一份** = 共享-by-绑定(内容件,包含);② brain-mcp/a-browser 被 N profile 连**同一实例** = 共享-by-运行实例(服务件/底座,不含)。"被多 profile 用" ≠ "不被包含"。
@@ -63,10 +65,10 @@ last_reconciled: "2026-07-28"
 |---|---|---|
 | 内容件 | 内容本体嵌入 | — |
 | 服务件 | 指针/配置列入 | 运行实例(底座,共享) |
-| 源定义 | — | 中心 DRY 源 `resources.yaml`(定义一次、被引用,不每 profile 复制定义) |
+| 源定义 | — | 中心 DRY 源 `team/core/catalog.yaml`(定义一次、被引用,不每 profile 复制定义) |
 | 结果 | **自描述、自足、可移植**(= A2A AgentCard 本质):运行所需的"知识"完全在 profile 内 | 不重复源、不重复运行实例 |
 
-- **源 vs 分发别混**:`resources.yaml`=源(DRY,superpowers 定义只一份);`gen-profiles/install-team`=分发(把 profile 的 **resolve 后声明**物化进它)。"profile 为分发单元" **≠** 取消注册表。
+- **源 vs 分发别混**:`team/core/catalog.yaml`=源(DRY,superpowers 定义只一份);`gen-profiles/install-team`=分发(把 profile 的 **resolve 后声明**物化进它)。"profile 为分发单元" **≠** 取消注册表。
 - **业界一致**:A2A AgentCard / CrewAI Agent / Letta / OpenAI Assistant —— agent 都是自包含 tool/skill 声明的单元;**没有谁把"agent 的能力声明"独立于 agent 分发**。独立分发的是**底座**与**源**,不是能力声明。
 
 ## 4. gateway 的 per-profile 工具收窄(底座/资源 二分的必然)
@@ -149,11 +151,11 @@ Mode B 运行态 = squad / 本地(per-project · 人 toggle · 松):ad-hoc enabl
 
 | 圈 | 文件 | 类别 | 是否 core |
 |---|---|---|---|
-| **内核** | `team/core/resources.yaml`(+schema) | 元素:有哪些能力 | ✅ **core**(你手写)|
+| **内核** | `team/core/catalog.yaml`(+schema) | 元素:有哪些能力 | ✅ **core**(你手写)|
 | **内核** | `team/core/roster.yaml`(+schema) | 元素:有哪些角色 + 配装 | ✅ **core**(你手写)|
 | 编译态 | `team/materialize/model/manifest.schema.json` | **派生**:roster→编译 IR(机器算)| ❌ 非 core(管线)|
 | 适配 | `team/core/hands.yaml`(原 engines)| **元素+投影矩阵**:有哪些手 + capability-matrix | ✅ **core**(落地裁决:hands 键是 hand 硬轴的对齐真相源,归 core;原设计判非 core,2026-07 迁移时修正)|
-| 横切 | ~~hooks.yaml~~ **已退役**:hook 声明升 `kind:hook` 进 `resources.yaml`,impl 住 `materialize/compile/cc/hooks/` | **动作**:某时刻自动注入 | 声明 ✅ core(随 resources.yaml)/ impl ❌ |
+| 横切 | ~~hooks.yaml~~ **已退役**:hook 声明升 `kind:hook` 进 `team/core/catalog.yaml`,impl 住 `materialize/compile/cc/hooks/` | **动作**:某时刻自动注入 | 声明 ✅ core(随 team/core/catalog.yaml)/ impl ❌ |
 | 运行态 | `hermes-home/projects/<slug>/squad.yaml` | **状态**:项目现场启用子集 | ❌ 非 core(不在 repo)|
 
 - **第一性结论**:有 3 只手 + 多项目 + 横切纪律,上述 6 类概念一个都删不掉;能改进的是**命名 + "core 源码 vs 管线"的分层**,不是删结构。
@@ -181,7 +183,7 @@ Mode B 运行态 = squad / 本地(per-project · 人 toggle · 松):ad-hoc enabl
 → 所以 OC **不声明 `toolset` 资源、不在 roster 绑 toolset**:
 - **执行角色**:不 emit `toolsets:` → 引擎默认全开;`disabled_toolsets`(profile 字段,引擎原生命名,passthrough)保留作"减法旋钮"。
 - **CC 侧**:`tool-policy.yaml` → subagent `tools:` 白名单收窄(原生工具,非资源)。
-- 引擎工具是 **per-hand 引擎面**,不是跨生态分发的资源,故不在 `core/resources.yaml`。
+- 引擎工具是 **per-hand 引擎面**,不是跨生态分发的资源,故不在 `team/core/catalog.yaml`。
 
 ### 10.3 OC 自建系统能力 = `mcp` + `tags: [system]`(不新增 kind)
 
@@ -226,7 +228,7 @@ workflow 跟 team 一样有**消费侧**和**建设侧**两个对称面,各自�
 
 ### 10.6 schema 设计(扁平 union,非 per-kind 子 schema)
 
-`resources.schema.json` 每条 = 扁平对象:`name` + `labels{kind, hand, project, division?, tier?, tags?, substrate?}` + **top-level 标准协议字段**(`transport`/`endpoint`/`identity` for mcp · `license` for cc-plugin)+ `metadata`(松散)。设计规则(schema 自述):**top-level 只放行业标准协议字段;OC 分类全进 labels;松散进 metadata**。是 **K8s 式 envelope + kind 判别**,**非** per-kind `if/then` 条件 schema —— kind↔字段匹配靠约定/description,不被 schema 强制(`additionalProperties:false` 只挡未知字段)。标准字段集小(4 个)时够用;膨胀了再升 per-kind 子 schema。
+`team/core/catalog.schema.json` 每条 = 扁平对象:`name` + `labels{kind, hand, project, division?, tier?, tags?, substrate?}` + **top-level 标准协议字段**(`transport`/`endpoint`/`identity` for mcp · `license` for cc-plugin)+ `metadata`(松散)。设计规则(schema 自述):**top-level 只放行业标准协议字段;OC 分类全进 labels;松散进 metadata**。是 **K8s 式 envelope + kind 判别**,**非** per-kind `if/then` 条件 schema —— kind↔字段匹配靠约定/description,不被 schema 强制(`additionalProperties:false` 只挡未知字段)。标准字段集小(4 个)时够用;膨胀了再升 per-kind 子 schema。
 
 ---
 
@@ -243,7 +245,7 @@ workflow 跟 team 一样有**消费侧**和**建设侧**两个对称面,各自�
 | 家 | `team/core`(`labels.tier`,git,可 select) | state 库(`$HERMES_HOME/projects/one-creator/`,经 `oc_paths.py`) |
 | 谁写 / 谁读 | 人 / selector·gen·推荐器 | 机器(dispatch+CC hook,metadata-only)/ checkup·推荐器 |
 
-铁律:usage 绝不进 `resources.yaml`;tier 绝不进 state 库。只在**推荐器读时**撮合 `sort_key=f(tier 先验, usage 证据)`,不回写。反例钉死:`a-win` = tier-0 基础件**但** usage 极低,合并就表达不了。
+铁律:usage 绝不进 `team/core/catalog.yaml`;tier 绝不进 state 库。只在**推荐器读时**撮合 `sort_key=f(tier 先验, usage 证据)`,不回写。反例钉死:`a-win` = tier-0 基础件**但** usage 极低,合并就表达不了。
 
 ### 11.2 `tier:0` = 共享货架(取代 execution-plan E6 base profile)
 `tier:0` 资源装在**手全局作用域**(`~/.claude/` 等),供手**裸用(无 profile)**时有默认 skill/mcp/plugin;per-role profile 在货架默认上叠自己的 `bind`。对 E5『citizen 不得 profile-less』**豁免**(它是手全局默认,非某角色公民)。用 `hand`/`project` 既有轴定向。**比 E6 干净**:属性长在资源自身(单源),不造合成 base profile、不散进 `hands.yaml`。

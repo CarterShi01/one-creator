@@ -2,10 +2,10 @@
 doc: design
 title: "hermes-home/ — 大脑运行时之家:内容分类 · authority 联邦 · 备份边界"
 status: current
-summary: "hermes-home 是大脑的原生 home,也是唯一自带 git 的一级目录;OC 借它的形状不改它的机制,内容各归各的 authority;家可嵌套——实例/用户/profile/workspace 四层各管一件事,平台表住在所有用户家之外;记忆两层已建(全局 curated + 每项目,经 reflux 回流)、运行日志一层未建;备份是白名单制,看板库不在其中是已知取舍"
+summary: "hermes-home 是大脑的原生 home,也是唯一自带 git 的一级目录;OC 借它的形状不改它的机制,内容各归各的 authority;家可嵌套——实例/用户/profile/workspace 四层各管一件事,平台表住在所有用户家之外;记忆自 ADR 0098 起分两处:上游原生 memories/(curated,不碰)与 OC 的中心 memory/ 空间(tier1+tier3),运行日志一层仍未建;备份是白名单制,oc.db 与看板库不在其中(前者靠导出、后者是已知取舍)"
 canon: brain-home
-adrs: ["0004", "0021", "0039", "0041", "0055", "0056", "0058", "0072"]
-last_reconciled: "2026-08-04"
+adrs: ["0098", "0097", "0004", "0021", "0039", "0041", "0055", "0056", "0058", "0072"]
+last_reconciled: "2026-08-08"
 ---
 
 # hermes-home/ — 大脑运行时之家
@@ -30,14 +30,23 @@ last_reconciled: "2026-08-04"
 |---|---|---|---|
 | `config.yaml` | 模型路由 · 审批模式 · 手的工作目录 | 上游原生 | ✅ |
 | `SOUL.md` | 大脑身份与路由 | 上游原生 | ✅ |
-| `memories/` | 全局 curated 记忆 + 项目记忆 | 见 §3 | ✅ |
-| `projects/<slug>/` | 每项目之家(身份 / 项目记忆 / squad / 用量状态) | OC(按 slug) | ✅ |
-| `resources/` | 跨项目共享资料库(工具文档 / 会议结论 / 第三方资料 / 操作经验) | OC(经 learn/resource) | ✅ |
+| `memories/` | 全局 curated 记忆(`MEMORY.md` / `USER.md`)+ reflux 队列 | 上游原生(ADR 0021 红线) | ✅ |
+| **`memory/`** | **中心 Memory 空间**(ADR 0098):tier1 单期 Context + tier3 项目长期正文 | OC(`domains/memory/`) | ✅ |
+| **`oc.db`** | 运行期结构化真相(workitem/record/lease/session) | OC(`kernel/oc_store.py`) | ❌ **DB 永不进 git**;写时导出的文本进 |
+| `projects/<slug>/` | 每项目之家(身份 / squad / 用量状态 / WorkItem 导出) | OC(按 slug) | ✅ |
 | `skills/` · `plugins/` | 技能与插件 | 上游原生 + OC 物化 | ✅ |
 | `cron/` | 原生定时任务 | 上游原生 | ✅ |
-| `_platform/` | 账号表与归属旁表 —— **平台级,在所有用户家之外** | OC(`brain-mcp/tenancy/`) | 表本身 ✅ / 初始密码 ❌ |
-| `users/<id>/` | 多用户开启时每人的家(profile 住在里面) | 见 §5 | ✅ |
+| `_platform/` | 账号表(`users.json`)与归属旁表(`ownership.json`)—— **平台级,在所有用户家之外** | OC(`brain-mcp/domains/identity/`) | 表本身 ✅ / 初始密码 ❌ |
+| `users/<id>/` | 多用户开启时每人的家(profile 与 `oc.db` 住在里面) | 见 §5 | ✅ |
 | `.env` · 看板库 · 缓存 | 密钥 / 运行态 | 见 §4 | ❌ |
+
+> ⚠️ **`memory/` 与 `users/` 的分区方向相反,别照抄。** `oc.db` 按家走
+> (多家开了就是 `users/<id>/oc.db`);中心 Memory **一个部署一个空间**,永远是
+> `<HERMES_HOME>/memory`,按 project 切、不按 user 切(`memory_space.root()` 刻意不经
+> `home_for(principal)`)。判据见 [`memory-plane.md`](memory-plane.md) §2。
+>
+> **已迁走**:`projects/<slug>/memory.md`、`projects/<slug>/{docs,notes,resources}/`、
+> 顶层 `resources/` 三处正文已随 storage-convergence M1 并进 `memory/`。读到旧路径别按"还在那"推理。
 
 `_platform/` 是 `users/` 的**兄弟而不是子孙**:平台表若住进某个用户家,那个用户就结构性地
 能改别人的账号。这条被断言钉死,见 [`tenancy.md`](tenancy.md)。
@@ -47,9 +56,10 @@ last_reconciled: "2026-08-04"
 
 > 知识中枢(notebook)**已从这里迁出**,现在是独立仓库。它不在大脑的家里。
 
-`resources/` 与 `projects/` 平级:它不是 team 能力注册表,也不是个人 notebook。它装的是
-跨项目可复用但还不一定可执行的资料 —— 工具/API 使用、外部文档摘录、会议讨论、操作手册。
-等它稳定成"agent 怎么做一类事",再经 `/learn` 提炼成 team skill。
+跨项目共享资料这一格仍然存在,只是**落点从顶层 `resources/` 换成了 `<HERMES_HOME>/memory/_global/`**:
+它不是 team 能力注册表,也不是个人 notebook,装的是跨项目可复用但还不一定可执行的资料 ——
+工具/API 使用、外部文档摘录、会议讨论、操作手册。等它稳定成"agent 怎么做一类事",
+再经 `/learn` 提炼成 team skill。
 
 ## 3. 记忆分层
 
@@ -57,10 +67,10 @@ last_reconciled: "2026-08-04"
 
 | 层 | 落点 | 状态 |
 |---|---|---|
-| **全局 / 共享** | 用户画像、跨项目约定、**指针** | ✅ 已建 |
-| **每项目** | `projects/<slug>/memory.md`,由回流管道从手上写入 | ✅ 已建 |
-| **每项目长文/资料** | `projects/<slug>/{docs,notes,resources}/`,由 `/learn` 显式分流写入 | ✅ 已建 |
-| **共享资料** | `resources/<domain>/...`,由 `/learn` 显式分流写入 | ✅ 已建 |
+| **全局 / 共享** | `memories/{MEMORY.md, USER.md}` —— 用户画像、跨项目约定、**指针** | ✅ 已建(留在上游原生面) |
+| **每项目** | `memory/<project>/*.md`(tier3),由回流管道写入 | ✅ 已建 · **M1 起在中心空间** |
+| **单期 Context** | `memory/<project>/<wi_id>-<slug>/`(tier1) | ✅ 已建 · M1 新增 |
+| **共享资料** | `<HERMES_HOME>/memory/_global/` | ✅ 已建 · **M1 起在中心空间** |
 | **对话 / 运行细节** | 拟落 `memories/runlogs/` | 🚧 **未建** |
 
 > **第三层没有落点。** 配置与注释里能看到这一层的**意图**(插件、目录、开关),
@@ -80,9 +90,13 @@ last_reconciled: "2026-08-04"
 
 | 落点 | 备份 | 盘坏后果 |
 |---|---|---|
-| 记忆 · 技能 · 定时任务 · 配置 · 身份 · 每项目之家 | ✅ | 可恢复 |
+| 记忆 · **中心 Memory 空间** · 技能 · 定时任务 · 配置 · 身份 · 每项目之家 | ✅ | 可恢复 |
+| **`oc.db` 本身** | ❌ **刻意** | 靠写时同步导出的 YAML/JSONL 恢复 —— 导出格式**同时是回滚路径**([`runtime-storage-plane.md`](runtime-storage-plane.md) §7) |
 | `.env` | ❌ 有意排除 | 按模板重填 |
 | **看板库** | ❌ | **看板、卡、事件蒸发**(记忆与技能不受影响) |
+
+> 中心 Memory 空间是**介质**(丢了就没了),故必须在白名单里;它的**索引是派生物**,
+> 不进备份、可重建。这条是 [`storage-plane.md`](storage-plane.md) §1 三层分法的直接推论。
 
 看板库无备份是**已知取舍并在案**,记在基建组件声明与待办清单里,不是遗漏。
 

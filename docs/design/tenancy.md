@@ -4,8 +4,8 @@ title: "用户维度 — 运行期资源归人、声明期资源共享;能力面
 status: current
 summary: "除 team/infra 的声明期资源外,一切运行期资源(WorkItem/Card/cron/会话/记忆/凭证/手)带 owner;用户轴挂 HERMES_HOME 层级而非 profile,家可嵌套;隔离不靠『看不见这个工具』而靠『这个工具查不到别人的数据』,故零上游依赖;平台表住所有用户家之外,归属走旁表不改上游记录;默认单用户行为逐字节不变,多用户 opt-in"
 canon: tenancy
-adrs: ["0011", "0033", "0034", "0055", "0072", "0079", "0080", "0081"]
-last_reconciled: "2026-08-04"
+adrs: ["0011", "0033", "0034", "0055", "0072", "0079", "0080", "0081", "0091", "0097", "0098"]
+last_reconciled: "2026-08-08"
 ---
 
 # 用户维度
@@ -87,6 +87,12 @@ $HERMES_HOME/users/<id>/                 用户家
 明文只在签发的返回值里出现一次、之后不可复现 —— 与准入 token 同一条纪律。
 
 **授权项目不在用户表里**,在项目声明层的 `members:`。存两处就是第二份真相,必然漂移。
+
+> ✅ **`members` 已从死字段变成承重字段**(ADR 0098):它现在是**中心 Memory 的可见性判据**,
+> 唯一判据源是 `projects_registry.members_of()`,由 `brain-mcp/app/wiring.py` 同时注入
+> `memory_center` 与 `workitem_dispatch` —— 与 `work_next` / 快照裁剪走同一条规则,
+> **刻意不写第二份**。同批修掉的还有 `record` 表缺 `owner` 列导致的跨用户回执泄漏
+> (四层都没闸,任何已认证用户 `record_list` 能拿到全部人的回执)。
 
 ## 4. 归属走旁表,不改上游记录
 

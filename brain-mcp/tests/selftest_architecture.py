@@ -175,14 +175,18 @@ check("★ 不变量 3:每个域要么持真相要么适配外部(两者皆无 =
 usecase_dir = os.path.join(BRAIN, "usecases")
 if os.path.isdir(usecase_dir):
     have = {f[:-3] for f in os.listdir(usecase_dir) if f.endswith(".py")}
+    # ⚠️ 2026-08-08:`compact_context` / `promote_context` 已删。它们是 ADR 0100 M4 建的,
+    #    但只打印清单、明确拒绝干活(「本机不执行搬运」),**除本闸外零调用者** ——
+    #    也就是说它们唯一的存在理由是让本闸变绿。不变量 4 说的是「碰 ≥2 个域的**写**动作
+    #    要有用例文件」,它们不写任何东西,按定义本就不该在这张清单里。
+    #    真正承重的那半(孤儿闸)在 `context/api.py::orphan_errors()`,由
+    #    `workitem_operations` 在关单路径上调 —— 那条留着。
     expected = {"open_work", "plan_work", "accept_work", "abandon_work", "pull_next",
                 "report_work", "respond_pending", "deposit_learning", "harvest_work",
-                "declare", "onboard_user",
-                # ADR 0100 (5): harvest 拆成两个动作,失败模式不同故必须分文件
-                "compact_context", "promote_context"}
+                "declare", "onboard_user"}
     missing_usecases = sorted(
         name for name in expected - have if "usecases:%s" % name not in KNOWN_VIOLATIONS)
-    check("★ 不变量 4:13 个用例都有文件", not missing_usecases, missing_usecases)
+    check("★ 不变量 4:11 个用例都有文件", not missing_usecases, missing_usecases)
 else:
     print("SKIP 不变量 4:usecases/ 尚未建立(W5)")
 

@@ -14,13 +14,22 @@ truth:
 refs:
   schemes: [workitem]
 resources:
-  providers: []
-  api_bindings: []
+  # ← board:// 的两件自 execution/domain.yaml 迁入(ADR 0101)
+  providers:
+    - brain-mcp/app/board_resources.py
+  api_bindings:
+    - brain-mcp/app/board_resources_api.py
   read:
     - uriTemplate: workitem://{project}/{workitem}
       visibility: scoped
       status: planned
-      note: 当前读面仍是 workitem_get/list tools;resource 化待下一阶段。
+      note: "当前读面仍是 workitem_get/list tools;resource 化待下一阶段。"
+    # ★ 板是 WorkItem 的**执行绑定**(runtime.board_ref),故 board:// 归这里。
+    #   自 execution/domain.yaml 迁入(ADR 0101):那个域只有一份 manifest、没有 core/,
+    #   truth 在 Hermes kanban 不在 OC —— 它不是一级公民,是 ③ 控制面的 adapter。
+    - uriTemplate: board://{project}/mine
+      visibility: scoped
+      status: implemented
 mutations:
   - name: workitem_create
     kind: create
@@ -130,77 +139,63 @@ disclosure:
 # 由 ledger[].ref 逐条锚定,**不占根位**(§3.1 创始人裁决)——「触发点与根不同源是允许的」。
 carriers:
   - id: spec
+    component: workitem
+    exposure: flowed
     subject: workitem
+    medium: memory-center
+    status: implemented
     role: truth
     truth_owner: workitem
-    root: true
-    budget: 8000
-    medium: memory-center
-    writer: [agent]
-    accrual: upsert
-    compact: in-place
-    promote_to: [project, principal]
-    trigger: subject_end
-    evict: retire
-    audience: [user, assistant]
     reads_via: [work-unit]
     schema: work-doc.schema.json
-    dir: ["<unit>/context"]
+    dir: [<unit>/context]
     template: templates/single/spec.md
-    status: implemented
+    promote_to: [project, principal]
+    evict: retire
+    audience: [user, assistant]
 
   - id: plan
+    component: workitem
+    exposure: flowed
     subject: workitem
+    medium: memory-center
+    status: implemented
     role: truth
     truth_owner: workitem
-    root_ref: spec
-    medium: memory-center
-    writer: [agent]
-    accrual: upsert
-    compact: in-place
-    trigger: subject_end
+    reads_via: [work-unit]
+    schema: work-doc.schema.json
+    dir: [<unit>/context]
+    template: templates/single/plan.md
     evict: retire
     audience: [user, assistant]
-    reads_via: [work-unit]
-    schema: work-doc.schema.json
-    dir: ["<unit>/context"]
-    template: templates/single/plan.md
-    status: implemented
 
   - id: report
+    component: workitem
+    exposure: flowed
     subject: workitem
+    medium: memory-center
+    status: implemented
     role: truth
     truth_owner: workitem
-    root_ref: spec
-    medium: memory-center
-    writer: [agent]
-    # ★ acceptance 折在这一条里:注册表的 note 明写 report_kind ∈ {qa, review, handoff,
-    #   acceptance},qa|review|handoff 住 <unit>/reports/,acceptance 住 <unit>/context/。
-    #   §6 把 acceptance 与 plan 并成一行是另一种分组;此处以**存量注册表**为基准(它是对的)。
-    accrual: upsert          # upsert + in-place ≡ curated —— 与存量 kind: curated 一致
-    compact: in-place
-    trigger: subject_end
-    evict: archive
-    audience: [user, assistant]
     reads_via: [work-unit]
     schema: work-doc.schema.json
-    dir: ["<unit>/reports", "<unit>/context"]
+    dir: [<unit>/reports, <unit>/context]
     template: templates/single/report.md
-    note: >-
-      report_kind ∈ {qa, review, handoff, acceptance}(闭集在 work-doc.schema.json)。
-      qa|review|handoff 住 <unit>/reports/report-<kind>.md;acceptance 住 <unit>/context/acceptance.md。
-    status: implemented
+    evict: archive
+    audience: [user, assistant]
+    # ★ acceptance 折在这一条里(carriers 因此是 23 条不是 24):acceptance 是一种 report_kind,
+    #   它的 dir 本来就是两个目录。以存量注册表为基准 —— 它是对的。
+    note: "report_kind ∈ {qa, review, handoff, acceptance}(闭集在 work-doc.schema.json)。qa|review|handoff 住 <unit>/reports/report-<kind>.md;acceptance 住 <unit>/context/acceptance.md。"
 
   - id: artifact-index
+    component: workitem
+    exposure: flowed
     subject: workitem
+    medium: memory-center
+    status: implemented
     role: truth
     truth_owner: workitem
-    root_ref: spec
-    medium: memory-center
-    writer: [agent]
-    accrual: append
-    compact: never
-    evict: archive           # = A2A Artifact,accepted 后不可变
     reads_via: [workitem-artifact]
-    note: 真相在 <center>/memory/<project>/<unit>/artifact-index.yaml,由 coordinator 单写;artifact:// 先经 WorkItem Store 定位 Project 与 Index。
-    status: implemented
+    evict: archive
+    note: "真相在 <center>/memory/<project>/<unit>/artifact-index.yaml,由 coordinator 单写;artifact:// 先经 WorkItem Store 定位 Project 与 Index。"
+

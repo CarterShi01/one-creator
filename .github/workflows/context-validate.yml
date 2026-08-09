@@ -33,26 +33,27 @@ jobs:
       - uses: actions/setup-python@v5
         with: { python-version: "3.x" }
       - run: pip install pyyaml jsonschema
-      - name: Context 注册表形检 + 红绿例(唯一性 / 死指针 / form 判别 / tier×目录 / harvest 派生)
+      - name: Context 声明形检 + 红绿例(唯一性 / 文种判别 / tier×目录 / harvest 派生)
         run: |
-          python3 context/context-ops/validate_registry.py
-          python3 context/context-ops/validate_registry.py --selftest
-      - name: 上下文分层的两道门(ADR 0100)—— 派生 tier 逐条相等 · ref scheme 三处齐备
-        # ★ 第一道是承重前置:它成立 = 新旧模型同时为真 = 主体轴的重排是零行为变更。
-        #   门红了改的是 derive_tier 的 (subject, medium) 判断,不是存量 tier,更不是放宽本门。
-        # ★ 第二道守的是「加 scheme」这个动作 —— 它此前没有任何闸,而少登记一处的后果是
+          python3 context/ops/validate_carriers.py
+          python3 context/ops/validate_carriers.py --selftest
+      - name: 两道结构门 —— carriers 结构(含 exposure 可见性) · ref scheme 三处齐备
+        # ★ exposure 那条守的是**真实机制**:documented 这一档的全部机制就是「一句说明让
+        #   agent 知道它存在与在哪」,说明不在 CLAUDE.md 里,这一档就是空的。
+        #   它取代了旧的索引树四闸 —— 那四条守的是声明自洽(链接得上就绿),
+        #   而 design → design-index → claude-md 一直绿、CLAUDE.md 却从没提过 docs/design/。
+        # ★ scheme 那条守的是「加 scheme」这个动作 —— 它此前没有任何闸,而少登记一处的后果是
         #   context_read 一律 not_found 且静默(work:// 是第一例,runlog 是第二例)。
-        #   靠人记得跑一次的门不是门,所以接在这里。
-        run: python3 context/context-ops/validate_registry.py --tier-parity --carriers --registry-parity --scheme-registration
+        run: python3 context/ops/validate_carriers.py --carriers --scheme-registration
       - name: carrier-catalog 派生物不漂(派生物必须有 --check —— storage-plane §1 规则 1)
         run: python3 context/materialize/compile/carriers.py --check
       - name: records 承载的 validator 与生命周期红绿例(源布局)
         run: |
-          python3 context/context-ops/validate-adr.py docs/adr
-          python3 context/context-ops/selftest_doc_lifecycle.py
-          python3 context/context-ops/selftest_workitem_docs.py
+          python3 context/documents/ops/validate-adr.py docs/adr
+          python3 context/documents/ops/selftest_doc_lifecycle.py
+          python3 context/workitem/ops/selftest_workitem_docs.py
       - name: WorkItem Context:索引 in-sync · 生成块不漂 · 总线那份不陈旧(ADR 0095/0096;CI 上够不到 manifest → 降级成员比对+形检,会明说)
-        run: python3 context/context-ops/create-workitem-context.py --check
+        run: python3 context/workitem/materialize/create-context.py --check
       - name: 本仓自装件不漂(install-context.sh 的输出应已提交)
         # 根因:docs/adr/{scripts,*.schema.json,context-registry.yaml,templates/work} 是 install-context.sh 的
         # 输出(本仓装自己),不是手抄副本。改了 context/core 或 context-ops 却没重跑 install,

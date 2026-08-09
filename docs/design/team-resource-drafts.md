@@ -3,8 +3,10 @@ doc: design
 title: "Team resource drafts: 统一候选、审批、晋级"
 status: draft
 summary: "把 skill/命令/role/binding 等 team 资源变更收敛成统一的 draft → 审批 → 晋级队列;部分取代 learning-lines 的『人工确认后直入资源中心』"
-last_reconciled: "2026-08-06"
+last_reconciled: "2026-08-08"
 ---
+
+> 📌 **命名换算(ADR 0099,2026-08-08)**:本章旧称的统一资源注册表 `resources.yaml` 已从 team 搬出、升级为**全局能力目录** `team/core/catalog.yaml`(122 条);schema 同步为 `team/core/catalog.schema.json`。语义一字未改 —— Team 从此只留 role/profile/binding。
 
 > **关系**(2026-08-06 建):部分取代 [`learning-lines.md`](learning-lines.md) ——
 > 那一章的「`/learn` 人工确认后直入资源中心」被本章的 draft-first 队列收编。
@@ -19,7 +21,7 @@ last_reconciled: "2026-08-06"
 
 - `/learn` 是人工策展入口,当前默认直接调用 `learn-skill.py` 写资源中心。
 - Line-B 自动学习先写候选 skill,再靠旧 webui/CLI 晋级。
-- cockpit/declare 路径已经能直接改 `resources.yaml` / `roster.yaml`,但这会绕过“先 draft、后审批”的产品心智。
+- cockpit/declare 路径已经能直接改 `team/core/catalog.yaml` / `roster.yaml`,但这会绕过“先 draft、后审批”的产品心智。
 
 这三类入口的正确抽象不是“skill promote”,而是:
 
@@ -39,7 +41,7 @@ Team 不是只有 skill。draft 必须覆盖下列层级。
 
 | 层级 | 资源对象 | 真相源 | 典型变更 | 审批重点 |
 |---|---|---|---|---|
-| L0 资源注册 | `skill` / `mcp` / `cc-plugin` / `command` / `hook` | `team/core/resources.yaml` | 新增、改描述、改 labels、下线 | 是否该成为团队能力;scope 是否过宽;kind payload 是否安全 |
+| L0 资源注册 | `skill` / `mcp` / `cc-plugin` / `command` / `hook` | `team/core/catalog.yaml` | 新增、改描述、改 labels、下线 | 是否该成为团队能力;scope 是否过宽;kind payload 是否安全 |
 | L1 资源本体 | 自建 skill、命令 spec、hook 脚本 | `team/core/skills/*.md`、`team/core/commands/*.md`、`team/materialize/compile/*/hooks/*` | 新增/改正文 | 触发条件、边界、是否泄漏实现细节、是否可移植 |
 | L2 角色声明 | role metadata | `team/core/roster.yaml` | 新增角色、改 description/model/labels、下线角色 | 路由边界是否清楚;是否与既有角色重叠 |
 | L3 角色人格 | role SOUL | `team/core/roles/<role>.md` | 新增/改角色身份文件 | 是否与 roster description 同源;是否引入越权行为 |
@@ -91,13 +93,13 @@ Team 不是只有 skill。draft 必须覆盖下列层级。
   "targets": [
     {
       "layer": "resource_registry",
-      "path": "team/core/resources.yaml",
+      "path": "team/core/catalog.yaml",
       "object_ref": "resource://skill/do-next-manual-flow"
     }
   ],
   "patches": [
     {
-      "path": "team/core/resources.yaml",
+      "path": "team/core/catalog.yaml",
       "mode": "upsert_entry",
       "anchor": "resources",
       "object_key": "do-next-manual-flow",
@@ -150,7 +152,7 @@ failed -> pending | dismissed
 
 所有 draft apply 必须满足:
 
-- 对 `resources.yaml` / `roster.yaml` 的条目 upsert 走保注释文本手术,不能 `safe_dump` 整文件。
+- 对 `team/core/catalog.yaml` / `roster.yaml` 的条目 upsert 走保注释文本手术,不能 `safe_dump` 整文件。
 - 写资源中心统一经过后端 apply primitive,不能让 cockpit 直接写 repo 文件。
 - skill 晋级仍复用 `learn-skill.py`,保留 metadata、ack、安全闸与用量漏斗。
 - role/resource/binding 变更走 `_apply_team` 同等级能力,但必须从 draft approval 触发,不能由普通 cockpit intent 直接触发。
@@ -173,7 +175,7 @@ failed -> pending | dismissed
 5. 用户确认“放入候选”后,写 draft ledger,不写真相源。
 6. 用户选择“立即晋级”时,等价于在同一轮完成 draft approval;后端 apply 后写资源中心。
 
-这保留 `/learn` 的轻入口心智,同时避免用户必须理解 `promote-learned.py`、`resources.yaml`、`roster.yaml` 等二级细节。
+这保留 `/learn` 的轻入口心智,同时避免用户必须理解 `promote-learned.py`、`team/core/catalog.yaml`、`roster.yaml` 等二级细节。
 
 ## 8. `/next` 新语义
 
@@ -255,5 +257,5 @@ cockpit 的原则:
 - Draft 必须表达影响面,不能只有“blocked reason”文本。
 - 同一条 draft 只能有一个最终 decision。
 - `/next` 与 cockpit 等价:同一条 draft 在任一入口批准,另一入口应立即消失或显示已处理。
-- 资源本体和资源注册必须同生共死:不能有孤儿 `team/core/skills/*.md` draft applied 了但 `resources.yaml` 没有登记,反之亦然。
+- 资源本体和资源注册必须同生共死:不能有孤儿 `team/core/skills/*.md` draft applied 了但 `team/core/catalog.yaml` 没有登记,反之亦然。
 

@@ -37,9 +37,9 @@ mutations:
     kind: scoped-upsert
     writes:
       - team/core/roster.yaml
-      - capability/core/catalog.yaml
+      - team/core/catalog.yaml
     write_authorities:
-      capability/core/catalog.yaml: capability-catalog
+      team/core/catalog.yaml: capability-catalog
     forbidden_fields: []
     approval: explicit-human-confirmation
     tool: team_upsert
@@ -49,7 +49,7 @@ mutations:
     validate_after:
       - python3 team/materialize/model/validate_roster.py
     status: implemented
-    note: scope=resource is a compatibility facade for capability/core/catalog.yaml until Capability has its own domain contract.
+    note: scope=resource is a compatibility facade for team/core/catalog.yaml until Capability has its own domain contract.
 ops:
   validate:
     - python3 team/materialize/model/validate_roster.py

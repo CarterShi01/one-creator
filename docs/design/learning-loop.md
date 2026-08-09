@@ -4,7 +4,7 @@ title: "学习回流 — reflux v2(记忆按项目共享 / skill 按职责私有
 canon: learning-loop
 status: current
 adrs: ["0021", "0005", "0024", "0056"]
-last_reconciled: "2026-07-04"
+last_reconciled: "2026-08-08"
 ---
 
 # 学习回流
@@ -18,7 +18,7 @@ last_reconciled: "2026-07-04"
 |---|---|---|---|---|
 | **记忆**(项目结论/事实) | `learn_deposit` 默认 destination=project-memory | 人/手明确上报 | 项目记忆 `hermes-home/.../projects/<slug>/memory.md`(scope=project),git 备份/可移植 | 同项目所有角色可见 |
 | **资料**(项目长文 / 通用 resource) | `learn_deposit(destination=project-doc|project-note|project-resource|resource)` | 人明确分流时 | `projects/<slug>/{docs,notes,resources}/` 或 `resources/<domain>/` | 项目内 / 跨项目 |
-| **skill 自进化**(可复用做法/坑) | `brain-mcp/bridge/sourcing/oc-reflux-reflect.py`(agent 容器,每周 cron) | 每周 | **该角色** profile 的 `skills/`(原生 `skill_manage`)| **不互通**(按职责) |
+| **skill 自进化**(可复用做法/坑) | `brain-mcp/offline/sourcing/oc-reflux-reflect.py`(agent 容器,每周 cron) | 每周 | **该角色** profile 的 `skills/`(原生 `skill_manage`)| **不互通**(按职责) |
 
 - 默认 `learn_deposit` 给每条带 `[slug][role]` 标签,供 reflect 按角色确定性分组;`role` = 卡的 assignee。
 - 非 memory destination 不进 reflect 队列:写文档/资源不等于"炼成 skill"。

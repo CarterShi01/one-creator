@@ -1,4 +1,4 @@
-# capability/core/catalog.yaml — 全局能力注册表(★单一真相源★;ADR 0036/P4 底座对称)。
+# team/core/catalog.yaml — 全局能力注册表(★单一真相源★;ADR 0036/P4 底座对称)。
 # 每条 = 一个资源(skill/mcp/cc-plugin;toolset/cli 已移出=引擎原生工具面/底座二进制,非可分发资源),带 labels(= 它的 scope/适配面,
 # 与 profile 共用同一套 selector 语法可被选中 —— substrate.select_resources)。
 # 合并自 tools.yaml(mcp/cli 端点)+ capability-descriptions.yaml(描述)+ bridge/plugins.yaml(plugin 源)。

@@ -75,9 +75,9 @@ python3 team/team-ops/checkup.py --usage             # 加读 board:真实派工
 ## skill / mcp / cc-plugin 生命周期(资源 = 带 labels 的 1.5 公民,ADR 0036 底座对称)
 
 资源和 profile 一样进 team-ops 治理,但矮半级(有 labels=scope、被治理,**不进路由/拆卡**)。
-真相源:统一能力目录 `capability/core/catalog.yaml`(每条 = 一个 skill/mcp/cc-plugin,带 labels;ADR 0036 合并旧 tools.yaml/capability-descriptions.yaml/plugins.yaml 三表;toolset/cli 已移出=引擎原生工具面/底座二进制,非可分发资源);自写 skill 的 SKILL.md 仍在 `skills/`;**作用域由 labels + roster `bindings:` 的 selector 表达**(capability-scope.yaml 已退役,ADR 0034)。
+真相源:统一能力目录 `team/core/catalog.yaml`(每条 = 一个 skill/mcp/cc-plugin,带 labels;ADR 0036 合并旧 tools.yaml/capability-descriptions.yaml/plugins.yaml 三表;toolset/cli 已移出=引擎原生工具面/底座二进制,非可分发资源);自写 skill 的 SKILL.md 仍在 `skills/`;**作用域由 labels + roster `bindings:` 的 selector 表达**(capability-scope.yaml 已退役,ADR 0034)。
 
-**加一个 skill/mcp/cc-plugin**:① 定义(mcp 端点·plugin 源 → `capability/core/catalog.yaml` 加一条带 labels;自写 skill → `skills/<name>.md`)
+**加一个 skill/mcp/cc-plugin**:① 定义(mcp 端点·plugin 源 → `team/core/catalog.yaml` 加一条带 labels;自写 skill → `skills/<name>.md`)
 ② 分配:per-role 用 roster `bind:`(语法糖 = `select: name==<this>`),组级/共享/项目级用顶层 `bindings:` 的 selector(`give`+`select`,project 维度即作用域)
 ③ 跑 `python3 team/scripts/validate_roster.py`(资源存在/selector 键/card↔string 同源 一致性)
 ④ vet 第三方(看源/权限/license;skill 市场无安全保证,自己 curate)。
@@ -88,7 +88,7 @@ python3 team/team-ops/checkup.py --usage             # 加读 board:真实派工
 **退/合**:`checkup` 报"孤儿 skill(没角色用)"(静态)+ `--usage` 报"0 派工角色"(动态)→ 两信号合看,确认是 equip-only / 新角色未启用 / 该退;重叠的合并定义。
 **下线 = disable 或 删(as-code,二选一;无独立 `disabled` 字段,用现成机制)**:
 - **软 disable**:角色 → roster 里改 `tier: optional`(不再默认装,`--all` 才装);资源 → 解除其 binding(没角色用 = checkup 报孤儿,留着备用)。runtime 侧也可在 webui 面板 toggle(`skills.disabled`,install-team 不覆盖)。
-- **硬删**:删掉 roster 该角色条目(+ `roles/<role>.md`)或 `capability/core/catalog.yaml` 该资源条目 → `git diff` 即下线记录 → **`install-team` 自动 prune**(声明里没有的类目从运行时移除)。
+- **硬删**:删掉 roster 该角色条目(+ `roles/<role>.md`)或 `team/core/catalog.yaml` 该资源条目 → `git diff` 即下线记录 → **`install-team` 自动 prune**(声明里没有的类目从运行时移除)。
 - 合并:把被合角色的 description/skill 并入留存角色,删掉前者,regen + `checkup --repeat` 确认混淆消失。
 
 **体检**:`python3 team/team-ops/checkup.py --no-run --usage`(零 LLM)= 角色审计 + **资源健康(孤儿/重复/膨胀)** + **运行用量(派工量/0 派工候选)**。

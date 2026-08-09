@@ -5,7 +5,7 @@ status: draft
 summary: "确立总原则:oc-cockpit 只负责页面导航与讲解(可直调确定性后台读写),其余全部 action 与 bot 经 brain-mcp 的 MCP 面路由到 Hermes Gateway /v1。chat 体感对齐 hermes-webui(流式 token、工具卡、审批卡、澄清卡、中断/插话/排队、断线续传),差别只在 local vs remote-over-gateway。三跳:browser ←SSE← panel ←MCP← brain-mcp ←HTTP /v1← Gateway。事件词汇原样透传不发明第二套;Gateway 本身是 cursor 轮询而非 SSE,轮询→SSE 的转换落在 panel。"
 canon: agent-relay
 adrs: ["0011", "0033", "0034", "0062", "0072", "0079", "0082", "0088"]
-last_reconciled: "2026-08-04"
+last_reconciled: "2026-08-08"
 ---
 
 # Agent 中继(Agent Relay)
@@ -80,7 +80,7 @@ ADR 0033 的纪律是「Hermes 的 **`kanban_db` 事务面**必须进程内直�
 Gateway `/v1` 本来就是一个**远程 HTTP API**(上游自己的客户端 `runner_client.py` 也是 HTTP)。
 把它硬做成进程内没有意义,也做不到。所以:
 
-- **新增** `native/gateway/gateway_client.py` —— 只对 Gateway,**不碰任何 `hermes_cli` 符号**
+- **新增** `brain-mcp/domains/agent/gateway_client.py` —— 只对 Gateway,**不碰任何 `hermes_cli` 符号**
 - 反腐层纪律照旧:全 OC 只有这一个文件认识 `/v1` 的 URL 形状,上游改路由只修这一处
 - 加固逐条照抄上游 `runner_client.py`:**禁跟随重定向**(防 Bearer 泄给第三方 host)、
   scheme 白名单、超时、非 JSON/非 object 一律报错
@@ -104,7 +104,7 @@ Gateway `/v1` 本来就是一个**远程 HTTP API**(上游自己的客户端 `ru
 | POST | `/v1/runs/{id}/clarifications/{clarify_id}/respond` | `{response}` | 澄清 |
 | POST | `/v1/runs/{id}/messages` | `{message, mode}` | **插话/排队**(`mode: steer\|queue`) |
 
-> **正文字段是 `input`**(`brain-mcp/native/gateway/gateway_client.py:196`)。
+> **正文字段是 `input`**(`brain-mcp/domains/agent/gateway_client.py:196`)。
 > MCP 面朝上仍叫 `message` —— 那是 UI 的意图词,到 HTTP 这一跳才改名。
 > **两边刻意不统一**:上游改字段名时只需动一处适配,不用穿透整条链路。
 > 起 run 返回 `{"run_id": …, "status": "started"}`,`started` 在 `RUN_STATUS` 闭集里 ——
@@ -146,7 +146,7 @@ Gateway `/v1` 本来就是一个**远程 HTTP API**(上游自己的客户端 `ru
 `message.delta` · `reasoning.available` · `run.completed` · `run.failed` ·
 `run.cancelled` / `run.canceled` · `message.raw` · `tool.completed`。
 
-两组**都在** `brain-mcp/native/gateway/gateway_events.py::KNOWN_TYPES` 里。
+两组**都在** `brain-mcp/domains/agent/gateway_events.py::KNOWN_TYPES` 里。
 这不是"发明第二套词汇" —— **闭集必须装下实际会出现的全部值**,否则合法事件被判成未知。
 只认 RFC 那组的后果很具体:后台真跑完了,浏览器答案区却是空的。
 
@@ -262,7 +262,7 @@ key 空不空、brain-mcp 够不够得到 Gateway。**第 3 条已答**(2026-08-
 
 ## 8. 落地顺序
 
-1. **brain-mcp 中继** —— `native/gateway/` + `agent_api.py` + 闸门 + selftests(**可用假 gateway 全测**)
+1. **brain-mcp 中继** —— `brain-mcp/domains/agent/`(`gateway_client` + `gateway_errors` + `gateway_events` + `agent_api`) + 闸门 + selftests(**可用假 gateway 全测**)
 2. **panel 中继** —— `/api/agent/*` + 轮询→SSE + principal 闸
 3. **AgentChat 前端** —— 流式/工具卡/审批卡/澄清卡/composer 状态机/断线续传
 4. **收口** —— 浮窗保持零写只做导航讲解;需要「问 OC」的走 agent

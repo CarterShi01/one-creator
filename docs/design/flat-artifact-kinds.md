@@ -4,15 +4,20 @@ title: "flat-artifact-kinds — command/hook 升为一等 kind + capability-matr
 status: current
 canon_ref: team-abstraction
 adrs: ["0045", "0036", "0007", "0047", "0051", "0052", "0034"]
-last_reconciled: 2026-07-03
+last_reconciled: "2026-08-08"
 ---
 
 # flat-artifact-kinds — command/hook 升为一等 kind + capability-matrix 统一投影
 
-> **状态(2026-07-03 代码核验更正):已 LIVE on master,本文所述机制全部实现并接线。** `command`/`hook` 是一等 kind(`team/core/labels.yaml` 闭集 + `resources.yaml` 14 条 + `resources.schema.json` 专块);capability-matrix(`projection.emit`)在 `team/core/hands.yaml` 有数据、`team/materialize/compile/emit.py` 出 `emit_strategy`、`cc/apply.sh`+`codex/apply.sh` 分支消费、`validate_roster.py` 4g 规则 + selftest 守。**原"未合 master、等 review"横幅系严重漂移(实已 landed),已更正。** §7 的 Phase 0–4 迁移计划均已完成——留作历史,不再是待办。
+> **状态(2026-07-03 代码核验更正):已 LIVE on master,本文所述机制全部实现并接线。** `command`/`hook` 是一等 kind(`team/core/labels.yaml` 闭集 + `resources.yaml` 14 条 + `resources.schema.json` 专块);capability-matrix(`projection.emit`)在 `team/core/hands.yaml` 有数据、`team/materialize/compile/emit.py` 出 `emit_strategy`、`compile/cc/apply.sh`+`compile/codex/apply.sh` 分支消费、`validate_roster.py` 4g 规则 + selftest 守。**原"未合 master、等 review"横幅系严重漂移(实已 landed),已更正。** §7 的 Phase 0–4 迁移计划均已完成——留作历史,不再是待办。
 > 本文取代同名提案(git 968043f)。provenance:derived_from `wshobson-agents`(capability-matrix)+ `mattpocock-skills`(invocation 分类学),见 `team/reference/sources.yaml`。
 > **同域分工(canon: [team-meta-model](team-meta-model.md) team-abstraction)**:本文专注 command/hook kind 机制 + capability-matrix 深度;坐标系(selector/binding/A2A/IR)见 meta-model;core/ 声明协议 + labels 见 [team-core-protocol](team-core-protocol.md)。
-> ⚠️ 文内 `render/`·`resolve/`·`assemble/`·`check/` 路径锚点是重构前旧名(现为 `materialize/compile/`+`materialize/model/`),代码注释亦有同款滞后,属仓库级迁移待清,非本文独有。
+> ⚠️ **文内 `render/`·`resolve/`·`assemble/`·`check/` 路径锚点全是重构前的旧名,这些目录今天一个都不存在。**
+> 换算表(唯一来源 [`team-layout.md`](team-layout.md) §4):
+> `resolve/`+`check/`+`assemble/` → **`team/materialize/model/`**;`render/`+`views/` → **`team/materialize/compile/`**。
+> 另外**资源注册表已搬家**:`team/core/resources.yaml` → **`team/core/catalog.yaml`**(ADR 0099,
+> 122 条,升级成全局 Capability Catalog,Team 只留 role/profile/binding)。
+> 本章保留旧名是因为它记录的是**当时那次设计的推导**;读的时候按上表换算,别照着去找目录。
 
 ## 0. 一页结论
 
@@ -279,7 +284,7 @@ validate_roster:五 kind 统一覆盖(域/孤儿/本体存在)
 
 - **ADR**:0045(kind 收敛 = 边界起点,加 kind 须论证不撞收敛精神:command/hook 是**真·可分发/可声明面**,非引擎默认工具面,故合收敛精神)· 0036(Manifest IR)· 0007(projector/adapter)· 0047(顶层信封 vs metadata:kind-specific 字段沿 mcp/plugin 既有惯例上顶层,OC 分类进 labels)· 0051(tier:0 全局货架)· 0052(reference provenance)· 0034(元模型 v2 / selector)。
 - **学习源**:`wshobson-agents`(capability-matrix)· `mattpocock-skills`(invocation 分类学),见 `team/reference/sources.yaml`。
-- **代码锚点**:`team/core/labels.yaml:16` · `team/core/resources.yaml` · `team/core/resources.schema.json` · `team/materialize/resolve/roster_resolver.py:29/:471` · `team/materialize/assemble/manifest.py:44/:68/:103` · `team/materialize/assemble/manifest.schema.json` · `team/materialize/render/hands.yaml`(projection)· `team/materialize/render/emit.py`(新)· `team/materialize/render/commands/`(→ `core/commands/`)· `team/materialize/render/hooks.yaml`(退役)· `team/materialize/render/cc/apply.sh:108-190` · `team/materialize/render/codex/apply.sh:140-170` · `team/materialize/check/validate_roster.py`。
+- **代码锚点**:`team/core/labels.yaml:16` · `team/core/catalog.yaml` · `team/core/catalog.schema.json` · `team/materialize/resolve/roster_resolver.py:29/:471` · `team/materialize/assemble/manifest.py:44/:68/:103` · `team/materialize/model/manifest.schema.json` · `team/core/hands.yaml`(projection)· `team/materialize/compile/emit.py`· `team/core/commands/`· ~~`team/materialize/render/hooks.yaml`~~(已退役)· `team/materialize/render/cc/apply.sh:108-190` · `team/materialize/render/codex/apply.sh:140-170` · `team/materialize/model/validate_roster.py`。
 
 ## 11. 下一步
 

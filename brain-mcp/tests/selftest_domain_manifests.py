@@ -8,7 +8,7 @@ import sys
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 REPO = os.path.dirname(os.path.dirname(HERE))
-sys.path.insert(0, os.path.join(REPO, "context", "context-ops"))
+sys.path.insert(0, os.path.join(REPO, "domain", "ops"))
 
 import validate_domains  # noqa: E402
 
@@ -16,7 +16,7 @@ import validate_domains  # noqa: E402
 probe_path = os.path.join(REPO, "team", "domain.yaml")
 probe_errors = validate_domains._validate_write_authorities(
     validate_domains.Path(probe_path),
-    {"name": "probe", "writes": ["capability/core/catalog.yaml"]},
+    {"name": "probe", "writes": ["team/core/catalog.yaml"]},
     ["team/core/roster.yaml"],
 )
 if not any("writes outside domain truth" in error for error in probe_errors):
@@ -27,8 +27,8 @@ probe_errors = validate_domains._validate_write_authorities(
     validate_domains.Path(probe_path),
     {
         "name": "probe",
-        "writes": ["capability/core/catalog.yaml"],
-        "write_authorities": {"capability/core/catalog.yaml": "capability-catalog"},
+        "writes": ["team/core/catalog.yaml"],
+        "write_authorities": {"team/core/catalog.yaml": "capability-catalog"},
     },
     ["team/core/roster.yaml"],
 )
@@ -242,7 +242,7 @@ if errors:
 print("✓ domain manifests valid")
 
 catalog = subprocess.run(
-    [sys.executable, os.path.join(REPO, "context", "context-ops",
+    [sys.executable, os.path.join(REPO, "domain", "ops",
                                   "gen-domain-capabilities.py"), "--check"],
     cwd=REPO, text=True, stdout=subprocess.PIPE, stderr=subprocess.STDOUT,
 )

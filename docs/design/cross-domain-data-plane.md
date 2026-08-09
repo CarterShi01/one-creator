@@ -3,9 +3,11 @@ doc: design
 title: "跨域数据面 — team 产物与项目 memory/squad 的公私双活:exposure 分级 · append-only 回流 · bus 载荷契约 · 手双栈接入"
 status: draft
 canon: cross-domain-data-plane
-adrs: ["0075", "0072", "0071", "0066", "0064", "0063", "0062", "0055", "0050", "0039"]
-last_reconciled: "2026-07-26"
+adrs: ["0075", "0072", "0071", "0066", "0064", "0063", "0062", "0055", "0050", "0039", "0096"]
+last_reconciled: "2026-08-08"
 ---
+
+> 📌 **命名换算(ADR 0099,2026-08-08)**:本章旧称的统一资源注册表 `resources.yaml` 已从 team 搬出、升级为**全局能力目录** `team/core/catalog.yaml`(122 条);schema 同步为 `team/core/catalog.schema.json`。语义一字未改 —— Team 从此只留 role/profile/binding。
 
 # 跨域数据面(公网工作面)
 
@@ -174,7 +176,7 @@ ADR-0050 把 enable 拆成两阶段,而 `/team enable` 早已瘦身成**只写 s
 **公网能干 / 不能干**:
 
 - ✅ 对**已在 bundle 里**的资源做 enable/disable(纯 squad 写 + 本地门)
-- ❌ **新增/删除资源本身**(改 `resources.yaml` / `roster.yaml`)—— 治理留私域,
+- ❌ **新增/删除资源本身**(改 `team/core/catalog.yaml` / `roster.yaml`)—— 治理留私域,
   按 ADR-0064 只收推荐进 `.oc-suggestions.json`,创始人裁决
 - ❌ 任何改 `team/core/*.yaml` 的通道 —— 公网**根本没有**
 
@@ -198,7 +200,7 @@ ADR-0050 把 enable 拆成两阶段,而 `/team enable` 早已瘦身成**只写 s
 2. **memory 写入门**(已实现,`dumper/`):
    - `intents.validate()` 硬锁 `scope=project`,公网回流不许写 global memory。
    - `intents.SLUG_RE = ^[a-z0-9](?:[a-z0-9._-]{0,62}[a-z0-9])?$` —— 正是
-     `brain-mcp/registry/project.py::normalize()` 的值域。
+     `brain-mcp/domains/project/project.py::normalize()` 的值域。
    - `apply._require_known_slug()` —— slug 必须已在 `projects_registry.list_all()` 里,
      **公网不许凭空建项目**。
 

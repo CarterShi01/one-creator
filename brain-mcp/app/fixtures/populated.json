@@ -654,7 +654,7 @@
           "name": "software-development",
           "kind": "skill",
           "does": "软件工程",
-          "source": "capability/core/catalog.yaml",
+          "source": "team/core/catalog.yaml",
           "labels": {},
           "consumers": [
             "dev"
@@ -670,7 +670,7 @@
           "name": "oc-workflows",
           "kind": "tool",
           "does": "确定性工作流",
-          "source": "capability/core/catalog.yaml",
+          "source": "team/core/catalog.yaml",
           "labels": {},
           "consumers": [
             "cto"
@@ -686,7 +686,7 @@
           "name": "claude-code",
           "kind": "executor",
           "does": "代码执行器",
-          "source": "capability/core/catalog.yaml",
+          "source": "team/core/catalog.yaml",
           "labels": {},
           "consumers": [
             "dev"

@@ -385,7 +385,7 @@ auto-company 那批提案已有出处(见「目标层/组合层治理」节的�
   该把"workflow 引用的每个脚本/schema 必须存在"做成 selftest/CI 常驻检查而非一次性回归。
   状态:**部分已做**(ADR 0086)—— `api.validation_errors()` 规则 8 已常驻:注册表声明的每个
   `schema`/`template` 必须出现在 `install-context.sh` 的 cp 清单里(红绿例在
-  `validate_registry.py --selftest`);另加了**自装件不漂门**(`context-validate.yml`)。
+  `validate_carriers.py --selftest`);另加了**自装件不漂门**(`context-validate.yml`)。
   ⚠️ **剩余缺口**:CI workflow 自己引用的脚本(如 `adr-validate.yml` 里的 `gen-*-index.py`)
   仍无存在性检查 —— 规则 8 守的是注册表→install 那条边,不是 workflow→脚本那条。
   归属:architect · 下一步:给 `adr-validate.yml` 模板里引用的每个脚本加一条存在性断言 ·

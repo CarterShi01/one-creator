@@ -4,8 +4,8 @@ title: "系统拓扑 — 五层异构模型 + Infra core/API/ops + doctor 体检
 status: current
 summary: "系统由什么组成怎么恢复:五层期望态 + Machine/Hand/Component 协议 + Infra 运维闭环 + 穿透分级"
 canon: system-topology
-adrs: ["0058", "0055", "0056", "0057", "0068", "0081", "0082"]
-last_reconciled: "2026-07-31"
+adrs: ["0058", "0055", "0056", "0057", "0068", "0081", "0082", "0097", "0098"]
+last_reconciled: "2026-08-08"
 ---
 
 # 系统拓扑(system-topology)
@@ -29,7 +29,7 @@ OC 是**异构胶水**:同一系统混五种生命周期完全不同的东西,�
 | **L1 常驻栈** | ~19 compose 服务(Brain MCP/看板/router/MCP/桥/otel) | `docker-compose.yml`(主栈)+ external 各功能区 compose(副栈,自持网络) | docker compose |
 | **L2 容器内动态** | hermes per-profile gateway(s6)· 原生 cron(`hermes-home/cron/jobs.json` 7 job)· kanban dispatcher | `gateway_state.json` + `jobs.json`(原生已有) | s6-overlay / hermes gateway |
 | **L3 跨机节点** | L3 承载机 · 北京暴露机 · Windows 开发机/VPS · 各机上的具体 Hand | `infra/core/{machines,hands}.yaml` + 各 runbook + tailnet ACL(gitignored `.local`) | tailscale ACL / 各机 |
-| **L4 数据/状态** | hermes-home(git✓)· notebook(git✓)· kanban.db(**无备份**,TODO 在案)· WorkItem Store · router config · creds | git 备份白名单 + `infra/core/components.yaml` | git / SQLite / 各自 |
+| **L4 数据/状态** | hermes-home(git✓)· **中心 Memory `<home>/memory/`(git✓,ADR 0098)**· notebook(git✓)· kanban.db(**无备份**,TODO 在案)· **`<home>/oc.db`(不进 git,靠写时导出的文本备份,ADR 0097)**· router config · creds | git 备份白名单 + `infra/core/components.yaml` | git / SQLite / 各自 |
 
 > **关键洞察**:大部分层**已有原生期望态声明**(compose/jobs.json/gateway_state/ACL);缺的从来只是
 > ① 一份跨层总清单 ② 对照清单查现实的医生。2026-07-03 Phase 0(gateway-default 停 9 天无人知)=

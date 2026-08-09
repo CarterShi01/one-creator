@@ -2,8 +2,9 @@
 doc: design
 title: "OC 能力地图 — 一人 AI 操作系统的能力面 · 落点 · 成熟度"
 status: current
-adrs: ["0009", "0016", "0021", "0034", "0044", "0050", "0060"]
-last_reconciled: "2026-07-04"
+summary: "把 OC 当操作系统按能力面定义:感知/编排/组队/执行/记忆/进化/治理七格,每格钉到代码落点与成熟度;★感知+★组队是命门,其余框架也有;工具层 L3 分借用与自封装两族、共用同一 MCP 总线;三轴折中(复利/灵活/成本)的共同旋钮是 profile"
+adrs: ["0009", "0016", "0021", "0034", "0044", "0050", "0060", "0098", "0099"]
+last_reconciled: "2026-08-08"
 ---
 
 # OC 能力地图(能力面 · 落点 · 成熟度)
@@ -32,11 +33,11 @@ last_reconciled: "2026-07-04"
  │  世界/创始人    意图→拆卡       立队并管      够到并改世界    复利沉淀         │
  │  信号进来       →派活           按角色组织    经可换的手                      │
  │   │              │              │            │              ▲             │
- │ founder-       Hermes 看板    team/(33角色) bridge 占位     hermes-home/   │
+ │ founder-       Hermes 看板    team/(44角色) bridge 占位     hermes-home/   │
  │ ambient/       (单编排真相源) roster.yaml   +人在CC执行     memories       │
- │ 信息交互A/B线  brain-mcp/intent →materialize 四层万能手     +项目memory.md  │
+ │ 信息交互A/B线  domains/execution →materialize 四层万能手     +中心 memory/  │
  │ +信息交互官    plan_commit     →profile物化  a-browser/win/cu              │
- │  (ADR 0044)   (单写者)        team-ops治理  跨机·git总线   reflux 回流 ▲──┘
+ │  (ADR 0044)   (单写者)        team-ops治理  跨机(位置常量) reflux 回流 ▲──┘
  │                               team-eval路由                (ADR 0021)      │
  │                                                       进化 EVOLVE          │
  │                                                  oc-revolution profile     │
@@ -47,7 +48,7 @@ last_reconciled: "2026-07-04"
    借用:别人的 MCP tool(lark/playwright/抖音…)  ∪  ★自封装:自己的流程/逻辑→MCP(Dify 引擎)
         └──────────────► 触达世界:代码仓·网页·桌面·IM·支付·内容平台·信息流 ◄──────┘
  ══ 治理 GOVERN(横切全程)═════════════════════════════════════════════════════
-   结构性隔离(手无 push/钱/prod 凭证)· 验证门(tests/CI)· persona 闸 brain-mcp/gate thin:8930/orchestrator:8932
+   结构性隔离(手无 push/钱/prod 凭证)· 验证门(tests/CI)· persona 闸 brain-mcp/kernel/boundary thin:8930/orchestrator:8932
    安全分区 CORE(SG tailnet)⟂ EXPOSED(北京)只经 GitHub 单向 · CI as-code 一致性门
 ```
 
@@ -58,12 +59,12 @@ last_reconciled: "2026-07-04"
 | 能力 | 抽象 | 落点(目录/组件) | 关键机制 |
 |---|---|---|---|
 | **★感知** | 吸收创始人上下文 + 世界信号 | `founder-ambient/`(ambient.md + ambient-officer)· `external/mcp/{inbound,langbot,rsshub}` · `external/gateway/agentgateway` | 数字孪生**只记录不判断**;A 线入站(信息交互官独占)/ B 线出站枢纽(N×M→N+M);见 [`info-interaction.md`](info-interaction.md),ADR 0044 |
-| **编排** | 意图→拆解→派活→交付,一脑 N 项目 | Hermes **看板**(单一编排真相源)· `brain-mcp/intent`(`plan_request`→`team_commit`)· dispatcher 扫板 | 卡 4 源头 → 同一 source-agnostic 后端;大脑是 board 唯一写者。见 [`execution-model.md`](execution-model.md)、[`card-sources.md`](card-sources.md) |
-| **★组队** | 立起并管全生命周期的专家兵团 | `team/core/roster.yaml`(36 角色)+ `resources.yaml` · `team/materialize`(model→compile→install)· `team/team-ops` · `team/eval` | **profile = 拱心石**(description=路由面 / hand=引擎 / skills=装备);声明一处 → 物化成 Hermes profile + 项目感知投影。见 [`team-paradigm.md`](team-paradigm.md)、[`team-roster.md`](team-roster.md) |
-| **执行** | 够到并改变世界,引擎可换、跨机 | `brain-mcp/bridge`(占位 worker + 人在 CC 执行 = 2.b)· `external/cli/{cc,codex}` · 四层手 `a-browser/a-win/a-cu` | `hand=none`→脑自跑;`hand≠none`→bridge;Ubuntu 设计 + Windows 执行,**git 当总线**。见 [`platform-projection.md`](platform-projection.md)、[`l2-platforms.md`](l2-platforms.md) |
-| **记忆** | 把学到的复利沉淀成可移植资产 | `hermes-home/memories`(MEMORY/USER 全局)· `hermes-home/projects/<slug>/memory.md`(项目隔离,reflux 落点)· `notebook/` | 两层记忆(全局跟人走 / 项目隔离);reflux 把手学到的回流进脑。见 [`learning-loop.md`](learning-loop.md),ADR 0021 |
+| **编排** | 意图→拆解→派活→交付,一脑 N 项目 | Hermes **看板**(单一编排真相源)· `brain-mcp/domains/execution/plan_tools.py`(`plan_request`→`team_commit`)· dispatcher 扫板 | 卡 4 源头 → 同一 source-agnostic 后端;大脑是 board 唯一写者。见 [`execution-model.md`](execution-model.md)、[`card-sources.md`](card-sources.md) |
+| **★组队** | 立起并管全生命周期的专家兵团 | `team/core/roster.yaml`(**44 角色**)+ `team/core/catalog.yaml`(**122 条能力**,ADR 0099 从 team 搬出)· `team/materialize`(model→compile→install)· `team/team-ops` · `team/eval` | **profile = 拱心石**(description=路由面 / hand=引擎 / skills=装备);声明一处 → 物化成 Hermes profile + 项目感知投影。见 [`team-paradigm.md`](team-paradigm.md)、[`team-roster.md`](team-roster.md) |
+| **执行** | 够到并改变世界,引擎可换、跨机 | `brain-mcp/offline/dispatch/bridge.py`(占位 worker + 人在 CC 执行 = 2.b)· `external/cli/{cc,codex}` · 四层手 `a-browser/a-win/a-cu` | `hand=none`→脑自跑;`hand≠none`→bridge;Ubuntu 设计 + Windows 执行。⚠️「git 当总线」已随 ADR 0098 退役 —— 上下文中心化后位置是常量。见 [`platform-projection.md`](platform-projection.md)、[`l2-platforms.md`](l2-platforms.md) |
+| **记忆** | 把学到的复利沉淀成可移植资产 | `hermes-home/memories`(MEMORY/USER 全局,上游原生不碰)· **`hermes-home/memory/`(中心 Memory 空间,tier1 单期 + tier3 长期,ADR 0098)**· `notebook/` | 两层记忆(全局跟人走 / 项目按 `project.members` 判可见);reflux 把手学到的回流进脑。见 [`memory-plane.md`](memory-plane.md)、[`learning-loop.md`](learning-loop.md),ADR 0021/0098 |
 | **进化** | 改进技能/团队/自身架构 | `oc-revolution` profile · `workflows/oc-self-evolution-weekly.yaml`(cron)· `/learn` skill | **只提案不自改**;reflux promote 把候选搬进资源中心。见 [`learning-lines.md`](learning-lines.md) |
-| **治理** | 不锁死 + 分区 + 验证当门 | **无风险审批门**(7 硬门已于 2026-07-28 整体拆除)· 结构性隔离(手无 push/钱/prod 凭证)· 验证门(tests/CI/健康检查)· `brain-mcp/gate` 只剩 persona/surface 闸 · CORE⟂EXPOSED 安全分区 · CI `validate-*.py` | 保护靠机制不靠自觉;**一个组件只准活一个信任区**(no-straddle,北京 Dify 即此例,见 [`dify-integration.md`](dify-integration.md)),ADR 0050(分区)|
+| **治理** | 不锁死 + 分区 + 验证当门 | **无风险审批门**(7 硬门已于 2026-07-28 整体拆除)· 结构性隔离(手无 push/钱/prod 凭证)· 验证门(tests/CI/健康检查)· `brain-mcp/kernel/boundary/` 持 persona/surface/scope/egress 四道闸 · CORE⟂EXPOSED 安全分区 · CI `validate-*.py` | 保护靠机制不靠自觉;**一个组件只准活一个信任区**(no-straddle,北京 Dify 即此例,见 [`dify-integration.md`](dify-integration.md)),ADR 0050(分区)|
 
 ### 3.5 工具层(L3)的两族:借用 vs 自封装 —— 都经同一个 MCP 边界
 
@@ -114,7 +115,7 @@ last_reconciled: "2026-07-04"
 | | info B 线枢纽(agentgateway) | 🟡 灰度部署 | lark+playwright 经网关 live(ADR 0060);CC 手 MCP 供给层已建(install-team 5d);余量=stdio 供给决策 + 凭证类 http 迁移 |
 | | 信息交互官 profile | 🔵 设计闭合 | charter 定稿,未物化绑定 |
 | **编排** | 看板/plan_commit/dispatcher/卡4源头 | 🟢 LIVE | 全链路 e2e 验证,日常主路 |
-| **★组队** | roster 36 角色 + team-ops + eval | 🟢 LIVE | v2 meta-model(ADR 0034)已 deploy,组级继承验过 |
+| **★组队** | roster 44 角色 + team-ops + eval | 🟢 LIVE | v2 meta-model(ADR 0034)已 deploy,组级继承验过 |
 | | gen-profiles/install-team | 🟢 LIVE | 物化到 Hermes profile 跑通 |
 | | materialize 编译器(新重组) | 🟡 在建 | resource-model/kind 收敛重组执行中 |
 | | 项目感知投影(project cc --apply) | 🟡 在建 | 基础 live,首例 ruthless-vc(project:idea-factory) |

@@ -4,7 +4,7 @@ title: "安装与分发平面 — 脑=编译器+分发服务器 · oc 客户端�
 status: current
 canon: install-distribution
 adrs: ["0055", "0040", "0013", "0007", "0034", "0036", "0064"]
-last_reconciled: "2026-07-25"
+last_reconciled: "2026-08-08"
 ---
 
 # 安装与分发平面(install plane)
@@ -234,6 +234,6 @@ team/
 ## 9. 代码锚点
 
 - 现状入口:`team/materialize/install/{install-team.sh,oc-init.sh}` · `compile/dispatch.sh` · `render/{cc,codex}/apply.sh`
-- 病灶实证:`team/team-ops/checkup.py:40-45`(subprocess+sys.path)· `e2e/cases/cc-collab.sh:53`(死路径)· `brain-mcp/native/team/team_tools.py`(裸读 hands.yaml)
+- 病灶实证:`team/team-ops/checkup.py:40-45`(subprocess+sys.path)· `e2e/cases/cc-collab.sh:53`(死路径)· `brain-mcp/domains/team/team_tools.py`(裸读 hands.yaml)
 - 版本戳先例:`compile/cc/apply.sh:187-203`(git SHA 戳 → 改为 manifest 内容哈希)
 - 决策:ADR 0055(本章)· 0040(接入语义,继承)· 0013(跨机物化,升级)· 0007(adapter 范式,继承)

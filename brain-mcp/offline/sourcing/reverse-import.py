@@ -62,7 +62,7 @@ def locate(hand, config_dir, name):
 def _classify_guidance(cls, hand, name):
     if cls == "hand-fused":
         return (f"'{name}' 是 {hand} 专有 bundle(plugin)= 手特化件:应立 hand-fused kind(如 cc-plugin)"
-                f"入 capability/core/catalog.yaml + hand=={hand},不能当跨手 skill 折进 role。本器不自动做(避免误折)。")
+                f"入 team/core/catalog.yaml + hand=={hand},不能当跨手 skill 折进 role。本器不自动做(避免误折)。")
     return (f"'{name}' 像独立产品/agent(有自己的 loop/入口)= peer:应注册成独立 A2A 名片/MCP peer 去"
             f"委派(ADR 0044 名片结构),不折进某 role 的 skills(判据:有独立 loop=peer)。本器不自动做。")
 

@@ -79,7 +79,7 @@ bash team/materialize/views/gen-team.sh
 ## 边界(与 brain-mcp / capability 的缝)
 
 - **team/** = 设计时 as-code(声明 + 编译 + 治理 + 验证)。
-- **capability/** = 全局能力目录:`capability/core/catalog.yaml` 登记 skill/mcp/cc-plugin/command/hook,
+- **能力目录** = `team/core/catalog.yaml` 登记 skill/mcp/cc-plugin/command/hook(122 条),
   Team 只通过 roster bindings 选择和分发这些能力。
 - **brain-mcp/** = 运行时:手经 MCP 调的意图(work/team/squad/learn/recall)+ 运行态(squad/projects/bridge worker)+ **学习闭环本体(reflux)**。
 - **共享缝**:brain-mcp `import materialize/resolve/roster_resolver` 读 `core/roster.yaml` —— team 是源、brain 是消费者。

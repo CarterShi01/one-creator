@@ -11,9 +11,9 @@ import tempfile
 HERE = os.path.dirname(os.path.abspath(__file__))
 SOURCE_CORE = os.path.abspath(os.path.join(HERE, "..", "core"))
 CORE = SOURCE_CORE if os.path.isdir(SOURCE_CORE) else os.path.abspath(os.path.join(HERE, ".."))
-VALIDATOR = os.path.join(HERE, "validate-adr.py")
+VALIDATOR = os.path.abspath(os.path.join(HERE, "..", "..", "documents", "ops", "validate-adr.py"))
 INDEXER = os.path.join(HERE, "gen-work-index.py")
-SCAFFOLDER = os.path.join(HERE, "create-workitem-context.py")
+SCAFFOLDER = os.path.abspath(os.path.join(HERE, "..", "materialize", "create-context.py"))
 
 
 def _write(path, content):
@@ -154,7 +154,7 @@ def _generated_blocks():
 
     import yaml
 
-    scaffolder = os.path.join(HERE, "create-workitem-context.py")
+    scaffolder = SCAFFOLDER
     out = []
     root = tempfile.mkdtemp(prefix="oc-genblocks-")
     try:

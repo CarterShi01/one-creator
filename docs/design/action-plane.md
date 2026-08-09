@@ -5,7 +5,7 @@ status: draft
 summary: "Cockpit 此前只有输出端(把无界系统状态压缩成人能看的 exception-first 摘要),缺输入端;行动面补上放大端——把人的一句模糊话编译成 agent 能吃的保真上下文。三层模型 L0 工具/L1 行动/L2 会话;推理编排交给 Hermes Gateway 的 /v1/runs + SSE + approval 并经 brain-mcp 中继(Gateway :8643 只在内网),但确定性读写仍 panel 直连 brain-mcp(全迁会丢 partner scope 并慢一个数量级);chat 能力对齐 hermes-webui 但砍掉 YOLO/永久允许;Notebook 以读/写/觉/浏览四接点接入,前三个不新增频道、第四个是 ADR 0090 的只读页"
 canon: action-plane
 adrs: ["0005", "0033", "0071", "0072", "0079", "0081", "0082", "0088", "0090"]
-last_reconciled: "2026-08-04"
+last_reconciled: "2026-08-08"
 ---
 
 # 行动面(Action Plane)
@@ -17,7 +17,7 @@ last_reconciled: "2026-08-04"
 > (`cockpit/contract/notebook.ts` + `cockpit/panel/src/actions/capture.ts`),中继也已接上后台。
 > 仍标 draft 是因为本章后半各节尚未逐条与代码对账。
 >
-> **中继目标 Hermes Gateway 在 `:8643`**(`brain-mcp/native/gateway/gateway_client.py`)。
+> **中继目标 Hermes Gateway 在 `:8643`**(`brain-mcp/domains/agent/gateway_client.py`)。
 > 本章 §5.3 逐字引用的 compose 注释里写的 `:8642` 是另一个 profile 的 gateway ——
 > 两者同样不发布端口,§5.5 的拓扑取舍不依赖具体端口号。
 
@@ -646,7 +646,7 @@ notebook 补的就是这一轴。对人是"别重复踩坑",对 agent 是"意图
 
 #### ① 读
 
-`brain-mcp/intent/serve/recall_api.py` 的 `recall_notebook(query|path)` 已在跑,`cockpit` persona
+`brain-mcp/app/recall_api.py` 的 `recall_notebook(query|path)` 已在跑,`cockpit` persona
 也已在 `RECALL_INTENTS` 白名单。缺的只是公网侧注册一条 `ToolDescriptor`:
 
 ```ts

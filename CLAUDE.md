@@ -35,6 +35,21 @@ cockpit / gate / projection / 记忆分层都是它的部件。
 先停下来找开源件,万不得已才造轮子。
 
 
+## 项目里有哪些文档,各是什么(exposure: documented)
+
+这几个目录**不会自动进你的上下文**——知道它们存在、要用时自己去读:
+
+| 目录 | 装什么 | 什么时候读 |
+|---|---|---|
+| `docs/design/` | **系统现在怎么设计的**(当前状态唯一真相源) | 想知道某一面现在什么样 → 先读这里,别去翻 ADR |
+| `docs/adr/` | 一次决策的不可变增量(append-only) | 只在明确问"当年为什么这么定"时翻 |
+| `docs/research/` | 调研快照与设计深挖(**无权威**,带去锚定 banner) | 想看怎么调研出来的 |
+| `docs/product/` | PRD(产品真相的根) | 想知道"为谁解决什么问题" |
+| `docs/briefs/` · `docs/handoff/` | 实施计划 · 跨机交接单 | 见 skill `oc-cross-machine` |
+
+**ADR 是 diff,设计文档是积分。** 推理现状从 `docs/design/` 出发,不从 ADR 堆出发——
+把几十篇 ADR 当 live 约束会锚定你去捍卫旧架构。入口:`docs/design/README.md`。
+
 ## 详情按需读(渐进式暴露,2026-08-07)
 
 本文件只留**每个会话都为真**的内容(使命/glue-only)。以下四段原是常驻段,内容原样搬到对应 skill,

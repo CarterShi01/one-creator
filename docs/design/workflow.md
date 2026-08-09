@@ -5,7 +5,7 @@ status: current
 summary: "Workflow 是可复用的 Card DAG 模板:声明式 yaml 骑在 Hermes 看板上,角色引用外键约束到 roster,由 cron 或人触发,webui 直接当 UI;它只生成卡,不持第二套运行状态"
 canon_ref: workitem-execution
 adrs: ["0019", "0031", "0081"]
-last_reconciled: "2026-08-04"
+last_reconciled: "2026-08-08"
 ---
 
 # workflow(声明式编排层)

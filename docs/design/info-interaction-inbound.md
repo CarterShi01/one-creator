@@ -4,7 +4,7 @@ title: "A线入站 — 原生 adapter · 单写者总线 · 连接器(原生/Lan
 canon_ref: info-interaction
 status: current
 adrs: ["0044"]
-last_reconciled: "2026-07-04"
+last_reconciled: "2026-08-08"
 ---
 
 # A 线入站(触发型事件)

@@ -1,150 +1,168 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "$id": "https://one-creator.local/schema/carrier.schema.json",
-  "title": "Carrier 条目(主体 subject 四层 · 根/枝索引树)",
-  "description": "出生控制:`carriers[]` 一条条目的字段闭集。单一真相源是 docs/design/context-layers.md §5 + §5.1(决策 ADR 0100),本文件逐行照抄,**一个不多一个不少**。★ 判据:从定义四子句(喂给某个**主体**的**输入** / **无界**增长、不断**积累** / 可**定期清理或精简** / 住在某处、被多主体读)推不出来的字段就是死字段 —— 它判死过 divisions/external/direction/scope/authority,也判死了看似必要的 `injection`(它是 root/root_ref 的推论)。★ 字段分两组(§5.1 裁决 2026-08-08):【契约字段】17 个,从四子句推出,说的是「这份上下文**是什么**」;【登记字段】4 个(id/status/reads_via/schema),说的是「**登记这件事**本身」,推不出四子句但没有它们 carriers[] 写不出来。分两组不是放松那把尺,是承认它量不到「在册子里怎么记」。加新字段前先判它属于哪一组,再问它对应哪条机器闸。",
+  "title": "Context Source 条目(真实存在、有地址的东西)",
+  "description": "出生控制:`carriers[]` 一条条目的字段闭集。单一真相源是 docs/design/context-layers.md,本文件逐行照抄,一个不多一个不少。★ 判据(沿用,不放松):**没有读者、也没有闸的字段就是死字段**。2026-08-08 按这把尺删掉 10 个:owner/ref/visibility(23 条一条没用)· writer(23 条都写、0 代码读)· root/root_ref/budget(索引树整套退役,换成 exposure + CLAUDE.md 可见性闸)· accrual/compact/trigger(唯一读者是被删的 derive_kind 与两个零调用者 usecase)。要加回来必须**同时带一个消费者或一道闸**。",
   "type": "object",
   "additionalProperties": false,
-  "required": ["id", "subject", "medium", "status"],
+  "required": [
+    "id",
+    "component",
+    "subject",
+    "medium",
+    "exposure",
+    "status"
+  ],
   "allOf": [
     {
       "$comment": "status: planned 必须写明缺的是什么",
-      "if": { "properties": { "status": { "const": "planned" } }, "required": ["status"] },
-      "then": { "required": ["note"] }
+      "if": {
+        "properties": {
+          "status": {
+            "const": "planned"
+          }
+        },
+        "required": [
+          "status"
+        ]
+      },
+      "then": {
+        "required": [
+          "note"
+        ]
+      }
     }
   ],
   "properties": {
     "id": {
-      "$comment": "登记字段(§5.1)",
-      "description": "【登记】稳定 id,同一 domain.yaml 内唯一。`root_ref` 指的就是它;§4.4 的根唯一闸与孤儿枝闸都靠它。刻意不在 §5 的契约表里 —— 它不是上下文的属性,是条目的名字。",
+      "description": "稳定 id,跨 domain.yaml 唯一。",
       "type": "string",
       "pattern": "^[a-z][a-z0-9-]*$"
     },
+    "component": {
+      "description": "★ 总-分-分的『分』:这条 source 归哪个 component。component 是**这类上下文的协议与工具**所在的目录(`context/<component>/`),不是它的声明源 —— 声明永远住拥有真相的那个 domain。它同时是 `schema`/`template` 的解析基准:`context/<component>/core/<schema>` 与 `context/<component>/materialize/<template>`。",
+      "enum": [
+        "resident",
+        "documents",
+        "workitem",
+        "memory",
+        "session"
+      ]
+    },
+    "exposure": {
+      "description": "**这东西怎么到 LLM 手里**。injected = 系统自动进窗口,agent 什么都不用做(CLAUDE.md / MEMORY.md / 名录)· documented = 靠一句说明告诉它存在与在哪,agent 自己去读(docs/ 下各文种)· flowed = 走 OC 流程时经工具自然拿到(spec / 项目记忆 / recall)· none = 根本不进 LLM(编译产物、机器解 ref 用的、或它本身就是窗口)。★ **语义归属是 disclosure-plane,不是 context**(2026-08-08 划清):context 管『工作过程中产生的东西怎么积累、精简、上浮』,『怎么到 LLM 手里』是另一根正交轴。字段声明在这里、跟着被描述的对象走(同 `medium` —— 它描述存储,语义归 storage-plane),避免为了归属把一条声明拆到两个文件。机器闸:每条 documented 的 dir 必须真的在 CLAUDE.md 或它直接指向的索引里被提到 —— 提不到就是「写了但没人知道它存在」。",
+      "enum": [
+        "injected",
+        "documented",
+        "flowed",
+        "none"
+      ]
+    },
+    "subject": {
+      "description": "谁的生死界定这份上下文的生死。**是属性,不是分层的轴**(2026-08-08 修正:早先把它当唯一主轴,结果 C0 既是窗口又被当成一层)。仍用于派生 tier 与判孤儿。",
+      "enum": [
+        "hand-session",
+        "workitem",
+        "project",
+        "principal"
+      ]
+    },
+    "medium": {
+      "description": "真相住在哪(storage-plane.md §3)。刻意不收窄成 enum:六格是人读命名、没有机读 token,今天在用的三个(git-repo · memory-center · federated)只盖住三格。唯一的机器闸是 context-ops/derive_tier.py 的 TIER 表 —— 表外组合一律抛错,不 fallback。",
+      "type": "string",
+      "minLength": 1
+    },
     "status": {
-      "$comment": "登记字段(§5.1)",
-      "description": "【登记】implemented 已建 | planned 已声明未实现(让缺口可被 doctor 看见,不躺在 TODO 里)| federated 归 harness/外部,OC 登记但管不着(ADR 0100「坏/代价」第三条:C0 就是这一档)。",
-      "enum": ["implemented", "planned", "federated"]
+      "description": "implemented 已建 | planned 已声明未实现(让缺口可被 doctor 看见,不躺在 TODO 里)| federated 归 harness/外部,OC 登记但管不着。",
+      "enum": [
+        "implemented",
+        "planned",
+        "federated"
+      ]
+    },
+    "role": {
+      "description": "truth 真相 | projection 投影 | cache 缓存。机器闸:projection/cache 禁止进备份(storage-plane.md §1 规则 1)。",
+      "enum": [
+        "truth",
+        "projection",
+        "cache"
+      ]
+    },
+    "truth_owner": {
+      "description": "`<domain>` 或字面 `federated`。机器闸:必须 == 所在 domain.yaml 的 truth.owner,或显式 federated。",
+      "type": "string",
+      "pattern": "^[a-z][a-z0-9-]*$"
     },
     "reads_via": {
-      "$comment": "登记字段(§5.1)",
-      "description": "【登记】指向所在 domain.yaml 的 resources.read[] 模板;`[]` = 尚无读法(**显式空**,不是缺省 —— C0 那三条就是刻意空:OC 读不到)。机器闸:协议 §9 不变量 5,不得新写第二份模板表。与契约字段 ref 不重复:ref 是这条 carrier 自己的地址,reads_via 是它经哪条已登记模板被读到。",
+      "description": "指向所在 domain.yaml 的 resources.read[] 模板;`[]` = 尚无读法(**显式空**,不是缺省)。机器闸:不得新写第二份模板表(协议 §9 不变量 5)。",
       "type": "array",
       "uniqueItems": true,
-      "items": { "type": "string", "minLength": 1 }
+      "items": {
+        "type": "string",
+        "minLength": 1
+      }
     },
     "schema": {
-      "$comment": "登记字段(§5.1)",
-      "description": "【登记】frontmatter 形检文件(相对 context/core/)。只对有 frontmatter 的文档类有意义。★ 它同时是 `form` 的判别式:**有 schema ⟺ form: doc**,故 `form` 不设字段(派生,§5.3)。",
+      "description": "frontmatter 形检文件(相对 context/core/)。有 schema ⟺ 它是一个「文种」—— `doc_ids()` 就是按这个判的。",
       "type": "string",
       "minLength": 1
     },
     "dir": {
-      "$comment": "登记字段(§5.1 / §5.3)",
-      "description": "【登记】正文落点目录(数组)。C1 的 `<unit>` = `<center>/memory/<project>/<wi_id>-<slug>`。唯一消费者:`workitem_service._expected_documents()`。与 `medium` 不重复:medium 说住六介质的哪一格,dir 说那一格里的哪个目录。",
+      "description": "正文落点目录(数组)。C1 的 `<unit>` = `<center>/memory/<project>/<wi_id>-<slug>`。exposure: documented 的闸读的就是它。",
       "type": "array",
       "minItems": 1,
       "uniqueItems": true,
-      "items": { "type": "string", "minLength": 1 }
+      "items": {
+        "type": "string",
+        "minLength": 1
+      }
     },
     "template": {
-      "$comment": "登记字段(§5.1 / §5.3)",
-      "description": "【登记】起草模板(相对 context/materialize/)。机器闸:路径前缀须与派生 tier 对齐(tier1 → templates/single/,tier2 → templates/durable/)—— 目录结构不得与模型漂移。",
+      "description": "起草模板(相对 context/materialize/)。机器闸:路径前缀须与派生 tier 对齐(tier1 → templates/single/,tier2 → templates/durable/)。",
       "type": "string",
       "minLength": 1
     },
     "harvest": {
-      "$comment": "登记字段(§5.1 / §5.3)",
-      "description": "【登记】关单汇总的**去向 token** —— 这条 carrier 作为**收割目标**时的别名。★ 与 `promote_to` 方向相反:promote_to 是出向(我的结论上浮到哪个主体),harvest 是入向(别人可以收割进我,叫什么名字)。token 可以不等于 id —— `global-memory` 的 token 是 `learn`,写的是**动作**不是落点,这正是它不能直接复用 id 的原因(ADR 0086 ⑦)。",
+      "description": "关单汇总的**去向 token** —— 这条作为**收割目标**时的别名。与 promote_to 方向相反:promote_to 是出向,harvest 是入向。token 可以不等于 id(`global-memory` 的 token 是 `learn`,写的是动作不是落点)。",
       "type": "string",
       "pattern": "^[a-z][a-z0-9-]*$"
-    },
-    "note": {
-      "$comment": "登记字段(§5.1 / §5.3)",
-      "description": "【登记】一句话人读说明。机器闸:`status: planned` 必带 —— 否则「名字先在」会退化成「名字挂着没人管」。",
-      "type": "string",
-      "minLength": 1
-    },
-    "subject": {
-      "description": "【定位】主体 —— 本轴取代旧的持久度 tier(ADR 0100 ②)。主体同时承担两件事:它**消费**这份上下文,且它的**生死界定**这份上下文的生死。机器闸:主体终结 ⟹ 必须命中一条 promote_to 或 evict(§4;孤儿闸落在 M4 的关单路径)。",
-      "enum": ["hand-session", "workitem", "project", "principal"]
-    },
-    "role": {
-      "description": "【定位】truth 真相 | projection 投影 | cache 缓存。机器闸:projection/cache 禁止进备份(storage-plane.md §1 规则 1)。",
-      "enum": ["truth", "projection", "cache"]
-    },
-    "truth_owner": {
-      "description": "【定位】`<domain>` 或字面 `federated`。机器闸:必须 == 所在 domain.yaml 的 truth.owner,或显式 federated。C0 的 truth_owner 恒为 federated;USER.md 同(ADR 0021 红线)。",
-      "type": "string",
-      "pattern": "^[a-z][a-z0-9-]*$"
-    },
-    "root": {
-      "description": "【索引树】根:常驻 / 入口 · 有 budget · 只放结论与指针。机器闸:每个 subject 的根**恰好一个**(M2 --carriers)。只许写 true —— 「不是根」的表达是不写这个键,不是 false。",
-      "const": true
-    },
-    "root_ref": {
-      "description": "【索引树】枝必填,指回本层的根 id。机器闸:孤儿枝闸(§3.2)—— 没有根的枝 = 永远不会被读到的正文,这是本层最便宜的一条闸。",
-      "type": "string",
-      "minLength": 1
-    },
-    "budget": {
-      "description": "【索引树】常驻字节预算,**只对根有意义**(枝无界是设计,不是失控)。机器闸:可读出、**不设 CI 门**(创始人裁决 2026-08-08;ADR 0100「明确不做」)。",
-      "type": "integer",
-      "minimum": 1
-    },
-    "writer": {
-      "description": "【积累】谁写。**数组**(§5.1 裁决):§6 的 docs/design · docs/adr · docs/research 三行本来就写着「agent+human」,单值 enum 表达不了。取值闭集不变,形状与 promote_to / audience 对齐 —— 单写者写 [agent],不留第二种写法。机器闸:agent ⟹ 必须能追溯到一条 mutations[];machine ⟹ 必须有 doctor。",
-      "type": "array",
-      "minItems": 1,
-      "uniqueItems": true,
-      "items": { "enum": ["human", "agent", "machine"] }
-    },
-    "accrual": {
-      "description": "【积累】追加还是就地覆写。与 compact 组合派生旧词汇(§4.3):append + never ≡ archive;upsert + in-place ≡ curated;upsert + curate ≡ 有 promote-gate 的 curated。旧词全部活下来,但不再是原语。",
-      "enum": ["append", "upsert"]
-    },
-    "compact": {
-      "description": "【精简】层内就地精简,**不跨主体**。失败 = 根变胖(可见、可回滚)—— 与 promote 的失败模式不同,这正是 harvest 一个 token 必须拆成两个动作的理由(ADR 0100 ⑤)。",
-      "enum": ["never", "in-place", "curate"]
     },
     "promote_to": {
-      "description": "【精简】跨主体上浮:枝的结论提炼进上一层的根。失败 = 结论**静默丢失**(不可见)⟹ 必须响亮报错。机器闸:只许指向寿命更长的主体(hand-session < workitem < project < principal)。",
+      "description": "主体终结时,结论上浮到哪个主体。机器闸:只许指向寿命更长的主体(hand-session < workitem < project < principal);与 evict 至少命中其一,否则判孤儿。",
       "type": "array",
       "minItems": 1,
       "uniqueItems": true,
-      "items": { "enum": ["hand-session", "workitem", "project", "principal"] }
-    },
-    "trigger": {
-      "description": "【精简】闭集四值,repo 里四种都已真实存在:budget = 手侧 /compact;subject_end = 关单汇总;periodic = reflux 每周 digest;manual = 人工上浮。",
-      "enum": ["budget", "subject_end", "periodic", "manual"]
+      "items": {
+        "enum": [
+          "hand-session",
+          "workitem",
+          "project",
+          "principal"
+        ]
+      }
     },
     "evict": {
-      "description": "【精简】主体终结时的退役去向。与 promote_to 至少命中其一,否则判孤儿(§4)。",
-      "enum": ["retire", "archive", "delete"]
-    },
-    "medium": {
-      "description": "【存储】真相住在六介质的哪一格(storage-plane.md §3)。机器闸:role: truth ⟹ 必须在备份白名单。★ 刻意**不在此收窄成 enum**:storage-plane.md §3 的六格是人读命名(① git 声明 ② oc.db ③ Memory ④ Notebook ⑤ 平台 ⑥ 外部 authority),没有给出机读 token;今天在用的三个 token(git-repo · memory-center · federated)只盖住其中三格。在那份闭集补齐前,唯一的机器闸是 context-ops/derive_tier.py 的 TIER 表 —— 表外的 (subject, medium) 组合一律抛错,不 fallback。在这里凭空补三个 token 就是自造闭集,正是本表头注那把尺要判死的东西。",
-      "type": "string",
-      "minLength": 1
-    },
-    "ref": {
-      "description": "【存储】RFC 6570 uriTemplate。机器闸:必须追溯到某 manifest 的 resources.read[](协议 §9 不变量 5)—— 不要新写第二份模板表。",
-      "type": "string",
-      "pattern": "^[a-z][a-z0-9+.-]*://\\S+$"
+      "description": "主体终结时的退役去向。与 promote_to 至少命中其一,否则判孤儿。",
+      "enum": [
+        "retire",
+        "archive",
+        "delete"
+      ]
     },
     "audience": {
-      "description": "【存储】MCP `annotations.audience` 闭集,**不自造**(ADR 0085 ⑦)。注意与 context_read 的 `visibility`(权限轴 {founder, partner})同名不同义。",
+      "description": "MCP `annotations.audience` 闭集,**不自造**(ADR 0085 ⑦)。⚠️ 今天**没有代码读者**,保留的理由是它是唯一回答「这东西人读不读」的字段,而两个接收者两种分辨率是使命句本身。与 context_read 的 `visibility`(权限轴)同名不同义。",
       "type": "array",
       "minItems": 1,
       "uniqueItems": true,
-      "items": { "enum": ["user", "assistant"] }
+      "items": {
+        "enum": [
+          "user",
+          "assistant"
+        ]
+      }
     },
-    "owner": {
-      "description": "【存储】这篇是**谁写的**。机器闸:**只记录,不控读**(memory-plane.md §3;ADR 0091 §2)。",
-      "type": "string",
-      "minLength": 1
-    },
-    "visibility": {
-      "description": "【存储】谁能看。机器闸:控读的是它,不是 owner;判据在 `project.members`,由业务层判(memory-plane.md §3)。★ 不收窄成 enum:那份闭集今天的声明源是 project.members,而它 5 个项目 0 个写(M6 #4 的缺口),此处凭空立 enum 会立成一个没有源的闭集。",
+    "note": {
+      "description": "一句话人读说明。机器闸:`status: planned` 必带 —— 否则「名字先在」会退化成「名字挂着没人管」。",
       "type": "string",
       "minLength": 1
     }

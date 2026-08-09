@@ -2,10 +2,10 @@
 doc: design
 title: "声明层模块骨架 — core 声明源 · api 唯一读门 · materialize 确定性编译器 · ops 治理工具箱"
 status: current
-summary: "六个声明层目录(team/project/goal/workitem/context/infra)共用一套四段骨架:core/ 人手写的声明源、api 唯一公共读门、materialize/ 确定性编译器、<x>-ops/ 治理工具箱;读门唯一让声明格式可迁移,编译器与工具箱分开让编译保持确定性,派生视图入库让 CI 能用 diff 当 in-sync 闸;含各目录当前的对齐情况与两处有意偏离"
+summary: "六个一级公民(team/project/goal/workitem/context/infra)共用一套四段骨架:core/ 人手写的声明源、api 唯一公共读门、materialize/ 确定性编译器、<x>-ops/ 治理工具箱;读门唯一让声明格式可迁移,编译器与工具箱分开让编译保持确定性,派生视图入库让 CI 能用 diff 当 in-sync 闸;含各目录当前的对齐情况与两处有意偏离"
 canon: declaration-modules
-adrs: ["0034", "0039", "0040", "0055", "0058", "0073", "0076", "0080"]
-last_reconciled: "2026-08-04"
+adrs: ["0101", "0034", "0039", "0040", "0055", "0058", "0073", "0076", "0080", "0099", "0100"]
+last_reconciled: "2026-08-08"
 ---
 
 # 声明层模块骨架
@@ -15,9 +15,11 @@ last_reconciled: "2026-08-04"
 
 ## 1. 哪些目录属于这一族
 
-系统里有六个目录形态相同:**人手写一份 as-code 声明,机器把它编译成别处要用的东西。**
+系统里有一族目录形态相同:**人手写一份 as-code 声明,机器把它编译成别处要用的东西。**
 
-`team/` · `project/` · `goal/` · `workitem/` · `context/` · `infra/`
+**6 个一级公民**:`team/` · `project/` · `goal/` · `workitem/` · `context/` · `infra/`
+
+判据(ADR 0101 收紧):**有 as-code 声明源(`core/`)+ 自己的 manager + 自己的 `*-ops/`** —— 三条都要。
 
 它们声明的对象天差地别(角色 / 项目 / 目标 / 业务单 / 上下文种类 / 机器),
 但**「声明 → 读 → 编译 → 治理」这条链是同一条**,所以骨架统一。
@@ -88,14 +90,55 @@ last_reconciled: "2026-08-04"
 
 ## 6. 现状对照
 
-| 模块 | `core/` | 读门 | `materialize/` | `<x>-ops/` | `.gen/` |
-|---|---|---|---|---|---|
-| `team/` | ✅ | `materialize/api.py` | ✅ model · compile · install · serve · client · state | ✅ | ✅ |
-| `project/` | ✅ | `materialize/api.py` | ✅ model · compile | ✅ | ✅ |
-| `workitem/` | ✅ | `api.py` | ✅ compile | ✅ | ✅ |
-| `context/` | ✅ | `api.py` | ✅ ci · install · templates | ✅ | — |
-| `goal/` | ✅ | `api.py` | — | ✅ | — |
-| `infra/` | ✅ | `api.py` | — | ✅ | —(派生视图写进 README 标记块) |
+| 模块 | `core/` | 读门 | `materialize/` | `<x>-ops/` | `.gen/` | `domain.yaml` |
+|---|---|---|---|---|---|---|
+| `team/` | ✅ | `materialize/api.py` | ✅ model · compile · install · serve · client · state · tests | ✅ | ✅ | ✅ |
+| `project/` | ✅ | `materialize/api.py` | ✅ model · compile | ✅ | ✅ | ✅ |
+| `workitem/` | ✅ | `api.py` | ✅ compile | ✅ | ✅ | ✅ |
+| `context/` | ✅ | `api.py` | ✅ ci · compile · install · templates | ✅ | ✅ `carrier-catalog.yaml` | ✅ |
+| `goal/` | ✅ | `api.py` | — | ✅ | — | ✅ |
+| `infra/` | ✅ | `api.py` | — | ✅ | —(派生视图写进 README 标记块) | ✅ |
+| **`domain/`** ★ | ✅ schema | — | — | ✅ `ops/` | —(编进根 `.gen/`) | — |
+
+★ `domain/` 是 ADR 0101 从 `context/` 拆出来的(873 行):它是**一级公民的元规范**(manifest 的 8 项
+必填横跨全部六轴),不归任何单一公民。只有 `core/` schema + `ops/`,**没有声明源** ——
+声明住各域的 `domain.yaml`。
+
+> ⚠️ **同批删掉三个曾经的顶层**(ADR 0101):`capability/`(122 条装备并回 `team/core/catalog.yaml`,
+> 因为 ⑥ 治理面说资源管理就是 team 的 meta role)· `disclosure/`(它编的 L0/L1 投影零生产消费者)·
+> `memory/` 与 `execution/`(各只有一份 manifest、没有 `core/` 也没有 `*-ops/`,是为了给 carrier
+> 一个落点才建的)。判据是同一条:**没有 as-code 声明源就不是一级公民。**
+
+**`capability/` 那次尝试是本判据的反证。** 它 2026-08-08 早些时候从 team 拆出(ADR 0099),
+只有 `core/catalog.yaml` + `api.py` —— **没有 `materialize/`、没有 `<x>-ops/`、没有 `domain.yaml`,
+manager 就是 `team-builder`**。三条判据只占第一条,当天晚些时候按 ADR 0101 并回 `team/core/`。
+教训:**半套骨架说明它不是一个模块,是别人的一部分被搬了出去。**
+
+### 骨架的第二种用法:component(ADR 0101)
+
+`context/` 2026-08-08 起把这套骨架**用在了两级**:总层持协议与读门,
+下面每个 **component** 各自再来一套 `core/ + materialize/ + ops/`:
+
+```
+context/
+├── core/ · materialize/ · ops/        总:协议 + 读门 + 编译器 + 结构闸
+├── documents/{core,materialize,ops}   分:六文种
+├── workitem/{core,materialize,ops}    分:单期 spec/plan/report
+├── memory/   (空:只有协议)             分
+└── session/  (空:federated)            分
+```
+
+**这不是第七种目录形态,是同一套骨架的嵌套用法。** 判据没变:
+`core/` 声明源 · `materialize/` 确定性编译器 · `ops/` 带判断的治理。
+
+> ⚠️ **component ≠ domain,刻意不对齐**:声明源仍住拥有真相的那个 `domain.yaml`(ADR 0099),
+> component 只组织**协议与工具**。`context` 一个 domain 拆成 `resident` + `documents` 两个
+> component;`memory` component 横跨 `memory` 域与 `federated` 两个 truth_owner。
+> 绑死它们就会重演 ADR 0100 那个错(把窗口当成一层内容)。
+
+> `memory/` 与 `execution/` 两个顶层目录**只有 `domain.yaml`,不是声明层模块**:
+> 它们的 truth 分别在中心 Memory 空间与 Hermes kanban(都不是 as-code 声明),
+> 顶层目录存在只为给它们一个挂 manifest 的位置。别照本章骨架去补 `core/`。
 
 **读门有两种位置**:顶层 `api.py`(context / goal / workitem / infra)与 `materialize/api.py`
 (team / project)。差别是历史形成的,不是语义差别 —— 两者都是"所有消费者只经它读"的那扇门。
@@ -109,7 +152,9 @@ last_reconciled: "2026-08-04"
 - `goal/` —— 领域与目标的声明**复用 project 那条编译器管线与同一份 applier**(四张声明表共用),
   自己不建第二套。
 
-`context/` 的 `materialize/` 装的是装机件与模板,不是派生视图编译器,所以它没有 `.gen/`。
+`context/` 的 `materialize/` 原本只装装机件与模板,所以曾没有 `.gen/`;
+ADR 0100 给它加了 `compile/` 与派生物 `context/.gen/carrier-catalog.yaml`(带漂移门),
+于是它现在是完整的一套。
 
 ## 7. 关键不变量
 
@@ -125,11 +170,11 @@ last_reconciled: "2026-08-04"
 
 | 模块 | 声明什么 | 章节 |
 |---|---|---|
-| `team/` | 角色、资源、引擎席位 | [`team-layout.md`](team-layout.md) · [`team-meta-model.md`](team-meta-model.md) |
+| `team/` | 角色 · **能力目录**(`core/catalog.yaml` 122 条装备)· 引擎席位 | [`team-layout.md`](team-layout.md) · [`team-meta-model.md`](team-meta-model.md) |
 | `project/` | 项目及其四表对称关系 | [`project-declaration-layer.md`](project-declaration-layer.md) |
 | `goal/` | 领域与目标两个海拔、注意力配额 | [`goal-attention-layer.md`](goal-attention-layer.md) |
 | `workitem/` | 一次完整业务改变的契约 | [`workitem-execution.md`](workitem-execution.md) |
-| `context/` | 上下文种类、持久度分档、记录标准 | [`context-plane.md`](context-plane.md) · [`idp-standards-layer.md`](idp-standards-layer.md) |
+| `context/` | 上下文载体(`carriers[]`)、主体分层、ref scheme、记录标准 | [`context-layers.md`](context-layers.md) · [`context-plane.md`](context-plane.md) · [`idp-standards-layer.md`](idp-standards-layer.md) |
 | `infra/` | 机器、席位、组件与恢复方式 | [`system-topology.md`](system-topology.md) |
 
 ---

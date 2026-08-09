@@ -39,7 +39,7 @@ security 角色处理 Claude Code 账号边界污染的本地卫生手艺。目�
 ## one-creator 解释口径
 `hermes-home/profiles/<role>/claude-code` 是旧 per-role Claude Code config 物化目录,原意是隔离每个 role 的 settings/plugins/MCP/history,不是 27 个 Claude 账号。若其中出现 `.credentials.json` 或凭证软链,按账号绑定状态处理并隔离。
 
-在 plugin/resource 已声明式化后,这些目录应视作可再生成 cache。需要恢复旧 workmode 时,应从 `capability/core/catalog.yaml`/roster 重新 materialize,且不得把真实凭证复制进 per-role 目录。
+在 plugin/resource 已声明式化后,这些目录应视作可再生成 cache。需要恢复旧 workmode 时,应从 `team/core/catalog.yaml`/roster 重新 materialize,且不得把真实凭证复制进 per-role 目录。
 
 ## 常用只读检查
 ```bash

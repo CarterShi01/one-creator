@@ -4,7 +4,7 @@ title: "外部信息交互 — 总览(A/B双线 · 种类×方向 · L1/L2/L3 ·
 canon: info-interaction
 status: current
 adrs: ["0044", "0042", "0043"]
-last_reconciled: "2026-07-04"
+last_reconciled: "2026-08-08"
 ---
 
 # 外部信息交互 · 总览

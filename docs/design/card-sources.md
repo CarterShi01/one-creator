@@ -3,7 +3,7 @@ doc: design
 title: "Hermes Card 的源头 — 本地 Task/DAG 的 4 个发起面"
 status: current
 adrs: ["0020", "0019", "0004", "0081"]
-last_reconciled: "2026-07-31"
+last_reconciled: "2026-08-08"
 ---
 
 # Hermes Card 的源头
@@ -71,7 +71,7 @@ last_reconciled: "2026-07-31"
 
 1. **profile(assignee)对齐**:`stage_plan` 复用①**完全相同**的 valid-set + 改写逻辑(`vendor .../kanban_decompose._build_roster` / `_normalize_assignee_choice` / `_resolve_default_assignee`)—— Opus 拼错或写"装没装"的角色 → 自动改写成 `default_assignee`,和①一模一样,**不会带无效 assignee 落板搁死**(否则 dispatcher 判 `nonspawnable` 永不 bridge)。
    - 真相源链:`team/core/roster.yaml` →(`gen-profiles`)→ 已装 profiles(`hermes-home/profiles/`)。**漂移防线**:改 roster 后必须重跑 `install-team`,否则两端 valid-set 脱节。
-2. **project(board)对齐**:`team_commit` 走 `P.resolve(ctx, project, board)`(`brain-mcp/registry/project.py:188`:CC roots/cwd→slug→board)。与①对齐靠两侧 resolver 对同目录算同 slug,杠杆 = 项目根 `.oc/project` marker = board slug(ADR 0004)。
+2. **project(board)对齐**:`team_commit` 走 `P.resolve(ctx, project, board)`(`brain-mcp/domains/project/project.py`:CC roots/cwd→slug→board)。与①对齐靠两侧 resolver 对同目录算同 slug,杠杆 = 项目根 `.oc/project` marker = board slug(ADR 0004)。
 
 ## 待补
 - 源头②完整 happy-path(commit→bridge→执行→完成)无贯通 e2e。

@@ -5,7 +5,7 @@ status: current
 summary: "usage 怎么统一:合流点探头借原生账,role 自看板/资源自账本,一扇门读面"
 canon: usage-telemetry
 adrs: ["0059", "0053", "0051", "0056"]
-last_reconciled: "2026-07-03"
+last_reconciled: "2026-08-08"
 ---
 
 # 用量遥测(usage-telemetry)
@@ -80,7 +80,7 @@ last_reconciled: "2026-07-03"
    team/team-ops/usage/ — ★sweep.py(单入口,幂等,一条 cron)· hermes_usage_scrape · gateway_scrape · otel_ingest(服务)
    部署面归 infra:otel-ingest 服务 + sweep cron 声明进 infra/core/components.yaml,doctor 看活性
 ③ 埋点(漏斗)= 长在事件发生处,每处 1-3 行,纪律=必经 api.usage.record
-   brain-mcp/bridge/sourcing/{reflux,oc-reflux-reflect,learn-skill}.py
+   brain-mcp/offline/sourcing/{reflux,oc-reflux-reflect,learn-skill}.py
 ④ 读端(消费)= 各归业务,全走 ① 的门
    team-ops/checkup.py(+prune_report)· recommend/resource_pk.py · learning_report.py
 ```

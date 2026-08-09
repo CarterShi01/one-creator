@@ -4,8 +4,8 @@ title: "WorkItem 与执行模型 — 业务 Context · Hermes Task DAG · Worker
 status: current
 summary: "WorkItem 是一次完整业务改变及其共享 Context/整体验收；本地 Task/DAG/Run 唯一 authority 是 Hermes Kanban，Workflow 只生成 Card DAG，Role/Profile 经 worker lane 落到不同 Hand/Engine，A2A 只在真实远端 Task authority 出现时经 agentgateway 按需接入"
 canon: workitem-execution
-adrs: ["0081", "0010", "0019", "0044", "0061", "0080", "0084", "0089", "0095", "0096"]
-last_reconciled: "2026-08-04"
+adrs: ["0081", "0010", "0019", "0044", "0061", "0080", "0084", "0089", "0095", "0096", "0097", "0098", "0099", "0100"]
+last_reconciled: "2026-08-08"
 ---
 
 # WorkItem 与执行模型
@@ -63,7 +63,9 @@ WorkItem:发布 Context Reader
 | 业务索引/运行绑定 | `$HERMES_HOME/oc.db`(`workitem` 表;ADR 0097 起真相源,`.../workitems/<id>.yaml` 降级为写时导出的备份格式) | 身份、业务状态、执行约束、Context/Artifact/root Card refs |
 | Context/产出正文 | **中心 Memory 空间** `<center>/memory/<project>/<wi_id>-<slug>/`（ADR 0098） | spec、plan、acceptance、角色输出、reports、artifact-index |
 
-索引不复制正文，项目目录不保存 Task 状态。二者通过 `workitem://` 与 `repo://` 稳定引用连接。
+索引不复制正文，项目目录不保存 Task 状态。二者通过 `workitem://`(索引身份)与 **`work://`**
+(正文单元与单元内文件)稳定引用连接 —— `artifact_index_ref` 自 ADR 0098 起已从 `repo://` 改为
+`work://`,存量 `repo://` 仍是合法 scheme。
 存储机制详见 [`docs/design/runtime-storage-plane.md`](runtime-storage-plane.md)，决策见
 [ADR 0097](../adr/0097-runtime-truth-in-sqlite-storage-and-backup-formats-split.md)。
 
@@ -110,6 +112,8 @@ manifest 带 `planner_ref`，记录**这件活的执行图是哪个规划器拆�
 |---|---|
 | `context.origin_hand_ref` · `locations[]` · `shared_at` · `shared_revision` | ❌ **schema 里已删除** |
 | 派生读 `sharing_required()` · `staleness()` | ❌ **方法已删除**，`view()` 不再出这两个键 |
+
+实测确认(2026-08-08):`context` 今天只剩两个字段且都必填 —— `root_ref` + `revision`。
 
 理由一句话：那套复杂度存在的唯一理由是**位置是变量**；Memory 中心化之后只有一个位置，
 它是**常量**。手侧只有可丢弃 cache（`~/.oc/cache`），不是真相。

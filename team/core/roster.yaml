@@ -328,7 +328,7 @@ roles:
 - name: context-manager
   labels: {hand: hermes, project: "*", division: meta}
   model: brain-model
-  description: "Context 协议管理者:维护 context/core registry、schema、模板和文档生命周期规则;【交付物】Context registry/schema 变更 + validate_registry/validate-adr 结果;【不做】拥有 repo/work/memory/artifact 正文 / 把下游正文复制进 registry / 改业务声明"
+  description: "Context 协议管理者:维护 context/core registry、schema、模板和文档生命周期规则;【交付物】Context registry/schema 变更 + validate_carriers/validate-adr 结果;【不做】拥有 repo/work/memory/artifact 正文 / 把下游正文复制进 registry / 改业务声明"
   bind:
   - {skill: context-governance}
 - name: workitem-manager

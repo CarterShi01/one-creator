@@ -286,10 +286,10 @@ def _targets(kind: str, name: str | None, target_scope: str | None) -> list[dict
     if kind == "skill_candidate" and name:
         return [
             {"layer": "resource_body", "path": f"team/core/skills/{name}.md", "object_ref": f"skill://{name}"},
-            {"layer": "resource_registry", "path": "capability/core/catalog.yaml", "object_ref": f"resource://skill/{name}"},
+            {"layer": "resource_registry", "path": "team/core/catalog.yaml", "object_ref": f"resource://skill/{name}"},
         ]
     if target_scope == "resource" and name:
-        return [{"layer": "resource_registry", "path": "capability/core/catalog.yaml", "object_ref": f"resource://{name}"}]
+        return [{"layer": "resource_registry", "path": "team/core/catalog.yaml", "object_ref": f"resource://{name}"}]
     if target_scope == "role" and name:
         return [{"layer": "role_registry", "path": "team/core/roster.yaml", "object_ref": f"role://{name}"}]
     return []

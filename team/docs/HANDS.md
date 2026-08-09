@@ -28,7 +28,7 @@ Tool hand 用 MCP 就够;**Agent hand 需要本标准**——它是"会自己思
 
 ## 3. Role × Engine 绑定(谁用哪个引擎)
 - 角色在 `roster.yaml` 的 `hand` 字段 = **默认引擎**(必须是 `bridge/hands.yaml` 的 key,如 `claude-code`);多引擎角色加 `engines: [claude-code, codex]`。
-- 该引擎为该角色的**能力配置**来自引擎的 `config.source`(ADR 0036 后统一为 `capability/core/catalog.yaml`:plugin/marketplace/mcp/skill 都在这一张表;Codex 同走 roster + capability catalog),由 `install-team.sh` 写进 `profiles/<role>/<engine>/`。
+- 该引擎为该角色的**能力配置**来自引擎的 `config.source`(ADR 0036 后统一为 `team/core/catalog.yaml`:plugin/marketplace/mcp/skill 都在这一张表;Codex 同走 roster + capability catalog),由 `install-team.sh` 写进 `profiles/<role>/<engine>/`。
 - **cto = 脑侧,无 agent hand**(只用 Hermes `kanban`+`memory` toolset)。
 
 ## 4. Delegation Contract(L3 → L4 的统一调用标准)
@@ -48,7 +48,7 @@ brief(入) ──▶ 选引擎 ──▶ dispatch ──▶ result(出) ──(�
 
 ## 5. 加一个新 agentic 工具(checklist)
 1. `bridge/hands.yaml` 加一条 descriptor(binary/config_dir_env/config/invoke/permission/routing/caveat)。
-2. 在 `bridge/hands.yaml` 的 `projection` 块填该引擎落点 + 后端(`projector: ruler|self`);资源仍来自统一的 `capability/core/catalog.yaml`(无需新建 per-engine 表)。
+2. 在 `bridge/hands.yaml` 的 `projection` 块填该引擎落点 + 后端(`projector: ruler|self`);资源仍来自统一的 `team/core/catalog.yaml`(无需新建 per-engine 表)。
 3. 写 `implement-with-<engine>` 适配 skill(承接 §4 dispatch)。
 4. `choose-engine` 路由树加该引擎判据。
 5. `install-team.sh` 给绑定该引擎的角色写 `profiles/<role>/<engine>/` config。

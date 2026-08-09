@@ -2,9 +2,9 @@
 doc: design
 title: "brain-mcp 架构 — 域优先 · 用例编排 · 共享内核 · 组装根"
 status: current
-summary: "brain-mcp 从按机制分层改为按域分解:14 个域各自持有它的不变量与端口(store 或 adapter 二选一),跨域写逻辑上提到 usecases 层(次序与补偿),横切件降为 kernel(永不反向依赖,靠端口注入拿域数据),聚合与注册留在 app;四条结构不变量可机检 + kernel 两条准入纪律防它变成新的 native/"
+summary: "brain-mcp 从按机制分层改为按域分解:13 个域各自持有它的不变量与端口(store 或 adapter 二选一,按语义判不按文件名判),跨域写逻辑上提到 usecases 层的 13 个用例(次序与补偿),横切件降为 kernel(永不反向依赖,靠 ports.py 端口注入拿域数据、默认 fail-closed),聚合与注册留在 app;九条结构不变量可机检且 KNOWN_VIOLATIONS 必须为空 + kernel 两条准入纪律防它变成新的 native/"
 canon: brain-mcp-architecture
-adrs: ["0099", "0098", "0097", "0091", "0081", "0062", "0034", "0033", "0011", "0009"]
+adrs: ["0100", "0099", "0098", "0097", "0091", "0081", "0062", "0034", "0033", "0011", "0009"]
 last_reconciled: "2026-08-08"
 ---
 
@@ -75,12 +75,18 @@ domains/<d>/
   <d>_model.py     域内对象与不变量
   <d>_store.py     自持真相           ← 它是 authority 时才有
   <d>_adapter.py   外部 authority 反腐层 ← 它不是 authority 时才有
-  <d>_surface.py   MCP 工具面
-  <d>_view.py      人面投影
+  <d>_tools.py     MCP 工具面
+  <d>_api.py       域内公开面(给 app / usecases 用)
 ```
 
 **任何一个域用同一把钥匙打开。** 且 `_store` 与 `_adapter` **互斥** ——
 一个域是不是 authority,**看它有哪个文件就知道**,不必读文档。
+
+> **落地时后缀没有整齐到这个程度,这是刻意的取舍。** 存量文件保持原名(见下方命名纪律),
+> 所以实际看到的是 `workitem_store.py` / `hermes_native.py` / `bm_engine.py` /
+> `memory_center.py` 这类名字。因此**不变量 3 按语义判而不是按后缀判**(§8)——
+> 把闸绑在文件名上,就等于逼所有存量文件改名,那正是这次重构里唯一不划算的动作。
+> 判据仍然成立,只是它读的是代码里的痕迹而不是文件名。
 
 > ⚠️ **命名纪律**:`_paths.py` 把全部子目录扁平入 `sys.path`,代价是**文件名全局唯一**。
 > 故**新建**文件一律带域前缀(`work_store.py` 而不是 `store.py`);
@@ -96,7 +102,6 @@ domains/<d>/
 | | `team` | 配班底 | `team/core/*.yaml` | adapter |
 | | `infra` | 养系统 | `infra/core/*.yaml` + doctor | adapter |
 | **B** 运行期 | `work` | 管工作 | **brain-mcp**(`oc.db`) | **store** |
-| | `context` | 锚意图 + 定标准 | manifest 半 + Memory 空间半 | **store** + adapter |
 | | `execution` | 跑执行 | Hermes kanban | adapter |
 | | `schedule` | cron | Hermes `cron.jobs` | adapter **+ store**(归属旁表) |
 | | `agent` | 直驱执行 | Hermes Gateway | adapter ⚠️ **无 store** |
@@ -106,11 +111,20 @@ domains/<d>/
 | | `usage` | 沉淀(给机器编译) | 文件账本 | adapter |
 | **D** 边界 | `identity` | 认边界 | **brain-mcp**(平台层) | **store** |
 
-**14 个域不是膨胀**:今天 `native/` 有 12 个子目录、`projection/adapters/` 有 13 个 ——
+**13 个域不是膨胀**:改造前 `native/` 有 12 个子目录、`projection/adapters/` 有 13 个 ——
 这一版只是让**同一套词在每一层都一致**。
+
+> ⚠️ **`context` 没有独立域目录,这是有意的。** 它的两半分别落在别处:
+> Memory 空间那半在 `domains/memory/`,读面与 ref 解析那半在
+> `app/context_reader.py` / `context_resources.py` / `context_ref_resolver.py` ——
+> 后者按不变量 2f 被显式列进 `allowed_app_resources` 白名单,作为**跨域组合**留在 app,
+> 不是漏迁。声明侧的 context 真相在仓库顶层 `context/`(schema + carriers),不在 brain-mcp。
 
 `agent` 那行的「无 store」把此前查出的**飞地**变成结构上可见:
 它是唯一一个既无自持真相、又无归属记录的域。
+
+`goal` / `infra` / `usage` 三个域今天目录近乎空(闸里的 `EMPTY_OK`),
+它们的读面还在 `app/adapters/` —— 这是已知的、被闸显式豁免的缺口,不是违规。
 
 ## 5. usecases:跨域写逻辑的家
 
@@ -171,8 +185,16 @@ project(slug 解析 → 可见性 → board 名) · work(建 manifest)
 | `harvest_work` | context · memory · record | tier1→tier3 = 改字段 + 移目录 |
 | `declare` | project · goal · team · infra | validator 红则**整文件回滚** |
 | `onboard_user` | identity · project | 开户 + members |
+| `compact_context` ★ | context · memory | **层内**精简;失败 = 白烧一轮,原文不动 |
+| `promote_context` ★ | context · memory · record | **跨层**上浮;失败 = 上层没收到,下层仍在 |
 
-**11 个,数得清。** 每个用例一个文件 ——「这个动作到底做了哪几步」有唯一答案。
+**13 个,数得清。** 每个用例一个文件 ——「这个动作到底做了哪几步」有唯一答案。
+
+★ 两条是 ADR 0100 把 `harvest` 拆开的结果:**精简(层内 compact)与上浮(跨层 promote)
+失败模式不同,故必须分文件**,不能合成一个"收割"。清单是断言的一部分 ——
+不变量 4 逐个比对这 13 个名字。
+
+> `usecases/appliers.py` 不是用例,是 `declare` 用的写入器族,别把它算进清单。
 
 ### 5.4 为什么不用事件总线
 
@@ -186,11 +208,20 @@ project(slug 解析 → 可见性 → board 名) · work(建 manifest)
 
 ```
 kernel/
-  boundary/   principal(contextvars) · admission · scope · egress · ingress · audit
-  db.py       oc.db 唯一 connect —— ★ 永不发裸连接,只发 Store(principal)
-  refs.py     ref 语法:五处登记的真相源
-  errors.py   not_found 同貌 · Rejected 分档
+  boundary/              principal_ctx(contextvars) · admission · scope · egress · ingress ·
+                         audit · tool_audit · persona · surface · viewer · resource_contract
+  oc_store.py            oc.db 唯一 connect + SCHEMA_SQL —— ★ 不自己拼路径、不自己设 PRAGMA
+  oc_export.py           写时导出 / 脏行清扫 / import 验收(ADR 0097)
+  oc_filelock.py         跨进程互斥
+  atomic_file.py         temp + rename 原子落盘
+  home.py                <home> 解析(多家模式的唯一入口)
+  ports.py               ★ 端口注入的载体(见 §6.2)
+  mutation_contract.py   写动作契约(ADR 0099 收口)
+  disclosure_catalog.py  能力名录(见 disclosure-plane.md)
 ```
+
+**没有 `db.py` / `refs.py` / `errors.py` 这三个文件** —— 早期草案的命名,实际落成上表。
+ref 语法的真相源不在 kernel,而在声明侧 `context/api.py`(见 `memory-plane.md` §2 的五处登记)。
 
 ### 6.2 依赖倒置:kernel 需要域数据时怎么办
 
@@ -199,16 +230,20 @@ project→members(`project` 域)。若直接 import,kernel 就反向依赖了域
 
 **解法是端口注入**:kernel 声明它需要什么,`app/wiring.py` 在装配期供给。
 
+**解法是端口注入**,载体是 `kernel/ports.py` 的 `PortSet`;唯一注入点是 `app/wiring.py`:
+
 ```python
-# kernel/boundary/scope.py —— 只有规则,不认识任何域
-_RESOLVERS = {}
-def register(kind, fn): ...
-def check(board, principal): ...        # 规则在这;数据从注入的 resolver 来
+# 域侧声明它需要什么(例:domains/memory/memory_center.py)
+_PORTS = PortSet(project_members=lambda slug: [])
+def register_project_members(fn): _PORTS.configure(project_members=fn)
 
 # app/wiring.py —— 唯一知道"谁实现谁"的地方(Composition Root)
-scope.register("board_owner",      work.owner_of_board)
-scope.register("project_members",  project.members_of)
+memory_center.register_project_members(projects_registry.members_of)
+workitem_dispatch.register_project_members(projects_registry.members_of)
 ```
+
+**默认值刻意是"什么都看不见"**(`lambda slug: []`)而不是"全都能看见":
+装配漏了会表现成读不到,不会表现成越权 —— fail-closed。
 
 kernel 仍然零 domain import,而那条规则只有**一处**实现 ——
 改造前它有 **7 处实现,其中 3 处逐字节相同**。
@@ -229,25 +264,54 @@ kernel 仍然零 domain import,而那条规则只有**一处**实现 ——
 ## 7. app:组装根,零业务
 
 ```
+brain-mcp/
+  server.py             瘦装配器(在 brain-mcp 根,不在 app/)
+  _paths.py             扁平 sys.path —— 代价是文件名全局唯一(不变量 2d 守)
 app/
-  server.py     瘦装配器:按清单注册 domains/*/*_surface
-  wiring.py     ★ Composition Root —— 唯一知道"谁实现谁"的地方
-  surface.py    工具清单 —— **从 domains 生成,不手写**
-  snapshot.py   21 源聚合(读跨域 = 组合,不是用例)
-  semantic/     语义卡编译器 + cards/<domain>/
-  http/         cockpit_routes · admission_routes · bundle_routes
+  wiring.py             ★ Composition Root —— 唯一知道"谁实现谁"的地方
+  snapshot.py           多源聚合(读跨域 = 组合,不是用例)
+  *_api.py              declare · learn · recall · squad · users · work · cron · cockpit
+  context_reader.py     ref → 正文(handler 表 = 五处登记之一)
+  context_resources*.py 跨域组合的 Resources provider(不变量 2f 白名单内)
+  *_resources_api.py    board · goal · project · team · notebook · context
+  adapters/             14 个只读投影(cron / focus / health / infra / kanban / memory /
+                        notebook / projects / records / resources / team / usage / workitems)
+  semantic/             语义卡编译器 + cards/<domain>/ + dist/
+  http/                 cockpit_routes · admission_routes · bundle_routes
+  fixtures/             离线夹具
 ```
 
-## 8. 四条结构不变量(可机检)
+⚠️ **工具清单不是 `app/surface.py`** —— 那个文件不存在。面的闭集在
+`kernel/boundary/surface.py` 与 `persona.py`,由各域的 `*_tools.py` 注册进来。
 
-这是本章相对任何一版草案最大的增量 —— **不是多一层,是多四条能红的规则**:
+## 8. 结构不变量(可机检)
 
-| # | 规则 | 怎么检 | 违反了意味着 |
-|---|---|---|---|
-| 1 | `kernel/` 不出现 `domains`/`usecases` 的 import | 静态扫描 | 横切件被域污染,kernel 开始长大 |
-| 2 | `domains/A` 不出现 `domains/B` 的 import | 静态扫描 | 联邦引用被吞并,迟早出现环 |
-| 3 | 每个域**要么有 `_store` 要么有 `_adapter`**,不可两者皆无 | 目录断言 | 有个域既不持真相也不适配 = 它不是域 |
-| 4 | 每个碰 ≥2 个域的**写**动作,必须在 `usecases/` 有一个文件 | 工具面 × 用例清单比对 | 有人图省事在 `<d>_surface` 里直接调别的域 |
+这是本章相对任何一版草案最大的增量 —— **不是多一层,是多一组能红的规则**。
+唯一实现:`brain-mcp/tests/selftest_architecture.py`。
+
+原设计的四条落地时**分裂成九条** —— 不是加需求,是"域之间不互相 import"这一条在实现时
+发现要分方向管(横向 2、向上 2b/2c、命名 2d、深度 2e、归属 2f),合成一条就检不出来:
+
+| # | 规则 | 违反了意味着 |
+|---|---|---|
+| **1** | `kernel/` 不 import `domains`/`usecases` | 横切件被域污染,kernel 开始长大 |
+| **2** | `domains/A` 不 import `domains/B` | 联邦引用被吞并,迟早出现环 |
+| **2b** | `domains` 不 import `app`/`usecases` | 域反向依赖组装层,域不再能独立测 |
+| **2c** | `usecases` 不 import `app` | 写编排碰了组装层,用例不再可复用 |
+| **2d** | 生产模块文件名**全局唯一** | `_paths.py` 扁平导入下会**静默遮蔽**,最难查的一类 bug |
+| **2e** | `usecases` 不调 domain service 的**私有**方法(`service._x()`) | 绕过公开面 = 不变量被绕过 |
+| **2f** | 单域 Resources provider 留在 `domains`,`app` 只放跨域组合 | provider 归属漂移(白名单只有 `board_resources.py` / `context_resources.py`) |
+| **3** | 每个域**要么持真相要么适配外部** | 两者皆无 = 它不是域 |
+| **4** | 13 个用例各有一个文件 | 有人图省事在 `*_tools.py` 里直接调别的域 |
+
+**第 3 条按语义判,不按文件名判** —— 因为存量文件不改名(§3 命名纪律),
+所以扫的是"域内有没有持久化写或外部 authority 调用"的痕迹
+(`oc_store` / `INSERT INTO` / `atomic_file` / `memory_space` vs
+`hermes_native` / `hermes_cli` / `subprocess.run` / `httpx` / …),
+并对 `goal` / `infra` / `usage` 三个待建域显式豁免。
+
+**`KNOWN_VIOLATIONS` 今天是空的,且必须保持为空** —— 原话:
+「四条结构不变量已经是防线,**不是债务账本**」。往里加一条 = 把防线降级成待办清单。
 
 第 4 条挡的是这一层最典型的腐化。
 
@@ -292,8 +356,10 @@ app/
 - **kernel 永不反向依赖**;需要域数据时**端口注入**,注入点唯一(`app/wiring.py`)。
 - **kernel 只收 ≥3 个域需要的东西**,且行数不随域数增长。
 - **改 kernel = 重新过一遍每个域**。
-- **存量文件不改名**(`_paths.py` 扁平导入的代价与红利);新建文件带域前缀。
-- **四条结构不变量必须是断言**,不能是注释。
+- **存量文件不改名**(`_paths.py` 扁平导入的代价与红利);新建文件带域前缀,
+  且**文件名全局唯一**是可机检的(不变量 2d)——扁平导入下重名会静默遮蔽。
+- **九条结构不变量必须是断言**,不能是注释;`KNOWN_VIOLATIONS` 保持为空,
+  它是防线不是债务账本。
 
 ## 11. 相邻章节
 

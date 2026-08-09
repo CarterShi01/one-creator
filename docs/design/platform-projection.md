@@ -3,8 +3,10 @@ doc: design
 title: "多手平台投影 — L2 引擎抽象与 open-closed 物化(加一只手的代价)"
 status: current
 adrs: ["0007", "0011", "0013", "0016", "0024", "0029", "0034", "0036"]
-last_reconciled: "2026-07-04"
+last_reconciled: "2026-08-08"
 ---
+
+> 📌 **命名换算(ADR 0099,2026-08-08)**:本章旧称的统一资源注册表 `resources.yaml` 已从 team 搬出、升级为**全局能力目录** `team/core/catalog.yaml`(122 条);schema 同步为 `team/core/catalog.schema.json`。语义一字未改 —— Team 从此只留 role/profile/binding。
 
 # 多手平台投影 · L2 引擎抽象
 
@@ -31,11 +33,11 @@ OC = 一个脑(Hermes)+ N 只可换的手(CC 现行,Codex/其它将来)。手 = 
 |---|---|---|---|
 | **brain-mcp 意图工具(L2 核心)** | MCP server + **env-persona**,与客户端无关 | ✅✅ **0 文件** | `persona.py` 按 `OC_MCP_PERSONA`;Codex=MCP 客户端直连 :8930/:8932 |
 | **引擎注册** | 声明式 `team/core/hands.yaml`(实况:hermes+claude-code active / codex 为 slot;文件头自述 DRAFT/未启用,单引擎期实际走 choose-engine) | ✅ 加一条 entry | `team/core/hands.yaml` |
-| **resources.yaml → MCP 端点投影** | `wants()` **参数化** cc/codex/brain | ✅ 已认 codex | `team/materialize/compile/dispatch.sh` generate 段 `wants()` |
+| **team/core/catalog.yaml → MCP 端点投影** | `wants()` **参数化** cc/codex/brain | ✅ 已认 codex | `team/materialize/compile/dispatch.sh` generate 段 `wants()` |
 | **能力投影(skill/tool,1.5 公民)** | 读 `hands.yaml.projection.content` 取原生位(Phase 0 消第二张表),缺则 guard 降级 | ✅✅ 单一真相源 | `team/materialize/compile/projector.py:58` `platform_targets()` · `hands.yaml` projection 块 |
 | **命令 spec** | 单一源 + `surfaces:` 字段(一源 → N 手) | ✅ 想法对 | spec frontmatter `surfaces:` |
 | **命令/hook 物化** | `dispatch.sh` = 派发器 → `team/materialize/compile/<platform>/apply.sh`(per-platform adapter);CC 单体已抽成 `team/materialize/compile/cc/apply.sh` | ✅✅ **open-closed(Phase 2)** | `team/materialize/compile/dispatch.sh` 派发;`codex --apply`→清晰报"缺 adapter" |
-| **hooks 机制** | **平台中立意图点**(session-start/periodic-nudge/post-turn/pre-tool)声明在 `team/core/resources.yaml`(kind:hook 条目;原 hooks.yaml 已退役);intent→机制映射在 adapter | ✅ **跨平台抽象(Phase 3)** | `resources.yaml` kind:hook 条目 `intent:`;CC adapter `INTENT_TO_CC_EVENT` |
+| **hooks 机制** | **平台中立意图点**(session-start/periodic-nudge/post-turn/pre-tool)声明在 `team/core/catalog.yaml`(kind:hook 条目;原 hooks.yaml 已退役);intent→机制映射在 adapter | ✅ **跨平台抽象(Phase 3)** | `team/core/catalog.yaml` kind:hook 条目 `intent:`;CC adapter `INTENT_TO_CC_EVENT` |
 | **目录结构** | 命令 spec 提层 `team/core/commands/`(中立);平台机制(hooks/adapter)留 `team/materialize/compile/<platform>/` | ✅ **已分层(Phase 1)** | `team/core/commands/` · `team/materialize/compile/cc/{apply.sh,hooks/}` |
 | **always-on 上下文** | CC 读 `CLAUDE.md`;Codex 读 `AGENTS.md` | ⚠️ 部分 | 能力投影器投了 rules→AGENTS.md,但根 `CLAUDE.md` 的 OC 总纲未镜像 |
 
@@ -48,7 +50,7 @@ OC = 一个脑(Hermes)+ N 只可换的手(CC 现行,Codex/其它将来)。手 = 
 - `team/core/commands/*.md`:`surfaces: [cc, codex]`(单源加 target,干净;Phase 1 已提到中立层)。
 - `projector.py`:codex 原生位已在 `hands.yaml.projection.content`(几乎不动)。
 - **新写 `team/materialize/compile/codex/apply.sh`**(materialize_codex):生成 AGENTS.md + MCP 注册 + ambient 意图按 Codex 机制实现或降级成 standing 指令 ← **现在是"填一个 adapter 文件",不碰派发器/不碰 CC**。
-- hook intent 声明(`team/core/resources.yaml` kind:hook 条目):无需改(意图点平台中立);codex adapter 自己映射 intent→机制(或降级)。
+- hook intent 声明(`team/core/catalog.yaml` kind:hook 条目):无需改(意图点平台中立);codex adapter 自己映射 intent→机制(或降级)。
 
 > 改动 = hands.yaml 一条 + 各 spec `surfaces:` 加 target + **一个 `team/materialize/compile/codex/apply.sh`**;brain-mcp 仍 0 改动。
 > 物化层不再是"复制改 CC 单体",而是"加一个平台 adapter"——`dispatch.sh codex --apply` 在 adapter 缺位时已会清晰报错指路。
@@ -59,9 +61,9 @@ OC = 一个脑(Hermes)+ N 只可换的手(CC 现行,Codex/其它将来)。手 = 
    平台机制相关的(hooks、materializer)留 `team/materialize/compile/<platform>/`(`cc/`)。**多 surface 的东西不再挂在某个平台名目录下。**
 2. ✅ **派发器 + 平台 adapter**:`team/materialize/compile/dispatch.sh` 是薄派发器,`--apply` → `team/materialize/compile/<platform>/apply.sh`;
    CC 单体已抽成 `team/materialize/compile/cc/apply.sh`(materialize_cc)。加平台 = **加一个 adapter 文件,不碰别人**(真 open-closed)。
-   ~~旧路径 `team/scripts/project.sh` = 指向新位置的 softlink(过渡;一版后删)。~~ **已删(ADR 0034 减法)**:所有活引用已统一到派发器(现 `team/materialize/compile/dispatch.sh`)。
+   ~~旧路径 `team/materialize/compile/dispatch.sh`(原 `team/scripts/project.sh`,改名免撞"项目") = 指向新位置的 softlink(过渡;一版后删)。~~ **已删(ADR 0034 减法)**:所有活引用已统一到派发器(现 `team/materialize/compile/dispatch.sh`)。
 3. ✅ **抽象"ambient 注入点"**:hook 从"CC 事件名"抽象成平台中立**意图点**(`session-start` / `periodic-nudge` /
-   `post-turn` / `pre-tool`),声明在 `team/core/resources.yaml`(kind:hook 条目;原 hooks.yaml 已退役);intent→机制映射在 adapter(CC `INTENT_TO_CC_EVENT`;
+   `post-turn` / `pre-tool`),声明在 `team/core/catalog.yaml`(kind:hook 条目;原 hooks.yaml 已退役);intent→机制映射在 adapter(CC `INTENT_TO_CC_EVENT`;
    不支持 ambient 的平台降级成 `AGENTS.md` standing 指令)。
    - ✅ 顺手(Phase 0):`PLATFORM_TARGETS` 折进 `hands.yaml.projection.content`,平台清单单一真相源(消软耦合)。
 
@@ -106,7 +108,7 @@ adapter 代码降级为"ruler+两轴表达不了的真·异类"的逃生舱,不�
 ## 5. 结论 / 后续
 
 - **骨对**:单源 spec + `surfaces:` + `hands.yaml` 注册 + 能力投影器参数化 + brain-mcp 全无关 → 加平台**不会损害 CC**。
-- **肉已补(Phase 1–5,2026-06-19)**:命令 spec 提层中立(现 `team/core/commands/`)、`dispatch.sh` 成派发器、CC 单体抽成 `team/materialize/compile/cc/apply.sh` adapter、hook 抽象成平台中立意图点(声明现于 `team/core/resources.yaml` kind:hook 条目,原 hooks.yaml 已退役)、每平台 conformance 自测(`selftest_platform`)、Codex adapter 骨架(`team/materialize/compile/codex/apply.sh`:AGENTS.md + ambient 降级成 standing 指令 + MCP 注册)→ **加一路 L2 已验证 = 写一个 adapter 文件**(brain-mcp/派发器/别的平台 0 改动)。
+- **肉已补(Phase 1–5,2026-06-19)**:命令 spec 提层中立(现 `team/core/commands/`)、`dispatch.sh` 成派发器、CC 单体抽成 `team/materialize/compile/cc/apply.sh` adapter、hook 抽象成平台中立意图点(声明现于 `team/core/catalog.yaml` kind:hook 条目,原 hooks.yaml 已退役)、每平台 conformance 自测(`selftest_platform`)、Codex adapter 骨架(`team/materialize/compile/codex/apply.sh`:AGENTS.md + ambient 降级成 standing 指令 + MCP 注册)→ **加一路 L2 已验证 = 写一个 adapter 文件**(brain-mcp/派发器/别的平台 0 改动)。
 - **§4.5 四刀已落地(2026-06-19)**:描述符脊柱(`selftest_platform` 强制填齐)+ 后端可插拔(`projector: ruler|self`,`projector` 按引擎分流)+ MCP 硬门 + conformance 自测。
 - **余下(外部依赖,非抽象问题)**:真 Codex 接入 = 登录态(OpenAI 账号,跨机在 Windows VPS)+ `.agents/skills` 格式投影 + Codex 原生 MCP 配置核实。adapter 骨架 + 描述符已就位,接入是"填实现",不再是"改抽象"。
 - **不变量提醒**:任何"加平台"动作**绝不准在 brain-mcp 里加 if-platform 分支**(那会把 L2 核心从平台无关退化成平台耦合)——平台差异只准落在 team 的 adapter 层。这是本章要守的红线。

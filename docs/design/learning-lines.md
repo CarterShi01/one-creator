@@ -3,7 +3,7 @@ doc: design
 title: "学习这条线(大白话版):统一入口,多落点,一个能力资源中心"
 status: current
 canon_ref: learning-loop
-last_reconciled: "2026-07-04"
+last_reconciled: "2026-08-08"
 ---
 
 # 学习这条线 — 怎么用、学到哪、谁管
@@ -20,7 +20,7 @@ last_reconciled: "2026-07-04"
 - **项目记忆** = `hermes-home/projects/<slug>/memory.md`:短、精选、未来同项目会用到的结论。
 - **项目资料** = `hermes-home/projects/<slug>/{docs,notes,resources}/`:项目学习整理、复盘、资料包、项目内 runbook。
 - **共享 resource** = `hermes-home/resources/<domain>/...`:跨项目工具/API/会议/第三方资料。它不是 team 资源。
-- **team 能力资源中心** = `team/core/resources.yaml` + `team/core/skills/`:可执行方法论、角色、MCP、hook、命令等。
+- **team 能力资源中心** = `team/core/catalog.yaml` + `team/core/skills/`:可执行方法论、角色、MCP、hook、命令等。
 - **全局 memory** = `hermes-home/memories/MEMORY.md`/`USER.md`:极少数跨项目硬约定与用户画像;手侧默认不直写。
 
 判据一句话:**memory 是索引,resource/docs 是知识正文,skill 是可执行方法。**
@@ -52,14 +52,14 @@ OC 只保留跨手/跨机的**显式落点**:
 
 - 上报:`learn_deposit` 默认 → 项目记忆 + 每周队列。只有你/手明确调用时才写。
 - 显式非 memory destination → 只写 project-doc/resource 等资料层,不进每周 skill reflect。
-- 提炼:`brain-mcp/bridge/sourcing/oc-reflux-reflect.py` 每周只把 pending 里真正 procedural 的经验炼成
+- 提炼:`brain-mcp/offline/sourcing/oc-reflux-reflect.py` 每周只把 pending 里真正 procedural 的经验炼成
   `team_resource_draft(source=reflux_reflect)`,旧候选台账仅兼容过渡。
 
 ## 搬运(候选 → 资源中心,人工门)
 
 候选区某条你看好了,搬进资源中心:
 ```
-python3 brain-mcp/bridge/sourcing/promote-learned.py --role dev --skill <name>
+python3 brain-mcp/offline/sourcing/promote-learned.py --role dev --skill <name>
 ```
 它复用 `learn-skill.py` 写进资源中心、删掉候选副本。搬进去后跟 Line A 的 skill 一样被 install-team 发下去。
 (给你点头用的前端 = 等 team webui 优化完再做;现在 CLI / 飞书回一句话即可。)
@@ -67,7 +67,7 @@ python3 brain-mcp/bridge/sourcing/promote-learned.py --role dev --skill <name>
 ## 一张图
 
 ```
-   资源中心(team/core/resources.yaml + team/core/skills/)= 唯一真相源
+   资源中心(team/core/catalog.yaml + team/core/skills/)= 唯一真相源
         ▲                          ▲
   Line A │ 你确认                    │ 搬运(promote,你点头)
   直接进 ─┘                          │
@@ -97,9 +97,9 @@ python3 brain-mcp/bridge/sourcing/promote-learned.py --role dev --skill <name>
 | 件 | 文件 |
 |---|---|
 | Line A 命令 | `team/core/commands/learn.md` |
-| 写资源中心(共用) | `brain-mcp/bridge/sourcing/learn-skill.py` |
-| Line B 上报 | `brain-mcp/intent/control/learn_api.py`(`learn_deposit`)· `brain-mcp/bridge/sourcing/reflux.py` |
-| Line B 每周炼 | `brain-mcp/bridge/sourcing/oc-reflux-reflect.py`(cron 注册在 `hermes-home/cron/jobs.json`,产出 team draft) |
-| 搬运 | `brain-mcp/bridge/sourcing/promote-learned.py` |
+| 写资源中心(共用) | `brain-mcp/offline/sourcing/learn-skill.py` |
+| Line B 上报 | `brain-mcp/app/learn_api.py`(`learn_deposit`)· `brain-mcp/domains/memory/reflux.py` |
+| Line B 每周炼 | `brain-mcp/offline/sourcing/oc-reflux-reflect.py`(cron 注册在 `hermes-home/cron/jobs.json`,产出 team draft) |
+| 搬运 | `brain-mcp/offline/sourcing/promote-learned.py` |
 
 > 观测/度量(漏斗账本 · 周报 · 心跳)见 [`learning-loop.md`](learning-loop.md) §观测与度量(ADR 0056)。

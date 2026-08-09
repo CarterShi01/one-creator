@@ -3,8 +3,8 @@ doc: design
 title: "IDP 标准层 + records 标准 — 装 vs 跑分层、记录六类+工作面、生命周期与 canon 仲裁、skill/契约/review 三分、分发模型"
 status: current
 canon: doc-standard
-adrs: ["0049", "0057", "0061", "0086"]
-last_reconciled: "2026-08-02"
+adrs: ["0101", "0049", "0057", "0061", "0086"]
+last_reconciled: "2026-08-08"
 ---
 
 # IDP 标准层 + records 标准
@@ -12,12 +12,21 @@ last_reconciled: "2026-08-02"
 > **本章 = OC「标准层」这一面的当前设计 + 一份实施计划。** 它把"OC 里那些声明一次、装进每个项目的标准件"正式认作一个 **IDP(Internal Developer Platform)层**,与会跑的 runtime 脑分开;并把原 `adr/` 正名为 `records/`、补上缺失的 product 根、把 CI 收回到"只守形"、钉死 skill↔契约的消费关系。
 > "为什么这么定"的辩论沉在本章 §6 决策清单(待立 ADR);"实际怎么跑"以代码为准。
 
-> 🧭 **本章与 [`context-plane.md`](context-plane.md)(canon: `context`)的边界(ADR 0080)**:
-> 本章管**「标准件怎么被声明→install→进项目」**(装 vs 跑 · paved-road · 分发模型)与
-> **records 承载内部的文种规则**(§3 六文种 · §10 生命周期/canon 仲裁 · §11 工作面)。
-> 那一章管**「上下文有哪几种承载、各自住哪、谁能写、`context_read` 认哪些 scheme」**。
-> 承载体系相关的争议以那一章为准;records 文种规则以本章为准。**两章都不得声称拥有对方那一半。**
-> 住址提醒:标准件已从 `idp-standards/` 迁入 `context/`(见 §3 的迁移 banner)。
+> 🧭 **边界(ADR 0080 立 → ADR 0101 重画,2026-08-08)**
+>
+> | | 管什么 |
+> |---|---|
+> | **本章**(canon `doc-standard`) | **标准件怎么分发进项目**:装 vs 跑 · paved-road · `install-context.sh` · 分发模型 |
+> | [`context-layers.md`](context-layers.md)(canon `context-layers`) | **六文种作为上下文怎么活**:怎么积累、精简、上浮、frontmatter 契约、索引 |
+> | [`disclosure-plane.md`](disclosure-plane.md) | 它**怎么到 LLM 手里**(`exposure`) |
+>
+> **0080 原来的分法是「文种规则归本章 / 承载归 context」,ADR 0101 改了这一半**:
+> 六文种是**标准的上下文工程** —— 工作过程中产生、持续累积、被喂进每一次推理,
+> 故它们的 schema / validator / 模板 / 索引生成器整体归 `context/documents/`。
+> 本章保留的是**另一件真的不同的事**:这套标准怎么进到一个新项目里。
+>
+> 新线的一句话:**「这份文档作为上下文怎么活」归 context;「这套标准怎么装进来」归本章。**
+> 三章都不得声称拥有对方那一份。
 
 ## 0. 一句话
 
@@ -328,7 +337,7 @@ records 原六类全是**知识面**(存量:系统的状态)。0061 补第二平
 
 | 件 | 落点 | 干什么 |
 |---|---|---|
-| Context 注册表 | `context/core/context-registry.yaml`(+`context-registry.schema.json`) | 条目的出生控制:`id`/`tier`/`kind`/`form`/`dir`/`template`/`schema`/`reads_via`/`harvest`;单期文档 `doc:` 必须在册(validator 强制)。**ADR 0086 起 `genres.yaml` 与 `carriers.yaml` 已合并成本表**,`plane` 字段删除 —— 两面由 `tier`+`form` 判定(`tier1∧doc` = 旧 plane:work,`tier2∧doc` = 旧 plane:knowledge)。旧的 `owner`/`divisions`/`external` 已随 0085 ⑧ 删除 |
+| Context 注册表 | 各域 `domain.yaml` 的 `carriers[]`(schema `context/core/carrier.schema.json`;旧 `context-registry.yaml` 已随 ADR 0100 M6 删除) | 条目的出生控制;单期文档 `doc:` 必须在册(validator 强制)。**ADR 0086 起 `genres.yaml` 与 `carriers.yaml` 合并成一表**,`plane` 字段删除 —— 两面由 `tier`+`form` 判定(`tier1∧doc` = 旧 plane:work,`tier2∧doc` = 旧 plane:knowledge)。**ADR 0100 再改一次**:组织轴换成 `subject`,`tier` 降为 `f(subject, medium)` 的派生值。**2026-08-08 又简化一次**:`kind`/`form` 两个派生值连同旧 entry 兼容视图一并删除 —— 文种判别式就是「**有 `schema` ⟺ 是文种**」本身,不需要 `form` 这个中间层;模型收成 Source + `exposure` 两个概念(见 [`context-layers.md`](context-layers.md))。读门 `context/api.py::doc_ids()` 的签名始终没变,故本表的规则一条没改 |
 | 工作面 schema | `core/work-doc.schema.json` | 共用一个 schema,`doc` 字段区分文种(合法值单源在注册表,schema 不硬编码枚举);done/integrated 条件必填 harvest;spec 条件必填 prd_ref。**harvest 闭集也在注册表**(0086:派生自 entry 的 `harvest` token + `harvest_specials`),schema 只守形状 |
 | validator 刀头 | `scripts/validate-adr.py`(工作面节,present 时才校验) | 缺 frontmatter/文种不在册/integrated 滞留/done 无 harvest = 红;spec 空 prd_ref = warn;`workitem_ref`↔目录名 = warn；legacy `card` 仅一版只读告警。★harvest 闭集与 report_kind **无条件执法**(不在「无 jsonschema」分支里) |
 | 工作面索引 | `scripts/gen-work-index.py` → `docs/work/README.md` | 递归投影嵌套 Context/outputs/reports 的状态与 owner；缺 spec/integrated/workitem_ref 不符可见；不读取 Hermes 进度 |

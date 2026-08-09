@@ -4,7 +4,7 @@ title: "暴露面 — 能力名录的渐进式披露"
 status: draft
 summary: "把「上下文该列什么」立成第三样东西(与权限、数据隔离并列);四层披露 + 统一能力名录取代手写白名单;判据从「有没有副作用」换成「有没有地址」,顺带解掉工具+参数的粒度问题;常驻成本从 O(能力数) 降为 O(域数),故 53→数百工具、40→数百角色都不涨常驻;跨手三级降级(CLI 兜底 → resources → 手侧检索器)保证不锁死"
 canon: disclosure-plane
-adrs: ["0091", "0095", "0094", "0085", "0050", "0041", "0038", "0013"]
+adrs: ["0101", "0100", "0091", "0095", "0094", "0085", "0050", "0041", "0038", "0013"]
 last_reconciled: "2026-08-08"
 ---
 
@@ -23,11 +23,36 @@ last_reconciled: "2026-08-08"
 | 问题 | 谁负责 | 状态 |
 |---|---|---|
 | **权限**(能不能调) | 认证一道门([ADR 0091](../adr/0091-authentication-as-the-only-authorization-boundary.md)) | ✅ |
-| **数据隔离**(能碰谁的行) | `intent/control/scope.py` 行级 fail-closed | ✅ |
+| **数据隔离**(能碰谁的行) | `brain-mcp/kernel/boundary/scope.py` 行级 fail-closed | ✅ |
 | **上下文该列什么**(进不进 context) | ~~无人负责~~ → **本章** | ⬅ |
 
 **列 ≠ 权限。** 不列不等于拒绝——手真要用照样调得到(与 0091 §4 `denied → default` 一致)。
 本章只管**默认视野**,零权限语义变更。
+
+### 本章同时拥有 `exposure`(2026-08-08 划清)
+
+「上下文该列什么」这个问题有**两半**,本章都拥有:
+
+| 半边 | 对象 | 落点 |
+|---|---|---|
+| **能力**怎么列 | 工具 / 角色 / 技能 / 命令 | `.gen/domain-capabilities.v1.json`(经 `kernel/disclosure_catalog.py` 读) |
+| **内容**怎么到 LLM 手里 | 文档 / 记忆 / WorkItem 正文 | 各 carrier 的 **`exposure`** 字段 |
+
+`exposure` 四值闭集:`injected`(系统自动进窗口)· `documented`(靠一句说明,agent 自己去读)·
+`flowed`(走 OC 流程经工具拿到)· `none`(不进 LLM)。
+
+> ⚠️ **字段声明在 `carriers[]` 里,语义归属在本章。** 这不是双轨:字段**跟着被描述的对象走**
+> (同 `medium` —— 它描述存储、语义归 [`storage-plane.md`](storage-plane.md)),
+> 为了归属把一条声明拆到两个文件才是双轨。
+>
+> [`context-layers.md`](context-layers.md) 管的是**工作过程中产生的东西怎么积累、精简、上浮**;
+> 「怎么到 LLM 手里」与它正交,由本章拥有。
+
+**唯一检真实机制的那道闸也归本章**:`exposure: documented` 的每个 `dir`,必须真的在
+`CLAUDE.md` 里被提到 —— documented 这一档的全部机制就是「一句说明让 agent 知道它存在与在哪」,
+说明不在入口里,这一档就是空的。实现在 `context/api.py::carrier_rule_errors()` 规则 2
+(闸的**实现**跟着声明走,同上一条理由)。上线当天它抓到三条真缺口:
+`docs/adr` · `docs/research` · `docs/product` 在 CLAUDE.md 里一个字都没提过。
 
 命名对齐 [`control-plane.md`](control-plane.md):**control-plane 管「能不能调」,disclosure-plane 管「列不列」。**
 
@@ -44,8 +69,16 @@ Domain Manifest
 ```
 
 因此 Progressive Disclosure 的职责是**编译和裁剪上下文**，不是再写一份资源名录。
-当前 `commands/README.md`、`server.py` resource 注册、`context://index` extra modules 仍有手写残留；
-它们是迁移目标，不是终态协议。
+
+**落地实况(2026-08-08)**:这条链已经跑通并入库两份派生物 ——
+`.gen/domain-capabilities.v1.json`(能力名录;由 `domain/ops/gen-domain-capabilities.py` 编,
+源是 8 份 `domain.yaml` + `team/core/catalog.yaml` + 4 份 command 文档,
+带 `source_sha256` 与 5 张索引:`commands_by_name` · `managers_by_profile` ·
+`mutations_by_name` · `refs_by_scheme` · `resources_by_uriTemplate`)与
+运行期由 `brain-mcp/kernel/disclosure_catalog.py` 读它,提供 `domain_summaries()`(L0)与
+`command_bundle()`(L1)。⚠️ 曾另有一份 `.gen/disclosure-plane.v1.json` 把 L0/L1 预编出来,
+**已随 ADR 0101 删除** —— 它零生产消费者,而 `disclosure_catalog` 算的是同一件事。
+`team/core/commands/README.md` 仍是手写,它是迁移目标不是终态协议。
 
 `explicit-human-confirmation` 也沿同一条链路走:
 
@@ -182,10 +215,10 @@ MCP 自带三种原语,成本天差地别。OC 今天几乎全押在 `tools` 上
 
 ### 主张二 · 域是路标,不是清单
 
-`HAND_SURFACE` 已经腐烂(`gate/surface.py::surface_for()` 无条件返回 `FULL_SURFACE`,
+`HAND_SURFACE` 已经腐烂(`kernel/boundary/surface.py::surface_for()` 无条件返回 `FULL_SURFACE`,
 frozenset 退化成词汇)。**根因不是没人维护,是它是人手写的第二份清单。**
 
-而 `gate/persona.py` 里那 ~40 个具名常量,**分组轴是混的**:
+而 `brain-mcp/kernel/boundary/persona.py` 里那 ~40 个具名常量,**分组轴是混的**:
 
 ```
 CRON_* / USER_* / NOTEBOOK_*     ← 按域
@@ -295,7 +328,7 @@ OC **已经有** `~/.oc/` runner([ADR 0094](../adr/0094-runner-acp-first-kanban-
 
 [`brain-mcp-architecture.md`](brain-mcp-architecture.md) §7 已写对一半:
 
-> `app/surface.py` 工具清单 —— **从 domains 生成,不手写**
+> 工具清单从 domains 注册进 `kernel/boundary/surface.py` 与 `persona.py` —— **不手写第二份**
 
 推到底 —— 每个能力在**它自己的域里**声明暴露语义:
 
@@ -438,7 +471,7 @@ def work_open(...): ...
 | 想知道 | 去哪 |
 |---|---|
 | 上一版四层暴露与 15 条落位(本章修订其 A2/A3/§4a) | [`hand-oc-contact-surface.md`](hand-oc-contact-surface.md) |
-| 域分解、`app/surface.py` 派生、四条结构不变量 | [`brain-mcp-architecture.md`](brain-mcp-architecture.md) |
+| 域分解、工具面派生、九条结构不变量 | [`brain-mcp-architecture.md`](brain-mcp-architecture.md) |
 | authority 边界与工具语义(**能不能调**) | [`control-plane.md`](control-plane.md) |
 | 执行步骤 | [`../briefs/disclosure-plane-spec-and-plan.md`](../briefs/disclosure-plane-spec-and-plan.md) |
 

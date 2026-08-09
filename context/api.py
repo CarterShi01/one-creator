@@ -5,8 +5,12 @@
 两者不可互相取代。
 
 ★ADR 0100 + M6:Context 的条目声明已退到各 domain 的 `carriers[]`;`context/`
-只保留 schema、ref 语法、读模板和生命周期规则。旧 registry 文件不再是
-运行期消费者的读源,本模块暴露的 `entries()` 是从 `carriers[]` 派生出的兼容视图。
+只保留 schema、ref 语法、读模板和生命周期规则。
+
+★2026-08-08 简化:模型收成**两个概念** —— 一条 carrier 是「真实存在、有地址的东西」,
+`exposure` 说它**怎么到 LLM 手里**(injected / documented / flowed / none)。
+同批退役:旧 `entries()` 兼容视图与 `kind`/`form` 派生 · 索引树(root/root_ref 及四条树闸)·
+10 个没有读者也没有闸的字段。`subject` 降为属性,不再是分层的轴。
 
 ★ADR 0085 ⑤/⑦:ref 的**语法**也归声明侧 —— 以 MCP Resource Template(RFC 6570)声明,
 并给出 builder/parser 对,`context_reader` 从「自己认语法」改成「调声明侧解析」。
@@ -46,95 +50,30 @@ def _context_domain():
 
 
 def _derive_module():
-    ops = os.path.join(HERE, "context-ops")
+    ops = os.path.join(HERE, "ops")
     if ops not in sys.path:
         sys.path.insert(0, ops)
     import derive_tier as _module      # noqa: PLC0415
     return _module
 
 
-def _legacy_entry_ids():
-    """旧 entry 视图的稳定顺序。映射表仍用于兼容消费者,不是声明源。"""
-    return tuple(_derive_module().LEGACY_ENTRY_CARRIERS)
-
-
-def _entry_from_carrier(entry_id):
-    derive = _derive_module()
-    index = carrier_index()
-    carrier_ids = derive.LEGACY_ENTRY_CARRIERS.get(entry_id)
-    if not carrier_ids:
-        raise KeyError(entry_id)
-    primary = index[carrier_ids[0]]
-    read_refs = []
-    note = primary.get("note")
-    for carrier_id in carrier_ids:
-        item = index.get(carrier_id) or {}
-        for ref in item.get("reads_via") or []:
-            if ref not in read_refs:
-                read_refs.append(ref)
-        if not note and item.get("note"):
-            note = item.get("note")
-    entry = {
-        "id": entry_id,
-        "tier": primary.get("tier"),
-        "kind": derive.derive_kind(primary),
-        "form": derive.derive_form(primary),
-        "reads_via": read_refs,
-        "harvest": primary.get("harvest"),
-        "status": primary.get("status"),
-    }
-    for key in ("dir", "template", "schema"):
-        if primary.get(key):
-            entry[key] = primary.get(key)
-    if note:
-        entry["note"] = note
-    return entry
-
-
-# ── 条目层 ────────────────────────────────────────────────────────────────────
-
-def entries(core_dir=None):
-    """旧 entry 兼容视图,由 `carriers[]` 派生。
-
-    M6 之后运行侧消费者不再读旧 registry 文件。保留这个函数是为了既有
-    work-doc validator / WorkItem service 仍能问「哪些 doc 文种在册」「harvest 闭集是什么」。
-    """
-    return [_entry_from_carrier(entry_id) for entry_id in _legacy_entry_ids()]
-
-
-def entry_ids(core_dir=None):
-    return {item["id"] for item in entries(core_dir) if item.get("id")}
-
-
-def get_entry(entry_id, core_dir=None):
-    for item in entries(core_dir):
-        if item.get("id") == entry_id:
-            return item
-    raise KeyError(entry_id)
-
-
-def planned_entries(core_dir=None):
-    """已声明未实现的条目 —— 让缺口可被 doctor/报告看见,而不是躺在 TODO 里。"""
-    return [item for item in entries(core_dir) if item.get("status") == "planned"]
-
+# ── 文种 ──────────────────────────────────────────────────────────────────────
 
 def doc_ids(tier=None, core_dir=None):
-    """`form: doc` 条目的 id 集合;给定 tier 则只出那一档。
+    """「文种」的 id 集合;给定 tier 则只出那一档。
 
-    ★ 本函数取代了 `genres.yaml` 的 `plane` 字段:
+    ★ **有 `schema` ⟺ 它是一个文种** —— 判别式就是这一条,不另设 `form` 字段。
       `plane == "work"`      ≡ `doc_ids(tier=1)` = {spec, plan, report}
       `plane == "knowledge"` ≡ `doc_ids(tier=2)` = 6 个知识文种
-    两面一协议可从 tier+form **无损复原** —— ADR 0061 规则零改动的机器证明。
+    两面一协议可从 tier + 有无 schema **无损复原** —— ADR 0061 规则零改动的机器证明。
+
+    ⚠️ 2026-08-08:旧的 `entries()` 兼容视图连同 `kind`/`form` 两个派生值一起删了
+    (17 处引用里只有 1 个真外部消费者,其余全在给这个视图自己做对账)。本函数改为直读
+    `carriers()`,少一层间接。
     """
-    out = set()
-    for item in entries(core_dir):
-        if item.get("form") != "doc":
-            continue
-        if tier is not None and item.get("tier") != tier:
-            continue
-        if item.get("id"):
-            out.add(item["id"])
-    return out
+    return {item["id"] for item in carriers()
+            if item.get("schema") and item.get("id")
+            and (tier is None or item.get("tier") == tier)}
 
 
 # ── 访问层 ────────────────────────────────────────────────────────────────────
@@ -149,7 +88,11 @@ def templates(core_dir=None):
     return [dict(item) for item in ((_context_domain().get("resources") or {}).get("read") or [])]
 
 
-def harvest_specials(core_dir=None):
+def _harvest_specials():
+    """`todo` / `none` —— 是去向 token 但不是 carrier(前者是台账一行,后者是「没有去向」的名字)。
+
+    私有:唯一消费者是 `harvest_destinations()`。此前是公开面但零外部调用者。
+    """
     return [dict(item) for item in (_context_domain().get("harvest_specials") or [])]
 
 
@@ -197,7 +140,7 @@ def carriers(repo_root=None):
     """全部 domain 声明的 carrier 条目;每条附 `domain`(出处)与 `tier`(派生值)。
 
     `tier` 是**算出来的**,不是读出来的 —— `(subject, medium)` 表外组合会抛,
-    不 fallback(见 `context-ops/derive_tier.py`)。
+    不 fallback(见 `ops/derive_tier.py`)。
     """
     out = []
     for path in _manifest_paths(repo_root):
@@ -213,7 +156,7 @@ def carriers(repo_root=None):
 
 
 def _derive_tier(subject, medium):
-    """转发到 `context-ops/derive_tier.py` —— **唯一实现**,本模块不持副本。
+    """转发到 `ops/derive_tier.py` —— **唯一实现**,本模块不持副本。
 
     目录名带连字符不能当包,故用 path 插入。取不到就抛,**不静默降级**:
     静默降级会让 tier 变成猜的,而整条迁移路径的承重前提就是它算得准。
@@ -226,14 +169,18 @@ def carrier_index(repo_root=None):
     return {item["id"]: item for item in carriers(repo_root) if item.get("id")}
 
 
-def _in_index_tree(item):
-    """是不是索引树的成员。
+def _resident_text(repo_root=None):
+    """常驻入口的全文 —— `exposure: documented` 闸拿它当「agent 知道什么」的近似。
 
-    `role: projection`/`cache` 不是 —— 编译产物人往里「留」不了东西(`semantic` 就是)。
-    `truth_owner: federated` 也不是 —— OC 不拥有的东西不能当 OC 索引的入口
-    (C0 三条与 `USER.md`;ADR 0021 红线)。两类都豁免根唯一与孤儿枝(§10)。
+    今天只有 `CLAUDE.md` 一处。取不到返回 `None` = **跳过这条闸**,不报假红:
+    在没有 CLAUDE.md 的项目里(装机前、或纯 library 仓)这条闸没有意义。
     """
-    return item.get("role") == "truth" and item.get("truth_owner") != "federated"
+    path = os.path.join(repo_root or REPO_ROOT, "CLAUDE.md")
+    try:
+        with open(path, encoding="utf-8") as stream:
+            return stream.read()
+    except OSError:
+        return None
 
 
 def orphan_errors(subject, repo_root=None):
@@ -299,42 +246,6 @@ def subject_for_ref(uri, repo_root=None, core_dir=None):
     return template_subjects(repo_root).get(name)
 
 
-def _reach_root(item, index):
-    """沿 `root_ref` 走到本格的根;走不到就返回一句人读的错,能走到返回 None。
-
-    ★ 判据是**可达根**,不是「父亲必须是根」。brief §4.4 写的是后者,但 §5.2 把两条 README
-      降为枝之后,`design → design-index → claude-md` 就是三级 —— 按字面判会红。
-      以 design 章为准(brief §10:机制有变回那章改)。§3.2 的原话是「**没有根的枝** =
-      永远不会被读到的正文」,要的是**可达**,不是深度为 1;根/枝那条二分说的是
-      「常驻且有 budget」vs「按需且无界」,那是**预算**的分法,不是树高的分法。
-    ★ 同格约束**逐跳**都查:只要有一跳越格就红(brief §4.5 那格正是这形状)。
-    """
-    cell = (item.get("subject"), item.get("medium"))
-    chain = [item["id"]]
-    cursor = item.get("root_ref")
-    while True:
-        if cursor in chain:
-            return ("carrier '%s' 的 root_ref 链成环:%s —— 环上没有根,整条链都够不到"
-                    % (item["id"], " → ".join(chain + [cursor])))
-        chain.append(cursor)
-        parent = index.get(cursor)
-        if parent is None:
-            return ("carrier '%s' 的 root_ref 链指向不存在的条目:'%s'(死指针)"
-                    % (item["id"], cursor))
-        if (parent.get("subject"), parent.get("medium")) != cell:
-            return ("carrier '%s' 是 (%s, %s),root_ref 链却经 '%s' 越到 (%s, %s) —— "
-                    "跨树挂靠(§5.2 第五条闸)"
-                    % (item["id"], cell[0], cell[1], cursor,
-                       parent.get("subject"), parent.get("medium")))
-        if parent.get("root"):
-            return None
-        cursor = parent.get("root_ref")
-        if not cursor:
-            return ("carrier '%s' 沿 root_ref 走到 '%s' 就断了,没到根:%s —— "
-                    "够不到根的枝就是够不到的正文(§3.2)"
-                    % (item["id"], parent["id"], " → ".join(chain)))
-
-
 def carrier_errors(repo_root=None):
     """`carriers[]` 的结构闸 —— 读盘 + 套规则。返回错误串列表(空 = 绿)。"""
     root = repo_root or REPO_ROOT
@@ -349,68 +260,57 @@ def carrier_errors(repo_root=None):
         if document.get("domain"):
             owners[document["domain"]] = (document.get("truth") or {}).get("owner")
 
-    return carrier_rule_errors(items, owners, {t.get("name") for t in templates()})
+    return carrier_rule_errors(items, owners, {t.get("name") for t in templates()}, root)
 
 
-def carrier_rule_errors(items, owners, template_names):
-    """结构闸的**纯函数**部分(brief §4.4 四条 + §5.2 追加的第五条 + 三条派生)。
+def carrier_rule_errors(items, owners, template_names, repo_root=None):
+    """结构闸的**纯函数**部分。
 
     与读盘分开是为了让红绿例能定点破坏 —— 没有红例的门是假门。
+
+    ⚠️ 2026-08-08:**索引树整套退役**(root / root_ref / 根唯一 / 孤儿枝 / 跨树挂靠 / 环检测)。
+    它守的是「够不到的正文 = 白写的正文」,但守的方式是**声明自洽**(链接得上就绿),
+    而不是**机制通畅**。实证:`design → design-index → claude-md` 链一直是绿的,
+    可 `CLAUDE.md` 里从来没有一句话提过 `docs/design/` 存在 —— 一只手从入口出发
+    **根本走不到那个目录**,树却报绿。换成下面规则 2 那条:直接检真实机制。
     """
     errors = []
 
-    # 1. id 跨域唯一(root_ref 全局解析的前提)
+    # 1. id 跨域唯一
     seen = {}
     for item in items:
         entry_id = item.get("id")
         if entry_id in seen:
-            errors.append("carrier '%s' 在 %s 与 %s 重复声明(id 必须跨域唯一,"
-                          "否则 root_ref 指向谁是不确定的)"
+            errors.append("carrier '%s' 在 %s 与 %s 重复声明(id 必须跨域唯一)"
                           % (entry_id, seen[entry_id], item.get("domain")))
         seen[entry_id] = item.get("domain")
 
-    # 2. 根唯一:每个 (subject, medium) 恰好一条 root: true(§5.2 裁决 —— 粒度是格不是层)
-    roots = {}
-    for item in items:
-        if item.get("root") and _in_index_tree(item):
-            roots.setdefault((item.get("subject"), item.get("medium")), []).append(item["id"])
-    for cell, ids in sorted(roots.items()):
-        if len(ids) > 1:
-            errors.append("(%s, %s) 有 %d 个根:%s —— 每格恰好一个(§5.2)"
-                          % (cell[0], cell[1], len(ids), " ".join(sorted(ids))))
-    for item in items:
-        if not _in_index_tree(item):
-            continue
-        cell = (item.get("subject"), item.get("medium"))
-        if not item.get("root") and not item.get("root_ref"):
-            errors.append("carrier '%s' 既不是根也没有 root_ref —— 它是 (%s, %s) 这棵树上"
-                          "**够不到的正文**(§3.2 孤儿枝闸)" % (item["id"], cell[0], cell[1]))
-        if cell not in roots:
-            errors.append("(%s, %s) 一个根都没有,但有条目住在这一格(如 '%s')—— "
-                          "无根的格 = 整格常驻入口缺失" % (cell[0], cell[1], item["id"]))
-
-    index = {item["id"]: item for item in items if item.get("id")}
+    # 2. ★ exposure: documented ⟹ 它的 dir 必须真的在 CLAUDE.md 里被提到。
+    #
+    #    这是索引树的替代品,也是本模块唯一一条检**真实机制**而不是检声明自洽的闸:
+    #    documented 这一档的全部机制就是「一句说明让 agent 知道它存在与在哪」——
+    #    说明不在入口里,这一档就是空的。
+    resident_text = _resident_text(repo_root)
+    if resident_text is not None:
+        for item in items:
+            if item.get("exposure") != "documented":
+                continue
+            dirs = item.get("dir") or []
+            if not dirs:
+                errors.append("carrier '%s' 是 exposure: documented 却没有 dir —— "
+                              "说明要告诉 agent「在哪」,没有 dir 就没有可说的" % item.get("id"))
+                continue
+            missing = [d for d in dirs if d not in resident_text]
+            if missing:
+                errors.append(
+                    "carrier '%s' 是 documented,但 CLAUDE.md 里没提过 %s —— "
+                    "手从入口出发不知道这个目录存在,等于写了没人读(exposure 闸)"
+                    % (item.get("id"), " / ".join(missing)))
 
     for item in items:
         entry_id = item.get("id")
 
-        # 3. 无孤儿枝 + 同格挂靠。
-        #
-        # ★ 判据是**可达根**,不是「父亲必须是根」。brief §4.4 写的是后者,但 §5.2 把两条
-        #   README 降为枝之后,`design → design-index → claude-md` 就是三级 —— 按字面判
-        #   会红。设计以 design 章为准(brief §10:机制有变回那章改)。§3.2 的原话是
-        #   「**没有根的枝** = 永远不会被读到的正文」,要的是**可达**,不是深度为 1。
-        #   根/枝的二分说的是「常驻且有 budget」vs「按需且无界」,那是**预算**的分法,
-        #   不是树高的分法。
-        # ★ 同格约束逐跳都查:跨树挂靠只要有一跳越格就红(brief §4.5 那格正是这形状)。
-        if item.get("root_ref"):
-            if item.get("root"):
-                errors.append("carrier '%s' 同时是根和枝 —— root 与 root_ref 互斥" % entry_id)
-            problem = _reach_root(item, index)
-            if problem:
-                errors.append(problem)
-
-        # 4. truth 对齐:== 所在 domain 的 truth.owner,或字面 federated
+        # 3. truth 对齐:== 所在 domain 的 truth.owner,或字面 federated
         owner = item.get("truth_owner")
         expected = owners.get(item.get("domain"))
         if owner and owner != "federated" and owner != expected:
@@ -418,7 +318,7 @@ def carrier_rule_errors(items, owners, template_names):
                           "(truth.owner = '%s')—— 一份真相只能有一个 owner(协议 §2.1)"
                           % (entry_id, owner, item.get("domain"), expected))
 
-        # 5. 上浮方向:只许指向寿命更长的主体
+        # 4. 上浮方向:只许指向寿命更长的主体
         subject = item.get("subject")
         for target in (item.get("promote_to") or []):
             if subject in _SUBJECT_ORDER and target in _SUBJECT_ORDER:
@@ -427,7 +327,7 @@ def carrier_rule_errors(items, owners, template_names):
                         "carrier '%s' 从 %s 上浮到 %s —— promote_to 只许指向**寿命更长**的主体"
                         "(%s)" % (entry_id, subject, target, " < ".join(_SUBJECT_ORDER)))
 
-        # 6. reads_via 必须逐条追溯到已登记的读模板(协议 §9 不变量 5:不新写第二份模板表)
+        # 5. reads_via 必须逐条追溯到已登记的读模板(协议 §9 不变量 5:不新写第二份模板表)
         for ref in (item.get("reads_via") or []):
             if ref not in template_names:
                 errors.append("carrier '%s' 的 reads_via 指向未登记的模板:'%s'"
@@ -446,14 +346,14 @@ def harvest_destinations(core_dir=None):
     `todo`/`none` 根本不是条目;`semantic` 是 tier2 curated 但结构上收割不了(编译产物);
     `product`/`runbook`/`reference` 在 tier2 却刻意不在闭集(扩它是行为改变,ADR 0086 明确不做)。
     """
-    from_entries = {e["harvest"] for e in entries() if e.get("harvest")}
-    specials = {s["token"] for s in harvest_specials() if s.get("token")}
-    return tuple(sorted(from_entries | specials))
+    from_carriers = {c["harvest"] for c in carriers() if c.get("harvest")}
+    specials = {s["token"] for s in _harvest_specials() if s.get("token")}
+    return tuple(sorted(from_carriers | specials))
 
 
 def long_term_destinations(core_dir=None):
-    """出了这个 WorkItem 还活着的去向 —— 即全部来自 entry 的 token(规则 9 保证 tier>=2)。"""
-    return tuple(sorted(e["harvest"] for e in entries() if e.get("harvest")))
+    """出了这个 WorkItem 还活着的去向 —— 即全部来自 carrier 的 token(规则 9 保证 tier>=2)。"""
+    return tuple(sorted({c["harvest"] for c in carriers() if c.get("harvest")}))
 
 
 # ── ref 语法(ADR 0085 ⑤/⑦)──────────────────────────────────────────────────
@@ -575,15 +475,15 @@ def workitem_id_pattern():
 
 
 def validation_errors(core_dir=None, repo_root=None):
-    """Derived Context view 的形检。返回错误串列表(空 = 绿)。"""
+    """Context 声明的形检。返回错误串列表(空 = 绿)。"""
     repo = repo_root or REPO_ROOT
     errors = []
 
     try:
-        items = [i for i in entries() if isinstance(i, dict)]
+        items = [i for i in carriers(repo) if isinstance(i, dict)]
         tmpls = [t for t in templates() if isinstance(t, dict)]
     except Exception as exc:      # noqa: BLE001
-        return ["derived context view 读取失败:%s" % exc]
+        return ["context 声明读取失败:%s" % exc]
 
     errors.extend(carrier_errors(repo))
 
@@ -602,40 +502,43 @@ def validation_errors(core_dir=None, repo_root=None):
     for item in items:
         entry_id = item.get("id")
 
-        # 1. id 全表唯一
+        # 1. id 全表唯一(跨域唯一由 carrier_rule_errors 规则 1 再守一道)
         if entry_id in seen_ids:
-            errors.append("entry '%s' 重复注册(id 必须全表唯一)" % entry_id)
+            errors.append("carrier '%s' 重复注册(id 必须全表唯一)" % entry_id)
         seen_ids.add(entry_id)
 
         # 3. reads_via 死指针即红
         for ref in (item.get("reads_via") or []):
             if ref not in seen_names:
-                errors.append("entry '%s' 的 reads_via 指向不存在的模板:'%s'(死指针)"
+                errors.append("carrier '%s' 的 reads_via 指向不存在的模板:'%s'(死指针)"
                               % (entry_id, ref))
 
         # 4. planned 必带 note(schema 也管;这里覆盖无 jsonschema 的降级路径)
         if item.get("status") == "planned" and not str(item.get("note") or "").strip():
             errors.append(
-                "entry '%s' 是 planned 但没有 note —— 必须写明缺的是什么,"
+                "carrier '%s' 是 planned 但没有 note —— 必须写明缺的是什么,"
                 "否则『名字先在』会退化成『名字挂着没人管』" % entry_id)
 
-        # 5. form:doc 的 schema 文件必须存在
-        if item.get("form") == "doc":
-            declared = item.get("schema")
-            if declared and not os.path.isfile(os.path.join(CORE, declared)):
-                errors.append("entry '%s' 的 schema 指向不存在的文件:core/%s"
-                              % (entry_id, declared))
+        # 5. 文种(= 有 schema)的 schema 文件必须存在。
+        #    ★ 基准是**它的 component**:context/<component>/core/ —— 总-分-分之后每个分自持
+        #      它那类上下文的 schema 与模板,不再挤在一个 context/core/ 里。
+        component = item.get("component")
+        declared = item.get("schema")
+        if declared and component:
+            if not os.path.isfile(os.path.join(HERE, component, "core", declared)):
+                errors.append("carrier '%s' 的 schema 指向不存在的文件:%s/core/%s"
+                              % (entry_id, component, declared))
 
         # 7. template 存在 + 前缀与 tier 对齐(目录结构不得与三档模型漂移)
         template_rel = item.get("template")
-        if template_rel:
-            if not os.path.isfile(os.path.join(HERE, "materialize", template_rel)):
-                errors.append("entry '%s' 的 template 指向不存在的文件:materialize/%s"
-                              % (entry_id, template_rel))
+        if template_rel and component:
+            if not os.path.isfile(os.path.join(HERE, component, "materialize", template_rel)):
+                errors.append("carrier '%s' 的 template 指向不存在的文件:%s/materialize/%s"
+                              % (entry_id, component, template_rel))
             expected = _TIER_TEMPLATE_PREFIX.get(item.get("tier"))
             if expected and not template_rel.startswith(expected):
                 errors.append(
-                    "entry '%s' 是 tier %s,template 应住 %s,实际 %r —— "
+                    "carrier '%s' 是 tier %s,template 应住 %s,实际 %r —— "
                     "目录结构不得与三档模型漂移"
                     % (entry_id, item.get("tier"), expected, template_rel))
 
@@ -643,7 +546,7 @@ def validation_errors(core_dir=None, repo_root=None):
         token = item.get("harvest")
         if token:
             if (item.get("tier") or 0) < 2:
-                errors.append("entry '%s' 是 tier %s 却声明了 harvest '%s' —— "
+                errors.append("carrier '%s' 是 tier %s 却声明了 harvest '%s' —— "
                               "单期产物不能是关单去向(去向必须比这一单活得久)"
                               % (entry_id, item.get("tier"), token))
             if token in seen_harvest:
@@ -671,7 +574,7 @@ def validation_errors(core_dir=None, repo_root=None):
                 covered = base in install_text or (folder and (folder + "/") in install_text)
                 if not covered:
                     errors.append(
-                        "entry '%s' 的 %s(%s)不在 install-context.sh 的分发清单里 —— "
+                        "carrier '%s' 的 %s(%s)不在 install-context.sh 的分发清单里 —— "
                         "新装项目会缺件、CI 必红(ADR 0061 ⑧ 的复发防线)"
                         % (item.get("id"), key, rel))
 

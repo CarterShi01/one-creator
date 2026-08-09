@@ -61,18 +61,18 @@
           "implemented_by": "brain-mcp/usecases/declare.py",
           "kind": "scoped-upsert",
           "name": "team_upsert",
-          "note": "scope=resource is a compatibility facade for capability/core/catalog.yaml until Capability has its own domain contract.",
+          "note": "scope=resource is a compatibility facade for team/core/catalog.yaml until Capability has its own domain contract.",
           "status": "implemented",
           "tool": "team_upsert",
           "validate_after": [
             "python3 team/materialize/model/validate_roster.py"
           ],
           "write_authorities": {
-            "capability/core/catalog.yaml": "capability-catalog"
+            "team/core/catalog.yaml": "capability-catalog"
           },
           "writes": [
             "team/core/roster.yaml",
-            "capability/core/catalog.yaml"
+            "team/core/catalog.yaml"
           ]
         }
       ],
@@ -506,7 +506,13 @@
           ]
         },
         "l3": {
-          "tools": []
+          "tools": [
+            "learn_deposit",
+            "memory_doc_write",
+            "memory_ingest_adr",
+            "memory_unit_open",
+            "memory_write"
+          ]
         }
       },
       "domain": "context",
@@ -526,18 +532,104 @@
           "materialize"
         ]
       },
-      "mutations": [],
+      "mutations": [
+        {
+          "api_binding": "brain-mcp/domains/memory/memory_api.py",
+          "approval": "writer-has-workitem-scope",
+          "command_exposure": "l3",
+          "implemented_by": "brain-mcp/domains/memory/memory_api.py",
+          "kind": "create-unit",
+          "name": "memory_unit_open",
+          "status": "implemented",
+          "tool": "memory_unit_open",
+          "validate_after": [
+            "PYTHONPATH=brain-mcp python3 brain-mcp/tests/selftest_memory_center.py"
+          ],
+          "writes": [
+            "$OC_MEMORY_ROOT"
+          ]
+        },
+        {
+          "api_binding": "brain-mcp/domains/memory/memory_api.py",
+          "approval": "writer-has-workitem-scope",
+          "command_exposure": "l3",
+          "implemented_by": "brain-mcp/domains/memory/memory_api.py",
+          "kind": "upsert-document",
+          "name": "memory_doc_write",
+          "status": "implemented",
+          "tool": "memory_doc_write",
+          "validate_after": [
+            "PYTHONPATH=brain-mcp python3 brain-mcp/tests/selftest_memory_center.py"
+          ],
+          "writes": [
+            "$OC_MEMORY_ROOT"
+          ]
+        },
+        {
+          "api_binding": "brain-mcp/app/learn_api.py",
+          "approval": "writer-has-workitem-scope",
+          "command_exposure": "l3",
+          "implemented_by": "brain-mcp/app/learn_api.py",
+          "kind": "append-note",
+          "name": "learn_deposit",
+          "status": "implemented",
+          "tool": "learn_deposit",
+          "validate_after": [
+            "PYTHONPATH=brain-mcp python3 brain-mcp/tests/selftest_reflux.py",
+            "PYTHONPATH=brain-mcp python3 brain-mcp/tests/selftest_memory.py"
+          ],
+          "writes": [
+            "$OC_MEMORY_ROOT"
+          ]
+        },
+        {
+          "api_binding": "brain-mcp/app/cockpit_api.py",
+          "approval": "explicit-human-confirmation",
+          "command_exposure": "l3",
+          "implemented_by": "brain-mcp/app/cockpit_api.py",
+          "kind": "append-note",
+          "name": "memory_write",
+          "note": "座舱兼容面;项目与 global-notes 均已写入中心 Memory 根,不再写旧 projects/<slug>/memory.md。",
+          "status": "implemented",
+          "tool": "memory_write",
+          "validate_after": [
+            "PYTHONPATH=brain-mcp python3 brain-mcp/tests/selftest_memory.py"
+          ],
+          "writes": [
+            "$OC_MEMORY_ROOT"
+          ]
+        },
+        {
+          "api_binding": "brain-mcp/app/cockpit_api.py",
+          "approval": "explicit-human-confirmation",
+          "command_exposure": "l3",
+          "implemented_by": "brain-mcp/app/cockpit_api.py",
+          "kind": "append-index",
+          "name": "memory_ingest_adr",
+          "status": "implemented",
+          "tool": "memory_ingest_adr",
+          "validate_after": [
+            "PYTHONPATH=brain-mcp python3 brain-mcp/tests/selftest_memory.py"
+          ],
+          "writes": [
+            "$OC_MEMORY_ROOT"
+          ]
+        }
+      ],
       "ops": {
         "materialize": [
-          "python3 context/context-ops/gen-design-index.py docs/design",
-          "python3 context/context-ops/gen-adr-index.py docs/adr",
+          "python3 context/documents/ops/gen-design-index.py docs/design",
+          "python3 context/documents/ops/gen-adr-index.py docs/adr",
           "python3 context/materialize/compile/carriers.py"
         ],
         "validate": [
-          "python3 context/context-ops/validate_registry.py",
-          "python3 context/context-ops/validate_registry.py --tier-parity --carriers --registry-parity --scheme-registration",
-          "python3 context/context-ops/validate-adr.py",
-          "python3 context/materialize/compile/carriers.py --check"
+          "python3 context/ops/validate_carriers.py",
+          "python3 context/ops/validate_carriers.py --carriers --scheme-registration",
+          "python3 context/documents/ops/validate-adr.py",
+          "python3 context/materialize/compile/carriers.py --check",
+          "PYTHONPATH=brain-mcp python3 brain-mcp/tests/selftest_memory.py",
+          "PYTHONPATH=brain-mcp python3 brain-mcp/tests/selftest_memory_center.py",
+          "PYTHONPATH=brain-mcp python3 brain-mcp/tests/selftest_reflux.py"
         ]
       },
       "refs": [
@@ -658,7 +750,10 @@
         "owner": "context",
         "paths": [
           "context/domain.yaml",
-          "context/core/*.schema.json"
+          "context/core/*.schema.json",
+          "$OC_MEMORY_ROOT",
+          "$HERMES_HOME/memories/MEMORY.md",
+          "$HERMES_HOME/memories/USER.md"
         ],
         "public_read_boundary": "context/api.py"
       }
@@ -826,13 +921,22 @@
         "workitem"
       ],
       "resources": {
-        "api_bindings": [],
-        "providers": [],
+        "api_bindings": [
+          "brain-mcp/app/board_resources_api.py"
+        ],
+        "providers": [
+          "brain-mcp/app/board_resources.py"
+        ],
         "read": [
           {
             "note": "当前读面仍是 workitem_get/list tools;resource 化待下一阶段。",
             "status": "planned",
             "uriTemplate": "workitem://{project}/{workitem}",
+            "visibility": "scoped"
+          },
+          {
+            "status": "implemented",
+            "uriTemplate": "board://{project}/mine",
             "visibility": "scoped"
           }
         ]
@@ -850,209 +954,9 @@
         ],
         "public_read_boundary": "workitem/api.py"
       }
-    },
-    {
-      "commands": [],
-      "disclosure": {
-        "l0": {
-          "route": "domain-summary"
-        },
-        "l3": {
-          "tools": [
-            "learn_deposit",
-            "memory_doc_write",
-            "memory_ingest_adr",
-            "memory_unit_open",
-            "memory_write"
-          ]
-        }
-      },
-      "domain": "memory",
-      "manager": {
-        "hand": null,
-        "note": "Memory 尚无 manager profile。前置是 M6 #1 双轨收口 —— 在同一主体还有两个 truth 时 立 manager,等于给违反配一个负责人。",
-        "profile": null,
-        "profile_ask": {},
-        "skills": [],
-        "status": "planned",
-        "tasks": []
-      },
-      "mutations": [
-        {
-          "api_binding": "brain-mcp/domains/memory/memory_api.py",
-          "approval": "writer-has-workitem-scope",
-          "command_exposure": "l3",
-          "implemented_by": "brain-mcp/domains/memory/memory_api.py",
-          "kind": "create-unit",
-          "name": "memory_unit_open",
-          "status": "implemented",
-          "tool": "memory_unit_open",
-          "validate_after": [
-            "PYTHONPATH=brain-mcp python3 brain-mcp/tests/selftest_memory_center.py"
-          ],
-          "writes": [
-            "$OC_MEMORY_ROOT"
-          ]
-        },
-        {
-          "api_binding": "brain-mcp/domains/memory/memory_api.py",
-          "approval": "writer-has-workitem-scope",
-          "command_exposure": "l3",
-          "implemented_by": "brain-mcp/domains/memory/memory_api.py",
-          "kind": "upsert-document",
-          "name": "memory_doc_write",
-          "status": "implemented",
-          "tool": "memory_doc_write",
-          "validate_after": [
-            "PYTHONPATH=brain-mcp python3 brain-mcp/tests/selftest_memory_center.py"
-          ],
-          "writes": [
-            "$OC_MEMORY_ROOT"
-          ]
-        },
-        {
-          "api_binding": "brain-mcp/app/learn_api.py",
-          "approval": "writer-has-workitem-scope",
-          "command_exposure": "l3",
-          "implemented_by": "brain-mcp/app/learn_api.py",
-          "kind": "append-note",
-          "name": "learn_deposit",
-          "status": "implemented",
-          "tool": "learn_deposit",
-          "validate_after": [
-            "PYTHONPATH=brain-mcp python3 brain-mcp/tests/selftest_reflux.py",
-            "PYTHONPATH=brain-mcp python3 brain-mcp/tests/selftest_memory.py"
-          ],
-          "writes": [
-            "$OC_MEMORY_ROOT"
-          ]
-        },
-        {
-          "api_binding": "brain-mcp/app/cockpit_api.py",
-          "approval": "explicit-human-confirmation",
-          "command_exposure": "l3",
-          "implemented_by": "brain-mcp/app/cockpit_api.py",
-          "kind": "append-note",
-          "name": "memory_write",
-          "note": "座舱兼容面;项目与 global-notes 均已写入中心 Memory 根,不再写旧 projects/<slug>/memory.md。",
-          "status": "implemented",
-          "tool": "memory_write",
-          "validate_after": [
-            "PYTHONPATH=brain-mcp python3 brain-mcp/tests/selftest_memory.py"
-          ],
-          "writes": [
-            "$OC_MEMORY_ROOT"
-          ]
-        },
-        {
-          "api_binding": "brain-mcp/app/cockpit_api.py",
-          "approval": "explicit-human-confirmation",
-          "command_exposure": "l3",
-          "implemented_by": "brain-mcp/app/cockpit_api.py",
-          "kind": "append-index",
-          "name": "memory_ingest_adr",
-          "status": "implemented",
-          "tool": "memory_ingest_adr",
-          "validate_after": [
-            "PYTHONPATH=brain-mcp python3 brain-mcp/tests/selftest_memory.py"
-          ],
-          "writes": [
-            "$OC_MEMORY_ROOT"
-          ]
-        }
-      ],
-      "ops": {
-        "validate": [
-          "PYTHONPATH=brain-mcp python3 brain-mcp/tests/selftest_memory.py",
-          "PYTHONPATH=brain-mcp python3 brain-mcp/tests/selftest_memory_center.py",
-          "PYTHONPATH=brain-mcp python3 brain-mcp/tests/selftest_reflux.py"
-        ]
-      },
-      "refs": [
-        "memory",
-        "runlog"
-      ],
-      "resources": {
-        "api_bindings": [],
-        "providers": [],
-        "read": []
-      },
-      "summary": "中心 Memory 空间与全局/项目记忆正文的资源域;C3 principal 与 C2 project 记忆的落点。",
-      "title": "Memory",
-      "truth": {
-        "kind": "file-tree",
-        "owner": "memory",
-        "paths": [
-          "$OC_MEMORY_ROOT",
-          "$HERMES_HOME/memories/MEMORY.md",
-          "$HERMES_HOME/memories/USER.md",
-          "brain-mcp/domains/memory/memory_space.py"
-        ],
-        "public_read_boundary": "brain-mcp/domains/memory/memory_center.py"
-      }
-    },
-    {
-      "commands": [],
-      "disclosure": {
-        "l0": {
-          "route": "domain-summary"
-        },
-        "l2": {
-          "resources": [
-            "board://{project}/mine"
-          ]
-        }
-      },
-      "domain": "execution",
-      "manager": {
-        "hand": null,
-        "note": "刻意 none:Execution 的 authority 在 Hermes,不在 OC。给一个 OC 侧 manager 等于声称能管一份自己不拥有的真相。",
-        "profile": null,
-        "profile_ask": {},
-        "skills": [],
-        "status": "none",
-        "tasks": []
-      },
-      "mutations": [],
-      "ops": {
-        "measure": [
-          "python3 context/context-ops/slot_cost.py"
-        ]
-      },
-      "refs": [
-        "board",
-        "kanban"
-      ],
-      "resources": {
-        "api_bindings": [
-          "brain-mcp/app/board_resources_api.py"
-        ],
-        "providers": [
-          "brain-mcp/app/board_resources.py"
-        ],
-        "read": [
-          {
-            "status": "implemented",
-            "uriTemplate": "board://{project}/mine",
-            "visibility": "scoped"
-          }
-        ]
-      },
-      "summary": "Hermes Task/Card/Run 与手侧会话的执行域;OC 只做 adapter,不复制本地执行真相。",
-      "title": "Execution",
-      "truth": {
-        "kind": "adapter-external",
-        "owner": "execution",
-        "paths": [
-          "$HERMES_HOME/kanban.db",
-          "$HERMES_HOME/cron/jobs.json",
-          "brain-mcp/domains/execution/hermes_native.py"
-        ],
-        "public_read_boundary": "brain-mcp/domains/execution/hermes_native.py"
-      }
     }
   ],
-  "generated_by": "context/context-ops/gen-domain-capabilities.py",
+  "generated_by": "domain/ops/gen-domain-capabilities.py",
   "indexes": {
     "commands_by_name": {
       "ocgoal": {
@@ -1199,7 +1103,7 @@
         "api_binding": "brain-mcp/app/learn_api.py",
         "approval": "writer-has-workitem-scope",
         "command_exposure": "l3",
-        "domain": "memory",
+        "domain": "context",
         "kind": "append-note",
         "status": "implemented",
         "tool": "learn_deposit"
@@ -1208,7 +1112,7 @@
         "api_binding": "brain-mcp/domains/memory/memory_api.py",
         "approval": "writer-has-workitem-scope",
         "command_exposure": "l3",
-        "domain": "memory",
+        "domain": "context",
         "kind": "upsert-document",
         "status": "implemented",
         "tool": "memory_doc_write"
@@ -1217,7 +1121,7 @@
         "api_binding": "brain-mcp/app/cockpit_api.py",
         "approval": "explicit-human-confirmation",
         "command_exposure": "l3",
-        "domain": "memory",
+        "domain": "context",
         "kind": "append-index",
         "status": "implemented",
         "tool": "memory_ingest_adr"
@@ -1226,7 +1130,7 @@
         "api_binding": "brain-mcp/domains/memory/memory_api.py",
         "approval": "writer-has-workitem-scope",
         "command_exposure": "l3",
-        "domain": "memory",
+        "domain": "context",
         "kind": "create-unit",
         "status": "implemented",
         "tool": "memory_unit_open"
@@ -1235,7 +1139,7 @@
         "api_binding": "brain-mcp/app/cockpit_api.py",
         "approval": "explicit-human-confirmation",
         "command_exposure": "l3",
-        "domain": "memory",
+        "domain": "context",
         "kind": "append-note",
         "status": "implemented",
         "tool": "memory_write"
@@ -1317,17 +1221,15 @@
       "agent": "team",
       "area": "goal",
       "artifact": "context",
-      "board": "execution",
       "component": "infra",
       "context": "context",
       "goal": "goal",
       "hand": "infra",
-      "kanban": "execution",
       "machine": "infra",
-      "memory": "memory",
+      "memory": "context",
       "project": "project",
       "repo": "context",
-      "runlog": "memory",
+      "runlog": "context",
       "team": "team",
       "work": "context",
       "workitem": "workitem"
@@ -1349,7 +1251,7 @@
         "visibility": "scoped"
       },
       "board://{project}/mine": {
-        "domain": "execution",
+        "domain": "workitem",
         "status": "implemented",
         "visibility": "scoped"
       },
@@ -1431,7 +1333,7 @@
     }
   },
   "schema_version": 1,
-  "source_sha256": "d6a4025fa858efe5ddc7f0ac3a4aa7446b516f7c3b3fa536863627bbb5f3d30e",
+  "source_sha256": "b9adf48ff7570f048dfe097ecaab847c96b29feb457eaa9f50f24efae4b74ffa",
   "sources": [
     "team/domain.yaml",
     "project/domain.yaml",
@@ -1439,9 +1341,7 @@
     "infra/domain.yaml",
     "context/domain.yaml",
     "workitem/domain.yaml",
-    "memory/domain.yaml",
-    "execution/domain.yaml",
-    "capability/core/catalog.yaml",
+    "team/core/catalog.yaml",
     "team/core/commands/team.md",
     "team/core/commands/project.md",
     "team/core/commands/ocgoal.md",

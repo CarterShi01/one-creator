@@ -4,8 +4,10 @@ title: "team/core — 标准声明协议与物化设计(资源协议 + label 体
 status: current
 canon_ref: team-abstraction
 adrs: ["0034", "0036", "0045", "0047", "0048", "0051", "0007"]
-last_reconciled: 2026-07-03
+last_reconciled: "2026-08-08"
 ---
+
+> 📌 **命名换算(ADR 0099,2026-08-08)**:本章旧称的统一资源注册表 `resources.yaml` 已从 team 搬出、升级为**全局能力目录** `team/core/catalog.yaml`(122 条);schema 同步为 `team/core/catalog.schema.json`。语义一字未改 —— Team 从此只留 role/profile/binding。
 
 # team/core — 标准声明协议与物化设计
 
@@ -36,8 +38,8 @@ last_reconciled: 2026-07-03
 
 | 文件 / 目录 | 角色 | 是什么 |
 |---|---|---|
-| `resources.yaml`(+`resources.schema.json`) | 注册表(索引)| **能力清单**:所有 skill/mcp/cc-plugin/command/hook,定义一次被引用 |
-| `skills/<name>.md` | 内容本体 | OC 自建 SKILL.md(`resources.yaml` 指向它;外部 skill 装时拉,不在此)|
+| `team/core/catalog.yaml`(+`team/core/catalog.schema.json`) | 注册表(索引)| **能力清单**:所有 skill/mcp/cc-plugin/command/hook,定义一次被引用 |
+| `skills/<name>.md` | 内容本体 | OC 自建 SKILL.md(`team/core/catalog.yaml` 指向它;外部 skill 装时拉,不在此)|
 | `commands/<name>.md` | 内容本体 | **控制面命令 prompt 本体**(flat-artifact-kinds:`kind:command` 的可移植体)|
 | `roles/<role>.md` | 内容本体 | **角色灵魂**:每个角色的系统提示(`roster.yaml` 指向它)|
 | `roster.yaml`(+`roster.schema.json`) | 注册表(索引)| **团队名册**:有哪些角色 + defaults/bindings(组级绑定)|
@@ -46,13 +48,13 @@ last_reconciled: 2026-07-03
 
 **两处相对旧 README 的更新(本文为准)**:
 - **`commands/` 是新本体目录**(flat-artifact-kinds:command 升为 `core/commands/` 的一等 kind)。
-- **hook 声明进 `resources.yaml`(`kind:hook`)**,原 hooks.yaml **已退役**;hook 的 CC impl 脚本住 `materialize/compile/cc/hooks/`(每手实现件,**非可移植本体,故不在 core**;见 §3.4.3)。
+- **hook 声明进 `team/core/catalog.yaml`(`kind:hook`)**,原 hooks.yaml **已退役**;hook 的 CC impl 脚本住 `materialize/compile/cc/hooks/`(每手实现件,**非可移植本体,故不在 core**;见 §3.4.3)。
 
-> **注册表 + 本体都在 core = core 是唯一真相源。** 但**不是所有 kind 都有本体**:mcp/cc-plugin 只在 `resources.yaml` 留指针(endpoint / marketplace 引用),无本体目录——原因见 §3.4.2。
+> **注册表 + 本体都在 core = core 是唯一真相源。** 但**不是所有 kind 都有本体**:mcp/cc-plugin 只在 `team/core/catalog.yaml` 留指针(endpoint / marketplace 引用),无本体目录——原因见 §3.4.2。
 
 ---
 
-## 2. 标准声明协议(`resources.yaml`)
+## 2. 标准声明协议(`team/core/catalog.yaml`)
 
 每条资源 = 一个对象。**顶层信封原则(ADR 0047)**:顶层只放**协议标准字段**(Agent Skills / MCP 的标准),**OC 自定义分类全进 `labels`**,**松散元数据进 `metadata`**。
 
@@ -76,7 +78,7 @@ last_reconciled: 2026-07-03
 ```
 
 - **顶层信封 vs kind 块(ADR 0047 + opt-B 收敛)**:顶层只放**跨-kind 共享/协议标准**字段(`name/labels/description/license/metadata`);**某 kind 独占的 payload/机制**一律收进以 **kind 名**为键的嵌套块,**不平铺顶层信封**(避免单一 kind 把共享信封撑胖)。
-- **schema = `resources.schema.json`**,顶层 + 每个 kind 块都 `additionalProperties:false` → **加字段必须先登记进对应块**(挡拼写漂移)。
+- **schema = `team/core/catalog.schema.json`**,顶层 + 每个 kind 块都 `additionalProperties:false` → **加字段必须先登记进对应块**(挡拼写漂移)。
 - **运行期回升(非持久)**:`roster_resolver.load_resources(normalize=True)` 把 `<kind>` 块内字段回升到顶层 `r[field]`(同 `labels.kind → r['kind']` 老办法),故下游消费者(tools_view/emit/adapter…)读 `r['endpoint']`/`r['intent']` 不变;文件/schema 真相是嵌套形。
 - **每 kind 的 payload 差异是声明的,不是特判**:
 
@@ -193,4 +195,4 @@ schema · selector 键合法 · 资源存在(no dangling)· card↔string 同源
 ## 6. 关联 + 代码锚点
 
 - **文档**:[`team-layout.md`](team-layout.md)(目录/波次)· [`team-meta-model.md`](team-meta-model.md)(selector/A2A)· [`resource-model.md`](resource-model.md)(底座/profile)· [`flat-artifact-kinds.md`](flat-artifact-kinds.md)(command/hook 打平 + capability-matrix + 物化两性质 §3.1.1)· [`team-paradigm.md`](team-paradigm.md)(标准件/个性化)。
-- **代码锚点**:`team/core/README.md` · `team/core/labels.yaml` · `team/core/resources.yaml`(+`resources.schema.json`)· `team/core/roster.yaml`(+`roster.schema.json`)· `team/core/{skills,commands,roles}/` · `team/core/hands.yaml` · `team/materialize/model/{roster_resolver.py,manifest.py,validate_roster.py}` · `team/materialize/compile/{emit.py,projector.py,cc/,codex/}`。
+- **代码锚点**:`team/core/README.md` · `team/core/labels.yaml` · `team/core/catalog.yaml`(+`team/core/catalog.schema.json`)· `team/core/roster.yaml`(+`roster.schema.json`)· `team/core/{skills,commands,roles}/` · `team/core/hands.yaml` · `team/materialize/model/{roster_resolver.py,manifest.py,validate_roster.py}` · `team/materialize/compile/{emit.py,projector.py,cc/,codex/}`。

@@ -612,7 +612,7 @@ class WorkItemService:
         为什么只检测不创建 —— 这不是偷懒,是部署拓扑决定的:
         `docker-compose.yml` 把手的工作区以 **`/workspace:ro`** 挂进 brain-mcp。
         **大脑对项目 repo 只读**,物化只能发生在有写权的一侧(手,经
-        `context/context-ops/create-workitem-context.py`)。把挂载改成 RW 会让大脑
+        `context/workitem/materialize/create-context.py`)。把挂载改成 RW 会让大脑
         能改任何项目的代码 —— 为了少跑一个脚本换这个,不划算。
 
         所以本方法做的是让缺口**可见**:`context.root_ref` 此前从未被任何代码解引用,
@@ -663,21 +663,22 @@ class WorkItemService:
     def _expected_documents(unit):
         """工作面文种 → 该单元内的期望落点。
 
-        真相源是 Context derived view 的 `dir`,不在此硬编码 ——
+        真相源是 `carriers[]` 的 `dir`,不在此硬编码 ——
         这正是 ADR 0085 ⑨ 修正 `dir` 之后才可能做的事(此前它零读者,且工作面三条全部错一级)。
-        ★M6:经 `context_api()` 读,不再硬编码文件路径 —— carrier 派生视图变化时自动跟随。
-          筛选条件 `tier == 1 and form == "doc"` 精确等价于旧的 `plane == "work"`。
+        ★2026-08-08:直读 `carriers()`,不再经已退役的 `entries()` 兼容视图。
+          筛选条件 `tier == 1 且有 schema` 精确等价于旧的 `plane == "work"`
+          ——「有 schema ⟺ 它是一个文种」是判别式本身,不需要 `form` 这个派生字段。
         只把**开工与关单必备**的三份算作缺失:spec(要做什么)· plan(怎么做)·
         acceptance(做完的标准);qa/review/handoff 报告按需产出,不算缺。
         """
         required = {"spec": "spec.md", "plan": "plan.md"}
         try:
-            entries = _repo.context_api().entries()
+            entries = _repo.context_api().carriers()
         except Exception:      # noqa: BLE001 —— 取不到声明视图 = 检测不了,不假装「没缺」
             return ()
         out = {}
         for entry in entries:
-            if entry.get("tier") != 1 or entry.get("form") != "doc":
+            if entry.get("tier") != 1 or not entry.get("schema"):
                 continue
             for declared in entry.get("dir") or []:
                 _, _, tail = declared.partition("<unit>/")

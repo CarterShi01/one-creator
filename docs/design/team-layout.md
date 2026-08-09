@@ -3,9 +3,12 @@ doc: design
 title: "team/ 顶层目录设计 — 一源 + 确定性编译器(materialize)+ team-builder 治理工具箱(team-ops)+ 验证(现状)"
 status: current
 canon: team-layout
-adrs: ["0016", "0034", "0036", "0047", "0048", "0021", "0039", "0055"]
-last_reconciled: "2026-07-04"
+summary: "team/ 的目录结构:一源 core/ + 确定性编译器 materialize/(api 门 → model → compile → install,外围 serve/state/client/tests)+ team-builder 的治理工具箱 team-ops/ + 验证闸 eval/ + 只挖不跑的 reference/;三者正交靠『答哪个问题』判,不靠目录名对齐;边界铁律 = team 是设计时、brain-mcp 是运行时"
+adrs: ["0016", "0034", "0036", "0047", "0048", "0021", "0039", "0055", "0099"]
+last_reconciled: "2026-08-08"
 ---
+
+> 📌 **命名换算(ADR 0099,2026-08-08)**:本章旧称的统一资源注册表 `resources.yaml` 已从 team 搬出、升级为**全局能力目录** `team/core/catalog.yaml`(122 条);schema 同步为 `team/core/catalog.schema.json`。语义一字未改 —— Team 从此只留 role/profile/binding。
 
 # team/ 顶层目录设计
 
@@ -28,15 +31,15 @@ last_reconciled: "2026-07-04"
 
 ## 1. 边界:team/ ↔ brain-mcp/(读码得出的硬事实)
 
-`brain-mcp/server.py` 是瘦 MCP 装配器;`brain-mcp/native/team/team_tools.py` 经 **`from materialize import api`**(ADR 0055 唯一门,`_paths.py` sys.path 接线)读 `team/core/roster.yaml`。这条跨子系统依赖揭示了真正的边界:
+`brain-mcp/server.py` 是瘦 MCP 装配器;`brain-mcp/domains/team/team_tools.py` 经 **`from materialize import api`**(ADR 0055 唯一门,`_paths.py` sys.path 接线)读 `team/core/roster.yaml`。这条跨子系统依赖揭示了真正的边界:
 
 | | **team/** | **brain-mcp/** |
 |---|---|---|
 | 是什么 | as-code 编写态:声明团队 + 物化成手 + 演化 | 运行时控制面:手经 MCP 调的意图(work/team/learn/squad)+ 运行态 |
 | 生命周期 | git / 设计时 | 进程 / 运行时 |
 | 谁拥有 source | ✅ `core/` 唯一真相源 | ❌ 只**读** roster(经 `materialize.api`,不深捅内部) |
-| 学习闭环(reflux deposit→记忆→Hermes 炼 skill) | ❌ | ✅ `bridge/sourcing/reflux.py` / `intent/control/learn_api.py` |
-| 运行态(squad / bridge worker / projects 注册) | ❌ | ✅ `intent/cockpit/squad_api` / `bridge/dispatch/bridge.py` / `registry/projects_registry` |
+| 学习闭环(reflux deposit→记忆→Hermes 炼 skill) | ❌ | ✅ `brain-mcp/domains/memory/reflux.py` / `brain-mcp/app/learn_api.py` |
+| 运行态(squad / bridge worker / projects 注册) | ❌ | ✅ `brain-mcp/app/squad_api.py` / `brain-mcp/offline/dispatch/bridge.py` / `brain-mcp/domains/project/projects_registry.py` |
 
 > **关键依赖已收口**:曾经"两边直 import `roster_resolver`"的危险共享,已由 **api 门**(`materialize/api.py`)取代——brain-mcp 只碰门,不碰门后目录;materialize 内部随便重排不惊动消费者(ADR 0055,这次迁移本身就是证明)。
 > **`core/` 路径稳定**:brain-mcp 读 `core/roster.yaml`,重组全程 core/ 未动。
@@ -120,10 +123,17 @@ team/                    # team-as-code · 一源 + 确定性编译器 + agent �
 └── .gen/                # materialize 的输出产物(勿手编)
 ```
 
+> ⚠️ **`.gen/` 的落点由 `OC_TEAM_GEN_DIR` 覆盖**(`compile/hermes/gen-profiles.py`:
+> `GEN_ROOT = os.environ.get("OC_TEAM_GEN_DIR") or <team>/.gen`)。把它设成**相对路径**、
+> 又恰好在 `team/.gen/` 里跑,就会套出 `team/.gen/.gen/…` 这样的嵌套产物;
+> 而 `.gitignore` 只挡了 `/team/.gen/profiles/` 这**一层**,嵌套副本挡不住、会被提交进仓。
+> 工作树里今天确实存在这么一份误落(`team/.gen/.gen/.gen/`,2026-08-05 随 `d6d73bc9` 混入)。
+> **改这个变量时用绝对路径**,并顺手确认 `git status` 里没有多出 `.gen/.gen/`。
+
 顶层读起来:**core 在中心,materialize(机械编译器)往外投到手,team-ops(team-builder 的治理工具箱)演化它,eval 把关。**
 
-> **遗留空壳(待清)**:`materialize/{resolve,assemble,views}/`、`materialize/render/`(仅剩空 hooks 壳)、
-> `team/{scripts,discuss,bridge}/` 只剩 `__pycache__`/空目录——迁移完成后的空皮,删之无碍(历史在 git)。
+> ✅ **遗留空壳已清干净**(2026-08-08 实测):`materialize/{resolve,assemble,views,render}/` 与
+> `team/{scripts,discuss,bridge}/` 全部不存在。读到旧文档里的这些路径,一律按 §4 的映射表换算。
 
 ---
 
@@ -147,8 +157,8 @@ team/                    # team-as-code · 一源 + 确定性编译器 + agent �
 
 ## 5. 归位结果(现状;原"解散/迁出清单"已执行完,科目账在 git)
 
-- **learn/ 已解散(三层各归其主)**:`/learn` 命令本体→`core/commands/learn.md`(kind:command,[`flat-artifact-kinds.md`](flat-artifact-kinds.md));学习闭环 `oc-reflux-reflect.py` 等→`brain-mcp/bridge/sourcing/`;反向摄取 `promote-learned.py`/`learn-skill.py`→同上(brain 侧 sourcing;环见 [`learning-lines.md`](learning-lines.md))。
-- **4 个控制面命令(/brain /do /next /learn)= 一等 `kind:command`**:本体 `core/commands/<name>.md`,登记 `resources.yaml`,per-hand 投影由 `core/hands.yaml` capability-matrix(`projection.emit`)分流;hook 同升 `kind:hook`(声明入 resources.yaml,impl 在 `compile/cc/hooks/`,旧 hooks.yaml 已退役)。详见 [`flat-artifact-kinds.md`](flat-artifact-kinds.md) 与 [`command-surface.md`](command-surface.md)。
+- **learn/ 已解散(三层各归其主)**:`/learn` 命令本体→`core/commands/learn.md`(kind:command,[`flat-artifact-kinds.md`](flat-artifact-kinds.md));学习闭环 `oc-reflux-reflect.py` 等→`brain-mcp/offline/sourcing/`;反向摄取 `promote-learned.py`/`learn-skill.py`→同上(brain 侧 sourcing;环见 [`learning-lines.md`](learning-lines.md))。
+- **4 个控制面命令(/brain /do /next /learn)= 一等 `kind:command`**:本体 `core/commands/<name>.md`,登记 `team/core/catalog.yaml`,per-hand 投影由 `core/hands.yaml` capability-matrix(`projection.emit`)分流;hook 同升 `kind:hook`(声明入 `team/core/catalog.yaml`,impl 在 `compile/cc/hooks/`,旧 hooks.yaml 已退役)。详见 [`flat-artifact-kinds.md`](flat-artifact-kinds.md) 与 [`command-surface.md`](command-surface.md)。
 - **`schema/` 已溶解**:schema 跟着它描述的件走(`core/*.schema.json`、`model/manifest.schema.json`)。
 - **`discuss/` 源码已退役**;`equip.py`/`resource_pk.py` 归 `team-ops/recommend/`。
 
@@ -170,16 +180,16 @@ team/                    # team-as-code · 一源 + 确定性编译器 + agent �
 |---|---|---|
 | 装配+面闸 | `server.py` · `gate/{persona,surface}.py` | 瘦装配器 + (principal,role) 面闸 |
 | L2 意图 | `intent/{control,serve,cockpit}/`(work_api · team_read+dispatch · learn_api · recall · squad_api · cockpit_api) | 手经 MCP 调的纵切意图 |
-| L3 原生适配 | `native/{kanban,team,memory,notebook}/` · `native/hermes_native.py` | 包原生 Hermes,Zone-0 无 LLM |
+| L3 原生适配 | `brain-mcp/domains/{execution,team,memory,notebook}/` · `domains/execution/hermes_native.py` | 包原生 Hermes,Zone-0 无 LLM |
 | 运行态+身份 | `registry/{project,projects_registry,projects_sync,reachability,records_sweep}.py` | project 解析 + 每项目之家 + 可达性(ADR 0061 ⑨) |
 | bridge+旁路 | `bridge/{dispatch/bridge.py,sourcing/,housekeeping/}` | 人驱动手插进 worker 生命周期 + 学习回流 + 通知 |
 | 测试 | `tests/selftest_*.py` | 各子系统回归(run-selftests.sh 门) |
 
-> **缝**:brain-mcp `native/team/team_tools.py` 经 `materialize.api` 读 `core/roster.yaml` —— team 是源、brain 是消费者。**学习闭环(reflux)本体在 brain-mcp,不在 team。**
+> **缝**:brain-mcp `domains/team/team_tools.py` 经 `materialize.api` 读 `core/roster.yaml` —— team 是源、brain 是消费者。**学习闭环(reflux)本体在 brain-mcp,不在 team。**
 
 ---
 
 ## 关联
 - [`team-paradigm.md`](team-paradigm.md)(标准件/个性化 · 物化↔反向投射)· [`resource-model.md`](resource-model.md)(底座/资源/profile · §9 core vs 非core 同心圈)· [`team-meta-model.md`](team-meta-model.md)(节点/硬轴/selector/A2A)· [`team-roster.md`](team-roster.md)(§team-ops 现状)· [`flat-artifact-kinds.md`](flat-artifact-kinds.md)(command/hook 一等 kind)· [`learning-lines.md`](learning-lines.md)(学习环跨三子系统)。
 - ADR 0016(catalog 解散)· 0034(元模型 v2)· 0036(编译器三段式)· 0047/0048(资源模型)· 0021(reflux)· 0039(每项目 squad)· 0055(api 门/引擎库化)。
-- 代码锚点(现状):`team/materialize/{api.py,model/,compile/,install/,serve/,state/,client/}` · `team/core/{roster.yaml,resources.yaml,hands.yaml,labels.yaml,commands/,skills/,roles/}` · `brain-mcp/native/team/team_tools.py`(经 api 门)。
+- 代码锚点(现状):`team/materialize/{api.py,model/,compile/,install/,serve/,state/,client/}` · `team/core/{roster.yaml,team/core/catalog.yaml,hands.yaml,labels.yaml,commands/,skills/,roles/}` · `brain-mcp/domains/team/team_tools.py`(经 api 门)。

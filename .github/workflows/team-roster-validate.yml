@@ -6,7 +6,7 @@ on:
   pull_request:
     paths: &paths
       - "team/core/roster.yaml"
-      - "capability/core/catalog.yaml"
+      - "team/core/catalog.yaml"
       - "team/core/**"
       - "team/materialize/**"
       - "team/team-ops/**"

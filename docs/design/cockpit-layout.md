@@ -2,10 +2,10 @@
 doc: design
 title: "cockpit/ 顶层目录设计 — 五件套 · 两个不互相 import 的服务 · 单向子树投影"
 status: current
-summary: "cockpit/ 的模块骨架:contract/shared 是公共契约(含由 brain 生成的闭集),panel 与 gateway 是两个独立进程按受众分(创始人浏览器 vs 任意机器上的手),web 是 oneshot 构建产物交 nginx 发;人只写 one-creator,机器把 cockpit/ 子树单向投影到公网仓,公网机 ff-only pull"
+summary: "cockpit/ 的模块骨架:contract/shared 是公共契约(含由 brain 生成的三份闭集:面/看板动作/审批 mutation),panel 与 gateway 是两个独立进程按受众分(创始人浏览器 vs 任意机器上的手),web 是 oneshot 构建产物交 nginx 发;人只写 one-creator,机器把 cockpit/ 子树单向投影到公网仓,公网机 ff-only pull"
 canon: cockpit-layout
-adrs: ["0062", "0063", "0064", "0072", "0079", "0082", "0083", "0088"]
-last_reconciled: "2026-08-04"
+adrs: ["0062", "0063", "0064", "0072", "0079", "0082", "0083", "0088", "0099", "0091"]
+last_reconciled: "2026-08-08"
 ---
 
 # cockpit/ 顶层目录设计
@@ -66,7 +66,7 @@ panel 的对面是一个登录了的人,gateway 的对面是一台机器上的�
 
 | 进程 | 连谁 |
 |---|---|
-| `panel` | `brain-mcp-cockpit-bot`(`:8933`,`PANEL_SURFACE`) |
+| `panel` | `brain-mcp-cockpit-bot`(`:8933`,`PANEL_SURFACE` = 56 个工具) |
 | `gateway` | 私域 brain-mcp 手面(反向代理透传) |
 
 **panel 的爆炸半径就是 `:8933` 那个面,不多一个工具。**
@@ -87,14 +87,21 @@ payload 里是 agent 的真实输出,在这里裁等于替用户决定他能看�
 
 ## 5. 契约:闭集由 brain 生成
 
-`contract/` 里多数是手写类型,两份是生成物:
+`contract/` 里多数是手写类型,**三份**是生成物:
 
-| 文件 | 钉住什么 |
-|---|---|
-| `brain-surface.gen.ts` | panel 的爆炸半径(brain 的 `PANEL_SURFACE`) |
-| `board-actions.gen.ts` | 看板放行动作的成员 |
+| 文件 | 钉住什么 | 真相源 |
+|---|---|---|
+| `brain-surface.gen.ts` | panel 的爆炸半径 | brain 的 `PANEL_SURFACE`(56 个工具) |
+| `board-actions.gen.ts` | 看板放行动作的成员 | `persona.py::BOARD_WRITES`(7 件) |
+| **`mutation-approvals.gen.ts`** ★ | 需要 durable approval 三元组的 mutation tool 闭集 | `.gen/domain-capabilities.v1.json::indexes.mutations_by_name[*].approval` |
 
 生成器是 `tools/gen-cockpit-artifacts.py`,构建期 `--check` 比对,漂了就红。
+
+★ 第三份是 ADR 0099 加的(commit `e80b63bb`)。注意它**只搬闭集,不搬判断**:
+Panel 拿到这份名单后只负责把 `approval_prepare` 返回的三元组**透传**给这些工具;
+**是否允许调用仍由 Brain 的 persona/surface 与 `kernel/mutation_contract.py` 决定**。
+这条与 §5 那句"cockpit 只能收窄不能放宽"是同一条纪律的第三个实例 ——
+名单在两边一致,授权只在一边判。
 
 **边界同样是设计的一部分:生成闭集的「成员」,不生成描述符全量。**
 

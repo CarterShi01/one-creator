@@ -2,10 +2,10 @@
 doc: design
 title: "运行期存储面 — 运行期真相源迁 SQLite,存储格式与备份格式分离"
 status: current
-summary: "运行期结构化真相源(WorkItem/records/work-lease/session)迁进每家一个的 <home>/oc.db(SQLite WAL),声明期原样留 repo 文件;DB 永不进 git,写时同步导出成与今天布局同构的文本由 hermes-home 备份携带,导出格式同时是回滚路径;Card/Run 只读导出补零备份缺口,cron/output 移出备份"
+summary: "运行期结构化真相源(WorkItem/records/work-lease/session)迁进每家一个的 <home>/oc.db(SQLite WAL),声明期原样留 repo 文件;DB 永不进 git,写时同步导出成与今天布局同构的文本由 hermes-home 备份携带,导出格式同时是回滚路径;Card/Run 只读导出补零备份缺口,cron/output 移出备份;唯一实现 kernel/oc_store.py + kernel/oc_export.py"
 canon: runtime-storage-plane
-adrs: ["0097", "0081", "0091", "0033", "0087"]
-last_reconciled: "2026-08-06"
+adrs: ["0098", "0097", "0081", "0091", "0033", "0087"]
+last_reconciled: "2026-08-08"
 ---
 
 # 运行期存储面(Runtime Storage Plane)—— 权威设计
@@ -53,7 +53,7 @@ git 备份(每 2h)只带:导出文本 + memories/ + 声明物化 + jobs.json
 db_path(principal=None) -> f"{home_for(principal)}/oc.db"
 ```
 
-`home_for()` 就是 `brain-mcp/tenancy/home.py` 今天那个函数,不改。
+`home_for()` 就是 `brain-mcp/kernel/home.py` 今天那个函数,不改。
 多家模式关(默认)→ `<HERMES_HOME>/oc.db`;开 → `<HERMES_HOME>/users/<user>/oc.db`。
 
 **不做**"一个大 DB 加 owner 列"。理由:全仓所有 store 今天都从 `HERMES_HOME` 解析
@@ -74,7 +74,12 @@ PRAGMA busy_timeout = 10000;
 -- ── WorkItem:业务清单(ADR 0081 的 manifest,正文存 JSON)──────────────
 CREATE TABLE workitem (
   ref            TEXT PRIMARY KEY,          -- workitem://<project>/<id>
-  id             TEXT NOT NULL UNIQUE,      -- wi_xxx,全局唯一(get_by_id 靠它)
+  -- ⚠️ `id` 刻意**不加 UNIQUE**(实现与本节初稿的唯一差异,是有意的)。契约说 WorkItem id
+  --    全局唯一,而 `workitem_store` 今天允许同一 id 建在两个 project 下、到 `get_by_id()`
+  --    才 fail-closed 成 `WorkItemCorrupt`。加约束会把错误提前到 `create()` —— 那更安全,
+  --    但它是**语义变更**,而迁移 W2 的安全论证押在"契约没变"上。同时改存储引擎和不变式,
+  --    出了问题归因不了。见 `docs/TODO.md`。
+  id             TEXT NOT NULL,             -- wi_xxx(get_by_id 靠 ix_wi_id + fail-closed)
   project        TEXT NOT NULL,
   status         TEXT NOT NULL,             -- active | accepted | canceled
   owner          TEXT NOT NULL DEFAULT '',  -- created_by_ref 剥 scheme 后的 id
@@ -86,6 +91,7 @@ CREATE TABLE workitem (
   updated_at     TEXT NOT NULL,
   doc            TEXT NOT NULL              -- 完整 manifest(JSON);正文唯一副本
 );
+CREATE INDEX ix_wi_id          ON workitem(id);
 CREATE INDEX ix_wi_status      ON workitem(status);
 CREATE INDEX ix_wi_proj_status ON workitem(project, status);
 CREATE INDEX ix_wi_owner       ON workitem(owner);
@@ -93,14 +99,20 @@ CREATE INDEX ix_wi_board       ON workitem(board_ref);
 CREATE INDEX ix_wi_updated     ON workitem(updated_at DESC);
 
 -- ── records:append-only 回执账本 ─────────────────────────────────────
+-- ★ `owner` 列是 storage-convergence M4(ADR 0098)补的。此前 `record` 是唯一没有 owner 列的
+--   运行期表,而 `records_api` 又零归属闸、快照也不裁 —— 四层都没有,于是任何已认证用户
+--   `record_list` 就能拿到全部用户的回执,含 `actor: principal://<别人>` 与别人 WorkItem 的 id。
+-- ⚠️ 默认 `''` = **未归属**,不是"属于创始人"(同 `ownership.owner_of` 纪律)。
 CREATE TABLE record (
   seq        INTEGER PRIMARY KEY AUTOINCREMENT,  -- 追加序,导出增量靠它
   id         TEXT NOT NULL UNIQUE,
   at         TEXT NOT NULL,
   kind       TEXT, actor TEXT, target_ref TEXT, outcome TEXT,
+  owner      TEXT NOT NULL DEFAULT '',
   doc        TEXT NOT NULL
 );
-CREATE INDEX ix_rec_at ON record(at DESC);
+CREATE INDEX ix_rec_at    ON record(at DESC);
+CREATE INDEX ix_rec_owner ON record(owner, seq DESC);
 
 -- ── work-lease:瞬时,不导出 ───────────────────────────────────────────
 -- acquired_at/expires_at 是 REAL(epoch 秒),与旧 JSON 实现的 {"ts": time.time()} 同型 ——
@@ -113,9 +125,18 @@ CREATE TABLE work_lease (
 CREATE INDEX ix_lease_expiry ON work_lease(expires_at);
 
 -- ── session:不导出 ────────────────────────────────────────────────────
+-- owner/created_at 拆成列(而不是只塞进 doc):`create()` 的按 owner 收上限
+-- (MAX_SESSIONS_PER_OWNER)要按创建顺序淘汰最旧的,拆出来才能一条索引查询做完,
+-- 不必反序列化整表逐条 json_extract。
 CREATE TABLE session (
-  id TEXT PRIMARY KEY, updated_at TEXT NOT NULL, doc TEXT NOT NULL
+  id         TEXT PRIMARY KEY,
+  owner      TEXT NOT NULL DEFAULT '',
+  created_at TEXT NOT NULL DEFAULT '',
+  updated_at TEXT NOT NULL,
+  doc        TEXT NOT NULL
 );
+CREATE INDEX ix_session_owner   ON session(owner, created_at DESC);
+CREATE INDEX ix_session_updated ON session(updated_at DESC);
 
 -- ── 导出簿记:脏行识别的唯一依据 ───────────────────────────────────────
 CREATE TABLE export_state (
@@ -260,7 +281,9 @@ SELECT w.ref FROM workitem w
 
 - 不动 Hermes 的 `kanban.db` 物理存储(上游 fork,glue-only 总纲)。
 - 不动声明层与 `.gen/`。
-- 不把 `memories/` 迁进 DB —— 它的逐条 git 历史是人真的会读的。
+- 不把正文迁进 DB —— 它的逐条 git 历史是人真的会读的。
+  (⚠️ 更新:正文后来确实搬了家,但搬去的是 ③ **中心 Memory 空间**这个 markdown 介质,
+  不是 DB;见 [`memory-plane.md`](memory-plane.md)。本条"不进 DB"的判断没有被推翻。)
 - 不引入独立数据库服务、不引入 Redis。
 - 不重写 git 历史。
 - 不做双写 —— 导出格式即回滚路径,双写只会多引入一个不一致源。

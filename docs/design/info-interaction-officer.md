@@ -4,7 +4,7 @@ title: "信息交互官 — charter · 四步职责 · 门 · 物化与 active p
 canon_ref: info-interaction
 status: current
 adrs: ["0044"]
-last_reconciled: "2026-07-04"
+last_reconciled: "2026-08-08"
 ---
 
 # 信息交互官(info-interaction-officer)

@@ -4,8 +4,8 @@ title: "验证面 — 生成物 in-sync · 形检红绿例 · 就地 selftest ·
 status: current
 summary: "系统怎么知道自己没坏:一条『声明契约↔现实漂移即编译失败』的主线贯穿五档——按 paths 触发的十道模块闸、把人手抄第二遍改成生成器 + --check、跟代码同目录的离线 selftest、e2e 的功能断言层/旅程层/全景层三层、以及发布侧的构造式白名单;默认档位不花钱"
 canon: verification-plane
-adrs: ["0019", "0022", "0026", "0028", "0030", "0034", "0055", "0057", "0060", "0061", "0072", "0079", "0086"]
-last_reconciled: "2026-08-04"
+adrs: ["0019", "0022", "0026", "0028", "0030", "0034", "0055", "0057", "0060", "0061", "0072", "0079", "0086", "0099", "0100"]
+last_reconciled: "2026-08-08"
 ---
 
 # 验证面
@@ -58,7 +58,7 @@ last_reconciled: "2026-08-04"
 
 | 生成物 | 从哪生成 |
 |---|---|
-| cockpit 的面闭集与看板动作闭集 | brain 的 `gate/persona.py` |
+| cockpit 的面闭集与看板动作闭集 | brain 的 `kernel/boundary/persona.py` |
 | 语义核心包与公开面 inventory | 语义卡源文件与实际工具面 |
 | WorkItem 契约 | WorkItem 声明 |
 | 网关路由配置 | `team/core/roster.yaml` |
@@ -89,9 +89,20 @@ last_reconciled: "2026-08-04"
 
 | 层 | 位置 | 测什么 |
 |---|---|---|
-| **功能断言层** | `e2e/cases/` | 功能点断言(当前 107 条可运行用例) |
+| **功能断言层** | `e2e/cases/`(11 个 `.sh` + `_fixtures.sh`) | 功能点断言 —— **实测 105 个 `tc_*`**(2026-08-08) |
 | **旅程层** | `e2e/scenarios/` | 用户旅程 —— 盲测 actor 像真人一样用,黑盒纪律 |
-| **全景层** | `e2e/scenarios/pN-*/` | 多入口穿插 —— 浏览器 + 两只手 + Zone-0 裁判同走一条时间线 |
+| **全景层** | `e2e/scenarios/pN-*/` | 多入口穿插 —— 浏览器 + 两只手 + Zone-0 裁判同走一条时间线;**5 组**:`p0-tri-surface` · `p1-card-lifecycle` · `p2-tenancy-redteam` · `p3-two-resolutions` · `p4-degradation` |
+
+数用例的一行(别抄写死数字,它每周都在动):
+
+```bash
+grep -ho '^tc_[A-Za-z0-9_]*' e2e/cases/*.sh | sort -u | wc -l
+```
+
+> ⚠️ **`e2e/CASES.md` 的抬头"总计 50 条"与实测 105 个 `tc_` 对不上** —— 那份目录写于用例还只有
+> 五组的时候,后来加的 `equip` / `extended` / `learn-lines` / `discuss` / `ambient` /
+> `brain-command` 六组没回写进去。`run.sh audit` 守的是「目录里的 ID ↔ 可运行 `tc_`」双向一致,
+> 抬头那个总数不在它的断言里 —— **这正是本章 §3 那条"人手抄第二遍必漂"的一个现役样本**。
 
 **全景层补的是前两层之间的缝**:功能断言层走真线但没有浏览器,旅程层有真 actor 但也没有浏览器,
 而前端那套浏览器验证对的是 fixture 与 mock brain —— 于是「人在座舱点一下、手在另一台机器上干活」

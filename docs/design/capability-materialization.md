@@ -4,8 +4,10 @@ title: "能力 kind 与物化 — 三类资源 · 手特化 kind(cc-plugin) · (
 status: current
 canon_ref: team-abstraction
 adrs: ["0024", "0036", "0038", "0039", "0045", "0046"]
-last_reconciled: "2026-07-04"
+last_reconciled: "2026-08-08"
 ---
+
+> 📌 **命名换算(ADR 0099,2026-08-08)**:本章旧称的统一资源注册表 `resources.yaml` 已从 team 搬出、升级为**全局能力目录** `team/core/catalog.yaml`(122 条);schema 同步为 `team/core/catalog.schema.json`。语义一字未改 —— Team 从此只留 role/profile/binding。
 
 # 能力 kind 与物化(三类资源 + (kind×hand) 物化器)
 
@@ -15,7 +17,7 @@ last_reconciled: "2026-07-04"
 
 ## 1. 立意:enable 一个资源,有三种本质不同的结局
 
-OC 把"能力"统一塞进 `resources.yaml` 的 `kind:`,`/team enable` 统一往项目 `squad.yaml` 写一条。
+OC 把"能力"统一塞进 `team/core/catalog.yaml` 的 `kind:`,`/team enable` 统一往项目 `squad.yaml` 写一条。
 **但"物化"(把启用集真正落到手上)对不同 kind 是本质不同的过程**,不能用一套硬套:
 
 | 类别 | 例子 | enable 干什么 | 物化器 |

@@ -8,6 +8,12 @@ truth:
   paths:
     - context/domain.yaml
     - context/core/*.schema.json
+    # ★ 正文的落盘处 —— 自 memory/domain.yaml 迁入(ADR 0101)。
+    #   ② 上下文面拥有「工作过程中产生的东西」,中心 Memory 空间就是它的落盘处;
+    #   字节住哪归 ⑤ 存储面,谁负责它归这里。运行期实现在 brain-mcp/domains/memory/。
+    - $OC_MEMORY_ROOT
+    - $HERMES_HOME/memories/MEMORY.md
+    - $HERMES_HOME/memories/USER.md
   public_read_boundary: context/api.py
 refs:
   schemes: [repo, work, memory, runlog, artifact, context]
@@ -71,19 +77,88 @@ resources:
       status: implemented
 harvest_specials:
   - token: todo
-    note: docs/TODO.md 的一行。活的待办台账,不是一种上下文,所以没有 tier。
+    note: "docs/TODO.md 的一行。活的待办台账,不是一种上下文,所以没有 tier。"
   - token: none
-    note: 明确不留(须附一句理由)。它是“没有去向”的名字,不是一个去向。
-mutations: []
+    note: "明确不留(须附一句理由)。它是“没有去向”的名字,不是一个去向。"
+mutations:
+  # ── 以下 5 条自 memory/domain.yaml 迁入(ADR 0101)────────────────────────────
+  #    它们写的是**上下文正文**(中心 Memory 空间),故归 ② 上下文面。
+  #    运行期实现仍在 brain-mcp/domains/memory/ —— 那是 ③ 控制面,两者不是一回事。
+  - name: memory_unit_open
+    kind: create-unit
+    writes:
+      - $OC_MEMORY_ROOT
+    approval: writer-has-workitem-scope
+    tool: memory_unit_open
+    api_binding: brain-mcp/domains/memory/memory_api.py
+    implemented_by: brain-mcp/domains/memory/memory_api.py
+    command_exposure: l3
+    validate_after:
+      - PYTHONPATH=brain-mcp python3 brain-mcp/tests/selftest_memory_center.py
+    status: implemented
+  - name: memory_doc_write
+    kind: upsert-document
+    writes:
+      - $OC_MEMORY_ROOT
+    approval: writer-has-workitem-scope
+    tool: memory_doc_write
+    api_binding: brain-mcp/domains/memory/memory_api.py
+    implemented_by: brain-mcp/domains/memory/memory_api.py
+    command_exposure: l3
+    validate_after:
+      - PYTHONPATH=brain-mcp python3 brain-mcp/tests/selftest_memory_center.py
+    status: implemented
+  - name: learn_deposit
+    kind: append-note
+    writes:
+      - $OC_MEMORY_ROOT
+    approval: writer-has-workitem-scope
+    tool: learn_deposit
+    api_binding: brain-mcp/app/learn_api.py
+    implemented_by: brain-mcp/app/learn_api.py
+    command_exposure: l3
+    validate_after:
+      - PYTHONPATH=brain-mcp python3 brain-mcp/tests/selftest_reflux.py
+      - PYTHONPATH=brain-mcp python3 brain-mcp/tests/selftest_memory.py
+    status: implemented
+  - name: memory_write
+    kind: append-note
+    writes:
+      - $OC_MEMORY_ROOT
+    approval: explicit-human-confirmation
+    tool: memory_write
+    api_binding: brain-mcp/app/cockpit_api.py
+    implemented_by: brain-mcp/app/cockpit_api.py
+    command_exposure: l3
+    validate_after:
+      - PYTHONPATH=brain-mcp python3 brain-mcp/tests/selftest_memory.py
+    status: implemented
+    note: "座舱兼容面;项目与 global-notes 均已写入中心 Memory 根,不再写旧 projects/<slug>/memory.md。"
+  - name: memory_ingest_adr
+    kind: append-index
+    writes:
+      - $OC_MEMORY_ROOT
+    approval: explicit-human-confirmation
+    tool: memory_ingest_adr
+    api_binding: brain-mcp/app/cockpit_api.py
+    implemented_by: brain-mcp/app/cockpit_api.py
+    command_exposure: l3
+    validate_after:
+      - PYTHONPATH=brain-mcp python3 brain-mcp/tests/selftest_memory.py
+    status: implemented
 ops:
   validate:
-    - python3 context/context-ops/validate_registry.py
-    - python3 context/context-ops/validate_registry.py --tier-parity --carriers --registry-parity --scheme-registration
-    - python3 context/context-ops/validate-adr.py
+    - python3 context/ops/validate_carriers.py
+    - python3 context/ops/validate_carriers.py --carriers --scheme-registration
+    - python3 context/documents/ops/validate-adr.py
     - python3 context/materialize/compile/carriers.py --check
+    # ← 3 条自 memory/domain.yaml 迁入(ADR 0101):正文写口的验收
+    - PYTHONPATH=brain-mcp python3 brain-mcp/tests/selftest_memory.py
+    - PYTHONPATH=brain-mcp python3 brain-mcp/tests/selftest_memory_center.py
+    - PYTHONPATH=brain-mcp python3 brain-mcp/tests/selftest_reflux.py
   materialize:
-    - python3 context/context-ops/gen-design-index.py docs/design
-    - python3 context/context-ops/gen-adr-index.py docs/adr
+    - python3 context/documents/ops/gen-design-index.py docs/design
+    - python3 context/documents/ops/gen-adr-index.py docs/adr
     - python3 context/materialize/compile/carriers.py
 manager:
   status: implemented
@@ -91,7 +166,7 @@ manager:
   hand: hermes
   skills: [context-governance]
   tasks: [review, propose, validate, materialize]
-  note: Context 管 ref/registry/lifecycle,不拥有 repo/work/memory/artifact 正文本身。
+  note: "Context 管 ref/registry/lifecycle,不拥有 repo/work/memory/artifact 正文本身。"
 commands: []
 disclosure:
   l0:
@@ -105,7 +180,13 @@ disclosure:
       - memory://project/{project}
       - artifact://{workitem}/{artifact}
   l3:
-    tools: []
+    # ← 5 条自 memory/domain.yaml 迁入(ADR 0101):写上下文正文的口
+    tools:
+      - learn_deposit
+      - memory_doc_write
+      - memory_ingest_adr
+      - memory_unit_open
+      - memory_write
 
 # ══ carriers[] —— C2 的索引树(ADR 0100 ④ · context-layers.md §3 §6)═══════════
 # 文种**规则**归 canon `doc-standard`(idp-standards-layer.md);这里只登记 carrier 声明。
@@ -113,190 +194,244 @@ disclosure:
 # (§5.2 裁决)。CLAUDE.md 四个常驻段刚搬进 oc-* skills、只留四行指针,那次瘦身正是它是根的证据。
 carriers:
   - id: claude-md
+    component: resident
+    exposure: injected
     subject: project
+    medium: git-repo
+    status: implemented
     role: truth
     truth_owner: context
-    root: true
-    medium: git-repo
-    writer: [human]
-    accrual: upsert
-    compact: in-place
-    trigger: manual
+    reads_via: [project-document]
     evict: retire
     audience: [assistant]
-    reads_via: [project-document]
-    status: implemented
 
   - id: oc-skills
+    component: resident
+    exposure: injected
     subject: project
+    medium: git-repo
+    status: implemented
     role: truth
     truth_owner: context
-    root_ref: claude-md
-    medium: git-repo
-    writer: [human]
-    accrual: upsert
-    compact: in-place
-    trigger: manual
+    reads_via: [project-document]
     evict: retire
     audience: [assistant]
-    reads_via: [project-document]
-    status: implemented
-
-  - id: design-index
-    subject: project
-    role: truth
-    truth_owner: context
-    root_ref: claude-md
-    medium: git-repo
-    writer: [agent, human]
-    accrual: upsert
-    compact: in-place
-    trigger: manual
-    evict: retire
-    audience: [user, assistant]
-    reads_via: [project-document]
-    status: implemented
-
-  - id: adr-index
-    subject: project
-    # ★ role: projection —— 它是 gen-adr-index.py 的编译产物,人往里改会被下次生成覆盖。
-    #   §5 的闸「projection 必带 generated_from」今天**执行不了**:那个字段不在 §5 的
-    #   字段闭集里(见本轮报告的遗留项)。登记成 projection 至少让「它不是 truth」可读。
-    role: projection
-    truth_owner: context
-    root_ref: claude-md
-    medium: git-repo
-    writer: [machine]
-    accrual: upsert
-    trigger: manual
-    evict: retire
-    audience: [user, assistant]
-    reads_via: [project-document]
-    status: implemented
 
   - id: design
+    component: documents
+    exposure: documented
     subject: project
+    medium: git-repo
+    status: implemented
     role: truth
     truth_owner: context
-    root_ref: design-index
-    medium: git-repo
-    writer: [agent, human]
-    accrual: upsert
-    compact: in-place        # upsert + in-place ≡ curated(§4.3)
-    promote_to: [principal]
-    trigger: manual
-    evict: retire
-    audience: [user, assistant]
     reads_via: [project-document]
     schema: design-doc.schema.json
-    dir: ["docs/design"]
+    dir: [docs/design]
     template: templates/durable/design-chapter.md
     harvest: design
-    note: 现状 integral,当前状态唯一真相源;每域恰好一篇 canon 持有者。
-    status: implemented
+    promote_to: [principal]
+    evict: retire
+    audience: [user, assistant]
+    note: "现状 integral,当前状态唯一真相源;每域恰好一篇 canon 持有者。"
 
   - id: adr
+    component: documents
+    exposure: documented
     subject: project
+    medium: git-repo
+    status: implemented
     role: truth
     truth_owner: context
-    root_ref: adr-index
-    medium: git-repo
-    writer: [agent, human]
-    accrual: append          # append + never ≡ archive;决策 diff 永不删
-    compact: never
-    evict: archive
-    audience: [user, assistant]
     reads_via: [project-document]
     schema: adr.schema.json
-    dir: ["docs/adr"]
+    dir: [docs/adr]
     template: templates/durable/adr-template.md
     harvest: adr
-    note: 决策 diff,append-only,永不删;被取代就新写一份回链(supersedes/superseded_by)。
-    status: implemented
-
-  - id: research
-    subject: project
-    role: truth
-    truth_owner: context
-    root_ref: design-index
-    medium: git-repo
-    writer: [agent, human]
-    accrual: append
-    compact: never
     evict: archive
     audience: [user, assistant]
+    note: "决策 diff,append-only,永不删;被取代就新写一份回链(supersedes/superseded_by)。"
+
+  - id: research
+    component: documents
+    exposure: documented
+    subject: project
+    medium: git-repo
+    status: implemented
+    role: truth
+    truth_owner: context
     reads_via: [project-document]
     schema: research-doc.schema.json
-    dir: ["docs/research"]
+    dir: [docs/research]
     template: templates/durable/research-doc.md
     harvest: research
-    note: 去锚定归档,无权威;正文首行必带 banner(历史调研档 / 设计深挖)。
-    status: implemented
+    evict: archive
+    audience: [user, assistant]
+    note: "去锚定归档,无权威;正文首行必带 banner(历史调研档 / 设计深挖)。"
 
   - id: product
+    component: documents
+    exposure: documented
     subject: project
+    medium: git-repo
+    status: implemented
     role: truth
     truth_owner: context
-    root_ref: design-index
-    medium: git-repo
-    writer: [human]
-    accrual: upsert
-    compact: in-place
-    trigger: manual
-    evict: retire
-    audience: [user, assistant]
     reads_via: [project-document]
     schema: product-doc.schema.json
-    dir: ["docs/product"]
+    dir: [docs/product]
     template: templates/durable/product-doc.md
-    note: 产品真相的根。刻意不设 harvest —— 扩闭集是行为改变,须单独裁决(ADR 0086 明确不做)。
-    status: implemented
-
-  - id: runbook
-    subject: project
-    role: truth
-    truth_owner: context
-    root_ref: claude-md      # 顶层运维面,不在 design/ 索引下
-    medium: git-repo
-    writer: [human]
-    accrual: upsert
-    compact: in-place
-    trigger: manual
     evict: retire
     audience: [user, assistant]
+    note: "产品真相的根。刻意不设 harvest —— 扩闭集是行为改变,须单独裁决(ADR 0086 明确不做)。"
+
+  # 顶层运维面,不在 design/ 索引下 —— CLAUDE.md 直接指它。
+  - id: runbook
+    component: documents
+    exposure: documented
+    subject: project
+    medium: git-repo
+    status: implemented
+    role: truth
+    truth_owner: context
     reads_via: [project-document]
     schema: ops-doc.schema.json
-    dir: ["docs"]
-    note: 顶层运维面:会再执行的操作程序。一次性记录/调查/评估归 research/。暂无模板(0057 P3 补齐 frontmatter 即可)。
-    status: implemented
+    dir: [docs]
+    evict: retire
+    audience: [user, assistant]
+    note: "顶层运维面:会再执行的操作程序。一次性记录/调查/评估归 research/。暂无模板(0057 P3 补齐 frontmatter 即可)。"
 
   - id: reference
+    component: documents
+    exposure: documented
     subject: project
+    medium: git-repo
+    status: implemented
     role: truth
     truth_owner: context
-    root_ref: claude-md
-    medium: git-repo
-    writer: [human]
-    accrual: upsert
-    compact: in-place
-    trigger: manual
-    evict: retire
-    audience: [user, assistant]
     reads_via: [project-document]
     schema: ops-doc.schema.json
-    dir: ["docs"]
-    note: 顶层活参考。与 runbook 共用 ops schema。
-    status: implemented
+    dir: [docs]
+    evict: retire
+    audience: [user, assistant]
+    note: "顶层活参考。与 runbook 共用 ops schema。"
 
-  - id: semantic
-    subject: project
-    # 构造式投影,内容寻址、有 lock 与 hash 漂移门。**不入索引树**:人往里「留」不了东西,
-    # 要影响它得改 cards/,那是写卡不是收割(注册表原注:harvest: null 是结构性的)。
-    role: projection
-    truth_owner: context
-    medium: git-repo
-    writer: [machine]
-    accrual: upsert
-    reads_via: []            # 经 Panel 编译期注入,不走运行时读门 —— 实情不是遗漏
-    note: 语义卡 Catalog(ADR 0078/0079),内容寻址、有 lock 与 hash 漂移门。刻意无 harvest —— 编译产物,人往里留不了东西。
+  # ── 以下 7 条自 memory/ 与 execution/ 两个目录迁入(ADR 0101,2026-08-08)──────────
+  # 那两个顶层目录各只有一份 domain.yaml、没有 core/ 也没有 *-ops/,是 M2 为了给 carrier
+  # 一个落点才建的(commit 22e20e2a 原话:「不建这两份……一写就红」)。它们的 truth 全在
+  # 别处(中心 Memory 文件树 / Hermes kanban),不满足「一级公民 = 有 as-code 声明源」。
+  # 载体本身归 ② 上下文面,故声明收进这里;truth_owner 如实记谁拥有那些字节。
+
+  - id: global-memory
+    component: memory
+    exposure: injected
+    subject: principal
+    medium: memory-center
     status: implemented
+    role: truth
+    truth_owner: federated
+    reads_via: [global-memory]
+    harvest: learn           # ★ token 是动作(经 /learn 上浮)不是落点 —— 故不能直接复用 id
+    evict: retire
+    audience: [assistant]
+    note: "C3 的 curated 挡(有界精选,promote-gate,每轮注入系统提示)。大脑记忆是索引不是仓库。"
+
+  - id: user-profile
+    component: memory
+    exposure: injected
+    subject: principal
+    medium: federated
+    status: federated        # OC 登记但管不着
+    role: truth
+    truth_owner: federated   # ADR 0021 红线:谁都不碰
+    reads_via: [global-memory]
+    evict: retire
+    audience: [assistant]
+
+  - id: global-notes
+    component: memory
+    exposure: flowed
+    subject: principal
+    medium: memory-center
+    status: implemented
+    role: truth
+    truth_owner: context
+    reads_via: [global-memory]
+    evict: archive
+    audience: [assistant]
+
+  - id: runlog
+    component: memory
+    exposure: flowed
+    subject: principal
+    medium: memory-center
+    status: planned
+    role: truth
+    truth_owner: context
+    reads_via: [runlog-entry]
+    evict: archive
+    audience: [assistant]
+    # ★ 写侧从未建(runlog-export 尚未实现)。归因:C3 的 append 枝**没有落点**。
+    note: "机制待建:runlog-export 尚未实现,当前这一挡没有落点,别按「已经在自动归档」推理。读侧 scheme 已可用,缺的是写侧导出与自动 git 备份。"
+
+  - id: project-memory
+    component: memory
+    exposure: flowed
+    subject: project         # ★ 与 global-memory 不同主体 —— 这正是拆条目的理由
+    medium: memory-center
+    status: implemented
+    role: truth
+    truth_owner: context
+    reads_via: [project-memory]
+    evict: archive
+    audience: [assistant]
+
+
+  - id: hand-session-transcript
+    component: session
+    exposure: none
+    subject: hand-session
+    medium: federated
+    status: federated
+    role: truth
+    truth_owner: federated
+    reads_via: []
+    promote_to: [workitem, principal]
+
+  # C0 三条 exposure 全是 none —— 它们**是**窗口本身,不是进窗口的东西。
+  # 两条 transcript 的价值在 promote_to:不入表 ⟹ 那条上浮边不存在 ⟹ 会话结论永远上不来。
+  - id: hermes-card-context
+    component: session
+    exposure: none
+    subject: hand-session
+    medium: federated
+    status: federated
+    role: truth
+    truth_owner: federated
+    reads_via: []
+    promote_to: [workitem]   # 溢出 ≡ C0 撞窗口上限时向 C1 的 promote
+
+context_slots:
+  - id: slot.catalog
+    fills_from: [project, principal]
+    filled_by: disclosure-compiler
+    measure:
+      - .claude/skills/*/SKILL.md          # 只算 name + description,正文不加载
+      - brain-mcp/app/*_api.py             # MCP 工具名录
+    note: "Skill 名录只进名字与 description —— harness 对 Skill 本来就是这么做的,那正是根/枝的第一处独立出现。"
+
+  - id: slot.resident
+    fills_from: [project, principal]       # CLAUDE.md 根(C2)+ MEMORY.md 根(C3)
+    filled_by: hand-materialization
+    measure:
+      - CLAUDE.md
+      - ~/.claude/CLAUDE.md
+      - $HERMES_HOME/memories/MEMORY.md
+    note: ">- ★ 一条纪律(brief §5.3):本槽内容**不得包含 repo 状态**(分支 / git status / 最近 commit)—— harness 已经在 System Prompt 里投 gitStatus,重复投 = 白烧常驻预算。报 warning,不阻塞。"
+
+  - id: slot.recall
+    fills_from: [principal]                # C3 的枝
+    filled_by: context_read
+    note: "检索命中的 memory 正文。是**每轮追加**的,故成本取近 N 次 recall 的中位数,不是定值。"
+
+

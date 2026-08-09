@@ -1,10 +1,10 @@
 ---
 doc: design
 title: "Domain Resource Protocol — 一级资源管理协议"
-status: draft
-summary: "把一级资源统一成 Domain Manifest 驱动的 truth / ops / facade / manager / disclosure 协议；Team 只管理角色和能力，不再充当所有资源的母域；Progressive Disclosure 消费 manifest 派生的目录，而不是手写第二套暴露清单。"
+status: current
+summary: "把一级资源统一成 Domain Manifest 驱动的 truth / ops / facade / manager / disclosure 协议；Team 只管理角色和能力，不再充当所有资源的母域；Progressive Disclosure 消费 manifest 派生的目录，而不是手写第二套暴露清单。已落地:8 份 domain.yaml + 122 条能力目录 → 两级 .gen 派生物(带 sha256 与 5 张索引);6 个 manager 已补齐,余 memory/execution 两格。"
 canon: domain-resource-protocol
-adrs: ["0034", "0036", "0055", "0069", "0076", "0080", "0081", "0091", "0095", "0097", "0099"]
+adrs: ["0101", "0034", "0036", "0055", "0069", "0076", "0080", "0081", "0091", "0095", "0097", "0099"]
 last_reconciled: "2026-08-08"
 ---
 
@@ -24,6 +24,43 @@ manager / command”的事实；这些必须从 Domain Manifest 生成或校验�
 
 ---
 
+## 0.5 落地实况(2026-08-08)
+
+协议已从设计变成入库的编译链,**8 份 manifest 全部存在**:
+
+```
+<domain>/domain.yaml  ×8         声明源(schema: domain/core/domain-manifest.schema.json)
+        + team/core/catalog.yaml (122 条能力)
+        + team/core/commands/*.md      (4 份 command 文档)
+   │ domain/ops/gen-domain-capabilities.py
+   ▼
+.gen/domain-capabilities.v1.json       能力名录 · 带 source_sha256 · 5 张索引
+   ▼
+kernel/disclosure_catalog.py           运行期读法:domain_summaries(L0) · command_bundle(L1)
+```
+
+| domain | manager | 状态 | resources | mutations | ops | commands |
+|---|---|---|---|---|---|---|
+| `context` | `context-manager` | implemented | 3 | 0 | 2 | 0 |
+| `execution` | — | **none** | 3 | 0 | 1 | 0 |
+| `goal` | `goal-manager` | implemented | 3 | 2 | 2 | 1 |
+| `infra` | `infra-manager` | implemented | 3 | 0 | 4 | 0 |
+| `memory` | — | **planned** | 3 | 5 | 1 | 0 |
+| `project` | `project-manager` | implemented | 3 | 1 | 3 | 1 |
+| `team` | `team-builder` | implemented | 3 | 1 | 3 | 1 |
+| `workitem` | `workitem-manager` | implemented | 3 | 6 | 1 | 1 |
+
+**15 个 mutation · 4 个 command · 6 个 manager profile · 17 个 ref scheme**
+(`agent` `area` `artifact` `board` `component` `context` `goal` `hand` `kanban` `machine`
+`memory` `project` `repo` `runlog` `team` `work` `workitem`),全部由索引派生、不手写第二份。
+
+manifest 必填 12 项:`schema_version` `domain` `title` `summary` `truth` `refs` `resources`
+`mutations` `ops` `manager` `commands` `disclosure`;选填 3 项:`harvest_specials`
+`carriers`(ADR 0100 加的)`context_slots`。**必填即使为空也要显式写**——
+`execution` 的 `manager: none` 与"忘了写"必须能区分开,这正是缺口可被 doctor 看见的前提。
+
+---
+
 ## 1. 当前摸排
 
 ### 1.1 已经同构的声明型一级资源
@@ -32,10 +69,10 @@ manager / command”的事实；这些必须从 Domain Manifest 生成或校验�
 |---|---|---|---|---|---|
 | `team` | `team/core/{roster,resources,hands,commands,roles,skills}` | `team/team-ops/` + `team/materialize/` | `team/materialize/api.py` | `team://*` + `team_*` + `team_upsert` | `team-builder` 已有，复杂治理；`team-consult`/`team-discuss` 为只读咨询/议事 |
 | `project` | `project/core/*.yaml` | `project/project-ops/` + `project/materialize/` | `project/materialize/api.py` | `project://*` + `project_upsert` | `project-learner` 已有但只产组合建议，不是 project declaration manager |
-| `goal` | `goal/core/{areas,goals,focus}.yaml` | `goal/goal-ops/` | `goal/api.py` | `area://*` + `goal://*` + `area_upsert` + `goal_upsert` | 缺真正 `goal-manager` |
+| `goal` | `goal/core/{areas,goals,focus}.yaml` | `goal/goal-ops/` | `goal/api.py` | `area://*` + `goal://*` + `area_upsert` + `goal_upsert` | ✅ `goal-manager` 已补齐(`implemented`) |
 | `infra` | `infra/core/{machines,hands,components}.yaml` | `infra/infra-ops/` | `infra/api.py` | snapshot/adapters 已读；写主要经管理 profile | `infra-manager` 已有，显式 manage 允许改 as-code |
-| `context` | `context/core/context-registry.yaml` | `context/context-ops/` | `context/api.py` | `context://index` + `repo://`/`work://`/`memory://`/`artifact://` templates | 缺 `context-manager`；但 Context 是横切协议，不是普通业务 domain |
-| `workitem` | `$HERMES_HOME/oc.db` + `workitem/core/*.schema.json` | `workitem/workitem-ops/` | `workitem/api.py` | `workitem_*` tools；尚未有 `workitem://` resources | 无独立 manager；由 `/do`、`/next`、`oc-cockpit` 和执行流程管理 |
+| `context` | 各域 `domain.yaml` 的 `carriers[]`(旧 `context-registry.yaml` 已随 M6 删除) | `context/ops/` | `context/api.py` | `context://index` + `repo://`/`work://`/`memory://`/`artifact://` templates | ✅ `context-manager` 已补齐(`implemented`);但 Context 仍是横切协议,不是普通业务 domain |
+| `workitem` | `$HERMES_HOME/oc.db` + `workitem/core/*.schema.json` | `workitem/workitem-ops/` | `workitem/api.py` | `workitem_*` tools + `workitem://` resources | ✅ `workitem-manager` 已补齐(`implemented`),仍与 `/do`、`/next`、`oc-cockpit` 协作;6 个 mutation 是全域最多 |
 
 ### 1.2 仍主要住在 Brain MCP domain 内的资源
 
@@ -52,8 +89,9 @@ manager / command”的事实；这些必须从 Domain Manifest 生成或校验�
 
 这些刺不应在协议层面被合理化，而应作为迁移目标拔掉：
 
-1. `team/core/resources.yaml` 名义上属于 Team，事实上已登记全系统 `skill/mcp/cc-plugin/command/hook`。
-   终态应升级为全局 Capability Catalog，Team 只保留 role/profile/binding 事实。
+1. ~~名义上属于 Team 的 `resources.yaml`，事实上已登记全系统 `skill/mcp/cc-plugin/command/hook`。~~
+   ✅ **已拔**(commit `ae5d6295`):升级为全局 Capability Catalog `team/core/catalog.yaml`
+   (122 条)，Team 只保留 role/profile/binding 事实。
 2. `team/core/commands/*.md` 与 `commands/README.md` 手写每个 command 需要的 resources/tools。
    终态应由 Domain Manifest 的 `disclosure.phases` 和 `commands` 反向生成或校验。
 3. `brain-mcp/server.py` 手写注册 `context_resources_api` 的 extra modules。
@@ -61,9 +99,12 @@ manager / command”的事实；这些必须从 Domain Manifest 生成或校验�
 4. `profile_ask.py` 用常量白名单区分 consult/management profiles，且 management 只放了
    `infra-manager`。
    终态应由 manifest 的 `manager` + `capabilities` + `approval` 派生 profile/task 白名单。
-5. `project-learner` 是 portfolio diagnostician，不是 Project 声明 manager；`goal` 没有 manager。
-   终态应补齐 `project-manager` / `goal-manager`，`project-learner` 保持只读建议角色。
-6. `context` 容易被误当“第六个管理域”。它实际管理 ref/registry/生命周期协议，不拥有底层正文。
+5. ~~`project-learner` 是 portfolio diagnostician，不是 Project 声明 manager；`goal` 没有 manager。~~
+   ✅ **已拔**:`project-manager` / `goal-manager` / `workitem-manager` / `context-manager` 均已补齐
+   (6 个 manager profile 由 `managers_by_profile` 索引派生)，`project-learner` 保持只读建议角色。
+   ⬜ 余 `memory`(`planned`)与 `execution`(`none`)两格未补 —— 这是今天真实的 manager 缺口。
+6. `context` 容易被误当“第六个管理域”。它实际管理 ref/carrier/生命周期协议，不拥有底层正文
+   —— 补上 `context-manager` 之后这条**更要守住**:有 manager 不等于它拥有正文。
 
 ---
 
@@ -353,7 +394,9 @@ truth:
   kind: registry
   owner: context
   paths:
-    - context/core/context-registry.yaml
+    - context/core/carrier.schema.json        # 载体字段闭集(ADR 0100)
+    - domain/core/domain-manifest.schema.json  # 本协议自身的 schema
+    # ⚠️ 旧的 context-registry.yaml 已随 M6 删除;carriers[] 现在分散声明在各域 domain.yaml
   owns: [ref-syntax, carrier-lifecycle, harvest-destinations]
   does_not_own:
     - repo document bodies
@@ -453,7 +496,7 @@ L3 tool schema / CLI help / profile body / skill body
 
 ## 6. 全局 Capability Catalog
 
-`team/core/resources.yaml` 的真实角色已超出 Team。终态要把它拆成两层：
+`team/core/catalog.yaml` 的真实角色已超出 Team。终态要把它拆成两层：
 
 ```text
 domain manifests         各 domain 声明自己的 resources/mutations/commands/manager
@@ -515,7 +558,7 @@ principal + role + domain capability + approval policy
 
 ### P2: 反向校验现有手写清单
 
-- `team/core/resources.yaml` 中的 command/hook/mcp/skill 必须能追溯到某个 manifest 或明确标
+- `team/core/catalog.yaml` 中的 command/hook/mcp/skill 必须能追溯到某个 manifest 或明确标
   `platform/global`。
 - `/team` `/work` `/project` `/ocgoal` 的 tool/resource 引用必须能追溯到 manifest。
 - `server.py` 注册的 resource API 必须能追溯到 manifest。
@@ -532,7 +575,7 @@ principal + role + domain capability + approval policy
 
 ### P4: 拔掉 Team 母域错觉
 
-- 将全局能力登记从 `team/core/resources.yaml` 迁到 `capability/core/catalog.yaml`
+- 将全局能力登记从 `team/core/catalog.yaml` 迁到 `team/core/catalog.yaml`
   或改名为 `oc/core/capabilities.yaml`。
 - Team 只保留 roster/profile/binding，消费 catalog。
 - `team-builder` 继续管理 Team domain；不再拥有其他 domain 的资源定义。

@@ -4,7 +4,7 @@ title: "project 治理闭环 — project-learner · 四层传感器 · 三层失
 status: draft
 summary: "project 的定期+按需治理:S1-S4 零 LLM 传感器(纯派生器,不新建采集)· D1-D3 诊断维度 · 只产建议是能力闸 · cron 静默为默认 · 输出三层分辨率与上浮规则"
 adrs: ["0074", "0073", "0075", "0069", "0065"]
-last_reconciled: "2026-07-26"
+last_reconciled: "2026-08-08"
 ---
 
 # project 治理闭环(project-governance-loop)
@@ -62,7 +62,7 @@ ADR-0065 裁决 A:**实例归项目**。cron / 手 / token 消耗全落在项目
 
 ### 3.2 `hand: hermes` 的硬含义
 
-按 [`dispatch.py`](../../brain-mcp/intent/control/dispatch.py) 的路由,`hand != none` 的卡
+按 [`dispatch.py`](../../brain-mcp/app/dispatch.py) 的路由,`hand != none` 的卡
 会路由到人驱动 bridge(执行时人在 CC);`hand: hermes` 则**大脑自己跑**,无人值守。
 
 这是 cron 哨兵(§6)与 ADR-0075 同步调用(§8)**都能成立的前提**。

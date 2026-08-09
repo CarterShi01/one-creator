@@ -3,7 +3,7 @@ doc: design
 title: "执行模型 — Hermes Kanban 单内核 · profile worker · bridge worker"
 status: current
 adrs: ["0009", "0010", "0081", "0089", "0094"]
-last_reconciled: "2026-08-06"
+last_reconciled: "2026-08-08"
 ---
 
 # 执行模型
@@ -48,7 +48,7 @@ decompose_task()                    ← LLM 调用(aux 模型 auxiliary.kanban_d
 
 → **任何能产出 children 列表的规划者都走同一条写图路径,Hermes 侧零改动。**
 
-brain-mcp 侧把这个可替换性做成了注入参数 —— `brain-mcp/native/kanban/plan_tools.py:76`:
+brain-mcp 侧把这个可替换性做成了注入参数 —— `brain-mcp/domains/execution/plan_tools.py`:
 
 ```python
 def prepare_goal(goal, *, board=None, ..., decompose_fn=None, ...):
@@ -69,7 +69,7 @@ def prepare_goal(goal, *, board=None, ..., decompose_fn=None, ...):
 **面边界(ADR 0089):** `team_commit` 已进手面(`HAND_SURFACE` 15 → 16;此后再开到 **20**,见 `command-surface.md` §3.5 的补注),
 任意手都能发起规划;`team_discuss`(议事)仍座舱专属 —— **议事与规划不是一回事**。
 整板失明(ADR 0011 第一半)不受影响:`recall_board` 的整板拦截由
-`brain-mcp/intent/serve/recall_api.py:103` 的 `PERSONA.is_orchestrator()` **独立运行时判定**,
+`brain-mcp/app/recall_api.py:103` 的 `PERSONA.is_orchestrator()` **独立运行时判定**,
 不依赖面成员关系。
 
 **溯源:** WorkItem manifest 带 `planner_ref`,区分是哪个规划器拆的;
@@ -141,9 +141,9 @@ workflow-builder · infra-manager · project-learner · notebook-gardener · not
 **在它落地之前,本节只是一个指针,别按"已经在跑"来推理**;今天的真实路径仍是下面的 2.b。
 
 ### 2.b — 外部手 profile 消费(执行体 = 人驱动的 CC)= OC 自加
-`hand ≠ none` 的卡 → dispatcher 起 **`brain-mcp/bridge/dispatch/bridge.py`**(非 LLM 占位进程):
+`hand ≠ none` 的卡 → dispatcher 起 **`brain-mcp/offline/dispatch/bridge.py`**(非 LLM 占位进程):
 - **CLAIM** 卡、持住 `run_id`;每 120s 心跳撑开 run(`bridge.py:105`);7 天沉默兜底 auto-block 交回 review(`bridge.py:47-51`)。
-- spawn 时发**零 token 飞书**:"🔔 有卡,去 CC @\<role\> 处理"(`bridge.py:215-221` → `brain-mcp/bridge/housekeeping/lark_notify.py:96` `notify_card`)。
+- spawn 时发**零 token 飞书**:"🔔 有卡,去 CC @\<role\> 处理"(`bridge.py:215-221` → `brain-mcp/offline/housekeeping/lark_notify.py:96` `notify_card`)。
 - 人在 CC 里 `/work` 拉卡 → 起收窄 subagent 干 → 经 MCP `signal(done/blocked/failed)` 写 `task_events`(OUTBOX,ADR 0008)→ bridge 读到后**由 bridge 原生 complete/block**(run-id 守卫)。**手不直接改卡。**
 - bridge 选型深挖(为什么占位而非自拉):机制选型史见 git/ADR。
 

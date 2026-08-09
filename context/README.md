@@ -1,65 +1,93 @@
-# `context/` —— 上下文的声明层
+# `context/` — 工作过程中产生的上下文
 
-<!-- design-ref: context-plane -->
+<!-- design-ref: context-layers -->
+> 🧭 架构/现状见 [`docs/design/context-layers.md`](../docs/design/context-layers.md)。
+> 本文只答"这个目录里有什么、怎么跑"。
 
-> 🧭 **架构/现状见 [`docs/design/context-plane.md`](../docs/design/context-plane.md)**(`canon: context`)。
-> 本文只讲「目录里有啥、怎么跑」,**不复述架构真相**(ADR 0030)。
-> 决策增量:[ADR 0100](../docs/adr/0100-context-layers-subject-axis-root-branch-compact-promote.md)(主体轴 · carrier 派生视图)·
-> [ADR 0086](../docs/adr/0086-context-registry-merge-persistence-tiers.md)(注册表合一 · 持久度三档)·
-> [ADR 0085](../docs/adr/0085-context-three-layer-attribution-a2a-mcp-lifecycle.md)(三层归位)·
-> [ADR 0080](../docs/adr/0080-context-plane-first-class-carriers-registry.md)(立为一级模块)。
+## 它管什么
 
-## 先记住三句
+**工作过程中产生的、无界积累、可定期精简的东西。** 一句定义推出全部字段:
 
-1. **Context 的本体是「喂给某个用户逻辑计算主体的输入」:无界增长、不断积累、可定期清理或精简。**
-   主体是 `hand-session` / `workitem` / `project` / `principal`;`tier` 从 `(subject, medium)` 派生。
-2. **声明住各 domain 的 `domain.yaml`。** `context/` 只保留 schema、ref 语法、读模板、
-   生命周期规则与派生校验;旧 registry 文件已退役。
-3. **本目录一份实例文档都不装。** 只装声明(该长什么样)。实例住各项目 `docs/**` 与
-   `hermes-home/memories/`;运行态住 `brain-mcp/`。三层分离见 ADR 0069。
+> context = 喂给某个主体的输入,它**无界增长、不断积累、可定期清理或精简**。
 
-## 目录
+它自己也是一个**一级公民**(有 `domain.yaml`),与 `team`/`project`/`goal`/`infra` 平级。
 
-| 路径 | 干什么 |
-|---|---|
-| `domain.yaml` | Context 自己拥有的读模板(`resources.read`)与 `harvest_specials`;条目兼容视图由各域 `carriers[]` 派生 |
-| `core/domain-manifest.schema.json` | 各 domain manifest 的 schema,含 `carriers[]` 与 Context 读模板扩展字段 |
-| `core/*.schema.json` | 各文种 frontmatter schema;单期档以 `workitem_ref` 为键 |
-| `materialize/` | 分发与生成:`templates/{durable,single}/` · `install/install-context.sh` · `ci/adr-validate.yml` |
-| `context-ops/` | 验收/物化:`validate_registry.py` · `validate-adr.py` · `gen-{adr,design,work}-index.py` · `create-workitem-context.py` · selftests |
-| `reference/` | 上游 miner(spec-kit / bmad 镜像 + `sources.yaml`);`skills/` 是**冻结快照** |
-| `api.py` | 声明侧读门:`entries()` · `templates()` · `read_schemes()` · `resource_templates()` · `doc_ids(tier=)` · `harvest_destinations()` · `parse_ref`/`build_ref` · `validation_errors()` |
+**它不管什么**(两条边界,2026-08-08 划清):
 
-> **模板目录名对齐 tier**:`templates/durable/` = tier 2 长期档,`templates/single/` = tier 1 单期档。
-> validator 钉住这条(`tier==1 ⇒ templates/single/`),目录结构无法与模型漂移。
-> ⚠️ 但 **install 落到项目侧仍叫 `<ADR>/templates/work/`** —— 项目侧 runtime 不改名(ADR 0049 D1)。
+| 不归它 | 归谁 | 为什么 |
+|---|---|---|
+| 「这东西怎么到 LLM 手里」 | [`disclosure/`](../disclosure/) | 那是**默认视野**,与"怎么积累"正交 |
+| 「一级资源的真相在哪、能怎么改、谁管」 | [`domain/`](../domain/) | Domain Manifest 是资源管理协议;8 个 domain 里只有 4 个有 `carriers[]` |
 
-## 自检
+## 总-分-分
 
-```bash
-export PYTHONUTF8=1 PYTHONIOENCODING=utf-8      # Windows 开发机:脚本假定 UTF-8
+**总**持协议与读门,**分**是 component —— 一个 component = 一类上下文的**协议与工具**。
 
-python3 context/context-ops/validate_registry.py             # 校验 Context derived view
-python3 context/context-ops/validate_registry.py --selftest   # 11 条不变量的红绿例 + 派生断言
-python3 context/context-ops/validate-adr.py docs/adr          # 记录类 frontmatter + 生命周期
-python3 context/context-ops/selftest_doc_lifecycle.py
-python3 context/context-ops/selftest_workitem_docs.py
+```
+context/
+├── api.py                       总 · 唯一读门:carriers() / doc_ids() / parse_ref() / orphan_errors()
+├── domain.yaml                  总 · 它自己的 Domain Manifest + 全部 context 域的 carriers[]
+├── core/carrier.schema.json     总 · 一条 source 的字段闭集(additionalProperties: false)
+├── materialize/
+│   ├── compile/carriers.py      总 · 编译 → .gen/carrier-catalog.yaml
+│   ├── install/                 总 · 装机分发(标准件怎么进一个新项目)
+│   └── ci/adr-validate.yml      总 · CI 模板
+├── ops/
+│   ├── derive_tier.py           总 · tier = f(subject, medium) 唯一实现
+│   └── validate_carriers.py     总 · 结构闸 + ref scheme 登记闸 + 红绿例
+│
+├── documents/                   分 · 六文种(标准的上下文工程)
+│   ├── core/*.schema.json           adr · design-doc · research-doc · product-doc · ops-doc
+│   ├── materialize/templates/durable/
+│   └── ops/                         validate-adr · gen-{adr,design}-index · selftest_doc_lifecycle
+├── workitem/                    分 · 一件活的单期上下文
+│   ├── core/work-doc.schema.json
+│   ├── materialize/create-context.py    物化器(跑在手上 —— 大脑对 repo 只读)
+│   ├── materialize/templates/single/
+│   └── ops/                             gen-work-index · selftest_workitem_docs
+├── memory/                      分 · 中心化记忆(只有协议;实现在 brain-mcp/domains/memory/)
+└── session/                     分 · 会话(federated,OC 不拥有,只接上浮边)
 ```
 
-⚠️ **改了 `core/` 或 `context-ops/` 必须重跑 install 并提交产物** —— `docs/adr/` 下那套是
-`install-context.sh` 的**输出**(本仓装自己),不是手抄副本。`context-validate.yml` 有漂移门守着:
+**每个分沿用四段骨架 `core/ + materialize/ + ops/`**(同 `team`/`project`/`goal`),
+不发明第七种目录形态 —— 只是把它用在 component 一级。
+
+`memory/` 与 `session/` 今天是空目录:它们的 truth 不归 context(分别是 `memory` 域与 federated),
+context 只出协议。**空目录是诚实的**:它说明这一类 context 存在、且它的工具不在这里。
+
+## 声明源不在这里
+
+`carriers[]` 住**拥有真相的那个 domain**(ADR 0099):
+
+| 声明在 | 条数 | component |
+|---|---|---|
+| `context/domain.yaml` | 8 | resident 2 + documents 6 |
+| `workitem/domain.yaml` | 4 | workitem |
+| `memory/domain.yaml` | 5 | memory |
+| `execution/domain.yaml` | 2 | session |
+
+`api.py` 只是**读门**:把散在各域的 `carriers[]` 汇成一张表。
+`component` 字段说它归哪个分,同时是 `schema`/`template` 的解析基准
+(`context/<component>/core/` 与 `context/<component>/materialize/`)。
+
+## 怎么跑
 
 ```bash
-context/materialize/install/install-context.sh . one-creator docs/adr
-git checkout -- .github/workflows/adr-validate.yml    # 本仓那份是「本仓实例」(STRICT=1),不随模板
+python3 context/ops/validate_carriers.py                       # 声明校验 + 全局表
+python3 context/ops/validate_carriers.py --carriers --scheme-registration
+python3 context/ops/validate_carriers.py --selftest            # 红绿例(没有红例的门是假门)
+python3 context/materialize/compile/carriers.py --check        # 派生物漂移门
+
+python3 context/documents/ops/validate-adr.py                  # 文档标准
+python3 context/documents/ops/selftest_doc_lifecycle.py
+python3 context/workitem/ops/selftest_workitem_docs.py
 ```
 
-## 加一个 carrier / 一条模板
+## 加一条 source 要做什么
 
-1. 在拥有真相的 domain 的 `domain.yaml` 加 `carriers[]` 条目;新字段/新取值先改 `core/domain-manifest.schema.json`。
-2. `reads_via` 指向 `context/domain.yaml` 的 `resources.read[].name`;新 scheme 先加一条 read template。
-3. 若要暴露成旧 entry 兼容视图,同步 `context/context-ops/derive_tier.py` 的 legacy 映射与 `context/api.py` 的派生规则。
-4. 实现读法后再把 carrier `status` 从 `planned` 翻成 `implemented`。
-5. 运行侧从 `api.read_schemes()` 取白名单;ref 解析集中在 `context/api.py`。
-6. 新加的 `schema`/`template` 文件**必须同时进 `install-context.sh` 的 cp 清单**(validator 查这条;
-   教训:0057 曾只加 CI 引用没加 cp,新装项目 CI 必红)。
+1. 在**拥有真相的 domain** 的 `domain.yaml` 加一条 `carriers[]`;
+   新字段/新取值先改 `core/carrier.schema.json`(闭集,`additionalProperties: false`)。
+2. 定 `component` —— 它决定 schema/template 去哪找。
+3. 若 `exposure: documented`,**必须在 `CLAUDE.md` 里真的提到它的 `dir`** —— 闸会红。
+4. 若新增 ref scheme:**五处同时登记**(见 `docs/design/memory-plane.md` §2)。
+5. 重跑编译器并提交 `.gen/carrier-catalog.yaml`。

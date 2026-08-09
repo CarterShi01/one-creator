@@ -33,7 +33,7 @@ OC 的持久文档是共享 Context，不是 Task 运行状态。**WorkItem 是�
 
 - 工作面:`doc/title/status/owner/workitem_ref(+spec: prd_ref;done: harvest)`;旧 `card` 仅一版只读兼容;`status: done`=活完待积分,`integrated`=不该还在 work/ 里;
 - 知识面 design:`status(draft|current)/canon(本域真相源)/canon_ref(附属)/adrs(provenance)/last_reconciled`;
-- 查户口:知识面看 `docs/design/README.md` 生成索引(=canon 注册表);单期档看 `docs/work/README.md`(gen-work-index 生成)+ Context 注册表 context-registry.yaml。
+- 查户口:知识面看 `docs/design/README.md` 生成索引(=canon 注册表);单期档看 `docs/work/README.md`(gen-work-index 生成)+ `context/api.py::doc_ids()`(文种在册与否的唯一判据)。
 
 ## 4. 单写者纪律(硬)
 

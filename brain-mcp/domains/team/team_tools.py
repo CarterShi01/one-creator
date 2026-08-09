@@ -211,7 +211,7 @@ def _load_yaml(name):
 
 def project_resource_candidates(project=None, hand="cc"):
     """本项目可装的资源候选(skill/mcp/plugin,带描述)—— 供 /team 咨询面挑装备,经 brain 返回
-    (任何手都能查,不依赖本地 team/)。候选 = capability/core/catalog.yaml(单一真相源,P4)里
+    (任何手都能查,不依赖本地 team/)。候选 = team/core/catalog.yaml(单一真相源,P4)里
     labels.project ∈ {未声明,'*',project} 且 labels.hand ∈ {未声明,'*',hand} 的资源,按 kind 分组。
     cli/toolset 不是手侧 toggle(ADR 0038),不列。手侧 Opus 据描述挑最小子集(只读,不 enable)。"""
     try:
@@ -222,7 +222,7 @@ def project_resource_candidates(project=None, hand="cc"):
         except Exception:  # noqa: BLE001
             res = []
     if not res:
-        return {"error": "capability catalog 读不到(capability/ 或 team/ 未挂载?设 OC_TEAM_DIR)"}
+        return {"error": "capability catalog 读不到(team/ 未挂载?设 OC_TEAM_DIR)"}
     out = {"skill": [], "mcp": [], "cc-plugin": []}
     for r in res:
         if not isinstance(r, dict):

@@ -65,7 +65,7 @@ DECLARATION_DIRS = {
     "project": "usecases/appliers.py::_apply_project 写 project/core/<slug>.yaml(ADR 0071 声明层)",
     "goal": "usecases/appliers.py 写 goal/core/goals.yaml(ADR 0073 注意力配额真相源)",
     "team": "usecases/appliers.py::_apply_team 写 team/core 声明层",
-    "capability": "usecases/appliers.py::_apply_team(scope=resource) 写 capability/core/catalog.yaml",
+    "capability": "usecases/appliers.py::_apply_team(scope=resource) 写 team/core/catalog.yaml",
     "infra": "infra-manager profile 写 Infra as-code",
 }
 WRITER_SERVICES = ("brain-mcp-orchestrator", "brain-mcp-cockpit-bot")

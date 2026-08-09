@@ -5,7 +5,7 @@ status: current
 summary: "Brain 持有 Bot MCP surface 与核心语义投影，Panel 按 principal/页面/意图编译 Function Manifest 并运行 tool loop，Web 只执行 UI Effect；读写均复用 authority，完成必须有 Observation/Receipt"
 canon: semantic-handbook
 adrs: ["0079", "0072", "0077"]
-last_reconciled: "2026-07-29"
+last_reconciled: "2026-08-08"
 ---
 
 # Cockpit Bot 终态
@@ -30,7 +30,7 @@ Cockpit Bot 是 OC 上下文编译器在人机边界的一次具体实现：给�
 ```text
 one-creator/
   brain-mcp/projection/semantic/{cards,schema,compiler,dist}
-  brain-mcp/native/context/context_reader.py
+  brain-mcp/app/context_reader.py
   docs/handbook/README.md                 纯人读入口
 
 oc-cockpit/
