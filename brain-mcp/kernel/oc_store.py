@@ -154,8 +154,18 @@ def default_home():
         return os.path.abspath(os.path.expanduser(override))
     home = _home_for_caller() or os.environ.get("HERMES_HOME")
     if not home:
-        repo = os.path.dirname(os.path.dirname(os.path.dirname(_HERE)))
-        home = os.path.join(repo, "hermes-home")
+        # ⚠️ 2026-08-10 修:这里原是**三层** dirname。W2(`085ee199` 建 `kernel/`)
+        #    把本模块挪深了一层,而层数是**写死的** —— 于是 repo 算成了
+        #    one-creator 的**父目录**,兜底 home 变成 `<父目录>/hermes-home`。
+        #
+        #    走到这条兜底的前提恰恰是「裸机、没设 HERMES_HOME、tenancy 也解析不出」——
+        #    也就是它**唯一该管用的场景**。那时 `oc.db` 会被建在仓外,
+        #    而不会有任何一条闸红:数据库文件不存在时就建一个,建在哪里没人对账。
+        #
+        #    不再数层数:本模块第 45 行**已经**有一条按 `_paths.py` 上溯找 brain-mcp
+        #    根的走法,repo 就是它的上一层。再挪也不会错。
+        #    这是同一家族的第四个(前三个见 lane-b handoff 026 §1①)。
+        home = os.path.join(os.path.dirname(_BRAIN), "hermes-home")
     return os.path.abspath(os.path.expanduser(home))
 
 
