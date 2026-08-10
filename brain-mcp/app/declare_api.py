@@ -90,7 +90,7 @@ def register(mcp, *, io, persona=None):
     from goal.manager import GoalManager
     from project.manager import ProjectManager
     reflect.register_tools(mcp, GoalManager, io=io,
-                           only={"goal_upsert", "area_upsert"})
+                           only={"goal_upsert", "area_upsert", "focus_update"})
     reflect.register_tools(mcp, ProjectManager, io=io, only={"project_upsert"})
 
 

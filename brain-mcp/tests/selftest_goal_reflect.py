@@ -181,8 +181,12 @@ def main():
 
     fake = FakeMCP()
     reflect.register_tools(fake, GoalManager, io=fake_io)
-    chk("② 真实 registrar 只注册两个 implemented 工具",
-        set(fake.registered) == {"goal_upsert", "area_upsert"}, sorted(fake.registered))
+    # ★ 2026-08-10:从两个变三个 —— `focus_update` 是**有意**加的面(欠账 #1,
+    #   出处 `domain-resource-protocol.md` §4.3)。这条断言守的是"面没漂",
+    #   所以补齐一个操作时它**必须**跟着改,且只能在补齐那个 commit 里改。
+    chk("② 真实 registrar 只注册三个 implemented 工具",
+        set(fake.registered) == {"goal_upsert", "area_upsert", "focus_update"},
+        sorted(fake.registered))
 
     from pydantic import TypeAdapter, ValidationError
 

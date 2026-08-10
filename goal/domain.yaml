@@ -75,6 +75,20 @@ mutations:
   - python3 goal/goal-ops/validate_goals.py
   - python3 project/materialize/model/validate_projects.py
   status: implemented
+- name: focus_update
+  kind: patch
+  writes:
+  - goal/core/focus.yaml
+  forbidden_fields: []
+  approval: explicit-human-confirmation
+  tool: focus_update
+  api_binding: brain-mcp/app/declare_api.py
+  implemented_by: goal/manager.py
+  command_exposure: l3
+  validate_after:
+  - python3 goal/goal-ops/validate_goals.py
+  - python3 project/materialize/model/validate_projects.py
+  status: implemented
 ops:
   validate:
   - python3 goal/goal-ops/validate_goals.py
@@ -116,3 +130,4 @@ disclosure:
     tools:
     - goal_upsert
     - area_upsert
+    - focus_update

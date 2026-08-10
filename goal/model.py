@@ -15,6 +15,7 @@
 """
 from domain import (
     Citizen,
+    Document,
     YamlDoc,
     YamlList,
     derived,
@@ -81,19 +82,35 @@ class Goal(Citizen, store=YamlList("goal/core/goals.yaml", "goals", env="OC_GOAL
                                   item=item(minlen=5, maxlen=200))
     status: str = founder_only("active", choices=("active", "done", "dropped"))
 
-class Focus:
-    """当前主线与不做清单 —— 创始人手写的单例声明,founder-only,无写口。
+class Focus(Document, store=YamlDoc("goal/core/focus.yaml", env="OC_GOAL_FOCUS")):
+    """当前主线与不做清单 —— 创始人的注意力声明,founder-only。
 
-    它不是 `Citizen`:没有主键、没有列表、今天也没有任何 mutation。
-    硬套 `Citizen` 只会给基类塞一个只服务它一个的分支。
+    它是 `Document` 不是 `Citizen`:判据是「问『哪一个 Focus?』有没有意义」——
+    没有。单实例、无主键(ADR 0103 · lane-a 009 §1.1)。
+
+    ## 这份文件的来历(自 `focus.yaml` 头注释迁来,2026-08-10)
+
+    2026-07-28 从 `dumper/` 搬来:它是创始人手写的**声明**,与 `goals.yaml` /
+    `areas.yaml` 同族(设计 `opc-cockpit.md` §6.2 明说「手动数据 = 人工 commit」;
+    落点见 FIELD-MAP §2.1)。下一轮 dump 会把它带上快照顶条。
+
+    > **为什么把这段搬进 docstring**:`YamlDoc.patch` 靠 `safe_dump` 整份重写,
+    > **吃注释**(单例文档没有条目边界,文本手术无处下刀)。所以 `focus_update`
+    > 第一次写这个文件时,那 5 行头注释就会消失。
+    > 与其让它**默默**没掉,不如现在就把知识搬到它该在的地方 —— 类旁边。
+    > 这正是 ADR 0103 的主张:声明与实现是同一个工件,散文该跟着形状走。
+    > **`focus.yaml` 的字节此刻一个没动**;头注释会在第一次工具写时自然退场。
+    >
+    > ⚠️ 与 ADR 0104 拒绝给 infra 上 typed mutation **不矛盾**:
+    > `components.yaml` 的散文在**条目内部**(14%),任何 header 机制都救不回来;
+    > 这里的散文是**文件头**,可以整段迁走且不丢信息。两者差别在这一点上。
     """
 
-    __store__ = YamlDoc("goal/core/focus.yaml", env="OC_GOAL_FOCUS")
-
-    @classmethod
-    def current(cls):
-        return cls.__store__.read()
+    main_thread: str = nonempty(maxlen=200)
+    week_top: list[str] = field(factory=list, item=item(minlen=1, maxlen=200))
+    not_doing: list[str] = field(factory=list, item=item(minlen=1, maxlen=200))
 
     @classmethod
     def scheme(cls):
+        # 类名是 Focus,域是 goal —— 默认取类名小写,这里必须覆盖
         return "goal"

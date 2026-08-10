@@ -17,7 +17,8 @@
 (`areas` 按 `(-budget, slug)`、`goals` 按 `(area, slug)`,理由见
 `project/materialize/compile/views/gen-projects-view.py:37-44`),故读面输出逐字节不变。
 """
-from domain import CitizenError, Manager, ValidatorSpec, compile, read, run_script, write
+from domain import (CitizenError, Manager, ValidatorSpec, compile, document, read,
+                    run_script, write)
 from domain import HumanConfirmation
 from goal.model import Area, Focus, Goal
 
@@ -75,13 +76,14 @@ def _sorted_goals():
     return sorted(Goal.rows(), key=lambda g: (g.get("area") or "", g.get("slug") or ""))
 
 
-class GoalManager(Manager, owns=[Area, Goal], profile="goal-manager", domain="goal",
+class GoalManager(Manager, owns=[Area, Goal, Focus], profile="goal-manager", domain="goal",
                   manifest={
                       # ↓ 类自己说不出来的那几项(ADR 0103 G7)。能推出来的一律不写这里。
                       "title": "Goal",
                       "summary": "OC Area、Goal 与 Focus 的注意力声明域。",
                       "truth_kind": "declaration-yaml",
-                      "truth_extra_paths": ["goal/core/focus.yaml"],   # Focus 不是 Citizen
+                      # `truth_extra_paths` 已删:`Focus` 进 `owns` 之后
+                      # `goal/core/focus.yaml` 由 `Focus.__store__` 派生,不必手写。
                       "public_read_boundary": "goal/model.py",
                       "providers": ["brain-mcp/domains/goal/goal_resources.py"],
                       "api_bindings": ["brain-mcp/app/goal_resources_api.py"],
@@ -128,7 +130,10 @@ class GoalManager(Manager, owns=[Area, Goal], profile="goal-manager", domain="go
           title="Current OC focus declaration", list_title="当前焦点声明", priority=0.9)
     def focus(self):
         """当前主线与不做清单(founder-only)。"""
-        return Focus.current()
+        # ⚠️ 用 `read()` 不是 `current()`:`Document.current()` 返回**对象**,
+        #    而这里的读面契约是**原始映射**(旧实现就是 `__store__.read()`)。
+        #    换成 `current()` 会静默改掉 `goal://focus` 的载荷形状 —— 读面漂移。
+        return Focus.read()
 
     @read(address="area://{area}", name="area-declaration",
           title="OC area declaration",
@@ -210,6 +215,32 @@ class GoalManager(Manager, owns=[Area, Goal], profile="goal-manager", domain="go
         return {"ok": True, "file": result["file"], "slug": slug,
                 "created": result["created"],
                 "budget": entry["budget"], "status": entry["status"]}    # 规则 11
+
+    # ── @document ────────────────────────────────────────────────────────
+    @document(target=Focus, fields=("main_thread", "week_top", "not_doing"),
+              approval=HumanConfirmation, revalidate=_WRITE_VALIDATORS,
+              writes=("goal/core/focus.yaml",))
+    def focus_update(self, main_thread: str | None = None,
+                     week_top: list[str] | None = None,
+                     not_doing: list[str] | None = None):
+        """改**当前注意力声明**(goal/core/focus.yaml —— 全系统一份,founder-only)。
+
+        **没给 = 不碰**(不是"保留旧值"的兜底):本操作只改既有文档、不兼管新建,
+        所以 `None` 一律当没提。**要清空某一项得给显式空值**(`[]` 或 `""`),
+        不能靠"不传"来删 —— 手的 LLM 直接按这条调用。
+
+        写入比 `goal_upsert` / `area_upsert` **更严**:三项全不给即拒
+        (空调用清不掉焦点,也不产生一次无意义的审批 + 落盘)。
+        出处 `domain-resource-protocol.md` §4.3:「focus 是 founder-only 的当前注意力声明,
+        写入应比普通 goal/area 更严格,可单独建 `focus_update` mutation」。
+        """
+        if main_thread is None and week_top is None and not_doing is None:
+            raise CitizenError(
+                "focus_update 至少要给一项 —— 空调用不改任何东西,"
+                "要清空某项请给显式空值([] 或 \"\")")
+        return Focus.patch({"main_thread": main_thread,
+                            "week_top": week_top,
+                            "not_doing": not_doing}, after_write=_refresh_view)
 
     # ── @compile ─────────────────────────────────────────────────────────
     @compile(gate=lambda mgr: bool(Goal.rows()), status="planned")
