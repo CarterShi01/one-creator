@@ -223,6 +223,36 @@ def write(*, target, fields, approval=None, revalidate=(), writes=(), status="im
 **建议:P1 阶段一次性把 `@transition`(状态机)与 `@append`(追加)两种 kind 补进基座**,
 用 workitem 的六个当设计输入 —— 但**不必先迁 workitem**,只要基座能表达它就行。
 
+### 3.2.1 逐条映射结果(A1a,2026-08-10 完成)
+
+把六条读到实现层之后,基座要长的东西**比上表估的多**,而且抓到三件只有摊开才看得见的事:
+
+| mutation | 实际形态 | 基座要长 |
+|---|---|---|
+| `workitem_create` | 全字段建 + **`request_id` 幂等**(`_same_request`) | `mode="create"` + `idempotency` |
+| `workitem_update` | field patch + **CAS on `revision`** | **`precondition`** |
+| `workitem_accept` | `status→accepted` + CAS + 带**非字段参数** `artifact_index_ref` + 四道前置 | **`@transition`** |
+| `workitem_cancel` | 同上,进终态 | `@transition` |
+| `workitem_abandon` | **见发现①** | 见发现① |
+| `workitem_ledger` | 往 `ledger` 数组追加 + 按 `LEDGER_IDENTITY` 去重 + **`at` 由服务端时钟填** + CAS | **`@append`** |
+
+**① `workitem_abandon` 根本不写 WorkItem 的字段。**
+读 `workitem_service.py:422` 的 docstring 才发现:它作废**后代 Card**、把 **root Card** 收敛成 done,
+WorkItem 自己仍 `active`、仍可验收。**那是 Hermes 看板的写,不是 WorkItem 声明的写。**
+它出现在 `mutations[]` 里,只是因为它经 workitem 的工具面暴露。
+
+→ 基座要么长一种「**不写自己 truth 的操作**」,要么这条该重新归类。
+**这是纸上映射的全部价值** —— 照着 manifest 的 `kind=converge-plan` 猜,会猜成一次状态迁移。
+
+**② `founder_only` 太钝,需要 `transition_only`。**
+goal 里 `status` 是「工具完全不能设」;workitem 的 `status` 是「**工具能设,但只能经特定
+transition 设**」。同一个字段修饰表达不了这两件事。
+
+**③ 需要 `server_managed` 字段。**
+`at`(服务端时钟)· `acked`(恒从 False 起)· `revision`(CAS 计数器)——
+**调用方不能给,系统必须填**。goal 一个都没有,所以打样期没暴露出这个缺口。
+它与 `founder_only` 语义不同:那个是「人手改」,这个是「系统填,人也不该改」。
+
 ### 3.3 其余三个的操作形态
 
 | 公民 | mutations | 形态 | 判定 |
