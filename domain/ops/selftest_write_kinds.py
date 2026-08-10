@@ -154,6 +154,15 @@ def main():
     chk("⑨ 每实例一份文件也能 upsert", Box.get("b1").title == "Renamed", out)
     chk("⑨ 落点就是那个文件", out["file"].endswith("boxes"))
 
+    print("── upsert_entry 的格式闸(lane-b 2026-08-10 报的基座缺陷)──────")
+    from domain.store import StoreError, upsert_entry
+    zero = "version: 1\nitems:\n- slug: a\n  title: A\n"
+    text, created = upsert_entry(zero, "items", "a", {"title": "A2"}, "slug")
+    chk("⑪ 零缩进:命中既有条目(created=False)", created is False)
+    two = "version: 1\nitems:\n  - slug: a\n    title: A\n"
+    expect("⑫ 缩进列表项:响亮拒绝,不静默走新增产出坏 YAML", StoreError,
+           lambda: upsert_entry(two, "items", "a", {"title": "A2"}, "slug"))
+
     print("── 越权 ───────────────────────────────────────────────────")
     expect("⑩ 绕过 invoke 直调 transition 应拒", CitizenError,
            lambda: Ticket.transition("t1", 1))

@@ -431,7 +431,7 @@
       "domain": "infra",
       "manager": {
         "hand": "hermes",
-        "note": null,
+        "note": "本域的写 = infra-manager profile 直编 as-code YAML,刻意无 typed mutation(ADR 0104)。 审计边界是 git commit(带 author 与 diff),不是 mutation_contract; approval 边界是 commit review + ops.validate + CI。 故 mutations 恒为空、manager.tasks 不含 mutate —— 这是被声明的选择,不是遗漏。 重开此裁决的三条判据见 ADR 0104 末节。",
         "profile": "infra-manager",
         "profile_ask": {
           "enabled": true,
@@ -446,7 +446,6 @@
         "tasks": [
           "review",
           "propose",
-          "mutate",
           "validate",
           "materialize",
           "doctor"
@@ -1413,7 +1412,7 @@
     }
   },
   "schema_version": 1,
-  "source_sha256": "509d219b7df3aee2e1ca9c5919e2f1bc0de5c4eff3e241f2fae22940c2febd25",
+  "source_sha256": "37301c07b2ae99e9e5a8d797322454153331b0f14b9f02ff91cdb762146ddaa6",
   "sources": [
     "team/domain.yaml",
     "project/domain.yaml",

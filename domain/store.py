@@ -71,13 +71,46 @@ def upsert_entry(text, list_key, name, entry, id_key="name"):
         return bool(ln.strip()) and ln[0] not in (" ", "-", "#")
 
     block = render_entry(name, entry, id_key)
-    hit, end_of_list = None, len(lines)
+    hit, end_of_list, top_level = None, len(lines), 0
     for i in range(start, len(lines)):
         if _is_top_key(lines[i]):
             end_of_list = i
             break
+        if lines[i].startswith("- "):                 # 零缩进 = 目标列表自己的项
+            top_level += 1
         if lines[i].rstrip("\n") == f"- {id_key}: {name}":
             hit = i
+
+    # ★ 格式闸:**零缩进列表项的条数必须等于解析出来的条目数**
+    #   (lane-b 2026-08-10 报的基座缺陷,判据换过一次 —— 见下)。
+    #
+    # 本函数定位既有条目靠一次**精确、零缩进**的匹配。列表项若有缩进它永不命中,
+    # 于是走「新增」分支、在末尾追加一个零缩进块 —— 产出**不可解析的 YAML**。
+    # 那是把两件不同的事(条目不存在 / 文件格式不受支持)混为一谈,而且不报错。
+    #
+    # ⚠️ **不能靠"有没有缩进的 `- `"来判**:条目**内部**的嵌套列表
+    # (`ledger:` 下面那些)天然就是缩进的 `- `,那样会误伤。缩进在这里是二义的。
+    # 改用**结构比对**:数零缩进的 `- ` 行,与 YAML 解析出的条目数对不上,
+    # 就说明这个文件的顶层项不全是顶格 —— 那才是真正不受支持的那件事。
+    #
+    # 今天兜底的是 `Citizen.upsert` 写后 revalidate + 整文件回滚,所以后果是
+    # 「每次写必失败」而非落盘损坏 —— **但那道兜底是下游的**:哪个公民将来声明了
+    # 空 revalidate,坏 YAML 就会落盘。所以要在这里挡。
+    #
+    # 受影响的真实文件:`infra/core/{machines,hands,components}.yaml` 与
+    # `architecture/core/{axes,vocabulary}.yaml` 都是 2 缩进(两者今天 mutations 均为空,
+    # 所以碰不到;谁给它们加写口就会踩)。
+    try:
+        parsed = (yaml.safe_load(text) or {}).get(list_key) or []
+    except yaml.YAMLError as error:
+        raise StoreError("声明文件解析不了:%s" % error) from error
+    if len(parsed) != top_level:
+        raise StoreError(
+            "`%s:` 有 %d 条,但只有 %d 条是**零缩进**列表项 —— 本函数只支持顶格列表项。\n"
+            "  零缩进是保注释文本手术的硬前提,写在 goal/core/*.yaml 与 roster.yaml 的文件头。\n"
+            "  要给这个文件加写口,先把列表项改成顶格,或给它换一种 store。"
+            % (list_key, len(parsed), top_level))
+
     if hit is None:                                   # 新增:插在该列表末尾
         return "".join(lines[:end_of_list]) + block + "".join(lines[end_of_list:]), True
 
