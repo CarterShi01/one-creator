@@ -51,25 +51,7 @@ def abandon_plan(service, workitem_ref, reason, actor="workitem-runtime"):
     }
 
 
-def cancel(service, workitem_ref, expected_revision, actor="workitem-runtime"):
-    manifest = service.store.get(workitem_ref)
-    if manifest["revision"] != expected_revision:
-        raise WorkItemConflict("WorkItem revision changed")
-    if manifest["status"] != "active":
-        raise WorkItemConflict("terminal WorkItem is immutable")
-    board, card_id = service._card_parts(manifest)
-    result = service.kanban().cancel_subgraph(card_id, board=board)
-    if result.get("error") or result.get("failed"):
-        raise WorkItemError(result.get("error") or "failed to archive Cards: %s" % result["failed"])
-    candidate = copy.deepcopy(manifest)
-    candidate["status"] = "canceled"
-    candidate["revision"] += 1
-    candidate["updated_at"] = service.clock()
-    service._validate(candidate)
-    saved = service.store.replace(workitem_ref, candidate, expected_revision)
-    receipt = service._write_receipt(
-        saved, "canceled", actor, [saved["runtime"]["root_card_ref"]])
-    return {"workitem": saved, "execution": result, "receipt": receipt}
+# `cancel` 删于 2026-08-10(ADR 0103 · G8)—— 继任者 `workitem.manager.workitem_cancel`。
 
 
 def _orphan_errors(subject):
@@ -122,50 +104,4 @@ def harvest_summary(service, manifest):
     return summary
 
 
-def accept(service, workitem_ref, artifact_index_ref, expected_revision,
-           actor="workitem-runtime"):
-    manifest = service.store.get(workitem_ref)
-    if manifest["revision"] != expected_revision:
-        raise WorkItemConflict("WorkItem revision changed")
-    if manifest["status"] != "active":
-        raise WorkItemConflict("terminal WorkItem is immutable")
-    board, card_id = service._card_parts(manifest)
-    observation = service.kanban().card_observation(card_id, board=board)
-    if observation.get("error") or (observation.get("card") or {}).get("status") != "done":
-        raise WorkItemConflict("root Card must be done before WorkItem acceptance")
-    # ★ 孤儿闸(ADR 0100 ⑤ · brief §6.3):WorkItem 是 C1 主体,accept = 主体终结。
-    #   终结时该主体下每条 carrier 必须命中 promote_to 或 evict,否则它的结论会**静默消失**。
-    #   放在状态迁移**之前** —— 拦住的是「还没落盘」,不是「已经落了再回滚」。
-    #   ⚠️ 它拦的是**声明缺陷**不是人的判断(ADR 0062:关单是汇总不是门,判断权在人)。
-    #   只问「有没有去向」,不问「该不该留」;所以它不可能因为「人还没决定」而红。
-    for problem in _orphan_errors("workitem"):
-        raise WorkItemValidationError(problem)
-    project_slug = manifest["project_ref"][len("project://"):]
-    if not artifact_index_ref.startswith(("work://%s/" % project_slug,
-                                          "repo://%s/" % project_slug)):
-        raise WorkItemValidationError("Artifact Index must belong to the WorkItem Project")
-    index = service.artifact_loader(artifact_index_ref)
-    errors = service.contract.artifact_index_errors(index)
-    if errors:
-        raise WorkItemValidationError("; ".join(errors))
-    if index.get("workitem_ref") != workitem_ref:
-        raise WorkItemValidationError("Artifact Index belongs to another WorkItem")
-    candidate = copy.deepcopy(manifest)
-    candidate["artifact_index_ref"] = artifact_index_ref
-    candidate["status"] = "accepted"
-    candidate["revision"] += 1
-    candidate["updated_at"] = service.clock()
-    service._validate(candidate)
-    saved = service.store.replace(workitem_ref, candidate, expected_revision)
-    receipt = service._write_receipt(
-        saved, "accepted", actor,
-        [saved["runtime"]["root_card_ref"], artifact_index_ref])
-    # ★ 两个动作的失败处置**必须不同**(ADR 0100 ⑤ · brief §6.2),否则拆了等于没拆:
-    #   compact 那半失败 = 根变胖,**可见可回滚** → 吞成 warning,关单继续。
-    #   promote 那半失败 = 结论**静默丢失**,不可见 → 由上面的孤儿闸在迁移前阻断。
-    #   此处这个 try 是 compact 那半 —— 汇总算不出来不该把已经 done 的单卡住。
-    try:
-        harvest = harvest_summary(service, saved)
-    except Exception as error:  # noqa: BLE001
-        harvest = {"error": "%s: %s" % (type(error).__name__, error)}
-    return {"workitem": saved, "receipt": receipt, "harvest": harvest}
+# `accept` 删于 2026-08-10(ADR 0103 · G8)—— 继任者 `workitem.manager.workitem_accept`。

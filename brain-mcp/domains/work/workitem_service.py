@@ -658,8 +658,9 @@ class WorkItemService:
                 # 而它是纯派生 —— 不带就逼每个调用方各自展平一遍 ledger,那才是抄第二遍。
                 "concerns": self.concern_table(manifest)}
 
-    def cancel(self, workitem_ref, expected_revision, actor="workitem-runtime"):
-        return OPS.cancel(self, workitem_ref, expected_revision, actor)
+    # `cancel` 删于 2026-08-10(ADR 0103 · G8)。继任者
+    # `workitem.manager.workitem_cancel`(@transition);四道运行期前置经端口,
+    # 接线在 `app/wiring.wire_workitem_citizen`(线上与离线选测共用同一份)。
 
     def _load_artifact_index(self, artifact_index_ref):
         """读 Artifact Index。**两种形态**:`work://`(中心 Memory 空间,现行)与
@@ -701,6 +702,7 @@ class WorkItemService:
         except (OSError, yaml.YAMLError) as error:
             raise WorkItemValidationError("Artifact Index unreadable: %s" % error) from error
 
-    def accept(self, workitem_ref, artifact_index_ref, expected_revision,
-               actor="workitem-runtime"):
-        return OPS.accept(self, workitem_ref, artifact_index_ref, expected_revision, actor)
+    # `accept` 删于 2026-08-10(ADR 0103 · G8)。继任者
+    # `workitem.manager.workitem_accept`(@transition);四道运行期前置经端口,
+    # 接线在 `app/wiring.wire_workitem_citizen`(线上与离线选测共用同一份)。
+

@@ -59,7 +59,19 @@ def wire():
     _wire_workitem_citizen()
 
 
-def _wire_workitem_citizen():
+def wire_workitem_citizen(service=None, store=None):
+    """`_wire_workitem_citizen` 的显式版:**把端口接到给定的 service/store 上**。
+
+    离线选测要的是同一套接线、不同的底料(临时目录的 store + 假看板 + 假回执),
+    而**不是第二份接线** —— 第二份会漂,漂了之后测的就不是线上那条路
+    (本轮 `selftest_ledger` / `selftest_workitem_api` 都栽在"假件比真件宽松")。
+
+    `service=None` 时行为与原来逐字相同(惰性构造真 `WorkItemService`)。
+    """
+    return _wire_workitem_citizen(service=service, store=store)
+
+
+def _wire_workitem_citizen(service=None, store=None):
     """workitem 公民的 store 绑定与端口注入(ADR 0103 · A3 · G5/G6)。
 
     **它比前三个公民重得多,而那正是这个域的实情**:goal/project/team 的写路径是
@@ -82,10 +94,12 @@ def _wire_workitem_citizen():
     from workitem.model import WorkItem
 
     # ① truth 的实现 —— 声明层只声明契约,这里绑上 `oc.db`
-    WorkItem.__store__.bind(workitem_citizen_store.WorkItemRows())
+    #   (选测传 store= 时绑它自己那份临时目录 store,接线不变)
+    WorkItem.__store__.bind(workitem_citizen_store.WorkItemRows(
+        store=store if store is not None else (service.store if service is not None else None)))
 
     def _service():
-        return workitem_service.WorkItemService()
+        return service if service is not None else workitem_service.WorkItemService()
 
     def _card_done(manifest):
         service = _service()
@@ -100,8 +114,9 @@ def _wire_workitem_citizen():
         return service.kanban().cancel_subgraph(card_id, board=board)
 
     configure_ports(
-        clock=workitem_service.utc_now,
-        authorities=workitem_service.live_authorities,
+        clock=(service.clock if service is not None else workitem_service.utc_now),
+        authorities=(service.authority_provider if service is not None
+                     else workitem_service.live_authorities),
         context_unit=lambda manifest, created_by: _service()._ensure_context_unit(
             manifest, created_by),
         bind_root=lambda ref: _service().bind_root(ref),

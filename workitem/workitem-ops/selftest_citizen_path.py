@@ -50,10 +50,9 @@ EXPECTED = {
     ("workitem_service.py", "_replace_runtime"):
         "⚠️ **不是重复实现** —— `bind_root` 写执行绑定,那是**运行期状态**不是声明。"
         "`runtime` 在类里是 server_managed,工具永远碰不到它;写它的只该是绑定过程本身",
-    ("workitem_operations.py", "accept"):
-        "只剩 `workitem_service.accept` 转调它;两者一起随 G8 走",
-    ("workitem_operations.py", "cancel"):
-        "同上",
+    # 2026-08-10 · G8:`workitem_operations.{accept,cancel}` 与转调它们的
+    # `workitem_service.{accept,cancel}` 一并删除。继任者
+    # `workitem.manager.workitem_{accept,cancel}`(@transition)。
 }
 
 OK = []

@@ -10,6 +10,8 @@ import tempfile
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, os.path.dirname(HERE))
 import _paths  # noqa: F401,E402
+sys.path.insert(0, os.path.dirname(os.path.dirname(HERE)))   # 仓根:公民在这里
+from domain import ConflictError, InvariantError  # noqa: E402
 from workitem_errors import WorkItemConflict, WorkItemError, WorkItemValidationError  # noqa: E402
 from workitem_service import WorkItemService  # noqa: E402
 from workitem_store import WorkItemStore  # noqa: E402
@@ -100,6 +102,22 @@ def make_service(root, kanban, artifact_loader=None, receipt_writer=None):
     return runtime
 
 
+def _citizen(service):
+    """把公民接到这份 service 上,**用线上那一套接线**(`app/wiring.wire_workitem_citizen`)。
+
+    ★ 2026-08-10 · G8:`workitem_service.{accept,cancel}` 与
+    `workitem_operations.{accept,cancel}` 已删,继任者是
+    `workitem.manager.workitem_{accept,cancel}`(@transition)。
+
+    端口是**进程级**的,所以每次换 service 都要重接一次 —— 本文件有五份
+    service(各带自己的临时 store / 假看板 / 假回执),用之前先接。
+    """
+    import wiring                                              # noqa: PLC0415
+    wiring.wire_workitem_citizen(service=service)
+    from workitem.manager import WorkItemManager                # noqa: PLC0415
+    return WorkItemManager()
+
+
 def main():
     root = tempfile.mkdtemp(prefix="oc-workitem-root-")
     try:
@@ -121,7 +139,8 @@ def main():
         assert view["execution"]["total"] == 2
         assert view["execution"]["role_refs"] == ["agent://cto", "agent://dev"]
 
-        canceled = runtime.cancel(ref, expected_revision=item["revision"])
+        canceled = _citizen(runtime).invoke(
+            "workitem_cancel", ref, expected_revision=item["revision"])
         assert canceled["workitem"]["status"] == "canceled" and kanban.cancel_calls == 1
         assert canceled["receipt"]["ok"] is True and len(runtime.test_receipts) == 1
 
@@ -135,9 +154,12 @@ def main():
             cancel_ref = "workitem://one-creator/%s" % cancel_item["id"]
             cancel_kanban.cancel_error = "WorkItem graph exceeds cancellation limit"
             try:
-                cancel_runtime.cancel(cancel_ref, cancel_item["revision"])
+                _citizen(cancel_runtime).invoke(
+                    "workitem_cancel", cancel_ref, cancel_item["revision"])
                 raise AssertionError("truncated graph must not commit cancellation")
-            except WorkItemError:
+            # 公民抛 `ConflictError`(旧实现是 `WorkItemError`)——「执行态与本次迁移
+            # 不一致」,不是"服务挂了";见 domain kernel 选测 ⑩ 那道异常族闸。
+            except ConflictError:
                 pass
             assert cancel_runtime.store.get(cancel_ref)["status"] == "active"
         finally:
@@ -203,20 +225,22 @@ def main():
             accepted_ref = "workitem://one-creator/%s" % accepted_item["id"]
             artifact_ref = "repo://one-creator/docs/work/%s/artifact-index.yaml" % accepted_item["id"]
             try:
-                runtime3.accept(accepted_ref, artifact_ref, accepted_item["revision"])
+                _citizen(runtime3).invoke(
+                    "workitem_accept", accepted_ref, artifact_ref, accepted_item["revision"])
                 raise AssertionError("non-done root must not be accepted")
-            except WorkItemConflict:
+            except ConflictError:
                 pass
             kanban3.cards["41"]["status"] = "done"
             try:
-                runtime3.accept(
-                    accepted_ref,
+                _citizen(runtime3).invoke(
+                    "workitem_accept", accepted_ref,
                     "repo://other-project/docs/work/%s/artifact-index.yaml" % accepted_item["id"],
                     accepted_item["revision"])
                 raise AssertionError("cross-Project Artifact Index must not be accepted")
-            except WorkItemValidationError:
+            except InvariantError:
                 pass
-            final = runtime3.accept(accepted_ref, artifact_ref, accepted_item["revision"])
+            final = _citizen(runtime3).invoke(
+                "workitem_accept", accepted_ref, artifact_ref, accepted_item["revision"])
             assert final["workitem"]["status"] == "accepted"
             assert final["workitem"]["artifact_index_ref"] == artifact_ref
             assert final["receipt"]["ok"] is True and len(runtime3.test_receipts) == 1
@@ -242,8 +266,12 @@ def main():
             empty_artifact_ref = (
                 "repo://one-creator/docs/work/%s/artifact-index.yaml" % empty_item["id"])
             try:
-                empty_runtime.accept(empty_ref, empty_artifact_ref, empty_item["revision"])
+                _citizen(empty_runtime).invoke(
+                    "workitem_accept", empty_ref, empty_artifact_ref, empty_item["revision"])
                 raise AssertionError("empty Artifact Index must not be accepted")
+            # 这条的校验在 **brain-mcp 侧**的 `artifact_index` 端口里
+            # (`wiring._validated_index` 跑 Artifact Index 自己的 schema 闸),
+            # 所以仍是 `WorkItemValidationError` —— 不是所有拒绝都来自公民。
             except WorkItemValidationError:
                 pass
             assert empty_runtime.store.get(empty_ref)["status"] == "active"
@@ -266,8 +294,8 @@ def main():
             receipt_kanban.cards["41"]["status"] = "done"
             receipt_artifact_ref = (
                 "repo://one-creator/docs/work/%s/artifact-index.yaml" % receipt_item["id"])
-            degraded = receipt_runtime.accept(
-                receipt_ref, receipt_artifact_ref, receipt_item["revision"])
+            degraded = _citizen(receipt_runtime).invoke(
+                "workitem_accept", receipt_ref, receipt_artifact_ref, receipt_item["revision"])
             assert degraded["workitem"]["status"] == "accepted"
             assert degraded["receipt"]["ok"] is False
             assert "records unavailable" in degraded["receipt"]["error"]
