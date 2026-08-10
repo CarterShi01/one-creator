@@ -72,16 +72,21 @@ class Field:
     __slots__ = ("name", "annotation", "default", "factory", "founder_only",
                  "transition_only", "server_managed",
                  "maxlen", "minlen", "nonempty", "pattern", "choices",
-                 "minimum", "maximum", "maxitems", "item", "doc", "ref_to",
+                 "minimum", "maximum", "maxitems", "uniqueitems", "item",
+                 "shape", "shape_required", "doc", "ref_to",
                  "truncate_at", "ref_where")
 
     def __init__(self, default=MISSING, *, factory=None, founder_only=False,
                  transition_only=False, server_managed=False,
                  maxlen=None, minlen=None, nonempty=False, pattern=None,
                  choices=None, minimum=None, maximum=None, maxitems=None,
-                 item=None, doc="", truncate_at=None, ref_where=None):
+                 uniqueitems=False, item=None, shape=None, required=None,
+                 annotation=None, doc="", truncate_at=None, ref_where=None):
         self.name = None            # 由 Citizen.__init_subclass__ 回填
-        self.annotation = None      # 同上
+        # 顶层字段的注解由 `_collect_fields` 从 `__annotations__` 回填。
+        # **`shape` 里的子字段没有类注解**(它们不是类属性),所以要显式给 ——
+        # 不给就默认 `str`,一个 `list` 子键会被 schema 渲染成 `type: string`。
+        self.annotation = annotation
         self.ref_to = None          # 同上:注解是 Citizen 子类时指向它
         self.ref_where = dict(ref_where or {})
         self.default = default
@@ -98,7 +103,31 @@ class Field:
         self.minimum = minimum
         self.maximum = maximum
         self.maxitems = maxitems
-        self.item = item            # 数组元素的 Field(嵌套一层就够)
+        self.uniqueitems = bool(uniqueitems)
+        self.item = item            # 数组元素的 Field
+        # 对象值的**键契约**:`{键名: Field}`。与 `item` 同构 —— 那个管数组元素,
+        # 这个管对象的键,两者可以组合(`item=item(shape={...})` = 对象数组)。
+        #
+        # 为什么需要它:workitem 有六个嵌套对象(labels/context/execution_policy/
+        # runtime/ask/ledger[]),它们的键各有 enum 与 pattern。没有 shape 就只能
+        # 声明成 `dict`,那些约束要么落进 `@invariant`(schema 生成器看不见,
+        # MCP 工具面上退化成 `type: object`),要么留在手写的 .schema.json 里
+        # (那正是这次迁移要消灭的第二份事实源)。
+        self.shape = dict(shape) if shape else None
+        # 必填键。**显式给** —— 不从子 Field 的注解推:嵌套 Field 多数不带注解,
+        # 推出来会把"没写注解"错当成"可选"。
+        self.shape_required = tuple(required or ())
+        if self.item is not None and self.item.name is None:
+            self.item.name = "[]"
+        if self.shape is not None:
+            for key, spec in self.shape.items():
+                if spec.name is None:
+                    spec.name = key
+                if spec.item is not None and spec.item.name in (None, "[]"):
+                    spec.item.name = key + "[]"
+            unknown = sorted(set(self.shape_required) - set(self.shape))
+            if unknown:
+                raise ValueError("required 里有未声明的键:%s" % unknown)
         self.doc = doc
 
     # ── 形状校验(与 JSON Schema 的约束一一对应)────────────────────────────
@@ -143,10 +172,28 @@ class Field:
                 out.append("%s 不许为空数组" % self.name)
             if self.maxitems is not None and len(value) > self.maxitems:
                 out.append("%s 至多 %d 项,得到 %d" % (self.name, self.maxitems, len(value)))
+            if self.uniqueitems:
+                seen, duplicated = [], []
+                for element in value:
+                    (duplicated if element in seen else seen).append(element)
+                if duplicated:
+                    out.append("%s 不许重复:%r" % (self.name, duplicated))
             if self.item is not None:
                 for element in value:
-                    out.extend("%s[]: %s" % (self.name, e)
-                               for e in self.item.violations(element))
+                    # 不再加前缀 —— `item.name` 已经是 `<字段>[]`,
+                    # 再套一层会印成 `tags[]: tags[] 形状不合…`。
+                    out.extend(self.item.violations(element))
+        if isinstance(value, dict) and self.shape is not None:
+            unknown = sorted(set(value) - set(self.shape))
+            if unknown:
+                out.append("%s 有未声明的键:%s" % (self.name, unknown))
+            for key in self.shape_required:
+                if key not in value:
+                    out.append("%s 缺必填键:%s" % (self.name, key))
+            for key, spec in self.shape.items():
+                if key in value:
+                    out.extend("%s.%s" % (self.name, e)
+                               for e in spec.violations(value[key]))
         return out
 
     # ── 写权 ─────────────────────────────────────────────────────────────────

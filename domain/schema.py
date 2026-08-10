@@ -67,7 +67,13 @@ def of_annotation(annotation):
 def of_field(spec):
     """一个 `Field` → 一段 JSON Schema。**与 `Field.violations()` 是同一组约束的两种投影。**"""
     out = (of_field(spec.ref_to.__key_field__)
-           if spec.ref_to is not None else of_annotation(spec.annotation or str))
+           if spec.ref_to is not None
+           # 没有注解、但声明了元素形状/数组约束 → 它就是数组。
+           # (`shape` 里的子字段可以省注解,由这条兜底。)
+           else of_annotation(spec.annotation
+                              or (list if (spec.item is not None
+                                           or spec.maxitems is not None
+                                           or spec.uniqueitems) else str)))
     if spec.ref_to is not None:
         try:
             choices = spec.ref_to.keys(**spec.ref_where)
@@ -92,8 +98,18 @@ def of_field(spec):
         out["maximum"] = spec.maximum
     if spec.maxitems is not None:
         out["maxItems"] = spec.maxitems
+    if spec.uniqueitems:
+        out["uniqueItems"] = True
     if spec.item is not None and is_array:
         out["items"] = of_field(spec.item)
+    if spec.shape is not None:
+        # 对象的键契约。`additionalProperties: false` 是**默认**而不是选项 ——
+        # 声明层的对象要么把键说全,要么它就不是一个被声明的形状。
+        out["type"] = "object"
+        out["additionalProperties"] = False
+        out["properties"] = {key: of_field(sub) for key, sub in spec.shape.items()}
+        if spec.shape_required:
+            out["required"] = list(spec.shape_required)
     if spec.doc:
         out["description"] = spec.doc
     return out

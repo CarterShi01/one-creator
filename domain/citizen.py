@@ -37,6 +37,13 @@ from .store import StoreError, YamlDir, YamlDoc, YamlList          # noqa: F401 
 # 主键形状闸。**同一条正则在 `brain-mcp/kernel/boundary/ingress.py::SLUG_RE` 还有一份** ——
 # 那是 bus 入境的安全边界(挡路径穿越),这里是声明层自己的键形状。
 # 两份必须逐字相同,由 `domain/ops/selftest_domain_kernel.py` **断言**(不是注释)。
+# 主键的**默认**形状(slug)。它是 `__key_field__` 的默认 pattern,**不是**第二道硬闸 ——
+# 主键契约只有一个来源:`cls.__key_field__`。
+#
+# 曾经这里的 `KEY_RE.match(key)` 在 `upsert`/`_begin_write`/`check` 里各写了一遍,
+# 与 `key_field` 并存。两者一致时看不出问题,一旦某个公民的主键不是 slug
+# (`workitem` 的是 `workitem://<project>/<id>`)就会发现:声明了 `key_field=` 也没用,
+# 硬闸先把它拒了。**声明了却不生效的契约点比没有更坏。**
 KEY_RE = re.compile(r"^[a-z0-9](?:[a-z0-9._-]{0,62}[a-z0-9])?$")
 
 
@@ -292,8 +299,22 @@ class Citizen:
     def key(self):
         return getattr(self, self.__class__.__key__, None)
 
+    @classmethod
+    def ref_of(cls, key):
+        """`<scheme>://<key>`。**除非主键本身已经是一条 typed ref。**
+
+        `workitem` 的主键就是 `workitem://<project>/<id>` —— 那是它在 store 里的
+        真实列值,不是从别处拼出来的。再拼一次会得到 `workitem://workitem://…`。
+
+        它是 **classmethod**,因为实例上的同名属性会遮住方法:主键字段叫 `ref` 时
+        `self.ref` 是那个字符串,`self.ref()` 当场 TypeError。内部一律走这个入口。
+        """
+        prefix = cls.scheme() + "://"
+        text = str(key)
+        return text if text.startswith(prefix) else prefix + text
+
     def ref(self):
-        return "%s://%s" % (self.__class__.scheme(), self.key)
+        return self.__class__.ref_of(self.key)
 
     # ── 落盘形状(性质 3)────────────────────────────────────────────────
     def to_dict(self, with_key=False):
@@ -302,15 +323,20 @@ class Citizen:
         return _ordered_dict(self, self.__class__, out)
 
     # ── 不变量(性质 4)──────────────────────────────────────────────────
+    @classmethod
+    def _check_key(cls, key):
+        """主键形状。**唯一判据是 `__key_field__`** —— 见 `KEY_RE` 上面那段。"""
+        errors = cls.__key_field__.violations(key)
+        if errors:
+            raise CitizenError("%s: %s" % (cls.__name__, "; ".join(errors)))
+
     def check(self):
         """跑严格字段契约、引用与不变量。返回错误串列表(空 = 过)。"""
         errors = []
-        if not KEY_RE.match(str(self.key or "")):
-            errors.append("%s 的 %s 形状非法:%r"
-                          % (self.__class__.__name__, self.__class__.__key__, self.key))
         errors.extend("%s.%s" % (self.__class__.__name__, error)
                       for error in self.__class__.__key_field__.violations(self.key))
-        errors.extend(_field_errors(self, self.__class__, self.ref()))
+        errors.extend(_field_errors(self, self.__class__,
+                                    self.__class__.ref_of(self.key)))
         return errors
 
     @classmethod
@@ -355,11 +381,7 @@ class Citizen:
         store = cls.__store__
         if not isinstance(store, (YamlList, YamlDir)):
             raise CitizenError("%s 的 store 不支持 upsert" % cls.__name__)
-        if not KEY_RE.match(str(key or "")):
-            raise CitizenError("%s 的 %s 形状非法:%r" % (cls.__name__, cls.__key__, key))
-        key_errors = cls.__key_field__.violations(key)
-        if key_errors:
-            raise CitizenError("; ".join(key_errors))
+        cls._check_key(key)
 
         with store.lock(key):
             original = store.snapshot(key)
@@ -412,8 +434,7 @@ class Citizen:
         operation = current_operation()
         if operation is None or operation.kind not in kinds or operation.target is not cls:
             raise CitizenError("%s 的写必须经拥有它的 Manager.invoke() 调用" % cls.__name__)
-        if not KEY_RE.match(str(key or "")):
-            raise CitizenError("%s 的 %s 形状非法:%r" % (cls.__name__, cls.__key__, key))
+        cls._check_key(key)
         store = cls.__store__
         if not isinstance(store, (YamlList, YamlDir)):
             raise CitizenError("%s 的 store 不支持写" % cls.__name__)
