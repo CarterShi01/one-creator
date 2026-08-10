@@ -73,7 +73,8 @@ G8  删旧路          逐样删,每样跑一次回归
 | `founder_only(default)` | `@write` **不生成参数** | 工具**完全**不能设:Goodhart 分母(`area.budget`)· 单向门(`project.exposure`) |
 | `transition_only(default)` | 同上 | 工具**能**设,但**只能经 `@transition`**:状态机的 `status` |
 | `server_managed(default)` | 同上 | **系统填**:服务端时钟 · CAS 计数器 · 恒定初值 |
-| `maxlen/minlen/pattern/choices/minimum/maximum/maxitems/item` | 进 JSON Schema **与** `check()` | 与 JSON Schema 一一对应 |
+| `maxlen/minlen/pattern/choices/minimum/maximum/maxitems/uniqueitems/item` | 进 JSON Schema **与** `check()` | 与 JSON Schema 一一对应 |
+| `shape={键: Field}` + `required=(...)` | 对象的**键契约**;`additionalProperties: false` 是默认不是选项 | 嵌套 payload 块(`labels`/`runtime`/`execution_policy`/`ledger[]`…)。与 `item=` 同构:那个管数组元素,这个管对象的键,**两者可组合** |
 | `nonempty()` | `minLength`/`minItems` = 1 | |
 | `@derived` | 不存储、不进写面 | 反向引用(`Area.goals`) |
 | `@invariant(scope=)` | `check()` 与 ops 都跑 | 跨字段/跨表判断 |
@@ -82,7 +83,16 @@ G8  删旧路          逐样删,每样跑一次回归
 
 **可选字段 = 注解带 `| None`。** 这是唯一判据(`_missing` 与 `Field.violations` 共用)。
 
-### 1.3 操作 kind —— 六种
+⚠️ **嵌套键有两个不同的概念,别混**:`required=` 是「这个键必须在」,
+`annotation=X | None` 是「这个值可以是 null」。schema 里 `required: [revision]` +
+`revision: oneOf[null, string]` 就是「必须在、可为空」——
+只给 `required` 不给可空注解,一条**合法**的 `revision: null` 会被判成缺必填。
+
+💡 **`shape` 的键不必是 Python 标识符。** 它是 dict 不是类属性 ——
+`cc-plugin`(带 `-`)、`from`/`to`(关键字)都能直接当键,
+而它们做不了字段名。碰到这类键名时**不要**退回"声明成裸 `dict`"。
+
+### 1.3 操作 kind —— 七种
 
 ```python
 @read(address=..., visibility=, name=, title=, list_title=, priority=, listing=)
@@ -90,8 +100,15 @@ G8  删旧路          逐样删,每样跑一次回归
 @transition(target=, state_field=, to=, from_=, precondition=)     # 只改状态
 @append(target=, into=, identity=, precondition=)                  # 只增不改
 @document(target=, fields=, approval=, revalidate=)                # 单例文档 patch
+@amend(target=, into=, select=, sets=)                             # 原地修订数组元素的受限键
 @compile(gate=)                                                     # 给手的 LLM 编译素材
 ```
+
+`@amend` 是 `@append` 的对偶,**只在一种情况下与 append-only 不矛盾**:
+被改的键不是历史的一部分。workitem 的 `acked` 是一张**回执**(「有人看过这一条」),
+记的是注意力不是判定 —— 而 `ref`/`verdict`/`one_line`/`at` 一个字都不许改。
+所以 `sets=` 是**必填白名单**:不声明就等于开放整条改写,`OperationSpec` 当场拒。
+越界与不满足条件**必须抛不许静默跳过**;一条都没真改动 → 不落盘、不 bump。
 
 **`@write(exposure="internal")`** = 这个写**不上 MCP 工具面**,只在实现层存在。
 与 manifest 的 `command_exposure` **正交**:后者只管"进不进 L3 披露包",工具照样注册。
@@ -112,6 +129,9 @@ internal 的写**仍进 manifest 的 mutations**(manifest 得如实说谁能改�
 - `@transition` 迁移的字段**必须**是 `transition_only`;`to`/`from_` 必须在 `choices` 里
 - `@transition` 不许带 `patch_fields` —— 要同时改数据就**拆成两个操作**
 - `@document` 的 `fields` 同样不许含 write-locked;签名 == `fields`,**多一个 key 参数就拒**
+- `@amend` 的 `sets` 必须落在元素 `shape` 声明的键里;不给 `sets` 直接拒
+- `@write(mode="create")` 的 `key_source="derived"` 时签名里**不该有 key 参数**;
+  `injected=(...)` 的参数在签名里但**不上工具面**(调用者身份是典型)
 - 签名必须与 `OperationSpec` 逐字对上
 
 ---
