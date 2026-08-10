@@ -25,6 +25,7 @@
 | ~~**P0**~~ | ~~前置验证：三个未知数~~ | ✅ **已完成** → 走 A 方案 | — |
 | **P1** | 窄 spike：并发领取 + 崩溃 reclaim | 验收 3/4/8 条通过 | ✅ 阻断 P3+ |
 | **P2** | `oc.db` `work_lease` 从建议性升格为权威 | 定序面就位 | ✅ 阻断 P3+ |
+| **P2b** | **authority 换人**：`kanban_tools` 后端从 Hermes 换成 Backlog + `oc.db` | Hermes kanban 退役 | ✅ 阻断 P6/P7 |
 | **P3** | 卡 = 信箱：四个 SECTION + 写权闸 | 层 2 的载体就位 | ✅ 阻断 P4/P5 |
 | **P4** | `FINDING → INHERITED` 沿 DAG 编译器 | 卡间通信就位 | — |
 | **P5** | 关单分流器（→ adr / design / learn_deposit） | 三层连通 | — |
@@ -32,6 +33,8 @@
 | **P7** | 立 ADR + 改 `docs/design/` | 成为现状真相 | — |
 
 **P1 与 P2 可并行**（P1 考的是端到端，P2 改的是 `work_lease` 的授权语义）；**P4 与 P5 可并行**。
+
+**P3–P5（层 2 的四条边）与 P2b（authority 换人）是两条独立的线**，且贵的那条可以后付：`FINDING → INHERITED` 值不值，在 Backlog.md 单机上就能验完，不需要先动一行 brain-mcp。P2b 的报价见 §4.5 与附录 A。
 
 ---
 
@@ -120,6 +123,48 @@
 - **不动 Hermes 的 `kanban.db`**（延续 `runtime-storage-plane.md` §9）。
 - 不改 TTL 默认值。
 - 不引入第二套 Task 状态。
+
+---
+
+## 4.5 P2b —— authority 换人（本计划最贵的一步）
+
+### 4.5.1 接缝比预想窄
+
+| 事实 | 实测 |
+|---|---|
+| Hermes 的 kanban 入口 | `hermes_native.kb()`，**非测试代码只有 3 个调用点**：`execution_adapter.py` · `housekeeping.py:29` · `bridge.py:83` |
+| 真正的大件 | `domains/execution/kanban_tools.py` **1160 行 / 41 个公开函数**，其中 **38 个有活调用点**（死的只有 `find_by_created_by` · `instantiate_template_graph` · `cancel_subgraph`） |
+| 直接调用方 | **16 个非测试文件** |
+| 现成的回归网 | **36 个测试文件**提到 kanban |
+| 耦合方式 | `kanban_tools.py:3-6` 自述它 wrap 的是 `hermes_cli.kanban_db` —— **OC 直接读写 Hermes 的 SQLite**，不是调它的 API。ADR-0033 的纪律只把 import 收成一个口子（`hermes_native`），口子后面仍是 41 个函数对别人的 schema 下 SQL |
+
+⚠️ 上述调用点计数按 `K.<fn>` / `kanban.<fn>` / `kanban_tools.<fn>` 三种别名 grep 得出，量级可信，个位数可能有偏差。动工前重跑一次。
+
+### 4.5.2 方法：换实现，不改调用方
+
+**不要去改那 16 个调用方。** 保住 `kanban_tools` 的函数签名，换掉里面的实现 → 16 个调用方一行不改，36 个测试文件直接变成回归网。这把这一步从"重构半个 brain-mcp"降成"重写 1 个模块 + 让 36 个测试变绿"。
+
+### 4.5.3 真正的难点：41 个函数不是同一种东西
+
+`signal` / `check_run` / `active_runs` / `emit_event` / `closed_runs` 是 **run 语义**，Backlog.md 没有对应物，必须落 `oc.db`。所以替身是**两个后端的合流**（Backlog 管卡、`oc.db` 管 run/lease/事件），不是一对一映射。
+
+**第一刀必须是分堆**，纯读代码、不改行为，但只有做完它才报得准价：
+
+```
+41 个函数 ─┬─ 卡语义      → Backlog CLI --json
+           ├─ run 语义    → oc.db
+           └─ Hermes 独有 → 可弃（连同它的调用方一起评估）
+```
+
+### 4.5.4 净账里有一笔隐藏的贷方
+
+换掉 Hermes kanban 会**删掉**为补它缺口而写的补偿层——见**附录 A**。这不是要迁移的代码，是换完可以拆掉的绷带。
+
+### 4.5.5 明确不做
+
+- 不动 `HERMES_HOME`（86 处引用，是家/路径根，与看板无关）。
+- 不动 Hermes 的 cron（`cron_jobs` / `cron_scheduler` / `cron_adapter`）、`hermes chat`（ADR-0033 reflux 那条路）、`hermes_acp`。
+- **Hermes 不是被删除，是退回常驻事件入口 + 平级手。**
 
 ---
 
@@ -276,6 +321,26 @@ dependencies: []   parent_task_id: ...   assignee: []
 - **存量**：106 件 `work://` ref **零迁移**（身份不变）。旧的五文种单元保持可读，不批量转换——它们关单后自然退役。
 - **过渡期**：现有 Hermes 路径当 **旧 backend adapter 保留**，直到 P1+P2 验收通过且跑满一个真实 WorkItem 周期。
 - **回退**：P3 之前任何阶段回退 = 停用新路径、adapter 切回 Hermes，无数据损失（卡文件本身仍是可读 markdown——这正是第 14 条验收在保的东西）。
+
+---
+
+## 附录 A · Hermes kanban 补偿层清单
+
+**为什么单列**：OC 里有一批模块**只因为 Hermes kanban 缺某个原语而存在**。它们不是要迁移的资产，是换完之后可以拆掉的绷带 —— 这构成 P2b 报价里的贷方。
+
+好消息是**不用猜**：每一处的 docstring 都自己写明了绷带是为哪个伤口打的。以下每条都可核对到 `file:line`。
+
+| 模块 | 行数 | 代码自述的存在理由 | 换完之后 |
+|---|---|---|---|
+| `domains/work/workitem_boards.py` | 176 | `:6`「Hermes **没有任何删除或归档看板的原语**（全仓零命中）：`accept()`/`cancel()` 只归档卡，板目录留着，`kb.list_boards()` 会**永远**把它列出来」；`:15` 自称「在没有回收原语的前提下，**唯一诚实的补偿**」 | **部分死**。`live_boards()`（`:42`）的伤口消失（Backlog 有 `milestone archive`，unit 目录可整体 archive）；但 `board_projects()`（`:80`）与 `pickup_boards()`（`:124`，「谁的活、哪个项目」的业务判断，见 `kanban_tools.py:874`）**是业务逻辑，要留**。⚠️ `live_boards` 有 **6 处调用方**（`housekeeping_tick` · `pull_next` · `board_resources` · `recall_api` · `work_api` · `adapters/kanban`），删它要一并改 |
+| `domains/work/work_lease.py` | 192 | `:9-10`「这是**建议性乐观锁**，不是强一致 claim —— bridge 仍是 run 的唯一持有者（ADR 0010 不动）；租约只影响 `work_next` 的**呈现**，不写 board、不碰原生状态机」 | **不删，升格**。伤口（bridge 持真 run）随 Hermes 降级消失 → 同一张表、同一段事务成为权威 claim。改的是 docstring 里那段自我限制，不是事务实现（选型档 §5.1：**改归属，不是造轮子**） |
+| `domains/execution/kanban_export.py` | 192 | `:3-9`「`hermes-home/kanban/` 今天**完全没有备份**（129 板 · 1231 张卡 · 411 条 run · 约 30MB，被 `.gitignore` deny-by-default 排除）…… 业务层活着、执行层归零」 | **大概率整个死**。卡本身就是中心 Memory 里的 markdown，备份问题自动消失。⚠️ 它在 brain-mcp 里**零 Python 生产消费者**（只有 `selftest_kanban_export.py` 引用）——删之前先确认它不是由脚本/cron 调起的 |
+| `app/adapters/kanban.py` `scan_boards()` | — | `:26`「`known_boards()`（= 存在过的所有板）会随历史线性增长且**永不回落**（Hermes 没有删板原语）。热路径必须只扫**活板**」 | 同第 1 条，随 `live_boards` 一起简化 |
+| `domains/execution/pending.py` | 245 | 「格式（`OC_HITL_REQUEST` marker）住在 **runner 私有模块**里、座舱侧没有；`pending → resolved` 的状态判定**根本没有实现**，只写在 `/next` 的提示词里」 | ❌ **要留，别误删**。它治的是「座舱能力与执行体无关」这条不变式，**与谁当看板无关** |
+
+**小计**：约 **368 行**（`workitem_boards` 的 `live_boards` 那部分 + `kanban_export`）大概率可删，`work_lease` 192 行语义升格但代码基本不动，`pending` 245 行与本次无关。
+
+**动工纪律**：每删一条补偿层，先在 commit message 里引它 docstring 的原话，说明伤口已消失。**不要静默删除**——那些自述是下一个人判断"这是绷带还是必需品"的唯一依据。
 
 ---
 
