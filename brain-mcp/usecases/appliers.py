@@ -184,7 +184,14 @@ def _apply_memory(it):
 # ── team:公网直接改团队声明(ADR 0071 §二,推翻 0064「只收推荐」)──────────────
 # 落点 = team/core/ 的两个声明源。与 project 同型:写 git 内的声明层,过既有 CI 闸,可 revert。
 _TEAM_FILES = {
-    "resource": (os.path.join("capability", "core", "catalog.yaml"), "resources"),
+    # ⚠️ 2026-08-10 修:这里原指 `capability/core/catalog.yaml`,而 `capability/` 顶层
+    #    早被 ADR 0101 拆掉(「半套骨架当顶层」),真相源是 `team/core/catalog.yaml`。
+    #    后果不是崩,是**整个 `scope: resource` 写面自那时起一直死着** ——
+    #    第 236 行 `if not os.path.isfile(path)` 会把每一次调用都拒成
+    #    「团队声明源不存在」。fail-closed 救了数据,但也让它安静地烂了很久:
+    #    唯一会喊的是 `appliers.py --selftest`,而那条断言被 `verify_goal_layer.py`
+    #    的失效路径盖着(同一次 W1 重构),两处失效互相掩护。
+    "resource": (os.path.join("team", "core", "catalog.yaml"), "resources"),
     "role":     (os.path.join("team", "core", "roster.yaml"), "roles"),
 }
 
