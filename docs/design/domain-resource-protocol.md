@@ -4,8 +4,8 @@ title: "Domain Resource Protocol — 一级资源管理协议"
 status: current
 summary: "把一级资源统一成 Domain Manifest 驱动的 truth / ops / facade / manager / disclosure 协议；Team 只管理角色和能力，不再充当所有资源的母域；Progressive Disclosure 消费 manifest 派生的目录，而不是手写第二套暴露清单。已落地:8 份 domain.yaml + 122 条能力目录 → 两级 .gen 派生物(带 sha256 与 5 张索引);6 个 manager 已补齐,余 memory/execution 两格。"
 canon: domain-resource-protocol
-adrs: ["0101", "0034", "0036", "0055", "0069", "0076", "0080", "0081", "0091", "0095", "0097", "0099"]
-last_reconciled: "2026-08-08"
+adrs: ["0104", "0101", "0034", "0036", "0055", "0069", "0076", "0080", "0081", "0091", "0095", "0097", "0099"]
+last_reconciled: "2026-08-10"
 ---
 
 # Domain Resource Protocol
@@ -345,13 +345,21 @@ Goal/Area 已有 truth、ops、resources、mutations。缺 manager。
 Infra 已最接近终态：truth 在 `infra/core`，ops 在 `infra/infra-ops`，manager 是
 `infra-manager`。
 
-要拔的刺：它现在通过 `profile_ask` 特判进入 management。应改成 manifest 产生：
+**那根刺已经拔了**(`e5cc733c`)：management profile 闭集现由
+`disclosure_catalog.profile_ask_management_profiles()` 从各域 manifest 的
+`manager.profile_ask` 派生，不再是 `MANAGEMENT_PROFILES = {"infra-manager"}` 硬编码特判。
+`brain-mcp/domains/team/profile_ask.py` 里仅剩一处**同值兜底**(catalog 读不出时)，
+它是授权闸上的 fail-open，属独立议题，见 ADR 0104「明确不做」。
 
-```text
-domain=infra, manager=infra-manager, task=manage, capabilities=infra.mutate
-```
+**写模型:本域刻意无 typed mutation(ADR 0104)。** `mutations` 恒为空、`manager.tasks`
+**不含** `mutate` —— infra 的写是 `infra-manager` profile 直编 as-code YAML，
+审计边界是 git commit(带 author 与 diff)而非 `mutation_contract`。
+三条支撑判据(写的语义单元跨多文件 · 声明正文 14% 是条目内人读散文 ·
+基座 `upsert_entry` 的零缩进前提与 infra 三张表的 2 缩进不兼容)与重开条件见
+[ADR-0104](../adr/0104-infra-write-model-profile-direct-edit-without-contract.md)。
 
-而不是 `MANAGEMENT_PROFILES = {"infra-manager"}`。
+> **无契约 ≠ 无校验**:`ops.validate` / `checkup` 与 `infra/api.py` 的 fail-loud 读门
+> (缺 `jsonschema` 抛 `SchemaValidatorMissing`,不静默降级)一道不少。
 
 ### 4.5 WorkItem
 

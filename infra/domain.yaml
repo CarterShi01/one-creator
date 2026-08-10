@@ -31,7 +31,13 @@ manager:
   profile: infra-manager
   hand: hermes
   skills: [infra-ops-lifecycle]
-  tasks: [review, propose, mutate, validate, materialize, doctor]
+  tasks: [review, propose, validate, materialize, doctor]
+  note: >-
+    本域的写 = infra-manager profile 直编 as-code YAML,刻意无 typed mutation(ADR 0104)。
+    审计边界是 git commit(带 author 与 diff),不是 mutation_contract;
+    approval 边界是 commit review + ops.validate + CI。
+    故 mutations 恒为空、manager.tasks 不含 mutate —— 这是被声明的选择,不是遗漏。
+    重开此裁决的三条判据见 ADR 0104 末节。
   profile_ask:
     enabled: true
     tasks: [manage]
