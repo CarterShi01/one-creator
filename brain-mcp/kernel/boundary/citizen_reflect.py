@@ -161,7 +161,7 @@ def resource_templates(manager_cls, *, visibility="founder"):
                     "name": fn.__name_meta__,
                     "title": fn.__title__,
                     "mimeType": fn.__mime__,
-                    "annotations": {"audience": ["assistant"],
+                    "annotations": {"audience": list(fn.__audience__),
                                     "priority": fn.__priority__}})
     return out
 
@@ -191,11 +191,12 @@ def resource_list(manager_cls, *, visibility="founder"):
             for key, title in items:
                 templated.append(_listed(_fill(address, key),
                                          "%s-%s" % (_family(fn), key), title,
-                                         fn.__priority__, fn.__mime__))
+                                         fn.__priority__, fn.__mime__,
+                                         fn.__audience__))
         else:
             static.append(_listed(address, fn.__name_meta__,
                                   fn.__list_title__ or fn.__title__,
-                                  fn.__priority__, fn.__mime__))
+                                  fn.__priority__, fn.__mime__, fn.__audience__))
     return {"resources": static + templated}
 
 
@@ -204,10 +205,11 @@ def _family(fn):
     return (fn.__name_meta__ or "").split("-")[0]
 
 
-def _listed(uri, name, title, priority, mime="application/json"):
+def _listed(uri, name, title, priority, mime="application/json",
+            audience=("assistant",)):
     return {"uri": uri, "name": name, "title": title,
             "mimeType": mime,
-            "annotations": {"audience": ["assistant"], "priority": priority}}
+            "annotations": {"audience": list(audience), "priority": priority}}
 
 
 def _visible(fn, visibility):
@@ -247,7 +249,7 @@ def read_uri(manager_cls, uri, *, visibility="founder"):
             if not _visible(fn, visibility):
                 raise ResourceNotFound(uri)
             return _contents(uri, fn(manager, **_read_kwargs(fn, visibility)),
-                             fn.__mime__)
+                             fn.__mime__, fn.__audience__)
         match = _address_re(address).match(str(uri))
         if not match:
             continue
@@ -262,13 +264,14 @@ def read_uri(manager_cls, uri, *, visibility="founder"):
             # 占位符按**出现顺序**依次传成位置参数 —— 方法签名
             # (`surface_scoped(self, project, scope)`)与模板逐段对齐。
             return _contents(uri, fn(manager, *match.groups(),
-                                     **_read_kwargs(fn, visibility)), fn.__mime__)
+                                     **_read_kwargs(fn, visibility)),
+                             fn.__mime__, fn.__audience__)
         except KeyError as error:
             raise ResourceNotFound(uri) from error
     raise ResourceNotFound(uri)
 
 
-def _contents(uri, payload, mime="application/json"):
+def _contents(uri, payload, mime="application/json", audience=("assistant",)):
     """与 `goal_resources._json()` 逐字节一致(`indent=2` · priority 0.8)。
 
     **非 JSON 的载荷原样返回**,不 `json.dumps` —— 把 markdown 塞进 JSON 字符串
@@ -280,7 +283,7 @@ def _contents(uri, payload, mime="application/json"):
         "uri": uri,
         "mimeType": mime,
         "text": text,
-        "annotations": {"audience": ["assistant"], "priority": _CONTENT_PRIORITY},
+        "annotations": {"audience": list(audience), "priority": _CONTENT_PRIORITY},
     }]}
 
 

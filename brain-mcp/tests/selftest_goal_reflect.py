@@ -185,6 +185,35 @@ def main():
     chk("⓪b 非 JSON 载荷**原样返回**,不 json.dumps",
         md["mimeType"] == "text/markdown" and md["text"] == "# 标题\n", md)
 
+    print("── #0c audience:缺省 assistant,可声明成给人也看 ────────────")
+    #
+    # `annotations.audience` = **这份内容给谁看**;与 `visibility`(调用方**有权**看什么)
+    # 是两回事。三处曾硬编码 `["assistant"]`,而 context 的 `repo://`/`work://`/
+    # `artifact://` 是 `["user","assistant"]` —— 硬编码会把它们从用户可见面上
+    # 悄悄摘掉(2026-08-10 · lane-b 025 §3)。
+    class _Aud(_M, profile="p", domain="audprobe"):
+        """探针。"""
+
+        @_read(address="aud://bot", name="b", title="B")
+        def bot_only(self):
+            """缺省。"""
+            return {"a": 1}
+
+        @_read(address="aud://both", name="h", title="H",
+               audience=("user", "assistant"))
+        def both(self):
+            """人也读。"""
+            return {"a": 2}
+
+    _by_uri = {t["uriTemplate"]: t for t in reflect.resource_templates(_Aud)}
+    chk("⓪c 缺省仍是 ['assistant']",
+        _by_uri["aud://bot"]["annotations"]["audience"] == ["assistant"])
+    chk("⓪c 声明了就用声明的",
+        _by_uri["aud://both"]["annotations"]["audience"] == ["user", "assistant"])
+    chk("⓪c `contents` 的 annotations 也跟着走(不只是 templates)",
+        reflect.read_uri(_Aud, "aud://both")["contents"][0]["annotations"]["audience"]
+        == ["user", "assistant"])
+
     print("── #1 工具面零漂移 ──────────────────────────────────────────")
 
     tools = {t["name"]: t for t in reflect.tool_specs(GoalManager)}

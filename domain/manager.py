@@ -61,7 +61,7 @@ def _mark(kind, *, operation=None, **attrs):
 
 def read(*, address=None, visibility="scoped", name=None, title=None,
          list_title=None, priority=0.8, listing=None,
-         mime="application/json", status="implemented"):
+         mime="application/json", audience=("assistant",), status="implemented"):
     """读面。给了 `address` 就是 resource(零常驻),没给就是查询型 tool。
 
     `name` / `title` / `priority` 是 MCP `resources/templates` 的条目元数据;
@@ -80,11 +80,17 @@ def read(*, address=None, visibility="scoped", name=None, title=None,
     `application/vnd.one-creator.artifact+json`),而 **MCP 客户端是按 mimeType
     决定怎么解析载荷的** —— 硬编码成 JSON 不是装饰性差异,
     是「客户端拿到 markdown 却按 JSON 解析」(2026-08-10 · lane-b handoff 023)。
+
+    `audience` 是 MCP `annotations.audience`:**这份内容给谁看**。
+    它与 `visibility` 是两回事 —— 那个是「调用方**有权**看什么」,这个是
+    「这份东西**是写给谁的**」。context 的 `repo://` / `work://` / `artifact://`
+    三个模板是 `["user", "assistant"]`(人也读那些正文),
+    其余是 `["assistant"]`。缺省 `("assistant",)`,所以已迁的域零漂移。
     """
     return _mark("read", operation=OperationSpec("read", status=status),
                  address=address, visibility=visibility, name=name,
                  title=title, list_title=list_title, priority=priority,
-                 listing=listing, mime=mime)
+                 listing=listing, mime=mime, audience=tuple(audience))
 
 
 def write(*, target, fields, mode="upsert", idempotency=None, idempotent_on=(),
