@@ -50,6 +50,7 @@
           "api_binding": "brain-mcp/app/declare_api.py",
           "approval": "explicit-human-confirmation",
           "command_exposure": "hidden",
+          "exposure": "internal",
           "forbidden_fields": [],
           "implemented_by": "team/manager.py",
           "kind": "upsert",
@@ -67,6 +68,7 @@
           "api_binding": "brain-mcp/app/declare_api.py",
           "approval": "explicit-human-confirmation",
           "command_exposure": "hidden",
+          "exposure": "internal",
           "forbidden_fields": [],
           "implemented_by": "team/manager.py",
           "kind": "upsert",
@@ -84,6 +86,7 @@
           "api_binding": "brain-mcp/app/declare_api.py",
           "approval": "explicit-human-confirmation",
           "command_exposure": "l3",
+          "exposure": "tool",
           "forbidden_fields": [],
           "implemented_by": "brain-mcp/app/declare_api.py",
           "kind": "scoped-upsert",
@@ -221,6 +224,7 @@
           "api_binding": "brain-mcp/app/declare_api.py",
           "approval": "explicit-human-confirmation",
           "command_exposure": "l3",
+          "exposure": "tool",
           "forbidden_fields": [
             "exposure",
             "status"
@@ -241,6 +245,7 @@
           "api_binding": "brain-mcp/app/declare_api.py",
           "approval": "explicit-human-confirmation",
           "command_exposure": "hidden",
+          "exposure": "hidden",
           "forbidden_fields": [
             "exposure",
             "status"
@@ -261,6 +266,7 @@
           "api_binding": "brain-mcp/app/declare_api.py",
           "approval": "explicit-human-confirmation",
           "command_exposure": "hidden",
+          "exposure": "hidden",
           "forbidden_fields": [
             "exposure",
             "status"
@@ -281,6 +287,7 @@
           "api_binding": "brain-mcp/app/declare_api.py",
           "approval": "explicit-human-confirmation",
           "command_exposure": "hidden",
+          "exposure": "hidden",
           "forbidden_fields": [
             "exposure",
             "status"
@@ -396,6 +403,7 @@
           "api_binding": "brain-mcp/app/declare_api.py",
           "approval": "explicit-human-confirmation",
           "command_exposure": "l3",
+          "exposure": "tool",
           "forbidden_fields": [
             "status"
           ],
@@ -416,6 +424,7 @@
           "api_binding": "brain-mcp/app/declare_api.py",
           "approval": "explicit-human-confirmation",
           "command_exposure": "l3",
+          "exposure": "tool",
           "forbidden_fields": [
             "budget",
             "status"
@@ -437,6 +446,7 @@
           "api_binding": "brain-mcp/app/declare_api.py",
           "approval": "explicit-human-confirmation",
           "command_exposure": "l3",
+          "exposure": "tool",
           "forbidden_fields": [],
           "implemented_by": "goal/manager.py",
           "kind": "patch",
@@ -626,6 +636,7 @@
           "api_binding": "brain-mcp/domains/memory/memory_api.py",
           "approval": "writer-has-workitem-scope",
           "command_exposure": "l3",
+          "exposure": "tool",
           "forbidden_fields": [],
           "implemented_by": "brain-mcp/domains/memory/memory_api.py",
           "kind": "create-unit",
@@ -643,6 +654,7 @@
           "api_binding": "brain-mcp/domains/memory/memory_api.py",
           "approval": "writer-has-workitem-scope",
           "command_exposure": "l3",
+          "exposure": "tool",
           "forbidden_fields": [],
           "implemented_by": "brain-mcp/domains/memory/memory_api.py",
           "kind": "upsert-document",
@@ -660,6 +672,7 @@
           "api_binding": "brain-mcp/app/learn_api.py",
           "approval": "writer-has-workitem-scope",
           "command_exposure": "l3",
+          "exposure": "tool",
           "forbidden_fields": [],
           "implemented_by": "brain-mcp/app/learn_api.py",
           "kind": "append-note",
@@ -678,6 +691,7 @@
           "api_binding": "brain-mcp/app/cockpit_api.py",
           "approval": "explicit-human-confirmation",
           "command_exposure": "l3",
+          "exposure": "tool",
           "forbidden_fields": [],
           "implemented_by": "brain-mcp/app/cockpit_api.py",
           "kind": "append-note",
@@ -696,6 +710,7 @@
           "api_binding": "brain-mcp/app/cockpit_api.py",
           "approval": "explicit-human-confirmation",
           "command_exposure": "l3",
+          "exposure": "tool",
           "forbidden_fields": [],
           "implemented_by": "brain-mcp/app/cockpit_api.py",
           "kind": "append-index",
@@ -909,6 +924,7 @@
           "api_binding": "brain-mcp/domains/work/workitem_api.py",
           "approval": "explicit-human-confirmation",
           "command_exposure": "l3",
+          "exposure": "tool",
           "forbidden_fields": [
             "artifact_index_ref",
             "context",
@@ -938,6 +954,7 @@
           "api_binding": "brain-mcp/domains/work/workitem_api.py",
           "approval": "explicit-human-confirmation",
           "command_exposure": "l3",
+          "exposure": "tool",
           "forbidden_fields": [
             "artifact_index_ref",
             "context",
@@ -967,6 +984,7 @@
           "api_binding": "brain-mcp/domains/work/workitem_api.py",
           "approval": "explicit-human-confirmation",
           "command_exposure": "l3",
+          "exposure": "tool",
           "forbidden_fields": [
             "artifact_index_ref",
             "context",
@@ -996,6 +1014,7 @@
           "api_binding": "brain-mcp/domains/work/workitem_api.py",
           "approval": "explicit-human-confirmation",
           "command_exposure": "hidden",
+          "exposure": "hidden",
           "forbidden_fields": [
             "artifact_index_ref",
             "context",
@@ -1025,6 +1044,7 @@
           "api_binding": "brain-mcp/domains/work/workitem_api.py",
           "approval": "writer-has-workitem-scope",
           "command_exposure": "hidden",
+          "exposure": "internal",
           "forbidden_fields": [
             "artifact_index_ref",
             "context",
@@ -1054,6 +1074,7 @@
           "api_binding": "brain-mcp/domains/work/workitem_api.py",
           "approval": "writer-has-workitem-scope",
           "command_exposure": "hidden",
+          "exposure": "internal",
           "forbidden_fields": [
             "artifact_index_ref",
             "context",
@@ -1083,6 +1104,7 @@
           "api_binding": "brain-mcp/domains/work/workitem_api.py",
           "approval": "writer-has-workitem-scope",
           "command_exposure": "hidden",
+          "exposure": "tool",
           "forbidden_fields": [],
           "implemented_by": "brain-mcp/domains/work/workitem_api.py",
           "kind": "append-audit",
@@ -1100,6 +1122,7 @@
           "api_binding": "brain-mcp/domains/work/workitem_api.py",
           "approval": "explicit-human-confirmation",
           "command_exposure": "l3",
+          "exposure": "tool",
           "forbidden_fields": [],
           "implemented_by": "brain-mcp/domains/work/workitem_api.py",
           "kind": "converge-plan",
@@ -1359,6 +1382,7 @@
         "approval": "explicit-human-confirmation",
         "command_exposure": "l3",
         "domain": "goal",
+        "exposure": "tool",
         "kind": "upsert",
         "status": "implemented",
         "tool": "area_upsert"
@@ -1368,6 +1392,7 @@
         "approval": "explicit-human-confirmation",
         "command_exposure": "l3",
         "domain": "goal",
+        "exposure": "tool",
         "kind": "patch",
         "status": "implemented",
         "tool": "focus_update"
@@ -1377,6 +1402,7 @@
         "approval": "explicit-human-confirmation",
         "command_exposure": "l3",
         "domain": "goal",
+        "exposure": "tool",
         "kind": "upsert",
         "status": "implemented",
         "tool": "goal_upsert"
@@ -1386,6 +1412,7 @@
         "approval": "writer-has-workitem-scope",
         "command_exposure": "l3",
         "domain": "context",
+        "exposure": "tool",
         "kind": "append-note",
         "status": "implemented",
         "tool": "learn_deposit"
@@ -1395,6 +1422,7 @@
         "approval": "writer-has-workitem-scope",
         "command_exposure": "hidden",
         "domain": "workitem",
+        "exposure": "internal",
         "kind": "amend-ledger",
         "status": "implemented",
         "tool": "ledger_ack"
@@ -1404,6 +1432,7 @@
         "approval": "writer-has-workitem-scope",
         "command_exposure": "hidden",
         "domain": "workitem",
+        "exposure": "internal",
         "kind": "append-ledger",
         "status": "implemented",
         "tool": "ledger_append"
@@ -1413,6 +1442,7 @@
         "approval": "writer-has-workitem-scope",
         "command_exposure": "l3",
         "domain": "context",
+        "exposure": "tool",
         "kind": "upsert-document",
         "status": "implemented",
         "tool": "memory_doc_write"
@@ -1422,6 +1452,7 @@
         "approval": "explicit-human-confirmation",
         "command_exposure": "l3",
         "domain": "context",
+        "exposure": "tool",
         "kind": "append-index",
         "status": "implemented",
         "tool": "memory_ingest_adr"
@@ -1431,6 +1462,7 @@
         "approval": "writer-has-workitem-scope",
         "command_exposure": "l3",
         "domain": "context",
+        "exposure": "tool",
         "kind": "create-unit",
         "status": "implemented",
         "tool": "memory_unit_open"
@@ -1440,6 +1472,7 @@
         "approval": "explicit-human-confirmation",
         "command_exposure": "l3",
         "domain": "context",
+        "exposure": "tool",
         "kind": "append-note",
         "status": "implemented",
         "tool": "memory_write"
@@ -1449,6 +1482,7 @@
         "approval": "explicit-human-confirmation",
         "command_exposure": "hidden",
         "domain": "project",
+        "exposure": "hidden",
         "kind": "terminal-archived",
         "status": "implemented",
         "tool": "project_archive"
@@ -1458,6 +1492,7 @@
         "approval": "explicit-human-confirmation",
         "command_exposure": "hidden",
         "domain": "project",
+        "exposure": "hidden",
         "kind": "terminal-paused",
         "status": "implemented",
         "tool": "project_pause"
@@ -1467,6 +1502,7 @@
         "approval": "explicit-human-confirmation",
         "command_exposure": "hidden",
         "domain": "project",
+        "exposure": "hidden",
         "kind": "terminal-active",
         "status": "implemented",
         "tool": "project_resume"
@@ -1476,6 +1512,7 @@
         "approval": "explicit-human-confirmation",
         "command_exposure": "l3",
         "domain": "project",
+        "exposure": "tool",
         "kind": "upsert",
         "status": "implemented",
         "tool": "project_upsert"
@@ -1485,6 +1522,7 @@
         "approval": "explicit-human-confirmation",
         "command_exposure": "hidden",
         "domain": "team",
+        "exposure": "internal",
         "kind": "upsert",
         "status": "implemented",
         "tool": "resource_upsert"
@@ -1494,6 +1532,7 @@
         "approval": "explicit-human-confirmation",
         "command_exposure": "hidden",
         "domain": "team",
+        "exposure": "internal",
         "kind": "upsert",
         "status": "implemented",
         "tool": "role_upsert"
@@ -1503,6 +1542,7 @@
         "approval": "explicit-human-confirmation",
         "command_exposure": "l3",
         "domain": "team",
+        "exposure": "tool",
         "kind": "scoped-upsert",
         "status": "implemented",
         "tool": "team_upsert"
@@ -1512,6 +1552,7 @@
         "approval": "explicit-human-confirmation",
         "command_exposure": "l3",
         "domain": "workitem",
+        "exposure": "tool",
         "kind": "converge-plan",
         "status": "implemented",
         "tool": "workitem_abandon"
@@ -1521,6 +1562,7 @@
         "approval": "explicit-human-confirmation",
         "command_exposure": "l3",
         "domain": "workitem",
+        "exposure": "tool",
         "kind": "terminal-accepted",
         "status": "implemented",
         "tool": "workitem_accept"
@@ -1530,6 +1572,7 @@
         "approval": "explicit-human-confirmation",
         "command_exposure": "hidden",
         "domain": "workitem",
+        "exposure": "hidden",
         "kind": "terminal-canceled",
         "status": "implemented",
         "tool": "workitem_cancel"
@@ -1539,6 +1582,7 @@
         "approval": "explicit-human-confirmation",
         "command_exposure": "l3",
         "domain": "workitem",
+        "exposure": "tool",
         "kind": "create",
         "status": "implemented",
         "tool": "workitem_create"
@@ -1548,6 +1592,7 @@
         "approval": "writer-has-workitem-scope",
         "command_exposure": "hidden",
         "domain": "workitem",
+        "exposure": "tool",
         "kind": "append-audit",
         "status": "implemented",
         "tool": "workitem_ledger"
@@ -1557,6 +1602,7 @@
         "approval": "explicit-human-confirmation",
         "command_exposure": "l3",
         "domain": "workitem",
+        "exposure": "tool",
         "kind": "cas-update",
         "status": "implemented",
         "tool": "workitem_update"
@@ -1683,7 +1729,7 @@
     }
   },
   "schema_version": 1,
-  "source_sha256": "d30ef3528c5d47b238b01fc78d9587ec34b9baa238ad9e12483a8c1bdd210599",
+  "source_sha256": "8116583e6a5ee87c6eae74bfb0ca13dbc423b2d6a6401984e94fa157ad3499c2",
   "sources": [
     "team/domain.yaml",
     "project/domain.yaml",

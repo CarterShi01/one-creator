@@ -132,6 +132,7 @@ mutations:
   validate_after: &id001
   - PYTHONPATH=brain-mcp python3 brain-mcp/tests/selftest_memory_center.py
   status: implemented
+  exposure: tool
 - name: memory_doc_write
   kind: upsert-document
   writes:
@@ -144,6 +145,7 @@ mutations:
   command_exposure: l3
   validate_after: *id001
   status: implemented
+  exposure: tool
 - name: learn_deposit
   kind: append-note
   writes:
@@ -158,6 +160,7 @@ mutations:
   - PYTHONPATH=brain-mcp python3 brain-mcp/tests/selftest_reflux.py
   - PYTHONPATH=brain-mcp python3 brain-mcp/tests/selftest_memory.py
   status: implemented
+  exposure: tool
 - name: memory_write
   kind: append-note
   writes:
@@ -172,6 +175,7 @@ mutations:
   - PYTHONPATH=brain-mcp python3 brain-mcp/tests/selftest_memory.py
   status: implemented
   note: 座舱兼容面;项目与 global-notes 均已写入中心 Memory 根,不再写旧 projects/<slug>/memory.md。
+  exposure: tool
 - name: memory_ingest_adr
   kind: append-index
   writes:
@@ -184,6 +188,7 @@ mutations:
   command_exposure: l3
   validate_after: *id002
   status: implemented
+  exposure: tool
 ops:
   validate:
   - PYTHONPATH=brain-mcp python3 brain-mcp/tests/selftest_memory_center.py

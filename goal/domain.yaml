@@ -54,6 +54,7 @@ mutations:
   tool: goal_upsert
   api_binding: brain-mcp/app/declare_api.py
   implemented_by: goal/manager.py
+  exposure: tool
   command_exposure: l3
   validate_after:
   - python3 goal/goal-ops/validate_goals.py
@@ -70,6 +71,7 @@ mutations:
   tool: area_upsert
   api_binding: brain-mcp/app/declare_api.py
   implemented_by: goal/manager.py
+  exposure: tool
   command_exposure: l3
   validate_after:
   - python3 goal/goal-ops/validate_goals.py
@@ -84,6 +86,7 @@ mutations:
   tool: focus_update
   api_binding: brain-mcp/app/declare_api.py
   implemented_by: goal/manager.py
+  exposure: tool
   command_exposure: l3
   validate_after:
   - python3 goal/goal-ops/validate_goals.py

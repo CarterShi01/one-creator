@@ -42,13 +42,30 @@ def implemented_resource_templates(catalog=None):
     return sorted(templates)
 
 
-def mutation_tools(*, domains=None, command_exposure=None, catalog=None):
+def mutation_tools(*, domains=None, command_exposure=None, catalog=None,
+                   include_internal=False):
+    """本域**工具面上**的写动词。
+
+    ★ 2026-08-11:排除 `exposure == "internal"`。它们**压根没注册成 MCP 工具** ——
+    是门面底下的 typed 写(`ledger_append`/`ledger_ack` 之于 `workitem_ledger`,
+    `role_upsert`/`resource_upsert` 之于 `team_upsert`)。
+
+    此前 manifest 根本不落 `exposure`,这里也就无从过滤,于是这个函数派生出的
+    "工具面"多出四个名字。而它的下游是 `persona.WORKITEM_MUTATIONS` 与 `DECLARE`
+    —— **意图闭集**。闭集多了四个没注册的工具,`selftest_platform` 的总闸就对不上;
+    真正的风险是反过来:哪天有人照着这个闭集去发权限,就发出了四个不存在的面。
+
+    `include_internal=True` 给确实要看"全部 typed 写"的调用方(审计/清单),
+    默认不给 —— 默认值该是那个不会出事的。
+    """
     catalog = catalog or load()
     wanted_domains = set(domains or [])
     out = []
     for name, item in ((catalog.get("indexes") or {}).get("mutations_by_name") or {}).items():
         domain = item.get("domain")
         if wanted_domains and domain not in wanted_domains:
+            continue
+        if not include_internal and item.get("exposure") == "internal":
             continue
         if command_exposure and item.get("command_exposure") != command_exposure:
             continue

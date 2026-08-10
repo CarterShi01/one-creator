@@ -104,6 +104,20 @@ def build(manager_cls):
             "tool": name,
             "api_binding": extra["mutation_api_binding"],
             "implemented_by": "%s/manager.py" % domain,
+            # ★ 2026-08-11:`exposure` 此前**根本没落进 manifest** —— 而类上它有三档
+            # (tool / internal / hidden)。少这一格的后果很具体:`ledger_append`、
+            # `ledger_ack`(workitem)与 `role_upsert`、`resource_upsert`(team)
+            # 都是 `internal`,manifest 却把它们和真工具混在一张表里,于是
+            # `disclosure_catalog.mutation_tools()` 派生出的"工具面"多出四个
+            # **压根没注册成工具**的名字。
+            #
+            # manifest 的唯一职责就是说清「这个域的面上有什么」。少一格 = 它在说假话
+            # —— 与 infra 的 `mutate`、context §4.6、`_known_skills()` 并集同一族。
+            #
+            # ⚠️ 与 `command_exposure` 不是一回事,两个都要:
+            #   exposure         = MCP **工具面**(注册不注册、进不进 L3 阶段档)
+            #   command_exposure = **斜杠命令面**(/xxx 里看不看得见)
+            "exposure": operation.exposure,
             "command_exposure": operation.command_exposure,
             "validate_after": [validator.command() for validator in operation.validators],
             "status": operation.status,
@@ -128,7 +142,11 @@ def build(manager_cls):
         if item["name"] in reflected:
             raise SystemExit("extra_mutations 不许覆盖反射出的 %s —— "
                              "反射看得见的就该由反射说了算" % item["name"])
-        mutations.append(dict(item))
+        # 手写门面**默认就在工具面上** —— 它们存在的理由正是"手面上的那个动词"。
+        # 想说别的自己在 `extra_mutations` 里写明,不给默认值会让这一格重新变空。
+        entry = dict(item)
+        entry.setdefault("exposure", "tool")     # 追在末尾,`name` 仍是第一行
+        mutations.append(entry)
 
     ops = dict(extra.get("ops") or {})
     derived_validate = []

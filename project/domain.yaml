@@ -43,6 +43,7 @@ mutations:
   tool: project_upsert
   api_binding: brain-mcp/app/declare_api.py
   implemented_by: project/manager.py
+  exposure: tool
   command_exposure: l3
   validate_after:
   - python3 project/materialize/model/validate_projects.py
@@ -58,6 +59,7 @@ mutations:
   tool: project_archive
   api_binding: brain-mcp/app/declare_api.py
   implemented_by: project/manager.py
+  exposure: hidden
   command_exposure: hidden
   validate_after:
   - python3 project/materialize/model/validate_projects.py
@@ -73,6 +75,7 @@ mutations:
   tool: project_pause
   api_binding: brain-mcp/app/declare_api.py
   implemented_by: project/manager.py
+  exposure: hidden
   command_exposure: hidden
   validate_after:
   - python3 project/materialize/model/validate_projects.py
@@ -88,6 +91,7 @@ mutations:
   tool: project_resume
   api_binding: brain-mcp/app/declare_api.py
   implemented_by: project/manager.py
+  exposure: hidden
   command_exposure: hidden
   validate_after:
   - python3 project/materialize/model/validate_projects.py

@@ -112,6 +112,10 @@ def compile_catalog() -> dict:
                 "approval": item["approval"],
                 "tool": item.get("tool"),
                 "api_binding": item.get("api_binding"),
+                # ★ 2026-08-11:`exposure` 要**透传**。同一格在 manifest 与本索引
+                # 各丢了一次 —— 下游 `disclosure_catalog.mutation_tools()` 想过滤
+                # internal 也无从下手,于是"工具面"里混着四个没注册成工具的名字。
+                "exposure": item.get("exposure"),
                 "command_exposure": item.get("command_exposure"),
                 "status": item.get("status", "implemented"),
             }

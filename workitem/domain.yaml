@@ -55,6 +55,7 @@ mutations:
   tool: workitem_create
   api_binding: brain-mcp/domains/work/workitem_api.py
   implemented_by: workitem/manager.py
+  exposure: tool
   command_exposure: l3
   validate_after:
   - python3 workitem/workitem-ops/validate_workitems.py
@@ -79,6 +80,7 @@ mutations:
   tool: workitem_update
   api_binding: brain-mcp/domains/work/workitem_api.py
   implemented_by: workitem/manager.py
+  exposure: tool
   command_exposure: l3
   validate_after:
   - python3 workitem/workitem-ops/validate_workitems.py
@@ -103,6 +105,7 @@ mutations:
   tool: workitem_accept
   api_binding: brain-mcp/domains/work/workitem_api.py
   implemented_by: workitem/manager.py
+  exposure: tool
   command_exposure: l3
   validate_after:
   - python3 workitem/workitem-ops/validate_workitems.py
@@ -127,6 +130,7 @@ mutations:
   tool: workitem_cancel
   api_binding: brain-mcp/domains/work/workitem_api.py
   implemented_by: workitem/manager.py
+  exposure: hidden
   command_exposure: hidden
   validate_after:
   - python3 workitem/workitem-ops/validate_workitems.py
@@ -151,6 +155,7 @@ mutations:
   tool: ledger_append
   api_binding: brain-mcp/domains/work/workitem_api.py
   implemented_by: workitem/manager.py
+  exposure: internal
   command_exposure: hidden
   validate_after:
   - python3 workitem/workitem-ops/validate_workitems.py
@@ -175,6 +180,7 @@ mutations:
   tool: ledger_ack
   api_binding: brain-mcp/domains/work/workitem_api.py
   implemented_by: workitem/manager.py
+  exposure: internal
   command_exposure: hidden
   validate_after:
   - python3 workitem/workitem-ops/validate_workitems.py
@@ -192,6 +198,7 @@ mutations:
   validate_after:
   - python3 workitem/workitem-ops/validate_workitems.py
   status: implemented
+  exposure: tool
 - name: workitem_abandon
   kind: converge-plan
   writes:
@@ -205,6 +212,7 @@ mutations:
   validate_after:
   - python3 workitem/workitem-ops/validate_workitems.py
   status: implemented
+  exposure: tool
 ops:
   validate:
   - python3 workitem/workitem-ops/validate_workitems.py

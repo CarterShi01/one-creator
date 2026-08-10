@@ -65,10 +65,18 @@ ok.append(check("L1 /ocgoal 带 command 元数据",
                 goal and goal.get("command_file") == "team/core/commands/ocgoal.md"
                 and "area new" in (goal.get("argument_hint") or ""), goal))
 
+# 这是一条**闭集**断言:多一个少一个都红。那正是它的价值 —— 往命令面上加动词
+# 必须是有意的一次改动,顺手加进来会被这一行拦住。所以它"会过期"不是缺陷,
+# 是设计;过期时该做的是确认新动词确实该上命令面,然后更新这一行。
+#
+# ★ 2026-08-11 加入 `focus_update`:它 `command_exposure="l3"` 且确有命令面 ——
+#   `/ocgoal focus`(`team/core/commands/ocgoal.md` 的 argument-hint 与 A 节)。
+#   此前这条一直红着,因为断言写在 `focus_update` 出现之前,没跟着更新。
 ok.append(check("命令可见的 declare mutation 闭集",
                 set(disclosure_catalog.mutation_tools(
                     domains={"team", "project", "goal"}, command_exposure="l3"))
-                == {"team_upsert", "project_upsert", "goal_upsert", "area_upsert"}))
+                == {"team_upsert", "project_upsert", "goal_upsert", "area_upsert",
+                    "focus_update"}))
 ok.append(check("WorkItem mutation 全集",
                 set(disclosure_catalog.mutation_tools(domains={"workitem"}))
                 == {"workitem_create", "workitem_update", "workitem_accept",
