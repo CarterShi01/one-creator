@@ -173,19 +173,30 @@ def of_citizen_document(citizen_cls):
     """Citizen 的持久化文档 schema,用于证明它覆盖旧的严格 JSON Schema。"""
     properties = {citizen_cls.__key__: of_field(citizen_cls.__key_field__)}
     properties.update(of_fields(citizen_cls, include_write_locked=True))
+    from .citizen import _is_optional                            # noqa: PLC0415
     item_schema = {
         "type": "object",
         "additionalProperties": False,
-        "required": [citizen_cls.__key__, *citizen_cls.__fields__],
+        # **只有真必填的进 required** —— 判据与 `Field.violations` 同一条
+        # (注解带 `| None` 就是可选)。原来把 `__fields__` 整个铺进去,
+        # 于是 project 的 division/goals/members/board 会被说成必填。
+        "required": [citizen_cls.__key__,
+                     *(n for n, spec in citizen_cls.__fields__.items()
+                       if not _is_optional(spec))],
         "properties": properties,
     }
-    list_key = citizen_cls.__store__.list_key
+    # 容器形状随 store 走:`YamlList` 是「一个文件一个列表」,`YamlDir` 是
+    # 「一个文件就是一条」—— 后者的文档**就是** item 本身,没有外层。
+    list_key = getattr(citizen_cls.__store__, "list_key", None)
+    if list_key is None:
+        return item_schema
+    version_key = getattr(citizen_cls.__store__, "version_key", "version")
     return {
         "type": "object",
         "additionalProperties": False,
-        "required": ["version", list_key],
+        "required": [version_key, list_key],
         "properties": {
-            "version": {"type": "integer", "const": 1},
+            version_key: {"type": "integer", "const": 1},
             list_key: {"type": "array", "minItems": 1, "items": item_schema},
         },
     }

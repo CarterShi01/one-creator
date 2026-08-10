@@ -16,7 +16,7 @@ audiences: [founder, partner]
 exposure: scoped
 source_refs:
   - docs/design/project-declaration-layer.md
-  - project/core/project.schema.json
+  - project/model.py
 deployment_evidence:
   - project/project-ops/checkup.py
 relations:

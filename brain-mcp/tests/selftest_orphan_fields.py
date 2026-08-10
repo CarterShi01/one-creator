@@ -50,7 +50,14 @@ SCHEMAS = [
     ("infra/core/hands.schema.json", "infra/core"),
     ("infra/core/machines.schema.json", "infra/core"),
     ("infra/core/components.schema.json", "infra/core"),
-    ("project/core/project.schema.json", "project/core"),
+]
+
+# 已迁到对象模型的公民:字段面从**类**反射,不再有 `.schema.json` 文件可读。
+# 闸的意图一个字没变(声明了字段却没人消费 = 孤儿),换的只是字段面从哪来。
+# ★ 2026-08-10(ADR 0103 · A-3):project 的 schema 已删,它的字段真相在
+#   `project/model.py`。infra 三份仍是手写 schema(ADR 0104 裁定它刻意无写契约)。
+REFLECTED = [
+    ("project/model.py", "project.model:Project", "project/core"),
 ]
 
 # 搜消费者时**排除**声明自己的家(否则 schema 提到自己就算有消费者了)。
@@ -91,6 +98,19 @@ for rel, home in SCHEMAS:
         continue
     names = set()
     field_names(json.load(open(path, encoding="utf-8")), names)
+    for name in names:
+        declared.setdefault(name, home)
+
+# 已迁公民:字段面从类反射(`domain.schema.of_citizen_document` 产出的形状
+# 与手写 schema 同构,所以下面 `field_names()` 原样能用)。
+for _rel, target, home in REFLECTED:
+    if REPO not in sys.path:
+        sys.path.insert(0, REPO)
+    module_name, class_name = target.split(":")
+    citizen = getattr(__import__(module_name, fromlist=[class_name]), class_name)
+    from domain import schema as _reflect                             # noqa: PLC0415
+    names = set()
+    field_names(_reflect.of_citizen_document(citizen), names)
     for name in names:
         declared.setdefault(name, home)
 

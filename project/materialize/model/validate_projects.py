@@ -79,6 +79,18 @@ def _hermes_projects():
     return set(n for n in os.listdir(d) if os.path.isdir(os.path.join(d, n)))
 
 
+def _project_cls():
+    """惰性 import —— 校验器可能在没把 repo 根放进 sys.path 的场合被直接跑。"""
+    import sys                                                    # noqa: PLC0415
+    # project/materialize/model/validate_projects.py → 上溯 4 层才是 repo 根
+    root = os.path.dirname(os.path.dirname(os.path.dirname(
+        os.path.dirname(os.path.abspath(__file__)))))
+    if root not in sys.path:
+        sys.path.insert(0, root)
+    from project.model import Project                             # noqa: PLC0415
+    return Project
+
+
 def _f(code, level, detail, slug=None):
     """一条发现。`code` 是**稳定标识符** —— 下游(project-ops/checkup.py 的 S1)按它引用,
     不解析文案。加新检查时给新 code,不要复用旧的。"""
@@ -99,24 +111,26 @@ def check():
     if not raw:
         return [_f("S1-no-declarations", "error", "project/core/ 下没有任何项目声明")]
 
-    # 1. schema
-    schema = None
-    try:
-        import jsonschema
-        schema = json.load(open(os.path.join(CORE, "project.schema.json"), encoding="utf-8"))
-    except ImportError:
-        out.append(_f("S1-schema-skipped", "warn", "jsonschema 未装,跳过 schema 校验"))
-    except Exception as e:
-        out.append(_f("S1-schema", "error", f"project.schema.json 读不了:{e}"))
-
-    if schema is not None:
-        import jsonschema
-        for stem, rec in raw:
-            try:
-                jsonschema.validate(rec, schema)
-            except Exception as e:
-                out.append(_f("S1-schema", "error",
-                              f"{stem}.yaml 不过 schema:{str(e).splitlines()[0]}", stem))
+    # 1. 形状 —— 由 `Project` 类判,不再读 `core/project.schema.json`(ADR 0103 · A-3 · G8)
+    #
+    # ⚠️ 换掉的不只是实现,还有**这道闸的可靠性**:旧路 `import jsonschema` 失败时
+    # 只记一条 `warn` 然后**整段跳过** —— 也就是说在任何没装 jsonschema 的机器上
+    # (本仓的 Ubuntu 开发机就是),schema 校验**从来没有真的跑过**,而 CI 是绿的。
+    # 「缺依赖」与「数据合法」被压成了同一个结果,那是本仓已经记过一次的教训
+    # (`workitem/api.py::SchemaValidatorMissing` 的整段 docstring)。
+    #
+    # `Project.check()` 只依赖 stdlib + PyYAML,处处都跑得动 —— 闸从"可能没跑"
+    # 变成"一定跑了"。覆盖度由 `project/project-ops/selftest_schema_coverage.py`
+    # 证明(38 条:每条 schema 约束一个反证 + 反射 schema 与手写逐条对账)。
+    for stem, rec in raw:
+        try:
+            problems = _project_cls()._from_row(rec).check()
+        except Exception as e:                                    # noqa: BLE001
+            out.append(_f("S1-schema", "error",
+                          f"{stem}.yaml 读不成一条 Project:{e}", stem))
+            continue
+        for problem in problems:
+            out.append(_f("S1-schema", "error", f"{stem}.yaml {problem}", stem))
 
     # 2. 文件名 == slug + slug 形状
     for stem, rec in raw:

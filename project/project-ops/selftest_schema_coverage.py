@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""`project.schema.json` 能不能删 —— 两个方向都验(ADR 0103 · A-3 · G8)。
+"""`project.schema.json` **已删**,本文件是它留下的那道闸(ADR 0103 · A-3 · G8)。
 
     python3 project/project-ops/selftest_schema_coverage.py
 
@@ -16,13 +16,16 @@
 stdlib。**不需要 `jsonschema`** —— 这正是把契约挪进声明层换来的:
 判断"这份 schema 还有没有用"这件事,自己不再需要那份 schema 的运行时。
 
-## 删之前还要看第三件
+## 它删了之后这个文件还有什么用
 
-`validate_projects.py` 的 S1-schema 那一档仍在读它。删 schema 意味着那一档
-改由 `Project.check_all()` 顶 —— 覆盖是够的(本文件证明),但**那是一次行为替换**,
-要跟着改校验器,不是只删文件。
+对账那一半没了对账对象,**反证那一半仍然承重**:`Project` 的每条约束都有一个
+违例守着。schema 走了以后,这些断言就是「那些约束还在不在」的唯一证据 ——
+删一条 `maxlen` 不会有任何别的闸红。
+
+**已删的那份 schema 的全文快照留在下面的 `HAND_SCHEMA` 里**,
+对账继续跑:它现在证明的是「类没有偏离迁移那天的契约」。
+真要放宽某条约束,就同时改这里 —— 那一步是有意的,应该看得见。
 """
-import json
 import os
 import sys
 
@@ -34,7 +37,75 @@ from domain import schema as reflect                                  # noqa: E4
 from project.model import Project                                     # noqa: E402
 
 OK = []
-SCHEMA = os.path.join(REPO, "project", "core", "project.schema.json")
+
+# ── 已删的 `project/core/project.schema.json` 的约束快照 ──────────────────────
+#
+# 迁移那天(2026-08-10)它的原文,只留约束、去掉 description。
+# 对账拿它当基准:证明的不再是"类跟得上 schema",而是**"类没有偏离迁移那天的契约"**。
+# 要放宽某条约束就同时改这里 —— 那一步是有意的,应该看得见,而不是悄悄消失。
+HAND_SCHEMA = {
+    "required": [
+        "slug",
+        "title",
+        "category",
+        "area",
+        "description"
+    ],
+    "properties": {
+        "slug": {
+            "type": "string",
+            "pattern": "^[a-z0-9](?:[a-z0-9._-]{0,62}[a-z0-9])?$"
+        },
+        "title": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 80
+        },
+        "category": {
+            "type": "string"
+        },
+        "area": {
+            "type": "string",
+            "pattern": "^[a-z0-9](?:[a-z0-9._-]{0,30}[a-z0-9])?$"
+        },
+        "description": {
+            "type": "string",
+            "minLength": 1
+        },
+        "division": {
+            "type": "string"
+        },
+        "exposure": {
+            "type": "string",
+            "enum": [
+                "private",
+                "public"
+            ],
+            "default": "private"
+        },
+        "members": {
+            "type": "array",
+            "maxItems": 200,
+            "uniqueItems": True,
+            "items": {
+                "type": "string",
+                "pattern": "^[a-z][a-z0-9-]{0,30}[a-z0-9]$"
+            }
+        },
+        "board": {
+            "type": "string",
+            "pattern": "^[a-z0-9](?:[a-z0-9._-]{0,62}[a-z0-9])?$"
+        },
+        "goals": {
+            "type": "array",
+            "minItems": 1,
+            "items": {
+                "type": "string",
+                "pattern": "^[a-z0-9](?:[a-z0-9._-]{0,30}[a-z0-9])?$"
+            }
+        }
+    }
+}
 
 
 def chk(label, cond, got=None):
@@ -101,9 +172,8 @@ def main():
     rejects("⑭b exposure 缺席要拒(已知加严,理由见注释)", exposure=_DELETE)
     rejects("⑮ 未声明字段要拒(additionalProperties: false)", flavour="spicy")
 
-    print("── 对账:反射出的 schema == 手写那份 ────────────────────────")
-    with open(SCHEMA, encoding="utf-8") as stream:
-        hand = json.load(stream)
+    print("── 对账:反射出的 schema == 迁移那天的契约快照 ──────────────")
+    hand = HAND_SCHEMA
     keys = ("type", "enum", "pattern", "minLength", "maxLength", "minItems",
             "maxItems", "uniqueItems", "items")
     # 类比手写 schema **严一档**的地方,每条都要有理由。
@@ -148,14 +218,15 @@ def main():
         all(n in fields for n in hand["required"]),
         [n for n in hand["required"] if n not in fields])
 
-    print("── 删它还差什么 ────────────────────────────────────────────")
+    print("── 旧路确实没了 ────────────────────────────────────────────")
+    chk("⑲ `project/core/project.schema.json` 已删",
+        not os.path.isfile(os.path.join(REPO, "project", "core", "project.schema.json")))
     validator = os.path.join(REPO, "project", "materialize", "model",
                              "validate_projects.py")
     with open(validator, encoding="utf-8") as stream:
-        still_reads = "project.schema.json" in stream.read()
-    chk("⑲ `validate_projects.py` 仍在读它 ⇒ 删 schema 是一次**行为替换**,"
-        "要跟着把 S1-schema 那一档换成 `Project.check_all()`",
-        still_reads and os.path.isfile(SCHEMA), (still_reads, os.path.isfile(SCHEMA)))
+        text = stream.read()
+    chk("⑲ 校验器改用 `Project` 判形状,不再 jsonschema.validate 项目声明",
+        "jsonschema.validate(rec" not in text and "_project_cls()" in text)
 
     print("\nproject schema coverage: %d 过 · %d 败" % (sum(OK), len(OK) - sum(OK)))
     return all(OK)
