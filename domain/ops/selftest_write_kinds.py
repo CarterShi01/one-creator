@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""写族三形态的**最小冒烟**(ADR 0103 · A1)。
+"""写族四形态的**最小冒烟**(ADR 0103 · A1)。
 
     python3 domain/ops/selftest_write_kinds.py
 
@@ -8,8 +8,9 @@
 
     @transition   状态迁移 + from_ 闸 + transition_only 强制
     @append       只增不改 + identity 去重 + server_managed 覆盖
+    @document     单例文档 patch(无主键)+ 「没给 = 不碰」+ 整文件回滚
     precondition  CAS 前置(A1a:workitem 六条里四条带它,goal 一条都没有)
-    YamlDir       每实例一份文件
+    YamlDir       每实例一份文件 · BodyFile 正文侧车 · InjectedStore truth 在仓外
 
 **它不是 workitem 的替身。** 真压测在 A3 —— 这里只保证基座自己站得住,
 让 A2/P2 不必等 workitem 才发现基座错了。
@@ -214,6 +215,49 @@ def main():
         chk("⑳ 实现里的 CAS 不成立要抛", False)
     except AssertionError:
         chk("⑳ 实现里的 CAS 不成立要抛", True)
+
+    print("── @document(单例文档)────────────────────────────────────")
+    from domain import Document, YamlDoc, document
+
+    doc_path = os.path.join(root, "focus.yaml")
+    with open(doc_path, "w", encoding="utf-8") as stream:
+        stream.write("main_thread: 老主线\nweek_top:\n- a\nnot_doing:\n- b\n")
+
+    class Toy(Document, store=YamlDoc(doc_path)):
+        """玩具单例。"""
+        main_thread: str = nonempty(maxlen=40)
+        week_top: list = field(factory=list, item=item())
+        not_doing: list = field(factory=list, item=item())
+
+    class Solo(Manager, owns=[Toy], profile="solo-manager", domain="solo"):
+        """单例域。"""
+
+        @document(target=Toy, fields=("main_thread", "week_top"),
+                  approval=HumanConfirmation)
+        def toy_update(self, main_thread: str = None, week_top: list = None):
+            """改主线与本周三件。"""
+            return Toy.patch({"main_thread": main_thread, "week_top": week_top})
+
+    solo = Solo()
+    out = solo.invoke("toy_update", main_thread="新主线")
+    chk("㉑ patch 落地", Toy.current().main_thread == "新主线", out)
+    chk("㉒ 没给的字段一个都没碰(不是 upsert 的「保留旧值」,是根本没进 changes)",
+        Toy.current().not_doing == ["b"] and Toy.current().week_top == ["a"]
+        and out["changed"] == ["main_thread"], out)
+    expect("㉓ 违反字段约束 → InvariantError,文件不留半成品", Exception,
+           lambda: solo.invoke("toy_update", main_thread="x" * 41))
+    chk("㉓ 回滚干净", Toy.current().main_thread == "新主线")
+    expect("㉔ 绕过 invoke 直调 patch 应拒", CitizenError,
+           lambda: Toy.patch({"main_thread": "偷改"}))
+
+    def document_needs_no_key():
+        class BadDoc(Manager, owns=[Toy], profile="p", domain="d"):
+            """x。"""
+            @document(target=Toy, fields=("main_thread",))
+            def go(self, slug: str, main_thread: str = None):
+                """x。"""
+    expect("㉕ @document 签名里混进 key 参数应拒(单例没有「哪一份」)", TypeError,
+           document_needs_no_key)
 
     print("── 越权 ───────────────────────────────────────────────────")
     expect("⑩ 绕过 invoke 直调 transition 应拒", CitizenError,

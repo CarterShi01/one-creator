@@ -29,7 +29,7 @@ import inspect
 
 from .operation import WRITE_KINDS, OperationSpec, operation_context
 
-# 方法 kind 闭集:读 · 编译 · 写族三种(write / transition / append)。
+# 方法 kind 闭集:读 · 编译 · 写族四种(write / transition / append / document)。
 # 写族由 operation.WRITE_KINDS 定义 —— **别在这里另抄一份**。
 _KINDS = ("read", "compile", *WRITE_KINDS)
 
@@ -125,6 +125,29 @@ def append(*, target, into, identity=(), approval=None, revalidate=(),
                  revalidate=spec.validators, writes=spec.writes)
 
 
+def document(*, target, fields, approval=None, revalidate=(), writes=(),
+             status="implemented"):
+    """**单例文档 patch** —— 改 `Document` 的若干字段(lane-b 007 请求 C)。
+
+    与 `@write` 的区别只有一处但很硬:**没有主键参数**。
+    目标是 `Document` 子类(`goal/core/focus.yaml` 那种全系统一份的东西),
+    「哪一份」这个问题不存在,所以签名里不该有一个假的 key 占位。
+
+    合并语义也不同:`@write` 的"没给 = 保留旧值"是因为它兼管新建;
+    `@document` 只改既有文档,**"没给 = 不碰"**,要清空得给显式空值。
+
+        @document(target=Focus, fields=["main_thread", "week_top", "not_doing"],
+                  approval=HumanConfirmation, revalidate=[validator("goal")])
+        def focus_update(self, main_thread=None, week_top=None, not_doing=None):
+            ...
+    """
+    spec = OperationSpec("document", target=target, patch_fields=tuple(fields),
+                         approval=approval, validators=tuple(revalidate),
+                         writes=tuple(writes), status=status)
+    return _mark("document", operation=spec, approval=spec.approval,
+                 revalidate=spec.validators, writes=spec.writes)
+
+
 def compile(*, gate=None, status="implemented"):             # noqa: A001
     """编译面 —— 返回**判断素材**,不返回结论。
 
@@ -176,6 +199,7 @@ class Manager:
             write       key + patch_fields                       (+ 前置参数)
             transition  key                          (+ 额外证据参数,+ 前置参数)
             append      key + 一个装条目的参数           (+ 前置参数)
+            document    patch_fields  ——  **没有 key**(单例文档问"哪一份"没有意义)
         """
         for name, fn in cls.methods():
             spec = fn.__operation__
@@ -185,7 +209,9 @@ class Manager:
                 raise TypeError("%s.%s target 不在 owns" % (cls.__name__, name))
             fields = spec.target.__fields__
             parameters = set(inspect.signature(fn).parameters) - {"self", "cls"}
-            expected = {spec.target.__key__}
+            # 单例文档没有 `__key__` —— 别在这里 `getattr(..., None)` 兜底,
+            # 那会把"这个类型根本没有主键"和"忘了声明主键"混成同一件事。
+            expected = set() if spec.kind == "document" else {spec.target.__key__}
             if spec.precondition is not None:
                 expected.add(spec.precondition.param)
                 if spec.precondition.field not in fields:
@@ -227,6 +253,20 @@ class Manager:
                 if not expected <= parameters:
                     raise TypeError("%s.%s 签名缺 %s"
                                     % (cls.__name__, name, sorted(expected - parameters)))
+
+            elif spec.kind == "document":
+                expected |= set(spec.patch_fields)
+                unknown = set(spec.patch_fields) - set(fields)
+                if unknown:
+                    raise TypeError("%s.%s 声明了未知字段:%s"
+                                    % (cls.__name__, name, sorted(unknown)))
+                protected = {f for f in spec.patch_fields if fields[f].write_locked}
+                if protected:
+                    raise TypeError("%s.%s 暴露 write-locked 字段:%s"
+                                    % (cls.__name__, name, sorted(protected)))
+                if parameters != expected:
+                    raise TypeError("%s.%s 签名与 OperationSpec 不一致:%s != %s"
+                                    % (cls.__name__, name, sorted(parameters), sorted(expected)))
 
             elif spec.kind == "append":
                 into = fields.get(spec.into)

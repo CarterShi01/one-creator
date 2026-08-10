@@ -50,9 +50,14 @@ def main():
         chk("%s 有 key" % name, bool(cls.__key__))
         chk("%s 有 key Field 契约" % name, cls.__key_field__ is not None)
 
-    # ── ③ 每个 Citizen 必须被某个 Manager 拥有 ──────────────────────────
+    # ── ②b 每个 Document 必须有 store(单例没有 key,②的后两条对它不成立)──
+    from domain import document_registry
+    for name, cls in document_registry().items():
+        chk("%s(单例文档)有 store" % name, cls.__store__ is not None)
+
+    # ── ③ 每个 Citizen / Document 必须被某个 Manager 拥有 ────────────────
     owned = {c.__name__ for m in manager_registry().values() for c in m.__owns__}
-    for name in citizen_registry():
+    for name in (*citizen_registry(), *document_registry()):
         chk("%s 有 manager" % name, name in owned, sorted(owned))
 
     # ── ④ 方法体不许是 `...` ────────────────────────────────────────────

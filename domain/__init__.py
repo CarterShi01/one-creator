@@ -34,6 +34,10 @@ from .citizen import (
     registry as citizen_registry,
     run_script,
 )
+from .document import (
+    Document,
+    registry as document_registry,
+)
 from .field import (
     MISSING,
     Field,
@@ -51,6 +55,7 @@ from .field import (
 from .manager import (
     HumanConfirmation,
     append,
+    document,
     Manager,
     compile,  # noqa: A004 —— 门上的动词名,故意与 builtin 同名
     read,
@@ -63,6 +68,7 @@ from .store import BodyFile, InjectedStore, StoreError, YamlDir, YamlDoc, YamlLi
 
 __all__ = [
     "BrokenRef", "Citizen", "CitizenError", "CitizenNotFound", "ConflictError",
+    "Document", "document", "document_registry",
     "InvariantError",
     "Field", "HumanConfirmation", "KEY_RE", "Manager", "MISSING", "OperationSpec",
     "StoreError", "ValidatorSpec",

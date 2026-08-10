@@ -29,13 +29,27 @@ G8  删旧路          逐样删,每样跑一次回归
 
 ## 1. 基座能表达什么(冻结清单)
 
+### 1.0 两种声明形态 —— `Citizen` 与 `Document`
+
+| 基类 | 是什么 | 有主键? | store | 写 |
+|---|---|---|---|---|
+| `Citizen` | 一类东西的**很多个**,可被 `<scheme>://<key>` 指到 | 有 | 下面五种的前四种 + `InjectedStore` | `@write` / `@transition` / `@append` |
+| `Document` | 全系统**只有这一份**(`goal/core/focus.yaml`) | **没有** | `YamlDoc` | `@document`(patch) |
+
+**判据只有一句:问「哪一个 X?」有没有意义。** 没意义就是 `Document` ——
+硬给它编一个主键会让 `focus://<什么>` 变得可想象,那是发明一个不存在的概念。
+
+字段机器(声明顺序 · 修饰 · 不变量 · 违例)两者**共用同一份实现**,
+分开的只有主键那一段。结构闸②(有 store 与 key)只跑 `Citizen`;
+③(必须被某个 Manager 拥有)两张注册表都跑。
+
 ### 1.1 store —— 五种
 
 | store | 形态 | 谁在用 |
 |---|---|---|
 | `YamlList(path, list_key, key)` | 一个文件里的一个顶层列表 | `goal`(Area/Goal)· `infra` 三张表 · `architecture` |
 | `YamlDir(dir, key, exclude, header)` | **每实例一份 `<key>.yaml`** | `project` |
-| `YamlDoc(path)` | 一个文件就是一份单例(只读) | `goal` 的 `Focus` |
+| `YamlDoc(path)` | 一个文件就是一份单例(可读**可 patch**) | `goal` 的 `Focus` |
 | `BodyFile(dir, suffix)` | **正文侧车**,与声明行一一对应,可缺席 | `team` 的 `roles/*.md` `skills/*.md` |
 | `InjectedStore(name, key).bind(impl)` | **truth 不在仓里** —— 只声明契约,实现由 brain-mcp 注入 | `workitem`(oc.db) |
 
@@ -47,6 +61,10 @@ G8  删旧路          逐样删,每样跑一次回归
 
 ⚠️ **`YamlDir` 不保注释。** 条目边界 == 文件边界,整文件重写。这是 `_apply_project` 的
 既有行为,是欠账不是设计。
+
+⚠️ **`YamlDoc.patch` 也不保注释,而且这次是新的损失。** 单例文档没有"条目边界",
+文本手术无处下刀。`focus.yaml` 今天有人写的头注释,**第一次经工具写就会没** ——
+要保住就得像 `YamlDir` 那样给它一份 `header=`。给它长写口的人自己决定,别默默让它发生。
 
 ### 1.2 字段修饰
 
@@ -64,15 +82,20 @@ G8  删旧路          逐样删,每样跑一次回归
 
 **可选字段 = 注解带 `| None`。** 这是唯一判据(`_missing` 与 `Field.violations` 共用)。
 
-### 1.3 操作 kind —— 五种
+### 1.3 操作 kind —— 六种
 
 ```python
 @read(address=..., visibility=, name=, title=, list_title=, priority=, listing=)
 @write(target=, fields=, approval=, revalidate=, writes=)          # mode=upsert|create
 @transition(target=, state_field=, to=, from_=, precondition=)     # 只改状态
 @append(target=, into=, identity=, precondition=)                  # 只增不改
+@document(target=, fields=, approval=, revalidate=)                # 单例文档 patch
 @compile(gate=)                                                     # 给手的 LLM 编译素材
 ```
+
+`@document` 与 `@write` 的两处硬差别:**签名里没有主键参数**(单例问"哪一份"没有意义);
+**"没给 = 不碰"**而不是"保留旧值"(它不兼管新建,不需要兜底),
+所以**清空一个字段要给显式空值**(`[]` / `""`),给 `None` 等于没提。
 
 `precondition=cas(field, param)` —— CAS 前置,不成立抛 `ConflictError`
 (与 `InvariantError` 刻意分开:那个是"你写的不合法",这个是"你基于的版本过期了")。
@@ -81,6 +104,7 @@ G8  删旧路          逐样删,每样跑一次回归
 - `@write` 的 `fields` 不许含 write-locked 字段
 - `@transition` 迁移的字段**必须**是 `transition_only`;`to`/`from_` 必须在 `choices` 里
 - `@transition` 不许带 `patch_fields` —— 要同时改数据就**拆成两个操作**
+- `@document` 的 `fields` 同样不许含 write-locked;签名 == `fields`,**多一个 key 参数就拒**
 - 签名必须与 `OperationSpec` 逐字对上
 
 ---
@@ -195,4 +219,3 @@ feat(X): 补齐 <某操作>       面【有意】变化,带出处,单独验收
 ---
 
 *维护:每迁完一个公民,把新踩到的坑加进 §4;基座若真的必须再长,先在交接槽提需求再改本文。*
-</content>

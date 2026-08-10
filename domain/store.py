@@ -584,7 +584,20 @@ class BodyFile:
 
 
 class YamlDoc:
-    """一个文件就是一份单例文档(如 `goal/core/focus.yaml`)。当前只读。"""
+    """一个文件就是一份**单例文档**(如 `goal/core/focus.yaml`)—— 没有主键、没有列表。
+
+    ## 写的形状与列表型不同
+
+    列表型 store 的写是「在一堆条目里 upsert 一条」;单例文档的写是
+    **「patch 这一份文档的若干字段」**。所以它没有 `write_entry(key, …)`,
+    只有 `patch(changes)`。对应的操作 kind 是 `@document`(lane-b 007 请求 C)。
+
+    ## 为什么不做成"只有一个条目的 YamlList"
+
+    那会逼 `focus.yaml` 长出一个假主键,而它本来就没有身份 ——
+    「当前焦点」全系统只有一份。假主键会让 `focus://<什么>` 这种 ref 变得可想象,
+    那是发明了一个不存在的概念。
+    """
 
     def __init__(self, path, env=None):
         self._declared = path
@@ -609,3 +622,40 @@ class YamlDoc:
 
     def invalidate(self):
         _CACHE.pop(("doc", self.path), None)
+
+    def document_errors(self):
+        """容器级契约:根必须是 object。单例文档没有 `version`/列表那两条。"""
+        document = self.read()
+        if not isinstance(document, dict):
+            return ["%s 根必须是 object" % os.path.relpath(self.path, REPO)]
+        return []
+
+    # ── 写 ───────────────────────────────────────────────────────────────
+    def lock(self, key=None):
+        return _atomic.file_lock(self.path + ".lock")
+
+    def snapshot(self, key=None):
+        with open(self.path, encoding="utf-8") as stream:
+            return stream.read()
+
+    def restore(self, text, key=None):
+        """整文件回滚 —— 与 `YamlList` 同款,校验红了不留半成品。"""
+        _atomic.write_text(self.path, text)
+        self.invalidate()
+
+    def patch(self, changes, order=()):
+        """把若干字段 patch 进这份文档。**调用方负责持锁。**
+
+        ⚠️ **它吃注释。** 单例文档没有"条目边界",文本手术无处下刀 ——
+        `safe_dump` 整份重写是唯一选择。`focus.yaml` 今天有 5 行头注释,
+        第一次经工具写就会没。这是**已知代价**,写在这里而不是让它悄悄发生;
+        要保住就得给它一份 header(同 `YamlDir`)。
+        """
+        document = dict(self.read())
+        document.update({k: v for k, v in changes.items() if v is not None})
+        ordered = {k: document[k] for k in order if k in document}
+        ordered.update({k: v for k, v in document.items() if k not in ordered})
+        _atomic.write_text(self.path, yaml.safe_dump(
+            ordered, allow_unicode=True, default_flow_style=False, sort_keys=False))
+        self.invalidate()
+        return ordered

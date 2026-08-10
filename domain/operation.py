@@ -57,7 +57,7 @@ def cas(field="revision", param=None):
 
 # 写族:三种都改 truth,所以都能带 target/validators/writes/approval/precondition。
 # `read` 与 `compile` 不属于写族,声明写契约会被拒。
-WRITE_KINDS = ("write", "transition", "append")
+WRITE_KINDS = ("write", "transition", "append", "document")
 
 
 @dataclass(frozen=True)
@@ -121,6 +121,12 @@ class OperationSpec:
                 raise ValueError("append 必须声明 into(追加进哪个数组字段)")
             if self.patch_fields:
                 raise ValueError("append 不改普通字段")
+        if self.kind == "document":
+            if not self.patch_fields:
+                raise ValueError("document 必须声明 fields(要 patch 哪几个字段)")
+            if self.precondition is not None:
+                raise ValueError("document 暂不支持 CAS —— 单例没有 revision 字段的先例,"
+                                 "要加就先给目标文档长一个 server_managed 计数器")
         if self.kind == "write":
             if self.mode not in ("upsert", "create"):
                 raise ValueError("未知 write mode:%s" % self.mode)
@@ -149,6 +155,8 @@ class OperationSpec:
             return "terminal-%s" % self.to_state
         if self.kind == "append":
             return "append-%s" % self.into
+        if self.kind == "document":
+            return "patch"
         return self.kind
 
 

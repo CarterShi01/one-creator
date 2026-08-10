@@ -130,6 +130,93 @@ def _collect_invariants(cls):
     return out
 
 
+# ── 字段机器(`Citizen` 与 `Document` 共用)──────────────────────────────────
+#
+# 抽成函数而不是 mixin:两个基类的**主键处理**完全不同(一个有、一个根本没有),
+# 混进继承链会逼出一堆 `if self.__key__ is None`。函数只接它真需要的那几样。
+
+def _assign(obj, cls, values, key_name=None):
+    """把 values 铺到实例上:声明字段缺了就补默认值,未声明的进 `_extra`。"""
+    obj._extra = {}
+    for name, spec in cls.__fields__.items():
+        if name in values:
+            setattr(obj, name, values[name])
+        else:
+            default = spec.get_default()
+            setattr(obj, name, None if default is MISSING else default)
+    for key, value in values.items():
+        if key not in cls.__fields__ and key != key_name:
+            obj._extra[key] = value
+
+
+def _resolve_row(cls, row, key_name=None):
+    """原始行 → (可构造的 kwargs, 缺失的必填字段)。ref 字段在这里解引用。"""
+    data = dict(row)
+    resolved = {}
+    for name, spec in cls.__fields__.items():
+        if name not in data:
+            continue
+        value = data.pop(name)
+        if spec.ref_to is not None and isinstance(value, str):
+            try:
+                value = spec.ref_to.get(value)
+            except CitizenNotFound:
+                value = BrokenRef(value, spec.ref_to)             # ★ 性质 5
+        resolved[name] = value
+    if key_name is not None:
+        resolved[key_name] = row.get(key_name)
+        data.pop(key_name, None)
+    resolved.update(data)
+    # "缺"只对**必填**字段成立。可选 = 注解带 `| None`(与 `Field.violations` 同一条判据
+    # —— 别在这里另立一条)。goal 的字段恰好全部必填,所以打样期没暴露这个缺口;
+    # project 的 division/goals/members/board 是真可选的。
+    missing = {name for name, spec in cls.__fields__.items()
+               if name not in row and not _is_optional(spec)}
+    if key_name is not None and key_name not in row:
+        missing.add(key_name)
+    return resolved, missing
+
+
+def _field_errors(obj, cls, label):
+    """字段契约 + 实例级不变量。**不含主键检查** —— 那是 `Citizen` 独有的。"""
+    errors = []
+    if obj._extra:
+        errors.append("%s 有未声明字段:%s" % (label, sorted(obj._extra)))
+    missing = sorted(getattr(obj, "_missing", ()))
+    if missing:
+        errors.append("%s 缺必填字段:%s" % (label, missing))
+    for name, spec in cls.__fields__.items():
+        value = getattr(obj, name, None)
+        if isinstance(value, BrokenRef):
+            errors.append("%s.%s 指不到:%s" % (label, name, value.raw))
+            continue
+        # 形状约束(minlen/maxlen/pattern/choices/范围/数组)—— 与 JSON Schema 一一对应
+        errors.extend("%s.%s" % (label, error) for error in spec.violations(value))
+    for name, _member, scope in cls.__invariants__:
+        if scope != "instance":
+            continue
+        try:
+            getattr(obj, name)()
+        except AssertionError as error:
+            errors.append("%s: %s" % (label, error or name))
+    return errors
+
+
+def _ordered_dict(obj, cls, out):
+    """按**声明顺序**输出字段值。ref 落回 key,None 不落盘。"""
+    for name in cls.__fields__:
+        value = getattr(obj, name, None)
+        if value is None:
+            continue
+        if isinstance(value, Citizen):
+            value = value.key
+        elif isinstance(value, BrokenRef):
+            value = value.raw
+        out[name] = copy.deepcopy(value) if isinstance(value, (list, dict)) else value
+    out.update(getattr(obj, "_extra", {}) or {})
+    return out
+
+
 class Citizen:
     __store__ = None
     __key__ = "slug"
@@ -150,42 +237,16 @@ class Citizen:
 
     # ── 构造 ─────────────────────────────────────────────────────────────
     def __init__(self, **values):
-        setattr(self, self.__class__.__key__, values.get(self.__class__.__key__))
-        self._extra = {}
-        for name, spec in self.__class__.__fields__.items():
-            if name in values:
-                setattr(self, name, values[name])
-            else:
-                default = spec.get_default()
-                setattr(self, name, None if default is MISSING else default)
-        for k, v in values.items():
-            if k not in self.__class__.__fields__ and k != self.__class__.__key__:
-                self._extra[k] = v
+        cls = self.__class__
+        setattr(self, cls.__key__, values.get(cls.__key__))
+        _assign(self, cls, values, key_name=cls.__key__)
 
     @classmethod
     def _from_row(cls, row):
-        data = dict(row)
-        resolved = {}
-        for name, spec in cls.__fields__.items():
-            if name not in data:
-                continue
-            value = data.pop(name)
-            if spec.ref_to is not None and isinstance(value, str):
-                try:
-                    value = spec.ref_to.get(value)
-                except CitizenNotFound:
-                    value = BrokenRef(value, spec.ref_to)     # ★ 性质 5
-            resolved[name] = value
-        resolved[cls.__key__] = row.get(cls.__key__)
-        resolved.update(data)
+        resolved, missing = _resolve_row(cls, row, key_name=cls.__key__)
         obj = cls(**resolved)
         obj._row = dict(row)
-        # "缺"只对**必填**字段成立。可选 = 注解带 `| None`(与 `Field.violations` 同一条判据
-        # —— 别在这里另立一条)。goal 的字段恰好全部必填,所以打样期没暴露这个缺口;
-        # project 的 division/goals/members/board 是真可选的。
-        obj._missing = {cls.__key__} - set(row) | {
-            name for name, spec in cls.__fields__.items()
-            if name not in row and not _is_optional(spec)}
+        obj._missing = missing
         return obj
 
     # ── 类级读面(性质 1/2/4)────────────────────────────────────────────
@@ -237,20 +298,8 @@ class Citizen:
     # ── 落盘形状(性质 3)────────────────────────────────────────────────
     def to_dict(self, with_key=False):
         """按**声明顺序**输出。`with_key` 时把主键放最前(对齐 YAML 列表项形状)。"""
-        out = {}
-        if with_key:
-            out[self.__class__.__key__] = self.key
-        for name in self.__class__.__fields__:
-            value = getattr(self, name, None)
-            if value is None:
-                continue
-            if isinstance(value, Citizen):
-                value = value.key
-            elif isinstance(value, BrokenRef):
-                value = value.raw
-            out[name] = copy.deepcopy(value) if isinstance(value, (list, dict)) else value
-        out.update(getattr(self, "_extra", {}) or {})
-        return out
+        out = {self.__class__.__key__: self.key} if with_key else {}
+        return _ordered_dict(self, self.__class__, out)
 
     # ── 不变量(性质 4)──────────────────────────────────────────────────
     def check(self):
@@ -261,27 +310,7 @@ class Citizen:
                           % (self.__class__.__name__, self.__class__.__key__, self.key))
         errors.extend("%s.%s" % (self.__class__.__name__, error)
                       for error in self.__class__.__key_field__.violations(self.key))
-        if self._extra:
-            errors.append("%s 有未声明字段:%s"
-                          % (self.ref(), sorted(self._extra)))
-        missing = sorted(getattr(self, "_missing", ()))
-        if missing:
-            errors.append("%s 缺必填字段:%s" % (self.ref(), missing))
-        for name, spec in self.__class__.__fields__.items():
-            value = getattr(self, name, None)
-            if isinstance(value, BrokenRef):
-                errors.append("%s.%s 指不到:%s" % (self.ref(), name, value.raw))
-                continue
-            # 形状约束(minlen/maxlen/pattern/choices/范围/数组)—— 与 JSON Schema 一一对应
-            errors.extend("%s.%s" % (self.ref(), e)
-                          for e in spec.violations(value))
-        for name, member, scope in self.__class__.__invariants__:
-            if scope != "instance":
-                continue
-            try:
-                getattr(self, name)()
-            except AssertionError as error:
-                errors.append("%s: %s" % (self.ref(), error or name))
+        errors.extend(_field_errors(self, self.__class__, self.ref()))
         return errors
 
     @classmethod
