@@ -22,6 +22,8 @@
    所以对象模型在这一点上**严格更安全**。今天没有项目用 `board`,两者输出一致;
    一旦有,新路会保住它、旧路会丢 —— 那是**改进**,记在这里以免被当成漂移。
 """
+import contextvars as _contextvars
+
 from domain import (
     Citizen,
     YamlDir,
@@ -35,9 +37,31 @@ from domain import (
 
 _SLUG = r"^[a-z0-9](?:[a-z0-9._-]{0,30}[a-z0-9])?$"
 
+# ── provenance 头 ────────────────────────────────────────────────────────────
+#
+# `appliers._apply_project` 在每份声明文件顶部写三行「这条是谁、什么时候落的」。
+# 它**进落盘字节**,所以迁移期一个字都不能改(对等性证明 #2 直接盯它)。
+#
+# ⚠️ 为什么用 contextvar 而不是方法参数:意图 id 不是 Project 的字段,
+# 塞进 `@write` 的签名会让它进 MCP schema —— 那是把内部溯源暴露给模型。
+# bus 适配器写之前 set 一次,MCP 路径不 set(落到与旧路相同的缺省
+# `mcp-project` / `?`,与今天逐字一致)。
+#
+# 这三行本身是欠账:provenance 该落 `mutation_contract` 审计,而不是文件头
+# —— MCP 路径下它恒为「id=mcp-project 提交于 ?」,基本是噪音。修它属于「补齐」。
+PROVENANCE = _contextvars.ContextVar("project_provenance", default=None)
+
+
+def _header(slug, entry):
+    intent = PROVENANCE.get() or {}
+    return ("# project/core/%s.yaml — 声明层。本条由**公网意图**落地\n"
+            "# (ADR 0071 功能面对等;意图 id=%s 提交于 %s)。\n"
+            "# 它在 git 里 —— 有 diff、过 CI、可 revert;exposure 仍只能在私域改。\n"
+            % (slug, intent.get("id") or "mcp-project", intent.get("submitted_at") or "?"))
+
 
 class Project(Citizen,
-              store=YamlDir("project/core", key="slug", exclude=("labels",)),
+              store=YamlDir("project/core", key="slug", exclude=("labels",), header=_header),
               key="slug"):
     """一个项目 —— 身份、归属的 Area/Goal、成员可见性与物化落点。
 

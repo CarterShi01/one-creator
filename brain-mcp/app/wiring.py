@@ -54,6 +54,7 @@ def wire():
     cron_runner.register_hermes(lambda: hermes_native)
 
     _wire_goal_citizen()
+    _wire_project_citizen()
 
 
 def _wire_goal_citizen():
@@ -69,3 +70,16 @@ def _wire_goal_citizen():
     from goal.manager import configure_ports
 
     configure_ports(area_record=egress.area_record, goal_record=egress.goal_record)
+
+
+def _wire_project_citizen():
+    """project 公民的端口注入(ADR 0103 A2)。
+
+    只有 egress —— 出境裁剪(`_project_record` 的构造式白名单 + 按 visibility 抹字段)
+    是 brain-mcp 的横切安全边界,不属任何单一公民。同 goal 那次。
+    """
+    import project_resources
+
+    from project.manager import configure_ports
+
+    configure_ports(project_record=project_resources._project_record)

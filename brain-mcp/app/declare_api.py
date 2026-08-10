@@ -88,22 +88,6 @@ def team_upsert(scope, name, body, intent_id=None,
 
 
 def register(mcp, *, io, persona=None):
-    async def project_upsert_tool(slug: str, description: str, title: str | None = None,
-                                  category: str | None = None, division: str | None = None,
-                                  area: str | None = None, goals: list[str] | None = None,
-                                  members: list[str] | None = None,
-                                  approval_ref: str | None = None,
-                                  approval_choice: str | None = None,
-                                  approval_source: str | None = None,
-                                  ctx: Context | None = None) -> dict:
-        """建/改项目声明(project/core/<slug>.yaml)。exposure 不可由此设(单向门,私域改)。
-        area = 归属领域(单值,**新建必填**),无主项目 = 注意力黑洞(ADR 0076);
-        goals = 服务哪些目标(多对多可选,可跨领域);
-        members = 谁能看这个项目(可见性,中心 Memory 空间据此判读写;不给=保留原值)。"""
-        return await io(project_upsert, slug, description, title, category, division,
-                        area, goals, members, None, approval_ref, approval_choice,
-                        approval_source)
-
     async def team_upsert_tool(scope: str, name: str, body: str,
                                approval_ref: str | None = None,
                                approval_choice: str | None = None,
@@ -114,10 +98,8 @@ def register(mcp, *, io, persona=None):
                         approval_choice, approval_source)
 
     # FastMCP 在 decoration 时读取函数名；必须先改名再注册。
-    project_upsert_tool.__name__ = "project_upsert"
     team_upsert_tool.__name__ = "team_upsert"
-    for tool in (project_upsert_tool, team_upsert_tool):
-        mcp.tool()(tool)
+    mcp.tool()(team_upsert_tool)
 
     # ── goal / area:改由 GoalManager 反射注册(ADR 0103 G5)──────────────────
     #
@@ -125,12 +107,14 @@ def register(mcp, *, io, persona=None):
     # `tests/selftest_goal_reflect.py` 里逐条盯着(参数集 · 无 budget/status ·
     # area 是 active 领域 enum · approval 三元组)。
     #
-    # project / team **仍走上面的手写注册**:它们的公民还没迁,打样只碰 goal。
-    # 那两个公民迁完后,这整个 register() 退化成一句 reflect.register_tools。
+    # **team 仍走上面的手写注册**:它的公民还没迁(A2 只碰 project)。
+    # team 迁完后,这整个 register() 退化成一句 reflect.register_tools。
     import citizen_reflect as reflect
     from goal.manager import GoalManager
+    from project.manager import ProjectManager
     reflect.register_tools(mcp, GoalManager, io=io,
                            only={"goal_upsert", "area_upsert"})
+    reflect.register_tools(mcp, ProjectManager, io=io, only={"project_upsert"})
 
 
 def selftest():

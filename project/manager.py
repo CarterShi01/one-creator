@@ -87,20 +87,6 @@ def _visible(visibility):
     return [row for row in rows if row.get("exposure") == "public"]
 
 
-def _header(slug, intent_id=None, submitted_at=None):
-    """provenance 头 —— **逐字复刻** `appliers._apply_project` 那三行。
-
-    ⚠️ 迁移期一个字都不能改:它进落盘字节,对等性证明 #2 直接盯它。
-    这三行本身是欠账(provenance 该落 `mutation_contract` 审计而不是文件头,
-    而且 MCP 路径下它恒为 `id=mcp-project 提交于 ?`,基本是噪音)——
-    修它属于「补齐」,不属于迁移。
-    """
-    return ("# project/core/%s.yaml — 声明层。本条由**公网意图**落地\n"
-            "# (ADR 0071 功能面对等;意图 id=%s 提交于 %s)。\n"
-            "# 它在 git 里 —— 有 diff、过 CI、可 revert;exposure 仍只能在私域改。\n"
-            % (slug, intent_id, submitted_at or "?"))
-
-
 class ProjectManager(Manager, owns=[Project], profile="project-manager", domain="project",
                      manifest={
                          "title": "Project",
