@@ -83,13 +83,13 @@ S0 ✅
 | **S1** | 窄 spike：并发领取 + 崩溃 reclaim | ✅ **已完成**（落成常驻选测 `selftest_work_claim.py`，21/21） |
 | **S2** | 拆卡脱钩：修私有 API 依赖 + 废 aux planner 老路 + 拆卡契约 | ✅ **已完成** |
 | **S3** | 定序面就位：41 个函数分堆 + `work_lease` 升格 | ✅ **已完成** |
-| **S4** | **authority 换人**：`kanban_tools` 后端换成 Backlog + `oc.db` | S8 |
-| **S4f** | **Cockpit 看板前端换数据源** + `hermes-webui` 显式退役（**与 S4 同批次**） | S8 |
-| **S5** | 卡 = 信箱：四个 SECTION + 写权闸 + `audience` 双投影 | S6/S7 |
-| **S6** | `FINDING → INHERITED` 沿 DAG 编译器 | — |
-| **S7** | 关单分流器（→ adr / design / learn_deposit） | — |
-| **S8** | carrier 表 / 文种闭集收敛 + 旧文种退役 | S9 |
-| **S9** | 立 ADR + 改 `docs/design/` | — |
+| **S4** | **authority 换人**：`kanban_tools` 后端换成 Backlog + `oc.db` | 🟡 **实现已就位、切换待有 hermes_cli 的机器**（见 §12.1） |
+| **S4f** | **Cockpit 看板前端换数据源** + `hermes-webui` 显式退役（**与 S4 同批次**） | 🟡 **租约列已落地**；投影重指与 webui 退役随 S4 |
+| **S5** | 卡 = 信箱：四个 SECTION + 写权闸 + `audience` 双投影 | ✅ **已完成**（23/23） |
+| **S6** | `FINDING → INHERITED` 沿 DAG 编译器 | ✅ **已完成**（可重算/可注入/只吃直接依赖） |
+| **S7** | 关单分流器（→ adr / design / learn_deposit） | ✅ **已完成**（只问 FINDING、不做硬门） |
+| **S8** | carrier 表 / 文种闭集收敛 + 旧文种退役 | ⛔ **刻意未做**——必须在 S4 切换之后（见 §12.2） |
+| **S9** | 立 ADR + 改 `docs/design/` | 🟡 **ADR 0109 已立（proposed）**；`docs/design/` 待 S4 落定 |
 
 > ⚠️ **别把 S6 的「验证」和「实现」混为一谈。** `FINDING → INHERITED` 的**验证**在 P0（scratchpad，零 OC 改动）；它的**实现**在 P4（要有 Backlog 卡才能承载四条边）。这是本计划里唯一一处"验证与实现隔了整整三个阶段"的地方，也正是它必须在 P0 就验的理由。
 
@@ -749,3 +749,45 @@ dependencies: []   parent_task_id: ...   milestone: ...   assignee: []
 
 - **线 A（便宜、决定设计成色）**：重跑 S6 §8.3 那个被作废的证伪实验——用**原始薄 description** 的卡，让冷 agent 编译，看是否输出接近空。零 OC 代码改动。
 - **线 B（决定报价）**：S3 步 3-1，把 41 个函数分三堆填进附录 B。纯读代码，不改行为。
+
+
+---
+
+## 12. 收尾状态（2026-08-11 自动执行完毕）
+
+### 12.1 已落地(全部带常驻选测)
+
+| 交付 | 选测 |
+|---|---|
+| `work_lease` 权威 claim（`acquire`/`verify`/`held_by`/`held_map`） | `selftest_work_claim` **21/21** |
+| `backlog_backend`（读直接解析 / 写走 CLI / 整批建图原子性 / 对账） | `selftest_backlog_backend` **24/24** |
+| `card_mailbox` 四条边 + DAG 编译器 + 关单分流器 | `selftest_card_mailbox` **23/23** |
+| `kanban_backlog_facade` 卡语义 18 个（签名逐字对齐 kanban_tools） | `selftest_kanban_facade` **20/20** |
+| 拆卡脱钩 + `plan_contract` 防漂移闸 | `selftest_planreq` **24/24** |
+| 座舱租约列（`CardLease`） | `selftest_projection_board` **63/63** 无回归 |
+
+**S4 的实现已经全部就位**——`kanban_backlog_facade` 的 18 个函数**参数名与顺序逐字对齐**
+`kanban_tools`（由 `ast` 源码解析比对，常驻断言）。**切换塌成一行 import**：
+
+```python
+# kanban_tools.py 里最终只需要这一段
+if os.environ.get("OC_CARD_BACKEND") == "backlog":
+    from kanban_backlog_facade import *   # 卡语义 18 个
+```
+
+### 12.2 刻意未做（不是遗漏，是判断）
+
+| # | 未做 | 为什么 |
+|---|---|---|
+| 1 | **在 `kanban_tools` 里落那行 import** | 该模块在裸 host 上**根本 import 不了**（`execution_adapter` 模块级就 `kb = hermes_native.kb()`，需 `hermes_cli`），而那 **36 个测试文件正是换后端的回归网**。跑不了回归网就改 41 个函数是盲改，不做。**留给有容器/vendor 的机器**，届时先跑那 36 个再切 |
+| 2 | **混合那 9 个函数的两段式改造** | 同上——它们要改成「先 `oc.db` 判 run，再写卡」，正是回归网最该守的地方 |
+| 3 | **`hermes-webui` 退役** | 它是 vendored 容器、读 Hermes 的 `kanban.db`。退役方式（停用 / 只读+横幅）是**部署决策**，且必须与 S4 同批次 |
+| 4 | **S8 声明面收敛** | 旧五文种模板**现在还在被活着的 Hermes 路径用**。在切换之前删它们会打断在跑的系统。必须在 1 之后 |
+| 5 | **改 `docs/design/`** | 法则 5：ADR 落定前不改。ADR 0109 目前是 `proposed`，转 `accepted` 的前提就是 1–4 |
+
+### 12.3 顺带修掉的既有问题
+
+- `work_lease` 的 `expires_at` 列**INSERT 时一直在写却从没被读过**；旧判据 `acquired_at < now - TTL` 用**当前** TTL 回算，改一次 `OC_WORK_LEASE_SECS` 会追溯性改变已存在租约的有效期。已改走 `expires_at` 并加常驻断言。
+- `_apply_profile_landing` 整段裹在 `except Exception: pass` 里——Hermes 不可导入时 assignee 校验**完全不发生且完全静默**。现在判据源是 OC 自己的 roster，**总是会跑**。
+- briefs 里「A→B→A 两步环拦不住」是**过期信息**：实测环检测完整可用（两步、三步都拦下并报出环路径）。已更正并写进防漂移闸。
+- 三篇调研档缺去锚定 banner 的字面（校验器要「历史调研档」/「设计深挖」），已修；ADR 校验器错误数 37 → **33**，剩余全是他人文件。

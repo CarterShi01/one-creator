@@ -222,17 +222,45 @@ def _cli(project, unit, args, timeout=60):
     return proc
 
 
+# OC 的**持久**状态集,原样落进 Backlog 的 `config.yml`。
+#
+# ★ 词汇不对齐 A2A(ADR 0109 ⑧):`ready` 与 `triage` 在 A2A 里没有对应物(A2A 无 DAG),
+#   硬对齐会丢掉整个依赖语义。对齐点放在出境边界(`egress.board_status`),不放内部。
+#
+# `ready` **不在这里** —— 它是 DAG 算出来的,不是存出来的(见 `ready_cards`)。
+# `archived` 也不在 —— 它是"在 archive 目录里",不是一个状态值。
+# 把派生量存成状态,就会有"存的和算的不一致"这种永远查不清的 bug。
+OC_STATUSES = ["Triage", "To Do", "In Progress", "Blocked", "Done"]
+
+
 def init_unit(project, unit, name=None):
-    """在 unit 目录上初始化一个 Backlog project(`--no-git`)。
+    """在 unit 目录上初始化一个 Backlog project(`--no-git`),并把 OC 的状态集写进去。
 
     `--no-git`:卡住在中心 Memory,不在任何 repo 里 —— Backlog 的 git 功能
     (checkActiveBranches / autoCommit / remoteOperations)在这里全无意义。
+
+    状态集**直接改 `config.yml`**:`backlog config set statuses` 明确拒绝并指路
+    「Edit the list in the project config file directly」—— 这是上游钦定的做法,
+    不是绕过它。Brain 是 unit 目录的唯一写者,改自己的配置文件天经地义。
     """
     os.makedirs(_unit_dir(project, unit), exist_ok=True)
     with _WRITE_LOCK:
         proc = _cli(project, unit, ["init", name or unit, "--defaults",
                                     "--integration-mode", "none", "--no-git"], timeout=120)
-    return {"ok": proc.returncode == 0, "stderr": proc.stderr[-400:] if proc.returncode else ""}
+        if proc.returncode != 0:
+            return {"ok": False, "stderr": proc.stderr[-400:]}
+        cfg = os.path.join(backlog_dir(project, unit), "config.yml")
+        try:
+            with open(cfg, encoding="utf-8") as fh:
+                text = fh.read()
+            text = re.sub(r"^statuses:.*$",
+                          "statuses: [%s]" % ", ".join('"%s"' % s for s in OC_STATUSES),
+                          text, flags=re.M)
+            with open(cfg, "w", encoding="utf-8") as fh:
+                fh.write(text)
+        except Exception as exc:  # noqa: BLE001 — 配不上就如实说,别让后面的 edit 撞"Invalid status"
+            return {"ok": False, "stderr": "状态集写入失败:%s" % exc}
+    return {"ok": True, "statuses": OC_STATUSES}
 
 
 def create_card(project, unit, title, body=None, assignee=None, deps=None, draft=False):
