@@ -59,14 +59,14 @@ from .manager import (
     write,
 )
 from .operation import OperationSpec, ValidatorSpec, current_operation
-from .store import BodyFile, StoreError, YamlDir, YamlDoc, YamlList
+from .store import BodyFile, InjectedStore, StoreError, YamlDir, YamlDoc, YamlList
 
 __all__ = [
     "BrokenRef", "Citizen", "CitizenError", "CitizenNotFound", "ConflictError",
     "InvariantError",
     "Field", "HumanConfirmation", "KEY_RE", "Manager", "MISSING", "OperationSpec",
     "StoreError", "ValidatorSpec",
-    "BodyFile", "YamlDir", "YamlDoc", "YamlList",
+    "BodyFile", "InjectedStore", "YamlDir", "YamlDoc", "YamlList",
     "citizen_registry", "compile", "derived", "field", "founder_only", "invariant",
     "current_operation", "item", "manager_registry", "maxlen", "nonempty", "read",
     "append", "cas", "run_script", "schema", "server_managed", "transition",

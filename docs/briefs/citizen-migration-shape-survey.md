@@ -209,7 +209,7 @@ ops: {validate, checkup, materialize, activate}
 | `architecture` | `axes.yaml`(一个列表)· `vocabulary.yaml`(**两个列表同文件**) | `YamlList` ×3 | ✅ **已有** |
 | `project` | `<slug>.yaml` **每实例一份** + `labels.yaml` | **`YamlDir`** 🆕 | ❌ 要长 |
 | `team` | `roster.yaml` `catalog.yaml` `hands.yaml` `labels.yaml` + `roles/*.md` `skills/*.md` `commands/*.md` | `YamlList` ×4 + **`BodyFile`** 🆕(**不是 `MarkdownDir`**,见 §3.1.1) | ✅ 已长 |
-| `workitem` | `$HERMES_HOME/oc.db:workitem` + 三份 schema | **`SqliteStore`** 🆕 | ❌ 要长 |
+| `workitem` | `$HERMES_HOME/oc.db:workitem` + 三份 schema | **`InjectedStore`** 🆕(**不是 `SqliteStore`**,见 §3.1.2) | ✅ 已长 |
 
 #### 3.1.1 ⚠️ 这一格我猜错了:team 要的是 `BodyFile`,不是 `MarkdownDir`(2026-08-10 修正)
 
@@ -230,6 +230,27 @@ ops: {validate, checkup, materialize, activate}
 **顺带报出一处欠账**:`skills/*.md` 有 **8 份孤儿** —— 有正文却没在 `catalog.yaml` 登记
 (`deploy-beijing-exposed` · `learn-from-*` 六份 · `write-design-doc` · `write-prd`)。
 roles 侧零孤儿,skills 侧 8 个。`BodyFile.orphans()` 如实报,不替 team 决定怎么处置。
+
+#### 3.1.2 ⚠️ 这一格也猜错了:workitem 要的是 `InjectedStore`(2026-08-10 修正)
+
+上表原写「`SqliteStore`」。**那个名字承诺错了东西。**
+
+workitem 的 truth 是 `$HERMES_HOME/oc.db` —— **按 principal 分库**(`_home_for_caller`)、
+带 WAL、带写时导出、**5 张表共用一个 kernel**(`brain-mcp/kernel/oc_store.py`,
+workitem 只是其中一张)。把那套搬进 `domain/` 会让声明层依赖 sqlite + tenancy + 导出机制,
+**违反 ADR 0103 ⑥「声明层零新依赖(stdlib + PyYAML)」这条硬约束**。
+
+> 判据:**truth 在不在仓里?**
+> 在 → store 自带实现(`YamlList` / `YamlDir` / `BodyFile`);
+> **不在 → 只声明契约,实现由 brain-mcp 注入**(`InjectedStore`)。
+
+**好消息:它沿用同一套 store 接口,`Citizen` 一行没改** —— S1 的冻结守住了。
+「快照」的语义从**文件文本**变成**那一行**,`read/lock/snapshot/restore/write_entry`
+五件套对文件与对数据库是同构的。这说明接口一开始就抽对了。
+
+唯一的接口扩展:`write_entry(key, entry, expected=)` 把 CAS 期望值**传下去**,
+由实现在一条 SQL 里比对 —— 只在 `_begin_write` 比一次是 **check-then-act**,
+两个并发写会都通过。文件 store 收下但忽略它(它们靠 `lock()` + 整文件回滚)。
 
 ### 3.2 操作形态 → `OperationSpec` 够不够用
 

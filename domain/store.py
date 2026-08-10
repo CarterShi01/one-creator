@@ -255,8 +255,12 @@ class YamlList:
         _atomic.write_text(self.path, text)
         self.invalidate()
 
-    def write_entry(self, name, entry):
-        """文本手术 + 原子写。返回是否新增。**调用方负责持锁。**"""
+    def write_entry(self, name, entry, expected=None):
+        """文本手术 + 原子写。返回是否新增。**调用方负责持锁。**
+
+        `expected` 收下但忽略 —— 接口与 `InjectedStore` 统一。文件 store 的互斥
+        靠 `lock()` + 整文件回滚,不需要行级 CAS;**声明它是为了让 `Citizen` 不必分支**。
+        """
         original = self.snapshot()
         new_text, created = upsert_entry(original, self.list_key, name, entry, self.key)
         _atomic.write_text(self.path, new_text)
@@ -375,8 +379,10 @@ class YamlDir:
             _atomic.write_text(path, text)
         self.invalidate()
 
-    def write_entry(self, name, entry, header=None):
+    def write_entry(self, name, entry, header=None, expected=None):
         """整文件重写(条目边界 == 文件边界)。返回是否新增。**调用方负责持锁。**
+
+        `expected` 同 `YamlList`:收下但忽略,接口统一用。
 
         ⚠️ **主键要写回文档且排在最前。** `Citizen.upsert` 传进来的 `entry` 是**不含主键**的
         (那边 key 由 `render_entry` 补)。这边文档本身就是条目,主键不写回去,
@@ -394,6 +400,100 @@ class YamlDir:
         _atomic.write_text(path, prefix + body)
         self.invalidate()
         return created
+
+
+class InjectedStore:
+    """**实现由运行期注入**的 store —— truth 不在 git 里的公民用它。
+
+    ## 为什么不是 `SqliteStore`
+
+    摸排 §3.1 写「workitem 要 `SqliteStore`」。读完才发现那个名字承诺错了东西:
+    workitem 的 truth 是 `$HERMES_HOME/oc.db` —— **按 principal 分库**、带 WAL、
+    带写时导出、**5 张表共用一个 kernel**(`brain-mcp/kernel/oc_store.py`)。
+    把那套搬进 `domain/` 会让声明层依赖 sqlite + tenancy + 导出机制,
+    **违反 ADR 0103 ⑥「声明层零新依赖(stdlib + PyYAML)」这条硬约束**。
+
+    > 判据:**truth 在不在仓里?** 在 → store 自带实现(`YamlList`/`YamlDir`);
+    > 不在 → **只声明契约,实现注入**。
+
+    ## 它沿用同一套 store 接口,所以 `Citizen` 一行不用改
+
+    `read / lock / snapshot / restore / write_entry` 五件套的语义对文件与对数据库
+    是同构的 —— 只是「快照」从**文件文本**变成**那一行**:
+
+        YamlList     snapshot(key) → 整个文件的文本      restore → 写回文本
+        InjectedStore snapshot(key) → 那一行的 dict       restore → 写回那一行
+
+    这是 S1 冻结之后第三个样本没有逼base 改形状的原因:接口本来就抽对了。
+
+    ## CAS 落到 DB,不在这一层做 check-then-act
+
+    `write_entry(key, entry, expected=)` 把期望版本**传下去**,由实现在一条
+    SQL 里比对(`WorkItemStore.replace(ref, doc, expected_revision)` 就是这么做的)。
+    只在 `_begin_write` 里比一次是 check-then-act,两个并发写会都通过。
+    """
+
+    def __init__(self, name, key="ref"):
+        self.name = name
+        self.key = key
+        self._impl = None
+
+    # ── 注入 ─────────────────────────────────────────────────────────────
+    def bind(self, impl):
+        """brain-mcp 在 composition root 注入实现。
+
+        `impl` 要提供:`rows()` · `get_row(key)` · `put_row(key, entry, expected)` ·
+        `lock(key)`(可选,不给就用进程内锁)。
+        """
+        self._impl = impl
+        return self
+
+    @property
+    def impl(self):
+        if self._impl is None:
+            raise StoreError(
+                "%s 的 store 实现未注入 —— truth 不在仓里的公民,实现由 brain-mcp 提供"
+                "(ADR 0103:声明层不自带 sqlite)" % self.name)
+        return self._impl
+
+    @property
+    def path(self):
+        """给返回值里的 `file` 字段用。数据库没有"文件",给个可读的标识。"""
+        return getattr(self._impl, "label", None) or ("store://%s" % self.name)
+
+    # ── 读 ───────────────────────────────────────────────────────────────
+    def read(self):
+        return list(self.impl.rows())
+
+    def document_errors(self):
+        """容器级契约:数据库自己保证 schema,这里无可校验的"文档形状"。"""
+        return []
+
+    def invalidate(self):
+        invalidate = getattr(self._impl, "invalidate", None)
+        if invalidate:
+            invalidate()
+
+    # ── 写 ───────────────────────────────────────────────────────────────
+    def lock(self, key=None):
+        own = getattr(self._impl, "lock", None)
+        if own:
+            return own(key)
+        # 实现没给锁 → 用进程内锁兜底。**不是跨进程互斥** ——
+        # 真正的互斥应由实现(DB 事务)提供,这里只防同进程内的交错。
+        return _atomic.file_lock(os.path.join(
+            os.path.expanduser("~"), ".oc-injected-%s.lock" % self.name))
+
+    def snapshot(self, key=None):
+        """回滚基准 = **那一行**(不存在返回 None,与 `YamlDir` 同义)。"""
+        return self.impl.get_row(key)
+
+    def restore(self, value, key=None):
+        self.impl.put_row(key, value, expected=None)
+
+    def write_entry(self, name, entry, expected=None):
+        """返回是否新增。`expected` 是 CAS 期望值,由实现在一条语句里比对。"""
+        return self.impl.put_row(name, entry, expected=expected)
 
 
 class BodyFile:

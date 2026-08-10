@@ -401,13 +401,18 @@ class Citizen:
         return operation, store, dict(old)
 
     @classmethod
-    def _commit(cls, store, key, entry, original, operation, after_write):
-        """三种写形态共用的收尾:不变量 → 落盘 → 校验 → 红则整文件回滚。"""
+    def _commit(cls, store, key, entry, original, operation, after_write, expected=None):
+        """三种写形态共用的收尾:不变量 → 落盘 → 校验 → 红则回滚。
+
+        `expected` 是 CAS 期望值,**传到 store 里由实现在一条语句里比对** ——
+        只在 `_begin_write` 比一次是 check-then-act,两个并发写会都通过。
+        文件 store 忽略它(它们靠 `lock()` + 整文件回滚)。
+        """
         probe = cls._from_row(dict(entry, **{cls.__key__: key}))
         errors = probe.check()
         if errors:
             raise InvariantError("; ".join(errors))
-        created = store.write_entry(key, entry)
+        created = store.write_entry(key, entry, expected=expected)
         try:
             _run_validators(operation.validators)
         except Exception:
@@ -441,7 +446,8 @@ class Citizen:
                     raise CitizenError("bump 只能填 server_managed 字段:%s" % name)
                 entry[name] = value
             ordered = cls._ordered(entry)
-            cls._commit(store, key, ordered, original, operation, after_write)
+            cls._commit(store, key, ordered, original, operation, after_write,
+                        expected=expected)
         return {"ok": True, "file": store.path, cls.__key__: key,
                 "from": current, "to": operation.to_state, "entry": ordered}
 
@@ -479,7 +485,8 @@ class Citizen:
             entry = {k: v for k, v in old.items() if k != cls.__key__}
             entry[operation.into] = existing + fresh
             ordered = cls._ordered(entry)
-            cls._commit(store, key, ordered, original, operation, after_write)
+            cls._commit(store, key, ordered, original, operation, after_write,
+                        expected=expected)
         return {"ok": True, "file": store.path, cls.__key__: key,
                 "appended": len(fresh), "skipped": len(entries) - len(fresh),
                 "entry": ordered}

@@ -176,6 +176,45 @@ def main():
         bodies.orphans(["t1", "t2"]) == [] and bodies.missing(["t1", "t2"]) == ["t2"],
         (bodies.orphans(["t1", "t2"]), bodies.missing(["t1", "t2"])))
 
+    print("── InjectedStore(truth 不在仓里)──────────────────────────")
+    from domain import InjectedStore
+
+    class FakeDB:
+        """假实现:CAS 在 put_row 里比,不是 check-then-act。"""
+        label = "db://fake"
+
+        def __init__(self):
+            self.data = {"w1": {"ref": "w1", "title": "One", "revision": 1}}
+
+        def rows(self):
+            return [dict(r) for r in self.data.values()]
+
+        def get_row(self, key):
+            row = self.data.get(key)
+            return dict(row) if row else None
+
+        def put_row(self, key, entry, expected=None):
+            current = self.data.get(key)
+            if expected is not None and current and current.get("revision") != expected:
+                raise AssertionError("CAS 在实现里失败")
+            created = current is None
+            self.data[key] = dict(entry, ref=key)
+            return created
+
+    store = InjectedStore("fake", key="ref")
+    expect("⑯ 未注入实现就用 → 响亮拒绝", Exception, store.read)
+    store.bind(FakeDB())
+    chk("⑰ 注入后能读", [r["ref"] for r in store.read()] == ["w1"])
+    chk("⑱ snapshot 是【那一行】不是整个文件",
+        store.snapshot("w1") == {"ref": "w1", "title": "One", "revision": 1})
+    chk("⑲ CAS 期望值传到了实现里(不是 check-then-act)",
+        store.write_entry("w1", {"title": "Two", "revision": 2}, expected=1) is False)
+    try:
+        store.write_entry("w1", {"title": "X"}, expected=99)
+        chk("⑳ 实现里的 CAS 不成立要抛", False)
+    except AssertionError:
+        chk("⑳ 实现里的 CAS 不成立要抛", True)
+
     print("── 越权 ───────────────────────────────────────────────────")
     expect("⑩ 绕过 invoke 直调 transition 应拒", CitizenError,
            lambda: Ticket.transition("t1", 1))

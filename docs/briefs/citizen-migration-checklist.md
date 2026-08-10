@@ -29,7 +29,7 @@ G8  删旧路          逐样删,每样跑一次回归
 
 ## 1. 基座能表达什么(冻结清单)
 
-### 1.1 store —— 四种
+### 1.1 store —— 五种
 
 | store | 形态 | 谁在用 |
 |---|---|---|
@@ -37,9 +37,13 @@ G8  删旧路          逐样删,每样跑一次回归
 | `YamlDir(dir, key, exclude, header)` | **每实例一份 `<key>.yaml`** | `project` |
 | `YamlDoc(path)` | 一个文件就是一份单例(只读) | `goal` 的 `Focus` |
 | `BodyFile(dir, suffix)` | **正文侧车**,与声明行一一对应,可缺席 | `team` 的 `roles/*.md` `skills/*.md` |
+| `InjectedStore(name, key).bind(impl)` | **truth 不在仓里** —— 只声明契约,实现由 brain-mcp 注入 | `workitem`(oc.db) |
 
 ⚠️ **`YamlList` 只支持零缩进列表项。** 有缩进会被响亮拒绝(不是静默产出坏 YAML)。
 `infra/core/*.yaml` 与 `architecture/core/*.yaml` 今天都是 2 缩进 —— 给它们加写口前要先改格式。
+
+⚠️ **`InjectedStore` 的 CAS 落在实现里。** `write_entry(..., expected=)` 把期望值传下去,
+由实现在一条语句里比对 —— 只在读到的行上比一次是 check-then-act,并发写会都通过。
 
 ⚠️ **`YamlDir` 不保注释。** 条目边界 == 文件边界,整文件重写。这是 `_apply_project` 的
 既有行为,是欠账不是设计。
