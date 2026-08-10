@@ -45,6 +45,7 @@ MANAGERS = {                                       # 迁一个加一行
     "team": "team.manager:TeamManager",          # B4 · G7
     "workitem": "workitem.manager:WorkItemManager",   # A3 · G7
     "infra": "infra.manager:InfraManager",       # B-2 · G7
+    "context": "context.manager:ContextManager", # B-3 · G7
 }
 
 
@@ -158,12 +159,30 @@ def build(manager_cls):
             "owner": domain,
             "paths": truth_paths,
             "public_read_boundary": extra["public_read_boundary"],
+            # 归属声明:ADR 0104 同款判据「把沉默的矛盾变成被声明的选择」。
+            # 不派生它 = 降派生那天把 context 好不容易填上的归属整段抹掉。
+            **({"owns": list(extra["owns"])} if extra.get("owns") else {}),
+            **({"does_not_own": list(extra["does_not_own"])}
+               if extra.get("does_not_own") else {}),
         },
-        "refs": {"schemes": sorted({c.scheme() for c in owned})},
+        # `refs_schemes` 显式声明优先于「从公民的 scheme() 推」。
+        # ★ 2026-08-10(B-3):context 的六个 scheme(repo/work/memory/runlog/artifact/
+        # context)是**读模板的地址空间**,而它的公民是 Carrier/ContextSlot/
+        # HarvestSpecial —— **两件事不是 1:1**。硬推会把六个 scheme 换成一个 "context",
+        # 而 `refs` 是生成器【认识】的键,拆弹器只查"整个键没了"、查不到"内容被换了"。
+        "refs": {"schemes": (list(extra["refs_schemes"]) if extra.get("refs_schemes")
+                             else sorted({c.scheme() for c in owned}))},
         "resources": {
             "providers": list(extra.get("providers") or []),
             "api_bindings": list(extra.get("api_bindings") or []),
-            "read": read_items,
+            # `resources_read` 显式声明优先于 `@read` 反射。
+            # ★ 2026-08-10(B-3):`citizen_reflect` 三处硬编码
+            # `mimeType: "application/json"`,而 context 的 6 个模板是 text/markdown
+            # 与 application/vnd.one-creator.artifact+json。反射会把它们**全部悄悄改掉**,
+            # 而 MCP 客户端是按 mimeType 决定怎么解析载荷的 —— 那不是装饰性差异。
+            # 等基座长出「@read 能带 mimeType」再迁,见交接槽 023。
+            "read": (list(extra["resources_read"]) if extra.get("resources_read")
+                     else read_items),
         },
         "mutations": mutations,
         "ops": ops,

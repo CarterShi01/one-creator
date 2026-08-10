@@ -568,11 +568,11 @@
         },
         "l3": {
           "tools": [
-            "learn_deposit",
-            "memory_doc_write",
-            "memory_ingest_adr",
             "memory_unit_open",
-            "memory_write"
+            "memory_doc_write",
+            "learn_deposit",
+            "memory_write",
+            "memory_ingest_adr"
           ]
         }
       },
@@ -598,6 +598,7 @@
           "api_binding": "brain-mcp/domains/memory/memory_api.py",
           "approval": "writer-has-workitem-scope",
           "command_exposure": "l3",
+          "forbidden_fields": [],
           "implemented_by": "brain-mcp/domains/memory/memory_api.py",
           "kind": "create-unit",
           "name": "memory_unit_open",
@@ -614,6 +615,7 @@
           "api_binding": "brain-mcp/domains/memory/memory_api.py",
           "approval": "writer-has-workitem-scope",
           "command_exposure": "l3",
+          "forbidden_fields": [],
           "implemented_by": "brain-mcp/domains/memory/memory_api.py",
           "kind": "upsert-document",
           "name": "memory_doc_write",
@@ -630,6 +632,7 @@
           "api_binding": "brain-mcp/app/learn_api.py",
           "approval": "writer-has-workitem-scope",
           "command_exposure": "l3",
+          "forbidden_fields": [],
           "implemented_by": "brain-mcp/app/learn_api.py",
           "kind": "append-note",
           "name": "learn_deposit",
@@ -647,6 +650,7 @@
           "api_binding": "brain-mcp/app/cockpit_api.py",
           "approval": "explicit-human-confirmation",
           "command_exposure": "l3",
+          "forbidden_fields": [],
           "implemented_by": "brain-mcp/app/cockpit_api.py",
           "kind": "append-note",
           "name": "memory_write",
@@ -664,6 +668,7 @@
           "api_binding": "brain-mcp/app/cockpit_api.py",
           "approval": "explicit-human-confirmation",
           "command_exposure": "l3",
+          "forbidden_fields": [],
           "implemented_by": "brain-mcp/app/cockpit_api.py",
           "kind": "append-index",
           "name": "memory_ingest_adr",
@@ -684,13 +689,13 @@
           "python3 context/materialize/compile/carriers.py"
         ],
         "validate": [
+          "PYTHONPATH=brain-mcp python3 brain-mcp/tests/selftest_memory_center.py",
+          "PYTHONPATH=brain-mcp python3 brain-mcp/tests/selftest_reflux.py",
+          "PYTHONPATH=brain-mcp python3 brain-mcp/tests/selftest_memory.py",
           "python3 context/ops/validate_carriers.py",
           "python3 context/ops/validate_carriers.py --carriers --scheme-registration",
           "python3 context/documents/ops/validate-adr.py",
-          "python3 context/materialize/compile/carriers.py --check",
-          "PYTHONPATH=brain-mcp python3 brain-mcp/tests/selftest_memory.py",
-          "PYTHONPATH=brain-mcp python3 brain-mcp/tests/selftest_memory_center.py",
-          "PYTHONPATH=brain-mcp python3 brain-mcp/tests/selftest_reflux.py"
+          "python3 context/materialize/compile/carriers.py --check"
         ]
       },
       "refs": [
@@ -810,11 +815,11 @@
         "kind": "declaration-yaml",
         "owner": "context",
         "paths": [
-          "context/domain.yaml",
-          "context/core/*.schema.json",
           "context/core/carriers.yaml",
           "context/core/context-slots.yaml",
           "context/core/vocabulary.yaml",
+          "context/domain.yaml",
+          "context/core/*.schema.json",
           "$OC_MEMORY_ROOT",
           "$HERMES_HOME/memories/MEMORY.md",
           "$HERMES_HOME/memories/USER.md"
@@ -1636,7 +1641,7 @@
     }
   },
   "schema_version": 1,
-  "source_sha256": "80e56ed660abe2ced4e4e87efbdc331c177126d257b1d8161c1a37ab8beda190",
+  "source_sha256": "9b2a924dedd748977af1c989da336b3c97de0f6ba447392d0cfa7d772ba101a6",
   "sources": [
     "team/domain.yaml",
     "project/domain.yaml",
