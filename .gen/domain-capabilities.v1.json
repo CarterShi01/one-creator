@@ -314,8 +314,8 @@
           "approval": "explicit-human-confirmation",
           "command_exposure": "l3",
           "forbidden_fields": [
-            "status",
-            "budget"
+            "budget",
+            "status"
           ],
           "implemented_by": "goal/manager.py",
           "kind": "upsert",
@@ -323,7 +323,8 @@
           "status": "implemented",
           "tool": "goal_upsert",
           "validate_after": [
-            "python3 goal/goal-ops/validate_goals.py"
+            "python3 goal/goal-ops/validate_goals.py",
+            "python3 project/materialize/model/validate_projects.py"
           ],
           "writes": [
             "goal/core/goals.yaml"
@@ -334,8 +335,8 @@
           "approval": "explicit-human-confirmation",
           "command_exposure": "l3",
           "forbidden_fields": [
-            "status",
-            "budget"
+            "budget",
+            "status"
           ],
           "implemented_by": "goal/manager.py",
           "kind": "upsert",
@@ -343,7 +344,8 @@
           "status": "implemented",
           "tool": "area_upsert",
           "validate_after": [
-            "python3 goal/goal-ops/validate_goals.py"
+            "python3 goal/goal-ops/validate_goals.py",
+            "python3 project/materialize/model/validate_projects.py"
           ],
           "writes": [
             "goal/core/areas.yaml"
@@ -355,7 +357,8 @@
           "python3 project/project-ops/checkup.py"
         ],
         "validate": [
-          "python3 goal/goal-ops/validate_goals.py"
+          "python3 goal/goal-ops/validate_goals.py",
+          "python3 project/materialize/model/validate_projects.py"
         ]
       },
       "refs": [
@@ -382,6 +385,11 @@
           },
           {
             "status": "implemented",
+            "uriTemplate": "goal://focus",
+            "visibility": "founder"
+          },
+          {
+            "status": "implemented",
             "uriTemplate": "goal://index",
             "visibility": "scoped"
           },
@@ -389,11 +397,6 @@
             "status": "implemented",
             "uriTemplate": "goal://{goal}",
             "visibility": "scoped"
-          },
-          {
-            "status": "implemented",
-            "uriTemplate": "goal://focus",
-            "visibility": "founder"
           }
         ]
       },
@@ -1411,7 +1414,7 @@
     }
   },
   "schema_version": 1,
-  "source_sha256": "d6ec60f4cabcdce11808ee1aa5910d9de4a14ccec17c73b67c614764c7bfb208",
+  "source_sha256": "d5bd8591ccd13a60b4495a21830bb3c9e6f4a8da1242731c46b45b08ef1362cd",
   "sources": [
     "team/domain.yaml",
     "project/domain.yaml",

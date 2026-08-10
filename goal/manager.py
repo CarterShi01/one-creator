@@ -74,7 +74,33 @@ def _sorted_goals():
     return sorted(Goal.rows(), key=lambda g: (g.get("area") or "", g.get("slug") or ""))
 
 
-class GoalManager(Manager, owns=[Area, Goal], profile="goal-manager", domain="goal"):
+class GoalManager(Manager, owns=[Area, Goal], profile="goal-manager", domain="goal",
+                  manifest={
+                      # ↓ 类自己说不出来的那几项(ADR 0103 G7)。能推出来的一律不写这里。
+                      "title": "Goal",
+                      "summary": "OC Area、Goal 与 Focus 的注意力声明域。",
+                      "truth_kind": "declaration-yaml",
+                      "truth_extra_paths": ["goal/core/focus.yaml"],   # Focus 不是 Citizen
+                      "public_read_boundary": "goal/api.py",
+                      "providers": ["brain-mcp/domains/goal/goal_resources.py"],
+                      "api_bindings": ["brain-mcp/app/goal_resources_api.py"],
+                      "mutation_api_binding": "brain-mcp/app/declare_api.py",
+                      "hand": "hermes",
+                      "skills": ["goal-governance"],
+                      "tasks": ["review", "propose", "mutate", "validate"],
+                      # ★ 两条都要在:写一条 goal/area 实际会跑这两道闸
+                      #   (`@write(revalidate=("goal","project"))`)。手写 manifest 时
+                      #   只登记了第一条 —— G7 的生成器把这处**说了假话**抓了出来。
+                      #   第二条是那处有意的跨域边(goal 复用 project 的编译器管线)。
+                      "ops": {"validate": ["python3 goal/goal-ops/validate_goals.py",
+                                           "python3 project/materialize/model/validate_projects.py"],
+                              "checkup": ["python3 project/project-ops/checkup.py"]},
+                      "commands": [{"name": "ocgoal", "purpose": "explicit-domain-entry",
+                                    "phases": ["inspect", "review", "propose",
+                                               "mutate", "validate"],
+                                    "status": "implemented"}],
+                      "disclosure_l2": ["goal://focus", "area://index", "goal://index"],
+                  }):
     """OC 的注意力声明域:领域(永不结束·持配额)与目标(有终点·持判据)。
 
     【交付物】Goal/Area 声明变更草案,或 `goal_upsert`/`area_upsert` 后的校验报告

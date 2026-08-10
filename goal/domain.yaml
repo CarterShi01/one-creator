@@ -1,3 +1,11 @@
+# goal/domain.yaml —— **本文件由 domain/ops/gen-citizen-manifest.py 生成,勿手编**(ADR 0103)。
+#
+# 真相在 goal/manager.py 与 goal/model.py:
+#   mutations ← @write · resources ← @read · refs ← 拥有的公民 · manager ← Manager 类
+#   剩下的残留在 Manager(manifest={...}) 里显式声明。
+#
+# 改完跑:python3 domain/ops/gen-citizen-manifest.py goal
+# CI 闸:  python3 domain/ops/gen-citizen-manifest.py goal --check
 schema_version: 1
 domain: goal
 title: Goal
@@ -6,76 +14,95 @@ truth:
   kind: declaration-yaml
   owner: goal
   paths:
-    - goal/core/areas.yaml
-    - goal/core/goals.yaml
-    - goal/core/focus.yaml
+  - goal/core/areas.yaml
+  - goal/core/goals.yaml
+  - goal/core/focus.yaml
   public_read_boundary: goal/api.py
 refs:
-  schemes: [area, goal]
+  schemes:
+  - area
+  - goal
 resources:
   providers:
-    - brain-mcp/domains/goal/goal_resources.py
+  - brain-mcp/domains/goal/goal_resources.py
   api_bindings:
-    - brain-mcp/app/goal_resources_api.py
+  - brain-mcp/app/goal_resources_api.py
   read:
-    - uriTemplate: area://index
-      visibility: scoped
-      status: implemented
-    - uriTemplate: area://{area}
-      visibility: scoped
-      status: implemented
-    - uriTemplate: goal://index
-      visibility: scoped
-      status: implemented
-    - uriTemplate: goal://{goal}
-      visibility: scoped
-      status: implemented
-    - uriTemplate: goal://focus
-      visibility: founder
-      status: implemented
+  - uriTemplate: area://index
+    visibility: scoped
+    status: implemented
+  - uriTemplate: area://{area}
+    visibility: scoped
+    status: implemented
+  - uriTemplate: goal://focus
+    visibility: founder
+    status: implemented
+  - uriTemplate: goal://index
+    visibility: scoped
+    status: implemented
+  - uriTemplate: goal://{goal}
+    visibility: scoped
+    status: implemented
 mutations:
-  - name: goal_upsert
-    kind: upsert
-    writes:
-      - goal/core/goals.yaml
-    forbidden_fields: [status, budget]
-    approval: explicit-human-confirmation
-    tool: goal_upsert
-    api_binding: brain-mcp/app/declare_api.py
-    implemented_by: goal/manager.py
-    command_exposure: l3
-    validate_after:
-      - python3 goal/goal-ops/validate_goals.py
-    status: implemented
-  - name: area_upsert
-    kind: upsert
-    writes:
-      - goal/core/areas.yaml
-    forbidden_fields: [status, budget]
-    approval: explicit-human-confirmation
-    tool: area_upsert
-    api_binding: brain-mcp/app/declare_api.py
-    implemented_by: goal/manager.py
-    command_exposure: l3
-    validate_after:
-      - python3 goal/goal-ops/validate_goals.py
-    status: implemented
+- name: goal_upsert
+  kind: upsert
+  writes:
+  - goal/core/goals.yaml
+  forbidden_fields:
+  - budget
+  - status
+  approval: explicit-human-confirmation
+  tool: goal_upsert
+  api_binding: brain-mcp/app/declare_api.py
+  implemented_by: goal/manager.py
+  command_exposure: l3
+  validate_after:
+  - python3 goal/goal-ops/validate_goals.py
+  - python3 project/materialize/model/validate_projects.py
+  status: implemented
+- name: area_upsert
+  kind: upsert
+  writes:
+  - goal/core/areas.yaml
+  forbidden_fields:
+  - budget
+  - status
+  approval: explicit-human-confirmation
+  tool: area_upsert
+  api_binding: brain-mcp/app/declare_api.py
+  implemented_by: goal/manager.py
+  command_exposure: l3
+  validate_after:
+  - python3 goal/goal-ops/validate_goals.py
+  - python3 project/materialize/model/validate_projects.py
+  status: implemented
 ops:
   validate:
-    - python3 goal/goal-ops/validate_goals.py
+  - python3 goal/goal-ops/validate_goals.py
+  - python3 project/materialize/model/validate_projects.py
   checkup:
-    - python3 project/project-ops/checkup.py
+  - python3 project/project-ops/checkup.py
 manager:
   status: implemented
   profile: goal-manager
   hand: hermes
-  skills: [goal-governance]
-  tasks: [review, propose, mutate, validate]
+  skills:
+  - goal-governance
+  tasks:
+  - review
+  - propose
+  - mutate
+  - validate
 commands:
-  - name: ocgoal
-    purpose: explicit-domain-entry
-    phases: [inspect, review, propose, mutate, validate]
-    status: implemented
+- name: ocgoal
+  purpose: explicit-domain-entry
+  phases:
+  - inspect
+  - review
+  - propose
+  - mutate
+  - validate
+  status: implemented
 disclosure:
   l0:
     route: domain-summary
@@ -83,8 +110,10 @@ disclosure:
     command_bundle: ocgoal
   l2:
     resources:
-      - goal://focus
-      - area://index
-      - goal://index
+    - goal://focus
+    - area://index
+    - goal://index
   l3:
-    tools: [goal_upsert, area_upsert]
+    tools:
+    - goal_upsert
+    - area_upsert

@@ -88,12 +88,30 @@ class Manager:
     __owns__ = ()
     __profile__ = None
     __domain__ = None
+    __manifest__ = {}
 
-    def __init_subclass__(cls, *, owns=(), profile=None, domain=None, **kw):
+    def __init_subclass__(cls, *, owns=(), profile=None, domain=None,
+                          manifest=None, **kw):
+        """`manifest=` 装**类自己说不出来的那几项**(ADR 0103 G7)。
+
+        绝大多数 manifest 字段由反射得到(mutations ← `@write`、resources ← `@read`、
+        refs ← 拥有的公民、manager ← 本类)。剩下这几项不是类的性质,必须显式声明:
+
+            title / summary        —— 给人看的域名与一句话(不是 docstring 首行:
+                                       那一行是给 **agent** 的 L0 路标,两个受众不同)
+            truth_kind             —— 存储介质语义(declaration-yaml / sqlite-store / …)
+            providers/api_bindings —— brain-mcp 侧的落点路径(运行期的事,类不该知道)
+            hand / skills / tasks  —— profile 的治理属性(⑥ 治理面,不是操作面)
+            commands               —— 命令是 team 的工件,域只登记它引用了哪条
+
+        判据:**能从方法与字段推出来的一律不写在这里。** 这个 dict 越长,
+        说明还有东西没被类表达出来 —— 那是下一轮要收的。
+        """
         super().__init_subclass__(**kw)
         cls.__owns__ = tuple(owns)
         cls.__profile__ = profile
         cls.__domain__ = domain or cls.__name__.replace("Manager", "").lower()
+        cls.__manifest__ = dict(manifest or {})
         _REGISTRY[cls.__name__] = cls
 
     # ── 反射入口 ─────────────────────────────────────────────────────────
