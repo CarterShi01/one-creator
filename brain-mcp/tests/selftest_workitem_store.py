@@ -203,12 +203,13 @@ def _check_record_planner():
 
         # 它是**溯源**不是业务字段:`workitem_update` 的 patch 面不收它。
         # 少了这条,谁都能把「谁拆的」改成任何人,溯源就不再是溯源。
-        assert "planner_ref" not in workitem_service.UPDATE_FIELDS
-        try:
-            service.update(ref, {"planner_ref": "agent://liar"}, 3)
-            raise AssertionError("planner_ref 必须不是 business-editable 字段")
-        except WorkItemValidationError:
-            pass
+        # ★ 2026-08-10 · G8:`workitem_service.update` 已删,白名单的真相源变成
+        #   `@write(fields=)`。断言从「跑一次看它拒」改成**盯声明** ——
+        #   在公民里,不在 `fields=` 的字段根本进不了方法签名,连"试着传"都不成立。
+        #   这比原来强:原来验的是运行期拦得住,现在验的是**表达不出来**。
+        from workitem.manager import WorkItemManager                  # noqa: PLC0415
+        editable = dict(WorkItemManager.methods())["workitem_update"].__operation__.patch_fields
+        assert "planner_ref" not in editable, sorted(editable)
     finally:
         shutil.rmtree(root, ignore_errors=True)
 

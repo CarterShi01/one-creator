@@ -94,19 +94,13 @@ def main():
         except WorkItemValidationError:
             pass
 
-        updated = service.update(ref, {"title": "Updated title"}, expected_revision=1)
-        assert updated["title"] == "Updated title" and updated["revision"] == 2
-        try:
-            service.update(ref, {"runtime": {}}, expected_revision=2)
-            raise AssertionError("business update must not mutate runtime")
-        except WorkItemValidationError:
-            pass
-        try:
-            service.update(ref, {"title": "stale"}, expected_revision=1)
-            raise AssertionError("stale update must conflict")
-        except WorkItemConflict:
-            pass
-        assert service.list("project://one-creator")["items"][0]["revision"] == 2
+        # ★ 2026-08-10 · G8:`workitem_service.update` 已删,这三条断言随之搬家。
+        #   **不是丢覆盖** —— 同样的三条性质在公民自己的红绿例里,而且更全:
+        #     `workitem/workitem-ops/selftest_manager.py`
+        #       ④ 改中了 + revision 前进一格 + **没给的字段一个没丢**(合并语义)
+        #       ④ 执行绑定(`runtime`)没被客户端碰到
+        #       ⑤ CAS 过期 → ConflictError
+        #   在那里验才对:被验的东西现在住在那儿,验它就该在真正的实现上验。
 
         # ── 存量 WorkItem 必须仍可变更 ────────────────────────────────────────
         # Hermes 没有跨板搬卡的原语,所以老记录的 root card 永远在项目板上,

@@ -295,8 +295,25 @@ def coerce_args(manager_cls, fn, kwargs):
     `area: Area` → `Area.get("venture")`。**schema enum 已经挡住模型**,
     这一层挡的是绕过 schema 的直调 —— 两层都要有(brief §G6 第 6 条用例)。
     """
+    import inspect
     import typing
-    from domain import Citizen, CitizenNotFound
+    from domain import Citizen, CitizenError, CitizenNotFound
+
+    # ★ 2026-08-10:**先拒未知参数**,再谈强制。
+    # 少了这一步,多给一个形参之外的键(如给 `workitem_update` 传 `ledger`)会一路
+    # 走到 `fn(**args)` 才炸成 `TypeError`,而边界把 TypeError 当"运行期挂了" ——
+    # 于是「这个字段不可写」对外报成 `workitem-runtime-unavailable`,调用方去重试。
+    # 抛 `CitizenError` 才能被各域边界翻成 validation(同 026 §2 的 `_as_rejected`)。
+    #
+    # 它同时是**声明层白名单的运行期那一半**:`@write(fields=)` 之外的字段进不了签名,
+    # 而签名之外的键到这里就被点名拒掉,不会被静默忽略。
+    accepted = {n for n, p in inspect.signature(fn).parameters.items() if n != "self"}
+    if not any(p.kind == inspect.Parameter.VAR_KEYWORD
+               for p in inspect.signature(fn).parameters.values()):
+        unknown = sorted(set(kwargs) - accepted)
+        if unknown:
+            raise CitizenError("%s 不接受这些参数:%s(可写字段:%s)"
+                               % (fn.__name__, unknown, sorted(accepted)))
     hints = typing.get_type_hints(fn)
     out = dict(kwargs)
     for name, annotation in hints.items():

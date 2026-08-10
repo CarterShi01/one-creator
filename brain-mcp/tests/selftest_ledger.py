@@ -407,10 +407,12 @@ def main():
 
         # ── ledger 不在业务 patch 面 ────────────────────────────────────────
         # 放进去 = 一次 patch 能覆盖整段历史,与 planner_ref 同一条判据。
-        rejects("ledger 不可经 workitem_update 直写",
-                lambda: service.update(
-                    "workitem://one-creator/%s" % bare["id"], {"ledger": []}, bare["revision"]),
-                "not business-editable")
+        # 同上:白名单的真相源是 `@write(fields=)`,`ledger` 不在里面 ——
+        # 放进去 = 一次 patch 能覆盖整段历史,与 planner_ref 同一条判据。
+        from workitem.manager import WorkItemManager                  # noqa: PLC0415
+        editable = dict(WorkItemManager.methods())["workitem_update"].__operation__.patch_fields
+        check("ledger 不在 workitem_update 的可写字段里(改不了 = 表达不出来)",
+              "ledger" not in editable, str(sorted(editable)))
 
         # ── 线上工具面(真 service,不是 FakeService)────────────────────────
         # ★ 既有 `selftest_workitem_api` 全程用 FakeService,于是**真校验从没被工具面跑过** ——

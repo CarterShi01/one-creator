@@ -259,20 +259,9 @@ class WorkItemService:
             raise WorkItemValidationError("unknown project_ref")
         return self.store.list(project_ref)
 
-    def update(self, workitem_ref, patch, expected_revision):
-        patch = copy.deepcopy(patch or {})
-        unknown = sorted(set(patch) - UPDATE_FIELDS)
-        if unknown:
-            raise WorkItemValidationError("fields are not business-editable: %s" % unknown)
-        current = self.store.get(workitem_ref)
-        if current.get("status") != "active":
-            raise WorkItemConflict("terminal WorkItem is immutable")
-        candidate = copy.deepcopy(current)
-        candidate.update(patch)
-        candidate["revision"] = expected_revision + 1
-        candidate["updated_at"] = self.clock()
-        self._validate(candidate)
-        return self.store.replace(workitem_ref, candidate, expected_revision)
+    # `update` 删于 2026-08-10(ADR 0103 · G8)。继任者 `workitem.manager.workitem_update`
+    # (@write + CAS);业务可编辑白名单的真相源随之从 `UPDATE_FIELDS` 变成
+    # `@write(fields=)` —— 不在里面的字段**进不了方法签名**,连"试着传"都不成立。
 
     def record_planner(self, workitem_ref, planner_ref):
         """记下**谁把这件活拆成了 Card DAG**(ADR 0089 ③)。
