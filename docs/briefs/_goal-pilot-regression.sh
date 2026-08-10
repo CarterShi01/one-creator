@@ -19,6 +19,8 @@ run "selftest_disclosure_resources" python3 brain-mcp/tests/selftest_disclosure_
 run "validate-adr"              python3 docs/adr/scripts/validate-adr.py
 [ -f domain/ops/gen-citizen-manifest.py ] && \
   run "goal manifest --check"   python3 domain/ops/gen-citizen-manifest.py goal --check
+[ -f project/manager.py ] && \
+  run "project manifest --check" python3 domain/ops/gen-citizen-manifest.py project --check
 [ -f brain-mcp/tests/selftest_goal_reflect.py ] && \
   run "selftest_goal_reflect"   python3 brain-mcp/tests/selftest_goal_reflect.py
 [ -f domain/ops/selftest_domain_kernel.py ] && \

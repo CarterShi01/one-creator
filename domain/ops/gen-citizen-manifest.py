@@ -39,7 +39,10 @@ HEADER = """\
 # CI 闸:  python3 domain/ops/gen-citizen-manifest.py {domain} --check
 """
 
-MANAGERS = {"goal": "goal.manager:GoalManager"}     # 迁一个加一行
+MANAGERS = {                                       # 迁一个加一行
+    "goal": "goal.manager:GoalManager",
+    "project": "project.manager:ProjectManager",
+}
 
 
 def _load(domain):
@@ -53,7 +56,11 @@ def build(manager_cls):
     domain = manager_cls.__domain__
     owned = list(manager_cls.__owns__)
 
-    truth_paths = [c.__store__._declared for c in owned]
+    # `truth_paths` 可被显式覆盖:project 的 truth 是一个 **glob**(`project/core/*.yaml`),
+    # 而它的 store 声明的是**目录**(`project/core`)—— 从 store 推会推出目录名,
+    # 与既有 manifest 不符。两者都对,只是粒度不同,所以让公民自己说。
+    truth_paths = list(extra.get("truth_paths") or
+                       [c.__store__._declared for c in owned])
     truth_paths += list(extra.get("truth_extra_paths") or [])
 
     read_items = []
@@ -116,13 +123,7 @@ def build(manager_cls):
         },
         "mutations": mutations,
         "ops": ops,
-        "manager": {
-            "status": "implemented",
-            "profile": manager_cls.__profile__,
-            "hand": extra["hand"],
-            "skills": list(extra.get("skills") or []),
-            "tasks": list(extra.get("tasks") or []),
-        },
+        "manager": _manager_block(manager_cls, extra),
         "commands": list(extra.get("commands") or []),
         "disclosure": {
             "l0": {"route": "domain-summary"},
@@ -133,6 +134,16 @@ def build(manager_cls):
         },
     }
     return document
+
+def _manager_block(manager_cls, extra):
+    """`manager` 段。`note` 给了才出 —— 空 note 与「没有 note」在 YAML 里不是一回事。"""
+    block = {"status": "implemented", "profile": manager_cls.__profile__,
+             "hand": extra["hand"], "skills": list(extra.get("skills") or []),
+             "tasks": list(extra.get("tasks") or [])}
+    if extra.get("manager_note"):
+        block["note"] = extra["manager_note"]
+    return block
+
 
 def render(document, domain):
     body = yaml.safe_dump(document, allow_unicode=True, default_flow_style=False,
