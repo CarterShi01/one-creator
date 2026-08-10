@@ -159,18 +159,24 @@ class Restore:
 
 # ── 导入私域模块 ─────────────────────────────────────────────────────────────
 
-def _consult_paths():
-    return [os.path.join(REPO, "brain-mcp", "intent", "consult"),
-            os.path.join(REPO, "brain-mcp", "gate"),
-            os.path.join(REPO, "brain-mcp"),
-            os.path.join(REPO, "brain-mcp", "projection")]
+# ⚠️ **2026-08-10 修:这里原本手抄了一份 brain-mcp 子目录清单**
+#    (`intent/consult` · `gate` · …)。那两个目录在 W1 重构(`7c6d1b9b`,建 `domains/`)
+#    里就没了,`profile_ask` 搬去了 `domains/team/`,而这份清单没跟着改 ——
+#    于是 T0-07 / T1-A(11 条)/ T1-B1 / T1-B2(3 条)**从那次重构起一直是
+#    `ModuleNotFoundError`,静默失效**。校验器指着不存在的路径时自己不会喊,
+#    只会把红算在被验的代码头上。
+#
+#    改法不是把清单改对,是**不再持有清单**:`brain-mcp/_paths.py` 已经在做自动遍历
+#    (它自己的 docstring 写着「移动目录真的不需要改任何东西」)。让本文件也走它,
+#    同型漂移就再也不会发生 —— 这正是 `_paths` 那段改造想要的结构性质。
+_BRAIN = os.path.join(REPO, "brain-mcp")
 
 
 def import_profile_ask():
     os.environ.setdefault("OC_MCP_PERSONA", "orchestrator")
-    for p in _consult_paths():
-        if p not in sys.path:
-            sys.path.insert(0, p)
+    if _BRAIN not in sys.path:
+        sys.path.insert(0, _BRAIN)
+    import _paths                                           # noqa: F401,E402  (自动挂载全部子目录)
     import profile_ask as PA                                # noqa: E402
     return PA
 
@@ -178,13 +184,13 @@ def import_profile_ask():
 _SNIPPET_HEAD = (
     "import sys,os;"
     "os.environ['OC_MCP_PERSONA']='orchestrator';"
-    "sys.path[:0]=[%r,%r,%r,%r];"
+    "sys.path.insert(0,%r);import _paths;"
 )
 
 
 def _subpy(body, timeout=120):
     """在**干净子进程**里跑一段 —— 导入期断言只在首次 import 触发,主进程里试不出来。"""
-    head = _SNIPPET_HEAD % tuple(_consult_paths())
+    head = _SNIPPET_HEAD % (_BRAIN,)
     return _run([PY, "-c", head + body], timeout=timeout)
 
 
@@ -201,13 +207,14 @@ T0_CHECKS = [
     ("T0-06", "分层不变式(persona 漂移守门人)",
      [PY, "brain-mcp/tests/selftest_layering.py"]),
     ("T0-07", "profile_ask 离线自检",
-     [PY, "-c", "import sys;sys.path.insert(0,'brain-mcp/intent/consult');"
-                "sys.path.insert(0,'brain-mcp/gate');import profile_ask;"
+     [PY, "-c", "import sys;sys.path.insert(0,'brain-mcp');import _paths;"
+                "sys.path.insert(0,'brain-mcp/domains/team');import profile_ask;"
                 "sys.exit(0 if profile_ask.selftest() else 1)"]),
     ("T0-08", "gate/ingress 自检",
      [PY, "-c", "import sys;sys.path.insert(0,'brain-mcp');import _paths,ingress;"
                 "sys.exit(0 if ingress.selftest() else 1)"]),
-    ("T0-09", "appliers 自检", [PY, "brain-mcp/intent/control/appliers.py", "--selftest"]),
+    # 同 W1 漂移:`intent/control/` 没了,appliers 在 `usecases/`(2026-08-10 修)
+    ("T0-09", "appliers 自检", [PY, "brain-mcp/usecases/appliers.py", "--selftest"]),
     ("T0-10", "projection/snapshot 自检(源集合未漂移)",
      [PY, "-c", "import sys;sys.path.insert(0,'brain-mcp');import _paths,snapshot;"
                 "sys.exit(0 if snapshot.selftest() else 1)"]),
@@ -336,20 +343,63 @@ def tier1_matrix(env):
             f"第二个 = {out.get('b')}")
 
         # 预算表真的被用上了(不是写在常量里没人读)
+        #
+        # ⚠️ 2026-08-10 修两处,它们互相掩护了很久:
+        #  ① 这里原本四档全用 `project-learner` —— 但它是**咨询** profile,按设计拒绝
+        #     `manage`,于是 `_invoke` 根本没被调用;
+        #  ② `captured` 不清空,于是读到的是**上一轮 review 留下的 180**。
+        #     两个 bug 合起来 = 一条"want 300 实际 180"的假红,看着像预算表没接线。
+        #  现在:按 task 选对应类型的 profile;每轮先清空 —— 没派发就是 None,红得诚实。
         PA._invoke = fake_invoke
+        _mgmt = sorted(PA.MANAGEMENT_PROFILES)
         for task, want_budget in PA.TASK_BUDGET.items():
-            PA.profile_ask("project-learner", task, None, None)
+            if task in PA.CONSULT_TASKS:
+                profile = "project-learner"
+            elif _mgmt:
+                profile = _mgmt[0]
+            else:                     # 闭集为空(fail-closed 生效),这一档无从验
+                continue
+            captured.clear()
+            PA.profile_ask(profile, task, None, None)
             if captured.get("timeout") != want_budget:
                 rec(1, f"T1-A-budget-{task}", f"{task} 预算真的传进去了", FAIL,
-                    f"want {want_budget}s 实际 {captured.get('timeout')}")
+                    f"profile={profile} want {want_budget}s 实际 {captured.get('timeout')}")
                 break
         else:
-            rec(1, "T1-A-budget", "三档预算/轮数真的传进 _invoke(不是摆设)", PASS)
+            rec(1, "T1-A-budget", "各档预算/轮数真的传进 _invoke(不是摆设)", PASS)
     finally:
         PA._invoke = real
 
 
 # ── T1-B 能力闸负例:白名单角色被绑写工具 → 服务必须起不来 ────────────────────
+
+_PLANT = "  - {skill: research}\n"
+
+
+def _plant_bind(text, marker):
+    """把一条多余 skill 植进 `marker` 那个角色 —— **保证真的生效**。
+
+    ⚠️ 2026-08-10 修:原实现是 `text.replace(marker, marker + "  bind:\\n" + _PLANT, 1)`,
+       对**本来就有 `bind:` 的角色**(如 `infra-manager`)会插出一个**重复的 `bind:` 键**。
+       YAML 重复键取**后者**,于是既有的 `bind` 把植入的那条悄悄盖掉,
+       `role_view` 出来的资源与未植入时一模一样 —— 能力闸当然不报,
+       负例遂长期显示"闸没拦住"。**假红,且掩盖了"管理 profile 那半边从没被测过"。**
+
+       (实测:植入后 `infra-manager` 的 bind 仍是 `[{skill: infra-ops-lifecycle}]`。
+        换成本函数后闸立刻报 `管理资源应精确为 … 实际 [… , 'research']`。)
+
+    所以:角色块内已有 `bind:` 就挂到它下面,没有才新起一个。
+    """
+    i = text.index(marker) + len(marker)
+    j = text.find("\n- name: ", i)                      # 角色块的下界
+    if j == -1:
+        j = len(text)
+    block = text[i:j]
+    for line in block.splitlines(keepends=True):
+        if line.rstrip() == "  bind:":                  # 既有 bind → 挂在它下面
+            k = i + block.index(line) + len(line)
+            return text[:k] + _PLANT + text[k:]
+    return text[:i] + "  bind:\n" + _PLANT + text[i:]   # 没有 → 新起一个
 
 def tier1_gate(env):
     print("\n【T1-B】能力闸负例(brief profile-ask §8-15 / §10-C)")
@@ -385,22 +435,31 @@ def tier1_gate(env):
             if marker not in t:
                 rec(1, f"T1-B2-{name}", f"在 roster 里定位 {name}", FAIL, "找不到条目")
                 continue
-            t2 = t.replace(marker, marker + "  bind:\n  - {skill: research}\n", 1)
+            t2 = _plant_bind(t, marker)
             open(p, "w", encoding="utf-8", newline="\n").write(t2)
             # 先确认植入本身是有效的 YAML,否则"起不来"可能只是语法错,证明不了闸
             try:
                 doc = yaml.safe_load(open(p, encoding="utf-8"))
                 row = [x for x in doc["roles"] if x.get("name") == name][0]
-                planted = bool(row.get("bind"))
+                # ⚠️ 判据必须是「**那条多余的** skill 在解析后真的在」,不能只看 `bind` 非空 ——
+                #    本来就有 bind 的角色恒非空,旧判据对它们永远为真,于是空转的负例
+                #    看起来"植入成功了"。
+                planted = any((b or {}).get("skill") == "research"
+                              for b in (row.get("bind") or []))
             except Exception as e:                          # noqa: BLE001
                 rec(1, f"T1-B2-{name}", f"植入 bind 到 {name}", FAIL, f"YAML 坏了: {e}")
                 continue
             if not planted:
-                rec(1, f"T1-B2-{name}", f"植入 bind 到 {name}", FAIL, "植入没生效")
+                rec(1, f"T1-B2-{name}", f"植入 bind 到 {name}", FAIL,
+                    f"植入没生效(解析后 bind={row.get('bind')!r})")
                 continue
             r = _subpy("import profile_ask as P;P._assert_capability_gate(strict=True);"
                        "print('NO_RAISE')")
-            blocked = r.returncode != 0 and "零写工具" in (r.stderr or "") + (r.stdout or "")
+            # 两类 profile 的拒绝话术不同,都算拦下:
+            #   咨询 → "违反零写工具(入选条件②)" · 管理 → "管理资源应精确为 …"
+            # 旧判据只认前者,于是**管理 profile 那半边即使拦下了也会记成 FAIL**。
+            out = (r.stderr or "") + (r.stdout or "")
+            blocked = r.returncode != 0 and ("零写工具" in out or "管理资源应精确为" in out)
             rec(1, f"T1-B2-{name}", f"{name} 被绑写工具 → 能力闸拦下(服务起不来)",
                 PASS if blocked else FAIL,
                 f"rc={r.returncode} out={(r.stdout or '')[-160:]!r} "
