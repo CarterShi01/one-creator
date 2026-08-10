@@ -2,6 +2,11 @@
 
 # 中立 Kanban 选型：生态数据 + 按使命重估 → 建议采用 Backlog.md
 
+> 📌 **2026-08-11：标题里的「Kanban」是个误框，保留是为了不改历史，但读的时候要换算。**
+> **Backlog.md 不是 kanban** —— 它的原生分类是 `tasks/` `drafts/` `milestones/` `docs/` `decisions/`（`decisions/` 就是 ADR），`MANIFESTO.md` 自称 "Markdown-native **task manager**"，核心循环 `capture intent → review scope → plan → review → execute → verify → preserve the record` **全是"让工作可被审查"，没有一个词是调度**。它是**一个 markdown 的项目工作区**。
+> 本文实际做的事是「**换一个 markdown 承载层 + 把定序权收回 `oc.db`**」——§6 的一句话架构早就说清了，只是标题没跟上。
+> **「看板」由 `oc.db` + cockpit 演**（2026-08-11 创始人拍板）：它 = `oc.db` 定序 + cockpit 的 `BOARD_ACTIONS` 闭集 + persona 失明 + `pending.py` 的「座舱能力与执行体无关」，四样任何外部看板都给不了，而 OC 已经全有。详见 [`workitem-context-layer-redesign.md`](workitem-context-layer-redesign.md) §9.5.1b。
+
 - **调研日期：** 2026-08-10
 - **数据口径：** GitHub REST API 实测（authenticated），提交数按 `since` 全分页计数，非 API 默认截断值
 - **结论一句话：** **选 Backlog.md，不选 Veritas Kanban。** 判据从"谁的运行内核最全"改成"谁的**边界物**最好"，生态数据与使命判据同向，且 OC 已经拥有初步档以为需要自建的那层 runtime。
@@ -270,6 +275,22 @@ Backlog.md 是 TypeScript/Bun，OC 是 Python。两条路：
 | MCP stdio | 需要 Brain 维持 client 生命周期；且其 MCP 自述为 Core 的 protocol wrapper，能力是 CLI 的子集 |
 
 ⚠️ **真实成本记账**：核心机要多一个 Node/Bun 运行时依赖。这是普通运维成本，但要写进部署清单，不能装看不见。
+
+> **📌 2026-08-11 修订：本节结论（不走 MCP）站得住，但上表给的判据不是真判据。**
+>
+> 「不想在 Brain 里养长连接 MCP client」只是运维偏好，不足以否掉一条上游明确为 agent 提供的接口（`src/mcp/README.md` 开篇：「so **local agents** can work with backlog.md」）。
+>
+> **真判据是访问模式。** ⚠️ 不是"它不支持多项目"——它支持，而且是刻意设计的（README:268：「**A single user-scope server covers every repo**」，靠 roots 跟随 + re-resolve）。
+>
+> 但它服务的是**编辑器场景**：同一时刻**一个**活跃项目，切换是人的动作、低频。而 OC 座舱要的是**并发扫 50 个项目**——不是"切换活跃项目"，是"同时看全部"。用 re-resolve 去做 = 每扫一个项目 dispose + 重建一次 ContentStore（`src/mcp/server.ts:174-187` 命中第一个有效 root 即 `return`，内部只有一个 `filesystem.rootDir`）。
+>
+> 于是 50 个并行项目下只有三条路，全部不可取：50 个常驻进程（吃掉 40% 的 inotify 实例配额）· 1 个进程轮流 re-resolve（每次重建语料）· 每次调用起一个 CLI 进程（**实测扫 50 项目 10.8 秒**）。
+>
+> **正确解是读根本不走它**：Brain 直接读 markdown + frontmatter，实测 1000 张卡 **17ms**，比 CLI 路线快 **635 倍**，且零常驻进程。**写仍走 CLI**（复用 ID 分配 / 依赖校验 / 状态机 / lifecycle 移动），200ms/次只在真写时付。
+>
+> 一并纠正一处：那 200ms 的大头是 **97MB Bun 二进制的进程启动**，不是它干的活——所以"慢"不是换成常驻进程的理由，是**别把读放进进程**的理由。
+>
+> 另：npm 包只有 44K、零依赖，真正的东西是 `backlog.md-<platform>-<arch>/backlog` 这个**静态二进制**（`resolveBinary.cjs` 按平台挑）。所以上面那句"要多一个 Node/Bun 运行时"**过重了**——直接调那个二进制即可，Node 只是 npm 包的 launcher。
 
 ---
 

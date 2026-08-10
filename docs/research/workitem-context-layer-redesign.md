@@ -334,7 +334,103 @@ FINDING 逐条（它天生就是"跑起来才发现的"= 已过滤的候选集�
 5. **它有自己的文件锁，但不能拿来定序。** `src/file-system/operations.ts:570,626`：`.locks/` 目录，用 `proper-lockfile`，按 task 粒度加锁（`.locks/task-<id>`）。
    这是**顺手的第二道保险**——即使有东西绕过 Brain 直接调 CLI，文件级别也不会写坏。但它挡的是「同时写坏一个文件」，**挡不住「两只手都以为自己领到了这张卡」**。定序仍然只能是 `oc.db` 的 `BEGIN IMMEDIATE`（§3.3 / 选型档 §6.4）。**P3 不得把它当成并发正确性的依据。**
 
-### 9.5 改口条件（仍然有效）
+### 9.5 接入形态：读不走进程，写走 CLI（2026-08-11 实测）
+
+> 触发这次调研的约束：**未来可能有 50 个项目同时进行**，不可能起 50 个进程。
+
+#### 9.5.1 不接它的 MCP —— 判据是**访问模式**，不是"它不支持多项目"
+
+⚠️ **先撤回一个错误说法**：本文初稿写过「它只服务一个 project」，这会误导。**它支持多项目，而且是刻意设计的。**
+
+上游 README:268 原话：
+
+> The server finds the active project from your client's MCP roots, and **re-resolves when you switch workspace or worktree. A single user-scope server covers every repo.**
+
+「多项目」要拆成三个不同的问题：
+
+| 问题 | 答案 |
+|---|---|
+| 能维护多个项目、任意目录吗？ | ✅ **完全可以**。`--cwd` / `BACKLOG_CWD` 指到任意目录，无状态 |
+| 一个 MCP server 能覆盖多个 repo 吗？ | ✅ **上游明确支持**，靠 roots 跟随 + re-resolve |
+| 一个 server 能**并发**服务 50 个项目吗？ | ❌ 不行。它是「跟随当前活跃 workspace」，一次一个活跃项目 |
+
+机制在 `src/mcp/server.ts:174-187`：遍历客户端 roots，命中第一个有效项目就 `return`；内部只有一个 `filesystem.rootDir`（`:236`），切换靠 `reinitializeProjectRoot()`（**dispose ContentStore + 重建**）。
+
+**真判据是两种访问模式不匹配**：
+
+- **编辑器场景**（它为之优化）：同一时刻**一个**活跃项目，切换是人的动作，低频，re-resolve 一次没问题。
+- **OC 座舱**：每次刷新要**并发扫 50 个项目**。这不是"切换活跃项目"，是"同时看全部"。用 re-resolve 去做 = 每扫一个项目重建一次语料，**比起进程还慢**。
+
+而后者根本不需要进程 —— 直接读 markdown，17ms 扫完 1000 张卡。
+
+#### 9.5.1b 顺带修正一个更大的命名错误：**Backlog.md 不是 kanban**
+
+它的原生目录分类是：
+
+```
+tasks/  drafts/  completed/  archive/    ← 任务
+milestones/                              ← 分组
+docs/                                    ← 文档
+decisions/                               ← 决策（就是 ADR：status + ## Context + ## Decision）
+```
+
+`MANIFESTO.md` 自称 **"Markdown-native task manager for humans and AI agents"**，核心循环是：
+
+```
+capture intent → review scope → plan → review → execute → verify → preserve the record
+```
+
+**全是"让工作可被审查"，没有一个词是调度。** 它的真实形状是**一个 markdown 的项目工作区**，不是看板。
+
+选型档标题叫「中立 Kanban 选型」，这个框架从一开始就偏了 —— 它把这件事框成"换一个看板"，而实际做的是「**换一个 markdown 承载层 + 把定序权收回 `oc.db`**」。选型档 §6 的一句话架构其实早就说清了：`oc.db` 决定"谁现在能动"，Backlog.md 承载"这件事是什么、算不算完成"。**Backlog 从来没被安排当 kanban。**
+
+**那"看板"由谁演？** 2026-08-11 创始人拍板：**`oc.db` + cockpit，即 OC 自己**。理由 —— 看板在 OC 里从来不是可采购的部件，它 = `oc.db` 的定序 + cockpit 的 `BOARD_ACTIONS` 闭集 + persona 失明 + `pending.py` 的「座舱能力与执行体无关」。这四样任何外部看板都给不了，而 OC 已经全有。
+
+被否掉的两条：
+
+- **把 Veritas 拉回来当看板** —— 买回来的正是被稀释的那一轴（claim/lease 状态机，`oc.db` 已在生产），代价是任务真相进入 2 watcher / 95% 单人 / 6.5 个月的私有 schema，且与 Brain MCP 争控制面、产生两个真相源。§3.1 那条「选谁死了你还活着」直接否掉。
+- **Hermes 留任看板** —— 最短路径（S4 整个跳过、风险塌一个数量级），但 authority 仍锁在 Hermes 的 SQLite，368 行补偿层一条不拆，「不锁死」没解决。**作为降级方案记在这里，不作为当前计划。**
+
+> 📌 **顺带记一笔（本轮不做）**：Backlog 的 `docs/` + `decisions/` 正好压在 OC 的**层 1**（六文种，`adr` ≈ `decisions`）——它**跨层 1 和层 2**。本轮范围仍是「层 1 一个字节不动」，但层 1 将来有被它收编的可能，那是另一个决策。
+
+#### 9.5.2 四个方案的实测
+
+| 方案 | 扫一遍 50 项目 | 常驻进程 |
+|---|---|---|
+| CLI 每项目一次 | **10.8 s**（10 项目实测 2.16s 外推） | 0 |
+| **Brain 直接读 markdown + frontmatter** | **17 ms**（200 卡实测 3.4ms 外推 1000 卡） | **0** |
+| 50 个常驻 MCP server | 快 | 50 进程 + **50 个 inotify 实例**（本机 `max_user_instances=128`，吃掉 40%） |
+| 1 个常驻 server 轮流切 root | 每切一次重建语料；且 roots 是**客户端能力**不是每调用参数 —— 逆着设计用 | 1 |
+
+**635 倍差距（17ms vs 10.8s）。读不该走进程。**
+
+⚠️ 一处自我更正：200ms 的大头是 **97MB Bun 静态二进制的进程启动**，不是它干的活。所以"CLI 慢"不是"换常驻进程"的理由，是**"别把读放进进程"**的理由。
+
+#### 9.5.3 定案
+
+```
+读  →  Brain 直接读 markdown + frontmatter        17ms/1000 卡，零常驻进程
+写  →  backlog CLI（BACKLOG_CWD 指到该项目）      200ms/次，只在真写时付
+MCP →  不接
+```
+
+**写仍然复用它全部的东西**：ID 分配、依赖校验、状态机、lifecycle 文件移动、`.locks`。一行不重写。只是不把**读**路由进它的进程。写是 agent 节奏（一张卡一次），200ms 无感；读是控制面节奏（座舱每次刷新扫全量），必须快。
+
+**这条同时解除了 §9.1 布局决定上的压力**：既然读不需要"一个 root 装得下全部"，布局就不再被进程模型绑架，**WorkItem = 一个 Backlog project 的结论维持不变**。
+
+#### 9.5.4 两个必须记的风险
+
+**① 直接读可能读到半截文件。** `file-system/operations.ts:745` 等处是 `await Bun.write(filepath, content)` —— **就地写，不是 tmp+rename**。上游自己知道，`utils/task-watcher.ts:91` 的应对是重试 + settle 延迟。
+
+**我们这边它是关的，因为 Brain 是唯一写者**：它知道自己何时在写哪张卡，进程内串行化即可，`.locks` 再兜一层。
+
+> 反过来说：**哪天允许手绕过 Brain 直接写卡，这个风险立刻回来。** 这给 P3 的「单写者不变式」验收加了一条真实后果，不只是洁癖。
+
+**② 解析契约归我们了。** 走 `--json` 时 frontmatter 变形由上游吸收；直接读 = **我们自己拥有解析器**，上游改了字段形状我们会**静默读错**。
+
+缓解（便宜）：只解析稳定字段（`id` / `title` / `status` / `dependencies` / `parent_task_id` / `milestone` / `ordinal`）+ 一个**每次升级跑一次**的对账 selftest（同一项目，直接解析 vs `--json`，比对结果）。**不是每次调用付，是每次升级付。**
+
+### 9.6 改口条件（仍然有效）
 
 - 上游收紧 symlink 的词法检查 → 不影响，我们没走那条路；
 - `BACKLOG_CWD` 或 `--no-git` 在某次 minor 升级里语义变更 → 落点要重议（这是本方案对上游的**唯一**硬依赖点，值得单独盯）；
