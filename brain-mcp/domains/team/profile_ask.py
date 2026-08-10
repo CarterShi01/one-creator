@@ -55,19 +55,31 @@ import disclosure_catalog  # noqa: E402
 #    —— 它的 description 写得很死:“只读不执行(真装能力走 /team equip)”,展开后零资源。
 #    能力闸不是拦住了一个 bug,是拦住了一条**写在 ADR 里的错误裁决**。
 CONSULT_PROFILES = frozenset({"project-learner", "team-consult"})
+
+# 管理 profile 闭集**只能**由 Domain Manifest 派生(`manager.profile_ask`),没有第二个来源。
+#
+# ⚠️ **这里刻意 fail-closed,不许加"读不出就用一份硬编码兜底"**(2026-08-10 删掉了那份)。
+#    兜底把「谁能进 management 模式」在真相源不可读时交给一个常量决定 —— 那是**授权闸上的
+#    fail-open**。同一处缺陷有两条独立发现路径:goal 打样时是「catalog 一读不出来,
+#    7 个 manager 悄悄退化成 1 个,零告警」(`citizen-object-model.md` manager 同步那段);
+#    从授权角度看则是「真相源挂了,权限反而由常量发放」。两条指向同一行代码。
+#    本文件既定纪律是 `_assert_capability_gate` 那句「不满足 → 抛,让服务起不来。
+#    安全条件不能靠人记得」—— 这里照它办。
+#
+# 「空」有两种,**必须分开**:
+#   · 派生成功但没有任何域声明 `profile_ask` → 合法的空,不是故障;
+#   · 派生本身抛了(catalog 缺失/损坏)      → 闭集**未知**,记进 `_SPEC_SOURCE_ERROR`,
+#                                              由能力闸在 register 时抛,不静默放行。
+_SPEC_SOURCE_ERROR = None
+
+
 def _management_profile_specs():
+    global _SPEC_SOURCE_ERROR
     try:
-        profiles = disclosure_catalog.profile_ask_management_profiles()
-    except (OSError, ValueError, KeyError):
-        profiles = {}
-    if profiles:
-        return profiles
-    return {"infra-manager": {
-        "domain": "infra",
-        "hand": "hermes",
-        "skills": ["infra-ops-lifecycle"],
-        "tasks": ["manage"],
-    }}
+        return disclosure_catalog.profile_ask_management_profiles()
+    except (OSError, ValueError, KeyError) as exc:
+        _SPEC_SOURCE_ERROR = "%s: %s" % (type(exc).__name__, exc)
+        return {}
 
 
 MANAGEMENT_PROFILE_SPECS = _management_profile_specs()
@@ -224,6 +236,16 @@ def _assert_capability_gate(strict=True):
     返回 (ok, problems)。`strict=False` 时只报不抛(给 selftest 用)。
     """
     problems = []
+    # ★ 先验闭集本身可不可信 —— 真相源读不出时,「白名单为空」不等于「没有管理 profile」,
+    #   而是「不知道有哪些」。这种情况下起服务 = 拿一个未知的授权面对外。
+    if _SPEC_SOURCE_ERROR:
+        problems.append(
+            "管理 profile 闭集读不出(%s)—— 授权闸的真相源不可达,不降级放行。"
+            "修法:重生 .gen/domain-capabilities.v1.json" % _SPEC_SOURCE_ERROR)
+        if strict:
+            raise RuntimeError(problems[-1])
+        return False, problems
+
     roster = _load_roster()
     if roster is None:
         problems.append("roster.yaml 不可达,能力闸无法验证")
@@ -449,6 +471,33 @@ def selftest():
     # 能力闸(非 strict:报而不抛,便于看清是哪一条)
     gate_ok, probs = _assert_capability_gate(strict=False)
     chk("能力闸:咨询零绑定 + 管理精确 lifecycle skill", gate_ok, probs)
+
+    # ── 授权闸 fail-closed(2026-08-10 删硬编码兜底)──────────────────────────
+    # 三条一起才算证完:①派生是真的在派生 ②真相源挂了不发权限 ③挂了要响亮
+    chk("① 管理闭集确实来自 manifest 派生(不是常量)",
+        MANAGEMENT_PROFILE_SPECS == disclosure_catalog.profile_ask_management_profiles(),
+        MANAGEMENT_PROFILE_SPECS)
+
+    _orig_derive, _orig_err = disclosure_catalog.profile_ask_management_profiles, _SPEC_SOURCE_ERROR
+    try:
+        def _boom(*a, **k):
+            raise OSError("catalog 不可读(selftest 注入)")
+        disclosure_catalog.profile_ask_management_profiles = _boom
+        globals()["_SPEC_SOURCE_ERROR"] = None
+        specs = _management_profile_specs()
+        chk("② 真相源读不出 → 闭集为空,不回落硬编码", specs == {}, specs)
+        chk("③ 且被记成故障,能力闸响亮拒绝(不静默放行)",
+            _SPEC_SOURCE_ERROR is not None
+            and _assert_capability_gate(strict=False)[0] is False)
+        raised = False
+        try:
+            _assert_capability_gate(strict=True)
+        except RuntimeError:
+            raised = True
+        chk("④ strict 下抛,register 起不来", raised)
+    finally:
+        disclosure_catalog.profile_ask_management_profiles = _orig_derive
+        globals()["_SPEC_SOURCE_ERROR"] = _orig_err
 
     # 工具面
     chk("CONSULT 在座舱面、不在手面",
