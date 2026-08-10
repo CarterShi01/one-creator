@@ -1,0 +1,302 @@
+#!/usr/bin/env python3
+"""WorkItem 操作接口的**全链路冒烟**(ADR 0103 · A3 · G6)。
+
+    python3 workitem/workitem-ops/selftest_manager.py
+
+## 它压什么
+
+`WorkItemManager` 的六条写路径,**从 invoke 一路走到 store**:
+幂等建 · CAS 改 · 台账追加去重 · ack 回执 · 验收(状态+证据同一次落)· 取消。
+
+## 它为什么能在没有 oc.db 的机器上跑
+
+`InjectedStore` 的实现是注入的 —— 这里注入一个**内存版**,端口注入**假的运行期**
+(固定时钟、固定闭集、记账式的 kanban/回执)。于是这个文件压的恰好是
+**声明层自己那一半**:状态机、字段合并、不变量、幂等、CAS、写族契约。
+
+真 `oc.db` 那一半由 `selftest_workitem_store` / `_service`(需要 `jsonschema`)守着,
+两边不重叠 —— 这里换掉实现不会把那边的保证也换掉,因为**契约是同一个**
+(`rows`/`get_row`/`put_row`),换的只是它背后是 SQLite 还是 dict。
+
+依赖面:stdlib。
+"""
+import copy
+import os
+import sys
+
+REPO = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
+if REPO not in sys.path:
+    sys.path.insert(0, REPO)
+
+from domain import ConflictError                                      # noqa: E402
+from domain.citizen import CitizenError                               # noqa: E402
+from workitem.manager import WorkItemManager, configure_ports         # noqa: E402
+from workitem.model import WorkItem, workitem_ref                     # noqa: E402
+
+OK = []
+CLOCK = "2026-08-10T00:00:00.000Z"
+REQUEST = "6f1c9a2e-0000-4000-8000-000000000001"
+
+
+def chk(label, cond, got=None):
+    print(("  ✓ " if cond else "  ✗ ") + label + ("" if cond else "\n      got: %r" % (got,)))
+    OK.append(bool(cond))
+
+
+def expect(label, exc, fn):
+    try:
+        fn()
+    except exc:
+        chk(label, True)
+        return
+    except Exception as error:                                        # noqa: BLE001
+        chk(label, False, "抛了 %s(%s)不是 %s" % (type(error).__name__, error, exc.__name__))
+        return
+    chk(label, False, "没抛")
+
+
+class MemoryRows:
+    """内存版的 `InjectedStore` 实现。CAS **在 put_row 里比**,不是 check-then-act。"""
+
+    label = "memory://workitem"
+
+    def __init__(self):
+        self.data = {}
+
+    def rows(self):
+        return [copy.deepcopy(row) for row in self.data.values()]
+
+    def get_row(self, key):
+        row = self.data.get(key)
+        return copy.deepcopy(row) if row else None
+
+    def put_row(self, key, entry, expected=None):
+        current = self.data.get(key)
+        if expected is not None:
+            if current is None:
+                raise KeyError(key)
+            if current.get("revision") != expected:
+                raise ConflictError("CAS 在实现里失败")
+        created = current is None
+        self.data[key] = dict(copy.deepcopy(entry), ref=key)
+        return created
+
+    def lock(self, key=None):
+        return self
+
+    def __enter__(self):
+        return self
+
+    def __exit__(self, *exc):
+        return False
+
+
+class FakeRuntime:
+    """假的运行期:记下每个动作被调了几次,好断言"顺序与失败处置"。"""
+
+    def __init__(self):
+        self.calls = []
+        self.card_status = "done"
+        self.cancel_result = {"archived": ["c2"]}
+        self.orphans = []
+        self.index = None
+
+    def ports(self):
+        return dict(
+            clock=lambda: CLOCK,
+            authorities=lambda: {
+                "project_refs": ["project://oc"],
+                "goal_refs": ["goal://first-3-users"],
+                "role_refs": [], "hand_refs": [], "workflow_refs": [],
+                "board_refs_by_project": {},
+            },
+            context_unit=lambda manifest, by: self.calls.append("context_unit"),
+            bind_root=self._bind_root,
+            card_done=lambda manifest: self.card_status == "done",
+            cancel_subgraph=lambda manifest: self.cancel_result,
+            artifact_index=lambda ref, index_ref: (self.index or {"workitem_ref": ref}),
+            orphan_gate=lambda: self.orphans,
+            receipt=lambda m, outcome, actor, evidence: self.calls.append(
+                "receipt:%s" % outcome) or {"outcome": outcome},
+            harvest=self._harvest,
+        )
+
+    def _bind_root(self, ref):
+        self.calls.append("bind_root")
+        row = WorkItem.__store__.impl.data[ref]
+        row["runtime"] = {**row["runtime"], "root_card_ref": "kanban://%s/root" % row["id"],
+                          "binding_state": "bound"}
+        return copy.deepcopy(row)
+
+    def _harvest(self, manifest):
+        self.calls.append("harvest")
+        if getattr(self, "harvest_raises", False):
+            raise RuntimeError("收割算不出来")
+        return {"documents": []}
+
+
+DRAFT = dict(
+    project_ref="project://oc", title="打样一件活",
+    objective="验证 manager 的六条写路径从 invoke 一路走到 store。",
+    goal_refs=["goal://first-3-users"],
+    success_criteria=["六条写路径全通"], constraints=[],
+    labels={"kind": "feature", "intent": "build", "source": "founder",
+            "impact": "medium", "urgency": "normal", "risk": "low",
+            "horizon": "this-week", "tags": ["oc"]},
+    execution_policy={}, autonomy=None, ask=None)
+
+
+def main():
+    runtime = FakeRuntime()
+    WorkItem.__store__.bind(MemoryRows())
+    configure_ports(**runtime.ports())
+    manager = WorkItemManager()
+
+    print("── @write(mode=create):幂等建 ──────────────────────────────")
+    out = manager.invoke("workitem_create", request_id=REQUEST, **DRAFT)
+    ref = out[WorkItem.__key__]
+    chk("① 建成功,主键是 typed ref", out["created"] and ref.startswith("workitem://oc/wi_"), out)
+    chk("① 服务端字段由基座填(时钟 · id · 板 · context 身份)",
+        (lambda r: r["created_at"] == CLOCK and r["revision"] == 1
+         and r["runtime"]["board_ref"] == "kanban://%s" % r["id"]
+         and r["context"]["root_ref"].startswith("work://oc/%s-" % r["id"]))(
+            WorkItem.get(ref).to_dict()))
+    chk("① 建完绑了 root Card、建了 Context 单元",
+        runtime.calls == ["context_unit", "bind_root"], runtime.calls)
+
+    again = manager.invoke("workitem_create", request_id=REQUEST, **DRAFT)
+    chk("② 同一个 request_id 重放 = 幂等 no-op(不是第二件活)",
+        again["deduped"] and not again["created"] and len(WorkItem.rows()) == 1, again)
+
+    other = manager.invoke("workitem_create",
+                           request_id="6f1c9a2e-0000-4000-8000-000000000002", **DRAFT)
+    chk("③ 换一个 request_id 是另一件活", other["created"] and len(WorkItem.rows()) == 2)
+
+    print("── @write + CAS:改业务字段 ─────────────────────────────────")
+    rev = WorkItem.get(ref).revision
+    manager.invoke("workitem_update", ref, title="改过的标题", expected_revision=rev)
+    row = WorkItem.get(ref)
+    chk("④ 改中了,revision 前进一格", row.title == "改过的标题" and row.revision == rev + 1)
+    chk("④ 没给的字段一个没丢(合并语义,不是整条替换)",
+        row.objective == DRAFT["objective"] and row.labels["kind"] == "feature")
+    chk("④ 执行绑定没被客户端碰到",
+        row.runtime["binding_state"] == "bound" and row.runtime["root_card_ref"])
+    expect("⑤ CAS 过期要抛 ConflictError", ConflictError,
+           lambda: manager.invoke("workitem_update", ref, title="又改", expected_revision=1))
+    expect("⑥ 归属不存在的领域要拒(跨域外键走端口查闭集)", ValueError,
+           lambda: manager.invoke("workitem_update", ref,
+                                  goal_refs=["goal://no-such"],
+                                  expected_revision=WorkItem.get(ref).revision))
+
+    print("── @append:台账只增不改 ────────────────────────────────────")
+    rev = WorkItem.get(ref).revision
+    entries = [{"ref": "success:0", "verdict": "met", "one_line": "通了"},
+               {"ref": "success:0", "verdict": "broken", "one_line": "又不通了"}]
+    out = manager.invoke("ledger_append", ref, entries, rev)
+    ledger = WorkItem.get(ref).ledger
+    chk("⑦ 两条都进(同一关注点先 met 后 broken,历史两条都留着)",
+        out["appended"] == 2 and len(ledger) == 2, out)
+    chk("⑦ 服务端盖 at / acked,调用方给不了",
+        all(r["at"] == CLOCK and r["acked"] is False for r in ledger), ledger)
+    out = manager.invoke("ledger_append", ref, entries, WorkItem.get(ref).revision)
+    chk("⑧ 同一批重放 = 幂等(identity 去重)", out["appended"] == 0 and out["skipped"] == 2, out)
+    expect("⑨ 台账 ref 指不到已有关注点要拒", Exception,
+           lambda: manager.invoke("ledger_append", ref,
+                                  [{"ref": "success:9", "verdict": "met", "one_line": "x"}],
+                                  WorkItem.get(ref).revision))
+
+    print("── @amend:ack 回执 ────────────────────────────────────────")
+    rev = WorkItem.get(ref).revision
+    out = manager.invoke("ledger_ack", ref, [1], rev)
+    ledger = WorkItem.get(ref).ledger
+    chk("⑩ 选中的那条盖上回执,别的没动",
+        out["changed"] == 1 and ledger[1]["acked"] is True and ledger[0]["acked"] is False)
+    chk("⑩ 历史键一个没改",
+        (ledger[1]["ref"], ledger[1]["verdict"], ledger[1]["one_line"])
+        == ("success:0", "broken", "又不通了"), ledger[1])
+    expect("⑪ ack 一条非 broken 要抛(不许静默跳过)", ValueError,
+           lambda: manager.invoke("ledger_ack", ref, [0], WorkItem.get(ref).revision))
+    out = manager.invoke("ledger_ack", ref, [1], WorkItem.get(ref).revision)
+    chk("⑫ 重放没有真改动 → 不落盘、不 bump revision", out["changed"] == 0, out)
+
+    print("── @transition(sets=):验收 ────────────────────────────────")
+    index_ref = "work://oc/%s-daying/artifact-index.yaml" % WorkItem.get(ref).id
+    runtime.calls.clear()
+    rev = WorkItem.get(ref).revision
+    out = manager.invoke("workitem_accept", ref, index_ref, rev)
+    row = WorkItem.get(ref)
+    chk("⑬ 状态与证据**同一次**落下(拆开会留下一个非法中间态)",
+        row.status == "accepted" and row.artifact_index_ref == index_ref
+        and row.revision == rev + 1, out)
+    chk("⑬ 回执与收割都跑了", runtime.calls == ["receipt:accepted", "harvest"], runtime.calls)
+
+    print("── 验收的四道运行期前置 ────────────────────────────────────")
+    second = other[WorkItem.__key__]
+    runtime.card_status = "doing"
+    expect("⑭ root Card 没 done 要拒", ValueError,
+           lambda: manager.invoke("workitem_accept", second, index_ref,
+                                  WorkItem.get(second).revision))
+    runtime.card_status = "done"
+    runtime.orphans = ["有一条 carrier 没有去向"]
+    expect("⑮ 孤儿闸不过要拒(且在状态迁移**之前**)", ValueError,
+           lambda: manager.invoke("workitem_accept", second, index_ref,
+                                  WorkItem.get(second).revision))
+    chk("⑮ 拦住的是「还没落盘」,不是「已经落了再回滚」",
+        WorkItem.get(second).status == "active")
+    runtime.orphans = []
+    expect("⑯ Artifact Index 不属于本项目要拒", ValueError,
+           lambda: manager.invoke("workitem_accept", second,
+                                  "repo://other/index.yaml",
+                                  WorkItem.get(second).revision))
+    runtime.index = {"workitem_ref": "workitem://oc/wi_deadbeef"}
+    expect("⑰ Artifact Index 指向别的 WorkItem 要拒", ValueError,
+           lambda: manager.invoke("workitem_accept", second,
+                                  "work://oc/%s-x/artifact-index.yaml" % WorkItem.get(second).id,
+                                  WorkItem.get(second).revision))
+    runtime.index = None
+
+    print("── 终态不可改 ──────────────────────────────────────────────")
+    expect("⑱ 已 accepted 的不能再改业务字段", RuntimeError,
+           lambda: manager.invoke("workitem_update", ref, title="改历史",
+                                  expected_revision=WorkItem.get(ref).revision))
+    expect("⑲ 已 accepted 的不能再 accept(from_ 闸)", CitizenError,
+           lambda: manager.invoke("workitem_accept", ref, index_ref,
+                                  WorkItem.get(ref).revision))
+    expect("⑳ 已 accepted 的不能记台账", RuntimeError,
+           lambda: manager.invoke("ledger_append", ref,
+                                  [{"ref": "success:0", "verdict": "met", "one_line": "x"}],
+                                  WorkItem.get(ref).revision))
+
+    print("── @transition:取消 ──────────────────────────────────────")
+    runtime.calls.clear()
+    rev = WorkItem.get(second).revision
+    out = manager.invoke("workitem_cancel", second, rev)
+    chk("㉑ 进终态 canceled + 子图作废结果带出来",
+        WorkItem.get(second).status == "canceled"
+        and out["execution"] == runtime.cancel_result, out)
+    chk("㉑ 写了回执", runtime.calls == ["receipt:canceled"], runtime.calls)
+
+    third = manager.invoke("workitem_create",
+                           request_id="6f1c9a2e-0000-4000-8000-000000000003", **DRAFT)
+    third_ref = third[WorkItem.__key__]
+    runtime.cancel_result = {"error": "kanban 不可达"}
+    expect("㉒ 子图作废失败 → 整件不迁(不留「已 canceled 但卡还在跑」)", RuntimeError,
+           lambda: manager.invoke("workitem_cancel", third_ref,
+                                  WorkItem.get(third_ref).revision))
+    chk("㉒ 状态原样", WorkItem.get(third_ref).status == "active")
+    runtime.cancel_result = {"archived": []}
+
+    print("── 收割失败只吞成 warning(与孤儿闸的失败处置刻意不同)──────")
+    runtime.harvest_raises = True
+    runtime.calls.clear()
+    out = manager.invoke("workitem_accept", third_ref, index_ref,
+                         WorkItem.get(third_ref).revision)
+    chk("㉓ 收割算不出来不该把已经 done 的单卡住",
+        WorkItem.get(third_ref).status == "accepted" and "error" in out["harvest"], out["harvest"])
+
+    print("\nworkitem manager selftest: %d 过 · %d 败" % (sum(OK), len(OK) - sum(OK)))
+    return all(OK)
+
+
+if __name__ == "__main__":
+    sys.exit(0 if main() else 1)

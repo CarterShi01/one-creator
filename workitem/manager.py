@@ -275,8 +275,10 @@ class WorkItemManager(Manager, owns=[WorkItem], profile="workitem-manager",
             "runtime": {"board_ref": "kanban://%s" % workitem_id,
                         "root_card_ref": None, "binding_state": "pending",
                         "last_error": None},
-            "artifact_index_ref": None,
-            "status": "active",
+            # ⚠️ `status` 与 `artifact_index_ref` **不在这里** —— 它们是 `transition_only`,
+            #    新建时由字段自己的默认值落("active" / None)。`server=` 只收
+            #    `server_managed`,基座在 `_merge` 里挡着:能被"建"设的状态字段
+            #    等于状态机有第二个入口。
             "created_by_ref": created_by_ref,
             "planner_ref": None,
             "created_at": now,
@@ -287,10 +289,13 @@ class WorkItemManager(Manager, owns=[WorkItem], profile="workitem-manager",
                    "goal_refs": list(goal_refs or []),
                    "success_criteria": list(success_criteria or []),
                    "constraints": list(constraints or []),
-                   # 台账恒从空开始:它记的是**卡做完之后**发生的事。
-                   "ledger": [], "labels": labels, "execution_policy": policy,
+                   "labels": labels, "execution_policy": policy,
                    "autonomy": autonomy, "ask": ask or None}
-        self._reject_unknown_refs({**server, **changes})
+        # 台账恒从空开始:它记的是**卡做完之后**发生的事,建的时候一条都不该有。
+        # 不用显式给 —— `ledger` 声明了 `factory=list`,`_merge` 在新建时落它的默认值。
+        # 显式塞进 `changes` 会被拒(它不在 `@write` 的 fields 里,而那是对的:
+        # 台账只能经 `@append` 长)。
+        self._reject_unknown_refs({**server, **changes, "ledger": []})
         result = WorkItem.create(ref, changes, server=server)
         if result["deduped"]:
             return {**result, "workitem": result["entry"]}

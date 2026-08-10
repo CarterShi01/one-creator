@@ -28,5 +28,7 @@ run "validate-adr"              python3 docs/adr/scripts/validate-adr.py
 [ -f domain/ops/selftest_write_kinds.py ] && \
   run "team schema coverage" python3 team/team-ops/selftest_schema_coverage.py
 run "selftest_write_kinds"    python3 domain/ops/selftest_write_kinds.py
+run "workitem model"          python3 workitem/workitem-ops/selftest_model.py
+run "workitem manager"        python3 workitem/workitem-ops/selftest_manager.py
 
 if [ $fail -eq 0 ]; then echo "全绿"; else echo "有红"; exit 1; fi

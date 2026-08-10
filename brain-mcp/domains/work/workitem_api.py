@@ -84,51 +84,6 @@ def register(mcp, *, io, principal, role, service=None, tools=None):
                 "message": "WorkItem runtime is unavailable: %s" % type(error).__name__,
             }}
 
-    @expose("workitem_create")
-    async def workitem_create(request_id: str, title: str, objective: str,
-                              project_ref: str, goal_refs: List[str],
-                              success_criteria: List[str], constraints: List[str],
-                              labels: Dict[str, Any],
-                              execution_policy: Optional[Dict[str, Any]] = None,
-                              # ⚠️ `autonomy` 是 **`"mode-a"|"mode-b"|null` 的字符串枚举**,不是对象。
-                              #    此前签名写成 `Dict` 且默认 `{}` —— schema 两条都不满足,
-                              #    于是**任何不传 autonomy 的 workitem_create 都会 validation 失败**。
-                              #    (既有 selftest 用 FakeService,绕过了真校验,所以一直没红。)
-                              autonomy: Optional[str] = None,
-                              ask: Optional[Dict[str, Any]] = None,
-                              approval_ref: Optional[str] = None,
-                              approval_choice: Optional[str] = None,
-                              approval_source: Optional[str] = None,
-                              ctx: Optional[Context] = None) -> dict:
-        """Create one business WorkItem and idempotently bind its Hermes root Card.
-
-        `ask`(ADR 0095)= `/ask` 的产物:`{verbatim, premises, not_this}` ——
-        人的**原话**(一字不改)、这件事成立所依赖的**前提**、以及验收的**反例**。
-        它是 `/result` 后面逐条汇报的那张表的锚。**可省** —— 没跑 `/ask` 直接 `/do`
-        是合法路径,与 goal 缺失同一条纪律:不阻塞,只是这件活少一份锚。
-        """
-        draft = {
-            "title": title,
-            "objective": objective,
-            "project_ref": project_ref,
-            "goal_refs": goal_refs,
-            "success_criteria": success_criteria,
-            "constraints": constraints,
-            "labels": labels,
-            "execution_policy": execution_policy or {},
-            "autonomy": autonomy or None,
-        }
-        if ask:
-            draft["ask"] = ask
-        # 归属**恒来自调用者**,不接受参数指定 —— 与会话面同一条纪律:
-        # 能指定别人 = 能替别人建活,而 owner 是后面所有过滤的根。
-        with MUTATION.optional_approval_context(
-                approval_ref, approval_choice, approval_source):
-            result = await MUTATION.execute_async(
-                "workitem_create", invoke, "create_with_root", draft,
-                caller_ref(principal), request_id)
-        return result if result.get("ok") is False else {"ok": True, **result}
-
     @expose("workitem_get")
     async def workitem_get(workitem_ref: str, ctx: Optional[Context] = None) -> dict:
         """Read one of **your** WorkItems plus a bounded execution summary derived from its
@@ -169,21 +124,6 @@ def register(mcp, *, io, principal, role, service=None, tools=None):
                 # "我的活凭空少了几件",而没有任何线索指向归属。
                 result["filtered_not_mine"] = dropped
         return {"ok": True, **result}
-
-    @expose("workitem_update")
-    async def workitem_update(workitem_ref: str, patch: Dict[str, Any],
-                              expected_revision: int,
-                              approval_ref: Optional[str] = None,
-                              approval_choice: Optional[str] = None,
-                              approval_source: Optional[str] = None,
-                              ctx: Optional[Context] = None) -> dict:
-        """CAS-update business-editable WorkItem fields; runtime binding is not client writable."""
-        with MUTATION.optional_approval_context(
-                approval_ref, approval_choice, approval_source):
-            result = await MUTATION.execute_async(
-                "workitem_update", invoke, "update", workitem_ref, patch,
-                expected_revision)
-        return result if result.get("ok") is False else {"ok": True, "workitem": result}
 
     @expose("workitem_ledger")
     async def workitem_ledger(workitem_ref: str, expected_revision: int,
@@ -269,31 +209,55 @@ def register(mcp, *, io, principal, role, service=None, tools=None):
                 caller_ref(principal))
         return result if result.get("ok") is False else {"ok": True, **result}
 
-    @expose("workitem_accept")
-    async def workitem_accept(workitem_ref: str, artifact_index_ref: str,
-                              expected_revision: int,
-                              approval_ref: Optional[str] = None,
-                              approval_choice: Optional[str] = None,
-                              approval_source: Optional[str] = None,
-                              ctx: Optional[Context] = None) -> dict:
-        """Accept a WorkItem after its root Card is done and Artifact Index validates."""
-        with MUTATION.optional_approval_context(
-                approval_ref, approval_choice, approval_source):
-            result = await MUTATION.execute_async(
-                "workitem_accept", invoke, "accept", workitem_ref, artifact_index_ref,
-                expected_revision, caller_ref(principal))
-        return result if result.get("ok") is False else {"ok": True, **result}
+    # ── 四条 typed 写改由 WorkItemManager 反射注册(ADR 0103 · A3 · G5)────────
+    #
+    # 工具名与 inputSchema **逐字不变**(证明 #1:accept/cancel/create 参数集
+    # 逐字相同;`workitem_update` 的 `patch` blob → 9 个 typed 字段是记账过的改进)。
+    #
+    # 留在本文件手写的四个,各有各的理由,不是没迁完:
+    #   workitem_get / workitem_list  读面,manifest 里 status=planned,本轮不迁
+    #   workitem_ledger               **一个工具两件事**(entries 追加 / ack 盖回执)
+    #                                 —— 裁决 A 的 façade 形状,底下两个 typed 写是 internal
+    #   workitem_abandon              **它不写 WorkItem 的任何字段**(作废后代 Card、
+    #                                 root 收敛成 done,WorkItem 自己仍 active),
+    #                                 所以它不是任何一种写 kind
+    #
+    # 三个钩子都是**横切安全边界**,属 brain-mcp 不属公民:
+    import citizen_reflect as reflect
+    from workitem.manager import WorkItemManager
 
-    @expose("workitem_cancel")
-    async def workitem_cancel(workitem_ref: str, expected_revision: int,
-                              approval_ref: Optional[str] = None,
-                              approval_choice: Optional[str] = None,
-                              approval_source: Optional[str] = None,
-                              ctx: Optional[Context] = None) -> dict:
-        """Cancel a WorkItem and archive non-terminal Cards in its Hermes root graph."""
-        with MUTATION.optional_approval_context(
-                approval_ref, approval_choice, approval_source):
-            result = await MUTATION.execute_async(
-                "workitem_cancel", invoke, "cancel", workitem_ref, expected_revision,
-                _principal_ref(principal))
-        return result if result.get("ok") is False else {"ok": True, **result}
+    def _guard(name, kwargs):
+        """归属闸:改一件不是你的活,回同一个 `workitem-not-found`,**不做存在性预言**。
+
+        它是**租户不变式**不是字段约束 —— `Citizen.check()` 判不了它(它不知道"你"是谁)。
+        `workitem_create` 不过这道闸:那时候东西还不存在,归属由 `injected` 的
+        `created_by_ref` 决定。
+        """
+        ref = kwargs.get("workitem_ref")
+        owner = _ref_owner(caller_ref(principal))
+        if not ref or not owner:
+            return
+        try:
+            from workitem.model import WorkItem
+            manifest = WorkItem.get(ref).to_dict()
+        except Exception:                     # noqa: BLE001 -- 取不到就交给下游报错
+            return
+        if not _owned_by(manifest, owner):
+            raise WorkItemNotFound(ref)
+
+    def _shape(error):
+        """出境错误整形。**workitem 面的既有约定是返回而不是抛** —— 换掉它就是换 API。"""
+        if isinstance(error, WorkItemError):
+            return _error(error)
+        # 不把文件系统 / SQLite 的内部细节漏出去(既有 `invoke()` 的同一条纪律)
+        return {"ok": False, "error": {
+            "code": "workitem-runtime-unavailable",
+            "message": "WorkItem runtime is unavailable: %s" % type(error).__name__,
+        }}
+
+    reflect.register_tools(
+        mcp, WorkItemManager, io=io,
+        only={n for n in ("workitem_create", "workitem_update",
+                          "workitem_accept", "workitem_cancel") if n in allowed},
+        inject={"created_by_ref": lambda: caller_ref(principal)},
+        guard=_guard, on_error=_shape)

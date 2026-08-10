@@ -56,6 +56,78 @@ def wire():
     _wire_goal_citizen()
     _wire_project_citizen()
     _wire_team_citizen()
+    _wire_workitem_citizen()
+
+
+def _wire_workitem_citizen():
+    """workitem 公民的 store 绑定与端口注入(ADR 0103 · A3 · G5/G6)。
+
+    **它比前三个公民重得多,而那正是这个域的实情**:goal/project/team 的写路径是
+    纯声明层动作(读旧值 · 合并 · 落盘 · 跑校验脚本);workitem 的 `accept` 要问
+    Hermes「root Card 是不是 done」、读 Artifact Index、跑孤儿闸、写回执、算收割摘要。
+
+    那些是**运行期动作**(要网络 / SQLite / 文件系统),声明层的依赖面是
+    stdlib + PyYAML,给不了实现,也**不给默认实现** —— 没注入就响亮失败。
+
+    ⚠️ 这些端口里**只有一部分是过渡件**。`clock`/`authorities` 会随 G8 收窄;
+    `kanban`/`receipt`/`harvest`/`artifact_index` 是**长期端口** ——
+    Hermes 看板与中心 Memory 是运行态,声明层永远不该知道它们存在
+    (同 lane-b 对 team 的 `routing_surface` 的判断,ADR 0051 同款判据)。
+    """
+    import workitem_citizen_store
+    import workitem_operations
+    import workitem_service
+
+    from workitem.manager import configure_ports
+    from workitem.model import WorkItem
+
+    # ① truth 的实现 —— 声明层只声明契约,这里绑上 `oc.db`
+    WorkItem.__store__.bind(workitem_citizen_store.WorkItemRows())
+
+    def _service():
+        return workitem_service.WorkItemService()
+
+    def _card_done(manifest):
+        service = _service()
+        board, card_id = service._card_parts(manifest)
+        observation = service.kanban().card_observation(card_id, board=board)
+        return not observation.get("error") and \
+            (observation.get("card") or {}).get("status") == "done"
+
+    def _cancel_subgraph(manifest):
+        service = _service()
+        board, card_id = service._card_parts(manifest)
+        return service.kanban().cancel_subgraph(card_id, board=board)
+
+    configure_ports(
+        clock=workitem_service.utc_now,
+        authorities=workitem_service.live_authorities,
+        context_unit=lambda manifest, created_by: _service()._ensure_context_unit(
+            manifest, created_by),
+        bind_root=lambda ref: _service().bind_root(ref),
+        card_done=_card_done,
+        cancel_subgraph=_cancel_subgraph,
+        artifact_index=lambda ref, index_ref: _validated_index(_service(), ref, index_ref),
+        orphan_gate=lambda: workitem_operations._orphan_errors("workitem"),
+        receipt=lambda manifest, outcome, actor, evidence: _service()._write_receipt(
+            manifest, outcome, actor, evidence),
+        harvest=lambda manifest: workitem_operations.harvest_summary(_service(), manifest),
+    )
+
+
+def _validated_index(service, workitem_ref, artifact_index_ref):
+    """读 Artifact Index 并跑它自己的 schema 闸。
+
+    **形状校验留在这里而不是 manager** —— `artifact_index_errors` 要 `jsonschema`,
+    而声明层的依赖面是 stdlib + PyYAML。manager 只判「它指不指回本 WorkItem」,
+    那是**领域判断**;「它是不是一份合法的 Artifact Index」是契约件的事。
+    """
+    index = service.artifact_loader(artifact_index_ref)
+    errors = service.contract.artifact_index_errors(index)
+    if errors:
+        from workitem_errors import WorkItemValidationError
+        raise WorkItemValidationError("; ".join(errors))
+    return index
 
 
 def _wire_goal_citizen():

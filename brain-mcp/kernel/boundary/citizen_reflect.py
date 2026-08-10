@@ -353,11 +353,31 @@ def call_tool(manager_cls, name, kwargs, *, approval_ref=None,
 
 # ── ④ 注册进 FastMCP ────────────────────────────────────────────────────────
 
-def register_tools(mcp, manager_cls, *, io, only=None):
-    """把 `@write`(与无地址的读/编译)注册成 MCP tool。工具名 = 方法名。"""
+def register_tools(mcp, manager_cls, *, io, only=None, inject=None,
+                   guard=None, on_error=None):
+    """把写族(与无地址的读/编译)注册成 MCP tool。工具名 = 方法名。
+
+    三个可选钩子,都是**横切安全边界**(ADR 0091 一族)——
+    它们属 brain-mcp 不属公民,所以留在这一层,由注册方按域给:
+
+    `inject={参数名: () -> 值}`
+        宿主注入的参数(`OperationSpec.injected` 声明的那些)。调用时求值,
+        **覆盖线上传来的同名值** —— 这正是它的意义:`created_by_ref` 由部署拓扑
+        与请求身份决定,不由调用方指定。能指定别人 = 能替别人建活。
+
+    `guard=(name, kwargs) -> None`
+        调用前的域级闸,不满足就 raise。workitem 的归属检查
+        (「这件活是不是你的」)就是它 —— 那是**租户不变式**,不是字段约束,
+        `Citizen.check()` 判不了它(它不知道"你"是谁)。
+
+    `on_error=(exc) -> dict`
+        出境错误整形。workitem 面的既有约定是**返回** `{"ok": False, "error": …}`
+        而不是抛 —— 不整形就等于换掉了那个约定。给 None 则原样抛(goal/project 的现状)。
+    """
     registered = []
     for spec in tool_specs(manager_cls, only=only):
-        registered.append(_bind_tool(mcp, manager_cls, spec, io))
+        registered.append(_bind_tool(mcp, manager_cls, spec, io, inject=inject,
+                                     guard=guard, on_error=on_error))
     return registered
 
 
@@ -438,14 +458,34 @@ def _mcp_signature(fn, input_schema):
     return _inspect.Signature(params), annotations
 
 
-def _bind_tool(mcp, manager_cls, spec, io):
+def _bind_tool(mcp, manager_cls, spec, io, *, inject=None, guard=None, on_error=None):
     name = spec["name"]
+    declared = set(getattr(dict(manager_cls.methods())[name].__operation__,
+                           "injected", ()) or ())
+    unknown = sorted(set(inject or ()) - declared)
+    if unknown:
+        # 注入一个没被 `injected=` 声明的参数 = 悄悄给方法喂它没要的东西。
+        # 声明与注入必须对上,否则"哪些参数不上工具面"这件事就有两份答案。
+        raise TypeError("%s.%s 未声明 injected=%s,不能注入" % (
+            manager_cls.__name__, name, unknown))
 
     async def tool(*args, **kwargs):
         approval = {k: kwargs.pop(k, None)
                     for k in ("approval_ref", "approval_choice", "approval_source")}
         kwargs.pop("ctx", None)
-        return await io(call_tool, manager_cls, name, kwargs, **approval)
+        for param, supply in (inject or {}).items():
+            kwargs[param] = supply()          # ★ 覆盖,不是 setdefault
+        try:
+            if guard is not None:
+                guard(name, kwargs)
+            return await io(call_tool, manager_cls, name, kwargs, **approval)
+        except Exception as error:            # noqa: BLE001
+            if on_error is None:
+                raise
+            shaped = on_error(error)
+            if shaped is None:
+                raise
+            return shaped
 
     signature, annotations = _mcp_signature(dict(manager_cls.methods())[name],
                                              spec["inputSchema"])

@@ -209,6 +209,28 @@ def _field_errors(obj, cls, label):
     return errors
 
 
+_WRITE_INTERFACE = ("lock", "snapshot", "restore", "write_entry", "read")
+
+
+def _writable(cls):
+    """写路径要的 store。**判据是它有没有写口,不是它是哪个类。**
+
+    这里原来是 `isinstance(store, (YamlList, YamlDir))` —— 一份写在
+    `InjectedStore`/`BodyFile` 出现**之前**的类型白名单。workitem 的 truth 在
+    `oc.db`,`upsert` 与 `_begin_write` 都会把它当成"不支持写"拒掉
+    (2026-08-10 · A3 G6 撞上)。白名单挡的从来不是"没有写口",
+    而是"不在我认识的那两个里" —— 那是两件事。
+    """
+    store = cls.__store__
+    if store is None:
+        raise CitizenError("%s 没有 store,写不了" % cls.__name__)
+    missing = [name for name in _WRITE_INTERFACE if not hasattr(store, name)]
+    if missing:
+        raise CitizenError("%s 的 store(%s)缺写口:%s"
+                           % (cls.__name__, type(store).__name__, missing))
+    return store
+
+
 def _ordered_dict(obj, cls, out):
     """按**声明顺序**输出字段值。ref 落回 key,None 不落盘。"""
     for name in cls.__fields__:
@@ -398,9 +420,7 @@ class Citizen:
         if unknown:
             raise CitizenError("%s.upsert 收到 OperationSpec 之外的字段:%s"
                                % (cls.__name__, sorted(unknown)))
-        store = cls.__store__
-        if not isinstance(store, (YamlList, YamlDir)):
-            raise CitizenError("%s 的 store 不支持 upsert" % cls.__name__)
+        store = _writable(cls)
         cls._check_key(key)
 
         with store.lock(key):
@@ -491,7 +511,7 @@ class Citizen:
         if unknown:
             raise CitizenError("%s.create 收到 OperationSpec 之外的字段:%s"
                                % (cls.__name__, sorted(unknown)))
-        store = cls.__store__
+        store = _writable(cls)
         cls._check_key(key)
 
         with store.lock(key):
@@ -533,9 +553,7 @@ class Citizen:
         if operation is None or operation.kind not in kinds or operation.target is not cls:
             raise CitizenError("%s 的写必须经拥有它的 Manager.invoke() 调用" % cls.__name__)
         cls._check_key(key)
-        store = cls.__store__
-        if not isinstance(store, (YamlList, YamlDir)):
-            raise CitizenError("%s 的 store 不支持写" % cls.__name__)
+        store = _writable(cls)
         old = next((r for r in store.read() if r.get(cls.__key__) == key), None)
         if old is None:
             raise CitizenNotFound("%s://%s" % (cls.scheme(), key))
