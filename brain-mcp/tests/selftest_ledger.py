@@ -137,6 +137,22 @@ class CitizenLedger:
     def ack(self, ref, indexes, expected):
         return self._manager.invoke("ledger_ack", ref, indexes, expected)["entry"]
 
+    def create(self, draft):
+        """`workitem_service.create` 的继任者(G8 已删)。
+
+        本文件测的是**台账**,不是绑 root —— 所以 `bind_root` 端口在
+        `_wire_citizen` 里接的是这份 service 自己的实现,而它没有假看板。
+        这里给一个原样返回的桩,让建这一步落在台账要的前置上。
+        """
+        import uuid                                             # noqa: PLC0415
+
+        from workitem.manager import configure_ports            # noqa: PLC0415
+        from workitem.model import WorkItem                     # noqa: PLC0415
+        configure_ports(bind_root=lambda ref: WorkItem.get(ref).to_dict())
+        return self._manager.invoke(
+            "workitem_create", request_id=str(uuid.uuid4()),
+            created_by_ref="principal://founder", **draft)["workitem"]
+
 
 def _wire_citizen(service):
     """把 workitem 公民绑到**本测试这一份** service/store 上(ADR 0103 · G5 之后)。
@@ -285,14 +301,18 @@ def main():
         ledger = CitizenLedger(service)
 
         # ── 建:ask 落进 manifest,ledger 恒从空开始 ──────────────────────────
-        item = service.create(draft())["workitem"]
+        item = ledger.create(draft())
         ref = "workitem://one-creator/%s" % item["id"]
         check("create 带 ask → 原话落盘", item["ask"]["verbatim"] == "把登录接口重构成 OAuth")
         check("create 台账从空开始", item["ledger"] == [])
 
-        bare = service.create(draft(with_ask=False))["workitem"]
+        bare = ledger.create(draft(with_ask=False))
         # "没跑过 /ask" 与 "跑了但什么都没抽出来" 是两回事,别把前者压成 {}。
-        check("不带 ask 也合法,且缺省是 None", bare["ask"] is None and bare["ledger"] == [])
+        # `.get()`:公民对**可选字段缺省**是整个键不落(旧 service 显式写 null)。
+        # 两种都合 schema(`ask` 不在 required),守的性质是「不被压成 {}」——
+        # "没跑过 /ask" 与 "跑了但什么都没抽出来" 是两回事,那条两边都成立。
+        check("不带 ask 也合法,且缺省是无值(不是 {})",
+              bare.get("ask") is None and bare["ledger"] == [], repr(bare.get("ask")))
 
         # ── 追加 ───────────────────────────────────────────────────────────
         saved = ledger.append(ref, [

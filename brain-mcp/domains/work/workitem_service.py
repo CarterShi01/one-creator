@@ -240,16 +240,9 @@ class WorkItemService:
         self._validate(manifest)
         return manifest
 
-    def create(self, draft, created_by_ref="principal://founder", request_id=None):
-        manifest = self.compile(draft, created_by_ref, request_id)
-        ref = self.contract.workitem_ref(manifest["project_ref"], manifest["id"])
-        try:
-            return {"workitem": self.store.create(manifest), "deduped": False}
-        except WorkItemConflict:
-            existing = self.store.get(ref)
-            if request_id is not None and self._same_request(existing, manifest):
-                return {"workitem": existing, "deduped": True}
-            raise
+    # `create` 删于 2026-08-10(ADR 0103 · G8)。继任者
+    # `workitem.manager.workitem_create`(@write(mode="create") + request_id 幂等);
+    # `create_with_root` → `workitem_operations.open_with_root` 现在是纯委派。
 
     def get(self, workitem_ref):
         return self.store.get(workitem_ref)

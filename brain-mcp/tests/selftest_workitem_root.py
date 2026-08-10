@@ -1,6 +1,7 @@
 #!/usr/bin/env python3
 """Offline WorkItem root-Card saga, graph view, cancel, and acceptance tests."""
 
+import copy
 import os
 import shutil
 import sys
@@ -118,12 +119,28 @@ def _citizen(service):
     return WorkItemManager()
 
 
+def _wire(service):
+    """接线后把 service 原样返回,好写成 `_wire(svc).create_with_root(...)`。"""
+    _citizen(service)
+    return service
+
+
+def _unbind(service, item):
+    """把一条已绑的 WorkItem 复位成"未绑" —— 只动 `runtime`,别的不碰。"""
+    ref = "workitem://one-creator/%s" % item["id"]
+    row = copy.deepcopy(service.store.get(ref))
+    row["runtime"] = {"board_ref": row["runtime"]["board_ref"], "root_card_ref": None,
+                      "binding_state": "pending", "last_error": None}
+    row["revision"] += 1
+    service.store.replace(ref, row, row["revision"] - 1)
+
+
 def main():
     root = tempfile.mkdtemp(prefix="oc-workitem-root-")
     try:
         kanban = FakeKanban()
         runtime = make_service(root, kanban)
-        result = runtime.create_with_root(draft(), request_id=REQUEST_ID)
+        result = _wire(runtime).create_with_root(draft(), request_id=REQUEST_ID)
         item = result["workitem"]
         ref = "workitem://one-creator/%s" % item["id"]
         assert item["runtime"]["binding_state"] == "bound"
@@ -132,7 +149,7 @@ def main():
         assert item["runtime"]["board_ref"] == "kanban://%s" % item["id"]
         assert item["runtime"]["root_card_ref"] == "%s/41" % item["runtime"]["board_ref"]
         assert kanban.create_calls == 1
-        again = runtime.create_with_root(draft(), request_id=REQUEST_ID)
+        again = _wire(runtime).create_with_root(draft(), request_id=REQUEST_ID)
         assert again["deduped"] is True and kanban.create_calls == 1
         assert again["workitem"]["runtime"]["root_card_ref"] == item["runtime"]["root_card_ref"]
         view = runtime.view(ref)
@@ -149,7 +166,7 @@ def main():
         try:
             cancel_kanban = FakeKanban()
             cancel_runtime = make_service(cancel_root, cancel_kanban)
-            cancel_item = cancel_runtime.create_with_root(
+            cancel_item = _wire(cancel_runtime).create_with_root(
                 draft(), request_id="2a2a2d09-dd95-487c-8984-302a630a90cb")["workitem"]
             cancel_ref = "workitem://one-creator/%s" % cancel_item["id"]
             cancel_kanban.cancel_error = "WorkItem graph exceeds cancellation limit"
@@ -170,8 +187,14 @@ def main():
         try:
             kanban2 = FakeKanban()
             runtime2 = make_service(root2, kanban2)
-            pending = runtime2.create(
+            # 同 marker 那段:这里要的前置是**卡已落、manifest 还没绑**。
+            # 公民建完必然已绑,所以照常建再把 runtime 与假看板复位。
+            pending = _wire(runtime2).create_with_root(
                 draft(), request_id="a19d5d27-36fc-4e7f-b300-620cc6816f44")["workitem"]
+            _unbind(runtime2, pending)
+            kanban2.cards.clear()
+            kanban2.create_calls = 0
+            pending = runtime2.store.get("workitem://one-creator/%s" % pending["id"])
             marker = "oc-workitem:%s" % pending["id"]
             kanban2.create(pending["title"], assignee="cto", body="already committed",
                             board="one-creator", created_by=marker,
@@ -188,10 +211,22 @@ def main():
             try:
                 marker_kanban = FakeKanban()
                 marker_runtime = make_service(marker_root, marker_kanban)
-                marker_item = marker_runtime.create(
+                # ★ 2026-08-10 · G8:`workitem_service.create`(建而**不绑**)已删,
+                #   而公民的 `workitem_create` 建完必然顺手 bind_root。
+                #   这一段要的前置恰恰是**未绑**的 WorkItem —— 它测的是
+                #   `bind_root` 自己遇到坏 marker 时 fail-closed,那条路
+                #   (`_replace_runtime`)刻意没迁,得留着能测。
+                #   所以:照常建(会绑一次),再把 runtime 与假看板**复位**成未绑,
+                #   把前置逐字还原出来。比另留一个"建而不绑"的后门诚实。
+                marker_item = _wire(marker_runtime).create_with_root(
                     draft(), request_id=("dd34f4aa-0d48-49db-b9d3-0c0839f4d71a"
                                          if marker_case == "archived"
                                          else "b2240e61-a86b-4ba9-b423-b80feb6a899b"))["workitem"]
+                _unbind(marker_runtime, marker_item)
+                marker_kanban.cards.clear()
+                marker_kanban.create_calls = 0
+                marker_item = marker_runtime.store.get(
+                    "workitem://one-creator/%s" % marker_item["id"])
                 marker_ref = "workitem://one-creator/%s" % marker_item["id"]
                 marker = "oc-workitem:%s" % marker_item["id"]
                 marker_kanban.create(
@@ -220,7 +255,7 @@ def main():
         try:
             kanban3 = FakeKanban()
             runtime3 = make_service(root3, kanban3)
-            accepted_item = runtime3.create_with_root(
+            accepted_item = _wire(runtime3).create_with_root(
                 draft(), request_id="40b55665-f775-48e3-af32-b5a19ef87bdc")["workitem"]
             accepted_ref = "workitem://one-creator/%s" % accepted_item["id"]
             artifact_ref = "repo://one-creator/docs/work/%s/artifact-index.yaml" % accepted_item["id"]
@@ -259,7 +294,7 @@ def main():
                 return index
 
             empty_runtime = make_service(empty_root, empty_kanban, artifact_loader=empty_index)
-            empty_item = empty_runtime.create_with_root(
+            empty_item = _wire(empty_runtime).create_with_root(
                 draft(), request_id="005a69ed-a5a4-42ca-9f84-f77769883e3d")["workitem"]
             empty_ref = "workitem://one-creator/%s" % empty_item["id"]
             empty_kanban.cards["41"]["status"] = "done"
@@ -288,7 +323,7 @@ def main():
 
             receipt_runtime = make_service(
                 receipt_root, receipt_kanban, receipt_writer=fail_receipt)
-            receipt_item = receipt_runtime.create_with_root(
+            receipt_item = _wire(receipt_runtime).create_with_root(
                 draft(), request_id="d98f30e0-09f9-4f84-bf7e-0cd0087dd873")["workitem"]
             receipt_ref = "workitem://one-creator/%s" % receipt_item["id"]
             receipt_kanban.cards["41"]["status"] = "done"

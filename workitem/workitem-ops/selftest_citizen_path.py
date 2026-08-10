@@ -40,8 +40,8 @@ WORK = os.path.join(REPO, "brain-mcp", "domains", "work")
 EXPECTED = {
     ("workitem_citizen_store.py", "put_row"):
         "✅ 这是公民的落点本身 —— `InjectedStore` 契约的实现,不算绕过",
-    ("workitem_service.py", "create"):
-        "被 `create_with_root` 用,而后者仍是 `usecases/plan_work.py` 的入口",
+    # 2026-08-10 · G8:`workitem_service.create` 已删。`create_with_root` →
+    # `workitem_operations.open_with_root` 现在是纯委派到 `workitem_create`。
     # 2026-08-10 · G8:`append_ledger` / `ack_ledger` 已删 —— 门面
     # `workitem_ledger` 经 `invoke_citizen` 走 `ledger_append`/`ledger_ack`。
     ("workitem_service.py", "record_planner"):

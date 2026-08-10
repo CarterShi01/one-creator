@@ -11,6 +11,8 @@ import tempfile
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, os.path.dirname(HERE))
 import _paths  # noqa: F401,E402
+sys.path.insert(0, os.path.dirname(os.path.dirname(HERE)))   # 仓根
+from domain import ConflictError, InvariantError  # noqa: E402
 from workitem_errors import WorkItemConflict, WorkItemValidationError  # noqa: E402
 from workitem_service import WorkItemService  # noqa: E402
 from workitem_store import WorkItemStore  # noqa: E402
@@ -54,13 +56,40 @@ def draft():
     }
 
 
+def _citizen_create(service):
+    """本文件测的是**建**本身,不是绑 —— 所以 `bind_root` 端口接一个原样返回的桩。
+
+    ★ 2026-08-10 · G8:`workitem_service.create` 已删,继任者
+    `workitem.manager.workitem_create`。那个方法是「建 + context_unit + bind_root」
+    三步,而**绑**有它自己的红绿例(`selftest_workitem_root`,连失败恢复一起测)。
+    这里把绑桩掉,断言才落在建的产出上,不被另一个关注点污染。
+    """
+    import workitem_citizen_store                              # noqa: PLC0415
+
+    from workitem.manager import WorkItemManager, configure_ports   # noqa: PLC0415
+    from workitem.model import WorkItem                         # noqa: PLC0415
+    WorkItem.__store__.bind(workitem_citizen_store.WorkItemRows(store=service.store))
+    configure_ports(clock=service.clock, authorities=service.authority_provider,
+                    context_unit=lambda manifest, by: None,
+                    bind_root=lambda ref: WorkItem.get(ref).to_dict())
+    manager = WorkItemManager()
+
+    def create(draft, request_id=None):
+        import uuid                                             # noqa: PLC0415
+        return manager.invoke("workitem_create",
+                              request_id=request_id or str(uuid.uuid4()),
+                              created_by_ref="principal://founder", **draft)
+    return create
+
+
 def main():
     root = tempfile.mkdtemp(prefix="oc-workitem-service-")
     try:
         service = WorkItemService(
             WorkItemStore(root=root), authority_provider=authority,
             clock=lambda: "2026-07-30T00:00:00Z")
-        first = service.create(draft(), request_id=REQUEST_ID)
+        create = _citizen_create(service)
+        first = create(draft(), request_id=REQUEST_ID)
         assert first["deduped"] is False
         item = first["workitem"]
         ref = "workitem://one-creator/%s" % item["id"]
@@ -76,22 +105,24 @@ def main():
         #   Memory 中心化之后位置是**常量**,而那四个字段存在的唯一理由是"位置是状态"。
         #   这条断言从"它们是空的"改成"它们不存在",两者语义不同:前者允许复活,后者不允许。
         assert set(item["context"]) == {"root_ref", "revision"}, item["context"]
-        again = service.create(draft(), request_id=REQUEST_ID)
+        again = create(draft(), request_id=REQUEST_ID)
         assert again["deduped"] is True and again["workitem"]["id"] == item["id"]
         changed = draft(); changed["title"] = "Different request body"
         try:
-            service.create(changed, request_id=REQUEST_ID)
+            create(changed, request_id=REQUEST_ID)
             raise AssertionError("same request id with different draft must conflict")
-        except WorkItemConflict:
+        # 公民抛 `ConflictError`(旧 service 是 `WorkItemConflict`)—— 语义一致:
+        # 同一个 request_id 配不同的正文,不是重放,是撞车。
+        except ConflictError:
             pass
 
         invalid = draft()
         invalid["execution_policy"] = copy.deepcopy(invalid["execution_policy"])
         invalid["execution_policy"]["allowed_hand_refs"] = ["hand://missing"]
         try:
-            service.create(invalid)
+            create(invalid)
             raise AssertionError("unknown Hand must fail")
-        except WorkItemValidationError:
+        except InvariantError:
             pass
 
         # ★ 2026-08-10 · G8:`workitem_service.update` 已删,这三条断言随之搬家。
