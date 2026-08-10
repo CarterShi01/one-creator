@@ -12,6 +12,7 @@ truth:
     #   它们原本住在 ADR 0103 ⑧ 要降为派生物的那个文件里,是一颗定时炸弹。
     - context/core/carriers.yaml
     - context/core/context-slots.yaml
+    - context/core/vocabulary.yaml
     # ★ 正文的落盘处 —— 自 memory/domain.yaml 迁入(ADR 0101)。
     #   ② 上下文面拥有「工作过程中产生的东西」,中心 Memory 空间就是它的落盘处;
     #   字节住哪归 ⑤ 存储面,谁负责它归这里。运行期实现在 brain-mcp/domains/memory/。
@@ -103,11 +104,6 @@ resources:
       description: A2A Artifact。经 WorkItem Artifact Index 定位;WorkItem accepted 后不可变。
       visibility: scoped
       status: implemented
-harvest_specials:
-  - token: todo
-    note: "docs/TODO.md 的一行。活的待办台账,不是一种上下文,所以没有 tier。"
-  - token: none
-    note: "明确不留(须附一句理由)。它是“没有去向”的名字,不是一个去向。"
 mutations:
   # ── 以下 5 条自 memory/domain.yaml 迁入(ADR 0101)────────────────────────────
   #    它们写的是**上下文正文**(中心 Memory 空间),故归 ② 上下文面。

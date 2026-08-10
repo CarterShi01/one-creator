@@ -92,8 +92,16 @@ def _harvest_specials():
     """`todo` / `none` —— 是去向 token 但不是 carrier(前者是台账一行,后者是「没有去向」的名字)。
 
     私有:唯一消费者是 `harvest_destinations()`。此前是公开面但零外部调用者。
+
+    ★ 2026-08-10(ADR 0105 · B-3):声明源自 `domain.yaml` 搬到 `core/vocabulary.yaml`
+    —— 它原本住在 ADR 0103 ⑧ 要降为派生物的那个文件里。
     """
-    return [dict(item) for item in (_context_domain().get("harvest_specials") or [])]
+    return [dict(item) for item in (_vocabulary().get("harvest_specials") or [])]
+
+
+def _vocabulary():
+    """`context/core/vocabulary.yaml` —— ref scheme 闭集与 harvest 特例的声明源。"""
+    return _load_yaml(os.path.join(REPO_ROOT, "context", "core", "vocabulary.yaml"))
 
 
 def read_schemes(core_dir=None):
