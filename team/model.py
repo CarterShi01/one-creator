@@ -51,7 +51,7 @@ goal 的 G8-2 删了它的两份 schema,判据是「构造式反证全绿 ⇒ �
 `Resource` 的正文按 `labels.kind` 落在**两个不同目录**(skill→`skills/`、
 command→`commands/`),所以它挂的是一张 kind→BodyFile 的表,不是单个侧车。
 """
-from domain import BodyFile, Citizen, YamlList, field, invariant, nonempty
+from domain import BodyFile, Citizen, YamlList, field, invariant, item, nonempty
 
 _ROLE_NAME = r"^[a-z][a-z0-9-]*$"
 
@@ -69,7 +69,16 @@ class Role(Citizen,
     labels: dict = field()
     model: str | None = field()
     description: str = nonempty(minlen=1)
-    bind: list | None = field()
+    # ★ 2026-08-11:`bind[]` 的元素结构从手写 schema 搬进类(`shape=`)。
+    #   基座在 `93f78aa2` 就长出了 `shape=`(lane-a 交接单 020 §1 明确告知过并给了
+    #   可粘的形状),而这里一直是光秃秃的 `field()` —— 于是 `{'skil': ...}` 这种拼写错误
+    #   类放行、只有 schema 拦得住,而拼错的 bind 会**静默解析成 []**(那个角色悄悄少一项能力)。
+    bind: list | None = field(item=item(shape={
+        "skill":     field(annotation=str | None),
+        "mcp":       field(annotation=str | None),
+        "cc-plugin": field(annotation=str | None),
+        "allow":     field(annotation=list | None, item=item(annotation=str)),
+    }))
     metadata: dict | None = field()
 
     #: 角色 prompt 正文侧车,缺席合法(新角色还没写 prompt)。
@@ -102,11 +111,27 @@ class Resource(Citizen,
     labels: dict = field()
     description: str = nonempty(minlen=1)
     license: str | None = field()
-    mcp: dict | None = field()
+    # 三个 kind-exclusive payload 块:形状逐字搬自 catalog.schema.json,
+    # 闭集用 `choices=`(= schema 的 enum),未声明的键一律拒(= additionalProperties:false)。
+    mcp: dict | None = field(shape={
+        "transport": field(choices=("http", "stdio", "cli"), annotation=str | None),
+        "endpoint":  field(annotation=str | None),
+        "identity":  field(annotation=str | None),
+    })
     # 属性名不能带连字符,存储键名必须是 `cc-plugin` —— `source=` 就是为这个(024 §3.1)。
     cc_plugin: dict | None = field(source="cc-plugin")
-    command: dict | None = field()
-    hook: dict | None = field()
+    command: dict | None = field(shape={
+        "argument-hint": field(annotation=str | None),
+    })
+    hook: dict | None = field(shape={
+        "intent":  field(choices=("session-start", "periodic-nudge", "post-turn", "pre-tool"),
+                         annotation=str | None),
+        "file":    field(annotation=str | None),
+        "gate":    field(annotation=str | None),
+        "matcher": field(annotation=str | None),
+        "scope":   field(choices=("global", "role", "project"), annotation=str | None),
+        "enabled": field(annotation=bool | None),
+    })
     metadata: dict | None = field()
 
     #: 正文按 kind 分目录 —— 与 Role 的单一侧车不同,见模块 docstring。
