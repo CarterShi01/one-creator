@@ -45,7 +45,7 @@ _ROLE_NAME = r"^[a-z][a-z0-9-]*$"
 
 
 class Role(Citizen,
-           store=YamlList("team/core/roster.yaml", "roles", env="OC_TEAM_ROSTER"),
+           store=YamlList("team/core/roster.yaml", "roles", key="name", env="OC_TEAM_ROSTER"),
            key="name", key_field=field(pattern=_ROLE_NAME)):
     """一个路由身份 —— A2A AgentCard 的 description 与 Hermes 路由串同源于此。
 
@@ -73,7 +73,7 @@ class Role(Citizen,
 
 
 class Resource(Citizen,
-               store=YamlList("team/core/catalog.yaml", "resources", env="OC_TEAM_CATALOG"),
+               store=YamlList("team/core/catalog.yaml", "resources", key="name", env="OC_TEAM_CATALOG"),
                key="name", key_field=field(minlen=1)):
     """全局能力注册表里的一条 —— skill / mcp / cc-plugin / command / hook。
 
