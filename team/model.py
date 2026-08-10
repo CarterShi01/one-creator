@@ -1,0 +1,105 @@
+"""Team 域的**数据接口**(ADR 0103)。
+
+两个公民,住两份声明源、两种 authority —— 这正是 `team_upsert` 当年把它们
+合成一个 `scope` 参数所掩盖的区别(交接槽 008 §2 / lane-a 009 §1.2 裁决 A):
+
+    Role      team/core/roster.yaml  的 `roles[]`      authority = domain-truth
+    Resource  team/core/catalog.yaml 的 `resources[]`  authority = capability-catalog
+
+## ⚠️ 字段声明顺序 == 落盘顺序
+
+`Citizen.upsert()` 按 `__fields__` 声明序组装,`store.render_entry` 用 `sort_keys=False`。
+两个类的顺序**逐字对齐今天文件里的实际键序**(机械统计,不是印象):
+
+    Role      name · labels · model · description · bind            (45 条,4 种组合)
+    Resource  name · labels · description · license|mcp|command|hook · metadata
+                                                                    (125 条,8 种组合)
+
+**改这里的顺序 = 改落盘字节。** 对等性证明 #2 直接盯这一条。
+
+## 为什么把 schema 里的闭集原样搬进字段
+
+`roster.schema.json` 的 `$defs.role` 与 `catalog.schema.json` 的 resource 项
+**都是 `additionalProperties: false`** —— 键集**本来就是闭的**。
+所以 typed 字段**不是一次收窄**,只是把已经存在的闭集换一种记法(证明 #1 因此守得住)。
+
+两处刻意**不声明**:
+
+  · `cc-plugin`(resource 的 kind 块之一)—— **Python 标识符不能带连字符**,
+    而全仓 125 条里**零条**在用它。留作未声明字段:`Citizen.upsert` 的
+    `ordered.update(...)` 会把未声明键**原样保留**在声明字段之后,不会丢。
+  · Role 的 `metadata` schema 里有、数据里零条在用 —— 同上,留给它自然长出来。
+
+## 正文侧车不是 store
+
+`roles/*.md` `skills/*.md` `commands/*.md` 是**声明行的正文**,不是独立公民
+(lane-a 006 §3:判据「能不能脱离声明行单独存在」)。`BodyFile` 是独立辅助件、
+没有接进 `Citizen`,所以这里当**普通类属性**挂,由 Manager 显式取用。
+
+`Resource` 的正文按 `labels.kind` 落在**两个不同目录**(skill→`skills/`、
+command→`commands/`),所以它挂的是一张 kind→BodyFile 的表,不是单个侧车。
+"""
+from domain import BodyFile, Citizen, YamlList, field, invariant, nonempty
+
+_ROLE_NAME = r"^[a-z][a-z0-9-]*$"
+
+
+class Role(Citizen,
+           store=YamlList("team/core/roster.yaml", "roles", env="OC_TEAM_ROSTER"),
+           key="name", key_field=field(pattern=_ROLE_NAME)):
+    """一个路由身份 —— A2A AgentCard 的 description 与 Hermes 路由串同源于此。
+
+    `name` = 路由身份 = workflow/卡 assignee 的引用,greenfield 后保持稳定。
+    """
+
+    # 顺序即落盘序,见模块 docstring。可选字段一律**不给默认值** ——
+    # 给了默认值 `Citizen.upsert` 会在缺席时补进去,那就是落盘字节变化。
+    labels: dict = field()
+    model: str | None = field()
+    description: str = nonempty(minlen=1)
+    bind: list | None = field()
+    metadata: dict | None = field()
+
+    #: 角色 prompt 正文侧车,缺席合法(新角色还没写 prompt)。
+    __body__ = BodyFile("team/core/roles")
+
+    @invariant()
+    def labels_declare_hard_axes(self):
+        """硬轴 `hand` 必须显式 —— 路由靠它选执行器,缺了就落不到手上。
+
+        `project` 有 schema 缺省 `'*'`,`hand` 没有,所以只查这一个。
+        """
+        assert (self.labels or {}).get("hand"), "labels.hand 缺失(硬轴必须显式)"
+
+
+class Resource(Citizen,
+               store=YamlList("team/core/catalog.yaml", "resources", env="OC_TEAM_CATALOG"),
+               key="name", key_field=field(minlen=1)):
+    """全局能力注册表里的一条 —— skill / mcp / cc-plugin / command / hook。
+
+    `labels.kind` 是协议判别位;`hand`/`project` 缺省 `'*'`(全局)。
+    """
+
+    labels: dict = field()
+    description: str = nonempty(minlen=1)
+    license: str | None = field()
+    mcp: dict | None = field()
+    command: dict | None = field()
+    hook: dict | None = field()
+    metadata: dict | None = field()
+
+    #: 正文按 kind 分目录 —— 与 Role 的单一侧车不同,见模块 docstring。
+    __bodies__ = {
+        "skill": BodyFile("team/core/skills", exclude=("README",)),
+        "command": BodyFile("team/core/commands", exclude=("README",)),
+    }
+
+    @classmethod
+    def body_for(cls, kind):
+        """该 kind 的正文侧车;没有正文概念的 kind(mcp/cc-plugin/hook)→ None。"""
+        return cls.__bodies__.get(kind)
+
+    @invariant()
+    def labels_declare_kind(self):
+        """`kind` 是协议判别位,缺了整条读不出该走哪个 payload 块。"""
+        assert (self.labels or {}).get("kind"), "labels.kind 缺失(协议判别位)"
