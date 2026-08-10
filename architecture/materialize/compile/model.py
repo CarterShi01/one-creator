@@ -210,6 +210,34 @@ _HEADER = ("// ⚠️ 生成文件 —— 不要手改。\n"
            "// 漂移门:  python3 architecture/materialize/compile/model.py --check\n")
 
 
+SCHEMA = os.path.join(ARCH, "core", "model.schema.json")
+
+
+def schema_errors(model):
+    """产出对 `core/model.schema.json` 的结构校验。
+
+    ★ 2026-08-11:此前**没有任何人执行这份 schema** —— 它只作为一个字符串出现在
+    `manager.py` 的 `truth_extra_paths` 里(即"声明它属于本域的真相"),
+    却没有一道闸真的跑它。而 `.gen/system-model.v1.json` 是**生产在读的**
+    (`architecture/api.py` → 三个 `architecture_*` 工具),它的形状是对外契约。
+
+    ⚠️ 与 `validate_model.py` 分工不同,两个都要:
+      · 这里 = **结构**(必填键、`additionalProperties:false`、node/edge 的形状)
+      · 那里 = **语义**(每个非 axis 节点必须追得到声明源 —— 那是 architecture
+        不长成第四个母域的唯一保证)
+    结构对了语义可以错,反过来也一样。
+
+    `jsonschema` 缺席 = **环境故障**,不是"没有错误"(同 `infra/api.py` 的同名判断)——
+    静默跳过会让这道闸在 CI 上看起来永远是绿的。
+    """
+    import jsonschema                                          # noqa: PLC0415
+    with open(SCHEMA, encoding="utf-8") as stream:
+        schema = json.load(stream)
+    validator = jsonschema.Draft202012Validator(schema)
+    return ["%s: %s" % (".".join(str(p) for p in error.path) or "<root>", error.message)
+            for error in sorted(validator.iter_errors(model), key=lambda e: list(e.path))]
+
+
 def render():
     os.makedirs(os.path.dirname(OUT), exist_ok=True)
     model = build()
@@ -222,6 +250,12 @@ def render():
 def main(argv):
     check = "--check" in argv
     model = build()
+    problems = schema_errors(model)
+    if problems:
+        print("✗ system-model 不合 core/model.schema.json:")
+        for problem in problems[:10]:
+            print("   %s" % problem)
+        return 1
     text = json.dumps(model, ensure_ascii=False, indent=2, sort_keys=True) + "\n"
     if check:
         try:

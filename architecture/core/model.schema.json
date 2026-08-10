@@ -5,14 +5,24 @@
   "description": "系统全景模型的字段闭集。★ 出生控制:除 `kind: axis` 外,**每个节点必须有 source_ref 指向别处的声明源** —— 这条是 architecture 不变成母域的唯一保证。它只声明「轴」与两类边(module→axis · citizen→axis),其余节点与边全部从各自的声明源 join 进来。`kind` 与 `rel` 刻意**不设 enum**:开放词汇登记在 core/vocabulary.yaml,加一类东西是加一行、不是改 schema —— 这是本模型全部扩展性的来源。",
   "type": "object",
   "additionalProperties": false,
-  "required": ["schema_version", "generated_from", "nodes", "edges"],
+  "required": [
+    "schema_version",
+    "generated_from",
+    "nodes",
+    "edges"
+  ],
   "properties": {
-    "schema_version": { "const": 1 },
+    "schema_version": {
+      "const": 1
+    },
     "generated_from": {
       "description": "这张图是从哪几份声明 join 出来的(可重建的证据)。",
       "type": "array",
       "minItems": 1,
-      "items": { "type": "string", "minLength": 1 }
+      "items": {
+        "type": "string",
+        "minLength": 1
+      }
     },
     "counts": {
       "description": "按 kind 的节点计数(人读用;派生值)。",
@@ -23,20 +33,29 @@
       "items": {
         "type": "object",
         "additionalProperties": false,
-        "required": ["id", "kind", "title"],
+        "required": [
+          "id",
+          "kind",
+          "title"
+        ],
         "properties": {
           "id": {
-            "description": "`<kind>.<slug>` 或 `<kind>.<domain>.<slug>`;全图唯一。",
+            "description": "`<kind>.<slug>` 或 `<kind>.<domain>.<slug>`;全图唯一。  ★ 2026-08-11:放开下划线 —— `module.*` 的 id 由声明里的路径推出,而任何 Python 模块路径都可能含 `_`(如 brain-mcp/kernel/oc_store.py)。类的 `_MODULE_PATH` 一直允许它;是本 schema 这边窄了,而**从来没有人执行过本 schema**,所以这条不一致躺了很久没被发现。",
             "type": "string",
-            "pattern": "^[a-z][a-z0-9-]*(\\.[a-z0-9][a-z0-9.-]*)+$"
+            "pattern": "^[a-z][a-z0-9_-]*(\\.[a-z0-9_][a-z0-9._-]*)+$"
           },
           "kind": {
             "description": "开放词汇,必须登记在 core/vocabulary.yaml 的 node_kinds。",
             "type": "string",
             "pattern": "^[a-z][a-z0-9-]*$"
           },
-          "title": { "type": "string", "minLength": 1 },
-          "summary": { "type": "string" },
+          "title": {
+            "type": "string",
+            "minLength": 1
+          },
+          "summary": {
+            "type": "string"
+          },
           "source_ref": {
             "description": "★ 它**自己的**声明源(仓内相对路径)。除 kind:axis 外必填,且文件必须存在 —— 这是出生控制那道闸读的字段。",
             "type": "string",
@@ -58,15 +77,25 @@
       "items": {
         "type": "object",
         "additionalProperties": false,
-        "required": ["from", "rel", "to"],
+        "required": [
+          "from",
+          "rel",
+          "to"
+        ],
         "properties": {
-          "from": { "type": "string", "minLength": 1 },
+          "from": {
+            "type": "string",
+            "minLength": 1
+          },
           "rel": {
             "description": "开放词汇,必须登记在 core/vocabulary.yaml 的 edge_rels。",
             "type": "string",
             "pattern": "^[a-z][a-z0-9_]*$"
           },
-          "to": { "type": "string", "minLength": 1 },
+          "to": {
+            "type": "string",
+            "minLength": 1
+          },
           "why": {
             "description": "这条边是怎么来的(哪份声明的哪个字段)——让「推出来的」可追。",
             "type": "string"
