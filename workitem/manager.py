@@ -400,8 +400,13 @@ class WorkItemManager(Manager, owns=[WorkItem], profile="workitem-manager",
                  "one_line": e.get("one_line"), "evidence_ref": e.get("evidence_ref"),
                  "card_ref": e.get("card_ref") or card_ref}
                 for e in (entries or []) if isinstance(e, dict)]
+        # ⚠️ `bump=` 不能省:追加也是一次整行替换,`WorkItemStore.replace()` 要求
+        #    revision 恰好 +1。缺了它,真 store 上每一次追加都会被拒
+        #    (内存假件不校验,所以选测一直是绿的 —— 2026-08-10 接门面时才炸出来)。
         return WorkItem.append(workitem_ref, rows, expected_revision,
-                               server_fields={"acked": False, "at": _now()})
+                               server_fields={"acked": False, "at": _now()},
+                               bump={"updated_at": _now(),
+                                     "revision": expected_revision + 1})
 
     @amend(target=WorkItem, into="ledger", select="indexes", sets=("acked",),
            exposure="internal", precondition=cas("revision", "expected_revision"),
@@ -424,7 +429,9 @@ class WorkItemManager(Manager, owns=[WorkItem], profile="workitem-manager",
                 raise ValueError("只有 broken 条目需要 ack;这条是 %s" % row.get("verdict"))
 
         return WorkItem.amend(workitem_ref, indexes, {"acked": True}, expected_revision,
-                              guard=only_broken)
+                              guard=only_broken,
+                              bump={"updated_at": _now(),         # 同 `ledger_append`
+                                    "revision": expected_revision + 1})
 
     # ── 迁移:验收 ────────────────────────────────────────────────────────
     @transition(target=WorkItem, state_field="status", to="accepted", from_=("active",),

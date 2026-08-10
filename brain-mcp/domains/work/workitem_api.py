@@ -84,6 +84,29 @@ def register(mcp, *, io, principal, role, service=None, tools=None):
                 "message": "WorkItem runtime is unavailable: %s" % type(error).__name__,
             }}
 
+    async def invoke_citizen(name, **kwargs):
+        """`invoke` 的公民版:调 `WorkItemManager` 的 operation,**同一套出境错误契约**。
+
+        给的是手写门面(如 `workitem_ledger`)—— 它们底下的写已经搬进公民,
+        但门面本身还得留在 brain-mcp(一个工具两件事、要归属闸、要保持既有 wire 形状)。
+
+        ⚠️ **不走 `reflect.call_write`**:那个会用 operation 名(`ledger_append`)
+        当审计里的 mutation 名,而门面外面已经裹了一层
+        `MUTATION.execute_async("workitem_ledger", ...)` —— 用它就变成
+        「一次调用两条审计、且里外两个名字」。manifest 里登记的是 `workitem_ledger`
+        (`extra_mutations`),审计就该记那个。approval 上下文同理由外层管。
+        """
+        import citizen_reflect as reflect                      # noqa: PLC0415
+        from workitem.manager import WorkItemManager           # noqa: PLC0415
+        try:
+            fn = dict(WorkItemManager.methods())[name]
+            args = reflect.coerce_args(WorkItemManager, fn, kwargs)
+            return await io(WorkItemManager().invoke, name, **args)
+        except Exception as error:  # noqa: BLE001
+            # 复用反射工具那一份出境整形(`_shape` 自己会把 WorkItemError 原样翻)
+            # —— 门面与反射工具的错误形状必须一致,否则同一个失败经两条路出来两种壳。
+            return _shape(error)
+
     @expose("workitem_get")
     async def workitem_get(workitem_ref: str, ctx: Optional[Context] = None) -> dict:
         """Read one of **your** WorkItems plus a bounded execution summary derived from its
@@ -169,18 +192,23 @@ def register(mcp, *, io, principal, role, service=None, tools=None):
             with MUTATION.optional_approval_context(
                     approval_ref, approval_choice, approval_source):
                 result = await MUTATION.execute_async(
-                    "workitem_ledger", invoke, "append_ledger", workitem_ref, entries,
-                    expected_revision, card_ref)
+                    "workitem_ledger", invoke_citizen, "ledger_append",
+                    workitem_ref=workitem_ref, entries=entries,
+                    expected_revision=expected_revision, card_ref=card_ref)
         else:
             with MUTATION.optional_approval_context(
                     approval_ref, approval_choice, approval_source):
                 result = await MUTATION.execute_async(
-                    "workitem_ledger", invoke, "ack_ledger", workitem_ref, ack,
-                    expected_revision)
+                    "workitem_ledger", invoke_citizen, "ledger_ack",
+                    workitem_ref=workitem_ref, indexes=ack,
+                    expected_revision=expected_revision)
         if isinstance(result, dict) and result.get("ok") is False:
             return result
-        return {"ok": True, "workitem": result,
-                "concerns": workitem_service.WorkItemService.concern_table(result)}
+        # 公民的写回 `{"ok", "entry"}`;门面对外的 wire 形状**不变**(`workitem` + `concerns`)
+        # —— 这是既有 API,搬实现不该改它。
+        saved = result["entry"]
+        return {"ok": True, "workitem": saved,
+                "concerns": workitem_service.WorkItemService.concern_table(saved)}
 
     @expose("workitem_abandon")
     async def workitem_abandon(workitem_ref: str, reason: str,

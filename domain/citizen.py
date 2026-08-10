@@ -633,10 +633,7 @@ class Citizen:
                                    % (cls.__name__, sorted(unknown)))
             for name, value in (sets or {}).items():
                 entry[name] = cls.__fields__[name].coerce(value)
-            for name, value in (bump or {}).items():
-                if not cls.__fields__[name].server_managed:
-                    raise CitizenError("bump 只能填 server_managed 字段:%s" % name)
-                entry[name] = value
+            cls._apply_bump(entry, bump)
             ordered = cls._ordered(entry)
             cls._commit(store, key, ordered, original, operation, after_write,
                         expected=expected)
@@ -644,7 +641,8 @@ class Citizen:
                 "from": current, "to": operation.to_state, "entry": ordered}
 
     @classmethod
-    def amend(cls, key, select, changes, expected=None, *, guard=None, after_write=None):
+    def amend(cls, key, select, changes, expected=None, *, guard=None, bump=None,
+              after_write=None):
         """原地修订 `operation.into` 里被 `select` 选中的元素的**受限键**。
 
         `select` 是下标数组(方法体可以先把别的选择方式翻译成下标)。
@@ -681,6 +679,7 @@ class Citizen:
             original = store.snapshot(key)
             entry = {k: v for k, v in old.items() if k != cls.__key__}
             entry[operation.into] = rows
+            cls._apply_bump(entry, bump)
             ordered = cls._ordered(entry)
             cls._commit(store, key, ordered, original, operation, after_write,
                         expected=expected)
@@ -688,11 +687,18 @@ class Citizen:
                 "changed": touched, "entry": ordered}
 
     @classmethod
-    def append(cls, key, entries, expected=None, *, server_fields=None, after_write=None):
+    def append(cls, key, entries, expected=None, *, server_fields=None, bump=None,
+               after_write=None):
         """往数组字段追加 —— **只增不改**,按 `operation.identity` 去重。
 
         `server_fields` 是每条要盖上的服务端值(时钟等);调用方给的同名键**被覆盖**,
         因为那正是 `server_managed` 的意思。
+
+        `bump` 与 `transition`/`upsert` 同义:**行级** server_managed 增量
+        (`{"revision": old+1, "updated_at": now}`)。⚠️ 别与 `server_fields` 混 ——
+        后者盖在**每条追加的条目**上,前者盖在**这一行**上。
+        追加也是一次替换,不顶 revision 的话,带 CAS 的存储会当场拒
+        (`replacement revision must increment by one`)。
         """
         operation, store, old = cls._begin_write(key, ("append",), expected)
         if not isinstance(entries, list) or not entries:
@@ -720,12 +726,23 @@ class Citizen:
             original = store.snapshot(key)
             entry = {k: v for k, v in old.items() if k != cls.__key__}
             entry[operation.into] = existing + fresh
+            cls._apply_bump(entry, bump)
             ordered = cls._ordered(entry)
             cls._commit(store, key, ordered, original, operation, after_write,
                         expected=expected)
         return {"ok": True, "file": store.path, cls.__key__: key,
                 "appended": len(fresh), "skipped": len(entries) - len(fresh),
                 "entry": ordered}
+
+    @classmethod
+    def _apply_bump(cls, entry, bump):
+        """把行级 server_managed 增量盖上去。`transition` 里那段的提取 ——
+        `append`/`amend` 原来**根本没有这一步**,于是它们写出去的行 revision 不变,
+        任何带 CAS 的存储都会拒。三处一份实现,规则只有一个答案。"""
+        for name, value in (bump or {}).items():
+            if not cls.__fields__[name].server_managed:
+                raise CitizenError("bump 只能填 server_managed 字段:%s" % name)
+            entry[name] = value
 
     @classmethod
     def _ordered(cls, entry):
