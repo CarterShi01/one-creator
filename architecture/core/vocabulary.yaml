@@ -90,3 +90,29 @@ edge_rels:
     from: [module]
     to: [axis]
     declared: true           # ★ 与 axis 一样,是 architecture 自己的事实
+
+  # ── 元层 → 公民:`domain/` 与 `architecture/` 与公民的关系 ──────────────────
+  #
+  # 为什么要这两条:在此之前,`domain` 与 `architecture` 在图里只是
+  # `axis.declaration` 下的两个普通 module,和别的落点目录(如
+  # `brain-mcp/domains/memory`)一个待遇 —— **模型没能表达它们在公民之上**。
+  # 于是 `impact("goal")` 答不出「改 goal 还要看谁的判据、谁的图会跟着变」。
+  #
+  # 为什么不是把两者合并成一个目录:同海拔、都碰公民级资源,推不出该合一个目录。
+  # 合并体是不是公民?两个答案都坏(定义公民资格的东西住进公民里 / architecture
+  # 被降级失去 system-architect)。而本仓「meta 的东西都放它那儿」这个动作,
+  # 已经连着失败三次(team ADR 0099 · context/capability ADR 0101)。
+  # **正确的做法是把关系说出来,不是把目录并起来** —— 这两条边就是"说出来"。
+  #
+  # 两条边刻意分开而不是合成一条 `governs`:它们的**分工**正是不该被抹掉的东西。
+  - id: constrains
+    what: 这个元规范模块规定了「什么算一个公民」—— 公民**继承**它(导入期承重)
+    from: [module]
+    to: [citizen]
+    derived: true            # 由 module.role == meta-spec 推出,不手写
+
+  - id: describes
+    what: 这个模型模块**读**公民、产出全景 —— 只读,零写口(公民不依赖它)
+    from: [module]
+    to: [citizen]
+    derived: true            # 由 module.role == model 推出,不手写

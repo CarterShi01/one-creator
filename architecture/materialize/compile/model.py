@@ -123,6 +123,25 @@ def build():
                      source_ref="team/core/roster.yaml")
             edge(rid, "manages", cid, "%s: manager.profile" % _rel(path))
 
+    # ── ②b 元层 → 公民(`constrains` / `describes`)──────────────────────────
+    #
+    # `domain/` 与 `architecture/` 在图里此前只是 axis.declaration 下的普通 module,
+    # 和别的落点目录一个待遇 —— 模型说不出它们**在公民之上**,于是 `impact()`
+    # 答不出「改一个公民还要看谁的判据、谁的图会跟着变」。
+    #
+    # **按 `role` 推,不按模块名硬编码**:再来一个 meta-spec 模块自动就有这条边。
+    # 两条边刻意分开,因为分工正是不该被抹掉的东西:
+    #   constrains = 公民**继承**它(导入期承重)· describes = 它**读**公民(只读)
+    _META_ROLE_REL = {"meta-spec": "constrains", "model": "describes"}
+    citizen_ids = [n["id"] for n in nodes if n["kind"] == "citizen"]
+    for module_node in [n for n in nodes if n["kind"] == "module"]:
+        rel = _META_ROLE_REL.get((module_node.get("meta") or {}).get("role"))
+        if not rel:
+            continue
+        for cid in citizen_ids:
+            edge(module_node["id"], rel, cid,
+                 "axes.yaml: modules[].role == %s" % (module_node["meta"] or {}).get("role"))
+
     # ── ③ 概念(声明源:语义卡)────────────────────────────────────────────────
     for path in sorted(glob.glob(CARDS_GLOB)):
         card = _yaml(path)

@@ -1,7 +1,7 @@
 {
   "counts": {
     "axis": 6,
-    "canon": 35,
+    "canon": 36,
     "citizen": 7,
     "concept": 27,
     "meta-role": 7,
@@ -377,6 +377,48 @@
       "why": "语义卡 source_refs 指向该设计章"
     },
     {
+      "from": "module.domain",
+      "rel": "constrains",
+      "to": "citizen.architecture",
+      "why": "axes.yaml: modules[].role == meta-spec"
+    },
+    {
+      "from": "module.domain",
+      "rel": "constrains",
+      "to": "citizen.context",
+      "why": "axes.yaml: modules[].role == meta-spec"
+    },
+    {
+      "from": "module.domain",
+      "rel": "constrains",
+      "to": "citizen.goal",
+      "why": "axes.yaml: modules[].role == meta-spec"
+    },
+    {
+      "from": "module.domain",
+      "rel": "constrains",
+      "to": "citizen.infra",
+      "why": "axes.yaml: modules[].role == meta-spec"
+    },
+    {
+      "from": "module.domain",
+      "rel": "constrains",
+      "to": "citizen.project",
+      "why": "axes.yaml: modules[].role == meta-spec"
+    },
+    {
+      "from": "module.domain",
+      "rel": "constrains",
+      "to": "citizen.team",
+      "why": "axes.yaml: modules[].role == meta-spec"
+    },
+    {
+      "from": "module.domain",
+      "rel": "constrains",
+      "to": "citizen.workitem",
+      "why": "axes.yaml: modules[].role == meta-spec"
+    },
+    {
       "from": "concept.context.carrier",
       "rel": "contains",
       "to": "concept.context.records",
@@ -453,6 +495,48 @@
       "rel": "contains",
       "to": "concept.team.profile",
       "why": "brain-mcp/app/semantic/cards/team/concept.team.team.yaml: relations.contains"
+    },
+    {
+      "from": "module.architecture",
+      "rel": "describes",
+      "to": "citizen.architecture",
+      "why": "axes.yaml: modules[].role == model"
+    },
+    {
+      "from": "module.architecture",
+      "rel": "describes",
+      "to": "citizen.context",
+      "why": "axes.yaml: modules[].role == model"
+    },
+    {
+      "from": "module.architecture",
+      "rel": "describes",
+      "to": "citizen.goal",
+      "why": "axes.yaml: modules[].role == model"
+    },
+    {
+      "from": "module.architecture",
+      "rel": "describes",
+      "to": "citizen.infra",
+      "why": "axes.yaml: modules[].role == model"
+    },
+    {
+      "from": "module.architecture",
+      "rel": "describes",
+      "to": "citizen.project",
+      "why": "axes.yaml: modules[].role == model"
+    },
+    {
+      "from": "module.architecture",
+      "rel": "describes",
+      "to": "citizen.team",
+      "why": "axes.yaml: modules[].role == model"
+    },
+    {
+      "from": "module.architecture",
+      "rel": "describes",
+      "to": "citizen.workitem",
+      "why": "axes.yaml: modules[].role == model"
     },
     {
       "from": "meta-role.context-manager",
@@ -735,6 +819,14 @@
       "status": "current",
       "summary": "brain-mcp 从按机制分层改为按域分解:13 个域各自持有它的不变量与端口(store 或 adapter 二选一,按语义判不按文件名判),跨域写逻辑上提到 usecases 层的 13 个用例(次序与补偿),横切件降为 kernel(永不反向依赖,靠 ports.py 端口注入拿域数据、默认 fail-closed),聚合与注册留在 app;九条结构不变量可机检且 KNOWN_VIOLATIONS 必须为空 + kernel 两条准入纪律防它变成新的 native/",
       "title": "brain-mcp 架构 — 域优先 · 用例编排 · 共享内核 · 组装根"
+    },
+    {
+      "id": "canon.citizen-object-model",
+      "kind": "canon",
+      "source_ref": "docs/design/citizen-object-model.md",
+      "status": "draft",
+      "summary": "一级公民从『YAML manifest 描述散在别处的实现』收成『一个类同时承载数据形状与操作面』:core/ 只剩人手写声明数据、model.py 是数据接口(取代 api.py 与 core/*.schema.json)、manager.py 是操作接口(取代 domain.yaml 与 brain-mcp 里的 tool/resource 定义);三种方法 kind(@read/@write/@compile)反射成 MCP 面,四层披露是同一个类的四种投影深度;类型注解 area: Area 直接变成 schema enum,founder_only 字段根本不生成参数;声明层零新依赖(stdlib+PyYAML),写路径机械件一律复用。goal 为打样样本,其余六个公民未迁",
+      "title": "一级公民对象模型 — model.py 数据接口 · manager.py 操作接口 · MCP 面全反射派生"
     },
     {
       "id": "canon.cockpit-bot",

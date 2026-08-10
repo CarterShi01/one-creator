@@ -174,6 +174,10 @@ def impact(query, path=None):
     out = {"query": query, "found": True, "subject": node["id"],
            "declaration_source": node.get("source_ref"),
            "same_axis": [], "canon_to_update": [], "managed_by": [],
+           # 元层两栏刻意分开列(不混进 depends_on_me),因为它们要人做的事不同:
+           #   constrained_by —— 改它**必须先满足**谁的判据(公民继承 domain 的基类)
+           #   described_by   —— 改完**谁的派生物要重跑**(architecture 的图)
+           "constrained_by": [], "described_by": [],
            "depends_on_me": [], "i_depend_on": []}
     axis = None
     for edge in graph["edges"]:
@@ -187,6 +191,12 @@ def impact(query, path=None):
                     {"id": edge["from"], "file": (index.get(edge["from"]) or {}).get("source_ref")})
             elif edge["rel"] == "manages":
                 out["managed_by"].append(edge["from"])
+            elif edge["rel"] == "constrains":
+                out["constrained_by"].append(
+                    {"id": edge["from"], "file": (index.get(edge["from"]) or {}).get("source_ref")})
+            elif edge["rel"] == "describes":
+                out["described_by"].append(
+                    {"id": edge["from"], "file": (index.get(edge["from"]) or {}).get("source_ref")})
             else:
                 out["depends_on_me"].append({"id": edge["from"], "rel": edge["rel"]})
         if edge["from"] == node["id"] and edge["to"] != axis:
