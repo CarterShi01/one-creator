@@ -48,7 +48,7 @@ def _project_boards():
     与 `workitem_service.live_authorities()` 用同一条路取项目,保持一处真相。
     """
     try:
-        projects = _repo.project_api().projects()
+        projects = _repo.project_api().Project.normalized()
     except Exception:  # noqa: BLE001 -- 拿不到就只靠 WorkItem 自己的板
         return []
     return [item.get("board") or item["slug"] for item in projects]

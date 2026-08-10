@@ -82,7 +82,15 @@ def _public_api(alias, *parts):
 
 
 def project_api():
-    return _public_api("oc_project_materialize_api", "project", "materialize", "api.py")
+    """Project 域的读门 —— **就是类本身**(ADR 0103 A2:`materialize/api.py` 已删)。
+
+    不走 `_public_api` 的按路径加载:`project/model.py` 要 `from domain import …`,
+    按路径加载不会把仓根挂进 sys.path。同 `goal_api()`。
+    """
+    if REPO not in sys.path:
+        sys.path.append(REPO)          # append —— 理由见 kernel/atomic_file.py
+    import project.model
+    return project.model
 
 
 def goal_api():

@@ -23,6 +23,7 @@
    一旦有,新路会保住它、旧路会丢 —— 那是**改进**,记在这里以免被当成漂移。
 """
 import contextvars as _contextvars
+import os as _os
 
 from domain import (
     Citizen,
@@ -86,6 +87,31 @@ class Project(Citizen,
     description: str = nonempty()
     # 见模块 docstring:_apply_project 不写它,今天零数据在用,位置自由。
     board: str | None = field(pattern=r"^[a-z0-9](?:[a-z0-9._-]{0,62}[a-z0-9])?$")
+
+    @classmethod
+    def normalized(cls):
+        """**归一后**的行(list[dict]),按 slug 序 —— 旧 `materialize/api.py::projects()` 的形状。
+
+        ★ 这是**读投影,不是字段默认值**。归一补的三样(`board` 缺省 = slug ·
+        `description` 去首尾空白 · `goals`/`members` 缺省 `[]`)只在读面出现;
+        写面保原样 —— 若把它们做成字段默认值,`to_dict()` 会把 `members: []`
+        写回声明文件,落盘字节就变了。
+
+        复用 `project_resolver.project_view()`,**不手抄第二遍**(它有 8 条归一)。
+        把 store 解析出的路径传下去,`OC_PROJECT_CORE` 重定向才能到底。
+        """
+        import sys as _sys
+        from domain.store import REPO as _REPO
+        model_dir = _os.path.join(_REPO, "project", "materialize", "model")
+        if model_dir not in _sys.path:
+            _sys.path.insert(0, model_dir)
+        import project_resolver
+        return project_resolver.load_projects(core=cls.__store__.path)
+
+    @classmethod
+    def refs(cls):
+        """`project://<slug>` 闭集 —— 给别的域做外键校验用。"""
+        return {"project://%s" % slug for slug in cls.keys()}
 
     @invariant
     def area_must_be_active(self):

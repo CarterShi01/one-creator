@@ -53,27 +53,8 @@ def _shape(row, visibility):
 
 
 def _rows():
-    """归一后的行,按 slug 序 —— 旧读路的真相形状。
-
-    ★ **复用 `project_resolver.project_view()`,不手抄第二遍。** 它有 8 条归一
-    (`board` 缺省 = slug · `description` 去首尾空白 · `exposure` 缺省 private ·
-    `goals`/`members` 缺省 `[]` · `division` 给了才出 …),抄一遍就是第二份实现。
-    它住在 project 自己的 `materialize/model/` 里,不跨层。
-
-    ⚠️ **这是读路径的投影,不是字段默认值。** 两者刻意不同:视图给 `members: []`,
-    而 YAML 里那个字段是缺席的 —— 若把 `[]` 做成字段默认值,`to_dict()` 会把它
-    写回声明文件,落盘字节就变了(对等性证明 #2 会红)。
-    **读面补默认、写面保原样**,这条区分要守住。
-    """
-    import sys as _sys
-    from domain.store import REPO as _REPO
-    model_dir = _os.path.join(_REPO, "project", "materialize", "model")
-    if model_dir not in _sys.path:
-        _sys.path.insert(0, model_dir)
-    import project_resolver
-    # ★ 把 store 解析出来的路径传下去 —— 否则 `OC_PROJECT_CORE` 重定向到 fixture 时,
-    #   归一器仍读真声明源(测试就测不到被注册的那条路径了)。
-    return project_resolver.load_projects(core=Project.__store__.path)
+    """归一后的行 —— 真相在 `Project.normalized()`,这里只是个短名。"""
+    return Project.normalized()
 
 
 def _visible(visibility):

@@ -48,13 +48,13 @@ def public_api(alias, *parts):
 
 
 def authorities():
-    project_api = public_api("wi_project_api", "project", "materialize", "api.py")
+    project_model = citizen_module("project.model")   # ADR 0103:读门就是类
     goal_model = citizen_module("goal.model")      # ADR 0103:goal 的读门就是类
     team_api = public_api("wi_team_api", "team", "materialize", "api.py")
     infra_api = public_api("wi_infra_api", "infra", "api.py")
-    projects = project_api.projects()
+    projects = project_model.Project.normalized()
     return {
-        "project_refs": project_api.project_refs(),
+        "project_refs": project_model.Project.refs(),
         "goal_refs": {"goal://%s" % slug for slug in goal_model.Goal.keys()},
         "role_refs": set(team_api.agents()),
         "hand_refs": infra_api.hand_refs(),

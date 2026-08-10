@@ -66,11 +66,11 @@ def title_slug(value):
 
 
 def live_authorities():
-    project_api = _repo.project_api()
+    project_model = _repo.project_api()
     goal_model = _repo.goal_api()
     team_api = _repo.team_api()
     infra_api = _repo.infra_api()
-    projects = project_api.projects()
+    projects = project_model.Project.normalized()
     roster = team_api.roster()
     workflow_refs = set()
     for path in glob.glob(os.path.join(_repo.REPO, "workflows", "*.yaml")):
@@ -78,7 +78,7 @@ def live_authorities():
         name = document.get("name") or os.path.splitext(os.path.basename(path))[0]
         workflow_refs.add("workflow://%s" % name)
     return {
-        "project_refs": project_api.project_refs(),
+        "project_refs": project_model.Project.refs(),
         "goal_refs": {"goal://%s" % slug for slug in goal_model.Goal.keys()},
         "role_refs": {"agent://%s" % role["name"] for role in roster.get("roles", [])
                       if role.get("name")},
