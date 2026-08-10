@@ -2,14 +2,19 @@
 
 THIN GLUE, not a new engine (CLAUDE.md glue-only). It composes existing parts:
 
-  reuse  hermes_cli.kanban_decompose.decompose_task   → the ① decomposition (NOT reimplemented)
   reuse  hermes_cli.kanban_db.decompose_triage_task   → the real board card graph
 
 What this adds:
-  - **Engine-① guard (SOFT warn)** — the decomposer's aux model must reason on ①
-    (LKEAP/non-Anthropic). We best-effort detect an Anthropic route and warn (the
-    router config is gitignored, so we can't hard-prove it from here). Non-blocking.
   - Scopes the produced cards to THIS goal only (by child id), never the whole board.
+  - assignee profile-landing,判据源是 **OC 自己的 roster**(`team_tools`),见 `_apply_profile_landing`。
+
+★ 2026-08-11(S2 拆卡脱钩):
+  · **aux-LLM 拆卡路径已废** —— 终态只保留「手读 team://surface 自己规划 → team_commit 落地」
+    (`do.md:42-47`);OC 只做校验 + 写图,手是主语。`_default_decompose` 现在直接抛。
+  · **Engine-① guard 已删** —— 它守的是 aux model 必须跑在①(ADR 0002)。没有 aux model 了,
+    留着只会报假警。成本纪律的变更由创始人显式接受。
+  · **不再 import `hermes_cli.kanban_decompose`** —— 那三个下划线私有函数是条独立接缝,
+    Hermes 一降级就崩,且整段裹在 `except: pass` 里(校验静默不发生)。已切到 `team_tools`。
 
 NOTE (2026-06-15): the retired governance overlay and the
 dispatcher "prepare-only" guard were REMOVED as premature for a 1.0 not yet run through
@@ -43,7 +48,7 @@ def _kb():
 # 多规划者时它就是个现存缺陷 —— 拆得少到底是 planner 判断如此,还是被谁悄悄吃了,查不出来。
 #
 # 两个默认值对应两条已存在的路径,不是新增能力:
-NATIVE_PLANNER_REF = "agent://hermes-aux"     # ① `_default_decompose` → 原生 aux LLM(便宜,人不在时)
+NATIVE_PLANNER_REF = "agent://hermes-aux"     # ⛔ 已废(2026-08-11):原生 aux LLM 那条老路的身份,留作历史 ref
 STRUCTURAL_PLANNER_REF = "agent://cc-opus"    # ② `_structural` → 在场的强模型自己拆好的图,不调 LLM
 _WORKITEM_SERVICE_FACTORY = None
 
@@ -55,7 +60,7 @@ def register_workitem_service_factory(fn):
 
 def _load_cfg(cfg=None):
     # ADR 0033 步③:直读 $HERMES_HOME/config.yaml,不 import hermes_cli.config.load_config
-    # (去一个内部符号;①-guard 是 best-effort smoke,直读 yaml 足够,与 oc-reflux-reflect 同范式)。
+    # (去一个内部符号;直读 yaml 足够,与 oc-reflux-reflect 同范式)。今天唯一的读者是 `_default_assignee`。
     if cfg is not None:
         return cfg
     import yaml
@@ -63,31 +68,8 @@ def _load_cfg(cfg=None):
     try:
         with open(os.path.join(home, "config.yaml"), encoding="utf-8") as f:
             return yaml.safe_load(f) or {}
-    except Exception:  # noqa: BLE001 — 读不到/无效 → 空,①-guard 走兜底,绝不崩
+    except Exception:  # noqa: BLE001 — 读不到/无效 → 空,调用方走兜底,绝不崩
         return {}
-
-
-def engine_one_status(cfg=None):
-    """Best-effort check that decomposition reasons on ① (non-Anthropic).
-    Returns (ok, detail). Can't be authoritative — the router upstream is invisible —
-    so this only catches an obvious Anthropic main/aux route."""
-    cfg = _load_cfg(cfg)
-    model = cfg.get("model", {}) if isinstance(cfg, dict) else {}
-    base = str(model.get("base_url", "") or "")
-    aux = (cfg.get("auxiliary", {}) or {}).get("kanban_decomposer", {}) or {}
-    aux_provider = str(aux.get("provider", "") or "").lower()
-    aux_base = str(aux.get("base_url", "") or "")
-    for label, val in (("main base_url", base), ("aux base_url", aux_base)):
-        if "anthropic" in val.lower():
-            return False, f"{label} points at Anthropic ({val}) — decomposition would not run on ①"
-    if aux_provider in ("anthropic", "claude", "claude-code"):
-        return False, f"auxiliary.kanban_decomposer.provider='{aux_provider}' is Anthropic — not ①"
-    # NOTE (limitation): substring-only. A proxy/aggregator fronting Anthropic without
-    # "anthropic" in its hostname (OpenRouter-style, a Claude-backed router) PASSES this
-    # check. It is a cheap smoke test, NOT a guarantee — the real route is decided by the
-    # router config we can't see. For a hard guarantee, pin auxiliary.kanban_decomposer.
-    detail = f"main base_url={base or '(unset)'}, aux provider={aux_provider or 'auto'} (substring-only check)"
-    return True, detail
 
 
 def _record_planner(board, planner_ref):
@@ -131,7 +113,7 @@ def prepare_goal(goal, *, board=None, context=None, assignee=None,
                  decompose_fn=None, planner_ref=None, cfg=None, db_path=None):
     """Stage a goal into the native kanban as a scoped card graph (no execution).
 
-    Flow: ①-guard(warn) → create triage card → decompose (reuse) → stamp the planner →
+    Flow: create triage card → decompose(注入的 decompose_fn) → stamp the planner →
     return the staged cards (scoped to this goal). NEVER executes/spawns; the dispatcher
     picks up ready cards and routes them (to the human-driven bridge, for hand!=none roles).
 
@@ -143,17 +125,23 @@ def prepare_goal(goal, *, board=None, context=None, assignee=None,
     cfg = _load_cfg(cfg)
     warnings = []
 
-    # Engine-① guard (SOFT, non-blocking): warn if decomposition would not run on ①.
-    ok1, detail1 = engine_one_status(cfg)
-    if not ok1:
-        warnings.append(f"engine-① guard: {detail1}")
-
-    kb = _kb()
+    # ⛔ Engine-① guard 已于 2026-08-11 随 aux-LLM 拆卡路径一并删除。
+    #    它守的是"拆卡的 aux model 必须跑在①(便宜引擎)上"(ADR 0002)。终态里拆卡由
+    #    **在场的手**自己做(`do.md:42-47`),没有 aux model 可守 —— 留着它只会对每次
+    #    拆卡报一次假警。成本纪律的变更已由创始人显式接受(拆卡搬到强模型上)。
     # 规划者身份跟着**真正跑的那个 decomposer** 走,不跟着入口走 —— 否则 stage_plan 借道
     # 本函数时会被记成原生 aux,溯源就在唯一需要它的地方说了谎。
+    #
+    # ⚠️ 这道守卫必须在 `_kb()` **之前** —— `_kb()` 会 import `hermes_cli`,裸 host 上直接
+    #    ModuleNotFoundError,调用方看到的就成了"Hermes 没装",而真实原因是"没传 decompose_fn"。
+    #    参数校验永远排在副作用前面。
     if decompose_fn is None:
-        decompose_fn = _default_decompose
-        planner_ref = planner_ref or NATIVE_PLANNER_REF
+        # 老路(OC 调 aux LLM 去拆)已废。**不静默回落** —— 静默回落等于把拆卡偷偷送回 Hermes,
+        # 而那正是本次要脱钩的东西。让误调在入口就看得见。
+        return {"error": "decompose_fn 未提供:aux-LLM 拆卡路径已废弃(2026-08-11)。"
+                         "走 `/do` → team_commit(手自己拆好图交进来),或显式注入 decompose_fn。"}
+
+    kb = _kb()
 
     # 3. Create the triage card. Align the board env so the REUSED decomposer (which
     #    opens its OWN connection, ignoring our board/db_path) resolves the SAME board —
@@ -165,7 +153,7 @@ def prepare_goal(goal, *, board=None, context=None, assignee=None,
         triage_id = kb.create_task(conn, title=_title(goal), body=body,
                                    assignee=assignee, triage=True, board=board)
 
-    # 4. Decompose on ① (REUSE hermes decomposer; never reimplemented).
+    # 4. Decompose —— 由注入的规划者做(终态:在场的手自己拆好图交进来)。
     outcome = decompose_fn(triage_id)
     if outcome is not None and getattr(outcome, "ok", True) is False:
         return {"error": f"decompose failed: {getattr(outcome, 'reason', '?')}",
@@ -217,9 +205,17 @@ def prepare_goal(goal, *, board=None, context=None, assignee=None,
 
 
 def _default_decompose(triage_id):
-    """Real decomposer (① aux LLM). Only importable inside the agent container."""
-    from hermes_cli import kanban_decompose as kd
-    return kd.decompose_task(triage_id)
+    """⛔ **已废弃(2026-08-11)。** 原生 aux LLM 拆卡 —— 那条「OC 调一个 LLM 去拆」的老路。
+
+    终态只保留一条:**手读 `team://surface/{project}` 自己规划,`team_commit` 落地**
+    (`do.md:42-47`),OC 只做校验 + 写图。手是主语,不是 OC 调 planner。
+
+    留这个函数只为让**误调**看得见:它现在直接抛,不会静默把拆卡打回 Hermes。
+    真要恢复廉价引擎路线,把 `decompose_fn` 显式注入即可 —— 那才是 ADR 0089 的可插拔本意。
+    """
+    raise RuntimeError(
+        "aux-LLM 拆卡路径已于 2026-08-11 废弃(创始人裁决:手的平级 task 规划)。"
+        "请显式传 decompose_fn,或走 `/do` → team_commit(手自己拆好图交进来)。")
 
 
 class SubtaskContractError(ValueError):
@@ -341,37 +337,90 @@ def _reject_cycles(children):
             visit(i, [])
 
 
+def _default_assignee(cfg=None):
+    """默认 assignee —— 只从实例 `config.yaml` 读,**不硬编码角色名**。
+
+    ADR 0038 ⑦ 已把 `cto` 的"唯一编排器"硬编码从 roster 拆掉;在这里写死任何角色名
+    等于把它从后门装回来。读不到就返回 None,由调用方决定怎么办(见 `_apply_profile_landing`)。
+    """
+    cfg = _load_cfg(cfg)
+    v = cfg.get("default_assignee") if isinstance(cfg, dict) else None
+    return str(v).strip() or None if v else None
+
+
 def _apply_profile_landing(children, cfg=None):
-    """把 assignee 校验/改写到真 profile —— 与原生 ① decompose **同一套**逻辑。
+    """把 assignee 校验/改写到真 profile —— 判据源换成 **OC 自己的 roster**。
 
     不做的话,CC 拼错或还没安装的角色会落成一张 dispatcher 判 `profile_exists=False`
     → `skipped_nonspawnable` 的**僵尸卡**:它在板上、永远不会被执行、也不报错。
 
-    best-effort:原生 helper 取不到(离线)就原样落卡,不阻断。
-    返回被改写的清单(供响应明告用户,不静默)。
+    ## 2026-08-11:从 Hermes 私有 API 切到 `team_tools`
+
+    此前这里 `from hermes_cli import kanban_decompose as _kd`,调它的**三个下划线私有函数**
+    (`_build_roster` / `_resolve_default_assignee` / `_normalize_assignee_choice`)。两个问题:
+
+    1. **Hermes 一降级就崩** —— 而这处不在 `kanban_tools` 那 41 个函数里,是条独立接缝,
+       盘点时漏掉过。
+    2. **整段裹在 `except Exception: pass` 里** —— Hermes 不可导入(离线/降级/裸 host)时
+       校验**完全不发生且完全静默**,僵尸卡照落。号称的 best-effort 实际是 best-silence。
+
+    现在判据源是 `team_tools.roster_role_names()`(OC 自己的 `team/core/roster.yaml`),
+    不依赖 Hermes,所以**总是会跑**。这也让"拆卡靠对 team 的运用"名副其实:
+    用的是 OC 的 team,不是借 Hermes 的 roster。
+
+    ## 无默认值时不静默
+
+    `default_assignee` 只从实例 config 读(见 `_default_assignee`)。取不到时**不猜**:
+    原样保留 assignee 并记一条 `unresolved`,由 `_reassign_note` 明告用户。
+    宁可让人看见"这张卡的 assignee 可能落不了地",也不要它悄悄变成僵尸卡。
+
+    返回 `(reassigned, unresolved)` 两张清单(供响应明告用户,不静默)。
     """
-    reassigned = []
+    reassigned, unresolved = [], []
     try:
-        from hermes_cli import kanban_decompose as _kd
-        _, _valid = _kd._build_roster()
-        _default = _kd._resolve_default_assignee(_load_cfg(cfg))
-        for c in children:
-            orig = (c.get("assignee") or "").strip()
-            new = _kd._normalize_assignee_choice(orig, default_assignee=_default, valid_names=_valid)
-            c["assignee"] = new
-            if orig and orig != new:
-                reassigned.append({"title": (c.get("title") or "")[:60], "from": orig, "to": new})
-    except Exception:  # noqa: BLE001 — validation is best-effort; never block staging
-        pass
-    return reassigned
+        import team_tools as TEAM
+        valid = {n for n in (TEAM.roster_role_names() or []) if n}
+    except Exception as exc:  # noqa: BLE001 — roster 读不到 = 判据源缺失,记下来但不阻断落卡
+        return reassigned, [{"title": "*", "assignee": "*",
+                             "reason": "roster 不可读(%s),本次未做 assignee 校验" % type(exc).__name__}]
+    if not valid:
+        return reassigned, [{"title": "*", "assignee": "*", "reason": "roster 为空,本次未做 assignee 校验"}]
+
+    default = _default_assignee(cfg)
+    for c in children:
+        orig = (c.get("assignee") or "").strip()
+        if orig and orig in valid:
+            continue
+        title = (c.get("title") or "")[:60]
+        if default and default in valid:
+            c["assignee"] = default
+            if orig:
+                reassigned.append({"title": title, "from": orig, "to": default})
+        else:
+            unresolved.append({
+                "title": title, "assignee": orig or "(空)",
+                "reason": "不在 roster 里" if orig else "未指定",
+            })
+    return reassigned, unresolved
 
 
-def _reassign_note(res, reassigned):
-    if reassigned and isinstance(res, dict):
+def _reassign_note(res, landing):
+    """把 `_apply_profile_landing` 的两张清单挂进响应。`landing` = (reassigned, unresolved)。"""
+    reassigned, unresolved = landing if isinstance(landing, tuple) else (landing, [])
+    if not isinstance(res, dict):
+        return res
+    if reassigned:
         res["reassigned"] = reassigned
         res.setdefault("warnings", []).append(
-            "下列 assignee 不是真 profile,已改派到 default_assignee(否则卡会被 dispatcher 判 nonspawnable 搁死):"
+            "下列 assignee 不在 roster 里,已改派到 default_assignee(否则卡会被 dispatcher 判 nonspawnable 搁死):"
             + "; ".join(f"{r['from']}→{r['to']}" for r in reassigned))
+    if unresolved:
+        # 没有 default_assignee 可回落时**不猜**:明告,别让它悄悄变成僵尸卡(见 `_apply_profile_landing`)。
+        res["unresolved_assignee"] = unresolved
+        res.setdefault("warnings", []).append(
+            "下列卡的 assignee 落不了地且**无 default_assignee 可回落**,它们可能被 dispatcher 判 "
+            "nonspawnable 搁死 —— 请指定真 profile,或在实例 config.yaml 里配 default_assignee:"
+            + "; ".join(f"{r['title']}({r['assignee']}:{r['reason']})" for r in unresolved))
     return res
 
 
@@ -410,7 +459,7 @@ def extend_plan(subtasks, *, board, root_id, planner_ref=None, cfg=None, db_path
     if not children:
         return {"error": "empty/invalid subtasks (need [{title, body?, assignee?, depends_on?}])"}
 
-    reassigned = _apply_profile_landing(children, cfg)
+    landing = _apply_profile_landing(children, cfg)
     kb = _kb()
     staged = []
     with kb.connect_closing(_p(kb, db_path), board=board) as conn:
@@ -478,7 +527,7 @@ def extend_plan(subtasks, *, board, root_id, planner_ref=None, cfg=None, db_path
             "root 卡当时是 running(orchestrator 正在判这件活完没完)。新卡已挂上,"
             "但那次运行可能在它们完成之前就把 root 判 done —— 若已发生,"
             "去看板上把 root 重新打开(kanban_unblock / 重新分诊)再验收。")
-    return _reassign_note(res, reassigned)
+    return _reassign_note(res, landing)
 
 
 def plan_for_root(subtasks, *, board, root_id, root_assignee=None, planner_ref=None,
@@ -520,7 +569,7 @@ def plan_for_root(subtasks, *, board, root_id, root_assignee=None, planner_ref=N
                            planner_ref=planner_ref, cfg=cfg, db_path=db_path)
 
     # 首次拆:root 已经存在(WorkItem 的 `create_with_root` 建的),**不再另建一张 triage 卡**。
-    reassigned = _apply_profile_landing(children, cfg)
+    landing = _apply_profile_landing(children, cfg)
     staged = []
     with kb.connect_closing(_p(kb, db_path), board=board) as conn:
         ids = kb.decompose_triage_task(
@@ -543,7 +592,7 @@ def plan_for_root(subtasks, *, board, root_id, root_assignee=None, planner_ref=N
         "warnings": [],
         "note": "已落卡(未执行任何卡)。dispatcher 促 ready 卡 → hand!=none 路由到人驱动 bridge。",
     }
-    return _reassign_note(res, reassigned)
+    return _reassign_note(res, landing)
 
 
 def stage_plan(subtasks, *, goal=None, board=None, root_assignee=None,
@@ -572,7 +621,7 @@ def stage_plan(subtasks, *, goal=None, board=None, root_assignee=None,
     kb = _kb()
 
     # Profile-landing parity with native ① decompose —— 与追加路径共用同一套(见 `_apply_profile_landing`)。
-    reassigned = _apply_profile_landing(children, cfg)
+    landing = _apply_profile_landing(children, cfg)
 
     def _structural(triage_id):  # no LLM — just stage CC's plan into the real graph
         with kb.connect_closing(_p(kb, db_path), board=board) as conn:
@@ -593,7 +642,7 @@ def stage_plan(subtasks, *, goal=None, board=None, root_assignee=None,
                        cfg=cfg, db_path=db_path)
     if isinstance(res, dict):
         res.setdefault("mode", "decompose")
-    return _reassign_note(res, reassigned)
+    return _reassign_note(res, landing)
 
 
 def _outcome_summary(outcome):

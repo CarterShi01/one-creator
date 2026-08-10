@@ -142,10 +142,57 @@ def section_b_staging():
     shutil.rmtree(d, ignore_errors=True)
 
 
+def section_c_contract_sync():
+    """S2 防漂移闸:`team://surface` 里 `plan_contract` 写的每条硬约束,
+    必须真的被 `_normalize_subtasks` 拦下。
+
+    契约是**规则的正面表述**,不是第二份真相 —— 真相在校验器里。两边一旦漂开,
+    手就会按一份不作数的说明书拆卡,而那种错**落卡时才暴露**。这道闸把漂移提前到 CI。
+    """
+    import plan_tools as PLAN
+    import routing as ROUTING
+
+    pc = ROUTING.routing_surface([]).get("plan_contract") or {}
+    check("contract 存在且四条硬约束齐", len(pc.get("hard") or []) == 4, str(len(pc.get("hard") or [])))
+
+    def rejects(plan):
+        try:
+            PLAN._normalize_subtasks(plan)
+            return False
+        except PLAN.SubtaskContractError:
+            return True
+
+    check("contract 第2条(title 不能为空)真的被拦",
+          rejects([{"title": ""}]))
+    check("contract 第3条(depends_on 越界)真的被拦",
+          rejects([{"title": "A", "depends_on": [9]}]))
+    check("contract 第3条(depends_on 指向自己)真的被拦",
+          rejects([{"title": "A", "depends_on": [0]}]))
+    check("contract 第4条(依赖成环)真的被拦 —— 两步环",
+          rejects([{"title": "A", "depends_on": [1]}, {"title": "B", "depends_on": [0]}]))
+    check("contract 第4条(依赖成环)真的被拦 —— 三步环",
+          rejects([{"title": "A", "depends_on": [2]}, {"title": "B", "depends_on": [0]},
+                   {"title": "C", "depends_on": [1]}]))
+    # 第1条(assignee)不在 _normalize_subtasks 里,在 _apply_profile_landing —— 分开考
+    names = TEAM.roster_role_names() or []
+    kids = [{"title": "X", "assignee": "绝不存在的角色"}]
+    _, unresolved = PLAN._apply_profile_landing(kids, cfg={})
+    check("contract 第1条(assignee 必须在 roster 里)真的被检出,且不静默",
+          len(unresolved) == 1, str(unresolved[:1]))
+    kids = [{"title": "Y", "assignee": "绝不存在的角色"}]
+    reassigned, _ = PLAN._apply_profile_landing(kids, cfg={"default_assignee": names[0] if names else ""})
+    check("有 default_assignee 时改派并记账(不静默改写)",
+          bool(names) and kids[0]["assignee"] == names[0] and len(reassigned) == 1)
+    check("assignee 校验**不依赖 hermes_cli**(裸 host 上也必须真的跑)",
+          __import__("importlib.util").util.find_spec("hermes_cli") is None and len(unresolved) == 1,
+          "本机无 hermes_cli 且校验仍然生效")
+
+
 def main():
     section_a_offline()
     section_a2_subtask_contract()
     section_b_staging()
+    section_c_contract_sync()
     ok, n = sum(results), len(results)
     print(f"\n== {ok}/{n} checks passed ==")
     if ok != n:

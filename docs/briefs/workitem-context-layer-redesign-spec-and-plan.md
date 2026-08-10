@@ -81,7 +81,7 @@ S0 ✅
 |---|---|---|
 | **S0** | 前置验证（落点 · 编辑粒度 · 运行时 · 接入形态） | ✅ 已完成 |
 | **S1** | 窄 spike：并发领取 + 崩溃 reclaim（不进 OC 代码库） | S3 |
-| **S2** | 拆卡脱钩：修私有 API 依赖 + 废 aux planner 老路 + `plan://contract` | S4 |
+| **S2** | 拆卡脱钩：修私有 API 依赖 + 废 aux planner 老路 + 拆卡契约 | ✅ **已完成** |
 | **S3** | 定序面就位：41 个函数分堆 + `work_lease` 升格 | S4 |
 | **S4** | **authority 换人**：`kanban_tools` 后端换成 Backlog + `oc.db` | S8 |
 | **S4f** | **Cockpit 看板前端换数据源** + `hermes-webui` 显式退役（**与 S4 同批次**） | S8 |
@@ -186,7 +186,9 @@ MCP →  不接
 
 ---
 
-## 4. S2 —— 拆卡脱钩
+## 4. S2 —— 拆卡脱钩 ✅ 已完成（2026-08-11）
+
+> **落地摘要**：`plan_tools.py` 现在 **`grep hermes_cli.kanban_decompose` 零命中**；assignee 校验判据源换成 OC 自己的 roster（45 个角色）且**不再依赖 Hermes**——实测裸 host 上校验照常生效；aux-LLM 拆卡老路已废并**响亮报错**；拆卡契约落在 `team://surface` 的 `plan_contract`（546 字符），带防漂移闸。`selftest_planreq` **24/24**、`routing` 守门 **8/8**。
 
 > **先纠一个容易走偏的说法：Hermes 从来没"负责拆卡"。** 拆卡早在 ADR-0089 就切成两半，**且终态在权限面上今天已经成立**。本阶段只做剩下的事。
 
@@ -231,16 +233,22 @@ team_commit(subtasks=[...], planner_ref=...)   ← OC 只做校验 + 写图
 | assignee 必须是真 profile，否则卡被 dispatcher 判 nonspawnable **搁死** | 违反后读报错 |
 | `depends_on` 不能越界 | 违反后读报错 |
 | 不能自环 | 违反后读报错 |
-| **A→B→A 两步环拦不住**（`plan_tools.py:308` 自己承认） | **谁都不知道**，落进去就是坏图 |
+| ~~A→B→A 两步环拦不住~~ | ⚠️ **这条是过期信息，已实测更正**：环检测**完整可用**（两步、三步环都被拦下并报出环路径 `0 → 1 → 0`）。旧注释写于该检测加入之前 |
 | 粒度判据（一张卡多大算合适） | 没有 |
 
 换 Backlog 后规则还会变多：原生字段（AC / DoD / milestone / labels / ordinal）拆的时候要不要顺手填、**没有整批原子建图**所以图要能分批落、id 格式与 prefix。
 
 ```
-手拆图前读两样：
-  team://surface/{project}   ← 有哪些角色、各自能干什么     （已有）
-  plan://contract            ← 拆成什么形状、哪些是硬约束   （待建）
+手拆图前读一次 team://surface/{project}，一次拿到两样：
+  roster          ← 有哪些角色、各自能干什么      （已有）
+  plan_contract   ← 拆成什么形状、哪些是硬约束    ✅ 已建
 ```
+
+✅ **落地决定：不新开 `plan://` scheme。** 新 ref scheme 要五处同时登记（`memory-plane.md` §2 那道闸），而这份内容跟着 roster 走本来就顺路——**同一次读、同一个资源、零新往返**。实现在 `domains/team/routing.py::PLAN_CONTRACT`，由 `routing_surface()` 挂进返回值。
+
+**契约内容**（546 字符，刻意短——它进每一次拆图的上下文）：`shape` · `hard`（四条硬约束）· `checked`（说明会被一次全报，不用来回试）· `granularity`（**新增**，此前完全没有）· `title_matters`（**新增**，来自 S6 实验的发现：编译器按 title 判相关性）。
+
+**防漂移闸**（`selftest_planreq.py::section_c_contract_sync`）：契约里写的每条硬约束，必须真的被校验器拦下。契约是规则的**正面表述**，不是第二份真相——两边漂开会让手按一份不作数的说明书拆卡，而那种错落卡时才暴露。这道闸把漂移提前到 CI。
 
 内容 = 上表的正面表述 + 已知拦不住的坑 + 粒度判据。**不新建概念**，就是 `_normalize_subtasks` 那些报错的正面版本。
 
