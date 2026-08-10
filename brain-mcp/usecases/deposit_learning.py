@@ -1,7 +1,7 @@
 """Use case: deposit learning back into project memory/resources."""
 
 import scope as SCOPE
-import project as P
+import project_scope as P
 import reflux as REFLUX
 import memory_tools as MEMORY
 import resource_tools as RESOURCES

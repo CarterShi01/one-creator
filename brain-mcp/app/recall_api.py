@@ -11,7 +11,7 @@ import kanban_tools as K
 import memory_tools as M
 import notebook_tools as NB
 import persona as PERSONA
-import project as P
+import project_scope as P
 import scope as SCOPE
 import team_tools as TEAM
 import viewer as VIEWER

@@ -52,7 +52,7 @@ def _load_json(p, default):
 def seed_from_workspaces(dry=False):
     """把现有全局 workspaces.json 里的本地目录,登记成注册表里的本地项目(remote=false)。
     'Home'(/workspace 根)这类非项目入口跳过。幂等:已存在的 slug 不覆盖。"""
-    from project import normalize  # 复用同一归一化(slug == board name)
+    from project_scope import normalize  # 复用同一归一化(slug == board name)
     gw = _global_workspaces_file()
     entries = _load_json(gw, [])
     ws_root = _workspace_root()

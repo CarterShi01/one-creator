@@ -4,7 +4,7 @@ from __future__ import annotations
 import json
 from urllib.parse import unquote
 
-import project as P
+import project_scope as P
 import resource_contract as RESOURCE
 import team_tools as TEAM
 import viewer as VIEWER

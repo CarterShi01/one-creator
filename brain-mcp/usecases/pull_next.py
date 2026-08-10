@@ -4,7 +4,7 @@ import os
 
 import kanban_tools as K
 import principal_ctx as PC
-import project as P
+import project_scope as P
 import reachability as REACH
 import viewer as VIEWER
 import work_lease as LEASE

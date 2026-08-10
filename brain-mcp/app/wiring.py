@@ -13,7 +13,7 @@ def wire():
     import memory_tools
     import plan_tools
     import projects_registry
-    import project
+    import project_scope
     import records_tools
     import resource_tools
     import scope
@@ -27,7 +27,7 @@ def wire():
     scope.register("can_see", workitem_dispatch.can_see)
     surface.register_active_ids(users_store.active_ids)
     home.register_user_id_matcher(users_store.USER_ID.match)
-    project.register_board_ports(
+    project_scope.register_board_ports(
         exists=kanban_tools.board_known,
         known=kanban_tools.known_boards,
     )

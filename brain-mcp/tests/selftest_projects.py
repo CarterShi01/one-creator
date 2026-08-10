@@ -34,7 +34,7 @@ def main():
 
     import projects_registry as reg
     import memory_tools as mem
-    import project as P
+    import project_scope as P
     import projects_sync as sync
     mem.register_projects(root=reg.root, list_all=reg.list_all)
 
@@ -151,7 +151,7 @@ def main():
     # ADR 0039:统一锚 = .oc/project(一行 slug),非旧 .oc/project.yaml
     anchor = os.path.join(stub, ".oc", "project")
     check("壳内有 .oc/project 锚", os.path.isfile(anchor), anchor)
-    import project as proj
+    import project_scope as proj
     check("壳锚 slug 正确(project._marker_slug)", proj._marker_slug(stub) == "mogo-remote", proj._marker_slug(stub))
     check("壳内有 REMOTE-PROJECT.md 说明", os.path.isfile(os.path.join(stub, "REMOTE-PROJECT.md")), stub)
 

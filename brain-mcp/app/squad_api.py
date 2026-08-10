@@ -13,7 +13,7 @@ from __future__ import annotations   # 注解延迟求值 → 无 mcp 的 selfte
 import os
 
 import projects_registry as REG
-import project as P
+import project_scope as P
 
 try:
     from mcp.server.fastmcp import Context   # 类型注解;容器内由 FastMCP 解析做 ctx 注入

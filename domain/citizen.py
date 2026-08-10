@@ -111,6 +111,13 @@ def _collect_fields(cls):
     return fields
 
 
+def _is_optional(spec):
+    """字段可不可以缺席 —— 判据只有一条:注解是不是 `X | None`。"""
+    from .field import _unwrap_optional
+    _base, optional = _unwrap_optional(spec.annotation)
+    return optional
+
+
 def _collect_invariants(cls):
     out = []
     for name in dir(cls):
@@ -173,7 +180,12 @@ class Citizen:
         resolved.update(data)
         obj = cls(**resolved)
         obj._row = dict(row)
-        obj._missing = ({cls.__key__, *cls.__fields__} - set(row))
+        # "缺"只对**必填**字段成立。可选 = 注解带 `| None`(与 `Field.violations` 同一条判据
+        # —— 别在这里另立一条)。goal 的字段恰好全部必填,所以打样期没暴露这个缺口;
+        # project 的 division/goals/members/board 是真可选的。
+        obj._missing = {cls.__key__} - set(row) | {
+            name for name, spec in cls.__fields__.items()
+            if name not in row and not _is_optional(spec)}
         return obj
 
     # ── 类级读面(性质 1/2/4)────────────────────────────────────────────

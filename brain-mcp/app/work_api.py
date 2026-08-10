@@ -12,7 +12,7 @@ import kanban_tools as K
 import mutation_contract as MUTATION
 import pending as PENDING
 import principal_ctx as PC
-import project as P
+import project_scope as P
 import reachability as REACH
 import scope as SCOPE
 import viewer as VIEWER

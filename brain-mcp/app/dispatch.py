@@ -15,7 +15,7 @@ import json as _json
 
 import kanban_tools as K
 import persona as PERSONA
-import project as P
+import project_scope as P
 from mcp.server.fastmcp import Context
 
 

@@ -21,7 +21,7 @@ import memory_tools as M
 import mutation_contract as MUTATION
 import persona as PERSONA
 import principal_ctx as PC
-import project as P
+import project_scope as P
 from mcp.server.fastmcp import Context
 
 

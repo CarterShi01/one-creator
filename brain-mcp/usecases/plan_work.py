@@ -4,7 +4,7 @@ import copy
 
 import scope as SCOPE
 import plan_tools as PLAN
-import project as P
+import project_scope as P
 import team_tools as TEAM
 import workitem_service as WI
 

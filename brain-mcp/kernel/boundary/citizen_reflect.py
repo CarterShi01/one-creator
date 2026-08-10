@@ -134,7 +134,16 @@ def resource_list(manager_cls, *, visibility="founder"):
                 or not address or not _visible(fn, visibility)):
             continue
         if _is_template(address):
-            for key, title in (fn.__listing__() if fn.__listing__ else []):
+            # listing 与读方法同一条:**声明了 visibility 才收得到**。
+            # project 的 partner 面只列 exposure=public 的行 —— 不传下去就会
+            # 把私有项目列给 partner(A2 实测踩到)。
+            listing = fn.__listing__
+            items = []
+            if listing:
+                import inspect as _inspect
+                needs = "visibility" in _inspect.signature(listing).parameters
+                items = listing(visibility=visibility) if needs else listing()
+            for key, title in items:
                 templated.append(_listed(_fill(address, key),
                                          "%s-%s" % (_family(fn), key), title,
                                          fn.__priority__))
@@ -163,6 +172,20 @@ def _visible(fn, visibility):
 
 # ── ② 读:按 URI 派发 ────────────────────────────────────────────────────────
 
+def _read_kwargs(fn, visibility):
+    """`@read` 方法**声明了 `visibility` 参数才收得到它**(ADR 0103 A2 加)。
+
+    goal 的读面不需要 visibility(裁剪与它无关),project 需要
+    (按 `exposure` 过滤行、对非 founder 抹掉 `description`/`members`)。
+    与其让所有读方法都被迫收一个多余参数,不如**按签名给** ——
+    同 `_visible()` 那条:能力由声明决定,不由基座假设。
+    """
+    import inspect as _inspect
+    if "visibility" in _inspect.signature(fn).parameters:
+        return {"visibility": visibility}
+    return {}
+
+
 def read_uri(manager_cls, uri, *, visibility="founder"):
     """把一个 URI 派给对应的 `@read` 方法,套上 MCP `contents` 外壳。"""
     manager = manager_cls()
@@ -177,7 +200,7 @@ def read_uri(manager_cls, uri, *, visibility="founder"):
                 continue
             if not _visible(fn, visibility):
                 raise ResourceNotFound(uri)
-            return _contents(uri, fn(manager))
+            return _contents(uri, fn(manager, **_read_kwargs(fn, visibility)))
         prefix = address[:address.index("{")]
         if not str(uri).startswith(prefix):
             continue
@@ -192,7 +215,7 @@ def read_uri(manager_cls, uri, *, visibility="founder"):
         if not _visible(fn, visibility):
             raise ResourceNotFound(uri)
         try:
-            return _contents(uri, fn(manager, rest))
+            return _contents(uri, fn(manager, rest, **_read_kwargs(fn, visibility)))
         except KeyError as error:
             raise ResourceNotFound(uri) from error
     raise ResourceNotFound(uri)

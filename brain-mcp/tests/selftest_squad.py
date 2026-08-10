@@ -31,7 +31,7 @@ def main():
 
     import projects_registry as REG
     import squad_api as S
-    import project as P
+    import project_scope as P
 
     slug = "demo-proj"
 
