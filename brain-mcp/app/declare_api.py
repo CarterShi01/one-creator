@@ -114,11 +114,14 @@ def selftest():
         A._apply_team.__module__ == "appliers", A._apply_team.__module__)
 
     import inspect as _inspect
+    # B4 G6:team 的适配器也转调公民了,一并纳入这道闸(4 个适配器 · 4 处 .invoke)。
     _bus = "".join(_inspect.getsource(fn) for fn in
-                   (A._apply_goal_intent, A._apply_area_intent, A._apply_project_intent))
-    chk("goal/area/project 的 bus 适配器只转调公民,不自带落盘实现",
-        "_upsert_yaml_entry" not in _bus and _bus.count(".invoke(") == 3
-        and all(n in _bus for n in ("goal_upsert", "area_upsert", "project_upsert")))
+                   (A._apply_goal_intent, A._apply_area_intent, A._apply_project_intent,
+                    A._apply_team, A._team_scopes))    # scope→操作名的表在 _team_scopes 里
+    chk("goal/area/project/team 的 bus 适配器只转调公民,不自带落盘实现",
+        "_upsert_yaml_entry" not in _bus and _bus.count(".invoke(") == 4
+        and all(n in _bus for n in ("goal_upsert", "area_upsert", "project_upsert",
+                                    "role_upsert", "resource_upsert")))
 
     # ★ ADR 0103 A2:project 的落地测试随实现搬走了。
     #   旧块直调 `project_upsert(...)` 写真声明层再回滚 —— 那个函数已经不在这里。

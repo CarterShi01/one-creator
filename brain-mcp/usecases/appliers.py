@@ -152,46 +152,54 @@ def _apply_memory(it):
 
 # ── team:公网直接改团队声明(ADR 0071 §二,推翻 0064「只收推荐」)──────────────
 # 落点 = team/core/ 的两个声明源。与 project 同型:写 git 内的声明层,过既有 CI 闸,可 revert。
-_TEAM_FILES = {
-    # ⚠️ 2026-08-10 修:这里原指 `capability/core/catalog.yaml`,而 `capability/` 顶层
-    #    早被 ADR 0101 拆掉(「半套骨架当顶层」),真相源是 `team/core/catalog.yaml`。
-    #    后果不是崩,是**整个 `scope: resource` 写面自那时起一直死着** ——
-    #    第 236 行 `if not os.path.isfile(path)` 会把每一次调用都拒成
-    #    「团队声明源不存在」。fail-closed 救了数据,但也让它安静地烂了很久:
-    #    唯一会喊的是 `appliers.py --selftest`,而那条断言被 `verify_goal_layer.py`
-    #    的失效路径盖着(同一次 W1 重构),两处失效互相掩护。
-    "resource": (os.path.join("team", "core", "catalog.yaml"), "resources"),
-    "role":     (os.path.join("team", "core", "roster.yaml"), "roles"),
-}
+def _team_scopes():
+    """`scope` → (typed 写的操作名, 公民类)。
+
+    ★ ADR 0103 B4 · G6:这里原本是 `_TEAM_FILES`(scope → 文件路径 + 列表键),
+    因为旧实现要自己开文件做文本手术。现在落盘归 `Citizen.upsert`,
+    门面只需要知道**分派到哪个公民**,不该再自持一份路径解析
+    —— 那正是 lane-a 013 §2 说的「凡自己解析声明路径的地方,迁完都该转调
+    `<Citizen>.__store__.path`,别留第二份,它必然和 store 的重定向语义静默漂开」。
+    """
+    from team.model import Resource, Role
+    return {"role": ("role_upsert", Role), "resource": ("resource_upsert", Resource)}
 
 
-# ★ ADR 0103:文本手术的唯一实现已下沉到 `domain/store.py`。
-# 这里只留两个别名 —— team/project 的 applier 还在用,改调用点是另一个 ticket。
-# **绝不再留第二份实现**:保注释的 upsert 有一堆隐性约定(列表项零缩进、
-# 被更新那条的行内注释会丢),两份必然漂。
-from domain.store import render_entry as _render_team_entry     # noqa: E402
-from domain.store import upsert_entry as _upsert_yaml_entry     # noqa: E402
+# ★ ADR 0103 B4 · G6:`_render_team_entry` / `_upsert_yaml_entry` 两个别名已删 ——
+# 本模块最后一个用它们的是 `_apply_team`,而它现在转调公民。
+# **落盘动作自此完全不在 appliers 里**,`declare_api` 的结构闸盯着这一点。
 
 
 
 
 
 def _apply_team(it):
-    """公网建/改 team 声明 —— **直接写 `team/core/{resources,roster}.yaml`**(ADR 0071)。
+    """bus/MCP 意图 → `TeamManager` 的两个 typed 写。**不是第二份实现,只是参数换形。**
 
-    此前这里落 `.oc-suggestions.json` 推荐台账(ADR 0064「公网只收推荐,不做裁决」)。
-    创始人裁定功能面对等后,那条被归为**功能限制**并推翻:私域怎么改 team(编辑 yaml),
-    公网就怎么改。
+    ★ ADR 0103 B4 · G6:通用五步(锁 · 读旧值 · 文本手术落盘 · revalidate ·
+    红则整文件回滚)已由 `Citizen.upsert` 承担,域规则住 `TeamManager` 的两个
+    `@write` 方法体。这里只剩**传输层**该做的三件事:
 
-    安全不靠"不让写",靠**既有的 as-code 闸**:
-      写入 → 跑 `team/materialize/model/validate_roster.py` → **红则整文件回滚 + 拒绝意图**。
-    validate_roster 查 schema / selector 键 / 资源存在 / 硬轴显式 / card↔string 同源 /
-    路由无环等 8 类不变式 —— 比任何手写字段白名单都严,且它本就是 CI 用的那一把。
+      ① `scope` → 选哪个公民(这正是 008 §2 那个"一个 mutation 两个 target"
+         的分派,现在它明确地留在门面层,而不是假装成一个 typed 参数);
+      ② `content` 那段**自由 YAML 文本** → 结构化字段(typed 写不收文本);
+      ③ 把旧路的入口校验逐条保住(见下)。
+
+    **bus 路径与 MCP 路径仍共用这一份** —— ADR 0071/0072 的原始纪律没变。
+
+    ⚠️ **一处有意的语义变化(不是漂移,记账在此)**:旧实现是**整条替换**
+    (`entry = yaml.safe_load(content)` 直接落盘),于是**局部更新会静默丢字段**
+    —— 改一句 description 就会把该角色的 `bind` 整列抹掉,那个角色随即失去全部能力。
+    新路走 `Citizen.upsert` 的**合并**语义("没给 = 保留旧值")。
+    同 lane-a 在 `_apply_project` 上的判定(checklist §4 坑 7):
+    **旧路的数据丢失不照抄。** 对等性证明 #2 因此在"body 含全部字段"的用例上逐字节相同,
+    在"局部 body"的用例上有意不同 —— 差异只会是"新路多保住了一个字段"。
     """
     import yaml
     scope = it.get("scope")
-    if scope not in _TEAM_FILES:
-        raise ingress.Rejected(f"team 意图的 scope 须是 {sorted(_TEAM_FILES)},得到:{scope!r}")
+    scopes = _team_scopes()
+    if scope not in scopes:
+        raise ingress.Rejected(f"team 意图的 scope 须是 {sorted(scopes)},得到:{scope!r}")
     name = it.get("slug")
     if not name:
         raise ingress.Rejected("team 意图缺 slug(= 条目 name;与私域一样,名字即身份)")
@@ -204,44 +212,22 @@ def _apply_team(it):
         raise ingress.Rejected("team content 必须是 YAML 映射(条目体,不含 name)")
     if "name" in entry:
         raise ingress.Rejected("content 里不许带 name —— 身份只从 slug 来(单一来源,防两处漂移)")
-    if not entry.get("description"):
-        raise ingress.Rejected("team 条目缺 description(唯一路由面,派发靠它,不允许空)")
 
-    rel, list_key = _TEAM_FILES[scope]
-    path = os.path.join(_repo.REPO, rel)
-    if not os.path.isfile(path):
-        raise ingress.Rejected(f"团队声明源不存在:{path}")
-
-    # ADR 0097 W6:这个文件是**所有** team 条目共享的一份(不是按 slug 分文件),
-    # 读旧文本→文本手术→(可能)回滚这段必须整体互斥 —— 否则并发的两个团队编辑
-    # 请求会各自基于同一份 `original` 手术,后写的回滚分支还可能把先写的那份也冲掉。
-    with _target_lock(path):
-        original = open(path, encoding="utf-8").read()
-        new_text, created = _upsert_yaml_entry(original, list_key, name, entry)
-        atomic_file.write_text(path, new_text)
-
-        validator = os.path.join(_repo.REPO, "team", "materialize", "model", "validate_roster.py")
-        try:
-            r = subprocess.run([sys.executable, validator], capture_output=True, text=True, timeout=180)
-        except (OSError, subprocess.TimeoutExpired) as e:
-            atomic_file.write_text(path, original)
-            raise ingress.Rejected(f"validate_roster 没跑起来,已回滚:{type(e).__name__}")
-        if r.returncode != 0:
-            atomic_file.write_text(path, original)      # ★ 红则整文件回滚,不留半成品
-            tail = "\n".join((r.stdout + r.stderr).strip().splitlines()[-4:])[:400]
-            raise ingress.Rejected(f"改动过不了 validate_roster,已回滚 —— {tail}")
-
-        # 派生视图重生 —— **只刷 roster.v1.json**。
-        # 刻意不刷 portal.json:它除声明外还聚合**运行态**(hermes-home 各 profile 的
-        # 待晋升 skill、.oc-suggestions.json 建议台账)—— 在拿不到那些数据的机器上重生
-        # 会把 candidates / pending_* **清零**(实测:18 条 candidates 直接消失)。
-        # portal.json 由 install-team.sh 在宿主上刷,不归本路径管。
-        g = os.path.join(_repo.REPO, "team", "materialize", "compile", "views",
-                         "gen-roster-view.py")
-        if os.path.isfile(g):
-            subprocess.run([sys.executable, g], capture_output=True, text=True, timeout=120)
-
-    return {"ok": True, "file": path, "name": name, "scope": scope, "created": created}
+    from team.manager import TeamManager
+    operation, cls = scopes[scope]
+    unknown = sorted(set(entry) - set(cls.__fields__))
+    if unknown:
+        # 旧路靠 validate_roster 的 additionalProperties:false 事后拦;这里提前说清楚是哪个键。
+        raise ingress.Rejected(f"team {scope} 条目含未声明字段:{unknown}")
+    try:
+        result = TeamManager().invoke(operation, name, **entry)
+    except Exception as e:                                  # noqa: BLE001
+        # 公民层的拒绝(不变量 / 校验红回滚)统一翻成 bus 认识的 Rejected。
+        if type(e).__name__ in ("CitizenError", "InvariantError", "StoreError"):
+            raise ingress.Rejected(str(e))
+        raise
+    return {"ok": True, "file": result["file"], "name": name, "scope": scope,
+            "created": result["created"]}
 
 
 # ── goal / area:实现已迁至 `goal/manager.py`(ADR 0103 G6)───────────────────
@@ -395,7 +381,8 @@ def selftest_appliers():
                 and "selftest 内容" in open(mem_path, encoding="utf-8").read())
 
             # ── ADR 0071:team 直接改声明源(替代旧的推荐台账)────────────────────
-            res_path = os.path.join(_repo.REPO, *_TEAM_FILES["resource"][0].split(os.sep))
+            from team.model import Resource as _Res
+            res_path = _Res.__store__.path
             res_before = open(res_path, encoding="utf-8").read()
             new_name = "selftest-pub-skill"
             it_team = {"id": "t-1", "target": "team", "op": "upsert", "scope": "resource",
