@@ -24,6 +24,7 @@ import notebook_resources  # noqa: E402
 import notebook_resources_api  # noqa: E402
 import project_resources  # noqa: E402
 import project_resources_api  # noqa: E402
+import project_intent_resources  # noqa: E402
 import team_resources  # noqa: E402
 import team_resources_api  # noqa: E402
 
@@ -50,7 +51,7 @@ async def direct_io(function, *args, **kwargs):
 results = []
 
 EXTRA_RESOURCE_MODULES = (team_resources, project_resources, goal_resources,
-                          board_resources, notebook_resources)
+                          board_resources, notebook_resources, project_intent_resources)
 
 
 def check(name, cond, detail=""):

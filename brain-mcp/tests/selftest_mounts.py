@@ -181,7 +181,8 @@ def main():
 
     for svc in SERVICES + ("hermes-agent",):
         mounts = service_mounts(svc, doc)
-        required = ("context", "workitem", "docs") if svc in SERVICES else ("workitem",)
+        required = (("context", "workitem", "project-intent", "domain", "docs")
+                    if svc in SERVICES else ("workitem", "project-intent", "domain"))
         check(f"[{svc}] required contracts 只读挂载",
               all(name in mounts and mounts[name]["ro"] for name in required),
               str({name: (mounts.get(name) or {}).get("raw", "未挂载") for name in required}))

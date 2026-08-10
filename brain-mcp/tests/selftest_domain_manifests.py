@@ -276,6 +276,9 @@ def _gate(label, *argv):
 # 迁第二个公民时在这里加一行(别抄成第二份清单 —— 等三个以上再考虑遍历 registry)。
 _gate("goal manifest 与 GoalManager 漂了",
       os.path.join(REPO, "domain", "ops", "gen-citizen-manifest.py"), "goal", "--check")
+_gate("project-intent manifest 与 ProjectIntentManager 漂了",
+      os.path.join(REPO, "domain", "ops", "gen-citizen-manifest.py"),
+      "project-intent", "--check")
 
 # ── domain/ 元规范内核自检 ───────────────────────────────────────────────────
 #

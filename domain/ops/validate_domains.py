@@ -36,7 +36,8 @@ SCHEMA = REPO / "domain" / "core" / "domain-manifest.schema.json"
 #   没有 core/ 也没有 *-ops/,是 M2 为了给 carrier 一个落点才建的(commit 22e20e2a)。
 #   它们的 truth 在别处(中心 Memory 文件树 / Hermes kanban),运行期实现在
 #   brain-mcp/domains/{memory,execution}/ —— 那是 ③ 控制面,不是 ① 声明面。
-DOMAIN_DIRS = ("team", "project", "goal", "infra", "context", "workitem", "architecture")
+DOMAIN_DIRS = ("team", "project", "goal", "infra", "context", "workitem", "architecture",
+               "project-intent")
 HUMAN_CONFIRMATION_MARKERS = ("明确点头", "显式点头", "用户点头", "用户确认", "确认?")
 APPROVAL_CONTEXT_MARKERS = ("approval_prepare", "approval_ref", "approval_choice", "approval_source")
 KNOWN_WRITE_AUTHORITIES = {
@@ -232,6 +233,22 @@ def _reflected_registrations(path_spec: str):
         if isinstance(node, ast.ImportFrom) and node.module:
             for alias in node.names:
                 imported[alias.asname or alias.name] = node.module
+        # A first-class directory may contain a hyphen (`project-intent`).  It
+        # cannot appear in a Python `from` statement, but importlib supports it.
+        # Recognize the explicit, constant form without importing brain-mcp:
+        #   ProjectIntentManager = importlib.import_module(
+        #       "project-intent.manager").ProjectIntentManager
+        if isinstance(node, ast.Assign) and len(node.targets) == 1 \
+                and isinstance(node.targets[0], ast.Name) \
+                and isinstance(node.value, ast.Attribute) \
+                and isinstance(node.value.value, ast.Call):
+            call = node.value.value
+            func = call.func
+            if (isinstance(func, ast.Attribute) and func.attr == "import_module"
+                    and isinstance(func.value, ast.Name) and func.value.id == "importlib"
+                    and call.args and isinstance(call.args[0], ast.Constant)
+                    and isinstance(call.args[0].value, str)):
+                imported[node.targets[0].id] = call.args[0].value
     out = []
     for node in ast.walk(tree):
         if not isinstance(node, ast.Call):

@@ -505,7 +505,10 @@ def _mcp_signature(fn, input_schema):
         params.append(parameter.replace(annotation=annotation, default=default))
         annotations[name] = annotation
 
-    if getattr(fn, "__kind__", None) == "write":
+    # Approval follows the declared policy, not one specific write kind.
+    # transition/append/document/amend are mutations too and tool_specs already
+    # adds the same three properties for them.
+    if getattr(fn.__operation__, "approval", None) is not None:
         for extra in ("approval_ref", "approval_choice", "approval_source"):
             annotation = typing.Optional[_runtime_annotation(properties[extra])]
             params.append(_inspect.Parameter(extra, _inspect.Parameter.KEYWORD_ONLY,

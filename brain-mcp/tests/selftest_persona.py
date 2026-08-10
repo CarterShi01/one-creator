@@ -63,6 +63,10 @@ def main():
     USER_AUTH = set(P.USER_AUTH)
     HANDS = set(P.HAND_INTENTS)
     BOT = set(P.PANEL_SURFACE)
+    PROJECT_READ = set(P.PROJECT_INTENT_READ)
+    PROJECT_DREAM = set(P.PROJECT_INTENT_DREAM)
+    PROJECT_MUTATIONS = set(P.PROJECT_INTENT_MUTATIONS)
+    PROJECT_INTENT = set(P.PROJECT_INTENT_INTENTS)
 
     WORKITEM = set(P.WORKITEM_INTENTS)
     HAND_WI = set(P.HAND_WORKITEM_INTENTS)
@@ -78,8 +82,8 @@ def main():
     # 同日远端 `/brain` agent-relay 放开 BRAIN_ASK 三件,手面总数为 31。
     # 2026-08-06:30 → 31,+1 = `workitem_ledger`(ADR 0095 关注点台账)——
     # 它是**报告**不是变更(不改范围/验收/执行图),且 broken 只会提高人的介入,故进手面。
-    check("INTENTS = 31(既有 30 + workitem_ledger)",
-          len(INT) == 31, str(sorted(INT)))
+    check("INTENTS = 43(既有 31 + Project Intent 十二件)",
+          len(INT) == 43 and PROJECT_INTENT <= INT, str(sorted(INT)))
     check("DECLARE 从 capability catalog 的 command-visible mutation tools 派生",
           DECLARE == set(disclosure_catalog.mutation_tools(
               domains={"team", "project", "goal"}, command_exposure="l3")),
@@ -96,8 +100,8 @@ def main():
     # ★ +3 = architecture_{map,locate,impact}(系统全景查询,只读零副作用)。
     #   给手面的理由:手要先知道「这属于哪根轴、谁管」才好决定下一步;
     #   不给等于让每只手自己去读 68 篇设计文档。
-    check("HAND_SURFACE = 42(39 + architecture 三件)", len(HAND) == 42, str(len(HAND)))
-    check("HAND_SURFACE 恰好 = work/learn/recall/team-read/workitem-intake/plan/undo/accept/hitl-response/brain-ask/approval/architecture",
+    check("HAND_SURFACE = 46(既有 42 + Project Intent 只读四件)", len(HAND) == 46, str(len(HAND)))
+    check("HAND_SURFACE 恰好 = 既有手面 + Project Intent 只读四件",
           HAND == {"work_next", "work_context", "work_signal", "work_alive", "work_changes", "work_report",
                    "work_pending", "work_respond",
                    "learn_deposit", "recall_memory", "recall_notebook", "recall_board",
@@ -112,8 +116,15 @@ def main():
                    "memory_doc_read", "memory_doc_write", "memory_find",
                    "memory_cache_pull",
                    "approval_prepare",
-                   "architecture_map", "architecture_locate", "architecture_impact"},
+                   "architecture_map", "architecture_locate", "architecture_impact",
+                   "project_intent_get", "project_intent_query", "project_intent_validate",
+                   "project_intent_ask_context"},
           str(sorted(HAND)))
+    check("Project Intent 分面:读四件给手；Dream 与 canonical mutation 只给座舱",
+          PROJECT_READ <= HAND and PROJECT_READ <= COCK
+          and (PROJECT_DREAM | PROJECT_MUTATIONS).isdisjoint(HAND)
+          and PROJECT_INTENT <= COCK and PROJECT_INTENT.isdisjoint(BOT),
+          str(sorted(PROJECT_INTENT & HAND)))
     check("context_read 只在 Cockpit surface", CONTEXT == {"context_read"} and CONTEXT.isdisjoint(HAND))
     # 2026-08-03(ADR 0088):27 → 36,且这个集合的**含义变了** ——
     # 从「panel 里那个 LLM 本轮最多能调什么」变成「一个被攻陷的 panel **进程**能调什么」。
@@ -247,7 +258,8 @@ def main():
           and "recall_notebook" in HAND and NOTEBOOK_W <= BOT)
     check("COCKPIT_SURFACE = HAND + 全部 cockpit capability",
           COCK == HAND | TEAM | DEM | SQUAD | DECLARE | CONSULT | RECORDS | CONTEXT | WORKITEM
-                  | APPROVAL | NOTEBOOK_W | SESSIONS | CRON | AGENT | USER_ADMIN | USER_AUTH | HANDS | TEAM_DRAFTS)
+                  | APPROVAL | NOTEBOOK_W | SESSIONS | CRON | AGENT | USER_ADMIN | USER_AUTH
+                  | HANDS | TEAM_DRAFTS | PROJECT_DREAM | PROJECT_MUTATIONS)
     # ★ 账号面的两条边界(实施计划 W0)。判据与 cron 写面同款,而且更硬:
     #   cron 写的是"未来要执行的指令",账号写的是**"未来谁能进来"** ——
     #   一次注入就能给自己开一个长期账号,且它绕过的是整个身份体系而不是某一个资源。

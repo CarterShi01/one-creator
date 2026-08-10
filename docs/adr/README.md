@@ -1,6 +1,6 @@
 # 决策记录(ADR)索引
 
-> ★自动生成★(`context/documents/ops/gen-adr-index.py`),勿手编。新决策从 `adr-template.md` 起。
+> ★自动生成★(`docs/adr/scripts/gen-adr-index.py`),勿手编。新决策从 `adr-template.md` 起。
 
 | # | 决策 | 状态 | 日期 | Deciders | 演化 |
 |---|---|---|---|---|---|
@@ -103,3 +103,11 @@
 | [0098](0098-memory-centralization-position-is-a-constant.md) | Memory 中心化 —— 位置是常量,ADR 0096 的跨机那半退役 | ✅ accepted | 2026-08-07 | founder |  |
 | [0099](0099-brain-mcp-domain-restructure.md) | brain-mcp 目录按域重组 | ✅ accepted | 2026-08-08 | founder |  |
 | [0100](0100-context-layers-subject-axis-root-branch-compact-promote.md) | 上下文分层改按主体(subject)组织:C0–C3 四层 + 根/枝索引树 + harvest 拆成 compact/promote;tier 降为 (subject, medium) 的派生值 | ✅ accepted | 2026-08-08 | founder |  |
+| [0101](0101-context-as-first-class-citizen-component-decomposition.md) | Context 收成一级公民:总-分-分的 component 分解;一级公民收窄到 6 个;domain 元规范独立,capability/disclosure/memory/execution 四个顶层删除 | ✅ accepted | 2026-08-08 | founder |  |
+| [0102](0102-architecture-as-queryable-system-model.md) | 系统全景模型立成一级公民 architecture/:六轴机读化 + 图 schema(开放词汇)+ 三个查询动词;system-architect 是第 7 个 meta role | ✅ accepted | 2026-08-09 | founder |  |
+| [0103](0103-citizen-as-object-model-and-manifest-reflection.md) | 一级公民收成对象:model.py 数据接口 + manager.py 操作接口,MCP 面与 manifest 全部由反射派生;goal 打样 | ✅ accepted | 2026-08-09 | founder |  |
+| [0104](0104-infra-write-model-profile-direct-edit-without-contract.md) | Infra 的写刻意无 typed mutation:profile 直编 as-code,manifest 显式记账,`manager.tasks` 删掉 `mutate` | ✅ accepted | 2026-08-10 | founder |  |
+| [0105](0105-context-is-a-citizen-its-declaration-data-is-misplaced.md) | Context 是一级公民,不是元规范:它填不满骨架第一段是因为声明数据放错了地方(在 domain.yaml,不在 core/) | ✅ accepted | 2026-08-10 | founder |  |
+| [0106](0106-project-lifecycle-status-axis-and-closed-set-discipline.md) | Project 补 `status` 退场轴,并把「闭集只收活的」定成三个公民共用的一条纪律 | ✅ accepted | 2026-08-10 | founder |  |
+| [0107](0107-manager-tasks-is-an-orphan-field-delete-it-and-widen-the-orphan-gate.md) | `manager.tasks` 是孤儿字段:删掉它,并把孤儿闸扩到 `domain-manifest.schema.json` | ✅ accepted | 2026-08-10 | founder |  |
+| [0109](0109-project-intent-is-project-internal-normative-graph.md) | Project Intent 是 Project 内部的一等规范图，Goal 仍是业务上游 | ✅ accepted | 2026-08-11 | founder |  |

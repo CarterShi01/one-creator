@@ -26,6 +26,9 @@ agent 把那道摩擦清零了。`/ask` 是把它显式装回来。
 
 这一步**全部是检索,不是提问**:
 
+- **先读 `project_intent_ask_context(project)`**（或 `project-intent://{project}`）——
+  这是 Project **内部**当前接受的 Intent / Constraint / Decision、未决或被证伪的 Assumption、
+  显式冲突和图 fingerprint。先用它回答“这个 idea 符不符合本项目的 larger picture”。
 - `goal/core/areas.yaml` —— 这件事落在哪个领域?那个领域的注意力配额是多少?
 - `goal/core/goals.yaml` —— 挂哪个目标?horizon 还剩多久?
 - `docs/TODO.md` §推进次序 —— 它属于哪一阶段?现在在第几阶段?
@@ -33,6 +36,13 @@ agent 把那道摩擦清零了。`/ask` 是把它显式装回来。
 - `docs/design/` 的相关 canon —— 跟已经定下来的设计冲突吗?
 
 **有冲突就带出处说出来;没有就一个字都不说。**
+
+> **不要混层:**Goal 是业务上游，回答“为什么给这个 Project 投资源”；Project Intent 是
+> Project 内部规范，回答“这个项目当前往哪逼近、相信什么、受什么约束”。前者不能替代后者。
+>
+> 如果 Project Intent 图为空或返回 `project-intent-storage-unavailable`，明确写：
+> **“Project Intent 尚未建立/存储端口未接，本次按 Goal + TODO + WorkItem + canon 降级判断。”**
+> 缺失绝不等于这个 idea 自动合理。
 
 > 这一维是 `/ask` 里最值钱的部分,因为它是**可查的** —— 别的地方做不到。
 > 人在提出一个要求的那一刻,脑子里装的是这个要求、不是整条主线,所以
@@ -85,6 +95,7 @@ agent 把那道摩擦清零了。`/ask` 是把它显式装回来。
 
 ```
 主线    落 <area>(配额 X%)· <goal>(horizon …)· 阶段 N
+        Project Intent:<root intent / constraint / unresolved assumption refs>
         ⚠ 与 <出处> 冲突:…                 ← 没冲突就不出现
 前提    这件事在这几条前提下成立              ← 逐条 ✓/✗
 分歧点  按返工代价排的 1-3 个 + 类型 + 我的推荐
@@ -109,6 +120,8 @@ agent 把那道摩擦清零了。`/ask` 是把它显式装回来。
 
 - **`/ask` 零存储。** 不建文件、不建决策地图、不建状态机、不落卡。需要活下去的只有
   关注点三件,由 `/do` 写进 WorkItem。
+  **也不调用任何 `project_intent_*` mutation 或 Dream**；它只读现有 Project Intent，
+  可以建议“应另行提出哪条 intent proposal”，但不能在质询途中偷偷维护图。
   > 如果分歧点多到一次 `/ask` 解不完 —— 那就是一件活,`/do` 落 WorkItem 用 Hermes DAG 跑。
   > **不要自己造第二套任务地图**,Hermes Kanban 是本地任务的唯一真相源。
 

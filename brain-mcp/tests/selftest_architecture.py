@@ -157,7 +157,10 @@ check("★ 不变量 2f:单域 Resources provider 留在 domains,app 只放跨�
 #    域内是否出现「持久化写」或「外部 authority 调用」的痕迹。
 STORE_HINT = re.compile(r"oc_store|connect_closing|INSERT INTO|atomic_file|memory_space")
 ADAPTER_HINT = re.compile(
-    r"hermes_native|hermes_cli|subprocess\.run|_repo\.\w+_api|requests\.|httpx|OC_NOTEBOOK_DIR")
+    r"hermes_native|hermes_cli|subprocess\.run|_repo\.\w+_api|requests\.|httpx|OC_NOTEBOOK_DIR"
+    # First-class citizens outside brain-mcp expose their runtime boundary
+    # through the shared reflector.  That is an adapter, not an empty domain.
+    r"|citizen_reflect")
 EMPTY_OK = {"goal", "infra", "usage"}          # W5 才往里放 view
 missing = []
 for d in domains:

@@ -160,6 +160,13 @@ resources:
     project: '*'
     division: meta
   description: WorkItem 管理协议:按 workitem schema、mutation contract、验收与关注点台账管理业务工作项,不绕过 oc.db 与 WorkItem service。workitem-manager 角色用。
+- name: project-intent-governance
+  labels:
+    kind: skill
+    hand: '*'
+    project: '*'
+    division: meta
+  description: Project Intent 图治理协议:维护 Project 内部意图/约束/假设/决定/证据及 typed links；Ask 只读，Dream 只提案，canonical 写只经 Brain MCP。project-intent-manager 角色用。
 - name: learn-from-agency-agents
   labels:
     kind: skill

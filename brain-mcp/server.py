@@ -58,6 +58,7 @@ import cron_api  # noqa: E402 (定时任务:正文/运行历史/写动作,cockpi
 import users_api  # noqa: E402 (实施计划 W0:平台账号 —— 开户/停用/踢人,owner 座舱专属)
 import hands_api  # noqa: E402 (实施计划 W4:「我的手」—— 用户自助签发/撤销自己机器的准入 token)
 import workitem_api  # noqa: E402 (ADR 0081:业务 WorkItem + Hermes root Card saga)
+import project_intent_api  # noqa: E402 (ADR 0109:Project 内部规范意图图)
 import surface as SURFACE  # noqa: E402  (ADR 0034: 能力清单(principal+role)取代 persona env 二分)
 import wiring as WIRING  # noqa: E402  (Composition root: kernel ports → domain implementations)
 import bundle_routes  # noqa: E402  (ADR 0055: 分发端点 —— 只读 GET /oc·/bundle/<hand>,手侧 oc 拉装备)
@@ -163,7 +164,8 @@ if PERSONA.CONTEXT <= _surface:
                                 project_resources_api.project_resources,
                                 goal_resources_api.goal_resources,
                                 board_resources_api.board_resources,
-                                notebook_resources_api.notebook_resources))
+                                notebook_resources_api.notebook_resources,
+                                project_intent_api.project_intent_resources))
 # 只读团队咨询(team_surface/roster/resources)= 任何手可读(ADR 0041:读团队真相不在执行路径、不违反失明)。
 # 资源中心(模式 A):team 本身即资源 → domains/team/team_read。
 if PERSONA.READ_TEAM <= _surface:
@@ -178,6 +180,11 @@ if PERSONA.DECLARE <= _surface:
 if PERSONA.WORKITEM_INTENTS & _surface:
     workitem_api.register(mcp, io=_io, principal=_principal, role=_role,
                           tools=PERSONA.WORKITEM_INTENTS & _surface)
+# Project Intent:Ask 只拿读面；Dream 与 mutation 只在 cockpit。真正收窄由 tools= 交集完成。
+_project_intent_tools = PERSONA.PROJECT_INTENT_INTENTS & _surface
+if _project_intent_tools:
+    project_intent_api.register(mcp, io=_io, principal=_principal, role=_role,
+                                tools=_project_intent_tools)
 # 分发端点(ADR 0055):只读 GET /oc·/bundle/<hand>·/manifest — 手侧 oc join/sync 拉装备。
 # 所有面都发(bundle secret-free、tailnet 私域);不占 MCP 工具面,不破失明。
 bundle_routes.register(mcp)

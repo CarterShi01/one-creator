@@ -1,10 +1,10 @@
 {
   "cockpit_revision": "sha256:e53ddc1a07b012900890e3c8bc41dd2b9114a830aaa8085b0c59b34f1bc8c53b",
   "counts": {
-    "brain_tools": 98,
+    "brain_tools": 110,
     "cockpit_nav_keys": 13,
     "commands": 10,
-    "current_design": 61,
+    "current_design": 62,
     "panel_routes": 18,
     "semantic_cards": 29
   },
@@ -60,6 +60,18 @@
       "memory_write",
       "notebook_capture",
       "profile_ask",
+      "project_intent_accept",
+      "project_intent_archive",
+      "project_intent_ask_context",
+      "project_intent_create",
+      "project_intent_dream",
+      "project_intent_get",
+      "project_intent_link",
+      "project_intent_patch",
+      "project_intent_query",
+      "project_intent_reject",
+      "project_intent_supersede",
+      "project_intent_validate",
       "project_upsert",
       "recall_board",
       "recall_memory",
@@ -176,6 +188,7 @@
       "per-project-home.md",
       "platform-projection.md",
       "project-declaration-layer.md",
+      "project-intent.md",
       "repo-topology.md",
       "resource-model.md",
       "result-command.md",
@@ -275,5 +288,5 @@
     ]
   },
   "schema_version": 1,
-  "source_revision": "sha256:4b01e0afc1f31f9201090ec6d070d1602f07ff4e8a06bc73a229da88bf9761cc"
+  "source_revision": "sha256:c4a7e21bf6267f62f830d170edf230b5dd21305e3b8e44e5f0f36fde9e0b8b9d"
 }

@@ -60,6 +60,7 @@ def wire():
     _wire_project_citizen()
     _wire_team_citizen()
     _wire_workitem_citizen()
+    _wire_project_intent_citizen()
 
 
 def wire_workitem_citizen(service=None, store=None):
@@ -132,6 +133,36 @@ def _wire_workitem_citizen(service=None, store=None):
         harvest=lambda manifest: workitem_operations.harvest_summary(_service(), manifest),
         board_view=_board_view,
     )
+
+
+def wire_project_intent_citizen(store=None, id_allocator=None, ordinal_allocator=None):
+    """Public test/future-adapter entrypoint for the Project Intent ports."""
+    return _wire_project_intent_citizen(
+        store=store, id_allocator=id_allocator, ordinal_allocator=ordinal_allocator)
+
+
+def _wire_project_intent_citizen(store=None, id_allocator=None, ordinal_allocator=None):
+    """Wire non-storage Project Intent ports; persistence remains deliberately absent.
+
+    Production calls this with no adapter, so the MCP surface exists and returns
+    ``project-intent-storage-unavailable`` instead of creating a temporary truth.
+    The future shared Backlog/Markdown/DB migration supplies all three optional
+    arguments together.
+    """
+    import importlib
+    import workitem_service
+    from project.model import Project
+
+    module = importlib.import_module("project-intent.manager")
+    ports = {
+        "clock": workitem_service.utc_now,
+        "project_refs": lambda: {"project://%s" % slug for slug in Project.keys()},
+    }
+    if id_allocator is not None:
+        ports["id_allocator"] = id_allocator
+    if ordinal_allocator is not None:
+        ports["ordinal_allocator"] = ordinal_allocator
+    module.configure_ports(store=store, **ports)
 
 
 def _board_view(project):

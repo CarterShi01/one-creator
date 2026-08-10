@@ -60,16 +60,21 @@ APPROVAL = set(P.APPROVAL)
 ARCHITECTURE = set(P.ARCHITECTURE)   # 系统全景查询,只读(ADR 0102)
 WORKITEM = set(P.WORKITEM_INTENTS)
 BOT = set(P.PANEL_SURFACE)
+PROJECT_READ = set(P.PROJECT_INTENT_READ)
+PROJECT_DREAM = set(P.PROJECT_INTENT_DREAM)
+PROJECT_MUTATIONS = set(P.PROJECT_INTENT_MUTATIONS)
+PROJECT_INTENT = set(P.PROJECT_INTENT_INTENTS)
 
 # ── 1. 手面 ⊆ 意图全集(14:+team_resources 资源候选)────────────────────────
 # 2026-08-06:25 → 30(+team_draft_* 五件,`/learn`/team 资源 draft-first 人工策展队列)。
 # 2026-08-06:30 → 31(+workitem_ledger,ADR 0095 关注点台账)。
-check("len(INTENTS)==31", len(INT) == 31)
+check("len(INTENTS)==43(既有 31 + Project Intent 十二件)",
+      len(INT) == 43 and PROJECT_INTENT <= INT)
 # ★ 旧断言 `HAND_SURFACE ⊆ INTENTS` 被非顺利路径与 ADR 0094 HITL 回复作废。
 #   不得只删不补:钉住「漏进来的**恰好**是具名例外」,多一件少一件都红。
 check("HAND_SURFACE 里的非意图工具恰好 = UNDO + HAND_HITL + BRAIN_ASK + MEMORY_SPACE + APPROVAL + ARCHITECTURE(都是判过的例外,不是漂移)",
       (HAND - INT) == (UNDO | HAND_HITL | BRAIN_ASK | MEMORY_SPACE | APPROVAL | ARCHITECTURE), str(sorted(HAND - INT)))
-check("HAND_SURFACE 恰好 42(39 + architecture 三件,ADR 0102)",
+check("HAND_SURFACE 恰好 46(既有 42 + Project Intent 只读四件,ADR 0109)",
       HAND == {"work_next", "work_context", "work_signal", "work_alive", "work_changes", "work_report",
                "work_pending", "work_respond",
                "learn_deposit", "recall_memory", "recall_notebook", "recall_board",
@@ -83,8 +88,14 @@ check("HAND_SURFACE 恰好 42(39 + architecture 三件,ADR 0102)",
            "memory_cache_pull", "memory_doc_read", "memory_doc_write",
            "memory_find", "memory_unit_list", "memory_unit_open",
            "approval_prepare",
-           "architecture_map", "architecture_locate", "architecture_impact"},
+           "architecture_map", "architecture_locate", "architecture_impact",
+           "project_intent_get", "project_intent_query", "project_intent_validate",
+           "project_intent_ask_context"},
       str(sorted(HAND)))
+check("Project Intent 分面:读四件给手；Dream/mutation 只给座舱；Panel 不单列",
+      PROJECT_READ <= HAND and PROJECT_INTENT <= COCK
+      and (PROJECT_DREAM | PROJECT_MUTATIONS).isdisjoint(HAND)
+      and PROJECT_INTENT.isdisjoint(BOT), str(sorted(PROJECT_INTENT & HAND)))
 check("context_read 只在 Cockpit surface", set(P.CONTEXT) == {"context_read"} and set(P.CONTEXT).isdisjoint(HAND))
 # ★ ADR 0084:按【intake vs 变更】切。变更三件不进手面是新的失明红线 —— 旧断言只删不补 = 边界没人守。
 # ★ 2026-08-03(ADR 0071 功能对等):Bot 面从「仅 create」扩到 create/get/list/accept ——
@@ -328,6 +339,7 @@ check("reassign 拒绝 running 卡(不造『看起来归 A、实际 B 在跑』�
 try:
     from mcp.server.fastmcp import FastMCP  # noqa: E402
     import work_api, learn_api, recall_api, team_read, dispatch, squad_api  # noqa: E402
+    import project_intent_api  # noqa: E402
     import declare_api, profile_ask, cockpit_api, records_api, context_read  # noqa: E402
     import notebook_api, sessions_api  # noqa: E402
     import workitem_api, cron_api, agent_api, users_api, hands_api  # noqa: E402
@@ -359,6 +371,10 @@ try:
         if P.WORKITEM_INTENTS & surf:      # 与 server.py 同形(ADR 0084:闸键不能是只含 create 的子集)
             workitem_api.register(m, io=_io, principal="founder", role=role,
                                   tools=P.WORKITEM_INTENTS & surf)
+        if P.PROJECT_INTENT_INTENTS & surf:
+            project_intent_api.register(
+                m, io=_io, principal="founder", role=role,
+                tools=P.PROJECT_INTENT_INTENTS & surf)
         dispatch_tools = (P.PLAN_INTENTS | P.TEAM_INTENTS) & surf   # 与 server.py 同形(ADR 0089)
         if dispatch_tools:
             dispatch.register(m, io=_io, persona=persona_val, tools=dispatch_tools)
@@ -408,4 +424,4 @@ _ok, _n = sum(_results), len(_results)
 print(f"\n== {_ok}/{_n} checks passed ==")
 if _ok != _n:
     sys.exit(1)
-print("✅ 三层纵切不变量:Hand 保持 39(含 HITL 回复/解阻 + `/brain` 问脑 + 中心 Memory 空间 + approval_prepare)、WorkItem update/cancel 仍座舱、旧 task_* 已退出 wire、server 瘦装配。")
+print("✅ 三层纵切不变量:Hand 46(含 Project Intent 只读四件)、Dream/mutation 留在座舱、WorkItem update/cancel 仍座舱、server 瘦装配。")

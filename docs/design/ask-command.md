@@ -2,10 +2,10 @@
 doc: design
 title: "/ask — 人→agent 的编译前端:重建摩擦 · 四维可判定 · 产物是一份 agent prompt"
 status: current
-summary: "落地之前推敲一个想法:主线冲突查四张表带出处、枚举被当成理所当然的前提、按返工代价排分歧点、给天花板;交互纪律借 Matt Pocock grilling(一次一问 · 自带推荐答案 · 能查的不问);主产物是给 agent 的结构化 prompt,硬判准是只有会改变某个决策的内容才进;零存储,关注点三件交给 /do 落 WorkItem"
+summary: "落地之前推敲一个想法：先读 Project Intent 判断是否符合项目内部 larger picture，再以业务 Goal、WorkItem、Memory、repo 补证据；枚举隐含前提并按返工代价排分歧点。主产物是 agent prompt，只有会改变决策的内容才进入；Ask 零存储。"
 canon: ask-command
-adrs: ["0095", "0093"]
-last_reconciled: "2026-08-08"
+adrs: ["0109", "0095", "0093"]
+last_reconciled: "2026-08-11"
 ---
 
 # `/ask`
@@ -48,6 +48,7 @@ last_reconciled: "2026-08-08"
 
 | 查什么 | 从哪 |
 |---|---|
+| **Project 内部 larger picture**：accepted 意图/约束/决定、未决假设、冲突 | `project_intent_ask_context(project)` / `project-intent://{project}` |
 | 落哪个领域、那个领域的注意力配额多少 | `goal/core/areas.yaml` |
 | 挂哪个目标、horizon 还剩多久 | `goal/core/goals.yaml` |
 | 属于推进次序的哪一阶段、现在第几阶段 | `docs/TODO.md` §推进次序 |
@@ -56,6 +57,11 @@ last_reconciled: "2026-08-08"
 
 **有冲突带出处说,没有就一个字不说。** `docs/TODO.md` 里「阶段 2 与配额错配相撞」那条,
 就是本探针该自动喊的话 —— 而它当时是人肉发现的。
+
+读取顺序固定为 **Project Intent（项目内部规范）→ Goal（业务上游）→ TODO / WorkItem /
+design canon**。两层不能互相替代：Goal 回答为什么投入这个 Project；Project Intent 回答项目
+内部当前往哪逼近。若图为空或存储端口未接，必须明说“Project Intent 尚未建立/不可用”再降级；
+**缺失不是对当前 idea 的默许**。协议与生命周期见 [`project-intent.md`](project-intent.md)。
 
 ## 3. 四象限:补的是后两个
 
@@ -133,6 +139,10 @@ last_reconciled: "2026-08-08"
 `ask{verbatim, premises, not_this}` —— 那是 [`/result`](result-command.md) 后面逐条汇报的锚。
 收尾恒为一行:`要继续吗?/do <改写后的一句话>`。
 
+Project Intent 自身可以由独立治理流程持久存在，但 `/ask` **只读它**：不调用
+`project_intent_*` mutation，不触发 Dream，不因本轮对话自动建节点。它最多输出一条待人工复核的
+Intent proposal 建议；真正写入仍走 Brain MCP 的确认与 CAS。
+
 ## 关键不变量
 
 - **零存储** —— 只有关注点三件经 `/do` 落 WorkItem;绝不建第二套任务地图。
@@ -141,6 +151,7 @@ last_reconciled: "2026-08-08"
 - **能查的不问。**
 - **只有会改变某个决策的内容才进 agent prompt。**
 - **不落卡、不建 WorkItem、不拆图** —— 那是 `/do`;用户说"直接做"就立刻转 `/do`,不坚持走完。
+- **Project Intent 只读** —— Ask 不维护图；图缺失要显式降级，不能当成批准。
 
 ---
 *维护:`/ask` 有新取舍就**就地更新本章 + 刷 `last_reconciled`**;命令 prompt 本体在

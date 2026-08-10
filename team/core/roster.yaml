@@ -347,6 +347,12 @@ roles:
   description: "WorkItem 协议管理者:维护 WorkItem schema、labels、mutation contract 与验收/关注点台账规则;【交付物】WorkItem 协议变更、校验报告、迁移建议;【不做】绕过 WorkItem service 直接改 oc.db / 接管 Hermes Card 运行事实 / 替用户验收业务结果"
   bind:
   - {skill: workitem-governance}
+- name: project-intent-manager
+  labels: {hand: hermes, project: "*", division: meta}
+  model: brain-model
+  description: "Project Intent 图治理者:读取单个 Project 的规范意图图，结合 repo/Memory/WorkItem 做 Ask 对主线检查与夜间 Dream；【交付物】带 node refs、graph fingerprint、理由和置信度的变更提案;【不做】把业务 Goal 当项目 Intent / 直接写 canonical graph / 自动接受自己的提案 / 管 WorkItem 或 Hermes Card"
+  bind:
+  - {skill: project-intent-governance}
 - name: project-learner
   labels: {hand: hermes, project: "*", division: meta}                                             # 治理"项目组合"本身,与 team-builder(治理团队)/ workflow-builder(治理流)同类 → meta
   model: brain-model                      # ★默认走 Anthropic(判断题,不是检索题);webui 下拉框选了别的则以下拉为准

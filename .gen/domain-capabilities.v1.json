@@ -1301,6 +1301,308 @@
         ],
         "public_read_boundary": "architecture/api.py"
       }
+    },
+    {
+      "commands": [],
+      "disclosure": {
+        "l0": {
+          "route": "domain-summary"
+        },
+        "l1": {
+          "command_bundle": null
+        },
+        "l2": {
+          "resources": [
+            "project-intent://{project}",
+            "project-intent://{project}/{node}"
+          ]
+        },
+        "l3": {
+          "tools": [
+            "project_intent_create",
+            "project_intent_patch",
+            "project_intent_accept",
+            "project_intent_reject",
+            "project_intent_archive",
+            "project_intent_supersede",
+            "project_intent_link",
+            "project_intent_get",
+            "project_intent_query",
+            "project_intent_validate",
+            "project_intent_ask_context",
+            "project_intent_dream"
+          ]
+        }
+      },
+      "domain": "project-intent",
+      "manager": {
+        "hand": "hermes",
+        "note": "Hermes 夜间 Dream 只生成 proposal；任何 canonical 写仍逐条经过 Brain MCP。",
+        "profile": "project-intent-manager",
+        "profile_ask": {},
+        "skills": [
+          "project-intent-governance"
+        ],
+        "status": "implemented"
+      },
+      "mutations": [
+        {
+          "api_binding": "brain-mcp/app/project_intent_api.py",
+          "approval": "explicit-human-confirmation",
+          "command_exposure": "l3",
+          "exposure": "tool",
+          "forbidden_fields": [
+            "created_at",
+            "created_by_ref",
+            "node_id",
+            "protocol",
+            "revision",
+            "schema_version",
+            "state",
+            "updated_at"
+          ],
+          "implemented_by": "project-intent/manager.py",
+          "kind": "create",
+          "name": "project_intent_create",
+          "status": "implemented",
+          "tool": "project_intent_create",
+          "validate_after": [
+            "python3 project-intent/project-intent-ops/validate_project_intent.py --protocol-only"
+          ],
+          "writes": [
+            "$OC_PROJECT_INTENT_STORE"
+          ]
+        },
+        {
+          "api_binding": "brain-mcp/app/project_intent_api.py",
+          "approval": "explicit-human-confirmation",
+          "command_exposure": "l3",
+          "exposure": "tool",
+          "forbidden_fields": [
+            "created_at",
+            "created_by_ref",
+            "node_id",
+            "protocol",
+            "revision",
+            "schema_version",
+            "state",
+            "updated_at"
+          ],
+          "implemented_by": "project-intent/manager.py",
+          "kind": "cas-update",
+          "name": "project_intent_patch",
+          "status": "implemented",
+          "tool": "project_intent_patch",
+          "validate_after": [
+            "python3 project-intent/project-intent-ops/validate_project_intent.py --protocol-only"
+          ],
+          "writes": [
+            "$OC_PROJECT_INTENT_STORE"
+          ]
+        },
+        {
+          "api_binding": "brain-mcp/app/project_intent_api.py",
+          "approval": "explicit-human-confirmation",
+          "command_exposure": "hidden",
+          "exposure": "internal",
+          "forbidden_fields": [
+            "created_at",
+            "created_by_ref",
+            "node_id",
+            "protocol",
+            "revision",
+            "schema_version",
+            "state",
+            "updated_at"
+          ],
+          "implemented_by": "project-intent/manager.py",
+          "kind": "cas-update",
+          "name": "project_intent_set_links",
+          "status": "implemented",
+          "tool": "project_intent_set_links",
+          "validate_after": [
+            "python3 project-intent/project-intent-ops/validate_project_intent.py --protocol-only"
+          ],
+          "writes": [
+            "$OC_PROJECT_INTENT_STORE"
+          ]
+        },
+        {
+          "api_binding": "brain-mcp/app/project_intent_api.py",
+          "approval": "explicit-human-confirmation",
+          "command_exposure": "l3",
+          "exposure": "tool",
+          "forbidden_fields": [
+            "created_at",
+            "created_by_ref",
+            "node_id",
+            "protocol",
+            "revision",
+            "schema_version",
+            "state",
+            "updated_at"
+          ],
+          "implemented_by": "project-intent/manager.py",
+          "kind": "terminal-accepted",
+          "name": "project_intent_accept",
+          "status": "implemented",
+          "tool": "project_intent_accept",
+          "validate_after": [
+            "python3 project-intent/project-intent-ops/validate_project_intent.py --protocol-only"
+          ],
+          "writes": [
+            "$OC_PROJECT_INTENT_STORE"
+          ]
+        },
+        {
+          "api_binding": "brain-mcp/app/project_intent_api.py",
+          "approval": "explicit-human-confirmation",
+          "command_exposure": "l3",
+          "exposure": "tool",
+          "forbidden_fields": [
+            "created_at",
+            "created_by_ref",
+            "node_id",
+            "protocol",
+            "revision",
+            "schema_version",
+            "state",
+            "updated_at"
+          ],
+          "implemented_by": "project-intent/manager.py",
+          "kind": "terminal-rejected",
+          "name": "project_intent_reject",
+          "status": "implemented",
+          "tool": "project_intent_reject",
+          "validate_after": [
+            "python3 project-intent/project-intent-ops/validate_project_intent.py --protocol-only"
+          ],
+          "writes": [
+            "$OC_PROJECT_INTENT_STORE"
+          ]
+        },
+        {
+          "api_binding": "brain-mcp/app/project_intent_api.py",
+          "approval": "explicit-human-confirmation",
+          "command_exposure": "l3",
+          "exposure": "tool",
+          "forbidden_fields": [
+            "created_at",
+            "created_by_ref",
+            "node_id",
+            "protocol",
+            "revision",
+            "schema_version",
+            "state",
+            "updated_at"
+          ],
+          "implemented_by": "project-intent/manager.py",
+          "kind": "terminal-archived",
+          "name": "project_intent_archive",
+          "status": "implemented",
+          "tool": "project_intent_archive",
+          "validate_after": [
+            "python3 project-intent/project-intent-ops/validate_project_intent.py --protocol-only"
+          ],
+          "writes": [
+            "$OC_PROJECT_INTENT_STORE"
+          ]
+        },
+        {
+          "api_binding": "brain-mcp/app/project_intent_api.py",
+          "approval": "explicit-human-confirmation",
+          "command_exposure": "l3",
+          "exposure": "tool",
+          "forbidden_fields": [
+            "created_at",
+            "created_by_ref",
+            "node_id",
+            "protocol",
+            "revision",
+            "schema_version",
+            "state",
+            "updated_at"
+          ],
+          "implemented_by": "project-intent/manager.py",
+          "kind": "terminal-superseded",
+          "name": "project_intent_supersede",
+          "status": "implemented",
+          "tool": "project_intent_supersede",
+          "validate_after": [
+            "python3 project-intent/project-intent-ops/validate_project_intent.py --protocol-only"
+          ],
+          "writes": [
+            "$OC_PROJECT_INTENT_STORE"
+          ]
+        },
+        {
+          "api_binding": "brain-mcp/app/project_intent_api.py",
+          "approval": "explicit-human-confirmation",
+          "command_exposure": "l3",
+          "exposure": "tool",
+          "forbidden_fields": [
+            "schema_version",
+            "protocol",
+            "node_id",
+            "project_ref",
+            "kind",
+            "state",
+            "created_by_ref",
+            "created_at",
+            "updated_at",
+            "revision"
+          ],
+          "implemented_by": "brain-mcp/app/project_intent_api.py",
+          "kind": "typed-link-update",
+          "name": "project_intent_link",
+          "status": "implemented",
+          "tool": "project_intent_link",
+          "validate_after": [
+            "python3 project-intent/project-intent-ops/validate_project_intent.py --protocol-only"
+          ],
+          "writes": [
+            "$OC_PROJECT_INTENT_STORE"
+          ]
+        }
+      ],
+      "ops": {
+        "validate": [
+          "python3 project-intent/project-intent-ops/validate_project_intent.py --protocol-only"
+        ]
+      },
+      "refs": [
+        "project-intent"
+      ],
+      "resources": {
+        "api_bindings": [
+          "brain-mcp/app/project_intent_api.py"
+        ],
+        "providers": [
+          "brain-mcp/domains/project_intent/project_intent_resources.py"
+        ],
+        "read": [
+          {
+            "status": "implemented",
+            "uriTemplate": "project-intent://{project}",
+            "visibility": "founder"
+          },
+          {
+            "status": "implemented",
+            "uriTemplate": "project-intent://{project}/{node}",
+            "visibility": "founder"
+          }
+        ]
+      },
+      "summary": "Project 内部可演进的规范意图图；Goal 是业务上游，WorkItem 是执行下游。",
+      "title": "Project Intent",
+      "truth": {
+        "kind": "adapter-external",
+        "owner": "project-intent",
+        "paths": [
+          "$OC_PROJECT_INTENT_STORE"
+        ],
+        "public_read_boundary": "project-intent/model.py"
+      }
     }
   ],
   "generated_by": "domain/ops/gen-domain-capabilities.py",
@@ -1396,6 +1698,15 @@
         },
         "skills": [
           "infra-ops-lifecycle"
+        ],
+        "status": "implemented"
+      },
+      "project-intent-manager": {
+        "domain": "project-intent",
+        "hand": "hermes",
+        "profile_ask": {},
+        "skills": [
+          "project-intent-governance"
         ],
         "status": "implemented"
       },
@@ -1557,6 +1868,86 @@
         "status": "implemented",
         "tool": "project_archive"
       },
+      "project_intent_accept": {
+        "api_binding": "brain-mcp/app/project_intent_api.py",
+        "approval": "explicit-human-confirmation",
+        "command_exposure": "l3",
+        "domain": "project-intent",
+        "exposure": "tool",
+        "kind": "terminal-accepted",
+        "status": "implemented",
+        "tool": "project_intent_accept"
+      },
+      "project_intent_archive": {
+        "api_binding": "brain-mcp/app/project_intent_api.py",
+        "approval": "explicit-human-confirmation",
+        "command_exposure": "l3",
+        "domain": "project-intent",
+        "exposure": "tool",
+        "kind": "terminal-archived",
+        "status": "implemented",
+        "tool": "project_intent_archive"
+      },
+      "project_intent_create": {
+        "api_binding": "brain-mcp/app/project_intent_api.py",
+        "approval": "explicit-human-confirmation",
+        "command_exposure": "l3",
+        "domain": "project-intent",
+        "exposure": "tool",
+        "kind": "create",
+        "status": "implemented",
+        "tool": "project_intent_create"
+      },
+      "project_intent_link": {
+        "api_binding": "brain-mcp/app/project_intent_api.py",
+        "approval": "explicit-human-confirmation",
+        "command_exposure": "l3",
+        "domain": "project-intent",
+        "exposure": "tool",
+        "kind": "typed-link-update",
+        "status": "implemented",
+        "tool": "project_intent_link"
+      },
+      "project_intent_patch": {
+        "api_binding": "brain-mcp/app/project_intent_api.py",
+        "approval": "explicit-human-confirmation",
+        "command_exposure": "l3",
+        "domain": "project-intent",
+        "exposure": "tool",
+        "kind": "cas-update",
+        "status": "implemented",
+        "tool": "project_intent_patch"
+      },
+      "project_intent_reject": {
+        "api_binding": "brain-mcp/app/project_intent_api.py",
+        "approval": "explicit-human-confirmation",
+        "command_exposure": "l3",
+        "domain": "project-intent",
+        "exposure": "tool",
+        "kind": "terminal-rejected",
+        "status": "implemented",
+        "tool": "project_intent_reject"
+      },
+      "project_intent_set_links": {
+        "api_binding": "brain-mcp/app/project_intent_api.py",
+        "approval": "explicit-human-confirmation",
+        "command_exposure": "hidden",
+        "domain": "project-intent",
+        "exposure": "internal",
+        "kind": "cas-update",
+        "status": "implemented",
+        "tool": "project_intent_set_links"
+      },
+      "project_intent_supersede": {
+        "api_binding": "brain-mcp/app/project_intent_api.py",
+        "approval": "explicit-human-confirmation",
+        "command_exposure": "l3",
+        "domain": "project-intent",
+        "exposure": "tool",
+        "kind": "terminal-superseded",
+        "status": "implemented",
+        "tool": "project_intent_supersede"
+      },
       "project_pause": {
         "api_binding": "brain-mcp/app/declare_api.py",
         "approval": "explicit-human-confirmation",
@@ -1699,6 +2090,7 @@
       "machine": "infra",
       "memory": "context",
       "project": "project",
+      "project-intent": "project-intent",
       "repo": "context",
       "runlog": "context",
       "team": "team",
@@ -1750,6 +2142,16 @@
         "domain": "context",
         "status": "implemented",
         "visibility": "scoped"
+      },
+      "project-intent://{project}": {
+        "domain": "project-intent",
+        "status": "implemented",
+        "visibility": "founder"
+      },
+      "project-intent://{project}/{node}": {
+        "domain": "project-intent",
+        "status": "implemented",
+        "visibility": "founder"
       },
       "project://index": {
         "domain": "project",
@@ -1809,7 +2211,7 @@
     }
   },
   "schema_version": 1,
-  "source_sha256": "5a751f0fed0b41943d933cc8fc46e06ea962e3f1c9547d62f82dc39a07543d14",
+  "source_sha256": "2e3b26e0038db4408c0819defc8e27826df711abec2c92d95c6eec682de9c70c",
   "sources": [
     "team/domain.yaml",
     "project/domain.yaml",
@@ -1818,6 +2220,7 @@
     "context/domain.yaml",
     "workitem/domain.yaml",
     "architecture/domain.yaml",
+    "project-intent/domain.yaml",
     "team/core/catalog.yaml",
     "team/core/commands/team.md",
     "team/core/commands/project.md",

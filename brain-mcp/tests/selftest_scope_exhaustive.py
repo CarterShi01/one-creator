@@ -97,15 +97,24 @@ def _reflected_tools(src):
     names = set()
     for cls_name in _REGISTERS.findall(src):
         module = re.search(rf"from\s+([\w.]+)\s+import\s+[^\n]*\b{cls_name}\b", src)
-        if not module:
+        module_name = module.group(1) if module else None
+        if not module_name:
+            # `project-intent` 是合法的一级公民目录名，却不是合法的 Python
+            # import statement token；其边界使用常量 importlib 赋值。静态发现必须
+            # 识别真实装配形态，不能把整个域列成豁免。
+            dynamic = re.search(
+                rf"{cls_name}\s*=\s*importlib\.import_module\(\s*"
+                rf"[\"']([^\"']+)[\"']\s*\)\.{cls_name}", src, re.S)
+            module_name = dynamic.group(1) if dynamic else None
+        if not module_name:
             continue
         try:
             import importlib
-            cls = getattr(importlib.import_module(module.group(1)), cls_name)
+            cls = getattr(importlib.import_module(module_name), cls_name)
             names |= {spec["name"] for spec in reflect.tool_specs(cls)}
         except Exception as error:              # noqa: BLE001
             # 不静默吞:发现机制自己坏了,比"少一个工具"更值得当场看见。
-            print("WARN 反射发现失败 %s.%s: %s" % (module.group(1), cls_name, error))
+            print("WARN 反射发现失败 %s.%s: %s" % (module_name, cls_name, error))
     return names
 
 

@@ -5,8 +5,8 @@ brain-mcp's MCP). So brain-mcp's MCP surface is consumed ONLY by external HANDS
 (CC/Codex). ADR 0011 says the hand must be 失明 (can't see the whole board/team) +
 can't write control structure.
 
-三层纵切(docs/design/interaction-alignment.md §9):brain-mcp = L2 意图层,只暴露 30 个
-**意图工具**(work_*/team_*/learn_*/recall_*/workitem_*),原生原语下沉为 cockpit-only。机制(最小、零 Hermes
+三层纵切(docs/design/interaction-alignment.md §9):brain-mcp = L2 意图层；Project Intent
+增加一组 Project 内部规范图工具（读面供 Ask，Dream/写面由座舱治理），原生原语下沉为 cockpit-only。机制(最小、零 Hermes
 侵入):服务按 env `OC_MCP_PERSONA`(默认 `hand`)跑成 ONE persona,server.py **条件注册**——
 手 persona 不注册议事(team_discuss)与绝大多数降级原语,thin 手 `tools/list` = 28 个
 (6 work 执行/对账 + 1 learn + 3 recall + 3 只读团队咨询 team_surface/roster/resources,ADR 0041
@@ -29,7 +29,20 @@ for _p in (_KERNEL, _BRAIN):
         sys.path.insert(0, _p)
 import disclosure_catalog as DISCLOSURE
 
-# ── L2 意图面(30 个,纵切 5 类)——这是 brain-mcp 对外的全部意图工具 ────────────────
+# Project Intent 是 Project 内部的规范面(ADR 0109)。Ask 所需的四个只读动作进入手面；
+# Dream 与 canonical mutations 只进入座舱。mutation 清单从 domain manifest 派生，
+# 不在此复制一份会漂移的 CRUD 表。
+PROJECT_INTENT_READ = frozenset({
+    "project_intent_get", "project_intent_query", "project_intent_validate",
+    "project_intent_ask_context",
+})
+PROJECT_INTENT_DREAM = frozenset({"project_intent_dream"})
+PROJECT_INTENT_MUTATIONS = frozenset(
+    DISCLOSURE.mutation_tools(domains={"project-intent"}))
+PROJECT_INTENT_INTENTS = (PROJECT_INTENT_READ | PROJECT_INTENT_DREAM
+                          | PROJECT_INTENT_MUTATIONS)
+
+# ── L2 意图面(含 Project Intent)——这是 brain-mcp 对外的全部意图工具 ─────────────
 # ⚠️ 这个数字此前是 22,而同文件 docstring 写 23 —— 两处**本来就已经对不上**
 #    (2026-08-06 加 work_pending/work_respond 时发现)。现在两处都按 `len(INTENTS)` 校准。
 INTENTS = frozenset({
@@ -48,7 +61,7 @@ INTENTS = frozenset({
     #   关注点台账(ADR 0095)也进手面 —— 它是**报告**不是变更,判据见 HAND_WORKITEM_INTENTS。
     "workitem_create", "workitem_get", "workitem_list", "workitem_update",
     "workitem_accept", "workitem_cancel", "workitem_abandon", "workitem_ledger",
-})
+}) | PROJECT_INTENT_INTENTS
 
 WORK_INTENTS = frozenset({
     "work_next", "work_context", "work_signal", "work_alive", "work_changes", "work_report",
@@ -233,7 +246,7 @@ HAND_SURFACE = frozenset({
     "work_pending", "work_respond",
     "learn_deposit",
     "recall_memory", "recall_notebook", "recall_board",
-}) | READ_TEAM | HAND_WORKITEM_INTENTS | PLAN_INTENTS | UNDO_INTENTS | HAND_ACCEPT_INTENTS | HAND_HITL_INTENTS | BRAIN_ASK_INTENTS | MEMORY_SPACE | APPROVAL | ARCHITECTURE
+}) | READ_TEAM | HAND_WORKITEM_INTENTS | PLAN_INTENTS | UNDO_INTENTS | HAND_ACCEPT_INTENTS | HAND_HITL_INTENTS | BRAIN_ASK_INTENTS | MEMORY_SPACE | APPROVAL | ARCHITECTURE | PROJECT_INTENT_READ
 
 # 议事 = 控制面,只 founder 座舱(单写者,ADR 0009)。
 # ⚠️ ADR 0089 把 `team_commit` 从本集移进了 `PLAN_INTENTS`/手面 —— **议事与规划不是一回事**:
@@ -511,7 +524,8 @@ PANEL_SURFACE = (DECLARE | TEAM_DRAFTS | BOT_RECORDS | APPROVAL | BOT_WORKITEM_I
 # 注:落卡(team_commit)已在手面(ADR 0089),座舱经 `HAND_SURFACE` 并集拿到它,不重复列。
 COCKPIT_ONLY = (TEAM_INTENTS | DEMOTED | SQUAD | DECLARE | TEAM_DRAFTS | CONSULT | RECORDS | APPROVAL
                 | CONTEXT | WORKITEM_INTENTS | NOTEBOOK_WRITE | SESSIONS | CRON_INTENTS
-                | AGENT_INTENTS | USER_INTENTS | HAND_INTENTS)
+                | AGENT_INTENTS | USER_INTENTS | HAND_INTENTS
+                | PROJECT_INTENT_DREAM | PROJECT_INTENT_MUTATIONS)
 COCKPIT_SURFACE = HAND_SURFACE | COCKPIT_ONLY
 
 # ── ADR 0091:能力无差别 ──────────────────────────────────────────────────────

@@ -20,7 +20,7 @@ axes:
     question: 系统里**有哪些**一级公民,各自是什么
     canon: system-axes
     # 一级公民的三条判据(缺一不是公民):as-code 声明源 + 自己的 manager + 自己的 *-ops/
-    citizens: [team, project, goal, infra, workitem, context, architecture]
+    citizens: [team, project, goal, infra, workitem, context, architecture, project-intent]
     modules:
       - path: architecture
         role: model
@@ -29,8 +29,8 @@ axes:
         role: meta-spec
         note: "① 的**出生控制** —— 什么算一个一级公民。manifest 的 8 项必填横跨全部六轴,故不归任何单一公民。"
     note: >-
-      2026-08-08(ADR 0101)公民从 8 收窄到 6:capability 只占三条判据的第一条、
-      memory 与 execution 一条都不占(各只有一份 manifest,是为了给 carrier 一个落点才建的)。
+      2026-08-11(ADR 0109)新增 project-intent:它有协议声明、manager 与 ops 三条完整判据；
+      capability 仍只占第一条，memory 与 execution 仍不是公民。
 
   - id: context
     ordinal: 2
@@ -113,7 +113,8 @@ axes:
         note: "系统模型自己的治理工具箱(system-architect 用)。"
     note: >-
       治理工具箱是**各公民自己的 `*-ops/`**,不是只有 team 的:
-      goal-ops · team-ops · project-ops · infra-ops · workitem-ops · context/ops —— 6 公民 6 套,一一对应。
+      goal-ops · team-ops · project-ops · infra-ops · workitem-ops · context/ops ·
+      architecture-ops · project-intent-ops —— 8 公民 8 套,一一对应。
 
 # ── 语义卡的 domain 取值 → 轴(推 concept→axis 边用)────────────────────────────
 #

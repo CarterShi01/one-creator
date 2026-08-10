@@ -1,10 +1,10 @@
 {
   "counts": {
     "axis": 6,
-    "canon": 36,
-    "citizen": 7,
+    "canon": 37,
+    "citizen": 8,
     "concept": 27,
-    "meta-role": 7,
+    "meta-role": 8,
     "module": 10,
     "surface": 1,
     "trace": 1
@@ -36,6 +36,12 @@
     },
     {
       "from": "citizen.project",
+      "rel": "belongs_to",
+      "to": "axis.declaration",
+      "why": "axes.yaml: axes[].citizens[]"
+    },
+    {
+      "from": "citizen.project-intent",
       "rel": "belongs_to",
       "to": "axis.declaration",
       "why": "axes.yaml: axes[].citizens[]"
@@ -269,6 +275,12 @@
       "why": "语义卡 source_refs 指向该设计章"
     },
     {
+      "from": "canon.project-intent",
+      "rel": "canon_of",
+      "to": "citizen.project-intent",
+      "why": "canon 名与公民同名"
+    },
+    {
       "from": "canon.semantic-handbook",
       "rel": "canon_of",
       "to": "concept.system.cockpit",
@@ -409,6 +421,12 @@
     {
       "from": "module.domain",
       "rel": "constrains",
+      "to": "citizen.project-intent",
+      "why": "axes.yaml: modules[].role == meta-spec"
+    },
+    {
+      "from": "module.domain",
+      "rel": "constrains",
       "to": "citizen.team",
       "why": "axes.yaml: modules[].role == meta-spec"
     },
@@ -529,6 +547,12 @@
     {
       "from": "module.architecture",
       "rel": "describes",
+      "to": "citizen.project-intent",
+      "why": "axes.yaml: modules[].role == model"
+    },
+    {
+      "from": "module.architecture",
+      "rel": "describes",
       "to": "citizen.team",
       "why": "axes.yaml: modules[].role == model"
     },
@@ -555,6 +579,12 @@
       "rel": "manages",
       "to": "citizen.infra",
       "why": "infra/domain.yaml: manager.profile"
+    },
+    {
+      "from": "meta-role.project-intent-manager",
+      "rel": "manages",
+      "to": "citizen.project-intent",
+      "why": "project-intent/domain.yaml: manager.profile"
     },
     {
       "from": "meta-role.project-manager",
@@ -703,6 +733,7 @@
     "docs/design/*.md",
     "goal/domain.yaml",
     "infra/domain.yaml",
+    "project-intent/domain.yaml",
     "project/domain.yaml",
     "team/domain.yaml",
     "workitem/domain.yaml"
@@ -750,7 +781,7 @@
       "meta": {
         "canon": "system-axes",
         "name_en": "Declaration",
-        "note": "2026-08-08(ADR 0101)公民从 8 收窄到 6:capability 只占三条判据的第一条、 memory 与 execution 一条都不占(各只有一份 manifest,是为了给 carrier 一个落点才建的)。",
+        "note": "2026-08-11(ADR 0109)新增 project-intent:它有协议声明、manager 与 ops 三条完整判据； capability 仍只占第一条，memory 与 execution 仍不是公民。",
         "ordinal": 1
       },
       "summary": "系统里**有哪些**一级公民,各自是什么",
@@ -762,7 +793,7 @@
       "meta": {
         "canon": "team-abstraction",
         "name_en": "Governance",
-        "note": "治理工具箱是**各公民自己的 `*-ops/`**,不是只有 team 的: goal-ops · team-ops · project-ops · infra-ops · workitem-ops · context/ops —— 6 公民 6 套,一一对应。",
+        "note": "治理工具箱是**各公民自己的 `*-ops/`**,不是只有 team 的: goal-ops · team-ops · project-ops · infra-ops · workitem-ops · context/ops · architecture-ops · project-intent-ops —— 8 公民 8 套,一一对应。",
         "ordinal": 6
       },
       "summary": "**谁来管** + **用什么管**",
@@ -801,7 +832,7 @@
       "kind": "canon",
       "source_ref": "docs/design/ask-command.md",
       "status": "current",
-      "summary": "落地之前推敲一个想法:主线冲突查四张表带出处、枚举被当成理所当然的前提、按返工代价排分歧点、给天花板;交互纪律借 Matt Pocock grilling(一次一问 · 自带推荐答案 · 能查的不问);主产物是给 agent 的结构化 prompt,硬判准是只有会改变某个决策的内容才进;零存储,关注点三件交给 /do 落 WorkItem",
+      "summary": "落地之前推敲一个想法：先读 Project Intent 判断是否符合项目内部 larger picture，再以业务 Goal、WorkItem、Memory、repo 补证据；枚举隐含前提并按返工代价排分歧点。主产物是 agent prompt，只有会改变决策的内容才进入；Ask 零存储。",
       "title": "/ask — 人→agent 的编译前端:重建摩擦 · 四维可判定 · 产物是一份 agent prompt"
     },
     {
@@ -849,7 +880,7 @@
       "kind": "canon",
       "source_ref": "docs/design/concept-hierarchy.md",
       "status": "current",
-      "summary": "OC 顶层概念的单一真相源:使命/领域/目标/项目/WorkItem 五海拔 + 消息与记忆两横切;WorkItem 是业务改变与共享 Context 的最小持久单元，具体 Task/DAG/Run 下沉 Hermes 执行面;七内容域贯穿注意力链",
+      "summary": "OC 顶层概念的单一真相源:使命/领域/目标/项目/WorkItem 五海拔 + 消息与记忆两横切；Project Intent 是 Project 内部规范图，不新增业务海拔；WorkItem 是业务改变与共享 Context 的最小持久单元。",
       "title": "概念层级 — 五海拔(使命/领域/目标/项目/WorkItem)+ 两横切 · 执行 Task 下沉 Hermes"
     },
     {
@@ -955,6 +986,14 @@
       "status": "current",
       "summary": "OC 的正文层:tier1 单期 Context 与 tier3 项目长期记忆合并成一个中心化 markdown 空间,位置从状态降为常量,ADR 0096 整套跨机机制随之删除;owner 记在 frontmatter 只表达归属,可见性走 project.members(已承重,唯一判据源 members_of);memory 域内部分布局/业务/索引三层,换引擎只动第三层;手侧只有可丢弃 cache,写回走 MCP",
       "title": "Memory 面 — 中心化 markdown · owner 记录 / members 可见 · Basic Memory 只被 brain-mcp 消费"
+    },
+    {
+      "id": "canon.project-intent",
+      "kind": "canon",
+      "source_ref": "docs/design/project-intent.md",
+      "status": "current",
+      "summary": "Goal 是业务上游，Project Intent 是项目内部 larger picture；五类节点、五类 typed links、CAS 生命周期、Ask 编译视图与 propose-only Dream 共用一个纯推理核，Brain MCP 是唯一写入口，存储只留注入端口。",
+      "title": "Project Intent — Project 内部的可演进规范图"
     },
     {
       "id": "canon.repo-topology",
@@ -1117,6 +1156,16 @@
       "source_ref": "project/domain.yaml",
       "summary": "项目身份、归属 Area/Goal、成员可见性与物化落点的声明域。",
       "title": "Project"
+    },
+    {
+      "id": "citizen.project-intent",
+      "kind": "citizen",
+      "meta": {
+        "truth_kind": "adapter-external"
+      },
+      "source_ref": "project-intent/domain.yaml",
+      "summary": "Project 内部可演进的规范意图图；Goal 是业务上游，WorkItem 是执行下游。",
+      "title": "Project Intent"
     },
     {
       "id": "citizen.team",
@@ -1570,6 +1619,13 @@
       "source_ref": "team/core/roster.yaml",
       "summary": "管 infra 的 meta role",
       "title": "infra-manager"
+    },
+    {
+      "id": "meta-role.project-intent-manager",
+      "kind": "meta-role",
+      "source_ref": "team/core/roster.yaml",
+      "summary": "管 project-intent 的 meta role",
+      "title": "project-intent-manager"
     },
     {
       "id": "meta-role.project-manager",

@@ -154,8 +154,7 @@ def selftest():
     #    这条不是形式主义:没有它,谁把 scope.py 删了,上面那个"恒为全量"
     #    就从"隔离在别处"变成"没有隔离",而且不会有任何东西报错。
     import os as _os
-    _gate = _os.path.join(_os.path.dirname(_os.path.dirname(_os.path.abspath(__file__))),
-                          "intent", "control", "scope.py")
+    _gate = _os.path.join(_os.path.dirname(_os.path.abspath(__file__)), "scope.py")
     if not _os.path.isfile(_gate):
         errs.append("★ 隔离闸 kernel/boundary/scope.py 不见了 —— 能力面一律放行的前提没了")
     else:

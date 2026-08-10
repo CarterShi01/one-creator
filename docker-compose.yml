@@ -118,6 +118,8 @@ services:
       - ./team:/one-creator/team
       - ./context:/one-creator/context:ro         # WorkItem/Workflow runtime reads the Context public API
       - ./workitem:/one-creator/workitem:ro       # Workflow cron 创建 WorkItem/root graph
+      - ./project-intent:/one-creator/project-intent:ro # Dream 协议/脚本；canonical store 尚未接入
+      - ./domain:/one-creator/domain:ro           # 一级公民共享值对象/端口；Project Intent 模型运行时依赖
       # workflows(ADR 0019):workflow.py 引擎 + *.yaml 模板 → cron(--no-agent)在本容器实例化 DAG 须可见
       - ./workflows:/one-creator/workflows:ro
       # external/mcp/inbound:内容抽取(extract.py VLM/文章/抖音文案/转写 + asr + skills)→ 信息交互官
@@ -448,6 +450,8 @@ services:
       - ./team:/one-creator/team                  # ★RW:team_upsert 写声明层
       - ./context:/one-creator/context:ro         # Context carrier registry + contract
       - ./workitem:/one-creator/workitem:ro       # WorkItem contract;业务实例写 hermes-home/projects
+      - ./project-intent:/one-creator/project-intent:ro # 仅协议/推理代码；不挂未实现的 store
+      - ./domain:/one-creator/domain:ro           # ProjectIntentManager 共享内核依赖
       - ./capability:/one-creator/capability
       - ./docs:/one-creator/docs:ro               # 本仓 repo://one-creator/docs/** 只读
       - ${HANDS_WORKSPACE:-../../oc-hands-workspace}:/workspace:ro # ContextReader 只读项目正文
@@ -502,6 +506,8 @@ services:
       - ./team:/one-creator/team
       - ./context:/one-creator/context:ro
       - ./workitem:/one-creator/workitem:ro
+      - ./project-intent:/one-creator/project-intent:ro
+      - ./domain:/one-creator/domain:ro
       - ./capability:/one-creator/capability
       - ./docs:/one-creator/docs:ro
       - ${HANDS_WORKSPACE:-../../oc-hands-workspace}:/workspace:ro # 公网 Bot 无项目写权

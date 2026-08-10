@@ -2,10 +2,10 @@
 doc: design
 title: "概念层级 — 五海拔(使命/领域/目标/项目/WorkItem)+ 两横切 · 执行 Task 下沉 Hermes"
 status: current
-summary: "OC 顶层概念的单一真相源:使命/领域/目标/项目/WorkItem 五海拔 + 消息与记忆两横切;WorkItem 是业务改变与共享 Context 的最小持久单元，具体 Task/DAG/Run 下沉 Hermes 执行面;七内容域贯穿注意力链"
+summary: "OC 顶层概念的单一真相源:使命/领域/目标/项目/WorkItem 五海拔 + 消息与记忆两横切；Project Intent 是 Project 内部规范图，不新增业务海拔；WorkItem 是业务改变与共享 Context 的最小持久单元。"
 canon: concept-hierarchy
-adrs: ["0062", "0065", "0069", "0073", "0074", "0075", "0076", "0077", "0081", "0086"]
-last_reconciled: "2026-08-08"
+adrs: ["0109", "0062", "0065", "0069", "0073", "0074", "0075", "0076", "0077", "0081", "0086"]
+last_reconciled: "2026-08-11"
 ---
 
 # 概念层级(concept-hierarchy)
@@ -46,6 +46,7 @@ last_reconciled: "2026-08-08"
 目标 Goal     有 horizon + success · 可完成         goal/core/goals.yaml
   ↓ 分配
 项目 Project  有终点的多步工作 · 归属唯一           project/core/<slug>.yaml
+  │ 内部规范  Project Intent graph · 意图/约束/假设/决定/证据  project-intent://<project>
   ↓ 分配
 WorkItem      一次完整业务改变 · 共享 Context · 整体验收  workitem 索引 + 项目 docs/work/
   ↓ 执行
@@ -55,6 +56,16 @@ Task/Card     单 Role 可独立执行的 DAG 节点           Hermes Kanban
 WorkItem 替换旧图里的“行动/Task”作为业务海拔，但不吞消息:**WorkItem 持业务改变和 Context，消息仍是
 向上横切投影。** 具体 Task/Card 只在工作需要分工、排队、依赖、重试或审计时由 Hermes 创建；简单、
 当场完成的交互不强制造 WorkItem 或 Card。边界见 [`workitem-execution.md`](workitem-execution.md)。
+
+### 1.3 Project Intent 不增加第六个业务海拔
+
+Project Intent 是 **Project 内部结构**，不是 Goal 与 Project 之间的新层，也不是 WorkItem 的上级
+backlog。业务 Goal 回答“为什么把资源投给这个 Project”；Project Intent 回答“Project 内部当前
+相信什么、受什么约束、哪些决定已经生效”；WorkItem 回答“下一次完整业务改变是什么”。
+
+因此正确关系是：`Goal → Project〔Project Intent graph〕→ WorkItem`。Intent 节点可以被多个
+WorkItem 引用，同一个 WorkItem 也可以服务多个 Intent；不把两边复制成父子字段，引用与反向索引
+读时派生。完整协议见 [`project-intent.md`](project-intent.md)。
 
 ### 1.1 领域 ≠ 目标(本章最重要的一条)
 

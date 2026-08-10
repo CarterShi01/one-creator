@@ -47,6 +47,7 @@ MANAGERS = {                                       # 迁一个加一行
     "architecture": "architecture.manager:ArchitectureManager",   # A-4 · G7
     "infra": "infra.manager:InfraManager",       # B-2 · G7
     "context": "context.manager:ContextManager", # B-3 · G7
+    "project-intent": "project-intent.manager:ProjectIntentManager", # ADR 0109
 }
 
 
