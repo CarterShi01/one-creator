@@ -810,6 +810,18 @@ resources:
   description: architect 角色架构/选型/契约评审 rubric:逐维过可逆性/降级路径/契约清晰度/最小权限/复杂度预算/glue-only,收敛产 ADR。把 OC 架构信条变成可复核 checklist(设计↔评审分离)。本地自建 skill。
   license: MIT
 
+# ── 补登记(2026-08-10):roster 已 bind 却从未进 catalog 的两份 ──
+#    它们能用,靠的是 validate_roster._known_skills() 把 catalog 与 skills/*.md 取【并集】。
+#    即「绑了一个注册表不认识的技能」不会红 —— 见 008 报告。这里先把事实补正。
+- name: write-design-doc
+  labels: {kind: skill, hand: '*', project: '*', division: engineering}
+  description: "当一次决策改变了系统现状(或现状漂移于代码)时,用本 skill 把\"系统现在怎么设计的\"就地写/更新进项目 docs/design/<chapter>.md(integral 单一真相源,符合 one-creator 记录标准 design-doc frontmatter),引代码锚点 file:line,刷 last_reconciled,并接上 ADR↔章节 provenance。architect 拥有。设计文档是积分(现状)、ADR 是微分(为什么)——别在 ADR 里冒充现状。"
+  license: MIT
+- name: write-prd
+  labels: {kind: skill, hand: '*', project: '*', division: product}
+  description: "当一个主要功能/初始计划要从零散需求/对话/发现进入\"可被决策与实现\"的阶段时,用本 skill 把它蒸馏成一份符合 one-creator 记录标准(product-doc frontmatter + deanpeters 8 段正文)的耐久 PRD,落进项目 docs/product/P-NNNN-slug.md,作为\"产品真相的根\"——ADR 用 prd_ref 回指它当\"为什么\"的锚点。PM 拥有。轻量优先,先写执行摘要逼清晰。"
+  license: MIT
+
 # ── cc-plugin 增量(同 wshobson 等已信任 marketplace,零新基建)──
 - name: wshobson/c4-architecture
   labels: {kind: cc-plugin, hand: claude-code, project: '*', division: engineering}
