@@ -97,8 +97,16 @@ def main():
     # 撞名:目录 basename = "collide" 且存在 collide squad 缓存,但**没锚** → 旧码凭 basename 漏放行;新码 deny。
     collide = os.path.join(tempfile.mkdtemp(prefix="oc-noanchor-"), "collide")
     os.makedirs(collide)
-    check("撞名修复:无锚目录(basename=collide)不漏别人 squad → Agent dev deny",
-          gate_cwd(home, AG, collide) == "deny")
+    # ★ 2026-08-11 更正断言:期望从 `deny` 改成**静默**(=不判定)。
+    #   产品在 2026-08-07 就改了(`squad_gate.oc_slug()` 无锚早退,与 `oc-gate.py`
+    #   的「没锚硬静默」对齐),而这三条断言一直停在旧行为上。
+    #   **守的性质没变、而且更准**:本条要的是「不拿 basename 当 slug 去翻别人的 squad」。
+    #   旧行为靠 deny 达成,代价是任何装了同名 agent 的目录都被 deny ——
+    #   即便它从没接入过 OC。新行为**根本不解析 slug、不读任何 squad**,
+    #   泄漏面是零,而且不误伤。gate 管的是「这个 OC 项目开了谁」,
+    #   不该管「这台机器上有没有装同名 agent」。
+    check("撞名修复:无锚目录(basename=collide)**不去解析 slug** → 不判定(不漏别人 squad)",
+          gate_cwd(home, AG, collide) is None)
     # 补 `.oc/project=collide` 锚 → 是 OC 项目,slug=锚内容,dev 在 collide squad → 放行。
     os.makedirs(os.path.join(collide, ".oc"))
     open(os.path.join(collide, ".oc", "project"), "w").write("collide\n")
@@ -107,10 +115,14 @@ def main():
     # 旧扁平锚 `.oc-project` 已退役 → 不再认 = 非 OC 项目 → OC 角色 deny(不留歧义)。
     flat = tempfile.mkdtemp(prefix="oc-flat-")
     open(os.path.join(flat, ".oc-project"), "w").write("collide\n")
-    check("旧锚退役:.oc-project=collide 不再认 → Agent dev deny", gate_cwd(home, AG, flat) == "deny")
+    # 旧扁平锚不再认 ⇒ 等价于**无锚** ⇒ 同上,静默不判定(不是 deny)。
+    check("旧锚退役:.oc-project=collide 不再认 → 等价无锚 → 不判定",
+          gate_cwd(home, AG, flat) is None)
     # 彻底无锚目录 → 非 OC 项目 → OC 角色 deny(硬隔离)。
     bare = tempfile.mkdtemp(prefix="oc-bare-")
-    check("无锚目录 → 非 OC 项目 → Agent dev deny(硬隔离)", gate_cwd(home, AG, bare) == "deny")
+    # 「硬隔离」的实现方式变了:不是 deny,是**不介入** —— 非 OC 项目本来就不归它管。
+    check("无锚目录 → 非 OC 项目 → 不判定(gate 不介入,不是 deny)",
+          gate_cwd(home, AG, bare) is None)
 
     # ── ADR 0041:门优先读 <cwd>/.oc/squad.json(锚==slug),旧 ~/.claude/.oc-squad/ 兜底 ──
     ocp = tempfile.mkdtemp(prefix="oc-ocp-")
