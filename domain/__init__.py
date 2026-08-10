@@ -54,6 +54,7 @@ from .field import (
 )
 from .manager import (
     HumanConfirmation,
+    amend,
     append,
     document,
     Manager,
@@ -75,6 +76,6 @@ __all__ = [
     "BodyFile", "InjectedStore", "YamlDir", "YamlDoc", "YamlList",
     "citizen_registry", "compile", "derived", "field", "founder_only", "invariant",
     "current_operation", "item", "manager_registry", "maxlen", "nonempty", "read",
-    "append", "cas", "run_script", "schema", "server_managed", "transition",
+    "amend", "append", "cas", "run_script", "schema", "server_managed", "transition",
     "transition_only", "truncate", "write",
 ]

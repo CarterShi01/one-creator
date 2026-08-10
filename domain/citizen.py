@@ -610,6 +610,50 @@ class Citizen:
                 "from": current, "to": operation.to_state, "entry": ordered}
 
     @classmethod
+    def amend(cls, key, select, changes, expected=None, *, guard=None, after_write=None):
+        """原地修订 `operation.into` 里被 `select` 选中的元素的**受限键**。
+
+        `select` 是下标数组(方法体可以先把别的选择方式翻译成下标)。
+        `changes` 只能含 `operation.amend_keys` 声明的键 —— 基座在这里再挡一次,
+        因为类创建期那道闸挡的是**声明**,这道挡的是**方法体临时多塞一个键**。
+
+        `guard(row) -> None` 由方法体给:不满足就 **raise**。
+        **不许静默跳过** —— 人会以为自己处理掉了一条,实际它还在队列里。
+
+        一条都没真的改动 → **不落盘**,返回 `changed: 0`。幂等重放不该 bump revision。
+        """
+        operation, store, old = cls._begin_write(key, ("amend",), expected)
+        unknown = sorted(set(changes) - set(operation.amend_keys))
+        if unknown:
+            raise CitizenError("%s.amend 收到 sets 之外的键:%s" % (cls.__name__, unknown))
+        rows = copy.deepcopy(list(old.get(operation.into) or []))
+        if not isinstance(select, list) or not select:
+            raise CitizenError("amend 的 select 必须是非空数组")
+        touched = 0
+        for index in select:
+            if not isinstance(index, int) or isinstance(index, bool) or not 0 <= index < len(rows):
+                raise CitizenError("%s 的 %s 下标越界:%r(共 %d 条)"
+                                   % (cls.ref_of(key), operation.into, index, len(rows)))
+            if guard is not None:
+                guard(rows[index])
+            if any(rows[index].get(k) != v for k, v in changes.items()):
+                rows[index].update(changes)
+                touched += 1
+        if not touched:
+            return {"ok": True, "file": store.path, cls.__key__: key,
+                    "changed": 0, "entry": dict(old)}
+
+        with store.lock(key):
+            original = store.snapshot(key)
+            entry = {k: v for k, v in old.items() if k != cls.__key__}
+            entry[operation.into] = rows
+            ordered = cls._ordered(entry)
+            cls._commit(store, key, ordered, original, operation, after_write,
+                        expected=expected)
+        return {"ok": True, "file": store.path, cls.__key__: key,
+                "changed": touched, "entry": ordered}
+
+    @classmethod
     def append(cls, key, entries, expected=None, *, server_fields=None, after_write=None):
         """往数组字段追加 —— **只增不改**,按 `operation.identity` 去重。
 

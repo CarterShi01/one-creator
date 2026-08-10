@@ -91,6 +91,10 @@ _LEDGER_TARGETS = {"success": ("success_criteria", None),
 class WorkItem(Citizen,
                store=InjectedStore("workitem", key="ref"),
                key="ref",
+               # ⚠️ **存储列叫 `ref`,工具参数叫 `workitem_ref`** —— 两个名字,两件事。
+               #    `oc.db` 的 `workitem` 表列名是 `ref`;而 `/ocwork` 与既有 MCP 工具
+               #    自古用 `workitem_ref`。不解耦就会把一个存储实现细节泄漏成破坏性改名。
+               key_param="workitem_ref",
                key_field=field(nonempty=True, pattern=WORKITEM_REF)):
     """一件业务工作项 —— 范围、验收判据、关注点台账与执行图绑定。
 

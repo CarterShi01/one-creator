@@ -26,7 +26,7 @@ if REPO not in sys.path:
 
 from domain import (                                              # noqa: E402
     Citizen, ConflictError, HumanConfirmation, Manager, YamlDir, YamlList,
-    append, cas, field, item, nonempty, server_managed, transition,
+    amend, append, cas, field, item, nonempty, server_managed, transition,
     transition_only, write,
 )
 from domain.citizen import CitizenError                            # noqa: E402
@@ -123,6 +123,49 @@ def main():
     chk("⑤ identity 去重:重复的跳过,只进新的",
         out["appended"] == 1 and out["skipped"] == 2, out)
     chk("⑤ 既有条目一条没被改", len(Ticket.get("t1").ledger) == 3)
+
+    print("── @amend 原地修订数组元素的受限键 ─────────────────────────")
+
+    class Marks(Manager, owns=[Ticket], profile="mark-manager", domain="mark"):
+        """给台账条目盖回执。"""
+
+        @amend(target=Ticket, into="ledger", select="indexes", sets=("acked",),
+               precondition=cas())
+        def ack(self, slug: str, indexes: list = None, expected_revision: int = None):
+            """标记已处理。只有 verdict=broken 的能 ack。"""
+            def only_broken(row):
+                if row.get("verdict") != "broken":
+                    raise ValueError("只有 broken 能 ack,这条是 %s" % row.get("verdict"))
+            return Ticket.amend(slug, indexes, {"acked": True}, expected_revision,
+                                guard=only_broken)
+
+    marks = Marks()
+    rev = Ticket.get("t1").revision
+    out = marks.invoke("ack", "t1", [1], rev)
+    ledger = Ticket.get("t1").ledger
+    chk("㊁ 选中的那条被盖上,别的一条没动",
+        out["changed"] == 1 and ledger[1]["acked"] is True
+        and not any(r.get("acked") for i, r in enumerate(ledger) if i != 1), out)
+    chk("㊂ 历史键一个没改",
+        (ledger[1]["ref"], ledger[1]["verdict"], ledger[1]["at"])
+        == ("c://2", "broken", "FIXED-CLOCK"), ledger[1])
+    out = marks.invoke("ack", "t1", [1], Ticket.get("t1").revision)
+    chk("㊃ 重放 = 没有真改动 → 不落盘、不 bump", out["changed"] == 0, out)
+    expect("㊄ ack 一条非 broken 要抛(不许静默跳过)", ValueError,
+           lambda: marks.invoke("ack", "t1", [0], Ticket.get("t1").revision))
+    expect("㊅ 下标越界要抛", CitizenError,
+           lambda: marks.invoke("ack", "t1", [99], Ticket.get("t1").revision))
+    expect("㊆ 方法体临时多塞一个键要拒(类创建期挡声明,这里挡实现)", CitizenError,
+           lambda: marks.invoke("ack", "t1", [1], Ticket.get("t1").revision)
+           if False else Ticket.amend("t1", [1], {"one_line": "改历史"}, 1))
+
+    def amend_needs_sets():
+        class BadAmend(Manager, owns=[Ticket], profile="p", domain="d"):
+            """x。"""
+            @amend(target=Ticket, into="ledger", select="indexes", sets=())
+            def go(self, slug: str, indexes: list = None):
+                """x。"""
+    expect("㊇ 不声明 sets 应拒(等于开放整条改写)", ValueError, amend_needs_sets)
 
     print("── 契约闸(类创建期就该拒)──────────────────────────────────")
 

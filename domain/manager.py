@@ -111,7 +111,8 @@ def write(*, target, fields, mode="upsert", idempotency=None, idempotent_on=(),
 
 
 def transition(*, target, state_field, to, from_=(), sets=(), approval=None,
-               revalidate=(), writes=(), precondition=None, status="implemented"):
+               revalidate=(), writes=(), precondition=None, exposure="tool",
+               status="implemented"):
     """**状态迁移** —— 把 `state_field` 从 `from_` 之一迁到 `to`。
 
     与 `@write` 的分工是硬的:`@write` 改**数据字段**,`transition` 改**状态**,
@@ -140,7 +141,7 @@ def transition(*, target, state_field, to, from_=(), sets=(), approval=None,
     """
     spec = OperationSpec("transition", target=target, state_field=state_field,
                          to_state=to, from_states=tuple(from_), sets=tuple(sets),
-                         approval=approval,
+                         approval=approval, exposure=exposure,
                          validators=tuple(revalidate), writes=tuple(writes),
                          precondition=precondition, status=status)
     return _mark("transition", operation=spec, approval=spec.approval,
@@ -148,7 +149,7 @@ def transition(*, target, state_field, to, from_=(), sets=(), approval=None,
 
 
 def append(*, target, into, identity=(), entries=None, approval=None, revalidate=(),
-           writes=(), precondition=None, status="implemented"):
+           writes=(), precondition=None, exposure="tool", status="implemented"):
     """**追加**一条进数组字段 —— 只增不改,按 `identity` 去重。
 
     台账/审计这一类:「同一条关注点可以先 shifted 后 broken,两条都要留着,
@@ -162,7 +163,7 @@ def append(*, target, into, identity=(), entries=None, approval=None, revalidate
     就必须点名,否则"哪个是条目"只能靠猜,而猜错是静默的。
     """
     spec = OperationSpec("append", target=target, into=into, identity=tuple(identity),
-                         entries_param=entries,
+                         entries_param=entries, exposure=exposure,
                          approval=approval, validators=tuple(revalidate),
                          writes=tuple(writes), precondition=precondition, status=status)
     return _mark("append", operation=spec, approval=spec.approval,
@@ -170,7 +171,7 @@ def append(*, target, into, identity=(), entries=None, approval=None, revalidate
 
 
 def document(*, target, fields, approval=None, revalidate=(), writes=(),
-             status="implemented"):
+             exposure="tool", status="implemented"):
     """**单例文档 patch** —— 改 `Document` 的若干字段(lane-b 007 请求 C)。
 
     与 `@write` 的区别只有一处但很硬:**没有主键参数**。
@@ -187,8 +188,42 @@ def document(*, target, fields, approval=None, revalidate=(), writes=(),
     """
     spec = OperationSpec("document", target=target, patch_fields=tuple(fields),
                          approval=approval, validators=tuple(revalidate),
-                         writes=tuple(writes), status=status)
+                         writes=tuple(writes), exposure=exposure, status=status)
     return _mark("document", operation=spec, approval=spec.approval,
+                 revalidate=spec.validators, writes=spec.writes)
+
+
+def amend(*, target, into, select, sets, approval=None, revalidate=(), writes=(),
+          precondition=None, exposure="tool", status="implemented"):
+    """**原地修订数组元素的受限键集** —— `@append` 的对偶。
+
+    ## 它与 append-only 不矛盾,但只在一种情况下
+
+    台账是历史:`ref`/`verdict`/`one_line`/`at` 一个字都不许改,`@append` 守着这条。
+    但 `acked` **不是历史的一部分** —— 它是一张**回执**:「有人看过这一条了」。
+    它记的是注意力,不是判定。把回执和判定塞进同一条 append-only 规则,
+    结果是要么回执写不了,要么整条历史敞开。
+
+    所以 `sets=` 是**必填**且是白名单:`amend` 只能改声明的那几个键。
+    不声明就等于开放整条改写,而那正是 append-only 要防的 —— `OperationSpec` 当场拒。
+
+    `select=` 是那个装着「选中哪几条」的参数名(下标数组 / 谓词都行,由方法体解释)。
+    **越界与不满足条件必须抛,不许静默跳过** —— 静默跳过比报错更糟,
+    人会以为自己 ack 掉了一条 broken,实际那条还在队列里
+    (`workitem_service.ack_ledger` 的原注释,逐字成立)。
+
+    ## 为什么值得为一处用法开一个 kind
+
+    我在 handoff 013 说过「一个只服务一处的 kind 是坏味道」。这里仍然只有一处
+    (workitem 的 `acked`),lane-b 也确认 team 没有同型。开它的理由不是通用性,
+    是**别的表达方式都会说谎**:塞进 `@write` 等于开放 `ledger` 整列改写;
+    塞进 `@append` 等于把"改"叫成"增";留在 brain-mcp 手写等于 manifest 少说一条。
+    """
+    spec = OperationSpec("amend", target=target, into=into, select_param=select,
+                         amend_keys=tuple(sets), approval=approval,
+                         validators=tuple(revalidate), writes=tuple(writes),
+                         precondition=precondition, exposure=exposure, status=status)
+    return _mark("amend", operation=spec, approval=spec.approval,
                  revalidate=spec.validators, writes=spec.writes)
 
 
@@ -328,6 +363,21 @@ class Manager:
                 if parameters != expected:
                     raise TypeError("%s.%s 签名与 OperationSpec 不一致:%s != %s"
                                     % (cls.__name__, name, sorted(parameters), sorted(expected)))
+
+            elif spec.kind == "amend":
+                into = fields.get(spec.into)
+                if into is None:
+                    raise TypeError("%s.%s 的 into 字段不存在:%s"
+                                    % (cls.__name__, name, spec.into))
+                shape = (into.item.shape if into.item is not None else None) or {}
+                unknown = sorted(set(spec.amend_keys) - set(shape)) if shape else []
+                if unknown:
+                    raise TypeError("%s.%s 的 sets 里有元素 shape 之外的键:%s"
+                                    % (cls.__name__, name, unknown))
+                expected.add(spec.select_param)
+                if not expected <= parameters:
+                    raise TypeError("%s.%s 签名缺 %s"
+                                    % (cls.__name__, name, sorted(expected - parameters)))
 
             elif spec.kind == "append":
                 into = fields.get(spec.into)

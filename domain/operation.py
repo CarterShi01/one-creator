@@ -57,7 +57,7 @@ def cas(field="revision", param=None):
 
 # 写族:三种都改 truth,所以都能带 target/validators/writes/approval/precondition。
 # `read` 与 `compile` 不属于写族,声明写契约会被拒。
-WRITE_KINDS = ("write", "transition", "append", "document")
+WRITE_KINDS = ("write", "transition", "append", "document", "amend")
 
 
 @dataclass(frozen=True)
@@ -84,6 +84,9 @@ class OperationSpec:
     identity: tuple[str, ...] = ()
     # 哪个参数装着要追加的条目。空 = 签名里恰好那一个额外参数(单参数时的省写)。
     entries_param: str | None = None
+    # kind="amend" 专用:哪个参数装着"选中哪几条"、允许改元素的哪几个键。
+    select_param: str | None = None
+    amend_keys: tuple[str, ...] = ()
     # kind="write" 专用:upsert(缺省)| create(只建不改,配幂等键)
     mode: str = "upsert"
     idempotency_param: str | None = None
@@ -113,6 +116,7 @@ class OperationSpec:
         object.__setattr__(self, "sets", tuple(self.sets))
         object.__setattr__(self, "idempotent_on", tuple(self.idempotent_on))
         object.__setattr__(self, "injected", tuple(self.injected))
+        object.__setattr__(self, "amend_keys", tuple(self.amend_keys))
         object.__setattr__(self, "identity", tuple(self.identity))
         if self.kind not in ("read", "compile", *WRITE_KINDS):
             raise ValueError("未知 operation kind:%s" % self.kind)
@@ -156,6 +160,18 @@ class OperationSpec:
                 raise ValueError("append 必须声明 into(追加进哪个数组字段)")
             if self.patch_fields:
                 raise ValueError("append 不改普通字段")
+        if self.kind == "amend":
+            if not self.into:
+                raise ValueError("amend 必须声明 into(改哪个数组字段的元素)")
+            if not self.select_param:
+                raise ValueError("amend 必须声明 select(哪个参数装着「选中哪几条」)")
+            if not self.amend_keys:
+                raise ValueError("amend 必须声明 sets(允许改元素的哪几个键)—— "
+                                 "不声明就等于开放整条改写,而那正是 append-only 要防的")
+            if self.patch_fields:
+                raise ValueError("amend 不改公民自己的字段,只改数组元素的键")
+        elif self.select_param or self.amend_keys:
+            raise ValueError("select/sets(元素键)只对 kind=amend 有意义")
         if self.kind == "document":
             if not self.patch_fields:
                 raise ValueError("document 必须声明 fields(要 patch 哪几个字段)")
@@ -206,8 +222,22 @@ class OperationSpec:
             return "terminal-%s" % self.to_state
         if self.kind == "append":
             return "append-%s" % self.into
+        if self.kind == "amend":
+            if not self.into:
+                raise ValueError("amend 必须声明 into(改哪个数组字段的元素)")
+            if not self.select_param:
+                raise ValueError("amend 必须声明 select(哪个参数装着「选中哪几条」)")
+            if not self.amend_keys:
+                raise ValueError("amend 必须声明 sets(允许改元素的哪几个键)—— "
+                                 "不声明就等于开放整条改写,而那正是 append-only 要防的")
+            if self.patch_fields:
+                raise ValueError("amend 不改公民自己的字段,只改数组元素的键")
+        elif self.select_param or self.amend_keys:
+            raise ValueError("select/sets(元素键)只对 kind=amend 有意义")
         if self.kind == "document":
             return "patch"
+        if self.kind == "amend":
+            return "amend-%s" % self.into
         return self.kind
 
 

@@ -44,8 +44,8 @@
 """
 import uuid
 
-from domain import (Citizen, HumanConfirmation, Manager, ValidatorSpec, append,
-                    cas, read, transition, write)
+from domain import (Citizen, HumanConfirmation, Manager, ValidatorSpec, amend,
+                    append, cas, read, transition, write)
 from workitem.model import LEDGER_IDENTITY, WorkItem, workitem_ref
 
 # 写后校验(规则 8)。与既有 manifest 的 `validate_after` 逐字相同。
@@ -177,6 +177,47 @@ class WorkItemManager(Manager, owns=[WorkItem], profile="workitem-manager",
                           "api_bindings": ["brain-mcp/app/board_resources_api.py"],
                           "mutation_api_binding": "brain-mcp/domains/work/workitem_api.py",
                           "hand": "claude-code",
+                          # ── 手写注册的门面工具(lane-b B4 G7 加的 `extra_mutations` 格)──
+                          #
+                          # `workitem_ledger` 是**一个工具、两件事**:给 `entries` 是追加、
+                          # 给 `ack` 是盖回执。裁决 A 的同一个形状 —— façade 留在
+                          # `workitem_api.py`,底下 `ledger_append`(@append)与
+                          # `ledger_ack`(@amend)都是 `exposure="internal"`。
+                          #
+                          # 两个都上工具面就等于给手的 LLM 同一件事两个动词;
+                          # 而不登记这一条,manifest 就不再说「手面上那个动词能改台账」。
+                          #
+                          # `workitem_abandon` 也在这里 —— 它**不写 WorkItem 的任何字段**
+                          # (作废后代 Card、root 收敛成 done,WorkItem 自己仍 active),
+                          # 所以它不是任何一种写 kind;但它确实经 workitem 的工具面暴露,
+                          # manifest 得如实说它在。
+                          "extra_mutations": [{
+                              "name": "workitem_ledger",
+                              "kind": "append-ledger",
+                              "writes": ["$HERMES_HOME/oc.db:workitem"],
+                              "forbidden_fields": [],
+                              "approval": "explicit-human-confirmation",
+                              "tool": "workitem_ledger",
+                              "api_binding": "brain-mcp/domains/work/workitem_api.py",
+                              "implemented_by": "brain-mcp/domains/work/workitem_api.py",
+                              "command_exposure": "l3",
+                              "validate_after": [
+                                  "python3 workitem/workitem-ops/validate_workitems.py"],
+                              "status": "implemented",
+                          }, {
+                              "name": "workitem_abandon",
+                              "kind": "converge-plan",
+                              "writes": ["$HERMES_HOME/oc.db:workitem"],
+                              "forbidden_fields": [],
+                              "approval": "explicit-human-confirmation",
+                              "tool": "workitem_abandon",
+                              "api_binding": "brain-mcp/domains/work/workitem_api.py",
+                              "implemented_by": "brain-mcp/domains/work/workitem_operations.py",
+                              "command_exposure": "l3",
+                              "validate_after": [
+                                  "python3 workitem/workitem-ops/validate_workitems.py"],
+                              "status": "implemented",
+                          }],
                       }):
     """业务工作项 —— 一件活的范围、验收判据、关注点台账与执行图绑定。"""
 
@@ -262,7 +303,7 @@ class WorkItemManager(Manager, owns=[WorkItem], profile="workitem-manager",
                    "labels", "execution_policy", "autonomy", "ask"),
            precondition=cas("revision", "expected_revision"),
            approval=HumanConfirmation, revalidate=_VALIDATORS, writes=_WRITES)
-    def workitem_update(self, ref, title=None, objective=None, goal_refs=None,
+    def workitem_update(self, workitem_ref, title=None, objective=None, goal_refs=None,
                         success_criteria=None, constraints=None, labels=None,
                         execution_policy=None, autonomy=None, ask=None,
                         expected_revision=None):
@@ -271,22 +312,22 @@ class WorkItemManager(Manager, owns=[WorkItem], profile="workitem-manager",
         终态的 WorkItem 不可改 —— 那是 `status` 的 `transition_only` 与本方法
         前置共同保证的:改一件已经关掉的活,改的是历史。
         """
-        self._require_active(ref, expected_revision)
+        self._require_active(workitem_ref, expected_revision)
         changes = {"title": title, "objective": objective, "goal_refs": goal_refs,
                    "success_criteria": success_criteria, "constraints": constraints,
                    "labels": labels, "execution_policy": execution_policy,
                    "autonomy": autonomy, "ask": ask}
-        self._reject_unknown_refs({**WorkItem.get(ref).to_dict(),
+        self._reject_unknown_refs({**WorkItem.get(workitem_ref).to_dict(),
                                    **{k: v for k, v in changes.items() if v is not None}})
-        return WorkItem.upsert(ref, changes, expected_revision,
+        return WorkItem.upsert(workitem_ref, changes, expected_revision,
                                server={"updated_at": _now(),
                                        "revision": expected_revision + 1})
 
     # ── 写:台账 ──────────────────────────────────────────────────────────
     @append(target=WorkItem, into="ledger", identity=LEDGER_IDENTITY, entries="entries",
-            precondition=cas("revision", "expected_revision"),
+            exposure="internal", precondition=cas("revision", "expected_revision"),
             approval=HumanConfirmation, revalidate=_VALIDATORS, writes=_WRITES)
-    def workitem_ledger(self, ref, entries=None, expected_revision=None, card_ref=None):
+    def ledger_append(self, workitem_ref, entries=None, expected_revision=None, card_ref=None):
         """关注点台账(ADR 0095)—— **用人当初写下的话**记录每条关注点怎样了。
 
         这是链路上**唯一一份写给人的摘要**。所以纪律是**词汇约束而不是"讲简单点"**:
@@ -295,27 +336,50 @@ class WorkItemManager(Manager, owns=[WorkItem], profile="workitem-manager",
         **四态闭集**:`met` 这条成立了 · `shifted` 还成立但代价/形状变了 ·
         `broken` 被现实推翻了(→ `/next`)· `new` 干活中冒出来、当初没想到的。
 
-        `ref` 必须锚定意图里已有的条目,**孤儿条目会被拒** —— 那正是本台账要消灭的:
+        `workitem_ref` 必须锚定意图里已有的条目,**孤儿条目会被拒** —— 那正是本台账要消灭的:
         一段讲 agent 干了什么、而不是讲人在意什么的摘要。
 
         只增不改:同一条关注点可以先 `shifted` 后 `broken`,两条都留着,因为
         "它是怎么一步步变坏的"正是人补上理解的那部分。同一条重放是幂等的。
         `at` 由**服务端时钟**填、`acked` 恒从 False 起 —— 一条判定不能自称人已经看过。
         """
-        self._require_active(ref, expected_revision)
+        self._require_active(workitem_ref, expected_revision)
         rows = [{"ref": e.get("ref"), "verdict": e.get("verdict"),
                  "one_line": e.get("one_line"), "evidence_ref": e.get("evidence_ref"),
                  "card_ref": e.get("card_ref") or card_ref}
                 for e in (entries or []) if isinstance(e, dict)]
-        return WorkItem.append(ref, rows, expected_revision,
+        return WorkItem.append(workitem_ref, rows, expected_revision,
                                server_fields={"acked": False, "at": _now()})
+
+    @amend(target=WorkItem, into="ledger", select="indexes", sets=("acked",),
+           exposure="internal", precondition=cas("revision", "expected_revision"),
+           approval=HumanConfirmation, revalidate=_VALIDATORS, writes=_WRITES)
+    def ledger_ack(self, workitem_ref, indexes=None, expected_revision=None):
+        """把若干 `broken` 条目标记为人已处理(`/next` 第 5 类的收尾动作)。
+
+        **`exposure="internal"`** —— 手面上的动词仍是 `workitem_ledger` 那一个
+        (给 `entries` 是追加、给 `ack` 是标记)。裁决 A 的同一个形状:
+        façade 留在 brain-mcp,底下是两个 typed 写。两个都上工具面就等于给手的 LLM
+        同一件事两个动词,而那正是要压的边界熵。
+
+        **只允许 `broken`**:其余三档本来就不打断人,ack 它们没有意义 ——
+        而**静默跳过比报错更糟**(人会以为自己 ack 掉了一条 broken,实际那条还在队列里)。
+        """
+        self._require_active(workitem_ref, expected_revision)
+
+        def only_broken(row):
+            if row.get("verdict") != "broken":
+                raise ValueError("只有 broken 条目需要 ack;这条是 %s" % row.get("verdict"))
+
+        return WorkItem.amend(workitem_ref, indexes, {"acked": True}, expected_revision,
+                              guard=only_broken)
 
     # ── 迁移:验收 ────────────────────────────────────────────────────────
     @transition(target=WorkItem, state_field="status", to="accepted", from_=("active",),
                 sets=("artifact_index_ref",),
                 precondition=cas("revision", "expected_revision"),
                 approval=HumanConfirmation, revalidate=_VALIDATORS, writes=_WRITES)
-    def workitem_accept(self, ref, artifact_index_ref=None, expected_revision=None):
+    def workitem_accept(self, workitem_ref, artifact_index_ref=None, expected_revision=None):
         """盖章 —— 这件活做完了,证据是这份 Artifact Index。
 
         `artifact_index_ref` 走 `sets=` 而不是拆成第二次写:拆开会留下一个
@@ -325,7 +389,7 @@ class WorkItemManager(Manager, owns=[WorkItem], profile="workitem-manager",
         四道运行期前置(全部经端口,顺序即既有实现):
         ① root Card 必须 done  ② 孤儿闸  ③ index 属于本项目  ④ index 指回本 WorkItem
         """
-        row = WorkItem.get(ref).to_dict()
+        row = WorkItem.get(workitem_ref).to_dict()
         if not _port("card_done")(row):
             raise ValueError("root Card must be done before WorkItem acceptance")
         # ★ 孤儿闸(ADR 0100 ⑤):WorkItem 是 C1 主体,accept = 主体终结。终结时该主体下
@@ -338,12 +402,12 @@ class WorkItemManager(Manager, owns=[WorkItem], profile="workitem-manager",
         if not str(artifact_index_ref or "").startswith(
                 ("work://%s/" % slug, "repo://%s/" % slug)):
             raise ValueError("Artifact Index must belong to the WorkItem Project")
-        index = _port("artifact_index")(ref, artifact_index_ref)
-        if index.get("workitem_ref") != ref:
+        index = _port("artifact_index")(workitem_ref, artifact_index_ref)
+        if index.get("workitem_ref") != workitem_ref:
             raise ValueError("Artifact Index belongs to another WorkItem")
 
         result = WorkItem.transition(
-            ref, expected_revision, sets={"artifact_index_ref": artifact_index_ref},
+            workitem_ref, expected_revision, sets={"artifact_index_ref": artifact_index_ref},
             bump={"updated_at": _now(), "revision": expected_revision + 1})
         saved = result["entry"]
         receipt = _port("receipt")(saved, "accepted", "workitem-runtime",
@@ -362,19 +426,19 @@ class WorkItemManager(Manager, owns=[WorkItem], profile="workitem-manager",
     @transition(target=WorkItem, state_field="status", to="canceled", from_=("active",),
                 precondition=cas("revision", "expected_revision"),
                 approval=HumanConfirmation, revalidate=_VALIDATORS, writes=_WRITES)
-    def workitem_cancel(self, ref, expected_revision=None):
+    def workitem_cancel(self, workitem_ref, expected_revision=None):
         """取消 —— 连同 Hermes 上整棵 Card 子图一起作废。
 
         子图作废在状态迁移**之前**:归档失败就整件不迁,不留「WorkItem 已 canceled
         但卡还在跑」的错配。
         """
-        row = WorkItem.get(ref).to_dict()
+        row = WorkItem.get(workitem_ref).to_dict()
         execution = _port("cancel_subgraph")(row)
         if execution.get("error") or execution.get("failed"):
             raise RuntimeError(execution.get("error")
                                or "failed to archive Cards: %s" % execution["failed"])
         result = WorkItem.transition(
-            ref, expected_revision,
+            workitem_ref, expected_revision,
             bump={"updated_at": _now(), "revision": expected_revision + 1})
         saved = result["entry"]
         receipt = _port("receipt")(saved, "canceled", "workitem-runtime",
@@ -382,9 +446,9 @@ class WorkItemManager(Manager, owns=[WorkItem], profile="workitem-manager",
         return {**result, "workitem": saved, "execution": execution, "receipt": receipt}
 
     # ── 内部 ─────────────────────────────────────────────────────────────
-    def _require_active(self, ref, expected_revision):
+    def _require_active(self, workitem_ref, expected_revision):
         """终态不可改。**在写路径的最前面** —— 让「改一件已关掉的活」在读到旧值时就弹回。"""
-        row = WorkItem.get(ref).to_dict()
+        row = WorkItem.get(workitem_ref).to_dict()
         if row.get("status") != "active":
             raise RuntimeError("terminal WorkItem is immutable")
         return row
