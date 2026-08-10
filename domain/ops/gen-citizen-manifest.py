@@ -207,6 +207,46 @@ def render(document, domain):
     return HEADER.format(domain=domain) + body
 
 
+# ── 不许静默抹掉生成器不认识的顶层键 ─────────────────────────────────────────
+#
+# ★ 2026-08-10(B-3 前置):这道闸是 ADR 0105 那颗定时炸弹的拆弹器。
+#
+# 生成器只产出它认识的那些键。而 `context/domain.yaml` 手写着 **15 条 carriers +
+# 3 条 context_slots**、`workitem/domain.yaml` 手写着 **4 条 carriers** ——
+# 生成器**完全不认识 `carriers`**(全文件零处提及)。所以任何一次
+# 「顺手把 manifest 降派生」都会把它们**整段抹掉**,而且:
+#
+#   · 不会有任何一条闸喊 —— 那是"少了一格"不是"多了一格";
+#   · `carriers()` 扫的是全部 `*/domain.yaml`,少一个域就少一批载体,静默降级;
+#   · 已降派生的 goal/project/team/infra 恰好都是 0 条,所以**至今没炸**。
+#
+# 与其等谁先手滑,不如让生成器**拒绝写**:发现自己会丢掉一个既有顶层键就退出,
+# 并说清楚丢的是什么。要么给它一个 extra 让生成器学会产出,要么把数据搬去 `core/`。
+_KNOWN_DROPPABLE = frozenset({"schema_version"})
+
+
+def _refuse_silent_drop(current_text, document, domain):
+    if not current_text:
+        return
+    try:
+        committed = yaml.safe_load(current_text) or {}
+    except yaml.YAMLError:
+        return
+    if not isinstance(committed, dict):
+        return
+    lost = sorted(set(committed) - set(document) - _KNOWN_DROPPABLE)
+    if not lost:
+        return
+    detail = ", ".join("%s(%d 条)" % (key, len(committed[key]))
+                       if isinstance(committed[key], list) else key for key in lost)
+    raise SystemExit(
+        "✗ 拒绝写 %s/domain.yaml —— 生成器会**静默抹掉**这些手写顶层键:%s\n"
+        "   生成器不认识它们,写下去就没了,而且不会有闸喊(是'少了一格'不是'多了一格')。\n"
+        "   两条路:① 给 Manager(manifest={...}) 一个对应的 extra,让生成器学会产出;\n"
+        "         ② 把这些数据搬去 <domain>/core/,再让读它的地方改指那里。\n"
+        "   见 ADR 0105 与交接槽 020。" % (domain, detail))
+
+
 def main(argv=None):
     parser = argparse.ArgumentParser()
     parser.add_argument("domain", choices=sorted(MANAGERS))
@@ -215,10 +255,12 @@ def main(argv=None):
     args = parser.parse_args(argv)
 
     manager_cls = _load(args.domain)
-    text = render(build(manager_cls), args.domain)
+    document = build(manager_cls)
+    text = render(document, args.domain)
     target = os.path.join(REPO, args.domain, "domain.yaml")
 
     current = open(target, encoding="utf-8").read() if os.path.isfile(target) else None
+    _refuse_silent_drop(current, document, args.domain)
     if args.check:
         if current == text:
             print("✓ %s/domain.yaml 与类一致" % args.domain)
