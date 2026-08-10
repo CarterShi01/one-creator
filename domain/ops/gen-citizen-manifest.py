@@ -72,7 +72,7 @@ def build(manager_cls):
     for name, fn in manager_cls.methods(kind="write"):
         operation = fn.__operation__
         forbidden = sorted(field for field, spec in operation.target.__fields__.items()
-                           if spec.founder_only)
+                           if spec.write_locked)
         mutations.append({
             "name": name,
             "kind": "upsert",

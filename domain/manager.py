@@ -138,9 +138,9 @@ class Manager:
                 raise TypeError("%s.%s 声明了未知字段:%s"
                                 % (cls.__name__, name, sorted(unknown)))
             protected = {field for field in spec.patch_fields
-                         if spec.target.__fields__[field].founder_only}
+                         if spec.target.__fields__[field].write_locked}
             if protected:
-                raise TypeError("%s.%s 暴露 founder_only 字段:%s"
+                raise TypeError("%s.%s 暴露 write-locked 字段:%s"
                                 % (cls.__name__, name, sorted(protected)))
             parameters = set(inspect.signature(fn).parameters) - {"self", "cls"}
             expected = {spec.target.__key__, *spec.patch_fields}

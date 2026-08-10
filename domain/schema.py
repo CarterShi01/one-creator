@@ -12,7 +12,7 @@
     <Citizen 子类>          → {"type":"string","enum": Cls.keys(**Field.ref_where)} ★
     maxlen(n)               → + {"maxLength": n}
     nonempty()              → + {"minLength": 1} / {"minItems": 1}
-    founder_only(...)       → 【不生成】
+    founder_only / transition_only / server_managed → 【不生成】(Field.write_locked)
     docstring               → description
 
 ★ 那一条是全部价值所在:`area: Area` 让 **active 领域闭集直接进 schema**,
@@ -99,11 +99,11 @@ def of_field(spec):
     return out
 
 
-def of_fields(citizen_cls, *, include_founder_only=False):
-    """一个 `Citizen` 的字段面。默认**不含** `founder_only` —— 那正是它的全部意义。"""
+def of_fields(citizen_cls, *, include_write_locked=False):
+    """一个 `Citizen` 的字段面。默认**不含** write-locked 字段 —— 那正是它们的全部意义。"""
     return {name: of_field(spec)
             for name, spec in citizen_cls.__fields__.items()
-            if include_founder_only or not spec.founder_only}
+            if include_write_locked or not spec.write_locked}
 
 
 def _hints(fn):
@@ -150,7 +150,7 @@ def of(fn):
 def of_citizen_document(citizen_cls):
     """Citizen 的持久化文档 schema,用于证明它覆盖旧的严格 JSON Schema。"""
     properties = {citizen_cls.__key__: of_field(citizen_cls.__key_field__)}
-    properties.update(of_fields(citizen_cls, include_founder_only=True))
+    properties.update(of_fields(citizen_cls, include_write_locked=True))
     item_schema = {
         "type": "object",
         "additionalProperties": False,
@@ -193,8 +193,8 @@ def body_is_ellipsis(fn):
     return body == ["..."]
 
 
-def founder_only_leaks(manager_cls):
-    """`@write` 的参数里出现 `founder_only` 字段 → 结构错误(控制器被当成数据)。
+def write_locked_leaks(manager_cls):
+    """`@write` 的参数里出现 write-locked 字段 → 结构错误(控制器被当成数据)。
 
     返回 `[(方法名, 公民名, 字段名)]`,空 = 过。
     """
@@ -203,10 +203,10 @@ def founder_only_leaks(manager_cls):
         params = set(of(fn).get("properties", {}))
         for citizen in manager_cls.__owns__:
             for field_name, spec in getattr(citizen, "__fields__", {}).items():
-                if spec.founder_only and field_name in params:
+                if spec.write_locked and field_name in params:
                     leaks.append((name, citizen.__name__, field_name))
     return leaks
 
 
 __all__ = ["of", "of_annotation", "of_citizen_document", "of_field", "of_fields",
-           "description", "summary", "body_is_ellipsis", "founder_only_leaks", "MISSING"]
+           "description", "summary", "body_is_ellipsis", "write_locked_leaks", "MISSING"]

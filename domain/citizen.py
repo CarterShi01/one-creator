@@ -32,7 +32,7 @@ import typing
 
 from .field import MISSING, Field
 from .operation import ValidatorSpec, current_operation
-from .store import StoreError, YamlDoc, YamlList          # noqa: F401 (转出给公民用)
+from .store import StoreError, YamlDir, YamlDoc, YamlList          # noqa: F401 (转出给公民用)
 
 # 主键形状闸。**同一条正则在 `brain-mcp/kernel/boundary/ingress.py::SLUG_RE` 还有一份** ——
 # 那是 bus 入境的安全边界(挡路径穿越),这里是声明层自己的键形状。
@@ -266,7 +266,8 @@ class Citizen:
 
     @classmethod
     def check_all(cls):
-        errors = list(cls.__store__.document_errors()) if isinstance(cls.__store__, YamlList) else []
+        errors = (list(cls.__store__.document_errors())
+                  if isinstance(cls.__store__, (YamlList, YamlDir)) else [])
         items = cls.all()
         errors.extend(e for item in items for e in item.check())
         duplicates = sorted(key for key, count in Counter(item.key for item in items).items()
@@ -288,7 +289,8 @@ class Citizen:
         """幂等 upsert 到声明源。**通用五步在这里,不在每个方法体里重抄。**
 
         合并规则(逐条对齐 `appliers.py::_apply_goal` / `_apply_area`):
-          · `founder_only` 字段 → **既有值原样保留**,新建落默认(工具永远改不了)
+          · write-locked 字段(founder_only / transition_only / server_managed)
+            → **既有值原样保留**,新建落默认。`@write` 永远改不了它们
           · 其余字段 → 给了就用(经 `Field.coerce`),没给保留旧值,都没有才落默认
           · 旧行里的**未知键原样保留**,追加在声明序之后
 
@@ -302,7 +304,7 @@ class Citizen:
             raise CitizenError("%s.upsert 收到 OperationSpec 之外的字段:%s"
                                % (cls.__name__, sorted(unknown)))
         store = cls.__store__
-        if not isinstance(store, YamlList):
+        if not isinstance(store, (YamlList, YamlDir)):
             raise CitizenError("%s 的 store 不支持 upsert" % cls.__name__)
         if not KEY_RE.match(str(key or "")):
             raise CitizenError("%s 的 %s 形状非法:%r" % (cls.__name__, cls.__key__, key))
@@ -310,13 +312,13 @@ class Citizen:
         if key_errors:
             raise CitizenError("; ".join(key_errors))
 
-        with store.lock():
-            original = store.snapshot()
+        with store.lock(key):
+            original = store.snapshot(key)
             old = next((r for r in store.read() if r.get(cls.__key__) == key), None) or {}
 
             entry = {k: v for k, v in old.items() if k != cls.__key__}
             for name, spec in cls.__fields__.items():
-                if spec.founder_only:
+                if spec.write_locked:
                     default = spec.get_default()
                     entry[name] = old.get(name, None if default is MISSING else default)
                     continue
@@ -342,7 +344,7 @@ class Citizen:
             try:
                 _run_validators(operation.validators)
             except Exception:
-                store.restore(original)                       # ★ 整文件回滚
+                store.restore(original, key)                  # ★ 整文件回滚
                 raise
             if after_write:
                 after_write()

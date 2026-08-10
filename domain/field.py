@@ -70,11 +70,13 @@ class Field:
     """
 
     __slots__ = ("name", "annotation", "default", "factory", "founder_only",
+                 "transition_only", "server_managed",
                  "maxlen", "minlen", "nonempty", "pattern", "choices",
                  "minimum", "maximum", "maxitems", "item", "doc", "ref_to",
                  "truncate_at", "ref_where")
 
     def __init__(self, default=MISSING, *, factory=None, founder_only=False,
+                 transition_only=False, server_managed=False,
                  maxlen=None, minlen=None, nonempty=False, pattern=None,
                  choices=None, minimum=None, maximum=None, maxitems=None,
                  item=None, doc="", truncate_at=None, ref_where=None):
@@ -85,6 +87,8 @@ class Field:
         self.default = default
         self.factory = factory
         self.founder_only = bool(founder_only)
+        self.transition_only = bool(transition_only)
+        self.server_managed = bool(server_managed)
         self.maxlen = maxlen
         self.truncate_at = truncate_at
         self.minlen = minlen
@@ -145,6 +149,17 @@ class Field:
                                for e in self.item.violations(element))
         return out
 
+    # ── 写权 ─────────────────────────────────────────────────────────────────
+    @property
+    def write_locked(self):
+        """`@write` **不为它生成参数**的三种字段,合成一个判据。
+
+        三者反射后果相同(参数不存在),但写路径不同 ——
+        `founder_only` / `transition_only` 保留既有值,`server_managed` 由系统填。
+        **判据只有一个,别在各处分别查三个 flag。**
+        """
+        return self.founder_only or self.transition_only or self.server_managed
+
     # ── 默认值 ───────────────────────────────────────────────────────────────
     @property
     def has_default(self):
@@ -178,8 +193,9 @@ class Field:
 
     def __repr__(self):                                          # pragma: no cover
         bits = [self.name or "?"]
-        if self.founder_only:
-            bits.append("founder_only")
+        for flag in ("founder_only", "transition_only", "server_managed"):
+            if getattr(self, flag):
+                bits.append(flag)
         if self.maxlen:
             bits.append("maxlen=%s" % self.maxlen)
         return "<Field %s>" % " ".join(bits)
@@ -203,6 +219,34 @@ def founder_only(default=MISSING, **kw):
     反射后果:`@write` 方法**不为它生成参数**;写入时既有值原样保留、新建落默认。
     """
     kw["founder_only"] = True
+    return Field(default, **kw)
+
+
+def transition_only(default=MISSING, **kw):
+    """**只能经 `@transition` 改**的字段 —— 典型是状态机的 `status`。
+
+    与 `founder_only` 的区别(A1a 摸排发现,goal 打样期没暴露):
+
+        founder_only     工具【完全】不能设,只有创始人手改声明文件(goal.status)
+        transition_only  工具【能】设,但只能经某条状态迁移设(workitem.status)
+
+    一个修饰表达不了这两件事。反射后果与 `founder_only` 相同(`@write` 不生成参数),
+    但 `@transition` **可以**写它;`@write` 的合并逻辑照样保留既有值。
+    """
+    kw["transition_only"] = True
+    return Field(default, **kw)
+
+
+def server_managed(default=MISSING, **kw):
+    """**系统填、谁都不该给**的字段:服务端时钟、CAS 计数器、初值恒定的标记。
+
+    实例:`workitem.ledger[].at`(服务端时钟 —— 让调用方给等于让它改历史顺序)·
+    `acked`(恒从 False 起,一条判定不能自称"人已经看过了")· `revision`(CAS 计数器)。
+
+    与 `founder_only` 语义不同:那个是「**人**手改」,这个是「**系统**填,人也不该改」。
+    反射后果同样是不生成参数;写路径由基座/操作填,不是保留旧值。
+    """
+    kw["server_managed"] = True
     return Field(default, **kw)
 
 

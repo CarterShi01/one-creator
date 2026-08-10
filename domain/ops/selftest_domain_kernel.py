@@ -60,10 +60,10 @@ def main():
         for fname, fn in mcls.methods():
             chk("%s.%s 方法体不是 `...`" % (mname, fname), not schema.body_is_ellipsis(fn))
 
-    # ── ⑤ @write 参数里不许出现 founder_only 字段 ───────────────────────
+    # ── ⑤ @write 参数里不许出现 write-locked 字段 ───────────────────────
     for mname, mcls in manager_registry().items():
-        leaks = schema.founder_only_leaks(mcls)
-        chk("%s 的 @write 无 founder_only 泄漏" % mname, not leaks, leaks)
+        leaks = schema.write_locked_leaks(mcls)
+        chk("%s 的 @write 无 write-locked 泄漏" % mname, not leaks, leaks)
         for opname, fn in mcls.methods(kind="write"):
             operation = fn.__operation__
             chk("%s.%s target 由本 Manager 拥有" % (mname, opname),

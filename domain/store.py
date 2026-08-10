@@ -204,15 +204,19 @@ class YamlList:
         _CACHE.pop(self._cache_key(), None)
 
     # ── 写 ───────────────────────────────────────────────────────────────
-    def lock(self):
-        """按**目标文件**分闸(ADR 0097 W6)。共享一份声明文件的写必须整体互斥。"""
+    def lock(self, key=None):
+        """按**目标文件**分闸(ADR 0097 W6)。共享一份声明文件的写必须整体互斥。
+
+        `key` 收下但忽略 —— 接口与 `YamlDir` 统一,让 `Citizen.upsert` 不必分支。
+        这边一份共享文件,**按 key 分闸是错的**(两个 slug 会同时改同一个文件)。
+        """
         return _atomic.file_lock(self.path + ".lock")
 
-    def snapshot(self):
+    def snapshot(self, key=None):
         with open(self.path, encoding="utf-8") as stream:
             return stream.read()
 
-    def restore(self, text):
+    def restore(self, text, key=None):
         """整文件回滚 —— 校验红了不留半成品。"""
         _atomic.write_text(self.path, text)
         self.invalidate()
@@ -222,6 +226,130 @@ class YamlList:
         original = self.snapshot()
         new_text, created = upsert_entry(original, self.list_key, name, entry, self.key)
         _atomic.write_text(self.path, new_text)
+        self.invalidate()
+        return created
+
+
+class YamlDir:
+    """一个**目录**,每个实例一份 `<key>.yaml`,文档本身就是条目(扁平映射)。
+
+    `project/core/` 是这一形态:`idea-factory.yaml` · `one-creator.yaml` … 每份一个项目,
+    外加 `labels.yaml`(值域登记表)与 `project.schema.json` —— **后两个不是实例,必须排除**。
+
+    ## 与 `YamlList` 的两处根本不同
+
+    ① **条目边界 == 文件边界**,所以不需要文本手术:重写这一条 = 重写这个文件。
+    ② 代价是**手写注释会被吃掉**。这是 `appliers._apply_project` 的**既有行为**
+       (它写 `header + yaml.safe_dump(data)`),迁移期逐字节保留 ——
+       但它与 `YamlList` 保注释的行为**不一致**,是一处真欠账:
+       今天 `project/core/idea-factory.yaml` 里那段手写的「★ 归属领域」注释,
+       只要有人跑一次 `project_upsert` 就会消失。修它属于「补齐」,不属于迁移。
+
+    ## 锁的粒度
+
+    **按单个文件分闸** —— 不同 slug 互不阻塞(同 `_apply_project` 的 `_target_lock(path)`)。
+    这与 `YamlList` 相反:那边一份共享文件,必须整体互斥。
+    """
+
+    def __init__(self, directory, key="slug", exclude=(), header=None, env=None):
+        self._declared = directory
+        self._env = env
+        self.key = key
+        self.exclude = frozenset(exclude)
+        self.header = header            # (key, entry) -> str,给 provenance 头用
+
+    @property
+    def path(self):
+        return _resolve(self._declared, self._env)
+
+    def path_for(self, key):
+        return os.path.join(self.path, "%s.yaml" % key)
+
+    # ── 读 ───────────────────────────────────────────────────────────────
+    def _files(self):
+        directory = self.path
+        if not os.path.isdir(directory):
+            raise StoreError("声明源目录不存在:%s" % directory)
+        return sorted(
+            os.path.join(directory, name)
+            for name in os.listdir(directory)
+            if name.endswith(".yaml") and name[:-5] not in self.exclude)
+
+    def _cache_key(self):
+        return ("dir", self.path, self.key)
+
+    def read(self):
+        """全部实例(list[dict]),**按文件名排序** —— 次序必须稳定,否则派生物会抖。"""
+        files = self._files()
+        stat = tuple((p, _stat_key(p)) for p in files)
+        cache_key = self._cache_key()
+        hit = _CACHE.get(cache_key)
+        if hit and hit[0] == stat:
+            return copy.deepcopy(hit[1])
+        rows = []
+        for path in files:
+            with open(path, encoding="utf-8") as stream:
+                document = yaml.safe_load(stream)
+            if isinstance(document, dict):
+                rows.append(document)
+        _CACHE[cache_key] = (stat, rows)
+        return copy.deepcopy(rows)
+
+    def document_errors(self):
+        """容器级契约:每份文件必须是 object,且它的 key 必须与文件名一致。
+
+        第二条是 `YamlList` 没有的问题 —— 那边条目没有独立身份,这边**文件名也是身份**,
+        两个身份对不上时按哪个算?不许出现这种情况。
+        """
+        errors = []
+        for path in self._files():
+            label = os.path.relpath(path, REPO)
+            with open(path, encoding="utf-8") as stream:
+                document = yaml.safe_load(stream)
+            if not isinstance(document, dict):
+                errors.append("%s 根必须是 object" % label)
+                continue
+            stem = os.path.basename(path)[:-5]
+            if document.get(self.key) != stem:
+                errors.append("%s 的 %s=%r 与文件名 %r 不一致(文件名也是身份)"
+                              % (label, self.key, document.get(self.key), stem))
+        return errors
+
+    def invalidate(self):
+        _CACHE.pop(self._cache_key(), None)
+
+    # ── 写 ───────────────────────────────────────────────────────────────
+    def lock(self, key=None):
+        if key is None:
+            raise StoreError("YamlDir 的锁必须按 key 分闸(不同实例互不阻塞)")
+        return _atomic.file_lock(self.path_for(key) + ".lock")
+
+    def snapshot(self, key=None):
+        """不存在返回 None —— 新建时没有可回滚的旧内容,这不是错误。"""
+        path = self.path_for(key)
+        if not os.path.isfile(path):
+            return None
+        with open(path, encoding="utf-8") as stream:
+            return stream.read()
+
+    def restore(self, text, key=None):
+        path = self.path_for(key)
+        if text is None:
+            if os.path.isfile(path):
+                os.remove(path)                    # 新建失败 → 连文件一起撤掉
+        else:
+            _atomic.write_text(path, text)
+        self.invalidate()
+
+    def write_entry(self, name, entry, header=None):
+        """整文件重写(条目边界 == 文件边界)。返回是否新增。**调用方负责持锁。**"""
+        path = self.path_for(name)
+        created = not os.path.isfile(path)
+        body = yaml.safe_dump(dict(entry), allow_unicode=True,
+                              default_flow_style=False, sort_keys=False)
+        prefix = header if header is not None else (
+            self.header(name, entry) if self.header else "")
+        _atomic.write_text(path, prefix + body)
         self.invalidate()
         return created
 
