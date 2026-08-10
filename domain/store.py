@@ -106,13 +106,42 @@ def _stat_key(path):
     return (st.st_mtime_ns, st.st_size)
 
 
+OVERRIDE_FLAG = "OC_ALLOW_DECL_OVERRIDE"
+
+
+def _resolve(path, env):
+    """声明源路径。`env` 给的重定向**只在显式放行时生效**。
+
+    为什么要有重定向:测试必须能拿 fixture 跑**真正被注册的那条路径**。
+    ADR 0103 之前 `goal_resources.py` 有 `OC_PROJECT_DECL`/`OC_GOAL_FOCUS` 两个口子,
+    改走反射后那个能力一度丢了 —— 这里把它补回来,并且补成**通用**的。
+
+    为什么 fail-closed:这些路径**写路径也会用**(`Citizen.upsert` 就落在这里)。
+    一个生产环境的环境变量笔误若能静默改写声明落点,那是灾难。
+    同 `appliers._project_core_dir()` 的既有纪律:要重定向就得显式按下开关。
+    """
+    if not env:
+        return _abs(path)
+    target = os.environ.get(env)
+    if not target:
+        return _abs(path)
+    if os.environ.get(OVERRIDE_FLAG) != "1":
+        raise StoreError("%s 需要 %s=1 才生效(声明源重定向 fail-closed)" % (env, OVERRIDE_FLAG))
+    return os.path.abspath(os.path.expanduser(target))
+
+
 class YamlList:
     """一个 YAML 文件里的一个顶层列表,按 `key` 字段索引。"""
 
-    def __init__(self, path, list_key, key="slug"):
-        self.path = _abs(path)
+    def __init__(self, path, list_key, key="slug", env=None):
+        self._declared = path
+        self._env = env
         self.list_key = list_key
         self.key = key
+
+    @property
+    def path(self):
+        return _resolve(self._declared, self._env)
 
     # ── 读 ───────────────────────────────────────────────────────────────
     def read(self):
@@ -158,8 +187,13 @@ class YamlList:
 class YamlDoc:
     """一个文件就是一份单例文档(如 `goal/core/focus.yaml`)。当前只读。"""
 
-    def __init__(self, path):
-        self.path = _abs(path)
+    def __init__(self, path, env=None):
+        self._declared = path
+        self._env = env
+
+    @property
+    def path(self):
+        return _resolve(self._declared, self._env)
 
     def read(self):
         stat = _stat_key(self.path)

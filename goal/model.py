@@ -25,7 +25,8 @@ from domain import (
 )
 
 
-class Area(Citizen, store=YamlList("goal/core/areas.yaml", "areas"), key="slug"):
+class Area(Citizen, store=YamlList("goal/core/areas.yaml", "areas", env="OC_GOAL_AREAS"),
+            key="slug"):
     """永不结束的注意力领域 —— 持配额(budget)与维持标准(standard),不持终点。
 
     领域 ≠ 目标(ADR 0076 §一):领域永不结束、持 budget 与 standard;
@@ -53,7 +54,8 @@ class Area(Citizen, store=YamlList("goal/core/areas.yaml", "areas"), key="slug")
         assert total == 100, "active 领域 budget 合计 %s ≠ 100" % total
 
 
-class Goal(Citizen, store=YamlList("goal/core/goals.yaml", "goals"), key="slug"):
+class Goal(Citizen, store=YamlList("goal/core/goals.yaml", "goals", env="OC_GOAL_GOALS"),
+            key="slug"):
     """有终点的目标 —— 持 horizon(到期强制复盘)与 success(成果判据)。
 
     每条**必填单值 `area`** 指回它服务的那个领域:没有归属的目标算不进任何领域的份额,
@@ -82,7 +84,7 @@ class Focus:
     硬套 `Citizen` 只会给基类塞一个只服务它一个的分支。
     """
 
-    __store__ = YamlDoc("goal/core/focus.yaml")
+    __store__ = YamlDoc("goal/core/focus.yaml", env="OC_GOAL_FOCUS")
 
     @classmethod
     def current(cls):

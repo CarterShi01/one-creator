@@ -6,6 +6,7 @@
     python3 domain/ops/selftest_domain_kernel.py
 """
 import os
+import re
 import sys
 
 REPO = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
@@ -73,6 +74,31 @@ def main():
     for mname, mcls in manager_registry().items():
         for fname, fn in mcls.methods():
             chk("%s.%s 有 docstring" % (mname, fname), bool(schema.summary(fn)))
+
+    # ── ⑧ 主键形状闸与 ingress 的那份必须逐字相同 ───────────────────────
+    #    两份正则(声明层的 KEY_RE / 入境的 SLUG_RE)是有意的重复:
+    #    一个是领域约束,一个是安全边界,住在不同的依赖层。
+    #    **重复必须是断言,不能是注释。**
+    from domain.citizen import KEY_RE
+    ingress_path = os.path.join(REPO, "brain-mcp", "kernel", "boundary", "ingress.py")
+    ingress_src = open(ingress_path, encoding="utf-8").read()
+    match = re.search(r'^SLUG_RE\s*=\s*re\.compile\(r"([^"]+)"\)', ingress_src, re.M)
+    chk("ingress.SLUG_RE 找得到", bool(match))
+    if match:
+        chk("domain.KEY_RE 与 ingress.SLUG_RE 逐字相同",
+            KEY_RE.pattern == match.group(1), (KEY_RE.pattern, match.group(1)))
+
+    # ── ⑨ 已退化为委派的 resource 模块不许含 URI 字面量 ─────────────────
+    #    `goal_resources.py` 现在是零逻辑适配器。哪天有人往里塞回一段
+    #    "临时"实现,这条当场红 —— 它守的是「只有一份实现」。
+    delegated = os.path.join(REPO, "brain-mcp", "domains", "goal", "goal_resources.py")
+    if os.path.isfile(delegated):
+        src = open(delegated, encoding="utf-8").read()
+        body = "\n".join(ln for ln in src.splitlines()
+                         if not ln.lstrip().startswith("#"))
+        body = re.sub(r'""".*?"""', "", body, flags=re.S)          # 去掉 docstring
+        leaked = re.findall(r'"(?:area|goal)://[^"]*"', body)
+        chk("goal_resources 已是纯委派(无 URI 字面量)", not leaked, leaked)
 
     print("\ndomain kernel selftest: %d 过 · %d 败" % (sum(OK), len(OK) - sum(OK)))
     return all(OK)

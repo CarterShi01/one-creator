@@ -11,6 +11,7 @@
 
 ⚠️ 比的是**解析后的对象**不是字符串:JSON 键序与 indent 差异不该算失败。
 """
+import hashlib
 import json
 import os
 import sys
@@ -21,7 +22,6 @@ _REPO = os.path.dirname(_BRAIN)
 sys.path.insert(0, _BRAIN)
 import _paths  # noqa: F401,E402
 
-import goal_resources as LEGACY          # noqa: E402  今天那份手写实现 = 基准
 import egress as W                       # noqa: E402
 import reflect                           # noqa: E402
 
@@ -104,9 +104,13 @@ def main():
 
     print("── #3 读面零漂移 ────────────────────────────────────────────")
 
-    legacy_templates = {t["uriTemplate"]: t for t in LEGACY.templates()}
+    # 基准是 G0 录下的**旧手写实现的真实输出**(fixture 里的 `legacy_surface`)。
+    # G8 之后 `goal_resources.py` 已退化为对反射的委派,拿它当基准是自证,
+    # 所以基准必须是冻结的那一份。
+    legacy = BASELINE["legacy_surface"]
+    legacy_templates = {t["uriTemplate"]: t for t in legacy["__templates__"]}
     new_templates = {t["uriTemplate"]: t for t in reflect.resource_templates(GoalManager)}
-    chk("⑤ resource URI 集合相同(5 个)",
+    chk("⑤ resource URI 集合与冻结基线相同(5 个)",
         set(legacy_templates) == set(new_templates),
         sorted(set(legacy_templates) ^ set(new_templates)))
     same = all(legacy_templates[u] == new_templates.get(u) for u in legacy_templates)
@@ -115,43 +119,46 @@ def main():
             _diff("templates[%s]" % u, legacy_templates[u], new_templates.get(u))
     chk("⑤b 每条 template 的元数据(name/title/mimeType/annotations)相同", same)
 
-    for visibility in ("founder", "partner"):
-        expected = LEGACY.list_(visibility=visibility)
-        actual = reflect.resource_list(GoalManager, visibility=visibility)
-        ok = expected == actual
-        if not ok:
-            _diff("list_(%s).resources" % visibility,
-                  expected["resources"], actual["resources"])
-        chk("⑥ resources/list 有序相同 · visibility=%s(%d 条)"
-            % (visibility, len(expected["resources"])), ok)
+    # ── 内容断言:只在声明源自 G0 未变时跑 ──────────────────────────────
+    # 创始人改 goal/core/*.yaml 是正常操作,不该让这条假红;
+    # 但只要没改,它就是一条**逐字节**的真证明。
+    fresh = all(
+        hashlib.sha256(open(os.path.join(_REPO, "goal", "core", "%s.yaml" % name),
+                            "rb").read()).hexdigest() == digest
+        for name, digest in BASELINE["source_sha256"].items())
 
-    uris = ["area://index", "goal://index", "goal://focus"]
-    uris += ["area://%s" % a["slug"] for a in LEGACY._areas()]
-    uris += ["goal://%s" % g["slug"] for g in LEGACY._goals()]
-    mismatched = []
-    for uri in uris:
-        expected = LEGACY.read(uri, visibility="founder")
-        actual = reflect.read_uri(GoalManager, uri, visibility="founder")
-        # 比解析后的对象:JSON 键序/indent 不该算失败
-        e_block, a_block = expected["contents"][0], actual["contents"][0]
-        same_meta = ({k: v for k, v in e_block.items() if k != "text"}
-                     == {k: v for k, v in a_block.items() if k != "text"})
-        same_body = json.loads(e_block["text"]) == json.loads(a_block["text"])
-        if not (same_meta and same_body):
-            mismatched.append(uri)
-            _diff("read(%s).meta" % uri,
-                  {k: v for k, v in e_block.items() if k != "text"},
-                  {k: v for k, v in a_block.items() if k != "text"})
-            _diff("read(%s).body" % uri,
-                  json.loads(e_block["text"]), json.loads(a_block["text"]))
-    chk("⑦ %d 个 URI 的 read() 输出相同" % len(uris), not mismatched, mismatched)
+    if not fresh:
+        print("  ⏭  goal/core/*.yaml 已变(创始人改过),跳过内容断言 —— 结构断言仍已全跑")
+    else:
+        for visibility in ("founder", "partner"):
+            key = "__list_%s__" % ("founder" if visibility == "founder" else "scoped")
+            expected = legacy[key]
+            actual = reflect.resource_list(GoalManager, visibility=visibility)
+            ok = expected == actual
+            if not ok:
+                _diff("list_(%s).resources" % visibility,
+                      expected["resources"], actual["resources"])
+            chk("⑥ resources/list 有序相同 · visibility=%s(%d 条)"
+                % (visibility, len(expected["resources"])), ok)
 
-    # 文本层也比一遍 —— indent 与 ensure_ascii 若不同,这条会红而 ⑦ 不会
-    text_mismatch = [u for u in uris
-                     if LEGACY.read(u, visibility="founder")["contents"][0]["text"]
-                     != reflect.read_uri(GoalManager, u, visibility="founder")["contents"][0]["text"]]
-    chk("⑦b read() 的 text 逐字节相同(indent/ensure_ascii 一致)",
-        not text_mismatch, text_mismatch)
+        uris = [u for u in legacy if not u.startswith("__")]
+        mismatched, text_mismatch = [], []
+        for uri in sorted(uris):
+            e_block = legacy[uri]["contents"][0]
+            a_block = reflect.read_uri(GoalManager, uri,
+                                       visibility="founder")["contents"][0]
+            same_meta = ({k: v for k, v in e_block.items() if k != "text"}
+                         == {k: v for k, v in a_block.items() if k != "text"})
+            same_body = json.loads(e_block["text"]) == json.loads(a_block["text"])
+            if not (same_meta and same_body):
+                mismatched.append(uri)
+                _diff("read(%s).body" % uri,
+                      json.loads(e_block["text"]), json.loads(a_block["text"]))
+            if e_block["text"] != a_block["text"]:
+                text_mismatch.append(uri)
+        chk("⑦ %d 个 URI 的 read() 输出与 G0 旧实现相同" % len(uris), not mismatched, mismatched)
+        chk("⑦b read() 的 text 逐字节相同(indent/ensure_ascii 一致)",
+            not text_mismatch, text_mismatch)
 
     # founder-only 闸:partner 读 goal://focus 必须 not-found
     try:
