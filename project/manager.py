@@ -71,7 +71,9 @@ def _rows():
     if model_dir not in _sys.path:
         _sys.path.insert(0, model_dir)
     import project_resolver
-    return project_resolver.load_projects()
+    # ★ 把 store 解析出来的路径传下去 —— 否则 `OC_PROJECT_CORE` 重定向到 fixture 时,
+    #   归一器仍读真声明源(测试就测不到被注册的那条路径了)。
+    return project_resolver.load_projects(core=Project.__store__.path)
 
 
 def _visible(visibility):

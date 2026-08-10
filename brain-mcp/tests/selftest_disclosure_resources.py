@@ -160,7 +160,7 @@ def test_notebook_resources():
 
 
 GOAL_ENV = ("OC_PROJECT_DECL", "OC_GOAL_FOCUS", "OC_GOAL_AREAS", "OC_GOAL_GOALS",
-            "OC_ALLOW_DECL_OVERRIDE")
+            "OC_PROJECT_CORE", "OC_ALLOW_DECL_OVERRIDE")
 
 
 def test_project_goal_resources():
@@ -183,9 +183,23 @@ def test_project_goal_resources():
             f.write("version: 1\ngoals:\n"
                     "- slug: ship\n  area: venture\n  title: Ship\n  why: why\n"
                     "  horizon: 2026-Q4\n  success:\n  - works\n  status: active\n")
+        # ★ ADR 0103 A2:project 的读面同样已改由 ProjectManager 反射,读**自己的**
+        #   声明源(project/core/<slug>.yaml)而不是派生视图。所以它也要自己的 fixture。
+        project_core = os.path.join(root, "project-core")
+        os.makedirs(project_core)
+        for slug, exposure, body in (
+                ("public", "public", "public body"),
+                ("private", "private", "private body")):
+            with open(os.path.join(project_core, "%s.yaml" % slug), "w",
+                      encoding="utf-8") as f:
+                f.write("slug: %s\ntitle: %s\ncategory: lab\narea: venture\n"
+                        "exposure: %s\ngoals: [ship]\nmembers: [alice]\n"
+                        "description: %s\n"
+                        % (slug, slug.capitalize(), exposure, body))
         os.environ["OC_ALLOW_DECL_OVERRIDE"] = "1"
         os.environ["OC_GOAL_AREAS"] = areas_yaml
         os.environ["OC_GOAL_GOALS"] = goals_yaml
+        os.environ["OC_PROJECT_CORE"] = project_core
         with open(view, "w", encoding="utf-8") as f:
             json.dump({
                 "projects": [
@@ -246,7 +260,8 @@ def test_project_goal_resources():
                 os.environ[key] = value
         # 声明源换回真文件后要清缓存 —— store 按 mtime 缓存,换路径不换 mtime
         from goal.model import Area, Goal, Focus
-        for cls in (Area, Goal, Focus):
+        from project.model import Project
+        for cls in (Area, Goal, Focus, Project):
             cls.__store__.invalidate()
 
 

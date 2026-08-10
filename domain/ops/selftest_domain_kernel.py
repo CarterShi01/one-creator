@@ -99,14 +99,18 @@ def main():
     # ── ⑨ 已退化为委派的 resource 模块不许含 URI 字面量 ─────────────────
     #    `goal_resources.py` 现在是零逻辑适配器。哪天有人往里塞回一段
     #    "临时"实现,这条当场红 —— 它守的是「只有一份实现」。
-    delegated = os.path.join(REPO, "brain-mcp", "domains", "goal", "goal_resources.py")
-    if os.path.isfile(delegated):
+    for delegated in (os.path.join(REPO, "brain-mcp", "domains", "goal", "goal_resources.py"),
+                      os.path.join(REPO, "brain-mcp", "domains", "project",
+                                   "project_resources.py")):
+        if not os.path.isfile(delegated):
+            continue
         src = open(delegated, encoding="utf-8").read()
         body = "\n".join(ln for ln in src.splitlines()
                          if not ln.lstrip().startswith("#"))
         body = re.sub(r'""".*?"""', "", body, flags=re.S)          # 去掉 docstring
-        leaked = re.findall(r'"(?:area|goal)://[^"]*"', body)
-        chk("goal_resources 已是纯委派(无 URI 字面量)", not leaked, leaked)
+        leaked = re.findall(r'"(?:area|goal|project)://[^"]*"', body)
+        chk("%s 已是纯委派(无 URI 字面量)" % os.path.basename(delegated),
+            not leaked, leaked)
 
     print("\ndomain kernel selftest: %d 过 · %d 败" % (sum(OK), len(OK) - sum(OK)))
     return all(OK)

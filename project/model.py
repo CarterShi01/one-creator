@@ -61,7 +61,8 @@ def _header(slug, entry):
 
 
 class Project(Citizen,
-              store=YamlDir("project/core", key="slug", exclude=("labels",), header=_header),
+              store=YamlDir("project/core", key="slug", exclude=("labels",),
+                            header=_header, env="OC_PROJECT_CORE"),
               key="slug"):
     """一个项目 —— 身份、归属的 Area/Goal、成员可见性与物化落点。
 
