@@ -287,7 +287,8 @@
         "l3": {
           "tools": [
             "goal_upsert",
-            "area_upsert"
+            "area_upsert",
+            "focus_update"
           ]
         }
       },
@@ -348,6 +349,24 @@
           ],
           "writes": [
             "goal/core/areas.yaml"
+          ]
+        },
+        {
+          "api_binding": "brain-mcp/app/declare_api.py",
+          "approval": "explicit-human-confirmation",
+          "command_exposure": "l3",
+          "forbidden_fields": [],
+          "implemented_by": "goal/manager.py",
+          "kind": "patch",
+          "name": "focus_update",
+          "status": "implemented",
+          "tool": "focus_update",
+          "validate_after": [
+            "python3 goal/goal-ops/validate_goals.py",
+            "python3 project/materialize/model/validate_projects.py"
+          ],
+          "writes": [
+            "goal/core/focus.yaml"
           ]
         }
       ],
@@ -1169,6 +1188,15 @@
         "status": "implemented",
         "tool": "area_upsert"
       },
+      "focus_update": {
+        "api_binding": "brain-mcp/app/declare_api.py",
+        "approval": "explicit-human-confirmation",
+        "command_exposure": "l3",
+        "domain": "goal",
+        "kind": "patch",
+        "status": "implemented",
+        "tool": "focus_update"
+      },
       "goal_upsert": {
         "api_binding": "brain-mcp/app/declare_api.py",
         "approval": "explicit-human-confirmation",
@@ -1412,7 +1440,7 @@
     }
   },
   "schema_version": 1,
-  "source_sha256": "e1c4aada0e3c80101004c8a8918000d953766167e2c4c2a66b232d215191b356",
+  "source_sha256": "2a7402f37fc0d2c26b6aec13702e19ee0046c878f1a6d40a1489ba4843915884",
   "sources": [
     "team/domain.yaml",
     "project/domain.yaml",

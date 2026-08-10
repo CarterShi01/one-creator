@@ -21,6 +21,7 @@ from __future__ import annotations
 
 import json
 import os
+import re
 import sys
 
 _HERE = os.path.dirname(os.path.abspath(__file__))
@@ -62,17 +63,53 @@ APPROVAL_PARAMS = {
 
 # ── 地址工具 ─────────────────────────────────────────────────────────────────
 
+_PLACEHOLDER = re.compile(r"\{([^}]+)\}")
+
+
 def _is_template(address):
     return "{" in (address or "")
 
 
-def _template_param(address):
-    """`area://{area}` → `area`。"""
-    return address[address.index("{") + 1:address.index("}")]
+def _template_params(address):
+    """`team://surface/{project}/{scope}` → `["project", "scope"]`。
+
+    ⚠️ 原来这里叫 `_template_param`,只取第一个 `{}` —— 与 `_fill`、`read_uri` 三处
+    共同假设**恰好一个占位符**。goal(`area://{area}`)与 project(`project://{project}`)
+    都只有一个,所以打样期没压到;team 的两条读面各有两个,实测 134 个读点里
+    **36 个**因此 `ResourceNotFound`(2026-08-10 · handoff 014)。
+    """
+    return _PLACEHOLDER.findall(address)
+
+
+def _address_re(address):
+    """模板 → 匹配用的正则。每个占位符吃**一段**(不跨 `/`),字面量原样转义。
+
+    用正则而不是"按 `/` 切段"是因为占位符不一定落在段边界上
+    (`records://approval:{id}` 这类前缀式地址就不是)。
+    """
+    pattern, last = [], 0
+    for match in _PLACEHOLDER.finditer(address):
+        pattern.append(re.escape(address[last:match.start()]))
+        pattern.append(r"([^/]+)")
+        last = match.end()
+    pattern.append(re.escape(address[last:]))
+    return re.compile("^%s$" % "".join(pattern))
 
 
 def _fill(address, key):
-    return address[:address.index("{")] + str(key)
+    """把占位符逐个填上。`key` 是单值或**与占位符等长**的序列。"""
+    keys = [key] if isinstance(key, str) or not isinstance(key, (list, tuple)) else list(key)
+    names = _template_params(address)
+    if len(keys) != len(names):
+        raise ValueError("%s 有 %d 个占位符,listing 给了 %d 个:%r"
+                         % (address, len(names), len(keys), key))
+    out, last, index = [], 0, 0
+    for match in _PLACEHOLDER.finditer(address):
+        out.append(address[last:match.start()])
+        out.append(str(keys[index]))
+        last, index = match.end(), index + 1
+    out.append(address[last:])
+    return "".join(out)
 
 
 # ── ① 反射出 spec(纯数据,不碰 mcp)────────────────────────────────────────
@@ -207,11 +244,8 @@ def read_uri(manager_cls, uri, *, visibility="founder"):
             if not _visible(fn, visibility):
                 raise ResourceNotFound(uri)
             return _contents(uri, fn(manager, **_read_kwargs(fn, visibility)))
-        prefix = address[:address.index("{")]
-        if not str(uri).startswith(prefix):
-            continue
-        rest = uri[len(prefix):]
-        if not rest or "/" in rest:
+        match = _address_re(address).match(str(uri))
+        if not match:
             continue
         if any(uri == other.__address__
                for _n, other in manager_cls.methods(kind="read")
@@ -221,7 +255,10 @@ def read_uri(manager_cls, uri, *, visibility="founder"):
         if not _visible(fn, visibility):
             raise ResourceNotFound(uri)
         try:
-            return _contents(uri, fn(manager, rest, **_read_kwargs(fn, visibility)))
+            # 占位符按**出现顺序**依次传成位置参数 —— 方法签名
+            # (`surface_scoped(self, project, scope)`)与模板逐段对齐。
+            return _contents(uri, fn(manager, *match.groups(),
+                                     **_read_kwargs(fn, visibility)))
         except KeyError as error:
             raise ResourceNotFound(uri) from error
     raise ResourceNotFound(uri)
@@ -451,16 +488,18 @@ def _bind_resource(mcp, address, read, io):
     import inspect as _inspect
 
     if _is_template(address):
-        param = _template_param(address)
-        prefix = address[:address.index("{")]
+        params = _template_params(address)
 
         async def handler(*args, **kwargs):
-            return await io(read, prefix + str(kwargs.get(param, args[0] if args else "")))
+            # FastMCP 可能按名给、也可能按位给;两种都收,再按模板顺序回填成完整 URI。
+            values = [kwargs[name] if name in kwargs else args[index]
+                      for index, name in enumerate(params)]
+            return await io(read, _fill(address, values))
 
         handler.__signature__ = _inspect.Signature(
-            [_inspect.Parameter(param, _inspect.Parameter.POSITIONAL_OR_KEYWORD,
-                                annotation=str)])
-        handler.__annotations__ = {param: str, "return": str}
+            [_inspect.Parameter(name, _inspect.Parameter.POSITIONAL_OR_KEYWORD,
+                                annotation=str) for name in params])
+        handler.__annotations__ = {**{name: str for name in params}, "return": str}
     else:
         async def handler():
             return await io(read, address)

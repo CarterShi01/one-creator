@@ -141,8 +141,12 @@ def main():
     # 座舱要能读/搜中心 Memory 的正文(运行页的 Context 面),而 panel 是它的服务进程。
     # ⚠️ 与 `context_read` 不同:那一件仍**不在**本面(:8932 专属),因为它是**跨承载聚合**;
     #    这五件的作用域是单一 Memory 空间,且逐次过项目成员关系闸。
-    check("PANEL_SURFACE 恰好 59(声明写 + approval_prepare + team draft + WorkItem 建/读/验收 + Board 九件 + cron 只读 + 笔记读写 + 会话 + 中继 + 登录四件 + 我的手三件 + 中心 Memory 六件 + architecture 三件)",
-            len(BOT) == 59
+    # 59 → 60:`focus_update`(欠账 #1,ADR 0103 · lane-b `c43deab7`)。
+    # 这是**有意**加的面,不是漂移 —— `focus.yaml` 此前只能手改,而它是 `/ocgoal` 的第一落点。
+    # ⚠️ 它是在**重生 `.gen` 之后**才现形的:本断言经 `disclosure_catalog` 读派生名录,
+    #    名录不刷就看不见新 mutation。加面的人跑不到这条闸,只有跑全局生成器的人跑得到。
+    check("PANEL_SURFACE 恰好 60(声明写 + approval_prepare + team draft + WorkItem 建/读/验收 + Board 九件 + cron 只读 + 笔记读写 + 会话 + 中继 + 登录四件 + 我的手三件 + 中心 Memory 六件 + architecture 三件)",
+            len(BOT) == 60
             and "recall_notebook" in BOT
             and TEAM_DRAFTS <= BOT
             and {"memory_write", "record_append",

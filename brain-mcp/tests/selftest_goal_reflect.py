@@ -127,6 +127,30 @@ def main():
     # 反射器要拿 egress 裁剪器 —— 出境是 brain-mcp 的横切边界,声明层不自带第二份
     configure_ports(area_record=W.area_record, goal_record=W.goal_record)
 
+    print("── #0 地址模板:单占位符与多占位符 ─────────────────────────")
+    #
+    # `read_uri`/`_fill`/`_template_params` 曾**三处共同假设恰好一个占位符**。
+    # goal(`area://{area}`)与 project(`project://{project}`)都只有一个,所以打样期
+    # 没压到;team 的 `team://surface/{project}/{scope}` 与
+    # `team://resources/{project}/{hand}` 各有两个 —— 实测 134 个读点里 36 个
+    # `ResourceNotFound`(2026-08-10 · handoff 014)。这几条断言守着它别退回去。
+    chk("⓪ 单占位符仍只有一个参数",
+        reflect._template_params("area://{area}") == ["area"])
+    chk("⓪ 双占位符两个都取到",
+        reflect._template_params("team://surface/{project}/{scope}")
+        == ["project", "scope"])
+    chk("⓪ 占位符不必落在段边界上(前缀式地址)",
+        reflect._template_params("records://approval:{id}") == ["id"])
+    chk("⓪ _fill 单值与序列都收",
+        (reflect._fill("area://{area}", "venture"),
+         reflect._fill("team://surface/{project}/{scope}", ("oc", "build")))
+        == ("area://venture", "team://surface/oc/build"))
+    chk("⓪ 每个占位符只吃一段,不跨 `/`",
+        reflect._address_re("area://{area}").match("area://a/b") is None)
+    chk("⓪ 双占位符按出现顺序捕获",
+        reflect._address_re("team://surface/{project}/{scope}")
+        .match("team://surface/oc/build").groups() == ("oc", "build"))
+
     print("── #1 工具面零漂移 ──────────────────────────────────────────")
 
     tools = {t["name"]: t for t in reflect.tool_specs(GoalManager)}
