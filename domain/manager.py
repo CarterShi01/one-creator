@@ -37,18 +37,36 @@ class HumanConfirmation:
     name = "explicit-human-confirmation"
 
 
+# `name` 不能直接写成 `fn.__name__` —— 那会**覆盖函数真名**,而工具名 = 方法名。
+# 元数据里的 name 存成 `__name_meta__`。
+_ATTR_ALIASES = {"name": "name_meta"}
+
+
 def _mark(kind, **attrs):
     def decorate(fn):
         fn.__kind__ = kind
         for key, value in attrs.items():
-            setattr(fn, "__%s__" % key, value)
+            setattr(fn, "__%s__" % _ATTR_ALIASES.get(key, key), value)
         return fn
     return decorate
 
 
-def read(*, address=None, visibility="scoped"):
-    """读面。给了 `address` 就是 resource(零常驻),没给就是查询型 tool。"""
-    return _mark("read", address=address, visibility=visibility)
+def read(*, address=None, visibility="scoped", name=None, title=None,
+         list_title=None, priority=0.8, listing=None):
+    """读面。给了 `address` 就是 resource(零常驻),没给就是查询型 tool。
+
+    `name` / `title` / `priority` 是 MCP `resources/templates` 的条目元数据;
+    `list_title` 是 `resources/list` 里那条的标题(与模板标题**刻意可以不同** ——
+    模板面向协议、列表面向人)。
+
+    `listing() -> [(key, 标题)]` 只有**模板型**地址(带 `{}`)需要:
+    它让 `resources/list` 能把每个实例列出来。不给就只列模板本身。
+
+    ⚠️ `resources/list` 的次序 = **静态地址按定义序在前,模板实例按定义序在后**。
+    这不是随意约定,它复刻的是 `goal_resources.list_()` 的既有次序(打样对等性证明 #3)。
+    """
+    return _mark("read", address=address, visibility=visibility, name=name,
+                 title=title, list_title=list_title, priority=priority, listing=listing)
 
 
 def write(*, approval=None, revalidate=(), writes=()):

@@ -69,7 +69,10 @@ class GoalManager(Manager, owns=[Area, Goal], profile="goal-manager", domain="go
     """
 
     # ── @read ────────────────────────────────────────────────────────────
-    @read(address="area://index")
+    # ⚠️ 定义顺序承重:`resources/list` 按「静态地址定义序 → 模板实例定义序」排,
+    #    复刻 `goal_resources.list_()` 的既有次序(对等性证明 #3)。别重排这五个方法。
+    @read(address="area://index", name="area-index",
+          title="OC area declaration index", list_title="领域声明索引")
     def areas(self):
         """领域名册:配额与维持标准。"""
         records = [_shape("area_record", a) for a in _sorted_areas()]
@@ -78,7 +81,23 @@ class GoalManager(Manager, owns=[Area, Goal], profile="goal-manager", domain="go
                                          if r.get("status") == "active"),
                 "areas": records}
 
-    @read(address="area://{area}")
+    @read(address="goal://index", name="goal-index",
+          title="OC goal declaration index", list_title="目标声明索引")
+    def goals(self):
+        """目标名册:期限与成功判据。"""
+        records = [_shape("goal_record", g) for g in _sorted_goals()]
+        return {"count": len(records), "goals": records}
+
+    @read(address="goal://focus", name="goal-focus", visibility="founder",
+          title="Current OC focus declaration", list_title="当前焦点声明", priority=0.9)
+    def focus(self):
+        """当前主线与不做清单(founder-only)。"""
+        return Focus.current()
+
+    @read(address="area://{area}", name="area-declaration",
+          title="OC area declaration",
+          listing=lambda: [(a["slug"], "领域声明 · %s" % (a.get("title") or a["slug"]))
+                           for a in _sorted_areas() if a.get("slug")])
     def area(self, area: str):
         """单个领域声明。"""
         for row in _sorted_areas():
@@ -86,24 +105,16 @@ class GoalManager(Manager, owns=[Area, Goal], profile="goal-manager", domain="go
                 return _shape("area_record", row)
         raise KeyError("area://%s" % area)
 
-    @read(address="goal://index")
-    def goals(self):
-        """目标名册:期限与成功判据。"""
-        records = [_shape("goal_record", g) for g in _sorted_goals()]
-        return {"count": len(records), "goals": records}
-
-    @read(address="goal://{goal}")
+    @read(address="goal://{goal}", name="goal-declaration",
+          title="OC goal declaration",
+          listing=lambda: [(g["slug"], "目标声明 · %s" % (g.get("title") or g["slug"]))
+                           for g in _sorted_goals() if g.get("slug")])
     def goal(self, goal: str):
         """单个目标声明。"""
         for row in _sorted_goals():
             if row.get("slug") == goal:
                 return _shape("goal_record", row)
         raise KeyError("goal://%s" % goal)
-
-    @read(address="goal://focus", visibility="founder")
-    def focus(self):
-        """当前主线与不做清单(founder-only)。"""
-        return Focus.current()
 
     # ── @write ───────────────────────────────────────────────────────────
     @write(approval=HumanConfirmation, revalidate=("goal", "project"),
