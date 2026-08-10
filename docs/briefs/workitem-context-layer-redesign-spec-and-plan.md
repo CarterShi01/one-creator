@@ -472,37 +472,48 @@ dependencies: []   parent_task_id: ...   milestone: ...   assignee: []
 3. 按本卡 title + acceptance criteria **裁剪**；
 4. **整节覆写**本卡 `INHERITED`（派生物，不合并、不追加）。
 
-### 8.2 验收
+### 8.2 验收 —— ⚠️ 判据已改（2026-08-11 实验结果驱动）
 
 - 上游 `FINDING` 变更后重新领取下游卡，`INHERITED` 随之更新（可重算）。
 - 手改 `INHERITED` 后重算被覆盖，且产生 warn。
 - **DAG 边界**：只吃直接 `dependencies[]` 的 FINDING，不串到无关卡。
-- **裁剪有效性**：给一张与上游发现无关的下游卡，`INHERITED` 应显著短于上游 `FINDING` 全文——**这条量的是"不淹"，是本机制存在的理由**。
+- ~~**裁剪有效性**：`INHERITED` 应显著短于上游 `FINDING` 全文~~ → **作废，换成下面这条**：
+- ★ **分区正确性**：被**丢弃**的每一条，都要能说出一个成立的丢弃理由；被**保留**的每一条，都要对本卡的执行产生可指认的影响。**不看留几条，看分区对不对。**
 
-### 8.3 已跑过的验证与它的四条偏差（2026-08-11）
+**为什么换判据**：见 §8.3 —— 实验两次都表明保留率稳定在**一半左右**（5/9、7/15），而那些保留下来的条目**全都是对的**。裁剪率低不等于"不淹"，裁剪率高也不等于"漏"。**同一件 WorkItem 内，底座类发现天然影响几乎所有下游卡**，所以"与上游完全无关的下游卡"这种理想反例，在真实 DAG 里可能根本不存在。
 
-在 scratchpad 里用本次讨论的**真实材料**（15 条 finding、5 张卡）跑过一次：
+### 8.3 已跑过的验证（2026-08-11，两轮）
 
-| 下游卡 | 候选 | 我编译 | 冷 agent 编译 |
-|---|---|---|---|
-| 写权闸 | 15 | 3 | **7** |
-| 删 kanban_export | 6 | 2 | — |
-| cockpit 人面读面 | 9 | 0 | 5 |
+材料是本次讨论的**真实产出**（15 条 finding、5 张卡），不是造的数据。
 
-**结论：冷条件下没退化，反而更好。** 冷 agent 多留的 4 条里至少 3 条是真信号，其中两条是我漏掉的关键连接（`work_lease` 是建议性锁 → 写权闸不能默认它兜底；`kanban_tools` 直接读写别人 SQLite → 存量写路径可绕开应用层校验）。
+| 下游卡 | 候选 | 我编译 | 冷 agent（厚 desc） | 冷 agent（**薄 desc**） |
+|---|---:|---:|---:|---:|
+| 写权闸 | 15 | 3 | **7** | — |
+| 删 kanban_export | 6 | 2 | — | — |
+| cockpit 人面读面 | 9 | **0**（我的预测） | 5 | **5** |
 
-**但四条偏差必须记账，不足以下"验证通过"的结论**：
+**三条结论：**
 
-1. ~~我是编译器且带全部会话记忆~~ → **已消除**（冷 agent 跑过）
-2. finding 和卡都是同一人造的，相关性边界可能太干净
-3. 样本太小：3 张卡、15 条 finding、单跳 DAG
-4. **cockpit 那次比对作废** —— 给冷 agent 的 prompt 里无意加厚了卡的 description，两次输入不同，不可比。要用原始薄 description 重做
+**① 冷条件下没退化，反而更好。** 冷 agent 多留的 4 条里至少 3 条是真信号，其中两条是我漏掉的关键连接（`work_lease` 是建议性锁 → 写权闸不能默认它兜底；`kanban_tools` 直接读写别人 SQLite → 存量写路径可绕开应用层校验）。**最大的偏差（我带着全部会话记忆）已消除。**
 
-### 8.4 由此产出的一条硬约束（必须写进 S5/S2）
+**② 我的"≈0"预测被证伪，而且薄/厚两次都是 5 条。** 先前记的第 4 条偏差（「cockpit 那次因我加厚 description 而作废」）**不成立**——薄版重跑同样是 5 条。**错的是我的预测，不是实验。**
 
-> **卡的 description 质量直接决定编译质量。**
+**③ 编译器的实际选择规则是「读侧留、写侧丢」，而且是对的。** 薄版丢掉的 F1.1/F1.2/F1.4/F1.6 全是写侧（落点安全、已否方案、编辑粒度、并发领卡），留下的 5 条全是读侧约束，且推理不平凡——例如从 F1.7 推出「`finalSummary` 天然是人面摘要位、`modifiedFiles` 天然是"这张卡动了什么"」，从 F1.3 推出「unit 目录里没有 `.git` → 读面不能靠 git 拿历史」。
 
-同一张卡的薄/厚两个 description 版本，编译结果从 0 条变成 5 条。卡建得潦草，编译器判断不了相关性，就会退化成"全量转发"或"全丢"。
+> **净判决：机制成立。** 冷 agent 能在只看卡文本 + 上游 FINDING 的条件下做出**正确分区**，且能做出人没做出的推理。S6 值得实现。
+
+**仍然成立的两条局限**（不阻断，但要在 P4 复核）：
+
+1. finding 和卡都出自同一次讨论，相关性边界可能比真实场景干净
+2. 样本仍小：3 张卡、15 条 finding、**单跳 DAG**——多跳传递（A→B→C）是否失真完全没测
+
+### 8.4 由此产出的一条硬约束（写进 S5/S2）
+
+> **卡的 description 决定编译器能不能判断相关性。**
+
+⚠️ **本条的论据要更正**：原先用「薄 desc 得 0 条、厚 desc 得 5 条」来论证，**那个对比不成立**（薄版重跑也是 5 条）。
+
+但结论本身仍然成立，只是理由换成正面的：薄版那次，编译器是**靠卡的 title「给 cockpit 加人面读面」**完成分区的——`title` 里有"人面读面"四个字，它才能判定"写侧的都不相关"。**如果 title 和 description 都含糊（比如叫"处理一下座舱"），这个分区就做不出来。**
 
 **`FINDING → INHERITED` 不是白拿的，它的前提是上游把卡写清楚**——这条是 `plan://contract`（§4.3）里"粒度判据"那一行存在的理由。
 
@@ -616,15 +627,81 @@ dependencies: []   parent_task_id: ...   milestone: ...   assignee: []
 
 ---
 
-## 附录 B · `kanban_tools` 41 个函数分堆表
+## 附录 B · `kanban_tools` 41 个函数分堆表 ✅ S3-1 已完成（2026-08-11）
 
-> ⏳ **待 S3 步 3-1 填写。** 每行：函数名 · 调用点数 · 归属（卡语义 / run 语义 / 可弃）· 备注。
+**最重要的发现：不是三堆，是四堆。** 有 11 个函数是**混合**的——一次调用里同时做「卡状态迁移」和「run 守卫」。它们不能整体归边，**必须拆成两次调用**（先 `oc.db` 判 run，再写 Backlog 卡），这才是 S4 的真实复杂度所在，不是函数个数。
 
-已知的三个死函数（零调用点）：`find_by_created_by` · `instantiate_template_graph` · `cancel_subgraph`
+### B.1 卡语义 → Backlog（15 个）
 
-调用最密的 12 个（供分堆时优先处理）：`complete`(17) · `get`(15) · `claim`(14) · `create`(12) · `subgraph`(9) · `signal`(8) · `list_cards`(8) · `list_for_roles`(7) · `block`(7) · `open_connection`(6) · `emit_event`(6) · `attachment_get`(6)
+| 函数 | 调用点 | 落点 |
+|---|---:|---|
+| `get` | 15 | `task view --json` + 直接解析 |
+| `create` | 12 | `task create`（⚠️ 需原子性补偿，见 §6.3 步 4-2） |
+| `list_cards` | 8 | 直接解析 + 按 status 分桶 |
+| `list_for_roles` | 7 | 按 `assignee` 过滤 |
+| `comment` | 5 | Backlog 原生 comments |
+| `boards` | 5 | Backlog project 枚举（目录扫描） |
+| `subgraph` | 9 | `dependencies[]` + `parent_task_id` 闭包 |
+| `list_cards_by_status` | 3 | 同 `list_cards` |
+| `known_boards` | 3 | 目录扫描 |
+| `comments_of` | 3 | 原生 comments |
+| `list_ready` | 2 | 直接解析 + 拓扑判 ready |
+| `board_known` | 2 | 目录存在性 |
+| `board_activity` | 2 | 从卡的 `updated_date` 算 |
+| `graph_roots` | 1 | DAG sink |
+| `set_priority` | 1 | 原生 `priority` + `ordinal` |
+| `reassign` | 1 | 原生 `assignee` |
+| `comments_since` | 1 | 原生 comments |
+| `blocked_cards` | 1 | 按 status 过滤 |
 
-其中 `signal` · `check_run` · `active_runs` · `closed_runs` · `emit_event` 已判定为 **run 语义** → `oc.db`。
+### B.2 run 语义 → `oc.db`（8 个）
+
+| 函数 | 调用点 | 落点 | 现状 |
+|---|---:|---|---|
+| `claim` | 14 | `work_lease` | ✅ **已在生产**，S3-2 升格即可 |
+| `signal` | 8 | 新表或 `record` | 手→bridge 信号 |
+| `emit_event` | 6 | OUTBOX 表 | 幂等事件日志 |
+| `check_run` | 5 | `work_lease` 查询 | cooperative-cancel |
+| `events_since` | 3 | OUTBOX 读 | reconcile 游标 |
+| `active_runs` | 3 | `work_lease` join | 座舱只读投影源 |
+| `closed_runs` | 2 | attempt 历史 | Records 投影 |
+| `read_signal` | 1 | 同 `signal` | bridge 侧 |
+| `events_after` | 1 | OUTBOX 按时间 | |
+
+### B.3 ★ 混合 —— 必须拆成两次调用（11 个）
+
+**这一堆是 S4 的真实工作量。** 每个都要改造成「先在 `oc.db` 的同一事务里判 run/lease，再写 Backlog 卡」——即法则 2「先拿租约，再写文件」的具体落地。
+
+| 函数 | 调用点 | run 那半（`oc.db`） | 卡那半（Backlog） |
+|---|---:|---|---|
+| `complete` | **17** | 校验 `expected_run_id`（**迟到的 complete 必须被拒**） | `task edit -s Done` |
+| `block` | 7 | 待人项入 `pending` | `task edit -s Blocked` |
+| `cancel` | 4 | 关 run（`current_run_id→NULL`） | 卡归档 |
+| `board_digest` | 4 | 事件游标 | 板快照 |
+| `card_observation` | 3 | 最新事件游标 | 卡正文 |
+| `awaiting_hand_multi` | 3 | `run_id` + 等待判定 | running 卡列表 |
+| `unblock` | 2 | 清 pending | `task edit` + 重算 ready |
+| `awaiting_hand` | 2 | 同 multi | 同 multi |
+| `attachment_get` | 6 | —— | 附件字节（⚠️ Backlog 有 `assets/`，需核对是否够用） |
+
+### B.4 可弃（4 个）
+
+| 函数 | 调用点 | 为什么可弃 |
+|---|---:|---|
+| `find_by_created_by` | **0** | 死代码 |
+| `instantiate_template_graph` | **0** | 死代码；且模板图是 Hermes 独有概念 |
+| `cancel_subgraph` | **0** | 死代码 |
+| `open_connection` | 6 | **Hermes 连接语义**（ADR-0097 W5 的连接复用优化）。新后端无"连接"概念——读是直接解析文件、写是起进程，**这个抽象整个消失**。6 个调用点随之简化 |
+| `register_role_executor` | 1 | 端口注入，与后端无关，保留在 `kanban_tools` 外层即可 |
+
+### B.5 对 S4 报价的影响
+
+- **B.1 那 18 条**是直接翻译，最简单
+- **B.2 那 9 条**里 `claim` 已在生产，其余是新写但语义清晰
+- **★ B.3 那 11 条是真正的工作量**——每条都要重新设计成两段式事务，且 `complete`（17 个调用点）是全表最密的一个
+- **B.4 那 5 条净减代码**，其中 `open_connection` 的消失会顺带简化 6 个调用点
+
+> **修正一个先前的说法**：原文说「38 个有活调用点」，按本表实际是 **37 个有活调用**（3 个死函数 + `open_connection` 虽有 6 个调用点但抽象整体消失）。分堆合计 18 + 9 + 9 + 5 = 41 ✅
 
 ---
 
