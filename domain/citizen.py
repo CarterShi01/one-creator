@@ -48,6 +48,14 @@ class CitizenNotFound(KeyError):
     """按 key 取不到。**刻意继承 KeyError** —— 既有调用方按 KeyError 接(goal/api.py)。"""
 
 
+class ConflictError(CitizenError):
+    """CAS 前置不成立 —— 有人在你读到之后改过它。
+
+    **刻意与 InvariantError 分开**:那个是"你写的东西不合法",这个是"你基于的版本过期了"。
+    调用方对两者的正确反应不同(前者改内容重试,后者重读再重试)。
+    """
+
+
 class InvariantError(CitizenError):
     """不变量不成立。写路径据此回滚。"""
 
@@ -332,8 +340,7 @@ class Citizen:
                     if default is not MISSING:
                         entry[name] = default
 
-            ordered = {n: entry[n] for n in cls.__fields__ if n in entry}
-            ordered.update({k: v for k, v in entry.items() if k not in ordered})
+            ordered = cls._ordered(entry)
 
             probe = cls._from_row(dict(ordered, **{cls.__key__: key}))
             errors = probe.check()
@@ -351,6 +358,126 @@ class Citizen:
 
         return {"ok": True, "file": store.path, cls.__key__: key,
                 "created": created, "entry": ordered}
+
+
+    # ── 写族的另外两种(A1a 从 workitem 摸出来的形态)────────────────────
+    @classmethod
+    def _begin_write(cls, key, kinds, expected=None):
+        """三种写形态共用的开场:契约核对 · key 形状 · CAS 前置。
+
+        返回 `(operation, store, old_row)`。**调用方负责持锁** —— 锁在各自的
+        `with store.lock(key)` 里,因为回滚也要在锁内。
+        """
+        operation = current_operation()
+        if operation is None or operation.kind not in kinds or operation.target is not cls:
+            raise CitizenError("%s 的写必须经拥有它的 Manager.invoke() 调用" % cls.__name__)
+        if not KEY_RE.match(str(key or "")):
+            raise CitizenError("%s 的 %s 形状非法:%r" % (cls.__name__, cls.__key__, key))
+        store = cls.__store__
+        if not isinstance(store, (YamlList, YamlDir)):
+            raise CitizenError("%s 的 store 不支持写" % cls.__name__)
+        old = next((r for r in store.read() if r.get(cls.__key__) == key), None)
+        if old is None:
+            raise CitizenNotFound("%s://%s" % (cls.scheme(), key))
+        precondition = operation.precondition
+        if precondition is not None:
+            actual = old.get(precondition.field)
+            if actual != expected:
+                raise ConflictError(
+                    "%s://%s 的 %s 是 %r,调用方以为是 %r —— 有人在你读到之后改过它"
+                    % (cls.scheme(), key, precondition.field, actual, expected))
+        return operation, store, dict(old)
+
+    @classmethod
+    def _commit(cls, store, key, entry, original, operation, after_write):
+        """三种写形态共用的收尾:不变量 → 落盘 → 校验 → 红则整文件回滚。"""
+        probe = cls._from_row(dict(entry, **{cls.__key__: key}))
+        errors = probe.check()
+        if errors:
+            raise InvariantError("; ".join(errors))
+        created = store.write_entry(key, entry)
+        try:
+            _run_validators(operation.validators)
+        except Exception:
+            store.restore(original, key)
+            raise
+        if after_write:
+            after_write()
+        return created
+
+    @classmethod
+    def transition(cls, key, expected=None, *, bump=None, after_write=None):
+        """状态迁移。只改 `state_field`,**别的字段一个都不碰**。
+
+        `bump` 是可选的 `server_managed` 字段增量(如 `{"revision": old+1}`)——
+        它由基座填而不是方法体填,因为"谁能填 server_managed"这件事必须只有一个答案。
+        """
+        operation, store, old = cls._begin_write(key, ("transition",), expected)
+        field_name = operation.state_field
+        current = old.get(field_name)
+        if operation.from_states and current not in operation.from_states:
+            raise CitizenError(
+                "%s://%s 的 %s 是 %r,只能从 %s 迁到 %r"
+                % (cls.scheme(), key, field_name, current,
+                   list(operation.from_states), operation.to_state))
+        with store.lock(key):
+            original = store.snapshot(key)
+            entry = {k: v for k, v in old.items() if k != cls.__key__}
+            entry[field_name] = operation.to_state
+            for name, value in (bump or {}).items():
+                if not cls.__fields__[name].server_managed:
+                    raise CitizenError("bump 只能填 server_managed 字段:%s" % name)
+                entry[name] = value
+            ordered = cls._ordered(entry)
+            cls._commit(store, key, ordered, original, operation, after_write)
+        return {"ok": True, "file": store.path, cls.__key__: key,
+                "from": current, "to": operation.to_state, "entry": ordered}
+
+    @classmethod
+    def append(cls, key, entries, expected=None, *, server_fields=None, after_write=None):
+        """往数组字段追加 —— **只增不改**,按 `operation.identity` 去重。
+
+        `server_fields` 是每条要盖上的服务端值(时钟等);调用方给的同名键**被覆盖**,
+        因为那正是 `server_managed` 的意思。
+        """
+        operation, store, old = cls._begin_write(key, ("append",), expected)
+        if not isinstance(entries, list) or not entries:
+            raise CitizenError("append 的条目必须是非空数组")
+        existing = list(old.get(operation.into) or [])
+
+        def identity_of(item):
+            return tuple(item.get(name) for name in operation.identity)
+
+        seen = {identity_of(item) for item in existing} if operation.identity else set()
+        fresh = []
+        for item in entries:
+            if not isinstance(item, dict):
+                raise CitizenError("append 的每条必须是 object")
+            row = dict(item)
+            row.update(server_fields or {})
+            if operation.identity:
+                mark = identity_of(row)
+                if mark in seen:
+                    continue                       # 幂等:同一条再追加一次是 no-op
+                seen.add(mark)
+            fresh.append(row)
+
+        with store.lock(key):
+            original = store.snapshot(key)
+            entry = {k: v for k, v in old.items() if k != cls.__key__}
+            entry[operation.into] = existing + fresh
+            ordered = cls._ordered(entry)
+            cls._commit(store, key, ordered, original, operation, after_write)
+        return {"ok": True, "file": store.path, cls.__key__: key,
+                "appended": len(fresh), "skipped": len(entries) - len(fresh),
+                "entry": ordered}
+
+    @classmethod
+    def _ordered(cls, entry):
+        """按声明序排,未知键追加在后 —— 与 `upsert` 同一条规则(落盘字节靠它)。"""
+        ordered = {n: entry[n] for n in cls.__fields__ if n in entry}
+        ordered.update({k: v for k, v in entry.items() if k not in ordered})
+        return ordered
 
 
 # ── 写后校验 ────────────────────────────────────────────────────────────────

@@ -342,10 +342,18 @@ class YamlDir:
         self.invalidate()
 
     def write_entry(self, name, entry, header=None):
-        """整文件重写(条目边界 == 文件边界)。返回是否新增。**调用方负责持锁。**"""
+        """整文件重写(条目边界 == 文件边界)。返回是否新增。**调用方负责持锁。**
+
+        ⚠️ **主键要写回文档且排在最前。** `Citizen.upsert` 传进来的 `entry` 是**不含主键**的
+        (那边 key 由 `render_entry` 补)。这边文档本身就是条目,主键不写回去,
+        下次 `read()` 就认不出它是谁 —— `document_errors` 那条「文件名也是身份」
+        正是为这种情况准备的。排最前是为了与 `_apply_project` 的 `{"slug": slug, …}` 同序。
+        """
         path = self.path_for(name)
         created = not os.path.isfile(path)
-        body = yaml.safe_dump(dict(entry), allow_unicode=True,
+        document = {self.key: name}
+        document.update({k: v for k, v in entry.items() if k != self.key})
+        body = yaml.safe_dump(document, allow_unicode=True,
                               default_flow_style=False, sort_keys=False)
         prefix = header if header is not None else (
             self.header(name, entry) if self.header else "")

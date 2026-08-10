@@ -22,12 +22,14 @@ stdlib + PyYAML。**不许 import pydantic,不许 import brain-mcp。**
 依赖方向恒为 **brain-mcp → domain → citizen**,永不反向。
 """
 from . import schema
+from .operation import cas
 from .citizen import (
     KEY_RE,
     BrokenRef,
     Citizen,
     CitizenError,
     CitizenNotFound,
+    ConflictError,
     InvariantError,
     registry as citizen_registry,
     run_script,
@@ -48,21 +50,25 @@ from .field import (
 )
 from .manager import (
     HumanConfirmation,
+    append,
     Manager,
     compile,  # noqa: A004 —— 门上的动词名,故意与 builtin 同名
     read,
     registry as manager_registry,
+    transition,
     write,
 )
 from .operation import OperationSpec, ValidatorSpec, current_operation
 from .store import StoreError, YamlDir, YamlDoc, YamlList
 
 __all__ = [
-    "BrokenRef", "Citizen", "CitizenError", "CitizenNotFound", "InvariantError",
+    "BrokenRef", "Citizen", "CitizenError", "CitizenNotFound", "ConflictError",
+    "InvariantError",
     "Field", "HumanConfirmation", "KEY_RE", "Manager", "MISSING", "OperationSpec",
     "StoreError", "ValidatorSpec",
     "YamlDir", "YamlDoc", "YamlList",
     "citizen_registry", "compile", "derived", "field", "founder_only", "invariant",
     "current_operation", "item", "manager_registry", "maxlen", "nonempty", "read",
-    "run_script", "schema", "server_managed", "transition_only", "truncate", "write",
+    "append", "cas", "run_script", "schema", "server_managed", "transition",
+    "transition_only", "truncate", "write",
 ]

@@ -27,9 +27,11 @@ approval 上下文与 mutation audit 是 brain-mcp 的横切安全边界,由运�
 """
 import inspect
 
-from .operation import OperationSpec, operation_context
+from .operation import WRITE_KINDS, OperationSpec, operation_context
 
-_KINDS = ("read", "write", "compile")
+# 方法 kind 闭集:读 · 编译 · 写族三种(write / transition / append)。
+# 写族由 operation.WRITE_KINDS 定义 —— **别在这里另抄一份**。
+_KINDS = ("read", "compile", *WRITE_KINDS)
 
 
 class HumanConfirmation:
@@ -86,6 +88,43 @@ def write(*, target, fields, approval=None, revalidate=(), writes=(), status="im
                  revalidate=spec.validators, writes=spec.writes)
 
 
+def transition(*, target, state_field, to, from_=(), approval=None, revalidate=(),
+               writes=(), precondition=None, status="implemented"):
+    """**状态迁移** —— 把 `state_field` 从 `from_` 之一迁到 `to`。
+
+    与 `@write` 的分工是硬的:`@write` 改**数据字段**,`transition` 改**状态**,
+    两者不许混(`OperationSpec` 会拒 `transition` 带 `patch_fields`)。
+    要在迁移的同时改数据?**拆成两个操作** —— 否则"这次调用到底改了什么"取决于参数,
+    而那正是 typed 契约要消灭的东西。
+
+    被改的状态字段应声明成 `transition_only`:`@write` 碰不到它,只有这里能。
+    `from_` 为空表示不限来源(慎用 —— 状态机的价值一半在"不许从哪来")。
+    """
+    spec = OperationSpec("transition", target=target, state_field=state_field,
+                         to_state=to, from_states=tuple(from_), approval=approval,
+                         validators=tuple(revalidate), writes=tuple(writes),
+                         precondition=precondition, status=status)
+    return _mark("transition", operation=spec, approval=spec.approval,
+                 revalidate=spec.validators, writes=spec.writes)
+
+
+def append(*, target, into, identity=(), approval=None, revalidate=(),
+           writes=(), precondition=None, status="implemented"):
+    """**追加**一条进数组字段 —— 只增不改,按 `identity` 去重。
+
+    台账/审计这一类:「同一条关注点可以先 shifted 后 broken,两条都要留着,
+    因为它是怎么一步步变坏的正是人补上理解的那部分」(`workitem_service.append_ledger`)。
+    读侧要"当前怎样"自己取末条,**写侧不许覆盖**。
+
+    元素里的服务端字段(`at` 时钟 · `acked` 初值)声明成 `server_managed`,由基座填。
+    """
+    spec = OperationSpec("append", target=target, into=into, identity=tuple(identity),
+                         approval=approval, validators=tuple(revalidate),
+                         writes=tuple(writes), precondition=precondition, status=status)
+    return _mark("append", operation=spec, approval=spec.approval,
+                 revalidate=spec.validators, writes=spec.writes)
+
+
 def compile(*, gate=None, status="implemented"):             # noqa: A001
     """编译面 —— 返回**判断素材**,不返回结论。
 
@@ -128,25 +167,78 @@ class Manager:
 
     @classmethod
     def _validate_operations(cls):
-        """类创建时就拒绝漂移的写契约,不把错误拖到一次线上调用。"""
-        for name, fn in cls.methods(kind="write"):
+        """类创建时就拒绝漂移的写契约,不把错误拖到一次线上调用。
+
+        **签名与契约必须逐字对上** —— 这是整套设计的地基:manifest、MCP schema、
+        写路径三者都从同一个 `OperationSpec` 出,签名一旦和它不一致,
+        那三样就开始各说各的。三种写形态各有各的"应有签名":
+
+            write       key + patch_fields                       (+ 前置参数)
+            transition  key                          (+ 额外证据参数,+ 前置参数)
+            append      key + 一个装条目的参数           (+ 前置参数)
+        """
+        for name, fn in cls.methods():
             spec = fn.__operation__
+            if not spec.writes_truth:
+                continue
             if spec.target not in cls.__owns__:
                 raise TypeError("%s.%s target 不在 owns" % (cls.__name__, name))
-            unknown = set(spec.patch_fields) - set(spec.target.__fields__)
-            if unknown:
-                raise TypeError("%s.%s 声明了未知字段:%s"
-                                % (cls.__name__, name, sorted(unknown)))
-            protected = {field for field in spec.patch_fields
-                         if spec.target.__fields__[field].write_locked}
-            if protected:
-                raise TypeError("%s.%s 暴露 write-locked 字段:%s"
-                                % (cls.__name__, name, sorted(protected)))
+            fields = spec.target.__fields__
             parameters = set(inspect.signature(fn).parameters) - {"self", "cls"}
-            expected = {spec.target.__key__, *spec.patch_fields}
-            if parameters != expected:
-                raise TypeError("%s.%s 签名与 OperationSpec 不一致:%s != %s"
-                                % (cls.__name__, name, sorted(parameters), sorted(expected)))
+            expected = {spec.target.__key__}
+            if spec.precondition is not None:
+                expected.add(spec.precondition.param)
+                if spec.precondition.field not in fields:
+                    raise TypeError("%s.%s 的 CAS 字段不存在:%s"
+                                    % (cls.__name__, name, spec.precondition.field))
+
+            if spec.kind == "write":
+                unknown = set(spec.patch_fields) - set(fields)
+                if unknown:
+                    raise TypeError("%s.%s 声明了未知字段:%s"
+                                    % (cls.__name__, name, sorted(unknown)))
+                protected = {f for f in spec.patch_fields if fields[f].write_locked}
+                if protected:
+                    raise TypeError("%s.%s 暴露 write-locked 字段:%s"
+                                    % (cls.__name__, name, sorted(protected)))
+                expected |= set(spec.patch_fields)
+                if spec.mode == "create" and spec.idempotency_param:
+                    expected.add(spec.idempotency_param)
+                if parameters != expected:
+                    raise TypeError("%s.%s 签名与 OperationSpec 不一致:%s != %s"
+                                    % (cls.__name__, name, sorted(parameters), sorted(expected)))
+
+            elif spec.kind == "transition":
+                target_field = fields.get(spec.state_field)
+                if target_field is None:
+                    raise TypeError("%s.%s 的 state_field 不存在:%s"
+                                    % (cls.__name__, name, spec.state_field))
+                # 状态字段必须是 transition_only —— 否则 @write 也能改它,
+                # 状态机就只是一个"建议",而不是约束。
+                if not target_field.transition_only:
+                    raise TypeError("%s.%s 迁移的 %s 必须声明成 transition_only"
+                                    % (cls.__name__, name, spec.state_field))
+                allowed = set(target_field.choices or ())
+                bad = ({spec.to_state} | set(spec.from_states)) - allowed if allowed else set()
+                if bad:
+                    raise TypeError("%s.%s 的状态不在 %s.choices 里:%s"
+                                    % (cls.__name__, name, spec.state_field, sorted(bad)))
+                # transition 允许带额外证据参数(如 artifact_index_ref),只要求必含 key/前置
+                if not expected <= parameters:
+                    raise TypeError("%s.%s 签名缺 %s"
+                                    % (cls.__name__, name, sorted(expected - parameters)))
+
+            elif spec.kind == "append":
+                into = fields.get(spec.into)
+                if into is None:
+                    raise TypeError("%s.%s 的 into 字段不存在:%s"
+                                    % (cls.__name__, name, spec.into))
+                if not expected <= parameters:
+                    raise TypeError("%s.%s 签名缺 %s"
+                                    % (cls.__name__, name, sorted(expected - parameters)))
+                if len(parameters - expected) != 1:
+                    raise TypeError("%s.%s 必须恰好有一个装条目的参数,得到:%s"
+                                    % (cls.__name__, name, sorted(parameters - expected)))
 
     # ── 反射入口 ─────────────────────────────────────────────────────────
     @classmethod
@@ -184,7 +276,7 @@ class Manager:
             gate = getattr(fn, "__gate__", None)
             if gate is not None and not gate(self):
                 raise RuntimeError("%s.%s 当前不可用" % (self.__class__.__name__, name))
-        if spec.kind == "write":
+        if spec.writes_truth:
             with operation_context(spec):
                 return fn(self, *args, **kwargs)
         return fn(self, *args, **kwargs)

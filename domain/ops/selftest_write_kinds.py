@@ -1,0 +1,167 @@
+#!/usr/bin/env python3
+"""写族三形态的**最小冒烟**(ADR 0103 · A1)。
+
+    python3 domain/ops/selftest_write_kinds.py
+
+`@write` 已由 goal 打样压测过。这里只压新长出来的两种与两个新修饰,
+用一个玩具公民、临时目录,不碰任何真声明源:
+
+    @transition   状态迁移 + from_ 闸 + transition_only 强制
+    @append       只增不改 + identity 去重 + server_managed 覆盖
+    precondition  CAS 前置(A1a:workitem 六条里四条带它,goal 一条都没有)
+    YamlDir       每实例一份文件
+
+**它不是 workitem 的替身。** 真压测在 A3 —— 这里只保证基座自己站得住,
+让 A2/P2 不必等 workitem 才发现基座错了。
+"""
+import os
+import shutil
+import sys
+import tempfile
+
+REPO = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
+if REPO not in sys.path:
+    sys.path.insert(0, REPO)
+
+from domain import (                                              # noqa: E402
+    Citizen, ConflictError, HumanConfirmation, Manager, YamlDir, YamlList,
+    append, cas, field, item, nonempty, server_managed, transition,
+    transition_only, write,
+)
+from domain.citizen import CitizenError                            # noqa: E402
+
+OK = []
+
+
+def chk(label, cond, got=None):
+    print(("  ✓ " if cond else "  ✗ ") + label + ("" if cond else "\n      got: %r" % (got,)))
+    OK.append(bool(cond))
+
+
+def expect(label, exc, fn):
+    try:
+        fn()
+    except exc:
+        chk(label, True)
+        return
+    except Exception as error:                                     # noqa: BLE001
+        chk(label, False, "抛了 %s 不是 %s" % (type(error).__name__, exc.__name__))
+        return
+    chk(label, False, "没抛")
+
+
+def main():
+    root = tempfile.mkdtemp(prefix="oc-write-kinds-")
+    listing = os.path.join(root, "tickets.yaml")
+    with open(listing, "w", encoding="utf-8") as stream:
+        stream.write("version: 1\ntickets:\n- slug: t1\n  title: One\n  status: open\n"
+                     "  revision: 1\n  ledger: []\n")
+    boxes = os.path.join(root, "boxes")
+    os.makedirs(boxes)
+    with open(os.path.join(boxes, "b1.yaml"), "w", encoding="utf-8") as stream:
+        stream.write("slug: b1\ntitle: Box One\n")
+
+    class Ticket(Citizen, store=YamlList(listing, "tickets"), key="slug"):
+        """玩具工单。"""
+        title: str = nonempty()
+        status: str = transition_only("open", choices=("open", "accepted", "cancelled"))
+        revision: int = server_managed(1)
+        ledger: list = field(factory=list, item=item())
+
+    class Box(Citizen, store=YamlDir(boxes, key="slug"), key="slug"):
+        """玩具盒子(每实例一份文件)。"""
+        title: str = nonempty()
+
+    class Toys(Manager, owns=[Ticket, Box], profile="toy-manager", domain="toy"):
+        """玩具域。"""
+
+        @write(target=Ticket, fields=("title",))
+        def ticket_rename(self, slug: str, title: str = None):
+            """改标题。"""
+            return Ticket.upsert(slug, {"title": title})
+
+        @transition(target=Ticket, state_field="status", to="accepted",
+                    from_=("open",), precondition=cas(), approval=HumanConfirmation)
+        def ticket_accept(self, slug: str, expected_revision: int = None,
+                          evidence: str = None):
+            """验收。带一个额外证据参数 —— transition 允许。"""
+            return Ticket.transition(slug, expected_revision,
+                                     bump={"revision": expected_revision + 1})
+
+        @append(target=Ticket, into="ledger", identity=("ref", "verdict"),
+                precondition=cas())
+        def ticket_log(self, slug: str, entries: list = None,
+                       expected_revision: int = None):
+            """记一条台账。"""
+            return Ticket.append(slug, entries, expected_revision,
+                                 server_fields={"at": "FIXED-CLOCK"})
+
+        @write(target=Box, fields=("title",))
+        def box_rename(self, slug: str, title: str = None):
+            """改盒子标题。"""
+            return Box.upsert(slug, {"title": title})
+
+    toys = Toys()
+
+    print("── @transition ────────────────────────────────────────────")
+    out = toys.invoke("ticket_accept", "t1", 1, evidence="e://1")
+    chk("① 迁移落地 open → accepted", out["from"] == "open" and out["to"] == "accepted", out)
+    chk("① bump 了 server_managed 字段", Ticket.get("t1").revision == 2)
+    expect("② from_ 闸:已 accepted 不能再 accept", CitizenError,
+           lambda: toys.invoke("ticket_accept", "t1", 2, evidence="e://2"))
+    expect("③ CAS:版本不对要抛 ConflictError", ConflictError,
+           lambda: toys.invoke("ticket_accept", "t1", 99, evidence="e://3"))
+
+    print("── @append ────────────────────────────────────────────────")
+    entries = [{"ref": "c://1", "verdict": "met"}, {"ref": "c://2", "verdict": "broken"}]
+    out = toys.invoke("ticket_log", "t1", entries, 2)
+    chk("④ 追加两条", out["appended"] == 2, out)
+    chk("④ server_managed 由基座盖",
+        all(row["at"] == "FIXED-CLOCK" for row in Ticket.get("t1").ledger))
+    out = toys.invoke("ticket_log", "t1", entries + [{"ref": "c://3", "verdict": "new"}], 2)
+    chk("⑤ identity 去重:重复的跳过,只进新的",
+        out["appended"] == 1 and out["skipped"] == 2, out)
+    chk("⑤ 既有条目一条没被改", len(Ticket.get("t1").ledger) == 3)
+
+    print("── 契约闸(类创建期就该拒)──────────────────────────────────")
+
+    def bad_transition_field():
+        class Bad(Manager, owns=[Ticket], profile="p", domain="d"):
+            """x。"""
+            @transition(target=Ticket, state_field="title", to="accepted")
+            def go(self, slug: str):
+                """x。"""
+    expect("⑥ 迁移一个非 transition_only 字段应拒", TypeError, bad_transition_field)
+
+    def bad_state_value():
+        class Bad2(Manager, owns=[Ticket], profile="p", domain="d"):
+            """x。"""
+            @transition(target=Ticket, state_field="status", to="bogus")
+            def go(self, slug: str):
+                """x。"""
+    expect("⑦ 迁到 choices 之外的状态应拒", TypeError, bad_state_value)
+
+    def bad_write_locked():
+        class Bad3(Manager, owns=[Ticket], profile="p", domain="d"):
+            """x。"""
+            @write(target=Ticket, fields=("revision",))
+            def go(self, slug: str, revision: int = None):
+                """x。"""
+    expect("⑧ @write 暴露 server_managed 字段应拒", TypeError, bad_write_locked)
+
+    print("── YamlDir ────────────────────────────────────────────────")
+    out = toys.invoke("box_rename", "b1", "Renamed")
+    chk("⑨ 每实例一份文件也能 upsert", Box.get("b1").title == "Renamed", out)
+    chk("⑨ 落点就是那个文件", out["file"].endswith("boxes"))
+
+    print("── 越权 ───────────────────────────────────────────────────")
+    expect("⑩ 绕过 invoke 直调 transition 应拒", CitizenError,
+           lambda: Ticket.transition("t1", 1))
+
+    shutil.rmtree(root, ignore_errors=True)
+    print("\nwrite kinds selftest: %d 过 · %d 败" % (sum(OK), len(OK) - sum(OK)))
+    return all(OK)
+
+
+if __name__ == "__main__":
+    sys.exit(0 if main() else 1)
