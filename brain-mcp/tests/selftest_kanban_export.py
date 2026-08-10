@@ -27,6 +27,12 @@ def check(desc, cond, got=None):
     print(("PASS " if cond else "FAIL ") + desc + ("" if cond or got is None else f" — {got!r}"))
 
 
+# ★ 2026-08-11:同 `selftest_kanban_batch` —— **先把 HERMES_HOME 指到临时目录再 import**。
+# 此前固定板名落在**真实的** `~/.hermes` 下,于是①不幂等(第二次跑 UNIQUE 冲突)
+# ②污染用户真实 home。`kanban_db` 在 import 期解析 root,晚设等于没设。
+_TMP = tempfile.mkdtemp(prefix="oc-kanban-export-selftest-")
+os.environ["HERMES_HOME"] = _TMP
+
 try:
     import hermes_native
     kb = hermes_native.kb()
@@ -36,7 +42,6 @@ except Exception as error:  # noqa: BLE001
 
 import kanban_export as KE  # noqa: E402
 
-_TMP = tempfile.mkdtemp(prefix="oc-kanban-export-selftest-")
 BOARD = "kexp-selftest-board"
 
 try:

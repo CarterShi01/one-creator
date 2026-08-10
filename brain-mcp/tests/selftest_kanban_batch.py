@@ -28,6 +28,18 @@ def check(desc, cond, got=None):
     print(("PASS " if cond else "FAIL ") + desc + ("" if cond or got is None else f" — {got!r}"))
 
 
+# ★ 2026-08-11:**先把 HERMES_HOME 指到临时目录,再 import**。
+#
+# 此前本测试用固定板名 `kbatch-selftest-board`,而板落在**真实的** `~/.hermes`
+# 下(`_TMP` 建了却根本没用来放库)。两个后果:
+#   ① 不幂等 —— 第一次跑建出 t-triage…t-done,第二次跑
+#      `UNIQUE constraint failed: tasks.id` 当场炸。所以它**只在干净机器上绿过一次**。
+#   ② 污染用户真实 Hermes home,与「离线 · 确定性 · 零花费」三条硬性质相悖。
+#
+# 顺序要紧:`hermes_cli.kanban_db` 在 import 期就解析 root,晚设等于没设。
+_TMP = tempfile.mkdtemp(prefix="oc-kanban-batch-selftest-")
+os.environ["HERMES_HOME"] = _TMP
+
 try:
     import hermes_native
     kb = hermes_native.kb()
@@ -37,7 +49,6 @@ except Exception as error:  # noqa: BLE001
 
 import kanban_tools as K  # noqa: E402
 
-_TMP = tempfile.mkdtemp(prefix="oc-kanban-batch-selftest-")
 BOARD = "kbatch-selftest-board"
 
 try:

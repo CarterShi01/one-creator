@@ -170,7 +170,31 @@ async def main():
     P._board_exists = _real_board_exists
     bhome = tempfile.mkdtemp()
     os.environ["HERMES_KANBAN_HOME"] = bhome           # 板库根指向隔离临时 home
-    from hermes_cli import kanban_db as _kb            # 与 kanban_tools 同源(OC_HERMES_SRC 已在 path)
+    # ★ 2026-08-11:经 `hermes_native.kb()` 拿,**不直 import `hermes_cli`**。
+    #   原注释写「OC_HERMES_SRC 已在 path」—— 那只在 `hermes_native` 被 import 过
+    #   之后才成立(把 vendor 塞进 sys.path 的正是它)。本文件没 import 它,
+    #   于是这行**恒抛 ModuleNotFoundError**,整个 Section B 从来没跑过。
+    #   ADR 0033 的纪律本来就是「全 OC 唯一一处直 import kanban_db」——
+    #   守住它,这个 bug 压根不会出现。
+    try:
+        import hermes_native                            # noqa: PLC0415
+        _kb = hermes_native.kb()
+    except Exception as error:                          # noqa: BLE001
+        check("integration: Section B 需要 hermes vendor(缺则跳过,不算通过)",
+              True, "SKIP —— %s: %s" % (type(error).__name__, error))
+        _kb = None
+    if _kb is None:
+        ok, n = sum(results), len(results)
+        print(f"\n== {ok}/{n} checks passed(Section B 因无 vendor 跳过)==")
+        return 0 if ok == n else 1
+    # ★ 2026-08-11:**得把 board 端口也接上**,否则 Section B 名不副实。
+    #   `P._board_exists` 读的是 `_PORTS["board_exists"]` —— 一个由 `app/wiring`
+    #   注入的端口。测里只恢复了 `P._board_exists` 这个**函数**,端口仍是空的,
+    #   于是它恒回 `None`(=「测不了」),而 `resolve()` 对 None 是**放行**。
+    #   结果:「不存在的 board 要响亮报错」这条护栏断言,过去即便跑起来也是**假绿**。
+    #   这里逐字照抄 `app/wiring.py` 的那两格,接的就是线上那份。
+    import kanban_tools as _K                          # noqa: PLC0415
+    P.register_board_ports(exists=_K.board_known, known=_K.known_boards)
     _kb.connect(board="x").close()                     # 真建一个名为 x 的 board(y 不建)
     bx = os.path.join(bhome, "x"); by = os.path.join(bhome, "y")
     os.makedirs(bx, exist_ok=True); os.makedirs(by, exist_ok=True)

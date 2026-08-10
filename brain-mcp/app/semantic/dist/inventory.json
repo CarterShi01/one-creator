@@ -1,10 +1,10 @@
 {
   "cockpit_revision": "sha256:e53ddc1a07b012900890e3c8bc41dd2b9114a830aaa8085b0c59b34f1bc8c53b",
   "counts": {
-    "brain_tools": 97,
+    "brain_tools": 98,
     "cockpit_nav_keys": 13,
     "commands": 10,
-    "current_design": 59,
+    "current_design": 60,
     "panel_routes": 18,
     "semantic_cards": 29
   },
@@ -33,6 +33,7 @@
       "cron_runs",
       "cron_status",
       "cron_update",
+      "focus_update",
       "goal_upsert",
       "hand_issue",
       "hand_list",
@@ -180,6 +181,7 @@
       "runtime-storage-plane.md",
       "semantic-handbook.md",
       "storage-plane.md",
+      "system-directory-functional-view.md",
       "system-model.md",
       "system-topology.md",
       "task-plane.md",
@@ -272,5 +274,5 @@
     ]
   },
   "schema_version": 1,
-  "source_revision": "sha256:932c1d8f9ae0cee2f76ddcfabf6e28eac333cb83e2f4e082654fa2aba3c1ccdb"
+  "source_revision": "sha256:c2ac5041fc6feb5060a645f8cc869dc9cf1f0d2afe6610dab453d466f3377486"
 }
