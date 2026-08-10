@@ -310,6 +310,26 @@ def held_by(board, card_id):
         return None
 
 
+def held_map(board):
+    """一块板上**全部**鲜活租约:`{card_id: {holder, run_id, expires_in_s}}`。
+
+    给座舱投影用。**一次查询,不是逐卡查** —— 一块板 200 张卡走 `held_by` 就是 200 次
+    往返(N+1),而看板每次刷新都要全量。座舱的成本敏感度在 `adapters/kanban.py:26`
+    那条注释里已经吃过一次亏(扫描随历史线性增长),不重复。
+    """
+    try:
+        now = time.time()
+        with _conn() as conn:
+            rows = conn.execute(
+                "SELECT card_id, holder, run_id, expires_at FROM work_lease"
+                " WHERE board=? AND expires_at >= ?", (str(board or ""), now)).fetchall()
+        return {r["card_id"]: {"holder": r["holder"], "run_id": r["run_id"],
+                               "expires_in_s": int(float(r["expires_at"]) - now)}
+                for r in rows}
+    except Exception:  # noqa: BLE001 — 投影读不到就是没有,不崩座舱
+        return {}
+
+
 def release(board, task_id):
     """work_signal 终态(done/blocked/failed)即时释放;失败静默(TTL 兜底)。"""
     try:

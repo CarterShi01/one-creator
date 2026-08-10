@@ -54,6 +54,27 @@ export const BOARD_COLUMNS = [
 export type BoardColumn = (typeof BOARD_COLUMNS)[number];
 
 /** 看板上的一张卡(metadata-only)。 */
+/**
+ * 一张卡上的**领取租约**(S4f,2026-08-11)。
+ *
+ * ★ 这一列**只能由 OC 出**:Backlog 没有 lease 概念,Hermes 也没有 holder 身份。
+ *   座舱上"这张卡现在谁占着、还有多久过期"是人判断**要不要插手**的第一信息 ——
+ *   一张 running 卡究竟是"有人正在做"还是"某只手崩了、租约还没过期",
+ *   在此之前座舱是分不出来的。
+ *
+ * `expires_in_s` 是**服务端算好的剩余秒数**,不是绝对时间戳:前端不该拿本地时钟去减
+ * 服务端时间(两边时钟不同步时会算出负数或虚假的"还很久")。
+ *
+ * 刻意**不出** run_id:卡上已经有一个 `run_id`(run-id 守卫用),租约里再出一个会让
+ * 消费者分不清该信哪个。租约的 run_id 是内部定序用的,不是给人看的。
+ */
+export interface CardLease {
+  /** `user/hand` —— 谁占着。 */
+  holder: string;
+  /** 剩余秒数;拿不到是 `null`。 */
+  expires_in_s: number | null;
+}
+
 export interface BoardCardBrief {
   id: string;
   title: string;
@@ -64,6 +85,8 @@ export interface BoardCardBrief {
    * `null` = 这张卡当前没有活跃 run,**不是 0**。
    */
   run_id: number | null;
+  /** 领取租约;`null` = 当前没有人占着(或租约已过期)。见 `CardLease`。 */
+  lease: CardLease | null;
 }
 
 /**

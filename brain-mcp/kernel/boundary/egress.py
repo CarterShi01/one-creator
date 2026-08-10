@@ -314,7 +314,31 @@ def board_card(raw):
         "status": board_status(c.get("status")),
         "priority": (str(c.get("priority"))[:16] if c.get("priority") not in (None, "") else None),
         "run_id": int(run_id) if isinstance(run_id, int) and not isinstance(run_id, bool) else None,
+        "lease": _lease(c.get("lease")),
     }
+
+
+def _lease(raw):
+    """租约投影(S4f,2026-08-11):`{holder, expires_in_s}`,没有则 `None`。
+
+    **这一列只能由 OC 出** —— Backlog 没有 lease 概念,Hermes 也没有 holder 身份。
+    座舱上"这张卡现在谁占着、还有多久过期"是人判断"要不要插手"的第一信息。
+
+    ⚠️ 本函数**只做投影,不查库**(构造式白名单纪律):调用方先用
+    `work_lease.held_map(board)` 一次拿全板租约再喂进来。逐卡查会是 N+1,
+    而看板每次刷新都要全量 —— `adapters/kanban.py:26` 那条注释已经为扫描成本吃过一次亏。
+
+    `run_id` 刻意**不**出境:卡上已经有 `run_id`(run-id 守卫用),租约里再出一个
+    会让消费者分不清该信哪个。租约的 run_id 是**内部定序**用的,不是给人看的。
+    """
+    if not isinstance(raw, dict):
+        return None
+    holder = str(raw.get("holder") or "").strip()
+    if not holder:
+        return None
+    expires = raw.get("expires_in_s")
+    return {"holder": holder[:80],
+            "expires_in_s": int(expires) if isinstance(expires, int) else None}
 
 
 def board(raw, per_column=200):
