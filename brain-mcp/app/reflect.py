@@ -246,18 +246,63 @@ def register_tools(mcp, manager_cls, *, io, only=None):
     return registered
 
 
+def _mcp_signature(fn):
+    """方法签名 → **MCP 面**的签名。
+
+    三处改写(每一处都承重):
+      · 去掉 `self`
+      · `Area` 这类 Citizen 注解改成 `str | None` —— 线上传的是 key,
+        且 FastMCP 用 pydantic 建 schema,喂它一个 Citizen 类会炸
+      · 追加 approval 三元组与 `ctx`
+
+    ⚠️ FastMCP 从 `inspect.signature()` + `get_type_hints()` 建 inputSchema,
+    所以包装函数**必须带真签名**;`**kwargs` 会让它生成一个空 schema(静默的、
+    只有连上真客户端才会发现的那种坏)。
+    """
+    import inspect as _inspect
+    import typing
+
+    hints = typing.get_type_hints(fn)
+    params, annotations = [], {}
+    for name, parameter in _inspect.signature(fn).parameters.items():
+        if name in ("self", "cls"):
+            continue
+        annotation = hints.get(name, parameter.annotation)
+        if _citizen_of(annotation) is not None:
+            annotation = typing.Optional[str]        # Citizen → key 字符串
+        default = (None if parameter.default is _inspect.Parameter.empty
+                   and annotation is typing.Optional[str] else parameter.default)
+        params.append(parameter.replace(annotation=annotation, default=default))
+        annotations[name] = annotation
+
+    if getattr(fn, "__kind__", None) == "write":
+        for extra in ("approval_ref", "approval_choice", "approval_source"):
+            params.append(_inspect.Parameter(extra, _inspect.Parameter.KEYWORD_ONLY,
+                                             default=None, annotation=typing.Optional[str]))
+            annotations[extra] = typing.Optional[str]
+    params.append(_inspect.Parameter("ctx", _inspect.Parameter.KEYWORD_ONLY,
+                                     default=None, annotation=typing.Optional[Context]))
+    annotations["ctx"] = typing.Optional[Context]
+    annotations["return"] = dict
+    return _inspect.Signature(params), annotations
+
+
 def _bind_tool(mcp, manager_cls, spec, io):
     name = spec["name"]
 
-    async def tool(**kwargs):
+    async def tool(*args, **kwargs):
         approval = {k: kwargs.pop(k, None)
                     for k in ("approval_ref", "approval_choice", "approval_source")}
         kwargs.pop("ctx", None)
         return await io(call_write, manager_cls, name, kwargs, **approval)
 
-    tool.__name__ = name
+    signature, annotations = _mcp_signature(dict(manager_cls.methods())[name])
+    tool.__name__ = name                      # ★ FastMCP 在 decoration 时读它
+    tool.__qualname__ = name
     tool.__doc__ = spec["description"]
-    mcp.tool(name=name, description=spec["description"])(tool)
+    tool.__signature__ = signature
+    tool.__annotations__ = annotations
+    mcp.tool()(tool)                          # 与既有 *_api.register 同款调用形状
     return name
 
 
@@ -291,16 +336,30 @@ def register_resources(mcp, manager_cls, *, io, principal=None, role=None,
 
 
 def _bind_resource(mcp, address, read, io):
+    """注册一条 resource。模板型的 handler **必须带与模板变量同名的真参数** ——
+    FastMCP 靠签名把 URI 里的段绑给参数。"""
+    import inspect as _inspect
+
     if _is_template(address):
         param = _template_param(address)
         prefix = address[:address.index("{")]
 
-        async def handler(**kwargs):
-            return await io(read, prefix + str(kwargs[param]))
+        async def handler(*args, **kwargs):
+            return await io(read, prefix + str(kwargs.get(param, args[0] if args else "")))
+
+        handler.__signature__ = _inspect.Signature(
+            [_inspect.Parameter(param, _inspect.Parameter.POSITIONAL_OR_KEYWORD,
+                                annotation=str)])
+        handler.__annotations__ = {param: str, "return": str}
     else:
         async def handler():
             return await io(read, address)
 
-    handler.__name__ = address.replace("://", "_").replace("{", "").replace("}", "")
+        handler.__signature__ = _inspect.Signature([])
+        handler.__annotations__ = {"return": str}
+
+    name = address.replace("://", "_").replace("{", "").replace("}", "").replace("/", "_")
+    handler.__name__ = name
+    handler.__qualname__ = name
     mcp.resource(address)(handler)
     return 1

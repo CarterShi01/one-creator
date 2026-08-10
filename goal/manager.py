@@ -128,7 +128,8 @@ class GoalManager(Manager, owns=[Area, Goal], profile="goal-manager", domain="go
         legacy = _LEGACY.get("goal_upsert")
         if legacy is None:
             raise RuntimeError("goal_upsert 未接线(G3 过渡期须注入 legacy 端口)")
-        return legacy(slug, why, area, title, horizon, success)
+        # 旧 applier 收的是 slug 字符串;反射器已把它强制成 Area 对象,这里换回去。
+        return legacy(slug, why, getattr(area, "key", area), title, horizon, success)
 
     @write(approval=HumanConfirmation, revalidate=("goal", "project"),
            writes=("goal/core/areas.yaml",))

@@ -149,40 +149,24 @@ def register(mcp, *, io, persona=None):
         return await io(team_upsert, scope, name, body, None, approval_ref,
                         approval_choice, approval_source)
 
-    async def goal_upsert_tool(slug: str, why: str, area: str | None = None,
-                               title: str | None = None,
-                               horizon: str | None = None, success: list[str] | None = None,
-                               approval_ref: str | None = None,
-                               approval_choice: str | None = None,
-                               approval_source: str | None = None,
-                               ctx: Context | None = None) -> dict:
-        """建/改**目标**声明(goal/core/goals.yaml —— 有终点的那一层)。
-        **status 不可由此设**(完成/放弃是创始人的判断);budget 已搬至领域。
-        area = 归属领域(单值,新建必填,ADR 0076)。"""
-        return await io(goal_upsert, slug, why, area, title, horizon, success, None,
-                        approval_ref, approval_choice, approval_source)
-
-    async def area_upsert_tool(slug: str, why: str, title: str | None = None,
-                               standard: str | None = None,
-                               objects: list[str] | None = None,
-                               approval_ref: str | None = None,
-                               approval_choice: str | None = None,
-                               approval_source: str | None = None,
-                               ctx: Context | None = None) -> dict:
-        """建/改**领域**声明(goal/core/areas.yaml —— 永不结束、持配额的那一层)。
-        **budget 与 status 不可由此设** —— 它们是 project-learner 被考核的分母,
-        指标不能被被测者修改(Goodhart,ADR 0073 裁决 D / 0076)。
-        新建一律 budget=0 / status=paused,激活须创始人在私域手改。"""
-        return await io(area_upsert, slug, why, title, standard, objects, None,
-                        approval_ref, approval_choice, approval_source)
-
     # FastMCP 在 decoration 时读取函数名；必须先改名再注册。
     project_upsert_tool.__name__ = "project_upsert"
     team_upsert_tool.__name__ = "team_upsert"
-    goal_upsert_tool.__name__ = "goal_upsert"
-    area_upsert_tool.__name__ = "area_upsert"
-    for tool in (project_upsert_tool, team_upsert_tool, goal_upsert_tool, area_upsert_tool):
+    for tool in (project_upsert_tool, team_upsert_tool):
         mcp.tool()(tool)
+
+    # ── goal / area:改由 GoalManager 反射注册(ADR 0103 G5)──────────────────
+    #
+    # 工具名、schema、行为**逐字节不变** —— 对等性证明 #1 在
+    # `tests/selftest_goal_reflect.py` 里逐条盯着(参数集 · 无 budget/status ·
+    # area 是 active 领域 enum · approval 三元组)。
+    #
+    # project / team **仍走上面的手写注册**:它们的公民还没迁,打样只碰 goal。
+    # 那两个公民迁完后,这整个 register() 退化成一句 reflect.register_tools。
+    import reflect
+    from goal.manager import GoalManager
+    reflect.register_tools(mcp, GoalManager, io=io,
+                           only={"goal_upsert", "area_upsert"})
 
 
 def selftest():
