@@ -313,7 +313,9 @@
           "python3 project/materialize/compile/apply.py"
         ],
         "validate": [
-          "python3 project/materialize/model/validate_projects.py"
+          "python3 project/materialize/model/validate_projects.py",
+          "python3 project/project-ops/selftest_schema_coverage.py",
+          "python3 project/project-ops/selftest_lifecycle.py"
         ]
       },
       "refs": [
@@ -1199,7 +1201,10 @@
       ],
       "ops": {
         "validate": [
-          "python3 workitem/workitem-ops/validate_workitems.py"
+          "python3 workitem/workitem-ops/validate_workitems.py",
+          "python3 workitem/workitem-ops/selftest_model.py",
+          "python3 workitem/workitem-ops/selftest_manager.py",
+          "python3 workitem/workitem-ops/selftest_citizen_path.py"
         ]
       },
       "refs": [
@@ -2211,7 +2216,7 @@
     }
   },
   "schema_version": 1,
-  "source_sha256": "2e3b26e0038db4408c0819defc8e27826df711abec2c92d95c6eec682de9c70c",
+  "source_sha256": "580f902969727a0ad08241b447f55bb5af0bdd5eb13088789cf420e2718cad55",
   "sources": [
     "team/domain.yaml",
     "project/domain.yaml",

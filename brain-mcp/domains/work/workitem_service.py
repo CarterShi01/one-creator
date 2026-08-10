@@ -11,7 +11,6 @@ import _repo
 from ports import PortSet
 import workitem_model as MODEL
 import workitem_operations as OPS
-from domain import ConflictError as _ConflictError
 from workitem_errors import WorkItemConflict, WorkItemError, WorkItemValidationError
 from workitem_store import WorkItemStore
 
@@ -95,6 +94,20 @@ def live_authorities():
             for item in projects
         },
     }
+
+
+def _conflict_error():
+    """公民层的 `ConflictError`,**惰性取**(理由见 `bind_root` 里的注释)。
+
+    取不到就退回一个永不匹配的私有异常 —— 声明层缺席时不该把 `except` 变成裸 `Exception`。
+    """
+    try:
+        from domain import ConflictError                       # noqa: PLC0415
+        return ConflictError
+    except Exception:                                          # noqa: BLE001
+        class _Never(Exception):
+            pass
+        return _Never
 
 
 class WorkItemService:
@@ -331,7 +344,12 @@ class WorkItemService:
             # 公民抛的是 `domain.ConflictError`;`WorkItemConflict` 留着是因为
             # `store.replace` 那一层仍会抛它。两个都要 —— 落 failed 态本身撞车
             # **不该盖掉原始错误**,原始错误才是调用方要看的那个。
-            except (WorkItemConflict, _ConflictError):
+            #
+            # ⚠️ `domain` 在**函数内**导入,不在模块顶层:本模块的调用方不都把仓根
+            #    放在 sys.path 上(`workflows/scripts/selftest_workflow.py` 就没有),
+            #    顶层导入会让整个模块在那种上下文里 import 不进来。
+            #    —— 2026-08-11 实测炸过一次,而那个选测不在 run-selftests 的清单里。
+            except (WorkItemConflict, _conflict_error()):
                 pass
             raise
 

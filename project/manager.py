@@ -84,7 +84,10 @@ class ProjectManager(Manager, owns=[Project], profile="project-manager", domain=
                          "hand": "hermes",
                          "skills": ["project-governance"],
                          "manager_note": "project-learner 是只读组合诊断,不是 Project 写 manager。",
-                         "ops": {"validate": ["python3 project/materialize/model/validate_projects.py"],
+                         # 同 workitem:schema 覆盖对账与生命周期闸此前没人调度。
+                         "ops": {"validate": ["python3 project/materialize/model/validate_projects.py",
+                                              "python3 project/project-ops/selftest_schema_coverage.py",
+                                              "python3 project/project-ops/selftest_lifecycle.py"],
                                  "checkup": ["python3 project/project-ops/checkup.py"],
                                  "materialize": ["python3 project/materialize/compile/apply.py"]},
                          "commands": [{"name": "project", "purpose": "explicit-domain-entry",

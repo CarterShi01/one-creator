@@ -266,6 +266,9 @@ mutations:
 ops:
   validate:
   - python3 workitem/workitem-ops/validate_workitems.py
+  - python3 workitem/workitem-ops/selftest_model.py
+  - python3 workitem/workitem-ops/selftest_manager.py
+  - python3 workitem/workitem-ops/selftest_citizen_path.py
 manager:
   status: implemented
   profile: workitem-manager

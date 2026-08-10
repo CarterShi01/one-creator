@@ -118,6 +118,12 @@ authorities = lambda: {
 }
 runtime = WorkItemService(WorkItemStore(root=workitem_root), authority_provider=authorities,
                           kanban=K)
+# ★ 2026-08-11(ADR 0103 · G8):`create_with_root` 底下已是公民,要接运行期端口。
+#   用 `app/wiring.wire_workitem_citizen(service=)` —— **线上与离线共用同一份接线**,
+#   底料换成这份临时 store + 假看板。不另写一套:第二份接线会漂,
+#   漂了之后测的就不是线上那条路(本轮 selftest_ledger / _workitem_api 都栽在这)。
+import wiring as _WIRING  # noqa: E402
+_WIRING.wire_workitem_citizen(service=runtime)
 out = W.instantiate(wf, board="one-creator", run_id="rtest", workitems=runtime)
 ids = out["tasks"]
 actual_board = out["workitem"]["runtime"]["board_ref"][len("kanban://"):]

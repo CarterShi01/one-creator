@@ -99,6 +99,8 @@ mutations:
 ops:
   validate:
   - python3 project/materialize/model/validate_projects.py
+  - python3 project/project-ops/selftest_schema_coverage.py
+  - python3 project/project-ops/selftest_lifecycle.py
   checkup:
   - python3 project/project-ops/checkup.py
   materialize:

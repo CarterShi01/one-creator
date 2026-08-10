@@ -198,6 +198,18 @@ class WorkItemManager(Manager, owns=[WorkItem], profile="workitem-manager",
                           # 治理面(⑥),类说不出来的那几项 —— 逐字来自迁移前的手写 manifest
                           "hand": "hermes",
                           "skills": ["workitem-governance"],
+                          # ★ 2026-08-11:把守着本次公民迁移的三个闸**声明进来**。
+                          #   它们此前只在有人手动想起来时才跑 —— 既不在 CI、
+                          #   也不在任何域的 `ops.validate` 里,而它们守的是:
+                          #     selftest_model        117 条:类是 schema 的超集(ADR 0108 的依据)
+                          #     selftest_manager       35 条:五种写 kind 的语义
+                          #     selftest_citizen_path       :**直写路径恒为零**(回归闸)
+                          #   `ops.validate` 会与 `revalidate=` 派生的那条**合并**,不是替换。
+                          "ops": {"validate": [
+                              "python3 workitem/workitem-ops/selftest_model.py",
+                              "python3 workitem/workitem-ops/selftest_manager.py",
+                              "python3 workitem/workitem-ops/selftest_citizen_path.py",
+                          ]},
                           "commands": [{"name": "work",
                                         "purpose": "explicit-domain-entry",
                                         "phases": ["inspect", "intake", "plan",
