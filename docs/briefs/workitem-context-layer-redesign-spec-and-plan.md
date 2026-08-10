@@ -22,7 +22,7 @@
 
 | 阶段 | 干什么 | 出口 | 阻断后续? |
 |---|---|---|---|
-| **P0** | 前置验证：三个未知数 | 走 A 还是 B 方案 | ✅ 全阻断 |
+| ~~**P0**~~ | ~~前置验证：三个未知数~~ | ✅ **已完成** → 走 A 方案 | — |
 | **P1** | 窄 spike：并发领取 + 崩溃 reclaim | 验收 3/4/8 条通过 | ✅ 阻断 P3+ |
 | **P2** | `oc.db` `work_lease` 从建议性升格为权威 | 定序面就位 | ✅ 阻断 P3+ |
 | **P3** | 卡 = 信箱：四个 SECTION + 写权闸 | 层 2 的载体就位 | ✅ 阻断 P4/P5 |
@@ -35,25 +35,25 @@
 
 ---
 
-## 2. P0 —— 前置验证（阻断门）
+## 2. P0 —— 前置验证 ✅ 已完成（2026-08-11，v1.50.1）
 
-### 2.1 三个未知数
+**结论：A 方案成立，B 方案不启用。** 完整证据见设计档 §9，此处只留结论与它对后续阶段的改动。
 
-| # | 问题 | 怎么验 | 不过怎么办 |
-|---|---|---|---|
-| **① 落点** | Backlog.md 的 task 目录能否配置到项目 repo 之外，指向 `<center>/memory/<project>/<unit>/tasks/`？ | 读其 config 实现 + 实跑一次指向仓外目录的 `backlog init` / `task create` | **走 B 方案**（只借格式，自己写薄 parser） |
-| **② 编辑粒度** | `backlog task edit` 是**就地改 SECTION** 还是**重写整个文件**？ | 对同一卡连续两次改不同节，`git diff` 看改动行范围 | 重写整文件 → 单写者仍能挡，但 append-only 的 `FINDING` 需 Brain 侧先读后合并；记进 P3 |
-| **③ 运行时** | 核心机能否接受 Node/Bun 依赖？ | 部署清单核对 | 不能 → **走 B 方案** |
+| # | 问题 | 结论 |
+|---|---|---|
+| **① 落点** | ✅ **走 `BACKLOG_CWD` + `--no-git`**，项目根直接设成 unit 目录。`backlog_directory` 指仓外**不行**（`src/utils/backlog-directory.ts:189-206` 纯词法检查，绝对路径与 `..` 一律忽略）；symlink 逃逸能用但依赖上游那个缺口，**不采用** |
+| **② 编辑粒度** | ✅ **就地改**。`task edit -s` 的 diff 只动 frontmatter 两行，手工加的自定义 SECTION 原样存活 |
+| **③ 运行时** | ⚠️ 开发机通过（`npm i backlog.md` 拉 2 个包）；**核心机部署清单仍待人确认** |
 
-### 2.2 验收
+### 2.1 P0 带来的三条计划改动
 
-- 三个问题都有**书面答案 + 证据**（命令输出 / 源码行号），不接受"应该可以"。
-- 结论写成一节，追加进 `research/workitem-context-layer-redesign.md` §9。
+1. **WorkItem = 一整个 Backlog project，不是 milestone。** unit 目录自足 → `work://` 身份不变、存量零迁移成立、关单退役 = 整个目录 archive。milestone 空出来改作 WorkItem 内部分组。**P3 与 P6 按此重算。**
+2. **P3 必须先核对原生字段再造自定义 SECTION。** 上游已有 `implementationPlan` / `implementationNotes` / `finalSummary` / `comments` / `references` / `modifiedFiles`——`implementationNotes` 基本就是 `NOTES` 边，`finalSummary` 覆盖 `FINDING` 一部分。**glue-only：能复用就不造。**
+3. **`FINDING` 的写权闸可以直接建在 diff 检查上**（②的直接后果），不需要 Brain 侧"先读后合并"。
 
-### 2.3 明确不做
+### 2.2 唯一需要盯的上游依赖点
 
-- 不装 Backlog.md 到生产核心机（P0 只在开发机验证）。
-- 不动任何 OC 代码。
+`BACKLOG_CWD` 与 `--no-git` 的语义 —— 本方案对上游的**唯一**硬依赖。升级前先跑一次 §2 的落点验证。
 
 ---
 
@@ -281,4 +281,6 @@ dependencies: []   parent_task_id: ...   assignee: []
 
 ## 11. 立刻可做的第一步
 
-**P0 的问题 ①**：确认 Backlog.md 的 task 目录能否指向仓外。这一个答案决定 A/B 方案，后面所有阶段的形状都挂在它上面。
+P0 已过，第一步变成 **P1 的窄 spike**（§3）：一个 WorkItem → 一个 `BACKLOG_CWD` 根在 unit 目录的 Backlog project → 三张带 `dependencies` 的卡 → 两只手并发领取 → 一只崩溃 → 另一只 reclaim，全程 Brain 单写。
+
+P2（`work_lease` 升格）可并行开工。

@@ -16,7 +16,8 @@
 4. **意图不在这一层。** `/ask` 是命令面 2×2 的左上格、零存储，与 `/do`/`/result`/`/next` 平级；它的产物 `ask{verbatim,premises,not_this}` 挂 **WorkItem**，不是 Card。ADR-0095 不动。
 5. **承重的新机制**：上游卡的 `FINDING` 由 Brain **沿 DAG 编译**成下游卡的 `INHERITED`。这是派生物、可重算、按下游裁剪——治 ADR-0061 开篇诊断的那个病（卡间靠传话失真），而不是靠"另开一个文档目录"。
 6. **关单 = 分流器**，不是"汇总清单"。四节确定退役，**只逐条问 `FINDING`**，三个出口全部已存在（`docs/adr/` · `docs/design/` · `learn_deposit()`）。
-7. **「两面一协议」正式落幕**——它其实已经断了：0096/0098 把工作面搬出 repo（repo CI 够不着），0101 把它拆成两个 component 各带各的 ops。本文只是把账记清楚：**两层两协议**。
+7. **P0 前置验证已完成**（§9，2026-08-11 实测 v1.50.1）：落点走 `BACKLOG_CWD` + `--no-git`（不用 symlink、不依赖任何缺口）；`task edit` 就地改、自定义 SECTION 安全；**WorkItem = 一整个 Backlog project，不是 milestone**（这条修正了本文原稿）。
+8. **「两面一协议」正式落幕**——它其实已经断了：0096/0098 把工作面搬出 repo（repo CI 够不着），0101 把它拆成两个 component 各带各的 ops。本文只是把账记清楚：**两层两协议**。
 
 ---
 
@@ -38,7 +39,7 @@
                                │   （关单时逐条分流，判断权在人）
 ┌── 层 2 · WorkItem 内的通信 ───┴──── 住 `<center>/memory/<project>/<unit>/` ───┐
 │                                                                              │
-│  WorkItem = Backlog milestone   ← ask{verbatim,premises,not_this} 挂这一级    │
+│  WorkItem = 一整个 Backlog project(§9.1)← ask{verbatim,premises,not_this} 挂此级│
 │  Card     = 一个 .md 文件 = 一只信箱                                          │
 │                                                                              │
 │     ┌─────────────────── card.md ────────────────────┐                       │
@@ -261,12 +262,16 @@ FINDING 逐条（它天生就是"跑起来才发现的"= 已过滤的候选集�
 
 ```
 <center>/memory/<project>/          ← Brain 可写；层 2 与层 3 相邻
-  <wi_id>-<slug>/                   ← WorkItem = Backlog milestone
-    tasks/<card-id>.md              ← 卡 = 信箱（四个 SECTION）
-    archive/                        ← 关单后卡去这里，git 留史
+  <wi_id>-<slug>/                   ← WorkItem = 一整个 Backlog project（§9.1 修正）
+    backlog/                        ←   BACKLOG_CWD 指这一级，--no-git
+      config.yml
+      tasks/<card-id>.md            ← 卡 = 信箱（四个 SECTION）
+      archive/                      ← 关单后卡去这里
   *.md                              ← 层 3 项目记忆（已有，不动）
   _global/                          ← 跨项目（已有，不动）
 ```
+
+**实测落点**（§9.1）：`BACKLOG_CWD=<unit> backlog init --no-git` 之后，卡文件落在 `<unit>/backlog/tasks/`，unit 目录里不含 `.git`，不需要 symlink。
 
 四条不变量：
 
@@ -277,19 +282,49 @@ FINDING 逐条（它天生就是"跑起来才发现的"= 已过滤的候选集�
 
 ---
 
-## 9. 硬前置与改口条件
+## 9. P0 前置验证结果（2026-08-11 实测，Backlog.md v1.50.1）
 
-**必须先验证（阻断门）**：Backlog.md 的 task 目录能否配置到项目 repo 之外、指向 `<center>/memory/<project>/<unit>/tasks/`。
+三个未知数全部有实测答案。**A 方案成立，B 方案不启用。**
 
-- 能 → 按本文落地。
-- 不能 → 退到 **B 方案**：只借它的**文件格式与 SECTION 约定**，自己写一个薄 parser 直接读写 markdown，不用它的 CLI。glue-only 仍成立（借的是格式不是引擎），但白拿的东西少一半（失去 `--json` 契约、board/browser 界面、版本纪律），且要自己养一个 parser 的维护成本。**这是取舍，不是灾难**——四条边的设计与落点在 B 方案下逐字不变。
+### 9.1 ① 落点：能，而且有比预想更干净的路
 
-以下任一成立则本设计需重估（诚实记账）：
+三条路逐一实测：
 
-- SECTION 的并发编辑在 Brain 单写者之外仍有漏洞（例如 `backlog task edit` 重写整个文件而非就地改节）；
-- `FINDING → INHERITED` 的编译实测产出的是噪音（下游被上游发现淹没）→ 退回"人工挑选转发"，那样第 2 层就只剩"信箱"，没有"编译器"，本设计的一半价值消失；
-- 关单分流实测里，人对 `FINDING` 清单同样敷衍 → 说明问题不在"清单太杂"，判据要重找；
-- 核心机无法接受 Node/Bun 运行时 → 走 B 方案。
+| 路 | 结论 | 证据 |
+|---|---|---|
+| `backlog_directory` 直接指仓外 | ❌ **不行** | `src/utils/backlog-directory.ts:189-206` 是**纯词法检查**：绝对路径（`:194`）与 `..`/`../` 前缀（`:202`）一律返回 `null` 被忽略。上游 `ADVANCED-CONFIG.md:65` 逐字写明 |
+| 相对路径 + symlink 逃逸 | ⚠️ **能用但不推荐** | 上游文档明说「a relative path that symlinks outside the repository is accepted」，实测卡文件确实落在仓外。但它靠的是"只做词法检查"这个缺口，**上游一次收紧就断** |
+| **`BACKLOG_CWD` + `--no-git`** | ✅ **采用** | 把 Backlog 的项目根直接设成中心 Memory 的目录。不需要 repo、不需要 symlink、不依赖任何缺口。实测落在 `…/<unit>/backlog/tasks/*.md`，目录里连 `.git` 都没有 |
+
+**这条同时纠正了本文一个隐含错误**：原稿假设 Backlog 的"项目"必须是代码仓，于是把 WorkItem 映射成 milestone。实测它的项目根是**任意目录** ——
+
+> **修正：WorkItem = 一整个 Backlog project（根在 unit 目录），不是 milestone。**
+
+理由：这样 `work://<project>/<wi_id>-<slug>` 仍解析到一个**自足**的目录（ADR-0096「ref 是身份」保住、存量零迁移的承诺才成立），关单退役 = 整个目录 archive。代价是没有跨 WorkItem 的原生看板——但**跨 WorkItem 的人面视图本来就是 cockpit 的职责**，不该外包给 Backlog。milestone 因此空出来，留给 WorkItem 内部的分组。
+
+### 9.2 ② 编辑粒度：就地改，自定义节安全
+
+手工往卡里追加一个 `<!-- SECTION:FINDING -->` 节，再跑 `backlog task edit TASK-1 -s "In Progress"`，完整 diff 只有 frontmatter 两行（`status` + 新增 `updated_date`），**自定义节原样存活**。
+
+→ append-only 的 `FINDING` **不需要** Brain 侧"先读后合并"，P3 的写权闸可以直接建在 diff 检查上。
+
+### 9.3 ③ 运行时：开发机通过，核心机待人确认
+
+`npm i backlog.md` 只拉 2 个包，v1.50.1 在本机 node 下直接可跑。**核心机的部署清单仍需人确认**——这条不是技术问题，是运维决定。
+
+### 9.4 顺带查到的三件事（会改 P3 的形状）
+
+1. **`--json` 带 `schemaVersion: 1` + `kind`** —— 版本化契约坐实，不是 README 吹的。
+2. **原生字段比预想多**：`implementationPlan` / `implementationNotes` / `finalSummary` / `comments` / `references` / `modifiedFiles`。**`implementationNotes` 基本就是本文设计的 `NOTES` 边**，`finalSummary` 覆盖 `FINDING` 的一部分。**P3 必须先核对能不能直接复用原生字段，少造自定义 SECTION** —— glue-only。
+3. **`milestone add / archive` 齐全**，`task edit --milestone` 实测通过。按 §9.1 的修正，milestone 改作 WorkItem 内部分组。
+
+### 9.5 改口条件（仍然有效）
+
+- 上游收紧 symlink 的词法检查 → 不影响，我们没走那条路；
+- `BACKLOG_CWD` 或 `--no-git` 在某次 minor 升级里语义变更 → 落点要重议（这是本方案对上游的**唯一**硬依赖点，值得单独盯）；
+- `FINDING → INHERITED` 的编译实测产出的是噪音（下游被上游发现淹没）→ 退回"人工挑选转发"，那样第 2 层就只剩"信箱"、没有"编译器"，本设计一半价值消失；
+- 关单分流实测里人对 `FINDING` 清单同样敷衍 → 问题不在"清单太杂"，判据要重找；
+- 核心机拒绝 Node 运行时 → 退 **B 方案**（只借文件格式与 SECTION 约定，自己写薄 parser）。四条边的设计与落点在 B 方案下逐字不变，只是失去 `--json` 契约、board/browser 界面与上游的版本纪律。
 
 ---
 
@@ -301,4 +336,4 @@ FINDING 逐条（它天生就是"跑起来才发现的"= 已过滤的候选集�
 4. **一条新机制承重**：`FINDING` 沿 DAG 编译成下游 `INHERITED` —— 卡间通信第一次有了结构化、可重算的承载物。
 5. **一条边连接三层**：关单时 `FINDING` 逐条分流到 `adr` / `design` / `learn_deposit` / archive。层 2 存在的全部理由就是当这个分流器。
 6. **层 1 一个字节不动。** 六文种、`documented` 那道闸、`selftest_doc_lifecycle.py` 全部原样。
-7. **下一步是前置验证 + 窄 spike + ADR，不是迁移**（见 briefs）。
+7. **前置验证已过**（§9）：A 方案成立，落点 `BACKLOG_CWD` + `--no-git`，WorkItem = Backlog project。**下一步是窄 spike + ADR，不是迁移**（见 briefs）。
