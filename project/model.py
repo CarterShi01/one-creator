@@ -80,10 +80,16 @@ class Project(Citizen,
     # ★ 单向门:已出境收不回,只能创始人在私域改(ADR 0071 §4)。
     #   与 goal.status 同属 founder_only —— 工具**完全**不能设,不是"只能经某条迁移设"。
     exposure: str = founder_only("private", choices=("private", "public"))
-    goals: list[str] | None = field(item=item(pattern=_SLUG))
+    # ⚠️ `nonempty` 不是"必填"是"给了就不许是空数组" —— schema 的 `minItems: 1`。
+    #    `| None` 让它仍可缺席(一个项目可以还没挂目标),但**显式的 `goals: []`
+    #    是坏数据**:那既不是"没挂"也不是"挂了",是一个说不清的中间态。
+    #    (2026-08-10 · A-3 的 schema 对账抓到 —— A2 迁移时漏搬了这条。)
+    goals: list[str] | None = nonempty(item=item(pattern=_SLUG))
     # 可见性名单。**空数组与缺席不是一回事**:缺席 = 未分区(所有人可见,ADR 0091 §2
     # 「声明期的留白不是拒绝」);空数组 = 显式分区给零个人 = 谁都看不见。
-    members: list[str] | None = field(maxitems=200, item=item(pattern=r"^[a-z][a-z0-9-]{0,30}[a-z0-9]$"))
+    # `uniqueItems` 同样是 A2 漏搬的 —— 那时基座还没有 `uniqueitems=`(它随 A3 才长出来)。
+    members: list[str] | None = field(maxitems=200, uniqueitems=True,
+                                      item=item(pattern=r"^[a-z][a-z0-9-]{0,30}[a-z0-9]$"))
     description: str = nonempty()
     # 见模块 docstring:_apply_project 不写它,今天零数据在用,位置自由。
     board: str | None = field(pattern=r"^[a-z0-9](?:[a-z0-9._-]{0,62}[a-z0-9])?$")
