@@ -13,7 +13,6 @@ sys.path.insert(0, os.path.dirname(HERE))
 import _paths  # noqa: F401,E402
 sys.path.insert(0, os.path.dirname(os.path.dirname(HERE)))   # 仓根
 from domain import ConflictError, InvariantError  # noqa: E402
-from workitem_errors import WorkItemConflict, WorkItemValidationError  # noqa: E402
 from workitem_service import WorkItemService  # noqa: E402
 from workitem_store import WorkItemStore  # noqa: E402
 

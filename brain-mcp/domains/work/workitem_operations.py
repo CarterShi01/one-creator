@@ -1,6 +1,5 @@
 """Shared WorkItem operations used by usecases and legacy service methods."""
 
-import copy
 import glob
 import os
 

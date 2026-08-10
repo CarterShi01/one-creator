@@ -9,10 +9,9 @@ CREATE_FIELDS = frozenset((
     "constraints", "labels", "execution_policy", "autonomy",
     "ask",
 ))
-UPDATE_FIELDS = frozenset((
-    "title", "objective", "goal_refs", "success_criteria", "constraints",
-    "labels", "execution_policy", "autonomy", "ask",
-))
+# `UPDATE_FIELDS` 删于 2026-08-11(ADR 0103 · G8):业务可写面的真相源
+# 现在是 `workitem.manager.workitem_update` 的 `@write(fields=)` ——
+# 不在里面的字段**进不了方法签名**,比运行期比对白名单强一档。
 LEDGER_ENTRY_FIELDS = frozenset(("ref", "verdict", "one_line", "evidence_ref", "card_ref"))
 LEDGER_IDENTITY = ("ref", "verdict", "one_line", "card_ref")
 CONCERN_SOURCES = (

@@ -16,8 +16,9 @@ from workitem_errors import WorkItemConflict, WorkItemError, WorkItemValidationE
 from workitem_store import WorkItemStore
 
 
-CREATE_FIELDS = MODEL.CREATE_FIELDS
-UPDATE_FIELDS = MODEL.UPDATE_FIELDS
+# `CREATE_FIELDS` / `UPDATE_FIELDS` 的再导出删于 2026-08-11:前者的唯一用户
+# 搬去了 `workitem_operations.open_with_root`(直接引 `workitem_model`),
+# 后者随 `update()` 一起退休(白名单真相源 = `@write(fields=)`)。
 
 
 def _default_project_read(slug):
@@ -133,117 +134,18 @@ class WorkItemService:
         except Exception as error:  # noqa: BLE001 -- receipt outage must not roll back business truth
             return {"ok": False, "error": "%s: %s" % (type(error).__name__, str(error)[:180])}
 
-    @staticmethod
-    def _id(created_by_ref, request_id=None):
-        if request_id is None:
-            return "wi_%s" % uuid.uuid4().hex
-        try:
-            request = uuid.UUID(str(request_id))
-        except (ValueError, TypeError, AttributeError) as error:
-            raise WorkItemValidationError("request_id must be a UUID") from error
-        derived = uuid.uuid5(uuid.NAMESPACE_URL, "%s\0%s" % (created_by_ref, request))
-        return "wi_%s" % derived.hex
-
+    # ── 建 WorkItem 的三件套删于 2026-08-11(ADR 0103 · G8 收尾清理)────────
+    # `compile()` · `_id()` · `_same_request()` 都只被 `create()` 用,而 `create()`
+    # 已在 G8 删除。继任者是 `workitem.manager.workitem_create`:
+    #   manifest 字面量 → `model.py` 的字段声明(声明顺序 == 落盘顺序)
+    #   `_id()`         → `manager._derive_id()`(uuid5(created_by, request_id))
+    #   `_same_request` → `@write(mode="create")` 的 `idempotent_on` 语义
+    # `CREATE_FIELDS` 的白名单判定搬去了 `workitem_operations.open_with_root`;
+    # `UPDATE_FIELDS` 整个退休 —— 业务可写面的真相源现在是 `@write(fields=)`。
     def _validate(self, manifest):
         errors = self.contract.validation_errors(manifest, **self.authority_provider())
         if errors:
             raise WorkItemValidationError("; ".join(errors))
-
-    @staticmethod
-    def _same_request(existing, candidate):
-        fields = (
-            "project_ref", "title", "objective", "goal_refs", "success_criteria",
-            "constraints", "ask", "labels", "context", "execution_policy", "created_by_ref",
-        )
-        return all(existing.get(field) == candidate.get(field) for field in fields)
-
-    def compile(self, draft, created_by_ref, request_id=None):
-        draft = copy.deepcopy(draft or {})
-        unknown = sorted(set(draft) - CREATE_FIELDS)
-        if unknown:
-            raise WorkItemValidationError("unknown WorkItem fields: %s" % unknown)
-        # `autonomy` 与 goal_refs/constraints/execution_policy 同列**可省**:
-        # 档位是"这件活你全包吗"的业务意图,建的时候多数人还没想过 —— 逼填只会逼出假值。
-        # `ask` 与它们同列**可省**:没跑 `/ask` 直接 `/do` 是合法路径(ADR 0095 §5),
-        # 逼填只会逼出一句复述标题的假原话 —— 那比没有更糟,因为它看起来像锚。
-        required = CREATE_FIELDS - {"goal_refs", "constraints", "execution_policy",
-                                    "autonomy", "ask"}
-        missing = sorted(field for field in required if field not in draft)
-        if missing:
-            raise WorkItemValidationError("missing WorkItem fields: %s" % missing)
-        workitem_id = self._id(created_by_ref, request_id)
-        project_ref = draft.get("project_ref")
-        project_slug = str(project_ref or "").replace("project://", "", 1)
-        policy = copy.deepcopy(draft.get("execution_policy") or {})
-        policy.setdefault("coordinator_role_ref", None)
-        policy.setdefault("required_role_refs", [])
-        policy.setdefault("allowed_role_refs", [])
-        policy.setdefault("preferred_hand_refs", [])
-        policy.setdefault("allowed_hand_refs", [])
-        policy.setdefault("workflow_ref", None)
-        authorities = self.authority_provider()
-        # ★ 一个 WorkItem 一块板(ADR 0087 修订)。板名就是 WorkItem id ——
-        #   `wi_<32 hex>` 天然满足 `kanbanBoardRef` 的 pattern,schema 一个字都不用改。
-        #   板**不需要显式创建**:`bind_root()` 里第一次 `kanban().create(board=...)`
-        #   会经 `connect()` 自动 provision。
-        #   ⚠️ 存量 WorkItem 仍带着项目板(Hermes 无跨板搬卡原语),两种归属都合法,
-        #      判据见 `workitem/api.py` 的板归属校验。
-        board_ref = "kanban://%s" % workitem_id
-        now = self.clock()
-        manifest = {
-            "schema_version": 1,
-            "id": workitem_id,
-            "project_ref": project_ref,
-            "title": draft.get("title"),
-            "objective": draft.get("objective"),
-            "goal_refs": list(draft.get("goal_refs") or []),
-            "success_criteria": list(draft.get("success_criteria") or []),
-            "constraints": list(draft.get("constraints") or []),
-            # 编译前端产物(ADR 0095)。缺省是 None 而不是 {} —— "没跑过 /ask" 与
-            # "跑了但什么都没抽出来" 是两回事,别把前者压成后者。
-            "ask": copy.deepcopy(draft.get("ask")) if draft.get("ask") else None,
-            # 台账恒从空开始:它记的是**卡做完之后**发生的事,建的时候一条都不该有。
-            "ledger": [],
-            "labels": copy.deepcopy(draft.get("labels")),
-            # 共享 Context 单元。`work://` 是**身份**,恒定不变。
-            #
-            # ★ storage-convergence M3:位置三字段(`origin_hand_ref`/`locations`/`shared_at`
-            #   /`shared_revision`)已删除。ADR 0096 建它们的前提是「位置是状态」——
-            #   而 Memory 中心化之后**位置是常量**(只有一个:中心空间),那套复杂度
-            #   连同 `sharing_required()`/`staleness()`/`oc-work-bus` 一起失去存在理由。
-            #   身份那一半(`work://` 恒定、机器不进 ref)**保留**,它仍然成立。
-            "context": {
-                "root_ref": "work://%s/%s-%s" % (
-                    project_slug, workitem_id, title_slug(draft.get("title"))),
-                "revision": None,
-            },
-            "execution_policy": policy,
-            "runtime": {
-                "board_ref": board_ref,
-                "root_card_ref": None,
-                "binding_state": "pending",
-                "last_error": None,
-            },
-            "artifact_index_ref": None,
-            "status": "active",
-            "created_by_ref": created_by_ref,
-            # 规划者(ADR 0089)= 谁把这件活编译成 Card DAG。建的时候**还没人拆**,故恒为 null;
-            # 由 `record_planner()` 在落卡成功后写。它与 `created_by_ref` 是两根不同的轴 ——
-            # owner 是租户不变式,planner 是能力绑定,合并了就没法表达「A 帮 B 拆 B 的活」。
-            "planner_ref": None,
-            # 自治档位(使用分层 W3)。词汇复用 ADR 0048 的 Mode A/B,不造新词。
-            # 建的时候不知道能不能自治(assignee 是 plan 时才定的),故默认 None = 未声明。
-            "autonomy": draft.get("autonomy"),
-            "created_at": now,
-            "updated_at": now,
-            "revision": 1,
-        }
-        self._validate(manifest)
-        return manifest
-
-    # `create` 删于 2026-08-10(ADR 0103 · G8)。继任者
-    # `workitem.manager.workitem_create`(@write(mode="create") + request_id 幂等);
-    # `create_with_root` → `workitem_operations.open_with_root` 现在是纯委派。
 
     def get(self, workitem_ref):
         return self.store.get(workitem_ref)

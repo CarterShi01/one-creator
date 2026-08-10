@@ -1,17 +1,18 @@
 ---
 doc: design
 title: "一级公民对象模型 — model.py 数据接口 · manager.py 操作接口 · MCP 面全反射派生"
-status: draft
-summary: "一级公民从『YAML manifest 描述散在别处的实现』收成『一个类同时承载数据形状与操作面』:core/ 只剩人手写声明数据、model.py 是数据接口(取代 api.py 与 core/*.schema.json)、manager.py 是操作接口(取代 domain.yaml 与 brain-mcp 里的 tool/resource 定义);三种方法 kind(@read/@write/@compile)反射成 MCP 面,四层披露是同一个类的四种投影深度;类型注解 area: Area 直接变成 schema enum,founder_only 字段根本不生成参数;声明层零新依赖(stdlib+PyYAML),写路径机械件一律复用。goal 为打样样本,其余六个公民未迁"
+status: current
+summary: "一级公民从『YAML manifest 描述散在别处的实现』收成『一个类同时承载数据形状与操作面』:core/ 只剩人手写声明数据、model.py 是数据接口(取代 api.py 与 core/*.schema.json)、manager.py 是操作接口(取代 domain.yaml 与 brain-mcp 里的 tool/resource 定义);三种方法 kind(@read/@write/@compile)反射成 MCP 面,四层披露是同一个类的四种投影深度;类型注解 area: Area 直接变成 schema enum,founder_only 字段根本不生成参数;声明层零新依赖(stdlib+PyYAML),写路径机械件一律复用。goal 为打样样本;2026-08-11 七个公民全部迁完(G0-G8),workitem 的直写路径清零"
 canon: citizen-object-model
 adrs: ["0103", "0102", "0101", "0099", "0091", "0073", "0076"]
-last_reconciled: "2026-08-10"
+last_reconciled: "2026-08-11"
 ---
 
 # 一级公民对象模型
 
-> **本章 = 系统某一面的目标状态(单一真相源)。** 🟡 `status: draft` —— **只有 `goal` 是样本**,
-> 其余六个公民仍是 [`declaration-modules.md`](declaration-modules.md) 那套四段骨架。
+> **本章 = 系统某一面的目标状态(单一真相源)。** ✅ **七个公民全部迁完**(2026-08-11)——
+> goal · project · team · workitem · context · architecture · infra。
+> 迁移终局与遗留裁决见 [`../handoff/2026-08-10-citizen-migration/029-closeout.md`](../handoff/2026-08-10-citizen-migration/029-closeout.md)。
 > 决策与取舍见 [ADR-0103](../adr/0103-citizen-as-object-model-and-manifest-reflection.md);
 > 执行步骤见 [`../briefs/goal-citizen-object-pilot-spec-and-plan.md`](../briefs/goal-citizen-object-pilot-spec-and-plan.md)。
 
@@ -193,13 +194,28 @@ manager 同步问题在这里结掉,不是"被守住",是没有第二份。
 
 ---
 
-## 3. 三种方法 kind(闭集)
+## 3. 方法 kind(闭集)
 
 | kind | 反射成什么 | 判据 | 自动挂什么 |
 |---|---|---|---|
 | `@read(address=...)` | 有稳定地址 → **resource**;需查询 → tool | [`disclosure-plane.md`](disclosure-plane.md) 主张一「有没有地址」,**由 `address=` 有无自动判**,不用人裁 | visibility 过滤 |
 | `@write(approval=…, revalidate=[…])` | tool | 改 truth | approval 三元组参数 · `mutation_contract` 审计 · 写后 revalidate · 失败整文件回滚 |
 | `@compile(gate=…)` | tool | 把判断素材 join 好交给**手的** LLM | 状态门控(不满足就不列进 L1) |
+
+★ 2026-08-11:写族已从 `@write` 一种**长到五种** —— 打样期只有 goal/project 那类
+「读旧值 · 合并 · 落盘」的扁平写,workitem 迁进来才逼出其余四种:
+
+| 写 kind | 什么形状 | 基座替你做什么 |
+|---|---|---|
+| `@write(mode="create")` | 只建不改 | `idempotent_on` 相同 = 重放 no-op,不同 = 冲突 |
+| `@transition(state_field=, from_=, to=)` | 状态迁移 | 非法迁移**落不下去**;证据字段与状态同一次 CAS 落 |
+| `@append(into=, identity=)` | 只增不改的台账 | 按 identity 去重;**一条都不新就真的不写**(幂等 ≠ 效果一样) |
+| `@amend(into=, select=, sets=)` | 改数组里某几条的某个字段 | 逐条 guard;无真改动不落盘 |
+| `@document` | 单例文档(没有主键) | 与上面同一套前置/审批/审计 |
+
+**这一格就是本次迁移的技术核心**:把「这是哪一种改动」从实现细节**提升成声明**,
+于是那一类改动的协议(CAS / 幂等 / 审批 / 校验 / revision 顶格)由基座实现一次,
+七个域共享 —— 而不是每个域各抄一份、各带各的 bug。
 
 **`@compile` 是被舍弃的 code-as-action 的替身。** 手不能自己遍历对象图,
 那就让服务端把它需要的那次遍历做完再给它:
@@ -405,6 +421,41 @@ class GoalManager(Manager, owns=[Area, Goal, Focus],
 
 这**不是靠记得不写**,是 `founder_only` 的结构后果 —— 反射器不为这些字段生成参数。
 今天守同一件事要六处,现在是字段上的一个属性。
+
+---
+
+## 7.5 跑得起来的最小例子(40 行声明)
+
+    python3 domain/ops/selftest_example_note.py
+
+**例子是选测,不是文档里的代码块** —— 文档里的示例会烂(基座改了签名,示例不会红);
+写成选测,它同时是例子和**它自己没过期的证据**。所以本节只说它证明了什么,
+代码不在这里复制一份。
+
+一个 `Note` 公民(6 个字段)+ 四个操作(`@read` / `@write(mode="create")` /
+`@write`+CAS / `@append`),**下面这些一行都没手写**:
+
+| 自动得到的 | 从哪一格声明来 |
+|---|---|
+| agent 看到的工具面 JSON Schema | `field(minlen=1)` → `minLength`;类型标注 → `type` |
+| 参数 `expected_revision` | `precondition=cas("revision", "expected_revision")` |
+| 主键的 pattern | `key="slug"` |
+| **服务端字段不出现在工具面上** | `field(server_managed=True)` |
+| 乐观并发(拿旧 revision 改 → `ConflictError`) | 同上那个 `cas(...)` |
+| 幂等追加(同一条再追加 `appended=0`、revision 不动) | `@append(identity=("author","text"))` |
+
+外加**三道封装**,演示里逐条撞过:
+
+1. `Note.create(...)` 直调 → 拒(必须经声明了 `mode="create"` 的操作)
+2. `manager.note_update(...)` 直调 → 拒(写必须在 `invoke()` 建立的操作上下文里)
+3. 三类**声明错误在类创建期就炸**,不是运行期:
+   - 把 server_managed 字段写进 `fields=` → 「暴露 write-locked 字段」
+   - 签名与 `OperationSpec` 对不上 → 当场列出差集
+   - `cas()` 指向不存在的字段 → 「CAS 字段不存在」
+
+> 第 3 条是这套东西最值钱的性质:**声明写错的代价是 import 失败,不是线上错误。**
+> 而这正是迁移前做不到的 —— 那时候「manifest 说了什么」与「代码做了什么」
+> 是两份互不相干的文本,只能靠人 review 看出来(本轮实测:漏看了 10 次)。
 
 ---
 

@@ -4,7 +4,7 @@
     "brain_tools": 98,
     "cockpit_nav_keys": 13,
     "commands": 10,
-    "current_design": 60,
+    "current_design": 61,
     "panel_routes": 18,
     "semantic_cards": 29
   },
@@ -143,6 +143,7 @@
       "capability-map.md",
       "capability-materialization.md",
       "card-sources.md",
+      "citizen-object-model.md",
       "cockpit-bot.md",
       "cockpit-layout.md",
       "command-surface.md",
@@ -274,5 +275,5 @@
     ]
   },
   "schema_version": 1,
-  "source_revision": "sha256:c2ac5041fc6feb5060a645f8cc869dc9cf1f0d2afe6610dab453d466f3377486"
+  "source_revision": "sha256:4b01e0afc1f31f9201090ec6d070d1602f07ff4e8a06bc73a229da88bf9761cc"
 }

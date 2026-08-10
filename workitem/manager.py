@@ -44,7 +44,7 @@
 """
 import uuid
 
-from domain import (Citizen, ConflictError, HumanConfirmation, InvariantError, Manager,
+from domain import (ConflictError, HumanConfirmation, InvariantError, Manager,
                     ValidatorSpec, amend, append, cas, read, transition, write)
 from workitem.model import LEDGER_IDENTITY, WorkItem, workitem_ref
 
