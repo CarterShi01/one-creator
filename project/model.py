@@ -34,6 +34,7 @@ from domain import (
     item,
     maxlen,
     nonempty,
+    transition_only,
 )
 
 _SLUG = r"^[a-z0-9](?:[a-z0-9._-]{0,30}[a-z0-9])?$"
@@ -92,6 +93,19 @@ class Project(Citizen,
                                       item=item(pattern=r"^[a-z][a-z0-9-]{0,30}[a-z0-9]$"))
     description: str = nonempty()
     # 见模块 docstring:_apply_project 不写它,今天零数据在用,位置自由。
+    # 退场轴(ADR 0106)。**词汇原样复用 `Area`,不造新词。**
+    #   active   在做
+    #   paused   这阵子不做 —— **可逆**。没有它,人一定会拿 archived 当暂停用,
+    #            于是那道不可逆的门被当成可逆的使,比没有门更危险
+    #   archived 退场态**不是删除** —— 声明仍在、`project://<slug>` 仍读得到,
+    #            消失的只是它在**闭集**里的位置。**没有取消归档的回路**
+    #            (同 `workitem_abandon`:一个可逆的终态不是终态)
+    #
+    # 修饰是 `transition_only` 而不是 Area/Goal 的 `founder_only`:project 是本仓
+    # **唯一一个公网也能建**的声明公民(ADR 0071/0072),建的入口有三个、
+    # 收的入口一个都没有 —— 那不是保守是残缺。而它比 founder_only **更严**:
+    # `@write` 永远碰不到它,只有那三个 transition 能。
+    status: str = transition_only("active", choices=("active", "paused", "archived"))
     board: str | None = field(pattern=r"^[a-z0-9](?:[a-z0-9._-]{0,62}[a-z0-9])?$")
 
     @classmethod
@@ -115,9 +129,18 @@ class Project(Citizen,
         return project_resolver.load_projects(core=cls.__store__.path)
 
     @classmethod
-    def refs(cls):
-        """`project://<slug>` 闭集 —— 给别的域做外键校验用。"""
-        return {"project://%s" % slug for slug in cls.keys()}
+    def refs(cls, *, include_retired=False):
+        """`project://<slug>` **活**闭集 —— 给别的域做外键校验用。
+
+        ⚠️ **只收 `active`**(ADR 0106)。闭集是**给 agent 用的选项集**,
+        不是给人看的档案 —— 两者今天曾被同一个函数回答,于是「这个项目还在不在」
+        与「还该不该往里放新东西」被压成了同一个问题。
+
+        `paused` 也不收:暂停的意思就是「这阵子别往里放」。
+        要档案视图给 `include_retired=True`,或直接 `keys()`。
+        """
+        slugs = cls.keys() if include_retired else cls.keys(status="active")
+        return {"project://%s" % slug for slug in slugs}
 
     @invariant
     def area_must_be_active(self):

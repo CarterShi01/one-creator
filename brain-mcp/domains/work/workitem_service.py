@@ -79,7 +79,11 @@ def live_authorities():
         workflow_refs.add("workflow://%s" % name)
     return {
         "project_refs": project_model.Project.refs(),
-        "goal_refs": {"goal://%s" % slug for slug in goal_model.Goal.keys()},
+        # ⚠️ **只收活目标**(ADR 0106)。原来是 `Goal.keys()` 全量 —— 于是
+        #    一件新 WorkItem 可以挂到一个已经 `dropped` 的目标上,而那正是
+        #    goal 的 status 存在要防的。`Area.keys(status="active")` 一直是这么做的,
+        #    goal 与 project 这次跟上。
+        "goal_refs": {"goal://%s" % slug for slug in goal_model.Goal.keys(status="active")},
         "role_refs": {"agent://%s" % role["name"] for role in roster.get("roles", [])
                       if role.get("name")},
         "hand_refs": infra_api.hand_refs(),

@@ -18,7 +18,8 @@
 import os as _os
 
 from domain import (
-    HumanConfirmation, Manager, ValidatorSpec, compile, read, run_script, write,
+    HumanConfirmation, Manager, ValidatorSpec, compile, read, run_script,
+    transition, write,
 )
 from project.model import Project
 
@@ -152,6 +153,51 @@ class ProjectManager(Manager, owns=[Project], profile="project-manager", domain=
         entry = result["entry"]
         return {"ok": True, "file": result["file"], "slug": slug,
                 "created": result["created"], "exposure": entry["exposure"]}
+
+    # ── @transition:退场轴(ADR 0106)────────────────────────────────────
+    #
+    # 三个都 `exposure="hidden"` —— 按 ADR 0084 的「intake vs 变更」判据,
+    # 结束/暂停一个项目是**变更**,座舱专属,不进 L3 阶段档。
+    # 手在阶段档里看见「把这条线停掉」不会帮它做当前这件事,只会多一个选项。
+
+    @transition(target=Project, state_field="status", to="archived",
+                from_=("active", "paused"), exposure="hidden",
+                approval=HumanConfirmation, revalidate=_WRITE_VALIDATORS,
+                writes=("project/core",))
+    def project_archive(self, slug: str):
+        """归档一个项目 —— 它做完了,或者不做了。
+
+        **退场态不是删除**:声明仍在 `project/core/`、`project://<slug>` 仍读得到。
+        消失的只是它在**闭集**里的位置 —— 也就是「还该不该往里放新东西」那个答案。
+
+        ⚠️ **没有取消归档的回路。** 一个可逆的终态不是终态(同 `workitem_abandon`)。
+        只是这阵子不做 → 用 `project_pause`,那个是可逆的。
+        """
+        return Project.transition(slug, after_write=_refresh_view)
+
+    @transition(target=Project, state_field="status", to="paused",
+                from_=("active",), exposure="hidden",
+                approval=HumanConfirmation, revalidate=_WRITE_VALIDATORS,
+                writes=("project/core",))
+    def project_pause(self, slug: str):
+        """暂停一条线 —— 这阵子不做,**可逆**。
+
+        暂停的项目**不进闭集**:暂停的意思就是「这阵子别往里放新东西」。
+        它与归档的区别只有一条,但那一条是全部:**这个回得来**。
+        """
+        return Project.transition(slug, after_write=_refresh_view)
+
+    @transition(target=Project, state_field="status", to="active",
+                from_=("paused",), exposure="hidden",
+                approval=HumanConfirmation, revalidate=_WRITE_VALIDATORS,
+                writes=("project/core",))
+    def project_resume(self, slug: str):
+        """恢复一条暂停的线。
+
+        `from_=("paused",)` 而不是不限来源:**从 archived 回不来**是刻意的,
+        由基座的 from_ 闸挡着,不靠人记得。
+        """
+        return Project.transition(slug, after_write=_refresh_view)
 
     # ── @compile ─────────────────────────────────────────────────────────
     @compile(gate=lambda mgr: bool(_rows()))

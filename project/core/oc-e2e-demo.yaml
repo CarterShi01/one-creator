@@ -10,3 +10,7 @@ description: >
   one-creator 端到端验证用的一次性夹具项目 —— 安全可变、可重置,专门承载 OC/CC/e2e
   的落卡、领卡、bridge、memory 与 demo bug 修复旅程。它不是对外产品,而是放大器(OC)自身
   的验收沙箱:新的控制面/执行面行为先在这里被证明,再谈别的项目。
+
+# 退场轴(ADR 0106)。active 在做 · paused 这阵子不做(可逆)·
+# archived 退场态,不是删除 —— 声明仍在、仍读得到,只是不再进闭集。
+status: active

@@ -117,7 +117,7 @@ def base():
     return {"slug": "parity-probe", "title": "探针", "category": "lab",
             "area": "amplifier", "description": "一条合法的项目声明。",
             "division": None, "exposure": "private", "members": [],
-            "board": None, "goals": None}
+            "status": "active", "board": None, "goals": None}
 
 
 def errors(**changes):
@@ -171,6 +171,10 @@ def main():
     # 没有任何代码依赖它。让它显式,单向门(private→public)才守得住。
     rejects("⑭b exposure 缺席要拒(已知加严,理由见注释)", exposure=_DELETE)
     rejects("⑮ 未声明字段要拒(additionalProperties: false)", flavour="spicy")
+    # `status` 是**快照之后**加的(ADR 0106 的退场轴),所以它不在 HAND_SCHEMA 里。
+    # 它的行为闸在 `selftest_lifecycle.py`;这里只守住它是必填、且值域是那三个。
+    rejects("⑮b status 缺席要拒(回填过,不许再有说不清的中间态)", status=_DELETE)
+    rejects("⑮c status 越出三态要拒", status="done")
 
     print("── 对账:反射出的 schema == 迁移那天的契约快照 ──────────────")
     hand = HAND_SCHEMA
@@ -198,6 +202,8 @@ def main():
     fields = dict(Project.__fields__)
     fields[Project.__key__] = Project.__key_field__
     for name, spec in sorted(fields.items()):
+        if name == "status":
+            continue                                  # 见 ⑰:快照之后加的
         if name not in hand["properties"]:
             chk("⑯ %s 在手写 schema 里没有(类多出来的?)" % name, False)
             continue
@@ -212,7 +218,10 @@ def main():
         chk("⑯ %s 只在已知加严处不同" % name, not extra,
             {k: (mine.get(k), theirs.get(k)) for k in extra})
 
-    chk("⑰ 字段集合一致", set(fields) == set(hand["properties"]),
+    # `status` 在类里、不在快照里 —— 那是 ADR 0106 **有意**加的轴,不是漂移。
+    chk("⑰ 字段集合只多出 ADR 0106 的 status",
+        set(fields) - set(hand["properties"]) == {"status"}
+        and not set(hand["properties"]) - set(fields),
         sorted(set(fields) ^ set(hand["properties"])))
     chk("⑱ 手写的 required 全是类的必填字段",
         all(n in fields for n in hand["required"]),

@@ -236,13 +236,74 @@
           "approval": "explicit-human-confirmation",
           "command_exposure": "l3",
           "forbidden_fields": [
-            "exposure"
+            "exposure",
+            "status"
           ],
           "implemented_by": "project/manager.py",
           "kind": "upsert",
           "name": "project_upsert",
           "status": "implemented",
           "tool": "project_upsert",
+          "validate_after": [
+            "python3 project/materialize/model/validate_projects.py"
+          ],
+          "writes": [
+            "project/core"
+          ]
+        },
+        {
+          "api_binding": "brain-mcp/app/declare_api.py",
+          "approval": "explicit-human-confirmation",
+          "command_exposure": "hidden",
+          "forbidden_fields": [
+            "exposure",
+            "status"
+          ],
+          "implemented_by": "project/manager.py",
+          "kind": "terminal-archived",
+          "name": "project_archive",
+          "status": "implemented",
+          "tool": "project_archive",
+          "validate_after": [
+            "python3 project/materialize/model/validate_projects.py"
+          ],
+          "writes": [
+            "project/core"
+          ]
+        },
+        {
+          "api_binding": "brain-mcp/app/declare_api.py",
+          "approval": "explicit-human-confirmation",
+          "command_exposure": "hidden",
+          "forbidden_fields": [
+            "exposure",
+            "status"
+          ],
+          "implemented_by": "project/manager.py",
+          "kind": "terminal-paused",
+          "name": "project_pause",
+          "status": "implemented",
+          "tool": "project_pause",
+          "validate_after": [
+            "python3 project/materialize/model/validate_projects.py"
+          ],
+          "writes": [
+            "project/core"
+          ]
+        },
+        {
+          "api_binding": "brain-mcp/app/declare_api.py",
+          "approval": "explicit-human-confirmation",
+          "command_exposure": "hidden",
+          "forbidden_fields": [
+            "exposure",
+            "status"
+          ],
+          "implemented_by": "project/manager.py",
+          "kind": "terminal-active",
+          "name": "project_resume",
+          "status": "implemented",
+          "tool": "project_resume",
           "validate_after": [
             "python3 project/materialize/model/validate_projects.py"
           ],
@@ -1429,6 +1490,33 @@
         "status": "implemented",
         "tool": "memory_write"
       },
+      "project_archive": {
+        "api_binding": "brain-mcp/app/declare_api.py",
+        "approval": "explicit-human-confirmation",
+        "command_exposure": "hidden",
+        "domain": "project",
+        "kind": "terminal-archived",
+        "status": "implemented",
+        "tool": "project_archive"
+      },
+      "project_pause": {
+        "api_binding": "brain-mcp/app/declare_api.py",
+        "approval": "explicit-human-confirmation",
+        "command_exposure": "hidden",
+        "domain": "project",
+        "kind": "terminal-paused",
+        "status": "implemented",
+        "tool": "project_pause"
+      },
+      "project_resume": {
+        "api_binding": "brain-mcp/app/declare_api.py",
+        "approval": "explicit-human-confirmation",
+        "command_exposure": "hidden",
+        "domain": "project",
+        "kind": "terminal-active",
+        "status": "implemented",
+        "tool": "project_resume"
+      },
       "project_upsert": {
         "api_binding": "brain-mcp/app/declare_api.py",
         "approval": "explicit-human-confirmation",
@@ -1641,7 +1729,7 @@
     }
   },
   "schema_version": 1,
-  "source_sha256": "12acf4438741bf4a6f9f740c5ade73f6707b4f1612dfa1823e356777c021790c",
+  "source_sha256": "76d20e50e7ebde176a6cdd1b846168943af4b815e208327c2ce9427a71b0f6b8",
   "sources": [
     "team/domain.yaml",
     "project/domain.yaml",

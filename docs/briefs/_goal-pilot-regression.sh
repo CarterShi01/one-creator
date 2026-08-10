@@ -32,5 +32,6 @@ run "workitem model"          python3 workitem/workitem-ops/selftest_model.py
 run "workitem manager"        python3 workitem/workitem-ops/selftest_manager.py
 run "workitem citizen-path"   python3 workitem/workitem-ops/selftest_citizen_path.py
 run "project schema coverage" python3 project/project-ops/selftest_schema_coverage.py
+run "project lifecycle"       python3 project/project-ops/selftest_lifecycle.py
 
 if [ $fail -eq 0 ]; then echo "全绿"; else echo "有红"; exit 1; fi

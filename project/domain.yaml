@@ -38,11 +38,57 @@ mutations:
   - project/core
   forbidden_fields:
   - exposure
+  - status
   approval: explicit-human-confirmation
   tool: project_upsert
   api_binding: brain-mcp/app/declare_api.py
   implemented_by: project/manager.py
   command_exposure: l3
+  validate_after:
+  - python3 project/materialize/model/validate_projects.py
+  status: implemented
+- name: project_archive
+  kind: terminal-archived
+  writes:
+  - project/core
+  forbidden_fields:
+  - exposure
+  - status
+  approval: explicit-human-confirmation
+  tool: project_archive
+  api_binding: brain-mcp/app/declare_api.py
+  implemented_by: project/manager.py
+  command_exposure: hidden
+  validate_after:
+  - python3 project/materialize/model/validate_projects.py
+  status: implemented
+- name: project_pause
+  kind: terminal-paused
+  writes:
+  - project/core
+  forbidden_fields:
+  - exposure
+  - status
+  approval: explicit-human-confirmation
+  tool: project_pause
+  api_binding: brain-mcp/app/declare_api.py
+  implemented_by: project/manager.py
+  command_exposure: hidden
+  validate_after:
+  - python3 project/materialize/model/validate_projects.py
+  status: implemented
+- name: project_resume
+  kind: terminal-active
+  writes:
+  - project/core
+  forbidden_fields:
+  - exposure
+  - status
+  approval: explicit-human-confirmation
+  tool: project_resume
+  api_binding: brain-mcp/app/declare_api.py
+  implemented_by: project/manager.py
+  command_exposure: hidden
   validate_after:
   - python3 project/materialize/model/validate_projects.py
   status: implemented

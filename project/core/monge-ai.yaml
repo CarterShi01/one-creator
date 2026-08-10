@@ -14,3 +14,7 @@ description: >
   (1 orchestrator + N worker via 看板的原型),team 里 mongolist 是它的专属域角色。
   合规是高压区:民族语言内容监管 · 微信内容安全 · 个人语音数据 · ICP/小程序备案 ——
   这类一律 HITL + 专业 SaaS,不做 agent。产品/工程/蒙文域知识的活派到这里。
+
+# 退场轴(ADR 0106)。active 在做 · paused 这阵子不做(可逆)·
+# archived 退场态,不是删除 —— 声明仍在、仍读得到,只是不再进闭集。
+status: active
