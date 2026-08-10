@@ -28,7 +28,7 @@ REPO = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__)
 if REPO not in sys.path:
     sys.path.insert(0, REPO)
 
-from domain import ConflictError                                      # noqa: E402
+from domain import ConflictError, InvariantError                      # noqa: E402
 from domain.citizen import CitizenError                               # noqa: E402
 from workitem.manager import WorkItemManager, configure_ports         # noqa: E402
 from workitem.model import WorkItem, workitem_ref                     # noqa: E402
@@ -214,7 +214,10 @@ def main():
     chk("⑩ 历史键一个没改",
         (ledger[1]["ref"], ledger[1]["verdict"], ledger[1]["one_line"])
         == ("success:0", "broken", "又不通了"), ledger[1])
-    expect("⑪ ack 一条非 broken 要抛(不许静默跳过)", ValueError,
+    # ★ 2026-08-10:从 `ValueError` 改成 `InvariantError`。裸 ValueError **不在**
+    #   公民异常族里,边界(`workitem_api._citizen_code`)翻不出来,会把这条
+    #   契约拒绝报成 `workitem-runtime-unavailable`(= 服务挂了,调用方会重试)。
+    expect("⑪ ack 一条非 broken 要抛(不许静默跳过)", InvariantError,
            lambda: manager.invoke("ledger_ack", ref, [0], WorkItem.get(ref).revision))
     out = manager.invoke("ledger_ack", ref, [1], WorkItem.get(ref).revision)
     chk("⑫ 重放没有真改动 → 不落盘、不 bump revision", out["changed"] == 0, out)

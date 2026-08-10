@@ -44,10 +44,8 @@ EXPECTED = {
         "被 `create_with_root` 用,而后者仍是 `usecases/plan_work.py` 的入口",
     ("workitem_service.py", "update"):
         "工具面已改走 manager;方法本身还在,`selftest_workitem_service` 仍在测它",
-    ("workitem_service.py", "append_ledger"):
-        "同上,`selftest_ledger` 仍在测它",
-    ("workitem_service.py", "ack_ledger"):
-        "同上",
+    # 2026-08-10 · G8:`append_ledger` / `ack_ledger` 已删 —— 门面
+    # `workitem_ledger` 经 `invoke_citizen` 走 `ledger_append`/`ledger_ack`。
     ("workitem_service.py", "record_planner"):
         "⚠️ **不是重复实现** —— 溯源由落卡路径写,不由人 patch,故刻意不在 UPDATE_FIELDS。"
         "要迁它得先决定它算哪种写(它像 `@amend` 但改的是标量字段)",

@@ -22,6 +22,13 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, os.path.dirname(HERE))
 import _paths  # noqa: F401,E402
 from workitem_errors import WorkItemConflict, WorkItemValidationError  # noqa: E402
+
+sys.path.insert(0, os.path.dirname(os.path.dirname(HERE)))            # 仓根:公民在这里
+from domain import CitizenError  # noqa: E402
+
+# G8 之后台账的实现是公民,它抛的是 `domain` 的族(声明层 import 不到 workitem_errors)。
+# 两族都收 —— 这个文件现在同时测**旧 service 的读面**与**公民的写面**。
+_REJECTIONS = (WorkItemValidationError, WorkItemConflict, CitizenError)
 from workitem_service import WorkItemService  # noqa: E402
 from workitem_store import WorkItemStore  # noqa: E402
 
@@ -37,7 +44,7 @@ def check(name, condition, detail=""):
 def rejects(name, call, needle=""):
     try:
         call()
-    except (WorkItemValidationError, WorkItemConflict) as error:
+    except _REJECTIONS as error:
         check(name, needle in str(error), "%s: %s" % (type(error).__name__, str(error)[:120]))
     else:
         check(name, False, "预期被拒,却成功了")
@@ -110,6 +117,25 @@ class FakeKanban:
 
     def subgraph(self, root_id, board=None):
         return {"cards": [{"id": 42, "status": "triage", "depth": 0, "assignee": "dev"}]}
+
+
+class CitizenLedger:
+    """`workitem_service.append_ledger` / `ack_ledger` 的继任者(ADR 0103 · G8 已删)。
+
+    **只换入口,不换性质** —— 下面每一条断言原样保留,连 needle 都没动。
+    返回值统一成**行本身**(旧 service 的形状),免得三十条断言跟着改壳。
+    """
+
+    def __init__(self, service):
+        _wire_citizen(service)
+        from workitem.manager import WorkItemManager                  # noqa: PLC0415
+        self._manager = WorkItemManager()
+
+    def append(self, ref, entries, expected, card_ref=None):
+        return self._manager.invoke("ledger_append", ref, entries, expected, card_ref)["entry"]
+
+    def ack(self, ref, indexes, expected):
+        return self._manager.invoke("ledger_ack", ref, indexes, expected)["entry"]
 
 
 def _wire_citizen(service):
@@ -226,6 +252,22 @@ def _wire_check(root):
         out.append(("别人的活写不进,且返回同一个 not-found(无存在性预言)",
                     leaked.get("ok") is False and leaked["error"]["code"] == "not-found", ""))
 
+        # ★ 公民异常族**必须**在门面上翻成 workitem 错误码。
+        #   G8 把台账搬进公民之后,「改一件已关掉的活」抛的是 `domain.ConflictError`,
+        #   而不再是 `WorkItemConflict`。不翻的话它会掉进兜底、报成
+        #   `workitem-runtime-unavailable`(= "服务挂了",调用方会去重试)——
+        #   错误码从**契约拒绝**退化成**服务故障**,是这次搬迁最容易悄悄丢的一格。
+        row = copy.deepcopy(service.store.get(ref))
+        row["status"] = "canceled"
+        row["revision"] += 1
+        service.store.replace(ref, row, row["revision"] - 1)
+        closed = await hand.tools["workitem_ledger"](
+            ref, row["revision"],
+            entries=[{"ref": "new", "verdict": "new", "one_line": "关掉之后还想写"}])
+        out.append(("终态经门面追加 → conflict(不是 runtime-unavailable)",
+                    closed.get("ok") is False and closed["error"]["code"] == "conflict",
+                    str(closed.get("error"))))
+
     asyncio.run(exercise())
     return out
 
@@ -240,6 +282,7 @@ def main():
         clock = Clock()
         service = WorkItemService(WorkItemStore(root=root),
                                   authority_provider=authority, clock=clock)
+        ledger = CitizenLedger(service)
 
         # ── 建:ask 落进 manifest,ledger 恒从空开始 ──────────────────────────
         item = service.create(draft())["workitem"]
@@ -252,7 +295,7 @@ def main():
         check("不带 ask 也合法,且缺省是 None", bare["ask"] is None and bare["ledger"] == [])
 
         # ── 追加 ───────────────────────────────────────────────────────────
-        saved = service.append_ledger(ref, [
+        saved = ledger.append(ref, [
             {"ref": "success:0", "verdict": "met", "one_line": "实测多 4ms(上限 50ms)",
              "evidence_ref": "repo://one-creator/bench/login.md"},
             {"ref": "premise:0", "verdict": "broken", "one_line": "session 表缺 provider 列"},
@@ -265,7 +308,7 @@ def main():
               all(row["card_ref"] == "kanban://one-creator/42" for row in saved["ledger"]))
 
         # ── 幂等:重跑 /result 是常态 ────────────────────────────────────────
-        replayed = service.append_ledger(ref, [
+        replayed = ledger.append(ref, [
             {"ref": "success:0", "verdict": "met", "one_line": "实测多 4ms(上限 50ms)",
              "evidence_ref": "repo://one-creator/bench/login.md",
              "card_ref": "kanban://one-creator/42"},
@@ -277,44 +320,44 @@ def main():
         # ── 孤儿条目必须在磁盘被改之前弹回 ──────────────────────────────────
         before = copy.deepcopy(service.store.get(ref))
         rejects("指向不存在的关注点 → 拒",
-                lambda: service.append_ledger(
+                lambda: ledger.append(
                     ref, [{"ref": "success:9", "verdict": "met", "one_line": "x"}],
                     before["revision"]),
-                "out of range")
+                "越界")          # 公民的措辞;旧 service 说 "out of range"
         check("被拒之后磁盘未被修改", service.store.get(ref) == before)
         rejects("verdict=new 却锚定了具体条目 → 拒",
-                lambda: service.append_ledger(
+                lambda: ledger.append(
                     ref, [{"ref": "success:0", "verdict": "new", "one_line": "x"}],
                     before["revision"]),
-                "requires ref 'new'")
+                "要求 ref 'new'")   # 同上
         rejects("未知字段 → 拒(构造式白名单)",
-                lambda: service.append_ledger(
+                lambda: ledger.append(
                     ref, [{"ref": "new", "verdict": "new", "one_line": "x", "severity": "high"}],
                     before["revision"]),
                 "未知字段")
-        rejects("空 entries → 拒", lambda: service.append_ledger(ref, [], before["revision"]),
+        rejects("空 entries → 拒", lambda: ledger.append(ref, [], before["revision"]),
                 "非空")
 
         # ── new:unknown unknowns 的事后捕获口,无锚但合法 ───────────────────
-        saved = service.append_ledger(ref, [
+        saved = ledger.append(ref, [
             {"ref": "new", "verdict": "new", "one_line": "回调地址要按环境配"},
         ], before["revision"])
         check("new 条目无锚也合法", len(saved["ledger"]) == 3)
 
         # ── ack:只有 broken 能 ack,其余报错而不是静默跳过 ───────────────────
         rejects("ack 一条 met → 报错(不静默)",
-                lambda: service.ack_ledger(ref, [0], saved["revision"]),
+                lambda: ledger.ack(ref, [0], saved["revision"]),
                 "只有 broken")
         rejects("ack 越界下标 → 报错",
-                lambda: service.ack_ledger(ref, [99], saved["revision"]), "越界")
-        acked = service.ack_ledger(ref, [1], saved["revision"])
+                lambda: ledger.ack(ref, [99], saved["revision"]), "越界")
+        acked = ledger.ack(ref, [1], saved["revision"])
         check("ack broken 成功", acked["ledger"][1]["acked"] is True)
-        replay_ack = service.ack_ledger(ref, [1], acked["revision"])
+        replay_ack = ledger.ack(ref, [1], acked["revision"])
         check("ack 重放幂等,revision 不涨", replay_ack["revision"] == acked["revision"])
 
         # ── 派生读 ─────────────────────────────────────────────────────────
         check("open_concerns 扣掉已 ack 的", service.open_concerns(acked) == [])
-        fresh = service.append_ledger(ref, [
+        fresh = ledger.append(ref, [
             {"ref": "constraint:0", "verdict": "broken", "one_line": "必须加一列才能上线"},
         ], acked["revision"])
         opened = service.open_concerns(fresh)
@@ -332,7 +375,7 @@ def main():
         check("new 条目单列在 surfaced", len(table["surfaced"]) == 1)
 
         # 同一个 ref 判两次 → 表里取**最新**那条,历史仍在 ledger 里
-        later = service.append_ledger(ref, [
+        later = ledger.append(ref, [
             {"ref": "success:0", "verdict": "shifted", "one_line": "多 40ms,仍在上限内"},
         ], fresh["revision"])
         table = service.concern_table(later)
@@ -345,7 +388,7 @@ def main():
         # ── CAS 与终态 ─────────────────────────────────────────────────────
         stale = copy.deepcopy(service.store.get(ref))
         rejects("过期 revision → 冲突",
-                lambda: service.append_ledger(
+                lambda: ledger.append(
                     ref, [{"ref": "new", "verdict": "new", "one_line": "y"}], 1),
                 "revision")
         check("冲突后磁盘未变", service.store.get(ref) == stale)
@@ -355,12 +398,12 @@ def main():
         terminal["revision"] += 1
         service.store.replace(ref, terminal, stale["revision"])
         rejects("终态 WorkItem 拒追加",
-                lambda: service.append_ledger(
+                lambda: ledger.append(
                     ref, [{"ref": "new", "verdict": "new", "one_line": "z"}],
                     terminal["revision"]),
                 "terminal")
         rejects("终态 WorkItem 拒 ack",
-                lambda: service.ack_ledger(ref, [0], terminal["revision"]), "terminal")
+                lambda: ledger.ack(ref, [0], terminal["revision"]), "terminal")
 
         # ── ledger 不在业务 patch 面 ────────────────────────────────────────
         # 放进去 = 一次 patch 能覆盖整段历史,与 planner_ref 同一条判据。

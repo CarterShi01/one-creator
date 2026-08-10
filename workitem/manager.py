@@ -44,8 +44,8 @@
 """
 import uuid
 
-from domain import (Citizen, HumanConfirmation, Manager, ValidatorSpec, amend,
-                    append, cas, read, transition, write)
+from domain import (Citizen, ConflictError, HumanConfirmation, InvariantError, Manager,
+                    ValidatorSpec, amend, append, cas, read, transition, write)
 from workitem.model import LEDGER_IDENTITY, WorkItem, workitem_ref
 
 # 写后校验(规则 8)。与既有 manifest 的 `validate_after` 逐字相同。
@@ -396,6 +396,18 @@ class WorkItemManager(Manager, owns=[WorkItem], profile="workitem-manager",
         `at` 由**服务端时钟**填、`acked` 恒从 False 起 —— 一条判定不能自称人已经看过。
         """
         self._require_active(workitem_ref, expected_revision)
+        # ⚠️ 未知字段**拒**,不是悄悄丢。下面这个投影只取五个键 —— 光靠它,
+        #    调用方多写的 `severity` 会被静默扔掉,而它以为自己记上了。
+        #    旧 service 这条是拒的(schema `additionalProperties: false`),
+        #    搬实现不能把"拒"降级成"丢"。
+        allowed = {"ref", "verdict", "one_line", "evidence_ref", "card_ref"}
+        for entry in (entries or []):
+            if not isinstance(entry, dict):
+                continue
+            unknown = sorted(set(entry) - allowed)
+            if unknown:
+                raise InvariantError("台账条目有未知字段:%s(允许:%s)"
+                                     % (unknown, sorted(allowed)))
         rows = [{"ref": e.get("ref"), "verdict": e.get("verdict"),
                  "one_line": e.get("one_line"), "evidence_ref": e.get("evidence_ref"),
                  "card_ref": e.get("card_ref") or card_ref}
@@ -426,7 +438,7 @@ class WorkItemManager(Manager, owns=[WorkItem], profile="workitem-manager",
 
         def only_broken(row):
             if row.get("verdict") != "broken":
-                raise ValueError("只有 broken 条目需要 ack;这条是 %s" % row.get("verdict"))
+                raise InvariantError("只有 broken 条目需要 ack;这条是 %s" % row.get("verdict"))
 
         return WorkItem.amend(workitem_ref, indexes, {"acked": True}, expected_revision,
                               guard=only_broken,
@@ -512,7 +524,11 @@ class WorkItemManager(Manager, owns=[WorkItem], profile="workitem-manager",
         """终态不可改。**在写路径的最前面** —— 让「改一件已关掉的活」在读到旧值时就弹回。"""
         row = WorkItem.get(workitem_ref).to_dict()
         if row.get("status") != "active":
-            raise RuntimeError("terminal WorkItem is immutable")
+            # ⚠️ 用 `ConflictError` 不用裸 `RuntimeError`:边界按**异常族**翻错误码,
+            #    裸 RuntimeError 会被当成"运行期挂了",于是「改一件已关掉的活」
+            #    对外报成 `workitem-runtime-unavailable` 而不是 `conflict`
+            #    —— 旧 service 这条一直是 `WorkItemConflict`,不能在搬实现时丢掉。
+            raise ConflictError("terminal WorkItem is immutable")
         return row
 
     def _reject_unknown_refs(self, row):

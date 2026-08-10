@@ -722,6 +722,16 @@ class Citizen:
                 seen.add(mark)
             fresh.append(row)
 
+        if not fresh:
+            # **一条都不新 → 真的什么都不做**(不写、不顶 revision)。
+            # 重放 `/result` 是常态,而"幂等"若还是要落一次盘,就会:
+            #   ① 每次重放都顶掉 revision,把并发方的 CAS 全打掉
+            #   ② 在审计里留下一串什么都没改的写
+            # 「幂等」的意思是**没有第二次效果**,不是"效果一样"。
+            return {"ok": True, "file": store.path, cls.__key__: key,
+                    "appended": 0, "skipped": len(entries),
+                    "entry": cls._ordered({k: v for k, v in old.items()
+                                           if k != cls.__key__})}
         with store.lock(key):
             original = store.snapshot(key)
             entry = {k: v for k, v in old.items() if k != cls.__key__}

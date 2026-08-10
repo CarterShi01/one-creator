@@ -324,84 +324,11 @@ class WorkItemService:
             raise WorkItemConflict("terminal WorkItem is immutable")
         return manifest
 
-    def append_ledger(self, workitem_ref, entries, expected_revision, card_ref=None):
-        """追加台账条目 —— **只追加,不改既有条目**。
-
-        台账是历史不是当前状态视图:同一条关注点可以先 `shifted` 后 `broken`,两条都要留着,
-        因为"它是怎么一步步变坏的"正是人补上理解的那部分。读侧要"当前怎样"就取
-        `concern_table()`(按 `at` 取每个 ref 的末条),而不是让写侧去覆盖。
-
-        `at` 由**服务端时钟**填,不信调用方 —— 它是排序键,让调用方给等于让它改历史顺序。
-        `acked` 恒从 False 开始:一条判定不能自称"人已经看过了"。
-        """
-        if not isinstance(entries, list) or not entries:
-            raise WorkItemValidationError("entries 必须是非空数组")
-        manifest = self._writable(workitem_ref)
-        existing = list(manifest.get("ledger") or [])
-        seen = {self._ledger_key(entry) for entry in existing}
-        now = self.clock()
-        fresh = []
-        for entry in entries:
-            if not isinstance(entry, dict):
-                raise WorkItemValidationError("每条台账条目必须是对象")
-            unknown = sorted(set(entry) - self._LEDGER_ENTRY_FIELDS)
-            if unknown:
-                raise WorkItemValidationError("台账条目含未知字段: %s" % unknown)
-            # 构造式白名单:只 pick 显式字段,与 dumper/profile_ask 同一条纪律。
-            row = {
-                "ref": entry.get("ref"),
-                "verdict": entry.get("verdict"),
-                "one_line": entry.get("one_line"),
-                "evidence_ref": entry.get("evidence_ref"),
-                "card_ref": entry.get("card_ref") or card_ref,
-                "acked": False,
-                "at": now,
-            }
-            key = self._ledger_key(row)
-            if key in seen:
-                continue
-            seen.add(key)
-            fresh.append(row)
-        if not fresh:
-            return manifest
-        candidate = copy.deepcopy(manifest)
-        candidate["ledger"] = existing + fresh
-        candidate["revision"] = expected_revision + 1
-        candidate["updated_at"] = now
-        # 先校验再落盘 —— 非法 `ref`(指向不存在的关注点)必须在**磁盘被改之前**弹回,
-        # 否则一条孤儿条目会把整件 WorkItem 变成 store.get() 读不出来的 corrupt。
-        self._validate(candidate)
-        return self.store.replace(workitem_ref, candidate, expected_revision)
-
-    def ack_ledger(self, workitem_ref, indexes, expected_revision):
-        """把若干 `broken` 条目标记为人已处理(`/next` 第 5 类的收尾动作)。
-
-        只允许 `broken`:其余三档本来就不打断人,ack 它们没有意义 —— 而**静默跳过**
-        比报错更糟(人会以为自己 ack 掉了一条 broken,实际那条还在队列里)。
-        """
-        if not isinstance(indexes, list) or not indexes:
-            raise WorkItemValidationError("ack 必须是非空的下标数组")
-        manifest = self._writable(workitem_ref)
-        ledger = copy.deepcopy(manifest.get("ledger") or [])
-        changed = False
-        for index in indexes:
-            if not isinstance(index, int) or isinstance(index, bool) or not 0 <= index < len(ledger):
-                raise WorkItemValidationError("台账下标越界: %r(共 %d 条)" % (index, len(ledger)))
-            if ledger[index].get("verdict") != "broken":
-                raise WorkItemValidationError(
-                    "只有 broken 条目需要 ack;第 %d 条是 %s" % (index, ledger[index].get("verdict")))
-            if not ledger[index].get("acked"):
-                ledger[index]["acked"] = True
-                changed = True
-        if not changed:
-            return manifest
-        candidate = copy.deepcopy(manifest)
-        candidate["ledger"] = ledger
-        candidate["revision"] = expected_revision + 1
-        candidate["updated_at"] = self.clock()
-        self._validate(candidate)
-        return self.store.replace(workitem_ref, candidate, expected_revision)
-
+    # ── 台账的写已搬进公民(ADR 0103 · G8,2026-08-10)──────────────────────
+    # `append_ledger` / `ack_ledger` 删于此。继任者:
+    #   `workitem.manager.ledger_append`(@append)/ `ledger_ack`(@amend)
+    # 门面仍是 `workitem_api.workitem_ledger`(一个工具两件事),经 `invoke_citizen` 下去。
+    # 下面 `open_concerns` / `concern_table` 是**读**,不是写路径,留在这里。
     @staticmethod
     def open_concerns(manifest):
         """未 ack 的 `broken` —— `/next` 的第 5 类注意力。

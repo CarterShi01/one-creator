@@ -60,6 +60,21 @@ def _error(error):
     return {"ok": False, "error": {"code": error.code, "message": message}}
 
 
+def _citizen_code(error):
+    """公民异常族 → workitem 错误码。认不出的回 None,交给上面的兜底。"""
+    try:
+        from domain import CitizenError, CitizenNotFound, ConflictError, InvariantError
+    except Exception:                             # noqa: BLE001
+        return None
+    if isinstance(error, CitizenNotFound):
+        return "not-found"
+    if isinstance(error, ConflictError):
+        return "conflict"
+    if isinstance(error, (InvariantError, CitizenError)):
+        return "validation"
+    return None
+
+
 def register(mcp, *, io, principal, role, service=None, tools=None):
     service_instance = service
     allowed = set(tools or PERSONA.WORKITEM_INTENTS)
@@ -274,9 +289,22 @@ def register(mcp, *, io, principal, role, service=None, tools=None):
             raise WorkItemNotFound(ref)
 
     def _shape(error):
-        """出境错误整形。**workitem 面的既有约定是返回而不是抛** —— 换掉它就是换 API。"""
+        """出境错误整形。**workitem 面的既有约定是返回而不是抛** —— 换掉它就是换 API。
+
+        ★ 2026-08-10(G8):加**公民异常族 → workitem 错误码**的翻译。
+        声明层依赖面是 stdlib + PyYAML,它 import 不到 `workitem_errors`,
+        所以只能抛 `domain` 的族;翻译是边界的活(同 lane-b 给四个 bus 适配器
+        收的那个 `_as_rejected`,026 §2 同款判据)。
+
+        不翻的后果不是崩,是**错误码退化**:契约拒绝(冲突/校验失败)会一律
+        报成 `workitem-runtime-unavailable`,而那是"服务挂了"的意思 ——
+        调用方据此重试,实际重试多少次都一样。
+        """
         if isinstance(error, WorkItemError):
             return _error(error)
+        citizen = _citizen_code(error)
+        if citizen:
+            return {"ok": False, "error": {"code": citizen, "message": str(error)}}
         # 不把文件系统 / SQLite 的内部细节漏出去(既有 `invoke()` 的同一条纪律)
         return {"ok": False, "error": {
             "code": "workitem-runtime-unavailable",
