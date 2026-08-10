@@ -78,6 +78,23 @@ else
 fi
 
 echo "== brain-mcp selftests :: $MODE =="
+
+# ── 依赖预检:让「环境缺件」与「代码回归」在**看到红之前**就分得开 ────────────
+#
+# 不 skip、只挂横幅。skip 会把真闸悄悄关掉(该装的机器上装了才对);
+# 而没有横幅时,缺一个 jsonschema 会一次性染红 6 个测试,和"我刚改坏了 6 处"
+# 长得一模一样 —— 2026-08-09 为分辨这一点不得不 `git stash` 跑一遍对照。
+# 横幅把那次对照的成本降成一行。
+MISSING=""
+for m in yaml jsonschema; do
+  "$PYTHON_BIN" -c "import $m" 2>/dev/null || MISSING="$MISSING $m"
+done
+if [ -n "$MISSING" ]; then
+  echo "⚠️  缺依赖:$MISSING —— 下面的红大概率是**环境**不是回归。"
+  echo "    装法:pip install$MISSING(声明见 brain-mcp/requirements.txt)"
+  echo "    受影响的面:WorkItem 契约校验 · Infra 声明校验 · context artifact 读"
+fi
+
 fail=0
 for t in "${TESTS[@]}"; do
   name="$(basename "$t")"

@@ -17,6 +17,12 @@ class InfraDeclarationError(ValueError):
     pass
 
 
+class SchemaValidatorMissing(RuntimeError):
+    """`jsonschema` 缺席 —— **环境故障**,不是声明非法。理由同 `workitem/api.py` 的同名类:
+    把缺包当成一条校验错误返回,会让调用方静默降级(缺包 → "声明非法" → 当成没有)。
+    """
+
+
 def _load_yaml(path):
     with open(path, encoding="utf-8") as stream:
         return yaml.safe_load(stream) or {}
@@ -42,8 +48,10 @@ def validation_errors(core_dir=None, team_hands_path=None):
     documents = {}
     try:
         import jsonschema
-    except ImportError:
-        return ["jsonschema is required for Infra declaration validation"]
+    except ImportError as exc:  # 环境故障 → 硬红,不伪装成一条校验错误
+        raise SchemaValidatorMissing(
+            "jsonschema is required for Infra declaration validation "
+            "(hard dependency; `pip install jsonschema`)") from exc
 
     for stem in _STEMS:
         yaml_path = os.path.join(root, "%s.yaml" % stem)

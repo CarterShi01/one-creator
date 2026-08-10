@@ -31,6 +31,19 @@ class WorkItemContractError(ValueError):
     pass
 
 
+class SchemaValidatorMissing(RuntimeError):
+    """`jsonschema` 缺席 —— 这是**环境故障**,不是文档非法。
+
+    刻意 raise 而不是当成一条校验错误返回:两者混在一起时,读路径会把
+    「校验器没装」读成「文档非法」而**静默降级**。实测(2026-08-09)
+    `app/context_reader.py` 的 artifact 分支正是如此 —— 缺包时它走
+    `_not_found(ref)`,内容凭空消失、不报任何错;而写路径同一个缺包却
+    大声失败。同一个环境故障两种表现,读那种更坏,因为没人会发现。
+
+    ⚠️ `jsonschema` 是本模块的**硬依赖**,不是可选增强。见 `brain-mcp/requirements.txt`。
+    """
+
+
 # ── 契约件缓存(ADR 0097 W2)────────────────────────────────────────────────
 #
 # 为什么必须缓存:`validation_errors()` 每调一次就
@@ -117,8 +130,10 @@ _VALIDATORS = {}
 def _schema_errors(document, schema, label, core_dir=None, filename=None):
     try:
         import jsonschema
-    except ImportError:
-        return ["jsonschema is required for WorkItem validation"]
+    except ImportError as exc:  # 环境故障 → 硬红,不伪装成一条校验错误(见类 docstring)
+        raise SchemaValidatorMissing(
+            "jsonschema is required for WorkItem validation "
+            "(hard dependency; `pip install jsonschema`)") from exc
     key = (label, _stat_key(os.path.join(core_dir or CORE, filename)) if filename else None)
     validator = _VALIDATORS.get(key)
     if validator is None:
