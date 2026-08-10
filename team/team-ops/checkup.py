@@ -24,6 +24,7 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 TEAM = os.path.dirname(HERE)
 sys.path.insert(0, TEAM)   # ADR 0055:走 materialize 公共门,不深捅内部(消除下方 ×4 重复 insert)
 from materialize import api  # noqa: E402
+from materialize.model import validate_roster as _V  # noqa: E402
 ROUTING = os.path.join(HERE, "routing")
 GEN_ROOT = os.environ.get("OC_TEAM_GEN_DIR") or os.path.join(TEAM, ".gen")
 GEN = os.path.join(GEN_ROOT, "profiles")
@@ -111,7 +112,13 @@ def resource_health():
     for r in resources:
         nm, kind = r["name"], r.get("kind")
         # 孤儿 = citizen(skill/mcp/cc-plugin)无任何 binding give(=E5 口径;toolset/cli 已非资源 kind)
-        if kind in ("skill", "mcp", "cc-plugin") and nm not in used:
+        # ★ tier-0 共享货架**不算孤儿**(ADR 0051)——判据从 `validate_roster` 借,不在这里重写。
+        #   2026-08-11:此前这里少了这一格,于是七个规规矩矩的 tier-0 资源
+        #   (四个 oc-* 渐进式暴露 skill · records-protocol · finding-unknowns ·
+        #   idea-factory-top3)被天天报成孤儿,而**权威校验器一直是绿的**。
+        #   假告警比没有告警更糟:它训练人忽略这一行。
+        if (kind in ("skill", "mcp", "cc-plugin") and nm not in used
+                and not _V.is_shared_shelf(r)):
             f["orphan"].append(f"{kind}:{nm}")
         if not (r.get("description") or "").strip():
             f["no_desc"].append(nm)

@@ -58,6 +58,17 @@ def _known_mcp():
     return set(rres.tools_view())   # ADR 0036:派生自 capability catalog(取代 tools.yaml)
 
 
+def is_shared_shelf(resource):
+    """tier-0 共享货架 —— **装手全局、不是某个角色的公民**,故豁免孤儿判定(ADR 0051)。
+
+    抽成函数是因为它有第二个读者(`team-ops/checkup.py` 的路由传感器)。
+    这条规则原来在两处各写一遍,而**只有这里写全了** —— 传感器少了 tier-0 这一格,
+    于是把七个规规矩矩的共享货架报成孤儿,天天喊而每次都是假的。
+    一条规则一处实现:那种噪音训练人忽略告警,比没有告警更糟。
+    """
+    return (resource.get("labels") or {}).get("tier") == 0
+
+
 def main():
     roster = rres.load_roster(os.path.join(TEAM, "core", "roster.yaml"))
     roles = roster.get("roles", [])
@@ -220,7 +231,7 @@ def main():
         k, n = x.get("kind"), x.get("name")
         if (k, n) in bound_res or k in SUBSTRATE_KINDS:
             continue
-        if x.get("labels", {}).get("tier") == 0:        # tier-0 = 共享货架(装手全局、非某角色公民)→ 豁免孤儿(ADR 0051)
+        if is_shared_shelf(x):                          # tier-0 = 共享货架 → 豁免孤儿(ADR 0051)
             continue
         errs.append(f"[孤儿] resource {n}({k}):无任何 binding give 它 —— citizen 不得 profile-less"
                     f"(给某 profile,或宽 selector 给某手,或标 tier:0 共享货架;ADR 0048/0051)")
