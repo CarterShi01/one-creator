@@ -156,110 +156,22 @@ def _valid_goals():
                if (g or {}).get("slug") and g.get("status") == "active")
 
 
-def _apply_project(it):
-    """公网建/改项目 → 写**声明层** `project/core/<slug>.yaml`(ADR 0069 的真相层)。
+def _apply_project_intent(it):
+    """bus 意图 → `ProjectManager.project_upsert`。**不是第二份实现**,只是参数换形。
 
-    为什么落声明层而不是直接写 hermes-home:声明层在 git 里 —— **有 diff、有 CI、可 revert**。
-    公网提交的项目因此仍在审查路径上,只是从「事前人手写」变成「事后 review + 可回滚」。
-    这比旧路径(直写 hermes-home,无 diff 无 CI)**更**可审查。
-
-    幂等 upsert:已存在则只更新 title/category/area/division/description/goals,
-    **保留既有 `exposure`**(单向门不能被公网意图覆写);新建一律 private。
-
-    ★ ADR 0073/0076:**新建项目必须归属一个 active 领域**(`area`,单值)。
-      这不是额外的繁文缛节,是不变式 9(无主项目 = 注意力黑洞)的直接推论 ——
-      如果这里放行无主项目,下一次 `validate_projects.py` 就会红,而红的时候
-      人已经不知道那个项目是谁建的、该挂哪。**在入口挡,比在 CI 里挡便宜。**
-      既有项目不给 area 时保留原值(与 exposure 同待遇:不主动清空)。
-      `goals`(服务于哪些目标)**是可选的** —— 维护型项目只挂 area 不挂 goals。
+    provenance 头经 contextvar 传 —— bus 路径有真实意图 id 与提交时间,
+    这一路要把它们带进文件头(MCP 路径没有,落缺省)。
     """
-    import yaml
-    slug = it["slug"]
-    core = _project_core_dir()
-    if not os.path.isdir(core):
-        raise ingress.Rejected(f"声明层目录不存在:{core}(本仓未装 ADR 0069 声明层?)")
-
-    cats = _valid_categories()
-    category = it.get("category") or "lab"
-    if category not in cats:
-        raise ingress.Rejected(f"category 不在值域:{category}(允许 {sorted(cats)})")
-    division = it.get("division") or None
-    divs = _valid_divisions()
-    if division and divs is not None and division not in divs:
-        raise ingress.Rejected(f"division 不在组织树:{division}(允许 {sorted(divs)})")
-
-    path = os.path.join(core, f"{slug}.yaml")
-    # ADR 0097 W6:读旧值→算新值→落盘这段窗口锁起来 —— 两个公网请求几乎同时改
-    # 同一个 slug 时,后写的此前会拿着一份已经过期的 `old` 覆盖前一个人刚落的字段
-    # (静默丢更新,不报错)。`_target_lock` 是与 `projects_registry`/`workitem_store`
-    # 同一把 flock 工具,按目标文件路径分闸 —— 不同 slug 互不阻塞。
-    with _target_lock(path):
-        exposure, created = "private", not os.path.isfile(path)
-        old = {}
-        if not created:
-            old = yaml.safe_load(open(path, encoding="utf-8")) or {}
-            exposure = old.get("exposure") or "private"     # 单向门:不被公网意图动
-
-        # 归属领域(ADR 0076 不变式 9)。领域层不在(裸 checkout)→ 整段跳过,不阻断。
-        areas = _valid_areas()
-        area = it.get("area") or old.get("area")
-        if areas is not None:
-            if not area:
-                raise ingress.Rejected(
-                    f"project 意图缺 area —— 每个项目必须归属一个 active 领域"
-                    f"(无主项目 = 注意力黑洞,ADR 0076 不变式 9)。可选:{sorted(areas)}")
-            if area not in areas:
-                raise ingress.Rejected(
-                    f"area 不在 active 领域闭集:{area}(允许 {sorted(areas)})")
-
-        # 服务于哪些目标(可选,可跨领域)。给了就必须在 active 目标闭集内。
-        active = _valid_goals()
-        goals = list(it.get("goals") or old.get("goals") or [])
-        if active is not None and goals:
-            bad = [g for g in goals if g not in active]
-            if bad:
-                raise ingress.Rejected(
-                    f"goals 不在 active 目标闭集:{bad}(允许 {sorted(active)})")
-
-        data = {"slug": slug,
-                "title": (it.get("title") or slug)[:80],
-                "category": category}
-        if area:
-            data["area"] = area
-        if division:
-            data["division"] = division
-        data["exposure"] = exposure
-        if goals:
-            data["goals"] = goals
-        # ★ M4:可见性名单。**`is not None` 而不是真值判断** —— 空数组是「显式分区给零个人」,
-        #   与「没声明」(未分区、所有人可见)是两件事,用真值判断会把前者静默变成后者。
-        members = it.get("members")
-        if members is None:
-            members = old.get("members")
-        if members is not None:
-            data["members"] = list(members)
-        data["description"] = it["content"]
-
-        header = (
-            f"# project/core/{slug}.yaml — 声明层。本条由**公网意图**落地\n"
-            f"# (ADR 0071 功能面对等;意图 id={it.get('id')} 提交于 {it.get('submitted_at') or '?'})。\n"
-            f"# 它在 git 里 —— 有 diff、过 CI、可 revert;exposure 仍只能在私域改。\n"
-        )
-        body = yaml.safe_dump(data, allow_unicode=True, default_flow_style=False, sort_keys=False)
-        atomic_file.write_text(path, header + body)
-
-    # 派生视图重生(下游唯一读点;CI 有 in-sync 门,不刷会红)。
-    # 直接跑脚本而非 import:模块名 `gen-projects-view` 带连字符,不是合法标识符。
-    subprocess.run([sys.executable,
-                    os.path.join(_repo.REPO, "project", "materialize",
-                                 "compile", "views", "gen-projects-view.py")],
-                   capture_output=True, text=True, timeout=60)
-
-    # 物化层身份(无 local_workdir —— 公网不知道也不该知道私域路径)
-    import projects_registry as reg
-    reg.ensure(slug)
-    return {"ok": True, "file": path, "slug": slug,
-            "created": created, "exposure": exposure}
+    from project.model import PROVENANCE
+    from project.manager import ProjectManager
+    token = PROVENANCE.set({"id": it.get("id"), "submitted_at": it.get("submitted_at")})
+    try:
+        return ProjectManager().invoke(
+            "project_upsert", it["slug"], it["content"], it.get("title"),
+            it.get("category"), it.get("division"), it.get("area"),
+            it.get("goals"), it.get("members"))
+    finally:
+        PROVENANCE.reset(token)
 
 
 def _apply_memory(it):
@@ -436,7 +348,7 @@ _REJECTED = _Rejected()
 
 
 APPLIERS = {"memory": _apply_memory, "team": _apply_team,
-            "project": _apply_project,
+            "project": _apply_project_intent,
             "goal": _apply_goal_intent, "area": _apply_area_intent}
 
 
@@ -580,7 +492,7 @@ def selftest_appliers():
                        "area": "amplifier",
                        "submitted_at": "2026-07-26T00:00:00"}
             try:
-                res = _apply_project(it_proj)
+                res = _apply_project_intent(it_proj)
                 chk("project 意图落到声明层(而非直写 hermes-home)",
                     res["created"] and os.path.isfile(new_path))
                 import yaml as _y

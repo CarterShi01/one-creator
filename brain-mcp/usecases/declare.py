@@ -8,16 +8,6 @@ def _appliers():
     return A, I
 
 
-def project_upsert(slug, description, title=None, category=None, division=None,
-                   area=None, goals=None, members=None, intent_id=None):
-    A, I = _appliers()
-    it = I.validate({
-        "id": intent_id or "mcp-project", "target": "project", "op": "upsert",
-        "slug": slug, "title": title, "category": category, "division": division,
-        "area": area, "goals": goals, "members": members, "content": description,
-    })
-    return A._apply_project(it)
-
 
 def team_upsert(scope, name, body, intent_id=None):
     A, I = _appliers()

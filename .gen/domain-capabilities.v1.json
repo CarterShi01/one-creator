@@ -197,7 +197,7 @@
           "forbidden_fields": [
             "exposure"
           ],
-          "implemented_by": "brain-mcp/usecases/declare.py",
+          "implemented_by": "project/manager.py",
           "kind": "upsert",
           "name": "project_upsert",
           "status": "implemented",
@@ -1412,7 +1412,7 @@
     }
   },
   "schema_version": 1,
-  "source_sha256": "37301c07b2ae99e9e5a8d797322454153331b0f14b9f02ff91cdb762146ddaa6",
+  "source_sha256": "7edb1bd19b067f799a6ffa6b131574b3c12205a33b9cb2bbef95dae3d7600a37",
   "sources": [
     "team/domain.yaml",
     "project/domain.yaml",

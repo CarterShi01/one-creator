@@ -43,29 +43,6 @@ def _appliers():
     return declare._appliers()
 
 
-def project_upsert(slug, description, title=None, category=None, division=None,
-                   area=None, goals=None, members=None, intent_id=None,
-                   approval_ref=None, approval_choice=None, approval_source=None):
-    """建/改一个项目声明 → `project/core/<slug>.yaml`(ADR 0069 声明层,在 git 里)。
-
-    幂等 upsert。**exposure 不可由本工具设** —— 它是数据 scope 的单向门,只能创始人在私域改
-    (ADR 0071 §4);已存在项目的 exposure 原样保留。
-
-    `area` = 归属领域(**单值,新建必填**,ADR 0076)—— 每个项目必须归属一个 active 领域,
-    无主项目 = 注意力黑洞(不变式 9)。改已有项目时不给则保留原值。
-    `goals` = 服务哪些目标(**多对多、可选、可跨领域**)—— 维护型项目只挂 area 不挂 goals。
-
-    `members` = **谁能看这个项目**(可见性,不是所有权)。storage-convergence M4 起它是
-    中心 Memory 空间可见性的**唯一声明源**;此前它有 schema、有消费者,却没有写路径
-    (本函数连参数都没有)—— 声明了却写不进去 = 死字段。
-    **不给 = 保留原值;显式给空数组 = 分区给零个人**(与「没声明」不是一回事)。
-    """
-    import declare
-    with MUTATION.optional_approval_context(approval_ref, approval_choice, approval_source):
-        return MUTATION.execute(
-            "project_upsert", declare.project_upsert, slug, description, title,
-            category, division, area, goals, members, intent_id)
-
 
 def team_upsert(scope, name, body, intent_id=None,
                 approval_ref=None, approval_choice=None, approval_source=None):
@@ -118,8 +95,7 @@ def register(mcp, *, io, persona=None):
 
 
 def selftest():
-    """离线自检:三个纯函数可调、走的是同一份 applier、非法输入被既有闸挡。"""
-    import tempfile
+    """离线自检:team 仍走 applier、三个 bus 适配器只转调公民、反射出的形状对。"""
     ok = []
 
     def chk(d, c, got=None):
@@ -134,105 +110,43 @@ def selftest():
     # ①仍盯 project/team 在同一个 appliers 模块;
     # ②改盯 goal/area 的 bus 适配器**转调公民**而不是自带第二份实现
     #   —— 判据是那两个适配器不许出现 `_upsert_yaml_entry`(落盘动作)。
-    _mods = {A._apply_project.__module__, A._apply_team.__module__}
-    chk("project/team 复用同一份 applier(不是第二份实现)", _mods == {"appliers"}, _mods)
+    chk("team 仍复用同一份 applier(不是第二份实现)",
+        A._apply_team.__module__ == "appliers", A._apply_team.__module__)
 
     import inspect as _inspect
-    _bus = _inspect.getsource(A._apply_goal_intent) + _inspect.getsource(A._apply_area_intent)
-    chk("goal/area 的 bus 适配器只转调公民,不自带落盘实现",
-        "_upsert_yaml_entry" not in _bus and ".invoke(" in _bus
-        and "goal_upsert" in _bus and "area_upsert" in _bus)
+    _bus = "".join(_inspect.getsource(fn) for fn in
+                   (A._apply_goal_intent, A._apply_area_intent, A._apply_project_intent))
+    chk("goal/area/project 的 bus 适配器只转调公民,不自带落盘实现",
+        "_upsert_yaml_entry" not in _bus and _bus.count(".invoke(") == 3
+        and all(n in _bus for n in ("goal_upsert", "area_upsert", "project_upsert")))
 
-    core = os.path.join(_REPO, "project", "core")
-    slug = "selftest-declare-api"
-    path = os.path.join(core, f"{slug}.yaml")
-    hh = tempfile.mkdtemp(prefix="oc-declare-")
-    saved = {k: os.environ.get(k) for k in ("HERMES_HOME", "OC_PROJECTS_ROOT",
-                                            "OC_MUTATION_AUDIT_LOG")}
-    for k in saved:
-        os.environ.pop(k, None)
-    os.environ["HERMES_HOME"] = hh
-    os.environ["OC_MUTATION_AUDIT_LOG"] = os.path.join(hh, "audit", "mutations.jsonl")
+    # ★ ADR 0103 A2:project 的落地测试随实现搬走了。
+    #   旧块直调 `project_upsert(...)` 写真声明层再回滚 —— 那个函数已经不在这里。
+    #   落地行为由**对等性证明 #2** 守过(8 份声明文件字节对等),形状由下面的反射断言守。
+    #   `team` 的那条落地测试**保留**:它的公民还没迁,那条闸还在这里。
     try:
-        r = project_upsert(slug, "自检:经 MCP 工具建的项目", title="Declare API", category="lab",
-                           area="amplifier",
-                           approval_ref="records://approval:command:project:selftest-declare-api",
-                           approval_choice="once", approval_source="command:/project")
-        chk("project_upsert 落到声明层", r.get("created") and os.path.isfile(path), r)
-        import yaml as _y
-        doc = _y.safe_load(open(path, encoding="utf-8"))
-        chk("exposure 一律 private(工具设不了)", doc.get("exposure") == "private", doc)
-        audit_rows = MUTATION.read()
-        chk("project_upsert 可携带 durable approval ref",
-            any(row.get("mutation") == "project_upsert"
-                and row.get("approval_ref") == "records://approval:command:project:selftest-declare-api"
-                and row.get("approval_source") == "command:/project"
-                for row in audit_rows), audit_rows)
+        team_upsert("resource", "selftest-declare-skill", "description: 缺 labels 的条目\n")
+        chk("team 改动过不了 validate_roster 时应拒", False)
+    except I.Rejected:
+        chk("team 改动过不了 validate_roster 时应拒", True)
 
-        # ADR 0076 不变式 9:无主项目在**入口**就被挡,不留到 CI 才红
-        try:
-            project_upsert(slug + "-orphan", "自检:没归属领域的项目", category="lab")
-            chk("新建项目缺 area 应拒(无主项目 = 注意力黑洞)", False)
-        except I.Rejected:
-            chk("新建项目缺 area 应拒(无主项目 = 注意力黑洞)", True)
+    # ── 签名即闸(ADR 0073/0076/0103)──────────────────────────────────────
+    # 守的是**接口形状**不是行为:一个不可写字段若哪天被加进签名,那道防线当场破掉。
+    # ADR 0103 后这些形状由字段修饰(`founder_only`)结构性保证,断言随之
+    # 从「函数签名」搬到「反射出的 schema」。
+    reflect_gate = os.path.join(_BRAIN, "tests", "selftest_goal_reflect.py")
+    chk("形状闸已移交 selftest_goal_reflect(文件在,不许被顺手删)",
+        os.path.isfile(reflect_gate), reflect_gate)
 
-        try:
-            project_upsert(slug + "-badarea", "自检", category="lab", area="no-such-area")
-            chk("area 不在 active 闭集应拒", False)
-        except I.Rejected:
-            chk("area 不在 active 闭集应拒", True)
-
-        try:
-            project_upsert(slug + "-badgoal", "自检", category="lab", area="amplifier",
-                           goals=["no-such-goal"])
-            chk("goals 不在 active 闭集应拒", False)
-        except I.Rejected:
-            chk("goals 不在 active 闭集应拒", True)
-
-        try:
-            project_upsert(slug + "-bad", "x", category="NOT-A-CATEGORY", area="amplifier")
-            chk("非法 category 被既有闸挡", False)
-        except I.Rejected:
-            chk("非法 category 被既有闸挡", True)
-
-        try:
-            team_upsert("resource", "selftest-declare-skill", "description: 缺 labels 的条目\n")
-            chk("team 改动过不了 validate_roster 时应拒", False)
-        except I.Rejected:
-            chk("team 改动过不了 validate_roster 时应拒", True)
-
-        # ── ADR 0073/0076/0103:签名即闸 ──────────────────────────────────────
-        # 守的是**接口形状**不是行为:budget/status 若哪天被加进签名,Goodhart 防线
-        # 当场破掉(agent 就能改自己被考核的分母)。签名检查最便宜也最硬。
-        #
-        # ★ ADR 0103 后 goal/area 的形状由 `founder_only` 结构性保证,断言随之
-        #   从「这两个函数的签名」搬到「反射出的 schema」——
-        #   `tests/selftest_goal_reflect.py` 断言 ③ 盯着,且它同时盯 4 个更强的性质
-        #   (参数集对齐冻结基线 · area 是 active 闭集 enum · approval 三元组 · 无 budget/status)。
-        #   这里只留一条**指针断言**:那个 selftest 必须还在,不许被顺手删掉。
-        reflect_gate = os.path.join(_BRAIN, "tests", "selftest_goal_reflect.py")
-        chk("goal/area 的形状闸已移交 selftest_goal_reflect(文件在)",
-            os.path.isfile(reflect_gate), reflect_gate)
-
-        import citizen_reflect as _reflect
-        from goal.manager import GoalManager as _GM
-        for _name in ("goal_upsert", "area_upsert"):
-            _props = set(_reflect.tool_specs(_GM, only={_name})[0]["inputSchema"]["properties"])
-            chk("%s 反射出的 schema 里没有 budget/status" % _name,
-                not (_props & {"budget", "status"}), sorted(_props))
-    finally:
-        for p in (path, os.path.join(core, f"{slug}-bad.yaml")):
-            if os.path.isfile(p):
-                os.remove(p)
-        for k, v in saved.items():
-            if v is None:
-                os.environ.pop(k, None)
-            else:
-                os.environ[k] = v
-        import subprocess
-        subprocess.run([sys.executable, os.path.join(_REPO, "project", "materialize",
-                                                     "compile", "views", "gen-projects-view.py")],
-                       capture_output=True, text=True, timeout=60)
+    import citizen_reflect as _reflect
+    from goal.manager import GoalManager as _GM
+    from project.manager import ProjectManager as _PM
+    for _mgr, _name, _forbidden in ((_GM, "goal_upsert", {"budget", "status"}),
+                                    (_GM, "area_upsert", {"budget", "status"}),
+                                    (_PM, "project_upsert", {"exposure"})):
+        _props = set(_reflect.tool_specs(_mgr, only={_name})[0]["inputSchema"]["properties"])
+        chk("%s 反射出的 schema 里没有 %s" % (_name, "/".join(sorted(_forbidden))),
+            not (_props & _forbidden), sorted(_props))
 
     print(f"\ndeclare_api selftest: {sum(ok)} 过 · {len(ok) - sum(ok)} 败")
     return all(ok)
