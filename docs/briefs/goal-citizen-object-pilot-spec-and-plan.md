@@ -842,14 +842,37 @@ git diff goal/core/           # 期望:无输出
 
 ## 6. 完成判据 / 不在本次范围
 
-### 完成判据
+### 完成判据 —— 2026-08-10 全部达成
 
-- [ ] G0–G8 八个 commit,每个独立可 revert
-- [ ] 四道对等性证明全绿(§4)
-- [ ] `bash docs/briefs/_goal-pilot-regression.sh` 全绿
-- [ ] `team/core/commands/ocgoal.md` **零改动**(`git log -p -- team/core/commands/ocgoal.md` 无本次记录)
-- [ ] `goal/core/*.yaml` 零改动(除对等性用例产生的、已清理的临时条目)
-- [ ] `docs/design/citizen-object-model.md` 的 `status` 仍是 `draft`,`last_reconciled` 刷到完成日
+- [x] G0–G8 **9 个 commit**,每个独立可 revert(G2/G3 合并成一个,理由见该 commit)
+- [x] 四道对等性证明全绿(§4)
+- [x] `bash docs/briefs/_goal-pilot-regression.sh` **14 项全绿**
+- [x] `team/core/commands/ocgoal.md` 零改动
+- [x] `goal/core/*.yaml` 零改动
+- [x] `citizen-object-model.md` 仍 `draft`,`last_reconciled` = 2026-08-10
+
+### 两处与计划的偏离(如实记账)
+
+| 步 | 计划 | 实际 | 为什么 |
+|---|---|---|---|
+| **G8-1** | 删 `goal_resources.py` | 改为**零逻辑委派** | 四个消费者还按模块接口用它(context 聚合 + 两个 selftest + 注册入口)。"只有一份实现"委派已兑现;结构闸 ⑨ 断言它不含 URI 字面量,防有人塞回实现 |
+| **G8-2** | 删 `core/*.schema.json` | **未删**,改为加同步闸 | §0.4 的前置门是"装 `jsonschema` 验一遍",**本机没有 pip**,门过不了。改为:约束搬进字段修饰 + 21 条构造式反证 + schema↔类逐关键字同步闸,把这份重复焊死 |
+
+另有一处**加法**:G8-4 计划是"收窄 `validate_goals.py`",实际反而给它**加**了一道
+`check_all()` —— `Citizen.check()` 只在写路径跑,而创始人是手改 YAML 的,
+不在这里跑,"约束搬进类"对手改就等于没搬。
+
+### 本轮捡到的三个真问题
+
+1. **manifest 在撒谎**:手写 `validate_after` 只登记一道闸,实际跑两道。G7 降为派生当天露馅。
+2. **类当时不是 schema 的超集**:缺 9 类约束。补齐并证明。
+3. **手改路径上没有岗**:见上。
+
+### 下一步的前置(开第二个公民之前)
+
+- [ ] 在装了 `jsonschema` 的机器上跑一次 `validate_goals.py`,确认 schema 全过 → 才可删 `core/*.schema.json`
+- [ ] `context://index` 的 provider 协议长出"从 Manager 来"的形态 → 才可删 `goal_resources.py`
+- [ ] `review()` 的 `@compile` 方法体(本次只落 kind 与反射)
 
 ### 明确不在本次范围
 

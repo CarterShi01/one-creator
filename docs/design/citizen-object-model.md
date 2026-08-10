@@ -5,7 +5,7 @@ status: draft
 summary: "一级公民从『YAML manifest 描述散在别处的实现』收成『一个类同时承载数据形状与操作面』:core/ 只剩人手写声明数据、model.py 是数据接口(取代 api.py 与 core/*.schema.json)、manager.py 是操作接口(取代 domain.yaml 与 brain-mcp 里的 tool/resource 定义);三种方法 kind(@read/@write/@compile)反射成 MCP 面,四层披露是同一个类的四种投影深度;类型注解 area: Area 直接变成 schema enum,founder_only 字段根本不生成参数;声明层零新依赖(stdlib+PyYAML),写路径机械件一律复用。goal 为打样样本,其余六个公民未迁"
 canon: citizen-object-model
 adrs: ["0103", "0102", "0101", "0099", "0091", "0073", "0076"]
-last_reconciled: "2026-08-09"
+last_reconciled: "2026-08-10"
 ---
 
 # 一级公民对象模型
@@ -14,6 +14,33 @@ last_reconciled: "2026-08-09"
 > 其余六个公民仍是 [`declaration-modules.md`](declaration-modules.md) 那套四段骨架。
 > 决策与取舍见 [ADR-0103](../adr/0103-citizen-as-object-model-and-manifest-reflection.md);
 > 执行步骤见 [`../briefs/goal-citizen-object-pilot-spec-and-plan.md`](../briefs/goal-citizen-object-pilot-spec-and-plan.md)。
+
+## 0.0 落地实况(goal 打样,2026-08-10 跑完)
+
+九步全部落地(G0–G8,9 个 commit,每个独立可 revert),四道对等性证明全绿:
+
+| 证明 | 结果 |
+|---|---|
+| #1 工具面 | 参数集与 G0 冻结基线一致 · 无 budget/status · `area` 是 active 闭集 enum |
+| #2 落盘字节 | 六条用例跑旧/新两条路,`goals.yaml`/`areas.yaml` **逐字节相同** |
+| #3 读面 | 5 个模板 + 有序 list(13/12 条)+ **13 个 URI 的 read() 逐字节相同** |
+| #4 名录 | catalog 切片 4 处差异,逐条核实(1 计划内 · 2 装饰性 · **1 是修正**) |
+
+**验收硬条件全部满足**:`team/core/commands/ocgoal.md` 零改动 ·
+`goal/core/*.yaml` 零改动 · 全量回归 14 项全绿。
+
+**这一轮真正捡到的三件事**(都不是"少写了代码",是"发现了说谎的地方"):
+
+1. **manifest 在撒谎** —— 手写 `validate_after` 只登记了一道闸,而写一条 goal
+   从来都跑两道(`validate_goals` + `validate_projects`)。降为派生的第一天就露馅。
+2. **类当时不是 schema 的超集** —— 缺 minLength / 数值范围 / enum / pattern /
+   maxItems / 元素形状共 9 类。补进字段修饰后,用 21 条构造式反证证明了覆盖。
+3. **手改路径上没有岗** —— `Citizen.check()` 只在写路径跑,而创始人是手改 YAML 的。
+   `validate_goals.py` 现在也跑 `check_all()`,否则"约束搬进类"对手改等于没搬。
+
+两处与计划的偏离,已在 brief 里逐条记账:`goal_resources.py` 改为**零逻辑委派**
+而非删除(四个消费者未迁);`core/*.schema.json` **未删**(删它的前置门是装
+`jsonschema` 验一遍,本机无 pip),改为加一道 schema↔类同步闸把那份重复焊死。
 
 ## 0. 一句话与判据
 
