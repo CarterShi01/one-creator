@@ -15,7 +15,7 @@
 ★ADR 0085 ⑤/⑦:ref 的**语法**也归声明侧 —— 以 MCP Resource Template(RFC 6570)声明,
 并给出 builder/parser 对,`context_reader` 从「自己认语法」改成「调声明侧解析」。
 
-同 `goal/api.py` · `infra/api.py`:只读、零副作用、不碰运行态。
+同 `infra/api.py`:只读、零副作用、不碰运行态。
 """
 
 import glob

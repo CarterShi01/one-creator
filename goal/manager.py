@@ -4,16 +4,15 @@
 以及 brain-mcp 里的 `domains/goal/goal_resources.py` + `app/goal_resources_api.py` +
 `app/declare_api.py` 的 goal/area 部分。
 
-## 两个端口(过渡期 + 长期)
+## 唯一的端口:egress
 
-    egress   —— `area_record` / `goal_record` 出境白名单。**长期端口**:
-                出境裁剪是 brain-mcp 的横切安全边界(ADR 0091 一族),不属任何单一公民。
-    legacy   —— G3–G5 过渡期,写方法转调 `usecases/appliers.py` 的旧实现。
-                **G6 搬完实现后与 `_LEGACY` 一并删除。**
+`area_record` / `goal_record` 出境白名单。出境裁剪是 brain-mcp 的**横切安全边界**
+(ADR 0091 一族),不属任何单一公民,所以它是长期端口不是过渡件。
+(G3–G5 那组 legacy 端口已随实现搬进本文件而删除。)
 
 ## 读面为什么不再读 `projects.v1.json`
 
-今天 `goal_resources._load_view()` 从 **project 域的派生视图**取 goal 的数据 ——
+旧 `goal_resources._load_view()` 从 **project 域的派生视图**取 goal 的数据 ——
 公民读自己的真相才对。内容集合逐条相同,只差排序;这里复刻视图那两条排序规则
 (`areas` 按 `(-budget, slug)`、`goals` 按 `(area, slug)`,理由见
 `project/materialize/compile/views/gen-projects-view.py:37-44`),故读面输出逐字节不变。
@@ -81,7 +80,7 @@ class GoalManager(Manager, owns=[Area, Goal], profile="goal-manager", domain="go
                       "summary": "OC Area、Goal 与 Focus 的注意力声明域。",
                       "truth_kind": "declaration-yaml",
                       "truth_extra_paths": ["goal/core/focus.yaml"],   # Focus 不是 Citizen
-                      "public_read_boundary": "goal/api.py",
+                      "public_read_boundary": "goal/model.py",
                       "providers": ["brain-mcp/domains/goal/goal_resources.py"],
                       "api_bindings": ["brain-mcp/app/goal_resources_api.py"],
                       "mutation_api_binding": "brain-mcp/app/declare_api.py",

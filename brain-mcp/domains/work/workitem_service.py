@@ -67,7 +67,7 @@ def title_slug(value):
 
 def live_authorities():
     project_api = _repo.project_api()
-    goal_api = _repo.goal_api()
+    goal_model = _repo.goal_api()
     team_api = _repo.team_api()
     infra_api = _repo.infra_api()
     projects = project_api.projects()
@@ -79,7 +79,7 @@ def live_authorities():
         workflow_refs.add("workflow://%s" % name)
     return {
         "project_refs": project_api.project_refs(),
-        "goal_refs": goal_api.goal_refs(),
+        "goal_refs": {"goal://%s" % slug for slug in goal_model.Goal.keys()},
         "role_refs": {"agent://%s" % role["name"] for role in roster.get("roles", [])
                       if role.get("name")},
         "hand_refs": infra_api.hand_refs(),

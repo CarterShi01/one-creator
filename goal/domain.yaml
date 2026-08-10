@@ -17,7 +17,7 @@ truth:
   - goal/core/areas.yaml
   - goal/core/goals.yaml
   - goal/core/focus.yaml
-  public_read_boundary: goal/api.py
+  public_read_boundary: goal/model.py
 refs:
   schemes:
   - area

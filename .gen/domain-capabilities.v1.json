@@ -410,7 +410,7 @@
           "goal/core/goals.yaml",
           "goal/core/focus.yaml"
         ],
-        "public_read_boundary": "goal/api.py"
+        "public_read_boundary": "goal/model.py"
       }
     },
     {
@@ -1414,7 +1414,7 @@
     }
   },
   "schema_version": 1,
-  "source_sha256": "d5bd8591ccd13a60b4495a21830bb3c9e6f4a8da1242731c46b45b08ef1362cd",
+  "source_sha256": "2feb0c79defe8c18e56984ffed36646f10346e5df6c700a85943a64e6adceb41",
   "sources": [
     "team/domain.yaml",
     "project/domain.yaml",
