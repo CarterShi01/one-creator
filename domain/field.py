@@ -27,10 +27,13 @@ class Field:
     """
 
     __slots__ = ("name", "annotation", "default", "factory", "founder_only",
-                 "maxlen", "nonempty", "doc", "ref_to")
+                 "maxlen", "minlen", "nonempty", "pattern", "choices",
+                 "minimum", "maximum", "maxitems", "item", "doc", "ref_to")
 
     def __init__(self, default=MISSING, *, factory=None, founder_only=False,
-                 maxlen=None, nonempty=False, doc=""):
+                 maxlen=None, minlen=None, nonempty=False, pattern=None,
+                 choices=None, minimum=None, maximum=None, maxitems=None,
+                 item=None, doc=""):
         self.name = None            # 由 Citizen.__init_subclass__ 回填
         self.annotation = None      # 同上
         self.ref_to = None          # 同上:注解是 Citizen 子类时指向它
@@ -38,8 +41,49 @@ class Field:
         self.factory = factory
         self.founder_only = bool(founder_only)
         self.maxlen = maxlen
+        self.minlen = minlen
         self.nonempty = bool(nonempty)
+        self.pattern = pattern
+        self.choices = tuple(choices) if choices else None
+        self.minimum = minimum
+        self.maximum = maximum
+        self.maxitems = maxitems
+        self.item = item            # 数组元素的 Field(嵌套一层就够)
         self.doc = doc
+
+    # ── 形状校验(与 JSON Schema 的约束一一对应)────────────────────────────
+    def violations(self, value):
+        """本字段的形状错误。`Citizen.check()` 调它 —— 写后跑,读不跑。"""
+        import re
+        out = []
+        if value is None:
+            return out
+        if self.choices and value not in self.choices:
+            out.append("%s 必须是 %s 之一,得到 %r" % (self.name, list(self.choices), value))
+        if isinstance(value, str):
+            if self.minlen and len(value) < self.minlen:
+                out.append("%s 至少 %d 字,得到 %d" % (self.name, self.minlen, len(value)))
+            if self.maxlen and len(value) > self.maxlen:
+                out.append("%s 至多 %d 字,得到 %d" % (self.name, self.maxlen, len(value)))
+            if self.pattern and not re.match(self.pattern, value):
+                out.append("%s 形状不合 %s:%r" % (self.name, self.pattern, value))
+        if isinstance(value, bool):
+            pass
+        elif isinstance(value, int):
+            if self.minimum is not None and value < self.minimum:
+                out.append("%s 不得小于 %s,得到 %s" % (self.name, self.minimum, value))
+            if self.maximum is not None and value > self.maximum:
+                out.append("%s 不得大于 %s,得到 %s" % (self.name, self.maximum, value))
+        if isinstance(value, (list, tuple)):
+            if self.nonempty and not value:
+                out.append("%s 不许为空数组" % self.name)
+            if self.maxitems and len(value) > self.maxitems:
+                out.append("%s 至多 %d 项,得到 %d" % (self.name, self.maxitems, len(value)))
+            if self.item is not None:
+                for element in value:
+                    out.extend("%s[]: %s" % (self.name, e)
+                               for e in self.item.violations(element))
+        return out
 
     # ── 默认值 ───────────────────────────────────────────────────────────────
     @property
@@ -106,6 +150,11 @@ def maxlen(n, default=MISSING, **kw):
     """字符串上限。落盘前截断 + schema 带 `maxLength`。"""
     kw["maxlen"] = n
     return Field(default, **kw)
+
+
+def item(**kw):
+    """数组元素的形状。`objects: list[str] = nonempty(item=item(pattern=...))`。"""
+    return Field(**kw)
 
 
 def nonempty(default=MISSING, **kw):

@@ -223,12 +223,20 @@ class Citizen:
     def check(self):
         """跑本实例的 `@invariant` + 坏引用检查。返回错误串列表(空 = 过)。"""
         errors = []
+        if not KEY_RE.match(str(self.key or "")):
+            errors.append("%s 的 %s 形状非法:%r"
+                          % (self.__class__.__name__, self.__class__.__key__, self.key))
         for name, spec in self.__class__.__fields__.items():
             value = getattr(self, name, None)
             if isinstance(value, BrokenRef):
                 errors.append("%s.%s 指不到:%s" % (self.ref(), name, value.raw))
-            elif spec.nonempty and not value:
+                continue
+            if spec.nonempty and not value:
                 errors.append("%s.%s 不许为空" % (self.ref(), name))
+            # 形状约束(minlen/maxlen/pattern/choices/范围/数组)—— 与 JSON Schema 一一对应
+            errors.extend("%s.%s" % (self.ref(), e)
+                          for e in spec.violations(
+                              value.key if isinstance(value, Citizen) else value))
         for name, member, scope in self.__class__.__invariants__:
             if scope != "instance":
                 continue

@@ -79,12 +79,27 @@ def of_annotation(annotation):
 
 
 def of_field(spec):
-    """一个 `Field` → 一段 JSON Schema(含 maxlen / nonempty 修饰)。"""
+    """一个 `Field` → 一段 JSON Schema。**与 `Field.violations()` 是同一组约束的两种投影。**"""
     out = of_annotation(spec.ref_to or spec.annotation or str)
+    is_array = out.get("type") == "array"
     if spec.maxlen:
         out["maxLength"] = spec.maxlen
+    if spec.minlen:
+        out["minLength"] = spec.minlen
     if spec.nonempty:
-        out["minItems" if out.get("type") == "array" else "minLength"] = 1
+        out.setdefault("minItems" if is_array else "minLength", 1)
+    if spec.pattern:
+        out["pattern"] = spec.pattern
+    if spec.choices:
+        out["enum"] = list(spec.choices)
+    if spec.minimum is not None:
+        out["minimum"] = spec.minimum
+    if spec.maximum is not None:
+        out["maximum"] = spec.maximum
+    if spec.maxitems:
+        out["maxItems"] = spec.maxitems
+    if spec.item is not None and is_array:
+        out["items"] = of_field(spec.item)
     if spec.doc:
         out["description"] = spec.doc
     return out

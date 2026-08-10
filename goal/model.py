@@ -18,8 +18,10 @@ from domain import (
     YamlDoc,
     YamlList,
     derived,
+    field,
     founder_only,
     invariant,
+    item,
     maxlen,
     nonempty,
 )
@@ -35,12 +37,14 @@ class Area(Citizen, store=YamlList("goal/core/areas.yaml", "areas", env="OC_GOAL
     那是数据模型失真,展示层修不了。
     """
 
-    title: str = maxlen(30)
-    why: str = nonempty()
-    budget: int = founder_only(0)
-    standard: str = "TODO(创始人):这个域什么算健康"
-    status: str = founder_only("paused")
-    objects: list[str] = nonempty(["Note"])
+    # 约束逐条对齐 core/areas.schema.json —— 那份 JSON Schema 的**唯一真相**现在在这里。
+    title: str = maxlen(30, minlen=1)
+    why: str = nonempty(minlen=10, maxlen=500)
+    budget: int = founder_only(0, minimum=0, maximum=100)
+    standard: str = field("TODO(创始人):这个域什么算健康", minlen=5, maxlen=300)
+    status: str = founder_only("paused", choices=("active", "paused", "archived"))
+    objects: list[str] = nonempty(["Note"], maxitems=12,
+                                  item=item(pattern=r"^[A-Z][A-Za-z]{1,30}$"))
 
     @derived
     def goals(self):
@@ -62,12 +66,15 @@ class Goal(Citizen, store=YamlList("goal/core/goals.yaml", "goals", env="OC_GOAL
     等于隐形(ADR 0076 归属唯一)。
     """
 
+    # 约束逐条对齐 core/goals.schema.json。`area` 比 schema **更强**:
+    # schema 只查 slug 形状,这里是 active 领域的活引用(闭集直接进 MCP schema 的 enum)。
     area: Area
-    title: str = maxlen(30)
-    why: str = nonempty()
-    horizon: str = "2099-Q4"
-    success: list[str] = ["TODO(创始人):这个目标怎样算成功"]
-    status: str = founder_only("active")
+    title: str = maxlen(30, minlen=1)
+    why: str = nonempty(minlen=10, maxlen=500)
+    horizon: str = field("2099-Q4", pattern=r"^(\d{4}-Q[1-4]|\d{4}-\d{2}-\d{2})$")
+    success: list[str] = nonempty(["TODO(创始人):这个目标怎样算成功"],
+                                  item=item(minlen=5, maxlen=200))
+    status: str = founder_only("active", choices=("active", "done", "dropped"))
 
     @invariant
     def area_must_be_active(self):

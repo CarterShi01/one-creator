@@ -39,6 +39,7 @@ from .field import (
     field,
     founder_only,
     invariant,
+    item,
     maxlen,
     nonempty,
 )
@@ -57,6 +58,6 @@ __all__ = [
     "Field", "HumanConfirmation", "KEY_RE", "Manager", "MISSING", "StoreError",
     "YamlDoc", "YamlList",
     "citizen_registry", "compile", "derived", "field", "founder_only", "invariant",
-    "manager_registry", "maxlen", "nonempty", "read", "register_validator",
+    "item", "manager_registry", "maxlen", "nonempty", "read", "register_validator",
     "run_script", "schema", "write",
 ]
