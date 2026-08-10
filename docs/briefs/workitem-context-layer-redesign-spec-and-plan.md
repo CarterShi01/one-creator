@@ -25,6 +25,7 @@
 | ~~**P0**~~ | ~~前置验证：三个未知数~~ | ✅ **已完成** → 走 A 方案 | — |
 | **P1** | 窄 spike：并发领取 + 崩溃 reclaim | 验收 3/4/8 条通过 | ✅ 阻断 P3+ |
 | **P2** | `oc.db` `work_lease` 从建议性升格为权威 | 定序面就位 | ✅ 阻断 P3+ |
+| **P2c** | **拆卡**：手是规划者（权限面已就绪），修私有 API 依赖 + 建 `plan://contract` | 拆卡脱离 Hermes | ✅ 阻断 P2b |
 | **P2b** | **authority 换人**：`kanban_tools` 后端从 Hermes 换成 Backlog + `oc.db` | Hermes kanban 退役 | ✅ 阻断 P6/P7 |
 | **P3** | 卡 = 信箱：四个 SECTION + 写权闸 | 层 2 的载体就位 | ✅ 阻断 P4/P5 |
 | **P4** | `FINDING → INHERITED` 沿 DAG 编译器 | 卡间通信就位 | — |
@@ -123,6 +124,87 @@
 - **不动 Hermes 的 `kanban.db`**（延续 `runtime-storage-plane.md` §9）。
 - 不改 TTL 默认值。
 - 不引入第二套 Task 状态。
+
+---
+
+## 4.4b P2c —— 拆卡：手是规划者，OC 编译上下文 + 校验 + 写图
+
+> **先纠一个容易走偏的说法：Hermes 从来没"负责拆卡"。** 拆卡早在 ADR-0089 就切成两半，且**你要的终态在权限面上今天已经成立**。本节只列剩下的四件事。
+
+### 4.4b.1 已经到位的（不用做，别重做）
+
+```python
+# kernel/boundary/persona.py:130 · :236
+PLAN_INTENTS = frozenset({"team_commit"})
+HAND_SURFACE = {...} | READ_TEAM | HAND_WORKITEM_INTENTS | PLAN_INTENTS | UNDO_INTENTS | ...
+```
+
+- **任何手都能落卡**：`team_commit` 已从 cockpit-only 移进手面（ADR-0089 ①）
+- **手能看见团队**：`READ_TEAM` 在手面 —— 这是"靠对 team 的运用"的前提
+- **手看不见整板**：`recall_board` 整板失明保持关闭（ADR-0089 ②「规划一件新活需要看见团队，不需要看见别人的卡」）
+- **手能作废自己落的卡**：`UNDO_INTENTS` 随之开放（`persona.py:141`）
+- **溯源**：`planner_ref`（非 identity、可变，为了能表达「A 帮 B 拆 B 的活」）
+
+### 4.4b.2 现行模式就是「暴露信息 → 手自己规划」
+
+`team/core/commands/do.md:42-47` 逐字：「**拆图前先读路由面**：优先读 `team://surface/{project}` 取本项目 roster…… **不需要也不应该**在 `/do` 里再维护一份静态角色目录（**会漂移**；路由面 live 查 roster 已经零漂移）」
+
+```
+手读 team://surface/{project}   ← 把 team 暴露给它（live，非快照）
+   ↓  手自己规划（手是主语，OC 没调任何 planner）
+   ↓  给人看草案（一次摊开、一次点头）
+team_commit(subtasks=[...], planner_ref=...)   ← OC 只做校验 + 写图
+```
+
+**`_default_decompose`（Hermes aux LLM）是另一条老路**——那条才是"OC 调 LLM 去拆"。终态只保留上面这条。
+
+### 4.4b.3 要做的四件事
+
+| # | 做什么 | 大小 | 为什么必做 |
+|---|---|---|---|
+| **1** | `plan_tools.py:346-351` 借 Hermes **私有 API**（`_kd._build_roster` / `_resolve_default_assignee` / `_normalize_assignee_choice`）解析 assignee → 换成 OC 自己的 `domains/team/team_tools.py`（`roster_query` / `roster_role_names` / `role_executor` 现成） | 三行换三行 | **Hermes 一降级这里直接崩**；且换完拆卡才真的靠 OC 的 team。⚠️ 这处**不在 `kanban_tools` 那 41 个函数里**，是独立接缝 |
+| **2** | 废掉 `_default_decompose` 老路 + 删 `plan_tools.py:10-13` 的 Engine-① soft warn | 小 | 留着会对每次拆卡报假警。**代价要认**：拆卡从便宜引擎（ADR-0002 ①）搬到强模型上 —— 已由创始人拍板接受 |
+| **3** | 写图原语 `kb.decompose_triage_task` → Backlog `task create --dep` | P2b 里最简单的一个 | 不含 LLM，输入契约（`_normalize_subtasks`）已标准化，lab 实测 `--dep` 通 |
+| **4** | **补原子性** —— `decompose_triage_task` 是「整批原子建图」（`plan_tools.py:289`），Backlog 是一张张 `task create`，建到一半崩会留半张图 | 中 | 两个解法：借 Backlog 原生的 `drafts/`（先全建 draft 再批量转 To Do），或在 `oc.db` 记图意图、全建完才标 committed |
+
+**顺带的好消息**：`plan_tools.py:384` 那条**追加路径**（往已拆过的 root 补卡）今天就不调 `decompose_triage_task`，是"直接建子卡 + 连边到 root" —— **跟 Backlog 的模型天然一致，一行不用改**。
+
+### 4.4b.4 新增一件：`plan://contract` —— 把拆卡规则从报错里提进上下文
+
+**这是本节唯一的新建项，也是杠杆最大的一条。**
+
+手今天从 `team_commit` 的 docstring 只拿到**形状**（`subtasks=[{title, body?, assignee?, depends_on?(0-based)}]`），而真正的**约束**只存在于 Python 的报错里 —— 手靠撞墙学规则：
+
+| 规则 | 手今天怎么知道 |
+|---|---|
+| assignee 必须是真 profile，否则卡被 dispatcher 判 nonspawnable **搁死** | 违反后读报错 |
+| `depends_on` 不能越界 | 违反后读报错 |
+| 不能自环 | 违反后读报错 |
+| **A→B→A 两步环拦不住**（`plan_tools.py:308` 自己承认） | **谁都不知道**，落进去就是坏图 |
+| 粒度判据（一张卡多大算合适） | 没有 |
+
+ADR-0089 ④ 把静默丢弃改成显式报错是改进，但仍是**事后告知**。这是一道没被压住的边界熵，且正在人机协作最核心的那条边上。
+
+换 Backlog 后规则还会变多：原生字段（AC / DoD / milestone / labels / ordinal）拆的时候要不要顺手填、没有整批原子建图所以图要能分批落、id 格式与 prefix。
+
+**建一个手在拆之前就读到的资源，与 `team://surface/` 并列**：
+
+```
+手拆图前读两样：
+  team://surface/{project}   ← 有哪些角色、各自能干什么     （已有）
+  plan://contract            ← 拆成什么形状、哪些是硬约束   （待建）
+```
+
+内容 = 上表的正面表述 + 已知拦不住的坑 + 粒度判据。**不新建概念**，它就是 `_normalize_subtasks` 那些报错的正面版本。
+
+⚠️ 新增 ref scheme 必须**五处同时登记**（`memory-plane.md` §2 那道闸，`selftest_ref_schemes.py`）—— 若不想付这个代价，就把内容塞进已有的 `team://surface/{project}`，不新开 scheme。
+
+**验收（可量化，不靠感觉）**：手拆一次，数 `_normalize_subtasks` 的报错次数。今天 > 0，加了之后应趋近 0。
+
+### 4.4b.5 明确不做
+
+- **不做座舱看板上直接触发拆卡** —— ADR-0089 ⑥ 已判：那要往 `BOARD_ACTIONS` 闭集加动作，正面撞 ADR-0083 §3「改依赖边 = 改执行计划，风险等级完全不同」，需单独立项。
+- **不丢 `planner_ref`。** 平级 ≠ 拆得一样好；某只手拆的图老要返工时，它是唯一能让你看出来的东西。
 
 ---
 
