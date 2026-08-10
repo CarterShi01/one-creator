@@ -5,18 +5,34 @@
 其余六个公民的 manifest 由 `@read` / `@write` 反射派生。context 两样都不行,
 而且**不是"还没做",是两处基座今天表达不了**:
 
-### ① 读面:反射器写死 `mimeType: "application/json"`
+### ① 读面:它**不该被反射** —— 不是缺一个旋钮,是另一种读
 
-`citizen_reflect` 的 `resource_templates` / `resource_list` / `_contents` 三处都硬编码
-`application/json`。而 context 的 6 个读模板是:
+> ⚠️ **更正我自己在交接槽 025 §3 的判断。** 那次我说「只差一个 `@read(audience=)`
+> 就能退回 `@read`」—— 那是**只比了模板元数据、没比内容形状**得出的结论。
+> lane-a 照着把 `audience=` 建好了(`10c96de8`),而真正的阻塞不在那儿。
 
-    repo:// work:// memory://global memory://project runlog://   → text/markdown
-    artifact://                                                   → application/vnd.one-creator.artifact+json
+把一次真实的 `repo://` 读拿出来看,provider 产出的 content block 是:
 
-**把它们改成 `@read` 会把 6 个 mimeType 全部悄悄改掉** —— MCP 客户端是按 mimeType
-决定怎么解析载荷的,那不是装饰性差异。所以读模板**原样声明**在 `resources_read` 里,
-等基座长出「`@read` 能带 mimeType」再迁。`citizen_reflect.py` 是 Lane A 的独占面,
-已在交接槽提需求(023)。
+    uri · mimeType · text · annotations{audience, priority, **lastModified**}
+                                       · **_meta{one-creator/truncated, bytes}**
+
+反射器的 `_contents` 只有 **`[uri, mimeType, text, annotations]`** 四格。差的三样都承重:
+
+| 差什么 | 为什么承重 |
+|---|---|
+| **`_meta` 截断披露** | 实测那次读**本身就被截断了**(7375 / 11999 字节)。provider 里那行注释写着「**静默截断会让接收方以为自己读全了**」—— 丢掉它就是制造那个后果 |
+| `annotations.lastModified` | 跨时间断判新鲜度的 MCP 原生字段 |
+| **每份文件动态算的 `mimeType`** | `_mime()` 按**文件后缀**算(`.md`/`.json`/… 默认 `text/plain`),**不是每模板一个常量**。`@read(mime=)` 是静态的,表达不了 |
+
+再加上 `read()` 还收 `byte_budget` 与 `allowed_project_refs` 两个参数 ——
+**context 的读是一种参数化、带预算、按文件定类型、带新鲜度与截断披露的读**,
+与 goal/project/team 那种「一个地址一份 JSON」不是同一种东西。
+
+⇒ **结论:不迁。** 继续用 `resources_read` 把 6 个模板**如实声明**在 manifest 里,
+provider 留在 `brain-mcp/app/context_resources.py`。
+这**不是过渡态**,是这个域的正确形状 —— 别再为它一个个加旋钮
+(`mime` → `audience` → `lastModified` → `_meta` → `budget` …),
+那条路的终点是把 provider 整个搬进反射器。
 
 ### ② 写面:5 条 mutation 写的是**仓外正文**,没有对应的 Citizen
 
@@ -32,7 +48,7 @@
 > `memory-body-write-surface` 的归属(留 context 还是归运行期域)是 ADR 0105 §五
 > 留下的那一格,**不在本次范围**:本次只把现状如实搬进类,不改归属。
 
-## 所以本类今天没有任何 `@read` / `@write`
+## 所以本类没有任何 `@read` / `@write`
 
 它的职责与 `InfraManager` 相同 —— **拥有三个词表公民**(结构闸③),
 让 manifest 能从类反射出 `truth.paths`;其余照实声明。
