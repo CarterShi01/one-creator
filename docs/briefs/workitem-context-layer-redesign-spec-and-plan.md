@@ -201,6 +201,8 @@ dependencies: []   parent_task_id: ...   assignee: []
 | `FINDING` | 持 lease 的手，append-only | diff 含删除/改写行 → **拒整次写** |
 | `ACCEPTANCE` | 判据段建卡写死，证据段手填 | 手改判据段 → 拒 |
 
+⚠️ **不得把 Backlog.md 的 `.locks/` 当作并发正确性的依据。** 它按 task 粒度用 `proper-lockfile`（`src/file-system/operations.ts:570,626`），挡的是「同时写坏一个文件」，**挡不住「两只手都以为自己领到了这张卡」**。定序永远是 `oc.db` 的 `BEGIN IMMEDIATE`（法则 3）；`.locks` 只是白拿的第二道保险。
+
 ### 5.3 读面：`audience` 双投影
 
 - `work_context`（手侧）→ 只出 `audience: agent` 的节 + WorkItem 级 `ask`。

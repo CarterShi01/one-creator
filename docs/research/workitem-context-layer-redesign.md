@@ -312,11 +312,27 @@ FINDING 逐条（它天生就是"跑起来才发现的"= 已过滤的候选集�
 
 `npm i backlog.md` 只拉 2 个包，v1.50.1 在本机 node 下直接可跑。**核心机的部署清单仍需人确认**——这条不是技术问题，是运维决定。
 
-### 9.4 顺带查到的三件事（会改 P3 的形状）
+### 9.4 顺带查到的五件事（会改 P3 的形状）
 
 1. **`--json` 带 `schemaVersion: 1` + `kind`** —— 版本化契约坐实，不是 README 吹的。
 2. **原生字段比预想多**：`implementationPlan` / `implementationNotes` / `finalSummary` / `comments` / `references` / `modifiedFiles`。**`implementationNotes` 基本就是本文设计的 `NOTES` 边**，`finalSummary` 覆盖 `FINDING` 的一部分。**P3 必须先核对能不能直接复用原生字段，少造自定义 SECTION** —— glue-only。
 3. **`milestone add / archive` 齐全**，`task edit --milestone` 实测通过。按 §9.1 的修正，milestone 改作 WorkItem 内部分组。
+4. **Backlog.md 里没有任何数据库 —— 这条必须写死，因为它最容易被误读成"markdown + db 一体"。**
+   实测两遍：`package.json` **零** sqlite / better-sqlite3 / drizzle / prisma 依赖；`src/` 下**没有一个** `.ts` 文件提到 sqlite；实跑之后 unit 目录里只有 `config.yml` + `.md` 文件 + 几个空目录，**一个数据库文件都没有**。
+
+   > **`oc.db` 是 OC 自己的（ADR-0097），与 Backlog.md 无关，Backlog.md 也不知道它存在。**
+
+   「SQLite 定序，Markdown 承载」描述的是 **OC 把两个独立的东西拼起来**，不是 Backlog.md 的内部结构：
+
+   ```
+   Backlog.md（上游给的）  → markdown 卡：spec · DAG · 验收 · 四条边
+   oc.db（OC 早就有的）    → lease · attempt · ledger · 身份 · 审计
+   Brain MCP               → 唯一写者，把两边缝在一起并定序
+   ```
+
+   **这正是选它的理由**：它自带数据库就跟 Veritas 一个毛病了——真相住进别人的私有 schema，上游一停更你失去唯一的读取器。它没有 db，所以它停更你只失去一个 CLI（选型档 §3.1 那条定序判据）。
+5. **它有自己的文件锁，但不能拿来定序。** `src/file-system/operations.ts:570,626`：`.locks/` 目录，用 `proper-lockfile`，按 task 粒度加锁（`.locks/task-<id>`）。
+   这是**顺手的第二道保险**——即使有东西绕过 Brain 直接调 CLI，文件级别也不会写坏。但它挡的是「同时写坏一个文件」，**挡不住「两只手都以为自己领到了这张卡」**。定序仍然只能是 `oc.db` 的 `BEGIN IMMEDIATE`（§3.3 / 选型档 §6.4）。**P3 不得把它当成并发正确性的依据。**
 
 ### 9.5 改口条件（仍然有效）
 
