@@ -31,7 +31,7 @@ from adapters import notebook as A_notebook
 from adapters import projects as A_projects
 from adapters import records as A_records
 from adapters import resources as A_resources
-from adapters import team as A_team
+from adapters import team_projection as A_team
 from adapters import usage as A_usage
 from adapters import workitems as A_workitems
 
