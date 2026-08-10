@@ -1,7 +1,7 @@
 ---
 doc: research-index
 title: "docs/research/ — 深度背景层(调研快照 + 设计深挖)· 非现行真相源"
-last_reconciled: "2026-06-18"
+last_reconciled: "2026-08-10"
 adrs: ["0027"]
 ---
 
@@ -25,6 +25,9 @@ OC 文档原本只分三类(代码 / `design/` 现状 / `adr/` 决策),但 `docs
 - [`role-team.md`](role-team.md) — 角色团队两轮 deep-research(profile/Kanban/delegate/SOUL 四机制 + 三铁律);结论已入 design/system-model · team-roster。
 - [`hermes-team-research.md`](hermes-team-research.md) — 基于 Hermes 打天团的 findings(oh-my-hermes 等可照搬配置)。
 - [`hermes-team-playbook.md`](hermes-team-playbook.md) — monge-ai 天团落地 step-by-step 配方(oh-my-hermes 改造)。
+
+### Agent 协作 / 执行内核调研
+- [`agent-neutral-kanban-initial-research.md`](agent-neutral-kanban-initial-research.md) — Hermes/CC/Codex/Runner 平级目标的现状审计、Hermes Kanban 代码量、薄壳边界与 Veritas Kanban / Backlog.md 等开源候选初筛（2026-08-10 初步档案，未形成迁移决策）。
 
 ### 能力模型 / 路由演进
 - [`skill-ecosystem-and-management-research.md`](skill-ecosystem-and-management-research.md) — OSS skill 生态 + 能力管理实践调研(建议已收敛进 ADR 0024)。
