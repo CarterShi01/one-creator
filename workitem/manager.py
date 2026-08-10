@@ -54,6 +54,20 @@ _VALIDATORS = (ValidatorSpec("workitem", ("workitem/workitem-ops/validate_workit
 # `$HERMES_HOME/oc.db:workitem` —— manifest 的 `writes` 字面量,别在别处再写一遍。
 _WRITES = ("$HERMES_HOME/oc.db:workitem",)
 
+
+class WriterHasWorkItemScope:
+    """台账的审批政策:**有本 WorkItem 作用域的写者**即可,不要人逐条点头。
+
+    与 `HumanConfirmation` 的分工是硬的:台账是**卡做完之后 agent 自动记的**,
+    逐条要人确认等于把它变成手工活,那条链路当场断掉。
+    真正需要人点头的是「这件事做完了」(accept)与「这件事不做了」(cancel)。
+
+    闭集在 `brain-mcp/kernel/mutation_contract.py::APPROVAL_POLICIES` ——
+    政策是运行期的事,声明层只引用名字。
+    """
+
+    name = "writer-has-workitem-scope"
+
 # ── 端口 ────────────────────────────────────────────────────────────────────
 #
 # 每一个都是**运行期动作**:要网络 / SQLite / 文件系统。声明层给不了实现,
@@ -69,6 +83,7 @@ _PORTS = {
     "orphan_gate": None,        # () -> [问题],C1 主体终结前的孤儿闸
     "receipt": None,            # (manifest, outcome, actor, evidence_refs) -> 回执
     "harvest": None,            # (manifest) -> 收割摘要
+    "board_view": None,         # (project) -> 我的板视图(Hermes 看板运行态)
 }
 
 
@@ -171,12 +186,27 @@ class WorkItemManager(Manager, owns=[WorkItem], profile="workitem-manager",
                           "summary": "业务工作项、验收、关注点台账与执行图绑定的运行态资源域。",
                           "truth_kind": "sqlite-store",
                           "truth_paths": ["$HERMES_HOME/oc.db:workitem"],
-                          "truth_extra_paths": ["workitem/core/labels.yaml"],
+                          # ⚠️ 两份 schema.json **仍在 truth 里** —— G8 还没删它们,
+                          #    manifest 少列一个就是说假话。删掉那天这两行跟着删。
+                          "truth_extra_paths": ["workitem/core/workitem.schema.json",
+                                                "workitem/core/artifact-index.schema.json",
+                                                "workitem/core/labels.yaml"],
                           "public_read_boundary": "workitem/model.py",
                           "providers": ["brain-mcp/app/board_resources.py"],
                           "api_bindings": ["brain-mcp/app/board_resources_api.py"],
                           "mutation_api_binding": "brain-mcp/domains/work/workitem_api.py",
-                          "hand": "claude-code",
+                          # 治理面(⑥),类说不出来的那几项 —— 逐字来自迁移前的手写 manifest
+                          "hand": "hermes",
+                          "skills": ["workitem-governance"],
+                          "tasks": ["intake", "update", "accept", "abandon", "audit"],
+                          "commands": [{"name": "work",
+                                        "purpose": "explicit-domain-entry",
+                                        "phases": ["inspect", "intake", "plan",
+                                                   "accept", "abandon"],
+                                        "status": "implemented"}],
+                          "disclosure_l2": ["workitem://{project}/{workitem}"],
+                          # 读面 façade:在手面上(ADR 0084 intake 三件),但不改 truth
+                          "extra_l3_tools": ["workitem_get", "workitem_list"],
                           # ── 手写注册的门面工具(lane-b B4 G7 加的 `extra_mutations` 格)──
                           #
                           # `workitem_ledger` 是**一个工具、两件事**:给 `entries` 是追加、
@@ -193,14 +223,16 @@ class WorkItemManager(Manager, owns=[WorkItem], profile="workitem-manager",
                           # manifest 得如实说它在。
                           "extra_mutations": [{
                               "name": "workitem_ledger",
-                              "kind": "append-ledger",
+                              "kind": "append-audit",
                               "writes": ["$HERMES_HOME/oc.db:workitem"],
                               "forbidden_fields": [],
-                              "approval": "explicit-human-confirmation",
+                              # ⚠️ **不是人工确认**:台账是卡做完之后 agent 自动记的,
+                              #    逐条要人点头等于把它变成手工活,那条链路当场断掉。
+                              "approval": "writer-has-workitem-scope",
                               "tool": "workitem_ledger",
                               "api_binding": "brain-mcp/domains/work/workitem_api.py",
                               "implemented_by": "brain-mcp/domains/work/workitem_api.py",
-                              "command_exposure": "l3",
+                              "command_exposure": "hidden",
                               "validate_after": [
                                   "python3 workitem/workitem-ops/validate_workitems.py"],
                               "status": "implemented",
@@ -212,7 +244,9 @@ class WorkItemManager(Manager, owns=[WorkItem], profile="workitem-manager",
                               "approval": "explicit-human-confirmation",
                               "tool": "workitem_abandon",
                               "api_binding": "brain-mcp/domains/work/workitem_api.py",
-                              "implemented_by": "brain-mcp/domains/work/workitem_operations.py",
+                              # 指工具**定义**处而不是它转调的 `workitem_operations.abandon_plan`
+                              # —— 可追溯闸按名字在文件里找,而那边的函数叫 `abandon_plan`。
+                              "implemented_by": "brain-mcp/domains/work/workitem_api.py",
                               "command_exposure": "l3",
                               "validate_after": [
                                   "python3 workitem/workitem-ops/validate_workitems.py"],
@@ -231,6 +265,20 @@ class WorkItemManager(Manager, owns=[WorkItem], profile="workitem-manager",
         resource 化待下一阶段(与既有 manifest 逐字一致,这次迁移不动读面)。
         """
         return WorkItem.get(workitem_ref("project://%s" % project, workitem)).to_dict()
+
+    @read(address="board://{project}/mine", visibility="scoped",
+          name="board-mine", title="我的板")
+    def board_mine(self, project):
+        """当前调用者在某项目下的活板视图。
+
+        ★ 板是 WorkItem 的**执行绑定**(`runtime.board_ref`),所以 `board://` 归本域
+        (ADR 0101 自 `execution/domain.yaml` 迁入:那个域只有一份 manifest、没有 core/,
+        truth 在 Hermes kanban 不在 OC —— 它不是一级公民,是 ③ 控制面的 adapter)。
+
+        实现留在 `brain-mcp/app/board_resources.py`:它读 Hermes 看板的**运行态**,
+        声明层不该知道 kanban 存在。这里只声明地址与可见度。
+        """
+        return _port("board_view")(project)
 
     # ── 写:建 ────────────────────────────────────────────────────────────
     @write(target=WorkItem,
@@ -331,7 +379,7 @@ class WorkItemManager(Manager, owns=[WorkItem], profile="workitem-manager",
     # ── 写:台账 ──────────────────────────────────────────────────────────
     @append(target=WorkItem, into="ledger", identity=LEDGER_IDENTITY, entries="entries",
             exposure="internal", precondition=cas("revision", "expected_revision"),
-            approval=HumanConfirmation, revalidate=_VALIDATORS, writes=_WRITES)
+            approval=WriterHasWorkItemScope, revalidate=_VALIDATORS, writes=_WRITES)
     def ledger_append(self, workitem_ref, entries=None, expected_revision=None, card_ref=None):
         """关注点台账(ADR 0095)—— **用人当初写下的话**记录每条关注点怎样了。
 
@@ -358,7 +406,7 @@ class WorkItemManager(Manager, owns=[WorkItem], profile="workitem-manager",
 
     @amend(target=WorkItem, into="ledger", select="indexes", sets=("acked",),
            exposure="internal", precondition=cas("revision", "expected_revision"),
-           approval=HumanConfirmation, revalidate=_VALIDATORS, writes=_WRITES)
+           approval=WriterHasWorkItemScope, revalidate=_VALIDATORS, writes=_WRITES)
     def ledger_ack(self, workitem_ref, indexes=None, expected_revision=None):
         """把若干 `broken` 条目标记为人已处理(`/next` 第 5 类的收尾动作)。
 
@@ -429,6 +477,9 @@ class WorkItemManager(Manager, owns=[WorkItem], profile="workitem-manager",
 
     # ── 迁移:取消 ────────────────────────────────────────────────────────
     @transition(target=WorkItem, state_field="status", to="canceled", from_=("active",),
+                # 座舱专属(ADR 0084):工具在,但不进 L3 阶段档 —— 手不该在
+                # 「这一步能做什么」里看见「把这件事取消掉」。
+                exposure="hidden",
                 precondition=cas("revision", "expected_revision"),
                 approval=HumanConfirmation, revalidate=_VALIDATORS, writes=_WRITES)
     def workitem_cancel(self, workitem_ref, expected_revision=None):

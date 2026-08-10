@@ -124,8 +124,10 @@ def tool_specs(manager_cls, *, only=None):
             continue
         if kind == "read" and getattr(fn, "__address__", None):
             continue                                   # 有地址的走 resource
-        if operation.exposure != "tool":
-            continue        # `exposure="internal"` —— 只在实现层存在,不上手的工具面
+        if operation.exposure == "internal":
+            continue        # 只在实现层存在(façade 底下的 typed 写),不注册成工具
+        # `exposure="hidden"` **仍然注册** —— 它只是不进 L3 披露包。
+        # 两件事正交:「有没有这个工具」vs「要不要摆在手面前」。
         if only is not None and name not in only:
             continue
         input_schema = schema.of(fn)

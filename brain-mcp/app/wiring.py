@@ -112,7 +112,18 @@ def _wire_workitem_citizen():
         receipt=lambda manifest, outcome, actor, evidence: _service()._write_receipt(
             manifest, outcome, actor, evidence),
         harvest=lambda manifest: workitem_operations.harvest_summary(_service(), manifest),
+        board_view=_board_view,
     )
+
+
+def _board_view(project):
+    """`board://<project>/mine` 的实现 —— 读 Hermes 看板的**运行态**。
+
+    留在 brain-mcp 是因为它读的是 kanban,不是 OC 的声明数据(ADR 0101:
+    execution 不是一级公民,是 ③ 控制面的 adapter)。
+    """
+    import board_resources
+    return board_resources.read("board://%s/mine" % project)
 
 
 def _validated_index(service, workitem_ref, artifact_index_ref):

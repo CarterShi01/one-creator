@@ -100,10 +100,12 @@ class OperationSpec:
     # 它们在签名里,但反射时不生成参数 —— `created_by_ref` 能被调用方指定,
     # 就等于能替别人建活,而 owner 是后面所有过滤的根。
     injected: tuple[str, ...] = ()
-    # 写族通用:这个写**上不上手的 MCP 工具面**
-    #   tool      注册成 MCP 工具(缺省)
-    #   internal  只在实现层存在 —— 反射**不注册工具**,manifest 里 command_exposure=hidden
-    # 与 `command_exposure` 正交:后者只管"进不进 L3 披露包",工具照样注册。
+    # 写族通用:这个写在手面上的**三种可见度**。原来只有前后两档,
+    # 而 workitem 证明了中间那档真实存在(`workitem_cancel` 是注册好的工具,
+    # 但刻意不进 L3 披露包 —— 座舱专属,手不该在阶段档里看见它)。
+    #   tool     注册成工具,进 L3 披露包(缺省)
+    #   hidden   **注册成工具,但不进 L3** —— 有能力、不主动摆在手面前
+    #   internal 只在实现层存在,反射**不注册工具**(façade 底下的 typed 写)
     # 需要 internal 的场景:一个手写 façade(`team_upsert(scope=...)`)在底下分派到
     # 两个 typed 写。两个都上工具面就等于给手的 LLM 同一件事两个动词 —— 那正是要压的熵。
     exposure: str = "tool"
@@ -122,7 +124,7 @@ class OperationSpec:
             raise ValueError("未知 operation kind:%s" % self.kind)
         if self.status not in ("implemented", "planned", "deprecated"):
             raise ValueError("未知 operation status:%s" % self.status)
-        if self.exposure not in ("tool", "internal"):
+        if self.exposure not in ("tool", "hidden", "internal"):
             raise ValueError("未知 operation exposure:%s" % self.exposure)
         if self.exposure != "tool" and self.kind not in WRITE_KINDS:
             raise ValueError("exposure 只对写族有意义 —— 读面的暴露由 @read(visibility=) 管")
@@ -200,7 +202,7 @@ class OperationSpec:
     # ── 反射用 ────────────────────────────────────────────────────────────
     @property
     def command_exposure(self):
-        """manifest 里那个 `command_exposure`。internal 的写不进 L3 披露包。"""
+        """manifest 里那个 `command_exposure`。只有 `tool` 进 L3。"""
         return "l3" if self.exposure == "tool" else "hidden"
 
     @property

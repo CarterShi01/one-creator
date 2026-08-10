@@ -851,11 +851,11 @@
         "l3": {
           "tools": [
             "workitem_create",
-            "workitem_get",
-            "workitem_list",
             "workitem_update",
             "workitem_accept",
-            "workitem_abandon"
+            "workitem_abandon",
+            "workitem_get",
+            "workitem_list"
           ]
         }
       },
@@ -882,7 +882,20 @@
           "api_binding": "brain-mcp/domains/work/workitem_api.py",
           "approval": "explicit-human-confirmation",
           "command_exposure": "l3",
-          "implemented_by": "brain-mcp/domains/work/workitem_api.py",
+          "forbidden_fields": [
+            "artifact_index_ref",
+            "context",
+            "created_at",
+            "created_by_ref",
+            "id",
+            "planner_ref",
+            "revision",
+            "runtime",
+            "schema_version",
+            "status",
+            "updated_at"
+          ],
+          "implemented_by": "workitem/manager.py",
           "kind": "create",
           "name": "workitem_create",
           "status": "implemented",
@@ -898,7 +911,20 @@
           "api_binding": "brain-mcp/domains/work/workitem_api.py",
           "approval": "explicit-human-confirmation",
           "command_exposure": "l3",
-          "implemented_by": "brain-mcp/domains/work/workitem_api.py",
+          "forbidden_fields": [
+            "artifact_index_ref",
+            "context",
+            "created_at",
+            "created_by_ref",
+            "id",
+            "planner_ref",
+            "revision",
+            "runtime",
+            "schema_version",
+            "status",
+            "updated_at"
+          ],
+          "implemented_by": "workitem/manager.py",
           "kind": "cas-update",
           "name": "workitem_update",
           "status": "implemented",
@@ -914,8 +940,21 @@
           "api_binding": "brain-mcp/domains/work/workitem_api.py",
           "approval": "explicit-human-confirmation",
           "command_exposure": "l3",
-          "implemented_by": "brain-mcp/domains/work/workitem_api.py",
-          "kind": "terminal-accept",
+          "forbidden_fields": [
+            "artifact_index_ref",
+            "context",
+            "created_at",
+            "created_by_ref",
+            "id",
+            "planner_ref",
+            "revision",
+            "runtime",
+            "schema_version",
+            "status",
+            "updated_at"
+          ],
+          "implemented_by": "workitem/manager.py",
+          "kind": "terminal-accepted",
           "name": "workitem_accept",
           "status": "implemented",
           "tool": "workitem_accept",
@@ -930,8 +969,21 @@
           "api_binding": "brain-mcp/domains/work/workitem_api.py",
           "approval": "explicit-human-confirmation",
           "command_exposure": "hidden",
-          "implemented_by": "brain-mcp/domains/work/workitem_api.py",
-          "kind": "terminal-cancel",
+          "forbidden_fields": [
+            "artifact_index_ref",
+            "context",
+            "created_at",
+            "created_by_ref",
+            "id",
+            "planner_ref",
+            "revision",
+            "runtime",
+            "schema_version",
+            "status",
+            "updated_at"
+          ],
+          "implemented_by": "workitem/manager.py",
+          "kind": "terminal-canceled",
           "name": "workitem_cancel",
           "status": "implemented",
           "tool": "workitem_cancel",
@@ -944,13 +996,26 @@
         },
         {
           "api_binding": "brain-mcp/domains/work/workitem_api.py",
-          "approval": "explicit-human-confirmation",
-          "command_exposure": "l3",
-          "implemented_by": "brain-mcp/domains/work/workitem_api.py",
-          "kind": "converge-plan",
-          "name": "workitem_abandon",
+          "approval": "writer-has-workitem-scope",
+          "command_exposure": "hidden",
+          "forbidden_fields": [
+            "artifact_index_ref",
+            "context",
+            "created_at",
+            "created_by_ref",
+            "id",
+            "planner_ref",
+            "revision",
+            "runtime",
+            "schema_version",
+            "status",
+            "updated_at"
+          ],
+          "implemented_by": "workitem/manager.py",
+          "kind": "append-ledger",
+          "name": "ledger_append",
           "status": "implemented",
-          "tool": "workitem_abandon",
+          "tool": "ledger_append",
           "validate_after": [
             "python3 workitem/workitem-ops/validate_workitems.py"
           ],
@@ -962,11 +1027,58 @@
           "api_binding": "brain-mcp/domains/work/workitem_api.py",
           "approval": "writer-has-workitem-scope",
           "command_exposure": "hidden",
+          "forbidden_fields": [
+            "artifact_index_ref",
+            "context",
+            "created_at",
+            "created_by_ref",
+            "id",
+            "planner_ref",
+            "revision",
+            "runtime",
+            "schema_version",
+            "status",
+            "updated_at"
+          ],
+          "implemented_by": "workitem/manager.py",
+          "kind": "amend-ledger",
+          "name": "ledger_ack",
+          "status": "implemented",
+          "tool": "ledger_ack",
+          "validate_after": [
+            "python3 workitem/workitem-ops/validate_workitems.py"
+          ],
+          "writes": [
+            "$HERMES_HOME/oc.db:workitem"
+          ]
+        },
+        {
+          "api_binding": "brain-mcp/domains/work/workitem_api.py",
+          "approval": "writer-has-workitem-scope",
+          "command_exposure": "hidden",
+          "forbidden_fields": [],
           "implemented_by": "brain-mcp/domains/work/workitem_api.py",
           "kind": "append-audit",
           "name": "workitem_ledger",
           "status": "implemented",
           "tool": "workitem_ledger",
+          "validate_after": [
+            "python3 workitem/workitem-ops/validate_workitems.py"
+          ],
+          "writes": [
+            "$HERMES_HOME/oc.db:workitem"
+          ]
+        },
+        {
+          "api_binding": "brain-mcp/domains/work/workitem_api.py",
+          "approval": "explicit-human-confirmation",
+          "command_exposure": "l3",
+          "forbidden_fields": [],
+          "implemented_by": "brain-mcp/domains/work/workitem_api.py",
+          "kind": "converge-plan",
+          "name": "workitem_abandon",
+          "status": "implemented",
+          "tool": "workitem_abandon",
           "validate_after": [
             "python3 workitem/workitem-ops/validate_workitems.py"
           ],
@@ -992,14 +1104,13 @@
         ],
         "read": [
           {
-            "note": "当前读面仍是 workitem_get/list tools;resource 化待下一阶段。",
-            "status": "planned",
-            "uriTemplate": "workitem://{project}/{workitem}",
+            "status": "implemented",
+            "uriTemplate": "board://{project}/mine",
             "visibility": "scoped"
           },
           {
-            "status": "implemented",
-            "uriTemplate": "board://{project}/mine",
+            "status": "planned",
+            "uriTemplate": "workitem://{project}/{workitem}",
             "visibility": "scoped"
           }
         ]
@@ -1015,7 +1126,7 @@
           "workitem/core/artifact-index.schema.json",
           "workitem/core/labels.yaml"
         ],
-        "public_read_boundary": "workitem/api.py"
+        "public_read_boundary": "workitem/model.py"
       }
     },
     {
@@ -1258,6 +1369,24 @@
         "status": "implemented",
         "tool": "learn_deposit"
       },
+      "ledger_ack": {
+        "api_binding": "brain-mcp/domains/work/workitem_api.py",
+        "approval": "writer-has-workitem-scope",
+        "command_exposure": "hidden",
+        "domain": "workitem",
+        "kind": "amend-ledger",
+        "status": "implemented",
+        "tool": "ledger_ack"
+      },
+      "ledger_append": {
+        "api_binding": "brain-mcp/domains/work/workitem_api.py",
+        "approval": "writer-has-workitem-scope",
+        "command_exposure": "hidden",
+        "domain": "workitem",
+        "kind": "append-ledger",
+        "status": "implemented",
+        "tool": "ledger_append"
+      },
       "memory_doc_write": {
         "api_binding": "brain-mcp/domains/memory/memory_api.py",
         "approval": "writer-has-workitem-scope",
@@ -1344,7 +1473,7 @@
         "approval": "explicit-human-confirmation",
         "command_exposure": "l3",
         "domain": "workitem",
-        "kind": "terminal-accept",
+        "kind": "terminal-accepted",
         "status": "implemented",
         "tool": "workitem_accept"
       },
@@ -1353,7 +1482,7 @@
         "approval": "explicit-human-confirmation",
         "command_exposure": "hidden",
         "domain": "workitem",
-        "kind": "terminal-cancel",
+        "kind": "terminal-canceled",
         "status": "implemented",
         "tool": "workitem_cancel"
       },
@@ -1506,7 +1635,7 @@
     }
   },
   "schema_version": 1,
-  "source_sha256": "0f884beb1d811a8bd0a98798de1b36fc632839798dc714a072d1dca1d6c0820a",
+  "source_sha256": "b321e878b18899b2627c8a4800de1aa181d6f25b4eb232f0a613807b09e5f9bd",
   "sources": [
     "team/domain.yaml",
     "project/domain.yaml",

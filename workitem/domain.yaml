@@ -1,3 +1,11 @@
+# workitem/domain.yaml —— **本文件由 domain/ops/gen-citizen-manifest.py 生成,勿手编**(ADR 0103)。
+#
+# 真相在 workitem/manager.py 与 workitem/model.py:
+#   mutations ← @write · resources ← @read · refs ← 拥有的公民 · manager ← Manager 类
+#   剩下的残留在 Manager(manifest={...}) 里显式声明。
+#
+# 改完跑:python3 domain/ops/gen-citizen-manifest.py workitem
+# CI 闸:  python3 domain/ops/gen-citizen-manifest.py workitem --check
 schema_version: 1
 domain: workitem
 title: WorkItem
@@ -6,117 +14,222 @@ truth:
   kind: sqlite-store
   owner: workitem
   paths:
-    - $HERMES_HOME/oc.db:workitem
-    - workitem/core/workitem.schema.json
-    - workitem/core/artifact-index.schema.json
-    - workitem/core/labels.yaml
-  public_read_boundary: workitem/api.py
+  - $HERMES_HOME/oc.db:workitem
+  - workitem/core/workitem.schema.json
+  - workitem/core/artifact-index.schema.json
+  - workitem/core/labels.yaml
+  public_read_boundary: workitem/model.py
 refs:
-  schemes: [workitem]
+  schemes:
+  - workitem
 resources:
-  # ← board:// 的两件自 execution/domain.yaml 迁入(ADR 0101)
   providers:
-    - brain-mcp/app/board_resources.py
+  - brain-mcp/app/board_resources.py
   api_bindings:
-    - brain-mcp/app/board_resources_api.py
+  - brain-mcp/app/board_resources_api.py
   read:
-    - uriTemplate: workitem://{project}/{workitem}
-      visibility: scoped
-      status: planned
-      note: "当前读面仍是 workitem_get/list tools;resource 化待下一阶段。"
-    # ★ 板是 WorkItem 的**执行绑定**(runtime.board_ref),故 board:// 归这里。
-    #   自 execution/domain.yaml 迁入(ADR 0101):那个域只有一份 manifest、没有 core/,
-    #   truth 在 Hermes kanban 不在 OC —— 它不是一级公民,是 ③ 控制面的 adapter。
-    - uriTemplate: board://{project}/mine
-      visibility: scoped
-      status: implemented
+  - uriTemplate: board://{project}/mine
+    visibility: scoped
+    status: implemented
+  - uriTemplate: workitem://{project}/{workitem}
+    visibility: scoped
+    status: planned
 mutations:
-  - name: workitem_create
-    kind: create
-    writes:
-      - $HERMES_HOME/oc.db:workitem
-    approval: explicit-human-confirmation
-    tool: workitem_create
-    api_binding: brain-mcp/domains/work/workitem_api.py
-    implemented_by: brain-mcp/domains/work/workitem_api.py
-    command_exposure: l3
-    validate_after:
-      - python3 workitem/workitem-ops/validate_workitems.py
-    status: implemented
-  - name: workitem_update
-    kind: cas-update
-    writes:
-      - $HERMES_HOME/oc.db:workitem
-    approval: explicit-human-confirmation
-    tool: workitem_update
-    api_binding: brain-mcp/domains/work/workitem_api.py
-    implemented_by: brain-mcp/domains/work/workitem_api.py
-    command_exposure: l3
-    validate_after:
-      - python3 workitem/workitem-ops/validate_workitems.py
-    status: implemented
-  - name: workitem_accept
-    kind: terminal-accept
-    writes:
-      - $HERMES_HOME/oc.db:workitem
-    approval: explicit-human-confirmation
-    tool: workitem_accept
-    api_binding: brain-mcp/domains/work/workitem_api.py
-    implemented_by: brain-mcp/domains/work/workitem_api.py
-    command_exposure: l3
-    validate_after:
-      - python3 workitem/workitem-ops/validate_workitems.py
-    status: implemented
-  - name: workitem_cancel
-    kind: terminal-cancel
-    writes:
-      - $HERMES_HOME/oc.db:workitem
-    approval: explicit-human-confirmation
-    tool: workitem_cancel
-    api_binding: brain-mcp/domains/work/workitem_api.py
-    implemented_by: brain-mcp/domains/work/workitem_api.py
-    command_exposure: hidden
-    validate_after:
-      - python3 workitem/workitem-ops/validate_workitems.py
-    status: implemented
-  - name: workitem_abandon
-    kind: converge-plan
-    writes:
-      - $HERMES_HOME/oc.db:workitem
-    approval: explicit-human-confirmation
-    tool: workitem_abandon
-    api_binding: brain-mcp/domains/work/workitem_api.py
-    implemented_by: brain-mcp/domains/work/workitem_api.py
-    command_exposure: l3
-    validate_after:
-      - python3 workitem/workitem-ops/validate_workitems.py
-    status: implemented
-  - name: workitem_ledger
-    kind: append-audit
-    writes:
-      - $HERMES_HOME/oc.db:workitem
-    approval: writer-has-workitem-scope
-    tool: workitem_ledger
-    api_binding: brain-mcp/domains/work/workitem_api.py
-    implemented_by: brain-mcp/domains/work/workitem_api.py
-    command_exposure: hidden
-    validate_after:
-      - python3 workitem/workitem-ops/validate_workitems.py
-    status: implemented
+- name: workitem_create
+  kind: create
+  writes:
+  - $HERMES_HOME/oc.db:workitem
+  forbidden_fields:
+  - artifact_index_ref
+  - context
+  - created_at
+  - created_by_ref
+  - id
+  - planner_ref
+  - revision
+  - runtime
+  - schema_version
+  - status
+  - updated_at
+  approval: explicit-human-confirmation
+  tool: workitem_create
+  api_binding: brain-mcp/domains/work/workitem_api.py
+  implemented_by: workitem/manager.py
+  command_exposure: l3
+  validate_after:
+  - python3 workitem/workitem-ops/validate_workitems.py
+  status: implemented
+- name: workitem_update
+  kind: cas-update
+  writes:
+  - $HERMES_HOME/oc.db:workitem
+  forbidden_fields:
+  - artifact_index_ref
+  - context
+  - created_at
+  - created_by_ref
+  - id
+  - planner_ref
+  - revision
+  - runtime
+  - schema_version
+  - status
+  - updated_at
+  approval: explicit-human-confirmation
+  tool: workitem_update
+  api_binding: brain-mcp/domains/work/workitem_api.py
+  implemented_by: workitem/manager.py
+  command_exposure: l3
+  validate_after:
+  - python3 workitem/workitem-ops/validate_workitems.py
+  status: implemented
+- name: workitem_accept
+  kind: terminal-accepted
+  writes:
+  - $HERMES_HOME/oc.db:workitem
+  forbidden_fields:
+  - artifact_index_ref
+  - context
+  - created_at
+  - created_by_ref
+  - id
+  - planner_ref
+  - revision
+  - runtime
+  - schema_version
+  - status
+  - updated_at
+  approval: explicit-human-confirmation
+  tool: workitem_accept
+  api_binding: brain-mcp/domains/work/workitem_api.py
+  implemented_by: workitem/manager.py
+  command_exposure: l3
+  validate_after:
+  - python3 workitem/workitem-ops/validate_workitems.py
+  status: implemented
+- name: workitem_cancel
+  kind: terminal-canceled
+  writes:
+  - $HERMES_HOME/oc.db:workitem
+  forbidden_fields:
+  - artifact_index_ref
+  - context
+  - created_at
+  - created_by_ref
+  - id
+  - planner_ref
+  - revision
+  - runtime
+  - schema_version
+  - status
+  - updated_at
+  approval: explicit-human-confirmation
+  tool: workitem_cancel
+  api_binding: brain-mcp/domains/work/workitem_api.py
+  implemented_by: workitem/manager.py
+  command_exposure: hidden
+  validate_after:
+  - python3 workitem/workitem-ops/validate_workitems.py
+  status: implemented
+- name: ledger_append
+  kind: append-ledger
+  writes:
+  - $HERMES_HOME/oc.db:workitem
+  forbidden_fields:
+  - artifact_index_ref
+  - context
+  - created_at
+  - created_by_ref
+  - id
+  - planner_ref
+  - revision
+  - runtime
+  - schema_version
+  - status
+  - updated_at
+  approval: writer-has-workitem-scope
+  tool: ledger_append
+  api_binding: brain-mcp/domains/work/workitem_api.py
+  implemented_by: workitem/manager.py
+  command_exposure: hidden
+  validate_after:
+  - python3 workitem/workitem-ops/validate_workitems.py
+  status: implemented
+- name: ledger_ack
+  kind: amend-ledger
+  writes:
+  - $HERMES_HOME/oc.db:workitem
+  forbidden_fields:
+  - artifact_index_ref
+  - context
+  - created_at
+  - created_by_ref
+  - id
+  - planner_ref
+  - revision
+  - runtime
+  - schema_version
+  - status
+  - updated_at
+  approval: writer-has-workitem-scope
+  tool: ledger_ack
+  api_binding: brain-mcp/domains/work/workitem_api.py
+  implemented_by: workitem/manager.py
+  command_exposure: hidden
+  validate_after:
+  - python3 workitem/workitem-ops/validate_workitems.py
+  status: implemented
+- name: workitem_ledger
+  kind: append-audit
+  writes:
+  - $HERMES_HOME/oc.db:workitem
+  forbidden_fields: []
+  approval: writer-has-workitem-scope
+  tool: workitem_ledger
+  api_binding: brain-mcp/domains/work/workitem_api.py
+  implemented_by: brain-mcp/domains/work/workitem_api.py
+  command_exposure: hidden
+  validate_after:
+  - python3 workitem/workitem-ops/validate_workitems.py
+  status: implemented
+- name: workitem_abandon
+  kind: converge-plan
+  writes:
+  - $HERMES_HOME/oc.db:workitem
+  forbidden_fields: []
+  approval: explicit-human-confirmation
+  tool: workitem_abandon
+  api_binding: brain-mcp/domains/work/workitem_api.py
+  implemented_by: brain-mcp/domains/work/workitem_api.py
+  command_exposure: l3
+  validate_after:
+  - python3 workitem/workitem-ops/validate_workitems.py
+  status: implemented
 ops:
   validate:
-    - python3 workitem/workitem-ops/validate_workitems.py
+  - python3 workitem/workitem-ops/validate_workitems.py
 manager:
   status: implemented
   profile: workitem-manager
   hand: hermes
-  skills: [workitem-governance]
-  tasks: [intake, update, accept, abandon, audit]
+  skills:
+  - workitem-governance
+  tasks:
+  - intake
+  - update
+  - accept
+  - abandon
+  - audit
 commands:
-  - name: work
-    purpose: explicit-domain-entry
-    phases: [inspect, intake, plan, accept, abandon]
-    status: implemented
+- name: work
+  purpose: explicit-domain-entry
+  phases:
+  - inspect
+  - intake
+  - plan
+  - accept
+  - abandon
+  status: implemented
 disclosure:
   l0:
     route: domain-summary
@@ -124,78 +237,12 @@ disclosure:
     command_bundle: work
   l2:
     resources:
-      - workitem://{project}/{workitem}
+    - workitem://{project}/{workitem}
   l3:
     tools:
-      - workitem_create
-      - workitem_get
-      - workitem_list
-      - workitem_update
-      - workitem_accept
-      - workitem_abandon
-
-# ══ carriers[] —— C1 的索引树(ADR 0100 ④ · context-layers.md §3 §6)═══════════
-# 根恰好一个:`spec`。ask{verbatim,premises,not_this} 是 C1 的**创生事件**,住 ② oc.db,
-# 由 ledger[].ref 逐条锚定,**不占根位**(§3.1 创始人裁决)——「触发点与根不同源是允许的」。
-carriers:
-  - id: spec
-    component: workitem
-    exposure: flowed
-    subject: workitem
-    medium: memory-center
-    status: implemented
-    role: truth
-    truth_owner: workitem
-    reads_via: [work-unit]
-    schema: work-doc.schema.json
-    dir: [<unit>/context]
-    template: templates/single/spec.md
-    promote_to: [project, principal]
-    evict: retire
-    audience: [user, assistant]
-
-  - id: plan
-    component: workitem
-    exposure: flowed
-    subject: workitem
-    medium: memory-center
-    status: implemented
-    role: truth
-    truth_owner: workitem
-    reads_via: [work-unit]
-    schema: work-doc.schema.json
-    dir: [<unit>/context]
-    template: templates/single/plan.md
-    evict: retire
-    audience: [user, assistant]
-
-  - id: report
-    component: workitem
-    exposure: flowed
-    subject: workitem
-    medium: memory-center
-    status: implemented
-    role: truth
-    truth_owner: workitem
-    reads_via: [work-unit]
-    schema: work-doc.schema.json
-    dir: [<unit>/reports, <unit>/context]
-    template: templates/single/report.md
-    evict: archive
-    audience: [user, assistant]
-    # ★ acceptance 折在这一条里(carriers 因此是 23 条不是 24):acceptance 是一种 report_kind,
-    #   它的 dir 本来就是两个目录。以存量注册表为基准 —— 它是对的。
-    note: "report_kind ∈ {qa, review, handoff, acceptance}(闭集在 work-doc.schema.json)。qa|review|handoff 住 <unit>/reports/report-<kind>.md;acceptance 住 <unit>/context/acceptance.md。"
-
-  - id: artifact-index
-    component: workitem
-    exposure: flowed
-    subject: workitem
-    medium: memory-center
-    status: implemented
-    role: truth
-    truth_owner: workitem
-    reads_via: [workitem-artifact]
-    evict: archive
-    note: "真相在 <center>/memory/<project>/<unit>/artifact-index.yaml,由 coordinator 单写;artifact:// 先经 WorkItem Store 定位 Project 与 Index。"
-
+    - workitem_create
+    - workitem_update
+    - workitem_accept
+    - workitem_abandon
+    - workitem_get
+    - workitem_list

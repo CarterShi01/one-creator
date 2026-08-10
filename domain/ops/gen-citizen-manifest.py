@@ -43,6 +43,7 @@ MANAGERS = {                                       # 迁一个加一行
     "goal": "goal.manager:GoalManager",
     "project": "project.manager:ProjectManager",
     "team": "team.manager:TeamManager",          # B4 · G7
+    "workitem": "workitem.manager:WorkItemManager",   # A3 · G7
     "infra": "infra.manager:InfraManager",       # B-2 · G7
 }
 
@@ -178,8 +179,17 @@ def build(manager_cls):
             "l2": {"resources": list(extra.get("disclosure_l2") or [])},
             # `exposure="internal"` 的写**仍进 mutations**(manifest 得如实说
             # 谁能改这个域的 truth),但**不进 L3 披露包** —— 手面上没有那个动词。
+            # `extra_l3_tools` = **进 L3 披露包但不是 mutation 的工具**(读面 façade)。
+            # workitem 的 `workitem_get`/`workitem_list` 就是:它们在手面上
+            # (ADR 0084 的 intake 三件),但它们不改 truth,进不了 `mutations[]`。
+            # 不给这一格,降派生那天 L3 会**少两个手确实有的工具** ——
+            # 与 `extra_mutations` 同一个形状的缺口,只是在读那一侧。
+            #
+            # ⚠️ lane-a 越界改了 lane-b 独占的 `domain/ops/`(交接槽 021 §2 说明理由):
+            # 拦一次真实的披露面回归,比等一个来回更值。形状照抄 `extra_mutations`。
             "l3": {"tools": [m["name"] for m in mutations
-                             if m["command_exposure"] == "l3"]},
+                             if m["command_exposure"] == "l3"]
+                            + list(extra.get("extra_l3_tools") or [])},
         },
     }
     return document

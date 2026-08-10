@@ -302,7 +302,7 @@ def _manager_decorated(path_spec: str, *, registrar=None, only=None):
                     status = keyword.value.value
                 if keyword.arg == "exposure" and isinstance(keyword.value, ast.Constant):
                     exposure = keyword.value.value
-            if status != "implemented" or exposure != "tool":
+            if status != "implemented" or exposure == "internal":
                 continue
             if only is not None and node.name not in only:
                 continue
