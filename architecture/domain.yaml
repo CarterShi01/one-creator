@@ -1,67 +1,59 @@
-# architecture —— 系统全景模型(第 7 个一级公民)。
+# architecture/domain.yaml —— **本文件由 domain/ops/gen-citizen-manifest.py 生成,勿手编**(ADR 0103)。
 #
-# ★ 它自己也必须满足那三条判据(否则就是又一个 capability/):
-#     有 as-code 声明源  → core/{axes,vocabulary}.yaml
-#     有自己的 manager   → system-architect(meta role,与写代码的 architect 是两回事)
-#     有自己的 *-ops/    → architecture-ops/validate_model.py
+# 真相在 architecture/manager.py 与 architecture/model.py:
+#   mutations ← @write · resources ← @read · refs ← 拥有的公民 · manager ← Manager 类
+#   剩下的残留在 Manager(manifest={...}) 里显式声明。
 #
-# ⚠️ 它是**只读模型**,没有 mutations。改系统去改对应的声明源;
-#    一个能写的全景模型会立刻变成真相源,那就是母域。
-
+# 改完跑:python3 domain/ops/gen-citizen-manifest.py architecture
+# CI 闸:  python3 domain/ops/gen-citizen-manifest.py architecture --check
 schema_version: 1
 domain: architecture
 title: Architecture
 summary: 系统全景模型:六根功能轴的定义、概念图与模块边界;把散在各处的声明 join 成一张可查询的图。
-
 truth:
   kind: declaration-yaml
   owner: architecture
   paths:
-    # 只有这两份是**手写的事实** —— 轴,与节点/边的开放词汇表。
-    - architecture/core/axes.yaml
-    - architecture/core/vocabulary.yaml
-    - architecture/core/model.schema.json
+  - architecture/core/axes.yaml
+  - architecture/core/vocabulary.yaml
+  - architecture/core/model.schema.json
   public_read_boundary: architecture/api.py
-  owns: [axis-definition, node-vocabulary, edge-vocabulary]
+  owns:
+  - axis-definition
+  - node-vocabulary
+  - edge-vocabulary
   does_not_own:
-    # ★ 出生控制:下面每一样都由**它自己**声明,architecture 只是 join 进来。
-    - citizen facts        # <citizen>/domain.yaml
-    - concept definitions  # brain-mcp/app/semantic/cards/
-    - canon chapters       # docs/design/*.md frontmatter
-
+  - citizen facts
+  - concept definitions
+  - canon chapters
 refs:
   schemes: []
-
 resources:
   providers: []
   api_bindings:
-    - brain-mcp/app/architecture_api.py
+  - brain-mcp/app/architecture_api.py
   read: []
-
-# ★ 刻意为空:只读模型没有写口。
 mutations: []
-
 ops:
   validate:
-    - python3 architecture/architecture-ops/validate_model.py
-    - python3 architecture/architecture-ops/validate_model.py --selftest
-    - python3 architecture/materialize/compile/model.py --check
+  - python3 architecture/architecture-ops/validate_model.py
+  - python3 architecture/architecture-ops/validate_model.py --selftest
+  - python3 architecture/materialize/compile/model.py --check
   materialize:
-    - python3 architecture/materialize/compile/model.py
-
+  - python3 architecture/materialize/compile/model.py
 manager:
   status: implemented
   profile: system-architect
   hand: hermes
   skills:
-    - system-architecture
-  tasks: [review, propose, validate, materialize]
-  note: >-
-    与 roster 里的 `architect` 是两回事:那个是写代码那条线的系统架构师(选型/接口契约/技术路线),
-    这个是 meta role,管的是「系统模型本身」。前者产出一次具体设计,后者产出「系统怎么组织」的真相。
-
+  - system-architecture
+  tasks:
+  - review
+  - propose
+  - validate
+  - materialize
+  note: 与 roster 里的 `architect` 是两回事:那个是写代码那条线的系统架构师(选型/接口契约/技术路线),这个是 meta role,管的是「系统模型本身」。前者产出一次具体设计,后者产出「系统怎么组织」的真相。
 commands: []
-
 disclosure:
   l0:
     route: domain-summary
@@ -70,9 +62,7 @@ disclosure:
   l2:
     resources: []
   l3:
-    # 三个只读查询动词,**三面都给** —— 手/座舱/公网 panel 都可能需要先问
-    # 「这属于哪根轴、谁管」再决定下一步。
     tools:
-      - architecture_map
-      - architecture_locate
-      - architecture_impact
+    - architecture_map
+    - architecture_locate
+    - architecture_impact

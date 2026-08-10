@@ -27,30 +27,16 @@ def _api():
 
 
 def register(mcp, *, io, persona=None):
-    @mcp.tool()
-    async def architecture_map() -> dict:
-        """这个系统由什么组成 —— 六根功能轴,每根挂着哪些一级公民 / 模块 / 概念 / canon 章节。
+    """三个只读查询动词改由 `ArchitectureManager` 反射注册(ADR 0103 · A-4)。
 
-        先调它再调别的:它给的是路标,`architecture_locate` 才是下钻。
-        六轴 = 声明面(有什么)· 上下文面(产生了什么)· 控制面(怎么操作)·
-        命令面(怎么触达)· 存储面(住哪)· 治理面(谁管)。"""
-        return await io(lambda: {"axes": _api().map()})
+    **description 逐字未变** —— 工具的文案来自方法 docstring,而模型读的就是它。
+    迁移期把原文整段搬进了 `architecture/manager.py`,这里不再留第二份。
 
-    @mcp.tool()
-    async def architecture_locate(query: str) -> dict:
-        """一次答清 5 个问题:X 是什么 · 归哪根轴 · canon 章节在哪 · 谁管 · 声明源在哪。
+    这个域**零写口**且不该有:一个能写的全景模型会立刻变成真相源,那就是母域。
+    所以没有 `inject`/`guard`/`on_error` 三个钩子 —— 全景模型对三面是同一份,
+    它本来就是路标,不含任何人的私有数据。
+    """
+    import citizen_reflect as reflect
+    from architecture.manager import ArchitectureManager
 
-        `query` 可以是概念名(carrier / WorkItem)、别名、目录路径
-        (`brain-mcp/kernel/oc_store.py`)、或节点 id(`axis.storage`)。
-        **认不出就说认不出**,不做模糊猜测 —— 猜错一个节点比说「没找到」更坏。"""
-        return await io(_api().locate, query)
-
-    @mcp.tool()
-    async def architecture_impact(query: str) -> dict:
-        """改 X 要动哪些地方 —— 同轴的邻居 · 该更新的 canon 章节 · 谁管它 · 依赖关系。
-
-        给的是**该看的清单**,不替你判断改不改。只走一跳:两跳之后几乎连通全图,
-        那等于没有信息。"""
-        return await io(_api().impact, query)
-
-    return {"architecture_map", "architecture_locate", "architecture_impact"}
+    return set(reflect.register_tools(mcp, ArchitectureManager, io=io))

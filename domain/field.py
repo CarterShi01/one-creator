@@ -73,7 +73,7 @@ class Field:
                  "transition_only", "server_managed",
                  "maxlen", "minlen", "nonempty", "pattern", "choices",
                  "minimum", "maximum", "maxitems", "uniqueitems", "item",
-                 "shape", "shape_required", "doc", "ref_to",
+                 "shape", "shape_required", "source", "doc", "ref_to",
                  "truncate_at", "ref_where")
 
     def __init__(self, default=MISSING, *, factory=None, founder_only=False,
@@ -81,7 +81,8 @@ class Field:
                  maxlen=None, minlen=None, nonempty=False, pattern=None,
                  choices=None, minimum=None, maximum=None, maxitems=None,
                  uniqueitems=False, item=None, shape=None, required=None,
-                 annotation=None, doc="", truncate_at=None, ref_where=None):
+                 annotation=None, source=None, doc="", truncate_at=None,
+                 ref_where=None):
         self.name = None            # 由 Citizen.__init_subclass__ 回填
         # 顶层字段的注解由 `_collect_fields` 从 `__annotations__` 回填。
         # **`shape` 里的子字段没有类注解**(它们不是类属性),所以要显式给 ——
@@ -117,6 +118,10 @@ class Field:
         # 必填键。**显式给** —— 不从子 Field 的注解推:嵌套 Field 多数不带注解,
         # 推出来会把"没写注解"错当成"可选"。
         self.shape_required = tuple(required or ())
+        # **存储里的键名**,默认与属性名相同。两者分开是因为有些键名做不了字段名:
+        # `edge_rels[].from` / `.to` 是 Python 关键字,`cc-plugin` 带连字符。
+        # 与 `Citizen.key_param`(主键的属性名 vs 存储键名)是同一件事的两个位置。
+        self.source = source
         if self.item is not None and self.item.name is None:
             self.item.name = "[]"
         if self.shape is not None:

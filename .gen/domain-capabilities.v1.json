@@ -1158,7 +1158,7 @@
       "domain": "architecture",
       "manager": {
         "hand": "hermes",
-        "note": "与 roster 里的 `architect` 是两回事:那个是写代码那条线的系统架构师(选型/接口契约/技术路线), 这个是 meta role,管的是「系统模型本身」。前者产出一次具体设计,后者产出「系统怎么组织」的真相。",
+        "note": "与 roster 里的 `architect` 是两回事:那个是写代码那条线的系统架构师(选型/接口契约/技术路线),这个是 meta role,管的是「系统模型本身」。前者产出一次具体设计,后者产出「系统怎么组织」的真相。",
         "profile": "system-architect",
         "profile_ask": {},
         "skills": [
@@ -1641,7 +1641,7 @@
     }
   },
   "schema_version": 1,
-  "source_sha256": "9b2a924dedd748977af1c989da336b3c97de0f6ba447392d0cfa7d772ba101a6",
+  "source_sha256": "12acf4438741bf4a6f9f740c5ade73f6707b4f1612dfa1823e356777c021790c",
   "sources": [
     "team/domain.yaml",
     "project/domain.yaml",

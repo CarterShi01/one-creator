@@ -44,6 +44,7 @@ MANAGERS = {                                       # 迁一个加一行
     "project": "project.manager:ProjectManager",
     "team": "team.manager:TeamManager",          # B4 · G7
     "workitem": "workitem.manager:WorkItemManager",   # A3 · G7
+    "architecture": "architecture.manager:ArchitectureManager",   # A-4 · G7
     "infra": "infra.manager:InfraManager",       # B-2 · G7
     "context": "context.manager:ContextManager", # B-3 · G7
 }
@@ -171,7 +172,13 @@ def build(manager_cls):
         # HarvestSpecial —— **两件事不是 1:1**。硬推会把六个 scheme 换成一个 "context",
         # 而 `refs` 是生成器【认识】的键,拆弹器只查"整个键没了"、查不到"内容被换了"。
         "refs": {"schemes": (list(extra["refs_schemes"]) if extra.get("refs_schemes")
-                             else sorted({c.scheme() for c in owned}))},
+                             # 推的那一支只收**可寻址**的公民:architecture 的
+                             # Axis/NodeKind/EdgeRel 是**词汇表条目**,全系统没有
+                             # 一处写 `axis://declaration`。推出来会多三个谁都解析
+                             # 不了的 scheme,而 `selftest_ref_schemes` 那道
+                             # 「一个 scheme 要么五处都在、要么哪儿都不在」正防这个。
+                             else sorted({c.scheme() for c in owned
+                                          if getattr(c, "__addressable__", True)}))},
         "resources": {
             "providers": list(extra.get("providers") or []),
             "api_bindings": list(extra.get("api_bindings") or []),

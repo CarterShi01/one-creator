@@ -104,6 +104,7 @@ def _collect_fields(cls):
         raw = cls.__dict__.get(name, MISSING)
         spec = raw if isinstance(raw, Field) else Field(raw)
         spec.name = name
+        spec.source = spec.source or name          # 存储键名默认 == 属性名
         spec.annotation = annotation
         if isinstance(annotation, type) and issubclass(annotation, Citizen):
             spec.ref_to = annotation
@@ -161,9 +162,10 @@ def _resolve_row(cls, row, key_name=None):
     data = dict(row)
     resolved = {}
     for name, spec in cls.__fields__.items():
-        if name not in data:
+        source = spec.source or name
+        if source not in data:
             continue
-        value = data.pop(name)
+        value = data.pop(source)
         if spec.ref_to is not None and isinstance(value, str):
             try:
                 value = spec.ref_to.get(value)
@@ -178,7 +180,7 @@ def _resolve_row(cls, row, key_name=None):
     # —— 别在这里另立一条)。goal 的字段恰好全部必填,所以打样期没暴露这个缺口;
     # project 的 division/goals/members/board 是真可选的。
     missing = {name for name, spec in cls.__fields__.items()
-               if name not in row and not _is_optional(spec)}
+               if (spec.source or name) not in row and not _is_optional(spec)}
     if key_name is not None and key_name not in row:
         missing.add(key_name)
     return resolved, missing
@@ -231,6 +233,12 @@ def _writable(cls):
     return store
 
 
+def spec_source(cls, name):
+    """字段在**存储里**的键名(默认 == 属性名)。"""
+    spec = cls.__fields__[name]
+    return spec.source or name
+
+
 def _ordered_dict(obj, cls, out):
     """按**声明顺序**输出字段值。ref 落回 key,None 不落盘。"""
     for name in cls.__fields__:
@@ -241,7 +249,8 @@ def _ordered_dict(obj, cls, out):
             value = value.key
         elif isinstance(value, BrokenRef):
             value = value.raw
-        out[name] = copy.deepcopy(value) if isinstance(value, (list, dict)) else value
+        out[spec_source(cls, name)] = (copy.deepcopy(value)
+                                       if isinstance(value, (list, dict)) else value)
     out.update(getattr(obj, "_extra", {}) or {})
     return out
 
@@ -250,12 +259,13 @@ class Citizen:
     __store__ = None
     __key__ = "slug"
     __key_param__ = "slug"
+    __addressable__ = True
     __fields__ = {}
     __key_field__ = None
     __invariants__ = ()
 
     def __init_subclass__(cls, *, store=None, key="slug", key_field=None,
-                          key_param=None, **kw):
+                          key_param=None, addressable=True, **kw):
         """`key` 是**存储里的键名**,`key_param` 是**操作签名里的参数名**。
 
         两者默认同名,在 goal/project 上恰好都是 `slug`,所以打样期看不出它们是两件事。
@@ -270,6 +280,12 @@ class Citizen:
         cls.__store__ = store
         cls.__key__ = key
         cls.__key_param__ = key_param or key
+        # 能不能被 `<scheme>://<key>` 指到。**默认能** —— 那是公民的常态。
+        # architecture 的 `Axis`/`NodeKind`/`EdgeRel` 不能:它们是**词汇表条目**,
+        # 全系统没有一处写 `axis://declaration`。声明成能寻址会让 manifest 的
+        # `refs.schemes` 多出三个谁都解析不了的 scheme —— 而那正是
+        # `selftest_ref_schemes` 那道「要么五处都在,要么哪儿都不在」的闸要防的。
+        cls.__addressable__ = addressable
         cls.__key_field__ = key_field or Field(nonempty=True, pattern=KEY_RE.pattern)
         cls.__key_field__.name = key
         cls.__key_field__.annotation = str

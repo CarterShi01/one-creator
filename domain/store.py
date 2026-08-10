@@ -166,13 +166,28 @@ def _resolve(path, env):
 
 
 class YamlList:
-    """一个 YAML 文件里的一个顶层列表,按 `key` 字段索引。"""
+    """一个 YAML 文件里的一个顶层列表,按 `key` 字段索引。
 
-    def __init__(self, path, list_key, key="slug", env=None):
+    `version_key` / `siblings` 描述**这个文件的容器形状**。默认是 goal/project 的
+    形状(`{version, <一个列表>}`),但那不是普遍的:
+
+      · `architecture/core/*.yaml` 用 `schema_version`;
+      · `vocabulary.yaml` **一个文件两个列表**(`node_kinds` + `edge_rels`),
+        彼此是对方的 sibling;
+      · `axes.yaml` 除 `axes` 外还有一个 `card_domain_axis` 映射。
+
+    原来这三样都会被 `document_errors()` 判成「有未声明顶层字段」/「缺 version」——
+    那是把打样期两个文件的形状当成了契约(2026-08-10 · A-4 撞上)。
+    """
+
+    def __init__(self, path, list_key, key="slug", env=None,
+                 version_key="version", siblings=()):
         self._declared = path
         self._env = env
         self.list_key = list_key
         self.key = key
+        self.version_key = version_key
+        self.siblings = tuple(siblings)
 
     @property
     def path(self):
@@ -211,15 +226,16 @@ class YamlList:
         if not isinstance(document, dict):
             return ["%s 根必须是 object" % label]
         errors = []
-        extra = sorted(set(document) - {"version", self.list_key})
+        allowed = {self.version_key, self.list_key, *self.siblings}
+        extra = sorted(set(document) - allowed)
         if extra:
             errors.append("%s 有未声明顶层字段:%s" % (label, extra))
-        if "version" not in document:
-            errors.append("%s 缺 version" % label)
-        elif (not isinstance(document["version"], int)
-              or isinstance(document["version"], bool)
-              or document["version"] != version):
-            errors.append("%s version 必须恒为 %s" % (label, version))
+        if self.version_key not in document:
+            errors.append("%s 缺 %s" % (label, self.version_key))
+        elif (not isinstance(document[self.version_key], int)
+              or isinstance(document[self.version_key], bool)
+              or document[self.version_key] != version):
+            errors.append("%s %s 必须恒为 %s" % (label, self.version_key, version))
         if self.list_key not in document:
             errors.append("%s 缺 %s" % (label, self.list_key))
             return errors
