@@ -97,7 +97,8 @@ class TeamManager(Manager, owns=[Role, Resource], profile="team-builder", domain
                       "summary": "Agent 身份、角色路由、能力绑定与 team-owned 内容件的声明域。",
                       "truth_kind": "declaration-yaml",
                       # 正文侧车不是 store,推不出来 —— 显式登记(它们确实是 truth 的一部分)。
-                      "truth_extra_paths": ["team/core/roles/*.md",
+                      "truth_extra_paths": ["team/core/hands.yaml",   # 引擎注册表:没有对应公民
+                                            "team/core/roles/*.md",
                                             "team/core/skills/*.md",
                                             "team/core/commands/*.md"],
                       "public_read_boundary": "team/materialize/api.py",

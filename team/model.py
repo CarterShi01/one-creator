@@ -63,6 +63,13 @@ class Role(Citizen,
     #: 角色 prompt 正文侧车,缺席合法(新角色还没写 prompt)。
     __body__ = BodyFile("team/core/roles")
 
+    @classmethod
+    def scheme(cls):
+        """角色的稳定引用是 `agent://<name>` —— OC 的逻辑执行者身份
+        (`system-topology.md` §Agent/Role;它不是 Hand)。
+        默认取类名小写会得到 `role://`,那个 scheme 全仓没有人用。"""
+        return "agent"
+
     @invariant()
     def labels_declare_hard_axes(self):
         """硬轴 `hand` 必须显式 —— 路由靠它选执行器,缺了就落不到手上。
@@ -93,6 +100,12 @@ class Resource(Citizen,
         "skill": BodyFile("team/core/skills", exclude=("README",)),
         "command": BodyFile("team/core/commands", exclude=("README",)),
     }
+
+    @classmethod
+    def scheme(cls):
+        """能力注册表住 `team://` 地址空间(旧 manifest 的 `refs.schemes: [team, agent]`
+        就是这两条)。默认的 `resource://` 全仓没有人用。"""
+        return "team"
 
     @classmethod
     def body_for(cls, kind):
