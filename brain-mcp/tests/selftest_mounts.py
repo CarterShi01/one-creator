@@ -62,7 +62,7 @@ EXEMPT = {
 # 把单写者(ADR 0009)从 persona 门**再往下钉一层到容器拓扑**:
 # persona 判定万一被绕过,内核也不让它写。两面都要能**读**(两面都发 /cockpit/snapshot)。
 DECLARATION_DIRS = {
-    "project": "usecases/appliers.py::_apply_project 写 project/core/<slug>.yaml(ADR 0071 声明层)",
+    "project": "usecases/appliers.py::_apply_project_intent → ProjectManager 写 project/core/<slug>.yaml(ADR 0071 声明层)",
     "goal": "usecases/appliers.py 写 goal/core/goals.yaml(ADR 0073 注意力配额真相源)",
     "team": "usecases/appliers.py::_apply_team 写 team/core 声明层",
     "capability": "usecases/appliers.py::_apply_team(scope=resource) 写 team/core/catalog.yaml",

@@ -114,46 +114,15 @@ def _require_known_slug(it):
 
 # ── project:公网建/改项目声明(ADR 0071)────────────────────────────
 def _project_core_dir():
-    """Project declaration core.
+    """Project 声明层目录 —— **转调公民的 store**,不自持第二份路径解析。
 
-    `OC_PROJECT_CORE` exists only for hermetic selftests that need to exercise
-    `_apply_project` without touching the real repo truth source. It is
-    fail-closed behind `OC_ALLOW_PROJECT_CORE_OVERRIDE=1` so a production
-    environment typo cannot silently redirect declaration writes.
+    ADR 0103 A2 之后 project 的 truth 归 `Project.__store__`,重定向与 fail-closed
+    开关都在那里(`OC_PROJECT_CORE` + `OC_ALLOW_DECL_OVERRIDE`)。
+    这里原本有一份同名环境变量、**不同放行开关**(`OC_ALLOW_PROJECT_CORE_OVERRIDE`)
+    的实现 —— 两套开关管同一个变量,是迁移期留下的错。收成一套。
     """
-    override = os.environ.get("OC_PROJECT_CORE")
-    if override:
-        if os.environ.get("OC_ALLOW_PROJECT_CORE_OVERRIDE") != "1":
-            raise RuntimeError("OC_PROJECT_CORE requires OC_ALLOW_PROJECT_CORE_OVERRIDE=1")
-        return os.path.abspath(os.path.expanduser(override))
-    return os.path.join(_repo.REPO, "project", "core")
-
-
-def _valid_categories():
-    import yaml
-    p = os.path.join(_project_core_dir(), "labels.yaml")
-    dims = (yaml.safe_load(open(p, encoding="utf-8")) or {}).get("dimensions", {}) or {}
-    return set((dims.get("category", {}) or {}).get("values", []) or [])
-
-
-def _valid_divisions():
-    import yaml
-    p = os.path.join(_repo.REPO, "team", "core", "labels.yaml")
-    if not os.path.isfile(p):
-        return None
-    dims = (yaml.safe_load(open(p, encoding="utf-8")) or {}).get("dimensions", {}) or {}
-    return set((dims.get("division", {}) or {}).get("values", []) or [])
-
-
-def _valid_goals():
-    """active 目标的 slug 闭集(ADR 0073)。goal 层不在 → None,调用方降级为跳过。"""
-    import yaml
-    p = os.path.join(_repo.REPO, "goal", "core", "goals.yaml")
-    if not os.path.isfile(p):
-        return None
-    doc = yaml.safe_load(open(p, encoding="utf-8")) or {}
-    return set(g["slug"] for g in (doc.get("goals") or [])
-               if (g or {}).get("slug") and g.get("status") == "active")
+    from project.model import Project
+    return Project.__store__.path
 
 
 def _apply_project_intent(it):
@@ -408,7 +377,7 @@ def selftest_appliers():
             fail.append(name)
 
     keys = ("HERMES_HOME", "OC_HERMES_HOME", "OC_PROJECTS_ROOT", "OC_MEMORY_ROOT",
-            "OC_PROJECT_CORE", "OC_ALLOW_PROJECT_CORE_OVERRIDE")
+            "OC_PROJECT_CORE", "OC_ALLOW_DECL_OVERRIDE")
     saved = {k: os.environ.get(k) for k in keys}
     with tempfile.TemporaryDirectory() as tmp:
         for k in keys:
@@ -512,7 +481,7 @@ def selftest_appliers():
                 doc["exposure"] = "public"
                 with open(new_path, "w", encoding="utf-8") as f:
                     _y.safe_dump(doc, f, allow_unicode=True, sort_keys=False)
-                _apply_project({**it_proj, "id": "p-2", "content": "改了描述"})
+                _apply_project_intent({**it_proj, "id": "p-2", "content": "改了描述"})
                 doc2 = _y.safe_load(open(new_path, encoding="utf-8"))
                 chk("幂等 upsert:描述更新", doc2["description"] == "改了描述")
                 chk("exposure 不被公网意图覆写(单向门)", doc2["exposure"] == "public")
@@ -526,26 +495,26 @@ def selftest_appliers():
                 bad_cat = {**it_proj, "id": "p-3", "slug": "selftest-badcat",
                            "category": "nonexistent"}
                 try:
-                    _apply_project(bad_cat)
+                    _apply_project_intent(bad_cat)
                     chk("非法 category 应拒", False)
                 except ingress.Rejected:
                     chk("非法 category 应拒", True)
 
                 # ADR 0076 不变式 9:无主项目在**入口**就被挡,不留到 CI 才红
                 try:
-                    _apply_project({**it_proj, "id": "p-4", "slug": "selftest-orphan",
+                    _apply_project_intent({**it_proj, "id": "p-4", "slug": "selftest-orphan",
                                     "area": None})
                     chk("新建项目缺 area 应拒(无主项目 = 注意力黑洞)", False)
                 except ingress.Rejected:
                     chk("新建项目缺 area 应拒(无主项目 = 注意力黑洞)", True)
                 try:
-                    _apply_project({**it_proj, "id": "p-5", "slug": "selftest-badarea",
+                    _apply_project_intent({**it_proj, "id": "p-5", "slug": "selftest-badarea",
                                     "area": "no-such-area"})
                     chk("area 不在 active 闭集应拒", False)
                 except ingress.Rejected:
                     chk("area 不在 active 闭集应拒", True)
                 try:
-                    _apply_project({**it_proj, "id": "p-6", "slug": "selftest-badgoal",
+                    _apply_project_intent({**it_proj, "id": "p-6", "slug": "selftest-badgoal",
                                     "goals": ["no-such-goal"]})
                     chk("goals 不在 active 闭集应拒", False)
                 except ingress.Rejected:
