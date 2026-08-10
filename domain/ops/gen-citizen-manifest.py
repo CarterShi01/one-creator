@@ -283,11 +283,83 @@ def _refuse_silent_drop(current_text, document, domain):
         "   见 ADR 0105 与交接槽 020。" % (domain, detail))
 
 
+def _shrunk(committed, produced, path=""):
+    """committed 里有、produced 里没了的**条目**(不只是键)。
+
+    ★ 2026-08-10:拆弹器的第二半。第一半 `_refuse_silent_drop` 只比**顶层键的存在性**,
+    所以它拦得住「`carriers` 整个不见了」,**拦不住「键还在、内容缩了」**。
+    而本轮真实发生过的三次损失恰恰全是后者:
+
+        context  refs.schemes    6 → 2   硬推 `citizen.scheme()`,而那六个是读模板的地址空间
+        context  disclosure.l2   4 → 0   忘了声明 `disclosure_l2`
+        team     ops.validate    少一条  生成器当时用【替换】而不是【合并】,
+                                        把 `check_api_boundary` 这道域级闸静默删掉
+
+    三次都是「少了一格」——**没有任何一条闸会喊**,因为 schema 只查"多了什么、形状对不对"。
+    所以这里按**内容**比:凡 committed 有而 produced 没有的条目,逐条报出来。
+
+    只报**缩**,不报**长** —— 加东西是迁移的正常产物(公民多了一条 mutation),
+    而丢东西**永远值得看一眼**。
+    """
+    out = []
+    if isinstance(committed, dict) and isinstance(produced, dict):
+        for key in committed:
+            here = "%s.%s" % (path, key) if path else key
+            if key not in produced:
+                out.append((here, committed[key], None))
+            else:
+                out.extend(_shrunk(committed[key], produced[key], here))
+    elif isinstance(committed, list) and isinstance(produced, list):
+        # 按可哈希化的内容比;条目是 dict 时用它的 name/id/token 当身份。
+        def ident(item):
+            if isinstance(item, dict):
+                for k in ("name", "id", "token", "uriTemplate"):
+                    if k in item:
+                        return "%s=%s" % (k, item[k])
+                return json.dumps(item, sort_keys=True, ensure_ascii=False)
+            return item
+        gone = [ident(x) for x in committed if ident(x) not in {ident(y) for y in produced}]
+        if gone:
+            out.append((path, gone, None))
+    return out
+
+
+def _refuse_silent_shrink(current_text, document, domain, allow):
+    if not current_text:
+        return
+    try:
+        committed = yaml.safe_load(current_text) or {}
+    except yaml.YAMLError:
+        return
+    if not isinstance(committed, dict):
+        return
+    shrunk = [(where, gone) for where, gone, _ in _shrunk(committed, document)
+              if where.split(".")[0] not in _KNOWN_DROPPABLE]
+    if not shrunk:
+        return
+    lines = ["   · %s 少了:%s" % (where, gone if not isinstance(gone, list)
+                                  else ", ".join(str(g)[:60] for g in gone[:6]))
+             for where, gone in shrunk]
+    if allow:
+        print("⚠️ %s/domain.yaml 有 %d 处**内容变少**(--allow-shrink 已放行):"
+              % (domain, len(shrunk)))
+        print("\n".join(lines))
+        return
+    raise SystemExit(
+        "✗ 拒绝写 %s/domain.yaml —— 生成出来的**内容比现在少**:\n%s\n"
+        "   「少了一格」没有任何一条闸会喊,所以这里拦住。\n"
+        "   确认是**有意**删的(比如按 ADR 删掉一条 mutation),加 --allow-shrink 重跑;\n"
+        "   不是有意的,就是漏了一个 manifest extra —— 去 Manager(manifest={...}) 里补。"
+        % (domain, "\n".join(lines)))
+
+
 def main(argv=None):
     parser = argparse.ArgumentParser()
     parser.add_argument("domain", choices=sorted(MANAGERS))
     parser.add_argument("--check", action="store_true",
                         help="只比对,不写;有漂移则退出码 1")
+    parser.add_argument("--allow-shrink", action="store_true",
+                        help="放行「生成结果比现在少」——**有意删东西时才用**,会打印少了什么")
     args = parser.parse_args(argv)
 
     manager_cls = _load(args.domain)
@@ -297,6 +369,8 @@ def main(argv=None):
 
     current = open(target, encoding="utf-8").read() if os.path.isfile(target) else None
     _refuse_silent_drop(current, document, args.domain)
+    if not args.check:
+        _refuse_silent_shrink(current, document, args.domain, args.allow_shrink)
     if args.check:
         if current == text:
             print("✓ %s/domain.yaml 与类一致" % args.domain)
