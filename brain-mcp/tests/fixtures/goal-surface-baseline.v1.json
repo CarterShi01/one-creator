@@ -1,0 +1,68 @@
+{
+ "_note": "goal 公民对象化的【结构】基线(ADR 0103 G0 录于旧手写实现)。只冻结形状不冻结内容 —— 创始人改 goal/core/*.yaml 不该让它红。",
+ "resources": [
+  "area://index",
+  "area://{area}",
+  "goal://focus",
+  "goal://index",
+  "goal://{goal}"
+ ],
+ "tools": {
+  "area_upsert": {
+   "forbidden": [
+    "budget",
+    "status"
+   ],
+   "params_legacy": [
+    "slug",
+    "why",
+    "title",
+    "standard",
+    "objects",
+    "intent_id",
+    "approval_ref",
+    "approval_choice",
+    "approval_source"
+   ],
+   "params_mcp": [
+    "approval_choice",
+    "approval_ref",
+    "approval_source",
+    "objects",
+    "slug",
+    "standard",
+    "title",
+    "why"
+   ]
+  },
+  "goal_upsert": {
+   "forbidden": [
+    "budget",
+    "status"
+   ],
+   "params_legacy": [
+    "slug",
+    "why",
+    "area",
+    "title",
+    "horizon",
+    "success",
+    "intent_id",
+    "approval_ref",
+    "approval_choice",
+    "approval_source"
+   ],
+   "params_mcp": [
+    "approval_choice",
+    "approval_ref",
+    "approval_source",
+    "area",
+    "horizon",
+    "slug",
+    "success",
+    "title",
+    "why"
+   ]
+  }
+ }
+}

@@ -57,17 +57,15 @@ def wire():
 
 
 def _wire_goal_citizen():
-    """goal 公民对象化的端口注入(ADR 0103 打样)。
+    """goal 公民对象化的端口注入(ADR 0103)。
 
-    两组端口,寿命不同:
-      · egress —— **长期**。出境裁剪是 brain-mcp 的横切安全边界,不属任何单一公民
-      · legacy —— **过渡期(G3–G5)**。写方法暂经旧 applier;G6 搬完实现后
-                  连同 `goal.manager.configure_legacy` 一起删
+    只剩 egress:出境裁剪(`area_record` / `goal_record` 的构造式白名单)是
+    brain-mcp 的**横切安全边界**,不属任何单一公民,所以它是长期端口不是过渡件。
+
+    (G3–G5 那组 legacy 端口已随实现搬进 `goal/manager.py` 而删除。)
     """
     import egress
-    import declare
 
-    from goal.manager import configure_legacy, configure_ports
+    from goal.manager import configure_ports
 
     configure_ports(area_record=egress.area_record, goal_record=egress.goal_record)
-    configure_legacy(goal_upsert=declare.goal_upsert, area_upsert=declare.area_upsert)

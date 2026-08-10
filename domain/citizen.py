@@ -26,9 +26,15 @@
 stdlib + `domain/{field,store}.py`。**不许 import pydantic,不许 import brain-mcp。**
 """
 import copy
+import re
 
 from .field import MISSING, Field
 from .store import StoreError, YamlDoc, YamlList          # noqa: F401 (转出给公民用)
+
+# 主键形状闸。**同一条正则在 `brain-mcp/kernel/boundary/ingress.py::SLUG_RE` 还有一份** ——
+# 那是 bus 入境的安全边界(挡路径穿越),这里是声明层自己的键形状。
+# 两份必须逐字相同,由 `domain/ops/selftest_domain_kernel.py` **断言**(不是注释)。
+KEY_RE = re.compile(r"^[a-z0-9](?:[a-z0-9._-]{0,62}[a-z0-9])?$")
 
 
 class CitizenError(RuntimeError):
@@ -260,6 +266,8 @@ class Citizen:
         store = cls.__store__
         if not isinstance(store, YamlList):
             raise CitizenError("%s 的 store 不支持 upsert" % cls.__name__)
+        if not KEY_RE.match(str(key or "")):
+            raise CitizenError("%s 的 %s 形状非法:%r" % (cls.__name__, cls.__key__, key))
 
         with store.lock():
             original = store.snapshot()
@@ -310,6 +318,27 @@ _VALIDATORS = {}
 def register_validator(name, argv):
     """登记一条写后校验命令。公民在自己的 `manager.py` 里登记,基类不硬编码路径。"""
     _VALIDATORS[name] = list(argv)
+
+
+def run_script(rel_path, *args, timeout=60, check=False):
+    """跑一个仓内脚本。写后刷派生视图这类"做完就好"的动作用它。
+
+    `check=False` 时失败只是**不刷新**,不炸写路径 —— 派生视图是可弃物,
+    删掉重跑就有,不该让它的失败回滚一次合法的声明变更。
+    """
+    import os
+    import subprocess
+    import sys
+    from .store import REPO
+    script = rel_path if os.path.isabs(rel_path) else os.path.join(REPO, rel_path)
+    if not os.path.isfile(script):
+        return None
+    result = subprocess.run([sys.executable, script, *args],
+                            capture_output=True, text=True, timeout=timeout)
+    if check and result.returncode != 0:
+        raise CitizenError("%s 失败:%s" % (os.path.basename(script),
+                                          (result.stdout + result.stderr)[-300:]))
+    return result
 
 
 def _run_validators(names):

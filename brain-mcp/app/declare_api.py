@@ -85,42 +85,6 @@ def team_upsert(scope, name, body, intent_id=None,
                                 intent_id)
 
 
-def goal_upsert(slug, why, area=None, title=None, horizon=None, success=None, intent_id=None,
-                approval_ref=None, approval_choice=None, approval_source=None):
-    """建/改一个**目标**声明 → `goal/core/goals.yaml`(ADR 0073 建,0076 拆两海拔)。
-
-    幂等 upsert。**`status` 不可由本工具设;`budget` 已不是目标的字段**(搬到了领域)。
-    目标的完成/放弃是创始人的判断,不该由 agent 翻。
-
-    `area` = 归属领域(**单值,新建必填**)—— 没归属的目标算不进任何领域的份额,等于隐形。
-    新建条目 status 落 `active`(0076 后目标不持配额,新建不扰动任何配额计算)。
-    """
-    import declare
-    with MUTATION.optional_approval_context(approval_ref, approval_choice, approval_source):
-        return MUTATION.execute("goal_upsert", declare.goal_upsert, slug, why, area,
-                                title, horizon, success, intent_id)
-
-
-def area_upsert(slug, why, title=None, standard=None, objects=None, intent_id=None,
-                approval_ref=None, approval_choice=None, approval_source=None):
-    """建/改一个**领域**声明 → `goal/core/areas.yaml`(ADR 0076,注意力配额的真相源)。
-
-    幂等 upsert。**`budget` 与 `status` 不可由本工具设 —— 签名里根本没有这两个参数。**
-    理由(Goodhart):`project-learner` 被考核的核心产出是「错配度 = |实际份额 − budget|」,
-    如果 agent 能改 budget,就能通过调配额让错配自动消失,整个诊断退化成噪声。
-    **指标不能被被测者修改。** 与 `project_upsert` 不许设 `exposure`(单向门)同一条纪律:
-    **它们都是控制器,不是数据**,只能创始人在私域手改。
-
-    `standard` = 维持标准(什么算健康)—— 领域永不结束,故它没有 success 只有 standard。
-    `objects` = 该域的一等对象(内容名词,如 Opportunity/Bet/Experiment)。
-
-    新建条目一律落 `budget: 0` / `status: paused`(空壳:不占配额、接不了项目),
-    要激活得创始人手改 —— 漏配的后果保守而非污染指标。
-    """
-    import declare
-    with MUTATION.optional_approval_context(approval_ref, approval_choice, approval_source):
-        return MUTATION.execute("area_upsert", declare.area_upsert, slug, why, title,
-                                standard, objects, intent_id)
 
 
 def register(mcp, *, io, persona=None):
@@ -179,11 +143,20 @@ def selftest():
         ok.append(bool(c))
 
     A, I = _appliers()
-    # 盯住"不是第二份实现":三个 applier 必须都来自同一个 appliers 模块。
-    # 2026-07-28:模块名从 `apply` 改为 `appliers`(dumper/ 并入 brain-mcp)——
-    # 这条断言写死了模块名,搬迁时它**如实报红**了,是好事。
-    _mods = {A._apply_project.__module__, A._apply_team.__module__, A._apply_goal.__module__}
-    chk("复用同一份 applier(不是第二份实现)", _mods == {"appliers"}, _mods)
+    # 盯住"不是第二份实现" —— 这条断言的**意图**没变,只是随迁移换了盯的地方。
+    #
+    # 2026-07-28:模块名从 `apply` 改为 `appliers`,它如实报红了,是好事。
+    # ADR 0103 G6:goal/area 的 applier 搬进了 `goal/manager.py`,所以这里
+    # ①仍盯 project/team 在同一个 appliers 模块;
+    # ②改盯 goal/area 的 bus 适配器**转调公民**而不是自带第二份实现
+    #   —— 判据是那两个适配器不许出现 `_upsert_yaml_entry`(落盘动作)。
+    _mods = {A._apply_project.__module__, A._apply_team.__module__}
+    chk("project/team 复用同一份 applier(不是第二份实现)", _mods == {"appliers"}, _mods)
+
+    import inspect as _inspect
+    _bus = _inspect.getsource(A._apply_goal_intent) + _inspect.getsource(A._apply_area_intent)
+    chk("goal/area 的 bus 适配器只转调公民,不自带落盘实现",
+        "_upsert_yaml_entry" not in _bus and "goal_upsert" in _bus and "area_upsert" in _bus)
 
     core = os.path.join(_REPO, "project", "core")
     slug = "selftest-declare-api"
@@ -243,47 +216,25 @@ def selftest():
         except I.Rejected:
             chk("team 改动过不了 validate_roster 时应拒", True)
 
-        # ── ADR 0073/0076:签名即闸 ────────────────────────────────────────────
-        # 这两条守的是**接口形状**,不是行为:budget/status 若哪天被加进签名,
-        # Goodhart 防线当场破掉(agent 就能改自己被考核的分母)。签名检查最便宜也最硬。
-        # 0076 后配额住领域,故 area_upsert 那一条才是真正的 Goodhart 防线。
-        import inspect
-        params = set(inspect.signature(goal_upsert).parameters)
-        chk("goal_upsert 签名里没有 budget/status",
-            not (params & {"budget", "status"}), sorted(params))
-        aparams = set(inspect.signature(area_upsert).parameters)
-        chk("area_upsert 签名里没有 budget/status(Goodhart 防线)",
-            not (aparams & {"budget", "status"}), sorted(aparams))
+        # ── ADR 0073/0076/0103:签名即闸 ──────────────────────────────────────
+        # 守的是**接口形状**不是行为:budget/status 若哪天被加进签名,Goodhart 防线
+        # 当场破掉(agent 就能改自己被考核的分母)。签名检查最便宜也最硬。
+        #
+        # ★ ADR 0103 后 goal/area 的形状由 `founder_only` 结构性保证,断言随之
+        #   从「这两个函数的签名」搬到「反射出的 schema」——
+        #   `tests/selftest_goal_reflect.py` 断言 ③ 盯着,且它同时盯 4 个更强的性质
+        #   (参数集对齐冻结基线 · area 是 active 闭集 enum · approval 三元组 · 无 budget/status)。
+        #   这里只留一条**指针断言**:那个 selftest 必须还在,不许被顺手删掉。
+        reflect_gate = os.path.join(_BRAIN, "tests", "selftest_goal_reflect.py")
+        chk("goal/area 的形状闸已移交 selftest_goal_reflect(文件在)",
+            os.path.isfile(reflect_gate), reflect_gate)
 
-        goals_path = os.path.join(_REPO, "goal", "core", "goals.yaml")
-        if os.path.isfile(goals_path):
-            gbefore = open(goals_path, encoding="utf-8").read()
-            try:
-                g = goal_upsert("selftest-declare-goal",
-                                "自检:经 MCP 工具建的目标,理由至少十个字。",
-                                area="amplifier", title="自检目标")
-                chk("goal_upsert 落到声明层", g.get("created") and g.get("ok"), g)
-                chk("新建目标归属落地(0076:归属唯一)", g.get("area") == "amplifier", g)
-            finally:
-                with open(goals_path, "w", encoding="utf-8") as f:
-                    f.write(gbefore)                    # 自检不留痕
-        else:
-            chk("goal 层未落地,跳过 goal_upsert 落地检查(不算失败)", True)
-
-        areas_path = os.path.join(_REPO, "goal", "core", "areas.yaml")
-        if os.path.isfile(areas_path):
-            abefore = open(areas_path, encoding="utf-8").read()
-            try:
-                a = area_upsert("selftest-declare-area",
-                                "自检:经 MCP 工具建的领域,理由至少十个字。", title="自检领域")
-                chk("area_upsert 落到声明层", a.get("created") and a.get("ok"), a)
-                chk("新建领域是空壳(budget=0 / status=paused)",
-                    a.get("budget") == 0 and a.get("status") == "paused", a)
-            finally:
-                with open(areas_path, "w", encoding="utf-8") as f:
-                    f.write(abefore)                    # 自检不留痕
-        else:
-            chk("领域层未落地,跳过 area_upsert 落地检查(不算失败)", True)
+        import reflect as _reflect
+        from goal.manager import GoalManager as _GM
+        for _name in ("goal_upsert", "area_upsert"):
+            _props = set(_reflect.tool_specs(_GM, only={_name})[0]["inputSchema"]["properties"])
+            chk("%s 反射出的 schema 里没有 budget/status" % _name,
+                not (_props & {"budget", "status"}), sorted(_props))
     finally:
         for p in (path, os.path.join(core, f"{slug}-bad.yaml")):
             if os.path.isfile(p):

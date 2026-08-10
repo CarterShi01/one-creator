@@ -22,6 +22,7 @@ stdlib + PyYAML。**不许 import pydantic,不许 import brain-mcp。**
 """
 from . import schema
 from .citizen import (
+    KEY_RE,
     BrokenRef,
     Citizen,
     CitizenError,
@@ -29,6 +30,7 @@ from .citizen import (
     InvariantError,
     register_validator,
     registry as citizen_registry,
+    run_script,
 )
 from .field import (
     MISSING,
@@ -52,9 +54,9 @@ from .store import StoreError, YamlDoc, YamlList
 
 __all__ = [
     "BrokenRef", "Citizen", "CitizenError", "CitizenNotFound", "InvariantError",
-    "Field", "HumanConfirmation", "Manager", "MISSING", "StoreError",
+    "Field", "HumanConfirmation", "KEY_RE", "Manager", "MISSING", "StoreError",
     "YamlDoc", "YamlList",
     "citizen_registry", "compile", "derived", "field", "founder_only", "invariant",
     "manager_registry", "maxlen", "nonempty", "read", "register_validator",
-    "schema", "write",
+    "run_script", "schema", "write",
 ]

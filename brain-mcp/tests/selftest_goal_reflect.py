@@ -73,19 +73,23 @@ def main():
     chk("① 写工具名集合 == {goal_upsert, area_upsert}",
         writes == {"goal_upsert", "area_upsert"}, sorted(writes))
 
-    import declare_api as D
-    import inspect
+    # 基准是 **G0 冻结的结构快照**,不是活的旧函数 —— 旧函数 G6 会被删,
+    # 而这条断言必须在旧实现消失之后仍然守得住"面没漂"。
+    with open(os.path.join(_HERE, "fixtures", "goal-surface-baseline.v1.json"),
+              encoding="utf-8") as stream:
+        BASELINE = json.load(stream)
+
     for name in ("goal_upsert", "area_upsert"):
-        legacy_params = set(inspect.signature(getattr(D, name)).parameters)
-        legacy_params.discard("intent_id")            # 反射面不暴露内部 intent_id
+        expected = set(BASELINE["tools"][name]["params_mcp"])
         reflected = set(tools[name]["inputSchema"]["properties"])
-        chk("② %s 参数集与旧签名一致(减 intent_id)" % name,
-            reflected == legacy_params, sorted(reflected ^ legacy_params))
+        chk("② %s 参数集与 G0 冻结基线一致" % name,
+            reflected == expected, sorted(reflected ^ expected))
 
     for name in ("goal_upsert", "area_upsert"):
         props = tools[name]["inputSchema"]["properties"]
-        chk("③ %s 的 schema 里没有 budget/status" % name,
-            not ({"budget", "status"} & set(props)), sorted(props))
+        forbidden = set(BASELINE["tools"][name]["forbidden"])
+        chk("③ %s 的 schema 里没有 %s" % (name, "/".join(sorted(forbidden))),
+            not (forbidden & set(props)), sorted(props))
 
     from goal.model import Area
     area_schema = tools["goal_upsert"]["inputSchema"]["properties"]["area"]

@@ -18,27 +18,41 @@
 (`areas` 按 `(-budget, slug)`、`goals` 按 `(area, slug)`,理由见
 `project/materialize/compile/views/gen-projects-view.py:37-44`),故读面输出逐字节不变。
 """
-from domain import Manager, compile, read, register_validator, write
+from domain import CitizenError, Manager, compile, read, register_validator, run_script, write
 from domain import HumanConfirmation
 from goal.model import Area, Focus, Goal
 
 # ── 写后校验(基类按名字查,不硬编码路径)──────────────────────────────────
+# 两道闸都要过(规则 8):goal 自身形校验 + project 侧的跨表对账。
 register_validator("goal", ["goal/goal-ops/validate_goals.py"])
 register_validator("project", ["project/materialize/model/validate_projects.py"])
 
+# 规则 10:写成功后刷派生视图。
+#
+# ⚠️ 这里刷的是 **project 的** 视图,是一处有意的跨域边:`goal/` 没有自己的
+# `materialize/`,它复用 project 那条编译器管线(declaration-modules.md §6 的
+# 两处"有意缺席"之一)。goal 有了自己的编译器之后这行就该改指自己的。
+_PROJECT_VIEW = "project/materialize/compile/views/gen-projects-view.py"
+
+
+def _refresh_view():
+    run_script(_PROJECT_VIEW)
+
+
 # ── 端口 ─────────────────────────────────────────────────────────────────────
-_PORTS = {"area_record": None, "goal_record": None, "refresh_view": None}
-_LEGACY = {"goal_upsert": None, "area_upsert": None}
+# 只剩 egress —— 出境裁剪是 brain-mcp 的横切安全边界,不属任何单一公民。
+# (G3–G5 那组 legacy 端口已随实现搬入本文件而删除。)
+_PORTS = {"area_record": None, "goal_record": None}
 
 
 def configure_ports(**kw):
-    """brain-mcp 在注册期注入出境裁剪器与派生视图刷新器。"""
+    """brain-mcp 在注册期注入出境裁剪器。"""
     _PORTS.update({k: v for k, v in kw.items() if k in _PORTS})
 
 
-def configure_legacy(**kw):
-    """⚠️ **过渡期专用(G3–G5)**。G6 搬完实现后删除本函数与 `_LEGACY`。"""
-    _LEGACY.update({k: v for k, v in kw.items() if k in _LEGACY})
+def _row(cls, key):
+    """取一条原始行(不解引用)。写路径要拿旧值做合并,不需要对象。"""
+    return next((r for r in cls.rows() if r.get(cls.__key__) == key), None)
 
 
 def _shape(kind, row):
@@ -117,6 +131,10 @@ class GoalManager(Manager, owns=[Area, Goal], profile="goal-manager", domain="go
         raise KeyError("goal://%s" % goal)
 
     # ── @write ───────────────────────────────────────────────────────────
+    #
+    # 通用五步(锁 · 读旧值 · 文本手术落盘 · revalidate · 红则整文件回滚)在
+    # `Citizen.upsert` 里,**方法体只写这个域特有的规则** —— 今天 `_apply_goal` 与
+    # `_apply_area` 把那五步各抄了一遍(96 + 82 行,结构完全同型)。
     @write(approval=HumanConfirmation, revalidate=("goal", "project"),
            writes=("goal/core/goals.yaml",))
     def goal_upsert(self, slug: str, why: str, area: Area | None = None,
@@ -125,11 +143,29 @@ class GoalManager(Manager, owns=[Area, Goal], profile="goal-manager", domain="go
         """建/改**目标**声明(goal/core/goals.yaml —— 有终点的那一层)。
         **status 不可由此设**(完成/放弃是创始人的判断);budget 已搬至领域。
         area = 归属领域(单值,新建必填,ADR 0076)。"""
-        legacy = _LEGACY.get("goal_upsert")
-        if legacy is None:
-            raise RuntimeError("goal_upsert 未接线(G3 过渡期须注入 legacy 端口)")
-        # 旧 applier 收的是 slug 字符串;反射器已把它强制成 Area 对象,这里换回去。
-        return legacy(slug, why, getattr(area, "key", area), title, horizon, success)
+        existing = _row(Goal, slug)
+        # 规则 3:新建必填 area 且 ∈ active 闭集。schema enum 已挡住模型,
+        # 这里挡的是绕过 schema 的直调 —— **两层都要有**。
+        resolved = getattr(area, "key", area) or (existing or {}).get("area")
+        active = Area.keys(status="active")
+        if not resolved:
+            raise CitizenError(
+                "goal 意图缺 area —— 目标必须归属一个领域(active:%s)" % sorted(active))
+        if resolved not in active:
+            raise CitizenError(
+                "goal 的 area '%s' 不在 active 领域闭集(允许 %s)" % (resolved, sorted(active)))
+
+        result = Goal.upsert(slug, {
+            "area": resolved,
+            "title": title or (existing or {}).get("title") or slug,   # 规则 1
+            "why": why,                                                # 规则 2
+            "horizon": horizon,
+            "success": list(success) if success else None,
+        }, revalidate=("goal", "project"), after_write=_refresh_view)
+        entry = result["entry"]
+        return {"ok": True, "file": result["file"], "slug": slug,
+                "created": result["created"],
+                "area": entry.get("area"), "status": entry["status"]}    # 规则 11
 
     @write(approval=HumanConfirmation, revalidate=("goal", "project"),
            writes=("goal/core/areas.yaml",))
@@ -139,10 +175,17 @@ class GoalManager(Manager, owns=[Area, Goal], profile="goal-manager", domain="go
         **budget 与 status 不可由此设** —— 它们是 project-learner 被考核的分母,
         指标不能被被测者修改(Goodhart,ADR 0073 裁决 D / 0076)。
         新建一律 budget=0 / status=paused,激活须创始人在私域手改。"""
-        legacy = _LEGACY.get("area_upsert")
-        if legacy is None:
-            raise RuntimeError("area_upsert 未接线(G3 过渡期须注入 legacy 端口)")
-        return legacy(slug, why, title, standard, objects)
+        existing = _row(Area, slug)
+        result = Area.upsert(slug, {
+            "title": title or (existing or {}).get("title") or slug,   # 规则 1
+            "why": why,                                                # 规则 2
+            "standard": standard,
+            "objects": list(objects) if objects else None,
+        }, revalidate=("goal", "project"), after_write=_refresh_view)
+        entry = result["entry"]
+        return {"ok": True, "file": result["file"], "slug": slug,
+                "created": result["created"],
+                "budget": entry["budget"], "status": entry["status"]}    # 规则 11
 
     # ── @compile ─────────────────────────────────────────────────────────
     @compile(gate=lambda mgr: bool(Goal.rows()))

@@ -317,7 +317,7 @@
             "status",
             "budget"
           ],
-          "implemented_by": "brain-mcp/usecases/declare.py",
+          "implemented_by": "goal/manager.py",
           "kind": "upsert",
           "name": "goal_upsert",
           "status": "implemented",
@@ -337,7 +337,7 @@
             "status",
             "budget"
           ],
-          "implemented_by": "brain-mcp/usecases/declare.py",
+          "implemented_by": "goal/manager.py",
           "kind": "upsert",
           "name": "area_upsert",
           "status": "implemented",
@@ -1411,7 +1411,7 @@
     }
   },
   "schema_version": 1,
-  "source_sha256": "797f7876f1841aa0865f0f3d2f671db8ba5ec3b42a6c5cd1a15178c106b6ee13",
+  "source_sha256": "d6ec60f4cabcdce11808ee1aa5910d9de4a14ccec17c73b67c614764c7bfb208",
   "sources": [
     "team/domain.yaml",
     "project/domain.yaml",
