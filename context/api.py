@@ -136,17 +136,48 @@ def _manifest_paths(repo_root=None):
     return sorted(glob.glob(os.path.join(repo_root or REPO_ROOT, "*", "domain.yaml")))
 
 
+def _carrier_sources(repo_root=None):
+    """carrier 声明的**两个**合法落点,按域配对返回 `(domain, document)`。
+
+    ★ 2026-08-10(ADR 0105 · B-3):原来只扫 `*/domain.yaml`。但 ADR 0103 ⑧ 要把
+    `<citizen>/domain.yaml` 降为**反射派生物**,而生成器不认识 `carriers` ——
+    留在 manifest 里的 carrier 会在降派生那天被**静默抹掉**
+    (`gen-citizen-manifest.py` 已加 `_refuse_silent_drop` 拦着,但那只是拦,不是解)。
+
+    所以真正的解是**把声明数据搬去 `core/`**。context 的 15 条已经搬完;
+    其余域(如 workitem 的 4 条)**可以留在 manifest 里** —— 两处都扫,
+    谁先迁谁搬,不必一次到齐。**同一个域两处都有会抛**,不许有第二份真相。
+    """
+    root = repo_root or REPO_ROOT
+    by_domain = {}
+    for path in _manifest_paths(root):
+        document = _load_yaml(path)
+        domain = document.get("domain") or os.path.basename(os.path.dirname(path))
+        by_domain[domain] = [("domain.yaml", document.get("carriers") or [])]
+    for path in sorted(glob.glob(os.path.join(root, "*", "core", "carriers.yaml"))):
+        domain = os.path.basename(os.path.dirname(os.path.dirname(path)))
+        items = _load_yaml(path).get("carriers") or []
+        slot = by_domain.setdefault(domain, [])
+        if any(existing for _src, existing in slot):
+            raise ContextDeclarationError(
+                "%s 的 carrier 在两处都声明了(domain.yaml 与 core/carriers.yaml)"
+                " —— 不许有第二份真相,搬完要把 manifest 里那段删掉" % domain)
+        slot.append(("core/carriers.yaml", items))
+    return [(domain, items) for domain, slots in sorted(by_domain.items())
+            for _src, items in slots]
+
+
 def carriers(repo_root=None):
     """全部 domain 声明的 carrier 条目;每条附 `domain`(出处)与 `tier`(派生值)。
 
     `tier` 是**算出来的**,不是读出来的 —— `(subject, medium)` 表外组合会抛,
     不 fallback(见 `ops/derive_tier.py`)。
+
+    两个落点见 `_carrier_sources()`。
     """
     out = []
-    for path in _manifest_paths(repo_root):
-        document = _load_yaml(path)
-        domain = document.get("domain") or os.path.basename(os.path.dirname(path))
-        for item in (document.get("carriers") or []):
+    for domain, items in _carrier_sources(repo_root):
+        for item in items:
             if isinstance(item, dict):
                 entry = dict(item)
                 entry["domain"] = domain

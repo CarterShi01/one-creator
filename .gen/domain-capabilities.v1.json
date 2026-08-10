@@ -812,6 +812,8 @@
         "paths": [
           "context/domain.yaml",
           "context/core/*.schema.json",
+          "context/core/carriers.yaml",
+          "context/core/context-slots.yaml",
           "$OC_MEMORY_ROOT",
           "$HERMES_HOME/memories/MEMORY.md",
           "$HERMES_HOME/memories/USER.md"
@@ -1504,7 +1506,7 @@
     }
   },
   "schema_version": 1,
-  "source_sha256": "21ecaf862d167fb2aa176d251702fc299d406ae2b08f4d519d852e1c2815715a",
+  "source_sha256": "0f884beb1d811a8bd0a98798de1b36fc632839798dc714a072d1dca1d6c0820a",
   "sources": [
     "team/domain.yaml",
     "project/domain.yaml",
