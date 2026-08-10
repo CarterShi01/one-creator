@@ -394,27 +394,49 @@ manager:
 
 ### 4.6 Context
 
-Context 是横切协议，不拥有底层正文。
+Context 是横切协议，**但今天它确实持有 Memory 正文的写面** —— 这一节曾经写反,
+2026-08-10 按现状重写。
+
+> ⚠️ **本节此前是全仓最久的一处「设计文档与代码互相矛盾」。**
+> 旧文写着 `does_not_own: [memory bodies]`,而 `context/domain.yaml` 的 `mutations[]`
+> 有 5 条全在写 `$OC_MEMORY_ROOT`。核提交顺序才定的性:**陈的是本节,不是 manifest。**
+> ADR 0101(`f1543fed`)删 `memory/` 顶层时**有意**把正文写面交给 context,
+> 同一个提交改了本文档却没碰这一节。
+> 教训与 ADR 0104 是同一条:**空着的 `owns`/`does_not_own` 不是「还没写」,是一处沉默的矛盾。**
+
+现状(以 `context/domain.yaml` 为准,那里已如实填上):
 
 ```yaml
 domain: context
 truth:
-  kind: registry
+  kind: declaration-yaml
   owner: context
   paths:
-    - context/core/carrier.schema.json        # 载体字段闭集(ADR 0100)
-    - domain/core/domain-manifest.schema.json  # 本协议自身的 schema
-    # ⚠️ 旧的 context-registry.yaml 已随 M6 删除;carriers[] 现在分散声明在各域 domain.yaml
-  owns: [ref-syntax, carrier-lifecycle, harvest-destinations]
+    - context/domain.yaml
+    - context/core/*.schema.json
+    - $OC_MEMORY_ROOT                      # ← 正文落盘处,ADR 0101 自 memory/ 迁入
+    - $HERMES_HOME/memories/{MEMORY,USER}.md
+  owns:
+    - ref-syntax
+    - carrier-lifecycle
+    - harvest-destinations
+    - context-budget-slots
+    - memory-body-write-surface            # ⚠️ 现状,非终态 —— 见下
   does_not_own:
     - repo document bodies
-    - memory bodies
     - artifact bodies
-    - runlog bodies
+    - user profile                         # ADR 0021 红线:federated
+    - hand session transcripts
 ```
 
-Context 可以有 `context-manager`，但它管理的是 registry / ref 语法 / carrier lifecycle，
-不是所有上下文正文。
+`context-manager` 管的是 registry / ref 语法 / carrier lifecycle;
+它**另外**还挂着 5 条写 Memory 正文的 mutation,而那 5 条的 `implemented_by`
+全在 `brain-mcp/domains/memory/`(运行期域)—— context 只是它们的**声明落点**。
+
+> **未决**:`memory-body-write-surface` 该不该留在这里,取决于一个更前置的问题 ——
+> **context 到底该不该是一级公民?** 它的 `core/` 里声明数据为 **0**(七个公民里唯一
+> 填不满 ADR 0103 五段骨架第一段的),形态更像 `domain/` 那样的**非公民元规范模块**。
+> 该问题单独裁决,不由迁移顺手带过。裁成非公民,这一条随之移走。
 
 ### 4.7 Memory
 

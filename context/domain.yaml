@@ -15,6 +15,30 @@ truth:
     - $HERMES_HOME/memories/MEMORY.md
     - $HERMES_HOME/memories/USER.md
   public_read_boundary: context/api.py
+  # ── owns / does_not_own(2026-08-10 补,ADR 0104 同款判据:把沉默的矛盾变成被声明的选择)──
+  #
+  # 这两个字段 `fea830c7` 才进 schema,此前空着。空着的代价是具体的:
+  # `domain-resource-protocol.md` §4.6 写着 `does_not_own: [memory bodies]`,
+  # 而本文件的 `mutations[]` 有 5 条**全在写** `$OC_MEMORY_ROOT` —— 两边矛盾了两天没人能指出
+  # 哪边是真的。核了提交顺序才知道:**陈的是设计文档**。ADR 0101(`f1543fed`)删 `memory/`
+  # 顶层时【有意】把正文写面交给了 context(上面那段注释就是当时写的),同一个提交改了设计
+  # 文档却没碰 §4.6。所以这里按**现状**如实填,不按 §4.6 的旧终态填。
+  #
+  # ⚠️ `memory-body-write-surface` 是**现状不是终态**:5 条 mutation 的 `implemented_by`
+  #    全在 `brain-mcp/domains/memory/`(运行期域),context 只是它们的**声明落点**。
+  #    「context 到底该不该是一级公民」正在单独裁决(见 `docs/adr/` 里 context 公民性那条);
+  #    若裁成非公民的元规范模块,这一条会随之移走。**在那之前它属于 context,写在这里。**
+  owns:
+    - ref-syntax                  # refs.schemes 六个 scheme 的语法与解析规则
+    - carrier-lifecycle           # carriers[] 的 role/exposure/evict/promote_to
+    - harvest-destinations        # harvest_specials + 各 carrier 的 harvest token
+    - context-budget-slots        # context_slots 的预算口径
+    - memory-body-write-surface   # ⚠️ 见上:现状,非终态
+  does_not_own:
+    - repo document bodies        # docs/**.md 的正文。这里只管文种规则与生命周期,不管谁写了什么
+    - artifact bodies             # A2A Artifact 归 workitem
+    - user profile                # ADR 0021 红线:federated,谁都不碰
+    - hand session transcripts    # federated,OC 登记但管不着
 refs:
   schemes: [repo, work, memory, runlog, artifact, context]
 resources:
