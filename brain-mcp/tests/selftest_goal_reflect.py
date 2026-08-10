@@ -12,9 +12,11 @@
 ⚠️ 比的是**解析后的对象**不是字符串:JSON 键序与 indent 差异不该算失败。
 """
 import hashlib
+import inspect
 import json
 import os
 import sys
+import tempfile
 
 _HERE = os.path.dirname(os.path.abspath(__file__))
 _BRAIN = os.path.dirname(_HERE)
@@ -23,7 +25,7 @@ sys.path.insert(0, _BRAIN)
 import _paths  # noqa: F401,E402
 
 import egress as W                       # noqa: E402
-import reflect                           # noqa: E402
+import citizen_reflect as reflect        # noqa: E402
 
 sys.path.append(_REPO)
 from goal.manager import GoalManager, configure_ports    # noqa: E402
@@ -119,6 +121,29 @@ _KEYWORD_TO_FIELD = {
 }
 
 
+def _schema_subset(expected, actual, path="$", differences=None):
+    """旧 schema 的约束必须全部出现在派生 schema 中;允许派生契约更强。"""
+    differences = [] if differences is None else differences
+    ignored = {"$schema", "$id", "title", "description", "$comment"}
+    if isinstance(expected, dict):
+        if not isinstance(actual, dict):
+            differences.append("%s 类型不同" % path)
+            return differences
+        for key, value in expected.items():
+            if key in ignored:
+                continue
+            if key not in actual:
+                differences.append("%s 缺 %s" % (path, key))
+                continue
+            _schema_subset(value, actual[key], "%s.%s" % (path, key), differences)
+    elif isinstance(expected, list):
+        if expected != actual:
+            differences.append("%s %r != %r" % (path, expected, actual))
+    elif expected != actual:
+        differences.append("%s %r != %r" % (path, expected, actual))
+    return differences
+
+
 def _schema_files_in_sync():
     """`core/*.schema.json` 与类的字段修饰**逐条相等**(ADR 0103 G8-2)。
 
@@ -128,11 +153,16 @@ def _schema_files_in_sync():
     留着就意味着一份重复。这道闸让那份重复**焊死**:schema 改了类没跟、
     或类改了 schema 没跟,当场红。重复必须是断言,不能是注释。
     """
+    from domain import schema as domain_schema
     from goal.model import Area, Goal
     for name, cls in (("areas", Area), ("goals", Goal)):
         path = os.path.join(_REPO, "goal", "core", "%s.schema.json" % name)
         with open(path, encoding="utf-8") as stream:
-            items = json.load(stream)["properties"][name]["items"]
+            legacy_schema = json.load(stream)
+        differences = _schema_subset(legacy_schema, domain_schema.of_citizen_document(cls))
+        chk("⑨ %s 旧严格 schema 是 Citizen 派生 schema 的子集" % name,
+            not differences, differences[:5])
+        items = legacy_schema["properties"][name]["items"]
         for fname, jschema in items["properties"].items():
             if fname == cls.__key__:                       # 主键由 KEY_RE 管
                 continue
@@ -143,10 +173,10 @@ def _schema_files_in_sync():
             for keyword, attribute in _KEYWORD_TO_FIELD.items():
                 if keyword not in jschema:
                     continue
-                # 引用字段:schema 只能查 slug 形状,类查的是**活引用 + active 闭集**。
-                # 这不是"没覆盖",是覆盖得更强 —— 显式认下来,而不是把闸放宽。
+                # 引用字段的 Field 不复制目标 key 的 pattern;派生 schema 会从目标
+                # `__key_field__` 带回 pattern,并再加 active enum(上面的 subset 闸已证明)。
                 if keyword == "pattern" and spec.ref_to is not None:
-                    chk("⑨ %s.%s 的 pattern 由活引用替代(更强)" % (name, fname),
+                    chk("⑨ %s.%s 的 pattern 由目标 key 契约继承" % (name, fname),
                         spec.ref_to is not None)
                     continue
                 expected = jschema[keyword]
@@ -174,7 +204,7 @@ def main():
     print("── #1 工具面零漂移 ──────────────────────────────────────────")
 
     tools = {t["name"]: t for t in reflect.tool_specs(GoalManager)}
-    # `review` 是 @compile,也进工具面;写面只有两个
+    chk("① planned compile 不进入可调用工具面", "review" not in tools, sorted(tools))
     writes = {n for n, f in GoalManager.methods(kind="write")}
     chk("① 写工具名集合 == {goal_upsert, area_upsert}",
         writes == {"goal_upsert", "area_upsert"}, sorted(writes))
@@ -207,6 +237,114 @@ def main():
         props = tools[name]["inputSchema"]["properties"]
         chk("④b %s 带 approval 三元组" % name,
             {"approval_ref", "approval_choice", "approval_source"} <= set(props))
+
+    print("── #2 真实 MCP 签名与领域契约同源 ───────────────────────────")
+
+    class FakeMCP:
+        def __init__(self):
+            self.registered = {}
+
+        def tool(self):
+            def register(fn):
+                self.registered[fn.__name__] = fn
+                return fn
+            return register
+
+    async def fake_io(*_args, **_kwargs):
+        return None
+
+    fake = FakeMCP()
+    reflect.register_tools(fake, GoalManager, io=fake_io)
+    chk("② 真实 registrar 只注册两个 implemented 工具",
+        set(fake.registered) == {"goal_upsert", "area_upsert"}, sorted(fake.registered))
+
+    from pydantic import TypeAdapter, ValidationError
+
+    goal_signature = inspect.signature(fake.registered["goal_upsert"])
+
+    def runtime_rejects(parameter, value):
+        try:
+            TypeAdapter(goal_signature.parameters[parameter].annotation).validate_python(value)
+            return False
+        except ValidationError:
+            return True
+
+    chk("②b registrar 的 area 注解实际拒绝闭集外值", runtime_rejects("area", "bogus"))
+    chk("②c registrar 的 slug 注解实际执行 32 字符规则",
+        runtime_rejects("slug", "a" * 33))
+    chk("②d registrar 的 why 注解实际执行 maxLength",
+        runtime_rejects("why", "x" * 501))
+    chk("②e registrar 的 success[] 注解实际执行元素 minLength",
+        runtime_rejects("success", ["abcd"]))
+
+    from domain import CitizenError, ValidatorSpec
+    from domain.citizen import _run_validators
+    from goal.model import Goal
+
+    goal_operation = dict(GoalManager.methods(kind="write"))["goal_upsert"].__operation__
+    chk("②f typed OperationSpec 绑定 Goal 与可改字段",
+        goal_operation.target is Goal
+        and set(goal_operation.patch_fields) == {"why", "area", "title", "horizon", "success"})
+    try:
+        Goal.upsert("cannot-bypass", {})
+        chk("②g Citizen.upsert 不可绕过 Manager.invoke", False)
+    except CitizenError:
+        chk("②g Citizen.upsert 不可绕过 Manager.invoke", True)
+    try:
+        _run_validators((ValidatorSpec("missing", ("missing-validator.py",)),))
+        chk("②g2 缺失 validator 不会被静默跳过", False)
+    except CitizenError:
+        chk("②g2 缺失 validator 不会被静默跳过", True)
+
+    print("── #2b Citizen 严格契约与转换语义 ───────────────────────────")
+    active_area = Area.get(Area.keys(status="active")[0])
+    valid_area = {"slug": "strict-probe", "title": "probe",
+                  "why": "long enough reason", "budget": 0,
+                  "standard": "healthy standard", "status": "paused",
+                  "objects": ["Note"]}
+    missing = dict(valid_area)
+    del missing["title"]
+    chk("②h 缺必填字段会被实例契约拒绝", bool(Area(**missing).check()))
+    wrong_type = dict(valid_area, title=123)
+    chk("②i 字段类型错误会被实例契约拒绝", bool(Area(**wrong_type).check()))
+    extra = dict(valid_area, surprise=True)
+    chk("②j additionalProperties=false 在实例契约生效", bool(Area(**extra).check()))
+    long_slug = dict(valid_area, slug="a" * 33)
+    chk("②k 公民主键使用旧 schema 的 32 字符上限", bool(Area(**long_slug).check()))
+    invalid_goal = Goal(slug="strict-goal", area=active_area, title="probe",
+                        why="long enough reason", horizon="2099-Q4",
+                        success="not-an-array", status="active")
+    chk("②l 数组字段拒绝 string", bool(invalid_goal.check()))
+
+    why_field = Area.__fields__["why"]
+    title_field = Area.__fields__["title"]
+    chk("②m maxlen 只约束、不静默截断", why_field.coerce("x" * 501) == "x" * 501)
+    chk("②n truncate 是显式转换", title_field.coerce("x" * 31) == "x" * 30)
+
+    old_override = os.environ.get("OC_GOAL_AREAS")
+    old_flag = os.environ.get("OC_ALLOW_DECL_OVERRIDE")
+    try:
+        with tempfile.TemporaryDirectory() as temp:
+            malformed = os.path.join(temp, "areas.yaml")
+            with open(malformed, "w", encoding="utf-8") as stream:
+                stream.write("version: 2\nextra: true\nareas: []\n")
+            os.environ["OC_ALLOW_DECL_OVERRIDE"] = "1"
+            os.environ["OC_GOAL_AREAS"] = malformed
+            Area.__store__.invalidate()
+            container_errors = Area.check_all()
+    finally:
+        if old_override is None:
+            os.environ.pop("OC_GOAL_AREAS", None)
+        else:
+            os.environ["OC_GOAL_AREAS"] = old_override
+        if old_flag is None:
+            os.environ.pop("OC_ALLOW_DECL_OVERRIDE", None)
+        else:
+            os.environ["OC_ALLOW_DECL_OVERRIDE"] = old_flag
+        Area.__store__.invalidate()
+    chk("②o 容器 version/additionalProperties/minItems 都被检查",
+        all(any(marker in error for error in container_errors)
+            for marker in ("version", "未声明顶层字段", "至少 1 项")), container_errors)
 
     print("── #3 读面零漂移 ────────────────────────────────────────────")
 

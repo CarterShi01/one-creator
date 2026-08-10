@@ -4,7 +4,7 @@
 
     Citizen   实例类型:字段 · 持久化 · 不变量 · 幂等 upsert
     Manager   操作面:@read / @write / @compile,同时是这个域的 profile 定义
-    Field     字段修饰:founder_only · maxlen · nonempty · derived · invariant
+    Field     字段修饰:founder_only · maxlen/truncate · nonempty · derived · invariant
     schema    类型注解 → JSON Schema(反射器与 gen-catalog 共用)
 
 ## 它自己不是一级公民
@@ -28,7 +28,6 @@ from .citizen import (
     CitizenError,
     CitizenNotFound,
     InvariantError,
-    register_validator,
     registry as citizen_registry,
     run_script,
 )
@@ -42,6 +41,7 @@ from .field import (
     item,
     maxlen,
     nonempty,
+    truncate,
 )
 from .manager import (
     HumanConfirmation,
@@ -51,13 +51,15 @@ from .manager import (
     registry as manager_registry,
     write,
 )
+from .operation import OperationSpec, ValidatorSpec, current_operation
 from .store import StoreError, YamlDoc, YamlList
 
 __all__ = [
     "BrokenRef", "Citizen", "CitizenError", "CitizenNotFound", "InvariantError",
-    "Field", "HumanConfirmation", "KEY_RE", "Manager", "MISSING", "StoreError",
+    "Field", "HumanConfirmation", "KEY_RE", "Manager", "MISSING", "OperationSpec",
+    "StoreError", "ValidatorSpec",
     "YamlDoc", "YamlList",
     "citizen_registry", "compile", "derived", "field", "founder_only", "invariant",
-    "item", "manager_registry", "maxlen", "nonempty", "read", "register_validator",
-    "run_script", "schema", "write",
+    "current_operation", "item", "manager_registry", "maxlen", "nonempty", "read",
+    "run_script", "schema", "truncate", "write",
 ]

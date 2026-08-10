@@ -26,9 +26,12 @@
 stdlib + `domain/{field,store}.py`。**不许 import pydantic,不许 import brain-mcp。**
 """
 import copy
+from collections import Counter
 import re
+import typing
 
 from .field import MISSING, Field
+from .operation import ValidatorSpec, current_operation
 from .store import StoreError, YamlDoc, YamlList          # noqa: F401 (转出给公民用)
 
 # 主键形状闸。**同一条正则在 `brain-mcp/kernel/boundary/ingress.py::SLUG_RE` 还有一份** ——
@@ -89,6 +92,11 @@ def _collect_fields(cls):
         spec.annotation = annotation
         if isinstance(annotation, type) and issubclass(annotation, Citizen):
             spec.ref_to = annotation
+        origin = typing.get_origin(annotation)
+        args = typing.get_args(annotation)
+        if spec.item is not None and origin in (list, tuple) and args:
+            spec.item.name = name + "[]"
+            spec.item.annotation = args[0]
         fields[name] = spec
         if isinstance(raw, Field):
             delattr(cls, name)          # 别让 Field 对象留在类上冒充默认值
@@ -111,12 +119,16 @@ class Citizen:
     __store__ = None
     __key__ = "slug"
     __fields__ = {}
+    __key_field__ = None
     __invariants__ = ()
 
-    def __init_subclass__(cls, *, store=None, key="slug", **kw):
+    def __init_subclass__(cls, *, store=None, key="slug", key_field=None, **kw):
         super().__init_subclass__(**kw)
         cls.__store__ = store
         cls.__key__ = key
+        cls.__key_field__ = key_field or Field(nonempty=True, pattern=KEY_RE.pattern)
+        cls.__key_field__.name = key
+        cls.__key_field__.annotation = str
         cls.__fields__ = _collect_fields(cls)
         cls.__invariants__ = _collect_invariants(cls)
         _REGISTRY[cls.__name__] = cls
@@ -153,6 +165,7 @@ class Citizen:
         resolved.update(data)
         obj = cls(**resolved)
         obj._row = dict(row)
+        obj._missing = ({cls.__key__, *cls.__fields__} - set(row))
         return obj
 
     # ── 类级读面(性质 1/2/4)────────────────────────────────────────────
@@ -221,22 +234,27 @@ class Citizen:
 
     # ── 不变量(性质 4)──────────────────────────────────────────────────
     def check(self):
-        """跑本实例的 `@invariant` + 坏引用检查。返回错误串列表(空 = 过)。"""
+        """跑严格字段契约、引用与不变量。返回错误串列表(空 = 过)。"""
         errors = []
         if not KEY_RE.match(str(self.key or "")):
             errors.append("%s 的 %s 形状非法:%r"
                           % (self.__class__.__name__, self.__class__.__key__, self.key))
+        errors.extend("%s.%s" % (self.__class__.__name__, error)
+                      for error in self.__class__.__key_field__.violations(self.key))
+        if self._extra:
+            errors.append("%s 有未声明字段:%s"
+                          % (self.ref(), sorted(self._extra)))
+        missing = sorted(getattr(self, "_missing", ()))
+        if missing:
+            errors.append("%s 缺必填字段:%s" % (self.ref(), missing))
         for name, spec in self.__class__.__fields__.items():
             value = getattr(self, name, None)
             if isinstance(value, BrokenRef):
                 errors.append("%s.%s 指不到:%s" % (self.ref(), name, value.raw))
                 continue
-            if spec.nonempty and not value:
-                errors.append("%s.%s 不许为空" % (self.ref(), name))
             # 形状约束(minlen/maxlen/pattern/choices/范围/数组)—— 与 JSON Schema 一一对应
             errors.extend("%s.%s" % (self.ref(), e)
-                          for e in spec.violations(
-                              value.key if isinstance(value, Citizen) else value))
+                          for e in spec.violations(value))
         for name, member, scope in self.__class__.__invariants__:
             if scope != "instance":
                 continue
@@ -248,8 +266,13 @@ class Citizen:
 
     @classmethod
     def check_all(cls):
+        errors = list(cls.__store__.document_errors()) if isinstance(cls.__store__, YamlList) else []
         items = cls.all()
-        errors = [e for item in items for e in item.check()]
+        errors.extend(e for item in items for e in item.check())
+        duplicates = sorted(key for key, count in Counter(item.key for item in items).items()
+                            if count > 1)
+        if duplicates:
+            errors.append("%s 主键重复:%s" % (cls.__name__, duplicates))
         for name, member, scope in cls.__invariants__:
             if scope != "all":
                 continue
@@ -261,7 +284,7 @@ class Citizen:
 
     # ── 写(性质 3 的另一半)──────────────────────────────────────────────
     @classmethod
-    def upsert(cls, key, changes, *, revalidate=(), after_write=None):
+    def upsert(cls, key, changes, *, after_write=None):
         """幂等 upsert 到声明源。**通用五步在这里,不在每个方法体里重抄。**
 
         合并规则(逐条对齐 `appliers.py::_apply_goal` / `_apply_area`):
@@ -269,13 +292,23 @@ class Citizen:
           · 其余字段 → 给了就用(经 `Field.coerce`),没给保留旧值,都没有才落默认
           · 旧行里的**未知键原样保留**,追加在声明序之后
 
-        写后跑 `revalidate` 里的校验脚本;**任一红 → 整文件回滚**,不留半成品。
+        写后跑当前 `OperationSpec.validators`;**任一红 → 整文件回滚**,不留半成品。
         """
+        operation = current_operation()
+        if operation is None or operation.kind != "write" or operation.target is not cls:
+            raise CitizenError("%s.upsert 必须经拥有它的 Manager.invoke() 调用" % cls.__name__)
+        unknown = set(changes) - set(operation.patch_fields)
+        if unknown:
+            raise CitizenError("%s.upsert 收到 OperationSpec 之外的字段:%s"
+                               % (cls.__name__, sorted(unknown)))
         store = cls.__store__
         if not isinstance(store, YamlList):
             raise CitizenError("%s 的 store 不支持 upsert" % cls.__name__)
         if not KEY_RE.match(str(key or "")):
             raise CitizenError("%s 的 %s 形状非法:%r" % (cls.__name__, cls.__key__, key))
+        key_errors = cls.__key_field__.violations(key)
+        if key_errors:
+            raise CitizenError("; ".join(key_errors))
 
         with store.lock():
             original = store.snapshot()
@@ -307,7 +340,7 @@ class Citizen:
 
             created = store.write_entry(key, ordered)
             try:
-                _run_validators(revalidate)
+                _run_validators(operation.validators)
             except Exception:
                 store.restore(original)                       # ★ 整文件回滚
                 raise
@@ -319,14 +352,6 @@ class Citizen:
 
 
 # ── 写后校验 ────────────────────────────────────────────────────────────────
-
-_VALIDATORS = {}
-
-
-def register_validator(name, argv):
-    """登记一条写后校验命令。公民在自己的 `manager.py` 里登记,基类不硬编码路径。"""
-    _VALIDATORS[name] = list(argv)
-
 
 def run_script(rel_path, *args, timeout=60, check=False):
     """跑一个仓内脚本。写后刷派生视图这类"做完就好"的动作用它。
@@ -349,18 +374,18 @@ def run_script(rel_path, *args, timeout=60, check=False):
     return result
 
 
-def _run_validators(names):
+def _run_validators(validators):
     import os
     import subprocess
     import sys
     from .store import REPO
-    for name in names:
-        argv = _VALIDATORS.get(name)
-        if not argv:
-            continue
+    for validator in validators:
+        if not isinstance(validator, ValidatorSpec):
+            raise CitizenError("写后校验不是 ValidatorSpec:%r" % (validator,))
+        argv = validator.argv
         script = argv[0] if os.path.isabs(argv[0]) else os.path.join(REPO, argv[0])
         if not os.path.isfile(script):
-            continue
+            raise CitizenError("写后校验不存在,已回滚:%s" % argv[0])
         try:
             result = subprocess.run([sys.executable, script, *argv[1:]],
                                     capture_output=True, text=True, timeout=120)

@@ -2,7 +2,7 @@
 
 一个类两个身份:
 
-  ① 这个域对外的方法面 —— `brain-mcp/app/reflect.py` 把它反射成 MCP 的 tool / resource
+  ① 这个域对外的方法面 —— `brain-mcp/kernel/boundary/citizen_reflect.py` 反射成 MCP 面
   ② 这个域的 **profile 定义** —— `roster.yaml` 与 `profile_ask` 的白名单是它的投影
 
 ②是 manager 同步问题的解:今天 `manager.profile` 写在 manifest、role 写在 roster、
@@ -11,11 +11,14 @@
 ## 三种方法 kind(闭集,不要加第四种)
 
     @read(address=...)   有稳定地址 → MCP resource;没地址(要查询)→ tool
-    @write(...)          改 truth。自动挂 approval 参数 + 审计 + 写后校验 + 回滚
+    @write(...)          改 truth。声明 approval/校验/落点;invoke 负责受管写入与回滚
     @compile(gate=...)   把判断素材 join 好交给【手的】LLM。服务端不下判断
 
 `@read` 的分流判据来自 `disclosure-plane.md` 主张一:**有没有地址**。
 由 `address=` 有没有给自动判,不用人裁。
+
+approval 上下文与 mutation audit 是 brain-mcp 的横切安全边界,由运行时适配器执行;
+领域层不反向 import 它们。所有适配器都必须调用 `Manager.invoke()`,不能直调方法体。
 
 ## ⚠️ 方法体不许是 `...`
 
@@ -23,6 +26,8 @@
 而声明层的写必须确定性。`domain/ops/` 里这是断言,不是注释。
 """
 import inspect
+
+from .operation import OperationSpec, operation_context
 
 _KINDS = ("read", "write", "compile")
 
@@ -42,9 +47,10 @@ class HumanConfirmation:
 _ATTR_ALIASES = {"name": "name_meta"}
 
 
-def _mark(kind, **attrs):
+def _mark(kind, *, operation=None, **attrs):
     def decorate(fn):
         fn.__kind__ = kind
+        fn.__operation__ = operation or OperationSpec(kind=kind)
         for key, value in attrs.items():
             setattr(fn, "__%s__" % _ATTR_ALIASES.get(key, key), value)
         return fn
@@ -52,7 +58,7 @@ def _mark(kind, **attrs):
 
 
 def read(*, address=None, visibility="scoped", name=None, title=None,
-         list_title=None, priority=0.8, listing=None):
+         list_title=None, priority=0.8, listing=None, status="implemented"):
     """读面。给了 `address` 就是 resource(零常驻),没给就是查询型 tool。
 
     `name` / `title` / `priority` 是 MCP `resources/templates` 的条目元数据;
@@ -65,23 +71,28 @@ def read(*, address=None, visibility="scoped", name=None, title=None,
     ⚠️ `resources/list` 的次序 = **静态地址按定义序在前,模板实例按定义序在后**。
     这不是随意约定,它复刻的是 `goal_resources.list_()` 的既有次序(打样对等性证明 #3)。
     """
-    return _mark("read", address=address, visibility=visibility, name=name,
+    return _mark("read", operation=OperationSpec("read", status=status),
+                 address=address, visibility=visibility, name=name,
                  title=title, list_title=list_title, priority=priority, listing=listing)
 
 
-def write(*, approval=None, revalidate=(), writes=()):
-    """写面。`revalidate` 是写后要跑的校验名(在 `citizen.register_validator` 登记)。"""
-    return _mark("write", approval=approval,
-                 revalidate=tuple(revalidate), writes=tuple(writes))
+def write(*, target, fields, approval=None, revalidate=(), writes=(), status="implemented"):
+    """写面。目标、可改字段、校验和落点共同组成一个 `OperationSpec`。"""
+    spec = OperationSpec("write", target=target, patch_fields=tuple(fields),
+                         approval=approval, validators=tuple(revalidate),
+                         writes=tuple(writes), status=status)
+    # 保留旧属性是为了让迁移期的静态工具可读;值全部来自同一个 typed spec。
+    return _mark("write", operation=spec, approval=spec.approval,
+                 revalidate=spec.validators, writes=spec.writes)
 
 
-def compile(*, gate=None):                                   # noqa: A001
+def compile(*, gate=None, status="implemented"):             # noqa: A001
     """编译面 —— 返回**判断素材**,不返回结论。
 
     门上的动词名故意与 builtin 同名(同 `architecture/api.py::map`、`team/…/api.py::compile`)。
     `gate(manager) -> bool`:不满足就不列进 L1 阶段档(状态门控,不是权限)。
     """
-    return _mark("compile", gate=gate)
+    return _mark("compile", operation=OperationSpec("compile", status=status), gate=gate)
 
 
 class Manager:
@@ -112,7 +123,30 @@ class Manager:
         cls.__profile__ = profile
         cls.__domain__ = domain or cls.__name__.replace("Manager", "").lower()
         cls.__manifest__ = dict(manifest or {})
+        cls._validate_operations()
         _REGISTRY[cls.__name__] = cls
+
+    @classmethod
+    def _validate_operations(cls):
+        """类创建时就拒绝漂移的写契约,不把错误拖到一次线上调用。"""
+        for name, fn in cls.methods(kind="write"):
+            spec = fn.__operation__
+            if spec.target not in cls.__owns__:
+                raise TypeError("%s.%s target 不在 owns" % (cls.__name__, name))
+            unknown = set(spec.patch_fields) - set(spec.target.__fields__)
+            if unknown:
+                raise TypeError("%s.%s 声明了未知字段:%s"
+                                % (cls.__name__, name, sorted(unknown)))
+            protected = {field for field in spec.patch_fields
+                         if spec.target.__fields__[field].founder_only}
+            if protected:
+                raise TypeError("%s.%s 暴露 founder_only 字段:%s"
+                                % (cls.__name__, name, sorted(protected)))
+            parameters = set(inspect.signature(fn).parameters) - {"self", "cls"}
+            expected = {spec.target.__key__, *spec.patch_fields}
+            if parameters != expected:
+                raise TypeError("%s.%s 签名与 OperationSpec 不一致:%s != %s"
+                                % (cls.__name__, name, sorted(parameters), sorted(expected)))
 
     # ── 反射入口 ─────────────────────────────────────────────────────────
     @classmethod
@@ -135,6 +169,25 @@ class Manager:
     def description(cls):
         """roster 里那条 description = 完整 docstring。"""
         return inspect.cleandoc(cls.__doc__ or "")
+
+    def invoke(self, name, *args, **kwargs):
+        """统一操作入口。写操作在上下文中执行,让 Citizen 只接受受管写入。"""
+        methods = dict(self.__class__.methods())
+        if name not in methods:
+            raise KeyError("%s 没有操作 %s" % (self.__class__.__name__, name))
+        fn = methods[name]
+        spec = fn.__operation__
+        if spec.status != "implemented":
+            raise NotImplementedError("%s.%s 状态是 %s"
+                                      % (self.__class__.__name__, name, spec.status))
+        if spec.kind == "compile":
+            gate = getattr(fn, "__gate__", None)
+            if gate is not None and not gate(self):
+                raise RuntimeError("%s.%s 当前不可用" % (self.__class__.__name__, name))
+        if spec.kind == "write":
+            with operation_context(spec):
+                return fn(self, *args, **kwargs)
+        return fn(self, *args, **kwargs)
 
 
 _REGISTRY = {}

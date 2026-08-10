@@ -24,7 +24,7 @@ import os
 import sys
 
 _HERE = os.path.dirname(os.path.abspath(__file__))
-_BRAIN = os.path.dirname(_HERE)
+_BRAIN = os.path.dirname(os.path.dirname(_HERE))
 _REPO = os.path.dirname(_BRAIN)
 if _BRAIN not in sys.path:
     sys.path.insert(0, _BRAIN)
@@ -49,6 +49,16 @@ ResourceNotFound = RESOURCE.ResourceNotFound
 # 模板/列表条目的 priority 可以不同(focus 是 0.9),两者不是一个东西。
 _CONTENT_PRIORITY = 0.8
 
+# approval 是 MCP mutation protocol 的参数,不属于领域实体或 Manager 方法签名。
+APPROVAL_PARAMS = {
+    "approval_ref": {"type": "string",
+                     "description": "approval_prepare 返回的回执 ref"},
+    "approval_choice": {"type": "string",
+                        "description": "approval_prepare 返回的选择(once 等)"},
+    "approval_source": {"type": "string",
+                        "description": "command:/<name> 或 cockpit:<name>"},
+}
+
 
 # ── 地址工具 ─────────────────────────────────────────────────────────────────
 
@@ -72,15 +82,21 @@ def tool_specs(manager_cls, *, only=None):
     out = []
     for name, fn in manager_cls.methods():
         kind = fn.__kind__
+        if fn.__operation__.status != "implemented":
+            continue
         if kind == "read" and getattr(fn, "__address__", None):
             continue                                   # 有地址的走 resource
         if only is not None and name not in only:
             continue
+        input_schema = schema.of(fn)
+        if kind == "write":
+            input_schema["properties"].update(
+                {key: dict(value) for key, value in APPROVAL_PARAMS.items()})
         out.append({"name": name,
                     "kind": kind,
                     "description": schema.description(fn),
                     "summary": schema.summary(fn),
-                    "inputSchema": schema.of(fn)})
+                    "inputSchema": input_schema})
     return out
 
 
@@ -93,7 +109,8 @@ def resource_templates(manager_cls, *, visibility="founder"):
     out = []
     for _name, fn in manager_cls.methods(kind="read"):
         address = getattr(fn, "__address__", None)
-        if not address or not _visible(fn, visibility):
+        if (fn.__operation__.status != "implemented"
+                or not address or not _visible(fn, visibility)):
             continue
         out.append({"uriTemplate": address,
                     "name": fn.__name_meta__,
@@ -113,7 +130,8 @@ def resource_list(manager_cls, *, visibility="founder"):
     static, templated = [], []
     for _name, fn in manager_cls.methods(kind="read"):
         address = getattr(fn, "__address__", None)
-        if not address or not _visible(fn, visibility):
+        if (fn.__operation__.status != "implemented"
+                or not address or not _visible(fn, visibility)):
             continue
         if _is_template(address):
             for key, title in (fn.__listing__() if fn.__listing__ else []):
@@ -149,6 +167,8 @@ def read_uri(manager_cls, uri, *, visibility="founder"):
     """把一个 URI 派给对应的 `@read` 方法,套上 MCP `contents` 外壳。"""
     manager = manager_cls()
     for _name, fn in manager_cls.methods(kind="read"):
+        if fn.__operation__.status != "implemented":
+            continue
         address = getattr(fn, "__address__", None)
         if not address:
             continue
@@ -166,7 +186,8 @@ def read_uri(manager_cls, uri, *, visibility="founder"):
             continue
         if any(uri == other.__address__
                for _n, other in manager_cls.methods(kind="read")
-               if getattr(other, "__address__", None) and not _is_template(other.__address__)):
+               if other.__operation__.status == "implemented"
+               and getattr(other, "__address__", None) and not _is_template(other.__address__)):
             continue                                   # 静态地址优先(goal://focus 不是 {goal})
         if not _visible(fn, visibility):
             raise ResourceNotFound(uri)
@@ -229,11 +250,32 @@ def _citizen_of(annotation):
 def call_write(manager_cls, name, kwargs, *, approval_ref=None,
                approval_choice=None, approval_source=None):
     """跑一次 `@write`:强制 → 契约 preflight → approval 上下文 → 审计。"""
-    fn = dict(manager_cls.methods(kind="write"))[name]
+    writes = dict(manager_cls.methods(kind="write"))
+    if name not in writes:
+        raise KeyError("%s 不是 write operation" % name)
+    fn = writes[name]
     manager = manager_cls()
     args = coerce_args(manager_cls, fn, kwargs)
     with MUTATION.optional_approval_context(approval_ref, approval_choice, approval_source):
-        return MUTATION.execute(name, lambda: fn(manager, **args))
+        return MUTATION.execute(name, lambda: manager.invoke(name, **args))
+
+
+def call_tool(manager_cls, name, kwargs, *, approval_ref=None,
+              approval_choice=None, approval_source=None):
+    """按 `OperationSpec.kind` 派发一个无地址工具。"""
+    methods = dict(manager_cls.methods())
+    if name not in methods:
+        raise KeyError("%s 没有 operation %s" % (manager_cls.__name__, name))
+    fn = methods[name]
+    if fn.__operation__.status != "implemented":
+        raise NotImplementedError("%s 状态是 %s" % (name, fn.__operation__.status))
+    if fn.__kind__ == "write":
+        return call_write(manager_cls, name, kwargs, approval_ref=approval_ref,
+                          approval_choice=approval_choice, approval_source=approval_source)
+    if any((approval_ref, approval_choice, approval_source)):
+        raise ValueError("%s 不是写操作,不接受 approval 参数" % name)
+    args = coerce_args(manager_cls, fn, kwargs)
+    return manager_cls().invoke(name, **args)
 
 
 # ── ④ 注册进 FastMCP ────────────────────────────────────────────────────────
@@ -246,13 +288,48 @@ def register_tools(mcp, manager_cls, *, io, only=None):
     return registered
 
 
-def _mcp_signature(fn):
+def _runtime_annotation(fragment):
+    """JSON Schema 片段 → FastMCP/Pydantic 真正消费的类型注解。"""
+    import typing
+
+    enum = fragment.get("enum")
+    if enum:
+        base = typing.Literal.__getitem__(tuple(enum))
+    elif fragment.get("type") == "array":
+        base = list[_runtime_annotation(fragment.get("items") or {"type": "string"})]
+    else:
+        base = {"string": str, "integer": int, "number": float,
+                "boolean": bool, "object": dict}.get(fragment.get("type"), str)
+
+    constraints = {}
+    if "minLength" in fragment:
+        constraints["min_length"] = fragment["minLength"]
+    if "maxLength" in fragment:
+        constraints["max_length"] = fragment["maxLength"]
+    if "minItems" in fragment:
+        constraints["min_length"] = fragment["minItems"]
+    if "maxItems" in fragment:
+        constraints["max_length"] = fragment["maxItems"]
+    if "pattern" in fragment:
+        constraints["pattern"] = fragment["pattern"]
+    if "minimum" in fragment:
+        constraints["ge"] = fragment["minimum"]
+    if "maximum" in fragment:
+        constraints["le"] = fragment["maximum"]
+    if "description" in fragment:
+        constraints["description"] = fragment["description"]
+    if constraints:
+        from pydantic import Field as PydanticField
+        base = typing.Annotated[base, PydanticField(**constraints)]
+    return base
+
+
+def _mcp_signature(fn, input_schema):
     """方法签名 → **MCP 面**的签名。
 
     三处改写(每一处都承重):
       · 去掉 `self`
-      · `Area` 这类 Citizen 注解改成 `str | None` —— 线上传的是 key,
-        且 FastMCP 用 pydantic 建 schema,喂它一个 Citizen 类会炸
+      · 从同一份 inputSchema 生成 Literal / Annotated 约束
       · 追加 approval 三元组与 `ctx`
 
     ⚠️ FastMCP 从 `inspect.signature()` + `get_type_hints()` 建 inputSchema,
@@ -262,24 +339,25 @@ def _mcp_signature(fn):
     import inspect as _inspect
     import typing
 
-    hints = typing.get_type_hints(fn)
     params, annotations = [], {}
+    required = set(input_schema.get("required") or [])
+    properties = input_schema.get("properties") or {}
     for name, parameter in _inspect.signature(fn).parameters.items():
         if name in ("self", "cls"):
             continue
-        annotation = hints.get(name, parameter.annotation)
-        if _citizen_of(annotation) is not None:
-            annotation = typing.Optional[str]        # Citizen → key 字符串
-        default = (None if parameter.default is _inspect.Parameter.empty
-                   and annotation is typing.Optional[str] else parameter.default)
+        annotation = _runtime_annotation(properties.get(name) or {"type": "string"})
+        if name not in required:
+            annotation = typing.Optional[annotation]
+        default = parameter.default if name in required else None
         params.append(parameter.replace(annotation=annotation, default=default))
         annotations[name] = annotation
 
     if getattr(fn, "__kind__", None) == "write":
         for extra in ("approval_ref", "approval_choice", "approval_source"):
+            annotation = typing.Optional[_runtime_annotation(properties[extra])]
             params.append(_inspect.Parameter(extra, _inspect.Parameter.KEYWORD_ONLY,
-                                             default=None, annotation=typing.Optional[str]))
-            annotations[extra] = typing.Optional[str]
+                                             default=None, annotation=annotation))
+            annotations[extra] = annotation
     params.append(_inspect.Parameter("ctx", _inspect.Parameter.KEYWORD_ONLY,
                                      default=None, annotation=typing.Optional[Context]))
     annotations["ctx"] = typing.Optional[Context]
@@ -294,9 +372,10 @@ def _bind_tool(mcp, manager_cls, spec, io):
         approval = {k: kwargs.pop(k, None)
                     for k in ("approval_ref", "approval_choice", "approval_source")}
         kwargs.pop("ctx", None)
-        return await io(call_write, manager_cls, name, kwargs, **approval)
+        return await io(call_tool, manager_cls, name, kwargs, **approval)
 
-    signature, annotations = _mcp_signature(dict(manager_cls.methods())[name])
+    signature, annotations = _mcp_signature(dict(manager_cls.methods())[name],
+                                             spec["inputSchema"])
     tool.__name__ = name                      # ★ FastMCP 在 decoration 时读它
     tool.__qualname__ = name
     tool.__doc__ = spec["description"]
@@ -328,6 +407,8 @@ def register_resources(mcp, manager_cls, *, io, principal=None, role=None,
 
     count = 0
     for _name, fn in manager_cls.methods(kind="read"):
+        if fn.__operation__.status != "implemented":
+            continue
         address = getattr(fn, "__address__", None)
         if not address:
             continue

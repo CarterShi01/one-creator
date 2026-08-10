@@ -13,7 +13,7 @@ G8 删它时,把 ① 改指反射、把证明改成结构断言 + 冻结 fixture
 """
 from __future__ import annotations
 
-import reflect
+import citizen_reflect as reflect
 import resource_contract as RESOURCE
 
 import goal_resources                     # noqa: F401 —— server.py 仍取它做 context 聚合

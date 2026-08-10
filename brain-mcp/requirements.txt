@@ -38,3 +38,17 @@ mcp>=1.28,<2
 # pyyaml 不列在这里:它是 Hermes base 镜像的既有件,且缺席会在 import 期直接炸,
 # 不存在「静默降级」那条路径。
 jsonschema>=4
+
+# ── 一级公民反射面(2026-08-10 补声明,ADR 0103)───────────────────────────────
+#
+# `pydantic` 由 `mcp` **传递带入**,生产环境不会缺 —— 所以这里不钉版本(同本文件
+# 开头对 Hermes 的立场:不控制上游版本,只让漂移可见)。
+#
+# 那为什么仍要写这一行:`kernel/boundary/citizen_reflect.py` 现在**直接 import 它**
+# (把 @write 的类型注解翻成带约束的 pydantic 注解,交给 MCP registrar),它已经是
+# 一条自有依赖,不再只是 mcp 的实现细节。而裸 CI 不装 mcp,于是
+# `selftest_goal_reflect` 的运行期拒绝断言在那里根本跑不到。
+#
+# 不写这一行、只在 workflow 里 `pip install pydantic`,就是上面 jsonschema 那条
+# 「哪儿都没声明,只散在 CI 的 pip install 里」的原样复发。
+pydantic>=2

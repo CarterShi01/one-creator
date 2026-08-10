@@ -49,7 +49,6 @@ mutations:
   writes:
   - goal/core/goals.yaml
   forbidden_fields:
-  - budget
   - status
   approval: explicit-human-confirmation
   tool: goal_upsert

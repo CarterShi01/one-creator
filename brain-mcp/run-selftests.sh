@@ -73,6 +73,13 @@ else
   VENDOR_FREE+=(selftest_do_next_manual_ux selftest_projection_board selftest_squad
                 selftest_memory_center selftest_memory_migration selftest_runs_projection
                 selftest_restructured_paths)
+  # 一级公民对象化(ADR 0103)。守的是 goal 打样那四道对等性证明(79 项断言):
+  # 工具面参数集 · 落盘字节 · 13 个 URI 的 read() · schema↔类同步。不碰 hermes_cli。
+  #
+  # ⚠️ 它要 pydantic —— ②b–②e 断言的是「registrar 的注解**实际**拒绝闭集外值」,
+  #    那是 TypeAdapter 在运行期真跑一遍,不是读 schema 字面量。生产环境 pydantic
+  #    由 `mcp` 传递带入;裸 CI 不装 mcp,所以 workflow 里显式装(见 requirements.txt)。
+  VENDOR_FREE+=(selftest_goal_reflect)
   TESTS=()
   for t in "${VENDOR_FREE[@]}"; do TESTS+=("$TESTDIR/$t.py"); done
 fi
@@ -86,13 +93,14 @@ echo "== brain-mcp selftests :: $MODE =="
 # 长得一模一样 —— 2026-08-09 为分辨这一点不得不 `git stash` 跑一遍对照。
 # 横幅把那次对照的成本降成一行。
 MISSING=""
-for m in yaml jsonschema; do
+for m in yaml jsonschema pydantic; do
   "$PYTHON_BIN" -c "import $m" 2>/dev/null || MISSING="$MISSING $m"
 done
 if [ -n "$MISSING" ]; then
   echo "⚠️  缺依赖:$MISSING —— 下面的红大概率是**环境**不是回归。"
   echo "    装法:pip install$MISSING(声明见 brain-mcp/requirements.txt)"
-  echo "    受影响的面:WorkItem 契约校验 · Infra 声明校验 · context artifact 读"
+  echo "    受影响的面:WorkItem 契约校验 · Infra 声明校验 · context artifact 读 ·"
+  echo "                一级公民反射面(pydantic:注解的运行期拒绝断言)"
 fi
 
 fail=0

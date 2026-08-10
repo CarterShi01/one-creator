@@ -66,7 +66,8 @@ def _schema_registry():
     from referencing import Registry, Resource            # noqa: PLC0415
 
     resources = []
-    for path in sorted(SCHEMA.parent.glob("*.schema.json")):
+    schema_dirs = (SCHEMA.parent, REPO / "context" / "core")
+    for path in sorted({path for root in schema_dirs for path in root.glob("*.schema.json")}):
         document = _load_json(path)
         identifier = document.get("$id")
         if identifier:
@@ -210,15 +211,28 @@ def _validate_mutation_validate_after(path: Path, mutation: dict,
 _REFLECT_REGISTRARS = ("register_tools", "register_resources")
 
 
-def _reflected_manager_modules(path_spec: str) -> set[str]:
-    """binding 文件里被 `reflect.register_*` 反射的 manager 类 → 它们的模块路径。"""
+def _constant_names(node):
+    if not isinstance(node, (ast.Set, ast.List, ast.Tuple)):
+        return None
+    values = []
+    for item in node.elts:
+        if not isinstance(item, ast.Constant) or not isinstance(item.value, str):
+            return None
+        values.append(item.value)
+    return frozenset(values)
+
+
+def _reflected_registrations(path_spec: str):
+    """返回 `(manager 模块, registrar, only)`;静态闸与真实注册参数一致。"""
     path = REPO / path_spec
     tree = ast.parse(path.read_text(encoding="utf-8"), filename=str(path))
-    wanted, imported = set(), {}
+    imported = {}
     for node in ast.walk(tree):
         if isinstance(node, ast.ImportFrom) and node.module:
             for alias in node.names:
                 imported[alias.asname or alias.name] = node.module
+    out = []
+    for node in ast.walk(tree):
         if not isinstance(node, ast.Call):
             continue
         func = node.func
@@ -226,17 +240,24 @@ def _reflected_manager_modules(path_spec: str) -> set[str]:
             continue
         if not isinstance(func.value, ast.Name) or func.value.id != "reflect":
             continue
-        if len(node.args) >= 2 and isinstance(node.args[1], ast.Name):
-            wanted.add(node.args[1].id)
-    out = set()
-    for name in wanted:
-        module = imported.get(name)
-        if module:
-            out.add(module.replace(".", "/") + ".py")
+        if len(node.args) < 2 or not isinstance(node.args[1], ast.Name):
+            continue
+        module = imported.get(node.args[1].id)
+        if not module:
+            continue
+        only = None
+        for keyword in node.keywords:
+            if keyword.arg == "only":
+                only = _constant_names(keyword.value)
+        out.append((module.replace(".", "/") + ".py", func.attr, only))
     return out
 
 
-def _manager_decorated(path_spec: str):
+def _reflected_manager_modules(path_spec: str) -> set[str]:
+    return {module for module, _registrar, _only in _reflected_registrations(path_spec)}
+
+
+def _manager_decorated(path_spec: str, *, registrar=None, only=None):
     """扫一个 `manager.py`,返回 `(工具名集合, resource 地址集合)`。
 
     工具名 = `@write` / `@compile` / 无 `address=` 的 `@read` 所修饰的方法名
@@ -257,12 +278,17 @@ def _manager_decorated(path_spec: str):
             if kind not in ("read", "write", "compile"):
                 continue
             address = None
+            status = "implemented"
             for keyword in (call.keywords if call else []):
                 if keyword.arg == "address" and isinstance(keyword.value, ast.Constant):
                     address = keyword.value.value
-            if kind == "read" and address:
+                if keyword.arg == "status" and isinstance(keyword.value, ast.Constant):
+                    status = keyword.value.value
+            if status != "implemented" or (only is not None and node.name not in only):
+                continue
+            if kind == "read" and address and registrar != "register_tools":
                 addresses.add(address)
-            else:
+            elif not (kind == "read" and address) and registrar != "register_resources":
                 tools.add(node.name)
     return tools, addresses
 
@@ -270,8 +296,9 @@ def _manager_decorated(path_spec: str):
 def _reflected_surface(path_spec: str):
     """一个 binding 文件经反射暴露出的 `(工具名, resource 地址)`。"""
     tools, addresses = set(), set()
-    for module in _reflected_manager_modules(path_spec):
-        more_tools, more_addresses = _manager_decorated(module)
+    for module, registrar, only in _reflected_registrations(path_spec):
+        more_tools, more_addresses = _manager_decorated(
+            module, registrar=registrar, only=only)
         tools |= more_tools
         addresses |= more_addresses
     return tools, addresses
@@ -379,7 +406,7 @@ def _validate_mutation_entrypoint(path: Path, mutation: dict) -> list[str]:
     return errors
 
 
-_REFLECT_MODULE = "brain-mcp/app/reflect.py"
+_REFLECT_MODULE = "brain-mcp/kernel/boundary/citizen_reflect.py"
 
 
 def _reflect_executes_contract(path_spec: str) -> bool:

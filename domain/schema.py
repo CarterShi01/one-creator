@@ -9,7 +9,7 @@
     str / int / bool        → {"type": ...}
     list[str]               → {"type":"array","items":{"type":"string"}}
     X | None = None         → 同 X,不进 required
-    <Citizen 子类>          → {"type":"string","enum": Cls.keys(**gate)}    ★
+    <Citizen 子类>          → {"type":"string","enum": Cls.keys(**Field.ref_where)} ★
     maxlen(n)               → + {"maxLength": n}
     nonempty()              → + {"minLength": 1} / {"minItems": 1}
     founder_only(...)       → 【不生成】
@@ -24,19 +24,6 @@ import typing
 
 from .citizen import Citizen
 from .field import MISSING
-
-# 引用字段取闭集时的过滤条件。`Area` 只列 active —— 与 `appliers._valid_areas()` 同义。
-REF_GATES = {"Area": {"status": "active"}}
-
-# `@write` 反射时自动追加的 approval 三元组(domain-resource-protocol §2.4)。
-APPROVAL_PARAMS = {
-    "approval_ref": {"type": "string",
-                     "description": "approval_prepare 返回的回执 ref"},
-    "approval_choice": {"type": "string",
-                        "description": "approval_prepare 返回的选择(once 等)"},
-    "approval_source": {"type": "string",
-                        "description": "command:/<name> 或 cockpit:<name>"},
-}
 
 
 def _unwrap_optional(annotation):
@@ -55,9 +42,8 @@ def of_annotation(annotation):
     annotation, _ = _unwrap_optional(annotation)
 
     if isinstance(annotation, type) and issubclass(annotation, Citizen):
-        gate = REF_GATES.get(annotation.__name__, {})
         try:
-            choices = annotation.keys(**gate)
+            choices = annotation.keys()
         except Exception:                                    # noqa: BLE001
             choices = []
         out = {"type": "string"}
@@ -80,11 +66,19 @@ def of_annotation(annotation):
 
 def of_field(spec):
     """一个 `Field` → 一段 JSON Schema。**与 `Field.violations()` 是同一组约束的两种投影。**"""
-    out = of_annotation(spec.ref_to or spec.annotation or str)
+    out = (of_field(spec.ref_to.__key_field__)
+           if spec.ref_to is not None else of_annotation(spec.annotation or str))
+    if spec.ref_to is not None:
+        try:
+            choices = spec.ref_to.keys(**spec.ref_where)
+        except Exception:                                    # noqa: BLE001
+            choices = []
+        if choices:
+            out["enum"] = sorted(choices)
     is_array = out.get("type") == "array"
-    if spec.maxlen:
+    if spec.maxlen is not None:
         out["maxLength"] = spec.maxlen
-    if spec.minlen:
+    if spec.minlen is not None:
         out["minLength"] = spec.minlen
     if spec.nonempty:
         out.setdefault("minItems" if is_array else "minLength", 1)
@@ -96,7 +90,7 @@ def of_field(spec):
         out["minimum"] = spec.minimum
     if spec.maximum is not None:
         out["maximum"] = spec.maximum
-    if spec.maxitems:
+    if spec.maxitems is not None:
         out["maxItems"] = spec.maxitems
     if spec.item is not None and is_array:
         out["items"] = of_field(spec.item)
@@ -119,10 +113,11 @@ def _hints(fn):
         return {}
 
 
-def of(fn, *, with_approval=None):
-    """一个 manager 方法 → 完整的 MCP `inputSchema`。
+def of(fn):
+    """一个 manager 方法 → 领域参数的 JSON Schema。
 
-    `with_approval` 缺省按 kind 判:`@write` 自动追加 approval 三元组。
+    写方法优先读取它的 `OperationSpec.target/patch_fields`,让方法签名和实体字段约束
+    真正汇合。approval 属运行时协议,由 brain-mcp 适配层追加。
     """
     hints = _hints(fn)
     signature = inspect.signature(fn)
@@ -134,20 +129,44 @@ def of(fn, *, with_approval=None):
         annotation = hints.get(name, parameter.annotation)
         if annotation is inspect.Parameter.empty:
             annotation = str
-        properties[name] = of_annotation(annotation)
+        operation = getattr(fn, "__operation__", None)
+        target = operation.target if operation and operation.kind == "write" else None
+        if target is not None and name == target.__key__:
+            properties[name] = of_field(target.__key_field__)
+        elif target is not None and name in operation.patch_fields:
+            properties[name] = of_field(target.__fields__[name])
+        else:
+            properties[name] = of_annotation(annotation)
         _, optional = _unwrap_optional(annotation)
         if parameter.default is inspect.Parameter.empty and not optional:
             required.append(name)
-
-    if with_approval is None:
-        with_approval = getattr(fn, "__kind__", None) == "write"
-    if with_approval:
-        properties.update({k: dict(v) for k, v in APPROVAL_PARAMS.items()})
 
     out = {"type": "object", "properties": properties}
     if required:
         out["required"] = required
     return out
+
+
+def of_citizen_document(citizen_cls):
+    """Citizen 的持久化文档 schema,用于证明它覆盖旧的严格 JSON Schema。"""
+    properties = {citizen_cls.__key__: of_field(citizen_cls.__key_field__)}
+    properties.update(of_fields(citizen_cls, include_founder_only=True))
+    item_schema = {
+        "type": "object",
+        "additionalProperties": False,
+        "required": [citizen_cls.__key__, *citizen_cls.__fields__],
+        "properties": properties,
+    }
+    list_key = citizen_cls.__store__.list_key
+    return {
+        "type": "object",
+        "additionalProperties": False,
+        "required": ["version", list_key],
+        "properties": {
+            "version": {"type": "integer", "const": 1},
+            list_key: {"type": "array", "minItems": 1, "items": item_schema},
+        },
+    }
 
 
 def description(fn):
@@ -189,6 +208,5 @@ def founder_only_leaks(manager_cls):
     return leaks
 
 
-__all__ = ["of", "of_annotation", "of_field", "of_fields", "description", "summary",
-           "body_is_ellipsis", "founder_only_leaks", "REF_GATES", "APPROVAL_PARAMS",
-           "MISSING"]
+__all__ = ["of", "of_annotation", "of_citizen_document", "of_field", "of_fields",
+           "description", "summary", "body_is_ellipsis", "founder_only_leaks", "MISSING"]

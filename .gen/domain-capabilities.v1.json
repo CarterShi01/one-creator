@@ -314,7 +314,6 @@
           "approval": "explicit-human-confirmation",
           "command_exposure": "l3",
           "forbidden_fields": [
-            "budget",
             "status"
           ],
           "implemented_by": "goal/manager.py",
@@ -1414,7 +1413,7 @@
     }
   },
   "schema_version": 1,
-  "source_sha256": "2feb0c79defe8c18e56984ffed36646f10346e5df6c700a85943a64e6adceb41",
+  "source_sha256": "509d219b7df3aee2e1ca9c5919e2f1bc0de5c4eff3e241f2fae22940c2febd25",
   "sources": [
     "team/domain.yaml",
     "project/domain.yaml",

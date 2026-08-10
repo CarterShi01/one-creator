@@ -138,7 +138,7 @@ domain/ops/gen-catalog.py                      反射 → .gen/domain-capabiliti
 goal/model.py · goal/manager.py                新增
 goal/api.py · goal/core/*.schema.json          G8 删除
 goal/domain.yaml                               G7 降为派生物
-brain-mcp/app/reflect.py                       新增,类 → MCP 面
+brain-mcp/kernel/boundary/citizen_reflect.py   新增,类 → MCP 面
 brain-mcp/usecases/appliers.py                 G6 删 _apply_goal/_apply_area(-178 行)
 brain-mcp/usecases/declare.py                  G6 删 goal_upsert/area_upsert
 brain-mcp/app/declare_api.py                   G5 goal/area 两工具改反射注册

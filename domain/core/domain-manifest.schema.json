@@ -45,7 +45,17 @@
           "minItems": 1,
           "items": { "type": "string", "minLength": 1 }
         },
-        "public_read_boundary": { "type": "string", "minLength": 1 }
+        "public_read_boundary": { "type": "string", "minLength": 1 },
+        "owns": {
+          "type": "array",
+          "items": { "type": "string", "minLength": 1 },
+          "uniqueItems": true
+        },
+        "does_not_own": {
+          "type": "array",
+          "items": { "type": "string", "minLength": 1 },
+          "uniqueItems": true
+        }
       }
     },
     "refs": {

@@ -396,15 +396,16 @@ def _apply_goal_intent(it):
     from goal.model import Area
     area = it.get("area")
     resolved = Area.get(area) if area in Area.keys() else area
-    return _goal_manager().goal_upsert(it["slug"], it["content"], resolved,
-                                       it.get("title"), it.get("horizon"),
-                                       it.get("success"))
+    return _goal_manager().invoke(
+        "goal_upsert", slug=it["slug"], why=it["content"], area=resolved,
+        title=it.get("title"), horizon=it.get("horizon"), success=it.get("success"))
 
 
 def _apply_area_intent(it):
     """bus 意图 → `GoalManager.area_upsert`。"""
-    return _goal_manager().area_upsert(it["slug"], it["content"], it.get("title"),
-                                       it.get("standard"), it.get("objects"))
+    return _goal_manager().invoke(
+        "area_upsert", slug=it["slug"], why=it["content"], title=it.get("title"),
+        standard=it.get("standard"), objects=it.get("objects"))
 
 
 def _goal_rows():

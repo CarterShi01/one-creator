@@ -17,14 +17,16 @@
 (`areas` 按 `(-budget, slug)`、`goals` 按 `(area, slug)`,理由见
 `project/materialize/compile/views/gen-projects-view.py:37-44`),故读面输出逐字节不变。
 """
-from domain import CitizenError, Manager, compile, read, register_validator, run_script, write
+from domain import CitizenError, Manager, ValidatorSpec, compile, read, run_script, write
 from domain import HumanConfirmation
 from goal.model import Area, Focus, Goal
 
 # ── 写后校验(基类按名字查,不硬编码路径)──────────────────────────────────
 # 两道闸都要过(规则 8):goal 自身形校验 + project 侧的跨表对账。
-register_validator("goal", ["goal/goal-ops/validate_goals.py"])
-register_validator("project", ["project/materialize/model/validate_projects.py"])
+GOAL_VALIDATOR = ValidatorSpec("goal", ("goal/goal-ops/validate_goals.py",))
+PROJECT_VALIDATOR = ValidatorSpec(
+    "project", ("project/materialize/model/validate_projects.py",))
+_WRITE_VALIDATORS = (GOAL_VALIDATOR, PROJECT_VALIDATOR)
 
 # 规则 10:写成功后刷派生视图。
 #
@@ -87,13 +89,8 @@ class GoalManager(Manager, owns=[Area, Goal], profile="goal-manager", domain="go
                       "hand": "hermes",
                       "skills": ["goal-governance"],
                       "tasks": ["review", "propose", "mutate", "validate"],
-                      # ★ 两条都要在:写一条 goal/area 实际会跑这两道闸
-                      #   (`@write(revalidate=("goal","project"))`)。手写 manifest 时
-                      #   只登记了第一条 —— G7 的生成器把这处**说了假话**抓了出来。
-                      #   第二条是那处有意的跨域边(goal 复用 project 的编译器管线)。
-                      "ops": {"validate": ["python3 goal/goal-ops/validate_goals.py",
-                                           "python3 project/materialize/model/validate_projects.py"],
-                              "checkup": ["python3 project/project-ops/checkup.py"]},
+                      # validate 由 OperationSpec.validators 派生;这里只留非写路径的 checkup。
+                      "ops": {"checkup": ["python3 project/project-ops/checkup.py"]},
                       "commands": [{"name": "ocgoal", "purpose": "explicit-domain-entry",
                                     "phases": ["inspect", "review", "propose",
                                                "mutate", "validate"],
@@ -160,7 +157,8 @@ class GoalManager(Manager, owns=[Area, Goal], profile="goal-manager", domain="go
     # 通用五步(锁 · 读旧值 · 文本手术落盘 · revalidate · 红则整文件回滚)在
     # `Citizen.upsert` 里,**方法体只写这个域特有的规则** —— 今天 `_apply_goal` 与
     # `_apply_area` 把那五步各抄了一遍(96 + 82 行,结构完全同型)。
-    @write(approval=HumanConfirmation, revalidate=("goal", "project"),
+    @write(target=Goal, fields=("why", "area", "title", "horizon", "success"),
+           approval=HumanConfirmation, revalidate=_WRITE_VALIDATORS,
            writes=("goal/core/goals.yaml",))
     def goal_upsert(self, slug: str, why: str, area: Area | None = None,
                     title: str | None = None, horizon: str | None = None,
@@ -185,14 +183,15 @@ class GoalManager(Manager, owns=[Area, Goal], profile="goal-manager", domain="go
             "title": title or (existing or {}).get("title") or slug,   # 规则 1
             "why": why,                                                # 规则 2
             "horizon": horizon,
-            "success": list(success) if success else None,
-        }, revalidate=("goal", "project"), after_write=_refresh_view)
+            "success": list(success) if success is not None else None,
+        }, after_write=_refresh_view)
         entry = result["entry"]
         return {"ok": True, "file": result["file"], "slug": slug,
                 "created": result["created"],
                 "area": entry.get("area"), "status": entry["status"]}    # 规则 11
 
-    @write(approval=HumanConfirmation, revalidate=("goal", "project"),
+    @write(target=Area, fields=("why", "title", "standard", "objects"),
+           approval=HumanConfirmation, revalidate=_WRITE_VALIDATORS,
            writes=("goal/core/areas.yaml",))
     def area_upsert(self, slug: str, why: str, title: str | None = None,
                     standard: str | None = None, objects: list[str] | None = None):
@@ -205,15 +204,15 @@ class GoalManager(Manager, owns=[Area, Goal], profile="goal-manager", domain="go
             "title": title or (existing or {}).get("title") or slug,   # 规则 1
             "why": why,                                                # 规则 2
             "standard": standard,
-            "objects": list(objects) if objects else None,
-        }, revalidate=("goal", "project"), after_write=_refresh_view)
+            "objects": list(objects) if objects is not None else None,
+        }, after_write=_refresh_view)
         entry = result["entry"]
         return {"ok": True, "file": result["file"], "slug": slug,
                 "created": result["created"],
                 "budget": entry["budget"], "status": entry["status"]}    # 规则 11
 
     # ── @compile ─────────────────────────────────────────────────────────
-    @compile(gate=lambda mgr: bool(Goal.rows()))
+    @compile(gate=lambda mgr: bool(Goal.rows()), status="planned")
     def review(self):
         """审查 Project→Area→Goal 链所需素材:断链 / 过期 / 无承载 / 预算错位。
 

@@ -249,3 +249,31 @@ catalog = subprocess.run(
 print(catalog.stdout.strip())
 if catalog.returncode:
     raise SystemExit(catalog.returncode)
+
+
+def _gate(label, *argv):
+    """跑一个住在 `domain/ops/` 下的闸(runner 只扫 `brain-mcp/tests/`,扫不到那边)。"""
+    done = subprocess.run([sys.executable, *argv], cwd=REPO, text=True,
+                          stdout=subprocess.PIPE, stderr=subprocess.STDOUT)
+    print(done.stdout.strip())
+    if done.returncode:
+        print("✗ %s" % label)
+        raise SystemExit(done.returncode)
+
+
+# ── 已迁公民:manifest 是**派生物**,catalog 那道闸看不见它漂 ────────────────
+#
+# 根因:`gen-domain-capabilities.py --check` 拿 `<citizen>/domain.yaml` 当输入。
+# 改了 `goal/manager.py` 却没跑生成器时,`goal/domain.yaml` 保持陈旧、与 catalog
+# **仍然自洽** → 上面那道闸绿灯,漂移照过。必须直接对着类反射一次才抓得到。
+#
+# 迁第二个公民时在这里加一行(别抄成第二份清单 —— 等三个以上再考虑遍历 registry)。
+_gate("goal manifest 与 GoalManager 漂了",
+      os.path.join(REPO, "domain", "ops", "gen-citizen-manifest.py"), "goal", "--check")
+
+# ── domain/ 元规范内核自检 ───────────────────────────────────────────────────
+#
+# 它住 `domain/ops/`(是 domain 的治理工具,不是 brain-mcp 的测试),而 runner 只
+# `ls brain-mcp/tests/selftest_*.py` —— 不从这里带一把,它在任何 CI 上都不跑。
+_gate("domain 内核自检失败",
+      os.path.join(REPO, "domain", "ops", "selftest_domain_kernel.py"))

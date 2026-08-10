@@ -48,6 +48,7 @@ def main():
     for name, cls in citizen_registry().items():
         chk("%s 有 store" % name, cls.__store__ is not None)
         chk("%s 有 key" % name, bool(cls.__key__))
+        chk("%s 有 key Field 契约" % name, cls.__key_field__ is not None)
 
     # ── ③ 每个 Citizen 必须被某个 Manager 拥有 ──────────────────────────
     owned = {c.__name__ for m in manager_registry().values() for c in m.__owns__}
@@ -63,6 +64,13 @@ def main():
     for mname, mcls in manager_registry().items():
         leaks = schema.founder_only_leaks(mcls)
         chk("%s 的 @write 无 founder_only 泄漏" % mname, not leaks, leaks)
+        for opname, fn in mcls.methods(kind="write"):
+            operation = fn.__operation__
+            chk("%s.%s target 由本 Manager 拥有" % (mname, opname),
+                operation.target in mcls.__owns__)
+            chk("%s.%s validators 全部类型化且脚本存在" % (mname, opname),
+                all(validator.argv and os.path.isfile(os.path.join(REPO, validator.argv[0]))
+                    for validator in operation.validators), operation.validators)
 
     # ── ⑥ 每个 Manager 必须声明 profile 与 domain ───────────────────────
     for mname, mcls in manager_registry().items():

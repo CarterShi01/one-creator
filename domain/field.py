@@ -3,8 +3,8 @@
 一个字段的全部语义写在它自己的声明上,不散在别处:
 
     budget: int = founder_only(0)        # 工具改不了 —— 反射器不为它生成参数
-    title:  str = maxlen(30)             # 落盘前截断,schema 带 maxLength
-    why:    str = nonempty()             # 必填且不许空串
+    title:  str = truncate(30)           # 明确允许截断,同时带 maxLength
+    why:    str = maxlen(500)            # 超长是错误,不静默改写内容
 
 `founder_only` 取代的是今天守同一件事的**六处**手写(签名故意不含参数 · ingress 构造式白名单 ·
 applier 纵深防御 `raise` · selftest 的 `inspect.signature` 断言 · manifest 的 `forbidden_fields` ·
@@ -16,31 +16,77 @@ applier 纵深防御 `raise` · selftest 的 `inspect.signature` 断言 · manif
 (`goal/goal-ops/validate_goals.py` 一类)是裸 `python3` 跑的,多一个依赖就多一台机器会炸。
 """
 
+import types
+import typing
+
+
 MISSING = object()
+
+
+def _unwrap_optional(annotation):
+    origin = typing.get_origin(annotation)
+    if origin in (typing.Union, types.UnionType):
+        args = [item for item in typing.get_args(annotation) if item is not type(None)]
+        if len(args) == 1 and len(args) != len(typing.get_args(annotation)):
+            return args[0], True
+    return annotation, False
+
+
+def _type_label(annotation):
+    annotation, _ = _unwrap_optional(annotation)
+    origin = typing.get_origin(annotation)
+    if origin in (list, tuple):
+        return "array"
+    if origin is dict:
+        return "object"
+    return {str: "string", int: "integer", float: "number", bool: "boolean",
+            list: "array", dict: "object"}.get(annotation,
+                                                getattr(annotation, "__name__", str(annotation)))
+
+
+def _matches_type(value, annotation):
+    annotation, _ = _unwrap_optional(annotation)
+    origin = typing.get_origin(annotation)
+    if origin in (list, tuple) or annotation is list:
+        return isinstance(value, list)
+    if origin is dict or annotation is dict:
+        return isinstance(value, dict)
+    if annotation is int:
+        return isinstance(value, int) and not isinstance(value, bool)
+    if annotation is float:
+        return isinstance(value, (int, float)) and not isinstance(value, bool)
+    if annotation is bool:
+        return isinstance(value, bool)
+    if annotation is str:
+        return isinstance(value, str)
+    return True
 
 
 class Field:
     """一个公民字段的完整声明。
 
-    ⚠️ **不要给它加"校验"方法。** 字段修饰只描述**形状**;
-    跨字段/跨表的判断归 `@invariant`,两者混在一起会让 schema 生成器要执行业务逻辑。
+    字段方法只判断**形状**;跨字段/跨表的判断归 `@invariant`,两者混在一起会让
+    schema 生成器不得不执行业务逻辑。
     """
 
     __slots__ = ("name", "annotation", "default", "factory", "founder_only",
                  "maxlen", "minlen", "nonempty", "pattern", "choices",
-                 "minimum", "maximum", "maxitems", "item", "doc", "ref_to")
+                 "minimum", "maximum", "maxitems", "item", "doc", "ref_to",
+                 "truncate_at", "ref_where")
 
     def __init__(self, default=MISSING, *, factory=None, founder_only=False,
                  maxlen=None, minlen=None, nonempty=False, pattern=None,
                  choices=None, minimum=None, maximum=None, maxitems=None,
-                 item=None, doc=""):
+                 item=None, doc="", truncate_at=None, ref_where=None):
         self.name = None            # 由 Citizen.__init_subclass__ 回填
         self.annotation = None      # 同上
         self.ref_to = None          # 同上:注解是 Citizen 子类时指向它
+        self.ref_where = dict(ref_where or {})
         self.default = default
         self.factory = factory
         self.founder_only = bool(founder_only)
         self.maxlen = maxlen
+        self.truncate_at = truncate_at
         self.minlen = minlen
         self.nonempty = bool(nonempty)
         self.pattern = pattern
@@ -57,13 +103,27 @@ class Field:
         import re
         out = []
         if value is None:
-            return out
+            _base, optional = _unwrap_optional(self.annotation)
+            return out if optional else ["%s 是必填字段" % self.name]
+        if self.ref_to is not None:
+            if not isinstance(value, self.ref_to):
+                return ["%s 必须引用 %s,得到 %r"
+                        % (self.name, self.ref_to.__name__, value)]
+            for name, expected in self.ref_where.items():
+                if getattr(value, name, None) != expected:
+                    out.append("%s 引用的 %s.%s 必须是 %r"
+                               % (self.name, self.ref_to.__name__, name, expected))
+        elif self.annotation is not None and not _matches_type(value, self.annotation):
+            return ["%s 必须是 %s,得到 %s"
+                    % (self.name, _type_label(self.annotation), type(value).__name__)]
         if self.choices and value not in self.choices:
             out.append("%s 必须是 %s 之一,得到 %r" % (self.name, list(self.choices), value))
         if isinstance(value, str):
-            if self.minlen and len(value) < self.minlen:
+            if self.nonempty and not value:
+                out.append("%s 不许为空字符串" % self.name)
+            if self.minlen is not None and len(value) < self.minlen:
                 out.append("%s 至少 %d 字,得到 %d" % (self.name, self.minlen, len(value)))
-            if self.maxlen and len(value) > self.maxlen:
+            if self.maxlen is not None and len(value) > self.maxlen:
                 out.append("%s 至多 %d 字,得到 %d" % (self.name, self.maxlen, len(value)))
             if self.pattern and not re.match(self.pattern, value):
                 out.append("%s 形状不合 %s:%r" % (self.name, self.pattern, value))
@@ -74,10 +134,10 @@ class Field:
                 out.append("%s 不得小于 %s,得到 %s" % (self.name, self.minimum, value))
             if self.maximum is not None and value > self.maximum:
                 out.append("%s 不得大于 %s,得到 %s" % (self.name, self.maximum, value))
-        if isinstance(value, (list, tuple)):
+        if isinstance(value, list):
             if self.nonempty and not value:
                 out.append("%s 不许为空数组" % self.name)
-            if self.maxitems and len(value) > self.maxitems:
+            if self.maxitems is not None and len(value) > self.maxitems:
                 out.append("%s 至多 %d 项,得到 %d" % (self.name, self.maxitems, len(value)))
             if self.item is not None:
                 for element in value:
@@ -110,8 +170,8 @@ class Field:
             # 引用字段落盘存 key 字符串;传进来的可能已经是对象
             return getattr(value, value.__class__.__key__, value) \
                 if hasattr(value, "__key__") else value
-        if self.maxlen and isinstance(value, str):
-            value = value[:self.maxlen]
+        if self.truncate_at and isinstance(value, str):
+            value = value[:self.truncate_at]
         if isinstance(value, (list, tuple)):
             return list(value)
         return value
@@ -147,8 +207,15 @@ def founder_only(default=MISSING, **kw):
 
 
 def maxlen(n, default=MISSING, **kw):
-    """字符串上限。落盘前截断 + schema 带 `maxLength`。"""
+    """字符串上限。超限由校验拒绝,不改写用户内容。"""
     kw["maxlen"] = n
+    return Field(default, **kw)
+
+
+def truncate(n, default=MISSING, **kw):
+    """明确允许截断的字符串字段;约束和转换在声明上可区分。"""
+    kw["maxlen"] = n
+    kw["truncate_at"] = n
     return Field(default, **kw)
 
 

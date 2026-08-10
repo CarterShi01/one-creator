@@ -22,13 +22,15 @@ from domain import (
     founder_only,
     invariant,
     item,
-    maxlen,
     nonempty,
+    truncate,
 )
+
+_SLUG_PATTERN = r"^[a-z0-9](?:[a-z0-9._-]{0,30}[a-z0-9])?$"
 
 
 class Area(Citizen, store=YamlList("goal/core/areas.yaml", "areas", env="OC_GOAL_AREAS"),
-            key="slug"):
+            key="slug", key_field=field(pattern=_SLUG_PATTERN)):
     """永不结束的注意力领域 —— 持配额(budget)与维持标准(standard),不持终点。
 
     领域 ≠ 目标(ADR 0076 §一):领域永不结束、持 budget 与 standard;
@@ -38,7 +40,7 @@ class Area(Citizen, store=YamlList("goal/core/areas.yaml", "areas", env="OC_GOAL
     """
 
     # 约束逐条对齐 core/areas.schema.json —— 那份 JSON Schema 的**唯一真相**现在在这里。
-    title: str = maxlen(30, minlen=1)
+    title: str = truncate(30, minlen=1)
     why: str = nonempty(minlen=10, maxlen=500)
     budget: int = founder_only(0, minimum=0, maximum=100)
     standard: str = field("TODO(创始人):这个域什么算健康", minlen=5, maxlen=300)
@@ -59,7 +61,7 @@ class Area(Citizen, store=YamlList("goal/core/areas.yaml", "areas", env="OC_GOAL
 
 
 class Goal(Citizen, store=YamlList("goal/core/goals.yaml", "goals", env="OC_GOAL_GOALS"),
-            key="slug"):
+            key="slug", key_field=field(pattern=_SLUG_PATTERN)):
     """有终点的目标 —— 持 horizon(到期强制复盘)与 success(成果判据)。
 
     每条**必填单值 `area`** 指回它服务的那个领域:没有归属的目标算不进任何领域的份额,
@@ -68,21 +70,13 @@ class Goal(Citizen, store=YamlList("goal/core/goals.yaml", "goals", env="OC_GOAL
 
     # 约束逐条对齐 core/goals.schema.json。`area` 比 schema **更强**:
     # schema 只查 slug 形状,这里是 active 领域的活引用(闭集直接进 MCP schema 的 enum)。
-    area: Area
-    title: str = maxlen(30, minlen=1)
+    area: Area = field(ref_where={"status": "active"})
+    title: str = truncate(30, minlen=1)
     why: str = nonempty(minlen=10, maxlen=500)
     horizon: str = field("2099-Q4", pattern=r"^(\d{4}-Q[1-4]|\d{4}-\d{2}-\d{2})$")
     success: list[str] = nonempty(["TODO(创始人):这个目标怎样算成功"],
                                   item=item(minlen=5, maxlen=200))
     status: str = founder_only("active", choices=("active", "done", "dropped"))
-
-    @invariant
-    def area_must_be_active(self):
-        """目标必须归属一个 active 领域。"""
-        status = getattr(self.area, "status", None)
-        assert status == "active", \
-            "area '%s' 不是 active 领域" % getattr(self.area, "key", self.area)
-
 
 class Focus:
     """当前主线与不做清单 —— 创始人手写的单例声明,founder-only,无写口。

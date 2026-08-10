@@ -279,7 +279,7 @@ L3 数据(执行中):    goal://index 等 resource,零常驻
 
 ---
 
-## 6. 反射器 `brain-mcp/app/reflect.py`
+## 6. 反射器 `brain-mcp/kernel/boundary/citizen_reflect.py`
 
 ```python
 def register(mcp, manager_cls, *, io, principal, role):
@@ -449,7 +449,8 @@ class GoalManager(Manager, owns=[Area, Goal, Focus],
 | `domain/core/domain-manifest.schema.json` | 295 | `Citizen`/`Manager` 基类 |
 | `domain/ops/validate_domains.py` | 687 | 收窄成结构闸(~150) |
 
-**新增**:`domain/` 六个文件 + `goal/{model,manager}.py` + `brain-mcp/app/reflect.py` ——
+**新增**:`domain/` 核心文件 + `goal/{model,manager}.py` +
+`brain-mcp/kernel/boundary/citizen_reflect.py` ——
 其中 `domain/` 与 `reflect.py` **写一次服务七个公民**。
 
 ---

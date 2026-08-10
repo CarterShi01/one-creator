@@ -23,6 +23,7 @@
 
 stdlib + yaml + `domain/atomic_file.py`。不许 import brain-mcp。
 """
+import copy
 import os
 
 import yaml
@@ -144,22 +145,63 @@ class YamlList:
         return _resolve(self._declared, self._env)
 
     # ── 读 ───────────────────────────────────────────────────────────────
-    def read(self):
-        """全部原始行(list[dict])。带 mtime 缓存 —— 解引用会把它调用很多次。"""
+    def _cache_key(self):
+        return ("list", self.path, self.list_key, self.key)
+
+    def document(self):
+        """原始 YAML 文档的隔离副本。缓存永不把可变对象直接交给调用方。"""
         stat = _stat_key(self.path)
-        hit = _CACHE.get(self.path)
+        cache_key = self._cache_key()
+        hit = _CACHE.get(cache_key)
         if hit and hit[0] == stat:
-            return hit[1]
+            return copy.deepcopy(hit[1])
         if stat is None:
             raise StoreError("声明源不存在:%s" % self.path)
         with open(self.path, encoding="utf-8") as stream:
-            document = yaml.safe_load(stream) or {}
+            document = yaml.safe_load(stream)
+        _CACHE[cache_key] = (stat, document)
+        return copy.deepcopy(document)
+
+    def read(self):
+        """全部原始行(list[dict])。带 mtime 缓存 —— 解引用会把它调用很多次。"""
+        document = self.document()
+        if not isinstance(document, dict):
+            return []
         rows = [dict(r) for r in (document.get(self.list_key) or []) if isinstance(r, dict)]
-        _CACHE[self.path] = (stat, rows)
         return rows
 
+    def document_errors(self, *, version=1, min_items=1):
+        """容器级严格契约,对应旧 JSON Schema 的根对象约束。"""
+        document = self.document()
+        label = os.path.relpath(self.path, REPO)
+        if not isinstance(document, dict):
+            return ["%s 根必须是 object" % label]
+        errors = []
+        extra = sorted(set(document) - {"version", self.list_key})
+        if extra:
+            errors.append("%s 有未声明顶层字段:%s" % (label, extra))
+        if "version" not in document:
+            errors.append("%s 缺 version" % label)
+        elif (not isinstance(document["version"], int)
+              or isinstance(document["version"], bool)
+              or document["version"] != version):
+            errors.append("%s version 必须恒为 %s" % (label, version))
+        if self.list_key not in document:
+            errors.append("%s 缺 %s" % (label, self.list_key))
+            return errors
+        rows = document[self.list_key]
+        if not isinstance(rows, list):
+            errors.append("%s.%s 必须是 array" % (label, self.list_key))
+            return errors
+        if len(rows) < min_items:
+            errors.append("%s.%s 至少 %s 项" % (label, self.list_key, min_items))
+        for index, row in enumerate(rows):
+            if not isinstance(row, dict):
+                errors.append("%s.%s[%d] 必须是 object" % (label, self.list_key, index))
+        return errors
+
     def invalidate(self):
-        _CACHE.pop(self.path, None)
+        _CACHE.pop(self._cache_key(), None)
 
     # ── 写 ───────────────────────────────────────────────────────────────
     def lock(self):
@@ -197,15 +239,16 @@ class YamlDoc:
 
     def read(self):
         stat = _stat_key(self.path)
-        hit = _CACHE.get(self.path)
+        cache_key = ("doc", self.path)
+        hit = _CACHE.get(cache_key)
         if hit and hit[0] == stat:
-            return hit[1]
+            return copy.deepcopy(hit[1])
         if stat is None:
             raise StoreError("声明源不存在:%s" % self.path)
         with open(self.path, encoding="utf-8") as stream:
             doc = yaml.safe_load(stream) or {}
-        _CACHE[self.path] = (stat, doc)
-        return doc
+        _CACHE[cache_key] = (stat, doc)
+        return copy.deepcopy(doc)
 
     def invalidate(self):
-        _CACHE.pop(self.path, None)
+        _CACHE.pop(("doc", self.path), None)

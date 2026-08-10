@@ -24,7 +24,7 @@
 """
 from __future__ import annotations
 
-import reflect
+import citizen_reflect as reflect
 import resource_contract as RESOURCE
 
 ResourceNotFound = RESOURCE.ResourceNotFound

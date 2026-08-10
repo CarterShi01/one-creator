@@ -53,7 +53,7 @@ def build(manager_cls):
     domain = manager_cls.__domain__
     owned = list(manager_cls.__owns__)
 
-    truth_paths = [c.__store__.path.replace(REPO + os.sep, "") for c in owned]
+    truth_paths = [c.__store__._declared for c in owned]
     truth_paths += list(extra.get("truth_extra_paths") or [])
 
     read_items = []
@@ -63,32 +63,39 @@ def build(manager_cls):
             continue
         read_items.append({"uriTemplate": address,
                            "visibility": fn.__visibility__,
-                           "status": "implemented"})
+                           "status": fn.__operation__.status})
     # 按 uriTemplate 排序:列表次序在本 schema 里**无语义**(消费者一律按集合/字典用),
     # 排序让生成结果与方法定义顺序解耦 —— 否则重排方法就会诈出一个 manifest diff。
     read_items.sort(key=lambda item: item["uriTemplate"])
 
     mutations = []
     for name, fn in manager_cls.methods(kind="write"):
-        citizen = next((c for c in owned
-                        if name.startswith(c.__name__.lower())), owned[0] if owned else None)
-        forbidden = sorted({f for c in owned for f, spec in c.__fields__.items()
-                            if spec.founder_only})
+        operation = fn.__operation__
+        forbidden = sorted(field for field, spec in operation.target.__fields__.items()
+                           if spec.founder_only)
         mutations.append({
             "name": name,
             "kind": "upsert",
-            "writes": list(fn.__writes__),
+            "writes": list(operation.writes),
             "forbidden_fields": forbidden,
-            "approval": (fn.__approval__.name if fn.__approval__ else "none"),
+            "approval": (operation.approval.name if operation.approval else "none"),
             "tool": name,
             "api_binding": extra["mutation_api_binding"],
             "implemented_by": "%s/manager.py" % domain,
             "command_exposure": "l3",
-            "validate_after": [v for key in fn.__revalidate__
-                               for v in _validator_argv(key)],
-            "status": "implemented",
+            "validate_after": [validator.command() for validator in operation.validators],
+            "status": operation.status,
         })
-        del citizen
+
+    ops = dict(extra.get("ops") or {})
+    derived_validate = []
+    for mutation in mutations:
+        for command in mutation["validate_after"]:
+            if command not in derived_validate:
+                derived_validate.append(command)
+    if derived_validate:
+        ops = {"validate": derived_validate,
+               **{key: value for key, value in ops.items() if key != "validate"}}
 
     document = {
         "schema_version": 1,
@@ -108,7 +115,7 @@ def build(manager_cls):
             "read": read_items,
         },
         "mutations": mutations,
-        "ops": dict(extra.get("ops") or {}),
+        "ops": ops,
         "manager": {
             "status": "implemented",
             "profile": manager_cls.__profile__,
@@ -126,14 +133,6 @@ def build(manager_cls):
         },
     }
     return document
-
-
-def _validator_argv(key):
-    """`@write(revalidate=("goal",…))` 的名字 → `ops.validate` 里那条命令。"""
-    from domain.citizen import _VALIDATORS
-    argv = _VALIDATORS.get(key)
-    return ["python3 " + " ".join(argv)] if argv else []
-
 
 def render(document, domain):
     body = yaml.safe_dump(document, allow_unicode=True, default_flow_style=False,

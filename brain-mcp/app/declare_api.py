@@ -127,7 +127,7 @@ def register(mcp, *, io, persona=None):
     #
     # project / team **仍走上面的手写注册**:它们的公民还没迁,打样只碰 goal。
     # 那两个公民迁完后,这整个 register() 退化成一句 reflect.register_tools。
-    import reflect
+    import citizen_reflect as reflect
     from goal.manager import GoalManager
     reflect.register_tools(mcp, GoalManager, io=io,
                            only={"goal_upsert", "area_upsert"})
@@ -156,7 +156,8 @@ def selftest():
     import inspect as _inspect
     _bus = _inspect.getsource(A._apply_goal_intent) + _inspect.getsource(A._apply_area_intent)
     chk("goal/area 的 bus 适配器只转调公民,不自带落盘实现",
-        "_upsert_yaml_entry" not in _bus and "goal_upsert" in _bus and "area_upsert" in _bus)
+        "_upsert_yaml_entry" not in _bus and ".invoke(" in _bus
+        and "goal_upsert" in _bus and "area_upsert" in _bus)
 
     core = os.path.join(_REPO, "project", "core")
     slug = "selftest-declare-api"
@@ -229,7 +230,7 @@ def selftest():
         chk("goal/area 的形状闸已移交 selftest_goal_reflect(文件在)",
             os.path.isfile(reflect_gate), reflect_gate)
 
-        import reflect as _reflect
+        import citizen_reflect as _reflect
         from goal.manager import GoalManager as _GM
         for _name in ("goal_upsert", "area_upsert"):
             _props = set(_reflect.tool_specs(_GM, only={_name})[0]["inputSchema"]["properties"])

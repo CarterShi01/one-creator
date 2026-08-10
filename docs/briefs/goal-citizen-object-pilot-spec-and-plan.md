@@ -217,7 +217,7 @@ ls -la /tmp/goal-pilot-baseline/
 | **G1** | `domain/` 六个基类件 | `domain/{citizen,manager,field,store,schema,atomic_file}.py` + shim | 不变 | `git revert` |
 | **G2** | `goal/model.py`;`api.py` 转薄转发 | `goal/model.py` · `goal/api.py` | 不变 | 同上 |
 | **G3** | `goal/manager.py`,方法体先调旧 applier | `goal/manager.py` | 不变 | 同上 |
-| **G4** | `reflect.py` + **影子比对**(不替换) | `brain-mcp/app/reflect.py` · `tests/selftest_goal_reflect.py` | 不变 | 同上 |
+| **G4** | `citizen_reflect.py` + **影子比对**(不替换) | `brain-mcp/kernel/boundary/citizen_reflect.py` · `tests/selftest_goal_reflect.py` | 不变 | 同上 |
 | **G5** | **翻开关**:MCP 面改反射注册 | `declare_api.py` · `goal_resources_api.py` | **变** | `git revert`,一步回到手写注册 |
 | **G6** | **搬实现**:写逻辑进 `manager.py` | `appliers.py` -178 行 · `declare.py` -18 行 | **变** | `git revert` |
 | **G7** | `goal/domain.yaml` 降为派生物 | `domain/ops/gen-citizen-manifest.py` | 不变 | 同上 |
@@ -538,7 +538,7 @@ bash docs/briefs/_goal-pilot-regression.sh
 
 #### 改什么
 
-1. 新建 `brain-mcp/app/reflect.py`。
+1. 新建 `brain-mcp/kernel/boundary/citizen_reflect.py`。
 2. 新建 `brain-mcp/tests/selftest_goal_reflect.py` —— **它就是对等性证明 #1 与 #3**。
 
 `reflect.py` 只导出两个函数,**这一步不被 `server.py` 调用**:
@@ -595,7 +595,7 @@ def register(mcp, *, io, persona=None):
     ...  # project_upsert_tool / team_upsert_tool 原样保留
 
     # goal / area 走反射(ADR 0103)
-    import reflect
+    import citizen_reflect as reflect
     from goal.manager import GoalManager
     reflect.register_tools(mcp, GoalManager, io=io, only={"goal_upsert", "area_upsert"})
 ```
