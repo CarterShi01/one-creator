@@ -55,6 +55,7 @@ def wire():
 
     _wire_goal_citizen()
     _wire_project_citizen()
+    _wire_team_citizen()
 
 
 def _wire_goal_citizen():
@@ -83,3 +84,23 @@ def _wire_project_citizen():
     from project.manager import configure_ports
 
     configure_ports(project_record=project_resources._project_record)
+
+
+def _wire_team_citizen():
+    """team 公民的端口注入(ADR 0103 B4 · G5)。
+
+    ⚠️ **与 goal/project 不同,这里注入的还不只是 egress。** team 的读面逻辑
+    (project 收窄 · selector 收窄 · 路由面渲染 · 候选资源撮合)今天仍住在
+    `brain-mcp/domains/team/{team_tools,routing}.py`,而声明层只许
+    `stdlib + yaml + domain`。所以 G5 阶段这几个是**过渡端口**,G6 搬完实现后删。
+    """
+    import routing
+    import team_tools
+
+    from team.manager import configure_ports
+
+    configure_ports(roster_query=team_tools.roster_query,
+                    project_roster=team_tools.project_roster,
+                    scoped_roster=team_tools.scoped_roster,
+                    routing_surface=routing.routing_surface,
+                    resource_candidates=team_tools.project_resource_candidates)

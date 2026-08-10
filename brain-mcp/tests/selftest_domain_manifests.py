@@ -120,7 +120,13 @@ probe_errors = validate_domains._validate_mutation_entrypoint(
     {
         "name": "team_upsert",
         "tool": "team_upsert",
-        "api_binding": "brain-mcp/app/team_resources_api.py",
+        # ⚠️ 这里要的是一个**不走反射**的 binding —— 反射式 binding 的写审计集中在
+        #    `reflect.call_write`,`_reflect_executes_contract` 认它,负例就不成立。
+        #    原来写的是 `team_resources_api.py`,B4 G5 把它改成反射注册之后这条就假绿了
+        #    (2026-08-10 修)。改用 `context_resources_api.py`:ADR 0105 已裁定
+        #    context 本轮不迁,它在可见的将来都不会变成反射式。
+        #    **下一个迁移的人若动了它,请一并把这里换成另一个未迁的 binding。**
+        "api_binding": "brain-mcp/app/context_resources_api.py",
         "status": "implemented",
     },
 )
