@@ -109,8 +109,34 @@ def _dup_check(items, label, errs):
         seen[s] = i
 
 
+def _class_invariants(errs):
+    """跑 `goal/model.py` 的字段约束与 `@invariant`(ADR 0103)。
+
+    为什么加在这里:`Citizen.check()` 只在**写路径**跑(工具写完立刻验、红则回滚)。
+    但创始人是**手改 YAML** 的 —— 那条路径不经过任何工具。本闸是那条路径上唯一的岗,
+    所以类的约束必须在这里也跑一遍,否则「约束搬进了类」对手改就等于没搬。
+
+    ⚠️ 本机没装 `jsonschema` 时 `_schema_check` 会整段跳过;这些断言是纯 Python,
+    **任何机器上都跑**。见 brief §0.4。
+    """
+    import os
+    import sys as _sys
+    repo = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
+    if repo not in _sys.path:
+        _sys.path.insert(0, repo)
+    try:
+        from goal.model import Area, Goal
+    except ImportError as error:                       # pragma: no cover
+        errs.append("[model] goal/model.py 导入失败:%s" % error)
+        return
+    for cls in (Area, Goal):
+        cls.__store__.invalidate()
+        errs.extend("[model] %s" % e for e in cls.check_all())
+
+
 def main():
     errs, warns = [], []
+    _class_invariants(errs)          # ADR 0103:类的约束在手改路径上也要跑
 
     # ── 领域表(areas.yaml)—— 永不结束的那一层 ───────────────────────────────
     adoc = load_areas()

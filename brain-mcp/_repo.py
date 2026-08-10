@@ -86,7 +86,16 @@ def project_api():
 
 
 def goal_api():
-    return _public_api("oc_goal_api", "goal", "api.py")
+    """Goal 域的读门 —— **就是类本身**(ADR 0103:`goal/api.py` 已删)。
+
+    不走 `_public_api` 的按路径加载:那套别名是为了躲开 brain-mcp 里
+    `project`/`team` 的同名扁平模块,`goal` 没有这个问题;而 `goal/model.py`
+    要 `from domain import …`,按路径加载不会把仓根挂进 sys.path。
+    """
+    if REPO not in sys.path:
+        sys.path.append(REPO)          # append —— 理由见 kernel/atomic_file.py
+    import goal.model
+    return goal.model
 
 
 def context_api():

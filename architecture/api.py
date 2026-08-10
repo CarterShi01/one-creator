@@ -13,7 +13,7 @@
 (轴 → `core/axes.yaml`;公民 → `<citizen>/domain.yaml`;概念 → 语义卡;canon → 设计章)。
 **一个能写的全景模型会立刻变成真相源,那就是母域** —— 本仓已犯过三次同样的错。
 
-同 `goal/api.py` · `infra/api.py` · `context/api.py`:只读、零副作用、不碰运行态。
+同 `infra/api.py` · `context/api.py`:只读、零副作用、不碰运行态。
 """
 
 import json

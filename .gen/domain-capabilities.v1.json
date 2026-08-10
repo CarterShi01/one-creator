@@ -314,16 +314,17 @@
           "approval": "explicit-human-confirmation",
           "command_exposure": "l3",
           "forbidden_fields": [
-            "status",
-            "budget"
+            "budget",
+            "status"
           ],
-          "implemented_by": "brain-mcp/usecases/declare.py",
+          "implemented_by": "goal/manager.py",
           "kind": "upsert",
           "name": "goal_upsert",
           "status": "implemented",
           "tool": "goal_upsert",
           "validate_after": [
-            "python3 goal/goal-ops/validate_goals.py"
+            "python3 goal/goal-ops/validate_goals.py",
+            "python3 project/materialize/model/validate_projects.py"
           ],
           "writes": [
             "goal/core/goals.yaml"
@@ -334,16 +335,17 @@
           "approval": "explicit-human-confirmation",
           "command_exposure": "l3",
           "forbidden_fields": [
-            "status",
-            "budget"
+            "budget",
+            "status"
           ],
-          "implemented_by": "brain-mcp/usecases/declare.py",
+          "implemented_by": "goal/manager.py",
           "kind": "upsert",
           "name": "area_upsert",
           "status": "implemented",
           "tool": "area_upsert",
           "validate_after": [
-            "python3 goal/goal-ops/validate_goals.py"
+            "python3 goal/goal-ops/validate_goals.py",
+            "python3 project/materialize/model/validate_projects.py"
           ],
           "writes": [
             "goal/core/areas.yaml"
@@ -355,7 +357,8 @@
           "python3 project/project-ops/checkup.py"
         ],
         "validate": [
-          "python3 goal/goal-ops/validate_goals.py"
+          "python3 goal/goal-ops/validate_goals.py",
+          "python3 project/materialize/model/validate_projects.py"
         ]
       },
       "refs": [
@@ -382,6 +385,11 @@
           },
           {
             "status": "implemented",
+            "uriTemplate": "goal://focus",
+            "visibility": "founder"
+          },
+          {
+            "status": "implemented",
             "uriTemplate": "goal://index",
             "visibility": "scoped"
           },
@@ -389,11 +397,6 @@
             "status": "implemented",
             "uriTemplate": "goal://{goal}",
             "visibility": "scoped"
-          },
-          {
-            "status": "implemented",
-            "uriTemplate": "goal://focus",
-            "visibility": "founder"
           }
         ]
       },
@@ -407,7 +410,7 @@
           "goal/core/goals.yaml",
           "goal/core/focus.yaml"
         ],
-        "public_read_boundary": "goal/api.py"
+        "public_read_boundary": "goal/model.py"
       }
     },
     {
@@ -1411,7 +1414,7 @@
     }
   },
   "schema_version": 1,
-  "source_sha256": "797f7876f1841aa0865f0f3d2f671db8ba5ec3b42a6c5cd1a15178c106b6ee13",
+  "source_sha256": "2feb0c79defe8c18e56984ffed36646f10346e5df6c700a85943a64e6adceb41",
   "sources": [
     "team/domain.yaml",
     "project/domain.yaml",

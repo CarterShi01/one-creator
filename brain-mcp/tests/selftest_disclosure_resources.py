@@ -159,13 +159,33 @@ def test_notebook_resources():
             os.environ["OC_NOTEBOOK_DIR"] = old
 
 
+GOAL_ENV = ("OC_PROJECT_DECL", "OC_GOAL_FOCUS", "OC_GOAL_AREAS", "OC_GOAL_GOALS",
+            "OC_ALLOW_DECL_OVERRIDE")
+
+
 def test_project_goal_resources():
     root = tempfile.mkdtemp()
-    old_decl = os.environ.get("OC_PROJECT_DECL")
-    old_focus = os.environ.get("OC_GOAL_FOCUS")
+    saved = {k: os.environ.get(k) for k in GOAL_ENV}
     try:
         view = os.path.join(root, "projects.v1.json")
         focus = os.path.join(root, "focus.yaml")
+        # ★ ADR 0103:goal 的读面已改由 GoalManager 反射,它读**自己的声明源**
+        #   (goal/core/*.yaml)而不是 project 的派生视图。所以 goal 这半边要有
+        #   自己的 fixture;`OC_ALLOW_DECL_OVERRIDE=1` 是 fail-closed 开关
+        #   —— 声明源重定向必须是一次刻意动作(同 appliers 的 OC_PROJECT_CORE)。
+        areas_yaml = os.path.join(root, "areas.yaml")
+        goals_yaml = os.path.join(root, "goals.yaml")
+        with open(areas_yaml, "w", encoding="utf-8") as f:
+            f.write("version: 1\nareas:\n"
+                    "- slug: venture\n  title: Venture\n  why: why\n  budget: 100\n"
+                    "  standard: std\n  status: active\n  objects: [Project]\n")
+        with open(goals_yaml, "w", encoding="utf-8") as f:
+            f.write("version: 1\ngoals:\n"
+                    "- slug: ship\n  area: venture\n  title: Ship\n  why: why\n"
+                    "  horizon: 2026-Q4\n  success:\n  - works\n  status: active\n")
+        os.environ["OC_ALLOW_DECL_OVERRIDE"] = "1"
+        os.environ["OC_GOAL_AREAS"] = areas_yaml
+        os.environ["OC_GOAL_GOALS"] = goals_yaml
         with open(view, "w", encoding="utf-8") as f:
             json.dump({
                 "projects": [
@@ -219,14 +239,15 @@ def test_project_goal_resources():
         check("goal://focus is founder-only", denied_focus)
     finally:
         shutil.rmtree(root, ignore_errors=True)
-        if old_decl is None:
-            os.environ.pop("OC_PROJECT_DECL", None)
-        else:
-            os.environ["OC_PROJECT_DECL"] = old_decl
-        if old_focus is None:
-            os.environ.pop("OC_GOAL_FOCUS", None)
-        else:
-            os.environ["OC_GOAL_FOCUS"] = old_focus
+        for key, value in saved.items():
+            if value is None:
+                os.environ.pop(key, None)
+            else:
+                os.environ[key] = value
+        # 声明源换回真文件后要清缓存 —— store 按 mtime 缓存,换路径不换 mtime
+        from goal.model import Area, Goal, Focus
+        for cls in (Area, Goal, Focus):
+            cls.__store__.invalidate()
 
 
 def test_bindings_and_index():

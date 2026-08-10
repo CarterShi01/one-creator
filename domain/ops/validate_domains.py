@@ -194,6 +194,89 @@ def _validate_mutation_validate_after(path: Path, mutation: dict,
     return errors
 
 
+# ── 反射式绑定(ADR 0103)────────────────────────────────────────────────────
+#
+# 已迁的公民不再在 api_binding 里手写 `@mcp.resource("goal://index")` 与
+# `xxx.__name__ = "goal_upsert"` —— 那些字面量搬进了 `<citizen>/manager.py` 的
+# `@read(address=…)` / `@write` 装饰器。
+#
+# 本闸的**意图**没变(manifest 说暴露了什么,现实里就得真暴露),所以做法不是放宽,
+# 是**跟着反射走一跳**:binding 文件里 `reflect.register_*(mcp, GoalManager, …)`
+# 这一句指到哪个 manager 类,就去扫那个类。字面量必须真存在,只是换了个文件。
+#
+# 为什么仍是 AST 扫而不是真 import:本模块是裸 `python3` 跑的离线闸
+# (`ops.validate`),import brain-mcp 会把 mcp/pydantic 变成它的依赖。
+
+_REFLECT_REGISTRARS = ("register_tools", "register_resources")
+
+
+def _reflected_manager_modules(path_spec: str) -> set[str]:
+    """binding 文件里被 `reflect.register_*` 反射的 manager 类 → 它们的模块路径。"""
+    path = REPO / path_spec
+    tree = ast.parse(path.read_text(encoding="utf-8"), filename=str(path))
+    wanted, imported = set(), {}
+    for node in ast.walk(tree):
+        if isinstance(node, ast.ImportFrom) and node.module:
+            for alias in node.names:
+                imported[alias.asname or alias.name] = node.module
+        if not isinstance(node, ast.Call):
+            continue
+        func = node.func
+        if not isinstance(func, ast.Attribute) or func.attr not in _REFLECT_REGISTRARS:
+            continue
+        if not isinstance(func.value, ast.Name) or func.value.id != "reflect":
+            continue
+        if len(node.args) >= 2 and isinstance(node.args[1], ast.Name):
+            wanted.add(node.args[1].id)
+    out = set()
+    for name in wanted:
+        module = imported.get(name)
+        if module:
+            out.add(module.replace(".", "/") + ".py")
+    return out
+
+
+def _manager_decorated(path_spec: str):
+    """扫一个 `manager.py`,返回 `(工具名集合, resource 地址集合)`。
+
+    工具名 = `@write` / `@compile` / 无 `address=` 的 `@read` 所修饰的方法名
+    (工具名 == 方法名,没有映射表);地址 = `@read(address="…")` 的那个常量。
+    """
+    path = REPO / path_spec
+    if not path.is_file():
+        return set(), set()
+    tree = ast.parse(path.read_text(encoding="utf-8"), filename=str(path))
+    tools, addresses = set(), set()
+    for node in ast.walk(tree):
+        if not isinstance(node, (ast.FunctionDef, ast.AsyncFunctionDef)):
+            continue
+        for decorator in node.decorator_list:
+            call = decorator if isinstance(decorator, ast.Call) else None
+            func = call.func if call else decorator
+            kind = func.id if isinstance(func, ast.Name) else getattr(func, "attr", None)
+            if kind not in ("read", "write", "compile"):
+                continue
+            address = None
+            for keyword in (call.keywords if call else []):
+                if keyword.arg == "address" and isinstance(keyword.value, ast.Constant):
+                    address = keyword.value.value
+            if kind == "read" and address:
+                addresses.add(address)
+            else:
+                tools.add(node.name)
+    return tools, addresses
+
+
+def _reflected_surface(path_spec: str):
+    """一个 binding 文件经反射暴露出的 `(工具名, resource 地址)`。"""
+    tools, addresses = set(), set()
+    for module in _reflected_manager_modules(path_spec):
+        more_tools, more_addresses = _manager_decorated(module)
+        tools |= more_tools
+        addresses |= more_addresses
+    return tools, addresses
+
+
 def _binding_resource_templates(path_spec: str) -> set[str]:
     path = REPO / path_spec
     tree = ast.parse(path.read_text(encoding="utf-8"), filename=str(path))
@@ -211,7 +294,7 @@ def _binding_resource_templates(path_spec: str) -> set[str]:
                 value = decorator.args[0].value
                 if isinstance(value, str):
                     templates.add(value)
-    return templates
+    return templates | _reflected_surface(path_spec)[1]
 
 
 def _binding_tool_names(path_spec: str) -> set[str]:
@@ -237,6 +320,7 @@ def _binding_tool_names(path_spec: str) -> set[str]:
                     continue
                 if isinstance(node.value, ast.Constant) and isinstance(node.value.value, str):
                     names.add(node.value.value)
+    names |= _reflected_surface(path_spec)[0]           # ADR 0103:跟着反射走一跳
     return names
 
 
@@ -289,10 +373,38 @@ def _validate_mutation_entrypoint(path: Path, mutation: dict) -> list[str]:
         errors.append("%s: mutation %s tool not exposed by api_binding %s: %s"
                       % (_rel(path), name, api_binding, tool))
     execution_names = _mutation_execution_names(str(api_binding))
-    if name not in execution_names:
+    if name not in execution_names and not _reflect_executes_contract(str(api_binding)):
         errors.append("%s: mutation %s not executed through mutation_contract in %s"
                       % (_rel(path), name, api_binding))
     return errors
+
+
+_REFLECT_MODULE = "brain-mcp/app/reflect.py"
+
+
+def _reflect_executes_contract(path_spec: str) -> bool:
+    """反射式绑定的写路径审计闸(ADR 0103)。
+
+    反射后 `MUTATION.execute(name, …)` 的第一个参数是**变量**,常量扫描找不到它 ——
+    但审计并没有消失,它集中到了 `reflect.call_write` 一处。
+    所以这里不放宽,而是改盯那一处:binding 走反射 ⇒ `reflect.py` 必须真的
+    经 `mutation_contract` 执行。反射器哪天把审计漏掉,这条照样红。
+    """
+    if not _reflected_manager_modules(path_spec):
+        return False
+    reflect_path = REPO / _REFLECT_MODULE
+    if not reflect_path.is_file():
+        return False
+    tree = ast.parse(reflect_path.read_text(encoding="utf-8"), filename=str(reflect_path))
+    for node in ast.walk(tree):
+        if not isinstance(node, ast.Call):
+            continue
+        func = node.func
+        if (isinstance(func, ast.Attribute)
+                and func.attr in ("execute", "execute_async")
+                and isinstance(func.value, ast.Name) and func.value.id == "MUTATION"):
+            return True
+    return False
 
 
 def _implemented_read_templates(resources: dict) -> set[str]:

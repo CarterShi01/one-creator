@@ -52,3 +52,20 @@ def wire():
     )
     cron_tools.register_cron_jobs(hermes_native.cron_jobs)
     cron_runner.register_hermes(lambda: hermes_native)
+
+    _wire_goal_citizen()
+
+
+def _wire_goal_citizen():
+    """goal 公民对象化的端口注入(ADR 0103)。
+
+    只剩 egress:出境裁剪(`area_record` / `goal_record` 的构造式白名单)是
+    brain-mcp 的**横切安全边界**,不属任何单一公民,所以它是长期端口不是过渡件。
+
+    (G3–G5 那组 legacy 端口已随实现搬进 `goal/manager.py` 而删除。)
+    """
+    import egress
+
+    from goal.manager import configure_ports
+
+    configure_ports(area_record=egress.area_record, goal_record=egress.goal_record)

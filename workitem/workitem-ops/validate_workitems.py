@@ -4,6 +4,7 @@
 import argparse
 import copy
 import glob
+import importlib
 import importlib.util
 import json
 import os
@@ -24,6 +25,18 @@ if REPO_DIR not in sys.path:
 from workitem import api  # noqa: E402
 
 
+def citizen_module(dotted):
+    """已迁到对象模型的公民:直接按包导入(ADR 0103)。
+
+    不再走 `public_api` 的按路径加载 —— 那套别名机制是为了躲开 brain-mcp 里
+    `project`/`team` 的同名扁平模块,`goal` 没有这个问题;而 `goal/model.py`
+    要 `from domain import …`,按路径加载不会把仓根挂进 sys.path。
+    """
+    if REPO_DIR not in sys.path:
+        sys.path.insert(0, REPO_DIR)
+    return importlib.import_module(dotted)
+
+
 def public_api(alias, *parts):
     path = os.path.join(REPO_DIR, *parts)
     spec = importlib.util.spec_from_file_location(alias, path)
@@ -36,13 +49,13 @@ def public_api(alias, *parts):
 
 def authorities():
     project_api = public_api("wi_project_api", "project", "materialize", "api.py")
-    goal_api = public_api("wi_goal_api", "goal", "api.py")
+    goal_model = citizen_module("goal.model")      # ADR 0103:goal 的读门就是类
     team_api = public_api("wi_team_api", "team", "materialize", "api.py")
     infra_api = public_api("wi_infra_api", "infra", "api.py")
     projects = project_api.projects()
     return {
         "project_refs": project_api.project_refs(),
-        "goal_refs": goal_api.goal_refs(),
+        "goal_refs": {"goal://%s" % slug for slug in goal_model.Goal.keys()},
         "role_refs": set(team_api.agents()),
         "hand_refs": infra_api.hand_refs(),
         "workflow_refs": {
