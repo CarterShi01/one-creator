@@ -1,4 +1,4 @@
-> ⚠️ **调研档 · 非现行真相源。** 本文接续 [`agent-neutral-kanban-initial-research.md`](agent-neutral-kanban-initial-research.md)，补上初步档缺失的**生态活跃度数据**，并按**使命**（不按现有实现）重估适配性，给出选型建议。系统当前状态仍以 [`../design/`](../design/) 为准；当前已接受的 Task/DAG/Run authority 仍是 Hermes Kanban（[ADR-0081](../adr/0081-workitem-business-context-hermes-single-task-authority.md)）。**本文不是实施规范**，采纳需另立 ADR。
+> ⚠️ **历史调研档 · 非现行真相源。** 本文接续 [`agent-neutral-kanban-initial-research.md`](agent-neutral-kanban-initial-research.md)，补上初步档缺失的**生态活跃度数据**，并按**使命**（不按现有实现）重估适配性，给出选型建议。系统当前状态仍以 [`../design/`](../design/) 为准；当前已接受的 Task/DAG/Run authority 仍是 Hermes Kanban（[ADR-0081](../adr/0081-workitem-business-context-hermes-single-task-authority.md)）。**本文不是实施规范**，采纳需另立 ADR。
 
 # 中立 Kanban 选型：生态数据 + 按使命重估 → 建议采用 Backlog.md
 

@@ -1,4 +1,4 @@
-> ⚠️ **初步调研档 · 非现行真相源。** 本文记录 2026-08-10 的问题背景、源码证据、开源候选与架构建议，尚未形成迁移决策。系统当前状态仍以 [`../design/`](../design/) 为准，尤其是 [`workitem-execution.md`](../design/workitem-execution.md) 与 [`execution-model.md`](../design/execution-model.md)；当前已接受的 Task/DAG/Run authority 仍是 Hermes Kanban（[ADR-0081](../adr/0081-workitem-business-context-hermes-single-task-authority.md)）。任何替换都必须另立 ADR，不能把本文直接当实施规范。
+> ⚠️ **历史调研档(初步)· 非现行真相源。** 本文记录 2026-08-10 的问题背景、源码证据、开源候选与架构建议，尚未形成迁移决策。系统当前状态仍以 [`../design/`](../design/) 为准，尤其是 [`workitem-execution.md`](../design/workitem-execution.md) 与 [`execution-model.md`](../design/execution-model.md)；当前已接受的 Task/DAG/Run authority 仍是 Hermes Kanban（[ADR-0081](../adr/0081-workitem-business-context-hermes-single-task-authority.md)）。任何替换都必须另立 ADR，不能把本文直接当实施规范。
 
 # 平级自主 Agent 与中立 Kanban：背景、现状审计及开源候选初步调研
 
