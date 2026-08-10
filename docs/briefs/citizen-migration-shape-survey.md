@@ -208,8 +208,28 @@ ops: {validate, checkup, materialize, activate}
 |---|---|---|---|
 | `architecture` | `axes.yaml`(一个列表)· `vocabulary.yaml`(**两个列表同文件**) | `YamlList` ×3 | ✅ **已有** |
 | `project` | `<slug>.yaml` **每实例一份** + `labels.yaml` | **`YamlDir`** 🆕 | ❌ 要长 |
-| `team` | `roster.yaml` `catalog.yaml` `hands.yaml` `labels.yaml` + `roles/*.md` `skills/*.md` `commands/*.md` | `YamlList` ×4 + **`MarkdownDir`** 🆕 | ❌ 要长 |
+| `team` | `roster.yaml` `catalog.yaml` `hands.yaml` `labels.yaml` + `roles/*.md` `skills/*.md` `commands/*.md` | `YamlList` ×4 + **`BodyFile`** 🆕(**不是 `MarkdownDir`**,见 §3.1.1) | ✅ 已长 |
 | `workitem` | `$HERMES_HOME/oc.db:workitem` + 三份 schema | **`SqliteStore`** 🆕 | ❌ 要长 |
+
+#### 3.1.1 ⚠️ 这一格我猜错了:team 要的是 `BodyFile`,不是 `MarkdownDir`(2026-08-10 修正)
+
+上表原写「`MarkdownDir` —— 第三种 store」。**读完内容才发现它不是 store。**
+
+实测 `roster.yaml` 45 条 role vs `roles/*.md` 39 份:**零孤儿**,md 全是 roster 的子集;
+6 条声明没有正文(`goal-manager` `project-manager` `context-manager` `workitem-manager`
+`system-architect` `mcp-canary` —— 都是新角色,prompt 还没写)。
+
+> **声明在 `roster.yaml`,md 只是那一条的正文。** 它没有独立身份,
+> 所以不该有自己的 `Citizen`,也不该有自己的 store。
+
+判据一句话:**能不能脱离声明行单独存在?** 不能 → **侧车**,不是 store。
+
+基座因此长的是 `BodyFile`(`domain/store.py`):`read/write/keys/orphans/missing`,
+带 frontmatter 切分,**缺席合法**(那是"还没写 prompt",不是错误)。
+
+**顺带报出一处欠账**:`skills/*.md` 有 **8 份孤儿** —— 有正文却没在 `catalog.yaml` 登记
+(`deploy-beijing-exposed` · `learn-from-*` 六份 · `write-design-doc` · `write-prd`)。
+roles 侧零孤儿,skills 侧 8 个。`BodyFile.orphans()` 如实报,不替 team 决定怎么处置。
 
 ### 3.2 操作形态 → `OperationSpec` 够不够用
 

@@ -25,6 +25,7 @@ stdlib + yaml + `domain/atomic_file.py`。不许 import brain-mcp。
 """
 import copy
 import os
+import re
 
 import yaml
 
@@ -393,6 +394,93 @@ class YamlDir:
         _atomic.write_text(path, prefix + body)
         self.invalidate()
         return created
+
+
+class BodyFile:
+    """公民的**长正文侧车** —— `<dir>/<key>.md`,与声明行一一对应,**可缺席**。
+
+    ## 它不是 store,是 store 的伴生物
+
+    `team/core/roles/*.md` 一度被当成「第三种 store」(摸排 §3.1 那样写的),
+    读完内容才发现不是:**声明在 `roster.yaml`,md 只是那一条的正文**。
+    实测 39 份 md 全是 roster 45 条的子集,**零孤儿** —— 它没有独立身份,
+    所以不该有自己的 `Citizen`。
+
+    判据:**能不能脱离声明行单独存在?** 不能 → 侧车,不是 store。
+
+    ## 为什么正文不做成一个普通字段
+
+    ① 它是 markdown 不是 YAML 标量,塞进声明行会让 `roster.yaml` 变成一坨墙;
+    ② 它有自己的 frontmatter(角色的 `persona`/`version`、skill 的 `license` …),
+       那是**正文的元数据**,不是声明字段;
+    ③ 缺席是**合法**的 —— 45 条 role 里 6 条没有正文(`goal-manager` 等新角色)。
+       字段模型里"缺席合法"要靠 `| None`,而这里缺席意味着"这个角色还没写 prompt",
+       是一种状态不是一个空值。
+
+    ## ⚠️ 已知的一处不一致(不是本类的问题)
+
+    `team/core/skills/*.md` 有 **4 份孤儿**(`deploy-beijing-exposed` ·
+    `learn-from-*` 三份)—— 有正文却没在 `catalog.yaml` 登记。
+    roles 侧零孤儿,skills 侧有 4 个。**这是 team 迁移时要处置的欠账**,
+    本类只如实报出来(`orphans()`),不替它决定。
+    """
+
+    _FRONTMATTER = re.compile(r"^---\n(.*?)\n---\n?", re.S)
+
+    def __init__(self, directory, suffix=".md", exclude=(), env=None):
+        self._declared = directory
+        self._env = env
+        self.suffix = suffix
+        self.exclude = frozenset(exclude)
+
+    @property
+    def path(self):
+        return _resolve(self._declared, self._env)
+
+    def path_for(self, key):
+        return os.path.join(self.path, "%s%s" % (key, self.suffix))
+
+    def keys(self):
+        """有正文的那些 key。目录不存在 → 空集(正文全缺席是合法状态)。"""
+        directory = self.path
+        if not os.path.isdir(directory):
+            return set()
+        return {name[:-len(self.suffix)] for name in os.listdir(directory)
+                if name.endswith(self.suffix)
+                and name[:-len(self.suffix)] not in self.exclude}
+
+    def read(self, key):
+        """`(frontmatter dict, 正文)`;文件不存在 → `(None, None)`,**不抛**。
+
+        缺席是合法状态,不是错误 —— 与 `Citizen.get()` 的 fail-loud 刻意不同:
+        那个是"你要的东西不在",这个是"这条还没写正文"。
+        """
+        path = self.path_for(key)
+        if not os.path.isfile(path):
+            return None, None
+        with open(path, encoding="utf-8") as stream:
+            text = stream.read()
+        match = self._FRONTMATTER.match(text)
+        if not match:
+            return {}, text
+        return (yaml.safe_load(match.group(1)) or {}), text[match.end():]
+
+    def write(self, key, body, frontmatter=None):
+        """原子写。`frontmatter` 给了才出 —— 空 frontmatter 与没有不是一回事。"""
+        head = ""
+        if frontmatter:
+            head = "---\n%s---\n" % yaml.safe_dump(
+                dict(frontmatter), allow_unicode=True,
+                default_flow_style=False, sort_keys=False)
+        _atomic.write_text(self.path_for(key), head + (body or ""))
+
+    def orphans(self, declared_keys):
+        """有正文却没被声明的 key —— 如实报,不替调用方决定怎么处置。"""
+        return sorted(self.keys() - set(declared_keys))
+
+    def missing(self, declared_keys):
+        """被声明却没有正文的 key。**不是错误**,是"还没写"。"""
+        return sorted(set(declared_keys) - self.keys())
 
 
 class YamlDoc:

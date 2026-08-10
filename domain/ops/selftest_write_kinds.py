@@ -163,6 +163,19 @@ def main():
     expect("⑫ 缩进列表项:响亮拒绝,不静默走新增产出坏 YAML", StoreError,
            lambda: upsert_entry(two, "items", "a", {"title": "A2"}, "slug"))
 
+    print("── BodyFile(正文侧车)────────────────────────────────────")
+    from domain import BodyFile
+    bodies = BodyFile(os.path.join(root, "bodies"))
+    os.makedirs(os.path.join(root, "bodies"))
+    bodies.write("t1", "# 正文\n", frontmatter={"persona": "toy", "version": "0.1.0"})
+    fm, text = bodies.read("t1")
+    chk("⑬ frontmatter 与正文分开读出", fm == {"persona": "toy", "version": "0.1.0"}
+        and text.strip() == "# 正文", (fm, text))
+    chk("⑭ 缺席不抛,返回 (None, None)", bodies.read("nope") == (None, None))
+    chk("⑮ orphans / missing 各报各的",
+        bodies.orphans(["t1", "t2"]) == [] and bodies.missing(["t1", "t2"]) == ["t2"],
+        (bodies.orphans(["t1", "t2"]), bodies.missing(["t1", "t2"])))
+
     print("── 越权 ───────────────────────────────────────────────────")
     expect("⑩ 绕过 invoke 直调 transition 应拒", CitizenError,
            lambda: Ticket.transition("t1", 1))
