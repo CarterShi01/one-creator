@@ -21,9 +21,13 @@
 
 ## 为什么写成断言而不是写进文档
 
-这份清单**会自己失效**:每搬走一条,它就短一行;搬完最后一条,
-本文件的 `EXPECTED` 变空,而那时它会主动说「可以删 schema 了」。
-写进文档的结论不会自己过期,而这正是"下一个人凭印象顺手删掉"的土壤
+这份清单**会自己失效**:每搬走一条,它就短一行。
+2026-08-11 搬完最后一条(`_replace_runtime`),`EXPECTED` 已空。
+
+**空了之后它没有退休,而是转岗**:从「还剩谁没搬」的活账本,
+变成「直写路径恒为零」的**回归闸** —— 哪天有人图省事再写一条
+`store.replace`,这里当场红。写进文档的结论不会自己过期,
+而这正是"下一个人凭印象顺手加回来"的土壤
 (lane-b 的 `team/team-ops/selftest_schema_coverage.py` 同款思路)。
 
 依赖面:stdlib。
@@ -47,9 +51,11 @@ EXPECTED = {
     # 2026-08-11 · G8:`record_planner` 已迁。「它算哪种写」的答案是
     # `@write(fields=(), injected=("planner_ref",))` —— 没有业务字段可改,
     # 标量经 `server=` 落(它是 server_managed + write_locked)。
-    ("workitem_service.py", "_replace_runtime"):
-        "⚠️ **不是重复实现** —— `bind_root` 写执行绑定,那是**运行期状态**不是声明。"
-        "`runtime` 在类里是 server_managed,工具永远碰不到它;写它的只该是绑定过程本身",
+    # 2026-08-11 · G8:`_replace_runtime` 已迁 —— 继任者
+    # `workitem.manager.bind_runtime`(@write · fields=() · injected=三格 · CAS)。
+    # 「运行期状态不是声明」的说法只对了一半:**状态**确实是运行期的,
+    # 但**写它这件事**仍该经公民 —— 分开的是「谁决定」与「谁落盘」:
+    # `bind_root` 照旧决定写 bound 还是写 failed,saga 控制流一个字没改。
     # 2026-08-10 · G8:`workitem_operations.{accept,cancel}` 与转调它们的
     # `workitem_service.{accept,cancel}` 一并删除。继任者
     # `workitem.manager.workitem_{accept,cancel}`(@transition)。
@@ -100,16 +106,28 @@ def main():
     chk("清单与实际一致(有出入必须改清单,不许改断言)", actual == set(EXPECTED),
         sorted(actual ^ set(EXPECTED)))
 
-    print("── schema 能不能删 ─────────────────────────────────────────")
+    # ── 迁移完成之后:本文件从「活账本」转为「常驻闸」──────────────────────
+    #
+    # 2026-08-11:G8 收尾,`EXPECTED` 空了。原来这里写着「空了就去删 schema
+    # 并删掉本文件」—— **那半条判断是错的**,裁决见 ADR 0108。
+    #
+    # 简述:`workitem.schema.json` 当初留着的理由确实是「它是那些直写路径唯一的闸」,
+    # 那个理由现在没了。但它还有两个**当时没算进去**的角色:
+    #   ① 它是 `workitem/api.py::validation_errors()` 的来源 —— 那是本域的
+    #      **公共校验面**(`public_read_boundary`),读侧也在用,不只是写侧的闸
+    #   ② 它带着 10 条共 3425 字的**成文推理**(`autonomy` 那条 1067 字),
+    #      而类上 22 个字段**一条 description 都没有**。从类生成 schema
+    #      会把这些字全部抹掉
+    # 而「类与 schema 会漂」这个风险已经由 `selftest_model.py` ⑱⑲⑳ 逐字段钉死。
+    #
+    # ⇒ 所以本文件留下,职责换成**回归闸**:直写路径必须**恒为零**。
+    #   它不再自我终结 —— 一条新的直写溜进来,这里当场红。
     remaining = {k for k in actual if k[0] != "workitem_citizen_store.py"}
     schema = os.path.join(REPO, "workitem", "core", "workitem.schema.json")
-    if remaining:
-        chk("还有 %d 条非公民写路径 ⇒ `workitem.schema.json` **必须留着**"
-            "(它是那些路径唯一的闸)" % len(remaining), os.path.isfile(schema), schema)
-    else:
-        chk("★ 全部写都经公民了 —— 删 `workitem.schema.json` 的两条前置都过了,"
-            "去走 G8 并删掉本文件", not os.path.isfile(schema),
-            "schema 还在,而已经没有任何非公民写路径了")
+    chk("★ 非公民写路径恒为零(ADR 0103 G8 已收尾;新增直写在这里当场红)",
+        not remaining, sorted(remaining))
+    chk("`workitem.schema.json` 留着 —— 它是公共校验面的来源 + 成文推理的载体"
+        "(ADR 0108),不是遗留", os.path.isfile(schema), schema)
 
     print("\nworkitem citizen-path selftest: %d 过 · %d 败" % (sum(OK), len(OK) - sum(OK)))
     return all(OK)

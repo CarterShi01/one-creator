@@ -11,6 +11,7 @@ import _repo
 from ports import PortSet
 import workitem_model as MODEL
 import workitem_operations as OPS
+from domain import ConflictError as _ConflictError
 from workitem_errors import WorkItemConflict, WorkItemError, WorkItemValidationError
 from workitem_store import WorkItemStore
 
@@ -368,27 +369,30 @@ class WorkItemService:
         return "\n".join(lines)
 
     def _replace_runtime(self, manifest, *, binding_state, root_card_ref=None, last_error=None):
-        candidate = copy.deepcopy(manifest)
-        candidate["runtime"] = dict(candidate["runtime"])
-        candidate["runtime"].update({
-            "root_card_ref": root_card_ref,
+        """★ 2026-08-11(ADR 0103 · G8 最后一条):**纯委派**到公民。
+
+        原来这里直写 `store.replace` —— 它是全仓最后一条绕过公民的写,
+        `workitem.schema.json` 就是为它一个人留着的。
+
+        `bind_root` 的 saga 控制流**一个字没改**:它照旧决定「写 bound 还是写 failed」、
+        照旧在失败时先落 failed 再抛。变的只是落盘那一下走哪条路 ——
+        把决策与持久化分开,才能在不动 saga 的前提下把写收进公民。
+
+        CAS 基准仍是**调用方手上那份 manifest 的 revision**(不是重新读一次)——
+        重读会把"你拿着的是旧值"这件事悄悄吃掉,而那正是这里要 CAS 的理由。
+        """
+        import citizen_reflect as reflect                      # noqa: PLC0415
+
+        from workitem.manager import WorkItemManager            # noqa: PLC0415
+        ref = self.contract.workitem_ref(manifest["project_ref"], manifest["id"])
+        saved = reflect.call_write(WorkItemManager, "bind_runtime", {
+            "workitem_ref": ref,
             "binding_state": binding_state,
+            "root_card_ref": root_card_ref,
             "last_error": last_error,
+            "expected_revision": manifest["revision"],
         })
-        candidate["revision"] = manifest["revision"] + 1
-        candidate["updated_at"] = self.clock()
-        self._validate(candidate)
-        ref = self.contract.workitem_ref(candidate["project_ref"], candidate["id"])
-        try:
-            return self.store.replace(ref, candidate, manifest["revision"])
-        except WorkItemConflict:
-            latest = self.store.get(ref)
-            expected = latest.get("runtime") or {}
-            if (expected.get("binding_state") == binding_state
-                    and expected.get("root_card_ref") == root_card_ref
-                    and expected.get("last_error") == last_error):
-                return latest
-            raise
+        return saved["entry"]
 
     def bind_root(self, workitem_ref):
         manifest = self.store.get(workitem_ref)
@@ -422,7 +426,10 @@ class WorkItemService:
             try:
                 self._replace_runtime(
                     manifest, binding_state="failed", root_card_ref=None, last_error=detail)
-            except WorkItemConflict:
+            # 公民抛的是 `domain.ConflictError`;`WorkItemConflict` 留着是因为
+            # `store.replace` 那一层仍会抛它。两个都要 —— 落 failed 态本身撞车
+            # **不该盖掉原始错误**,原始错误才是调用方要看的那个。
+            except (WorkItemConflict, _ConflictError):
                 pass
             raise
 

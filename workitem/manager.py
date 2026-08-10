@@ -447,6 +447,11 @@ class WorkItemManager(Manager, owns=[WorkItem], profile="workitem-manager",
 
     # ── 写:溯源 ──────────────────────────────────────────────────────────
     @write(target=WorkItem, fields=(), injected=("planner_ref",), exposure="internal",
+           # `approval` **不能省**:`mutation_contract.require()` 只认闭集里的政策名,
+           # 缺了它经 `call_write` 一调就抛 —— 而 `plan_tools` 外面那层 `except Exception`
+           # 会把它吞成 `{"recorded": False}`,溯源**静默不写**。
+           # 政策同台账:机器在落卡路径上自动记的,逐条要人点头等于把链路掐断。
+           approval=WriterHasWorkItemScope,
            revalidate=_VALIDATORS, writes=_WRITES)
     def record_planner(self, workitem_ref, planner_ref=None):
         """记下**谁把这件活拆成了 Card DAG**(ADR 0089 ③)。
@@ -477,6 +482,45 @@ class WorkItemManager(Manager, owns=[WorkItem], profile="workitem-manager",
                                server={"planner_ref": planner_ref,
                                        "updated_at": _now(),
                                        "revision": row["revision"] + 1})
+
+    # ── 写:执行绑定 ──────────────────────────────────────────────────────
+    @write(target=WorkItem, fields=(),
+           injected=("binding_state", "root_card_ref", "last_error"),
+           exposure="internal", precondition=cas("revision", "expected_revision"),
+           approval=WriterHasWorkItemScope,     # 同上:saga 的持久化不该等人点头
+           revalidate=_VALIDATORS, writes=_WRITES)
+    def bind_runtime(self, workitem_ref, binding_state=None, root_card_ref=None,
+                     last_error=None, expected_revision=None):
+        """落**执行绑定**的结果(saga 的持久化那一步)。
+
+        `runtime` 是 server_managed + write_locked —— 工具面永远碰不到它,
+        写它的只该是绑定过程本身。故与 `record_planner` 同型:
+        `fields=()` + `injected=`,值经 `server=` 落。
+
+        ⚠️ **失败态也要落**,而且要落得durable:`binding_state="failed"` + `last_error`
+        正是这个 saga 的恢复点 —— 下一次 `bind_root` 靠它知道上回走到哪、
+        marker 卡是不是已经落了。所以这个写既服务成功路径也服务失败路径。
+
+        幂等:CAS 撞车时,若并发方已经写成**同一个绑定结果**,那不是冲突 ——
+        重试/重复落卡是常态,同一个结果写两遍不该炸(旧实现同款语义)。
+        """
+        row = WorkItem.get(workitem_ref).to_dict()
+        runtime = {**(row.get("runtime") or {}),
+                   "root_card_ref": root_card_ref,
+                   "binding_state": binding_state,
+                   "last_error": last_error}
+        try:
+            return WorkItem.upsert(workitem_ref, {}, expected_revision,
+                                   server={"runtime": runtime, "updated_at": _now(),
+                                           "revision": expected_revision + 1})
+        except ConflictError:
+            current = (WorkItem.get(workitem_ref).to_dict().get("runtime") or {})
+            if (current.get("binding_state") == binding_state
+                    and current.get("root_card_ref") == root_card_ref
+                    and current.get("last_error") == last_error):
+                return {"ok": True, "deduped": True,
+                        "entry": WorkItem.get(workitem_ref).to_dict()}
+            raise
 
     # ── 迁移:验收 ────────────────────────────────────────────────────────
     @transition(target=WorkItem, state_field="status", to="accepted", from_=("active",),
