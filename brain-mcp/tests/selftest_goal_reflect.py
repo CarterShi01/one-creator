@@ -151,6 +151,40 @@ def main():
         reflect._address_re("team://surface/{project}/{scope}")
         .match("team://surface/oc/build").groups() == ("oc", "build"))
 
+    print("── #0b mimeType:缺省 JSON,可声明成别的 ─────────────────────")
+    #
+    # `resource_templates` / `resource_list` / `_contents` 三处曾**硬编码**
+    # `application/json`。goal/project/team 恰好全是它,所以三次迁移都没压到;
+    # context 的 6 个模板是 markdown 与 artifact+json —— 而 MCP 客户端是**按 mimeType
+    # 决定怎么解析载荷**的,硬编码不是装饰性差异(2026-08-10 · lane-b 023)。
+    from domain import Manager as _M, read as _read                  # noqa: PLC0415
+
+    class _Mime(_M, profile="p", domain="mimeprobe"):
+        """探针。"""
+
+        @_read(address="probe://json", name="j", title="J")
+        def as_json(self):
+            """缺省。"""
+            return {"a": 1}
+
+        @_read(address="probe://md", name="m", title="M", mime="text/markdown")
+        def as_markdown(self):
+            """声明成 markdown。"""
+            return "# 标题\n"
+
+    chk("⓪b 缺省仍是 application/json",
+        all(t["mimeType"] == "application/json"
+            for t in reflect.resource_templates(_Mime) if t["uriTemplate"] == "probe://json"))
+    chk("⓪b 声明了就用声明的",
+        [t["mimeType"] for t in reflect.resource_templates(_Mime)
+         if t["uriTemplate"] == "probe://md"] == ["text/markdown"])
+    chk("⓪b resources/list 也带对的 mimeType",
+        sorted(r["mimeType"] for r in reflect.resource_list(_Mime)["resources"])
+        == ["application/json", "text/markdown"])
+    md = reflect.read_uri(_Mime, "probe://md")["contents"][0]
+    chk("⓪b 非 JSON 载荷**原样返回**,不 json.dumps",
+        md["mimeType"] == "text/markdown" and md["text"] == "# 标题\n", md)
+
     print("── #1 工具面零漂移 ──────────────────────────────────────────")
 
     tools = {t["name"]: t for t in reflect.tool_specs(GoalManager)}

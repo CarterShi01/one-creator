@@ -60,7 +60,8 @@ def _mark(kind, *, operation=None, **attrs):
 
 
 def read(*, address=None, visibility="scoped", name=None, title=None,
-         list_title=None, priority=0.8, listing=None, status="implemented"):
+         list_title=None, priority=0.8, listing=None,
+         mime="application/json", status="implemented"):
     """读面。给了 `address` 就是 resource(零常驻),没给就是查询型 tool。
 
     `name` / `title` / `priority` 是 MCP `resources/templates` 的条目元数据;
@@ -72,10 +73,18 @@ def read(*, address=None, visibility="scoped", name=None, title=None,
 
     ⚠️ `resources/list` 的次序 = **静态地址按定义序在前,模板实例按定义序在后**。
     这不是随意约定,它复刻的是 `goal_resources.list_()` 的既有次序(打样对等性证明 #3)。
+
+    `mime` 是这条 resource 的载荷类型。**缺省 `application/json`** ——
+    goal/project/team 恰好全是它,所以前三次迁移都没压到这一条。
+    context 是第一个带非 JSON 读面的公民(6 个模板是 `text/markdown` 与
+    `application/vnd.one-creator.artifact+json`),而 **MCP 客户端是按 mimeType
+    决定怎么解析载荷的** —— 硬编码成 JSON 不是装饰性差异,
+    是「客户端拿到 markdown 却按 JSON 解析」(2026-08-10 · lane-b handoff 023)。
     """
     return _mark("read", operation=OperationSpec("read", status=status),
                  address=address, visibility=visibility, name=name,
-                 title=title, list_title=list_title, priority=priority, listing=listing)
+                 title=title, list_title=list_title, priority=priority,
+                 listing=listing, mime=mime)
 
 
 def write(*, target, fields, mode="upsert", idempotency=None, idempotent_on=(),
