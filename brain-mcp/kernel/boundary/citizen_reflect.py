@@ -315,10 +315,17 @@ def _citizen_of(annotation):
 
 def call_write(manager_cls, name, kwargs, *, approval_ref=None,
                approval_choice=None, approval_source=None):
-    """跑一次 `@write`:强制 → 契约 preflight → approval 上下文 → 审计。"""
-    writes = dict(manager_cls.methods(kind="write"))
+    """跑一次**写族**操作:强制 → 契约 preflight → approval 上下文 → 审计。
+
+    ⚠️ 收的是**全部写 kind**,不只是 `@write`。原来这里(与 `call_tool` 的分派)
+    只认 `kind == "write"`,于是 `@transition`/`@append`/`@document`/`@amend`
+    **整个绕过 mutation 契约** —— 没有 approval、没有审计回执。
+    goal/project 打样期只有 `@write`,所以没暴露;lane-b 的 `focus_update`
+    是 `@document`,是第一个撞上的(2026-08-10 · A3 G5 前发现)。
+    """
+    writes = {n: f for n, f in manager_cls.methods() if f.__operation__.writes_truth}
     if name not in writes:
-        raise KeyError("%s 不是 write operation" % name)
+        raise KeyError("%s 不是写操作" % name)
     fn = writes[name]
     manager = manager_cls()
     args = coerce_args(manager_cls, fn, kwargs)
@@ -335,7 +342,7 @@ def call_tool(manager_cls, name, kwargs, *, approval_ref=None,
     fn = methods[name]
     if fn.__operation__.status != "implemented":
         raise NotImplementedError("%s 状态是 %s" % (name, fn.__operation__.status))
-    if fn.__kind__ == "write":
+    if fn.__operation__.writes_truth:
         return call_write(manager_cls, name, kwargs, approval_ref=approval_ref,
                           approval_choice=approval_choice, approval_source=approval_source)
     if any((approval_ref, approval_choice, approval_source)):
