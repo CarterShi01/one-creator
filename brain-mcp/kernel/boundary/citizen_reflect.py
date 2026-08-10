@@ -384,11 +384,41 @@ def register_tools(mcp, manager_cls, *, io, only=None, inject=None,
         出境错误整形。workitem 面的既有约定是**返回** `{"ok": False, "error": …}`
         而不是抛 —— 不整形就等于换掉了那个约定。给 None 则原样抛(goal/project 的现状)。
     """
+    specs = tool_specs(manager_cls, only=only)
+    # ★ 先把**不需要 pydantic** 的那半闸跑完,再逐个绑。
+    #   `_bind_tool` 里 `_mcp_signature` 会 import pydantic,于是在没装它的机器上
+    #   任何契约错都表现成 ModuleNotFoundError —— **看不见自己的红**
+    #   (2026-08-10 · A-2 G5 实际发生,lane-b 在 025 抓到)。
+    #   契约判断与运行时依赖分开,判断就能处处跑。
+    check_injection(manager_cls, inject, only={s["name"] for s in specs})
     registered = []
-    for spec in tool_specs(manager_cls, only=only):
+    for spec in specs:
         registered.append(_bind_tool(mcp, manager_cls, spec, io, inject=inject,
                                      guard=guard, on_error=on_error))
     return registered
+
+
+def check_injection(manager_cls, inject=None, *, only=None):
+    """注入契约:**未被满足的需求要抛,用不上的供给不抛**。
+
+    `inject` 是整个 manager 共用的一张**供给表**,`injected=` 是每个方法的**需求**。
+    一个域里只有部分方法要调用者身份是常态(workitem 的 create 要,
+    update/accept/cancel 不要 —— 它们已经有 key 定位了)。
+
+    纯声明层判断,**不 import pydantic** —— 所以它在任何机器上都跑得动。
+    """
+    problems = []
+    for name, fn in manager_cls.methods():
+        if only is not None and name not in only:
+            continue
+        declared = set(getattr(fn.__operation__, "injected", ()) or ())
+        unmet = sorted(declared - set(inject or ()))
+        if unmet:
+            problems.append("%s.%s 声明了 injected=%s 但注册时没给" % (
+                manager_cls.__name__, name, unmet))
+    if problems:
+        raise TypeError("; ".join(problems) +
+                        " —— 那几个参数会保持默认值,而它们是安全边界(调用者身份)")
 
 
 def _runtime_annotation(fragment):
@@ -470,20 +500,24 @@ def _mcp_signature(fn, input_schema):
 
 def _bind_tool(mcp, manager_cls, spec, io, *, inject=None, guard=None, on_error=None):
     name = spec["name"]
+    # `inject` 是**整个 manager 共用的一张供给表**,`injected=` 是**每个方法的需求**。
+    # 判据方向:**未被满足的需求要抛,用不上的供给不抛** ——
+    # 一个域里只有部分方法要调用者身份是常态(workitem 的 create 要,
+    # update/accept/cancel 不要,它们已经有 key 定位了)。
+    #
+    # ⚠️ 我第一版把方向写反了(供给里有方法没声明的 → 抛),于是同一张表喂给四个工具时
+    # 三个当场炸(2026-08-10 · lane-b handoff 025 抓到)。这台机器没有 pydantic,
+    # `_bind_tool` 走到 `_runtime_annotation` 就先 ModuleNotFoundError 了 ——
+    # **我看不见自己的红**,那正是交接槽存在的理由。
     declared = set(getattr(dict(manager_cls.methods())[name].__operation__,
                            "injected", ()) or ())
-    unknown = sorted(set(inject or ()) - declared)
-    if unknown:
-        # 注入一个没被 `injected=` 声明的参数 = 悄悄给方法喂它没要的东西。
-        # 声明与注入必须对上,否则"哪些参数不上工具面"这件事就有两份答案。
-        raise TypeError("%s.%s 未声明 injected=%s,不能注入" % (
-            manager_cls.__name__, name, unknown))
+    supplied = {k: v for k, v in (inject or {}).items() if k in declared}
 
     async def tool(*args, **kwargs):
         approval = {k: kwargs.pop(k, None)
                     for k in ("approval_ref", "approval_choice", "approval_source")}
         kwargs.pop("ctx", None)
-        for param, supply in (inject or {}).items():
+        for param, supply in supplied.items():
             kwargs[param] = supply()          # ★ 覆盖,不是 setdefault
         try:
             if guard is not None:

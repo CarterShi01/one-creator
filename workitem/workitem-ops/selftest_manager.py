@@ -294,6 +294,30 @@ def main():
     chk("㉓ 收割算不出来不该把已经 done 的单卡住",
         WorkItem.get(third_ref).status == "accepted" and "error" in out["harvest"], out["harvest"])
 
+    print("── 注册期的注入契约(不需要 pydantic,所以处处跑得动)────────")
+    #
+    # ⚠️ 这一条是**补上一次看不见的红**:G5 那次 `inject={"created_by_ref": …}`
+    # 一张表喂给四个工具,而只有 `workitem_create` 声明了 `injected=`,
+    # 于是另外三个在注册时 TypeError。本机没有 pydantic,`_bind_tool` 走到
+    # `_runtime_annotation` 先炸在别处 —— **我看不见自己的红**,lane-b 才抓到。
+    # 契约判断与运行时依赖分开之后,它在任何机器上都能当场现形。
+    import sys as _sys, os as _os                                 # noqa: PLC0415
+    _sys.path.insert(0, _os.path.join(REPO, "brain-mcp"))
+    import _paths                                                 # noqa: F401,PLC0415
+    import citizen_reflect as _reflect                            # noqa: PLC0415
+    four = {"workitem_create", "workitem_update", "workitem_accept", "workitem_cancel"}
+    try:
+        _reflect.check_injection(WorkItemManager,
+                                 {"created_by_ref": lambda: "principal://x"}, only=four)
+        chk("㉔ 一张供给表喂给四个工具 —— **用不上的供给不抛**", True)
+    except TypeError as error:
+        chk("㉔ 一张供给表喂给四个工具 —— 用不上的供给不抛", False, error)
+    try:
+        _reflect.check_injection(WorkItemManager, {}, only=four)
+        chk("㉕ 声明了 injected 却没给 → 必须抛(那是安全边界)", False, "没抛")
+    except TypeError:
+        chk("㉕ 声明了 injected 却没给 → 必须抛(那是安全边界)", True)
+
     print("\nworkitem manager selftest: %d 过 · %d 败" % (sum(OK), len(OK) - sum(OK)))
     return all(OK)
 
