@@ -1,3 +1,11 @@
+# infra/domain.yaml —— **本文件由 domain/ops/gen-citizen-manifest.py 生成,勿手编**(ADR 0103)。
+#
+# 真相在 infra/manager.py 与 infra/model.py:
+#   mutations ← @write · resources ← @read · refs ← 拥有的公民 · manager ← Manager 类
+#   剩下的残留在 Manager(manifest={...}) 里显式声明。
+#
+# 改完跑:python3 domain/ops/gen-citizen-manifest.py infra
+# CI 闸:  python3 domain/ops/gen-citizen-manifest.py infra --check
 schema_version: 1
 domain: infra
 title: Infra
@@ -6,12 +14,15 @@ truth:
   kind: declaration-yaml
   owner: infra
   paths:
-    - infra/core/machines.yaml
-    - infra/core/hands.yaml
-    - infra/core/components.yaml
+  - infra/core/machines.yaml
+  - infra/core/hands.yaml
+  - infra/core/components.yaml
   public_read_boundary: infra/api.py
 refs:
-  schemes: [machine, hand, component]
+  schemes:
+  - hand
+  - infra
+  - machine
 resources:
   providers: []
   api_bindings: []
@@ -19,28 +30,32 @@ resources:
 mutations: []
 ops:
   validate:
-    - python3 infra/infra-ops/validate.py
+  - python3 infra/infra-ops/validate.py
   checkup:
-    - python3 infra/infra-ops/doctor.py
+  - python3 infra/infra-ops/doctor.py
   materialize:
-    - python3 infra/infra-ops/gen-system-view.py
+  - python3 infra/infra-ops/gen-system-view.py
   activate:
-    - bash infra/infra-ops/up.sh
+  - bash infra/infra-ops/up.sh
 manager:
   status: implemented
   profile: infra-manager
   hand: hermes
-  skills: [infra-ops-lifecycle]
-  tasks: [review, propose, validate, materialize, doctor]
-  note: >-
-    本域的写 = infra-manager profile 直编 as-code YAML,刻意无 typed mutation(ADR 0104)。
-    审计边界是 git commit(带 author 与 diff),不是 mutation_contract;
-    approval 边界是 commit review + ops.validate + CI。
-    故 mutations 恒为空、manager.tasks 不含 mutate —— 这是被声明的选择,不是遗漏。
-    重开此裁决的三条判据见 ADR 0104 末节。
+  skills:
+  - infra-ops-lifecycle
+  tasks:
+  - review
+  - propose
+  - validate
+  - materialize
+  - doctor
   profile_ask:
     enabled: true
-    tasks: [manage]
+    tasks:
+    - manage
+  note: 本域的写 = infra-manager profile 直编 as-code YAML,刻意无 typed mutation(ADR 0104)。审计边界是 git commit(带 author
+    与 diff),不是 mutation_contract;approval 边界是 commit review + ops.validate + CI。故 mutations 恒为空、tasks
+    不含 mutate —— 这是被声明的选择,不是遗漏。重开此裁决的三条判据见 ADR 0104 末节。
 commands: []
 disclosure:
   l0:

@@ -1,0 +1,124 @@
+"""Infra 域的**数据接口**(ADR 0103)。
+
+三个公民,三张平级的表(形态与 goal 一模一样 —— `YamlList` × 3):
+
+    Machine    core/machines.yaml    的 `machines[]`     节点
+    Hand       core/hands.yaml       的 `hands[]`        执行席位
+    Component  core/components.yaml  的 `components[]`   机制/硬件/账号
+
+## ⚠️ 本域零写口 —— ADR 0104 裁定的,不是没做完
+
+`infra` 的写是 `infra-manager` profile **直编 as-code YAML**,刻意无 typed mutation:
+审计边界是 git commit(带 author 与 diff),不是 `mutation_contract`。
+三条支撑判据与重开条件见 [ADR-0104](../docs/adr/0104-infra-write-model-profile-direct-edit-without-contract.md)。
+
+⇒ 这里的类**只服务读**:给 `keys()` 闭集、给 manifest 派生 `truth.paths` 与 `refs`,
+**永不长 `@write`**。按清单 §3「按风险缩放」,0 mutation 只要证明 #1/#3;
+而 infra 连 MCP 面都没有(`resources.read` 与 `l3.tools` 都是空的),
+两道证明的对象都是**空集** —— 真正承重的是证明 #4(名录切片)。
+
+## ⚠️ 2 缩进不是问题(因为零写口)
+
+`infra/core/*.yaml` 的列表项是 **2 缩进**,而 `YamlList` 的文本手术
+(`upsert_entry`)只吃零缩进。**那条前提只在写路径上成立** ——
+读走 `yaml.safe_load`,缩进多少都一样。
+所以 018 §B-2 提醒的"给它加写口前要先改格式"成立,但 ADR 0104 恰恰裁定**不加写口**,
+⇒ **不需要改格式**,也就不动创始人手写的那三份声明的任何一个字节。
+
+## 嵌套 payload 的约束仍在 `core/*.schema.json` 里
+
+`doctor: {check}` · `recovery: {how, data}` · `capacity: {max_active}` 都是嵌套对象,
+而基座的 `Field` 表达不了嵌套对象的内部结构(同 team,见
+`team/team-ops/selftest_schema_coverage.py`)。
+⇒ **infra 的三份 schema 同样不可删**,它们是那些内部形状今天唯一的岗。
+
+## 跨表不变量留在 `infra/api.py`
+
+`machine_ref` 指向已知 Machine · `engine` ∈ team 引擎闭集 · 三张表 name 全局唯一 ·
+`surfaces` 不许两条组件同时声明 · `depends_on_refs` 必须指向已知组件 ——
+这五条今天在 `api.py::validation_errors()` 里,由 `infra-ops/validate.py` 跑。
+**刻意不搬进 `@invariant`**:它们要同时看三张表 + team 的 `hands.yaml`,
+搬过来会变成"公民互相 import"的耦合,而 `api.py` 本来就是本域的 `public_read_boundary`。
+"""
+from domain import Citizen, YamlList, field, nonempty
+
+_NAME = r"^[a-z0-9](?:[a-z0-9._-]{0,62}[a-z0-9])?$"
+
+
+class Machine(Citizen,
+              store=YamlList("infra/core/machines.yaml", "machines", key="name",
+                             env="OC_INFRA_MACHINES"),
+              key="name", key_field=field(pattern=_NAME)):
+    """一台节点 —— 换机必重建、或坏了会疼的那种。"""
+
+    title: str = nonempty(minlen=1)
+    description: str | None = field()
+    platform: str = field(choices=("linux", "windows", "macos"))
+    machine_type: str = field(choices=("virtual", "physical"))
+    layer: str | None = field()
+    area: str | None = field()
+    trust_zone: str | None = field()
+    declared_in: str | None = field()
+    critical: bool | None = field()
+    doctor: dict | None = field()          # {check: …} —— 内部形状归 schema,见模块 docstring
+    recovery: dict | None = field()        # {how, data}
+    presence: str | None = field()
+
+    @classmethod
+    def scheme(cls):
+        return "machine"
+
+
+class Hand(Citizen,
+           store=YamlList("infra/core/hands.yaml", "hands", key="name",
+                          env="OC_INFRA_HANDS"),
+           key="name", key_field=field(pattern=_NAME)):
+    """一个执行席位 —— Engine × Machine 的具体落点(它不是 Role)。"""
+
+    title: str = nonempty(minlen=1)
+    description: str | None = field()
+    engine: str = nonempty(minlen=1)       # ∈ team/core/hands.yaml 的引擎闭集(api.py 查)
+    machine_ref: str = field(pattern=r"^machine://.+$")
+    status: str | None = field()
+    modes: list | None = field()
+    area: str | None = field()
+    declared_in: str | None = field()
+    critical: bool | None = field()
+    doctor: dict | None = field()
+    recovery: dict | None = field()
+    presence: str | None = field()
+    capacity: dict | None = field()        # {max_active: n}
+
+    @classmethod
+    def scheme(cls):
+        return "hand"
+
+
+class Component(Citizen,
+                store=YamlList("infra/core/components.yaml", "components", key="name",
+                               env="OC_INFRA_COMPONENTS"),
+                key="name", key_field=field(pattern=_NAME)):
+    """一件机制 / 硬件 / 账号 —— 入选判据:换机必重建、或坏了会疼。
+
+    ⚠️ 它的 ref scheme 是 **`infra://`**,不是 `component://`。
+    旧 manifest 的 `refs.schemes` 第三格写的是 `component` —— 那是**说了假话**:
+    全仓 `component://` 出现 **0 次**、`infra://` 出现 10 次
+    (`api.py::resolve` 的表键、`resources()` 拼的 ref、components.yaml 的
+    `depends_on_refs` 全是 `infra://`)。G7 降派生时这一格会被自动纠正。
+    """
+
+    layer: str | None = field()
+    area: str | None = field()
+    category: str = field(choices=("mechanism", "hardware", "account"))
+    domain: str | None = field()           # 仅 category=mechanism 填,前期写死封闭集
+    critical: bool | None = field()
+    doctor: dict | None = field()
+    recovery: dict | None = field()
+    declared_in: str | None = field()
+    surfaces: list | None = field()
+    depends_on_refs: list | None = field()
+    presence: str | None = field()
+
+    @classmethod
+    def scheme(cls):
+        return "infra"

@@ -43,6 +43,7 @@ MANAGERS = {                                       # 迁一个加一行
     "goal": "goal.manager:GoalManager",
     "project": "project.manager:ProjectManager",
     "team": "team.manager:TeamManager",          # B4 · G7
+    "infra": "infra.manager:InfraManager",       # B-2 · G7
 }
 
 
@@ -169,8 +170,11 @@ def build(manager_cls):
         "commands": list(extra.get("commands") or []),
         "disclosure": {
             "l0": {"route": "domain-summary"},
+            # ⚠️ 2026-08-10(B-2):没有 commands 时原来落 `domain` —— 那是**凭空声称**
+            # 有一个 `/<domain>` 命令包。infra 的 `commands: []`,手写 manifest 里
+            # 这一格本来就是 `null`,生成器却把它填成 `infra`。没有的东西不许说有。
             "l1": {"command_bundle": (extra["commands"][0]["name"]
-                                      if extra.get("commands") else domain)},
+                                      if extra.get("commands") else None)},
             "l2": {"resources": list(extra.get("disclosure_l2") or [])},
             # `exposure="internal"` 的写**仍进 mutations**(manifest 得如实说
             # 谁能改这个域的 truth),但**不进 L3 披露包** —— 手面上没有那个动词。
@@ -185,6 +189,13 @@ def _manager_block(manager_cls, extra):
     block = {"status": "implemented", "profile": manager_cls.__profile__,
              "hand": extra["hand"], "skills": list(extra.get("skills") or []),
              "tasks": list(extra.get("tasks") or [])}
+    # ⚠️ 2026-08-10(B-2):`profile_ask` 必须跟着走。
+    # `disclosure_catalog.profile_ask_management_profiles()` 就是从这一格派生
+    # 「谁能进 management 模式」的闭集;而 `profile_ask.py` 已改成 fail-closed
+    # (读不出闭集就拒)。所以派生时漏掉它 = **infra-manager 静默失去管理授权**,
+    # 而且不会有任何一条闸喊 —— 它是"少了一格"不是"多了一格"。
+    if extra.get("profile_ask"):
+        block["profile_ask"] = dict(extra["profile_ask"])
     if extra.get("manager_note"):
         block["note"] = extra["manager_note"]
     return block
