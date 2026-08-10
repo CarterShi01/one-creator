@@ -112,6 +112,36 @@ class FakeKanban:
         return {"cards": [{"id": 42, "status": "triage", "depth": 0, "assignee": "dev"}]}
 
 
+def _wire_citizen(service):
+    """把 workitem 公民绑到**本测试这一份** service/store 上(ADR 0103 · G5 之后)。
+
+    ★ 2026-08-10:`workitem_create` / `workitem_ledger` 之下已经是
+    `WorkItemManager`,而 manager 要 `WorkItem.__store__` 与运行期端口。
+    本文件**不经 `app/wiring.py`**(那会拉起真 `oc.db` 与真 Hermes,毁掉
+    「离线 · 确定性 · 零花费」三条),所以在这里自己接一份。
+
+    两处刻意:
+      · **store 复用 service 自己那份**(`WorkItemRows(store=...)`),不另起内存版
+        —— 本文件的价值正是「工具面 → 真 service → 真 schema」,换成内存假件
+        就把真 schema 校验这一格测没了。
+      · **只注需要的四个端口**。`accept`/`cancel` 那几个不注 —— 没注入就响亮失败,
+        比塞个假实现更诚实(这四个工具本来也不该走到那里)。
+    """
+    import workitem_citizen_store
+
+    from workitem.manager import configure_ports
+    from workitem.model import WorkItem
+
+    WorkItem.__store__.bind(workitem_citizen_store.WorkItemRows(store=service.store))
+    configure_ports(
+        clock=service.clock,
+        authorities=service.authority_provider,
+        context_unit=lambda manifest, created_by: service._ensure_context_unit(
+            manifest, created_by),
+        bind_root=lambda ref: service.bind_root(ref),
+    )
+
+
 def _wire_check(root):
     """工具面 → 真 service → 真 schema。返回 [(name, condition, detail)]。"""
     import asyncio
@@ -122,6 +152,7 @@ def _wire_check(root):
     out = []
     service = WorkItemService(WorkItemStore(root=os.path.join(root, "wire")),
                               authority_provider=authority, kanban=FakeKanban())
+    _wire_citizen(service)
     hand = FakeMCP()
     workitem_api.register(hand, io=_direct_io, principal="carter", role="hand",
                           service=service, tools=PERSONA.HAND_WORKITEM_INTENTS)
@@ -132,11 +163,17 @@ def _wire_check(root):
 
     async def exercise():
         # ★ 回归钉:**不传 autonomy** 必须能建成。此前默认 `{}` 让这条路径必然 validation 失败。
+        # ★ 2026-08-10:改**按名传参**。G5 之后签名由 `WorkItemManager.workitem_create`
+        #   反射产出,参数次序与旧手写工具不同(旧 request_id 在最前),位置调用会整体错位。
         created = await hand.tools["workitem_create"](
-            "7195853d-f6f1-4b98-a17a-5ca750e40b5d", "OAuth login", "重构成 OAuth",
-            "project://one-creator", ["goal://ship"], ["登录不能变慢"], ["不动生产库 schema"],
-            {"kind": "feature", "intent": "build", "source": "founder", "impact": "medium",
-             "urgency": "normal", "risk": "low", "horizon": "this-cycle", "tags": []},
+            request_id="7195853d-f6f1-4b98-a17a-5ca750e40b5d",
+            project_ref="project://one-creator",
+            title="OAuth login", objective="重构成 OAuth",
+            goal_refs=["goal://ship"], success_criteria=["登录不能变慢"],
+            constraints=["不动生产库 schema"],
+            labels={"kind": "feature", "intent": "build", "source": "founder",
+                    "impact": "medium", "urgency": "normal", "risk": "low",
+                    "horizon": "this-cycle", "tags": []},
             ask={"verbatim": "把登录接口重构成 OAuth",
                  "premises": ["现有 session 表可以照搬"],
                  "not_this": ["不改前端登录页的视觉"]})
@@ -144,10 +181,19 @@ def _wire_check(root):
                     created.get("ok") is True, str(created.get("error"))))
         if created.get("ok") is not True:
             return
+        # ⚠️ 取 `workitem` 不是 `entry`:`workitem_create` 回的两个键**不是同一行** ——
+        #   `entry` 是落盘那一刻的行,`workitem` 是 `bind_root` 绑完 root Card **之后**的行。
+        #   真 store 上 bind_root 会把 revision 顶掉,拿 `entry` 的 revision 去 CAS 必冲突。
         item = created["workitem"]
         ref = "workitem://one-creator/%s" % item["id"]
         out.append(("原话经工具面落盘", item["ask"]["verbatim"] == "把登录接口重构成 OAuth", ""))
-        out.append(("autonomy 缺省是 None 不是 {}", item["autonomy"] is None, repr(item["autonomy"])))
+        # ★ 用 `.get()` 而不是下标:两条写路径对**可选字段缺省**的落法不同 ——
+        #   旧 `workitem_service.create` 显式写 `"autonomy": None`(键在、值 null),
+        #   公民路径**整个键不落**。schema 里 autonomy 不在 `required`,两种都合法,
+        #   全仓也没有生产消费者下标取它(只有选测)。这条钉的性质是
+        #   **「缺省不是 {}」**(当初的真 bug),那个性质两条路径都成立。
+        out.append(("autonomy 缺省不是 {}(缺省 = 无值)",
+                    item.get("autonomy") is None, repr(item.get("autonomy"))))
 
         both = await hand.tools["workitem_ledger"](
             ref, item["revision"], entries=[{"ref": "new", "verdict": "new", "one_line": "x"}],

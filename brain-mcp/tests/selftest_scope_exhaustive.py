@@ -30,6 +30,7 @@ import sys
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 import _paths  # noqa: F401,E402
 
+import citizen_reflect as reflect  # noqa: E402
 import persona as PERSONA  # noqa: E402
 
 _ok = []
@@ -78,13 +79,44 @@ def _src_with_usecases(path):
     return src
 
 
+# ★ 2026-08-10(ADR 0103 · G5):**手写 `async def` 不再是唯一的实现形态。**
+# 公民化之后一部分工具由 `citizen_reflect.register_tools(mcp, XManager, ...)`
+# 从 Manager 类**反射**出来 —— brain-mcp 里根本没有那个 `def`,于是这道闸把
+# `workitem_{create,update,accept,cancel}` 全报成"找不到实现"。
+#
+# 修法是让发现跟着**真实装配**走,而不是补一张豁免名单:
+#   ① 手写:文件里有 `async def <tool>(`
+#   ② 反射:文件里 `register_tools(mcp, <Manager>, ...)`,工具名问 `tool_specs()` 要
+# 归属闸对②同样成立且**必须**成立 —— 它是横切的租户不变式,由注册方
+# (如 `workitem_api._guard`)挂上,所以实现文件记的就是那个注册方。
+_REGISTERS = re.compile(r"register_tools\(\s*\w+\s*,\s*(\w+)")
+
+
+def _reflected_tools(src):
+    """这个文件经反射注册了哪些工具 —— 问类,不数字面量。"""
+    names = set()
+    for cls_name in _REGISTERS.findall(src):
+        module = re.search(rf"from\s+([\w.]+)\s+import\s+[^\n]*\b{cls_name}\b", src)
+        if not module:
+            continue
+        try:
+            import importlib
+            cls = getattr(importlib.import_module(module.group(1)), cls_name)
+            names |= {spec["name"] for spec in reflect.tool_specs(cls)}
+        except Exception as error:              # noqa: BLE001
+            # 不静默吞:发现机制自己坏了,比"少一个工具"更值得当场看见。
+            print("WARN 反射发现失败 %s.%s: %s" % (module.group(1), cls_name, error))
+    return names
+
+
 impl = {}
 for path in glob.glob(os.path.join(_BRAIN, "**", "*.py"), recursive=True):
     if os.sep + "tests" + os.sep in path:
         continue
     src = open(path, encoding="utf-8", errors="replace").read()
+    reflected = _reflected_tools(src) if "register_tools(" in src else set()
     for tool in TOOLS:
-        if re.search(rf"async def {re.escape(tool)}\(", src):
+        if re.search(rf"async def {re.escape(tool)}\(", src) or tool in reflected:
             impl.setdefault(tool, []).append(path)
 
 ungated, unknown = [], []

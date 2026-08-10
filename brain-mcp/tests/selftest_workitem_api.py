@@ -69,8 +69,46 @@ async def direct_io(function, *args, **kwargs):
     return function(*args, **kwargs)
 
 
+def _wire_fake_runtime():
+    """给**反射式**写工具接上假运行期 —— 复用 `selftest_manager.py` 已有的那套。
+
+    ★ 2026-08-10:G5 之后 `workitem_create/update/accept/cancel` 走反射 → `WorkItemManager`,
+    **不再经 `service.create_with_root`**。而 manager 要 `WorkItem.__store__` 与
+    `clock`/`context_unit`/`bind_root` 等端口 —— 本文件此前只给了 `FakeService`,
+    于是 create 一上来就 `RuntimeError: clock 端口未注入`,被 `_shape` 包成
+    `workitem-runtime-unavailable`,真因看不见。
+
+    **不在这里另写一套假件**:`workitem/workitem-ops/selftest_manager.py` 已经有
+    `MemoryRows`(内存版 InjectedStore)与 `FakeRuntime.ports()`,两个选测共用一份。
+    """
+    repo = os.path.dirname(os.path.dirname(HERE))          # tests → brain-mcp → repo
+    ops = os.path.join(repo, "workitem", "workitem-ops")
+    if ops not in sys.path:
+        sys.path.insert(0, ops)
+    import selftest_manager as HARNESS                       # noqa: PLC0415
+    from workitem.manager import configure_ports             # noqa: PLC0415
+    from workitem.model import WorkItem                      # noqa: PLC0415
+
+    runtime = HARNESS.FakeRuntime()
+    WorkItem.__store__.bind(HARNESS.MemoryRows())
+    # 只覆盖 `authorities` 一格:共用 harness 的闭集是给 `selftest_manager` 的
+    # (`project://oc`),而本文件的 fixture 用 `project://one-creator` 与 `agent://cto`。
+    # **不改 harness 本身** —— 那会动到另一个选测的基准。
+    ports = runtime.ports()
+    ports["authorities"] = lambda: {
+        "project_refs": ["project://one-creator"],
+        "goal_refs": [],
+        "role_refs": ["agent://cto"],
+        "hand_refs": [], "workflow_refs": [],
+        "board_refs_by_project": {},
+    }
+    configure_ports(**ports)
+    return runtime
+
+
 def main():
     tmp = tempfile.mkdtemp(prefix="oc-workitem-api-")
+    runtime = _wire_fake_runtime()
     saved_audit = os.environ.get("OC_MUTATION_AUDIT_LOG")
     os.environ["OC_MUTATION_AUDIT_LOG"] = os.path.join(tmp, "mutations.jsonl")
     bot = FakeMCP()
@@ -96,17 +134,35 @@ def main():
     assert set(cockpit.tools) == expected, sorted(set(cockpit.tools) ^ expected)
 
     async def exercise():
+        # ★ 2026-08-10:改成**按名传参**。原来是十个位置参数,而 G5 之后签名由
+        #   `WorkItemManager.workitem_create` 反射产出,**参数次序与旧手写工具不同**
+        #   (旧:request_id 在最前;新:project_ref 在最前、request_id 靠后)。
+        #   位置调用于是整体错位 —— `project_ref` 收到 None,报 `unknown project_ref`。
+        #   MCP 本来就是**按名**下发参数的,所以按名写既是修复,也更贴近真实调用。
         created = await bot.tools["workitem_create"](
-            "7195853d-f6f1-4b98-a17a-5ca750e40b5d", "Title", "Objective",
-            "project://one-creator", [], ["passes"], [],
-            {"kind": "feature", "intent": "build", "source": "founder",
-             "impact": "low", "urgency": "normal", "risk": "low",
-             "horizon": "this-cycle", "tags": []},
-            {"coordinator_role_ref": "agent://cto"},
-            {"mode": "mode-b"})
-        assert created["ok"] is True and created["workitem"]["id"] == "wi_test"
-        assert service.calls[0][2] == "principal://founder"
-        assert service.calls[0][1]["autonomy"] == {"mode": "mode-b"}, service.calls[0][1]
+            request_id="7195853d-f6f1-4b98-a17a-5ca750e40b5d",
+            project_ref="project://one-creator",
+            title="Title", objective="Objective",
+            goal_refs=[], success_criteria=["passes"], constraints=[],
+            labels={"kind": "feature", "intent": "build", "source": "founder",
+                    "impact": "low", "urgency": "normal", "risk": "low",
+                    "horizon": "this-cycle", "tags": []},
+            execution_policy={"coordinator_role_ref": "agent://cto"},
+            # ⚠️ `autonomy` 是**字符串闭集** `("mode-a","mode-b")`(model.py:189,
+            #    schema 同),不是 dict。旧 fixture 传 `{"mode": "mode-b"}` ——
+            #    走 FakeService 时没人校验,所以一直没露馅;走公民就当场红。
+            autonomy="mode-b")
+        # ★ 2026-08-10:G5 之后 create 走反射 → manager,**不再经 `service.create_with_root`**,
+        #   所以断言从「fake service 被这样调过」改成**盯真正的产出**。守的性质没变:
+        #   ① 归属恒来自调用者(`injected=created_by_ref`,参数指定不了)
+        #   ② autonomy 原样落盘
+        #   后者比原来更强 —— 它盯的是**写进去的东西**,不是中间调用的形状。
+        # `entry` 是落盘那一刻的行,`workitem` 是 bind_root 之后的行 —— 后者才是
+        # 建完的真实状态(真 store 上 bind_root 会顶 revision),后续 CAS 都用它。
+        entry = created["workitem"]
+        assert created["ok"] is True, created
+        assert entry["created_by_ref"] == "principal://founder", entry
+        assert entry["autonomy"] == "mode-b", entry
         got = await cockpit.tools["workitem_get"]("workitem://one-creator/wi_test")
         assert got["ok"] is True and got["execution"]["known"] is True
         listed = await cockpit.tools["workitem_list"]("project://one-creator")
@@ -114,11 +170,24 @@ def main():
         assert listed["ok"] is True and len(listed["items"]) == 1, listed
         assert listed["items"][0]["id"] == "wi_test"
         assert listed["filtered_not_mine"] == 1, listed
+        # ★ 2026-08-10:写口这一段整体改成**打在真被建出来的那件**上。
+        #   G5 之前 `FakeService` 是无状态的,`wi_test` 想改几次改几次、accept 完还能
+        #   cancel。走公民之后底下是**真的存储 + 真的状态机**:
+        #     · 地址得是 create 真写进去的那个(否则 `CitizenNotFound`)
+        #     · revision 得顺着涨(CAS 前置)
+        #     · accept 之后是终态,**同一件再 cancel 落不下去**(`from_=("active",)`)
+        #   所以 cancel 另建一件。读口(get/list)仍走 `FakeService` 的 `wi_test`,不变。
+        ref = "workitem://one-creator/%s" % entry["id"]
+        rev = entry["revision"]
         updated = await cockpit.tools["workitem_update"](
-            "workitem://one-creator/wi_test", {"title": "New"}, 2,
+            workitem_ref=ref, title="New", expected_revision=rev,
             approval_ref="records://approval:cockpit:workitem:wi_test-r2-update",
             approval_choice="once", approval_source="cockpit:workitem")
-        assert updated["ok"] is True and updated["workitem"]["revision"] == 3
+        # `@write` 的返回是 `{"ok", "entry"}`(与 create 同型),没有 `workitem` 键
+        #  —— 那是 `@transition` 才有的(accept/cancel 额外裹了收据与执行结果)。
+        assert updated["ok"] is True, updated
+        assert updated["entry"]["revision"] == rev + 1, updated
+        assert updated["entry"]["title"] == "New", updated
         rows = MUTATION.read()
         assert any(r.get("mutation") == "workitem_update"
                    and r.get("approval_ref") == "records://approval:cockpit:workitem:wi_test-r2-update"
@@ -126,11 +195,34 @@ def main():
                    and r.get("approval_source") == "cockpit:workitem"
                    for r in rows), rows
         accepted = await cockpit.tools["workitem_accept"](
-            "workitem://one-creator/wi_test", "repo://one-creator/index.yaml", 3)
-        assert accepted["workitem"]["status"] == "accepted" and accepted["receipt"]["ok"] is True
+            workitem_ref=ref, artifact_index_ref="repo://one-creator/index.yaml",
+            expected_revision=rev + 1)
+        assert accepted["workitem"]["status"] == "accepted", accepted
+        assert accepted["workitem"]["artifact_index_ref"] == "repo://one-creator/index.yaml", accepted
+        # 收据断言从「fake 说 ok」改成**盯 outcome** —— 共用 harness 的 receipt 端口
+        # 回的是 `{"outcome": ...}`。守的性质更准:盖的是「accepted」这一章。
+        assert accepted["receipt"]["outcome"] == "accepted", accepted
+
+        # cancel 另建一件 —— 上面那件已 accepted(终态)。
+        runtime.cancel_result = {"archived": ["41"]}
+        second = await bot.tools["workitem_create"](
+            request_id="0f1c2d3e-4a5b-6c7d-8e9f-0a1b2c3d4e5f",
+            project_ref="project://one-creator",
+            title="Second", objective="To be canceled",
+            goal_refs=[], success_criteria=["passes"], constraints=[],
+            labels={"kind": "feature", "intent": "build", "source": "founder",
+                    "impact": "low", "urgency": "normal", "risk": "low",
+                    "horizon": "this-cycle", "tags": []},
+            execution_policy={"coordinator_role_ref": "agent://cto"},
+            autonomy="mode-b")
+        assert second["ok"] is True, second
         canceled = await cockpit.tools["workitem_cancel"](
-            "workitem://one-creator/wi_test", 2)
-        assert canceled["ok"] is True and canceled["execution"]["archived"] == ["41"]
+            workitem_ref="workitem://one-creator/%s" % second["workitem"]["id"],
+            expected_revision=second["workitem"]["revision"])
+        assert canceled["ok"] is True, canceled
+        assert canceled["workitem"]["status"] == "canceled", canceled
+        # 归档结果**原样透出** —— 这条守的是「子图作废的产出不被吞掉」。
+        assert canceled["execution"]["archived"] == ["41"], canceled
 
         class BrokenService(FakeService):
             def view(self, ref):
@@ -190,14 +282,22 @@ def main():
             m2 = FakeMCP()
             workitem_api.register(m2, io=direct_io, principal="founder", role="cockpit",
                                   service=svc, tools={"workitem_create"})
-            await m2.tools["workitem_create"](
-                "7195853d-f6f1-4b98-a17a-5ca750e40b5d", "T", "O", "project://one-creator",
-                [], ["passes"], [],
-                {"kind": "feature", "intent": "build", "source": "founder", "impact": "low",
-                 "urgency": "normal", "risk": "low", "horizon": "this-cycle", "tags": []},
-                None, {"mode": "mode-a"})
-            assert svc.calls[0][2] == "principal://tseme", svc.calls[0]
-            assert svc.calls[0][1]["autonomy"] == {"mode": "mode-a"}, svc.calls[0][1]
+            # ★ request_id 换一个新的:走真存储之后 `mode="create"` 的**幂等**是真的,
+            #   沿用上面那条会命中去重、原样回那件 founder 的活,这条断言就假绿了。
+            owned = await m2.tools["workitem_create"](
+                request_id="b7c9e1a2-3d4f-5061-7283-94a5b6c7d8e9",
+                project_ref="project://one-creator", title="T", objective="O",
+                goal_refs=[], success_criteria=["passes"], constraints=[],
+                labels={"kind": "feature", "intent": "build", "source": "founder",
+                        "impact": "low", "urgency": "normal", "risk": "low",
+                        "horizon": "this-cycle", "tags": []},
+                execution_policy=None, autonomy="mode-a")
+            # 断言从「fake 被这样调过」改成**盯落盘的那行**:注册时 principal 写的是
+            # `founder`,而当前请求身份是 `tseme` —— 落下去的必须是后者。
+            # 这比原来强:原来只证明"传给了 service",现在证明"写进去了"。
+            assert owned["ok"] is True, owned
+            assert owned["workitem"]["created_by_ref"] == "principal://tseme", owned["workitem"]
+            assert owned["workitem"]["autonomy"] == "mode-a", owned["workitem"]
         finally:
             PC.reset(token)
 
