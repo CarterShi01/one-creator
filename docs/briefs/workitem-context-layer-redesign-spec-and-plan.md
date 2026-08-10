@@ -19,19 +19,62 @@
 
 ---
 
-## 1. 阶段总览与依赖
+## 1. 执行次序（按优先级，2026-08-11 定）
+
+> **创始人裁决**：自建。后端 + 前端 + Backlog 作 markdown 承载层，实现**手的平级 task 规划**。
+> 依据见 [`research/agent-coordination-landscape-2026-08.md`](../research/agent-coordination-landscape-2026-08.md)——市面上没有可嵌的协调件，全是要当主语的 orchestrator；`oc.db` 已经是那个部件。
+
+**排序判据**（依次应用）：① 先买信息再买实现——能决定"要不要做/做多大"的动作最先做；② 拆弹优先——现在就脆的东西先修；③ 依赖顺序；④ 同批次交付不可分割的东西不许拆开。
 
 ```
-S0 前置验证 ✅ 已完成
-    │
-    ├──────────────── 线 A（层 2，便宜，可先跑）────────────────┐
-    │   S5 卡=信箱四节 → S6 FINDING→INHERITED → S7 关单分流器   │
-    │   ↑ S6 的价值未验证；可在 Backlog 单机上先验，零 OC 改动   │
-    │                                                            │
-    └──────────────── 线 B（authority，贵，可后付）──────────────┤
-        S1 窄 spike → S2 拆卡脱钩 → S3 定序面就位 → S4 换人      │
-                                                                 ▼
-                                              S8 声明面收敛 → S9 ADR + design
+P0 · 买信息（零改动，两条并行，1–2 天）
+     ├ S6-验证   冷 agent 编译 spike（scratchpad）→ 决定层 2 设计成色
+     └ S3-1      41 个函数分堆（纯读代码）        → 决定 S4 真实报价
+                          │
+P1 · 拆弹 + 脱钩（独立价值，不依赖 S4）
+     └ S2        修 plan_tools 私有 API ★ + 废 aux planner 老路 + plan://contract
+                          │
+P2 · 定序面
+     ├ S1        窄 spike：并发领取 + 崩溃 reclaim
+     ├ S3-2      work_lease 从建议性升格为权威
+     └ 词汇裁决  卡状态对齐 A2A 8 态 + 裁 A2A/ACP 归属
+                          │
+P3 · 换人（最贵；S4 与 S4f 必须同批次交付）
+     └ S4 后端 ＋ S4f 前端 ＋ hermes-webui 显式退役
+                          │
+P4 · 层 2 兑现（到这里才有 Backlog 卡可承载四条边）
+     └ S5 卡=信箱 → S6 编译器 → S7 分流器
+                          │
+P5 · 收敛
+     └ S8 声明面 → S9 ADR + docs/design/
+```
+
+### 1.1 为什么是这个顺序
+
+| 阶段 | 为什么排在这 |
+|---|---|
+| **P0** | 两个动作都**零代码改动**，却各自消掉一个最大未知数：S6-验证决定 `FINDING→INHERITED` 值不值（不值则层 2 设计缩水一半，而那时你一行 OC 代码都没改）；S3-1 是 S4 报价的**唯一**前置。**先买信息，再买实现。** |
+| **P1** | ★ `plan_tools.py:346-351` 借 Hermes **私有 API** 解析 assignee，**Hermes 一降级就崩**，且改动只有三行换三行。它现在就脆——不该等到 S4 才发现。S2 其余部分（`plan://contract`）**本身就有独立价值**，不换看板也提升拆卡质量 |
+| **P2** | S4 要把卡语义与 run 语义分投两处，**词汇必须先定**（状态叫什么、A2A 还是 ACP），否则 S4 写完再改就是二次返工 |
+| **P3** | 最贵、最难回退。**`hermes-webui` 在这一步失去数据源**——它读 Hermes 的 `kanban.db`。所以 S4 后端与 S4f 前端**必须同批次交付**，且 `hermes-webui` 要显式停用或降级为只读+横幅。**不许让它静默显示陈旧数据**——那是最坏的一种失败 |
+| **P4** | 层 2 的四条边要落在 **Backlog 卡**上，所以必须等 P3。⚠️ 这意味着"最有价值但未验证"的 S6 被排在了昂贵的 P3 之后——**这正是 P0 那个验证 spike 必须先跑的理由**，它让 S6 在你付钱之前就有答案 |
+| **P5** | 声明面与 design 是**积分**，等实现稳了再改，避免文档追着代码跑 |
+
+### 1.2 如果要更保守
+
+**在 P2 结束后可以停下来重新决策。** 那时你已经拿到：拆卡脱钩完成 · 定序语义验证通过 · S4 报价精确 · 层 2 设计成色已知。
+
+此时若判断 S4 太贵，有现成的降级路线（记在设计档 §9.5.1b）：**Hermes 留任看板，Backlog 只当 markdown 承载层**——S4/S4f 整个跳过，风险塌一个数量级；代价是 authority 仍锁在 Hermes 的 SQLite、368 行补偿层一条不拆、「不锁死」没解决。
+
+### 1.3 依赖图（同前，供对照）
+
+```
+S0 ✅
+ ├─ S6-验证 ─┐（P0，零改动）
+ ├─ S3-1 ────┤
+ │           ▼
+ ├─ S2 ──────┼──▶ S1 · S3-2 · 词汇裁决 ──▶ S4 ＋ S4f ──▶ S5 ──▶ S6 ──▶ S7 ──▶ S8 ──▶ S9
+ └───────────┘
 ```
 
 | 阶段 | 干什么 | 阻断谁 |
@@ -41,13 +84,14 @@ S0 前置验证 ✅ 已完成
 | **S2** | 拆卡脱钩：修私有 API 依赖 + 废 aux planner 老路 + `plan://contract` | S4 |
 | **S3** | 定序面就位：41 个函数分堆 + `work_lease` 升格 | S4 |
 | **S4** | **authority 换人**：`kanban_tools` 后端换成 Backlog + `oc.db` | S8 |
+| **S4f** | **Cockpit 看板前端换数据源** + `hermes-webui` 显式退役（**与 S4 同批次**） | S8 |
 | **S5** | 卡 = 信箱：四个 SECTION + 写权闸 + `audience` 双投影 | S6/S7 |
 | **S6** | `FINDING → INHERITED` 沿 DAG 编译器 | — |
 | **S7** | 关单分流器（→ adr / design / learn_deposit） | — |
 | **S8** | carrier 表 / 文种闭集收敛 + 旧文种退役 | S9 |
 | **S9** | 立 ADR + 改 `docs/design/` | — |
 
-**线 A 与线 B 可并行**，且**建议先跑线 A 的 S6 验证**：`FINDING → INHERITED` 是整个设计里唯一的新发明，也是唯一价值未被验证的机制。它若是噪音，设计缩水一半——而那时你一行 OC 代码都没改。
+> ⚠️ **别把 S6 的「验证」和「实现」混为一谈。** `FINDING → INHERITED` 的**验证**在 P0（scratchpad，零 OC 改动）；它的**实现**在 P4（要有 Backlog 卡才能承载四条边）。这是本计划里唯一一处"验证与实现隔了整整三个阶段"的地方，也正是它必须在 P0 就验的理由。
 
 ---
 
@@ -316,6 +360,47 @@ kanban_tools（签名不变）
 - 不动 `HERMES_HOME`（86 处引用，是家/路径根，与看板无关）。
 - 不动 Hermes 的 cron（`cron_jobs` / `cron_scheduler` / `cron_adapter`）、`hermes chat`（ADR-0033 reflux 那条路）、`hermes_acp`。
 - **Hermes 不是被删除，是退回常驻事件入口 + 平级手。**
+
+---
+
+## 6.6 S4f —— Cockpit 看板前端：换数据源，不是重建
+
+> **2026-08-11 创始人裁决：自建**（后端 + 前端 + Backlog 作 markdown 承载层）。调研依据见 [`research/agent-coordination-landscape-2026-08.md`](../research/agent-coordination-landscape-2026-08.md)：市面上没有可嵌的协调件，全是要当主语的 orchestrator。
+
+### 6.6.1 现状（核实过，别凭印象猜）
+
+| | 真相 |
+|---|---|
+| `hermes-webui` | vendored、读 Hermes 的 `kanban.db` → **随 authority 换人一起死**，直接失去数据源 |
+| **OC Cockpit 前端** | **已存在且成规模**：`cockpit/web/` **105 个源文件**（`BoardView.tsx` · `BoardCardDrawer.tsx` · `CardGraphView.tsx`）· `panel/` 26 · `contract/` 22 · e2e + 视觉快照 |
+| 权威 | ADR-0083 + [`cockpit-board-surface-spec-and-plan.md`](cockpit-board-surface-spec-and-plan.md) |
+
+### 6.6.2 关键性质：契约层是生成物 + 带漂移闸
+
+`cockpit/contract/board-actions.gen.ts` 头注逐字：「生成物，**勿手改** —— 由 `tools/gen-cockpit-artifacts.py` 从 **brain 真相源**产出……由 `persona.py::BOARD_WRITES` 映射而来（`kanban_X` → `board.X`）……改这里只会让下一次 `--check` 报漂」。
+
+**所以：保契约、换契约背后的投影实现**——与 §6.2「保签名换实现」同一条策略，高一层。只要 intent 名不变，`board-actions.gen.ts` **一个字节不用改**。
+
+### 6.6.3 四件事
+
+| # | 做什么 |
+|---|---|
+| 1 | **重指投影**：`app/board_resources.py` + `cockpit_api.py` 从 Hermes kanban → `backlog_backend` + `oc.db`。`cockpit/contract/board.ts` **不动** |
+| 2 | **扩契约（新增，非重写）**：`BoardCardDetail` 加 `FINDING`（`audience: human`）· `BoardCardBrief` 加 lease holder + 过期倒计时 —— **Backlog 没有 lease 概念，这是 OC 独有的那一列** |
+| 3 | **跨项目统一视图**：Backlog per-project，50 项目的合并视图只能 OC 自己做 |
+| 4 | **`hermes-webui` 退役决策**：随 S4 一起停用，或保留只读到过渡期结束。**必须显式决定，不能让它静默显示陈旧数据** |
+
+### 6.6.4 验收
+
+- e2e（`board.spec.ts` / `board-view.spec.ts`）+ 视觉快照换数据源后**全绿**。
+- `gen-cockpit-artifacts.py --check` 无漂移。
+- 座舱上能看到 lease holder 与过期倒计时（今天没有的信息）。
+
+### 6.6.5 明确不做
+
+- **不重建通用看板 UI**（`BoardView` / `CardGraphView` / `BoardCardDrawer` 保留）。
+- **不放开 `BOARD_ACTIONS` 闭集** —— ADR-0083 §3 逐条判过：`claim` 不放行，认领是执行手的动作，人去 claim 会与 dispatcher 抢同一个 run。
+- **不嵌 `backlog browser`**（per-project · 无认证 · 可写 = 绕过 Brain 的写路径）。但**过渡期可用它顶单项目深看**，OC 前端不必第一版全功能。
 
 ---
 
