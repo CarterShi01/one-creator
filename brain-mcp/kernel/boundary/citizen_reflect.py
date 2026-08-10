@@ -82,10 +82,13 @@ def tool_specs(manager_cls, *, only=None):
     out = []
     for name, fn in manager_cls.methods():
         kind = fn.__kind__
-        if fn.__operation__.status != "implemented":
+        operation = fn.__operation__
+        if operation.status != "implemented":
             continue
         if kind == "read" and getattr(fn, "__address__", None):
             continue                                   # 有地址的走 resource
+        if operation.exposure != "tool":
+            continue        # `exposure="internal"` —— 只在实现层存在,不上手的工具面
         if only is not None and name not in only:
             continue
         input_schema = schema.of(fn)

@@ -45,6 +45,16 @@ MANAGERS = {                                       # 迁一个加一行
 }
 
 
+def _write_methods(manager_cls):
+    """全部写族方法,**按 kind 定义序**。`manifest.mutations` 收的是"谁能改这个域的
+    truth",四种写形态一视同仁 —— 只登记 `@write` 会漏掉状态机与台账。"""
+    from domain.operation import WRITE_KINDS
+    out = []
+    for kind in WRITE_KINDS:
+        out.extend(manager_cls.methods(kind=kind))
+    return out
+
+
 def _load(domain):
     module_name, class_name = MANAGERS[domain].split(":")
     module = __import__(module_name, fromlist=[class_name])
@@ -76,20 +86,20 @@ def build(manager_cls):
     read_items.sort(key=lambda item: item["uriTemplate"])
 
     mutations = []
-    for name, fn in manager_cls.methods(kind="write"):
+    for name, fn in _write_methods(manager_cls):
         operation = fn.__operation__
         forbidden = sorted(field for field, spec in operation.target.__fields__.items()
                            if spec.write_locked)
         mutations.append({
             "name": name,
-            "kind": "upsert",
+            "kind": operation.manifest_kind,
             "writes": list(operation.writes),
             "forbidden_fields": forbidden,
             "approval": (operation.approval.name if operation.approval else "none"),
             "tool": name,
             "api_binding": extra["mutation_api_binding"],
             "implemented_by": "%s/manager.py" % domain,
-            "command_exposure": "l3",
+            "command_exposure": operation.command_exposure,
             "validate_after": [validator.command() for validator in operation.validators],
             "status": operation.status,
         })
@@ -130,7 +140,10 @@ def build(manager_cls):
             "l1": {"command_bundle": (extra["commands"][0]["name"]
                                       if extra.get("commands") else domain)},
             "l2": {"resources": list(extra.get("disclosure_l2") or [])},
-            "l3": {"tools": [m["name"] for m in mutations]},
+            # `exposure="internal"` 的写**仍进 mutations**(manifest 得如实说
+            # 谁能改这个域的 truth),但**不进 L3 披露包** —— 手面上没有那个动词。
+            "l3": {"tools": [m["name"] for m in mutations
+                             if m["command_exposure"] == "l3"]},
         },
     }
     return document

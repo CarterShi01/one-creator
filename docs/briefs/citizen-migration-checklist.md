@@ -93,6 +93,13 @@ G8  删旧路          逐样删,每样跑一次回归
 @compile(gate=)                                                     # 给手的 LLM 编译素材
 ```
 
+**`@write(exposure="internal")`** = 这个写**不上 MCP 工具面**,只在实现层存在。
+与 manifest 的 `command_exposure` **正交**:后者只管"进不进 L3 披露包",工具照样注册。
+用于「一个手写 façade 在底下分派到两个 typed 写」(`team_upsert(scope=role|resource)`)——
+两个都注册就等于给手的 LLM 同一件事两个动词,那正是要压的熵。
+internal 的写**仍进 manifest 的 mutations**(manifest 得如实说谁能改这个域的 truth),
+只是 `command_exposure: hidden` 且不进 `disclosure.l3.tools`。
+
 `@document` 与 `@write` 的两处硬差别:**签名里没有主键参数**(单例问"哪一份"没有意义);
 **"没给 = 不碰"**而不是"保留旧值"(它不兼管新建,不需要兜底),
 所以**清空一个字段要给显式空值**(`[]` / `""`),给 `None` 等于没提。

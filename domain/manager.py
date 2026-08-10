@@ -78,11 +78,17 @@ def read(*, address=None, visibility="scoped", name=None, title=None,
                  title=title, list_title=list_title, priority=priority, listing=listing)
 
 
-def write(*, target, fields, approval=None, revalidate=(), writes=(), status="implemented"):
-    """写面。目标、可改字段、校验和落点共同组成一个 `OperationSpec`。"""
+def write(*, target, fields, approval=None, revalidate=(), writes=(),
+          exposure="tool", status="implemented"):
+    """写面。目标、可改字段、校验和落点共同组成一个 `OperationSpec`。
+
+    `exposure="internal"` = **不上 MCP 工具面**,只在实现层存在。
+    用于「一个手写 façade 在底下分派到两个 typed 写」这种形状:
+    两个都注册就等于给手的 LLM 同一件事两个动词。
+    """
     spec = OperationSpec("write", target=target, patch_fields=tuple(fields),
                          approval=approval, validators=tuple(revalidate),
-                         writes=tuple(writes), status=status)
+                         writes=tuple(writes), exposure=exposure, status=status)
     # 保留旧属性是为了让迁移期的静态工具可读;值全部来自同一个 typed spec。
     return _mark("write", operation=spec, approval=spec.approval,
                  revalidate=spec.validators, writes=spec.writes)

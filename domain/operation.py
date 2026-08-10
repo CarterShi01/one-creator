@@ -82,6 +82,13 @@ class OperationSpec:
     # kind="write" 专用:upsert(缺省)| create(只建不改,配幂等键)
     mode: str = "upsert"
     idempotency_param: str | None = None
+    # 写族通用:这个写**上不上手的 MCP 工具面**
+    #   tool      注册成 MCP 工具(缺省)
+    #   internal  只在实现层存在 —— 反射**不注册工具**,manifest 里 command_exposure=hidden
+    # 与 `command_exposure` 正交:后者只管"进不进 L3 披露包",工具照样注册。
+    # 需要 internal 的场景:一个手写 façade(`team_upsert(scope=...)`)在底下分派到
+    # 两个 typed 写。两个都上工具面就等于给手的 LLM 同一件事两个动词 —— 那正是要压的熵。
+    exposure: str = "tool"
 
     def __post_init__(self):
         object.__setattr__(self, "patch_fields", tuple(self.patch_fields))
@@ -93,6 +100,10 @@ class OperationSpec:
             raise ValueError("未知 operation kind:%s" % self.kind)
         if self.status not in ("implemented", "planned", "deprecated"):
             raise ValueError("未知 operation status:%s" % self.status)
+        if self.exposure not in ("tool", "internal"):
+            raise ValueError("未知 operation exposure:%s" % self.exposure)
+        if self.exposure != "tool" and self.kind not in WRITE_KINDS:
+            raise ValueError("exposure 只对写族有意义 —— 读面的暴露由 @read(visibility=) 管")
         if any(not isinstance(item, str) or not item for item in (*self.patch_fields, *self.writes)):
             raise TypeError("patch_fields/writes 必须是非空字符串")
         if len(set(self.patch_fields)) != len(self.patch_fields):
@@ -136,6 +147,11 @@ class OperationSpec:
             raise ValueError("mode/idempotency_param 只对 kind=write 有意义")
 
     # ── 反射用 ────────────────────────────────────────────────────────────
+    @property
+    def command_exposure(self):
+        """manifest 里那个 `command_exposure`。internal 的写不进 L3 披露包。"""
+        return "l3" if self.exposure == "tool" else "hidden"
+
     @property
     def writes_truth(self):
         return self.kind in WRITE_KINDS

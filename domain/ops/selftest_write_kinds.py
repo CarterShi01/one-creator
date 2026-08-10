@@ -259,6 +259,34 @@ def main():
     expect("㉕ @document 签名里混进 key 参数应拒(单例没有「哪一份」)", TypeError,
            document_needs_no_key)
 
+    print("── exposure=internal(实现层的写,不上手面)──────────────────")
+
+    class Hidden(Manager, owns=[Ticket], profile="hidden-manager", domain="hid"):
+        """有一个只在实现层存在的写。"""
+
+        @write(target=Ticket, fields=("title",))
+        def ticket_face(self, slug: str, title: str = None):
+            """façade —— 上工具面的那个。"""
+            return Ticket.upsert(slug, {"title": title})
+
+        @write(target=Ticket, fields=("title",), exposure="internal")
+        def ticket_inner(self, slug: str, title: str = None):
+            """底下那个 typed 写 —— 不上工具面。"""
+            return Ticket.upsert(slug, {"title": title})
+
+    faces = dict(Hidden.methods(kind="write"))
+    chk("㉖ internal 的写照样是一等写(能 invoke、契约照跑)",
+        Hidden().invoke("ticket_inner", "t1", "Inner") and Ticket.get("t1").title == "Inner")
+    chk("㉗ manifest 的 command_exposure 分得开",
+        (faces["ticket_face"].__operation__.command_exposure,
+         faces["ticket_inner"].__operation__.command_exposure) == ("l3", "hidden"))
+    from domain import OperationSpec
+    expect("㉘ exposure 只对写族有意义(读面的暴露归 @read(visibility=))", ValueError,
+           lambda: OperationSpec("read", exposure="internal"))
+    expect("㉙ 未知 exposure 值当场拒", ValueError,
+           lambda: OperationSpec("write", target=Ticket, patch_fields=("title",),
+                                 exposure="maybe"))
+
     print("── 越权 ───────────────────────────────────────────────────")
     expect("⑩ 绕过 invoke 直调 transition 应拒", CitizenError,
            lambda: Ticket.transition("t1", 1))
