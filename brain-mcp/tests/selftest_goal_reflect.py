@@ -112,7 +112,10 @@ def _schema_coverage():
                     "standard": "健康判据五字", "status": "paused", "budget": 0,
                     "objects": ["Note"]})
     chk("④ slug 形状被接住(areas.slug pattern)",
-        any("形状非法" in e for e in probe.check()), probe.check())
+        # ⚠️ 断言盯【行为】不盯【话术】(2026-08-10 修):原来写的是
+        #    `any("形状非法" in e ...)`,`93f78aa2` 把这句文案改成"形状不合"之后
+        #    这条就红了 —— 闸一直是好的,红的是断言。文案不是契约,别拿它当判据。
+        any("slug" in e for e in probe.check()), probe.check())
 
     # 反向:schema 里**没有**但类**更强**的那条 —— area 必须是 active 领域
     chk("④ area 活引用比 schema 更强(schema 只查 slug 形状)",
