@@ -80,9 +80,9 @@ S0 ✅
 | 阶段 | 干什么 | 阻断谁 |
 |---|---|---|
 | **S0** | 前置验证（落点 · 编辑粒度 · 运行时 · 接入形态） | ✅ 已完成 |
-| **S1** | 窄 spike：并发领取 + 崩溃 reclaim（不进 OC 代码库） | S3 |
+| **S1** | 窄 spike：并发领取 + 崩溃 reclaim | ✅ **已完成**（落成常驻选测 `selftest_work_claim.py`，21/21） |
 | **S2** | 拆卡脱钩：修私有 API 依赖 + 废 aux planner 老路 + 拆卡契约 | ✅ **已完成** |
-| **S3** | 定序面就位：41 个函数分堆 + `work_lease` 升格 | S4 |
+| **S3** | 定序面就位：41 个函数分堆 + `work_lease` 升格 | ✅ **已完成** |
 | **S4** | **authority 换人**：`kanban_tools` 后端换成 Backlog + `oc.db` | S8 |
 | **S4f** | **Cockpit 看板前端换数据源** + `hermes-webui` 显式退役（**与 S4 同批次**） | S8 |
 | **S5** | 卡 = 信箱：四个 SECTION + 写权闸 + `audience` 双投影 | S6/S7 |
@@ -148,7 +148,11 @@ MCP →  不接
 
 ---
 
-## 3. S1 —— 窄 spike（不进 OC 代码库）
+## 3. S1 —— 窄 spike ✅ 已完成（2026-08-11）
+
+> **改了落点**：计划写的是「scratchpad 一次性脚本」，实际落成**常驻选测** `brain-mcp/tests/selftest_work_claim.py`（21/21）。理由：S3-2 之后 `acquire`/`verify` 是真代码不是模拟，一次性脚本验完就没了，而这几条正是 S4 换后端时最容易被无声改坏的语义。
+>
+> **验收结果**：并发 8 只手领同一张卡恰好 1 只拿到（真起线程 + barrier，顺序调用证明不了 `BEGIN IMMEDIATE`）· 崩溃后可 reclaim 且**手1 迟到的 complete 被拒、理由是「手2 持有」而非「已过期」** · 同一 holder 换 run 续租且旧 run 立即失效 · `verify` 只读不续租 · fail-closed · 呈现层与权威层同源无第二条路径。
 
 **目标**：在把 `oc.db` 升格为权威之前，先证明"两只手并发领取 + 崩溃 reclaim"这套语义端到端跑得通。
 
@@ -286,7 +290,33 @@ brain-mcp/domains/execution/kanban_tools.py  1160 行 / 41 个公开函数
 
 ⚠️ 调用点计数按 `K.<fn>` / `kanban.<fn>` / `kanban_tools.<fn>` 三种别名 grep 得出，量级可信、个位数可能有偏差。**动工前重跑一次。**
 
-### 5.2 步骤 3-2：`work_lease` 升格为权威
+### 5.1b 词汇裁决 ✅ 已完成（2026-08-11）—— 结论是**不对齐**
+
+> ⚠️ **本节推翻了调研档 §6.4 的建议**（「对齐命名到 A2A 8 态 = 零成本换未来互操作」）。核实之后：**不是零成本，会丢信息。**
+
+**裁决 1：卡状态不改名。**
+
+| | 值 |
+|---|---|
+| OC 今天 | `triage · todo · ready · running · blocked · done · archived · unknown` |
+| A2A 8 态 | `SUBMITTED · WORKING · COMPLETED · FAILED · CANCELED · INPUT_REQUIRED · REJECTED · AUTH_REQUIRED` |
+
+两边**不是一一对应**，硬对齐会丢的正是 OC 最要紧的那部分：
+
+- `triage`（还没拆）· `ready`（**依赖已满足、可领**）→ **A2A 里没有对应物**，因为 A2A 没有 DAG 概念。丢掉 `ready` 等于丢掉整个依赖语义。
+- `unknown` → A2A 没有。而它是 OC 一条**诚实值**：`egress.py::board_status` 认不出就给 `unknown`，**绝不兜进 `ready`**——「把一张 done 卡显示成待办，比显示成 unknown 危险得多」。
+- 反向：A2A 的 `AUTH_REQUIRED` / `REJECTED` 在 OC 无对应。
+- `BOARD_COLUMNS` 的列序直接是这套值，改名等于改 UI 契约。
+
+**裁决 2：对齐点放在出境边界，不放在内部。**
+
+真要跟外部 agent 通信时，在 `egress.py::board_status` 加一张 A2A 映射表即可——**那里本来就在做同类工作**（Hermes status → 契约闭集 + legacy 归并），且归并「发生在 Brain 投影侧，不在前端——否则每个消费者都要自带一份映射表，漂了都不知道」。同一个位置、同一条纪律。
+
+**裁决 3：A2A / ACP 不存在词汇分裂——先前的担心不成立。**
+
+`pending.py` 照抄的是 ACP 的 **`PermissionOptionKind`**（一次 HITL 请求的选项种类），**不是任务状态枚举**；它对 pending 的定义是**一条规则**——「出现过 `OC_HITL_REQUEST` 且没有同 `request_id` 的 `OC_HITL_RESOLVED`」。**没有第二套状态词汇**，因此没有分裂需要裁。
+
+### 5.2 步骤 3-2：`work_lease` 升格为权威 ✅ 已完成（2026-08-11）
 
 **现状**：`brain-mcp/domains/work/work_lease.py`（192 行）已实现 `BEGIN IMMEDIATE` 内的过期淘汰 + 判定 + 续租/新领、TTL 45min（`OC_WORK_LEASE_SECS`）、holder 身份（`user/hand`）、终态即时 `release()`。
 

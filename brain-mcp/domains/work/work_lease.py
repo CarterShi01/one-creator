@@ -5,9 +5,18 @@ work_next 各自把同批卡完整重做一遍——数据层有 run-id 守卫�
 有效期内(默认 45min,OC_WORK_LEASE_SECS 覆盖)其他 work_next 调用者看到它在
 `leased`(已被别手领取中)而非 `awaiting` —— 第二只手当场知道"有人在做",不再重复劳动。
 
-设计边界(有意为之):
-- 这是**建议性乐观锁**,不是强一致 claim——bridge 仍是 run 的唯一持有者(ADR 0010 不动);
-  租约只影响 work_next 的**呈现**,不写 board、不碰原生状态机。
+设计边界(**2026-08-11 起分两层,读的时候别混**):
+
+- **呈现层**(`split_and_acquire` / `split_and_acquire_multi`)——仍是**建议性乐观锁**:
+  只影响 work_next 的呈现,不写 board、不碰原生状态机。bridge 还持有真 run 时,
+  这是唯一站得住的边界(ADR 0010 不动)。
+- **权威层**(`acquire` / `verify` / `held_by`,S3-2 新增)——**没有租约就不许写**。
+  Hermes 降为平级手之后,原本让位给 bridge 的那半权力回到这里。
+
+★ **事务实现一行没改**:同一张表、同一段 `BEGIN IMMEDIATE`、同样的 TTL 与 holder 语义。
+  变的只是**授权语义** —— 选型档 §5.1 那句「改归属,不是造轮子」指的正是这件事。
+  `run_id` 从此必须写(此前恒 NULL):权威 claim 必须把租约绑到一次具体的 run 上,
+  否则"迟到的 complete"无从拒绝。
 - TTL 过期自动回到 awaiting(手挂了不永久卡死);work_signal 任何终态即时释放。
 - 存储(ADR 0097 W3):`oc.db` 的 `work_lease` 表,`(board, card_id)` 为键,**不导出**
   (瞬时、带 TTL——恢复一个过期的租约比没有更糟,见 `docs/design/runtime-storage-plane.md` §4)。
@@ -106,9 +115,13 @@ def split_and_acquire(board, cards, holder=None):
         with _conn() as conn:
             with oc_store.txn(conn):
                 # 过期的先淘汰 —— 与旧实现 `_read()` 时过滤 TTL 是同一时机(读入时清)。
+                # ★ 判据走 `expires_at`,不再用 `acquired_at < now - TTL`(S3-2 顺修)。
+                #   `expires_at` 这一列 INSERT 时一直在写,却**从没有被读过** —— 旧判据用的是
+                #   **当前**的 TTL 去回算,于是改一次 `OC_WORK_LEASE_SECS` 会追溯性地改变
+                #   已存在租约的有效期。按写入时钉住的 `expires_at` 判才是那一列存在的理由。
                 conn.execute(
-                    "DELETE FROM work_lease WHERE board=? AND acquired_at < ?",
-                    (board_key, now - TTL))
+                    "DELETE FROM work_lease WHERE board=? AND expires_at < ?",
+                    (board_key, now))
                 for card in cards:
                     tid = card.get("id")
                     if not tid:
@@ -178,6 +191,123 @@ def split_and_acquire_multi(cards, holder=None, default_board=None):
     # 按输入顺序还原 —— 分组是实现细节,调用方不该看到卡被按板重排。
     fresh_all = [card for card in (cards or []) if id(card) in fresh_by_id]
     return fresh_all, leased_all
+
+
+# ── 权威 claim(S3-2,2026-08-11)────────────────────────────────────────────────
+#
+# 上面的 `split_and_acquire` 是**呈现层**原语:它回答"work_next 该把哪些卡端给这只手",
+# 只影响呈现,不写 board、不碰状态机 —— 那是 bridge 还持有真 run 时唯一站得住的边界。
+#
+# 下面三个是**权威层**原语,回答的是另一个问题:"这只手现在到底能不能动这张卡"。
+# 判据从「先想想是不是你的」变成「没有租约就不许写」。
+#
+# ★ 事务实现一行没改 —— 同一张表、同一段 `BEGIN IMMEDIATE`。变的只是**授权语义**:
+#   Hermes 降为平级手之后,原本让位给 bridge 的那半权力回到这里。选型档 §5.1 那句
+#   「改归属,不是造轮子」指的就是这三个函数。
+#
+# `run_id` 从此**必须写**。此前它恒为 NULL(呈现层不需要它),而权威 claim 必须把
+# 租约与一次具体的 run 绑起来 —— 否则"迟到的 complete"无从拒绝:一只崩过的手重连回来
+# 说"我做完了",没有 run_id 就分不清它说的是不是当前这一轮。
+
+
+def acquire(board, card_id, holder, run_id):
+    """权威领取一张卡。返回 ``{ok, holder, run_id, reason}``。
+
+    ``ok=True`` 的三种情形:无租约(新领)· 租约已过期(接管)· 本来就是自己持有(续租)。
+    ``ok=False`` 只有一种:租约鲜活且属于**别人**。
+
+    ★ **同一 holder 换 run 也算续租**,并把 `run_id` 更新为新的 —— 一只手崩溃后重连、
+      起了新 run 继续做同一张卡,是正常路径不是异常。此时旧 run_id 立即失效,
+      于是那只手**旧 run 的迟到 complete 会被 `verify` 拒**(正是要的效果)。
+
+    fail-closed:任何异常 → `ok=False`。与 `split_and_acquire` §③ 同向 ——
+    领不到有人会喊,领错了没人会喊。
+    """
+    try:
+        now = time.time()
+        me = holder_key(holder)
+        board_key = str(board or "")
+        if not card_id:
+            return {"ok": False, "reason": "card_id 缺失"}
+        with _conn() as conn:
+            with oc_store.txn(conn):
+                conn.execute("DELETE FROM work_lease WHERE board=? AND expires_at < ?",
+                             (board_key, now))
+                row = conn.execute(
+                    "SELECT holder, run_id, expires_at FROM work_lease WHERE board=? AND card_id=?",
+                    (board_key, card_id)).fetchone()
+                if row is not None and (me == "?" or row["holder"] != me):
+                    return {"ok": False, "holder": row["holder"], "run_id": row["run_id"],
+                            "reason": "租约由 %s 持有,尚未过期" % row["holder"]}
+                if row is None:
+                    conn.execute(
+                        "INSERT INTO work_lease(board, card_id, holder, run_id, acquired_at, expires_at)"
+                        " VALUES (?,?,?,?,?,?)",
+                        (board_key, card_id, me, run_id, now, now + TTL))
+                else:
+                    conn.execute(
+                        "UPDATE work_lease SET run_id=?, acquired_at=?, expires_at=?"
+                        " WHERE board=? AND card_id=?",
+                        (run_id, now, now + TTL, board_key, card_id))
+        return {"ok": True, "holder": me, "run_id": run_id,
+                "reason": "renewed" if row is not None else "acquired"}
+    except Exception as exc:  # noqa: BLE001 — fail-closed,见模块 docstring §③
+        return {"ok": False, "reason": "租约不可用(%s)" % type(exc).__name__}
+
+
+def verify(board, card_id, holder, run_id):
+    """写闸:这只手带着这个 run,现在能不能动这张卡?返回 ``{ok, reason}``。
+
+    **每一次写卡之前都要过这里**(法则 2:先拿租约,再写文件)。四种拒绝:
+
+    1. 没有租约 —— 过期了或从没领过
+    2. 租约属于别人
+    3. 租约属于我,但 `run_id` 对不上 —— **这就是"迟到的 complete"**:
+       我崩过、别人接管过、或我自己起了新 run,这一条来自一个已被取代的 run
+    4. 租约层不可用 —— fail-closed,不写
+
+    ⚠️ **只读、不续租。** 校验顺手续租会让一只挂死的手靠反复重试把租约永久续下去,
+    别的手永远接不了管。续租只在 `acquire` 里发生 —— 那是一个显式的"我要接着做"。
+    """
+    try:
+        now = time.time()
+        me = holder_key(holder)
+        with _conn() as conn:
+            row = conn.execute(
+                "SELECT holder, run_id, expires_at FROM work_lease WHERE board=? AND card_id=?",
+                (str(board or ""), card_id)).fetchone()
+        if row is None:
+            return {"ok": False, "reason": "无租约(未领取或已过期)"}
+        if float(row["expires_at"] or 0) < now:
+            return {"ok": False, "reason": "租约已过期"}
+        if me == "?" or row["holder"] != me:
+            return {"ok": False, "reason": "租约由 %s 持有" % row["holder"]}
+        if str(row["run_id"]) != str(run_id):
+            return {"ok": False,
+                    "reason": "run 已被取代(租约上是 %s,你带的是 %s)" % (row["run_id"], run_id)}
+        return {"ok": True, "reason": "held"}
+    except Exception as exc:  # noqa: BLE001 — fail-closed:租约层不可用 → 不许写
+        return {"ok": False, "reason": "租约不可用(%s)" % type(exc).__name__}
+
+
+def held_by(board, card_id):
+    """只读投影:这张卡的租约现状 ``{holder, run_id, expires_in_s}``,没有则 None。
+
+    给座舱用(S4f 要在卡上显示 holder 与过期倒计时 —— Backlog 没有 lease 概念,
+    这一列只能由这里出)。
+    """
+    try:
+        now = time.time()
+        with _conn() as conn:
+            row = conn.execute(
+                "SELECT holder, run_id, expires_at FROM work_lease WHERE board=? AND card_id=?",
+                (str(board or ""), card_id)).fetchone()
+        if row is None or float(row["expires_at"] or 0) < now:
+            return None
+        return {"holder": row["holder"], "run_id": row["run_id"],
+                "expires_in_s": int(float(row["expires_at"]) - now)}
+    except Exception:  # noqa: BLE001 — 投影读不到就是没有,不崩座舱
+        return None
 
 
 def release(board, task_id):
