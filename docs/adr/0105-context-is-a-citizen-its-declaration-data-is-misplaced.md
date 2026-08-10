@@ -1,7 +1,7 @@
 ---
 id: "0105"
 title: "Context 是一级公民,不是元规范:它填不满骨架第一段是因为声明数据放错了地方(在 domain.yaml,不在 core/)"
-status: proposed
+status: accepted
 date: 2026-08-10
 deciders: [founder]
 tags: [context, citizen, declaration, manifest, citizen-migration, carriers]

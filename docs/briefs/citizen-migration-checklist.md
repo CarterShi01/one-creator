@@ -208,6 +208,7 @@ revalidate · 红则整文件回滚)在 `Citizen.upsert/transition/append` 里,*
 | 6 | **重定向只到一半** | store 指 fixture、归一器仍读真声明源 → **测试假绿** |
 | 7 | **旧路的"数据丢失"不要照抄** | `_apply_project` 局部更新会丢 `title`/`category`/`division`。这类**记成「已知改进」**,别为了对等去复刻 bug |
 | 8 | **别顺手删别人的测试** | 我删 project 落地测试时把 team 那条也带走了 —— 迁 X 只碰 X 的 |
+| 9 | **`key=` 要在两处对齐** | `Citizen(key="name")` 与 `YamlList(..., key=...)`(默认 `"slug"`)不一致 → 落盘写出 `- slug: …`,而 schema 是 `additionalProperties: false`。**影子比对看不见它**(读面走 `rows()`,不经 `render_entry`)—— 只有证明 #2 抓得到。team 实测(2026-08-10) |
 
 ---
 

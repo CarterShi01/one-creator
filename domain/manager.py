@@ -253,12 +253,14 @@ class Manager:
                 raise TypeError("%s.%s target 不在 owns" % (cls.__name__, name))
             fields = spec.target.__fields__
             parameters = set(inspect.signature(fn).parameters) - {"self", "cls"}
-            # 单例文档没有 `__key__` —— 别在这里 `getattr(..., None)` 兜底,
+            # 签名里用的是 **`__key_param__`(参数名)**,不是 `__key__`(存储键名)——
+            # 两者默认同名,workitem 是唯一分开的(`ref` vs `workitem_ref`)。
+            # 单例文档没有主键 —— 别在这里 `getattr(..., None)` 兜底,
             # 那会把"这个类型根本没有主键"和"忘了声明主键"混成同一件事。
             if spec.kind == "document" or spec.key_source == "derived":
                 expected = set()          # 单例没有主键;派生主键不由调用方给
             else:
-                expected = {spec.target.__key__}
+                expected = {spec.target.__key_param__}
             expected |= set(spec.injected)
             if spec.precondition is not None:
                 expected.add(spec.precondition.param)

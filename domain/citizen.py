@@ -227,14 +227,27 @@ def _ordered_dict(obj, cls, out):
 class Citizen:
     __store__ = None
     __key__ = "slug"
+    __key_param__ = "slug"
     __fields__ = {}
     __key_field__ = None
     __invariants__ = ()
 
-    def __init_subclass__(cls, *, store=None, key="slug", key_field=None, **kw):
+    def __init_subclass__(cls, *, store=None, key="slug", key_field=None,
+                          key_param=None, **kw):
+        """`key` 是**存储里的键名**,`key_param` 是**操作签名里的参数名**。
+
+        两者默认同名,在 goal/project 上恰好都是 `slug`,所以打样期看不出它们是两件事。
+        workitem 的存储列叫 `ref`(`workitem://<project>/<id>`),而它的工具参数
+        自古叫 `workitem_ref` —— 让 `__key__` 同时兼这两个职,就会把一个**存储实现细节**
+        泄漏成**破坏性的工具改名**。所以拆开(2026-08-10 · A3 · handoff 013 §1)。
+
+        ⚠️ 只有 workitem 需要它。goal/project/team 的两个名字本来就一样,
+        **不要为了对称给它们显式写一遍** —— 那会让"这里有两件事"这个信息被稀释成噪音。
+        """
         super().__init_subclass__(**kw)
         cls.__store__ = store
         cls.__key__ = key
+        cls.__key_param__ = key_param or key
         cls.__key_field__ = key_field or Field(nonempty=True, pattern=KEY_RE.pattern)
         cls.__key_field__.name = key
         cls.__key_field__.annotation = str

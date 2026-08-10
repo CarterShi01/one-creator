@@ -153,7 +153,7 @@ def of(fn):
             annotation = str
         operation = getattr(fn, "__operation__", None)
         target = operation.target if operation and operation.kind == "write" else None
-        if target is not None and name == target.__key__:
+        if target is not None and name == target.__key_param__:
             properties[name] = of_field(target.__key_field__)
         elif target is not None and name in operation.patch_fields:
             properties[name] = of_field(target.__fields__[name])
