@@ -96,26 +96,38 @@ truth:
 **`owns` / `does_not_own` 这两个字段在实际 manifest 里根本没写**
 (它们昨天才由 `fea830c7` 进 schema)。
 
-### 1.2 为什么会这样
+### 1.2 ⚠️ 上一节的论证有一半站不住(2026-08-10 由 lane-b 纠正)
 
-`f1543fed` 按 ADR 0101 删掉 `memory/` 顶层(判据:只有一份 manifest,没有 `core/`、没有 `*-ops/`)。
-**Memory 的 carrier 与 5 个 mutation 无处安放,被塞进了 context。**
+我原本写的是「context 吞了 memory,这是第四次同型错误」。**那个读法不成立**,
+lane-b 核了两侧的**时间顺序**,证据反过来:
 
-这是**第四次**同型的事:
+- **ADR 0101 是有意把正文归属交给 context 的**。`context/domain.yaml` 的 `carriers[]` 里
+  `global-notes` / `project-memory` / `runlog` 三条,`truth_owner` **如实写着 `context`**
+  (我复核过,确实如此)。这不是漂移,是**被声明的选择**。
+- 而 §4.6 那段 `does_not_own: memory bodies` 是 `memory/` 还**是顶层域时**写的。
+  `f1543fed` 同一个提交既做了迁入、又改了这份设计文档,**却没碰 §4.6**。
 
-| 谁 | 装了什么不属于它的 | 谁拆的 |
-|---|---|---|
-| `team` | 全系统能力目录 | ADR 0099 |
-| `context` | Domain Manifest 协议(978 行) | ADR 0101 |
-| `capability` | 半套骨架当顶层 | ADR 0101 |
-| **`context`(again)** | **Memory 的全部写面** | **未拆** |
+> **⇒ 矛盾的两侧里,陈的是设计文档,不是 manifest。**
+> 「context 吞了 memory」与「§4.6 是 ADR 0101 漏改的残留」是同一份证据的两种读法,
+> 而后者有提交顺序支持。**留着这段是因为它本身就是个教训**:
+> 看到「代码违反设计」,先问哪一侧更新 —— 我没问,直接判了代码有罪。
 
-### 1.3 结论
+### 1.2b 重开 `memory/` 会是第五次同型错误
 
-**不迁。先拆。** 理由是迁移会把这个错**固化进类**:
+原文给的两个前置选项里,第一个(重开 `memory/` 并补齐三条判据)**按构造不可能**:
+memory 的正文根在 `$OC_MEMORY_ROOT` / `$HERMES_HOME`,**在仓外、由环境变量定位**,
+没有一行 as-code 声明数据可放进 `core/`。建一个空的 `memory/core/` = 半套骨架当顶层
+= ADR 0101 刚拆掉的 `capability/` 那个错。
 
-`ContextManager` 若照现状反射,它的 `@write` 会是 5 个 memory 方法 —— 那时
-「context 不拥有正文」就从**一句被违反的设计**变成**一段被执行的代码**,拆起来贵一个数量级。
+第二个选项(「认定它是 brain-mcp 的运行期域」)**不是待建的未来态,它就是现状** ——
+5 个 mutation 的 `implemented_by` 全部指向 `brain-mcp/domains/memory/` 或 `brain-mcp/app/`。
+
+### 1.3 结论(2026-08-10 修订)
+
+**不迁。但理由不是「先拆 Memory」——「先答一个问题」。**
+
+原结论说「迁移会把被违反的设计固化进类」。§1.2 之后那个理由弱了(设计文档才是陈的那侧),
+但**不迁的结论不变**,换成更硬的那条 —— 就是本节末尾原本已经写到、却没走到底的那句:
 
 **它与其他公民不同的地方**(这是你问的"特性是否一样"的答案):
 
@@ -133,10 +145,14 @@ truth:
 > 这个观察值得单独一轮:context 该不该和 domain 一样降为**非公民的元规范模块**?
 > 那是一次判断,不是一次迁移。
 
-**建议的前置动作(与本次迁移并行、互不阻塞)**:把 5 个 memory mutation 与
-`$OC_MEMORY_ROOT` 从 context 的 manifest 里拆出去,给 Memory 一个归宿
-(重开 `memory/` 并补齐三条判据,或明确认定它是 brain-mcp 的运行期域、不进声明层)。
-拆完再判断 context 剩下什么。
+**修订后的前置动作**(lane-a 003 裁定,与本次迁移并行、互不阻塞):
+
+1. **如实填** `owns` / `does_not_own`(`fea830c7` 刚进 schema,context 至今没填),
+   并把 `domain-resource-protocol.md` §4.6 改成实况 —— 零风险,
+   判据同 B2:**把沉默的矛盾变成被声明的选择**。
+2. **答一个问题并落 ADR:context 是公民,还是像 `domain/` 一样的非公民元规范模块?**
+   若答「元规范」,它就没有 `@write` 可反射,5 个 mutation 留在它们今天已经在的地方,
+   「context 不该拥有正文」这句话连表述的必要都没有了 —— **B1 自动消失**。
 
 ---
 
