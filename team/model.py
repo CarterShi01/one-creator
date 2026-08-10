@@ -23,12 +23,12 @@
 **都是 `additionalProperties: false`** —— 键集**本来就是闭的**。
 所以 typed 字段**不是一次收窄**,只是把已经存在的闭集换一种记法(证明 #1 因此守得住)。
 
-两处刻意**不声明**:
+一处刻意**不声明**:Role 的 `metadata` —— schema 里有、数据里零条在用,
+留给它自然长出来(`Citizen.upsert` 的 `ordered.update(...)` 会把未声明键原样保留)。
 
-  · `cc-plugin`(resource 的 kind 块之一)—— **Python 标识符不能带连字符**,
-    而全仓 125 条里**零条**在用它。留作未声明字段:`Citizen.upsert` 的
-    `ordered.update(...)` 会把未声明键**原样保留**在声明字段之后,不会丢。
-  · Role 的 `metadata` schema 里有、数据里零条在用 —— 同上,留给它自然长出来。
+> `cc-plugin` **曾经**也在这一列 —— 理由是「Python 标识符不能带连字符」。
+> lane-a 的 `Field(source=)`(024 §3.1)解掉了它:属性名与存储键名从此是两个东西。
+> 现在它是**声明字段**,虽然全仓 125 条里今天零条在用。
 
 ## ⚠️ `core/*.schema.json` 为什么**没有**随 G8 删掉
 
@@ -103,6 +103,8 @@ class Resource(Citizen,
     description: str = nonempty(minlen=1)
     license: str | None = field()
     mcp: dict | None = field()
+    # 属性名不能带连字符,存储键名必须是 `cc-plugin` —— `source=` 就是为这个(024 §3.1)。
+    cc_plugin: dict | None = field(source="cc-plugin")
     command: dict | None = field()
     hook: dict | None = field()
     metadata: dict | None = field()
