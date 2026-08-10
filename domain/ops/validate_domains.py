@@ -26,6 +26,7 @@ if str(REPO) not in sys.path:
     sys.path.insert(0, str(REPO))
 sys.path.insert(0, str(REPO / "team" / "materialize" / "model"))
 import catalog_api as capability_api  # noqa: E402
+from domain.operation import WRITE_KINDS as _WRITE_KINDS  # noqa: E402
 
 SCHEMA = REPO / "domain" / "core" / "domain-manifest.schema.json"
 # ADR 0100 ⑨ / brief §4.1 前置 B:memory 与 execution 是 carriers[] 的落点,
@@ -253,6 +254,10 @@ def _reflected_registrations(path_spec: str):
     return out
 
 
+# 方法 kind 闭集 —— **唯一来源是基座**。
+_TOOL_KINDS = ("read", "compile", *_WRITE_KINDS)
+
+
 def _reflected_manager_modules(path_spec: str) -> set[str]:
     return {module for module, _registrar, _only in _reflected_registrations(path_spec)}
 
@@ -260,8 +265,18 @@ def _reflected_manager_modules(path_spec: str) -> set[str]:
 def _manager_decorated(path_spec: str, *, registrar=None, only=None):
     """扫一个 `manager.py`,返回 `(工具名集合, resource 地址集合)`。
 
-    工具名 = `@write` / `@compile` / 无 `address=` 的 `@read` 所修饰的方法名
+    工具名 = **写族四种** / `@compile` / 无 `address=` 的 `@read` 所修饰的方法名
     (工具名 == 方法名,没有映射表);地址 = `@read(address="…")` 的那个常量。
+
+    ⚠️ **kind 闭集从 `domain.operation.WRITE_KINDS` 来,别在这里再抄一份。**
+    这个函数原来写死 `("read", "write", "compile")` —— 写族只认了 `write`,
+    于是 `@transition`/`@append`/`@document` 修饰的方法在闸眼里**不存在**,
+    manifest 声明了它们就红。goal 打样期一条状态机都没有,所以没暴露;
+    lane-b 的 `focus_update` 与 A3 的 `workitem_accept`/`workitem_ledger`
+    会以完全一样的方式撞上(2026-08-10 · handoff 011)。
+
+    `exposure="internal"` 的写**刻意跳过** —— 它按设计就不注册成 MCP 工具
+    (`team_upsert` façade 底下的 typed 写),把它算进"应暴露的工具"会诬告一条红。
     """
     path = REPO / path_spec
     if not path.is_file():
@@ -275,16 +290,21 @@ def _manager_decorated(path_spec: str, *, registrar=None, only=None):
             call = decorator if isinstance(decorator, ast.Call) else None
             func = call.func if call else decorator
             kind = func.id if isinstance(func, ast.Name) else getattr(func, "attr", None)
-            if kind not in ("read", "write", "compile"):
+            if kind not in _TOOL_KINDS:
                 continue
             address = None
             status = "implemented"
+            exposure = "tool"
             for keyword in (call.keywords if call else []):
                 if keyword.arg == "address" and isinstance(keyword.value, ast.Constant):
                     address = keyword.value.value
                 if keyword.arg == "status" and isinstance(keyword.value, ast.Constant):
                     status = keyword.value.value
-            if status != "implemented" or (only is not None and node.name not in only):
+                if keyword.arg == "exposure" and isinstance(keyword.value, ast.Constant):
+                    exposure = keyword.value.value
+            if status != "implemented" or exposure != "tool":
+                continue
+            if only is not None and node.name not in only:
                 continue
             if kind == "read" and address and registrar != "register_tools":
                 addresses.add(address)
