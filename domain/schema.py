@@ -139,8 +139,14 @@ def of(fn):
     signature = inspect.signature(fn)
     properties, required = {}, []
 
+    _operation = getattr(fn, "__operation__", None)
+    _injected = set(getattr(_operation, "injected", ()) or ())
     for name, parameter in signature.parameters.items():
         if name in ("self", "cls", "ctx"):
+            continue
+        if name in _injected:
+            # **宿主注入的参数不上工具面。** 调用者身份是典型:
+            # `created_by_ref` 能被调用方指定,就等于能替别人建活。
             continue
         annotation = hints.get(name, parameter.annotation)
         if annotation is inspect.Parameter.empty:

@@ -360,7 +360,7 @@ class Citizen:
 
     # ── 写(性质 3 的另一半)──────────────────────────────────────────────
     @classmethod
-    def upsert(cls, key, changes, *, after_write=None):
+    def upsert(cls, key, changes, expected=None, *, server=None, after_write=None):
         """幂等 upsert 到声明源。**通用五步在这里,不在每个方法体里重抄。**
 
         合并规则(逐条对齐 `appliers.py::_apply_goal` / `_apply_area`):
@@ -368,6 +368,13 @@ class Citizen:
             → **既有值原样保留**,新建落默认。`@write` 永远改不了它们
           · 其余字段 → 给了就用(经 `Field.coerce`),没给保留旧值,都没有才落默认
           · 旧行里的**未知键原样保留**,追加在声明序之后
+
+        `expected` 是 CAS 期望值(`@write(precondition=cas(...))` 时必给)——
+        与写族另外三种同一条:不成立抛 `ConflictError`,而不是"你写的不合法"。
+
+        `server` 是**算出来的** `server_managed` 值(服务端时钟 · 派生 id · 派生 ref)。
+        与 `transition` 的 `bump`、`append` 的 `server_fields` 同一条纪律:
+        谁能填 server_managed 只有一个答案 —— 基座填,方法体给值不给权。
 
         写后跑当前 `OperationSpec.validators`;**任一红 → 整文件回滚**,不留半成品。
         """
@@ -387,30 +394,22 @@ class Citizen:
             original = store.snapshot(key)
             old = next((r for r in store.read() if r.get(cls.__key__) == key), None) or {}
 
-            entry = {k: v for k, v in old.items() if k != cls.__key__}
-            for name, spec in cls.__fields__.items():
-                if spec.write_locked:
-                    default = spec.get_default()
-                    entry[name] = old.get(name, None if default is MISSING else default)
-                    continue
-                given = changes.get(name)
-                if given is not None:
-                    entry[name] = spec.coerce(given)
-                elif name in entry:
-                    pass
-                else:
-                    default = spec.get_default()
-                    if default is not MISSING:
-                        entry[name] = default
+            precondition = operation.precondition
+            if precondition is not None:
+                actual = old.get(precondition.field)
+                if actual != expected:
+                    raise ConflictError(
+                        "%s 的 %s 是 %r,调用方以为是 %r —— 有人在你读到之后改过它"
+                        % (cls.ref_of(key), precondition.field, actual, expected))
 
-            ordered = cls._ordered(entry)
+            ordered = cls._merge(old, changes, server)
 
             probe = cls._from_row(dict(ordered, **{cls.__key__: key}))
             errors = probe.check()
             if errors:
                 raise InvariantError("; ".join(errors))
 
-            created = store.write_entry(key, ordered)
+            created = store.write_entry(key, ordered, expected=expected)
             try:
                 _run_validators(operation.validators)
             except Exception:
@@ -422,6 +421,92 @@ class Citizen:
         return {"ok": True, "file": store.path, cls.__key__: key,
                 "created": created, "entry": ordered}
 
+
+    @classmethod
+    def _merge(cls, old, changes, server=None):
+        """旧行 + 本次修改 + 算出来的服务端值 → **按声明序**的落盘条目。
+
+        `upsert` 与 `create` 共用它 —— 两者的差别只在"允不允许旧行存在",
+        合并规则本身一模一样,抄两份必漂。
+        """
+        server = dict(server or {})
+        unknown = sorted(name for name in server
+                         if not cls.__fields__.get(name)
+                         or not cls.__fields__[name].server_managed)
+        if unknown:
+            raise CitizenError("server 只能填 server_managed 字段:%s" % unknown)
+        entry = {k: v for k, v in old.items() if k != cls.__key__}
+        for name, spec in cls.__fields__.items():
+            if name in server:
+                entry[name] = spec.coerce(server[name])
+                continue
+            if spec.write_locked:
+                default = spec.get_default()
+                entry[name] = old.get(name, None if default is MISSING else default)
+                continue
+            given = changes.get(name)
+            if given is not None:
+                entry[name] = spec.coerce(given)
+            elif name in entry:
+                pass
+            else:
+                default = spec.get_default()
+                if default is not MISSING:
+                    entry[name] = default
+        return cls._ordered(entry)
+
+    @classmethod
+    def create(cls, key, changes, *, server=None, after_write=None):
+        """**只建不改**(`@write(mode="create")`)。已存在时按幂等键决定去留。
+
+        与 `upsert` 的差别只有一条,但它是这个 kind 的全部意义:**撞上既有的不覆盖**。
+
+          · 幂等键(`OperationSpec.idempotent_on`)逐字段相同 → 返回既有行,
+            `deduped: True`。同一个 `request_id` 重放是 no-op,不是第二件活。
+          · 不同 → `ConflictError`。同一个 key 两件不同的东西,只能是调用方搞错了。
+
+        ⚠️ `mode="create"` 此前在 `OperationSpec` 里**声明了却没有任何实现** ——
+        写它的操作会静默走 upsert 的覆盖语义。与 `key_field` 那处同族:
+        声明了却不生效的契约点比没有更坏(2026-08-10 · A3 发现)。
+        """
+        operation = current_operation()
+        if (operation is None or operation.kind != "write"
+                or operation.mode != "create" or operation.target is not cls):
+            raise CitizenError("%s.create 必须经声明了 mode=create 的 @write 调用"
+                               % cls.__name__)
+        unknown = set(changes) - set(operation.patch_fields)
+        if unknown:
+            raise CitizenError("%s.create 收到 OperationSpec 之外的字段:%s"
+                               % (cls.__name__, sorted(unknown)))
+        store = cls.__store__
+        cls._check_key(key)
+
+        with store.lock(key):
+            original = store.snapshot(key)
+            old = next((r for r in store.read() if r.get(cls.__key__) == key), None)
+            ordered = cls._merge({}, changes, server)
+            if old is not None:
+                same = all(old.get(name) == ordered.get(name)
+                           for name in operation.idempotent_on)
+                if not (operation.idempotent_on and same):
+                    raise ConflictError("%s 已存在" % cls.ref_of(key))
+                return {"ok": True, "file": store.path, cls.__key__: key,
+                        "created": False, "deduped": True, "entry": dict(old)}
+
+            probe = cls._from_row(dict(ordered, **{cls.__key__: key}))
+            errors = probe.check()
+            if errors:
+                raise InvariantError("; ".join(errors))
+            store.write_entry(key, ordered)
+            try:
+                _run_validators(operation.validators)
+            except Exception:
+                store.restore(original, key)
+                raise
+            if after_write:
+                after_write()
+        return {"ok": True, "file": store.path, cls.__key__: key,
+                "created": True, "deduped": False, "entry": ordered}
 
     # ── 写族的另外两种(A1a 从 workitem 摸出来的形态)────────────────────
     @classmethod
@@ -473,8 +558,12 @@ class Citizen:
         return created
 
     @classmethod
-    def transition(cls, key, expected=None, *, bump=None, after_write=None):
-        """状态迁移。只改 `state_field`,**别的字段一个都不碰**。
+    def transition(cls, key, expected=None, *, sets=None, bump=None, after_write=None):
+        """状态迁移。改 `state_field`(+ `operation.sets` 声明的证据字段),别的一个都不碰。
+
+        `sets` 是这次迁移的**证据**(如 accept 的 `artifact_index_ref`),
+        与状态在**同一次 CAS 替换**里落下 —— 拆开会留下一个非法的中间态。
+        能出现在这里的字段由 `@transition(sets=...)` 在类创建期钉死,方法体给不了别的。
 
         `bump` 是可选的 `server_managed` 字段增量(如 `{"revision": old+1}`)——
         它由基座填而不是方法体填,因为"谁能填 server_managed"这件事必须只有一个答案。
@@ -491,6 +580,12 @@ class Citizen:
             original = store.snapshot(key)
             entry = {k: v for k, v in old.items() if k != cls.__key__}
             entry[field_name] = operation.to_state
+            unknown = set(sets or ()) - set(operation.sets)
+            if unknown:
+                raise CitizenError("%s.transition 收到 sets 之外的字段:%s"
+                                   % (cls.__name__, sorted(unknown)))
+            for name, value in (sets or {}).items():
+                entry[name] = cls.__fields__[name].coerce(value)
             for name, value in (bump or {}).items():
                 if not cls.__fields__[name].server_managed:
                     raise CitizenError("bump 只能填 server_managed 字段:%s" % name)

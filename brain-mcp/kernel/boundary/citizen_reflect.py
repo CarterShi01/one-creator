@@ -92,7 +92,10 @@ def tool_specs(manager_cls, *, only=None):
         if only is not None and name not in only:
             continue
         input_schema = schema.of(fn)
-        if kind == "write":
+        # approval 三元组跟着 **`approval=`**,不跟着 kind。原来判的是 `kind == "write"`,
+        # 于是 `@transition`/`@append` 声明了 HumanConfirmation 也长不出那三个参数 ——
+        # goal 打样期没有这两种 kind,所以没暴露(2026-08-10 · A3 发现)。
+        if fn.__operation__.approval is not None:
             input_schema["properties"].update(
                 {key: dict(value) for key, value in APPROVAL_PARAMS.items()})
         out.append({"name": name,

@@ -76,12 +76,27 @@ class OperationSpec:
     state_field: str | None = None
     to_state: str | None = None
     from_states: tuple[str, ...] = ()
+    # 与状态一起、在**同一次 CAS 替换**里写下的字段。只收 `transition_only`,
+    # 语义是「这次迁移的**证据**」而不是「顺便改的数据」—— 见 `manager.transition`。
+    sets: tuple[str, ...] = ()
     # kind="append" 专用:追加进哪个数组字段、按哪几个键去重(空 = 不去重)
     into: str | None = None
     identity: tuple[str, ...] = ()
+    # 哪个参数装着要追加的条目。空 = 签名里恰好那一个额外参数(单参数时的省写)。
+    entries_param: str | None = None
     # kind="write" 专用:upsert(缺省)| create(只建不改,配幂等键)
     mode: str = "upsert"
     idempotency_param: str | None = None
+    # 判"是不是同一个请求的重放"要比哪几个字段。空 = 不做幂等,撞上既有的一律 ConflictError。
+    idempotent_on: tuple[str, ...] = ()
+    # 主键**谁定**:given = 调用方给(goal/project 的 slug),derived = 系统派生
+    # (workitem 的 `wi_<hex>`)。derived 时签名里没有 key 参数 —— 让调用方给一个
+    # 它算不出来的值,只会得到一个假参数。
+    key_source: str = "given"
+    # **宿主注入的参数**,不上工具面:调用者身份 · 请求上下文 · 出处。
+    # 它们在签名里,但反射时不生成参数 —— `created_by_ref` 能被调用方指定,
+    # 就等于能替别人建活,而 owner 是后面所有过滤的根。
+    injected: tuple[str, ...] = ()
     # 写族通用:这个写**上不上手的 MCP 工具面**
     #   tool      注册成 MCP 工具(缺省)
     #   internal  只在实现层存在 —— 反射**不注册工具**,manifest 里 command_exposure=hidden
@@ -95,6 +110,9 @@ class OperationSpec:
         object.__setattr__(self, "validators", tuple(self.validators))
         object.__setattr__(self, "writes", tuple(self.writes))
         object.__setattr__(self, "from_states", tuple(self.from_states))
+        object.__setattr__(self, "sets", tuple(self.sets))
+        object.__setattr__(self, "idempotent_on", tuple(self.idempotent_on))
+        object.__setattr__(self, "injected", tuple(self.injected))
         object.__setattr__(self, "identity", tuple(self.identity))
         if self.kind not in ("read", "compile", *WRITE_KINDS):
             raise ValueError("未知 operation kind:%s" % self.kind)
@@ -127,6 +145,12 @@ class OperationSpec:
                 raise ValueError("transition 必须声明 state_field 与 to_state")
             if self.patch_fields:
                 raise ValueError("transition 不改普通字段 —— 要改就拆成两个操作")
+            if len(set(self.sets)) != len(self.sets):
+                raise ValueError("sets 不得重复")
+            if self.state_field in self.sets:
+                raise ValueError("state_field 已经由 to= 决定,不该再出现在 sets 里")
+        elif self.sets:
+            raise ValueError("sets 只对 kind=transition 有意义")
         if self.kind == "append":
             if not self.into:
                 raise ValueError("append 必须声明 into(追加进哪个数组字段)")
@@ -141,10 +165,21 @@ class OperationSpec:
         if self.kind == "write":
             if self.mode not in ("upsert", "create"):
                 raise ValueError("未知 write mode:%s" % self.mode)
-            if self.mode != "create" and self.idempotency_param:
-                raise ValueError("idempotency_param 只对 mode=create 有意义")
-        elif self.mode != "upsert" or self.idempotency_param:
-            raise ValueError("mode/idempotency_param 只对 kind=write 有意义")
+            if self.mode != "create" and (self.idempotency_param or self.idempotent_on):
+                raise ValueError("idempotency_param / idempotent_on 只对 mode=create 有意义")
+            if self.key_source not in ("given", "derived"):
+                raise ValueError("未知 key_source:%s" % self.key_source)
+            if self.key_source == "derived" and self.mode != "create":
+                raise ValueError("key_source=derived 只对 mode=create 有意义 —— "
+                                 "改一条既有记录当然得说改哪条")
+            if self.idempotent_on and not self.idempotency_param:
+                raise ValueError("声明了 idempotent_on 就必须有 idempotency_param —— "
+                                 "没有幂等键,「重放」这件事无从谈起")
+            if set(self.injected) & set(self.patch_fields):
+                raise ValueError("injected 与 fields 不得重叠 —— 一个参数要么是宿主注入的,"
+                                 "要么是调用方给的字段,不能两者都是")
+        elif self.mode != "upsert" or self.idempotency_param or self.idempotent_on:
+            raise ValueError("mode/idempotency_param/idempotent_on 只对 kind=write 有意义")
 
     # ── 反射用 ────────────────────────────────────────────────────────────
     @property

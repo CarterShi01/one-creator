@@ -78,15 +78,31 @@ def read(*, address=None, visibility="scoped", name=None, title=None,
                  title=title, list_title=list_title, priority=priority, listing=listing)
 
 
-def write(*, target, fields, approval=None, revalidate=(), writes=(),
-          exposure="tool", status="implemented"):
+def write(*, target, fields, mode="upsert", idempotency=None, idempotent_on=(),
+          key_source="given", injected=(), precondition=None, approval=None,
+          revalidate=(), writes=(), exposure="tool", status="implemented"):
     """写面。目标、可改字段、校验和落点共同组成一个 `OperationSpec`。
 
     `exposure="internal"` = **不上 MCP 工具面**,只在实现层存在。
     用于「一个手写 façade 在底下分派到两个 typed 写」这种形状:
     两个都注册就等于给手的 LLM 同一件事两个动词。
+
+    `mode="create"` = **只建不改**。撞上既有的 key 时不覆盖:
+    `idempotent_on` 那几个字段逐字相同就当同一个请求的重放(no-op),
+    否则 `ConflictError`。`idempotency` 是携带幂等键的参数名(如 `request_id`)。
+
+    `key_source="derived"` = **主键由系统派生**,签名里没有 key 参数。
+    让调用方给一个它算不出来的值,只会得到一个假参数。
+
+    `injected=(...)` = **宿主注入的参数**,在签名里但**不上工具面**。
+    调用者身份是典型:`created_by_ref` 能被调用方指定,就等于能替别人建活,
+    而 owner 是后面所有过滤的根。
     """
     spec = OperationSpec("write", target=target, patch_fields=tuple(fields),
+                         mode=mode, idempotency_param=idempotency,
+                         idempotent_on=tuple(idempotent_on),
+                         key_source=key_source, injected=tuple(injected),
+                         precondition=precondition,
                          approval=approval, validators=tuple(revalidate),
                          writes=tuple(writes), exposure=exposure, status=status)
     # 保留旧属性是为了让迁移期的静态工具可读;值全部来自同一个 typed spec。
@@ -94,8 +110,8 @@ def write(*, target, fields, approval=None, revalidate=(), writes=(),
                  revalidate=spec.validators, writes=spec.writes)
 
 
-def transition(*, target, state_field, to, from_=(), approval=None, revalidate=(),
-               writes=(), precondition=None, status="implemented"):
+def transition(*, target, state_field, to, from_=(), sets=(), approval=None,
+               revalidate=(), writes=(), precondition=None, status="implemented"):
     """**状态迁移** —— 把 `state_field` 从 `from_` 之一迁到 `to`。
 
     与 `@write` 的分工是硬的:`@write` 改**数据字段**,`transition` 改**状态**,
@@ -105,16 +121,33 @@ def transition(*, target, state_field, to, from_=(), approval=None, revalidate=(
 
     被改的状态字段应声明成 `transition_only`:`@write` 碰不到它,只有这里能。
     `from_` 为空表示不限来源(慎用 —— 状态机的价值一半在"不许从哪来")。
+
+    ## `sets=` —— 与状态**同时**写下的证据字段
+
+    上面那条"不许混"有一个例外,而它不是妥协、是同一条规则的另一半:
+    有些字段**只在某次迁移发生时才有值**,它们不是可编辑数据,是那次迁移的**证据**。
+
+        @transition(target=WorkItem, state_field="status", to="accepted",
+                    sets=("artifact_index_ref",), …)
+
+    `artifact_index_ref` 不能拆成"先 accept 再 patch":那会多一个 revision,
+    并留下一个「已 accepted 但还没有 index」的中间态 —— 而那个状态被
+    `accepted_requires_evidence` 判为非法,**拆了根本落不下去**。
+
+    硬规则原样保留:`sets` 里的字段**必须是 `transition_only`**(类创建期检查)。
+    也就是说 `@write` 仍然碰不到它们,能写它们的只有这一次特定的迁移。
+    普通数据字段进 `sets` 会当场拒 —— 那才是"要改就拆成两个操作"管的东西。
     """
     spec = OperationSpec("transition", target=target, state_field=state_field,
-                         to_state=to, from_states=tuple(from_), approval=approval,
+                         to_state=to, from_states=tuple(from_), sets=tuple(sets),
+                         approval=approval,
                          validators=tuple(revalidate), writes=tuple(writes),
                          precondition=precondition, status=status)
     return _mark("transition", operation=spec, approval=spec.approval,
                  revalidate=spec.validators, writes=spec.writes)
 
 
-def append(*, target, into, identity=(), approval=None, revalidate=(),
+def append(*, target, into, identity=(), entries=None, approval=None, revalidate=(),
            writes=(), precondition=None, status="implemented"):
     """**追加**一条进数组字段 —— 只增不改,按 `identity` 去重。
 
@@ -123,8 +156,13 @@ def append(*, target, into, identity=(), approval=None, revalidate=(),
     读侧要"当前怎样"自己取末条,**写侧不许覆盖**。
 
     元素里的服务端字段(`at` 时钟 · `acked` 初值)声明成 `server_managed`,由基座填。
+
+    `entries=` 点名**哪个参数装着要追加的条目**。省略时要求签名里恰好有一个额外参数 ——
+    那是单参数场景的省写。一旦还有别的辅助参数(如整批共用的 `card_ref`),
+    就必须点名,否则"哪个是条目"只能靠猜,而猜错是静默的。
     """
     spec = OperationSpec("append", target=target, into=into, identity=tuple(identity),
+                         entries_param=entries,
                          approval=approval, validators=tuple(revalidate),
                          writes=tuple(writes), precondition=precondition, status=status)
     return _mark("append", operation=spec, approval=spec.approval,
@@ -217,7 +255,11 @@ class Manager:
             parameters = set(inspect.signature(fn).parameters) - {"self", "cls"}
             # 单例文档没有 `__key__` —— 别在这里 `getattr(..., None)` 兜底,
             # 那会把"这个类型根本没有主键"和"忘了声明主键"混成同一件事。
-            expected = set() if spec.kind == "document" else {spec.target.__key__}
+            if spec.kind == "document" or spec.key_source == "derived":
+                expected = set()          # 单例没有主键;派生主键不由调用方给
+            else:
+                expected = {spec.target.__key__}
+            expected |= set(spec.injected)
             if spec.precondition is not None:
                 expected.add(spec.precondition.param)
                 if spec.precondition.field not in fields:
@@ -255,7 +297,18 @@ class Manager:
                 if bad:
                     raise TypeError("%s.%s 的状态不在 %s.choices 里:%s"
                                     % (cls.__name__, name, spec.state_field, sorted(bad)))
-                # transition 允许带额外证据参数(如 artifact_index_ref),只要求必含 key/前置
+                unknown = set(spec.sets) - set(fields)
+                if unknown:
+                    raise TypeError("%s.%s 的 sets 里有未知字段:%s"
+                                    % (cls.__name__, name, sorted(unknown)))
+                loose = sorted(f for f in spec.sets if not fields[f].transition_only)
+                if loose:
+                    # 普通数据字段混进 sets = 绕开"不许混"。证据字段必须 transition_only,
+                    # 那样 `@write` 仍然碰不到它,能写它的只有这一次迁移。
+                    raise TypeError("%s.%s 的 sets 只收 transition_only 字段,这些不是:%s"
+                                    % (cls.__name__, name, loose))
+                expected |= set(spec.sets)
+                # transition 允许带额外证据参数(如 evidence),只要求必含 key/sets/前置
                 if not expected <= parameters:
                     raise TypeError("%s.%s 签名缺 %s"
                                     % (cls.__name__, name, sorted(expected - parameters)))
@@ -282,8 +335,13 @@ class Manager:
                 if not expected <= parameters:
                     raise TypeError("%s.%s 签名缺 %s"
                                     % (cls.__name__, name, sorted(expected - parameters)))
-                if len(parameters - expected) != 1:
-                    raise TypeError("%s.%s 必须恰好有一个装条目的参数,得到:%s"
+                if spec.entries_param:
+                    if spec.entries_param not in parameters:
+                        raise TypeError("%s.%s 的 entries 参数不在签名里:%s"
+                                        % (cls.__name__, name, spec.entries_param))
+                elif len(parameters - expected) != 1:
+                    raise TypeError("%s.%s 有多个额外参数,必须用 entries= 点名"
+                                    "哪个装条目,得到:%s"
                                     % (cls.__name__, name, sorted(parameters - expected)))
 
     # ── 反射入口 ─────────────────────────────────────────────────────────

@@ -259,6 +259,89 @@ def main():
     expect("㉕ @document 签名里混进 key 参数应拒(单例没有「哪一份」)", TypeError,
            document_needs_no_key)
 
+    print("── @write(mode=create) 只建不改 + 幂等重放 ────────────────")
+
+    boxes2 = os.path.join(root, "crates")
+    os.makedirs(boxes2)
+
+    class Crate(Citizen, store=YamlDir(boxes2, key="slug"), key="slug"):
+        """只建不改的玩具。"""
+        title: str = nonempty()
+        owner: str = nonempty()
+        stamped_at: str = server_managed(None)
+
+    class Crates(Manager, owns=[Crate], profile="crate-manager", domain="crate"):
+        """建箱子。"""
+
+        @write(target=Crate, fields=("title", "owner"), mode="create",
+               idempotency="request_id", idempotent_on=("title", "owner"))
+        def crate_open(self, slug: str, title: str = None, owner: str = None,
+                       request_id: str = None):
+            """建一个箱子。同一个 request_id 重放是 no-op。"""
+            return Crate.create(slug, {"title": title, "owner": owner},
+                                server={"stamped_at": "FIXED-CLOCK"})
+
+    crates = Crates()
+    out = crates.invoke("crate_open", "c1", "One", "me", request_id="r1")
+    chk("㉝ 新建落地 + server 算出来的值由基座填",
+        out["created"] and Crate.get("c1").stamped_at == "FIXED-CLOCK", out)
+    out = crates.invoke("crate_open", "c1", "One", "me", request_id="r1")
+    chk("㉞ 同一请求重放 = 幂等 no-op(不是第二件活)",
+        out["deduped"] and not out["created"], out)
+    expect("㉟ 同一个 key 建不同的东西 → ConflictError", ConflictError,
+           lambda: crates.invoke("crate_open", "c1", "Two", "you", request_id="r2"))
+    expect("㊀ server= 只收 server_managed 字段", CitizenError,
+           lambda: Crate._merge({}, {}, {"title": "偷改"}))
+
+    print("── @transition(sets=) 与状态同时写下的证据 ──────────────────")
+
+    # ⚠️ **自己的 fixture 文件。** 两个玩具公民共用一份的话,`proof` 会作为未声明字段
+    #    漏进 `Ticket` 的行(`upsert` 保留旧行的未知键)—— 那不是 bug,是共用 fixture 的错。
+    sealed_path = os.path.join(root, "sealed.yaml")
+    with open(sealed_path, "w", encoding="utf-8") as stream:
+        stream.write("version: 1\ntickets:\n- slug: t1\n  title: One\n  status: open\n"
+                     "  revision: 1\n  ledger: []\n")
+
+    class Sealed(Citizen, store=YamlList(sealed_path, "tickets"), key="slug"):
+        """另一个玩具工单 —— 自己的 fixture,只为验 sets。"""
+        title: str = nonempty()
+        status: str = transition_only("open", choices=("open", "accepted", "cancelled"))
+        proof: str | None = transition_only(None, pattern=r"^proof://.+$")
+        revision: int = server_managed(1)
+        ledger: list = field(factory=list, item=item())
+
+    class Seal(Manager, owns=[Sealed], profile="seal-manager", domain="seal"):
+        """带证据的迁移。"""
+
+        @transition(target=Sealed, state_field="status", to="cancelled",
+                    from_=("open", "accepted"), sets=("proof",))
+        def seal(self, slug: str, proof: str = None):
+            """盖章 —— 状态与证据在同一次替换里落下。"""
+            return Sealed.transition(slug, sets={"proof": proof})
+
+    out = Seal().invoke("seal", "t1", "proof://x1")
+    chk("㉚ 状态与证据同一次落下",
+        (Sealed.get("t1").status, Sealed.get("t1").proof) == ("cancelled", "proof://x1"), out)
+
+    def sets_must_be_transition_only():
+        class BadSets(Manager, owns=[Sealed], profile="p", domain="d"):
+            """x。"""
+            @transition(target=Sealed, state_field="status", to="accepted",
+                        sets=("title",))
+            def go(self, slug: str, title: str = None):
+                """x。"""
+    expect("㉛ sets 里混进普通数据字段应拒(那才是「拆成两个操作」管的)",
+           TypeError, sets_must_be_transition_only)
+
+    def sets_needs_signature():
+        class BadSig(Manager, owns=[Sealed], profile="p", domain="d"):
+            """x。"""
+            @transition(target=Sealed, state_field="status", to="accepted",
+                        sets=("proof",))
+            def go(self, slug: str):
+                """x。"""
+    expect("㉜ sets 声明了却不在签名里应拒", TypeError, sets_needs_signature)
+
     print("── exposure=internal(实现层的写,不上手面)──────────────────")
 
     class Hidden(Manager, owns=[Ticket], profile="hidden-manager", domain="hid"):
