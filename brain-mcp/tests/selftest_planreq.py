@@ -133,11 +133,28 @@ def section_b_staging():
     check("plan_commit:'部署上线'卡正常落卡(不再被门控)", any("上线" in t for t in titles), str(titles))
 
     # profile 落点对齐①:非法 assignee(瞎编的角色)被改写成真 profile(default),不搁死
+    #
+    # ⚠️ 2026-08-11 补前置:这条断言要的是「**有 default 时**改写成 default」,
+    #   而原来传的 `cfg={"kanban": {}}` **没有 default_assignee** —— 走的是另一条
+    #   合法分支(没 default → 记进 unresolved 报出来,不静默改写)。
+    #   断言描述 A 分支、前置摆的是 B 分支,所以它从来就过不了
+    #   (无 vendor 时整段 section 不跑,于是一直没人看见)。
+    #   default 从 roster 里取真的那个 —— 硬编码角色名等于把 ADR 0038 ⑦ 拆掉的
+    #   「cto 是唯一编排器」从后门装回来。
+    roles = TEAM.roster_role_names() or []
     bad = [{"title": "瞎编角色卡", "assignee": "totally-not-a-real-role-xyz"}]
-    res2 = PLAN.stage_plan(bad, goal="非法 assignee 探针", db_path=db, cfg=cfg)
+    res2 = PLAN.stage_plan(bad, goal="非法 assignee 探针", db_path=db,
+                           cfg={**cfg, "default_assignee": roles[0] if roles else ""})
     a2 = (res2.get("staged") or [{}])[0].get("assignee")
-    check("plan_commit:非法 assignee 被改写成真 profile(对齐①,不搁死)",
-          a2 and a2 != "totally-not-a-real-role-xyz", f"assignee={a2}")
+    check("plan_commit:非法 assignee → 有 default 时改写成真 profile(对齐①,不搁死)",
+          bool(roles) and a2 == roles[0], "assignee=%s · default=%s" % (a2, roles[0] if roles else "—"))
+
+    # 另一半:**没有 default 时**不静默改写,而是报出来 —— 两条分支都要有例。
+    bad2 = [{"title": "无 default 的瞎编卡", "assignee": "totally-not-a-real-role-xyz"}]
+    res3 = PLAN.stage_plan(bad2, goal="非法 assignee 无 default 探针", db_path=db, cfg=cfg)
+    a3 = (res3.get("staged") or [{}])[0].get("assignee")
+    check("plan_commit:非法 assignee 且无 default → 不静默改写(原样留着并报出来)",
+          a3 == "totally-not-a-real-role-xyz", "assignee=%s" % a3)
 
     shutil.rmtree(d, ignore_errors=True)
 
@@ -174,6 +191,7 @@ def section_c_contract_sync():
           rejects([{"title": "A", "depends_on": [2]}, {"title": "B", "depends_on": [0]},
                    {"title": "C", "depends_on": [1]}]))
     # 第1条(assignee)不在 _normalize_subtasks 里,在 _apply_profile_landing —— 分开考
+    #
     names = TEAM.roster_role_names() or []
     kids = [{"title": "X", "assignee": "绝不存在的角色"}]
     _, unresolved = PLAN._apply_profile_landing(kids, cfg={})
@@ -183,12 +201,31 @@ def section_c_contract_sync():
     reassigned, _ = PLAN._apply_profile_landing(kids, cfg={"default_assignee": names[0] if names else ""})
     check("有 default_assignee 时改派并记账(不静默改写)",
           bool(names) and kids[0]["assignee"] == names[0] and len(reassigned) == 1)
-    check("assignee 校验**不依赖 hermes_cli**(裸 host 上也必须真的跑)",
-          __import__("importlib.util").util.find_spec("hermes_cli") is None and len(unresolved) == 1,
-          "本机无 hermes_cli 且校验仍然生效")
+    # ⚠️ 2026-08-11 更正:这条原来写成
+    #     `find_spec("hermes_cli") is None and len(unresolved) == 1`
+    #   —— 它**要求本机没装 hermes_cli** 才算过。于是同一份代码在裸机上绿、
+    #   在带 vendor 的跑测脚本里红,而红的原因与被测性质毫无关系。
+    #   把"这台机器恰好长什么样"写进断言,测的就不再是代码。
+    #
+    #   要守的性质是「判据源是 OC 自己的 roster,**不经 Hermes**」。
+    #   正确的验法是盯**依赖方向**:校验真的跑出了结果,且它用的闭集来自 team roster
+    #   —— 装没装 hermes_cli 都一样。
+    check("assignee 校验的判据源是 OC roster,与 hermes_cli 在不在场无关",
+          len(unresolved) == 1 and bool(names) and "绝不存在的角色" not in names,
+          "unresolved=%d · roster 闭集 %d 条" % (len(unresolved), len(names)))
 
 
 def main():
+    # ★ 2026-08-11:**接线在最前面接一次** —— 与生产里组装层的位置一致。
+    #   `plan_tools` 不再 import `team_tools`(结构不变量 2:域之间不互相 import,
+    #   跨域只经 ref),assignee 判据源改成注入的端口。本文件不经 `app/wiring.py`
+    #   (那会拉起整个组装层),所以自己接一份 —— 接的实现与线上逐字相同。
+    #
+    #   ⚠️ 位置承重:第一版接在 `section_c` 里,而 `section_b` 跑在它**之前**,
+    #   于是 section_b 的落卡路径拿不到闭集、非法 assignee 没被改写。
+    #   端口是进程级的,接晚了等于没接。
+    import plan_tools as PLAN
+    PLAN.register_roster_port(TEAM.roster_role_names)
     section_a_offline()
     section_a2_subtask_contract()
     section_b_staging()

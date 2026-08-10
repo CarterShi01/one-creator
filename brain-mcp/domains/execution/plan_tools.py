@@ -6,7 +6,8 @@ THIN GLUE, not a new engine (CLAUDE.md glue-only). It composes existing parts:
 
 What this adds:
   - Scopes the produced cards to THIS goal only (by child id), never the whole board.
-  - assignee profile-landing,判据源是 **OC 自己的 roster**(`team_tools`),见 `_apply_profile_landing`。
+  - assignee profile-landing,判据源是 **OC 自己的 roster** —— 经 `register_roster_port`
+    注入的端口拿(不 import team:结构不变量 2「跨域只经 ref」),见 `_apply_profile_landing`。
 
 ★ 2026-08-11(S2 拆卡脱钩):
   · **aux-LLM 拆卡路径已废** —— 终态只保留「手读 team://surface 自己规划 → team_commit 落地」
@@ -14,7 +15,7 @@ What this adds:
   · **Engine-① guard 已删** —— 它守的是 aux model 必须跑在①(ADR 0002)。没有 aux model 了,
     留着只会报假警。成本纪律的变更由创始人显式接受。
   · **不再 import `hermes_cli.kanban_decompose`** —— 那三个下划线私有函数是条独立接缝,
-    Hermes 一降级就崩,且整段裹在 `except: pass` 里(校验静默不发生)。已切到 `team_tools`。
+    Hermes 一降级就崩,且整段裹在 `except: pass` 里(校验静默不发生)。已切到 roster 端口。
 
 NOTE (2026-06-15): the retired governance overlay and the
 dispatcher "prepare-only" guard were REMOVED as premature for a 1.0 not yet run through
@@ -51,11 +52,28 @@ def _kb():
 NATIVE_PLANNER_REF = "agent://hermes-aux"     # ⛔ 已废(2026-08-11):原生 aux LLM 那条老路的身份,留作历史 ref
 STRUCTURAL_PLANNER_REF = "agent://cc-opus"    # ② `_structural` → 在场的强模型自己拆好的图,不调 LLM
 _WORKITEM_SERVICE_FACTORY = None
+# assignee 判据源 —— **端口,不是 import**。
+#
+# ★ 2026-08-11:S2 把判据源换成 OC 自己的 roster 时,这里直接 `import team_tools`,
+#   撞了结构不变量 2「域之间不互相 import,跨域只经 ref」
+#   (`selftest_architecture`;那条闸的 `KNOWN_VIOLATIONS` 明确要求恒为空 ——
+#   四条结构不变量是防线,不是债务账本)。
+#
+#   判据源换对了,接法错了:**execution 需要的不是 team 这个模块,是"合法角色名闭集"
+#   这一件事**。写成端口,execution 就不必知道它从 roster 来、还是从别处来 ——
+#   与 workitem 的 `configure_ports`、project_scope 的 `register_board_ports` 同一形状。
+_ROSTER_ROLE_NAMES = None
 
 
 def register_workitem_service_factory(fn):
     global _WORKITEM_SERVICE_FACTORY
     _WORKITEM_SERVICE_FACTORY = fn
+
+
+def register_roster_port(role_names):
+    """注入「合法角色名闭集」的来源(组装层在 `app/wiring.py` 里接 team)。"""
+    global _ROSTER_ROLE_NAMES
+    _ROSTER_ROLE_NAMES = role_names
 
 
 def _load_cfg(cfg=None):
@@ -354,7 +372,7 @@ def _apply_profile_landing(children, cfg=None):
     不做的话,CC 拼错或还没安装的角色会落成一张 dispatcher 判 `profile_exists=False`
     → `skipped_nonspawnable` 的**僵尸卡**:它在板上、永远不会被执行、也不报错。
 
-    ## 2026-08-11:从 Hermes 私有 API 切到 `team_tools`
+    ## 2026-08-11:从 Hermes 私有 API 切到 OC 自己的 roster(经端口)
 
     此前这里 `from hermes_cli import kanban_decompose as _kd`,调它的**三个下划线私有函数**
     (`_build_roster` / `_resolve_default_assignee` / `_normalize_assignee_choice`)。两个问题:
@@ -364,7 +382,9 @@ def _apply_profile_landing(children, cfg=None):
     2. **整段裹在 `except Exception: pass` 里** —— Hermes 不可导入(离线/降级/裸 host)时
        校验**完全不发生且完全静默**,僵尸卡照落。号称的 best-effort 实际是 best-silence。
 
-    现在判据源是 `team_tools.roster_role_names()`(OC 自己的 `team/core/roster.yaml`),
+    现在判据源是 `register_roster_port()` 注入的闭集(实现是 `team_tools.roster_role_names`,
+    读 OC 自己的 `team/core/roster.yaml`)。execution 不认识 team,只认识
+    「合法角色名闭集」这一件事 —— 换个来源不用改这里,
     不依赖 Hermes,所以**总是会跑**。这也让"拆卡靠对 team 的运用"名副其实:
     用的是 OC 的 team,不是借 Hermes 的 roster。
 
@@ -377,9 +397,11 @@ def _apply_profile_landing(children, cfg=None):
     返回 `(reassigned, unresolved)` 两张清单(供响应明告用户,不静默)。
     """
     reassigned, unresolved = [], []
+    if _ROSTER_ROLE_NAMES is None:
+        return reassigned, [{"title": "*", "assignee": "*",
+                             "reason": "roster 端口未注入,本次未做 assignee 校验"}]
     try:
-        import team_tools as TEAM
-        valid = {n for n in (TEAM.roster_role_names() or []) if n}
+        valid = {n for n in (_ROSTER_ROLE_NAMES() or []) if n}
     except Exception as exc:  # noqa: BLE001 — roster 读不到 = 判据源缺失,记下来但不阻断落卡
         return reassigned, [{"title": "*", "assignee": "*",
                              "reason": "roster 不可读(%s),本次未做 assignee 校验" % type(exc).__name__}]

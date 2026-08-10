@@ -42,6 +42,9 @@ def wire():
     kanban_tools.register_role_executor(team_tools.role_executor)
     team_drafts.register_team_upsert(declare_api.team_upsert)
     plan_tools.register_workitem_service_factory(workitem_service.WorkItemService)
+    # assignee 判据源:execution 只要「合法角色名闭集」这件事,不该 import team
+    # (结构不变量 2:跨域只经 ref)。接线是组装层的活 —— 就是这里。
+    plan_tools.register_roster_port(team_tools.roster_role_names)
     workitem_service.configure_ports(
         kanban_factory=lambda: kanban_tools,
         record_append=records_tools.append,
