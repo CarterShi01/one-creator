@@ -111,6 +111,29 @@ class TeamManager(Manager, owns=[Role, Resource], profile="team-builder", domain
                       "ops": {"checkup": ["python3 team/team-ops/checkup.py"],
                               "materialize": ["bash team/materialize/compile/dispatch.sh"],
                               "validate": ["python3 team/materialize/model/check_api_boundary.py"]},
+                      # ★ 手写注册的门面工具 —— 反射看不见它(它带判别参数 `scope`,
+                      #   类创建期硬闸表达不了),但它是手面上**唯一**的那个动词。
+                      #   不登记 = manifest 不再说「谁能改 team 的 truth」,
+                      #   那是本仓撞过三次的「manifest 撒谎」,不制造第四次。
+                      "extra_mutations": [{
+                          "name": "team_upsert",
+                          "kind": "scoped-upsert",
+                          "writes": ["team/core/roster.yaml", "team/core/catalog.yaml"],
+                          "write_authorities": {
+                              "team/core/catalog.yaml": "capability-catalog"},
+                          "forbidden_fields": [],
+                          "approval": "explicit-human-confirmation",
+                          "tool": "team_upsert",
+                          "api_binding": "brain-mcp/app/declare_api.py",
+                          "implemented_by": "brain-mcp/app/declare_api.py",   # def team_upsert 在这儿
+                          "command_exposure": "l3",
+                          "validate_after": [
+                              "python3 team/materialize/model/validate_roster.py"],
+                          "status": "implemented",
+                          "note": ("门面:按 scope 分派到 role_upsert / resource_upsert "
+                                   "两个 internal typed 写。scope=resource 仍是兼容面, "
+                                   "待 Capability 有自己的 domain contract 后拆(ADR 0103 B4)。"),
+                      }],
                       "commands": [{"name": "team", "purpose": "explicit-domain-entry",
                                     "phases": ["inspect", "consult", "mutate", "discuss"],
                                     "status": "implemented"}],

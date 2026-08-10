@@ -42,6 +42,7 @@ HEADER = """\
 MANAGERS = {                                       # 迁一个加一行
     "goal": "goal.manager:GoalManager",
     "project": "project.manager:ProjectManager",
+    "team": "team.manager:TeamManager",          # B4 · G7
 }
 
 
@@ -104,6 +105,27 @@ def build(manager_cls):
             "status": operation.status,
         })
 
+    # ── 手写注册的工具(`extra_mutations`)─────────────────────────────────────
+    #
+    # ★ 2026-08-10(B4 G7):反射只看得见 Manager 上的写方法。但一个域可以有
+    # **手写注册的门面工具** —— team 就是:裁决 A 之下 `team_upsert(scope, name, body)`
+    # 住在 `declare_api` 里(它带判别参数 `scope`,类创建期硬闸表达不了),
+    # 底下两个 typed 写是 `exposure="internal"`。
+    #
+    # 不给这一格的后果很具体:生成的 manifest 里 `l3.tools` 会是**空的**,
+    # 而 `team_upsert` 是手面上**唯一**的那个动词 —— manifest 就不再说
+    # 「这个工具能改本域的 truth」。那正是本仓已经撞过三次的
+    # 「manifest 撒谎」(ADR 0104 的 infra `mutate` · context §4.6 ·
+    # `_known_skills()` 并集),**不该为了少长一格而制造第四次**。
+    #
+    # 反射得出的那些**永远优先**:这一格只补反射看不见的,不许覆盖同名。
+    reflected = {item["name"] for item in mutations}
+    for item in list(extra.get("extra_mutations") or []):
+        if item["name"] in reflected:
+            raise SystemExit("extra_mutations 不许覆盖反射出的 %s —— "
+                             "反射看得见的就该由反射说了算" % item["name"])
+        mutations.append(dict(item))
+
     ops = dict(extra.get("ops") or {})
     derived_validate = []
     for mutation in mutations:
@@ -111,7 +133,17 @@ def build(manager_cls):
             if command not in derived_validate:
                 derived_validate.append(command)
     if derived_validate:
-        ops = {"validate": derived_validate,
+        # ⚠️ 2026-08-10(B4 G7):这里原来是**替换** —— 把 `manifest={"ops":{"validate":…}}`
+        # 里声明的那些整段丢掉,只留 mutation 的 `validate_after` 派生出来的。
+        # goal/project 恰好没有"不挂在任何 mutation 上的 validate",所以没暴露;
+        # team 有 —— `check_api_boundary.py` 是域级边界闸,不属于任何一条写。
+        # 替换会**静默删掉一道闸**,而闸消失是不会有人喊的那种回归。改成合并:
+        # 派生的在前(它们与写路径绑),声明的补在后,去重保序。
+        merged = list(derived_validate)
+        for command in ops.get("validate") or []:
+            if command not in merged:
+                merged.append(command)
+        ops = {"validate": merged,
                **{key: value for key, value in ops.items() if key != "validate"}}
 
     document = {

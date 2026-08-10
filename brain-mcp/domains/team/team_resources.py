@@ -18,6 +18,15 @@ ResourceNotFound = RESOURCE.ResourceNotFound
 
 _TEMPLATES = [
     {
+        # ★ B4 G7:反射把每个带 address 的 @read 都当模板发,静态地址也在内。
+        #   `team://roster` 本来就在 `list_()` 里,只是旧手写 templates() 漏了它。
+        "uriTemplate": "team://roster",
+        "name": "team-roster",
+        "title": "Team roster",
+        "mimeType": "application/json",
+        "annotations": {"audience": ["assistant"], "priority": 0.7},
+    },
+    {
         "uriTemplate": "team://surface/{project}",
         "name": "team-surface-project",
         "title": "Team routing surface for a project",

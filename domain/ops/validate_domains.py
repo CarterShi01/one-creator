@@ -415,10 +415,18 @@ def _validate_mutation_entrypoint(path: Path, mutation: dict) -> list[str]:
         return errors
     if mutation.get("status", "implemented") != "implemented":
         return errors
-    tool_names = _binding_tool_names(str(api_binding))
-    if tool not in tool_names:
-        errors.append("%s: mutation %s tool not exposed by api_binding %s: %s"
-                      % (_rel(path), name, api_binding, tool))
+    # `command_exposure: hidden` = `@write(exposure="internal")` —— **按设计就不是 MCP 工具**
+    # (lane-a 012 §1 让 `_manager_decorated` 显式跳过了它们)。既然它不上工具面,
+    # 就不能再要求"binding 必须暴露这个工具",否则同一个事实被两条闸给出相反判定。
+    # 2026-08-10 B4 G7 撞到:team 的 role_upsert/resource_upsert 是 internal,
+    # manifest 如实登记了它们(谁能改 truth),这条却因为它们不是工具而红。
+    # 它仍然**必须**有可追溯的实现 —— 那由下面的 `implemented_by` 与
+    # `mutation_contract` 两道守着,没有放松。
+    if mutation.get("command_exposure") != "hidden":
+        tool_names = _binding_tool_names(str(api_binding))
+        if tool not in tool_names:
+            errors.append("%s: mutation %s tool not exposed by api_binding %s: %s"
+                          % (_rel(path), name, api_binding, tool))
     execution_names = _mutation_execution_names(str(api_binding))
     if name not in execution_names and not _reflect_executes_contract(str(api_binding)):
         errors.append("%s: mutation %s not executed through mutation_contract in %s"

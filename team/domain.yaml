@@ -1,3 +1,11 @@
+# team/domain.yaml —— **本文件由 domain/ops/gen-citizen-manifest.py 生成,勿手编**(ADR 0103)。
+#
+# 真相在 team/manager.py 与 team/model.py:
+#   mutations ← @write · resources ← @read · refs ← 拥有的公民 · manager ← Manager 类
+#   剩下的残留在 Manager(manifest={...}) 里显式声明。
+#
+# 改完跑:python3 domain/ops/gen-citizen-manifest.py team
+# CI 闸:  python3 domain/ops/gen-citizen-manifest.py team --check
 schema_version: 1
 domain: team
 title: Team
@@ -6,69 +14,112 @@ truth:
   kind: declaration-yaml
   owner: team
   paths:
-    - team/core/roster.yaml
-    - team/core/hands.yaml
-    - team/core/roles/*.md
-    - team/core/skills/*.md
-    - team/core/commands/*.md
+  - team/core/roster.yaml
+  - team/core/catalog.yaml
+  - team/core/hands.yaml
+  - team/core/roles/*.md
+  - team/core/skills/*.md
+  - team/core/commands/*.md
   public_read_boundary: team/materialize/api.py
 refs:
-  schemes: [team, agent]
+  schemes:
+  - agent
+  - team
 resources:
   providers:
-    - brain-mcp/domains/team/team_resources.py
+  - brain-mcp/domains/team/team_resources.py
   api_bindings:
-    - brain-mcp/app/team_resources_api.py
+  - brain-mcp/app/team_resources_api.py
   read:
-    - uriTemplate: team://surface/{project}
-      visibility: scoped
-      status: implemented
-    - uriTemplate: team://surface/{project}/{scope}
-      visibility: scoped
-      status: implemented
-    - uriTemplate: team://roster/{role}
-      visibility: scoped
-      status: implemented
-    - uriTemplate: team://resources/{project}/{hand}
-      visibility: scoped
-      status: implemented
-mutations:
-  - name: team_upsert
-    kind: scoped-upsert
-    writes:
-      - team/core/roster.yaml
-      - team/core/catalog.yaml
-    write_authorities:
-      team/core/catalog.yaml: capability-catalog
-    forbidden_fields: []
-    approval: explicit-human-confirmation
-    tool: team_upsert
-    api_binding: brain-mcp/app/declare_api.py
-    implemented_by: brain-mcp/usecases/declare.py
-    command_exposure: l3
-    validate_after:
-      - python3 team/materialize/model/validate_roster.py
+  - uriTemplate: team://resources/{project}/{hand}
+    visibility: scoped
     status: implemented
-    note: scope=resource is a compatibility facade for team/core/catalog.yaml until Capability has its own domain contract.
+  - uriTemplate: team://roster
+    visibility: scoped
+    status: implemented
+  - uriTemplate: team://roster/{role}
+    visibility: scoped
+    status: implemented
+  - uriTemplate: team://surface/{project}
+    visibility: scoped
+    status: implemented
+  - uriTemplate: team://surface/{project}/{scope}
+    visibility: scoped
+    status: implemented
+mutations:
+- name: role_upsert
+  kind: upsert
+  writes:
+  - team/core/roster.yaml
+  forbidden_fields: []
+  approval: explicit-human-confirmation
+  tool: role_upsert
+  api_binding: brain-mcp/app/declare_api.py
+  implemented_by: team/manager.py
+  command_exposure: hidden
+  validate_after:
+  - python3 team/materialize/model/validate_roster.py
+  status: implemented
+- name: resource_upsert
+  kind: upsert
+  writes:
+  - team/core/catalog.yaml
+  forbidden_fields: []
+  approval: explicit-human-confirmation
+  tool: resource_upsert
+  api_binding: brain-mcp/app/declare_api.py
+  implemented_by: team/manager.py
+  command_exposure: hidden
+  validate_after:
+  - python3 team/materialize/model/validate_roster.py
+  status: implemented
+- name: team_upsert
+  kind: scoped-upsert
+  writes:
+  - team/core/roster.yaml
+  - team/core/catalog.yaml
+  write_authorities:
+    team/core/catalog.yaml: capability-catalog
+  forbidden_fields: []
+  approval: explicit-human-confirmation
+  tool: team_upsert
+  api_binding: brain-mcp/app/declare_api.py
+  implemented_by: brain-mcp/app/declare_api.py
+  command_exposure: l3
+  validate_after:
+  - python3 team/materialize/model/validate_roster.py
+  status: implemented
+  note: 门面:按 scope 分派到 role_upsert / resource_upsert 两个 internal typed 写。scope=resource 仍是兼容面, 待 Capability
+    有自己的 domain contract 后拆(ADR 0103 B4)。
 ops:
   validate:
-    - python3 team/materialize/model/validate_roster.py
-    - python3 team/materialize/model/check_api_boundary.py
+  - python3 team/materialize/model/validate_roster.py
+  - python3 team/materialize/model/check_api_boundary.py
   checkup:
-    - python3 team/team-ops/checkup.py
+  - python3 team/team-ops/checkup.py
   materialize:
-    - bash team/materialize/compile/dispatch.sh
+  - bash team/materialize/compile/dispatch.sh
 manager:
   status: implemented
   profile: team-builder
   hand: hermes
-  skills: [team-ops-lifecycle]
-  tasks: [review, propose, mutate, validate, materialize]
+  skills:
+  - team-ops-lifecycle
+  tasks:
+  - review
+  - propose
+  - mutate
+  - validate
+  - materialize
 commands:
-  - name: team
-    purpose: explicit-domain-entry
-    phases: [inspect, consult, mutate, discuss]
-    status: implemented
+- name: team
+  purpose: explicit-domain-entry
+  phases:
+  - inspect
+  - consult
+  - mutate
+  - discuss
+  status: implemented
 disclosure:
   l0:
     route: domain-summary
@@ -76,8 +127,9 @@ disclosure:
     command_bundle: team
   l2:
     resources:
-      - team://surface/{project}
-      - team://roster/{role}
-      - team://resources/{project}/{hand}
+    - team://surface/{project}
+    - team://roster/{role}
+    - team://resources/{project}/{hand}
   l3:
-    tools: [team_upsert]
+    tools:
+    - team_upsert

@@ -92,6 +92,8 @@ def register(mcp, *, io, persona=None):
     reflect.register_tools(mcp, GoalManager, io=io,
                            only={"goal_upsert", "area_upsert", "focus_update"})
     reflect.register_tools(mcp, ProjectManager, io=io, only={"project_upsert"})
+    # team 刻意**不在这里反射注册**:两个 typed 写是 exposure="internal"(不上工具面),
+    # 手面上唯一的动词是下面那个手写的 `team_upsert` 门面(ADR 0103 B4 裁决 A)。
 
 
 def selftest():

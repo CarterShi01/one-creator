@@ -56,12 +56,46 @@
         {
           "api_binding": "brain-mcp/app/declare_api.py",
           "approval": "explicit-human-confirmation",
+          "command_exposure": "hidden",
+          "forbidden_fields": [],
+          "implemented_by": "team/manager.py",
+          "kind": "upsert",
+          "name": "role_upsert",
+          "status": "implemented",
+          "tool": "role_upsert",
+          "validate_after": [
+            "python3 team/materialize/model/validate_roster.py"
+          ],
+          "writes": [
+            "team/core/roster.yaml"
+          ]
+        },
+        {
+          "api_binding": "brain-mcp/app/declare_api.py",
+          "approval": "explicit-human-confirmation",
+          "command_exposure": "hidden",
+          "forbidden_fields": [],
+          "implemented_by": "team/manager.py",
+          "kind": "upsert",
+          "name": "resource_upsert",
+          "status": "implemented",
+          "tool": "resource_upsert",
+          "validate_after": [
+            "python3 team/materialize/model/validate_roster.py"
+          ],
+          "writes": [
+            "team/core/catalog.yaml"
+          ]
+        },
+        {
+          "api_binding": "brain-mcp/app/declare_api.py",
+          "approval": "explicit-human-confirmation",
           "command_exposure": "l3",
           "forbidden_fields": [],
-          "implemented_by": "brain-mcp/usecases/declare.py",
+          "implemented_by": "brain-mcp/app/declare_api.py",
           "kind": "scoped-upsert",
           "name": "team_upsert",
-          "note": "scope=resource is a compatibility facade for team/core/catalog.yaml until Capability has its own domain contract.",
+          "note": "门面:按 scope 分派到 role_upsert / resource_upsert 两个 internal typed 写。scope=resource 仍是兼容面, 待 Capability 有自己的 domain contract 后拆(ADR 0103 B4)。",
           "status": "implemented",
           "tool": "team_upsert",
           "validate_after": [
@@ -89,8 +123,8 @@
         ]
       },
       "refs": [
-        "team",
-        "agent"
+        "agent",
+        "team"
       ],
       "resources": {
         "api_bindings": [
@@ -102,12 +136,12 @@
         "read": [
           {
             "status": "implemented",
-            "uriTemplate": "team://surface/{project}",
+            "uriTemplate": "team://resources/{project}/{hand}",
             "visibility": "scoped"
           },
           {
             "status": "implemented",
-            "uriTemplate": "team://surface/{project}/{scope}",
+            "uriTemplate": "team://roster",
             "visibility": "scoped"
           },
           {
@@ -117,7 +151,12 @@
           },
           {
             "status": "implemented",
-            "uriTemplate": "team://resources/{project}/{hand}",
+            "uriTemplate": "team://surface/{project}",
+            "visibility": "scoped"
+          },
+          {
+            "status": "implemented",
+            "uriTemplate": "team://surface/{project}/{scope}",
             "visibility": "scoped"
           }
         ]
@@ -129,6 +168,7 @@
         "owner": "team",
         "paths": [
           "team/core/roster.yaml",
+          "team/core/catalog.yaml",
           "team/core/hands.yaml",
           "team/core/roles/*.md",
           "team/core/skills/*.md",
@@ -1260,6 +1300,24 @@
         "status": "implemented",
         "tool": "project_upsert"
       },
+      "resource_upsert": {
+        "api_binding": "brain-mcp/app/declare_api.py",
+        "approval": "explicit-human-confirmation",
+        "command_exposure": "hidden",
+        "domain": "team",
+        "kind": "upsert",
+        "status": "implemented",
+        "tool": "resource_upsert"
+      },
+      "role_upsert": {
+        "api_binding": "brain-mcp/app/declare_api.py",
+        "approval": "explicit-human-confirmation",
+        "command_exposure": "hidden",
+        "domain": "team",
+        "kind": "upsert",
+        "status": "implemented",
+        "tool": "role_upsert"
+      },
       "team_upsert": {
         "api_binding": "brain-mcp/app/declare_api.py",
         "approval": "explicit-human-confirmation",
@@ -1412,6 +1470,11 @@
         "status": "implemented",
         "visibility": "scoped"
       },
+      "team://roster": {
+        "domain": "team",
+        "status": "implemented",
+        "visibility": "scoped"
+      },
       "team://roster/{role}": {
         "domain": "team",
         "status": "implemented",
@@ -1440,7 +1503,7 @@
     }
   },
   "schema_version": 1,
-  "source_sha256": "2a7402f37fc0d2c26b6aec13702e19ee0046c878f1a6d40a1489ba4843915884",
+  "source_sha256": "b7c110b58cb357ac4cef77b72e1713859e503ca92ce013a99e1f998534bdc9bf",
   "sources": [
     "team/domain.yaml",
     "project/domain.yaml",
