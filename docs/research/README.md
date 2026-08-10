@@ -28,6 +28,8 @@ OC 文档原本只分三类(代码 / `design/` 现状 / `adr/` 决策),但 `docs
 
 ### Agent 协作 / 执行内核调研
 - [`agent-neutral-kanban-initial-research.md`](agent-neutral-kanban-initial-research.md) — Hermes/CC/Codex/Runner 平级目标的现状审计、Hermes Kanban 代码量、薄壳边界与 Veritas Kanban / Backlog.md 等开源候选初筛（2026-08-10 初步档案，未形成迁移决策）。
+- [`agent-neutral-kanban-selection.md`](agent-neutral-kanban-selection.md) — **接续上篇**：补齐 13 个候选的 star/活跃度/维护者集中度实测，把判据从"谁的运行内核最全"改成"谁的边界物最好"（按使命推导），指出上篇一处代价高估（`oc.db` 的 `work_lease` 已在生产）与两处判据不一致 → **建议 Backlog.md + `oc.db` 定序，反转上篇的 Veritas 首选**（2026-08-10，待 ADR）。
+- [`workitem-context-layer-redesign.md`](workitem-context-layer-redesign.md) — 📐 **设计深挖**：把选型的新变量（Backlog.md 的 SECTION 定界符）带回上下文分层本身，重画三层（项目长期文档 / WorkItem 内通信 / 项目上浮记忆）并**从零重设计第 2 层**——按「边」切不按「文种」切，四条边 = 一张卡的四个 SECTION，`spec`/`plan`/`tasks` 三个文种判死、`report` 拆两半；新机制 `FINDING` 沿 DAG 编译成下游 `INHERITED`；关单 = 层 2 → 层 1/层 3 的分流器（2026-08-11，待 ADR；实施见 [`briefs/workitem-context-layer-redesign-spec-and-plan.md`](../briefs/workitem-context-layer-redesign-spec-and-plan.md)）。
 
 ### 能力模型 / 路由演进
 - [`skill-ecosystem-and-management-research.md`](skill-ecosystem-and-management-research.md) — OSS skill 生态 + 能力管理实践调研(建议已收敛进 ADR 0024)。

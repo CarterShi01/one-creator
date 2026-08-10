@@ -1,0 +1,284 @@
+# 上下文三层 · 第 2 层重画 —— 实施计划
+
+> **设计依据** = [`research/workitem-context-layer-redesign.md`](../research/workitem-context-layer-redesign.md)（三层图 + 第 2 层从零设计）
+> **选型依据** = [`research/agent-neutral-kanban-selection.md`](../research/agent-neutral-kanban-selection.md)（Backlog.md + `oc.db` 定序）
+> **权威决策** = ⛔ **尚无 ADR**。本计划的 P0–P2 是**为立 ADR 收集证据**，P3 起才需要 ADR 落定。
+>
+> **这份文档给谁**：一个逐步照做的实现者。遇到本文没规定的设计选择，回设计档找判据；判据也没覆盖的，**停下来问，不要自己发明**。
+
+---
+
+## 0. 五条不可破的法则
+
+1. **P0 是阻断门。** 前置验证不过就不进 P1，改走 B 方案（只借格式不借 CLI）。**不许"先做着看"**。
+2. **Brain MCP 是唯一写者。** 任何阶段都不许让手直接改卡文件。手绕过 Brain 改 `.md` 必须被检出（文件哈希 / git 状态核对），不能静默生效。
+3. **先在 `oc.db` 拿租约，再写文件。** 租约是锁，文件是内容。顺序反了就是并发 bug。
+4. **层 1 一个字节不动。** 本计划任何一步都不许改 `docs/design/` 的六文种、`context/documents/`、`selftest_doc_lifecycle.py`。
+5. **ADR 落定前不改 `docs/design/`。** P7 之前 design 目录只读。
+
+---
+
+## 1. 阶段总览
+
+| 阶段 | 干什么 | 出口 | 阻断后续? |
+|---|---|---|---|
+| **P0** | 前置验证：三个未知数 | 走 A 还是 B 方案 | ✅ 全阻断 |
+| **P1** | 窄 spike：并发领取 + 崩溃 reclaim | 验收 3/4/8 条通过 | ✅ 阻断 P3+ |
+| **P2** | `oc.db` `work_lease` 从建议性升格为权威 | 定序面就位 | ✅ 阻断 P3+ |
+| **P3** | 卡 = 信箱：四个 SECTION + 写权闸 | 层 2 的载体就位 | ✅ 阻断 P4/P5 |
+| **P4** | `FINDING → INHERITED` 沿 DAG 编译器 | 卡间通信就位 | — |
+| **P5** | 关单分流器（→ adr / design / learn_deposit） | 三层连通 | — |
+| **P6** | carrier 表 / 文种闭集收敛 + 旧文种退役 | 声明面对齐 | — |
+| **P7** | 立 ADR + 改 `docs/design/` | 成为现状真相 | — |
+
+**P1 与 P2 可并行**（P1 考的是端到端，P2 改的是 `work_lease` 的授权语义）；**P4 与 P5 可并行**。
+
+---
+
+## 2. P0 —— 前置验证（阻断门）
+
+### 2.1 三个未知数
+
+| # | 问题 | 怎么验 | 不过怎么办 |
+|---|---|---|---|
+| **① 落点** | Backlog.md 的 task 目录能否配置到项目 repo 之外，指向 `<center>/memory/<project>/<unit>/tasks/`？ | 读其 config 实现 + 实跑一次指向仓外目录的 `backlog init` / `task create` | **走 B 方案**（只借格式，自己写薄 parser） |
+| **② 编辑粒度** | `backlog task edit` 是**就地改 SECTION** 还是**重写整个文件**？ | 对同一卡连续两次改不同节，`git diff` 看改动行范围 | 重写整文件 → 单写者仍能挡，但 append-only 的 `FINDING` 需 Brain 侧先读后合并；记进 P3 |
+| **③ 运行时** | 核心机能否接受 Node/Bun 依赖？ | 部署清单核对 | 不能 → **走 B 方案** |
+
+### 2.2 验收
+
+- 三个问题都有**书面答案 + 证据**（命令输出 / 源码行号），不接受"应该可以"。
+- 结论写成一节，追加进 `research/workitem-context-layer-redesign.md` §9。
+
+### 2.3 明确不做
+
+- 不装 Backlog.md 到生产核心机（P0 只在开发机验证）。
+- 不动任何 OC 代码。
+
+---
+
+## 3. P1 —— 窄 spike
+
+### 3.1 场景（一次跑完，不拆）
+
+```
+一个 WorkItem
+  └─ Backlog milestone
+       ├─ 卡 A ──┐
+       ├─ 卡 B ──┴─▶ 卡 C   （C 的 dependencies = [A, B]）
+两只手并发领取 A 与 B
+  └─ 手 1 在 A 干到一半崩溃
+       └─ 租约过期 → 手 2 reclaim A → 完成
+            └─ 手 1 迟到的 complete 被拒
+全程 Brain 单写
+```
+
+### 3.2 验收（沿用选型档 §7.1，考场换成 `oc.db`）
+
+| # | 断言 |
+|---|---|
+| 3 | 两只手并发领同一张卡，**只有一个**拿到 lease |
+| 4 | 手崩溃后租约到期可被 reclaim；**原持有者迟到的 complete 被拒**（run-id 守卫） |
+| 8 | runner 走**同一** claim 契约，不是第二条路径 |
+| 13 | **单写者不变式**：手绕过 Brain 直接改 `.md` 被检出，不静默生效 |
+| 14 | **上游消失演练**：卸载 `backlog` CLI 后，人仍能读懂并手工推进任务；Brain 降级路径明确 |
+
+第 13、14 条是本方案新增的两条，第 14 条是「不锁死」的实测。
+
+### 3.3 明确不做
+
+- 不迁移任何存量数据。
+- 不接 cockpit（P1 只在 CLI 层验证）。
+- 不实现四个 SECTION（P1 用裸卡，只考 claim 语义）。
+
+---
+
+## 4. P2 —— `work_lease` 升格为权威
+
+### 4.1 现状
+
+`brain-mcp/domains/work/work_lease.py` 已实现：`BEGIN IMMEDIATE` 内的过期淘汰 + 判定 + 续租/新领、TTL 45min（`OC_WORK_LEASE_SECS`）、holder 身份（`user/hand`）、终态即时 `release()`。
+
+模块 docstring 自述它是**建议性乐观锁**，理由逐字是：**bridge 仍是 run 的唯一持有者（ADR-0010），租约只影响 `work_next` 的呈现，不写 board、不碰原生状态机。**
+
+### 4.2 改什么
+
+**只改授权语义，不改事务实现。** Hermes 降为平级手之后，同一张表、同一段事务自然成为权威 claim：
+
+1. 租约成为**领卡的必要条件**——无 lease 不得写任何 SECTION、不得置终态。
+2. 卡状态迁移改由 Brain 在**同一事务**里定序（原先让位给 Hermes 原生状态机）。
+3. 保留 `bridge.py` 已有的 120s 心跳 + 7 天沉默 auto-block + run-id 守卫，**接到新的定序点上**。
+4. 更新 docstring —— 它现在是权威 claim，旧的自述会误导下一个读代码的人。
+
+### 4.3 验收
+
+- P1 的 3 / 4 / 8 条在**升格后**重跑仍通过。
+- `record` 表的 append-only 回执照常产生，无缺口。
+
+### 4.4 明确不做
+
+- **不动 Hermes 的 `kanban.db`**（延续 `runtime-storage-plane.md` §9）。
+- 不改 TTL 默认值。
+- 不引入第二套 Task 状态。
+
+---
+
+## 5. P3 —— 卡 = 信箱
+
+### 5.1 数据契约
+
+一张卡 = Backlog task 文件 + 四个 SECTION：
+
+```markdown
+---
+id: ...            title: ...        status: ...
+dependencies: []   parent_task_id: ...   assignee: []
+---
+
+<!-- SECTION:INHERITED:BEGIN -->   <!-- audience:agent derived:true -->
+<!-- SECTION:INHERITED:END -->
+
+<!-- SECTION:NOTES:BEGIN -->       <!-- audience:agent -->
+<!-- SECTION:NOTES:END -->
+
+<!-- SECTION:FINDING:BEGIN -->     <!-- audience:human append-only:true -->
+<!-- SECTION:FINDING:END -->
+
+## Acceptance Criteria                （Backlog 原生 AC + DoD，audience:human）
+```
+
+### 5.2 写权闸（每条都要有测试）
+
+| 节 | 规则 | 违规行为 |
+|---|---|---|
+| `INHERITED` | 只有编译器写 | 手写 → 下次重算覆盖，且记一条 warn |
+| `NOTES` | 持 lease 的手 | 无 lease → 拒 |
+| `FINDING` | 持 lease 的手，append-only | diff 含删除/改写行 → **拒整次写** |
+| `ACCEPTANCE` | 判据段建卡写死，证据段手填 | 手改判据段 → 拒 |
+
+### 5.3 读面：`audience` 双投影
+
+- `work_context`（手侧）→ 只出 `audience: agent` 的节 + WorkItem 级 `ask`。
+- cockpit / `/next` / `/result`（人侧）→ 只出 `audience: human` 的节。
+- **同一份卡，零重复真相。** 复用已有的 `@read(audience=)` 概念，不新造词。
+
+### 5.4 验收
+
+- 四条写权闸各有一个负例测试。
+- 双投影：同一张卡两种读法，输出无交集且并集 = 全卡（除 frontmatter）。
+- `work://<project>/<wi_id>-<slug>` 解析仍通，**存量 106 件 ref 零改动**。
+
+### 5.5 明确不做
+
+- 不 fork Backlog.md（glue-only；要什么上游提 issue/PR）。
+- 不把 OC 的角色哲学 / Memory / prompt 写进卡——它只承载这四条边。
+- 不在卡里存 Hand/Engine/机器（ADR-0098「位置是常量」，那些进 `oc.db`）。
+
+---
+
+## 6. P4 —— `FINDING → INHERITED` 编译器
+
+### 6.1 触发点
+
+下游卡拿到 lease 的**同一次调用**里，Brain：
+
+1. 读本卡 `dependencies[]`；
+2. 取每张上游卡的 `FINDING` 全文；
+3. 按本卡 title + acceptance criteria **裁剪**（只留相关的）；
+4. 整节覆写本卡 `INHERITED`（派生物，不合并、不追加）。
+
+### 6.2 验收
+
+- 上游 `FINDING` 变更后重新领取下游卡，`INHERITED` 随之更新（可重算）。
+- 手改 `INHERITED` 后重算被覆盖，且产生 warn。
+- **裁剪有效性**：给一张与上游发现无关的下游卡，`INHERITED` 应显著短于上游 `FINDING` 全文——**这条量的是"不淹"，是本机制存在的理由**。若裁不动，退回人工挑选转发并记进设计档 §9。
+
+### 6.3 明确不做
+
+- 不跨 milestone 编译（只沿本 WorkItem 内的 DAG）。
+- 不做双向（下游的发现不回流上游）。
+
+---
+
+## 7. P5 —— 关单分流器
+
+### 7.1 动作
+
+关单时产出一份清单，**逐条**问，判断权在人（ADR-0062，**不做硬门**）：
+
+```
+输入 = ledger.shifted ∪ ledger.new ∪ FINDING 各条
+每条四选一：
+  决策         → 起草 ADR（docs/adr/）
+  现状变了     → 改 docs/design/ 对应章节
+  跨任务成立   → learn_deposit(content, role=卡的 assignee)
+  就这件活的   → 随卡 archive
+```
+
+`role` 取**卡的 assignee**，不靠 LLM 猜——沿用 `reflux.py` 的既有纪律。
+
+### 7.2 验收
+
+- 一张真卡跑通全链：`FINDING` 三条 → 一条进 `learn_deposit`、一条进 `docs/design/`、一条 archive。
+- `learn_deposit` 落进 `<center>/memory/<project>/*.md` 且带 `[slug][role]` 标签，能被 `memory_find` 检出。
+- 卡 archive 后 `<unit>/tasks/` 为空 —— **层 2 稳态近乎空**。
+
+### 7.3 明确不做
+
+- 不做硬门（不许"没分流完就不让关卡"）。
+- 不碰策展的 `MEMORY.md` / `USER.md`（上浮那步留人工，`cockpit_api.py:290` 的既有纪律）。
+
+---
+
+## 8. P6 —— 声明面收敛
+
+| 改哪 | 怎么改 |
+|---|---|
+| `context/workitem/materialize/templates/single/` | 删 `spec.md` `plan.md` `acceptance.md` `report.md` `artifact-index.yaml`，换成一个卡模板 |
+| `context/workitem/core/work-doc.schema.json` | 换成卡的 SECTION 契约 |
+| `context/workitem/ops/selftest_workitem_docs.py` | 断言换成四个 SECTION + 写权闸 |
+| 各域 `domain.yaml` 的 `carriers[]` | `flowed` 档四条（`spec`/`plan`/`report`/`artifact-index`）→ 一条 `card`；artifact 指针改进 `oc.db` |
+| `memory_space.frontmatter_errors()` | 文种闭集 `spec|plan|acceptance|report|note` → `card|note` |
+| `context/workitem/ops/gen-work-index.py` | 索引源换成 `backlog task list --json`（或 B 方案的 parser） |
+
+**闸**：`context/ops/validate_carriers.py` 五条规则全绿；`promote_to`/`evict` 孤儿闸对新的 `card` carrier 必须命中（关单分流即它的 `promote_to`）。
+
+⚠️ **加/改 ref scheme 必须五处同时登记**（`memory-plane.md` §2 那道闸，`selftest_ref_schemes.py`）。本计划**不新增 scheme**（`work://` 复用），但 `read_schemes()` 的 `templates[].uriTemplate` 若变要一并核。
+
+---
+
+## 9. P7 —— ADR + design
+
+### 9.1 立 ADR
+
+一篇（或两篇，选型与分层可拆）ADR，必须显式记账：
+
+- **supersede** ADR-0081 的 authority 结论（Hermes Kanban → Backlog.md + `oc.db`）；
+- **supersede** ADR-0061 的**容器与文种**那半，**继承**其生命周期与积分边；
+- 显式回答 ADR-0096/0098 的落点归属（`work://` 身份不变，unit 内布局换）；
+- 声明 ADR-0095 **不动**（`/ask` 零存储、`ask{}` 挂 WorkItem、`ledger[]` 留 db）；
+- 记 P0 的三个答案与所选方案（A/B）。
+
+### 9.2 改 design（此前一律不许动）
+
+| 文档 | 改什么 |
+|---|---|
+| `context-plane.md` | §2.4 持久度表、§3.2 六步（②去 spec、④改 ACCEPTANCE+db）、§2.3 溢出判据**降级到层 1** |
+| `context-layers.md` | 19 条 carrier 表的 `flowed` 档收敛 |
+| `memory-plane.md` | §2 布局（unit 内 `tasks/`）、§4 文种闭集 |
+| `workitem-execution.md` · `execution-model.md` | authority 换人 |
+| `command-surface.md` | 确认 `/ask` `/result` 描述仍逐字为真（预期无改动） |
+
+---
+
+## 10. 迁移与回退
+
+- **存量**：106 件 `work://` ref **零迁移**（身份不变）。旧的五文种单元保持可读，不批量转换——它们关单后自然退役。
+- **过渡期**：现有 Hermes 路径当 **旧 backend adapter 保留**，直到 P1+P2 验收通过且跑满一个真实 WorkItem 周期。
+- **回退**：P3 之前任何阶段回退 = 停用新路径、adapter 切回 Hermes，无数据损失（卡文件本身仍是可读 markdown——这正是第 14 条验收在保的东西）。
+
+---
+
+## 11. 立刻可做的第一步
+
+**P0 的问题 ①**：确认 Backlog.md 的 task 目录能否指向仓外。这一个答案决定 A/B 方案，后面所有阶段的形状都挂在它上面。
