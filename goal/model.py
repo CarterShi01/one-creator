@@ -39,7 +39,9 @@ class Area(Citizen, store=YamlList("goal/core/areas.yaml", "areas", env="OC_GOAL
     那是数据模型失真,展示层修不了。
     """
 
-    # 约束逐条对齐 core/areas.schema.json —— 那份 JSON Schema 的**唯一真相**现在在这里。
+    # ★ 这里就是约束的唯一真相源。原 `core/areas.schema.json` 已于 G8-2 删除
+    #   (删前证过覆盖:26 条 ⑨ 同步闸 + 46 条构造式反证全绿),现由
+    #   `selftest_goal_reflect::_schema_coverage` 的构造式反证守着。
     title: str = truncate(30, minlen=1)
     why: str = nonempty(minlen=10, maxlen=500)
     budget: int = founder_only(0, minimum=0, maximum=100)
@@ -68,8 +70,9 @@ class Goal(Citizen, store=YamlList("goal/core/goals.yaml", "goals", env="OC_GOAL
     等于隐形(ADR 0076 归属唯一)。
     """
 
-    # 约束逐条对齐 core/goals.schema.json。`area` 比 schema **更强**:
-    # schema 只查 slug 形状,这里是 active 领域的活引用(闭集直接进 MCP schema 的 enum)。
+    # ★ 同 Area:约束的唯一真相源,原 `core/goals.schema.json` 已于 G8-2 删除。
+    #   `area` 比那份旧 schema **更强**:它只查 slug 形状,
+    #   这里是 active 领域的活引用(闭集直接进 MCP schema 的 enum)。
     area: Area = field(ref_where={"status": "active"})
     title: str = truncate(30, minlen=1)
     why: str = nonempty(minlen=10, maxlen=500)

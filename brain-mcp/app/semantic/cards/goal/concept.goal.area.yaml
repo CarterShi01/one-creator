@@ -16,7 +16,7 @@ audiences: [founder, partner]
 exposure: public
 source_refs:
   - docs/design/concept-hierarchy.md
-  - goal/core/areas.schema.json
+  - goal/model.py                  # ADR 0103 G8-2:约束真相源自 areas.schema.json 迁到类
 deployment_evidence:
   - tools/verify_goal_layer.py
 relations:

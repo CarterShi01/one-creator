@@ -602,7 +602,8 @@ def selftest_appliers():
                                    {})
                         chk(f"goal 的 {k} 任何工具不可写(值未被改动)", row.get(k) != bad)
 
-                    # 校验红 → 字节级回滚(horizon 格式非法,由 goals.schema.json 拦下)
+                    # 校验红 → 字节级回滚(horizon 格式非法,由 goal/model.py 的字段修饰拦下;
+                    #  原 goals.schema.json 已于 G8-2 删除)
                     pre = open(goals_path, encoding="utf-8").read()
                     try:
                         _apply_goal_intent({"id": "g-3", "target": "goal", "op": "upsert",
@@ -651,7 +652,8 @@ def selftest_appliers():
                         chk(f"area 的 {k} 任何工具不可写(Goodhart · 值未被改动)",
                             row.get(k) != bad)
 
-                    # 校验红 → 字节级回滚(objects 名非法,由 areas.schema.json 拦下)
+                    # 校验红 → 字节级回滚(objects 名非法,由 goal/model.py 的字段修饰拦下;
+                    #  原 areas.schema.json 已于 G8-2 删除)
                     pre_a = open(areas_path, encoding="utf-8").read()
                     try:
                         _apply_area_intent({"id": "a-3", "target": "area", "op": "upsert",

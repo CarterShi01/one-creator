@@ -45,9 +45,7 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 GOAL = os.path.dirname(HERE)
 CORE = os.path.join(GOAL, "core")
 DEFAULT_YAML = os.path.join(CORE, "goals.yaml")
-SCHEMA = os.path.join(CORE, "goals.schema.json")
 AREAS_YAML = os.path.join(CORE, "areas.yaml")
-AREAS_SCHEMA = os.path.join(CORE, "areas.schema.json")
 
 
 def load(path=None):
@@ -78,25 +76,6 @@ def areas(path=None):
     return (doc or {}).get("areas", []) or []
 
 
-def _schema_check(doc, schema_path, label, errs, warns):
-    """过 JSON Schema。jsonschema 未装 → 降级为 warning(不阻断,同原行为)。"""
-    try:
-        import jsonschema
-    except ImportError:
-        warns.append(f"jsonschema 未装,跳过 {label} 的 schema 校验")
-        return
-    try:
-        schema = json.load(open(schema_path, encoding="utf-8"))
-    except Exception as e:
-        errs.append(f"[schema] {os.path.basename(schema_path)} 读不了:{e}")
-        return
-    try:
-        jsonschema.validate(doc, schema)
-    except Exception as e:
-        errs.append(f"[schema] {label} 不过 {os.path.basename(schema_path)}:"
-                    f"{str(e).splitlines()[0]}")
-
-
 def _dup_check(items, label, errs):
     """slug 在本表内唯一。"""
     seen = {}
@@ -116,8 +95,11 @@ def _class_invariants(errs):
     但创始人是**手改 YAML** 的 —— 那条路径不经过任何工具。本闸是那条路径上唯一的岗,
     所以类的约束必须在这里也跑一遍,否则「约束搬进了类」对手改就等于没搬。
 
-    ⚠️ 本机没装 `jsonschema` 时 `_schema_check` 会整段跳过;这些断言是纯 Python,
-    **任何机器上都跑**。见 brief §0.4。
+    ★ 2026-08-10(G8-2):`core/*.schema.json` 与随之而来的 `_schema_check` 已删,
+    **本函数从此是形校验在手改路径上的唯一岗**。删之前先证了覆盖:两份 schema 在
+    启用 `jsonschema` 下 0 错误,`selftest_goal_reflect` 的 26 条 ⑨ 逐关键字同步闸
+    与 46 条构造式反证全绿 —— 即「类 ⊇ schema」被机械证过,不是判断。
+    这些断言是纯 Python,**任何机器上都跑**(不再依赖 `jsonschema` 装没装)。
     """
     import os
     import sys as _sys
@@ -143,8 +125,6 @@ def main():
     if adoc is None:
         print(f"✗ 找不到 {AREAS_YAML}(ADR 0076 领域层未装?)", file=sys.stderr)
         return 1
-    _schema_check(adoc, AREAS_SCHEMA, "areas.yaml", errs, warns)
-
     ars = adoc.get("areas", []) or []
     _dup_check(ars, "area", errs)
 
@@ -172,8 +152,6 @@ def main():
     if doc is None:
         print(f"✗ 找不到 {DEFAULT_YAML}", file=sys.stderr)
         return 1
-    _schema_check(doc, SCHEMA, "goals.yaml", errs, warns)
-
     gs = doc.get("goals", []) or []
     _dup_check(gs, "goal", errs)
 

@@ -226,7 +226,7 @@
       "schema_version": 1,
       "source_refs": [
         "docs/design/concept-hierarchy.md",
-        "goal/core/areas.schema.json"
+        "goal/model.py"
       ],
       "summary": "永不结束的长期领域；持有注意力配额、健康标准和一等对象语汇，不会进入 done。",
       "tags": [
@@ -271,7 +271,7 @@
       "schema_version": 1,
       "source_refs": [
         "docs/design/concept-hierarchy.md",
-        "goal/core/goals.schema.json"
+        "goal/model.py"
       ],
       "summary": "有 horizon 和可验证 success 的阶段性成果；属于一个 Area，可完成、放弃或到期复盘。",
       "tags": [
@@ -1309,9 +1309,9 @@
       "title": "动态正文上下文读取"
     }
   ],
-  "content_sha256": "e6da2c96700c796ae7c67abec5c3559e9063f7cb192be7074c9fbae7689da122",
+  "content_sha256": "e07cdb7f8395e9656a90c9546adf7c8b766a2e470827a1f86daabe6e0dfd3b1c",
   "package": "one-creator-core",
   "schema_version": 1,
   "source_repo": "one-creator",
-  "source_revision": "sha256:e6da2c96700c796ae7c67abec5c3559e9063f7cb192be7074c9fbae7689da122"
+  "source_revision": "sha256:e07cdb7f8395e9656a90c9546adf7c8b766a2e470827a1f86daabe6e0dfd3b1c"
 }

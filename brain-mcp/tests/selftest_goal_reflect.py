@@ -64,11 +64,19 @@ def _diff(label, expected, actual, limit=3):
 
 
 def _schema_coverage():
-    """`goal/core/*.schema.json` 的每条约束,类都必须接住。
+    """原 `goal/core/*.schema.json` 的每条约束,类都必须接住。
 
-    本机装不了 `jsonschema`(没有 pip),所以不能"启用 schema 跑一遍"来证明覆盖。
-    改成**构造式反证**:对每条约束造一个违例,断言 `check()` 抓得到。
-    抓不到 = 类不是 schema 的超集 = **不许删 schema 文件**(brief §0.4 前置门)。
+    ★ 2026-08-10(G8-2):两份 schema 文件**已删**,约束的唯一真相源是 `goal/model.py`。
+    本组断言的角色随之变了 —— 它原是"删之前证明覆盖"的前置门,现在是
+    **约束本身的回归**:每条曾经写在 schema 里的规则,这里都有一个违例守着,
+    改坏任何一条当场红。所以它不随 schema 一起删,反而更要紧了。
+
+    删除时的证据(一次性,记在这里而不是靠记忆):在装了 `jsonschema` 的机器上,
+    两份 schema 对当时的 `core/*.yaml` **0 错误**;`⑨ schema↔类逐关键字同步闸` 26 条
+    与本组 46 条构造式反证**全绿** —— 即「类 ⊇ schema」被机械证过。
+    ⑨ 随 schema 文件一并摘除(它的比对对象没了),证据落在 ADR 0103 与本注释。
+
+    形式:对每条约束造一个违例,断言 `check()` 抓得到。抓不到 = 约束丢了。
     """
     from goal.model import Area, Goal
 
@@ -110,91 +118,6 @@ def _schema_coverage():
     chk("④ area 活引用比 schema 更强(schema 只查 slug 形状)",
         Goal.__fields__["area"].ref_to is Area)
 
-    _schema_files_in_sync()
-
-
-# JSON Schema 关键字 → `Field` 属性。两边同一组约束的两种记法。
-_KEYWORD_TO_FIELD = {
-    "maxLength": "maxlen", "minLength": "minlen", "pattern": "pattern",
-    "enum": "choices", "minimum": "minimum", "maximum": "maximum",
-    "maxItems": "maxitems",
-}
-
-
-def _schema_subset(expected, actual, path="$", differences=None):
-    """旧 schema 的约束必须全部出现在派生 schema 中;允许派生契约更强。"""
-    differences = [] if differences is None else differences
-    ignored = {"$schema", "$id", "title", "description", "$comment"}
-    if isinstance(expected, dict):
-        if not isinstance(actual, dict):
-            differences.append("%s 类型不同" % path)
-            return differences
-        for key, value in expected.items():
-            if key in ignored:
-                continue
-            if key not in actual:
-                differences.append("%s 缺 %s" % (path, key))
-                continue
-            _schema_subset(value, actual[key], "%s.%s" % (path, key), differences)
-    elif isinstance(expected, list):
-        if expected != actual:
-            differences.append("%s %r != %r" % (path, expected, actual))
-    elif expected != actual:
-        differences.append("%s %r != %r" % (path, expected, actual))
-    return differences
-
-
-def _schema_files_in_sync():
-    """`core/*.schema.json` 与类的字段修饰**逐条相等**(ADR 0103 G8-2)。
-
-    本该删掉 schema 文件(约束已搬进类),但删它的前置门是"装上 jsonschema 验一遍",
-    本机没有 pip,门过不了 —— 所以**不删**。
-
-    留着就意味着一份重复。这道闸让那份重复**焊死**:schema 改了类没跟、
-    或类改了 schema 没跟,当场红。重复必须是断言,不能是注释。
-    """
-    from domain import schema as domain_schema
-    from goal.model import Area, Goal
-    for name, cls in (("areas", Area), ("goals", Goal)):
-        path = os.path.join(_REPO, "goal", "core", "%s.schema.json" % name)
-        with open(path, encoding="utf-8") as stream:
-            legacy_schema = json.load(stream)
-        differences = _schema_subset(legacy_schema, domain_schema.of_citizen_document(cls))
-        chk("⑨ %s 旧严格 schema 是 Citizen 派生 schema 的子集" % name,
-            not differences, differences[:5])
-        items = legacy_schema["properties"][name]["items"]
-        for fname, jschema in items["properties"].items():
-            if fname == cls.__key__:                       # 主键由 KEY_RE 管
-                continue
-            spec = cls.__fields__.get(fname)
-            if spec is None:
-                chk("⑨ %s.%s 在类里存在" % (name, fname), False)
-                continue
-            for keyword, attribute in _KEYWORD_TO_FIELD.items():
-                if keyword not in jschema:
-                    continue
-                # 引用字段的 Field 不复制目标 key 的 pattern;派生 schema 会从目标
-                # `__key_field__` 带回 pattern,并再加 active enum(上面的 subset 闸已证明)。
-                if keyword == "pattern" and spec.ref_to is not None:
-                    chk("⑨ %s.%s 的 pattern 由目标 key 契约继承" % (name, fname),
-                        spec.ref_to is not None)
-                    continue
-                expected = jschema[keyword]
-                actual = getattr(spec, attribute)
-                if attribute == "choices":
-                    actual = list(actual or [])
-                chk("⑨ %s.%s 的 %s 与 schema 一致" % (name, fname, keyword),
-                    actual == expected, (actual, expected))
-            sub = jschema.get("items")
-            if sub:
-                chk("⑨ %s.%s 声明了元素形状" % (name, fname), spec.item is not None)
-                for keyword, attribute in _KEYWORD_TO_FIELD.items():
-                    if keyword in sub and spec.item is not None:
-                        chk("⑨ %s.%s[] 的 %s 与 schema 一致" % (name, fname, keyword),
-                            getattr(spec.item, attribute) == sub[keyword],
-                            (getattr(spec.item, attribute), sub[keyword]))
-            if jschema.get("minItems"):
-                chk("⑨ %s.%s 的 minItems 由 nonempty 承担" % (name, fname), spec.nonempty)
 
 
 def main():
