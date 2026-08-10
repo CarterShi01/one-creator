@@ -256,32 +256,11 @@ class WorkItemService:
     # (@write + CAS);业务可编辑白名单的真相源随之从 `UPDATE_FIELDS` 变成
     # `@write(fields=)` —— 不在里面的字段**进不了方法签名**,连"试着传"都不成立。
 
-    def record_planner(self, workitem_ref, planner_ref):
-        """记下**谁把这件活拆成了 Card DAG**(ADR 0089 ③)。
 
-        为什么不是 `update()` 的一个字段:`update()` 收的是**业务可编辑**字段
-        (范围/验收/策略),而规划者是**溯源**,由落卡路径写、不由人 patch。
-        故 `planner_ref` 刻意不在 `UPDATE_FIELDS` 里 —— 想改它只能再拆一次。
-
-        为什么不是 identity:`workitem_store.IDENTITY_FIELDS` 是**冻结集**,进去的字段
-        `replace()` 一律拒改。规划者可变(重拆就换人),所以它必须留在外面。
-        同理它**不复用 `created_by_ref`**:owner 是租户不变式(恰好一个、永不共享),
-        planner 是能力绑定;合并了就无法表达「A 帮 B 拆 B 的活」。
-
-        幂等:已经是这个规划者就直接返回,不白涨一个 revision(重试/重复落卡是常态)。
-        终态 WorkItem 不再接受任何写 —— 与 `update()` 同一条纪律。
-        """
-        manifest = self.store.get(workitem_ref)
-        if manifest.get("planner_ref") == planner_ref:
-            return manifest
-        if manifest.get("status") != "active":
-            raise WorkItemConflict("terminal WorkItem is immutable")
-        candidate = copy.deepcopy(manifest)
-        candidate["planner_ref"] = planner_ref
-        candidate["revision"] = manifest["revision"] + 1
-        candidate["updated_at"] = self.clock()
-        self._validate(candidate)
-        return self.store.replace(workitem_ref, candidate, manifest["revision"])
+    # `record_planner` 删于 2026-08-11(ADR 0103 · G8)。继任者
+    # `workitem.manager.record_planner`(@write · fields=() · injected=("planner_ref",)
+    # · exposure="internal")—— `planner_ref` 是 server_managed + write_locked,
+    # 经 `server=` 落,类创建期的闸不许把它写进 `fields=`。
 
     # ── 关注点台账(ADR 0095)────────────────────────────────────────────────
     # 台账回答的问题不是"agent 做了什么",是"**你当初在意的那几条,现在各自怎样了**"。

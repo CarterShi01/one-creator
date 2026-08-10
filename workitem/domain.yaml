@@ -85,6 +85,31 @@ mutations:
   validate_after:
   - python3 workitem/workitem-ops/validate_workitems.py
   status: implemented
+- name: record_planner
+  kind: upsert
+  writes:
+  - $HERMES_HOME/oc.db:workitem
+  forbidden_fields:
+  - artifact_index_ref
+  - context
+  - created_at
+  - created_by_ref
+  - id
+  - planner_ref
+  - revision
+  - runtime
+  - schema_version
+  - status
+  - updated_at
+  approval: none
+  tool: record_planner
+  api_binding: brain-mcp/domains/work/workitem_api.py
+  implemented_by: workitem/manager.py
+  exposure: internal
+  command_exposure: hidden
+  validate_after:
+  - python3 workitem/workitem-ops/validate_workitems.py
+  status: implemented
 - name: workitem_accept
   kind: terminal-accepted
   writes:

@@ -445,6 +445,39 @@ class WorkItemManager(Manager, owns=[WorkItem], profile="workitem-manager",
                               bump={"updated_at": _now(),         # 同 `ledger_append`
                                     "revision": expected_revision + 1})
 
+    # ── 写:溯源 ──────────────────────────────────────────────────────────
+    @write(target=WorkItem, fields=(), injected=("planner_ref",), exposure="internal",
+           revalidate=_VALIDATORS, writes=_WRITES)
+    def record_planner(self, workitem_ref, planner_ref=None):
+        """记下**谁把这件活拆成了 Card DAG**(ADR 0089 ③)。
+
+        `fields=()` + `injected=("planner_ref",)` 不是绕路,是这个写的真实形状:
+        `planner_ref` 是 **server_managed + write_locked**,经 `server=` 落,
+        **没有任何业务字段可改**。类创建期的闸也是这么判的 —— 把它写进 `fields=`
+        会被当场拒(「暴露 write-locked 字段」),而那条拒得对。
+        `injected=` 的语义正好:**由宿主(落卡路径)给、永不上工具面**。它与 `workitem_update` 是两回事 ——
+        后者收的是业务可编辑字段(范围/验收/策略),而规划者是**溯源**,
+        由落卡路径写、不由人 patch。放进 `fields=` 就等于谁都能把「谁拆的」改成任何人。
+
+        为什么不是 identity:`IDENTITY_FIELDS` 是冻结集,进去就永不可改;
+        而规划者**可变**(重拆就换人),必须留在外面。
+        同理它不复用 `created_by_ref`:owner 是租户不变式(恰好一个、永不共享),
+        planner 是能力绑定;合并了就无法表达「A 帮 B 拆 B 的活」。
+
+        幂等:已经是这个规划者就直接返回,**不白涨一个 revision**
+        (重试/重复落卡是常态)。终态不再接受任何写 —— 与其余写同一条纪律。
+
+        `exposure="internal"`:它没有工具面,调用方是 `plan_tools` 的落卡路径。
+        """
+        row = WorkItem.get(workitem_ref).to_dict()
+        if row.get("planner_ref") == planner_ref:
+            return {"ok": True, "entry": row, "deduped": True}
+        self._require_active(workitem_ref, None)
+        return WorkItem.upsert(workitem_ref, {}, row["revision"],
+                               server={"planner_ref": planner_ref,
+                                       "updated_at": _now(),
+                                       "revision": row["revision"] + 1})
+
     # ── 迁移:验收 ────────────────────────────────────────────────────────
     @transition(target=WorkItem, state_field="status", to="accepted", from_=("active",),
                 sets=("artifact_index_ref",),

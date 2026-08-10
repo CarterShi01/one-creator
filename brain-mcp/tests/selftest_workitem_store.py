@@ -177,8 +177,11 @@ def main():
 
 def _check_record_planner():
     """`WorkItemService.record_planner`(ADR 0089 ③):写一次 · 幂等 · 不可被 patch。"""
+    import workitem_citizen_store
     import workitem_service
-    from workitem_errors import WorkItemValidationError
+
+    from workitem.manager import WorkItemManager, configure_ports
+    from workitem.model import WorkItem
 
     root = tempfile.mkdtemp(prefix="oc-workitem-planner-")
     try:
@@ -188,18 +191,26 @@ def _check_record_planner():
         ref = "workitem://one-creator/%s" % item["id"]
         # 空 authority → 只跑 schema/registry 校验,不需要真的项目/roster 注册表。
         service = workitem_service.WorkItemService(store=store, authority_provider=dict)
+        # ★ 2026-08-11 · G8:`workitem_service.record_planner` 已删,继任者是公民。
+        #   只接这个写要的两个端口(clock + store)—— 溯源不碰看板/回执。
+        WorkItem.__store__.bind(workitem_citizen_store.WorkItemRows(store=store))
+        configure_ports(clock=service.clock)
+        manager = WorkItemManager()
 
-        stamped = service.record_planner(ref, "agent://cc-opus")
+        def stamp(planner):
+            return manager.invoke("record_planner", ref, planner_ref=planner)["entry"]
+
+        stamped = stamp("agent://cc-opus")
         assert stamped["planner_ref"] == "agent://cc-opus"
         assert stamped["revision"] == 2, stamped["revision"]
 
         # 幂等:同一个规划者重复写(重试 / 重复落卡是常态)**不涨 revision** ——
         # 否则每次重试都白撞一次别人的 expected_revision。
-        again = service.record_planner(ref, "agent://cc-opus")
+        again = stamp("agent://cc-opus")
         assert again["revision"] == 2, again["revision"]
 
         # 重拆 → 换人,revision 才涨。
-        assert service.record_planner(ref, "agent://hermes-aux")["revision"] == 3
+        assert stamp("agent://hermes-aux")["revision"] == 3
 
         # 它是**溯源**不是业务字段:`workitem_update` 的 patch 面不收它。
         # 少了这条,谁都能把「谁拆的」改成任何人,溯源就不再是溯源。

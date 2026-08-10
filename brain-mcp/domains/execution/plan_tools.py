@@ -111,8 +111,17 @@ def _record_planner(board, planner_ref):
         service = _WORKITEM_SERVICE_FACTORY()
         manifest = service.store.get_by_id(board)
         ref = service.contract.workitem_ref(manifest["project_ref"], manifest["id"])
-        saved = service.record_planner(ref, planner_ref)
-        return {"recorded": True, "workitem_ref": ref, "revision": saved.get("revision")}
+        # ★ 2026-08-11(ADR 0103 · G8):`workitem_service.record_planner` 已删,
+        #   继任者 `workitem.manager.record_planner`(@write · exposure=internal)。
+        #   **不在这里接端口** —— 那是组装层的活(不变量 2c);本函数外面那层
+        #   `except Exception` 照旧兜住:溯源写不进去只是如实说写不进去,
+        #   绝不反过来让一次已经成功的落卡看起来失败。
+        import citizen_reflect as reflect                      # noqa: PLC0415
+        from workitem.manager import WorkItemManager            # noqa: PLC0415
+        saved = reflect.call_write(WorkItemManager, "record_planner",
+                                   {"workitem_ref": ref, "planner_ref": planner_ref})
+        return {"recorded": True, "workitem_ref": ref,
+                "revision": (saved.get("entry") or {}).get("revision")}
     except Exception as error:  # noqa: BLE001 — 溯源写失败不得回滚已落的卡
         return {"recorded": False,
                 "reason": "%s: %s" % (type(error).__name__, str(error)[:180])}

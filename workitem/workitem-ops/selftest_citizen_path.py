@@ -44,9 +44,9 @@ EXPECTED = {
     # `workitem_operations.open_with_root` 现在是纯委派到 `workitem_create`。
     # 2026-08-10 · G8:`append_ledger` / `ack_ledger` 已删 —— 门面
     # `workitem_ledger` 经 `invoke_citizen` 走 `ledger_append`/`ledger_ack`。
-    ("workitem_service.py", "record_planner"):
-        "⚠️ **不是重复实现** —— 溯源由落卡路径写,不由人 patch,故刻意不在 UPDATE_FIELDS。"
-        "要迁它得先决定它算哪种写(它像 `@amend` 但改的是标量字段)",
+    # 2026-08-11 · G8:`record_planner` 已迁。「它算哪种写」的答案是
+    # `@write(fields=(), injected=("planner_ref",))` —— 没有业务字段可改,
+    # 标量经 `server=` 落(它是 server_managed + write_locked)。
     ("workitem_service.py", "_replace_runtime"):
         "⚠️ **不是重复实现** —— `bind_root` 写执行绑定,那是**运行期状态**不是声明。"
         "`runtime` 在类里是 server_managed,工具永远碰不到它;写它的只该是绑定过程本身",

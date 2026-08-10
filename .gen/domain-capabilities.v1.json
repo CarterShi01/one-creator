@@ -982,6 +982,36 @@
         },
         {
           "api_binding": "brain-mcp/domains/work/workitem_api.py",
+          "approval": "none",
+          "command_exposure": "hidden",
+          "exposure": "internal",
+          "forbidden_fields": [
+            "artifact_index_ref",
+            "context",
+            "created_at",
+            "created_by_ref",
+            "id",
+            "planner_ref",
+            "revision",
+            "runtime",
+            "schema_version",
+            "status",
+            "updated_at"
+          ],
+          "implemented_by": "workitem/manager.py",
+          "kind": "upsert",
+          "name": "record_planner",
+          "status": "implemented",
+          "tool": "record_planner",
+          "validate_after": [
+            "python3 workitem/workitem-ops/validate_workitems.py"
+          ],
+          "writes": [
+            "$HERMES_HOME/oc.db:workitem"
+          ]
+        },
+        {
+          "api_binding": "brain-mcp/domains/work/workitem_api.py",
           "approval": "explicit-human-confirmation",
           "command_exposure": "l3",
           "exposure": "tool",
@@ -1517,6 +1547,16 @@
         "status": "implemented",
         "tool": "project_upsert"
       },
+      "record_planner": {
+        "api_binding": "brain-mcp/domains/work/workitem_api.py",
+        "approval": "none",
+        "command_exposure": "hidden",
+        "domain": "workitem",
+        "exposure": "internal",
+        "kind": "upsert",
+        "status": "implemented",
+        "tool": "record_planner"
+      },
       "resource_upsert": {
         "api_binding": "brain-mcp/app/declare_api.py",
         "approval": "explicit-human-confirmation",
@@ -1729,7 +1769,7 @@
     }
   },
   "schema_version": 1,
-  "source_sha256": "8116583e6a5ee87c6eae74bfb0ca13dbc423b2d6a6401984e94fa157ad3499c2",
+  "source_sha256": "8a89603ba84b900f42b259d2f9606bf81693865aa5def28d678fb11b5c5d6a94",
   "sources": [
     "team/domain.yaml",
     "project/domain.yaml",
