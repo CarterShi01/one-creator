@@ -43,12 +43,6 @@ manager:
   hand: hermes
   skills:
   - infra-ops-lifecycle
-  tasks:
-  - review
-  - propose
-  - validate
-  - materialize
-  - doctor
   profile_ask:
     enabled: true
     tasks:

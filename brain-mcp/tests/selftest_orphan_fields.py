@@ -50,6 +50,12 @@ SCHEMAS = [
     ("infra/core/hands.schema.json", "infra/core"),
     ("infra/core/machines.schema.json", "infra/core"),
     ("infra/core/components.schema.json", "infra/core"),
+    # ★ 2026-08-10(ADR 0107):七份 manifest **共用**的中心 schema。
+    #   它此前不在扫描范围里 —— 也就是说本仓最容易长出孤儿字段的地方
+    #   (被七个域共同填写、由生成器无条件转录进 `.gen`、再流进
+    #   disclosure/persona),恰恰是唯一没被这道闸覆盖的地方。
+    #   `manager.tasks` 就是这么长出来的:七处声明、零处消费。
+    ("domain/core/domain-manifest.schema.json", "domain/core"),
 ]
 
 # 已迁到对象模型的公民:字段面从**类**反射,不再有 `.schema.json` 文件可读。
@@ -118,7 +124,14 @@ check("扫到了声明字段(schema 读得到)", len(declared) > 10, len(declare
 
 # ── ② 找消费者 ──────────────────────────────────────────────────────────────
 def has_consumer(name):
-    """字段名在声明目录之外出现过吗。用 git grep —— 它自带 .gitignore 语义,比自己走目录准。"""
+    """字段名在声明目录之外出现过吗。用 git grep —— 它自带 .gitignore 语义,比自己走目录准。
+
+    ⚠️ **已知限制:它看不穿同名。** 判据是「这个 token 在别处出现过」,
+    所以一个与别的概念共用名字的孤儿字段会被判成"有消费者"。
+    实例:`manager.tasks`(ADR 0107)零消费者,但 `tasks` 这个词同时是
+    workflow 的步骤表与 Hermes 卡片,`git grep` 判不出哪一处在读哪一个。
+    **闸绿 ≠ 没有孤儿** —— 名字够独特的那些它守得住,同名的守不住。
+    """
     done = subprocess.run(
         ["git", "grep", "-l", "--fixed-strings", name, "--",
          "*.py", "*.ts", "*.sh", "*.yml", "*.yaml"],
@@ -132,6 +145,14 @@ def has_consumer(name):
             continue
         if normalized.startswith(("infra/core/", "project/core/", "goal/core/")):
             continue                                   # 声明自己的家不算消费者
+        # ★ 2026-08-10(ADR 0107):manifest 的**填写侧**同样不算消费者。
+        #   七份 `*/domain.yaml` 与六份 `*/manager.py` 的 `manifest={}` 残留槽
+        #   都是在**填**这份 schema,不是在**读**它。
+        #   不排除的话,一个七处声明、零处消费的字段会被判成"有消费者"——
+        #   而这道闸问的恰恰是"有没有人读",不是"这个词出现过没有"。
+        #   `manager.tasks` 就是这么躲过去的。
+        if normalized.endswith("/domain.yaml") or normalized.endswith("/manager.py"):
+            continue
         return True
     return False
 

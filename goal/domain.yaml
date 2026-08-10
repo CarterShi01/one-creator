@@ -101,11 +101,6 @@ manager:
   hand: hermes
   skills:
   - goal-governance
-  tasks:
-  - review
-  - propose
-  - mutate
-  - validate
 commands:
 - name: ocgoal
   purpose: explicit-domain-entry

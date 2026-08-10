@@ -118,11 +118,6 @@
           "items": { "$ref": "#/$defs/token" },
           "uniqueItems": true
         },
-        "tasks": {
-          "type": "array",
-          "items": { "$ref": "#/$defs/token" },
-          "uniqueItems": true
-        },
         "profile_ask": {
           "type": "object",
           "additionalProperties": false,

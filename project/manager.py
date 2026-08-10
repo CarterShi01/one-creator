@@ -83,7 +83,6 @@ class ProjectManager(Manager, owns=[Project], profile="project-manager", domain=
                          "mutation_api_binding": "brain-mcp/app/declare_api.py",
                          "hand": "hermes",
                          "skills": ["project-governance"],
-                         "tasks": ["review", "propose", "mutate", "validate", "materialize"],
                          "manager_note": "project-learner 是只读组合诊断,不是 Project 写 manager。",
                          "ops": {"validate": ["python3 project/materialize/model/validate_projects.py"],
                                  "checkup": ["python3 project/project-ops/checkup.py"],

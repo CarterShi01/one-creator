@@ -198,7 +198,6 @@ class WorkItemManager(Manager, owns=[WorkItem], profile="workitem-manager",
                           # 治理面(⑥),类说不出来的那几项 —— 逐字来自迁移前的手写 manifest
                           "hand": "hermes",
                           "skills": ["workitem-governance"],
-                          "tasks": ["intake", "update", "accept", "abandon", "audit"],
                           "commands": [{"name": "work",
                                         "purpose": "explicit-domain-entry",
                                         "phases": ["inspect", "intake", "plan",

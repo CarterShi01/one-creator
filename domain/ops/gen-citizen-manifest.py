@@ -222,9 +222,12 @@ def build(manager_cls):
 
 def _manager_block(manager_cls, extra):
     """`manager` 段。`note` 给了才出 —— 空 note 与「没有 note」在 YAML 里不是一回事。"""
+    # ★ 2026-08-10(ADR 0107):`tasks` 删了 —— **全仓零消费者**。
+    #   活的那条链读的是 `manager.profile_ask.tasks`(disclosure_catalog),不是这里。
+    #   留一个空数组等于换个形式说同一句没人读的话。
     block = {"status": "implemented", "profile": manager_cls.__profile__,
              "hand": extra["hand"], "skills": list(extra.get("skills") or []),
-             "tasks": list(extra.get("tasks") or [])}
+             }
     # ⚠️ 2026-08-10(B-2):`profile_ask` 必须跟着走。
     # `disclosure_catalog.profile_ask_management_profiles()` 就是从这一格派生
     # 「谁能进 management 模式」的闭集;而 `profile_ask.py` 已改成 fail-closed

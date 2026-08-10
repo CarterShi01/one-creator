@@ -165,7 +165,6 @@ class ContextManager(Manager, owns=[Carrier, ContextSlot, HarvestSpecial],
                          "extra_mutations": _MEMORY_MUTATIONS,
                          "hand": "hermes",
                          "skills": ["context-governance"],
-                         "tasks": ["review", "propose", "validate", "materialize"],
                          "manager_note": ("Context 管 ref/registry/lifecycle,"
                                           "不拥有 repo/work/memory/artifact 正文本身。"),
                          "ops": {

@@ -214,12 +214,6 @@ manager:
   hand: hermes
   skills:
   - workitem-governance
-  tasks:
-  - intake
-  - update
-  - accept
-  - abandon
-  - audit
 commands:
 - name: work
   purpose: explicit-domain-entry

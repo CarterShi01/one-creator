@@ -106,12 +106,6 @@ manager:
   hand: hermes
   skills:
   - team-ops-lifecycle
-  tasks:
-  - review
-  - propose
-  - mutate
-  - validate
-  - materialize
 commands:
 - name: team
   purpose: explicit-domain-entry

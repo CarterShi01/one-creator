@@ -43,14 +43,7 @@
         "skills": [
           "team-ops-lifecycle"
         ],
-        "status": "implemented",
-        "tasks": [
-          "review",
-          "propose",
-          "mutate",
-          "validate",
-          "materialize"
-        ]
+        "status": "implemented"
       },
       "mutations": [
         {
@@ -221,14 +214,7 @@
         "skills": [
           "project-governance"
         ],
-        "status": "implemented",
-        "tasks": [
-          "review",
-          "propose",
-          "mutate",
-          "validate",
-          "materialize"
-        ]
+        "status": "implemented"
       },
       "mutations": [
         {
@@ -403,13 +389,7 @@
         "skills": [
           "goal-governance"
         ],
-        "status": "implemented",
-        "tasks": [
-          "review",
-          "propose",
-          "mutate",
-          "validate"
-        ]
+        "status": "implemented"
       },
       "mutations": [
         {
@@ -563,14 +543,7 @@
         "skills": [
           "infra-ops-lifecycle"
         ],
-        "status": "implemented",
-        "tasks": [
-          "review",
-          "propose",
-          "validate",
-          "materialize",
-          "doctor"
-        ]
+        "status": "implemented"
       },
       "mutations": [],
       "ops": {
@@ -646,13 +619,7 @@
         "skills": [
           "context-governance"
         ],
-        "status": "implemented",
-        "tasks": [
-          "review",
-          "propose",
-          "validate",
-          "materialize"
-        ]
+        "status": "implemented"
       },
       "mutations": [
         {
@@ -935,14 +902,7 @@
         "skills": [
           "workitem-governance"
         ],
-        "status": "implemented",
-        "tasks": [
-          "intake",
-          "update",
-          "accept",
-          "abandon",
-          "audit"
-        ]
+        "status": "implemented"
       },
       "mutations": [
         {
@@ -1225,13 +1185,7 @@
         "skills": [
           "system-architecture"
         ],
-        "status": "implemented",
-        "tasks": [
-          "review",
-          "propose",
-          "validate",
-          "materialize"
-        ]
+        "status": "implemented"
       },
       "mutations": [],
       "ops": {
@@ -1729,7 +1683,7 @@
     }
   },
   "schema_version": 1,
-  "source_sha256": "76d20e50e7ebde176a6cdd1b846168943af4b815e208327c2ce9427a71b0f6b8",
+  "source_sha256": "d30ef3528c5d47b238b01fc78d9587ec34b9baa238ad9e12483a8c1bdd210599",
   "sources": [
     "team/domain.yaml",
     "project/domain.yaml",

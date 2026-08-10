@@ -49,7 +49,6 @@ class ArchitectureManager(Manager, owns=[Axis, NodeKind, EdgeRel],
                               "mutation_api_binding": "brain-mcp/app/architecture_api.py",
                               "hand": "hermes",
                               "skills": ["system-architecture"],
-                              "tasks": ["review", "propose", "validate", "materialize"],
                               "commands": [],
                               "ops": {"validate": [
                                   "python3 architecture/architecture-ops/validate_model.py",

@@ -90,7 +90,6 @@ class GoalManager(Manager, owns=[Area, Goal, Focus], profile="goal-manager", dom
                       "mutation_api_binding": "brain-mcp/app/declare_api.py",
                       "hand": "hermes",
                       "skills": ["goal-governance"],
-                      "tasks": ["review", "propose", "mutate", "validate"],
                       # validate 由 OperationSpec.validators 派生;这里只留非写路径的 checkup。
                       "ops": {"checkup": ["python3 project/project-ops/checkup.py"]},
                       "commands": [{"name": "ocgoal", "purpose": "explicit-domain-entry",

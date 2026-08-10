@@ -64,7 +64,7 @@ def _compact_domain(doc: dict) -> dict:
             "profile": manager.get("profile"),
             "hand": manager.get("hand"),
             "skills": list(manager.get("skills") or []),
-            "tasks": list(manager.get("tasks") or []),
+            # `tasks` 删了(ADR 0107)—— 它此前从这里被转录进 `.gen`,而下游没人读。
             "profile_ask": dict(manager.get("profile_ask") or {}),
             "note": manager.get("note"),
         },

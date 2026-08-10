@@ -107,7 +107,6 @@ class TeamManager(Manager, owns=[Role, Resource], profile="team-builder", domain
                       "mutation_api_binding": "brain-mcp/app/declare_api.py",
                       "hand": "hermes",
                       "skills": ["team-ops-lifecycle"],
-                      "tasks": ["review", "propose", "mutate", "validate", "materialize"],
                       "ops": {"checkup": ["python3 team/team-ops/checkup.py"],
                               "materialize": ["bash team/materialize/compile/dispatch.sh"],
                               "validate": ["python3 team/materialize/model/check_api_boundary.py",

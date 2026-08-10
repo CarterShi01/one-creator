@@ -105,12 +105,6 @@ manager:
   hand: hermes
   skills:
   - project-governance
-  tasks:
-  - review
-  - propose
-  - mutate
-  - validate
-  - materialize
   note: project-learner 是只读组合诊断,不是 Project 写 manager。
 commands:
 - name: project

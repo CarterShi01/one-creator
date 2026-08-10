@@ -47,11 +47,6 @@ manager:
   hand: hermes
   skills:
   - system-architecture
-  tasks:
-  - review
-  - propose
-  - validate
-  - materialize
   note: 与 roster 里的 `architect` 是两回事:那个是写代码那条线的系统架构师(选型/接口契约/技术路线),这个是 meta role,管的是「系统模型本身」。前者产出一次具体设计,后者产出「系统怎么组织」的真相。
 commands: []
 disclosure:

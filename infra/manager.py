@@ -38,7 +38,6 @@ class InfraManager(Manager, owns=[Machine, Hand, Component],
                        "skills": ["infra-ops-lifecycle"],
                        # ★ `mutate` 已按 ADR 0104 删除 —— 全仓唯一一处
                        #   「声称 mutate 却零契约」的离群值,那是说了假话。
-                       "tasks": ["review", "propose", "validate", "materialize", "doctor"],
                        "manager_note": (
                            "本域的写 = infra-manager profile 直编 as-code YAML,"
                            "刻意无 typed mutation(ADR 0104)。审计边界是 git commit"
