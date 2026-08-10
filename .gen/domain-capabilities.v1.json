@@ -119,7 +119,8 @@
         ],
         "validate": [
           "python3 team/materialize/model/validate_roster.py",
-          "python3 team/materialize/model/check_api_boundary.py"
+          "python3 team/materialize/model/check_api_boundary.py",
+          "python3 team/team-ops/selftest_schema_coverage.py"
         ]
       },
       "refs": [
@@ -1503,7 +1504,7 @@
     }
   },
   "schema_version": 1,
-  "source_sha256": "b7c110b58cb357ac4cef77b72e1713859e503ca92ce013a99e1f998534bdc9bf",
+  "source_sha256": "b23e9e96eba7ef24a81ccc06218b34c1cafd5b9a16514d19ea0b9d402545c007",
   "sources": [
     "team/domain.yaml",
     "project/domain.yaml",

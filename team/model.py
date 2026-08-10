@@ -30,6 +30,18 @@
     `ordered.update(...)` 会把未声明键**原样保留**在声明字段之后,不会丢。
   · Role 的 `metadata` schema 里有、数据里零条在用 —— 同上,留给它自然长出来。
 
+## ⚠️ `core/*.schema.json` 为什么**没有**随 G8 删掉
+
+goal 的 G8-2 删了它的两份 schema,判据是「构造式反证全绿 ⇒ 类是 schema 的超集」。
+**team 走不通**:实测 11 条约束,类接住 6 条、**漏 5 条**,漏的全部是**嵌套 payload 形状**
+(`bind[]` 的元素结构 · `mcp` 块 · `hook.intent` 闭集 · `command` 块)。
+
+根因是基座的字段系统**表达不了嵌套对象的内部结构** —— `mcp: dict` 反射成
+`{"type":"object"}` 就到头了。goal 的字段全是扁平标量与标量列表,所以碰不到这堵墙。
+
+⇒ 两份 schema 是这 5 类违例**今天唯一的岗**,不是历史包袱。
+结论钉在 `team/team-ops/selftest_schema_coverage.py`,它会在基座长出嵌套契约时**主动提醒**可以删了。
+
 ## 正文侧车不是 store
 
 `roles/*.md` `skills/*.md` `commands/*.md` 是**声明行的正文**,不是独立公民

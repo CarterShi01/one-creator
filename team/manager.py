@@ -110,7 +110,8 @@ class TeamManager(Manager, owns=[Role, Resource], profile="team-builder", domain
                       "tasks": ["review", "propose", "mutate", "validate", "materialize"],
                       "ops": {"checkup": ["python3 team/team-ops/checkup.py"],
                               "materialize": ["bash team/materialize/compile/dispatch.sh"],
-                              "validate": ["python3 team/materialize/model/check_api_boundary.py"]},
+                              "validate": ["python3 team/materialize/model/check_api_boundary.py",
+                                           "python3 team/team-ops/selftest_schema_coverage.py"]},
                       # ★ 手写注册的门面工具 —— 反射看不见它(它带判别参数 `scope`,
                       #   类创建期硬闸表达不了),但它是手面上**唯一**的那个动词。
                       #   不登记 = manifest 不再说「谁能改 team 的 truth」,

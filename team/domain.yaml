@@ -95,6 +95,7 @@ ops:
   validate:
   - python3 team/materialize/model/validate_roster.py
   - python3 team/materialize/model/check_api_boundary.py
+  - python3 team/team-ops/selftest_schema_coverage.py
   checkup:
   - python3 team/team-ops/checkup.py
   materialize:
