@@ -5,6 +5,8 @@
 
     python3 domain/ops/selftest_domain_kernel.py
 """
+import ast
+import glob
 import os
 import re
 import sys
@@ -116,6 +118,42 @@ def main():
         leaked = re.findall(r'"(?:area|goal|project)://[^"]*"', body)
         chk("%s 已是纯委派(无 URI 字面量)" % os.path.basename(delegated),
             not leaked, leaked)
+
+    # ── ⑩ Manager 抛的异常必须在**边界翻得出来的族**里 ────────────────────
+    #    边界(如 `workitem_api._citizen_code`)按异常族翻错误码:
+    #      CitizenNotFound → not-found · ConflictError → conflict
+    #      InvariantError / CitizenError → validation · 其余 → 兜底
+    #    兜底的意思是「服务挂了」,调用方会**盲重试**。所以一条契约拒绝若抛了
+    #    族外的 `ValueError` / 裸 `RuntimeError`,它就从"你传错了"退化成"稍后再试"
+    #    —— 重试多少次都一样。
+    #
+    #    2026-08-10 实测:workitem 的 accept 四道前置 + `_reject_unknown_refs`
+    #    全抛 ValueError,G5 起一直报成 `workitem-runtime-unavailable`。
+    #    这条闸就是为了不再靠人逐个方法读出来。
+    #
+    #    豁免:`_port()` 那种**真的是运行期没接好**的,裸 RuntimeError 正确。
+    family_exempt = {"未知端口", "端口未注入"}
+    #    ⚠️ `domain/manager.py` **不算** —— 它是基座(装饰器定义),里面的 TypeError
+    #    是**声明期**错误:`@write` 写错了会在 import 时就炸,永远到不了请求边界。
+    #    把它一起算进来会逼人给声明期错误也套公民异常族,那是把两种东西混成一种。
+    for manager_py in sorted(glob.glob(os.path.join(REPO, "*", "manager.py"))):
+        if os.path.basename(os.path.dirname(manager_py)) == "domain":
+            continue
+        tree = ast.parse(open(manager_py, encoding="utf-8").read(), filename=manager_py)
+        stray = []
+        for node in ast.walk(tree):
+            if not (isinstance(node, ast.Raise) and isinstance(node.exc, ast.Call)):
+                continue
+            name = getattr(node.exc.func, "id", None)
+            if name not in ("ValueError", "RuntimeError", "TypeError", "Exception"):
+                continue
+            text = ast.get_source_segment(open(manager_py, encoding="utf-8").read(), node) or ""
+            if any(mark in text for mark in family_exempt):
+                continue
+            stray.append("%s:%d %s" % (os.path.basename(os.path.dirname(manager_py)),
+                                       node.lineno, name))
+        chk("%s/manager.py 只抛边界翻得出来的异常族"
+            % os.path.basename(os.path.dirname(manager_py)), not stray, stray)
 
     print("\ndomain kernel selftest: %d 过 · %d 败" % (sum(OK), len(OK) - sum(OK)))
     return all(OK)

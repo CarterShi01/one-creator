@@ -183,7 +183,7 @@ def main():
         row.runtime["binding_state"] == "bound" and row.runtime["root_card_ref"])
     expect("⑤ CAS 过期要抛 ConflictError", ConflictError,
            lambda: manager.invoke("workitem_update", ref, title="又改", expected_revision=1))
-    expect("⑥ 归属不存在的领域要拒(跨域外键走端口查闭集)", ValueError,
+    expect("⑥ 归属不存在的领域要拒(跨域外键走端口查闭集)", InvariantError,
            lambda: manager.invoke("workitem_update", ref,
                                   goal_refs=["goal://no-such"],
                                   expected_revision=WorkItem.get(ref).revision))
@@ -236,23 +236,23 @@ def main():
     print("── 验收的四道运行期前置 ────────────────────────────────────")
     second = other[WorkItem.__key__]
     runtime.card_status = "doing"
-    expect("⑭ root Card 没 done 要拒", ValueError,
+    expect("⑭ root Card 没 done 要拒", ConflictError,
            lambda: manager.invoke("workitem_accept", second, index_ref,
                                   WorkItem.get(second).revision))
     runtime.card_status = "done"
     runtime.orphans = ["有一条 carrier 没有去向"]
-    expect("⑮ 孤儿闸不过要拒(且在状态迁移**之前**)", ValueError,
+    expect("⑮ 孤儿闸不过要拒(且在状态迁移**之前**)", InvariantError,
            lambda: manager.invoke("workitem_accept", second, index_ref,
                                   WorkItem.get(second).revision))
     chk("⑮ 拦住的是「还没落盘」,不是「已经落了再回滚」",
         WorkItem.get(second).status == "active")
     runtime.orphans = []
-    expect("⑯ Artifact Index 不属于本项目要拒", ValueError,
+    expect("⑯ Artifact Index 不属于本项目要拒", InvariantError,
            lambda: manager.invoke("workitem_accept", second,
                                   "repo://other/index.yaml",
                                   WorkItem.get(second).revision))
     runtime.index = {"workitem_ref": "workitem://oc/wi_deadbeef"}
-    expect("⑰ Artifact Index 指向别的 WorkItem 要拒", ValueError,
+    expect("⑰ Artifact Index 指向别的 WorkItem 要拒", InvariantError,
            lambda: manager.invoke("workitem_accept", second,
                                   "work://oc/%s-x/artifact-index.yaml" % WorkItem.get(second).id,
                                   WorkItem.get(second).revision))

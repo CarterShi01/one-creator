@@ -168,7 +168,7 @@ def _derive_id(created_by_ref, request_id):
     try:
         request = uuid.UUID(str(request_id))
     except (ValueError, TypeError, AttributeError) as error:
-        raise ValueError("request_id must be a UUID") from error
+        raise InvariantError("request_id must be a UUID") from error
     return "wi_%s" % uuid.uuid5(uuid.NAMESPACE_URL,
                                 "%s\0%s" % (created_by_ref, request)).hex
 
@@ -462,20 +462,22 @@ class WorkItemManager(Manager, owns=[WorkItem], profile="workitem-manager",
         """
         row = WorkItem.get(workitem_ref).to_dict()
         if not _port("card_done")(row):
-            raise ValueError("root Card must be done before WorkItem acceptance")
+            # 旧 `workitem_operations.accept` 这条是 `WorkItemConflict` —— 它说的是
+            # 「执行态还没到」,不是「你传错了」,所以是 conflict 不是 validation。
+            raise ConflictError("root Card must be done before WorkItem acceptance")
         # ★ 孤儿闸(ADR 0100 ⑤):WorkItem 是 C1 主体,accept = 主体终结。终结时该主体下
         #   每条 carrier 必须命中 promote_to 或 evict,否则它的结论会**静默消失**。
         #   放在状态迁移**之前** —— 拦住的是「还没落盘」,不是「已经落了再回滚」。
         #   ⚠️ 它拦的是**声明缺陷**不是人的判断(ADR 0062:关单是汇总不是门,判断权在人)。
         for problem in _port("orphan_gate")():
-            raise ValueError(problem)
+            raise InvariantError(problem)
         slug = row["project_ref"][len("project://"):]
         if not str(artifact_index_ref or "").startswith(
                 ("work://%s/" % slug, "repo://%s/" % slug)):
-            raise ValueError("Artifact Index must belong to the WorkItem Project")
+            raise InvariantError("Artifact Index must belong to the WorkItem Project")
         index = _port("artifact_index")(workitem_ref, artifact_index_ref)
         if index.get("workitem_ref") != workitem_ref:
-            raise ValueError("Artifact Index belongs to another WorkItem")
+            raise InvariantError("Artifact Index belongs to another WorkItem")
 
         result = WorkItem.transition(
             workitem_ref, expected_revision, sets={"artifact_index_ref": artifact_index_ref},
@@ -509,8 +511,11 @@ class WorkItemManager(Manager, owns=[WorkItem], profile="workitem-manager",
         row = WorkItem.get(workitem_ref).to_dict()
         execution = _port("cancel_subgraph")(row)
         if execution.get("error") or execution.get("failed"):
-            raise RuntimeError(execution.get("error")
-                               or "failed to archive Cards: %s" % execution["failed"])
+            # 子图没作废掉 → 整件不迁(不留「WorkItem 已 canceled 但卡还在跑」的错配)。
+            # 用 ConflictError:它是**执行态与本次迁移不一致**,不是服务挂了 ——
+            # 报成 runtime-unavailable 会让调用方去盲重试。
+            raise ConflictError(execution.get("error")
+                                or "failed to archive Cards: %s" % execution["failed"])
         result = WorkItem.transition(
             workitem_ref, expected_revision,
             bump={"updated_at": _now(), "revision": expected_revision + 1})
@@ -534,4 +539,4 @@ class WorkItemManager(Manager, owns=[WorkItem], profile="workitem-manager",
     def _reject_unknown_refs(self, row):
         errors = _foreign_key_errors(row)
         if errors:
-            raise ValueError("; ".join(errors))
+            raise InvariantError("; ".join(errors))
