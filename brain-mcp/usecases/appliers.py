@@ -112,6 +112,28 @@ def _require_known_slug(it):
             f"(同私域:先 oc-init 再写 memory)")
 
 
+# ── 公民层异常 → bus 契约 ────────────────────────────────────────────────────
+#
+# ★ 2026-08-10:四个 bus 适配器**都**需要这一步,所以它只写一次。
+#
+# G6 把实现搬进公民之后,拒绝从 `ingress.Rejected` 变成了 `CitizenError` /
+# `InvariantError` / `StoreError`。bus 的 apply 循环虽然 `except Exception` 兜得住
+# (不会崩),但 **`rejected` 台账里的理由会从"契约拒绝"退化成一个不透明的异常名** ——
+# 而那份台账正是给人看「这条意图为什么没应用」的。选测也按 `Rejected` 断言。
+#
+# 谁漏了这一步就静默降级,所以**收成一个函数**,四个适配器一律经它。
+_CITIZEN_REJECTS = ("CitizenError", "InvariantError", "StoreError", "ConflictError")
+
+
+def _as_rejected(call, *args, **kwargs):
+    try:
+        return call(*args, **kwargs)
+    except Exception as error:                              # noqa: BLE001
+        if type(error).__name__ in _CITIZEN_REJECTS:
+            raise ingress.Rejected(str(error)) from error
+        raise
+
+
 # ── project:公网建/改项目声明(ADR 0071)────────────────────────────
 def _project_core_dir():
     """Project 声明层目录 —— **转调公民的 store**,不自持第二份路径解析。
@@ -135,7 +157,8 @@ def _apply_project_intent(it):
     from project.manager import ProjectManager
     token = PROVENANCE.set({"id": it.get("id"), "submitted_at": it.get("submitted_at")})
     try:
-        return ProjectManager().invoke(
+        return _as_rejected(
+            ProjectManager().invoke,
             "project_upsert", it["slug"], it["content"], it.get("title"),
             it.get("category"), it.get("division"), it.get("area"),
             it.get("goals"), it.get("members"))
@@ -219,13 +242,7 @@ def _apply_team(it):
     if unknown:
         # 旧路靠 validate_roster 的 additionalProperties:false 事后拦;这里提前说清楚是哪个键。
         raise ingress.Rejected(f"team {scope} 条目含未声明字段:{unknown}")
-    try:
-        result = TeamManager().invoke(operation, name, **entry)
-    except Exception as e:                                  # noqa: BLE001
-        # 公民层的拒绝(不变量 / 校验红回滚)统一翻成 bus 认识的 Rejected。
-        if type(e).__name__ in ("CitizenError", "InvariantError", "StoreError"):
-            raise ingress.Rejected(str(e))
-        raise
+    result = _as_rejected(TeamManager().invoke, operation, name, **entry)
     return {"ok": True, "file": result["file"], "name": name, "scope": scope,
             "created": result["created"]}
 
@@ -270,14 +287,16 @@ def _apply_goal_intent(it):
     from goal.model import Area
     area = it.get("area")
     resolved = Area.get(area) if area in Area.keys() else area
-    return _goal_manager().invoke(
+    return _as_rejected(
+        _goal_manager().invoke,
         "goal_upsert", slug=it["slug"], why=it["content"], area=resolved,
         title=it.get("title"), horizon=it.get("horizon"), success=it.get("success"))
 
 
 def _apply_area_intent(it):
     """bus 意图 → `GoalManager.area_upsert`。"""
-    return _goal_manager().invoke(
+    return _as_rejected(
+        _goal_manager().invoke,
         "area_upsert", slug=it["slug"], why=it["content"], title=it.get("title"),
         standard=it.get("standard"), objects=it.get("objects"))
 
@@ -375,9 +394,15 @@ def selftest_appliers():
 
             it_mem = {"id": "m-1", "target": "memory", "op": "upsert", "content": "selftest 内容",
                       "scope": "project", "slug": "selftest-proj", "title": None, "submitted_at": None}
-            _apply_memory(it_mem)
-            mem_path = reg.memory_path("selftest-proj")
-            chk("memory 落地写入", os.path.isfile(mem_path)
+            res_mem = _apply_memory(it_mem)
+            # ⚠️ 2026-08-10 修:原来断言的是 `reg.memory_path()` = 旧的
+            #    `<HERMES_HOME>/projects/<slug>/memory.md`。而 M1 之后 `memory_tools.write`
+            #    写的是**中心 Memory 空间** `<HERMES_HOME>/memory/<slug>/memory.md`
+            #    —— `context/domain.yaml` 那条 mutation 的 note 白纸黑字写着
+            #    「不再写旧 projects/<slug>/memory.md」。断言没跟着改,于是这条一直红着,
+            #    而**红在没人跑的选测里就等于不存在**(它不在回归脚本里)。
+            mem_path = os.path.join(tmp, "memory", res_mem["file"])
+            chk("memory 落地写入(中心 Memory 空间)", os.path.isfile(mem_path)
                 and "selftest 内容" in open(mem_path, encoding="utf-8").read())
 
             # ── ADR 0071:team 直接改声明源(替代旧的推荐台账)────────────────────
@@ -538,7 +563,10 @@ def selftest_appliers():
                     try:
                         _apply_goal_intent({"id": "g-1b", "target": "goal", "op": "upsert",
                                             "slug": "selftest-goal-2",
-                                            "content": "十个字以上的理由。",
+                                            # ⚠️ 这条理由必须**本身合格**(≥10 字),
+                                            #    否则这条断言会因为 why 太短而"通过",
+                                            #    而它声称验的是 area 不在闭集 —— 那是假绿。
+                                            "content": "十个字以上的理由,用于让本条只因 area 被拒。",
                                             "area": "no-such-area"})
                         chk("goal 的 area 不在闭集应拒", False)
                     except _REJECTED:
@@ -553,7 +581,7 @@ def selftest_appliers():
                     for k, bad in (("budget", 99), ("status", "done")):
                         _apply_goal_intent({"id": "g-2", "target": "goal", "op": "upsert",
                                             "slug": "selftest-goal",
-                                            "content": "十个字以上的理由。", k: bad})
+                                            "content": "十个字以上的理由,本条应当写入成功。", k: bad})
                         row = next((r for r in _goal_rows() if r.get("slug") == "selftest-goal"),
                                    {})
                         chk(f"goal 的 {k} 任何工具不可写(值未被改动)", row.get(k) != bad)
@@ -564,7 +592,7 @@ def selftest_appliers():
                     try:
                         _apply_goal_intent({"id": "g-3", "target": "goal", "op": "upsert",
                                             "slug": "selftest-goal",
-                                            "content": "十个字以上的理由。",
+                                            "content": "十个字以上的理由,自检用的合格理由。",
                                             "horizon": "not-a-date"})
                         chk("goal 校验红则整文件回滚",
                             open(goals_path, encoding="utf-8").read() == pre)
@@ -602,7 +630,7 @@ def selftest_appliers():
                     for k, bad in (("budget", 99), ("status", "active")):
                         _apply_area_intent({"id": "a-2", "target": "area", "op": "upsert",
                                             "slug": "selftest-area",
-                                            "content": "十个字以上的理由。", k: bad})
+                                            "content": "十个字以上的理由,自检用的合格理由。", k: bad})
                         row = next((r for r in _area_rows() if r.get("slug") == "selftest-area"),
                                    {})
                         chk(f"area 的 {k} 任何工具不可写(Goodhart · 值未被改动)",
@@ -614,7 +642,7 @@ def selftest_appliers():
                     try:
                         _apply_area_intent({"id": "a-3", "target": "area", "op": "upsert",
                                             "slug": "selftest-area",
-                                            "content": "十个字以上的理由。",
+                                            "content": "十个字以上的理由,自检用的合格理由。",
                                             "objects": ["bad name"]})
                         chk("area 校验红则整文件回滚",
                             open(areas_path, encoding="utf-8").read() == pre_a)

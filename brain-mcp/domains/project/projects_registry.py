@@ -188,8 +188,18 @@ def decl_path():
     p = os.environ.get("OC_PROJECT_DECL")
     if p:
         return os.path.abspath(os.path.expanduser(p))
-    repo = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
-    return os.path.join(repo, "project", ".gen", "projects.v1.json")
+    # ⚠️ 2026-08-10 修:这里原是**三层** dirname。W1 重构(`7c6d1b9b`)把本模块从
+    #    `brain-mcp/` 挪进 `brain-mcp/domains/project/`,深了一层,于是 repo 算成了
+    #    `brain-mcp/`,拼出 `brain-mcp/project/.gen/projects.v1.json` —— **那个文件不存在**。
+    #
+    #    后果被 `declarations()` 的「静默降级」吃掉了:读不到就返回 `{}`,不抛不喊。
+    #    于是 `list_all()` 的**「声明了但本手没物化」那一半自 W1 起从未生效** ——
+    #    ADR 0069「按需物化」的前提是坏的,而没有任何一条闸会红。
+    #    (`appliers.py --selftest` 会红,但它不在回归脚本里。)
+    #
+    #    不再自己数层数:模块顶部已经有一条**按 `_paths.py` 上溯**找 brain-mcp 根的走法,
+    #    repo 就是它的父目录。目录再挪一层也不会错。
+    return os.path.join(os.path.dirname(_BRAIN), "project", ".gen", "projects.v1.json")
 
 
 def declarations():
