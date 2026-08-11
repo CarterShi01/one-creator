@@ -1,18 +1,21 @@
 #!/usr/bin/env python3
-"""selftest_workflows —— oc-workflows MCP 的 per-workflow 工具投影自检(零外部依赖,可离线/无 mcp 包跑)。
+"""Selftest for oc-workflows' per-workflow tool projection. No dependencies.
 
-验:① catalog 从 workflows/*.yaml 顶层读出 name/description;② 每个 workflow 投成一个 typed 工具规格,
-description 是路由面;③ run_workflow 核心对未知名给清晰错误;
-④ 若 mcp 包在(容器内),build_mcp() 能装配且 per-workflow 工具确实注册到 FastMCP。
+Checks that the catalog reads name and description from each workflow's top
+level; that every workflow projects to one typed tool spec whose description is
+the routing surface; that the run_workflow core returns a clear error for an
+unknown name; and, when the mcp package is present, that build_mcp() assembles
+and actually registers the per-workflow tools with FastMCP.
 
-纯逻辑测试只 import server 的纯函数,不碰 FastMCP,故本机(无 mcp)也能跑;CI 跑这部分即可守投影契约。
+The pure-logic checks import only server's pure functions and never touch
+FastMCP, so they run anywhere and are enough for CI to hold the contract.
 """
 import os
 import sys
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
-# 默认 OC_ROOT 指向真实 repo 根(本机非容器);容器内 env 已设 /one-creator。workflows/mcp/ 往上两级 = 根。
+# Default OC_ROOT to the real repo root (two levels up); containers set it.
 os.environ.setdefault("OC_ROOT", os.path.abspath(os.path.join(HERE, "..", "..")))
 
 import server  # noqa: E402
@@ -25,7 +28,7 @@ def check(cond, msg):
         errs.append(msg)
 
 
-# ① catalog 非空 + 含 oc-content-intel + 描述来自顶层字段
+# 1. Catalog is non-empty, contains oc-content-intel, description from top level
 cat = server._catalog()
 names = {c["name"] for c in cat}
 check(cat, "catalog 为空(workflows/*.yaml 没读到)")
@@ -34,7 +37,7 @@ ci = server._find("oc-content-intel")
 check(ci and "可借鉴评估" in (ci["description"] or ""), f"oc-content-intel 描述未取自 meta:{ci and ci['description']!r}")
 check(ci and "source_url" in ci["inputs"], f"oc-content-intel inputs 缺 source_url:{ci and ci['inputs']}")
 
-# ② per-workflow 工具规格:选择性投影(用已有 trigger 字段)—— 只投 event/manual,cron 不投
+# 2. Tool specs project selectively by trigger: event/manual yes, cron no
 specs = server._tool_specs()
 spec_names = {s["name"] for s in specs}
 non_cron = {c["name"] for c in cat if c.get("trigger") != "cron"}
@@ -49,17 +52,17 @@ if ci_spec:
     check("source_url" in ci_spec["description"], f"工具描述未列入参:{ci_spec['description']!r}")
     check(ci_spec["py_name"].isidentifier(), f"py_name 非合法标识符:{ci_spec['py_name']!r}")
 
-# ③ run_workflow 核心:未知 workflow → 清晰错误(不抛)
+# 3. Unknown workflow yields a clear error rather than raising
 r = server._run_workflow_core("does-not-exist-xyz")
 check(isinstance(r, dict) and "error" in r, f"未知 workflow 应返回 error dict,得:{r!r}")
 
-# ④ per-workflow 工具委托:_make_workflow_tool 产出的函数带正确 __name__/__doc__
+# 4. _make_workflow_tool produces a function with the right __name__ and __doc__
 if ci_spec:
     tool = server._make_workflow_tool(ci_spec)
     check(tool.__name__ == ci_spec["py_name"], f"工具函数 __name__ 错:{tool.__name__}")
     check(tool.__doc__ == ci_spec["description"], "工具函数 __doc__ 应=描述")
 
-# ⑤ 可选:mcp 包在(容器内)→ build_mcp 能装配且 per-workflow 工具注册进 FastMCP
+# 5. Optional: with the mcp package present, build_mcp assembles and registers
 mcp_checked = False
 try:
     import mcp  # noqa: F401
@@ -71,11 +74,11 @@ try:
     check("run_workflow" in tnames and "list_workflows" in tnames, "run_workflow/list_workflows 原语应仍在")
     mcp_checked = True
 except ImportError:
-    pass  # 本机无 mcp,跳过装配验证(纯逻辑已守契约)
+    pass  # No mcp package here; the pure-logic checks already hold the contract
 except Exception as e:  # noqa: BLE001
     errs.append(f"build_mcp 装配失败:{e}")
 
-# ⑥ workflow-ops 底座 smoke:它 wrap 的引擎子命令 list/validate 能跑(rc==0)
+# 6. Smoke test: the engine subcommands workflow-ops wraps still exit 0
 import subprocess  # noqa: E402
 WF_PY = os.path.join(os.environ["OC_ROOT"], "workflows", "scripts", "workflow.py")
 for sub in (["list"], ["validate", "--all"]):

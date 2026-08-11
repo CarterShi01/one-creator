@@ -1,4 +1,5 @@
-"""极小 MCP 测试后端(streamable-http)。两个工具,名字带实例标识便于看前缀聚合。"""
+"""Minimal MCP test backend over streamable-http. Two tools, named with an
+instance marker so prefix aggregation is visible."""
 import os
 from mcp.server.fastmcp import FastMCP
 

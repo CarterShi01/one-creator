@@ -1,4 +1,4 @@
-"""Project Intent data contract and deterministic graph reasoning (ADR 0109).
+"""Project Intent data contract and deterministic graph reasoning.
 
 This module has no storage implementation and no LLM dependency.  The citizen
 uses ``InjectedStore``; Brain MCP may bind a future Markdown/Backlog/DB adapter.

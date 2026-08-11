@@ -1,4 +1,4 @@
-"""Project Intent operation interface (ADR 0109).
+"""Project Intent operation interface.
 
 Domain rules live here; runtime concerns are injected ports.  In particular,
 there is deliberately no default store, identifier allocator, ordinal allocator,

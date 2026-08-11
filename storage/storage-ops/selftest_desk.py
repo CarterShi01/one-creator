@@ -64,7 +64,8 @@ def main():
         second = desk.write("资料/hello.txt", b"new", expected_etag=first["etag"])
         check("正确 CAS 覆盖成功", desk.read("资料/hello.txt")["data"] == b"new")
 
-        # 两个独立 Desk 句柄模拟两个 Brain 实例；跨实例 flock + CAS 必须只放行一个。
+        # Two Desk handles stand in for two Brain instances; cross-instance flock
+    # plus CAS must let exactly one through.
         peer = Desk(root, "carter", quota_bytes=128, max_file_bytes=96,
                     free_reserve_bytes=0)
         race_start = second["etag"]

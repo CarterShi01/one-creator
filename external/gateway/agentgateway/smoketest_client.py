@@ -13,7 +13,7 @@ async def try_url(url):
             names = [t.name for t in tools.tools]
             print(f"✅ 连上 {url}")
             print("聚合工具(应含 alpha_* 与 beta_* 前缀):", names)
-            # 挑各后端一个工具调用
+            # Call one tool from each backend
             ae = next((n for n in names if "alpha" in n and "echo" in n), None)
             ba = next((n for n in names if "beta" in n and "add" in n), None)
             if ae:

@@ -1,9 +1,11 @@
 #!/usr/bin/env python3
-"""aggregate.py — 批次汇总矩阵(Mode B 场景层)。
+"""Batch summary matrix for the Mode B scenario layer.
 
-扫一个批次目录(report/mode-b/all-<ts>/)下每个场景子目录的 results.jsonl(硬断言)+
-judge.json(独立软判)+ meta.json(run-all 写的 ran/skipped),自动生成终局矩阵 SUMMARY.md
-(替代过去手写的 FINDINGS 十场景矩阵)。exit code:有硬 fail → 1,否则 0(可当 CI 门)。
+Scans every scenario subdirectory of a batch (report/mode-b/all-<ts>/) for
+results.jsonl (hard assertions), judge.json (independent soft scoring), and
+meta.json (ran/skipped, written by run-all), then generates SUMMARY.md.
+
+Exits 1 when any hard assertion failed, so it works as a CI gate.
 """
 import json, os, sys, glob
 

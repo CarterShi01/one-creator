@@ -1,14 +1,19 @@
 #!/usr/bin/env python3
-"""judge.py — 独立 LLM 判分(Mode B 场景层)。
+"""Independent LLM scoring for the Mode B scenario layer.
 
-独立性铁律:judge 后端 = 8317 计量端点上的**跨 provider 模型**(默认 tc-code / 腾讯 HY),
-与被测 actor(claude -p / Anthropic 订阅)不同厂、不同通道、不同会话 → 天然规避"运动员兼裁判"。
-盲判:只喂 condensed transcript + 硬断言事实,不告诉 judge「标准答案」;让它以挑剔资深用户视角
-独立评估体验质量。judge 只补「好不好用/符不符合预期」这层软信号,硬断言(pass/fail)仍是 Zone-0 权威。
+Independence is the rule: the judge backend is a cross-provider model on the
+metered endpoint, a different vendor, channel, and session from the actor under
+test, so nobody is both player and referee. Judging is blind — it receives a
+condensed transcript plus the hard-assertion facts, never the expected answer,
+and evaluates as a demanding experienced user. The judge only adds the soft
+signal of whether something is pleasant and expected; hard pass/fail assertions
+remain authoritative.
 
-用法:  judge.py <场景report目录>  [--model tc-code] [--backend router|claude]
-产物:  <目录>/judge.json  {correctness,usability,as_expected: 1-5, verdict, notes, model, ...}
-后端不可用 → 写 {status:"skipped"} 并 exit 0(绝不阻塞硬断言主流程)。
+Usage:  judge.py <scenario report dir> [--model tc-code] [--backend router|claude]
+Writes: <dir>/judge.json {correctness,usability,as_expected: 1-5, verdict, notes}
+
+An unavailable backend writes {status:"skipped"} and exits 0, so it never blocks
+the hard-assertion path.
 """
 import json, os, re, sys, glob, subprocess, urllib.request
 
@@ -65,7 +70,8 @@ def ask_router(prompt, model, base, key):
 
 
 def ask_claude(prompt, model):
-    # fallback:独立 claude -p 会话(不同模型,盲 rubric)—— 仍比同会话自评独立
+    # Fallback: a separate claude -p session with a blind rubric. Weaker
+    # independence than cross-vendor, but still not self-assessment.
     p = subprocess.run(["claude", "-p", prompt, "--model", model, "--permission-mode", "bypassPermissions",
                         "--max-turns", "1"], capture_output=True, text=True, timeout=180)
     return p.stdout
@@ -82,7 +88,9 @@ def main(argv):
         print("usage: judge.py <scenario-report-dir> [--model M] [--backend router|claude]"); return 2
     d = argv[0]
     model = os.environ.get("OC_JUDGE_MODEL", "tc-code")
-    backend = os.environ.get("OC_JUDGE_BACKEND", "router")  # router 不可用时 preflight 会降级 claude(独立性弱于跨厂,judge.json 里如实标 model)
+    # Preflight falls back to claude when the router is down; judge.json records
+    # the model honestly, so the weaker independence stays visible.
+    backend = os.environ.get("OC_JUDGE_BACKEND", "router")
     for i, a in enumerate(argv):
         if a == "--model": model = argv[i + 1]
         if a == "--backend": backend = argv[i + 1]

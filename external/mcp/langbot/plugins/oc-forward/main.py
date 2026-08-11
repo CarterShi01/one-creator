@@ -8,14 +8,15 @@ logger = logging.getLogger("oc-forward")
 
 
 class OCForward(BasePlugin):
-    """OC 入站哑管前门(ADR 0042)。
+    """OC inbound dumb-pipe front door.
 
-    把飞书群里转发进来的素材(视频号/抖音/公众号链接)写进 OC inbox 目录,并抑制 LLM 回复。
-    真正的「读取→甄别→评估」由脑侧 workflow(oc-content-intel)做 —— 本插件零 LLM、零 token,
-    只做"感知 + 落 inbox",守 ADR 0042 哑管纪律(不当第二个脑、不撞 6-15)。
+    Writes material forwarded into an IM group (video, article, and post links)
+    into the OC inbox directory, and suppresses the LLM reply. Reading, sifting,
+    and evaluating happen in a brain-side workflow; this plugin uses zero LLM
+    tokens and only senses and files.
 
-    落卡机制不在这里:脑侧 oc_inbox_consume.py(事件驱动 --watch/inotify)消费 inbox → workflow.py instantiate。
-    见 external/mcp/langbot/README.md。
+    Card creation is elsewhere: oc_inbox_consume.py watches the inbox and calls
+    workflow.py instantiate. See external/mcp/langbot/README.md.
     """
 
     def __init__(self):
