@@ -14,15 +14,18 @@ import type { InfraGroup } from "../types";
  */
 export function InfraDomain({
   groups,
+  findings,
   onOpenObject,
 }: {
   groups: InfraGroup[];
+  /** 声明层的结构性问题(`snapshot.infraFindings`)。与运行时的红分开投。 */
+  findings?: string[];
   onOpenObject: (ref: ResourceObjectRef) => void;
 }) {
   return (
     <section className="grid gap-3.5">
       <DomainHeading title="基础设施" />
-      <InfraView groups={groups} onOpenObject={onOpenObject} />
+      <InfraView groups={groups} findings={findings} onOpenObject={onOpenObject} />
     </section>
   );
 }

@@ -62,16 +62,53 @@ export function flatten(groups: InfraGroup[]): InfraRow[] {
 export function rowSeverity(row: InfraRow): Severity | null {
   if (row.health === "red") return row.critical ? "critical" : "high";
   if (row.critical && !row.presence) return "high";
+  // 承重却一条断言都没有 —— 它不是"现在坏了",是"坏了你也不会知道"。
+  if (row.critical && (row.expectations?.length ?? 0) === 0) return "high";
   return null;
 }
 
+/**
+ * 异常带。**同档之内按波及面排** —— severity 单独答不了"先修哪个"。
+ *
+ * `cli-proxy-api` 红和 `silverbullet` 红都是 red,但一个会让**每一次模型调用**失败。
+ * 用「失能的能力数」而不是「可达节点数」:所有组件都 runs_on 唯一那台 host 机,
+ * 节点数没有区分度;能力才是人真正损失的东西。
+ */
 export function exceptions(rows: InfraRow[]): { row: InfraRow; severity: Severity }[] {
   const RANK: Record<Severity, number> = { critical: 3, high: 2, info: 1, ok: 0 };
   return rows
     .map((row) => ({ row, severity: rowSeverity(row) }))
     .filter((x): x is { row: InfraRow; severity: Severity } => x.severity != null)
-    .sort((a, b) => RANK[b.severity] - RANK[a.severity]);
+    .sort((a, b) =>
+      RANK[b.severity] - RANK[a.severity]
+      || (b.row.impacted_capabilities?.length ?? 0) - (a.row.impacted_capabilities?.length ?? 0)
+      || a.row.name.localeCompare(b.row.name));
 }
+
+/**
+ * 第四镜头「我的手现在实际能用什么」的行。
+ *
+ * 本视图的题目是「**我能调动什么**」(ADR-0065 的问句),但前三个镜头都用**组件**
+ * 回答,而创始人真正调动的是**能力**。桥就是 `backed_by` 边:
+ * 一条 `transport: http` 的能力必然对应一个 infra 对象,它挂了这个能力就静默失能。
+ *
+ * ⚠️ 这一面 roster / catalog 都答不了 —— 它们只说 bind 了什么,不说**能不能用**。
+ */
+export interface BackingRow {
+  capability: string;
+  backing: InfraRow;
+}
+
+export function backingRows(rows: InfraRow[]): BackingRow[] {
+  return rows
+    .flatMap((row) => (row.impacted_capabilities ?? []).map((capability) => ({ capability, backing: row })))
+    .sort((a, b) =>
+      (HEALTH_RANK[b.backing.health] ?? 0) - (HEALTH_RANK[a.backing.health] ?? 0)
+      || a.capability.localeCompare(b.capability));
+}
+
+/** 健康排序用"多坏"而不是字母序 —— 人要的是把红的顶上来。表排序与后端镜头共用一份。 */
+export const HEALTH_RANK: Record<string, number> = { red: 3, skip: 1, ok: 0 };
 
 /**
  * 第三镜头「哪张牌不在手」的分档(ADR 0076 的 gap 卡形态落到基建频道)。
@@ -83,8 +120,14 @@ export function exceptions(rows: InfraRow[]): { row: InfraRow; severity: Severit
  * 四档的判据全部取自原子自己的字段,不推测:
  * · `absent`      声明了要有,实际不在手上(`presence: false`)
  * · `broken`      在手但体检为红(`health: "red"`)
- * · `unverified`  承重却探不到(`critical` 且 `health: "skip"`)—— 它不是坏,
- *                 是**你不知道它坏没坏**,而它坏了会疼。这一档最容易被当成 ok 混过去。
+ * · `unverified`  **一条断言都没有**(`expectations.length === 0`)—— 它不是坏,
+ *                 是**没有人在看它**。这一档最容易被当成 ok 混过去。
+ *
+ *                 ⚠️ 判据 2026-08-11 换过:原来是 `critical && health === "skip"`,
+ *                 而 `skip` 来自节点上的 `doctor: {check: declared}` —— 那个 null-object
+ *                 在断言独立成型后**已经不存在了**("没人看着"现在派生出零条断言)。
+ *                 顺带**去掉了 `critical &&` 限制**:一个 `transport:http` 能力的后端
+ *                 没人看着,同样是慢性缺口,而它不 critical 就永远不显示。
  * · `unrecoverable` 承重却没声明恢复路径 —— 平时完全看不见,出事那天才发现没人知道怎么修。
  *
  * 一条原子可能同时命中多档(比如既不在手、又没恢复路径),**允许重复出现** ——
@@ -96,14 +139,14 @@ export type GapKind = (typeof GAP_ORDER)[number];
 export const GAP_LABEL: Record<GapKind, string> = {
   absent: "声明了但不在手上",
   broken: "在手但坏了",
-  unverified: "承重却探不到 —— 不知道它坏没坏",
+  unverified: "没有任何断言看着它 —— 不知道它坏没坏",
   unrecoverable: "承重却没声明恢复路径",
 };
 
 export const GAP_HINT: Record<GapKind, string> = {
   absent: "presence=false —— 系统以为你有这张牌,实际没有。慢性缺口,不会自己报警",
   broken: "health=red —— doctor 探到了故障",
-  unverified: "critical 且 health=skip —— skip 不是坏,是 doctor 够不着(跨机/外部手)。承重的东西不该长期处于这一档",
+  unverified: "expectations 为空 —— 这个对象上一条断言都没有。它不是坏,是没人在看它;gateway-default 停 9 天就是这一档的代价",
   unrecoverable: "critical 且无 recover_how —— 平时零成本,出事那天是最贵的一格",
 };
 
@@ -111,7 +154,7 @@ export function gapsOf(row: InfraRow): GapKind[] {
   const out: GapKind[] = [];
   if (!row.presence) out.push("absent");
   if (row.health === "red") out.push("broken");
-  if (row.critical && row.health === "skip") out.push("unverified");
+  if ((row.expectations?.length ?? 0) === 0) out.push("unverified");
   if (row.critical && !row.recover_how) out.push("unrecoverable");
   return out;
 }

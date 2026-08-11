@@ -10,23 +10,23 @@ import {
   GAP_HINT,
   GAP_LABEL,
   GAP_ORDER,
+  HEALTH_RANK,
   HEALTH_TONE,
   LAYER_HINT,
   LAYER_LABEL,
   LAYER_ORDER,
+  backingRows,
   exceptions,
   flatten,
   gapsOf,
   matchRow,
   rowSeverity,
+  type BackingRow,
   type GapKind,
   type InfraRow,
 } from "./model";
 import type { InfraGroup } from "../../types";
 import type { ResourceObjectRef } from "../../resource-object";
-
-/** 健康排序用“多坏”而不是字母序 —— 按健康排时人要的是“把红的顶上来”。 */
-const HEALTH_RANK: Record<string, number> = { red: 3, amber: 2, skip: 1, green: 0 };
 
 const INFRA_SORT: SortAccessors<InfraRow> = {
   name: (r) => r.name,
@@ -61,15 +61,21 @@ const INFRA_SORT: SortAccessors<InfraRow> = {
  */
 export function InfraView({
   groups,
+  findings = [],
   onOpenObject,
 }: {
   groups: InfraGroup[];
+  /** 声明层的结构性问题。**与运行时的红分开**:那个去重启,这个去改 YAML。 */
+  findings?: string[];
   onOpenObject: (ref: ResourceObjectRef) => void;
 }) {
   // 分组维度与搜索词都进 URL:"按层看、只看 doctor 相关"这种排查现场才能发给另一台机
   const [axis, setAxis] = useParam("axis", { defaultValue: "bucket" });
-  const group: "bucket" | "layer" | "gap" =
-    axis === "layer" ? "layer" : axis === "gap" ? "gap" : "bucket";
+  const group: "bucket" | "layer" | "gap" | "backing" =
+    axis === "layer" ? "layer"
+      : axis === "gap" ? "gap"
+      : axis === "backing" ? "backing"
+      : "bucket";
   const [query, setQuery] = useParam("q");
   const [bucketRaw, setBucketRaw] = useParam("bucket");
   const bucket = bucketRaw || null;
@@ -77,6 +83,10 @@ export function InfraView({
 
   const all = useMemo(() => flatten(groups), [groups]);
   const alerts = useMemo(() => exceptions(all), [all]);
+  // 第四镜头:能力 ↔ 撑着它的组件。roster / catalog 都答不了这一面 ——
+  // 它们只说 bind 了什么,不说**能不能用**。
+  const backing = useMemo(() => backingRows(all), [all]);
+  const backingDown = backing.filter((b) => b.backing.health === "red").length;
 
   const rows = useMemo(
     () =>
@@ -153,13 +163,31 @@ export function InfraView({
                   {row.name}
                 </span>
                 <span className="min-w-0 flex-1 truncate text-xs" style={{ color: "var(--muted)" }}>
-                  {row.health === "red" ? "体检为红" : "承重能力不在手上"} ·{" "}
+                  {row.health === "red"
+                    ? "体检为红"
+                    : (row.expectations?.length ?? 0) === 0
+                      ? "承重却没有任何断言看着它"
+                      : "承重能力不在手上"}
+                  {" · "}
                   {row.recover_how ?? "未声明恢复路径"}
                 </span>
+                {/* ★ 波及面放在**行尾且不参与截断** —— 它是决定"先修哪个"的那个数,
+                    被 truncate 吃掉就等于没有。 */}
+                {(row.impacted_capabilities?.length ?? 0) > 0 && (
+                  <span
+                    className="mono flex-none text-[11px]"
+                    style={{ color: "var(--warn)" }}
+                    title={`这条红会让这些能力静默失能:${row.impacted_capabilities.join(" / ")}`}
+                  >
+                    失能 {row.impacted_capabilities.length}
+                  </span>
+                )}
               </button>
             ))}
           </section>
         )}
+
+        {findings.length > 0 && <FindingsBand findings={findings} />}
 
         <div className="oc-lensbar">
           <div className="flex flex-wrap items-center gap-1.5" role="tablist" aria-label="分组维度">
@@ -200,6 +228,23 @@ export function InfraView({
               )}
             </button>
 
+            <button
+              type="button"
+              role="tab"
+              aria-selected={group === "backing"}
+              onClick={() => setAxis("backing")}
+              className="oc-lens"
+              title="能力视角:我的手现在实际能用什么 —— roster 只说 bind 了什么,不说能不能用"
+            >
+              能用什么
+              {backingDown > 0 && (
+                <span className="mono" style={{ color: "var(--crit)" }}>
+                  {" "}
+                  {backingDown}
+                </span>
+              )}
+            </button>
+
             <span className="mx-1 h-4 w-px" style={{ background: "var(--line2)" }} />
 
             <button
@@ -227,7 +272,9 @@ export function InfraView({
           />
         </div>
 
-        {sections.length === 0 ? (
+        {group === "backing" ? (
+          <BackingTable rows={backing} onSelect={(row) => onOpenObject({ kind: "infra", id: row.name })} />
+        ) : sections.length === 0 ? (
           // 缺口镜头下的"空"是**好消息**,不是"没搜到" —— 两者用同一句话会把喜讯读成故障
           group === "gap" && !query ? (
             <EmptyState
@@ -263,6 +310,105 @@ export function InfraView({
       </div>
 
     </div>
+  );
+}
+
+/**
+ * 声明层的结构性问题。**与异常带刻意分开、且默认折叠。**
+ *
+ * 判据是"去哪儿修":异常带里的红是**服务**有病(去重启 / 看日志),
+ * 这里的是**声明**有病(去改 `infra/core/*.yaml`)。两类混在一条带里,
+ * 人得先分辨才能行动 —— 那道分辨本该由界面替他做完。
+ *
+ * 默认折叠的理由:它们是**慢变量**(断引用不会自己变好也不会突然变坏),
+ * 与 doctor 的红并列会抢注意力,而注意力是这块面板唯一的稀缺资源。
+ */
+function FindingsBand({ findings }: { findings: string[] }) {
+  const [open, setOpen] = useState(false);
+  return (
+    <section className="grid gap-2">
+      <button
+        type="button"
+        onClick={() => setOpen((v) => !v)}
+        aria-expanded={open}
+        className="oc-surface flex items-center gap-2.5 px-3 py-2 text-left"
+      >
+        <span className="oc-eyebrow flex-none">声明对不上</span>
+        <span className="mono flex-none" style={{ color: "var(--warn)" }}>
+          {findings.length}
+        </span>
+        <span className="min-w-0 flex-1 truncate text-xs" style={{ color: "var(--muted)" }}>
+          这些不是服务坏了,是 infra/core/ 的声明本身对不上 —— 去改 YAML,不是去重启
+        </span>
+        <span className="flex-none text-xs" style={{ color: "var(--muted)" }} aria-hidden>
+          {open ? "收起" : "展开"}
+        </span>
+      </button>
+      {open && (
+        <ul className="oc-surface m-0 grid list-none gap-1.5 px-3 py-2.5">
+          {findings.map((line) => (
+            <li key={line} className="text-xs leading-relaxed" style={{ color: "var(--ink)" }}>
+              {line}
+            </li>
+          ))}
+        </ul>
+      )}
+    </section>
+  );
+}
+
+/**
+ * 第四镜头「我的手现在实际能用什么」。
+ *
+ * 本视图的题目是「我能调动什么」(ADR-0065),但前三个镜头都用**组件**回答,
+ * 而创始人真正调动的是**能力**。桥是 `backed_by` 边:一条 `transport: http` 的能力
+ * 必然对应一个 infra 对象,它挂了这个能力就**静默失能** —— 而 roster / catalog
+ * 都答不了这一面,它们只说 bind 了什么。
+ *
+ * 刻意只有三列:能力 / 后端 / 后端状态。这里不重复"层""桶"那些 —— 换镜头是为了
+ * 换问题,把同一批列再铺一遍等于没换。
+ */
+function BackingTable({ rows, onSelect }: { rows: BackingRow[]; onSelect: (row: InfraRow) => void }) {
+  if (rows.length === 0) {
+    return (
+      <EmptyState
+        title="没有一条能力落到 infra 对象上"
+        hint="只有 catalog 里 transport:http 的能力才有后端;stdio 的用时起用完走,本就不该有"
+      />
+    );
+  }
+  return (
+    <table className="oc-table oc-table-fixed">
+      <thead>
+        <tr>
+          <th className="w-[190px]">能力</th>
+          <th>撑着它的组件</th>
+          <th className="w-[220px]">后端状态</th>
+        </tr>
+      </thead>
+      <tbody>
+        {rows.map(({ capability, backing }) => (
+          <tr
+            key={`${capability}:${backing.name}`}
+            onClick={() => onSelect(backing)}
+            style={{ cursor: "pointer" }}
+          >
+            <td className="mono" style={{ color: "var(--ink)" }}>
+              {capability}
+            </td>
+            <td className="mono text-xs" style={{ color: "var(--muted)" }}>
+              {backing.name}
+            </td>
+            <td className="text-xs" style={{ color: HEALTH_TONE[backing.health].color }}>
+              {HEALTH_TONE[backing.health].label}
+              {backing.health === "red" && (
+                <span style={{ color: "var(--muted)" }}> · 这个能力现在用不了</span>
+              )}
+            </td>
+          </tr>
+        ))}
+      </tbody>
+    </table>
   );
 }
 

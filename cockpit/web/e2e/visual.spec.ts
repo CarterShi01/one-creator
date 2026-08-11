@@ -43,6 +43,7 @@ const VIEWS = [
   { name: "team-catalog", url: "/?v=map&kind=team&lens=catalog", label: "资源目录" },
   { name: "infra", url: "/?v=map&kind=infra", label: "基建域" },
   { name: "infra-gap", url: "/?v=map&kind=infra&axis=gap", label: "基建域(哪张牌不在手)" },
+  { name: "infra-backing", url: "/?v=map&kind=infra&axis=backing", label: "基建域(能用什么)" },
   { name: "object-area", url: "/?v=map&kind=goals&obj=area%3Aventure", label: "领域对象页" },
   { name: "object-goal", url: "/?v=map&kind=goals&obj=goal%3Afirst-3-users", label: "目标对象页" },
   { name: "object-project", url: "/?v=map&kind=projects&obj=project%3Aone-creator", label: "项目对象页" },

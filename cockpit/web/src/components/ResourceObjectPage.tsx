@@ -360,7 +360,10 @@ function InfraObject({
     ? "体检为红，需要处理"
     : item.critical && !item.presence
       ? "承重能力当前不在手上"
-      : undefined;
+      : item.critical && item.expectations.length === 0
+        // "没有断言" ≠ "健康"。它是"坏了你也不会知道" —— gateway-default 停 9 天就是这一档。
+        ? "承重却没有任何断言看着它 —— 坏了不会有人知道"
+        : undefined;
   const objectType = category === "手" ? "Hand" : category;
   const protocolPath = category === "机器"
     ? "infra/core/machines.yaml"
@@ -399,6 +402,48 @@ function InfraObject({
       <ObjectSection title="恢复方式">
         <TextOrUnknown value={item.recover_how} fallback="未声明恢复路径" />
       </ObjectSection>
+      <ObjectSection title="谁在看着它">
+        {item.expectations.length === 0 ? (
+          <p className="m-0 text-xs" style={{ color: "var(--muted)" }}>
+            一条断言都没有 —— 它不是健康，是没人在看。
+          </p>
+        ) : (
+          <ul className="m-0 grid list-none gap-1 p-0">
+            {item.expectations.map((e) => (
+              <li key={e.name} className="flex items-baseline gap-2 text-xs">
+                <span className="flex-none" style={{ color: e.state === "red" ? "var(--crit)" : "var(--muted)" }}>
+                  {e.state === "ok" ? "✓" : e.state === "red" ? "✗" : "·"}
+                </span>
+                <span className="mono flex-none" style={{ color: "var(--ink)" }}>
+                  {e.name}
+                </span>
+                {e.severity === "critical" && (
+                  <span className="flex-none" style={{ color: "var(--warn)" }} title="红了会叫醒人">
+                    ★
+                  </span>
+                )}
+                <span className="min-w-0 flex-1" style={{ color: "var(--muted)" }}>
+                  {e.detail}
+                </span>
+                <span className="flex-none text-[11px]" style={{ color: "var(--muted)" }}
+                      title={e.source === "declared" ? "写在 infra/core/expectations.yaml 里" : "从节点的 doctor 字段派生"}>
+                  {e.source === "declared" ? "声明" : "派生"}
+                </span>
+              </li>
+            ))}
+          </ul>
+        )}
+      </ObjectSection>
+      {item.impacted_capabilities.length > 0 && (
+        <ObjectSection title="谁靠着它">
+          <p className="m-0 text-xs" style={{ color: "var(--muted)" }}>
+            它挂了，这些能力会静默失能（catalog 里 transport:http 的条目经 backed_by 落到本对象）：
+          </p>
+          <p className="mono m-0 mt-1 text-xs" style={{ color: "var(--ink)" }}>
+            {item.impacted_capabilities.join(" · ")}
+          </p>
+        </ObjectSection>
+      )}
       <ObjectSection title="声明位置">
         <p className="mono m-0 break-all text-xs" style={{ color: item.declared_in ? "var(--ink-dim)" : "var(--muted)" }}>
           {item.declared_in ?? "源未提供"}
