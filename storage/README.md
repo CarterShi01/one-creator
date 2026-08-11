@@ -30,4 +30,5 @@ print(unit.path)
 python3 storage/storage-ops/validate_layout.py
 python3 storage/storage-ops/validate_layout.py --selftest
 PYTHONPATH=. python3 storage/storage-ops/selftest_layout.py
+PYTHONPATH=. python3 storage/storage-ops/selftest_backlog_seam.py
 ```
