@@ -1,7 +1,12 @@
 #!/usr/bin/env python3
 """lark_notify —— 不经 LLM、纯 HTTP 给飞书发一条文本通知(ADR 0018:飞书=零 token 通知通道)。
 
-用途:bridge.py 代持一张派到 CC 侧的卡时,提醒创始人"有卡来了,去 CC 处理"。
+用途:零 token 飞书推送。
+
+⚠️ 2026-08-11:`notify_card` **暂无调用方**。它原本挂在 bridge spawn 那一刻,
+而 bridge 已随 ADR 0110/0111 删除、外部手改成拉模型(`/work` 领租约)——
+拉模型里没有"spawn"这个时刻。推送要不要重接、接在哪(建卡?ready?)是未决设计问题,
+见 `docs/design/execution-model.md` §2.b。`send_text` 与 CLI 入口不受影响。
 也可独立当 CLI 跑(联调 / 手动发)。只用 stdlib(容器里无额外依赖)。
 
 凭证双源(host 与容器都能用):

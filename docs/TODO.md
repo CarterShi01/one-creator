@@ -56,25 +56,17 @@ auto-company 那批提案已有出处(见「目标层/组合层治理」节的�
   里的 `runlog.status` 从 `planned` 改为 `implemented`,并同步更新 registry parity 相关兼容视图。
 - **引用**:`docs/handoff/2026-08-08-context-layers/002-dev-brief.md` · `memory/domain.yaml`
 
-## bridge.py 常驻进程堆积(每张派发卡一个,永不退出)
+## ~~bridge.py 常驻进程堆积(每张派发卡一个,永不退出)~~ ✅ **已消除(2026-08-11)**
 
-- **状态**:未处理 · **归属**:dev · **发现**:2026-08-06 重建容器时
-- **事实(实测)**:`oc-hermes-agent` 重建后 **1.4 小时堆到 36 个**
-  `brain-mcp/bridge/dispatch/bridge.py` 进程,最老的等于容器启动时间 —— **一个都没退**。
-  约 **25 个/小时 ≈ 600 个/天**。重建前那批最老的已跑 3 天。
-- **不是"忘了退出"那种泄漏**:`bridge.py` 的 `run()` 自己写着
-  *"Bridge main loop: poll → sleep → repeat until terminal. **BLOCKS** — this is the live process"*
-  —— **设计上就是每张派发卡一个常驻阻塞进程**,等这张卡进终态。
-- **根因形状**:`max_wait_seconds=None` 是默认值 = **无超时**。
-  于是**任何一张不进终态的卡,它的 bridge 进程就永远挂着**;卡被取消/放弃/静默失效时
-  没有人去收尸。进程数因此单调增长,只在容器重建时归零。
-- **下一步**:① 先确认 36 个进程分别在等哪张卡(是同一张被重复 spawn,还是 36 张不同的僵卡)——
-  这两种根因的修法完全不同;② 给 `max_wait_seconds` 一个非 None 的默认上限,超时就退并留痕;
-  ③ 卡进终态(cancel/archive)时主动回收对应 bridge。
-  ⚠️ **别只加个 `pkill` 定时清理** —— 那会掩盖"卡为什么不进终态"这个真问题。
-- 引用:`brain-mcp/bridge/dispatch/bridge.py:142-181`(`run()` 的 `while True` 与 `max_wait_seconds`)
-
----
+- **怎么消的**:不是修了那个泄漏,是**整个 `bridge.py` 删除了**(ADR 0110/0111)。
+  外部手从"dispatcher 起占位进程代持 run"改成"`/work` 领租约",
+  中间那个 `while True` 阻塞进程不再存在,所以"每张派发卡一个常驻进程"这件事没有了。
+- **原症状留档**(它解释了为什么这类设计会泄漏):`oc-hermes-agent` 重建后 1.4 小时堆到 36 个
+  进程、最老的等于容器启动时间、约 25 个/小时。根因是 `max_wait_seconds=None`(无超时)+
+  **设计上就是每张卡一个常驻阻塞进程**等它进终态 —— 卡不进终态就没人收尸。
+- **新模型为什么不会重犯**:没有代持进程。"谁在飞"是 `oc.db` 里一条**带 TTL 的租约**,
+  过期自动淘汰(`split_and_acquire` 每次调用先 `DELETE ... WHERE expires_at < now`)。
+  一只挂死的手不再占住任何进程,只占一条会自己过期的行。
 
 ## hermes-home 的 GitHub PAT 明文落盘
 

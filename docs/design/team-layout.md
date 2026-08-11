@@ -39,7 +39,7 @@ last_reconciled: "2026-08-08"
 | 生命周期 | git / 设计时 | 进程 / 运行时 |
 | 谁拥有 source | ✅ `core/` 唯一真相源 | ❌ 只**读** roster(经 `materialize.api`,不深捅内部) |
 | 学习闭环(reflux deposit→记忆→Hermes 炼 skill) | ❌ | ✅ `brain-mcp/domains/memory/reflux.py` / `brain-mcp/app/learn_api.py` |
-| 运行态(squad / bridge worker / projects 注册) | ❌ | ✅ `brain-mcp/app/squad_api.py` / `brain-mcp/offline/dispatch/bridge.py` / `brain-mcp/domains/project/projects_registry.py` |
+| 运行态(squad / projects 注册) | ❌ | ✅ `brain-mcp/app/squad_api.py` / `brain-mcp/domains/project/projects_registry.py` <br>(bridge worker 已删,ADR 0111 之后;外部手改拉模型) |
 
 > **关键依赖已收口**:曾经"两边直 import `roster_resolver`"的危险共享,已由 **api 门**(`materialize/api.py`)取代——brain-mcp 只碰门,不碰门后目录;materialize 内部随便重排不惊动消费者(ADR 0055,这次迁移本身就是证明)。
 > **`core/` 路径稳定**:brain-mcp 读 `core/roster.yaml`,重组全程 core/ 未动。
@@ -182,7 +182,7 @@ team/                    # team-as-code · 一源 + 确定性编译器 + agent �
 | L2 意图 | `intent/{control,serve,cockpit}/`(work_api · team_read+dispatch · learn_api · recall · squad_api · cockpit_api) | 手经 MCP 调的纵切意图 |
 | L3 原生适配 | `brain-mcp/domains/{execution,team,memory,notebook}/` · `domains/execution/hermes_native.py` | 包原生 Hermes,Zone-0 无 LLM |
 | 运行态+身份 | `registry/{project,projects_registry,projects_sync,reachability,records_sweep}.py` | project 解析 + 每项目之家 + 可达性(ADR 0061 ⑨) |
-| bridge+旁路 | `bridge/{dispatch/bridge.py,sourcing/,housekeeping/}` | 人驱动手插进 worker 生命周期 + 学习回流 + 通知 |
+| 旁路 | `offline/{sourcing/,housekeeping/}` | 学习回流 + 通知(`dispatch/bridge.py` 已删 —— 人驱动手不再插进 Hermes worker 生命周期,改为拉租约) |
 | 测试 | `tests/selftest_*.py` | 各子系统回归(run-selftests.sh 门) |
 
 > **缝**:brain-mcp `domains/team/team_tools.py` 经 `materialize.api` 读 `core/roster.yaml` —— team 是源、brain 是消费者。**学习闭环(reflux)本体在 brain-mcp,不在 team。**

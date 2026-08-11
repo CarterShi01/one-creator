@@ -1,8 +1,63 @@
-"""Use cases for worker reports and run signals."""
+"""Use cases for worker reports and run signals.
+
+## ★ 2026-08-11:终态由**手自己**落,不再等 bridge(ADR 0110 阶段 D + 0111 之后)
+
+以前这条路是两段:手 `work_signal(done)` 只投一条信号事件,**卡还没动**;
+真正把卡收掉的是 bridge —— 它代持着 Hermes 的 run,轮询到信号才 `complete`。
+
+新执行面没有 bridge(它整层是 Hermes worker 生命周期的 shim,ADR 0110 阶段 D 已把
+claim/heartbeat/reclaim/complete 守卫逐条重建在 `work_lease` + OUTBOX 上)。
+于是**手的信号就是收卡动作本身**:手持着租约,直接走两段式(先 `verify` 再写卡)。
+
+搬过来的不只是"调一下 complete",还有 bridge 里两件**被设计过的**行为,它们不能随
+机制一起消失:
+
+  ① `failed` → 以 `external hand failed: …` 为由 block,交回人复核(不是静默丢)。
+  ② 报了 done 却**没带任何交接**时,写一个**自描述占位符**并记一条可审计事件 ——
+     旧值是 "done (external hand)",下游子卡会把那七个字当成上游的真实产出读
+     (子卡除了 parent-handoff 拿不到任何上游信息),那是一次**静默的信息造假**。
+"""
+
+import os
 
 import kanban_tools as K
 import pending as PENDING
-import work_lease as LEASE
+import principal_ctx as PC
+
+# 手报了 done 却没回传任何交接时,写进卡 result 的占位符(→ 成为下游子卡的 parent-handoff)。
+# 它必须**自描述**:明说"此处没有交接",让下游知道该去别处找,而不是据此推断上游做了什么。
+MISSING_HANDOFF = (
+    "⚠️ 上游外部手未回传交接(work_signal 只报了 done,未带 result/summary)。"
+    "本段**不是**上游产出,不要据此推断上游做了什么;"
+    "需要上游信息请查本卡的 run 日志/附件/评论,或问创始人。"
+)
+
+TERMINAL = {"done", "blocked", "failed"}
+
+
+def _holder(viewer):
+    """本次调用者的 holder。**形状必须与 `pull_next` 那边逐字相同** ——
+    `work_lease.holder_key()` 拿 `user/hand` 两段算 key,两处对不上就会把同一个人
+    判成两个持有者,于是手自己领的卡自己写不进去。"""
+    if not viewer:
+        return None
+    return {"user": viewer, "hand": os.environ.get("OC_HAND_LABEL") or "?"}
+
+
+async def _flag_missing_handoff(io, task_id, run_id, board):
+    """把"手完成但没写交接"记成一条可审计的 OUTBOX 事件(ADR 0008)。
+
+    为什么记事件而不是拒绝完成:活**确实**干完了,拒绝只会惩罚错对象,还把一次
+    "交接质量问题"升级成"卡死"。所以照常完成,但让降级**可见** ——
+    `events_since` / `board_digest` / 座舱都能捞到。best-effort,绝不拖垮完成。
+    """
+    try:
+        await io(K.emit_event, task_id, "status",
+                 payload={"handoff": "missing",
+                          "note": "手报 done 未带 result/summary,下游 parent-handoff 已降级为占位符"},
+                 run_id=run_id, board=board)
+    except Exception:  # noqa: BLE001 — 记不上不该拖垮收卡
+        pass
 
 
 async def signal(io, scope_visible, task_id, run_id, sig, result=None, summary=None,
@@ -23,9 +78,43 @@ async def signal(io, scope_visible, task_id, run_id, sig, result=None, summary=N
                  board=sc["board"], author="oc-hitl")
         asked = req["request_id"]
         reason = reason or ("hitl:%s:%s" % (req["kind"], req["question"][:180]))
+
     r = await io(K.signal, task_id, run_id, sig, result=result, summary=summary,
                  reason=reason, board=sc["board"])
-    LEASE.release(sc["board"], task_id)
+
+    # ── 终态:手自己收卡(以前这半是 bridge 做的)────────────────────────────
+    #
+    # ⚠️ **不在这里 release 租约。** 收卡动作自己会在终态释放(`complete`/`block` 内)。
+    #    此前这里有一句无条件 `LEASE.release(board, task_id)` —— 那在旧模型下无害
+    #    (租约只是建议性的、真正的守卫是 Hermes 的 run-id),但**新模型下租约就是定序点**:
+    #    信号一到就放租约,而卡还没进终态,中间这段窗口别的手可以把卡领走。
+    if sig in TERMINAL and isinstance(r, dict) and not r.get("error"):
+        holder = _holder(PC.current_or(None))
+        if sig == "done":
+            handoff, summary_out = result, summary
+            if not str(result or "").strip() and not str(summary or "").strip():
+                handoff = MISSING_HANDOFF          # 自描述占位符,别让下游误读
+                await _flag_missing_handoff(io, task_id, run_id, sc["board"])
+            term = await io(K.complete, task_id, handoff or summary_out,
+                            summary=summary_out, expected_run_id=run_id,
+                            board=sc["board"], holder=holder)
+        else:
+            why = reason or sig
+            if sig == "failed":
+                # 失败交回人复核,不静默丢 —— 与 bridge 的原措辞逐字一致。
+                why = "external hand failed: %s" % why
+            term = await io(K.block, task_id, why, expected_run_id=run_id,
+                            board=sc["board"], holder=holder)
+        if isinstance(term, dict):
+            r = dict(r)
+            r["terminal"] = term
+            # 收卡被租约守卫拒(迟到的信号)必须**上浮**,不能只报"信号已投递"——
+            # 手会以为活收了,而卡还在别人手上。
+            if not term.get("ok"):
+                r["ok"] = False
+                r["stale"] = term.get("stale", True)
+                r["reason"] = term.get("reason") or term.get("error")
+
     if asked and isinstance(r, dict):
         r = dict(r)
         r["pending_request_id"] = asked

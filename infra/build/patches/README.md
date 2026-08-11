@@ -7,71 +7,36 @@ upstream-PR-ready** source of truth; re-apply after re-cloning hermes).
 Apply / re-apply (from repo root):
 
 ```bash
-git apply infra/build/patches/0001-kanban-handoff-worker.patch
+git apply infra/build/patches/*.patch
 ```
 
 ---
 
-## 0001 — kanban handoff worker (external human-in-the-loop execution)
+## 0001 — kanban handoff worker ⛔ **已删除(2026-08-11)**
 
-**What.** Adds a generic *handoff worker* hook to the kanban dispatcher's `_default_spawn`
-(`hermes_cli/kanban_db.py`): a card flagged for handoff is spawned as a configured external
-command instead of an `hermes … chat` LLM worker.
+它给 kanban dispatcher 的 `_default_spawn` 加过一个 *handoff worker* 钩子:
+`assignee ∈ handoff_roles` 或卡带 `handoff_skill` 时,起一个**非 LLM 占位进程**
+(OC 这边是 `brain-mcp/offline/dispatch/bridge.py`)替人驱动的外部手代持 Hermes 的 run ——
+复用整条原生 worker 生命周期(claim / run-id / heartbeat / crash-detect / SIGKILL-cancel /
+completion / notifier),而不是另开一条平行执行路径。
 
-**Why.** It lets an **external, interactive, human-in-the-loop agent** (e.g. an IDE/CLI coding
-agent driven by a person) execute a card while reusing Hermes's **entire native worker lifecycle**
-— claim, run-id, heartbeat, crash-detect, SIGKILL-cancel, completion, notifier — instead of a
-parallel execution/feedback path. The spawned command holds the run open (periodic
-`heartbeat_worker`) until the external agent signals completion, then completes the task natively
-via `$HERMES_KANBAN_RUN_ID`. (OC's process for this is `brain-mcp/bridge.py`.)
+**为什么删。** 那整层是 **Hermes worker 生命周期的 shim**,而 ADR 0110 把看板 authority
+从 Hermes 换成 Backlog + `oc.db` 之后,它的每一条职责都已在别处重建:
 
-**Generic + upstream-able.** Config keys under `kanban`, and a strict **no-op unless
-`handoff_worker_cmd` is set** — stock Hermes behaviour is unchanged. A card routes to the handoff
-worker if **its assignee is in `handoff_roles`** (the deterministic source) **OR** it carries
-`handoff_skill`:
+    claim / run-id      → `work_lease.acquire` / `verify`
+    heartbeat / reclaim → 租约 TTL + 过期淘汰
+    手的 done/blocked   → `oc.db` 的 OUTBOX(`run_outbox`)
+    complete 的守卫     → `work_lease.verify`(迟到的 complete 在那里被拒)
 
-```yaml
-kanban:
-  handoff_worker_cmd: "python /one-creator/brain-mcp/bridge.py"   # the non-LLM bridge to spawn
-  handoff_roles: [architect, dev, frontend, qa, security, code-reviewer, devops, pm, designer,
-                  data, mongolist, content-writer, growth, market-researcher, marketing-lead, seo,
-                  social-media, sales, finance, support, researcher]   # roster roles with hand != none
-  handoff_skill: discuss                  # ALSO route cards carrying this skill (ADR 0032 议事 v1)
-```
+外部手因此从**推**(dispatcher 起进程代持)改成**拉**(`/work` 领租约),
+中间那个占位进程没有存在理由了。详见 `docs/design/execution-model.md` §2.b。
 
-> **议事路由(ADR 0032 v1)**:`handoff_skill: discuss` 让 `team_discuss` 建的议事卡(`skills=[discuss]`)
-> 在 dispatcher 处匹配 handoff → spawn `handoff_worker_cmd`(bridge)→ bridge 见 `discuss` skill →
-> 起 `oc-discuss.py --card-worker`(chair 主持 + panel 真 profile 经 `hermes -p chat` 轮流议事 → 纪要回写卡 result)。
-> 纯增量:现有 bridge 卡靠 `handoff_roles`(assignee)路由,不依赖本 skill、不受影响。**`config.yaml` 由 hermes-home
-> 版本控制(`.gitignore` 的 `!/config.yaml` 强制跟踪)并 cron 备份到 oc-brain-bus,故 `handoff_skill: discuss`
-> 随备份留存;本块是给读补丁者的文档。⚠️ 密钥归 `.env`(被排除),config.yaml 不应放真密钥。**
+**运行时残留(无害)**:`hermes-home/config.yaml` 里可能还留着 `kanban.handoff_worker_cmd` /
+`handoff_roles` / `handoff_skill` 三个键。补丁没了之后上游根本不读它们,
+**留着不会有任何行为**;下次动那个文件时顺手删掉即可。
 
-`handoff_roles` is **derived from the team roster** (every role with `hand != none`, i.e. executed
-by an external agentic hand). Regenerate it when `roster.hand` changes:
-
-```bash
-python team/scripts/gen-handoff-roles.py
-```
-
-**Model implication (OC, current roster).** Every leaf role has `hand: claude-code` (only the
-`cto` / `chief-of-staff` orchestrators are `hand: none`), and headless `claude -p` (③) is hard-locked
-(`cc.sh lock`). So **all leaf cards route to the human-driven bridge** — Hermes orchestrates
-autonomously on ①, but execution is human-in-the-loop in interactive ②. To make some routine work
-run autonomously instead, remove those roles from `handoff_roles` and give them an autonomous-① engine.
-
-**Activation (OC).** This patch is applied locally but **INERT** until:
-1. `kanban.handoff_worker_cmd` + `handoff_roles` are set (above), and
-2. the dispatcher is running (`kanban.dispatch_in_gateway: true`).
-
-Safety prerequisite (done): `cc.sh lock` has hard-stashed all headless Claude credentials, so
-re-enabling the dispatcher cannot resurrect the `claude -p` (③) ban vector — native workers run
-on ① / hermes-native, the bridge is non-LLM, and ② quality work goes to the external hand.
-
-**Status:** written + applied to the local vendor copy; inert until the config above is set.
-Marking cards with `external-bridge` (which roles → handoff) belongs to the team-schema work
-(ADR 0011/0012).
-
----
+> 上游 PR 化的建议(见 `docs/research/oc-cc-bridge-mechanism-choice.md`)随之作废 ——
+> 我们不再需要这个扩展点。
 
 ## 0002 — kanban decompose: scoped routing roster (sub-team / org-tree routing)
 

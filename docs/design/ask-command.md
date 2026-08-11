@@ -91,7 +91,7 @@ Design It Twice 被压缩成文末出处里的一句"要有立场"。这一节�
 `/ask` 的**零存储不变式对议事面同样成立**。纪要要留下来走 `/learn` 或 `/do`。
 
 > 连带后果:议事不再需要 bridge,而那是 bridge 最后一个非 Hermes-shim 的职责
-> (`bridge.py` 的 skill 分流)。见 [ADR 0110](../adr/0110-backlog-markdown-carrier-ocdb-sequencing-card-mailbox.md) 之后的 bridge 退役。
+> (`bridge.py` 的 skill 分流)。**`bridge.py` 已于 2026-08-11 删除**,见 [`execution-model.md`](execution-model.md) §2.b。
 
 ## 3. 四象限:补的是后两个
 

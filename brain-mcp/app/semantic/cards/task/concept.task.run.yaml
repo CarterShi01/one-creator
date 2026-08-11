@@ -17,8 +17,12 @@ exposure: private
 source_refs:
   - docs/design/execution-model.md
   - brain-mcp/domains/execution/kanban_tools.py
+  - brain-mcp/domains/work/work_lease.py
 deployment_evidence:
-  - brain-mcp/tests/selftest_bridge.py
+  # 2026-08-11:原证据是 `selftest_bridge.py`,随 bridge 一起删了(ADR 0110/0111)。
+  # 承接同一概念(一次执行 attempt 的生命周期)的是这两个:租约权威 + 两段式收卡。
+  - brain-mcp/tests/selftest_work_claim.py
+  - brain-mcp/tests/selftest_kanban_run.py
 relations:
   execution_of: [concept.task.hermes-card]
-last_reconciled: "2026-07-31"
+last_reconciled: "2026-08-11"

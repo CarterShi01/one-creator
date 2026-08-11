@@ -25,7 +25,7 @@ import subprocess
 import sys
 
 # 本文件可被**直接执行**(`--selftest`),那时只有自己所在目录在 sys.path
-# → 上溯找 brain-mcp 根 + import _paths。写法照抄 `bridge/dispatch/bridge.py`(与目录深度无关)。
+# → 上溯找 brain-mcp 根 + import _paths。写法与 `offline/dispatch/oc-discuss.py` 同款(与目录深度无关;原参照的 bridge.py 已删)。
 _R = os.path.dirname(os.path.abspath(__file__))
 while _R != os.path.dirname(_R) and not os.path.isfile(os.path.join(_R, "_paths.py")):
     _R = os.path.dirname(_R)

@@ -48,7 +48,8 @@ services:
       # so files written back stay host-editable. `id -u`/`id -g`.
       - HERMES_UID=${UID:-1000}
       - HERMES_GID=${GID:-1000}
-      # 飞书通知(ADR 0018 + 0019):bridge.py 代持新卡时用 app 凭证直发飞书提醒创始人
+      # 飞书通知(ADR 0018 + 0019):app 凭证直发飞书。⚠️ 2026-08-11 起 `notify_card` 暂无调用方 ——
+      # 它挂在 bridge spawn 那一刻,而 bridge 已删、外部手改拉模型(见 design/execution-model §2.b)
       # (纯 HTTP、零 token,经 brain-mcp/bridge/housekeeping/lark_notify.py)。同 lark-mcp 走 .env 变量替换。
       - LARK_APP_ID=${LARK_APP_ID}
       - LARK_APP_SECRET=${LARK_APP_SECRET}
@@ -125,8 +126,8 @@ services:
       # external/mcp/inbound:内容抽取(extract.py VLM/文章/抖音文案/转写 + asr + skills)→ 信息交互官
       # 内容素材分支可调(ADR-0044)。★只挂 inbound,绝不挂 external/router(真实 key)。
       - ./external/mcp/inbound:/one-creator/external/mcp/inbound:ro
-      # bridge worker(ADR bridge / infra/build/patches/0001):dispatcher 在本容器 spawn bridge.py 代持
-      # 外包给远程交互手(Mac CC)的卡的 run。只读(bridge 只读自身代码,写库经上面 hermes-home RW)。
+      # brain-mcp 代码(只读)。★ bridge worker 与 patches/0001 已于 2026-08-11 删除:
+      # 外部手不再靠占位进程代持 Hermes run,改为 `/work` 拉租约(ADR 0110/0111)。
       - ./brain-mcp:/one-creator/brain-mcp:ro
       # project-learner 的机械脊柱 project/project-ops/checkup.py 要读项目/目标声明与 infra 快照输入。
       # 大脑执行面只读这些声明层,写声明仍只给 brain-mcp-orchestrator。

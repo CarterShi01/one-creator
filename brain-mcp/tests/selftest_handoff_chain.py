@@ -5,7 +5,8 @@
   · `selftest_worker_context.py` 测了交接**内容**,但直调 `K.complete(result=, summary=)` 播种,
     **绕过** work_signal→bridge 整条外部手路径;而且断言写成
     `"PARENT_SUMMARY" in ctx **or** "PARENT_RESULT" in ctx` —— 用 `or` 就分辨不出实际落的是哪个字段。
-  · `selftest_bridge.py` 走了 bridge,但只断言 `active_runs` 投影,**从不断言子卡 context**。
+  · (原 `selftest_bridge.py` 走 bridge、只断言 `active_runs` 投影,从不断言子卡 context;
+    bridge 已随 ADR 0110/0111 删除,那个文件也一并删了。)
   → 两者的交集(外部手完成 → 下游子卡的 parent-handoff)是盲区。OC 的叶子角色几乎全是
     `hand: claude-code`(见 docs/design/execution-model.md:51),这个盲区盖住的正是**主路径**。
 
@@ -35,8 +36,8 @@ os.environ["OC_CARD_BACKEND"] = "hermes"  # noqa: E402 — ★ 本文件测的�
 # ⚠️ 必须在 `import kanban_tools` **之前**:那个开关在 import 期求值(模块末尾的条件 import *)。
 import _paths  # noqa: F401,E402
 os.environ.setdefault("OC_HERMES_SRC", os.path.join(HERE, "..", "..", "vendor", "hermes-agent"))
-import bridge  # noqa: E402
 import kanban_tools as K  # noqa: E402
+import report_work as RW  # noqa: E402  —— 占位符常量从生产路径取,不在测试里抄一份
 from hermes_cli import kanban_db as kb  # noqa: E402
 
 results = []
@@ -49,14 +50,30 @@ def check(name, cond, detail=""):
 
 
 def _external_card_done(db, title, *, result=None, summary=None):
-    """跑**完整**外部手闭环:建 bridge 卡 → claim 拿 run_id → 手 signal(work_signal 的底层载荷)
-    → bridge.tick 做原生 complete。返回 (card_id, run_id, tick_action)。"""
+    """跑**完整**外部手闭环:建卡 → claim 拿 run_id → 手 signal → **手自己收卡**。
+
+    ★ 2026-08-11:收卡那一步以前是 `bridge.tick()` 做的(bridge 读到信号后原生 complete)。
+    bridge 已随 ADR 0110/0111 删除,收卡搬进了 `usecases/report_work.signal` ——
+    本函数照它的顺序与判据复刻(**占位符常量直接从 `report_work` 取**,不在这里抄第二份)。
+
+    ⚠️ 为什么不直接 await 那个真函数:它按 `board` 走,而本测试用 `db_path` 做**临时库隔离**
+    (Hermes 路径的既有写法)。硬套会让写落到默认板而不是临时库,测了个寂寞。
+    """
     with K._open(None, db) as conn:
-        cid = kb.create_task(conn, title=title, assignee="dev", skills=[bridge.BRIDGE_SKILL])
+        cid = kb.create_task(conn, title=title, assignee="dev", skills=[K.BRIDGE_SKILL])
     rid = K.claim(cid, db_path=db)["run_id"]
     K.signal(cid, rid, "done", result=result, summary=summary, db_path=db)
-    action, _ = bridge.tick(cid, rid, db_path=db)
-    return cid, rid, action
+
+    handoff = result
+    if not str(result or "").strip() and not str(summary or "").strip():
+        handoff = RW.MISSING_HANDOFF          # 自描述占位符,别让下游误读
+        K.emit_event(cid, "status",
+                     payload={"handoff": "missing",
+                              "note": "手报 done 未带 result/summary,下游 parent-handoff 已降级为占位符"},
+                     run_id=rid, db_path=db)
+    done = K.complete(cid, handoff or summary, summary=summary,
+                      expected_run_id=rid, db_path=db)
+    return cid, rid, ("completed" if (done or {}).get("ok") else "superseded")
 
 
 def _child_context(db, parent, title):
@@ -82,7 +99,7 @@ def main():
         db, "A 父卡:改了鉴权中间件",
         result="RESULT_A_已合并 PR #123",
         summary="SUMMARY_A_把 session 校验挪到中间件;下游别再在 handler 里重复校验")
-    check("A: bridge.tick 完成了卡", act_a == "completed" and _card_result(db, pa), str(act_a))
+    check("A: 手自己收卡完成", act_a == "completed" and _card_result(db, pa), str(act_a))
     ca, ctx_a = _child_context(db, pa, "A 子卡:按上游改造 handler")
     _contexts["A"] = ctx_a
     check("A: 子卡 context 非空", len(ctx_a) > 50, f"{len(ctx_a)}B")
@@ -97,7 +114,7 @@ def main():
     #     即:每一张外部执行的卡,其下游子卡的 parent-handoff 一直是空的(主路径级信息丢失)。
     pb, _, act_b = _external_card_done(
         db, "B 父卡:只报了一行结论", result="RESULT_B_已修复超时,改在连接池层重试")
-    check("B: bridge.tick 完成了卡", act_b == "completed", str(act_b))
+    check("B: 手自己收卡完成", act_b == "completed", str(act_b))
     cb, ctx_b = _child_context(db, pb, "B 子卡:接着做")
     _contexts["B"] = ctx_b
     check("★★B: 只给 result → 子卡仍读到 RESULT(证明 summary→result 回退分支存在)",
@@ -106,7 +123,7 @@ def main():
 
     # ── C. 两个都不给 → 自描述占位符 + 可审计告警事件(不再静默)────────────────────────
     pc, rc, act_c = _external_card_done(db, "C 父卡:手报 done 但什么都没写")
-    check("C: bridge.tick 仍完成了卡(不惩罚已干完的活)", act_c == "completed", str(act_c))
+    check("C: 仍完成了卡(不惩罚已干完的活)", act_c == "completed", str(act_c))
     res_c = _card_result(db, pc) or ""
     check("C: 卡的 result 是自描述占位符,不是旧的 'done (external hand)'",
           "未回传交接" in res_c and "done (external hand)" not in res_c, res_c[:60])

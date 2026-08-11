@@ -167,6 +167,19 @@ def main():
     check("[⑨] ★ 不存在的板跳过、不建(别凭空造出空 project)",
           multi.get("skipped_boards") == ["%s/wi_nope" % P], multi)
 
+    # ── ⑨' ★ 手自己收卡(以前这半是 bridge 做的)────────────────────────────
+    # bridge 退役后没有第二个进程会把卡收掉,`work_signal(done)` 必须自己落终态。
+    # 这里测的是 `report_work.signal` 依赖的那两个原语在租约下的行为。
+    g3 = B.create_graph(P, U, [{"title": "手自己收"}])
+    own = g3["ids"][0]
+    LEASE.acquire(BOARD, own, H1, "run-own")
+    check("[⑨'] 手持租约 → block 成功(失败/待人项交回)",
+          R.block(own, "external hand failed: 炸了", expected_run_id="run-own",
+                  board=BOARD, holder=H1).get("ok"))
+    check("[⑨'] ★ block 之后租约被释放(unblock 后立刻可领,不等 45min TTL)",
+          LEASE.held_by(BOARD, own) is None)
+    check("[⑨'] 卡落 blocked", F.get(own, board=BOARD)["status"] == "blocked")
+
     # ── ⑩ attachment_get 响亮失败 ─────────────────────────────────────────
     try:
         R.attachment_get(a, "x.png", board=BOARD)

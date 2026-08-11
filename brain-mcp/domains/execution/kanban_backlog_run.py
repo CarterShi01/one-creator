@@ -261,6 +261,10 @@ def block(task_id, reason, expected_run_id=None, board=None, db_path=None, holde
     if res.get("ok"):
         _outbox().emit(board, task_id, "blocked", payload={"reason": reason},
                        run_id=expected_run_id)
+        # ★ 释放租约。`blocked` 对**卡**不是终态(等人放行),但对**这只手的 run** 是:
+        #   它已经交回去了。不放的话卡要干等 45min TTL 才轮得到下一只手,
+        #   而 `unblock` 之后本该立刻可领。(旧模型里这一步是 bridge 进程退出隐含完成的。)
+        _lease().release(board, task_id)
     return {"ok": bool(res.get("ok")), **({} if res.get("ok") else {"error": res.get("error")})}
 
 

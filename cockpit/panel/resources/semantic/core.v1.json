@@ -912,7 +912,8 @@
         "founder"
       ],
       "deployment_evidence": [
-        "brain-mcp/tests/selftest_bridge.py"
+        "brain-mcp/tests/selftest_work_claim.py",
+        "brain-mcp/tests/selftest_kanban_run.py"
       ],
       "deployment_status": "deployed",
       "domain": "task",
@@ -920,7 +921,7 @@
       "id": "concept.task.run",
       "implementation_status": "verified",
       "kind": "concept",
-      "last_reconciled": "2026-07-31",
+      "last_reconciled": "2026-08-11",
       "meaning": "带 run id、执行 profile、事件和 outcome 的原生尝试；run-id 守卫拒绝取消/改派后的迟到写入。",
       "not": [
         "不是 Task/Card；ready/blocked 的节点也不能仅因进入页面就被当成 Run。",
@@ -934,7 +935,8 @@
       "schema_version": 1,
       "source_refs": [
         "docs/design/execution-model.md",
-        "brain-mcp/domains/execution/kanban_tools.py"
+        "brain-mcp/domains/execution/kanban_tools.py",
+        "brain-mcp/domains/work/work_lease.py"
       ],
       "summary": "Hermes Card 的一次具体执行尝试；由 task_runs/current_run_id 持有并发、结果和终止事实。",
       "tags": [
@@ -1309,9 +1311,9 @@
       "title": "动态正文上下文读取"
     }
   ],
-  "content_sha256": "20fe5daad0673f553ecf91e12123dc4ea35b41e7e081cb50a8e3970d1c6897be",
+  "content_sha256": "6a7a2c7e2d6c6114c2fb62f07eb471f009b414d75a05253e7acd4d7fef3f5330",
   "package": "one-creator-core",
   "schema_version": 1,
   "source_repo": "one-creator",
-  "source_revision": "sha256:20fe5daad0673f553ecf91e12123dc4ea35b41e7e081cb50a8e3970d1c6897be"
+  "source_revision": "sha256:6a7a2c7e2d6c6114c2fb62f07eb471f009b414d75a05253e7acd4d7fef3f5330"
 }

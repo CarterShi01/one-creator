@@ -157,7 +157,6 @@ bash brain-mcp/run-selftests.sh           # ★ 一键全套门(自动 vendor �
 # 单跑(selftests 现集中在 brain-mcp/tests/;须 PYTHONPATH=brain-mcp 让 import _paths 解析):
 PYTHONPATH=brain-mcp python3 brain-mcp/tests/selftest.py             # kanban — 隔离临时库 pull→own→progress→finish + block + list/boards
 PYTHONPATH=brain-mcp python3 brain-mcp/tests/selftest_runid.py       # run-id 守卫 — 过期完成被原子拒
-PYTHONPATH=brain-mcp python3 brain-mcp/tests/selftest_bridge.py      # bridge — 占位 heartbeat + 读信号 + 原生收尾
 PYTHONPATH=brain-mcp python3 brain-mcp/tests/selftest_worker_context.py  # work_context 复用原生 build_worker_context + 附件 fetch 远程取
 PYTHONPATH=brain-mcp python3 brain-mcp/tests/selftest_housekeeping.py# housekeeping — reclaim + promote(薄包原生)
 PYTHONPATH=brain-mcp python3 brain-mcp/tests/selftest_project.py     # project — 显式>roots(repo根)>error、worktree 归并(假 ctx)

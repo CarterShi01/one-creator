@@ -143,12 +143,33 @@ workflow-builder · infra-manager · project-learner · notebook-gardener · not
 实施计划见 [`docs/briefs/ocgo-runner-spec-and-plan.md`](../briefs/ocgo-runner-spec-and-plan.md)。
 **在它落地之前,本节只是一个指针,别按"已经在跑"来推理**;今天的真实路径仍是下面的 2.b。
 
-### 2.b — 外部手 profile 消费(执行体 = 人驱动的 CC)= OC 自加
-`hand ≠ none` 的卡 → dispatcher 起 **`brain-mcp/offline/dispatch/bridge.py`**(非 LLM 占位进程):
-- **CLAIM** 卡、持住 `run_id`;每 120s 心跳撑开 run(`bridge.py:105`);7 天沉默兜底 auto-block 交回 review(`bridge.py:47-51`)。
-- spawn 时发**零 token 飞书**:"🔔 有卡,去 CC @\<role\> 处理"(`bridge.py:215-221` → `brain-mcp/offline/housekeeping/lark_notify.py:96` `notify_card`)。
-- 人在 CC 里 `/work` 拉卡 → 起收窄 subagent 干 → 经 MCP `signal(done/blocked/failed)` 写 `task_events`(OUTBOX,ADR 0008)→ bridge 读到后**由 bridge 原生 complete/block**(run-id 守卫)。**手不直接改卡。**
-- bridge 选型深挖(为什么占位而非自拉):机制选型史见 git/ADR。
+### 2.b — 外部手 profile 消费(执行体 = 人驱动的 CC)
+
+> ★ **2026-08-11 重写:`bridge.py` 已删除,推模型换成拉模型。**
+> 旧路径是 dispatcher 起一个非 LLM 占位进程 `bridge.py` 代持 Hermes 的 run(心跳撑开 /
+> 7 天沉默 auto-block / 读手的信号后由它 complete)。那整层是 **Hermes worker 生命周期的
+> shim**;ADR 0110 把看板 authority 换成 Backlog + `oc.db` 之后,它的每条职责都有了新落点,
+> 于是随 ADR 0111(议事脱离它)一起退役。
+
+今天的路径**没有中间进程**:
+
+- 人在 CC 里 `/work` 拉卡 → `work_next` 经 `awaiting_hand_multi` 取候选
+  (**`ready ∪ running`** —— 没有 dispatcher 会把卡置 running,所以 `ready` 必须在候选里),
+  再由 `work_lease.split_and_acquire` **领租约**:领到的是 `fresh`,别人持有的是 `leased`。
+- 干完 `work_signal(done/blocked/failed)` → **手自己落终态**
+  (`usecases/report_work.signal` 走两段式:先 `work_lease.verify` 再写卡)。
+  以前这半是 bridge 做的;bridge 的两件设计行为一并搬了过来 ——
+  `failed` 以 `external hand failed: …` 为由 block 交回复核、报 done 却没带交接时写
+  **自描述占位符**并记一条可审计事件(否则下游子卡会把占位符当成上游真实产出读)。
+- **「谁在飞」由租约回答,不由卡状态回答**:卡被领走后状态不变(仍 `ready`),
+  变的是 `oc.db` 上多了一条租约。座舱的 lease 列(holder + 剩余秒数)由此而来(ADR 0110 §⑨)。
+  把在飞同时存成卡状态就是第二套真相。
+- 崩溃恢复 = 租约 TTL 到期后别的手可 `acquire`;迟到的 complete 由 `verify` 拒。
+
+⚠️ **随 bridge 一起消失的是那条零 token 飞书推送**("🔔 有卡,去 CC @\<role\> 处理",ADR 0018)——
+它挂在 spawn 那一刻,而拉模型里没有"spawn"这个时刻。`lark_notify.notify_card` 因此**暂无调用方**
+(函数保留)。今天"有什么在等你"的答案是 `/next`,但那是**拉**;推送通道要不要重接、
+接在哪个时刻(建卡?ready?),是一个**未决的设计问题**,不是遗漏。
 
 > "双层大脑":2.b 下,第一层=思维/调度(脑 + 控制面,见 [`control-plane.md`](control-plane.md)),第二层=执行(CC)。
 

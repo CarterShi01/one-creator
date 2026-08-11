@@ -29,7 +29,7 @@ import time
 _HERE = os.path.dirname(os.path.abspath(__file__))
 
 # 本文件可被**直接执行**(自检),那时只有 app/http/ 在 sys.path,`import snapshot` 会失败
-# → 上溯找 brain-mcp 根 + import _paths。写法照抄 `bridge/dispatch/bridge.py`。
+# → 上溯找 brain-mcp 根 + import _paths。写法与 `offline/dispatch/oc-discuss.py` 同款(原参照的 bridge.py 已删)。
 # 由 server.py 正常导入时,_paths 早已被引导过,这里是幂等的。
 _R = os.path.dirname(_HERE)
 while _R != os.path.dirname(_R) and not os.path.isfile(os.path.join(_R, "_paths.py")):
