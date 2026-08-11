@@ -1,29 +1,54 @@
 """brain-mcp · app/dispatch — 模式 B「控制中心」的 team 写 / 编排面(原 team_api.register_write)。
 
-两件工具,**面已经不同**(ADR 0089 拆开):
+两件工具,**面已经相同了**(2026-08-11 起):
   · 落卡(team_commit)  —— **任何手可发起**(`PLAN_INTENTS` ⊂ `HAND_SURFACE`)。判据是
     「规划发生在领卡之前/之外,不在执行路径上」,与 ADR 0084 同源、作用于编排面。
     ADR 0009 单写者不破:brain-mcp 仍是唯一写者,变的是**谁能请求**。
-  · 议事(team_discuss)—— 仍 **cockpit-only**:召集全队注意力是控制动作,无判据支持放开。
+  · 议事(team_discuss)—— **ADR 0111 起同步化并进手面**。它从"建议事卡的异步控制动作"
+    变成"本次对话内跑完、只返回纪要",判据(「是否在本次对话之外占用注意力」)不再指向它。
+    它现在是 `/ask` 视角维的「召集」档,不是独立命令。
 
 打工手失明不破(ADR 0011):失明的第一半(看不见整板)由 `recall_api` 的运行时判定独立守住,
 不依赖本面的成员关系。team 只读咨询面(资源中心)已拆到 domains/team/team_read.py(ADR 0041)。
 薄包装 L3 适配层(plan_tools / kanban_tools),**不碰 hermes_cli**。
 """
-import scope as SCOPE
-import json as _json
+import importlib.util as _ilu
+import os as _os
 
-import kanban_tools as K
 import persona as PERSONA
-import project_scope as P
 from mcp.server.fastmcp import Context
+
+# 注:`scope`/`project_scope`/`kanban_tools`/`json` 的导入随议事同步化一并删除(ADR 0111)——
+# 它们此前只服务于"落议事卡"那个写动作(board 解析 + 可见性校验 + 卡 body 序列化)。
+# 不落卡就没有"往谁的板上写"这件事,那几道闸守的东西不存在了,留着 import 只会让人以为还在守。
+
+_DRIVER = None
+
+
+def _discuss_driver():
+    """惰性载入议事 driver(`offline/dispatch/oc-discuss.py`)。
+
+    ⚠️ 文件名带连字符,`import oc-discuss` 是语法错误 —— 只能走 `importlib` 按路径载。
+    惰性是必须的:载入期不该把 driver 的依赖拖进每次 server 启动
+    (它 import 期不需要 hermes,但跑起来要 `hermes` bin,裸 host 上装配不该因此失败)。
+    """
+    global _DRIVER
+    if _DRIVER is None:
+        path = _os.path.join(_os.path.dirname(_os.path.dirname(_os.path.abspath(__file__))),
+                             "offline", "dispatch", "oc-discuss.py")
+        spec = _ilu.spec_from_file_location("oc_discuss_driver", path)
+        module = _ilu.module_from_spec(spec)
+        spec.loader.exec_module(module)
+        _DRIVER = module
+    return _DRIVER
 
 
 def register(mcp, *, io, persona=None, tools=None):
-    """按面注册:`team_commit` 手面也有(ADR 0089),`team_discuss` 仍 cockpit-only。
+    """按面注册。`team_commit`(ADR 0089)与 `team_discuss`(ADR 0111)现在**都在手面**。
 
-    `tools=` 是**必须**的 —— 两件工具面已经不同,再像从前那样整组同进同出,
-    就会把议事一起带进手面(ADR 0089 明确不放开的那一件)。
+    `tools=` 仍然保留且仍然必须传:两件工具此刻恰好同面,但"恰好同面"不是结构性质 ——
+    去掉这个参数等于把"面由调用方按闭集决定"退回成"整组同进同出",
+    下一次任一件改面时就会静默把另一件带过去。这正是 ADR 0089 拆开它们时要防的形状。
     """
     allowed = set(tools if tools is not None else (PERSONA.PLAN_INTENTS | PERSONA.TEAM_INTENTS))
 
@@ -63,30 +88,44 @@ def register(mcp, *, io, persona=None, tools=None):
                            mode: str = "state_machine",
                            project: str | None = None, board: str | None = None,
                            ctx: Context | None = None) -> dict:
-        """召集多个 profile 就一个议题**异步讨论**(议事面,ADR 0032)。建一张议事卡(skills=[discuss]),
-        dispatcher 经 handoff 路由到议事 driver(oc-discuss):chair 主持 + panel 里的**真 profile** 经
-        `hermes -p <role> chat` 轮流发言 → 收敛出【共识 / 分歧 / 建议】纪要,写回卡 result + 回流项目记忆 + 飞书通知。
+        """召集多个 profile 就一个议题**同步辩一轮**(议事面,ADR 0032 → **0111 改判**)。
+        chair 主持 + panel 里的**真 profile** 经 `hermes -p <role> chat` 轮流发言 →
+        收敛出【共识 / 分歧 / 建议】纪要,**直接返回**。
 
-        异步:本调用建卡即返回 id,纪要稍后落 result。panel 默认 architect+security,chair 默认 team-discuss。
-        **只 founder 座舱(orchestrator)可调** —— 召集全队议事是控制动作(建卡);议事只产纪要、不派活、不写 board 结构。"""
-        if not PERSONA.is_orchestrator():
-            return PERSONA.denied("team_discuss")
+        它是 `/ask` 视角维(⑤)的「召集」档,不是一条独立命令。
+
+        ## 同步、不建卡 —— 这是 ADR 0111 的核心
+
+        历史上它是异步的(建 `skills=[discuss]` 议事卡 → dispatcher → bridge → driver)。
+        **那个异步不是议事需要的**,是当年借 Hermes worker 生命周期的代价;
+        `discuss()` 本身是纯函数,自述「只产出纪要 + transcript,**不写任何 board 结构**」。
+        ADR 0110 换掉看板 authority 之后那笔代价没有理由继续付 ——
+        **循环一轮没少,少的只是那张卡。**
+
+        因此它也**不再需要 board**:不落卡就没有"往谁的板上写"这件事,
+        `SCOPE.check` 与 `P.resolve` 一并去掉(它们守的是落卡那个写动作)。
+
+        ## 谁能调:手面(ADR 0111 §3)
+
+        判据从「借别的 profile 的注意力 = 控制动作」收窄为
+        **「是否在本次对话之外占用注意力」**。同步形态下,召集三个角色辩四轮与手自己
+        连着想四轮,结构性影响完全相同:不写 board、不占 worker 槽位、
+        预算花在人眼前且可中止。故 orchestrator 闸去掉。
+
+        ⚠️ **成本可见但不小**:一次召集 ≈ 开场 + rounds 轮发言 + rounds 次终止判定 + 综合。
+        `/ask` 的 ⑤ 明写这一步不是必做的,默认档是"自己换"。
+        """
         if not (question or "").strip():
             return {"error": "empty question"}
-        sc = await P.resolve(ctx, project=project, board=board)
-        if "error" in sc:
-            return sc
-        # 落卡是**写**,而且 board 由调用方指名。不判可见性的话,知道板名就能往
-        # **别人的板**上落卡 —— 这也正是 F16 那个「一个连字符 typo 静默开出影子板、
-        # dispatcher 照常在上面派工烧 token」的同一条路:board 参数从来没被验过。
-        err = await SCOPE.check(io, sc["board"], "team_discuss")
-        if err:
-            return err
-        spec = {"question": question.strip(), "panel": panel or ["architect", "security"],
-                "chair": chair, "rounds": rounds, "mode": mode}
-        r = await io(K.create, "讨论:" + question.strip()[:40], assignee=chair,
-                     body=_json.dumps(spec, ensure_ascii=False), board=sc["board"],
-                     skills=[K.DISCUSS_SKILL])
-        return {"project": sc["board"], "via": sc["via"], "discussion": "started (async)",
-                "panel": spec["panel"], "chair": chair,
-                "note": "议事 driver 异步跑;纪要将落卡 result + 飞书通知(数分钟)。", **r}
+        panel = [str(p) for p in (panel or ["architect", "security"]) if str(p or "").strip()]
+        if not panel:
+            return {"error": "empty panel"}
+        try:
+            out = await io(_discuss_driver().discuss, question.strip(), panel,
+                           chair=chair, rounds=rounds, mode=mode)
+        except Exception as error:  # noqa: BLE001 — 议事失败不该把整次 /ask 打断
+            return {"error": "discuss failed: %s: %s" % (type(error).__name__, str(error)[:200])}
+        return {"discussion": "done (sync)", "panel": panel, "chair": chair,
+                "rounds_run": out.get("rounds_run"), "stop_reason": out.get("stop_reason"),
+                "memo": out.get("memo"), "transcript": out.get("transcript"),
+                "note": "纪要只在本次返回里,**不落卡**(/ask 零存储)。要留下走 /learn 或 /do。"}

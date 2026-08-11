@@ -72,9 +72,11 @@ check("len(INTENTS)==43(既有 31 + Project Intent 十二件)",
       len(INT) == 43 and PROJECT_INTENT <= INT)
 # ★ 旧断言 `HAND_SURFACE ⊆ INTENTS` 被非顺利路径与 ADR 0094 HITL 回复作废。
 #   不得只删不补:钉住「漏进来的**恰好**是具名例外」,多一件少一件都红。
-check("HAND_SURFACE 里的非意图工具恰好 = UNDO + HAND_HITL + BRAIN_ASK + MEMORY_SPACE + APPROVAL + ARCHITECTURE(都是判过的例外,不是漂移)",
-      (HAND - INT) == (UNDO | HAND_HITL | BRAIN_ASK | MEMORY_SPACE | APPROVAL | ARCHITECTURE), str(sorted(HAND - INT)))
-check("HAND_SURFACE 恰好 46(既有 42 + Project Intent 只读四件,ADR 0109)",
+check("HAND_SURFACE 里的非意图工具恰好 = UNDO + HAND_HITL + BRAIN_ASK + MEMORY_SPACE + APPROVAL + ARCHITECTURE + CONSULT(都是判过的例外,不是漂移)",
+      (HAND - INT) == (UNDO | HAND_HITL | BRAIN_ASK | MEMORY_SPACE | APPROVAL | ARCHITECTURE
+                       | P.CONSULT), str(sorted(HAND - INT)))
+# 2026-08-11:46 → 48(+team_discuss +profile_ask,ADR 0111 议事同步化并收归 /ask 视角维)。
+check("HAND_SURFACE 恰好 48(既有 46 + 议事/咨询两件,ADR 0111)",
       HAND == {"work_next", "work_context", "work_signal", "work_alive", "work_changes", "work_report",
                "work_pending", "work_respond",
                "learn_deposit", "recall_memory", "recall_notebook", "recall_board",
@@ -90,7 +92,8 @@ check("HAND_SURFACE 恰好 46(既有 42 + Project Intent 只读四件,ADR 0109)"
            "approval_prepare",
            "architecture_map", "architecture_locate", "architecture_impact",
            "project_intent_get", "project_intent_query", "project_intent_validate",
-           "project_intent_ask_context"},
+           "project_intent_ask_context",
+           "team_discuss", "profile_ask"},
       str(sorted(HAND)))
 check("Project Intent 分面:读四件给手；Dream/mutation 只给座舱；Panel 不单列",
       PROJECT_READ <= HAND and PROJECT_INTENT <= COCK

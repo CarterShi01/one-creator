@@ -100,8 +100,11 @@ def main():
     # ★ +3 = architecture_{map,locate,impact}(系统全景查询,只读零副作用)。
     #   给手面的理由:手要先知道「这属于哪根轴、谁管」才好决定下一步;
     #   不给等于让每只手自己去读 68 篇设计文档。
-    check("HAND_SURFACE = 46(既有 42 + Project Intent 只读四件)", len(HAND) == 46, str(len(HAND)))
-    check("HAND_SURFACE 恰好 = 既有手面 + Project Intent 只读四件",
+    # ★ +2 = team_discuss / profile_ask(ADR 0111)。判据不是"再放宽一点",是**议事的形态变了**:
+    #   从异步建卡改成同步返回纪要之后,「是否在本次对话之外占用注意力」这条判据不再指向它。
+    #   两件都不写 board、不占 worker、预算花在人眼前且可中止。
+    check("HAND_SURFACE = 48(既有 46 + 议事/咨询两件,ADR 0111)", len(HAND) == 48, str(len(HAND)))
+    check("HAND_SURFACE 恰好 = 既有手面 + Project Intent 只读四件 + 议事/咨询",
           HAND == {"work_next", "work_context", "work_signal", "work_alive", "work_changes", "work_report",
                    "work_pending", "work_respond",
                    "learn_deposit", "recall_memory", "recall_notebook", "recall_board",
@@ -118,7 +121,8 @@ def main():
                    "approval_prepare",
                    "architecture_map", "architecture_locate", "architecture_impact",
                    "project_intent_get", "project_intent_query", "project_intent_validate",
-                   "project_intent_ask_context"},
+                   "project_intent_ask_context",
+                   "team_discuss", "profile_ask"},
           str(sorted(HAND)))
     check("Project Intent 分面:读四件给手；Dream 与 canonical mutation 只给座舱",
           PROJECT_READ <= HAND and PROJECT_READ <= COCK
@@ -218,15 +222,22 @@ def main():
     #     ① `team_commit ∈ HAND` —— 正断言。少了它,谁把 PLAN_INTENTS 收回去都没东西拦,
     #        而后果是**静默的**:面里没有 = server.py 的注册闸不成立 = 工具压根不出现在 wire 上,
     #        调用时才 tool-not-found(这正是 ADR 0088 那次 bug 的形状)。
-    #     ② `team_discuss ∉ HAND` —— 负断言。ADR 0089 只开规划**不开议事**;
-    #        没有它,下次谁写 `HAND_SURFACE | TEAM_INTENTS` 就顺手把议事一起放开了。
+    #     ② `team_discuss ∈ HAND` —— **2026-08-11 由负断言翻成正断言(ADR 0111)**。
+    #        原文是「ADR 0089 只开规划不开议事;没有它,下次谁写 `HAND_SURFACE | TEAM_INTENTS`
+    #        就顺手把议事一起放开了」。那条守卫在它成文时是对的,现在**被判据本身作废**:
+    #        议事已从异步建卡改成同步返回纪要,新判据(「是否在本次对话之外占用注意力」)
+    #        不再指向它。翻成正断言不是把守卫删掉 —— 是把守卫**换个方向**继续守:
+    #        少了它,谁把议事收回座舱都没东西拦,而 `/ask` 的视角维会静默失去召集档。
     #     ③ `DEMOTED ∩ HAND == ∅` —— 失明的第二半仍然关着。它下面本来就有一条同名断言,
     #        在此显式并入,把「规划开了、别的写原语没跟着开」钉成一条可读的整体。
     check("① 规划进手面:team_commit ∈ HAND(ADR 0089 第五根正交轴)",
           PLAN == {"team_commit"} and PLAN <= HAND, str(sorted(PLAN - HAND)))
-    check("② 议事不进手面:team_discuss ∉ HAND(议事 ≠ 规划,cockpit-only 保留)",
-          TEAM == {"team_discuss"} and TEAM.isdisjoint(HAND) and TEAM <= COCK,
-          str(sorted(TEAM & HAND)))
+    check("② 议事进手面:team_discuss ∈ HAND(ADR 0111 同步化;它是 /ask 视角维的召集档)",
+          TEAM == {"team_discuss"} and TEAM <= HAND and TEAM <= COCK,
+          str(sorted(TEAM - HAND)))
+    check("② ' 咨询进手面:profile_ask ∈ HAND(同判据:N=1 同步不建卡)",
+          P.CONSULT == {"profile_ask"} and P.CONSULT <= HAND,
+          str(sorted(P.CONSULT - HAND)))
     check("③ DEMOTED ∩ HAND == 作废/留痕 + HITL 解阻(失明第二半只开这些具名口)",
           (DEM & HAND) == (UNDO | {"kanban_unblock"}) and UNDO == {"kanban_cancel", "kanban_comment"},
           str(sorted(DEM & HAND)))
@@ -237,8 +248,11 @@ def main():
     #     ⓒ 判据本身可断言:开的是**作废**,不是**改图**。
     # 2026-08-07:非意图集 +MEMORY_SPACE。它与前三组同性质 —— 都是「判过的例外」:
     # 中心 Memory 五件是**手侧无状态**这个存储形态的前提,不是顺手放宽(见 HAND_SURFACE 那条注释)。
-    check("ⓐ 手面里的非意图工具**恰好**是作废/留痕 + HITL 回复/解阻 + `/brain` 后台问答 + 中心 Memory + approval_prepare + architecture(都是判过的例外,不是漂移)",
-          (HAND - INT) == (UNDO | HAND_HITL | BRAIN_ASK | P.MEMORY_SPACE | APPROVAL | P.ARCHITECTURE),
+    # 2026-08-11:非意图集 +CONSULT(profile_ask,ADR 0111)。同性质 —— 判过的例外:
+    # 它是 N=1、同步、不建卡的咨询,按新判据不属于座舱专属。
+    check("ⓐ 手面里的非意图工具**恰好**是作废/留痕 + HITL 回复/解阻 + `/brain` 后台问答 + 中心 Memory + approval_prepare + architecture + 咨询(都是判过的例外,不是漂移)",
+          (HAND - INT) == (UNDO | HAND_HITL | BRAIN_ASK | P.MEMORY_SPACE | APPROVAL
+                           | P.ARCHITECTURE | P.CONSULT),
           str(sorted(HAND - INT)))
     check("ⓑ 其余降级原语仍全在手面之外(claim/sweep/complete/block/改图/写记忆)",
           (DEM - UNDO - {"kanban_unblock"}).isdisjoint(HAND),
@@ -297,12 +311,16 @@ def main():
           str(sorted((AGENT & HAND) | (AGENT - BOT))))
     check("surface_for(hand)=HAND_SURFACE · surface_for(orchestrator)=COCKPIT_SURFACE",
           set(P.surface_for("hand")) == HAND and set(P.surface_for("orchestrator")) == COCK)
-    # 关键失明不变量:议事 + 其余写/家务原语永不在手面。
+    # 关键失明不变量:写/家务原语永不在手面。
     # 允许进手面的都从泄漏集里扣掉,且**每一条都指向一条判据**:
-    #   只读团队咨询(0041)· WorkItem intake(0084)· 规划(0089)· 作废/留痕 + 验收(本轮对称性)。
-    leaks = HAND & (TEAM | (DEM - UNDO - {"kanban_unblock"}) | SQUAD | DECLARE | CONSULT | RECORDS | CONTEXT
+    #   只读团队咨询(0041)· WorkItem intake(0084)· 规划(0089)· 作废/留痕 + 验收(本轮对称性)
+    #   · 议事与咨询(0111:同步、不建卡、不写 board,判据不再指向它们)。
+    # ⚠️ `TEAM`/`CONSULT` 2026-08-11 从泄漏集里移出 —— **这不是把闸放松**:
+    #    它们各自被上面 ② / ②' 两条**正断言**接管了,收回座舱一样会红。
+    #    泄漏集守的是"没人明确判过的东西漏进来",判过的走具名断言。
+    leaks = HAND & ((DEM - UNDO - {"kanban_unblock"}) | SQUAD | DECLARE | RECORDS | CONTEXT
                     | (WORKITEM - HAND_WI - HAND_ACCEPT) | NOTEBOOK_W)
-    check("手面零泄漏(无议事、无其余写原语、无声明/咨询/Records/Context/笔记写、无 WorkItem update/cancel)",
+    check("手面零泄漏(无其余写原语、无声明/Records/Context/笔记写、无 WorkItem update/cancel)",
           not leaks, str(leaks))
 
     ok, n = sum(results), len(results)

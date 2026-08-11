@@ -2,7 +2,7 @@
 doc: design
 title: "执行模型 — Hermes Kanban 单内核 · profile worker · bridge worker"
 status: current
-adrs: ["0009", "0010", "0081", "0089", "0094"]
+adrs: ["0009", "0010", "0081", "0089", "0094", "0111"]
 last_reconciled: "2026-08-08"
 ---
 
@@ -67,7 +67,10 @@ def prepare_goal(goal, *, board=None, ..., decompose_fn=None, ...):
 并把改写明告调用方(`reassigned`),避免落下 dispatcher 判 `nonspawnable` 的僵尸卡。
 
 **面边界(ADR 0089):** `team_commit` 已进手面(`HAND_SURFACE` 15 → 16;此后再开到 **20**,见 `command-surface.md` §3.5 的补注),
-任意手都能发起规划;`team_discuss`(议事)仍座舱专属 —— **议事与规划不是一回事**。
+任意手都能发起规划。`team_discuss`(议事)**2026-08-11 起也进手面**(ADR 0111):
+它从异步建卡改成同步返回纪要,座舱专属的判据(「是否在本次对话之外占用注意力」)不再指向它;
+它现在是 `/ask` 视角维的「召集」档,不是独立命令。「议事与规划不是一回事」仍然成立 ——
+只是两者**现在同面**,不再靠面来区分。
 整板失明(ADR 0011 第一半)不受影响:`recall_board` 的整板拦截由
 `brain-mcp/app/recall_api.py:103` 的 `PERSONA.is_orchestrator()` **独立运行时判定**,
 不依赖面成员关系。

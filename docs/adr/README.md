@@ -1,6 +1,6 @@
 # 决策记录(ADR)索引
 
-> ★自动生成★(`docs/adr/scripts/gen-adr-index.py`),勿手编。新决策从 `adr-template.md` 起。
+> ★自动生成★(`context/context-ops/gen-adr-index.py`),勿手编。新决策从 `adr-template.md` 起。
 
 | # | 决策 | 状态 | 日期 | Deciders | 演化 |
 |---|---|---|---|---|---|
@@ -113,3 +113,4 @@
 | [0108](0108-workitem-schema-stays-the-reason-it-was-kept-is-gone-two-others-are-not.md) | `workitem.schema.json` 留着:当初留它的理由没了,另外两个还在 | ✅ accepted | 2026-08-11 | founder |  |
 | [0109](0109-project-intent-is-project-internal-normative-graph.md) | Project Intent 是 Project 内部的一等规范图，Goal 仍是业务上游 | ✅ accepted | 2026-08-11 | founder |  |
 | [0110](0110-backlog-markdown-carrier-ocdb-sequencing-card-mailbox.md) | 看板不是采购件:Backlog.md 当 markdown 承载层、oc.db 升格为权威定序、第 2 层按「边」切成一张卡上的四条通信边 | 🟡 proposed | 2026-08-11 | founder |  |
+| [0111](0111-deliberation-synchronous-and-folded-into-ask.md) | 议事同步化并收归 /ask 的视角维:卡与异步退役,座舱专属边界按「是否占用队外注意力」重划 | ✅ accepted | 2026-08-11 | founder, architect |  |

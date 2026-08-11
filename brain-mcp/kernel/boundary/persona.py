@@ -228,6 +228,32 @@ MEMORY_SPACE = frozenset({
 # 它不是通用 record_append:source 限 command:/... 或 cockpit:...,type/outcome 固定,正文不入账。
 APPROVAL = frozenset({"approval_prepare"})
 
+# 议事(ADR 0032 → **0111 改判**)。**本段在 2026-08-11 被显式改写,不是漂移。**
+#
+# 旧判据(留档,因为它在当时是对的):「规划产出的是执行结构(可被单写者定序、可被 triage 门兜),
+# 议事召集的是**全队注意力**,没有任何判据支持顺手放开」—— 故 ADR 0089 只把 `team_commit`
+# 移进手面,`TEAM_INTENTS` 收缩为单元素集。
+#
+# ★ 变的不是"想放开了",是**被判据指向的那个东西变了**(ADR 0111 §3):议事从**异步建卡**
+#   改成**同步跑完返回纪要**。同步形态下,召集三个角色辩四轮与手自己连着想四轮,
+#   对系统的结构性影响完全相同 —— 都不写 board、都不占 worker 槽位、
+#   都在人眼前花掉**可见且可中止**的预算。旧判据的实质是「**异步占用队外注意力**」,
+#   不是「借别的 profile 说话」。
+#
+# 判据因此收窄为一句:**是否在本次对话之外占用注意力。** 是 → 座舱专属;否 → 手面。
+#
+# **没有变的**:异步、建卡、写 board 结构、跨对话留痕的一切仍座舱专属(见 `DEMOTED`);
+# 单写者(ADR 0009)不破 —— 议事一个字都不写后台。
+TEAM_INTENTS = frozenset({"team_discuss"})
+
+# 具名 profile 分发面(ADR 0075):咨询 profile 只读;管理 profile 仅显式模式可写。
+# profile/task/resource 三个闭集由 profile_ask 导入期断言守。
+# ★ 2026-08-11(ADR 0111 §3)随 `TEAM_INTENTS` 一并进手面:它是 N=1、同步、不建卡的,
+#   按新判据从来就不属于座舱专属。ADR 0075 的五条铁律**一条不改**(白名单是常量 ·
+#   参数是枚举 · verbatim 定界 · 审计不可省 · 配额/单飞锁/硬超时三道闸)——
+#   放开的是**谁能调**,不是**能调什么**。
+CONSULT = frozenset({"profile_ask"})
+
 # 手面(thin :8930)= 执行者能力(12,含待人项读/答)+ 只读团队咨询(3,ADR 0041)+ WorkItem intake(3,ADR 0084)
 #                   + 规划(1,ADR 0089)+ 作废/留痕(2)+ 验收/整图作废(2)
 #                   + HITL 回复/解阻(5,ADR 0094)+ `/brain` 后台问答通天窗(3)= 31。
@@ -246,14 +272,7 @@ HAND_SURFACE = frozenset({
     "work_pending", "work_respond",
     "learn_deposit",
     "recall_memory", "recall_notebook", "recall_board",
-}) | READ_TEAM | HAND_WORKITEM_INTENTS | PLAN_INTENTS | UNDO_INTENTS | HAND_ACCEPT_INTENTS | HAND_HITL_INTENTS | BRAIN_ASK_INTENTS | MEMORY_SPACE | APPROVAL | ARCHITECTURE | PROJECT_INTENT_READ
-
-# 议事 = 控制面,只 founder 座舱(单写者,ADR 0009)。
-# ⚠️ ADR 0089 把 `team_commit` 从本集移进了 `PLAN_INTENTS`/手面 —— **议事与规划不是一回事**:
-#    规划产出的是执行结构(可被单写者定序、可被 triage 门兜),议事召集的是**全队注意力**,
-#    没有任何判据支持顺手放开。`TEAM_INTENTS` 因此收缩为单元素集,不是笔误。
-# 只读咨询见 READ_TEAM(手面),规划见 PLAN_INTENTS(手面)。
-TEAM_INTENTS = frozenset({"team_discuss"})
+}) | READ_TEAM | HAND_WORKITEM_INTENTS | PLAN_INTENTS | UNDO_INTENTS | HAND_ACCEPT_INTENTS | HAND_HITL_INTENTS | BRAIN_ASK_INTENTS | MEMORY_SPACE | APPROVAL | ARCHITECTURE | PROJECT_INTENT_READ | TEAM_INTENTS | CONSULT
 
 # 降级原语 = 从手面移出的写/家务原始工具,保留旧名,只 cockpit 注册(founder 控制台)。
 # 注:看板只读 list/list_ready/boards/digest 与 my_work 不在此 —— 它们折进 recall_board(persona-aware)。
@@ -284,10 +303,6 @@ TEAM_DRAFTS = frozenset({
     "team_draft_create", "team_draft_list", "team_draft_get",
     "team_draft_decide", "team_draft_apply",
 })
-
-# 具名 profile 分发面(ADR 0075):咨询 profile 只读;管理 profile 仅显式模式可写。座舱专属。
-# profile/task/resource 三个闭集由 profile_ask 导入期断言守。
-CONSULT = frozenset({"profile_ask"})
 
 # Records 面(P5):只存回执索引,不存回答/卡片/记忆正文。通用读写只给 founder 座舱。
 RECORDS = frozenset({"record_append", "record_list"})
@@ -520,9 +535,10 @@ PANEL_SURFACE = (DECLARE | TEAM_DRAFTS | BOT_RECORDS | APPROVAL | BOT_WORKITEM_I
                  # ★ 只有 USER_AUTH,**没有** USER_ADMIN(理由见 USER_ADMIN 上方那段)。
                  | USER_AUTH | HAND_INTENTS | ARCHITECTURE)
 
-# 座舱面(:8932)= 手面 + 议事 + 降级原语 + squad + 声明层写 + 咨询面 + Records + 定时任务 + 账号。
-# 注:落卡(team_commit)已在手面(ADR 0089),座舱经 `HAND_SURFACE` 并集拿到它,不重复列。
-COCKPIT_ONLY = (TEAM_INTENTS | DEMOTED | SQUAD | DECLARE | TEAM_DRAFTS | CONSULT | RECORDS | APPROVAL
+# 座舱面(:8932)= 手面 + 降级原语 + squad + 声明层写 + Records + 定时任务 + 账号。
+# 注:落卡(team_commit)已在手面(ADR 0089)、**议事与咨询已在手面(ADR 0111)**,
+#    座舱经 `HAND_SURFACE` 并集拿到它们,不重复列。
+COCKPIT_ONLY = (DEMOTED | SQUAD | DECLARE | TEAM_DRAFTS | RECORDS | APPROVAL
                 | CONTEXT | WORKITEM_INTENTS | NOTEBOOK_WRITE | SESSIONS | CRON_INTENTS
                 | AGENT_INTENTS | USER_INTENTS | HAND_INTENTS
                 | PROJECT_INTENT_DREAM | PROJECT_INTENT_MUTATIONS)
