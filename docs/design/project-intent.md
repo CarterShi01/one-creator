@@ -20,7 +20,7 @@ Project Intent 是 **Project 内部的规范性上下文**：记录这个项目�
                                   │
                                   ├── Project Intent graph  当前内部方向与判断
                                   │             │
-                                  └─────────────┴──▶ WorkItem ──▶ Hermes Task DAG
+                                  └─────────────┴──▶ WorkItem ──▶ Backlog Task DAG + oc.db Run
 ```
 
 它不是业务 Goal，也不是 WorkItem backlog：Goal 跨项目分配业务注意力；Project Intent 在单个

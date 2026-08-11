@@ -3,11 +3,15 @@ doc: design
 title: "资源模型 — 底座/资源/profile 三层 · profile 自包含分发 · 两使用模式(A严/B松)"
 canon: resource-model
 status: current
-adrs: ["0047", "0048", "0034", "0036", "0044", "0024", "0051", "0052", "0053", "0060", "0077"]
-last_reconciled: "2026-08-08"
+adrs: ["0113", "0112", "0110", "0047", "0048", "0034", "0036", "0044", "0024", "0051", "0052", "0053", "0060", "0077"]
+last_reconciled: "2026-08-12"
 ---
 
 > 📌 **命名换算(ADR 0099,2026-08-08)**:本章旧称的统一资源注册表 `resources.yaml` 已从 team 搬出、升级为**全局能力目录** `team/core/catalog.yaml`(122 条);schema 同步为 `team/core/catalog.schema.json`。语义一字未改 —— Team 从此只留 role/profile/binding。
+>
+> **执行边界校正(ADR 0112):**本章 §10.5 对 Hermes auto-decompose/Kanban 的说明仅作历史证据。
+> 当前 Card/DAG 在 Backlog,lease/run event 在 `oc.db`;`kanban-orchestrator` 只是兼容能力名,
+> 不表示 Hermes 仍有执行 authority。
 
 # 资源模型(底座 / 资源 / profile · 自包含分发 · 两模式)
 
@@ -156,7 +160,7 @@ Mode B 运行态 = squad / 本地(per-project · 人 toggle · 松):ad-hoc enabl
 | 编译态 | `team/materialize/model/manifest.schema.json` | **派生**:roster→编译 IR(机器算)| ❌ 非 core(管线)|
 | 适配 | `team/core/hands.yaml`(原 engines)| **元素+投影矩阵**:有哪些手 + capability-matrix | ✅ **core**(落地裁决:hands 键是 hand 硬轴的对齐真相源,归 core;原设计判非 core,2026-07 迁移时修正)|
 | 横切 | ~~hooks.yaml~~ **已退役**:hook 声明升 `kind:hook` 进 `team/core/catalog.yaml`,impl 住 `materialize/compile/cc/hooks/` | **动作**:某时刻自动注入 | 声明 ✅ core(随 team/core/catalog.yaml)/ impl ❌ |
-| 运行态 | `hermes-home/projects/<slug>/squad.yaml` | **状态**:项目现场启用子集 | ❌ 非 core(不在 repo)|
+| 运行态 | Storage `project.squad` | **状态**:项目现场启用子集 | ❌ 非 core(不在声明 repo)|
 
 - **第一性结论**:有 3 只手 + 多项目 + 横切纪律,上述 6 类概念一个都删不掉;能改进的是**命名 + "core 源码 vs 管线"的分层**,不是删结构。
 - **心智模型**:core = 源码;manifest = 编译器 IR;hands = 后端代码生成器;hooks = 全局 lint;squad = 运行期加载哪些模块。**创始人只需记"源码 = `team/core/` 一个目录(roster/resources/hands/labels 四件+roles/skills/commands)",其余是编译器。**
@@ -213,7 +217,10 @@ workflow 跟 team 一样有**消费侧**和**建设侧**两个对称面,各自�
 
 **作用域纪律**:per-workflow run 工具只随 `oc-workflows` 给 **info-interaction-officer**(roster 只此一处 bind);workflow-ops 管理工具只随 **workflow-builder**。两个 mcp 各自只 bind 一个 profile → 其它 profile 全不生效。**无 core 新概念**:全是已有的 role/mcp/bind/trigger;实现纯在 mcp server 端(`workflows/mcp/{server,ops_server}.py`,均 **stdio** 内部 MCP=profile 拉起、不进 agentgateway,同 team-ops),`team/core/` 只各加一行 role + 一条 mcp 登记。**放置规则**:MCP server 与其 wrap 的子系统同住(workflow MCP 在 `workflows/mcp/`,对称 team-ops 在 `team/team-ops/mcp/`);`external/mcp/` 留给通向外部/第三方服务的连接器。真相源代码:`workflows/mcp/server.py`(per-workflow 投影 + `_tool_specs` 选择性)· `ops_server.py`(workflow-ops)· `selftest_workflows.py`。
 
-### 10.5 ★拆卡(decompose)是实例级系统能力,不是 profile 属性★
+### 10.5 历史:旧 Hermes 拆卡为实例级能力(已被 ADR 0112 取代)
+
+> 本节以下不得用于 current 实现。当前动态/模板图都应编译为 Backlog Card DAG,
+> 经 Brain Execution 域写入 Storage `work.unit`;Hermes 只可作为执行该卡的 Provider Hand。
 
 **这是本轮最重要的认知纠偏。** 原生 Hermes `kanban_decompose.py`(`vendor/hermes-agent/hermes_cli/`)docstring 定论:
 - 拆卡由 **`hermes kanban decompose` 或 gateway dispatcher 的 auto-decompose 循环**触发;读 **profile roster(名+描述)**,让**辅助模型 `auxiliary.kanban_decomposer`** 返回任务图 → 原子建子卡、连 root、root `triage→todo`。

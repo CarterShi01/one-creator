@@ -433,7 +433,7 @@ services:
       - OC_HERMES_GATEWAY_KEY=${OC_HERMES_GATEWAY_KEY:-}
     volumes:
       - ./brain-mcp:/one-creator/brain-mcp:ro     # 2026-07-28:dumper/ 已并入(app/ · kernel/boundary/ · usecases/appliers.py)
-      - ./storage:/one-creator/storage:ro         # ADR 0112:Storage Catalog 代码；数据根待 cutover 独立挂载
+      - ./storage:/one-creator/storage:ro         # ADR 0113:Storage Catalog 代码；数据根待 cutover 独立挂载
       - ./tools:/one-creator/tools:ro
       - ./CLAUDE.md:/one-creator/CLAUDE.md:ro
       - ./README.md:/one-creator/README.md:ro
@@ -491,7 +491,7 @@ services:
       - OC_BRAIN_LLM_MODEL=${OC_BRAIN_LLM_MODEL:-tc-code}
     volumes:
       - ./brain-mcp:/one-creator/brain-mcp:ro
-      - ./storage:/one-creator/storage:ro         # ADR 0112:同一组装代码，未设置 OC_STORAGE_ROOT 时不切根
+      - ./storage:/one-creator/storage:ro         # ADR 0113:同一组装代码，未设置 OC_STORAGE_ROOT 时不切根
       - ./tools:/one-creator/tools:ro
       - ./CLAUDE.md:/one-creator/CLAUDE.md:ro
       - ./README.md:/one-creator/README.md:ro

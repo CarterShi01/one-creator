@@ -1,9 +1,10 @@
 ---
 doc: design
-title: "交互对齐 — 手(CC/Codex)↔ Hermes 三处一致 + 四轴命令"
+title: "交互对齐 — 手(CC/Codex/Hermes)↔ Brain 的统一语义面"
 status: current
-adrs: ["0011", "0013", "0020", "0021", "0004", "0009", "0029", "0093", "0094"]
-last_reconciled: "2026-08-08"
+summary: "手侧命令是 Brain 业务语义的薄适配,Hermes 是常驻 Provider 手而非整个大脑;Card/DAG 与 run 统一经 Execution,Provider Home 只保留原生 profile/session/memory/cron。"
+adrs: ["0113", "0112", "0110", "0011", "0013", "0020", "0021", "0004", "0009", "0029", "0093", "0094"]
+last_reconciled: "2026-08-12"
 ---
 
 # 交互对齐(手 ↔ Hermes)
@@ -12,6 +13,12 @@ last_reconciled: "2026-08-08"
 > 当前命令面权威已改为 `/do`/`/next`/`/learn`/`/brain`,见
 > [`command-surface.md`](command-surface.md)、ADR 0093 与 ADR 0094。读取旧章节时只保留
 > “手薄、Hermes 原生、brain-mcp 复用同一底座”这些不变量,不要照旧命令名实现。
+
+> **2026-08-12 再修订:**ADR 0112 又取代了本章中“复用 Hermes Kanban”的实现结论。
+> 当前底座是 Backlog Card/DAG + `oc.db` lease/run event;`kanban_*` 仅保留为 Brain 兼容门面名。
+> 以下有关 `hermes_cli.kanban_decompose`、`kanban.db`、`score_native.py` 的段落只是决策史,
+> 不是可实施 current contract。当前执行边界以
+> [`control-plane.md`](control-plane.md)、[`card-sources.md`](card-sources.md)为准。
 
 > 本章讲**外部手(现行 CC,以后 Codex)的交互层怎么和 Hermes 原生对齐** —— 让你在 plain CC 和 OC 之间
 > 自由切换,且 **CC / Hermes chat / Hermes CLI** 三处体验一致。
@@ -47,7 +54,7 @@ last_reconciled: "2026-08-08"
 
 ## 3. "三处" = 其实只有两个运行时
 
-`oc chat` 头里写死:**Hermes chat(webui)和 Hermes CLI 跑同一个大脑、共享 `hermes-home`**(profile/skill/memory/session)——
+`oc chat` 头里写死:**Hermes chat(webui)和 Hermes CLI 跑同一个 Provider Agent,共享 Storage `provider.hermes.home`**(profile/skill/provider-memory/session)——
 "换入口,不换脑"。→ **它俩一致是免费的**(定义一次都有)。真正要工程化的只有 **CC ↔ Hermes-agent**。
 
 - **命令是【手侧】的(per-hand 物化,#6)**:command-spec 单一源 = `team/core/commands/*.md`(平台中立,Phase 1 提层),按 frontmatter

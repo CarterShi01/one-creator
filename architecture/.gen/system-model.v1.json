@@ -1,7 +1,7 @@
 {
   "counts": {
     "axis": 6,
-    "canon": 37,
+    "canon": 41,
     "citizen": 8,
     "concept": 27,
     "meta-role": 8,
@@ -846,16 +846,32 @@
       "kind": "canon",
       "source_ref": "docs/design/brain-home.md",
       "status": "current",
-      "summary": "hermes-home 是大脑的原生 home,也是唯一自带 git 的一级目录;OC 借它的形状不改它的机制,内容各归各的 authority;家可嵌套——实例/用户/profile/workspace 四层各管一件事,平台表住在所有用户家之外;记忆自 ADR 0098 起分两处:上游原生 memories/(curated,不碰)与 OC 的中心 memory/ 空间(tier1+tier3),运行日志一层仍未建;备份是白名单制,oc.db 与看板库不在其中(前者靠导出、后者是已知取舍)",
-      "title": "hermes-home/ — 大脑运行时之家:内容分类 · authority 联邦 · 备份边界"
+      "summary": "Hermes 是 OC 的常驻 provider/Hand，不是 Brain 或业务数据之家；其原生 HERMES_HOME 物理纳入 OC_STORAGE_ROOT/providers/hermes/home，由 Storage 管位置、contract、备份与恢复，Hermes 继续拥有 config/cron/session/private-memory/profile 语义。OC DB、Memory、Backlog、Project 与 Desk 均在 sibling stores，Agent/WebUI 只挂 provider 子树。",
+      "title": "Hermes Provider Home — 常驻 Hand 的原生状态 · 最小挂载 · 恢复边界"
     },
     {
       "id": "canon.brain-mcp-architecture",
       "kind": "canon",
       "source_ref": "docs/design/brain-mcp-architecture.md",
       "status": "current",
-      "summary": "brain-mcp 从按机制分层改为按域分解:13 个域各自持有它的不变量与端口(store 或 adapter 二选一,按语义判不按文件名判),跨域写逻辑上提到 usecases 层的 13 个用例(次序与补偿),横切件降为 kernel(永不反向依赖,靠 ports.py 端口注入拿域数据、默认 fail-closed),聚合与注册留在 app;九条结构不变量可机检且 KNOWN_VIOLATIONS 必须为空 + kernel 两条准入纪律防它变成新的 native/",
+      "summary": "brain-mcp 是按域组织的控制中心:domain 拥有业务不变量,usecase 编排跨域次序,kernel 提供身份/出境/Storage 端口,app 是组装根;Backlog + oc.db 是执行面,Hermes 只保留 Gateway/cron/Provider 适配。",
       "title": "brain-mcp 架构 — 域优先 · 用例编排 · 共享内核 · 组装根"
+    },
+    {
+      "id": "canon.capability-map",
+      "kind": "canon",
+      "source_ref": "docs/design/capability-map.md",
+      "status": "current",
+      "summary": "OC 的主干是交互手与座舱、Brain 控制中心、业务域、Storage 托管底座四层;Provider、Context、Identity、Observability 是横切边界,不再把 Hermes 当成系统母体。",
+      "title": "OC 能力地图 — 四层主干与横切基座"
+    },
+    {
+      "id": "canon.card-sources",
+      "kind": "canon",
+      "source_ref": "docs/design/card-sources.md",
+      "status": "current",
+      "summary": "OC Card authority 只有 Storage work.unit 内 Backlog markdown；所有合法源头先落 WorkItem/Project scope，再经 Brain 单写。WorkItem root 与显式 Card mutation 已走 Backlog；team_commit 的 plan_tools 和 Workflow 的旧模板图 writer 仍是已知断缝，不能当可用路径或回退到 Hermes Kanban。Hermes WebUI/CLI 创建的原生卡不属于 OC authority。",
+      "title": "Backlog Card 的输入源 — WorkItem 绑定 · 手侧规划 · Workflow · 显式写卡"
     },
     {
       "id": "canon.citizen-object-model",
@@ -887,14 +903,14 @@
       "source_ref": "docs/design/concept-hierarchy.md",
       "status": "current",
       "summary": "OC 顶层概念的单一真相源:使命/领域/目标/项目/WorkItem 五海拔 + 消息与记忆两横切；Project Intent 是 Project 内部规范图，不新增业务海拔；WorkItem 是业务改变与共享 Context 的最小持久单元。",
-      "title": "概念层级 — 五海拔(使命/领域/目标/项目/WorkItem)+ 两横切 · 执行 Task 下沉 Hermes"
+      "title": "概念层级 — 五海拔(使命/领域/目标/项目/WorkItem)+ 两横切 · Task 下沉执行域"
     },
     {
       "id": "canon.context",
       "kind": "canon",
       "source_ref": "docs/design/context-plane.md",
       "status": "current",
-      "summary": "Context 的本体是一个 WorkItem(= A2A contextId)从开到关的生命周期,加上每一步『什么必须写下来、关单时什么该留下来』的规则;agent 之间怎么传归 A2A,agent 怎么读归 MCP Resource,Hermes 管卡内且自足,OC 只保留溢出与收单两个动作",
+      "summary": "Context 的本体是 WorkItem 从开到关的生命周期;A2A 管 agent 间传递,MCP 管跨边界读,Execution 管 Backlog Card/DAG 与 run,Storage 托管单期 work.unit 与长期 Memory。",
       "title": "Context — 一个 WorkItem 的生命周期 · 溢出即写下来 · 关单即汇总留长期;传归 A2A、读归 MCP"
     },
     {
@@ -902,8 +918,16 @@
       "kind": "canon",
       "source_ref": "docs/design/context-layers.md",
       "status": "current",
-      "summary": "Context 的模型收成两个概念:一条 Source 是『真实存在、有地址的东西』(19 条),exposure 说它怎么到 LLM 手里(injected 系统自动注入 / documented 靠一句说明 agent 自己去读 / flowed 走 OC 流程经工具拿到 / none 不进 LLM)。subject 与 medium 降为属性;tier 是派生的历史编号。唯一守真实机制的闸:documented 的目录必须真的在 CLAUDE.md 里被提过",
+      "summary": "Context 的模型收成两个概念:一条 Source 是『真实存在、有地址的东西』(20 条),exposure 说它怎么到 LLM 手里(injected 系统自动注入 / documented 靠一句说明 agent 自己去读 / flowed 走 OC 流程经工具拿到 / none 不进 LLM)。subject 与 medium 降为属性;tier 是派生的历史编号。唯一守真实机制的闸:documented 的目录必须真的在 CLAUDE.md 里被提过",
       "title": "上下文 — 有哪些东西 · 各自怎么到 LLM 手里"
+    },
+    {
+      "id": "canon.control-plane",
+      "kind": "canon",
+      "source_ref": "docs/design/control-plane.md",
+      "status": "current",
+      "summary": "Brain MCP 按 principal×role 暴露 hand/cockpit/panel 三个嵌套能力面（56/115/67 工具），并在能力面后用 owner/visibility 数据面结构性隔离。WorkItem/Context/Memory/Desk/Records 归各业务域，Backlog markdown 持 Card/DAG，principal oc.db 持 lease/run event；Hermes 只保留 cron/gateway provider adapter。所有生产地址经 Storage port，调用方不自报 owner 或拼根路径。",
+      "title": "控制面 — Brain MCP 能力面 · 数据面 · Backlog/Lease 单写"
     },
     {
       "id": "canon.cross-domain-data-plane",
@@ -942,7 +966,7 @@
       "kind": "canon",
       "source_ref": "docs/design/domain-resource-protocol.md",
       "status": "current",
-      "summary": "把一级资源统一成 Domain Manifest 驱动的 truth / ops / facade / manager / disclosure 协议；Team 只管理角色和能力，不再充当所有资源的母域；Progressive Disclosure 消费 manifest 派生的目录，而不是手写第二套暴露清单。已落地:8 份 domain.yaml + 122 条能力目录 → 两级 .gen 派生物(带 sha256 与 5 张索引);6 个 manager 已补齐,余 memory/execution 两格。",
+      "summary": "一级业务资源由 Domain Manifest 定义 truth / ops / facade / manager / disclosure;Storage Catalog 只统一其物理托管地址,不取代 truth owner;Progressive Disclosure 消费派生目录。",
       "title": "Domain Resource Protocol — 一级资源管理协议"
     },
     {
@@ -990,7 +1014,7 @@
       "kind": "canon",
       "source_ref": "docs/design/memory-plane.md",
       "status": "current",
-      "summary": "OC 的正文层:tier1 单期 Context 与 tier3 项目长期记忆合并成一个中心化 markdown 空间,位置从状态降为常量,ADR 0096 整套跨机机制随之删除;owner 记在 frontmatter 只表达归属,可见性走 project.members(已承重,唯一判据源 members_of);memory 域内部分布局/业务/索引三层,换引擎只动第三层;手侧只有可丢弃 cache,写回走 MCP",
+      "summary": "OC 的中心正文层由 Storage Catalog 定址：project.memory 存项目长期记忆，work.unit 存单期 Context/Backlog/产出，memory.global 存跨项目精选事实。owner 记归属，project.members 判 visibility；手侧只有可丢弃 cache，写回经 Brain MCP。Hermes private memories 是独立 provider authority，不与 OC Memory 双写。",
       "title": "Memory 面 — 中心化 markdown · owner 记录 / members 可见 · Basic Memory 只被 brain-mcp 消费"
     },
     {
@@ -1006,8 +1030,8 @@
       "kind": "canon",
       "source_ref": "docs/design/repo-topology.md",
       "status": "current",
-      "summary": "OC 的存储面共四处:三个 git 仓(one-creator 本体 · oc-brain-bus 大脑之家备份 · oc-notebook-bus 个人知识库;oc-work-bus 已随 ADR 0098 退役)+ 一处【完全无备份】的脑侧运行态(kanban 129 个板库 1231 张卡、state.db、sessions);oc-cockpit 是 cockpit/ 的 subtree 投影不是独立真相源;分仓唯一判据是『最广的分发面与最敏感的内容不能同仓』",
-      "title": "存储拓扑 — 四个 git 仓 + 一处无备份的运行态 · 五种关系 · 分仓判据是分发面 × 敏感度"
+      "summary": "OC 的源码/声明、中心 durable authority、个人 Notebook 与任意文件快照有意分开：one-creator 是产品与声明仓，OC_STORAGE_ROOT/durable/git 是只向远端推送的中心数据仓，oc-notebook-bus 是独立双向个人知识库；Desk 与 Hermes Provider Home 不建 Git，分别走全量/白名单 snapshot。分仓判据仍是分发面、敏感度、写入模型与恢复故障域。",
+      "title": "存储与仓拓扑 — 产品源码 · Storage Durable · Notebook · Snapshot"
     },
     {
       "id": "canon.resource-model",
@@ -1030,8 +1054,8 @@
       "kind": "canon",
       "source_ref": "docs/design/runtime-storage-plane.md",
       "status": "current",
-      "summary": "运行期结构化真相源(WorkItem/records/work-lease/session)迁进每家一个的 <home>/oc.db(SQLite WAL),声明期原样留 repo 文件;DB 永不进 git,写时同步导出成与今天布局同构的文本由 hermes-home 备份携带,导出格式同时是回滚路径;Card/Run 只读导出补零备份缺口,cron/output 移出备份;唯一实现 kernel/oc_store.py + kernel/oc_export.py",
-      "title": "运行期存储面 — 运行期真相源迁 SQLite,存储格式与备份格式分离"
+      "summary": "运行期有界结构真相住在 OC_STORAGE_ROOT/state/tenants/<principal>/oc.db(SQLite WAL)，Card/DAG 真相住在 work.unit 内 Backlog markdown；DB 不进 Git，WorkItem/Record 写时导出到 Catalog 标记为 recovery 的 durable Git store，正常逻辑禁止回读。路径与 activation 由 Storage Custody 接管，legacy home 仅保留在未切换兼容支路。",
+      "title": "运行期存储面 — principal SQLite · Backlog 文件 · Recovery Export"
     },
     {
       "id": "canon.semantic-handbook",
@@ -1046,23 +1070,31 @@
       "kind": "canon",
       "source_ref": "docs/design/storage-plane.md",
       "status": "current",
-      "summary": "存储形态由四问(谁写·增长有没有界·归谁·谁读)推导,不由技术偏好选;先把介质/派生物/备份通道三层分开,再落六种介质;oc.db 存有界结构(workitem/record/work_lease/session/export_state 五张表)、Memory 存无界正文;三条不变量:一处 authority 其余非派生即引用、隔离结构性、authority≠存储形态且没有任何逻辑读备份 —— M0–M4 已落地,squad/usage/ownership 三样经论证留在 oc.db 之外",
-      "title": "存储面 — 六种介质 · 介质/派生物/备份通道三层 · 有界结构 vs 无界正文"
+      "summary": "OC 以顶层 storage/ 和唯一 OC_STORAGE_ROOT 统一托管位置、介质、原子性、备份与恢复；Catalog 是物理地址唯一入口，业务语义仍归领域一级公民。根内并存 durable Git、principal SQLite、Central Desk、Hermes 原生 Provider Home、recovery、cache 与 derived；生产物理切根仍受 activation 与离机恢复门约束。",
+      "title": "存储面 — 统一 Storage Custody · Central Desk · 受管 Provider Home"
     },
     {
       "id": "canon.system-axes",
       "kind": "canon",
       "source_ref": "docs/design/system-model.md",
       "status": "current",
-      "summary": "系统按六根功能轴分解:声明面(有哪些一级公民)· 上下文面(交互沟通与基本操作)· 控制面(控制动作:CRUD/状态机/append/正文写)· 命令面(渐进披露体现在命令设计)· 存储面(sqlite/文件/markdown)· 治理面(meta role + 各公民自己的 *-ops)。另有两根工作轴(业务/执行)与四根正交轴(Role/Engine/Hand/A2A),三套分解回答不同问题,别混",
-      "title": "OC 系统模型 — 六根功能轴 · 两根工作轴 · 四根正交轴"
+      "summary": "OC 同时用四层依赖（接入体验→Brain 控制→领域公民→Storage 托管）、六根功能轴（声明/上下文/控制/命令/存储/治理）、两根工作轴（业务/执行）和四根执行轴（Role/Engine/Hand/A2A）描述系统；这些模型正交。Hermes 是常驻 Hand，Backlog+oc.db 是本地执行 authority，Storage 统一地址与恢复而不成为业务公民。",
+      "title": "OC 系统模型 — 四层依赖 · 六根功能轴 · 两根工作轴 · 四根执行轴"
+    },
+    {
+      "id": "canon.system-directory-functional-view",
+      "kind": "canon",
+      "source_ref": "docs/design/system-directory-functional-view.md",
+      "status": "current",
+      "summary": "仓库目录按功能与生命周期分组：七个领域/协议公民各自声明，brain-mcp 是控制与组装中心，storage 是非公民的一级 custody 底座，cockpit/CLI/Hands 是接触面，infra 是运行拓扑，vendor/external 是第三方能力。生产数据在仓外 OC_STORAGE_ROOT；legacy hermes-home 只存在于迁移前现网，不再是目标目录或混合 authority 容器。",
+      "title": "系统目录功能视图 — 领域公民 · 控制中心 · Storage · 接触面 · 外部能力"
     },
     {
       "id": "canon.system-topology",
       "kind": "canon",
       "source_ref": "docs/design/system-topology.md",
       "status": "current",
-      "summary": "系统由什么组成怎么恢复:五层期望态 + Machine/Hand/Component 协议 + Infra 运维闭环 + 穿透分级",
+      "summary": "系统由五层异构生命周期组成：宿主、常驻栈、容器内动态、跨机节点、Storage/外部数据。Infra core/API/ops 管期望态与 doctor；Storage Doctor 接管 activation、durable Git、Desk/provider snapshot 恢复门。Hermes 是常驻 provider/Hand，不再承载 OC Kanban 或业务数据根。",
       "title": "系统拓扑 — 五层异构模型 + Infra core/API/ops + doctor 体检 + 裸机恢复"
     },
     {
@@ -1086,16 +1118,16 @@
       "kind": "canon",
       "source_ref": "docs/design/tenancy.md",
       "status": "current",
-      "summary": "除 team/infra 的声明期资源外,一切运行期资源(WorkItem/Card/cron/会话/记忆/凭证/手)带 owner;用户轴挂 HERMES_HOME 层级而非 profile,家可嵌套;隔离不靠『看不见这个工具』而靠『这个工具查不到别人的数据』,故零上游依赖;平台表住所有用户家之外,归属走旁表不改上游记录;默认单用户行为逐字节不变,多用户 opt-in",
-      "title": "用户维度 — 运行期资源归人、声明期资源共享;能力面与数据面分开"
+      "summary": "OC 的 principal 轴与 Role、Hand、Project、Hermes profile 正交：运行期对象恒有 owner，Project members 决定共享 visibility；work.runtime-db 与 Central Desk 按 principal 物理分区，Project Memory/Work Unit 按 project 布局并在业务层裁可见性，platform 表位于所有 principal 之外。隔离靠认证上下文注入与数据面结构，不靠调用方自报 owner 或切 HERMES_HOME。",
+      "title": "Principal 与租户边界 — 归属、可见性、物理分区与 Provider 正交"
     },
     {
       "id": "canon.usage-telemetry",
       "kind": "canon",
       "source_ref": "docs/design/usage-telemetry.md",
       "status": "current",
-      "summary": "usage 怎么统一:合流点探头借原生账,role 自看板/资源自账本,一扇门读面",
-      "title": "用量遥测 — 一信封 + 四合流点探头 + 联邦读面 + 单采集入口 + 休眠修剪(一脑N手)"
+      "summary": "Role 使用是派卡交易,从 Execution 联邦读;资源使用是遥测,用中性事件信封落 Storage ledger.usage;两者只统一读面,不复制真相。",
+      "title": "用量遥测 — 交易从业务真相联邦读、资源遥测落 Storage ledger"
     },
     {
       "id": "canon.verification-plane",
@@ -1110,8 +1142,8 @@
       "kind": "canon",
       "source_ref": "docs/design/workitem-execution.md",
       "status": "current",
-      "summary": "WorkItem 是一次完整业务改变及其共享 Context/整体验收；本地 Task/DAG/Run 唯一 authority 是 Hermes Kanban，Workflow 只生成 Card DAG，Role/Profile 经 worker lane 落到不同 Hand/Engine，A2A 只在真实远端 Task authority 出现时经 agentgateway 按需接入",
-      "title": "WorkItem 与执行模型 — 业务 Context · Hermes Task DAG · Worker Lane · 按需 A2A"
+      "summary": "WorkItem 管完整业务改变、共享 Context 与整体验收；每件活对应 Storage work.unit，Context/报告/产出与 Backlog markdown Card/DAG 共处一个可归档单元，WorkItem/lease/run-event 等有界结构在 principal oc.db。Hermes Kanban 已退役；Hermes 只是可执行该 Card 的常驻 Hand 之一，Card 写入与领取都经 Brain。",
+      "title": "WorkItem 与执行模型 — Storage Work Unit · Backlog DAG · SQLite 定序"
     },
     {
       "id": "citizen.architecture",

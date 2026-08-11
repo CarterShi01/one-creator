@@ -3,8 +3,8 @@ doc: design
 title: "信息交互官 — charter · 四步职责 · 门 · 物化与 active profile 绑定"
 canon_ref: info-interaction
 status: current
-adrs: ["0044"]
-last_reconciled: "2026-08-08"
+adrs: ["0113", "0112", "0044"]
+last_reconciled: "2026-08-12"
 ---
 
 # 信息交互官(info-interaction-officer)
@@ -17,7 +17,7 @@ last_reconciled: "2026-08-08"
 
 - 一个 Hermes profile,**绑成网关 active profile**(平台消息路由到它,见 [`info-interaction-inbound.md`](info-interaction-inbound.md) §2)。
 - roster labels:`hand: hermes / project: "*" / division: meta`(大脑独占,不投影 L2 手侧)。
-- **只管外部信息交互这一件事** —— 不是通用入口,不抢内部编排(那是 kanban/dispatcher)。
+- **只管外部信息交互这一件事** —— 不是通用入口,不抢内部编排(那是 Brain/Execution)。
 
 ## 2. 四步职责
 
@@ -32,13 +32,13 @@ last_reconciled: "2026-08-08"
 
 ## 3. 门(对外经脑 RBAC)
 
-- 对外发布 / 敏感 / 不确定 → `kanban_block` 交回创始人。
+- 对外发布 / 敏感 / 不确定 → Execution block/pending 门交回创始人。
 - **Rule-of-Two**:不可信输入 + 写/外发 → 强制 HITL,不自治。
 - 访问控制(机器地板,前置):原生 `FEISHU_GROUP_POLICY=allowlist` + `FEISHU_ALLOWED_USERS`。
 
 ## 4. 物化(roster as-code → 运行 profile)
 
-源 = roster + 角色 md(SOUL)+ bind,经 `install-team.sh` 物化进 `hermes-home/profiles/<role>/`:
+源 = roster + 角色 md(SOUL)+ bind,经 `install-team.sh` 物化进 Storage `provider.hermes.home/profiles/<role>/`:
 1. `team/core/roster.yaml` 加条目(`name` + `labels` + `description` + `bind: [{mcp: oc-workflows}, {mcp: lark}, {mcp: notion}]`)。
 2. `team/core/roles/info-interaction-officer.md` = charter(物化成 `SOUL.md`)。
 3. `validate_roster.py` 校验(PASS)→ `gen-profiles.py` 生成分发样板 → `install-team.sh` 物化。
@@ -51,7 +51,7 @@ docker restart oc-hermes-agent     # 网关以 `hermes -p info-interaction-offic
 # 回滚:hermes profile use default + restart
 ```
 
-**影响面(诚实)**:切 active profile 改的是**网关默认 persona** —— 飞书消息(intended)+ 网关默认 chat 都走它;**其它 profile 仍在、webui 随时可切;kanban 派工/cron 用各自 profile 不受影响**。可秒回滚。
+**影响面(诚实)**:切 active profile 改的是**网关默认 persona** —— 飞书消息(intended)+ 网关默认 chat 都走它;**其它 profile 仍在、webui 随时可切;Execution 派工/cron 用各自 profile 不受影响**。可秒回滚。
 **机制坑**:`hermes profile use` 写 sticky `active_profile` 文件;`get_active_profile_name()` 是从**进程 HERMES_HOME** 推断 ≠ sticky,验证真实身份看 `ps`(网关进程的 `-p <name>`)。
 
 ## 6. 已验证(2026-06-23/24)

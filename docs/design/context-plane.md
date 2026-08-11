@@ -2,10 +2,10 @@
 doc: design
 title: "Context — 一个 WorkItem 的生命周期 · 溢出即写下来 · 关单即汇总留长期;传归 A2A、读归 MCP"
 status: current
-summary: "Context 的本体是一个 WorkItem(= A2A contextId)从开到关的生命周期,加上每一步『什么必须写下来、关单时什么该留下来』的规则;agent 之间怎么传归 A2A,agent 怎么读归 MCP Resource,Hermes 管卡内且自足,OC 只保留溢出与收单两个动作"
+summary: "Context 的本体是 WorkItem 从开到关的生命周期;A2A 管 agent 间传递,MCP 管跨边界读,Execution 管 Backlog Card/DAG 与 run,Storage 托管单期 work.unit 与长期 Memory。"
 canon: context
-adrs: ["0100", "0096", "0095", "0086", "0085", "0081", "0080", "0069", "0062", "0061", "0057", "0049"]
-last_reconciled: "2026-08-08"
+adrs: ["0113", "0112", "0110", "0100", "0096", "0095", "0086", "0085", "0081", "0080", "0069", "0062", "0061", "0057", "0049"]
+last_reconciled: "2026-08-11"
 ---
 
 # Context(context)
@@ -33,7 +33,8 @@ last_reconciled: "2026-08-08"
 ## 0. 一句话
 
 **Context 的本体不是「上下文住哪」,是「一个 WorkItem 从开到关的生命周期,加上每一步什么必须写下来」。**
-其余全是既有协议的活:**A2A 管怎么传,MCP 管怎么读,Hermes 管卡内。**
+其余分属既有面:**A2A 管怎么传,MCP 管怎么读,Execution 管卡与 run,
+Storage Catalog 管它们的物理托管地址。**
 
 ## 1. 三层归属
 
@@ -71,7 +72,12 @@ A2A 的 context 边界与 OC 的业务边界天然重合,**不建适配层**。
 > ⚠️ 待补证(ADR 0085 后果节):所查 spec 页在 Artifact 字段表处截断。上述结论依据的是
 > **独立证据**(零个 artifact-scoped operation),不依赖那一节;P2 开工前应补齐核对一次。
 
-## 2. Hermes 的边界 —— 为什么还需要 OC 这一层
+## 2. 执行面的边界 —— 为什么还需要 OC 这一层
+
+> **2026-08-11 现状校正:**本节下方对 Hermes DAG 的描述是 ADR 0112 之前的决策证据,
+> 不是当前 authority。现在 Card/DAG 在 Storage `work.unit` 中的 Backlog Markdown,
+> lease/run event 在 principal-scoped `work.runtime-db`;Hermes 只是可被派工的常驻 Provider Agent。
+> “沿 DAG 边的有界交接会溢出为 Context”这个业务结论保留,但承载者已更换。
 
 ### 2.1 卡内自足,且是刻意的
 
@@ -245,7 +251,7 @@ A2A 定义了 **Task** 的生命周期(`submitted / working / input-required / c
 | 权限要收窄 | partner 只能看 public project —— 文件系统只有全有或全无 |
 | 快变,复制即过期 | board / card / run 状态 |
 | 不属于这只手 | 别的项目的文档(手根本没 checkout) |
-| 不在任何项目里 | `hermes-home/` 的 memory、runlog(住脑侧机器) |
+| 不在任何项目里 | Storage `memory.global`、principal Desk 与受控 runlog(住核心机) |
 
 **手正在干活那个项目**的知识面与工作文档:**直接读文件,跨机也不走 MCP**(git pull 就有)。
 跨边界读的真实用户是**座舱 / Bot / 跨项目的手**。
@@ -278,8 +284,8 @@ A2A 定义了 **Task** 的生命周期(`submitted / working / input-required / c
 | 层 | 内容 | 住哪 |
 |---|---|---|
 | **声明** 人写、可 review、单向下行 | 文种 label · schema · 模板 · CI 模板 · validator | `context/` |
-| **运行态** 机器写、实时 | MCP Resources 服务端 · WorkItem Store · Hermes Card/Run | `brain-mcp/` + `hermes-home/` |
-| **物化** 每项目一份、可弃、可重建 | 各项目 `docs/{design,adr,work,product,research}/` · `hermes-home/memories/` | **原地不动** |
+| **运行态** 机器写、实时 | MCP Resources 服务端 · WorkItem Store · Card/DAG/Run | `brain-mcp/` + Storage `work.unit` / `work.runtime-db` |
+| **物化** 每项目一份、可弃、可重建 | 各项目 `docs/{design,adr,work,product,research}/` · 手侧 context cache | 项目 repo 或手侧本地位 |
 
 **`context/` 里一份实例文档都不装。**
 

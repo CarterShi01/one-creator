@@ -1,186 +1,174 @@
 ---
 doc: design
-title: "用户维度 — 运行期资源归人、声明期资源共享;能力面与数据面分开"
+title: "Principal 与租户边界 — 归属、可见性、物理分区与 Provider 正交"
 status: current
-summary: "除 team/infra 的声明期资源外,一切运行期资源(WorkItem/Card/cron/会话/记忆/凭证/手)带 owner;用户轴挂 HERMES_HOME 层级而非 profile,家可嵌套;隔离不靠『看不见这个工具』而靠『这个工具查不到别人的数据』,故零上游依赖;平台表住所有用户家之外,归属走旁表不改上游记录;默认单用户行为逐字节不变,多用户 opt-in"
+summary: "OC 的 principal 轴与 Role、Hand、Project、Hermes profile 正交：运行期对象恒有 owner，Project members 决定共享 visibility；work.runtime-db 与 Central Desk 按 principal 物理分区，Project Memory/Work Unit 按 project 布局并在业务层裁可见性，platform 表位于所有 principal 之外。隔离靠认证上下文注入与数据面结构，不靠调用方自报 owner 或切 HERMES_HOME。"
 canon: tenancy
-adrs: ["0011", "0033", "0034", "0055", "0072", "0079", "0080", "0081", "0091", "0097", "0098"]
-last_reconciled: "2026-08-08"
+adrs: ["0113", "0112", "0110", "0011", "0033", "0034", "0055", "0072", "0079", "0080", "0081", "0091", "0097", "0098"]
+last_reconciled: "2026-08-11"
 ---
 
-# 用户维度
+# Principal 与租户边界
 
-> **本章讲「一份部署里有多个人」这根轴怎么切进已有的系统。**
-> 它与角色(Role)、席位(Hand)、项目(Project)都正交 —— 别混。
-> 各资源本身的语义归各自章节;这里只讲归属与隔离。
+> 本章回答“一份部署里有多个人时，谁拥有、谁能看、物理上怎样隔离”。Storage 地址见
+> [`storage-plane.md`](storage-plane.md)，Hermes profile/Home 见 [`brain-home.md`](brain-home.md)。
 
-## 1. 判据:声明期的不分区,运行期的归人
+## 0. 四根轴不要混
 
-一句话划线:
-
-| | 例 | 归属 |
+| 轴 | 回答 | 例 |
 |---|---|---|
-| **声明期**(`team/` `infra/`) | 角色、技能、资源、机器、席位 | **无 owner** —— 人写进 repo、评审、版本化;**越共享越值钱** |
-| **运行期** | WorkItem · Card · cron · 会话 · 记忆 · 凭证 · 手 | **恒有唯一 owner** |
+| Principal | 数据和动作归谁 | founder、partner、service principal |
+| Role | 以什么职责工作 | architect、dev、qa |
+| Hand/Provider | 由什么执行体工作 | Hermes、Claude Code、Codex |
+| Project | 在哪个业务范围协作 | one-creator、其他项目 |
 
-team/infra 不是被特殊豁免,**它是判据的另一侧**。
+同一个 principal 可通过多只 Hand 扮演多个 Role；同一 Project 可有多个 principal。Hermes profile 是
+provider 内部状态包，不能替代 OC 的认证 principal 或文件系统隔离。
 
-> ⚠️ **「不分区」不等于「人人可见」。** 这是两根正交的轴:
-> **分区**问的是"这份数据要不要按人切成 N 份";**可见性**问的是"这个 principal 该不该看到它"。
-> team roster 不分区,已认证用户都看得到 —— **ADR 0091 之后这里不再有第二条授权裁决**。
-> (原文是「partner 依然看不到它 —— 那是一条独立的授权裁决」;那条裁决随 partner 分级
-> 一起退役:声明期的东西对所有已认证用户开放,分区只发生在运行期。)
-> 把"不分区"读成"不设防"会静默放宽安全边界,而这种改动**在 diff 里看起来只是一行**。
+## 1. Owner 与 visibility 是两根轴
 
-## 2. 两条架构裁决
-
-### ① 用户轴挂在 home 层级,不挂 profile
-
-在 Hermes 里,「切 profile」**本来就是**「换一个 `HERMES_HOME`」,而 profile 物理住在 home 里面。
-所以**家是可嵌套的**,用户挂在 profile 的上一层:
-
-```
-hermes-home/                    ← 单用户时的家
-hermes-home/users/<user>/       ← 多用户时每人的家
-  profiles/<role>/              ← 角色席位,从共享 roster 物化
-```
-
-切用户与切角色因此是**同一个机制的两个嵌套层级,零新抽象**。
-
-不挂 profile 的理由很实在:**profile 已经被角色占满了**(roster 三十个角色各占一个)。
-把用户塞进同一层会让两个语义抢同一个命名空间。
-
-这一层之所以能这么薄,是因为存储侧**没有一个例外** —— WorkItem、会话、cron、看板库、
-记忆、记录、租约、项目物化,全都已经从 `HERMES_HOME` 解析路径。
-**"给存储加用户维度"在存储层几乎是免费的:家从一个变成 N 个即可。**
-
-### ② 能力面与数据面切开
-
-工具注册是**进程级**的,做不到"同一个进程按连接发不同的工具面"。
-所以隔离**不靠"你看不见这个工具"**,靠**"这个工具查不到别人的数据"**。
-
-| 面 | 由什么决定 | 管什么 |
+| 轴 | 性质 | 规则 |
 |---|---|---|
-| **能力面** | `surface_for(principal, role)` | 你有哪些工具 |
-| **数据面** | 每个工具内部按 owner 过滤 | 这些工具能捞到谁的东西 |
+| owner | 排他归属 | 谁能改、撤、领取；运行期资源恒有唯一 owner |
+| visibility | 可共享读取 | Project 内容由 `project.members` 等领域规则判断 |
 
-这条裁决让整个改造**零上游依赖** —— 不必等上游支持多挂载。
-代价是能力面的粒度停在 role,而这不影响隔离:**面再宽,数据也捞不过界。**
+未归属 `''` / `None` 只表示未归属，绝不兜底成 founder。漏一项会暴露为“看不到”；错归给某人会静默
+泄漏，因此 fail-closed 方向必须固定。
 
-## 3. 平台层住在所有用户家之外
+声明期资源如 Team/Infra/Project schema 由仓库 review，通常没有运行 owner；“不按 owner 分区”不等于
+无授权，是否可见仍由声明/暴露策略决定。
 
-```
-$HERMES_HOME/_platform/users.json        账号权威
-$HERMES_HOME/_platform/ownership.json    归属旁表
-$HERMES_HOME/users/<id>/                 用户家
+## 2. 物理分区不是一刀切
+
+Storage layout 按内容的协作方式选择 scope：
+
+```text
+$OC_STORAGE_ROOT/
+├── state/tenants/<principal>/oc.db       # principal 物理分库
+├── durable/desks/<principal>/            # principal 私有普通文件
+├── durable/git/platform/                 # 所有 principal 之外
+├── durable/git/projects/<project>/
+│   ├── memory/                           # Project 共享正文，visibility 裁读
+│   └── work/<unit>/                      # WorkItem/Backlog 单元，visibility 裁读
+└── providers/hermes/home/                # Provider state，不是 tenant 容器
 ```
 
-`_platform/` 是 `users/` 的**兄弟,不是子孙**。理由是结构性的:
-**用户表若落在某个用户家里,那个用户就能改别人的账号(包括把自己提成 owner)。**
-平台层与用户层是上下级,不是平级 —— 这条被断言钉死,防止日后有人"顺手"把它挪进去。
+- DB/Desk 天然按 principal 查写，物理分区能阻止漏谓词扩大为全库/全目录泄漏。
+- Project Memory/Work Unit 不按 owner 切目录，否则同项目成员的结论彼此不可见；owner 写进对象，读取由
+  `project.members` 收窄。
+- Platform 用户/归属表位于所有 principal 之外，任何 principal 根都不能成为它的父目录。
+- Provider Home 只表达 Hermes 实例状态；不能把 `providers/hermes/home/users/*` 当作 OC tenant 根。
 
-同理,用户 id 的形状比通用 principal id **更窄**(`^[a-z][a-z0-9-]{1,31}$`),因为 id 就是目录名:
-大写会在大小写不敏感的文件系统上让两个账号撞成同一个目录,点会让 `.` 与 `..` 成为合法 id;
-`_platform` 进保留字表,否则一个用户家就能把平台表盖掉。
+## 3. Principal 只从认证上下文来
 
-**只存 hash,不存明文**:密码走 scrypt(带盐带参数),邀请码只落 sha256,
-明文只在签发的返回值里出现一次、之后不可复现 —— 与准入 token 同一条纪律。
+正确形状：
 
-**授权项目不在用户表里**,在项目声明层的 `members:`。存两处就是第二份真相,必然漂移。
+```text
+request credential
+      │
+      ▼
+Brain authentication → principal_ctx
+      ├─ StorageCatalog.location(..., principal=current)
+      ├─ Store(current).query(owner=current)
+      └─ domain visibility(project.members, current)
+```
 
-> ✅ **`members` 已从死字段变成承重字段**(ADR 0098):它现在是**中心 Memory 的可见性判据**,
-> 唯一判据源是 `projects_registry.members_of()`,由 `brain-mcp/app/wiring.py` 同时注入
-> `memory_center` 与 `workitem_dispatch` —— 与 `work_next` / 快照裁剪走同一条规则,
-> **刻意不写第二份**。同批修掉的还有 `record` 表缺 `owner` 列导致的跨用户回执泄漏
-> (四层都没闸,任何已认证用户 `record_list` 能拿到全部人的回执)。
+接口不得要求调用方传 owner 再检查：参数本身会诱导越权调用与未来照抄。Desk、Session、WorkItem list、
+Record list 等 owner-sensitive API 都应从上下文派生 principal；跨 principal 管理动作必须是另一个显式、
+审计且受授权的用例。
 
-## 4. 归属走旁表,不改上游记录
+## 4. 能力面与数据面分开
 
-有些资源的真相源不在 OC 手里 —— 例如 cron job 的权威是 hermes-agent 自己的作业表,
-OC 与 webui 是两个平级消费者。
-
-给上游的数据结构塞一个 OC 私有字段有两个后果:破反腐层纪律(只有适配层该认识上游的形状),
-以及**上游一次升级就可能把它洗掉**。那时归属**静默丢失**,表现为"我的定时任务全不见了",
-而且没有任何报错指向根因。
-
-所以归属落 OC 自己的旁表:`(kind, id) → owner`。**上游随便怎么改,归属都在。**
-
-**`owner_of()` 返回 `None` 表示「未归属」,不是「属于创始人」。** 这条不能松:
-一旦把未归属兜底成某个人,回填漏掉的那些就会**静默出现在他名下**。
-未归属的正确处置是不出现在任何人的列表里 —— 缺了有人会喊,错了没人会喊。
-
-## 5. 抢单靠"不下发"消除,不靠锁
-
-派发按 owner 过滤:**别人的卡既不进待领队列也不进租约列表,在那只手的 API 面上根本不存在。**
-没有竞争,就不需要锁。租约因此降级成"同一用户多机防重复",并带上持有者身份。
-
-**租约的 fail-safe 方向是反的,这是有意的:**
-
-| | 异常时 | 适用 |
+| 面 | 管什么 | 承重方式 |
 |---|---|---|
-| 改造前 | **全派**("宁可重复劳动,不可漏派") | 单用户下正确 |
-| 现在 | **一张不派** | 多用户下正确 |
+| 能力面 | principal/role 能调用哪些工具 | persona/surface policy |
+| 数据面 | 工具返回或修改谁的数据 | principal-scoped store + owner/visibility predicate |
 
-多用户下"宁可多派"会把别人的卡派给你**且不报错**。
-判据同 §4:**漏派有人会喊,派错人没人会喊。**
+工具隐藏不是数据隔离：同一进程可能为多个连接注册同一工具。即使能力面误放宽，数据面也必须查不到
+别人的对象；不存在与无权读取应同貌，避免通过错误消息探测资源存在性。
 
-## 6. 快照分区靠类型系统穷举
+## 5. Platform 归属旁表
 
-座舱十几个频道,每个频道背后是快照上的一个字段。这件事最容易出的错**不是某一处写错,
-而是漏掉一个字段** —— 漏掉的表现是"B 在某个标签页里看到了 A 的东西",不报错,
-只在有人截图问起时才被发现。
+外部 authority（例如 Hermes cron job）不应被写入 OC 私有 `owner` 字段。OC 在
+`platform.ownership` 维护 `(kind, id) → principal`：
 
-所以分区规则不靠"记住所有标签页",靠类型:规则表以 `Record<keyof CockpitSnapshot, …>` 声明,
-**往快照上加字段而不给它定规则 → 编译失败**。加字段的人被迫当场回答"这东西算谁的",
-而不是三个月后由用户来发现。
+- 上游升级不会洗掉 OC 字段；
+- adapter 负责把上游 id 与旁表关联；
+- `owner_of()` 找不到即未归属，不作默认猜测；
+- 平台表用原子写并随 durable Git 备份，不能寄居 Provider Home。
 
-四档规则:`metadata`(不是业务数据)· `shared`(声明期,无 owner)· `per-user`(运行期,恒有 owner)
-· `derived`(跟着依赖走)。每档必须写明理由,**没理由的规则等于没规则**(被自测断言)。
+Project 授权成员只在 Project 声明的 `members`，不复制到用户表。`projects_registry.members_of()` 是
+Memory、Work dispatch 与 Cockpit 裁剪共同的判据源。
 
-同一类漏洞在缓存上也修了一次:快照缓存原本不带用户键,
-**A 先请求、B 在 TTL 内会拿到 A 的快照** —— 私域与公网面各有一处,两处都改成按 principal 分键。
+## 6. Card 领取与租约
 
-## 7. 参数删掉,不是加校验
+候选先按 Project visibility/WorkItem owner 收窄，再在当前 principal 的 `oc.db.work_lease` 中领取。
 
-会话工具原本把 owner 作为**调用方传参**,私域从不校验 —— 传别人的 owner 就能读或删他的会话。
+- 别人的 Card 不进入待领队列，也不进入租约列表。
+- 同一 principal 多 Hand/多机的重复执行由 `(board, card_id)` lease + TTL 解决。
+- lease store 不可用时一张不派；不能回退成全派。
+- `verify(holder, run_id)` 是终态写闸；过期/被接管的执行结果不得写回。
 
-修法是**把参数删掉**,而不是加校验。加了校验参数还在,**签名仍然诱导下一个人照抄**。
-配静态断言(读源码)守着:**行为测试会照签名传对的值,永远发现不了这类洞。**
+## 7. Central Desk 的隔离
 
-## 8. 默认关闭,逐字节兼容
+Central Desk 是 principal-owned、Project 外的目录：
 
-默认配置下行为与改造前**逐字节相同**;多用户是 opt-in。两个开关分别管两件事:
+- URI 可包含 principal 作为稳定身份，但服务端必须校验其等于当前认证 principal；请求 mutation 不带
+  `owner/principal` 字段。
+- 根目录权限禁止 group/world；所有路径先做 relative/path traversal/symlink 防护。
+- list/stat/read/write/move/trash/restore 全部限定在同一 principal 根。
+- quota 与 CAS 也按 principal，不能用全局配额/版本号造成旁路探测。
+- Snapshot 可包含多个 principal，但 restore 后仍须逐根权限校验。
 
-| 开关 | 默认 | 管什么 |
-|---|---|---|
-| `OC_MULTI_HOME=1` | 关 | 家是否按用户嵌套(纵深) |
-| `OC_DISPATCH_BY_OWNER=0` | 开(即按 owner 派发) | 逃生阀:退回全量派发 |
+## 8. Provider profile 不是安全沙箱
 
-嵌套家默认关闭是有意的:逻辑隔离已经消除了串台,嵌套是**纵深**;
-在没迁移数据的部署上把它默认打开,会让所有资源"看起来消失"(它们还在旧路径)。
+Hermes 的 profile/session 能隔开 provider 行为状态，却不能保证 Agent 无法访问宿主其他路径。安全边界
+由容器最小挂载落实：Hermes Agent/WebUI 只得到 `providers/hermes/home`，不挂 Storage 全根；外部 Hand
+访问 OC 数据必须走 Brain 工具。
 
-逃生阀只认精确的 `"0"`,不认 `false`/`no` —— **能关掉安全行为的开关不该被一个残留的近似值误触。**
+Legacy `OC_MULTI_HOME`/`home_for()` 仍可服务未切换测试与 provider-native 兼容，但在 Storage 激活后不再
+决定 OC DB、Memory、Work Unit、Platform 或 Desk 的生产地址。
 
-## 9. 关键不变量
+## 9. Cockpit snapshot 分区
 
-1. **声明期资源无 owner,运行期资源恒有唯一 owner。**
-2. **分区 ≠ 可见性** —— 两根正交的轴,不许互相顶替。
-3. **平台表在所有用户家之外**,用户改不了别人的账号与归属。
-4. **归属在旁表**,不写进上游记录。
-5. **未归属就是未归属**,不兜底给任何人。
-6. **数据面过滤是隔离的承重墙**,能力面粒度不是。
-7. **快照字段的分区规则必须穷举**,漏一个即编译失败。
-8. **默认配置行为不变**;多用户能力 opt-in。
+Cockpit 的每个字段必须在类型层穷举为：
 
-## 10. 相邻章节
+- `metadata`：非业务数据；
+- `shared`：声明期共享；
+- `per-user`：按 owner/principal；
+- `derived`：跟随依赖对象 visibility。
+
+新增字段而未声明规则必须编译失败。Snapshot/cache key 必须包含 principal；否则 A 请求后 B 在 TTL 内
+会拿到 A 的缓存，这是典型不报错的跨租户泄漏。
+
+## 10. 备份与恢复中的租户边界
+
+- Durable Git recovery export 按 `exports/tenants/<principal>` 分区，正常读禁止。
+- Desk snapshot 恢复后逐 principal 检查根权限与 manifest 完整性。
+- DB 从各自 export 重建，不把多个 principal 合并进一个恢复库。
+- Provider snapshot 与 tenant 数据无关；恢复 Hermes 不能覆盖 OC tenant roots。
+- Secret 恢复按 principal/provider 最小授权独立执行，不进入普通 snapshot/Git。
+
+## 11. 不变量
+
+1. Principal、Role、Hand、Project 四轴正交。
+2. 运行期对象恒有唯一 owner；共享只发生在 visibility。
+3. principal 从认证上下文注入，不让普通调用方自报 owner。
+4. DB/Desk 按 principal 物理分区；Project Memory/Work Unit 按 project 布局并由业务层裁读。
+5. Platform 位于所有 principal 之外；未归属不兜底。
+6. 能力面不是隔离承重墙，数据面必须结构化 fail closed。
+7. Hermes profile/Home 不是 OC tenant 容器或文件系统沙箱。
+8. 备份/恢复不得跨 principal 合并或覆盖。
+
+## 12. 相邻章节
 
 | 想知道 | 去哪 |
 |---|---|
-| 三个能力面各是什么、谁看到哪些工具 | [`control-plane.md`](control-plane.md) · [`brain-mcp-architecture.md`](brain-mcp-architecture.md) |
-| 大脑之家怎么组织、实例/profile/workspace 分别是什么 | [`brain-home.md`](brain-home.md) |
-| 快照怎么投影、panel 怎么裁 | [`cockpit-layout.md`](cockpit-layout.md) · [`opc-cockpit.md`](opc-cockpit.md) |
-| WorkItem 与 Card 的执行语义 | [`workitem-execution.md`](workitem-execution.md) |
-| 项目授权成员声明在哪 | [`project-declaration-layer.md`](project-declaration-layer.md) |
+| Store scope、Catalog、Desk 与 activation | [`storage-plane.md`](storage-plane.md) |
+| Provider Home 与最小挂载 | [`brain-home.md`](brain-home.md) |
+| DB schema、lease 与 recovery export | [`runtime-storage-plane.md`](runtime-storage-plane.md) |
+| Memory owner/visibility | [`memory-plane.md`](memory-plane.md) |
+| Cockpit snapshot 投影 | [`cockpit-layout.md`](cockpit-layout.md) · [`opc-cockpit.md`](opc-cockpit.md) |
 
 ---
-*维护:这一面有新取舍就**就地更新本章 + 刷新 `last_reconciled`**;别新开第二处讲同一面。*
+*维护：principal、owner、visibility 或物理隔离规则变化时就地更新本章并刷新 `last_reconciled`。*

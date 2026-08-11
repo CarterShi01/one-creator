@@ -1,289 +1,201 @@
 ---
 doc: design
-title: "运行期存储面 — 运行期真相源迁 SQLite,存储格式与备份格式分离"
+title: "运行期存储面 — principal SQLite · Backlog 文件 · Recovery Export"
 status: current
-summary: "运行期结构化真相源(WorkItem/records/work-lease/session)迁进每家一个的 <home>/oc.db(SQLite WAL),声明期原样留 repo 文件;DB 永不进 git,写时同步导出成与今天布局同构的文本由 hermes-home 备份携带,导出格式同时是回滚路径;Card/Run 只读导出补零备份缺口,cron/output 移出备份;唯一实现 kernel/oc_store.py + kernel/oc_export.py"
+summary: "运行期有界结构真相住在 OC_STORAGE_ROOT/state/tenants/<principal>/oc.db(SQLite WAL)，Card/DAG 真相住在 work.unit 内 Backlog markdown；DB 不进 Git，WorkItem/Record 写时导出到 Catalog 标记为 recovery 的 durable Git store，正常逻辑禁止回读。路径与 activation 由 Storage Custody 接管，legacy home 仅保留在未切换兼容支路。"
 canon: runtime-storage-plane
-adrs: ["0098", "0097", "0081", "0091", "0033", "0087"]
-last_reconciled: "2026-08-08"
+adrs: ["0113", "0112", "0110", "0098", "0097", "0081", "0091", "0033", "0087"]
+last_reconciled: "2026-08-11"
 ---
 
-# 运行期存储面(Runtime Storage Plane)—— 权威设计
+# 运行期存储面
 
-> 决策见 [ADR 0097](../adr/0097-runtime-truth-in-sqlite-storage-and-backup-formats-split.md)。
-> 执行路径见 [`docs/briefs/runtime-storage-migration-plan.md`](../briefs/runtime-storage-migration-plan.md)。
-> 本文管**机制**:schema、API 契约、导出格式、并发语义、失败模式。
+> 本章展开 [`storage-plane.md`](storage-plane.md) 中 SQLite 与 recovery export 的机制。业务对象边界见
+> [`workitem-execution.md`](workitem-execution.md)；决策史见 ADR 0097、0110、0113。
+>
+> 代码入口：`brain-mcp/kernel/oc_store.py`、`brain-mcp/kernel/oc_export.py`、
+> `brain-mcp/domains/execution/backlog_backend.py`。物理地址只能由 Storage Catalog 注入。
 
----
+## 0. 一张图
 
-## 1. 一张图:三个平面
+```text
+声明期（主仓 Git）
+project/core · goal/core · team/core · schemas
+                    │ compile
+                    ▼
+derived views（可重建，不备份）
 
-```
-┌─ 声明期(repo 文件,PR 评审,CI 校验)────────────────────────┐
-│  project/core/*.yaml   goal/core/*.yaml   team/core/*.yaml    │
-│  workitem/core/*.schema.json                                   │
-│         │ 编译                                                  │
-│         ↓                                                      │
-│  */.gen/*.json   ← 派生视图,可重建,不进备份                    │
-└────────────────────────────────────────────────────────────────┘
+运行期有界结构（每 principal 一个 SQLite WAL）
+$OC_STORAGE_ROOT/state/tenants/<principal>/oc.db
+  workitem · record · work_lease · session · run_event · export_state
+                    │ 写时 export（temp + fsync + rename）
+                    ▼
+Recovery-only 文本（durable Git）
+exports/tenants/<principal>/{workitems,records}/...
 
-┌─ 运行期(<home>/oc.db,SQLite WAL)───────────────────────────┐
-│  workitem · record · work_lease · session · export_state       │
-│         │ 写时导出(temp+rename)                                │
-│         ↓                                                      │
-│  <home>/projects/<proj>/workitems/*.yaml   ← 与今天逐字段同构   │
-│  <home>/memories/records/index.jsonl                           │
-└────────────────────────────────────────────────────────────────┘
-
-┌─ Hermes 上游(不碰)──────────────────────────────────────────┐
-│  <home>/kanban/boards/<board>/kanban.db   ← Card/Run/DAG        │
-│         │ 只读导出                                              │
-│         ↓                                                      │
-│  <home>/kanban/export/<board>.jsonl       ← 新增,补零备份缺口   │
-└────────────────────────────────────────────────────────────────┘
-
-git 备份(每 2h)只带:导出文本 + memories/ + 声明物化 + jobs.json
+Card / DAG 正文（durable Git authority）
+projects/<project>/work/<unit>/backlog/{config.yml, markdown cards}
 ```
 
-**永不进 git**:任何 `.db`、`cron/output/`、`*.lock`、`.gen/`、session、lease。
+`oc.db`、WAL/SHM、lock、cache、derived 永不进 Git。Backlog markdown 本身就是 Card authority，不再有
+Hermes Kanban DB 或额外 Card export。
 
-## 2. 数据库位置与多用户
+## 1. 地址与 tenant
+
+生产地址：
 
 ```python
-db_path(principal=None) -> f"{home_for(principal)}/oc.db"
+storage.location("work.runtime-db", principal=principal).path
+# $OC_STORAGE_ROOT/state/tenants/<principal>/oc.db
 ```
 
-`home_for()` 就是 `brain-mcp/kernel/home.py` 今天那个函数,不改。
-多家模式关(默认)→ `<HERMES_HOME>/oc.db`;开 → `<HERMES_HOME>/users/<user>/oc.db`。
+- principal 从认证上下文注入；请求不得用任意 path 或 owner 选择别人的库。
+- 每 principal 一库是物理纵深，表内 `owner` 仍是业务归属/查询防线；二者不互相替代。
+- Storage 组装后 `oc_store.db_path()` 只从 `storage_port` 获取地址。
+- 未设置 `OC_STORAGE_ROOT` 时保留 legacy `HERMES_HOME`/测试 override，只服务迁移窗口与裸测试；启动时
+  二选一，不双读、不双写。
+- `platform.users` 与 `platform.ownership` 在 `durable/git/platform/`，位于所有 principal 之外。
 
-**不做**"一个大 DB 加 owner 列"。理由:全仓所有 store 今天都从 `HERMES_HOME` 解析
-(`home.py` 的模块注释逐个点名过),DB 跟着同一条规则就免费拿到用户维度;
-加 owner 列则要求所有查询都记得带上它 —— 忘一处就是串台,而串台不报错。
+## 2. SQLite contract
 
-⚠️ `_platform/`(users.json / ownership.json)是**平台层**,不属于任何用户的家,
-维持独立文件 + 既有原子写。它今天未进备份,本轮**纳入备份**(用户表丢了 = 所有人身份没了)。
-
-## 3. Schema
+连接统一执行：
 
 ```sql
 PRAGMA journal_mode = WAL;
-PRAGMA synchronous  = FULL;      -- 与 Hermes kanban 同档,不为性能降耐久
+PRAGMA synchronous  = FULL;
 PRAGMA foreign_keys = ON;
 PRAGMA busy_timeout = 10000;
-
--- ── WorkItem:业务清单(ADR 0081 的 manifest,正文存 JSON)──────────────
-CREATE TABLE workitem (
-  ref            TEXT PRIMARY KEY,          -- workitem://<project>/<id>
-  -- ⚠️ `id` 刻意**不加 UNIQUE**(实现与本节初稿的唯一差异,是有意的)。契约说 WorkItem id
-  --    全局唯一,而 `workitem_store` 今天允许同一 id 建在两个 project 下、到 `get_by_id()`
-  --    才 fail-closed 成 `WorkItemCorrupt`。加约束会把错误提前到 `create()` —— 那更安全,
-  --    但它是**语义变更**,而迁移 W2 的安全论证押在"契约没变"上。同时改存储引擎和不变式,
-  --    出了问题归因不了。见 `docs/TODO.md`。
-  id             TEXT NOT NULL,             -- wi_xxx(get_by_id 靠 ix_wi_id + fail-closed)
-  project        TEXT NOT NULL,
-  status         TEXT NOT NULL,             -- active | accepted | canceled
-  owner          TEXT NOT NULL DEFAULT '',  -- created_by_ref 剥 scheme 后的 id
-  board_ref      TEXT,
-  root_card_ref  TEXT,
-  binding_state  TEXT,                      -- pending | bound | failed
-  revision       INTEGER NOT NULL,          -- OCC,语义与今天逐字不变
-  created_at     TEXT NOT NULL,
-  updated_at     TEXT NOT NULL,
-  doc            TEXT NOT NULL              -- 完整 manifest(JSON);正文唯一副本
-);
-CREATE INDEX ix_wi_id          ON workitem(id);
-CREATE INDEX ix_wi_status      ON workitem(status);
-CREATE INDEX ix_wi_proj_status ON workitem(project, status);
-CREATE INDEX ix_wi_owner       ON workitem(owner);
-CREATE INDEX ix_wi_board       ON workitem(board_ref);
-CREATE INDEX ix_wi_updated     ON workitem(updated_at DESC);
-
--- ── records:append-only 回执账本 ─────────────────────────────────────
--- ★ `owner` 列是 storage-convergence M4(ADR 0098)补的。此前 `record` 是唯一没有 owner 列的
---   运行期表,而 `records_api` 又零归属闸、快照也不裁 —— 四层都没有,于是任何已认证用户
---   `record_list` 就能拿到全部用户的回执,含 `actor: principal://<别人>` 与别人 WorkItem 的 id。
--- ⚠️ 默认 `''` = **未归属**,不是"属于创始人"(同 `ownership.owner_of` 纪律)。
-CREATE TABLE record (
-  seq        INTEGER PRIMARY KEY AUTOINCREMENT,  -- 追加序,导出增量靠它
-  id         TEXT NOT NULL UNIQUE,
-  at         TEXT NOT NULL,
-  kind       TEXT, actor TEXT, target_ref TEXT, outcome TEXT,
-  owner      TEXT NOT NULL DEFAULT '',
-  doc        TEXT NOT NULL
-);
-CREATE INDEX ix_rec_at    ON record(at DESC);
-CREATE INDEX ix_rec_owner ON record(owner, seq DESC);
-
--- ── work-lease:瞬时,不导出 ───────────────────────────────────────────
--- acquired_at/expires_at 是 REAL(epoch 秒),与旧 JSON 实现的 {"ts": time.time()} 同型 ——
--- 声明成 TEXT 会被列类型亲和性静默转成字符串,读回来做算术直接抛异常(实测踩过)。
-CREATE TABLE work_lease (
-  board TEXT NOT NULL, card_id TEXT NOT NULL,
-  holder TEXT, run_id TEXT, acquired_at REAL, expires_at REAL,
-  PRIMARY KEY (board, card_id)
-);
-CREATE INDEX ix_lease_expiry ON work_lease(expires_at);
-
--- ── session:不导出 ────────────────────────────────────────────────────
--- owner/created_at 拆成列(而不是只塞进 doc):`create()` 的按 owner 收上限
--- (MAX_SESSIONS_PER_OWNER)要按创建顺序淘汰最旧的,拆出来才能一条索引查询做完,
--- 不必反序列化整表逐条 json_extract。
-CREATE TABLE session (
-  id         TEXT PRIMARY KEY,
-  owner      TEXT NOT NULL DEFAULT '',
-  created_at TEXT NOT NULL DEFAULT '',
-  updated_at TEXT NOT NULL,
-  doc        TEXT NOT NULL
-);
-CREATE INDEX ix_session_owner   ON session(owner, created_at DESC);
-CREATE INDEX ix_session_updated ON session(updated_at DESC);
-
--- ── 导出簿记:脏行识别的唯一依据 ───────────────────────────────────────
-CREATE TABLE export_state (
-  entity       TEXT NOT NULL,      -- 'workitem' | 'record'
-  ref          TEXT NOT NULL,
-  exported_rev INTEGER NOT NULL,   -- workitem=revision;record=seq
-  exported_at  TEXT NOT NULL,
-  path         TEXT NOT NULL,
-  PRIMARY KEY (entity, ref)
-);
-
-PRAGMA user_version = 1;           -- schema 版本;迁移脚本按它分支
 ```
 
-### 为什么 manifest 存 JSON 而不是 YAML 文本
+主要表：
 
-要能查(`status` / `owner` / `board_ref` 都得是列),就必须解析;存 YAML 文本等于每次读又解析一遍,
-把今天的问题原样搬进 DB。存 JSON:`json.loads` 比 `yaml.safe_load` 快一个量级,且导出时
-`yaml.safe_dump(sort_keys=False)` 能还原今天的字段顺序(Python 3.7+ dict 保序)。
-
-## 4. Store API 契约(**一个字不改**)
-
-这是整个迁移能"干净一次性"的关键:`WorkItemStore` 的**公开面与错误类型完全不变**,
-只换实现。所有调用方(`workitem_service` / `workitem_boards` / `workitem_dispatch` /
-`adapters/workitems` / `context_reader`)零改动。
-
-```python
-class WorkItemStore:
-    def create(self, document) -> dict                        # WorkItemConflict 若已存在
-    def get(self, workitem_ref) -> dict                       # WorkItemNotFound / WorkItemCorrupt
-    def get_by_id(self, workitem_id) -> dict                  # 不再遍历目录,索引直查
-    def replace(self, ref, document, expected_revision)->dict # WorkItemConflict 若 revision 不符
-    def list(self, project_ref=None) -> {"items":[], "errors":[]}
-```
-
-**新增**(可选参数,不破坏既有调用):
-
-```python
-    def list(self, project_ref=None, status=None, owner=None, limit=None)
-```
-
-`live_boards()` 从此可以只查 `status='active'`,不再"列全部再过滤"。
-
-### 校验搬到写时
-
-`create` / `replace` 仍跑完整 `validation_errors()`(写时义务,一次)。
-`get` / `list` **不再校验** —— 数据是自己写进去的,读时重新校验 500 遍是把写时保证按 N 付了 N 遍。
-`get` 保留身份一致性检查(ref ↔ doc.id/project),那是防串档的真闸,且极便宜。
-
-契约件(`labels()` / `manifest_schema()` / validator)加 `lru_cache`,按 `core_dir` 分键,
-文件 mtime 变则失效。实测这一条把单条校验从 3.93 ms 压到 0.43 ms。
-
-## 5. 并发语义
-
-| 关注点 | 今天 | 迁移后 |
+| 表 | Authority | 关键性质 |
 |---|---|---|
-| 跨进程互斥 | `<project>/workitems/.lock` 的 flock(**整个项目**粒度) | SQLite `BEGIN IMMEDIATE`(**行**粒度) |
-| 原子落盘 | temp → fsync → `os.replace` | 事务 |
-| 丢更新 | `revision` OCC(仅 WorkItem 有;其余 20 处裸写没有) | `UPDATE ... WHERE revision=?` + rowcount 判定,**全实体统一** |
-| 读写并行 | 读不加锁(可能读到刚 rename 的旧版) | WAL:读者不阻塞写者 |
+| `workitem` | WorkItem 业务索引/状态/绑定 | `ref` 主键、revision OCC、owner、完整 manifest JSON |
+| `record` | append-only 业务回执 | 全局 seq、唯一 id、owner、JSON document |
+| `work_lease` | Card 在飞定序 | `(board, card_id)` 主键、holder/run_id/TTL；claim 与迟到写守卫 |
+| `session` | Brain 会话状态 | owner、创建/更新时间、容量回收 |
+| `run_event` | Card/Run append-only OUTBOX | 所有读写必须带 board；游标 id 单调不复用 |
+| `export_state` | recovery 导出簿记 | entity/ref → 已导出 revision/seq/path |
 
-`replace()` 的冲突判定:
+Custody 层不向业务发裸连接；连接与事务只从 `oc_store` 进入。SQLite schema 迁移只向前，代码回滚遇到
+更高 `user_version` 必须响亮拒绝。
+
+## 3. 事务与并发
+
+写事务统一 `BEGIN IMMEDIATE`：在“读—判断—写”之前取得写锁，配合 `busy_timeout` 有界排队。
+
+WorkItem 使用 revision OCC：
 
 ```sql
-UPDATE workitem SET ..., revision = :new_rev
- WHERE ref = :ref AND revision = :expected_rev;
--- rowcount == 0 → 先查在不在:不在 → WorkItemNotFound;在 → WorkItemConflict
+UPDATE workitem
+   SET doc=:doc, revision=:new_revision, updated_at=:updated_at
+ WHERE ref=:ref AND revision=:expected_revision;
 ```
 
-语义与今天逐字相同(含"不可变字段被改 → Conflict"、"revision 必须 +1"),
-只是判定从"读出来比对"变成"带条件更新",从而消除了读与写之间的窗口。
+`rowcount == 0` 时再区分 not-found 与 conflict。不可变字段检查、revision 必须 `+1` 等语义由 WorkItem
+领域保持，Storage/SQLite 只提供原子条件写。
 
-## 6. 板扇出(SQLite 侧的第二个热点,本轮一并收)
+Card claim 不写回 markdown 状态：`work_lease.split_and_acquire` 在事务内清理过期租约并原子领取；
+`verify` 绑定 holder/run_id，迟到的 complete 被拒。谁“正在做”由 lease 回答，不制造第二套 Card 状态。
 
-ADR 0087 一活一板**保留**。贵的不是板多,是**每板 15 次连接**(实测冷 7.02 ms / 热 0.79 ms):
+## 4. Card/DAG 与 DB 的边界
 
-| 措施 | 效果 |
+| 内容 | Authority |
 |---|---|
-| 一次快照构建内**按板复用连接**(建 `BuildContext` 持有) | 每板 15 次 → 1 次 |
-| `board_columns()` 六次 `list_cards` 合并成一条 `GROUP BY status` | 6 → 1 查询 |
-| `boards()` 三次 `list_cards` + `board_activity` 合并 | 4 → 1 |
-| `workitems.read()` 的 N+1 `subgraph()` 改聚合查询 | N → 1 |
+| Card title/body/status/assignee/依赖 | `work.unit` 内 Backlog markdown |
+| `ready` | 由 DAG 和依赖终态现算，不持久化 |
+| `archived` | unit/card 物理归档位置派生 |
+| 在飞 holder/run_id/TTL | `oc.db.work_lease` |
+| status/done/fail/blocked/discovery 等事件 | `oc.db.run_event` |
+| WorkItem 整体状态、Context refs、root Card binding | `oc.db.workitem` |
 
-⚠️ **这些都不改 Hermes**,只改 OC 侧的调用方式。
+Backlog 的 `.locks` 只保护单文件写入，不是跨 Hand claim；跨 Hand 正确性只由 `work_lease` 提供。
+Card 写经 Brain 单写与进程内串行，不能让外部 Hand 绕过 Brain 直接改 authority。
 
-## 7. 导出:格式、时机、自愈
+## 5. Recovery export
 
-### 7.1 布局(与今天同构 = 回滚路径)
+Catalog 明示两个正常读取禁止的 store：
 
-```
-<home>/projects/<project>/workitems/<wi_id>.yaml   ← 逐字段同构,今天什么样还什么样
-<home>/memories/records/index.jsonl                ← 追加
-<home>/kanban/export/<board>.jsonl                 ← 新增:一行一记录,带 type 字段
-```
+```text
+recovery.workitem-export
+  durable/git/exports/tenants/<principal>/workitems/
 
-Card 导出用 JSONL 而非单个 JSON:板是**以追加为主**的,JSONL 的新增只在 diff 里出现新行。
-
-### 7.2 写路径顺序(刻意不用分布式事务)
-
-```
-BEGIN IMMEDIATE → UPSERT 行 → COMMIT
-                → 写导出文件(temp + rename)
-                → UPSERT export_state
+recovery.record-export
+  durable/git/exports/tenants/<principal>/records/
 ```
 
-崩溃点分析:
+写路径：
 
-| 崩溃位置 | 后果 | 恢复 |
+```text
+BEGIN IMMEDIATE → UPSERT → COMMIT
+                         → 原子写 export
+                         → 更新 export_state
+```
+
+DB commit 是业务成功点；导出失败不能把已经提交的业务事务伪装成失败。崩溃窗口由
+`oc_export.dirty_refs()` 找出，`sweep()` 幂等补导：
+
+| 崩溃点 | 结果 | 恢复 |
 |---|---|---|
-| COMMIT 前 | 事务回滚,什么都没发生 | 无需处理 |
-| COMMIT 后 / 导出前 | DB 领先导出 | 脏行清扫补导 |
-| 导出后 / 记 export_state 前 | 导出已是最新,簿记落后 | 清扫幂等重导,无害 |
+| COMMIT 前 | SQLite 回滚 | 无 |
+| COMMIT 后、export 前 | DB 领先 | dirty sweep |
+| export 后、簿记前 | export 已新、簿记旧 | 幂等重导 |
 
-**脏行 = 一条索引查询**:
+备份调度必须在 `backup_git.py --commit` 前显式跑 export sweep；Git 工具只负责 secret-gated
+commit/push/remote receipt，不隐式修改 DB。正常业务逻辑不得把导出当查询基准或 fallback。
 
-```sql
-SELECT w.ref FROM workitem w
-  LEFT JOIN export_state e ON e.entity='workitem' AND e.ref=w.ref
- WHERE e.exported_rev IS NULL OR e.exported_rev <> w.revision;
+## 6. 导出与导入互验
+
+Recovery 不是“文件写出来了”就算成功：
+
+```text
+source DB → export → fresh empty DB import → semantic hash compare
 ```
 
-`backup.sh` 在 commit 前跑一次清扫。因此导出是**最终一致 + 自愈**的,
-不需要两阶段提交,也不需要"两者都要"的额外对账脚本 —— 对账就是这条查询。
+`export_state` 是簿记，不参与业务 hash。恢复后还必须跑 `PRAGMA integrity_check`、schema version、owner
+隔离与 WorkItem/Record 数量/内容对账。没有 import round-trip 的 export 只是未经验证的愿望。
 
-### 7.3 导出器 ⟷ 导入器互为验收
+## 7. 迁移
 
-导入器(`import` 子命令)不只为迁移存在,它是**导出器的验收装置**:
-`export → import → 状态哈希比对`。没有导入器,导出器的 bug 会静默地让备份失真,
-而备份失真只在你真的需要恢复的那天才发现 —— 那是最坏的一种失败。
+Legacy DB 可能有活跃 WAL，禁止直接复制主 `.db` 文件：
 
-## 8. 失败模式与降级
+1. 在线 pre-copy 只用于文件类 authority，不把热 DB 声称为 final。
+2. 停写窗口停止 Brain/Cockpit/cron 等全部 DB writer。
+3. 用 SQLite backup API 生成一致目标库并 `integrity_check`。
+4. 对比 schema、表计数与业务语义 hash。
+5. WorkItem/Record export 进入新的 recovery stores。
+6. 验证成功才激活 `oc-core`；无 activation 时 Storage 组装 fail closed。
+
+## 8. 失败模式
 
 | 失败 | 行为 |
 |---|---|
-| `oc.db` 不存在 | 建库 + 建表(幂等),空库正常工作 |
-| `oc.db` 损坏 | **抛**,不静默降级。恢复:从导出文本 `import` 重建 |
-| 导出目录不可写 | 业务写**成功**(DB 已 COMMIT),记脏行 + 告警;不因备份问题阻断主路 |
-| Hermes 不可达 | 与今天一致:WorkItem 业务面照常,`_execution` 标 `graph-unavailable` |
-| 磁盘满 | SQLite 抛 `disk I/O error`,事务回滚;不产生半截数据 |
+| DB 不存在 | 仅在已激活/明确 fresh install 的正确 tenant 地址建库；迁移期空根不能静默冒充现有数据 |
+| DB 损坏 | 抛错，不降级读 recovery；由运维在空根 import 后切换 |
+| export 不可写 | 业务事务保留成功，留下可查询 dirty state 并告警 |
+| Provider/Hermes 不可达 | WorkItem/Backlog/DB authority 仍可用；Hermes 外部入口、cron/worker 显式不可用 |
+| 磁盘满 | SQLite 事务回滚；不得留下半个业务 mutation |
+| remote backup 陈旧 | Doctor backup gate 红，不影响在线读，但禁止 cutover/清 legacy |
 
-## 9. 明确不做
+## 9. 不变量
 
-- 不动 Hermes 的 `kanban.db` 物理存储(上游 fork,glue-only 总纲)。
-- 不动声明层与 `.gen/`。
-- 不把正文迁进 DB —— 它的逐条 git 历史是人真的会读的。
-  (⚠️ 更新:正文后来确实搬了家,但搬去的是 ③ **中心 Memory 空间**这个 markdown 介质,
-  不是 DB;见 [`memory-plane.md`](memory-plane.md)。本条"不进 DB"的判断没有被推翻。)
-- 不引入独立数据库服务、不引入 Redis。
-- 不重写 git 历史。
-- 不做双写 —— 导出格式即回滚路径,双写只会多引入一个不一致源。
+1. 有界、需事务/查询的结构进 DB；无界、按地址整篇读取的正文进 Memory/Work 文件。
+2. Card 内容/DAG 与 run/lease/event 分属 Backlog 和 SQLite，不重复同一事实。
+3. DB 本体不进 Git；recovery export 只出不进。
+4. principal 由认证上下文注入；tenant 目录和 owner 谓词共同守隔离。
+5. 所有写事务经 `oc_store`，所有 export 经 `oc_export`，不散落第二实现。
+6. Hermes Kanban 已退役，不是恢复或降级路径。
+7. 选中 Storage 根不等于数据存在；`oc-core` activation 与备份/restore evidence 缺一不可。
+
+## 10. 相邻章节
+
+| 想知道 | 去哪 |
+|---|---|
+| Storage Catalog、备份与 activation | [`storage-plane.md`](storage-plane.md) |
+| WorkItem/Card/Run 业务边界 | [`workitem-execution.md`](workitem-execution.md) |
+| owner、visibility 与 principal | [`tenancy.md`](tenancy.md) |
+| Git 与 snapshot 灾备拓扑 | [`repo-topology.md`](repo-topology.md) |
+
+---
+*维护：SQLite schema、事务、导出/恢复或 DB 地址变化时就地更新本章并刷新 `last_reconciled`。*

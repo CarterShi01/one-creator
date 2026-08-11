@@ -3,8 +3,8 @@ doc: design
 title: "学习回流 — reflux v2(记忆按项目共享 / skill 按职责私有)+ 学习漏斗观测(ADR 0056)"
 canon: learning-loop
 status: current
-adrs: ["0021", "0005", "0024", "0056"]
-last_reconciled: "2026-08-08"
+adrs: ["0113", "0112", "0098", "0021", "0005", "0024", "0056"]
+last_reconciled: "2026-08-11"
 ---
 
 # 学习回流
@@ -16,19 +16,19 @@ last_reconciled: "2026-08-08"
 
 | 半 | 谁做 | 何时 | 落哪 | 共享性 |
 |---|---|---|---|---|
-| **记忆**(项目结论/事实) | `learn_deposit` 默认 destination=project-memory | 人/手明确上报 | 项目记忆 `hermes-home/.../projects/<slug>/memory.md`(scope=project),git 备份/可移植 | 同项目所有角色可见 |
-| **资料**(项目长文 / 通用 resource) | `learn_deposit(destination=project-doc|project-note|project-resource|resource)` | 人明确分流时 | `projects/<slug>/{docs,notes,resources}/` 或 `resources/<domain>/` | 项目内 / 跨项目 |
+| **记忆**(项目结论/事实) | `learn_deposit` 默认 destination=project-memory | 人/手明确上报 | Storage `project.memory`(scope=project),durable Git 备份/可移植 | 同项目所有角色可见 |
+| **资料**(项目长文 / 通用 resource) | `learn_deposit(destination=project-doc|project-note|project-resource|resource)` | 人明确分流时 | Storage `project.docs/notes/resources` 或 `resource.common` | 项目内 / 跨项目 |
 | **skill 自进化**(可复用做法/坑) | `brain-mcp/offline/sourcing/oc-reflux-reflect.py`(agent 容器,每周 cron) | 每周 | **该角色** profile 的 `skills/`(原生 `skill_manage`)| **不互通**(按职责) |
 
 - 默认 `learn_deposit` 给每条带 `[slug][role]` 标签,供 reflect 按角色确定性分组;`role` = 卡的 assignee。
 - 非 memory destination 不进 reflect 队列:写文档/资源不等于"炼成 skill"。
-- reflect:在**每个角色 profile 下**(`HERMES_HOME=profiles/<role>`)跑 `hermes chat` → 让脑用原生 `skill_manage`
+- reflect:在 Storage `provider.hermes.home/profiles/<role>` 的**每个角色 profile 下**跑 `hermes chat` → 让 Provider 用原生 `skill_manage`
   把该角色本周 procedural 学习沉淀成**该角色自己的 skill**,再登记为 `team_resource_draft(source=reflux_reflect)` 等人审。
 - **USER.md / 用户模型谁都不碰**(语义错配:手干的≠你说的)。
 
 ## 诚实边界(批判)
 - **设计层面已闭合**:端到端、无人值守、零 patch、记忆按项目共享 / skill 按职责私有。
-- **运行层面已实证会静默断供**(2026-07-02 取证):原生 cron 调度器 6-23 起停摆,deposit 队列(`memories/.reflux/pending.md`)只进不出 10 天、39 条积压,同期每 10 分钟的 hermes-home 备份 commit 一并停——**"没学到东西"和"学习环坏了"外观完全一样**。这是 ADR 0056(观测与度量)的直接动因。
+- **运行层面已实证会静默断供**(2026-07-02 取证):原生 cron 调度器曾停摆,deposit 队列只进不出 10 天、39 条积压,同期旧 Provider Home 备份任务一并停——**"没学到东西"和"学习环坏了"外观完全一样**。现在 reflux 队列归 Storage `ledger.reflux`,durable Git 备份与 Provider cron 是两条独立通道;该事故仍是 ADR 0056 观测门的直接动因。
 - **本质边界**:自进化 ⊆ deposit 纪律 —— 入口靠手**自愿**上交一句话结论;OC 不再装自定义提醒 hook,不自动深度蒸馏执行痕迹。
 - promote 门当前只有安全 regex 否决;LLM 5 维质量门(ADR 0052)留 backlog,先用**使用证据**(见下节)+ 人审。
 
@@ -58,10 +58,10 @@ learn_deposit → reflect_run → skill_candidate → skill_promoted → skill_a
 **Non-goals**:不写 USER.md(ADR 0021 红线)· 不上 Honcho(Grade 2)· 不建独立 dashboard(周报 md + 飞书 + portal 红点够)· 不自建 LLM 质量门(ADR 0052 留 backlog)· 不碰 materialize 内部(一切经 `api` 门)。
 
 ## 记忆分层(联邦,ADR 0005 / CLAUDE.md)
-- **全局**(`hermes-home/memories` MEMORY.md/USER.md):跨项目高层事实 + 用户画像 + **指针**,有界精选。
-- **每项目**(`projects/<slug>/memory.md`):短项目结论,reflux 默认落点。
-- **每项目资料**(`projects/<slug>/{docs,notes,resources}/`):项目学习整理、资料、复盘。
-- **共享 resource**(`resources/<domain>/...`):跨项目工具/API/会议/第三方资料,不进 team/。
+- **OC 全局**(Storage `memory.global`):跨项目高层事实 + **指针**,有界精选。Provider 原生 MEMORY/USER 是另一份私有记忆,不持续双向同步。
+- **每项目**(Storage `project.memory`):短项目结论,reflux 默认落点。
+- **每项目资料**(Storage `project.docs/notes/resources`):项目学习整理、资料、复盘。
+- **共享 resource**(Storage `resource.common`):跨项目工具/API/会议/第三方资料,不进 team/。
 - 冲突时项目层优先;**引用而不吞并**(大脑记忆 POINT 到 repo 的 ADR/设计文档,不复制)。详见 `docs/design/README.md` 四工件定位。
 - **deposit 判据 / raw 不过界 / 注入频率⇄门槛**(手↔脑记忆边界的操作纪律,2026-07-04 定)——该段的
   canonical 在 [`learning-lines.md`](learning-lines.md) §记忆边界与档案纪律,此处不复述。
@@ -73,7 +73,7 @@ learn_deposit → reflect_run → skill_candidate → skill_promoted → skill_a
 - **单位 = profile/角色**:项目专属能力 = **roster 里打 `project: <slug>` 标签的角色**(+ 共享的全局角色);skill/MCP 挂角色下、随它进项目。**联邦,非每项目克隆整队**;skill 内容住共享 registry(`team/core/skills/`),roster 按 slug **分配**给角色(零重复)。
 - **统一管理 + 部署(OC 全程不感知具体项目、不碰项目 repo)**:
   - 定义:`team/core/roster.yaml`(角色 + `project:` 标签)+ `team/core/roles/<role>.md`(SOUL),单一真相源。
-  - `gen-profiles` → `install-team` → `hermes-home/profiles/<role>` = 真 Hermes profile(**chat 可选**)。
+  - `gen-profiles` → `install-team` → Storage `provider.hermes.home/profiles/<role>` = 真 Hermes profile(**chat 可选**)。
   - `team/materialize/compile/dispatch.sh cc --apply` **项目感知**:按活动 slug(`OC_PROJECT` 或 cwd 经 brain-mcp `slug_from_path`)部署 `{全局角色 ∪ project==活动slug 的角色}` 到**执行器** `~/.claude/agents/<role>.md`,**prune 掉别项目的角色**。远程 Codex 同套(`OC_CC_HOME` + git 契约)。
   - ✔ 首例:**ruthless-vc**(`project: idea-factory`,毒辣投资人)——进 idea-factory 才部署、别处自动 prune(`brain-mcp/tests/selftest_projector.py` 含此校验)。
 - **区分两类(别再混)**:**OC 团队角色**(如 ruthless-vc:可复用、跨执行器)→ 归 OC 团队、投影到执行器;**随仓走、仓主自管的 skill**(如 idea-factory 的 `run-llm-batch` build 工具)→ 才住项目 repo 的 `.claude`。

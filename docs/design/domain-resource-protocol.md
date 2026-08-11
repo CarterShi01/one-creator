@@ -2,10 +2,10 @@
 doc: design
 title: "Domain Resource Protocol — 一级资源管理协议"
 status: current
-summary: "把一级资源统一成 Domain Manifest 驱动的 truth / ops / facade / manager / disclosure 协议；Team 只管理角色和能力，不再充当所有资源的母域；Progressive Disclosure 消费 manifest 派生的目录，而不是手写第二套暴露清单。已落地:8 份 domain.yaml + 122 条能力目录 → 两级 .gen 派生物(带 sha256 与 5 张索引);6 个 manager 已补齐,余 memory/execution 两格。"
+summary: "一级业务资源由 Domain Manifest 定义 truth / ops / facade / manager / disclosure;Storage Catalog 只统一其物理托管地址,不取代 truth owner;Progressive Disclosure 消费派生目录。"
 canon: domain-resource-protocol
-adrs: ["0104", "0101", "0034", "0036", "0055", "0069", "0076", "0080", "0081", "0091", "0095", "0097", "0099"]
-last_reconciled: "2026-08-10"
+adrs: ["0113", "0112", "0110", "0104", "0101", "0034", "0036", "0055", "0069", "0076", "0080", "0081", "0091", "0095", "0097", "0099"]
+last_reconciled: "2026-08-11"
 ---
 
 # Domain Resource Protocol
@@ -18,6 +18,9 @@ profile，Brain MCP 里有统一 API，各资源目录下还有自己的 `*-ops/
 > **一级资源的统一点不是 Team，也不是 Brain MCP，而是每个 domain 自己的 Domain Manifest。**
 > Team 只回答“谁能管”；Brain MCP 只回答“怎么统一暴露”；domain 自己回答“事实在哪里、
 > 能怎么改、改完怎么验”。
+
+Storage 是这套协议下方的**托管与寻址面**:Catalog 回答“这个 truth 的字节住哪、
+用什么介质、怎样备份”,Domain Manifest 仍回答“这些字节意味什么”。两者不合并。
 
 Progressive Disclosure 是本协议的下游投影层。它不应自己维护“有哪些资源 / URI / 写动作 /
 manager / command”的事实；这些必须从 Domain Manifest 生成或校验。
@@ -72,7 +75,7 @@ manifest 必填 12 项:`schema_version` `domain` `title` `summary` `truth` `refs
 | `goal` | `goal/core/{areas,goals,focus}.yaml` | `goal/goal-ops/` | `goal/api.py` | `area://*` + `goal://*` + `area_upsert` + `goal_upsert` | ✅ `goal-manager` 已补齐(`implemented`) |
 | `infra` | `infra/core/{machines,hands,components}.yaml` | `infra/infra-ops/` | `infra/api.py` | snapshot/adapters 已读；写主要经管理 profile | `infra-manager` 已有，显式 manage 允许改 as-code |
 | `context` | 各域 `domain.yaml` 的 `carriers[]`(旧 `context-registry.yaml` 已随 M6 删除) | `context/ops/` | `context/api.py` | `context://index` + `repo://`/`work://`/`memory://`/`artifact://` templates | ✅ `context-manager` 已补齐(`implemented`);但 Context 仍是横切协议,不是普通业务 domain |
-| `workitem` | `$HERMES_HOME/oc.db` + `workitem/core/*.schema.json` | `workitem/workitem-ops/` | `workitem/api.py` | `workitem_*` tools + `workitem://` resources | ✅ `workitem-manager` 已补齐(`implemented`),仍与 `/do`、`/next`、`oc-cockpit` 协作;6 个 mutation 是全域最多 |
+| `workitem` | Storage `work.runtime-db` + `workitem/core/*.schema.json` | `workitem/workitem-ops/` | `workitem/api.py` | `workitem_*` tools + `workitem://` resources | ✅ `workitem-manager` 已补齐(`implemented`),仍与 `/do`、`/next`、`oc-cockpit` 协作;6 个 mutation 是全域最多 |
 
 ### 1.2 仍主要住在 Brain MCP domain 内的资源
 
@@ -80,7 +83,7 @@ manifest 必填 12 项:`schema_version` `domain` `title` `summary` `truth` `refs
 |---|---|---|---|
 | `memory` | 中心 Memory 空间 + global/project markdown | `memory://*` resources + `memory_*` tools + `learn_deposit` | Memory domain；需要自己的 manifest，但不要搬正文进 registry |
 | `notebook` | `/notebook` 文件库 | `notebook://{path}` resource + notebook tools | Notebook domain；可作为 Project=`notebook-manager` 的项目级资源，也可升一级 |
-| `task/card/run` | Hermes `tasks/task_links/task_runs` | `board://{project}/mine` + kanban tools | Execution domain；Brain 只做 adapter，不复制本地执行真相 |
+| `task/card/run` | Storage `work.unit` 中的 Backlog Card/DAG + `work.runtime-db` 中的 lease/run event | `board://{project}/mine` + execution tools | Execution domain;Brain 保有业务语义,写 Card 复用 Backlog CLI |
 | `record` | append-only metadata index | records tools / snapshot | Record domain；正文仍在原 authority，只存 metadata refs |
 | `usage` | usage sweep 结果 | snapshot/adapters | Usage domain；派生观测，不是业务事实 |
 | `identity/session` | users/session stores | users/session tools | Identity domain；属于控制面，不是 Team 角色事实 |
@@ -371,7 +374,7 @@ truth:
   kind: sqlite-store
   owner: workitem
   paths:
-    - $HERMES_HOME/oc.db:workitem
+    - storage://work.runtime-db:workitem
   public_read_boundary: workitem/api.py
 mutations:
   - workitem_create
@@ -414,8 +417,8 @@ truth:
   paths:
     - context/domain.yaml
     - context/core/*.schema.json
-    - $OC_MEMORY_ROOT                      # ← 正文落盘处,ADR 0101 自 memory/ 迁入
-    - $HERMES_HOME/memories/{MEMORY,USER}.md
+    - storage://memory.global              # ← OC 全局 Memory 正文
+    - storage://project.memory/{project}   # ← 项目 Memory 正文
   owns:
     - ref-syntax
     - carrier-lifecycle
@@ -468,14 +471,13 @@ Notebook 当前有项目级 manager 形态：`notebook-gardener`、`notebook-syn
 
 ### 4.9 Execution / Task / Card / Run
 
-Hermes 是执行 truth owner。Brain MCP 只做 adapter。
+ADR 0112 后,Hermes Kanban 已退役。Execution 业务域拥有 Card/DAG/Run 语义,物理上分两种介质:
 
-终态：
-
-- `board://{project}/mine` 是 hand-safe read resource。
-- `kanban_*` 是对 Hermes authority 的受控 mutation/observe。
-- 不恢复 Brain Task Store。
-- 不把 Card/DAG/Run 纳入 WorkItem truth；WorkItem 只引用 root Card。
+- Card/DAG 在 Storage `work.unit` 中的 Backlog Markdown;
+- lease/run event 在 principal-scoped Storage `work.runtime-db`;
+- 写 Card 经 Backlog CLI,读按稳定字段直解 Markdown;
+- `board://{project}/mine` 是 hand-safe read resource,`kanban_*` 名称仅作兼容门面;
+- WorkItem 仍只引用 root Card,不复制 Card/DAG/Run 事实。
 
 ### 4.10 Record / Artifact / Usage / Identity
 

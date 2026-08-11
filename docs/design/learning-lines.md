@@ -3,7 +3,8 @@ doc: design
 title: "学习这条线(大白话版):统一入口,多落点,一个能力资源中心"
 status: current
 canon_ref: learning-loop
-last_reconciled: "2026-08-08"
+adrs: ["0113", "0112", "0098", "0021"]
+last_reconciled: "2026-08-11"
 ---
 
 # 学习这条线 — 怎么用、学到哪、谁管
@@ -17,11 +18,11 @@ last_reconciled: "2026-08-08"
 
 ## 一个入口,五类落点
 
-- **项目记忆** = `hermes-home/projects/<slug>/memory.md`:短、精选、未来同项目会用到的结论。
-- **项目资料** = `hermes-home/projects/<slug>/{docs,notes,resources}/`:项目学习整理、复盘、资料包、项目内 runbook。
-- **共享 resource** = `hermes-home/resources/<domain>/...`:跨项目工具/API/会议/第三方资料。它不是 team 资源。
+- **项目记忆** = Storage `project.memory`:短、精选、未来同项目会用到的结论。
+- **项目资料** = Storage `project.docs` / `project.notes` / `project.resources`:项目学习整理、复盘、资料包、项目内 runbook。
+- **共享 resource** = Storage `resource.common`:跨项目工具/API/会议/第三方资料。它不是 team 资源。
 - **team 能力资源中心** = `team/core/catalog.yaml` + `team/core/skills/`:可执行方法论、角色、MCP、hook、命令等。
-- **全局 memory** = `hermes-home/memories/MEMORY.md`/`USER.md`:极少数跨项目硬约定与用户画像;手侧默认不直写。
+- **OC 全局 memory** = Storage `memory.global`:极少数跨项目硬约定与精选指针;手侧默认不直写。Hermes 原生 `MEMORY.md/USER.md` 属 Provider 私有记忆,不与此持续同步。
 
 判据一句话:**memory 是索引,resource/docs 是知识正文,skill 是可执行方法。**
 
@@ -41,7 +42,7 @@ last_reconciled: "2026-08-08"
   两家趋同的最佳实践(description=触发器写主动点 · 只补 agent 不知道的 · 祈使句+讲why 不堆 MUST · 渐进披露 ·
   name 小写连字符)——这套焊进 learn.md 的 prompt,**OC 不自维护蒸馏逻辑**(glue-only,价值全在 prompt)。
 - team 能力落盘仍经 draft/apply:`team_draft_create` → 审批 → `learn-skill.py` / `team_upsert`。
-- memory/resource/project-doc 可在你明确同意后由 `learn_deposit(destination=...)` 写入核心机 `hermes-home`。
+- memory/resource/project-doc 可在你明确同意后由 `learn_deposit(destination=...)` 经 Storage Catalog 写入核心机中心数据。
 - 人就是质量门:**没等你确认,不写高影响真相源。**
 
 ### Line B — 显式一句上报 + 平台原生 memory(低摩擦兜底)
@@ -81,15 +82,15 @@ python3 brain-mcp/offline/sourcing/promote-learned.py --role dev --skill <name>
 ## 记忆边界与档案纪律(2026-07-04 定)★本段 canonical(loop §记忆分层反向指此)
 
 - **deposit 判据(手记忆 ↔ 脑项目记忆的边界,成文)**:凡是**换一只手 / 换一个会话也该知道**的结论
-  → `learn_deposit` 上脑(`projects/<slug>/memory.md`);只关于"**这只手自己**怎么干活"的偏好/细节
+  → `learn_deposit` 上脑(Storage `project.memory`);只关于"**这只手自己**怎么干活"的偏好/细节
   → 留手侧原生记忆(CC auto-memory 等),脑不吞。判断在手侧 LLM 就地做,门槛 = 「会改变未来跨任务决策」。
 - **raw 不过界**:原始会话谁产谁归档,永不跨界——手 transcript 留手侧原生位置(要回溯就地
-  grep/`--resume`);脑的会话由 runlog-export 自归档 `memories/runlogs/`(它是脑的自归档,
+  grep/`--resume`);Hermes Provider 的会话由 runlog-export 自归档到 `provider.hermes.home` 内(它是 Provider 的自归档,
   **不是**手→脑通道)。跨界只有三样蒸馏物:**state**(`work_signal` 卡摘要)→ 看板 ·
   **lesson**(deposit 结论)→ 项目记忆 · **skill**(`/learn`·promote)→ 资源中心。
 - **注入频率 ⇄ 准入门槛**:一层记忆被注入/读得越频繁,写入门槛越高——MEMORY.md/USER.md 每轮注入
   = 只收人工/curator 精选;项目记忆按需 recall = 一句话高价值结论即可;runlogs 无人主动读 = 无门槛全收。
-- **修剪(记而不动)**:`projects/<slug>/memory.md` append-only 无 curator;涨到影响 recall 信噪时
+- **修剪(记而不动)**:Storage `project.memory` append-only 无 curator;涨到影响 recall 信噪时
   挂进 checkup/prune 既有机制(ADR 0059 同款"只举手"通道),现在不建。
 
 ## 代码在哪(功能净逻辑 ~200 行;机制 canonical = [`learning-loop.md`](learning-loop.md),本表只是速查)
@@ -99,7 +100,7 @@ python3 brain-mcp/offline/sourcing/promote-learned.py --role dev --skill <name>
 | Line A 命令 | `team/core/commands/learn.md` |
 | 写资源中心(共用) | `brain-mcp/offline/sourcing/learn-skill.py` |
 | Line B 上报 | `brain-mcp/app/learn_api.py`(`learn_deposit`)· `brain-mcp/domains/memory/reflux.py` |
-| Line B 每周炼 | `brain-mcp/offline/sourcing/oc-reflux-reflect.py`(cron 注册在 `hermes-home/cron/jobs.json`,产出 team draft) |
+| Line B 每周炼 | `brain-mcp/offline/sourcing/oc-reflux-reflect.py`(cron 注册在 Storage `provider.hermes.home` 的 `cron/jobs.json`,产出 team draft) |
 | 搬运 | `brain-mcp/offline/sourcing/promote-learned.py` |
 
 > 观测/度量(漏斗账本 · 周报 · 心跳)见 [`learning-loop.md`](learning-loop.md) §观测与度量(ADR 0056)。

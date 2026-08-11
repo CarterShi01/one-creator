@@ -1,30 +1,26 @@
 ---
 doc: design
-title: "Task Plane（已被 WorkItem × Hermes 执行模型取代）"
+title: "Task Plane(迁移指针:WorkItem × Backlog × oc.db 已取代旧 Task Store/Hermes Kanban)"
 status: current
-summary: "迁移指针：ADR 0081 已取代本地 A2A Task Plane；WorkItem/Task/Run/Workflow/A2A 的 current 边界见 workitem-execution.md，本文不再拥有 canon"
+summary: "迁移指针:WorkItem/Task/Run/Workflow/A2A 的 current 边界见 workitem-execution.md;本页不再拥有 canon。"
 canon_ref: workitem-execution
-adrs: ["0081", "0077"]
-last_reconciled: "2026-08-08"
+adrs: ["0113", "0112", "0110", "0081", "0077"]
+last_reconciled: "2026-08-11"
 ---
 
-# Task Plane（迁移指针）
+# Task Plane(迁移指针)
 
-> **ADR 0077 已被 ADR 0081 取代。** 原设计把 WorkItem 等同于 Brain-owned A2A Task，并在 Hermes
-> Kanban 之外建立第二套本地 Task/DAG/Attempt/Artifact authority。该代码从未部署生产，并已在
-> ADR 0081 的 W6 迁移中物理删除。
+ADR 0077 把 WorkItem 等同为 Brain-owned A2A Task,但该本地 Task Store 从未部署,
+并已在 ADR 0081 中删除。后续 Hermes Kanban 也在 ADR 0112 中退役。
 
-Current canon：[`workitem-execution.md`](workitem-execution.md)。
+Current canon:[`workitem-execution.md`](workitem-execution.md)。
 
-实施与删除顺序：
-[`workitem-hermes-execution-context-realignment-plan.md`](../briefs/workitem-hermes-execution-context-realignment-plan.md)。
+当前事实边界:
 
-迁移完成后的事实边界：
+- WorkItem 拥有业务改变、共享 Context 与整体验收;
+- Card/DAG 在 Storage `work.unit` 中的 Backlog Markdown;
+- lease/run event 在 principal-scoped Storage `work.runtime-db`;
+- `task/`、Brain Task Store、`task_*` MCP、TaskProjection 与 Hermes `kanban.db` 都不是 current authority;
+- 远端能力仍经 agentgateway MCP,当前没有真实远端 A2A peer。
 
-- 本地执行只以 Hermes Card + `task_links` + `task_runs` + bridge 为准；
-- `task/`、Brain Task Store、`task_*` MCP、TaskProjection、Task backend provider 已删除；
-- WorkItem contract/store、root graph、Context/Artifact 与 Cockpit 业务投影已落地；
-- 当前远端能力仍走 agentgateway MCP；没有真实远端 A2A peer。
-
-本页只为保留旧链接和阻止旧 canon 继续扩散，不再重复历史设计正文。决策史仍可查
-[`ADR 0077`](../adr/0077-a2a-task-plane-peer-agents-brain-mcp-control-kernel.md)。
+本页只为保留旧链接和阻止旧 canon 扩散。

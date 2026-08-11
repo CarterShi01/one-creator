@@ -1,8 +1,8 @@
 # storage — OC 数据托管底座
 
 `storage/` 只回答：字节住哪、用什么介质、如何安全读写、如何备份与恢复。业务对象的字段、状态机、
-可见性和业务校验仍归各领域所有。决策见 ADR 0112，目标态见
-`docs/design/storage-custody.md`。
+可见性和业务校验仍归各领域所有。决策见 ADR 0113，当前设计见
+`docs/design/storage-plane.md`。
 
 公共调用只从 `storage` 或 `storage.api` 进入：
 

@@ -2,10 +2,10 @@
 doc: design
 title: "Memory 面 — 中心化 markdown · owner 记录 / members 可见 · Basic Memory 只被 brain-mcp 消费"
 status: current
-summary: "OC 的正文层:tier1 单期 Context 与 tier3 项目长期记忆合并成一个中心化 markdown 空间,位置从状态降为常量,ADR 0096 整套跨机机制随之删除;owner 记在 frontmatter 只表达归属,可见性走 project.members(已承重,唯一判据源 members_of);memory 域内部分布局/业务/索引三层,换引擎只动第三层;手侧只有可丢弃 cache,写回走 MCP"
+summary: "OC 的中心正文层由 Storage Catalog 定址：project.memory 存项目长期记忆，work.unit 存单期 Context/Backlog/产出，memory.global 存跨项目精选事实。owner 记归属，project.members 判 visibility；手侧只有可丢弃 cache，写回经 Brain MCP。Hermes private memories 是独立 provider authority，不与 OC Memory 双写。"
 canon: memory-plane
-adrs: ["0100", "0099", "0098", "0096", "0091", "0090", "0086", "0082", "0066", "0062", "0049", "0021", "0005"]
-last_reconciled: "2026-08-08"
+adrs: ["0113", "0110", "0100", "0099", "0098", "0096", "0091", "0090", "0086", "0082", "0066", "0062", "0049", "0021", "0005"]
+last_reconciled: "2026-08-11"
 ---
 
 # Memory 面(memory-plane)
@@ -52,26 +52,28 @@ ADR 0096 的承重句是「**ref 是身份,位置是状态**」,并为此建了 
 
 ## 2. 路径与作用域
 
-布局的唯一实现是 `brain-mcp/domains/memory/memory_space.py`:
+布局语义的唯一实现是 `brain-mcp/domains/memory/memory_space.py`，物理地址由
+Storage Catalog 在 composition root 整组注入：
 
+```text
+$OC_STORAGE_ROOT/durable/git/
+├── projects/<project>/memory/              # project.memory · tier3 项目长期
+├── projects/<project>/work/<unit>/         # work.unit · tier1 Context + Backlog + 产出
+│   ├── context/{spec,plan,acceptance}.md
+│   ├── reports/ · outputs/ · artifact-index.yaml
+│   └── backlog/
+└── global/memory/                          # memory.global · 跨项目精选
 ```
-<root>/                            root() = OC_MEMORY_ROOT > <HERMES_HOME>/memory > 仓内兜底
-  <project>/                       tier3 · 项目长期记忆与资料
-    *.md
-  <project>/<wi_id>-<slug>/        tier1 · 单期 Context(单元名必须匹配 ^wi_…)
-    spec.md  plan.md  acceptance.md
-    reports/
-    artifact-index.yaml
-  _global/                         跨项目:global-notes · 共享 resources(GLOBAL_SPACE)
-```
 
-**路径里刻意没有 `<owner>`。** 见 §3 —— 按 owner 切目录会让同项目两个成员的结论互相看不见,
-把"复利"直接减半;而按项目切 + frontmatter 记 owner,正好落在 ADR 0091 §2 的两根轴上。
+`project.memory` 与 `work.unit` 分开是生命周期边界：Project 长期记忆不随单期关单；Work Unit 整体
+可移入 `_archive/`，但 `work://<project>/<unit>` 仍能稳定解析。
 
-> ⚠️ **`root()` 刻意不经 `home_for(principal)`,这不是漏接。** Memory 是中心化的:
-> **一个部署一个空间,按 project 切、不按 user 切**。这与 `oc_store.db_path()` 的
-> **按家分区**方向相反 —— 那边多家模式开了就是 `<HERMES_HOME>/users/<user>/oc.db`,
-> 这边永远是同一个 `<HERMES_HOME>/memory`。**别照抄另一边的写法。**
+**路径里刻意没有 `<owner>`。** 按 owner 切目录会让同项目成员的结论互相看不见；
+正确形状是按 project 布局、frontmatter 记 owner、`project.members` 判 visibility。它与
+`work.runtime-db` 按 principal 物理分库的方向有意不同。
+
+`OC_MEMORY_ROOT` / `HERMES_HOME` 只是 Storage 未配置时的 legacy/测试解析；生产一旦选中
+`OC_STORAGE_ROOT`，五个路径 port 必须整组注入，禁止 project memory 已切而 Work Unit 仍写旧根。
 
 寻址仍是 `work://<project>/<wi_id>-<slug>`(ADR 0096 建的 scheme,身份恒定)。tier3 用
 `memory://<project>/<note>`。
@@ -168,7 +170,7 @@ workitem_ref: workitem://<project>/<wi_id>       # tier1 必填;tier3 可空但�
 
 Basic Memory **没有租户模型**,自己不认识 owner。任何直连它的客户端都能读全部。
 所以它被 `brain-mcp/domains/memory/bm_engine.py` 独占消费 —— 同
-`domains/execution/hermes_native.py` 收口 `kanban_db` 是同一条反腐层纪律(ADR 0033):
+`kernel/oc_store.py` 收口 `oc.db` 是同一条反腐层纪律(ADR 0033):
 **一个 authority 一个 import 站点**。
 
 memory 域内部刻意分三层,**换引擎只动第三层**:
@@ -291,8 +293,9 @@ uv tool install basic-memory        # 装出 basic-memory 与 bm 两个可执行
 
 ## 8. 备份
 
-③ 是**介质**,必须进备份(`storage-plane.md` §1 规则 3)。它是纯文件,直接进现有 `oc-brain-bus` 通道。
-**索引不进备份** —— 它是派生物,可重建。
+③ 是 authority，必须进备份。`project.memory` / `memory.global` / `work.unit` 位于
+Storage durable Git，经 `backup_git.py` 单向 push 并以远端 ref receipt 验证。
+**索引不进备份** —— 它是 `derived.indexes`，可重建。
 
 ## 9. 与 Notebook(④)的边界:判据是接收者,不是内容
 

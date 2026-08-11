@@ -3,15 +3,19 @@ doc: design
 title: "团队 — team-as-code(roster→profile)+ 概念对齐 + team-builder 全生命链路"
 status: current
 canon_ref: team-abstraction
-adrs: ["0007", "0024", "0025", "0034", "0035", "0037"]
-last_reconciled: "2026-08-08"
+adrs: ["0113", "0112", "0110", "0007", "0024", "0025", "0034", "0035", "0037"]
+last_reconciled: "2026-08-12"
 ---
 
 > 📌 **命名换算(ADR 0099,2026-08-08)**:本章旧称的统一资源注册表 `resources.yaml` 已从 team 搬出、升级为**全局能力目录** `team/core/catalog.yaml`(122 条);schema 同步为 `team/core/catalog.schema.json`。语义一字未改 —— Team 从此只留 role/profile/binding。
+>
+> **当前执行校正:**ADR 0112 后 Card/DAG 由 Backlog 承载,lease/run 在 `oc.db`;
+> Hermes 只是手 + 常驻 Gateway/cron Provider。本章保留的“kanban-orchestrator”等旧名是
+> capability/skill 兼容名,不表示 Hermes Kanban 仍是 authority。
 
 # 团队(team-as-code)
 
-> 当前状态。team = 一支 **as-code 声明、可移植、一条命令重建**的 agent 天团;`team/` 是蓝图,`hermes-home/profiles/` 是实例。
+> 当前状态。team = 一支 **as-code 声明、可移植、一条命令重建**的 agent 天团;`team/` 是蓝图,Storage `provider.hermes.home/profiles/` 是 Hermes 实例。
 > 操作细节与花名册全景见 [`../../team/README.md`](../../team/README.md);决策史:ADR 0007(统一能力模型)、0024(profile 单轴 + 项目级)、0025(team-builder)、**0034(元模型 v2)**。
 >
 > **★抽象骨架(坐标系)的单一真相源 = [`team-meta-model.md`](team-meta-model.md)**(ADR 0034):节点=profile · 2 硬轴(hand·project)· 开放标签 · selector 资源绑定 · A2A 描述符 · adapter 注册表(含 Hermes 平级)· 部分可见三分(能力 scope/强制/审计)。本文只讲花名册/管理/组织视图,不复述骨架。
@@ -21,7 +25,7 @@ last_reconciled: "2026-08-08"
 
 | 层 | 本仓的词 | 业界对应 |
 |---|---|---|
-| **L3 团队/编排** | **team**(roster 全体 + cto 编排 + kanban) | crew · team · squad · agent-graph · orchestrator-workers |
+| **L3 团队/编排** | **team**(roster 全体 + cto 编排 + Execution) | crew · team · squad · agent-graph · orchestrator-workers |
 | **L2 代理/角色** | **profile** ★(第一公民,对齐点就在这一层) | **Agent** · subagent(CC) · profile(Hermes) · AgentCard(A2A) · CrewAI Agent · assistant |
 | **L1 能力/工具** | **skills / mcp / plugins** | tool · skill(SKILL.md) · MCP · function |
 
@@ -54,7 +58,7 @@ team/core/roster.yaml(角色 + 能力分配 + 边界=description 路由面)+ rol
    │ gen-profiles.py        物化分发样板
    ▼ team/.gen/profiles/<role>/(SOUL+config+distribution+skills)
    │ install-team.sh         单向 git→机器
-   ▼ hermes-home/profiles/<role>(运行实例;chat 可选)      ← L2 在大脑
+   ▼ Storage provider.hermes.home/profiles/<role>(运行实例;chat 可选)
    │ dispatch.sh cc --apply   项目感知投影(materialize/compile/)
    ▼ ~/.claude/agents/<role>.md(CC subagent;按活动项目 prune)  ← L2 在手
 ```
@@ -192,7 +196,7 @@ cto(唯一 orchestrator,经看板)
 - 情境感知(project+hand):`team_hands()`/`team_project_context(slug)` + `core/hands.yaml` 每手 `card:` 块,已落地。
 
 ## 触发 ⊥ profile(别把"何时跑"塞进 profile)
-**profile 只定义 who + what + where(`hand`),不定义 when / how-often。** 一个 profile 被谁/何时叫起来 —— 手动 chat、定时 **cron**、看板卡、workflow、按需 —— 是**正交的『触发层』**,住在调度器(`hermes-home/cron/jobs.json` 等),`cron --profile <name>` 指向 profile,profile 不知情。这和[`card-sources.md`](card-sources.md)的"卡 4 源头"同构:**cron 只是又一个触发源**,profile 永远在它下游。
+**profile 只定义 who + what + where(`hand`),不定义 when / how-often。** 一个 profile 被谁/何时叫起来 —— 手动 chat、定时 **cron**、Card、workflow、按需 —— 是**正交的『触发层』**,住在 Hermes Provider 调度器(Storage `provider.hermes.home/cron/jobs.json`) 等,`cron --profile <name>` 指向 profile,profile 不知情。这和[`card-sources.md`](card-sources.md)的卡源同构:**cron 只是又一个触发源**,profile 永远在它下游。
 
 落地铁律:
 - profile 的 SOUL/skill/roster **不写**"我是 cron 触发的 / 我定期跑"——只写"被叫起来时干什么"。

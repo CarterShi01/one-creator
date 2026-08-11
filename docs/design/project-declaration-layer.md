@@ -4,8 +4,8 @@ title: "声明平面 — project/core/ as-code · 三层分离(声明 / 运行�
 status: current
 summary: "项目声明层与四表对称:声明单向下行 · 运行态横向同步 · 物化可弃;team/project/area/goal 四张声明表共用同一条编译器管线与同一份 applier,含两份闭集必须同步的清单"
 canon_ref: concept-hierarchy
-adrs: ["0076", "0075", "0074", "0073", "0072", "0071", "0069", "0066", "0065", "0041", "0040", "0039", "0004", "0077"]
-last_reconciled: "2026-08-08"
+adrs: ["0113", "0112", "0076", "0075", "0074", "0073", "0072", "0071", "0069", "0066", "0065", "0041", "0040", "0039", "0004", "0077"]
+last_reconciled: "2026-08-11"
 ---
 
 # 项目声明层(与三表对称)
@@ -20,7 +20,7 @@ last_reconciled: "2026-08-08"
 ## 1. 为什么要有这一层
 
 `team/` 早就是两层的 —— [`team/core/roster.yaml`](../../team/core/roster.yaml) 是声明,
-`hermes-home/profiles/<role>/` 是运行态。project 却把两半都塞进了 `hermes-home/projects/`,
+Hermes Provider 的 `profiles/<role>/` 是其私有运行态。project 曾把两半都塞进旧 `hermes-home/projects/`,
 这是不对称的根源。
 
 代价是实打实的:`title` / `category` / `exposure` 三个字段已经写进
@@ -43,19 +43,20 @@ last_reconciled: "2026-08-08"
 ① 声明   project/core/<slug>.yaml          慢变 · 人写 · 可 review · CI 拦漂移 · 单向下行
      slug · title · category · description(★路由面)· division · exposure · board
 
-② 运行态  brain-mcp(私域 / 公网同一套 server)  快变 · 机器写 · 横向同步
-     memory · squad · 卡 / 实例 / 消耗         exposure 决定该项目出不出私域
+② 运行态  brain-mcp + Storage Catalog                快变 · 机器写 · 横向同步
+     memory · squad · WorkItem · Card/DAG/Run      exposure 决定该项目出不出私域
 
 ③ 物化   每手一份 · 可弃 · 随时重建
-     hermes:      hermes-home/projects/<slug>/    local_workdir · substrate · git_remote · note
+     中心运行态: Storage project.registry/project.squad/project.memory/work.unit
+     hermes:      provider.hermes.home 内原生 profile/webui 物化
      claude-code: <workdir>/.oc/ + ~/.claude/
      codex:       <workdir>/.oc/ + AGENTS.md 段
      copilot:     AGENTS.md / .github/copilot-instructions.md
 ```
 
-**为什么 `hermes-home/projects/` 是物化落点而不是真相源**:Hermes 在
+**为什么 Provider Home 不是项目真相源**:Hermes 在
 [`team/core/hands.yaml`](../../team/core/hands.yaml) 里与 `claude-code`/`codex` 平级,
-`gen-profiles.py` 把 team 物化到 `hermes-home/profiles/<role>/`,与 `cc/apply.sh` 物化到
+`gen-profiles.py` 把 team 物化到 `provider.hermes.home/profiles/<role>/`,与 `cc/apply.sh` 物化到
 `~/.claude/` 是同一件事的三个投影。Hermes 没有特权 —— 那么按同构,项目物化到 Hermes 上的
 落点也就只是"其中一手的落点"。
 
@@ -107,14 +108,14 @@ last_reconciled: "2026-08-08"
 | 5 | **交叉一致性**:`team/core/labels.yaml` 的 `project` 轴取值(去 `*`)⊆ 已声明 slugs | ✗ |
 | 6 | `description` 含 `TODO(...)` 占位 = 路由面空着,派发器实质看不见该项目 | ⚠ |
 | 7 | 列出所有 `exposure: public`(单向门必须常在视野里) | ⚠ |
-| 8 | `hermes-home/projects/<slug>/` 存在但无声明 → 未声明项目(**软门,不阻断**) | ⚠ |
+| 8 | Storage `project.registry/<slug>`(或激活前 legacy 目录)存在但无声明 → 未声明项目(**软门,不阻断**) | ⚠ |
 
 第 5 条是本层最有价值的门:`team/core/labels.yaml` 的 `project` 轴此前是一份**手抄的项目
 名册**,现在被钉死在声明层上,两份真相不再各行其是。
 
 ## 6. 不变式
 
-1. **声明单向下行**:`project/core/` → 各手。任何物化落点(`hermes-home/projects/`、`.oc/`、
+1. **声明单向下行**:`project/core/` → 各手。任何运行/物化落点(Storage `project.registry`、Provider Home、`.oc/`、
    `~/.claude/`)都是可弃副本,**不得回写声明**。
 2. **运行态横向同步,不经声明层**:memory/squad 走 bus / MCP;要上浮成声明需显式 ack
    (同 team 的 `/learn` 回流纪律)。
@@ -189,8 +190,9 @@ last_reconciled: "2026-08-08"
 但无 hook 的手(codex)没别的通道 —— 所以给 opt-in,并在 CLI 里警告"不加 `--rules` 等于白物化"。
 托管块带 `BEGIN/END` 标记、幂等重写、**不吃块外人手内容**(自检盯死了这一条)。
 
-hermes 是特例:它的项目落点不在 repo,而是 `hermes-home/projects/<slug>/`,已由
-`projects_registry.ensure()` 负责 —— 物化器只报告、不重复造轮子。
+Hermes 是兼任常驻 Provider 的手:它的原生 profile/webui 物化住
+`provider.hermes.home`,项目 registry/squad 则与其他手共用 Storage 中心真相。
+`projects_registry.ensure()` 在 Storage 激活后只经 Catalog 写 `project.registry`。
 
 > **想物化到 GitHub Copilot?** 先在 `hands.yaml` 里给它写 descriptor,而不是先写投影器。
 > 本轮没加 —— 加一只手要同步动 `team/core/labels.yaml` 的 hand 轴与 `validate_roster`,

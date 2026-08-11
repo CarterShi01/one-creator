@@ -2,8 +2,8 @@
 doc: design
 title: "接入 / 初始化 — oc-init 锚驱动的项目接入 + 机器前置惰性确保"
 status: current
-adrs: ["0061", "0040", "0039", "0038", "0007", "0004", "0094"]
-last_reconciled: "2026-08-08"
+adrs: ["0113", "0112", "0110", "0061", "0040", "0039", "0038", "0007", "0004", "0094"]
+last_reconciled: "2026-08-11"
 ---
 
 # 接入 / 初始化(oc-init)
@@ -49,8 +49,8 @@ last_reconciled: "2026-08-08"
 | 建 `.oc/project` 锚(一行 slug) | 项目目录 `.oc/project`(免 git,gitignore) | ✅ `oc-init`:slug = arg 或 basename + 回显确认 |
 | **T1 地板:本地 git**(ADR 0061 ⑨) | 项目目录 `.git/`(免托管) | ✅ `oc-init` 1b:无 .git 惰性 `git init`(文档退役"历史在 git"依赖它) |
 | **records 文档标准**(两面一协议,ADR 0061 ⑧) | 项目 `docs/adr/`(schema×6:adr/design-doc/research-doc/product-doc/ops-doc/work-doc + scripts×5 + 单期档模板;⚠️ 旧 `context-registry.yaml` 与 `genres.yaml` 已随 ADR 0100 M6 退役,`install-context.sh` 现在**主动 `rm -f` 清掉安装残留**)+ CI(strict 默认 0) | ✅ `oc-init` 1c 调 `context/materialize/install/install-context.sh`(幂等;docs/work 不预铺,write-spec 按需建) |
-| 建/确认 registry 记录 | 脑侧 `hermes-home/projects/<slug>/project.yaml`(slug·board·local_workdir·remote) | ✅ `oc-init` 调 `projects_registry.py ensure`(幂等;board=slug) |
-| board(= slug) | 脑侧 kanban,registry 即带出 | ✅ 随 registry |
+| 建/确认 registry 记录 | Storage `project.registry`(slug·local_workdir·remote 等运行绑定) | ✅ `oc-init` 调 `projects_registry.py ensure`(幂等;Storage 激活前仅保留 legacy fallback) |
+| 执行空间 | Storage `work.unit` 中的 Backlog | 按 WorkItem 创建,不在 onboarding 时预造空板 |
 | **不预建** squad | —(选 B:缺=空=没 team) | `/team enable` 首次写 `squad.yaml`;接入不碰(摩擦驱动、按需开) |
 | 同步 webui workspace | 脑侧 `projects_sync.py`(壳 + workspaces.json 软链) | ✅ `oc-init` 调之(非阻断;容器内最全) |
 
@@ -93,7 +93,7 @@ last_reconciled: "2026-08-08"
 - **锚是唯一 opt-in 真相**:没 `.oc/project` 锚 = 该目录 OC 硬静默(hooks 退出 / OC 角色 deny;命令全局可见但**惰性**、不主动敲无干扰),与目录名、脑可达性无关。
 - **机器前置是惰性投影**:由 repo 声明决定、幂等;`oc-init` 缺了才补、`oc-init --fresh` 显式重投影;**不是**独立接入步骤。
 - **接入只建空 squad**:开角色归 `/team enable`(command-surface §2),不在接入写死。
-- **真相在脑(按 slug)**:项目级权威(registry/squad/记忆)脑侧,手侧 `~/.claude/…` 可弃物化(per-project-home §6)。
+- **真相在中心(按 slug)**:项目级 registry/squad/memory/work unit 由各业务域拥有、Storage 托管;手侧 `~/.claude/…` 可弃物化。
 - **唯一锚 `.oc/project`**:全部门只认它;旧扁平 `.oc-project` 已**全仓退役、不再读**(消除歧义)。
 
 ## 8. 代码锚点 + 待决 / 证据

@@ -82,5 +82,5 @@
 | `notebook` | mechanism | knowledge |  | notebook | notebook-manager repo 恢复 |
 | `router-config` | account | router | ★ | external/router/cli-proxy-api/config.yaml | cp config.example.yaml + 填 provider key(gitignored,4 worktree 手同步) |
 | `storage-custody` | mechanism | data | ★ | storage/core/layout.yaml | 按 Storage 空机恢复顺序：Git clone → DB import → Desk/provider snapshot |
-| `storage-root` | mechanism | storage |  | storage/core/layout.yaml | ADR 0112 M4/M5：backup_git 单向 Git + Desk snapshot + provider policy 三通道恢复 |
+| `storage-root` | mechanism | storage |  | storage/core/layout.yaml | ADR 0113 M4/M5：backup_git 单向 Git + Desk snapshot + provider policy 三通道恢复 |
 <!-- SYSTEM-VIEW:END -->

@@ -114,4 +114,5 @@
 | [0109](0109-project-intent-is-project-internal-normative-graph.md) | Project Intent 是 Project 内部的一等规范图，Goal 仍是业务上游 | ✅ accepted | 2026-08-11 | founder |  |
 | [0110](0110-backlog-markdown-carrier-ocdb-sequencing-card-mailbox.md) | 看板不是采购件:Backlog.md 当 markdown 承载层、oc.db 升格为权威定序、第 2 层按「边」切成一张卡上的四条通信边 | 🟡 proposed | 2026-08-11 | founder |  |
 | [0111](0111-deliberation-synchronous-and-folded-into-ask.md) | 议事同步化并收归 /ask 的视角维:卡与异步退役,座舱专属边界按「是否占用队外注意力」重划 | ✅ accepted | 2026-08-11 | founder, architect |  |
-| [0112](0112-storage-custody-root-central-desk-and-managed-hermes-home.md) | Storage 独立成一级托管模块：统一根、Central Desk 与受管 Hermes Home | ✅ accepted | 2026-08-11 | founder |  |
+| [0112](0112-hermes-kanban-retired-and-card-priority-dropped.md) | Hermes kanban 彻底退役(cron/gateway 两件保留),卡级 priority 一并退掉 | ✅ accepted | 2026-08-11 | founder, architect |  |
+| [0113](0113-storage-custody-root-central-desk-and-managed-hermes-home.md) | Storage 独立成一级托管模块：统一根、Central Desk 与受管 Hermes Home | ✅ accepted | 2026-08-11 | founder |  |

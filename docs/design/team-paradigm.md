@@ -3,8 +3,8 @@ doc: design
 title: "team 精简范式 — 正交轴 · 资源(标准件/个性化) · 物化↔反向投射 · labels/axes/kind 三轴系"
 canon_ref: team-abstraction
 status: current
-adrs: ["0024", "0034", "0036", "0038", "0039", "0044", "0021", "0009", "0011", "0045", "0046", "0052"]
-last_reconciled: "2026-08-08"
+adrs: ["0113", "0112", "0110", "0024", "0034", "0036", "0038", "0039", "0044", "0021", "0009", "0011", "0045", "0046", "0052"]
+last_reconciled: "2026-08-12"
 ---
 
 > 📌 **命名换算(ADR 0099,2026-08-08)**:本章旧称的统一资源注册表 `resources.yaml` 已从 team 搬出、升级为**全局能力目录** `team/core/catalog.yaml`(122 条);schema 同步为 `team/core/catalog.schema.json`。语义一字未改 —— Team 从此只留 role/profile/binding。
@@ -19,7 +19,7 @@ last_reconciled: "2026-08-08"
 
 ## 0. 一页结论
 
-- **正交轴(5)**:`task-kanban × 资源集合(squad) × project × hand × provider(LLM)`。其中**资源 resolve 的硬轴只有 `hand`/`project`**(+`tenant` 预留);`task-kanban` 是工作层、`资源集合` 是 resolve 产物、`provider(LLM)` 是属性——三者不是 resolve 硬轴(§1)。
+- **正交轴(5)**:`execution × 资源集合(squad) × project × hand × provider(LLM)`。其中**资源 resolve 的硬轴只有 `hand`/`project`**(+`tenant` 预留);`execution` 是工作层、`资源集合` 是 resolve 产物、`provider(LLM)` 是属性——三者不是 resolve 硬轴(§1)。
 - **资源两族**:**标准件**(有跨 L2 标准协议,各家都遵守)= `skill · mcp · profile`;**个性化**(只活在某一 L2)= `cc-plugin · cc-command · cc-hook · cc-workflow · codex-agent`(hand 编进 kind 名);外加**引擎原生**异类 `toolset`(§2)。
 - **能力双向流动,共用一套分类**:**物化**(team→手,安装到执行手)与**反向投射**(手商店→team,注册进中心)是同一张 `(资源性质 × hand)` 表的正反两向——**open-closed 在 hand 上成立、在 kind 上是缺口**(§4/§5)。
 - **labels/axes/kind 是三个不同问题**:`labels`=坐标(在哪/给谁,role+resource 共用)·`axes`=哪些坐标是投影器分区的硬轴(marker,非第二存储)·`kind`=资源类型(是什么,resource 专有)。**kind 不是 label**;**硬轴显式必填、不继承**(§3)。
@@ -39,7 +39,7 @@ last_reconciled: "2026-08-08"
 | **hand** | 执行器壳(claude-code/codex/none=Hermes 原生) | ✅ 硬轴(改它资源 resolve 变:cc-plugin 只对 cc 存在、落点也变) |
 | **project** | 作用域(`*`=全局 / `<slug>`=项目级) | ✅ 硬轴(改它投影 prune 变) |
 | **provider(LLM)** | 背后的具体大模型(Opus/GPT/…) | ❌ **属性**,非硬轴(见下) |
-| **task-kanban** | L3 工作底座(what work) | ❌ 工作层,非资源 resolve 轴 |
+| **execution** | Card/DAG/Lease/Run 工作底座 | ❌ 工作层,非资源 resolve 轴 |
 | **资源集合(squad)** | 每项目启用的资源集 | ❌ resolve **产物**(`resolve_resources` 的输出),非原始轴 |
 
 **provider(LLM)= 属性,不升硬轴。** 【决议】判据用 schema 自带的那把尺:`axes` = "被投影器分区的硬轴(**改它资源 resolve 变**)"。换个 LLM,同一 role 的 skill/mcp/plugin **一模一样**,只是执行质量/成本变 → **不改 resolve → 不是硬轴**。现状埋在 `role.model`/`defaults.model: tc-code`,保持**属性**即可;**只有出现"某能力依赖特定模型"时,才升为软 label(selector 可查),永不升硬轴。**
@@ -118,7 +118,7 @@ last_reconciled: "2026-08-08"
 
 **核心:反向投射不是新系统,是物化的镜像** —— 同一张 `(资源性质 × hand)` 表的 inbound 方向。
 
-**【现状·已验真】** `/learn` 已经是"从 context 抽象出一条 skill"的引擎:`learn_deposit` → 项目记忆 + 周 reflect 用原生 `skill_manage` 沉淀成 `hermes-home/profiles/<role>/skills/<n>.md`(角色私有运行态)。但它**不碰 roster 蓝图、不进路由/感知面**。
+**【现状·已验真】** `/learn` 已经是"从 context 抽象出一条 skill"的引擎:`learn_deposit` → 项目记忆 + 周 reflect 用原生 `skill_manage` 沉淀成 Storage `provider.hermes.home/profiles/<role>/skills/<n>.md`(角色私有运行态)。但它**不碰 roster 蓝图、不进路由/感知面**。
 
 **【待办/提议】缺的唯一件 = 有门的 skill-promote `① → ②`**(镜像记忆 promote 的 `write_approval`):
 - ① = `/learn`/导入产出的运行态私有 skill;② = roster `descriptor.skills[]`(as-code 蓝图,可感知)。

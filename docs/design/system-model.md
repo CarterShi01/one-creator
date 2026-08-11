@@ -1,277 +1,222 @@
 ---
 doc: design
-title: "OC 系统模型 — 六根功能轴 · 两根工作轴 · 四根正交轴"
+title: "OC 系统模型 — 四层依赖 · 六根功能轴 · 两根工作轴 · 四根执行轴"
 status: current
-summary: "系统按六根功能轴分解:声明面(有哪些一级公民)· 上下文面(交互沟通与基本操作)· 控制面(控制动作:CRUD/状态机/append/正文写)· 命令面(渐进披露体现在命令设计)· 存储面(sqlite/文件/markdown)· 治理面(meta role + 各公民自己的 *-ops)。另有两根工作轴(业务/执行)与四根正交轴(Role/Engine/Hand/A2A),三套分解回答不同问题,别混"
+summary: "OC 同时用四层依赖（接入体验→Brain 控制→领域公民→Storage 托管）、六根功能轴（声明/上下文/控制/命令/存储/治理）、两根工作轴（业务/执行）和四根执行轴（Role/Engine/Hand/A2A）描述系统；这些模型正交。Hermes 是常驻 Hand，Backlog+oc.db 是本地执行 authority，Storage 统一地址与恢复而不成为业务公民。"
 canon: system-axes
-adrs: ["0102", "0009", "0010", "0021", "0033", "0034", "0079", "0080", "0081", "0083", "0097", "0098", "0099", "0100", "0101", "0035"]
-last_reconciled: "2026-08-08"
+adrs: ["0113", "0112", "0110", "0102", "0009", "0010", "0021", "0033", "0034", "0079", "0080", "0081", "0083", "0097", "0098", "0099", "0100", "0101", "0035"]
+last_reconciled: "2026-08-11"
 ---
 
 # OC 系统模型
 
-OC 是超级个体的上下文操作系统。它不自造规划脑或执行平台，而是在 MCP / AG-UI / 按需 A2A
-协议边界上编译恰好保真的 Context，并把现有开源部件缝成可移植工作流。
+OC 是超级个体的上下文操作系统：在 MCP / AG-UI / 按需 A2A 边界上，把人的意图编译成业务对象与
+恰好保真的 Context，再把多只 Hand 的结果压成人可决信息。它组合通用 Agent，不自造第二套执行平台。
 
-> **本章有三套分解，回答的问题不同，别混：**
-> §0 **六根功能轴** = 系统**按职责**怎么切(目录长这样的原因) ·
-> §1 **两根工作轴** = 一件活**怎么流动** ·
-> §3 **四根正交轴** = 一次执行**由谁在哪跑**。
+本章有四套正交模型：
 
-## 0. 六根功能轴(系统分解的 canon)
+- §1 四层：代码/运行依赖往哪走；
+- §2 六轴：系统按什么职责分解；
+- §3 两轴：一件工作怎样流动；
+- §4 四轴：一次执行由谁、在哪、通过什么完成。
 
-每根轴回答一个不同的问题。**一句话串起来:有什么 · 怎么描述 · 怎么操作 · 怎么触达 · 住哪 · 谁管。**
-
-### ① 声明面 · Declaration —— 「系统里**有哪些**一级公民，各自是什么」
-
-| | |
-|---|---|
-| **管什么** | 一级公民的**存在与自我声明**:它的真相在哪、有哪些 ref/resource、能怎么改、谁管、出哪些命令 |
-| **落在哪** | **7 个公民**各自的目录:`goal/` `team/` `project/` `infra/` `workitem/` `context/` `architecture/`<br>每个 = `<citizen>/domain.yaml`(声明) + `<citizen>/core/`(as-code 声明源) + `<x>-ops/`(治理) + `manager` |
-| **判据(三条都要)** | 有 as-code 声明源 · 有自己的 manager · 有自己的 `*-ops/`。缺一条就不是公民 —— ADR 0101 据此删掉 `capability/`(只占第一条)与 `memory/`·`execution/`(一条都不占) |
-| **元规范** | **`domain/`** —— `core/domain-manifest.schema.json`(什么算一个一级公民)+ `ops/validate_domains.py`(跨 8 份校验)+ `ops/gen-domain-capabilities.py`(编成全局名录) |
-| **为什么元规范单独一个顶层** | manifest 的 8 项必填**横跨全部六轴**(见 §0.1),它不归任何单一公民。放进任何一个公民目录都会让那个公民变成**母域** —— `resources.yaml` 让 team 成过母域(ADR 0099 拆的就是它),`context/` 也当过一次(ADR 0101 拆的是它) |
-
-### ② 上下文面 · Context —— 「工作过程中**产生了什么**，以及基本操作」
-
-| | |
-|---|---|
-| **管什么** | **交互沟通**:工作过程中产生、无界积累、可定期精简的东西 + 这一类东西的**基本操作** |
-| **落在哪** | `context/`(它**自己也是①的一员**,双重身份) |
-| **总层** | `api.py`(唯一读门)· `core/carrier.schema.json`(字段闭集)· `ops/{derive_tier,validate_carriers}.py` · `materialize/compile/carriers.py` |
-| **分层(component)** | `documents/` 六文种 · `workitem/` 单期 spec/plan/report · `memory/` 中心化记忆(只有协议) · `session/` 会话(federated) |
-| **声明源** | 19 条 carrier:`context/domain.yaml` 15 条 + `workitem/domain.yaml` 4 条。`memory`/`execution` 那 7 条随目录删除迁入 context —— 它们的载体本就归②,truth 归属由 `truth_owner` 如实记 |
-| **展开** | [`context-layers.md`](context-layers.md) |
-
-### ③ 控制面 · Control —— 「**怎么操作**」
-
-| | |
-|---|---|
-| **管什么** | **所有的控制动作**。⚠️ **不是 CRUD** —— CRUD 只是其中一类 |
-| **动作四类**(实测 15 个 mutation) | **CRUD**:`area_upsert` `goal_upsert` `project_upsert` `team_upsert` `workitem_create` `workitem_update`<br>**状态机**:`workitem_accept` `workitem_cancel` `workitem_abandon`<br>**append**:`workitem_ledger` `learn_deposit`<br>**正文写**:`memory_write` `memory_doc_write` `memory_ingest_adr` `memory_unit_open` |
-| **落在哪** | `brain-mcp/` —— `domains/`(13 域,**与①的 6 个公民是两份清单**,别混)· `usecases/`(11 用例)· `kernel/`(横切边界)· `app/`(组装与聚合)· `offline/`(不在请求路径上) |
-| **面的收窄** | `kernel/boundary/persona.py` 按 principal×role 出三个面:hand 42 / cockpit 97 / panel 59 |
-| **展开** | [`control-plane.md`](control-plane.md) · [`brain-mcp-architecture.md`](brain-mcp-architecture.md) |
-
-### ④ 命令面 · Command —— 「人与手**怎么触达**」
-
-| | |
-|---|---|
-| **管什么** | 渐进披露 —— **它体现在命令的设计上**,不是一个独立模块 |
-| **落在哪** | `team/core/commands/*.md` —— 编译列/收敛列四条(`/ask` `/do` `/result` `/next`)+ 四条域前门(`/team` `/work` `/project` `/ocgoal`)+ 两条横切(`/learn` `/brain`) |
-| **手侧物化** | `team/materialize/compile/{cc,codex}/` —— 同一份 spec 投到各手 |
-| **常驻只给路标** | 名录进 payload、正文按需下钻;常驻成本 = O(域数) 不是 O(能力数) |
-| **展开** | [`command-surface.md`](command-surface.md) · [`disclosure-plane.md`](disclosure-plane.md) · [`hand-oc-contact-surface.md`](hand-oc-contact-surface.md) |
-
-### ⑤ 存储面 · Storage —— 「真相**住在哪**」
-
-| | |
-|---|---|
-| **管什么** | 三种介质的支持,形态由四问推导(谁写 · 增长有没有界 · 归谁 · 谁读) |
-| **sqlite** | `<home>/oc.db` —— **有界结构**:`workitem` `record` `work_lease` `session` `export_state` 五张表。唯一实现 `brain-mcp/kernel/oc_store.py`,导出 `kernel/oc_export.py` |
-| **markdown** | `<home>/memory/` —— **无界正文**:tier1 单期 Context + tier3 长期记忆。布局 `brain-mcp/domains/memory/memory_space.py` |
-| **本地文件(git)** | 项目 repo —— 人写的声明(`*/core/`)· 六文种(`docs/`)· 派生物(`*/.gen/`) |
-| **展开** | [`storage-plane.md`](storage-plane.md) · [`runtime-storage-plane.md`](runtime-storage-plane.md) · [`memory-plane.md`](memory-plane.md) |
-
-### ⑥ 治理面 · Governance —— 「**谁来管** + **用什么管**」
-
-| | |
-|---|---|
-| **管什么** | 一级公民资源的管理。**最终体现在 team 的 meta role 上** |
-| **谁管(meta role)** | `team/core/roster.yaml` 的 **7 个** manager:`team-builder` · `context-manager` · `goal-manager` · `project-manager` · `infra-manager` · `workitem-manager` · **`system-architect`**(管系统模型本身,ADR 0102)<br>每个公民的 `domain.yaml` 用 `manager` 字段指向它们 |
-| **用什么管(治理工具箱)** | **各公民自己的 `*-ops/`**,不是只有 team 的:<br>`goal/goal-ops/` · `team/team-ops/` · `project/project-ops/` · `infra/infra-ops/` · `workitem/workitem-ops/` · `context/ops/` · `architecture/architecture-ops/`<br>**7 个公民 7 套,一一对应** —— 这正是①判据第三条 |
-| **判据** | `<x>-ops/` = **带判断**的治理动作(校验 · 体检 · 清扫 · 生成索引);`materialize/` = **确定性**编译器。两者分开,否则派生视图的 diff 不能当 in-sync 闸用 |
-| **展开** | [`declaration-modules.md`](declaration-modules.md) · [`team-meta-model.md`](team-meta-model.md) |
-
-### 0.1 为什么 `domain/` 不属于任何单一公民
-
-Domain Manifest 的 8 项必填**每一项都落在不同的轴上** —— 这就是它必须独立的证据:
-
-| manifest 必填 | 属于哪根轴 |
-|---|---|
-| `truth` | ⑤ 存储面 |
-| `refs` · `resources` | ② 上下文面 |
-| `mutations` | ③ 控制面 |
-| `ops` · `manager` | ⑥ 治理面 |
-| `commands` · `disclosure` | ④ 命令面 |
-
-**它是「什么算一个一级公民」的出生控制,是 ① 声明面自己的元规范。**
-
-### 0.2 一张图
-
-```
-                          👤 人                    🖐 手(CC / Codex)
-                            │                          │
-                            └────────────┬─────────────┘
-                                         ▼
-        ┌────────────────────────────────────────────────────────────┐
-        │  ④ 命令面 · Command          「怎么触达」                    │
-        │     /ask /do /next /result · /team /work /project /ocgoal   │
-        │     渐进披露 = 常驻只给路标,下钻按需                          │
-        │     team/core/commands/  ·  team/materialize/compile/{cc,codex}
-        └────────────────────────────┬───────────────────────────────┘
-                                     ▼
-        ┌────────────────────────────────────────────────────────────┐
-        │  ③ 控制面 · Control          「怎么操作」                    │
-        │     控制动作 = CRUD ∪ 状态机 ∪ append ∪ 正文写               │
-        │     brain-mcp/{domains,usecases,kernel,app,offline}         │
-        │     三面按 principal×role 收窄  42 / 97 / 59                │
-        └────────────────────────────┬───────────────────────────────┘
-                                     ▼
-   ┌──────────────────────────────────────────────┐   ┌─────────────────────────┐
-   │  ① 声明面 · Declaration    「有什么」          │◀──│ ⑥ 治理面 · Governance   │
-   │                                               │管理│    「谁管 + 用什么管」    │
-   │   goal · team · project · infra               │   │                         │
-   │   workitem · context · architecture  (7 个)    │   │ meta role(谁)           │
-   │   每个 = <citizen>/domain.yaml + core/        │   │  team/core/roster.yaml  │
-   │                                               │   │  7 个 manager           │
-   │   元规范:domain/                              │   │                         │
-   │     core/domain-manifest.schema.json          │   │ 治理工具箱(用什么)       │
-   │     ops/validate_domains.py                   │   │  goal/goal-ops          │
-   │     ops/gen-domain-capabilities.py            │   │  team/team-ops          │
-   └───────────────────┬──────────────────────────┘   │  project/project-ops    │
-                       │ 用什么描述自己 / 产生了什么      │  infra/infra-ops        │
-                       ▼                               │  workitem/workitem-ops  │
-   ┌──────────────────────────────────────────────┐   │  context/ops            │
-   │  ② 上下文面 · Context   「交互沟通 + 基本操作」 │   │  (7 公民 7 套一一对应)  │
-   │                                               │   └─────────────────────────┘
-   │   总:api.py · core/carrier.schema.json        │
-   │       ops/ · materialize/compile/             │
-   │   分:documents · workitem · memory · session   │
-   │   context/                                    │
-   └───────────────────┬──────────────────────────┘
-                       ▼
-   ┌─────────────────────────────────────────────────────────────────┐
-   │  ⑤ 存储面 · Storage            「住哪」                          │
-   │     sqlite    <home>/oc.db      有界结构  kernel/oc_store.py     │
-   │     markdown  <home>/memory/    无界正文  domains/memory/         │
-   │     本地文件   git repo          声明 · 六文种 · 派生物            │
-   └─────────────────────────────────────────────────────────────────┘
-```
-
-**读法**:④③ 是**动作**,自上而下穿过;①② 是**事实**,②描述①;⑥ 从旁边管①;⑤ 托住全部。
-
-### 0.3 这张图是**可查询的**(ADR 0102)
-
-上面这些不只是散文 —— 它们编成了一张机读的图,住 `architecture/`:
-
-```bash
-python3 architecture/materialize/compile/model.py    # 94 节点 · 100 边
-```
-
-三个只读查询动词(MCP 面同名工具,**三面都给**):
-
-| 动词 | 回答 |
-|---|---|
-| `architecture_map()` | 这个系统由什么组成 —— 六轴 + 每轴挂着谁 |
-| `architecture_locate(x)` | X 是什么 · 归哪根轴 · canon 在哪 · 谁管 · 声明源在哪 |
-| `architecture_impact(x)` | 改 X 要动哪些地方(沿边走一跳) |
-
-**`locate` 是 `/brain` 与座舱行动窗口的第一落点** —— 认出来就直接答并转派,认不出才走原路。
-
-图由**五份已有声明 join** 而来,一条不重抄:`architecture/core/axes.yaml`(唯一新增的手写事实)+
-7 份 `domain.yaml` + 29 张语义卡 + 35 篇 canon frontmatter + 落点目录。
-大部分边是**推**出来的(`concept→axis` 经卡的 `domain`、`meta-role→citizen` 经 `manager` 字段、
-`canon→concept` 经卡自己 `source_refs` 里指的设计章),所以**改声明源图就自动跟着变**。
-
-> ⚠️ **出生控制**:`architecture/` 只声明「轴」与两类边,**不声明任何节点的事实** ——
-> 每个非 `axis` 节点必须能追到别处的声明源,追不到的不许存在(闸 `validate_model.py` 规则 1)。
-> 没有这条它会变成第四个母域(team / context / capability 已各犯过一次)。
-
-**它上线当天自己报出两个缺口**:10 张语义卡没有 canon 章节 · 33 篇设计章没有 `canon:` 字段。
-两条都是**声明侧**的缺口 —— 模型的价值正在于让原本看不见的东西可见。
-
-### 0.4 不在这六轴上的顶层目录
-
-`cockpit/`(座舱 UI)· `external/`(第三方预构建件)· `docs/` · `e2e/` · `tools/` ·
-`workflows/` · `founder-ambient/` —— 它们是**部署面与外围**,不参与这套职责分解。
-
-> **2026-08-08(ADR 0101)删掉四个顶层**:`capability/` → 并回 `team/core/catalog.yaml` ·
-> `disclosure/` → 编译器与派生物删除、`slot_cost.py` 归 `team/team-ops/` ·
-> `memory/` 与 `execution/` → carrier 与 mutation 迁入 `context/`、`board://` 迁入 `workitem/`。
-> 顶层从 19 个降到 **15 个**,一级公民从 8 个降到 **6 个**。
-
-## 1. 两根工作轴
+## 1. 四层依赖
 
 ```text
-业务轴:Area → Goal → Project → WorkItem → Artifact / Record
-执行轴:WorkItem.root_card_ref → Hermes Card DAG → Run → Worker Lane
+接入与体验层
+Cockpit · CLI · Hermes · Claude Code · Codex · Runner
+                         │
+                         ▼
+控制与编排层
+Brain MCP：认证 · 策略 · 定序 · 跨域用例 · 补偿
+                         │
+                         ▼
+领域能力层
+Goal · Project · WorkItem · Context · Team · Memory · Backlog · …
+                         │
+                         ▼
+数据托管层
+Storage：address · medium · isolation · atomicity · backup · restore
 ```
 
-| 对象 | authority | 回答 |
-|---|---|---|
-| Area / Goal | `goal/core/` | 长期维持什么、阶段拿下什么 |
-| Project | `project/core/` + 项目 repo | 代码/决策/记忆归属在哪里 |
-| WorkItem | `$HERMES_HOME/oc.db`(`workitem` 表,ADR 0097) | 一次完整业务改变、共享 Context、整体验收 |
-| Task/Card | Hermes `tasks` | 哪个 Role 现在做哪一项 |
-| DAG | Hermes `task_links` | 依赖与解锁关系 |
-| Run | Hermes `task_runs` + events | 一次具体执行尝试 |
-| Artifact | WorkItem Artifact Index | 被正式接受的逻辑交付物 |
-| Record | `oc.db`(`record` 表,带 owner 列) | 发生了什么、证据引用在哪里 |
-| Context / 正文 | `<HERMES_HOME>/memory/`(中心 Memory,ADR 0098) | 下一轮拿什么当底;tier1 单期 · tier3 长期 |
+- 接入层不拥有业务真相，只提供不同接收者分辨率。
+- Brain MCP 是控制中心与应用层，不是中央规划模型或数据目录。
+- 领域对象拥有 schema、状态机、visibility 与 mutation。
+- Storage 是一级基础模块，不是业务一级公民；它统一 custody，不吞并领域语义。
 
-本地没有第二套 Brain Task Store。`task/` 协议、`task_*` MCP、Task backend provider 与
-TaskProjection 均已删除。
+Hermes 与 Claude Code/Codex 在执行地位上平级；它因外部入口与 cron 常驻，所以是 managed resident
+provider/Hand。常驻不等于 Brain，也不等于 Card authority。
 
-## 2. Brain MCP 的位置
+## 2. 六根功能轴
 
-Brain MCP 是薄控制与投影入口，不是中央规划智能。它负责：
+一句话串起来：**有什么 · 怎么描述 · 怎么操作 · 怎么触达 · 住哪 · 谁管。**
 
-- principal / role 能力面与 fail-closed 准入；
-- WorkItem 业务操作与 Hermes root binding；
-- Context/Artifact 按接收者裁剪读取；
-- Hermes 看板薄反腐层、run-id 并发守卫透传；
-- Cockpit metadata-only snapshot、按需 Card 正文与有限动作闭集；
-- metadata-only Records；
-- 中心 Memory 的唯一消费口（引擎自己没有租户模型，owner/visibility 闸在 brain-mcp 业务层）。
+### 2.1 Declaration：系统里有什么
 
-它自身按**域**分解（13 个域 + `usecases`/`kernel`/`app`/`offline`），
-骨架见 [`brain-mcp-architecture.md`](brain-mcp-architecture.md)。
+七个业务/协议公民各有 `domain.yaml + core/ + manager + *-ops/`：
 
-规划仍由 Hermes/CC/Codex 等 Agent 完成，细粒度执行事实仍写回 Hermes。
+```text
+goal · team · project · infra · workitem · context · architecture
+```
 
-## 3. 四根正交轴
+`domain/` 提供“什么算公民”的元规范与生成/校验，不是第八个业务公民。`storage/` 是基础 custody，
+刻意不带 `domain.yaml`，避免成为拥有所有业务的母域。
 
-| 轴 | 例子 | 语义 |
-|---|---|---|
-| Role/Profile | pm、architect、dev、qa | 职责与能力包；Card assignee |
-| Engine | hermes、claude-code、codex | 执行平台类型 |
-| Hand | hermes-core、cc-core、codex-windows-dev | Engine × Machine 的具体席位 |
-| A2A boundary | remote Agent server | 独立远端长期 Task authority |
+### 2.2 Context：产生了什么、怎样成为上下文
 
-跨 Role、跨 Engine 都不自动等于 A2A。只要 Hermes 持 Card/Run，外部能力就是 worker lane。
-真实远端 authority 出现时才经 agentgateway 增加薄 A2A lane adapter，本地不恢复 Task Store。
+`context/` 管 carrier、ref scheme、读取模板与生命周期；真相 owner 可以是其他领域或 provider。
+当前载体包含 repo 文档、Work Unit、Project/Global Memory、Runlog、Artifact、Central Desk 与 Hermes
+private memory 等。Context 只声明如何进入人/Agent 窗口，不复制 authority。
 
-## 4. 能力栈
+展开见 [`context-layers.md`](context-layers.md)。
 
-| 层 | 内容 | OC 策略 |
-|---|---|---|
-| L1 | Brain MCP、声明/Context/WorkItem 协议、glue | 自己持有、薄且可移植 |
-| L2 | Hermes、Claude Code、Codex 等通用 Agent | 谁强用谁，随时换 |
-| L3 | 浏览器、Notion、GitHub、垂直专业工具 | 优先经 MCP/现有协议复用 |
+### 2.3 Control：怎样操作
 
-能力从哪来与工作 authority 在哪是两件事。Team 管 Role 与装备，Infra 管 Machine/Hand/Component，
-Hermes 管本地执行，WorkItem 管业务边界。
+`brain-mcp/` 提供认证后的 CRUD、状态机、append、正文写、Card/lease 用例与跨域补偿：
 
-## 5. 关联章节
+```text
+domains/     领域应用适配
+usecases/    跨域次序与补偿
+kernel/      principal、egress、audit、SQLite 等横切机制
+app/         MCP/HTTP 组装与投影
+offline/     不在请求主路的任务
+```
 
-**按轴查**(§0 六根功能轴各自的展开):
+能力面按 principal×role 收窄，数据面再按 owner/visibility fail closed。展开见
+[`control-plane.md`](control-plane.md) 与 [`brain-mcp-architecture.md`](brain-mcp-architecture.md)。
 
-| 轴 | 展开在 |
+### 2.4 Command：人和 Hand 怎样触达
+
+渐进披露体现在命令设计，不另造业务模块：
+
+- 编译/收敛列：`/ask /do /result /next`；
+- 领域前门：`/team /work /project /ocgoal`；
+- 横切：`/learn /brain`。
+
+声明在 `team/core/commands/`，确定性物化到各 Hand。常驻只给路标，正文按需下钻。
+
+### 2.5 Storage：真相住哪、怎样恢复
+
+Storage 由四问推导介质：谁写、增长是否有界、归谁、谁怎样读。
+
+| 介质 | 当前 authority |
 |---|---|
-| ① 声明面 | [`declaration-modules.md`](declaration-modules.md) · [`domain-resource-protocol.md`](domain-resource-protocol.md) |
-| ② 上下文面 | [`context-layers.md`](context-layers.md) · [`context-plane.md`](context-plane.md) |
-| ③ 控制面 | [`control-plane.md`](control-plane.md) · [`brain-mcp-architecture.md`](brain-mcp-architecture.md) |
-| ④ 命令面 | [`command-surface.md`](command-surface.md) · [`disclosure-plane.md`](disclosure-plane.md) · [`hand-oc-contact-surface.md`](hand-oc-contact-surface.md) |
-| ⑤ 存储面 | [`storage-plane.md`](storage-plane.md) · [`runtime-storage-plane.md`](runtime-storage-plane.md) · [`memory-plane.md`](memory-plane.md) |
-| ⑥ 治理面 | [`team-meta-model.md`](team-meta-model.md) · [`team-layout.md`](team-layout.md) |
+| 主仓 Git | 代码、协议、设计、需 review 的声明 |
+| Storage durable Git | Project runtime、Memory、Work Unit/Backlog、ledger、recovery export |
+| principal SQLite | WorkItem、Record、Lease、Session、Run Event、export state |
+| Central Desk filesystem | Project 外 principal 任意文件 |
+| Provider Home | Hermes 原生 config/cron/session/private-memory/profile |
+| cache/derived | 非 authority，可丢弃/重建 |
 
-**按对象查**:
+精确地址由 `storage/core/layout.yaml` 与 Catalog 产生。展开见 [`storage-plane.md`](storage-plane.md)。
 
-- [`workitem-execution.md`](workitem-execution.md)：WorkItem / Card / Run / Workflow / A2A current canon。
-- [`context-plane.md`](context-plane.md)：Context carrier 与按接收者编译。
-- [`team-meta-model.md`](team-meta-model.md)：Role / Engine / Hand 资源模型。
-- [`opc-cockpit.md`](opc-cockpit.md)：人的 exception-first 投影。
-- [`control-plane.md`](control-plane.md)：Brain 三个能力面与写边界。
+### 2.6 Governance：谁来管、用什么管
 
-决策史见 ADR 0077（已被取代）、0080、0081、0083；历史实现细节留在 git，不回填进 current 章。
+每个公民由 Team 中的 meta role 管理，并拥有自己的 `*-ops/` 校验/生成/体检。`materialize/` 是确定性
+编译，`*-ops/` 是带判断的治理动作；二者分开，才能用生成 diff 作为漂移闸。
+
+Storage 的治理者是 system/infra 运维角色，工具在 `storage/storage-ops/`；这不改变它“基础模块而非
+公民”的身份。
+
+## 2.7 六轴与四层怎样叠加
+
+六轴是关注点，四层是依赖方向。例如 WorkItem 属于领域层，同时有：
+
+| 问题 | 落点 |
+|---|---|
+| 声明/契约 | `workitem/domain.yaml` + `workitem/core/` |
+| Context | `work://` Work Unit 与 Artifact refs |
+| Control | Brain `workitem_*` usecases |
+| Command | `/do`、`/work`、`/result` |
+| Storage | `oc.db.workitem` + `storage://work.unit` |
+| Governance | `workitem-manager` + `workitem-ops/` |
+
+因此“领域层”不等于“都放领域目录”，“Storage 层”也不等于“拥有所有数据语义”。
+
+## 3. 两根工作轴
+
+```text
+业务轴：Area → Goal → Project → WorkItem → Artifact / Record
+执行轴：WorkItem.root_card_ref → Backlog Card DAG → Lease/Run Event → Worker Lane
+```
+
+| 对象 | Authority | 回答 |
+|---|---|---|
+| Area/Goal | `goal/core/` | 长期维持什么、阶段拿下什么 |
+| Project | `project/core/` + Project repo/runtime registration | 代码、成员、意图与边界 |
+| WorkItem | principal `oc.db.workitem` | 一次完整业务改变、共享 Context、整体验收 |
+| Work Unit | Storage `work.unit` | 该 WorkItem 的 Context、Backlog、报告与产出 |
+| Card/DAG | Backlog markdown | 哪个 Role 做哪一步、依赖如何解锁 |
+| Lease/Run Event | `oc.db.work_lease/run_event` | 谁在飞、一次尝试发生了什么 |
+| Artifact | Work Unit Artifact Index | 被正式接受的逻辑交付物 |
+| Record | `oc.db.record` | 发生了什么、证据在哪里 |
+
+本地没有 Brain Task Store，也没有 Hermes Kanban 回滚后端。Workflow 只生成 Card DAG，不复制运行状态。
+
+## 4. 四根执行轴
+
+| 轴 | 例 | 语义 |
+|---|---|---|
+| Role/Profile | architect、dev、qa | 职责、能力包、Card assignee |
+| Engine | hermes、claude-code、codex | 执行平台类型 |
+| Hand | hermes-core、cc-core、codex-* | Engine × Machine 的具体席位 |
+| A2A boundary | remote Agent server | 远端独立长期 Task authority |
+
+跨 Role、跨 Engine 都不自动等于 A2A。本地 Backlog/lease 持 authority 时，Hermes/CC/Codex 都只是
+worker lane；只有远端真正拥有独立 Task authority 才经 agentgateway 映射 A2A。
+
+## 5. Brain MCP 的位置
+
+Brain MCP 负责：
+
+- principal/role 认证、能力面、owner/visibility 数据闸；
+- WorkItem、Context、Memory、Desk、Card/lease 等领域用例；
+- 跨域 mutation 次序、审计与补偿；
+- Cockpit read model 与有限动作闭集；
+- Provider cron/gateway 的声明式 adapter；
+- 通过 Storage port 获取物理位置，不拼根目录。
+
+它不负责：代替 Agent 判断/规划、拥有 provider-native schema、把所有对象塞进一个 Store、让外部 Hand
+绕过领域 API 直接写 authority。
+
+## 6. 系统模型可查询
+
+`architecture/core/axes.yaml` 与各 `domain.yaml`、语义卡、Canon frontmatter 一起编成系统图：
+
+```bash
+python3 architecture/materialize/compile/model.py
+python3 architecture/architecture-ops/validate_model.py
+```
+
+查询动词：
+
+- `architecture_map()`：系统由什么组成；
+- `architecture_locate(x)`：X 属于哪层/轴、Canon 和 manager 在哪；
+- `architecture_impact(x)`：修改 X 的一跳影响。
+
+图只能 join 既有声明，不得成为第四个母域。Storage 在轴上登记为 custody 机制，不登记成业务公民。
+
+## 7. 不变量
+
+1. 四层讲依赖，六轴讲职责，两根工作轴讲流动，四根执行轴讲执行；不能互相顶替。
+2. 领域拥有语义，Brain 拥有用例控制，Storage 拥有 custody，Hand 负责执行。
+3. Hermes 是 resident Hand/provider，不是 Brain 或 Card authority。
+4. Backlog markdown + principal `oc.db` 是本地执行 authority；没有第二后端。
+5. Storage 根统一位置，不统一介质/scope，也不成为业务母域。
+6. Ref 稳定且不含物理位置；所有地址经 Catalog。
+7. Provider 删除后 OC 业务 authority 仍应可用。
+
+## 8. 相邻章节
+
+| 主题 | Canon |
+|---|---|
+| 声明与公民 | [`declaration-modules.md`](declaration-modules.md) · [`domain-resource-protocol.md`](domain-resource-protocol.md) |
+| Context | [`context-layers.md`](context-layers.md) · [`context-plane.md`](context-plane.md) |
+| Control/Command | [`control-plane.md`](control-plane.md) · [`command-surface.md`](command-surface.md) |
+| Storage | [`storage-plane.md`](storage-plane.md) · [`runtime-storage-plane.md`](runtime-storage-plane.md) |
+| WorkItem/Execution | [`workitem-execution.md`](workitem-execution.md) · [`execution-model.md`](execution-model.md) |
+| Team/Hand | [`team-meta-model.md`](team-meta-model.md) |
+| Infra | [`system-topology.md`](system-topology.md) |
+
+---
+*维护：顶层层次、轴、authority 或公民集合变化时就地更新本章并刷新 `last_reconciled`。*

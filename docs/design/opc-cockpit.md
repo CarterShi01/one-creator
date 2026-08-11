@@ -4,15 +4,15 @@ title: "OC Cockpit — 收件箱/运行/记录/地图 · WorkItem 业务视图 �
 status: draft
 summary: "座舱 = 概念层级在【人分辨率】上的 UI 投影:收件箱/运行/记录/地图按生命周期组织;运行看 WorkItem 与异常优先摘要,Card 按需下钻;Brain MCP 是统一控制入口,Cockpit 不持真相"
 canon_ref: concept-hierarchy
-adrs: ["0062", "0063", "0064", "0065", "0073", "0076", "0077", "0081", "0082", "0083"]
-last_reconciled: "2026-08-08"
+adrs: ["0113", "0112", "0110", "0062", "0063", "0064", "0065", "0073", "0076", "0077", "0081", "0082", "0083"]
+last_reconciled: "2026-08-12"
 ---
 
 # OPC Cockpit
 
-> **ADR 0081 / 0083 current 边界:**运行页业务对象是 WorkItem。Cockpit 展示 WorkItem、
-> Context/Artifact、root graph 压缩摘要，并按需读 Card 正文/评论、放行四动作闭集；完整 DAG/Run 历史
-> 仍归 Hermes WebUI。公网 Cockpit 不反代私域 WebUI，也不复制完整 Task 编辑器。
+> **ADR 0112 current 边界:**运行页业务对象是 WorkItem。Cockpit 展示 WorkItem、
+> Context/Artifact、root graph 压缩摘要,并按需读 Backlog Card 正文/评论与 `oc.db` Run 投影;
+> Cockpit 不持第二份 Task 真相。Hermes WebUI 不再是 OC DAG/Run authority。
 >
 > ⚠️ **本章已降为 [`concept-hierarchy.md`](concept-hierarchy.md) 的附属(2026-07-27,ADR 0076)。**
 > 概念层级(分几层、每层装什么、按什么划分)以那一篇为准;**本章只管座舱这个 UI 面怎么渲染它**。
@@ -20,7 +20,7 @@ last_reconciled: "2026-08-08"
 > 1. 顶层已从五频道改为**收件箱 / 运行 / 记录 / 地图**;目标/项目/团队/基建退入地图索引。
 > 2. **「目标」内部是两个海拔**:领域(永不结束,持 `budget`/`standard`)+ 目标(有终点,持
 >    `horizon`/`success`)。ADR 0076。
-> 3. **运行页对象是 WorkItem**；Hermes Card/Run 是其本地执行细节(ADR 0081)。
+> 3. **运行页对象是 WorkItem**;Backlog Card/DAG + `oc.db` Run 是其本地执行细节。
 > 4. §7 的**一等对象仍然有效,且已升为一等公民** —— 声明位置从项目上提到
 >    `goal/core/areas.yaml` 的 `objects`(ADR 0076 裁决 C)。§7 那句"代码里要先有这些名字,
 >    否则前端会退化成系统监控面板"**被验证是对的**,详见 concept-hierarchy §1.2。
@@ -328,10 +328,11 @@ Cockpit 必须是 projection,不能成为第三个真相源。
 
 ```text
 Truth sources:
-  Task 真相   = Brain MCP Task Store(A2A core + OC extension;P1+)
-  看板真相   = Hermes / kanban.db
+  WorkItem 真相 = principal Storage work.runtime-db
+  Card/DAG 真相 = Storage work.unit 内 Backlog markdown
+  Lease/Run 真相 = principal Storage work.runtime-db
   团队真相   = team/core/*.yaml
-  知识真相   = notebook(SilverBullet)/ hermes-home memory
+  知识真相   = Notebook repo / Storage project.memory + memory.global
   机会源     = idea-factory top-3 / 后续 opportunity feed
   成本源     = usage telemetry / router / logs
   系统源     = infra/core/ → infra/api.py / doctor / worker logs
@@ -342,10 +343,10 @@ Cockpit:
 
 写动作的规则(控制向下,永远路由):
 
-- `approve / unblock` → 调 brain-mcp / kanban 既有控制面,不直写 DB。
+- `approve / unblock` → 调 Brain Execution 受控写面,不直写 Backlog/DB。
 - `deposit learning`  → 调 `learn_deposit`。
 - `start work`        → 路由到 `/work` / 对应执行器。
-- `create/delegate task` → 调 Brain MCP `task_*`;是否选 Hermes coordinator/backend 由 Task binding 决定。
+- `create/delegate task` → 调 Brain WorkItem/Execution 用例;手/Provider 由 role 与 worker lane 解析。
 - `open source`       → 跳 Hermes webui / SilverBullet / idea-factory / Lark / repo。
 
 ### 6.1 无源对象裁决(A):真相源只在底层基建,Cockpit 先留空
@@ -399,7 +400,7 @@ Cockpit 未来部署在**北京机器·公网**,而大脑 Hermes 在**私域**(�
 
 ### 6.3 历史 bus 协议(已退役)
 
-**双向写的范围只限两样**:**team**(`team/core/*.yaml`)与 **memory**(`hermes-home/memories`)。
+**该历史 bus 方案中双向写的范围只限两样**:**team**(`team/core/*.yaml`)与 **memory**(现为 Storage `project.memory` / `memory.global`)。
 这两样是创始人最常需要就地修改的,只读会让 tip 退化成监控墙(违背 §2 原则"动作是主轴")。
 其余对象(看板/成本/健康/机会)**仍是只读投影 + 路由指引**——它们各有专业控制面,跳过去即可,
 扩大双向范围只增攻击面。

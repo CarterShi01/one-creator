@@ -3,8 +3,8 @@ doc: design
 title: "team 元模型 — 坐标系(节点·硬轴·标签·selector 绑定·Role 描述符·adapter)"
 status: current
 canon: team-abstraction
-adrs: ["0102", "0034", "0036", "0077", "0081"]
-last_reconciled: "2026-08-08"
+adrs: ["0113", "0112", "0102", "0034", "0036", "0077", "0081"]
+last_reconciled: "2026-08-12"
 ---
 
 > 📌 **命名换算(ADR 0099,2026-08-08)**:本章旧称的统一资源注册表 `resources.yaml` 已从 team 搬出、升级为**全局能力目录** `team/core/catalog.yaml`(122 条);schema 同步为 `team/core/catalog.schema.json`。语义一字未改 —— Team 从此只留 role/profile/binding。
@@ -21,7 +21,7 @@ last_reconciled: "2026-08-08"
 
 ## 一句话
 
-> **资源挂在节点上,被 2 根硬轴限定,按 selector 绑定+就近覆盖,编译期压平成扁平 native profile;能力面单源 A2A 描述符,渲染成 Hermes 路由串 + Agent Card;所有手(含 Hermes)是平级 adapter。**
+> **资源挂在节点上,被 2 根硬轴限定,按 selector 绑定+就近覆盖,编译期压平成扁平 native profile;能力面单源 Role Descriptor,渲染到各手;所有手(含常驻 Hermes Provider)是平级 adapter。**
 
 ## 1. 实体:节点 vs 资源(别混)
 

@@ -1,10 +1,10 @@
 ---
 doc: design
-title: "概念层级 — 五海拔(使命/领域/目标/项目/WorkItem)+ 两横切 · 执行 Task 下沉 Hermes"
+title: "概念层级 — 五海拔(使命/领域/目标/项目/WorkItem)+ 两横切 · Task 下沉执行域"
 status: current
 summary: "OC 顶层概念的单一真相源:使命/领域/目标/项目/WorkItem 五海拔 + 消息与记忆两横切；Project Intent 是 Project 内部规范图，不新增业务海拔；WorkItem 是业务改变与共享 Context 的最小持久单元。"
 canon: concept-hierarchy
-adrs: ["0109", "0062", "0065", "0069", "0073", "0074", "0075", "0076", "0077", "0081", "0086"]
+adrs: ["0113", "0112", "0110", "0109", "0062", "0065", "0069", "0073", "0074", "0075", "0076", "0077", "0081", "0086"]
 last_reconciled: "2026-08-11"
 ---
 
@@ -15,7 +15,7 @@ last_reconciled: "2026-08-11"
 > agent 那一路的编译产物见 [`../abstraction-layers-overview.md`](../abstraction-layers-overview.md)。
 >
 > 一句话:**产品导航是人的生命周期语言,不是概念层级。概念是五海拔 + 两横切；执行 Task 是
-> WorkItem 下的 Hermes 运行细节，不再占一个业务海拔。**
+> WorkItem 下的执行域细节，不再占一个业务海拔。**
 
 ## 0. 为什么需要这一章
 
@@ -50,11 +50,11 @@ last_reconciled: "2026-08-11"
   ↓ 分配
 WorkItem      一次完整业务改变 · 共享 Context · 整体验收  workitem 索引 + 项目 docs/work/
   ↓ 执行
-Task/Card     单 Role 可独立执行的 DAG 节点           Hermes Kanban
+Task/Card     单 Role 可独立执行的 DAG 节点           Execution(Backlog + oc.db)
 ```
 
 WorkItem 替换旧图里的“行动/Task”作为业务海拔，但不吞消息:**WorkItem 持业务改变和 Context，消息仍是
-向上横切投影。** 具体 Task/Card 只在工作需要分工、排队、依赖、重试或审计时由 Hermes 创建；简单、
+向上横切投影。** 具体 Task/Card 只在工作需要分工、排队、依赖、重试或审计时由 Execution 域创建；简单、
 当场完成的交互不强制造 WorkItem 或 Card。边界见 [`workitem-execution.md`](workitem-execution.md)。
 
 ### 1.3 Project Intent 不增加第六个业务海拔
@@ -118,7 +118,7 @@ WorkItem 引用，同一个 WorkItem 也可以服务多个 Intent；不把两边
               └──────────────△───────────────────────────┘
                              │ 溢出
   领域 ──分配──▶ 目标 ──分配──▶ 项目 ──分配──▶ WorkItem ──调用──▶ 能力(团队 × 基建)
-                               │            └─执行─▶ Hermes Task DAG
+                               │            └─执行─▶ Backlog Task DAG + oc.db Run
                                │ 沉淀
               ┌──────────────▽───────────────────────────┐
               └──────── 记忆(向下 · 累积 · 给未来编译用) ──┘
@@ -209,7 +209,7 @@ ADR 0065 立的是"一切皆 code、一切皆项目"。加了 goal/area 两张�
 
 `areas.yaml` / `goals.yaml` / `roster.yaml` / `project/core/` / `workitem/core/` 全都住在
 `one-creator` 这个项目里。`workitem/core/` 声明业务协议；WorkItem 实例按 Project 持久化，快变
-Card/DAG/Run 只留在 Hermes Kanban。
+Card/DAG 只留在 Backlog,lease/run event 只留在 `oc.db`;两者由 Storage 托管物理落点。
 公理管的是**交付物与声明的归属**(源码住哪),不管**交互**(从哪个视角看、在哪动手)。
 **归属唯一(项目),视角多个(频道投影)。**
 
@@ -225,7 +225,7 @@ Card/DAG/Run 只留在 Hermes Kanban。
 | 领域 + 目标(两海拔) | 「目标」频道(一个入口,内部两层) |
 | 项目 | 「项目」频道 |
 | WorkItem | 「运行」页(业务目标、整体验收、异常摘要) |
-| Hermes Card / Run | WorkItem 下的「看板」按需下钻；完整历史回 Hermes WebUI |
+| Card / Run | WorkItem 下的「看板」按需下钻;Card 看 Backlog,Run 历史看 `oc.db` 投影 |
 | 能力(团队 × 基建) | 两个频道,共用能力性质轴 |
 | 消息(横切) | 「收件箱」—— 系统主动找人的异常投影 |
 | Artifact/Record | 「记录」—— 结果与证据索引 |
@@ -239,7 +239,7 @@ Card/DAG/Run 只留在 Hermes Kanban。
 - **Project 定归属,WorkItem 定业务改变,Card 定本地执行** —— Project 不保存快变 Card 列表；
   WorkItem 只保存 `runtime.root_card_ref`
 - **Role / Engine / Hand 正交** —— Card assignee 定职责，worker lane 解析执行席位，不把 Machine 复制进工作对象
-- **Card Run 在飞不可回生** —— cancel/reassign 后旧 run-id 永久失效；新尝试由 Hermes 创建新 Run
+- **Card Run 在飞不可回生** —— cancel/reassign 后旧 run-id 永久失效;新尝试由 Execution 域创建新 lease/run
 - **`budget` / `status` 任何工具不可写** —— Goodhart:指标不能被被测者修改
 - **域只贯穿注意力链**,不强推能力层
 - **频道内部是 gap 卡片**,不是分类 —— 这是"恒定尺寸"的唯一满足形态

@@ -3,8 +3,8 @@ doc: design
 title: "跨域数据面 — team 产物与项目 memory/squad 的公私双活:exposure 分级 · append-only 回流 · bus 载荷契约 · 手双栈接入"
 status: draft
 canon: cross-domain-data-plane
-adrs: ["0075", "0072", "0071", "0066", "0064", "0063", "0062", "0055", "0050", "0039", "0096"]
-last_reconciled: "2026-08-08"
+adrs: ["0113", "0112", "0075", "0072", "0071", "0066", "0064", "0063", "0062", "0055", "0050", "0039", "0096"]
+last_reconciled: "2026-08-12"
 ---
 
 > 📌 **命名换算(ADR 0099,2026-08-08)**:本章旧称的统一资源注册表 `resources.yaml` 已从 team 搬出、升级为**全局能力目录** `team/core/catalog.yaml`(122 条);schema 同步为 `team/core/catalog.schema.json`。语义一字未改 —— Team 从此只留 role/profile/binding。
@@ -24,6 +24,9 @@ last_reconciled: "2026-08-08"
 > | §9.2 memory 写入门 | ⚠️ `_require_known_slug` 已重新定性为**顺序要求**(0071),非功能限制 |
 >
 > 修订本文待 0072 落地后统一做;在此之前读本文请先读 0071/0072。
+>
+> **Storage 再去锚:**下文 `hermes-home/projects/` 图只是 bus 时代的历史落点。
+> 当前项目数据经 Storage `project.*` / `work.unit` 寻址,Provider Home 不持项目 truth。
 
 > 本文是 **ADR-0066 的 canonical 落地**:公网与私域**同时**持有 team 产物与项目 memory/squad,
 > 而私域始终是唯一收敛点。交接契约见 [`docs/briefs/thread-b-team-memory-public-sync.md`](../briefs/thread-b-team-memory-public-sync.md);
@@ -55,7 +58,8 @@ last_reconciled: "2026-08-08"
 
 ## 2. exposure — 风险分级的唯一锚点
 
-落在 `hermes-home/projects/<slug>/project.yaml`(与 `memory.md` / `squad.yaml` 同住):
+当前 `exposure` 声明落在 `project/core/<slug>.yaml`;Storage `project.registry`、
+`project.memory`、`project.squad` 只按该声明执行边界,不复制一份 exposure truth:
 
 ```yaml
 slug: monge-ai

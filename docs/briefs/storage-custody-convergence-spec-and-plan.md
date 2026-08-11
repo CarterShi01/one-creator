@@ -1,7 +1,7 @@
 # Storage Custody 收拢 —— 实施规格与执行计划
 
-> 决策：[ADR 0112](../adr/0112-storage-custody-root-central-desk-and-managed-hermes-home.md) ·
-> 已批准目标态：[storage-custody.md](../design/storage-custody.md) ·
+> 决策：[ADR 0113](../adr/0113-storage-custody-root-central-desk-and-managed-hermes-home.md) ·
+> 当前设计：[storage-plane.md](../design/storage-plane.md) ·
 > 当前现状：[storage-plane.md](../design/storage-plane.md)
 >
 > **状态（2026-08-11）：M0–M4 机制面已落地；真实数据已做校验式 pre-copy，生产 activation/cutover 尚未开始。**

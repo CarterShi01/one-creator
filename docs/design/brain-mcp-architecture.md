@@ -2,10 +2,10 @@
 doc: design
 title: "brain-mcp 架构 — 域优先 · 用例编排 · 共享内核 · 组装根"
 status: current
-summary: "brain-mcp 从按机制分层改为按域分解:13 个域各自持有它的不变量与端口(store 或 adapter 二选一,按语义判不按文件名判),跨域写逻辑上提到 usecases 层的 13 个用例(次序与补偿),横切件降为 kernel(永不反向依赖,靠 ports.py 端口注入拿域数据、默认 fail-closed),聚合与注册留在 app;九条结构不变量可机检且 KNOWN_VIOLATIONS 必须为空 + kernel 两条准入纪律防它变成新的 native/"
+summary: "brain-mcp 是按域组织的控制中心:domain 拥有业务不变量,usecase 编排跨域次序,kernel 提供身份/出境/Storage 端口,app 是组装根;Backlog + oc.db 是执行面,Hermes 只保留 Gateway/cron/Provider 适配。"
 canon: brain-mcp-architecture
-adrs: ["0100", "0099", "0098", "0097", "0091", "0081", "0062", "0034", "0033", "0011", "0009"]
-last_reconciled: "2026-08-08"
+adrs: ["0113", "0112", "0110", "0100", "0099", "0098", "0097", "0091", "0081", "0062", "0034", "0033", "0011", "0009"]
+last_reconciled: "2026-08-11"
 ---
 
 # brain-mcp 架构
@@ -46,11 +46,11 @@ brain-mcp: gate/  registry/  native/  intent/  projection/  serve/ ← 全是机
 | ① | `native/` 是**自持**与**外部反腐层**焊在一起 | 自持 3890 行 / 外部 4206 行,几乎五五开 |
 | ② | `intent/` 二级目录混了四种切法 | `serve/`(名义读,却含 `memory_doc_write`/`notebook_capture`)· `control/`(混着 4 个非 API 内部件)· `cockpit/`(按 **ADR 0091 已删掉的面**命名)· `consult/`(1 个文件) |
 | ③ | 一个域散在三个桶 | `memory`:布局与业务在 `native/`、外部适配也在 `native/`、MCP 面在 `intent/serve/` |
-| ④ | 通往同一个外部 authority 有两道门 | `native/hermes_native.py` 与 `native/kanban/plan_tools.py` 都 import `hermes_cli` |
+| ④ | 历史上通往同一个外部 authority 有两道门 | 改造前 `native/hermes_native.py` 与 `native/kanban/plan_tools.py` 都 import `hermes_cli`;ADR 0112 后执行底座已改为 Backlog + `oc.db` |
 
 ### 1.4 `federation/` 这个中间方案也错
 
-早期草案把外部适配收进一个顶层 `federation/` 桶。但 Hermes kanban 的反腐层**只被
+早期草案把外部适配收进一个顶层 `federation/` 桶。当时 Hermes kanban 的反腐层**只被
 `execution` 用**、`bm_engine` **只被 `memory` 用** —— 收进一个"外部适配"桶等于
 **按技术角色分组**,正是 ports & adapters 反对的。**端口属于用它的那个域。**
 
@@ -101,15 +101,15 @@ domains/<d>/
 | | `project` | 定方向 | `project/core/*.yaml` + 物化注册表 | adapter **+ store** |
 | | `team` | 配班底 | `team/core/*.yaml` | adapter |
 | | `infra` | 养系统 | `infra/core/*.yaml` + doctor | adapter |
-| **B** 运行期 | `work` | 管工作 | **brain-mcp**(`oc.db`) | **store** |
-| | `execution` | 跑执行 | Hermes kanban | adapter |
-| | `schedule` | cron | Hermes `cron.jobs` | adapter **+ store**(归属旁表) |
+| **B** 运行期 | `work` | 管工作 | **brain-mcp**(`oc.db`,由 Storage `work.runtime-db` 托管) | **store** |
+| | `execution` | 跑执行 | Backlog markdown(Card/DAG) + `oc.db` lease/run event | **store + adapter**(Backlog CLI 写端口) |
+| | `schedule` | cron | Hermes Provider `cron/jobs.json` | adapter **+ store**(归属旁表) |
 | | `agent` | 直驱执行 | Hermes Gateway | adapter ⚠️ **无 store** |
-| **C** 沉淀 | `memory` | 沉淀(先验) | **brain-mcp**(Memory 空间) | **store** + adapter(索引 port) |
-| | `record` | 沉淀(证据) | **brain-mcp**(`oc.db`) | **store** |
+| **C** 沉淀 | `memory` | 沉淀(先验) | **brain-mcp**(Storage `memory.global` / `project.memory`) | **store** + adapter(索引 port) |
+| | `record` | 沉淀(证据) | **brain-mcp**(`oc.db`,由 Storage 托管) | **store** |
 | | `notebook` | 沉淀(人的笔记) | 独立 repo | adapter |
-| | `usage` | 沉淀(给机器编译) | 文件账本 | adapter |
-| **D** 边界 | `identity` | 认边界 | **brain-mcp**(平台层) | **store** |
+| | `usage` | 沉淀(给机器编译) | Storage `ledger.usage` | adapter |
+| **D** 边界 | `identity` | 认边界 | **brain-mcp**(平台层,由 Storage 托管) | **store** |
 
 **13 个域不是膨胀**:改造前 `native/` 有 12 个子目录、`projection/adapters/` 有 13 个 ——
 这一版只是让**同一套词在每一层都一致**。
@@ -166,7 +166,8 @@ project(slug 解析 → 可见性 → board 名) · work(建 manifest)
 
 **规则三 · 用例只调域的公开面;域之间不互相 import。**
 
-跨域引用只经 ref(`workitem://` `kanban://` `work://`)。
+跨域引用只经 ref(`workitem://` `board://` `work://`)。`kanban://` 仅作兼容 scheme,
+不表示 Hermes 仍是 authority。
 这让「联邦引用不吞并」从纪律变成结构:`work/` 里出现 `import execution_adapter`
 = 结构违规,可机检。
 
@@ -210,7 +211,7 @@ project(slug 解析 → 可见性 → board 名) · work(建 manifest)
 kernel/
   boundary/              principal_ctx(contextvars) · admission · scope · egress · ingress ·
                          audit · tool_audit · persona · surface · viewer · resource_contract
-  oc_store.py            oc.db 唯一 connect + SCHEMA_SQL —— ★ 不自己拼路径、不自己设 PRAGMA
+  oc_store.py            oc.db 唯一 connect + SCHEMA_SQL —— ★ 不自己拼路径,经 Storage Catalog 寻址
   oc_export.py           写时导出 / 脏行清扫 / import 验收(ADR 0097)
   oc_filelock.py         跨进程互斥
   atomic_file.py         temp + rename 原子落盘

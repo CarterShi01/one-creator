@@ -1,102 +1,153 @@
 ---
 doc: design
-title: "控制面 — Brain MCP 能力面 · WorkItem 业务入口 · Hermes 执行单写者"
+title: "控制面 — Brain MCP 能力面 · 数据面 · Backlog/Lease 单写"
 status: current
-summary: "Brain MCP 按 principal×role 暴露三种能力面（48/107/59 个工具，且 hand ⊂ cockpit ⊃ panel 三面嵌套，真相源 kernel/boundary/persona.py）；能力面之外另有一层按 owner 过滤的数据面；WorkItem/Context/Records 归业务控制面，Hermes Card/DAG/Run 是本地执行唯一 authority；规划（team_commit）自 ADR 0089 起不再座舱独占，中心 Memory 六件与 approval_prepare 自 ADR 0098/0099 起进手面"
-adrs: ["0112", "0111", "0100", "0099", "0098", "0011", "0008", "0009", "0034", "0041", "0079", "0080", "0081", "0083", "0088", "0089", "0090", "0091"]
-last_reconciled: "2026-08-08"
+summary: "Brain MCP 按 principal×role 暴露 hand/cockpit/panel 三个嵌套能力面（56/115/67 工具），并在能力面后用 owner/visibility 数据面结构性隔离。WorkItem/Context/Memory/Desk/Records 归各业务域，Backlog markdown 持 Card/DAG，principal oc.db 持 lease/run event；Hermes 只保留 cron/gateway provider adapter。所有生产地址经 Storage port，调用方不自报 owner 或拼根路径。"
+canon: control-plane
+adrs: ["0113", "0112", "0111", "0110", "0100", "0099", "0098", "0011", "0008", "0009", "0034", "0041", "0079", "0080", "0081", "0083", "0088", "0089", "0090", "0091"]
+last_reconciled: "2026-08-11"
 ---
 
 # 控制面
 
-Brain MCP 是协议、校验、路由与投影入口，不拥有本地 Task runtime，也不做规划。
+Brain MCP 是认证、策略、用例次序、单写与投影入口。它不拥有通用 Agent 的判断能力，也不把各领域和
+Storage 的 authority 复制成“Brain 自己的一份”。
 
 ## 1. Authority 边界
 
-| authority | 拥有 | 不拥有 |
+| Authority | 拥有 | 不拥有 |
 |---|---|---|
-| WorkItem Store | 业务状态、执行约束、Context/Artifact/root Card refs | 成员 Card、DAG、Run |
-| Hermes Kanban | Card 状态、`task_links`、`task_runs`、events/comments/attachments | 业务整体验收 |
-| Team | Role/Profile 与能力绑定 | 工作状态 |
-| Infra | Machine、Hand、Component 与恢复声明 | Card/Run 或 WorkItem 工作状态 |
-| Records | metadata-only 结果/证据索引 | 正文与执行状态机 |
+| WorkItem | 业务状态、owner、执行约束、Context/Artifact/root Card refs | 成员 Card 内容、lease、Run Event |
+| Backlog | Card markdown、状态、assignee、DAG dependencies | WorkItem 整体验收、在飞 holder |
+| `oc.db` execution state | `work_lease`、`run_event` | Card 正文/DAG |
+| Memory | Project/Global 长期正文、Work Unit Context | Card claim、Provider private memory |
+| Central Desk | principal Project 外普通文件 | Project/WorkItem 状态、secret |
+| Hermes Provider | 原生 config/cron/gateway/session/private memory | OC Card/DB/Memory/Desk |
+| Team/Infra | Role/能力与 Machine/Hand/Component | 工作运行状态 |
+| Records | metadata/证据索引 | 正文与执行状态机 |
 
-## 2. 三个运行面
+Storage 只提供上述 authority 的物理 custody；不因为 `storage://` 地址就接管业务语义。
 
-`kernel/boundary/surface.py::surface_for(principal, role)` 是工具集合真相源：
+## 2. 三个能力面
 
-| 实例 | role / 端口 | 常量 | 工具数 | 能力 |
-|---|---|---|---|---|
-| `brain-mcp` | worker / `:8930` | `HAND_SURFACE` | **48** | 窄执行 `work_*` 八件、`learn_deposit`、`recall_*` 三件、只读团队四件、WorkItem intake 六件、**规划 `team_commit`（ADR 0089）**、**作废/留痕 `kanban_cancel`·`kanban_comment`·`kanban_unblock` + 验收/整图作废 `workitem_accept`·`workitem_abandon`（创建/撤销对称）**、**中心 Memory 六件 `memory_*`（ADR 0098）**、**`approval_prepare`（ADR 0099）**、`architecture_*` 三件、Project Intent 只读四件（ADR 0109）、**议事 `team_discuss` + 咨询 `profile_ask`（ADR 0111：同步、不建卡，是 `/ask` 视角维的召集档）**、`/brain` 临时问脑 `agent_run_*` 七件；无整板写权、无整板视野 |
-| `brain-mcp-orchestrator` | cockpit / `:8932` | `COCKPIT_SURFACE` | **107** | **手面 ∪ Panel 面 ∪ 座舱专属**（另两面都是它的真子集）：WorkItem 全套、声明写、`context_read`、`record_list`、cron 写六件、`squad_get/set`、账号管理 `user_invite`/`user_list`/`user_status`/`user_revoke_sessions` |
+真相源是 `brain-mcp/kernel/boundary/persona.py`：
 
-> ⚠️ **三个计数于 2026-08-11 重新按 `persona.py` 数过**（原值 39/94/56 已陈，漂移早于本次改动）。
-> 同次去掉了 `kanban_claim`·`kanban_sweep` 这两个例子 —— 它们与 `kanban_priority` 一起
-> **已随 Hermes kanban 退役**（ADR 0112），不再是"座舱专属"，是不存在。
-| `brain-mcp-cockpit-bot` | cockpit-bot / `:8933` | `PANEL_SURFACE` | **56** | 公网 Panel 进程能调到的全集：声明写四件（area/goal/project/team `_upsert`）、`record_append`、WorkItem create/get/list/accept、Board 九件（7 写 + `kanban_card`/`kanban_subgraph`）、`memory_write`、team draft 五件、`notebook_capture`、**笔记读 `recall_notebook`(ADR 0090)**、cron 只读五件、会话五件、`agent_run_*` 七件、登录与自助准入 `user_*`/`hand_*` |
+| 进程/受众 | 端口 | 常量 | 当前工具数 | 边界 |
+|---|---:|---|---:|---|
+| worker Hand | `:8930` | `HAND_SURFACE` | 56 | 项目内取活/回报、有限 WorkItem/Memory/Team/Desk/查询能力；无整板全局视野 |
+| founder Cockpit | `:8932` | `COCKPIT_SURFACE` | 115 | 全集：声明管理、WorkItem、Context、Records、cron、账号、Storage/Desk 等受控动作 |
+| public Panel bot | `:8933` | `PANEL_SURFACE` | 67 | Panel 进程最大爆炸半径；正文读面受限，动作仍逐次鉴权/审计 |
 
-**三面是嵌套的**:`HAND_SURFACE ⊂ COCKPIT_SURFACE`、`PANEL_SURFACE ⊂ COCKPIT_SURFACE`
-（实测均为真子集）。`:8932` 是全集,另两个各是它按受众收窄的一份。
-
-`hand_*` 是**用户给自己机器签发准入 token** —— 明文只在签发返回值里出现一次,之后不可复现;
-它给的是"已有身份的一把新钥匙",不扩权。`user_invite`/`user_list`/`user_status`/`user_revoke_sessions`
-这类开户与管理动作**不进公网 Panel 面**。
-
-> **`PANEL_SURFACE` 回答的是"一个被攻陷的公网 panel 进程最多能调到什么"** = panel 的**爆炸半径**。
-> 座舱侧不跑模型，所以它下面没有第二层更窄的模型工具面。
-> `context_read` **不在**这个面上（只在 `:8932`）——Panel 运行时不读正文。
-
-未授权 principal 请求 cockpit 会降为 worker；请求 cockpit-bot 会得到空面。浏览器不持 MCP 凭据，
-Panel 先按 principal 裁剪 snapshot，Brain 再做最终 authority 校验。
-
-三个数字的真相源是 `brain-mcp/kernel/boundary/persona.py`，不是本表：cockpit 侧的闭集由它生成，构建期比对
-（`cockpit/contract/brain-surface.gen.ts`·`board-actions.gen.ts`·`mutation-approvals.gen.ts` 都是 `.gen`，
-手改即漂）。核数字的一行:
-
-```bash
-cd brain-mcp && python3 -c "import _paths, persona; print(len(persona.HAND_SURFACE), len(persona.COCKPIT_SURFACE), len(persona.PANEL_SURFACE))"
+```text
+HAND_SURFACE  ⊂ COCKPIT_SURFACE
+PANEL_SURFACE ⊂ COCKPIT_SURFACE
 ```
 
-## 3. 执行写路径
+工具数是生成物断言，不在本文手工维护另一份名单。核验：
 
-- 结构写：Hermes decomposition / Workflow template 只写原生 Card + `task_links`。
-- 手执行：`work_next/context/signal/alive/report`，bridge 透传 run id 到原生完成/阻塞。
-  `work_next` 按 owner 过滤**派发**——别人的卡既不进 awaiting 也不进 leased，在那只手的 API 面上
-  根本不存在；抢单因此靠"不下发"消除，不靠锁。租约降为同一用户多机防重复，异常时**一张不派**
-  （方向与单用户时期相反，见 [`tenancy.md`](tenancy.md) §5，勿当 bug 修回去）。
-- 人操作：Cockpit Card 抽屉放行 **7 件写动作** —— comment / complete / block / cancel /
-  unblock / reassign / priority；complete 与 block 必带 `expected_run_id`，`stale:true` 禁止自动重试。
-  闭集由 `persona.py::BOARD_WRITES` 生成到 cockpit 契约，不在两处各写一遍。
-- 业务写：`WORKITEM_MUTATIONS` 六件 —— `workitem_create`/`update`/`accept`/`cancel`/`abandon`/`ledger`
-  只改 WorkItem authority；创建/取消通过 saga 操作 root graph。
-- 声明写：Area/Goal/Project/Team/Infra 各走自己的公共 API 与 validator。
-- **审批回执**（ADR 0099）：需确认的写先经 `approval_prepare` 拿到 approval id，
-  确认写再带 `approval_ref` —— id 从 draft payload 派生,故"批的"与"写的"是同一份东西,
-  不靠调用方自觉。契约见 `kernel/mutation_contract.py`。
+```bash
+cd brain-mcp
+python3 -c 'import _paths, persona; print(len(persona.HAND_SURFACE), len(persona.COCKPIT_SURFACE), len(persona.PANEL_SURFACE))'
+```
 
-`kanban_claim` 不进 Bot/人的动作闭集，避免与 dispatcher 抢 run；`kanban_sweep` 是 housekeeping，
-（⚠️ 2026-08-11：这两件连同 `kanban_priority` **整个退役了**，ADR 0112 —— 判据仍成立，
-只是已经没有东西可放行；下面这段留作判据留档，别按"它们还在"来推理。）
-改依赖边是改执行计划，均不在公网工作面。
+Desk 八个工具在三面均可注册，但 owner 从认证 principal 注入；“有工具”不等于“可访问别人的 Desk”。
 
-## 4. Context 与正文
+## 3. 能力面之后还有数据面
 
-快照恒 metadata-only。Memory/runlog/repo/Artifact 正文经 `context_read` 按接收者、Project exposure 和
-整轮 byte budget 读取；Card body/comments 只经 `kanban_card` 按需读取，Panel 不缓存、不落盘。
+```text
+persona/surface：能不能调用这个动词
+              │
+              ▼
+principal-scoped store + domain visibility：这个动词能碰谁的数据
+```
 
-**快照缓存按 principal 分键**（私域与 Panel 两处都是）。不分键的缓存会让 A 先请求、B 在 TTL 内
-拿到 A 的那一份——这不是权限判断出错，是缓存把已经判对的结果发给了错的人。
+- WorkItem/Record/Session/Lease 读写按当前 principal；
+- Project Memory/Work Unit 按 `project.members` visibility；
+- Desk 工具固定到 `durable/desks/<current-principal>`；
+- 无权与不存在同貌，避免枚举；
+- snapshot/cache key 必须含 principal；
+- 普通请求不接受 owner 参数，跨 principal 管理是另一个显式受审计用例。
 
-## 5. 不变量
+能力面误放宽不应直接变成数据泄漏，数据面才是隔离承重墙。
 
-1. 本地 Task/DAG/Run 只有 Hermes 一份 authority。
-2. WorkItem 不保存成员列表或第二套进度。
-3. Worker 不见整板控制结构，Team 只读目录不等于执行写权。
-4. run-id 守卫拒绝取消/改派后的迟到写入；stale 不重试。
-5. Brain MCP 不规划；Agent 负责推理，协议层只校验、路由、持久化与投影。
-6. 正文不进快照和 Records。
-7. 能力面决定"有哪些工具"，数据面决定"捞得到谁的东西"——隔离的承重墙是后者。
-   任何按 principal 判出来的结果，其缓存键必须含 principal。
+## 4. Card 与 Run 写路径
 
-历史 Brain Task Store、A2A Task Plane、Task backend provider 与伪 Agent capability 已在 ADR 0081
-W6 中删除。未来真实远端 A2A authority 只增加 agentgateway 后的薄 lane adapter。
+所有 Card mutation 经过 Brain 单写：
+
+```text
+Hand/Cockpit
+  → persona + principal + Project scope
+  → lease guard（需要时）
+  → Backlog adapter 单写 markdown
+  → append oc.db run_event
+  → projection / audit
+```
+
+允许的人面 Board 写动作闭集当前为六件：comment、complete、block、cancel、unblock、reassign。
+`priority` 已退役；`claim` 改为 `work_lease.acquire`，不是 Board mutation；`sweep` 已由 lease TTL/现算 ready
+取代。闭集由 `BOARD_WRITES` 生成到 Cockpit 契约，不在 UI 重写第二份。
+
+- `complete/block` 先验证 holder/run_id，stale 不自动重试。
+- cancel 是接管动作，可释放别人的挂死 lease，不要求先持有。
+- `ready` 由 DAG 现算，不需要 dispatcher promote。
+- 外部 Hand 不直写 Backlog，不拿 `.locks` 冒充 claim。
+
+Hermes Kanban、dispatcher、bridge、`kanban_claim/sweep/priority` 已退役，不是隐藏后端。
+
+## 5. 业务写与跨域用例
+
+| 类别 | 例 | 纪律 |
+|---|---|---|
+| WorkItem | create/update/accept/cancel/abandon/ledger | 只改 WorkItem authority；root graph 用 saga/补偿 |
+| Context/Memory | unit open、doc write、learn deposit、memory write | visibility 与 OCC 在领域层 |
+| Desk | list/stat/read/write/mkdir/move/trash/restore | principal 固定、CAS/quota/path/审计 |
+| 声明 | Area/Goal/Project/Team/Infra | 各自 API + validator，写后校验 |
+| Provider | cron/gateway | 经 Hermes adapter，不解析任意 Provider Home |
+
+需确认的 mutation 先 `approval_prepare`，确认写带与 payload 绑定的 approval ref。跨域动作的次序与补偿在
+`brain-mcp/usecases/`，不散落到 adapter 或 UI。
+
+## 6. Context 与正文
+
+Cockpit snapshot 恒是 read model，不携带大篇正文。正文按需下钻：
+
+- repo/Memory/Work Unit/Artifact 经 `context_read` 与 byte budget；
+- Card body 经单 Card 资源；
+- Central Desk 经 `desk://` 资源，binary 使用 envelope；
+- Hermes private MEMORY/USER 只经声明的 Provider Context handler；
+- Panel 不把读取结果长期缓存或落盘。
+
+所有 ref 先做 scheme/layout/path/visibility 校验；绝对路径永不出现在领域协议中。
+
+## 7. Storage 组装
+
+当 `OC_STORAGE_ROOT` 存在时，composition root 一次性注入完整 Storage graph，并要求
+`memory-work` + `oc-core` activation。未配置时保留 legacy 测试/迁移分支；不允许按 store 单独 fallback，
+否则会出现 DB 在旧根、Backlog 在新根的半切。
+
+Hermes Agent/WebUI 不参与该组装，只挂 Provider Home 子树。Brain/Cockpit 可挂 Storage 根，但每个调用仍
+必须经过 Catalog/领域 store；拥有 mount 不是绕过业务边界的授权。
+
+## 8. 不变量
+
+1. 能力面决定有哪些动词，数据面决定能碰谁；两道都必须存在。
+2. Backlog 只持 Card/DAG，SQLite 只持 WorkItem/lease/event 等有界结构，不双写事实。
+3. Brain 单写 Card，Agent 负责判断/规划，Storage 只托管位置与恢复。
+4. Hermes 是 cron/gateway/worker provider，不是 Task runtime authority。
+5. 正文不进 metadata snapshot/Records；按需按 budget 读取。
+6. principal 从认证上下文来，物理地址从 Storage Catalog 来。
+7. 三个 surface 都是 Cockpit 全集的真子集关系；生成契约漂移即 CI 红。
+8. Storage scope 不半切，recovery export 不进入正常读路径。
+
+## 9. 相邻章节
+
+| 主题 | Canon |
+|---|---|
+| Brain 目录与结构闸 | [`brain-mcp-architecture.md`](brain-mcp-architecture.md) |
+| 执行机械 | [`execution-model.md`](execution-model.md) |
+| WorkItem/Card/Run 边界 | [`workitem-execution.md`](workitem-execution.md) |
+| Storage/tenant | [`storage-plane.md`](storage-plane.md) · [`tenancy.md`](tenancy.md) |
+| Cockpit 爆炸半径 | [`opc-cockpit.md`](opc-cockpit.md) |
+
+---
+*维护：authority、surface、写闭集或 Storage 组装变化时就地更新本章并刷新 `last_reconciled`。*

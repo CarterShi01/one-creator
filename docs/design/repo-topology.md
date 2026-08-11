@@ -1,200 +1,148 @@
 ---
 doc: design
-title: "存储拓扑 — 四个 git 仓 + 一处无备份的运行态 · 五种关系 · 分仓判据是分发面 × 敏感度"
+title: "存储与仓拓扑 — 产品源码 · Storage Durable · Notebook · Snapshot"
 status: current
-summary: "OC 的存储面共四处:三个 git 仓(one-creator 本体 · oc-brain-bus 大脑之家备份 · oc-notebook-bus 个人知识库;oc-work-bus 已随 ADR 0098 退役)+ 一处【完全无备份】的脑侧运行态(kanban 129 个板库 1231 张卡、state.db、sessions);oc-cockpit 是 cockpit/ 的 subtree 投影不是独立真相源;分仓唯一判据是『最广的分发面与最敏感的内容不能同仓』"
+summary: "OC 的源码/声明、中心 durable authority、个人 Notebook 与任意文件快照有意分开：one-creator 是产品与声明仓，OC_STORAGE_ROOT/durable/git 是只向远端推送的中心数据仓，oc-notebook-bus 是独立双向个人知识库；Desk 与 Hermes Provider Home 不建 Git，分别走全量/白名单 snapshot。分仓判据仍是分发面、敏感度、写入模型与恢复故障域。"
 canon: repo-topology
-adrs: ["0098", "0096", "0072", "0082", "0049"]
-last_reconciled: "2026-08-08"
+adrs: ["0113", "0112", "0110", "0098", "0096", "0072", "0082", "0049"]
+last_reconciled: "2026-08-11"
 ---
 
-# 存储拓扑
+# 存储与仓拓扑
 
-> **本章 = 「OC 的数据存在哪几处、各装什么、谁能 clone、坏了怎么恢复」的单一真相源。**
-> 每个仓内部怎么组织,看它自己的章节:`brain-home.md`(hermes-home)·
-> `cockpit-layout.md`(cockpit)。
+> 本章回答“哪些东西是 Git 仓、谁能 clone、非 Git 数据怎样备份、坏了从哪恢复”。单个 store 的
+> 精确地址与 authority 看 [`storage-plane.md`](storage-plane.md)。
+>
+> **生产状态：** 新 durable Git 已在目标根初始化并通过 secret gate 形成首个本地 commit，但尚未配置
+> 离机 remote；snapshot 根也尚未配置。下文是 current 机制，不表示生产恢复门已经通过。
 
 ## 0. 一句话
 
-**分仓不是洁癖,是分发面。**
+**仓不是目录分类工具；是否分仓由分发面、敏感度、写入模型与故障域共同决定。**
 
-> **最广的分发面**(每台执行机都要 clone)与**最敏感的内容**(创始人全量记忆)**不能同仓。**
+最广分发的产品源码不能携带最敏感的中心数据；任意二进制与 provider-native state 也不能为了“看起来
+统一”被硬塞进 Git。
 
-这一条把下面所有边界都推出来了 —— 不是先有几个仓再找理由,是这条判据逼出了它们。
+## 1. 三个现役 Git authority
 
-## 1. 五处存储
+| 仓/工作树 | 关系 | 装什么 | 谁拿到 |
+|---|---|---|---|
+| `one-creator` | 产品本体 | 代码、协议、架构/ADR、`goal/core`、`project/core`、`team/core` 等随产品 review 的声明 | 开发/执行机按信任级别 clone；暴露机只读 |
+| `$OC_STORAGE_ROOT/durable/git` | 中心数据 authority 的单向备份工作树 | Memory、Work Unit/Backlog、Project 运行注册、platform、ledger、activation、DB recovery export | 运行时只在核心实例；远端只作备份/灾备恢复 |
+| `oc-notebook-bus` | 独立双向同步 | 人写给人的个人知识库 | 核心机与个人编辑端 |
 
-⚠️ **五处里只有四处有 git。第五处一个字节的备份都没有** —— 先看 §1.2,那是本章最要紧的一节。
+另外两个常被误叫“仓”的对象不是 authority 仓：
 
-### 1.1 四个 git 仓
+- `oc-cockpit` 是从本仓 `cockpit/` 产生的 outbound 投影；publish 当前停用。修改永远发生在本仓源目录。
+- `oc-work-bus` 已退役；Work/Backlog authority 已位于 Storage `work.unit`，不再有跨机过程文件总线。
 
-| 仓 | 关系 | 物理位置 | 装什么 | 谁 clone |
-|---|---|---|---|---|
-| **`one-creator`** | **本体** | 本仓 | 声明层(`team/` `project/` `goal/` `infra/` `context/` `workitem/`)· 代码 · `docs/{design,adr,product,research}` | 所有开发机;`windows-vps` **只读** |
-| **`oc-brain-bus`** | **备份**(单向上行) | `hermes-home/`(本仓 gitignored,自带 git) | `memories/` · **`memory/`(中心 Memory 空间,ADR 0098 新增)** · `profiles/*/SOUL.md` · `cron/` · **WorkItem manifest** | **只有核心机** |
-| **`oc-notebook-bus`** | **双向同步** | `notebook/`(本仓 gitignored,自带 git) | 个人知识库(纯 md) | 核心机 + Mac(Obsidian) |
-| ~~`oc-work-bus`~~ | ⛔ **已退役(ADR 0098)** | — | 过程文件已并入中心 Memory 空间,随 `oc-brain-bus` 备份 | — |
+旧 `oc-brain-bus`/`hermes-home/.git` 也随 Storage cutover 退役：新 Provider Home 不带旧 `.git`，OC
+中心数据进入独立 durable Git，Hermes provider 内容改走白名单 snapshot。恢复时不能再 clone 一个仓
+覆盖整个 Hermes Home。
 
-> **`oc-cockpit` 不在此表** —— 它是 `cockpit/` 的 **subtree split 投影**(§2.1),
-> 派生物、不是独立真相源,丢了重跑 `tools/publish-cockpit.sh` 即可。
->
-> ⚠️ **创始人 2026-08-06 裁定:只停「不再 publish」这一档,其余一律不动。**
-> 已执行 —— `tools/publish-cockpit.sh` 加了 fail-closed 闸(§2.1.1)。
-> **`oc-cockpit` 远端仓、`cockpit/` 255 个文件、`cockpit-validate` 闸、
-> `oc-brain-mcp-cockpit-bot` 容器、34 篇 ADR 全部照旧。**
-> 本章仍按"仍在役"描述它们的现状 —— 文档写在事实前面,下一个人就会照着一个
-> 不存在的状态推理。
+## 2. 非 Git authority 与备份通道
 
-### 1.2 ★ 第五处:脑侧运行态 —— **完全无备份**
-
-`hermes-home/` 的 `.gitignore` 是 deny-by-default 白名单,下面这些**刻意不进 `oc-brain-bus`**:
-
-| 内容 | 量(2026-08-06 实测) | 丢了会怎样 |
+| Authority | 为什么不直接进 Git | 备份/恢复通道 |
 |---|---|---|
-| **`kanban/`** —— 129 个板库 · **1231 张卡** · 411 条 run | **33 MB** | ★ **全部执行图、卡正文、评论、DAG 依赖边归零** |
-| `state.db` | 25 MB | 大脑运行态 |
-| `sessions/` | 2.1 MB | 会话历史 |
-| `logs/` | 72 MB | 可弃 |
-| `.env` · `gh/hosts.yml` | — | **刻意不备份**(是密钥,备份即泄漏),正确 |
+| `state/tenants/<principal>/oc.db` | WAL、事务与并发机器写 | 写时一致 recovery export 进入 durable Git；恢复后做 schema/integrity/语义校验 |
+| `durable/desks/<principal>` | 任意文件、二进制、容量与 churn 不适合提交历史 | Desk 全量可校验 snapshot（含 trash metadata） |
+| `providers/hermes/home` | 上游 native state 混合可恢复、可弃与 secret | 停写后的 provider 白名单 snapshot；secret 独立恢复 |
+| `cache/` · `derived/` | 可丢弃/可确定重建 | 不备份，恢复后重建 |
+| `recovery/legacy/providers/hermes` | 短期 adoption quarantine | 仅观察期 rollback；不是正常备份，最终需单独裁决清理 |
 
-**最要命的不对称:WorkItem manifest(106 件)有备份,它们的执行图一张都没有。**
-盘挂了之后能恢复出「有哪 106 件活」,但 1231 张卡连同全部正文与运行历史消失 ——
-**业务层活着、执行层归零**,而两边本来是靠 `runtime.root_card_ref` 一一对应的。
+Snapshot 必须位于 `$OC_STORAGE_ROOT` 外，格式为可检查的 `snapshot.json + payload/`。同一块物理盘上的
+第二个目录只能防误操作，不能防磁盘故障；生产恢复门要求离机或独立故障域目标。
 
-`brain-home.md` 把这记成「已知取舍」,但那句话写下时没有这个数字。
-**这是本章唯一一处已知、未缓解的数据丢失风险**,处置见 `docs/TODO.md`。
+## 3. 四种关系，方向不能反
 
-## 2. 五种关系,别混
+### 3.1 产品源码与声明：多人 review
 
-**关系决定了「哪边是真相、坏了怎么恢复」,比"装什么"更要紧。**
+`one-creator` 的 Git 是开发协作 authority。声明与实现共同 review/revert；运行数据不能为了复用这条
+远端而被提交进本仓，否则任何 clone 都获得中心私域数据。
 
-### 2.1 投影(`oc-cockpit`)—— 它不是真相源
+### 3.2 Durable Git：单向上行备份
 
-`cockpit/` 在本仓里是**源**;`oc-cockpit` 是 `git subtree split --prefix=cockpit` 的产出,
-经 `tools/publish-cockpit.sh` 单向推出去。所以:
+`$OC_STORAGE_ROOT/durable/git` 的本地工作树是运行 authority，remote 是备份副本：
 
-- **改动一律改 `cockpit/`**,不改 `oc-cockpit`。往投影里直接提交 = 下次 split 覆盖掉。
-- 出境是**构造式白名单**:split 的产出树**在构造上**只可能含 `cockpit/` 下的内容 ——
-  这是主防线,脚本里的模式扫描只是纵深(方向不能反,见 `verification-plane.md` §7)。
-- 恢复:重跑 split,零手工。
+```text
+local authority --commit--> local HEAD --push--> remote branch
+                                            └── ls-remote 相等后写 verified receipt
+```
 
-#### 2.1.1 退役进度:只走了第一档
+- 日常方向只有 local → remote；不在活跃 authority 上自动 pull/rebase。
+- push 前做 secret scan 与 divergence 检查；远端不等于本地时 fail closed。
+- 仅有 cached `origin/<branch>` 不算成功；Doctor 要求实际 `ls-remote` 验证产生的 receipt 与当前
+  HEAD/branch 一致且足够新。
+- 灾备恢复从 remote clone 到**空根**，再恢复非 Git store；不能覆盖活跃工作树。
 
-| 项 | 状态 | 说明 |
-|---|---|---|
-| **`tools/publish-cockpit.sh`** | ✅ **已停用** | 脚本内 fail-closed 闸;`OC_COCKPIT_PUBLISH_ACK=1` 可显式恢复 |
-| `oc-cockpit` 远端仓 | ⏸ 不动 | 保留,不归档 |
-| `cockpit/`(255 文件) | ⏸ 不动 | 仍在本仓,仍被 `cockpit-validate` 守 |
-| `oc-brain-mcp-cockpit-bot` 容器 | ⏸ 不动 | 照跑 |
-| 公网 Gateway / 北京机 | ⏸ 不动 | 见 `system-topology.md` |
-| 34 篇引用它的 ADR | ⏸ 不动 | append-only,不加 banner(没有实质变化可记) |
-| `PANEL_SURFACE` / `BOT_*` 面 | ⏸ 不动 | 收窄会改 `selftest_persona` 的相等断言 |
+### 3.3 Notebook：个人双向同步
 
-**为什么只走第一档**:34 篇 ADR 加一道 CI 闸说明它曾经承重,**承重件退役要留观察期**。
-先停最可逆的那一步,观察确认真的无人使用,再决定要不要动容器与代码。
+`oc-notebook-bus` 的作者与主要读者是同一个人，可在核心机和个人编辑端双向 push/pull。它不与 OC
+Memory、Desk 或 Provider Home 合并；三者 owner、读法与分发面不同。
 
-**这一步基本是把既成事实固化**:本脚本自 2026-08-04 起就不是上线必经路径
-(日常发布改走 `tools/release-cockpit.sh` rsync 到北京机),而最后一次 publish 是 08-03 ——
-自它变成 legacy 之后一次都没跑过。
+### 3.4 Snapshot：版本化不可变恢复件
 
-**为什么闸在脚本里而不是一句注释**:注释挡不住手滑。这是**唯一的控制点** ——
-`cockpit-origin` remote 刻意保留(要恢复时不用重配),控制权全在这道闸上,
-一个开关而不是两个。
-
-### 2.2 备份(`oc-brain-bus`)—— 单向上行,白名单制
-
-`hermes-home/` 的 git 是 **cron 自动 commit + push**,没人从它 pull 回来(换机恢复除外)。
-`.gitignore` 是 **deny-by-default**(顶层 `/*`,逐条 `!` 放行)—— 加内容要显式放行,
-**漏放行只会少备份(fail-closed),不会泄密**。方向对。
-
-⚠️ 正因为它是**单向备份**,它**不能当总线**:总线要多方 pull、高频小写,混进来会让
-`git log memories/` 被中转噪音淹没,备份历史失去可读性。
-
-### 2.3 双向同步(`oc-notebook-bus`)
-
-人在 Mac 用 Obsidian 写、核心机上手也读写,两边都推。冲突靠"一人一库"回避,不是靠机制。
-
-### 2.4 总线(`oc-work-bus`)—— ⛔ 已退役(ADR 0098)
-
-> Memory 中心化之后位置是常量,"多方读写的过程文件总线"这个角色不再存在。
-> 过程文件现在住中心 Memory 空间,随 `oc-brain-bus` 一起备份。以下保留决策语境。
-
-#### (历史)多方读写,唯一一个
-
-机制见 [`memory-plane.md`](memory-plane.md)(⛔ 本节所述总线已随 ADR 0098 退役)。这里只记历史位置:
-**它是唯一一个被"每台机器"clone、且"每台机器"都能写的仓**,所以它的安全约束最严(§4)。
-
-### 2.5 无备份(脑侧运行态)—— 它没有"关系",因为它不出这台机
-
-§1.2 那一处**没有远端、没有第二份**。密钥那部分不备份是对的;
-**`kanban/` 那 33 MB 不备份不是取舍,是欠账** —— 取舍要有理由,而当前的理由
-(「二进制、不是项目 repo 里的可读线」)只解释了**为什么不进 git**,
-没有解释**为什么可以完全没有备份**。这两件事被混成了一件。
-
-## 3. 为什么不能更少
-
-三条硬边界,每条排除一种合并:
-
-| 想合并 | 为什么不行 |
-|---|---|
-| work → brain | **分发面 vs 敏感度。** work 要被每台手机器 clone(含暴露机 `windows-vps`);brain 装着用户画像与全部跨项目记忆。合并 = 给暴露机一份创始人全量记忆,直接推翻"那台机被攻陷也炸不了"的前提 |
-| work → brain(第二条) | **备份 vs 传输。** §2.2 |
-| work → one-creator | **通用格式 vs OC 专有。** `docs/design`/`docs/adr` 不用 OC 的人也能读;而 `<wi_id>-<slug>/` **文件名本身就是 OC 的 id**,焊进项目 repo = 项目依赖 OC 存在,违反"不锁死" |
-| cockpit → one-creator | **出境面。** 公网机只该拿到座舱源码;整仓过去 = 私域脑一起出境(ADR 0082 reach tiering) |
+Desk snapshot 是全量；Provider snapshot 是 policy 白名单。两者创建后立即校验 manifest，恢复只允许
+写入不存在的空目标。Snapshot 不是运行时总线，也不能被业务逻辑读取。
 
 ## 4. 凭证与出境纪律
 
-| 仓 | 认证 | 硬约束 |
+| 面 | 凭证原则 | 不能做 |
 |---|---|---|
-| `one-creator` | SSH key | `windows-vps` **不给 push 权** —— 暴露机被攻陷炸不了 repo |
-| `oc-cockpit` | SSH key | **已停止 publish**(§2.1.1);仓保留,只接受 subtree split 的产出,不手工提交 |
-| `oc-brain-bus` | fine-grained PAT(`hermes-home/.git/config`) | ⚠️ **明文在磁盘上**;profile 是状态隔离**不是文件系统沙箱**,任何一只手都读得到。建议换 credential helper 或 SSH key |
-| `oc-notebook-bus` | SSH key | |
-| `oc-work-bus` | **每台机一把独立 repo 级 deploy key** | 严禁账号级 SSH key(`cockpit/PLAN.md` 既有纪律);**仓内永不放密钥/凭证/`.env`** |
+| `one-creator` remote | 每机按信任分权；暴露机只读 | 把 Storage 数据或生产 secret 提交进主仓 |
+| durable remote | 只给核心备份 writer 的 repo 级凭证 | 把 token 写进 tracked config、把 remote 当在线数据库 |
+| Notebook remote | 个人 SSH/受限凭证 | 与团队执行数据混仓 |
+| Snapshot target | 独立故障域、最小读写权限、必要时外层加密 | 放在 Storage 根内、把 `.env`/token 混进普通快照 |
+| Provider secret | 独立 secret manager/加密离线介质/人工 runbook | 依赖 Git ignore 当加密机制 |
 
-## 5. 2026-08-06 改名对照
+Provider profile 是状态隔离，不是文件系统沙箱；任何能执行本机工具的 Hand 都不应被假设为“看不到同机
+明文凭证”。根本防线是最小挂载、最小权限与凭证独立存放。
 
-创始人在 GitHub 网页改名,本仓引用同批扫过。**旧 URL 自动重定向,运维零中断** ——
-但正因为重定向让陈旧引用继续能用,才必须一次扫干净,否则它们永远不会被发现。
+## 5. 灾备恢复顺序
 
-| 旧名 | 新名 | 为什么 |
-|---|---|---|
-| `one-creator-notebook` | **`oc-brain-bus`** | 旧名说"笔记本",实际装的是**大脑之家**,而笔记本在另一个仓 —— 错名 |
-| `notebook-manager` | **`oc-notebook-bus`** | 与**同名的项目 slug 和角色**撞名;仓与角色不该共用一个词 |
-| `oc-cockpit-bus` | **`oc-work-bus`** | 用途整个换了:座舱双向总线 2026-07-26 退役(ADR 0072 §7),改作过程文件总线(ADR 0096) |
+恢复必须在临时空根演练，顺序固定：
 
-`oc-*-bus` 三个仓构成一致的命名族:`bus` = 跨边界同步的介质,前缀标明搬的是什么。
-`one-creator` 是本体、`oc-cockpit` 是投影,都不带 `bus`。
+1. clone `one-creator`，取得代码、声明、layout 与恢复工具；
+2. 创建空 `$OC_STORAGE_ROOT`，clone durable remote 到 `durable/git`；
+3. 校验 layout 与 activation 记录，但不因记录存在就跳过数据检查；
+4. 从 recovery export 重建每个 principal 的 `oc.db` 并跑 integrity/语义校验；
+5. 从最新 Desk snapshot 恢复每个 principal Desk；
+6. 从 provider snapshot 恢复 Hermes 白名单，再从独立 secret 通道补凭证；
+7. 重建 cache/index/profile 等派生物；
+8. 跑 Storage Doctor、Brain 全测、Provider contract 与业务 smoke；
+9. 比对 Project/WorkItem/Record/Memory/Desk/cron 的语义 inventory 后才允许启动写者。
 
-### 没改的(别顺手一起改)
+如果只有本地 commit、只有 snapshot manifest、或只有“脚本 exit 0”，都不等于恢复成立。完成门是空根
+恢复后的语义一致。
 
-- **项目 slug `notebook-manager`**(`project/core/notebook-manager.yaml`)—— 是项目,不是仓。
-- **roster 里的角色**(`notebook-gardener` / `notebook-synthesizer` / …)。
-- **`docs/adr/` 正文** —— append-only 决策档案,记的是**当时**的名字。用途实质变化的
-  0063 / 0064 加历史 banner;顺带提到旧名的(0024)不动,由本章承担对照。
-- **`e2e/report/` 的历史 transcript** —— 当时真实发生过的记录,同 ADR 正文。
+## 6. Provider 删除演练
 
-## 6. 换机恢复
+将 `providers/hermes` 在停写状态移出测试根后：
 
-```bash
-git clone git@github.com:CarterShi01/one-creator.git
-git clone git@github.com:CarterShi01/oc-brain-bus.git      hermes-home
-git clone git@github.com:CarterShi01/oc-notebook-bus.git   notebook
-git clone git@github.com:CarterShi01/oc-work-bus.git       ../oc-hands-workspace/.oc-work
-# oc-cockpit 不用 clone —— 它是投影,由 tools/publish-cockpit.sh 重新推出
-```
+- Project、WorkItem、Backlog、Memory、Project Intent、Desk、platform 与 Cockpit 业务状态必须仍可用。
+- 只有 Hermes 外部入口、Hermes cron、private memory/session 应显式不可用。
 
-各仓的 `.gitignore` 是白名单或生成物,clone 下来即正确形态,不需额外配置。
+任何 OC 业务对象随 Provider 消失而 not-found，都说明 provider 边界仍未真正拆开。
 
-## 关键不变量
+## 7. 不变量
 
-- **分仓判据只有一条**:最广的分发面与最敏感的内容不能同仓。新增仓必须先过这条。
-- **投影不是真相源** —— 改 `cockpit/`,不改 `oc-cockpit`;出境走构造式白名单。
-- **不再 publish 到 `oc-cockpit`**(2026-08-06);要发必须显式 `OC_COCKPIT_PUBLISH_ACK=1`。
-- **备份是单向上行、deny-by-default**;它不兼任总线。
-- **`oc-work-bus` 内永不放密钥** —— 它会被暴露机 clone,也会被暴露机写。
-- **每台机一把 repo 级 deploy key**,不用账号级 key。
-- **`kanban/` 无备份是欠账不是取舍** —— 「不进 git」与「完全没有备份」是两件事,别再混。
+1. 最广分发面与最敏感内容不能同仓。
+2. 产品/声明 Git、中心 durable Git、个人 Notebook 是三个 authority，不能互相冒充。
+3. Durable remote 只出不进；push 成功以远端 ref 验证 receipt 为准。
+4. Desk 与 Provider Home 不因“都要备份”就强塞 Git；各走适合内容形态的 snapshot。
+5. Snapshot 在 Storage 根外；离机恢复与本机回滚是两种故障域。
+6. `oc-cockpit` 是投影，`oc-work-bus` 和旧 `oc-brain-bus` 不再是现役路径。
+7. secret 有独立恢复通道，普通备份遇到 secret 必须 fail closed。
+8. 空根 restore drill 才是备份完成证据。
+
+## 8. 相邻章节
+
+| 想知道 | 去哪 |
+|---|---|
+| Store、介质与 activation | [`storage-plane.md`](storage-plane.md) |
+| Hermes snapshot 白名单与挂载 | [`brain-home.md`](brain-home.md) |
+| SQLite export/rebuild | [`runtime-storage-plane.md`](runtime-storage-plane.md) |
+| 真实生产 preflight 与操作顺序 | [`storage-custody-convergence-spec-and-plan.md`](../briefs/storage-custody-convergence-spec-and-plan.md) |
 
 ---
-*维护:仓的增减或关系变化就**就地更新本章 + 刷 `last_reconciled`**;别在别处再讲一遍。*
+*维护：仓、remote、snapshot 或恢复故障域变化时就地更新本章并刷新 `last_reconciled`。*

@@ -4,8 +4,8 @@ title: "声明层模块骨架 — core 声明源 · api 唯一读门 · material
 status: current
 summary: "六个一级公民(team/project/goal/workitem/context/infra)共用一套四段骨架:core/ 人手写的声明源、api 唯一公共读门、materialize/ 确定性编译器、<x>-ops/ 治理工具箱;读门唯一让声明格式可迁移,编译器与工具箱分开让编译保持确定性,派生视图入库让 CI 能用 diff 当 in-sync 闸;含各目录当前的对齐情况与两处有意偏离"
 canon: declaration-modules
-adrs: ["0103", "0102", "0101", "0034", "0039", "0040", "0055", "0058", "0073", "0076", "0080", "0099", "0100"]
-last_reconciled: "2026-08-09"
+adrs: ["0113", "0112", "0103", "0102", "0101", "0034", "0039", "0040", "0055", "0058", "0073", "0076", "0080", "0099", "0100"]
+last_reconciled: "2026-08-12"
 ---
 
 # 声明层模块骨架
@@ -144,7 +144,7 @@ context/
 > 绑死它们就会重演 ADR 0100 那个错(把窗口当成一层内容)。
 
 > `memory/` 与 `execution/` 两个顶层目录**只有 `domain.yaml`,不是声明层模块**:
-> 它们的 truth 分别在中心 Memory 空间与 Hermes kanban(都不是 as-code 声明),
+> 它们的 truth 分别在 Storage 中心 Memory 空间与 Backlog + `oc.db`(都不是 as-code 声明),
 > 顶层目录存在只为给它们一个挂 manifest 的位置。别照本章骨架去补 `core/`。
 
 **读门有两种位置**:顶层 `api.py`(context / goal / workitem / infra)与 `materialize/api.py`

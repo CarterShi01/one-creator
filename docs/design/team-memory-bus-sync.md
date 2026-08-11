@@ -36,7 +36,7 @@ last_reconciled: "2026-08-08"
 **范围边界(2026-07-26 创始人拍板)**:本篇**不采纳** ADR-0066(status: `proposed`)与
 [`cross-domain-data-plane.md`](cross-domain-data-plane.md)(status: `draft`)引入的 **squad 双向对象 / 逐项目
 `exposure` 分级 / append-only 回流重构**——那条线仍在提案阶段,等它转 `accepted` 再并轨。本篇按**原交接简报
-§2/§3 的窄范围**实现:双向只有 **team**(推荐流)与**项目 memory**(upsert 意图,`hermes-home/projects/<slug>/memory.md`),
+§2/§3 的窄范围**历史实现:双向只有 **team**(推荐流)与**项目 memory**(upsert 意图;现 authority 为 Storage `project.memory`),
 **不含 squad,不改现有 `intents.py` 的 upsert 意图模型**。见 §6 与 ADR-0066 的关系。
 
 ## 1. 现状盘点(读代码得出的结论,不是猜测)

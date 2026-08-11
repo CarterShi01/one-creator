@@ -74,7 +74,7 @@ ADR-0065 裁决 A:**实例归项目**。cron / 手 / token 消耗全落在项目
 | 层 | 信号 | 数据源 | 现状 |
 |---|---|---|---|
 | **S1 声明健康** | 占位描述(`TODO(...)`)· board 冲突 · 孤儿 division · 未声明项目 | 复用 `validate_projects.py` | 已有,只是没人定期跑 |
-| **S2 三层漂移** | 声明 ↔ `hermes-home/projects/<slug>/` ↔ `<workdir>/.oc/` 不一致 | `apply.py --drift` | ADR-0069 提了,**待实现** |
+| **S2 三层漂移** | 声明 ↔ Storage `project.registry` ↔ `<workdir>/.oc/` 不一致 | `apply.py --drift` | 运行落点已经 Catalog 寻址 |
 | **S3 运行态** | 实例死活 · 看板停滞天数 · 最后活动时间 | `snapshot.work_pipeline` · `projects[].instances` | **待接线**(被 §10 阻塞) |
 | **S4 组合层** | per-project 成本 · 注意力份额 · **错配度** | `snapshot.cost` · goals.yaml 的 `budget` | **待接线**(被 §10 阻塞) |
 

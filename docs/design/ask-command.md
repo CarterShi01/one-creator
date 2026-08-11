@@ -128,8 +128,8 @@ Design It Twice 被压缩成文末出处里的一句"要有立场"。这一节�
 6. **要有立场**(*"Be opinionated — the user wants a strong read, not a menu"*)。
 
 **明确不借** `decision-mapping` 的 **map 文件 + 状态机 + 认领 + handoff** —— 那是一套完整的
-第二 Task authority,与 ADR 0081「Hermes Kanban 是本地 Task 唯一 authority」正面冲突。
-边界:分歧点多到一次解不完 → 那就是一件活,`/do` 落 WorkItem 用 Hermes DAG 跑,**不另起 map**。
+   第二 Task authority,与 ADR 0112「Backlog Card/DAG + `oc.db` Run 是本地执行唯一 authority」正面冲突。
+边界:分歧点多到一次解不完 → 那就是一件活,`/do` 落 WorkItem 用 Backlog DAG 跑,**不另起 map**。
 
 > `/ask` 与 `/do` 的交互形状**故意相反**:`/ask` 是 N 轮一问一答(它在收敛未知,每个答案都改变
 > 下一个问题);`/do` 是一屏一点头(它在落地已定的东西)。这不是不一致。

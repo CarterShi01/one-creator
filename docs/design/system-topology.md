@@ -2,10 +2,10 @@
 doc: design
 title: "系统拓扑 — 五层异构模型 + Infra core/API/ops + doctor 体检 + 裸机恢复"
 status: current
-summary: "系统由什么组成怎么恢复:五层期望态 + Machine/Hand/Component 协议 + Infra 运维闭环 + 穿透分级"
+summary: "系统由五层异构生命周期组成：宿主、常驻栈、容器内动态、跨机节点、Storage/外部数据。Infra core/API/ops 管期望态与 doctor；Storage Doctor 接管 activation、durable Git、Desk/provider snapshot 恢复门。Hermes 是常驻 provider/Hand，不再承载 OC Kanban 或业务数据根。"
 canon: system-topology
-adrs: ["0058", "0055", "0056", "0057", "0068", "0081", "0082", "0097", "0098"]
-last_reconciled: "2026-08-08"
+adrs: ["0113", "0112", "0110", "0058", "0055", "0056", "0057", "0068", "0081", "0082", "0097", "0098"]
+last_reconciled: "2026-08-11"
 ---
 
 # 系统拓扑(system-topology)
@@ -26,10 +26,10 @@ OC 是**异构胶水**:同一系统混五种生命周期完全不同的东西,�
 | 层 | 里面是什么 | 期望态权威 | 原生管理机制 |
 |---|---|---|---|
 | **L0 宿主** | Machine · docker daemon · tailscale · host crontab(心跳/notebook 备份/watchdog)· socat systemd · nginx | `infra/core/{machines,components}.yaml` + crontab | 宿主 systemd/cron |
-| **L1 常驻栈** | ~19 compose 服务(Brain MCP/看板/router/MCP/桥/otel) | `docker-compose.yml`(主栈)+ external 各功能区 compose(副栈,自持网络) | docker compose |
-| **L2 容器内动态** | hermes per-profile gateway(s6)· 原生 cron(`hermes-home/cron/jobs.json` 7 job)· kanban dispatcher | `gateway_state.json` + `jobs.json`(原生已有) | s6-overlay / hermes gateway |
+| **L1 常驻栈** | Brain MCP/Cockpit · Hermes Agent/WebUI · router · MCP 叶子 · otel 等 compose 服务 | `docker-compose.yml`(主栈)+ external 各功能区 compose(副栈,自持网络) | docker compose |
+| **L2 容器内动态** | Hermes per-profile gateway(s6)· Provider Home 内原生 cron/jobs · Brain offline jobs | `gateway_state.json` + Provider `cron/jobs.json` + 各 offline 声明 | s6-overlay / Hermes cron / Brain offline |
 | **L3 跨机节点** | L3 承载机 · 北京暴露机 · Windows 开发机/VPS · 各机上的具体 Hand | `infra/core/{machines,hands}.yaml` + 各 runbook + tailnet ACL(gitignored `.local`) | tailscale ACL / 各机 |
-| **L4 数据/状态** | hermes-home(git✓)· **中心 Memory `<home>/memory/`(git✓,ADR 0098)**· notebook(git✓)· kanban.db(**无备份**,TODO 在案)· **`<home>/oc.db`(不进 git,靠写时导出的文本备份,ADR 0097)**· router config · creds | git 备份白名单 + `infra/core/components.yaml` | git / SQLite / 各自 |
+| **L4 数据/状态** | `OC_STORAGE_ROOT`(durable Git · principal DB · Desk · Hermes Provider Home)· Storage 根外 snapshot · notebook 独立仓 · router config · creds | `storage/core/layout.yaml` + `infra/core/components.yaml` + 独立 secret 声明 | Catalog / Git / SQLite / snapshot / 各自 |
 
 > **关键洞察**:大部分层**已有原生期望态声明**(compose/jobs.json/gateway_state/ACL);缺的从来只是
 > ① 一份跨层总清单 ② 对照清单查现实的医生。2026-07-03 Phase 0(gateway-default 停 9 天无人知)=
@@ -109,6 +109,10 @@ infra/
 恢复 runbook 不是独立长文,是 **`infra/core/` 的投影**:按 L0→L4 逐层恢复,每层验收 = doctor 对应段落转绿。
 **doctor 全绿 = 恢复完成**(可机检,不是"感觉装完了")。演练 = 一次性 VM 跑一遍、把缺步补回清单。
 
+L4 的专业门交给 `storage/storage-ops/doctor.py`：Infra Doctor 只委派 `storage:cutover`，不在
+Infra 里复制 layout/activation/snapshot 判据。空根恢复顺序是 durable Git → DB import → Desk snapshot →
+Provider snapshot + secret → derived/cache 重建 → Storage/Brain/Provider 语义验收。
+
 ## 6. 能力注册表:产能视角(ADR 0068)
 
 `infra/core/` 除了五层拓扑,还是**超级个体的产能存量清单**(ADR 0065 §4.4:基础设施 =
@@ -118,7 +122,7 @@ infra/
 - **Engine**:执行平台类型,例如 `claude-code/codex/hermes`;当前键由 `team/core/hands.yaml` 管理。
 - **Hand**:`hand://<name>`,一个 Engine 在一台 Machine 上的**具体可调度执行席位**。同一 Codex
   装在两台机器上就是两个 Hand。Hand 通过 `machine_ref` 联邦引用 Machine,不复制机器身份。
-- **Agent/Role**:`agent://<name>`,Team 的逻辑执行者身份;它不是 Hand。Hermes Card 分派给 Role，
+- **Agent/Role**:`agent://<name>`,Team 的逻辑执行者身份;它不是 Hand。Backlog Card 分派给 Role，
   Role 的 Engine/Hand 绑定决定具体执行席位，Machine 再由 Hand 推导。
 - **Component**:`infra://<name>`,只含 `mechanism/hardware/account`。
 
@@ -169,7 +173,7 @@ prompt injection 的分界。**
 
 | | 档1 open | 档2 controlled | 档3 uncontrolled |
 |---|---|---|---|
-| 成员 | idea-factory 公网 API | Hermes 看板 · Hermes cron · notebook(带前置) | Hermes chat · founder-ambient · 大脑记忆/身份写入面 |
+| 成员 | idea-factory 公网 API | Cockpit 受控 Card 动作 · Hermes cron · notebook(带前置) | Hermes chat · founder-ambient · Memory/身份自由写入面 |
 | 本轮 | ✅ 做 | ✅ 做 | ⛔ **不做,只标记** |
 | 通道 | 公网直达 | ①终端进 tailnet ②Cockpit 代理写入 ③IAP 反代(须满足 §7.4) | 不开任何公网路径 |
 | 身份 | 无 / 单一 Bearer key | tailnet 设备身份 · IdP 带 MFA · 应用层准入 token | 仅 tailnet 内创始人本人 |
@@ -219,5 +223,6 @@ UI 层切不干净是结构性的:SPA 是一个 bundle(拒 API 只让页面报�
 - **doctor 只读不改**:体检报告漂移,不自动修(修是人/runbook 的事;自动修 = 又一个可能坏的执行面)。
 - **根 compose 是标准发现位**:`docker-compose.yml` 永远在根,瘦成 include 入口,不搬。
 - **不留兼容 shim**:旧路径迁完即删,check_doc_drift deny 防复活(初级阶段拍板)。
-- **kanban.db 无备份是已声明的已知状态**(创始人定夺留 TODO),不是遗漏。
+- **Storage cutover 只在恢复门全绿后允许**：三个 activation scope、新鲜 durable 远端 receipt、
+  Desk/provider snapshot 与空根 restore drill 缺一不可；已退役 Kanban DB 不复活。
 - **穿透分级按写入可控性判,且挂在面上不挂在系统上**:「某个面已经在公网 ⇒ 另一个面也可以」不成立;同一进程未切面就按最高档处置;切面在协议层做,UI 层切不干净。

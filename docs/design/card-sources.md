@@ -1,82 +1,125 @@
 ---
 doc: design
-title: "Hermes Card 的源头 — 本地 Task/DAG 的 4 个发起面"
+title: "Backlog Card 的输入源 — WorkItem 绑定 · 手侧规划 · Workflow · 显式写卡"
 status: current
-adrs: ["0112", "0020", "0019", "0004", "0081"]
-last_reconciled: "2026-08-08"
+summary: "OC Card authority 只有 Storage work.unit 内 Backlog markdown；所有合法源头先落 WorkItem/Project scope，再经 Brain 单写。WorkItem root 与显式 Card mutation 已走 Backlog；team_commit 的 plan_tools 和 Workflow 的旧模板图 writer 仍是已知断缝，不能当可用路径或回退到 Hermes Kanban。Hermes WebUI/CLI 创建的原生卡不属于 OC authority。"
+canon: card-sources
+adrs: ["0113", "0112", "0110", "0020", "0019", "0004", "0081", "0089"]
+last_reconciled: "2026-08-11"
 ---
 
-# Hermes Card 的源头
+# Backlog Card 的输入源
 
-> **ADR 0081 current 边界:**本地 Task 的物理形态就是 Hermes Card，DAG/Run 也只在 Hermes。
-> 本文回答 root Card 和子图如何产生；业务边界与整体验收归 WorkItem。
->
-> 当前状态。"Card 怎么产生"(本文)和"Card 产生后怎么执行"([`execution-model.md`](execution-model.md))是两层。
-> 卡有 4 个源头,**任一都喂同一个执行后端**。决策史:ADR 0020(交互/控制面拆,已 superseded;其 plan_request 部分已退役)、0019(workflow)、0004(project)。
+> 本章只回答“Card 从哪里产生、如何进入同一 authority”。Card 产生后怎样领取/执行见
+> [`execution-model.md`](execution-model.md)，WorkItem 边界见
+> [`workitem-execution.md`](workitem-execution.md)。
 
-## 0. 先问:这是不是一次 WorkItem、需不需要落 Card?
+## 0. 先问是否需要 Card
 
-**WorkItem 与 Card 都不是每句对话的默认副作用。** 简单即时交互可直接完成；形成一次需共享 Context、
-跨时间跟踪或整体验收的业务改变时才建 WorkItem。其本地执行一律落 Hermes root Card/子图。看板/bridge
-有协调成本(落卡→调度→bridge 占位→回写),它换来的是**异步 / 依赖图 / Hermes 调度**:
+WorkItem 与 Card 都不是每句对话的副作用：
 
-| 活的性质 | 怎么干 |
+| 工作形态 | 做法 |
 |---|---|
-| **单人 · 当场 · 一气呵成**(坐在 CC 里现在就做完) | **不上板**,plain CC 直接做(最丝滑)。重型协调路径别拿去干轻活 |
-| **跨时间但自己做** | 建 WorkItem + 单 root Card |
-| **跨 Role / Engine / Hand** | 仍用同一 Hermes Card，由 assignee/worker lane 交接 |
-| **需要拆解/DAG/dispatcher** | root Card 下实例化 Hermes Card 子图 |
+| 单人、当场、一气呵成 | 不建 WorkItem/Card，当前 Hand 直接完成 |
+| 跨时间、需共享 Context 或整体验收 | 建 WorkItem + Work Unit + root Card |
+| 跨 Role/Hand 或有依赖 | 在同一 Work Unit 写 Card DAG |
+| 周期/事件触发的可复用流程 | Workflow 先建 WorkItem，再写 Card DAG |
 
-→ 当前入口是 WorkItem create/root saga、`/work plan` + `team_commit`、Workflow 实例化或原生手工建卡；
-不存在绕开 Hermes 的本地 self/peer Task runtime。
-对齐使命"只缝不造、glue-only":**拿看板去干同步活 = 付了协调税却没拿到异步红利**,是反模式。
+Card 的协调成本换取异步、依赖、交接、租约与审计；同步小事上板是反模式。
 
-## Hermes 现行 4 个 Card 源头
+## 1. 唯一 authority 与写门
 
-| 源头 | 谁拆(规划脑) | 落卡单写者 |
-|---|---|---|
-| ① **OC chat**(webui) | **Hermes** 自己(orchestrator profile 跑 LLM,或原生 aux `kanban_decompose`) | Hermes |
-| ② **CC 意图通道** | **你 + Opus**(在 CC 座舱里,就着 repo 上下文拆) | `team_commit`→`stage_plan`(:8932 脑,单写者) |
-| ③ **workflow / cron**(ADR 0019) | 声明式 DAG 模板实例化 | dispatcher / 脚本 |
-| ④ **手动建卡** | 人 / 脚本直接 `kanban_create` | 调用方 |
-
-**系统里只有一个代码层面的自动拆解器 = 原生 `kanban_decompose`**(①用;②想自动拆时丢一张 triage 卡也走它)。
-
-## 源头② = 借用 CC 的大脑拆卡(Hermes kanban 只借壳)
-
-**②不调任何代码拆解器**——你坐在 CC 的 Opus 里,和它在对话里把活拆好,`team_commit(subtasks)` 把定稿落卡。
-(历史上曾有自造的便宜①拆解器 `think_tools.decompose_goal` + `plan_request` 预览工具,**已整删** —— 座舱里有最强脑,不需要更笨的预览器。)
-
-| | 谁拆 | 大脑(brain-mcp)的角色 |
-|---|---|---|
-| ① OC chat | Hermes(原生 LLM/aux) | 规划者 + 写者 |
-| ② CC | **Opus(你的 CC)** | **只是单写者** —— `team_commit→stage_plan→decompose_triage_task`,照定稿往板上写,不动脑 |
-
-→ 对②,Hermes kanban 退化成**管道 + 状态机的壳**(claim/run-id/dispatch/bridge/取消),规划智能挪到 CC。
-
-### 两条底层调用链
+```text
+任一合法源头
+  → resolve Project + principal
+  → create/get WorkItem
+  → resolve Storage work.unit
+  → Brain validation + single writer
+  → Backlog markdown Card/DAG
 ```
-①  你→Hermes(LLM 拆)→ kanban_create / 原生 kanban_decompose ─┐
-②  你+Opus 在 CC 拆 → team_commit → stage_plan(脑只单写) ────┴→ decompose_triage_task → 板 → 后端
-```
-最后一段 `decompose_triage_task→板→dispatcher→bridge→执行` 完全相同;只差最上面"谁拆"。
 
-### ①↔② 等价性
-- **下游完全等价**(同一落卡原语 + 同一执行后端)。
-- **上游不等价**:谁拆(Hermes / 你+Opus)、大脑角色(规划者+写者 / 只写者)、几个窗口(webui→CC / CC 一座)、能否落板前改(②在对话里改,①卡已落只能板上改)。
+物理位置只能来自 `storage.location("work.unit", project=..., unit=...)`。外部 Hand 不设置
+`BACKLOG_CWD` 自写；Backlog `.locks` 只保护文件，不提供业务授权。
 
-## 两维对齐(profile + project,必须和①一致)
+Hermes Kanban 已退役。Hermes WebUI/CLI 若仍能创建上游原生卡，那些卡只属于 Provider 自己，不会被
+Brain/Cockpit 当作 OC Card，也不构成回滚路径。
 
-②拆出的卡必须落到**同一套 profile** 和**同一个 project**,否则两源头貌合神离:
+## 2. 四个输入源及真实状态
 
-1. **profile(assignee)对齐**:`stage_plan` 复用①**完全相同**的 valid-set + 改写逻辑(`vendor .../kanban_decompose._build_roster` / `_normalize_assignee_choice` / `_resolve_default_assignee`)—— Opus 拼错或写"装没装"的角色 → 自动改写成 `default_assignee`,和①一模一样,**不会带无效 assignee 落板搁死**(否则 dispatcher 判 `nonspawnable` 永不 bridge)。
-   - 真相源链:`team/core/roster.yaml` →(`gen-profiles`)→ 已装 profiles(`hermes-home/profiles/`)。**漂移防线**:改 roster 后必须重跑 `install-team`,否则两端 valid-set 脱节。
-2. **project(board)对齐**:`team_commit` 走 `P.resolve(ctx, project, board)`(`brain-mcp/domains/project/project.py`:CC roots/cwd→slug→board)。与①对齐靠两侧 resolver 对同目录算同 slug,杠杆 = 项目根 `.oc/project` marker = board slug(ADR 0004)。
+| 源头 | 入口 | 规划者 | 当前状态 |
+|---|---|---|---|
+| WorkItem root saga | `WorkItemService.create_with_root` | 无需拆解，只建 root | ✅ Backlog |
+| 手侧结构化规划 | `/do` → `team_commit` → `stage_plan/plan_for_root` | 在场的 CC/Codex/Hermes Hand | ⛔ `plan_tools` 仍直写旧 Hermes DB，跨库断缝 |
+| Workflow/cron | `workflow.py instantiate` | 声明式 DAG template | ⛔ 仍引用已删除 `instantiate_template_graph` |
+| 显式单卡/受控动作 | `kanban_create` 等 Brain facade | 人/调用用例 | ✅ Backlog |
 
-## 待补
-- 源头②完整 happy-path(commit→bridge→执行→完成)无贯通 e2e。
+“当前状态”是可执行事实，不是目标态：后两条断缝在修复前必须响亮失败，不能静默写入旧 Hermes DB，
+也不能把文档里的目标路径当作已验证能力。
 
-## 关联
-- ADR 0020(意图通道起源,superseded:plan_request 退役、核心并入本章 + [`control-plane.md`](control-plane.md))· 0019(workflow 定义层)· 0004(project resolver)。
-- ②借 CC 大脑这个 post-0020 精化目前只在 git(`b1b2399`)+ 本章,**尚无专属 ADR**(待补)。
-- WorkItem/root graph/Workflow/A2A 边界见 [`workitem-execution.md`](workitem-execution.md)。
+## 3. WorkItem root
+
+创建可跟踪工作时，先创建 WorkItem，再在同一 Work Unit 初始化 Backlog root：
+
+- WorkItem `runtime.board_ref/root_card_ref/binding_state` 只保存稳定绑定；
+- root Card 位于该 `work://<project>/<unit>`；
+- 任一步失败由 saga 补偿或留下明确 `binding_state=failed`，不能产生“DB 有活、文件无 root”的静默半态；
+- 请求 id 保证重试幂等。
+
+这是当前创建 Card graph 的可靠起点。
+
+## 4. 手侧规划的目标形状
+
+终态只保留“在场 Hand 自己规划 → `team_commit` 校验并写图”：
+
+1. Hand 读 `team://surface/{project}` 的 roster 与 `plan_contract`；
+2. 提交 `{title, body?, assignee?, depends_on?}` children；
+3. Brain 一次收齐空标题、非法依赖、越界、自环、assignee/scope 错误；
+4. `backlog_backend.create_graph()` 用 draft → 全建 → 转正 → 回填依赖做补偿式原子建图；
+5. root 是所有子 Card 的下游收口点；`ready` 由 DAG 现算；
+6. planner identity 写回 WorkItem `planner_ref`，失败只告警，不把已成功写图伪装成失败。
+
+当前 `plan_tools.py` 尚未切到第 4 步，仍调用 Hermes `kb.*`。由于 root 已在 Backlog，它去旧 DB 查 root
+必然 not-found；这是功能断裂，不是“暂时双后端”。修复清单见 `docs/TODO.md`。
+
+## 5. Workflow 的目标形状
+
+Workflow Definition 是可复用 DAG 声明，不拥有运行状态。实例化应：
+
+1. 校验 inputs、Role/Skill、DAG 与 Project；
+2. 以稳定 request id 创建/复用 WorkItem + root；
+3. 把模板 step 编译成与手侧规划同一个 `create_graph()` 输入；
+4. 在 Card/WorkItem refs 记录 template/step provenance；
+5. 后续执行完全走相同 lease/run path。
+
+当前 `workflow.py` 默认 writer 仍取已从 facade 删除的 `instantiate_template_graph`，因此未迁完。正确修法是
+共享 Backlog graph writer，不是在 Workflow 里另造图存储。
+
+## 6. Assignee 与 Project 对齐
+
+- assignee 的唯一判据源是 OC Team roster，经组装端口注入；不调用 Hermes 私有 roster 函数。
+- Project 从显式参数、MCP roots/`.oc/project` 解析为 project slug；Work Unit/board 是
+  `<project>/<unit>` 两段，不能用单段 project slug 冒充 board。
+- 无效 Role、不可见 Project、终态 WorkItem、未绑定 root 一律在副作用前拒绝。
+- `planner_ref` 与 `created_by_ref` 分开：前者是谁拆图，后者是谁拥有这件活。
+
+## 7. 不变量
+
+1. OC Card 只有 Backlog markdown 一份 authority。
+2. 所有源头先建立 WorkItem/Project scope，再经 Brain 单写同一 graph writer。
+3. Hermes 原生卡不是 OC Card；不允许以兼容名义双写两套后端。
+4. 规划者可以替换，写图/校验/lease 机制不可分叉。
+5. Source 失败不得留下不可诊断的半图；失败位置和补偿结果必须可见。
+6. Storage 地址从 Catalog 注入，Hand/Workflow 不自拼 Work Unit。
+7. 文档必须如实标明两条现存断缝，直到端到端测试转绿再更新。
+
+## 8. 相邻章节
+
+| 主题 | Canon |
+|---|---|
+| Card 执行机械 | [`execution-model.md`](execution-model.md) |
+| WorkItem/Work Unit/Run | [`workitem-execution.md`](workitem-execution.md) |
+| Storage 地址 | [`storage-plane.md`](storage-plane.md) |
+| Team/Role | [`team-meta-model.md`](team-meta-model.md) |
+
+---
+*维护：新增/删除 Card 输入源或 graph writer 状态变化时就地更新本章并刷新 `last_reconciled`。*
