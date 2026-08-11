@@ -12,8 +12,8 @@ RUN curl -fsSL https://deb.nodesource.com/setup_22.x | bash - \
     && npm cache clean --force \
     && apt-get clean && rm -rf /var/lib/apt/lists/*
 
-# GitHub CLI (`gh`) — SHARED hand (repo-ops: PR/CI/release/issue), same as agent
-# overlay. One binary on PATH ⇒ every profile's CC + the brain can call it.
+# GitHub CLI (`gh`) — shared runtime tooling; its presence in the packaging image
+# grants neither Hermes nor WebUI any Brain/Storage authority.
 RUN set -eux; \
     apt-get update; \
     apt-get install -y --no-install-recommends curl ca-certificates; \

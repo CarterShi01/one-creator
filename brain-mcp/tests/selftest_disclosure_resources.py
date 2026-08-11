@@ -107,7 +107,7 @@ def test_board_resources():
     undo = []
     try:
         _patch(board_resources.VIEWER, "resolve", lambda: "alice", undo)
-        _patch(board_resources.TEAM, "roles_for_executor", lambda executor: ["dev"], undo)
+        _patch(board_resources.TEAM, "roles_for_hand", lambda executor: ["dev"], undo)
         _patch(board_resources, "_project_live_boards", lambda project: [project, "wi_a"], undo)
 
         def list_for_roles(roles, status="ready", board=None, db_path=None, limit=50):

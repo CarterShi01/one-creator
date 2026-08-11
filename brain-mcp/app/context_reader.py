@@ -102,12 +102,11 @@ class ContextReader:
             # Explicit compatibility/test pin. Production composition uses Storage.
             resolved_runlog_root = os.environ["OC_RUNLOG_ROOT"]
         elif storage_port.configured():
-            provider_home = storage_port.location(
-                "provider.hermes.home", purpose="provider")
-            resolved_runlog_root = os.path.join(provider_home, "memories", "runlogs")
+            resolved_runlog_root = os.path.join(
+                storage_port.provider_home("hermes"), "memories", "runlogs")
         else:
-            home = os.environ.get("HERMES_HOME") or os.path.join(_repo.REPO, "hermes-home")
-            resolved_runlog_root = os.path.join(home, "memories", "runlogs")
+            raise ContextReadError(
+                "Storage port is not configured; set OC_RUNLOG_ROOT only for an isolated test")
         self.runlog_root = os.path.abspath(os.path.expanduser(
             resolved_runlog_root))
         self.repo_root = os.path.abspath(repo_root or _repo.REPO)

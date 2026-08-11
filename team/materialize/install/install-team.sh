@@ -1,27 +1,22 @@
 #!/usr/bin/env bash
-# install-team.sh — 把 team 的声明安装/同步到 hermes-home/profiles/<role>/(运行实例)。
+# install-team.sh — 把 Team 声明安装到受管 Hermes Provider Home 的 profiles/<role>/。
 # ADR 0015:源 = roster + roles/<role>.md(=SOUL)+ skills/ + team/core/catalog.yaml + hands.yaml;Hermes 分发样板由 gen-profiles.py
 #   物化时生成到 .gen/profiles/<role>/(本脚本消费它)。单向 git→机器;运行态(memories/sessions/creds)永不动。
 #
 # 在容器内跑(hermes + pyyaml 都在容器里):
 #   docker compose exec -u hermes hermes-agent bash /one-creator/team/materialize/install/install-team.sh        # 默认建 default tier
 #   ... team/materialize/install/install-team.sh --all       # 含 optional 角色(team-consult/team-discuss 是 core,默认就建)
-#   ... team/materialize/install/install-team.sh --board <slug>  # 顺带建/切该项目看板(默认不建,通用安装与项目解耦)
 set -euo pipefail
-WITH_ALL=0; MAKE_BOARD=0; BOARD_SLUG="${OC_BOARD_SLUG:-}"; BOARD_WORKDIR="${OC_BOARD_WORKDIR:-}"
+WITH_ALL=0
 while [ $# -gt 0 ]; do case "$1" in
   --all) WITH_ALL=1;;
-  --no-board) MAKE_BOARD=0;;
-  --board) shift; BOARD_SLUG="${1:-}"; MAKE_BOARD=1;;
-  --board=*) BOARD_SLUG="${1#--board=}"; MAKE_BOARD=1;;
   *) echo "未知参数 $1">&2; exit 2;; esac; shift; done
-[ "$MAKE_BOARD" -eq 1 ] && [ -z "$BOARD_WORKDIR" ] && BOARD_WORKDIR="/workspace/$BOARD_SLUG"
 
 TEAM_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)"   # materialize/install/ → team/
 REPO_DIR="$(cd "$TEAM_DIR/.." && pwd)"
 CAPABILITY_CATALOG="$REPO_DIR/team/core/catalog.yaml"
 [ -f "$CAPABILITY_CATALOG" ] || CAPABILITY_CATALOG="$TEAM_DIR/core/resources.yaml"
-HOME_DIR="${HERMES_HOME:-$HOME/.hermes}"; PROFILES_DIR="$HOME_DIR/profiles"
+HOME_DIR="${HERMES_HOME:?HERMES_HOME must be the Storage-managed Hermes Provider Home}"; PROFILES_DIR="$HOME_DIR/profiles"
 command -v hermes >/dev/null || { echo "✗ 需在 hermes-agent 容器内跑(找不到 hermes)";>&2 exit 1; }
 echo "▶ team=$TEAM_DIR  →  HERMES_HOME=$HOME_DIR"; echo
 
@@ -61,9 +56,8 @@ for line in "${LINES[@]}"; do
   fi
   mkdir -p "$pdir"
 
-  # 1b) ★ADR 0016:把富描述(does+owns+does_not)写进原生 profile.yaml —— 原生 kanban_decompose 就是
-  #     按 description 路由的(kanban_decompose.py:87)。create 只在新建时设描述,这里对【已存在 profile 也更新】
-  #     成富版,否则原生路由只吃 does 短描述、准确率明显变差(实测)。
+  # 1b) 将 Role 富描述写入 Provider 原生 profile.yaml，用于人/网关选择 Role
+  #     与 resident run 的身份提示。Hermes 原生 Kanban/decompose 已退役，此处不授予路由或落卡权威。
   python3 - "$dist/profile.yaml" "$pdir/profile.yaml" <<'PY'
 import sys, yaml, os
 src, dst = sys.argv[1], sys.argv[2]
@@ -73,7 +67,7 @@ p = p or {}
 p["description"] = desc
 p["description_auto"] = False     # 关掉 LLM 自动描述,锁定我们的富描述
 yaml.safe_dump(p, open(dst, "w", encoding="utf-8"), allow_unicode=True, sort_keys=False)
-print("   ✓ profile.yaml 富描述(does+owns+does_not)写入 → 原生路由用它")
+print("   ✓ profile.yaml 富描述写入 → Role 身份/resident run 使用")
 PY
 
   # 2) SOUL.md(声明覆盖运行;备份既有)
@@ -153,7 +147,7 @@ PY
     # 5c) ★权限策略 = 全放宽(创始人决定,2026-06):defaultMode=bypassPermissions(= --dangerously-skip-
     #     permissions),手对自己 workspace 零摩擦全自治。机制仍是 CC 原生 permission(projector 按策略生成);
     #     此策略下无任何权限拦截 —— 安全靠:① 结构性(手的容器无 push主干/花钱/prod 凭证,
-    #     不可逆操作够不到)② SOUL 7 门软指令(gen-profiles)③ 撞门 kanban_block + report kind='gate'。
+    #     不可逆操作够不到)② SOUL 7 门软指令(gen-profiles)③ 经 Brain work_signal/report 留审计记录。
     #     ⚠️ 收紧回去:把下面 PERM 改成 {"defaultMode":"acceptEdits","deny":[...7门...]} 重跑即可。
     #     受控写:覆盖 permissions 键(显式清掉旧 deny/ask),不碰 enabledPlugins(避 merge bug #27247/#17832)。
     python3 - "$cc/settings.json" <<'PY'
@@ -226,16 +220,9 @@ for n in sk:
 PYSHELF
 done
 
-# 看板
-if [ "$MAKE_BOARD" -eq 1 ]; then
-  hermes kanban boards create "$BOARD_SLUG" --default-workdir "$BOARD_WORKDIR" --switch 2>/dev/null \
-    && echo "▶ 看板 '$BOARD_SLUG' 已建/切换" || echo "▶ 看板可能已存在(跳过)"
-fi
-
-# webui 项目视图物化(统一物化器,ADR 0040 续):registry × squad → 全局(default)+ per-profile scoped(实文件)。
-# 取代旧的全员软链方案(无 scope、绝对软链跨容器 dangling)。非致命:出问题只 warn。
-python3 "$TEAM_DIR/../brain-mcp/registry/projects_sync.py" \
-  || echo "⚠️ projects_sync(webui 视图物化)失败(跳过,不影响其余安装);可单独重跑"
+# Project workspace 视图不在此生成：本脚本只拿 Provider 子树，不能读取
+# `project.registry` / `project.squad`。该跨 store 投影由 Brain/admin 侧
+# `brain-mcp/domains/project/projects_sync.py` 执行。
 
 # 学习环 cron 脚本单源部署(ADR 0056 §3.3):repo 是唯一真相,$HERMES_HOME/scripts/ 的副本每次
 # install 重刷 —— 杜绝"repo 改了、部署副本还是旧 import 路径"的漂移(2026-07-02 实测已漂过一次)。
@@ -245,13 +232,13 @@ if [ -d "$HOME_DIR/scripts" ] || mkdir -p "$HOME_DIR/scripts" 2>/dev/null; then
     || echo "⚠️ oc-reflux-reflect.py 部署失败(跳过)"
 fi
 
-# root 跑(sudo)→ 归还 hermes-home 属主,否则 CC 手读不了 root 的 600 文件
+# root 跑(sudo)→ 归还 Provider Home 属主，否则 Hand 读不了 root 的 600 文件
 if [ "$(id -u)" = "0" ]; then
   for line in "${LINES[@]}"; do IFS='|' read -r r _ <<< "$line"; [ -d "$PROFILES_DIR/$r" ] && chown -R --reference="$HOME_DIR" "$PROFILES_DIR/$r" 2>/dev/null || true; done
-  echo "▶ root 运行 → 已 chown 回 hermes-home 属主"
+  echo "▶ root 运行 → 已 chown 回 Provider Home 属主"
 fi
 
-echo; echo "✅ team 已安装到 hermes-home。源在 team/core/roster.yaml + roles/<role>.md;改了它重跑本脚本即同步。"
+echo; echo "✅ Team 已安装到受管 Hermes Provider Home。源在 team/core/roster.yaml + roles/<role>.md;改了它重跑本脚本即同步。"
 echo "   全景:team/.gen/TEAM.md(materialize/compile/views/gen-team.sh 生成)· 路由:team/docs/routing.md · 手层:team/docs/HANDS.md"
 echo "   CC config:已据 team/core/catalog.yaml 写各 profile claude-code/settings.json(enabledPlugins)。"
 echo "   ⚠️ 真正装插件:CC 启动会按 settings 提示安装;headless 强装用 'CLAUDE_CONFIG_DIR=<profile>/claude-code claude plugin install <p>@<mkt>'。"

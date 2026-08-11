@@ -32,9 +32,15 @@ personal-assistant|hermes
 team-builder|hermes
 workflow-builder|hermes
 infra-manager|hermes
+project-manager|hermes
+goal-manager|hermes
+system-architect|hermes
+context-manager|hermes
+workitem-manager|hermes
 project-intent-manager|hermes
 project-learner|hermes
 ruthless-vc|claude-code
 notebook-gardener|hermes
 notebook-synthesizer|hermes
 notebook-editor|claude-code
+mcp-canary|claude-code

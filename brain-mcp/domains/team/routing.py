@@ -24,8 +24,8 @@ CC `/team` 拿 roster 描述、用自己的 Opus 读描述对任务自路由(源
 PLAN_CONTRACT = {
     "shape": "subtasks=[{title, body?, assignee?, depends_on?}]  # depends_on 是**本列表内的 0-based 下标**",
     "hard": [
-        "assignee 必须是 roster 里的真角色名 —— 不然卡会被 dispatcher 判 nonspawnable **搁死在板上**"
-        "(不报错、永不执行);拿不准就**留空**,别猜一个名字。",
+        "assignee 必须是 roster 里的真角色名，否则落图前校验会整批拒绝;"
+        "拿不准就**留空**,别猜一个名字。",
         "title 不能为空。",
         "depends_on 只能是本列表内的合法下标,不能越界、不能指向自己。",
         "依赖不能成环 —— 环里的卡永远不会 ready(**不报错,只是永远不动**)。",

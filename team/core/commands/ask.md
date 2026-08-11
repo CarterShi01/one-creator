@@ -1,7 +1,7 @@
 ---
 description: "落地之前先推敲:这个要求合不合理、时机对不对、视角对不对、天花板在哪;产物是一份丰富到位的 agent prompt。议事面 `/ask discuss` 召集多角色辩一轮"
 argument-hint: "<一个想法 / 一个问题 / 一句要求>;或 discuss <题目> 走议事面"
-# surfaces 退役(flat-artifact-kinds):投哪些手 = capability catalog hand label + capability-matrix。不进 Hermes(它是被问的脑本身)。
+# surfaces 退役(flat-artifact-kinds):投哪些手 = capability catalog hand label + capability-matrix。Hermes 直接使用同一 Brain MCP 面，不生成 slash command。
 ---
 
 # /ask — 把一个想法推敲到能交给 agent
@@ -174,8 +174,8 @@ panel 默认 `architect security`,chair 默认 `team-discuss`。
   纪要要留下来就走 `/learn`(沉淀)或 `/do`(变成活),由那两条路各自落点。
   **也不调用任何 `project_intent_*` mutation 或 Dream**；它只读现有 Project Intent，
   可以建议“应另行提出哪条 intent proposal”，但不能在质询途中偷偷维护图。
-  > 如果分歧点多到一次 `/ask` 解不完 —— 那就是一件活,`/do` 落 WorkItem 用 Hermes DAG 跑。
-  > **不要自己造第二套任务地图**,Hermes Kanban 是本地任务的唯一真相源。
+  > 如果分歧点多到一次 `/ask` 解不完 —— 那就是一件活，走 `/do` 落 WorkItem + Backlog DAG。
+  > **不要自己造第二套任务地图**；Backlog Card/DAG + `oc.db` lease/run event 是唯一执行真相。
 
 - **原话一字不改。** `verbatim` 只作为文本进 prompt 的定界块,**永不参与控制** ——
   不参与路由、不参与权限、不拼路径。

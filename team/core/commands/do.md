@@ -1,7 +1,7 @@
 ---
 description: "把一句意图放大成结构:系统判断要不要上板/建活/拆图/配队,一次摊开、一次点头落地,当前 session 立即推进"
 argument-hint: "<一句话>"
-# surfaces 退役(flat-artifact-kinds):投哪些手 = capability catalog hand label + capability-matrix。不进 Hermes(动词在 Hermes 是原生)。
+# surfaces 退役(flat-artifact-kinds):投哪些手 = capability catalog hand label + capability-matrix。Hermes 直接使用同一 Brain MCP 面，不生成 slash command。
 ---
 
 # /do — 把一句话变成一件可推进的事

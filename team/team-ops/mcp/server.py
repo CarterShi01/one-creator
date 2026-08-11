@@ -12,7 +12,6 @@
     python3 team/team-ops/mcp/server.py
 注册:team-builder profile config.yaml 的 mcp_servers 加一条 stdio command 指向本文件。
 """
-import glob
 import json
 import os
 import socket
@@ -33,16 +32,15 @@ def _storage():
     if REPO not in sys.path:
         sys.path.append(REPO)
     import storage
-    return storage if storage.configured() else None
+    if not storage.configured():
+        raise RuntimeError("OC Storage 未配置；Team MCP 不允许回退到 HERMES_HOME")
+    storage.require_activation(storage.OC_CORE_SCOPE)
+    return storage
 
 
 def _squad_path(slug):
     storage = _storage()
-    if storage is not None:
-        storage.require_activation(storage.OC_CORE_SCOPE)
-        return os.fspath(storage.location("project.squad", project=slug).path)
-    home = _hermes_home()
-    return os.path.join(home, "projects", slug, "squad.yaml") if home else None
+    return os.fspath(storage.location("project.squad", project=slug).path)
 
 
 def _run(cmd, timeout=90):
@@ -190,17 +188,22 @@ def _probe_hand(eng):
         except OSError:
             return "offline"
     if kind == "local-config":
-        cands = glob.glob("/home/*/.hermes/claude-code/.claude.json") + glob.glob("/home/*/.hermes/claude-code/.credentials.json")
+        try:
+            provider = os.fspath(_storage().provider_home("hermes").path)
+        except Exception:  # noqa: BLE001 — 探活必须 best-effort
+            return "unprobed"
+        cands = [os.path.join(provider, "claude-code", ".claude.json"),
+                 os.path.join(provider, "claude-code", ".credentials.json")]
         return "configured" if any(os.path.isfile(c) for c in cands) else "unprobed"
     return "unprobed"
 
 
 @mcp.tool()
 def team_hands() -> dict:
-    """列出现在接入的 L2 执行手(+ hand:none 脑 worker)+ 各自能力卡 + 在线状态(§8.1)。
+    """列出现在接入的平级 Hand + 各自能力卡 + 在线状态(§8.1)。
 
     派活/选手前调:据此把活派到对的手 —— coding/多文件→CC · Windows 桌面→Codex · 纯脑咨询治理→Hermes。
-    数据源:team/bridge/hands.yaml 的能力卡(strengths/constraints/seat/when_to_use)+ 现场探活。
+    数据源:team/core/hands.yaml 的能力卡(strengths/constraints/seat/when_to_use)+ 现场探活。
     status:online(在线)/configured(配好但未真探)/offline/planned(未真接)/unprobed。
     """
     try:
@@ -213,37 +216,22 @@ def team_hands() -> dict:
     return {"ok": True, "hands": hands}
 
 
-def _hermes_home():
-    storage = _storage()
-    if storage is not None:
-        return os.fspath(storage.provider_home("hermes").path)
-    h = os.environ.get("HERMES_HOME")
-    if h and os.path.isdir(os.path.join(h, "projects")):
-        return h
-    for c in glob.glob("/home/*/.hermes"):
-        if os.path.isdir(os.path.join(c, "projects")):
-            return c
-    return None
-
-
 @mcp.tool()
 def team_project_context(slug: str) -> dict:
     """聊某个具体项目的 team 建设时先调:拿该项目的 live 实况,据此给项目特定判断(§8.1)。
 
-    slug: 项目 slug(= board 名)。返回**脑侧聚合的原料**(不替你算缺口 —— 缺口你据此自己判断):
-    - squad:    该项目启用了哪些角色/装备(projects/<slug>/squad.yaml)
+    slug: 项目 slug。返回项目 Team 上下文：
+    - squad:    该项目启用了哪些角色/装备(`project.squad`)
     - identity: 项目画像(可选 about.yaml + 项目 memory 近期决策尾段)
-    - board:    看板各状态卡数(kanban/boards/<slug>/kanban.db;无专属板=null)
-    用法:回答"X 项目团队缺什么/谁来干"前先调,据 squad+identity+board 判断该项目真正缺的能力。
+    - work:     指向 Brain MCP 的 WorkItem/Backlog 查询面，不在 Team adapter 里二次解析业务数据。
+    用法:回答"X 项目团队缺什么/谁来干"前先调；进度与卡状态另调 Brain `work_*`/`recall_board`。
     """
     if not slug:
         return {"ok": False, "error": "需传 slug"}
-    storage = _storage()
-    hh = _hermes_home()
-    if not hh:
-        return {"ok": False, "error": "找不到 Hermes provider home"}
-    pdir = (os.fspath(storage.container_path("project.registry", project=slug))
-            if storage is not None else os.path.join(hh, "projects", slug))
+    try:
+        storage = _storage()
+    except Exception as error:  # noqa: BLE001
+        return {"ok": False, "error": str(error)}
     out = {"ok": True, "slug": slug}
     # squad
     try:
@@ -254,32 +242,23 @@ def team_project_context(slug: str) -> dict:
         out["squad"] = {"error": str(e)}
     # identity = 可选 about.yaml(人工策展)+ 项目 memory 近期尾段(reflux 沉淀)
     identity = {}
-    ap = (os.fspath(storage.location("project.about", project=slug).path)
-          if storage is not None else os.path.join(pdir, "about.yaml"))
+    ap = os.fspath(storage.location("project.about", project=slug).path)
     if os.path.isfile(ap):
         try:
             import yaml
             identity["about"] = yaml.safe_load(open(ap, encoding="utf-8"))
         except Exception:  # noqa: BLE001
             pass
-    mp = (os.path.join(os.fspath(storage.location(
+    mp = os.path.join(os.fspath(storage.location(
         "project.memory", project=slug).path), "memory.md")
-          if storage is not None else os.path.join(pdir, "memory.md"))
     if os.path.isfile(mp):
         identity["memory_tail"] = open(mp, encoding="utf-8").read()[-2000:]
     out["identity"] = identity or None
-    # board:每 slug 独立 kanban.db,只读聚合各状态卡数
-    bdb = os.path.join(hh, "kanban", "boards", slug, "kanban.db")
-    if os.path.isfile(bdb):
-        try:
-            import sqlite3
-            con = sqlite3.connect(f"file:{bdb}?mode=ro", uri=True, timeout=3)
-            out["board"] = dict(con.execute("select status, count(*) from tasks group by status").fetchall())
-            con.close()
-        except Exception as e:  # noqa: BLE001
-            out["board"] = {"error": str(e)}
-    else:
-        out["board"] = None
+    out["work"] = {
+        "authority": "brain-mcp",
+        "tools": ["work_list", "work_get", "recall_board", "work_changes"],
+        "note": "Team MCP 不直读 WorkItem/Backlog，避免形成第二个业务权威。",
+    }
     return out
 
 

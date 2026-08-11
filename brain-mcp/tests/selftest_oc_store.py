@@ -4,7 +4,7 @@
   ① 建库/建表幂等,重连不重复建;
   ② PRAGMA 真的生效(WAL / foreign_keys / busy_timeout)—— 设了没生效是最静默的一种失败;
   ③ `BEGIN IMMEDIATE` 事务出异常时**回滚**,不留半截数据;
-  ④ 路径解析跟着家走(与全仓其余 store 同一条规则),`OC_DB_PATH` 能钉死。
+  ④ 生产路径必须来自 Storage，`OC_DB_PATH` 只作为显式隔离测试 pin。
 """
 import os
 import shutil
@@ -27,7 +27,7 @@ def check(desc, cond, got=None):
 
 
 _TMP = tempfile.mkdtemp(prefix="oc-store-selftest-")
-_saved = {k: os.environ.get(k) for k in ("OC_DB_PATH", "OC_DB_HOME", "HERMES_HOME", "OC_MULTI_HOME")}
+_saved = {k: os.environ.get(k) for k in ("OC_DB_PATH",)}
 
 try:
     # ── ① 建库 / 幂等 ────────────────────────────────────────────────────
@@ -119,29 +119,14 @@ try:
     check("OC_DB_PATH 钉死路径", S.db_path() == os.path.abspath(db), S.db_path())
 
     del os.environ["OC_DB_PATH"]
-    os.environ["OC_DB_HOME"] = os.path.join(_TMP, "home-b")
-    check("OC_DB_HOME → <home>/oc.db",
-          S.db_path() == os.path.join(_TMP, "home-b", "oc.db"), S.db_path())
-
-    del os.environ["OC_DB_HOME"]
-    os.environ["HERMES_HOME"] = os.path.join(_TMP, "home-c")
-    os.environ.pop("OC_MULTI_HOME", None)
-    check("多家模式关 → 基础 home 下的 oc.db",
-          S.db_path().endswith(os.path.join("home-c", "oc.db")), S.db_path())
-
-    # 多家模式开 + principal → 落到那个人的家(与其余 store 同一条规则)
-    os.environ["OC_MULTI_HOME"] = "1"
+    raised = False
     try:
-        import home as HOME
-        expect = os.path.join(HOME.home_for("alice"), "oc.db")
-        check("多家模式开 → <home>/users/alice/oc.db",
-              S.db_path(principal="alice") == expect, S.db_path(principal="alice"))
-        check("路径里确实带用户段", "alice" in S.db_path(principal="alice"))
-    except Exception as e:  # noqa: BLE001
-        check("多家解析可用", False, e)
+        S.db_path(principal="alice")
+    except RuntimeError:
+        raised = True
+    check("未接 Storage 且无测试 pin → 响亮失败", raised)
 
     # ── ⑤ 版本倒挂必须炸(回滚代码但没回滚库)────────────────────────────
-    os.environ.pop("OC_MULTI_HOME", None)
     future = os.path.join(_TMP, "future.db")
     conn = sqlite3.connect(future)
     conn.execute("PRAGMA user_version=%d" % (S.SCHEMA_VERSION + 5))

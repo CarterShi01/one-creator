@@ -38,7 +38,8 @@ python3 project/materialize/model/validate_projects.py
 
 ## 与 oc-init 的关系
 
-`oc-init` **不写这一层** —— 它只写物化落点(`hermes-home/projects/<slug>/` + `<workdir>/.oc/`)。
+`oc-init` **不写这一层** —— 它只经 Storage 写 `project.registry`，并在本地写
+`<workdir>/.oc/` 可弃缓存。
 所以接入项目零摩擦,暴露的 Windows Server VPS(对 repo 只读)也能接入。新项目会先出现在
 物化层,`validate_projects` 报 ⚠「未声明项目」(软门,不阻断干活),补一条 yaml 即可。
 
@@ -61,8 +62,8 @@ python3 project/materialize/compile/apply.py <slug> --hand codex --workdir <项�
   不必污染 repo 内规则文件。
 - **无 hook 的手**(codex)→ `degrade`:项目身份只能落进 `rules_file` 才被看见,
   不加 `--rules` 等于白物化(CLI 会警告)。
-- **hermes** 的项目落点在 `hermes-home/projects/<slug>/`,由 `projects_registry.ensure()`
-  负责,本投影器不重复造。
+- **hermes** resident run 的 Project scope 由 Brain 从 Storage `project.registry` 注入；
+  不在 Provider Home 保存 Project/Squad/Memory 业务副本。
 
 托管块带 `BEGIN/END` 标记,幂等重写,**不吃块外的人手内容**。
 

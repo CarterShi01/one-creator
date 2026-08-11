@@ -2,7 +2,7 @@
 
 > 本地文件（gitignore，不进 GitHub）。大脑的「态势感知官」读它，结合我当下要做的事给规划提案。
 > 来源：人设/人际取自 idea-factory `config/founder.json`；机器/OC 能力取自 OC 项目现状。
-> 更新日期：2026-06-25
+> 更新日期：2026-08-12
 
 ## 人设 / 状态
 - 角色：一人公司创始人；**10 年资深全栈程序员 + 10 年产品经理**（能独立写代码，也能定义产品/需求/定价/GTM）。
@@ -21,18 +21,18 @@
 ## 工作 / 系统构建环境
 
 ### 机器架构（我做 OC 用的 4 台 · 同一私有 tailnet · 不写 IP）
-1. **Ubuntu 开发/主控机（新加坡云）** — 跑 Claude Code + Hermes（大脑）+ one-creator 开发；**设计权威 + repo 权威**；brain-mcp / webui 都在这台。
+1. **Ubuntu 开发/主控机（新加坡云）** — 跑 Brain MCP、Storage、Hermes Resident Provider、Claude Code 与 one-creator 开发；**设计权威 + repo 权威**；Cockpit / Hermes WebUI 都在这台。
 2. **Mac（本机笔记本）** — 主力交互机；经 tailscale 上 webui 看板 / notebook。
 3. **iPhone** — 移动操控（Happy 操控 Claude Code）+ 飞书通知/审批。
 4. **Windows VPS（新加坡）** — Codex 第二只手（执行/worker）；装 app/登录态/四层 MCP（浏览器/UIA/computer-use）；对 repo 只读。
 > 另有：北京一台**暴露测试 VPS**——不进核心 tailnet、对 GitHub 只读（隔离区，不算核心 4 台）。
 
 ### OC 系统能力（我手上的「一人公司 AI 操作系统」放大器）
-OC = glue-only 缝在协议三角（AG-UI/MCP/A2A）上：**Hermes（大脑）+ webui（看板）+ 开源的手（CC/Codex）+ hermes-home（记忆，git 备份）**。当前能力（按价值排序）：
-1. **团队管理 + 看板编排**：team as-code 名册（~31 角色），kanban dispatcher 自动拆目标 → 派卡给最小权限 subagent；两只手 CC(Ubuntu) / Codex(Windows) 经 brain-mcp 桥协作。
+OC = glue-only 缝在协议三角（AG-UI/MCP/A2A）上：**接入体验 + Brain MCP 控制中心 + 领域公民 + Storage 托管**。Hermes、CC、Codex 是平级 Hand；Hermes 另以 Resident Agent Provider 身份处理外部交互和定时触发。当前能力（按价值排序）：
+1. **团队管理 + 工作编排**：team as-code 名册，WorkItem/Backlog DAG + Brain lease 分派给明确 Hand；Hermes/CC/Codex 经同一 Brain MCP 业务面协作。
 2. **学习回流**：`/learn` 人工策展 + 每周 reflect 把踩过的坑炼成可复用 skill 回脑。
-3. **Hermes cron pipeline**：定时自动化（情报采集 / 汇总 / 巡检）。
-4. **标准与记忆层**：ADR（架构决策）· notebook（思想）· **ambient（物理世界，即本系统）** · 信息交互官（飞书 IM 进出）· workflow 定义层。
+3. **Resident trigger pipeline**：Hermes 承接 Gateway、外部事件与 cron 触发，业务 mutation 回到 Brain。
+4. **标准、记忆与数据托管**：ADR（架构决策）· notebook（思想）· **ambient（物理世界，即本系统）** · 信息交互官（飞书 IM 进出）· workflow 定义层 · Storage Catalog/Central Desk。
 
 ## 投资 / 财务
 - 目前只声明启动资金 **6 万人民币（自有）**，见「人设」。其余持仓/敞口待补。

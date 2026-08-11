@@ -72,8 +72,9 @@ $OC_STORAGE_ROOT/durable/git/projects/<project>/work/<wi_id>-<slug>/
 领域 ref 不含机器、Hand 或绝对路径。`memory_space.unit_dir()` 从 Storage `work.unit` 取得活目录；关单后
 可在同一 collection 移入 `_archive/<unit>`，resolver 仍让原 `work://` ref 可读。
 
-未设置 `OC_STORAGE_ROOT` 时 legacy resolver 只服务迁移/测试;生产选择 Storage 后必须同时激活
-`memory-work` 与 `oc-core`，禁止 Work Unit 已写新根而 WorkItem DB 仍写旧 Home 的半切状态。
+生产未设置 `OC_STORAGE_ROOT` 或未同时激活 `memory-work` 与 `oc-core` 时直接失败；显式路径 pin
+只服务隔离测试，旧源只由迁移工具读取。运行期没有 legacy resolver，因而不存在 Work Unit 写新根、
+WorkItem DB 写旧 Home 的半切模式。
 `board_ref` 必须是 context ref 的严格投影，单段或跨 unit 引用在落盘前拒绝。
 
 ## 3. WorkItem 与 Work Unit 的分工

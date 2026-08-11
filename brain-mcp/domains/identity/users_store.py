@@ -99,18 +99,14 @@ def _sha256(text):
 
 # ── 落点 ────────────────────────────────────────────────────────────────────
 def root():
-    """Platform authority container from Storage, or the pre-cutover root."""
+    """Platform authority container from Storage; override is test-only."""
     if storage_port is not None and storage_port.configured():
         return storage_port.container("platform.users")
     override = os.environ.get("OC_PLATFORM_ROOT")
     if override:
         return os.path.abspath(os.path.expanduser(override))
-    home = os.environ.get("HERMES_HOME")
-    if not home:
-        # brain-mcp/tenancy → brain-mcp → repo
-        repo = os.path.dirname(os.path.dirname(_HERE))
-        home = os.path.join(repo, "hermes-home")
-    return os.path.join(os.path.abspath(os.path.expanduser(home)), PLATFORM_DIR)
+    raise UserStoreError(
+        "Storage port is not configured; set OC_PLATFORM_ROOT only for an isolated test")
 
 
 def path():
@@ -451,7 +447,7 @@ _init_dummy()
 def _main(argv=None):
     import argparse
     ap = argparse.ArgumentParser(description="OC 平台用户表(owner 私域面)")
-    ap.add_argument("--path", default=None, help="覆盖平台目录(默认由 Storage/legacy adapter 解析)")
+    ap.add_argument("--path", default=None, help="显式管理员/测试目录；生产默认由 Storage Catalog 解析")
     sub = ap.add_subparsers(dest="cmd")
 
     b = sub.add_parser("bootstrap", help="建第一个 owner(没人能给自己发邀请)")

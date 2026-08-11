@@ -84,7 +84,7 @@ def storage_managed():
 
 
 def root():
-    """项目集合根。Storage 已接线时来自 Catalog；否则仅供隔离单元测试。
+    """项目集合根。Storage 已接线时来自 Catalog；否则须由隔离测试显式钉根。
 
     ⚠️ **不经 `home_for(principal)`** —— 这是刻意的,不是漏接。Memory 是中心化的:
     一个部署一个空间,按 project 切、不按 user 切(见模块 docstring 第 3 条)。
@@ -95,12 +95,8 @@ def root():
     override = os.environ.get("OC_MEMORY_ROOT")
     if override:
         return os.path.abspath(os.path.expanduser(override))
-    home = os.environ.get("HERMES_HOME")
-    if not home:
-        here = os.path.dirname(os.path.abspath(__file__))
-        home = os.path.join(os.path.dirname(os.path.dirname(os.path.dirname(here))),
-                            "hermes-home")
-    return os.path.join(os.path.abspath(os.path.expanduser(home)), "memory")
+    raise MemorySpaceError(
+        "Storage locations are not configured; set OC_MEMORY_ROOT only for an isolated test")
 
 
 def is_unit(name):

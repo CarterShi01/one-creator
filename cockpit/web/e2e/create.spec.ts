@@ -21,7 +21,7 @@ test("任务页内表单创建 Brain 工作项", async ({ page }) => {
   // 页面已经回答了"建哪类对象",弹窗里不得再出现对象切换器
   await expect(page.getByRole("radiogroup", { name: "创建对象" })).toHaveCount(0);
   await expect(
-    page.getByText("WorkItem 业务承诺 · Hermes root Card · Project × WorkItem Context"),
+    page.getByText("WorkItem 业务承诺 · Backlog root Card · Project × WorkItem Context"),
   ).toBeVisible();
   await dialog.getByLabel("标题", { exact: true }).fill("建立 WorkItem 创建面");
   await dialog
@@ -29,7 +29,7 @@ test("任务页内表单创建 Brain 工作项", async ({ page }) => {
     .fill("让 founder 能从 Cockpit 创建粗粒度工作项。");
   await dialog
     .getByLabel(/成功判据/)
-    .fill("Brain 返回 opaque WorkItem ID\n幂等绑定 Hermes root Card");
+    .fill("Brain 返回 opaque WorkItem ID\n幂等绑定 Backlog root Card");
   await page.getByRole("button", { name: "确认创建" }).click();
 
   await expect(
@@ -38,7 +38,7 @@ test("任务页内表单创建 Brain 工作项", async ({ page }) => {
   expect(submitted).toMatchObject({
     title: "建立 WorkItem 创建面",
     objective: "让 founder 能从 Cockpit 创建粗粒度工作项。",
-    success_criteria: ["Brain 返回 opaque WorkItem ID", "幂等绑定 Hermes root Card"],
+    success_criteria: ["Brain 返回 opaque WorkItem ID", "幂等绑定 Backlog root Card"],
     labels: { kind: "feature", source: "founder", horizon: "this-cycle" },
     execution_policy: {
       coordinator_role_ref: expect.any(String),

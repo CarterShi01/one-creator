@@ -1,85 +1,63 @@
 ---
 name: oc-user-dimension
-description: OC 的多项目组织(Hermes 实例/user/profile/workspace 四层不能混)+ 用户维度(单租户多成员:声明期不分区、运行期恒有唯一 owner;User/Principal × Role/Profile × Hand/Engine 三根正交轴;X-OC-Principal 入口必剥;contextvars 不改 os.environ)。碰多用户、身份隔离、profile vs workspace、team infra 归属这类活先读这个。原是 CLAUDE.md 常驻段,渐进式暴露重设计(2026-08-07)搬到这里按需读。
-version: 1.0.0
+description: OC 的多项目与多用户模型：Storage instance/principal/role-profile/project workspace 四层不能混；User/Principal × Role/Profile × Hand/Engine 三轴正交；运行态按 principal 归属，地址只经 Storage Catalog；X-OC-Principal 入口必剥，逐请求身份用 contextvars。碰多用户、身份隔离、profile vs workspace、team infra 归属时先读。
+version: 2.0.0
 license: internal
 metadata:
   hermes:
-    tags: [architecture, multi-tenancy, identity, system]
+    tags: [architecture, multi-tenancy, identity, storage, system]
 ---
 
-## 多项目组织:一个 Hermes 资源脑、N 个 workspace + 两层记忆
+## 多项目组织：一个 OC Storage 实例、N 个 principal、N 个 Project
 
-**四层别混(成本/数量天差地别):**
-- **Hermes 实例** = 资源管理/记忆/可选协调的常驻服务 → **不为任何项目重启**。
-  这不表示每个 Task 都以 Hermes 为主;Task 的 coordinator 可空或是别的 Agent。
-  > ⚠️ 2026-08-04 补的限定:这条的论据是"跨项目复利",管的是**项目**轴。
-  > **用户是另一根轴** —— 跨用户没有复利可杀。多用户下每人一个家
-  > (`hermes-home/users/<user>/`),是否配独立执行容器由 `OC_MULTI_HOME` 决定,
-  > 与"不为项目重启"不冲突。
-- **user(家)** = 一个人的身份边界:记忆 / 会话 / 凭证 / 项目物化 / 归属 → **每人 1 个**。
-  它是 profile 的**上一层容器**,不是 profile 的一种。见 §用户维度。
-- **profile** = **角色席位**(SOUL+skills+模型),物理住在家里(`profiles/<role>/`)→ 由
-  `team/core/roster.yaml` 声明、物化下来,**跟角色走不跟人走**。
-  ⚠️ profile 是**状态隔离,不是文件系统沙箱**(它不阻止 agent 访问目录外;MCP 还可能跨界泄漏),真隔离靠 sandbox / terminal.cwd 纪律或独立实例。
-- **workspace** = 当前工作目录(= 某个项目 repo,`terminal.cwd`)→ **每项目 1 个**,webui 里随手切。**切 workspace = 同一个脑换个目录干活,不是开第二个脑。**
+**四层别混：**
 
-→ **多项目用 workspace(每 repo 一个),不用 profile;profile 只为换身份。** "每项目一个 Hermes/profile" 是反模式(浪费 + 杀掉跨项目复利,且被社区/维护者实践推翻)。
+- **Storage instance** = 一个 OC 部署的统一数据托管根 `$OC_STORAGE_ROOT`。它管理地址、介质、隔离、原子性与恢复，不是 Agent，也不拥有业务语义。
+- **principal** = 一个人或服务身份的归属边界。其运行态 DB、Desk、Memory 等由 Catalog 按 principal 结构化寻址，不靠切换环境变量模拟。
+- **role/profile** = 角色定义（SOUL + skills + model/bindings），由 `team/core/roster.yaml` 声明，再投影到 Hermes、Claude Code、Codex 等 Hand。它跟角色走，不跟用户或项目走。
+- **project workspace** = 一个项目的代码/工作目录。切 workspace 只是换当前项目，不会创建新的 Storage instance、principal 或 Agent 身份。
 
-**两层记忆(全行业一致 —— Cline/Continue/OpenHands/Mem0/Letta + Hermes 维护者都这么切):**
-> **全局/共享层**(你是谁、偏好、跨项目约定、可复用 skill)+ **每项目/隔离层**(项目上下文、代码、决策、会话),**冲突时项目层优先**。
+Hermes 在这里有且只有两个身份：与 CC/Codex 平级的 Hand，以及负责外部交互和定时触发的常驻 Agent Provider。`provider.hermes.home` 只是它的受管原生状态，不是 OC 用户家、Project 根、Memory authority 或 Work/Kanban authority。
 
-落地到 one-creator(谁放哪):
+## 数据放置
 
-| | 全局/共享(跟你走) | 每项目/隔离 |
-|---|---|---|
-| 内容 | 用户画像、偏好、跨项目约定/教训、可复用 skill/tool/config | 项目上下文、代码、决策、会话、进度 |
-| 放哪 | `hermes-home/memories`(USER.md/MEMORY.md/runlogs)+ **one-creator repo**(声明的 skill/tool/config) | `oc-hands-workspace/<project>/`(代码 + 决策 + repo 内 AGENTS.md 上下文)+ 各自 session |
+地址必须经 Storage Catalog 解析，精确 StoreSpec 见 `storage/core/layout.yaml`：
 
-**反模式:** ① 每项目一个实例/profile;② 以为 profile 能隔离文件系统;③ 把项目细节灌进全局 MEMORY(跨项目污染——头号反模式);④ **用 profile 表达用户**(见下)。
+| 数据 | Authority / 地址面 |
+|---|---|
+| 平台用户与 ownership | `platform.users` / `platform.ownership` |
+| principal 事务运行态 | `work.runtime-db` → `state/tenants/<principal>/oc.db` |
+| Project registry / squad / memory | `project.*`，按 project ref 寻址 |
+| 全局与项目 Memory | `memory.global` / `project.memory` |
+| Project 外普通文件 | `desk://<principal>/...` |
+| Hermes 原生 config/cron/session/private memory/profile | `provider.hermes.home` |
 
+项目代码仍归各项目 repo；Notebook 仍是联邦 authority。统一 Storage 根不等于把所有数据放进同一种介质。
 
-## 用户维度(单租户多成员)
+## 用户维度（单租户多成员）
 
-**一句话:除 team infra 外,一切运行期资源按用户切;用户轴挂在 `HERMES_HOME` 层级,不挂 profile。**
+判据是：**声明期共享，运行期归人。**
 
-判据一条:**声明期的不分区,运行期的归人。**
-- **声明期**(人写进 repo、评审、版本化、越共享越值钱)→ 不分区:
-  roster/resources/hands、infra 能力注册表、project/goal/area 声明、schema 与标准。
-- **运行期**(系统跑出来的、无界增长、串台即事故)→ 恒有唯一 owner:
-  WorkItem、Card/Run、cron、会话、记忆、凭证、项目物化、手(admission token)。
+- 声明期：roster/catalog/hands、infra 能力注册、Project/Goal/Area schema 与设计标准，放在受版本控制的声明真相源，不按用户复制。
+- 运行期：WorkItem/Record/Lease/Session、Desk、Memory、凭证、provider session 等，必须有明确 scope；principal 数据通过 Catalog 结构化分区。
 
-**为什么用户轴不能是 profile:** `team/core/hands.yaml` 把 profile 定死为
-`hermes-home/profiles/<role>` —— profile **就是角色**(roster 今天 30 个),且它是**分发单元**
-(内容件是拷进去的)。把用户也压上去 = 30×N 份物化,还会逼着 team infra 按用户分叉,
-与上面那条判据自相矛盾。
+**为什么用户轴不能是 profile：** profile 是角色分发单元。用 profile 表达用户会产生 `角色数 × 用户数` 的副本，并把职责身份与数据 owner 混为一谈。
 
-**正解是读懂既有布局:** Hermes 里「切 profile」本来就是「换一个 `HERMES_HOME`」
-(`brain-mcp/bridge/sourcing/oc-reflux-reflect.py`),而 profile 物理住在家里面。
-家可嵌套,用户是 profile 的**上一层容器**:
+三根正交轴：
 
-```text
-hermes-home/_platform/           ← 平台层:用户表 · 归属旁表(不属于任何用户)
-hermes-home/users/<user>/        ← 用户家:memories · sessions · cron · claude-code · projects
-  profiles/<role>/               ← 角色席位,从共享 roster 物化
-```
+1. **User/Principal**：归属与隔离。
+2. **Role/Profile**：职责与能力绑定。
+3. **Hand/Engine**：由谁执行；Hermes、CC、Codex 都只是 Hand 选择。
 
-切用户与切角色**是同一个 env 机制的两个嵌套层级**,零新抽象。
+## 不变量
 
-**三根正交轴**(ADR 0081 三轴 + 第一根;A2A 那根本来就没启用,ADR 0091 一并收掉):
-**User/Principal**(归属与隔离)× **Role/Profile**(职责)× **Hand/Engine**(执行席位)。
+- 一个资源恰好一个 owner；共享的是可见性，不是 ownership。
+- 认不出身份就是匿名，不得回退为 founder。
+- `X-OC-Principal` 只能由可信边界注入；外部入口必须先剥离调用方伪造的同名 header。
+- 项目锚只表达 project，不携带用户；principal 来自认证。
+- 逐请求身份用 `contextvars`，绝不修改进程全局 `os.environ`。
+- 业务代码不得读取 `HERMES_HOME`、`OC_STORAGE_ROOT` 后自行拼地址；只能持逻辑 ref 并调用 Storage port。
+- profile 是运行配置隔离，不是文件系统安全沙箱；真正隔离靠最小挂载、sandbox、principal-scoped handle 与领域 visibility。
+- Hermes Provider Home 的私有 memory/session 不得冒充 OC Memory/Session authority。
 
-> ⚠️ **ADR 0091(2026-08-05)**:能力面不再是一根轴 —— 认证是**唯一**的权限边界,
-> 通过即全能力。hand/orchestrator 双面与座舱 partner 分级已退役。
-> **User/Principal 这根轴只管数据归属,不再管能力。**
-
-**不变式:**
-- 一个资源恰好一个 owner,**所有权永不共享**;共享的只是可见性。
-- **认不出身份 = 匿名,不是创始人。** 任何"兜底成 founder"的默认都是灾难。
-- `X-OC-Principal` 只由可信边界注入,**入口必剥**(`cockpit/gateway/src/proxy.ts` 的 STRIP)。
-- 锚(`.oc/project`)**不带用户**:用户来自 token,项目来自锚。
-- 逐请求身份用 **contextvars**,**绝不改 `os.environ`**(那是进程全局的 = 并发串号)。
-
-设计见 [`docs/briefs/user-dimension-account-and-onboarding-spec-and-plan.md`](docs/briefs/user-dimension-account-and-onboarding-spec-and-plan.md),
-实施与实际落地见 [`docs/briefs/user-dimension-implementation-plan.md`](docs/briefs/user-dimension-implementation-plan.md)。
-
+Canonical 设计见 `docs/design/storage-plane.md`、`docs/design/tenancy.md`、`docs/design/team-meta-model.md`；实施史见 `docs/briefs/user-dimension-implementation-plan.md`。

@@ -26,7 +26,7 @@ def main(argv=None):
     if errors:
         return 1
     model = api.model(core_dir)
-    print("PASS Infra core (%d Machines · %d Hands · %d Components)" % (
+    print("PASS Infra core (%d Machines · %d Hands · %d Components · Hermes 2-identity contract)" % (
         len(model["machines"]), len(model["hands"]), len(model["components"])))
     return 0
 

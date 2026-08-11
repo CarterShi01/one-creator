@@ -89,7 +89,6 @@ class StoreSpec:
     normal_read: NormalRead
     provider: str | None = None
     secret_policy: str | None = None
-    legacy_path: str | None = None
 
     @classmethod
     def from_mapping(cls, raw: Mapping[str, Any]) -> "StoreSpec":
@@ -100,7 +99,6 @@ class StoreSpec:
                 path=str(raw["path"]), durability=Durability(raw["durability"]),
                 backup=str(raw["backup"]), normal_read=NormalRead(raw["normal_read"]),
                 provider=raw.get("provider"), secret_policy=raw.get("secret_policy"),
-                legacy_path=raw.get("legacy_path"),
             )
         except (KeyError, TypeError, ValueError) as exc:
             raise StorageLocationError("invalid StoreSpec: %s" % exc) from exc
@@ -111,7 +109,7 @@ class StoreSpec:
             "scope": self.scope.value, "path": self.path,
             "durability": self.durability.value, "backup": self.backup,
             "normal_read": self.normal_read.value, "provider": self.provider,
-            "secret_policy": self.secret_policy, "legacy_path": self.legacy_path,
+            "secret_policy": self.secret_policy,
         }
 
 

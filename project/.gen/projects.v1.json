@@ -36,7 +36,7 @@
       "title": "Notebook Manager",
       "category": "knowledge",
       "area": "learning",
-      "description": "个人知识库本体及其管理机制 —— 独立 repo(CarterShi01/oc-notebook-bus),物理住 one-creator/notebook、容器内挂 /notebook,SilverBullet 承载,host cron notebook-backup.sh 双向同步。**与大脑记忆的分工**:hermes-home/memories 是有界精选的 索引(每轮注入系统提示、有字数上限),这里是**无界的知识正文**——大脑只放指针,详情在这。 没有 PR/CI/协作,故不用 gh;版本控制由 auto-backup 在手之下自动完成。 知识沉淀、笔记结构、导入(Notion 等)、备份恢复的活派到这里。",
+      "description": "个人知识库本体及其管理机制 —— 独立 repo(CarterShi01/oc-notebook-bus),物理住 one-creator/notebook、容器内挂 /notebook,SilverBullet 承载,host cron notebook-backup.sh 双向同步。**与 OC Memory 的分工**:Storage `memory.global` / `project.memory` 是有界精选事实与索引，这里是**无界的知识正文**——Memory 只放指针,详情在这。 没有 PR/CI/协作,故不用 gh;版本控制由 auto-backup 在手之下自动完成。 知识沉淀、笔记结构、导入(Notion 等)、备份恢复的活派到这里。",
       "exposure": "public",
       "goals": [
         "weekly-intake"

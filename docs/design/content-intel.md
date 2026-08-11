@@ -40,7 +40,7 @@ CLI:`extract.py --url <链接> | --image <截图> | --text "<文本>"` → JSON 
 DAG:`read(researcher) → analyze(researcher) → evolve(researcher)`。
 - inputs:`source_url / source_text / source_kind / slug`。
 - 产出:「OC 可借鉴评估报告」→ notebook(`/notebook/knowledge/oc-content-intel/`,可搜索)→ `lark_notify` 推飞书。
-- 信息交互官创建 WorkItem/root graph:`workflow.py instantiate oc-content-intel.yaml --project-ref project://one-creator --set source_url=.. source_text=.. source_kind=.. slug=..`,然后回"已受理,报告稍后"(报告由 Hermes Cards 异步产出,不在本轮等)。
+- 信息交互官创建 WorkItem/root graph:`workflow.py instantiate oc-content-intel.yaml --project-ref project://one-creator --set source_url=.. source_text=.. source_kind=.. slug=..`,然后回"已受理,报告稍后"(报告由 Backlog Cards 按 Role/Hand 异步产出,不在本轮等)。
 
 ## 4. 三条内容入口(创始人工作流)
 

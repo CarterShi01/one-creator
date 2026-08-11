@@ -1,10 +1,10 @@
-"""brain-mcp · work_api — EXECUTE 纵切(L2 意图层,docs/design/interaction-alignment.md §9)。
+"""brain-mcp · work_api — EXECUTE 纵切的统一 Hand 意图面。
 
-外部手干活的意图:领卡(work_next)→ 读上下文(work_context)→ 自陈(work_signal)→
-存活轮询(work_alive)→ 查增量(work_changes)→ 上报(work_report)。每个意图薄包装原生适配层 kanban_tools(L3),
-**不自己碰 hermes_cli**。hand + cockpit 两面都注册(执行能力两面都要)。
-
-手不直接改 board 控制态(complete/block 归 bridge 原生做,ADR 0010)——手只 work_signal,bridge 落地。
+领卡(work_next)→读上下文(work_context)→自陈(work_signal)→存活/增量/上报。
+各意图薄包装 Brain Execution 与 Storage-backed WorkItem/Backlog/lease，不碰
+Hermes 原生 Kanban。CC/Codex 通常从 `/work` 进入；被明确启动的 Hermes Role
+处理 OC Card 时也使用同一面。手不直写 board 控制态，`work_signal`
+经租约校验后由 Brain 落地。
 """
 import datetime as DT
 
@@ -33,16 +33,15 @@ _CHANGE_EVENT_KINDS = frozenset({
 
 
 def _pickup_boards(project_board, viewer):
-    """领卡该扫哪些板。读不到 WorkItem 就**只回项目板**,不回空。
+    """从 WorkItem authority 派生本 Project/owner 的 Backlog unit boards。
 
-    这层薄包装存在的唯一理由是**兜底方向**:`workitem_boards` 不可用(缺依赖、
-    存储不可达)时必须退回改造前的行为(只扫项目板),而不是退回"一块板都不扫"。
-    前者最坏是"看不见 wi_ 板上的卡"(= 今天的现状),后者是"一张卡都领不到"。
+    Backlog 不存在单段 Project board；WorkItem/runtime store 不可读时必须
+    fail-closed 回空，不伪造 fallback 地址。保留这个薄 helper 作为 usecase 注入接缝。
     """
     try:
         return BOARDS.pickup_boards(project_board, owner=viewer)
-    except Exception:  # noqa: BLE001
-        return ([project_board] if project_board else []), False, 0
+    except Exception:  # noqa: BLE001 -- address guesses are worse than a disclosed empty scan.
+        return [], False, 0
 
 
 def _now_iso():
@@ -472,9 +471,9 @@ def register(mcp, *, io, persona=None):
                           body: str | None = None, by: str = "claude-code", run_id: int | None = None,
                           project: str | None = None, board: str | None = None,
                           ctx: Context | None = None) -> dict:
-        """内环 OUTBOX 上报(ADR 0008 表 A)。你在做一张卡(内环),只写"关于这张卡自己的事实";Hermes 读
-        board/events 后决定怎么编排。规则:crosses=none(本卡 scope 内)→留内环、别上报、直接做;
-        crosses≥role/project→work_report kind='discovery' 带 suggest_role/target_project(供 Hermes 路由);
+        """内环 OUTBOX 上报(ADR 0008 表 A)。你在做一张卡(内环),只写"关于这张卡自己的事实";
+        Brain/Execution 将事件供座舱与后续 Role 消费。规则:crosses=none(本卡 scope 内)→留内环、别上报、直接做;
+        crosses≥role/project→work_report kind='discovery' 带 suggest_role/target_project(供 Brain 路由);
         done/fail/blocked=自陈事件。run_id 传 work_next 拿到的值(run-scoped, ADR 0010)。
         **内环永不改 board 结构**——只投事件。kind ∈ {status,done,fail,blocked,discovery}。"""
         import report_work

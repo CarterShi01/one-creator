@@ -3,7 +3,7 @@ doc: design-index
 title: "OC 设计文档体系 — 当前状态单一真相源 + ADR↔章节 provenance 机制"
 status: current
 adrs: ["0022", "0023", "0026", "0027", "0028", "0030"]
-last_reconciled: "2026-08-08"
+last_reconciled: "2026-08-12"
 ---
 
 # OC 设计文档(`docs/design/`)
@@ -11,7 +11,10 @@ last_reconciled: "2026-08-08"
 > **这里是 OC 当前状态的单一真相源。** 想知道"系统现在怎么设计的" → 读这里,**不用读几十篇 ADR**。
 > 由 ADR-0022 确立(机制见下)。
 >
-> **OC 是什么(一句话)**:一人公司的 AI 操作系统 —— 一层薄 glue,把**可移植的脑**(Hermes:记忆/super-team/看板/自进化)、**可换的兵团之手**(CC·Codex·浏览器·电脑用,跨机)、和它们之间的**原生 kanban 管道**缝成一个能复利放大、永不锁死的系统;**能借就借、只缝不造**。完整定义见 [`system-model.md`](system-model.md)。
+> **OC 是什么(一句话)**:超级个体的上下文操作系统 —— 一层薄 glue，把接入与可换的 Hand、
+> Brain MCP 控制中心、业务一级公民和 Storage Custody 缝成一个能复利放大、永不锁死的系统。
+> Hermes 是平级 Hand + 常驻 Gateway/外部事件/cron Provider，不是系统母体。完整定义见
+> [`system-model.md`](system-model.md)。
 
 ## 四层真相(别混)
 
@@ -134,18 +137,20 @@ last_reconciled: "2026-08-08"
 
 ## 不要混:决策 / 当前状态 / 学习 / 记忆(四工件定位)
 
-OC 里几个东西都碰"项目知识",看似重叠,定位其实正交。判据靠**两条轴:受众(人 vs 大脑)+ 内容性质(审慎决策 vs 涌现学习)**。
+OC 里几个东西都碰"项目知识",看似重叠,定位其实正交。判据靠**两条轴:受众(人 vs agent)+ 内容性质(审慎决策 vs 涌现学习)**。
 
 | 工件 | 受众 | 内容 | 生命周期 | 住哪 |
 |---|---|---|---|---|
 | **ADR**(`docs/adr/`) | **人** | **审慎的架构决策**(有选项+取舍+论证) | 不可变、append-only(supersede) | 项目 repo(随代码) |
 | **设计文档**(本目录) | **人** | **当前状态**(系统现在怎么设计的) | 可变、永远最新(HEAD) | 项目 repo |
-| **项目记忆**(`hermes-home/.../projects/<slug>/memory.md`,reflux 落点) | **大脑(LLM)** | 该回忆的**事实/学习**(给脑推理用) | 累积 | hermes-home(脑) |
-| **全局记忆**(MEMORY.md/USER.md) | **大脑** | 跨项目高层事实 + 用户画像 + **指针** | 精选、有界 | hermes-home(脑) |
+| **项目记忆**(`memory://project/<slug>/…`) | **所有获授权 Hand/agent** | 项目长期事实、经验与指针 | 累积 | Storage `project.memory` |
+| **OC 全局记忆**(`memory://global/…`) | **所有获授权 Hand/agent** | 跨项目精选事实与指针 | 精选、有界 | Storage `memory.global` |
+| **Hermes 私有记忆**(`provider.hermes.home/memories`) | **Hermes Provider** | Provider 人格、会话注入与私有学习 | Provider policy | Storage 托管的 Provider Home |
 
-> **reflux** 不是存储,是把"手执行学到的东西"回流进上面两层记忆 + skill 的**管道**(嘴搬到手后续大脑学习闭环命脉)。
+> **reflux** 不是存储,是把 Hand 执行学到的东西分流到 OC Memory、项目材料或 Team draft 的管道。
 
-**判据**:有"选项+取舍+论证"→ **ADR**;只是个该记住的事实/教训 → **记忆**(经 reflux)。**联邦原则**(CLAUDE.md):project 级关键决策 → repo(随代码,不进大脑);大脑记忆只放高层事实 + **指针,引用而不吞并**——大脑记忆 POINT 到 ADR,不复制它。
+**判据**:有"选项+取舍+论证"→ **ADR**;只是个该记住的事实/教训 → **Memory**(经 reflux)。
+**联邦原则**(CLAUDE.md):project 级关键决策 → repo(随代码);OC Memory 放高层事实 + **指针，引用而不吞并**。
 **重叠红线**:reflux 别去收"审慎决策"(那是 ADR 的活);ADR 别去装"当前状态参考"(那是设计文档的活,否则 ADR 会过期说谎)。
 
 ### ⚠️ 去锚定:ADR 是档案,不是推理上下文(ADR-0023)

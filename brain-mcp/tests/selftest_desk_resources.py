@@ -89,7 +89,8 @@ def main():
         # Full Context Resources path:declaration parser -> ContextReader handler -> Desk adapter.
         token = PC.set_current("carter")
         try:
-            reader = ContextReader("carter", "worker", declarations={}, desk=surface)
+            reader = ContextReader("carter", "worker", declarations={}, desk=surface,
+                                   runlog_root=root / "runlogs")
             combined = context_resources.ContextResources("carter", "worker", reader=reader)
             through_context = combined.read(uri, byte_budget=4)
             roots = combined.list_(visibility="partner")["resources"]

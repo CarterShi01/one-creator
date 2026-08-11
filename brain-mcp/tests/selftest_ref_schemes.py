@@ -28,6 +28,7 @@
 import os
 import re
 import sys
+import tempfile
 
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 import _paths  # noqa: F401,E402
@@ -124,6 +125,10 @@ check("★ 负例一律 None(穿越 / 非法单元 / 未注册 scheme 同貌)", 
 # ── ⑦ memory_space 的第二道(布局)与 parse_ref 的第一道(语法)不重不漏 ────
 sys.path.insert(0, os.path.join(BRAIN, "domains", "memory"))
 import memory_space as MS  # noqa: E402
+
+# Isolated-test pin: production composition resolves this through Storage.
+_MEMORY_ROOT = tempfile.mkdtemp(prefix="oc-ref-schemes-")
+os.environ["OC_MEMORY_ROOT"] = _MEMORY_ROOT
 
 check("memory_space 认单元 ref", MS.parse_work_ref("work://one-creator/wi_a-b") ==
       ("one-creator", "wi_a-b", ""))

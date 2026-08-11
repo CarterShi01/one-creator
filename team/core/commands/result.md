@@ -1,7 +1,7 @@
 ---
 description: "用你自己的话讲清一张卡到底发生了什么:按你当初写下的关注点逐条给判定,其余是黑盒"
 argument-hint: "<card ref / workitem ref / 卡号>"
-# surfaces 退役(flat-artifact-kinds):投哪些手 = capability catalog hand label + capability-matrix。不进 Hermes(Hermes 是脑,它不需要把自己讲给自己听)。
+# surfaces 退役(flat-artifact-kinds):投哪些手 = capability catalog hand label + capability-matrix。Hermes 不生成 slash command，但可直接调用同一 Brain 意图面。
 ---
 
 # /result — 这张卡到底发生了什么
@@ -11,7 +11,7 @@ argument-hint: "<card ref / workitem ref / 卡号>"
 > **我当初在意的那几条,现在各自怎么样了?**
 
 它**不是**「把这张卡的日志摘要一下」。摘要你已经有很多份了 —— 问题是那些摘要的接收者
-全都是 agent(`work_signal.result` 给 bridge、Hermes `handoff_summary` 给下一张卡的 worker、
+全都是 agent(`work_signal.result` 给执行链、handoff summary 给下一张卡的 worker、
 board-feedback 给模型的下一轮 prompt)。**一份都不是写给人的**,所以人读起来永远像在偷听。
 
 `/result` 是这条链上**唯一一份写给人的**。
@@ -58,7 +58,7 @@ board-feedback 给模型的下一轮 prompt)。**一份都不是写给人的**,�
 ＋ 新冒出来               回调地址要按环境配,测试环境还没有
 ```
 
-其余一切是黑盒。用户想看细节,给 cockpit / Hermes WebUI 的指针,不要自己展开。
+其余一切是黑盒。用户想看细节,给 Cockpit 的 WorkItem/Card/Run 指针,不要自己展开。
 
 ## 硬规则
 

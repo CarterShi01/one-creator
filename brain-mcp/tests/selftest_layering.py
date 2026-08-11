@@ -76,8 +76,8 @@ check("len(INTENTS)==51(既有 43 + Central Desk 八件)",
 check("HAND_SURFACE 里的非意图工具恰好 = UNDO + HAND_HITL + BRAIN_ASK + MEMORY_SPACE + APPROVAL + ARCHITECTURE + CONSULT(都是判过的例外,不是漂移)",
       (HAND - INT) == (UNDO | HAND_HITL | BRAIN_ASK | MEMORY_SPACE | APPROVAL | ARCHITECTURE
                        | P.CONSULT), str(sorted(HAND - INT)))
-# 2026-08-11:46 → 48(+team_discuss +profile_ask,ADR 0111 议事同步化并收归 /ask 视角维)。
-check("HAND_SURFACE 恰好 56(48 + Central Desk 八件)",
+# 2026-08-12:+infra_query，Infra 图查询并入系统架构只读面。
+check("HAND_SURFACE 恰好 57(49 + Central Desk 八件)",
       HAND == {"work_next", "work_context", "work_signal", "work_alive", "work_changes", "work_report",
                "work_pending", "work_respond",
                "learn_deposit", "recall_memory", "recall_notebook", "recall_board",
@@ -91,7 +91,7 @@ check("HAND_SURFACE 恰好 56(48 + Central Desk 八件)",
            "memory_cache_pull", "memory_doc_read", "memory_doc_write",
            "memory_find", "memory_unit_list", "memory_unit_open",
            "approval_prepare",
-           "architecture_map", "architecture_locate", "architecture_impact",
+           "architecture_map", "architecture_locate", "architecture_impact", "infra_query",
            "project_intent_get", "project_intent_query", "project_intent_validate",
            "project_intent_ask_context",
            "team_discuss", "profile_ask",
@@ -461,4 +461,4 @@ _ok, _n = sum(_results), len(_results)
 print(f"\n== {_ok}/{_n} checks passed ==")
 if _ok != _n:
     sys.exit(1)
-print("✅ 三层纵切不变量:Hand 56(含 Central Desk 八件)、Dream/mutation 留在座舱、WorkItem update/cancel 仍座舱、server 瘦装配。")
+print("✅ 三层纵切不变量:Hand 57(含 Central Desk 八件与 infra_query)、Dream/mutation 留在座舱、WorkItem update/cancel 仍座舱、server 瘦装配。")

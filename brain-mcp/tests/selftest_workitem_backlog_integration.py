@@ -63,7 +63,7 @@ def draft():
 def main():
     root = tempfile.mkdtemp(prefix="oc-wi-backlog-integration-")
     calls = []
-    original_create, original_edit = B.create_card, B.edit_card
+    original_init, original_create, original_edit = B.init_unit, B.create_card, B.edit_card
     try:
         units = os.path.join(root, "units")
         B.register_memory_space(
@@ -79,6 +79,7 @@ def main():
             calls.append(("edit", project, unit, card_id, kwargs))
             return {"ok": True}
 
+        B.init_unit = lambda project, unit, name=None: {"ok": True}
         B.create_card, B.edit_card = create_card, edit_card
         service = WorkItemService(
             WorkItemStore(root=os.path.join(root, "manifests")),
@@ -107,7 +108,7 @@ def main():
         print("PASS WorkItem→two-segment board→Backlog unit root binding")
         return 0
     finally:
-        B.create_card, B.edit_card = original_create, original_edit
+        B.init_unit, B.create_card, B.edit_card = original_init, original_create, original_edit
         shutil.rmtree(root, ignore_errors=True)
 
 

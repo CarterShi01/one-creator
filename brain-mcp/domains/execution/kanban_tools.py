@@ -48,15 +48,15 @@ import kanban_backlog_run as _RUN      # noqa: E402 —— 下面两处要按名
 BRIDGE_SKILL = _RUN.BRIDGE_SKILL
 
 
-def register_role_executor(fn):
+def register_external_executor(fn):
     """角色 → 外部手执行器的判据源。
 
-    ⚠️ **它就是 `register_run_plane(role_executor=…)`,不是第二个注册点。**
+    ⚠️ **它就是 `register_run_plane(external_executor=…)`,不是第二个注册点。**
     改造前这两条并存:`app/wiring.py` 既调本函数(写进 `kanban_tools._PORTS`)、
-    又在 `register_run_plane` 里传 `role_executor=`(写进 `kanban_backlog_run._PLANE`)。
+    又在 `register_run_plane` 里传 `external_executor=`(写进 `kanban_backlog_run._PLANE`)。
     两份状态、两个真相 —— 只更新其中一个就会让"谁是外部手"在门面与执行面上给出不同答案
     (后果是静默的:`awaiting_hand` 与 `active_runs` 的 `holder` 分类各判各的)。
 
     现在收成一处:本函数转发到 run 面那一份,`_PORTS` 那份删除。
     """
-    _RUN.register_run_plane(role_executor=fn)
+    _RUN.register_run_plane(external_executor=fn)

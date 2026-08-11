@@ -19,15 +19,12 @@ panel 跑在**公网暴露机**上,设计上是无持久状态的 relay。§5.1 
 不存:**答案正文**。答案在 panel 的 `BotRunStore` 里、有 TTL(终态 24h);过期之后
 列表仍答得出"我当时问了什么",答案则诚实标成已过期,**不从别处伪造一份**。
 
-## 落点刻意在 `memories/` 之外
+## 落点与备份边界
 
-`hermes-home/.gitignore` 是 default-deny 且白名单了 `memories/` —— 落在那里等于把
-**未经审查的自由文本**推进外部 git 仓(oc-brain-bus)。§7.3 ③ 的隔离原则与
-`notebook/inbox/` 同条:只有经过上浮门的结论才有资格进注入面/长期档。
-
-代价是它**不进备份**(与 `kanban.db` 同档,创始人 2026-07-03 已就那类接受)。
-要备份就得先过上浮门,而那正是「上浮结论」那个行动的活。ADR 0097 W3 沿用同一条
-判据:`session` 表**不导出**(见 `docs/design/runtime-storage-plane.md` §4)。
+会话索引随 principal 写入 Storage `work.runtime-db` 的 `session` 表，不进入 Hermes
+Provider Home，也不进入 OC Memory 注入面。问题原文是未经审查的自由文本；只有经过
+上浮门的结论才可进入长期 Memory。`session` 表当前不导出，离机备份统一留在 Storage
+backup TODO（见 `docs/design/runtime-storage-plane.md` §4 与 `docs/TODO.md`）。
 
 ## 换存储没有改变的边界
 

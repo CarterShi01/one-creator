@@ -75,7 +75,7 @@ services:
         target: /home/hermes/.hermes
       # 知识中枢 notebook:独立项目 repo(CarterShi01/oc-notebook-bus),物理住 ./notebook(已从 hermes-home 迁出,
       # 自有 sync,见 docs/notebook-migration.md)。仍以顶层 /notebook 暴露给手(CC)—— 手经 /notebook 干净读写,
-      # 无需翻进大脑私人 home(.env/凭证/sessions/kanban.db)。挂顶层避免在宿主 oc-hands-workspace 造空挂载点。
+      # 无需翻进 Hermes Provider Home(.env/凭证/sessions)。挂顶层避免在宿主 oc-hands-workspace 造空挂载点。
       - ./notebook:/notebook
       # Expose agent source so the WebUI can install its Python deps from it.
       - hermes-agent-src:/opt/hermes
@@ -91,9 +91,9 @@ services:
       # no separate mount.
       # The agent's shell/cron working dir (terminal.cwd: /workspace). This is the
       # HANDS' working medium (code repos, temp files) — a sibling OUTSIDE the
-      # project, so the notebook autocommit can never sweep it into brain memory.
+      # project, so notebook autocommit can never sweep provider/workspace state into OC Memory.
       - ${HANDS_WORKSPACE:-../../oc-hands-workspace}:/workspace
-      # one-creator 自身的 glue 源码,供 webui 大脑/CC 开发(挂在顶层 /one-creator,
+      # one-creator 自身的 glue 源码,供 WebUI resident Agent/CC 开发(挂在顶层 /one-creator,
       # 不嵌套进 /workspace,避免在宿主 oc-hands-workspace 里造挂载点空目录)。
       # 只挂安全部分;★绝不挂 external/router(真实 key)、hermes-home(PAT+已另挂)、
       # vendor、.env、docker-compose.yml(防 agent 改自己正在跑的栈)。
@@ -117,7 +117,7 @@ services:
       - ./.gen:/one-creator/.gen:ro              # Brain disclosure catalog（生成物，启动期必读）
       - ./architecture:/one-creator/architecture:ro # Architecture 公民契约/manager
       # project-learner 的机械脊柱 project/project-ops/checkup.py 要读项目/目标声明与 infra 快照输入。
-      # 大脑执行面只读这些声明层,写声明仍只给 brain-mcp-orchestrator。
+      # Resident Agent 只读这些声明层,业务写入仍只经 brain-mcp-orchestrator。
       - ./infra:/one-creator/infra:ro
       - ./project:/one-creator/project:ro
       - ./goal:/one-creator/goal:ro
@@ -158,7 +158,7 @@ services:
       # Same Storage-backed provider config dir as the agent → one login serves both.
       - CLAUDE_CONFIG_DIR=/home/hermeswebui/.hermes/claude-code
       # ── 纯聊天(pure-chat)旁路 ─────────────────────────────────────────────
-      # composer 第 1 个维度选 "纯聊天" 时,webui 绕过大脑、直连计量 router 流式 chat,
+      # composer 第 1 个维度选 "纯聊天" 时,webui 绕过 Hermes resident Agent、直连计量 router 流式 chat,
       # 只带本会话历史。⚠️ 绝不指向订阅 OAuth token(= 封号的 shim);只走计量 key。
       - HERMES_WEBUI_PURE_CHAT_BASE_URL=http://cli-proxy-api:8317
       - HERMES_WEBUI_PURE_CHAT_API_KEY=local-router-key
@@ -168,7 +168,7 @@ services:
     extra_hosts:
       - "host.docker.internal:host-gateway"
     volumes:
-      # Same host home dir as the agent — shared memory/sessions/state/CC-login.
+      # Same Provider Home as the agent — shared provider memory/sessions/state/CC-login.
       - type: bind
         source: ${OC_STORAGE_ROOT:-./oc-storage}/providers/hermes/home
         target: /home/hermeswebui/.hermes
@@ -187,9 +187,9 @@ services:
       # sessions, so it must load the plugin too (idempotent: writes are keyed by
       # session id, double-fire just rewrites the same file). Loaded natively from
       # Provider Home/plugins/runlog-export 经 provider bind 加载 — no extra mount.
-      # Hands' working medium (see hermes-agent above) — NOT the brain notebook.
+      # Hands' working medium (see hermes-agent above) — not OC Memory authority.
       - ${HANDS_WORKSPACE:-../../oc-hands-workspace}:/workspace
-      # one-creator glue 源码(同 agent 服务;CC + 进程内大脑在此容器执行)。
+      # one-creator glue 源码(同 agent 服务;CC + 进程内 resident Agent 在此容器执行)。
       # 只挂安全部分,排除 external/router / hermes-home / vendor / .env / docker-compose.yml。
       - ./docker:/one-creator/docker
       - ./scripts:/one-creator/scripts
@@ -244,7 +244,7 @@ services:
     # 第三方·预构建服务(只配置、不 build)。钉多架构 index digest,不漂移 :latest/:v2(见 README)。
     image: ghcr.io/silverbulletmd/silverbullet@sha256:c5f99879153d9e89025b2a9d6b76a0927935bd71c06d66f3a7ad60fc77621c6d  # 2.8.1
     container_name: oc-silverbullet
-    # 以宿主 notebook 属主(UID:GID)身份运行,保证能读写 ./hermes-home/notebook
+    # 以宿主 notebook 属主(UID:GID)身份运行,保证能读写顶层 ./notebook
     # (其余服务靠各自 init 对齐 UID;SB 镜像无此 init,用 compose 的 user: 对齐)。
     user: "${UID:-1000}:${GID:-1000}"
     ports:
@@ -421,7 +421,7 @@ services:
       - OC_BRAIN_LLM_BASE_URL=${OC_BRAIN_LLM_BASE_URL:-http://cli-proxy-api:8317}
       - OC_BRAIN_LLM_API_KEY=${OC_BRAIN_LLM_API_KEY:-local-router-key}
       - OC_BRAIN_LLM_MODEL=${OC_BRAIN_LLM_MODEL:-tc-code}
-      # reflux_replay 把每周摘要当 memory-enabled turn 注入大脑 → 必须指向 Hermes 网关
+      # reflux_replay 把每周摘要作为 memory-enabled turn 交给 Hermes resident Agent → 必须指向 Hermes 网关
       # (容器内是 hermes-agent:8643,非 localhost;否则 Connection refused — BUG-7)。
       - OC_REFLUX_BASE_URL=${OC_REFLUX_BASE_URL:-http://hermes-agent:8643}
       # Agent relay: Hermes default gateway API server is on 8643 in this topology
@@ -526,7 +526,7 @@ services:
   # 只有 `docker compose --profile studio up -d` 才 build+起。从 vendor/hermes-studio
   # build(先 git clone,见 README 钉子)。内网直连 hermes-agent:8643(零新增 agent 暴露)。
   # 走自有子域名 studio.enjoyapier.cloud(nginx 见 infra/deploy/nginx/ + docs/remote-access.md)。
-  # ⚠️ Studio = 对大脑的完全控制台,公网暴露强制 mTLS/IP 白名单,不只密码;保持 approvals.mode: manual 兜底。
+  # ⚠️ Studio = Hermes Agent Provider 的完全控制台,公网暴露强制 mTLS/IP 白名单,不只密码;保持 approvals.mode: manual 兜底。
   hermes-studio:
     profiles: ["studio"]
     build:

@@ -5,7 +5,7 @@ status: current
 summary: "OC 的中心正文层由 Storage Catalog 定址：project.memory 存项目长期记忆，work.unit 存单期 Context/Backlog/产出，memory.global 存跨项目精选事实。owner 记归属，project.members 判 visibility；手侧只有可丢弃 cache，写回经 Brain MCP。Hermes private memories 是独立 provider authority，不与 OC Memory 双写。"
 canon: memory-plane
 adrs: ["0113", "0110", "0100", "0099", "0098", "0096", "0091", "0090", "0086", "0082", "0066", "0062", "0049", "0021", "0005"]
-last_reconciled: "2026-08-11"
+last_reconciled: "2026-08-12"
 ---
 
 # Memory 面(memory-plane)
@@ -72,8 +72,9 @@ $OC_STORAGE_ROOT/durable/git/
 正确形状是按 project 布局、frontmatter 记 owner、`project.members` 判 visibility。它与
 `work.runtime-db` 按 principal 物理分库的方向有意不同。
 
-`OC_MEMORY_ROOT` / `HERMES_HOME` 只是 Storage 未配置时的 legacy/测试解析；生产一旦选中
-`OC_STORAGE_ROOT`，五个路径 port 必须整组注入，禁止 project memory 已切而 Work Unit 仍写旧根。
+生产只接受 `OC_STORAGE_ROOT`，并要求 `memory-work` 与 `oc-core` activation 已验证；五个路径 port
+必须在 composition root 整组注入。`OC_MEMORY_ROOT` 只允许显式隔离测试，迁移器通过自己的
+`--legacy-home` 读取旧源；运行期没有 `HERMES_HOME`/repo fallback、双读或半切状态。
 
 寻址仍是 `work://<project>/<wi_id>-<slug>`(ADR 0096 建的 scheme,身份恒定)。tier3 用
 `memory://<project>/<note>`。

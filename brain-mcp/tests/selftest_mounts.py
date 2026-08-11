@@ -52,7 +52,6 @@ SCAN = ("brain-mcp",)
 # ⚠️ 加条目前先问:是真不用挂,还是漏挂了?这张表是给"设计上就不该在容器文件系统里"的东西用的。
 EXEMPT = {
     ".env": "密钥经 compose environment: 注入,不进容器文件系统;lark_notify 侧有 fallback 且缺失即降级",
-    "hermes-home": "仅迁移期源码 fallback;生产 HERMES_HOME 指 Storage 内 providers/hermes/home",
 }
 
 STORAGE_MOUNT = "/var/lib/one-creator/storage"
@@ -173,7 +172,9 @@ def main():
         doc = yaml.safe_load(f)
 
     refs = code_refs()
-    check("扫到了跨目录引用(正则没失效)", len(refs) >= 3, f"{len(refs)} 个:{sorted(refs)}")
+    check("扫到了已知跨目录引用(正则没失效)",
+          "team" in refs and ".env" in refs,
+          f"{len(refs)} 个:{sorted(refs)}")
 
     for svc in SERVICES:
         mounts = service_mounts(svc, doc)

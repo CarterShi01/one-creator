@@ -318,8 +318,9 @@ schema/validator/gen-* 的改动落**两处**:`context/`(标准声明,装进 N �
 ## 11. 工作面:records 第二平面(ADR 0061,两面一协议)
 
 records 原六类全是**知识面**(存量:系统的状态)。0061 补第二平面**工作面**(流量:一次改变的状态)，
-0081 又把它收口为 **Project × WorkItem 共享 Context**。WorkItem 是业务/接受边界，Hermes Card/DAG/Run
-持执行状态；git 文档只保存跨 Task/时间/人审仍需成立的正文。
+0081 又把它收口为 **Project × WorkItem 共享 Context**。WorkItem 是业务/接受边界，
+Backlog Card/DAG 与 principal `work.runtime-db` 持执行状态；git 文档只保存跨
+Task/时间/人审仍需成立的正文。
 
 ### 11.1 分界线与生命周期
 
@@ -346,7 +347,7 @@ records 原六类全是**知识面**(存量:系统的状态)。0061 补第二平
 
 模板(源侧 `materialize/templates/single/`,装到项目侧仍叫 `<ADR>/templates/work/` —— ADR 0049 D1
 项目侧不改名):spec/plan/acceptance/report + Artifact Index；`create-workitem-context.py` 从已有
-WorkItem ref 幂等物化目录。`tasks.md`/`write-tasks` 已退役，任务切片编译进 Hermes Card brief，DAG 只落
+WorkItem ref 幂等物化目录。`tasks.md`/`write-tasks` 已退役，任务切片编译进 Backlog Card brief，DAG 只落
 `task_links`。owner↔roster-bind 一致性检查在 team 侧 `validate_roster`。
 
 > 🧭 **文种的持久度归属见 [`context-plane.md`](context-plane.md) §2.4**(卡内 / 单期 / 长期,

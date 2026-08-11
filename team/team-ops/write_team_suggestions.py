@@ -42,9 +42,7 @@ def validate(document):
 
 
 def write(document):
-    target = Path(api.paths.oc_ledger(
-        api.paths.resolve_hermes_home(os.fspath(TEAM)), ".oc-suggestions.json",
-        ensure_dir=True))
+    target = Path(api.paths.oc_ledger(".oc-suggestions.json", ensure_dir=True))
     payload = (json.dumps(validate(document), ensure_ascii=False, indent=2) + "\n").encode("utf-8")
     fd, temporary = tempfile.mkstemp(prefix=".oc-suggestions-", dir=target.parent)
     try:

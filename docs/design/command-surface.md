@@ -113,17 +113,19 @@ ADR 0095 补齐编译列。
 | 验收 / 打回 / 撤销 / 接手 | `/next` 与 cockpit 对等 |
 | 全局视野、goal、area、项目声明 | cockpit |
 
-双面可以都有入口,但真相只能一份。CLI 与 cockpit 不复制状态,只写同一套 brain/Hermes store。
+双面可以都有入口,但真相只能一份。CLI 与 cockpit 不复制状态，
+只经同一套 Brain 意图写入 Storage-backed authority。
 
 ## 4. Kanban 与 ACP 的分层
 
-Kanban 是 Task 真相源:WorkItem、Card、DAG、owner、run_id、blocked/unblock、acceptance 都归它。
+WorkItem 是业务/验收边界；Storage `work.unit` 的 Backlog 是 Card/DAG 真相源；
+principal `work.runtime-db` 是 owner/lease/run event 真相源。
 
 ACP/Hermes Gateway 是 live run 交互面:message、progress、tool、approval、clarify、respond 都归它。
 
 runner 只做 glue:
 
-1. 从 Kanban 经 `work_next(executor=hermes)` pull 适合 Hermes 执行的 ready card。
+1. 经 `work_next(executor=hermes)` 从 Backlog pull 适合 Hermes Hand 执行的 ready card。
 2. 用 card context 启动 Hermes ACP run。
 3. 把 completed/failed 映射成 `work_signal`。
 4. 把 pending approval/clarify 持久投影成带 `OC_HITL_REQUEST` marker 的 Kanban comment + blocked card。

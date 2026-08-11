@@ -71,7 +71,7 @@ async def run(io, pickup_boards, project=None, board=None, executor=None, ctx=No
         out["unattributed"] = len(unattributed)
         out["unattributed_note"] = (
             f"{len(unattributed)} 张卡判不出归属,**谁都领不到**。"
-            "多半是归属没回填:跑 `python brain-mcp/tenancy/backfill_owner.py --owner <id>`。")
+            "这表示新写入链违反 owner 不变式，需要修复写入源；不对数据猜测归属。")
     if executor:
         out["executor"] = executor
         out["executor_filtered"] = executor_filtered

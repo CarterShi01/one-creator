@@ -14,8 +14,8 @@
   · <rules_file> 托管块 —— 在项目 repo 里、**会随 git travel**。故 opt-in(`--rules`),
                            给没有 hook 的手兜底。块带 BEGIN/END 标记,幂等重写,不是真相源。
 
-hermes 是特例:它的项目落点不在 repo,而是 `hermes-home/projects/<slug>/`,已由
-`projects_registry.ensure()` 负责 —— 本模块只报告,不重复造轮子。
+Resident Hermes 是生命周期特例：它不靠项目 repo 内的规则文件识别 Project，
+而由 Brain 使用 Storage `project.registry` 注入 scope。本模块只报告，不写 Provider Home。
 """
 import json
 import os
@@ -50,7 +50,7 @@ def strategy(hand):
     if h is None:
         return None
     if hand == "hermes":
-        return "native"       # 脑侧原生,落点是 projects_registry,不经本投影器
+        return "native"       # resident scope 由 Brain/Project registry 注入
     amb = ((h.get("projection") or {}).get("ambient") or {})
     return "native" if amb.get("supported") else "degrade"
 
@@ -114,8 +114,8 @@ def plan(decl, hand, workdir):
                                        f"team/core/hands.yaml 写它的 descriptor,不是先写投影器"}
     if hand == "hermes":
         return {"hand": hand, "strategy": st, "targets": [],
-                "note": "hermes 的项目落点是 hermes-home/projects/<slug>/,由 "
-                        "projects_registry.ensure() 负责,本投影器不重复造"}
+                "note": "Hermes resident run 的 Project scope 由 Brain 从 Storage "
+                        "project.registry 注入；不向 Provider Home 写业务副本"}
     targets = [{"path": os.path.join(workdir, ".oc", "project.json"),
                 "kind": "cache", "travels": False}]
     rf = rules_file(hand)

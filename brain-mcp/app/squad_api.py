@@ -1,7 +1,7 @@
 """brain-mcp · squad_api — 每项目 squad 的中心化读写(ADR 0039)。
 
-squad = "本项目这只手开了哪些资源(profile/skill/mcp/plugin)"。真相**脑侧按 slug 存**于
-`hermes-home/projects/<slug>/squad.yaml`(与 project.yaml 同处,随 hermes-home git 备份),
+squad = "本项目这只手开了哪些资源(profile/skill/mcp/plugin)"。真相经 Storage Catalog
+`project.squad` 按 slug 定址，
 手经 brain-mcp 按 slug 读、物化到平台原生可见位 —— 这样**手与脑不同机**、**项目非 git** 都成立,
 session 断/换机按 slug 拉回即恢复。
 
@@ -45,7 +45,7 @@ def _read(slug):
 
 
 def _write(slug, enabled):
-    """写回 squad.yaml(中心化权威;随 hermes-home git 备份)。"""
+    """经 Project registry port 写回 Storage `project.squad`。"""
     path = REG.squad_path(slug)
     os.makedirs(os.path.dirname(path), exist_ok=True)
     header = ("# OC project squad (brain-mcp/squad_api.py, ADR 0039)\n"
@@ -65,8 +65,8 @@ def register(mcp, *, io, persona=None):
         slug = await P.slug_only(ctx, project=project)
         if not slug:
             return {"error": "no project resolved:请显式传 project=(roots 自动探测已随 MCP SEP-2577 废弃,仅作兜底)"}
-        # configured = squad.yaml 已存在(用户开过)。迁移期未配置时手侧 sync 应 no-op,不剪掉
-        # apply 铺的 all-enabled(否则空 squad 会误删全部)。一旦 enable 过即 configured=True。
+        # configured = squad.yaml 已存在（用户开过）。未配置时手侧 sync 应 no-op，
+        # 不把“尚未声明”误读成显式空 squad。一旦 enable 过即 configured=True。
         return {"slug": slug, "enabled": _read(slug),
                 "configured": os.path.isfile(REG.squad_path(slug))}
 

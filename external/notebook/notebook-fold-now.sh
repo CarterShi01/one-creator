@@ -6,12 +6,12 @@
 #   想 fold 时,跑这一条 → 先用 host 当前 live creds 刷新 notebook-manager 手,再 fold。
 # 见 docs/notebook-learning-loop.md §8.2、大脑记忆 hand-claude-code-auth-via-cred-copy。
 #
-# 复用 hermes-home/scripts/notebook-fold.sh 的全部守卫(vault 未初始化 / log 不足 → 静默跳过;
-# 401 → 报错跳过)。在 host 上跑:claude CLI、profile 配置、vault 都在 hermes-home 里。
+# 复用受管 Hermes Provider Home `scripts/notebook-fold.sh` 的全部守卫
+# (vault 未初始化 / log 不足 → 静默跳过；401 → 报错跳过)。
 
 set -uo pipefail
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)"
-HH="$ROOT/hermes-home"
+HH="$(PYTHONPATH="$ROOT" python3 -c 'import storage; storage.root(required=True); print(storage.provider_home("hermes").path)')"
 CC="$HH/profiles/notebook-manager/claude-code"
 SRC="${HOME}/.claude/.credentials.json"
 

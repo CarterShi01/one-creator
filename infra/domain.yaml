@@ -27,7 +27,8 @@ refs:
   - machine
 resources:
   providers: []
-  api_bindings: []
+  api_bindings:
+  - brain-mcp/app/architecture_api.py
   read: []
 mutations: []
 ops:

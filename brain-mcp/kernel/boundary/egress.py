@@ -196,7 +196,7 @@ _ISO = re.compile(r"^\d{4}-\d{2}-\d{2}[T ]?[\d:.+-]*Z?$")
 def _ts(v):
     """时间戳出境统一成 ISO 字符串;认不出就是 None(**不猜、不填今天**)。"""
     if isinstance(v, (int, float)) and not isinstance(v, bool):
-        # Hermes kanban 的 task_events.created_at 在当前库里是 Unix 秒;兼容毫秒。
+        # 运行事件可以是 Unix 秒/毫秒；出境统一成 ISO。
         ts = float(v)/1000 if float(v) > 100000000000 else float(v)
         try:
             return datetime.datetime.fromtimestamp(
@@ -226,7 +226,7 @@ def boards(raw):
     return {str(k)[:255]: board_state(v) for k, v in (raw or {}).items()}
 
 
-# ── 活跃 Runs(Hermes kanban 只读投影)────────────────────────────────────────
+# ── 活跃 Runs（执行域只读投影）─────────────────────────────────────────────
 RUN_STATUS = frozenset(("running", "ready", "blocked"))
 RUN_HOLDER = frozenset(("human", "system", "external", "unknown"))
 
@@ -277,7 +277,7 @@ def runs(raw):
 # —— 那是按需端点的事(ADR 0062 metadata-only 一个字不放松)。
 #
 # ★ 2026-08-01 修订(ADR 0083 §3.3 原定 5 态归并,现改为**保留 6 个生产态**):
-#   看板要在 Cockpit 里原生呈现,列就必须与 Hermes 一致 —— 上游 `BOARD_COLUMNS` 是
+#   看板要在 Cockpit 里原生呈现,列就必须与 Backlog 契约一致:
 #   `triage/todo/ready/running/blocked/done` 六列。把 triage/todo 归并进 ready 会让
 #   「待分诊」和「已就绪」在同一列里,人分不出哪些还没被看过。归并是我为简化做的,不是需求。
 #   `archived` 不成列(它是退场态),但保留为状态色,供图上的节点着色。
@@ -285,8 +285,8 @@ BOARD_CARD_STATUS = frozenset((
     "triage", "todo", "ready", "running", "blocked", "done", "archived", "unknown",
 ))
 
-# 看板列序 = Hermes 上游 BOARD_COLUMNS 原序。`archived` 与 `unknown` 刻意不成列:
-# 前者是退场态(要看去 Hermes),后者是"我们没认出来"——给它一列等于把故障做成常态。
+# 看板列序 = Backlog 业务契约原序。`archived` 与 `unknown` 刻意不成列:
+# 前者是退场态(按需查归档),后者是"我们没认出来"——给它一列等于把故障做成常态。
 BOARD_COLUMNS = ("triage", "todo", "ready", "running", "blocked", "done")
 
 # 只映射**真实存在**的 legacy 值(`scheduled`/`review` 在旧板上出现过)。
@@ -305,7 +305,7 @@ _BOARD_STATUS_ALIAS = {
 
 
 def board_status(raw):
-    """Hermes status → 契约闭集。**认不出就是 `unknown`,绝不猜**。
+    """Backlog/legacy status → 契约闭集。**认不出就是 `unknown`,绝不猜**。
 
     刻意不把未知值兜进 `ready`:把一张 done 卡显示成待办,比显示成 unknown 危险得多。
     """
@@ -333,7 +333,8 @@ def board_card(raw):
 def _lease(raw):
     """租约投影(S4f,2026-08-11):`{holder, expires_in_s}`,没有则 `None`。
 
-    **这一列只能由 OC 出** —— Backlog 没有 lease 概念,Hermes 也没有 holder 身份。
+    **这一列只能由 OC 出** —— Backlog 没有 lease 概念，
+    holder 来自 principal `work.runtime-db`。
     座舱上"这张卡现在谁占着、还有多久过期"是人判断"要不要插手"的第一信息。
 
     ⚠️ 本函数**只做投影,不查库**(构造式白名单纪律):调用方先用

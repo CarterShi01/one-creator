@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """notion-import.py — 把共享给 Hermes-Import integration 的 Notion 库导成 plain-md。
 
-直连 Notion API(读 hermes-home/.env 的 NOTION_TOKEN),把每个数据库的行抓成
+直连 Notion API（优先读进程 `NOTION_TOKEN`，否则读受管 Hermes Provider Home `.env`），把每个数据库的行抓成
 markdown(frontmatter + 正文 block 转换 + 内链转 [[wikilink]] + 图片下载),
 落进 notebook/imported-notion/ 暂存区。每库一个文件夹 + index.md + 顶层 README。
 
@@ -11,12 +11,18 @@ markdown(frontmatter + 正文 block 转换 + 内链转 [[wikilink]] + 图片下�
 import sys, os, json, re, time, urllib.request, urllib.error, urllib.parse, pathlib
 
 ROOT = pathlib.Path(__file__).resolve().parent.parent.parent
-TOKEN = None
-for line in (ROOT / "hermes-home/.env").read_text().splitlines():
-    if line.startswith("NOTION_TOKEN="):
-        TOKEN = line.split("=", 1)[1].strip().strip('"').strip("'")
+if str(ROOT) not in sys.path:
+    sys.path.insert(0, str(ROOT))
+TOKEN = os.environ.get("NOTION_TOKEN")
 if not TOKEN:
-    sys.exit("NOTION_TOKEN 未在 hermes-home/.env 找到")
+    import storage
+    storage.root(required=True)
+    provider_env = storage.provider_home("hermes").path / ".env"
+    for line in provider_env.read_text().splitlines():
+        if line.startswith("NOTION_TOKEN="):
+            TOKEN = line.split("=", 1)[1].strip().strip('"').strip("'")
+if not TOKEN:
+    sys.exit("NOTION_TOKEN 未在进程环境或受管 Hermes Provider Home .env 找到")
 
 OUT = ROOT / "notebook/imported-notion"   # notebook 已迁出 hermes-home → one-creator/notebook(独立 repo notebook-manager)
 ASSETS = OUT / "_assets"

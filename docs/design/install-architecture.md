@@ -1,6 +1,6 @@
 ---
 doc: design
-title: "安装与分发平面 — 脑=编译器+分发服务器 · oc 客户端动词 · materialize 引擎库化(api 唯一门)"
+title: "安装与分发平面 — Team 编译与分发 · oc 客户端动词 · materialize API"
 status: current
 canon: install-distribution
 adrs: ["0055", "0040", "0013", "0007", "0034", "0036", "0064"]
@@ -10,7 +10,7 @@ last_reconciled: "2026-08-08"
 # 安装与分发平面(install plane)
 
 > **本章 = "OC 怎么装到任何一台机器的任何一只手上"的单一真相源。**
-> 覆盖三件事:① 极简 UX(`oc` 客户端动词);② client–server 分发模型(脑=编译器+分发服务器,git 退役运输队);③ `team/materialize/` 引擎库化(api 唯一公共门 + 全仓消费者走门)。
+> 覆盖三件事:① 极简 UX(`oc` 客户端动词);② client–server 分发模型(Team 编译器+分发服务器,git 退役运输队);③ `team/materialize/` 引擎库化(api 唯一公共门 + 全仓消费者走门)。
 > 与邻居分工:接入语义(锚/两动词/惰性前置)→ [`onboarding.md`](onboarding.md)(**语义不变,本章只换壳与运输**);平台投影机制 → [`platform-projection.md`](platform-projection.md);目录级结构 → [`team-layout.md`](team-layout.md)。决策史:ADR 0055(本章主 ADR)、0040(锚驱动接入)、0013(跨机物化+版本戳)、0007(per-platform adapter)。
 
 ---
@@ -95,7 +95,7 @@ team 资源今天困在私域,**不是因为它本该私密,而是因为它与 H
 ```text
 私域(大脑)                                    公网(北京机)
   team/core/*.yaml   声明 = 真相源
-  四类资源的治理 / meta profile(hand:none)
+  四类资源的治理 / meta Role(hand:hermes)
   一切【裁决】                    ──compile──▶  内容哈希 per-hand bundle ──▶ 只读端点 ──▶ 任意机器的手
                                   (物化产物)                                  ▲ 应用层准入
   ◀── 推荐(.oc-suggestions.json 台账)────────────────────────────────────────┘

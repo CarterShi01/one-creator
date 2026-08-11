@@ -21,7 +21,7 @@ metadata:
 - 架构类卡 **完成前必须**产一份 ADR(DoD)。
 
 ## 步骤
-1. `kanban_show()` 读卡 + parent + **各角色评论**(= 现场决策意见,deciders 的来源)。
+1. 通过 Brain 读当前 `work_context`/Card + parent + **各角色回执/讨论记录**(= 现场决策意见,deciders 的来源)。
 2. 取下一个编号 `NNNN`(看 `docs/adr/` 现有最大号 +1,零填充)。`cp docs/adr/adr-template.md docs/adr/NNNN-<slug>.md`。
 3. 填 **frontmatter**(轻量核心:必填只有 `id/title/status/date`;ADR-0023):
    - 必填四项 + 一句话 `decision`(做了什么)+ `why`(一段)。**别为了"完整"硬填一堆**——重 ADR 是反模式。
@@ -34,7 +34,7 @@ metadata:
    - 在该章节 frontmatter 的 `adrs:` 里**加上本 ADR 号**(双向 provenance 回指)。
    - 判据:ADR 写"为什么变",设计章节写"现在是什么"——别把现状留在 ADR 里冒充真相源。
 6. **校验+索引**:`python3 docs/adr/scripts/validate-adr.py docs/adr` 通过(它会查 `design_refs↔章节.adrs` 双向链);`python3 docs/adr/scripts/gen-adr-index.py docs/adr` 刷 `docs/adr/README.md`。
-7. **回链**:在看板卡评论写"决议见 ADR-NNNN";`kanban_complete` 的 summary 引用 ADR 号。
+7. **回链**:在 Work Unit 支持的 note/report 中写"决议见 ADR-NNNN"；完成时通过 `work_signal(sig="done", result=...)` 引用 ADR 号。若没有持久 WorkItem，只在当前结果中返回链接。
 
 ## 纪律
 - **一次决策一份 ADR**,扁平编号,角色作 `deciders` 字段(不按角色分目录)。

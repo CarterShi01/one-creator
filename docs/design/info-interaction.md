@@ -45,13 +45,14 @@ last_reconciled: "2026-08-08"
 
 ## 2. 信息交互官 = 两线交汇的决策者
 
-一个 Hermes profile(`info-interaction-officer`),**网关 active profile**。所有触发型事件汇到它:
-**甄别 → 路由(闲聊直答 / 内容素材走 oc-content-intel / 开放任务 decompose)→ 经原生 adapter 回原群 → 归档。**
-对外发布经脑(RBAC)。详见 [`info-interaction-officer.md`](info-interaction-officer.md)。
+一个 Hermes Role(`info-interaction-officer`),**Gateway active profile**。所有触发型事件汇到它:
+**甄别 → 闲聊直答 / 内容素材走 oc-content-intel / 开放任务提交 Brain
+规划面 → 经原生 adapter 回原线程 → 归档。** 它不自建 Card/DAG；对外发布与业务写入
+均经 Brain 授权门。详见 [`info-interaction-officer.md`](info-interaction-officer.md)。
 
 ## 3. L1/L2/L3 分层 + N×M→N+M
 
-- **L1 Hermes 脑**(唯一自维护的 moat)+ **L2 CC/Codex 手** → 调 **L3 社区 gateway/连接器**(哑 infra,glue-only)。
+- **L1 Brain 业务控制面** + **L2 Hermes/CC/Codex 平级 Hand** → 调 **L3 社区 gateway/连接器**(哑 infra,glue-only)。
 - **维护面 N×M→N+M**:不是"每个 app 接到每只手"(膨胀),而是"平台/工具接一次(在 L3)+ 客户端接一次(接 L3)"。
 - 业界印证:MCP Gateway / 集成枢纽模式(Composio/ContextForge/agentgateway · Matrix/Beeper · Courier · ESB/iPaaS);点对点直连被业界批为 brittle/insecure/unmanageable。
 

@@ -1,8 +1,8 @@
-# team-ops/binding.md — harness 方法论 → 原生 Hermes 的绑定层(操作平面字典)
+# team-ops/binding.md — harness 方法论 → OC Team/Execution 绑定层(操作平面字典)
 
 > **这是整个 team-ops 的心脏,也是你唯一长期维护的东西。** 它把开源项目 `team/reference/harness`
-> (revfactory,纯 prompt-ware,submodule pin `cceac68`)的团队治理方法论,**接到你的原生 Hermes 队上**——
-> 选哪些能用、把 CC 概念重定向到 Hermes 概念、标哪些 N/A。**底座(harness 的判断力)复用、随上游零成本增强;
+> (revfactory,纯 prompt-ware,submodule pin `cceac68`)的团队治理方法论,**接到平台中立的 OC Team 上**——
+> 选哪些能用、把 CC 概念重定向到 Role/Brain/Backlog 概念、标哪些 N/A。**底座(harness 的判断力)复用、随上游零成本增强;
 > 这层薄绑定是你自建的"操作平面"。**
 
 ## 三层架构(读这一段就懂全局)
@@ -24,25 +24,25 @@ STEWARDSHIP 时自动用上更好的判断,**因为你从不拷贝它,只引用�
 | `skill-testing-guide.md` | ★**原样复用**(0) | 测试/迭代方法论运行时无关 |
 | `qa-agent-guide.md` | ★**原样复用**(0) | QA 角色设计运行时无关 |
 | `agent-design-patterns.md` | **复用 + 少量重定向**(9) | 6 模式 + 4 轴分离判据通用;CC 的 TeamCreate 提及由下表重定向 |
-| `orchestrator-template.md` | **多 N/A**(15) | 多是 CC 的 TeamCreate/SendMessage 编排模板 → Hermes 用 decompose+kanban |
+| `orchestrator-template.md` | **多 N/A**(15) | 多是 CC 的 TeamCreate/SendMessage 编排模板；OC 只借方法，结构经 Brain `team_commit` 落 Backlog |
 | `team-examples.md` | **基本 N/A**(23) | CC `.claude/agents` 文件实例 → 与原生无关 |
 | `SKILL.md`(7 阶段流程) | **选择性重定向** | Phase 0/1-2/3-0/7 重定向可用;Phase 3/4/5 文件生成 N/A |
 
 ## 概念重定向表(harness 说 X = 你这边做 Y)
 
-| harness 概念 | 类别 | Hermes 这边 = |
+| harness 概念 | 类别 | OC 这边 = |
 |---|---|---|
 | agent definition / `.claude/agents/<r>.md` | 重定向 | `roster.yaml` 的一个角色 + 它的 `description`(原生路由面) |
-| description / 触发 | 原样 | 角色 `description`(`gen-profiles` 物化进 profile.yaml,原生 decompose 只读它) |
-| skill / `.claude/skills/` | 重定向 | Hermes skill(`team/skills/`);治理时多数 N/A |
-| **6 协作模式** | 重定向 | `spawn`(leaf/orchestrator)+ decompose 拓扑 → 详见 [`patterns.md`](patterns.md) |
+| description / 触发 | 原样 | 角色 `description`同时投影进 profile.yaml 与 Brain `team_surface`；路由以后者为准 |
+| skill / `.claude/skills/` | 重定向 | Team capability catalog 中的 skill，再按 Hand 投影 |
+| **6 协作模式** | 重定向 | Role 边界 + Brain 规划产生的 Backlog DAG → 详见 [`patterns.md`](patterns.md) |
 | **4 轴分离判据** | 原样 | 直接用 `agent-design-patterns.md` 的表(该不该拆成独立角色) |
 | Phase 0 现状审计/漂移 | 重定向 | `checkup.py`:roster↔profile↔description 一致 + 覆盖/空描述 |
 | Phase 3-0/4-0 去重 | 重定向 | **读描述查重叠 + `routing/` 混淆矩阵确认**(语义,**非 owns**——owns 已退役) |
 | Phase 6 触发验证(should/near-miss) | 重定向 | `score_native` 探针 + 混淆矩阵(`checkup.py`) |
 | with/without 对照 | 重定向 | 改前/改后各跑一次 `score_native --repeat`,比均值(过噪声) |
 | Phase 7 演化反馈表 | 重定向 + ★**改造** | 见下"反馈路由表";**本会话教训:路由混淆→先想合并,后 sharpen(措辞是噪声)** |
-| orchestrator(Phase 5)/ TeamCreate / SendMessage / TaskCreate | **N/A** | Hermes 用 `kanban-orchestrator` 能力(cto;ADR 0034 取代旧 spawn 字段)+ 原生 decompose + kanban,不借 CC agent-team |
+| orchestrator(Phase 5)/ TeamCreate / SendMessage / TaskCreate | 重定向 | 规划 Role 读 Brain `team_surface`，确认后经 `team_commit` 创建 WorkItem/Card DAG；`kanban-orchestrator` 只是历史兼容 skill slug |
 | CLAUDE.md harness 指针 | 重定向 | `roster.yaml` 是真相源;本 binding 是指针 |
 | "一句话生成一支队"(Phase 1-3 生成器) | **N/A** | 你明确不要;24 角色手写,~75 人 super-team 再议 team-architect |
 
@@ -60,7 +60,7 @@ STEWARDSHIP 时自动用上更好的判断,**因为你从不拷贝它,只引用�
 
 做团队治理时(加/改/合角色、体检),把这些喂进上下文,按 [`STEWARDSHIP.md`](STEWARDSHIP.md) 走:
 1. 复用底座:按上表"原样复用/重定向"挑出相关的 harness reference(如加角色→读 `agent-design-patterns.md` 的 4 轴 + `skill-writing-guide.md`)。
-2. 本绑定:用上面两张表把 harness 的术语翻成 Hermes。
+2. 本绑定:用上面两张表把 harness 的术语翻成 OC Role/Brain/Backlog。
 3. 原生数据:`roster.yaml` + `checkup.py` 最新报告。
 4. 判断步骤由 LLM/你做;机械步骤(regen、跑混淆)由 `checkup.py`/`gen-profiles` 做。
 

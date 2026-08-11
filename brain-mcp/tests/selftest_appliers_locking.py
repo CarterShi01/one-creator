@@ -112,10 +112,9 @@ try:
     if os.path.isfile(path):
         os.unlink(path)   # 上次跑挂了留下的,清干净重来
 
-    # ⚠️ _apply_project 成功路径末尾会调 `projects_registry.ensure(slug)`,
-    # 那个模块默认落 `$HERMES_HOME/projects/<slug>/`(没设 HERMES_HOME 时兜底到
-    # 真实 `~/workspace/one-creator/hermes-home/projects/`)——踩过一次真实污染
-    # 之后才补的这道隔离:必须显式指到临时目录,不能信任默认值。
+    # ⚠️ _apply_project 成功路径末尾会调 `projects_registry.ensure(slug)`。
+    # 此测试不启动生产 Storage 组装根，因此必须显式用
+    # `OC_PROJECTS_ROOT` 钉在临时目录，避免任何真实数据污染。
     _saved_projects_root = os.environ.get("OC_PROJECTS_ROOT")
     _saved_project_core = os.environ.get("OC_PROJECT_CORE")
     _saved_project_core_allow = os.environ.get("OC_ALLOW_DECL_OVERRIDE")

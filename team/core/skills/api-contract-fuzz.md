@@ -24,7 +24,7 @@ qa 的 API 契约/模糊测试:对有 OpenAPI/GraphQL schema 的服务,**自动�
 2. **跑 schemathesis**:`schemathesis run <schema-url-or-file> --url <base-url> --checks all --report` —— `--checks all` 含:未声明状态码、响应 schema 一致性、500 server-error、header 一致性等。认证用 `--header "Authorization: ..."`(令牌走环境,别硬编码进卡)。
 3. **聚焦/控量**:大 API 用 `--include-path`/`--max-examples` 控规模别跑爆;CI 模式可 `--hypothesis-seed` 固定可复现。
 4. **分级失败**:每个失败给 `端点 · 触发输入(curl 可复现)· 期望 vs 实际 · 类别(契约违背/500/未声明码)`。500 与契约违背 = 真缺陷;边界歧义 = 回 architect 确认契约。
-5. **出报告 + 收卡**:`kanban_complete(summary)` 给"测了 N 端点 / M 失败"+ 可复现用例;**如实报**,跑不动就说降级。契约本身有歧义 → 不是实现 bug,回 architect(契约真相源)。
+5. **出报告 + 回执**:给出"测了 N 端点 / M 失败"+ 可复现用例；有持久 WorkItem 时用 `work_signal(sig="done"|"blocked", result=...)` 回执，临时 run 就在结果里返回。**如实报**,跑不动就说降级。契约本身有歧义 → 不是实现 bug,回 architect(契约真相源)。
 
 ## 纪律
 - **如实 + 可复现**:每个失败附最小可复现请求,不夸大;schemathesis 没装就明说降级。

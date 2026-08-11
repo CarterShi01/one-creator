@@ -58,7 +58,7 @@ def _load_roster():
     roles = d.get("roles", []) or []
     # ADR 0034:roster 是 v2(labels/descriptor/bind),经 roster_resolver.role_view 派生成 v1 形状 dict
     # (name/hand/project/tier/division/autonomy/description/skills/mcp/plugins/toolsets resolved),
-    # 下游(roster_query/project_roster/routing_surface/role_executor/team_manifest/consult)零改动。
+    # 下游(roster_query/project_roster/routing_surface/role_hand/team_manifest/consult)零改动。
     try:
         rres = _api().resolver
         return [rres.role_view(r, d) for r in roles if isinstance(r, dict) and r.get("name")]
@@ -98,7 +98,7 @@ def roster_query(role=None, capability=None, division=None, tier=None):
 
 
 def roster_role_names():
-    """Just the role names from the roster (a plain accessor; routing/orchestration is Hermes's)."""
+    """Just the role names from the roster (a plain accessor; routing/orchestration is Brain's)."""
     return [x.get("name") for x in _load_roster() if x.get("name")]
 
 
@@ -258,8 +258,8 @@ def _load_engines():
 
 def _default_executor():
     """角色未显式设 hand 时落到的默认执行手 = roster `defaults.labels.hand`(currently claude-code)。
-    ADR 0034:不再"取第一个 active 引擎"——hands.yaml 现含 active 的 hermes(hand:none 的原生引擎),
-    那不是角色默认手;默认手的真相源是 roster defaults。"""
+    ADR 0034:不再"取第一个 active 引擎"——Hermes 是一只显式声明的平级 Hand，
+    不是缺省或无 Hand 时的隐式回落;默认手的真相源是 roster defaults。"""
     import yaml
     try:
         d = yaml.safe_load(open(os.path.join(_team_dir(), "core", "roster.yaml"), encoding="utf-8")) or {}
@@ -271,28 +271,40 @@ def _default_executor():
     return "claude-code"
 
 
-def role_executor(role):
-    """role → its executor engine(=座位). roster.hand:'none'→orchestrator(无执行器,None);未设→默认
-    活跃引擎(claude-code);显式(codex)→该引擎。即'role.hand=这张卡坐哪张椅子',bridge 据此路由(ADR 0014)。"""
+def role_hand(role):
+    """role → 真实归属手。
+
+    `hermes` 与 `claude-code` / `codex` 一样是一只手，因此必须返回
+    `hermes`，不能再用 `None` 偷渡成“Brain 原生角色”。历史声明 `hand:none`
+    已无运行语义；若陈旧夹具仍出现它，就 fail closed 为无法路由。
+    """
     r = next((x for x in _load_roster() if x.get("name") == role), None)
     if not r:
         return None
     h = r.get("hand")
-    if h in ("none", "hermes"):  # 脑原生(reconcile 后=hermes;留 none 兼容)
+    if not h or h == "none":
         return None
-    return h or _default_executor()
+    return h
 
 
-def roles_for_executor(executor):
-    """role names whose EFFECTIVE executor == executor(未设 hand 算默认引擎)。执行器据此拉自己的活。"""
-    out = []
-    for x in _load_roster():
-        h, name = x.get("hand"), x.get("name")
-        if h == "none" or not name:
-            continue
-        if (h or _default_executor()) == executor:
-            out.append(name)
-    return out
+def external_executor(role):
+    """role → 需要外部拉取的执行手。
+
+    Hermes 由 Gateway/定时/外部事件显式启动 resident run，不经
+    `/work` 拉卡；因此这一个“执行平面选择器”才对 Hermes 返回 None。
+    这是 lifecycle 差异，不是身份或业务权威差异。
+    """
+    hand = role_hand(role)
+    return None if hand in (None, "hermes") else hand
+
+
+def roles_for_hand(hand):
+    """role names whose effective `role_hand` equals hand.
+
+    这是纯归属查询；是否需要外部拉卡由 `external_executor` 单独回答。
+    """
+    return [x.get("name") for x in _load_roster()
+            if x.get("name") and role_hand(x.get("name")) == hand]
 
 
 def team_manifest():
@@ -304,7 +316,7 @@ def team_manifest():
     roles = _load_roster()
     th = _load_tools()
     engines = _load_engines()
-    executors = [{"name": k, "kind": "seat",  # 座位:角色 hand 落于此,人驱动经 bridge 执行(ADR 0009/0010)
+    executors = [{"name": k, "kind": "hand",  # 兼容字段名 executors；值是真实 Hand，不暗示 dispatcher/bridge
                   "status": (e or {}).get("status"), "binary": (e or {}).get("binary"),
                   "routing": (e or {}).get("routing")}
                  for k, e in (engines or {}).items()]
@@ -320,10 +332,10 @@ def team_manifest():
         "roles": [{"name": r.get("name"), "division": r.get("division"),
                    "autonomy": r.get("autonomy"), "hand": r.get("hand"),
                    "description": r.get("description")} for r in roles],
-        "executors": executors,                              # 座位:角色 hand 落于此,人驱动经 bridge
+        "executors": executors,                              # 兼容发现面：实际是 Hand 清单
         "tools": tools,                              # invoke:tool · MCP/CLI
         # 治理旧清单已退役,不再是 manifest 字段
         "acquire_via": "MCP:roster_query / team_manifest / memory_* / "
                        "kanban_* / my_work / report",
-        "note": "派生投影(ADR 0007 ②);真相源 = team/{roster,tools,bridge/engines}.yaml",
+        "note": "派生投影(ADR 0007 ②);真相源 = team/core/{roster,hands,catalog}.yaml",
     }

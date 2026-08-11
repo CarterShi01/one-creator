@@ -39,7 +39,7 @@ last_reconciled: "2026-08-12"
 
 | | 取值 | 它管什么 | 为何是硬轴 |
 |---|---|---|---|
-| **hand**(执行器) | `*` / `hermes` / `claude-code` / `codex`(`labels.yaml` 注册值;`none` 仅代码防御性等价 hermes) | 决定哪类资源**适用**(cc-plugin=claude-code 专属) | 改它 cc-plugin 存不存在 → 解析变 |
+| **hand**(执行器) | `*` / `hermes` / `claude-code` / `codex`(`labels.yaml` 注册值；Role 禁止 `none`) | 决定哪类资源**适用**(cc-plugin=claude-code 专属) | 改它 cc-plugin 存不存在 → 解析变 |
 | **project** | 全局`*` / `<slug>` | 操作对象 / 租户边界 | 改它看哪块 board、哪份记忆 → 解析变 |
 
 **其余全是闭集标签**(改它不改 resolve,只换分组):`division` · `tier` · `tags`(闭集 + `boundary_only`,仅 `system`/`l3-tool` 两值)。
@@ -96,24 +96,24 @@ team/ 中立源(描述符 + labels + bindings + engines 注册表)
    ↓ 一个生成器
  ├─ 中立渲染 → A2A Agent Card(能力真相,hand 无关)
  └─ 平级 adapter(hands.yaml 每条一引擎):
-      · hermes-adapter → profile config + description 串(喂原生路由)+ hand:none worker
+      · hermes-adapter → profile config + description 串 + `hand: hermes` resident-capable Role
       · cc-adapter     → .claude/(ruler 后端 + self 补 plugin)
       · codex-adapter  → CODEX_HOME/(ruler 后端 + self 补降级:无 hook→standing 指令)
       · 未来手          → hands.yaml 加一条
 ```
 
 - **ruler** = 通用扇出后端(rules/skills/mcp 三合一),`engines.<eng>.projection.projector: ruler|self`;self 补 ruler 漏的(plugin、Hermes profile、平台降级)。
-- **防误读②**:"Hermes 降 adapter"只指 team/ authoring 中立;Hermes 作脑/board 单写者/dispatcher 的**运行时角色一行不动**。
+- **防误读②**:Hermes 在 Team 中是平级 Hand adapter；其额外身份只是 Resident Agent Provider。Brain、Card/DAG、OC Memory 和 Storage 均不属于它。
 
 ## 5. 能力描述:Team 单源 → Hermes 路由 + 可移植 AgentCard 投影
 
-role 的能力面 gen 期渲染两份(Hermes 路由 string + A2A Agent Card),二者同源。
+role 的能力面 gen 期渲染两份(Hermes profile discovery string + A2A Agent Card),二者同源。
 
 > ⚠️ **代码核验更正(2026-07-03)**:`card.skills` **不是 roster 存储字段,是从 `bind ⋈ resources` 派生**(`manifest.py:_a2a_skills_from_resources`;`roster.schema.json` 明注"card.skills 由 bind⋈resources 派生(不存)")。roster 里存的是 `bind`(绑哪些资源)+ 角色 `description`;A2A skills 是绑定的资源集在 gen 期投影出来的。下表"描述符字段"指**派生后的 Card 结构**,非 roster 手写字段。
 
 | 派生出的 Card 结构 | → Hermes string(路由) | → A2A Agent Card |
 |---|---|---|
-| `skills[].{id,name,description,tags}`(由绑定资源派生) | 拼成 description 段落(决定 decompose 路由) | 原样 emit |
+| `skills[].{id,name,description,tags}`(由绑定资源派生) | 拼成 description 段落(用于 Role 发现/启动) | 原样 emit |
 | `name` + 角色一句话 | description 首句 | `name`/`description` |
 | identity/creds 声明 | — | `securitySchemes` |
 | `capabilities`(streaming 等) | — | `capabilities` |
@@ -123,25 +123,22 @@ role 的能力面 gen 期渲染两份(Hermes 路由 string + A2A Agent Card),二
 
 ### 5.1 AgentCard 与执行面的接口(ADR 0081)
 
-- `agent://<role>` 的稳定身份与能力描述归 Team；Hermes Card 只保存 assignee，不复制 description/skills。
-- 本地执行权限由 Brain surface 与 Hermes worker lane 强制，不编进一套 OC Task Extension。
-- Team 不保存 `assigned_tasks[]`；反向工作列表由 Hermes 按 Card assignee 查询/投影。
+- `agent://<role>` 的稳定身份与能力描述归 Team；Backlog Card 只保存 assignee，不复制 description/skills。
+- 本地执行权限与数据归属由 Brain 运行时门禁强制，不编进一套 OC Task Extension。
+- Team 不保存 `assigned_tasks[]`；反向工作列表由 Brain Execution 按 Card assignee 查询/投影。
 - AgentCard 是能力发现的可移植投影，不代表本地存在 A2A Task Store。
 - 真实独立外部 A2A Agent 可持自己的远端 Task authority；Team 只拥有 AgentCard 与访问指针，
-  agentgateway 的薄 lane adapter 把结果回写当前 Hermes Card。
+  agentgateway 的薄 lane adapter 把结果经 Brain `work_signal` 回写当前 Backlog Card。
 
-## 6. 部分可见:能力 scope / 强制 / 审计(三正交关注点)
+## 6. 能力、数据归属与审计是三件事
 
-"失明/手面收窄"(ADR 0011 计划一致性)在 v2 拆成三件本质不同的事,各归各轴:
+| 关注点 | 决定者 | 落点 |
+|---|---|---|
+| Role 带什么 skill/MCP/plugin | Team selector + Manifest | 各 Hand adapter |
+| 一次请求能读/改哪些业务数据 | principal/project/WorkItem 运行时门禁 | Brain MCP |
+| 谁做的、能否单独收权 | principal + role + run | Brain audit/mutation contract |
 
-| 关注点 | 由什么决定 | 落在哪 | 答什么 |
-|---|---|---|---|
-| **能看/能做什么(能力 scope)** | **role** 经 selector 解析的能力清单 | team/ 中立层 | worker 失明、orchestrator 全见 |
-| **怎么强制(enforcement)** | **hand** | 各 adapter | hand:none→Hermes 原生三道收窄;外部手→brain-mcp 能力清单端点 |
-| **谁做的/能否单独收权(audit)** | **principal** | 连接寻址 | 这卡谁干的;撤某 principal |
-
-**统一原则**:外部手(cc/codex)的能力清单,**与 Hermes 原生给同一 role(hand:none)的收窄面同构**。失明 = "能力清单里没有 team_*/recall_board(full)/plan_commit",不是 env-var。
-- **防误读③**:能力 scope 由 role 决定;principal 只管审计,**不缩 worker 的 reflux 可达**(worker 永远持 learn_deposit/recall)。
+Hermes/CC/Codex 不因 Hand 类型获得不同业务 authority。Hermes 的 resident lifecycle 只改变如何启动 run，不改变这三条。
 
 ## 7. 扩展配方(本元模型的两个增长点)
 

@@ -318,7 +318,8 @@ def _build(board=None, since_event_id=0, generator="brain-projection", applied_i
         # 裁决 A:底层无真相源 → 恒为空占位,等底层长出来。这不是 bug,是宪法。
         "opportunity": [],
     }
-    # 活跃 Run 是 Hermes card/run/event 的只读投影。源失败时省略键,不拿 [] 冒充“没有运行”。
+    # 活跃 Run 是 Backlog Card + `work.runtime-db` lease/event 的只读投影。
+    # 源失败时省略键,不拿 [] 冒充“没有运行”。
     if active_runs is not None:
         snap["runs"] = W.runs(active_runs)
     # Card 执行子图(ADR 0083):metadata-only,正文走按需端点。同样是源失败省略键 ——

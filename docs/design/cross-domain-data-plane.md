@@ -208,10 +208,9 @@ ADR-0050 把 enable 拆成两阶段,而 `/team enable` 早已瘦身成**只写 s
    - `apply._require_known_slug()` —— slug 必须已在 `projects_registry.list_all()` 里,
      **公网不许凭空建项目**。
 
-   > 挡的是一条**私域任意路径写**:slug 一路流到 `projects_registry.memory_path()`
-   > = `os.path.join(root(), slug) + "/memory.md"`,那里不做任何 sanitize,且
-   > `_project_file(create=True)` 会 `os.makedirs`。传 `../../../…` 即可在私域任意可写目录
-   > 建 `memory.md` 并追加攻击者可控内容 —— 而那类文件正是要被注入进大脑提示词的东西。
+   > 挡的是一条**Storage 私域路径逃逸**:slug 一路流到
+   > `project.memory` container。传 `../../../…` 会尝试越出项目空间，
+   > 并追加会被后续注入提示词的攻击者可控内容。
 3. **快照仍 metadata-only**:`whitelist.py` 是快照唯一构造器,本文不给它开任何正文口子。
 4. **exposure 缺省 private**,且 `public → private` 是单向门(§2)。
 

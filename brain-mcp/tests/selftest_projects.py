@@ -1,8 +1,8 @@
 #!/usr/bin/env python3
 """selftest:projects 注册表 + 中心项目记忆 + project.py 反查 + projects_sync 建壳。
 
-全程临时根(OC_PROJECTS_ROOT / OC_MEMORY_ROOT / HERMES_WEBUI_STATE_DIR / OC_WORKSPACE_ROOT),
-不碰真 hermes-home。本机独立可跑:python3 brain-mcp/selftest_projects.py
+全程使用显式隔离测试 pin，不碰真实 Storage 或 provider Home。
+本机独立可跑:python3 brain-mcp/tests/selftest_projects.py
 """
 import json
 import os
@@ -25,9 +25,10 @@ def main():
     tmp = tempfile.mkdtemp(prefix="oc-projtest-")
     os.environ["OC_PROJECTS_ROOT"] = os.path.join(tmp, "projects")
     os.environ["OC_MEMORY_ROOT"] = os.path.join(tmp, "memory")
+    os.environ["OC_CURATED_MEMORY_ROOT"] = os.path.join(tmp, "provider-memory")
     os.environ["HERMES_WEBUI_STATE_DIR"] = os.path.join(tmp, "webui")
     os.environ["OC_WORKSPACE_ROOT"] = os.path.join(tmp, "workspace")
-    os.environ["HERMES_HOME"] = tmp   # 隔离 _hermes_home()(materialize 写 profiles 目录),不碰真 hermes-home
+    os.environ["HERMES_HOME"] = tmp   # 显式 provider test pin(materialize 写 profiles)
     # ADR 0069:声明层也得隔离 —— 否则 list_all() 会把真 repo 的 project/.gen 并进来。
     os.environ["OC_PROJECT_DECL"] = os.path.join(tmp, "projects.v1.json")
     os.makedirs(os.environ["OC_WORKSPACE_ROOT"], exist_ok=True)
@@ -84,7 +85,7 @@ def main():
           and "蒙古文" in (rm.get("description") or ""), rm)
     check("read 仍保留物化层字段(local_workdir)",
           rm.get("local_workdir") == missing_monge, rm.get("local_workdir"))
-    check("read 对未物化项目仍返回 None(projects_sync 靠它判 seed)",
+    check("read 对未物化项目仍返回 None（声明不冒充运行记录）",
           reg.read("declared-only") is None, reg.read("declared-only"))
 
     slugs2 = sorted(x["slug"] for x in reg.list_all())
@@ -130,8 +131,8 @@ def main():
     check("slug_from_path 未注册 → basename 兜底", P.slug_from_path(plain) == "plain-proj",
           P.slug_from_path(plain))
 
-    # ── 4. projects_sync:seed + 建壳 + 写全局 workspaces.json ───────────────
-    # 造一个现有 workspaces.json(含 Home 根 + 一个本地项目)供 seed
+    # ── 4. projects_sync:建壳 + 写 Provider 原生 workspaces.json ────────────
+    # 造一个现有 workspaces.json，验证非项目 Home 入口被保留。
     gw = sync._global_workspaces_file()
     os.makedirs(os.path.dirname(gw), exist_ok=True)
     local_real = os.path.join(os.environ["OC_WORKSPACE_ROOT"], "idea-evl")
@@ -139,10 +140,8 @@ def main():
     json.dump([{"path": os.environ["OC_WORKSPACE_ROOT"], "name": "Home"},
                {"path": local_real, "name": "idea-evl"}],
               open(gw, "w"), ensure_ascii=False)
-    seeded = sync.seed_from_workspaces(dry=False)
-    check("seed 跳过 Home 根、只引导项目", [s[0] for s in seeded] == ["idea-evl"], seeded)
-    check("seed 后注册表有 idea-evl(本地)", (reg.read("idea-evl") or {}).get("remote") is False,
-          reg.read("idea-evl"))
+    reg.write("idea-evl", {"slug": "idea-evl", "local_workdir": local_real,
+                           "remote": False})
 
     rep = sync.sync(dry=False)
     # 远程项目 mogo-remote 应建出壳 + .oc 指针

@@ -369,8 +369,7 @@ def run(bus, dry_run=False):
 
 def selftest_appliers():
     """离线验证 APPLIERS **实际落地行为**(`ingress.selftest()` 只测校验,不测执行)。
-    用临时 HERMES_HOME(仅设 `HERMES_HOME`——`projects_registry`/`memory_tools`/`oc_paths`
-    都以它为准),不碰真实机器状态,测完还原环境变量。"""
+    用显式隔离测试 roots，不碰真实 Storage/Provider Home，测完还原环境变量。"""
     import tempfile
     ok, fail = 0, []
 
@@ -381,13 +380,15 @@ def selftest_appliers():
         else:
             fail.append(name)
 
-    keys = ("HERMES_HOME", "OC_HERMES_HOME", "OC_PROJECTS_ROOT", "OC_MEMORY_ROOT",
+    keys = ("OC_PROJECTS_ROOT", "OC_MEMORY_ROOT", "OC_CURATED_MEMORY_ROOT",
             "OC_PROJECT_CORE", "OC_ALLOW_DECL_OVERRIDE")
     saved = {k: os.environ.get(k) for k in keys}
     with tempfile.TemporaryDirectory() as tmp:
         for k in keys:
             os.environ.pop(k, None)
-        os.environ["HERMES_HOME"] = tmp
+        os.environ["OC_PROJECTS_ROOT"] = os.path.join(tmp, "projects")
+        os.environ["OC_MEMORY_ROOT"] = os.path.join(tmp, "memory")
+        os.environ["OC_CURATED_MEMORY_ROOT"] = os.path.join(tmp, "provider-memory")
         try:
             import projects_registry as reg
             reg.write("selftest-proj", {})
@@ -395,12 +396,7 @@ def selftest_appliers():
             it_mem = {"id": "m-1", "target": "memory", "op": "upsert", "content": "selftest 内容",
                       "scope": "project", "slug": "selftest-proj", "title": None, "submitted_at": None}
             res_mem = _apply_memory(it_mem)
-            # ⚠️ 2026-08-10 修:原来断言的是 `reg.memory_path()` = 旧的
-            #    `<HERMES_HOME>/projects/<slug>/memory.md`。而 M1 之后 `memory_tools.write`
-            #    写的是**中心 Memory 空间** `<HERMES_HOME>/memory/<slug>/memory.md`
-            #    —— `context/domain.yaml` 那条 mutation 的 note 白纸黑字写着
-            #    「不再写旧 projects/<slug>/memory.md」。断言没跟着改,于是这条一直红着,
-            #    而**红在没人跑的选测里就等于不存在**(它不在回归脚本里)。
+            # 项目 Memory 使用显式测试根；生产由 Storage project.memory 定址。
             mem_path = os.path.join(tmp, "memory", res_mem["file"])
             chk("memory 落地写入(中心 Memory 空间)", os.path.isfile(mem_path)
                 and "selftest 内容" in open(mem_path, encoding="utf-8").read())

@@ -28,8 +28,7 @@
         "backup": {"enum": ["git", "sqlite-export", "snapshot", "provider-policy", "none"]},
         "normal_read": {"enum": ["allowed", "authority-only", "forbidden", "provider-only"]},
         "provider": {"type": "string", "pattern": "^[a-z][a-z0-9-]{0,62}$"},
-        "secret_policy": {"enum": ["none", "scan", "exclude", "contains-secrets"]},
-        "legacy_path": {"type": "string", "minLength": 1}
+        "secret_policy": {"enum": ["none", "scan", "exclude", "contains-secrets"]}
       }
     }
   }

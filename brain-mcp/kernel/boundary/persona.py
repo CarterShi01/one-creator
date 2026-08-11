@@ -1,13 +1,13 @@
 """brain-mcp · persona gate — enforce ADR 0011 "hand 面失明" + 三层纵切的面边界。
 
-ADR 0009 made Hermes the native single-writer/orchestrator (it does NOT consume
-brain-mcp's MCP). So brain-mcp's MCP surface is consumed ONLY by external HANDS
-(CC/Codex). ADR 0011 says the hand must be 失明 (can't see the whole board/team) +
-can't write control structure.
+ADR 0112/0113 后，Hermes、Claude Code 与 Codex 都是 Brain MCP 的 Hand 客户端；
+Hermes 另具 Resident Agent Provider 生命周期，但不拥有业务 authority。
+ADR 0011 says the hand must be 失明 (can't see the whole board/team) +
+can't write control structure. Brain 是统一业务写入门，Backlog/oc.db 是执行状态 authority。
 
 三层纵切(docs/design/interaction-alignment.md §9):brain-mcp = L2 意图层；Project Intent
-增加一组 Project 内部规范图工具（读面供 Ask，Dream/写面由座舱治理），原生原语下沉为 cockpit-only。机制(最小、零 Hermes
-侵入):服务按 env `OC_MCP_PERSONA`(默认 `hand`)跑成 ONE persona,server.py **条件注册**——
+增加一组 Project 内部规范图工具（读面供 Ask，Dream/写面由座舱治理），原生原语下沉为 cockpit-only。机制:
+服务按 env `OC_MCP_PERSONA`(默认 `hand`)跑成 ONE persona,server.py **条件注册**——
 手 persona 不注册议事(team_discuss)与绝大多数降级原语,thin 手 `tools/list` = 28 个
 (6 work 执行/对账 + 1 learn + 3 recall + 3 只读团队咨询 team_surface/roster/resources,ADR 0041
 + 3 WorkItem intake create/get/list,ADR 0084 + 1 规划 team_commit,ADR 0089
@@ -79,7 +79,9 @@ RECALL_INTENTS = frozenset({"recall_memory", "recall_notebook", "recall_board"})
 
 # 系统全景查询(只读,零副作用)。**三面都给** —— 手、座舱、公网 panel 都可能需要先问
 # 「这属于哪根轴、谁管」再决定下一步;不给等于让每只手自己去读 68 篇设计文档。
-ARCHITECTURE = frozenset({"architecture_map", "architecture_locate", "architecture_impact"})
+ARCHITECTURE = frozenset({
+    "architecture_map", "architecture_locate", "architecture_impact", "infra_query",
+})
 
 WORKITEM_MUTATIONS = frozenset(DISCLOSURE.mutation_tools(domains={"workitem"}))
 WORKITEM_READ_TOOLS = frozenset({"workitem_get", "workitem_list"})
@@ -106,9 +108,9 @@ BOT_WORKITEM_INTENTS = frozenset({
 # ⚠️ update/cancel 刻意不在此:真正危险的不是「多一件要做的事」,而是【改既有工作的范围与验收】。
 #    `accept` 已于非顺利路径 W1 单独放开,见 `HAND_ACCEPT_INTENTS` —— 它有四道结构性前置,
 #    只能给**已经做完**的活盖章,与 update/cancel 不是一档。
-# ⚠️ create 经 create_with_root() 会连带建一张 Hermes root Card —— ADR 0084 已记为**已接受的代价**
+# ⚠️ create 经 create_with_root() 会连带建一张 Backlog root Card —— ADR 0084 已记为**已接受的代价**
 #    (缓解:request_id 幂等去重 + work.md 收窄壳挡 spawn 的 subagent 自建;
-#     兜底:ADR 0009 单写者不破 —— brain-mcp 仍是唯一写者,变的是「谁能请求」)。
+#     兜底:Brain 业务写入门不破 —— 变的是「谁能请求」)。
 # ★ `workitem_ledger`(ADR 0095)在手面的判据接在既有链之后
 #   (0011 失明 → 0041 只读咨询 → 0084 intake vs 变更 → 0089 规划在执行路径之外
 #    → 非顺利路径 W1 创建/撤销对称):**台账是报告,不是变更**。
@@ -253,7 +255,7 @@ APPROVAL = frozenset({"approval_prepare"})
 # 判据因此收窄为一句:**是否在本次对话之外占用注意力。** 是 → 座舱专属;否 → 手面。
 #
 # **没有变的**:异步、建卡、写 board 结构、跨对话留痕的一切仍座舱专属(见 `DEMOTED`);
-# 单写者(ADR 0009)不破 —— 议事一个字都不写后台。
+# Brain 业务写入门不破 —— 议事一个字都不写后台。
 TEAM_INTENTS = frozenset({"team_discuss"})
 
 # 具名 profile 分发面(ADR 0075):咨询 profile 只读;管理 profile 仅显式模式可写。
@@ -416,8 +418,8 @@ CRON_INTENTS = CRON_READ | CRON_WRITE
 # ── Agent 中继面(docs/design/agent-relay.md)────────────────────────────────
 #
 # **总原则(创始人 2026-08-03):座舱只做页面导航与讲解;其余一切「问 OC / 让 OC 干活」
-# 都经这一面路由到后台 Hermes** —— 后台拥有一切数据与全部工具(shell/文件/MCP/子 agent),
-# 座舱只有一张 60s 缓存的 metadata 投影。让 panel 自建编排器去回答那类问题,
+# 都经这一面路由到后台 Hermes**。Hermes 具有推理/shell/MCP 执行能力，
+# 但业务数据只经授权 Brain MCP 取用；座舱持有 60s 缓存的 metadata 投影。让 panel 自建编排器去回答那类问题,
 # 等于拿投影冒充真相,而且永远追不上后台的能力。
 #
 # 链路:浏览器 ←SSE← panel ←MCP(本面)← brain-mcp ←HTTP /v1← Gateway:8643。
@@ -612,7 +614,7 @@ def denied(tool_name):
         "error": "orchestrator-only",
         "tool": tool_name,
         "reason": "本工具属编排/控制面,不在 report-only 手面(ADR 0011 hand 失明)。"
-                  "手用 recall_board 拉自己的卡、work_context 读本卡;整板/整 team 视野与控制结构归 OC/Hermes。",
+                  "手用 recall_board 拉自己的卡、work_context 读本卡;整板/整 team 视野与控制结构归 Brain/Cockpit。",
         "persona": persona(),
         "hint": "需编排面工具 → 连 OC_MCP_PERSONA=orchestrator 的 brain-mcp 实例(:8932)。",
     }

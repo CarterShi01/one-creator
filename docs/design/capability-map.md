@@ -5,7 +5,7 @@ status: current
 summary: "OC 的主干是交互手与座舱、Brain 控制中心、业务域、Storage 托管底座四层;Provider、Context、Identity、Observability 是横切边界,不再把 Hermes 当成系统母体。"
 canon: capability-map
 adrs: ["0113", "0112", "0110", "0109", "0100", "0099", "0098", "0091", "0081", "0062"]
-last_reconciled: "2026-08-11"
+last_reconciled: "2026-08-12"
 ---
 
 # OC 能力地图
@@ -46,14 +46,21 @@ L3 不能直接绕过 L2 向外部手暴露未审计写面。
 
 ## 4. Hermes 重新定位
 
-Hermes 有两个身份:
+Hermes 只有两个系统身份:
 
-1. 与 Claude Code/Codex 平级的执行手;
-2. 常驻运行的 Gateway/cron Provider Agent。
+1. **Hermes Hand**：与 Claude Code/Codex 平级，按 Role/Profile 执行推理和工具调用；
+2. **Resident Agent Provider**：常驻承接 Gateway、外部事件、cron 与临时 Agent Run，并维护
+   Provider 原生 session/private memory/profile。
 
-这个特性使它的 Home 需纳入 Storage custody,但不赋予它 Project、Memory、Card 或
-OC 全局数据的 authority。`provider.hermes.home` 是 Provider 私有状态边界,
-不是 OC 通用 Home。
+Provider 原生状态 owner 是第二个身份的存储责任，不是第三种系统身份。WebUI/Studio 是入口，镜像与
+容器是部署载体，也都不是身份。
+
+明确的否定闭集：Hermes 不是 Brain、业务编排 authority、Workflow owner、Card/DAG/Kanban authority、
+OC Memory owner 或 Storage owner。它触发业务工作时必须回到 Brain MCP/领域公开面；它作为 Hand 执行
+持久任务时必须使用与其他 Hand 相同的 `work_*`/lease/Backlog 链。
+
+这个特性使它的 Home 需纳入 Storage custody,但不赋予它 Project、Memory、Card 或 OC 全局数据的
+authority。`provider.hermes.home` 是 Provider 私有状态边界,不是 OC 通用 Home。
 
 ## 5. 当前健康判据
 

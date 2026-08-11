@@ -1,179 +1,169 @@
 #!/usr/bin/env python3
-"""ADR 0016 — score NATIVE routing against our labeled probes.
+"""Score Brain Role-description routing against labeled probes.
 
-Native Hermes routes work by matching a task against each installed profile's ``profile.yaml``
-description (hermes_cli/kanban_decompose.py). We evaluate THAT mechanism with OUR generated
-descriptions (team/scripts/gen-profiles.py) — no OC router involved.
+Production planning reads roster-derived Role descriptions through ``team_surface``. This file
+evaluates the same atomic-task→Role question without writing WorkItems or Cards. It is an evaluation
+instrument, not a second production router.
 
-⚠️ Key fact: native ``kanban_decompose`` is a DECOMPOSER (fans a task into a small graph of child
-tasks, each routed), NOT a clean 1-task→1-role classifier. Our probes are 1-task→1-owner labels.
-So we offer two routing questions + the heavy real path:
+Hermes native kanban/decompose modes were removed with the Provider's Card/DAG authority. The file
+name remains only to preserve report paths; ``classify`` is the sole supported mode.
 
-  · classify (DEFAULT, ★gate): "which ONE role OWNS this atomic task?" A description-matching probe
-    (pick the single best role). Fast (~12 tok/probe), gives the per-role recall + CONFUSION matrix
-    (off-diagonal = owns-overlap = team-design debt). This is an eval instrument, not a production
-    router. ~80% on probe-200. Used by gate.py.
-  · decompose — ⚠️ RETIRED (ADR 0033 step ①). It imported 4 PRIVATE symbols (``_SYSTEM_PROMPT`` …)
-    from hermes_cli.kanban_decompose to replicate native routing in OC — the most fragile coupling
-    in the system. Removed; OC no longer replicates native routing. ``OC_SCORE_MODE=decompose`` now
-    warns + falls back to classify. For fidelity use the PUBLIC-CLI ``native`` mode below.
-  · native (OC_SCORE_MODE=native): drive real ``hermes kanban decompose --json`` via OC_DECOMPOSE_CMD
-    (needs a card id; fans out). PUBLIC-CLI fidelity path; fails loudly.
-
-Usage:  python3 score_native.py <probe.csv>                  # classify (gate metric + confusion)
-        python3 score_native.py <probe.csv> --repeat 5       # 5 轮均值±std + 混淆对稳定度(过噪声)
-        OC_SCORE_MODE=decompose python3 score_native.py ...  # faithful native prompt, union recall
+Usage:  python3 score_native.py <probe.csv>
+        python3 score_native.py <probe.csv> --repeat 5
 """
-import csv, json, os, re, sys, glob, urllib.request, concurrent.futures as cf
-from collections import defaultdict, Counter
+import concurrent.futures as cf
+import csv
+import glob
+import json
+import os
+import re
+import sys
+import urllib.request
+from collections import Counter, defaultdict
 
 import yaml
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 TEAM = os.path.dirname(os.path.dirname(HERE))
 GEN = os.path.join(TEAM, ".gen", "profiles")
-VENDOR = os.path.abspath(os.path.join(TEAM, "..", "vendor", "hermes-agent"))
 BASE = os.environ.get("OC_ROUTER_LLM_BASE", "http://127.0.0.1:8317/v1").rstrip("/")
 MODEL = os.environ.get("OC_ROUTER_LLM_MODEL", "brain-model")
 KEY = os.environ.get("OC_ROUTER_LLM_KEY", "local-router-key")
-DEFAULT = "cto"  # orchestrator board owner = native default_assignee fallback
+DEFAULT = "cto"
 
 
 def load_profiles():
-    """{role: description} straight from the generated native profile.yaml (the routing surface)."""
+    """Return roster-derived ``{role: description}``, same descriptions as team_surface."""
     out = {}
-    for p in sorted(glob.glob(os.path.join(GEN, "*", "profile.yaml"))):
-        d = yaml.safe_load(open(p, encoding="utf-8")) or {}
-        if d.get("name"):
-            out[d["name"]] = d.get("description", "")
+    for path in sorted(glob.glob(os.path.join(GEN, "*", "profile.yaml"))):
+        data = yaml.safe_load(open(path, encoding="utf-8")) or {}
+        if data.get("name"):
+            out[data["name"]] = data.get("description", "")
     return out
 
 
 def _llm(system, user, max_tokens):
     import time
-    body = json.dumps({"model": MODEL, "temperature": 0, "max_tokens": max_tokens,
-                       "messages": [{"role": "system", "content": system},
-                                    {"role": "user", "content": user}]}).encode()
+    body = json.dumps({
+        "model": MODEL,
+        "temperature": 0,
+        "max_tokens": max_tokens,
+        "messages": [
+            {"role": "system", "content": system},
+            {"role": "user", "content": user},
+        ],
+    }).encode()
     last = None
-    for attempt in range(5):  # 容忍上游瞬时 502/503/429/timeout(突发不让整轮崩)
+    for attempt in range(5):
         try:
-            req = urllib.request.Request(BASE + "/chat/completions", data=body,
-                                         headers={"Content-Type": "application/json", "Authorization": f"Bearer {KEY}"})
-            return json.load(urllib.request.urlopen(req, timeout=120))["choices"][0]["message"]["content"]
-        except Exception as e:
-            last = e
+            request = urllib.request.Request(
+                BASE + "/chat/completions",
+                data=body,
+                headers={"Content-Type": "application/json", "Authorization": f"Bearer {KEY}"},
+            )
+            return json.load(urllib.request.urlopen(request, timeout=120))["choices"][0]["message"]["content"]
+        except Exception as error:  # noqa: BLE001 -- tolerate transient proxy failures
+            last = error
             time.sleep(1.5 * (attempt + 1))
     raise last
 
 
-# ── classify (default, gate): "which ONE role owns this?" — confusion-rich description-match probe ──
 def _classify_sys(profiles):
     roster = "\n".join(f"- {name}: {desc}" for name, desc in profiles.items())
-    return ("你是 Hermes 的看板分派器。下面是已安装的 profile 花名册(角色: 职责描述)。"
-            "把用户这条任务匹配到最该 OWN 它的那个 profile 名;若没有合适的,输出 cto(default)。"
-            "只输出一个 profile 名,别的字都不要。\n\n花名册:\n" + roster)
+    return (
+        "你是 Brain 规划面的 Role 匹配器。下面是当前 roster(角色: 职责描述)。"
+        "把用户的原子任务匹配到最该 OWN 它的一个 Role；无合适者输出 cto(default)。"
+        "只输出一个 Role 名。\n\nRoster:\n" + roster
+    )
 
 
-def route_classify(task, profiles, sys_prompt):
-    out = _llm(sys_prompt, task, 12)
-    pred = re.sub(r"[^a-z-]", "", out.strip().lower())
-    return pred if pred in profiles else DEFAULT
-
-
-# ── decompose 模式已退役(ADR 0033 步①)──────────────────────────────────────────
-# 旧 `decompose` 保真模式 import 原生 `hermes_cli.kanban_decompose` 的 4 个【私有】符号
-# (`_SYSTEM_PROMPT` 等)在 OC 侧复刻原生路由 prompt —— 系统最脆的一处耦合(下划线私有、无契约)。
-# 已删除。保真评测改走【公开 CLI】模式 `OC_SCORE_MODE=native`(真 `hermes kanban decompose --json`);
-# 日常 gate 走 `classify`(自建 prompt、不碰 hermes 内部)。零私有 import。
-_FENCE = re.compile(r"^```(?:json)?\s*|\s*```$", re.MULTILINE)
-
-
-def route_real_decompose(task):
-    """OC_SCORE_MODE=native: real `hermes kanban decompose` flow. OC_DECOMPOSE_CMD must print ONE
-    assignee. FAILS LOUDLY — never silently returns 'cto' (that masks a broken command as 0%)."""
-    import subprocess, shlex
-    cmd = os.environ.get("OC_DECOMPOSE_CMD")
-    if not cmd:
-        sys.exit("OC_SCORE_MODE=native 需要 OC_DECOMPOSE_CMD —— 为【单个任务】打印【一个 assignee】的真实配方。"
-                 "注意 `hermes kanban decompose` 吃已存在卡 id 且 fanout。→ 日常用 classify;保真用 OC_SCORE_MODE=decompose。")
-    full = cmd.replace("{task}", shlex.quote(task))
-    r = subprocess.run(full, shell=True, capture_output=True, text=True)
-    out = (r.stdout or "").strip()
-    if r.returncode != 0 or not out:
-        sys.exit(f"❌ OC_DECOMPOSE_CMD 没跑通(exit={r.returncode}):{full}\n  stderr:{(r.stderr or '').strip()[:400]}")
-    return re.sub(r"[^a-z-]", "", out.splitlines()[-1].strip().lower()) or DEFAULT
+def route_classify(task, profiles, system_prompt):
+    output = _llm(system_prompt, task, 12)
+    prediction = re.sub(r"[^a-z-]", "", output.strip().lower())
+    return prediction if prediction in profiles else DEFAULT
 
 
 def _predict(rows, profiles, mode):
-    """One full pass over the probe → (preds, hit, label, effective_mode)."""
-    if mode == "native":
-        return ([({route_real_decompose(t)}) for t, _ in rows],
-                (lambda g, p: g in p), "native(真 hermes kanban decompose)", mode)
-    if mode == "decompose":
-        # ADR 0033 步①:decompose 保真模式(复刻原生私有 prompt)已退役 → 回退 classify;
-        # 要保真评测用公开 CLI 模式 OC_SCORE_MODE=native(真 hermes kanban decompose --json)。
-        print("⚠ OC_SCORE_MODE=decompose 已退役(ADR 0033 去私有耦合)→ 回退 classify;"
-              "保真请用 OC_SCORE_MODE=native(公开 CLI)。", file=sys.stderr)
-        mode = "classify"
-    sysp = _classify_sys(profiles)
-    preds = [None] * len(rows)
-    with cf.ThreadPoolExecutor(max_workers=int(os.environ.get("OC_ROUTE_WORKERS", "4"))) as ex:
-        futs = {ex.submit(route_classify, t, profiles, sysp): i for i, (t, _) in enumerate(rows)}
-        for f in cf.as_completed(futs):
-            preds[futs[f]] = {f.result()}
-    return preds, (lambda g, p: g in p), "classify:精确 1任务→1owner(描述匹配 + 混淆矩阵)", "classify"
+    if mode != "classify":
+        raise ValueError("OC_SCORE_MODE 只支持 classify；Hermes native kanban/decompose 已退役")
+    system_prompt = _classify_sys(profiles)
+    predictions = [None] * len(rows)
+    workers = int(os.environ.get("OC_ROUTE_WORKERS", "4"))
+    with cf.ThreadPoolExecutor(max_workers=workers) as executor:
+        futures = {
+            executor.submit(route_classify, task, profiles, system_prompt): index
+            for index, (task, _expected) in enumerate(rows)
+        }
+        for future in cf.as_completed(futures):
+            predictions[futures[future]] = {future.result()}
+    return predictions, (lambda gold, predicted: gold in predicted), \
+        "classify:精确 1任务→1owner(描述匹配 + 混淆矩阵)", "classify"
 
 
 def main():
-    # 解析 --repeat N(平均 + 标准差,过 run-to-run 噪声);其余位置参数 = probe 路径
     args = list(sys.argv[1:])
     repeat = int(os.environ.get("OC_REPEAT", "1"))
     if "--repeat" in args:
-        i = args.index("--repeat"); repeat = int(args[i + 1]); del args[i:i + 2]
+        index = args.index("--repeat")
+        repeat = int(args[index + 1])
+        del args[index:index + 2]
     repeat = max(1, repeat)
     probe = args[0] if args else os.path.join(HERE, "probe-200.csv")
     mode = os.environ.get("OC_SCORE_MODE", "classify")
     profiles = load_profiles()
-    rows = [(r["task"].strip(), r["expected_role"].strip()) for r in csv.DictReader(open(probe, encoding="utf-8"))]
-    n = len(rows)
+    rows = [
+        (row["task"].strip(), row["expected_role"].strip())
+        for row in csv.DictReader(open(probe, encoding="utf-8"))
+    ]
+    if not profiles or not rows:
+        raise SystemExit("需要已生成 Role profiles 与非空 probe.csv")
 
-    accs = []
-    rec = defaultdict(lambda: [0, 0])         # role -> [hits, total] 累加跨轮
-    conf_runs = defaultdict(Counter)          # gold -> Counter(pred -> 出现于几轮)= 信噪判据
+    accuracies = []
+    recall = defaultdict(lambda: [0, 0])
+    confusion_runs = defaultdict(Counter)
     label = ""
     for _run in range(repeat):
-        preds, hit, label, mode = _predict(rows, profiles, mode)
-        accs.append(sum(1 for (_, g), p in zip(rows, preds) if hit(g, p)) / n)
+        predictions, hit, label, mode = _predict(rows, profiles, mode)
+        accuracies.append(sum(1 for (_, gold), pred in zip(rows, predictions) if hit(gold, pred)) / len(rows))
         seen = set()
-        for (_, g), p in zip(rows, preds):
-            rec[g][1] += 1; rec[g][0] += hit(g, p)
-            if not hit(g, p):
-                for x in p:
-                    seen.add((g, x))
-        for g, x in seen:
-            conf_runs[g][x] += 1
+        for (_, gold), predicted in zip(rows, predictions):
+            recall[gold][1] += 1
+            recall[gold][0] += hit(gold, predicted)
+            if not hit(gold, predicted):
+                seen.update((gold, item) for item in predicted)
+        for gold, predicted in seen:
+            confusion_runs[gold][predicted] += 1
 
-    mean = sum(accs) / len(accs)
-    std = (sum((a - mean) ** 2 for a in accs) / len(accs)) ** 0.5
-    rep = f" · {repeat} 轮均值±std" if repeat > 1 else ""
-    print(f"native-style 路由({label}, 模型={MODEL}{rep}): {100*mean:.1f}%" + (f" ± {100*std:.1f}" if repeat > 1 else ""))
-
-    # 低 recall 角色 + 混淆对的稳定度(出现轮数/总轮数;==总轮=稳定信号,1=噪声)
+    mean = sum(accuracies) / len(accuracies)
+    std = (sum((value - mean) ** 2 for value in accuracies) / len(accuracies)) ** 0.5
+    repeat_note = f" · {repeat} 轮均值±std" if repeat > 1 else ""
+    spread = f" ± {100 * std:.1f}" if repeat > 1 else ""
+    print(f"Brain Role 路由({label}, 模型={MODEL}{repeat_note}): {100 * mean:.1f}%{spread}")
     print("低 recall 角色(混淆对标注 稳定度=出现轮/总轮):")
-    low_recall, stable_conf = [], []
-    for r in sorted(rec, key=lambda r: rec[r][0] / rec[r][1]):
-        h, t = rec[r]
-        if h < t:
-            cs = {x: f"{c}/{repeat}" for x, c in conf_runs[r].most_common()}
-            print(f"  {r:18} recall {h}/{t}  误判→{cs}")
-            low_recall.append({"role": r, "recall": round(h / t, 3), "hits": h, "total": t})
-            for x, c in conf_runs[r].items():
-                stable_conf.append({"gold": r, "pred": x, "runs": c, "of": repeat})
 
-    json.dump({"mode": mode, "repeat": repeat, "n": n, "acc_mean": round(mean, 4), "acc_std": round(std, 4),
-               "acc_runs": [round(a, 4) for a in accs], "low_recall": low_recall,
-               "confusions": sorted(stable_conf, key=lambda c: -c["runs"])},
-              open(os.path.join(HERE, "score_native_result.json"), "w"), ensure_ascii=False, indent=1)
+    low_recall = []
+    stable_confusions = []
+    for role in sorted(recall, key=lambda item: recall[item][0] / recall[item][1]):
+        hits, total = recall[role]
+        if hits < total:
+            confusions = {name: f"{count}/{repeat}" for name, count in confusion_runs[role].most_common()}
+            print(f"  {role:18} recall {hits}/{total}  误判→{confusions}")
+            low_recall.append({"role": role, "recall": round(hits / total, 3), "hits": hits, "total": total})
+            for predicted, count in confusion_runs[role].items():
+                stable_confusions.append({"gold": role, "pred": predicted, "runs": count, "of": repeat})
+
+    result = {
+        "mode": mode,
+        "repeat": repeat,
+        "n": len(rows),
+        "acc_mean": round(mean, 4),
+        "acc_std": round(std, 4),
+        "acc_runs": [round(value, 4) for value in accuracies],
+        "low_recall": low_recall,
+        "confusions": sorted(stable_confusions, key=lambda item: -item["runs"]),
+    }
+    with open(os.path.join(HERE, "score_native_result.json"), "w", encoding="utf-8") as handle:
+        json.dump(result, handle, ensure_ascii=False, indent=1)
 
 
 if __name__ == "__main__":

@@ -2,10 +2,10 @@
 doc: design
 title: "运行期存储面 — principal SQLite · Backlog 文件 · Recovery Export"
 status: current
-summary: "运行期有界结构真相住在 OC_STORAGE_ROOT/state/tenants/<principal>/oc.db(SQLite WAL)，Card/DAG 真相住在 work.unit 内 Backlog markdown；DB 不进 Git，WorkItem/Record 写时导出到 Catalog 标记为 recovery 的 durable Git store，正常逻辑禁止回读。路径与 activation 由 Storage Custody 接管，legacy home 仅保留在未切换兼容支路。"
+summary: "运行期有界结构真相住在 OC_STORAGE_ROOT/state/tenants/<principal>/oc.db(SQLite WAL)，Card/DAG 真相住在 work.unit 内 Backlog markdown；DB 不进 Git，WorkItem/Record 写时导出到 Catalog 标记为 recovery 的 durable Git store，正常逻辑禁止回读。路径与 activation 由 Storage Custody 接管，运行期没有 legacy Home fallback。"
 canon: runtime-storage-plane
 adrs: ["0113", "0112", "0110", "0098", "0097", "0081", "0091", "0033", "0087"]
-last_reconciled: "2026-08-11"
+last_reconciled: "2026-08-12"
 ---
 
 # 运行期存储面
@@ -52,8 +52,8 @@ storage.location("work.runtime-db", principal=principal).path
 - principal 从认证上下文注入；请求不得用任意 path 或 owner 选择别人的库。
 - 每 principal 一库是物理纵深，表内 `owner` 仍是业务归属/查询防线；二者不互相替代。
 - Storage 组装后 `oc_store.db_path()` 只从 `storage_port` 获取地址。
-- 未设置 `OC_STORAGE_ROOT` 时保留 legacy `HERMES_HOME`/测试 override，只服务迁移窗口与裸测试；启动时
-  二选一，不双读、不双写。
+- 未设置或未激活 `OC_STORAGE_ROOT` 时生产启动直接失败。`OC_DB_PATH` 仅是显式隔离测试 pin；迁移工具
+  通过独立参数读取旧源，运行期不保留 `HERMES_HOME` 兼容支路、不双读、不双写。
 - `platform.users` 与 `platform.ownership` 在 `durable/git/platform/`，位于所有 principal 之外。
 
 ## 2. SQLite contract

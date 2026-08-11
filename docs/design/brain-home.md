@@ -5,7 +5,7 @@ status: current
 summary: "Hermes 是 OC 的常驻 provider/Hand，不是 Brain 或业务数据之家；其原生 HERMES_HOME 物理纳入 OC_STORAGE_ROOT/providers/hermes/home，由 Storage 管位置、contract、备份与恢复，Hermes 继续拥有 config/cron/session/private-memory/profile 语义。OC DB、Memory、Backlog、Project 与 Desk 均在 sibling stores，Agent/WebUI 只挂 provider 子树。"
 canon: brain-home
 adrs: ["0113", "0112", "0110", "0098", "0097", "0004", "0021", "0039", "0041", "0055"]
-last_reconciled: "2026-08-11"
+last_reconciled: "2026-08-12"
 ---
 
 # Hermes Provider Home
@@ -13,15 +13,18 @@ last_reconciled: "2026-08-11"
 > 本章只回答 Hermes 自己的 Home 装什么、谁拥有语义、怎样挂载和恢复。OC 全局存储拓扑见
 > [`storage-plane.md`](storage-plane.md)。
 >
-> **生产状态：** 目标地址和迁移/回滚机制已经实现，生产仍在 legacy `hermes-home`，尚未激活
-> `provider-hermes` scope。
+> **生产状态：** `provider-hermes` 已激活；Hermes Home 已零复制接管到
+> `$OC_STORAGE_ROOT/providers/hermes/home`，legacy 根不再是运行入口。
 
 ## 0. 一句话
 
-**Hermes Home 是常驻 Hand 的原生 provider state，不是 OC Brain Home。**
+**Hermes Home 是常驻 Hand 的原生 Provider state，不是 OC Brain Home。**
 
-Hermes 与 Claude Code、Codex 等手在执行地位上平级；它额外常驻，是因为承担外部入口和 cron 触发。
-这个运维差异要求 OC 托管它的位置与恢复，但不把它升级成业务 authority。
+Hermes 与 Claude Code、Codex 等 Hand 在执行地位上平级；它额外常驻，是因为承担 Gateway、外部事件、
+cron 触发与临时 Agent Run。这个运维差异要求 OC 托管它的位置与恢复，但不把它升级成业务 authority。
+
+常驻只描述生命周期，不描述所有权：Hermes 可以唤醒或充当执行 Hand，不能绕过 Brain 直接拥有
+Workflow、WorkItem、Card/DAG、OC Memory 或业务状态。
 
 ## 1. 物理位置与所有权
 
@@ -67,14 +70,13 @@ $OC_STORAGE_ROOT/providers/hermes/home
 Provider snapshot 是可检查的 `snapshot.json + payload/`，创建时必须停写、通过 provider contract 与
 secret gate。它不是整个 Home 的磁盘镜像，也不替代 secret 恢复。
 
-## 3. Memory 分流：一次播种，两处 authority
+## 3. Memory 分界：fresh cutover，两处 authority
 
-Legacy `hermes-home/memories/{MEMORY.md,USER.md}` 曾同时被当作 Hermes 注入面和 OC 全局记忆。迁移时
-必须把这段历史耦合拆开：
+Legacy `hermes-home/memories/{MEMORY.md,USER.md}` 曾同时被当作 Hermes 注入面和 OC 全局记忆。当前裁决是不迁旧 OC 业务数据:
 
-1. 原文件随 Provider Home 保留，继续只服务 Hermes 原生注入。
-2. 同一时点的内容经带 inventory/hash 证据的迁移，播种到 OC `memory.global`。
-3. Cutover 后两处是不同 authority；不双写、不自动同步，也不拿 Provider 文件作为 OC Memory 的回退。
+1. 原文件随 Provider Home 保留，继续只服务 Hermes 原生 continuity。
+2. OC `memory.global` 从新 Brain Memory 链路开始，不从 Provider 文件播种旧内容。
+3. 两处不双写、不自动同步，也不拿 Provider 文件作为 OC Memory 的回退。
 
 以后需要进入 OC 跨 Hand 语义记忆的内容，经 Memory 领域流程写入 `memory.global`；只影响 Hermes
 人格/会话的内容留在 Provider Home。这样删除或替换 Hermes 不会带走 OC 的长期事实。
@@ -107,8 +109,7 @@ Provider 是独立 activation scope `provider-hermes`：
 5. 验证原生 contract、文件 type/mode/hash/symlink、SQLite integrity，再写 activation evidence。
 6. 观察期内无漂移时可零复制 rollback；回滚将 scope 标记为 `revoked`，部署门重新关闭。
 
-正式 cutover 还要求 provider snapshot 位于 `$OC_STORAGE_ROOT` 外并完成空根 restore drill。详细命令与
-生产证据见 [`storage-custody-convergence-spec-and-plan.md`](../briefs/storage-custody-convergence-spec-and-plan.md)。
+功能 cutover 已完成。严格灾备完成门仍要求 provider snapshot 位于 `$OC_STORAGE_ROOT` 外并完成空根 restore drill；该项按创始人决定延期为 TODO。
 
 ## 6. 实例、profile 与 workspace 不混
 

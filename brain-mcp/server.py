@@ -58,7 +58,7 @@ import agent_api  # noqa: E402 (Gateway 中继:一切「问 OC/让 OC 干活」�
 import cron_api  # noqa: E402 (定时任务:正文/运行历史/写动作,cockpit-only,**永不进 Bot 面**)
 import users_api  # noqa: E402 (实施计划 W0:平台账号 —— 开户/停用/踢人,owner 座舱专属)
 import hands_api  # noqa: E402 (实施计划 W4:「我的手」—— 用户自助签发/撤销自己机器的准入 token)
-import workitem_api  # noqa: E402 (ADR 0081:业务 WorkItem + Hermes root Card saga)
+import workitem_api  # noqa: E402 (ADR 0081:业务 WorkItem + Backlog root Card saga)
 import project_intent_api  # noqa: E402 (ADR 0109:Project 内部规范意图图)
 import surface as SURFACE  # noqa: E402  (ADR 0034: 能力清单(principal+role)取代 persona env 二分)
 import wiring as WIRING  # noqa: E402  (Composition root: kernel ports → domain implementations)

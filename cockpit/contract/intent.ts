@@ -39,9 +39,8 @@ export const MAX_CONTENT = 20000;
  * intents.py:SLUG_RE —— 首尾字母数字,中间只许 [a-z0-9._-],长度 ≤64。
  *
  * 这不是洁癖:slug 一路流到 `memory_tools.write(scope="project", slug=…)` →
- * `projects_registry.memory_path(slug)` = `os.path.join(root(), slug)`,那里**不做 sanitize**
- * 且 `_project_file(create=True)` 会 `os.makedirs`。slug 传 `../../…` 就能在私域任意可写目录
- * 建 `memory.md` 并写入攻击者可控内容 —— 而那类文件正是要被注入进大脑提示词的东西。
+ * Storage `project.memory` container。若边界不校验，`../../…` 会尝试逃逸项目空间，
+ * 并写入会被后续注入提示词的攻击者可控内容。
  */
 export const SLUG_RE = /^[a-z0-9](?:[a-z0-9._-]{0,62}[a-z0-9])?$/;
 

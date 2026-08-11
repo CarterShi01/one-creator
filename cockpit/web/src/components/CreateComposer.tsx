@@ -234,7 +234,7 @@ export function CreateComposer({
         </header>
 
         <div className="oc-create-boundary">
-          {kind === "work-item" ? "WorkItem 业务承诺 · Hermes root Card · Project × WorkItem Context" : "Project 声明 · project_upsert · 默认 private"}
+          {kind === "work-item" ? "WorkItem 业务承诺 · Backlog root Card · Project × WorkItem Context" : "Project 声明 · project_upsert · 默认 private"}
         </div>
 
         <div className="oc-create-body">

@@ -34,7 +34,7 @@ def read(uri: str, *, visibility="founder"):
     who = VIEWER.resolve()
     if not who:
         raise ResourceNotFound(uri)
-    roles = TEAM.roles_for_executor("claude-code")
+    roles = TEAM.roles_for_hand("claude-code")
     out = {"project": project, "executor": "claude-code",
            **_mine_across_boards(roles, "ready", project)}
     kept, orphan = DISPATCH.resolve(out.get("cards") or [], who)

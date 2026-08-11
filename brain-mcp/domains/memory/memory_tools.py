@@ -1,21 +1,18 @@
 """brain-mcp · memory tools — OC's personal-context layer, exposed to CC (ADR 0005).
 
 Two federation layers (CLAUDE.md):
-  - GLOBAL (跟你走): hermes-home/memories/{MEMORY.md, USER.md} — human-curated /
-    brain-injected, char-budgeted; tools READ them but NEVER auto-append (so the
-    curated index stays clean) — plus memory/_global/global-notes.md, the tool-written
-    global accumulation inbox.
-  - PER-PROJECT (跟项目走): hermes-home/memory/<slug>/memory.md — slug-keyed by
-    the ADR 0004 resolver; lives in the centralized Memory space, not the project
-    registry home. That keeps project memory and work:// units under one truth root.
+  - OC GLOBAL: Storage `memory.global`; tools write the accumulation inbox there.
+    Hermes Provider's native memories/{MEMORY.md,USER.md} are optional curated input,
+    read-only to this domain and never the OC Memory authority.
+  - PER-PROJECT: Storage `project.memory/<slug>/memory.md`, colocated logically with
+    work:// units in the centralized Memory space.
 
 Zone 0: pure plain-md file ops, NO model call. read/search = recall context;
 write = accumulate experience (default → the project namespace). Promotion of a
 note into the curated MEMORY.md stays a deliberate human/curation step, not a tool
 side effect — that's how "联邦记忆,引用而不吞并" stays true.
 
-M6 收口:项目记忆从 projects/<slug>/memory.md 搬到 memory/<slug>/memory.md。
-旧路径只作为迁移源保留;运行期读写不再经 projects_registry.memory_path。
+Fresh cutover 后没有 Provider Home 或旧 Project 路径兼容分支。
 """
 import glob
 import os
@@ -24,16 +21,13 @@ import time
 
 from ports import PortSet
 import memory_space as SPACE
+import storage_port
 
 # Human-curated / brain-injected — tools READ but never auto-append.
 CURATED = ["MEMORY.md", "USER.md"]
 # Tool-written global accumulation (distinct from the curated index).
 GLOBAL_INBOX = "global-notes.md"
 _PORTS = PortSet()
-_REPO = os.path.dirname(os.path.dirname(os.path.dirname(os.path.dirname(
-    os.path.abspath(__file__)))))
-
-
 def register_projects(*, memory_path=None, root=None, list_all=None):
     _PORTS.configure(memory_path=memory_path, root=root, list_all=list_all)
 
@@ -62,21 +56,6 @@ def _list_projects():
     return [{"slug": slug} for slug in SPACE.projects()]
 
 
-def _home_for_caller():
-    """当前调用者的家(ADR 0091 W1-c)。多家模式关 → 基础 home;拿不到 → None。
-
-    与 `session_tools` / `workitem_store` 同款 —— `tenancy/home.py` 是"家从 1 个变 N 个"
-    的**唯一**入口,直读 `HERMES_HOME` 就是绕过它。绕过的后果只在 `OC_MULTI_HOME=1`
-    时显形:别人都分家了,这一份还在公共区,于是**看起来隔离了、实际没有**。
-    """
-    try:
-        import principal_ctx
-        import home as _home
-        return _home.home_for(principal_ctx.current_or(None))
-    except Exception:  # noqa: BLE001
-        return None
-
-
 def _root():
     """中心 Memory 根。保留函数名给旧调用方,但语义已收口到 memory_space.root()."""
     return SPACE.root()
@@ -84,17 +63,13 @@ def _root():
 
 def _curated_root():
     """Hermes 原生 curated 根。MEMORY.md/USER.md 是联邦引用,不迁入中心。"""
-    base = os.environ.get("OC_MEMORY_ROOT")
     curated = os.environ.get("OC_CURATED_MEMORY_ROOT")
     if curated:
-        base = curated
-    else:
-        hh = _home_for_caller() or os.environ.get("HERMES_HOME")
-        if hh:
-            base = hh.rstrip("/") + "/memories"
-        elif not base:
-            base = os.path.join(_REPO, "hermes-home", "memories")
-    return os.path.abspath(os.path.expanduser(base))
+        return os.path.abspath(os.path.expanduser(curated))
+    if storage_port.configured():
+        return os.path.join(storage_port.provider_home("hermes"), "memories")
+    raise RuntimeError(
+        "Storage port is not configured; set OC_CURATED_MEMORY_ROOT only for an isolated test")
 
 
 def _global_files():

@@ -2,12 +2,8 @@
 
 ## ★ 2026-08-11:终态由**手自己**落,不再等 bridge(ADR 0110 阶段 D + 0111 之后)
 
-以前这条路是两段:手 `work_signal(done)` 只投一条信号事件,**卡还没动**;
-真正把卡收掉的是 bridge —— 它代持着 Hermes 的 run,轮询到信号才 `complete`。
-
-新执行面没有 bridge(它整层是 Hermes worker 生命周期的 shim,ADR 0110 阶段 D 已把
-claim/heartbeat/reclaim/complete 守卫逐条重建在 `work_lease` + OUTBOX 上)。
-于是**手的信号就是收卡动作本身**:手持着租约,直接走两段式(先 `verify` 再写卡)。
+当前没有 bridge 或 Provider dispatcher。**Hand 的信号就是收卡动作本身**:
+手持有 `work.runtime-db` 租约，先 `verify` 再经 Brain 写 Backlog 终态。
 
 搬过来的不只是"调一下 complete",还有 bridge 里两件**被设计过的**行为,它们不能随
 机制一起消失:
@@ -82,11 +78,11 @@ async def signal(io, scope_visible, task_id, run_id, sig, result=None, summary=N
     r = await io(K.signal, task_id, run_id, sig, result=result, summary=summary,
                  reason=reason, board=sc["board"])
 
-    # ── 终态:手自己收卡(以前这半是 bridge 做的)────────────────────────────
+    # ── 终态：手自己经 Brain 收卡 ─────────────────────────────────────────
     #
     # ⚠️ **不在这里 release 租约。** 收卡动作自己会在终态释放(`complete`/`block` 内)。
     #    此前这里有一句无条件 `LEASE.release(board, task_id)` —— 那在旧模型下无害
-    #    (租约只是建议性的、真正的守卫是 Hermes 的 run-id),但**新模型下租约就是定序点**:
+    #    （旧模型里租约仅是建议性的），但**当前模型下租约就是定序点**：
     #    信号一到就放租约,而卡还没进终态,中间这段窗口别的手可以把卡领走。
     if sig in TERMINAL and isinstance(r, dict) and not r.get("error"):
         holder = _holder(PC.current_or(None))
@@ -101,7 +97,7 @@ async def signal(io, scope_visible, task_id, run_id, sig, result=None, summary=N
         else:
             why = reason or sig
             if sig == "failed":
-                # 失败交回人复核,不静默丢 —— 与 bridge 的原措辞逐字一致。
+                # 失败交回人复核，不静默丢。
                 why = "external hand failed: %s" % why
             term = await io(K.block, task_id, why, expected_run_id=run_id,
                             board=sc["board"], holder=holder)

@@ -1,8 +1,8 @@
 #!/usr/bin/env python3
 """oc-reflux-reflect.py — reflux v2 每周 reflect(ADR 0021 / docs/research/oc-1n-modeling/reflux-v2-design.md)。
 
-主脑无人值守地从副脑(CC)的对话自进化:读本周 deposit 攒下的 pending(按 [role] 分组),
-在**每个角色 profile 下**经【公开 CLI】`hermes chat -q -Q` 跑,让主脑用原生 skill_manage 把该角色
+Hermes Resident Provider 定时消费各 Hand 回流的本周 pending（按 Role 分组），
+在**每个角色 profile 下**经公开 CLI `hermes chat -q -Q` 跑，让该 Hermes Hand 用原生 skill_manage 把该角色
 的学习沉淀成【该角色自己的】skill(per-role,git-backed),curator 之后 7 天治理。
 记忆那半 deposit(scope=project)已做;本脚本只做 skill 自进化那半。
 
@@ -26,7 +26,7 @@ import tempfile
 import time
 
 # 位置鲁棒:本文件两处运行 —— ① in-repo `brain-mcp/offline/sourcing/`(向上找含 _paths.py+server.py 的根)
-# ② 部署到 `hermes-home/scripts/`(扁平,找不到 → 回退容器内挂载的 /one-creator/brain-mcp)。env 最高优先。
+# ② 部署到 Provider Home `scripts/`（扁平；找不到则回退只读源码挂载）。env 最高优先。
 _OWN = os.path.dirname(os.path.abspath(__file__))
 
 
@@ -91,8 +91,8 @@ def run_worker(role, digest_file):
 
 
 # ── 候选台账(webui promote 红点 + gen-portal-view 枚举的数据源)──────────────────────────
-# reflect 跑完 diff skills 目录 → 新建/改动的 skill = 候选,记进全局 hermes-home/.oc-candidates.json
-# (role/skill/path/learned_at/note)。门户读它出红点;promote-learned.py 搬运后由 gen-portal 重算消失。
+# reflect 跑完 diff Provider skills 目录 → 新建/改动的 skill = 候选；候选元数据写入
+# Storage `ledger.reflux`（role/skill/path/learned_at/note），不把业务台账塞回 Provider Home。
 # ★最小标记:只为"能枚举候选"存在,不是重的 provenance 系统。
 
 
@@ -163,8 +163,8 @@ def _frontmatter_field(skill_md_path, field):
 
 def _record_candidates(base_home, role, changed_paths, note, owner):
     """把本轮新建/改动的 skill 记进候选台账(按 role+skill 去重)。
-    台账落 OC 母项目 home(projects/one-creator/);path 字段仍相对 hermes-home 根(skill 文件在根下)。"""
-    led = oc_paths.oc_ledger(base_home, ".oc-candidates.json", ensure_dir=True)
+    台账经 Storage `ledger.reflux` 定址；path 仅描述 Provider Home 内的 skill 相对位置。"""
+    led = oc_paths.oc_ledger(".oc-candidates.json", ensure_dir=True)
     data = []
     if os.path.isfile(led):
         try:
@@ -267,9 +267,9 @@ def run_orchestrator(dry_run):
         with tempfile.NamedTemporaryFile("w", suffix=".md", delete=False, encoding="utf-8") as tf:
             tf.write(digest)
             df = tf.name
-        os.chmod(df, 0o644)  # worker 可能降权到 hermes-home owner → 让它读得到 digest
+        os.chmod(df, 0o644)  # worker 可能降权到 Provider Home owner → 让它读得到 digest
         env = {**os.environ, "HERMES_HOME": target_home, "HERMES_PROFILE": role}
-        # ★UID:agent 容器跑 root,但 hermes-home 属主是 host 对齐用户(如 1003)。worker 写 skill/memory
+        # ★UID:agent 容器跑 root,但 Provider Home 属主是 host 对齐用户(如 1003)。worker 写 skill/memory
         # 必须以该 UID 落盘,否则 root 属主文件 = 全栈 1003 读不了 + git-backup 不一致 = 破坏可移植。
         # root 才能 setuid;非 root(如离线测试)就按当前用户跑。
         popen_kw, owner = {}, None

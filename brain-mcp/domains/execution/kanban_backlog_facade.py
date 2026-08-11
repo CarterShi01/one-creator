@@ -78,7 +78,7 @@ def _status_of(card, ready_ids):
 def _assignee(card):
     """Backlog 的 `assignee` 是**列表**,Hermes/OC 的是**单个字符串** —— 在这里收口。
 
-    ⚠️ 取第一个,不是拼接:下游(`list_for_roles` / `awaiting_hand` / `role_executor`)
+    ⚠️ 取第一个,不是拼接:下游(`list_for_roles` / `awaiting_hand` / `external_executor`)
     拿它去查角色表,拼接出来的 "a,b" 查不到任何角色,会静默变成"没有外部手"。
     多指派在 OC 里本来就不是合法状态(一张卡一个执行者),多出来的是数据问题,
     不该在这里被悄悄合并掉。
@@ -138,7 +138,9 @@ def known_boards():
 
 def boards():
     known = known_boards()
-    return {"boards": known, "current": os.environ.get("HERMES_KANBAN_BOARD") or None}
+    # OC 没有 Provider-global "current board"。当前 Project/WorkItem 由调用上下文
+    # 显式给出；读 HERMES_KANBAN_BOARD 会把 Provider 私有选择泄漏成 Brain 业务状态。
+    return {"boards": known, "current": None}
 
 
 def ensure_board(slug):

@@ -8,7 +8,7 @@
     ① verify_goal_layer 的目录清单        W1 挪目录,清单写死
     ② _TEAM_FILES 指着 ADR 0101 删掉的 capability/
     ③ projects_registry.decl_path()       W1 深了一层,dirname 链没跟着改
-    ④ oc_store.default_home()             W2 建 kernel/ 深了一层,同上
+    ④ oc_store.default_home()             历史案例；该 fallback 已随 Storage 直切删除
 
 **共性两条,缺一不会出事**:
 

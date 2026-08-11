@@ -2,7 +2,7 @@ schema_version: 1
 hands:
   - name: hermes-core
     title: Hermes Core Hand
-    description: 核心机 hermes-agent 内的常驻脑侧执行席位。
+    description: 核心机 hermes-agent 内的 Hermes 执行席位；与 CC/Codex 平级，因 Provider 常驻而可持续接收外部事件和定时触发，但不拥有 Brain/Work/Storage authority。
     engine: hermes
     machine_ref: machine://core-host
     status: active

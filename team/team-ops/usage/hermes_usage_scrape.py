@@ -72,7 +72,7 @@ def scrape(hermes_home=None, state_path=None, usage_path=None):
     同名汇流;profile 维度只存在于 side-state 防串账)。返回 {"<profile>/<skill>": delta}。"""
     home = hermes_home or oc_paths.resolve_hermes_home(_TEAM)
     cur = collect(home)
-    sp = state_path or oc_paths.oc_ledger(home, STATE_NAME, ensure_dir=True)
+    sp = state_path or oc_paths.oc_ledger(STATE_NAME, ensure_dir=True)
     last = {}
     if os.path.isfile(sp):
         try:

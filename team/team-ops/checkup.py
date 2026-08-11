@@ -139,12 +139,12 @@ def resource_health():
 
 def usage(days=None):
     """★STEWARDSHIP 动态信号:per-role 真实派工用量 = `api.usage.of('role')`(ADR 0059 联邦读面)。
-    role 的使用 = 派卡 = 交易,看板权威(不进账本);of 内部 known_boards×list_cards.assignee。
-    board 不可达 → (None, 原因)。(此前本函数自己 import kanban_tools 且迭代 list_cards dict 键 =
+    role 的使用 = 派卡 = 交易；of 内部经 Brain Execution 扫 Storage-backed
+    WorkItem/Backlog 并按 assignee 计数。board 不可达 → (None, 原因)。(此前本函数自己 import kanban_tools 且迭代 list_cards dict 键 =
     静默 None,ADR 0059 实测修正并正名成 of('role')。)"""
     board = api.usage.of("role")   # {role: 派卡数} 或 None
     if board is None:
-        return None, "board 不可达(裸 host/无 vendor)—— 用量需在 deploy 环境(有 Hermes board)跑"
+        return None, "board 不可达——检查 Brain MCP 与 Storage `work.unit` 激活状态"
     return {"total": board}, None
 
 
@@ -183,7 +183,7 @@ def write_prune_suggestions(dormant):
     """把休眠候选写进 .oc-suggestions.json(HITL 通道,gen-portal _suggestions 浮现)。
     ★合并不吞并:保留他源(team-builder LLM)建议,只替换本源 source=prune-report 的旧条目。
     经 oc_paths.oc_ledger 解析路径(绝不自拼,防写错层的历史 bug)。"""
-    led = api.paths.oc_ledger(api.paths.resolve_hermes_home(TEAM), ".oc-suggestions.json", ensure_dir=True)
+    led = api.paths.oc_ledger(".oc-suggestions.json", ensure_dir=True)
     existing = []
     if os.path.isfile(led):
         try:

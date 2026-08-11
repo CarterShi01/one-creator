@@ -104,7 +104,7 @@ def main():
     # ★ +2 = team_discuss / profile_ask(ADR 0111)。判据不是"再放宽一点",是**议事的形态变了**:
     #   从异步建卡改成同步返回纪要之后,「是否在本次对话之外占用注意力」这条判据不再指向它。
     #   两件都不写 board、不占 worker、预算花在人眼前且可中止。
-    check("HAND_SURFACE = 56(48 + Central Desk 八件)", len(HAND) == 56, str(len(HAND)))
+    check("HAND_SURFACE = 57(49 + Central Desk 八件)", len(HAND) == 57, str(len(HAND)))
     check("HAND_SURFACE 恰好 = 既有手面 + Project Intent 只读四件 + 议事/咨询 + Desk",
           HAND == {"work_next", "work_context", "work_signal", "work_alive", "work_changes", "work_report",
                    "work_pending", "work_respond",
@@ -120,7 +120,7 @@ def main():
                    "memory_doc_read", "memory_doc_write", "memory_find",
                    "memory_cache_pull",
                    "approval_prepare",
-                   "architecture_map", "architecture_locate", "architecture_impact",
+                   "architecture_map", "architecture_locate", "architecture_impact", "infra_query",
                    "project_intent_get", "project_intent_query", "project_intent_validate",
                    "project_intent_ask_context",
                    "team_discuss", "profile_ask",
@@ -163,9 +163,9 @@ def main():
     # 这是**有意**加的面,不是漂移 —— `focus.yaml` 此前只能手改,而它是 `/ocgoal` 的第一落点。
     # ⚠️ 它是在**重生 `.gen` 之后**才现形的:本断言经 `disclosure_catalog` 读派生名录,
     #    名录不刷就看不见新 mutation。加面的人跑不到这条闸,只有跑全局生成器的人跑得到。
-    # 原 60 + Central Desk 八件 - 退役的 kanban_priority 一件 = 67。
-    check("PANEL_SURFACE 恰好 67(既有 59 + Central Desk 八件)",
-            len(BOT) == 67 and DESK <= BOT
+    # 原 60 + Central Desk 八件 - 退役的 kanban_priority 一件 + infra_query = 68。
+    check("PANEL_SURFACE 恰好 68(既有 60 + Central Desk 八件)",
+            len(BOT) == 68 and DESK <= BOT
             and "recall_notebook" in BOT
             and TEAM_DRAFTS <= BOT
             and {"memory_write", "record_append",

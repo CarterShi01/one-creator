@@ -142,7 +142,8 @@
 | B2 | `workitem_create` 的 `goal_refs` 可省;省了则落一条 `type=todo` 的 Record 并进收件箱 | `workitem_service.py` + `records` | §5 goal 不阻塞 |
 | B3 | `autonomy` 进 `workitem_create` 入参、进 `workitem_get/list` 投影、可 `workitem_update` | `workitem_api.py` / schema | 档位要能在 `/do` 一屏里设 |
 
-> ⚠️ B1 必须复用 `_coverage` 的**同一套**判据(`role_executor` 非空 = 外部手 = 要人)。
+> ⚠️ B1 必须复用 `_coverage` 的**同一套**判据：`role_hand` 表示真实 Hand，
+> `external_executor` 非空表示 CC/Codex 拉卡面。Hermes 只是 resident-triggerable，不因卡存在自动启动。
 > 另立一套"哪些角色算自治"迟早漂。
 
 ---

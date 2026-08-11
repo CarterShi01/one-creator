@@ -1,7 +1,7 @@
 """brain-mcp · app/adapters/projects — 项目注册表的只读适配器(ADR 0004/0005 + 0066)。
 
-真相源:`brain-mcp/domains/project/projects_registry.py`(每个 `hermes-home/projects/<slug>/project.yaml`
-是项目身份的中心化记录)。
+真相源:`brain-mcp/domains/project/projects_registry.py`；每个项目的中心记录
+由 Storage Catalog `project.registry` 定址。
 
 **只出索引,不出正文**:memory.md / squad.yaml 的内容一个字都不进快照(ADR 0062 metadata-only)。
 本模块只回答"有哪些项目、它们是什么底材、公网可见性如何"。
@@ -24,7 +24,7 @@ def _registry():
 
 
 def index():
-    """所有项目的身份索引。裸机(无 hermes-home)返回空表,不是错误。"""
+    """所有项目的身份索引。未物化任何 Project 时空表合法。"""
     P = _registry()
     return [W.project_record(r) for r in P.list_all()]
 

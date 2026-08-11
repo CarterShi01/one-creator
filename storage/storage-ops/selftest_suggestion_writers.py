@@ -45,20 +45,25 @@ def main():
     }]
     saved = {name: os.environ.get(name) for name in ("HERMES_HOME", "OC_STORAGE_ROOT")}
     try:
-        with tempfile.TemporaryDirectory(prefix="oc-suggestion-legacy-") as tmp:
-            home = Path(tmp) / "home"
-            (home / "projects").mkdir(parents=True)
-            os.environ["HERMES_HOME"] = os.fspath(home)
+        with tempfile.TemporaryDirectory(prefix="oc-suggestion-no-storage-") as tmp:
+            os.environ["HERMES_HOME"] = os.fspath(Path(tmp) / "trap-provider-home")
             os.environ.pop("OC_STORAGE_ROOT", None)
-            team_target = team.write(team_doc)
-            project_target = project.write("acme", project_doc)
-            check("legacy compatibility still has one team address",
-                  team_target == home / "projects/one-creator/.oc-suggestions.json")
-            check("legacy project suggestions remain project-scoped",
-                  project_target == home / "projects/acme/.oc-suggestions.json")
+            try:
+                team.write(team_doc)
+            except RuntimeError:
+                check("team writer without Storage fails closed", True)
+            else:
+                check("team writer without Storage fails closed", False)
+            try:
+                project.write("acme", project_doc)
+            except RuntimeError:
+                check("project writer without Storage fails closed", True)
+            else:
+                check("project writer without Storage fails closed", False)
 
         with tempfile.TemporaryDirectory(prefix="oc-suggestion-storage-") as tmp:
             os.environ["OC_STORAGE_ROOT"] = tmp
+            os.environ["HERMES_HOME"] = os.fspath(Path(tmp) / "trap-provider-home")
             import storage
             storage.activate_scope(storage.OC_CORE_SCOPE, mode="fresh",
                                    source_digest="sha256:suggestion-selftest")
@@ -68,6 +73,9 @@ def main():
                   team_target == Path(tmp) / "durable/git/global/team/.oc-suggestions.json")
             check("project writer follows project.suggestions",
                   project_target == Path(tmp) / "durable/git/projects/acme/suggestions.json")
+            check("provider-home trap cannot redirect OC suggestions",
+                  "trap-provider-home" not in os.fspath(team_target)
+                  and "trap-provider-home" not in os.fspath(project_target))
             check("writers persist exact validated documents",
                   team_target.read_text(encoding="utf-8").endswith("\n")
                   and project_target.read_text(encoding="utf-8").endswith("\n"))

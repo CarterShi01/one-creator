@@ -1,10 +1,10 @@
 {
   "cockpit_revision": "sha256:e53ddc1a07b012900890e3c8bc41dd2b9114a830aaa8085b0c59b34f1bc8c53b",
   "counts": {
-    "brain_tools": 115,
+    "brain_tools": 116,
     "cockpit_nav_keys": 13,
     "commands": 10,
-    "current_design": 62,
+    "current_design": 63,
     "panel_routes": 18,
     "semantic_cards": 29
   },
@@ -46,6 +46,7 @@
       "hand_issue",
       "hand_list",
       "hand_revoke",
+      "infra_query",
       "kanban_block",
       "kanban_cancel",
       "kanban_card",
@@ -183,6 +184,7 @@
       "info-interaction-inbound.md",
       "info-interaction-officer.md",
       "info-interaction.md",
+      "infra-ontology.md",
       "install-architecture.md",
       "interaction-alignment.md",
       "l2-platforms.md",
@@ -293,5 +295,5 @@
     ]
   },
   "schema_version": 1,
-  "source_revision": "sha256:2def91be085e8017ea7bd43adc6ec1c14d9c644d7f22a4378a7a7258103aa0ef"
+  "source_revision": "sha256:843d399b4223cca8c86210d65fe333435604765ab3ffe9942abc7f42673b879f"
 }

@@ -1,5 +1,5 @@
 ---
-description: "问 OC / 后台 Hermes 通天窗:把自然语言问题交给 Hermes 回答;本地手册只是隐藏兜底"
+description: "调用 OC 常驻 Agent:把自然语言问题经 Brain MCP 中继给 Hermes Provider;本地手册只是隐藏兜底"
 argument-hint: "[自然语言问题]"
 # surfaces 退役(flat-artifact-kinds):投哪些手 = capability catalog hand label + capability-matrix。
 ---
@@ -33,7 +33,7 @@ argument-hint: "[自然语言问题]"
 | “用 idea 论证 … / 按上浮结论流程 …” | 找到对应 ActionFlow,把该 flow 的 `prompt` + 用户补充文本一起发给后台 Hermes。 |
 | 其它任意文本 | 作为问题发给后台 Hermes。 |
 
-## 默认问脑流程
+## 默认常驻 Agent 流程
 
 1. 只要命中“其它任意文本”,就调用 `agent_run_start`。
 2. `message` 必须包含用户原文、当前工作目录、当前项目 slug(能读到才写)、以及一句来源标记:`source=/brain cli ephemeral`。
@@ -82,9 +82,9 @@ CLI 没有 oc-cockpit 的显式按钮,所以当用户自然语言询问“能做
 
 ### 总览
 
-OC 的心智模型是:**一个脑,多只可换的手,复利的记忆**。Claude Code / Codex 是手:
-会写代码、跑命令、用工具,但会话结束就丢状态。Hermes 是脑:持久记忆、看板编排、团队角色、
-后台 runner 与 Action bot 都在脑侧。brain-mcp 是薄缝,让手用受控意图够到脑。
+OC 的心智模型是:**一个控制中心、多只可换的 Hand、领域拥有的业务真相、复利的 Memory**。
+Brain MCP 负责认证、用例编排与单写边界；Claude Code、Codex、Hermes 是平级 Hand。Hermes 额外常驻，
+通过 Gateway 承接外部事件、cron 和临时 Agent Run，但不拥有 WorkItem、Card/DAG 或 OC Memory。
 
 四个入口:
 
@@ -133,14 +133,15 @@ notebook 是冷知识库:跨项目沉淀的结论,已知正文读 `notebook://{p
 
 ### `profiles`
 
-一级 profile 是 OC 自己的专职大脑,典型如 `team-builder`(团队建设/资源治理)与 `oc-revolution`
-(系统自进化)。live 列表以 `team://roster` 或 `team/core/roster.yaml` 里 `division: meta` 为准;
+一级 profile 是可投影到不同 Hand 的职责定义；Hermes profile 是其中一种运行时物化，典型如
+`team-builder`(团队建设/资源治理)与 `oc-revolution`(系统演进)。live 列表以 `team://roster` 或
+`team/core/roster.yaml` 里 `division: meta` 为准;
 需要按 division 查询时用 `team_roster`。
 
 ### `persona`
 
 你能调什么取决于 persona surface。hand 面仍保护执行路径失明:不随手看整板、不直接改控制结构、
-不做议事。但 hand 面现在拥有 `agent_run_start/observe/cancel` 作为 `/brain` 的人触发问脑通道,
+不做议事。但 hand 面现在拥有 `agent_run_start/observe/cancel` 作为 `/brain` 的常驻 Agent 中继通道,
 并拥有 `agent_run_status/approve/clarify/message` 用来回答 HITL。区别是:
 `/brain` 处理当前临时 backend run;`/next` 处理 board 上的 pending inbox。
 
@@ -152,7 +153,7 @@ agent relay。缺什么先解释 persona 或部署未物化,不要臆造。
 
 ## 边界
 
-- `/brain` 可以让后台 Hermes 回答/执行一个临时 run,但它不是持久任务入口。需要落 WorkItem/DAG → `/do`。
+- `/brain` 可以让常驻 Hermes Provider 回答/执行一个临时 run,但它不是持久任务入口。需要落 WorkItem/DAG → `/do`。
 - `/brain` 不保存聊天历史。需要持久化结论 → `/learn`;需要持久任务进度 → board / `/next`。
 - 用户问“你能做什么”时只列既有 ActionFlow,不创建新 flow。
 - 用户问“OC 怎么用”时可渲染本地 guide;默认问题回答必须走后台 Hermes。`actions` / `guide`

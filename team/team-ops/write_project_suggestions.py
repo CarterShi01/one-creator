@@ -46,8 +46,7 @@ def validate(document):
 
 
 def write(project, document):
-    target = Path(api.paths.project_suggestions(
-        api.paths.resolve_hermes_home(os.fspath(TEAM)), project, ensure_dir=True))
+    target = Path(api.paths.project_suggestions(project, ensure_dir=True))
     payload = (json.dumps(validate(document), ensure_ascii=False, indent=2) + "\n").encode("utf-8")
     fd, temporary = tempfile.mkstemp(prefix=".project-suggestions-", dir=target.parent)
     try:

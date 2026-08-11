@@ -27,9 +27,9 @@ _CRON = None
 def cron_jobs():
     """惰性 + 缓存返回 Hermes 的 `cron.jobs`(全 OC 唯一一处直 import)。
 
-    与 `kb()` 同一条纪律(ADR 0033):Hermes 侧的 import 站点全收进本模块,上游一改只修这一处。
-    cron 的 authority 与看板一样在 **hermes-agent**(webui 也是 `from cron.jobs import list_jobs`
-    读同一份)—— OC 与 webui 是两个**平级消费者**,不是主从。
+    Hermes Provider 侧的 import 站点全收进本模块,上游一改只修这一处。
+    cron 是 Hermes Provider-native authority(webui 也读同一份)；这与已退役的
+    Hermes Kanban 不同，不会赋予 Provider 任何 OC 业务 authority。
 
     ⚠️ 本函数返回的模块**带写能力**(`create_job`/`update_job`/`remove_job`/…)。
     分工是刻意的,别弄混:

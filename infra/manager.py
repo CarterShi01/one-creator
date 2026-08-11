@@ -100,6 +100,7 @@ class InfraManager(Manager, owns=[Machine, Hand, Component, Expectation, Procedu
                        "summary": ("Machine、Hand 与 Component 的基础设施 as-code 声明域。"),
                        "truth_kind": "declaration-yaml",
                        "public_read_boundary": "infra/api.py",
+                       "api_bindings": ["brain-mcp/app/architecture_api.py"],
                        "hand": "hermes",
                        "skills": ["infra-ops-lifecycle"],
                        # ★ `mutate` 已按 ADR 0104 删除 —— 全仓唯一一处

@@ -2,7 +2,7 @@
 
 team 本身是一种资源:**只读团队咨询**(team_surface / team_roster / team_resources)= **任何手可读**(ADR 0041)——
 读 roster / 资源候选不在执行路径上,不违反失明(ADR 0011 护的是干卡时的收窄,不是禁读团队真相)。
-薄包装 L3 适配层(team_tools / routing),**不碰 hermes_cli**(routing 内部才 import 原生)。
+薄包装 L3 适配层(team_tools / routing),**不碰 hermes_cli**。
 写 / 编排面已拆到 app/dispatch.py(cockpit-only 单写者,ADR 0009)。
 """
 import routing as ROUTING
@@ -14,8 +14,8 @@ def register(mcp, *, io, persona=None):
     @mcp.tool()
     def team_surface(project: str | None = None, scope: str | None = None) -> dict:
         """路由契约只读面(Zone-0,**不跑 LLM**):返回**本项目 roster(角色名+描述)**,供 CC `/team` 用自己的
-        Opus 读描述对任务做 dry-run 路由 —— 和 Hermes 落卡**同源**(同一份角色描述;改描述 → 路由随之变)。
-        ADR 0033 步①:不再返回原生 `kanban_decompose` 私有 prompt;路由面 = 描述本身(ADR 0016)。
+        模型读描述对任务做 dry-run 路由；确认后只能经 Brain `team_commit` 写 WorkItem/Card。
+        不返回、也不依赖 Hermes `kanban_decompose` 私有 prompt；路由面 = Role 描述本身。
         `project` 给则按项目作用域过滤;`scope` 给则按组织树子树再收窄(roster v2 selector)。
         **只读、任何手可读**(ADR 0041);**裸客户端可直接调,不需 roots。**"""
         if scope and hasattr(TEAM, "scoped_roster"):

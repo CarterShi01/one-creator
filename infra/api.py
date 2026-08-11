@@ -136,6 +136,39 @@ def validation_errors(core_dir=None, team_hands_path=None):
             dependency_name = dependency_ref[len("infra://"):] if dependency_ref.startswith("infra://") else ""
             if dependency_name not in component_names:
                 errors.append("%s depends on unknown Component %s" % (name, dependency_ref))
+    provider_contracts = [
+        (component.get("name"), component.get("agent_provider_contract"))
+        for component in components if component.get("agent_provider_contract")
+    ]
+    providers = [contract.get("provider") for _, contract in provider_contracts]
+    duplicates = sorted({provider for provider in providers if providers.count(provider) > 1})
+    if duplicates:
+        errors.append("duplicate Agent Provider contracts: %s" % duplicates)
+    hermes = next((contract for _, contract in provider_contracts
+                   if contract.get("provider") == "hermes"), None)
+    if hermes is None:
+        errors.append("Hermes Agent Provider contract is missing")
+    else:
+        expected_identities = {"hand", "resident-agent-provider"}
+        if set(hermes.get("identities") or []) != expected_identities:
+            errors.append("Hermes identities must be exactly %s" % sorted(expected_identities))
+        expected_responsibilities = {
+            "external-interaction", "scheduled-trigger", "resident-agent-runs",
+        }
+        if set(hermes.get("responsibilities") or []) != expected_responsibilities:
+            errors.append("Hermes responsibilities must be exactly %s"
+                          % sorted(expected_responsibilities))
+        if hermes.get("state_store") != "provider.hermes.home":
+            errors.append("Hermes state_store must be provider.hermes.home")
+        if hermes.get("business_write_via") != "brain-mcp":
+            errors.append("Hermes business_write_via must be brain-mcp")
+        required_forbidden = {
+            "brain", "business-orchestrator", "workitem", "backlog-card-dag",
+            "oc-memory", "storage",
+        }
+        if set(hermes.get("forbidden_authorities") or []) != required_forbidden:
+            errors.append("Hermes forbidden authorities must be exactly %s"
+                          % sorted(required_forbidden))
     return errors
 
 

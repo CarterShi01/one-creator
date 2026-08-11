@@ -59,18 +59,15 @@ def _now() -> str:
 
 
 def _ledger_path(ensure_dir: bool = False) -> str:
-    home = oc_paths.resolve_hermes_home(TEAM)
-    return oc_paths.oc_ledger(home, ".oc-team-drafts.json", ensure_dir=ensure_dir)
+    return oc_paths.oc_ledger(".oc-team-drafts.json", ensure_dir=ensure_dir)
 
 
 def _legacy_candidates_path() -> str:
-    home = oc_paths.resolve_hermes_home(TEAM)
-    return oc_paths.oc_ledger(home, ".oc-candidates.json")
+    return oc_paths.oc_ledger(".oc-candidates.json")
 
 
 def _legacy_suggestions_path() -> str:
-    home = oc_paths.resolve_hermes_home(TEAM)
-    return oc_paths.oc_ledger(home, ".oc-suggestions.json")
+    return oc_paths.oc_ledger(".oc-suggestions.json")
 
 
 def _load_json(path: str, fallback: Any) -> Any:

@@ -20,7 +20,7 @@ sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 import _paths  # noqa: F401,E402
 
 _TMP = tempfile.mkdtemp(prefix="oc-dispatch-selftest-")
-os.environ["HERMES_HOME"] = _TMP
+os.environ["OC_LEASE_DB"] = os.path.join(_TMP, "oc.db")
 
 import work_lease as LEASE  # noqa: E402
 import workitem_dispatch as DISPATCH  # noqa: E402
@@ -171,7 +171,7 @@ check("③ 判不出归属的卡进 orphan(谁都领不到,但要刺眼)",
 
 old_team_tools = sys.modules.get("team_tools")
 sys.modules["team_tools"] = types.SimpleNamespace(
-    role_executor=lambda role: {"team-consult": "hermes", "dev": "claude-code"}.get(role))
+    role_hand=lambda role: {"team-consult": "hermes", "dev": "claude-code"}.get(role))
 try:
     runner_cards, runner_dropped = DISPATCH.filter_by_executor([
         {"id": "h1", "assignee": "team-consult"},

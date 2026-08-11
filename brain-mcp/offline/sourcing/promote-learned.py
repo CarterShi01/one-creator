@@ -10,7 +10,7 @@
 用法:
   promote-learned.py --role dev --skill <name>
      [--division engineering] [--hand '*'] [--project '*'] [--force] [--dry-run]
-     [--hermes-home <dir>]
+     [--hermes-home <dir>]  # 显式 Provider admin pin；默认用受管 Provider Home
 """
 import argparse
 import json
@@ -53,12 +53,11 @@ def _role_division(role):
 
 
 def _resolve_home(arg):
-    """找到真正有 profiles/ 的 hermes-home(主树=REPO/hermes-home;容器=/home/hermes/.hermes)。
-    让 team-builder / 创始人在任何机器跑都不用纠结路径。"""
-    for h in (arg, os.environ.get("HERMES_HOME"), os.path.expanduser("~/.hermes"), "/home/hermes/.hermes"):
-        if h and os.path.isdir(os.path.join(h, "profiles")):
-            return h
-    return arg
+    """Resolve Provider Home without a repo/home-directory fallback."""
+    home = arg or os.environ.get("HERMES_HOME")
+    if not home:
+        home = oc_paths.resolve_hermes_home()
+    return os.path.abspath(os.path.expanduser(home))
 
 
 def _find_candidate(home, role, skill):
@@ -79,7 +78,7 @@ def main(argv):
     ap.add_argument("--project", default="*")
     ap.add_argument("--force", action="store_true")
     ap.add_argument("--dry-run", action="store_true")
-    ap.add_argument("--hermes-home", default=os.environ.get("HERMES_HOME", os.path.join(REPO, "hermes-home")))
+    ap.add_argument("--hermes-home", default=None)
     ap.add_argument("--team-dir", default=os.path.join(REPO, "team"))
     a = ap.parse_args(argv)
     a.hermes_home = _resolve_home(a.hermes_home)
@@ -131,7 +130,7 @@ def main(argv):
     if res.get("ok") and not a.dry_run:
         shutil.rmtree(os.path.dirname(src), ignore_errors=True)
         res["removed_candidate"] = os.path.relpath(os.path.dirname(src), a.hermes_home)
-        _led = oc_paths.oc_ledger(a.hermes_home, ".oc-candidates.json")
+        _led = oc_paths.oc_ledger(".oc-candidates.json")
         if os.path.isfile(_led):
             try:
                 _data = [e for e in json.load(open(_led, encoding="utf-8"))

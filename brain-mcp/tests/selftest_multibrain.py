@@ -8,7 +8,7 @@
 
 ## 2026-08-11:夹具迁到新执行面(ADR 0112)
 
-被测的是**跨脑路由语义**(`roles_for_executor` × `list_for_roles`),它与卡存在哪儿无关;
+被测的是**跨 Hand 路由语义**(`roles_for_hand` × `list_for_roles`),它与卡存在哪儿无关;
 Hermes 只是当初的夹具。换成 `B.init_unit` + `K.create`,断言一字未动。
 `K.claim` 那一步换成租约 —— 领卡在新执行面上是拿租约,不是把卡写成 running。
 """
@@ -60,7 +60,7 @@ def main():
     c1 = K.create("实现登录接口", assignee="dev", board=board)
     c2 = K.create("审这个 PR", assignee="qa", board=board)
     check("create 落卡(dev)", c1.get("ok") and c1.get("id"), str(c1)[:60])
-    cc_roles = TEAM.roles_for_executor("claude-code")
+    cc_roles = TEAM.roles_for_hand("claude-code")
     mine = K.list_for_roles(cc_roles, board=board)
     ids = [c["id"] for c in mine["cards"]]
     check("claude-code my_work 拉到 dev+qa 卡", c1["id"] in ids and c2["id"] in ids,
@@ -83,25 +83,25 @@ def main():
                 "roles:\n"
                 "  - {name: dev, labels: {hand: claude-code}}\n"
                 "  - {name: codex-fixer, labels: {hand: codex}}\n"
-                "  - {name: cto, labels: {hand: none}}\n")
+                "  - {name: cto, labels: {hand: hermes}}\n")
     os.makedirs(os.path.join(t, "materialize", "compile"), exist_ok=True)   # ADR 0016:engines 移到 bridge/
     with open(os.path.join(t, "core", "hands.yaml"), "w", encoding="utf-8") as f:
         f.write("engines:\n  claude-code: {status: active}\n  codex: {status: planned}\n")
     os.environ["OC_TEAM_DIR"] = t
-    check("role_executor(codex-fixer)=codex", TEAM.role_executor("codex-fixer") == "codex")
-    check("roles_for_executor(codex)=[codex-fixer]",
-          TEAM.roles_for_executor("codex") == ["codex-fixer"])
-    check("roles_for_executor(claude-code) 含 dev 不含 codex-fixer",
-          "dev" in TEAM.roles_for_executor("claude-code")
-          and "codex-fixer" not in TEAM.roles_for_executor("claude-code"))
+    check("role_hand(codex-fixer)=codex", TEAM.role_hand("codex-fixer") == "codex")
+    check("roles_for_hand(codex)=[codex-fixer]",
+          TEAM.roles_for_hand("codex") == ["codex-fixer"])
+    check("roles_for_hand(claude-code) 含 dev 不含 codex-fixer",
+          "dev" in TEAM.roles_for_hand("claude-code")
+          and "codex-fixer" not in TEAM.roles_for_hand("claude-code"))
 
     board2 = _fixture("multibrain", "wi_b")
     K.create("CC 的活", assignee="dev", board=board2)
     K.create("Codex 的活", assignee="codex-fixer", board=board2)
     cc_titles = [c["title"] for c in
-                 K.list_for_roles(TEAM.roles_for_executor("claude-code"), board=board2)["cards"]]
+                 K.list_for_roles(TEAM.roles_for_hand("claude-code"), board=board2)["cards"]]
     cx_titles = [c["title"] for c in
-                 K.list_for_roles(TEAM.roles_for_executor("codex"), board=board2)["cards"]]
+                 K.list_for_roles(TEAM.roles_for_hand("codex"), board=board2)["cards"]]
     check("CC 只拉到 'CC 的活'", cc_titles == ["CC 的活"], str(cc_titles))
     check("Codex 只拉到 'Codex 的活'(同级、各拉各的)", cx_titles == ["Codex 的活"], str(cx_titles))
     os.environ.pop("OC_TEAM_DIR", None)

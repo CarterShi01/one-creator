@@ -22,9 +22,6 @@ APPROVAL_POLICIES = frozenset({
     "authenticated-principal",
 })
 
-_HERE = os.path.dirname(os.path.abspath(__file__))
-_BRAIN = os.path.dirname(_HERE)
-_REPO = os.path.dirname(_BRAIN)
 _APPROVAL = ContextVar("oc_mutation_approval", default=None)
 
 
@@ -64,9 +61,8 @@ def log_path():
         return os.path.abspath(os.path.expanduser(override))
     if storage_port.configured():
         return os.path.join(storage_port.container("ledger.audit"), "mutations.jsonl")
-    home = os.environ.get("HERMES_HOME") or os.path.join(_REPO, "hermes-home")
-    return os.path.join(os.path.abspath(os.path.expanduser(home)), "audit",
-                        "mutations.jsonl")
+    raise MutationContractError(
+        "Storage port is not configured; set OC_MUTATION_AUDIT_LOG only for an isolated test")
 
 
 def _principal():

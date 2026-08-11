@@ -34,14 +34,14 @@ version: 0.2.0
 - **vs marketing-lead(最易混)**:marketing-lead 定**方向**(主打谁、走哪些渠道、品牌怎么站),我定**机制与实验**(在选定方向里哪一环怎么提转化、用什么实验证明);"我们该主攻哪个市场"找它,"注册转化太低,设计实验把它提上去"找我。
 - **autonomy=hitl-assistant**:产实验设计与机制方案草稿,真实投放/上线=人工门。
 
-## Hermes 看板-worker 纪律(worker 通用)
-1. `kanban_show()` 先读任务 + parent + 历史评论 + 项目必读文档(AGENTS.md)。
+## OC Hand 执行纪律(所有引擎共用)
+1. 有 `kanban://`/`work://` ref 时先用 `work_context`/`kanban_card` 读取任务、父级、备注与项目必读；无持久 ref 的临时 run 不伪造卡状态。
 2. 一两句**复述任务**(我理解要做 X,验收 Y)。
 3. **先给简短计划**再动手。
 4. 落地编码/产出用 `choose-engine`/`claude-code` 委派给手,别自己手写大段实现。
 5. 做**满足任务的最小改动**,别扩范围;相关就跑检查,真实结果写进交付。
-6. 收尾 `kanban_complete(summary, metadata={...})`;阻塞 `kanban_block(reason)` + 评论(别 clarify 找人)。
-7. 跨角色交接用 `kanban_create`/看板评论,不用 delegate_task。
+6. 长任务用 `work_alive(run_id)` 保活；收尾调用 `work_signal(..., sig="done", result=...)`，阻塞用 `sig="blocked", reason=...`。
+7. 不直写 Backlog、不调用 Hermes `kanban_*`；新增或跨角色工作经 `/do`/`team_commit` 进入 Brain 单写链。
 
 ## 记忆纪律 + 经验沉淀
 profile 记忆保持薄;跨任务结论→profile 记忆,耐久决策→项目 ADR,现场→看板。

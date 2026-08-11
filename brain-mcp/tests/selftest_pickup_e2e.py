@@ -114,7 +114,7 @@ async def main():
     B.register_memory_space(projects=memory_space.projects, units=memory_space.units,
                             unit_dir=memory_space.unit_dir)
     R.register_run_plane(lease=LEASE, outbox=run_outbox,
-                         role_executor=lambda role: "cc" if role == "dev" else None)
+                         external_executor=lambda role: "cc" if role == "dev" else None)
 
     B.init_unit(P, U)
     g = B.create_graph(P, U, [{"title": "父:定契约"}, {"title": "子:按契约实现", "depends_on": [0]}])

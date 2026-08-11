@@ -1,7 +1,7 @@
 # team-ops/STEWARDSHIP.md — 团队治理 playbook(你照着走的纪律)
 
 > **这是操作平面的正脸:每次碰团队(加/改/合角色、定期体检)照着走的流程。**
-> 它**不重抄方法论**——每一步要么【复用 harness】的判断、要么用 [`binding.md`](binding.md) 翻成 Hermes、
+> 它**不重抄方法论**——每一步要么【复用 harness】的判断、要么用 [`binding.md`](binding.md) 翻成 OC Role/Brain/Backlog、
 > 要么调【原生】`checkup.py`。harness 一改进,标着【复用】的步骤自动变好(submodule bump,零成本)。
 >
 > 三层:底座 = `team/reference/harness`(复用) · 字典 = `binding.md` · 传感器 = `checkup.py`/`routing/`。

@@ -48,8 +48,8 @@ def log_path():
         return override
     if storage_port is not None and storage_port.configured():
         return os.path.join(storage_port.container("ledger.audit"), "tool-calls.jsonl")
-    home = os.environ.get("HERMES_HOME") or os.path.expanduser("~/.hermes")
-    return os.path.join(os.path.abspath(os.path.expanduser(home)), "audit", "tool-calls.jsonl")
+    raise RuntimeError(
+        "Storage port is not configured; set OC_TOOL_AUDIT_LOG only for an isolated test")
 
 
 def _who():

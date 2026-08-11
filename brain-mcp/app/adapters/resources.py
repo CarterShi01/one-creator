@@ -1,7 +1,7 @@
 """brain-mcp · projection/adapters/resources — shared/project resource index.
 
-Truth source: `$HERMES_HOME/resources/` plus project-side resource folders under
-`$HERMES_HOME/projects/<slug>/{resources,docs,notes}`.
+Truth source: Storage Catalog `resource.common` plus project-scoped
+`project.{resources,docs,notes}`.  No Provider Home path is a resource root.
 
 Snapshot discipline is the same as memory/notebook: metadata only. File bodies,
 absolute paths and hidden runtime state never leave the private host.

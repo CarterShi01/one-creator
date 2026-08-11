@@ -142,10 +142,9 @@ auto-company 那批提案已有出处(见「目标层/组合层治理」节的�
 
 - 它备份的是 Hermes 的 `kanban.db`,留着的唯一理由是「`OC_CARD_BACKEND=hermes` 仍是
   受支持的回滚路径」。Hermes kanban 彻底退役后这个理由消失,它与那些钉死后端的选测一起退了。
-- **备份缺口留档**(它解释了当年为什么不能简单地"卡是 markdown 所以不用备份了"):
-  卡确实是 markdown,但落在 `<HERMES_HOME>/memory`,而那个目录当时**不在备份白名单里**
-  (白名单有 `memories/` 复数,没有 `memory/` 单数)—— 缺口不是消失了,是**换了个地方**。
-  已修(`hermes-home/.gitignore` 加 `!/memory/`,2h 备份 cron 自动生效)。
+- 历史备份缺口不再延续：旧 Kanban 数据按 fresh cutover 裁决不迁移；新 Card/DAG authority 是
+  Storage `work.unit` 内 Backlog markdown。新数据的异机灾备统一归本文件前部两条 Storage backup TODO，
+  不再恢复 `hermes-home` Git 白名单。
 
 ## ~~bridge.py 常驻进程堆积(每张派发卡一个,永不退出)~~ ✅ **已消除(2026-08-11)**
 
@@ -159,9 +158,10 @@ auto-company 那批提案已有出处(见「目标层/组合层治理」节的�
   过期自动淘汰(`split_and_acquire` 每次调用先 `DELETE ... WHERE expires_at < now`)。
   一只挂死的手不再占住任何进程,只占一条会自己过期的行。
 
-## hermes-home 的 GitHub PAT 明文落盘
+## ~~hermes-home 的 GitHub PAT 明文落盘~~ ✅ **随 fresh Provider cutover 退出运行面(2026-08-12)**
 
-- **状态**:未处理 · **归属**:创始人(涉及凭证轮换)· **发现**:2026-08-06
+- **状态**:旧 `hermes-home/.git` 不进入受管 Provider Home，运行态不再使用该 Git remote。
+  旧 PAT 的服务端撤销/轮换仍是凭证卫生动作，但不再是 Storage 寻址或备份机制的一部分。
 - **事实**:`hermes-home/.git/config` 的 remote URL 里存着
   `https://x-access-token:<PAT>@github.com/CarterShi01/oc-brain-bus.git` —— **明文**。
 - **为什么是问题**:profile 是**状态隔离,不是文件系统沙箱**(CLAUDE.md 明写),
@@ -176,10 +176,10 @@ auto-company 那批提案已有出处(见「目标层/组合层治理」节的�
 
 ---
 
-## ⚠️ kanban 库无备份(已知未缓解的数据丢失风险)
+## ~~kanban 库无备份~~ ✅ **旧 authority 已退役且数据按 fresh cutover 放弃(2026-08-12)**
 
-- **状态**:🔒 **已认领 —— 由另一个 session 处理(创始人 2026-08-06 指派)**,别在本条上重复开工
-  · **归属**:创始人裁定备份形态 · **发现**:2026-08-06 写 `repo-topology.md` 时量化
+- **状态**:不再是 current risk。旧库不迁移、不兼容、不作为恢复源；新 Backlog/`oc.db` 的灾备缺口
+  已合并到 Storage durable Git 与 snapshot 两条延期 TODO。
 - **事实**:`hermes-home/kanban/` = **129 个板库 · 1231 张卡 · 411 条 run · 33 MB**,
   被 `hermes-home/.gitignore` 的 deny-by-default 排除,**没有任何备份**。
   `state.db`(25M)、`sessions/`(2.1M)同样无备份。`.env`/`gh` 不备份是对的(密钥)。
@@ -199,7 +199,7 @@ auto-company 那批提案已有出处(见「目标层/组合层治理」节的�
 ## 完全自动化的架构机制(⏸ 本轮不做 · 讨论稿已落地待续)
 
 - **不是执行体/hand 分布问题,是架构机制问题。** 讨论一度绕到「哪些角色能自治执行」
-  (`hand: hermes` 14 个 vs `claude-code` 23 个)—— 那是**表象**。真问题是
+  （当前 46 个 Role 显式分布在 Hermes/Claude Code/Codex 三只 Hand）—— 那是**表象**。真问题是
   **整条链路怎么在无人干预下自我推进**:谁触发下一步、失败怎么退、人在哪几个点必须介入。
 - **已定的部分**(全在讨论稿里,别重推):拓扑走 **pull**(GitHub Actions runner 模型,非 push);
   `work_next`/`work_signal` **已经是 runner 协议**——「人就是现在的 runner」;
@@ -610,11 +610,9 @@ auto-company 那批提案已有出处(见「目标层/组合层治理」节的�
 
 ## 基础设施(建议3 遗留)
 
-### kanban.db 无备份(看板/卡/事件唯一真相只活在本机盘)
-- **状态**:☐ 已知不做(创始人定夺 2026-07-03:忽略不计,留台账)
-- **堵点/why**:`hermes-home/.gitignore` default-deny 未白名单 kanban.db;盘坏=看板状态蒸发(记忆/skill 有 git 备份不受影响)。修 = 备份 cron 加一行 sqlite `.backup` 或白名单放行。
-- **下一步**:哪天在乎了再做;或随 infra doctor(system.yaml 清单)一并声明其"无备份"状态。
-- **引用**:`hermes-home/.gitignore` · `hermes-home/scripts/backup.sh`
+### ~~kanban.db 无备份~~ ✅ 已并入 Storage fresh-cutover 裁决
+- Hermes Kanban 已退出 authority，旧库不迁移；新 Card/DAG 与运行态备份只跟随 Storage 两条延期 TODO，
+  不再为退役数据库单独设计备份。
 
 ### 飞书 lark-refresh token 过期(refresh token expired)
 - **状态**:☐ 未做(2026-07-03 迁移实测时发现;非阻塞——未在 live crontab,不自动失败)

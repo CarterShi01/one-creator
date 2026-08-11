@@ -156,7 +156,7 @@
 | **EQ08** | auto | 装备 hook(equip-init)注入合法 SessionStart additionalContext | 自动推荐 hook |
 | **EQ09** | auto | 装备推荐折进 `/do` 同一条预演 + equip hooks 已声明注册(as-code),无 `/team equip` 命令树 | 命令/hook 落地 |
 | **EQ10** | auto | 组织树子树作用域 `scope_resources(division ~ <node>)`:选节点+子孙、跨树隔离、多层继承、防前缀误伤 | 按组织树加载资源(多层) |
-| **EQ11** | auto | 路由 scope 物化:`routes` selector → gen-profiles 写 `kanban.routing_scope`(去自己);无声明=inert | 喂 hermes-patch 0002 路由收窄 |
+| **EQ11** | auto | Hermes Role 投影完整，全部禁用原生 `kanban`，且不下发 `kanban.*` 配置 | 守住 Brain 唯一 Card/DAG authority |
 | **EQ12** | auto | 统一资源注册表 resources.yaml 单一真相源 + 派生访问器保真 + 3 legacy 文件已删 | 资源注册表合一 |
 | **EQ13** | auto | 资源侧对称 selector:`select_resources` + `~` 子树 + `give:{select}` 对称绑定 gen 期展开 | 底座对称(资源也有 label selector) |
 | **EQ14** | auto | Manifest IR:`manifest_for_profile/scope` → 同一 schema(identity/resources)+ 同源 | 两线汇流 IR |

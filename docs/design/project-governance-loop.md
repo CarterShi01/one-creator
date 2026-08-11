@@ -4,7 +4,7 @@ title: "project 治理闭环 — project-learner · 四层传感器 · 三层失
 status: draft
 summary: "project 的定期+按需治理:S1-S4 零 LLM 传感器(纯派生器,不新建采集)· D1-D3 诊断维度 · 只产建议是能力闸 · cron 静默为默认 · 输出三层分辨率与上浮规则"
 adrs: ["0074", "0073", "0075", "0069", "0065"]
-last_reconciled: "2026-08-08"
+last_reconciled: "2026-08-12"
 ---
 
 # project 治理闭环(project-governance-loop)
@@ -24,7 +24,8 @@ ADR-0065 裁决 A:**实例归项目**。cron / 手 / token 消耗全落在项目
 **"我该停什么"这个问题只能在这里被回答。**
 
 而此前这里没有任何运行态治理:`validate_projects.py` 的 8 条不变式只管声明层,
-其中第 8 条(未声明项目)是软门,且在 CI 环境因无 `hermes-home` 而**直接跳过**。
+其中第 8 条(未声明项目)是软门；有已激活 Storage `project.registry` 时检查真实物化集合，
+裸 CI 没有该运行态输入时明确跳过。
 
 ## 2. 与 team 治理环的差异(⚠️ 实现时最容易犯的错)
 
@@ -57,15 +58,14 @@ ADR-0065 裁决 A:**实例归项目**。cron / 手 / token 消耗全落在项目
 | 角色 | 为什么不能扩 |
 |---|---|
 | `pm` | **单项目内**的需求/优先级(`hand: claude-code`, `division: product`),不是组合层 |
-| `cto` | 它是**派活**的 orchestrator;learner 只产建议不派活 |
+| `cto` | 它负责规划/协调；learner 只产建议，不直接写 Card 或派活 |
 | `team-builder` | SOUL 全是名册语义;塞进项目维度会长成磁铁角色 —— **它自己的 D2 会抓到自己** |
 
 ### 3.2 `hand: hermes` 的硬含义
 
-按 [`dispatch.py`](../../brain-mcp/app/dispatch.py) 的路由,`hand != none` 的卡
-会路由到人驱动 bridge(执行时人在 CC);`hand: hermes` 则**大脑自己跑**,无人值守。
-
-这是 cron 哨兵(§6)与 ADR-0075 同步调用(§8)**都能成立的前提**。
+`hand: hermes` 只表示由 Hermes 这只平级 Hand 执行该 Role。它因 Resident Agent Provider 生命周期
+可以被 cron/Gateway 显式唤醒并无人值守运行，但这不使 Hermes 成为 Brain 或业务 orchestrator；
+建议、Memory、WorkItem/Card 的持久写入与 CC/Codex 一样必须经 Brain MCP。
 
 ## 4. 机械脊柱:四层传感器(全部零 LLM)
 
@@ -127,8 +127,8 @@ N 天(默认 30)零实例、零卡动、零记忆写入 → `archive` / 降 `sub
   ① 跑 checkup.py --json               零 LLM,秒级,几乎零成本
   ② 全部信号在阈值内 → 静默,不写不推   ← 大多数周应该走这条
   ③ 越阈值 → 唤醒 project-learner 判断
-       ├─ 写 $HERMES_HOME/projects/<slug>/.oc-suggestions.json
-       ├─ 目标层结论上浮 MEMORY.md(一句 + 指针)
+       ├─ 经 Brain 写 Storage project.suggestions
+       ├─ 目标层结论上浮 Storage memory.global(一句 + 指针)
        └─ 仅当有 high → 推一条飞书
 ```
 
@@ -168,8 +168,8 @@ project-learner ←───┼── hermes -p project-learner chat   创始人
 
 | 层 | 去处 | 规则 |
 |---|---|---|
-| **目标层结论** | `MEMORY.md` 一句 + 指针 | 跨项目、最稀缺 → **上浮**。CLAUDE.md 记忆分层:**联邦引用,不吞并** |
-| **项目层建议** | `$HERMES_HOME/projects/<slug>/.oc-suggestions.json` | **每项目一份**(team 写的是 one-creator 那一份,路径规范已在) |
+| **目标层结论** | Storage `memory.global` 一句 + 指针 | 跨项目、最稀缺 → **上浮**。Provider 私有 MEMORY.md 只作联邦输入，不是 OC authority |
+| **项目层建议** | Storage `project.suggestions` | **每项目一份**；Team 建议另住 `team.operations`，不混 Provider Home |
 | **给人的红点** | high 条目进 messages 流 → 频道徽标 | 白送的杠杆,见 §9.2 |
 
 ### 9.1 建议条目 schema(沿用 team 的,不新造)

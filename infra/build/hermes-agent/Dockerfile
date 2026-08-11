@@ -8,8 +8,9 @@ FROM ${BASE}
 USER root
 RUN npm install -g @anthropic-ai/claude-code && npm cache clean --force
 
-# Backlog.md — 卡的**承载层**(ADR 0110)。`brain-mcp` 是只读挂进来的,所以这个二进制
-# 必须进镜像;本镜像同时是 brain-mcp-orchestrator / cockpit-bot / otel-ingest 的镜像。
+# Backlog.md 是 Brain Execution 的 Card 介质适配器。当前这个构建产物也被
+# brain-mcp/cockpit-bot/otel-ingest 复用，所以必须携带该二进制。这是镜像打包复用，
+# 不表示 Hermes Agent Provider 拥有 Backlog 或 Brain authority。
 #
 # ⚠️ **+97MB**:npm 包本体只有 44K(零依赖 launcher),真正的东西是
 #    `backlog.md-<platform>-<arch>/backlog` 那个静态二进制。这是 ADR 0110 §8 记的那笔账。
@@ -20,9 +21,8 @@ RUN npm install -g @anthropic-ai/claude-code && npm cache clean --force
 RUN npm install -g backlog.md@1.50.1 && npm cache clean --force \
     && backlog --version
 
-# GitHub CLI (`gh`) — a SHARED hand: repo-ops (PR/CI/release/issue) for whoever
-# drives it (CC finishing its own loop, or the brain for cross-repo triage). One
-# binary on PATH ⇒ every profile's CC + the brain can call it. Official apt repo.
+# GitHub CLI (`gh`) — shared runtime tooling for whichever explicitly authorized
+# Hand/Brain process uses this packaging image. Presence on PATH grants no OC authority.
 RUN set -eux; \
     apt-get update; \
     apt-get install -y --no-install-recommends curl ca-certificates; \

@@ -1,39 +1,17 @@
-"""brain-mcp · projects registry — 项目名册的读点(声明层 ⊕ Hermes 这只手的物化落点)。
+"""brain-mcp · projects registry — Project 名册的 Storage-backed 读写点。
 
-方案 A / ADR 0004+0005 的落地,经 ADR 0069 分层后语义摆正为**两层合并读**:
+本模块合并两个明确边界:
 
-  ① 声明层(权威,慢变,人写,单向下行)— one-creator repo 的 `project/core/<slug>.yaml`,
-     经 `gen-projects-view.py` 编成 `project/.gen/projects.v1.json`。
-     字段:title · category · description(路由面)· division · exposure · board。
-     本模块**只读那份 JSON**(纯 stdlib)—— 不引 pyyaml 的纪律不破。
+1. 声明层 `project/.gen/projects.v1.json`：慢变的 title/category/description/
+   division/exposure/members，只读且优先。
+2. Storage Catalog `project.registry`：每项目的 `project.yaml`，记录
+   local_workdir/substrate/remote/git 等运行物化信息。
 
-  ② 物化落点(可弃,每手一份)— `hermes-home/projects/<slug>/`:
-     · project.yaml  — **这只手对该项目的本地绑定**:local_workdir · substrate ·
-                       remote · git_remote · remote_host · note(私域备注,永不出境)。
-                       同一项目在 Hermes 容器里是 /workspace/x、在 Windows 上是 D 盘某目录
-                       —— 故它们是物化产物,不是项目属性。
-     · squad.yaml    — 本项目开了哪些角色/能力(ADR 0039)。
+`read()` 只在 Storage record 存在时返回合并结果；`list_all()` 返回
+Storage records 与声明全集。声明字段绝不回灌 `project.yaml`，避免两份真相。
+物理路径只由 Storage port 解析；Hermes Provider Home 不是 Project root。
 
-**方向单向**:声明 → 这里。声明字段永不写回 project.yaml(见 `write()` 的 `_DECL_ONLY` 剥离)
-—— 否则两层各採一份,又回到漂移。
-
-语义差别(别混):
-  · `read(slug)`   = 该项目**在这只手上物化了没有**(没物化 → None)。projects_sync 靠它
-                     判"要不要 seed",语义不能变;物化了则叠上声明(声明优先)。
-  · `list_all()`   = **名册全集** = 物化 ∪ 声明。声明了但本手未物化的项目仍算数
-                     (ADR 0069 按需物化:哪些手物化了 = 该项目的参与面)。
-
-它是【全集】注册表:本地 + 远程项目都在。webui workspace 列表是【本地子集】
-(有 local_workdir 句柄、本机能 cd 进去的那些)。整个 projects/ 随 hermes-home
-版本控制、备份到 oc-brain-bus(私有)→ 中心化、可查、版本化、零隐私代价。
-
-依赖极薄(只 stdlib),离线可测:project.py 导入它做"目录→slug 反查",
-所以这里【不硬依赖 pyyaml】,用扁平 yaml 子集自解析(project.yaml 是平 k:v)。
-
-两个维度别混(原生只有这俩 + 它):
-  · profile 维度:MEMORY.md/USER.md(原生,学习型,profile 的 HERMES_HOME)
-  · 项目静态上下文:AGENTS.md/.hermes.md/CLAUDE.md(原生 build_context_files_prompt 从 cwd 读,留在 repo)
-  · 项目维度记忆:hermes-home/memory/<slug>/memory.md(memory 域中心空间)— 原生缺,brain-mcp 补
+实现保持 stdlib-only，因此 Storage record 使用扁平 YAML 子集。
 """
 import os
 import sys
@@ -100,11 +78,10 @@ def root():
     if storage_port.configured():
         return storage_port.collection("project.registry")
     base = os.environ.get("OC_PROJECTS_ROOT")
-    if not base:
-        hh = os.environ.get("HERMES_HOME")
-        base = (hh.rstrip("/") + "/projects") if hh else os.path.join(
-            os.path.dirname(_BRAIN), "hermes-home", "projects")
-    return os.path.abspath(os.path.expanduser(base))
+    if base:
+        return os.path.abspath(os.path.expanduser(base))
+    raise RuntimeError(
+        "Storage port is not configured; set OC_PROJECTS_ROOT only for an isolated test")
 
 
 def project_dir(slug):
@@ -117,11 +94,6 @@ def yaml_path(slug):
     if storage_port.configured():
         return storage_port.location("project.registry", project=slug)
     return os.path.join(project_dir(slug), "project.yaml")
-
-
-def memory_path(slug):
-    """旧项目记忆路径。仅供迁移/兼容探测;运行期 memory_tools 不再注册它。"""
-    return os.path.join(project_dir(slug), "memory.md")
 
 
 def squad_path(slug):
@@ -260,8 +232,10 @@ def projects_for_member(user):
 
 
 def read(slug, _decls=None):
-    """读 <slug>/project.yaml → dict,**未物化到本手则返回 None**(语义不变:
-    projects_sync 靠它判"要不要 seed")。物化了则叠加声明层,声明优先。"""
+    """读 Storage `project.registry` record；未物化则返回 None。
+
+    存在 record 时叠加声明层，且声明字段优先。
+    """
     if not slug:
         return None
     rec = _load_yaml(yaml_path(slug))
@@ -332,10 +306,9 @@ def ensure(slug, **fields):
 
 
 def list_all():
-    """**名册全集** = 本手物化的 ∪ 声明层声明的(ADR 0069 按需物化)。
+    """**名册全集** = Storage 已物化 records ∪ 声明层项目。
 
-    声明了但本手没物化的项目照样在册,只是没有 local_workdir/substrate —— 下游
-    (records_sweep 的 drift/sweep 等)本就按"无本地句柄即跳过"处理,不受影响。
+    只声明、未物化的项目没有 local_workdir/substrate；下游对此显式跳过。
     """
     decls = declarations()
     out, seen = [], set()
@@ -377,10 +350,20 @@ def slug_for_workdir(workdir):
     return None
 
 
-# ── CLI(oc-init onboard 用:幂等确保某项目的 registry 记录;同机/共享 hermes-home 直写)──
+# ── CLI(oc-init onboard 用:幂等确保某项目的 Storage registry 记录)──
 if __name__ == "__main__":
     import sys as _sys
     if len(_sys.argv) >= 3 and _sys.argv[1] == "ensure":
+        # Standalone CLI is an admin composition root. The server binds the
+        # same port in app.wiring before importing domain operations.
+        if not storage_port.configured():
+            _repo = os.path.dirname(_BRAIN)
+            if _repo not in _sys.path:
+                _sys.path.insert(0, _repo)
+            import storage as _storage
+            _storage.root(required=True)
+            _storage.require_activation(_storage.OC_CORE_SCOPE)
+            storage_port.configure(_storage)
         _slug = _sys.argv[2].strip()
         _wd = _sys.argv[3] if len(_sys.argv) > 3 else None
         rec = ensure(_slug, local_workdir=_wd)

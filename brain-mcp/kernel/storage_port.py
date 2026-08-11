@@ -1,9 +1,9 @@
 """Brain-side port for the top-level Storage custody boundary.
 
-Domains consume stable store ids through this module.  Only the composition
+Domains consume stable store ids through this module. Only the composition
 root may bind the concrete top-level ``storage`` package, after all required
-activation evidence has passed.  With no binding the legacy address graph is
-left intact for isolated tests and the pre-cutover deployment.
+activation evidence has passed. An unbound port is an error unless an isolated
+test explicitly injects its own path into the domain under test.
 """
 
 from __future__ import annotations
@@ -66,6 +66,13 @@ def container(store_id, **scope):
     if _API is None:
         raise RuntimeError("Storage port is not configured")
     return os.fspath(_API.container_path(store_id, **scope))
+
+
+def provider_home(provider="hermes", instance="default"):
+    """Resolve provider-native state without exposing it as an OC business root."""
+    if _API is None:
+        raise RuntimeError("Storage port is not configured")
+    return os.fspath(_API.provider_home(provider, instance).path)
 
 
 def desk(value=None, *, audit=None):

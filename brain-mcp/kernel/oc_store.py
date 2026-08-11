@@ -1,14 +1,15 @@
 """brain-mcp · native/store/oc_store —— 运行期真相源的 SQLite 底座(ADR 0097)。
 
 **全 OC 唯一一处打开 `oc.db` 的地方。** 其余模块一律 `import oc_store` → `oc_store.connect()`,
-不自己拼路径、不自己设 PRAGMA —— 与 `hermes_native` 收口 `kanban_db` 是同一条纪律(ADR 0033)。
+不自己拼路径、不自己设 PRAGMA。物理位置由 Storage `work.runtime-db`
+解析，事务语义只在此收口。
 
 ## 边界(别混)
 
 - 本模块只管**连接 / 事务 / 建表 / 版本**。业务语义(WorkItem 的 revision OCC、records 的
   append-only)在各自的 store 里,不在这里。
-- 它**不碰** Hermes 的 `kanban.db` —— 那是上游的库,经 `hermes_native` 走。
-  两个 DB 永不合并(ADR 0097 §2)。
+- 它不存 Card 正文；Card/DAG 在 Storage `work.unit` 的 Backlog Markdown。
+- 已退役的 Hermes `kanban.db` 不是兼容或回滚后端。
 
 ## 为什么每次开一个新连接而不是全局连一个
 
@@ -161,62 +162,15 @@ CREATE TABLE IF NOT EXISTS export_state (
 """
 
 
-def _home_for_caller(principal=None):
-    """当前调用者的家。多家模式关 → 基础 home;拿不到 → None(调用方退回 env)。
-
-    与 `workitem_store` / `records_tools` / `session_tools` 同款 —— `tenancy/home.py`
-    是"家从 1 个变 N 个"的**唯一**入口,直读 `HERMES_HOME` 就是绕过它。
-    """
-    try:
-        import home as _home
-        if principal is None:
-            import principal_ctx
-            principal = principal_ctx.current_or(None)
-        return _home.home_for(principal)
-    except Exception:  # noqa: BLE001 — 裸 host / 未挂 tenancy 时退回 env
-        return None
-
-
-def default_home():
-    """基础 home。`OC_DB_HOME` > tenancy 解析 > `HERMES_HOME` > repo 内 hermes-home。"""
-    override = os.environ.get("OC_DB_HOME")
-    if override:
-        return os.path.abspath(os.path.expanduser(override))
-    home = _home_for_caller() or os.environ.get("HERMES_HOME")
-    if not home:
-        # ⚠️ 2026-08-10 修:这里原是**三层** dirname。W2(`085ee199` 建 `kernel/`)
-        #    把本模块挪深了一层,而层数是**写死的** —— 于是 repo 算成了
-        #    one-creator 的**父目录**,兜底 home 变成 `<父目录>/hermes-home`。
-        #
-        #    走到这条兜底的前提恰恰是「裸机、没设 HERMES_HOME、tenancy 也解析不出」——
-        #    也就是它**唯一该管用的场景**。那时 `oc.db` 会被建在仓外,
-        #    而不会有任何一条闸红:数据库文件不存在时就建一个,建在哪里没人对账。
-        #
-        #    不再数层数:本模块第 45 行**已经**有一条按 `_paths.py` 上溯找 brain-mcp
-        #    根的走法,repo 就是它的上一层。再挪也不会错。
-        #    这是同一家族的第四个(前三个见 lane-b handoff 026 §1①)。
-        home = os.path.join(os.path.dirname(_BRAIN), "hermes-home")
-    return os.path.abspath(os.path.expanduser(home))
-
-
 def db_path(principal=None):
     """Resolve the sole runtime DB; ``OC_DB_PATH`` remains a test pin."""
     pinned = os.environ.get("OC_DB_PATH")
     if pinned:
         return os.path.abspath(os.path.expanduser(pinned))
-    if storage_port.configured():
-        if principal is None:
-            try:
-                import principal_ctx
-                principal = principal_ctx.current_or(None)
-            except Exception:  # noqa: BLE001 - local/offline caller below has an explicit default.
-                principal = None
-        principal = principal or os.environ.get("OC_MCP_PRINCIPAL") or "founder"
-        return storage_port.location("work.runtime-db", principal=principal)
-    home = _home_for_caller(principal) if principal is not None else default_home()
-    if not home:
-        home = default_home()
-    return os.path.join(os.path.abspath(os.path.expanduser(home)), DB_FILENAME)
+    if not storage_port.configured():
+        raise RuntimeError(
+            "Storage port is not configured; set OC_DB_PATH only for an isolated test")
+    return storage_port.location("work.runtime-db", principal=storage_port.principal(principal))
 
 
 def _apply_pragmas(conn):

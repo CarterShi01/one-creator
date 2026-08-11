@@ -17,15 +17,17 @@ def register(mcp, *, io, persona=None):
                             ctx: Context | None = None) -> dict:
         """把一条高价值学习**回流回脑**(ADR 0021)。
 
-        默认 destination=project-memory:写进 `hermes-home/memory/<slug>/memory.md`,并排进每周
-        reflect 队列,保持旧 hook/Line-B 行为不变。
+        默认 destination=project-memory:经 Memory 领域写入 Storage
+        `project.memory`,并排进每周 reflect 队列。
 
         可显式分流:
-        - project-doc / project-note / project-resource → `projects/<slug>/{docs,notes,resources}/`
-        - resource / common-resource → `hermes-home/resources/<domain>/`
-        - global-note → `memory/_global/global-notes.md`(不是 curated MEMORY.md/USER.md)
+        - project-doc / project-note / project-resource → Storage
+          `project.{docs,notes,resources}`
+        - resource / common-resource → Storage `resource.common/<domain>`
+        - global-note → Storage `memory.global`(不是 Provider 私有 MEMORY.md/USER.md)
 
-        正文只落在核心机 hermes-home,由 hermes-home 自己 git 备份;不在项目 repo 里造第二套 memory。
+        正文只经 Brain 业务门落到 Storage Catalog 定址的 authority；
+        不写 Hermes Provider Home，也不在项目 repo 里造第二套 memory。
         `role` = 这条学习归属的职责/座位(= 你正在干的卡的 assignee,如 'dev')——每周 reflect 据此把可复用
         做法沉淀进**该职责自己的 skill**。非 project-memory 目的地不进 reflect 队列。"""
         import deposit_learning

@@ -164,12 +164,12 @@ def register(mcp, *, io, persona=None):
         if view in ("list", "digest") and not await io(DISPATCH.can_see, sc["board"], who):
             return _not_visible(sc["board"])
         if view == "mine":
-            roles = TEAM.roles_for_executor(executor)
+            roles = TEAM.roles_for_hand(executor)
             # ★ 跨板合并(ADR 0087 修订)。板粒度从"一个项目一块"变成"一个 WorkItem 一块"
             #   之后,只查 `sc["board"]` 这一块的话,打工手**一张卡都拿不到** ——
             #   活都在各自的 `wi_*` 板上。这是本次改动里最严重的功能性断点,所以这里
             #   对该项目的**活板**逐块查后合并。
-            #   项目板仍在集合里:存量 WorkItem 的卡、以及不属于任何活的临时卡都在那儿。
+            #   Backlog 只有 `<project>/<unit>` board，不存在单段 Project fallback。
             out = {"project": sc["board"], "executor": executor,
                    **(await io(_mine_across_boards, roles, status, sc["board"]))}
             # `mine` 跨多块板合并,所以要**逐卡**判(板粒度判不了)。
@@ -178,12 +178,11 @@ def register(mcp, *, io, persona=None):
             out["cards"] = kept
             out["count"] = len(kept)
             if orphan:
-                # 沿用 work_next 的体例:刺眼地说出来。静默丢弃会让人以为"没活了",
-                # 而真相是"归属没回填"。
+                # 沿用 work_next 的体例:刺眼地说出当前 owner 不变式违例。
                 out["unattributed"] = len(orphan)
                 out["unattributed_note"] = (
                     f"{len(orphan)} 张卡判不出归属,故不出现在任何人的清单里。"
-                    "多半是归属没回填:跑 `python brain-mcp/tenancy/backfill_owner.py --owner <id>`。")
+                    "这表示新写入链违反 owner 不变式，需要修复写入源。")
             return out
         if view == "digest":
             return {"project": sc["board"], "via": sc["via"],

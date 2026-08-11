@@ -627,7 +627,7 @@ def selftest(path=None):
     # 2) 资源解析(对样例 fixture 断言压平结果 = 契约 #3 等价)
     res = {r["name"]: resolve_resources(r, roster) for r in roster.get("roles", [])}
     expect = {
-        "cto": {  # hand:none → 不继承任何 hand!=none 的组级 plugin(toolset 已非 kind)
+        "cto": {  # hand:hermes → 不继承 CC/Codex 的组级 plugin(toolset 已非 kind)
             "skill": ["kanban-orchestrator"],
             "cc-plugin": [],
         },

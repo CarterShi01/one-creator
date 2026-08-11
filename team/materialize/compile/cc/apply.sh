@@ -110,7 +110,7 @@ for r in roles:
         f.write(doc)
     made.append((name, cls, tools))
 
-# prune:roster 里存在但本次未部署的角色(别的项目的项目级 profile / hand=none)→ 删其库 + 可见位残留。
+# prune:roster 里存在但本次未部署的角色(别的项目的项目级 profile / 非 claude-code Hand)→ 删其库 + 可见位残留。
 # 只动 roster 定义的角色名,绝不碰用户自有的 agents(真·收敛)。
 _deployed = {n for n, _, _ in made}
 for _r in roles:

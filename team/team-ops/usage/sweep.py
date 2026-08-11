@@ -68,20 +68,19 @@ def sweep():
 #      **用量账本可能因为有人打开了面板而少记**。这是数据正确性问题,不是性能问题。
 # 现在:采集只由 cron 跑一次并把结果写在这;快照改成**读**这份结果(一次跑、两处用)。
 #
-# 落点经 `oc_paths.oc_ledger`：Storage 激活后是 `ledger.usage`，legacy 回滚期才是
-# hermes-home 的 OC 台账目录。生产 cron 在 Brain 容器执行，因为它同时能只读 provider 探头并写
+# 落点只经 `oc_paths.oc_ledger` 到 Storage `ledger.usage`。生产 cron 在 Brain 容器执行，
+# 因为它同时能只读 provider 探头并写
 # Storage authority；Hermes Agent 只挂 provider 子树，不能借遥测脚本重新获得 OC 全根写权。
 STATE_NAME = "usage-sweep-state.json"
 
 
-def state_path(hermes_home=None, ensure_dir=False):
-    return oc_paths.oc_ledger(
-        hermes_home or oc_paths.resolve_hermes_home(_TEAM), STATE_NAME, ensure_dir=ensure_dir)
+def state_path(ensure_dir=False):
+    return oc_paths.oc_ledger(STATE_NAME, ensure_dir=ensure_dir)
 
 
-def write_state(results, hermes_home=None):
+def write_state(results):
     """把一轮采集结果落盘。**原子替换** —— 读侧永远看不到写一半的 JSON。"""
-    sp = state_path(hermes_home, ensure_dir=True)
+    sp = state_path(ensure_dir=True)
     tmp = sp + ".tmp"
     with open(tmp, "w", encoding="utf-8") as f:
         json.dump({"at": time.time(), "results": results}, f, ensure_ascii=False)
@@ -89,9 +88,9 @@ def write_state(results, hermes_home=None):
     return sp
 
 
-def read_state(hermes_home=None):
+def read_state():
     """→ (results, at)。没落过盘就 (None, 0.0) —— 由调用方决定怎么表达"没有"。"""
-    sp = state_path(hermes_home)
+    sp = state_path()
     if not os.path.isfile(sp):
         return None, 0.0
     with open(sp, encoding="utf-8") as f:
@@ -107,23 +106,38 @@ def _selftest():
         print(("✓" if c else "✗"), n)
         ok = ok and c
 
-    chk("ADAPTERS 至少含 gateway + hermes 两探头", {a[0] for a in ADAPTERS} >= {"gateway", "hermes"})
-    r = sweep()
-    chk("sweep 返回每探头一条结果(不因单探头挂而抛)", set(r) == {a[0] for a in ADAPTERS})
-    # 裸 host:gateway 网关不可达 → __error__ 或空;hermes 无 .usage.json → 空 dict。都不该让 sweep 抛。
-    chk("单探头失败被隔离(结果里可含 __error__,但 sweep 本身不抛)",
-        all(isinstance(v, dict) for v in r.values()))
-
-    # 落盘往返 —— 用临时 legacy Home,**绝不碰真台账**(selftest 污染真数据 = 比没测更糟)
     import tempfile
-    h = tempfile.mkdtemp()
-    chk("没落过盘时 read_state → (None, 0)", read_state(h) == (None, 0.0))
-    write_state({"gateway": {"x": 1}}, h)
-    got, at = read_state(h)
-    chk("落盘往返拿回原样", got == {"gateway": {"x": 1}})
-    chk("落盘带 at 时间戳", at > 0)
-    chk("落点在 OC 台账目录下", state_path(h).startswith(oc_paths.oc_project_home(h)))
-    chk("写完不留 .tmp(原子替换)", not os.path.exists(state_path(h) + ".tmp"))
+    saved_root = os.environ.get("OC_STORAGE_ROOT")
+    with tempfile.TemporaryDirectory(prefix="oc-usage-sweep-") as root:
+        os.environ["OC_STORAGE_ROOT"] = root
+        repo = os.path.dirname(_TEAM)
+        if repo not in sys.path:
+            sys.path.insert(0, repo)
+        import storage
+        storage.activate_scope(storage.OC_CORE_SCOPE, mode="fresh",
+                               source_digest="sha256:usage-sweep-selftest")
+
+        chk("ADAPTERS 至少含 gateway + hermes 两探头",
+            {a[0] for a in ADAPTERS} >= {"gateway", "hermes"})
+        result = sweep()
+        chk("sweep 返回每探头一条结果(不因单探头挂而抛)",
+            set(result) == {a[0] for a in ADAPTERS})
+        chk("单探头失败被隔离(结果里可含 __error__,但 sweep 本身不抛)",
+            all(isinstance(value, dict) for value in result.values()))
+
+        chk("没落过盘时 read_state → (None, 0)", read_state() == (None, 0.0))
+        write_state({"gateway": {"x": 1}})
+        got, at = read_state()
+        chk("落盘往返拿回原样", got == {"gateway": {"x": 1}})
+        chk("落盘带 at 时间戳", at > 0)
+        chk("落点在 Storage ledger.usage 下", state_path().startswith(
+            os.path.join(root, "durable", "git", "ledgers", "usage")))
+        chk("写完不留 .tmp(原子替换)", not os.path.exists(state_path() + ".tmp"))
+
+    if saved_root is None:
+        os.environ.pop("OC_STORAGE_ROOT", None)
+    else:
+        os.environ["OC_STORAGE_ROOT"] = saved_root
 
     print("\n" + ("== sweep selftest PASS ==" if ok else "== sweep selftest FAIL =="))
     return 0 if ok else 1

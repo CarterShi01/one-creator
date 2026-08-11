@@ -26,6 +26,7 @@ import os
 import re
 
 import _repo
+import storage_port
 from ports import PortSet
 from cron_errors import CronInvalid, CronNotFound
 _PORTS = PortSet()
@@ -70,8 +71,9 @@ def output_dir():
     root = getattr(cron_jobs(), "OUTPUT_DIR", None) if cron_jobs is not None else None
     if root:
         return os.path.abspath(str(root))
-    home = os.environ.get("HERMES_HOME") or os.path.join(_repo.REPO, "hermes-home")
-    return os.path.abspath(os.path.join(os.path.expanduser(home), "cron", "output"))
+    if storage_port.configured():
+        return os.path.join(storage_port.provider_home("hermes"), "cron", "output")
+    raise RuntimeError("cron provider did not expose OUTPUT_DIR and Storage is not configured")
 
 
 def _run_path(job_id, filename):

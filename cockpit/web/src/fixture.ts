@@ -29,7 +29,7 @@ function fixtureInfra(groups: InfraFixtureGroup[]): InfraGroup[] {
  *
  * 取值来源(one-creator repo 的真相源,截至 2026-07-26):
  *   focus / messages / intents  ← dumper/fixtures/populated.json(decision_queue · work_pipeline · cost)
- *   projects                    ← team/core/labels.yaml `project` 闭集 + hermes-home/projects/<slug>
+ *   projects                    ← Project declarations + Storage project.registry
  *   team                        ← team/core/roster.yaml(37 角色,division 实际分布)
  *   infra                       ← infra/core/(Machine/Hand/Component)+ infra/infra-ops/infra_view.py
  *
@@ -697,7 +697,7 @@ export const fixture = {
           board: "notebook-manager",
           substrate: "t2",
           description:
-            "个人知识库本体及其管理机制 —— 独立 repo,物理住 one-creator/notebook、容器内挂 /notebook,SilverBullet 承载,host cron notebook-backup.sh 双向同步。与大脑记忆的分工:hermes-home/memories 是有界精选的索引,这里是无界的知识正文 —— 大脑只放指针,详情在这。知识沉淀、笔记结构、导入、备份恢复的活派到这里。",
+            "个人知识库本体及其管理机制 —— 独立 repo,物理住 one-creator/notebook、容器内挂 /notebook,SilverBullet 承载,host cron notebook-backup.sh 双向同步。与 OC Memory 的分工:Storage memory.global/project.memory 是有界精选事实与索引,这里是无界的知识正文。知识沉淀、笔记结构、导入、备份恢复的活派到这里。",
           running: 0,
           blocked: 0,
           ready: 0,
@@ -886,19 +886,10 @@ export const fixture = {
           name: "hermes-native-cron",
           domain: "调度·编排",
           layer: "in-container",
-          declared_in: "hermes-home/cron/jobs.json",
+          declared_in: "storage://provider.hermes.home/cron/jobs.json",
           presence: true,
           health: "ok",
           critical: true,
-        },
-        {
-          name: "hermes-cron-run-records",
-          domain: "调度·编排",
-          layer: "in-container",
-          declared_in: "brain-mcp/bridge/housekeeping/housekeeping_tick.py + hermes-home/cron/jobs.json",
-          presence: true,
-          health: "ok",
-          critical: false,
         },
         {
           name: "host-cron-learning-heartbeat",
@@ -938,19 +929,10 @@ export const fixture = {
           critical: false,
         },
         {
-          name: "hermes-home",
+          name: "storage-custody",
           domain: "知识·存储",
           layer: "data-store",
-          declared_in: "hermes-home",
-          presence: true,
-          health: "ok",
-          critical: true,
-        },
-        {
-          name: "kanban-db",
-          domain: "知识·存储",
-          layer: "data-store",
-          declared_in: "hermes-home/kanban.db",
+          declared_in: "storage/core/layout.yaml",
           presence: true,
           health: "ok",
           critical: true,

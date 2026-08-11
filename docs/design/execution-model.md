@@ -25,25 +25,22 @@ last_reconciled: "2026-08-12"
 > WorkItem 业务边界见 [`workitem-execution.md`](workitem-execution.md)。
 > 决策史见 ADR 0009/0010/0110/0112;实际行为以代码为准(本文引 file:line,vendor = `one-creator/vendor/hermes-agent`;vendor 不入仓——gitignored,按 pinned commit 由 infra/build 重建)。
 
-## Hermes 的两种 worker lane(取决于所选 Role/Profile)
+## Hermes 在执行面的位置
 
-不是全局开关,而是 **profile 的角色 + prompt** 决定行为(orchestrator prompt:`vendor .../agent/prompt_builder.py:238` "your job is routing")。
+Hermes 只有两个身份：与 Claude Code/Codex 平级的 Hand，以及提供 Gateway、cron、
+session/profile continuity 的 Resident Agent Provider。它不是 Brain，也不再拥有 OC
+Card/DAG/dispatcher。
 
-### 模式 1 — 非派卡 profile(如 default):自主 LLM loop
-独立的 LLM loop,自带 skill/mcp,自己 tool-call、调 skill 处理本地事务,原生学习闭环(memory + background_review 造 skill)。skill 以 `<available_skills>` 注入运行中的 agent 系统提示(`prompt_builder.py:1270`)。= 日常 Hermes,不建 kanban。**原生。**
+`hand: hermes` 只表示 Role 由 Hermes runtime 执行，不表示卡一出现就会自动跑。
+Gateway chat、外部事件或 cron 必须明确选择 Role 并启动 run。如果 run 要处理
+OC WorkItem/Card，它须经 Brain 取 context/lease，并经 `work_signal` 回写；如果是无卡的
+外部交互或定时任务，则直接运行该 Role，但凡涉及 OC 业务持久化仍只能调
+Brain MCP。
 
-### 模式 2 — 派卡 profile(如 cto):编排
-拆卡 → kanban DAG。拆卡路由面 = profile 的 `name+description`(`vendor .../kanban_decompose.py:227` `_build_roster`);OC 用 `gen-profiles` 把 roster 角色描述物化进 `profile.yaml`。卡怎么产生见 [`card-sources.md`](card-sources.md)。
-
-> **规模化路由(奔 100+ profile)—— 两条源头不一样(2026-06-20 核实容器源码):**
-> - **源头①(webui 原生 Hermes)**:stock `_build_roster()` 调 `profiles_mod.list_profiles()` 枚举【全部已装 profile】,
->   **无参、无 scope 钩子**(上游 main 现状)。**hermes-patch 0002** 给它加可选 `allowed` 过滤 + 在 `decompose_task`
->   按【该卡 owner 编排者的 `kanban.routing_scope`】解析名单(锚 `assignee`,纯函数,无存储/无深度计数;递归仍由原生
->   triage 门兜)。组织树语义不进 Hermes —— OC `gen-profiles` 把角色的 `routes: <selector>` 物化成名字数组写进
->   该编排者 profile config,Hermes 只读名单。no-op unless `routing_scope` set = 老行为不变,且可上游 PR。
-> - **源头②(CC/Opus 读 `team_surface`)**:路由在 OC 侧,`team_surface(project, scope)` 支持**组织树子树收窄**
->   (`scope="division ~ engineering"`)。规模化路由走②,**两阶段**(选部门 → 部门内路由)把 1-of-100 降成 1-of-12 + 1-of-7,纯 OC、零原生。当前用户入口见 [`command-surface.md`](command-surface.md) 的 `/do` 配队流程。
-> - 组织树(division 路径标签)+ 子树 selector `~` 见 `team-meta-model.md §3`;`scope_resources`/`scoped_roster` 是落地。
+规划/路由也不在 Hermes 原生 Kanban 中进行。规划 Role 读 `team_surface(project,
+scope)` 获取 Role 描述与组织树子树，生成 DAG 草案；创始人确认后由 Brain
+`team_commit` 写入唯一 WorkItem/Card authority。Hermes profile 中的原生 `kanban`
+toolset 对所有 OC Hermes Role 统一禁用。
 
 ## 规划与写图分离(ADR 0089)
 
@@ -92,8 +89,8 @@ Card 一旦在板上(= 某个 `<project>/<unit>` 的 Backlog 里),**与它从哪
 卡(assignee=role,在 <project>/<unit> 板上)
   → ready 由 DAG **现算**(依赖全终态的 To Do)——不是被谁"促"出来的状态
   → assignee 的 hand 字段决定执行体:
-       hand = hermes    ⟹ 内部 LLM worker:hermes -p <profile> chat   ← 2.a(原生)
-       hand = cc/codex  ⟹ 人在 CC/Codex 里 `/work` **拉租约**         ← 2.b(OC 自加)
+       hand = hermes    ⟹ 等待 Gateway/cron/外部事件明确启动 Role run
+       hand = cc/codex  ⟹ 人在 CC/Codex 里 `/work` **拉租约**
   → 执行 → work_signal(手自己两段式落终态:先 verify 租约,再写卡)
   → 依赖满足的下一张自动进 ready …… 走完 DAG
 ```
@@ -105,49 +102,27 @@ Card 一旦在板上(= 某个 `<project>/<unit>` 的 Backlog 里),**与它从哪
 > **没有 bridge**(手自己领租约、自己收卡)、
 > **run-id 守卫换成租约**(`work_lease.verify`,守卫对象从卡上的列变成独立的定序点)。
 
-### 2.a — 内部 profile 消费(执行体 = Hermes 自己)
-`_default_spawn` 起 `hermes -p <profile> chat`(原生自治 LLM worker)。
-**这条路比本文旧版描述的宽得多**(2026-08-04 核实 `team/core/roster.yaml`,逐条数过):
+### 2.a — Hermes resident-triggered Role
+
+当前 Roster 分布为：
 
 | `labels.hand` | 数量 | 执行体 |
 |---|---|---|
 | `claude-code` | 23 | 人驱动的交互式 CC |
-| **`hermes`** | **14** | **原生自治 LLM worker(本节这条路)** |
+| **`hermes`** | **20** | **可被 Gateway/cron/外部事件明确启动的 resident Role** |
 | `codex` | 3 | 人驱动的 Codex |
 
-> ⚠️ 旧版此处写「roster 叶子角色全 `hand: claude-code`,只 cto/team-consult/team-discuss 是
-> `hand: none`」—— **两处都错**:实际有 **14** 个 `hand: hermes`(不是 3 个),且字段值叫
-> `hermes`,**没有 `none` 这个值**。这条错述会让人严重低估自治执行的可达性。
+`hand:none` 已退役。这 20 个 Hermes Role 包括团队咨询/议事、CTO、Cockpit、
+信息交互、ambient/personal assistant、团队/流程/基础设施/项目/目标/上下文/
+WorkItem 管理与 notebook 类 Role。数量由 roster 机械验证，不再以手写名单作真相源。
 
-那 14 个是:team-consult · team-discuss · cto · oc-cockpit · oc-revolution ·
-info-interaction-officer · ambient-officer · personal-assistant · team-builder ·
-workflow-builder · infra-manager · project-learner · notebook-gardener · notebook-synthesizer
-—— **全是治理/思考/编排/内容角色,几乎都不写代码**;核心开发角色
-(architect/dev/frontend/qa/security/code-reviewer)则全在 `claude-code` 一侧。
-
-至于 headless `claude -p`:它被 `cc.sh lock` 挡着,但**那是预算闸不是合规闸** ——
-`lock` 的作用是 **compliance-independent** 的「no credential => no spend, period」。
-旧版把它写成「封号红线」,定性有误。
-
-> **厂商侧口径(2026-08-05 按官方文档核实,三行都带日期是因为它今年变过两次):**
->
-> | 日期 | 事件 |
-> |---|---|
-> | 2026-03 / 04-04 | 订阅 OAuth 被限定为**只能在 Claude Code 与 Claude.ai 内使用**;第三方 agent 拿订阅凭证调模型被切断(OpenClaw) |
-> | 2026-05-14 | 宣布 Agent SDK 与 `claude -p` 于 6-15 退出订阅池、改走单独月度额度 |
-> | **2026-06-15** | **当天撤回**;两者**继续走订阅** |
->
-> 故 `cc.sh:2-15` 那句「bills the capped Agent-SDK credit pool after 2026-06-15」**已经陈了**
-> —— 它描述的是那次被撤回的变更。`claude setup-token` 官方定位为
-> 「long-lived OAuth token for CI and scripts」且明确**要求订阅而非 API key**。
-> 真正的线是第一行:**跑厂商自己的进程 = 线内;让第三方包拿订阅凭证调模型 = 线上。**
->
-> **本文仍不作合规结论**,条款以厂商当日文档为准。当前 runner 裁定见 ADR 0094。
+这些 Role 的 `autonomy` 只是运行中的行为界限，不是 scheduler。若需“看见卡就启动”，
+必须另有明示 trigger/runner 设计；当前不存在这条隐式链路。
 
 ### 2.c — runner 消费(执行体 = 手侧 pull runner)🚧 **计划中,尚未实现**
 
 **当前 `hand: claude-code` / `codex` 的卡必须有人在 CC/Codex 里处理 `/next` 队列才会动。**
-把可自治 Hermes 卡交给手侧常驻进程(`oc run`,ACP-first、Hermes 先行)的决策见
+把可自治的 Card 交给明示手侧常驻进程(`oc run`,ACP-first)的决策见
 [ADR 0094](../adr/0094-runner-acp-first-kanban-glue.md),
 实施计划见 [`docs/briefs/ocgo-runner-spec-and-plan.md`](../briefs/ocgo-runner-spec-and-plan.md)。
 **在它落地之前,本节只是一个指针,别按"已经在跑"来推理**;今天的真实路径仍是下面的 2.b。
