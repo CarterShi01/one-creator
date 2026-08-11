@@ -56,6 +56,33 @@ auto-company 那批提案已有出处(见「目标层/组合层治理」节的�
   里的 `runlog.status` 从 `planned` 改为 `implemented`,并同步更新 registry parity 相关兼容视图。
 - **引用**:`docs/handoff/2026-08-08-context-layers/002-dev-brief.md` · `memory/domain.yaml`
 
+## 关单不归档 unit 目录 —— ADR 0110 的「板会真的消失」尚未兑现
+
+- **状态**:未处理 · **归属**:dev · **发现**:2026-08-11 拆补偿层(阶段 E)时实测
+- **事实**:ADR 0110 写「关单退役 = 整个目录 archive」,据此附录 A 判定
+  `workitem_boards.live_boards()` 的伤口(「Hermes 没有删板原语 ⇒ 死板永不回落」)
+  在新落点下**自动消失**。**实测:没有实现。** 关单之后 unit 目录仍在原处,
+  `known_boards()` 扫目录照样列出它 —— 新后端**继承了它本该治好的那个伤**。
+- **后果**:`live_boards()` **仍在承重**,阶段 E 不能拆它(拆了死板就回到四条投影扇出
+  + 5 分钟一跳的 housekeeping 热路径里,成本随历史线性增长且永不回落)。
+- **下一步**:在 `accept` / `cancel`(`workitem_operations`)收尾时把 unit 目录移进
+  归档位;`known_boards()` 只扫活目录。做完之后 `live_boards()`(约 176 行里那一半)
+  与 `adapters/kanban.scan_boards()` 的补偿注释可以一起拆。
+- **引用**:`docs/adr/0110-*.md` §① · `docs/briefs/workitem-context-layer-redesign-spec-and-plan.md` 附录 A
+  · `brain-mcp/domains/work/workitem_boards.py`
+
+## kanban_export 暂留 —— 它守的是**回滚路径**,不是新路径
+
+- **状态**:暂留(不是待办)· **发现**:2026-08-11 阶段 E
+- 附录 A 判它「大概率整个死(卡本身就是 markdown,备份缺口自动消失)」。
+  **前半对、后半当时不成立**:卡确实是 markdown 了,但它们落在
+  `<HERMES_HOME>/memory`,而那个目录当时**不在 hermes-home 的备份白名单里**
+  (白名单有 `memories/` 复数,没有 `memory/` 单数)—— 备份缺口不是消失了,是**换了个地方**。
+  已修(`hermes-home/.gitignore` 加 `!/memory/`,2h 备份 cron 自动生效),新卡从此有备份。
+- **为什么仍不删**:它备份的是 Hermes 的 `kanban.db`,而 `OC_CARD_BACKEND=hermes`
+  仍是**受支持的回滚路径**。它零生产消费者(手动 CLI),留着不花任何运行成本。
+  等哪天彻底不支持 Hermes 后端了,它和那 11 个钉死后端的选测一起退。
+
 ## ~~bridge.py 常驻进程堆积(每张派发卡一个,永不退出)~~ ✅ **已消除(2026-08-11)**
 
 - **怎么消的**:不是修了那个泄漏,是**整个 `bridge.py` 删除了**(ADR 0110/0111)。
