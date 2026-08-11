@@ -83,8 +83,15 @@ def load_roster():
 
 
 def load_project_refs():
+    """Return the active Project enum through the current citizen-model API.
+
+    ``project_refs()`` belonged to the removed ``project/materialize/api.py``
+    facade.  Project became a citizen model in ADR 0103/0106; the live closed
+    set now comes from ``Project.refs()`` and deliberately excludes paused or
+    archived projects.
+    """
     import _repo
-    return set(_repo.project_api().project_refs())
+    return set(_repo.project_api().Project.refs())
 
 
 def list_workflows():
