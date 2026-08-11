@@ -109,6 +109,41 @@ def build(board=None, since_event_id=0, generator="brain-projection", applied_in
             os.environ.pop(_REENTRY_ENV, None)
 
 
+# decision_queue 的 severity 输入轴(2026-08-12,接续 ADR 0112 的已知缺口)。
+# 与座舱 `workItemPriority(labels) = impact*4 + urgency` 同一套权重
+# (cockpit/web/src/work-item-labels.ts 的 IMPACT_RANK/URGENCY_RANK),压成三档。
+_IMPACT_RANK = {"critical": 4, "high": 3, "medium": 2, "low": 1, "negligible": 0}
+_URGENCY_RANK = {"immediate": 3, "soon": 2, "normal": 1, "whenever": 0}
+
+
+def _severity_lookup(raw_workitems):
+    """`raw_workitems`(已经在本次快照里取过一遍)→ `severity_of(board) -> str`。
+
+    ★ 不另开一趟 WorkItem store 扫描 —— `A_workitems.read()` 这一份数据本来就要进
+    快照的 `workitems` 段,这里只是多读它一遍内存里已有的结果。看板投影层
+    (`egress.decision_queue`)保持"构造式白名单、零跨域依赖"不变,查表这一步
+    留在有数据的这一层做。
+    """
+    table = {}
+    for item in raw_workitems or []:
+        runtime = item.get("runtime") or {}
+        board_ref = str(runtime.get("board_ref") or "")
+        if not board_ref.startswith("kanban://"):
+            continue
+        labels = item.get("labels") or {}
+        impact = _IMPACT_RANK.get(labels.get("impact"))
+        urgency = _URGENCY_RANK.get(labels.get("urgency"))
+        if impact is None or urgency is None:
+            continue          # 没分级的活:查不出,decision_queue 落它自己的默认档
+        score = impact * 4 + urgency
+        severity = "high" if score >= 12 else "medium" if score >= 6 else "low"
+        table[board_ref[len("kanban://"):]] = severity
+
+    def severity_of(board):
+        return table.get(str(board or ""))
+    return severity_of
+
+
 def _owner_of_ref(ref):
     """`principal://x` / `agent://x` → `x`;别的形状 → `""`(判不出)。"""
     text = str(ref or "")
@@ -243,8 +278,13 @@ def _build(board=None, since_event_id=0, generator="brain-projection", applied_i
 
         # 最高价值块:blocked 卡确定性派生。**跨全部活板**(见上)。
         # 源不可达时退回单板 digest —— 退回是兜底不是常态,总比整块空掉好。
+        # severity 接 WorkItem 的 impact/urgency(2026-08-12,见 `_severity_lookup`);
+        # `raw_workitems` 读不到时 `_severity_lookup(None)` 给一张空表,`decision_queue`
+        # 自己会退到 `_DEFAULT_SEVERITY` —— 兜底路径与本改动前逐字一致。
         "decision_queue": W.decision_queue(
-            blocked_all if blocked_all is not None else digest) if (blocked_all is not None or digest) else [],
+            blocked_all if blocked_all is not None else digest,
+            severity_of=_severity_lookup(raw_workitems),
+        ) if (blocked_all is not None or digest) else [],
 
         "work_pipeline": W.pipeline(digest) if digest else dict(EMPTY_PIPELINE),
 

@@ -56,10 +56,15 @@ import kanban_backlog_facade as F  # noqa: E402
 _PLANE = {}
 
 
-def register_run_plane(*, lease=None, outbox=None, role_executor=None):
-    """组装层注入 run 面的三样(见 `app/wiring.py`)。"""
+def register_run_plane(*, lease=None, outbox=None, role_executor=None, records=None):
+    """组装层注入 run 面的四样(见 `app/wiring.py`)。
+
+    `records` **可选** —— 收尾回执写不进去不该拖累已经成功的收尾动作,与
+    `workitem_service._write_receipt` 同一条纪律(见 `_write_run_receipt`)。
+    """
     _PLANE.update({k: v for k, v in
-                   {"lease": lease, "outbox": outbox, "role_executor": role_executor}.items()
+                   {"lease": lease, "outbox": outbox, "role_executor": role_executor,
+                    "records": records}.items()
                    if v is not None})
 
 
@@ -83,6 +88,35 @@ def _outbox():
 def _role_executor(role):
     fn = _PLANE.get("role_executor")
     return fn(role) if (fn and role) else None
+
+
+def _write_run_receipt(board, task_id, holder, outcome):
+    """收尾即回执:一次收尾动作(收卡/作废)成功之后,直接写一条 Records(P5)。
+
+    2026-08-12:取代原来 `run_outcomes.sync()` 那套"周期扫描 OUTBOX 再翻译 Hermes 词汇"
+    的机制 —— 那套此前已经全量空转(词汇表对不上新 OUTBOX 的 done/fail,时间戳格式也
+    对不上,而且触发点已经随 housekeeping 一起退役)。改成在**唯一知道结果的地方**
+    直接写,不用翻译表:`complete()`/`cancel()` 写的时候就知道结果是什么,没必要等一趟
+    事后扫描再猜。旧 Hermes 词汇里 `blocked` 故意不产生回执(它是可续,不是收尾)——
+    这条判据原样保留:本函数只在 `complete`/`cancel` 里调,不在 `block` 里调。
+
+    **回执写不进去不回滚业务写**(与 `workitem_service._write_receipt` 同一条纪律)——
+    走到这里时卡已经收尾了,让一次账本写失败倒回去撤销一次已经成立的收尾,代价与收益
+    完全不成比例。
+    """
+    writer = _PLANE.get("records")
+    if writer is None:
+        return
+    try:
+        import time
+        ref = "kanban://%s/%s" % (board, task_id)
+        receipt_id = "run:%s:%s" % (str(board or "").replace("/", ":"), task_id)
+        # `cancel` 是接管动作、不要求持有租约(见它的 docstring),所以常常没有 holder ——
+        # 落一个通用 actor,总比因为没有 holder 就整条回执不写更诚实。
+        writer(receipt_id, "run", time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime()),
+              str(holder) if holder else "system", [ref], outcome, [ref])
+    except Exception:  # noqa: BLE001 —— 回执写不进去不该拖累已经成功的收尾
+        pass
 
 
 BRIDGE_SKILL = "external-bridge"
@@ -247,6 +281,7 @@ def complete(task_id, result, summary=None, expected_run_id=None, board=None, db
                        run_id=expected_run_id)
         # 终态即时释放租约 —— 不等 TTL 自然过期,别的手才不用干等 45 分钟。
         _lease().release(board, task_id)
+        _write_run_receipt(board, task_id, holder, "completed")
     return {"ok": bool(res.get("ok")), **({} if res.get("ok") else {"error": res.get("error")})}
 
 
@@ -314,6 +349,7 @@ def cancel(task_id, board=None, db_path=None, holder=None):
         return {"ok": False, "note": "卡不存在或已 archived", "error": res.get("error")}
     _lease().release(board, task_id)          # 关 run:等价于 current_run_id → NULL
     _outbox().emit(board, task_id, "status", payload={"to": "archived", "by": "cancel"})
+    _write_run_receipt(board, task_id, holder, "canceled")
     return {"ok": True,
             "note": "已 supersede(archived);run 关闭,过期完成将被拒。外部手靠 check_run 自停。"}
 

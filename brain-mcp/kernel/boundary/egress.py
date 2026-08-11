@@ -15,18 +15,16 @@ import re
 CARD_KEYS = ("id", "title", "assignee", "status")
 EVENT_KEYS = ("id", "card", "kind", "created_at")
 
-# ⛔ 卡级 priority 退役后(ADR 0112),`severity` **失去了它的输入轴**。
+# ⛔ 卡级 priority 退役后(ADR 0112),`severity` 失去了原来的输入轴,恒给 `medium`
+# 过了一段。2026-08-12 接上真正那根轴:WorkItem 的 `impact`/`urgency` 标签 ——
+# 与座舱 `workItemPriority(labels) = impact*4 + urgency` 同一套权重(cockpit/web/src/
+# work-item-labels.ts),只是从原始分数压成 high/medium/low 三档(`severity` 的字段
+# 类型是这三档枚举,不是分数)。
 #
-# 这里刻意保留字段并恒给 `medium`,而不是删掉它:`severity` 是
-# `contract/snapshot.ts::DecisionItem` 的**必填**字段,座舱按它排序与上色。
-# 删字段会破契约;编一个假的分档会让人按一个不存在的判据做决定。
-#
-# ⚠️ 「恒 medium」在实际效果上**不是退化**:卡级 priority 在新后端里本来就极少被写
-#    (`kanban_priority` 是唯一写口,而它写的是 Backlog 的三档),`_sev` 拿到的
-#    几乎总是 None,已经在走 `.get(..., "medium")` 这条兜底路。
-#
-# 该补的是**接上一层那根真轴**(WorkItem 的 `impact*4 + urgency`)——
-# 那是一次设计裁决,不在本次范围。已记 docs/TODO.md「decision_queue 的 severity 没有输入」。
+# `decision_queue` 本身**不查 WorkItem** —— 那会撞"看板投影是构造式白名单、不该有
+# 跨域端口"这条设计(见模块头部文档字符串)。改成调用方(`snapshot.py`)传入一个
+# `severity_of(board) -> str` 回调,查不到就落 `_DEFAULT_SEVERITY`——
+# 缺省行为与「本次改动前」逐字一致,不传就是原样。
 _DEFAULT_SEVERITY = "medium"
 
 
@@ -56,12 +54,17 @@ def pipeline(digest):
     }
 
 
-def _sev():
-    """见 `_DEFAULT_SEVERITY` 上方:卡级 priority 退役后这根轴暂时是平的。"""
-    return _DEFAULT_SEVERITY
+def _sev(board, severity_of):
+    if severity_of is None:
+        return _DEFAULT_SEVERITY
+    try:
+        value = severity_of(board)
+    except Exception:  # noqa: BLE001 —— 查不出就退默认档,不该让一次查询失败拖垮整条队列
+        return _DEFAULT_SEVERITY
+    return value if value in ("high", "medium", "low") else _DEFAULT_SEVERITY
 
 
-def decision_queue(digest):
+def decision_queue(digest, severity_of=None):
     """派生「等你 YES」(FIELD-MAP §1.2)。
 
     底层没有专门的 status,但语义是现成的:`board_digest` 里 blocked 那栏的标签
@@ -88,7 +91,7 @@ def decision_queue(digest):
         out.append({
             "id": f"card-{c.get('id')}",
             "kind": "blocked",
-            "severity": _sev(),
+            "severity": _sev(board, severity_of),
             "board": board,
             "card": str(c.get("id")),
             "summary": f"卡 {c.get('id')}「{c.get('title')}」被阻塞,等你裁决",

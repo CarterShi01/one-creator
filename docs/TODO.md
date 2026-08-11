@@ -107,61 +107,36 @@ auto-company 那批提案已有出处(见「目标层/组合层治理」节的�
   两个"项目内"的调用方(`recall_api` / `board_resources`)因此一直在扫别的项目的板。
   现改用 `pickup_boards()`(同一份数据上真的按项目收窄的那个)。
 
-## `work_changes` 在新后端下会抛 —— 它调的 `comments_since` 是明确不实现的
+## ~~`work_changes` 调的 `comments_since` 明确不实现~~ ✅ **已修复(2026-08-12)**
 
-- **状态**:开放(功能缺口)· **发现**:2026-08-11,退 Hermes kanban 时(顺带查到)
-- **事实**:`app/work_api.py` 的变更流(`work_changes`)调 `K.comments_since(...)`,
-  而 `kanban_backlog_facade.comments_since` **刻意抛 `NotImplementedError`** ——
-  它按 wall-clock 游标读全板评论,是外环 reconcile 的消费游标,属 run 语义(归 `oc.db`
-  的 OUTBOX),放进卡语义后端会造出第二套事件源。这个判断是对的,但**调用方没跟着改**。
-- 同一函数里 `_CHANGE_EVENT_KINDS` 还含 `completed`/`failed`/`claimed` 三个
-  **OUTBOX 闭集里根本没有**的 kind(`run_outbox.OUTBOX_KINDS = {status, done, fail,
-  blocked, discovery}`)—— 就算 `comments_since` 修好,这三类也永远筛不出来。
-- **下一步**:变更流的"评论"那一半改读 OUTBOX(卡上的话已被四条边取代,自由文本流不再存在),
-  kinds 对齐闭集。⚠️ 这要定「`work_changes` 现在到底该报哪些变更」,是设计裁决,不是改错字。
-- **引用**:`brain-mcp/app/work_api.py:397` · `kanban_backlog_facade.comments_since`
+- 裁决:评论已被四条边取代,「变更」里"有新内容"这一类不靠重新调一个已经不实现的函数,
+  改成 `card_mailbox.write_notes`/`append_finding` 写卡时顺手往 OUTBOX 投一条 `note` 事件
+  (`run_outbox.OUTBOX_KINDS` 加了这一档),`work_changes` 从事件流里读、按旧的
+  `{"kind":"comment",...}` 形状原样吐出去 —— 消费端不用跟着改。
+- 顺带修掉 `_CHANGE_EVENT_KINDS` 里三个从来没有任何写点产出过的 Hermes 遗留值
+  (`completed`/`failed`/`claimed`),补回真实会被写出但当时漏收的 `signal`。
+- 引用:`brain-mcp/domains/work/card_mailbox.py::_emit_note` ·
+  `brain-mcp/app/work_api.py::work_changes`
 
-## `decision_queue` 的 `severity` 没有输入轴了(卡级 priority 退役的连带)
+## ~~`decision_queue` 的 `severity` 没有输入轴~~ ✅ **已修复(2026-08-12)**
 
-- **状态**:开放(设计裁决)· **发现**:2026-08-11,退卡级 priority 时(ADR 0112)
-- `egress.decision_queue()` 给每条「等你 YES」派生一个 `severity`,座舱按它**排序 + 上色**
-  (`contract/snapshot.ts::DecisionItem` 必填,`web/src/attention.ts::bySeverityDesc`)。
-  它此前唯一的输入是**卡级 priority**,而那个字段已整个退役。
-- **当前处置**:恒给 `medium`,并在 `egress.py` 里写清为什么。
-  不删字段(破契约)、不编分档(让人按不存在的判据做决定)。
-- ⚠️ **这不是退化**:卡级 priority 在新后端里本来就极少被写(唯一写口 `kanban_priority`
-  写的是 Backlog 的三档),`_sev` 拿到的几乎总是 `None`,一直在走 `medium` 兜底。
-  变的只是"从偶然恒 medium"变成"明确恒 medium"。
-- **下一步**(需要裁决):接上**真正那根轴** —— WorkItem 标签上的
-  `workItemPriority(labels) = impact*4 + urgency`(`cockpit/web/src/work-item-labels.ts`)。
-  路径是通的(卡 → board → WorkItem → labels),但 `egress` 在边界层、拿 WorkItem 要经端口,
-  且要定"卡的 severity 是否就等于它所属活的优先级"。**不在本轮自行发明。**
-- **引用**:`brain-mcp/kernel/boundary/egress.py::_DEFAULT_SEVERITY`
+- 裁决:接上 WorkItem 的 `impact`/`urgency` 标签,复用座舱
+  `workItemPriority(labels) = impact*4 + urgency` 同一套权重,压成 high/medium/low 三档。
+  查表放在 `snapshot.py`(已经在取 `raw_workitems` 那一份数据,不多开一趟 store 扫描),
+  `egress.decision_queue()` 只加一个可选的 `severity_of` 回调参数,不查 WorkItem、
+  保持"构造式白名单、零跨域依赖"。查不到时的兜底行为(`medium`)与改动前逐字一致。
+- 引用:`brain-mcp/app/snapshot.py::_severity_lookup` ·
+  `brain-mcp/kernel/boundary/egress.py::decision_queue`
 
-## run 回执断供 —— `run_outcomes.sync()` 已无触发点,且它的词汇表也对不上新事件流
+## ~~run 回执断供~~ ✅ **已修复(2026-08-12)**
 
-- **状态**:开放(功能缺口)· **发现**:2026-08-11,退 housekeeping 时(ADR 0112)
-- **堵点**:这条**不是**退 housekeeping 造成的,是它照出来的 —— 退役前就已经全量空转:
-  1. **没有触发点了。** `run_outcomes.sync()` 的唯一生产调用点是 `housekeeping.sweep()`
-     (5 分钟 cron)。brief §2 只清点了 sweep 的 reclaim / promote 两件,**漏了第三件**
-     (closed run → metadata-only Records)。而那两件在新执行面上都有更好的接班人
-     (租约 TTL / DAG 现算),**第三件没有**。
-  2. **就算有触发点也编不出记录。** `run_outcomes._OUTCOME` 的键是 Hermes 的 attempt 词汇
-     (`completed`/`reclaimed`/`crashed`/`timed_out`/…),而新的 `run_outbox.closed_runs()`
-     从 OUTBOX 终态事件派生,`outcome` 只有 **`done` / `fail`** 两个值 —— 一个都对不上,
-     `compile_run()` 对每一行都返 `None`,全部计入 `skipped`。
-  3. **时间戳格式也对不上。** `_iso_utc()` 收 epoch 整数,`run_outbox` 写的是 ISO 串
-     (`_now()` = `"%Y-%m-%dT%H:%M:%SZ"`),`int()` 抛 → 返 None → 同样跳过。
-     换句话说 ①②③ 任意一条单独成立,回执就是 0 —— 三条同时成立。
-- **另注**:那条 cron 在被删之前 `last_status` 一直是 `error`,指向 restructure 前的旧路径
-  `brain-mcp/bridge/housekeeping/housekeeping_tick.py`,自目录重排起就没跑成过一次。
-  所以"退它"在事实上没有减少任何在跑的东西。
-- **下一步**(需要设计裁决,别自己发明):① run 回执还要不要?要的话 ② 词汇表按
-  `done`/`fail` 重写 + `_iso_utc` 认 ISO 串;③ 触发点挂哪 —— 挂在 `complete`/`block`
-  的写路径上(事件即回执,无需 sweep)比再起一个周期扫描更合新架构的形状。
-- **引用**:`brain-mcp/app/run_outcomes.py` · `brain-mcp/domains/work/run_outbox.py::closed_runs`
-  · `brain-mcp/tests/selftest_run_outcomes.py`(仍绿 —— 它喂的是 Hermes 词汇的假数据,
-  正是这类闸测不出真实断供的原因)
+- 裁决:留着,要支撑 workitem history。取代方案不是修 `run_outcomes.sync()` 的词汇表/
+  时间戳(那套"周期扫描 + 事后翻译"的机制整个撤了),改成 `complete()`/`cancel()`
+  收尾成功之后**直接**写 Records——收尾的那一刻就知道结果是什么,不用等一趟扫描
+  再去猜。`block` 依旧不产生回执(可续、不是收尾,这条判据原样保留)。
+  `run_outcomes.py` 与 `selftest_run_outcomes.py` 已删除(连同它测的假数据一起——
+  那套假数据正是这类闸测不出真实断供的原因)。
+- 引用:`brain-mcp/domains/execution/kanban_backlog_run.py::_write_run_receipt`
 
 ## ~~kanban_export 暂留~~ ✅ **已删除(2026-08-11,ADR 0112)**
 

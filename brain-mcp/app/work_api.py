@@ -22,8 +22,13 @@ import workitem_dispatch as DISPATCH
 from mcp.server.fastmcp import Context
 
 
+# 2026-08-12 订正:原来的 `completed`/`failed`/`claimed` 三个值**从来没有任何写点产出过**——
+# 那是 Hermes 时代的事件词汇,OUTBOX 的写点(`kanban_backlog_run.complete/block/cancel`)
+# 从一开始就是投 `done`/`blocked`/`status`。真正的闭集是 `run_outbox.OUTBOX_KINDS`
+# 再加 `signal`(`run_outbox.signal()` 走的是 `append()` 不是 `emit()`,不受那个闸管,
+# 但确实是一个真实会被写出的 kind,别漏)。`note` 是新加的(见下)。
 _CHANGE_EVENT_KINDS = frozenset({
-    "blocked", "completed", "failed", "discovery", "status", "signal", "claimed",
+    "status", "done", "fail", "blocked", "discovery", "signal", "note",
 })
 
 
@@ -65,6 +70,8 @@ def _event_summary(item):
         return _short((payload or {}).get("need") or (payload or {}).get("body") or "discovery")
     if kind == "status":
         return _short((payload or {}).get("note") or "status update")
+    if kind == "note":
+        return _short("%s: %s" % (payload.get("edge") or "note", payload.get("preview") or ""))
     return kind
 
 
@@ -378,8 +385,14 @@ def register(mcp, *, io, persona=None):
                            board: str | None = None, ctx: Context | None = None) -> dict:
         """Read changes since one ISO timestamp across the boards relevant to this work scope.
 
-        用在「上一轮你让我等等,现在回来继续」—— 一次看见 blocked/done/discovery 与座舱评论
-        (解阻/改人/改优先级都走 comment 留痕),不用自己去翻每张卡。
+        用在「上一轮你让我等等,现在回来继续」—— 一次看见 blocked/done/discovery 与卡上的
+        新内容(NOTES/FINDING),不用自己去翻每张卡。
+
+        ★ 2026-08-12 订正:「卡上的新内容」此前调的是 `comments_since` —— 那个函数在卡语义
+        后端里**明确不实现**(自由评论已被四条边取代,继续在这里调它只会抛错)。改成读
+        `write_notes`/`append_finding` 写卡时顺手投的 `note` 事件,与其它变更**同一条事件流**、
+        同一套判据(见 `card_mailbox._emit_note`)——不是恢复旧的"读评论"能力,是把"卡上有
+        新内容"这件事也接进已经在用的变更检测机制,不再是"有些变化能看见、有些看不见"。
         """
         sc, err = await scope_visible(io, ctx, project, board, "work_changes")
         if err:
@@ -395,35 +408,39 @@ def register(mcp, *, io, persona=None):
         changes = []
         hit_cap = False
         for board_name in visible:
-            comments = await io(K.comments_since, since, board=board_name, limit=per_board)
             events = await io(K.events_after, since, board=board_name, limit=per_board,
                               kinds=_CHANGE_EVENT_KINDS)
-            if len(comments) >= per_board or len(events) >= per_board:
+            if len(events) >= per_board:
                 hit_cap = True
 
-            card_ids = sorted({str(item.get("card") or "") for item in (comments + events) if item.get("card")})
+            card_ids = sorted({str(item.get("card") or "") for item in events if item.get("card")})
             titles = {}
             for card_id in card_ids:
                 obs = await io(K.card_observation, card_id, board=board_name)
                 titles[card_id] = ((obs.get("card") or {}).get("title")
                                    if isinstance(obs, dict) else None)
 
-            for item in comments:
-                card_id = str(item.get("card") or "")
-                changes.append({
-                    "kind": "comment",
-                    "board": board_name,
-                    "card": card_id,
-                    "title": titles.get(card_id),
-                    "at": item.get("created_at"),
-                    "summary": _short(f"{item.get('author') or 'unknown'}: {item.get('body') or ''}"),
-                    "author": item.get("author"),
-                })
             for item in events:
                 card_id = str(item.get("card") or "")
+                kind = item.get("kind")
+                payload = item.get("payload") if isinstance(item.get("payload"), dict) else {}
+                if kind == "note":
+                    # 形状与旧的"comment"条目**逐字一致** —— 消费端(手/座舱)不用跟着改,
+                    # 变的只是这条内容从哪来(事件流,不是重新调一个已经不实现的函数)。
+                    changes.append({
+                        "kind": "comment",
+                        "board": board_name,
+                        "card": card_id,
+                        "title": titles.get(card_id),
+                        "at": item.get("created_at"),
+                        "summary": _short("%s: %s" % (payload.get("edge") or "note",
+                                                       payload.get("preview") or "")),
+                        "author": payload.get("by"),
+                    })
+                    continue
                 changes.append({
                     "kind": "event",
-                    "event_kind": item.get("kind"),
+                    "event_kind": kind,
                     "board": board_name,
                     "card": card_id,
                     "title": titles.get(card_id),

@@ -74,7 +74,7 @@ else
   MODE="vendor-free subset (no hermes_cli — bare CI / no container)"
   # `selftest_housekeeping_records` / `selftest_hermes_contract` 已随 ADR 0112 删除,从清单里摘掉。
   VENDOR_FREE=(selftest_memory selftest_notebook selftest_resource_tools selftest_persona selftest_planreq
-               selftest_projector selftest_projects selftest_records selftest_run_outcomes selftest_reflux selftest_team
+               selftest_projector selftest_projects selftest_records selftest_reflux selftest_team
                selftest_layering selftest_platform selftest_mcp_contract
                selftest_reachability selftest_mounts)
   VENDOR_FREE+=(selftest_context_read selftest_context_ref_resolver selftest_context_resources selftest_disclosure_resources

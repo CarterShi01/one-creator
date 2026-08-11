@@ -46,7 +46,7 @@ import _paths  # noqa: F401,E402
 import oc_store  # noqa: E402
 
 # 与 `kanban_tools` 逐字相同的两个闭集 —— 换后端不是改词汇表的时机。
-OUTBOX_KINDS = {"status", "done", "fail", "blocked", "discovery"}
+OUTBOX_KINDS = {"status", "done", "fail", "blocked", "discovery", "note"}
 SIGNAL_KINDS = {"done", "blocked", "failed"}
 
 

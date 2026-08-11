@@ -64,6 +64,7 @@ import work_lease as LEASE  # noqa: E402
 #
 #   接线在 `app/wiring.py`。没注入就响亮失败,不给默认实现。
 _BACKEND = {}
+_OUTBOX = {}
 
 
 def register_card_backend(*, get_card=None, list_cards=None, run_cli=None, write_lock=None):
@@ -72,6 +73,29 @@ def register_card_backend(*, get_card=None, list_cards=None, run_cli=None, write
                      {"get_card": get_card, "list_cards": list_cards,
                       "run_cli": run_cli, "write_lock": write_lock}.items()
                      if v is not None})
+
+
+def register_outbox(emit):
+    """组装层注入 OUTBOX(今天是 `domains/work/run_outbox`)——**可选**。
+
+    只为「NOTES/FINDING 写了要留一条痕迹,好让 `work_changes` 知道有新内容」这一件事。
+    不注入就静默不发(见 `_emit_note` 的 try/except)—— 少一条"有新内容"的提示,
+    不该把一次成功的写卡变成失败,那正是 `workitem_service._write_receipt` 同一条纪律。
+    """
+    if emit is not None:
+        _OUTBOX["emit"] = emit
+
+
+def _emit_note(project, unit, card_id, holder, edge, text):
+    emit = _OUTBOX.get("emit")
+    if emit is None:
+        return
+    try:
+        preview = str(text or "").strip().replace("\n", " ")[:200]
+        emit("%s/%s" % (project, unit), card_id, "note",
+            payload={"edge": edge, "by": holder, "preview": preview})
+    except Exception:  # noqa: BLE001 —— 记不上一条"有新内容"的提示,不该拖累已经成功的写
+        pass
 
 
 def _backend(name):
@@ -180,6 +204,7 @@ def append_finding(project, unit, card_id, holder, run_id, text):
             body = fh.read()
         body = _append_section(body, "FINDING", line, audience="human", append_only=True)
         _atomic_write(path, body)
+    _emit_note(project, unit, card_id, holder, "FINDING", text)
     return {"ok": True}
 
 
@@ -195,6 +220,7 @@ def write_notes(project, unit, card_id, holder, run_id, text, append=True):
         proc = B._cli(project, unit, ["task", "edit", str(card_id), flag, str(text)])
     if proc.returncode != 0:
         return {"ok": False, "error": (proc.stderr or proc.stdout)[-300:]}
+    _emit_note(project, unit, card_id, holder, "NOTES", text)
     return {"ok": True}
 
 

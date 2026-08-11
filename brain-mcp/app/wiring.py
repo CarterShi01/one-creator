@@ -113,6 +113,10 @@ def wire(*, required_storage=False):
                                        list_cards=backlog_backend.list_cards,
                                        run_cli=backlog_backend._cli,
                                        write_lock=backlog_backend._WRITE_LOCK)
+    # NOTES/FINDING 写了要留一条痕迹,好让 `work_changes` 知道"有新内容",不用回去调
+    # 已经明确不实现的 `comments_since`(卡上的话被四条边取代之后,那条游标就没有意义了)。
+    import run_outbox
+    card_mailbox.register_outbox(run_outbox.emit)
     # execution 的 run 面(ADR 0110 阶段 D)只要「一个定序点」+「一条事件流」这两件事,
     # 不该 import work 域 —— 同上,接成端口。
     # ⚠️ 无条件接线。(改造前这里注释写「不看 `OC_CARD_BACKEND`,走不走这条路是
@@ -123,7 +127,10 @@ def wire(*, required_storage=False):
     import work_lease
     # `role_executor` 不在这里传 —— 它的唯一注册点是上面那行
     # `kanban_tools.register_role_executor`(本函数转发到同一个 `_PLANE`)。
-    kanban_backlog_run.register_run_plane(lease=work_lease, outbox=run_outbox)
+    # `records`(2026-08-12):取代 `run_outcomes.sync()` 那趟已经全量空转的周期扫描 ——
+    # `complete`/`cancel` 收尾时直接写 Records,不用等一趟事后翻译。
+    kanban_backlog_run.register_run_plane(lease=work_lease, outbox=run_outbox,
+                                          records=records_tools.append)
     workitem_service.configure_ports(
         kanban_factory=lambda: kanban_tools,
         record_append=records_tools.append,
