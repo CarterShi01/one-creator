@@ -467,6 +467,58 @@ def awaiting_hand_multi(boards, db_path=None, limit=50):
     return out
 
 
+def cancel_subgraph(root_id, board=None, db_path=None, limit=1000):
+    """整棵子图作废(最深的先归档)。`workitem_cancel` 的执行半边。
+
+    ⚠️ 附录 B.4 把它列成"死代码(0 调用点)" —— **不对**:`app/wiring.py` 的
+    `cancel_subgraph` 端口就是它,`workitem_cancel` 靠它把卡收干净。真按死代码删掉,
+    作废一件活就只会改 WorkItem 的状态、**把卡全留在板上跑**。
+
+    `truncated` 必须当错处理:图超限意味着**没看全**,而"没看全就作废"会留下活卡。
+    """
+    graph = F.subgraph(root_id, board=board, limit=limit)
+    if graph.get("error") or graph.get("truncated"):
+        return {"error": graph.get("error") or "WorkItem graph exceeds cancellation limit"}
+    project, unit = F._split(board)
+    active = [c for c in graph.get("cards") or []
+              if c.get("status") not in ("done", "archived")]
+    archived, failed = [], []
+    # 最深的先归档:先归档父卡会让子卡短暂变成孤儿(父没了、自己还在跑)。
+    for card in sorted(active, key=lambda i: (i.get("depth", 0), str(i["id"])), reverse=True):
+        if B.archive_card(project, unit, card["id"]).get("ok"):
+            archived.append(card["id"])
+        else:
+            failed.append(card["id"])
+        _lease().release(board, card["id"])      # 作废即关 run,别让租约挂到 TTL
+    return {"ok": not failed, "root_id": root_id, "archived": archived, "failed": failed}
+
+
+def find_by_created_by(created_by, board=None, db_path=None, include_archived=True):
+    """按建卡者标记找卡 —— `bind_root` 那个 saga 的**崩溃恢复**入口。
+
+    ⚠️ 同样被附录 B.4 误判为死代码;真调用方是 `workitem_service.bind_root`。
+    它回答的是「我是不是已经给这件活建过 root 卡了」——**少了它,崩在
+    「建完卡」与「写绑定」之间的重试会建出第二张 root 卡**,而且两张都合法,静默分叉。
+
+    Hermes 把标记存在 `tasks.created_by` 列;Backlog 没有那一列,
+    所以存在正文里(见 `kanban_backlog_facade._marked_body`)。这里按正文回捞。
+    """
+    marker = str(created_by or "").strip()
+    if not marker:
+        return {"error": "created_by is required"}
+    project, unit = F._split(board)
+    ready = {c["id"] for c in B.ready_cards(project, unit)}
+    out = []
+    for card in B.list_cards(project, unit, include_archive=bool(include_archived)):
+        if F.created_by_of(card) != marker:
+            continue
+        out.append({"id": card.get("id"), "title": card.get("title"),
+                    "assignee": F._assignee(card),
+                    "status": F._status_of(card, ready),
+                    "created_by": marker, "board": board})
+    return {"board": board, "created_by": marker, "count": len(out), "cards": out}
+
+
 def attachment_get(task_id, filename, board=None, db_path=None, max_bytes=None):
     """⛔ **明确不实现,并且响亮失败。**
 

@@ -213,7 +213,7 @@ def get(task_id, board=None, db_path=None):
     out["board"] = board
     out["sections"] = card.get("sections") or {}
     # `body` 是正文那一段;Hermes 的 `get` 给 body,调用方(card_observation 等)读它。
-    out["body"] = (card.get("sections") or {}).get("Description") or None
+    out["body"] = (card.get("sections") or {}).get("DESCRIPTION") or None
     return out
 
 
@@ -307,12 +307,41 @@ def comments_since(since, board=None, db_path=None, limit=500):
 #    再调这里(法则 2:租约是锁,文件是内容)。facade 不自己拿租约 —— 那会让
 #    "谁在定序"这件事散到两个地方。
 
+# 建卡者标记。**它是 saga 的幂等锚,不是装饰。**
+#
+# `workitem_service.bind_root` 是一个带崩溃恢复的 saga:建 root 卡 → 写 manifest 绑定。
+# 崩在两步之间时,重试要先问「我是不是已经建过了」—— 靠的就是这个标记
+# (`oc-workitem:<id>`)。Hermes 把它存在 `tasks.created_by` 列上;
+# **Backlog 没有这一列**,`task create` 也不接受自定义 frontmatter。
+#
+# 所以落在**正文**里(正文是我们自己写的,一定回得来)。少了它的后果不是"少个字段",
+# 是**崩溃重试会建出第二张 root 卡** —— 而那是静默的:两张卡都合法,只是活分叉了。
+_MARKER = "<!-- oc:created_by="
+
+
+def _marked_body(body, created_by):
+    marker = str(created_by or "").strip()
+    if not marker:
+        return body
+    return "%s%s -->\n\n%s" % (_MARKER, marker, body or "")
+
+
+def created_by_of(card):
+    """从卡正文里取回建卡者标记;没有则 None。与 `_marked_body` 成对,别各写各的。"""
+    text = (card.get("sections") or {}).get("DESCRIPTION") or ""
+    if _MARKER not in text:
+        return None
+    rest = text.split(_MARKER, 1)[1]
+    return rest.split("-->", 1)[0].strip() or None
+
+
 def create(title, assignee=None, body=None, board=None, db_path=None, skills=None,
            created_by=None, idempotency_key=None, triage=False):
     if not str(title or "").strip():
         return {"error": "empty title"}
     project, unit = _split(board)
-    res = B.create_card(project, unit, title, body=body, assignee=assignee)
+    res = B.create_card(project, unit, title, body=_marked_body(body, created_by),
+                        assignee=assignee)
     if not res.get("ok"):
         return {"error": res.get("error") or "create failed"}
     if triage and res.get("id"):
