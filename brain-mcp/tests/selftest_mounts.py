@@ -234,6 +234,9 @@ def main():
         check(f"[{svc}] Brain disclosure catalog 只读挂载",
               ".gen" in mounts and mounts[".gen"]["ro"],
               (mounts.get(".gen") or {}).get("raw", "未挂载"))
+        check(f"[{svc}] Architecture 公民只读挂载",
+              "architecture" in mounts and mounts["architecture"]["ro"],
+              (mounts.get("architecture") or {}).get("raw", "未挂载"))
 
     for svc, target in (("hermes-agent", "/home/hermes/.hermes"),
                         ("hermes-webui", "/home/hermeswebui/.hermes")):
