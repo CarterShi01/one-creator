@@ -1,23 +1,23 @@
 #!/usr/bin/env python3
-"""把五份**已有**声明 join 成一张系统全景图。
+"""Join existing declarations into one whole-system graph.
 
-    architecture/core/axes.yaml        ← 唯一新增的手写声明(6 根轴)
-    <citizen>/domain.yaml              ← 一级公民自己声明的
-    brain-mcp/app/semantic/cards/*     ← 概念自己声明的(29 张语义卡)
-    docs/design/*.md 的 frontmatter    ← canon 章节自己声明的
-                    ↓ join
+    architecture/core/axes.yaml       the only hand-written declaration added
+    <citizen>/domain.yaml             declared by each first-class citizen
+    brain-mcp/app/semantic/cards/*    declared by each concept
+    docs/design/*.md frontmatter      declared by each canon chapter
+                    | join
     architecture/.gen/system-model.v1.json
 
-## ★ 一条都不重抄
+This compiler produces no new facts. Every non-`axis` node carries a
+`source_ref` back to its own declaring source, and every derived edge carries a
+`why` naming the declaration and field it came from.
 
-本编译器**不产生任何新事实** —— 每个非 `axis` 节点都带 `source_ref` 指回它自己的声明源,
-每条推出来的边都带 `why` 说明它来自哪份声明的哪个字段。
+To change a citizen's manager, edit that citizen's `domain.yaml` and the graph
+follows. Never restate it here.
 
-改一个公民的 manager?改它的 `domain.yaml`,图自动跟着变。**不要来这里改第二遍。**
-
-用法:
-    python3 architecture/materialize/compile/model.py           # 生成
-    python3 architecture/materialize/compile/model.py --check   # 漂移门
+Usage:
+    python3 architecture/materialize/compile/model.py           # generate
+    python3 architecture/materialize/compile/model.py --check   # drift gate
 """
 
 import glob
@@ -47,9 +47,10 @@ def _rel(path):
 
 
 def _frontmatter(path):
-    """读 markdown 的 YAML frontmatter;没有 / 坏了 → {}(不抛)。
+    """Read a markdown file's YAML frontmatter; missing or broken yields {}.
 
-    一篇写坏的设计章不该让整张图编不出来 —— 它只是不进图。
+    One malformed design chapter must not break the whole graph — it just does
+    not appear in it.
     """
     try:
         with open(path, encoding="utf-8") as stream:
@@ -82,7 +83,7 @@ def build():
     def edge(src, rel, dst, why):
         edges.append({"from": src, "rel": rel, "to": dst, "why": why})
 
-    # ── ① 轴(唯一自持事实的 kind)────────────────────────────────────────────
+    # ── 1. Axes: the only kind that holds its own facts ─────────────────────
     for axis in axes:
         aid = "axis.%s" % axis["id"]
         node(id=aid, kind="axis", title=axis["name"],
@@ -97,7 +98,7 @@ def build():
                  meta={"role": module.get("role")})
             edge(mid, "serves", aid, "axes.yaml: axes[].modules[]")
 
-    # ── ② 一级公民(声明源:它自己的 domain.yaml)──────────────────────────────
+    # ── 2. Citizens, declared by their own domain.yaml ──────────────────────
     citizen_axis = {}
     for axis in axes:
         for citizen in axis.get("citizens") or []:
@@ -123,15 +124,13 @@ def build():
                      source_ref="team/core/roster.yaml")
             edge(rid, "manages", cid, "%s: manager.profile" % _rel(path))
 
-    # ── ②b 元层 → 公民(`constrains` / `describes`)──────────────────────────
+    # ── 2b. Meta layer to citizens (`constrains` / `describes`) ─────────────
     #
-    # `domain/` 与 `architecture/` 在图里此前只是 axis.declaration 下的普通 module,
-    # 和别的落点目录一个待遇 —— 模型说不出它们**在公民之上**,于是 `impact()`
-    # 答不出「改一个公民还要看谁的判据、谁的图会跟着变」。
-    #
-    # **按 `role` 推,不按模块名硬编码**:再来一个 meta-spec 模块自动就有这条边。
-    # 两条边刻意分开,因为分工正是不该被抹掉的东西:
-    #   constrains = 公民**继承**它(导入期承重)· describes = 它**读**公民(只读)
+    # Derived from `role`, never hard-coded by module name, so a new meta-spec
+    # module gets these edges automatically. The two relations stay separate
+    # because the division of labour is the part worth keeping:
+    #   constrains — the citizen inherits it, load-bearing at import
+    #   describes  — it reads the citizen, read-only
     _META_ROLE_REL = {"meta-spec": "constrains", "model": "describes"}
     citizen_ids = [n["id"] for n in nodes if n["kind"] == "citizen"]
     for module_node in [n for n in nodes if n["kind"] == "module"]:
@@ -142,7 +141,7 @@ def build():
             edge(module_node["id"], rel, cid,
                  "axes.yaml: modules[].role == %s" % (module_node["meta"] or {}).get("role"))
 
-    # ── ③ 概念(声明源:语义卡)────────────────────────────────────────────────
+    # ── 3. Concepts, declared by semantic cards ─────────────────────────────
     for path in sorted(glob.glob(CARDS_GLOB)):
         card = _yaml(path)
         cid = card.get("id")
@@ -156,8 +155,8 @@ def build():
         if axis_id:
             edge(cid, "belongs_to", "axis.%s" % axis_id,
                  "axes.yaml: card_domain_axis[%s]" % card.get("domain"))
-        # ★ 概念 → canon 的边**本来就在卡的 source_refs 里**(29 张有 23 张指着 docs/design/)。
-        #   不需要新声明,也不需要在 axes.yaml 里手抄一张映射表 —— 读它就行。
+        # Concept-to-canon edges already live in each card's source_refs, so no
+        # new declaration and no hand-copied mapping table in axes.yaml.
         for ref in card.get("source_refs") or []:
             if str(ref).startswith("docs/design/") and str(ref).endswith(".md"):
                 card_canons.setdefault(cid, []).append(str(ref))
@@ -166,13 +165,13 @@ def build():
                 edge(cid, rel, target, "%s: relations.%s" % (_rel(path), rel))
     sources.append("brain-mcp/app/semantic/cards/")
 
-    # ── ④ canon 章节(声明源:设计章 frontmatter)──────────────────────────────
+    # ── 4. Canon chapters, declared by design frontmatter ───────────────────
     axis_canon = {a.get("canon"): "axis.%s" % a["id"] for a in axes if a.get("canon")}
     canon_by_file = {}
     for path in sorted(glob.glob(DESIGN_GLOB)):
         front = _frontmatter(path)
         canon = front.get("canon")
-        if not canon or canon.startswith("<"):        # 模板里的占位符不算
+        if not canon or canon.startswith("<"):        # skip template placeholders
             continue
         nid = "canon.%s" % canon
         node(id=nid, kind="canon", title=front.get("title") or canon,
@@ -185,7 +184,7 @@ def build():
             edge(nid, "canon_of", citizen, "canon 名与公民同名")
         canon_by_file[_rel(path)] = nid
 
-    # 概念 → canon:把卡自己 source_refs 里指的设计章连起来
+    # Concept to canon: link the design chapters a card's own source_refs point at
     for concept_id, files in card_canons.items():
         for design_file in files:
             target = canon_by_file.get(design_file)
@@ -214,21 +213,21 @@ SCHEMA = os.path.join(ARCH, "core", "model.schema.json")
 
 
 def schema_errors(model):
-    """产出对 `core/model.schema.json` 的结构校验。
+    """Structural validation against `core/model.schema.json`.
 
-    ★ 2026-08-11:此前**没有任何人执行这份 schema** —— 它只作为一个字符串出现在
-    `manager.py` 的 `truth_extra_paths` 里(即"声明它属于本域的真相"),
-    却没有一道闸真的跑它。而 `.gen/system-model.v1.json` 是**生产在读的**
-    (`architecture/api.py` → 三个 `architecture_*` 工具),它的形状是对外契约。
+    `.gen/system-model.v1.json` is read in production by `architecture/api.py`
+    and the three `architecture_*` tools, so its shape is an external contract.
 
-    ⚠️ 与 `validate_model.py` 分工不同,两个都要:
-      · 这里 = **结构**(必填键、`additionalProperties:false`、node/edge 的形状)
-      · 那里 = **语义**(每个非 axis 节点必须追得到声明源 —— 那是 architecture
-        不长成第四个母域的唯一保证)
-    结构对了语义可以错,反过来也一样。
+    This and `validate_model.py` divide the work, and both are required:
+      · here  — structure: required keys, `additionalProperties:false`, the
+        shape of nodes and edges
+      · there — meaning: every non-axis node must trace back to a declaring
+        source, which is the only thing keeping architecture from becoming a
+        fourth mother domain
+    Correct structure can carry wrong meaning, and the reverse.
 
-    `jsonschema` 缺席 = **环境故障**,不是"没有错误"(同 `infra/api.py` 的同名判断)——
-    静默跳过会让这道闸在 CI 上看起来永远是绿的。
+    A missing `jsonschema` is an environment failure, not an absence of errors:
+    skipping silently would make this gate look permanently green in CI.
     """
     import jsonschema                                          # noqa: PLC0415
     with open(SCHEMA, encoding="utf-8") as stream:

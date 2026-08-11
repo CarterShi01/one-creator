@@ -1,19 +1,21 @@
-"""系统全景模型的**唯一读门** —— 三个查询动词。
+"""The only read gate into the whole-system model — three query verbs.
 
-    map()        「这个系统由什么组成」   → 六轴 + 每轴的公民/模块/canon
-    locate(x)    「X 是什么、归哪根轴、canon 在哪、谁管、代码在哪」
-    impact(x)    「改 X 要动哪些地方」     → 沿边走出去的一跳邻居
+    map()      what this system is made of: axes, plus each axis's citizens,
+               modules, and canon
+    locate(x)  what X is, which axis owns it, where its canon is, who governs
+               it, where its code lives
+    impact(x)  what changing X touches: one-hop neighbours along edges
 
-`locate` 是 `/brain` 与座舱行动窗口的**第一落点**:认出来了就直接回答并转派,
-认不出来才走原来的路。
+`locate` is the first landing point for `/brain` and the cockpit action window:
+if it recognises the query it answers and routes, otherwise the old path runs.
 
-## 只读,零写口(刻意的)
+Read-only with no write verbs, deliberately. To change the system, change the
+declaring source: axes in `core/axes.yaml`, citizens in `<citizen>/domain.yaml`,
+concepts in semantic cards, canon in design chapters. A writable whole-system
+model instantly becomes a source of truth, which makes it a mother domain.
 
-`architecture/` 是**只读模型**。要改系统,去改对应的声明源
-(轴 → `core/axes.yaml`;公民 → `<citizen>/domain.yaml`;概念 → 语义卡;canon → 设计章)。
-**一个能写的全景模型会立刻变成真相源,那就是母域** —— 本仓已犯过三次同样的错。
-
-同 `infra/api.py` · `context/api.py`:只读、零副作用、不碰运行态。
+Like `infra/api.py` and `context/api.py`: read-only, no side effects, never
+touches runtime state.
 """
 
 import json
@@ -27,11 +29,12 @@ _CACHE = {}
 
 
 class ArchitectureModelError(RuntimeError):
-    """模型读不出来。**不静默降级** —— 读不到全景就该响亮地说,不该假装系统很简单。"""
+    """The model could not be read. Never degrade silently: failing to load the
+    whole-system view must be loud, not made to look like a simple system."""
 
 
 def load(path=None):
-    """整张图。取不到就抛(同各域读门的 fail-loud 纪律)。"""
+    """The whole graph. Raises if unavailable, matching every domain's read gate."""
     target = path or MODEL
     if target not in _CACHE:
         try:
@@ -60,8 +63,8 @@ def _index(path=None):
 
 # ── ① map ────────────────────────────────────────────────────────────────────
 
-def map(path=None):          # noqa: A001 —— 门上的动词名,故意与 builtin 同名(api.map)
-    """六轴全景:每根轴挂着哪些公民 / 模块 / canon / 概念。一屏看完。"""
+def map(path=None):          # noqa: A001 — a gate verb, deliberately shadowing the builtin
+    """Every axis and the citizens, modules, canon, and concepts hanging off it."""
     graph = load(path)
     index = _index(path)
     by_axis = {}
@@ -86,10 +89,11 @@ def map(path=None):          # noqa: A001 —— 门上的动词名,故意与 bu
 # ── ② locate ─────────────────────────────────────────────────────────────────
 
 def _match(query, path=None):
-    """把一句自然语言/路径/工具名匹配到节点。命中多个就全返回,由调用方裁。
+    """Match a phrase, path, or tool name to nodes, returning every hit.
 
-    匹配顺序刻意从严到宽:精确 id → 别名 → 标题 → source_ref 路径 → 子串。
-    **不做模糊打分** —— 猜错一个节点比说「没找到」更坏,后者会让人自己去查。
+    Ordered strictest first: exact id, alias, title, source_ref path, substring.
+    No fuzzy scoring — a wrong node is worse than "not found", which at least
+    sends the caller to look it up.
     """
     text = str(query or "").strip()
     if not text:
@@ -117,7 +121,8 @@ def _match(query, path=None):
 
 
 def locate(query, path=None):
-    """一次回答清 5 个问题:它是什么 · 归哪根轴 · canon 在哪 · 谁管 · 代码在哪。"""
+    """Answer five questions at once: what it is, which axis owns it, where its
+    canon is, who governs it, and where its code lives."""
     index = _index(path)
     graph = load(path)
     hits = _match(query, path)
@@ -132,10 +137,10 @@ def locate(query, path=None):
             if edge["from"] == node["id"] and edge["rel"] in ("belongs_to", "serves") \
                     and edge["to"].startswith("axis."):
                 axis = edge["to"]
-            # canon_of 的方向是 canon → 被定义者,故这里看 to 端。
+            # canon_of points from the canon to what it defines, so match the `to` end.
             if edge["to"] == node["id"] and edge["rel"] == "canon_of":
                 canon.append(edge["from"])
-            # 轴的 canon 记在节点 meta 上(轴是唯一自持事实的 kind)
+            # An axis records its canon in node meta: it is the only self-declaring kind.
             if node["kind"] == "axis" and (node.get("meta") or {}).get("canon"):
                 marker = "canon.%s" % node["meta"]["canon"]
                 if marker not in canon and marker in index:
@@ -161,9 +166,11 @@ def locate(query, path=None):
 # ── ③ impact ─────────────────────────────────────────────────────────────────
 
 def impact(query, path=None):
-    """改 X 要动哪些地方 —— 沿边走一跳,给出**该看的清单**,不替人判断。
+    """What changing X touches: one hop along the edges, as a list to look at
+    rather than a judgement.
 
-    刻意只走一跳:两跳之后几乎连通全图,那等于没有信息。
+    One hop is deliberate — two hops reaches nearly the whole graph, which
+    carries no information.
     """
     index = _index(path)
     graph = load(path)
@@ -174,9 +181,9 @@ def impact(query, path=None):
     out = {"query": query, "found": True, "subject": node["id"],
            "declaration_source": node.get("source_ref"),
            "same_axis": [], "canon_to_update": [], "managed_by": [],
-           # 元层两栏刻意分开列(不混进 depends_on_me),因为它们要人做的事不同:
-           #   constrained_by —— 改它**必须先满足**谁的判据(公民继承 domain 的基类)
-           #   described_by   —— 改完**谁的派生物要重跑**(architecture 的图)
+           # These two stay out of depends_on_me because they ask for different work:
+           #   constrained_by — whose criteria a change must satisfy first
+           #   described_by   — whose derived artifacts must be recompiled after
            "constrained_by": [], "described_by": [],
            "depends_on_me": [], "i_depend_on": []}
     axis = None

@@ -1,17 +1,17 @@
 #!/usr/bin/env python3
-"""系统全景模型的**出生控制**闸。
+"""Birth-control gate for the whole-system model.
 
-## 它守的那一条(本模块存在的全部理由)
+This module exists to hold exactly one rule:
 
-    architecture/ 只声明「轴」与两类边;
-    **每个非 axis 节点必须能追到别处的声明源** —— 追不到的节点不许存在。
+    architecture/ declares only axes and two kinds of edge;
+    every non-axis node must trace to a declaring source elsewhere,
+    and a node that cannot is not allowed to exist.
 
-没有这条,`architecture/` 会在半年内长成第四个母域。本仓已经犯过三次同一个错:
-team 装过全系统能力(ADR 0099 拆的)· context 装过 domain 协议(ADR 0101 拆的)·
-capability 只有半套骨架却当了顶层(ADR 0101 删的)。**每一次都是「一个具体的东西
-开始装比它大的东西」**,而 architecture 天然知道一切,风险最高。
+Without it, `architecture/` grows into a mother domain — a concrete thing that
+starts containing things larger than itself. Architecture knows about everything
+by nature, so it carries the highest risk of that.
 
-用法:
+Usage:
     python3 architecture/architecture-ops/validate_model.py
     python3 architecture/architecture-ops/validate_model.py --selftest
 """
@@ -46,7 +46,8 @@ def _vocab():
 
 
 def errors(graph=None, kinds=None, rels=None):
-    """纯函数规则。与读盘分开是为了让红绿例能定点破坏 —— 没有红例的门是假门。"""
+    """Pure rules, separated from disk reads so the selftest can corrupt inputs
+    precisely. A gate without red cases is not a gate."""
     graph = graph or compiler.build()
     if kinds is None or rels is None:
         kinds, rels = _vocab()
@@ -54,7 +55,7 @@ def errors(graph=None, kinds=None, rels=None):
     nodes = graph.get("nodes") or []
     index = {n["id"]: n for n in nodes}
 
-    # ★ 规则 1(承重):非 axis 节点必须有 source_ref,且文件真的存在。
+    # Rule 1 (load-bearing): non-axis nodes need a source_ref to a real file.
     self_declared = {k for k, v in kinds.items() if v.get("self_declared")}
     for item in nodes:
         if item["kind"] in self_declared:
@@ -66,14 +67,14 @@ def errors(graph=None, kinds=None, rels=None):
         elif not os.path.exists(os.path.join(REPO, ref)):
             out.append("节点 '%s' 的 source_ref 指向不存在的文件:%s" % (item["id"], ref))
 
-    # 规则 2:id 全图唯一
+    # Rule 2: ids are unique across the graph
     seen = set()
     for item in nodes:
         if item["id"] in seen:
             out.append("节点 id 重复:%s" % item["id"])
         seen.add(item["id"])
 
-    # 规则 3:kind / rel 必须登记在开放词汇表(用了没登记即红)
+    # Rule 3: kinds and rels must be registered in the open vocabulary
     for item in nodes:
         if item["kind"] not in kinds:
             out.append("节点 '%s' 的 kind '%s' 没登记在 core/vocabulary.yaml"
@@ -83,14 +84,14 @@ def errors(graph=None, kinds=None, rels=None):
             out.append("边 '%s --%s--> %s' 的 rel 没登记在 core/vocabulary.yaml"
                        % (edge["from"], edge["rel"], edge["to"]))
 
-    # 规则 4:边的两端必须都是图里真实存在的节点(死指针即红)
+    # Rule 4: both endpoints of an edge must be nodes that exist
     for edge in graph.get("edges") or []:
         for side in ("from", "to"):
             if edge[side] not in index:
                 out.append("边 '%s --%s--> %s' 的 %s 端指向不存在的节点"
                            % (edge["from"], edge["rel"], edge["to"], side))
 
-    # 规则 5:每根轴必须有 canon 章节,且那一章真的在图里
+    # Rule 5: every axis needs a canon chapter, and that chapter must be in the graph
     for item in nodes:
         if item["kind"] != "axis":
             continue

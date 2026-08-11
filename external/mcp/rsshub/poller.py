@@ -1,30 +1,32 @@
 #!/usr/bin/env python3
-"""rsshub/poller —— 入站感知的【连接器②:RSS 轮询器】(ADR 0042)。
+"""Inbound connector 2: RSS poller.
 
-订阅入站感知前门:把订阅的 RSSHub feed 里的【新 item】映射成 inbox JSON,落进共享 inbox
-(= LangBot 用的同一份,经 env OC_LARK_INBOX,默认 /one-creator-inbox)。下游消费者
-oc_inbox_consume.py / pull MCP inbox_reader.py 不区分来源、零改照单处理。
+Maps new items from subscribed RSSHub feeds into inbox JSON and drops them into
+the shared inbox (the same one LangBot writes, via env OC_LARK_INBOX, default
+/one-creator-inbox). Downstream consumers do not distinguish the source.
 
-与 LangBot 插件的关系(连接器①②互补,见 README):
-  ① LangBot = IM 入站转发(人 @OrgBot push,飞书长连接) —— 临时素材。
-  ② 本 poller = 订阅源拉取(定时 poll RSSHub feed) —— 长期跟的号/话题。
-  两者写同一份 inbox 契约,下游不变。
+This complements the LangBot plugin, which forwards IM messages pushed by a
+person; this poller pulls subscription sources on a timer. RSS has no push
+callback, so LangBot watches with inotify while this one polls — each follows
+its source's nature. Both write the same inbox contract.
 
-设计纪律(同 LangBot 哑管):
-  - 纯 stdlib + feedparser,零 LLM token,不撞 ADR 0018 的 6-15 计量线。
-  - 只感知 + 写 inbox 文件;真正分析由现有 oc-revolution 手做。
-  - 原子写(tmp→os.replace):watcher 的 inotify 等 MOVED_TO,绝不读到半截。
-  - seen-guid 持久化去重:item 被消费者移走后,下一轮轮询不会把同一条重写回 inbox。
+Design discipline, same as the LangBot dumb pipe:
+  - stdlib + feedparser only, zero LLM tokens.
+  - Sense and write inbox files; real analysis happens in a hand.
+  - Atomic writes (tmp then os.replace) so the watcher's inotify waits for
+    MOVED_TO and can never read a half-written file.
+  - Persistent seen-guid dedupe, so an item a consumer already moved away is
+    never rewritten into the inbox on the next poll.
 
-inbox JSON 契约(连接器写,见 ../inbound/ / ../langbot/):
+inbox JSON contract:
   {"msg_id","text","sender","chat_id","is_group","links":[...],"ts": <epoch int>}
 
-用法:
-  poller.py --once [--feeds feeds.yaml] [--inbox DIR]    ← 扫一遍即退(手动/排障)
-  poller.py [--interval 1800] [--feeds feeds.yaml]       ← 常驻循环轮询(生产用这个,默认 1800s)
-  生产部署 = compose 服务 rsshub-poller(轻量 python + feedparser);见 docker-compose.rsshub.yml。
+Usage:
+  poller.py --once [--feeds feeds.yaml] [--inbox DIR]   one sweep, then exit
+  poller.py [--interval 1800] [--feeds feeds.yaml]      resident loop (production)
 
-RSS 本质是 poll(无 push 回调),故消费侧 LangBot 走 inotify-watch,本连接器走定时轮询 —— 各按源的脾性。
+Production deploys as the rsshub-poller compose service; see
+docker-compose.rsshub.yml.
 """
 import argparse
 import hashlib
@@ -36,16 +38,19 @@ import time
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 
-# 与 inbox_reader 一致的 URL 抽取(本连接器自带一份,避免依赖脑侧模块,保持纯哑管)。
+# Same URL extraction as inbox_reader, kept local so this stays a dumb pipe with
+# no dependency on brain-side modules.
 URL_RE = re.compile(r"https?://[^\s<>\"'，。、]+")
 
-# seen-guid 状态:记下已写过 inbox 的 item guid,防 item 被消费移走后重复写回。
+# Guids already written to the inbox, so an item a consumer moved away is not
+# written back on the next poll.
 STATE_DIR = os.path.join(HERE, ".state")
 SEEN_PATH = os.path.join(STATE_DIR, "seen.json")
 
 
 def inbox_dir():
-    """共享 inbox 路径(= LangBot 同一份)。env OC_LARK_INBOX 优先,容器里默认 /one-creator-inbox。"""
+    """Shared inbox path, the same one LangBot uses. OC_LARK_INBOX wins;
+    containers default to /one-creator-inbox."""
     base = os.environ.get("OC_LARK_INBOX")
     if not base:
         base = ("/one-creator-inbox" if os.path.isdir("/one-creator-inbox")
@@ -53,18 +58,20 @@ def inbox_dir():
     return os.path.abspath(os.path.expanduser(base))
 
 
-# --- 纯映射逻辑(无 I/O、无 feedparser,可单测) ----------------------------
+# --- Pure mapping: no I/O, no feedparser, unit-testable ---------------------
 
 def _strip_html(s):
-    """粗暴去标签 + 压空白(摘要常含 HTML);零依赖,只为喂分析够用,不求完美。"""
+    """Strip tags and collapse whitespace. Good enough to feed analysis, not a
+    correct HTML parser."""
     s = re.sub(r"<[^>]+>", " ", s or "")
     s = s.replace("&nbsp;", " ").replace("&amp;", "&").replace("&lt;", "<").replace("&gt;", ">")
     return re.sub(r"\s+", " ", s).strip()
 
 
 def item_guid(entry):
-    """item 的稳定唯一标识:优先 feed 给的 id/guid,回退 link,再回退 title 哈希。
-    entry 是 dict-like(feedparser entry 或测试喂的 dict 均可)。"""
+    """Stable item identity: the feed's id/guid, else link, else a title hash.
+
+    `entry` is dict-like — a feedparser entry or a plain test dict."""
     for k in ("id", "guid"):
         v = entry.get(k)
         if v:
@@ -77,7 +84,8 @@ def item_guid(entry):
 
 
 def _entry_links(entry):
-    """item 链接:优先 entry.link,再从正文/摘要抽,去重保序。"""
+    """Item links: entry.link first, then any found in body or summary,
+    deduped in order."""
     out = []
     link = entry.get("link")
     if link:
@@ -90,7 +98,7 @@ def _entry_links(entry):
 
 
 def _entry_ts(entry):
-    """item 时间 → epoch int。feedparser 给 published_parsed(time.struct_time);没有则用当前时间。"""
+    """Item time as an epoch int, from feedparser's published_parsed, else now."""
     for k in ("published_parsed", "updated_parsed"):
         tt = entry.get(k)
         if tt:
@@ -102,21 +110,21 @@ def _entry_ts(entry):
 
 
 def map_entry(entry, feed_name):
-    """把一条 feed item 映射成 inbox JSON dict。纯函数,selftest 直接喂 dict 验。
+    """Map one feed item into an inbox JSON dict. Pure, so selftests feed dicts.
 
-    text = 标题 + 摘要(满足消费者 _is_processable:有链接 或 text≥8 字)。
-    msg_id = guid 派生(去重 + 消费者 --run-id 幂等)。
-    chat_id = feed 名(pull 面 recall_inbound 可按来源分组,同 LangBot 用群 id)。
+    text    = title plus summary, enough to satisfy the consumer's threshold.
+    msg_id  = derived from the guid, giving dedupe and consumer idempotency.
+    chat_id = the feed name, so the pull surface can group by source.
     """
     guid = item_guid(entry)
     title = _strip_html(entry.get("title") or "")
     summary = _strip_html(entry.get("summary") or entry.get("description") or "")
-    # 标题 + 摘要拼成 text;摘要截断防超长(分析只需要够判断的料)。
+    # Title plus summary, truncated — analysis only needs enough to judge.
     text = title
     if summary and summary != title:
         text = (title + " — " + summary) if title else summary
     text = text[:2000].strip()
-    # msg_id 用 guid 的安全哈希前缀(guid 可能含 url 特殊字符,做文件名不安全)。
+    # Hash the guid: it can contain URL characters that are unsafe in a filename.
     msg_id = "rss-" + hashlib.sha1(guid.encode("utf-8")).hexdigest()[:20]
     return guid, {
         "msg_id": msg_id,
@@ -129,7 +137,7 @@ def map_entry(entry, feed_name):
     }
 
 
-# --- 状态持久化(seen 去重) ----------------------------------------------
+# --- Persisted state (seen dedupe) ------------------------------------------
 
 def load_seen():
     try:
@@ -143,15 +151,17 @@ def load_seen():
 def save_seen(seen):
     os.makedirs(STATE_DIR, exist_ok=True)
     tmp = SEEN_PATH + ".tmp"
-    # 有上限地保存(防无限膨胀);保留最近的若干 guid 足够覆盖一个 feed 的窗口。
+    # Bounded, so the file cannot grow forever; the most recent guids cover a
+    # feed's window.
     arr = list(seen)[-5000:]
     with open(tmp, "w", encoding="utf-8") as f:
         json.dump(arr, f, ensure_ascii=False)
     os.replace(tmp, SEEN_PATH)
 
 
-# 已 seed 的 feed 名(防回灌):首次遇到某源 → 把它当前全部条目标记已读、不落卡,
-# 只接订阅【之后】发布的新内容(标准 RSS 阅读器行为)。否则首轮订阅会一次性灌 20-50 条 → 刷屏+烧 token。
+# Feeds already seeded. On first sight of a source every current entry is marked
+# read without creating cards, so only items published after subscribing arrive
+# — standard reader behaviour. Without it the first poll floods 20-50 items.
 SEEDED_PATH = os.path.join(STATE_DIR, "seeded.json")
 
 
@@ -172,10 +182,10 @@ def save_seeded(seeded):
     os.replace(tmp, SEEDED_PATH)
 
 
-# --- 写 inbox(原子) ------------------------------------------------------
+# --- Atomic inbox writes ----------------------------------------------------
 
 def write_item(inbox, item):
-    """原子写 <msg_id>.json 到 inbox。返回是否真写(已存在=False)。"""
+    """Atomically write <msg_id>.json. Returns False if it already existed."""
     os.makedirs(inbox, exist_ok=True)
     path = os.path.join(inbox, item["msg_id"] + ".json")
     if os.path.exists(path):
@@ -183,24 +193,27 @@ def write_item(inbox, item):
     tmp = path + ".tmp"
     with open(tmp, "w", encoding="utf-8") as f:
         json.dump(item, f, ensure_ascii=False)
-    os.replace(tmp, path)  # 原子写(tmp→rename):watcher inotify 等 MOVED_TO,不读半截
+    os.replace(tmp, path)  # the watcher waits for MOVED_TO, so it never reads a partial file
     return True
 
 
 def is_processable(item):
-    """与消费者 _is_processable 同口径:有链接 或 text≥8 字。空 item 不写,免占 inbox。"""
+    """Same threshold as the consumer: has links, or text of 8+ characters.
+    Empty items are not written, so they never take up inbox space."""
     return bool(item.get("links")) or len((item.get("text") or "").strip()) >= 8
 
 
-# --- 轮询主体 -------------------------------------------------------------
+# --- Polling ----------------------------------------------------------------
 
 def load_feeds(path):
-    """读 feeds 配置:返回 [(name, url), ...]。优先 yaml(若装了 PyYAML),回退极简手解析。
-    格式见 feeds.example.yaml:feeds: 列表,每项 {name, url}。"""
+    """Read the feeds config into [(name, url), ...].
+
+    Uses PyYAML when available and falls back to a minimal parser. Format is in
+    feeds.example.yaml: a `feeds:` list of {name, url}."""
     with open(path, encoding="utf-8") as f:
         raw = f.read()
     try:
-        import yaml  # PyYAML 若在则用它(更健壮)
+        import yaml  # more robust when it is installed
         data = yaml.safe_load(raw) or {}
         feeds = data.get("feeds") or []
         return [(str(it.get("name") or it.get("url")), str(it["url"]))
@@ -210,7 +223,8 @@ def load_feeds(path):
 
 
 def _parse_feeds_minimal(raw):
-    """无 PyYAML 时的极简解析:只认 `- name: x` / `url: y` 两键的列表(够覆盖 example 格式)。"""
+    """Fallback parser: a list of `- name: x` / `url: y` pairs, which covers the
+    example format."""
     out = []
     name = url = None
     for line in raw.splitlines():
@@ -235,12 +249,13 @@ def _parse_feeds_minimal(raw):
 
 
 def poll_once(feeds, inbox, seen, seeded=None, *, dry=False):
-    """扫一遍所有 feed:新 item → 写 inbox。更新 seen/seeded。返回 (写入数, 跳过数, 失败 feed 数)。
+    """Sweep every feed, writing new items to the inbox and updating seen/seeded.
 
-    ★防回灌:首次遇到某 feed(名不在 seeded)→ 把它当前全部条目标记已读、**不落卡**,只接订阅
-    之后发布的新内容。否则首轮订阅会一次性把 20-50 条历史灌进 inbox → watcher 逐条落卡烧 token。
+    Returns (written, skipped, failed feeds). A feed not yet in `seeded` has all
+    its current entries marked read without creating cards, so subscribing never
+    floods the inbox with history.
     """
-    import feedparser  # 仅此处需要;映射/去重逻辑不依赖它(故 selftest 可不装它)
+    import feedparser  # only needed here, so selftests can run without it
     if seeded is None:
         seeded = set()
     n_write = n_skip = n_failfeed = 0
@@ -254,7 +269,7 @@ def poll_once(feeds, inbox, seen, seeded=None, *, dry=False):
         entries = getattr(parsed, "entries", []) or []
         first_time = name not in seeded
         if first_time:
-            # 首次订阅:当前条目全部当"已读历史",只标记不落卡。
+            # First subscription: mark current entries read, create nothing.
             for entry in entries:
                 guid, _ = map_entry(entry, name)
                 seen.add(guid)
@@ -262,13 +277,13 @@ def poll_once(feeds, inbox, seen, seeded=None, *, dry=False):
             print(f"⦿ {name}: 首次订阅,seed {len(entries)} 条历史为已读(不落卡),只接之后的新内容")
             continue
         for entry in entries:
-            # feedparser entry 支持 .get();统一当 dict 用
+            # feedparser entries support .get(), so treat them as dicts
             guid, item = map_entry(entry, name)
             if guid in seen:
                 n_skip += 1
                 continue
             if not is_processable(item):
-                seen.add(guid)  # 空 item 也标记已见,免每轮重判
+                seen.add(guid)  # mark empty items seen too, so each poll skips them
                 n_skip += 1
                 continue
             if dry:
