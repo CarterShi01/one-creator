@@ -1158,3 +1158,18 @@ def board_activity(board=None, db_path=None, conn=None):
             "last_move_at": (row["last_move"] if row else None),
             "oldest_blocked_at": (oldest["oldest"] if oldest else None),
             "event_count": int(row["n"]) if row and row["n"] is not None else 0}
+
+
+# ─────────────────────────────────────────────────────────────────────────────
+# ★ 卡语义后端切换(ADR 0110)。默认仍走 Hermes;置 `OC_CARD_BACKEND=backlog` 才切。
+#
+# **必须放在文件末尾**(所有 `def` 之后):`import *` 是赋值,后面的同名 `def`
+# 会把它覆盖回去 —— 放在 import 段等于这一行没写。
+#
+# 覆盖的是**卡语义那 18 个**;run 语义那 9 个(`signal`/`check_run`/`active_runs`/
+# `closed_runs`/`emit_event`/…)不在 facade 里,原样留在本模块走 `oc.db`。
+# 混合那 9 个按两段式改(先 `work_lease.verify` 判 run,再写卡)。
+#
+# 回滚 = `unset OC_CARD_BACKEND`。
+if os.environ.get("OC_CARD_BACKEND") == "backlog":
+    from kanban_backlog_facade import *   # noqa: F403,F401,E402 —— 卡语义 18 个
