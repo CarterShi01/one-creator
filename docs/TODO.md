@@ -292,22 +292,17 @@ auto-company 那批提案已有出处(见「目标层/组合层治理」节的�
   下一步:定位替代 UI → 改三处断言 → 重录截图基线 ·
   引用:`cockpit/web/e2e/{partner,breakpoints,ui-actions}.spec.ts` · commit `c0761b6`
 
-## Hermes 缺一个「看板回收」原语(ADR 0087 修订的欠账)
+## 投影的板/图上限仍是静默截断
 
-- **板只增不减**:改成「一个 WorkItem 一块板」后,每个做完/取消的活都永久留下一块 board。
-  Hermes 侧**没有任何删除或归档看板的原语**(全仓 `delete_board|archive_board` 零命中),
-  `accept()`/`cancel()` 只归档卡。本轮的补偿是**让死板退出所有热路径** ——
-  `brain-mcp/native/workitem/workitem_boards.py::live_boards()` 只收 status=active 的活的板,
-  四条投影扇出 + 5 分钟 housekeeping cron + 用量账本都改吃它;`known_boards()` 只剩兜底。
-  但磁盘上的 board 目录**仍在无界增长**,只是谁都不去碰它了。
-  状态:📌 已记·待上游 · 归属:architect · 堵点:原语在 Hermes 侧(vendor 不在本仓,
-  且 `create_board` 都还不在 `selftest_hermes_contract` 的契约符号表里)· 下一步:
-  给 Hermes 提 `archive_board`/`drop_board`,进契约表后在 `accept()`/`cancel()` 里调;
-  在那之前用离线脚本按 WorkItem 终态清 `$HERMES_KANBAN_HOME/wi_*`。
+> 上一版这条标题是「Hermes 缺一个『看板回收』原语」,原文讲的是"板只增不减,Hermes
+> 没有删除/归档看板的原语"——那是 Hermes 还是看板 authority 时的问题。ADR 0112 把
+> Hermes kanban 整体退役后这个问题不存在了:板现在是 Backlog 里 `<project>/<unit>`
+> 单元,关单会真的 `memory_space.archive_unit()` 把目录挪进 `_archive/`,不是"退出热路径
+> 但仍无界增长"。旧内容删掉,只留下面这条与它无关、仍然成立的。
 
-- **投影的板/图上限仍是静默截断**:`adapters/kanban.py` 的 `boards_detail(max_boards=200)` 与
-  `graphs(max_graphs=200)` 超限时不吭声。`probe()` 的 meta 只有 ok/error 两档,没有"部分"这一档,
-  补它要动快照契约与前端。200 是"够用到该修它的时候",不是"够用"。
+- `adapters/kanban.py` 的 `boards_detail(max_boards=200)` 与 `graphs(max_graphs=200)`
+  超限时不吭声。`probe()` 的 meta 只有 ok/error 两档,没有"部分"这一档,补它要动快照契约
+  与前端。200 是"够用到该修它的时候",不是"够用"。
   状态:📌 已记 · 归属:dev · 下一步:给 `probe()` 加 partial 档,或在 sources 里补 `truncated`。
 
 ---
