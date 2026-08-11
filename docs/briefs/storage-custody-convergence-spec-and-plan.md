@@ -1,0 +1,587 @@
+# Storage Custody 收拢 —— 实施规格与执行计划
+
+> 决策：[ADR 0111](../adr/0111-storage-custody-root-central-desk-and-managed-hermes-home.md) ·
+> 已批准目标态：[storage-custody.md](../design/storage-custody.md) ·
+> 当前现状：[storage-plane.md](../design/storage-plane.md)
+>
+> **状态：设计已批准；M0/M3b 安全并行实现已开始，生产数据迁移尚未开始。** Kanban ADR 0110
+> 的 A–D 代码已在 `2f7da79c` 落地但默认开关仍关闭；本计划把其“代码开发”和“生产切换”分开记账。
+
+## 0. 目标与完成定义
+
+建立顶层 `storage/` 基础模块与唯一 `$OC_STORAGE_ROOT`，把 OC 自有数据迁出 Hermes 原生 Home；交付
+Project 外的 Central Desk；把 Hermes 变成物理受管、语义联邦的 resident provider。
+
+全部完成必须同时满足：
+
+1. OC 自有生产代码不再直接读取 `HERMES_HOME`；只有 Hermes provider adapter/部署接线允许；
+2. `storage inventory` 能回答每份 authority 的位置、scope、介质、owner、备份与恢复方法；
+3. `desk://<principal>/<path>` 可经 Brain MCP 安全 list/read/write/move/trash/restore；
+4. WorkItem Backlog、Memory、Project Intent、platform、audit、usage 与 DB 都落最终根；
+5. 移走整个 `providers/hermes` 后，OC 业务面仍可读写；只失去 Hermes 事件/cron/私有状态；
+6. 空目录恢复演练能从 Git 文本、Desk 快照与 provider 备份恢复并通过语义 hash；
+7. 终态没有永久软链、长期双写、正常逻辑读 exports、或生产 child-root override。
+
+## 1. 已锁定的设计选择
+
+| 议题 | 选择 | 不再重开 |
+|---|---|---|
+| 源码模块 | 顶层 `storage/`，一级基础模块、非业务公民 | 不建 `storage/domain.yaml` |
+| 实例根 | `$OC_STORAGE_ROOT` | 不用 `HERMES_HOME`/`OC_HOME` 冒充 |
+| Desk | principal-owned、Project-independent 普通目录 | 不是 Memory/Notebook/inbox 的别名 |
+| Desk ref | `desk://<principal>/<path>` | owner 不由调用方传 |
+| Desk 备份 | 加密、版本化目录快照 | 不强迫整棵 Desk 进 Git |
+| Hermes | `$OC_STORAGE_ROOT/providers/hermes/home` | 位置受管、内部格式仍归上游 |
+| 业务声明 | 留在各公民 `core/` 与主仓 Git | Storage 只登记，不吞并 |
+| DB | SQLite 继续按 principal 分家 | 不做一个全局大 DB |
+| 写面 | Brain MCP 单点定序 | 远程 Hand 不直写 authority |
+| 迁移 | 停写切换、旧根短期只读 | 不长期双写、不永久 symlink |
+
+## 2. 前置事实与冲突检查
+
+### 2.1 当前路径分叉
+
+至少以下入口各自解析根：
+
+| 入口 | 当前行为 | 风险 |
+|---|---|---|
+| `brain-mcp/kernel/home.py` | `HERMES_HOME` → repo `hermes-home` | 用户家与 provider 家同义 |
+| `brain-mcp/kernel/oc_store.py` | `OC_DB_HOME/OC_DB_PATH` + home fallback | DB 有第二套 root contract |
+| `brain-mcp/domains/memory/memory_space.py` | `OC_MEMORY_ROOT` + `HERMES_HOME/memory` | Project 共享空间与用户 home 分叉 |
+| `brain-mcp/domains/project/projects_registry.py` | `OC_PROJECTS_ROOT` + `HERMES_HOME/projects` | 注册表与 provider 混住 |
+| `brain-mcp/domains/identity/users_store.py` | `OC_PLATFORM_ROOT` + `HERMES_HOME/_platform` | 平台事实寄居 provider |
+| `team/materialize/state/oc_paths.py` | `OC_HERMES_HOME/HERMES_HOME/glob/fallback` | Brain 与 Team 解析可能不同 |
+| audit/usage/reflux/export | 各自拼 `HERMES_HOME` 子目录 | 备份与归属无法统一盘点 |
+
+开工前重新运行并保存基线：
+
+```bash
+rg -l 'HERMES_HOME|OC_HERMES_HOME' \
+  --glob '*.py' --glob '*.sh' --glob '*.yaml' \
+  -g '!team/reference/**' -g '!idp-standards/records/reference/**' \
+  -g '!**/tests/**' -g '!**/selftest*' -g '!e2e/**' -g '!docs/**' .
+```
+
+基线必须分类成三列：`oc-owned/wrong`、`provider-legitimate`、`test-or-migration-only`。不能拿总数当 KPI
+机械清零，也不能用“有几个 legitimate”给 OC 自有直拼开豁免。
+
+### 2.2 与 Backlog 迁移的次序
+
+`workitem-context-layer-redesign-spec-and-plan.md` 的 S4 代码已经先行落地：`backlog_backend` 经
+`register_memory_space(unit_dir=...)` 端口取 unit 地址，`OC_CARD_BACKEND` 默认仍关闭。这个接缝是可用
+资产，不回滚、不重写。
+
+**Storage M0 + M3a 必须在 Backlog 生产默认切换和第一份正式 authority 之前完成**，让
+`BACKLOG_CWD` 从第一天就指最终 `durable/git/projects/<slug>/work/<unit>`。临时目录中的测试/E2E 可以
+继续；不得在 legacy `<memory>/<project>/<unit>` 下产生需要长期保留的新权威卡。否则刚把 Hermes
+Kanban 搬到 Backlog，又要搬一次目录并重验上游锁/lifecycle 行为。
+
+Backlog 语义仍由 `brain-mcp/domains/execution/backlog_backend.py`（该计划的目标文件）拥有；Storage 只给
+它 `work.unit` Location，不解析 Card frontmatter、不调用 Backlog 状态机。
+
+### 2.3 核心机 preflight
+
+物理迁移前必须在真实核心机记录：
+
+- 每个 legacy 根的字节数、文件数、owner/group/mode；
+- `oc.db` 的 `PRAGMA user_version`、表行数、WAL/SHM 状态与 `integrity_check`；
+- Memory/Project/Platform/Audit/Usage 的文件 hash；
+- `hermes-home` Git remote、branch、dirty 状态与最后成功备份；
+- 可用磁盘至少为“全部待迁 authority × 2 + Desk 初始配额 + 20% 余量”；
+- 所有会写 legacy 根的进程/cron 清单，避免只停容器却漏 host cron。
+
+产物保存成一次性迁移报告，不把真实用户名、绝对路径、凭证或磁盘细节提交到公开面。
+
+## 3. 阶段与依赖
+
+```text
+Kanban A–D 代码（已落地，默认 OFF）
+                   │
+M0 契约/骨架 ──────┤
+   ↓               │
+M3a 最终 Work unit ┴────▶ Backlog 生产默认 ON / 真卡 E2E
+   │                              ↓
+   │                       Kanban E / S8 / S9
+   ├── M3b Central Desk core（可并行）
+   ↓
+M1 其余寻址 Facade（仍可映射 legacy）
+   ↓
+M2 全调用方收口 + 直拼复发门
+   ↓
+M3b Desk Brain/Context 接线
+   ↓
+M4 停写物理迁移 + Hermes provider cutover
+   ↓
+M5 备份恢复演练 + 删除兼容 + canon 积分
+```
+
+每阶段独立合并、独立验收。M0/M3a/M3b-core 不移动生产 legacy 字节；M4 是唯一需要维护窗口的波次。
+Kanban 正式切换只创建最终位置的新 authority，不等同于搬迁既有 OC 数据。
+
+## 4. M0 —— Storage 模块骨架与 Layout Contract
+
+### 4.1 新增文件
+
+```text
+storage/__init__.py
+storage/README.md
+storage/model.py
+storage/api.py
+storage/core/layout.yaml
+storage/core/layout.schema.json
+storage/storage-ops/validate_layout.py
+storage/storage-ops/selftest_layout.py
+```
+
+### 4.2 `StoreSpec` 最小契约
+
+`storage/model.py` 定义不可变值对象：
+
+```python
+StoreSpec(
+    id, authority, medium, scope, path,
+    durability, backup, normal_read,
+    provider=None, secret_policy=None,
+    legacy_path=None,
+)
+
+Location(
+    store_id, root, path, authority, medium,
+    scope, durability, backup,
+)
+```
+
+`legacy_path` 是迁移期唯一兼容位：M1/M2 中 `$OC_STORAGE_ROOT` 未切时把 store id 指回今天的路径；M5
+删除。它不得被业务调用方看到，也不得成为第二份 layout 文件。
+
+### 4.3 首批 store id
+
+```text
+platform.users
+platform.ownership
+work.runtime-db
+project.registry
+project.squad
+project.memory
+project.intent
+work.unit
+ledger.audit
+ledger.usage
+ledger.reflux
+recovery.workitem-export
+recovery.record-export
+desk.files
+provider.hermes.home
+cache.local
+derived.indexes
+```
+
+### 4.4 Layout validator 必须守的红线
+
+- id 唯一；medium/scope/durability/normal_read 闭集；
+- path 必须相对 `$OC_STORAGE_ROOT`，拒绝绝对路径与 `..`；
+- scope 与模板变量一致：principal store 不得漏 `{principal}`，project store 不得凭空带 user；
+- provider store 必须有 provider；非 provider store 不得落 `providers/`；
+- cache/projection 禁止声明 durable backup；authority 必须有恢复路线；
+- `normal_read=forbidden` 的 export 不能被普通 `location(..., purpose="runtime")` 解析；
+- 两个 authority store 展开后不得写同一物理根；
+- secret policy 不得是普通 Git backup；
+- `desk.files` 必须是 principal scope、filesystem medium、snapshot durability。
+
+每条规则有一条定点红例，不能只跑真实 layout 的绿例。
+
+### 4.5 公共 API
+
+`storage/api.py` 首批只交付：
+
+```text
+root(required=False)
+spec(store_id)
+location(store_id, principal=None, project=None, unit=None, purpose="runtime")
+provider_home(provider, instance="default")
+describe(store_id)
+inventory()
+```
+
+M0 不搬 `oc_store.py` 的 DB schema，不提前重构业务 store。先收地址，再收机制。
+
+### 4.6 架构登记
+
+修改：
+
+- `architecture/core/axes.yaml`：storage 轴的承重 module 改为顶层 `storage`（role `custody`）；
+  `oc_store.py`/memory 保留为消费者说明，不再自称整根存储面；
+- `architecture/materialize/compile/model.py --check` 对应派生物；
+- `infra/core/components.yaml`：先声明 `storage-root`/`storage-catalog` 为 planned，不声称部署已切；
+- `.gitignore`：目标根默认名（若开发 fallback 采用 `oc-storage/`）必须 ignored；生产仍要求显式 env。
+
+### 4.7 验收
+
+```bash
+python3 storage/storage-ops/validate_layout.py
+python3 storage/storage-ops/validate_layout.py --selftest
+PYTHONPATH=. python3 storage/storage-ops/selftest_layout.py
+python3 architecture/architecture-ops/validate_model.py
+python3 architecture/materialize/compile/model.py --check
+```
+
+验收重点：同一个临时 `$OC_STORAGE_ROOT` 下，不同 principal 的 DB/Desk 地址不同；同 Project 的 Memory
+地址不随 principal 变化；platform 不落任何 principal 子树；非法 slug/unit/path 不能逃根。
+
+## 5. M1 —— Facade 接管地址，物理位置仍不动
+
+### 5.1 先接基础机械件
+
+修改：
+
+| 文件 | 动作 |
+|---|---|
+| `brain-mcp/_repo.py` | 增加 collision-free `storage_api()` 加载入口 |
+| `brain-mcp/app/wiring.py` | 注入 Storage API/Location ports，不让领域反向 import app |
+| `brain-mcp/kernel/oc_store.py` | DB path 改取 `work.runtime-db`；事务/schema 行为不变 |
+| `brain-mcp/kernel/home.py` | 降为 tenancy scope 兼容 wrapper，不再解析物理基础根 |
+| `brain-mcp/kernel/atomic_file.py`、`oc_filelock.py` | 评估迁到 `storage/adapters`；本阶段可只复用，不做无收益 rename |
+
+`oc_store.connect(path=...)` 的测试钉死入口可保留，但必须明确为 dependency injection/test，不成为生产
+child-root 配置面。
+
+### 5.2 接文件空间根
+
+修改：
+
+- `brain-mcp/domains/memory/memory_space.py` → `project.memory` / `work.unit`；
+- `brain-mcp/domains/project/projects_registry.py` → `project.registry` / `project.squad`；
+- `brain-mcp/domains/identity/users_store.py`、`ownership.py` → platform stores；
+- `brain-mcp/domains/work/workitem_store.py`、`brain-mcp/kernel/oc_export.py` → recovery stores；
+- `brain-mcp/kernel/boundary/{audit,tool_audit}.py`、`mutation_contract.py` → `ledger.audit`；
+- `brain-mcp/domains/memory/reflux.py` → `ledger.reflux`；
+- `team/materialize/state/oc_paths.py`、`oc_usage.py` → 公共 Storage API，不再自行 glob Home；
+- `context/workitem/materialize/create-context.py` → `work.unit`。
+
+M1 运行结果仍应落今天的 legacy 位置，证明“地址入口替换”和“搬字节”是两个可单独验证的动作。
+
+### 5.3 回归
+
+```bash
+PYTHONPATH=brain-mcp python3 brain-mcp/tests/selftest_home.py
+PYTHONPATH=brain-mcp python3 brain-mcp/tests/selftest_memory.py
+PYTHONPATH=brain-mcp python3 brain-mcp/tests/selftest_memory_center.py
+PYTHONPATH=brain-mcp python3 brain-mcp/tests/selftest_ownership.py
+PYTHONPATH=brain-mcp python3 brain-mcp/tests/selftest_workitem_api.py
+bash brain-mcp/run-selftests.sh
+```
+
+增加一条 legacy parity fixture：Facade 改造前后的所有 store id 解析到逐字相同路径；缺一项即 M1 未完成。
+
+## 6. M2 —— 全调用方收口与复发门
+
+### 6.1 扫描范围
+
+覆盖生产 Python、Shell、Workflow YAML、compose 与 generator。每个 `HERMES_HOME` 命中必须归类：
+
+- **保留**：Hermes CLI/config/cron/session/provider adapter 确实需要上游 Home；
+- **替换**：OC DB、Memory、Project、Platform、Ledger、Export、Desk；
+- **测试/迁移**：显式 fixture 或 legacy importer。
+
+### 6.2 新增结构闸
+
+新增 `storage/storage-ops/check_path_boundary.py`：
+
+- deny：OC-owned 模块直接读取 `OC_STORAGE_ROOT`/`HERMES_HOME` 后拼业务子路径；
+- allow：`storage/`、Hermes provider adapter、compose 接线、迁移工具、测试 fixture；
+- deny：生产代码读取 `durable/git/exports`；
+- deny：绝对 `hermes-home` fallback；
+- deny：新增 `OC_*_ROOT/HOME/PATH` 生产 override，白名单只留 secret/config 与测试钉死参数；
+- 输出命中 `file:line + rule + owner`，不能只报总数。
+
+闸接入 `.github/workflows/` 与 `brain-mcp/run-selftests.sh`。必须有红例证明：把一处
+`os.path.join(os.environ["HERMES_HOME"], "memory")` 放进 OC-owned fixture 会红；放在显式
+`provider_home.py` 合法位置会绿。
+
+### 6.3 M2 完成门
+
+```bash
+python3 storage/storage-ops/check_path_boundary.py
+python3 storage/storage-ops/check_path_boundary.py --selftest
+rg -n 'OC_(DB_HOME|MEMORY_ROOT|PROJECTS_ROOT|PLATFORM_ROOT|WORKITEM_ROOT|HERMES_HOME)' \
+  brain-mcp context project team workflows tools
+```
+
+最后一条允许测试/迁移命中，但每个生产命中必须有清单解释；不能把 grep 零命中当作唯一正确答案。
+
+## 7. M3 —— 最终 Work Unit 与 Central Desk
+
+M3 拆成两个可独立验收的波次：**M3a 是 Kanban 生产切换前置**；**M3b 是 Desk**，其中 filesystem
+core 可与 Kanban 收尾并行，Brain/Context 接线要等其 S8 稳定后合并。
+
+### 7.0 M3a —— 最终 Work Unit 地址
+
+`storage.location("work.unit", project=..., unit=...)` 必须返回：
+
+```text
+$OC_STORAGE_ROOT/durable/git/projects/<project>/work/<unit>/
+```
+
+Context/Memory API 的 `work://` ref 维持不变。Backlog 只经现有 `unit_dir` 注入端口取得地址，不直接
+import Storage；组装层最终把该端口接到 `storage.location("work.unit", ...)`。在 Kanban session 仍修改
+`wiring.py` 时，本计划只交付 Location 契约和定点自测，不抢写接线文件。
+
+### 7.1 Desk filesystem primitives
+
+新增：
+
+```text
+storage/desk.py
+storage/adapters/filesystem.py
+storage/storage-ops/selftest_desk.py
+```
+
+实现顺序：
+
+1. `normalize_relative_path()`：NFC、分段白名单、拒绝绝对/`.`/`..`/NUL；
+2. `resolve_beneath()`：`realpath`/`Path.resolve` 后 relative-to root，符号链接逃逸红；
+3. `stat/list/read`：稳定排序、mime/size/mtime/etag，读带 byte budget 和 truncated 披露；
+4. `write`：temp + flush + fsync + replace，带 expected etag；
+5. `mkdir/move`：同 owner Desk 内操作，目标冲突显式返回；
+6. `trash/restore`：回收站元数据记录原 ref、owner、删除时间、etag；普通面无永久删除；
+7. quota/free-space guard：写前检查，超限响亮失败；
+8. audit envelope：principal、hand、op、ref、bytes、outcome；不记录文件正文。
+
+Desk 首版不做：共享 ACL、离线双向 sync、多人协同编辑、内容理解/自动归档、对象存储兼容层。
+
+### 7.2 Brain MCP 面
+
+新增：
+
+```text
+brain-mcp/app/desk_api.py
+brain-mcp/app/desk_resources.py
+brain-mcp/tests/selftest_desk_api.py
+brain-mcp/tests/selftest_desk_resources.py
+```
+
+并修改：
+
+- `brain-mcp/server.py`：注册 `desk_list/stat/read/write/mkdir/move/trash/restore`；
+- `brain-mcp/app/wiring.py`：principal 与 Storage Desk port 接线；
+- `context/core/vocabulary.yaml`、`context/manager.py`：登记 `desk` scheme/Resource Template；
+- `context/core/carriers.yaml`：增加 principal subject、filesystem medium、flowed exposure 的
+  `central-desk` carrier；
+- `brain-mcp/app/context_resources.py`、`context_resources_api.py`：增加 `desk://{principal}/{path}`，
+  owner 不匹配与不存在同貌；
+- persona/surface 清单：Desk 读写只按认证 principal 收窄，不按 Hand 能力差异分级。
+
+写 mutation 的 `principal` 只能来自 `principal_ctx`。请求里即使带 owner 字段也要被 unknown/forbidden
+field 闸拒绝，不能“忽略后照写”。
+
+### 7.3 Desk 验收矩阵
+
+| 场景 | 断言 |
+|---|---|
+| 两只 Hand 同 principal | 读到同一文件与 etag |
+| 不同 principal | 地址不同；无权与不存在同貌 |
+| 两只 Hand 带同一旧 etag 覆盖 | 恰好一个成功，另一个 conflict |
+| `../`、绝对路径、symlink escape | 全部拒绝，根外零字节变化 |
+| 半截写/进程崩溃 | 原文件或新文件完整存在，不出现半文件 |
+| trash/restore | 可恢复到原 ref；冲突时不覆盖现文件 |
+| 超 quota/磁盘 guard | 写前失败；既有文件不变 |
+| 大文件 MCP read | 只回 metadata/截断披露，不灌满 context |
+| 本地 cache 删除 | 中心 truth 不受影响 |
+
+### 7.4 M3 验收
+
+```bash
+PYTHONPATH=. python3 storage/storage-ops/selftest_desk.py
+PYTHONPATH=brain-mcp python3 brain-mcp/tests/selftest_desk_api.py
+PYTHONPATH=brain-mcp python3 brain-mcp/tests/selftest_desk_resources.py
+python3 context/ops/validate_carriers.py
+bash brain-mcp/run-selftests.sh
+```
+
+M3 后才解除 Backlog S4 的前置阻塞。
+
+## 8. M4 —— 物理迁移与部署切换
+
+### 8.1 迁移器
+
+新增 `storage/storage-ops/migrate_legacy.py`，必须支持：
+
+```text
+--inventory     只盘点
+--dry-run       输出逐项 source → target，不写盘
+--copy          复制，不删除 source
+--verify        hash + schema + DB semantic check
+--cutover-check 判断是否满足切根条件，不改 compose
+```
+
+不提供“一条命令直接搬完并删旧根”。删除永远是观察期后的独立人工动作。
+
+### 8.2 逐项迁移矩阵
+
+| legacy | target | 方法 | 验证 |
+|---|---|---|---|
+| `hermes-home/oc.db` | `state/tenants/<p>/oc.db` | 停写 + WAL checkpoint + SQLite backup/VACUUM INTO | integrity + user_version + 每表行数 + 状态 hash |
+| `hermes-home/memory/<project>` | `durable/git/projects/<project>/{memory,work}` | 按 unit/project 分类复制 | ref resolve + 文件 hash + Memory selftest |
+| `hermes-home/projects/<slug>/project.yaml` | `durable/git/projects/<slug>/project.yaml` | 原子复制 | registry list/slug/local_workdir |
+| `.../squad.yaml` | 同 project 根 | 原子复制 | squad round-trip |
+| `hermes-home/_platform` | `durable/git/platform` | 保 mode、原子复制 | users/ownership schema + outside-tenant assertion |
+| `hermes-home/audit` | `durable/git/ledgers/audit` | append ledger copy | 行数/hash/末序 |
+| usage/reflux | `durable/git/ledgers/{usage,reflux}` | append ledger copy | 聚合结果 parity |
+| WorkItem/Record exports | `durable/git/exports` | 重跑 exporter，不拿旧副本当 truth | export→import 状态 hash |
+| Project Intent future store | `durable/git/projects/<slug>/intent` | 若未启用则只建父目录契约，不造空 truth | provider fail-closed/round-trip |
+| 剩余纯 Hermes Home | `providers/hermes/home` | 保持原生相对布局 | Hermes config/cron/session contract smoke |
+
+`memory/<project>/<unit>` 分流到新 `work/<unit>` 时，要先识别 unit 正则再移动；不认识的目录 fail closed
+进入迁移报告，不能猜它是 project memory 或 Work unit。
+
+### 8.3 停写窗口
+
+次序固定：
+
+1. 禁止外部入口接新写，记录维护开始；
+2. 停 Hermes Agent/WebUI、Brain MCP 两实例、Runner、usage/reflux/backup/housekeeping host cron；
+3. 确认没有打开 legacy DB/文件的生产进程；
+4. DB checkpoint/备份，跑迁移器 `--copy --verify`；
+5. 设置 `.env`/compose 的 `OC_STORAGE_ROOT`，把 `HERMES_HOME` 指 provider home；
+6. `docker compose config` 检查全部 mount；
+7. 先起 Storage/Brain，跑读写 smoke；再起 Hermes provider；最后恢复 cron/外部入口；
+8. legacy 根 chmod/read-only 或移到明确 rollback 目录，禁止继续产生新写；
+9. 记录切换时刻与新旧状态 hash。
+
+### 8.4 部署文件
+
+至少修改：
+
+- `docker-compose.yml`：所有需 OC 数据的服务挂 `$OC_STORAGE_ROOT` 对应子树；Hermes 只挂
+  `providers/hermes/home` 为其 `HERMES_HOME`；
+- `.env.example`：新增 `OC_STORAGE_ROOT`，删除生产 child-root 示例；
+- `.gitignore`：本地 target 根 ignored；
+- `infra/core/components.yaml`、`infra/core/hands.yaml`：recovery/data 描述、doctor 与 provider 身份；
+- `brain-mcp/tests/selftest_mounts.py`：从“共享 hermes-home”改为“OC storage + provider home”矩阵；
+- `infra/infra-ops/doctor.py`：storage root/layout、DB、Desk snapshot、provider home、backup age；
+- team/cron/workflow 部署脚本：OC ledger 走 Storage，Hermes script/cron 仍走 provider home。
+
+### 8.5 切换 smoke
+
+```bash
+docker compose config
+python3 brain-mcp/tests/selftest_mounts.py
+python3 storage/storage-ops/doctor.py
+bash brain-mcp/run-selftests.sh
+python3 infra/infra-ops/doctor.py
+```
+
+在线 smoke 必须覆盖：WorkItem create/read、lease claim/reclaim、Memory read/write、Project/squad、Desk
+write/read/trash/restore、cron list/trigger、Hermes 外部事件、Cockpit snapshot。
+
+### 8.6 回滚
+
+观察期内回滚只做：停新栈 → 对新 DB/Desk/文本做增量导出 → 验证没有只存在新根而未保存的 authority →
+把 env/mount 切回 legacy → 起旧栈。**不能在新旧两边同时开写。**
+
+如果新根已经产生业务写，回滚前必须走正式反向 importer；禁止用 `cp` 覆盖旧 DB/目录来“快速恢复”。
+
+## 9. M5 —— 备份、恢复、清理与 Canon 积分
+
+### 9.1 三条备份通道
+
+| 通道 | 内容 | 恢复判据 |
+|---|---|---|
+| Git 文本 | Project Memory/Backlog/Intent/registry/platform/ledgers/DB exports | clone + schema + import hash |
+| Desk snapshot | `durable/desks/<principal>` | 单文件/整 Desk restore + checksum |
+| Hermes provider backup | config/cron/private memory 等白名单 | 空 Home 恢复 + Hermes contract smoke |
+
+Secret 使用独立凭证恢复 runbook，不进入任一通用备份。`profiles`/indexes/cache 等可重建项由 materializer
+恢复，不混进 authority restore。
+
+### 9.2 空机恢复演练
+
+在临时空根完成：
+
+1. 初始化 layout；
+2. clone Git 文本备份；
+3. 从 exports 重建 `oc.db`；
+4. 恢复一份 Desk snapshot；
+5. 恢复 Hermes provider 白名单；
+6. 重建 indexes/profiles/cache；
+7. 跑 Storage/Brain/Hermes smoke；
+8. 比对 Project/WorkItem/Record/Memory/Desk/cron 语义 hash。
+
+演练失败视为迁移未完成，即使线上已经运行。
+
+### 9.3 Provider 删除演练
+
+停止 Hermes 并把 `providers/hermes` 临时移出根：
+
+- 必须仍能：读写 WorkItem、Backlog、Memory、Project Intent、Desk、platform；Cockpit 展示业务状态；
+- 必须显式不可用：Hermes 外部入口、Hermes cron、Hermes 私有 memories/sessions；
+- 任何 OC 业务资源返回 not-found 都是边界违规，不接受“恢复 Hermes 就好了”。
+
+### 9.4 清理
+
+观察期与两次备份成功后：
+
+- 删除 `legacy_path` 与 legacy resolver；
+- 删除旧 `OC_*_ROOT/HOME/PATH` 生产 override；
+- 删除旧 `hermes-home` 或移入可恢复归档后再删，不留永久 symlink；
+- 移除旧 compose mounts、cron 参数、README/runbook；
+- 用 `rg` 证明 OC-owned 代码只剩 Storage API；
+- 对 materialized/cache 目录跑重建，证明没有把旧字节当隐藏前置。
+
+### 9.5 Canon 积分
+
+同一批更新：
+
+- `docs/design/storage-plane.md`：吸收 `storage-custody.md`，成为新 current；
+- `docs/design/storage-custody.md`：删除或搬 research，不与 canon 双活；
+- `docs/design/brain-home.md`：改成 managed Hermes provider home；
+- `docs/design/repo-topology.md`：重画 Git/Desk snapshot/provider backup 三通道；
+- `docs/design/runtime-storage-plane.md`：DB 根与恢复路径；
+- `docs/design/memory-plane.md`、`tenancy.md`、`workitem-execution.md`：新路径/Backlog authority；
+- `README.md`、`docs/README.md`、Infra/Team runbook：删“大脑之家承载 OC 数据”的旧表述；
+- Semantic Catalog/Cockpit：Hermes 从 brain/kanban authority 改 resident provider/Hand，增加 Storage 与 Desk 概念。
+
+生成并校验所有索引，禁止只改 design 不改其消费者文档。
+
+## 10. 风险登记
+
+| 风险 | 触发 | 缓解 |
+|---|---|---|
+| 迁移后仍有人写旧根 | 漏停 cron/容器/脚本 | 进程清单 + 旧根只读 + 写审计 |
+| SQLite copy 遗漏 WAL | 直接复制热 DB | 停写 + checkpoint + SQLite backup API + integrity |
+| Desk 成垃圾场 | 无 owner/quota/生命周期 | principal scope + quota + inventory + trash；不做自动分类 |
+| Desk 被当 secret 仓 | 外部附件/配置混入 token | deny 规则 + secret scan + backup 出境闸 |
+| Desk 大文件拖垮 Git/MCP | 把任意文件提交 Git/塞上下文 | snapshot 通道；MCP budget/stream handle |
+| `storage/` 变母域 | 业务校验/状态机被搬进去 | 结构闸：只收 custody mechanics；领域 store 保留语义 |
+| 一个根误导成一种 scope | 按 user 切 Project Memory | layout schema 对 scope/template 做硬校验 |
+| Provider 物理纳管变语义吞并 | OC 解析 Hermes 内部 DB/config | provider adapter 单门 + contract test，不复制 schema |
+| Backlog 落旧路径 | S4 早于 Storage M3 | 明确依赖门；BACKLOG_CWD 只从 `work.unit` Location 来 |
+| 备份看似成功但不能恢复 | 只看 git push/快照 exit 0 | 空机语义 restore drill 是完成门 |
+
+## 11. 明确不做
+
+- 不在本计划重写 WorkItem/Project/Memory 的业务模型；
+- 不把所有数据塞进一张 DB；
+- 不把业务声明搬进 `storage/`；
+- 不给 Desk 首版做共享 ACL、自动分类、全文理解或离线双向同步；
+- 不 fork Backlog/Hermes；
+- 不用永久软链维持旧 `hermes-home`；
+- 不因“都在一个根”把 Notebook、项目 repo 或远端 Hand 本地状态吞进中心；
+- 不在未做真实数据 verify/restore drill 前删除任何 legacy authority。
+
+## 12. 最终验收清单
+
+- [ ] `storage/` 模块、layout schema、validator 与红绿例落地；
+- [ ] Storage 轴只认顶层 custody 模块，不把它登记成业务公民；
+- [ ] 所有 OC-owned 地址调用方走 Storage API；
+- [ ] 直拼/normal-read-export 复发门进 CI；
+- [ ] Central Desk 全 API、CAS、trash、quota、path escape、审计通过；
+- [ ] `desk://` Context Resource 与 principal 隔离通过；
+- [ ] Backlog S4 使用最终 `work.unit` 地址；
+- [ ] OC authority 全部迁入 `$OC_STORAGE_ROOT` 并通过 hash/semantic parity；
+- [ ] Hermes Home 变成 `providers/hermes/home` 且原生 contract 通过；
+- [ ] Git、Desk snapshot、provider 三条备份均完成空机恢复；
+- [ ] Provider 删除演练通过；
+- [ ] legacy path/override/symlink/双写全部删除；
+- [ ] canonical design、ADR index、design index、Semantic/Infra/README 全部对齐；
+- [ ] 全量 Brain/Context/Architecture/Infra 校验绿。
