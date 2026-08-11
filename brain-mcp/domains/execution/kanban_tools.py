@@ -1169,21 +1169,30 @@ def board_activity(board=None, db_path=None, conn=None):
 
 
 # ─────────────────────────────────────────────────────────────────────────────
-# ★ 卡语义后端切换(ADR 0110)。默认仍走 Hermes;置 `OC_CARD_BACKEND=backlog` 才切。
+# ★ 卡语义后端切换(ADR 0110)。**2026-08-11 起默认 `backlog`**;
+#   置 `OC_CARD_BACKEND=hermes` 回滚到 Hermes。
 #
 # **必须放在文件末尾**(所有 `def` 之后):`import *` 是赋值,后面的同名 `def`
 # 会把它覆盖回去 —— 放在 import 段等于这一行没写。
 #
-# 覆盖的是**卡语义那 18 个**;run 语义那 9 个(`signal`/`check_run`/`active_runs`/
-# `closed_runs`/`emit_event`/…)不在 facade 里,原样留在本模块走 `oc.db`。
-# 混合那 9 个按两段式改(先 `work_lease.verify` 判 run,再写卡)。
+# 覆盖的是**卡语义那 17 个 + run 9 个 + 混合 9 个**;Hermes 那套实现仍在本模块里,
+# 设 `OC_CARD_BACKEND=hermes` 就整套退回去 —— 回滚不需要改代码、不需要重新部署镜像。
 #
-# 回滚 = `unset OC_CARD_BACKEND`。
+# ## 判据是**显式白名单**,不是"不等于 backlog 就 hermes"
 #
+# 写成 `!= "hermes"` 会让**任何拼错的值**(`Backlog`、`blacklog`、空串)静默落到新后端;
+# 写成 `== "backlog"` 又会让默认值那一档说不清。所以两个合法值都列出来,
+# **第三种值直接抛** —— 后端选错是"写进哪个真相源"级别的错,不该靠猜。
+_BACKEND = (os.environ.get("OC_CARD_BACKEND") or "backlog").strip().lower()
+if _BACKEND not in ("backlog", "hermes"):
+    raise RuntimeError(
+        "OC_CARD_BACKEND 只能是 'backlog'(默认)或 'hermes',实得 %r —— "
+        "拼错的后端名不该被静默当成默认值" % os.environ.get("OC_CARD_BACKEND"))
+
 # ⚠️ **两次 import 的先后是有意义的,别对调。** `board_activity` 两边都定义了,
 #    而正确的那份在 `kanban_backlog_run`(facade 那份返回 `last_activity_at` + mtime 浮点,
 #    与两个真实消费者读的 `last_move_at` + ISO 串对不上,会让座舱那一列静默变空)。
 #    后 import 的赢 —— run 必须在 facade 之后。
-if os.environ.get("OC_CARD_BACKEND") == "backlog":
+if _BACKEND == "backlog":
     from kanban_backlog_facade import *   # noqa: F403,F401,E402 —— 卡语义 18 个
     from kanban_backlog_run import *      # noqa: F403,F401,E402 —— run 9 个 + 混合 9 个

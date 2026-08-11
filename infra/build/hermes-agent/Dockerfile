@@ -8,6 +8,18 @@ FROM ${BASE}
 USER root
 RUN npm install -g @anthropic-ai/claude-code && npm cache clean --force
 
+# Backlog.md — 卡的**承载层**(ADR 0110)。`brain-mcp` 是只读挂进来的,所以这个二进制
+# 必须进镜像;本镜像同时是 brain-mcp-orchestrator / cockpit-bot / otel-ingest 的镜像。
+#
+# ⚠️ **+97MB**:npm 包本体只有 44K(零依赖 launcher),真正的东西是
+#    `backlog.md-<platform>-<arch>/backlog` 那个静态二进制。这是 ADR 0110 §8 记的那笔账。
+#    装完不需要 Node **运行时**(launcher 只在 npm 安装期挑平台);`backlog` 直接上 PATH,
+#    `backlog_backend.binary()` 经 `shutil.which` 就能找到,不必设 `OC_BACKLOG_BIN`。
+# 版本钉死:解析契约归我们了(直接解析 markdown),上游改 frontmatter 形状我们会**静默读错**。
+#    升级前跑 `backlog_backend.reconcile()` 对账(直接解析 vs --json 零漂移)。
+RUN npm install -g backlog.md@1.50.1 && npm cache clean --force \
+    && backlog --version
+
 # GitHub CLI (`gh`) — a SHARED hand: repo-ops (PR/CI/release/issue) for whoever
 # drives it (CC finishing its own loop, or the brain for cross-repo triage). One
 # binary on PATH ⇒ every profile's CC + the brain can call it. Official apt repo.

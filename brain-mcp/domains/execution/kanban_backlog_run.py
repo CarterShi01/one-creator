@@ -194,19 +194,27 @@ def active_runs(board=None, db_path=None, limit=500, conn=None):
     for c in live:
         status = F._status_of(c, ready)
         skills = c.get("skills") or []
-        external = False
-        if status == "running":
-            external = (BRIDGE_SKILL in skills
-                        or _role_executor(c.get("assignee")) is not None)
+        # ⚠️ 走 `F._assignee` 归一:本函数读的是 `B.list_cards()` 的**原始卡**,
+        #    绕过了 facade 的 `_brief`。而 Backlog 的 `assignee` 是**列表**,
+        #    直接拿去查角色表永远查不到 —— 于是"外部手"恒判成 system,
+        #    座舱的在飞归属静默全错(选测 ⑨ 抓到的正是这个)。
+        assignee = F._assignee(c)
+        # ★ 「在飞」判据是**租约**,不是卡上的 status(ADR 0110 §⑨)。
+        #   Hermes 版只能问 `status == "running"`,因为那边 dispatcher 会把卡置 running;
+        #   新执行面没有 dispatcher,一张 `ready` 卡被手领走之后**状态不变**,
+        #   变的是它在 `oc.db` 上多了一条租约。照抄旧判据会让座舱的"在飞"永远是空的。
+        in_flight = c["id"] in held
+        external = in_flight and (BRIDGE_SKILL in skills
+                                  or _role_executor(assignee) is not None)
         out.append({
             "board": board,
             "card_id": c["id"],
             "run_id": (held.get(c["id"]) or {}).get("run_id"),
             "title": c.get("title"),
-            "assignee": c.get("assignee"),
+            "assignee": assignee,
             "status": status,
             "holder": ("human" if status == "blocked" else
-                       "external" if status == "running" and external else "system"),
+                       "external" if external else "system"),
             "depends_on": list(c.get("dependencies") or []),
             "unlocks": unlocks.get(c["id"], []),
             "last_event": events.get(c["id"]),
@@ -382,21 +390,41 @@ def board_activity(board=None, db_path=None, conn=None):
             "event_count": stats.get("event_count", 0)}
 
 
+_PICKABLE = ("ready", "running")
+
+
 def awaiting_hand(board=None, db_path=None, limit=50):
-    """外部手的取活面:正在等外部手的 running 卡 + run_id。
+    """外部手的取活面:**可被外部手接手的卡** + run_id。
 
     判定与 dispatcher 一致:assignee 是外部手角色(`role_executor` 非空)**或**卡带
     `external-bridge` skill。★ 每张卡必须带 `board` —— 归属解析、跨板领卡、回写三处都要它。
+
+    ## ★ 为什么筛 `ready ∪ running`,而 Hermes 版只筛 `running`
+
+    Hermes 那边卡在被列出来之前**已经被 dispatcher claim 成 running**(bridge 代持着 run),
+    所以"等外部手"= running。**新执行面没有 dispatcher** —— 没有任何东西会把卡置 running,
+    只筛 running 会让取活**恒空**(而且是静默的:一张卡都不返回,看起来像"没活")。
+
+    新模型里"谁在飞"由 `oc.db` 的**租约**回答,不由卡上的状态回答(ADR 0110 §⑨:
+    lease 列 holder + 剩余秒数「只能由 OC 出」)。所以这里给的是**候选**:
+
+      · `ready`   —— 依赖已满足、没人领 → 调用方 `split_and_acquire` 领到就能做
+      · `running` —— 已在飞;是我自己的会被判成 `fresh`(断线重连接着做),
+                     是别人的会被判成 `leased` 排除掉
+
+    **本函数不写卡、不置 running** —— 在飞是租约的事。把它同时存成卡状态就是第二套真相,
+    正是 ADR 0110「把派生量存成状态,就会有『存的和算的不一致』」要防的。
     """
     held = _lease().held_map(board) or {}
     out = []
-    for c in F.list_cards(status="running", board=board, limit=200)["cards"]:
-        skills = c.get("skills") or []
-        if BRIDGE_SKILL in skills or _role_executor(c.get("assignee")) is not None:
-            out.append({"id": c["id"], "title": c.get("title"),
-                        "assignee": c.get("assignee"),
-                        "run_id": (held.get(c["id"]) or {}).get("run_id"),
-                        "board": board})
+    for status in _PICKABLE:
+        for c in F.list_cards(status=status, board=board, limit=200)["cards"]:
+            skills = c.get("skills") or []
+            if BRIDGE_SKILL in skills or _role_executor(c.get("assignee")) is not None:
+                out.append({"id": c["id"], "title": c.get("title"),
+                            "assignee": c.get("assignee"),
+                            "run_id": (held.get(c["id"]) or {}).get("run_id"),
+                            "board": board})
     return {"board": board, "count": len(out), "awaiting": out[:limit]}
 
 

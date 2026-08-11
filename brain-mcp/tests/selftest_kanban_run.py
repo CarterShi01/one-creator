@@ -133,11 +133,35 @@ def main():
     check("[⑧] ★ 对被取代的 run 说停手",
           R.check_run(b, "run-old", board=BOARD)["alive"] is False)
 
-    # ── ⑨ awaiting_hand:靠 assignee 认外部手(assignee 必须读得回)────────
-    F.reassign(b, "dev", board=BOARD) if F.get(b, board=BOARD)["status"] != "running" else None
-    aw = R.awaiting_hand(board=BOARD)
-    check("[⑨] awaiting_hand 每张卡都带 board(归属解析靠它)",
-          all(c.get("board") == BOARD for c in aw["awaiting"]), aw)
+    # ── ⑨ ★ 取活路径:新执行面没有 dispatcher,候选必须含 ready ───────────
+    # 这是最容易静默失效的一条:Hermes 版只筛 running(那边 dispatcher 已 claim),
+    # 照抄到没有 dispatcher 的新面上 → **一张卡都返回不了**,表现成"没活",不报错。
+    g2 = B.create_graph(P, U, [{"title": "给外部手的活"}])
+    ext = g2["ids"][0]
+    F.reassign(ext, "dev", board=BOARD)          # dev → role_executor 非空 = 外部手
+    LEASE.release(BOARD, ext)
+    check("[⑨] ★ ready 卡进候选(没有 dispatcher 会把它置 running)",
+          ext in [c["id"] for c in R.awaiting_hand(board=BOARD)["awaiting"]],
+          R.awaiting_hand(board=BOARD))
+    check("[⑨] 每张候选都带 board(归属解析靠它)",
+          all(c.get("board") == BOARD for c in R.awaiting_hand(board=BOARD)["awaiting"]))
+
+    # 领走之后:仍在候选里(自己的活能接着做),但租约归我
+    LEASE.acquire(BOARD, ext, H1, "run-ext")
+    fresh, leased = LEASE.split_and_acquire(BOARD, R.awaiting_hand(board=BOARD)["awaiting"], holder=H1)
+    check("[⑨] ★ 自己领走的卡判成 fresh(断线重连接着做)",
+          ext in [c["id"] for c in fresh], (len(fresh), len(leased)))
+    f2, l2 = LEASE.split_and_acquire(BOARD, R.awaiting_hand(board=BOARD)["awaiting"], holder=H2)
+    check("[⑨] ★ 别的手看到同一张卡是 leased(不会被重复派)",
+          ext in [c["id"] for c in l2] and ext not in [c["id"] for c in f2], (f2, l2))
+
+    # 在飞由**租约**判,不由卡状态判 —— 卡此刻仍是 ready
+    ar = [r for r in R.active_runs(board=BOARD)["runs"] if r["card_id"] == ext]
+    check("[⑨] ★ active_runs 认它在飞(靠租约,不靠 status==running)",
+          ar and ar[0]["holder"] == "external" and ar[0]["run_id"] == "run-ext",
+          ar)
+    check("[⑨] 而卡上的状态并没有被写成 running(在飞不存进卡)",
+          F.get(ext, board=BOARD)["status"] != "running", F.get(ext, board=BOARD)["status"])
 
     multi = R.awaiting_hand_multi([BOARD, "%s/wi_nope" % P])
     check("[⑨] ★ 不存在的板跳过、不建(别凭空造出空 project)",
