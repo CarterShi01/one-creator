@@ -329,7 +329,7 @@ def card_observation(task_id, board=None, db_path=None, conn=None):
         "board": board,
         "card": {"id": card.get("id"), "title": card.get("title"),
                  "body": card.get("body"), "assignee": card.get("assignee"),
-                 "status": card.get("status"), "priority": card.get("priority"),
+                 "status": card.get("status"),
                  "created_by": card.get("created_by"),
                  "run_id": held.get("run_id"), "result": card.get("result")},
         "cursor": (str(event["id"]) if event else None),

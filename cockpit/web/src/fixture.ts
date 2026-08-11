@@ -474,22 +474,22 @@ export const fixture = {
       cursor: 4821,
       columns: {
         triage: [
-          { id: "331", title: "新需求待分诊", assignee: null, status: "triage", priority: "3", run_id: null },
+          { id: "331", title: "新需求待分诊", assignee: null, status: "triage", run_id: null },
         ],
         todo: [
-          { id: "329", title: "排期中的清理", assignee: "dev", status: "todo", priority: "4", run_id: null },
+          { id: "329", title: "排期中的清理", assignee: "dev", status: "todo", run_id: null },
         ],
         ready: [
-          { id: "318", title: "意图白名单补 team 分支", assignee: "dev", status: "ready", priority: "2", run_id: null },
+          { id: "318", title: "意图白名单补 team 分支", assignee: "dev", status: "ready", run_id: null },
         ],
         running: [
-          { id: "312", title: "dumper 接 usage 探头", assignee: "dev", status: "running", priority: "1", run_id: 9012 },
+          { id: "312", title: "dumper 接 usage 探头", assignee: "dev", status: "running", run_id: 9012 },
         ],
         blocked: [
-          { id: "305", title: "公网端点准入机制选型", assignee: "architect", status: "blocked", priority: "1", run_id: null },
+          { id: "305", title: "公网端点准入机制选型", assignee: "architect", status: "blocked", run_id: null },
         ],
         done: [
-          { id: "299", title: "跨域主路选型", assignee: "architect", status: "done", priority: "2", run_id: null },
+          { id: "299", title: "跨域主路选型", assignee: "architect", status: "done", run_id: null },
         ],
       },
       // done 列标为已截断 —— 截断横幅不能只存在于代码里而从没被渲染过。
@@ -513,8 +513,8 @@ export const fixture = {
         running: [],
         blocked: [],
         done: [
-          { id: "410", title: "收口 Workflow 第二运行时", assignee: "dev", status: "done", priority: "2", run_id: null },
-          { id: "409", title: "补 workflow 回归用例", assignee: "qa", status: "done", priority: "3", run_id: null },
+          { id: "410", title: "收口 Workflow 第二运行时", assignee: "dev", status: "done", run_id: null },
+          { id: "409", title: "补 workflow 回归用例", assignee: "qa", status: "done", run_id: null },
         ],
       },
       truncated: { triage: false, todo: false, ready: false, running: false, blocked: false, done: false },

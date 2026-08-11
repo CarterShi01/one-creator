@@ -27,17 +27,17 @@ DIGEST = {
     "board": "one-creator",
     "cursor": 4821,
     "running": [
-        {"id": 312, "title": "dumper 接 usage 探头", "assignee": "dev", "status": "running", "priority": 2},
-        {"id": 315, "title": "PC 工作台第一屏", "assignee": "frontend", "status": "running", "priority": 2},
+        {"id": 312, "title": "dumper 接 usage 探头", "assignee": "dev", "status": "running"},
+        {"id": 315, "title": "PC 工作台第一屏", "assignee": "frontend", "status": "running"},
     ],
     "ready": [
-        {"id": 318, "title": "意图白名单补 team 分支", "assignee": "dev", "status": "ready", "priority": 3},
-        {"id": 319, "title": "bus 保留策略实测", "assignee": "devops", "status": "ready", "priority": 4},
-        {"id": 320, "title": "doctor 探头活性接入", "assignee": "devops", "status": "ready", "priority": 3},
+        {"id": 318, "title": "意图白名单补 team 分支", "assignee": "dev", "status": "ready"},
+        {"id": 319, "title": "bus 保留策略实测", "assignee": "devops", "status": "ready"},
+        {"id": 320, "title": "doctor 探头活性接入", "assignee": "devops", "status": "ready"},
     ],
     "blocked": [
-        {"id": 305, "title": "公网端点准入机制选型", "assignee": "architect", "status": "blocked", "priority": 1},
-        {"id": 309, "title": "team 写入接 materialize api", "assignee": "dev", "status": "blocked", "priority": 2},
+        {"id": 305, "title": "公网端点准入机制选型", "assignee": "architect", "status": "blocked"},
+        {"id": 309, "title": "team 写入接 materialize api", "assignee": "dev", "status": "blocked"},
     ],
     "recent_events": [
         {"id": 4819, "card": 312, "kind": "discovery", "created_at": "2026-07-25T01:52:00+08:00",

@@ -14,7 +14,6 @@ export const BOARD_ACTIONS = [
   "board.cancel",
   "board.comment",
   "board.complete",
-  "board.priority",
   "board.reassign",
   "board.respond",
   "board.unblock",

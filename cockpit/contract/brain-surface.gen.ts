@@ -26,6 +26,7 @@ export const BRAIN_PANEL_SURFACE = [
   "cron_run_output",
   "cron_runs",
   "cron_status",
+  "focus_update",
   "goal_upsert",
   "hand_issue",
   "hand_list",
@@ -35,7 +36,6 @@ export const BRAIN_PANEL_SURFACE = [
   "kanban_card",
   "kanban_comment",
   "kanban_complete",
-  "kanban_priority",
   "kanban_reassign",
   "kanban_subgraph",
   "kanban_unblock",
@@ -71,4 +71,4 @@ export const BRAIN_PANEL_SURFACE = [
   "workitem_list",
 ] as const;
 
-export const BRAIN_SURFACE_REVISION = "sha256:6c7c24520b07a2245308cc8ad4ee5c41655180eb76b3a28253f35a8ecc55e5b6";
+export const BRAIN_SURFACE_REVISION = "sha256:66fa096a1e84f0d3c244743fa0eb40fc159599c42198b53af3504ffaecedb37f";

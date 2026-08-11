@@ -169,7 +169,8 @@ PLAN_INTENTS = frozenset({"team_commit"})
 #      (2026-08-11:这个工具本身已随 Hermes kanban 一起退役,领卡改走 `work_lease` 的
 #       `pull_next` —— 判据仍成立,只是已经没有东西可放行了。ADR 0112)
 #    · `kanban_sweep`  —— 家务原语,不是工作面;(同上,已随 housekeeping 退役)
-#    · 改依赖边(`unblock`/`reassign`/`priority`)—— 改图 = 改执行计划,风险等级完全不同,
+#    · 改依赖边(`unblock`/`reassign`)—— 改图 = 改执行计划,风险等级完全不同,
+#      (`priority` 已于 2026-08-11 整个退役,不在此列了 —— ADR 0112)
 #      而且它们**不是撤销**,是改别人的活,对称性判据根本不覆盖。
 UNDO_INTENTS = frozenset({"kanban_cancel", "kanban_comment"})
 
@@ -265,7 +266,7 @@ CONSULT = frozenset({"profile_ask"})
 # 失明护的是【执行路径】(干卡:窄能力/一卡一作用域/board 钉死/不能写);读团队真相、intake、
 # 拆卡、作废自己的卡、给做完的活盖章、回答 runner 上浮的 pending HITL、显式问脑,
 # 都不在其内。
-# 不含议事(team_discuss)、不含 claim/sweep/reassign/priority,不含 WorkItem 的 update/cancel,
+# 不含议事(team_discuss)、不含 claim/sweep/reassign,不含 WorkItem 的 update/cancel,
 # `/brain` 虽能 start/observe/cancel 一个临时 Hermes run,但不能把它变成 WorkItem 执行面。
 # ⚠️ **不往这个字面量里塞裸串**(ADR 0084 ② 起的既定做法):每一组放开都先有一个具名常量
 #    承载判据,否则半年后没人分得清某个串是按哪条论证进来的。
@@ -282,7 +283,7 @@ DEMOTED = frozenset({
     "kanban_complete", "kanban_block", "kanban_comment", "kanban_cancel",
     "memory_write", "memory_ingest_adr",
     "kanban_subgraph", "kanban_card",
-    "kanban_unblock", "kanban_reassign", "kanban_priority",
+    "kanban_unblock", "kanban_reassign",
 })
 
 # 每项目 squad 读写(ADR 0039)。**早就在 server.py 条件注册了**(跟 TEAM_INTENTS 同一个 if),
@@ -347,9 +348,21 @@ CONTEXT = frozenset({"context_read"})
 #   闭集)由 `BOARD_WRITES` 生成。分类必须住在**定义旁边** —— 放进生成器就等于又造一个
 #   真相源,而这次重构整件事就是在消灭第二真相源。
 #   加新看板工具时:写的进 `BOARD_WRITES`,读的进 `BOARD_READS`,`BOARD_INTENTS` 自动是并集。
+# ⛔ `kanban_priority` / `board.priority` 退役于 2026-08-11(ADR 0112)。
+#
+# 判据(逐条实测,不是感觉冗余):
+#   ① 新后端的 `ready_cards` / `awaiting_hand` / `list_cards` **没有一处按 priority 排序**
+#      —— Hermes 版的 `ORDER BY priority DESC` 没有被继承。写了没人读。
+#   ② 座舱**故意不渲染它**(`cockpit/web/src/board-scope.ts` 原话:「刻意不引入一个带
+#      可选 `priority` 的宽类型……将来谁渲染 `card.priority` 会顺利通过编译、然后对图
+#      来源的卡一律渲染空白」)。
+#   ③ 真正在排序的那根轴在**上一层**:`workItemPriority(labels) = impact*4 + urgency`
+#      (`cockpit/web/src/work-item-labels.ts`),座舱按它排。卡这一层是重复概念。
+#   ④ 顺带消掉一笔烂账:Backlog 只有 High/Medium/Low **三档**,OC 是 0–5,
+#      映射**有损**(`2 → high → 读回 1`)。一直在有损地维护一个没人读的字段。
 BOARD_WRITES = frozenset({
     "kanban_comment", "kanban_complete", "kanban_block", "kanban_cancel",   # 原四动作
-    "kanban_unblock", "kanban_reassign", "kanban_priority",                 # 放行三动作
+    "kanban_unblock", "kanban_reassign",                                    # 放行两动作
 })
 # 座舱看板面上**不是 kanban 原语**的写动作。今天只有一件:待人项答复。
 # 它映到 `work_respond` 而非 `kanban_*` —— 因为答复要按 source 分派恢复

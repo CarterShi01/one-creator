@@ -153,7 +153,6 @@ export function acceptBoardAction(raw: unknown): Accepted<BoardActionRequest> {
     "board.cancel": new Set(["action", "board", "task_id"]),
     "board.unblock": new Set(["action", "board", "task_id", "reason", "expected_run_id"]),
     "board.reassign": new Set(["action", "board", "task_id", "assignee", "expected_run_id"]),
-    "board.priority": new Set(["action", "board", "task_id", "priority", "expected_run_id"]),
     // 待人项答复(2026-08-06)。座舱与 `/next` 走**同一个** brain 工具 `work_respond` ——
     // 不接 `agent_run_*`:那会绕开唯一真相(Kanban),两个面立刻分叉。
     "board.respond": new Set(["action", "board", "task_id", "request_id", "option_id", "text"]),
@@ -196,8 +195,9 @@ export function acceptBoardAction(raw: unknown): Accepted<BoardActionRequest> {
       },
     };
   }
-  // ── 放行三动作:run 守卫可选(blocked 卡可能从未跑过),其余字段逐条收窄 ──
-  if (action === "board.unblock" || action === "board.reassign" || action === "board.priority") {
+  // ── 放行两动作:run 守卫可选(blocked 卡可能从未跑过),其余字段逐条收窄 ──
+  //    (`board.priority` 退役于 2026-08-11,ADR 0112 —— 卡级 priority 整个删掉。)
+  if (action === "board.unblock" || action === "board.reassign") {
     const runId = optionalRunId(source.expected_run_id);
     if (!runId.ok) return runId;
     const guard = runId.value === undefined ? {} : { expected_run_id: runId.value };
@@ -210,19 +210,10 @@ export function acceptBoardAction(raw: unknown): Accepted<BoardActionRequest> {
         ...guard,
       } };
     }
-    if (action === "board.reassign") {
-      const assignee = requiredText(source.assignee, "assignee", 200);
-      return assignee.ok
-        ? { ok: true, value: { action, board, task_id: taskId, assignee: assignee.value, ...guard } }
-        : assignee;
-    }
-    // board.priority —— 范围在这里也判一次(纵深),**拒绝而不夹紧**:
-    // 悄悄把 9 改成 5,人会以为设了最高优先级而实际没有。
-    const priority = source.priority;
-    if (typeof priority !== "number" || !Number.isInteger(priority) || priority < 0 || priority > 5) {
-      return { ok: false, reason: "priority 必须是 0-5 的整数(1=最高,5=最低,0=未定级)" };
-    }
-    return { ok: true, value: { action, board, task_id: taskId, priority, ...guard } };
+    const assignee = requiredText(source.assignee, "assignee", 200);
+    return assignee.ok
+      ? { ok: true, value: { action, board, task_id: taskId, assignee: assignee.value, ...guard } }
+      : assignee;
   }
   const expectedRunId = source.expected_run_id;
   if (typeof expectedRunId !== "number" || !Number.isInteger(expectedRunId) || expectedRunId < 1) {
@@ -300,7 +291,6 @@ function toBoardCard(raw: BoardColumnCard): BoardColumnCard {
     status: (BOARD_CARD_STATUS as readonly string[]).includes(String(raw.status))
       ? raw.status
       : "unknown",
-    priority: raw.priority ?? null,
     // run_id 原样透传:写动作靠它做 run-id 守卫(ADR 0010)。
     // 拿不到是 null,**不是 0** —— 0 是合法的 run id 形状,会让守卫误判成"有 run"。
     run_id: typeof raw.run_id === "number" ? raw.run_id : null,

@@ -204,20 +204,9 @@ def register(mcp, *, io, persona=None, tools=None):
         return await io(K.reassign, task_id, assignee,
                         expected_run_id=expected_run_id, board=sc["board"])
 
-    @expose("kanban_priority")
-    async def kanban_priority(task_id: str, priority: int,
-                              expected_run_id: int | None = None,
-                              project: str | None = None, board: str | None = None,
-                              ctx: Context | None = None) -> dict:
-        """(座舱/Bot)Re-rank a card:1=最高 … 5=最低,0=未定级。
-        超出范围**直接拒绝而不夹紧** —— 静默改成 5 会让人以为设了最高优先级。"""
-        if not PERSONA.is_orchestrator():
-            return PERSONA.denied("kanban_priority")
-        sc = await P.resolve(ctx, project=project, board=board)
-        if "error" in sc:
-            return sc
-        return await io(K.set_priority, task_id, priority,
-                        expected_run_id=expected_run_id, board=sc["board"])
+    # 删于 2026-08-11:`kanban_priority`(ADR 0112)。卡级 priority 整个退役 ——
+    # 判据见 `persona.py::BOARD_WRITES` 上方那四条。一句话:写了没人读,
+    # 而真正在排序的那根轴在上一层(`workItemPriority(labels)`,座舱按它排)。
 
     # ── 看板面读工具(ADR 0083 P1)────────────────────────────────────────────
     # 与上面的写原语同模块,因为守的是同一把锁(座舱/Bot 才有);但它们**只读**。
@@ -269,7 +258,6 @@ def register(mcp, *, io, persona=None, tools=None):
             "title": raw.get("title") or "",
             "status": raw.get("status"),
             "assignee": raw.get("assignee"),
-            "priority": raw.get("priority"),
             "run_id": run_id,
             "body": raw.get("body"),
             "result": raw.get("result"),

@@ -90,15 +90,24 @@ export interface BoardCardBrief {
 }
 
 /**
- * 看板列里的卡 —— 比 `BoardCardBrief` 多一个 `priority`。
+ * 看板列里的卡。
  *
- * 刻意**不**把 priority 提到 `BoardCardBrief` 上:图节点(`CardGraphNode`)与卡详情
- * 走的是 Brain 的另一条白名单(`graph_node()`),它**不出** priority。类型如实反映
- * 两种出境形状的差别,而不是让所有消费者去猜某个字段在哪种场景下才有值。
+ * ⛔ 2026-08-11(ADR 0112):`priority` 字段删除,卡级 priority 整个退役。
+ *
+ * 原注释解释的是「为什么刻意不把 priority 提到 `BoardCardBrief` 上」——
+ * 因为图节点那条白名单不出它,提上去会让消费者对图来源的卡一律渲染空白。
+ * 那个顾虑现在**从根上消失了**:Brain 侧的两条白名单都不再出 priority。
+ *
+ * 判据(见 `persona.py::BOARD_WRITES` 上方):写了没人读(新后端没有一处按它排序)、
+ * 座舱故意不渲染它、真正在排序的那根轴是上一层的
+ * `workItemPriority(labels) = impact*4 + urgency`,而且 0–5 → High/Medium/Low
+ * 的映射一直是有损的。
+ *
+ * 本接口暂时与 `BoardCardBrief` 完全一致,**刻意保留**而不是收成一个别名:
+ * 「看板列的卡」与「图节点的卡」是两条独立的出境白名单,今天恰好同形不等于
+ * 明天也同形 —— 合并了,下次任一侧加字段都要先把类型再拆回来。
  */
-export interface BoardColumnCard extends BoardCardBrief {
-  priority: string | null;
-}
+export type BoardColumnCard = BoardCardBrief;
 
 /**
  * 一块板的六列投影。
@@ -169,6 +178,7 @@ export interface BoardCardDetail extends BoardCardBrief {
  * · 改依赖边 —— 改图 = 改执行计划,风险等级完全不同。
  *
  * ★ 2026-08-03:`unblock` / `reassign` / `priority` **已放行**。
+ *   (`priority` 已于 2026-08-11 整个退役 —— ADR 0112,不再是"放行"问题。)
  *   0083 §3 曾把它们记作「Brain 侧当前确实没有对应工具」——那是**功能缺口被误记成安全裁决**
  *   (`kb.unblock_task` 一直都在,`selftest_workflow.py` 也一直在用),按 ADR 0071
  *   「属功能限制 → 删掉」补上。真相源是 `brain-mcp/kernel/boundary/persona.py::BOARD_WRITES`。
@@ -220,12 +230,6 @@ export type BoardActionRequest =
       assignee: string;
       expected_run_id?: number;
     })
-  | (BoardActionTarget & {
-      action: "board.priority";
-      /** 1=最高 … 5=最低,0=未定级。**超范围直接拒不夹紧** —— 静默改成 5 会让人以为设了最高。 */
-      priority: number;
-      expected_run_id?: number;
-    })
   /**
    * 待人项答复(2026-08-06)。**它是这个闭集里唯一不映到 `kanban_*` 的动作** ——
    * 映的是 `work_respond`,因为答复要按 source 分派恢复(热:respond 回 live run /
@@ -252,7 +256,6 @@ const _BOARD_ACTION_SHAPES = {
   "board.cancel": {} as Extract<BoardActionRequest, { action: "board.cancel" }>,
   "board.unblock": {} as Extract<BoardActionRequest, { action: "board.unblock" }>,
   "board.reassign": {} as Extract<BoardActionRequest, { action: "board.reassign" }>,
-  "board.priority": {} as Extract<BoardActionRequest, { action: "board.priority" }>,
   "board.respond": {} as Extract<BoardActionRequest, { action: "board.respond" }>,
 } satisfies Record<BoardAction, { action: BoardAction }>;
 void _BOARD_ACTION_SHAPES;

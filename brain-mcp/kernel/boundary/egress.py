@@ -12,10 +12,22 @@ import datetime
 import re
 
 # ── 看板 ────────────────────────────────────────────────────────────────────
-CARD_KEYS = ("id", "title", "assignee", "status", "priority")
+CARD_KEYS = ("id", "title", "assignee", "status")
 EVENT_KEYS = ("id", "card", "kind", "created_at")
 
-_SEV = {1: "high", 2: "high", 3: "medium", 4: "low", 5: "low"}
+# ⛔ 卡级 priority 退役后(ADR 0112),`severity` **失去了它的输入轴**。
+#
+# 这里刻意保留字段并恒给 `medium`,而不是删掉它:`severity` 是
+# `contract/snapshot.ts::DecisionItem` 的**必填**字段,座舱按它排序与上色。
+# 删字段会破契约;编一个假的分档会让人按一个不存在的判据做决定。
+#
+# ⚠️ 「恒 medium」在实际效果上**不是退化**:卡级 priority 在新后端里本来就极少被写
+#    (`kanban_priority` 是唯一写口,而它写的是 Backlog 的三档),`_sev` 拿到的
+#    几乎总是 None,已经在走 `.get(..., "medium")` 这条兜底路。
+#
+# 该补的是**接上一层那根真轴**(WorkItem 的 `impact*4 + urgency`)——
+# 那是一次设计裁决,不在本次范围。已记 docs/TODO.md「decision_queue 的 severity 没有输入」。
+_DEFAULT_SEVERITY = "medium"
 
 
 def card(c):
@@ -44,11 +56,9 @@ def pipeline(digest):
     }
 
 
-def _sev(priority):
-    try:
-        return _SEV.get(int(priority), "medium")
-    except (TypeError, ValueError):
-        return "medium"
+def _sev():
+    """见 `_DEFAULT_SEVERITY` 上方:卡级 priority 退役后这根轴暂时是平的。"""
+    return _DEFAULT_SEVERITY
 
 
 def decision_queue(digest):
@@ -78,14 +88,14 @@ def decision_queue(digest):
         out.append({
             "id": f"card-{c.get('id')}",
             "kind": "blocked",
-            "severity": _sev(c.get("priority")),
+            "severity": _sev(),
             "board": board,
             "card": str(c.get("id")),
             "summary": f"卡 {c.get('id')}「{c.get('title')}」被阻塞,等你裁决",
             "evidence_ref": f"kanban://{board}/{c.get('id')}",
             "action_ref": f"cockpit://board/unblock?board={board}&card={c.get('id')}",
-            "guide": "在座舱看板上放行该卡(kanban_unblock);解阻后按依赖自动进 ready,"
-                     "再由 dispatcher 派。要改人或改优先级用 kanban_reassign / kanban_priority。",
+            "guide": "在座舱看板上放行该卡(kanban_unblock);解阻后按依赖自动进 ready。"
+                     "要改人用 kanban_reassign。",
         })
     return out
 
@@ -312,7 +322,6 @@ def board_card(raw):
         "title": str(c.get("title") or "")[:160],
         "assignee": str(c.get("assignee") or "")[:80] or None,
         "status": board_status(c.get("status")),
-        "priority": (str(c.get("priority"))[:16] if c.get("priority") not in (None, "") else None),
         "run_id": int(run_id) if isinstance(run_id, int) and not isinstance(run_id, bool) else None,
         "lease": _lease(c.get("lease")),
     }

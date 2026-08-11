@@ -108,7 +108,7 @@ def blocked(board_list=None, limit=200):
     for slug in scan_boards(board_list):
         for card in K.list_cards(status="blocked", board=slug, limit=limit)["cards"]:
             out.append({"board": slug, "id": card.get("id"), "title": card.get("title"),
-                        "assignee": card.get("assignee"), "priority": card.get("priority")})
+                        "assignee": card.get("assignee")})
     return out
 
 

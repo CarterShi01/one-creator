@@ -308,22 +308,7 @@ export const L0_CAPABILITIES: readonly CapabilityDescriptor[] = [
       source_refs: ["panel/src/bot/router.ts", "contract/board.ts"],
     },
   },
-  {
-    id: "board.priority",
-    title: "改优先级",
-    summary: "给一张 Hermes Card 重新定级：1=最高 … 5=最低，0=未定级。**超出范围直接拒绝而不夹紧**——静默改成 5 会让人以为设了最高优先级。",
-    effect: "write",
-    audiences: ["founder"],
-    implementation_status: "implemented",
-    deployment_status: "not_deployed",
-    semantic: {
-      domain: "task",
-      aliases: ["改优先级", "提优先级", "定级"],
-      tags: ["board", "card", "priority"],
-      exposure: "private",
-      source_refs: ["panel/src/bot/router.ts", "contract/board.ts"],
-    },
-  },
+  // `board.priority` 退役于 2026-08-11(ADR 0112):卡级 priority 整个删掉。
   {
     id: "recall.notebook",
     title: "检索个人笔记",

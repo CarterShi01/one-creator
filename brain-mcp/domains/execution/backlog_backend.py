@@ -59,13 +59,16 @@ if _BRAIN not in sys.path:
     sys.path.insert(0, _BRAIN)
 import _paths  # noqa: F401,E402
 
-# 只解析这七个 —— 见模块 docstring 护栏 ②。多解析一个字段 = 多一处会静默读错的地方。
-# ★ 2026-08-11 补 `assignee` / `priority`(阶段 D 实测发现的洞)。
-#   少了 `assignee` 的后果不是"少一个字段",是**整条按角色派活的路静默失灵**:
+# 只解析这几个 —— 见模块 docstring 护栏 ②。多解析一个字段 = 多一处会静默读错的地方。
+# ★ 2026-08-11 补 `assignee`(阶段 D 实测发现的洞)。
+#   少了它的后果不是"少一个字段",是**整条按角色派活的路静默失灵**:
 #   `list_for_roles` 按 assignee 过滤 → 恒空;`awaiting_hand` 靠 assignee 认外部手 → 认不出;
 #   而 `reassign` 照常写得进去 —— 写得进、读不回来,最难查的一类。
-#   `priority` 同理:`set_priority` 写原生 priority,不解析就永远读回 None。
-STABLE_FIELDS = ("id", "title", "status", "assignee", "priority",
+# ★ 2026-08-11 又去掉 `priority`(ADR 0112):卡级 priority 整个退役,OC 侧没有任何
+#   消费者了。**继续解析一个没人读的字段,只会让下一个人以为它还在被用**——
+#   而这个字段恰恰有一段有损映射的历史(0–5 压进 High/Medium/Low),最容易被误当真相。
+#   Backlog 卡上原生的 `priority` frontmatter 不受影响,人在它自己的 UI/CLI 里照常用。
+STABLE_FIELDS = ("id", "title", "status", "assignee",
                  "dependencies", "parent_task_id", "milestone", "ordinal")
 
 # 本进程内把卡的读写串行化(护栏 ①)。跨进程靠 Backlog 的 `.locks/`,跨手靠 `work_lease`。

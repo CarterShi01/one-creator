@@ -32,7 +32,8 @@ export function isNavigable(href: string): boolean {
  * 返回 null = 不是内部动作,按原来的两分支处理。
  */
 export interface CockpitBoardAction {
-  /** `unblock` / `reassign` / `priority` —— 与 `contract/board.ts::BOARD_ACTIONS` 去掉前缀后同名。 */
+  /** `unblock` / `reassign` —— 与 `contract/board.ts::BOARD_ACTIONS` 去掉前缀后同名。
+   *  (`priority` 退役于 2026-08-11,ADR 0112。) */
   action: string;
   board: string;
   cardId: string;

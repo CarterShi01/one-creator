@@ -324,7 +324,7 @@ check("`claim` 确实已从门面上消失(退役的东西不许靠 import * 悄
 
 # ── 7b. 看板面闭集(ADR 0083 + 放行三动作)——「顺手再加一个」的防线 ──────────────
 # ADR 0083 修订了 ADR 0079 的一条边界(看板原语可进 Bot 面),放行**恰好九个**:
-# 原四动作写 + 放行三动作写(unblock/reassign/priority,补 0083 §9 P3)+ 两个读。
+# 原四动作写 + 放行两动作写(unblock/reassign;`priority` 已退役,ADR 0112)+ 两个读。
 # 差集断言而非包含断言:多一个少一个都红,否则下次加工具时没人拦。
 check("PANEL_SURFACE 的看板部分恰好 = BOARD_INTENTS(不多不少)",
       (BOT & {t for t in BOT if t.startswith("kanban_")}) == set(P.BOARD_INTENTS) - {"memory_write"}
@@ -345,10 +345,13 @@ check("BOARD_INTENTS ⊆ DEMOTED(座舱面也必须有,否则 founder 反而比 
 check("kanban_card 的 run-id 守卫句柄从租约(card_observation)取,不再读 Hermes 列名",
       'K.card_observation' in cockpit_src
       and 'raw.get("current_run_id")' not in cockpit_src)
-# 放行三动作的实现必须真在门面链上(闭集声明了、wrapper 也在,但底层没有 = 运行期才炸)。
-check("放行三动作在门面链上有实现",
+# 放行动作的实现必须真在门面链上(闭集声明了、wrapper 也在,但底层没有 = 运行期才炸)。
+# `set_priority` 于 2026-08-11 随卡级 priority 一起退役(ADR 0112),从三件退成两件。
+check("放行两动作在门面链上有实现",
       all(re.search(rf"^def\s+{fn}\b", kt_src, re.M)
-          for fn in ("unblock", "reassign", "set_priority")))
+          for fn in ("unblock", "reassign")))
+check("`set_priority` 确实已从门面上消失(退役的东西不许靠 import * 悄悄回来)",
+      not re.search(r"^def\s+set_priority\b", kt_src, re.M))
 # 「不自动重试」的守卫返回形状:写闸现在是 `kanban_backlog_run._gate`(判的是租约,
 # 不再是 Hermes 的 run-id 列比对),但吐 `stale: True` 让调用方禁止重试这条不变。
 check("放行三动作共用陈旧守卫且会吐 stale(禁止自动重试,ADR 0083 §4)",
@@ -359,7 +362,7 @@ check("unblock 不自己写 ready —— ready 是 DAG 现算的派生量,存一
                                  .split('return {"ok": True')[0])
 check("reassign 拒绝 running 卡(不造『看起来归 A、实际 B 在跑』的卡)",
       'if before.get("status") == "running"'
-      in kt_src.split("def reassign(")[1].split("def set_priority(")[0])
+      in kt_src.split("def reassign(")[1].split("def set_status(")[0])
 
 # ── 8. 运行档:实际注册集 == 声明面(有 mcp 包才跑)─────────────────────────────
 try:

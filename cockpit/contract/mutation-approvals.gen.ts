@@ -8,10 +8,24 @@
 
 export const EXPLICIT_CONFIRMATION_TOOLS = [
   "area_upsert",
+  "focus_update",
   "goal_upsert",
   "memory_ingest_adr",
   "memory_write",
+  "project_archive",
+  "project_intent_accept",
+  "project_intent_archive",
+  "project_intent_create",
+  "project_intent_link",
+  "project_intent_patch",
+  "project_intent_reject",
+  "project_intent_set_links",
+  "project_intent_supersede",
+  "project_pause",
+  "project_resume",
   "project_upsert",
+  "resource_upsert",
+  "role_upsert",
   "team_upsert",
   "workitem_abandon",
   "workitem_accept",
@@ -21,4 +35,4 @@ export const EXPLICIT_CONFIRMATION_TOOLS = [
 ] as const;
 
 export type ExplicitConfirmationTool = (typeof EXPLICIT_CONFIRMATION_TOOLS)[number];
-export const MUTATION_APPROVALS_REVISION = "sha256:0a0d89b94887fc39880c9730ee9cf5720d29e46d0922e4f68099bac64b195700";
+export const MUTATION_APPROVALS_REVISION = "sha256:f28c47859f81e79d35f4acc203fdb9f81bbedc7b9db8a1ea03262c6f3293620c";

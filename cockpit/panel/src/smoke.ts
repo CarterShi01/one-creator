@@ -249,9 +249,9 @@ check(`L0 能力表:看板写闭集 == BOARD_ACTIONS(${BOARD_ACTIONS.length} 个
     boards_detail: [{
       board: "demo", cursor: 3,
       columns: {
-        triage: [{ id: "t1", title: "待分诊", assignee: null, status: "triage", priority: "3", run_id: null }],
+        triage: [{ id: "t1", title: "待分诊", assignee: null, status: "triage", run_id: null }],
         todo: [], ready: [],
-        running: [{ id: "n1", title: "在跑", assignee: "dev", status: "in-flight" as never, priority: null, run_id: 42 }],
+        running: [{ id: "n1", title: "在跑", assignee: "dev", status: "in-flight" as never, run_id: 42 }],
         blocked: [], done: [],
       },
       truncated: { triage: false, todo: false, ready: false, running: false, blocked: false, done: true },

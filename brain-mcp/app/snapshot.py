@@ -354,7 +354,7 @@ def selftest():
 
     # 白名单:构造性保证——喂脏数据进去,多余字段出不来
     dirty = {"board": "b", "cursor": 1, "ready": [], "running": [], "blocked": [
-        {"id": 1, "title": "t", "assignee": "a", "status": "blocked", "priority": 3,
+        {"id": 1, "title": "t", "assignee": "a", "status": "blocked",
          "secret": "SHOULD-NOT-LEAK", "body": "正文不许出"}],
         "recent_events": [], "text": "预渲染大段中文不许出"}
     pipe = W.pipeline(dirty)

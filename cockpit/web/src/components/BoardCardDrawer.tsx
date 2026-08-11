@@ -203,7 +203,6 @@ const ACTION_LABEL: Record<BoardActionRequest["action"], string> = {
   "board.cancel": "取消 Card",
   "board.unblock": "放行 Card",
   "board.reassign": "改指派",
-  "board.priority": "改优先级",
   "board.respond": "回答待人项",
 };
 
@@ -224,9 +223,7 @@ function actionContent(action: BoardActionRequest): string {
       : `回答待人项 ${action.request_id}:${action.text ?? ""}`;
   }
   if (action.action === "board.reassign") return `改指派给:${action.assignee}`;
-  if (action.action === "board.priority") {
-    return `优先级改为 ${action.priority}(1=最高 … 5=最低,0=未定级)`;
-  }
+  // `board.priority` 退役于 2026-08-11(ADR 0112):卡级 priority 整个删掉。
   return "归档 Card 并关闭当前 run；迟到写入将被拒绝。";
 }
 

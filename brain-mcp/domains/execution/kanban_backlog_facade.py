@@ -93,7 +93,6 @@ def _assignee(card):
 def _brief(card, ready_ids):
     return {"id": card.get("id"), "title": card.get("title"),
             "assignee": _assignee(card), "status": _status_of(card, ready_ids),
-            "priority": _priority_int(card.get("priority")),
             "board": None, "dependencies": card.get("dependencies") or [],
             "parent_task_id": card.get("parent_task_id"),
             "milestone": card.get("milestone"), "ordinal": card.get("ordinal")}
@@ -383,66 +382,24 @@ def reassign(task_id, assignee, expected_run_id=None, board=None, db_path=None):
             "status": before.get("status")}
 
 
-_PRIORITY_RANGE = (0, 5)          # 1=最高 … 5=最低;0 = 未定级(create 的默认)
-
-# ⚠️ **两套刻度不同构,这里的转换是有损的 —— 读之前先知道。**
-#   OC/Hermes:`0-5` 整数(0=未定级,1=最高 … 5=最低)
-#   Backlog 1.50.1:**只有三档** `High / Medium / Low`(传 `2` 会被 CLI 直接拒:
-#   "Invalid priority: 2. Valid values are: High, Medium, Low")
+# ⛔ 卡级 priority 退役于 2026-08-11(ADR 0112)——`set_priority` · `_PRIORITY_RANGE` ·
+#    `_PRIO_TO_BACKLOG` · `_PRIO_FROM_BACKLOG` · `_priority_int` 与 `_brief` 里那个字段全删。
 #
-# 于是 5 档压进 3 档,`2 → high → 1` 这样的往返**不守恒**。
-# 为什么仍然这样做,而不是把整数偷偷存进别的字段:
-#   ① 存到 Backlog 不认识的字段里 = 它的 UI/CLI 看不到,等于没有优先级;
-#   ② 悄悄新造一个平行字段就是第二套真相,正是本次迁移要消灭的东西。
-# 有损是**上游数据模型的事实**,该被记录和上报,不该被藏起来。见 handoff 032。
-_PRIO_TO_BACKLOG = {1: "high", 2: "high", 3: "medium", 4: "low", 5: "low"}
-_PRIO_FROM_BACKLOG = {"high": 1, "medium": 3, "low": 5}
-
-
-def _priority_int(raw):
-    """Backlog 的 `High/Medium/Low` → OC 的整数刻度。认不出给 None,不给 0 ——
-    0 在 OC 里是"明确未定级",与"读不懂"不是一回事。"""
-    if raw is None:
-        return None
-    if isinstance(raw, int):
-        return raw
-    return _PRIO_FROM_BACKLOG.get(str(raw).strip().lower())
-
-
-def set_priority(task_id, priority, expected_run_id=None, board=None, db_path=None):
-    """Backlog 有原生 `priority`;`ordinal` 才是排序键,两者不是一回事,别混。
-
-    闭区间与错误措辞与 `kanban_tools.set_priority` 逐字一致 —— 这是座舱直接显示给人的话。
-    """
-    try:
-        value = int(priority)
-    except (TypeError, ValueError):
-        return {"ok": False, "error": "priority 必须是整数,收到 %r" % (priority,)}
-    lo, hi = _PRIORITY_RANGE
-    if not lo <= value <= hi:
-        return {"ok": False,
-                "error": "priority 超出 %d-%d(1=最高,5=最低,0=未定级),收到 %d" % (lo, hi, value)}
-    project, unit = _split(board)
-    before = get(task_id, board=board)
-    if before.get("error"):
-        return {"ok": False, "error": before["error"]}
-    mapped = _PRIO_TO_BACKLOG.get(value)
-    if mapped is None:          # value == 0(未定级):Backlog 没有"清空优先级"的档
-        return {"ok": True, "priority": 0, "previous": before.get("priority"),
-                "status": before.get("status"),
-                "note": "0=未定级在 Backlog 无对应档(只有 High/Medium/Low),未写盘"}
-    with B._WRITE_LOCK:
-        proc = B._cli(project, unit, ["task", "edit", str(task_id), "--priority", mapped])
-    if proc.returncode != 0:
-        return {"ok": False, "error": (proc.stderr or proc.stdout)[-300:]}
-    stored = _PRIO_FROM_BACKLOG[mapped]
-    out = {"ok": True, "priority": stored, "previous": before.get("priority"),
-           "status": before.get("status")}
-    if stored != value:
-        # 有损转换必须**说出来**,不能让调用方以为它写进去的就是它读回来的。
-        out["note"] = ("priority %d 落到 Backlog 的 %s 档,读回是 %d —— "
-                       "上游只有三档,5→3 有损" % (value, mapped, stored))
-    return out
+# 判据(逐条实测):
+#   ① 本模块的 `ready_cards` / `awaiting_hand` / `list_cards` **没有一处按 priority 排序**
+#      —— Hermes 版的 `ORDER BY priority DESC` 没有被继承。写了没人读。
+#   ② 座舱**故意不渲染它**(`cockpit/web/src/board-scope.ts` 原话:「刻意不引入一个带
+#      可选 `priority` 的宽类型……将来谁渲染 `card.priority` 会顺利通过编译、然后对图
+#      来源的卡一律渲染空白」)。
+#   ③ 真正在排序的那根轴在**上一层**:`workItemPriority(labels) = impact*4 + urgency`
+#      (`cockpit/web/src/work-item-labels.ts`),座舱按它排。卡这一层是重复概念。
+#   ④ 顺带消掉那笔烂账:Backlog 只有 High/Medium/Low **三档**,OC 是 0–5,映射**有损**
+#      (`2 → high → 读回 1`)。原注释自陈「有损是上游数据模型的事实,该被记录和上报」——
+#      **它确实被记录了,只是记在一个没人读的字段上**。退掉它,烂账随之消失。
+#
+# ⚠️ Backlog 卡上**原生的** `priority` frontmatter 不受影响(人在 Backlog UI/CLI 里
+#    照样能设),OC 只是不再解析、不再写、不再出境。`backlog_backend.STABLE_FIELDS`
+#    同步去掉它 —— 解析一个没有消费者的字段只会让下次有人以为它还在被用。
 
 
 def set_status(task_id, oc_status, board=None):

@@ -16,8 +16,9 @@ import { LayoutGrid } from "lucide-react";
  *     会让板的形状随数据跳动，人就没法用位置记忆扫板。
  *
  * 入参放宽到 `BoardLike`(见 `board-scope.ts`)是为了让**项目板**与**单个 WorkItem 的
- * 执行子图板**共用同一个组件(ADR 0083 §6)。差别只在图节点不带 `priority` ——
- * 而这里本来就不渲染 priority,所以两者在视觉上没有分叉。
+ * 执行子图板**共用同一个组件(ADR 0083 §6)。
+ * (原注释说「差别只在图节点不带 `priority`」—— 卡级 priority 已于 2026-08-11 整个退役,
+ *  ADR 0112,两种来源现在连这一点差别都没有了。)
  */
 
 const COLUMN_LABEL: Record<BoardColumn, string> = {

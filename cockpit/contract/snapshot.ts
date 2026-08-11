@@ -274,7 +274,6 @@ export interface WorkCard {
   title: string;
   assignee?: string;
   status?: string;
-  priority?: number;
 }
 
 export interface WorkPipeline {

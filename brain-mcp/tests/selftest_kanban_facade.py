@@ -26,7 +26,7 @@ results = []
 CARD_SEMANTICS = ["board_known", "known_boards", "list_ready", "list_cards",
                   "list_cards_by_status", "boards", "get", "comment", "comments_since",
                   "comments_of", "blocked_cards", "create", "subgraph", "graph_roots",
-                  "list_for_roles", "reassign", "set_priority"]
+                  "list_for_roles", "reassign"]   # `set_priority` 退役于 2026-08-11(ADR 0112)
 
 # `board_activity` 归 run 面(`kanban_backlog_run`),**不该出现在卡语义后端**。
 # 附录 B.1 把它归进卡语义是分类错了:Hermes 那版整个函数读 `task_events`,
@@ -127,7 +127,7 @@ def main():
         if not want or not mine_keys:
             continue
         # 判据是**覆盖**不是相等:facade 至少要给出调用方指望的那些键;
-        # 多给(如 `set_priority` 的 `note`)不算破坏契约。
+        # 多给(如有损转换的 `note` 那类)不算破坏契约。
         for keys in want:
             if not any(set(keys) <= set(m) for m in mine_keys):
                 drift[fn] = {"kanban_tools 要": sorted(keys),
@@ -210,16 +210,16 @@ def main():
           F.reassign(c, "other", board=board).get("ok") is not True)
     F.set_status(c, "todo", board=board)
 
-    # ★ 有损但**可预期**:Backlog 只有 High/Medium/Low 三档,OC 是 0-5。
-    #   2 → high → 读回 1,且必须带 note 说明,不能让调用方以为写进去的就是读回来的。
-    pr = F.set_priority(c, 2, board=board)
-    check("[③] ★ set_priority 落三档且有损转换**明说**(不静默改值)",
-          pr.get("ok") and F.get(c, board=board)["priority"] == 1 and pr.get("note"),
-          (pr, F.get(c, board=board).get("priority")))
-    check("[③] priority 读回是整数刻度(不是 'High' 字符串)",
-          isinstance(F.get(c, board=board)["priority"], int))
-    check("[③] priority 越界报错措辞与 kanban_tools 一致",
-          "超出 0-5" in (F.set_priority(c, 99, board=board).get("error") or ""))
+    # ★ 卡级 priority 退役(ADR 0112)。原来这里三条断言守的是那笔**有损映射**
+    #   (Backlog 只有 High/Medium/Low 三档,OC 是 0-5,`2 → high → 读回 1`,必须带 note
+    #   说明)。退役之后这笔账整个消失,所以断言从"有损要说清"换成"这个字段不该再出境"
+    #   —— 反回归,防的是有人顺手把它加回 `_brief` 里。
+    check("[③] ★ 卡语义后端不再有 set_priority(卡级 priority 已退役)",
+          not hasattr(F, "set_priority"))
+    check("[③] ★ 卡上不出 priority 字段(写了没人读,而且映射有损)",
+          "priority" not in F.get(c, board=board)
+          and all("priority" not in row for row in F.list_cards(board=board)["cards"]),
+          str(sorted(F.get(c, board=board))))
 
     check("[③] ★ get 对不存在的卡返回 {'error':…} 而不是 None",
           (F.get("TASK-404", board=board) or {}).get("error"))

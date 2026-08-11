@@ -73,6 +73,23 @@ auto-company 那批提案已有出处(见「目标层/组合层治理」节的�
   死板照旧永不回落 —— 所以那层补偿**仍要留着**,判据与 `kanban_export` 暂留、
   以及 11 个选测钉死 `hermes` 完全一致:**等彻底不支持 Hermes 后端时,三者一起退。**
 
+## `decision_queue` 的 `severity` 没有输入轴了(卡级 priority 退役的连带)
+
+- **状态**:开放(设计裁决)· **发现**:2026-08-11,退卡级 priority 时(ADR 0112)
+- `egress.decision_queue()` 给每条「等你 YES」派生一个 `severity`,座舱按它**排序 + 上色**
+  (`contract/snapshot.ts::DecisionItem` 必填,`web/src/attention.ts::bySeverityDesc`)。
+  它此前唯一的输入是**卡级 priority**,而那个字段已整个退役。
+- **当前处置**:恒给 `medium`,并在 `egress.py` 里写清为什么。
+  不删字段(破契约)、不编分档(让人按不存在的判据做决定)。
+- ⚠️ **这不是退化**:卡级 priority 在新后端里本来就极少被写(唯一写口 `kanban_priority`
+  写的是 Backlog 的三档),`_sev` 拿到的几乎总是 `None`,一直在走 `medium` 兜底。
+  变的只是"从偶然恒 medium"变成"明确恒 medium"。
+- **下一步**(需要裁决):接上**真正那根轴** —— WorkItem 标签上的
+  `workItemPriority(labels) = impact*4 + urgency`(`cockpit/web/src/work-item-labels.ts`)。
+  路径是通的(卡 → board → WorkItem → labels),但 `egress` 在边界层、拿 WorkItem 要经端口,
+  且要定"卡的 severity 是否就等于它所属活的优先级"。**不在本轮自行发明。**
+- **引用**:`brain-mcp/kernel/boundary/egress.py::_DEFAULT_SEVERITY`
+
 ## run 回执断供 —— `run_outcomes.sync()` 已无触发点,且它的词汇表也对不上新事件流
 
 - **状态**:开放(功能缺口)· **发现**:2026-08-11,退 housekeeping 时(ADR 0112)

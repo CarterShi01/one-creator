@@ -160,8 +160,9 @@ def main():
     # 这是**有意**加的面,不是漂移 —— `focus.yaml` 此前只能手改,而它是 `/ocgoal` 的第一落点。
     # ⚠️ 它是在**重生 `.gen` 之后**才现形的:本断言经 `disclosure_catalog` 读派生名录,
     #    名录不刷就看不见新 mutation。加面的人跑不到这条闸,只有跑全局生成器的人跑得到。
-    check("PANEL_SURFACE 恰好 60(声明写 + approval_prepare + team draft + WorkItem 建/读/验收 + Board 九件 + cron 只读 + 笔记读写 + 会话 + 中继 + 登录四件 + 我的手三件 + 中心 Memory 六件 + architecture 三件)",
-            len(BOT) == 60
+    # 60 → 59:`kanban_priority` 退役(ADR 0112,卡级 priority 整个删掉)。Board 九件 → 八件。
+    check("PANEL_SURFACE 恰好 59(声明写 + approval_prepare + team draft + WorkItem 建/读/验收 + Board 八件 + cron 只读 + 笔记读写 + 会话 + 中继 + 登录四件 + 我的手三件 + 中心 Memory 六件 + architecture 三件)",
+            len(BOT) == 59
             and "recall_notebook" in BOT
             and TEAM_DRAFTS <= BOT
             and {"memory_write", "record_append",
@@ -170,7 +171,7 @@ def main():
                   "team_draft_decide", "team_draft_apply",
                   "workitem_create", "workitem_get", "workitem_list", "workitem_accept",
                   "kanban_comment", "kanban_complete", "kanban_block", "kanban_cancel",
-                  "kanban_unblock", "kanban_reassign", "kanban_priority",
+                  "kanban_unblock", "kanban_reassign",
                   "kanban_subgraph", "kanban_card",
                   "cron_get", "cron_runs", "cron_run_output", "cron_status",
                   "notebook_capture"} <= BOT
@@ -257,6 +258,9 @@ def main():
     check("ⓑ 其余降级原语仍全在手面之外(claim/sweep/complete/block/改图/写记忆)",
           (DEM - UNDO - {"kanban_unblock"}).isdisjoint(HAND),
           str(sorted((DEM - UNDO - {"kanban_unblock"}) & HAND)))
+    # `kanban_claim` / `kanban_sweep` / `kanban_priority` 三件本身已退役
+    # (ADR 0112),留在这个否定集合里是**故意**的:判据仍成立,而闸从"别放进来"
+    # 退成"别复活"。
     check("ⓒ HITL 只开 unblock,不开 claim/sweep/reassign/priority/complete/block",
           "kanban_unblock" in HAND
           and not (HAND & {"kanban_claim", "kanban_sweep",

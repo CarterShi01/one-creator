@@ -171,7 +171,7 @@ for legacy, want in (("scheduled", "todo"), ("review", "blocked")):
 _raw_board = {
     "board": "demo", "cursor": 7,
     "columns": {
-        "triage": [{"id": "t1", "title": "待分诊", "status": "triage", "priority": "3"}],
+        "triage": [{"id": "t1", "title": "待分诊", "status": "triage"}],
         "todo": [{"id": "t2", "title": "待办", "status": "scheduled"}],
         "ready": [{"id": "r1", "title": "就绪", "status": "ready", "current_run_id": None}],
         "running": [{"id": "n1", "title": "在跑", "status": "running",
