@@ -8,6 +8,12 @@ import sys
 import tempfile
 import types
 
+os.environ["OC_CARD_BACKEND"] = "hermes"  # ★ 本文件测的是 **Hermes 后端本身**(夹具是 `db_path=` /
+# 假 `kb`),所以显式钉后端,不跟随全局默认。ADR 0110 把默认翻成 backlog 之后,这条是它继续有效的
+# 原因 —— Hermes 仍是回滚路径,它的闸不该随默认漂而失效。
+# ⚠️ 必须在 `import kanban_tools` **之前**:那个开关在 import 期求值(模块末尾的条件 `import *`)。
+# 本文件的 `import _paths` 在 `main()` 里,所以钉在模块顶层而不是它后面。
+
 
 class Task:
     def __init__(self, task_id, title, assignee, status, run_id=None, skills=None):
