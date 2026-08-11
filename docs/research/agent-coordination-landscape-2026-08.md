@@ -178,7 +178,7 @@ INPUT_REQUIRED · REJECTED · AUTH_REQUIRED
 
 | | 真相 |
 |---|---|
-| `hermes-webui` | vendored（`vendor/hermes-webui`，pinned commit）→ `one-creator/hermes-webui:cc`，**读 Hermes 的 kanban.db**。⚠️ **它会随 authority 换人一起死**——不是"顺带受影响"，是**直接失去数据源**。原执行文档完全没记这条 |
+| `hermes-webui` | vendored（`vendor/hermes-webui`，pinned commit）→ `one-creator/hermes-webui:cc`，**读 Hermes 的 kanban.db**。📌 **2026-08-11 创始人更正：不退役**——只是不再用它的 kanban，页面留着；切换后它降为**存量 Hermes 板的视图**，新卡不出现在该页是**预期行为**。原执行文档曾把它写成"随 authority 一起死"，那是我的理解偏差 |
 | **OC Cockpit 前端** | **已存在且成规模**：`cockpit/` 下 5 个包，`web/` **105 个源文件**（`BoardView.tsx` · `BoardCardDrawer.tsx` · `CardGraphView.tsx` · `board-scope.ts`）· `panel/` 26 · `contract/` 22 · e2e（`board.spec.ts` / `board-view.spec.ts`）+ 视觉快照 |
 | 权威 | [ADR-0083](../adr/0083-board-capability-projection-into-cockpit.md)（看板切能力）+ [`briefs/cockpit-board-surface-spec-and-plan.md`](../briefs/cockpit-board-surface-spec-and-plan.md) |
 

@@ -40,7 +40,7 @@ P2 · 定序面
      └ 词汇裁决  卡状态对齐 A2A 8 态 + 裁 A2A/ACP 归属
                           │
 P3 · 换人（最贵；S4 与 S4f 必须同批次交付）
-     └ S4 后端 ＋ S4f 前端 ＋ hermes-webui 显式退役
+     └ S4 后端 ＋ S4f 前端（hermes-webui 不动，降为存量板视图）
                           │
 P4 · 层 2 兑现（到这里才有 Backlog 卡可承载四条边）
      └ S5 卡=信箱 → S6 编译器 → S7 分流器
@@ -56,7 +56,7 @@ P5 · 收敛
 | **P0** | 两个动作都**零代码改动**，却各自消掉一个最大未知数：S6-验证决定 `FINDING→INHERITED` 值不值（不值则层 2 设计缩水一半，而那时你一行 OC 代码都没改）；S3-1 是 S4 报价的**唯一**前置。**先买信息，再买实现。** |
 | **P1** | ★ `plan_tools.py:346-351` 借 Hermes **私有 API** 解析 assignee，**Hermes 一降级就崩**，且改动只有三行换三行。它现在就脆——不该等到 S4 才发现。S2 其余部分（`plan://contract`）**本身就有独立价值**，不换看板也提升拆卡质量 |
 | **P2** | S4 要把卡语义与 run 语义分投两处，**词汇必须先定**（状态叫什么、A2A 还是 ACP），否则 S4 写完再改就是二次返工 |
-| **P3** | 最贵、最难回退。**`hermes-webui` 在这一步失去数据源**——它读 Hermes 的 `kanban.db`。所以 S4 后端与 S4f 前端**必须同批次交付**，且 `hermes-webui` 要显式停用或降级为只读+横幅。**不许让它静默显示陈旧数据**——那是最坏的一种失败 |
+| **P3** | 最贵、最难回退。S4 后端与 S4f 前端**必须同批次交付**（新卡的人面只在座舱）。⚠️ `hermes-webui` **不动**（创始人 2026-08-11 更正）：它读 Hermes 的 `kanban.db`，切换后降为存量板视图，新卡不出现在那里是**预期行为**——但必须让人知道，否则会被当成故障 |
 | **P4** | 层 2 的四条边要落在 **Backlog 卡**上，所以必须等 P3。⚠️ 这意味着"最有价值但未验证"的 S6 被排在了昂贵的 P3 之后——**这正是 P0 那个验证 spike 必须先跑的理由**，它让 S6 在你付钱之前就有答案 |
 | **P5** | 声明面与 design 是**积分**，等实现稳了再改，避免文档追着代码跑 |
 
@@ -84,7 +84,7 @@ S0 ✅
 | **S2** | 拆卡脱钩：修私有 API 依赖 + 废 aux planner 老路 + 拆卡契约 | ✅ **已完成** |
 | **S3** | 定序面就位：41 个函数分堆 + `work_lease` 升格 | ✅ **已完成** |
 | **S4** | **authority 换人**：`kanban_tools` 后端换成 Backlog + `oc.db` | 🟡 **实现已就位、切换待有 hermes_cli 的机器**（见 §12.1） |
-| **S4f** | **Cockpit 看板前端换数据源** + `hermes-webui` 显式退役（**与 S4 同批次**） | 🟡 **租约列已落地**；投影重指与 webui 退役随 S4 |
+| **S4f** | **Cockpit 看板前端换数据源**（`hermes-webui` **不动**，见 §6.6） | 🟡 **租约列已落地**；投影重指随 S4 |
 | **S5** | 卡 = 信箱：四个 SECTION + 写权闸 + `audience` 双投影 | ✅ **已完成**（23/23） |
 | **S6** | `FINDING → INHERITED` 沿 DAG 编译器 | ✅ **已完成**（可重算/可注入/只吃直接依赖） |
 | **S7** | 关单分流器（→ adr / design / learn_deposit） | ✅ **已完成**（只问 FINDING、不做硬门） |
@@ -403,13 +403,20 @@ kanban_tools（签名不变）
 
 ## 6.6 S4f —— Cockpit 看板前端：换数据源，不是重建
 
+> 📌 **2026-08-11 创始人更正**:**不是退役 `hermes-webui`,只是不再用它的 kanban;页面先留着。**
+> 不停容器、不改镜像、不动挂载。切换之后它变成**存量 Hermes 板的视图**:老卡照常显示,
+> 新落在 Backlog 的卡**不出现在那个页面上** —— 这是**预期行为,不是故障**。
+> 新卡的人面在座舱(`cockpit/web` 的 `BoardView`),它走 Brain 的投影契约。
+> 交接单:[`handoff/2026-08-11-kanban-authority-swap/030-dev-brief.md`](../handoff/2026-08-11-kanban-authority-swap/030-dev-brief.md) §5。
+
+
 > **2026-08-11 创始人裁决：自建**（后端 + 前端 + Backlog 作 markdown 承载层）。调研依据见 [`research/agent-coordination-landscape-2026-08.md`](../research/agent-coordination-landscape-2026-08.md)：市面上没有可嵌的协调件，全是要当主语的 orchestrator。
 
 ### 6.6.1 现状（核实过，别凭印象猜）
 
 | | 真相 |
 |---|---|
-| `hermes-webui` | vendored、读 Hermes 的 `kanban.db` → **随 authority 换人一起死**，直接失去数据源 |
+| `hermes-webui` | vendored、读 Hermes 的 `kanban.db`。**不动它**——切换后它降为存量 Hermes 板的视图，新卡不出现在那里是预期行为 |
 | **OC Cockpit 前端** | **已存在且成规模**：`cockpit/web/` **105 个源文件**（`BoardView.tsx` · `BoardCardDrawer.tsx` · `CardGraphView.tsx`）· `panel/` 26 · `contract/` 22 · e2e + 视觉快照 |
 | 权威 | ADR-0083 + [`cockpit-board-surface-spec-and-plan.md`](cockpit-board-surface-spec-and-plan.md) |
 
@@ -426,7 +433,7 @@ kanban_tools（签名不变）
 | 1 | **重指投影**：`app/board_resources.py` + `cockpit_api.py` 从 Hermes kanban → `backlog_backend` + `oc.db`。`cockpit/contract/board.ts` **不动** |
 | 2 | **扩契约（新增，非重写）**：`BoardCardDetail` 加 `FINDING`（`audience: human`）· `BoardCardBrief` 加 lease holder + 过期倒计时 —— **Backlog 没有 lease 概念，这是 OC 独有的那一列** |
 | 3 | **跨项目统一视图**：Backlog per-project，50 项目的合并视图只能 OC 自己做 |
-| 4 | **`hermes-webui` 退役决策**：随 S4 一起停用，或保留只读到过渡期结束。**必须显式决定，不能让它静默显示陈旧数据** |
+| 4 | ~~`hermes-webui` 退役~~ → **不退役**（创始人 2026-08-11 更正）。可选：给页面挂一句「此页为存量 Hermes 板」的横幅；**不做也不影响正确性**，但要确保知道这事的人不止一个 |
 
 ### 6.6.4 验收
 
@@ -781,7 +788,7 @@ if os.environ.get("OC_CARD_BACKEND") == "backlog":
 |---|---|---|
 | 1 | **在 `kanban_tools` 里落那行 import** | 该模块在裸 host 上**根本 import 不了**（`execution_adapter` 模块级就 `kb = hermes_native.kb()`，需 `hermes_cli`），而那 **36 个测试文件正是换后端的回归网**。跑不了回归网就改 41 个函数是盲改，不做。**留给有容器/vendor 的机器**，届时先跑那 36 个再切 |
 | 2 | **混合那 9 个函数的两段式改造** | 同上——它们要改成「先 `oc.db` 判 run，再写卡」，正是回归网最该守的地方 |
-| 3 | **`hermes-webui` 退役** | 它是 vendored 容器、读 Hermes 的 `kanban.db`。退役方式（停用 / 只读+横幅）是**部署决策**，且必须与 S4 同批次 |
+| 3 | ~~`hermes-webui` 退役~~ | **不退役**（创始人更正）。只是不再用它的 kanban，页面留着。切换后新卡不出现在该页 = 预期行为 |
 | 4 | **S8 声明面收敛** | 旧五文种模板**现在还在被活着的 Hermes 路径用**。在切换之前删它们会打断在跑的系统。必须在 1 之后 |
 | 5 | **改 `docs/design/`** | 法则 5：ADR 落定前不改。ADR 0110 目前是 `proposed`，转 `accepted` 的前提就是 1–4 |
 

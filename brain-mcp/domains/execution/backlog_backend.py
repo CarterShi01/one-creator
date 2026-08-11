@@ -261,7 +261,7 @@ def _cli(project, unit, args, timeout=60):
 
 # OC 的**持久**状态集,原样落进 Backlog 的 `config.yml`。
 #
-# ★ 词汇不对齐 A2A(ADR 0109 ⑧):`ready` 与 `triage` 在 A2A 里没有对应物(A2A 无 DAG),
+# ★ 词汇不对齐 A2A(ADR 0110 ⑧):`ready` 与 `triage` 在 A2A 里没有对应物(A2A 无 DAG),
 #   硬对齐会丢掉整个依赖语义。对齐点放在出境边界(`egress.board_status`),不放内部。
 #
 # `ready` **不在这里** —— 它是 DAG 算出来的,不是存出来的(见 `ready_cards`)。

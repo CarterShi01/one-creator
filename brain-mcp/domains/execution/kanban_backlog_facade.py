@@ -26,7 +26,7 @@
    `ready` 由 DAG 算(依赖全终态的 To Do),`archived` 是"在 archive 目录里"。
    把派生量存成状态,就会有"存的和算的不一致"这种永远查不清的 bug。
 
-## 状态词汇不对齐 A2A(ADR 0109 ⑧)
+## 状态词汇不对齐 A2A(ADR 0110 ⑧)
 
 OC 的 8 个值原样保留。`ready`/`triage` 在 A2A 里没有对应物(A2A 无 DAG),`unknown`
 是 OC 的诚实值。对齐点在出境边界(`egress.board_status`),不在这里。
