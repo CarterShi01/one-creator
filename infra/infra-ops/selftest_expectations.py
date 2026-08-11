@@ -94,12 +94,17 @@ def main():
 
     green = {"name": "g", "probe": {"kind": "cmd", "args": ["true"]}, "severity": "warn"}
     red = {"name": "r", "probe": {"kind": "cmd", "args": ["false"]}, "severity": "warn"}
-    chk("一绿一红 ⇒ 对象红", doctor._run_expectations([green, red])[0] == "red")
-    chk("全绿 ⇒ 绿", doctor._run_expectations([green])[0] == "ok")
-    chk("零断言 ⇒ skip(不是绿)", doctor._run_expectations([])[0] == "skip")
-    chk("warn 级的红**不**叫醒人", doctor._run_expectations([red])[2] is False)
+    chk("一绿一红 ⇒ 对象红", doctor.evaluate([green, red])["state"] == "red")
+    chk("全绿 ⇒ 绿", doctor.evaluate([green])["state"] == "ok")
+    chk("零断言 ⇒ skip(不是绿)", doctor.evaluate([])["state"] == "skip")
+    chk("warn 级的红**不**叫醒人", doctor.evaluate([red])["critical_red"] is False)
     chk("critical 级的红叫醒人",
-        doctor._run_expectations([dict(red, severity="critical")])[2] is True)
+        doctor.evaluate([dict(red, severity="critical")])["critical_red"] is True)
+
+    got = doctor.evaluate([green, red])
+    chk("两条断言 ⇒ 明细逐条给出(聚合成一句话人就看不出哪条红了)",
+        [e["name"] for e in got["expectations"]] == ["g", "r"], got["expectations"])
+    chk("零断言 ⇒ 明细为空", doctor.evaluate([])["expectations"] == [])
 
     print("── ⑤ 派生 ≠ 声明 ───────────────────────────────────────")
     chk("每条断言都带 source", all(i.get("source") in ("declared", "derived") for i in items))
