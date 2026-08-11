@@ -145,7 +145,7 @@ def pending(raw, limit=100):
                           "kind": str(tool.get("kind") or "")[:32]} if tool else {},
             "card": str(item.get("card") or "")[:64],
             "card_title": str(item.get("card_title") or "")[:160],
-            "board": str(item.get("board") or "")[:64],
+            "board": str(item.get("board") or "")[:255],
             "run_id": item.get("run_id"),
             "asked_at": item.get("asked_at"),
             "assignee": str(item.get("assignee") or "")[:80] or None,
@@ -220,7 +220,7 @@ def boards(raw):
     """`{board: state}` 整体过白名单。`None`(看板不可达)原样传 —— 它与 `{}` 语义不同。"""
     if raw is None:
         return None
-    return {str(k)[:64]: board_state(v) for k, v in (raw or {}).items()}
+    return {str(k)[:255]: board_state(v) for k, v in (raw or {}).items()}
 
 
 # ── 活跃 Runs(Hermes kanban 只读投影)────────────────────────────────────────
@@ -250,7 +250,7 @@ def run_item(raw):
         }
     run_id = r.get("run_id")
     return {
-        "board": str(r.get("board") or "")[:64],
+        "board": str(r.get("board") or "")[:255],
         "card_id": _run_ref(r.get("card_id")),
         "run_id": int(run_id) if run_id is not None else None,
         "title": str(r.get("title") or "")[:160],
@@ -366,7 +366,7 @@ def board(raw, per_column=200):
         columns[name] = [board_card(c) for c in items[:per_column]]
         truncated[name] = len(items) > per_column
     return {
-        "board": str(b.get("board") or "")[:64],
+        "board": str(b.get("board") or "")[:255],
         "cursor": int(b.get("cursor") or 0),
         "columns": columns,
         "truncated": truncated,
@@ -403,6 +403,7 @@ def graph_node(raw):
         "status": board_status(n.get("status")),
         # 写动作要原样回传它做 run-id 守卫(ADR 0010 / 0083 C2);拿不到就是 None,不是 0。
         "run_id": int(run_id) if isinstance(run_id, int) and not isinstance(run_id, bool) else None,
+        "lease": _lease(n.get("lease")),
         "depth": max(0, depth),
     }
 
@@ -427,7 +428,7 @@ def card_graph(raw, limit=500):
         if parent in known and child in known:
             links.append({"parent": parent, "child": child})
     return {
-        "board": str(g.get("board") or "")[:64],
+        "board": str(g.get("board") or "")[:255],
         "root_id": str(g.get("root_id"))[:64],
         "cards": nodes,
         "links": links[:limit * 4],
@@ -669,7 +670,7 @@ def workitem_item(raw):
         # 于是刚建的活**没有任何板句柄**。板一分之后这个洞立刻显形:
         # 座舱要靠它把板与活对上,partner 的可见板集合也要靠它重建。
         "board_ref": _workitem_ref(runtime.get("board_ref")),
-        "execution_surface_ref": "hermes-webui://kanban",
+        "execution_surface_ref": "cockpit://workitems/board",
         "created_by_ref": _workitem_ref(item.get("created_by_ref")),
         "created_at": _ts(item.get("created_at")),
         "updated_at": _ts(item.get("updated_at")),
@@ -687,7 +688,7 @@ RECORD_OUTCOME = frozenset(("answered", "degraded", "applied", "staged", "comple
                             "accepted", "failed", "canceled", "rejected"))
 RECORD_REF_SCHEMES = frozenset(("cockpit", "area", "goal", "project", "team", "memory",
                                 "infra", "message", "snapshot", "profile", "intent", "kanban",
-                                "repo", "brain-mcp", "records", "workitem",
+                                "repo", "work", "brain-mcp", "records", "workitem",
                                 # cron 写动作的回执指向 `cron://<job_id>`。少这一项,
                                 # `_record_ref` 会**静默丢掉**那个 ref —— 回执照样落库,
                                 # 只是 targets 空了,而空 targets 的审计条目没人会去查。

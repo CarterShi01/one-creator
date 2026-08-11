@@ -136,7 +136,7 @@ MANIFEST = {
     "objective": "用 OAuth 换掉自建 session,保持老 token 可用",
     "success_criteria": ["登录不能变慢", "老 token 继续可用"],
     "constraints": ["不动生产库 schema"],
-    "context": {"root_ref": "repo://one-creator/docs/work/wi_gen01-oauth", "revision": None},
+    "context": {"root_ref": "work://one-creator/wi_gen01-oauth", "revision": None},
     "ask": {"verbatim": "把登录接口重构成 OAuth",
             "premises": ["现有 session 表可以照搬"],
             "not_this": ["不改前端登录页的视觉"]},

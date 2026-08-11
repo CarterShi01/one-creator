@@ -35,7 +35,7 @@ def main():
         authority = lambda: {
             "project_refs": {"project://one-creator"}, "goal_refs": set(),
             "role_refs": roles, "hand_refs": set(),
-            "workflow_refs": {"workflow://storage-e2e"}, "board_refs_by_project": {},
+            "workflow_refs": {"workflow://storage-e2e"},
         }
         service = WorkItemService(
             WorkItemStore(root=os.path.join(root, "store")),

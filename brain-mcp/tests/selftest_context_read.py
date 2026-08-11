@@ -27,14 +27,14 @@ class WorkItems:
             "id": workitem_id,
             "project_ref": "project://public",
             "status": "accepted",
-            "artifact_index_ref": "repo://public/docs/work/wi_public_1-change/artifact-index.yaml",
+            "artifact_index_ref": "work://public/wi_public_1-change/artifact-index.yaml",
         }
 
 
 class CrossProjectWorkItems(WorkItems):
     def get_by_id(self, workitem_id):
         item = super().get_by_id(workitem_id)
-        item["artifact_index_ref"] = "repo://private/docs/work/wi_public_1-change/artifact-index.yaml"
+        item["artifact_index_ref"] = "work://private/wi_public_1-change/artifact-index.yaml"
         return item
 
 
@@ -64,7 +64,7 @@ def main():
             stream.write("runlog body")
         with open(os.path.join(repo_root, "evidence.txt"), "w", encoding="utf-8") as stream:
             stream.write("repo artifact body")
-        index_dir = os.path.join(repo_root, "docs", "work", "wi_public_1-change")
+        index_dir = os.path.join(memory_root, "public", "wi_public_1-change")
         os.makedirs(index_dir)
         with open(os.path.join(index_dir, "artifact-index.yaml"), "w", encoding="utf-8") as stream:
             stream.write(
@@ -73,7 +73,7 @@ def main():
                 "artifacts:\n"
                 "  - artifact_id: report\n"
                 "    title: Report\n"
-                "    producer_card_ref: kanban://public/41\n"
+                "    producer_card_ref: kanban://public/wi_public_1-change/41\n"
                 "    producer_role_ref: agent://dev\n"
                 "    refs:\n"
                 "      - repo://public/evidence.txt\n"

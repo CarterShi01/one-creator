@@ -15,11 +15,11 @@ export type RunState = (typeof RUN_STATES)[number];
 export type BallHolder = "human" | "system" | "external" | "none" | "unknown";
 
 /**
- * Hermes 看板执行的只读投影。`card_id` / `run_id` 均来自 kanban 真相源;
+ * Backlog Card + Brain Run 的只读投影。`card_id` 来自 Backlog，`run_id` 来自 oc.db；
  * Cockpit 不生成这两个 ID,也不拥有状态迁移。
  */
-export interface HermesRunSource {
-  authority: "hermes-kanban";
+export interface BacklogRunSource {
+  authority: "backlog";
   card_id: number;
   run_id: number | null;
   board?: string;
@@ -34,14 +34,14 @@ export interface RunEventProjection {
 }
 
 export interface RunProjection {
-  source: HermesRunSource;
+  source: BacklogRunSource;
   title: string;
   state: RunState;
   holder: BallHolder;
   native_status: "running" | "ready" | "blocked" | "unknown";
   assignee?: string;
   depends_on: number[];
-  /** Direct task_link children unlocked by this card; metadata-only, source remains Hermes. */
+  /** 这张卡完成后直接解锁的子卡；metadata-only。 */
   unlocks: number[];
   last_event: RunEventProjection | null;
   evidence: Ref[];

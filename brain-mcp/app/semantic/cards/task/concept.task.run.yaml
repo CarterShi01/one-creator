@@ -2,21 +2,21 @@ schema_version: 1
 id: concept.task.run
 kind: concept
 title: Run
-summary: Hermes Card 的一次具体执行尝试；由 task_runs/current_run_id 持有并发、结果和终止事实。
+summary: Backlog Card 的一次具体执行尝试；由 principal oc.db 的 lease/run-event 持有并发与事件事实。
 domain: task
-meaning: 带 run id、执行 profile、事件和 outcome 的原生尝试；run-id 守卫拒绝取消/改派后的迟到写入。
+meaning: 带 run id、holder、租约、事件和 outcome 的执行尝试；run-id/lease 守卫拒绝取消或改派后的迟到写入。
 not:
   - 不是 Task/Card；ready/blocked 的节点也不能仅因进入页面就被当成 Run。
-  - 不是 Hermes Card；同一 Card 可以有多次 Run。
+  - 不是 Backlog Card；同一 Card 可以有多次 Run。
 aliases: [运行, 执行实例]
-tags: [execution, attempt, hermes, run-id]
+tags: [execution, attempt, lease, run-id]
 implementation_status: verified
 deployment_status: deployed
 audiences: [founder]
 exposure: private
 source_refs:
   - docs/design/execution-model.md
-  - brain-mcp/domains/execution/kanban_tools.py
+  - brain-mcp/domains/execution/kanban_backlog_facade.py
   - brain-mcp/domains/work/work_lease.py
 deployment_evidence:
   # 2026-08-11:原证据是 `selftest_bridge.py`,随 bridge 一起删了(ADR 0110/0111)。
@@ -24,5 +24,5 @@ deployment_evidence:
   - brain-mcp/tests/selftest_work_claim.py
   - brain-mcp/tests/selftest_kanban_run.py
 relations:
-  execution_of: [concept.task.hermes-card]
-last_reconciled: "2026-08-11"
+  execution_of: [concept.task.card]
+last_reconciled: "2026-08-12"

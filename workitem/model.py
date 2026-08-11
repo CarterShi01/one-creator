@@ -23,7 +23,7 @@
 ## 哪些规则**没有**搬进来
 
 外键闭集(`project_ref` / `goal_refs` / `role_refs` / `hand_refs` / `workflow_refs`
-/ `board_refs_by_project`)留在 `validation_errors()` 的参数上。它们要查**别的域**的
+/ `workflow_refs`)留在 `validation_errors()` 的参数上。它们要查**别的域**的
 活数据,而声明层的依赖方向是 brain-mcp → domain → citizen,反过来引就成环。
 同 `Project.area` 的处理:跨域引用查闭集、由 manager 在写路径上注入。
 
@@ -42,7 +42,6 @@ GOAL_REF = r"^goal://[a-z0-9](?:[a-z0-9._-]{0,62}[a-z0-9])?$"
 ROLE_REF = r"^agent://[A-Za-z0-9][A-Za-z0-9._~/-]{0,254}$"
 HAND_REF = r"^hand://[A-Za-z0-9][A-Za-z0-9._~/-]{0,254}$"
 PRINCIPAL_REF = r"^(?:principal|agent)://[A-Za-z0-9][A-Za-z0-9._~/-]{0,254}$"
-REPO_REF = r"^repo://[a-z0-9](?:[a-z0-9._-]{0,62}[a-z0-9])?/.{1,1024}$"
 PROJECT_SLUG_EXPR = r"[a-z0-9](?:[a-z0-9._-]{0,62}[a-z0-9])?"
 WORK_UNIT_EXPR = r"wi_[a-z0-9][a-z0-9._-]*-[a-z0-9][a-z0-9-]*"
 WORK_REF = r"^work://%s/%s$" % (PROJECT_SLUG_EXPR, WORK_UNIT_EXPR)
@@ -57,14 +56,11 @@ WORKFLOW_REF = r"^workflow://[a-z0-9](?:[a-z0-9._-]{0,126}[a-z0-9])?$"
 SLUG_VALUE = SLUG
 LEDGER_REF = r"^(new|(?:success|constraint|premise|not_this):[0-9]{1,3})$"
 
-# `context.root_ref` / `artifact_index_ref` 各收两种前缀 —— `Field.pattern` 是单条正则,
-# 所以在这里合并成一条择一式,而不是给基座加一个 `anyOf`。
-# **判据**:两种形态是同一个概念的两种写法(现行 `work://` 与存量 `repo://`),
-# 不是两个概念。真出现"两个概念共用一个字段"的时候,那是该拆字段,不是该加 anyOf。
-CONTEXT_ROOT_REF = "(?:%s)|(?:%s)" % (WORK_REF[1:-1], REPO_REF[1:-1])
-ARTIFACT_INDEX_REF = "(?:%s)|(?:%s)" % (WORK_PATH_REF[1:-1], REPO_REF[1:-1])
-CONTEXT_ROOT_REF = "^(?:%s)$" % CONTEXT_ROOT_REF
-ARTIFACT_INDEX_REF = "^(?:%s)$" % ARTIFACT_INDEX_REF
+# fresh cutover 不保留 repo:// Context/Artifact Index 兼容。repo:// 仍可作为
+# Artifact Index 内部的交付物指针,但 WorkItem 自身的 authority 只住 Storage work.unit。
+CONTEXT_ROOT_REF = WORK_REF
+ARTIFACT_INDEX_REF = (r"^work://%s/%s/artifact-index\.yaml$" %
+                      (PROJECT_SLUG_EXPR, WORK_UNIT_EXPR))
 
 # ── labels 的八个维度(与 workitem/core/labels.yaml 对账,见 §注册表闸)──────
 KINDS = ("requirement", "feature", "bugfix", "research", "experiment", "decision",
@@ -320,18 +316,22 @@ class WorkItem(Citizen,
 
     @invariant()
     def refs_belong_to_the_project(self):
-        """Context 单元与 Artifact Index 必须属于本 WorkItem 的项目,且不许路径穿越。"""
+        """Context 单元以本 WorkItem 为身份；Artifact Index 只住该单元的固定位置。"""
         slug = str(self.project_ref or "").replace("project://", "", 1)
-        prefixes = ("repo://%s/" % slug, "work://%s/" % slug)
+        prefix = "work://%s/" % slug
+        own_unit_prefix = "%s%s-" % (prefix, self.id or "")
         root_ref = (self.context or {}).get("root_ref") or ""
-        if self.project_ref and not root_ref.startswith(prefixes):
+        if self.project_ref and not root_ref.startswith(prefix):
             raise AssertionError("context.root_ref 必须属于 project_ref")
+        if self.id and not root_ref.startswith(own_unit_prefix):
+            raise AssertionError("context.root_ref 必须使用本 WorkItem id 命名单元")
         for name, value in (("context.root_ref", root_ref),
                             ("artifact_index_ref", self.artifact_index_ref or "")):
             if ".." in value.split("/"):
                 raise AssertionError("%s 不许含路径穿越" % name)
-        if self.artifact_index_ref and not self.artifact_index_ref.startswith(prefixes):
-            raise AssertionError("artifact_index_ref 必须属于 project_ref")
+        expected_index = "%s/artifact-index.yaml" % root_ref
+        if self.artifact_index_ref and self.artifact_index_ref != expected_index:
+            raise AssertionError("artifact_index_ref 必须是当前 Work Unit 的 artifact-index.yaml")
 
     @invariant()
     def runtime_binding_is_coherent(self):
@@ -378,17 +378,12 @@ def ledger_key(entry):
 def board_ref_for_context(root_ref):
     """把 Context unit 身份机械投影成唯一 Backlog board ref。
 
-    现行 `work://<project>/<unit>` 与历史 `repo://<project>/docs/work/<unit>`
-    都只取已经显式存在的 project/unit；缺段或多余路径一律拒绝,绝不猜。
+    只接受现行 `work://<project>/<unit>`；缺段或多余路径一律拒绝,绝不猜。
     """
     text = str(root_ref or "")
     if text.startswith("work://"):
         tail = text[len("work://"):]
         parts = tail.split("/", 1)
-    elif text.startswith("repo://") and "/docs/work/" in text:
-        tail = text[len("repo://"):]
-        project, unit = tail.split("/docs/work/", 1)
-        parts = [project, unit]
     else:
         return None
     if len(parts) != 2 or not all(parts) or "/" in parts[1]:

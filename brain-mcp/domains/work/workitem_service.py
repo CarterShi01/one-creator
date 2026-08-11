@@ -73,7 +73,6 @@ def live_authorities():
     goal_model = _repo.goal_api()
     team_api = _repo.team_api()
     infra_api = _repo.infra_api()
-    projects = project_model.Project.normalized()
     roster = team_api.roster()
     workflow_refs = set()
     for path in glob.glob(os.path.join(_repo.REPO, "workflows", "*.yaml")):
@@ -91,10 +90,6 @@ def live_authorities():
                       if role.get("name")},
         "hand_refs": infra_api.hand_refs(),
         "workflow_refs": workflow_refs,
-        "board_refs_by_project": {
-            "project://%s" % item["slug"]: "kanban://%s" % (item.get("board") or item["slug"])
-            for item in projects
-        },
     }
 
 
@@ -183,7 +178,7 @@ class WorkItemService:
     # ── 关注点台账(ADR 0095)────────────────────────────────────────────────
     # 台账回答的问题不是"agent 做了什么",是"**你当初在意的那几条,现在各自怎样了**"。
     # 这个方向的翻转就是它存在的全部理由:链路上其余每一份摘要的接收者都是 agent
-    # (`work_signal.result` 给 bridge · Hermes `handoff_summary` 给下一张卡的 worker ·
+    # (`work_signal.result` 给 bridge · Card mailbox 的 NOTES 给下一张卡的 worker ·
     #  board-feedback 给模型的下一轮 prompt),**没有一份是写给人的**。
     #
     # 四态是**闭集**,与座舱放行四动作同纪律 —— 人读第二次就不必再读格式,
@@ -327,6 +322,14 @@ class WorkItemService:
             if card and card.get("status") == "archived":
                 raise WorkItemError("existing WorkItem root Card is archived")
             if card is None:
+                # Context 只建 unit 骨架；绑 root 前显式 provision Backlog,让 saga
+                # 能把初始化失败记为 durable failed state。create_card 的惰性初始化
+                # 是其他 producer 的防线,不取代这个明确的 saga step。
+                ensure = self.kanban().ensure_board(board)
+                if not ensure.get("ok"):
+                    raise WorkItemError(
+                        ensure.get("error") or ensure.get("stderr")
+                        or "board init failed: %s" % board)
                 coordinator = (manifest.get("execution_policy") or {}).get("coordinator_role_ref")
                 assignee = coordinator[len("agent://"):] if coordinator else None
                 created = self.kanban().create(
@@ -382,7 +385,7 @@ class WorkItemService:
         """
         root_ref = str((manifest.get("context") or {}).get("root_ref") or "")
         if not root_ref.startswith("work://"):
-            return None                       # 存量 repo:// 形态:它住项目 repo,不归这里建
+            return None
         try:
             parse_work_ref = _PORTS.get("memory_parse_work_ref")
             create_unit = _PORTS.get("memory_create_unit")
@@ -430,14 +433,8 @@ class WorkItemService:
     def context_state(self, manifest):
         """派生读模型:共享 Context 目录**物化了没有**(ADR 0085 ③/④)。
 
-        为什么只检测不创建 —— 这不是偷懒,是部署拓扑决定的:
-        `docker-compose.yml` 把手的工作区以 **`/workspace:ro`** 挂进 brain-mcp。
-        **大脑对项目 repo 只读**,物化只能发生在有写权的一侧(手,经
-        `context/workitem/materialize/create-context.py`)。把挂载改成 RW 会让大脑
-        能改任何项目的代码 —— 为了少跑一个脚本换这个,不划算。
-
-        所以本方法做的是让缺口**可见**:`context.root_ref` 此前从未被任何代码解引用,
-        于是「共享 Context」是否真的存在,系统自己不知道。现在它知道了。
+        创建由 `_ensure_context_unit()` 在 WorkItem 创建链路完成；本方法保持纯读，
+        让物化缺口可见，不在读路径偷偷补写。
 
         派生、不存储、不回写 manifest —— 与 `execution()` 同构(承载不回写五域)。
         「该有哪些文档」来自 Context derived view 的 `dir`(ADR 0085 ⑨ 修正后才可用:
@@ -458,16 +455,8 @@ class WorkItemService:
             if unit is None:
                 state["reason"] = "context.root_ref 不是合法的 work:// 单元引用"
                 return state
-        elif ref.startswith("repo://"):
-            slug, _, relative = ref[len("repo://"):].partition("/")
-            record = (_PORTS.get("project_read") or _default_project_read)(slug) or {}
-            root = record.get("local_workdir")
-            if not root or not relative:
-                state["reason"] = "项目 %s 在本机无 local_workdir(跨机时属正常)" % slug
-                return state
-            unit = os.path.join(root, *relative.split("/"))
         else:
-            state["reason"] = "context.root_ref 不是 work:// 或 repo:// 引用"
+            state["reason"] = "context.root_ref 不是合法的 work:// 单元引用"
             return state
         # 解析出来的单元路径**只算这一次**,并带回给调用方(`harvest_summary` 复用它)——
         # 两处各解一遍 root_ref,就会在 work:// 这种迁移时刻分头漂。
@@ -564,39 +553,17 @@ class WorkItemService:
     # 接线在 `app/wiring.wire_workitem_citizen`(线上与离线选测共用同一份)。
 
     def _load_artifact_index(self, artifact_index_ref):
-        """读 Artifact Index。**两种形态**:`work://`(中心 Memory 空间,现行)与
-        `repo://`(存量,项目 repo 内)。
-
-        ★ storage-convergence M2b:此前只认 `repo://`,而单元已被 ADR 0096 搬出项目 repo,
-        且没有任何脚本会生成它 —— 于是 `accepted` 这条路走不完。两种都认,存量不迁也能关单。
-        """
+        """从 Storage Work Unit 读取 Artifact Index；不接受旧 `repo://` 地址。"""
         if not isinstance(artifact_index_ref, str):
             raise WorkItemValidationError("artifact_index_ref must be a string")
-        if artifact_index_ref.startswith("work://"):
-            resolve = _PORTS.get("memory_resolve")
-            if resolve is None:
-                raise WorkItemValidationError("Memory resolver unavailable")
-            path = resolve(artifact_index_ref)
-            if path is None:
-                raise WorkItemValidationError("invalid artifact_index_ref")
-            try:
-                with open(path, encoding="utf-8") as stream:
-                    return yaml.safe_load(stream) or {}
-            except (OSError, yaml.YAMLError) as error:
-                raise WorkItemValidationError("Artifact Index unreadable: %s" % error) from error
-        if not artifact_index_ref.startswith("repo://"):
-            raise WorkItemValidationError("artifact_index_ref must be work:// or repo://")
-        parsed = artifact_index_ref[len("repo://"):].split("/", 1)
-        if len(parsed) != 2 or ".." in parsed[1].split("/"):
+        if not artifact_index_ref.startswith("work://"):
             raise WorkItemValidationError("invalid artifact_index_ref")
-        project = (_PORTS.get("project_read") or _default_project_read)(parsed[0]) or {}
-        root = project.get("local_workdir")
-        if not root:
-            raise WorkItemValidationError("Project workspace is unavailable")
-        path = os.path.abspath(os.path.join(root, parsed[1]))
-        base = os.path.abspath(root)
-        if os.path.commonpath([base, path]) != base:
-            raise WorkItemValidationError("artifact_index_ref escapes Project workspace")
+        resolve = _PORTS.get("memory_resolve")
+        if resolve is None:
+            raise WorkItemValidationError("Memory resolver unavailable")
+        path = resolve(artifact_index_ref)
+        if path is None:
+            raise WorkItemValidationError("invalid artifact_index_ref")
         try:
             with open(path, encoding="utf-8") as stream:
                 return yaml.safe_load(stream) or {}

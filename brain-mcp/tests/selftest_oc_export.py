@@ -34,6 +34,7 @@ def check(desc, cond, got=None):
 def manifest(n, project="one-creator", status="active"):
     """刻意做得"难导":中文、嵌套、null、空列表、非字母序的键。"""
     wid = "wi_%032x" % n
+    unit = "%s-export" % wid
     return {
         "schema_version": 1,
         "id": wid,
@@ -51,10 +52,10 @@ def manifest(n, project="one-creator", status="active"):
             "required_role_refs": ["agent://dev"],
             "allowed_hand_refs": [],
         },
-        "context": {"root_ref": "repo://%s/" % project, "notes": None},
+        "context": {"root_ref": "work://%s/%s" % (project, unit), "notes": None},
         "runtime": {
-            "board_ref": "kanban://%s" % wid,
-            "root_card_ref": "kanban://%s/card-1" % wid,
+            "board_ref": "kanban://%s/%s" % (project, unit),
+            "root_card_ref": "kanban://%s/%s/card-1" % (project, unit),
             "binding_state": "bound",
             "last_error": None,
         },

@@ -1,11 +1,11 @@
 """Public read and validation boundary for the WorkItem business contract.
 
 This module owns no WorkItem instances and has no runtime side effects. Instance
-storage is authoritative in ``$HERMES_HOME/oc.db`` (ADR 0097, ``workitem`` table);
-``$HERMES_HOME/projects/<project>/workitems/*.yaml`` is a write-time export, not the
-source of truth (still the layout WorkItemStore's callers see via ``list()``/``get()``
-— it just no longer reads the file to answer them). Task/DAG/Run state remains
-authoritative in Hermes Kanban.
+storage is authoritative in
+``$OC_STORAGE_ROOT/state/tenants/<principal>/oc.db`` (``workitem`` table); recovery
+exports live in the Storage durable Git store and are never a normal read path.
+Card/DAG authority lives in the Work Unit's Backlog markdown; lease and run-event
+state live beside the WorkItem in principal ``oc.db``.
 """
 
 import json
@@ -223,7 +223,7 @@ def _ledger_errors(document):
 
 
 def validation_errors(document, *, project_refs=None, goal_refs=None, role_refs=None,
-                      hand_refs=None, workflow_refs=None, board_refs_by_project=None, core_dir=None):
+                      hand_refs=None, workflow_refs=None, core_dir=None):
     """Validate a WorkItem manifest, including optional authority foreign keys."""
     errors = _schema_errors(document, manifest_schema(core_dir), "workitem",
                             core_dir, _MANIFEST_SCHEMA)
@@ -263,26 +263,17 @@ def validation_errors(document, *, project_refs=None, goal_refs=None, role_refs=
     context = document.get("context") or {}
     context_ref = context.get("root_ref") or ""
     project_slug = str(project_ref or "").replace("project://", "", 1)
-    expected_repo_prefix = "repo://%s/" % project_slug
-    # ADR 0096:`work://` 是现行形态(手侧),`repo://` 保留给迁移前的存量 —— 两者都必须属于本项目。
     expected_work_prefix = "work://%s/" % project_slug
-    if project_ref and not context_ref.startswith((expected_repo_prefix, expected_work_prefix)):
+    if project_ref and not context_ref.startswith(expected_work_prefix):
         errors.append("context.root_ref must belong to project_ref")
+    expected_unit_prefix = "%s%s-" % (expected_work_prefix, document.get("id") or "")
+    if document.get("id") and not context_ref.startswith(expected_unit_prefix):
+        errors.append("context.root_ref must name a unit owned by this WorkItem id")
     if ".." in context_ref.split("/"):
         errors.append("context.root_ref must not contain path traversal")
     artifact_index_ref = document.get("artifact_index_ref") or ""
-    # ★ storage-convergence M2b:与四行之上的 `context.root_ref` 对齐,收 `work://` 与 `repo://` 两种。
-    #
-    #   改造前这里**只收 `repo://`**,而同一个函数、同一次 ADR 0096 迁移、相隔四行的
-    #   `context.root_ref` 已经收了 `work://`。配合 `create-workitem-context.py` 的 `DOCS`
-    #   从不生成 artifact-index、以及下面 `status == "accepted"` 强制要求本字段,
-    #   后果是 **post-0096 建的 WorkItem 走不完关单** —— 那正是 ADR 0096 §6
-    #   "收割还没跑过一次真实关单"的根因,不只是时间没到。
-    #
-    #   两种前缀都收,是因为存量与新建在 M2 迁移窗口内会并存;迁完后 `repo://` 只剩兼容位。
-    if artifact_index_ref and not artifact_index_ref.startswith(
-            (expected_repo_prefix, expected_work_prefix)):
-        errors.append("artifact_index_ref must belong to project_ref")
+    if artifact_index_ref and artifact_index_ref != "%s/artifact-index.yaml" % context_ref:
+        errors.append("artifact_index_ref must be artifact-index.yaml in the same Work Unit")
     if ".." in artifact_index_ref.split("/"):
         errors.append("artifact_index_ref must not contain path traversal")
 

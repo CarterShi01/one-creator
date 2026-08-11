@@ -6,13 +6,13 @@ import type { AuditStatus } from "./receipt.js";
  * 与 `work-item.ts`(WorkItem 粗粒度业务对象)**并列,不合并**:看板是 Card 层的执行细节,
  * DAG 刻意**不上卷到 WorkItem 层**(合并会污染两边的读模型)。
  *
- * 真相源恒在 Hermes kanban;本仓只投影,永不持有状态。
+ * Card/DAG 真相源在 Storage Work Unit 的 Backlog markdown；claim/Run 定序在 Brain oc.db。
  * 正文(body / comments / result / worker context)**不在本契约里** —— 它走按需端点,
  * 因为快照恒 metadata-only(ADR 0062,一个字不放松)。
  */
 
 /**
- * 契约状态闭集 = Hermes **6 个生产态** + `archived`(退场态) + `unknown`。
+ * 契约状态闭集 = Backlog adapter 的 **6 个生产态** + `archived`(退场态) + `unknown`。
  *
  * ★ 2026-08-01 修订(原为 5 态,把 triage/todo 归并进了 ready):
  * 看板要在 Cockpit 里**原生呈现**,列就必须与 Hermes 一致(上游 `BOARD_COLUMNS` 六列)。
@@ -37,9 +37,9 @@ export const BOARD_CARD_STATUS = [
 export type BoardCardStatus = (typeof BOARD_CARD_STATUS)[number];
 
 /**
- * 看板列序 = Hermes 上游 `BOARD_COLUMNS` 原序。
+ * 看板列序 = OC Backlog adapter 的 `BOARD_COLUMNS` 原序。
  *
- * `archived` 与 `unknown` 刻意**不成列**:前者是退场态(要看去 Hermes),
+ * `archived` 与 `unknown` 刻意**不成列**:前者是退场态,
  * 后者是「我们没认出来」—— 给它一列等于把故障做成常态。
  */
 export const BOARD_COLUMNS = [
@@ -81,7 +81,7 @@ export interface BoardCardBrief {
   assignee: string | null;
   status: BoardCardStatus;
   /**
-   * = Hermes `current_run_id`。写动作必须**原样回传**它做 run-id 守卫(ADR 0010)。
+   * = Brain 当前 Run id。写动作必须**原样回传**它做 run-id 守卫(ADR 0010)。
    * `null` = 这张卡当前没有活跃 run,**不是 0**。
    */
   run_id: number | null;

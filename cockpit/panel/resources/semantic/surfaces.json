@@ -176,7 +176,7 @@
       "route": "/?v=workitem&workitem=<opaque-key>",
       "objects": [
         "concept.task.work-item",
-        "concept.task.hermes-card",
+        "concept.task.card",
         "concept.memory.artifact"
       ],
       "read_authority": "WorkItemProjection",
@@ -212,12 +212,12 @@
       "id": "surface.cockpit.run",
       "kind": "surface",
       "title": "Card Run 详情",
-      "summary": "展示 Hermes Card/Run、依赖路径、执行子图与最近事件；它是执行细节面，不是 WorkItem 业务 authority。",
+      "summary": "展示 Backlog Card/Run、依赖路径、执行子图与最近事件；它是执行细节面，不是 WorkItem 业务 authority。",
       "domain": "task",
       "purpose": "下钻一个 Card/Run 的原生执行状态，同时保持与 WorkItem 业务读模型正交。",
       "route": "/?v=run&run=<opaque-key>",
       "objects": [
-        "concept.task.hermes-card",
+        "concept.task.card",
         "concept.task.run"
       ],
       "read_authority": "RunProjection",

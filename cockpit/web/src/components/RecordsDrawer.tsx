@@ -22,7 +22,7 @@ const TYPE: Record<RecordProjection["type"], { label: string; Icon: LucideIcon }
   answer: { label: "回答", Icon: MessageSquareText },
   change: { label: "变更", Icon: FilePenLine },
   run: { label: "运行", Icon: Play },
-  // `task` 回执指的是 **Hermes Card**(执行层),与「任务」tab(WorkItem 业务层)不是一回事。
+  // `task` 回执指的是 **Backlog Card**(执行层),与「任务」tab(WorkItem 业务层)不是一回事。
   // tab 拿走了「任务」这个词,这里就叫它本来的名字。
   task: { label: "卡片", Icon: ListChecks },
   workitem: { label: "工作项", Icon: BookMarked },

@@ -278,10 +278,11 @@ test("消息与工作项互为指针:角标带作用域去收件箱,消息卡回
 
 test("落点靠 ref 精确相等推出,撞不上就不连", async ({ page }) => {
   await page.goto("/");
-  // kanban://one-creator/309 没有任何工作项认领 —— 不编一个落点出来
-  const orphan = page.locator("article.oc-card").filter({ hasText: "卡 309" }).first();
-  await expect(orphan).toBeVisible();
-  await expect(orphan.getByRole("button", { name: /^回到工作项/ })).toHaveCount(0);
+  // 313 属于另一个严格 Work Unit —— 精确连到它自己的 WorkItem，不得误连当前项
+  const otherUnit = page.locator("article.oc-card").filter({ hasText: "卡 313" }).first();
+  await expect(otherUnit).toBeVisible();
+  await expect(otherUnit.getByRole("button", { name: "回到工作项:Cockpit 切到 WorkItem 业务投影" })).toHaveCount(0);
+  await expect(otherUnit.getByRole("button", { name: "回到工作项:网关准入清单缓存失效" })).toHaveCount(1);
 
   const linked = page.locator("article.oc-card").filter({ hasText: "触发硬门" }).first();
   await expect(linked.getByRole("button", { name: "回到工作项:Cockpit 切到 WorkItem 业务投影" })).toHaveCount(1);
@@ -330,7 +331,7 @@ test("工作项详情使用 opaque 深链并展示业务目标、聚合与 root 
   await expect(page.getByRole("region", { name: "约束", exact: true })).toContainText("第二套本地执行 authority");
   await expect(page.getByRole("region", { name: "执行摘要" })).toContainText("全部 4");
   await expect(page.getByRole("region", { name: "Context 与正式产物" })).toContainText("WorkItem Context");
-  await expect(page.getByRole("region", { name: "Hermes 执行边界" })).toContainText("Card、DAG、Run");
+  await expect(page.getByRole("region", { name: "Card 执行边界" })).toContainText("Backlog");
   await expect(page.getByRole("region", { name: "执行子图" }).locator(".oc-cardgraph-node")).toHaveCount(4);
   await expect(page.getByText(/A2A Task|Attempt|Backend 执行细节/)).toHaveCount(0);
 
@@ -340,7 +341,7 @@ test("工作项详情使用 opaque 深链并展示业务目标、聚合与 root 
 });
 
 test("Run 深链保持 Card 运行详情,不劫持成 WorkItem", async ({ page }) => {
-  await page.goto("/?v=run&run=one-creator%3A312");
+  await page.goto("/?v=run&run=one-creator%2Fwi_fixture_projection-cockpit%3A312");
   await expect(page.getByRole("heading", { name: "运行详情" })).toBeVisible();
   await expect(page.getByRole("heading", { name: "dumper 接 usage 探头" })).toBeVisible();
   await expect(page.getByRole("region", { name: "执行子图" })).toBeVisible();
@@ -348,7 +349,7 @@ test("Run 深链保持 Card 运行详情,不劫持成 WorkItem", async ({ page }
 });
 
 test("Run 详情按 board 与 card 精确匹配并绘制执行子图", async ({ page }) => {
-  await page.goto("/?v=run&run=one-creator%3A318");
+  await page.goto("/?v=run&run=one-creator%2Fwi_fixture_projection-cockpit%3A318");
   await expect(page.getByRole("heading", { name: "运行详情" })).toBeVisible();
   const graph = page.getByRole("region", { name: "执行子图" });
   await expect(graph.locator(".oc-cardgraph-node")).toHaveCount(4);
@@ -358,7 +359,7 @@ test("Run 详情按 board 与 card 精确匹配并绘制执行子图", async ({ 
 });
 
 test("截断的 Card 子图必须显式告知人图不完整", async ({ page }) => {
-  await page.goto("/?v=run&run=one-creator%3A402");
+  await page.goto("/?v=run&run=one-creator%2Fwi_fixture_running-context%3A402");
   await expect(page.getByRole("heading", { name: "运行详情" })).toBeVisible();
   const graph = page.getByRole("region", { name: "执行子图" });
   await expect(graph.locator(".oc-cardgraph-node")).toHaveCount(2);
@@ -368,7 +369,7 @@ test("截断的 Card 子图必须显式告知人图不完整", async ({ page }) 
 });
 
 test("失效 Run 深链保持诚实空态,不从会话补状态", async ({ page }) => {
-  await page.goto("/?v=run&run=one-creator%3A999999");
+  await page.goto("/?v=run&run=one-creator%2Fwi_fixture_projection-cockpit%3A999999");
   await expect(page.getByRole("heading", { name: "运行详情" })).toBeVisible();
   await expect(page.getByText("这条运行不在当前活跃投影中")).toBeVisible();
   await expect(page.getByText(/不会用旧会话补出状态/)).toBeVisible();

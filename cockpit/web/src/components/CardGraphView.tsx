@@ -353,7 +353,7 @@ export function CardGraphView({
     <div className="oc-cardgraph">
       {graph.truncated && (
         <p className="oc-cardgraph-truncated" role="status">
-          ⚠ 这张图被截断了,下面不是全部依赖 —— 完整执行图在 Hermes 看板。
+          ⚠ 这张图被截断了,下面不是全部依赖 —— 请刷新或让手经 Brain 查询完整图。
         </p>
       )}
       {failed ? (

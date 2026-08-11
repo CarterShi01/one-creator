@@ -249,8 +249,7 @@ def _retire_context(manifest):
     **新后端继承了它本该治好的那个伤**(Hermes 没有删板原语 ⇒ 死板永不回落)。
 
     取 ref 的路径与 `workitem_service._ensure_context_unit`(建它的那一半)**逐字对称**:
-    `manifest["context"]["root_ref"]`,且**只认 `work://`** ——
-    存量 `repo://` 形态住在项目 repo 里,不归我们归档(大脑对项目 repo 只读)。
+    `manifest["context"]["root_ref"]`,且**只认 `work://`**。
 
     没有单元的活**不是错误**,返回 `skipped`:一件从没建过 Context 单元的活
     照样可以正常关掉。

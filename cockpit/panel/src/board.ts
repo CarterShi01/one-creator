@@ -39,6 +39,7 @@ function toNode(raw: CardGraphNode): CardGraphNode {
     // run_id 必须原样透传:写动作靠它做 run-id 守卫(ADR 0010)。
     // 拿不到就是 null,**不是 0** —— 0 是一个真实的 run id 形状,会让守卫误判。
     run_id: typeof raw.run_id === "number" ? raw.run_id : null,
+    lease: toLease(raw.lease),
     depth: Number.isFinite(raw.depth) ? Math.max(0, Math.trunc(raw.depth)) : 0,
   };
 }
@@ -66,6 +67,17 @@ function nullableText(raw: unknown): string | null {
   return typeof raw === "string" ? raw : null;
 }
 
+function toLease(raw: unknown): BoardColumnCard["lease"] {
+  const source = object(raw);
+  if (source == null || typeof source.holder !== "string" || source.holder.length === 0) return null;
+  return {
+    holder: source.holder,
+    expires_in_s: typeof source.expires_in_s === "number" && Number.isFinite(source.expires_in_s)
+      ? Math.max(0, Math.trunc(source.expires_in_s))
+      : null,
+  };
+}
+
 /** Construct one body-bearing detail from the dedicated P1 response; unknown fields cannot cross. */
 export function buildBoardCardDetail(raw: unknown): BoardCardDetail | null {
   const source = object(raw);
@@ -81,6 +93,7 @@ export function buildBoardCardDetail(raw: unknown): BoardCardDetail | null {
     run_id: typeof source.run_id === "number" && Number.isInteger(source.run_id)
       ? source.run_id
       : null,
+    lease: toLease(source.lease),
     body: nullableText(source.body),
     result: nullableText(source.result),
     parents: parents.flatMap((rawParent) => {
@@ -294,6 +307,7 @@ function toBoardCard(raw: BoardColumnCard): BoardColumnCard {
     // run_id 原样透传:写动作靠它做 run-id 守卫(ADR 0010)。
     // 拿不到是 null,**不是 0** —— 0 是合法的 run id 形状,会让守卫误判成"有 run"。
     run_id: typeof raw.run_id === "number" ? raw.run_id : null,
+    lease: toLease(raw.lease),
   };
 }
 

@@ -96,14 +96,13 @@ export interface WorkItemProjection {
   workflow: Ref | null;
   root_card: Ref | null;
   /**
-   * 这个活的看板 slug(ADR 0087 修订:一个 WorkItem 一块板)。
+   * 这个活的看板地址去掉 scheme 后的 `<project>/<unit>`。
    *
    * 为什么单列而不是从 `root_card.href` 里抠:binding 未完成时 `root_card` 是 `null`,
    * 那时**只有它**能定位板;partner 的可见板集合也要靠它重建
    * (`root_card` 在 partner 侧被服务端置空)。
    *
-   * `null` = 源没给(旧私域未升级)。存量 WorkItem 这里是**项目板**名 ——
-   * Hermes 没有跨板搬卡的原语,所以混合模式是永久的,不是过渡。
+   * `null` = 源缺失或不符合 fresh-cutover 两段板地址；不做旧板兼容。
    */
   board: string | null;
   execution_surface: Ref | null;

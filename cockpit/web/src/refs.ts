@@ -65,6 +65,7 @@ export function refScheme(href: string): string | null {
 const SCHEME_HINT: Record<string, string> = {
   kanban: "看板卡号 —— 粘进控制面或告诉手",
   repo: "仓库内路径 —— 粘进编辑器或告诉手",
+  work: "Storage Work Unit 路径 —— 粘给大脑或手",
   memory: "记忆条目 —— 粘给大脑",
   "project-memory": "项目记忆目录路径 —— 粘给大脑或手",
   resource: "共享资源路径 —— 粘给大脑或手",

@@ -155,7 +155,7 @@
       "why": "axes.yaml: card_domain_axis[cockpit]"
     },
     {
-      "from": "concept.task.hermes-card",
+      "from": "concept.task.card",
       "rel": "belongs_to",
       "to": "axis.control",
       "why": "axes.yaml: card_domain_axis[task]"
@@ -373,7 +373,7 @@
     {
       "from": "canon.workitem-execution",
       "rel": "canon_of",
-      "to": "concept.task.hermes-card",
+      "to": "concept.task.card",
       "why": "语义卡 source_refs 指向该设计章"
     },
     {
@@ -1503,19 +1503,20 @@
       "title": "Semantic Catalog"
     },
     {
-      "id": "concept.task.hermes-card",
+      "id": "concept.task.card",
       "kind": "concept",
       "meta": {
         "aliases": [
+          "Card",
           "Kanban Card",
-          "旧 Hermes Task"
+          "执行卡"
         ],
         "domain": "task"
       },
-      "source_ref": "brain-mcp/app/semantic/cards/task/concept.task.hermes-card.yaml",
+      "source_ref": "brain-mcp/app/semantic/cards/task/concept.task.card.yaml",
       "status": "verified",
-      "summary": "Hermes 本地 Task 的物理形态；持有状态、依赖边、事件和 current_run_id，是本地执行权威。",
-      "title": "Hermes Card"
+      "summary": "Storage Work Unit 内的细粒度执行节点；Backlog markdown 持有状态、依赖边、评论与结果。",
+      "title": "Backlog Card"
     },
     {
       "id": "concept.task.record",
@@ -1544,7 +1545,7 @@
       },
       "source_ref": "brain-mcp/app/semantic/cards/task/concept.task.run.yaml",
       "status": "verified",
-      "summary": "Hermes Card 的一次具体执行尝试；由 task_runs/current_run_id 持有并发、结果和终止事实。",
+      "summary": "Backlog Card 的一次具体执行尝试；由 principal oc.db 的 lease/run-event 持有并发与事件事实。",
       "title": "Run"
     },
     {
@@ -1553,13 +1554,13 @@
       "meta": {
         "aliases": [
           "本地任务",
-          "Hermes Task"
+          "执行任务"
         ],
         "domain": "task"
       },
       "source_ref": "brain-mcp/app/semantic/cards/task/concept.task.task.yaml",
       "status": "verified",
-      "summary": "Hermes Kanban 内的本地执行单元；物理形态是 Card，依赖关系在 task_links，尝试在 task_runs。",
+      "summary": "OC 的本地执行单元；物理形态是 Storage Work Unit 内的 Backlog Card，依赖关系也落在 Backlog markdown。",
       "title": "Task"
     },
     {
@@ -1589,7 +1590,7 @@
       },
       "source_ref": "brain-mcp/app/semantic/cards/team/concept.team.agent.yaml",
       "status": "verified",
-      "summary": "可被 Hermes Card 分配职责的逻辑身份；通过 Team Role/AgentCard 表达，与具体 Engine、Hand 和 Machine 解耦。",
+      "summary": "可被 Backlog Card 分配职责的逻辑身份；通过 Team Role/AgentCard 表达，与具体 Engine、Hand 和 Machine 解耦。",
       "title": "Agent"
     },
     {

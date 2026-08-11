@@ -8,7 +8,7 @@
 而 `pending → resolved` 的状态判定压根没实现(只写在 `/next` 的提示词里)。
 那破了创始人 2026-08-06 定的不变式:
 
-> **真相源只有一个(Hermes Kanban);交互触发点有两个 —— 各种手,以及 oc-cockpit。**
+> **真相源只有一个(Storage Work Unit 的 Backlog Card comment);交互触发点有两个 —— 各种手,以及 oc-cockpit。**
 
 现在:runner 只**描述**这条请求(问题、选项、续跑句柄),
 `work_signal(sig="blocked", question=…)` 一次调用,格式与状态机全在大脑侧

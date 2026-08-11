@@ -2,7 +2,7 @@ schema_version: 1
 id: concept.team.agent
 kind: concept
 title: Agent
-summary: 可被 Hermes Card 分配职责的逻辑身份；通过 Team Role/AgentCard 表达，与具体 Engine、Hand 和 Machine 解耦。
+summary: 可被 Backlog Card 分配职责的逻辑身份；通过 Team Role/AgentCard 表达，与具体 Engine、Hand 和 Machine 解耦。
 domain: team
 meaning: Team 层的“谁”，持有职责、能力和路由语义，可由 Hermes、Claude Code、Codex 或真实外部 A2A runtime 承载。
 not:
@@ -24,4 +24,4 @@ relations:
   managed_by: [concept.team.team]
   materialized_as: [concept.team.profile]
   executed_by: [concept.team.engine]
-last_reconciled: "2026-07-31"
+last_reconciled: "2026-08-12"

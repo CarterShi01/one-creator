@@ -1,6 +1,6 @@
 {
   "schema_version": 1,
-  "generated_at": "2026-08-03T00:39:11+08:00",
+  "generated_at": "2026-08-12T02:59:20+08:00",
   "generator": "fixture(满数据样本,非真实快照)",
   "is_fixture": true,
   "applied_intents": [
@@ -9,57 +9,57 @@
   "sources": {
     "kanban": {
       "ok": true,
-      "fetched_at": "2026-08-03T00:39:11+08:00",
+      "fetched_at": "2026-08-12T02:59:20+08:00",
       "error": null
     },
     "runs": {
       "ok": true,
-      "fetched_at": "2026-08-03T00:39:11+08:00",
+      "fetched_at": "2026-08-12T02:59:20+08:00",
       "error": null
     },
     "board_graphs": {
       "ok": true,
-      "fetched_at": "2026-08-03T00:39:11+08:00",
+      "fetched_at": "2026-08-12T02:59:20+08:00",
       "error": null
     },
     "workitems": {
       "ok": true,
-      "fetched_at": "2026-08-03T00:39:11+08:00",
+      "fetched_at": "2026-08-12T02:59:20+08:00",
       "error": null
     },
     "records": {
       "ok": true,
-      "fetched_at": "2026-08-03T00:39:11+08:00",
+      "fetched_at": "2026-08-12T02:59:20+08:00",
       "error": null
     },
     "usage": {
       "ok": true,
-      "fetched_at": "2026-08-03T00:39:11+08:00",
+      "fetched_at": "2026-08-12T02:59:20+08:00",
       "error": null
     },
     "health": {
       "ok": true,
-      "fetched_at": "2026-08-03T00:39:11+08:00",
+      "fetched_at": "2026-08-12T02:59:20+08:00",
       "error": null
     },
     "team": {
       "ok": true,
-      "fetched_at": "2026-08-03T00:39:11+08:00",
+      "fetched_at": "2026-08-12T02:59:20+08:00",
       "error": null
     },
     "memory": {
       "ok": true,
-      "fetched_at": "2026-08-03T00:39:11+08:00",
+      "fetched_at": "2026-08-12T02:59:20+08:00",
       "error": null
     },
     "notebook": {
       "ok": true,
-      "fetched_at": "2026-08-03T00:39:11+08:00",
+      "fetched_at": "2026-08-12T02:59:20+08:00",
       "error": null
     },
     "focus": {
       "ok": true,
-      "fetched_at": "2026-08-03T00:39:11+08:00",
+      "fetched_at": "2026-08-12T02:59:20+08:00",
       "error": null
     }
   },
@@ -80,20 +80,24 @@
     {
       "id": "card-305",
       "kind": "blocked",
-      "severity": "high",
+      "severity": "medium",
+      "board": "one-creator",
+      "card": "305",
       "summary": "卡 305「公网端点准入机制选型」被阻塞,等你裁决",
       "evidence_ref": "kanban://one-creator/305",
-      "action_ref": "cockpit://board/unblock?card=305",
-      "guide": "在座舱看板上放行该卡(kanban_unblock);解阻后按依赖自动进 ready,再由 dispatcher 派。要改人或改优先级用 kanban_reassign / kanban_priority。"
+      "action_ref": "cockpit://board/unblock?board=one-creator&card=305",
+      "guide": "在座舱看板上放行该卡(kanban_unblock);解阻后按依赖自动进 ready。要改人用 kanban_reassign。"
     },
     {
       "id": "card-309",
       "kind": "blocked",
-      "severity": "high",
+      "severity": "medium",
+      "board": "one-creator",
+      "card": "309",
       "summary": "卡 309「team 写入接 materialize api」被阻塞,等你裁决",
       "evidence_ref": "kanban://one-creator/309",
-      "action_ref": "cockpit://board/unblock?card=309",
-      "guide": "在座舱看板上放行该卡(kanban_unblock);解阻后按依赖自动进 ready,再由 dispatcher 派。要改人或改优先级用 kanban_reassign / kanban_priority。"
+      "action_ref": "cockpit://board/unblock?board=one-creator&card=309",
+      "guide": "在座舱看板上放行该卡(kanban_unblock);解阻后按依赖自动进 ready。要改人用 kanban_reassign。"
     }
   ],
   "work_pipeline": {
@@ -104,22 +108,19 @@
         "id": 318,
         "title": "意图白名单补 team 分支",
         "assignee": "dev",
-        "status": "ready",
-        "priority": 3
+        "status": "ready"
       },
       {
         "id": 319,
         "title": "bus 保留策略实测",
         "assignee": "devops",
-        "status": "ready",
-        "priority": 4
+        "status": "ready"
       },
       {
         "id": 320,
         "title": "doctor 探头活性接入",
         "assignee": "devops",
-        "status": "ready",
-        "priority": 3
+        "status": "ready"
       }
     ],
     "running": [
@@ -127,15 +128,13 @@
         "id": 312,
         "title": "dumper 接 usage 探头",
         "assignee": "dev",
-        "status": "running",
-        "priority": 2
+        "status": "running"
       },
       {
         "id": 315,
         "title": "PC 工作台第一屏",
         "assignee": "frontend",
-        "status": "running",
-        "priority": 2
+        "status": "running"
       }
     ],
     "blocked": [
@@ -143,15 +142,13 @@
         "id": 305,
         "title": "公网端点准入机制选型",
         "assignee": "architect",
-        "status": "blocked",
-        "priority": 1
+        "status": "blocked"
       },
       {
         "id": 309,
         "title": "team 写入接 materialize api",
         "assignee": "dev",
-        "status": "blocked",
-        "priority": 2
+        "status": "blocked"
       }
     ],
     "recent_events": [
@@ -228,7 +225,7 @@
   ],
   "board_graphs": [
     {
-      "board": "one-creator",
+      "board": "one-creator/wi_fixture_projection-cockpit",
       "root_id": "318",
       "cards": [
         {
@@ -237,6 +234,7 @@
           "assignee": "dev",
           "status": "ready",
           "run_id": null,
+          "lease": null,
           "depth": 0
         },
         {
@@ -245,6 +243,7 @@
           "assignee": "dev",
           "status": "running",
           "run_id": 9012,
+          "lease": null,
           "depth": 1
         },
         {
@@ -253,6 +252,7 @@
           "assignee": "architect",
           "status": "blocked",
           "run_id": null,
+          "lease": null,
           "depth": 1
         }
       ],
@@ -274,7 +274,7 @@
       "id": "wi_fixture_projection",
       "project_ref": "project://one-creator",
       "title": "Cockpit 切到 WorkItem 业务投影",
-      "objective": "按业务改变展示 Context、整体验收与 Hermes root graph 聚合。",
+      "objective": "按业务改变展示 Context、整体验收与 Backlog root graph 聚合。",
       "goal_refs": [
         "goal://context-os"
       ],
@@ -320,9 +320,9 @@
           "summary": "1 Card is blocked"
         }
       ],
-      "context_ref": "repo://one-creator/docs/work/wi_fixture_projection/",
+      "context_ref": "work://one-creator/wi_fixture_projection-cockpit",
       "context_revision": "78cd194",
-      "artifact_index_ref": "repo://one-creator/docs/work/wi_fixture_projection/artifact-index.yaml",
+      "artifact_index_ref": "work://one-creator/wi_fixture_projection-cockpit/artifact-index.yaml",
       "coordinator_role_ref": "agent://cto",
       "required_role_refs": [
         "agent://dev",
@@ -341,9 +341,9 @@
         "hand://cc-core"
       ],
       "workflow_ref": null,
-      "root_card_ref": "kanban://one-creator/318",
-      "board_ref": "kanban://one-creator",
-      "execution_surface_ref": "hermes-webui://kanban",
+      "root_card_ref": "kanban://one-creator/wi_fixture_projection-cockpit/318",
+      "board_ref": "kanban://one-creator/wi_fixture_projection-cockpit",
+      "execution_surface_ref": "cockpit://workitems/board",
       "created_by_ref": "principal://founder",
       "created_at": "2026-07-28T13:40:00+08:00",
       "updated_at": "2026-07-31T10:06:00+08:00"
@@ -391,7 +391,7 @@
         "hand://codex-windows-dev"
       ],
       "exceptions": [],
-      "context_ref": "repo://one-creator/docs/work/wi_fixture_running/",
+      "context_ref": "work://one-creator/wi_fixture_running-context",
       "context_revision": null,
       "artifact_index_ref": null,
       "coordinator_role_ref": "agent://cto",
@@ -409,9 +409,9 @@
         "hand://codex-windows-dev"
       ],
       "workflow_ref": "workflow://context-rollout",
-      "root_card_ref": "kanban://one-creator/402",
-      "board_ref": "kanban://one-creator",
-      "execution_surface_ref": "hermes-webui://kanban",
+      "root_card_ref": "kanban://one-creator/wi_fixture_running-context/402",
+      "board_ref": "kanban://one-creator/wi_fixture_running-context",
+      "execution_surface_ref": "cockpit://workitems/board",
       "created_by_ref": "principal://founder",
       "created_at": "2026-07-30T09:00:00+08:00",
       "updated_at": "2026-07-31T09:30:00+08:00"
@@ -453,9 +453,9 @@
       "current_role_refs": [],
       "current_hand_refs": [],
       "exceptions": [],
-      "context_ref": "repo://one-creator/docs/work/wi_fixture_accepted/",
+      "context_ref": "work://one-creator/wi_fixture_accepted-workflow",
       "context_revision": "78cd194",
-      "artifact_index_ref": "repo://one-creator/docs/work/wi_fixture_accepted/artifact-index.yaml",
+      "artifact_index_ref": "work://one-creator/wi_fixture_accepted-workflow/artifact-index.yaml",
       "coordinator_role_ref": "agent://cto",
       "required_role_refs": [],
       "allowed_role_refs": [
@@ -464,9 +464,9 @@
       "preferred_hand_refs": [],
       "allowed_hand_refs": [],
       "workflow_ref": null,
-      "root_card_ref": "kanban://one-creator/410",
-      "board_ref": "kanban://one-creator",
-      "execution_surface_ref": "hermes-webui://kanban",
+      "root_card_ref": "kanban://one-creator/wi_fixture_accepted-workflow/410",
+      "board_ref": "kanban://one-creator/wi_fixture_accepted-workflow",
+      "execution_surface_ref": "cockpit://workitems/board",
       "created_by_ref": "principal://founder",
       "created_at": "2026-07-27T08:00:00+08:00",
       "updated_at": "2026-07-30T18:00:00+08:00"
@@ -721,7 +721,7 @@
       "outcome": "accepted",
       "evidence_refs": [
         "artifact://wi_fixture_accepted/release",
-        "repo://one-creator/docs/work/wi_fixture_accepted/artifact-index.yaml"
+        "work://one-creator/wi_fixture_accepted-workflow/artifact-index.yaml"
       ]
     },
     {

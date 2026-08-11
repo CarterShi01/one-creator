@@ -52,7 +52,6 @@ def authorities():
     goal_model = citizen_module("goal.model")      # ADR 0103:goal 的读门就是类
     team_api = public_api("wi_team_api", "team", "materialize", "api.py")
     infra_api = public_api("wi_infra_api", "infra", "api.py")
-    projects = project_model.Project.normalized()
     return {
         "project_refs": project_model.Project.refs(),
         "goal_refs": {"goal://%s" % slug for slug in goal_model.Goal.keys()},
@@ -63,10 +62,6 @@ def authorities():
                                 or ((yaml.safe_load(open(path, encoding="utf-8")) or {}).get("meta") or {}).get("name")
                                 or os.path.splitext(os.path.basename(path))[0])
             for path in glob.glob(os.path.join(REPO_DIR, "workflows", "*.yaml"))
-        },
-        "board_refs_by_project": {
-            "project://%s" % item["slug"]: "kanban://%s" % (item.get("board") or item["slug"])
-            for item in projects
         },
     }
 
@@ -87,7 +82,7 @@ def fixture():
             "horizon": "this-cycle", "tags": [],
         },
         "context": {
-            "root_ref": "repo://one-creator/docs/work/wi_fixture01-contract",
+            "root_ref": "work://one-creator/wi_fixture01-contract",
             "revision": None,
         },
         "execution_policy": {
@@ -127,7 +122,6 @@ def selftest():
         "role_refs": {"agent://cto", "agent://dev", "agent://qa"},
         "hand_refs": {"hand://cc-core", "hand://hermes-core"},
         "workflow_refs": {"workflow://cross-validate"},
-        "board_refs_by_project": {"project://one-creator": "kanban://one-creator"},
     }
     good = fixture()
     check("minimal manifest", api.validation_errors(good, **refs) == [])
@@ -156,11 +150,12 @@ def selftest():
     check("unknown Workflow fails", any(
         "unknown workflow_ref" in e for e in api.validation_errors(bad, **refs)))
     bad = copy.deepcopy(good); bad["context"]["root_ref"] = "repo://one-creator/../secret"
-    check("Context traversal fails", any(
-        "path traversal" in e for e in api.validation_errors(bad, **refs)))
-    bad = copy.deepcopy(good); bad["artifact_index_ref"] = "repo://other/docs/work/index.yaml"
-    check("Artifact Index must stay in Project", any(
-        "artifact_index_ref must belong" in e for e in api.validation_errors(bad, **refs)))
+    check("fresh Context rejects repo:// and traversal", any(
+        "context.root_ref" in e for e in api.validation_errors(bad, **refs)))
+    bad = copy.deepcopy(good); bad["artifact_index_ref"] = (
+        "work://other/wi_fixture01-contract/artifact-index.yaml")
+    check("Artifact Index must stay in the Work Unit", any(
+        "same Work Unit" in e for e in api.validation_errors(bad, **refs)))
 
     # ── 关注点台账(ADR 0095)。★第一条是**向后兼容的机器证明**:上面那个 `good` fixture
     #    一个新字段都不带,仍然 0 错 —— `ask`/`ledger` 是可选的,存量 WorkItem 不会因此变红。
@@ -202,9 +197,6 @@ def selftest():
         "ledger" in e for e in api.validation_errors(bad, **refs)))
 
     # ── 中心 Memory 空间的 Context 单元(storage-convergence M3)────────────────
-    # ★ 第一条是**向后兼容的机器证明**:上面的 `good` fixture 用的是存量 `repo://` 形态,
-    #   存量一件都不因契约变更而失效(前面 "minimal manifest" 那条已经覆盖)。
-    #
     # ⚠️ 位置状态四字段(`origin_hand_ref`/`locations`/`shared_at`/`shared_revision`)
     #   已随 ADR 0096 的跨机那半一起删除:Memory 中心化之后**位置是常量**,
     #   而那四个字段存在的唯一理由是"位置是状态"。对应的四条负例一并退役 ——
@@ -222,29 +214,35 @@ def selftest():
     bad = copy.deepcopy(moved); bad["context"]["root_ref"] = "work://one-creator/not-a-unit"
     check("work:// unit name must be <wi_id>-<slug>", any(
         "context.root_ref" in e for e in api.validation_errors(bad, **refs)))
+    bad = copy.deepcopy(moved); bad["context"]["root_ref"] = "work://one-creator/wi_other-contract"
+    check("work:// unit must be owned by this WorkItem id", any(
+        "owned by this WorkItem id" in e for e in api.validation_errors(bad, **refs)))
     # 位置状态删干净了 —— 塞进去应被 additionalProperties:false 挡下,而不是被静默接受。
     bad = copy.deepcopy(moved); bad["context"]["locations"] = ["hand://cc-core"]
     check("退役的位置字段不得复活(additionalProperties:false 挡)",
           api.validation_errors(bad, **refs) != [])
 
-    # ★ M2b:`artifact_index_ref` 两种形态都收(此前只收 repo://,而单元已搬出项目 repo,
-    #   于是 accepted 这条路走不完)。这条是**行为断言**,不是读注释。
+    # fresh cutover 后 Artifact Index 只住当前 Storage Work Unit。
     idx = copy.deepcopy(moved)
     idx["artifact_index_ref"] = "work://one-creator/wi_fixture01-contract/artifact-index.yaml"
-    check("artifact_index_ref 收 work://(修 post-0096 关单断裂)",
+    check("artifact_index_ref 只收当前 Work Unit 的 work:// 地址",
           api.validation_errors(idx, **refs) == [])
     idx2 = copy.deepcopy(moved)
-    idx2["artifact_index_ref"] = "work://other-project/wi_x-y/artifact-index.yaml"
-    check("artifact_index_ref 仍必须属于本项目", any(
-        "artifact_index_ref must belong to project_ref" in e
+    idx2["artifact_index_ref"] = "work://one-creator/wi_fixture01-other/artifact-index.yaml"
+    check("artifact_index_ref 必须留在同一个 Work Unit", any(
+        "same Work Unit" in e
         for e in api.validation_errors(idx2, **refs)))
+    idx3 = copy.deepcopy(moved)
+    idx3["artifact_index_ref"] = "work://one-creator/wi_fixture01-contract/index.yaml"
+    check("artifact_index_ref 必须使用规范文件名",
+          any("artifact_index_ref" in e for e in api.validation_errors(idx3, **refs)))
 
     artifact = {
         "schema_version": 1,
         "workitem_ref": "workitem://one-creator/wi_fixture01",
         "artifacts": [{
             "artifact_id": "reader", "title": "Reader",
-            "producer_card_ref": "kanban://one-creator/42",
+            "producer_card_ref": "kanban://one-creator/wi_fixture01-contract/42",
             "producer_role_ref": "agent://dev",
             "refs": ["repo://one-creator/path/file.py"],
             "summary": "done", "verified_by_refs": [],

@@ -12,9 +12,8 @@ import type { WorkItemProjection } from "../../contract/work-item";
  * WorkItem ↔ 看板的作用域层(纯函数,无 React)。
  *
  * ## 为什么需要它
- * 板在物理上是**项目级**的(`workitem_service.py` 按 `board_refs_by_project` 取板,
- * 一个项目一块板),而人要看的是"**这个活**走到哪了"。两者差一层,中间那层就是
- * `root_card` → 执行子图 → 卡集。
+ * 一个 WorkItem 对应一个 Storage Work Unit，也对应一个 Backlog project。
+ * 三者共用 `(project, unit)`，因此板天然就是这个活的精确执行边界。
  *
  * ## ⚠️ 这是对 ADR 0083 §6 的**修订**,不是它的实现
  * §6 原文把两个入口分派成:**运行页 = 列表 ↔(项目)看板**、
@@ -40,7 +39,7 @@ import type { WorkItemProjection } from "../../contract/work-item";
  * ③ **状态不成列的卡(archived / unknown)不能静默丢掉** —— 它们不进六列,但得有交代。
  */
 
-const ROOT_RE = /^kanban:\/\/([^/]+)\/([^/]+)$/;
+const ROOT_RE = /^kanban:\/\/([^/]+\/[^/]+)\/([^/]+)$/;
 
 /**
  * `BoardView` 真正需要的最小形状。`BoardProjection` 结构上满足它(补个 `label` 即可),
@@ -97,13 +96,15 @@ export function rootPartsOf(item: WorkItemProjection): { board: string; rootId: 
  *
  * ADR 0087 修订之后新建的活是「一个 WorkItem 一块板」,此时板上的卡**就是**它的卡,
  * 六列即精确答案 —— 不需要子图近似,也就没有那一串近似带来的诚实话术。
- * 存量的活仍挂在项目板上(Hermes 没有跨板搬卡的原语,这是**永久**的),那条路继续走镜头。
- *
- * 判据:板名 == WorkItem id。这是 `workitem_service.compile()` 定的
- * (`board_ref = "kanban://" + workitem_id`),不是猜的。
+ * 判据:`board = <project>/<unit>`，且 unit 以 `<WorkItem id>-` 开头；这是
+ * WorkItem 创建契约机械派生的稳定身份，不接受旧项目板或单段板名。
  */
 export function ownsBoard(item: WorkItemProjection): boolean {
-  return item.board != null && item.board === item.id;
+  if (item.board == null) return false;
+  const [project, unit, ...rest] = item.board.split("/");
+  return rest.length === 0
+    && item.project.href === `project://${project}`
+    && unit.startsWith(`${item.id}-`);
 }
 
 /** 这个活的精确板(仅当它独占一块板时)。 */

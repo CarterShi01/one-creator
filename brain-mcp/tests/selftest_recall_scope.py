@@ -59,6 +59,9 @@ def check(desc, cond, got=None):
 
 # ── 夹具:两件活各归一人 + 三种项目板 ────────────────────────────────────────
 class FakeStore:
+    # 板是 `<project>/<unit>` 两段(ADR 0110 §4-3),不再是裸 `wi_<id>`
+    # (2026-08-11 订正,ADR 0112 收尾复查发现:旧夹具用的单段形状让
+    # `workitem_dispatch._WI_BOARD` 的判据测不出真实的可见性回归)。
     def list(self, project_ref=None):
         return {"items": [
             {"id": "wi_alpha", "created_by_ref": "principal://carter",

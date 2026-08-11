@@ -33,7 +33,7 @@ const VIEWS = [
   { name: "deck-decide", url: "/?mode=list&act=decide", label: "消息甲板(只看等我拍板)" },
   { name: "runs", url: "/?v=runs", label: "运行(只读投影)" },
   { name: "workitem-detail", url: "/?v=workitem&workitem=wi_fixture_projection", label: "工作项详情(opaque 深链)" },
-  { name: "run-detail", url: "/?v=run&run=one-creator%3A312", label: "Card Run 详情" },
+  { name: "run-detail", url: "/?v=run&run=one-creator%2Fwi_fixture_projection-cockpit%3A312", label: "Card Run 详情" },
   { name: "cron", url: "/?v=cron", label: "定时(排期与产能)" },
   { name: "records", url: "/?v=runs&hist=1", label: "历史记录(运行页二级抽屉)" },
   { name: "goals", url: "/?v=map&kind=goals", label: "目标域(领域折叠)" },
@@ -219,7 +219,7 @@ for (const viewport of [
         }),
       });
     });
-    await page.goto("/?v=run&run=one-creator%3A312");
+    await page.goto("/?v=run&run=one-creator%2Fwi_fixture_projection-cockpit%3A312");
     await page.getByRole("button", { name: "查看 Card 详情:dumper 接 usage 探头" }).click();
     const dialog = page.getByRole("dialog", { name: "dumper 接 usage 探头" });
     await dialog.getByLabel("完成结果").fill("完成并通过验收");

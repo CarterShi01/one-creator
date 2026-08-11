@@ -1,6 +1,6 @@
 ---
 name: learn-from-bmad
-description: 从 context/reference/bmad 挖自足 story Context 与阶段 checklist；前者只借给 Hermes Card brief 编译，后者借给 WorkItem report/acceptance 模板，不引入第二份 Task/DAG 文档。
+description: 从 context/reference/bmad 挖自足 story Context 与阶段 checklist；前者只借给 Backlog Card brief 编译，后者借给 WorkItem report/acceptance 模板，不引入第二份 Card/DAG 文档。
 license: MIT
 metadata:
   provenance: {derived_from: bmad, via: repo-learn}
@@ -29,7 +29,7 @@ metadata:
 
 ## 🔗 融合方法(怎么映进 OC records 协议)
 ### 面 genre-template → Card brief + templates/work/   [**有门 promote**]
-- 映射规则(2026-07-31,ADR 0081):story **不单立文种**。自足 Context 契约映入 Hermes root/child Card body:当前 Task 目标、Role、相关成功判据、硬约束、context refs、期望输出与验证标准；完成记录归 Hermes Run/Card metadata。需要跨 Task/时间/人审的正文才进入 WorkItem `outputs/` / `reports/`。
+- 映射规则:story **不单立文种**。自足 Context 契约映入 Backlog root/child Card body：当前目标、Role、相关成功判据、硬约束、context refs、期望输出与验证标准；运行事件归 principal `oc.db`。需要跨 Card/时间/人审的正文才进入 Work Unit `outputs/` / `reports/`。
 - checklist 骨架 → report 模板的"按维度逐条勾 + 每条给证据"结构。
 - 落点:WorkItem root/动态拆解器的 Card brief 规则与 `report.md` / `acceptance.md`;**不得恢复 tasks.md 或自有 DAG 状态**。
 ### 面 lifecycle-method → ADR/design   [**proposal-only**]

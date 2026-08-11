@@ -141,6 +141,22 @@ def boards():
     return {"boards": known, "current": os.environ.get("HERMES_KANBAN_BOARD") or None}
 
 
+def ensure_board(slug):
+    """确保这块板的 Backlog project 已初始化,幂等。
+
+    WorkItem 绑 root 时显式调用,使 saga 的失败点清晰可记录。`create_card`
+    同时保留惰性初始化,作为其他合法 Card producer 的单写边界防线；两者共用
+    `tasks_dir` 存在性判据,不会产生第二份 board authority。
+
+    已初始化就直接放行(按 `tasks_dir` 是否已存在判断,不重复调 `init`——
+    `backlog init` 对已初始化的目录什么行为没验证过,不去赌它是幂等的)。
+    """
+    project, unit = _split(slug)
+    if os.path.isdir(B.tasks_dir(project, unit)):
+        return {"ok": True, "already": True}
+    return B.init_unit(project, unit)
+
+
 # ── ⚠️ 返回形状必须与 `kanban_tools` 逐字一致,不只是参数名 ────────────────────
 #
 # 签名对齐闸(`selftest_kanban_facade` ①-2)比的是**参数名与顺序**,它看不见返回值。

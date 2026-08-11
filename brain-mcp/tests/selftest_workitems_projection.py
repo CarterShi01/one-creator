@@ -14,6 +14,8 @@ import workitems as source  # noqa: E402
 
 
 def manifest(workitem_id="wi_projection", status="active", binding="bound"):
+    unit = "%s-work" % workitem_id
+    board_ref = "kanban://one-creator/%s" % unit
     return {
         "schema_version": 1,
         "id": workitem_id,
@@ -28,7 +30,7 @@ def manifest(workitem_id="wi_projection", status="active", binding="bound"):
             "impact": "high", "urgency": "soon", "risk": "medium",
             "horizon": "this-cycle", "tags": ["workitem"],
         },
-        "context": {"root_ref": "repo://one-creator/docs/work/wi_projection/",
+        "context": {"root_ref": "work://one-creator/%s" % unit,
                     "revision": "abc123"},
         "execution_policy": {
             "coordinator_role_ref": "agent://cto",
@@ -39,12 +41,12 @@ def manifest(workitem_id="wi_projection", status="active", binding="bound"):
             "workflow_ref": "workflow://migration",
         },
         "runtime": {
-            "board_ref": "kanban://one-creator",
-            "root_card_ref": ("kanban://one-creator/41" if binding == "bound" else None),
+            "board_ref": board_ref,
+            "root_card_ref": (board_ref + "/41" if binding == "bound" else None),
             "binding_state": binding,
             "last_error": ("private filesystem detail" if binding == "failed" else None),
         },
-        "artifact_index_ref": "repo://one-creator/docs/work/wi_projection/artifact-index.yaml",
+        "artifact_index_ref": "work://one-creator/%s/artifact-index.yaml" % unit,
         "status": status,
         "created_by_ref": "principal://founder",
         "created_at": "2026-07-31T01:00:00+00:00",
@@ -60,7 +62,8 @@ class FakeStore:
 
 
 def graph(root_id, board=None, limit=None):
-    assert (root_id, board, limit) == ("41", "one-creator", 5000)
+    assert root_id == "41" and limit == 5000
+    assert board in {"one-creator/wi_projection-work", "one-creator/wi_accepted-work"}
     return {
         "board": board,
         "root_id": root_id,
@@ -89,7 +92,7 @@ def main():
     assert aggregate["current_hand_refs"] is None
     assert aggregate["exceptions"][0]["kind"] == "blocked-cards"
 
-    partial_hands = graph("41", board="one-creator", limit=5000)
+    partial_hands = graph("41", board="one-creator/wi_projection-work", limit=5000)
     partial_hands["cards"][1]["hand_ref"] = "hand://codex-windows-dev"
     partial = source.read(store=FakeStore(), graph_reader=lambda *_args, **_kwargs: partial_hands)[0]
     assert partial["_execution"]["current_hand_refs"] is None
@@ -99,9 +102,9 @@ def main():
     item = projected[0]
     assert item["business_status"] == "active" and item["execution_state"] == "blocked"
     assert item["execution_summary"]["blocked"] == 1
-    assert item["context_ref"].startswith("repo://one-creator/")
-    assert item["root_card_ref"] == "kanban://one-creator/41"
-    assert item["execution_surface_ref"] == "hermes-webui://kanban"
+    assert item["context_ref"] == "work://one-creator/wi_projection-work"
+    assert item["root_card_ref"] == "kanban://one-creator/wi_projection-work/41"
+    assert item["execution_surface_ref"] == "cockpit://workitems/board"
     assert "SHOULD-NOT-LEAK" not in str(projected)
     assert "body" not in str(projected).lower()
 
@@ -122,7 +125,7 @@ def main():
     assert "private database path" not in str(egress.workitem_item(unavailable))
 
     accepted = manifest("wi_accepted", status="accepted")
-    accepted["runtime"]["root_card_ref"] = "kanban://one-creator/41"
+    accepted["runtime"]["root_card_ref"] = "kanban://one-creator/wi_accepted-work/41"
     accepted_raw = source.read(
         store=type("AcceptedStore", (), {"list": lambda self: {"items": [accepted], "errors": []}})(),
         graph_reader=graph,

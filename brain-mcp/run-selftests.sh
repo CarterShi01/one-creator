@@ -15,6 +15,10 @@
 #                       This is the set that covers the control-plane + learning modules where
 #                       drift actually happened, and runs anywhere with zero setup.
 #
+# Also runs workflows/scripts/selftest_*.py (2026-08-11, ADR 0112 收尾复查— see the
+# block below for why: that gap is exactly what let a serious kanban-migration bug
+# hide unnoticed).
+#
 # Exit non-zero if ANY selected selftest fails.
 #
 # Usage:  bash brain-mcp/run-selftests.sh
@@ -139,6 +143,7 @@ if [ -n "$MISSING" ]; then
   echo "                一级公民反射面(pydantic:注解的运行期拒绝断言)"
 fi
 
+# ── execute selected test set ───────────────────────────────────────────────
 for t in "${TESTS[@]}"; do
   name="$(basename "$t")"
   if timeout 120 "$PYTHON_BIN" "$t" >/tmp/oc-selftest.out 2>&1; then

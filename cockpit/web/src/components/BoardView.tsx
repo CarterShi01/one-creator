@@ -115,7 +115,7 @@ export function BoardView({
             )}
             {truncated && (
               <p className="oc-board-col-truncated" role="status">
-                还有更多未显示 —— 完整列表在 Hermes 看板
+                还有更多未显示 —— 请刷新或让手经 Brain 查询完整列表
               </p>
             )}
           </div>

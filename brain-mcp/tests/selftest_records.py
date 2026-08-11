@@ -53,7 +53,8 @@ def main():
     workitem_record = R.append(
         "workitem:wi_opaque:accepted", "workitem", "2026-07-28T10:04:00+08:00",
         "principal://founder", ["workitem://one-creator/wi_opaque", "project://one-creator"],
-        "accepted", ["kanban://one-creator/42", "repo://one-creator/docs/work/wi_opaque/artifact-index.yaml"])
+        "accepted", ["kanban://one-creator/wi_opaque-work/42",
+                     "work://one-creator/wi_opaque-work/artifact-index.yaml"])
     listed = R.list_()
 
     check("首次追加返回 records ref", first["ref"] == "records://cmd-001")
@@ -79,7 +80,7 @@ def main():
     check("approval_prepare 不把 draft_payload 写进 metadata-only receipt",
           "draft_payload" not in json.dumps(drafted["record"], ensure_ascii=False)
           and "Alpha" not in json.dumps(drafted["record"], ensure_ascii=False))
-    check("WorkItem receipt 接受业务 target + Hermes/Artifact Index refs",
+    check("WorkItem receipt 接受业务 target + Backlog/Artifact Index refs",
           workitem_record["record"]["type"] == "workitem"
           and workitem_record["record"]["target_refs"][0] == "workitem://one-creator/wi_opaque"
           and workitem_record["record"]["outcome"] == "accepted")

@@ -151,7 +151,7 @@ export interface BrainWorkItemRecord {
   allowed_hand_refs: string[];
   workflow_ref: string | null;
   root_card_ref: string | null;
-  /** `kanban://<board>` —— 一个 WorkItem 一块板(ADR 0087 修订)。旧私域不发这个键。 */
+  /** `kanban://<project>/<unit>` —— 与 Context Work Unit 一一对应的 Backlog board。 */
   board_ref?: string | null;
   execution_surface_ref: string | null;
   created_by_ref: string | null;
@@ -243,7 +243,7 @@ export interface DecisionItem {
 /**
  * 待人项(HITL)—— **执行体无关**。形状照抄 ACP `session/request_permission`。
  *
- * 真相在 Hermes Kanban(卡的 comment),读端点是 brain 的 `work_pending`;
+ * 真相在 Storage Work Unit 的 Backlog Card comment,读端点是 brain 的 `work_pending`;
  * 手(`/next`)与座舱读的是**同一份**,答的是**同一个** `work_respond`。
  * 在这里另造一套渲染或另走 `agent_run_*`,就等于造了第二份实现。
  *

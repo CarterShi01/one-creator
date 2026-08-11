@@ -41,7 +41,17 @@ if _BRAIN not in sys.path:
     sys.path.insert(0, _BRAIN)
 import _paths  # noqa: F401,E402
 
-# 活板的形状:`<project>/<unit>`；单段 slug 只表示 Project scope,不是 Card board。
+# 活板的形状:`<project>/wi_<id>-<slug>`(ADR 0087 的一活一板;新后端两段,ADR 0110 §4-3)。
+# 单段 slug 只是 Project scope,不是 Card board。
+#
+# ⚠️ 2026-08-11 订正(ADR 0112 收尾复查发现):这条原来是 `^wi_[a-z0-9]...$`(单段) ——
+# 那是 Hermes 板名的形状。新后端的板恒是 `<project>/<unit>` 两段,单段正则**永远不匹配**,
+# 于是下面两个函数(`owner_of_board` / `visible`)的 `_WI_BOARD.match(key)` 恒 False,
+# WorkItem 执行板会整体落进"项目板"分支,而那条分支对"未声明 members"的默认是**放行**——
+# 一活一板本该 fail-closed(判不出归属就不可见),却被静默降级成对任何人可见。
+# 这不是本次改动引入的:它是 ADR 0110 阶段 D 翻默认后端时就存在的可见性回归,
+# 直到本次收尾复查才被发现。
+# fresh cutover 不保留 legacy 混合板；必须同时满足 Project slug 和 WorkItem unit 形状。
 _WI_BOARD = re.compile(
     r"^[a-z0-9](?:[a-z0-9._-]{0,62}[a-z0-9])?/"
     r"wi_[a-z0-9][a-z0-9._-]*-[a-z0-9][a-z0-9-]*$", re.I)

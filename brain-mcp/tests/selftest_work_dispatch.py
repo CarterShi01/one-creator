@@ -38,7 +38,13 @@ def check(desc, cond, got=None):
 
 # ── 归属解析(用假的 store / members,不碰真数据)────────────────────────────
 class FakeStore:
-    """两件活:wi_alpha 归 carter,wi_beta 归 tseme。"""
+    """两件活:wi_alpha 归 carter,wi_beta 归 tseme。
+
+    板是 `<project>/<unit>` 两段(ADR 0110 §4-3),不再是裸 `wi_<id>`
+    (2026-08-11 订正,ADR 0112 收尾复查发现:旧夹具用的单段形状让
+    `_WI_BOARD` 的判据测不出真实的可见性回归 —— 单段永远不匹配两段正则,
+    于是 WorkItem 活板会整体落进"项目板未声明 members → 可见"分支)。
+    """
 
     def list(self, project_ref=None):
         return {"items": [

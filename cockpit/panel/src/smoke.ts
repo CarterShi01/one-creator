@@ -127,7 +127,7 @@ check("语义 prompt:最多六卡且不超过 6000 字节",
 // 这两条钉的是**评审时确认的两个存量缺陷**,它们都属于同一个结构性失衡:
 // 「人 → 系统」那半边做了,「系统 → 人」那半边一个字没动。
 {
-  const wiBoard = "wi_abc";
+  const wiBoard = "demo/wi_abc-work";
   const brain = {
     schema_version: 1, generated_at: new Date().toISOString(), generator: "smoke",
     applied_intents: [], sources: {},
@@ -176,9 +176,8 @@ check("语义 prompt:最多六卡且不超过 6000 字节",
     card.attention != null);
 }
 
-// 2026-08-06:18 → 19,+1 = `board.respond`(待人项答复)。它是座舱这一面**第一个**
-// 不映到 `kanban_*` 的看板写动作 —— 映 `work_respond`,与 `/next` 同一个入口。
-check("L0 能力表:19 个稳定 ID 且没有重复定义", L0_CAPABILITIES.length === 19
+// ADR 0112 删除 board.priority 后闭集为 18；`board.respond` 映到 `work_respond`。
+check("L0 能力表:18 个稳定 ID 且没有重复定义", L0_CAPABILITIES.length === 18
   && new Set(L0_CAPABILITIES.map((cap) => cap.id)).size === L0_CAPABILITIES.length);
 check("L0 能力表:Partner 构造式排除声明、派发、看板写、私域咨询与基建管理",
   capabilitiesForAudience("partner").every((cap) => cap.audiences.includes("partner"))
@@ -249,9 +248,9 @@ check(`L0 能力表:看板写闭集 == BOARD_ACTIONS(${BOARD_ACTIONS.length} 个
     boards_detail: [{
       board: "demo", cursor: 3,
       columns: {
-        triage: [{ id: "t1", title: "待分诊", assignee: null, status: "triage", run_id: null }],
+        triage: [{ id: "t1", title: "待分诊", assignee: null, status: "triage", run_id: null, lease: null }],
         todo: [], ready: [],
-        running: [{ id: "n1", title: "在跑", assignee: "dev", status: "in-flight" as never, run_id: 42 }],
+        running: [{ id: "n1", title: "在跑", assignee: "dev", status: "in-flight" as never, run_id: 42, lease: null }],
         blocked: [], done: [],
       },
       truncated: { triage: false, todo: false, ready: false, running: false, blocked: false, done: true },
@@ -316,28 +315,28 @@ check(`L0 能力表:看板写闭集 == BOARD_ACTIONS(${BOARD_ACTIONS.length} 个
     focus: { mainline: "founder secret focus", weekly: ["secret"], notdoing: ["secret"] },
     projects: [{ key: "shared", label: "shared", projects: [
       { slug: "shared-public", title: "Shared", category: "venture", substrate: "t0",
-        exposure: "public", board: "shared-board", running: 1, blocked: 0, ready: 0,
+        exposure: "public", board: "shared-public/wi_shared-work", running: 1, blocked: 0, ready: 0,
         area: "founder-secret-area", goals: ["founder-secret-goal"], division: "internal-secret-division",
         attention: { severity: "high", note: "internal" }, instances: [{ kind: "cron", name: "secret-cron", state: "running" }],
         memory_ref: { label: "memory", href: "memory://shared-public" } },
       { slug: "listed-private", title: "Private", category: "venture", substrate: "t0",
-        exposure: "private", board: "private-board", running: 1, blocked: 0, ready: 0 },
+        exposure: "private", board: "listed-private/wi_private-work", running: 1, blocked: 0, ready: 0 },
       { slug: "other-public", title: "Other", category: "venture", substrate: "t0",
-        exposure: "public", board: "other-board", running: 1, blocked: 0, ready: 0 },
+        exposure: "public", board: "other-public/wi_other-work", running: 1, blocked: 0, ready: 0 },
     ] }],
     messages: [
       { id: "shared", severity: "high", group: "workflow", summary: "shared message",
-        evidence_ref: { label: "card", href: "kanban://shared-board/1" },
+        evidence_ref: { label: "card", href: "kanban://shared-public/wi_shared-work/1" },
         action_ref: { label: "internal", href: "repo://one-creator/private" }, guide: "internal guide",
         origin: { kind: "project", slug: "shared-public", label: "Shared" } },
       { id: "other", severity: "high", group: "workflow", summary: "other secret",
-        evidence_ref: { label: "card", href: "kanban://other-board/2" },
+        evidence_ref: { label: "card", href: "kanban://other-public/wi_other-work/2" },
         origin: { kind: "project", slug: "other-public", label: "Other" } },
     ],
     runs: [
-      { source: { authority: "hermes-kanban", board: "shared-board", card_id: 1, run_id: 11 }, title: "shared run",
+      { source: { authority: "backlog", board: "shared-public/wi_shared-work", card_id: 1, run_id: 11 }, title: "shared run",
         state: "running", holder: "system", native_status: "running", depends_on: [], unlocks: [], last_event: null, evidence: [] },
-      { source: { authority: "hermes-kanban", board: "other-board", card_id: 2, run_id: 22 }, title: "other secret",
+      { source: { authority: "backlog", board: "other-public/wi_other-work", card_id: 2, run_id: 22 }, title: "other secret",
         state: "running", holder: "system", native_status: "running", depends_on: [], unlocks: [], last_event: null, evidence: [] },
     ],
     workitems: [
@@ -350,16 +349,16 @@ check(`L0 能力表:看板写闭集 == BOARD_ACTIONS(${BOARD_ACTIONS.length} 个
         current_roles: [{ label: "dev", href: "agent://dev" }],
         current_hands: [{ label: "cc-core", href: "hand://cc-core" }],
         exceptions: [{ kind: "graph-truncated", count: 1, summary: "founder-secret-guide" }],
-        context: { label: "context", href: "repo://secret/context" }, context_revision: "secret-revision",
-        artifact_index: { label: "artifact", href: "repo://secret/artifact" },
+        context: { label: "context", href: "work://shared-public/wi_shared-work" }, context_revision: "secret-revision",
+        artifact_index: { label: "artifact", href: "work://shared-public/wi_shared-work/artifact-index.yaml" },
         coordinator_role: { label: "hermes", href: "agent://hermes" },
         required_roles: [{ label: "dev", href: "agent://dev" }],
         allowed_roles: [{ label: "dev", href: "agent://dev" }],
         preferred_hands: [{ label: "cc-core", href: "hand://cc-core" }],
         allowed_hands: [{ label: "cc-core", href: "hand://cc-core" }], workflow: null,
-        root_card: { label: "root", href: "kanban://shared-board/1" },
-        board: "shared-board",
-        execution_surface: { label: "webui", href: "hermes-webui://kanban" },
+        root_card: { label: "root", href: "kanban://shared-public/wi_shared-work/1" },
+        board: "shared-public/wi_shared-work",
+        execution_surface: { label: "cockpit", href: "cockpit://workitems/board" },
         created_by: { label: "founder", href: "principal://founder" },
         created_at: "2026-07-28T00:00:00Z", updated_at: "2026-07-28T00:01:00Z" },
       { id: "wi_other", title: "other secret workitem", objective: "other objective",
@@ -369,13 +368,13 @@ check(`L0 能力表:看板写闭集 == BOARD_ACTIONS(${BOARD_ACTIONS.length} 个
         current_roles: null, current_hands: null, exceptions: [], context: null, context_revision: null,
         artifact_index: null, coordinator_role: null, required_roles: [], allowed_roles: [],
         preferred_hands: [], allowed_hands: [], workflow: null, root_card: null,
-        board: "other-board",
+        board: "other-public/wi_other-work",
         execution_surface: null, created_by: null, created_at: null, updated_at: null },
     ],
     records: [
       { receipt_id: "shared-record", type: "run", at: "2026-07-28T00:00:00Z", actor: "dev", outcome: "completed",
         targets: [{ label: "shared", href: "project://shared-public" }],
-        evidence: [{ label: "card", href: "kanban://shared-board/1" }, { label: "repo", href: "repo://secret" }],
+        evidence: [{ label: "card", href: "kanban://shared-public/wi_shared-work/1" }, { label: "repo", href: "repo://secret" }],
         memory: { label: "memory", href: "memory://shared-public" } },
       { receipt_id: "other-record", type: "run", at: "2026-07-28T00:00:00Z", actor: "dev", outcome: "completed",
         targets: [{ label: "other", href: "project://other-public" }], evidence: [] },
@@ -486,10 +485,10 @@ check("WorkItems 已知空 = []", buildWorkItems({ ...raw, workitems: [] })?.len
       board: "demo",
       root_id: "c9",
       cards: [
-        { id: "c9", title: "根卡", assignee: null, status: "ready", run_id: null, depth: 0 },
-        { id: "c1", title: "上游", assignee: "dev", status: "running", run_id: 77, depth: 1 },
+        { id: "c9", title: "根卡", assignee: null, status: "ready", run_id: null, lease: null, depth: 0 },
+        { id: "c1", title: "上游", assignee: "dev", status: "running", run_id: 77, lease: { holder: "dev/cc-core", expires_in_s: 90 }, depth: 1 },
         // 越界状态:Brain 侧应已归并,这里是纵深 —— 不信上游,也不猜
-        { id: "c2", title: "怪状态", assignee: null, status: "in-progress" as never, run_id: null, depth: 1 },
+        { id: "c2", title: "怪状态", assignee: null, status: "in-progress" as never, run_id: null, lease: null, depth: 1 },
       ],
       links: [
         { parent: "c1", child: "c9" },
@@ -524,6 +523,7 @@ check("WorkItems 已知空 = []", buildWorkItems({ ...raw, workitems: [] })?.len
 
   const detail = buildBoardCardDetail({
     id: "c1", title: "上游", assignee: "dev", status: "running", run_id: 77,
+    lease: { holder: "dev/cc-core", expires_in_s: 90 },
     body: "只按需返回的正文", result: null,
     parents: [{ id: "p1", result: "完成" }],
     comments: [{ author: "qa", body: "请补负例" }],
@@ -598,7 +598,7 @@ if (raw.workitems?.length) {
     project_ref: "project://one-creator",
     goal_refs: [],
     success_criteria: ["WorkItem appears in the authoritative projection"],
-    constraints: ["Hermes remains the only Card authority"],
+    constraints: ["Backlog remains the only Card/DAG authority"],
     labels: {
       kind: "feature", intent: "build", source: "founder", impact: "high",
       urgency: "soon", risk: "low", horizon: "this-cycle", tags: ["cockpit"],
@@ -706,7 +706,7 @@ check("Records 已知空 = []", buildRecords({ ...raw, records: [] })?.length ==
     workitemRecords.length === 1
     && workitemRecords[0].outcome === "accepted"
     && workitemRecords[0].targets.some((ref) => ref.href.startsWith("workitem://"))
-    && workitemRecords[0].evidence.some((ref) => ref.href.startsWith("repo://")));
+    && workitemRecords[0].evidence.some((ref) => ref.href.startsWith("work://")));
 }
 
 check(

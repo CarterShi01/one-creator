@@ -211,14 +211,15 @@ def main():
 
         # ── ⑦ WorkItem 共享 Context 的物化检测(ADR 0085 ③/④)────────────────
         # `context.root_ref` 此前从未被任何代码解引用 —— 系统不知道共享 Context 存不存在。
-        # 大脑**只检测不创建**:compose 把工作区以 `/workspace:ro` 挂进 brain-mcp,
-        # 写权在手那侧。这里守住「缺口可见」,不守「大脑会去建」。
-        from workitem_service import WorkItemService  # noqa: PLC0415
+        # 创建发生在 WorkItem 创建写链；这里守住纯读路径只报告物化状态。
+        import memory_space  # noqa: PLC0415
+        from workitem_service import WorkItemService, configure_ports  # noqa: PLC0415
+        configure_ports(memory_resolve=memory_space.resolve)
         service = WorkItemService.__new__(WorkItemService)
-        manifest = {"context": {"root_ref": "repo://public/docs/work/wi_x-change", "revision": None}}
+        manifest = {"context": {"root_ref": "work://public/wi_x-change", "revision": None}}
         state = service.context_state(manifest)
         assert state["materialized"] is False and "尚未物化" in state["reason"], state
-        unit = os.path.join(repo_root, "docs", "work", "wi_x-change", "context")
+        unit = os.path.join(memory_root, "public", "wi_x-change", "context")
         os.makedirs(unit)
         partial = service.context_state(manifest)
         assert set(partial["missing"]) == {"spec.md", "plan.md", "acceptance.md"}, partial

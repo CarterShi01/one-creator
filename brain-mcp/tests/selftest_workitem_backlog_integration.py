@@ -33,7 +33,6 @@ def authority():
         "role_refs": {"agent://cto", "agent://dev"},
         "hand_refs": {"hand://cc-core"},
         "workflow_refs": set(),
-        "board_refs_by_project": {},
     }
 
 

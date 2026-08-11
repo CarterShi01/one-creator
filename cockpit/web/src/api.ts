@@ -194,6 +194,7 @@ async function offlineBoardCardDetail(board: string, cardId: string): Promise<Bo
     assignee: card.assignee,
     status: card.status,
     run_id: card.run_id,
+    lease: card.lease,
     body: "离线 fixture 只保存 metadata；这里用可读占位正文验证抽屉交互。",
     result: null,
     parents: [],

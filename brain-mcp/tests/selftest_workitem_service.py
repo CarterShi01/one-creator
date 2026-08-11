@@ -27,7 +27,6 @@ def authority():
         "role_refs": {"agent://cto", "agent://dev", "agent://qa"},
         "hand_refs": {"hand://cc-core", "hand://hermes-core"},
         "workflow_refs": {"workflow://cross-validate"},
-        "board_refs_by_project": {"project://one-creator": "kanban://one-creator"},
     }
 
 
@@ -98,7 +97,7 @@ def main():
         assert item["runtime"] == {
             "board_ref": board_ref, "root_card_ref": None,
             "binding_state": "pending", "last_error": None}
-        # 新建的活落 `work://`(中心 Memory 空间);存量 `repo://` 仍合法但不再生成。
+        # 新建的活只落 `work://`(中心 Storage Memory 空间)。
         assert item["context"]["root_ref"].startswith(
             "work://one-creator/%s-" % item["id"]), item["context"]["root_ref"]
         # ★ storage-convergence M3:context 只剩**身份 + revision**。

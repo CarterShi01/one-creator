@@ -4,9 +4,9 @@
 > authority 边界与能力面见 [`docs/design/control-plane.md`](../docs/design/control-plane.md)。**本文只讲怎么用。**
 <!-- design-ref: brain-mcp-architecture -->
 
-> 把大脑(Hermes)的 **Zone-0 数据操作以 MCP 工具暴露给远程 Claude Code / Codex 手消费**。
-> brain-mcp 是第一方 glue:Hermes 仍是 Card/DAG/Run 的本地执行 authority,OC 只暴露能力面、
-> 做边界校验、持久化业务结构、聚合投影并透传 run-id。
+> 把 OC 的 **Zone-0 数据操作以 MCP 工具暴露给 Hermes / Claude Code / Codex 等手消费**。
+> brain-mcp 是第一方控制中心与 glue：Card/DAG authority 在 Storage Work Unit 的 Backlog，
+> WorkItem/lease/run-event 在 principal `oc.db`；Brain 做边界校验、领域编排与聚合投影。
 >
 > ⚠️ 区分:**本目录 = 我们暴露的 MCP 服务**;我们消费的第三方 MCP(lark/playwright/
 > windows 远程手)配置在 `hermes-home/config.yaml` 的 `mcp_servers:`,与此无关。
@@ -29,7 +29,7 @@ brain-mcp/
 │   └── boundary/        所有边界纪律;`.state/` 是机器本地状态,不进库
 ├── domains/             承重域:每个域拥有自己的不变量和 store/adapter
 │   ├── work/            WorkItem 业务状态、归属、租约、执行入口
-│   ├── execution/       Hermes kanban / run / plan 反腐层
+│   ├── execution/       Backlog Card/DAG、lease/run 与 plan 反腐层
 │   ├── memory/          中心 Memory 空间与 Basic Memory port
 │   ├── context/         Context ref 与正文读取
 │   ├── project/ team/ goal/ infra/
@@ -57,8 +57,8 @@ L2 = 按能力**纵切 4 类**,只暴露**意图**工具;写/家务**原语**下
 
 > **ADR 0034 Phase 3**:注册真相源从 `persona.is_orchestrator()` env 二分**升级为 `surface.surface_for(principal, role)` 能力清单**(`brain-mcp/kernel/boundary/surface.py`,principal scope + fail-closed)。**向后兼容**:只设旧 `OC_MCP_PERSONA` 时派生 role(orchestrator→cockpit / hand→worker),现有 :8930/:8932 两实例部署一行不用改。完整 role-in-URL(单进程按连接发不同面)待 FastMCP 多挂载。
 
-> 原则:**写/动作经 L1 命令(`/work`/`/team`);只读 `recall_*` 可直调**。每个意图薄包装 L3 适配层
-> (`from hermes_cli import kanban_db`,与 webui/dispatcher 同真相源),**绝不重写 Hermes、绝不在 *_api import hermes_cli**。
+> 原则:**写/动作经 L1 命令(`/work`/`/team`);只读 `recall_*` 可直调**。执行意图经统一
+> adapter 读写 Backlog 与 `oc.db`，业务 API 不直接依赖物理存储实现。
 
 ### EXECUTE — `work_*`(领卡→执行→回写,hand+座舱)
 | 意图 | 作用(= 旧工具) |
@@ -80,7 +80,7 @@ L2 = 按能力**纵切 4 类**,只暴露**意图**工具;写/家务**原语**下
 | `recall_memory` | 搜/读/列个人记忆(global + 本项目);`query=`搜 · `list=`列(= memory_search/read/list,只读) |
 | `recall_notebook` | 搜/读知识 notebook;`query=`搜 · `path=`读(= notebook_search/read) |
 | `recall_board` | **persona-aware**:手 `view=mine` 只本人卡(= my_work);座舱 `view=list/boards/digest` 全板(= kanban_list/boards/digest)。整板视图非 orchestrator 即 denied(守 ADR 0011 失明) |
-| `context_read` | **Cockpit-only**。按 `memory://` / `runlog://` / `repo://` / `artifact://<workitem-id>/<artifact-id>` 读取授权正文；Artifact 经 WorkItem Store + Index 定位。Panel 委派接收者范围，核心与 Project exposure 求交并按整轮 byte budget 截断；无权与不存在统一 `not_found` |
+| `context_read` | **Cockpit-only**。按 `memory://` / `work://` / `runlog://` / `repo://` / `artifact://<workitem-id>/<artifact-id>` 读取授权正文；Artifact 经 WorkItem Store + Storage Work Unit 内的 Index 定位。Panel 委派接收者范围，核心与 Project exposure 求交并按整轮 byte budget 截断；无权与不存在统一 `not_found` |
 
 ### ORCHESTRATE — `team_*`(规划,**cockpit-only :8932**)
 | 意图 | 作用 |
@@ -88,7 +88,7 @@ L2 = 按能力**纵切 4 类**,只暴露**意图**工具;写/家务**原语**下
 | `team_surface` | 路由契约只读面 = 原生 `kanban_decompose` system_prompt + 项目 roster(`/team` 用 Opus 套它 dry-run,同源)(= routing_surface) |
 | `team_commit` | 把拆好定稿的计划落成卡(大脑单写者,ADR 0009)(= plan_commit) |
 | `team_roster` | 查团队三合一:默认/role/capability/division/tier 查 roster · `manifest=true` 整 team 投影 · `question=` 离线兜底候选角色(= roster_query + team_manifest + consult) |
-| `workitem_create/get/list/update/accept/cancel` | ADR 0081 业务 WorkItem 面:create 幂等绑定 Hermes root Card;其余 Founder-only;Hand 不暴露 |
+| `workitem_create/get/list/update/accept/cancel` | 业务 WorkItem 面：create 幂等创建 Storage Work Unit 并绑定 Backlog root Card；其余 Founder-only；Hand 不暴露 |
 
 ### cockpit_api 原语 / 家务(**cockpit-only :8932**,保留旧名 = founder 控制台手动兜底)
 `kanban_complete` · `kanban_block` · `kanban_comment` · `kanban_cancel` ·
@@ -101,8 +101,8 @@ L2 = 按能力**纵切 4 类**,只暴露**意图**工具;写/家务**原语**下
 > 写记忆走 `learn_deposit`。底层 helper 始终在 `domains/execution/kanban_tools.py`、
 > `domains/memory/memory_tools.py`(离线路径直调,不经 MCP)——移出手面只是不给它们 hand-MCP 包装。
 
-> **run-id 守卫**:work_next 给 `run_id`;work_signal 携带它;bridge 原生 complete/check 全程带 `expected_run_id`,
-> 晚到的过期完成被原子拒绝 → board 永远一致。守卫**逻辑在原生 `kanban_db`**,brain-mcp 只透传。
+> **run-id 守卫**：work_next 给 `run_id`，work_signal 携带它；`oc.db` 的 lease/run 状态原子拒绝
+> 晚到的过期完成，Card 的业务状态只经 Backlog adapter 收敛。
 > **治理旧清单已整体移除**(2026-06-15):真闸 = 执行时人在 CC + CC 原生 permission;手无 push/钱/prod 凭证(结构性)。
 > **记忆**:绝不自动改 curated `MEMORY.md`/`USER.md`;写入落 `global-notes.md`/项目文件(联邦记忆,引用不吞并)。
 

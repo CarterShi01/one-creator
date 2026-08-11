@@ -1,0 +1,26 @@
+schema_version: 1
+id: concept.task.card
+kind: concept
+title: Backlog Card
+summary: Storage Work Unit 内的细粒度执行节点；Backlog markdown 持有状态、依赖边、评论与结果。
+domain: task
+meaning: 一个 WorkItem 对应一个 Work Unit/Backlog board；WorkItem 只引用 root Card，成员由 root 的依赖闭包派生。
+not:
+  - 不是 WorkItem；Card 是细粒度执行，不拥有业务目标或整体验收。
+  - 不是 Run；Card 是稳定工作节点，Run 是一次带租约的执行尝试。
+aliases: [Card, Kanban Card, 执行卡]
+tags: [backlog, kanban, task, authority]
+implementation_status: verified
+deployment_status: deployed
+audiences: [founder]
+exposure: private
+source_refs:
+  - docs/design/workitem-execution.md
+  - docs/design/execution-model.md
+deployment_evidence:
+  - brain-mcp/domains/execution/kanban_backlog_facade.py
+  - storage/storage-ops/selftest_backlog_seam.py
+relations:
+  physical_form_of: [concept.task.task]
+  executes_as: [concept.task.run]
+last_reconciled: "2026-08-12"

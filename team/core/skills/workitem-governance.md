@@ -11,7 +11,8 @@ metadata:
 
 # workitem-governance
 
-WorkItem truth 是 `$HERMES_HOME/oc.db` 的 `workitem` 表;YAML export 是派生/备份格式。
+WorkItem truth 是 `$OC_STORAGE_ROOT/state/tenants/<principal>/oc.db` 的 `workitem` 表；
+recovery export 是派生恢复格式，在线逻辑禁止回读。
 
 ## 流程
 
@@ -22,6 +23,6 @@ WorkItem truth 是 `$HERMES_HOME/oc.db` 的 `workitem` 表;YAML export 是派生
 
 ## 红线
 
-- 不直接改 `$HERMES_HOME/oc.db`。
-- 不把 Hermes Card 的运行事实复制为 WorkItem truth。
+- 不直接改 Storage 内的 `oc.db`，只走 WorkItem mutation。
+- 不把 Backlog Card/DAG 或 lease/run-event 复制为 WorkItem truth。
 - 验收必须锚到 Artifact Index 与 concern ledger,不能只写一段总结。

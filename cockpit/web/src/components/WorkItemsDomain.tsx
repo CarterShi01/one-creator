@@ -55,7 +55,7 @@ const HOLDER_ICON: Record<WorkItemHolder, LucideIcon> = {
 function exceptionLabel(item: WorkItemProjection["exceptions"][number]): string {
   switch (item.kind) {
     case "binding-failed": return "Root Card 绑定失败";
-    case "graph-unavailable": return "Hermes 执行图不可用";
+    case "graph-unavailable": return "Backlog 执行图不可用";
     case "blocked-cards": return `${item.count} 张 Card 阻塞`;
     case "graph-truncated": return "执行计数不完整";
     case "unknown-card-status": return `${item.count} 张 Card 状态未知`;
@@ -382,7 +382,7 @@ const GRAPH_GAP: Record<Exclude<WorkItemGraph["kind"], "ok">, { title: string; h
   },
   "no-graph": {
     title: "快照里没有这个工作项的执行图",
-    hint: "可能是它的 root 不成图,也可能是本次快照的图条数上限把它截在外面 —— 这两种从这里分不出来。完整执行图在 Hermes 看板。",
+    hint: "可能是它的 root 不成图,也可能是本次快照的图条数上限把它截在外面 —— 这两种从这里分不出来。可刷新快照或让手经 Brain 查询。",
     bad: false,
   },
 };
@@ -460,8 +460,8 @@ function BoardLens({
           */}
           <p className="m-0 text-xs" style={{ color: "var(--muted)" }}>
             {unassigned.uncertain
-              ? "有工作项的执行图被截断,所以这几张卡的归属算不准 —— 它们可能本就属于上面某个工作项。卡详情端点也够不到它们,要操作请去 Hermes 看板。"
-              : "这些卡不在任何工作项的执行子图里,所以没有归属的工作项;卡详情端点也够不到它们。要操作请去 Hermes 看板。"}
+              ? "有工作项的执行图被截断,所以这几张卡的归属算不准 —— 它们可能本就属于上面某个工作项。卡详情端点也够不到它们,要操作请让手经 Brain 定位。"
+              : "这些卡不在任何工作项的执行子图里,所以没有归属的工作项;卡详情端点也够不到它们。要操作请让手经 Brain 定位。"}
           </p>
           <ul className="m-0 flex flex-wrap gap-2 p-0" style={{ listStyle: "none" }}>
             {entry.cards.map((card) => (
@@ -520,7 +520,7 @@ function WorkItemBoard({ item, index, boards, onOpenCard, onOpenWorkItem, me }: 
 }) {
   // ① 精确路径:这个活独占一块板 → 板上的卡**就是**它的卡,六列即答案。
   const exact = exactBoardOf(item, boards);
-  // ② 镜头路径:存量的活还挂在项目板上,只能用执行子图近似圈卡。
+  // ② 降级路径:板详情源暂不可用时,用 root 执行子图保留有界可见性。
   const found = exact ? null : lookupWorkItemGraph(item, index);
   return (
     <section className="grid gap-2" aria-label={`工作项看板 ${item.title}`}>
@@ -543,12 +543,12 @@ function WorkItemBoard({ item, index, boards, onOpenCard, onOpenWorkItem, me }: 
           ) : null;
         })()}
         {/*
-          两种模式必须**看得出来**。近似当成精确用,人就会照着一份可能缺卡的板做决定 ——
+          两种读源必须**看得出来**。子图近似当成完整板用,人就会照着一份可能缺卡的板做决定 ——
           而这块板恰恰长得跟精确的一模一样,不标就分不出。
         */}
         {!exact && (
           <span className="oc-tag" style={{ color: "var(--muted)", borderColor: "var(--line)" }}
-            title="这个活还在项目板上,卡集由执行子图近似圈出:只含 root 的祖先,可能漏掉旁支卡">
+            title="完整板详情暂不可用,卡集由 root 执行子图近似圈出:只含 root 的祖先,可能漏掉旁支卡">
             子图近似
           </span>
         )}

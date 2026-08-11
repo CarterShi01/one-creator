@@ -170,7 +170,7 @@ export function buildRuns(snap: BrainSnapshot): RunProjection[] | null {
     const href = `kanban://${raw.board}/${raw.card_id}`;
     return {
       source: {
-        authority: "hermes-kanban",
+        authority: "backlog",
         card_id: raw.card_id,
         run_id: raw.run_id,
         board: raw.board,
@@ -627,7 +627,7 @@ function projectBoards(rec: ProjectRecord, snap: BrainSnapshot, base: string): s
     const slug = typeof item.board_ref === "string" && item.board_ref.startsWith("kanban://")
       ? item.board_ref.slice("kanban://".length)
       : "";
-    if (slug && !slug.includes("/")) out.add(slug);
+    if (slug) out.add(slug);
   }
   return [...out];
 }

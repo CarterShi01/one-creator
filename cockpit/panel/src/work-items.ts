@@ -45,11 +45,12 @@ function ref(raw: string): Ref {
   return { label: raw.split("://", 2)[1] ?? raw, href: raw };
 }
 
-/** `kanban://<slug>` → `<slug>`;其它一律 null(不猜、不半截)。 */
+/** `kanban://<project>/<unit>` → `<project>/<unit>`;其它一律 null(不猜、不兼容旧板)。 */
 function boardSlug(raw: string | null | undefined): string | null {
   if (typeof raw !== "string" || !raw.startsWith("kanban://")) return null;
   const slug = raw.slice("kanban://".length);
-  return slug.length > 0 && !slug.includes("/") ? slug : null;
+  const parts = slug.split("/");
+  return parts.length === 2 && parts.every(Boolean) ? slug : null;
 }
 
 function refs(values: string[] | null | undefined): Ref[] | null {
@@ -102,7 +103,7 @@ export function buildWorkItem(raw: BrainWorkItemRecord): WorkItemProjection {
     allowed_hands: refs(raw.allowed_hand_refs),
     workflow: optionalRef(raw.workflow_ref),
     root_card: optionalRef(raw.root_card_ref),
-    // `kanban://<slug>` → `<slug>`。形状不对就当没有 —— 板名是要拿去做等值匹配的,
+    // `kanban://<project>/<unit>` → `<project>/<unit>`。形状不对就当没有 —— 板名是要拿去做等值匹配的,
     // 猜一个半截的出来会静默匹配不上,比 null 更难查。
     board: boardSlug(raw.board_ref),
     execution_surface: optionalRef(raw.execution_surface_ref),

@@ -44,7 +44,7 @@ export type EdgeKey = "home" | "act";
  *
  * ★ 原本这里是「运行」,改叫「任务」是入口名跟人的说法走;页内对象名仍是**工作项**
  * (ADR-0081 的 WorkItem)。入口名 ≠ 对象名,不必同字。
- * ⚠️ 为此腾出了「任务」这个词:回执类型 `task` 的标签改叫「卡片」(它本来就是 Hermes Card),
+ * ⚠️ 为此腾出了「任务」这个词:回执类型 `task` 的标签改叫「卡片」(它是 Backlog Card),
  * 定时页表头改叫「名称」。一个词一个所指。
  */
 export type FlowKey = "runs" | "cron";

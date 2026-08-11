@@ -470,7 +470,7 @@
       "id": "concept.memory.artifact",
       "implementation_status": "verified",
       "kind": "concept",
-      "last_reconciled": "2026-07-31",
+      "last_reconciled": "2026-08-12",
       "meaning": "`artifact://<workitem-id>/<artifact-id>` 先经 WorkItem Store 定位 Project 与 Artifact Index，再按接收者权限展开 repo/memory 引用；https 只返回引用。",
       "not": [
         "不是 Record；Record 只索引 Artifact ref，不复制内容。",
@@ -485,7 +485,7 @@
           "concept.task.record"
         ],
         "produced_by": [
-          "concept.task.hermes-card"
+          "concept.task.card"
         ]
       },
       "schema_version": 1,
@@ -804,26 +804,28 @@
     },
     {
       "aliases": [
+        "Card",
         "Kanban Card",
-        "旧 Hermes Task"
+        "执行卡"
       ],
       "audiences": [
         "founder"
       ],
       "deployment_evidence": [
-        "brain-mcp/domains/execution/kanban_tools.py"
+        "brain-mcp/domains/execution/kanban_backlog_facade.py",
+        "storage/storage-ops/selftest_backlog_seam.py"
       ],
       "deployment_status": "deployed",
       "domain": "task",
       "exposure": "private",
-      "id": "concept.task.hermes-card",
+      "id": "concept.task.card",
       "implementation_status": "verified",
       "kind": "concept",
-      "last_reconciled": "2026-07-31",
-      "meaning": "Hermes `tasks` 表中的工作节点；WorkItem 只引用 root Card，其成员由 root 的依赖闭包派生。",
+      "last_reconciled": "2026-08-12",
+      "meaning": "一个 WorkItem 对应一个 Work Unit/Backlog board；WorkItem 只引用 root Card，成员由 root 的依赖闭包派生。",
       "not": [
         "不是 WorkItem；Card 是细粒度执行，不拥有业务目标或整体验收。",
-        "不是 Run；Card 是工作节点，Run 是一次执行。"
+        "不是 Run；Card 是稳定工作节点，Run 是一次带租约的执行尝试。"
       ],
       "relations": {
         "executes_as": [
@@ -838,14 +840,14 @@
         "docs/design/workitem-execution.md",
         "docs/design/execution-model.md"
       ],
-      "summary": "Hermes 本地 Task 的物理形态；持有状态、依赖边、事件和 current_run_id，是本地执行权威。",
+      "summary": "Storage Work Unit 内的细粒度执行节点；Backlog markdown 持有状态、依赖边、评论与结果。",
       "tags": [
-        "hermes",
+        "backlog",
         "kanban",
         "task",
         "authority"
       ],
-      "title": "Hermes Card"
+      "title": "Backlog Card"
     },
     {
       "aliases": [
@@ -921,28 +923,28 @@
       "id": "concept.task.run",
       "implementation_status": "verified",
       "kind": "concept",
-      "last_reconciled": "2026-08-11",
-      "meaning": "带 run id、执行 profile、事件和 outcome 的原生尝试；run-id 守卫拒绝取消/改派后的迟到写入。",
+      "last_reconciled": "2026-08-12",
+      "meaning": "带 run id、holder、租约、事件和 outcome 的执行尝试；run-id/lease 守卫拒绝取消或改派后的迟到写入。",
       "not": [
         "不是 Task/Card；ready/blocked 的节点也不能仅因进入页面就被当成 Run。",
-        "不是 Hermes Card；同一 Card 可以有多次 Run。"
+        "不是 Backlog Card；同一 Card 可以有多次 Run。"
       ],
       "relations": {
         "execution_of": [
-          "concept.task.hermes-card"
+          "concept.task.card"
         ]
       },
       "schema_version": 1,
       "source_refs": [
         "docs/design/execution-model.md",
-        "brain-mcp/domains/execution/kanban_tools.py",
+        "brain-mcp/domains/execution/kanban_backlog_facade.py",
         "brain-mcp/domains/work/work_lease.py"
       ],
-      "summary": "Hermes Card 的一次具体执行尝试；由 task_runs/current_run_id 持有并发、结果和终止事实。",
+      "summary": "Backlog Card 的一次具体执行尝试；由 principal oc.db 的 lease/run-event 持有并发与事件事实。",
       "tags": [
         "execution",
         "attempt",
-        "hermes",
+        "lease",
         "run-id"
       ],
       "title": "Run"
@@ -950,7 +952,7 @@
     {
       "aliases": [
         "本地任务",
-        "Hermes Task"
+        "执行任务"
       ],
       "audiences": [
         "founder",
@@ -965,8 +967,8 @@
       "id": "concept.task.task",
       "implementation_status": "verified",
       "kind": "concept",
-      "last_reconciled": "2026-07-31",
-      "meaning": "本地“怎么执行”的唯一 authority；由 Hermes 持有状态、DAG、当前 run 与事件，Brain 不复制第二套 Store。",
+      "last_reconciled": "2026-08-12",
+      "meaning": "本地“怎么执行”的 authority；Backlog 持 Card/DAG，principal oc.db 持 lease/run-event，Brain 不复制第二套 Store。",
       "not": [
         "不是 WorkItem；WorkItem 管业务目标、共享 Context 和整体验收。",
         "不是 Run；同一 Task/Card 可以有多次 Run。"
@@ -983,17 +985,17 @@
           "concept.task.record"
         ],
         "represented_by": [
-          "concept.task.hermes-card"
+          "concept.task.card"
         ]
       },
       "schema_version": 1,
       "source_refs": [
         "docs/design/workitem-execution.md",
-        "brain-mcp/domains/execution/kanban_tools.py"
+        "brain-mcp/domains/execution/kanban_backlog_facade.py"
       ],
-      "summary": "Hermes Kanban 内的本地执行单元；物理形态是 Card，依赖关系在 task_links，尝试在 task_runs。",
+      "summary": "OC 的本地执行单元；物理形态是 Storage Work Unit 内的 Backlog Card，依赖关系也落在 Backlog markdown。",
       "tags": [
-        "hermes",
+        "backlog",
         "kanban",
         "dag",
         "authority"
@@ -1015,10 +1017,10 @@
       "id": "concept.task.work-item",
       "implementation_status": "verified",
       "kind": "concept",
-      "last_reconciled": "2026-07-31",
-      "meaning": "业务/Context authority；只引用 Hermes root Card，不保存成员 Task、DAG、Run 或第二套进度状态。",
+      "last_reconciled": "2026-08-12",
+      "meaning": "业务/Context authority；只引用同一 Storage Work Unit 的 Backlog root Card，不保存成员 Card、DAG、Run 或第二套进度状态。",
       "not": [
-        "不是 Hermes Card 或 Workflow 节点；它跨越多张 Card 并做整体验收。",
+        "不是 Backlog Card 或 Workflow 节点；它跨越多张 Card 并做整体验收。",
         "不是 A2A Task；真实远端 Task authority 出现前不维护本地 A2A Store。"
       ],
       "relations": {
@@ -1066,7 +1068,7 @@
       "id": "concept.team.agent",
       "implementation_status": "verified",
       "kind": "concept",
-      "last_reconciled": "2026-07-31",
+      "last_reconciled": "2026-08-12",
       "meaning": "Team 层的“谁”，持有职责、能力和路由语义，可由 Hermes、Claude Code、Codex 或真实外部 A2A runtime 承载。",
       "not": [
         "不是 Engine；Engine 是执行软件类型。",
@@ -1089,7 +1091,7 @@
         "docs/design/system-model.md",
         "docs/design/team-meta-model.md"
       ],
-      "summary": "可被 Hermes Card 分配职责的逻辑身份；通过 Team Role/AgentCard 表达，与具体 Engine、Hand 和 Machine 解耦。",
+      "summary": "可被 Backlog Card 分配职责的逻辑身份；通过 Team Role/AgentCard 表达，与具体 Engine、Hand 和 Machine 解耦。",
       "tags": [
         "role",
         "agent-card",
@@ -1311,9 +1313,9 @@
       "title": "动态正文上下文读取"
     }
   ],
-  "content_sha256": "6a7a2c7e2d6c6114c2fb62f07eb471f009b414d75a05253e7acd4d7fef3f5330",
+  "content_sha256": "1bc346e2fe91af8b1df81360f3916f7e5670be013a2f0a508d9e199dd6a9b32d",
   "package": "one-creator-core",
   "schema_version": 1,
   "source_repo": "one-creator",
-  "source_revision": "sha256:6a7a2c7e2d6c6114c2fb62f07eb471f009b414d75a05253e7acd4d7fef3f5330"
+  "source_revision": "sha256:1bc346e2fe91af8b1df81360f3916f7e5670be013a2f0a508d9e199dd6a9b32d"
 }

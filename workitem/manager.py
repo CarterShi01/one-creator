@@ -8,9 +8,9 @@
 前两个样本的写路径是纯声明层动作(读旧值 · 合并 · 落盘 · 跑校验脚本),
 所以整条实现搬进 `manager.py` 就完了。**workitem 不是**:
 
-    workitem_accept   要问 Hermes「root Card 是不是 done」· 读 Artifact Index ·
+    workitem_accept   要问 Backlog「root Card 是不是 done」· 读 Artifact Index ·
                       跑孤儿闸 · 写回执 · 算收割摘要
-    workitem_cancel   要让 Hermes 作废整棵子图
+    workitem_cancel   要让 Backlog 作废整棵子图
     workitem_create   要建 Context 单元 · 绑 root Card
 
 这些**不是域规则**,是运行期动作 —— 它们要网络、要 SQLite、要文件系统。
@@ -36,7 +36,7 @@
 
 **`workitem_abandon` 不在这里。** 摸排(§3.2.1 发现①)读到实现才看清:
 它作废后代 Card、把 root Card 收敛成 done,**WorkItem 自己仍 `active`、仍可验收**。
-那是 Hermes 看板的写,不是 WorkItem 声明的写 —— 它出现在 `mutations[]` 里,
+那是 Backlog Card 图的写,不是 WorkItem 声明的写 —— 它出现在 `mutations[]` 里,
 只是因为它经 workitem 的工具面暴露。硬塞一个 kind 会让 manifest 说谎。
 它留在 brain-mcp 侧,由 `workitem_operations.abandon_plan` 实现。
 
@@ -83,7 +83,7 @@ _PORTS = {
     "orphan_gate": None,        # () -> [问题],C1 主体终结前的孤儿闸
     "receipt": None,            # (manifest, outcome, actor, evidence_refs) -> 回执
     "harvest": None,            # (manifest) -> 收割摘要
-    "board_view": None,         # (project) -> 我的板视图(Hermes 看板运行态)
+    "board_view": None,         # (project) -> 我的板视图(Backlog + lease 投影)
     # 关单退役:把这件活的 Context 单元整体归档(ADR 0110 ①「板会真的消失」)。
     # 声明层只知道"这件活结束了该退役",**不知道单元住在哪** —— 那是运行期布局,归端口。
     "retire_context": None,     # (manifest) -> {ok, path?} | {ok: False, error}
@@ -291,9 +291,9 @@ class WorkItemManager(Manager, owns=[WorkItem], profile="workitem-manager",
 
         ★ 板是 WorkItem 的**执行绑定**(`runtime.board_ref`),所以 `board://` 归本域
         (ADR 0101 自 `execution/domain.yaml` 迁入:那个域只有一份 manifest、没有 core/,
-        truth 在 Hermes kanban 不在 OC —— 它不是一级公民,是 ③ 控制面的 adapter)。
+        truth 在 Storage Backlog 与 Brain lease，不在 WorkItem 声明 —— 它是控制面的 adapter）。
 
-        实现留在 `brain-mcp/app/board_resources.py`:它读 Hermes 看板的**运行态**,
+        实现留在 `brain-mcp/app/board_resources.py`:它读 Backlog/lease 的**运行态**,
         声明层不该知道 kanban 存在。这里只声明地址与可见度。
         """
         return _port("board_view")(project)
@@ -312,7 +312,7 @@ class WorkItemManager(Manager, owns=[WorkItem], profile="workitem-manager",
                         goal_refs=None, success_criteria=None, constraints=None,
                         labels=None, execution_policy=None, autonomy=None, ask=None,
                         request_id=None, created_by_ref="principal://founder"):
-        """建一件 WorkItem 并幂等地绑上它的 Hermes root Card。
+        """建一件 WorkItem 并幂等地绑上它的 Backlog root Card。
 
         `ask`(ADR 0095)= `/ask` 的产物:人的**原话**(一字不改)、这件事成立所依赖的
         **前提**、以及验收的**反例**。**可省** —— 没跑 `/ask` 直接 `/do` 是合法路径,
@@ -555,7 +555,7 @@ class WorkItemManager(Manager, owns=[WorkItem], profile="workitem-manager",
         `WorkItem.accepted_requires_evidence` 判为非法 —— **拆了根本落不下去**。
 
         四道运行期前置(全部经端口,顺序即既有实现):
-        ① root Card 必须 done  ② 孤儿闸  ③ index 属于本项目  ④ index 指回本 WorkItem
+        ① root Card 必须 done  ② 孤儿闸  ③ index 位于本 Work Unit  ④ index 指回本 WorkItem
         """
         row = WorkItem.get(workitem_ref).to_dict()
         if not _port("card_done")(row):
@@ -568,10 +568,9 @@ class WorkItemManager(Manager, owns=[WorkItem], profile="workitem-manager",
         #   ⚠️ 它拦的是**声明缺陷**不是人的判断(ADR 0062:关单是汇总不是门,判断权在人)。
         for problem in _port("orphan_gate")():
             raise InvariantError(problem)
-        slug = row["project_ref"][len("project://"):]
-        if not str(artifact_index_ref or "").startswith(
-                ("work://%s/" % slug, "repo://%s/" % slug)):
-            raise InvariantError("Artifact Index must belong to the WorkItem Project")
+        expected_index_ref = "%s/artifact-index.yaml" % row["context"]["root_ref"]
+        if artifact_index_ref != expected_index_ref:
+            raise InvariantError("Artifact Index must be artifact-index.yaml in the WorkItem Work Unit")
         index = _port("artifact_index")(workitem_ref, artifact_index_ref)
         if index.get("workitem_ref") != workitem_ref:
             raise InvariantError("Artifact Index belongs to another WorkItem")
@@ -601,7 +600,7 @@ class WorkItemManager(Manager, owns=[WorkItem], profile="workitem-manager",
                 precondition=cas("revision", "expected_revision"),
                 approval=HumanConfirmation, revalidate=_VALIDATORS, writes=_WRITES)
     def workitem_cancel(self, workitem_ref, expected_revision=None):
-        """取消 —— 连同 Hermes 上整棵 Card 子图一起作废。
+        """取消 —— 连同 Backlog 中整棵 Card 子图一起作废。
 
         子图作废在状态迁移**之前**:归档失败就整件不迁,不留「WorkItem 已 canceled
         但卡还在跑」的错配。

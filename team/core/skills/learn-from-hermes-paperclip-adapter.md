@@ -28,7 +28,7 @@ metadata:
   - 双源解析 → OC 若有「多来源 skill 合并」(如 core/skills + 手商店)时的 precedence 纪律。
   - config schema → OC profile 装配的类型化 config 规范(materialize/assemble)。
   - home 隔离 → 对齐 OC 已有的 per-profile 手隔离(CLAUDE_CONFIG_DIR 等,见 workmode-per-profile)。
-  - stdout 解析 → 把非结构化手输出转结构化事件的策略(OC bridge/座舱可用)。
+  - stdout 解析 → 把非结构化手输出转结构化事件的策略(OC worker adapter/座舱可用)。
 - **SKIP**:Hermes 专属 tool verb 映射、Paperclip API webhook、8-provider model 路由(OC Anthropic-native)。**记住:模式可借、wrapper target 不借**。
 
 ## 📓 沉淀日志(历次学习的决策/坑/映射规则)

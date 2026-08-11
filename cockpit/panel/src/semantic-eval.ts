@@ -19,7 +19,7 @@ for (const card of catalog.cards) {
 cases.push(
   { query: "Area 和 Goal 有什么区别?", expected: ["concept.goal.area", "concept.goal.goal"] },
   { query: "Project 和 Task 谁持有工作状态?", expected: ["concept.project.project", "concept.task.task"] },
-  { query: "WorkItem Task Hermes Card Run 的区别", expected: ["concept.task.work-item", "concept.task.task", "concept.task.hermes-card", "concept.task.run"] },
+  { query: "WorkItem Task Backlog Card Run 的区别", expected: ["concept.task.work-item", "concept.task.task", "concept.task.card", "concept.task.run"] },
   { query: "Agent profile Engine Hand Machine 各是什么", expected: ["concept.team.agent", "concept.team.profile", "concept.team.engine", "concept.infra.hand", "concept.infra.machine"] },
   { query: "Memory runlog Artifact Record 正文在哪里", expected: ["concept.memory.memory", "concept.memory.runlog", "concept.memory.artifact", "concept.task.record"] },
   { query: "带我去项目页面", expected: ["surface.cockpit.projects", "action.ui.navigate"] },

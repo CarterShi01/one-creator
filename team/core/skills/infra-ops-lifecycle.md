@@ -29,7 +29,7 @@ metadata:
 
 - 用 `infra.api.resources()` 看全量统一投影。
 - 用 `infra.api.resolve(ref)` 看单对象;Hand 必须继续解析 `machine_ref`。
-- Hermes/Card 执行能力走 `infra.api.resolve()` + `hermes-webui://kanban` surface，不另建逻辑 provider。
+- Hermes/CC/Codex 等 Hand 能力走 `infra.api.resolve()`；Card 执行面走 `cockpit://workitems/board`，不把执行 authority 塞进 provider。
 - 若 API 校验失败,先修声明;不要绕过 API 从 YAML 拼一个“临时可用”结果。
 
 ## 2. 改声明

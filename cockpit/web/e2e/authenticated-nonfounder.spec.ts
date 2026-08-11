@@ -75,7 +75,7 @@ test("写动作不再按身份拒(partner_read_only 已删)", async ({ page }) =
   const cases: Array<[string, Record<string, unknown>]> = [
     ["/api/intent", { target: "memory", slug: "shared-public", content: "now allowed" }],
     ["/api/work-items", { title: "now allowed" }],
-    ["/api/board/action", { action: "board.cancel", board: "shared-board", task_id: "1" }],
+    ["/api/board/action", { action: "board.cancel", board: "shared-public/wi_shared-work", task_id: "1" }],
   ];
   for (const [path, body] of cases) {
     const out = await page.evaluate(async ([p, b]) => {

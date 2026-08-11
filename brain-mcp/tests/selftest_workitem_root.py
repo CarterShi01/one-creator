@@ -26,6 +26,10 @@ class FakeKanban:
         self.cancel_calls = 0
         self.cancel_error = None
 
+    def ensure_board(self, slug):
+        """`bind_root` 建卡前的板初始化(ADR 0112 收尾复查补的一步)。假板永远"已存在"。"""
+        return {"ok": True, "already": True}
+
     def find_by_created_by(self, marker, board=None, include_archived=True):
         return {"cards": [dict(card) for card in self.cards.values()
                           if card.get("created_by") == marker]}
@@ -66,13 +70,13 @@ class FakeKanban:
         return {"card": dict(card)} if card else {"error": "missing"}
 
 
-def artifact_index(workitem_ref):
+def artifact_index(workitem_ref, unit):
     return {
         "schema_version": 1,
         "workitem_ref": workitem_ref,
         "artifacts": [{
             "artifact_id": "reader", "title": "Reader",
-            "producer_card_ref": "kanban://one-creator/41",
+            "producer_card_ref": "kanban://one-creator/%s/41" % unit,
             "producer_role_ref": "agent://dev",
             "refs": ["repo://one-creator/reader.py"],
             "summary": "implemented", "verified_by_refs": [],
@@ -84,11 +88,12 @@ def make_service(root, kanban, artifact_loader=None, receipt_writer=None):
     receipts = []
 
     def load_index(ref):
-        prefix = "repo://one-creator/docs/work/"
+        prefix = "work://one-creator/"
         if not ref.startswith(prefix):
             raise AssertionError("unexpected Artifact Index ref")
-        workitem_id = ref[len(prefix):].split("/", 1)[0]
-        return artifact_index("workitem://one-creator/%s" % workitem_id)
+        unit = ref[len(prefix):].split("/", 1)[0]
+        workitem_id = unit.split("-", 1)[0]
+        return artifact_index("workitem://one-creator/%s" % workitem_id, unit)
 
     def write_receipt(*args, **kwargs):
         receipts.append((args, kwargs))
@@ -123,6 +128,10 @@ def _wire(service):
     """接线后把 service 原样返回,好写成 `_wire(svc).create_with_root(...)`。"""
     _citizen(service)
     return service
+
+
+def _artifact_ref(item):
+    return "%s/artifact-index.yaml" % item["context"]["root_ref"]
 
 
 def _unbind(service, item):
@@ -258,7 +267,7 @@ def main():
             accepted_item = _wire(runtime3).create_with_root(
                 draft(), request_id="40b55665-f775-48e3-af32-b5a19ef87bdc")["workitem"]
             accepted_ref = "workitem://one-creator/%s" % accepted_item["id"]
-            artifact_ref = "repo://one-creator/docs/work/%s/artifact-index.yaml" % accepted_item["id"]
+            artifact_ref = _artifact_ref(accepted_item)
             try:
                 _citizen(runtime3).invoke(
                     "workitem_accept", accepted_ref, artifact_ref, accepted_item["revision"])
@@ -269,9 +278,17 @@ def main():
             try:
                 _citizen(runtime3).invoke(
                     "workitem_accept", accepted_ref,
-                    "repo://other-project/docs/work/%s/artifact-index.yaml" % accepted_item["id"],
+                    artifact_ref.replace("work://one-creator/", "work://other-project/", 1),
                     accepted_item["revision"])
                 raise AssertionError("cross-Project Artifact Index must not be accepted")
+            except InvariantError:
+                pass
+            try:
+                _citizen(runtime3).invoke(
+                    "workitem_accept", accepted_ref,
+                    artifact_ref.replace("/artifact-index.yaml", "-other/artifact-index.yaml"),
+                    accepted_item["revision"])
+                raise AssertionError("same-Project different-Unit Artifact Index must not be accepted")
             except InvariantError:
                 pass
             final = _citizen(runtime3).invoke(
@@ -288,8 +305,9 @@ def main():
             empty_kanban = FakeKanban()
 
             def empty_index(ref):
-                workitem_id = ref.split("/docs/work/", 1)[1].split("/", 1)[0]
-                index = artifact_index("workitem://one-creator/%s" % workitem_id)
+                unit = ref[len("work://one-creator/"):].split("/", 1)[0]
+                workitem_id = unit.split("-", 1)[0]
+                index = artifact_index("workitem://one-creator/%s" % workitem_id, unit)
                 index["artifacts"] = []
                 return index
 
@@ -298,8 +316,7 @@ def main():
                 draft(), request_id="005a69ed-a5a4-42ca-9f84-f77769883e3d")["workitem"]
             empty_ref = "workitem://one-creator/%s" % empty_item["id"]
             empty_kanban.cards["41"]["status"] = "done"
-            empty_artifact_ref = (
-                "repo://one-creator/docs/work/%s/artifact-index.yaml" % empty_item["id"])
+            empty_artifact_ref = _artifact_ref(empty_item)
             try:
                 _citizen(empty_runtime).invoke(
                     "workitem_accept", empty_ref, empty_artifact_ref, empty_item["revision"])
@@ -327,8 +344,7 @@ def main():
                 draft(), request_id="d98f30e0-09f9-4f84-bf7e-0cd0087dd873")["workitem"]
             receipt_ref = "workitem://one-creator/%s" % receipt_item["id"]
             receipt_kanban.cards["41"]["status"] = "done"
-            receipt_artifact_ref = (
-                "repo://one-creator/docs/work/%s/artifact-index.yaml" % receipt_item["id"])
+            receipt_artifact_ref = _artifact_ref(receipt_item)
             degraded = _citizen(receipt_runtime).invoke(
                 "workitem_accept", receipt_ref, receipt_artifact_ref, receipt_item["revision"])
             assert degraded["workitem"]["status"] == "accepted"

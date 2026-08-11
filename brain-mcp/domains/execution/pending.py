@@ -4,7 +4,7 @@
 
 创始人 2026-08-06 的不变式:
 
-> **真相源只有一个(Hermes Kanban);交互触发点有两个 —— 各种手,以及 oc-cockpit。**
+> **真相源只有一个(Storage Work Unit 的 Backlog Card);交互触发点有两个 —— 各种手,以及 oc-cockpit。**
 > 而且座舱的能力**与执行体无关**:一张卡是 Hermes 原生 worker 跑的、还是 CC/Codex
 > 手跑的,在座舱上能做的事必须相同。
 
@@ -21,7 +21,7 @@
 | 层 | 谁负责 | 为什么 |
 |---|---|---|
 | 跟**执行体**说话 | **ACP**(`session/request_permission` / `options` / `outcome`) | 现成标准,零自造 |
-| 跟**人**说话(持久待人项) | **本模块 + Kanban** | ACP 是 **connection-scoped** 的:请求随连接生死。而我们的硬需求是「人可能在 live run 已经死掉之后、从另一个面回答」——**ACP 结构上给不了,也不该给** |
+| 跟**人**说话(持久待人项) | **本模块 + Backlog Card comment** | ACP 是 **connection-scoped** 的:请求随连接生死。而我们的硬需求是「人可能在 live run 已经死掉之后、从另一个面回答」——**ACP 结构上给不了,也不该给** |
 
 所以本模块 = **ACP 权限请求的持久投影**。字段直接采用 ACP 的词汇:
 
@@ -51,7 +51,7 @@ ACP 里没有独立的 "clarify" RPC —— agent 提问就是结束一轮、等
 | `permission` | `session/request_permission` | 选一个 `optionId` |
 | `input` | 一轮结束等用户输入(含手侧「我干不下去了」) | 自由文本 |
 
-## 格式(落在卡的 comment 里 —— comment 是 Kanban 已有的持久留痕)
+## 格式(落在卡的 comment 里 —— comment 是 Backlog 已有的持久留痕)
 
     OC_HITL_REQUEST
     ```json

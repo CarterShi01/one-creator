@@ -191,7 +191,7 @@ export const L0_CAPABILITIES: readonly CapabilityDescriptor[] = [
     semantic: {
       domain: "task",
       aliases: ["创建工作项", "建立业务改变"],
-      tags: ["work-item", "context", "hermes"],
+      tags: ["work-item", "context", "backlog"],
       exposure: "private",
       source_refs: ["panel/src/work-items.ts", "contract/work-item.ts"],
     },
@@ -199,7 +199,7 @@ export const L0_CAPABILITIES: readonly CapabilityDescriptor[] = [
   {
     id: "board.comment",
     title: "评论 Card",
-    summary: "向当前可见的 Hermes Card 追加一条评论，不改变执行状态。",
+    summary: "向当前可见的 Backlog Card 追加一条评论，不改变执行状态。",
     effect: "write",
     audiences: ["founder"],
     implementation_status: "implemented",
@@ -215,7 +215,7 @@ export const L0_CAPABILITIES: readonly CapabilityDescriptor[] = [
   {
     id: "board.complete",
     title: "完成 Card",
-    summary: "用当前 run-id 守卫完成一张 Hermes Card；陈旧 run 会被拒绝且不会自动重试。",
+    summary: "用当前 run-id/lease 守卫完成一张 Backlog Card；陈旧 run 会被拒绝且不会自动重试。",
     effect: "write",
     audiences: ["founder"],
     implementation_status: "implemented",
@@ -231,7 +231,7 @@ export const L0_CAPABILITIES: readonly CapabilityDescriptor[] = [
   {
     id: "board.block",
     title: "阻塞 Card",
-    summary: "用当前 run-id 守卫阻塞一张 Hermes Card；陈旧 run 会被拒绝且不会自动重试。",
+    summary: "用当前 run-id/lease 守卫阻塞一张 Backlog Card；陈旧 run 会被拒绝且不会自动重试。",
     effect: "write",
     audiences: ["founder"],
     implementation_status: "implemented",
@@ -247,7 +247,7 @@ export const L0_CAPABILITIES: readonly CapabilityDescriptor[] = [
   {
     id: "board.cancel",
     title: "取消 Card",
-    summary: "归档一张 Hermes Card 并关闭当前 run，使迟到写入被原生守卫拒绝。",
+    summary: "归档一张 Backlog Card 并关闭当前 run，使迟到写入被 lease 守卫拒绝。",
     effect: "write",
     audiences: ["founder"],
     implementation_status: "implemented",
@@ -263,7 +263,7 @@ export const L0_CAPABILITIES: readonly CapabilityDescriptor[] = [
   {
     id: "board.unblock",
     title: "放行 Card",
-    summary: "放行一张 blocked 的 Hermes Card，使其 DAG 能继续推进。这是「等你 YES」队列里每一条对应的动作。放行后由依赖决定进 ready 还是继续等父卡——不保证按完立刻有手接。",
+    summary: "放行一张 blocked 的 Backlog Card，使其 DAG 能继续推进。这是「等你 YES」队列里每一条对应的动作。放行后由依赖决定进 ready 还是继续等父卡——不保证按完立刻有手接。",
     effect: "write",
     audiences: ["founder"],
     implementation_status: "implemented",
@@ -279,7 +279,7 @@ export const L0_CAPABILITIES: readonly CapabilityDescriptor[] = [
   {
     id: "board.respond",
     title: "回答待人项",
-    summary: "回答一条 HITL 待人项：permission 类选一个 ACP option，input 类给一段文本。**与 `/next` 是同一个入口**（brain 的 `work_respond`）——真相源只有一个（Hermes Kanban 上的卡与评论），交互触发点有两个（各种手 / 座舱）。答复先落 Kanban 再解阻；live run 还在就顺带 respond 回去让它接着跑，不在就靠卡上下文冷恢复。**执行体无关**：Hermes ACP 与 CC/Codex 手提的待人项形状相同。",
+    summary: "回答一条 HITL 待人项：permission 类选一个 ACP option，input 类给一段文本。**与 `/next` 是同一个入口**（brain 的 `work_respond`）——真相源只有一个（Storage Work Unit 的 Backlog Card 与评论），交互触发点有两个（各种手 / 座舱）。答复先落 Card comment 再解阻；live run 还在就顺带 respond 回去让它接着跑，不在就靠卡上下文冷恢复。**执行体无关**：Hermes ACP 与 CC/Codex 手提的待人项形状相同。",
     effect: "write",
     audiences: ["founder"],
     implementation_status: "implemented",
@@ -295,7 +295,7 @@ export const L0_CAPABILITIES: readonly CapabilityDescriptor[] = [
   {
     id: "board.reassign",
     title: "改指派",
-    summary: "把一张 Hermes Card 交给另一个 role/hand。**running 卡会被拒**——在飞的手仍持着那个 run，改 assignee 只改标签不改所有权。要换人先取消或等它停。",
+    summary: "把一张 Backlog Card 交给另一个 role/hand。**running 卡会被拒**——在飞的手仍持着那个 lease/run，改 assignee 只改标签不改所有权。要换人先取消或等它停。",
     effect: "write",
     audiences: ["founder"],
     implementation_status: "implemented",

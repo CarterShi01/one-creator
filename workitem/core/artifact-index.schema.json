@@ -13,7 +13,7 @@
     },
     "cardRef": {
       "type": "string",
-      "pattern": "^kanban://[A-Za-z0-9][A-Za-z0-9._~-]{0,127}/[A-Za-z0-9][A-Za-z0-9._~-]{0,127}$"
+      "pattern": "^kanban://[a-z0-9](?:[a-z0-9._-]{0,62}[a-z0-9])?/wi_[a-z0-9][a-z0-9._-]*-[a-z0-9][a-z0-9-]*/[A-Za-z0-9][A-Za-z0-9._~-]{0,127}$"
     },
     "roleRef": {
       "type": "string",
@@ -21,7 +21,7 @@
     },
     "contentRef": {
       "type": "string",
-      "pattern": "^(?:repo|memory|records|kanban|https)://[A-Za-z0-9][A-Za-z0-9._~:/?#@%&=+\\-]{0,2047}$"
+      "pattern": "^(?:work|repo|memory|records|kanban|https)://[A-Za-z0-9][A-Za-z0-9._~:/?#@%&=+\\-]{0,2047}$"
     },
     "artifactId": {
       "type": "string",

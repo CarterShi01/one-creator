@@ -74,7 +74,7 @@ test("② 共享项目里看得见别人的活,且带归属徽标", async ({ pag
     const res = await fetch("/api/board/action", {
       method: "POST",
       headers: { "content-type": "application/json" },
-      body: JSON.stringify({ action: "kanban.complete", board: "shared-board", task_id: "1", run_id: 11 }),
+      body: JSON.stringify({ action: "kanban.complete", board: "shared-public/wi_shared-work", task_id: "1", run_id: 11 }),
     });
     return { status: res.status, body: await res.json() };
   });

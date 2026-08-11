@@ -108,7 +108,6 @@ class FakeRuntime:
                 "project_refs": ["project://oc"],
                 "goal_refs": ["goal://first-3-users"],
                 "role_refs": [], "hand_refs": [], "workflow_refs": [],
-                "board_refs_by_project": {},
             },
             context_unit=lambda manifest, by: self.calls.append("context_unit"),
             bind_root=self._bind_root,
@@ -225,7 +224,7 @@ def main():
     chk("⑫ 重放没有真改动 → 不落盘、不 bump revision", out["changed"] == 0, out)
 
     print("── @transition(sets=):验收 ────────────────────────────────")
-    index_ref = "work://oc/%s-daying/artifact-index.yaml" % WorkItem.get(ref).id
+    index_ref = "%s/artifact-index.yaml" % WorkItem.get(ref).context["root_ref"]
     runtime.calls.clear()
     rev = WorkItem.get(ref).revision
     out = manager.invoke("workitem_accept", ref, index_ref, rev)
@@ -249,14 +248,19 @@ def main():
     chk("⑮ 拦住的是「还没落盘」,不是「已经落了再回滚」",
         WorkItem.get(second).status == "active")
     runtime.orphans = []
-    expect("⑯ Artifact Index 不属于本项目要拒", InvariantError,
+    expect("⑯ Artifact Index 不在本 Work Unit 要拒", InvariantError,
            lambda: manager.invoke("workitem_accept", second,
                                   "repo://other/index.yaml",
                                   WorkItem.get(second).revision))
+    other_unit_ref = "work://oc/%s-other/artifact-index.yaml" % WorkItem.get(second).id
+    expect("⑰ 同项目的其它 Work Unit 也要拒", InvariantError,
+           lambda: manager.invoke("workitem_accept", second, other_unit_ref,
+                                  WorkItem.get(second).revision))
     runtime.index = {"workitem_ref": "workitem://oc/wi_deadbeef"}
-    expect("⑰ Artifact Index 指向别的 WorkItem 要拒", InvariantError,
+    canonical_index_ref = "%s/artifact-index.yaml" % WorkItem.get(second).context["root_ref"]
+    expect("⑱ Artifact Index 内容指向别的 WorkItem 要拒", InvariantError,
            lambda: manager.invoke("workitem_accept", second,
-                                  "work://oc/%s-x/artifact-index.yaml" % WorkItem.get(second).id,
+                                  canonical_index_ref,
                                   WorkItem.get(second).revision))
     runtime.index = None
 
@@ -294,7 +298,8 @@ def main():
     print("── 收割失败只吞成 warning(与孤儿闸的失败处置刻意不同)──────")
     runtime.harvest_raises = True
     runtime.calls.clear()
-    out = manager.invoke("workitem_accept", third_ref, index_ref,
+    third_index_ref = "%s/artifact-index.yaml" % WorkItem.get(third_ref).context["root_ref"]
+    out = manager.invoke("workitem_accept", third_ref, third_index_ref,
                          WorkItem.get(third_ref).revision)
     chk("㉓ 收割算不出来不该把已经 done 的单卡住",
         WorkItem.get(third_ref).status == "accepted" and "error" in out["harvest"], out["harvest"])

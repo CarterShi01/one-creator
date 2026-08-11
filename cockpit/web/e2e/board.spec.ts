@@ -15,12 +15,12 @@ const detail = {
 
 test("Card 正文只在点击图节点后按需读取，关闭后不留在页面", async ({ page }) => {
   let detailReads = 0;
-  await page.route("**/api/board/card/312?board=one-creator", async (route) => {
+  await page.route("**/api/board/card/312?board=one-creator%2Fwi_fixture_projection-cockpit", async (route) => {
     detailReads += 1;
     await route.fulfill({ status: 200, contentType: "application/json", body: JSON.stringify(detail) });
   });
 
-  await page.goto("/?v=run&run=one-creator%3A312");
+  await page.goto("/?v=run&run=one-creator%2Fwi_fixture_projection-cockpit%3A312");
   expect(detailReads).toBe(0);
   await expect(page.getByText(detail.body)).toHaveCount(0);
 
@@ -39,7 +39,7 @@ test("Card 动作先 preview；stale complete 单次提交且不自动重试", a
   let detailReads = 0;
   let writes = 0;
   let submitted: Record<string, unknown> | null = null;
-  await page.route("**/api/board/card/312?board=one-creator", async (route) => {
+  await page.route("**/api/board/card/312?board=one-creator%2Fwi_fixture_projection-cockpit", async (route) => {
     detailReads += 1;
     await route.fulfill({ status: 200, contentType: "application/json", body: JSON.stringify(detail) });
   });
@@ -53,7 +53,7 @@ test("Card 动作先 preview；stale complete 单次提交且不自动重试", a
     });
   });
 
-  await page.goto("/?v=run&run=one-creator%3A312");
+  await page.goto("/?v=run&run=one-creator%2Fwi_fixture_projection-cockpit%3A312");
   await page.getByRole("button", { name: "查看 Card 详情:dumper 接 usage 探头" }).click();
   const dialog = page.getByRole("dialog", { name: "dumper 接 usage 探头" });
   await expect(dialog.getByRole("button", { name: "预览评论" })).toBeVisible();
@@ -71,7 +71,7 @@ test("Card 动作先 preview；stale complete 单次提交且不自动重试", a
   expect(writes).toBe(1);
   expect(submitted).toEqual({
     action: "board.complete",
-    board: "one-creator",
+    board: "one-creator/wi_fixture_projection-cockpit",
     task_id: "312",
     result: "完成并通过验收",
     expected_run_id: 9012,

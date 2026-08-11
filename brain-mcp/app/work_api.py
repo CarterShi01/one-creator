@@ -293,7 +293,7 @@ def register(mcp, *, io, persona=None):
         """列出**现在等人处理的待人项**(HITL),跨板、只回你自己的、已扣掉答过的。
 
         这是 `/next` 与 oc-cockpit **共用的同一个读端点** —— 真相源只有一个
-        (Hermes Kanban 上的卡与评论),交互触发点有两个(手 / 座舱)。
+        (Storage Work Unit 的 Backlog Card 与评论),交互触发点有两个(手 / 座舱)。
 
         **执行体无关**:一条待人项是 Hermes ACP run 提的(`source=acp`)还是
         CC/Codex 手提的(`source=hand`),形状完全一样;`source` 只影响答复时

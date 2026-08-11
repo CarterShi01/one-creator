@@ -307,11 +307,12 @@ class ContextReader:
         if slug not in visible or workitem.get("status") != "accepted":
             return self._not_found(ref)
         index_ref = workitem.get("artifact_index_ref")
-        if not isinstance(index_ref, str) or not index_ref.startswith("repo://%s/" % slug):
+        if not isinstance(index_ref, str) or not index_ref.startswith("work://%s/" % slug):
             return self._not_found(ref)
-        index_path = self._repo_path(index_ref, visible)
-        if index_path is None:
+        resolved_index = memory_space.resolve(index_ref)
+        if resolved_index is None:
             return self._not_found(ref)
+        index_path = Path(resolved_index)
         try:
             index = yaml.safe_load(index_path.read_text(encoding="utf-8")) or {}
             if _repo.workitem_api().artifact_index_errors(index):

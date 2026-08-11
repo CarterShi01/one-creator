@@ -15,7 +15,7 @@ import { test, expect } from "@playwright/test";
  *   随之而来的守卫,都是"别把 X 说成 Y"这一类:
  *     · 筛选两排在**两个分辨率下都在** —— 它们曾被看板的 early return 整排吃掉;
  *     · 没有执行图的工作项要**说出原因**,且**不断言**是哪一种原因;
- *     · 不在任何工作项子图里的卡要**单独列出**且不可点(端点认不出它们,点了必然 404);
+ *     · Work Unit 板按整板归属，不能把 root 子图外的同板卡误报成“未归属”;
  *     · 切不动的时候(partner 没有 root_card)要**退回项目板**,不是给 N 个灰盒子。
  */
 
@@ -139,18 +139,13 @@ test("没有执行图的工作项说出原因,且不断言是哪一种", async (
   await expect(page.getByText(/这两种从这里分不出来/).first()).toBeVisible();
 });
 
-test("不属于任何工作项的卡单独列出,且不可点", async ({ page }) => {
+test("Work Unit 板整板归属,不再把同板旁支误报成未归属", async ({ page }) => {
   await page.goto(`${RUNS}&bv=board`);
   const orphan = page.getByRole("region", { name: /^未归属工作项的卡 / });
-  await expect(orphan).toBeVisible();
-  // 这两张卡在项目板上但不在任何工作项子图里 —— 按工作项切板后它们会整个消失,
-  // 静默丢掉就是把"有"显示成"没有"
-  await expect(orphan.getByText("新需求待分诊")).toBeVisible();
-  await expect(orphan.getByText("排期中的清理")).toBeVisible();
-  // 不可点是结构性的:卡详情端点只认得出现在某张子图里的卡
-  await expect(orphan.locator("button")).toHaveCount(0);
-  // fixture 里有一张 truncated 的图 ⇒ 归属算不准,措辞必须软化,不能断言"不属于任何工作项"
-  await expect(orphan.getByText(/归属算不准/)).toBeVisible();
+  await expect(orphan).toHaveCount(0);
+  const exact = boardOf(page, WI);
+  await expect(exact.getByText("新需求待分诊")).toBeVisible();
+  await expect(exact.getByText("排期中的清理")).toBeVisible();
 });
 
 test("WorkItem 详情可下钻到自己的看板,返回时作用域不残留", async ({ page }) => {
@@ -168,19 +163,19 @@ test("WorkItem 详情可下钻到自己的看板,返回时作用域不残留", a
   await expect(page.getByText(/只看工作项/)).toHaveCount(0);
 });
 
-test("独占板走精确路径,项目板上的活标出「子图近似」", async ({ page }) => {
+test("完整板走精确路径,板详情缺失时标出「子图近似」", async ({ page }) => {
   /*
-   * ADR 0087 修订之后有**两条**路,UI 必须分得出:
-   *   · 独占板(板名 == WorkItem id)→ 板上的卡就是它的卡,六列即精确答案;
-   *   · 还挂在项目板上的存量活 → 只能靠执行子图近似圈卡(只含 root 的祖先)。
+   * fresh cutover 后每件活都独占 `<project>/<unit>` 板，但读源仍有**两条**路:
+   *   · 完整板详情可用 → 六列是精确答案;
+   *   · 板详情暂缺 → 只能靠 root 执行子图近似圈卡(只含 root 的祖先)。
    * 近似当精确用,人会照着一份可能缺卡的板做决定 —— 而两者长得一模一样,不标就分不出。
    */
-  // 未收束档里全是存量活 → 每块板都该带「子图近似」
+  // fixture 刻意不给部分活完整板详情 → 必须带「子图近似」
   await page.goto(`${RUNS}&bv=board`);
   const approx = page.getByRole("region", { name: /^工作项看板 / }).filter({ hasText: "子图近似" });
   expect(await approx.count()).toBeGreaterThan(0);
 
-  // 已完成档里那个活独占自己的板 → 精确路径,**不带**近似标
+  // 已完成档里完整板详情可用 → 精确路径,**不带**近似标
   await page.goto(`${RUNS}&bv=board&st=done`);
   const exact = page.getByRole("region", { name: /^工作项看板 / });
   await expect(exact).toHaveCount(1);
@@ -192,8 +187,8 @@ test("独占板走精确路径,项目板上的活标出「子图近似」", asyn
   await expect(exact.locator(".oc-board-card", { hasText: "补 workflow 回归用例" })).toBeVisible();
 });
 
-test("独占板的卡不会被算进「未归属」", async ({ page }) => {
-  // 板名即归属,整块板都有主 —— 不该再出现在未归属清单里
+test("Work Unit 板的卡不会被算进「未归属」", async ({ page }) => {
+  // `<project>/<unit>` 即归属,整块板都有主 —— 不该再出现在未归属清单里
   await page.goto(`${RUNS}&bv=board`);
   const orphan = page.getByRole("region", { name: /^未归属工作项的卡 / });
   await expect(orphan.getByText("收口 Workflow 第二运行时")).toHaveCount(0);
@@ -210,7 +205,7 @@ test("图库懒加载:不进图就不请求 cytoscape", async ({ page }) => {
 });
 
 test("执行子图渲染出画布与图例", async ({ page }) => {
-  await page.goto("/?v=run&run=one-creator%3A318");
+  await page.goto("/?v=run&run=one-creator%2Fwi_fixture_projection-cockpit%3A318");
   await expect(page.getByRole("heading", { name: "运行详情" })).toBeVisible();
   const graph = page.getByRole("region", { name: "执行子图" });
   await expect(graph.getByLabel("执行子图画布")).toBeVisible();

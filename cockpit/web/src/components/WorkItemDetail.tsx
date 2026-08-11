@@ -32,7 +32,7 @@ const EXECUTION_LABEL: Record<WorkItemProjection["execution_state"], string> = {
 function exceptionLabel(item: WorkItemProjection["exceptions"][number]): string {
   switch (item.kind) {
     case "binding-failed": return "Root Card 绑定失败";
-    case "graph-unavailable": return "Hermes 执行图不可用";
+    case "graph-unavailable": return "Backlog 执行图不可用";
     case "blocked-cards": return `${item.count} 张 Card 阻塞`;
     case "graph-truncated": return "执行计数不完整";
     case "unknown-card-status": return `${item.count} 张 Card 状态未知`;
@@ -121,9 +121,9 @@ export function WorkItemDetail({ item, graphs, onBack, canWrite, onChanged, onOp
 
       <PolicyRefs item={item} />
 
-      <section className="grid gap-2 border-t pt-3" aria-label="Hermes 执行边界" style={{ borderColor: "var(--line)" }}>
-        <div className="flex items-center gap-2"><GitBranch size={14} aria-hidden /><h3 className="m-0 text-[12px] font-semibold" style={{ color: "var(--ink-dim)" }}>Hermes 执行</h3></div>
-        <p className="m-0 text-xs leading-5" style={{ color: "var(--muted)" }}>细粒度 Card、DAG、Run、重试、改派、评论和历史由 Hermes 看板管理。</p>
+      <section className="grid gap-2 border-t pt-3" aria-label="Card 执行边界" style={{ borderColor: "var(--line)" }}>
+        <div className="flex items-center gap-2"><GitBranch size={14} aria-hidden /><h3 className="m-0 text-[12px] font-semibold" style={{ color: "var(--ink-dim)" }}>Card 执行</h3></div>
+        <p className="m-0 text-xs leading-5" style={{ color: "var(--muted)" }}>细粒度 Card 与 DAG 由 Work Unit 内的 Backlog 管理；claim、Run 与待人项由 Brain 定序。</p>
         <div className="flex flex-wrap gap-2">
           {/*
             站内下钻入口(ADR 0083 §6)。`root_card` 为 null 时**不渲染** —— 那意味着

@@ -231,7 +231,7 @@ def main():
     print("── 嵌套对象:context / execution_policy / runtime / ask ────")
     rejects("㉖ context 缺 revision 键要拒", context__revision=_DELETE)
     rejects("㉗ context.root_ref 形状非法要拒", context__root_ref="work://oc/nope")
-    accepts("㉗ context.root_ref 收 repo:// 存量形态",
+    rejects("㉗ context.root_ref 拒绝 fresh cutover 前的 repo:// 形态",
             context__root_ref=("repo://oc/docs/work/"
                                "wi_000000000000000000000000000000aa-daying"))
     rejects("㉘ context 多一个键要拒", context__where="laptop")
@@ -311,6 +311,15 @@ def main():
             runtime={**base()["runtime"], "binding_state": "bound",
                      "root_card_ref": ("kanban://oc/"
                                        "wi_000000000000000000000000000000aa-other/c1")})
+
+    rejects("⑫ Context unit 不属于本 WorkItem id 要拒",
+            context={"root_ref": "work://oc/wi_other-daying", "revision": None},
+            runtime={**base()["runtime"], "board_ref": "kanban://oc/wi_other-daying"})
+    rejects("⑫ Artifact Index 不在同一 Work Unit 要拒",
+            artifact_index_ref="work://oc/wi_other-daying/artifact-index.yaml")
+    rejects("⑫ Artifact Index 文件名非规范值要拒",
+            artifact_index_ref=("work://oc/wi_000000000000000000000000000000aa-daying/"
+                                "index.yaml"))
 
     rejects("⑬ accepted 却没绑 root Card 要拒", status="accepted")
     rejects("⑭ accepted 却没有 artifact_index_ref 要拒",

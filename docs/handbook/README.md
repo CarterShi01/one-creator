@@ -51,12 +51,12 @@ python brain-mcp/app/semantic/compiler/inventory.py --cockpit-root ../oc-cockpit
 | `concept.system.cockpit` | concept | 系统在人的吸收上限上的生命周期投影；把无界底层压成收件箱、运行、记录、地图和常驻意图入口。 | verified | deployed |
 | `concept.system.one-creator` | concept | 超级个体的上下文操作系统；在人与 Agent 的边界上把上下文编译到接收者恰好能吸收、又不丢核心意图的分辨率。 | verified | deployed |
 | `concept.system.semantic-catalog` | concept | 当前系统真相面向 Cockpit Bot 的有界语义投影；按问题检索少量概念、页面、动作和后台 trace 卡片。 | verified | not_deployed |
-| `concept.task.hermes-card` | concept | Hermes 本地 Task 的物理形态；持有状态、依赖边、事件和 current_run_id，是本地执行权威。 | verified | deployed |
+| `concept.task.card` | concept | Storage Work Unit 内的细粒度执行节点；Backlog markdown 持有状态、依赖边、评论与结果。 | verified | deployed |
 | `concept.task.record` | concept | metadata-only 的持久回执索引；保存发生了什么、谁做、结果、证据引用和 domain mutation approval receipt，不复制源正文或草案 payload。 | verified | deployed |
-| `concept.task.run` | concept | Hermes Card 的一次具体执行尝试；由 task_runs/current_run_id 持有并发、结果和终止事实。 | verified | deployed |
-| `concept.task.task` | concept | Hermes Kanban 内的本地执行单元；物理形态是 Card，依赖关系在 task_links，尝试在 task_runs。 | verified | deployed |
+| `concept.task.run` | concept | Backlog Card 的一次具体执行尝试；由 principal oc.db 的 lease/run-event 持有并发与事件事实。 | verified | deployed |
+| `concept.task.task` | concept | OC 的本地执行单元；物理形态是 Storage Work Unit 内的 Backlog Card，依赖关系也落在 Backlog markdown。 | verified | deployed |
 | `concept.task.work-item` | concept | 一次完整业务改变及其 Project 级共享 Context、执行约束、正式 Artifact 与整体验收对象。 | verified | unknown |
-| `concept.team.agent` | concept | 可被 Hermes Card 分配职责的逻辑身份；通过 Team Role/AgentCard 表达，与具体 Engine、Hand 和 Machine 解耦。 | verified | deployed |
+| `concept.team.agent` | concept | 可被 Backlog Card 分配职责的逻辑身份；通过 Team Role/AgentCard 表达，与具体 Engine、Hand 和 Machine 解耦。 | verified | deployed |
 | `concept.team.engine` | concept | 执行 Agent 的软件类型，例如 Hermes、Claude Code 或 Codex；可替换，不等于逻辑 Agent 或具体运行席位。 | verified | deployed |
 | `concept.team.profile` | concept | Agent 身份在某平台上的配置包；组合 SOUL、模型、记忆、skills、工具和凭据，但不是文件系统安全沙箱。 | verified | deployed |
 | `concept.team.team` | concept | 管理 Agent 身份、角色路由和可分发能力资源的声明域；回答“谁能做、缺什么本事”。 | verified | deployed |

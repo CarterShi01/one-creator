@@ -2,26 +2,26 @@ schema_version: 1
 id: concept.task.task
 kind: concept
 title: Task
-summary: Hermes Kanban 内的本地执行单元；物理形态是 Card，依赖关系在 task_links，尝试在 task_runs。
+summary: OC 的本地执行单元；物理形态是 Storage Work Unit 内的 Backlog Card，依赖关系也落在 Backlog markdown。
 domain: task
-meaning: 本地“怎么执行”的唯一 authority；由 Hermes 持有状态、DAG、当前 run 与事件，Brain 不复制第二套 Store。
+meaning: 本地“怎么执行”的 authority；Backlog 持 Card/DAG，principal oc.db 持 lease/run-event，Brain 不复制第二套 Store。
 not:
   - 不是 WorkItem；WorkItem 管业务目标、共享 Context 和整体验收。
   - 不是 Run；同一 Task/Card 可以有多次 Run。
-aliases: [本地任务, Hermes Task]
-tags: [hermes, kanban, dag, authority]
+aliases: [本地任务, 执行任务]
+tags: [backlog, kanban, dag, authority]
 implementation_status: verified
 deployment_status: deployed
 audiences: [founder, partner]
 exposure: scoped
 source_refs:
   - docs/design/workitem-execution.md
-  - brain-mcp/domains/execution/kanban_tools.py
+  - brain-mcp/domains/execution/kanban_backlog_facade.py
 deployment_evidence:
   - brain-mcp/tests/selftest_runs_projection.py
 relations:
   belongs_to: [concept.project.project]
-  represented_by: [concept.task.hermes-card]
+  represented_by: [concept.task.card]
   attempted_by: [concept.task.run]
   produces: [concept.memory.artifact, concept.task.record]
-last_reconciled: "2026-07-31"
+last_reconciled: "2026-08-12"

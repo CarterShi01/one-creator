@@ -20,7 +20,7 @@ source_refs:
   - workitem/core/artifact-index.schema.json
   - brain-mcp/app/context_reader.py
 relations:
-  produced_by: [concept.task.hermes-card]
+  produced_by: [concept.task.card]
   accepted_by: [concept.task.work-item]
   indexed_by: [concept.task.record]
-last_reconciled: "2026-07-31"
+last_reconciled: "2026-08-12"

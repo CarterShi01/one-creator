@@ -100,7 +100,6 @@ def _wire_fake_runtime():
         "goal_refs": [],
         "role_refs": ["agent://cto"],
         "hand_refs": [], "workflow_refs": [],
-        "board_refs_by_project": {},
     }
     configure_ports(**ports)
     return runtime
@@ -194,11 +193,12 @@ def main():
                    and r.get("approval_choice") == "once"
                    and r.get("approval_source") == "cockpit:workitem"
                    for r in rows), rows
+        artifact_ref = "%s/artifact-index.yaml" % entry["context"]["root_ref"]
         accepted = await cockpit.tools["workitem_accept"](
-            workitem_ref=ref, artifact_index_ref="repo://one-creator/index.yaml",
+            workitem_ref=ref, artifact_index_ref=artifact_ref,
             expected_revision=rev + 1)
         assert accepted["workitem"]["status"] == "accepted", accepted
-        assert accepted["workitem"]["artifact_index_ref"] == "repo://one-creator/index.yaml", accepted
+        assert accepted["workitem"]["artifact_index_ref"] == artifact_ref, accepted
         # 收据断言从「fake 说 ok」改成**盯 outcome** —— 共用 harness 的 receipt 端口
         # 回的是 `{"outcome": ...}`。守的性质更准:盖的是「accepted」这一章。
         assert accepted["receipt"]["outcome"] == "accepted", accepted
