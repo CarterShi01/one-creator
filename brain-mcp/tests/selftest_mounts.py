@@ -226,6 +226,15 @@ def main():
               all(name in mounts and mounts[name]["ro"] for name in required),
               str({name: (mounts.get(name) or {}).get("raw", "未挂载") for name in required}))
 
+    # disclosure_catalog.py 在 import persona 时就读取仓根生成物；它不是某条晚到的
+    # HTTP 路径。所有挂入 brain-mcp 代码、可能加载进程内 Brain 的常驻容器都必须
+    # 同时拿到只读 `.gen`，否则表现为容器启动即重启循环。
+    for svc in SERVICES + ("hermes-agent", "hermes-webui"):
+        mounts = service_mounts(svc, doc)
+        check(f"[{svc}] Brain disclosure catalog 只读挂载",
+              ".gen" in mounts and mounts[".gen"]["ro"],
+              (mounts.get(".gen") or {}).get("raw", "未挂载"))
+
     for svc, target in (("hermes-agent", "/home/hermes/.hermes"),
                         ("hermes-webui", "/home/hermeswebui/.hermes")):
         provider = target_mount(svc, doc, target)
