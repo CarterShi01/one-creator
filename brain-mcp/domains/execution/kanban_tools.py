@@ -489,7 +489,7 @@ def create(title, assignee=None, body=None, board=None, db_path=None, skills=Non
     """Create (stage) a card — low-level primitive (Hermes orchestrates via its own native
     kanban; this is used internally / by selftests). Hands don't create cards (ADR 0009).
 
-    ``skills`` tags the card (e.g. [DISCUSS_SKILL]) so the patched dispatcher routes it to the
+    ``skills`` tags the card (e.g. [BRIDGE_SKILL]) so the patched dispatcher routes it to the
     handoff worker (bridge → discuss driver) instead of a native LLM worker (_handoff_worker_argv)."""
     if not (title or "").strip():
         return {"error": "empty title"}
@@ -816,8 +816,9 @@ def board_digest(board=None, since_event_id=0, db_path=None, limit=20):
 
 # ── bridge:外部手 = 原生 worker 等信号(ADR bridge)─────────────────────────────────────
 BRIDGE_SKILL = "external-bridge"   # 带这个 skill 的卡 → dispatcher spawn bridge,不是 LLM worker
-DISCUSS_SKILL = "discuss"          # 带这个 skill 的卡 → bridge 再分流到议事 driver(oc-discuss.py --card-worker)
-                                   # 路由前置:hermes-home/config.yaml 设 kanban.handoff_skill: discuss(见 ADR 0032)
+# 注:`DISCUSS_SKILL` 删于 2026-08-11(ADR 0111)。议事改同步执行后不再建卡,
+#     它的两个消费者(bridge 的 skill 分流、oc-discuss 的 --card-worker)一并删除;
+#     `hermes-home/config.yaml` 的 `kanban.handoff_skill: discuss` 也随之无意义。
 SIGNAL_KINDS = {"done", "blocked", "failed"}
 
 

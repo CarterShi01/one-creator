@@ -1,5 +1,24 @@
 """brain-mcp · bridge worker — external-hand execution AS a native Hermes worker.
 
+⚠️ **退役中(2026-08-11)。本文件现在只剩一层 Hermes shim。**
+
+它的另一件职责(议事卡 skill 分流)已随 ADR 0111 删除 —— 那是它唯一**不是**为了迁就
+Hermes worker 生命周期而存在的东西。剩下的每一条约束(见下面 HARD CONSTRAINTS)
+都是 `kanban_db` reclaim 逻辑的形状,而 ADR 0110 阶段 D 已经把它们逐条重建在别处:
+
+    claim / run-id      → `work_lease.acquire` / `verify`
+    heartbeat / reclaim → 租约 TTL + 过期淘汰
+    手的 done/blocked   → `oc.db` 的 OUTBOX(`run_outbox`)
+    complete 的守卫     → `work_lease.verify`(迟到的 complete 在那里被拒)
+
+**为什么还没删**:开关 `OC_CARD_BACKEND` 默认仍是 `hermes`,而在那条路径上
+**本文件仍是外部手唯一的执行载体**(经 `infra/build/patches/0001-kanban-handoff-worker.patch`
+给 `_default_spawn` 加的那一支 + `hermes-home/config.yaml` 的 `kanban.handoff_worker_cmd`)。
+先删它 = 打断在跑的系统。删除条件 = **开关翻默认 + 存量 Hermes 卡排空**。
+
+⚠️ 删除时一并处理:`docs/TODO.md` 的「bridge.py 常驻进程堆积」(每张派发卡一个常驻阻塞
+进程、`max_wait_seconds` 默认 None = 无超时,实测 1.4 小时堆 36 个)—— 那条 TODO 会随本文件消失。
+
 The dispatcher spawns THIS (instead of `hermes -p chat`) for cards routed to an EXTERNAL
 interactive hand (CC/Codex, human-driven). It is NOT an LLM agent — it's a cheap, non-LLM
 process that holds the card's NATIVE run open while a human does the work in interactive ②,
@@ -42,7 +61,7 @@ if _SRC and _SRC not in sys.path:
 
 DONE, BLOCKED, FAILED = "done", "blocked", "failed"
 BRIDGE_SKILL = K.BRIDGE_SKILL   # cards carrying this skill spawn a bridge, not an LLM worker
-DISCUSS_SKILL = K.DISCUSS_SKILL  # cards with this skill → run the discuss driver, not the wait-loop (v1, ADR 0032)
+# 注:`DISCUSS_SKILL` 随议事同步化删除(ADR 0111)—— 议事不再建卡,这里没有可分流的东西。
 
 # 外部手报了 done 却没回传任何交接时,写进卡的 result(→ 成为下游子卡的 parent-handoff)的占位符。
 # 关键:它必须**自描述**。旧值是 "done (external hand)",下游子卡会把这七个字当成上游的真实产出读
@@ -268,18 +287,12 @@ def main():
     except Exception:
         pass
 
-    # 议事卡分流(v1, ADR 0032):带 discuss skill 的卡不是"占位等人驱动",而是跑议事 driver
-    # (oc-discuss --card-worker)。本进程 = 配置的 handoff_worker_cmd(单一入口),按 skill 二次分发
-    # → 零改补丁、零改部署配置。driver 完成卡后本进程随之干净退出(卡已 done,不触发 crash 断路器)。
-    info0 = K.get(card, board=board) or {}
-    if DISCUSS_SKILL in (info0.get("skills") or []):
-        import subprocess
-        script = os.environ.get(
-            "OC_DISCUSS_SCRIPT",
-            os.path.join(os.path.dirname(os.path.abspath(__file__)), "oc-discuss.py"))  # restructure: sibling(同 bridge/dispatch/)
-        print(f"bridge {card}: discuss skill → 起议事 driver {os.path.basename(script)}")
-        r = subprocess.run([sys.executable, os.path.abspath(script), "--card-worker"], env=dict(os.environ))
-        sys.exit(r.returncode)
+    # ★ 2026-08-11(ADR 0111):**议事卡分流已删除。**
+    #   此前这里按 `discuss` skill 二次分发到 `oc-discuss.py --card-worker`。
+    #   议事已改为同步执行(`/ask` 视角维的召集档),**不再建议事卡** —— 这条分支没有生产者了。
+    #   删前实测:全部 139 个 kanban 库共 61 张 discuss 卡,**未终态 0 张**,不会遗留孤儿。
+    #   这曾是 bridge 唯一一件**非 Hermes-shim** 的职责;它没了之后,
+    #   本文件只剩那层代持 shim(见模块 docstring 的退役说明)。
 
     interval = int(os.environ.get("OC_BRIDGE_INTERVAL_SECONDS", "120"))
     signal_poll = int(os.environ.get("OC_BRIDGE_SIGNAL_POLL_SECONDS", "5"))
