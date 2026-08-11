@@ -1,5 +1,5 @@
 ---
-id: "0109"
+id: "0110"
 title: "看板不是采购件:Backlog.md 当 markdown 承载层、oc.db 升格为权威定序、第 2 层按「边」切成一张卡上的四条通信边"
 status: proposed
 date: 2026-08-11

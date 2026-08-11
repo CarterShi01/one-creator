@@ -89,7 +89,7 @@ S0 ✅
 | **S6** | `FINDING → INHERITED` 沿 DAG 编译器 | ✅ **已完成**（可重算/可注入/只吃直接依赖） |
 | **S7** | 关单分流器（→ adr / design / learn_deposit） | ✅ **已完成**（只问 FINDING、不做硬门） |
 | **S8** | carrier 表 / 文种闭集收敛 + 旧文种退役 | ⛔ **刻意未做**——必须在 S4 切换之后（见 §12.2） |
-| **S9** | 立 ADR + 改 `docs/design/` | 🟡 **ADR 0109 已立（proposed）**；`docs/design/` 待 S4 落定 |
+| **S9** | 立 ADR + 改 `docs/design/` | 🟡 **ADR 0110 已立（proposed）**；`docs/design/` 待 S4 落定 |
 
 > ⚠️ **别把 S6 的「验证」和「实现」混为一谈。** `FINDING → INHERITED` 的**验证**在 P0（scratchpad，零 OC 改动）；它的**实现**在 P4（要有 Backlog 卡才能承载四条边）。这是本计划里唯一一处"验证与实现隔了整整三个阶段"的地方，也正是它必须在 P0 就验的理由。
 
@@ -783,7 +783,7 @@ if os.environ.get("OC_CARD_BACKEND") == "backlog":
 | 2 | **混合那 9 个函数的两段式改造** | 同上——它们要改成「先 `oc.db` 判 run，再写卡」，正是回归网最该守的地方 |
 | 3 | **`hermes-webui` 退役** | 它是 vendored 容器、读 Hermes 的 `kanban.db`。退役方式（停用 / 只读+横幅）是**部署决策**，且必须与 S4 同批次 |
 | 4 | **S8 声明面收敛** | 旧五文种模板**现在还在被活着的 Hermes 路径用**。在切换之前删它们会打断在跑的系统。必须在 1 之后 |
-| 5 | **改 `docs/design/`** | 法则 5：ADR 落定前不改。ADR 0109 目前是 `proposed`，转 `accepted` 的前提就是 1–4 |
+| 5 | **改 `docs/design/`** | 法则 5：ADR 落定前不改。ADR 0110 目前是 `proposed`，转 `accepted` 的前提就是 1–4 |
 
 ### 12.3 顺带修掉的既有问题
 

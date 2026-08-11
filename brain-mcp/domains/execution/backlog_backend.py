@@ -86,9 +86,46 @@ def binary():
     return shutil.which("backlog")
 
 
+# ── memory 空间的位置端口 ────────────────────────────────────────────────
+#
+# ★ 2026-08-11:原来这里直接 `import memory_space`,撞结构不变量 2
+#   「域之间不互相 import,跨域只经 ref」(`selftest_architecture`;
+#   那条闸的 `KNOWN_VIOLATIONS` 要求恒为空 —— 四条结构不变量是防线,不是债务账本)。
+#
+#   execution 需要的不是 memory 这个模块,是**「一个 unit 住在哪」**这件事。
+#   写成端口,execution 就不必知道它落在中心 Memory 空间还是别处 ——
+#   与 plan_tools 的 `register_roster_port`、workitem 的 `configure_ports` 同一形状。
+_SPACE = {}
+
+
+def register_memory_space(*, projects=None, units=None, unit_dir=None):
+    """组装层注入 memory 空间的三个位置查询(见 `app/wiring.py`)。"""
+    _SPACE.update({k: v for k, v in
+                   {"projects": projects, "units": units, "unit_dir": unit_dir}.items()
+                   if v is not None})
+
+
+def _space(name):
+    port = _SPACE.get(name)
+    if port is None:
+        raise RuntimeError(
+            "memory_space.%s 端口未注入 —— execution 不直接依赖 memory 域,"
+            "brain-mcp 应在 wiring 里 register_memory_space(%s=…)" % (name, name))
+    return port
+
+
+def projects():
+    """中心 Memory 空间里的项目名 —— 经端口。"""
+    return _space("projects")()
+
+
+def units(project):
+    """某项目下的 unit 名 —— 经端口。"""
+    return _space("units")(project)
+
+
 def _unit_dir(project, unit):
-    import memory_space
-    return memory_space.unit_dir(project, unit)
+    return _space("unit_dir")(project, unit)
 
 
 def backlog_dir(project, unit):

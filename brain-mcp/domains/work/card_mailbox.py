@@ -46,8 +46,64 @@ if _BRAIN not in sys.path:
     sys.path.insert(0, _BRAIN)
 import _paths  # noqa: F401,E402
 
-import backlog_backend as B  # noqa: E402
 import work_lease as LEASE  # noqa: E402
+
+# ── 卡后端端口 ───────────────────────────────────────────────────────────
+#
+# ★ 2026-08-11:原来是 `import backlog_backend as B`(domains/execution),
+#   撞结构不变量 2「域之间不互相 import,跨域只经 ref」。
+#
+#   而且耦合比一次 import 更深:用到的四样里有**两个私有成员**
+#   (`_cli` 与 `_WRITE_LOCK`)—— work 域伸手进 execution 的内部,
+#   还持着它的写锁。那是一条**隐式契约**:"谁改卡,谁必须与后端的写串行"。
+#   端口化不是绕开耦合,是把那条隐式契约**变成显式的四格**:
+#
+#       get_card / list_cards  读
+#       run_cli                写(经后端自己的 CLI)
+#       write_lock             与后端的写串行 —— 必须是**同一把锁**,不能各持各的
+#
+#   接线在 `app/wiring.py`。没注入就响亮失败,不给默认实现。
+_BACKEND = {}
+
+
+def register_card_backend(*, get_card=None, list_cards=None, run_cli=None, write_lock=None):
+    """组装层注入卡后端(今天是 `execution/backlog_backend`)。"""
+    _BACKEND.update({k: v for k, v in
+                     {"get_card": get_card, "list_cards": list_cards,
+                      "run_cli": run_cli, "write_lock": write_lock}.items()
+                     if v is not None})
+
+
+def _backend(name):
+    port = _BACKEND.get(name)
+    if port is None:
+        raise RuntimeError(
+            "卡后端的 %s 端口未注入 —— work 不直接依赖 execution,"
+            "brain-mcp 应在 wiring 里 register_card_backend(%s=…)" % (name, name))
+    return port
+
+
+class _B:
+    """把端口包成旧的 `B.` 形状 —— 调用点一个字不用改,读起来仍是"问后端要"。"""
+
+    @staticmethod
+    def get_card(*a, **kw):
+        return _backend("get_card")(*a, **kw)
+
+    @staticmethod
+    def list_cards(*a, **kw):
+        return _backend("list_cards")(*a, **kw)
+
+    @staticmethod
+    def _cli(*a, **kw):
+        return _backend("run_cli")(*a, **kw)
+
+    @property
+    def _WRITE_LOCK(self):
+        return _backend("write_lock")
+
+
+B = _B()
 
 # 每条边的接收者分辨率。同一张卡,两种投影,**零重复真相**:
 # 手只吃 agent 那半(意图保真、不被过程噪音淹),人只看 human 那半(exception-first、一眼可决)。

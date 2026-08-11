@@ -110,4 +110,6 @@
 | [0105](0105-context-is-a-citizen-its-declaration-data-is-misplaced.md) | Context 是一级公民,不是元规范:它填不满骨架第一段是因为声明数据放错了地方(在 domain.yaml,不在 core/) | ✅ accepted | 2026-08-10 | founder |  |
 | [0106](0106-project-lifecycle-status-axis-and-closed-set-discipline.md) | Project 补 `status` 退场轴,并把「闭集只收活的」定成三个公民共用的一条纪律 | ✅ accepted | 2026-08-10 | founder |  |
 | [0107](0107-manager-tasks-is-an-orphan-field-delete-it-and-widen-the-orphan-gate.md) | `manager.tasks` 是孤儿字段:删掉它,并把孤儿闸扩到 `domain-manifest.schema.json` | ✅ accepted | 2026-08-10 | founder |  |
+| [0108](0108-workitem-schema-stays-the-reason-it-was-kept-is-gone-two-others-are-not.md) | `workitem.schema.json` 留着:当初留它的理由没了,另外两个还在 | ✅ accepted | 2026-08-11 | founder |  |
 | [0109](0109-project-intent-is-project-internal-normative-graph.md) | Project Intent 是 Project 内部的一等规范图，Goal 仍是业务上游 | ✅ accepted | 2026-08-11 | founder |  |
+| [0110](0110-backlog-markdown-carrier-ocdb-sequencing-card-mailbox.md) | 看板不是采购件:Backlog.md 当 markdown 承载层、oc.db 升格为权威定序、第 2 层按「边」切成一张卡上的四条通信边 | 🟡 proposed | 2026-08-11 | founder |  |

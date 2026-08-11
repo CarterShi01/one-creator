@@ -45,6 +45,20 @@ def wire():
     # assignee 判据源:execution 只要「合法角色名闭集」这件事,不该 import team
     # (结构不变量 2:跨域只经 ref)。接线是组装层的活 —— 就是这里。
     plan_tools.register_roster_port(team_tools.roster_role_names)
+    # execution 只要「一个 unit 住在哪」,不该 import memory 域(结构不变量 2)。
+    import backlog_backend
+    import memory_space
+    backlog_backend.register_memory_space(projects=memory_space.projects,
+                                          units=memory_space.units,
+                                          unit_dir=memory_space.unit_dir)
+    # work 的卡信箱不该 import execution —— 同上,把那条隐式契约接成显式四格。
+    # ⚠️ `write_lock` 必须是后端**那一把**锁,不能新建一把:卡信箱的写与后端的写
+    #    要串行,各持各的等于没锁。
+    import card_mailbox
+    card_mailbox.register_card_backend(get_card=backlog_backend.get_card,
+                                       list_cards=backlog_backend.list_cards,
+                                       run_cli=backlog_backend._cli,
+                                       write_lock=backlog_backend._WRITE_LOCK)
     workitem_service.configure_ports(
         kanban_factory=lambda: kanban_tools,
         record_append=records_tools.append,

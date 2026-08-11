@@ -61,6 +61,15 @@ def main():
     tmp = tempfile.mkdtemp(prefix="oc-backlog-")
     os.environ["OC_MEMORY_ROOT"] = tmp
 
+    # ★ 2026-08-11:先接 **memory 空间位置端口**。`backlog_backend` 不再
+    #   `import memory_space`(结构不变量 2:域之间不互相 import,跨域只经 ref),
+    #   位置查询改成注入的。本文件不经 `app/wiring.py`,所以自己接一份 ——
+    #   接的实现与线上逐字相同(`memory_space` 的那三个),只是接线动作自己做。
+    import memory_space                                        # noqa: PLC0415
+    B.register_memory_space(projects=memory_space.projects,
+                            units=memory_space.units,
+                            unit_dir=memory_space.unit_dir)
+
     # ── ① 读不需要二进制 ────────────────────────────────────────────────────
     bin_backup = os.environ.pop("OC_BACKLOG_BIN", None)
     path_backup = os.environ.get("PATH", "")

@@ -111,10 +111,10 @@ def known_boards():
     `workitem_boards.live_boards()` 是为此写的补偿层。新落点下关单 = 整个 unit 目录
     archive,**板会真的消失** —— 那层补偿因此可以拆(见 briefs 附录 A)。
     """
-    import memory_space
+    # 经 `backlog_backend` 的 memory 空间端口拿,不 import memory 域(结构不变量 2)。
     out = []
-    for project in memory_space.projects():
-        for unit in memory_space.units(project):
+    for project in B.projects():
+        for unit in B.units(project):
             if os.path.isdir(B.tasks_dir(project, unit)):
                 out.append("%s/%s" % (project, unit))
     return sorted(out)
