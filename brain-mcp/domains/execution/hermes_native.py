@@ -18,7 +18,12 @@ import sys
 _SRC = os.environ.get("OC_HERMES_SRC")
 if _SRC and _SRC not in sys.path:
     sys.path.insert(0, _SRC)
-_VENDOR = os.path.abspath(os.path.join(os.path.dirname(__file__), "..", "vendor", "hermes-agent"))
+# ★ 2026-08-11 修:原来是一个 `".."`,算出来是 `brain-mcp/domains/vendor/hermes-agent`
+#   —— **那个路径不存在**,所以注释里写的探针 ③「默认探测 repo 的 vendor/hermes-agent」
+#   从来没有生效过,一直是被路线 ②(`OC_HERMES_SRC`)掩盖着。
+#   文件在 `domains/execution/` 下,要三级才回到仓根:execution → domains → brain-mcp → repo。
+_VENDOR = os.path.abspath(os.path.join(
+    os.path.dirname(__file__), "..", "..", "..", "vendor", "hermes-agent"))
 if os.path.isdir(_VENDOR) and _VENDOR not in sys.path:
     sys.path.insert(0, _VENDOR)
 
