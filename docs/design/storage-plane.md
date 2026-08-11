@@ -15,10 +15,11 @@ last_reconciled: "2026-08-12"
 > [`storage/README.md`](../../storage/README.md)；生产迁移证据和剩余门见
 > [`storage-custody-convergence-spec-and-plan.md`](../briefs/storage-custody-convergence-spec-and-plan.md)。
 >
-> **当前状态（2026-08-12）：** Catalog、Central Desk、迁移/零复制接管/回滚、Git 与 snapshot
-> 机制、Doctor、二段式 WorkItem/Backlog/Workflow 接缝均已实现并通过自测。创始人选择首轮
-> **fresh cutover**：旧 OC 业务数据不迁移；异机 Git 与 snapshot 接线延期。Hermes 启动必需资产仍须
-> 原样纳入 Provider Home。代码已具备切换条件，物理 cutover 是否完成以 activation/Doctor 现场证据为准。
+> **当前状态（2026-08-12）：** 生产 fresh cutover 已完成。旧 OC 业务数据未迁移；`memory-work`、
+> `oc-core`、`provider-hermes` 三个 scope 均有 verified activation，Hermes 原生 Home 已以同盘 rename
+> 零复制接管到 `providers/hermes/home`，Brain、WebUI、遥测和真实 Workflow→WorkItem→Backlog 写链均在
+> 新根通过在线 smoke。异机 durable Git 与 Desk/provider snapshot 仍按创始人决定延期；因此非 backup
+> Doctor 绿不等于灾备完成，严格 `--require-backups` 仍应保持红色。
 
 ## 0. 一句话
 

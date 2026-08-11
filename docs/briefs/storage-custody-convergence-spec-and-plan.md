@@ -4,10 +4,10 @@
 > 当前设计：[storage-plane.md](../design/storage-plane.md) ·
 > 当前现状：[storage-plane.md](../design/storage-plane.md)
 >
-> **状态(2026-08-12):M0–M5 代码与 Canon 已落地；WorkItem/Context/Backlog 已统一二段式
-> `<project>/<unit>` 身份，planner 与 Workflow 共用一个 Backlog graph writer，真实 CLI 接缝转绿。**
-> 创始人选择 fresh cutover：旧 OC 业务数据不迁移、可删除；异机 Git 与 snapshot 延期并登记 TODO。
-> 剩余是生产现场的 fresh 初始化/activation、Hermes Provider 零复制接管、部署挂载与在线 smoke。
+> **状态(2026-08-12):M0–M4 与 Canon 已落地，生产 fresh cutover、Hermes Provider 零复制接管、
+> 部署挂载和在线 smoke 均完成。** WorkItem/Context/Backlog 已统一二段式 `<project>/<unit>` 身份，
+> planner 与 Workflow 共用一个 Backlog graph writer。旧 OC 业务数据未迁移；异机 Git、Desk/provider
+> snapshot 与空根恢复演练按创始人决定延期并登记 TODO，故 M5 的灾备完成门仍未关闭。
 
 ## 0. 目标与完成定义
 
@@ -134,8 +134,8 @@ Hermes config/credential/profile/cron 是 Provider 启动资产，不能随旧 O
 - target `durable/git` 已初始化独立 `main` 本地仓，并通过 secret-gated 首次 commit；尚无 origin，故
   远端 push receipt 与 snapshot root 仍按设计保持红色。
 
-当前 `.env` 未设置 `OC_STORAGE_ROOT`/`OC_STORAGE_SNAPSHOT_ROOT`，Provider target 也不存在，所以现役栈
-仍完整使用 legacy Home；没有发生半切根。
+生产 `.env` 已设置唯一 `OC_STORAGE_ROOT=/home/claude-user/.local/share/one-creator/storage`；Provider
+target 已接管，legacy Home 原路径消失。`OC_STORAGE_SNAPSHOT_ROOT` 仍未设置，这是已接受并登记的延期项。
 
 ## 3. 阶段与依赖
 
@@ -144,7 +144,7 @@ Kanban 拉模型（已落地，默认 Backlog，E2E 绿）
                    │
 M0 契约/骨架 ──────┤
    ↓               │
-M3a 最终 Work unit 接缝（已落地，待物理 cutover）
+M3a 最终 Work unit 接缝（已落地，物理 cutover 已完成）
    │                              ↓
    │                       legacy copy/verify + backup gate
    ├── M3b Central Desk core（可并行）
@@ -155,7 +155,7 @@ M2 全调用方收口 + 直拼复发门
    ↓
 M3b Desk Brain/Context 接线
    ↓
-M4 停写物理迁移 + Hermes provider cutover
+M4 停写物理迁移 + Hermes provider cutover（已完成）
    ↓
 M5 备份恢复演练 + 删除兼容 + canon 积分
 ```
@@ -687,8 +687,8 @@ manifest 本身还校验 canonical path、唯一/排序、聚合计数与父子 
 - [x] `desk://` Context Resource 与 principal 隔离通过；
 - [x] Backlog S4 使用最终 `work.unit` 地址；
 - [x] WorkItem/Context/Backlog 统一二段 board 身份，root binding/planner/workflow 选测入闸转绿；
-- [ ] OC authority 在 `$OC_STORAGE_ROOT` fresh 初始化并写 activation evidence（不迁旧业务数据）；
-- [ ] Hermes Home 变成 `providers/hermes/home` 且原生 contract 通过；
+- [x] OC authority 在 `$OC_STORAGE_ROOT` fresh 初始化并写 activation evidence（不迁旧业务数据）；
+- [x] Hermes Home 变成 `providers/hermes/home` 且原生 contract 通过；
 - [x] Provider 零复制 adoption、quarantine 与重复 cutover-check 机制通过；
 - [ ] Git、Desk snapshot、provider 三条异机备份接线与空机恢复（已延期 TODO，不阻塞首切）；
 - [ ] Provider 删除演练通过；
@@ -710,8 +710,14 @@ manifest 本身还校验 canonical path、唯一/排序、聚合计数与父子 
   自动初始化与 plan DAG/root 汇点；`selftest_extend_plan.py` 真实 CLI 10/10；
 - `selftest_workflow_storage_e2e.py` 通过真实 WorkItem citizen/root saga、Storage unit、Backlog DAG 与
   同 run-id 幂等重试全链（无 Backlog binary 的 CI 明确 skip，不伪造传输层）；
-- 对真实目标 `/home/claude-user/.local/share/one-creator/storage` 运行严格 Doctor：root、现有
-  `carter` SQLite integrity 绿，但 `memory-work`、`oc-core`、`provider-hermes` 三个 scope 均未
-  activation；provider contract 未接管，durable Git 无 remote tracking/verified push receipt，
-  且未配置离根 snapshot。严格 Doctor 因 deferred backups 保持红是预期；首切以 activation、Provider
-  contract、业务 smoke 的非 backup 门为准，不能宣称已有灾备。
+- 生产目标 `/home/claude-user/.local/share/one-creator/storage` 已 fresh 初始化：`memory-work`、`oc-core`、
+  `provider-hermes` 三个 scope 均为 verified；`founder` SQLite schema v2、integrity `ok`，Desk 为 `0700`；
+- Hermes legacy Home 经同盘 rename 接管 44,045 files / 124 symlinks / 8,976 directories，复制字节为 0；
+  原生 contract 与即时 cutover-check 通过，28 类旧 OC/Kanban/cache 排除物进入 recovery quarantine；
+- 真实生产 smoke 创建 `workitem://one-creator/wi_54e4fc8221575d9eb3e9e3f3abee05a7`，严格绑定
+  `work://one-creator/wi_54e4fc8221575d9eb3e9e3f3abee05a7-workflow-storage-cutover-smoke` 与同 unit
+  `kanban://`，Backlog 真实生成 root + 2 个 task，第二次同 run-id 幂等命中；
+- Brain 8932/8933 `/cockpit/health`、Hermes 8643 `/health`、WebUI 跨容器 health 均绿，现役容器只挂
+  Storage 根或 provider 子树，不再挂 legacy Home；
+- 非 backup Doctor 为 `ok=true`、零 error；durable Git 无异机 remote/verified receipt，且未配置离根
+  snapshot，故严格 `--require-backups` 仍按 deferred 决定保持红色，不能宣称已有灾备。
