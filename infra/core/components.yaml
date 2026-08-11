@@ -117,33 +117,23 @@ components:
   # ── L1 常驻栈(compose)──────────────────────────────────────────────────────
   - name: hermes-agent
     layer: compose
-    area: brain
+    area: hands
     category: mechanism
     domain: runtime-substrate
     declared_in: docker-compose.yml
     critical: true
     doctor: { check: "container:oc-hermes-agent" }
-    recovery: { how: "infra/infra-ops/up.sh", data: "hermes-home(git 备份)" }
+    recovery: { how: "infra/infra-ops/up.sh", data: "Storage provider 白名单 snapshot + 独立凭证 runbook" }
   - name: hermes-webui
     layer: compose
-    area: kanban
+    area: hands
     category: mechanism
-    domain: knowledge-storage
+    domain: io-access
     declared_in: docker-compose.yml
     critical: true
     doctor: { check: "container:oc-hermes-webui" }
-    recovery: { how: "infra/infra-ops/up.sh", data: "共享 hermes-home" }
-    surfaces: [hermes-webui://kanban]
-  - name: hermes-kanban
-    layer: compose
-    area: kanban
-    category: mechanism
-    domain: runtime-substrate
-    declared_in: infra/core/components.yaml
-    critical: false
-    doctor: { check: declared }
-    recovery: { how: "恢复 hermes-agent + kanban-db + hermes-webui;本项无独立服务", data: "联邦引用下游组件" }
-    depends_on_refs: [infra://hermes-agent, infra://kanban-db, infra://hermes-webui]
+    recovery: { how: "infra/infra-ops/up.sh", data: "Storage provider 白名单 snapshot + 独立凭证 runbook" }
+    surfaces: [hermes-webui://chat]
   - name: brain-mcp
     layer: compose
     area: brain
@@ -374,15 +364,6 @@ components:
     # 落 Storage ledger.audit/cross-domain.jsonl,与其余 OC 审计共享备份边界。
     doctor: { check: "cmd:python3 brain-mcp/kernel/boundary/audit.py" }
     recovery: { how: "确认 Storage ledger.audit 可写；显式审计日志 override 仅作运维逃生", data: "Storage Git 通道" }
-  - name: kanban-db
-    layer: data-store
-    area: kanban
-    category: mechanism
-    domain: knowledge-storage
-    declared_in: hermes-home/kanban.db
-    critical: true
-    doctor: { check: declared }   # ★已知无备份(创始人定夺,TODO 在案)
-    recovery: { how: "❌ 无备份:盘坏=看板/卡/事件蒸发(记忆/skill 不受影响)。TODO: docs/TODO.md#基础设施", data: "无(gitignored)" }
   - name: router-config
     layer: data-store
     area: router
@@ -410,7 +391,7 @@ components:
     critical: false
     doctor: { check: declared }
     presence: "TODO(创始人确认):凭证有效期/是否临近过期"
-    recovery: { how: "飞书开放平台重新申请 app 凭证,填入 hermes-home/.env", data: "无(密钥,刻意不备份)" }
+    recovery: { how: "飞书开放平台重新申请 app 凭证,填入 Storage provider.hermes.home/.env", data: "无(密钥,刻意不备份)" }
   - name: model-provider-quota
     layer: data-store
     area: router

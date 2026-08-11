@@ -59,6 +59,9 @@ PROVIDER_PATHS = {
     "team/team-ops/pipeline/apply/apply.sh",
     "tools/verify_goal_layer.py",
 }
+STORAGE_INTEGRATION_PATHS = {
+    "infra/infra-ops/doctor.py",
+}
 
 
 @dataclass(frozen=True)
@@ -97,6 +100,8 @@ def _owner(path: str) -> tuple[str, bool]:
     lowered = path.lower()
     if parts and parts[0] == "storage":
         return "storage", True
+    if path in STORAGE_INTEGRATION_PATHS:
+        return "storage-integration", True
     if ("tests" in parts or "fixtures" in parts or name.startswith("selftest_")
             or name.endswith("_test.py")):
         return "test-fixture", True
@@ -118,6 +123,8 @@ def _automatic(owner: str, structurally_allowed: bool, rule: str) -> bool:
     if owner == "provider-adapter":
         return rule in {"direct-hermes-home", "literal-hermes-home",
                         "absolute-hermes-fallback"}
+    if owner == "storage-integration":
+        return rule in {"direct-storage-root", "literal-storage-root"}
     return True
 
 
@@ -351,13 +358,18 @@ def _selftest() -> int:
         root = Path(tmp)
         bad = root / "brain-mcp" / "domains" / "bad.py"
         good = root / "brain-mcp" / "adapters" / "provider_home.py"
+        integration = root / "infra" / "infra-ops" / "doctor.py"
         bad.parent.mkdir(parents=True)
         good.parent.mkdir(parents=True)
+        integration.parent.mkdir(parents=True)
         bad.write_text(
             "import os\nPATH = os.path.join(os.environ['HERMES_HOME'], 'memory')\n",
             encoding="utf-8")
         good.write_text(
             "import os\nPATH = os.path.join(os.environ['HERMES_HOME'], 'cron')\n",
+            encoding="utf-8")
+        integration.write_text(
+            "import os\nROOT = os.environ.get('OC_STORAGE_ROOT')\n",
             encoding="utf-8")
         allowlist = root / "allowlist.json"
         allowlist.write_text('{"version": 1, "entries": []}\n', encoding="utf-8")
@@ -370,6 +382,8 @@ def _selftest() -> int:
              "provider adapter remains legal"),
             (any(f.path.endswith("provider_home.py") and f.automatic for f in allowed),
              "provider adapter receives an explicit structural owner"),
+            (any(f.path.endswith("doctor.py") and f.automatic for f in allowed),
+             "Infra doctor may select the root but still cannot invent a child path"),
         ]
         for ok, detail in checks:
             print(("PASS " if ok else "FAIL ") + detail)

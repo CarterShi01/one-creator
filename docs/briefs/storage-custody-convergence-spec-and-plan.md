@@ -116,6 +116,23 @@ Backlog 语义仍由 `brain-mcp/domains/execution/backlog_backend.py`（该计�
 
 产物保存成一次性迁移报告，不把真实用户名、绝对路径、凭证或磁盘细节提交到公开面。
 
+2026-08-11 22:33 的第二轮只读 preflight（仍非 cutover 证明）进一步确认：
+
+- legacy Memory：9 files / 32 directories / 87,568 bytes，分类错误 0；旧 pre-copy 尚缺 Global Memory
+  两文件与 archive 空目录；
+- OC Core：25 files + 1 SQLite / 约 1.59 MB，分类错误 0；旧 pre-copy 尚缺两份 project suggestions，
+  audit mutation ledger 已继续前进；
+- legacy Hermes Home：约 6.3 GiB，与 target 同一 filesystem；排除 OC/retired/cache 后，Provider inventory
+  为 44,044 files / 124 symlinks / 8,976 directories / 约 1.65 GB，错误 0；
+- 首轮 Provider inventory 暴露 `claude-code/plugins/cache` 内不可读 Git pack；迁移契约因此新增三个明确的
+  nested rebuildable 排除项：`claude-code/plugins/cache`、`home/.cache`、`home/.npm`。它们随其余排除项
+  原地进入 recovery quarantine，不会因为是 cache 就在迁移中直接删除；
+- target `durable/git` 已初始化独立 `main` 本地仓，并通过 secret-gated 首次 commit；尚无 origin，故
+  远端 push receipt 与 snapshot root 仍按设计保持红色。
+
+当前 `.env` 未设置 `OC_STORAGE_ROOT`/`OC_STORAGE_SNAPSHOT_ROOT`，Provider target 也不存在，所以现役栈
+仍完整使用 legacy Home；没有发生半切根。
+
 ## 3. 阶段与依赖
 
 ```text
@@ -474,9 +491,17 @@ platform/project/memory/audit/resource、已退役 Kanban、旧 `.git` transport
 回滚；成功报告固定 `payload_bytes_copied=0`。这只解决空间与 custody transfer，**不代替停写、备份或
 生产 cutover 批准**。
 
+观察期反向路径也已落成：`--rollback-adopt --source-stopped` 只接受原 adoption journal 精确记录的
+source/target/quarantine，要求当前 Provider 全量摘要未漂移、隔离区没有多余/缺失项，并用反向 rename
+恢复原 Home 与排除项、保持 inode 和零 payload copy。成功后 `provider-hermes` activation 不删除历史，
+而是原子改成 `revoked`；任何后续 `--cutover-check` 必须转红。Provider 已产生新写时它会拒绝物理回滚，
+必须先按正式 exporter/snapshot 保存新状态，不能覆盖旧根。
+
 此外已新增 `backup_git.py`：新 `durable/git` 使用**单向离机 replica**，不对活 authority 做
 `pull --rebase`；它在 commit 前扫 secret，远端分叉时 fail-closed，push 后再次核对远端 ref。远端仓与
-cron 尚未配置，故这里只是机制完成，不是生产备份完成。
+cron 尚未配置，故这里只是机制完成，不是生产备份完成。每次 push 只有在 `ls-remote` 证明远端 ref
+等于本地 HEAD 后才原子更新 `.git/oc-storage-last-push.json`；统一 Doctor 校验回执 HEAD/branch 与年龄，
+不会把远端失联后残留的本地 tracking ref 长期当成绿色备份。
 
 ### 8.2 逐项迁移矩阵
 
@@ -543,7 +568,8 @@ write/read/trash/restore、cron list/trigger、Hermes 外部事件、Cockpit sna
 ### 8.6 回滚
 
 观察期内回滚只做：停新栈 → 对新 DB/Desk/文本做增量导出 → 验证没有只存在新根而未保存的 authority →
-把 env/mount 切回 legacy → 起旧栈。**不能在新旧两边同时开写。**
+Provider 无漂移时执行 `--rollback-adopt --source-stopped` → 把 env/mount 切回 legacy → 起旧栈。
+**不能在新旧两边同时开写。**
 
 如果新根已经产生业务写，回滚前必须走正式反向 importer；禁止用 `cp` 覆盖旧 DB/目录来“快速恢复”。
 

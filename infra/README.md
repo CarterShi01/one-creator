@@ -45,9 +45,8 @@
 | `cockpit-data-endpoint` | mechanism | brain |  | brain-mcp/app/http/cockpit_routes.py | 看各 adapter 是否可用(python3 brain-mcp/app/snapshot.py --selftest);brain-mcp 重启 |
 | `derper` | mechanism | tailscale-relay |  | infra/compose/docker-compose.derper.yml | docker compose -f infra/compose/docker-compose.derper.yml up -d |
 | `happy-relay` | mechanism | mobile-relay |  | infra/compose/docker-compose.happy.yml | docker compose -f infra/compose/docker-compose.happy.yml up -d(勿 --remove-orphans) |
-| `hermes-agent` | mechanism | brain | ★ | docker-compose.yml | infra/infra-ops/up.sh |
-| `hermes-kanban` | mechanism | kanban |  | infra/core/components.yaml | 恢复 hermes-agent + kanban-db + hermes-webui;本项无独立服务 |
-| `hermes-webui` | mechanism | kanban | ★ | docker-compose.yml | infra/infra-ops/up.sh |
+| `hermes-agent` | mechanism | hands | ★ | docker-compose.yml | infra/infra-ops/up.sh |
+| `hermes-webui` | mechanism | hands | ★ | docker-compose.yml | infra/infra-ops/up.sh |
 | `lark-mcp` | mechanism | info-gateway |  | docker-compose.yml | infra/infra-ops/up.sh |
 | `otel-ingest` | mechanism | usage |  | docker-compose.yml | infra/infra-ops/up.sh |
 | `playwright-mcp` | mechanism | hands |  | docker-compose.yml | infra/infra-ops/up.sh |
@@ -77,8 +76,7 @@
 | 对象 | 类型 | 域 | 关键 | 声明处 | 恢复 |
 |---|---|---|---|---|---|
 | `cross-domain-audit` | mechanism | brain |  | brain-mcp/kernel/boundary/audit.py | 确认 Storage ledger.audit 可写；显式审计日志 override 仅作运维逃生 |
-| `kanban-db` | mechanism | kanban | ★ | hermes-home/kanban.db | ❌ 无备份:盘坏=看板/卡/事件蒸发(记忆/skill 不受影响)。TODO: docs/TODO.md#基础设施 |
-| `lark-credentials` | account | info-gateway |  | docker-compose.yml | 飞书开放平台重新申请 app 凭证,填入 hermes-home/.env |
+| `lark-credentials` | account | info-gateway |  | docker-compose.yml | 飞书开放平台重新申请 app 凭证,填入 Storage provider.hermes.home/.env |
 | `memory-space` | mechanism | brain-memory | ★ | brain-mcp/domains/memory/memory_space.py | 从 Storage durable/git replica 恢复(Memory 是纯 markdown,索引可重建) |
 | `model-provider-quota` | account | router |  | — | TODO(创始人补充) |
 | `notebook` | mechanism | knowledge |  | notebook | notebook-manager repo 恢复 |

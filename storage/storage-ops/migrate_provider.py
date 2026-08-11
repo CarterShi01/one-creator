@@ -16,9 +16,10 @@ if str(REPO) not in sys.path:
 
 from storage.activation import (PROVIDER_HERMES_SCOPE, StorageActivationError,
                                 activate_scope, read_activation,
-                                require_activation)  # noqa: E402
+                                require_activation, revoke_scope)  # noqa: E402
 from storage.api import StorageCatalog  # noqa: E402
 from storage.provider_home import (adopt_provider, copy_provider, discover_provider,
+                                   rollback_provider_adoption,
                                    verify_hermes_contract,
                                    verify_provider)  # noqa: E402
 
@@ -43,6 +44,8 @@ def main(argv=None):
                         help="atomically refresh pre-copy; requires --verify and an unactivated scope")
     parser.add_argument("--adopt", action="store_true",
                         help="zero-copy same-filesystem custody rename; maintenance window only")
+    parser.add_argument("--rollback-adopt", action="store_true",
+                        help="journal-driven reverse rename; maintenance window only")
     parser.add_argument("--source-stopped", action="store_true",
                         help="explicitly attest that no process can write the legacy provider home")
     parser.add_argument("--verify", action="store_true")
@@ -50,7 +53,7 @@ def main(argv=None):
     parser.add_argument("--cutover-check", action="store_true")
     parser.add_argument("--json", action="store_true")
     args = parser.parse_args(argv)
-    mutating = (args.copy or args.final_copy or args.adopt or args.verify
+    mutating = (args.copy or args.final_copy or args.adopt or args.rollback_adopt or args.verify
                 or args.activate or args.cutover_check)
     try:
         source = _absolute(args.legacy_home or os.environ.get("OC_LEGACY_HERMES_HOME")
@@ -62,6 +65,31 @@ def main(argv=None):
     except ValueError as exc:
         parser.error(str(exc))
     catalog = StorageCatalog(storage_root=target)
+    if args.rollback_adopt:
+        report = {}
+        try:
+            incompatible = (args.copy or args.final_copy or args.adopt or args.verify
+                            or args.activate or args.cutover_check or args.inventory
+                            or args.dry_run)
+            if incompatible:
+                raise RuntimeError("--rollback-adopt cannot be combined with migration actions")
+            if not args.source_stopped:
+                raise RuntimeError("--rollback-adopt requires explicit --source-stopped")
+            report["rollback_adoption"] = rollback_provider_adoption(catalog, source)
+            report["activation_revocation"] = revoke_scope(
+                PROVIDER_HERMES_SCOPE, reason="provider adoption rolled back",
+                value=catalog)
+        except (OSError, RuntimeError, StorageActivationError) as exc:
+            report["operation_error"] = str(exc)
+        if args.json:
+            print(json.dumps(report, ensure_ascii=False, indent=2, sort_keys=True))
+        else:
+            if report.get("rollback_adoption"):
+                print("rollback_adoption: %s" % report["rollback_adoption"])
+                print("activation_revocation: %s" % report["activation_revocation"])
+            if report.get("operation_error"):
+                print("ERROR operation: %s" % report["operation_error"])
+        return 1 if report.get("operation_error") else 0
     plan = discover_provider(source, catalog)
     # Once an adopted provider is activated, the Catalog target is authority and
     # the old source is intentionally absent.  A later cutover check therefore

@@ -1,7 +1,7 @@
 {
   "cockpit_revision": "sha256:e53ddc1a07b012900890e3c8bc41dd2b9114a830aaa8085b0c59b34f1bc8c53b",
   "counts": {
-    "brain_tools": 117,
+    "brain_tools": 115,
     "cockpit_nav_keys": 13,
     "commands": 10,
     "current_design": 62,
@@ -293,5 +293,5 @@
     ]
   },
   "schema_version": 1,
-  "source_revision": "sha256:cd94390ab8027be62fc516d0b5d0456b35954ce53a857287f2fbe4e21864dcc5"
+  "source_revision": "sha256:76a635c2b1619931149d8eaf1cd4b413a49c6410c4fb2bef537df05fcb9af001"
 }

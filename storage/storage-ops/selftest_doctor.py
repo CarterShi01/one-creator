@@ -14,6 +14,7 @@ from pathlib import Path
 REPO = Path(__file__).resolve().parents[2]
 DOCTOR = Path(__file__).with_name("doctor.py")
 SNAPSHOT = Path(__file__).with_name("backup_snapshot.py")
+BACKUP_GIT = Path(__file__).with_name("backup_git.py")
 sys.path.insert(0, str(REPO))
 from storage import (Desk, MEMORY_WORK_SCOPE, OC_CORE_SCOPE,  # noqa: E402
                      PROVIDER_HERMES_SCOPE, activate_scope)
@@ -79,7 +80,10 @@ def main():
         subprocess.run(["git", "-C", str(git_root), "add", "-A"], check=True)
         subprocess.run(["git", "-C", str(git_root), "-c", "user.name=doctor-test",
                         "-c", "user.email=doctor@test", "commit", "-qm", "snapshot"], check=True)
-        subprocess.run(["git", "-C", str(git_root), "push", "-qu", "origin", "main"], check=True)
+        pushed, pushed_payload = run_json(BACKUP_GIT, "--storage-root", root, "--push")
+        check("doctor fixture 的 Git remote 先形成可验证新鲜度回执",
+              pushed.returncode == 0 and pushed_payload.get("push", {}).get(
+                  "remote_verified"), pushed_payload)
 
         backups = base / "backups"
         desk_backup, desk_payload = run_json(

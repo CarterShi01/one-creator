@@ -53,6 +53,12 @@ def main() -> int:
         check("裸远端确实收到同一 HEAD",
               git("rev-parse", "HEAD", cwd=durable) ==
               git("--git-dir", str(remote), "rev-parse", "refs/heads/main"))
+        receipt = json.loads((durable / ".git/oc-storage-last-push.json")
+                             .read_text(encoding="utf-8"))
+        check("真实远端核验写入 content-free 新鲜度回执",
+              receipt.get("head") == git("rev-parse", "HEAD", cwd=durable)
+              and receipt.get("branch") == "main"
+              and bool(receipt.get("remote_verified_at")))
 
         second, second_payload = backup(storage, "--commit", "--push")
         check("无变化重复备份不制造空 commit", second.returncode == 0

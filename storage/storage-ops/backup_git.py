@@ -17,6 +17,8 @@ import os
 import re
 import subprocess
 import sys
+import tempfile
+from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any
 
@@ -40,6 +42,41 @@ _SECRET_CONTENT = [
 
 class BackupError(RuntimeError):
     pass
+
+
+def _write_receipt(root: Path, *, branch: str, head: str) -> dict[str, Any]:
+    receipt = root / ".git" / "oc-storage-last-push.json"
+    document = {
+        "schema": 1,
+        "branch": branch,
+        "head": head,
+        "remote_verified_at": datetime.now(timezone.utc).isoformat().replace("+00:00", "Z"),
+    }
+    descriptor, temporary = tempfile.mkstemp(prefix=".oc-storage-push-",
+                                              dir=receipt.parent)
+    try:
+        os.fchmod(descriptor, 0o600)
+        with os.fdopen(descriptor, "w", encoding="utf-8") as stream:
+            descriptor = -1
+            json.dump(document, stream, ensure_ascii=False, indent=2, sort_keys=True)
+            stream.write("\n")
+            stream.flush()
+            os.fsync(stream.fileno())
+        os.replace(temporary, receipt)
+        parent_fd = os.open(receipt.parent, os.O_RDONLY |
+                            getattr(os, "O_DIRECTORY", 0))
+        try:
+            os.fsync(parent_fd)
+        finally:
+            os.close(parent_fd)
+    finally:
+        if descriptor >= 0:
+            os.close(descriptor)
+        try:
+            os.unlink(temporary)
+        except FileNotFoundError:
+            pass
+    return document
 
 
 def _git(root: Path, *args: str, check=True, text=True):
@@ -161,6 +198,8 @@ def main(argv=None) -> int:
                 report["commit"] = _commit(root)
             if args.push:
                 report["push"] = _push(root, before["branch"])
+                report["receipt"] = _write_receipt(
+                    root, branch=before["branch"], head=report["push"]["head"])
             report["after"] = _repo_state(root)
     except (OSError, BackupError) as exc:
         failed = True

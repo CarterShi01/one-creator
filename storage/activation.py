@@ -31,6 +31,35 @@ class StorageActivationError(StorageError):
     """The selected root lacks valid, verified cutover evidence."""
 
 
+def _write_manifest(document: dict[str, Any], selected: StorageCatalog) -> None:
+    path = _path(selected)
+    path.parent.mkdir(mode=0o700, parents=True, exist_ok=True)
+    payload = (json.dumps(document, ensure_ascii=False, indent=2,
+                          sort_keys=True) + "\n").encode("utf-8")
+    fd, temporary = tempfile.mkstemp(prefix=".activation-", dir=path.parent)
+    try:
+        os.fchmod(fd, 0o600)
+        with os.fdopen(fd, "wb") as stream:
+            fd = -1
+            stream.write(payload)
+            stream.flush()
+            os.fsync(stream.fileno())
+        os.replace(temporary, path)
+        directory_fd = os.open(path.parent, os.O_RDONLY |
+                               getattr(os, "O_DIRECTORY", 0))
+        try:
+            os.fsync(directory_fd)
+        finally:
+            os.close(directory_fd)
+    finally:
+        if fd >= 0:
+            os.close(fd)
+        try:
+            os.unlink(temporary)
+        except FileNotFoundError:
+            pass
+
+
 def _catalog(value: StorageCatalog | None) -> StorageCatalog:
     return value or default_catalog()
 
@@ -99,28 +128,37 @@ def activate_scope(scope: str, *, mode: str, source_digest: str,
     scopes[scope] = record
     document = {"schema": 1, "layout_version": selected.layout_version, "scopes": scopes}
 
-    path = _path(selected)
-    path.parent.mkdir(mode=0o700, parents=True, exist_ok=True)
-    payload = (json.dumps(document, ensure_ascii=False, indent=2, sort_keys=True) + "\n").encode("utf-8")
-    fd, temporary = tempfile.mkstemp(prefix=".activation-", dir=path.parent)
-    try:
-        os.fchmod(fd, 0o600)
-        with os.fdopen(fd, "wb") as stream:
-            fd = -1
-            stream.write(payload)
-            stream.flush()
-            os.fsync(stream.fileno())
-        os.replace(temporary, path)
-        directory_fd = os.open(path.parent, os.O_RDONLY | getattr(os, "O_DIRECTORY", 0))
-        try:
-            os.fsync(directory_fd)
-        finally:
-            os.close(directory_fd)
-    finally:
-        if fd >= 0:
-            os.close(fd)
-        try:
-            os.unlink(temporary)
-        except FileNotFoundError:
-            pass
+    _write_manifest(document, selected)
     return record
+
+
+def revoke_scope(scope: str, *, reason: str,
+                 value: StorageCatalog | None = None) -> dict[str, Any]:
+    """Atomically retain but invalidate one scope's cutover evidence."""
+    if scope not in _SCOPES:
+        raise StorageActivationError("unknown activation scope: %s" % scope)
+    why = str(reason or "").strip()
+    if not why:
+        raise StorageActivationError("activation revocation reason is required")
+    selected = _catalog(value)
+    loaded = read_activation(selected)
+    if not loaded:
+        return {"revoked": False, "scope": scope, "reason": why}
+    if (loaded.get("schema") != 1 or
+            loaded.get("layout_version") != selected.layout_version):
+        raise StorageActivationError("refusing to edit an incompatible activation manifest")
+    scopes = dict(loaded.get("scopes") or {})
+    prior = scopes.get(scope)
+    if not isinstance(prior, dict) or prior.get("status") != "verified":
+        return {"revoked": False, "scope": scope, "reason": why}
+    record = dict(prior)
+    record.update({
+        "status": "revoked",
+        "revoked_at": datetime.now(timezone.utc).isoformat().replace("+00:00", "Z"),
+        "revocation_reason": why,
+    })
+    scopes[scope] = record
+    document = dict(loaded)
+    document["scopes"] = scopes
+    _write_manifest(document, selected)
+    return {"revoked": True, "scope": scope, "record": record}

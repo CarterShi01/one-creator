@@ -33,7 +33,7 @@ def _git(root: Path, *args):
                           text=True, env={**os.environ, "GIT_TERMINAL_PROMPT": "0"})
 
 
-def _git_health(root: Path) -> dict:
+def _git_health(root: Path, max_age_seconds: int) -> dict:
     result = {"ok": False, "errors": []}
     if not (root / ".git").is_dir():
         result["errors"].append("durable Git repository is not initialized")
@@ -55,6 +55,23 @@ def _git_health(root: Path) -> dict:
         result["errors"].append("durable Git has no cached remote tracking ref")
     elif remote.stdout.strip() != result["head"]:
         result["errors"].append("durable Git HEAD is not equal to remote tracking ref")
+    receipt = root / ".git" / "oc-storage-last-push.json"
+    if receipt.is_symlink() or not receipt.is_file():
+        result["errors"].append("durable Git has no verified remote push receipt")
+    else:
+        try:
+            document = json.loads(receipt.read_text(encoding="utf-8"))
+            verified_at = datetime.fromisoformat(
+                str(document.get("remote_verified_at")).replace("Z", "+00:00"))
+            if (document.get("schema") != 1 or document.get("head") != result["head"]
+                    or document.get("branch") != result["branch"]):
+                raise ValueError("receipt identity does not match current HEAD")
+            age = max(0, int((datetime.now(timezone.utc) - verified_at).total_seconds()))
+            result["remote_verified_age_seconds"] = age
+            if age > max_age_seconds:
+                result["errors"].append("durable Git verified remote push is too old")
+        except (OSError, ValueError, TypeError, json.JSONDecodeError) as exc:
+            result["errors"].append("durable Git push receipt is invalid: %s" % exc)
     result["ok"] = not result["errors"]
     return result
 
@@ -198,7 +215,9 @@ def main(argv=None):
             if not report["checks"][key]["ok"]:
                 report["errors"].extend(report["checks"][key]["errors"])
 
-        git = _git_health(catalog.location("storage.repository", purpose="admin").path)
+        max_age_seconds = int(args.max_backup_age_hours * 3600)
+        git = _git_health(catalog.location("storage.repository", purpose="admin").path,
+                          max_age_seconds)
         report["checks"]["git_backup"] = git
         if not git["ok"]:
             target = report["errors"] if args.require_backups else report["warnings"]
@@ -213,8 +232,7 @@ def main(argv=None):
                 pass
             else:
                 raise SnapshotError("snapshot backup root must be outside OC_STORAGE_ROOT")
-            snapshots = _snapshot_health(selected_snapshots,
-                                         int(args.max_backup_age_hours * 3600))
+            snapshots = _snapshot_health(selected_snapshots, max_age_seconds)
             report["checks"]["snapshots"] = snapshots
             if not snapshots["ok"]:
                 target = report["errors"] if args.require_backups else report["warnings"]

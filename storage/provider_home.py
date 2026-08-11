@@ -48,6 +48,14 @@ _EXCLUDED_TOP_LEVEL = {
     "tmp": "ephemeral provider files",
 }
 
+_EXCLUDED_RELATIVE = {
+    # These sit below provider-private configuration roots, so excluding the
+    # whole top-level directory would also discard login/config authority.
+    "claude-code/plugins/cache": "rebuildable Claude plugin cache",
+    "home/.cache": "rebuildable container-user cache",
+    "home/.npm": "rebuildable npm cache",
+}
+
 
 def _excluded(name: str) -> str | None:
     if name in _EXCLUDED_TOP_LEVEL:
@@ -59,6 +67,12 @@ def _excluded(name: str) -> str | None:
     if name.endswith(".pid") or name.endswith(".lock") or ".lock.stale-" in name:
         return "ephemeral provider process marker"
     return None
+
+
+def _excluded_path(relative: str) -> str | None:
+    if "/" not in relative:
+        return _excluded(relative)
+    return _EXCLUDED_RELATIVE.get(relative)
 
 
 def _hash(path: Path) -> str:
@@ -124,6 +138,12 @@ class ProviderPlan:
 
 
 def _walk(plan: ProviderPlan, source: Path, target: Path) -> None:
+    relative = source.relative_to(plan.source_home).as_posix()
+    reason = _excluded_path(relative)
+    if reason:
+        plan.excluded.append("%s (%s)" % (relative, reason))
+        plan.excluded_entries.append((source, reason))
+        return
     try:
         info = source.lstat()
     except OSError as exc:
@@ -174,11 +194,6 @@ def discover_provider(source_home: Path, catalog: StorageCatalog) -> ProviderPla
         plan.errors.append("cannot list Hermes source home: %s" % exc)
         return plan
     for entry in entries:
-        reason = _excluded(entry.name)
-        if reason:
-            plan.excluded.append("%s (%s)" % (entry.name, reason))
-            plan.excluded_entries.append((entry, reason))
-            continue
         _walk(plan, entry, target / entry.name)
     return plan
 
@@ -204,6 +219,21 @@ def _fsync_dir(path: Path) -> None:
         os.fsync(descriptor)
     finally:
         os.close(descriptor)
+
+
+def _remove_empty_directories(root: Path) -> None:
+    if not root.is_dir() or root.is_symlink():
+        return
+    for current, dirnames, _ in os.walk(root, topdown=False, followlinks=False):
+        base = Path(current)
+        for name in dirnames:
+            child = base / name
+            if child.is_symlink():
+                continue
+            try:
+                child.rmdir()
+            except OSError:
+                pass
 
 
 def _copy_file(plan: ProviderPlan, node: ProviderNode, *, replace: bool) -> str:
@@ -399,9 +429,10 @@ def _write_adoption_manifest(path: Path, plan: ProviderPlan) -> None:
         "symlinks": sum(node.kind == "symlink" for node in plan.nodes),
         "bytes": plan.bytes,
         "quarantined": [
-            {"name": source.name, "reason": reason}
+            {"path": source.relative_to(plan.source_home).as_posix(),
+             "reason": reason}
             for source, reason in sorted(plan.excluded_entries,
-                                         key=lambda item: item[0].name)
+                                         key=lambda item: item[0].as_posix())
         ],
     }
     descriptor, temporary = tempfile.mkstemp(prefix=".adoption-", dir=path.parent)
@@ -473,9 +504,10 @@ def adopt_provider(plan: ProviderPlan, catalog: StorageCatalog) -> dict[str, Any
 
     # Preflight every post-rename destination before changing custody.
     for source, _ in plan.excluded_entries:
-        if source.parent != plan.source_home or not _path_present(source):
+        relative = source.relative_to(plan.source_home)
+        if not _path_present(source):
             raise RuntimeError("excluded provider entry changed before adoption: %s" % source)
-        destination = quarantine / source.name
+        destination = quarantine / relative
         if _path_present(destination):
             raise RuntimeError("provider quarantine collision: %s" % destination)
 
@@ -488,10 +520,13 @@ def adopt_provider(plan: ProviderPlan, catalog: StorageCatalog) -> dict[str, Any
         root_moved = True
         _fsync_dir(plan.source_home.parent)
         _fsync_dir(plan.target_home.parent)
-        for source, _ in sorted(plan.excluded_entries, key=lambda item: item[0].name):
-            name = source.name
-            os.rename(plan.target_home / name, quarantine / name)
-            quarantined.append(name)
+        for source, _ in sorted(plan.excluded_entries,
+                                key=lambda item: item[0].as_posix()):
+            relative = source.relative_to(plan.source_home)
+            destination = quarantine / relative
+            _safe_mkdir(plan.storage_root, destination.parent)
+            os.rename(plan.target_home / relative, destination)
+            quarantined.append(relative.as_posix())
         _write_adoption_manifest(quarantine / "adoption.json", plan)
         _fsync_dir(plan.target_home)
         _fsync_dir(quarantine)
@@ -508,9 +543,10 @@ def adopt_provider(plan: ProviderPlan, catalog: StorageCatalog) -> dict[str, Any
             if _path_present(manifest):
                 manifest.unlink()
             if root_moved:
-                for name in reversed(quarantined):
-                    os.rename(quarantine / name, plan.target_home / name)
+                for relative in reversed(quarantined):
+                    os.rename(quarantine / relative, plan.target_home / relative)
                 os.rename(plan.target_home, plan.source_home)
+            _remove_empty_directories(quarantine)
             quarantine.rmdir()
         except OSError as rollback_exc:
             rollback_errors.append(str(rollback_exc))
@@ -529,6 +565,140 @@ def adopt_provider(plan: ProviderPlan, catalog: StorageCatalog) -> dict[str, Any
         "source_digest": plan.digest(),
         "verify": verified,
         "contract": contract,
+    }
+
+
+def rollback_provider_adoption(catalog: StorageCatalog,
+                               legacy_home: Path) -> dict[str, Any]:
+    """Reverse one completed adoption from its content-free journal."""
+    source = Path(legacy_home).expanduser().resolve(strict=False)
+    target = catalog.provider_home("hermes").path
+    quarantine = catalog.location("recovery.legacy-provider",
+                                  purpose="recovery").path
+    manifest = quarantine / "adoption.json"
+    if quarantine.is_symlink() or not quarantine.is_dir():
+        raise RuntimeError("provider recovery quarantine is missing or unsafe")
+    if manifest.is_symlink() or not manifest.is_file():
+        raise RuntimeError("provider adoption journal is missing or unsafe")
+    try:
+        document = json.loads(manifest.read_text(encoding="utf-8"))
+    except (OSError, UnicodeError, json.JSONDecodeError) as exc:
+        raise RuntimeError("provider adoption journal is invalid: %s" % exc) from exc
+    if (document.get("format") != "oc-storage-provider-adoption-v1"
+            or document.get("provider") != "hermes"):
+        raise RuntimeError("provider adoption journal has an unsupported format")
+    recorded_source = Path(str(document.get("source_home") or "")).resolve(
+        strict=False)
+    recorded_target = Path(str(document.get("target_home") or "")).resolve(
+        strict=False)
+    if source != recorded_source or target != recorded_target:
+        raise RuntimeError("provider adoption journal does not match requested paths")
+    if _path_present(source):
+        raise RuntimeError("legacy provider rollback target already exists: %s" % source)
+    if target.is_symlink() or not target.is_dir():
+        raise RuntimeError("adopted provider target is missing or unsafe")
+    try:
+        source.relative_to(catalog.instance_root)
+    except ValueError:
+        pass
+    else:
+        raise RuntimeError("legacy provider rollback target must be outside OC_STORAGE_ROOT")
+    if source.parent.is_symlink() or not source.parent.is_dir():
+        raise RuntimeError("legacy provider rollback parent is missing or unsafe")
+
+    rows = document.get("quarantined")
+    if not isinstance(rows, list):
+        raise RuntimeError("provider adoption journal lacks quarantine inventory")
+    relatives: list[Path] = []
+    for row in rows:
+        raw = ((row.get("path") or row.get("name"))
+               if isinstance(row, dict) else None)
+        if (not isinstance(raw, str) or not raw or "\\" in raw
+                or raw.startswith("/") or any(part in ("", ".", "..")
+                                              for part in raw.split("/"))):
+            raise RuntimeError("provider adoption journal has an unsafe quarantine path")
+        relative = Path(*raw.split("/"))
+        if relative in relatives:
+            raise RuntimeError("provider adoption journal repeats quarantine entry: %s" % raw)
+        relatives.append(relative)
+    expected_paths = {"adoption.json"}
+    exclusion_roots = {relative.as_posix() for relative in relatives}
+    for relative in relatives:
+        current = relative
+        while str(current) != ".":
+            expected_paths.add(current.as_posix())
+            current = current.parent
+    actual_paths: set[str] = set()
+    for current, dirnames, filenames in os.walk(quarantine, followlinks=False):
+        base = Path(current)
+        traversable = []
+        for name in dirnames:
+            relative = (base / name).relative_to(quarantine).as_posix()
+            actual_paths.add(relative)
+            if relative not in exclusion_roots:
+                traversable.append(name)
+        dirnames[:] = traversable
+        for name in filenames:
+            actual_paths.add((base / name).relative_to(quarantine).as_posix())
+    if actual_paths != expected_paths:
+        raise RuntimeError("provider recovery quarantine differs from adoption journal")
+    for relative in relatives:
+        if not _path_present(quarantine / relative):
+            raise RuntimeError("provider quarantine entry is missing: %s" % relative)
+        if _path_present(target / relative):
+            raise RuntimeError("provider rollback target collides with quarantine: %s" % relative)
+
+    current = discover_provider(target, catalog)
+    expected_digest = str(document.get("source_digest") or "")
+    if current.errors or current.digest() != expected_digest:
+        raise RuntimeError("adopted provider changed since adoption; refusing physical rollback")
+    contract = verify_hermes_contract(target)
+    if not contract["ok"]:
+        raise RuntimeError("adopted Hermes contract is invalid: %s" %
+                           "; ".join(contract["errors"]))
+    devices = {target.stat().st_dev, quarantine.stat().st_dev,
+               source.parent.stat().st_dev}
+    if len(devices) != 1:
+        raise RuntimeError("provider rollback requires one filesystem")
+
+    restored: list[Path] = []
+    root_moved = False
+    try:
+        for relative in sorted(relatives, key=lambda value: value.as_posix()):
+            os.rename(quarantine / relative, target / relative)
+            restored.append(relative)
+        os.rename(target, source)
+        root_moved = True
+        _fsync_dir(target.parent)
+        _fsync_dir(source.parent)
+        _remove_empty_directories(quarantine)
+        manifest.unlink()
+        quarantine.rmdir()
+        _fsync_dir(quarantine.parent)
+    except OSError as exc:
+        rollback_errors: list[str] = []
+        try:
+            if root_moved:
+                os.rename(source, target)
+            for relative in reversed(restored):
+                destination = quarantine / relative
+                _safe_mkdir(catalog.instance_root, destination.parent)
+                os.rename(target / relative, destination)
+        except OSError as rollback_exc:
+            rollback_errors.append(str(rollback_exc))
+        message = "provider adoption rollback failed: %s" % exc
+        if rollback_errors:
+            message += "; automatic repair also failed: " + "; ".join(rollback_errors)
+        raise RuntimeError(message) from exc
+    return {
+        "mode": "same-filesystem-rename",
+        "payload_bytes_copied": 0,
+        "source_restored": source.is_dir() and not source.is_symlink(),
+        "legacy_home": str(source),
+        "target_removed": not _path_present(target),
+        "quarantine_removed": not _path_present(quarantine),
+        "restored_entries": sorted(path.as_posix() for path in restored),
+        "source_digest": expected_digest,
     }
 
 

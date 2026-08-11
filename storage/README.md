@@ -44,10 +44,19 @@ python3 storage/storage-ops/migrate_core.py     --help  # OC DB/platform/project
 python3 storage/storage-ops/migrate_provider.py --help  # Hermes 原生 provider Home
 ```
 
+观察期物理回滚使用同一 journal：`migrate_provider.py --rollback-adopt --source-stopped`。它要求 Provider
+自 adoption 后未发生 hash 漂移，零复制恢复原 legacy Home 与全部隔离项，并把 provider activation 留痕
+改为 `revoked`；不能与运行中的新旧栈并发执行。
+
+Provider 排除既支持顶层 OC/retired/cache，也支持必须保留父级登录配置时的精确 nested cache。目前声明
+`claude-code/plugins/cache`、`home/.cache`、`home/.npm`；排除物一律 quarantine，不在迁移中删除。
+
 三条备份通道彼此独立：`backup_git.py` 负责 durable Git 的单向远端副本，`backup_snapshot.py`
 负责 Desk 全量 snapshot 与 Hermes provider 白名单 snapshot。Snapshot 是 `snapshot.json + payload/`
 的可检查格式，创建后立即 checksum，自带空根 restore；普通通道发现 secret 文件名/内容即拒绝。Provider
 adoption 前可在停写窗口用 `--legacy-provider-home <absolute-path> --source-stopped` 建同一白名单快照。
+Git push 只有在 `ls-remote` 确认远端 ref 等于本地 HEAD 后才更新 `.git` 内的验证回执；Doctor 同时检查
+回执 HEAD/branch 与年龄，不把陈旧的本地 remote-tracking ref 当成近期离机备份。
 
 ```bash
 python3 storage/storage-ops/backup_git.py --help

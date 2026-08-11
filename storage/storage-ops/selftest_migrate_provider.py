@@ -130,6 +130,12 @@ def main():
         (source / "memory/legacy.md").write_text("OC truth\n", encoding="utf-8")
         (source / "kanban").mkdir()
         (source / "kanban/retired.md").write_text("old\n", encoding="utf-8")
+        (source / "claude-code/plugins/cache/vendor").mkdir(parents=True)
+        unreadable_cache = source / "claude-code/plugins/cache/vendor/pack.bin"
+        unreadable_cache.write_bytes(b"rebuildable")
+        unreadable_cache.chmod(0)
+        (source / "home/.cache/tool").mkdir(parents=True)
+        (source / "home/.cache/tool/blob").write_bytes(b"cache")
         inode_before = (source / "config.yaml").stat().st_ino
 
         refused, refused_payload = run(source, target, "--adopt", "--verify")
@@ -152,7 +158,11 @@ def main():
         check("排除项进入 Catalog recovery 隔离区",
               (quarantine / "memory/legacy.md").is_file()
               and (quarantine / "kanban/retired.md").is_file()
-              and not (home / "memory").exists() and not (home / "kanban").exists())
+              and (quarantine / "claude-code/plugins/cache/vendor/pack.bin").is_file()
+              and (quarantine / "home/.cache/tool/blob").is_file()
+              and not (home / "memory").exists() and not (home / "kanban").exists()
+              and not (home / "claude-code/plugins/cache").exists()
+              and not (home / "home/.cache").exists())
         journal = (quarantine / "adoption.json").read_text(encoding="utf-8")
         check("adoption journal 只有清单元数据、不收 provider secret",
               "never-in-journal" not in journal
@@ -162,6 +172,36 @@ def main():
         check("adoption 后 legacy 路径消失仍可重复 cutover-check",
               checked.returncode == 0
               and checked_payload.get("cutover_check", {}).get("ok"), checked_payload)
+
+        rollback_refused, rollback_refused_payload = run(
+            source, target, "--rollback-adopt")
+        check("adoption rollback 同样必须显式确认停写",
+              rollback_refused.returncode != 0 and home.is_dir()
+              and "--source-stopped" in
+              rollback_refused_payload.get("operation_error", ""),
+              rollback_refused_payload)
+        rolled, rolled_payload = run(source, target, "--rollback-adopt",
+                                     "--source-stopped")
+        check("journal 驱动 adoption 反向 rename 恢复完整 legacy Home",
+              rolled.returncode == 0 and source.is_dir() and not home.exists()
+              and not quarantine.exists()
+              and (source / "memory/legacy.md").is_file()
+              and (source / "kanban/retired.md").is_file()
+              and (source / "claude-code/plugins/cache/vendor/pack.bin").is_file()
+              and (source / "home/.cache/tool/blob").is_file()
+              and (source / "config.yaml").stat().st_ino == inode_before
+              and rolled_payload.get("rollback_adoption", {}).get(
+                  "payload_bytes_copied") == 0, rolled_payload)
+        activation = json.loads((target / "durable/git/_storage/activation.json")
+                                .read_text(encoding="utf-8"))
+        check("物理 rollback 同步撤销 provider activation",
+              activation["scopes"]["provider-hermes"]["status"] == "revoked"
+              and rolled_payload.get("activation_revocation", {}).get("revoked"),
+              rolled_payload)
+        after_rollback, after_payload = run(source, target, "--cutover-check")
+        check("rollback 后 cutover-check 必须转红",
+              after_rollback.returncode != 0
+              and not after_payload.get("cutover_check", {}).get("ok"), after_payload)
 
     print("\nprovider migration selftest: %d 过 · %d 败" %
           (sum(checks), len(checks) - sum(checks)))
