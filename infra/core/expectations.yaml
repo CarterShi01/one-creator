@@ -35,16 +35,12 @@
 schema_version: 1
 expectations:
 
-  # ── 0 → 1:今天 critical 却零检查的那条 ────────────────────────────────────
-  - name: kanban-db-present
-    asserts: infra://kanban-db
-    probe: {kind: path, args: [hermes-home/kanban.db]}
-    severity: warn
-    why: >-
-      `kanban-db` 是 critical:true 但 doctor 写着 `declared`(零检查)——
-      `graph_findings()` 报的就是这条。**先以 warn 落地**:落盘路径未在 core-host 上
-      实证过,直接给 critical 会有制造假红的风险,而本轮刚删掉一条烧了 6 天的假红。
-      在 core-host 上核实路径后再升 critical。
+  # 删于 2026-08-11(rebase 到 master 时):`kanban-db-present`。
+  # 它断言的 `infra://kanban-db` **已被上游删除** —— ADR 0113 的 storage custody
+  # 把 kanban.db 收进统一 Storage root,`components.yaml` 里那条组件随之退役。
+  # 断言指向不存在的对象 = 探针打空,正是本轮删掉 `brain-mcp` 假红时立的那条规矩;
+  # `validation_errors()` 的 asserts 外键闸也会当场报红。**不改指向、直接删** ——
+  # 新的 storage 组件该不该有断言,由 storage 线自己判,不该由这条遗留断言替它决定。
 
   # ── 1 → 2:同一个节点的第二条断言(这是旧模型表达不了的那件事)────────────
   - name: cli-proxy-api-serving

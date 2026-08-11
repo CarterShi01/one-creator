@@ -2,18 +2,18 @@
 
 取代 `infra/domain.yaml` 的 `truth`/`refs`/`manager` 那几段(它们现在由本类反射派生)。
 
-## ⚠️ 零 mutation 不变;读面从「零」变成「**恰好一个**」(ADR 0112)
+## ⚠️ 零 mutation 不变;读面从「零」变成「**恰好一个**」(ADR 0114)
 
     mutations: []             ADR 0104 裁定:写靠 profile 直编 as-code,刻意无契约 —— **不变**
     @compile infra_query      ★ 唯一的 agent 面
 
 原先这里写着"别因为它看起来空就往里加查询工具……真要加,按清单 §5 单独一个
-「补齐」commit + 出处"。**出处 = [ADR-0112](../docs/adr/0112-reflection-mode-per-domain.md)**,
+「补齐」commit + 出处"。**出处 = [ADR-0114](../docs/adr/0114-reflection-mode-per-domain.md)**,
 本文件的改动就是那个补齐 commit。
 
 ### 为什么是**一个** `@compile` 而不是 N 个 `@read`
 
-ADR 0112 的判据:**有写口 ⇒ 反射成 typed 工具**(强类型保障值钱);
+ADR 0114 的判据:**有写口 ⇒ 反射成 typed 工具**(强类型保障值钱);
 **零写口 + 图结构 + 类型多 ⇒ 反射成一个 query + 可查询的 ontology 元数据**
 (常驻成本值钱)。infra 三条全中:
 
@@ -135,7 +135,7 @@ class InfraManager(Manager, owns=[Machine, Hand, Component, Expectation, Procedu
     def infra_query(self, start: str | None = None, direction: str | None = None,
                     follow: list | None = None, depth: int | None = None,
                     goal: Procedure | None = None, subject: str | None = None) -> dict:
-        """查基建图,或算一件事还差什么。**infra 唯一的工具**(ADR 0112)。
+        """查基建图,或算一件事还差什么。**infra 唯一的工具**(ADR 0114)。
 
         三种用法,按参数自动分派:
 

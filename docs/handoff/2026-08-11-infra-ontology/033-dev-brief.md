@@ -21,14 +21,17 @@ side: dev
 ## 基于哪个 commit
 
 ```
-one-creator@bb0006cf   分支 infra-ontology-phase1(10 个 commit,**未合 master**)
+one-creator@master     已 rebase 到 998db115 之后并**直接推上 master**(创始人 2026-08-11 决定)
 ```
 
-分支上的十个 commit:
+> ⚠️ **本单写就时原计划是"停在分支等 review"**,创始人当场改为直推 master。
+> rebase 过程中撞上上游 31 个 commit,三处需要 core 知道的集成结果见 §0。
+
+rebase 后的十二个 commit(sha 已变,按顺序):
 
 ```
 2034c5e4 fix(infra)   components.yaml 六个缺口 + 一条烧了 6 天的假红
-8c3566f8 docs(infra)  Palantir 调研 + design/infra-ontology.md + ADR 0112
+8c3566f8 docs(infra)  Palantir 调研 + design/infra-ontology.md + ADR 0114
 98a7c18e feat(infra)  edges() 关系投影 —— 六种边全部派生            [1/4]
 e2aa5b25 feat(infra)  Expectation 公民 —— 一个节点能挂多条检查       [2/4]
 947122a6 feat(infra)  Procedure 公民 —— produces − 现状 = 差什么     [3/4]
@@ -39,9 +42,25 @@ fa3bfaf3 feat(cockpit) 契约链:expectations[] / impacted_capabilities / findin
 bb0006cf feat(cockpit) 基建面板:判据升级 · 波及面排序 · 第四镜头 · 声明带
 ```
 
-> **不要 merge 到 master** —— 创始人 review 后自己合。core 只在这个分支上验证。
+> 已在 master 上。core 直接 `git pull --ff-only` 即可。
 
 ---
+
+## 0. rebase 到 master 时的三处集成结果(core 需要知道)
+
+推之前 rebase 到 `998db115`(上游 31 个 commit,主要是 ADR 0113 的 storage custody),
+撞出三处,都已解并跑绿,但 core 应当知道:
+
+| # | 撞了什么 | 怎么解的 |
+|---|---|---|
+| 1 | `components.yaml`:上游把 `hermes-webui` 的 surface 改成 `chat`、删了 `hermes-kanban`,同时**保留**着 `brain-mcp` | 取上游的 `hermes-webui`,**保留我删 `brain-mcp` 的墓碑**,不复活 `hermes-kanban` |
+| 2 | 我的声明断言 `kanban-db-present` 指向的 `infra://kanban-db` **被上游删了**(storage custody 接管) | **直接删掉那条断言** —— 断言指向不存在的对象就是探针打空,正是本轮删 `brain-mcp` 假红时立的规矩。新的 storage 组件该不该有断言,由 storage 线自己判 |
+| 3 | **ADR 编号撞车**:上游也用了 `0112`(hermes-kanban-retired) | 我的改成 **`ADR-0114`**,全部引用同步 |
+
+另有一处**判据被上游数据推翻后改硬**:`selftest_edges` 原来断言"活数据里六种边都在",
+而上游删掉 `hermes-kanban`/`kanban-db` 后 `depends_on` 与 `checked_via` 在真声明里**归零** ——
+派生逻辑一行没坏,是判据写错了对象。改成**在合成 fixture 上验派生**,
+另对活数据只断言结构性的三种。**断言"数据长什么样"是脆的,要断言的是"派生认不认得这种边"。**
 
 ## 1. 请 core 执行 —— 声明层(必须先跑,后面都依赖它)
 
@@ -70,7 +89,7 @@ python3 domain/ops/selftest_domain_kernel.py | tail -1
 
 - ① `rc=0` 且无输出。**新增两张表**(`expectations.yaml` / `procedures.yaml`)
   是第一次过 schema —— 它们的 `.schema.json` 也是新写的,这一步是它们唯一的实证。
-- ② `infra/README.md` 的 diff 里应看到 **36 → 41 条**,且新增
+- ② `infra/README.md` 的 diff 里应看到 **40 条**(上游的 storage 两条 + 我补的六条 − `brain-mcp`/`hermes-kanban`),且新增
   `brain-mcp-cockpit-bot` / `bridge-socat-{browser,win,cu}` / `hermes-studio` / `n8n`,
   消失 `brain-mcp`。**生成物请一并 commit。**
 - ③ `✓ infra/domain.yaml 与类一致`
@@ -173,15 +192,14 @@ git status --short cockpit/web/e2e/visual.spec.ts-snapshots/
 
 ### ① 两条新断言现在是 `severity: warn`,能不能升 `critical`?
 
-`infra/core/expectations.yaml` 里两条,都因为**探针没在真机上实证过**而先给了 warn
+`infra/core/expectations.yaml` 里现在只剩**一条**(另一条随 `kanban-db` 一起删了,见 §0),它因为**探针没在真机上实证过**而先给了 warn
 (本轮刚删掉一条烧了 6 天的假红,不想立刻造第二条):
 
 | 断言 | 探针 | 要确认的 |
 |---|---|---|
-| `kanban-db-present` | `path:hermes-home/kanban.db` | 这个路径在 core 上真的存在吗?它是 `critical: true` 却**零检查**的那个 |
 | `cli-proxy-api-serving` | `port:127.0.0.1:8317` | 容器起着时这个端口真的可连吗?(它证明的是"在服务",而 `container:` 只证明"容器在") |
 
-**⑤ 跑完看这两条是不是绿。绿 → 请把 `severity` 改成 `critical` 并 commit;
+**⑤ 跑完看这条是不是绿。绿 → 请把 `severity` 改成 `critical` 并 commit;
 红 → 贴出来,探针写错了我改。**
 
 ### ② `notebook` 的 `declared_in` 指到 `notebook`,而它既不存在也没被 gitignore
@@ -212,7 +230,7 @@ brain-mcp/offline/housekeeping/housekeeping_tick.py + hermes-home/cron/jobs.json
 
 - 设计:[`docs/design/infra-ontology.md`](../../design/infra-ontology.md) —— 目标状态,
   含**被否决的中途方案**(切九类实体 / 建 `edges.yaml`,都废了,§8 记着为什么)
-- 决策:[ADR-0112](../../adr/0112-reflection-mode-per-domain.md) —— 反射模式按域选
+- 决策:[ADR-0114](../../adr/0114-reflection-mode-per-domain.md) —— 反射模式按域选
 - 调研:[`docs/research/palantir-ontology-and-oc-citizen-model.md`](../../research/palantir-ontology-and-oc-citizen-model.md)
 
 一句话概括这轮做了什么:**不是给 infra 更多的类型,是给它一张断言表、一张规程表,

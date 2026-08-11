@@ -66,6 +66,7 @@ last_reconciled: "2026-08-08"
 | &nbsp;&nbsp;↳ [`info-interaction-gateway.md`](info-interaction-gateway.md) | B线工具枢纽 — 三客户端共指一端点 · L1/L2 · agentgateway · 扁平+前缀 | 0044 |
 | &nbsp;&nbsp;↳ [`info-interaction-inbound.md`](info-interaction-inbound.md) | A线入站 — 原生 adapter · 单写者总线 · 连接器(原生/LangBot/RSSHub) | 0044 |
 | &nbsp;&nbsp;↳ [`info-interaction-officer.md`](info-interaction-officer.md) | 信息交互官 — charter · 四步职责 · 门 · 物化与 active profile 绑定 | 0113 · 0112 · 0044 |
+| [`infra-ontology.md`](infra-ontology.md) | infra 曾是三张平表,用 layer×area×category×domain 四根重叠分类轴替类型系统干活(实测 category 89% 取同一个值、19% 的组件没有真检查、9 份重复的恢复散文)。现落地的设计不是切更多类型——45 个对象上那是纯成本——而是把关系和断言从属性里拿出来:三张节点表一个字节不动,六种边由 api.edges() 全部派生(其中 backed_by 与 checked_via 此前完全不可见),断言升为 Expectation 公民(一个节点终于能挂多条检查),规程升为 Procedure 公民(produces − 现状 = 你还差什么,exemplar 差集恒为空是它的自校验),agent 面按 ADR 0114 只有一个 infra_query。零写口(ADR 0104)不变 | 0114 · 0104 · 0103 · 0058 · 0068 · 0091 · 0044 · 0079 |
 | [`install-architecture.md`](install-architecture.md) | 安装与分发平面 — 脑=编译器+分发服务器 · oc 客户端动词 · materialize 引擎库化(api 唯一门) | 0055 · 0040 · 0013 · 0007 · 0034 · 0036 · 0064 |
 | [`learning-loop.md`](learning-loop.md) | 学习回流 — reflux v2(记忆按项目共享 / skill 按职责私有)+ 学习漏斗观测(ADR 0056) | 0113 · 0112 · 0098 · 0021 · 0005 · 0024 · 0056 |
 | &nbsp;&nbsp;↳ [`learning-lines.md`](learning-lines.md) | 学习这条线(大白话版):统一入口,多落点,一个能力资源中心 | 0113 · 0112 · 0098 · 0021 |

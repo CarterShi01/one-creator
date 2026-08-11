@@ -2,9 +2,9 @@
 doc: design
 title: "Infra 的 ontology 化 — 节点不动 · 边全派生 · 断言与规程各升一等 · agent 面只有一个 query"
 status: current
-summary: "infra 曾是三张平表,用 layer×area×category×domain 四根重叠分类轴替类型系统干活(实测 category 89% 取同一个值、19% 的组件没有真检查、9 份重复的恢复散文)。现落地的设计不是切更多类型——45 个对象上那是纯成本——而是把关系和断言从属性里拿出来:三张节点表一个字节不动,六种边由 api.edges() 全部派生(其中 backed_by 与 checked_via 此前完全不可见),断言升为 Expectation 公民(一个节点终于能挂多条检查),规程升为 Procedure 公民(produces − 现状 = 你还差什么,exemplar 差集恒为空是它的自校验),agent 面按 ADR 0112 只有一个 infra_query。零写口(ADR 0104)不变"
+summary: "infra 曾是三张平表,用 layer×area×category×domain 四根重叠分类轴替类型系统干活(实测 category 89% 取同一个值、19% 的组件没有真检查、9 份重复的恢复散文)。现落地的设计不是切更多类型——45 个对象上那是纯成本——而是把关系和断言从属性里拿出来:三张节点表一个字节不动,六种边由 api.edges() 全部派生(其中 backed_by 与 checked_via 此前完全不可见),断言升为 Expectation 公民(一个节点终于能挂多条检查),规程升为 Procedure 公民(produces − 现状 = 你还差什么,exemplar 差集恒为空是它的自校验),agent 面按 ADR 0114 只有一个 infra_query。零写口(ADR 0104)不变"
 canon: infra-ontology
-adrs: ["0112", "0104", "0103", "0058", "0068", "0091", "0044", "0079"]
+adrs: ["0114", "0104", "0103", "0058", "0068", "0091", "0044", "0079"]
 last_reconciled: "2026-08-11"
 ---
 
@@ -32,7 +32,7 @@ last_reconciled: "2026-08-11"
 | 1 | `api.edges()` / `graph_findings()` —— **104 条边,零新声明** | 19 项 |
 | 2 | `Expectation` 公民 —— 一个节点终于能挂多条检查 | 20 项 |
 | 3 | `Procedure` 公民 —— `produces − 现状` = 你还差什么 | 15 项 |
-| 4 | `infra_query` —— 这个域**唯一**的 agent 面(ADR 0112) | 28 项 |
+| 4 | `infra_query` —— 这个域**唯一**的 agent 面(ADR 0114) | 28 项 |
 
 **三张节点表(`machines`/`hands`/`components`)自始至终一个字节没动。**
 `domain/` 基座零改动;ADR 0104 的零写口未重开(`mutations` 仍恒为空)。
@@ -91,7 +91,7 @@ last_reconciled: "2026-08-11"
 | **类型增长** | 节点三类 + 断言 + 规程 + 17 个功能槽,还在长 | 稳定 2–3 |
 | **有没有写口** | **零**(ADR 0104,不是没做完) | 有,且是主戏 |
 
-第三条最关键:现行反射机制最大的价值是**写路径的强类型保障**;infra 一个 mutation 都没有,这份价值对它**等于零**,而代价(常驻面随类型数增长)照付。⇒ [ADR-0112](../adr/0112-reflection-mode-per-domain.md)。
+第三条最关键:现行反射机制最大的价值是**写路径的强类型保障**;infra 一个 mutation 都没有,这份价值对它**等于零**,而代价(常驻面随类型数增长)照付。⇒ [ADR-0114](../adr/0114-reflection-mode-per-domain.md)。
 
 ---
 
@@ -208,7 +208,7 @@ procedure_diff             【规程 ↔ 声明】   ← 新
 
 ---
 
-## 6. Agent 面:一个 `infra_query`(ADR 0112)
+## 6. Agent 面:一个 `infra_query`(ADR 0114)
 
 ```
 不给参数            → 类型图 + 边清单 + 规程清单 + 现存问题(域的自描述)
@@ -256,7 +256,7 @@ goal + subject      → 「我要做这件事,现在差什么」
 - ❌ **不引入 Palantir 的数据集成层**(Funnel / 索引 / 物化)。infra 的"异构"是**类型异构**不是**来源异构**。
 - ❌ **不做微服务拆分**(OMS/OSS/Actions Service)。硬约束仍是 stdlib + PyYAML。
 - ❌ **不加第五根分类轴。** 正确动作是**减轴**。
-- ❌ **不把 §6 的 query 模式推广到别的公民。** goal/workitem 高频 + 有写路径,typed 工具在那里是对的(ADR 0112 明确不推广)。
+- ❌ **不把 §6 的 query 模式推广到别的公民。** goal/workitem 高频 + 有写路径,typed 工具在那里是对的(ADR 0114 明确不推广)。
 - ❌ **不把 `Expectation` 做成通用规则引擎。** 一条 probe + 一条 `asserts`,七种 kind 是闭集。
 
 ---
@@ -280,7 +280,7 @@ goal + subject      → 「我要做这件事,现在差什么」
 |---|---|
 | infra **现在**由什么组成、怎么恢复 | [`system-topology.md`](system-topology.md) |
 | 底座/资源/profile 三层与 catalog 语义 | [`resource-model.md`](resource-model.md) |
-| 反射模式怎么按域选 | [ADR-0112](../adr/0112-reflection-mode-per-domain.md) |
+| 反射模式怎么按域选 | [ADR-0114](../adr/0114-reflection-mode-per-domain.md) |
 | infra 为什么零写口 | [ADR-0104](../adr/0104-infra-write-model-profile-direct-edit-without-contract.md) |
 | 一级公民的类/反射机制本身 | [`citizen-object-model.md`](citizen-object-model.md) |
 | 四层披露的判据与降级 | [`disclosure-plane.md`](disclosure-plane.md) |

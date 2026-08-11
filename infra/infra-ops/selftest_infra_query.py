@@ -1,11 +1,11 @@
 #!/usr/bin/env python3
-"""infra 的 agent 面的行为闸(ADR 0112 · `docs/design/infra-ontology.md` §六)。
+"""infra 的 agent 面的行为闸(ADR 0114 · `docs/design/infra-ontology.md` §六)。
 
     python3 infra/infra-ops/selftest_infra_query.py
 
 ## 它守什么
 
-ADR 0112 的模式 B:**零写口 + 图结构 + 类型多的域,反射成一个 query 工具 +
+ADR 0114 的模式 B:**零写口 + 图结构 + 类型多的域,反射成一个 query 工具 +
 可查询的 ontology 元数据**,而不是 N 个 typed 工具。这份闸盯住六件事:
 
     ① 恰好一个工具      加一个节点类型 ⇒ 常驻 +0。多出第二个就是模式跑偏了

@@ -47,11 +47,20 @@ def main():
     edges = api.edges()
     chk("edges() 跑得出来", bool(edges), len(edges))
 
-    kinds = {e["rel"] for e in edges}
-    print("── ② 六种边都在 ──────────────────────────────────────────")
+    print("── ② 六种边的**派生**都还在(在合成 fixture 上验,不在活数据上)──")
+    # ⚠️ 这一段 2026-08-11 改过判据。原来断言"活数据里六种边都在",而
+    #    活数据会变:上游 ADR 0113 的 storage custody 删掉 `kanban-db` /
+    #    `hermes-kanban` 之后,`depends_on` 与 `checked_via` 在真声明里**归零**,
+    #    于是这份闸红了 —— 但派生逻辑一行没坏。
+    #    **断言"数据长什么样"是脆的;要断言的是"派生认不认得这种边"。**
+    fixture_kinds = _fixture_kinds()
     for rel in ("runs_on", "depends_on", "exposes", "declared_by",
                 "checked_via", "backed_by"):
-        chk("有 %s 边" % rel, rel in kinds, sorted(kinds))
+        chk("能派生出 %s 边" % rel, rel in fixture_kinds, sorted(fixture_kinds))
+    kinds = {e["rel"] for e in edges}
+    print("      活数据当前有的边:%s" % ", ".join(sorted(kinds)))
+    chk("活数据至少有结构性的三种(runs_on/declared_by/backed_by)",
+        {"runs_on", "declared_by", "backed_by"} <= kinds, sorted(kinds))
 
     print("── ③ transport 是 backed_by 的判据 ───────────────────────")
     http_leaves = api._catalog_http_leaves()
@@ -109,6 +118,48 @@ def main():
 
 def _component_names():
     return {c["name"] for c in api._raw_model()["components"]}
+
+
+def _fixture_kinds():
+    """在一份**合成声明**上跑 `edges()`,回答"派生认不认得这六种边"。
+
+    与活数据分开的理由见 ②:活数据里某种边归零是**声明的正常演化**,
+    不是派生坏了。两件事混在一条断言里,真坏了反而分不出来。
+    """
+    import json                                                    # noqa: PLC0415
+    import shutil                                                  # noqa: PLC0415
+    import tempfile                                                # noqa: PLC0415
+    import yaml                                                    # noqa: PLC0415
+
+    root = tempfile.mkdtemp(prefix="oc-edges-")
+    try:
+        def dump(stem, payload):
+            with open(os.path.join(root, "%s.yaml" % stem), "w", encoding="utf-8") as fh:
+                yaml.safe_dump(payload, fh, allow_unicode=True)
+
+        dump("machines", {"schema_version": 1, "machines": [
+            {"name": "m1", "layer": "host", "declared_in": "docker-compose.yml"}]})
+        dump("hands", {"schema_version": 1, "hands": [
+            {"name": "h1", "machine_ref": "machine://m1", "declared_in": "CLAUDE.md"}]})
+        dump("components", {"schema_version": 1, "components": [
+            # backed_by 的落点:主机名要与 catalog 的 endpoint 一致
+            {"name": "c-svc", "layer": "compose", "declared_in": "docker-compose.yml",
+             "surfaces": ["x://y"], "depends_on_refs": ["infra://c-data"],
+             "doctor": {"check": "container:oc-c-svc"}},
+            {"name": "c-data", "layer": "data-store",
+             "doctor": {"check": "backup-age:c-data:1"}},
+            # checked_via:借 c-data 的备份检查(自环会被过滤,所以要借别人的)
+            {"name": "c-borrow", "layer": "data-store",
+             "doctor": {"check": "backup-age:c-data:24"}},
+        ]})
+        catalog = os.path.join(root, "catalog.yaml")
+        with open(catalog, "w", encoding="utf-8") as fh:
+            json.dump({"resources": [
+                {"name": "cap1", "mcp": {"transport": "http",
+                                         "endpoint": "http://c-svc:1234/mcp"}}]}, fh)
+        return {e["rel"] for e in api.edges(root, catalog)}
+    finally:
+        shutil.rmtree(root, ignore_errors=True)
 
 
 if __name__ == "__main__":

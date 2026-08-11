@@ -1,5 +1,5 @@
 ---
-id: "0112"
+id: "0114"
 title: "反射模式按域选:有写口的域反射成 typed 工具,零写口 + 图结构 + 类型多的域反射成一个 query + 可查询的 ontology 元数据"
 status: proposed
 date: 2026-08-11
@@ -12,7 +12,7 @@ project: "one-creator"
 supersedes: null
 ---
 
-# ADR-0112 反射模式按域选
+# ADR-0114 反射模式按域选
 
 ## 上下文
 
