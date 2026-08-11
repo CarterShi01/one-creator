@@ -2,10 +2,10 @@
 doc: design
 title: "WorkItem 与执行模型 — Storage Work Unit · Backlog DAG · SQLite 定序"
 status: current
-summary: "WorkItem 管完整业务改变、共享 Context 与整体验收；每件活对应 Storage work.unit，Context/报告/产出与 Backlog markdown Card/DAG 共处一个可归档单元，WorkItem/lease/run-event 等有界结构在 principal oc.db。Hermes Kanban 已退役；Hermes 只是可执行该 Card 的常驻 Hand 之一，Card 写入与领取都经 Brain。"
+summary: "WorkItem 管完整业务改变与整体验收;Storage work.unit 托管 Context/Backlog Card DAG,principal oc.db 托管 WorkItem/lease/run-event。Hermes Kanban 已退役。当前 authority 与物理落点已定,但 WorkItem 单段 board_ref 与 Backlog 两段 slug 冲突导致 root 绑定失败;主路 E2E 修复前不能宣称执行面可用。"
 canon: workitem-execution
 adrs: ["0113", "0112", "0110", "0081", "0010", "0019", "0044", "0061", "0080", "0084", "0089", "0095", "0096", "0097", "0098", "0099", "0100"]
-last_reconciled: "2026-08-11"
+last_reconciled: "2026-08-12"
 ---
 
 # WorkItem 与执行模型
@@ -15,6 +15,10 @@ last_reconciled: "2026-08-11"
 >
 > **当前边界：** 本地 Card/DAG authority 是 Backlog markdown，claim/run event 在 `oc.db`。Hermes
 > Kanban 已退役且不再是回滚路径。Hermes cron/gateway/worker 仍可用，但只作为 provider/Hand。
+>
+> **当前可用性门:**WorkItem 生成单段 `kanban://wi_<id>`,Backlog 要求
+> `<project>/<unit>` 两段板 slug,root binding 因此落 `failed`。下文的稳态模型是已锁定目标;
+> 业务主路尚未达标,见 `docs/TODO.md`。
 
 ## 0. 一句话
 
@@ -68,8 +72,9 @@ $OC_STORAGE_ROOT/durable/git/projects/<project>/work/<wi_id>-<slug>/
 领域 ref 不含机器、Hand 或绝对路径。`memory_space.unit_dir()` 从 Storage `work.unit` 取得活目录；关单后
 可在同一 collection 移入 `_archive/<unit>`，resolver 仍让原 `work://` ref 可读。
 
-未设置 `OC_STORAGE_ROOT` 时 legacy resolver 只服务迁移/测试；生产选择 Storage 后必须同时激活
+未设置 `OC_STORAGE_ROOT` 时 legacy resolver 只服务迁移/测试;生产选择 Storage 后必须同时激活
 `memory-work` 与 `oc-core`，禁止 Work Unit 已写新根而 WorkItem DB 仍写旧 Home 的半切状态。
+在 `board_ref` 绑定 E2E 转绿前,也禁止以“Storage 地址已对”为由激活生产。
 
 ## 3. WorkItem 与 Work Unit 的分工
 
@@ -149,9 +154,10 @@ Agent 只是执行 leaf，结果经同一 signal/lease guard 回写。只有外�
 Workflow Definition 只生成 Card DAG，不持有第二套 runtime 状态。规划者产出结构化 children/dependency，
 Brain 校验 assignee、依赖、自环与 scope，再通过一个 Card 写入面落 Backlog。
 
-截至 2026-08-11，Card 读写/claim/run 已完全迁出 Hermes Kanban；`plan_tools` 的一条 legacy 图写 adapter
-仍列在 `docs/TODO.md`。它是执行实现债，不改变 authority，也不阻塞 Storage 地址/备份/Provider cutover；
-但在该 adapter 删除前，不能宣称所有 Hermes Kanban import 已物理归零。
+截至 2026-08-12,authority 已完全迁出 Hermes Kanban,但实现有三条未合缝:
+`board_ref` 形状冲突、`plan_tools` 仍直调旧 Hermes DB、Workflow 旧 graph writer 已退役。
+其中第一条让每个 WorkItem root binding 失败,是生产 Storage activation 的硬门。
+这不改变 Storage Catalog/备份/Provider adoption 机制的正确性,但阻止现役业务栈切根。
 
 ## 9. Cockpit 与 Provider 删除
 

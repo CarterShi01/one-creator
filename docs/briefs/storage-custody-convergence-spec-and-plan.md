@@ -4,10 +4,13 @@
 > 当前设计：[storage-plane.md](../design/storage-plane.md) ·
 > 当前现状：[storage-plane.md](../design/storage-plane.md)
 >
-> **状态（2026-08-11）：M0–M4 机制面已落地；真实数据已做校验式 pre-copy，生产 activation/cutover 尚未开始。**
-> Kanban 已在 `cc96cd4c` 默认切到 Backlog，并于 `3723e436` 完成取活→收卡 E2E；Storage 分支已 rebase
-> 到该基线。代码接缝解除阻塞，生产物理切根仍由停写复验、离机备份、Provider 原地接管与 compose
-> 数据挂载四道门约束。
+> **状态(2026-08-12):M0–M4 Storage 机制面已落地,M5 Canon 收拢与代码级恢复自检已完成;
+> 真实数据仅做了校验式 pre-copy,生产 activation/cutover 尚未开始。**
+> Storage 分支已包含最新 master `9c18b417`。该复查确认 WorkItem 的单段 `board_ref`
+> 与 Backlog 两段 `<project>/<unit>` 板 slug 结构不兼容,root binding 会落 `failed`;
+> `plan_tools` 与 Workflow graph writer 也仍未合缝。因此 Storage 物理机制可继续验证,
+> 但生产切根新增“WorkItem→Backlog E2E 转绿”硬门,另仍受停写复验、离机备份、
+> Provider 原地接管与 compose 数据挂载约束。
 
 ## 0. 目标与完成定义
 
@@ -79,7 +82,8 @@ legacy Memory 根时仅发现 7 份项目 `memory.md`、尚无 `wi_*` unit/Backl
 未设置 `OC_STORAGE_ROOT` 时完整走 legacy；显式设置后 Project Memory、Global Memory、Work Unit 与
 `BACKLOG_CWD` 一次性切到最终根，不双读、不双写。
 
-**从现在起，代码接缝不再被 Kanban 阻塞；生产翻根仍禁止裸开环境变量。** 必须先 copy/verify 现有
+**Storage 寻址接缝不再受 Kanban 文件路径阻塞,但现役业务接缝仍被 `board_ref` E2E 硬门阻塞;
+生产翻根禁止裸开环境变量。** 必须先修复并验证 WorkItem→root Card,再 copy/verify 现有
 Memory/Work Unit，确认 `durable/git` 有离机备份，再挂载数据根并启用；否则即使当前无卡，也会让 7 份
 项目 Memory 从运行视图中消失。
 
@@ -100,7 +104,7 @@ Backlog 语义仍由 `brain-mcp/domains/execution/backlog_backend.py`（该计�
   `brain-mcp/bridge/housekeeping/housekeeping_tick.py`（当前实现已在 `offline/housekeeping/`），且
   `backup.sh` 的 export sweep 仍指 `native/store/oc_export.py`（当前实现已在 `kernel/oc_export.py`）。
 
-因此：**Kanban 语义接缝已解除阻塞，生产 cutover 仍被 backup gate 正确阻塞。** 先修独立 provider
+因此:**Storage 代码可继续,生产 cutover 同时被 WorkItem/Backlog E2E 与 backup gate 正确阻塞。** 先由 Kanban 迁移线合上 `board_ref`/graph writer,并修独立 provider
 仓的 cron/backup 并看到远端追平，再为新 `durable/git` 建独立离机仓；不能把“Memory 已被 `.gitignore`
 放行”误写成“Memory 已经成功离机备份”。
 
@@ -682,11 +686,29 @@ manifest 本身还校验 canonical path、唯一/排序、聚合计数与父子 
 - [x] Central Desk 全 API、CAS、trash、quota、path escape、审计通过；
 - [x] `desk://` Context Resource 与 principal 隔离通过；
 - [x] Backlog S4 使用最终 `work.unit` 地址；
+- [ ] WorkItem 单段 `board_ref` 与 Backlog 两段 board slug 已统一,且 root binding/workflow 选测入闸转绿；
 - [ ] OC authority 全部迁入 `$OC_STORAGE_ROOT` 并通过 hash/semantic parity；
 - [ ] Hermes Home 变成 `providers/hermes/home` 且原生 contract 通过；
 - [x] Provider 零复制 adoption、quarantine 与重复 cutover-check 机制通过；
 - [ ] Git、Desk snapshot、provider 三条备份均完成空机恢复；
 - [ ] Provider 删除演练通过；
 - [ ] legacy path/override/symlink/双写全部删除；
-- [ ] canonical design、ADR index、design index、Semantic/Infra/README 全部对齐；
-- [ ] 全量 Brain/Context/Architecture/Infra 校验绿。
+- [x] canonical design、ADR index、design index、Semantic/Infra/README 全部对齐；
+- [x] 代码级 Brain/Context/Architecture/Infra/Storage 校验与自检全绿；
+- [ ] 生产 Storage Doctor 的 activation/异机 Git/snapshot 回执与现役关键组件全绿。
+
+### 12.1 2026-08-12 现场门禁证据
+
+- `storage/storage-ops/run-selftests.sh` 全绿：Catalog、Central Desk、core/legacy/provider
+  迁移、零复制 adoption/rollback、Git 与 snapshot 恢复、统一 Doctor 均通过；
+- `brain-mcp/run-selftests.sh` 全绿，Storage path boundary 为 `0 denied`；
+- ADR/doc lifecycle、Architecture、Context、Infra、Semantic、Workflow 静态校验与
+  `docker compose config` 全绿；
+- Workflow 三个独立脚本中，`selftest_workflow.py` 在缺 Hermes CLI 时按约定跳过，
+  `selftest_workflow_workitem.py` 为 `14/14` 绿；旧 `selftest_workflow_graph.py` 仍直接调用
+  已删除的 `instantiate_template_graph` 而红。后一个必须由新 Backlog graph writer 测试替换，
+  前一个 mock 测试也不能替代真实两段 board slug 的 root binding E2E；
+- 对真实目标 `/home/claude-user/.local/share/one-creator/storage` 运行严格 Doctor：root、现有
+  `carter` SQLite integrity 绿，但 `memory-work`、`oc-core`、`provider-hermes` 三个 scope 均未
+  activation；provider contract 未接管，durable Git 无 remote tracking/verified push receipt，
+  且未配置离根 snapshot。Doctor 正确返回红，生产仍保持未切换。

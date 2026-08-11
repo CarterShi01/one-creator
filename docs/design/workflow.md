@@ -2,10 +2,10 @@
 doc: design
 title: "workflow — 声明式确定性 DAG 卡源"
 status: current
-summary: "Workflow 是可复用的 Card DAG 模板:角色外键指向 roster,实例化应创建 WorkItem 并把卡图写入 Storage work.unit 中的 Backlog;它不拥有第二套运行状态。当前实例化器仍引用已退役 Hermes API,因此写路尚未恢复。"
+summary: "Workflow 是可复用的 Card DAG 模板:角色外键指向 roster,目标落点是 Storage work.unit 中的 Backlog;它不拥有第二套运行状态。当前默认实例化会因旧 Hermes writer 退役而响亮失败,且 WorkItem 单段 board_ref 与 Backlog 两段 slug 冲突仍阻断真正迁移。"
 canon_ref: workitem-execution
 adrs: ["0113", "0112", "0110", "0019", "0031", "0081"]
-last_reconciled: "2026-08-11"
+last_reconciled: "2026-08-12"
 ---
 
 # workflow(声明式编排层)
@@ -31,11 +31,12 @@ cron / 人 / event
 ## 当前实况
 
 Hermes Kanban 已依 ADR 0112 退役,`brain-mcp/domains/execution/kanban_tools.py`
-明确删除 `instantiate_template_graph`。但 `workflows/scripts/workflow.py` 仍把该函数作为
-默认实例化后端。因此:
+明确删除 `instantiate_template_graph`。`workflow.py` 的默认 writer 现会抛出带 TODO 指针的
+`RuntimeError`,不再泄漏成误导性 `AttributeError`。此外 WorkItem 单段 `board_ref`
+与 Backlog 两段 `<project>/<unit>` 板 slug 不兼容。因此:
 
 - schema / validate / role FK 仍可用;
-- 生产 instantiate 写路当前不可用,应 fail loud;
+- 生产 instantiate 写路当前不可用,已 fail loud;
 - 正确收口是 Execution 的 Backlog graph create 端口,不是恢复 Hermes API;
 - 这是 Kanban 迁移的未合缝,不是 Storage cutover 的物理迁移阻塞项。
 
