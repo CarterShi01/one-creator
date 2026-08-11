@@ -13,6 +13,10 @@ CORE = os.path.join(HERE, "core")
 TEAM_HANDS = os.path.join(REPO, "team", "core", "hands.yaml")
 TEAM_CATALOG = os.path.join(REPO, "team", "core", "catalog.yaml")
 _STEMS = ("machines", "hands", "components")
+_SCHEME_OF = {"machines": "machine", "hands": "hand", "components": "infra"}
+
+# 两个 probe kind 的 args 是**两段**(其余都是一段);`cmd` 的那一段里允许带冒号。
+_TWO_ARG_KINDS = ("backup-age", "port")
 
 # ── 边投影用的两张小表(见 `edges()` 的 docstring)────────────────────────────
 #
@@ -68,9 +72,14 @@ def validation_errors(core_dir=None, team_hands_path=None):
             "jsonschema is required for Infra declaration validation "
             "(hard dependency; `pip install jsonschema`)") from exc
 
-    for stem in _STEMS:
+    # 断言表也要过 schema —— 但它**不进 `_STEMS`**:那三个是节点表,
+    # `_raw_model()` / `resources()` 的形状跟着它走,往里加会改那两个函数的返回形状。
+    for stem in (*_STEMS, "expectations"):
         yaml_path = os.path.join(root, "%s.yaml" % stem)
         schema_path = os.path.join(root, "%s.schema.json" % stem)
+        if stem == "expectations" and not os.path.isfile(yaml_path):
+            continue
+
         try:
             document = _load_yaml(yaml_path)
             schema = _load_json(schema_path)
@@ -104,6 +113,15 @@ def validation_errors(core_dir=None, team_hands_path=None):
             errors.append("%s references unknown Machine %s" % (hand.get("name"), hand.get("machine_ref")))
         if hand.get("engine") not in engines:
             errors.append("%s references unknown Team engine %s" % (hand.get("name"), hand.get("engine")))
+
+    # 断言的 `asserts` 必须指到一个已知对象 —— 探针打空是本轮删掉的那条假红的同型。
+    known_refs = {"machine://%s" % item["name"] for item in machines}
+    known_refs |= {"hand://%s" % item["name"] for item in hands}
+    known_refs |= {"infra://%s" % item["name"] for item in components}
+    for row in ((documents.get("expectations") or {}).get("expectations") or []):
+        if row.get("asserts") not in known_refs:
+            errors.append("expectation %s asserts unknown object %s"
+                          % (row.get("name"), row.get("asserts")))
 
     component_names = {item.get("name") for item in components}
     surface_owners = {}
@@ -187,6 +205,80 @@ def resources(core_dir=None, team_hands_path=None):
         item = copy.deepcopy(component)
         item["ref"] = "infra://%s" % component["name"]
         out.append(item)
+    return out
+
+
+# ══════════════════════════════════════════════════════════════════════════════
+# 断言(`docs/design/infra-ontology.md` §四)
+# ══════════════════════════════════════════════════════════════════════════════
+
+def parse_probe(check, timeout_s=None):
+    """遗留的 `kind:arg[:arg]` 字符串 → typed probe。`declared`/空 → None。
+
+    **`declared` 返回 None 是这套设计的要点**:它是一个 null-object,意思是
+    "没有检查";而"没有检查"在新模型里的表达是**没有断言**,不是有一条假的。
+    """
+    if not check or check == "declared":
+        return None
+    kind, _, rest = str(check).partition(":")
+    if kind in _TWO_ARG_KINDS and ":" in rest:
+        head, _, tail = rest.rpartition(":")
+        args = [head, tail]
+    else:
+        args = [rest]                    # `cmd` 的命令里允许带冒号,故不拆
+    probe = {"kind": kind, "args": args}
+    if timeout_s:
+        probe["timeout_s"] = timeout_s
+    return probe
+
+
+def render_probe(probe):
+    """typed probe → 遗留 check 字符串。让 `doctor.py` 的七个探针函数零改动复用。"""
+    return ":".join([probe["kind"], *probe.get("args", [])])
+
+
+def expectations(core_dir=None):
+    """全部断言 = **声明的** + 从节点 `doctor:` 字段**派生的**。
+
+    过渡期的设计(`infra/core/expectations.yaml` 头部有完整说明):派生是逐字节
+    忠实的,所以 `doctor` 的行为不变;`check: declared` 派生出**零条**。
+    ⇒ 三张现有表一个字节都不用改,而"一个节点多条断言"这个新能力立刻可用。
+
+    每条带 `source`(declared|derived)—— 同 `edges()` 的 `via`:
+    **派生出来的东西不许冒充声明的东西。**
+    """
+    root = core_dir or CORE
+    out = []
+    path = os.path.join(root, "expectations.yaml")
+    if os.path.isfile(path):
+        for row in (_load_yaml(path).get("expectations") or []):
+            item = dict(row)
+            item["source"] = "declared"
+            out.append(item)
+    data = _raw_model(core_dir)
+    for stem in _STEMS:
+        scheme = _SCHEME_OF[stem]
+        for row in data[stem]:
+            spec = row.get("doctor") or {}
+            probe = parse_probe(spec.get("check"), spec.get("timeout_s"))
+            if probe is None:
+                continue                 # `declared` / 无 check ⇒ 这个节点没人看着
+            out.append({
+                "name": "%s-check" % row["name"],
+                "asserts": "%s://%s" % (scheme, row["name"]),
+                "probe": probe,
+                # 派生条的 severity 必须逐字节对应旧的 `critical`,否则告警面会漂。
+                "severity": "critical" if row.get("critical") else "warn",
+                "source": "derived",
+            })
+    return out
+
+
+def expectations_by_target(core_dir=None):
+    """`{对象 ref: [断言, …]}` —— `doctor.py` 按节点分组跑的入口。"""
+    out = {}
+    for item in expectations(core_dir):
+        out.setdefault(item["asserts"], []).append(item)
     return out
 
 
@@ -319,15 +411,21 @@ def edges(core_dir=None, catalog_path=None):
         for path in _declared_paths(component.get("declared_in")):
             out.append(_edge(ref, "declared_by", "file://%s" % path,
                              "components.declared_in"))
-        check = (component.get("doctor") or {}).get("check") or ""
-        if check.startswith("backup-age:"):
-            target = check.split(":")[1]
-            # 自环不是关系:`hermes-home` 的探针查的就是它自己,那不是"借用"。
-            if target in component_names and target != component["name"]:
-                # ★ `memory-space` 的探针是 `backup-age:hermes-home:1` —— 它**借了别的
-                #   对象的检查**,因为它住在那里面。这条包含关系今天只存在于探针字符串里。
-                out.append(_edge(ref, "checked_via", "infra://%s" % target,
-                                 "components.doctor.check(backup-age)"))
+    # `checked_via` 走 typed probe(而不是再解析一次字符串)—— 于是**声明的断言
+    # 也贡献这条边**,不只是从节点字段派生的那些。
+    for expectation in expectations(core_dir):
+        probe = expectation.get("probe") or {}
+        if probe.get("kind") != "backup-age":
+            continue
+        target = (probe.get("args") or [""])[0]
+        src = expectation["asserts"]
+        dst = "infra://%s" % target
+        # 自环不是关系:`hermes-home` 的探针查的就是它自己,那不是"借用"。
+        if target in component_names and dst != src:
+            # ★ `memory-space` 的探针是 `backup-age:hermes-home:1` —— 它**借了别的
+            #   对象的检查**,因为它住在那里面。这条包含关系此前只存在于探针字符串里。
+            out.append(_edge(src, "checked_via", dst,
+                             "expectation.probe(backup-age·%s)" % expectation["source"]))
     for name, endpoint in _catalog_http_leaves(catalog_path):
         target, why = _resolve_backing(endpoint, component_names)
         if target:
@@ -375,11 +473,18 @@ def graph_findings(core_dir=None, catalog_path=None):
                 out.append("%s://%s 的 declared_in 装了 %d 条路径,应是 %d 条 declared_by 边:%s"
                            % (scheme, row["name"], len(paths), len(paths), paths))
 
-    # 没有任何检查看着的关键对象 —— `gateway-default` 停 9 天就是这一条的代价。
-    for stem, scheme in (("machines", "machine"), ("hands", "hand"), ("components", "infra")):
+    # 断言指向不存在的对象 —— 探针打空,是本轮删掉的那条假红的同型。
+    watched = expectations_by_target(core_dir)
+    for target, items in watched.items():
+        if target not in known:
+            out.append("断言 %s 的 asserts 指向不存在的对象:%s"
+                       % ([i["name"] for i in items], target))
+
+    # 没有任何断言看着的关键对象 —— `gateway-default` 停 9 天就是这一条的代价。
+    for stem in _STEMS:
+        scheme = _SCHEME_OF[stem]
         for row in data[stem]:
-            check = (row.get("doctor") or {}).get("check")
-            if row.get("critical") and (not check or check == "declared"):
-                out.append("%s://%s 是 critical 但没有真检查(doctor=%r)"
-                           % (scheme, row["name"], check))
+            ref = "%s://%s" % (scheme, row["name"])
+            if row.get("critical") and not watched.get(ref):
+                out.append("%s 是 critical 但没有任何断言看着它" % ref)
     return out

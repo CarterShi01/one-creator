@@ -40,9 +40,17 @@
 **刻意不搬进 `@invariant`**:它们要同时看三张表 + team 的 `hands.yaml`,
 搬过来会变成"公民互相 import"的耦合,而 `api.py` 本来就是本域的 `public_read_boundary`。
 """
-from domain import Citizen, YamlList, field, nonempty
+from domain import Citizen, YamlList, field, item, nonempty
 
 _NAME = r"^[a-z0-9](?:[a-z0-9._-]{0,62}[a-z0-9])?$"
+_REF = r"^(machine|hand|infra)://[a-z0-9](?:[a-z0-9._-]{0,62}[a-z0-9])?$"
+
+# 七种探针 —— 闭集。`components.yaml:10–17` 那段注释**就是一份住在注释里的类型定义**,
+# 搬到这里它才第一次被校验。
+#
+# ⚠️ `declared` 不在闭集里,这是刻意的:它是一个 null-object,意思是"没有检查"。
+#    而"没有检查"在新模型里的表达是 **没有 Expectation**,不是有一条假的。
+_PROBE_KINDS = ("container", "host-cron", "gateway", "backup-age", "port", "path", "cmd")
 
 
 class Machine(Citizen,
@@ -122,3 +130,46 @@ class Component(Citizen,
     @classmethod
     def scheme(cls):
         return "infra"
+
+
+class Expectation(Citizen,
+                  store=YamlList("infra/core/expectations.yaml", "expectations",
+                                 key="name", env="OC_INFRA_EXPECTATIONS"),
+                  key="name", addressable=False,
+                  key_field=field(pattern=_NAME)):
+    """一句**关于**系统的断言 —— 它不是系统里的一个东西。
+
+    ## 为什么它必须独立成型
+
+    `doctor` 此前是节点上的一个字段,于是**一个节点只能有一条检查**。两个后果:
+
+    ① 想给一个对象加第二条断言,就得**伪造一个组件**。`records-substrate-drift`
+       这类条目的全部内容就是 `doctor` + `recovery`,它们穿着 Component 的外衣,
+       实际是断言。
+    ② 想表达"这个对象没人看着",只能写 `doctor: {check: declared}` —— 一个
+       null-object。全仓 7 条这么写,而"没有检查"本该在**数据形状**上直接可见。
+
+    独立之后:一个节点挂 0..n 条断言;`declared` 不再需要存在;
+    探针的 7 种 kind 第一次被校验(此前是按字符串前缀分发的注释约定)。
+
+    ## `severity` 为什么在这里而不在节点上
+
+    `critical` 回答的是"**这条红了要不要叫醒人**" —— 那是**断言**的属性,不是节点的。
+    同一个节点可以有一条必须叫醒人的断言和一条只记账的断言。
+
+    ## 不可寻址
+
+    `addressable=False`:断言由它的 `asserts` 目标反查,全系统没有一处写
+    `expectation://x`。声明成可寻址会让 manifest 的 `refs.schemes` 多一个
+    谁都不解析的 scheme。
+    """
+
+    asserts: str = field(pattern=_REF)          # 断言的对象(machine/hand/infra ref)
+    probe: dict = field(
+        shape={"kind": field(choices=_PROBE_KINDS, annotation=str),
+               "args": field(annotation=list, maxitems=4,
+                             item=item(annotation=str, nonempty=True)),
+               "timeout_s": field(annotation=int | None, minimum=1, maximum=600)},
+        required=["kind", "args"])
+    severity: str = field(choices=("critical", "warn"))
+    why: str | None = field(maxlen=400)

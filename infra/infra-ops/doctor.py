@@ -218,26 +218,74 @@ def run_check(check, timeout_s=None):
     return ("ok" if ok else "red"), detail
 
 
+def _expectations_for(c, by_target):
+    """一个对象身上的断言。
+
+    真跑时对象带 `ref`(`infra_api.resources()` 一定会设),按 ref 查断言表;
+    `_selftest` 传的是内存对象、没有 ref,**退回读它自己的 `doctor` 字段** ——
+    那条老路仍然逐字节等价(`api.expectations()` 的派生就是照它写的)。
+    """
+    ref = c.get("ref")
+    if ref:
+        return by_target.get(ref, [])
+    probe = infra_api.parse_probe((c.get("doctor") or {}).get("check"),
+                                  (c.get("doctor") or {}).get("timeout_s"))
+    if probe is None:
+        return []
+    return [{"name": "%s-check" % c.get("name"), "asserts": ref or "", "probe": probe,
+             "severity": "critical" if c.get("critical") else "warn", "source": "derived"}]
+
+
+def _run_expectations(items):
+    """跑一个对象的 0..n 条断言 → `(state, detail, 有没有 critical 级的红)`。
+
+    **对象的状态 = 它全部断言里最坏的那条。** 这是"一个节点多条检查"的直接后果:
+    两条断言一绿一红,对象就是红的 —— 绿的那条不该把红的盖住。
+    """
+    if not items:
+        return "skip", "只声明(不检)", False
+    states, details, critical_red = [], [], False
+    for item in items:
+        probe = item["probe"]
+        state, detail = run_check(render := infra_api.render_probe(probe),
+                                  timeout_s=probe.get("timeout_s"))
+        states.append(state)
+        details.append(detail if len(items) == 1 else "%s=%s" % (item["name"], detail))
+        if state == "red" and item.get("severity") == "critical":
+            critical_red = True
+        del render
+    state = "red" if "red" in states else ("ok" if "ok" in states else "skip")
+    return state, " · ".join(details), critical_red
+
+
 def doctor(resources=None, alert=True):
     objects = resources if resources is not None else infra_api.resources()
+    by_target = infra_api.expectations_by_target()
     reds, lines, results = [], [], {}
     for c in objects:
-        spec = c.get("doctor") or {}
-        state, detail = run_check(spec.get("check"), timeout_s=spec.get("timeout_s"))
+        items = _expectations_for(c, by_target)
+        state, detail, critical_red = _run_expectations(items)
+        # freshness 只有 backup-age 类有;取第一条那种断言的 detail 去解析。
+        fresh_check = next((infra_api.render_probe(i["probe"]) for i in items
+                            if i["probe"]["kind"] == "backup-age"), None)
         results[str(c.get("name"))] = {
             "state": state, "detail": detail,
             # 座舱的 infra 产能视角要这个度量。写在这 = 它不用再自己跑一遍 check。
-            "freshness_hours": freshness_hours(spec.get("check"), detail),
+            "freshness_hours": freshness_hours(fresh_check, detail),
         }
         icon = {"ok": "✓", "red": "✗", "skip": "·"}[state]
+        # ★ 星号仍看**节点的 `critical`**(显示语义零变化),而**要不要叫醒人**改看
+        #   断言的 `severity`。两者分开是刻意的:星号是给人看的重要度提示,
+        #   severity 是告警判据 —— 把显示跟着 severity 走会让 `kanban-db` 这类
+        #   「节点关键、但现有断言只够 warn」的对象在列表里**失去重要度标记**。
         crit = "★" if c.get("critical") else " "
         lines.append(f"{icon}{crit} {c.get('name'):<28} {detail}")
         if state == "red":
-            reds.append((c, detail))
+            reds.append((c, detail, critical_red))
     print("\n".join(lines))
     if resources is None:          # 只有跑真 core 声明才落盘(selftest 内存对象不该污染)
         _write_state(results)
-    crit_reds = [(c, d) for c, d in reds if c.get("critical")]
+    crit_reds = [(c, d) for c, d, is_crit in reds if is_crit]
     print(f"\n{'✗' if crit_reds else '✓'} doctor: {len(objects)} 对象 · "
           f"{len(reds)} 红(其中 {len(crit_reds)} 关键)")
     if crit_reds and alert:

@@ -1,0 +1,52 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://oc.enjoyapier.cloud/schemas/infra/expectations.v1.json",
+  "title": "OC Infra Expectation declarations",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["schema_version", "expectations"],
+  "properties": {
+    "schema_version": {"const": 1},
+    "expectations": {"type": "array", "items": {"$ref": "#/$defs/expectation"}}
+  },
+  "$defs": {
+    "objectRef": {
+      "type": "string",
+      "pattern": "^(machine|hand|infra)://[a-z0-9](?:[a-z0-9._-]{0,62}[a-z0-9])?$"
+    },
+    "expectation": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["name", "asserts", "probe", "severity"],
+      "properties": {
+        "name": {"type": "string", "pattern": "^[a-z0-9](?:[a-z0-9._-]{0,62}[a-z0-9])?$"},
+        "asserts": {"$ref": "#/$defs/objectRef"},
+        "probe": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["kind", "args"],
+          "properties": {
+            "kind": {
+              "type": "string",
+              "description": "闭集。`declared` 刻意不在其中 —— 「没有检查」的表达是没有条目。",
+              "enum": ["container", "host-cron", "gateway", "backup-age", "port", "path", "cmd"]
+            },
+            "args": {
+              "type": "array",
+              "minItems": 1,
+              "maxItems": 4,
+              "items": {"type": "string", "minLength": 1}
+            },
+            "timeout_s": {"type": "integer", "minimum": 1, "maximum": 600}
+          }
+        },
+        "severity": {
+          "type": "string",
+          "description": "红了要不要叫醒人。它在断言上而不在节点上。",
+          "enum": ["critical", "warn"]
+        },
+        "why": {"type": "string", "maxLength": 400}
+      }
+    }
+  }
+}
