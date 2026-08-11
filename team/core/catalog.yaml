@@ -229,34 +229,6 @@ resources:
     project: '*'
     division: engineering
   description: 给工作单元写 report-<kind>.md(qa/评审/交接):结论先行、诚实边界、严重度发现表带证据、移交段;对别人文档的意见走 report 不直改(单写者)。qa/code-reviewer 拥有(ADR 0061 工作面)。
-- name: records-protocol
-  labels:
-    kind: skill
-    hand: '*'
-    project: '*'
-    tier: 0
-    tags: [system]
-  description: 文档协议读面纪律(tier:0):按 Card brief 中的 WorkItem/context refs 读取共享 Context,区分 Hermes 执行状态与 git 正文,遵守单写者/积分边(ADR 0081)。
-- name: oc-execution-model
-  labels: {kind: skill, hand: '*', project: '*', tier: 0, division: meta, tags: [system]}
-  description: OC 的 WorkItem × Hermes 执行模型(ADR 0081/0097)。原 CLAUDE.md 常驻段,2026-08-07 渐进式暴露重设计搬到这里按需读(docs/design/hand-oc-contact-surface.md)。
-  metadata:
-    provenance: {derived_from: oc-handbook, via: manual}
-- name: oc-memory-tiering
-  labels: {kind: skill, hand: '*', project: '*', tier: 0, division: meta, tags: [system]}
-  description: OC 记忆分层原则(大脑当索引不是仓库)。原 CLAUDE.md 常驻段,2026-08-07 渐进式暴露重设计搬到这里按需读(docs/design/hand-oc-contact-surface.md)。
-  metadata:
-    provenance: {derived_from: oc-handbook, via: manual}
-- name: oc-user-dimension
-  labels: {kind: skill, hand: '*', project: '*', tier: 0, division: meta, tags: [system]}
-  description: OC 多项目组织(Hermes 实例/user/profile/workspace 四层)+ 用户维度(单租户多成员三根正交轴)。原 CLAUDE.md 常驻段,2026-08-07 渐进式暴露重设计搬到这里按需读(docs/design/hand-oc-contact-surface.md)。
-  metadata:
-    provenance: {derived_from: oc-handbook, via: manual}
-- name: oc-cross-machine
-  labels: {kind: skill, hand: '*', project: '*', tier: 0, division: meta, tags: [system]}
-  description: 跨机协作纪律(CC↔Codex↔Windows 本地开发机)+ docs/handoff/ 交接槽协议。原 CLAUDE.md 常驻段,2026-08-07 渐进式暴露重设计搬到这里按需读(docs/design/hand-oc-contact-surface.md)。
-  metadata:
-    provenance: {derived_from: oc-handbook, via: manual}
 - name: learn-from-spec-kit
   labels:
     kind: skill
@@ -284,14 +256,6 @@ resources:
     project: '*'
     division: engineering
   description: 把目标拆成有序、可执行的实施计划(步骤/依赖/验收)。本地自建 skill。
-- name: finding-unknowns
-  labels:
-    kind: skill
-    hand: '*'
-    project: '*'
-    tier: 0
-    division: meta
-  description: 抽未知速查卡(参照型,非流程):按情境查该用哪句 prompt——blind spot pass(盲区)/多方向原型(说不出的偏好)/参照物/决策前置的 plan/一页说明。开工前、进不熟领域时临场取用,零等待点。源自 Anthropic Fable field guide,按 OC 双门结构裁剪。本地自建 skill。
 - name: ticnote-api
   labels:
     kind: skill

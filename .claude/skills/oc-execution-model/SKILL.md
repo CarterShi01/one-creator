@@ -1,1 +1,0 @@
-../../../team/core/skills/oc-execution-model.md

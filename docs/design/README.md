@@ -97,6 +97,7 @@ last_reconciled: "2026-08-12"
 | [`workitem-execution.md`](workitem-execution.md) | WorkItem 管完整业务改变与整体验收；Storage work.unit 托管 Context/Backlog Card DAG，principal oc.db 托管 WorkItem/lease/run-event。WorkItem、Context 与 board 共享 <project>/<unit> 身份，Hermes Kanban 已彻底退出。 | 0113 · 0112 · 0110 · 0081 · 0010 · 0019 · 0044 · 0061 · 0080 · 0084 · 0089 · 0095 · 0096 · 0097 · 0098 · 0099 · 0100 |
 | &nbsp;&nbsp;↳ [`task-plane.md`](task-plane.md) | 迁移指针:WorkItem/Task/Run/Workflow/A2A 的 current 边界见 workitem-execution.md;本页不再拥有 canon。 | 0113 · 0112 · 0110 · 0081 · 0077 |
 | &nbsp;&nbsp;↳ [`workflow.md`](workflow.md) | Workflow 是可复用的 Card DAG 模板:角色外键指向 roster,目标落点是 Storage work.unit 中的 Backlog；WorkItem root 是完成汇点，持久 step marker 提供重试幂等，它不拥有第二套运行状态。 | 0113 · 0112 · 0110 · 0019 · 0031 · 0081 |
+| [`code-comment-convention.md`](code-comment-convention.md) | 代码注释只记终态,不记历史:ADR 号与日期戳不进源码(它们在 docs/adr/ 与 git blame 里已有家),约束改写成祈使句现在时,复述设计文档的压成一行指针,会漂移的事实改成断言。全仓统一英文,注释预算硬约束,增量由 CI 守。 | 0022 · 0023 · 0027 |
 | [`command-surface.md`](command-surface.md) | 命令面 — 编译列(/ask · /result)× 收敛列(/do · /next)· Kanban/ACP 薄胶水 | 0005 · 0007 · 0008 · 0009 · 0010 · 0081 · 0083 · 0084 · 0089 · 0093 · 0094 · 0095 · 0099 |
 | [`dify-integration.md`](dify-integration.md) | Dify 集成 — 叶子引擎(workflow-as-MCP)· 信任区双实例隔离 · idea-factory 联动 | 0031 · 0009 · 0042 |
 | [`execution-model.md`](execution-model.md) | 执行模型 — Backlog 卡 + oc.db 定序 · profile worker · 拉模型外部手 | 0009 · 0010 · 0081 · 0089 · 0094 · 0110 · 0111 · 0112 |

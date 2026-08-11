@@ -48,17 +48,19 @@ cockpit / gate / projection / 记忆分层都是它的部件。
 | `docs/adr/` | 一次决策的不可变增量(append-only) | 只在明确问"当年为什么这么定"时翻 |
 | `docs/research/` | 调研快照与设计深挖(**无权威**,带去锚定 banner) | 想看怎么调研出来的 |
 | `docs/product/` | PRD(产品真相的根) | 想知道"为谁解决什么问题" |
-| `docs/briefs/` · `docs/handoff/` | 实施计划 · 跨机交接单 | 见 skill `oc-cross-machine` |
+| `docs/briefs/` · `docs/handoff/` | 实施计划 · 跨机交接单 | 见 [`team/core/skills/oc-cross-machine.md`](team/core/skills/oc-cross-machine.md) |
 
 **ADR 是 diff,设计文档是积分。** 推理现状从 `docs/design/` 出发,不从 ADR 堆出发——
 把几十篇 ADR 当 live 约束会锚定你去捍卫旧架构。入口:`docs/design/README.md`。
 
-## 详情按需读(渐进式暴露,2026-08-07)
+## 详情按需读(2026-08-11:退出 skill 机制,降为普通文档)
 
-本文件只留**每个会话都为真**的内容(使命/glue-only)。以下四段原是常驻段,内容原样搬到对应 skill,
-按需读取,不再无条件占常驻 context(设计见 [`docs/design/hand-oc-contact-surface.md`](docs/design/hand-oc-contact-surface.md)):
+本文件只留**每个会话都为真**的内容(使命/glue-only)。以下四段原是常驻段,2026-08-07 曾搬成
+tier:0 skill 自动注入每只手;因触发条件近乎恒为真(「按需」是幻觉,正文照样全量进上下文,
+还多付一次 tool call),**2026-08-11 从 `team/core/catalog.yaml` 摘除,不再注入任何手**。
+正文原样留在仓里,当普通文档按需 Read(设计见 [`docs/design/hand-oc-contact-surface.md`](docs/design/hand-oc-contact-surface.md)):
 
-- 碰 WorkItem / Card / Hermes Task / Brain MCP / Cockpit / 执行层架构 → 读 skill `oc-execution-model`(原 §WorkItem × Hermes 执行,ADR 0081/0097)
-- 要往 memory 写东西、或 auto memory 提醒"要不要记住" → 读 skill `oc-memory-tiering`(原 §记忆分层)
-- 碰多用户 / 身份隔离 / profile vs workspace / team infra 归属 → 读 skill `oc-user-dimension`(原 §多项目组织 + §用户维度)
-- 设计在一台机、执行在另一台机,或要读写 `docs/handoff/` → 读 skill `oc-cross-machine`(原 §跨机协作 + §交接槽)
+- 碰 WorkItem / Card / Hermes Task / Brain MCP / Cockpit / 执行层架构 → 读 [`team/core/skills/oc-execution-model.md`](team/core/skills/oc-execution-model.md)(原 §WorkItem × Hermes 执行,ADR 0081/0097)
+- 要往 memory 写东西、或 auto memory 提醒"要不要记住" → 读 [`team/core/skills/oc-memory-tiering.md`](team/core/skills/oc-memory-tiering.md)(原 §记忆分层)
+- 碰多用户 / 身份隔离 / profile vs workspace / team infra 归属 → 读 [`team/core/skills/oc-user-dimension.md`](team/core/skills/oc-user-dimension.md)(原 §多项目组织 + §用户维度)
+- 设计在一台机、执行在另一台机,或要读写 `docs/handoff/` → 读 [`team/core/skills/oc-cross-machine.md`](team/core/skills/oc-cross-machine.md)(原 §跨机协作 + §交接槽)

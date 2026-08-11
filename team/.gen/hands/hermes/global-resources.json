@@ -1,14 +1,7 @@
 {
   "hand": "hermes",
   "scope": "hand-global",
-  "skills": [
-    "finding-unknowns",
-    "oc-cross-machine",
-    "oc-execution-model",
-    "oc-memory-tiering",
-    "oc-user-dimension",
-    "records-protocol"
-  ],
+  "skills": [],
   "mcp": [
     "a-browser",
     "a-cu",

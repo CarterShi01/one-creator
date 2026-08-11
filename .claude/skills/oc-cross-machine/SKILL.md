@@ -1,1 +1,0 @@
-../../../team/core/skills/oc-cross-machine.md
