@@ -66,12 +66,33 @@ def _landed_results():
         return (json.load(f) or {}).get("results") or {}
 
 
-def _atom(c, live=True, landed=None):
-    spec = c.get("doctor") or {}
-    check = spec.get("check")
+def _backing_index(core_dir=None):
+    """`{infra 对象 ref: {它背后撑着的能力名}}` —— `backed_by` 边的反向索引。
+
+    这条边此前**完全不可见**:catalog 的 `endpoint` 主机名与组件名之间唯一的连接是
+    一个 URL 子串,没有任何校验器看着它。判据是 `transport` 本身 ——
+    `stdio` 用时起用完走(无期望态),`http` 是常驻端点(必然对应一个 infra 对象)。
+    """
+    out = {}
+    for edge in infra_api.edges(core_dir):
+        if edge["rel"] != "backed_by":
+            continue
+        out.setdefault(edge["dst"], set()).add(edge["src"].split("://", 1)[-1])
+    return out
+
+
+def _atom(c, live=True, landed=None, by_target=None, backing=None):
+    impacted = (backing or {}).get(c.get("ref")) or set()
     if live:
-        health, detail = doctor.run_check(check, timeout_s=spec.get("timeout_s"))
-        fresh = doctor.freshness_hours(check, detail)
+        # ★ 2026-08-11:改走**断言表**(`doctor.evaluate`),不再直接读节点的
+        #   `doctor.check`。此前这条路只认节点自己那一条 check,于是
+        #   `infra/core/expectations.yaml` 里**声明**的断言对 CLI 视图完全不可见,
+        #   而座舱走的落盘路(下面 else 分支)已经是新行为 ——
+        #   **同一份声明,两条路两个答案**。两边现在共用 `doctor.evaluate()`。
+        got = doctor.evaluate((by_target or {}).get(c.get("ref"), []))
+        health, detail = got["state"], got["detail"]
+        fresh = got["freshness_hours"]
+        expectations = got["expectations"]
     else:
         # 读盘。这里的 `skip` 是真的"本次体检没覆盖到它" —— 因为能走到这一步,
         # 就意味着体检**确实跑过**(没跑过的情况已经在 `_landed_results()` 抛掉了)。
@@ -79,6 +100,7 @@ def _atom(c, live=True, landed=None):
         health = r.get("state") or "skip"
         detail = r.get("detail") or "本次体检未覆盖该组件"
         fresh = r.get("freshness_hours")      # 老版 state 文件没这个键 → None
+        expectations = list(r.get("expectations") or [])   # 同上,老盘无此键 → []
     return {
         # 说明书(静态)—— 纯声明层,无论哪种模式都是**实时读 yaml**
         "name": c.get("name"),
@@ -101,6 +123,14 @@ def _atom(c, live=True, landed=None):
         "health_detail": detail,
         "critical": bool(c.get("critical")),
         "freshness_hours": fresh,
+        # ── 关系派生的两格(2026-08-11)──────────────────────────────────
+        # ★ `health_detail` 是**聚合后的一句话**;两条断言时它会被拼成长条,
+        #   人看不出"哪一条红了"。明细在这里,座舱按行渲染。
+        "expectations": expectations,
+        # ★ 这条红**会让哪些能力失能**。用"能力数"而不是"可达节点数":
+        #   所有组件都 `runs_on` 唯一那台 host 机,节点数没有区分度;
+        #   而能力才是人真正损失的东西。
+        "impacted_capabilities": sorted(impacted),
     }
 
 
@@ -117,13 +147,22 @@ def build(core_dir=None, live=True):
     """
     resources = infra_api.resources(core_dir)
     landed = None if live else _landed_results()
-    atoms = [_atom(resource, live, landed) for resource in resources]
+    by_target = infra_api.expectations_by_target(core_dir)
+    backing = _backing_index(core_dir)
+    atoms = [_atom(r, live, landed, by_target, backing) for r in resources]
     buckets = {}
     for a in atoms:
         buckets.setdefault(a["category"], []).append(a)
     for cat, rows in buckets.items():
         rows.sort(key=lambda a: (a.get("domain") or "", a["name"]))
-    return {"buckets": buckets, "n": len(atoms)}
+    return {
+        "buckets": buckets,
+        "n": len(atoms),
+        # ★ 结构性问题 —— 与运行时的红**分开**:那个是"服务有病"(去重启),
+        #   这个是"声明有病"(去改 YAML)。混在一起人会分不清该去哪儿。
+        #   它不属于任何单个对象,所以在顶层而不在原子里。
+        "findings": infra_api.graph_findings(core_dir),
+    }
 
 
 def _print_human(view):
@@ -137,7 +176,18 @@ def _print_human(view):
             crit = "★" if a["critical"] else " "
             dom = f"[{DOMAIN_LABEL.get(a['domain'], a['domain'])}] " if a.get("domain") else ""
             pres = f" · presence: {a['presence']}" if a.get("presence") else ""
-            print(f"  {icon}{crit} {dom}{a['name']:<24} {a['health_detail']}{pres}")
+            hit = a.get("impacted_capabilities") or []
+            hits = f"  ⇢ 失能 {'/'.join(hit)}" if hit and a["health"] == "red" else ""
+            exps = a.get("expectations") or []
+            # 一条断言时照旧一行;**多条时逐条打印** —— 聚合成一句话人就看不出
+            # 是哪一条红了,而那正是决定去修什么的信息。
+            head = a["health_detail"] if len(exps) <= 1 else f"{len(exps)} 条断言"
+            print(f"  {icon}{crit} {dom}{a['name']:<24} {head}{pres}{hits}")
+            if len(exps) > 1:
+                for e in exps:
+                    mark = {"ok": "✓", "red": "✗", "skip": "·"}.get(e["state"], "?")
+                    sev = "★" if e.get("severity") == "critical" else " "
+                    print(f"        {mark}{sev} {e['name']:<26} {e['detail']}")
     print(f"\n共 {view['n']} 个能力原子")
 
 

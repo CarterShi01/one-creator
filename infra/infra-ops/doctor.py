@@ -236,26 +236,47 @@ def _expectations_for(c, by_target):
              "severity": "critical" if c.get("critical") else "warn", "source": "derived"}]
 
 
-def _run_expectations(items):
-    """跑一个对象的 0..n 条断言 → `(state, detail, 有没有 critical 级的红)`。
+def evaluate(items):
+    """跑一个对象的 0..n 条断言 → 聚合结果 + **每条断言的明细**。
+
+        {"state", "detail", "critical_red", "freshness_hours", "expectations": [...]}
 
     **对象的状态 = 它全部断言里最坏的那条。** 这是"一个节点多条检查"的直接后果:
     两条断言一绿一红,对象就是红的 —— 绿的那条不该把红的盖住。
+
+    ⚠️ **`expectations` 明细是给座舱的,不是装饰。** 只给聚合后的 `detail`,
+    两条断言就会被拼成一条长字符串塞进表格一格里;人看不出"哪一条红了",
+    而那正是决定去修什么的信息。
+
+    ⚠️ **本函数是 `doctor` 与 `infra_view` 的唯一共同入口。** 两边各写一份的后果
+    已经发生过:`infra_view._atom(live=True)` 曾直接读节点的 `doctor.check`,
+    于是**声明的断言对 CLI 视图完全不可见**,而座舱走的落盘路已经是新行为 —— 同一份
+    声明,两条路两个答案。
     """
     if not items:
-        return "skip", "只声明(不检)", False
-    states, details, critical_red = [], [], False
+        return {"state": "skip", "detail": "只声明(不检)", "critical_red": False,
+                "freshness_hours": None, "expectations": []}
+    states, details, critical_red, rows, fresh = [], [], False, [], None
     for item in items:
         probe = item["probe"]
-        state, detail = run_check(render := infra_api.render_probe(probe),
-                                  timeout_s=probe.get("timeout_s"))
+        check = infra_api.render_probe(probe)
+        state, detail = run_check(check, timeout_s=probe.get("timeout_s"))
         states.append(state)
         details.append(detail if len(items) == 1 else "%s=%s" % (item["name"], detail))
         if state == "red" and item.get("severity") == "critical":
             critical_red = True
-        del render
-    state = "red" if "red" in states else ("ok" if "ok" in states else "skip")
-    return state, " · ".join(details), critical_red
+        if fresh is None:
+            fresh = freshness_hours(check, detail)
+        rows.append({"name": item["name"], "severity": item.get("severity", "warn"),
+                     "state": state, "detail": detail,
+                     "source": item.get("source", "derived")})
+    return {
+        "state": "red" if "red" in states else ("ok" if "ok" in states else "skip"),
+        "detail": " · ".join(details),
+        "critical_red": critical_red,
+        "freshness_hours": fresh,
+        "expectations": rows,
+    }
 
 
 def doctor(resources=None, alert=True):
@@ -263,15 +284,15 @@ def doctor(resources=None, alert=True):
     by_target = infra_api.expectations_by_target()
     reds, lines, results = [], [], {}
     for c in objects:
-        items = _expectations_for(c, by_target)
-        state, detail, critical_red = _run_expectations(items)
-        # freshness 只有 backup-age 类有;取第一条那种断言的 detail 去解析。
-        fresh_check = next((infra_api.render_probe(i["probe"]) for i in items
-                            if i["probe"]["kind"] == "backup-age"), None)
+        got = evaluate(_expectations_for(c, by_target))
+        state, detail, critical_red = got["state"], got["detail"], got["critical_red"]
         results[str(c.get("name"))] = {
             "state": state, "detail": detail,
             # 座舱的 infra 产能视角要这个度量。写在这 = 它不用再自己跑一遍 check。
-            "freshness_hours": freshness_hours(fresh_check, detail),
+            "freshness_hours": got["freshness_hours"],
+            # ★ 每条断言的明细。**附加键** —— `adapters/health.py:91` 只读
+            #   `state`/`detail`,多一个键不影响它;而座舱要靠它显示"哪一条红了"。
+            "expectations": got["expectations"],
         }
         icon = {"ok": "✓", "red": "✗", "skip": "·"}[state]
         # ★ 星号仍看**节点的 `critical`**(显示语义零变化),而**要不要叫醒人**改看
