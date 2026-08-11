@@ -1,4 +1,4 @@
-"""OC Storage Custody public boundary (ADR 0111)."""
+"""OC Storage Custody public boundary (ADR 0112)."""
 
 from .api import (catalog, describe, inventory, location, provider_home, root,
                   spec)

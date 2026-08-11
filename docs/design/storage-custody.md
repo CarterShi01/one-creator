@@ -4,13 +4,13 @@ title: "Storage Custody 目标态 — 统一实例根 · Central Desk · 受管 
 status: draft
 summary: "已批准但尚未落地的存储托管目标态：顶层 storage/ 只管位置/介质/事务/备份/恢复，不吞并业务语义；所有 OC 中心运行数据归 OC_STORAGE_ROOT，Project 外新增 principal-owned Central Desk（desk://），Hermes 原生 Home 作为 managed resident provider 纳入同根但保持上游 authority。"
 canon_ref: storage-plane
-adrs: ["0111", "0110", "0098", "0097", "0091", "0033"]
+adrs: ["0112", "0110", "0098", "0097", "0091", "0033"]
 last_reconciled: "2026-08-11"
 ---
 
 # Storage Custody 目标态
 
-> **状态说明：本章是 ADR 0111 已批准、尚未实施的目标态。** 当前代码与数据仍以
+> **状态说明：本章是 ADR 0112 已批准、尚未实施的目标态。** 当前代码与数据仍以
 > [`storage-plane.md`](storage-plane.md) 为准；文中标成“目标”的路径/API 尚不存在，不能当现役
 > runbook 使用。实施完成后，本章内容并入 canonical `storage-plane`，本草案退役。
 

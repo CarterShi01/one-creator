@@ -1,6 +1,6 @@
 # Storage Custody 收拢 —— 实施规格与执行计划
 
-> 决策：[ADR 0111](../adr/0111-storage-custody-root-central-desk-and-managed-hermes-home.md) ·
+> 决策：[ADR 0112](../adr/0112-storage-custody-root-central-desk-and-managed-hermes-home.md) ·
 > 已批准目标态：[storage-custody.md](../design/storage-custody.md) ·
 > 当前现状：[storage-plane.md](../design/storage-plane.md)
 >

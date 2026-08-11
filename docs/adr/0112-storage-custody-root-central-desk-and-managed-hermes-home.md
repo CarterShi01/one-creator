@@ -1,5 +1,5 @@
 ---
-id: "0111"
+id: "0112"
 title: "Storage 独立成一级托管模块：统一根、Central Desk 与受管 Hermes Home"
 status: accepted
 date: "2026-08-11"
@@ -14,7 +14,7 @@ depends_on: ["0110", "0097", "0098", "0101", "0102"]
 related_to: ["0033", "0091", "0109"]
 ---
 
-# ADR 0111 · Storage 独立成一级托管模块：统一根、Central Desk 与受管 Hermes Home
+# ADR 0112 · Storage 独立成一级托管模块：统一根、Central Desk 与受管 Hermes Home
 
 > **一句话(Y-statement)**：在 Hermes 已从任务/看板 authority 退回常驻事件入口与平级 Hand、而
 > OC 自有数据仍寄居其原生 Home 的背景下，面对系统路径随 provider 漂移、跨介质寻址分叉、以及
