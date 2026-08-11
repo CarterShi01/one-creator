@@ -88,7 +88,8 @@ export interface BrainSnapshot {
   boards?: Record<string, BoardState> | null;
   cost: Record<string, unknown>;
   health: { components: HealthComponent[]; summary?: { total: number; red: number; critical_red: number } };
-  infra: { buckets: Record<string, InfraAtom[]> };
+  /** `findings` = 声明有病(去改 YAML);`buckets[].health` = 服务有病(去重启)。两类修的地方不同,故并列不混。 */
+  infra: { buckets: Record<string, InfraAtom[]>; findings?: string[] };
   projects: ProjectRecord[];
   /**
    * 领域声明(ADR 0076)—— 注意力配额的真相源。**分母住这里,不在 goals 上。**
@@ -355,6 +356,24 @@ export interface InfraAtom {
   health_detail?: string;
   critical: boolean;
   freshness_hours?: number;
+  /**
+   * 每条断言的明细(`infra/core/expectations.yaml` + 从节点 doctor 字段派生的)。
+   * `health_detail` 是**聚合后的一句话**;一个对象挂两条断言时它会被拼成长串,
+   * 人看不出**哪一条红了** —— 而那正是决定去修什么的信息。
+   */
+  expectations?: InfraExpectation[];
+  /** 这条红**会让哪些能力失能**(`backed_by` 边的反向)。 */
+  impacted_capabilities?: string[];
+}
+
+/** 一条关于某个基建对象的断言。`severity` 在断言上而不在节点上 —— "红了要不要叫醒人"本来就是这条断言的属性。 */
+export interface InfraExpectation {
+  name: string;
+  severity: "critical" | "warn";
+  state: "ok" | "red" | "skip";
+  detail: string;
+  /** `declared` = expectations.yaml 里写的;`derived` = 从节点 doctor 字段派生的。 */
+  source: "declared" | "derived";
 }
 
 /** ADR 0004/0005 + 0066 的项目身份索引。 */

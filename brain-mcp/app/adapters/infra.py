@@ -51,6 +51,23 @@ def buckets():
     }
 
 
+def findings():
+    """结构性问题 —— **与运行时的红分开**。
+
+    doctor 的红是"**服务**有病"(去重启);这些是"**声明**有病"(去改 YAML)。
+    修的地方完全不同,混在一条异常带里人会分不清该去哪儿。它也不属于任何单个对象
+    (`declared_in` 指到不存在的路径、`transport:http` 的能力落不到组件……),
+    所以在 infra 节点顶层而不在原子里。
+
+    ⚠️ **只读声明,不探测** —— 与 `buckets()` 同一条纪律:它是 HTTP 请求路径。
+    `graph_findings()` 恰好不需要 `jsonschema`,也不跑任何 probe。
+    """
+    V = _view()
+    if not hasattr(V, "findings"):
+        raise RuntimeError("infra_view.findings 不存在:上游读面变了,infra 适配器需跟进")
+    return [str(line)[:300] for line in (V.findings() or [])][:64]
+
+
 def selftest():
     """契约测试:盯住返回形状 + **读盘模式下不许探测** + 没落盘时的降级。上游变了这里先红。"""
     import inspect

@@ -3,13 +3,21 @@ import { teamPortalFixture } from "./fixture.team";
 
 type InfraFixtureGroup = {
   category: InfraGroup["category"];
-  items: Omit<InfraCapability, "ref">[];
+  // 两个关系派生字段在 fixture 里**可省** —— `fixtureInfra` 补空数组缺省,
+  // 否则 ~50 条字面量每条都要加两行噪音。
+  items: (Omit<InfraCapability, "ref" | "expectations" | "impacted_capabilities">
+    & Partial<Pick<InfraCapability, "expectations" | "impacted_capabilities">>)[];
 };
 
 function fixtureInfra(groups: InfraFixtureGroup[]): InfraGroup[] {
   return groups.map((group) => ({
     ...group,
     items: group.items.map((item) => ({
+      // 两个关系派生字段给缺省,fixture 的 ~50 条字面量因此不必逐条改。
+      // 缺省是**空数组**,而空 `expectations` 恰好就是"没人看着"—— 在 fixture 里
+      // 那是真话:样本数据本来就没跑过体检。个别条目下面显式给了样本值。
+      expectations: [],
+      impacted_capabilities: [],
       ...item,
       ref: `${group.category === "机器" ? "machine" : group.category === "手" ? "hand" : "infra"}://${item.name}`,
     })),
@@ -778,6 +786,9 @@ export const fixture = {
           description: "OC 私域大脑与主容器栈所在的核心 Ubuntu 节点。",
           platform: "linux", layer: "host", declared_in: "docker-compose.yml",
           presence: true, health: "ok", critical: true,
+          expectations: [{ name: "core-host-check", severity: "critical" as const,
+                           state: "ok" as const, detail: "`docker info` rc=0",
+                           source: "derived" as const }],
         },
         {
           name: "windows-dev", title: "Local Windows Development Machine",
@@ -1162,6 +1173,14 @@ export const fixture = {
       ],
     },
   ]),
+
+  // 声明层的结构性问题 —— 与 infra[].health(运行时的红)分开。
+  // 取自 `infra/api.py::graph_findings()` 的真实输出(截至 2026-08-11)。
+  infraFindings: [
+    "declared_by 指向仓内不存在、且未被 gitignore 的路径:infra://notebook → notebook",
+    "能力 dify-canary 是 transport:http 但落不到任何 infra 对象",
+    "infra://hermes-cron-run-records 的 declared_in 装了 2 条路径,应是 2 条 declared_by 边",
+  ],
 
   intents: [
     { id: "it-20260725-0001", target: "team", label: "给 frontend 角色加 skill: software-development", state: "applied" },

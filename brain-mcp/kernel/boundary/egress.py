@@ -747,7 +747,9 @@ def health_component(name, comp, state, detail):
 INFRA_KEYS = ("name", "ref", "title", "description", "category", "domain", "layer",
               "platform", "engine", "machine_ref", "status", "modes", "declared_in",
               "recover_how", "presence", "health", "health_detail", "critical",
-              "freshness_hours")
+              "freshness_hours",
+              # 关系派生的两格(2026-08-11,`docs/design/infra-ontology.md` §三/§四)
+              "expectations", "impacted_capabilities")
 
 
 def infra_capability(atom):
@@ -775,6 +777,22 @@ def infra_capability(atom):
     fh = a.get("freshness_hours")
     if isinstance(fh, (int, float)):
         out["freshness_hours"] = round(float(fh), 2)
+    # ── 每条断言的明细 ───────────────────────────────────────────────────
+    # `health_detail` 是**聚合后的一句话**;一个对象挂两条断言时它会被拼成长串,
+    # 人看不出**哪一条红了** —— 而那正是决定去修什么的信息。仍是构造式:pick 才有。
+    out["expectations"] = [
+        {"name": str(e.get("name") or "")[:80],
+         "severity": e.get("severity") if e.get("severity") in ("critical", "warn") else "warn",
+         "state": e.get("state") if e.get("state") in ("ok", "red", "skip") else "skip",
+         "detail": str(e.get("detail") or "")[:200],
+         "source": e.get("source") if e.get("source") in ("declared", "derived") else "derived"}
+        for e in (a.get("expectations") or [])[:12] if isinstance(e, dict)
+    ]
+    # ── 波及面 ───────────────────────────────────────────────────────────
+    # 这条红**会让哪些能力失能**。用能力数而不是可达节点数:所有组件都 runs_on
+    # 唯一那台 host 机,节点数没有区分度;能力才是人真正损失的东西。
+    out["impacted_capabilities"] = [str(x)[:80] for x
+                                    in (a.get("impacted_capabilities") or [])[:32]]
     return out
 
 

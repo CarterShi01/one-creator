@@ -217,6 +217,9 @@ def _build(board=None, since_event_id=0, generator="brain-projection", applied_i
     usage_doc, sources["usage"] = probe(A_usage.read)
     comps, sources["health"] = probe(A_health.components)
     infra_buckets, sources["infra"] = probe(A_infra.buckets)
+    # 结构性问题**单独探**:它只看声明、不需要体检落盘,所以体检没跑过时
+    # `buckets` 会抛而它照样出得来 —— 那时候它更该被看见,不是更不该。
+    infra_findings, _ = probe(A_infra.findings)
     projects, sources["projects"] = probe(A_projects.index)
     areas, sources["areas"] = probe(A_projects.areas)
     goals, sources["goals"] = probe(A_projects.goals)
@@ -257,7 +260,9 @@ def _build(board=None, since_event_id=0, generator="brain-projection", applied_i
 
         # 产能视角(ADR 0068):与 health 同源不同投影 —— 那边按 layer 给 doctor,这边按
         # category×domain 给 cockpit 基建频道。双组织,永不合并。
-        "infra": {"buckets": infra_buckets or {}},
+        # `findings` = 声明有病(去改 YAML);`buckets[].health` = 服务有病(去重启)。
+        # 两类修的地方完全不同,故并列而不混。
+        "infra": {"buckets": infra_buckets or {}, "findings": infra_findings or []},
 
         # per-project 维度(PLAN §7 未决 5):只出身份索引,不出正文/私域路径
         # area(单值归属,ADR 0076)与 goals 引用(多对多,ADR 0073)从声明层的派生视图

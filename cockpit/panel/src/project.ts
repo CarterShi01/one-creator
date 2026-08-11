@@ -128,6 +128,8 @@ export function project(snap: BrainSnapshot, pending: Intent[] = []): CockpitSna
     projects: buildProjects(snap, messages),
     team: buildTeam(snap),
     infra: buildInfra(snap),
+    // 声明层的结构性问题 —— 与 `infra[].health`(运行时的红)分开投,不合并。
+    infraFindings: snap.infra?.findings ?? [],
     intents: buildIntents(snap, pending),
   });
 }
@@ -955,6 +957,8 @@ function toCapability(a: InfraAtom): InfraCapability {
     health: a.health,
     critical: a.critical,
     freshness: typeof a.freshness_hours === "number" ? `${a.freshness_hours}h 前` : undefined,
+    expectations: a.expectations ?? [],
+    impacted_capabilities: a.impacted_capabilities ?? [],
   };
 }
 

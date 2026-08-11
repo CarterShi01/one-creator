@@ -165,6 +165,15 @@ def build(core_dir=None, live=True):
     }
 
 
+def findings(core_dir=None):
+    """结构性问题(声明有病),**不需要体检落盘**。
+
+    与 `build()` 分开的理由:`build(live=False)` 要读 `doctor` 落的盘,没跑过就抛;
+    而这些问题只看声明本身 —— 体检从没跑过时它们**更**该被看见,不是更不该。
+    """
+    return list(infra_api.graph_findings(core_dir))
+
+
 def _print_human(view):
     for cat in CATEGORY_ORDER + [c for c in view["buckets"] if c not in CATEGORY_ORDER]:
         rows = view["buckets"].get(cat)

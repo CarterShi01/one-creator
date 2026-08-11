@@ -77,6 +77,12 @@ export const SNAPSHOT_SCOPE: Record<keyof CockpitSnapshot, ScopeDecision> = {
     why: "基建能力注册表(ADR 0068 五桶)同属声明层。它描述的是这套系统有什么能力,"
       + "不是谁在用它 —— 所以没有 owner,不分区。可见性同 team,另有裁决。",
   },
+  infraFindings: {
+    rule: "shared",
+    why: "基建**声明**层的结构性问题(断引用、http 能力落不到组件……)。它谈的是 repo 里"
+      + "那几份 YAML 自身对不对,和 infra 同一档:声明期、无 owner、不分区。"
+      + "它与 `infra[].health` 刻意分开投 —— 那个是服务有病(去重启),这个是声明有病(去改 YAML)。",
+  },
 
   // ── per-user:运行期资源,恒有唯一 owner ───────────────────────────────────
   workitems: {
