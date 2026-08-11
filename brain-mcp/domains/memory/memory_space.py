@@ -5,21 +5,24 @@
 ## 它是什么
 
 `storage-plane.md` 的第 ③ 格:tier1 单期 Context 与 tier3 项目长期记忆合并成的一个
-**中心化 markdown 空间**。全 OC 只有本模块知道它的物理布局 —— 其余模块一律
-`import memory_space` 取路径,不自己拼。与 `hermes_native` 收口 `kanban_db`、
-`oc_store` 收口 `oc.db` 是同一条纪律(ADR 0033)。
+**中心化 markdown 空间**。本模块拥有 Memory ref/遍历语义；物理地址由组装层注入顶层
+Storage Catalog。其余模块一律 `import memory_space` 取路径,不自己拼。与
+`hermes_native` 收口 `kanban_db`、`oc_store` 收口 `oc.db` 是同一条纪律(ADR 0033)。
 
 ## 布局
 
-    <center>/memory/
-      <project>/                          tier3 · 项目长期
+    <storage>/durable/git/
+      projects/<project>/memory/          tier3 · 项目长期
         *.md
-      <project>/<wi_id>-<slug>/           tier1 · 单期 Context
+      projects/<project>/work/<wi_id>-<slug>/  tier1 · 单期 Context
         context/{spec,plan,acceptance}.md
         reports/<role>/*.md
         outputs/
         artifact-index.yaml
-      _global/                            跨项目:global-notes · 共享 resources
+      global/memory/                      跨项目:global-notes · 共享 resources
+
+未配置 `OC_STORAGE_ROOT` 时保留旧 `<HERMES_HOME>/memory` 解析，只服务迁移窗口与独立测试；
+这是启动时二选一，不双读、不双写。生产切换由 app/wiring 一次性注入整组地址。
 
 ## 中心化的三个后果(别按旧模型推理)
 
@@ -52,18 +55,43 @@ _PROJECT = re.compile(r"^[a-z0-9](?:[a-z0-9._-]{0,62}[a-z0-9])?$")
 TIERS = (1, 3)
 FRONTMATTER_KEYS = ("doc", "tier", "owner", "workitem_ref")
 
+# 物理地址端口必须整组注入，禁止 project memory 已切而 work unit 仍落旧根的半切状态。
+_STORAGE = {}
+
 
 class MemorySpaceError(ValueError):
     pass
 
 
+def register_storage_locations(*, projects_root, project_memory, global_memory,
+                               work_units, work_unit):
+    """Inject the complete Storage location graph from the composition root."""
+    ports = {
+        "projects_root": projects_root,
+        "project_memory": project_memory,
+        "global_memory": global_memory,
+        "work_units": work_units,
+        "work_unit": work_unit,
+    }
+    if not all(callable(fn) for fn in ports.values()):
+        raise MemorySpaceError("storage location ports must all be callable")
+    _STORAGE.clear()
+    _STORAGE.update(ports)
+
+
+def storage_managed():
+    return bool(_STORAGE)
+
+
 def root():
-    """中心 Memory 根。`OC_MEMORY_ROOT` > `<HERMES_HOME>/memory` > 仓内兜底。
+    """项目集合根。Storage 已接线时来自 Catalog；否则走 legacy Memory 根。
 
     ⚠️ **不经 `home_for(principal)`** —— 这是刻意的,不是漏接。Memory 是中心化的:
     一个部署一个空间,按 project 切、不按 user 切(见模块 docstring 第 3 条)。
     与 `oc_store.db_path()` 的按家分区**方向不同**,别照抄。
     """
+    if _STORAGE:
+        return os.fspath(_STORAGE["projects_root"]())
     override = os.environ.get("OC_MEMORY_ROOT")
     if override:
         return os.path.abspath(os.path.expanduser(override))
@@ -83,19 +111,32 @@ def project_dir(project):
     slug = str(project or "")
     if not _PROJECT.fullmatch(slug):
         raise MemorySpaceError("bad project slug: %r" % project)
+    if _STORAGE:
+        return os.fspath(_STORAGE["project_memory"](slug))
     return os.path.join(root(), slug)
 
 
 def global_dir():
+    if _STORAGE:
+        return os.fspath(_STORAGE["global_memory"]())
     return os.path.join(root(), GLOBAL_SPACE)
 
 
 ARCHIVE_DIR = "_archive"      # 下划线开头 → `is_unit` 认不出 → `units()` 天然不列它
 
 
+def work_units_dir(project):
+    slug = str(project or "")
+    if not _PROJECT.fullmatch(slug):
+        raise MemorySpaceError("bad project slug: %r" % project)
+    if _STORAGE:
+        return os.fspath(_STORAGE["work_units"](slug))
+    return project_dir(slug)
+
+
 def archive_dir(project):
-    """`<project>/_archive` —— 退役单元的去处。"""
-    return os.path.join(project_dir(project), ARCHIVE_DIR)
+    """`<work-units>/<project>/_archive` —— 退役单元的去处。"""
+    return os.path.join(work_units_dir(project), ARCHIVE_DIR)
 
 
 def unit_dir(project, unit):
@@ -108,7 +149,8 @@ def unit_dir(project, unit):
     """
     if not is_unit(unit):
         raise MemorySpaceError("bad unit: %r" % unit)
-    live = os.path.join(project_dir(project), unit)
+    live = (os.fspath(_STORAGE["work_unit"](project, unit)) if _STORAGE
+            else os.path.join(work_units_dir(project), unit))
     if os.path.isdir(live):
         return live
     archived = os.path.join(archive_dir(project), unit)
@@ -129,7 +171,8 @@ def archive_unit(project, unit):
     """
     if not is_unit(unit):
         raise MemorySpaceError("bad unit: %r" % unit)
-    live = os.path.join(project_dir(project), unit)
+    live = (os.fspath(_STORAGE["work_unit"](project, unit)) if _STORAGE
+            else os.path.join(work_units_dir(project), unit))
     dest_root = archive_dir(project)
     dest = os.path.join(dest_root, unit)
     if os.path.isdir(dest) and not os.path.isdir(live):
@@ -185,7 +228,7 @@ def resolve(ref):
     base = Path(unit_dir(project, unit)).resolve()
     candidate = (base / relative).resolve() if relative else base
     try:
-        candidate.relative_to(Path(root()).resolve())
+        candidate.relative_to(base)
     except ValueError:
         return None
     return str(candidate)
@@ -251,21 +294,35 @@ def tier_of(path):
 
 def iter_documents(project=None):
     """产出 `(abs_path, rel_path)`;`project=None` = 全空间。只出 `.md` 与 artifact-index。"""
-    base = root() if project is None else project_dir(project)
-    if not os.path.isdir(base):
-        return
-    for dirpath, dirnames, filenames in os.walk(base):
-        dirnames[:] = sorted(d for d in dirnames if not d.startswith("."))
-        for name in sorted(filenames):
-            if not (name.endswith(".md") or name == ARTIFACT_INDEX):
-                continue
-            full = os.path.join(dirpath, name)
-            yield full, os.path.relpath(full, base).replace(os.sep, "/")
+    if not _STORAGE:
+        roots = [(root() if project is None else project_dir(project), "")]
+    elif project is not None:
+        roots = [(project_dir(project), ""), (work_units_dir(project), "")]
+    else:
+        roots = [(global_dir(), GLOBAL_SPACE)]
+        for slug in projects():
+            roots.extend([(project_dir(slug), slug), (work_units_dir(slug), slug)])
+    seen = set()
+    for base, prefix in roots:
+        if not os.path.isdir(base):
+            continue
+        for dirpath, dirnames, filenames in os.walk(base):
+            dirnames[:] = sorted(d for d in dirnames if not d.startswith("."))
+            for name in sorted(filenames):
+                if not (name.endswith(".md") or name == ARTIFACT_INDEX):
+                    continue
+                full = os.path.join(dirpath, name)
+                real = os.path.realpath(full)
+                if real in seen:
+                    continue
+                seen.add(real)
+                rel = os.path.relpath(full, base).replace(os.sep, "/")
+                yield full, "/".join(part for part in (prefix, rel) if part)
 
 
 def units(project):
     """某项目下的全部单期单元名。"""
-    base = project_dir(project)
+    base = work_units_dir(project)
     if not os.path.isdir(base):
         return []
     return sorted(name for name in os.listdir(base)

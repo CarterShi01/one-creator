@@ -48,13 +48,25 @@ def main():
         check("Project Memory 不落 principal 子树",
               "tenants" not in m1.relative_path and "desks" not in m1.relative_path,
               m1.relative_path)
+        check("Global Memory 有独立显式地址、不拿空 project 冒充",
+              catalog.location("memory.global").relative_path ==
+              "durable/git/global/memory")
         platform = catalog.location("platform.users")
         check("平台表在所有 principal 之外", "tenants" not in platform.relative_path,
               platform.relative_path)
+        check("activation manifest 是 Catalog 内的 Git authority",
+              catalog.location("storage.activation", purpose="admin").relative_path ==
+              "durable/git/_storage/activation.json")
         unit = catalog.location("work.unit", project="one-creator", unit="wi_123-demo")
         expected = Path(tmp) / "durable/git/projects/one-creator/work/wi_123-demo"
         check("work.unit 第一份真相就落最终路径", unit.path == expected.resolve(), unit.path)
         check("只寻址不创建目录", not unit.path.exists())
+        check("work.unit 集合根由 Catalog 寻址、不靠调用方猜父目录",
+              catalog.collection_path("work.unit", project="one-creator") ==
+              (Path(tmp) / "durable/git/projects/one-creator/work").resolve())
+        check("project 集合根由同一份 layout 推导",
+              catalog.collection_path("project.memory") ==
+              (Path(tmp) / "durable/git/projects").resolve())
         check("inventory 稳定按 id 排序",
               [row["id"] for row in catalog.inventory()] ==
               sorted(row["id"] for row in catalog.inventory()))
@@ -67,6 +79,8 @@ def main():
                 lambda: catalog.location("project.memory", project="../../etc"))
         rejects("非法 unit 不能逃根",
                 lambda: catalog.location("work.unit", project="one-creator", unit="../bad"))
+        rejects("不能跳过外层 project 只给 unit",
+                lambda: catalog.collection_path("work.unit", unit="wi_123-demo"))
         rejects("普通运行逻辑不能读 recovery export",
                 lambda: catalog.location("recovery.workitem-export"))
         recovery = catalog.location("recovery.workitem-export", purpose="recovery")
@@ -79,6 +93,8 @@ def main():
         os.environ["OC_STORAGE_ROOT"] = "relative/storage"
         from storage.api import root
         rejects("OC_STORAGE_ROOT 必须是绝对路径", lambda: root())
+        rejects("显式 StorageCatalog root 也必须是绝对路径",
+                lambda: StorageCatalog(storage_root="relative/storage"))
     finally:
         if saved_root is None:
             os.environ.pop("OC_STORAGE_ROOT", None)

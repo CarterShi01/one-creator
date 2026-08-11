@@ -7,9 +7,11 @@
 公共调用只从 `storage` 或 `storage.api` 进入：
 
 ```python
-from storage import location
+from storage import collection_path, location
 
 unit = location("work.unit", project="one-creator", unit="wi_123-demo")
+# 枚举某项目的 unit 时也由 Catalog 给集合根，不从 unit.path 猜父目录：
+work_root = collection_path("work.unit", project="one-creator")
 print(unit.path)
 ```
 
@@ -19,6 +21,7 @@ print(unit.path)
 不变量：
 
 - 业务代码不得读取 `OC_STORAGE_ROOT` 后自行拼子路径；
+- 需要枚举 scope 实例时用 `collection_path()`，不得从某个 Location 猜 `.parent`；
 - `Location` 是一次调用内的类型化地址，领域 ref 不保存绝对路径；
 - recovery export 的 `normal_read=forbidden`，普通运行目的无法解析；
 - provider Home 只能经 `provider_home()` 解析；
@@ -31,4 +34,6 @@ python3 storage/storage-ops/validate_layout.py
 python3 storage/storage-ops/validate_layout.py --selftest
 PYTHONPATH=. python3 storage/storage-ops/selftest_layout.py
 PYTHONPATH=. python3 storage/storage-ops/selftest_backlog_seam.py
+PYTHONPATH=. python3 storage/storage-ops/selftest_migrate_legacy.py
+PYTHONPATH=. python3 storage/storage-ops/selftest_backup_git.py
 ```

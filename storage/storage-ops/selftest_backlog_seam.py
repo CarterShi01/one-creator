@@ -1,14 +1,16 @@
 #!/usr/bin/env python3
-"""Prove the Kanban↔Storage seam without editing Kanban's composition root.
+"""Prove the live Memory↔Kanban↔Storage composition seam.
 
 Kanban owns Card/DAG behavior.  Storage owns the physical ``work.unit``
-location.  The existing ``register_memory_space(unit_dir=...)`` port is the
-only seam required between them.
+location.  Memory owns ref/listing semantics.  The composition root must select
+the entire Storage graph at once and then pass Memory's existing ``unit_dir``
+port to Kanban.
 """
 
 from __future__ import annotations
 
 import os
+import shutil
 import sys
 import tempfile
 from pathlib import Path
@@ -22,7 +24,11 @@ for item in (str(REPO), str(BRAIN)):
 
 import _paths  # noqa: F401,E402 — installs brain-mcp's flat internal imports
 import backlog_backend  # noqa: E402
-from storage.api import StorageCatalog  # noqa: E402
+import memory_tools  # noqa: E402
+import memory_space  # noqa: E402
+import wiring  # noqa: E402
+import storage  # noqa: E402
+from storage.activation import StorageActivationError  # noqa: E402
 
 
 def main():
@@ -35,21 +41,34 @@ def main():
         if not ok and got is not None:
             print("  got: %r" % (got,))
 
-    saved = {key: os.environ.get(key) for key in ("HERMES_HOME", "OC_MEMORY_ROOT")}
+    saved = {key: os.environ.get(key) for key in
+             ("HERMES_HOME", "OC_MEMORY_ROOT", "OC_STORAGE_ROOT")}
+    legacy = None
     try:
-        # If the port is bypassed, either trap would visibly poison the result.
+        legacy = tempfile.mkdtemp(prefix="oc-storage-legacy-trap-")
         os.environ["HERMES_HOME"] = "/trap/hermes-home"
-        os.environ["OC_MEMORY_ROOT"] = "/trap/memory"
-        with tempfile.TemporaryDirectory(prefix="oc-storage-backlog-seam-") as tmp:
-            catalog = StorageCatalog(storage_root=tmp)
+        os.environ["OC_MEMORY_ROOT"] = legacy
+        os.environ.pop("OC_STORAGE_ROOT", None)
+        check("未显式切根时仍走 legacy（不偷偷启用开发 fallback）",
+              Path(memory_space.root()) == Path(legacy).resolve(), memory_space.root())
 
-            def unit_dir(project, unit):
-                return str(catalog.location("work.unit", project=project, unit=unit).path)
+        with tempfile.TemporaryDirectory(prefix="oc-storage-backlog-seam-") as tmp:
+            os.environ["OC_STORAGE_ROOT"] = tmp
+            try:
+                wiring._wire_storage_custody(memory_space)
+            except StorageActivationError:
+                check("空卷即使显式设置也 fail-closed", True)
+            else:
+                check("空卷即使显式设置也 fail-closed", False)
+            storage.activate_scope(storage.MEMORY_WORK_SCOPE, mode="fresh",
+                                   source_digest="sha256:selftest")
+            check("组装层接受显式 Storage cutover", wiring._wire_storage_custody(memory_space))
+            check("Memory 空间报告由 Storage 托管", memory_space.storage_managed())
 
             backlog_backend.register_memory_space(
-                projects=lambda: ["one-creator"],
-                units=lambda project: ["wi_123-demo"] if project == "one-creator" else [],
-                unit_dir=unit_dir,
+                projects=memory_space.projects,
+                units=memory_space.units,
+                unit_dir=memory_space.unit_dir,
             )
             got = Path(backlog_backend.backlog_dir("one-creator", "wi_123-demo"))
             expected = (Path(tmp) / "durable/git/projects/one-creator/work/wi_123-demo/backlog").resolve()
@@ -57,7 +76,56 @@ def main():
             check("Hermes/Memory 诱饵路径没有泄漏进结果",
                   "/trap/" not in str(got), got)
             check("接缝只寻址，不提前创建 Backlog authority", not got.exists())
+
+            project_memory = Path(memory_space.project_dir("one-creator"))
+            unit = Path(memory_space.unit_dir("one-creator", "wi_123-demo"))
+            global_memory = Path(memory_space.global_dir())
+            check("Project Memory 与 Work Unit 分到同一 project 的不同子树",
+                  project_memory == (Path(tmp) / "durable/git/projects/one-creator/memory").resolve()
+                  and unit == expected.parent, (project_memory, unit))
+            check("Global Memory 有显式 global scope",
+                  global_memory == (Path(tmp) / "durable/git/global/memory").resolve(),
+                  global_memory)
+
+            project_memory.mkdir(parents=True)
+            (project_memory / "memory.md").write_text("# project memory\n", encoding="utf-8")
+            (unit / "context").mkdir(parents=True)
+            (unit / "context/spec.md").write_text("# spec\n", encoding="utf-8")
+            global_memory.mkdir(parents=True)
+            (global_memory / "global-notes.md").write_text("# global\n", encoding="utf-8")
+            check("项目枚举仍从 Catalog 集合根工作",
+                  memory_space.projects() == ["one-creator"], memory_space.projects())
+            check("unit 枚举只扫 work 集合，不把 memory 目录当 unit",
+                  memory_space.units("one-creator") == ["wi_123-demo"],
+                  memory_space.units("one-creator"))
+            rels = [rel for _, rel in memory_space.iter_documents("one-creator")]
+            check("跨分离子树的 Memory 遍历保持旧相对语义",
+                  rels == ["memory.md", "wi_123-demo/context/spec.md"], rels)
+            check("Memory 工具显示逻辑名，不泄漏新增的物理 /memory 层",
+                  memory_tools._rel(project_memory / "memory.md") ==
+                  "one-creator/memory.md")
+            check("Global Memory 显示名仍保持 _global 契约",
+                  memory_tools._rel(global_memory / "global-notes.md") ==
+                  "_global/global-notes.md")
+            check("work:// ref 身份不随物理搬家改变",
+                  Path(memory_space.resolve(
+                      "work://one-creator/wi_123-demo/context/spec.md")) ==
+                  unit / "context/spec.md")
+            if backlog_backend.binary():
+                initialized = backlog_backend.init_unit("one-creator", "wi_123-demo")
+                graph = backlog_backend.create_graph(
+                    "one-creator", "wi_123-demo", [{"title": "Storage seam smoke"}])
+                check("真 Backlog CLI 在最终 work.unit 初始化成功",
+                      initialized.get("ok"), initialized)
+                check("真卡只写入最终 Storage 子树",
+                      graph.get("ok") and len(backlog_backend.list_cards(
+                          "one-creator", "wi_123-demo")) == 1
+                      and any((unit / "backlog/tasks").glob("*.md")), graph)
+            else:
+                check("未安装 Backlog binary 时真写 smoke 显式跳过", True)
     finally:
+        if legacy:
+            shutil.rmtree(legacy, ignore_errors=True)
         for key, value in saved.items():
             if value is None:
                 os.environ.pop(key, None)

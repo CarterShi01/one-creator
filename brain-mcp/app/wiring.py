@@ -1,5 +1,35 @@
 """Composition root for brain-mcp kernel ports."""
 
+import os
+
+
+def _wire_storage_custody(memory_space):
+    """Select the complete Storage graph only when cutover is explicit.
+
+    Absence of ``OC_STORAGE_ROOT`` keeps the legacy graph intact.  Presence is
+    an all-or-nothing startup decision: no fallback reads and no per-store
+    switches are installed here.
+    """
+    if not os.environ.get("OC_STORAGE_ROOT"):
+        return False
+    import _repo
+    storage = _repo.storage_api()
+    # Production must never silently land in the repository fallback once the
+    # cutover variable was requested.
+    storage.root(required=True)
+    storage.require_activation(storage.MEMORY_WORK_SCOPE)
+    memory_space.register_storage_locations(
+        projects_root=lambda: storage.collection_path("project.memory"),
+        project_memory=lambda project: storage.location(
+            "project.memory", project=project).path,
+        global_memory=lambda: storage.location("memory.global").path,
+        work_units=lambda project: storage.collection_path(
+            "work.unit", project=project),
+        work_unit=lambda project, unit: storage.location(
+            "work.unit", project=project, unit=unit).path,
+    )
+    return True
+
 
 def wire():
     import cron_runner
@@ -23,6 +53,8 @@ def wire():
     import users_store
     import workitem_dispatch
     import workitem_service
+
+    _wire_storage_custody(memory_space)
 
     scope.register("can_see", workitem_dispatch.can_see)
     surface.register_active_ids(users_store.active_ids)

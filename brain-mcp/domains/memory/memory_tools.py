@@ -116,13 +116,26 @@ def _project_file(slug, create=False):
 
 
 def _rel(path):
-    """显示名:中心 Memory 相对 memory/ 根;curated 文件相对 memories/ 根。"""
+    """稳定逻辑显示名，不泄漏 Storage 的物理分层。
+
+    Project Memory 在 legacy 是 ``<root>/<project>/memory.md``，在 Storage
+    是 ``<root>/<project>/memory/memory.md``；两者对调用方都必须仍显示
+    ``<project>/memory.md``。Global 同理稳定显示为 ``_global/...``。
+    """
     center = _root()
     curated = _curated_root()
+    global_root = SPACE.global_dir()
+    if os.path.realpath(path).startswith(os.path.realpath(global_root) + os.sep):
+        return os.path.join(SPACE.GLOBAL_SPACE,
+                            os.path.relpath(path, global_root)).replace(os.sep, "/")
+    for slug in SPACE.projects():
+        project_root = SPACE.project_dir(slug)
+        if os.path.realpath(path).startswith(os.path.realpath(project_root) + os.sep):
+            return os.path.join(slug, os.path.relpath(path, project_root)).replace(os.sep, "/")
     if os.path.realpath(path).startswith(os.path.realpath(center) + os.sep):
-        return os.path.relpath(path, center)
+        return os.path.relpath(path, center).replace(os.sep, "/")
     if os.path.realpath(path).startswith(os.path.realpath(curated) + os.sep):
-        return os.path.relpath(path, curated)
+        return os.path.relpath(path, curated).replace(os.sep, "/")
     return os.path.basename(path)
 
 

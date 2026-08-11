@@ -1,6 +1,24 @@
 # storage/core/layout.yaml — physical custody catalog, not business truth.
 layout_version: 1
 stores:
+  - id: storage.repository
+    authority: storage
+    medium: git-tree
+    scope: global
+    path: durable/git
+    durability: recoverable
+    backup: git
+    normal_read: authority-only
+    secret_policy: scan
+  - id: storage.activation
+    authority: storage
+    medium: git-file
+    scope: global
+    path: durable/git/_storage/activation.json
+    durability: authoritative
+    backup: git
+    normal_read: authority-only
+    secret_policy: none
   - id: platform.users
     authority: oc
     medium: git-file
@@ -60,6 +78,15 @@ stores:
     medium: git-tree
     scope: project
     path: durable/git/projects/{project}/intent
+    durability: authoritative
+    backup: git
+    normal_read: authority-only
+    secret_policy: scan
+  - id: memory.global
+    authority: memory
+    medium: git-tree
+    scope: global
+    path: durable/git/global/memory
     durability: authoritative
     backup: git
     normal_read: authority-only

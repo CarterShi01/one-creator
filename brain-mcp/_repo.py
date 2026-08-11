@@ -134,6 +134,19 @@ def architecture_api():
     return _public_api("oc_architecture_api", "architecture", "api.py")
 
 
+def storage_api():
+    """Load the top-level custody boundary as a normal package.
+
+    Storage uses package-relative imports, so it deliberately follows the same
+    repo-root path discipline as the citizen model APIs rather than the
+    collision-avoidance loader used for flat legacy modules.
+    """
+    if REPO not in sys.path:
+        sys.path.append(REPO)
+    import storage
+    return storage
+
+
 def capability_api():
     """Team 的能力目录读写门(ADR 0101:从 capability/ 并回 team/)。
 

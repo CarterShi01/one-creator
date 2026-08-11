@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import os
+import string
 from pathlib import Path
 from typing import Any
 
@@ -40,7 +41,13 @@ class StorageCatalog:
         self.layout_version = int(document["layout_version"])
         self._specs = {raw["id"]: StoreSpec.from_mapping(raw)
                        for raw in document["stores"]}
-        self._root = Path(storage_root).expanduser().resolve() if storage_root else None
+        if storage_root is not None:
+            selected = Path(storage_root).expanduser()
+            if not selected.is_absolute():
+                raise StorageLocationError("storage_root must be an absolute path")
+            self._root = selected.resolve()
+        else:
+            self._root = None
 
     @property
     def instance_root(self) -> Path:
@@ -89,6 +96,65 @@ class StorageCatalog:
             normal_read=item.normal_read, provider=item.provider,
         )
 
+    def collection_path(self, store_id: str, *, principal: str | None = None,
+                        project: str | None = None, unit: str | None = None,
+                        purpose: str = "runtime") -> Path:
+        """Return the declared ancestor containing unresolved scope instances.
+
+        This is the listing companion to :meth:`location`.  For example,
+        ``work.unit`` with only ``project`` supplied resolves to that project's
+        ``.../work`` directory; with neither project nor unit it resolves to the
+        declared projects collection.  Callers therefore never need to infer a
+        parent with ``.parent`` or reproduce a layout fragment.
+
+        The method only consumes complete template segments.  A layout such as
+        ``projects/{project}/work/{unit}`` can never leak a literal or partially
+        formatted placeholder into a filesystem path.
+        """
+
+        if purpose not in _PURPOSES:
+            raise StorageLocationError("unknown storage purpose: %s" % purpose)
+        item = self.spec(store_id)
+        if purpose == "runtime" and item.normal_read == NormalRead.FORBIDDEN:
+            raise StorageLocationError("%s is forbidden for normal runtime reads" % store_id)
+        if item.normal_read == NormalRead.PROVIDER_ONLY and purpose not in ("provider", "admin"):
+            raise StorageLocationError("%s is only available to provider/admin purposes" % store_id)
+
+        supplied = {"principal": principal, "project": project, "unit": unit}
+        values: dict[str, str] = {}
+        expected = {
+            Scope.PRINCIPAL: ("principal",),
+            Scope.PROJECT: ("project",),
+            Scope.WORKITEM: ("project", "unit"),
+        }.get(item.scope, ())
+        missing_seen = False
+        for name in expected:
+            value = supplied[name]
+            if value is None:
+                missing_seen = True
+            elif missing_seen:
+                raise StorageLocationError(
+                    "scope values must be supplied from outer to inner: %s" % name)
+            else:
+                values[name] = validate_scope_value(name, value)
+
+        parts: list[str] = []
+        formatter = string.Formatter()
+        for segment in item.path.split("/"):
+            fields = [name for _, name, _, _ in formatter.parse(segment) if name]
+            if any(name not in values for name in fields):
+                break
+            parts.append(segment.format(**values))
+
+        base = self.instance_root
+        candidate = base.joinpath(*parts).resolve()
+        try:
+            candidate.relative_to(base)
+        except ValueError as exc:  # pragma: no cover - validated layouts make this unreachable.
+            raise StorageLocationError(
+                "collection path escapes OC_STORAGE_ROOT: %s" % item.path) from exc
+        return candidate
+
     def describe(self, store_id: str) -> dict[str, Any]:
         return self.spec(store_id).as_dict()
 
@@ -126,6 +192,13 @@ def location(store_id: str, *, principal: str | None = None,
              purpose: str = "runtime") -> Location:
     return catalog().location(store_id, principal=principal, project=project,
                               unit=unit, purpose=purpose)
+
+
+def collection_path(store_id: str, *, principal: str | None = None,
+                    project: str | None = None, unit: str | None = None,
+                    purpose: str = "runtime") -> Path:
+    return catalog().collection_path(store_id, principal=principal, project=project,
+                                     unit=unit, purpose=purpose)
 
 
 def provider_home(provider: str, instance: str = "default") -> Location:

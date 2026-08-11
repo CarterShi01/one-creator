@@ -168,6 +168,9 @@ def main():
         }
         check(f"[{svc}] 每个被引用的目录都挂进容器了", not missing,
               "缺:" + "; ".join(f"{d}({', '.join(s)})" for d, s in missing.items()) if missing else "")
+        check(f"[{svc}] Storage Catalog 代码只读挂载",
+              "storage" in mounts and mounts["storage"]["ro"],
+              (mounts.get("storage") or {}).get("raw", "未挂载"))
 
         for d, why in sorted(DECLARATION_DIRS.items()):
             m = mounts.get(d)
