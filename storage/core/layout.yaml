@@ -208,6 +208,15 @@ stores:
     backup: git
     normal_read: forbidden
     secret_policy: scan
+  - id: recovery.legacy-provider
+    authority: recovery
+    medium: filesystem
+    scope: global
+    path: recovery/legacy/providers/hermes
+    durability: recoverable
+    backup: provider-policy
+    normal_read: forbidden
+    secret_policy: exclude
   - id: desk.files
     authority: principal
     medium: filesystem

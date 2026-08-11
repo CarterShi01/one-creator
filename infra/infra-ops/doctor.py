@@ -6,7 +6,7 @@ Phase 0 的 gateway 停摆 9 天,在此设计下 = doctor 首日一行红。
 
 check 类型:
   container:<name>  host-cron:<pat>  gateway:<profile>  backup-age:<dir>:<小时>
-  port:<host>:<port>  path:<相对路径>  declared(只声明不检)
+  port:<host>:<port>  path:<相对路径>  storage:cutover  declared(只声明不检)
 
 用法:
     python3 infra/infra-ops/doctor.py            # 体检,红则退出 1 + lark 告警(除非 --no-alert)
@@ -75,6 +75,45 @@ def check_path(rel):
     p = os.path.join(REPO, rel)
     ok = os.path.exists(p)
     return ok, f"{rel} {'存在' if ok else '缺失'}"
+
+
+def _storage_env(name):
+    value = os.environ.get(name)
+    if value:
+        return value
+    env_file = os.path.join(REPO, ".env")
+    try:
+        with open(env_file, encoding="utf-8") as stream:
+            for line in stream:
+                key, separator, raw = line.strip().partition("=")
+                if separator and key == name:
+                    return raw.strip().strip("\"'")
+    except OSError:
+        pass
+    return ""
+
+
+def check_storage(mode):
+    """Delegate the data-plane proof to Storage's own read-only doctor."""
+    root = _storage_env("OC_STORAGE_ROOT")
+    if not root or not os.path.isabs(os.path.expanduser(root)):
+        return False, "OC_STORAGE_ROOT 未配置为宿主绝对路径"
+    command = ["python3", os.path.join(REPO, "storage", "storage-ops", "doctor.py"),
+               "--storage-root", os.path.expanduser(root), "--json"]
+    if mode == "cutover":
+        command.extend(["--require-activation", "--require-backups"])
+        snapshots = _storage_env("OC_STORAGE_SNAPSHOT_ROOT")
+        if snapshots:
+            command.extend(["--snapshot-root", os.path.expanduser(snapshots)])
+    try:
+        done = subprocess.run(command, capture_output=True, text=True, timeout=30)
+        payload = json.loads(done.stdout or "{}")
+    except (OSError, subprocess.TimeoutExpired, json.JSONDecodeError):
+        return False, "Storage doctor 无有效结果"
+    errors = len(payload.get("errors") or [])
+    warnings = len(payload.get("warnings") or [])
+    return done.returncode == 0 and bool(payload.get("ok")), (
+        "Storage %s: %d error · %d warning" % (mode, errors, warnings))
 
 
 # ── 体检结果落盘 ────────────────────────────────────────────────────────────────
@@ -170,7 +209,7 @@ def run_check(check, timeout_s=None):
     dispatch = {
         "container": check_container, "host-cron": check_host_cron,
         "gateway": check_gateway, "backup-age": check_backup_age,
-        "port": check_port, "path": check_path,
+        "port": check_port, "path": check_path, "storage": check_storage,
     }
     fn = dispatch.get(kind)
     if not fn:

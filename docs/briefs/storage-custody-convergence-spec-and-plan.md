@@ -4,9 +4,10 @@
 > 已批准目标态：[storage-custody.md](../design/storage-custody.md) ·
 > 当前现状：[storage-plane.md](../design/storage-plane.md)
 >
-> **状态（2026-08-11）：M0–M3 代码面已落地；真实数据已做校验式 pre-copy，生产 activation/cutover 尚未开始。**
+> **状态（2026-08-11）：M0–M4 机制面已落地；真实数据已做校验式 pre-copy，生产 activation/cutover 尚未开始。**
 > Kanban 已在 `cc96cd4c` 默认切到 Backlog，并于 `3723e436` 完成取活→收卡 E2E；Storage 分支已 rebase
-> 到该基线。代码接缝解除阻塞，生产物理切根仍由迁移校验、离机备份与 compose 数据挂载三道门约束。
+> 到该基线。代码接缝解除阻塞，生产物理切根仍由停写复验、离机备份、Provider 原地接管与 compose
+> 数据挂载四道门约束。
 
 ## 0. 目标与完成定义
 
@@ -109,7 +110,8 @@ Backlog 语义仍由 `brain-mcp/domains/execution/backlog_backend.py`（该计�
 - `oc.db` 的 `PRAGMA user_version`、表行数、WAL/SHM 状态与 `integrity_check`；
 - Memory/Project/Platform/Audit/Usage 的文件 hash；
 - `hermes-home` Git remote、branch、dirty 状态与最后成功备份；
-- 可用磁盘至少为“全部待迁 authority × 2 + Desk 初始配额 + 20% 余量”；
+- 默认 copy 路径的可用磁盘至少为“待复制 authority + Desk 初始配额 + 20% 余量”；若 Provider 无法
+  容纳双份，只能在同一文件系统走显式停写、预检和可回滚 quarantine 的零复制 adoption，不得边搬边删；
 - 所有会写 legacy 根的进程/cron 清单，避免只停容器却漏 host cron。
 
 产物保存成一次性迁移报告，不把真实用户名、绝对路径、凭证或磁盘细节提交到公开面。
@@ -437,6 +439,7 @@ M3 后才解除 Backlog S4 的前置阻塞。
 --dry-run       输出逐项 source → target，不写盘
 --copy          复制，不删除 source
 --final-copy    停写窗口原子刷新 pre-copy（scope 未激活 + 必须同时 --verify）
+--adopt         Provider 专用：停写后同文件系统 rename 接管，payload 零复制
 --verify        hash + schema + DB semantic check
 --cutover-check 判断是否满足切根条件，不改 compose
 ```
@@ -463,6 +466,14 @@ platform/project/memory/audit/resource、已退役 Kanban、旧 `.git` transport
 回到 provider；`.env`/凭证等 provider-private secret 可在本机受管位置原样存在，但不进入普通备份。
 目标出现源端没有的 stale byte 时只报错、不自动删除。
 
+核心机根分区当前仅约 5.0 GiB 可用，而 legacy Hermes Home 约 6.3 GiB，故 Provider 的双份 pre-copy
+在物理上不成立。迁移器已提供受闸的 `--adopt --source-stopped --verify`：先重算完整 inventory/contract，
+要求 source 在 Storage 根外、provider target 与 `recovery.legacy-provider` 均不存在且三者同一文件系统；
+随后用 root rename 保持 inode，把 OC-owned/retired/cache 顶层项逐个 rename 到 recovery quarantine，写入
+不含正文/secret 的 adoption journal，再做 target hash 与 Hermes contract 复验。中途失败会尝试原路径
+回滚；成功报告固定 `payload_bytes_copied=0`。这只解决空间与 custody transfer，**不代替停写、备份或
+生产 cutover 批准**。
+
 此外已新增 `backup_git.py`：新 `durable/git` 使用**单向离机 replica**，不对活 authority 做
 `pull --rebase`；它在 commit 前扫 secret，远端分叉时 fail-closed，push 后再次核对远端 ref。远端仓与
 cron 尚未配置，故这里只是机制完成，不是生产备份完成。
@@ -481,7 +492,8 @@ cron 尚未配置，故这里只是机制完成，不是生产备份完成。
 | usage/reflux | `durable/git/ledgers/{usage,reflux}` | append ledger copy | 聚合结果 parity |
 | WorkItem/Record exports | `durable/git/exports` | 重跑 exporter，不拿旧副本当 truth | export→import 状态 hash |
 | Project Intent future store | `durable/git/projects/<slug>/intent` | 若未启用则只建父目录契约，不造空 truth | provider fail-closed/round-trip |
-| 剩余纯 Hermes Home | `providers/hermes/home` | 保持原生相对布局 | Hermes config/cron/session contract smoke |
+| 剩余纯 Hermes Home | `providers/hermes/home` | 空间足则 final-copy；本机用同盘 adoption 保持 inode | 全量 hash + Hermes config/cron/session contract smoke |
+| Provider 排除项 | `recovery/legacy/providers/hermes` | adoption 时同盘 rename 隔离、观察期禁止普通读/备份 | journal + 排除项存在性；观察期后人工裁决 |
 
 `memory/<project>/<unit>` 分流到新 `work/<unit>` 时，要先识别 unit 正则再移动；不认识的目录 fail closed
 进入迁移报告，不能猜它是 project memory 或 Work unit。
@@ -493,12 +505,14 @@ cron 尚未配置，故这里只是机制完成，不是生产备份完成。
 1. 禁止外部入口接新写，记录维护开始；
 2. 停 Hermes Agent/WebUI、Brain MCP 两实例、Runner、usage/reflux/backup/housekeeping host cron；
 3. 确认没有打开 legacy DB/文件的生产进程；
-4. DB checkpoint/备份，跑迁移器 `--copy --verify`；
-5. 设置 `.env`/compose 的 `OC_STORAGE_ROOT`，把 `HERMES_HOME` 指 provider home；
-6. `docker compose config` 检查全部 mount；
-7. 先起 Storage/Brain，跑读写 smoke；再起 Hermes provider；最后恢复 cron/外部入口；
-8. legacy 根 chmod/read-only 或移到明确 rollback 目录，禁止继续产生新写；
-9. 记录切换时刻与新旧状态 hash。
+4. DB checkpoint/备份，对 Memory/Core 跑 `--final-copy --verify`；
+5. 用 `backup_snapshot.py --legacy-provider-home <legacy> --source-stopped` 对 Provider 创建停写白名单
+   snapshot，再跑 `--adopt --source-stopped --verify --activate`；
+6. 设置 `.env`/compose 的 `OC_STORAGE_ROOT`，把 `HERMES_HOME` 指 provider home；
+7. `docker compose config` 检查全部 mount；
+8. 先起 Storage/Brain，跑读写 smoke；再起 Hermes provider；最后恢复 cron/外部入口；
+9. Memory/Core legacy 根 chmod/read-only；Provider 排除项保留在 recovery quarantine，禁止继续产生新写；
+10. 记录切换时刻与新旧状态 hash。
 
 ### 8.4 部署文件
 
@@ -546,6 +560,17 @@ write/read/trash/restore、cron list/trigger、Hermes 外部事件、Cockpit sna
 Secret 使用独立凭证恢复 runbook，不进入任一通用备份。`profiles`/indexes/cache 等可重建项由 materializer
 恢复，不混进 authority restore。
 
+机制面已落 `backup_snapshot.py`：Snapshot 是可检查的 `snapshot.json + payload/`，manifest 对 entry
+type/mode/hash/link text 做内容寻址，创建后立即复验，restore 只接受不存在的空目标。Desk 在共享写锁下
+连同 trash metadata 整体快照、排除 runtime lock；provider 必须显式声明已停写，只备
+config/SOUL/cron jobs/private Memory/scripts/skills/plugins/workflows，并为空 profiles/sessions 保留 contract
+shape。secret 文件名、private key、常见 token 与 literal secret field 在写出 snapshot 前 fail-closed。
+manifest 本身还校验 canonical path、唯一/排序、聚合计数与父子 tree shape；mode 漂移、symlink 下伪造
+子项、未登记 payload 与 hash 篡改均会阻断 verify/restore。
+这证明**代码机制与临时空根恢复**；生产离机目标、保留周期与凭证独立恢复仍是 cutover gate。
+快照输出若位于 `$OC_STORAGE_ROOT` 内会被拒绝；Provider adoption 前允许显式选择根外 legacy Home，但
+仍必须满足停写声明与同一 contract/secret scan。
+
 ### 9.2 空机恢复演练
 
 在临时空根完成：
@@ -576,6 +601,7 @@ Secret 使用独立凭证恢复 runbook，不进入任一通用备份。`profile
 - 删除 `legacy_path` 与 legacy resolver；
 - 删除旧 `OC_*_ROOT/HOME/PATH` 生产 override；
 - 删除旧 `hermes-home` 或移入可恢复归档后再删，不留永久 symlink；
+- Provider 观察期结束并完成两次恢复演练后，再单独裁决并清理 `recovery.legacy-provider` 隔离内容；
 - 移除旧 compose mounts、cron 参数、README/runbook；
 - 用 `rg` 证明 OC-owned 代码只剩 Storage API；
 - 对 materialized/cache 目录跑重建，证明没有把旧字节当隐藏前置。
@@ -632,6 +658,7 @@ Secret 使用独立凭证恢复 runbook，不进入任一通用备份。`profile
 - [x] Backlog S4 使用最终 `work.unit` 地址；
 - [ ] OC authority 全部迁入 `$OC_STORAGE_ROOT` 并通过 hash/semantic parity；
 - [ ] Hermes Home 变成 `providers/hermes/home` 且原生 contract 通过；
+- [x] Provider 零复制 adoption、quarantine 与重复 cutover-check 机制通过；
 - [ ] Git、Desk snapshot、provider 三条备份均完成空机恢复；
 - [ ] Provider 删除演练通过；
 - [ ] legacy path/override/symlink/双写全部删除；

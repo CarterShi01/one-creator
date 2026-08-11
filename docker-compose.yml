@@ -1,8 +1,8 @@
 # One-Creator — P0 glue-shell stack
 #
 # Three services on one bridge network (hermes-net):
-#   1. hermes-agent  ★大脑★  — built from vendor/hermes-agent (pinned commit)
-#   2. hermes-webui  ★看板★  — built from vendor/hermes-webui (pinned commit)
+#   1. hermes-agent  ★常驻 provider/Hand★ — 外部交互与定时触发
+#   2. hermes-webui  ★Hermes 原生交互面★ — built from pinned vendor
 #   3. cli-proxy-api ★router★ — pinned-digest prebuilt image (eceasy/cli-proxy-api)
 #
 # Topology is adapted from vendor/hermes-webui/docker-compose.two-container.yml
@@ -11,19 +11,19 @@
 #   - cli-proxy-api added as the inference router; the agent's model points at it
 #
 # GROUND-TRUTH NOTES (verified against upstream, NOT the design doc):
-#   - hermes-webui runs the agent IN-PROCESS and shares Hermes' home
-#     (host bind ./hermes-home) + reads agent source from `hermes-agent-src`.
+#   - hermes-webui runs the agent IN-PROCESS and shares only Hermes' provider home
+#     (`$OC_STORAGE_ROOT/providers/hermes/home`) + reads source from `hermes-agent-src`.
 #     It does NOT talk to the agent over HTTP. There is no HERMES_API_URL.
-#   - Hermes home is a host dir ./hermes-home (native layout, no notebook
-#     abstraction); the whole home is git-backed (memories/skills/cron) to the
-#     oc-brain-bus remote, with secrets/DB/caches gitignored.
+#   - Hermes keeps its native relative layout, but its location/lifecycle is
+#     Storage-custodied. OC business authority lives in sibling Storage stores;
+#     provider backup is whitelist snapshot, not the old home-wide Git repo.
 #   - The Hermes OpenAI-compatible API server (8642) is OFF for P0 (not exposed).
 #   - approvals.mode lives in config.yaml (hermes-home/config.yaml), not an HTTP API.
 #
 # Versions / pins are recorded in README.md.
 
 services:
-  # ── 大脑 ────────────────────────────────────────────────────────────────
+  # ── 常驻 Hermes provider / Hand ─────────────────────────────────────────
   hermes-agent:
     build:
       context: ./infra/build/hermes-agent   # CC overlay; FROM one-creator/hermes-agent:base (infra/infra-ops/up.sh builds base from vendor/)
@@ -40,11 +40,7 @@ services:
       #      唯一一份不可重建的真相,放容器里是数据丢失。
       # 点号开头,不会被当成项目 checkout。
       - OC_WORK_ROOT=/workspace/.oc-work
-      # BUG-6/signal-deadlock 修:gateway(dispatcher+bridge)是最重的看板写者,之前漏配
-      # busy_timeout → 跑 120s DEFAULT,持写锁时把 brain-mcp 的 signal 挂满 120s。补齐到 20s(对齐
-      # brain-mcp 两实例),写争用最坏挂 ~20s 而非 2min。(e2e CC18 signal 死锁的根因,2026-06-15)
-      - HERMES_KANBAN_BUSY_TIMEOUT_MS=${HERMES_KANBAN_BUSY_TIMEOUT_MS:-20000}
-      # Align in-container UID/GID with the host user that owns ./hermes-home
+      # Align in-container UID/GID with the host user that owns the provider Home
       # so files written back stay host-editable. `id -u`/`id -g`.
       - HERMES_UID=${UID:-1000}
       - HERMES_GID=${GID:-1000}
@@ -63,7 +59,7 @@ services:
       - FEISHU_APP_ID=${LARK_APP_ID}
       - FEISHU_APP_SECRET=${LARK_APP_SECRET}
       # Claude Code (first hand) reads its subscription creds from here (under the
-      # host ./hermes-home dir; shared with webui → one login serves both).
+      # Storage-backed provider Home; shared with webui → one login serves both).
       - CLAUDE_CONFIG_DIR=/home/hermes/.hermes/claude-code
       # OpenAI-兼容 API server(:8642)—— 开它只为暴露 /health,让 webui 跨容器探活,
       # 根治 #1879 那条假 "Gateway not running"(webui 已带 #3281 远程探针)。
@@ -72,37 +68,32 @@ services:
       - API_SERVER_ENABLED=true
       - API_SERVER_HOST=0.0.0.0
       - API_SERVER_KEY=${API_SERVER_KEY:-}
-      # SQLite 写锁等待上限。dispatcher 这条路也写 kanban(促 ready / decompose),要与
-      # brain-mcp 两实例同口径,否则手 signal 的 BEGIN IMMEDIATE 会等满 vendor 默认 120s
-      # (= 早先误判为"signal 死锁"的真因:bridge 120s 心跳写 × 缺这条 env 的有界放大)。
-      - HERMES_KANBAN_BUSY_TIMEOUT_MS=${HERMES_KANBAN_BUSY_TIMEOUT_MS:-20000}
     # 远程 Windows 手桥(docs/windows-vps-build-runbook.md §5/§6):传输=Tailscale。
     # 容器够不到宿主 tailnet → 经宿主 socat 中转,容器用 host.docker.internal 够到宿主。
     # Tailscale 私网即鉴权,mcp 无 token;故无需任何 secret env。
     extra_hosts:
       - "host.docker.internal:host-gateway"
     volumes:
-      # ★ Hermes 的真实 home,直接挂宿主目录(原生布局)。整个 home 用 git 备份
-      #   (memories/skills/cron),密钥/DB/缓存由 hermes-home/.gitignore 排除。
-      #   去掉了 notebook 抽象:memories 现在原生落在 ./hermes-home/memories。
-      - ./hermes-home:/home/hermes/.hermes
+      # ★ Hermes 只拿 Storage 的 provider 子树；不挂 OC business authority 全根。
+      #   内部仍是上游原生 HERMES_HOME shape，备份走 provider 白名单 snapshot。
+      - type: bind
+        source: ${OC_STORAGE_ROOT:-./oc-storage}/providers/hermes/home
+        target: /home/hermes/.hermes
       # 知识中枢 notebook:独立项目 repo(CarterShi01/oc-notebook-bus),物理住 ./notebook(已从 hermes-home 迁出,
       # 自有 sync,见 docs/notebook-migration.md)。仍以顶层 /notebook 暴露给手(CC)—— 手经 /notebook 干净读写,
       # 无需翻进大脑私人 home(.env/凭证/sessions/kanban.db)。挂顶层避免在宿主 oc-hands-workspace 造空挂载点。
       - ./notebook:/notebook
       # Expose agent source so the WebUI can install its Python deps from it.
       - hermes-agent-src:/opt/hermes
-      # config / identity / env 现在原生住在 hermes-home(config.yaml / SOUL.md / .env),
-      # 随上面的 ./hermes-home bind 加载 — 不再需要单独挂载。config.yaml+SOUL.md 由
-      # hermes-home git 版本控制;.env(密钥)被 hermes-home/.gitignore 排除。
+      # config / identity / env 仍原生住 Provider Home(config.yaml / SOUL.md / .env)，
+      # 随 provider bind 加载；普通备份只取白名单，.env/凭证走独立恢复 runbook。
       # NOTE: no custom claude-code skill — we use the bundled one (skills/
       # autonomous-ai-agents/claude-code, v2.2.0) shipped in the agent image.
       # CC mechanics (--allowedTools/--max-turns/modes) are validated upstream;
       # SOUL routes coding→that skill. clarify is a native core tool (on-demand).
       # runlog-export plugin: writes the transcript md into memories/runlogs
-      # (= ./hermes-home/memories/runlogs → git-backed). Opt-in via plugins.enabled.
-      # Source lives natively at ./hermes-home/plugins/runlog-export (version-
-      # controlled by hermes-home's own git) → loaded via the ./hermes-home bind;
+      # (= Provider Home/memories/runlogs). Opt-in via plugins.enabled.
+      # Source lives natively at Provider Home/plugins/runlog-export → loaded via provider bind;
       # no separate mount.
       # The agent's shell/cron working dir (terminal.cwd: /workspace). This is the
       # HANDS' working medium (code repos, temp files) — a sibling OUTSIDE the
@@ -168,7 +159,7 @@ services:
       #   Set HERMES_WEBUI_PASSWORD in a root ./.env (gitignored) or export it.
       #   Empty/unset = no auth → do NOT expose publicly. Use a strong value.
       - HERMES_WEBUI_PASSWORD=${HERMES_WEBUI_PASSWORD:-}
-      # Same volume-backed CC config dir as the agent (hermes-home shared) → one login serves both.
+      # Same Storage-backed provider config dir as the agent → one login serves both.
       - CLAUDE_CONFIG_DIR=/home/hermeswebui/.hermes/claude-code
       # ── 纯聊天(pure-chat)旁路 ─────────────────────────────────────────────
       # composer 第 1 个维度选 "纯聊天" 时,webui 绕过大脑、直连计量 router 流式 chat,
@@ -182,12 +173,14 @@ services:
       - "host.docker.internal:host-gateway"
     volumes:
       # Same host home dir as the agent — shared memory/sessions/state/CC-login.
-      - ./hermes-home:/home/hermeswebui/.hermes
+      - type: bind
+        source: ${OC_STORAGE_ROOT:-./oc-storage}/providers/hermes/home
+        target: /home/hermeswebui/.hermes
       # 知识中枢 notebook(同 agent 服务):顶层 /notebook 暴露给手,物理在 ./notebook(独立 repo notebook-manager)。
       - ./notebook:/notebook
       # Agent source (read-only) — WebUI installs the agent's Python deps from it.
       - hermes-agent-src:/home/hermeswebui/.hermes/hermes-agent:ro
-      # config/identity/env 原生住在 hermes-home,随上面的 ./hermes-home bind 加载 — 无需单独挂载。
+      # config/identity/env 原生住在 Provider Home，随 provider bind 加载。
       # NOTE: webui mounts below are intentionally NOT :ro (unlike the agent).
       # The webui init (docker_init.bash) chowns /home/hermeswebui under `set -e`
       # and dies on EROFS from any read-only bind mount (upstream #2237/#2470 —
@@ -197,7 +190,7 @@ services:
       # runlog-export plugin — webui runs the in-process agent that owns UI chat
       # sessions, so it must load the plugin too (idempotent: writes are keyed by
       # session id, double-fire just rewrites the same file). Loaded natively from
-      # ./hermes-home/plugins/runlog-export via the ./hermes-home bind — no mount.
+      # Provider Home/plugins/runlog-export 经 provider bind 加载 — no extra mount.
       # Hands' working medium (see hermes-agent above) — NOT the brain notebook.
       - ${HANDS_WORKSPACE:-../../oc-hands-workspace}:/workspace
       # one-creator glue 源码(同 agent 服务;CC + 进程内大脑在此容器执行)。
@@ -375,10 +368,13 @@ services:
     user: "${UID:-1000}:${GID:-1000}"
     environment:
       - PYTHONUNBUFFERED=1
-      - HERMES_HOME=/home/hermes/.hermes        # oc_usage 台账写这(= consumers 同一个 ledger)
+      - OC_STORAGE_ROOT=/var/lib/one-creator/storage
     volumes:
       - ./team:/one-creator/team:ro
-      - ./hermes-home:/home/hermes/.hermes      # RW:写 resource-usage.jsonl
+      - ./storage:/one-creator/storage:ro
+      - type: bind
+        source: ${OC_STORAGE_ROOT:-./oc-storage}
+        target: /var/lib/one-creator/storage
       - hermes-agent-src:/opt/hermes
     restart: unless-stopped
     networks:
@@ -409,8 +405,8 @@ services:
       - OC_WORK_ROOT=/workspace/.oc-work   # ADR 0096:与手同一个根(该卷对脑已是 :ro)
       - PYTHONUNBUFFERED=1
       - OC_HERMES_SRC=/opt/hermes
-      - HERMES_HOME=/home/hermes/.hermes
-      - HERMES_KANBAN_HOME=/home/hermes/.hermes   # 同一块 board(与 thin 面/webui/dispatcher 共享)
+      - OC_STORAGE_ROOT=/var/lib/one-creator/storage
+      - HERMES_HOME=/var/lib/one-creator/storage/providers/hermes/home
       - OC_MCP_TRANSPORT=http
       - OC_MCP_HOST=0.0.0.0
       - OC_MCP_PORT=8932
@@ -435,9 +431,6 @@ services:
       # (8642 is reserved by the info-interaction-officer gateway).
       - OC_HERMES_GATEWAY_URL=${OC_HERMES_GATEWAY_URL:-http://hermes-agent:8643}
       - OC_HERMES_GATEWAY_KEY=${OC_HERMES_GATEWAY_KEY:-}
-      # BUG-6 T1: 看板 SQLite busy_timeout 默认 120s(写争用时挂 2 分钟)→ 降到 20s。
-      # 配合 server.py 的 _io(线程下放 + database-is-locked 重试)。120s 见 kanban_db DEFAULT。
-      - HERMES_KANBAN_BUSY_TIMEOUT_MS=${HERMES_KANBAN_BUSY_TIMEOUT_MS:-20000}
     volumes:
       - ./brain-mcp:/one-creator/brain-mcp:ro     # 2026-07-28:dumper/ 已并入(app/ · kernel/boundary/ · usecases/appliers.py)
       - ./storage:/one-creator/storage:ro         # ADR 0112:Storage Catalog 代码；数据根待 cutover 独立挂载
@@ -448,10 +441,12 @@ services:
       - ./infra:/one-creator/infra                # ★RW:Founder infra-manager 可写 Infra as-code
       - ./project:/one-creator/project             # ★RW:project_upsert 写 project/core/<slug>.yaml(座舱面独有 DECLARE)
       - ./goal:/one-creator/goal                   # ★RW:goal_upsert 写 goal/core/goals.yaml
-      - ./hermes-home:/home/hermes/.hermes        # RW:plan_commit 落卡 / claim / complete 写库
+      - type: bind
+        source: ${OC_STORAGE_ROOT:-./oc-storage}
+        target: /var/lib/one-creator/storage
       - ./team:/one-creator/team                  # ★RW:team_upsert 写声明层
       - ./context:/one-creator/context:ro         # Context carrier registry + contract
-      - ./workitem:/one-creator/workitem:ro       # WorkItem contract;业务实例写 hermes-home/projects
+      - ./workitem:/one-creator/workitem:ro       # WorkItem contract；业务实例经 Storage work.unit/DB
       - ./project-intent:/one-creator/project-intent:ro # 仅协议/推理代码；不挂未实现的 store
       - ./domain:/one-creator/domain:ro           # ProjectIntentManager 共享内核依赖
       - ./capability:/one-creator/capability
@@ -479,8 +474,8 @@ services:
     environment:
       - PYTHONUNBUFFERED=1
       - OC_HERMES_SRC=/opt/hermes
-      - HERMES_HOME=/home/hermes/.hermes
-      - HERMES_KANBAN_HOME=/home/hermes/.hermes
+      - OC_STORAGE_ROOT=/var/lib/one-creator/storage
+      - HERMES_HOME=/var/lib/one-creator/storage/providers/hermes/home
       - OC_MCP_TRANSPORT=http
       - OC_MCP_HOST=0.0.0.0
       - OC_MCP_PORT=8933
@@ -494,7 +489,6 @@ services:
       - OC_BRAIN_LLM_BASE_URL=${OC_BRAIN_LLM_BASE_URL:-http://cli-proxy-api:8317}
       - OC_BRAIN_LLM_API_KEY=${OC_BRAIN_LLM_API_KEY:-local-router-key}
       - OC_BRAIN_LLM_MODEL=${OC_BRAIN_LLM_MODEL:-tc-code}
-      - HERMES_KANBAN_BUSY_TIMEOUT_MS=${HERMES_KANBAN_BUSY_TIMEOUT_MS:-20000}
     volumes:
       - ./brain-mcp:/one-creator/brain-mcp:ro
       - ./storage:/one-creator/storage:ro         # ADR 0112:同一组装代码，未设置 OC_STORAGE_ROOT 时不切根
@@ -505,7 +499,9 @@ services:
       - ./infra:/one-creator/infra                # ★RW:infra.manage 调 infra-manager 写 as-code；surface/ACL/validator 仍限能力
       - ./project:/one-creator/project
       - ./goal:/one-creator/goal
-      - ./hermes-home:/home/hermes/.hermes
+      - type: bind
+        source: ${OC_STORAGE_ROOT:-./oc-storage}
+        target: /var/lib/one-creator/storage
       - ./team:/one-creator/team
       - ./context:/one-creator/context:ro
       - ./workitem:/one-creator/workitem:ro
@@ -635,7 +631,7 @@ networks:
     driver: bridge
 
 volumes:
-  # hermes-home is now a host bind mount (./hermes-home), not a named volume.
+  # Hermes provider Home is an OC_STORAGE_ROOT subdirectory bind, not a named volume.
   # NOTE: after rebuilding the agent, the hermes-agent-src volume is NOT
   # auto-refreshed. To pick up a new agent build:
   #   docker compose down && docker volume rm one-creator_hermes-agent-src && docker compose up -d --build

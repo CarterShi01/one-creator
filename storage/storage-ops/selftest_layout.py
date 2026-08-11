@@ -93,6 +93,12 @@ def main():
                                     purpose="recovery")
         check("恢复工具可显式解析 export",
               recovery.relative_path.endswith("tenants/carter/workitems"))
+        quarantine = catalog.location("recovery.legacy-provider", purpose="recovery")
+        check("legacy provider 隔离区由 Catalog 寻址且不搭普通备份",
+              quarantine.relative_path == "recovery/legacy/providers/hermes"
+              and quarantine.backup == "provider-policy")
+        rejects("普通逻辑不能读取 legacy provider 隔离区",
+                lambda: catalog.location("recovery.legacy-provider"))
         rejects("普通逻辑不能直接解析 provider Home",
                 lambda: catalog.location("provider.hermes.home"))
 

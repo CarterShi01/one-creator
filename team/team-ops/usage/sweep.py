@@ -11,7 +11,7 @@
 用法:
   python3 team/team-ops/usage/sweep.py            # 扫一轮所有 pull 探头(并落盘供座舱读)
   python3 team/team-ops/usage/sweep.py --selftest
-cron(agent 容器,或宿主):见 infra/core/components.yaml 的 usage-sweep 组件。
+cron(挂完整 Storage 根的 Brain 容器):见 infra/core/components.yaml 的 usage-sweep 组件。
 """
 import json
 import os
@@ -68,10 +68,9 @@ def sweep():
 #      **用量账本可能因为有人打开了面板而少记**。这是数据正确性问题,不是性能问题。
 # 现在:采集只由 cron 跑一次并把结果写在这;快照改成**读**这份结果(一次跑、两处用)。
 #
-# 落点为什么是 hermes-home 的 OC 台账目录,而不是 `infra/.state/`(health 那个):
-# 本脚本由 cron 经 `docker exec oc-hermes-agent` 在**容器内**跑,而那个容器**没有挂 infra/**;
-# hermes-home 则在 agent 与 brain-mcp/orchestrator 两侧都挂着 —— 这是唯一的公共落点。
-# 与各 adapter 自己的 side-state 同目录、同一个 `oc_paths.oc_ledger` 公共门(ADR 0055)。
+# 落点经 `oc_paths.oc_ledger`：Storage 激活后是 `ledger.usage`，legacy 回滚期才是
+# hermes-home 的 OC 台账目录。生产 cron 在 Brain 容器执行，因为它同时能只读 provider 探头并写
+# Storage authority；Hermes Agent 只挂 provider 子树，不能借遥测脚本重新获得 OC 全根写权。
 STATE_NAME = "usage-sweep-state.json"
 
 
@@ -115,7 +114,7 @@ def _selftest():
     chk("单探头失败被隔离(结果里可含 __error__,但 sweep 本身不抛)",
         all(isinstance(v, dict) for v in r.values()))
 
-    # 落盘往返 —— 用临时 HERMES_HOME,**绝不碰真台账**(selftest 污染真数据 = 比没测更糟)
+    # 落盘往返 —— 用临时 legacy Home,**绝不碰真台账**(selftest 污染真数据 = 比没测更糟)
     import tempfile
     h = tempfile.mkdtemp()
     chk("没落过盘时 read_state → (None, 0)", read_state(h) == (None, 0.0))

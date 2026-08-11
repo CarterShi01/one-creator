@@ -210,7 +210,7 @@ components:
     #   原来是每个快照请求直接调 sweep() —— 而 sweep 会推进 last-seen 游标,
     #   于是面板和这条 cron **抢同一份增量**,谁先跑谁消费掉(账本可能因为有人开面板而少记)。
     #   现在只有这条 cron 会推进游标;它断了 = 座舱的用量数字变陈(会带过期标注),不是变 0。
-    recovery: { how: "crontab 加行:45 9 * * * docker exec oc-hermes-agent python3 <repo>/team/team-ops/usage/sweep.py", data: "探头 side-state + 采集结果落盘,均在 hermes-home 的 projects/one-creator/ 下" }
+    recovery: { how: "crontab 加行:45 9 * * * docker exec oc-brain-mcp-orchestrator python3 /one-creator/team/team-ops/usage/sweep.py", data: "探头 side-state + 采集结果落 Storage ledger.usage" }
   - name: otel-ingest
     layer: compose
     area: usage
@@ -262,10 +262,10 @@ components:
     area: brain
     category: mechanism
     domain: scheduling
-    declared_in: hermes-home/cron/jobs.json
+    declared_in: storage://provider.hermes.home/cron/jobs.json
     critical: true
-    doctor: { check: "backup-age:hermes-home:1" }   # 备份 cron 活 = 调度器活(每分钟 commit)
-    recovery: { how: "jobs.json 随 hermes-home 恢复 + restart hermes-agent", data: "jobs.json(git 备份)" }
+    doctor: { check: declared }   # provider backup/contract 由 storage-custody 统一检查
+    recovery: { how: "恢复 Hermes provider 白名单 snapshot + restart hermes-agent", data: "provider snapshot" }
   # 删于 2026-08-11:`hermes-cron-run-records`(5 分钟一跳的 housekeeping sweep,ADR 0112)。
   # 它做三件,前两件在新执行面上**已经有人做了,而且做得更好**:
   #   · reclaim 崩溃/陈旧的 running 卡 → 租约 **TTL 自动过期**(`work_lease.split_and_acquire`
@@ -277,15 +277,15 @@ components:
   # `brain-mcp/bridge/housekeeping/housekeeping_tick.py`,自那次目录重排起就没跑成过一次。
 
   # ── L4 数据 / 状态 ─────────────────────────────────────────────────────────
-  - name: hermes-home
+  - name: storage-custody
     layer: data-store
-    area: brain-memory
+    area: data
     category: mechanism
     domain: knowledge-storage
-    declared_in: hermes-home
+    declared_in: storage/core/layout.yaml
     critical: true
-    doctor: { check: "backup-age:hermes-home:1" }
-    recovery: { how: "git clone oc-brain-bus 恢复(记忆/skill/profile/cron)", data: "git 备份 ✓" }
+    doctor: { check: "storage:cutover", timeout_s: 30 }
+    recovery: { how: "按 Storage 空机恢复顺序：Git clone → DB import → Desk/provider snapshot", data: "Git + Desk snapshot + provider snapshot" }
   - name: notebook
     layer: data-store
     area: knowledge
@@ -305,7 +305,7 @@ components:
     domain: knowledge-storage
     declared_in: brain-mcp/domains/memory/memory_space.py
     critical: true
-    doctor: { check: declared }   # M4 接入 storage doctor 后改为实际 backup-age 闸
+    doctor: { check: declared }   # 由关键组件 storage-custody 的整根 doctor 覆盖
     recovery: { how: "从 Storage durable/git replica 恢复(Memory 是纯 markdown,索引可重建)", data: "Storage Git 通道" }
   # 索引引擎。★ 它是**派生物**不是介质 —— 丢了重建即可,故不进备份;
   #   但它是一个**新的可静默失败的活动部件**,必须有 doctor(gateway-default 停 9 天的教训)。

@@ -117,6 +117,52 @@ def main():
               and any("stale file" in error for error in
                       payload.get("verify", {}).get("errors", [])), payload)
 
+    with tempfile.TemporaryDirectory(prefix="oc-provider-adopt-") as temporary:
+        base = Path(temporary)
+        source, target = base / "legacy", base / "storage"
+        for directory in ("cron", "memories", "profiles/dev", "sessions"):
+            (source / directory).mkdir(parents=True)
+        (source / "config.yaml").write_text("model: adopted\n", encoding="utf-8")
+        (source / "SOUL.md").write_text("resident\n", encoding="utf-8")
+        (source / ".env").write_text("SECRET=never-in-journal\n", encoding="utf-8")
+        (source / "cron/jobs.json").write_text('{"jobs": []}\n', encoding="utf-8")
+        (source / "memory").mkdir()
+        (source / "memory/legacy.md").write_text("OC truth\n", encoding="utf-8")
+        (source / "kanban").mkdir()
+        (source / "kanban/retired.md").write_text("old\n", encoding="utf-8")
+        inode_before = (source / "config.yaml").stat().st_ino
+
+        refused, refused_payload = run(source, target, "--adopt", "--verify")
+        check("provider adoption 必须显式确认 source 已停写",
+              refused.returncode != 0 and source.is_dir()
+              and "--source-stopped" in refused_payload.get("operation_error", ""),
+              refused_payload)
+
+        adopted, payload = run(source, target, "--adopt", "--source-stopped",
+                               "--verify", "--activate", "--cutover-check")
+        home = target / "providers/hermes/home"
+        quarantine = target / "recovery/legacy/providers/hermes"
+        adoption = payload.get("adoption", {})
+        check("低磁盘 provider adoption 以 rename 完成并通过 cutover",
+              adopted.returncode == 0 and not source.exists() and home.is_dir()
+              and payload.get("cutover_check", {}).get("ok")
+              and adoption.get("payload_bytes_copied") == 0, payload)
+        check("adoption 保留 inode，未复制 provider payload",
+              (home / "config.yaml").stat().st_ino == inode_before)
+        check("排除项进入 Catalog recovery 隔离区",
+              (quarantine / "memory/legacy.md").is_file()
+              and (quarantine / "kanban/retired.md").is_file()
+              and not (home / "memory").exists() and not (home / "kanban").exists())
+        journal = (quarantine / "adoption.json").read_text(encoding="utf-8")
+        check("adoption journal 只有清单元数据、不收 provider secret",
+              "never-in-journal" not in journal
+              and (home / ".env").read_text() == "SECRET=never-in-journal\n")
+
+        checked, checked_payload = run(source, target, "--cutover-check")
+        check("adoption 后 legacy 路径消失仍可重复 cutover-check",
+              checked.returncode == 0
+              and checked_payload.get("cutover_check", {}).get("ok"), checked_payload)
+
     print("\nprovider migration selftest: %d 过 · %d 败" %
           (sum(checks), len(checks) - sum(checks)))
     return 0 if all(checks) else 1

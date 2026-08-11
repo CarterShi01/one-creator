@@ -18,7 +18,7 @@ from storage.activation import (PROVIDER_HERMES_SCOPE, StorageActivationError,
                                 activate_scope, read_activation,
                                 require_activation)  # noqa: E402
 from storage.api import StorageCatalog  # noqa: E402
-from storage.provider_home import (copy_provider, discover_provider,
+from storage.provider_home import (adopt_provider, copy_provider, discover_provider,
                                    verify_hermes_contract,
                                    verify_provider)  # noqa: E402
 
@@ -41,12 +41,16 @@ def main(argv=None):
     parser.add_argument("--copy", action="store_true")
     parser.add_argument("--final-copy", action="store_true",
                         help="atomically refresh pre-copy; requires --verify and an unactivated scope")
+    parser.add_argument("--adopt", action="store_true",
+                        help="zero-copy same-filesystem custody rename; maintenance window only")
+    parser.add_argument("--source-stopped", action="store_true",
+                        help="explicitly attest that no process can write the legacy provider home")
     parser.add_argument("--verify", action="store_true")
     parser.add_argument("--activate", action="store_true")
     parser.add_argument("--cutover-check", action="store_true")
     parser.add_argument("--json", action="store_true")
     args = parser.parse_args(argv)
-    mutating = (args.copy or args.final_copy or args.verify
+    mutating = (args.copy or args.final_copy or args.adopt or args.verify
                 or args.activate or args.cutover_check)
     try:
         source = _absolute(args.legacy_home or os.environ.get("OC_LEGACY_HERMES_HOME")
@@ -59,6 +63,16 @@ def main(argv=None):
         parser.error(str(exc))
     catalog = StorageCatalog(storage_root=target)
     plan = discover_provider(source, catalog)
+    # Once an adopted provider is activated, the Catalog target is authority and
+    # the old source is intentionally absent.  A later cutover check therefore
+    # inventories the authority itself, but only with prior activation evidence.
+    if plan.errors and args.cutover_check:
+        active = ((read_activation(catalog).get("scopes") or {})
+                  .get(PROVIDER_HERMES_SCOPE))
+        provider_home = catalog.provider_home("hermes").path
+        if (isinstance(active, dict) and active.get("status") == "verified"
+                and provider_home.is_dir() and not provider_home.is_symlink()):
+            plan = discover_provider(provider_home, catalog)
     report = {"inventory": plan.inventory()}
     if args.dry_run:
         report["dry_run"] = {
@@ -68,10 +82,16 @@ def main(argv=None):
             "target": str(plan.target_home),
         }
     try:
-        if args.copy and args.final_copy:
-            raise RuntimeError("--copy and --final-copy are mutually exclusive")
+        selected_modes = sum(bool(value) for value in
+                             (args.copy, args.final_copy, args.adopt))
+        if selected_modes > 1:
+            raise RuntimeError("--copy, --final-copy and --adopt are mutually exclusive")
         if args.final_copy and not args.verify:
             raise RuntimeError("--final-copy requires explicit --verify")
+        if args.adopt and not args.verify:
+            raise RuntimeError("--adopt requires explicit --verify")
+        if args.adopt and not args.source_stopped:
+            raise RuntimeError("--adopt requires explicit --source-stopped")
         if args.copy:
             report["copy"] = copy_provider(plan)
         if args.final_copy:
@@ -80,9 +100,22 @@ def main(argv=None):
             if isinstance(active, dict) and active.get("status") == "verified":
                 raise RuntimeError("activated provider-hermes scope cannot be final-copied")
             report["final_copy"] = copy_provider(plan, final=True)
+        adopted = False
+        if args.adopt:
+            active = ((read_activation(catalog).get("scopes") or {})
+                      .get(PROVIDER_HERMES_SCOPE))
+            if isinstance(active, dict) and active.get("status") == "verified":
+                raise RuntimeError("activated provider-hermes scope cannot be adopted")
+            report["adoption"] = adopt_provider(plan, catalog)
+            report["verify"] = report["adoption"]["verify"]
+            report["contract"] = report["adoption"]["contract"]
+            adopted = True
         if args.verify or args.activate or args.cutover_check:
-            report["verify"] = verify_provider(plan, catalog)
-            report["contract"] = verify_hermes_contract(plan.target_home)
+            if "verify" not in report:
+                report["verify"] = verify_provider(
+                    plan, catalog, refresh_source=not adopted)
+            if "contract" not in report:
+                report["contract"] = verify_hermes_contract(plan.target_home)
             if not report["contract"]["ok"]:
                 report["verify"]["ok"] = False
                 report["verify"]["errors"].extend(report["contract"]["errors"])
@@ -99,7 +132,9 @@ def main(argv=None):
                     "files": sum(node.kind == "file" for node in plan.nodes),
                     "symlinks": sum(node.kind == "symlink" for node in plan.nodes),
                     "directories": len(plan.directories), "bytes": plan.bytes,
-                    "excluded": len(plan.excluded)}, value=catalog)
+                    "excluded": len(plan.excluded),
+                    "custody_transfer": ("same-filesystem-rename" if adopted
+                                         else "verified-copy")}, value=catalog)
         if args.cutover_check:
             errors = list(report["verify"]["errors"])
             try:
@@ -126,7 +161,7 @@ def main(argv=None):
         print("source_digest: %s" % inventory["source_digest"])
         for error in inventory["errors"]:
             print("ERROR inventory: %s" % error)
-        for key in ("copy", "final_copy", "verify", "contract", "activation",
+        for key in ("copy", "final_copy", "adoption", "verify", "contract", "activation",
                     "cutover_check"):
             if key in report:
                 print("%s: %s" % (key, report[key]))

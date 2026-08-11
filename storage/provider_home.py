@@ -10,10 +10,12 @@ the top-level boundary so they cannot silently re-enter through the provider.
 from __future__ import annotations
 
 import hashlib
+import json
 import os
 import sqlite3
 import stat
 import tempfile
+from datetime import datetime, timezone
 from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any
@@ -86,6 +88,8 @@ class ProviderPlan:
     directories: list[tuple[Path, Path, int]] = field(default_factory=list)
     nodes: list[ProviderNode] = field(default_factory=list)
     excluded: list[str] = field(default_factory=list)
+    excluded_entries: list[tuple[Path, str]] = field(default_factory=list,
+                                                        repr=False)
     errors: list[str] = field(default_factory=list)
 
     @property
@@ -157,10 +161,11 @@ def _walk(plan: ProviderPlan, source: Path, target: Path) -> None:
 
 
 def discover_provider(source_home: Path, catalog: StorageCatalog) -> ProviderPlan:
-    source = source_home.resolve()
+    source_input = Path(source_home).expanduser()
+    source = source_input.resolve()
     target = catalog.provider_home("hermes").path
     plan = ProviderPlan(source, target, catalog.instance_root)
-    if source.is_symlink() or not source.is_dir():
+    if source_input.is_symlink() or not source.is_dir():
         plan.errors.append("Hermes source home must be a real directory: %s" % source)
         return plan
     try:
@@ -172,6 +177,7 @@ def discover_provider(source_home: Path, catalog: StorageCatalog) -> ProviderPla
         reason = _excluded(entry.name)
         if reason:
             plan.excluded.append("%s (%s)" % (entry.name, reason))
+            plan.excluded_entries.append((entry, reason))
             continue
         _walk(plan, entry, target / entry.name)
     return plan
@@ -333,7 +339,8 @@ def _target_nodes(root: Path) -> tuple[dict[Path, tuple[str, str]], set[Path], l
     return nodes, directories, errors
 
 
-def verify_provider(plan: ProviderPlan, catalog: StorageCatalog) -> dict[str, Any]:
+def verify_provider(plan: ProviderPlan, catalog: StorageCatalog, *,
+                    refresh_source: bool = True) -> dict[str, Any]:
     errors = list(plan.errors)
     expected_dirs = {target for _, target, _ in plan.directories}
     expected_nodes = {node.target: node for node in plan.nodes}
@@ -361,13 +368,168 @@ def verify_provider(plan: ProviderPlan, catalog: StorageCatalog) -> dict[str, An
     # directory, so compare its descendants only.
     errors.extend("provider target contains stale directory: %s" % path
                   for path in sorted(actual_dirs - expected_dirs - {plan.target_home}, reverse=True))
-    refreshed = discover_provider(plan.source_home, catalog)
-    if refreshed.digest() != plan.digest():
-        errors.append("Hermes provider source changed during inventory/copy/verify")
+    if refresh_source:
+        refreshed = discover_provider(plan.source_home, catalog)
+        if refreshed.errors or refreshed.digest() != plan.digest():
+            errors.append("Hermes provider source changed during inventory/copy/verify")
     return {"ok": not errors, "verified_directories": len(expected_dirs),
             "verified_files": sum(node.kind == "file" for node in plan.nodes),
             "verified_symlinks": sum(node.kind == "symlink" for node in plan.nodes),
             "source_digest": plan.digest(), "errors": errors}
+
+
+def _path_present(path: Path) -> bool:
+    try:
+        path.lstat()
+        return True
+    except FileNotFoundError:
+        return False
+
+
+def _write_adoption_manifest(path: Path, plan: ProviderPlan) -> None:
+    payload = {
+        "format": "oc-storage-provider-adoption-v1",
+        "provider": "hermes",
+        "created_at": datetime.now(timezone.utc).isoformat(),
+        "source_home": str(plan.source_home),
+        "target_home": str(plan.target_home),
+        "source_digest": plan.digest(),
+        "directories": len(plan.directories),
+        "files": sum(node.kind == "file" for node in plan.nodes),
+        "symlinks": sum(node.kind == "symlink" for node in plan.nodes),
+        "bytes": plan.bytes,
+        "quarantined": [
+            {"name": source.name, "reason": reason}
+            for source, reason in sorted(plan.excluded_entries,
+                                         key=lambda item: item[0].name)
+        ],
+    }
+    descriptor, temporary = tempfile.mkstemp(prefix=".adoption-", dir=path.parent)
+    try:
+        os.fchmod(descriptor, 0o600)
+        with os.fdopen(descriptor, "w", encoding="utf-8") as stream:
+            descriptor = -1
+            json.dump(payload, stream, ensure_ascii=False, indent=2, sort_keys=True)
+            stream.write("\n")
+            stream.flush()
+            os.fsync(stream.fileno())
+        os.replace(temporary, path)
+        _fsync_dir(path.parent)
+    finally:
+        if descriptor >= 0:
+            os.close(descriptor)
+        try:
+            os.unlink(temporary)
+        except FileNotFoundError:
+            pass
+
+
+def adopt_provider(plan: ProviderPlan, catalog: StorageCatalog) -> dict[str, Any]:
+    """Adopt a stopped provider home with same-filesystem renames only.
+
+    The complete legacy home first moves to the Catalog-owned provider address.
+    Excluded OC/retired/rebuildable top-level entries then move into the declared
+    recovery quarantine.  No file payload is copied.  Failures after the root
+    rename trigger a best-effort rollback to the original source location.
+    """
+
+    if plan.errors:
+        raise RuntimeError("provider inventory has errors; refusing adoption")
+    if not plan.nodes:
+        raise RuntimeError("empty Hermes source cannot be adopted")
+    if _path_present(plan.target_home):
+        raise RuntimeError("provider adoption target must not exist: %s" %
+                           plan.target_home)
+    quarantine = catalog.location("recovery.legacy-provider",
+                                  purpose="recovery").path
+    if _path_present(quarantine):
+        raise RuntimeError("provider recovery quarantine must not exist: %s" %
+                           quarantine)
+    try:
+        plan.source_home.relative_to(plan.storage_root.resolve())
+    except ValueError:
+        pass
+    else:
+        raise RuntimeError("legacy provider source must be outside OC_STORAGE_ROOT")
+
+    contract = verify_hermes_contract(plan.source_home)
+    if not contract["ok"]:
+        raise RuntimeError("legacy Hermes contract is incomplete: %s" %
+                           "; ".join(contract["errors"]))
+    refreshed = discover_provider(plan.source_home, catalog)
+    if (refreshed.errors or refreshed.digest() != plan.digest()
+            or refreshed.excluded != plan.excluded):
+        raise RuntimeError("Hermes provider source changed before adoption")
+
+    _safe_mkdir(plan.storage_root, plan.target_home.parent)
+    _safe_mkdir(plan.storage_root, quarantine.parent)
+    devices = {
+        plan.source_home.stat().st_dev,
+        plan.target_home.parent.stat().st_dev,
+        quarantine.parent.stat().st_dev,
+    }
+    if len(devices) != 1:
+        raise RuntimeError("provider adoption requires one filesystem; copying is forbidden")
+
+    # Preflight every post-rename destination before changing custody.
+    for source, _ in plan.excluded_entries:
+        if source.parent != plan.source_home or not _path_present(source):
+            raise RuntimeError("excluded provider entry changed before adoption: %s" % source)
+        destination = quarantine / source.name
+        if _path_present(destination):
+            raise RuntimeError("provider quarantine collision: %s" % destination)
+
+    quarantine.mkdir(mode=0o700)
+    _fsync_dir(quarantine.parent)
+    root_moved = False
+    quarantined: list[str] = []
+    try:
+        os.rename(plan.source_home, plan.target_home)
+        root_moved = True
+        _fsync_dir(plan.source_home.parent)
+        _fsync_dir(plan.target_home.parent)
+        for source, _ in sorted(plan.excluded_entries, key=lambda item: item[0].name):
+            name = source.name
+            os.rename(plan.target_home / name, quarantine / name)
+            quarantined.append(name)
+        _write_adoption_manifest(quarantine / "adoption.json", plan)
+        _fsync_dir(plan.target_home)
+        _fsync_dir(quarantine)
+        verified = verify_provider(plan, catalog, refresh_source=False)
+        contract = verify_hermes_contract(plan.target_home)
+        if not verified["ok"] or not contract["ok"]:
+            errors = verified["errors"] + contract["errors"]
+            raise RuntimeError("adopted provider verification failed: %s" %
+                               "; ".join(errors))
+    except Exception as exc:
+        rollback_errors: list[str] = []
+        try:
+            manifest = quarantine / "adoption.json"
+            if _path_present(manifest):
+                manifest.unlink()
+            if root_moved:
+                for name in reversed(quarantined):
+                    os.rename(quarantine / name, plan.target_home / name)
+                os.rename(plan.target_home, plan.source_home)
+            quarantine.rmdir()
+        except OSError as rollback_exc:
+            rollback_errors.append(str(rollback_exc))
+        message = str(exc)
+        if rollback_errors:
+            message += "; automatic rollback also failed: " + "; ".join(rollback_errors)
+        raise RuntimeError(message) from exc
+
+    return {
+        "mode": "same-filesystem-rename",
+        "payload_bytes_copied": 0,
+        "source_removed": not _path_present(plan.source_home),
+        "target_home": str(plan.target_home),
+        "quarantine": str(quarantine),
+        "quarantined_entries": sorted(quarantined),
+        "source_digest": plan.digest(),
+        "verify": verified,
+        "contract": contract,
+    }
 
 
 def verify_hermes_contract(home: Path) -> dict[str, Any]:

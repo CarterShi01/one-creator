@@ -34,10 +34,26 @@ bash storage/storage-ops/run-selftests.sh
 ```
 
 迁移器按 authority scope 分开执行，普通 `--copy` 是不覆盖的在线 pre-copy；停写窗口使用
-`--final-copy --verify` 原子收敛，然后才允许 `--activate --cutover-check`：
+`--final-copy --verify` 原子收敛，然后才允许 `--activate --cutover-check`。若 legacy Provider 大于
+可用空间，`migrate_provider.py --adopt --source-stopped --verify` 可在同一文件系统用 rename 零复制
+接管；排除项进入 Catalog 的 `recovery.legacy-provider` 隔离区，目标/隔离区非空或跨文件系统都会拒绝：
 
 ```bash
 python3 storage/storage-ops/migrate_legacy.py   --help  # Memory + Work Unit
 python3 storage/storage-ops/migrate_core.py     --help  # OC DB/platform/project/ledger/export
 python3 storage/storage-ops/migrate_provider.py --help  # Hermes 原生 provider Home
 ```
+
+三条备份通道彼此独立：`backup_git.py` 负责 durable Git 的单向远端副本，`backup_snapshot.py`
+负责 Desk 全量 snapshot 与 Hermes provider 白名单 snapshot。Snapshot 是 `snapshot.json + payload/`
+的可检查格式，创建后立即 checksum，自带空根 restore；普通通道发现 secret 文件名/内容即拒绝。Provider
+adoption 前可在停写窗口用 `--legacy-provider-home <absolute-path> --source-stopped` 建同一白名单快照。
+
+```bash
+python3 storage/storage-ops/backup_git.py --help
+python3 storage/storage-ops/backup_snapshot.py --help
+python3 storage/storage-ops/doctor.py --help
+```
+
+生产 cutover gate 使用 `doctor.py --require-activation --require-backups`。Snapshot 目标必须独立于
+`OC_STORAGE_ROOT`，通过 `OC_STORAGE_SNAPSHOT_ROOT` 或 `--snapshot-root` 明确配置。

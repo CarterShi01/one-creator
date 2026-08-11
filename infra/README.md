@@ -22,7 +22,7 @@
 | `cc-core` | hand | hands | ★ | infra/build/hermes-agent/Dockerfile | infra/infra-ops/up.sh 重建带 Claude Code overlay 的 hermes-agent |
 | `core-host` | machine | brain | ★ | docker-compose.yml | 按核心机部署 runbook 重建宿主与 docker compose 栈 |
 | `docker-daemon` | mechanism | substrate | ★ | — | 宿主装 docker + 用户入 docker 组 |
-| `hermes-core` | hand | hands | ★ | docker-compose.yml | infra/infra-ops/up.sh 重建 hermes-agent |
+| `hermes-core` | hand | hands | ★ | docker-compose.yml | infra/infra-ops/up.sh 重建 Hermes provider |
 | `host-cron-doctor` | mechanism | substrate |  | infra/infra-ops/doctor.py | crontab 加两行:0 * * * * python3 <repo>/infra/infra-ops/doctor.py --no-alert >> /tmp/oc-doctor-refresh.log 2>&1 与 0 10 * * * python3 <repo>/infra/infra-ops/doctor.py >> /tmp/oc-doctor.log 2>&1 |
 | `host-cron-learning-heartbeat` | mechanism | learning | ★ | infra/infra-ops/learning-heartbeat.sh | crontab 加行(ADR 0056) |
 | `host-cron-notebook-backup` | mechanism | notebook |  | external/notebook/notebook-backup.sh | crontab 加行(见 docs runbook) |
@@ -32,7 +32,7 @@
 | `records-substrate-drift` | mechanism | records |  | brain-mcp/offline/housekeeping/records_sweep.py | 对漂移项目重跑 domains/project/projects_registry.py ensure <slug> <workdir>(声明=推导缓存) |
 | `records-sweep` | mechanism | records |  | brain-mcp/offline/housekeeping/records_sweep.py | fail 项目按 sweep 明细就地修记录;未装项目 install-context 补装 |
 | `ticnote-recorder` | hardware | recording |  | team/core/skills/ticnote-api.md | 购置/找回硬件;云端账号见 ticnote-api skill |
-| `usage-sweep` | mechanism | usage |  | team/team-ops/usage/sweep.py | crontab 加行:45 9 * * * docker exec oc-hermes-agent python3 <repo>/team/team-ops/usage/sweep.py |
+| `usage-sweep` | mechanism | usage |  | team/team-ops/usage/sweep.py | crontab 加行:45 9 * * * docker exec oc-brain-mcp-orchestrator python3 /one-creator/team/team-ops/usage/sweep.py |
 
 ### L1 常驻栈
 
@@ -58,8 +58,8 @@
 | 对象 | 类型 | 域 | 关键 | 声明处 | 恢复 |
 |---|---|---|---|---|---|
 | `gateway-default` | mechanism | brain | ★ | — | hermes profile use default → s6 拉起(见 gateway 排障记忆) |
-| `hermes-cron-run-records` | mechanism | records |  | brain-mcp/bridge/housekeeping/housekeeping_tick.py + hermes-home/cron/jobs.json | docker exec oc-hermes-agent hermes cron create --schedule "*/5 * * * *" --no-agent --script "python3 /one-creator/brain-mcp/bridge/housekeeping/housekeeping_tick.py" |
-| `hermes-native-cron` | mechanism | brain | ★ | hermes-home/cron/jobs.json | jobs.json 随 hermes-home 恢复 + restart hermes-agent |
+| `hermes-native-cron` | mechanism | brain | ★ | storage://provider.hermes.home/cron/jobs.json | 恢复 Hermes provider 白名单 snapshot + restart hermes-agent |
+| `storage-catalog` | mechanism | storage |  | storage/core/layout.yaml | 从主仓恢复 storage/ 并运行 validate_layout.py |
 
 ### L3 跨机节点
 
@@ -76,12 +76,13 @@
 
 | 对象 | 类型 | 域 | 关键 | 声明处 | 恢复 |
 |---|---|---|---|---|---|
-| `cross-domain-audit` | mechanism | brain |  | brain-mcp/kernel/boundary/audit.py | 确认 HERMES_HOME 可写;OC_AUDIT_LOG 可覆盖落点 |
-| `hermes-home` | mechanism | brain-memory | ★ | hermes-home | git clone oc-brain-bus 恢复(记忆/skill/profile/cron) |
+| `cross-domain-audit` | mechanism | brain |  | brain-mcp/kernel/boundary/audit.py | 确认 Storage ledger.audit 可写；显式审计日志 override 仅作运维逃生 |
 | `kanban-db` | mechanism | kanban | ★ | hermes-home/kanban.db | ❌ 无备份:盘坏=看板/卡/事件蒸发(记忆/skill 不受影响)。TODO: docs/TODO.md#基础设施 |
 | `lark-credentials` | account | info-gateway |  | docker-compose.yml | 飞书开放平台重新申请 app 凭证,填入 hermes-home/.env |
-| `memory-space` | mechanism | brain-memory | ★ | brain-mcp/domains/memory/memory_space.py | git clone oc-brain-bus 恢复(Memory 空间是纯 markdown,重建索引即可) |
+| `memory-space` | mechanism | brain-memory | ★ | brain-mcp/domains/memory/memory_space.py | 从 Storage durable/git replica 恢复(Memory 是纯 markdown,索引可重建) |
 | `model-provider-quota` | account | router |  | — | TODO(创始人补充) |
 | `notebook` | mechanism | knowledge |  | notebook | notebook-manager repo 恢复 |
 | `router-config` | account | router | ★ | external/router/cli-proxy-api/config.yaml | cp config.example.yaml + 填 provider key(gitignored,4 worktree 手同步) |
+| `storage-custody` | mechanism | data | ★ | storage/core/layout.yaml | 按 Storage 空机恢复顺序：Git clone → DB import → Desk/provider snapshot |
+| `storage-root` | mechanism | storage |  | storage/core/layout.yaml | ADR 0112 M4/M5：backup_git 单向 Git + Desk snapshot + provider policy 三通道恢复 |
 <!-- SYSTEM-VIEW:END -->

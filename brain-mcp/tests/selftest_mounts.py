@@ -52,8 +52,11 @@ SCAN = ("brain-mcp",)
 # ⚠️ 加条目前先问:是真不用挂,还是漏挂了?这张表是给"设计上就不该在容器文件系统里"的东西用的。
 EXEMPT = {
     ".env": "密钥经 compose environment: 注入,不进容器文件系统;lark_notify 侧有 fallback 且缺失即降级",
-    "hermes-home": "挂在 /home/hermes/.hermes(不在 /one-creator 下);代码经 HERMES_HOME env 解析,compose 已设",
+    "hermes-home": "仅迁移期源码 fallback;生产 HERMES_HOME 指 Storage 内 providers/hermes/home",
 }
+
+STORAGE_MOUNT = "/var/lib/one-creator/storage"
+STORAGE_SOURCE = "${OC_STORAGE_ROOT:-./oc-storage}"
 
 # **写**目标 —— 挂成 :ro 会让写操作在运行时才炸(而且是部分功能炸,不是启动就炸)。
 #
@@ -149,6 +152,22 @@ def workspace_mount(svc, doc):
     return None
 
 
+def target_mount(svc, doc, target):
+    """Return one short-syntax volume by exact container target."""
+    spec = (doc.get("services") or {}).get(svc) or {}
+    for value in spec.get("volumes") or []:
+        if isinstance(value, dict) and value.get("target") == target:
+            return {"source": str(value.get("source") or ""),
+                    "ro": bool(value.get("read_only")), "raw": value}
+        if not isinstance(value, str):
+            continue
+        parts = value.rsplit(":", 2)
+        if len(parts) >= 2 and parts[1] == target:
+            options = parts[2].split(",") if len(parts) > 2 else []
+            return {"source": parts[0], "ro": "ro" in options, "raw": value}
+    return None
+
+
 def main():
     with open(COMPOSE, encoding="utf-8") as f:
         doc = yaml.safe_load(f)
@@ -158,6 +177,8 @@ def main():
 
     for svc in SERVICES:
         mounts = service_mounts(svc, doc)
+        environment = service_environment(svc, doc)
+        data_mount = target_mount(svc, doc, STORAGE_MOUNT)
         check(f"[{svc}] 服务存在且 Project workspace 只读",
               bool(mounts) and bool(workspace_mount(svc, doc)) and workspace_mount(svc, doc)["ro"],
               f"mounts={sorted(mounts)} workspace={workspace_mount(svc, doc)}")
@@ -171,6 +192,18 @@ def main():
         check(f"[{svc}] Storage Catalog 代码只读挂载",
               "storage" in mounts and mounts["storage"]["ro"],
               (mounts.get("storage") or {}).get("raw", "未挂载"))
+        check(f"[{svc}] 唯一 Storage 数据根 RW 挂载且 env 同址",
+              bool(data_mount) and not data_mount["ro"]
+              and data_mount["source"] == STORAGE_SOURCE
+              and environment.get("OC_STORAGE_ROOT") == STORAGE_MOUNT,
+              f"mount={data_mount} env={environment.get('OC_STORAGE_ROOT')}")
+        check(f"[{svc}] HERMES_HOME 是 Storage 内 provider 子树",
+              environment.get("HERMES_HOME") ==
+              STORAGE_MOUNT + "/providers/hermes/home",
+              environment.get("HERMES_HOME", "未设置"))
+        check(f"[{svc}] 不再直挂 legacy ./hermes-home",
+              all(not (isinstance(value, str) and value.startswith("./hermes-home:"))
+                  for value in ((doc.get("services") or {}).get(svc) or {}).get("volumes", [])))
 
         for d, why in sorted(DECLARATION_DIRS.items()):
             m = mounts.get(d)
@@ -189,6 +222,33 @@ def main():
         check(f"[{svc}] required contracts 只读挂载",
               all(name in mounts and mounts[name]["ro"] for name in required),
               str({name: (mounts.get(name) or {}).get("raw", "未挂载") for name in required}))
+
+    for svc, target in (("hermes-agent", "/home/hermes/.hermes"),
+                        ("hermes-webui", "/home/hermeswebui/.hermes")):
+        provider = target_mount(svc, doc, target)
+        full_root = target_mount(svc, doc, STORAGE_MOUNT)
+        provider_env = service_environment(svc, doc)
+        check(f"[{svc}] 只挂 provider Home、不挂 OC Storage 全根",
+              bool(provider) and provider["source"] ==
+              STORAGE_SOURCE + "/providers/hermes/home" and not full_root
+              and "OC_STORAGE_ROOT" not in provider_env,
+              f"provider={provider} full_root={full_root} env-root="
+              f"{provider_env.get('OC_STORAGE_ROOT')}")
+
+    otel_env = service_environment("otel-ingest", doc)
+    otel_data = target_mount("otel-ingest", doc, STORAGE_MOUNT)
+    check("[otel-ingest] 用量台账经 Storage root，不再共享 provider Home",
+          bool(otel_data) and otel_data["source"] == STORAGE_SOURCE
+          and otel_env.get("OC_STORAGE_ROOT") == STORAGE_MOUNT
+          and not target_mount("otel-ingest", doc, "/home/hermes/.hermes"),
+          f"mount={otel_data} env={otel_env.get('OC_STORAGE_ROOT')}")
+
+    components = open(os.path.join(REPO, "infra", "core", "components.yaml"),
+                      encoding="utf-8").read()
+    check("usage-sweep 在 Brain 写 Storage ledger，不借 Hermes Agent 回流 authority",
+          "docker exec oc-brain-mcp-orchestrator python3 /one-creator/team/team-ops/usage/sweep.py"
+          in components and "docker exec oc-hermes-agent python3 <repo>/team/team-ops/usage/sweep.py"
+          not in components)
 
     check("compose 不再挂载 task/ 或注入 OC_TASK_*",
           "./task:" not in open(COMPOSE, encoding="utf-8").read()
