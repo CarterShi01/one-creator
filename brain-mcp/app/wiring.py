@@ -1,11 +1,12 @@
 """Composition root for brain-mcp kernel ports."""
 
 def _wire_storage_custody(memory_space):
-    """Select the complete Storage graph only when cutover is explicit.
+    """Select the complete Storage graph when a root is configured.
 
-    Absence of ``OC_STORAGE_ROOT`` keeps the legacy graph intact.  Presence is
-    an all-or-nothing startup decision: no fallback reads and no per-store
-    switches are installed here.
+    Presence is an all-or-nothing startup decision: no fallback reads and no
+    per-store switches are installed here. ``wire(required_storage=True)`` is
+    the production server gate; the optional path exists only for isolated
+    library tests that inject temporary stores directly.
     """
     import _repo
     storage = _repo.storage_api()
@@ -44,7 +45,7 @@ def _wire_storage_custody(memory_space):
     return True
 
 
-def wire():
+def wire(*, required_storage=False):
     import cron_runner
     import cron_tools
     import declare_api
@@ -67,7 +68,10 @@ def wire():
     import workitem_dispatch
     import workitem_service
 
-    _wire_storage_custody(memory_space)
+    storage_selected = _wire_storage_custody(memory_space)
+    if required_storage and not storage_selected:
+        raise RuntimeError(
+            "OC_STORAGE_ROOT is required; Brain MCP has no legacy business-data fallback")
 
     scope.register("can_see", workitem_dispatch.can_see)
     surface.register_active_ids(users_store.active_ids)

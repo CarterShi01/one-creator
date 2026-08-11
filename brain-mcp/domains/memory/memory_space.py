@@ -21,8 +21,8 @@ Storage Catalog。其余模块一律 `import memory_space` 取路径,不自己�
         artifact-index.yaml
       global/memory/                      跨项目:global-notes · 共享 resources
 
-未配置 `OC_STORAGE_ROOT` 时保留旧 `<HERMES_HOME>/memory` 解析，只服务迁移窗口与独立测试；
-这是启动时二选一，不双读、不双写。生产切换由 app/wiring 一次性注入整组地址。
+真实 Brain server 强制配置并激活 `OC_STORAGE_ROOT`。本模块未接线时的本地目录实现只服务
+显式单元测试，不是生产兼容、双读或回滚路径。
 
 ## 中心化的三个后果(别按旧模型推理)
 
@@ -84,7 +84,7 @@ def storage_managed():
 
 
 def root():
-    """项目集合根。Storage 已接线时来自 Catalog；否则走 legacy Memory 根。
+    """项目集合根。Storage 已接线时来自 Catalog；否则仅供隔离单元测试。
 
     ⚠️ **不经 `home_for(principal)`** —— 这是刻意的,不是漏接。Memory 是中心化的:
     一个部署一个空间,按 project 切、不按 user 切(见模块 docstring 第 3 条)。

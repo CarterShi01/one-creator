@@ -3,8 +3,8 @@
 
 三层纵切(docs/design/interaction-alignment.md §9):本文件 = **瘦装配器**,按 persona 条件注册
 L2 意图模块;所有 `@mcp.tool()` 意图体住在能力模块(work_api/team_read/dispatch/learn_api/recall_api/cockpit_api),
-各模块薄包装 L3 原生适配层(kanban_tools/team_tools/routing/memory_tools/notebook_tools/reflux/
-housekeeping/plan_tools)。**手永不经 MCP 改 board 控制态**(complete/block 归 bridge 原生,ADR 0010)。
+各模块薄包装 L3 适配层(Backlog/lease/team/routing/memory/notebook/reflux/plan)。
+Brain 是 Card mutation 单写入口，手通过意图面提交动作，不直写 Storage authority。
 
 PROJECT SCOPING (ADR 0004): "project" 是唯一作用域轴。每个卡工具从请求的 project 解析目标 board —
 explicit project/board > MCP roots/list(CC 启动目录 → git 仓根 → slug)> error。
@@ -101,7 +101,9 @@ mcp = FastMCP("brain-mcp", host=_HOST, port=_PORT)
 # 既有审计只记 HTTP 的 `path`,而 MCP 的 path 恒为 `/mcp` —— 那份审计答不了调了什么。
 # 这里是唯一的焊点:包 `mcp.tool()` 一层就覆盖全部意图,对工具实现零侵入。
 TOOL_AUDIT.instrument(mcp)
-WIRING.wire()
+# Fresh Storage cutover:服务进程没有 legacy business-data 回退。测试若要隔离运行，
+# 直接调用 wiring.wire() 并注入临时 store；真实 MCP server 一律要求已激活 Storage。
+WIRING.wire(required_storage=True)
 
 # ── 条件注册(三层纵切的焊点)——ADR 0034:按 (principal, role) 解析的能力清单注册 ──────────
 # 解析本实例代表的 (principal, role)。向后兼容:只设旧 OC_MCP_PERSONA 时派生 role

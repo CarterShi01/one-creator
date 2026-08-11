@@ -197,6 +197,9 @@ def main():
               and data_mount["source"] == STORAGE_SOURCE
               and environment.get("OC_STORAGE_ROOT") == STORAGE_MOUNT,
               f"mount={data_mount} env={environment.get('OC_STORAGE_ROOT')}")
+        check(f"[{svc}] 不注入已退役 OC_WORK_ROOT",
+              "OC_WORK_ROOT" not in environment,
+              environment.get("OC_WORK_ROOT", "未设置"))
         check(f"[{svc}] HERMES_HOME 是 Storage 内 provider 子树",
               environment.get("HERMES_HOME") ==
               STORAGE_MOUNT + "/providers/hermes/home",
@@ -234,6 +237,13 @@ def main():
               and "OC_STORAGE_ROOT" not in provider_env,
               f"provider={provider} full_root={full_root} env-root="
               f"{provider_env.get('OC_STORAGE_ROOT')}")
+        check(f"[{svc}] provider 不携带旧 Work Context 根",
+              "OC_WORK_ROOT" not in provider_env,
+              provider_env.get("OC_WORK_ROOT", "未设置"))
+
+    server_source = open(os.path.join(BRAIN, "server.py"), encoding="utf-8").read()
+    check("真实 Brain server 强制 Storage，不允许 legacy business-data fallback",
+          "WIRING.wire(required_storage=True)" in server_source)
 
     otel_env = service_environment("otel-ingest", doc)
     otel_data = target_mount("otel-ingest", doc, STORAGE_MOUNT)

@@ -1,13 +1,10 @@
 #!/usr/bin/env python3
-"""Create the git-backed Context directory for one existing WorkItem.
+"""Create the Storage Work Unit Context for one existing WorkItem.
 
-## 谁跑它,为什么不是大脑
+## 谁跑它
 
-`docker-compose.yml` 把工作区以 **`/workspace:ro`** 挂进 brain-mcp —— **大脑对项目 repo 只读**,
-物化只能发生在有写权的一侧。此前 `context-lifecycle-spec-and-plan.md` §7 ① 由此得出
-「接上真调用方 —— 结构上做不到」,**那个结论的范围推过头了**:它只证明了 brain-mcp 不能在
-Python 里调本脚本,没有证明**手**不能调。而 `/do` 就跑在手上,手有 Bash、对 repo 有写权。
-现在 `/do` 落卡后直接调本脚本,这一步不再靠人记得。
+正常创建链由 Brain 的 `context_unit` 端口调用同一物化逻辑，目标由 Storage Catalog
+解析。这个 CLI 只用于管理员修复与独立测试；生产不接受 repo/Hermes Home 回退。
 
 ## 为什么建 WorkItem 时就该建(不是等溢出)
 
@@ -231,7 +228,7 @@ def _refresh_blocks(path, manifest):
 
 
 def work_root(explicit=None):
-    """中心 Memory 空间(storage-convergence M3)。`OC_MEMORY_ROOT` 覆盖。
+    """Storage Work Unit collection；显式 root 只用于隔离测试/管理员修复。
 
     ★ 这里曾经是**手侧**之家(`~/.oc/work`)+ `oc-work-bus` 的 clone。Memory 中心化之后
     位置是常量,那套(index.yaml / .gitignore / 陈旧比对)整体退役 —— 它们存在的唯一理由
@@ -246,12 +243,8 @@ def work_root(explicit=None):
     if storage is not None:
         storage.require_activation(storage.MEMORY_WORK_SCOPE)
         return _storage_work_root(storage)
-    for candidate in (os.environ.get("OC_MEMORY_ROOT"),
-                      os.path.join(os.environ["HERMES_HOME"], "memory")
-                      if os.environ.get("HERMES_HOME") else None):
-        if candidate:
-            return os.path.abspath(os.path.expanduser(candidate))
-    return os.path.abspath(os.path.join(HERE, "..", "..", "hermes-home", "memory"))
+    raise ContextError(
+        "OC_STORAGE_ROOT is required; pass --root only for isolated tests or explicit repair")
 
 
 def unit_path(root, project, unit_name):
@@ -332,12 +325,6 @@ def manifest_root(explicit=None):
     if storage is not None:
         storage.require_activation(storage.OC_CORE_SCOPE)
         return _storage_manifest_root(storage)
-    home = os.environ.get("HERMES_HOME")
-    for candidate in (os.environ.get("OC_WORKITEM_ROOT"),
-                      os.path.join(home, "projects") if home else None,
-                      os.path.join(HERE, "..", "..", "hermes-home", "projects")):
-        if candidate and os.path.isdir(candidate):
-            return os.path.abspath(candidate)
     return None
 
 
@@ -484,7 +471,7 @@ def main(argv=None):
     parser = argparse.ArgumentParser(description=__doc__.split("\n")[0])
     parser.add_argument("workitem_ref", nargs="?")
     parser.add_argument("slug", nargs="?")
-    parser.add_argument("--root", help="中心 Memory 空间根(默认由 Storage/legacy adapter 解析)")
+    parser.add_argument("--root", help="Work Unit collection 根(仅隔离测试/显式修复；默认由 Storage 解析)")
     parser.add_argument("--user", default=DEFAULT_USER,
                         help="frontmatter 的 owner(默认 $OC_USER)。**不进路径** —— 见 unit_path")
     parser.add_argument("--from-json", dest="from_json", metavar="PATH|-",
@@ -493,11 +480,11 @@ def main(argv=None):
     parser.add_argument("--check", action="store_true",
                         help="生成块不漂(OC:GEN 块 == 从 manifest 重新渲染)")
     parser.add_argument("--backfill", action="store_true", help="给存量 active WorkItem 补物化")
-    parser.add_argument("--manifests", help="WorkItem manifest 根目录(默认由 Storage/legacy adapter 解析)")
+    parser.add_argument("--manifests", help="WorkItem recovery manifest 根(仅 shape/check；默认由 Storage 解析)")
     args = parser.parse_args(argv)
-    root = work_root(args.root)
 
     try:
+        root = work_root(args.root)
         if args.check:
             result = check(root, args.manifests)
             if result.get("missing_root"):
@@ -508,7 +495,7 @@ def main(argv=None):
             if result["shape_only"]:
                 print("NOTE %d 份文档只做了形检 —— 够不到 WorkItem manifest%s"
                       % (result["shape_only"],
-                         "(hermes-home 不进 git,CI 上属正常)"
+                         "(隔离测试未注入 manifest，属显式 shape-only)"
                          if not result["manifest_root"] else ""))
             if result["problems"]:
                 return 1

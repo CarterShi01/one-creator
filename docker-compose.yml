@@ -33,13 +33,6 @@ services:
     environment:
       - HERMES_HOME=/home/hermes/.hermes
       - OC_HERMES_SRC=/opt/hermes
-      # ADR 0096:WorkItem 过程文件之家 = oc-work-bus 的 clone。
-      # 放在既有的 /workspace 卷里(宿主 oc-hands-workspace),**不新增卷**:
-      #   ① 手 RW / 脑 RO 这对权限,那个卷本来就是对的;
-      #   ② 宿主持久 —— 容器内的家会随 `up.sh 重建 hermes-agent` 清空,而这是手侧
-      #      唯一一份不可重建的真相,放容器里是数据丢失。
-      # 点号开头,不会被当成项目 checkout。
-      - OC_WORK_ROOT=/workspace/.oc-work
       # Align in-container UID/GID with the host user that owns the provider Home
       # so files written back stay host-editable. `id -u`/`id -g`.
       - HERMES_UID=${UID:-1000}
@@ -402,7 +395,6 @@ services:
     command: ["/one-creator/brain-mcp/server.py"]
     user: "${UID:-1000}:${GID:-1000}"
     environment:
-      - OC_WORK_ROOT=/workspace/.oc-work   # ADR 0096:与手同一个根(该卷对脑已是 :ro)
       - PYTHONUNBUFFERED=1
       - OC_HERMES_SRC=/opt/hermes
       - OC_STORAGE_ROOT=/var/lib/one-creator/storage
@@ -433,7 +425,7 @@ services:
       - OC_HERMES_GATEWAY_KEY=${OC_HERMES_GATEWAY_KEY:-}
     volumes:
       - ./brain-mcp:/one-creator/brain-mcp:ro     # 2026-07-28:dumper/ 已并入(app/ · kernel/boundary/ · usecases/appliers.py)
-      - ./storage:/one-creator/storage:ro         # ADR 0113:Storage Catalog 代码；数据根待 cutover 独立挂载
+      - ./storage:/one-creator/storage:ro         # ADR 0113:Storage Catalog 代码；数据根已独立挂载
       - ./tools:/one-creator/tools:ro
       - ./CLAUDE.md:/one-creator/CLAUDE.md:ro
       - ./README.md:/one-creator/README.md:ro
@@ -491,7 +483,7 @@ services:
       - OC_BRAIN_LLM_MODEL=${OC_BRAIN_LLM_MODEL:-tc-code}
     volumes:
       - ./brain-mcp:/one-creator/brain-mcp:ro
-      - ./storage:/one-creator/storage:ro         # ADR 0113:同一组装代码，未设置 OC_STORAGE_ROOT 时不切根
+      - ./storage:/one-creator/storage:ro         # ADR 0113:同一组装代码；server 强制已激活 OC_STORAGE_ROOT
       - ./tools:/one-creator/tools:ro
       - ./CLAUDE.md:/one-creator/CLAUDE.md:ro
       - ./README.md:/one-creator/README.md:ro

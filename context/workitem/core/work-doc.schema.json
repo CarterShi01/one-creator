@@ -1,13 +1,9 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
-  "title": "工作面文档 frontmatter(docs/work/<workitem-id>-<slug>/*.md,ADR 0081)",
-  "description": "工作面最小持久粒度是 Project × WorkItem。文种经 doc 字段区分(合法值 = Context derived view 里 tier:1 + form:doc 的 entry,validator 查册)。生命周期 draft→approved→in-progress→done→integrated;done/integrated 必须带 harvest(积分边收割清单:残余去向);integrated 滞留 docs/work/ = validator 红(退役必经积分边)。",
+  "title": "Storage Work Unit 文档 frontmatter",
+  "description": "工作面最小持久粒度是 Project × WorkItem，地址为 work://<project>/<unit>/...。文种经 doc 字段区分；生命周期 draft→approved→in-progress→done→integrated。fresh cutover 不接受旧 Card 号作为文档身份。",
   "type": "object",
-  "required": ["doc", "title", "status", "owner"],
-  "anyOf": [
-    {"required": ["workitem_ref"]},
-    {"required": ["card"]}
-  ],
+  "required": ["doc", "title", "status", "owner", "workitem_ref"],
   "additionalProperties": true,
   "properties": {
     "doc": {
@@ -33,12 +29,6 @@
       "type": "string",
       "pattern": "^workitem://[a-z0-9](?:[a-z0-9._-]{0,62}[a-z0-9])?/wi_[a-z0-9](?:[a-z0-9._-]{0,126}[a-z0-9])?$",
       "description": "业务改变与 Context 的稳定键;目录名 = <workitem-id>-<slug>。"
-    },
-    "card": {
-      "type": "string",
-      "minLength": 1,
-      "deprecated": true,
-      "description": "兼容旧工作单元的 Hermes 卡号;只读迁移字段,新文档不得使用。"
     },
     "summary": {
       "type": "string",

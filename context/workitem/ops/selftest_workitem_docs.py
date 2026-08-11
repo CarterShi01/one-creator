@@ -271,10 +271,10 @@ def main():
             print(output[-1000:])
 
     code, output = _run("wi_042-change/spec.md", _frontmatter())
-    check("new WorkItem ref and directory", code == 0 and "只读兼容" not in output, output)
+    check("new WorkItem ref and directory", code == 0, output)
 
     code, output = _run("042-change/spec.md", _frontmatter(identity='card: "042"'))
-    check("legacy card is read-only compatible", code == 0 and "只读兼容" in output, output)
+    check("legacy card identity is rejected", code != 0 and "card" in output, output)
 
     code, output = _run("wi_042-change/tasks.md", _frontmatter(doc="tasks"))
     check("tasks genre cannot be born", code != 0 and "出生控制" in output, output)
@@ -283,7 +283,7 @@ def main():
         "042-change/tasks.md",
         _frontmatter(doc="tasks", identity='card: "042"'),
     )
-    check("legacy tasks is read-only compatible", code == 0 and "只读兼容" in output, output)
+    check("legacy tasks + card combination is rejected", code != 0, output)
 
     code, output = _run("wi_042-change/spec.md", _frontmatter(identity="summary: missing identity"))
     check("new document needs WorkItem identity", code != 0 and "work schema" in output, output)
@@ -292,7 +292,7 @@ def main():
         "wi_042-change/spec.md",
         _frontmatter(identity="workitem_ref: workitem://one-creator/wi_099"),
     )
-    check("directory mismatch remains visible", code == 0 and "不符" in output, output)
+    check("directory mismatch is rejected", code != 0 and "不符" in output, output)
 
     code, rendered, output = _nested_index()
     check(
@@ -303,7 +303,7 @@ def main():
 
     first, second, wrong_rejected, tree_ok, no_empty_index, ref_ok, preserved, output = _scaffold_context()
     check(
-        "scaffold lands in the hand-side work root, is idempotent, and blocks traversal",
+        "scaffold lands in the explicit Work Unit root, is idempotent, and blocks traversal",
         first == 0 and second == 0 and wrong_rejected and tree_ok
         and no_empty_index and ref_ok and preserved,
         output,
