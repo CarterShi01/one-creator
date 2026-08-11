@@ -47,9 +47,9 @@ $DC up -d
 # ── ③ 验证三段链路 ─────────────────────────────────────────────────────────
 probe() { $DC exec -T "$1" sh -c "wget -qO- '$2' 2>/dev/null || curl -s '$2' 2>/dev/null" 2>/dev/null; }
 
-echo "③ 验证链路(等 API server 起来,最多 ~20s)…"
+echo "③ 验证链路(首次启动会加载插件/MCP,等 API server 最多 ~90s)…"
 a=""
-for _ in 1 2 3 4 5 6 7 8 9 10; do
+for _ in $(seq 1 45); do
   a="$(probe hermes-agent http://127.0.0.1:8643/health || true)"
   case "$a" in *'"status"'*ok*) break ;; esac
   sleep 2
