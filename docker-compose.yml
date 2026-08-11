@@ -17,7 +17,7 @@
 #   - Hermes keeps its native relative layout, but its location/lifecycle is
 #     Storage-custodied. OC business authority lives in sibling Storage stores;
 #     provider backup is whitelist snapshot, not the old home-wide Git repo.
-#   - The Hermes OpenAI-compatible API server (8642) is OFF for P0 (not exposed).
+#   - The Hermes OpenAI-compatible API server uses internal port 8643 (not exposed).
 #   - approvals.mode lives in config.yaml (hermes-home/config.yaml), not an HTTP API.
 #
 # Versions / pins are recorded in README.md.
@@ -54,12 +54,13 @@ services:
       # Claude Code (first hand) reads its subscription creds from here (under the
       # Storage-backed provider Home; shared with webui → one login serves both).
       - CLAUDE_CONFIG_DIR=/home/hermes/.hermes/claude-code
-      # OpenAI-兼容 API server(:8642)—— 开它只为暴露 /health,让 webui 跨容器探活,
+      # OpenAI-兼容 API server(:8643)—— 开它只为暴露 /health,让 webui 跨容器探活,
       # 根治 #1879 那条假 "Gateway not running"(webui 已带 #3281 远程探针)。
       # /health 无鉴权;/v1 用 API_SERVER_KEY 保护。HOST=0.0.0.0 才能被 webui 容器够到。
-      # ★ 不在 ports 里发布 8642 → 只在内网 hermes-net 可达,不新增对外暴露。
+      # ★ 不在 ports 里发布 8643 → 只在内网 hermes-net 可达,不新增对外暴露。
       - API_SERVER_ENABLED=true
       - API_SERVER_HOST=0.0.0.0
+      - API_SERVER_PORT=8643
       - API_SERVER_KEY=${API_SERVER_KEY:-}
     # 远程 Windows 手桥(docs/windows-vps-build-runbook.md §5/§6):传输=Tailscale。
     # 容器够不到宿主 tailnet → 经宿主 socat 中转,容器用 host.docker.internal 够到宿主。
@@ -143,8 +144,8 @@ services:
       - "127.0.0.1:8787:8787"
     environment:
       # 跨容器探 gateway 活性(#3281 远程探针)→ 根治 #1879 假 "Gateway not running"。
-      # 设了它,webui 就先 HTTP 探 hermes-agent:8642/health 判活,绕开本地 PID/陈旧时间戳。
-      - HERMES_API_URL=http://hermes-agent:8642
+      # 设了它,webui 就先 HTTP 探 hermes-agent:8643/health 判活,绕开本地 PID/陈旧时间戳。
+      - HERMES_API_URL=http://hermes-agent:8643
       - HERMES_WEBUI_HOST=0.0.0.0
       - HERMES_WEBUI_PORT=8787
       - HERMES_WEBUI_STATE_DIR=/home/hermeswebui/.hermes/webui
@@ -421,8 +422,8 @@ services:
       - OC_BRAIN_LLM_API_KEY=${OC_BRAIN_LLM_API_KEY:-local-router-key}
       - OC_BRAIN_LLM_MODEL=${OC_BRAIN_LLM_MODEL:-tc-code}
       # reflux_replay 把每周摘要当 memory-enabled turn 注入大脑 → 必须指向 Hermes 网关
-      # (容器内是 hermes-agent:8642,非 localhost;否则 Connection refused — BUG-7)。
-      - OC_REFLUX_BASE_URL=${OC_REFLUX_BASE_URL:-http://hermes-agent:8642}
+      # (容器内是 hermes-agent:8643,非 localhost;否则 Connection refused — BUG-7)。
+      - OC_REFLUX_BASE_URL=${OC_REFLUX_BASE_URL:-http://hermes-agent:8643}
       # Agent relay: Hermes default gateway API server is on 8643 in this topology
       # (8642 is reserved by the info-interaction-officer gateway).
       - OC_HERMES_GATEWAY_URL=${OC_HERMES_GATEWAY_URL:-http://hermes-agent:8643}
@@ -523,7 +524,7 @@ services:
   # ── 可视化看板 / crew 工作流编排 (Hermes Studio) ──────────────────────────────
   # 可选,与 webui/notebook 并存。profiles:[studio] → 默认 `up -d` 不起它;
   # 只有 `docker compose --profile studio up -d` 才 build+起。从 vendor/hermes-studio
-  # build(先 git clone,见 README 钉子)。内网直连 hermes-agent:8642(零新增 agent 暴露)。
+  # build(先 git clone,见 README 钉子)。内网直连 hermes-agent:8643(零新增 agent 暴露)。
   # 走自有子域名 studio.enjoyapier.cloud(nginx 见 infra/deploy/nginx/ + docs/remote-access.md)。
   # ⚠️ Studio = 对大脑的完全控制台,公网暴露强制 mTLS/IP 白名单,不只密码;保持 approvals.mode: manual 兜底。
   hermes-studio:
@@ -561,7 +562,7 @@ services:
     ports:
       - "127.0.0.1:3001:3000"              # 内部 3000 → 本机 3001(避开 SilverBullet 的 3000)
     environment:
-      - HERMES_API_URL=http://hermes-agent:8642     # 内网直连
+      - HERMES_API_URL=http://hermes-agent:8643     # 内网直连
       - HERMES_API_TOKEN=${API_SERVER_KEY:-}        # Bearer → agent key 保护的 /v1(gateway-capabilities.ts)
       - HERMES_PASSWORD=${HERMES_STUDIO_PASSWORD:-}  # UI 登录密码;公网必填强口令(auth-middleware.ts)
       # REDIS_URL 故意不设 → 文件存储,会话靠下方卷持久化(无需 redis 服务)

@@ -253,6 +253,13 @@ def main():
               "OC_WORK_ROOT" not in provider_env,
               provider_env.get("OC_WORK_ROOT", "未设置"))
 
+    agent_env = service_environment("hermes-agent", doc)
+    webui_env = service_environment("hermes-webui", doc)
+    check("Hermes API 与 WebUI 健康探针共用现役 8643",
+          agent_env.get("API_SERVER_PORT") == "8643"
+          and webui_env.get("HERMES_API_URL") == "http://hermes-agent:8643",
+          f"agent={agent_env.get('API_SERVER_PORT')} webui={webui_env.get('HERMES_API_URL')}")
+
     server_source = open(os.path.join(BRAIN, "server.py"), encoding="utf-8").read()
     check("真实 Brain server 强制 Storage，不允许 legacy business-data fallback",
           "WIRING.wire(required_storage=True)" in server_source)

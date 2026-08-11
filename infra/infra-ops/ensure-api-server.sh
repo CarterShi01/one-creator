@@ -3,8 +3,8 @@
 # 消除假 "Gateway not running" banner。幂等、可重跑;换机器构建后跑一次即可。
 #
 # 它做三件事:
-#   ① .env 缺 API_SERVER_KEY → 生成一把(保护 agent :8642 的 /v1;/health 本身无鉴权)
-#   ② docker compose up -d → 应用(agent 开 :8642 暴露 /health;webui 注入 HERMES_API_URL)
+#   ① .env 缺 API_SERVER_KEY → 生成一把(保护 agent :8643 的 /v1;/health 本身无鉴权)
+#   ② docker compose up -d → 应用(agent 开 :8643 暴露 /health;webui 注入 HERMES_API_URL)
 #   ③ 验证链路:agent 本地 /health → webui 跨容器 /health → webui 拿到 HERMES_API_URL
 #
 # 背景见 docs/ 与 docker-compose.yml 注释。compose 里的 API_SERVER_*/HERMES_API_URL 三件套
@@ -50,7 +50,7 @@ probe() { $DC exec -T "$1" sh -c "wget -qO- '$2' 2>/dev/null || curl -s '$2' 2>/
 echo "③ 验证链路(等 API server 起来,最多 ~20s)…"
 a=""
 for _ in 1 2 3 4 5 6 7 8 9 10; do
-  a="$(probe hermes-agent http://127.0.0.1:8642/health || true)"
+  a="$(probe hermes-agent http://127.0.0.1:8643/health || true)"
   case "$a" in *'"status"'*ok*) break ;; esac
   sleep 2
 done
@@ -59,9 +59,9 @@ ok=1
 case "$a" in *'"status"'*ok*) echo "  ✓ agent /health 通: $a" ;;
   *) echo "  ✗ agent /health 不通(API server 没起?)"; ok=0 ;; esac
 
-w="$(probe hermes-webui http://hermes-agent:8642/health || true)"
+w="$(probe hermes-webui http://hermes-agent:8643/health || true)"
 case "$w" in *'"status"'*ok*) echo "  ✓ webui 跨容器探到: $w" ;;
-  *) echo "  ✗ webui 探不到 agent:8642(网络 / API_SERVER_HOST 不是 0.0.0.0?)"; ok=0 ;; esac
+  *) echo "  ✗ webui 探不到 agent:8643(网络 / API_SERVER_HOST 不是 0.0.0.0?)"; ok=0 ;; esac
 
 u="$($DC exec -T hermes-webui printenv HERMES_API_URL 2>/dev/null || true)"
 [ -n "$u" ] && echo "  ✓ webui HERMES_API_URL=$u" || { echo "  ✗ webui 没拿到 HERMES_API_URL"; ok=0; }
@@ -71,6 +71,6 @@ if [ "$ok" -eq 1 ]; then
   echo "✅ #1879 已接通。webui 硬刷新(Ctrl-Shift-R)后 'Gateway not running' 应消失。"
 else
   echo "⚠ 有项不通。看 API server 启动日志定位:"
-  echo "   $DC logs hermes-agent 2>&1 | grep -iE 'api.?server|8642|aiohttp' | tail -20"
+  echo "   $DC logs hermes-agent 2>&1 | grep -iE 'api.?server|8643|aiohttp' | tail -20"
   exit 1
 fi
