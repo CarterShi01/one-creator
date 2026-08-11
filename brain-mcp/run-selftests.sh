@@ -40,6 +40,13 @@ else
   fail=1
 fi
 
+if "$PYTHON_BIN" "$ROOT/storage/storage-ops/selftest_desk.py"; then
+  echo "✅ Central Desk filesystem core"
+else
+  echo "❌ Central Desk filesystem core"
+  fail=1
+fi
+
 # Resolve vendor (same default as the selftests: ../vendor/hermes-agent).
 VENDOR="${OC_HERMES_SRC:-$ROOT/vendor/hermes-agent}"
 if [ -d "$VENDOR/hermes_cli" ]; then
@@ -56,6 +63,8 @@ else
   VENDOR_FREE+=(selftest_context_read selftest_context_ref_resolver selftest_context_resources selftest_disclosure_resources
                 selftest_ref_schemes selftest_handbook selftest_domain_manifests
                 selftest_mutation_contract selftest_team_drafts selftest_disclosure_catalog)
+  # Central Desk:principal 隔离、CAS/原子写、Resource 同貌失败。纯 stdlib,裸 CI 必跑。
+  VENDOR_FREE+=(selftest_desk_api selftest_desk_resources)
   VENDOR_FREE+=(selftest_workitem_store selftest_workitem_service selftest_workitem_root selftest_workitem_api
                 selftest_workitems_projection selftest_ledger)
   VENDOR_FREE+=(selftest_cron)

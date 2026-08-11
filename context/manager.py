@@ -28,19 +28,19 @@
 **context 的读是一种参数化、带预算、按文件定类型、带新鲜度与截断披露的读**,
 与 goal/project/team 那种「一个地址一份 JSON」不是同一种东西。
 
-⇒ **结论:不迁。** 继续用 `resources_read` 把 6 个模板**如实声明**在 manifest 里,
+⇒ **结论:不迁。** 继续用 `resources_read` 把 7 个模板**如实声明**在 manifest 里,
 provider 留在 `brain-mcp/app/context_resources.py`。
 这**不是过渡态**,是这个域的正确形状 —— 别再为它一个个加旋钮
 (`mime` → `audience` → `lastModified` → `_meta` → `budget` …),
 那条路的终点是把 provider 整个搬进反射器。
 
-### ② 写面:5 条 mutation 写的是**仓外正文**,没有对应的 Citizen
+### ② 写面:Memory 5 条 + Desk 5 条 mutation 写的是**仓外正文**,没有对应的 Citizen
 
 `memory_unit_open` / `memory_doc_write` / `learn_deposit` / `memory_write` /
 `memory_ingest_adr` 全部写 Storage Catalog 管理的中心 Memory/Work Unit Store,
 实现全在 `brain-mcp/domains/memory/` 与 `app/` —— 那是**运行期域**。
 
-`@write` 要求 `target` 是本 Manager 拥有的 `Citizen`,而"记忆正文"没有、也不该有
+`@write` 要求 `target` 是本 Manager 拥有的 `Citizen`,而"记忆/Desk 正文"没有、也不该有
 一个声明层的 Citizen(ADR 0101 删 `memory/` 顶层的理由就是它没有 as-code 声明源)。
 ⇒ 用 `extra_mutations` 如实登记 —— 与 team 的 `team_upsert` 门面同一个机制:
 **反射看不见的东西,显式登记,而不是让 manifest 少说一条。**
@@ -56,7 +56,7 @@ provider 留在 `brain-mcp/app/context_resources.py`。
 from domain import Manager
 from context.model import Carrier, ContextSlot, HarvestSpecial
 
-# 6 个读模板 —— **原样搬自 `domain.yaml`,一个字段没改**(理由见模块 docstring ①)。
+# 7 个读模板。Desk 与其余六条一样由 Context 持有 ref 语法,正文归 Storage。
 _READ_TEMPLATES = [
     {"name": "project-document", "uriTemplate": "repo://{project}/{path}",
      "title": "项目文档(tier 1 与 tier 2 的全部 form:doc 条目)",
@@ -101,6 +101,13 @@ _READ_TEMPLATES = [
      "description": ("A2A Artifact。经 WorkItem Artifact Index 定位;"
                      "WorkItem accepted 后不可变。"),
      "visibility": "scoped", "status": "implemented"},
+    {"name": "central-desk", "uriTemplate": "desk://{principal}/{path}",
+     "title": "Central Desk 文件",
+     "mimeType": "application/octet-stream",
+     "annotations": {"audience": ["user", "assistant"], "priority": 0.6},
+     "description": ("与 Project 无关的 principal 中心文件空间;owner 从认证上下文派生,"
+                     "跨 principal 与不存在对象同貌。二进制正文以 base64 envelope 返回。"),
+     "visibility": "scoped", "status": "implemented"},
 ]
 
 _MEMORY_VALIDATE = ["PYTHONPATH=brain-mcp python3 brain-mcp/tests/selftest_memory.py"]
@@ -109,6 +116,7 @@ _PROJECT_MEMORY = "storage://project.memory"
 _GLOBAL_MEMORY = "storage://memory.global"
 _WORK_UNIT = "storage://work.unit"
 _REFLUX = "storage://ledger.reflux"
+_DESK = "storage://desk.files"
 _PROVIDER_MEMORY = (
     "storage://provider.hermes.home/memories/MEMORY.md",
     "storage://provider.hermes.home/memories/USER.md",
@@ -155,6 +163,35 @@ _MEMORY_MUTATIONS = [
      "command_exposure": "l3", "validate_after": _MEMORY_VALIDATE, "status": "implemented"},
 ]
 
+_DESK_VALIDATE = ["PYTHONPATH=brain-mcp python3 brain-mcp/tests/selftest_desk_api.py"]
+_DESK_MUTATIONS = [
+    {"name": "desk_write", "kind": "upsert-file", "writes": [_DESK],
+     "forbidden_fields": ["owner", "principal"], "approval": "authenticated-principal",
+     "tool": "desk_write", "api_binding": "brain-mcp/app/desk_api.py",
+     "implemented_by": "brain-mcp/app/desk_api.py", "command_exposure": "l3",
+     "validate_after": _DESK_VALIDATE, "status": "implemented"},
+    {"name": "desk_mkdir", "kind": "create-directory", "writes": [_DESK],
+     "forbidden_fields": ["owner", "principal"], "approval": "authenticated-principal",
+     "tool": "desk_mkdir", "api_binding": "brain-mcp/app/desk_api.py",
+     "implemented_by": "brain-mcp/app/desk_api.py", "command_exposure": "l3",
+     "validate_after": _DESK_VALIDATE, "status": "implemented"},
+    {"name": "desk_move", "kind": "move-entry", "writes": [_DESK],
+     "forbidden_fields": ["owner", "principal"], "approval": "authenticated-principal",
+     "tool": "desk_move", "api_binding": "brain-mcp/app/desk_api.py",
+     "implemented_by": "brain-mcp/app/desk_api.py", "command_exposure": "l3",
+     "validate_after": _DESK_VALIDATE, "status": "implemented"},
+    {"name": "desk_trash", "kind": "trash-entry", "writes": [_DESK],
+     "forbidden_fields": ["owner", "principal"], "approval": "authenticated-principal",
+     "tool": "desk_trash", "api_binding": "brain-mcp/app/desk_api.py",
+     "implemented_by": "brain-mcp/app/desk_api.py", "command_exposure": "l3",
+     "validate_after": _DESK_VALIDATE, "status": "implemented"},
+    {"name": "desk_restore", "kind": "restore-entry", "writes": [_DESK],
+     "forbidden_fields": ["owner", "principal"], "approval": "authenticated-principal",
+     "tool": "desk_restore", "api_binding": "brain-mcp/app/desk_api.py",
+     "implemented_by": "brain-mcp/app/desk_api.py", "command_exposure": "l3",
+     "validate_after": _DESK_VALIDATE, "status": "implemented"},
+]
+
 
 class ContextManager(Manager, owns=[Carrier, ContextSlot, HarvestSpecial],
                      profile="context-manager", domain="context",
@@ -170,26 +207,30 @@ class ContextManager(Manager, owns=[Carrier, ContextSlot, HarvestSpecial],
                              _GLOBAL_MEMORY,
                              _WORK_UNIT,
                              _REFLUX,
+                             _DESK,
                              *_PROVIDER_MEMORY,
                          ],
                          "public_read_boundary": "context/api.py",
                          "owns": ["ref-syntax", "carrier-lifecycle", "harvest-destinations",
-                                  "context-budget-slots", "memory-body-write-surface"],
+                                  "context-budget-slots", "memory-body-write-surface",
+                                  "desk-file-access-surface"],
                          "does_not_own": ["repo document bodies", "artifact bodies",
                                           "user profile", "hand session transcripts"],
                          # ★ scheme 的声明源是 core/vocabulary.yaml,不是 citizen.scheme()
-                         #   —— 这六个是**读模板的地址空间**,与三个词表公民不是 1:1。
+                         #   —— 这七个是**读模板的地址空间**,与三个词表公民不是 1:1。
                          "refs_schemes": ["repo", "work", "memory", "runlog",
-                                          "artifact", "context"],
-                         "providers": ["brain-mcp/app/context_resources.py"],
+                                          "artifact", "desk", "context"],
+                         "providers": ["brain-mcp/app/context_resources.py",
+                                       "brain-mcp/app/desk_resources.py"],
                          "api_bindings": ["brain-mcp/app/context_resources_api.py"],
                          "mutation_api_binding": "brain-mcp/app/cockpit_api.py",
                          "resources_read": _READ_TEMPLATES,
                          "disclosure_l2": ["repo://{project}/{path}",
                                            "work://{project}/{path}",
                                            "memory://project/{project}",
+                                           "desk://{principal}/{path}",
                                            "artifact://{workitem}/{artifact}"],
-                         "extra_mutations": _MEMORY_MUTATIONS,
+                         "extra_mutations": _MEMORY_MUTATIONS + _DESK_MUTATIONS,
                          "hand": "hermes",
                          "skills": ["context-governance"],
                          "manager_note": ("Context 管 ref/registry/lifecycle,"

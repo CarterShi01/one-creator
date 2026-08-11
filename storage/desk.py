@@ -281,6 +281,7 @@ class Desk:
             "ref": desk_ref(self.principal, relative), "path": relative,
             "data": bytes(kept), "size": size, "truncated": size > byte_budget,
             "etag": "sha256:" + digest.hexdigest(),
+            "mtime_ns": int(info.st_mtime_ns),
             "mime_type": mimetypes.guess_type(relative)[0] or "application/octet-stream",
         }
 

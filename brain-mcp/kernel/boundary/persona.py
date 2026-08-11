@@ -42,6 +42,13 @@ PROJECT_INTENT_MUTATIONS = frozenset(
 PROJECT_INTENT_INTENTS = (PROJECT_INTENT_READ | PROJECT_INTENT_DREAM
                           | PROJECT_INTENT_MUTATIONS)
 
+# Central Desk 是 principal 的中心文件空间。八件工具的能力面对所有已认证
+# Hand 相同;数据面只由 principal_ctx + Storage Desk handle 分区,不按 Hand 名分区。
+DESK = frozenset({
+    "desk_list", "desk_stat", "desk_read", "desk_write",
+    "desk_mkdir", "desk_move", "desk_trash", "desk_restore",
+})
+
 # ── L2 意图面(含 Project Intent)——这是 brain-mcp 对外的全部意图工具 ─────────────
 # ⚠️ 这个数字此前是 22,而同文件 docstring 写 23 —— 两处**本来就已经对不上**
 #    (2026-08-06 加 work_pending/work_respond 时发现)。现在两处都按 `len(INTENTS)` 校准。
@@ -61,7 +68,7 @@ INTENTS = frozenset({
     #   关注点台账(ADR 0095)也进手面 —— 它是**报告**不是变更,判据见 HAND_WORKITEM_INTENTS。
     "workitem_create", "workitem_get", "workitem_list", "workitem_update",
     "workitem_accept", "workitem_cancel", "workitem_abandon", "workitem_ledger",
-}) | PROJECT_INTENT_INTENTS
+}) | PROJECT_INTENT_INTENTS | DESK
 
 WORK_INTENTS = frozenset({
     "work_next", "work_context", "work_signal", "work_alive", "work_changes", "work_report",
@@ -275,7 +282,7 @@ HAND_SURFACE = frozenset({
     "work_pending", "work_respond",
     "learn_deposit",
     "recall_memory", "recall_notebook", "recall_board",
-}) | READ_TEAM | HAND_WORKITEM_INTENTS | PLAN_INTENTS | UNDO_INTENTS | HAND_ACCEPT_INTENTS | HAND_HITL_INTENTS | BRAIN_ASK_INTENTS | MEMORY_SPACE | APPROVAL | ARCHITECTURE | PROJECT_INTENT_READ | TEAM_INTENTS | CONSULT
+}) | READ_TEAM | HAND_WORKITEM_INTENTS | PLAN_INTENTS | UNDO_INTENTS | HAND_ACCEPT_INTENTS | HAND_HITL_INTENTS | BRAIN_ASK_INTENTS | MEMORY_SPACE | DESK | APPROVAL | ARCHITECTURE | PROJECT_INTENT_READ | TEAM_INTENTS | CONSULT
 
 # 降级原语 = 从手面移出的写/家务原始工具,保留旧名,只 cockpit 注册(founder 控制台)。
 # 注:看板只读 list/list_ready/boards/digest 与 my_work 不在此 —— 它们折进 recall_board(persona-aware)。
@@ -548,6 +555,7 @@ PANEL_SURFACE = (DECLARE | TEAM_DRAFTS | BOT_RECORDS | APPROVAL | BOT_WORKITEM_I
                  # BOT_NOTEBOOK = 写(capture)+ **读(recall_notebook,ADR 0090)**。
                  # 读是为了座舱的只读浏览页;partner 由 panel 侧 `/api/notebook/read` 硬拒。
                  | BOT_NOTEBOOK | CRON_READ | SESSIONS | AGENT_INTENTS | MEMORY_SPACE
+                 | DESK
                  # ★ 只有 USER_AUTH,**没有** USER_ADMIN(理由见 USER_ADMIN 上方那段)。
                  | USER_AUTH | HAND_INTENTS | ARCHITECTURE)
 

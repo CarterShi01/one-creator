@@ -87,6 +87,7 @@ class ContextResources:
                 "mimeType": "text/markdown",
                 "annotations": {"audience": ["assistant"], "priority": 0.7},
             })
+        out.extend(self.reader().desk_resources().list_(visibility=visibility)["resources"])
         return {"resources": out}
 
     # ── resources/read ────────────────────────────────────────────────────
@@ -137,6 +138,10 @@ class ContextResources:
 
     def _last_modified(self, item, parsed):
         """跨时间断判新鲜度用的 MCP 原生字段。取不到就不写 —— 不编造时间戳。"""
+        if item.get("mtime_ns") is not None:
+            stamp = datetime.fromtimestamp(
+                item["mtime_ns"] / 1_000_000_000, tz=timezone.utc)
+            return stamp.isoformat(timespec="seconds").replace("+00:00", "Z")
         path = self._local_path(item, parsed)
         if not path or not os.path.isfile(path):
             return None

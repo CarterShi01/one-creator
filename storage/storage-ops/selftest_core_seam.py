@@ -28,6 +28,7 @@ import projects_registry  # noqa: E402
 import reflux  # noqa: E402
 import resource_tools  # noqa: E402
 import storage  # noqa: E402
+import storage_port  # noqa: E402
 import tool_audit  # noqa: E402
 import users_store  # noqa: E402
 import wiring  # noqa: E402
@@ -91,6 +92,14 @@ def main():
                   Path(audit.log_path()) == audit_root / "cross-domain.jsonl"
                   and Path(tool_audit.log_path()) == audit_root / "tool-calls.jsonl"
                   and Path(mutation_contract.log_path()) == audit_root / "mutations.jsonl")
+            desk_events = []
+            desk = storage_port.desk("carter", audit=desk_events.append)
+            desk_file = desk.write("seam.txt", b"desk-seam")
+            check("Desk port 按 principal 注入最终 Storage 根",
+                  desk.root == root / "durable/desks/carter"
+                  and (desk.root / "seam.txt").read_bytes() == b"desk-seam"
+                  and desk_file["ref"] == "desk://carter/seam.txt"
+                  and desk_events[0]["principal"] == "carter")
             check("Recovery export 只解析到 recovery store",
                   Path(oc_export.workitem_path("storage-seam", "wi_123-demo")) ==
                   root / "durable/git/exports/tenants/carter/workitems/"

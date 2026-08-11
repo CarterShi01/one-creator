@@ -17,7 +17,20 @@ def _wire_storage_custody(memory_space):
     storage.require_activation(storage.MEMORY_WORK_SCOPE)
     storage.require_activation(storage.OC_CORE_SCOPE)
     import storage_port
-    storage_port.configure(storage)
+    from storage.adapters.filesystem import UnsafePath
+    storage_port.configure(
+        storage,
+        desk_factory=lambda principal, audit=None: storage.Desk(
+            storage.location("desk.files", principal=principal).path,
+            principal, audit=audit),
+        desk_errors={
+            "audit_failed": (storage.DeskAuditError,),
+            "not_found": (storage.DeskNotFound,),
+            "conflict": (storage.DeskConflict,),
+            "quota_exceeded": (storage.DeskQuotaExceeded,),
+            "invalid_request": (storage.DeskTypeError, storage.StorageLocationError,
+                                UnsafePath, ValueError, TypeError),
+        })
     memory_space.register_storage_locations(
         projects_root=lambda: storage.collection_path("project.memory"),
         project_memory=lambda project: storage.location(

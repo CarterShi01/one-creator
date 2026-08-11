@@ -531,7 +531,7 @@ WORKITEM_REF_SCHEMES = frozenset((
     # `runlog` 是被同一道闸抓出来的**第二例**:它是注册表里的合法 read scheme,
     # 却从来不在本白名单里 —— 与 `work` 同一类静默失效,只是还没有人把 runlog ref
     # 放进 WorkItem 字段所以没炸。补齐,不留第二个待爆的坑。
-    "runlog", "work", "workitem", "workflow",
+    "desk", "runlog", "work", "workitem", "workflow",
 ))
 
 

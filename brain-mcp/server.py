@@ -38,6 +38,7 @@ import architecture_api  # noqa: E402 (系统全景查询,只读)
 import recall_api  # noqa: E402 (RECALL 横切只读)
 import notebook_api  # noqa: E402 (行动面 §8:笔记收件箱写入面,座舱/Bot only)
 import memory_api  # noqa: E402 (storage-convergence M1c:中心 Memory 空间 —— 手侧 cache 的写回口)
+import desk_api  # noqa: E402 (Central Desk:principal-scoped 中心文件空间)
 import context_read  # noqa: E402 (动态正文:Memory/runlog/Artifact 稳定 ref 只读)
 import context_resources_api  # noqa: E402 (ADR 0085:同一批上下文的 MCP Resources 原语)
 import team_resources_api  # noqa: E402 (disclosure-plane ①:team:// stable read resources)
@@ -151,6 +152,9 @@ if "recall_notebook" in _surface:
 if PERSONA.MEMORY_SPACE & _surface:
     memory_api.register(mcp, io=_io, persona=_per,
                         tools=PERSONA.MEMORY_SPACE & _surface)
+if PERSONA.DESK & _surface:
+    desk_api.register(mcp, io=_io, principal=_principal, role=_role,
+                      tools=PERSONA.DESK & _surface)
 if PERSONA.CONTEXT <= _surface:
     context_read.register(mcp, io=_io, principal=_principal, role=_role)
     # ADR 0085 ⑤:同一件事的**正确原语**。Tool 版(上一行)保留一个过渡期,因为它的签名

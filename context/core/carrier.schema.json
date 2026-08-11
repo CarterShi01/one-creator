@@ -89,7 +89,7 @@
       ]
     },
     "truth_owner": {
-      "description": "`<domain>` 或字面 `federated`。机器闸:必须 == 所在 domain.yaml 的 truth.owner,或显式 federated。",
+      "description": "`<domain>`、字面 `federated`,或 principal 主体自持的 `principal`。机器闸:普通值必须 == 所在 domain.yaml 的 truth.owner;`principal` 只能用于 subject: principal。",
       "type": "string",
       "pattern": "^[a-z][a-z0-9-]*$"
     },

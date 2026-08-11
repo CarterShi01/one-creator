@@ -22,6 +22,7 @@ from context_ref_resolver import ContextRefResolver, parse_any
 import memory_space
 import memory_tools as memory
 import projects_registry as projects
+import desk_resources as desk_surface
 from kernel import storage_port
 from workitem_store import WorkItemStore
 
@@ -90,7 +91,7 @@ def _safe_file(root, relative):
 
 class ContextReader:
     def __init__(self, principal, role, *, workitems=None, declarations=None,
-                 runlog_root=None, repo_root=None, carrier_schemes=None):
+                 runlog_root=None, repo_root=None, carrier_schemes=None, desk=None):
         self.principal = str(principal or "").strip().lower()
         self.role = str(role or "").strip().lower()
         self.workitems = workitems
@@ -110,6 +111,7 @@ class ContextReader:
         self.runlog_root = os.path.abspath(os.path.expanduser(
             resolved_runlog_root))
         self.repo_root = os.path.abspath(repo_root or _repo.REPO)
+        self._desk_resources = desk
         # Injectable only so selftests can prove fail-closed behaviour; production passes None.
         self._carrier_schemes = None if carrier_schemes is None else set(carrier_schemes)
 
@@ -122,6 +124,11 @@ class ContextReader:
         if self.workitems is None:
             self.workitems = WorkItemStore()
         return self.workitems
+
+    def desk_resources(self):
+        if self._desk_resources is None:
+            self._desk_resources = desk_surface.DeskResources(self.principal)
+        return self._desk_resources
 
     def _visible_projects(self, audience, allowed_project_refs):
         requested = {_project_slug(value) for value in (allowed_project_refs or [])}
@@ -275,6 +282,16 @@ class ContextReader:
                 "content_type": "text/plain", "content": text,
                 "truncated": truncated, "bytes": used}
 
+    def _desk_ref(self, ref, parsed, visible, budget, audience):
+        """Principal-scoped Central Desk body read.
+
+        Project visibility is intentionally irrelevant:Desk is project-independent.
+        Owner comparison and absence collapse happen inside ``DeskResources`` against
+        the authenticated request principal.
+        """
+        del parsed, visible, audience
+        return self.desk_resources().read_item(ref, byte_budget=budget)
+
     def _artifact(self, ref, parsed, visible, budget, audience):
         workitem_id = parsed.netloc
         artifact_id = parsed.path.lstrip("/")
@@ -377,6 +394,7 @@ class ContextReader:
             # 这一格此前**缺席**,而 `work://` 已在 workitem schema 生效 →
             # `context_read("work://…")` 一律 not_found,与「对象不存在」同貌。
             "work": self._work_ref,
+            "desk": self._desk_ref,
         }
         items = []
         remaining = byte_budget

@@ -60,7 +60,7 @@ EXEMPT = {
 # 认得出"这里有闸"的痕迹。宽松匹配是刻意的:闸可能直接调、也可能经 SCOPE/helper 转一手,
 # 只要这个模块**引用了归属机制**就算过 —— 真正逐条验行为的是那几份专门的红绿例。
 GATE = re.compile(r"SCOPE\.check|scope_visible|VIEWER\.|DISPATCH\.|can_see|_owned_by"
-                  r"|home_for|filter_mine|owned_by|caller_ref")
+                  r"|home_for|filter_mine|owned_by|caller_ref|PC\.current")
 
 TOOLS = sorted(PERSONA.INTENTS)
 check(f"清单来自 persona.INTENTS(共 {len(TOOLS)} 个),不是本文件里手抄的",

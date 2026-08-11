@@ -104,12 +104,13 @@ def main():
         assert context_shapes == {"repo://{project}/{path}", "work://{project}/{path}",
                                   "memory://global/{name}",
                                   "memory://project/{project}", "runlog://{project}/{entry}",
-                                  "artifact://{workitem}/{artifact}"}, context_shapes
+                                  "artifact://{workitem}/{artifact}",
+                                  "desk://{principal}/{path}"}, context_shapes
         for t in templates:
             assert set(t["annotations"]["audience"]) <= {"user", "assistant"}, t
             assert 0.0 <= t["annotations"]["priority"] <= 1.0, t
             assert "carrier" not in t, "对外模板不得泄漏内部承载 id"
-        print("PASS Resource Template 声明:6 个家族 · annotations 用 MCP 闭集")
+        print("PASS Resource Template 声明:7 个家族 · annotations 用 MCP 闭集")
 
         # ── ② 读:正常路径 ────────────────────────────────────────────────
         founder = _surface()
@@ -155,7 +156,7 @@ def main():
                                                               "project://private"])["resources"]
         uris = {r["uri"] for r in partner_list}
         assert not any(u.startswith("memory://global") for u in uris), "partner 不该看到全局记忆"
-        assert uris == {"memory://project/public"}, uris
+        assert uris == {"memory://project/public", "desk://founder/"}, uris
         hand_list = _surface("worker", "dev").list_(visibility="founder")["resources"]
         assert not any(u["uri"].startswith("memory://global") for u in hand_list), \
             "全局记忆是 founder 座舱专属,role 不对也不给"
@@ -177,6 +178,7 @@ def main():
         assert "notebook://{path}" in index
         assert "project://{project}" in index and "goal://{goal}" in index
         assert "area://{area}" in index
+        assert "desk://founder/" in index and "desk://{principal}/{path}" in index
 
         # visibility 由 principal 推,调用方说了不算
         assert api_shim._visibility("founder", "cockpit", {"founder"}) == "founder"
@@ -192,13 +194,14 @@ def main():
             pass
         else:
             raise AssertionError("FastMCP 无 resource 原语时必须响亮抛,不能静默降级")
-        print("PASS 注册壳:6 模板 + index 挂上 · visibility 由 principal 推 · 缺原语响亮抛")
+        print("PASS 注册壳:7 模板 + index 挂上 · visibility 由 principal 推 · 缺原语响亮抛")
 
         # ── ⑥ 语法收编后仍是运行侧行为的超集 ───────────────────────────────
         capi = _repo.context_api()
         for uri in ("repo://public/docs/a b.md", "repo://public/docs/中文.md",
                     "runlog://public/2026-08/x.jsonl", "memory://global",
-                    "memory://public", "artifact://wi_x/report"):
+                    "memory://public", "artifact://wi_x/report",
+                    "desk://founder/notes/a.md"):
             assert capi.parse_ref(uri), "收语法不得拒掉运行侧本来认的 %s" % uri
         assert capi.workitem_id_pattern().pattern == \
             r"^wi_[a-z0-9](?:[a-z0-9._-]{0,126}[a-z0-9])?$"

@@ -28,8 +28,13 @@ ledger = MUTATION.require("workitem_ledger")
 ok.append(check("workitem_ledger is declared as a mutation",
                 ledger.get("kind") == "append-audit"
                 and "storage://work.runtime-db#workitem" in ledger.get("writes", []), ledger))
+desk = MUTATION.require("desk_write")
+ok.append(check("desk_write is principal-authenticated and writes only Desk",
+                desk.get("approval") == "authenticated-principal"
+                and desk.get("writes") == ["storage://desk.files"], desk))
 ok.append(check("known approval policies are closed",
-                {project.get("approval"), ledger.get("approval")} <= MUTATION.APPROVAL_POLICIES,
+                {project.get("approval"), ledger.get("approval"), desk.get("approval")}
+                <= MUTATION.APPROVAL_POLICIES,
                 MUTATION.APPROVAL_POLICIES))
 
 try:

@@ -16,6 +16,7 @@ ref_schemes:
 - memory
 - runlog
 - artifact
+- desk
 - context
 harvest_specials:
   - token: todo

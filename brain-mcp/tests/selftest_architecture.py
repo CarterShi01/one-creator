@@ -143,7 +143,9 @@ check("★ 不变量 2e:usecases 不调用 domain service 私有方法",
       not private_calls, private_calls)
 
 # ── 不变量 2f:Resources provider 归属 ─────────────────────────────────
-allowed_app_resources = {"board_resources.py", "context_resources.py"}
+# Desk Resource 同时组合 Context ref 词法、请求 principal 与 Storage Desk
+# port,与 context_resources 同属边界组合,不是单域内的 store provider。
+allowed_app_resources = {"board_resources.py", "context_resources.py", "desk_resources.py"}
 app_resource_providers = {
     os.path.basename(path) for path in py_files("app")
     if os.path.basename(path).endswith("_resources.py")

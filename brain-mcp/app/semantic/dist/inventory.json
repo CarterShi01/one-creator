@@ -1,7 +1,7 @@
 {
   "cockpit_revision": "sha256:e53ddc1a07b012900890e3c8bc41dd2b9114a830aaa8085b0c59b34f1bc8c53b",
   "counts": {
-    "brain_tools": 107,
+    "brain_tools": 117,
     "cockpit_nav_keys": 13,
     "commands": 10,
     "current_design": 62,
@@ -33,6 +33,14 @@
       "cron_runs",
       "cron_status",
       "cron_update",
+      "desk_list",
+      "desk_mkdir",
+      "desk_move",
+      "desk_read",
+      "desk_restore",
+      "desk_stat",
+      "desk_trash",
+      "desk_write",
       "focus_update",
       "goal_upsert",
       "hand_issue",
@@ -285,5 +293,5 @@
     ]
   },
   "schema_version": 1,
-  "source_revision": "sha256:89f4d0f5997a9278896e081850f83f85cb4122c61218f12da5113e14ca6b1a0c"
+  "source_revision": "sha256:cd94390ab8027be62fc516d0b5d0456b35954ce53a857287f2fbe4e21864dcc5"
 }

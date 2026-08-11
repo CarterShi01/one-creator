@@ -38,6 +38,7 @@ TIER = {
     ("project",      "memory-center"): 3,
     ("principal",    "memory-center"): 3,
     ("principal",    "federated"):     3,   # USER.md —— ADR 0021 红线,OC 不拥有
+    ("principal",    "filesystem"):    3,   # Central Desk —— principal 长期文件空间
 }
 
 

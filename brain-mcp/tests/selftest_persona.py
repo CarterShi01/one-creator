@@ -67,6 +67,7 @@ def main():
     PROJECT_DREAM = set(P.PROJECT_INTENT_DREAM)
     PROJECT_MUTATIONS = set(P.PROJECT_INTENT_MUTATIONS)
     PROJECT_INTENT = set(P.PROJECT_INTENT_INTENTS)
+    DESK = set(P.DESK)
 
     WORKITEM = set(P.WORKITEM_INTENTS)
     HAND_WI = set(P.HAND_WORKITEM_INTENTS)
@@ -82,8 +83,8 @@ def main():
     # 同日远端 `/brain` agent-relay 放开 BRAIN_ASK 三件,手面总数为 31。
     # 2026-08-06:30 → 31,+1 = `workitem_ledger`(ADR 0095 关注点台账)——
     # 它是**报告**不是变更(不改范围/验收/执行图),且 broken 只会提高人的介入,故进手面。
-    check("INTENTS = 43(既有 31 + Project Intent 十二件)",
-          len(INT) == 43 and PROJECT_INTENT <= INT, str(sorted(INT)))
+    check("INTENTS = 51(43 + Central Desk 八件)",
+          len(INT) == 51 and PROJECT_INTENT <= INT and DESK <= INT, str(sorted(INT)))
     check("DECLARE 从 capability catalog 的 command-visible mutation tools 派生",
           DECLARE == set(disclosure_catalog.mutation_tools(
               domains={"team", "project", "goal"}, command_exposure="l3")),
@@ -103,8 +104,8 @@ def main():
     # ★ +2 = team_discuss / profile_ask(ADR 0111)。判据不是"再放宽一点",是**议事的形态变了**:
     #   从异步建卡改成同步返回纪要之后,「是否在本次对话之外占用注意力」这条判据不再指向它。
     #   两件都不写 board、不占 worker、预算花在人眼前且可中止。
-    check("HAND_SURFACE = 48(既有 46 + 议事/咨询两件,ADR 0111)", len(HAND) == 48, str(len(HAND)))
-    check("HAND_SURFACE 恰好 = 既有手面 + Project Intent 只读四件 + 议事/咨询",
+    check("HAND_SURFACE = 56(48 + Central Desk 八件)", len(HAND) == 56, str(len(HAND)))
+    check("HAND_SURFACE 恰好 = 既有手面 + Project Intent 只读四件 + 议事/咨询 + Desk",
           HAND == {"work_next", "work_context", "work_signal", "work_alive", "work_changes", "work_report",
                    "work_pending", "work_respond",
                    "learn_deposit", "recall_memory", "recall_notebook", "recall_board",
@@ -122,7 +123,9 @@ def main():
                    "architecture_map", "architecture_locate", "architecture_impact",
                    "project_intent_get", "project_intent_query", "project_intent_validate",
                    "project_intent_ask_context",
-                   "team_discuss", "profile_ask"},
+                   "team_discuss", "profile_ask",
+                   "desk_list", "desk_stat", "desk_read", "desk_write",
+                   "desk_mkdir", "desk_move", "desk_trash", "desk_restore"},
           str(sorted(HAND)))
     check("Project Intent 分面:读四件给手；Dream 与 canonical mutation 只给座舱",
           PROJECT_READ <= HAND and PROJECT_READ <= COCK
@@ -160,9 +163,9 @@ def main():
     # 这是**有意**加的面,不是漂移 —— `focus.yaml` 此前只能手改,而它是 `/ocgoal` 的第一落点。
     # ⚠️ 它是在**重生 `.gen` 之后**才现形的:本断言经 `disclosure_catalog` 读派生名录,
     #    名录不刷就看不见新 mutation。加面的人跑不到这条闸,只有跑全局生成器的人跑得到。
-    # 60 → 59:`kanban_priority` 退役(ADR 0112,卡级 priority 整个删掉)。Board 九件 → 八件。
-    check("PANEL_SURFACE 恰好 59(声明写 + approval_prepare + team draft + WorkItem 建/读/验收 + Board 八件 + cron 只读 + 笔记读写 + 会话 + 中继 + 登录四件 + 我的手三件 + 中心 Memory 六件 + architecture 三件)",
-            len(BOT) == 59
+    # 原 60 + Central Desk 八件 - 退役的 kanban_priority 一件 = 67。
+    check("PANEL_SURFACE 恰好 67(既有 59 + Central Desk 八件)",
+            len(BOT) == 67 and DESK <= BOT
             and "recall_notebook" in BOT
             and TEAM_DRAFTS <= BOT
             and {"memory_write", "record_append",

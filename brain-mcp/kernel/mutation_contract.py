@@ -19,6 +19,7 @@ class MutationContractError(RuntimeError):
 APPROVAL_POLICIES = frozenset({
     "explicit-human-confirmation",
     "writer-has-workitem-scope",
+    "authenticated-principal",
 })
 
 _HERE = os.path.dirname(os.path.abspath(__file__))

@@ -102,6 +102,11 @@ def register(mcp, *, io, principal, role, resources=None, cockpit_principals=Non
         """WorkItem 正式交付物(= A2A Artifact);WorkItem accepted 后不可变。"""
         return await io(_read, "artifact://%s/%s" % (workitem, artifact))
 
+    @mcp.resource("desk://{principal}/{path}")
+    async def central_desk_file(principal: str, path: str) -> str:
+        """Authenticated principal's Central Desk file; foreign owner and absence are identical."""
+        return await io(_read, "desk://%s/%s" % (principal, path))
+
     # ── 可枚举面 → 一条 index 资源 ────────────────────────────────────────
     # FastMCP 从函数签名建资源,给不了「运行期变长的清单」;而 memory 清单确实随可见项目变。
     # 故出一条 index 资源承载它,而不是伪装成静态资源列表(那会在项目增减时静默过期)。
@@ -114,4 +119,4 @@ def register(mcp, *, io, principal, role, resources=None, cockpit_principals=Non
                            "resourceTemplates": _resource_templates(extra_resource_modules)},
                           ensure_ascii=False, indent=2)
 
-    return {"templates": 6, "index": "context://index", "visibility": visibility}
+    return {"templates": 7, "index": "context://index", "visibility": visibility}

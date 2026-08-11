@@ -352,7 +352,10 @@ def carrier_rule_errors(items, owners, template_names, repo_root=None):
         # 3. truth 对齐:== 所在 domain 的 truth.owner,或字面 federated
         owner = item.get("truth_owner")
         expected = owners.get(item.get("domain"))
-        if owner and owner != "federated" and owner != expected:
+        if owner == "principal" and item.get("subject") != "principal":
+            errors.append("carrier '%s' 声明 principal 拥有,但 subject 不是 principal"
+                          % entry_id)
+        elif owner and owner not in ("federated", "principal") and owner != expected:
             errors.append("carrier '%s' 的 truth_owner 是 '%s',但它住在 %s 域"
                           "(truth.owner = '%s')—— 一份真相只能有一个 owner(协议 §2.1)"
                           % (entry_id, owner, item.get("domain"), expected))
@@ -406,6 +409,7 @@ _PATTERNS = {
     # WorkItem id:**不自持** —— 与 workitem/api.py 同源(见 workitem_id_pattern())
     "workitem": re.compile(r"^wi_[a-z0-9](?:[a-z0-9._-]{0,126}[a-z0-9])?$"),
     "artifact": re.compile(r"^[a-z0-9](?:[a-z0-9._-]{0,126}[a-z0-9])?$"),
+    "principal": re.compile(r"^[a-z][a-z0-9-]{0,30}[a-z0-9]$"),
     # runlog 条目 / repo 内相对路径:**刻意宽** —— 必须是运行侧既有行为的超集,
     # 否则收语法这一步会静默拒掉带空格或非 ASCII 文件名的真实文档。
     # 只挡控制字符与 `?#`(它们会让 urlparse 切出 query/fragment);
@@ -460,6 +464,17 @@ def parse_ref(uri, core_dir=None):
     if scheme == "work" and len(segments) >= 2 and segments[0]:
         return _ok("work://{project}/{path}",
                    {"project": segments[0], "path": "/".join(segments[1:])})
+    if scheme == "desk" and len(segments) >= 2 and segments[0]:
+        # desk_ref 按 segment percent-encode;encoded slash/backslash 不能在解码后变成新层级。
+        from urllib.parse import unquote
+        decoded = []
+        for raw in segments[1:]:
+            part = unquote(raw)
+            if "/" in part or "\\" in part:
+                return None
+            decoded.append(part)
+        return _ok("desk://{principal}/{path}",
+                   {"principal": segments[0], "path": "/".join(decoded)})
     if scheme == "memory":
         if segments[0] == "global":
             name = segments[1] if len(segments) > 1 and segments[1] else "MEMORY.md"
@@ -485,6 +500,12 @@ def build_ref(scheme, **params):
             raise ContextDeclarationError("%s 段 %r 不合 %s 的语法" % (kind, value, scheme))
     if scheme == "repo":
         return "repo://%s/%s" % (params["project"], params["path"])
+    if scheme == "work":
+        return "work://%s/%s" % (params["project"], params["path"])
+    if scheme == "desk":
+        from urllib.parse import quote
+        encoded = "/".join(quote(part, safe="-._~") for part in params["path"].split("/"))
+        return "desk://%s/%s" % (params["principal"], encoded)
     if scheme == "memory":
         if "name" in params:
             return "memory://global/%s" % params["name"]

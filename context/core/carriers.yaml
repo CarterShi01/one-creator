@@ -212,6 +212,19 @@ carriers:
     evict: archive
     audience: [assistant]
 
+  - id: central-desk
+    component: documents
+    exposure: flowed
+    subject: principal
+    medium: filesystem
+    status: implemented
+    role: truth
+    truth_owner: principal
+    reads_via: [central-desk]
+    evict: archive
+    audience: [user, assistant]
+    note: "principal-owned、Project-independent 的中心文件空间;Storage 管物理托管,Context 只管 ref/暴露协议。"
+
 
   - id: hand-session-transcript
     component: session
@@ -236,4 +249,3 @@ carriers:
     truth_owner: federated
     reads_via: []
     promote_to: [workitem]   # 溢出 ≡ C0 撞窗口上限时向 C1 的 promote
-

@@ -4,7 +4,7 @@
 > 已批准目标态：[storage-custody.md](../design/storage-custody.md) ·
 > 当前现状：[storage-plane.md](../design/storage-plane.md)
 >
-> **状态（2026-08-11）：M0、M3b filesystem core 与 M3a 组装接缝已落地；生产数据迁移尚未开始。**
+> **状态（2026-08-11）：M0–M3 代码面已落地；真实数据已做校验式 pre-copy，生产 activation/cutover 尚未开始。**
 > Kanban 已在 `cc96cd4c` 默认切到 Backlog，并于 `3723e436` 完成取活→收卡 E2E；Storage 分支已 rebase
 > 到该基线。代码接缝解除阻塞，生产物理切根仍由迁移校验、离机备份与 compose 数据挂载三道门约束。
 
@@ -610,10 +610,10 @@ Secret 使用独立凭证恢复 runbook，不进入任一通用备份。`profile
 - [x] `storage/` 模块、layout schema、validator 与红绿例落地；
 - [x] Storage 轴只认顶层 custody 模块，不把它登记成业务公民；
 - [ ] 所有 OC-owned 地址调用方走 Storage API；
-- [ ] 直拼/normal-read-export 复发门进 CI；
-- [ ] Central Desk 全 API、CAS、trash、quota、path escape、审计通过；
-- [ ] `desk://` Context Resource 与 principal 隔离通过；
-- [ ] Backlog S4 使用最终 `work.unit` 地址；
+- [x] 直拼/normal-read-export 复发门进 CI；
+- [x] Central Desk 全 API、CAS、trash、quota、path escape、审计通过；
+- [x] `desk://` Context Resource 与 principal 隔离通过；
+- [x] Backlog S4 使用最终 `work.unit` 地址；
 - [ ] OC authority 全部迁入 `$OC_STORAGE_ROOT` 并通过 hash/semantic parity；
 - [ ] Hermes Home 变成 `providers/hermes/home` 且原生 contract 通过；
 - [ ] Git、Desk snapshot、provider 三条备份均完成空机恢复；

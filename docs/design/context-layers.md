@@ -2,10 +2,10 @@
 doc: design
 title: "上下文 — 有哪些东西 · 各自怎么到 LLM 手里"
 status: current
-summary: "Context 的模型收成两个概念:一条 Source 是『真实存在、有地址的东西』(19 条),exposure 说它怎么到 LLM 手里(injected 系统自动注入 / documented 靠一句说明 agent 自己去读 / flowed 走 OC 流程经工具拿到 / none 不进 LLM)。subject 与 medium 降为属性;tier 是派生的历史编号。唯一守真实机制的闸:documented 的目录必须真的在 CLAUDE.md 里被提过"
+summary: "Context 的模型收成两个概念:一条 Source 是『真实存在、有地址的东西』(20 条),exposure 说它怎么到 LLM 手里(injected 系统自动注入 / documented 靠一句说明 agent 自己去读 / flowed 走 OC 流程经工具拿到 / none 不进 LLM)。subject 与 medium 降为属性;tier 是派生的历史编号。唯一守真实机制的闸:documented 的目录必须真的在 CLAUDE.md 里被提过"
 canon: context-layers
-adrs: ["0101", "0021", "0057", "0061", "0062", "0069", "0080", "0081", "0085", "0086", "0091", "0095", "0096", "0098", "0099", "0100"]
-last_reconciled: "2026-08-08"
+adrs: ["0112", "0101", "0021", "0057", "0061", "0062", "0069", "0080", "0081", "0085", "0086", "0091", "0095", "0096", "0098", "0099", "0100"]
+last_reconciled: "2026-08-11"
 ---
 
 # 上下文(context)
@@ -35,7 +35,7 @@ last_reconciled: "2026-08-08"
 其余全是 Source 的属性:`subject`(谁的生死界定它)· `medium`(住哪)· `role` · `truth_owner` ·
 `schema`(有 ⟺ 它是一个文种)· `promote_to`/`evict`(主体终结时去哪)。
 
-## 1. 全局表(19 条,`context/.gen/carrier-catalog.yaml` 派生)
+## 1. 全局表(20 条,`context/.gen/carrier-catalog.yaml` 派生)
 
 ```
 exposure    id                       medium         subject       声明域     人读?
@@ -59,6 +59,7 @@ flowed      spec                     memory-center  workitem      workitem   人
             project-memory           memory-center  project        memory     只 agent
             global-notes             memory-center  principal     memory     只 agent
             runlog                   memory-center  principal     memory     🚧 planned
+            central-desk             filesystem     principal     context    人 + agent
 ──────────────────────────────────────────────────────────────────────────────────
 none        hand-session-transcript  federated      hand-session  execution  ── 会话本身
             hermes-card-context      federated      hand-session  execution  ── 卡内上下文
@@ -115,7 +116,7 @@ tier = f(subject, medium)      唯一实现 context/ops/derive_tier.py
 | `workitem` | memory-center | 1 |
 | `project` | git-repo | 2 |
 | `project` | memory-center | 3 |
-| `principal` | memory-center / federated | 3 |
+| `principal` | memory-center / federated / filesystem | 3 |
 
 它活着只因为 `api.doc_ids(tier=…)` 与 `plane == "work" ≡ tier == 1 ∧ 有 schema` 这类断言被
 ADR 0061/0086 这些 **append-only 的正文**引着,改不了。**读到 tier 当它是历史编号,别用它推理。**

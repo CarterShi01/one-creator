@@ -76,6 +76,7 @@ SAMPLES = {
     "memory": "memory://project/one-creator",
     "runlog": "runlog://one-creator/2026-08-07",
     "artifact": "artifact://wi_abc123/release",
+    "desk": "desk://founder/notes/a.md",
 }
 missing_sample = sorted(declared - set(SAMPLES))
 check("每个已声明 scheme 都有样例(加 scheme 要同步加样例)", not missing_sample, missing_sample)
