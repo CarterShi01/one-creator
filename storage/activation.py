@@ -22,7 +22,8 @@ from .model import StorageError
 
 MEMORY_WORK_SCOPE = "memory-work"
 OC_CORE_SCOPE = "oc-core"
-_SCOPES = {MEMORY_WORK_SCOPE, OC_CORE_SCOPE}
+PROVIDER_HERMES_SCOPE = "provider-hermes"
+_SCOPES = {MEMORY_WORK_SCOPE, OC_CORE_SCOPE, PROVIDER_HERMES_SCOPE}
 _MODES = {"migrated", "fresh"}
 
 

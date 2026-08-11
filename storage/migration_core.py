@@ -364,30 +364,46 @@ def _safe_mkdir(root: Path, target: Path) -> None:
             raise RuntimeError("unsafe target directory component: %s" % current)
 
 
-def _copy_file(root: Path, item: CoreFile) -> str:
+def _copy_file(root: Path, item: CoreFile, *, replace: bool = False) -> str:
     _safe_mkdir(root, item.target.parent)
+    replacing = False
     if item.target.exists() or item.target.is_symlink():
         if item.target.is_symlink() or not item.target.is_file():
             raise RuntimeError("unsafe existing target: %s" % item.target)
-        if _hash(item.target) != item.sha256:
+        if _hash(item.target) == item.sha256:
+            return "identical"
+        if not replace:
             raise RuntimeError("target exists with different content: %s" % item.target)
-        return "identical"
+        replacing = True
     mode = stat.S_IMODE(item.source.stat().st_mode) & 0o766
     fd, temporary = tempfile.mkstemp(prefix=".oc-migrate-", dir=item.target.parent)
     try:
         os.fchmod(fd, mode or 0o600)
+        digest = hashlib.sha256()
         with os.fdopen(fd, "wb") as output, item.source.open("rb") as source:
             fd = -1
             for block in iter(lambda: source.read(1024 * 1024), b""):
+                digest.update(block)
                 output.write(block)
             output.flush()
             os.fsync(output.fileno())
+        if digest.hexdigest() != item.sha256:
+            raise RuntimeError("source changed during copy: %s" % item.source)
+        if replacing:
+            os.replace(temporary, item.target)
+        else:
+            try:
+                os.link(temporary, item.target)
+            except FileExistsError as exc:
+                raise RuntimeError("target appeared during copy: %s" % item.target) from exc
+            os.unlink(temporary)
+        directory_fd = os.open(item.target.parent,
+                               os.O_RDONLY | getattr(os, "O_DIRECTORY", 0))
         try:
-            os.link(temporary, item.target)
-        except FileExistsError as exc:
-            raise RuntimeError("target appeared during copy: %s" % item.target) from exc
-        os.unlink(temporary)
-        return "copied"
+            os.fsync(directory_fd)
+        finally:
+            os.close(directory_fd)
+        return "refreshed" if replacing else "copied"
     finally:
         if fd >= 0:
             os.close(fd)
@@ -397,18 +413,21 @@ def _copy_file(root: Path, item: CoreFile) -> str:
             pass
 
 
-def _copy_database(plan: CorePlan, item: CoreDatabase) -> str:
+def _copy_database(plan: CorePlan, item: CoreDatabase, *, replace: bool = False) -> str:
     _safe_mkdir(plan.storage_root, item.target.parent)
     current = sqlite_fingerprint(item.source)
     if current["business_digest"] != item.fingerprint["business_digest"]:
         raise RuntimeError("SQLite source changed after inventory: %s" % item.source)
+    replacing = False
     if item.target.exists() or item.target.is_symlink():
         if item.target.is_symlink() or not item.target.is_file():
             raise RuntimeError("unsafe existing SQLite target: %s" % item.target)
         target = sqlite_fingerprint(item.target)
-        if target["business_digest"] != current["business_digest"]:
+        if target["business_digest"] == current["business_digest"]:
+            return "identical"
+        if not replace:
             raise RuntimeError("SQLite target exists with different business state: %s" % item.target)
-        return "identical"
+        replacing = True
     fd, temporary = tempfile.mkstemp(prefix=".oc-db-migrate-", dir=item.target.parent)
     os.close(fd)
     source_uri = "file:%s?mode=ro" % urllib.parse.quote(os.fspath(item.source), safe="/")
@@ -426,33 +445,43 @@ def _copy_database(plan: CorePlan, item: CoreDatabase) -> str:
         source.close()
     with open(temporary, "rb") as stream:
         os.fsync(stream.fileno())
+    if replacing:
+        os.replace(temporary, item.target)
+    else:
+        try:
+            os.link(temporary, item.target)
+        except FileExistsError as exc:
+            raise RuntimeError("SQLite target appeared during copy: %s" % item.target) from exc
+        finally:
+            os.unlink(temporary)
+    directory_fd = os.open(item.target.parent,
+                           os.O_RDONLY | getattr(os, "O_DIRECTORY", 0))
     try:
-        os.link(temporary, item.target)
-    except FileExistsError as exc:
-        raise RuntimeError("SQLite target appeared during copy: %s" % item.target) from exc
+        os.fsync(directory_fd)
     finally:
-        os.unlink(temporary)
-    return "copied"
+        os.close(directory_fd)
+    return "refreshed" if replacing else "copied"
 
 
-def copy_core(plan: CorePlan) -> dict[str, int]:
+def copy_core(plan: CorePlan, *, final: bool = False) -> dict[str, int]:
     if plan.errors:
         raise RuntimeError("inventory has errors; refusing to copy")
     result = {"directories_created": 0, "files_copied": 0,
-              "files_already_identical": 0, "databases_copied": 0,
+              "files_refreshed": 0, "files_already_identical": 0,
+              "databases_copied": 0, "databases_refreshed": 0,
               "databases_already_identical": 0}
     for _, target in sorted(set(plan.directories), key=lambda pair: len(pair[1].parts)):
         existed = target.exists()
         _safe_mkdir(plan.storage_root, target)
         result["directories_created"] += 0 if existed else 1
     for item in sorted(plan.files, key=lambda row: str(row.target)):
-        outcome = _copy_file(plan.storage_root, item)
-        result["files_copied" if outcome == "copied" else
-               "files_already_identical"] += 1
+        outcome = _copy_file(plan.storage_root, item, replace=final)
+        result[{"copied": "files_copied", "refreshed": "files_refreshed",
+                "identical": "files_already_identical"}[outcome]] += 1
     for item in sorted(plan.databases, key=lambda row: row.principal):
-        outcome = _copy_database(plan, item)
-        result["databases_copied" if outcome == "copied" else
-               "databases_already_identical"] += 1
+        outcome = _copy_database(plan, item, replace=final)
+        result[{"copied": "databases_copied", "refreshed": "databases_refreshed",
+                "identical": "databases_already_identical"}[outcome]] += 1
     return result
 
 
@@ -483,6 +512,9 @@ def _files_under(root: Path, errors: list[str]) -> set[Path]:
 
 def verify_core(plan: CorePlan, catalog: StorageCatalog) -> dict[str, Any]:
     errors = list(plan.errors)
+    for _, target in sorted(set(plan.directories), key=lambda pair: str(pair[1])):
+        if target.is_symlink() or not target.is_dir():
+            errors.append("target directory missing or unsafe: %s" % target)
     expected = {item.target for item in plan.files}
     for item in plan.files:
         if item.target.is_symlink() or not item.target.is_file():
@@ -513,6 +545,7 @@ def verify_core(plan: CorePlan, catalog: StorageCatalog) -> dict[str, Any]:
     if refreshed.digest() != plan.digest():
         errors.append("legacy OC core changed during inventory/copy/verify")
     return {"ok": not errors, "verified_files": len(plan.files),
+            "verified_directories": len(set(plan.directories)),
             "verified_databases": len(plan.databases),
             "source_digest": plan.digest(), "errors": errors}
 

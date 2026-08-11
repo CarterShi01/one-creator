@@ -31,5 +31,7 @@ jobs:
         run: |
           python3 storage/storage-ops/check_path_boundary.py
           python3 storage/storage-ops/check_path_boundary.py --selftest
+      - name: Run Storage custody selftests
+        run: bash storage/storage-ops/run-selftests.sh
       - name: Run brain-mcp selftests (vendor-free subset on CI)
         run: bash brain-mcp/run-selftests.sh

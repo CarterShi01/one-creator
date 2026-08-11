@@ -83,13 +83,29 @@ def main():
                   dry.returncode == 0 and not target.exists()
                   and dry_payload.get("inventory", {}).get("databases") == 1,
                   dry_payload)
-            copied, payload = run(legacy, target, "--copy", "--verify", "--activate",
-                                  "--cutover-check")
+            copied, payload = run(legacy, target, "--copy", "--verify")
+            (project / "project.yaml").write_text(
+                "slug: one-creator\nupdated: true\n", encoding="utf-8")
+            receipt2 = dict(receipt, receipt_id="receipt-2")
+            connection.execute(
+                "INSERT INTO record(id,at,kind,actor,target_ref,outcome,owner,doc)"
+                " VALUES (?,?,?,?,?,?,?,?)",
+                ("receipt-2", receipt2["timestamp"], "answer", "brain-mcp",
+                 "cockpit://snapshot", "answered", "carter",
+                 json.dumps(receipt2, ensure_ascii=False)))
+            connection.commit()
+            final, payload = run(legacy, target, "--final-copy", "--verify", "--activate",
+                                 "--cutover-check")
         finally:
             connection.close()
-        check("copy→verify→activate→cutover-check 整链通过",
-              copied.returncode == 0 and payload.get("verify", {}).get("ok")
+        check("pre-copy 后 final-copy→activate→cutover-check 整链通过",
+              copied.returncode == 0 and final.returncode == 0
+              and payload.get("verify", {}).get("ok")
               and payload.get("cutover_check", {}).get("ok"), payload)
+        check("final-copy 收敛文本与 WAL 中的新业务状态",
+              payload.get("final_copy", {}).get("files_refreshed", 0) >= 1
+              and payload.get("final_copy", {}).get("databases_refreshed") == 1,
+              payload)
         check("platform/project/resource/audit/reflux 分到 Catalog 地址",
               (target / "durable/git/platform/users.json").is_file()
               and (target / "durable/git/projects/one-creator/project.yaml").is_file()
@@ -102,7 +118,7 @@ def main():
         with sqlite3.connect(db) as copied_db:
             check("SQLite backup 含 WAL 可见业务状态且 integrity=ok",
                   copied_db.execute("PRAGMA integrity_check").fetchone()[0] == "ok"
-                  and copied_db.execute("SELECT count(*) FROM record").fetchone()[0] == 1)
+                  and copied_db.execute("SELECT count(*) FROM record").fetchone()[0] == 2)
             check("Recovery JSONL 往返保留 record owner",
                   copied_db.execute("SELECT owner FROM record").fetchone()[0] == "carter"
                   and (target / "durable/git/exports/tenants/carter/records/index.jsonl").is_file())
@@ -116,6 +132,10 @@ def main():
         check("激活后源文件变化会阻断 cutover",
               stale.returncode != 0 and not stale_payload.get("cutover_check", {}).get("ok"),
               stale_payload)
+        refused, refused_payload = run(legacy, target, "--final-copy", "--verify")
+        check("已激活 core scope 拒绝再次 final-copy",
+              refused.returncode != 0 and "cannot be final-copied" in
+              refused_payload.get("operation_error", ""), refused_payload)
 
     with tempfile.TemporaryDirectory(prefix="oc-core-migrate-red-") as temporary:
         base = Path(temporary)

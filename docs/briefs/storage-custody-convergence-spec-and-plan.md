@@ -436,6 +436,7 @@ M3 后才解除 Backlog S4 的前置阻塞。
 --inventory     只盘点
 --dry-run       输出逐项 source → target，不写盘
 --copy          复制，不删除 source
+--final-copy    停写窗口原子刷新 pre-copy（scope 未激活 + 必须同时 --verify）
 --verify        hash + schema + DB semantic check
 --cutover-check 判断是否满足切根条件，不改 compose
 ```
@@ -445,8 +446,22 @@ M3 后才解除 Backlog S4 的前置阻塞。
 当前已落第一条生产切片：`migrate_legacy.py` 覆盖 legacy Memory + Work Unit，能把混住的
 `memory/<project>/{*.md,wi_*}` 确定性分流到 `project.memory` / `work.unit`，逐文件 hash、保留空目录、
 拒绝 symlink/歧义目录/不同内容覆盖，并在显式 `--verify --activate` 后写 activation manifest。
-`--cutover-check` 会重算源摘要并要求 manifest 一致；DB/platform/provider 等其余矩阵仍未实现，报告中的
-scope 固定为 `memory-work`，不能被误读成整实例迁移完成。
+`--cutover-check` 会重算源摘要并要求 manifest 一致；配套 `migrate_core.py` 已覆盖 DB/platform/project/
+ledger/recovery export，Hermes provider Home 仍是独立迁移 scope。两份报告分别固定为 `memory-work` 与
+`oc-core`，任一份都不能单独误读成整实例迁移完成。
+
+pre-copy 之后源端继续写入是正常状态，不能把第一次 copy 的字节当最终快照。两个迁移器现均提供
+`--final-copy --verify`：只在对应 scope **尚未激活**时原子替换内容不同的预拷贝文件/SQLite snapshot，
+逐文件重算源 hash，DB 通过 SQLite backup API 包含 WAL；复制中源变化、scope 已激活、目标 symlink 或
+未同时验证都会 fail-closed。Memory 切片同时覆盖原生 `memories/{MEMORY.md,USER.md}`，并把已退役
+Work Unit 从 `memory/<project>/_archive/<unit>` 保持到最终 `work/_archive/<unit>`。
+
+第三个迁移器 `migrate_provider.py` 已把 Hermes Home 作为**不解释内部 schema 的 provider authority**
+迁入 Catalog 的 `providers/hermes/home`：保留普通文件、目录 mode 与 symlink text，单独验证
+`config.yaml`、`SOUL.md`、cron/memories/profiles/sessions 以及 `state.db` integrity。OC-owned
+platform/project/memory/audit/resource、已退役 Kanban、旧 `.git` transport 与 rebuildable cache 不会搭车
+回到 provider；`.env`/凭证等 provider-private secret 可在本机受管位置原样存在，但不进入普通备份。
+目标出现源端没有的 stale byte 时只报错、不自动删除。
 
 此外已新增 `backup_git.py`：新 `durable/git` 使用**单向离机 replica**，不对活 authority 做
 `pull --rebase`；它在 commit 前扫 secret，远端分叉时 fail-closed，push 后再次核对远端 ref。远端仓与
@@ -457,7 +472,8 @@ cron 尚未配置，故这里只是机制完成，不是生产备份完成。
 | legacy | target | 方法 | 验证 |
 |---|---|---|---|
 | `hermes-home/oc.db` | `state/tenants/<p>/oc.db` | 停写 + WAL checkpoint + SQLite backup/VACUUM INTO | integrity + user_version + 每表行数 + 状态 hash |
-| `hermes-home/memory/<project>` | `durable/git/projects/<project>/{memory,work}` | 按 unit/project 分类复制 | ref resolve + 文件 hash + Memory selftest |
+| `hermes-home/memory/<project>` | `durable/git/projects/<project>/{memory,work}` | 按 unit/project 分类复制，保留 `work/_archive` | ref resolve + 文件/空目录 hash + Memory selftest |
+| `hermes-home/memories/{MEMORY.md,USER.md}` | `durable/git/global/memory` | 只迁 OC curated global Memory；runlog/record 不混入 | 文件 hash + Global Memory read |
 | `hermes-home/projects/<slug>/project.yaml` | `durable/git/projects/<slug>/project.yaml` | 原子复制 | registry list/slug/local_workdir |
 | `.../squad.yaml` | 同 project 根 | 原子复制 | squad round-trip |
 | `hermes-home/_platform` | `durable/git/platform` | 保 mode、原子复制 | users/ownership schema + outside-tenant assertion |

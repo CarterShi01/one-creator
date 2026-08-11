@@ -30,10 +30,14 @@ print(unit.path)
 验证：
 
 ```bash
-python3 storage/storage-ops/validate_layout.py
-python3 storage/storage-ops/validate_layout.py --selftest
-PYTHONPATH=. python3 storage/storage-ops/selftest_layout.py
-PYTHONPATH=. python3 storage/storage-ops/selftest_backlog_seam.py
-PYTHONPATH=. python3 storage/storage-ops/selftest_migrate_legacy.py
-PYTHONPATH=. python3 storage/storage-ops/selftest_backup_git.py
+bash storage/storage-ops/run-selftests.sh
+```
+
+迁移器按 authority scope 分开执行，普通 `--copy` 是不覆盖的在线 pre-copy；停写窗口使用
+`--final-copy --verify` 原子收敛，然后才允许 `--activate --cutover-check`：
+
+```bash
+python3 storage/storage-ops/migrate_legacy.py   --help  # Memory + Work Unit
+python3 storage/storage-ops/migrate_core.py     --help  # OC DB/platform/project/ledger/export
+python3 storage/storage-ops/migrate_provider.py --help  # Hermes 原生 provider Home
 ```

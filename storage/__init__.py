@@ -5,15 +5,17 @@ from .api import (catalog, collection_path, configured, container_path, describe
 from .model import (Durability, Location, Medium, NormalRead, Scope,
                     StorageError, StorageLocationError, StorageRootMissing,
                     StoreSpec)
-from .activation import (MEMORY_WORK_SCOPE, OC_CORE_SCOPE, StorageActivationError,
-                         activate_scope, read_activation, require_activation)
+from .activation import (MEMORY_WORK_SCOPE, OC_CORE_SCOPE, PROVIDER_HERMES_SCOPE,
+                         StorageActivationError, activate_scope, read_activation,
+                         require_activation)
 from .desk import (Desk, DeskAuditError, DeskConflict, DeskError, DeskNotFound,
                    DeskQuotaExceeded, DeskTypeError, desk_ref, parse_desk_ref)
 
 __all__ = [
     "Durability", "Location", "Medium", "NormalRead", "Scope",
     "StorageActivationError", "StorageError", "StorageLocationError",
-    "StorageRootMissing", "StoreSpec", "MEMORY_WORK_SCOPE", "OC_CORE_SCOPE", "activate_scope",
+    "StorageRootMissing", "StoreSpec", "MEMORY_WORK_SCOPE", "OC_CORE_SCOPE",
+    "PROVIDER_HERMES_SCOPE", "activate_scope",
     "Desk", "DeskAuditError", "DeskConflict", "DeskError", "DeskNotFound",
     "DeskQuotaExceeded", "DeskTypeError", "desk_ref", "parse_desk_ref",
     "catalog", "collection_path", "configured", "container_path", "describe", "inventory", "location",

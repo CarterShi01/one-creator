@@ -1,7 +1,10 @@
 #!/usr/bin/env python3
 """Inventory/copy/verify the legacy Memory + Work Unit cutover slice.
 
-This tool never deletes or overwrites.  It splits the legacy mixed tree
+Normal pre-copy never deletes or overwrites.  An explicit ``--final-copy``
+may atomically refresh pre-copied bytes only while this scope is still
+unactivated; it is intended for the stopped-writer maintenance window.  The
+tool splits the legacy mixed tree
 ``memory/<project>/{memory.md,wi_*}`` into the final Project Memory and Work
 Unit stores, verifies byte hashes, rejects ambiguous directories and symlinks,
 and can then write the activation evidence consumed by brain-mcp wiring.
@@ -30,7 +33,8 @@ if str(REPO) not in sys.path:
     sys.path.insert(0, str(REPO))
 
 from storage.activation import (MEMORY_WORK_SCOPE, StorageActivationError,
-                                activate_scope, require_activation)  # noqa: E402
+                                activate_scope, read_activation,
+                                require_activation)  # noqa: E402
 from storage.api import StorageCatalog  # noqa: E402
 from storage.model import StorageLocationError  # noqa: E402
 
@@ -48,6 +52,7 @@ class FileMove:
 
 @dataclass
 class MigrationPlan:
+    legacy_home: Path
     legacy_memory: Path
     storage_root: Path
     directories: list[tuple[Path, Path]]
@@ -78,10 +83,10 @@ class MigrationPlan:
     def digest(self) -> str:
         digest = hashlib.sha256()
         for source, _ in sorted(self.directories, key=lambda pair: str(pair[0])):
-            relative = source.relative_to(self.legacy_memory).as_posix()
+            relative = source.relative_to(self.legacy_home).as_posix()
             digest.update(("D\0%s\n" % relative).encode("utf-8"))
         for item in sorted(self.files, key=lambda move: str(move.source)):
-            relative = item.source.relative_to(self.legacy_memory).as_posix()
+            relative = item.source.relative_to(self.legacy_home).as_posix()
             digest.update(("F\0%s\0%d\0%s\n" %
                            (relative, item.size, item.sha256)).encode("utf-8"))
         return "sha256:" + digest.hexdigest()
@@ -158,15 +163,11 @@ def discover(legacy_home: Path, catalog: StorageCatalog) -> MigrationPlan:
     directories: list[tuple[Path, Path]] = []
     files: list[FileMove] = []
     errors: list[str] = []
-    if not legacy_memory.exists():
-        return MigrationPlan(legacy_memory, catalog.instance_root,
-                             directories, files, errors)
-    if legacy_memory.is_symlink() or not legacy_memory.is_dir():
+    if legacy_memory.exists() and (legacy_memory.is_symlink() or not legacy_memory.is_dir()):
         errors.append("legacy memory root must be a real directory: %s" % legacy_memory)
-        return MigrationPlan(legacy_memory, catalog.instance_root,
-                             directories, files, errors)
-
-    for entry in sorted(legacy_memory.iterdir(), key=lambda path: path.name):
+    entries = (sorted(legacy_memory.iterdir(), key=lambda path: path.name)
+               if legacy_memory.is_dir() and not legacy_memory.is_symlink() else [])
+    for entry in entries:
         if entry.is_symlink():
             errors.append("symlink is forbidden at legacy root: %s" % entry)
             continue
@@ -205,6 +206,28 @@ def discover(legacy_home: Path, catalog: StorageCatalog) -> MigrationPlan:
             if not child.is_dir():
                 errors.append("unsupported project memory entry: %s" % child)
                 continue
+            if child.name == "_archive":
+                archive_target = (catalog.collection_path(
+                    "work.unit", project=entry.name, purpose="admin") / "_archive")
+                directories.append((child, archive_target))
+                for archived in sorted(child.iterdir(), key=lambda path: path.name):
+                    if archived.is_symlink() or not archived.is_dir():
+                        errors.append("archived Work Unit must be a real directory: %s" % archived)
+                        continue
+                    try:
+                        # Validate the logical unit identity through the same
+                        # Catalog contract used for live units.  Only its
+                        # lifecycle position differs physically.
+                        catalog.location("work.unit", project=entry.name,
+                                         unit=archived.name, purpose="admin")
+                    except StorageLocationError:
+                        errors.append("invalid archived Work Unit: %s" % archived)
+                        continue
+                    _add_tree(archived, archive_target / archived.name,
+                              category="archived-work-unit", project=entry.name,
+                              unit=archived.name, directories=directories,
+                              files=files, errors=errors)
+                continue
             try:
                 unit_target = catalog.location(
                     "work.unit", project=entry.name, unit=child.name,
@@ -216,7 +239,30 @@ def discover(legacy_home: Path, catalog: StorageCatalog) -> MigrationPlan:
             _add_tree(child, unit_target, category="work-unit",
                       project=entry.name, unit=child.name,
                       directories=directories, files=files, errors=errors)
-    return MigrationPlan(legacy_memory, catalog.instance_root,
+
+    # Hermes' native global memory predates OC's singular ``memory/`` tree.
+    # Only these curated OC documents cross the custody boundary. Runlogs,
+    # recovery records, locks and .reflux stay in their own provider/recovery
+    # migration slices.
+    native_global = legacy_home / "memories"
+    if native_global.exists() and (native_global.is_symlink() or not native_global.is_dir()):
+        errors.append("legacy native memories root must be a real directory: %s" % native_global)
+    elif native_global.is_dir():
+        global_target = catalog.location("memory.global", purpose="admin").path
+        for name in ("MEMORY.md", "USER.md"):
+            source = native_global / name
+            if not source.exists() and not source.is_symlink():
+                continue
+            if not _regular_file(source, errors):
+                continue
+            target = global_target / name
+            if any(item.target == target and item.source != source for item in files):
+                errors.append("multiple legacy Memory files map to one target: %s" % target)
+                continue
+            files.append(FileMove(source, target, "global-memory", None, None,
+                                  source.stat().st_size, _hash(source)))
+
+    return MigrationPlan(legacy_home, legacy_memory, catalog.instance_root,
                          directories, files, errors)
 
 
@@ -235,57 +281,75 @@ def _safe_mkdir(root: Path, target: Path) -> None:
             raise RuntimeError("unsafe target directory component: %s" % current)
 
 
-def copy_plan(plan: MigrationPlan) -> dict[str, int]:
-    if plan.errors:
-        raise RuntimeError("inventory has errors; refusing to copy")
-    created_dirs = copied = identical = 0
-    for _, target in sorted(set(plan.directories), key=lambda pair: len(pair[1].parts)):
-        existed = target.exists()
-        _safe_mkdir(plan.storage_root, target)
-        created_dirs += 0 if existed else 1
-    for item in sorted(plan.files, key=lambda move: str(move.target)):
-        _safe_mkdir(plan.storage_root, item.target.parent)
-        if item.target.exists() or item.target.is_symlink():
-            if item.target.is_symlink() or not item.target.is_file():
-                raise RuntimeError("unsafe existing target: %s" % item.target)
-            if _hash(item.target) != item.sha256:
-                raise RuntimeError("target exists with different content: %s" % item.target)
-            identical += 1
-            continue
-        source_mode = stat.S_IMODE(item.source.stat().st_mode) & 0o766
-        fd, temporary = tempfile.mkstemp(prefix=".oc-migrate-", dir=item.target.parent)
-        try:
-            os.fchmod(fd, source_mode or 0o600)
-            with os.fdopen(fd, "wb") as output, item.source.open("rb") as source:
-                fd = -1
-                while True:
-                    block = source.read(1024 * 1024)
-                    if not block:
-                        break
-                    output.write(block)
-                output.flush()
-                os.fsync(output.fileno())
+def _copy_one(plan: MigrationPlan, item: FileMove, *, replace: bool) -> str:
+    _safe_mkdir(plan.storage_root, item.target.parent)
+    if item.target.exists() or item.target.is_symlink():
+        if item.target.is_symlink() or not item.target.is_file():
+            raise RuntimeError("unsafe existing target: %s" % item.target)
+        if _hash(item.target) == item.sha256:
+            return "identical"
+        if not replace:
+            raise RuntimeError("target exists with different content: %s" % item.target)
+
+    source_mode = stat.S_IMODE(item.source.stat().st_mode) & 0o766
+    fd, temporary = tempfile.mkstemp(prefix=".oc-migrate-", dir=item.target.parent)
+    try:
+        os.fchmod(fd, source_mode or 0o600)
+        digest = hashlib.sha256()
+        with os.fdopen(fd, "wb") as output, item.source.open("rb") as source:
+            fd = -1
+            while True:
+                block = source.read(1024 * 1024)
+                if not block:
+                    break
+                digest.update(block)
+                output.write(block)
+            output.flush()
+            os.fsync(output.fileno())
+        if digest.hexdigest() != item.sha256:
+            raise RuntimeError("source changed during copy: %s" % item.source)
+        if replace:
+            os.replace(temporary, item.target)
+        else:
             try:
                 os.link(temporary, item.target)
             except FileExistsError as exc:
                 raise RuntimeError("target appeared during copy: %s" % item.target) from exc
             os.unlink(temporary)
-            directory_fd = os.open(item.target.parent,
-                                   os.O_RDONLY | getattr(os, "O_DIRECTORY", 0))
-            try:
-                os.fsync(directory_fd)
-            finally:
-                os.close(directory_fd)
-            copied += 1
+        directory_fd = os.open(item.target.parent,
+                               os.O_RDONLY | getattr(os, "O_DIRECTORY", 0))
+        try:
+            os.fsync(directory_fd)
         finally:
-            if fd >= 0:
-                os.close(fd)
-            try:
-                os.unlink(temporary)
-            except FileNotFoundError:
-                pass
+            os.close(directory_fd)
+        return "refreshed" if replace else "copied"
+    finally:
+        if fd >= 0:
+            os.close(fd)
+        try:
+            os.unlink(temporary)
+        except FileNotFoundError:
+            pass
+
+
+def copy_plan(plan: MigrationPlan, *, final: bool = False) -> dict[str, int]:
+    if plan.errors:
+        raise RuntimeError("inventory has errors; refusing to copy")
+    created_dirs = copied = refreshed = identical = 0
+    for _, target in sorted(set(plan.directories), key=lambda pair: len(pair[1].parts)):
+        existed = target.exists()
+        _safe_mkdir(plan.storage_root, target)
+        created_dirs += 0 if existed else 1
+    for item in sorted(plan.files, key=lambda move: str(move.target)):
+        outcome = _copy_one(plan, item, replace=final)
+        if outcome == "identical":
+            identical += 1
+        elif outcome == "refreshed":
+            refreshed += 1
+        else:
+            copied += 1
     return {"directories_created": created_dirs, "files_copied": copied,
-            "files_already_identical": identical}
+            "files_refreshed": refreshed, "files_already_identical": identical}
 
 
 def _target_authority_files(plan: MigrationPlan,
@@ -340,6 +404,9 @@ def _target_authority_files(plan: MigrationPlan,
 
 def verify_plan(plan: MigrationPlan, catalog: StorageCatalog) -> dict[str, Any]:
     errors = list(plan.errors)
+    for _, target in sorted(set(plan.directories), key=lambda pair: str(pair[1])):
+        if target.is_symlink() or not target.is_dir():
+            errors.append("target directory missing or unsafe: %s" % target)
     expected = {item.target for item in plan.files}
     for item in plan.files:
         if item.target.is_symlink() or not item.target.is_file():
@@ -351,10 +418,11 @@ def verify_plan(plan: MigrationPlan, catalog: StorageCatalog) -> dict[str, Any]:
     extras = sorted(actual - expected)
     errors.extend("target contains a file absent from legacy source: %s" % path
                   for path in extras)
-    refreshed = discover(plan.legacy_memory.parent, catalog)
+    refreshed = discover(plan.legacy_home, catalog)
     if refreshed.digest() != plan.digest():
         errors.append("legacy source changed during inventory/copy/verify")
     return {"ok": not errors, "verified_files": len(plan.files),
+            "verified_directories": len(set(plan.directories)),
             "source_digest": plan.digest(), "errors": errors}
 
 
@@ -381,8 +449,9 @@ def _render_human(report: dict[str, Any], *, dry_run: list[dict[str, str]] | Non
     if dry_run is not None:
         for row in dry_run:
             print("COPY %s -> %s" % (row["source"], row["target"]))
-    if "copy" in report:
-        print("copy: %s" % report["copy"])
+    for key in ("copy", "final_copy"):
+        if key in report:
+            print("%s: %s" % (key, report[key]))
     if "verify" in report:
         print("verify: %s" % ("PASS" if report["verify"]["ok"] else "FAIL"))
         for error in report["verify"]["errors"]:
@@ -400,6 +469,8 @@ def main(argv=None) -> int:
     parser.add_argument("--inventory", action="store_true")
     parser.add_argument("--dry-run", action="store_true")
     parser.add_argument("--copy", action="store_true")
+    parser.add_argument("--final-copy", action="store_true",
+                        help="atomically refresh pre-copy; requires --verify and an unactivated scope")
     parser.add_argument("--verify", action="store_true")
     parser.add_argument("--activate", action="store_true",
                         help="write activation evidence; requires successful --verify")
@@ -415,7 +486,8 @@ def main(argv=None) -> int:
             or os.environ.get("HERMES_HOME"), label="legacy home",
             fallback=(REPO / "hermes-home").resolve())
         target_value = args.storage_root or os.environ.get("OC_STORAGE_ROOT")
-        mutating = args.copy or args.verify or args.activate or args.cutover_check
+        mutating = (args.copy or args.final_copy or args.verify
+                    or args.activate or args.cutover_check)
         target = _absolute(target_value, label="storage root",
                            fallback=None if mutating else (REPO / "oc-storage").resolve())
     except ValueError as exc:
@@ -430,8 +502,18 @@ def main(argv=None) -> int:
                     for item in sorted(plan.files, key=lambda move: str(move.source))]
         report["dry_run"] = dry_rows
     try:
+        if args.copy and args.final_copy:
+            raise RuntimeError("--copy and --final-copy are mutually exclusive")
+        if args.final_copy and not args.verify:
+            raise RuntimeError("--final-copy requires explicit --verify")
         if args.copy:
             report["copy"] = copy_plan(plan)
+        if args.final_copy:
+            active = ((read_activation(catalog).get("scopes") or {})
+                      .get(MEMORY_WORK_SCOPE))
+            if isinstance(active, dict) and active.get("status") == "verified":
+                raise RuntimeError("activated memory-work scope cannot be final-copied")
+            report["final_copy"] = copy_plan(plan, final=True)
         if args.verify or args.activate or args.cutover_check:
             report["verify"] = verify_plan(plan, catalog)
         if args.activate:
