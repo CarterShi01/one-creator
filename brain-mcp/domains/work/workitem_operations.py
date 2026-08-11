@@ -7,6 +7,39 @@ import workitem_model
 from workitem_errors import WorkItemConflict, WorkItemError, WorkItemValidationError
 
 
+# 行政关单占用的 run id。`complete` 的闸要 `(holder, run_id)` **两个都对得上**,
+# 所以接管时写进租约的和关单时带上的必须是同一个值 —— 拆成常量,免得两处各写各的。
+ADMIN_RUN = "admin-close"
+
+
+def _holder_of(actor):
+    """行政动作的 holder。`actor` 是 `principal://…` 或一个标签。
+
+    形状与 `pull_next` 那边 `{"user":…, "hand":…}` 一致 —— 两处必须同形,
+    否则 `work_lease.holder_key()` 算出来的 key 对不上,同一个人会被判成两个持有者。
+    `hand` 固定写 `"admin"`:行政关单不是某只手在做活,是人在收口。
+    """
+    return {"user": str(actor or "?"), "hand": "admin"}
+
+
+def _takeover(board, card_id, actor):
+    """接管一张卡的租约 —— 行政动作专用(`abandon_plan` 的关单)。
+
+    先 `release` 再 `acquire`:release 掉的可能是一只已经不在的手的租约
+    (**这正是接管的意义**),acquire 让本次行政动作成为合法持有者,
+    从而能过 `complete` 的租约闸。
+
+    租约层不可用时**静默跳过** —— 默认(Hermes)路径本来就不看租约,
+    不该因为 `oc.db` 连不上就让作废计划这件事做不成。
+    """
+    try:
+        import work_lease as LEASE                              # noqa: PLC0415
+        LEASE.release(board, card_id)
+        LEASE.acquire(board, card_id, _holder_of(actor), ADMIN_RUN)
+    except Exception:                                           # noqa: BLE001
+        pass
+
+
 def open_with_root(service, draft, created_by_ref="principal://founder", request_id=None):
     """建 WorkItem 并绑上它的 Hermes root Card。
 
@@ -59,7 +92,18 @@ def abandon_plan(service, workitem_ref, reason, actor="workitem-runtime"):
     for card in sorted(rest, key=lambda item: (item["depth"], str(item["id"])), reverse=True):
         outcome = kanban.cancel(card["id"], board=board)
         (failed if (isinstance(outcome, dict) and outcome.get("error")) else archived).append(card["id"])
-    done = kanban.complete(root_id, "手工达成 / 计划作废:%s" % note[:400], board=board)
+    # ★ 这是一次**行政关单**(创始人手工达成/作废),不是"一只手报完自己的活"。
+    #   ADR 0110 阶段 D 给写卡加了租约闸(先 verify 再写),而 root 卡的租约此刻可能
+    #   still 握在某只手里、也可能压根没有 —— 两种情况下 `complete` 都会被拒。
+    #
+    #   处理方式与 `cancel` 同一条判据:**行政动作是接管,不是抢锁**。所以先接管
+    #   (release 掉旧租约、以 actor 的身份重新 acquire),再以持有者身份关单。
+    #   不给 `complete` 开"免检"后门 —— 那会让闸对**所有**调用方失效,
+    #   而这里只需要让这一个调用方**成为合法持有者**。
+    _takeover(board, root_id, actor)
+    done = kanban.complete(root_id, "手工达成 / 计划作废:%s" % note[:400],
+                           board=board, holder=_holder_of(actor),
+                           expected_run_id=ADMIN_RUN)
     receipt = service._write_receipt(manifest, "canceled", actor,
                                      ["kanban://%s/%s" % (board, root_id)])
     return {
