@@ -147,6 +147,6 @@ TS/TSX 用等价技巧:`esbuild --loader=ts --minify` 跑改写前后两版比�
 约 8300 行注释改写,不可能 review 全 diff;但**静默误删一条 Q1 陷阱警告是不可逆的**
 ——没人会发现,直到有人踩坑。
 
-故:执行时**单独输出 `dropped-guards.md`**,只记录被判定为「非 Q1 因而删除」、
+故:执行时**单独输出 [`../briefs/dropped-guards.md`](../briefs/dropped-guards.md)**,只记录被判定为「非 Q1 因而删除」、
 却含祈使/警告语气的注释(`别 / 否则 / 必须 / ⚠️ / don't / must / never`)。
 **只 review 这份清单**,把 review 成本从 O(diff) 降到 O(风险)。
