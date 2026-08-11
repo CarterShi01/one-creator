@@ -24,10 +24,10 @@
 那不是单个公民说得清的事。见 `infra/model.py` 末段。
 """
 from domain import Manager
-from infra.model import Component, Expectation, Hand, Machine
+from infra.model import Component, Expectation, Hand, Machine, Procedure
 
 
-class InfraManager(Manager, owns=[Machine, Hand, Component, Expectation],
+class InfraManager(Manager, owns=[Machine, Hand, Component, Expectation, Procedure],
                    profile="infra-manager", domain="infra",
                    manifest={
                        "title": "Infra",

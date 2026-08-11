@@ -18,6 +18,7 @@ truth:
   - infra/core/hands.yaml
   - infra/core/components.yaml
   - infra/core/expectations.yaml
+  - infra/core/procedures.yaml
   public_read_boundary: infra/api.py
 refs:
   schemes:

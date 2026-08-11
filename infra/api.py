@@ -74,10 +74,10 @@ def validation_errors(core_dir=None, team_hands_path=None):
 
     # 断言表也要过 schema —— 但它**不进 `_STEMS`**:那三个是节点表,
     # `_raw_model()` / `resources()` 的形状跟着它走,往里加会改那两个函数的返回形状。
-    for stem in (*_STEMS, "expectations"):
+    for stem in (*_STEMS, "expectations", "procedures"):
         yaml_path = os.path.join(root, "%s.yaml" % stem)
         schema_path = os.path.join(root, "%s.schema.json" % stem)
-        if stem == "expectations" and not os.path.isfile(yaml_path):
+        if stem in ("expectations", "procedures") and not os.path.isfile(yaml_path):
             continue
 
         try:
@@ -280,6 +280,93 @@ def expectations_by_target(core_dir=None):
     for item in expectations(core_dir):
         out.setdefault(item["asserts"], []).append(item)
     return out
+
+
+# ══════════════════════════════════════════════════════════════════════════════
+# 规程(`docs/design/infra-ontology.md` §五)
+# ══════════════════════════════════════════════════════════════════════════════
+
+def procedures(core_dir=None):
+    """全部规程声明。"""
+    path = os.path.join(core_dir or CORE, "procedures.yaml")
+    if not os.path.isfile(path):
+        return []
+    return list(_load_yaml(path).get("procedures") or [])
+
+
+def _fill(template, subject):
+    return template.replace("{subject}", subject) if isinstance(template, str) else template
+
+
+def _matches(row, where):
+    return all(row.get(key) == value for key, value in (where or {}).items())
+
+
+def procedure_diff(name, subject, core_dir=None, catalog_path=None):
+    """`produces − 现状` —— **"我要做这件事,现在还差什么"**。
+
+    → `{"procedure","subject","satisfied":[…],"missing":[…],"exemplars":[…],"gates":[…]}`
+
+    这是漂移体检机的**第三根轴**:
+
+        records-substrate-drift    【声明 ↔ 现实】
+        project-declaration-drift  【物化 ↔ 声明】
+        本函数                      【规程 ↔ 声明】
+
+    ⚠️ **每个 exemplar 的差集必须恒为空**(由 `selftest_procedures.py` 强制)。
+    一旦某条 `produces` 不可验证,已完成的实例也会报差,那份差集就再没人信 ——
+    所以不可验证的步骤只能进 `gates`/`refs`,不许进 `produces`。
+    """
+    spec = next((p for p in procedures(core_dir) if p.get("name") == name), None)
+    if spec is None:
+        raise KeyError(name)
+
+    data = _raw_model(core_dir)
+    components_by_name = {c["name"]: c for c in data["components"]}
+    caps = {}
+    for row in (_load_yaml(catalog_path or TEAM_CATALOG).get("resources") or []):
+        mcp = row.get("mcp") or {}
+        caps[row.get("name")] = {"transport": mcp.get("transport")}
+    watched = expectations_by_target(core_dir)
+    graph = {(e["src"], e["rel"], e["dst"]) for e in edges(core_dir, catalog_path)}
+
+    satisfied, missing = [], []
+    for want in spec.get("produces") or []:
+        kind = want.get("kind")
+        label, ok = None, False
+        if kind == "component":
+            label = "component %s" % _fill(want.get("name"), subject)
+            row = components_by_name.get(_fill(want.get("name"), subject))
+            ok = bool(row) and _matches(row, want.get("where"))
+        elif kind == "capability":
+            label = "capability %s" % _fill(want.get("name"), subject)
+            row = caps.get(_fill(want.get("name"), subject))
+            ok = bool(row) and _matches(row, want.get("where"))
+        elif kind == "expectation":
+            target = _fill(want.get("asserts"), subject)
+            label = "expectation on %s" % target
+            ok = bool(watched.get(target))
+        elif kind == "edge":
+            triple = (_fill(want.get("src"), subject), want.get("rel"),
+                      _fill(want.get("dst"), subject))
+            label = "edge %s --%s--> %s" % triple
+            ok = triple in graph
+        else:
+            label, ok = "未知 kind %r" % kind, False
+        (satisfied if ok else missing).append(
+            {"want": label, "why": want.get("why")} if not ok else label)
+
+    return {
+        "procedure": name,
+        "title": spec.get("title"),
+        "subject": subject,
+        "satisfied": satisfied,
+        "missing": missing,
+        # ★ 已完成实例 —— agent 不读散文,直接展开它们的当前子图当模板。
+        "exemplars": [e for e in (spec.get("exemplars") or []) if e != subject],
+        "gates": spec.get("gates") or [],
+        "refs": spec.get("refs") or [],
+    }
 
 
 # ══════════════════════════════════════════════════════════════════════════════

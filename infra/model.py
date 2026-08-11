@@ -173,3 +173,58 @@ class Expectation(Citizen,
         required=["kind", "args"])
     severity: str = field(choices=("critical", "warn"))
     why: str | None = field(maxlen=400)
+
+
+class Procedure(Citizen,
+                store=YamlList("infra/core/procedures.yaml", "procedures",
+                               key="name", env="OC_INFRA_PROCEDURES"),
+                key="name", addressable=False,
+                key_field=field(pattern=_NAME)):
+    """一类事的**标准路径** —— 写终态,不写步骤散文。
+
+    ## 为什么不写步骤
+
+    「怎么做」今天散在 8 份 runbook + `external/*/README.md` 的接入路线图里,
+    **而散文会烂**:`external/mcp/inbound/README.md` 自称 "✅ LIVE",它描述的
+    `server.py` / `docker-compose.inbound.yml` 在仓里根本不存在。
+
+    所以规程只声明两样,都是**从活声明算出来、烂不掉**的:
+
+        produces    跑完之后图上**该有什么** ⇒ `produces − 现状` = 你还差什么
+        exemplars   这条路径的**已完成实例** ⇒ agent 直接展开它们的当前子图当模板
+
+    ## `produces` 的硬约束:**只写可验证的**
+
+    每一条都必须能对着 `api` 的读面判真假。不可验证的步骤(如"去 gateway 配路由")
+    归 `gates` / `refs`,**不许混进 `produces`** —— 混进去会让
+    `procedure_diff()` 对已完成的 exemplar 也报差,那份差集就再没人信。
+
+    这条约束由 selftest 强制:**每个 exemplar 必须满足它自己的规程,差集恒为空。**
+
+    ## 这是漂移体检机的第三根轴
+
+        records-substrate-drift    【声明 ↔ 现实】
+        project-declaration-drift  【物化 ↔ 声明】
+        procedure_diff             【规程 ↔ 声明】   ← 本类
+    """
+
+    title: str = nonempty(maxlen=60)
+    subject_hint: str = nonempty(maxlen=200)     # `{subject}` 该填什么
+    produces: list = field(
+        nonempty=True, maxitems=16,
+        item=item(annotation=dict,
+                  shape={"kind": field(choices=("component", "capability",
+                                                "expectation", "edge"),
+                                       annotation=str),
+                         "name": field(annotation=str | None, maxlen=120),
+                         "asserts": field(annotation=str | None, maxlen=120),
+                         "rel": field(annotation=str | None, maxlen=40),
+                         "src": field(annotation=str | None, maxlen=120),
+                         "dst": field(annotation=str | None, maxlen=120),
+                         "where": field(annotation=dict | None),
+                         "why": field(annotation=str | None, maxlen=300)},
+                  required=["kind"]))
+    exemplars: list = field(nonempty=True, maxitems=8,
+                            item=item(annotation=str, pattern=r"^[a-z0-9._-]+$"))
+    gates: list | None = field(maxitems=8, item=item(annotation=str, maxlen=300))
+    refs: list | None = field(maxitems=8, item=item(annotation=str, maxlen=200))
