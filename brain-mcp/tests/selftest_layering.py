@@ -304,11 +304,23 @@ if _do_refs is not None and ("workitem_create" in _do_refs or "work_next" in _do
 else:
     print("⏭️  #6 命令 spec 校验跳过(命令尚未迁到意图名,Phase B 启用)")
 
-# ── 7. 反回归:kanban_tools.py 仍导出 bridge/housekeeping/plan 直调的 helper ───────
-kt_src = _read("kanban_tools.py")
-check("kanban_tools.py 仍导出 complete/block/claim/comment/cancel(off-MCP 路径靠它)",
+# ── 7. 反回归:kanban_tools 仍导出 off-MCP 路径直调的 helper ──────────────────────
+#
+# ⚠️ **断言的落点搬了(ADR 0112),要守的东西没搬。** `kanban_tools.py` 已退成纯 re-export,
+#    实现住在两个后端模块里,再去它的源文本里 grep `^def complete` 只会永远红 ——
+#    而那不是"契约破了",是"这道闸看错了地方"。所以改成在**门面链的三个文件**里找:
+#    `kanban_tools` 无条件 `import *` 那两个,所以"定义在其中之一" == "门面上导出"。
+#    (不改成 `import kanban_tools` 后 `hasattr` 判,是为了保持本文件 vendor-free 的静态档。)
+_FACADE_SRC = "\n".join(_read(f) for f in (
+    "kanban_tools.py", "kanban_backlog_facade.py", "kanban_backlog_run.py"))
+kt_src = _FACADE_SRC
+# `claim` 删于 2026-08-11:领卡改走 `work_lease.pull_next` 拿租约,新执行面里没有
+# ready→running 这个跃迁可做(在飞是租约的事,卡状态不变,ADR 0110 §⑨)。
+check("kanban_tools 仍导出 complete/block/comment/cancel(off-MCP 路径靠它)",
       all(re.search(rf"^def\s+{fn}\b", kt_src, re.M) for fn in
-          ("complete", "block", "claim", "comment", "cancel")))
+          ("complete", "block", "comment", "cancel")))
+check("`claim` 确实已从门面上消失(退役的东西不许靠 import * 悄悄回来)",
+      not re.search(r"^def\s+claim\b", kt_src, re.M))
 
 # ── 7b. 看板面闭集(ADR 0083 + 放行三动作)——「顺手再加一个」的防线 ──────────────
 # ADR 0083 修订了 ADR 0079 的一条边界(看板原语可进 Bot 面),放行**恰好九个**:
@@ -318,6 +330,7 @@ check("PANEL_SURFACE 的看板部分恰好 = BOARD_INTENTS(不多不少)",
       (BOT & {t for t in BOT if t.startswith("kanban_")}) == set(P.BOARD_INTENTS) - {"memory_write"}
       and set(P.BOARD_INTENTS) <= BOT,
       f"实得 {sorted(t for t in BOT if t.startswith('kanban_'))}")
+# 两个工具本身都已退役(ADR 0112),这条从"别放进来"退成"别复活"——判据不变,仍恒为真。
 check("Bot 面**永不**含 claim/sweep(claim 与 dispatcher 抢 run · sweep 是家务)",
       not ({"kanban_claim", "kanban_sweep"} & BOT))
 check("BOARD_INTENTS 的每个工具都在 cockpit_api 里真实定义(声明↔现实不漂移)",
@@ -325,21 +338,28 @@ check("BOARD_INTENTS 的每个工具都在 cockpit_api 里真实定义(声明↔
       "闭集里声明了但没实现的工具会让 Bot 面凭空少能力")
 check("BOARD_INTENTS ⊆ DEMOTED(座舱面也必须有,否则 founder 反而比 Bot 少)",
       set(P.BOARD_INTENTS) <= set(P.DEMOTED))
-check("kanban_card 的 run-id 守卫句柄从 native get 原样穿透",
-    '"current_run_id": getattr(t, "current_run_id", None)' in kt_src
-    and 'raw.get("current_run_id")' in cockpit_src)
-# 放行三动作的 native 实现必须真在 kanban_tools 里(闭集声明了、wrapper 也在,
-# 但底层没有 = 运行期才炸)。同时钉住「不自动重试」的守卫返回形状。
-check("放行三动作在 kanban_tools 里有 native 实现",
+# ★ run-id 守卫句柄的**源换了,语义没换**(ADR 0112)。改造前它从 Hermes 卡上的
+#   `current_run_id` 列穿透;新后端里卡上**没有也不该有** run 字段(运行期事实写进
+#   markdown 会与 `oc.db` 打架),权威是 `work_lease` 的租约,`card_observation` 是那口。
+#   钉住的是"kanban_card 必须真的取到一个句柄",不是"它从哪个字段取"。
+check("kanban_card 的 run-id 守卫句柄从租约(card_observation)取,不再读 Hermes 列名",
+      'K.card_observation' in cockpit_src
+      and 'raw.get("current_run_id")' not in cockpit_src)
+# 放行三动作的实现必须真在门面链上(闭集声明了、wrapper 也在,但底层没有 = 运行期才炸)。
+check("放行三动作在门面链上有实现",
       all(re.search(rf"^def\s+{fn}\b", kt_src, re.M)
           for fn in ("unblock", "reassign", "set_priority")))
+# 「不自动重试」的守卫返回形状:写闸现在是 `kanban_backlog_run._gate`(判的是租约,
+# 不再是 Hermes 的 run-id 列比对),但吐 `stale: True` 让调用方禁止重试这条不变。
 check("放行三动作共用陈旧守卫且会吐 stale(禁止自动重试,ADR 0083 §4)",
-      "def _guard_card(" in kt_src and kt_src.count('"stale": True') >= 3)
-check("unblock 不自己写 status —— 交给 recompute_ready 按依赖判",
-      "kb.unblock_task(conn, task_id)" in kt_src
-      and "UPDATE tasks SET status" not in kt_src.split("def unblock(")[1].split("def reassign(")[0])
+      "def _gate(" in kt_src and kt_src.count('"stale": True') >= 3)
+check("unblock 不自己写 ready —— ready 是 DAG 现算的派生量,存一个会与算的打架",
+      'F.set_status(task_id, "todo"' in kt_src
+      and '"ready"' not in kt_src.split("def unblock(")[1].split("def cancel(")[0]
+                                 .split('return {"ok": True')[0])
 check("reassign 拒绝 running 卡(不造『看起来归 A、实际 B 在跑』的卡)",
-      'if t.status == "running"' in kt_src.split("def reassign(")[1].split("def set_priority(")[0])
+      'if before.get("status") == "running"'
+      in kt_src.split("def reassign(")[1].split("def set_priority(")[0])
 
 # ── 8. 运行档:实际注册集 == 声明面(有 mcp 包才跑)─────────────────────────────
 try:

@@ -1,7 +1,7 @@
 {
   "cockpit_revision": "sha256:e53ddc1a07b012900890e3c8bc41dd2b9114a830aaa8085b0c59b34f1bc8c53b",
   "counts": {
-    "brain_tools": 109,
+    "brain_tools": 108,
     "cockpit_nav_keys": 13,
     "commands": 10,
     "current_design": 62,
@@ -41,7 +41,6 @@
       "kanban_block",
       "kanban_cancel",
       "kanban_card",
-      "kanban_claim",
       "kanban_comment",
       "kanban_complete",
       "kanban_priority",
@@ -287,5 +286,5 @@
     ]
   },
   "schema_version": 1,
-  "source_revision": "sha256:06dd61cb3d5e4376d9056c941d150dcf54ae548ce02592e20067e3bf573c6b82"
+  "source_revision": "sha256:8258b1496817d2f8eb005322be2de4b122c49d3e4e37d0612f2c0f2570f7a489"
 }

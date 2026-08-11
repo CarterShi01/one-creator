@@ -111,18 +111,14 @@ def register(mcp, *, io, persona=None, tools=None):
             return sc
         return await io(K.block, task_id, reason, expected_run_id=expected_run_id, board=sc["board"])
 
-    @expose("kanban_claim")
-    async def kanban_claim(task_id: str, project: str | None = None,
-                           board: str | None = None, claimer: str = "claude-code",
-                           ctx: Context | None = None) -> dict:
-        """(座舱手动)Atomically take a READY card (ready->running)。返回 run_id。Happy-path 由 bridge
-        代持认领(手经 work_next 拿已代持卡);此为创始人/调试兜底。"""
-        if not PERSONA.is_orchestrator():
-            return PERSONA.denied("kanban_claim")
-        sc = await P.resolve(ctx, project=project, board=board)
-        if "error" in sc:
-            return sc
-        return await io(K.claim, task_id, board=sc["board"], claimer=claimer)
+    # 删于 2026-08-11:`kanban_claim`(ADR 0112)。`kanban_tools.claim` 随 Hermes kanban 一起退。
+    #
+    # ⚠️ 它在删除前是**跨后端串写**的:默认后端已经是 backlog,而 `claim` 没有 Backlog 实现,
+    #    `import *` 覆盖不到它 —— 于是这个工具按下去会把 ready→running 写进 **Hermes 的
+    #    kanban.db**,而板上的卡在 Backlog 里。不报错,只是写去了没人读的地方。
+    #
+    # 新执行面里没有这个动作可做:「在飞」是**租约**的事,卡状态不变(ADR 0110 §⑨),
+    # 领卡走 `work_lease.pull_next`(`/work` 面),不存在一个原子的 ready→running 跃迁。
 
     @expose("kanban_comment")
     async def kanban_comment(task_id: str, body: str, project: str | None = None,
@@ -255,15 +251,26 @@ def register(mcp, *, io, persona=None, tools=None):
         raw = await io(K.get, task_id, board=sc["board"])
         if not isinstance(raw, dict) or raw.get("error"):
             return raw
-        run_id = raw.get("current_run_id")
+        # ★ run_id 的源换了(ADR 0112),语义没换:它仍然是「写动作要原样回传的守卫句柄」。
+        #
+        # 改造前这里从 `raw` 上读 Hermes 的 `current_run_id` 列 —— 而卡这一层
+        # 在新后端里**没有也不该有** run 字段(运行期事实写进 markdown 会与 `oc.db` 打架)。
+        # 于是它恒取到 None,`kanban_complete/block` 拿不到句柄 ⇒ **run-id 守卫恒空转**,
+        # 而守卫空转是静默的:迟到的完成会被照常写进去。
+        #
+        # 新的权威是**租约**(`work_lease`),`card_observation` 就是读它的那一口。
+        # ⚠️ 不再做 `isinstance(int)` 收窄:`work_lease.verify` 是按 `str()` 比的,
+        #    run_id 对它是不透明句柄;按 int 过滤会把合法的字符串 run 打成 None。
+        obs = await io(K.card_observation, task_id, board=sc["board"])
+        run_id = ((obs.get("card") or {}).get("run_id")
+                  if isinstance(obs, dict) and not obs.get("error") else None)
         return {
             "id": str(raw.get("id")),
             "title": raw.get("title") or "",
             "status": raw.get("status"),
             "assignee": raw.get("assignee"),
             "priority": raw.get("priority"),
-            # 写动作要原样回传它做 run-id 守卫(ADR 0010);拿不到是 None,不是 0。
-            "run_id": run_id if isinstance(run_id, int) and not isinstance(run_id, bool) else None,
+            "run_id": run_id,
             "body": raw.get("body"),
             "result": raw.get("result"),
             "parents": [{"id": str(p.get("id")), "result": p.get("result")}

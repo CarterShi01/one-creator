@@ -38,9 +38,23 @@ os.environ.setdefault("OC_HERMES_SRC",
 if os.environ["OC_HERMES_SRC"] not in sys.path:
     sys.path.insert(0, os.environ["OC_HERMES_SRC"])
 
-import kanban_tools as K       # noqa: E402
+import execution_adapter as ADAPTER  # noqa: E402
 import plan_tools as PT        # noqa: E402
 from hermes_cli import kanban_db as kb  # noqa: E402
+
+# ⚠️ 2026-08-11(ADR 0112):连接从 `kanban_tools._open` 换成 `execution_adapter.open_connection`。
+#
+# `kanban_tools` 已退成 Backlog + `oc.db` 的纯门面,`_open` 随 Hermes 实现一起删了。
+# **但 `plan_tools` 还没迁** —— 它至今直调 `kb.decompose_triage_task` / `create_task` /
+# `link_tasks` / `recompute_ready`,写的是 Hermes 的 `kanban.db`。本文件测的是它,
+# 所以夹具**必须**仍是 Hermes,不能跟着门面换。
+#
+# 这不是本测试的取舍,是**生产上一个仍然开着的口子**:`workitem_service.bind_root` 建的
+# root 卡在 Backlog,而 `plan_for_root` 拿那个 id 去 Hermes 库里 `get_task` —— 查不到。
+# 见 docs/TODO.md「plan_tools 仍在 Hermes 上」。等它迁完,本文件跟着迁,
+# `execution_adapter` 与 `hermes_native.kb()` 才能真的删掉。
+_open = lambda board, db_path: ADAPTER.open_connection(  # noqa: E731
+    board=board, db_path=db_path, kb_module=kb)
 
 results = []
 
@@ -52,13 +66,13 @@ def check(name, cond, detail=""):
 
 def _links(db):
     """`{(parent, child)}` —— 语义是 child **依赖** parent。"""
-    with K._open(None, db) as conn:
+    with _open(None, db) as conn:
         return {(r["parent_id"], r["child_id"])
                 for r in conn.execute("SELECT parent_id, child_id FROM task_links").fetchall()}
 
 
 def _status(db, tid):
-    with K._open(None, db) as conn:
+    with _open(None, db) as conn:
         t = kb.get_task(conn, tid)
         return str(getattr(t, "status", "") or "")
 
@@ -68,7 +82,7 @@ def main():
     db = os.path.join(tmp, "board.db")
     try:
         # 首次拆:root(triage) + 一张子卡 A
-        with K._open(None, db) as conn:
+        with _open(None, db) as conn:
             root = kb.create_task(conn, title="ROOT", assignee="dev", triage=True)
             kids = kb.decompose_triage_task(conn, root, root_assignee="dev",
                                             children=[{"title": "A", "assignee": "dev"}])
@@ -114,7 +128,7 @@ def main():
               f"C={by_title.get('C')} D={by_title.get('D')}")
 
         # 终态 root 明确报错,不静默无操作
-        with K._open(None, db) as conn:
+        with _open(None, db) as conn:
             conn.execute("UPDATE tasks SET status='done' WHERE id=?", (root,))
             conn.commit()
         res3 = PT.extend_plan([{"title": "E"}], board=None, root_id=root, db_path=db)

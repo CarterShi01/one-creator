@@ -279,7 +279,7 @@ HAND_SURFACE = frozenset({
 # 降级原语 = 从手面移出的写/家务原始工具,保留旧名,只 cockpit 注册(founder 控制台)。
 # 注:看板只读 list/list_ready/boards/digest 与 my_work 不在此 —— 它们折进 recall_board(persona-aware)。
 DEMOTED = frozenset({
-    "kanban_complete", "kanban_block", "kanban_claim", "kanban_comment", "kanban_cancel",
+    "kanban_complete", "kanban_block", "kanban_comment", "kanban_cancel",
     "memory_write", "memory_ingest_adr",
     "kanban_subgraph", "kanban_card",
     "kanban_unblock", "kanban_reassign", "kanban_priority",
@@ -330,7 +330,8 @@ CONTEXT = frozenset({"context_read"})
 #
 # 均**不放行**(理由见 ADR 0083 §3,别顺手加回来):
 #   · kanban_claim —— 认领是**执行手**的动作;人去 claim 会与 Hermes dispatcher 抢同一个 run,
-#     造出一张没有执行者的 running 卡;
+#     造出一张没有执行者的 running 卡;(2026-08-11:这个工具本身已随 Hermes kanban 退役,
+#     领卡改走 `work_lease.pull_next` 拿租约 —— 判据仍成立,只是已经没有东西可放行了。ADR 0112)
 #   · kanban_sweep —— 家务原语,不是工作面;(2026-08-11 已随 housekeeping 退役,ADR 0112)
 #   · 改依赖边 —— 改图 = 改执行计划,风险等级完全不同。
 #

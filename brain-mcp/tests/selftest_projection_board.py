@@ -119,11 +119,18 @@ def _read(basename):
     return ""
 
 
-kt = _read("kanban_tools.py")
+# ⚠️ 断言的落点搬了(ADR 0112):`kanban_tools.py` 已退成纯 re-export,实现住在两个
+#    后端模块里。在它的源文本里 grep `def subgraph(` 会永远红 —— 那不是契约破了,
+#    是这道闸看错了地方。`kanban_tools` 无条件 `import *` 那两个,所以
+#    「定义在其中之一」== 「门面上导出」。
+kt = "\n".join(_read(f) for f in (
+    "kanban_tools.py", "kanban_backlog_facade.py", "kanban_backlog_run.py"))
 check("kanban_tools 仍导出 subgraph", "def subgraph(" in kt)
 check("kanban_tools 导出 graph_roots(ADR 0083 新增)", "def graph_roots(" in kt)
 
 ad = _read("kanban.py")
+# `claim` / `sweep` 已随 Hermes kanban 退役(ADR 0112),留在这张表里是**故意**的:
+# 这条闸守的是"只读适配器不许调写工具",退役的名字留着才能拦住"顺手复活一个"。
 WRITE_TOOLS = ("complete(", "block(", "claim(", "cancel(", "comment(", "sweep(")
 wrote = [t for t in WRITE_TOOLS if re.search(r"K\.\w*" + re.escape(t), ad)]
 check("adapters/kanban 仍是只读(不调任何写工具)", not wrote, f"发现写调用: {wrote}")

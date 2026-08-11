@@ -39,6 +39,11 @@ def wire():
     resource_tools.register_project_dir(projects_registry.project_dir)
     workitem_dispatch.register_project_members(projects_registry.members_of)
     workitem_dispatch.register_role_executor(team_tools.role_executor)
+    # ⚠️ **这是「谁是外部手」的唯一注册点。** 改造前它与下面 `register_run_plane(
+    #    role_executor=…)` 并存,各写各的状态(`kanban_tools._PORTS` vs
+    #    `kanban_backlog_run._PLANE`),只改一处就会让门面与执行面对同一个角色给出不同答案
+    #    —— 而后果是静默的(`awaiting_hand` 与 `active_runs.holder` 各判各的)。
+    #    现在 `kanban_tools.register_role_executor` 转发到 run 面那一份,下面不再重复传。
     kanban_tools.register_role_executor(team_tools.role_executor)
     team_drafts.register_team_upsert(declare_api.team_upsert)
     plan_tools.register_workitem_service_factory(workitem_service.WorkItemService)
@@ -65,10 +70,10 @@ def wire():
     #    `kanban_tools` 末尾那个开关的事。在这里加条件 = 把同一个决定写在两处,迟早漂。
     import kanban_backlog_run
     import run_outbox
-    import team_tools as _team
     import work_lease
-    kanban_backlog_run.register_run_plane(lease=work_lease, outbox=run_outbox,
-                                          role_executor=_team.role_executor)
+    # `role_executor` 不在这里传 —— 它的唯一注册点是上面那行
+    # `kanban_tools.register_role_executor`(本函数转发到同一个 `_PLANE`)。
+    kanban_backlog_run.register_run_plane(lease=work_lease, outbox=run_outbox)
     workitem_service.configure_ports(
         kanban_factory=lambda: kanban_tools,
         record_append=records_tools.append,
