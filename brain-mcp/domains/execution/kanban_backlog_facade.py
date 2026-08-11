@@ -141,6 +141,28 @@ def boards():
     return {"boards": known, "current": os.environ.get("HERMES_KANBAN_BOARD") or None}
 
 
+def ensure_board(slug):
+    """确保这块板的 Backlog project 已初始化,幂等。
+
+    给「第一次把某个单元当板用」的调用点用(今天只有一处:
+    `workitem_service.bind_root` 第一次给一件新 WorkItem 建 root 卡)。
+
+    ⚠️ Hermes 时代板"不需要显式创建"(`connect()` 会自动 provision)。新后端不是 ——
+    `create_card` 只会 `backlog task create`,**不会**自己 `backlog init`;
+    单元的目录骨架(`memory_center.create_unit`)也只建 Context 那几个子目录,
+    不碰 `backlog/`。两边都不做,`bind_root` 建卡时 CLI 会因为项目未初始化而失败。
+    这个函数补上那一步,且是**唯一**补的地方:按 ADR 0087「一个 WorkItem 一块板」,
+    没有第二个「首次用某单元当板」的场景。
+
+    已初始化就直接放行(按 `tasks_dir` 是否已存在判断,不重复调 `init`——
+    `backlog init` 对已初始化的目录什么行为没验证过,不去赌它是幂等的)。
+    """
+    project, unit = _split(slug)
+    if os.path.isdir(B.tasks_dir(project, unit)):
+        return {"ok": True, "already": True}
+    return B.init_unit(project, unit)
+
+
 # ── ⚠️ 返回形状必须与 `kanban_tools` 逐字一致,不只是参数名 ────────────────────
 #
 # 签名对齐闸(`selftest_kanban_facade` ①-2)比的是**参数名与顺序**,它看不见返回值。

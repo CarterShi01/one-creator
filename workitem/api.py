@@ -296,13 +296,29 @@ def validation_errors(document, *, project_refs=None, goal_refs=None, role_refs=
     if board_refs_by_project is not None:
         expected_board = board_refs_by_project.get(project_ref)
         # 板有**两种**合法归属(ADR 0087 修订):
-        #   ① 自己的板 `kanban://<wi_id>` —— 新建 WorkItem 的常态,一个活一块板;
-        #   ② 项目板 —— 存量记录。Hermes **没有跨板搬卡的原语**,所以老 WorkItem 的
+        #   ① 自己的板 —— 新建 WorkItem 的常态,一个活一块板;
+        #   ② 项目板 —— 存量记录,或 Context 已迁到 `work://` 但 root card 仍留在
+        #      项目板上的混合态。Hermes **没有跨板搬卡的原语**,所以老 WorkItem 的
         #      root card 永远留在项目板上,混合模式是**永久**的、不是过渡期。
         # 因此这里必须是集合成员判断,不能是等式 —— 写成等式会让存量 WorkItem
         # 在每一次 update/accept/cancel 上校验失败,即**整体冻死**。
-        own_board = "kanban://%s" % document.get("id")
-        allowed = {own_board} | ({expected_board} if expected_board else set())
+        #
+        # ⚠️ 2026-08-11 订正(ADR 0112 收尾复查发现,第三处独立犯同一个错的地方——
+        # `workitem/manager.py::_reject_unknown_refs` 与 `workitem.schema.json` 已先
+        # 修过):「自己的板」原来独立拼 `kanban://<id>`(单段,Hermes 板名的形状)。
+        # 板**就是** WorkItem 自己的 Context 单元(ADR 0110 §4-3),所以不该独立算,
+        # 该直接从 `context.root_ref` 派生(只换 scheme,路径逐字相同)——两个 ref
+        # 天生该是同一个答案,算两次就会算出两个。
+        #
+        # ★ 这条今天在生产里是**死代码路径**(唯一带真实 `board_refs_by_project` 调用
+        # 这个函数的生产调用点 `WorkItemService._validate` 从未被谁调用过——`create()`
+        # 删于 G8,这个校验帮手一起该删没删),但 `workitem/workitem-ops/
+        # validate_workitems.py` 与手工审计仍在直调它,错的判据不该留着等它被接回去。
+        root_ref_ctx = str((document.get("context") or {}).get("root_ref") or "")
+        own_board = ("kanban://" + root_ref_ctx[len("work://"):]
+                    if root_ref_ctx.startswith("work://") else None)
+        allowed = ({own_board} if own_board else set()) | (
+            {expected_board} if expected_board else set())
         if board_ref not in allowed:
             errors.append("runtime.board_ref must be the WorkItem's own board or the Project board")
     if root_ref and not root_ref.startswith(str(board_ref or "") + "/"):

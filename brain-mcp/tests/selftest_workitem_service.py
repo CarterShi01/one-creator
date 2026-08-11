@@ -92,13 +92,19 @@ def main():
         assert first["deduped"] is False
         item = first["workitem"]
         ref = "workitem://one-creator/%s" % item["id"]
-        # 一个 WorkItem 一块板(ADR 0087 修订):板名 = WorkItem id,不再是项目板。
-        assert item["runtime"] == {
-            "board_ref": "kanban://%s" % item["id"], "root_card_ref": None,
-            "binding_state": "pending", "last_error": None}
         # 新建的活落 `work://`(中心 Memory 空间);存量 `repo://` 仍合法但不再生成。
         assert item["context"]["root_ref"].startswith(
             "work://one-creator/%s-" % item["id"]), item["context"]["root_ref"]
+        # 一个 WorkItem 一块板(ADR 0087 修订):板**就是** WorkItem 自己的 Context 单元
+        # (backlog_dir 嵌在 unit_dir 里,ADR 0110 §4-3)——所以 board_ref 的路径部分
+        # 必须与 context.root_ref 的路径部分逐字相同(只换 scheme)。
+        # 2026-08-11 订正(ADR 0112 收尾复查发现):这条原来断言 `board_ref` = 单段
+        # `kanban://<id>`,与 `context.root_ref` 的单元名(`<id>-<title_slug>`)不是
+        # 同一个单元 —— 那正是让每一件 WorkItem 都绑不上 root 卡的根因。
+        expected_unit = item["context"]["root_ref"][len("work://one-creator/"):]
+        assert item["runtime"] == {
+            "board_ref": "kanban://one-creator/%s" % expected_unit,
+            "root_card_ref": None, "binding_state": "pending", "last_error": None}
         # ★ storage-convergence M3:context 只剩**身份 + revision**。
         #   位置四字段(origin_hand_ref/locations/shared_at/shared_revision)已删除 ——
         #   Memory 中心化之后位置是**常量**,而那四个字段存在的唯一理由是"位置是状态"。

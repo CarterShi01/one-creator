@@ -385,16 +385,21 @@ def instantiate(wf, *, board=None, project_ref=None, overrides=None, run_id=None
         # 这里**响亮失败**而不是留一个 `AttributeError`:后者看起来像代码 bug,
         # 会让人去查拼写;而真实情况是一条**没迁完的路**,该被当成迁移缺口处理。
         #
-        # ⚠️ 就算把建图函数换成 `backlog_backend.create_graph`,**这条路现在也仍然跑不通**:
-        #    WorkItem 的 `board_ref` 是单段 `kanban://wi_<id>`(`workitem/manager.py`,
-        #    且 `model.BOARD_REF` 的 pattern **不允许斜杠**),而新后端的板是
-        #    `<project>/<unit>` 两段。两者结构上不兼容,要先裁决板 ref 的形状。
-        #    详见 docs/TODO.md「WorkItem 的 board_ref 与新后端的板 slug 结构不兼容」。
+        # ★ 2026-08-11 订正:上一版这里写「就算换成 `create_graph` 也跑不通,因为
+        #   WorkItem 的 board_ref 与新后端板 slug 结构不兼容」—— **那条已经修好**
+        #   (`workitem/manager.py` 的 `board_ref` 现在正是 `<project>/wi_<id>-<slug>`
+        #   两段,与新后端逐字匹配)。真正剩下的缺口只有一个:**没有等价的建图函数**。
+        #   `backlog_backend.create_graph` 只会建一批**平行**的子卡,不认 workflow 的
+        #   v2 列(`workflow_template_id`/`current_step_key`)也不认 HITL sticky-block
+        #   手闸 —— 这两个概念在 Backlog 卡模型里还没有落点,是一次独立的设计裁决,
+        #   不是把函数名换掉就能过。详见 docs/TODO.md「Workflow 建图路径断在
+        #   instantiate_template_graph」。
         raise RuntimeError(
-            "workflow instantiate 尚未迁到新执行面(ADR 0112):"
+            "workflow instantiate 的 children 半边尚未迁到新执行面(ADR 0112):"
             "`kanban_tools.instantiate_template_graph` 已随 Hermes kanban 退役,"
-            "而 WorkItem 的 board_ref(单段 `wi_<id>`)与新后端的板 slug(`<project>/<unit>`)"
-            "结构不兼容 —— 见 docs/TODO.md。可显式传 `graph_writer=` 绕过本默认值。")
+            "而新后端没有等价物 —— workflow 的 v2 列与 HITL sticky-block 手闸在 Backlog"
+            "卡模型里还没有落点,不是换个函数名就能接上。见 docs/TODO.md。"
+            "可显式传 `graph_writer=` 绕过本默认值。")
     graph = graph_writer(
         root_id, children, name,
         (manifest["execution_policy"].get("coordinator_role_ref") or "agent://cto")[len("agent://"):],

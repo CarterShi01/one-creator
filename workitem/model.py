@@ -47,9 +47,26 @@ WORK_REF = (r"^work://[a-z0-9](?:[a-z0-9._-]{0,62}[a-z0-9])?/"
             r"wi_[a-z0-9][a-z0-9._-]*-[a-z0-9][a-z0-9-]*$")
 WORK_PATH_REF = (r"^work://[a-z0-9](?:[a-z0-9._-]{0,62}[a-z0-9])?/"
                  r"wi_[a-z0-9][a-z0-9._-]*-[a-z0-9][a-z0-9-]*/[^ ?#]{1,255}$")
-BOARD_REF = r"^kanban://[A-Za-z0-9][A-Za-z0-9._~-]{0,127}$"
-CARD_REF = (r"^kanban://[A-Za-z0-9][A-Za-z0-9._~-]{0,127}/"
-            r"[A-Za-z0-9][A-Za-z0-9._~-]{0,127}$")
+# ⚠️ 2026-08-11 订正(ADR 0112 收尾):**新后端下两条都要加一档,不是整段替换。**
+#
+# 「一个 WorkItem 一块板」(ADR 0087)的板现在必须是 `<project>/<unit>` 两段
+# (板就是 WorkItem 自己的 Context 单元,ADR 0110 §4-3),所以两条各加一个
+# 逐字镜像 `WORK_REF`/`WORK_PATH_REF` 的 `<project>/wi_<id>-<slug>[/card_id]` 分支,
+# 保证「own board」这个档永远与 `context.root_ref` 指向同一个单元。
+#
+# **旧的单段档必须留着,不能删** —— `manager.py::_reject_unknown_refs` 的注释原话:
+# 「Hermes 没有跨板搬卡的原语,所以存量 WorkItem 的 root card 永远留在项目板上,
+# 混合模式是**永久的**」。项目板今天仍是单段裸 slug(它是不是也该换形状是另一个
+# 尚未裁决的问题,见 docs/TODO.md「项目 slug 与单元板 slug 粒度错配」,不在这里预判)。
+# 删掉单段档会让每一件混合模式的存量 WorkItem 在下一次写时校验直接炸。
+_LEGACY_BOARD_REF = r"kanban://[A-Za-z0-9][A-Za-z0-9._~-]{0,127}"
+_LEGACY_CARD_REF = (r"kanban://[A-Za-z0-9][A-Za-z0-9._~-]{0,127}/"
+                    r"[A-Za-z0-9][A-Za-z0-9._~-]{0,127}")
+_WI_BOARD_REF = (r"kanban://[a-z0-9](?:[a-z0-9._-]{0,62}[a-z0-9])?/"
+                r"wi_[a-z0-9][a-z0-9._-]*-[a-z0-9][a-z0-9-]*")
+_WI_CARD_REF = _WI_BOARD_REF + r"/[A-Za-z0-9][A-Za-z0-9._~-]{0,127}"
+BOARD_REF = r"^(?:%s)$|^(?:%s)$" % (_LEGACY_BOARD_REF, _WI_BOARD_REF)
+CARD_REF = r"^(?:%s)$|^(?:%s)$" % (_LEGACY_CARD_REF, _WI_CARD_REF)
 WORKFLOW_REF = r"^workflow://[a-z0-9](?:[a-z0-9._-]{0,126}[a-z0-9])?$"
 SLUG_VALUE = SLUG
 LEDGER_REF = r"^(new|(?:success|constraint|premise|not_this):[0-9]{1,3})$"

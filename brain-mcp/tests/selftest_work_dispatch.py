@@ -35,14 +35,20 @@ def check(desc, cond, got=None):
 
 # ── 归属解析(用假的 store / members,不碰真数据)────────────────────────────
 class FakeStore:
-    """两件活:wi_alpha 归 carter,wi_beta 归 tseme。"""
+    """两件活:wi_alpha 归 carter,wi_beta 归 tseme。
+
+    板是 `<project>/<unit>` 两段(ADR 0110 §4-3),不再是裸 `wi_<id>`
+    (2026-08-11 订正,ADR 0112 收尾复查发现:旧夹具用的单段形状让
+    `_WI_BOARD` 的判据测不出真实的可见性回归 —— 单段永远不匹配两段正则,
+    于是 WorkItem 活板会整体落进"项目板未声明 members → 可见"分支)。
+    """
 
     def list(self, project_ref=None):
         return {"items": [
             {"id": "wi_alpha", "created_by_ref": "principal://carter",
-             "runtime": {"board_ref": "kanban://wi_alpha"}},
+             "runtime": {"board_ref": "kanban://demo-proj/wi_alpha"}},
             {"id": "wi_beta", "created_by_ref": "principal://tseme",
-             "runtime": {"board_ref": "kanban://wi_beta"}},
+             "runtime": {"board_ref": "kanban://demo-proj/wi_beta"}},
         ], "errors": []}
 
 
@@ -57,8 +63,10 @@ def resolver():
     return DISPATCH.OwnerResolver(store=FakeStore(), members_of=members_of)
 
 
-check("活板 → WorkItem 的 owner", resolver().owner_of_board("wi_alpha") == "carter")
-check("另一件活板 → 另一个 owner", resolver().owner_of_board("wi_beta") == "tseme")
+check("活板 → WorkItem 的 owner",
+      resolver().owner_of_board("demo-proj/wi_alpha") == "carter")
+check("另一件活板 → 另一个 owner",
+      resolver().owner_of_board("demo-proj/wi_beta") == "tseme")
 check("项目板 + 唯一成员 → 归他", resolver().owner_of_board("solo-proj") == "carter")
 check("★ 项目板 + 多成员 → **不猜**(判不出比猜错好)",
       resolver().owner_of_board("shared-proj") == "")
@@ -70,10 +78,11 @@ check("未知 board → 判不出", resolver().owner_of_board("no-such-board") =
 # 0091 §2:**owner(排他)决定谁能改/撤/领;visibility(可共享)决定谁能看。**
 # 所以下面这组断言里,`shared-proj` 对两个人都**可见**(显式共享),
 # 但它的 `owner_of_board` 仍然是 ""(上面那条"多成员不猜"照旧成立)——两者并行不悖。
-check("① 活板:自己的可见", resolver().visible("wi_alpha", "carter") is True)
-check("① 活板:**别人的不可见**(硬边界)", resolver().visible("wi_alpha", "tseme") is False)
+check("① 活板:自己的可见", resolver().visible("demo-proj/wi_alpha", "carter") is True)
+check("① 活板:**别人的不可见**(硬边界)",
+      resolver().visible("demo-proj/wi_alpha", "tseme") is False)
 check("① 活板:归属判不出 → 不可见(fail-closed)",
-      resolver().visible("wi_nobody", "carter") is False)
+      resolver().visible("demo-proj/wi_nobody", "carter") is False)
 check("② 项目板 + 声明了 members + 我在里面 → 可见",
       resolver().visible("solo-proj", "carter") is True)
 check("② 项目板 + 声明了 members + **我不在里面 → 不可见**",
@@ -89,11 +98,13 @@ check("② 声明了 members 但是空列表 → 视同未分区(与未声明同
 check("③ **匿名一律不可见**(ADR 0091:认不出身份=匿名,不是创始人)",
       resolver().visible("solo-proj", None) is False
       and resolver().visible("no-such-board", "") is False)
-check("③ 匿名对活板同样不可见", resolver().visible("wi_alpha", None) is False)
+check("③ 匿名对活板同样不可见", resolver().visible("demo-proj/wi_alpha", None) is False)
 check("空 board 名 → 不可见(不当成通配)", resolver().visible("", "carter") is False)
 check("模块级 can_see 与 resolver().visible 同义",
-      DISPATCH.can_see("wi_alpha", "carter", store=FakeStore(), members_of=members_of) is True
-      and DISPATCH.can_see("wi_alpha", "tseme", store=FakeStore(), members_of=members_of) is False)
+      DISPATCH.can_see("demo-proj/wi_alpha", "carter",
+                       store=FakeStore(), members_of=members_of) is True
+      and DISPATCH.can_see("demo-proj/wi_alpha", "tseme",
+                           store=FakeStore(), members_of=members_of) is False)
 
 # ── ★ 复杂度:一次调用里 WorkItem store 只列一次 ────────────────────────────────
 #
@@ -114,14 +125,15 @@ class CountingStore(FakeStore):
 
 _cs = CountingStore()
 _r = DISPATCH.OwnerResolver(store=_cs, members_of=members_of)
-for _b in ("wi_alpha", "wi_beta", "wi_gamma", "solo-proj", "shared-proj", "wi_alpha"):
+for _b in ("demo-proj/wi_alpha", "demo-proj/wi_beta", "demo-proj/wi_gamma",
+           "solo-proj", "shared-proj", "demo-proj/wi_alpha"):
     _r.visible(_b, "carter")
 check("★ 一次调用里 WorkItem store 只列**一次**(问 6 块板也只列 1 次)",
       _cs.calls == 1, _cs.calls)
 
 _cs2 = CountingStore()
 _r2 = DISPATCH.OwnerResolver(store=_cs2, members_of=members_of)
-for _b in ("wi_alpha", "wi_beta", "wi_alpha"):
+for _b in ("demo-proj/wi_alpha", "demo-proj/wi_beta", "demo-proj/wi_alpha"):
     _r2.owner_of_board(_b)
 check("owner_of_board 走同一份索引,不各列各的", _cs2.calls == 1, _cs2.calls)
 
@@ -140,8 +152,8 @@ for _ in range(5):
 check("同一块项目板的成员名单只查一次(逐次调用内记忆化)", len(_mcalls) == 1, _mcalls)
 
 CARDS = [
-    {"id": "t1", "board": "wi_alpha"},      # carter 的
-    {"id": "t2", "board": "wi_beta"},       # tseme 的
+    {"id": "t1", "board": "demo-proj/wi_alpha"},  # carter 的
+    {"id": "t2", "board": "demo-proj/wi_beta"},   # tseme 的
     {"id": "t3", "board": "solo-proj"},     # carter 的(唯一成员)
     {"id": "t4", "board": "shared-proj"},   # 判不出
 ]

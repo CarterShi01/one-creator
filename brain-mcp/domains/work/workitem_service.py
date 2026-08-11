@@ -325,6 +325,16 @@ class WorkItemService:
             if card and card.get("status") == "archived":
                 raise WorkItemError("existing WorkItem root Card is archived")
             if card is None:
+                # ★ 2026-08-11(ADR 0112 收尾复查发现):新后端的板**不会自动 provision**
+                #    (Hermes 时代 `connect()` 会,新落点没有等价物)。这块板可能是
+                #    这件 WorkItem 第一次被用到 —— `_ensure_context_unit` 只建了
+                #    Context 的目录骨架,没碰 `backlog/`,所以这里要显式补一步,
+                #    否则下面的 `create()` 会因为 Backlog project 未初始化而失败。
+                ensure = self.kanban().ensure_board(board)
+                if not ensure.get("ok"):
+                    raise WorkItemError(
+                        ensure.get("error") or ensure.get("stderr")
+                        or "board init failed: %s" % board)
                 coordinator = (manifest.get("execution_policy") or {}).get("coordinator_role_ref")
                 assignee = coordinator[len("agent://"):] if coordinator else None
                 created = self.kanban().create(

@@ -12,8 +12,9 @@
       "pattern": "^workitem://[a-z0-9](?:[a-z0-9._-]{0,62}[a-z0-9])?/wi_[a-z0-9](?:[a-z0-9._-]{0,126}[a-z0-9])?$"
     },
     "cardRef": {
+      "description": "2026-08-11 (ADR 0112): two accepted shapes, same reasoning as workitem.schema.json's kanbanCardRef. The legacy 2-segment shape (kanban://<board>/<card_id>) covers the permanent Hermes mixed mode (pre-ADR-0087 root Cards stay on their Project board); the 3-segment shape covers cards on a WorkItem's own execution board (kanban://<project>/wi_<id>-<slug>/<card_id>), which producer_card_ref must be able to name once artifacts get attributed to cards created there.",
       "type": "string",
-      "pattern": "^kanban://[A-Za-z0-9][A-Za-z0-9._~-]{0,127}/[A-Za-z0-9][A-Za-z0-9._~-]{0,127}$"
+      "pattern": "^kanban://[A-Za-z0-9][A-Za-z0-9._~-]{0,127}/[A-Za-z0-9][A-Za-z0-9._~-]{0,127}$|^kanban://[a-z0-9](?:[a-z0-9._-]{0,62}[a-z0-9])?/wi_[a-z0-9][a-z0-9._-]*-[a-z0-9][a-z0-9-]*/[A-Za-z0-9][A-Za-z0-9._~-]{0,127}$"
     },
     "roleRef": {
       "type": "string",

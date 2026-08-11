@@ -26,6 +26,10 @@ class FakeKanban:
         self.cancel_calls = 0
         self.cancel_error = None
 
+    def ensure_board(self, slug):
+        """`bind_root` 建卡前的板初始化(ADR 0112 收尾复查补的一步)。假板永远"已存在"。"""
+        return {"ok": True, "already": True}
+
     def find_by_created_by(self, marker, board=None, include_archived=True):
         return {"cards": [dict(card) for card in self.cards.values()
                           if card.get("created_by") == marker]}
@@ -144,9 +148,11 @@ def main():
         item = result["workitem"]
         ref = "workitem://one-creator/%s" % item["id"]
         assert item["runtime"]["binding_state"] == "bound"
-        # 板名 = WorkItem id(ADR 0087 修订),所以 root card ref 要从记录自己的板推,
+        # 板**就是** WorkItem 自己的 Context 单元(ADR 0110 §4-3),所以板名的路径部分
+        # 必须与 context.root_ref 逐字相同(只换 scheme)。root card ref 从记录自己的板推,
         # 不能再写死项目板。
-        assert item["runtime"]["board_ref"] == "kanban://%s" % item["id"]
+        expected_unit = item["context"]["root_ref"][len("work://one-creator/"):]
+        assert item["runtime"]["board_ref"] == "kanban://one-creator/%s" % expected_unit
         assert item["runtime"]["root_card_ref"] == "%s/41" % item["runtime"]["board_ref"]
         assert kanban.create_calls == 1
         again = _wire(runtime).create_with_root(draft(), request_id=REQUEST_ID)

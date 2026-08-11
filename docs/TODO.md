@@ -109,63 +109,96 @@ auto-company 那批提案已有出处(见「目标层/组合层治理」节的�
   `brain-mcp/domains/execution/backlog_backend.py::create_graph` ·
   `brain-mcp/usecases/plan_work.py` · `brain-mcp/tests/selftest_extend_plan.py`
 
-## ★★ WorkItem 的 `board_ref` 与新后端的板 slug **结构不兼容** —— 绑不上 root 卡
+## ~~WorkItem 的 `board_ref` 与新后端的板 slug 结构不兼容~~ ✅ **已修复(2026-08-11,ADR 0112 收尾复查)**
 
-- **状态**:开放(**这是整个 kanban 迁移剩下最大的一件**)· **发现**:2026-08-11 复查时
-- **事实(两边都是硬约束,不是配置)**:
-  - WorkItem 公民生成的是**单段** `kanban://wi_<id>`(`workitem/manager.py:354`),
-    而且 `workitem/model.py:50` 的 `BOARD_REF = r"^kanban://[A-Za-z0-9][A-Za-z0-9._~-]{0,127}$"`
-    **不允许斜杠** —— 就是说 `<project>/<unit>` 形状的 board_ref **过不了公民的 schema 校验**;
-  - 新后端的板必须是**两段** `<project>/<unit>`(`kanban_backlog_facade._split`,缺一半就抛,
-    「猜一个默认 project 会让写错板名变成静默写到别的项目里」)。
-- **后果**:`workitem_service.bind_root` 拿 `board_ref[len("kanban://"):]` = `wi_<id>` 去调
-  `find_by_created_by` → `_split` **ValueError** → 被 `except Exception` 接住 →
-  落 `binding_state="failed"`。**每一件 WorkItem 都绑不上 root 卡**,整条
-  「WorkItem → 卡」的路在新后端下不通。
-  ⚠️ 它**不崩、不报到人面前**,只是在 manifest 里留一个 `failed` + `last_error`。
-- **实证**:`workflows/scripts/selftest_workflow.py` 跑出的原话 ——
-  `ValueError: board 必须是 '<project>/<unit>',实得 'wi_e934b52749a75c209a91ce04cd042362'`,
-  调用栈经 `wiring.py:156 bind_root`。**该错在 ADR 0112 之前就存在**(已用 worktree
-  对基线 `729a2cb8` 复跑确认),是 ADR 0110 阶段 D 翻默认后端时引入的。
-- **为什么之前没人发现**:见下面那条「三个 workflow 选测不在任何闸里」。
-- **下一步**(需要裁决,别自己挑):板 ref 的形状统一到哪一边?
-  ① WorkItem 的 board_ref 改成两段(要同步放宽 `BOARD_REF` pattern、
-     `workitem_dispatch._WI_BOARD` 那个 `^wi_…$` 正则、`board_projects`/`pickup_boards`
-     的解析,以及**存量 manifest 的迁移**);
-  ② 新后端接受单段并自己补 project(**与 `_split` 那句"不猜"的判据直接冲突**);
-  ③ 在 `bind_root` 这一层做映射(`wi_<id>` → `<project>/wi_<id>`,project 从
-     manifest 的 `project_ref` 取)—— 看起来最小,但要确认所有读板名的地方都走同一个映射。
-- **引用**:`workitem/manager.py:354` · `workitem/model.py:50` ·
-  `brain-mcp/domains/work/workitem_service.py:317` ·
-  `brain-mcp/domains/execution/kanban_backlog_facade.py::_split` ·
-  `brain-mcp/domains/work/workitem_dispatch.py:45`
+- **原状**(供归档理解):WorkItem 公民生成的是**单段** `kanban://wi_<id>`
+  (`workitem/manager.py`),而新后端的板必须**两段** `<project>/<unit>`
+  (`kanban_backlog_facade._split`,缺一半就抛,「不猜」)。后果:`bind_root` 拿
+  `board_ref` 去调 `find_by_created_by` → `_split` ValueError → 落 `binding_state="failed"`,
+  **每一件 WorkItem 都绑不上 root 卡**,不崩、不报到人面前。该错早于 ADR 0112
+  (ADR 0110 阶段 D 翻默认后端时引入),直到本次收尾复查才被发现
+  (见「三个 workflow 选测不在任何闸里」——暴露它的测试从没被跑过)。
+- **选了哪个方案**:①「WorkItem 的 board_ref 改成两段」——
+  板**就是** WorkItem 自己的 Context 单元(`backlog_dir` 嵌在 `unit_dir` 里,
+  ADR 0110 §4-3),所以 `board_ref` 不该独立算,该**直接派生自** `context.root_ref`
+  的路径部分(scheme 从 `work://` 换成 `kanban://`,路径逐字相同)。这保证两个 ref
+  永远指向同一个单元,不会出现"context 建了、board 没建对"的分叉。
+- **改了哪些地方**:
+  - `workitem/manager.py::workitem_create` —— `unit = "%s-%s" % (workitem_id,
+    _title_slug(title))` 算一次,两个 ref 共用;
+  - `workitem/manager.py::_reject_unknown_refs` —— "自己的板"改成从
+    `context.root_ref` 派生比对,不再独立拼 `kanban://<id>`;
+  - `workitem/model.py` 的 `BOARD_REF`/`CARD_REF` —— **加一档,不是整段替换**:
+    新增 `<project>/wi_<id>-<slug>[/card_id]` 分支,**保留**原来的单段/两段legacy 档
+    (混合模式是永久的:Hermes 没有跨板搬卡原语,存量 WorkItem 的 root card
+    永远留在项目板上);
+  - `workitem/core/workitem.schema.json` 的 `kanbanBoardRef`/`kanbanCardRef`、
+    `workitem/core/artifact-index.schema.json` 的 `cardRef` —— 同步加档
+    (这是**第二份**独立维护的 JSON Schema,model.py 的字段声明改了不会自动带上它);
+  - `brain-mcp/domains/execution/kanban_backlog_facade.py` 新增 `ensure_board()` ——
+    **补的是另一个真实缺口**:新后端的板不会自动 provision(Hermes 的 `connect()`
+    会),`bind_root` 建第一张卡前要显式 `backlog init` 一次;
+  - `brain-mcp/domains/work/workitem_service.py::bind_root` —— 建卡前调
+    `ensure_board`;
+  - `brain-mcp/domains/work/workitem_dispatch.py::_WI_BOARD` —— 判据正则改成两段
+    (`<project>/wi_<id>...`),**这条本身是一处独立被找到的可见性回归**:旧正则
+    单段永远不匹配新后端的两段板名,导致 WorkItem 执行板整体落进"项目板未声明
+    members → 可见"分支——一活一板本该 fail-closed 的可见性,被静默降级成对任何人可见。
+- **验证**:全库 79 个选测(`brain-mcp/tests/` + `workitem/workitem-ops/selftest_manager.py`)
+  红 0;`selftest_workflow.py` 的 root-半边现在能在真实新后端上端到端建卡成功。
+- **连带修复的测试夹具**:`selftest_ledger` / `selftest_workitem_root` /
+  `selftest_workitem_api` / `selftest_workitem_service` / `selftest_workitem_store` /
+  `selftest_recall_scope` / `selftest_work_dispatch` /
+  `workitem/workitem-ops/selftest_manager.py` —— 全部用的是旧单段 board_ref 夹具,
+  按新形状改写(`selftest_recall_scope`/`selftest_work_dispatch` 的可见性夹具改写后
+  **第一次真正测到**上面那条 `_WI_BOARD` 回归,此前一直因为夹具本身是单段而测不出来)。
 
-## ★ 三个 workflow 选测不在任何闸里 —— 两个红了没人知道
+## ★ workflow 选测不在任何闸里 —— 两个红了没人知道(2026-08-11 收尾复查已处理三个)
 
-- **状态**:开放(可观测缺口)· **发现**:2026-08-11 复查时
-- **事实**:`brain-mcp/run-selftests.sh` 只 glob `brain-mcp/tests/`,而
-  `workflows/scripts/selftest_workflow.py` · `selftest_workflow_graph.py` ·
-  `selftest_workflow_workitem.py` 三个**不在任何 runner / CI 清单里**。
-  前两个在基线 `729a2cb8` 上就已经是红的(worktree 复跑确认),没有任何闸会喊。
+- **状态**:主体已处理,**runner 收编本身仍开放** · **发现**:2026-08-11 复查时
+- **事实**:`brain-mcp/run-selftests.sh` 只 glob `brain-mcp/tests/`,`workflows/scripts/
+  selftest_*.py` 三个**不在任何 runner / CI 清单里**,其中两个在基线 `729a2cb8` 上
+  就已经是红的(worktree 复跑确认),没有任何闸会喊。
 - ⚠️ `workitem_service.py:347` 的注释里其实已经写过一次
   「2026-08-11 实测炸过一次,而那个选测不在 run-selftests 的清单里」—— **发现过、没修**。
-- **下一步**:把 `workflows/scripts/selftest_*.py` 纳入 runner。
-  ⚠️ **纳入即 CI 红**(它们测的是上面那条真实断的路)—— 所以先修那条,或者纳入时
-  明确标成 known-red 并写明为什么,**别为了绿而把它们排除在外**,那正是今天这个状态。
+- **已处理**(同一次收尾复查里顺手做的,不是留给下一轮):
+  · `selftest_workflow_graph.py` **删除** —— 整个文件是拿一个手搓的 Hermes SQLite
+    假件单测 `kanban_tools.instantiate_template_graph`(已退役),与
+    `selftest_hermes_contract`/`selftest_kanban_batch`/`selftest_kanban_export`
+    是同一类「测 Hermes 本身,被测对象没了」,当时清点选测漏了这一个(它在
+    `workflows/` 下,不在 `brain-mcp/tests/` 里,数漏的原因与
+    `instantiate_template_graph` 本身被数漏的原因一样)。
+  · `selftest_workflow.py` **改写** —— 见上面「Workflow 建图路径断在
+    instantiate_template_graph」条,root 半边现在真的测,children 半边测"响亮
+    失败在正确的地方"。
+  · `selftest_workflow_workitem.py` 本来就是绿的(全用 fake,不碰任何后端),不用动。
+- **仍开放**:把这两个仍然存在的 `workflows/scripts/selftest_*.py` 纳入某个 CI/runner
+  清单(它们目前都是绿的,纳入不会带来新红,纯粹是"没人在看"这条本身的缺口)。
 
 ## Workflow 建图路径断在 `instantiate_template_graph`(ADR 0112 的连带)
 
-- **状态**:开放 · **发现**:2026-08-11
+- **状态**:开放 · **发现**:2026-08-11 · **2026-08-11 复查更新**:上面那条 board_ref
+  结构不兼容已经修好,`instantiate()` 的 **root 半边现在真的能建卡**;children 半边
+  (workflow 模板图)仍然没有落点,而且这条独立的缺口比最初判的更具体了。
 - `workflows/scripts/workflow.py` 的 `instantiate` 默认 `graph_writer =
   kanban_tools.instantiate_template_graph`,而那个函数已随 Hermes kanban 退役
   —— brief 附录 B.4 判它「0 调用点 · 死代码」,**又一次数漏**:调用点在 `workflows/` 下,
   而计数是在 `brain-mcp/` 里 grep 的。
 - **已做**:把默认值那一处从「留下 `AttributeError`」改成**响亮 `RuntimeError`**,
   错误文案直接指出是迁移缺口并给出本条 TODO 的落点。`graph_writer=` 仍可显式注入。
-- **没做**:真正迁到 `backlog_backend.create_graph`。**迁了也跑不通** ——
-  它被上面那条 board_ref 结构不兼容挡在前面。两条要一起解。
+- **没做,且不是简单迁到 `backlog_backend.create_graph` 就完**:那个函数只会建一批
+  **平行**的子卡(无父子拓扑之外的元数据),而 workflow 模板图需要的两件事在
+  Backlog 卡模型里**都没有落点**,是设计缺口不是实现缺口:
+  ① workflow 的 v2 列(`workflow_template_id` / `current_step_key`)——
+     Hermes 原生列,Backlog 卡的 `STABLE_FIELDS` 里没有对应字段;
+  ② HITL **sticky-block** 手闸(`kb._has_sticky_block`)——
+     父卡 done 后人工 gate 仍要保持 blocked、不被 `recompute_ready` 自动放行,
+     这条状态机新后端完全没有(`ready` 是纯依赖现算,没有"父 done 但故意不放行"
+     这个中间态的容身之处)。
+  两者都要先决定"存在卡的哪个字段/哪条边上",才谈得上迁函数。
 - **引用**:`workflows/scripts/workflow.py` · `workflows/mcp/server.py:105`
-  (`instantiate` 经 MCP 暴露,是活路径不是脚本)
+  (`instantiate` 经 MCP 暴露,是活路径不是脚本)· `workflows/scripts/selftest_workflow.py`
+  (§②③ 已改成断言"响亮失败在正确的地方",不再假装 DAG/HITL 机制还在跑)
 
 ## 项目 slug 与单元板 slug 粒度错配 —— roots 自动识别的项目会被存在性护栏挡掉
 

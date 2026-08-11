@@ -170,7 +170,19 @@ def _foreign_key_errors(row):
     boards = known.get("board_refs_by_project")
     if boards is not None:
         board = (row.get("runtime") or {}).get("board_ref")
-        allowed = {"kanban://%s" % row.get("id")}
+        # 「自己的板」= 与 `context.root_ref` 同一个单元(`kanban://` 换 `work://` 的 scheme,
+        # 路径逐字相同)。
+        #
+        # ⚠️ 2026-08-11 订正(ADR 0112 收尾复查发现):这里原来把"自己的板"算成
+        # `kanban://<id>`(单段,只有 workitem_id,不带 project、不带 `-<title_slug>`)——
+        # 那是 Hermes 板名的形状。新后端的板是 `<project>/<unit>` 两段,且板**就是**
+        # WorkItem 的 Context 单元(`backlog_dir` 嵌在 `unit_dir` 里,ADR 0110 §4-3),
+        # 于是"自己的板"不该是独立算出来的第二份真相,而该**直接等于** `context.root_ref`
+        # 的路径部分 —— 两个字段本就必须指向同一个单元,算两次只会算出两个答案。
+        root_ref = str((row.get("context") or {}).get("root_ref") or "")
+        allowed = set()
+        if root_ref.startswith("work://"):
+            allowed.add("kanban://" + root_ref[len("work://"):])
         if boards.get(row.get("project_ref")):
             allowed.add(boards[row["project_ref"]])
         if board not in allowed:
@@ -343,15 +355,25 @@ class WorkItemManager(Manager, owns=[WorkItem], profile="workitem-manager",
                             ("allowed_hand_refs", []), ("workflow_ref", None)):
             policy.setdefault(name, [] if empty == [] else None)
         slug = str(project_ref or "").replace("project://", "", 1)
+        # 一个 WorkItem 一块板(ADR 0087 修订),而板**就是**它的 Context 单元
+        # (`backlog_dir` 嵌在 `unit_dir` 里,ADR 0110 §4-3)—— 两个 ref 必须共享同一个
+        # `<project>/<unit>`,否则 `board_ref` 指向一个不存在的 Backlog project。
+        #
+        # ⚠️ 2026-08-11 订正(ADR 0112 收尾复查发现):这里原来把 `board_ref` 单独算成
+        # `kanban://<workitem_id>`(单段,没有 project、没有 `-<title_slug>` 后缀),
+        # 与 `context.root_ref` 的单元名(`<workitem_id>-<title_slug>`)**不是同一个单元**。
+        # 后果是 `bind_root` 每次都会在 `_split()` 处 ValueError(新后端的板要求两段),
+        # 落 `binding_state="failed"` —— **每一件 WorkItem 都绑不上 root 卡**,
+        # 且不崩、不报到人面前。原注释「`wi_<hex>` 天然满足 pattern,板不需要显式创建」
+        # 是 Hermes 时代的事实,在新后端下两条都不成立了(板必须两段;必须显式 init,
+        # 见 `workitem_service.bind_root` 的 `ensure_board`)。
+        unit = "%s-%s" % (workitem_id, _title_slug(title))
         server = {
             "schema_version": 1,
             "id": workitem_id,
-            # 一个 WorkItem 一块板(ADR 0087 修订)。板名就是 id —— `wi_<hex>` 天然满足
-            # `kanbanBoardRef` 的 pattern。板不需要显式创建,`bind_root` 第一次用它时自动 provision。
-            "context": {"root_ref": "work://%s/%s-%s" % (slug, workitem_id,
-                                                         _title_slug(title)),
+            "context": {"root_ref": "work://%s/%s" % (slug, unit),
                         "revision": None},
-            "runtime": {"board_ref": "kanban://%s" % workitem_id,
+            "runtime": {"board_ref": "kanban://%s/%s" % (slug, unit),
                         "root_card_ref": None, "binding_state": "pending",
                         "last_error": None},
             # ⚠️ `status` 与 `artifact_index_ref` **不在这里** —— 它们是 `transition_only`,

@@ -15,6 +15,10 @@
 #                       This is the set that covers the control-plane + learning modules where
 #                       drift actually happened, and runs anywhere with zero setup.
 #
+# Also runs workflows/scripts/selftest_*.py (2026-08-11, ADR 0112 收尾复查— see the
+# block below for why: that gap is exactly what let a serious kanban-migration bug
+# hide unnoticed).
+#
 # Exit non-zero if ANY selected selftest fails.
 #
 # Usage:  bash brain-mcp/run-selftests.sh
@@ -103,6 +107,19 @@ if [ -n "$MISSING" ]; then
   echo "    受影响的面:WorkItem 契约校验 · Infra 声明校验 · context artifact 读 ·"
   echo "                一级公民反射面(pydantic:注解的运行期拒绝断言)"
 fi
+
+# ── workflows/scripts/ ──────────────────────────────────────────────────────
+#
+# 2026-08-11(ADR 0112 收尾复查):这些选测此前**不在任何 runner/CI 清单里**——
+# 正是这个可观测缺口让 WorkItem board_ref 与新后端板 slug 的结构不兼容(整个
+# kanban 迁移里代价最大的一个 bug)在生产里静默存在了一段时间没人发现。补进来。
+#
+# 各自管自己的 sys.path(在文件顶部 `sys.path.insert(0, HERE)`),不需要额外
+# PYTHONPATH;`selftest_workflow.py` 在无 `OC_BACKLOG_BIN` 时会自己 SKIP 掉需要
+# 真后端的那一半,仍能跑完 validate 那一半 —— 裸 CI 上不需要特殊处理。
+WORKFLOWS_TESTDIR="$ROOT/workflows/scripts"
+mapfile -t WORKFLOW_TESTS < <(ls "$WORKFLOWS_TESTDIR"/selftest_*.py 2>/dev/null | sort -u)
+TESTS+=("${WORKFLOW_TESTS[@]}")
 
 fail=0
 for t in "${TESTS[@]}"; do

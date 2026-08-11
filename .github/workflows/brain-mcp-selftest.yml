@@ -12,8 +12,11 @@
 name: brain-mcp-selftest
 on:
   pull_request:
+    # `workflows/**`(2026-08-11,ADR 0112 收尾):`run-selftests.sh` 现在也跑
+    # `workflows/scripts/selftest_*.py` —— 不带上这个前缀,改 workflow.py 本身
+    # 连触发都不会触发,而那正是让 board_ref 结构不兼容那个 bug 藏了一段时间的缺口。
     paths: &paths ["brain-mcp/**", "context/**", "goal/**", "domain/**", "docs/handbook/**",
-                   ".github/workflows/brain-mcp-selftest.yml"]
+                   "workflows/**", ".github/workflows/brain-mcp-selftest.yml"]
   push:
     paths: *paths
 jobs:

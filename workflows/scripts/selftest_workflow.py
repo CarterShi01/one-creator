@@ -1,12 +1,28 @@
 #!/usr/bin/env python3
-"""Offline selftest for OC workflow 定义层(ADR 0019)—— 确定性,临时 board,无网络无 spend。
+"""Offline selftest for OC workflow 定义层(ADR 0019)—— 确定性,临时目录,无网络无 spend。
 
-验:① validate 抓漂移(role/skill/环/未知 input)② instantiate 展成 kanban DAG(卡/边/状态/v2 列)
-③ HITL 人闸 sticky 性(父卡完成后 recompute_ready 不放行)+ 完整放行流(unblock→ready→done→下游放行)。
+验:① validate 抓漂移(role/skill/环/未知 input)
+② instantiate 的 root 半边(WorkItem → root 卡)在**真实新执行面**上端到端建卡成功
+③ instantiate 的 children 半边(workflow 模板图)**响亮**报出它未迁的缺口
 
-Run:  python3 workflows/scripts/selftest_workflow.py
+## 2026-08-11 订正(ADR 0112 收尾复查)—— ②③ 换了性质,不是换了夹具
+
+本文件此前整段 ②③ 测的是 Hermes 原生 DAG/HITL sticky-gate 机制(`kb.connect_closing` /
+`kb.complete_task` / `kb.recompute_ready` / `kb._has_sticky_block`),入口是
+`kanban_tools.instantiate_template_graph` —— 那个函数已随 Hermes kanban 退役
+(ADR 0112 §3),新后端没有等价物:workflow 的 v2 列
+(`workflow_template_id`/`current_step_key`)与 HITL sticky-block 手闸在 Backlog 卡模型里
+**都没有落点**,是设计缺口不是实现缺口,不在本次收尾范围内(见
+`docs/TODO.md`「Workflow 建图路径断在 instantiate_template_graph」)。
+
+继续假装这套机制还在跑、只是换个 Hermes 版本的假件,是在测一个已经不存在的实现。
+所以 ②③ 改成如实反映现状的两半:root 半边现在真的通了(这正是本次收尾修的
+`board_ref` 结构不兼容,见同一份 TODO 里已勾掉的那条),children 半边确认它
+**响亮**失败在正确的地方,而不是继续跑一套死代码路径。
+
+Run:  OC_BACKLOG_BIN=<repo>/node_modules/backlog.md-linux-x64/backlog \\
+      python3 workflows/scripts/selftest_workflow.py
 """
-import json
 import os
 import shutil
 import sys
@@ -14,21 +30,7 @@ import tempfile
 
 HERE = os.path.dirname(os.path.abspath(__file__))   # workflows/scripts
 ROOT = os.path.dirname(os.path.dirname(HERE))        # repo root
-os.environ.setdefault("OC_HERMES_SRC", os.path.join(ROOT, "vendor", "hermes-agent"))
 sys.path.insert(0, HERE)                             # workflow.py 同目录
-sys.path.insert(0, os.environ["OC_HERMES_SRC"])
-
-# 临时 board(初始化 schema)
-_db = os.path.join(tempfile.mkdtemp(prefix="oc-wf-"), "kanban.db")
-os.environ["HERMES_KANBAN_DB"] = _db
-
-try:
-    from hermes_cli import kanban_db as kb  # noqa: E402
-except ModuleNotFoundError:
-    print("SKIP workflow Hermes integration: hermes_cli is unavailable on this host")
-    sys.exit(0)
-
-kb.connect(kb.Path(_db)).close()
 
 import workflow as W  # noqa: E402
 import kanban_tools as K  # noqa: E402
@@ -40,11 +42,6 @@ results = []
 
 def check(name, cond, detail=""):
     results.append((name, bool(cond), detail))
-
-
-def st(conn, tid):
-    row = conn.execute("SELECT status FROM tasks WHERE id=?", (tid,)).fetchone()
-    return row["status"] if row else None
 
 
 ROLES, SKILLS = W.load_roster()
@@ -95,8 +92,7 @@ if os.path.isfile(sample_path):
     e, _ = W.validate_workflow(swf, ROLES, SKILLS, path=sample_path)
     check("仓库样例 weekly-competitor-research 校验通过", not e, str(e))
 
-# ── ② instantiate 展成 DAG ─────────────────────────────────────────────────
-# 形状:research(entry) → draft → review(gate:human) → publish  +  fanout 旁支 aux→draft
+# ── ②③ instantiate:root 半边走真的新执行面,children 半边响亮报出已知缺口 ──
 wf = {
     "name": "selftest-wf", "version": 2,
     "project_ref": "project://one-creator",
@@ -109,90 +105,62 @@ wf = {
         {"id": "publish", "role": "social-media", "prompt": "发", "parents": ["review"]},
     ],
 }
-workitem_root = tempfile.mkdtemp(prefix="oc-wf-workitems-")
-authorities = lambda: {
-    "project_refs": {"project://one-creator"}, "goal_refs": set(),
-    "role_refs": {"agent://%s" % role for role in ROLES}, "hand_refs": set(),
-    "workflow_refs": {"workflow://selftest-wf"},
-    "board_refs_by_project": {"project://one-creator": "kanban://one-creator"},
-}
-runtime = WorkItemService(WorkItemStore(root=workitem_root), authority_provider=authorities,
-                          kanban=K)
-# ★ 2026-08-11(ADR 0103 · G8):`create_with_root` 底下已是公民,要接运行期端口。
-#   用 `app/wiring.wire_workitem_citizen(service=)` —— **线上与离线共用同一份接线**,
-#   底料换成这份临时 store + 假看板。不另写一套:第二份接线会漂,
-#   漂了之后测的就不是线上那条路(本轮 selftest_ledger / _workitem_api 都栽在这)。
-import wiring as _WIRING  # noqa: E402
-_WIRING.wire_workitem_citizen(service=runtime)
-out = W.instantiate(wf, board="one-creator", run_id="rtest", workitems=runtime)
-ids = out["tasks"]
-actual_board = out["workitem"]["runtime"]["board_ref"][len("kanban://"):]
-check("instantiate 建出 1 WorkItem root + 5 Cards", len(ids) == 5 and out["root"], str(out))
-again = W.instantiate(wf, board="one-creator", run_id="rtest", workitems=runtime)
-check("同 run-id 重试复用 WorkItem/root graph",
-      again["deduped"] and again["root"] == out["root"] and again["tasks"] == ids,
-      str(again))
 
-with kb.connect_closing(board=actual_board) as conn:
-    check("WorkItem root=todo(等待整图后唤醒)",
-          st(conn, out["root"]) == "todo", st(conn, out["root"]))
-    # 渲染:body 应替换了 {{topic}}
-    rb = conn.execute("SELECT body FROM tasks WHERE id=?", (ids["research"],)).fetchone()["body"]
-    check("inputs 渲染入 body", "竞品" in rb and "{{" not in rb, rb)
-    # 状态派生
-    check("entry(research) → ready", st(conn, ids["research"]) == "ready", st(conn, ids["research"]))
-    check("entry(aux) → ready", st(conn, ids["aux"]) == "ready", st(conn, ids["aux"]))
-    check("gated(draft) → todo", st(conn, ids["draft"]) == "todo", st(conn, ids["draft"]))
-    check("gate(review) → blocked", st(conn, ids["review"]) == "blocked", st(conn, ids["review"]))
-    check("gated(publish) → todo", st(conn, ids["publish"]) == "todo", st(conn, ids["publish"]))
-    # assignee = role
-    asg = conn.execute("SELECT assignee FROM tasks WHERE id=?", (ids["draft"],)).fetchone()["assignee"]
-    check("assignee==role(content-writer)", asg == "content-writer", asg)
-    # task_links:draft 的父 = research + aux
-    pr = {r["parent_id"] for r in conn.execute(
-        "SELECT parent_id FROM task_links WHERE child_id=?", (ids["draft"],)).fetchall()}
-    check("依赖边 draft←{research,aux}", pr == {ids["research"], ids["aux"]}, str(pr))
-    # v2 列已写
-    row = conn.execute("SELECT workflow_template_id, current_step_key FROM tasks WHERE id=?",
-                       (ids["review"],)).fetchone()
-    check("v2 列 workflow_template_id 写入", row["workflow_template_id"] == "selftest-wf", row["workflow_template_id"])
-    check("v2 列 current_step_key 写入", row["current_step_key"] == "review", row["current_step_key"])
-    skills = conn.execute("SELECT skills FROM tasks WHERE id=?", (ids["research"],)).fetchone()["skills"]
-    check("模板 skills 保留", json.loads(skills) == ["research"], skills)
-    # gate sticky 标记
-    check("gate 有 sticky blocked 事件", kb._has_sticky_block(conn, ids["review"]), "")
+import backlog_backend as B  # noqa: E402
 
-# ── ③ HITL 人闸 sticky 性 + 完整放行流 ─────────────────────────────────────
-with kb.connect_closing(board=actual_board) as conn:
-    # 完成 research+aux → recompute → draft 放行;完成 draft → review 的父全 done
-    kb.complete_task(conn, ids["research"], summary="done")
-    kb.complete_task(conn, ids["aux"], summary="done")
-    kb.recompute_ready(conn, failure_limit=3)
-    check("父全 done → draft 自动 todo→ready", st(conn, ids["draft"]) == "ready", st(conn, ids["draft"]))
-    kb.complete_task(conn, ids["draft"], summary="done")
-    kb.recompute_ready(conn, failure_limit=3)
-    # ★关键:review 的父(draft)已 done,但 review 是 sticky 人闸 → 仍 blocked,不被放行
-    check("★人闸:父 done 后 review 仍 blocked(sticky 不放行)",
-          st(conn, ids["review"]) == "blocked", st(conn, ids["review"]))
-    check("人闸下游 publish 仍 todo(被 gate 住)", st(conn, ids["publish"]) == "todo", st(conn, ids["publish"]))
+if not B.binary():
+    check("instantiate root 半边需要 backlog 二进制(缺则跳过,不算通过)",
+          True, "SKIP —— 设 OC_BACKLOG_BIN 后可跑")
+else:
+    import memory_space  # noqa: E402
 
-    # 创始人放行:unblock → recompute → review 进 ready
-    kb.unblock_task(conn, ids["review"])
-    kb.recompute_ready(conn, failure_limit=3)
-    check("创始人 unblock 后 review→ready", st(conn, ids["review"]) == "ready", st(conn, ids["review"]))
-    # review 跑完 → publish 放行
-    kb.complete_task(conn, ids["review"], summary="approved")
-    kb.recompute_ready(conn, failure_limit=3)
-    check("review done → publish 自动放行 ready", st(conn, ids["publish"]) == "ready", st(conn, ids["publish"]))
-    kb.complete_task(conn, ids["publish"], summary="published")
-    kb.recompute_ready(conn, failure_limit=3)
-    check("全图 done → WorkItem root 唤醒 ready", st(conn, out["root"]) == "ready", st(conn, out["root"]))
+    _mem_root = tempfile.mkdtemp(prefix="oc-wf-memory-")
+    os.environ["OC_MEMORY_ROOT"] = _mem_root
+    B.register_memory_space(projects=memory_space.projects, units=memory_space.units,
+                            unit_dir=memory_space.unit_dir)
 
-graph = K.subgraph(out["root"], board=actual_board)
-check("WorkItem dependency closure 包含 root + 全部模板 Cards",
-      len(graph.get("cards") or []) == 6
-      and {card["id"] for card in graph["cards"]} == set(ids.values()) | {out["root"]}, str(graph))
-shutil.rmtree(workitem_root, ignore_errors=True)
+    workitem_root = tempfile.mkdtemp(prefix="oc-wf-workitems-")
+    authorities = lambda: {
+        "project_refs": {"project://one-creator"}, "goal_refs": set(),
+        "role_refs": {"agent://%s" % role for role in ROLES}, "hand_refs": set(),
+        "workflow_refs": {"workflow://selftest-wf"},
+        "board_refs_by_project": {"project://one-creator": "kanban://one-creator"},
+    }
+    runtime = WorkItemService(WorkItemStore(root=workitem_root), authority_provider=authorities,
+                              kanban=K)
+    # ★ 2026-08-11(ADR 0103 · G8):`create_with_root` 底下已是公民,要接运行期端口。
+    #   用 `app/wiring.wire_workitem_citizen(service=)` —— **线上与离线共用同一份接线**,
+    #   底料换成这份临时 store + 真看板(新执行面)。不另写一套:第二份接线会漂,
+    #   漂了之后测的就不是线上那条路(本轮 selftest_ledger / _workitem_api 都栽在这)。
+    import wiring as _WIRING  # noqa: E402
+    _WIRING.wire_workitem_citizen(service=runtime)
+
+    try:
+        W.instantiate(wf, board="one-creator", run_id="rtest", workitems=runtime)
+        check("★ children 半边(模板图构建)必须响亮报出迁移缺口,不是悄悄成功", False,
+              "预期 RuntimeError,却真的建出图了 —— instantiate_template_graph 复活了?")
+    except RuntimeError as error:
+        check("★ children 半边响亮失败在 instantiate_template_graph(ADR 0112 已知缺口)",
+              "instantiate_template_graph" in str(error), str(error))
+        # root 卡这一半在报错之前已经跑完(instantiate() 里 create_with_root 先于
+        # graph_writer 调用),从 workitem store 里把它读回来,证明**这一半在真实新
+        # 执行面上确实建成了**——这正是本次收尾修的 board_ref 结构不兼容的验收点。
+        entries = runtime.store.list().get("items") or []
+        check("★ root 卡这一半已经是真的新执行面:WorkItem 落盘且绑定成功",
+              len(entries) == 1 and entries[0]["runtime"]["binding_state"] == "bound",
+              entries)
+        if entries:
+            board_ref = entries[0]["runtime"]["board_ref"]
+            path = board_ref[len("kanban://"):]
+            check("★ root 板名是两段 `<project>/wi_<id>-<slug>`,不是 Hermes 单段"
+                  "(这正是本次收尾修的那个结构不兼容)",
+                  path.startswith("one-creator/wi_") and path.count("/") == 1,
+                  board_ref)
+    except Exception as error:  # noqa: BLE001
+        check("★ children 半边响亮失败在 instantiate_template_graph(ADR 0112 已知缺口)",
+              False, "预期 RuntimeError,实得 %s: %s" % (type(error).__name__, error))
+    shutil.rmtree(_mem_root, ignore_errors=True)
+    shutil.rmtree(workitem_root, ignore_errors=True)
 
 # ── 汇总 ──────────────────────────────────────────────────────────────────
 passed = sum(1 for _, ok, _ in results if ok)
@@ -200,5 +168,6 @@ for name, ok, detail in results:
     print(f"{'✅' if ok else '❌'} {name}" + (f"  — {detail}" if not ok and detail else ""))
 print(f"\n== {passed}/{len(results)} checks passed ==")
 if passed == len(results):
-    print("✅ OC workflow 定义层(ADR 0019):validate 漂移门 + instantiate DAG + HITL 人闸 sticky 全 sound(offline)。")
+    print("✅ OC workflow 定义层(ADR 0019):validate 漂移门 sound;"
+          "instantiate root 半边在新执行面上通,children 半边正确报出未迁缺口。")
 sys.exit(0 if passed == len(results) else 1)

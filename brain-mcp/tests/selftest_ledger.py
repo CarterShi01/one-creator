@@ -109,6 +109,10 @@ class FakeMCP:
 class FakeKanban:
     """够 bind_root + execution 用的最小假看板 —— 不碰 hermes_cli,保持 vendor-free。"""
 
+    def ensure_board(self, slug):
+        """`bind_root` 建卡前的板初始化(ADR 0112 收尾复查补的一步)。假板永远"已存在"。"""
+        return {"ok": True, "already": True}
+
     def find_by_created_by(self, marker, board=None, include_archived=False):
         return {"cards": []}
 

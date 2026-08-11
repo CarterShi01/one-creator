@@ -122,9 +122,14 @@ class FakeRuntime:
         )
 
     def _bind_root(self, ref):
+        """假绑定,但要守真 `bind_root` 守的那条不变量:root_card_ref 必须属于 board_ref
+        (2026-08-11,ADR 0112 收尾复查发现 —— 这里原来独立拼 `kanban://<id>/root`,
+        与真实的 `board_ref`(`kanban://<project>/<id>-<title_slug>`)不是同一个前缀,
+        `workitem_update` 一改字段重新校验全量就会撞上那条不变量)。"""
         self.calls.append("bind_root")
         row = WorkItem.__store__.impl.data[ref]
-        row["runtime"] = {**row["runtime"], "root_card_ref": "kanban://%s/root" % row["id"],
+        board_ref = row["runtime"]["board_ref"]
+        row["runtime"] = {**row["runtime"], "root_card_ref": "%s/root" % board_ref,
                           "binding_state": "bound"}
         return copy.deepcopy(row)
 
@@ -157,9 +162,13 @@ def main():
     ref = out[WorkItem.__key__]
     chk("① 建成功,主键是 typed ref", out["created"] and ref.startswith("workitem://oc/wi_"), out)
     chk("① 服务端字段由基座填(时钟 · id · 板 · context 身份)",
+        # 板就是 WorkItem 自己的 Context 单元(ADR 0110 §4-3),所以 board_ref 的路径
+        # 部分必须与 context.root_ref 逐字相同 —— 不独立断言"板名 = id"(那是 Hermes
+        # 单段板名的形状,新后端下已经不成立,ADR 0112)。
         (lambda r: r["created_at"] == CLOCK and r["revision"] == 1
-         and r["runtime"]["board_ref"] == "kanban://%s" % r["id"]
-         and r["context"]["root_ref"].startswith("work://oc/%s-" % r["id"]))(
+         and r["context"]["root_ref"].startswith("work://oc/%s-" % r["id"])
+         and r["runtime"]["board_ref"]
+             == "kanban://oc/%s" % r["context"]["root_ref"][len("work://oc/"):])(
             WorkItem.get(ref).to_dict()))
     chk("① 建完绑了 root Card、建了 Context 单元",
         runtime.calls == ["context_unit", "bind_root"], runtime.calls)
