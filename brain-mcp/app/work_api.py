@@ -318,7 +318,11 @@ def register(mcp, *, io, persona=None):
                 found, _resolved = PENDING.parse(comments)
                 # 这张卡当前那次 run 的 id。用它把**陈旧待人项**滤掉,见下。
                 obs = await io(K.card_observation, card.get("id"), board=board_name)
-                live_run = (obs.get("card") or {}).get("current_run_id") if isinstance(obs, dict) else None
+                # ⚠️ 键是 `run_id` 不是 `current_run_id`。`current_run_id` 是**列名**,
+                #    两个后端的 `card_observation` 都在返回时映射成 `run_id`
+                #    (Hermes 版:`"run_id": row["current_run_id"]`)。写错键取到 None,
+                #    而 `is_stale_request` 对 None 是 fail-open ⇒ 这条过滤从来没生效过。
+                live_run = (obs.get("card") or {}).get("run_id") if isinstance(obs, dict) else None
                 for item in found:
                     if is_stale_request(item, live_run):   # 判据与理由见该函数 docstring
                         continue

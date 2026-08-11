@@ -1,7 +1,12 @@
 """brain-mcp · projection/adapters/kanban — 看板只读适配器(FIELD-MAP §1.3 / §1.2)。
 
-真相源:kanban(`brain-mcp/domains/execution/kanban_tools.py`)。
+真相源:kanban(`brain-mcp/domains/execution/kanban_tools.py`)—— 它现在是 Backlog(卡)
++ `oc.db`(run/事件)两个后端的门面,不再是 Hermes(ADR 0110/0112)。
 读法:`board_digest()` 一个函数就给全 running / ready / blocked + 自游标以来的事件 + 新游标。
+
+⚠️ **没有"连接"可复用了。** 改造前这里到处是 `with K.open_connection(...) as conn`
+(ADR 0097 W5 的连接复用),那是 Hermes SQLite 的语义;新后端读是解析文件、写是起进程
+(ADR 0110 §4-1),`conn=` 参数在门面里被忽略。所以本模块一律直调,不再传 `conn`。
 
 ⚠ **persona 约束(FIELD-MAP §2.4)**:`recall_board` 的整板视图对"手"是 denied 的
 (ADR 0011 失明,全板视野不给打工手)。本适配器绕开 MCP 意图层、**直调 native 层**
@@ -14,7 +19,6 @@ import _repo
 
 def _tools():
     _repo.ensure_brain_mcp()
-    # eager import hermes_native;裸 host 无 hermes 时抛 —— 由 probe 兜成 ok:false
     import kanban_tools as K
     return K
 
@@ -74,14 +78,14 @@ def boards(limit=200, board_list=None):
     K = _tools()
     out = {}
     for slug in scan_boards(board_list):
-        # ADR 0097 W5:一块板一条连接跑完 —— 改造前这里是 3 次 list_cards()
-        # (running/blocked/ready 各一次) + 1 次 board_activity(),每次各开各关一条连接;
-        # 现在一次 list_cards_by_status() 一条 SQL 拿全部状态,board_activity() 复用同一条连接。
-        with K.open_connection(board=slug) as conn:
-            grouped = K.list_cards_by_status(
-                board=slug, conn=conn, per_status=limit,
-                statuses=("running", "blocked", "ready"))["columns"]
-            act = K.board_activity(board=slug, conn=conn)
+        # 一次 list_cards_by_status() 拿全部状态,而不是 running/blocked/ready 各查一次。
+        # (ADR 0097 W5 的连接复用随 Hermes kanban 退役一起消失 —— 新后端没有"连接"
+        #  这个概念:读是解析文件、写是起进程,见 ADR 0110 §4-1。少查几次仍然值,
+        #  因为每次 list_cards_by_status 内部要把整块板的卡解析一遍。)
+        grouped = K.list_cards_by_status(
+            board=slug, per_status=limit,
+            statuses=("running", "blocked", "ready"))["columns"]
+        act = K.board_activity(board=slug)
         out[slug] = {
             "running": [c["id"] for c in grouped["running"]],
             "blocked": [c["id"] for c in grouped["blocked"]],
@@ -93,7 +97,7 @@ def boards(limit=200, board_list=None):
 
 
 def runs(limit=500, board_list=None):
-    """全部活板的活跃 Run 元数据。真相仍在 Hermes kanban,这里只读并展平。"""
+    """全部活板的活跃 Run 元数据。卡那半在 Backlog、run 那半在 `oc.db`,这里只读并展平。"""
     K = _tools()
     out = []
     for slug in scan_boards(board_list):
@@ -139,24 +143,19 @@ def pending(board_list=None, limit=200):
     import work_api as WORK
     out = []
     for slug in scan_boards(board_list):
-        # ADR 0097 W5:一块板一条连接 —— 每张 blocked 卡此前要各开两条连接
-        # (comments_of + card_observation),现在都复用扫这块板时开的那一条。
-        with K.open_connection(board=slug) as conn:
-            blocked_cards = K.list_cards(status="blocked", board=slug, limit=limit,
-                                         conn=conn)["cards"]
-            for card in blocked_cards:
-                items, _resolved = PEND.parse(
-                    K.comments_of(card.get("id"), board=slug, conn=conn))
-                if not items:
+        blocked_cards = K.list_cards(status="blocked", board=slug, limit=limit)["cards"]
+        for card in blocked_cards:
+            items, _resolved = PEND.parse(K.comments_of(card.get("id"), board=slug))
+            if not items:
+                continue
+            obs = K.card_observation(card.get("id"), board=slug)
+            live = ((obs.get("card") or {}).get("run_id")
+                    if isinstance(obs, dict) else None)
+            for item in items:
+                if WORK.is_stale_request(item, live):
                     continue
-                obs = K.card_observation(card.get("id"), board=slug, conn=conn)
-                live = ((obs.get("card") or {}).get("current_run_id")
-                       if isinstance(obs, dict) else None)
-                for item in items:
-                    if WORK.is_stale_request(item, live):
-                        continue
-                    out.append({**item, "board": slug, "card": card.get("id"),
-                                "card_title": card.get("title"), "assignee": card.get("assignee")})
+                out.append({**item, "board": slug, "card": card.get("id"),
+                            "card_title": card.get("title"), "assignee": card.get("assignee")})
     return out
 
 
@@ -188,19 +187,14 @@ def board_columns(board=None, per_column=200, since_event_id=0, event_limit=50):
     ⚠️ 多取一条(`per_column + 1`)只为判断"是否被截断",出境时由 egress 砍回 per_column。
     看板最容易骗人的方式就是只显示前 N 张却让人以为是全部。
 
-    ADR 0097 W5:改造前这里是 6 次 `list_cards()` + 1 次 `board_digest()`
-    (后者内部**又**是 3 次 list_cards + 1 次 events_since)—— 十次连接,而
-    `board_digest()` 的 running/ready/blocked 三栏从未被这个函数用过(下面只取了
-    它的 `board`/`cursor`/`recent_events`),那三次是纯浪费。现在一块板一条连接:
-    一次 `list_cards_by_status()` 拿六列,一次 `events_since()` 直接拿游标 —— 2 次查询。
+    ⚠️ 事件 kind 是 **`done`** —— 不是 `completed`。新执行面的 OUTBOX 由
+    `kanban_backlog_run.complete()` 投,投的是 `"done"`;`completed` 是 Hermes 时代的词,
+    留着它这一栏永远筛不出收卡事件(静默少一类,不报错)。
     """
     K = _tools()
-    with K.open_connection(board=board) as conn:
-        batch = K.list_cards_by_status(
-            board=board, conn=conn, per_status=per_column, statuses=_COLUMNS)
-        evs = K.events_since(
-            since_event_id, board=board, limit=200, conn=conn,
-            kinds={"completed", "discovery", "blocked", "fail"})
+    batch = K.list_cards_by_status(board=board, per_status=per_column, statuses=_COLUMNS)
+    evs = K.events_since(since_event_id, board=board, limit=200,
+                         kinds={"done", "discovery", "blocked", "fail"})
     cursor = max([e["id"] for e in evs], default=since_event_id)
     return {
         "board": batch["board"],
@@ -248,13 +242,9 @@ def graphs(max_graphs=200, roots_per_board=20, node_limit=500, board_list=None):
     for slug in scan_boards(board_list):
         if len(out) >= max_graphs:
             break
-        # ADR 0097 W5:一块板一条连接 —— graph_roots() + 该板每个 root 的 subgraph()
-        # 改造前各开各的;现在共享同一条(仍然是"一块板一个 sink 列表 + N 次子图查询",
-        # 只是省掉 N+1 次连接开销,查询次数本身没变——sink 枚举与子图遍历天然是两类查询)。
-        with K.open_connection(board=slug) as conn:
-            roots = K.graph_roots(board=slug, limit=roots_per_board, conn=conn).get("roots") or []
-            for root_id in roots:
-                if len(out) >= max_graphs:
-                    break
-                out.append(K.subgraph(root_id, board=slug, limit=node_limit, conn=conn))
+        roots = K.graph_roots(board=slug, limit=roots_per_board).get("roots") or []
+        for root_id in roots:
+            if len(out) >= max_graphs:
+                break
+            out.append(K.subgraph(root_id, board=slug, limit=node_limit))
     return out
