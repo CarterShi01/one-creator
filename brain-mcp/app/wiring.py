@@ -66,8 +66,9 @@ def wire():
                                        write_lock=backlog_backend._WRITE_LOCK)
     # execution 的 run 面(ADR 0110 阶段 D)只要「一个定序点」+「一条事件流」这两件事,
     # 不该 import work 域 —— 同上,接成端口。
-    # ⚠️ 无条件接线,**不看 `OC_CARD_BACKEND`**:接线是组装层的事,"走不走这条路"是
-    #    `kanban_tools` 末尾那个开关的事。在这里加条件 = 把同一个决定写在两处,迟早漂。
+    # ⚠️ 无条件接线。(改造前这里注释写「不看 `OC_CARD_BACKEND`,走不走这条路是
+    #    `kanban_tools` 末尾那个开关的事」—— 那个开关已随 Hermes kanban 一起拆掉,
+    #    ADR 0112:不再有第二条路可选,只剩这一条。)
     import kanban_backlog_run
     import run_outbox
     import work_lease

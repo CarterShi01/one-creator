@@ -2,17 +2,18 @@
 
 ## 为什么是一个独立模块,而不是直接改 `kanban_tools`
 
-`kanban_tools` 在裸 host 上**根本 import 不了**:`execution_adapter` 模块级就
+`kanban_tools` 当年在裸 host 上**根本 import 不了**:`execution_adapter` 模块级就
 `kb = hermes_native.kb()`,需要 `hermes_cli`;而那 36 个测试文件正是换后端的回归网。
 **在跑不了回归网的机器上改那 41 个函数是盲改。**
 
 所以拆成两步:实现放这里(**可独立测试,不需要 hermes_cli**),`kanban_tools` 那边只留
 一行选择。切换因此塌成一次可审可回滚的改动,而不是一次 1160 行的重写。
 
-    # kanban_tools.py 里最终只需要这样一段:
-    if os.environ.get("OC_CARD_BACKEND") == "backlog":
-        from kanban_backlog_facade import *   # noqa: F403 —— 卡语义 18 个
-    # run 语义那 9 个仍走 oc.db;混合那 9 个按两段式改(先 oc.db 判 run,再写卡)
+★ 2026-08-11(ADR 0112):那个 `OC_CARD_BACKEND` 开关**已经拆掉** —— Hermes kanban
+彻底退役,不再有第二条路可选,`kanban_tools` 退成无条件 `import *` 本模块 +
+`kanban_backlog_run`。留一个只有一个合法值的开关,只会让人以为还有回滚路径。
+本模块保持独立**不是**为了那个开关,而是为了这条仍然成立的分工:
+门面(`kanban_tools`)只承诺公开面,后端分工是实现细节,可以随时重划。
 
 ## 签名逐字对齐,语义有三处必然的差别(读的时候别当 bug)
 

@@ -50,13 +50,14 @@ import work_lease as LEASE  # noqa: E402
 
 
 def _live_boards():
-    """活板;算不出就退回全量 —— 与 `housekeeping_tick._live_boards` 同一判据。"""
-    try:
-        from workitem_boards import live_boards          # noqa: PLC0415
-        live = live_boards()
-    except Exception:  # noqa: BLE001
-        live = None
-    return live if live is not None else (K.known_boards() or [])
+    """该被扫的板 = **存在的板**(`known_boards()`)。
+
+    2026-08-11(ADR 0112):`live_boards()` 那层补偿删了。它存在的全部理由是
+    「Hermes 没有删板原语,`known_boards()` 随历史线性增长且永不回落」——
+    而新落点下关单 = 整个 unit 目录 archive(`memory_space.archive_unit`,
+    下划线开头 → `units()` 天然不列),**板会真的消失**。补偿的对象没有了,补偿也就该退。
+    """
+    return K.known_boards() or []
 
 
 def collect(boards=None, emit=None, held_map=None):

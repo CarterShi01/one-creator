@@ -65,15 +65,19 @@ def _project_from_uri(uri):
 
 
 def _project_live_boards(project_board):
+    """该项目下**该被扫的板**。判据与理由见 `recall_api._project_live_boards` ——
+    两处必须同一条,分叉就意味着同一个人从两个面看到不同的卡。
+
+    2026-08-11(ADR 0112):从 `live_boards` 换到 `pickup_boards`,顺带修掉
+    「`live_boards` 不按项目过滤、把别的项目的板也扫进来」这处既存越界。
+    """
     boards = [project_board]
     try:
-        from workitem_boards import live_boards
-        live = live_boards(project_boards=[project_board])
+        from workitem_boards import pickup_boards
+        scanned, _truncated, _dropped = pickup_boards(project_board)
     except Exception:  # noqa: BLE001
-        live = None
-    if not live:
         return boards
-    return sorted(set(live) | {project_board})
+    return sorted(set(scanned) | {project_board})
 
 
 def _mine_across_boards(roles, status, project_board, limit=50):

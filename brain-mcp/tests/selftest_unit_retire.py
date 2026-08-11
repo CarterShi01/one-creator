@@ -22,7 +22,6 @@ import tempfile
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, os.path.dirname(HERE))
-os.environ["OC_CARD_BACKEND"] = "backlog"
 import _paths  # noqa: F401,E402
 
 import memory_space as MS  # noqa: E402

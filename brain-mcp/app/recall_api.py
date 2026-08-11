@@ -20,20 +20,28 @@ from mcp.server.fastmcp import Context
 
 
 def _project_live_boards(project_board):
-    """该项目下**该被扫的板**:活 WorkItem 的板 + 项目板本身。
+    """该项目下**该被扫的板**:本项目活 WorkItem 的板 + 项目板本身。
 
     算不出(WorkItem store 不可达)就退回只扫项目板 —— 少给活也好过报错,
     但**不能**静默扩大到全量 `known_boards()`:那会把别的项目的卡混进来。
+
+    ## 2026-08-11:换成 `pickup_boards`,顺带修掉一处既存越界(ADR 0112)
+
+    改造前这里调 `live_boards(project_boards=[project_board])`。而 `live_boards`
+    **根本不按项目过滤** —— `project_boards` 只是被塞进结果集合,函数体接着把
+    **全部** status=active 的 WorkItem 的板无差别加进来。也就是说上面那句
+    「不能把别的项目的卡混进来」,在改造前是**自己违反着自己**的。
+
+    `pickup_boards` 是同一份数据上按项目收窄的那个(`want_project` 那一格),
+    `owner=None` 时不再收窄第二层 —— 正好是这里要的语义,而且它是现成的。
     """
     boards = [project_board]
     try:
-        from workitem_boards import live_boards
-        live = live_boards(project_boards=[project_board])
+        from workitem_boards import pickup_boards
+        scanned, _truncated, _dropped = pickup_boards(project_board)
     except Exception:  # noqa: BLE001
-        live = None
-    if not live:
         return boards
-    return sorted(set(live) | {project_board})
+    return sorted(set(scanned) | {project_board})
 
 
 def _mine_across_boards(roles, status, project_board, limit=50):

@@ -39,42 +39,23 @@ def _board_slug(manifest):
     return slug or None
 
 
-def live_boards(store=None, project_boards=(), limit=2000):
-    """活板 slug 的有序集合。
-
-    `project_boards` 由调用方给(项目注册表里的 `board ?? slug`)—— 本模块不反向依赖
-    project registry,保持可离线测试。
-
-    失败时**返回 None,不返回空集**:空集会让调用方把「查不到」当成「一块板都没有」,
-    从而静默地什么都不扫。None = 不知道 → 调用方自己决定要不要退回 `known_boards()`。
-    """
-    boards = set()
-    for value in project_boards or ():
-        text = str(value or "").strip()
-        if text:
-            boards.add(text)
-    try:
-        source = store or _open_store()
-        # ★ ADR 0097:`status="active"` 下推到索引(`ix_wi_status`)。
-        #   改造前这里是"列全量再在 Python 里过滤" —— 成本跟**历史总量**走而不是跟活的数量走,
-        #   而本函数存在的全部理由就是"让死板退出热路径"。取数还是全量的话,
-        #   省掉的只是后面扫板的钱,取数这一笔照付。
-        #   实测 106 件:全量列 1309 ms;而 104 件 active 里真正要的只是 board_ref。
-        listing = source.list(status="active", limit=max(1, int(limit)))
-    except TypeError:
-        # 老实现(或注入的假 store)不认新参数 → 退回全量再过滤,行为不变。
-        listing = (store or _open_store()).list()
-    except Exception:  # noqa: BLE001 -- 上游不可达时交出"不知道",由调用方兜底
-        return None
-    for manifest in list(listing.get("items") or [])[:max(1, int(limit))]:
-        # 只收 active。accepted / canceled 的板从此不再被任何扫描碰到 ——
-        # 板还在磁盘上,但它退出了所有热路径。
-        if manifest.get("status") != "active":
-            continue
-        slug = _board_slug(manifest)
-        if slug:
-            boards.add(slug)
-    return sorted(boards)
+# ⛔ `live_boards()` 删于 2026-08-11(ADR 0112)。
+#
+# 它是一层**补偿**:Hermes 没有任何删板原语,`known_boards()` 会随历史线性增长且
+# 永不回落,所以要另算一份「还活着的板」让死板退出热路径。
+#
+# 新落点下这个伤口**在源头消失了** —— 关单 = 整个 unit 目录 archive
+# (`memory_space.archive_unit`,下划线开头 → `units()` 天然不列),板会真的消失,
+# `known_boards()` 自己就只列活的。补偿的对象没有了,补偿就该退,否则它变成
+# 「第二份该扫哪些板的答案」,而两份答案迟早不一致。
+#
+# ⚠️ 它还带着一处**从未被发现的越界**,一并记在这里免得将来有人照抄:
+#    `live_boards(project_boards=[p])` 看起来是"按项目取活板",实际上
+#    `project_boards` 只是被塞进结果集合,函数体接着把**全部** status=active 的
+#    WorkItem 的板无差别加进来 —— 它从来没有按项目过滤过。两个"项目内"的调用方
+#    (`recall_api` / `board_resources`)因此一直在扫别的项目的板,而它们的注释
+#    明写着"不能把别的项目的卡混进来"。现在两处都改用 `pickup_boards()`,
+#    那才是同一份数据上真的按项目收窄的那个。
 
 
 def board_projects(store=None, limit=2000):
@@ -173,4 +154,4 @@ def pickup_boards(project_board, owner=None, store=None, limit=PICKUP_BOARD_LIMI
     return boards + kept, dropped > 0, dropped
 
 
-__all__ = ["live_boards", "pickup_boards", "PICKUP_BOARD_LIMIT"]
+__all__ = ["board_projects", "pickup_boards", "PICKUP_BOARD_LIMIT"]

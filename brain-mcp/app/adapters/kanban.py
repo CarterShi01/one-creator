@@ -26,36 +26,20 @@ def _tools():
 def scan_boards(boards=None):
     """**该被扫的板** —— 所有扇出的唯一入口(ADR 0087 修订)。
 
-    改成一个 WorkItem 一块板之后,`known_boards()`(= 存在过的所有板)会随历史
-    线性增长且**永不回落**(Hermes 没有删板原语)。热路径必须只扫**活板**。
+    ## 2026-08-11:`live_boards()` 那层补偿删了(ADR 0112)
 
-    `boards` 显式传入时原样用;`None` 时问 `workitem_boards.live_boards()`;
-    它答"不知道"(None)才退回 `known_boards()` —— 退回是**兜底**,不是常态,
-    因为那条路会把已结束的活的板重新拖回来。
+    它存在的全部理由是「Hermes 没有删板原语,`known_boards()` 随历史线性增长且
+    **永不回落**」。新落点下关单 = 整个 unit 目录 archive
+    (`memory_space.archive_unit`,下划线开头 → `units()` 天然不列),
+    **板会真的消失** —— 补偿的对象没有了,补偿也就该退。
+
+    ⚠️ 顺带去掉了 `_project_boards()`(把项目 slug 也当板扫)。新后端的板是
+    **`<project>/<unit>` 两段**,项目 slug 是单段,喂给 `list_cards` 会在
+    `_split()` 处直接抛 —— 扫它不是"多扫一块",是**整个 `boards()` 当场炸**。
     """
     if boards is not None:
         return list(boards)
-    try:
-        _repo.ensure_brain_mcp()
-        from workitem_boards import live_boards
-        live = live_boards(project_boards=_project_boards())
-    except Exception:  # noqa: BLE001 -- 活板算不出就退回全量,宁可多扫不可漏扫
-        live = None
-    if live is not None:
-        return list(live)
     return list(_tools().known_boards() or [])
-
-
-def _project_boards():
-    """项目板(存量 WorkItem 的卡 + 不属于任何活的临时卡都在这里)。
-
-    与 `workitem_service.live_authorities()` 用同一条路取项目,保持一处真相。
-    """
-    try:
-        projects = _repo.project_api().Project.normalized()
-    except Exception:  # noqa: BLE001 -- 拿不到就只靠 WorkItem 自己的板
-        return []
-    return [item.get("board") or item["slug"] for item in projects]
 
 
 def digest(board=None, since_event_id=0, limit=20):

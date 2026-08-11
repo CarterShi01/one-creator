@@ -14,7 +14,6 @@ import sys
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, os.path.dirname(HERE))
-os.environ["OC_CARD_BACKEND"] = "backlog"   # 与其它新面选测一致,显式钉后端
 import _paths  # noqa: F401,E402
 
 import importlib.util as _ilu  # noqa: E402

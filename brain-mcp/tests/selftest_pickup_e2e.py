@@ -27,9 +27,6 @@ import tempfile
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, os.path.dirname(HERE))
-os.environ["OC_CARD_BACKEND"] = "backlog"  # ★ 本文件测的是**新执行面**(夹具是 Backlog + oc.db),
-# 与那 11 个钉 `hermes` 的选测对称:两边都显式钉后端,谁都不跟随全局默认。
-# ⚠️ 必须在 `import kanban_tools` 之前(开关在 import 期求值)。
 import _paths  # noqa: F401,E402
 
 import backlog_backend as B  # noqa: E402

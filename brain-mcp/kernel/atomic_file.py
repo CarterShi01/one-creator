@@ -8,9 +8,10 @@
 
 ## 为什么留 shim 而不是改调用点
 
-仓内有 5 处 `import atomic_file`(`kernel/oc_export.py` · `usecases/appliers.py` ·
-`domains/project/projects_registry.py` · `domains/execution/kanban_export.py` +
-2 个 selftest)。shim 让它们**零改动**,且全仓**只有一处实现**。
+仓内有 4 处 `import atomic_file`(`kernel/oc_export.py` · `usecases/appliers.py` ·
+`domains/project/projects_registry.py` + 2 个 selftest;
+`domains/execution/kanban_export.py` 已随 Hermes kanban 退役,ADR 0112)。
+shim 让它们**零改动**,且全仓**只有一处实现**。
 七个公民全迁完后可删本 shim 并改那 5 处 —— 搬家不夹带重构。
 
 ## 为什么是 `sys.path.append` 而不是 `insert(0)`
