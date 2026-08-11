@@ -118,6 +118,34 @@ CREATE TABLE IF NOT EXISTS session (
 CREATE INDEX IF NOT EXISTS ix_session_owner   ON session(owner, created_at DESC);
 CREATE INDEX IF NOT EXISTS ix_session_updated ON session(updated_at DESC);
 
+-- ── OUTBOX(ADR 0008 表 A · ADR 0110 阶段 D)────────────────────────────────
+-- 内环自陈事件流。**这张表接替 Hermes 的 `task_events`** —— 换看板之前那句
+-- 「task_events 本就是 append-only 事件日志,直接当 outbox」(`kanban_tools.py`)
+-- 成立的前提是 Hermes 还在当真相源;卡搬到 Backlog 之后,Backlog **没有事件概念**,
+-- 事件流必须自己有落点,否则新卡的事件游标恒空(静默失真,不报错)。
+--
+-- ⚠️ **`board` 列是必需的,这是与 Hermes 版最要紧的一处结构差别。**
+--    Hermes 是**一块板一个 SQLite 文件**,所以那边的「board-wide 读」= 整个文件,
+--    SQL 里根本没有 board 谓词。`oc.db` 是**全局一个库**,同一张表里躺着所有板的事件 ——
+--    读的时候不带 board 过滤,就会把别的板(乃至别的项目)的事件串给调用方。
+--    所有读写一律带 board。
+--
+-- `id` 用 AUTOINCREMENT:`events_since` 的语义是「id > 游标,oldest-first」,
+-- 需要**单调不复用**的序号。普通 rowid 在删行后会重用,会让游标倒退、漏读事件。
+-- (本表 append-only、不删行,但游标契约不该押在"我们永远不删"这条纪律上。)
+CREATE TABLE IF NOT EXISTS run_event (
+  id         INTEGER PRIMARY KEY AUTOINCREMENT,
+  board      TEXT NOT NULL,
+  card_id    TEXT NOT NULL,
+  kind       TEXT NOT NULL,
+  payload    TEXT,
+  run_id     TEXT,
+  created_at TEXT NOT NULL
+);
+CREATE INDEX IF NOT EXISTS ix_outbox_cursor  ON run_event(board, id);
+CREATE INDEX IF NOT EXISTS ix_outbox_card    ON run_event(board, card_id, id DESC);
+CREATE INDEX IF NOT EXISTS ix_outbox_clock   ON run_event(board, created_at, id);
+
 -- 导出簿记:脏行识别的唯一依据(设计 §7.2)。
 -- exported_rev 的含义按实体不同:workitem = revision;record = seq。
 CREATE TABLE IF NOT EXISTS export_state (

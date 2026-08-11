@@ -74,9 +74,25 @@ def _status_of(card, ready_ids):
     return _STATUS.get(raw, "unknown")     # 认不出就 unknown,**绝不兜进 ready**
 
 
+def _assignee(card):
+    """Backlog 的 `assignee` 是**列表**,Hermes/OC 的是**单个字符串** —— 在这里收口。
+
+    ⚠️ 取第一个,不是拼接:下游(`list_for_roles` / `awaiting_hand` / `role_executor`)
+    拿它去查角色表,拼接出来的 "a,b" 查不到任何角色,会静默变成"没有外部手"。
+    多指派在 OC 里本来就不是合法状态(一张卡一个执行者),多出来的是数据问题,
+    不该在这里被悄悄合并掉。
+    """
+    raw = card.get("assignee")
+    if isinstance(raw, (list, tuple)):
+        return str(raw[0]) if raw else None
+    text = str(raw).strip() if raw is not None else ""
+    return text or None
+
+
 def _brief(card, ready_ids):
     return {"id": card.get("id"), "title": card.get("title"),
-            "assignee": None, "status": _status_of(card, ready_ids),
+            "assignee": _assignee(card), "status": _status_of(card, ready_ids),
+            "priority": _priority_int(card.get("priority")),
             "board": None, "dependencies": card.get("dependencies") or [],
             "parent_task_id": card.get("parent_task_id"),
             "milestone": card.get("milestone"), "ordinal": card.get("ordinal")}
@@ -125,47 +141,79 @@ def boards():
     return {"boards": known, "current": os.environ.get("HERMES_KANBAN_BOARD") or None}
 
 
+# ── ⚠️ 返回形状必须与 `kanban_tools` 逐字一致,不只是参数名 ────────────────────
+#
+# 签名对齐闸(`selftest_kanban_facade` ①-2)比的是**参数名与顺序**,它看不见返回值。
+# 于是这一层曾经整片漂掉:`list_cards` 那边返回 `{board,status,count,cards}`,
+# 这边返回一个**裸 list** —— 所有 `list_cards(...)["cards"]` 的调用点在切后端之后
+# 会当场 `TypeError: list indices must be integers`。
+#
+# 这不是洁癖:整个 S4 策略("保签名换实现 → 16 个调用方一行不改")押的就是返回形状也一致。
+# 形状漂了,那句承诺就是假的。已补一道**返回形状**闸(见 `selftest_kanban_facade` ①-4)。
+
+def _cards_envelope(board, cards, status=None):
+    return {"board": board, "status": status or "all",
+            "count": len(cards), "cards": cards}
+
+
 def list_cards(status=None, board=None, assignee=None, limit=50, db_path=None, conn=None):
     cards = _all(board)
     if status:
         cards = [c for c in cards if c["status"] == status]
     if assignee:
         cards = [c for c in cards if c.get("assignee") == assignee]
-    return cards[:limit]
+    return _cards_envelope(board, cards[:limit], status)
 
 
 def list_ready(board=None, assignee=None, limit=20, db_path=None):
-    return list_cards(status="ready", board=board, assignee=assignee, limit=limit)
+    """⚠️ 键是 `ready` 不是 `cards` —— 与 `kanban_tools.list_ready` 一致。"""
+    cards = [c for c in _all(board) if c["status"] == "ready"]
+    if assignee:
+        cards = [c for c in cards if c.get("assignee") == assignee]
+    return {"board": board, "ready": cards[:limit]}
 
 
 def list_cards_by_status(board=None, db_path=None, conn=None, per_status=200,
                          statuses=("triage", "todo", "ready", "running", "blocked", "done")):
-    buckets = {s: [] for s in statuses}
+    """⚠️ 分桶包在 `columns` 里 —— `kanban_tools` 那边是 `{board, columns:{...}}`。"""
+    full = {s: [] for s in statuses}
     for card in _all(board):
-        if card["status"] in buckets and len(buckets[card["status"]]) < per_status:
-            buckets[card["status"]].append(card)
-    return buckets
+        if card["status"] in full:
+            full[card["status"]].append(card)
+    # `truncated` 不是可选的装饰:座舱靠它判断"这一列还有没有没显示的",
+    # 缺了就会把"截断了"显示成"就这些"。
+    return {"board": board,
+            "columns": {s: rows[:per_status] for s, rows in full.items()},
+            "truncated": {s: len(rows) > per_status for s, rows in full.items()}}
 
 
 def blocked_cards(board=None, db_path=None, limit=200):
-    return list_cards(status="blocked", board=board, limit=limit)
+    """裸 list —— 这个**本来就是** list(`kanban_tools` 那边 `return out`),别包。"""
+    return [c for c in _all(board) if c["status"] == "blocked"][:limit]
 
 
 def list_for_roles(roles, status="ready", board=None, db_path=None, limit=50):
     wanted = {str(r) for r in (roles or [])}
-    return [c for c in list_cards(status=status, board=board, limit=10 ** 6)
-            if c.get("assignee") in wanted][:limit]
+    out = [c for c in _all(board)
+           if c["status"] == status and c.get("assignee") in wanted][:limit]
+    return {"board": board, "roles": sorted(wanted), "status": status,
+            "count": len(out), "cards": out}
 
 
 def get(task_id, board=None, db_path=None):
     project, unit = _split(board)
     card = B.get_card(project, unit, task_id)
     if not card:
-        return None
+        # ⚠️ 是 `{"error": …}` 不是 `None` —— `kanban_tools.get` 的契约。调用方普遍写
+        #    `get(...)["error"]` / `.get("error")`;返 None 会让它们当场 AttributeError,
+        #    而不是走"卡不存在"那条正常分支。
+        return {"error": "unknown task %s" % task_id}
     ready = {c.get("id") for c in B.ready_cards(project, unit)}
     out = _brief(card, ready)
     out["board"] = board
     out["sections"] = card.get("sections") or {}
+    # `body` 是正文那一段;Hermes 的 `get` 给 body,调用方(card_observation 等)读它。
+    out["body"] = (card.get("sections") or {}).get("Description") or None
     return out
 
 
@@ -175,17 +223,32 @@ def subgraph(root_id, board=None, db_path=None, limit=1000, conn=None):
     与 Hermes 同义:执行卡是 root 的依赖,`task_links` 沿执行流最终汇入 root。
     """
     cards = {c["id"]: c for c in _all(board)}
-    seen, stack, out = set(), [root_id], []
-    while stack and len(out) < limit:
+    if root_id not in cards:
+        return {"error": "unknown task %s" % root_id}
+    seen, stack, out, links = set(), [root_id], [], []
+    depth = {root_id: 0}
+    truncated = False
+    while stack:
         cid = stack.pop()
         if cid in seen or cid not in cards:
             continue
+        if len(out) >= limit:
+            truncated = True          # 说清"还有没走完的",别把截断显示成"就这些"
+            break
         seen.add(cid)
-        card = cards[cid]
+        card = dict(cards[cid])
+        card["depth"] = depth.get(cid, 0)
         out.append(card)
-        stack.extend(card.get("dependencies") or [])
-        stack.extend(c["id"] for c in cards.values() if c.get("parent_task_id") == cid)
-    return out
+        for dep in (card.get("dependencies") or []):
+            links.append({"parent": dep, "child": cid})
+            depth.setdefault(dep, depth.get(cid, 0) + 1)
+            stack.append(dep)
+        for kid in [c["id"] for c in cards.values() if c.get("parent_task_id") == cid]:
+            links.append({"parent": cid, "child": kid})
+            depth.setdefault(kid, depth.get(cid, 0) + 1)
+            stack.append(kid)
+    return {"board": board, "root_id": root_id, "cards": out,
+            "links": links, "truncated": truncated}
 
 
 def graph_roots(board=None, db_path=None, limit=50, conn=None):
@@ -196,23 +259,22 @@ def graph_roots(board=None, db_path=None, limit=50, conn=None):
         depended.update(c.get("dependencies") or [])
         if c.get("parent_task_id"):
             depended.add(c["parent_task_id"])
-    return [c for c in cards if c["id"] not in depended][:limit]
+    # ⚠️ `roots` 是 **id 列表**,不是卡对象列表(`kanban_tools` 那边 `[row["id"] for …]`)。
+    return {"board": board, "roots": [c["id"] for c in cards if c["id"] not in depended][:limit]}
 
 
-def board_activity(board=None, db_path=None, conn=None):
-    """一块板的时间维度摘要。`last_activity` 从卡的 mtime 取 —— 新后端没有事件表,
-    事件是 run 语义那一堆(→ `oc.db`),不在卡语义这一侧。"""
-    project, unit = _split(board)
-    latest, oldest_blocked = None, None
-    for card in B.list_cards(project, unit):
-        try:
-            mt = os.path.getmtime(card["path"])
-        except OSError:
-            continue
-        latest = mt if latest is None else max(latest, mt)
-        if str(card.get("status") or "").lower() == "blocked":
-            oldest_blocked = mt if oldest_blocked is None else min(oldest_blocked, mt)
-    return {"board": board, "last_activity_at": latest, "oldest_blocked_at": oldest_blocked}
+# ⚠️ `board_activity` **不在本模块** —— 它被移到 `kanban_backlog_run`(2026-08-11)。
+#
+# 附录 B.1 把它归进"卡语义 18 个"是**分类错了**:Hermes 那版整个函数读的是
+# `task_events`(`SELECT MAX(created_at) … FROM task_events`),没有一行碰卡表 ——
+# 它是彻头彻尾的**事件**函数,属 run 语义。
+#
+# 曾经在这里放过一版按卡 mtime 算的,它返回 `{last_activity_at: <float mtime>}`,
+# 而两个真实消费者读的是 `last_move_at`(ISO 串):
+#     `app/adapters/kanban.py:90` → `act.get("last_move_at")`
+#     `kernel/boundary/egress.py:205` → `_ts(b.get("last_move_at"))`
+# 键名与类型双双对不上 ⇒ 取到 None ⇒ 座舱那一列**静默变空**。正确的那份在
+# `kanban_backlog_run.board_activity`,它从 `oc.db` 的 OUTBOX 出,契约与 Hermes 版逐字一致。
 
 
 def comments_of(task_id, board=None, db_path=None, limit=500, conn=None):
@@ -223,7 +285,11 @@ def comments_of(task_id, board=None, db_path=None, limit=500, conn=None):
     if not card:
         return []
     text = (card.get("sections") or {}).get("COMMENTS") or ""
-    return [{"body": ln.strip(), "created_at": None}
+    # 键与 `kanban_tools.comments_of` 一致(id/card/author/body/created_at)。
+    # `id`/`author`/`created_at` 给 None —— markdown 里没有这三样,**给 None 不给假值**:
+    # 编一个 author="claude-code" 会让调用方以为它知道是谁写的。
+    return [{"id": None, "card": task_id, "author": None,
+             "body": ln.strip(), "created_at": None}
             for ln in text.splitlines() if ln.strip()][:limit]
 
 
@@ -243,11 +309,17 @@ def comments_since(since, board=None, db_path=None, limit=500):
 
 def create(title, assignee=None, body=None, board=None, db_path=None, skills=None,
            created_by=None, idempotency_key=None, triage=False):
+    if not str(title or "").strip():
+        return {"error": "empty title"}
     project, unit = _split(board)
     res = B.create_card(project, unit, title, body=body, assignee=assignee)
-    if res.get("ok") and triage and res.get("id"):
+    if not res.get("ok"):
+        return {"error": res.get("error") or "create failed"}
+    if triage and res.get("id"):
         B.edit_card(project, unit, res["id"], status="Triage")
-    return res
+    return {"ok": True, "id": res.get("id"), "assignee": assignee,
+            "skills": list(skills or []), "created_by": created_by, "board": board,
+            "triage": bool(triage)}
 
 
 def comment(task_id, body, board=None, author="claude-code", db_path=None):
@@ -259,17 +331,88 @@ def comment(task_id, body, board=None, author="claude-code", db_path=None):
 
 
 def reassign(task_id, assignee, expected_run_id=None, board=None, db_path=None):
+    """⚠️ **running 卡拒改** —— 与 `kanban_tools.reassign` 同一条判据:在飞的手仍持着那个
+    run,改 assignee 只改标签不改所有权,会造出一张「看起来归 A、实际 B 在跑」的卡。
+    要换人先 cancel 或等它停。
+    """
+    who = str(assignee or "").strip()
+    if not who:
+        return {"ok": False, "error": "empty assignee"}
     project, unit = _split(board)
-    return B.edit_card(project, unit, task_id, assignee=assignee)
+    before = get(task_id, board=board)
+    if before.get("error"):
+        return {"ok": False, "error": before["error"]}
+    if before.get("status") == "running":
+        return {"ok": False, "status": "running",
+                "reason": "running 卡不改指派 —— 在飞的手仍持着这个 run,改了会造出"
+                          "「看起来归 A、实际 B 在跑」的卡;先 cancel 或等它停"}
+    res = B.edit_card(project, unit, task_id, assignee=who)
+    if not res.get("ok"):
+        return {"ok": False, "error": res.get("error")}
+    return {"ok": True, "assignee": who, "previous": before.get("assignee"),
+            "status": before.get("status")}
+
+
+_PRIORITY_RANGE = (0, 5)          # 1=最高 … 5=最低;0 = 未定级(create 的默认)
+
+# ⚠️ **两套刻度不同构,这里的转换是有损的 —— 读之前先知道。**
+#   OC/Hermes:`0-5` 整数(0=未定级,1=最高 … 5=最低)
+#   Backlog 1.50.1:**只有三档** `High / Medium / Low`(传 `2` 会被 CLI 直接拒:
+#   "Invalid priority: 2. Valid values are: High, Medium, Low")
+#
+# 于是 5 档压进 3 档,`2 → high → 1` 这样的往返**不守恒**。
+# 为什么仍然这样做,而不是把整数偷偷存进别的字段:
+#   ① 存到 Backlog 不认识的字段里 = 它的 UI/CLI 看不到,等于没有优先级;
+#   ② 悄悄新造一个平行字段就是第二套真相,正是本次迁移要消灭的东西。
+# 有损是**上游数据模型的事实**,该被记录和上报,不该被藏起来。见 handoff 032。
+_PRIO_TO_BACKLOG = {1: "high", 2: "high", 3: "medium", 4: "low", 5: "low"}
+_PRIO_FROM_BACKLOG = {"high": 1, "medium": 3, "low": 5}
+
+
+def _priority_int(raw):
+    """Backlog 的 `High/Medium/Low` → OC 的整数刻度。认不出给 None,不给 0 ——
+    0 在 OC 里是"明确未定级",与"读不懂"不是一回事。"""
+    if raw is None:
+        return None
+    if isinstance(raw, int):
+        return raw
+    return _PRIO_FROM_BACKLOG.get(str(raw).strip().lower())
 
 
 def set_priority(task_id, priority, expected_run_id=None, board=None, db_path=None):
-    """Backlog 有原生 `priority`;`ordinal` 才是排序键,两者不是一回事,别混。"""
+    """Backlog 有原生 `priority`;`ordinal` 才是排序键,两者不是一回事,别混。
+
+    闭区间与错误措辞与 `kanban_tools.set_priority` 逐字一致 —— 这是座舱直接显示给人的话。
+    """
+    try:
+        value = int(priority)
+    except (TypeError, ValueError):
+        return {"ok": False, "error": "priority 必须是整数,收到 %r" % (priority,)}
+    lo, hi = _PRIORITY_RANGE
+    if not lo <= value <= hi:
+        return {"ok": False,
+                "error": "priority 超出 %d-%d(1=最高,5=最低,0=未定级),收到 %d" % (lo, hi, value)}
     project, unit = _split(board)
+    before = get(task_id, board=board)
+    if before.get("error"):
+        return {"ok": False, "error": before["error"]}
+    mapped = _PRIO_TO_BACKLOG.get(value)
+    if mapped is None:          # value == 0(未定级):Backlog 没有"清空优先级"的档
+        return {"ok": True, "priority": 0, "previous": before.get("priority"),
+                "status": before.get("status"),
+                "note": "0=未定级在 Backlog 无对应档(只有 High/Medium/Low),未写盘"}
     with B._WRITE_LOCK:
-        proc = B._cli(project, unit, ["task", "edit", str(task_id), "--priority", str(priority)])
-    return {"ok": proc.returncode == 0,
-            "error": "" if proc.returncode == 0 else (proc.stderr or proc.stdout)[-300:]}
+        proc = B._cli(project, unit, ["task", "edit", str(task_id), "--priority", mapped])
+    if proc.returncode != 0:
+        return {"ok": False, "error": (proc.stderr or proc.stdout)[-300:]}
+    stored = _PRIO_FROM_BACKLOG[mapped]
+    out = {"ok": True, "priority": stored, "previous": before.get("priority"),
+           "status": before.get("status")}
+    if stored != value:
+        # 有损转换必须**说出来**,不能让调用方以为它写进去的就是它读回来的。
+        out["note"] = ("priority %d 落到 Backlog 的 %s 档,读回是 %d —— "
+                       "上游只有三档,5→3 有损" % (value, mapped, stored))
+    return out
 
 
 def set_status(task_id, oc_status, board=None):

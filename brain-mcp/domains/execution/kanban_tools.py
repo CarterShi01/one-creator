@@ -305,10 +305,17 @@ def blocked_cards(board=None, db_path=None, limit=200):
     return out
 
 
-def complete(task_id, result, summary=None, expected_run_id=None, board=None, db_path=None):
+def complete(task_id, result, summary=None, expected_run_id=None, board=None, db_path=None,
+             holder=None):
     """Finish a card (->done). Pass expected_run_id (from claim) so a superseded run's
     completion is ATOMICALLY REJECTED by Hermes's run-id guard (complete_task WHERE
-    current_run_id=? ) — a cancelled/re-planned hand's late completion writes nothing."""
+    current_run_id=? ) — a cancelled/re-planned hand's late completion writes nothing.
+
+    `holder`(2026-08-11,ADR 0110 阶段 D):**Hermes 路径忽略它**,守卫在这边是 Hermes 原生的
+    run-id 比对(`complete_task WHERE current_run_id=?`),不需要外部身份。它在签名里是为了
+    **两个后端共用一份契约** —— Backlog 路径的定序点在 `oc.db` 的租约上,那里必须知道
+    "是谁在写"(见 `kanban_backlog_run._gate`)。调用方一次带上,切后端时不用再改一遍。
+    """
     with _open(board, db_path) as conn:
         ok = kb.complete_task(conn, task_id, result=result, summary=summary,
                               expected_run_id=expected_run_id)
@@ -318,7 +325,7 @@ def complete(task_id, result, summary=None, expected_run_id=None, board=None, db
         return {"ok": bool(ok)}
 
 
-def cancel(task_id, board=None, db_path=None):
+def cancel(task_id, board=None, db_path=None, holder=None):
     """Supersede/cancel a card (-> archived):关闭其 run(current_run_id→NULL),于是任何在飞外部手
     的晚到完成都会撞 run-id 守卫弹回,并 recompute 解阻依赖。这是外部手 cancel 通道的【板侧】半边;
     【手侧】半边是 check_run(手轮询自停)。注:archive 不杀远程进程,只让其结果作废。"""
@@ -344,7 +351,7 @@ def check_run(task_id, run_id, board=None, db_path=None):
                        f"superseded: status={t.status}, current_run_id={cur}≠你的 {run_id} → 停手")}
 
 
-def block(task_id, reason, expected_run_id=None, board=None, db_path=None):
+def block(task_id, reason, expected_run_id=None, board=None, db_path=None, holder=None):
     """Block for uncertainty (->blocked). CC stops, founder decides. Pass
     expected_run_id (like complete) so a superseded run's block is atomically REJECTED by the
     run-id guard — never block a run you no longer own (bridge: don't sever a reclaimed run)."""
@@ -395,7 +402,7 @@ def _guard_card(conn, task_id, expected_run_id=None):
     return t, None
 
 
-def unblock(task_id, reason=None, expected_run_id=None, board=None, db_path=None):
+def unblock(task_id, reason=None, expected_run_id=None, board=None, db_path=None, holder=None):
     """Release a blocked card so its DAG can move again (blocked → recompute_ready)。
 
     人闸(`workflows` 的 `gate: human`)与手自陈的 blocked 走**同一条**放行路:
@@ -1171,5 +1178,11 @@ def board_activity(board=None, db_path=None, conn=None):
 # 混合那 9 个按两段式改(先 `work_lease.verify` 判 run,再写卡)。
 #
 # 回滚 = `unset OC_CARD_BACKEND`。
+#
+# ⚠️ **两次 import 的先后是有意义的,别对调。** `board_activity` 两边都定义了,
+#    而正确的那份在 `kanban_backlog_run`(facade 那份返回 `last_activity_at` + mtime 浮点,
+#    与两个真实消费者读的 `last_move_at` + ISO 串对不上,会让座舱那一列静默变空)。
+#    后 import 的赢 —— run 必须在 facade 之后。
 if os.environ.get("OC_CARD_BACKEND") == "backlog":
     from kanban_backlog_facade import *   # noqa: F403,F401,E402 —— 卡语义 18 个
+    from kanban_backlog_run import *      # noqa: F403,F401,E402 —— run 9 个 + 混合 9 个

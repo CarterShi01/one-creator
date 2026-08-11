@@ -60,7 +60,13 @@ if _BRAIN not in sys.path:
 import _paths  # noqa: F401,E402
 
 # 只解析这七个 —— 见模块 docstring 护栏 ②。多解析一个字段 = 多一处会静默读错的地方。
-STABLE_FIELDS = ("id", "title", "status", "dependencies", "parent_task_id", "milestone", "ordinal")
+# ★ 2026-08-11 补 `assignee` / `priority`(阶段 D 实测发现的洞)。
+#   少了 `assignee` 的后果不是"少一个字段",是**整条按角色派活的路静默失灵**:
+#   `list_for_roles` 按 assignee 过滤 → 恒空;`awaiting_hand` 靠 assignee 认外部手 → 认不出;
+#   而 `reassign` 照常写得进去 —— 写得进、读不回来,最难查的一类。
+#   `priority` 同理:`set_priority` 写原生 priority,不解析就永远读回 None。
+STABLE_FIELDS = ("id", "title", "status", "assignee", "priority",
+                 "dependencies", "parent_task_id", "milestone", "ordinal")
 
 # 本进程内把卡的读写串行化(护栏 ①)。跨进程靠 Backlog 的 `.locks/`,跨手靠 `work_lease`。
 _WRITE_LOCK = threading.RLock()
@@ -329,6 +335,20 @@ def edit_card(project, unit, card_id, status=None, assignee=None, milestone=None
     with _WRITE_LOCK:
         proc = _cli(project, unit, args)
     return {"ok": proc.returncode == 0, "error": "" if proc.returncode == 0 else (proc.stderr or proc.stdout)[-400:]}
+
+
+def archive_card(project, unit, card_id):
+    """归档一张卡 —— **`archived` 不是状态,是"在归档目录里"**(ADR 0110 §4-3)。
+
+    所以它走 `task archive` 而不是 `task edit -s`:OC 的状态闭集里没有 `archived`
+    (`config.yml` 只有 Triage/To Do/In Progress/Blocked/Done),
+    `edit_card(status="archived")` 会被 CLI 拒("未知状态")。
+    这不是绕路,是**归档在上游本来就是位置变更,不是状态变更**。
+    """
+    with _WRITE_LOCK:
+        proc = _cli(project, unit, ["task", "archive", str(card_id)])
+    return {"ok": proc.returncode == 0,
+            "error": "" if proc.returncode == 0 else (proc.stderr or proc.stdout)[-400:]}
 
 
 # ── 原子性补偿:Backlog 一张张建,没有"整批原子建图" ─────────────────────────────

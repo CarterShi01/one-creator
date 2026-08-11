@@ -59,6 +59,16 @@ def wire():
                                        list_cards=backlog_backend.list_cards,
                                        run_cli=backlog_backend._cli,
                                        write_lock=backlog_backend._WRITE_LOCK)
+    # execution 的 run 面(ADR 0110 阶段 D)只要「一个定序点」+「一条事件流」这两件事,
+    # 不该 import work 域 —— 同上,接成端口。
+    # ⚠️ 无条件接线,**不看 `OC_CARD_BACKEND`**:接线是组装层的事,"走不走这条路"是
+    #    `kanban_tools` 末尾那个开关的事。在这里加条件 = 把同一个决定写在两处,迟早漂。
+    import kanban_backlog_run
+    import run_outbox
+    import team_tools as _team
+    import work_lease
+    kanban_backlog_run.register_run_plane(lease=work_lease, outbox=run_outbox,
+                                          role_executor=_team.role_executor)
     workitem_service.configure_ports(
         kanban_factory=lambda: kanban_tools,
         record_append=records_tools.append,
