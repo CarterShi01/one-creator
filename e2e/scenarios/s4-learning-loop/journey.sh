@@ -5,7 +5,7 @@ set -uo pipefail
 SCEN=s4
 source "$(dirname "${BASH_SOURCE[0]}")/../lib/journey-common.sh" "$@"
 
-SRC="$REPO/brain-mcp/bridge/sourcing"
+SRC="$REPO/brain-mcp/offline/sourcing"
 
 # ── S4_PENDING:pending 队列有真实积压(本轮 S1-S3 的 deposit 应在账上)────────
 if want S4_PENDING; then

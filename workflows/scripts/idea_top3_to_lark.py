@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """idea_top3_to_lark —— 拉 idea-factory 当天 top-3 → 发到飞书群(零 token,纯 HTTP)。
 
-复用现成件:发送走 brain-mcp/bridge/housekeeping/lark_notify.py(bot=OrgBot-v1,凭证读 .env)。
+复用现成件:发送走 brain-mcp/offline/housekeeping/lark_notify.py(bot=OrgBot-v1,凭证读 .env)。
 数据源 = idea-factory top3 API(与北京 DMZ 代理同端点);本脚本只做展示用的轻量消毒(剥控制字符+截断)。
 
 用法:

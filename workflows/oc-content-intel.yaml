@@ -20,7 +20,7 @@ inputs:
   slug: "item"                                                    # 报告文件名片段(--set slug=<msgid>,保唯一)
   notebook_dir: "/notebook/knowledge/oc-content-intel"            # 报告落盘(容器内 /notebook)
   notebook_url: "https://notebook.enjoyapier.cloud/knowledge/oc-content-intel"
-  feishu: "python3 /one-creator/brain-mcp/bridge/housekeeping/lark_notify.py send"    # 推飞书命令(凭证读 .env/env)
+  feishu: "python3 /one-creator/brain-mcp/offline/housekeeping/lark_notify.py send"    # 推飞书命令(凭证读 .env/env)
 
 defaults:
   workspace: scratch

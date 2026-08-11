@@ -96,7 +96,7 @@ def _candidates(res_names):
             "learned_at": e.get("learned_at"), "note": e.get("note") or "",
             "exists": os.path.isfile(smd), "similar_declared": similar[:3],
             "usage": _usage_evidence(home, rel, skill),   # 使用证据(ADR 0056;None=无数据)
-            "promote_cmd": f"python3 brain-mcp/bridge/sourcing/promote-learned.py --role {role} --skill {skill}",
+            "promote_cmd": f"python3 brain-mcp/offline/sourcing/promote-learned.py --role {role} --skill {skill}",
         })
     return out
 

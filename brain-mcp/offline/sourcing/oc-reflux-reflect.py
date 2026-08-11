@@ -25,7 +25,7 @@ import sys
 import tempfile
 import time
 
-# 位置鲁棒:本文件两处运行 —— ① in-repo `brain-mcp/bridge/sourcing/`(向上找含 _paths.py+server.py 的根)
+# 位置鲁棒:本文件两处运行 —— ① in-repo `brain-mcp/offline/sourcing/`(向上找含 _paths.py+server.py 的根)
 # ② 部署到 `hermes-home/scripts/`(扁平,找不到 → 回退容器内挂载的 /one-creator/brain-mcp)。env 最高优先。
 _OWN = os.path.dirname(os.path.abspath(__file__))
 

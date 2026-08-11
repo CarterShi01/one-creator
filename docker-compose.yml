@@ -50,7 +50,7 @@ services:
       - HERMES_GID=${GID:-1000}
       # 飞书通知(ADR 0018 + 0019):app 凭证直发飞书。⚠️ 2026-08-11 起 `notify_card` 暂无调用方 ——
       # 它挂在 bridge spawn 那一刻,而 bridge 已删、外部手改拉模型(见 design/execution-model §2.b)
-      # (纯 HTTP、零 token,经 brain-mcp/bridge/housekeeping/lark_notify.py)。同 lark-mcp 走 .env 变量替换。
+      # (纯 HTTP、零 token,经 brain-mcp/offline/housekeeping/lark_notify.py)。同 lark-mcp 走 .env 变量替换。
       - LARK_APP_ID=${LARK_APP_ID}
       - LARK_APP_SECRET=${LARK_APP_SECRET}
       - LARK_NOTIFY_CHAT_ID=${LARK_NOTIFY_CHAT_ID}

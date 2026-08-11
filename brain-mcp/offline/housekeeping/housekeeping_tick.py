@@ -10,7 +10,7 @@ No argument sweeps every known board; an explicit board limits the pass to one.
 
 Usage (Hermes no-agent cron,例:每 5 分钟):
     */5 * * * *  OC_HERMES_SRC=/opt/hermes /opt/hermes/.venv/bin/python \\
-                 /one-creator/brain-mcp/bridge/housekeeping/housekeeping_tick.py [board]
+                 /one-creator/brain-mcp/offline/housekeeping/housekeeping_tick.py [board]
 """
 import json
 import os

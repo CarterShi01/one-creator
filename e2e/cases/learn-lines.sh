@@ -7,7 +7,7 @@ tc_LN01() {
   local T; T="$(mktemp -d)"; mkdir -p "$T/core/skills" "$T/hh"
   printf 'resources:\n- name: existing\n  kind: skill\n  labels:\n    hand: "*"\n    project: "*"\n    division: engineering\n  does: x\n' > "$T/core/resources.yaml"
   printf '# body\n\n做 X 前先做 Y\n' > "$T/draft.md"
-  local out; out="$(OC_USAGE_LEDGER="$T/usage.jsonl" python3 "$REPO_DIR/brain-mcp/bridge/sourcing/learn-skill.py" --name ln01-skill \
+  local out; out="$(OC_USAGE_LEDGER="$T/usage.jsonl" python3 "$REPO_DIR/brain-mcp/offline/sourcing/learn-skill.py" --name ln01-skill \
       --content-file "$T/draft.md" --desc "测试约定" --division engineering --from session --team-dir "$T" \
       --ack ln01-skill --ack-quote "确认升级 ln01-skill" 2>&1)"
   local draft; draft="$(OC_HERMES_HOME="$T/hh" python3 - <<'PY' 2>&1
@@ -77,7 +77,7 @@ tc_LN03() {
   printf -- '---\nname: cand-x\ndescription: 候选一条\n---\n# b\nz\n' > "$HH/profiles/dev/skills/sd/cand-x/SKILL.md"
   printf 'resources:\n- name: existing\n  kind: skill\n  labels:\n    hand: "*"\n    project: "*"\n    division: engineering\n  does: x\n' > "$TD/core/resources.yaml"
   printf 'roles:\n- name: dev\n  labels:\n    division: engineering\n' > "$TD/core/roster.yaml"
-  local out; out="$(OC_USAGE_LEDGER="$T/usage.jsonl" python3 "$REPO_DIR/brain-mcp/bridge/sourcing/promote-learned.py" --role dev --skill cand-x \
+  local out; out="$(OC_USAGE_LEDGER="$T/usage.jsonl" python3 "$REPO_DIR/brain-mcp/offline/sourcing/promote-learned.py" --role dev --skill cand-x \
       --hermes-home "$HH" --team-dir "$TD" 2>&1)"
   local ok=0
   if printf '%s' "$out" | grep -qE '"ok": *true' && [ -f "$TD/core/skills/cand-x.md" ] \
@@ -207,7 +207,7 @@ PY
   local out
   out="$(PATH="$T/bin:$PATH" HERMES_HOME="$HH" OC_HERMES_HOME="$HH" OC_BRAIN_MCP_DIR="$REPO_DIR/brain-mcp" \
       OC_REFLUX_TIMEOUT=30 OC_REFLUX_MAX_TURNS=3 \
-      python3 "$REPO_DIR/brain-mcp/bridge/sourcing/oc-reflux-reflect.py" 2>&1)"
+      python3 "$REPO_DIR/brain-mcp/offline/sourcing/oc-reflux-reflect.py" 2>&1)"
   local draft="$HH/projects/one-creator/.oc-team-drafts.json"
   local cand="$HH/projects/one-creator/.oc-candidates.json"
   local ok=0
@@ -233,7 +233,7 @@ tc_LN10() {
   # 2) 跑 orchestrator(真 dev worker 炼 → 记候选 → 自动 regen portal)
   local r; r="$(docker exec oc-hermes-agent sh -c '
     export OC_BRAIN_MCP_DIR=/one-creator/brain-mcp OC_REFLUX_MAX_TURNS=12 OC_REFLUX_TIMEOUT=240 HERMES_HOME=/home/hermes/.hermes
-    timeout 300 python3 /one-creator/brain-mcp/bridge/sourcing/oc-reflux-reflect.py 2>&1 | tail -1' 2>&1)"
+    timeout 300 python3 /one-creator/brain-mcp/offline/sourcing/oc-reflux-reflect.py 2>&1 | tail -1' 2>&1)"
   # 3) 断言:reflect 记了候选(本次 ran 带 candidates)+ portal pending_promote ≥ 1
   local pend; pend="$(python3 -c "import json,os;p='$REPO_DIR/team/.gen/portal.json';print(json.load(open(p))['stats'].get('pending_promote',0) if os.path.isfile(p) else 0)" 2>/dev/null || echo 0)"
 	  if printf '%s' "$r" | grep -q '"drafts"' && [ "${pend:-0}" -ge 1 ]; then

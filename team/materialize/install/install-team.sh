@@ -240,8 +240,8 @@ python3 "$TEAM_DIR/../brain-mcp/registry/projects_sync.py" \
 # 学习环 cron 脚本单源部署(ADR 0056 §3.3):repo 是唯一真相,$HERMES_HOME/scripts/ 的副本每次
 # install 重刷 —— 杜绝"repo 改了、部署副本还是旧 import 路径"的漂移(2026-07-02 实测已漂过一次)。
 if [ -d "$HOME_DIR/scripts" ] || mkdir -p "$HOME_DIR/scripts" 2>/dev/null; then
-  cp -f "$TEAM_DIR/../brain-mcp/bridge/sourcing/oc-reflux-reflect.py" "$HOME_DIR/scripts/oc-reflux-reflect.py" \
-    && echo "▶ 学习环脚本已单源刷新:scripts/oc-reflux-reflect.py(源=brain-mcp/bridge/sourcing/)" \
+  cp -f "$TEAM_DIR/../brain-mcp/offline/sourcing/oc-reflux-reflect.py" "$HOME_DIR/scripts/oc-reflux-reflect.py" \
+    && echo "▶ 学习环脚本已单源刷新:scripts/oc-reflux-reflect.py(源=brain-mcp/offline/sourcing/)" \
     || echo "⚠️ oc-reflux-reflect.py 部署失败(跳过)"
 fi
 

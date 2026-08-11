@@ -249,14 +249,14 @@ components:
     area: records
     category: mechanism
     domain: scheduling
-    declared_in: brain-mcp/bridge/housekeeping/housekeeping_tick.py + hermes-home/cron/jobs.json
+    declared_in: brain-mcp/offline/housekeeping/housekeeping_tick.py + hermes-home/cron/jobs.json
     critical: false
     doctor:
       check: "cmd:docker exec oc-hermes-agent sh -lc 'grep -q housekeeping_tick.py /home/hermes/.hermes/cron/jobs.json'"
     recovery:
       how: >-
         docker exec oc-hermes-agent hermes cron create --schedule "*/5 * * * *" --no-agent
-        --script "python3 /one-creator/brain-mcp/bridge/housekeeping/housekeeping_tick.py"
+        --script "python3 /one-creator/brain-mcp/offline/housekeeping/housekeeping_tick.py"
       data: "task_runs metadata → memories/records/index.jsonl;零 LLM"
 
   # ── L4 数据 / 状态 ─────────────────────────────────────────────────────────

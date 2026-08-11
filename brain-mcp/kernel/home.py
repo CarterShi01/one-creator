@@ -3,7 +3,7 @@
 ## 核心洞察(规格文档 §2)
 
 Hermes 里「切 profile」**就是**「换一个 `HERMES_HOME`」
-(`brain-mcp/bridge/sourcing/oc-reflux-reflect.py:12` 有实证注释)。
+(`brain-mcp/offline/sourcing/oc-reflux-reflect.py:12` 有实证注释)。
 而 profile 物理住在 home 里(`team/core/hands.yaml:55` = `hermes-home/profiles/<role>`)。
 
 所以家是**可嵌套**的,用户轴挂在 profile 的**上一层**,而不是挤进 profile:

@@ -166,10 +166,28 @@ workflow-builder · infra-manager · project-learner · notebook-gardener · not
   把在飞同时存成卡状态就是第二套真相。
 - 崩溃恢复 = 租约 TTL 到期后别的手可 `acquire`;迟到的 complete 由 `verify` 拒。
 
-⚠️ **随 bridge 一起消失的是那条零 token 飞书推送**("🔔 有卡,去 CC @\<role\> 处理",ADR 0018)——
-它挂在 spawn 那一刻,而拉模型里没有"spawn"这个时刻。`lark_notify.notify_card` 因此**暂无调用方**
-(函数保留)。今天"有什么在等你"的答案是 `/next`,但那是**拉**;推送通道要不要重接、
-接在哪个时刻(建卡?ready?),是一个**未决的设计问题**,不是遗漏。
+### 2.b-1 「有卡等你」的带外推送 —— 触发点从**时刻**换成**周期**
+
+那条零 token 飞书推送("🔔 有卡,去 CC @\<role\> 处理",ADR 0018)原本挂在 **bridge spawn
+那一刻**:一卡一进程,**天然去重**。拉模型里没有"spawn"这个时刻,所以照抄触发点是不可能的。
+
+**功能本身没有过时** —— 创始人不可能一直盯着座舱,「有活等你」仍然需要一条带外通道。
+所以按架构里同类件的形状重建成**周期扫描**(`offline/housekeeping/notify_awaiting.py`,
+native cron `--no_agent`,与 `learning-heartbeat` / `housekeeping_tick` 同款):
+
+| | 旧(推模型) | 新(拉模型) |
+|---|---|---|
+| 触发 | dispatcher spawn 的那一刻 | 周期扫描发现有卡在等 |
+| 去重 | 一卡一 bridge 进程,天然 | OUTBOX 的**幂等键**(`<card>:notify`),不新建状态表 |
+| 谁不喊 | —— | **已被领走的**(有活租约 = 已经有手在做,再喊是骚扰) |
+| 沉默 | —— | 没有在等的卡就**一个字不发**(exception-first,没有"今日无事") |
+
+三条不变量:**候选与 `/work` 取活面同一个函数**(否则会出现"通知说有、点进去没有")·
+**零 LLM 零 token**(`capability-map` 的「免费通道」纪律)· **不派活不改卡不碰租约**
+(单写者 ADR 0009 不破)。租约层读不到时 **fail-closed:一张都不喊**,不是全喊。
+
+> 推送只说"有新活",人再自己 `/work` 去拉;**催办不归它**,那是 `/next` 的活
+> (它本来就按 exception-first 排注意力)。故刻意**不做**"解阻后重新喊"。
 
 > "双层大脑":2.b 下,第一层=思维/调度(脑 + 控制面,见 [`control-plane.md`](control-plane.md)),第二层=执行(CC)。
 

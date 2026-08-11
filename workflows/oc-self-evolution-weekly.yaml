@@ -14,7 +14,7 @@ inputs:
   per_topic: 5
   notebook_dir: "/notebook/knowledge/oc-evolution"              # 报告落盘路径(容器内 /notebook)
   notebook_url: "https://notebook.enjoyapier.cloud/knowledge/oc-evolution"  # 对应在线 SilverBullet 链接(= 文件路径去 /notebook 前缀、去 .md)
-  feishu: "python3 /one-creator/brain-mcp/bridge/housekeeping/lark_notify.py send"   # 报告推飞书的命令(凭证读 .env/env)
+  feishu: "python3 /one-creator/brain-mcp/offline/housekeeping/lark_notify.py send"   # 报告推飞书的命令(凭证读 .env/env)
 
 defaults:
   workspace: scratch
