@@ -4,8 +4,9 @@
 > 已批准目标态：[storage-custody.md](../design/storage-custody.md) ·
 > 当前现状：[storage-plane.md](../design/storage-plane.md)
 >
-> **状态：设计已批准；M0/M3b 安全并行实现已开始，生产数据迁移尚未开始。** Kanban ADR 0110
-> 的 A–D 代码已在 `2f7da79c` 落地但默认开关仍关闭；本计划把其“代码开发”和“生产切换”分开记账。
+> **状态（2026-08-11）：M0、M3b filesystem core 与 M3a 组装接缝已落地；生产数据迁移尚未开始。**
+> Kanban 已在 `cc96cd4c` 默认切到 Backlog，并于 `3723e436` 完成取活→收卡 E2E；Storage 分支已 rebase
+> 到该基线。代码接缝解除阻塞，生产物理切根仍由迁移校验、离机备份与 compose 数据挂载三道门约束。
 
 ## 0. 目标与完成定义
 
@@ -67,19 +68,40 @@ rg -l 'HERMES_HOME|OC_HERMES_HOME' \
 
 ### 2.2 与 Backlog 迁移的次序
 
-`workitem-context-layer-redesign-spec-and-plan.md` 的 S4 代码已经先行落地：`backlog_backend` 经
-`register_memory_space(unit_dir=...)` 端口取 unit 地址，`OC_CARD_BACKEND` 默认仍关闭。这个接缝是可用
-资产，不回滚、不重写。
+`workitem-context-layer-redesign-spec-and-plan.md` 的执行面已经落地：`backlog_backend` 经
+`register_memory_space(unit_dir=...)` 端口取 unit 地址，`OC_CARD_BACKEND` 已默认选择 Backlog；bridge
+已退役，新的拉取模型有端到端选测。这个接缝是现役资产，不回滚、不重写。
 
-**Storage M0 + M3a 必须在 Backlog 生产默认切换和第一份正式 authority 之前完成**，让
-`BACKLOG_CWD` 从第一天就指最终 `durable/git/projects/<slug>/work/<unit>`。临时目录中的测试/E2E 可以
-继续；不得在 legacy `<memory>/<project>/<unit>` 下产生需要长期保留的新权威卡。否则刚把 Hermes
-Kanban 搬到 Backlog，又要搬一次目录并重验上游锁/lifecycle 行为。
+原计划要求 M3a 先于 Backlog 默认切换；Kanban session 实际先完成了语义切换。2026-08-11 复核真实
+legacy Memory 根时仅发现 7 份项目 `memory.md`、尚无 `wi_*` unit/Backlog authority，因此当前没有存量
+卡片搬迁冲突；但这只是当次 preflight，cutover 前必须重新盘点。Storage 现已提供启动时整组二选一：
+未设置 `OC_STORAGE_ROOT` 时完整走 legacy；显式设置后 Project Memory、Global Memory、Work Unit 与
+`BACKLOG_CWD` 一次性切到最终根，不双读、不双写。
+
+**从现在起，代码接缝不再被 Kanban 阻塞；生产翻根仍禁止裸开环境变量。** 必须先 copy/verify 现有
+Memory/Work Unit，确认 `durable/git` 有离机备份，再挂载数据根并启用；否则即使当前无卡，也会让 7 份
+项目 Memory 从运行视图中消失。
 
 Backlog 语义仍由 `brain-mcp/domains/execution/backlog_backend.py`（该计划的目标文件）拥有；Storage 只给
 它 `work.unit` Location，不解析 Card frontmatter、不调用 Backlog 状态机。
 
 ### 2.3 核心机 preflight
+
+2026-08-11 18:28（Asia/Shanghai）在真实核心机做过一次只读盘点，结果如下；这些是迁移报价与风险证据，
+**不是 cutover 时可复用的完成证明**：
+
+- legacy `memory/`：7 个项目、7 个文件、82,413 bytes、0 个 `wi_*` unit、0 张 Backlog 卡，分类错误 0；
+- `hermes-home` 备份仓：本地领先 `origin/main` 9 个 commit，远端最后同步停在
+  `2026-08-10T16:00:16Z`；此后的 2h backup 全部只保住本地 commit，未形成离机副本；
+- 直接原因：backup commit 后、`pull --rebase` 前，Hermes cron runner 持续改已跟踪的
+  `cron/jobs.json`，导致 `cannot pull with rebase: You have unstaged changes`；报错被误标成“Obsidian 冲突”；
+- bridge 退役留下两处外部仓陈旧路径：`housekeeping_tick.py.sh` 仍调用已删除的
+  `brain-mcp/bridge/housekeeping/housekeeping_tick.py`（当前实现已在 `offline/housekeeping/`），且
+  `backup.sh` 的 export sweep 仍指 `native/store/oc_export.py`（当前实现已在 `kernel/oc_export.py`）。
+
+因此：**Kanban 语义接缝已解除阻塞，生产 cutover 仍被 backup gate 正确阻塞。** 先修独立 provider
+仓的 cron/backup 并看到远端追平，再为新 `durable/git` 建独立离机仓；不能把“Memory 已被 `.gitignore`
+放行”误写成“Memory 已经成功离机备份”。
 
 物理迁移前必须在真实核心机记录：
 
@@ -95,13 +117,13 @@ Backlog 语义仍由 `brain-mcp/domains/execution/backlog_backend.py`（该计�
 ## 3. 阶段与依赖
 
 ```text
-Kanban A–D 代码（已落地，默认 OFF）
+Kanban 拉模型（已落地，默认 Backlog，E2E 绿）
                    │
 M0 契约/骨架 ──────┤
    ↓               │
-M3a 最终 Work unit ┴────▶ Backlog 生产默认 ON / 真卡 E2E
+M3a 最终 Work unit 接缝（已落地，待物理 cutover）
    │                              ↓
-   │                       Kanban E / S8 / S9
+   │                       legacy copy/verify + backup gate
    ├── M3b Central Desk core（可并行）
    ↓
 M1 其余寻址 Facade（仍可映射 legacy）
@@ -198,12 +220,16 @@ derived.indexes
 root(required=False)
 spec(store_id)
 location(store_id, principal=None, project=None, unit=None, purpose="runtime")
+collection_path(store_id, principal=None, project=None, unit=None, purpose="runtime")
 provider_home(provider, instance="default")
 describe(store_id)
 inventory()
 ```
 
 M0 不搬 `oc_store.py` 的 DB schema，不提前重构业务 store。先收地址，再收机制。
+
+`collection_path()` 是枚举 scope 的配套门：例如 `work.unit + project` 返回该项目的 Work Unit 集合根；
+调用方不得从一个样例 `Location.path` 猜 `.parent`，否则 layout 一改又会长出第二份路径协议。
 
 ### 4.6 架构登记
 
@@ -416,6 +442,16 @@ M3 后才解除 Backlog S4 的前置阻塞。
 
 不提供“一条命令直接搬完并删旧根”。删除永远是观察期后的独立人工动作。
 
+当前已落第一条生产切片：`migrate_legacy.py` 覆盖 legacy Memory + Work Unit，能把混住的
+`memory/<project>/{*.md,wi_*}` 确定性分流到 `project.memory` / `work.unit`，逐文件 hash、保留空目录、
+拒绝 symlink/歧义目录/不同内容覆盖，并在显式 `--verify --activate` 后写 activation manifest。
+`--cutover-check` 会重算源摘要并要求 manifest 一致；DB/platform/provider 等其余矩阵仍未实现，报告中的
+scope 固定为 `memory-work`，不能被误读成整实例迁移完成。
+
+此外已新增 `backup_git.py`：新 `durable/git` 使用**单向离机 replica**，不对活 authority 做
+`pull --rebase`；它在 commit 前扫 secret，远端分叉时 fail-closed，push 后再次核对远端 ref。远端仓与
+cron 尚未配置，故这里只是机制完成，不是生产备份完成。
+
 ### 8.2 逐项迁移矩阵
 
 | legacy | target | 方法 | 验证 |
@@ -571,8 +607,8 @@ Secret 使用独立凭证恢复 runbook，不进入任一通用备份。`profile
 
 ## 12. 最终验收清单
 
-- [ ] `storage/` 模块、layout schema、validator 与红绿例落地；
-- [ ] Storage 轴只认顶层 custody 模块，不把它登记成业务公民；
+- [x] `storage/` 模块、layout schema、validator 与红绿例落地；
+- [x] Storage 轴只认顶层 custody 模块，不把它登记成业务公民；
 - [ ] 所有 OC-owned 地址调用方走 Storage API；
 - [ ] 直拼/normal-read-export 复发门进 CI；
 - [ ] Central Desk 全 API、CAS、trash、quota、path escape、审计通过；

@@ -2,7 +2,7 @@
 doc: design
 title: "Storage Custody 目标态 — 统一实例根 · Central Desk · 受管 Provider Home"
 status: draft
-summary: "已批准但尚未落地的存储托管目标态：顶层 storage/ 只管位置/介质/事务/备份/恢复，不吞并业务语义；所有 OC 中心运行数据归 OC_STORAGE_ROOT，Project 外新增 principal-owned Central Desk（desk://），Hermes 原生 Home 作为 managed resident provider 纳入同根但保持上游 authority。"
+summary: "已批准并开始落地的存储托管目标态：顶层 storage/ 的 Catalog、Central Desk filesystem core 与 Memory/Backlog 最终地址接缝已实现，但生产仍在 legacy 根且尚未翻 OC_STORAGE_ROOT；Storage 只管位置/介质/事务/备份/恢复，不吞并业务语义。"
 canon_ref: storage-plane
 adrs: ["0112", "0110", "0098", "0097", "0091", "0033"]
 last_reconciled: "2026-08-11"
@@ -10,12 +10,18 @@ last_reconciled: "2026-08-11"
 
 # Storage Custody 目标态
 
-> **状态说明：本章是 ADR 0112 已批准、尚未实施的目标态。** 当前代码与数据仍以
-> [`storage-plane.md`](storage-plane.md) 为准；文中标成“目标”的路径/API 尚不存在，不能当现役
-> runbook 使用。实施完成后，本章内容并入 canonical `storage-plane`，本草案退役。
+> **状态说明（2026-08-11）：ADR 0112 已进入实施。** `storage/` Catalog、Central Desk filesystem
+> core、最终 `work.unit` 地址，以及 Memory→Backlog 的整组组装接缝已经存在；但生产尚未设置
+> `OC_STORAGE_ROOT`，真实数据、备份与 provider home 仍在 legacy 根。本章因此仍是目标态，不是切换
+> runbook；实施完成后并入 canonical [`storage-plane.md`](storage-plane.md)，本草案退役。
 
-> **与 Kanban ADR 0110 的积分点：** Backlog 后端已经用 `unit_dir` 注入端口隔离物理地址；Storage
-> 接管该端口而不接管 Card/DAG/Run 语义。其代码可先行，生产默认切换必须等 `work.unit` 最终地址可用。
+> **与 Kanban ADR 0110 的接缝：** Backlog 已成为默认 Card authority，取活→收卡 E2E 已在
+> `3723e436` 闭环。Storage 通过现有 `unit_dir` 端口接管地址而不接管 Card/DAG/Run 语义；代码接缝已
+> 解除阻塞，生产物理切根仍须先完成 legacy 数据 copy/verify 与新 durable 根的离机备份。
+
+> **当前生产门：** 2026-08-11 preflight 发现现有 `hermes-home` 备份本地领先远端 9 个 commit，且
+> cron/backup 仍有 bridge 重排前的陈旧路径。故“白名单已包含 `memory/`”只证明 Git 会追踪，不证明
+> 离机备份成功；Storage cutover 在远端追平与新 durable 仓恢复演练之前保持关闭。
 
 ## 0. 一句话
 
