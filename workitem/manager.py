@@ -84,7 +84,27 @@ _PORTS = {
     "receipt": None,            # (manifest, outcome, actor, evidence_refs) -> 回执
     "harvest": None,            # (manifest) -> 收割摘要
     "board_view": None,         # (project) -> 我的板视图(Hermes 看板运行态)
+    # 关单退役:把这件活的 Context 单元整体归档(ADR 0110 ①「板会真的消失」)。
+    # 声明层只知道"这件活结束了该退役",**不知道单元住在哪** —— 那是运行期布局,归端口。
+    "retire_context": None,     # (manifest) -> {ok, path?} | {ok: False, error}
 }
+
+
+def _retire_context(saved):
+    """关单退役:归档这件活的 Context 单元。**失败不回滚关单,但必须可见。**
+
+    判据与本文件 accept 那两半的失败处置同源(ADR 0100 ⑤):
+    活**确实**关掉了,归档只是卫生动作 —— 让它把一次成功的关单弹回去是惩罚错对象。
+    但也**不能静默吞掉**:归档没做成 = 那块板还留在所有热路径里,
+    而这正是 ADR 0110 要治的那个伤。所以吞成 warning 并原样端回给调用方。
+    """
+    port = _PORTS.get("retire_context")
+    if port is None:
+        return {"ok": False, "error": "retire_context 端口未注入"}
+    try:
+        return port(saved)
+    except Exception as error:                                  # noqa: BLE001
+        return {"ok": False, "error": "%s: %s" % (type(error).__name__, str(error)[:180])}
 
 
 def configure_ports(**kw):
@@ -582,7 +602,8 @@ class WorkItemManager(Manager, owns=[WorkItem], profile="workitem-manager",
             harvest = _port("harvest")(saved)
         except Exception as error:                              # noqa: BLE001
             harvest = {"error": "%s: %s" % (type(error).__name__, error)}
-        return {**result, "workitem": saved, "receipt": receipt, "harvest": harvest}
+        return {**result, "workitem": saved, "receipt": receipt, "harvest": harvest,
+                "retired": _retire_context(saved)}
 
     # ── 迁移:取消 ────────────────────────────────────────────────────────
     @transition(target=WorkItem, state_field="status", to="canceled", from_=("active",),
@@ -611,7 +632,8 @@ class WorkItemManager(Manager, owns=[WorkItem], profile="workitem-manager",
         saved = result["entry"]
         receipt = _port("receipt")(saved, "canceled", "workitem-runtime",
                                    [(saved.get("runtime") or {}).get("root_card_ref")])
-        return {**result, "workitem": saved, "execution": execution, "receipt": receipt}
+        return {**result, "workitem": saved, "execution": execution, "receipt": receipt,
+                "retired": _retire_context(saved)}
 
     # ── 内部 ─────────────────────────────────────────────────────────────
     def _require_active(self, workitem_ref, expected_revision):

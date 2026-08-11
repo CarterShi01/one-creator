@@ -90,10 +90,58 @@ def global_dir():
     return os.path.join(root(), GLOBAL_SPACE)
 
 
+ARCHIVE_DIR = "_archive"      # 下划线开头 → `is_unit` 认不出 → `units()` 天然不列它
+
+
+def archive_dir(project):
+    """`<project>/_archive` —— 退役单元的去处。"""
+    return os.path.join(project_dir(project), ARCHIVE_DIR)
+
+
 def unit_dir(project, unit):
+    """单元目录。**活的优先,归档的兜底,都没有就给活的位置**(建单元时要用)。
+
+    ★ 归档之后 ref 仍然解析得到(ADR 0096「ref 是身份」):
+    `work://<project>/<unit>` 在关单前后指向同一份内容,只是内容搬到了 `_archive/` 下。
+    这条兜底是「板会真的消失」与「ref 恒定」两个要求能同时成立的原因 ——
+    少了它,关一次单就把那件活的历史 ref 全部打成死链。
+    """
     if not is_unit(unit):
         raise MemorySpaceError("bad unit: %r" % unit)
-    return os.path.join(project_dir(project), unit)
+    live = os.path.join(project_dir(project), unit)
+    if os.path.isdir(live):
+        return live
+    archived = os.path.join(archive_dir(project), unit)
+    if os.path.isdir(archived):
+        return archived
+    return live
+
+
+def archive_unit(project, unit):
+    """把一个单元整体移进 `_archive/` —— 关单退役(ADR 0110 ①)。
+
+    这是「板会真的消失」的兑现点:`units()` 只列活目录,所以搬完之后
+    `known_boards()` 再也扫不到它,死板**真的**退出所有热路径 ——
+    而不是像 Hermes 那样只能靠 `live_boards()` 那层补偿去过滤。
+
+    **幂等**:已经在归档位就直接返回。目标已存在(重名)时**不覆盖、响亮报错** ——
+    单元目录是那件活的全部产物,静默覆盖等于销毁历史。
+    """
+    if not is_unit(unit):
+        raise MemorySpaceError("bad unit: %r" % unit)
+    live = os.path.join(project_dir(project), unit)
+    dest_root = archive_dir(project)
+    dest = os.path.join(dest_root, unit)
+    if os.path.isdir(dest) and not os.path.isdir(live):
+        return {"ok": True, "already": True, "path": dest}
+    if not os.path.isdir(live):
+        return {"ok": False, "error": "no such unit: %s/%s" % (project, unit)}
+    if os.path.exists(dest):
+        raise MemorySpaceError(
+            "归档位已被占用:%s —— 不覆盖(单元目录是那件活的全部产物)" % dest)
+    os.makedirs(dest_root, exist_ok=True)
+    os.rename(live, dest)
+    return {"ok": True, "path": dest}
 
 
 def unit_ref(project, unit):

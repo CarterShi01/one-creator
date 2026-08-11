@@ -156,6 +156,7 @@ def _wire_workitem_citizen(service=None, store=None):
             manifest, outcome, actor, evidence),
         harvest=lambda manifest: workitem_operations.harvest_summary(_service(), manifest),
         board_view=_board_view,
+        retire_context=_retire_context,
     )
 
 
@@ -187,6 +188,32 @@ def _wire_project_intent_citizen(store=None, id_allocator=None, ordinal_allocato
     if ordinal_allocator is not None:
         ports["ordinal_allocator"] = ordinal_allocator
     module.configure_ports(store=store, **ports)
+
+
+def _retire_context(manifest):
+    """关单退役:把这件活的 Context 单元整体归档(ADR 0110 ①)。
+
+    ★ **这才是「板会真的消失」的兑现点。** 在此之前 ADR 0110 只写了设计意图,
+    实现里没有 —— 于是关单之后 unit 目录仍在原处,`known_boards()` 照样扫得到,
+    **新后端继承了它本该治好的那个伤**(Hermes 没有删板原语 ⇒ 死板永不回落)。
+
+    取 ref 的路径与 `workitem_service._ensure_context_unit`(建它的那一半)**逐字对称**:
+    `manifest["context"]["root_ref"]`,且**只认 `work://`** ——
+    存量 `repo://` 形态住在项目 repo 里,不归我们归档(大脑对项目 repo 只读)。
+
+    没有单元的活**不是错误**,返回 `skipped`:一件从没建过 Context 单元的活
+    照样可以正常关掉。
+    """
+    import memory_space
+
+    root_ref = str(((manifest or {}).get("context") or {}).get("root_ref") or "")
+    if not root_ref.startswith("work://"):
+        return {"ok": True, "skipped": "not a work:// unit: %s" % (root_ref or "(空)")}
+    parsed = memory_space.parse_work_ref(root_ref)
+    if parsed is None:
+        return {"ok": False, "error": "bad context root_ref: %s" % root_ref}
+    project, unit, _ = parsed
+    return memory_space.archive_unit(project, unit)
 
 
 def _board_view(project):

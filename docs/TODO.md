@@ -56,20 +56,19 @@ auto-company 那批提案已有出处(见「目标层/组合层治理」节的�
   里的 `runlog.status` 从 `planned` 改为 `implemented`,并同步更新 registry parity 相关兼容视图。
 - **引用**:`docs/handoff/2026-08-08-context-layers/002-dev-brief.md` · `memory/domain.yaml`
 
-## 关单不归档 unit 目录 —— ADR 0110 的「板会真的消失」尚未兑现
+## ~~关单不归档 unit 目录~~ ✅ **已实现(2026-08-11)**
 
-- **状态**:未处理 · **归属**:dev · **发现**:2026-08-11 拆补偿层(阶段 E)时实测
-- **事实**:ADR 0110 写「关单退役 = 整个目录 archive」,据此附录 A 判定
-  `workitem_boards.live_boards()` 的伤口(「Hermes 没有删板原语 ⇒ 死板永不回落」)
-  在新落点下**自动消失**。**实测:没有实现。** 关单之后 unit 目录仍在原处,
-  `known_boards()` 扫目录照样列出它 —— 新后端**继承了它本该治好的那个伤**。
-- **后果**:`live_boards()` **仍在承重**,阶段 E 不能拆它(拆了死板就回到四条投影扇出
-  + 5 分钟一跳的 housekeeping 热路径里,成本随历史线性增长且永不回落)。
-- **下一步**:在 `accept` / `cancel`(`workitem_operations`)收尾时把 unit 目录移进
-  归档位;`known_boards()` 只扫活目录。做完之后 `live_boards()`(约 176 行里那一半)
-  与 `adapters/kanban.scan_boards()` 的补偿注释可以一起拆。
-- **引用**:`docs/adr/0110-*.md` §① · `docs/briefs/workitem-context-layer-redesign-spec-and-plan.md` 附录 A
-  · `brain-mcp/domains/work/workitem_boards.py`
+- ADR 0110 ① 的「关单退役 = 整个目录 archive」此前只是设计意图,实现里没有 ——
+  关单后 unit 目录仍在原处,`known_boards()` 照样扫得到,**新后端继承了它本该治好的伤**。
+- **已兑现**:`memory_space.archive_unit()` 把单元整体移进 `<project>/_archive/`
+  (下划线开头 → `is_unit` 认不出 → `units()` 天然不列)。终态由 workitem 公民的
+  新端口 `retire_context` 触发(accept / cancel 两处),接线在 `app/wiring.py`。
+- **两条一起成立才算对**:板真的消失 **且** `work://` ref 仍解析得到 ——
+  `unit_dir()` 活的优先、归档的兜底(ADR 0096「ref 是身份」;少了兜底,
+  关一次单就把那件活的历史 ref 全打成死链)。选测 `selftest_unit_retire` 8 条守着。
+- 失败处置:归档失败**不回滚关单**(活确实关了),但**不静默** —— 吞成 warning
+  经 `retired` 字段端回调用方。
+- **连带**:`live_boards()` 的伤口到此才真正消失,阶段 E 拆它的前提现在成立。
 
 ## kanban_export 暂留 —— 它守的是**回滚路径**,不是新路径
 
