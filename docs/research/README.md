@@ -1,7 +1,7 @@
 ---
 doc: research-index
 title: "docs/research/ — 深度背景层(调研快照 + 设计深挖)· 非现行真相源"
-last_reconciled: "2026-08-10"
+last_reconciled: "2026-08-11"
 adrs: ["0027"]
 ---
 
@@ -40,6 +40,9 @@ OC 文档原本只分三类(代码 / `design/` 现状 / `adr/` 决策),但 `docs
 
 ### 评测体系
 - [`team-eval-system-research.md`](team-eval-system-research.md) — team 评估体系深度调研(自造件已被 ADR 0016 删;**§4–7 的成本/记忆版本化/10pp 阈值仍是未落地开放债**)。
+
+### 对象模型 / 一级公民建模
+- [`palantir-ontology-and-oc-citizen-model.md`](palantir-ontology-and-oc-citizen-model.md) — Palantir Ontology/Foundry/AIP 两轮调研(架构 + 实现手法/类封装/命名)与 OC 一级公民的逐层对照;**结论:类比成立,缺 link type / interface / object set / 显式 dynamic 层**;附 8 条可借鉴(排序)、6 条明确不抄、3 处 OC 已领先。现行设计仍以 `design/citizen-object-model.md` 为准。
 
 ### Super-team 蓝图
 - [`super-team-blueprint.md`](super-team-blueprint.md) — ~75 角色推导 + 每角色 3 个【免费·SOTA】组合(真相源已迁 `team/core/roster.yaml`)。

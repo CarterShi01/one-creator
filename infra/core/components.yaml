@@ -134,15 +134,13 @@ components:
     doctor: { check: "container:oc-hermes-webui" }
     recovery: { how: "infra/infra-ops/up.sh", data: "Storage provider 白名单 snapshot + 独立凭证 runbook" }
     surfaces: [hermes-webui://chat]
-  - name: brain-mcp
-    layer: compose
-    area: brain
-    category: mechanism
-    domain: runtime-substrate
-    declared_in: docker-compose.yml
-    critical: true
-    doctor: { check: "container:oc-brain-mcp" }
-    recovery: { how: "infra/infra-ops/up.sh", data: "无状态(facade over kanban.db)" }
+  # 删于 2026-08-11:`brain-mcp`(:8930 的 thin 面)。它已随 **ADR 0091** 于 2026-08-05 退役
+  # ——认证成为唯一权限边界后,hand/orchestrator 双面合并,`docker-compose.yml` 里只留退役说明。
+  # 但这条声明留到了今天,而且是 `critical: true` + `doctor: container:oc-brain-mcp`。
+  # `check_container` 用的是 `name in out.split()`(**精确 token**,不会误中
+  # `oc-brain-mcp-orchestrator`),所以它自 08-05 起**每天红一次并告警**。
+  # 这正是本文件 §host-cron-bus-sync 那段警告过的**假红**:一个永远红、而且红得没有意义的指标,
+  # 会训练人忽略所有红。删掉比留着更安全。
   - name: brain-mcp-orchestrator
     layer: compose
     area: brain
@@ -152,6 +150,15 @@ components:
     critical: true   # :8932 座舱面(founder 的 CC 靠它连脑;review 补漏)
     doctor: { check: "container:oc-brain-mcp-orchestrator" }
     recovery: { how: "infra/infra-ops/up.sh", data: "无状态" }
+  - name: brain-mcp-cockpit-bot
+    layer: compose
+    area: brain
+    category: mechanism
+    domain: runtime-substrate
+    declared_in: docker-compose.yml
+    critical: true   # :8933 公网 Panel 专用 Function surface(ADR 0079);挂了公网面板写不进声明
+    doctor: { check: "container:oc-brain-mcp-cockpit-bot" }
+    recovery: { how: "infra/infra-ops/up.sh", data: "无状态(OC_MCP_PRINCIPAL=founder 由部署写死)" }
   - name: silverbullet
     layer: compose
     area: notebook
@@ -237,6 +244,68 @@ components:
     critical: false
     doctor: { check: "container:oc-happy-server" }
     recovery: { how: "docker compose -f infra/compose/docker-compose.happy.yml up -d(勿 --remove-orphans)", data: "内嵌 PGlite" }
+
+  # ── 远程 Windows 手桥(2026-08-11 补录)────────────────────────────────────
+  # 三条 socat sidecar,把宿主 172.17.0.1:<port> 转到 Windows tailnet IP。它们是
+  # `team/core/catalog.yaml` 里 **a-browser / a-win / a-cu**(全仓仅有的三条
+  # `substrate: true`)在 infra 侧的落点 —— 桥断 = 那三个能力对所有 profile 静默失能,
+  # 而此前它们在本清单里**完全不存在**。
+  # ⚠️ 目标 IP 100.111.25.20 = cartershi(槽 a)的 <WIN_TS_IP>;换机/重装 Tailscale 后须核对。
+  - name: bridge-socat-browser
+    layer: compose
+    area: hands
+    category: mechanism
+    domain: io-access
+    declared_in: docker-compose.yml
+    critical: false   # 与 playwright-mcp 同档:工具面断了疼,但不瘫痪系统
+    doctor: { check: "container:oc-bridge-socat-browser" }
+    recovery: { how: "infra/infra-ops/up.sh;IP 变了先核 Windows 端 `tailscale ip -4`", data: none }
+  - name: bridge-socat-win
+    layer: compose
+    area: hands
+    category: mechanism
+    domain: io-access
+    declared_in: docker-compose.yml
+    critical: false
+    doctor: { check: "container:oc-bridge-socat-win" }
+    recovery: { how: "infra/infra-ops/up.sh;IP 变了先核 Windows 端 `tailscale ip -4`", data: none }
+  - name: bridge-socat-cu
+    layer: compose
+    area: hands
+    category: mechanism
+    domain: io-access
+    declared_in: docker-compose.yml
+    critical: false
+    doctor: { check: "container:oc-bridge-socat-cu" }
+    recovery: { how: "infra/infra-ops/up.sh;IP 变了先核 Windows 端 `tailscale ip -4`", data: none }
+
+  # ── compose profile 门控的选装服务(2026-08-11 补录)────────────────────────
+  # 这两条带 `profiles:`,**`up.sh` 的裸 `docker compose up -d` 不会起它们** ——
+  # 所以探针只能是 `declared`:写 `container:` 会让没开该 profile 的机器天天红(假红)。
+  # 它们进本清单的理由是入选判据的后半句:**换机必重建**(镜像 + .env + profile 都要重配)。
+  # 这一类「已声明、按需启用」今天在模型里没有位置,只能借 `declared` 表达 —— 缺口见
+  # `docs/design/infra-ontology.md` 的 Slot/Implementation/Instance 三段。
+  - name: hermes-studio
+    layer: compose
+    area: brain
+    category: mechanism
+    domain: runtime-substrate
+    declared_in: docker-compose.yml
+    critical: false
+    doctor: { check: declared }   # profiles: [studio];只在显式开启时才该有容器
+    recovery: { how: "docker compose --profile studio up -d;需 HERMES_STUDIO_PASSWORD", data: "共享 hermes-home" }
+  - name: n8n
+    layer: compose
+    area: info-gateway
+    category: mechanism
+    domain: scheduling
+    declared_in: docker-compose.yml
+    critical: false
+    doctor: { check: declared }   # profiles: [n8n];未开启时无容器
+    # ⚠️ 两套分类法在这一条上直接打架:根 compose 已经把它建成服务(钉 1.118.1),
+    #    而 `external/mcp/README.md` 的组件表把 n8n 列为「紧接着」(= 未接)。
+    #    真相以本条 + docker-compose.yml 为准;那张表待创始人校订。
+    recovery: { how: "docker compose --profile n8n up -d;需 N8N_ENCRYPTION_KEY", data: "named volume n8n-data(★未进备份白名单)" }
 
   # ── L2 容器内动态 ──────────────────────────────────────────────────────────
   - name: gateway-default
