@@ -31,7 +31,9 @@ if "mcp" not in sys.modules:
     _mcp.server = _server
     sys.modules.update({"mcp": _mcp, "mcp.server": _server, "mcp.server.fastmcp": _fast})
 
-# `kanban_tools` 在 import 期就 `hermes_native.kb()`,而 `hermes_cli` 只在容器里有
+# (历史注释:`kanban_tools` 曾在 import 期就 `hermes_native.kb()`。ADR 0112 之后它退成
+#  Backlog + `oc.db` 的纯门面,不再碰 hermes_cli —— 这个桩现在是**冗余但无害**的。)
+# `hermes_cli` 只在容器里有
 # (ADR 0033:全 OC 只有 `hermes_native` 认识 Hermes 的包 —— 所以这里也只用打它一处的桩)。
 # 同上:被测的两个函数一行都不碰它。
 if "hermes_cli" not in sys.modules:

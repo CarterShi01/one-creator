@@ -91,10 +91,15 @@ L2 = 按能力**纵切 4 类**,只暴露**意图**工具;写/家务**原语**下
 | `workitem_create/get/list/update/accept/cancel` | ADR 0081 业务 WorkItem 面:create 幂等绑定 Hermes root Card;其余 Founder-only;Hand 不暴露 |
 
 ### cockpit_api 原语 / 家务(**cockpit-only :8932**,保留旧名 = founder 控制台手动兜底)
-`kanban_complete` · `kanban_block` · `kanban_claim` · `kanban_comment` · `kanban_cancel` · `kanban_sweep` ·
+`kanban_complete` · `kanban_block` · `kanban_comment` · `kanban_cancel` ·
+`kanban_unblock` · `kanban_reassign` · `kanban_subgraph` · `kanban_card` ·
 `memory_write` · `memory_ingest_adr`。
-> happy-path 这些**不由手碰**:complete/block 由 bridge 原生做(手只 work_signal)、sweep 是脑侧家务、
-> 写记忆走 `learn_deposit`。底层 helper 始终在 `domains/execution/kanban_tools.py`、`domains/memory/memory_tools.py`、`offline/housekeeping/housekeeping.py`(离线路径直调,不经 MCP)——移出手面只是不给它们 hand-MCP 包装。
+> ⛔ **`kanban_claim` · `kanban_sweep` · `kanban_priority` 已退役**(2026-08-11,ADR 0112):
+> 领卡改走 `work_lease` 拿租约、那趟 housekeeping sweep 的两件事在新执行面上都有更好的接班人、
+> 卡级 priority 写了没人读。
+> happy-path 这些**不由手碰**:complete/block 由手自己经 `work_signal` 落终态、
+> 写记忆走 `learn_deposit`。底层 helper 始终在 `domains/execution/kanban_tools.py`、
+> `domains/memory/memory_tools.py`(离线路径直调,不经 MCP)——移出手面只是不给它们 hand-MCP 包装。
 
 > **run-id 守卫**:work_next 给 `run_id`;work_signal 携带它;bridge 原生 complete/check 全程带 `expected_run_id`,
 > 晚到的过期完成被原子拒绝 → board 永远一致。守卫**逻辑在原生 `kanban_db`**,brain-mcp 只透传。

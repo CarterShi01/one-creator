@@ -68,10 +68,80 @@ auto-company 那批提案已有出处(见「目标层/组合层治理」节的�
   关一次单就把那件活的历史 ref 全打成死链)。选测 `selftest_unit_retire` 8 条守着。
 - 失败处置:归档失败**不回滚关单**(活确实关了),但**不静默** —— 吞成 warning
   经 `retired` 字段端回调用方。
-- **连带(但别拆过头)**:`live_boards()` 的伤口在 **Backlog 路径上**消失了。
-  但 `OC_CARD_BACKEND=hermes` 仍是受支持的回滚路径,而 **Hermes 那边没有删板原语**,
-  死板照旧永不回落 —— 所以那层补偿**仍要留着**,判据与 `kanban_export` 暂留、
-  以及 11 个选测钉死 `hermes` 完全一致:**等彻底不支持 Hermes 后端时,三者一起退。**
+- **连带,已于 2026-08-11 兑现**:`live_boards()` 那层补偿**已删**(ADR 0112)。
+  它当时被留下的唯一理由是「`OC_CARD_BACKEND=hermes` 仍是受支持的回滚路径,
+  而 Hermes 那边没有删板原语」;Hermes kanban 彻底退役后这个前提没有了,
+  三者(补偿层 · `kanban_export` · 11 个钉死后端的选测)按当时说好的**一起退了**。
+  ★ 顺带修掉它一处从未被发现的越界:`live_boards(project_boards=[p])` 看起来是
+  「按项目取活板」,实际上 `project_boards` 只是被塞进结果集合,函数体接着把**全部**
+  active 的 WorkItem 的板无差别加进来 —— **它从来没有按项目过滤过**。
+  两个"项目内"的调用方(`recall_api` / `board_resources`)因此一直在扫别的项目的板。
+  现改用 `pickup_boards()`(同一份数据上真的按项目收窄的那个)。
+
+## ★ `plan_tools` 仍在 Hermes kanban 上 —— 拆卡这条路是**跨库断的**
+
+- **状态**:开放(功能缺口,**挡着 ADR 0112 的最后一步**)· **发现**:2026-08-11,退 Hermes kanban 时
+- **事实**:`brain-mcp/domains/execution/plan_tools.py`(687 行)**整个绕开 `kanban_tools`**,
+  直调 Hermes 原生:`kb.decompose_triage_task` / `create_task` / `link_tasks` /
+  `recompute_ready` / `get_task`,写的是 Hermes 的 `kanban.db`。
+- **后果不是"没迁完",是 `plan_work` 这条路端到端断了**:
+  `workitem_service.bind_root` 经 `kanban_tools.create` 把 root 卡建在 **Backlog**,
+  而 `plan_for_root` 拿那个 id 去 **Hermes 库**里 `kb.get_task` —— 查不到,
+  直接返回 `{"error": "root card not found: …"}`。**拆卡拆不下去。**
+  (这条**不是**本次退役造成的:默认后端翻成 backlog 那一刻就断了,ADR 0110 阶段 D。)
+- **它挡着什么**:`execution_adapter.py` 与 `hermes_native.kb()` 因此**不能删** ——
+  brief §3-4 把这两件列为可删,没有把 `plan_tools` 算进来。ADR 0112 的其余部分已完成。
+- **新落点已经现成**:`backlog_backend.create_graph()` 就是为它写的
+  ——「Hermes 的 `kb.decompose_triage_task` 是整批原子建图(`plan_tools.py:289` 逐字)」
+  是那个函数 docstring 的第一句。它用 Backlog 原生 `drafts/` 做三段式补偿
+  (全建 draft → 全建成才批量转正 → 用最终 id 回填依赖),解决了「Backlog 一张张建、
+  建到一半崩会留下半张图」这个原子性缺口。
+- **下一步**(需要逐条对照,不是照搬):把 `prepare_goal` / `extend_plan` / `plan_for_root` /
+  `stage_plan` 四个入口改吃 `create_graph`。要**逐条**核对的语义差别:
+  ① `auto_promote`(Hermes 概念,新面 `ready` 是现算的,没有可 promote 的);
+  ② `root_assignee` 与「root 是每张子卡的下游」那条边方向(`selftest_extend_plan`
+     整个文件就是为钉死这个方向而写的,别改坏);
+  ③ `triage` 首拆与 `extend_plan` 追加两条路的分叉判据(root 状态);
+  ④ `_apply_profile_landing` 的 assignee 落位。
+  迁完之后:`selftest_extend_plan` 跟着迁夹具,`execution_adapter.py` +
+  `hermes_native.kb()` 才能删,ADR 0112 才算真的收干净。
+- **引用**:`brain-mcp/domains/execution/plan_tools.py` ·
+  `brain-mcp/domains/execution/backlog_backend.py::create_graph` ·
+  `brain-mcp/usecases/plan_work.py` · `brain-mcp/tests/selftest_extend_plan.py`
+
+## 项目 slug 与单元板 slug 粒度错配 —— roots 自动识别的项目会被存在性护栏挡掉
+
+- **状态**:开放(设计裁决)· **发现**:2026-08-11,迁 `selftest_project` Section B 时
+- **事实**:新后端的板是 **`<project>/<unit>` 两段**;而 `project_scope.resolve()` 从
+  MCP roots(CC 的启动目录)派生出来的是**项目粒度的单段 slug**(如 `one-creator`)。
+  `app/wiring.py` 把 `kanban_tools.board_known` 接成存在性端口,它对单段 slug 会在
+  `_split()` 处直接判 `False`(**不是 `None`**)—— 而 `resolve()` 对 `False` 是**拒绝**、
+  对 `None` 才放行。于是**所有 roots 自动识别的项目都会被护栏挡掉**,
+  报「自动识别到项目 X,但看板里没有这个 board」。
+- ⚠️ 显式传 `project=` 不受影响(用户断言意图那条路直接放行),所以这条**不会全线阻断**,
+  只是让"零配置自动识别"这条便利路径失效 —— 而它失效的方式是**报错**,不是静默,
+  这一点是好的。
+- **下一步**(需要裁决):`board_known` 对**项目粒度** slug 应该答什么?
+  三个方向:① 项目存在即 True(存在性从"板"降到"项目");
+  ② 端口拆两个(`project_known` / `board_known`);③ `resolve()` 不再做板存在性检查
+  (它本来就是**项目**作用域解析,检查板是越权)。**别自己挑一个就实现。**
+- **引用**:`brain-mcp/domains/project/project_scope.py::_board_exists` ·
+  `brain-mcp/domains/execution/kanban_backlog_facade.py::board_known` ·
+  `brain-mcp/app/wiring.py` · `brain-mcp/tests/selftest_project.py` Section B
+
+## `work_changes` 在新后端下会抛 —— 它调的 `comments_since` 是明确不实现的
+
+- **状态**:开放(功能缺口)· **发现**:2026-08-11,退 Hermes kanban 时(顺带查到)
+- **事实**:`app/work_api.py` 的变更流(`work_changes`)调 `K.comments_since(...)`,
+  而 `kanban_backlog_facade.comments_since` **刻意抛 `NotImplementedError`** ——
+  它按 wall-clock 游标读全板评论,是外环 reconcile 的消费游标,属 run 语义(归 `oc.db`
+  的 OUTBOX),放进卡语义后端会造出第二套事件源。这个判断是对的,但**调用方没跟着改**。
+- 同一函数里 `_CHANGE_EVENT_KINDS` 还含 `completed`/`failed`/`claimed` 三个
+  **OUTBOX 闭集里根本没有**的 kind(`run_outbox.OUTBOX_KINDS = {status, done, fail,
+  blocked, discovery}`)—— 就算 `comments_since` 修好,这三类也永远筛不出来。
+- **下一步**:变更流的"评论"那一半改读 OUTBOX(卡上的话已被四条边取代,自由文本流不再存在),
+  kinds 对齐闭集。⚠️ 这要定「`work_changes` 现在到底该报哪些变更」,是设计裁决,不是改错字。
+- **引用**:`brain-mcp/app/work_api.py:397` · `kanban_backlog_facade.comments_since`
 
 ## `decision_queue` 的 `severity` 没有输入轴了(卡级 priority 退役的连带)
 
@@ -115,17 +185,14 @@ auto-company 那批提案已有出处(见「目标层/组合层治理」节的�
   · `brain-mcp/tests/selftest_run_outcomes.py`(仍绿 —— 它喂的是 Hermes 词汇的假数据,
   正是这类闸测不出真实断供的原因)
 
-## kanban_export 暂留 —— 它守的是**回滚路径**,不是新路径
+## ~~kanban_export 暂留~~ ✅ **已删除(2026-08-11,ADR 0112)**
 
-- **状态**:暂留(不是待办)· **发现**:2026-08-11 阶段 E
-- 附录 A 判它「大概率整个死(卡本身就是 markdown,备份缺口自动消失)」。
-  **前半对、后半当时不成立**:卡确实是 markdown 了,但它们落在
-  `<HERMES_HOME>/memory`,而那个目录当时**不在 hermes-home 的备份白名单里**
-  (白名单有 `memories/` 复数,没有 `memory/` 单数)—— 备份缺口不是消失了,是**换了个地方**。
-  已修(`hermes-home/.gitignore` 加 `!/memory/`,2h 备份 cron 自动生效),新卡从此有备份。
-- **为什么仍不删**:它备份的是 Hermes 的 `kanban.db`,而 `OC_CARD_BACKEND=hermes`
-  仍是**受支持的回滚路径**。它零生产消费者(手动 CLI),留着不花任何运行成本。
-  等哪天彻底不支持 Hermes 后端了,它和那 11 个钉死后端的选测一起退。
+- 它备份的是 Hermes 的 `kanban.db`,留着的唯一理由是「`OC_CARD_BACKEND=hermes` 仍是
+  受支持的回滚路径」。Hermes kanban 彻底退役后这个理由消失,它与那些钉死后端的选测一起退了。
+- **备份缺口留档**(它解释了当年为什么不能简单地"卡是 markdown 所以不用备份了"):
+  卡确实是 markdown,但落在 `<HERMES_HOME>/memory`,而那个目录当时**不在备份白名单里**
+  (白名单有 `memories/` 复数,没有 `memory/` 单数)—— 缺口不是消失了,是**换了个地方**。
+  已修(`hermes-home/.gitignore` 加 `!/memory/`,2h 备份 cron 自动生效)。
 
 ## ~~bridge.py 常驻进程堆积(每张派发卡一个,永不退出)~~ ✅ **已消除(2026-08-11)**
 

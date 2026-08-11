@@ -284,7 +284,12 @@ brain-mcp/domains/execution/kanban_tools.py  1160 行 / 41 个公开函数
    └─ Hermes 独有 → 可弃（连同它的调用方一起评估）
 ```
 
-**已知的死函数**（零调用点，直接删）：`find_by_created_by` · `instantiate_template_graph` · `cancel_subgraph`
+> ⛔ **订正（2026-08-11，ADR 0112 执行时实测）：这一行原本写的是**
+> 「已知的死函数（零调用点，直接删）：`find_by_created_by` · `instantiate_template_graph` ·
+> `cancel_subgraph`」—— **三个里有两个是错的，照着删会进两个静默故障**。详见附录 B.4 的订正。
+
+**已知的死函数**（零调用点，直接删）：`instantiate_template_graph`
+—— 只有这一个是真的死代码（模板图是 Hermes 独有概念）。
 
 **产出**：一张三列表，每个函数一行，标注归属 + 调用点数。写进本文档附录 B。
 
@@ -729,15 +734,39 @@ dependencies: []   parent_task_id: ...   milestone: ...   assignee: []
 | `awaiting_hand` | 2 | 同 multi | 同 multi |
 | `attachment_get` | 6 | —— | 附件字节（⚠️ Backlog 有 `assets/`，需核对是否够用） |
 
-### B.4 可弃（4 个）
+### B.4 可弃（订正后：2 个，不是 4 个）
+
+> ⛔ **本节于 2026-08-11 订正（ADR 0112 执行时实测）。原表把 `find_by_created_by` 与
+> `cancel_subgraph` 判成「0 调用点 · 死代码」，两条都不对。** 上一程按那张表删过一次，
+> 结果是把两个**静默故障**送进生产：
+>
+> - 删 `cancel_subgraph` ⇒ 作废一件活只改 WorkItem 的状态，**卡全留在板上继续跑**；
+> - 删 `find_by_created_by` ⇒ `bind_root` 那个 saga 失去崩溃恢复入口，
+>   **崩在「建完卡」与「写绑定」之间的重试会建出第二张 root 卡** —— 两张都合法，活静默分叉。
+>
+> 两个都已在 `kanban_backlog_run` 补回（commit `f0a95acf`）。
+> **别再信原来那两行。** 教训:调用点计数是 grep 出来的（见 §「动工前重跑一次」那句），
+> 而这两个的真调用方走的是**端口注入**（`app/wiring.py` 的 `cancel_subgraph` 端口）
+> 与**跨域方法调用**（`workitem_service.bind_root` → `self.kanban().find_by_created_by`），
+> 三种 `K.<fn>` 别名一个都不匹配。**grep 数不出来的调用点，不等于没有调用点。**
 
 | 函数 | 调用点 | 为什么可弃 |
 |---|---:|---|
-| `find_by_created_by` | **0** | 死代码 |
-| `instantiate_template_graph` | **0** | 死代码；且模板图是 Hermes 独有概念 |
-| `cancel_subgraph` | **0** | 死代码 |
+| `instantiate_template_graph` | **0** | 真·死代码；且模板图是 Hermes 独有概念 |
 | `open_connection` | 6 | **Hermes 连接语义**（ADR-0097 W5 的连接复用优化）。新后端无"连接"概念——读是直接解析文件、写是起进程，**这个抽象整个消失**。6 个调用点随之简化 |
-| `register_role_executor` | 1 | 端口注入，与后端无关，保留在 `kanban_tools` 外层即可 |
+
+**订正为「不可弃」的两个**（实现已在 `kanban_backlog_run`）：
+
+| 函数 | 真调用方 | 少了它会怎样 |
+|---|---|---|
+| `cancel_subgraph` | `app/wiring.py` 的同名端口 → `workitem_cancel` | 作废一件活只改状态，卡继续在板上跑 |
+| `find_by_created_by` | `workitem_service.bind_root`（saga 崩溃恢复） | 重试建出第二张 root 卡，活静默分叉 |
+
+**另一个不该弃的**：
+
+| 函数 | 调用点 | 处置 |
+|---|---:|---|
+| `register_role_executor` | 1 | 端口注入，与后端无关，保留在 `kanban_tools` 外层。2026-08-11 改成**转发**到 `kanban_backlog_run.register_run_plane(role_executor=)` —— 改造前两处各写各的状态，只更新一处就会让门面与执行面对同一个角色给出不同答案 |
 
 ### B.5 对 S4 报价的影响
 

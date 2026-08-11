@@ -2,7 +2,7 @@
 doc: design
 title: "Hermes Card 的源头 — 本地 Task/DAG 的 4 个发起面"
 status: current
-adrs: ["0020", "0019", "0004", "0081"]
+adrs: ["0112", "0020", "0019", "0004", "0081"]
 last_reconciled: "2026-08-08"
 ---
 

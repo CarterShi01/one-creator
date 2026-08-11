@@ -1,17 +1,29 @@
 ---
 doc: design
-title: "执行模型 — Hermes Kanban 单内核 · profile worker · bridge worker"
+title: "执行模型 — Backlog 卡 + oc.db 定序 · profile worker · 拉模型外部手"
 status: current
-adrs: ["0009", "0010", "0081", "0089", "0094", "0111"]
-last_reconciled: "2026-08-08"
+adrs: ["0009", "0010", "0081", "0089", "0094", "0110", "0111", "0112"]
+last_reconciled: "2026-08-11"
 ---
 
 # 执行模型
 
-> **ADR 0081 current 边界:**本地 Task/DAG/Run 唯一 authority 是 Hermes Kanban；Brain Task Store、
-> A2A Task Plane 与 backend port 已删除。本文描述 profile/dispatcher/bridge/run-id 的现行机械；
+> **current 边界(ADR 0081 → 0110 → 0112):**本地 Task/DAG/Run 的 authority 是
+> **Backlog markdown(卡)+ `oc.db`(定序与事件)**;Brain Task Store、A2A Task Plane
+> 与 backend port 已删除。**Hermes Kanban 于 2026-08-11 彻底退役**(ADR 0112)——
+> 它不再是回滚路径,`OC_CARD_BACKEND` 开关已拆。
+>
+> ⚠️ **Hermes 不是整体退役,两件仍在**:`hermes_native.cron_jobs()`(cron 真相源,
+> webui 与 OC 是平级消费者)与 `domains/agent/gateway_client`(agent run,独立耦合线)。
+> 本文里凡提「Hermes 板 / dispatcher / bridge」的地方,除非明确标着「已退役」,
+> 都是**历史机械**,不是现状。
+>
+> ⚠️ **`plan_tools`(WorkItem 拆卡那条路)是唯一还挂在 Hermes kanban 上的件** ——
+> 它直调 `kb.decompose_triage_task` / `create_task` / `link_tasks`,尚未迁。
+> 因此 `execution_adapter.py` 与 `hermes_native.kb()` 也还在。见 `docs/TODO.md`。
+>
 > WorkItem 业务边界见 [`workitem-execution.md`](workitem-execution.md)。
-> 决策史见 ADR 0009/0010;实际行为以代码为准(本文引 file:line,vendor = `one-creator/vendor/hermes-agent`;vendor 不入仓——gitignored,按 pinned commit 由 infra/build 重建)。
+> 决策史见 ADR 0009/0010/0110/0112;实际行为以代码为准(本文引 file:line,vendor = `one-creator/vendor/hermes-agent`;vendor 不入仓——gitignored,按 pinned commit 由 infra/build 重建)。
 
 ## Hermes 的两种 worker lane(取决于所选 Role/Profile)
 
@@ -83,18 +95,27 @@ def prepare_goal(goal, *, board=None, ..., decompose_fn=None, ...):
 **带 index 与字段显式报错**,不再静默丢弃。单规划者时静默丢弃叫宽容,
 多规划者时它叫**不可诊断** —— 分不清是 planner 拆得少还是被悄悄吃了。
 
-## Card 上 Hermes 板之后:本地执行机械
+## Card 落板之后:本地执行机械
 
-Card 一旦在 Hermes 板上,**与它从哪个源头来无关**,走同一个本地执行内核：
+Card 一旦在板上(= 某个 `<project>/<unit>` 的 Backlog 里),**与它从哪个源头来无关**,
+走同一个本地执行内核:
 
 ```
-卡(assignee=role,在板上)
-  → dispatcher(60s)促 ready(parents done)
+卡(assignee=role,在 <project>/<unit> 板上)
+  → ready 由 DAG **现算**(依赖全终态的 To Do)——不是被谁"促"出来的状态
   → assignee 的 hand 字段决定执行体:
-       hand = none  ⟹ 内部 LLM worker:hermes -p <profile> chat   ← 2.a(原生)
-       hand ≠ none  ⟹ bridge 占位进程(非 LLM)                    ← 2.b(OC 自加)
-  → 执行 → kanban_complete(run-id 守卫)→ dispatcher 促下一张 …… 走完 DAG
+       hand = hermes    ⟹ 内部 LLM worker:hermes -p <profile> chat   ← 2.a(原生)
+       hand = cc/codex  ⟹ 人在 CC/Codex 里 `/work` **拉租约**         ← 2.b(OC 自加)
+  → 执行 → work_signal(手自己两段式落终态:先 verify 租约,再写卡)
+  → 依赖满足的下一张自动进 ready …… 走完 DAG
 ```
+
+> ⛔ **`dispatcher` 与 `bridge` 都已退役**(ADR 0110/0111/0112)。旧版这里写的是
+> 「dispatcher(60s)促 ready」+「bridge 占位进程」+「kanban_complete(run-id 守卫)」。
+> 三件在新执行面上各自消失或换了落点:
+> **没有 dispatcher**(`ready` 是现算的派生量,没有状态可促)、
+> **没有 bridge**(手自己领租约、自己收卡)、
+> **run-id 守卫换成租约**(`work_lease.verify`,守卫对象从卡上的列变成独立的定序点)。
 
 ### 2.a — 内部 profile 消费(执行体 = Hermes 自己)
 `_default_spawn` 起 `hermes -p <profile> chat`(原生自治 LLM worker)。
@@ -173,7 +194,8 @@ workflow-builder · infra-manager · project-learner · notebook-gardener · not
 
 **功能本身没有过时** —— 创始人不可能一直盯着座舱,「有活等你」仍然需要一条带外通道。
 所以按架构里同类件的形状重建成**周期扫描**(`offline/housekeeping/notify_awaiting.py`,
-native cron `--no_agent`,与 `learning-heartbeat` / `housekeeping_tick` 同款):
+native cron `--no_agent`,与 `learning-heartbeat` 同款 —— 原文还举了 `housekeeping_tick`,
+那条 cron 已随 ADR 0112 退役):
 
 | | 旧(推模型) | 新(拉模型) |
 |---|---|---|
@@ -191,12 +213,21 @@ native cron `--no_agent`,与 `learning-heartbeat` / `housekeeping_tick` 同款):
 
 > "双层大脑":2.b 下,第一层=思维/调度(脑 + 控制面,见 [`control-plane.md`](control-plane.md)),第二层=执行(CC)。
 
-## 取消(两半,复用原生生命周期)
-- **脑侧**:`kanban_cancel` → `archive` → dispatcher SIGKILL 本地 bridge 子进程。
-- **手侧(远程手)**:`kanban_check(run_id)` 轮询,`alive=False` → 手自停(SIGKILL 够不到远程)。
-- 一致性 = run-id 守卫 + 在飞不可变(ADR 0010)。
+## 取消(两半)
+- **脑侧**:`kanban_cancel` → `archive_card`(归档是**位置**变更,不是状态)+ **释放租约**。
+  释放租约就等价于旧模型里的「关掉 run」:原持有者之后的 `verify` 必然失败,写不进来。
+  ⚠️ `cancel` **刻意不走写闸** —— 它是**接管**动作(把一张别人在跑的卡撤掉),
+  要求"你得先持有这张卡"就等于永远撤不掉一只挂死的手,而那正是 cancel 存在的理由。
+  (旧版这里写「dispatcher SIGKILL 本地 bridge 子进程」—— 那两个都不存在了。)
+- **手侧(远程手)**:`check_run(run_id)` 轮询,`alive=False` → 手自停。
+  判据换了源、语义没换:旧版问卡上的 `current_run_id`,新版问**租约**
+  (租约还在我手上、且 run 对得上 → 继续;否则停手)。
+- 一致性 = 租约守卫 + 在飞不可变(ADR 0010 的性质,ADR 0110 的落点)。
 
 ## 关联
-- ADR 0009(Hermes 为中心 / 外部手 = 人触发异步 subagent)· ADR 0010(run-id 一致性 + cancel 通道)。
+- **ADR 0112(Hermes kanban 彻底退役 + 卡级 priority 退掉)** —— 本文的 current 边界由它划定。
+- ADR 0110(卡的真相源换 Backlog + `oc.db`)· ADR 0111(议事同步化)。
+- ADR 0009(Hermes 为中心 / 外部手 = 人触发异步 subagent)· ADR 0010(run-id 一致性 + cancel 通道)
+  —— 两者的**性质**仍成立,**落点**已换(见上)。
 - bridge / 占位 vs 自拉:机制选型史见 git/ADR。
 - WorkItem/Task/Run/A2A 边界:[`workitem-execution.md`](workitem-execution.md)(ADR 0081)。

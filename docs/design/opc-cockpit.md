@@ -172,6 +172,7 @@ WorkItem 目标 · 业务状态 · root graph 摘要 · 异常/持球者 · 下�
 **写 —— 四动作闭集**(复用既有 `kanban_*`,Brain 侧零新写代码):
 `board.comment` · `board.complete` · `board.block` · `board.cancel`。
 `claim` / `sweep` / 改依赖边**不放行**(理由见 ADR 0083 §3)。
+(⚠️ 2026-08-11:`claim` / `sweep` 连同 `priority` **已整个退役**,ADR 0112 —— 判据仍成立,只是已经没有东西可放行。)
 
 **两条硬约束:**
 

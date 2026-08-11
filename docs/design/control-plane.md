@@ -2,8 +2,8 @@
 doc: design
 title: "控制面 — Brain MCP 能力面 · WorkItem 业务入口 · Hermes 执行单写者"
 status: current
-summary: "Brain MCP 按 principal×role 暴露三种能力面（39/94/56 个工具，且 hand ⊂ cockpit ⊃ panel 三面嵌套，真相源 kernel/boundary/persona.py）；能力面之外另有一层按 owner 过滤的数据面；WorkItem/Context/Records 归业务控制面，Hermes Card/DAG/Run 是本地执行唯一 authority；规划（team_commit）自 ADR 0089 起不再座舱独占，中心 Memory 六件与 approval_prepare 自 ADR 0098/0099 起进手面"
-adrs: ["0111", "0100", "0099", "0098", "0011", "0008", "0009", "0034", "0041", "0079", "0080", "0081", "0083", "0088", "0089", "0090", "0091"]
+summary: "Brain MCP 按 principal×role 暴露三种能力面（48/107/59 个工具，且 hand ⊂ cockpit ⊃ panel 三面嵌套，真相源 kernel/boundary/persona.py）；能力面之外另有一层按 owner 过滤的数据面；WorkItem/Context/Records 归业务控制面，Hermes Card/DAG/Run 是本地执行唯一 authority；规划（team_commit）自 ADR 0089 起不再座舱独占，中心 Memory 六件与 approval_prepare 自 ADR 0098/0099 起进手面"
+adrs: ["0112", "0111", "0100", "0099", "0098", "0011", "0008", "0009", "0034", "0041", "0079", "0080", "0081", "0083", "0088", "0089", "0090", "0091"]
 last_reconciled: "2026-08-08"
 ---
 
@@ -28,7 +28,11 @@ Brain MCP 是协议、校验、路由与投影入口，不拥有本地 Task runt
 | 实例 | role / 端口 | 常量 | 工具数 | 能力 |
 |---|---|---|---|---|
 | `brain-mcp` | worker / `:8930` | `HAND_SURFACE` | **48** | 窄执行 `work_*` 八件、`learn_deposit`、`recall_*` 三件、只读团队四件、WorkItem intake 六件、**规划 `team_commit`（ADR 0089）**、**作废/留痕 `kanban_cancel`·`kanban_comment`·`kanban_unblock` + 验收/整图作废 `workitem_accept`·`workitem_abandon`（创建/撤销对称）**、**中心 Memory 六件 `memory_*`（ADR 0098）**、**`approval_prepare`（ADR 0099）**、`architecture_*` 三件、Project Intent 只读四件（ADR 0109）、**议事 `team_discuss` + 咨询 `profile_ask`（ADR 0111：同步、不建卡，是 `/ask` 视角维的召集档）**、`/brain` 临时问脑 `agent_run_*` 七件；无整板写权、无整板视野 |
-| `brain-mcp-orchestrator` | cockpit / `:8932` | `COCKPIT_SURFACE` | **94** | **手面 ∪ Panel 面 ∪ 座舱专属**（另两面都是它的真子集）：WorkItem 全套、声明写、`context_read`、`record_list`、cron 写六件、`squad_get/set`、`kanban_claim`·`kanban_sweep`、账号管理 `user_invite`/`user_list`/`user_status`/`user_revoke_sessions` |
+| `brain-mcp-orchestrator` | cockpit / `:8932` | `COCKPIT_SURFACE` | **107** | **手面 ∪ Panel 面 ∪ 座舱专属**（另两面都是它的真子集）：WorkItem 全套、声明写、`context_read`、`record_list`、cron 写六件、`squad_get/set`、账号管理 `user_invite`/`user_list`/`user_status`/`user_revoke_sessions` |
+
+> ⚠️ **三个计数于 2026-08-11 重新按 `persona.py` 数过**（原值 39/94/56 已陈，漂移早于本次改动）。
+> 同次去掉了 `kanban_claim`·`kanban_sweep` 这两个例子 —— 它们与 `kanban_priority` 一起
+> **已随 Hermes kanban 退役**（ADR 0112），不再是"座舱专属"，是不存在。
 | `brain-mcp-cockpit-bot` | cockpit-bot / `:8933` | `PANEL_SURFACE` | **56** | 公网 Panel 进程能调到的全集：声明写四件（area/goal/project/team `_upsert`）、`record_append`、WorkItem create/get/list/accept、Board 九件（7 写 + `kanban_card`/`kanban_subgraph`）、`memory_write`、team draft 五件、`notebook_capture`、**笔记读 `recall_notebook`(ADR 0090)**、cron 只读五件、会话五件、`agent_run_*` 七件、登录与自助准入 `user_*`/`hand_*` |
 
 **三面是嵌套的**:`HAND_SURFACE ⊂ COCKPIT_SURFACE`、`PANEL_SURFACE ⊂ COCKPIT_SURFACE`
@@ -71,6 +75,8 @@ cd brain-mcp && python3 -c "import _paths, persona; print(len(persona.HAND_SURFA
   不靠调用方自觉。契约见 `kernel/mutation_contract.py`。
 
 `kanban_claim` 不进 Bot/人的动作闭集，避免与 dispatcher 抢 run；`kanban_sweep` 是 housekeeping，
+（⚠️ 2026-08-11：这两件连同 `kanban_priority` **整个退役了**，ADR 0112 —— 判据仍成立，
+只是已经没有东西可放行；下面这段留作判据留档，别按"它们还在"来推理。）
 改依赖边是改执行计划，均不在公网工作面。
 
 ## 4. Context 与正文
