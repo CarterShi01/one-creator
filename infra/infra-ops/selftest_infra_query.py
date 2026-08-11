@@ -32,6 +32,7 @@ if BRAIN not in sys.path:
 
 from infra.manager import InfraManager                             # noqa: E402
 from infra.model import Procedure                                  # noqa: E402
+from domain import CitizenError                                    # noqa: E402
 
 OK = []
 
@@ -95,13 +96,13 @@ def main():
     try:
         manager.infra_query(start="infra://lark-mcp", direction="sideways")
         chk("direction 传错值要抛", False, "没抛")
-    except ValueError:
-        chk("direction 传错值抛 ValueError(它的闭集进不了 schema,只能运行时挡)", True)
+    except CitizenError:
+        chk("direction 传错值抛 CitizenError(它的闭集进不了 schema,只能运行时挡)", True)
     try:
         manager.infra_query(goal="onboard-http-mcp")
         chk("goal 不配 subject 要抛", False, "没抛")
-    except ValueError:
-        chk("goal 不配 subject 抛 ValueError", True)
+    except CitizenError:
+        chk("goal 不配 subject 抛 CitizenError", True)
 
     print("── ⑥ 零 mutation(ADR 0104 不重开)─────────────────────")
     writes = [n for n, f in methods.items()

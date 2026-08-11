@@ -32,7 +32,7 @@ ADR 0112 的判据:**有写口 ⇒ 反射成 typed 工具**(强类型保障值�
 合成与校验(`resolve()` / `resources()` / `validation_errors()`),
 那不是单个公民说得清的事。见 `infra/model.py` 末段。
 """
-from domain import Manager, compile
+from domain import CitizenError, Manager, compile
 from infra import api
 from infra.model import Component, Expectation, Hand, Machine, Procedure
 
@@ -163,11 +163,13 @@ class InfraManager(Manager, owns=[Machine, Hand, Component, Expectation, Procedu
         goal_name = getattr(goal, "name", goal)
         if goal_name:
             if not subject:
-                raise ValueError("goal 要配 subject(这件事的短名,见规程的 subject_hint)")
+                raise CitizenError(
+                    "goal 要配 subject(这件事的短名,见规程的 subject_hint)")
             return api.procedure_diff(goal_name, subject)
         edges = api.edges()
         if start:
             if direction not in (None, "impact", "needs"):
-                raise ValueError("direction 只能是 impact(我挂了炸什么)或 needs(我需要什么)")
+                raise CitizenError(
+                    "direction 只能是 impact(我挂了炸什么)或 needs(我需要什么)")
             return _traverse(edges, start, follow, depth or 2, direction or "impact")
         return _overview(edges)
