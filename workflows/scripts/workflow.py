@@ -1,27 +1,32 @@
 #!/usr/bin/env python3
-"""workflow.py — OC 声明式工作流定义层(ADR 0019,native-aligned)。
+"""Declarative workflow definition layer.
 
-一份 `workflows/*.yaml` = 可保存、可复用的【角色 × 步骤顺序 × 依赖边 × 触发】模板。
-本脚本先创建业务 WorkItem/root Card，再经 Brain 的 Backlog 单写者物化 Cards DAG；
-之后由统一执行面调度，Workflow 不持运行状态。
+One `workflows/*.yaml` is a reusable template of role x step order x dependency
+edges x trigger. This script creates the business WorkItem and root Card, then
+materializes the Card DAG through Brain's Backlog single writer; scheduling is
+the unified execution surface's job and a Workflow holds no run state.
 
-复用统一执行/追踪/路由底座(ADR 0019 修正版):
-    - 步骤顺序 = Backlog `dependencies`，root 是整图完成/接受锚;
-    - workflow 身份写入卡正文的持久 step marker 与 graph metadata;
-  - 不引擎、不新表、不调度器;就绪由 DAG 现算，run 定序归 oc.db。
+There is no engine, no new table, and no scheduler: step order is just Backlog
+`dependencies`, root is the completion/acceptance anchor, workflow identity
+lives in persistent step markers and graph metadata, readiness is computed from
+the DAG on demand, and run ordering belongs to oc.db.
 
-子命令(裸 argv):
-  workflow.py validate [<yaml>|--all]          校验(role∈roster / skills∈已声明 / 无环 / 占位符∈inputs);漂移即非零退出
-  workflow.py show <yaml> [--set k=v ...]       干跑预览:渲染后的拓扑+每卡 prompt+将得状态(不写 board)
-    workflow.py instantiate <yaml> [opts]         创建 WorkItem 并物化 root graph;opts 见下
-  workflow.py list                              列出 workflows/ 下所有模板
+Subcommands (bare argv):
+  workflow.py validate [<yaml>|--all]     role in roster / skills declared /
+                                          acyclic / placeholders in inputs;
+                                          any drift exits non-zero
+  workflow.py show <yaml> [--set k=v]     dry preview: rendered topology, each
+                                          card's prompt, resulting state
+  workflow.py instantiate <yaml> [opts]   create the WorkItem and root graph
+  workflow.py list                        list every template under workflows/
 
 instantiate opts:
-    --project-ref <ref> WorkItem 归属 Project(默认读模板 project_ref)
-    --board <p/u>       兼容断言；若给出，必须与生成的 WorkItem unit board 精确一致
-  --set k=v           覆盖 inputs[k](可多次)
-    --run-id <id>       实例幂等键(省略则每次新建;同号重跑不重复建卡)
-  --dry               只打印将建的卡,不写 board(= show 的别名)
+  --project-ref <ref>  owning Project (defaults to the template's project_ref)
+  --board <p/u>        compatibility assertion; must match the generated
+                       WorkItem unit board exactly
+  --set k=v            override inputs[k] (repeatable)
+  --run-id <id>        idempotency key; reusing one never duplicates cards
+  --dry                print the cards without writing the board (alias of show)
 """
 import hashlib
 import json
@@ -35,30 +40,30 @@ try:
 except ImportError:
     sys.exit("需要 pyyaml:pip install pyyaml(或在带 yaml 的环境跑)")
 
-# ── 路径锚 ────────────────────────────────────────────────────────────────
+# ── Path anchors ────────────────────────────────────────────────────────────
 SCRIPTS = os.path.dirname(os.path.abspath(__file__))     # workflows/scripts
-WORKFLOWS_DIR = os.path.dirname(SCRIPTS)                 # workflows(本功能域根:模板 + SCHEMA)
+WORKFLOWS_DIR = os.path.dirname(SCRIPTS)                 # domain root: templates + SCHEMA
 ROOT = os.path.dirname(WORKFLOWS_DIR)                    # repo root
-ROSTER_YAML = os.path.join(ROOT, "team", "core", "roster.yaml")  # 外键引用 team 域真相源
+ROSTER_YAML = os.path.join(ROOT, "team", "core", "roster.yaml")  # team domain's truth source
 
-# 加载 Brain 的 Storage/Backlog/WorkItem 组合模块。
+# Brain's Storage/Backlog/WorkItem modules.
 _BRAIN = os.path.join(ROOT, "brain-mcp")
 if _BRAIN not in sys.path:
     sys.path.insert(0, _BRAIN)
-# 先 import _paths 触发 sys.path-flat 引导。
+# Import _paths first: it bootstraps the flat sys.path layout.
 try:
     import _paths  # noqa: F401
 except ImportError:
     pass
 
-PLACEHOLDER = re.compile(r"\{\{\s*([^}\s]+)\s*\}\}")  # 任意非空白非}的 token 即占位符(中文/typo 也要被 flag)
+PLACEHOLDER = re.compile(r"\{\{\s*([^}\s]+)\s*\}\}")  # any non-blank token, so typos get flagged too
 WORKFLOW_NAME = re.compile(r"^[a-z0-9](?:[a-z0-9._-]{0,126}[a-z0-9])?$")
 PROJECT_REF = re.compile(r"^project://[a-z0-9](?:[a-z0-9._-]{0,62}[a-z0-9])?$")
 GATE_KINDS = {"human"}
 WORKSPACE_KINDS = {"scratch", "worktree"}
 
 
-# ── 读取层 ────────────────────────────────────────────────────────────────
+# ── Loading ─────────────────────────────────────────────────────────────────
 def _load_yaml(path):
     if not os.path.isfile(path):
         sys.exit(f"❌ 文件不存在:{path}")
@@ -67,9 +72,11 @@ def _load_yaml(path):
 
 
 def load_roster():
-    """→ (roles:set[str], skills:set[str]) ;skills=全 roster 已声明能力的并集。
-    ADR 0034 v2:经 roster_resolver.role_view 派生(skills 由 selector 压平,含组级继承)。"""
-    sys.path.insert(0, os.path.join(ROOT, "team"))   # ADR 0055:走 materialize 公共门
+    """Return (roles, skills): every capability declared across the roster.
+
+    Derived through roster_resolver.role_view, so selectors are flattened and
+    group-level inheritance is included."""
+    sys.path.insert(0, os.path.join(ROOT, "team"))   # go through materialize's public gate
     from materialize import api  # noqa: E402
     rres = api.resolver
     d = _load_yaml(ROSTER_YAML)
@@ -82,12 +89,10 @@ def load_roster():
 
 
 def load_project_refs():
-    """Return the active Project enum through the current citizen-model API.
+    """Return the active Project enum through the citizen-model API.
 
-    ``project_refs()`` belonged to the removed ``project/materialize/api.py``
-    facade.  Project became a citizen model in ADR 0103/0106; the live closed
-    set now comes from ``Project.refs()`` and deliberately excludes paused or
-    archived projects.
+    The live closed set comes from ``Project.refs()`` and deliberately excludes
+    paused and archived projects.
     """
     import _repo
     return set(_repo.project_api().Project.refs())
@@ -103,10 +108,12 @@ def list_workflows():
     )
 
 
-# ── 渲染层({{inputs}}) ───────────────────────────────────────────────────
+# ── Rendering ({{inputs}}) ──────────────────────────────────────────────────
 def _render(text, inputs):
-    """把 {{key}} 替换为 inputs[key];list 值用『、』连接,标量转 str。
-    返回 (渲染后文本, 引用到的 key 集合)。未知 key 不在这里报错(留给 validate)。"""
+    """Substitute {{key}} with inputs[key]; lists join with 、, scalars stringify.
+
+    Returns (rendered text, referenced keys). Unknown keys are left alone here —
+    validate reports them."""
     if not isinstance(text, str):
         return text, set()
     used = set()
@@ -114,7 +121,7 @@ def _render(text, inputs):
     def sub(m):
         k = m.group(1)
         used.add(k)
-        v = inputs.get(k, m.group(0))  # 缺失保留原样,由 validate 兜
+        v = inputs.get(k, m.group(0))  # missing keys stay verbatim; validate catches them
         if isinstance(v, (list, tuple)):
             return "、".join(str(x) for x in v)
         return str(v)
@@ -126,9 +133,9 @@ def _referenced_keys(text):
     return set(PLACEHOLDER.findall(text)) if isinstance(text, str) else set()
 
 
-# ── 拓扑 ──────────────────────────────────────────────────────────────────
+# ── Topology ────────────────────────────────────────────────────────────────
 def topo_sort(tasks):
-    """Kahn 拓扑排序;返回任务 dict 的有序列表。有环 → 抛 ValueError(带环上节点)。"""
+    """Kahn topological sort. Raises ValueError naming the nodes in the cycle."""
     by_id = {t["id"]: t for t in tasks}
     indeg = {t["id"]: 0 for t in tasks}
     children = {t["id"]: [] for t in tasks}
@@ -152,9 +159,9 @@ def topo_sort(tasks):
     return order
 
 
-# ── 校验(一致性不变式:漂移即非零退出,对齐 adr/scripts/validate-adr.py)──────
+# ── Validation: any drift exits non-zero, matching adr/scripts/validate-adr.py
 def validate_workflow(wf, roles, skills, *, project_refs=None, path=""):
-    """返回 (errors:list[str], warnings:list[str])。"""
+    """Return (errors, warnings)."""
     errs, warns = [], []
     tag = f"[{os.path.basename(path)}] " if path else ""
 
@@ -183,7 +190,7 @@ def validate_workflow(wf, roles, skills, *, project_refs=None, path=""):
         errs.append(f"{tag}tasks 必须是非空列表")
         return errs, warns
 
-    # 节点基本字段 + id 唯一
+    # Required node fields, and ids must be unique
     ids = []
     for i, t in enumerate(tasks):
         where = f"{tag}tasks[{i}]"
@@ -216,18 +223,18 @@ def validate_workflow(wf, roles, skills, *, project_refs=None, path=""):
         errs.append(f"{tag}重复的 task id:{dups}")
     idset = set(ids)
 
-    # parents 指向存在 + 无环
+    # parents must exist, and the graph must be acyclic
     for t in tasks:
         for p in t.get("parents", []) or []:
             if p not in idset:
                 errs.append(f"{tag}{t.get('id')} 的 parent『{p}』不存在")
-    if not errs:  # 有缺 id / 悬空 parent 时跳过拓扑(否则误报)
+    if not errs:  # skip topology while ids are missing or parents dangle, or it false-positives
         try:
             topo_sort(tasks)
         except ValueError as e:
             errs.append(f"{tag}{e}")
 
-    # 占位符 ⊆ inputs(漂移:prompt 引用了未声明的 input)
+    # Placeholders must be declared inputs
     inputs = wf.get("inputs", {}) or {}
     for t in tasks:
         for field in ("prompt", "title"):
@@ -235,7 +242,7 @@ def validate_workflow(wf, roles, skills, *, project_refs=None, path=""):
                 if k not in inputs:
                     errs.append(f"{tag}{t.get('id')}.{field} 引用了未声明的 input『{{{{{k}}}}}』")
 
-    # 软提示:角色平时不带该 skill(非漂移,只提醒)
+    # Soft hint: the role does not normally carry this skill. Not drift.
     rolemap = {}
     for r in (_load_yaml(ROSTER_YAML).get("roles", []) or []):
         rolemap[r["name"]] = set(r.get("skills", []) or [])
@@ -248,7 +255,7 @@ def validate_workflow(wf, roles, skills, *, project_refs=None, path=""):
     return errs, warns
 
 
-# ── 实例化 ────────────────────────────────────────────────────────────────
+# ── Instantiation ───────────────────────────────────────────────────────────
 def _request_uuid(name, run_id):
     if run_id is None:
         return str(uuid.uuid4())
@@ -325,7 +332,7 @@ def instantiate(wf, *, board=None, project_ref=None, overrides=None, run_id=None
 
     ordered = topo_sort(wf["tasks"])
 
-    # 预渲染每卡
+    # Pre-render every card
     plan = []
     for t in ordered:
         body, _ = _render(t["prompt"], inputs)
@@ -397,9 +404,11 @@ def instantiate(wf, *, board=None, project_ref=None, overrides=None, run_id=None
             "request_id": request_id}
 
 
-# ── CLI ──────────────────────────────────────────────────────────────────
+# ── CLI ─────────────────────────────────────────────────────────────────────
 def _parse_sets(argv):
-    """从 argv 抽 --set k=v(多次)与 --board/--run-id/--dry,返回 (opts, 剩余位置参数)。"""
+    """Pull --set k=v (repeatable) plus --board/--run-id/--dry out of argv.
+
+    Returns (opts, remaining positional args)."""
     opts = {"sets": {}, "board": None, "project_ref": None, "run_id": None,
             "dry": False, "all": False}
     rest = []
