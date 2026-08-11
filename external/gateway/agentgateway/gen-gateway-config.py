@@ -1,15 +1,19 @@
 #!/usr/bin/env python3
-"""gen-gateway-config.py — 从 roster 生成 agentgateway per-profile 收窄配置(E3 / ADR 0047)。
+"""Generate agentgateway's per-profile narrowed config from the roster.
 
-问题:gateway 单端点把背后所有 leaf 工具铺平喂每个 client → LLM 退化(l2-platforms §4)。
-解(业界 aggregate + per-consumer filter):每个 profile 的 **bound leaf MCP 子集** → 一条 path 路由
-`/<profile>/mcp`,只暴露它该看的工具。收窄真相源 = profile 的 resolve_resources(mcp),不在 gateway 另立名单。
+A single gateway endpoint flattens every leaf tool behind it into one list for
+every client, which degrades model routing. The fix is aggregate plus
+per-consumer filter: each profile's bound leaf MCP subset gets its own path
+route `/<profile>/mcp` exposing only the tools it should see. The narrowing
+truth source is the profile's resolve_resources(mcp) — the gateway never keeps a
+second list.
 
-不进 gateway 的:① 底座 MCP(resources.yaml `substrate: true`,如远程手桥 a-browser/a-win)②
-brain-mcp 控制面(:8930/:8932,另端点)。gateway 只聚合【leaf 服务件 MCP】。
+Excluded from the gateway: substrate MCPs (marked `substrate: true`, such as the
+remote hand bridges) and the brain-mcp control plane, which has its own
+endpoints. The gateway aggregates leaf service MCPs only.
 
-用法:
-  gen-gateway-config.py [--roster <path>] [--out <path>]   # 生成;默认打印到 stdout
+Usage:
+  gen-gateway-config.py [--roster <path>] [--out <path>]   # prints to stdout
   gen-gateway-config.py --selftest
 """
 import os
@@ -19,22 +23,24 @@ import yaml
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 REPO = os.path.dirname(os.path.dirname(os.path.dirname(HERE)))
-sys.path.insert(0, os.path.join(REPO, "team"))   # ADR 0055:走 materialize 公共门,不深捅内部
+sys.path.insert(0, os.path.join(REPO, "team"))   # go through materialize's public gate
 from materialize import api  # noqa: E402
 rres = api.resolver
 
 
 def leaf_mcp_endpoints(registry):
-    """{mcp_name: http_endpoint} —— 仅【可经 gateway 聚合的 leaf 服务件】:
-    kind==mcp · transport==http(stdio MCP 如 notion/team-ops 不能当 host URL,走 client 直连,不进 gateway)·
-    非 substrate(底座如远程手桥)· 非控制面 brain-mcp。"""
+    """{mcp_name: http_endpoint} for leaf services the gateway can aggregate.
+
+    Requires kind == mcp and transport == http. A stdio MCP has no host URL, so
+    clients connect to it directly. Substrate MCPs and the brain-mcp control
+    plane are excluded."""
     out = {}
     for r in registry.get("resources", []):
         if r.get("kind") != "mcp":
             continue
-        if r.get("transport") != "http":          # gateway 只聚合 http remote;stdio 走直连
+        if r.get("transport") != "http":          # http remotes only; stdio connects directly
             continue
-        if (r.get("labels") or {}).get("substrate"):  # 远程手桥等底座由 client 直连,不展开成 leaf route
+        if (r.get("labels") or {}).get("substrate"):  # substrate is client-direct, never a leaf route
             continue
         ep, name = r.get("endpoint"), r.get("name")
         if ep and name and name != "brain-mcp":
@@ -43,7 +49,7 @@ def leaf_mcp_endpoints(registry):
 
 
 def _glob_pred(glob):
-    """工具名 glob → CEL 谓词(精确=`==`,带 `*`=锚定 matches)。"""
+    """Tool-name glob to a CEL predicate: exact uses `==`, `*` uses anchored matches."""
     if "*" not in glob:
         return f'mcp.tool.name == "{glob}"'
     import re
@@ -52,46 +58,52 @@ def _glob_pred(glob):
 
 
 def _mcp_authz_rules(sub, allow):
-    """route 级 mcpAuthorization.rules(spike 实证:route 级 enforce、per-target 不 enforce)。
-    每个 target 一条子句,按 server 区分(mcp.tool.target):全放=`target==X`;收窄=`target==X && (谓词 OR)`;
-    []空=不出子句(=该 server 全禁)。allowlist 语义:有 rules 就只显示匹配的,故每个要保留的 target 都得有子句。"""
+    """Build route-level mcpAuthorization.rules. Enforcement happens per route, not
+    per target, so each target needs its own clause keyed on mcp.tool.target:
+    allow-all is `target == X`, narrowed is `target == X && (predicates)`, and an
+    empty list emits nothing, denying that server. Rules are an allowlist, so any
+    target meant to survive must have a clause."""
     rules = []
     for m in sub:
-        a = allow.get(m)                       # None=全放 / [globs]=收窄 / []=全禁
+        a = allow.get(m)                       # None = allow all / [globs] = narrow / [] = deny all
         if a is None:
             rules.append(f'mcp.tool.target == "{m}"')
         elif a:
             preds = " || ".join(_glob_pred(g) for g in a)
             rules.append(f'mcp.tool.target == "{m}" && ({preds})')
-        # a == [] → 全禁:不出子句
+        # a == [] means deny all: emit no clause
     return rules
 
 
 def build_config(roster, registry, admin_addr="0.0.0.0:15000", port=3000):
-    """roster → agentgateway 配置(ADR 0060 命名纪律:路由**永远单 target**)。
-    多 target 一条路由 = agentgateway 强制 `<target>_` 工具名前缀(2026-07-03 实证)= 工具键漂移。故:
-    单 http leaf 的 profile → `/<profile>`(兼容既有消费者,含外部 /cto);
-    ≥2 个 → `/<profile>/<leaf>` per-leaf 路由。路径规则单一真相源 = rres.gateway_route_path
-    (gen-profiles / install-team 5d 同源)。allow-list(resolve_mcp_allow)按 leaf 挂到它自己的路由。"""
+    """Compile the roster into an agentgateway config.
+
+    A route always has exactly one target: multiple targets make agentgateway
+    force a `<target>_` tool-name prefix, which drifts the tool keys. So a
+    profile with one http leaf gets `/<profile>`, keeping existing consumers
+    working, and two or more get per-leaf `/<profile>/<leaf>` routes. The path
+    rule has a single source of truth in rres.gateway_route_path, shared with
+    gen-profiles and install-team. Each leaf's allow-list rides its own route."""
     leaf = leaf_mcp_endpoints(registry)
     routes = []
     for role in roster.get("roles", []):
         name = role.get("name")
         bound = rres.resolve_resources(role, roster, registry).get("mcp", [])
-        sub = [m for m in bound if m in leaf]    # 只取 leaf 服务件(底座/控制面已排除)
+        sub = [m for m in bound if m in leaf]    # Leaf services only; substrate and control plane are already excluded
         if not sub:
             continue
         allow = rres.resolve_mcp_allow(role, roster)
-        for m in sub:                            # 单 target 一条路由(零前缀零漂移)
+        for m in sub:                            # One target per route: no prefix, no key drift
             route = {
                 "matches": [{"path": {"pathPrefix": rres.gateway_route_path(name, m, len(sub))}}],
                 "backends": [{"mcp": {"targets": [{"name": m, "mcp": {"host": leaf[m]}}]}}],
             }
-            if allow.get(m) is not None:         # 该 leaf 被收窄 → 工具级 authz 挂它自己的路由
+            if allow.get(m) is not None:         # A narrowed leaf carries tool-level authz on its own route
                 route["policies"] = {"mcpAuthorization": {"rules": _mcp_authz_rules([m], allow)}}
             routes.append(route)
-    # 非 profile 的静态路由(static-routes.yaml:tier-0 货架/workflow 消费/外部契约 path,如 /cto)。
-    # 教训(2026-07-03):/cto 曾只活在手编 config.yaml 里,重生成即被冲掉断了 workflow 消费者 —— 静态路由必须 as-code。
+    # Static, non-profile routes from static-routes.yaml: shelf, workflow
+    # consumers, and external contract paths. These must live as code: a route
+# that exists only in a hand-edited config.yaml is erased on regeneration.
     sr_path = os.path.join(HERE, "static-routes.yaml")
     if os.path.isfile(sr_path):
         routes += (yaml.safe_load(open(sr_path, encoding="utf-8")) or {}).get("routes", [])
@@ -102,7 +114,8 @@ def build_config(roster, registry, admin_addr="0.0.0.0:15000", port=3000):
 
 
 def _selftest():
-    # 用真 roster:有 leaf mcp 的 profile 各出一条收窄路由,且不含底座(a-browser substrate)/brain-mcp
+    # With the real roster: every profile holding a leaf mcp gets one narrowed
+    # route, and neither substrate nor brain-mcp appears
     roster = rres.load_roster(os.path.join(REPO, "team", "core", "roster.yaml"))
     reg = rres.load_resources()
     cfg = build_config(roster, reg)
@@ -113,30 +126,31 @@ def _selftest():
         print(("✓" if c else "✗"), n); ok = ok and c
     routes = cfg["binds"][0]["listeners"][0]["routes"]
     chk("生成 ≥1 条路由", len(routes) >= 1)
-    # ADR 0060 命名纪律:每条路由永远单 target(多 target=工具名强制前缀=键漂移,实证)
+    # Naming discipline: one target per route. Multiple targets force a tool-name
+    # prefix, which drifts the tool keys.
     chk("每条路由单 target(零前缀零漂移)",
         all(len(r["backends"][0]["mcp"]["targets"]) == 1 for r in routes))
-    # officer 单 http leaf(lark)→ 兼容路径 /<profile>(notion/oc-workflows=stdio 不进)
+    # One http leaf gets the compatible path /<profile>; stdio MCPs stay out
     off = next((r for r in routes if r["matches"][0]["path"]["pathPrefix"] == "/info-interaction-officer"), None)
     chk("officer 单 leaf → /<profile> 兼容路径,target=lark",
         off is not None and off["backends"][0]["mcp"]["targets"][0]["name"] == "lark")
-    # frontend 绑 playwright+context7(2 个 http leaf)→ per-leaf 路由
+    # Two http leaves get per-leaf routes
     fe_pw = next((r for r in routes if r["matches"][0]["path"]["pathPrefix"] == "/frontend/playwright"), None)
     fe_c7 = next((r for r in routes if r["matches"][0]["path"]["pathPrefix"] == "/frontend/context7"), None)
     chk("frontend ≥2 leaf → per-leaf 路由(/frontend/playwright + /frontend/context7)",
         fe_pw is not None and fe_c7 is not None)
-    # 底座(a-browser substrate)+ 控制面 brain-mcp 不进任何路由 target
+    # Substrate and the brain-mcp control plane are never route targets
     all_targets = {t["name"] for r in routes for t in r["backends"][0]["mcp"]["targets"]}
     chk("a-browser(substrate)不进现有路由", "a-browser" not in all_targets)
     chk("控制面 brain-mcp 不进 gateway", "brain-mcp" not in all_targets)
-    # 静态路由(非 profile 契约,如 workflow 消费的 /cto)必须存活于生成结果(2026-07-03 教训:曾被重生成冲掉)
+    # Static contract routes must survive regeneration
     chk("/cto 静态路由在(static-routes.yaml 合并)",
         any(r["matches"][0]["path"]["pathPrefix"] == "/cto" for r in routes))
-    # 每条路由有唯一 path
+    # Every route has a unique path
     paths = [r["matches"][0]["path"]["pathPrefix"] for r in routes]
     chk("path 唯一", len(paths) == len(set(paths)))
-    # 工具级收窄(ADR 0047):playwright 的 allow 挂在 frontend 自己的 per-leaf 路由;context7 无 allow 不挂;
-    # qa 的 playwright 无 allow → 不加(全放,向后兼容)。
+    # Tool-level narrowing rides the leaf's own route; a leaf with no allow list
+    # gets no rules, which stays permissive and backward compatible.
     if fe_pw:
         rules = fe_pw.get("policies", {}).get("mcpAuthorization", {}).get("rules", [])
         chk("frontend/playwright(带 allow)→ 工具级 mcpAuthorization",
@@ -152,7 +166,8 @@ def _selftest():
 
 
 def _check(config_path):
-    """--check:on-disk config.yaml 必须 == 按当前 roster 重新生成的结果(漂移即红;CI 用)。"""
+    """--check asserts the on-disk config.yaml equals what the current roster
+    generates. Any drift is an error. Used by CI."""
     want = yaml.safe_dump(build_config(rres.load_roster(os.path.join(REPO, "team", "core", "roster.yaml")),
                                        rres.load_resources()), allow_unicode=True, sort_keys=False)
     have = open(config_path, encoding="utf-8").read() if os.path.isfile(config_path) else ""

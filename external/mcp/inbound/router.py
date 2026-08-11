@@ -1,14 +1,16 @@
-"""inbound · router —— 入站路由 + 能力网格(ADR 0043)。
+"""Inbound routing and capability mesh.
 
-一条 IM 消息进来:认证(信任门)→ 分级(trust)→ 分类(plan_mode/workflow/risk)→ 选能力包
-(bundle profile)→ 执行门(auto/hitl)。声明式 `policy.yaml` 是唯一真相;本模块**只跑匹配,
-不自造引擎** —— 资源匹配交 roster_v2.selector、规划交 plan_tools.prepare_goal、面门交 surface。
+One IM message: authenticate through the trust gate, grade its trust, classify
+it into plan_mode/workflow/risk, pick a capability bundle profile, then decide
+the execution gate (auto or human-in-the-loop). The declarative `policy.yaml` is
+the only truth. This module runs matching and builds no engine of its own —
+resource matching, planning, and surface gating each belong to their own module.
 
-形态(业界源码级核实,见 ADR 0043 §业界对照):
-  · 访问控制门 = LangBot bansess(whitelist/blacklist,group_*/person_*/<id>)
-  · 有序首匹配路由 + 兜底 = LangBot resolve_pipeline_uuid(rule 首匹配胜,default 兜底,__discard__ 丢弃)
-  · 选 bundle = 选目标自带能力 = OpenClaw 选 agent / LangBot 选 pipeline(不自造 per-message ACL)
-  · 信任梯子 = CSA L1只读→L4自治;安全不变式 = Meta Rule-of-Two(不可信来源不自治)
+The shapes are borrowed rather than invented: an allow/deny access gate; ordered
+first-match routing with a default and an explicit discard; selecting a bundle
+by picking a target that already carries the capabilities, instead of a
+per-message ACL; and a trust ladder from read-only to autonomous, with the
+invariant that an untrusted source is never autonomous.
 """
 import os
 import re
@@ -31,7 +33,7 @@ def load_policy(path=None):
         return yaml.safe_load(f) or {}
 
 
-# ── 来源/内容提取 ──────────────────────────────────────────────────────────────
+# ── Source and content extraction ───────────────────────────────────────────
 def _source(item):
     return (str(item.get("im") or DEFAULT_IM),
             str(item.get("chat_id") or ""),
@@ -46,9 +48,10 @@ def _haystack(item):
     return ((item.get("text") or "") + " " + " ".join(item.get("links") or [])).lower()
 
 
-# ── 匹配原语 ────────────────────────────────────────────────────────────────────
+# ── Matching primitives ─────────────────────────────────────────────────────
 def _match_source(rule, im, chat_id, sender):
-    """rule 里出现的 im/chat_id/sender 字段必须全等(缺省字段=不约束);{}=兜底全匹配。"""
+    """Every im/chat_id/sender field present in a rule must match exactly; an absent
+    field constrains nothing, and {} matches everything as the default."""
     if "im" in rule and str(rule["im"]) != im:
         return False
     if "chat_id" in rule and str(rule["chat_id"]) != chat_id:
@@ -65,8 +68,8 @@ def _access_allowed(policy, im, chat_id, sender):
     keys = {f"{im}:{chat_id}", f"{im}:{chat_id}/{sender}", f"{im}:*"}
     hit = any(k in lst for k in keys)
     if mode == "whitelist":
-        return hit            # 白名单:命中才放行
-    return not hit            # 黑名单:命中即拒
+        return hit            # allowlist: only a hit passes
+    return not hit            # denylist: a hit is refused
 
 
 def _trust(policy, im, chat_id, sender):
@@ -77,7 +80,7 @@ def _trust(policy, im, chat_id, sender):
 
 
 def _route_content(policy, item):
-    """有序首匹配:has_image / contains_any / {} 兜底 → (plan_mode, workflow, risk)。"""
+    """Ordered first match over has_image / contains_any / {} to (plan_mode, workflow, risk)."""
     hay = _haystack(item)
     img = _has_image(item)
     for rule in policy.get("routes") or []:
@@ -87,22 +90,24 @@ def _route_content(policy, item):
         if "contains_any" in m and not any(str(s).lower() in hay for s in m["contains_any"]):
             continue
         return rule.get("plan_mode", "dynamic"), rule.get("workflow"), rule.get("risk", "medium")
-    return "dynamic", None, "medium"   # 无 routes → 兜底现场规划
+    return "dynamic", None, "medium"   # no routes: fall back to planning on the spot
 
 
 def _gate(policy, trust, risk):
     g = (policy.get("gate") or {}).get(trust) or {}
     decision = g.get(risk, "hitl")
-    # Rule-of-Two(保守式):不可信来源一律 hitl,覆盖 auto
+    # Conservative invariant: an untrusted source is always human-gated,
+    # overriding auto
     r2 = policy.get("rule_of_two") or {}
     if r2.get("enforce") and trust in (r2.get("untrusted_tiers") or ["untrusted"]):
         decision = "hitl"
     return decision
 
 
-# ── 入口 ────────────────────────────────────────────────────────────────────────
+# ── Entry point ─────────────────────────────────────────────────────────────
 def route(item, policy=None):
-    """item(inbox JSON)→ 路由决策 dict。消费者据它决定:丢弃 / 固定流 / 现场规划 + 门。"""
+    """An inbox item to a routing decision: discard, run a fixed workflow, or plan on
+    the spot, plus the execution gate."""
     policy = policy if policy is not None else load_policy()
     im, chat_id, sender = _source(item)
 
@@ -118,8 +123,8 @@ def route(item, policy=None):
         "action": "process",
         "trust": trust,
         "plan_mode": plan_mode,      # fixed | dynamic
-        "workflow": workflow,        # fixed 时的流名
-        "bundle": bundle,            # 能力包 profile(= 路由目标)
+        "workflow": workflow,        # workflow name when plan_mode is fixed
+        "bundle": bundle,            # capability bundle profile: the route target
         "risk": risk,                # low | medium | high
         "gate": gate,                # auto | hitl
         "reason": f"trust={trust} mode={plan_mode} risk={risk} gate={gate} bundle={bundle}",

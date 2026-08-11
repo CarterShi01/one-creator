@@ -1,5 +1,6 @@
 #!/usr/bin/env python3
-"""selftest_router —— 入站路由 + 能力网格(ADR 0043)单测,内置 policy,无需 yaml 文件。"""
+"""Selftest for inbound routing and the capability mesh, with an inline policy so
+no yaml file is needed."""
 import os
 import sys
 
@@ -43,7 +44,7 @@ def rt(item):
 
 
 def main():
-    # ① 访问控制:grpA 放行,未知群丢弃
+    # 1. Access control: grpA passes, unknown groups are discarded
     check("白名单群 grpA → process", rt({"chat_id": "grpA", "text": "hi there"})["action"] == "process")
     d = rt({"chat_id": "unknownGrp", "text": "hi there"})
     check("未知群 → discard", d["action"] == "discard", d.get("reason", ""))
@@ -51,11 +52,11 @@ def main():
           rt({"chat_id": "grpB", "sender": "ouFounder", "text": "x" * 9})["action"] == "process"
           and rt({"chat_id": "grpB", "sender": "ouOther", "text": "x" * 9})["action"] == "discard")
 
-    # ② 信任级
+    # 2. Trust tiers
     check("sender=ouFounder → founder", rt({"chat_id": "grpA", "sender": "ouFounder", "text": "hi"})["trust"] == "founder")
     check("grpA 普通人 → trusted", rt({"chat_id": "grpA", "sender": "x", "text": "hi"})["trust"] == "trusted")
 
-    # ③ 内容路由
+    # 3. Content routing
     r_img = rt({"chat_id": "grpA", "image_files": ["a.png"]})
     check("有截图 → fixed oc-content-intel", r_img["plan_mode"] == "fixed" and r_img["workflow"] == "oc-content-intel")
     r_link = rt({"chat_id": "grpA", "text": "看 https://v.douyin.com/x", "links": ["https://v.douyin.com/x"]})
@@ -63,11 +64,11 @@ def main():
     r_open = rt({"chat_id": "grpA", "sender": "ouFounder", "text": "帮我调研下竞品的定价策略"})
     check("开放式消息 → dynamic 现场规划", r_open["plan_mode"] == "dynamic")
 
-    # ④ 能力包 = 信任目标
+    # 4. Capability bundle follows the trust tier
     check("founder → cockpit bundle", rt({"chat_id": "grpB", "sender": "ouFounder", "text": "x" * 9})["bundle"] == "cockpit")
     check("trusted → researcher bundle", rt({"chat_id": "grpA", "text": "hi"})["bundle"] == "researcher")
 
-    # ⑤ 门:founder+low=auto;founder+open(medium)=auto;trusted+open(medium)=hitl
+    # 5. Gates: founder/low and founder/medium are auto; trusted/medium is hitl
     check("founder + 截图(low) → auto",
           rt({"chat_id": "grpB", "sender": "ouFounder", "image_files": ["a.png"]})["gate"] == "auto")
     check("founder + 开放式(medium) → auto",
@@ -75,8 +76,8 @@ def main():
     check("trusted + 开放式(medium) → hitl",
           rt({"chat_id": "grpA", "text": "调研竞品定价帮我看看"})["gate"] == "hitl")
 
-    # ⑥ Rule-of-Two:untrusted 来源即便低风险也 hitl(不自治)
-    # (untrusted 需先过白名单 → 用 blacklist 模拟一个 untrusted-but-allowed 场景)
+    # 6. An untrusted source is human-gated even at low risk. It must pass the
+    #    access gate first, so a denylist sets up untrusted-but-allowed.
     pol2 = dict(POLICY); pol2["access_control"] = {"mode": "blacklist", "list": []}
     r_unt = R.route({"chat_id": "randomGrp", "image_files": ["a.png"]}, policy=pol2)
     check("untrusted + low → hitl(Rule-of-Two:不可信不自治)", r_unt["trust"] == "untrusted" and r_unt["gate"] == "hitl")

@@ -1,19 +1,30 @@
 #!/usr/bin/env python3
-"""oc-dmz-proxy — 核心区 DMZ 消毒代理(ADR: dify-integration §4a)。
+"""Sanitizing DMZ proxy for the core zone.
 
-**一个容器,挂 N 个工具**:每个工具从暴露区(北京公网)拉运行期数据 → 结构化消毒 → 经 MCP 暴露给核心脑。
-**加一个北京工具 = 在下面加一个 `@mcp.tool()` + 一份 SCHEMA 白名单,不加容器。**(见 §4a 的 N×M 反模式)
+One container hosts N tools. Each pulls runtime data from the exposed zone,
+sanitizes it structurally, and exposes it to the core brain over MCP. Adding a
+tool means adding one `@mcp.tool()` plus a SCHEMA allowlist below — never
+another container.
 
-安全边界(为什么这么写,详见 memory「DMZ消毒proxy的安全边界」):
-  本代理**不是安全主力**,只是纵深栈里的**中间减面层**。真正扛住"北京被攻陷"的是两头 ——
-    L1 网络单向隔离(北京绝不能回连核心;core-zone-firewall-baseline + 硬门⑦)+ L5 下游 HITL(top-3 只能提案不能自执行)。
-  本文件负责三件:
-    ① 提取消毒不透传:每工具白名单字段 + 剥控制字符 + 折叠空白 + 截断(_clean / SCHEMA)。挡畸形 payload;
-       **挡不住语义注入**(恶意指令可藏进合法 title 字段过白名单)—— 故必须靠 L5 兜底。
-    ② outbound 硬化(北京 = 敌区,响应完全不可信):见 _pull —— 禁跟随重定向(防 SSRF pivot 到核心内部/云 metadata)
-       + pin host + 限 scheme=https + 响应大小上限(防超大响应 OOM)+ socket timeout。
-    ③ 单向:只对北京发 GET,不开任何 inbound 回连核心的口。
-真 key 走环境变量(*_KEY),不进 git。
+This proxy is not the primary defence, only the attack-surface reduction layer
+in the middle of the stack. What actually contains a compromise of the exposed
+zone sits at both ends: one-way network isolation, so the exposed zone can never
+dial back into the core, and downstream human-in-the-loop, so pulled data can
+only propose and never self-execute.
+
+Three jobs here:
+  1. Extract and sanitize, never pass through: per-tool field allowlists, strip
+     control characters, collapse whitespace, truncate. This stops malformed
+     payloads. It does NOT stop semantic injection — a malicious instruction can
+     hide inside a legitimate title field and pass the allowlist — which is why
+     the human gate downstream is required.
+  2. Harden outbound, because the exposed zone's responses are fully untrusted:
+     never follow redirects (a 30x could pivot SSRF into core-internal or cloud
+     metadata addresses), pin the host, require https, cap the response size,
+     and set a socket timeout.
+  3. Stay one-way: only GET outward, never any inbound port back into the core.
+
+Real keys come from environment variables and never enter git.
 """
 import json
 import os
@@ -26,17 +37,18 @@ from mcp.server.fastmcp import FastMCP
 
 HOST = os.environ.get("DMZ_PROXY_HOST", "0.0.0.0")
 PORT = int(os.environ.get("DMZ_PROXY_PORT", "8100"))
-MAX_BYTES = int(os.environ.get("DMZ_MAX_BYTES", "1000000"))   # 响应大小上限(默认 1MB),防敌区超大响应 OOM
+MAX_BYTES = int(os.environ.get("DMZ_MAX_BYTES", "1000000"))   # cap the response so a huge one cannot OOM us
 TIMEOUT = int(os.environ.get("DMZ_TIMEOUT", "20"))
 
 mcp = FastMCP("oc-dmz-proxy", host=HOST, port=PORT)
 
-_CTRL = re.compile(r"[\x00-\x1f\x7f]")       # 控制字符(含换行/回车)= 常见注入载体
+_CTRL = re.compile(r"[\x00-\x1f\x7f]")       # control characters are a common injection carrier
 
 
-# ── outbound 硬化:禁重定向 + pin host + 限 https + 大小上限 ──────────────────────────
+# ── Outbound hardening: no redirects, pinned host, https only, size cap ─────
 class _NoRedirect(urllib.request.HTTPRedirectHandler):
-    """禁止跟随重定向:被攻陷的北京若回 30x → 拒绝,而非替它去打核心内部地址(SSRF pivot)。"""
+    """Refuse to follow redirects: a compromised endpoint answering 30x must not make
+    us fetch a core-internal address on its behalf."""
 
     def redirect_request(self, req, fp, code, msg, headers, newurl):
         raise urllib.error.HTTPError(req.full_url, code, f"重定向已拒绝 → {newurl}", headers, fp)
@@ -46,24 +58,25 @@ _opener = urllib.request.build_opener(_NoRedirect)
 
 
 def _pull(url: str, key: str) -> dict:
-    """从暴露区固定 https URL 拉一份 JSON —— 硬化过的 outbound。返回解析后的 dict。"""
+    """Pull one JSON document from a fixed https URL in the exposed zone, hardened."""
     parts = urlsplit(url)
     if parts.scheme != "https":
         raise ValueError(f"只允许 https,收到 {parts.scheme!r}")
-    expect_host = parts.hostname               # pin 死:即便配置被改也只打这个 host
+    expect_host = parts.hostname               # pinned: config changes cannot redirect us
     req = urllib.request.Request(url, headers={"Authorization": f"Bearer {key}"})
     with _opener.open(req, timeout=TIMEOUT) as r:
-        if urlsplit(r.geturl()).hostname != expect_host:   # 双保险:确认最终 host 没被换
+        if urlsplit(r.geturl()).hostname != expect_host:   # belt and braces: final host unchanged
             raise ValueError("响应 host 与预期不符")
-        data = r.read(MAX_BYTES + 1)            # 至多读 MAX_BYTES+1,超出即判过大
+        data = r.read(MAX_BYTES + 1)            # one byte over the cap proves it is too large
     if len(data) > MAX_BYTES:
         raise ValueError(f"响应过大(> {MAX_BYTES} bytes),已拒绝")
     return json.loads(data.decode("utf-8"))
 
 
-# ── 消毒原语:每工具复用 ─────────────────────────────────────────────────────────────
+# ── Sanitizing primitives, shared by every tool ─────────────────────────────
 def _clean(s: object, n: int = 280) -> str:
-    """消毒:转字符串 → 剥控制字符 → 折叠空白 → 截断。防 prompt-injection 的第一道(减面,非免疫)。"""
+    """Stringify, strip control characters, collapse whitespace, truncate. The first
+    layer against prompt injection: it reduces surface, it does not immunize."""
     txt = _CTRL.sub(" ", str(s if s is not None else ""))
     return re.sub(r"\s+", " ", txt).strip()[:n]
 
@@ -76,7 +89,8 @@ def _num(x: object) -> float:
 
 
 def _sanitize_rows(items: object, fields: dict, limit: int) -> list:
-    """白名单提取 + 消毒一组行。fields = {字段名: ('text', 最长) | ('num', _)}。非 dict 行丢弃。"""
+    """Allowlist-extract and sanitize rows. fields maps name to ('text', maxlen) or
+    ('num', _). Rows that are not dicts are dropped."""
     rows = []
     for i, t in enumerate((items or [])[:limit], start=1):
         if not isinstance(t, dict):
@@ -88,13 +102,14 @@ def _sanitize_rows(items: object, fields: dict, limit: int) -> list:
     return rows
 
 
-# ═══════════════════════════════════════════════════════════════════════════════════
-# 工具区:加一个北京工具 = 复制一段(端点常量 + SCHEMA + @mcp.tool 函数)。不加容器。
-# ═══════════════════════════════════════════════════════════════════════════════════
+# ═══════════════════════════════════════════════════════════════════════════════
+# Tools. Adding one means copying a block: endpoint constant, SCHEMA, and an
+# @mcp.tool function. Never another container.
+# ═══════════════════════════════════════════════════════════════════════════════
 
-# ── 工具 1:idea-factory 当天 top-3 ──
+# ── Tool 1: idea-factory's daily top 3 ──
 TOP3_URL = os.environ["TOP3_URL"]            # https://idea.enjoyapier.cloud/api/top3
-TOP3_KEY = os.environ["TOP3_KEY"]            # == 北京 .env 的 IDEA_TOP3_API_KEY
+TOP3_KEY = os.environ["TOP3_KEY"]            # matches IDEA_TOP3_API_KEY in the exposed zone
 TOP3_FIELDS = {
     "title": ("text", 120),
     "one_liner": ("text", 280),
@@ -106,10 +121,11 @@ TOP3_FIELDS = {
 
 @mcp.tool()
 def idea_factory_top3() -> dict:
-    """今天来自 idea-factory 的 top-3 精选创业 idea(已消毒·结构化)。
+    """Today's top 3 curated ideas from idea-factory, sanitized and structured.
 
-    返回 {date, count, top3:[{rank,title,one_liner,score,riskiest_assumption,cheap_experiment}]}。
-    数据源 = 北京暴露区 idea-factory 的当天筛选榜;本代理只做白名单提取 + 文本消毒,不加判断。
+    Returns {date, count, top3:[{rank, title, one_liner, score,
+    riskiest_assumption, cheap_experiment}]}. The proxy allowlists fields and
+    sanitizes text; it adds no judgement of its own.
     """
     raw = _pull(TOP3_URL, TOP3_KEY)
     top3 = _sanitize_rows(raw.get("top3"), TOP3_FIELDS, limit=3)

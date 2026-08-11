@@ -1,12 +1,15 @@
 #!/usr/bin/env python3
-"""notion-import.py — 把共享给 Hermes-Import integration 的 Notion 库导成 plain-md。
+"""Export shared Notion databases to plain markdown.
 
-直连 Notion API（优先读进程 `NOTION_TOKEN`，否则读受管 Hermes Provider Home `.env`），把每个数据库的行抓成
-markdown(frontmatter + 正文 block 转换 + 内链转 [[wikilink]] + 图片下载),
-落进 notebook/imported-notion/ 暂存区。每库一个文件夹 + index.md + 顶层 README。
+Talks to the Notion API directly, taking NOTION_TOKEN from the process
+environment or else from the managed Hermes provider home's `.env`. Each
+database row becomes markdown: frontmatter, converted body blocks, internal
+links rewritten as [[wikilinks]], and downloaded images. Output lands in a
+staging area, one folder per database plus an index.md and a top-level README.
 
-用法: python3 external/notebook/notion-import.py [--dbs <substr,substr>] [--no-images]
-默认导入标题含 "OurCause" 的数据库。可复用于以后增量(重跑覆盖同名文件)。
+Usage: python3 external/notebook/notion-import.py [--dbs <substr,substr>] [--no-images]
+
+Re-running overwrites files of the same name, so it works for incremental imports.
 """
 import sys, os, json, re, time, urllib.request, urllib.error, urllib.parse, pathlib
 
@@ -24,7 +27,7 @@ if not TOKEN:
 if not TOKEN:
     sys.exit("NOTION_TOKEN 未在进程环境或受管 Hermes Provider Home .env 找到")
 
-OUT = ROOT / "notebook/imported-notion"   # notebook 已迁出 hermes-home → one-creator/notebook(独立 repo notebook-manager)
+OUT = ROOT / "notebook/imported-notion"   # staging area under the notebook tree
 ASSETS = OUT / "_assets"
 NVER = "2022-06-28"
 DB_FILTER = "OurCause"
@@ -44,7 +47,7 @@ def api(path, method="GET", body=None, params=None):
                      "Content-Type": "application/json"})
         try:
             with urllib.request.urlopen(req, timeout=40) as r:
-                time.sleep(0.34)  # ~3 req/s 限速
+                time.sleep(0.34)  # rate limit to about 3 req/s
                 return json.load(r)
         except urllib.error.HTTPError as e:
             if e.code == 429:
@@ -72,11 +75,11 @@ def paginate(path, method="GET", body=None, max_pages=50):
         out += d.get("results", [])
         if not d.get("has_more"): break
         nc = d.get("next_cursor")
-        if not nc or nc in seen: break   # 游标不前进 → 防死循环
+        if not nc or nc in seen: break   # cursor stopped advancing: avoid a loop
         seen.add(nc); cur = nc
     return out
 
-PAGE_FETCH_CAP = 80          # 每页最多抓多少次 children;防超大/深嵌套页(如 OC-ChatGraph)卡死
+PAGE_FETCH_CAP = 80          # cap children fetches so a huge or deeply nested page cannot hang
 STATE = {"fetches": 0, "trunc": False}
 def fetch_children(block_id):
     if STATE["fetches"] >= PAGE_FETCH_CAP:
@@ -97,7 +100,7 @@ def page_title(p):
             if t: return t
     return "(无标题)"
 
-ID2SLUG = {}  # notion id(无横线) -> wikilink 名
+ID2SLUG = {}  # notion id without dashes -> wikilink name
 
 def norm(i): return (i or "").replace("-", "")
 
@@ -106,7 +109,7 @@ def rt_to_md(rt):
     for t in rt or []:
         txt = t.get("plain_text", "")
         if not txt and t.get("type") != "mention": continue
-        # 内链 → wikilink
+        # Internal link to wikilink
         href = t.get("href")
         mid = None
         if t.get("type") == "mention" and t["mention"].get("type") == "page":
@@ -130,7 +133,7 @@ def dl_image(block, idx):
     img = block.get("image", {})
     url = (img.get("file") or img.get("external") or {}).get("url")
     if not url: return None
-    if img.get("type") == "external": return url  # 外链保留
+    if img.get("type") == "external": return url  # keep external links as-is
     try:
         ASSETS.mkdir(parents=True, exist_ok=True)
         ext = re.search(r"\.(png|jpg|jpeg|gif|webp|svg)", url.split("?")[0], re.I)
@@ -143,7 +146,7 @@ def dl_image(block, idx):
             time.sleep(0.2)
         return f"../_assets/{fn}"
     except Exception:
-        return url  # 失败保留原 url
+        return url  # on failure keep the original url
 
 def blocks_md(blocks, depth=0):
     lines, pad = [], "  " * depth
@@ -188,15 +191,15 @@ def blocks_md(blocks, depth=0):
         elif t == "child_database":
             lines.append(pad + f"- 🗂 子库:{d.get('title','')}（未展开)")
         elif t in ("column_list", "column", "synced_block"):
-            pass  # 下面递归 children 即可
+            pass  # the children recursion below handles it
         elif t == "table":
-            pass  # 由 children(table_row)渲染
+            pass  # rendered by its table_row children
         elif t == "table_row":
             cells = d.get("cells", [])
             lines.append("| " + " | ".join(rt_to_md(c) for c in cells) + " |")
         else:
             if rt: lines.append(pad + rt_to_md(rt))
-        # 递归子块(toggle/列表嵌套/column/table 等)
+        # Recurse into child blocks: toggles, nested lists, columns, tables
         if b.get("has_children") and t not in ("child_page", "child_database"):
             kids = fetch_children(b['id'])
             ind = depth + 1 if t in ("bulleted_list_item", "numbered_list_item", "to_do", "toggle") else depth
@@ -205,12 +208,12 @@ def blocks_md(blocks, depth=0):
 
 def main():
     OUT.mkdir(parents=True, exist_ok=True)
-    # 找目标数据库
+    # Find the target databases
     dbs = [r for r in paginate("/search", "POST", {"filter": {"property": "object", "value": "database"}})
            if DB_FILTER in "".join(x.get("plain_text", "") for x in r.get("title", []))]
     if not dbs:
         sys.exit(f"没找到标题含 '{DB_FILTER}' 的数据库")
-    # 先抓所有行,建 id->slug 映射(供内链解析)
+    # Fetch every row first to build the id-to-slug map internal links need
     db_rows = {}
     for db in dbs:
         title = "".join(x.get("plain_text", "") for x in db.get("title", [])) or "untitled-db"
@@ -219,7 +222,7 @@ def main():
         ID2SLUG[norm(db["id"])] = sanitize(title)
         for r in rows:
             ID2SLUG[norm(r["id"])] = sanitize(page_title(r))
-    # 导出
+    # Export
     manifest = []
     for dbid, (title, rows) in db_rows.items():
         folder = OUT / sanitize(title)
@@ -227,7 +230,7 @@ def main():
         idx = [f"# {title}", "", f"> 从 Notion 导入(staging)· {len(rows)} 篇 · {TODAY}", ""]
         for r in rows:
             t = page_title(r); slug = sanitize(t)
-            if (folder / f"{slug}.md").exists():   # 断点续:已导的跳过
+            if (folder / f"{slug}.md").exists():   # resume: skip what is already exported
                 idx.append(f"- [[{slug}]] — {r.get('last_edited_time','')[:10]}")
                 manifest.append((title, t, -1)); print(f"   ↩ 跳过(已存在) {title}/{slug}.md", flush=True); continue
             STATE["fetches"] = 0; STATE["trunc"] = False
@@ -248,7 +251,7 @@ def main():
             print(f"   ✓ {title}/{slug}.md  ({len(body)} 字符)")
         (folder / "index.md").write_text("\n".join(idx) + "\n", encoding="utf-8")
         print(f"  📁 {title}: {len(rows)} 篇 → {folder}")
-    # 顶层 README
+    # Top-level README
     rd = ["# imported-notion(暂存区)", "",
           f"> {TODAY} 从 Notion 导入 · 共 {len(manifest)} 篇 · status: staging。",
           "> 审过后再决定升进 notebook/knowledge 或留作 idea 库。原样可重跑覆盖。", "", "## 库", ""]

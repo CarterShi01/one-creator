@@ -18,7 +18,8 @@ _URL_RE = re.compile(r"https?://[^\s<>\"'，。、]+")
 
 
 class Forwarder(EventListener):
-    """飞书群消息 → 写 OC inbox JSON → prevent_default(抑制 LLM 回复)。哑管,零 token。"""
+    """Group message to OC inbox JSON, then prevent_default to suppress the LLM reply.
+    A dumb pipe: zero tokens."""
 
     def __init__(self):
         super().__init__()
@@ -39,7 +40,8 @@ class Forwarder(EventListener):
             if isinstance(comp, platform_message.Plain):
                 parts.append(comp.text)
             else:
-                # 富链接/卡片等:抓 text/url 属性兜底(转发的视频号/抖音常是富消息)
+                # Rich links and cards: fall back to text/url attributes, since
+                # forwarded video posts usually arrive as rich messages
                 for attr in ("text", "url", "display"):
                     v = getattr(comp, attr, None)
                     if isinstance(v, str) and v:
@@ -57,9 +59,11 @@ class Forwarder(EventListener):
 
     @staticmethod
     def _save_images(message_chain, inbox: str, msg_id: str):
-        """把消息里的图片(截图,视频号/小红书主力)落盘到 inbox,返回 (image_files, image_refs)。
-        langbot Image 字段 = base64/path/url/image_id。优先 base64/path 存字节(收时落盘最稳);
-        否则记 {image_id,url} 供脑侧兜底下载(飞书 API)。"""
+        """Write the message's images into the inbox, returning (image_files, image_refs).
+
+        An Image carries base64, path, url, or image_id. Bytes are preferred and
+        written on receipt, which is the most reliable moment; otherwise
+        {image_id, url} is recorded so the brain side can download it later."""
         files, refs = [], []
         idx = 0
         for comp in (message_chain or []):
@@ -86,7 +90,7 @@ class Forwarder(EventListener):
                     tmp = os.path.join(inbox, fn + ".tmp")
                     with open(tmp, "wb") as f:
                         f.write(data)
-                    os.replace(tmp, os.path.join(inbox, fn))  # 原子落盘
+                    os.replace(tmp, os.path.join(inbox, fn))  # atomic
                     files.append(fn)
                     continue
                 except Exception as e:
@@ -106,7 +110,7 @@ class Forwarder(EventListener):
         v = getattr(mc, "message_id", None)
         if v:
             return str(v)
-        # 无 id 时用内容哈希兜底(去重稳定)
+        # No id: hash the content, which dedupes stably
         import hashlib
         return "h" + hashlib.sha1(f"{chat_id}|{text}".encode("utf-8")).hexdigest()[:16]
 
@@ -133,7 +137,7 @@ class Forwarder(EventListener):
             event = event_context.event
             chat_id = str(getattr(event, "launcher_id", "") or "")
 
-            # 仅限目标群(如 MongoAI 群);留空=不限
+            # Restrict to target groups; empty means no restriction
             want_group = (config.get("group_id") or os.environ.get("OC_LARK_GROUP") or "").strip()
             if is_group and want_group and chat_id != want_group:
                 return
@@ -144,13 +148,13 @@ class Forwarder(EventListener):
             has_image = self._has_image(message_chain)
             min_len = int(config.get("min_text_length", 4) or 4)
             if not links and not has_image and len(text) < min_len:
-                return  # 空/过短且无链接无图 → 不值得喂(截图分享=有图,放行)
+                return  # empty or too short with no link and no image
 
             msg_id = self._msg_id(event, text, chat_id)
             inbox = self._inbox_dir()
             os.makedirs(inbox, exist_ok=True)
 
-            # 截图落盘(视频号/小红书主力):脑侧 extract 读图 → VLM OCR
+            # Write screenshots to disk; the brain side reads them for VLM OCR
             image_files, image_refs = self._save_images(message_chain, inbox, msg_id)
 
             item = {
@@ -160,8 +164,8 @@ class Forwarder(EventListener):
                 "chat_id": chat_id,
                 "is_group": is_group,
                 "links": links,
-                "image_files": image_files,   # 已落盘的截图文件名(相对 inbox)
-                "image_refs": image_refs,     # 兜底:{image_id,url}(脑侧飞书下载)
+                "image_files": image_files,   # filenames written, relative to the inbox
+                "image_refs": image_refs,     # fallback {image_id, url} for later download
                 "ts": int(time.time()),
             }
 
@@ -172,10 +176,11 @@ class Forwarder(EventListener):
                 tmp = path + ".tmp"
                 with open(tmp, "w", encoding="utf-8") as f:
                     json.dump(item, f, ensure_ascii=False)
-                os.replace(tmp, path)  # 原子写(tmp→rename):watcher 的 inotify 等 MOVED_TO,不会读到半截
+                os.replace(tmp, path)  # the watcher waits for MOVED_TO, never reads a partial file
                 logger.info("oc-forward: inbox <- %s (%d links, %d imgs)", msg_id, len(links), len(image_files))
 
-            # 抑制默认 LLM 回复:哑管不回话,真正分析交脑侧 workflow(ADR 0042,零 token)
+            # Suppress the default LLM reply: a dumb pipe does not talk back,
+            # and real analysis happens in a brain-side workflow
             event_context.prevent_default()
         except Exception as e:
             logger.error("oc-forward error: %s\n%s", e, traceback.format_exc())

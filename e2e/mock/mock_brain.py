@@ -1,29 +1,32 @@
 #!/usr/bin/env python3
-"""mock_brain — 私域 brain-mcp 的**传输层替身**(ADR 0072 本地验证用)。
+"""Transport-layer stand-in for the private brain-mcp, for local verification.
 
-为什么需要它:开发机是 Python 3.8.5,而 `mcp` SDK 要 3.10+(实测 pip 装不上),
-真 brain-mcp 在本机起不来。但**隧道对代码是透明的** —— 生产与本地的唯一差别是
-`OC_BRAIN_URL` 指向哪。只要有一个说同样话的私域端点,整条链路(gw → api → web)
-就能在一台机上验完。
+The tunnel is transparent to the code: production and local differ only in where
+`OC_BRAIN_URL` points. Given one private endpoint that speaks the same protocol,
+the whole chain (gateway to api to web) can be verified on a single machine even
+where the real brain-mcp cannot start.
 
-**只 mock 传输,不 mock 业务**:
-  GET  /cockpit/snapshot  → 调**真的** brain-mcp/projection/snapshot.py::build()
-  GET  /cockpit/health    → ok
-  GET  /admission         → 调**真的** brain-mcp/serve/admission_routes.py::public_keys()
-  POST /mcp               → JSON-RPC 子集
-      tools/list  → 工具名取自**真的** brain-mcp/gate/persona.py 的 COCKPIT_SURFACE
-      tools/call  → 声明层写工具走**真的** brain-mcp/intent/control/appliers.py 的 applier;
-                    其余工具返回带 `"mock": true` 的占位(它们要 kanban.db/hermes 运行态)
-  每个请求都调**真的** brain-mcp/gate/audit.py 记审计(验证 gw 的身份透传)
+Only the transport is mocked; the business logic is real:
+  GET  /cockpit/snapshot  calls the real snapshot builder
+  GET  /cockpit/health    ok
+  GET  /admission         calls the real admission public_keys()
+  POST /mcp               a JSON-RPC subset
+      tools/list  tool names come from the real persona COCKPIT_SURFACE
+      tools/call  declaration writes go through the real appliers; every other
+                  tool returns a `"mock": true` placeholder, since they need
+                  live kanban and hermes state
+  Every request writes a real audit record, which is how identity pass-through
+  from the gateway gets verified.
 
-所以本 mock 验的是:网关转发是否正确 · 准入是否生效 · 身份是否透传 ·
-声明层写是否真落盘 · 快照形状是否合法。**不**验 kanban 运行态(那需要真 hermes)。
+So this verifies gateway forwarding, admission, identity pass-through, that
+declaration writes really land on disk, and that the snapshot shape is valid.
+It does not verify kanban runtime state, which needs a real hermes.
 
-用法:
-    python3 e2e/mock/mock_brain.py                 # 默认 :8932
+Usage:
+    python3 e2e/mock/mock_brain.py                 # defaults to :8932
     python3 e2e/mock/mock_brain.py --port 8932 --surface cockpit
     python3 e2e/mock/mock_brain.py --port 8933 --surface cockpit-bot
-    python3 e2e/mock/mock_brain.py --selftest      # 不起 HTTP,只验内部装配
+    python3 e2e/mock/mock_brain.py --selftest      # no HTTP, assembly checks only
 """
 import argparse
 import json
@@ -32,7 +35,7 @@ import sys
 from http.server import BaseHTTPRequestHandler, HTTPServer
 
 HERE = os.path.dirname(os.path.abspath(__file__))
-REPO = os.path.dirname(os.path.dirname(HERE))          # e2e/mock → e2e → repo
+REPO = os.path.dirname(os.path.dirname(HERE))          # e2e/mock -> e2e -> repo
 
 for _p in (os.path.join(REPO, "brain-mcp"),
            os.path.join(REPO, "brain-mcp", "gate"),
@@ -43,14 +46,15 @@ for _p in (os.path.join(REPO, "brain-mcp"),
     if _p not in sys.path:
         sys.path.insert(0, _p)
 
-import _repo  # noqa: E402,F401   brain-mcp 的仓外引导(2026-07-28 前叫 dumper/_bootstrap)
-import admission_routes  # noqa: E402  真准入清单(ADR 0072 终态)
-import audit as AUDIT  # noqa: E402    真审计
-import declare_api  # noqa: E402       真声明层写工具
-import persona as PERSONA  # noqa: E402  真工具面常量
-import snapshot  # noqa: E402          真快照构建器
+import _repo  # noqa: E402,F401   brain-mcp's out-of-tree bootstrap
+import admission_routes  # noqa: E402  the real admission list
+import audit as AUDIT  # noqa: E402    the real audit log
+import declare_api  # noqa: E402       the real declaration-write tools
+import persona as PERSONA  # noqa: E402  the real surface constants
+import snapshot  # noqa: E402          the real snapshot builder
 
-# 声明层写:走真 applier。其余:mock 占位(需 kanban.db / hermes 运行态)。
+# Declaration writes use the real appliers; everything else is a placeholder,
+# because those tools need live kanban and hermes state.
 _REAL = {
     "project_upsert": lambda a: declare_api.project_upsert(
         a.get("slug"), a.get("description"), a.get("title"),
@@ -70,7 +74,7 @@ def select_surface(name):
 
 
 def tool_names():
-    """当前选择的真实 persona surface。"""
+    """The currently selected real persona surface."""
     return sorted(_ACTIVE_SURFACE)
 
 
@@ -102,7 +106,7 @@ def _rpc(body, headers):
             return {"jsonrpc": "2.0", "id": rid,
                     "result": {"content": [{"type": "text",
                                             "text": json.dumps(out, ensure_ascii=False)}]}}
-        except Exception as e:  # noqa: BLE001  真闸拒绝要如实回给调用方
+        except Exception as e:  # noqa: BLE001  a real gate's refusal is reported verbatim to the caller
             return {"jsonrpc": "2.0", "id": rid,
                     "error": {"code": -32000, "message": f"{type(e).__name__}: {e}"[:400]}}
     return {"jsonrpc": "2.0", "id": rid,
@@ -112,14 +116,14 @@ def _rpc(body, headers):
 class Handler(BaseHTTPRequestHandler):
     protocol_version = "HTTP/1.1"
 
-    def log_message(self, fmt, *args):        # 静音默认访问日志(审计走 audit.py)
+    def log_message(self, fmt, *args):        # Silence the default access log; auditing goes through audit.py
         pass
 
     def _send(self, code, payload, ctype="application/json"):
         if ctype == "application/json":
             raw = json.dumps(payload, ensure_ascii=False).encode("utf-8")
         elif isinstance(payload, bytes):
-            raw = payload                      # 已是字节(如 /oc 的脚本正文),别再 encode
+            raw = payload                      # Already bytes (such as the /oc script body): do not encode again
         else:
             raw = payload.encode("utf-8")
         self.send_response(code)
@@ -145,15 +149,17 @@ class Handler(BaseHTTPRequestHandler):
                 return self._send(503, {"error": f"snapshot build failed: {type(e).__name__}"})
             return self._send(200, doc)
         if path == "/admission":
-            # 调**真的** admission_routes.public_keys() —— 替身只替传输层,不替业务。
+            # The real admission_routes.public_keys(): only transport is stood in for.
             try:
                 return self._send(200, admission_routes.public_keys())
             except Exception as e:  # noqa: BLE001
                 return self._send(503, {"error": f"admission unavailable: {type(e).__name__}"})
         if path == "/oc":
-            # 复刻 bundle_routes._oc 的**烙印语义**(ADR 0072 公网路径的关键):
-            # 经网关来的请求带 X-OC-Public-Base → 烙公网地址;直连则烙本次请求 URL。
-            # 烙错了,手装完拿到的是自己连不上的地址 —— 这条必须能在本地验。
+            # Mirror bundle_routes._oc's stamping semantics, which the public path needs:
+            # a request through the gateway carries X-OC-Public-Base and gets the public
+        # address stamped; a direct request gets this request's URL.
+            # Stamping it wrong hands the installed agent an address it cannot reach,
+        # so this must be verifiable locally.
             src = os.path.join(REPO, "team", "materialize", "client", "oc")
             if not os.path.isfile(src):
                 return self._send(404, {"error": "oc client not found"})
