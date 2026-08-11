@@ -144,51 +144,13 @@ export function InfraView({
           <Stat label="未落实" value={stats.missing} note="声明了但不在手上" tone={stats.missing > 0} />
         </div>
 
-        {alerts.length > 0 && (
-          <section className="grid gap-2">
-            <span className="oc-eyebrow">需要你处理</span>
-            {alerts.map(({ row, severity }) => (
-              <button
-                key={`${row.bucket}:${row.name}`}
-                type="button"
-                onClick={() => onOpenObject({ kind: "infra", id: row.name })}
-                className="oc-surface flex items-center gap-2.5 px-3 py-2.5 text-left"
-              >
-                <span
-                  className="block h-[7px] w-[7px] flex-none rounded-full"
-                  style={{ background: severity === "critical" ? "var(--crit)" : "var(--warn)" }}
-                  aria-hidden
-                />
-                <span className="mono flex-none" style={{ color: "var(--ink)" }}>
-                  {row.name}
-                </span>
-                <span className="min-w-0 flex-1 truncate text-xs" style={{ color: "var(--muted)" }}>
-                  {row.health === "red"
-                    ? "体检为红"
-                    : (row.expectations?.length ?? 0) === 0
-                      ? "承重却没有任何断言看着它"
-                      : "承重能力不在手上"}
-                  {" · "}
-                  {row.recover_how ?? "未声明恢复路径"}
-                </span>
-                {/* ★ 波及面放在**行尾且不参与截断** —— 它是决定"先修哪个"的那个数,
-                    被 truncate 吃掉就等于没有。 */}
-                {(row.impacted_capabilities?.length ?? 0) > 0 && (
-                  <span
-                    className="mono flex-none text-[11px]"
-                    style={{ color: "var(--warn)" }}
-                    title={`这条红会让这些能力静默失能:${row.impacted_capabilities.join(" / ")}`}
-                  >
-                    失能 {row.impacted_capabilities.length}
-                  </span>
-                )}
-              </button>
-            ))}
-          </section>
-        )}
-
         {findings.length > 0 && <FindingsBand findings={findings} />}
 
+        {/*
+          镜头是这张表的主导航,必须在异常长列表之前。升级后异常达到两位数时,
+          把镜头放在列表后面会让四个 axis 的首屏完全一样,人也得滚过所有告警
+          才能切视角 —— 等于把新增的「能用什么」藏起来。
+        */}
         <div className="oc-lensbar">
           <div className="flex flex-wrap items-center gap-1.5" role="tablist" aria-label="分组维度">
             <button
@@ -272,6 +234,13 @@ export function InfraView({
           />
         </div>
 
+        {alerts.length > 0 && (
+          <AlertsBand
+            alerts={alerts}
+            onSelect={(row) => onOpenObject({ kind: "infra", id: row.name })}
+          />
+        )}
+
         {group === "backing" ? (
           <BackingTable rows={backing} onSelect={(row) => onOpenObject({ kind: "infra", id: row.name })} />
         ) : sections.length === 0 ? (
@@ -310,6 +279,79 @@ export function InfraView({
       </div>
 
     </div>
+  );
+}
+
+/**
+ * 运行时异常仍然 exception-first,但默认压成一行摘要。
+ *
+ * 系统升级后异常数可能瞬间到两位数;全部展开会把真正用于排查的镜头和表格推到
+ * 多屏以后。摘要保留“这里有事”的优先级,展开后仍提供逐条波及面与对象入口。
+ */
+function AlertsBand({
+  alerts,
+  onSelect,
+}: {
+  alerts: ReturnType<typeof exceptions>;
+  onSelect: (row: InfraRow) => void;
+}) {
+  const [open, setOpen] = useState(false);
+  return (
+    <section className="grid gap-2">
+      <button
+        type="button"
+        onClick={() => setOpen((value) => !value)}
+        aria-expanded={open}
+        className="oc-surface flex items-center gap-2.5 px-3 py-2 text-left"
+      >
+        <span className="oc-eyebrow flex-none">需要你处理</span>
+        <span className="mono flex-none" style={{ color: "var(--warn)" }}>
+          {alerts.length}
+        </span>
+        <span className="min-w-0 flex-1 truncate text-xs" style={{ color: "var(--muted)" }}>
+          运行态故障、承重能力缺位或无人监看 —— 展开后按波及面决定先修哪个
+        </span>
+        <span className="flex-none text-xs" style={{ color: "var(--muted)" }} aria-hidden>
+          {open ? "收起" : "展开"}
+        </span>
+      </button>
+      {open && alerts.map(({ row, severity }) => (
+        <button
+          key={`${row.bucket}:${row.name}`}
+          type="button"
+          onClick={() => onSelect(row)}
+          className="oc-surface flex items-center gap-2.5 px-3 py-2.5 text-left"
+        >
+          <span
+            className="block h-[7px] w-[7px] flex-none rounded-full"
+            style={{ background: severity === "critical" ? "var(--crit)" : "var(--warn)" }}
+            aria-hidden
+          />
+          <span className="mono flex-none" style={{ color: "var(--ink)" }}>
+            {row.name}
+          </span>
+          <span className="min-w-0 flex-1 truncate text-xs" style={{ color: "var(--muted)" }}>
+            {row.health === "red"
+              ? "体检为红"
+              : (row.expectations?.length ?? 0) === 0
+                ? "承重却没有任何断言看着它"
+                : "承重能力不在手上"}
+            {" · "}
+            {row.recover_how ?? "未声明恢复路径"}
+          </span>
+          {/* 波及面不参与截断:它是决定先修哪个的那个数。 */}
+          {(row.impacted_capabilities?.length ?? 0) > 0 && (
+            <span
+              className="mono flex-none text-[11px]"
+              style={{ color: "var(--warn)" }}
+              title={`这条红会让这些能力静默失能:${row.impacted_capabilities.join(" / ")}`}
+            >
+              失能 {row.impacted_capabilities.length}
+            </span>
+          )}
+        </button>
+      ))}
+    </section>
   );
 }
 

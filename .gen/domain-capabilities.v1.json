@@ -538,7 +538,9 @@
           "resources": []
         },
         "l3": {
-          "tools": []
+          "tools": [
+            "infra_query"
+          ]
         }
       },
       "domain": "infra",
@@ -578,7 +580,9 @@
         "machine"
       ],
       "resources": {
-        "api_bindings": [],
+        "api_bindings": [
+          "brain-mcp/app/infra_api.py"
+        ],
         "providers": [],
         "read": []
       },
@@ -590,7 +594,9 @@
         "paths": [
           "infra/core/machines.yaml",
           "infra/core/hands.yaml",
-          "infra/core/components.yaml"
+          "infra/core/components.yaml",
+          "infra/core/expectations.yaml",
+          "infra/core/procedures.yaml"
         ],
         "public_read_boundary": "infra/api.py"
       }
@@ -2408,7 +2414,7 @@
     }
   },
   "schema_version": 1,
-  "source_sha256": "9f283d356562d5eb7cd1a0afb411fbf9f9efa74e99f78fe7a60f29718b6457f9",
+  "source_sha256": "a6a0ebe4c3973a7a6f2f061ed95a4c355b947c3d3cf90c342f263c7b2f48d8a6",
   "sources": [
     "team/domain.yaml",
     "project/domain.yaml",

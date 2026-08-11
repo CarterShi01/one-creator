@@ -184,6 +184,23 @@ def _inside_env_access(node: ast.AST, parents: dict[ast.AST, ast.AST]) -> bool:
     return False
 
 
+def _inside_raised_exception(node: ast.AST, parents: dict[ast.AST, ast.AST]) -> bool:
+    """异常文案提到变量名不是在发明地址。
+
+    ``raise RuntimeError("OC_STORAGE_ROOT is required")`` 只是在告诉操作者缺了
+    哪项配置；真正承重的路径访问仍由 ``_env_access`` 单独抓。把诊断文案当地址会
+    逼每条 fail-loud 提示进逐行 allowlist，代码挪一行就制造假红。
+    """
+    current = parents.get(node)
+    while current is not None:
+        if isinstance(current, ast.Raise):
+            return True
+        if isinstance(current, (ast.FunctionDef, ast.AsyncFunctionDef, ast.ClassDef, ast.Module)):
+            return False
+        current = parents.get(current)
+    return False
+
+
 def _node_owner(node: ast.AST, parents: dict[ast.AST, ast.AST],
                 owner: str, structurally_allowed: bool) -> tuple[str, bool]:
     current = node
@@ -228,7 +245,8 @@ def _python_findings(root: Path, path: Path) -> list[Finding]:
                 seen.add(marker)
         if not isinstance(node, ast.Constant) or not isinstance(node.value, str):
             continue
-        if _is_docstring(node, parents) or _inside_env_access(node, parents):
+        if (_is_docstring(node, parents) or _inside_env_access(node, parents)
+                or _inside_raised_exception(node, parents)):
             continue
         value = node.value
         node_owner, node_automatic = _node_owner(node, parents, owner, automatic)
@@ -363,7 +381,8 @@ def _selftest() -> int:
         good.parent.mkdir(parents=True)
         integration.parent.mkdir(parents=True)
         bad.write_text(
-            "import os\nPATH = os.path.join(os.environ['HERMES_HOME'], 'memory')\n",
+            "import os\nPATH = os.path.join(os.environ['HERMES_HOME'], 'memory')\n"
+            "raise RuntimeError('OC_STORAGE_ROOT is required')\n",
             encoding="utf-8")
         good.write_text(
             "import os\nPATH = os.path.join(os.environ['HERMES_HOME'], 'cron')\n",
@@ -378,6 +397,8 @@ def _selftest() -> int:
             (not errors, "empty allowlist is valid"),
             (any(f.path.endswith("bad.py") and f.rule == "direct-hermes-home"
                  for f in denied), "OC-owned HERMES_HOME join turns the gate red"),
+            (not any(f.path.endswith("bad.py") and f.rule == "literal-storage-root"
+                     for f in denied), "exception diagnostics are not storage addresses"),
             (not any(f.path.endswith("provider_home.py") for f in denied),
              "provider adapter remains legal"),
             (any(f.path.endswith("provider_home.py") and f.automatic for f in allowed),

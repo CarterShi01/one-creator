@@ -4,7 +4,7 @@
 存活轮询(work_alive)→ 查增量(work_changes)→ 上报(work_report)。每个意图薄包装原生适配层 kanban_tools(L3),
 **不自己碰 hermes_cli**。hand + cockpit 两面都注册(执行能力两面都要)。
 
-手不直接改 board 控制态(complete/block 归 bridge 原生做,ADR 0010)——手只 work_signal,bridge 落地。
+手不直接调用 board 控制原语；手只 work_signal，Brain 先验权威租约再收卡。
 """
 import datetime as DT
 
@@ -33,16 +33,15 @@ _CHANGE_EVENT_KINDS = frozenset({
 
 
 def _pickup_boards(project_board, viewer):
-    """领卡该扫哪些板。读不到 WorkItem 就**只回项目板**,不回空。
+    """领卡该扫哪些 `<project>/<unit>` 板。
 
-    这层薄包装存在的唯一理由是**兜底方向**:`workitem_boards` 不可用(缺依赖、
-    存储不可达)时必须退回改造前的行为(只扫项目板),而不是退回"一块板都不扫"。
-    前者最坏是"看不见 wi_ 板上的卡"(= 今天的现状),后者是"一张卡都领不到"。
+    Backlog 不存在单段项目板；WorkItem 清单不可用时只能诚实回空并 fail-closed。
+    伪造一个项目 slug 交给后端只会在 `_split()` 当场失败，不能算降级。
     """
     try:
         return BOARDS.pickup_boards(project_board, owner=viewer)
     except Exception:  # noqa: BLE001
-        return ([project_board] if project_board else []), False, 0
+        return [], False, 0
 
 
 def _now_iso():
@@ -221,10 +220,10 @@ def register(mcp, *, io, persona=None):
     async def work_next(project: str | None = None, board: str | None = None,
                         executor: str | None = None,
                         ctx: Context | None = None) -> dict:
-        """领活(ADR bridge handoff):列出正等外部手干的卡 + 其 run_id。这些卡已被 bridge 认领
-        (status=running),所以**不在** recall_board 的 ready 队列里——取一张、在交互 ② 里做、用
-        work_alive(run_id) 轮询是否被取消、做完 work_signal(run_id,'done',result)。你**不认领**
-        (bridge 持有 run)。run_id 从本工具拿,贯穿 work_signal/work_alive。
+        """领活:列出正等外部手干的 ready 卡，并在同一次调用里领取权威租约、返回 run_id。
+        新执行面没有 bridge；“谁在飞”只由 `oc.db` 的租约表达，不把卡另写成 running。
+        取一张、在交互 ② 里做，用 work_alive(run_id) 轮询是否被取消，做完
+        work_signal(run_id,'done',result)。run_id 从本工具拿，贯穿 work_signal/work_alive。
 
         ★★ **每张卡带 `board`,后续三件必须原样传回去**(ADR 0087 一活一板之后):
         `work_context(task_id, board=<卡的 board>)` / `work_signal(..., board=…)` /
@@ -261,9 +260,9 @@ def register(mcp, *, io, persona=None):
                           tool_call: dict | None = None,
                           project: str | None = None,
                           board: str | None = None, ctx: Context | None = None) -> dict:
-        """作为外部手,SIGNAL bridge worker 你做完了**这个 run**(ADR bridge):
-        sig='done'(+result+summary) / 'blocked'(+reason) / 'failed'(+reason)。bridge(持有该卡原生
-        run)随后做原生 completion —— **你不自己写卡状态**。run_id 用 work_next 给的;期间
+        """作为外部手，报告你做完了**这个 run**:
+        sig='done'(+result+summary) / 'blocked'(+reason) / 'failed'(+reason)。Brain 先校验
+        你在 work_next 领取的权威租约，再原子写入卡终态。run_id 用 work_next 给的；期间
         work_alive(run_id) 轮询知道是否被取消。blocked = “我真干不下去了”(缺信息/环境不对/要创始人
         选方向),**不是风险审批**。
 
@@ -314,7 +313,7 @@ def register(mcp, *, io, persona=None):
             return err
         if VIEWER.is_anonymous():
             return VIEWER.deny("work_pending")
-        viewer = PC.current_or(None)
+        viewer = VIEWER.resolve()
         boards, truncated, dropped = await io(_pickup_boards, sc["board"], viewer)
 
         visible = await _visible_boards(io, boards, viewer)
@@ -399,7 +398,7 @@ def register(mcp, *, io, persona=None):
             return err
         if VIEWER.is_anonymous():
             return VIEWER.deny("work_changes")
-        viewer = PC.current_or(None)
+        viewer = VIEWER.resolve()
         boards, truncated, dropped = await io(_pickup_boards, sc["board"], viewer)
 
         visible = await _visible_boards(io, boards, viewer)

@@ -4,11 +4,11 @@
 
 CASE LN01 learn auto "Line A:/learn 先产 team_resource_draft;底层 learn-skill 仍需逐条 ack 才写资源中心"
 tc_LN01() {
-  local T; T="$(mktemp -d)"; mkdir -p "$T/core/skills" "$T/hh"
-  printf 'resources:\n- name: existing\n  kind: skill\n  labels:\n    hand: "*"\n    project: "*"\n    division: engineering\n  does: x\n' > "$T/core/resources.yaml"
+  local T; T="$(mktemp -d)"; local TD="$T/team"; mkdir -p "$TD/core/skills" "$T/hh"
+  printf 'resources:\n- name: existing\n  labels:\n    kind: skill\n    hand: "*"\n    project: "*"\n    division: engineering\n  description: x\n' > "$TD/core/catalog.yaml"
   printf '# body\n\n做 X 前先做 Y\n' > "$T/draft.md"
   local out; out="$(OC_USAGE_LEDGER="$T/usage.jsonl" python3 "$REPO_DIR/brain-mcp/offline/sourcing/learn-skill.py" --name ln01-skill \
-      --content-file "$T/draft.md" --desc "测试约定" --division engineering --from session --team-dir "$T" \
+      --content-file "$T/draft.md" --desc "测试约定" --division engineering --from session --team-dir "$TD" \
       --ack ln01-skill --ack-quote "确认升级 ln01-skill" 2>&1)"
   local draft; draft="$(OC_HERMES_HOME="$T/hh" python3 - <<'PY' 2>&1
 import json, sys
@@ -33,10 +33,10 @@ print(json.dumps({"ok": bool(ok), "draft_id": (created.get("draft") or {}).get("
 PY
 )"
   local ok=0
-  if printf '%s' "$out" | grep -qE '"ok": *true' && [ -f "$T/core/skills/ln01-skill.md" ] \
-     && grep -q "name: ln01-skill" "$T/core/skills/ln01-skill.md" \
-     && grep -q "from: session" "$T/core/skills/ln01-skill.md" \
-     && grep -q "^- name: ln01-skill" "$T/core/resources.yaml" \
+  if printf '%s' "$out" | grep -qE '"ok": *true' && [ -f "$TD/core/skills/ln01-skill.md" ] \
+     && grep -q "name: ln01-skill" "$TD/core/skills/ln01-skill.md" \
+     && grep -q "from: session" "$TD/core/skills/ln01-skill.md" \
+     && grep -q "^- name: ln01-skill" "$TD/core/catalog.yaml" \
      && grep -q '"kind": "skill_promoted"' "$T/usage.jsonl" 2>/dev/null \
      && grep -q '"outcome": "session"' "$T/usage.jsonl" 2>/dev/null \
      && printf '%s' "$draft" | grep -qE '"ok": *true'; then ok=1; fi   # 漏斗④(ADR 0056)
@@ -49,16 +49,17 @@ CASE LN02 learn auto "Line B-lite:显式 learn_deposit 仍写 project-memory + p
 tc_LN02() {
   local T; T="$(mktemp -d)"
   local out
-  out="$(HERMES_HOME="$T/hh" OC_REFLUX_SLUG=one-creator python3 - <<'PY' 2>&1
+  out="$(HERMES_HOME="$T/hh" OC_MEMORY_ROOT="$T/memory" OC_RESOURCE_ROOT="$T/resources" OC_REFLUX_SLUG=one-creator python3 - <<'PY' 2>&1
 import os, sys
 sys.path.insert(0, "brain-mcp")
 import _paths  # noqa: F401
-import reflux, resource_tools
+import memory_space, principal_ctx, reflux, resource_tools
+principal_ctx.set_current("founder")
 r = reflux.deposit("LN02 project procedural lesson", role="dev", title="LN02 memory")
 c = resource_tools.write_common("LN02 resource body", domain="tools", path="ln02-resource.md", title="LN02 resource")
 pending = open(reflux._pending_path(), encoding="utf-8").read()
-mem = open(os.path.join(os.environ["HERMES_HOME"], "projects", "one-creator", "memory.md"), encoding="utf-8").read()
-res = os.path.isfile(os.path.join(os.environ["HERMES_HOME"], "resources", "tools", "ln02-resource.md"))
+mem = open(os.path.join(memory_space.project_dir("one-creator"), "memory.md"), encoding="utf-8").read()
+res = os.path.isfile(os.path.join(resource_tools.common_root(), "tools", "ln02-resource.md"))
 print({"ok": "error" not in r and c.get("ok") and "LN02 project procedural lesson" in pending and "LN02 project procedural lesson" in mem and res and "LN02 resource body" not in pending})
 PY
 )"
@@ -75,13 +76,13 @@ tc_LN03() {
   local T; T="$(mktemp -d)"; local HH="$T/hh" TD="$T/team"
   mkdir -p "$HH/profiles/dev/skills/sd/cand-x" "$TD/core/skills"
   printf -- '---\nname: cand-x\ndescription: 候选一条\n---\n# b\nz\n' > "$HH/profiles/dev/skills/sd/cand-x/SKILL.md"
-  printf 'resources:\n- name: existing\n  kind: skill\n  labels:\n    hand: "*"\n    project: "*"\n    division: engineering\n  does: x\n' > "$TD/core/resources.yaml"
+  printf 'resources:\n- name: existing\n  labels:\n    kind: skill\n    hand: "*"\n    project: "*"\n    division: engineering\n  description: x\n' > "$TD/core/catalog.yaml"
   printf 'roles:\n- name: dev\n  labels:\n    division: engineering\n' > "$TD/core/roster.yaml"
   local out; out="$(OC_USAGE_LEDGER="$T/usage.jsonl" python3 "$REPO_DIR/brain-mcp/offline/sourcing/promote-learned.py" --role dev --skill cand-x \
       --hermes-home "$HH" --team-dir "$TD" 2>&1)"
   local ok=0
   if printf '%s' "$out" | grep -qE '"ok": *true' && [ -f "$TD/core/skills/cand-x.md" ] \
-     && grep -q "^- name: cand-x" "$TD/core/resources.yaml" \
+     && grep -q "^- name: cand-x" "$TD/core/catalog.yaml" \
      && grep -q "from: candidate" "$TD/core/skills/cand-x.md" \
      && [ ! -d "$HH/profiles/dev/skills/sd/cand-x" ] \
      && grep -q '"kind": "skill_promoted"' "$T/usage.jsonl" 2>/dev/null \
@@ -103,7 +104,7 @@ tc_LN04() {
      && grep -q "跨机器、跨手、跨会话" "$H/AGENTS.md" \
      && grep -q "项目记忆、项目资料、共享 resource 或 team 资源 draft" "$H/AGENTS.md" \
      && ! grep -q "蒸馏成一条 skill" "$H/AGENTS.md" \
-     && grep -q "跨机器、跨手、跨会话" "$REPO_DIR/CLAUDE.md"; then ok=1; fi
+     && grep -q "oc-memory-tiering" "$REPO_DIR/CLAUDE.md"; then ok=1; fi
   rm -rf "$H"
   [ "$ok" = 1 ] \
 	    && case_pass "codex AGENTS.md + 项目 CLAUDE.md 均带 /learn vs 本地 memory 分流轻说明" \
@@ -197,16 +198,17 @@ EOF
 echo '{"fake":"hermes-ok"}'
 SH
   chmod +x "$T/bin/hermes"
-  HERMES_HOME="$HH" OC_HERMES_HOME="$HH" OC_REFLUX_SLUG=one-creator python3 - <<'PY'
+  HERMES_HOME="$HH" OC_HERMES_HOME="$HH" OC_MEMORY_ROOT="$HH/memory" OC_REFLUX_SLUG=one-creator python3 - <<'PY'
 import sys
 sys.path.insert(0, "brain-mcp")
 import _paths  # noqa: F401
-import reflux
+import principal_ctx, reflux
+principal_ctx.set_current("founder")
 reflux.deposit("Line-B e2e: procedural lesson should become a reviewed draft", role="dev", title="LN09")
 PY
   local out
   out="$(PATH="$T/bin:$PATH" HERMES_HOME="$HH" OC_HERMES_HOME="$HH" OC_BRAIN_MCP_DIR="$REPO_DIR/brain-mcp" \
-      OC_REFLUX_TIMEOUT=30 OC_REFLUX_MAX_TURNS=3 \
+      OC_MEMORY_ROOT="$HH/memory" OC_REFLUX_TIMEOUT=30 OC_REFLUX_MAX_TURNS=3 \
       python3 "$REPO_DIR/brain-mcp/offline/sourcing/oc-reflux-reflect.py" 2>&1)"
   local draft="$HH/projects/one-creator/.oc-team-drafts.json"
   local cand="$HH/projects/one-creator/.oc-candidates.json"
@@ -215,7 +217,7 @@ PY
      && [ -f "$draft" ] && grep -q '"source": "reflux_reflect"' "$draft" \
      && grep -q '"name": "line-b-e2e"' "$draft" \
      && [ -f "$cand" ] && grep -q '"skill": "line-b-e2e"' "$cand" \
-     && [ -d "$HH/memories/.reflux/shipped" ]; then ok=1; fi
+     && [ -d "$HH/memory/.reflux/shipped" ]; then ok=1; fi
   rm -rf "$T"
   [ "$ok" = 1 ] \
     && case_pass "reflect 真跑脚本:fake hermes 产 skill → legacy candidate + team_resource_draft + pending rotate" \

@@ -208,6 +208,30 @@ def append_finding(project, unit, card_id, holder, run_id, text):
     return {"ok": True}
 
 
+def append_override_finding(project, unit, card_id, actor, text):
+    """把控制面的作废理由追加到 `FINDING`，不冒充一只持 lease 的手。
+
+    这是 `kanban_cancel` 唯一的越权写口：cancel 本来就是创始人接管动作，成功后租约
+    已释放，若仍要求旧 holder/run_id，作废理由将永远无法落盘。它只允许 append、
+    只写人侧可见的 FINDING，并带明确 actor；不能改 NOTES/INHERITED/ACCEPTANCE。
+    """
+    card = B.get_card(project, unit, card_id)
+    if not card:
+        return {"ok": False, "error": "卡不存在:%s" % card_id}
+    reason = str(text or "").strip().replace("\n", " ")
+    if not reason:
+        return {"ok": False, "error": "作废理由不能为空"}
+    who = str(actor or "unknown").strip().replace("\n", " ")
+    line = "- 【作废 · %s】%s" % (who, reason)
+    with B._WRITE_LOCK:
+        with open(card["path"], encoding="utf-8") as fh:
+            body = fh.read()
+        body = _append_section(body, "FINDING", line, audience="human", append_only=True)
+        _atomic_write(card["path"], body)
+    _emit_note(project, unit, card_id, who, "FINDING", reason)
+    return {"ok": True}
+
+
 def write_notes(project, unit, card_id, holder, run_id, text, append=True):
     """`NOTES` 边 —— **走上游原生 `--notes` / `--append-notes`**,不自己改文件。
 

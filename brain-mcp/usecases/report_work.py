@@ -23,6 +23,7 @@ import os
 import kanban_tools as K
 import pending as PENDING
 import principal_ctx as PC
+import viewer as VIEWER
 
 # 手报了 done 却没回传任何交接时,写进卡 result 的占位符(→ 成为下游子卡的 parent-handoff)。
 # 它必须**自描述**:明说"此处没有交接",让下游知道该去别处找,而不是据此推断上游做了什么。
@@ -89,7 +90,9 @@ async def signal(io, scope_visible, task_id, run_id, sig, result=None, summary=N
     #    (租约只是建议性的、真正的守卫是 Hermes 的 run-id),但**新模型下租约就是定序点**:
     #    信号一到就放租约,而卡还没进终态,中间这段窗口别的手可以把卡领走。
     if sig in TERMINAL and isinstance(r, dict) and not r.get("error"):
-        holder = _holder(PC.current_or(None))
+        # 与 pull_next 同走 viewer 三档规则：本地/tailnet 无请求头时使用部署 principal，
+        # 公网匿名仍为 None 并在前置 scope 闸拒绝。两侧 holder 必须逐字相同。
+        holder = _holder(VIEWER.resolve())
         if sig == "done":
             handoff, summary_out = result, summary
             if not str(result or "").strip() and not str(summary or "").strip():

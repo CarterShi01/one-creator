@@ -117,6 +117,10 @@ def main():
     check("consult 调研意图→researcher 居前",
           c.get("recommended_roles") and c["recommended_roles"][0]["name"] == "researcher",
           str([x["name"] for x in c.get("recommended_roles", [])][:3]))
+    wrapped = TEAM.consult("这个任务该派给谁:把乘法 bug 修好并补后端实现")
+    check("consult 路由包装与实际意图分离",
+          wrapped.get("recommended_roles") and wrapped["recommended_roles"][0]["name"] == "dev",
+          str([x["name"] for x in wrapped.get("recommended_roles", [])][:3]))
     check("consult 不再返回 gate_risk(已移除)", "gate_risk" not in c)
     check("consult ascii 乱码→无匹配 + gap 提示(能力缺口)",
           (lambda r: not r.get("recommended_roles") and bool(r.get("gap")))(

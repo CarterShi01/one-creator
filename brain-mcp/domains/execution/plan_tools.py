@@ -62,6 +62,11 @@ def register_roster_port(role_names):
     _ROSTER_ROLE_NAMES = role_names
 
 
+def _listed_workitems(listed):
+    """Normalize WorkItemStore.list's envelope while tolerating legacy test adapters."""
+    return listed.get("items", []) if isinstance(listed, dict) else (listed or [])
+
+
 def _load_cfg(cfg=None):
     # ADR 0033 步③:直读 $HERMES_HOME/config.yaml,不 import hermes_cli.config.load_config
     # (去一个内部符号;直读 yaml 足够,与 oc-reflux-reflect 同范式)。今天唯一的读者是 `_default_assignee`。
@@ -94,7 +99,11 @@ def _record_planner(board, planner_ref):
         parts = str(board).split("/", 1)
         if len(parts) != 2 or not all(parts):
             return {"recorded": False, "reason": "board 不是 <project>/<unit>"}
-        candidates = [item for item in service.store.list("project://%s" % parts[0])
+        listed = service.store.list("project://%s" % parts[0])
+        # WorkItemStore.list() 自 ADR 0097 起返回 `{items, errors}` 包装；这里仍按旧的
+        # 裸 list 迭代，会依次拿到字符串键 `items` / `errors`，随后 `.get()` 崩掉。
+        # 接受旧 list 只为测试端口/老适配器兼容，生产以 envelope 为准。
+        candidates = [item for item in _listed_workitems(listed)
                       if (item.get("runtime") or {}).get("board_ref") == "kanban://%s" % board]
         if len(candidates) != 1:
             return {"recorded": False,

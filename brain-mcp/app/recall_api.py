@@ -20,7 +20,7 @@ from mcp.server.fastmcp import Context
 
 
 def _project_live_boards(project_board):
-    """该项目下**该被扫的板**:本项目活 WorkItem 的板 + 项目板本身。
+    """该项目下**该被扫的板**:本项目活 WorkItem 的 `<project>/<unit>` 板。
 
     算不出(WorkItem store 不可达)就退回只扫项目板 —— 少给活也好过报错,
     但**不能**静默扩大到全量 `known_boards()`:那会把别的项目的卡混进来。
@@ -35,13 +35,12 @@ def _project_live_boards(project_board):
     `pickup_boards` 是同一份数据上按项目收窄的那个(`want_project` 那一格),
     `owner=None` 时不再收窄第二层 —— 正好是这里要的语义,而且它是现成的。
     """
-    boards = [project_board]
     try:
         from workitem_boards import pickup_boards
         scanned, _truncated, _dropped = pickup_boards(project_board)
     except Exception:  # noqa: BLE001
-        return boards
-    return sorted(set(scanned) | {project_board})
+        return []
+    return sorted(set(scanned))
 
 
 def _mine_across_boards(roles, status, project_board, limit=50):
@@ -89,9 +88,26 @@ def _boards_for(viewer):
     """
     raw = K.boards() or {}
     resolver = DISPATCH.OwnerResolver()
-    kept = [b for b in (raw.get("boards") or [])
-            if resolver.visible(str((b or {}).get("slug") or ""), viewer)]
+    def slug_of(board):
+        """兼容板门面的两代返回形状。
+
+        Hermes 时代 `boards()` 返回 `[{slug, current}, ...]`;Backlog authority
+        返回 `["<project>/<unit>", ...]`。recall 是公开契约边界,这里把两者归一成
+        `{slug, current}`，不能把后端的裸字符串直接漏出去，也不能再对字符串 `.get()`。
+        """
+        if isinstance(board, str):
+            return board
+        if isinstance(board, dict):
+            return str(board.get("slug") or "")
+        return ""
+
+    kept = []
     current = raw.get("current")
+    for board in raw.get("boards") or []:
+        slug = slug_of(board)
+        if slug and resolver.visible(slug, viewer):
+            kept.append(dict(board) if isinstance(board, dict)
+                        else {"slug": slug, "current": slug == current})
     if current and not resolver.visible(str(current), viewer):
         current = None
     return {"current": current, "boards": kept}

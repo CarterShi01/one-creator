@@ -5,9 +5,8 @@
 两档:静态文本档(vendor-free,裸 CI 也跑)+ 运行档(有 mcp 包才跑)。
 
 守的不变量:
-  1. 手面恰好 38(10 执行/对账 + 3 只读团队咨询 + 3 WorkItem intake + 1 关注点台账 + 1 规划
-     + 2 作废/留痕 + 2 验收/整图作废 + 5 HITL 回复/解阻 + 3 `/brain` 后台问答
-     + 6 中心 Memory 空间);
+  1. 手面闭集逐项对账（执行/对账、只读咨询、WorkItem intake/台账、规划、作废、
+     验收、HITL、Central Desk 与系统路标）；
      手面里的**非意图工具**恰好是 UNDO_INTENTS + HAND_HITL_INTENTS + BRAIN_ASK_INTENTS
      + MEMORY_SPACE(旧的 `⊆ INTENTS` 已作废)。
   2. 降级写原语不在手面(ADR 0011 失明)、且不在 work/recall/learn_api 里被 @mcp.tool。
@@ -16,7 +15,7 @@
      且两层都**不直接 import hermes_cli**(只适配层可)。
   5. server.py = 瘦装配器:无 @mcp.tool;条件注册(team/cockpit 按 surface 能力清单,ADR 0034)。
   6. (Phase B 加)命令 spec 无悬空工具引用,且引用面与 persona 对齐。
-  7. 反回归:kanban_tools.py 仍导出 complete/block/claim/comment/cancel(bridge/housekeeping/plan 直调)。
+  7. 反回归:kanban_tools.py 的仍在用原语保持导出；退役原语不得重新进公开面。
   8. (运行档)hand persona 注册集 == HAND_SURFACE;orchestrator == COCKPIT_SURFACE。
 """
 import os
@@ -59,6 +58,7 @@ MEMORY_SPACE = set(P.MEMORY_SPACE)
 DESK = set(P.DESK)
 APPROVAL = set(P.APPROVAL)
 ARCHITECTURE = set(P.ARCHITECTURE)   # 系统全景查询,只读(ADR 0102)
+INFRA = set(P.INFRA)                 # 基础设施声明图/规程差集,只读(ADR 0114)
 WORKITEM = set(P.WORKITEM_INTENTS)
 BOT = set(P.PANEL_SURFACE)
 PROJECT_READ = set(P.PROJECT_INTENT_READ)
@@ -73,9 +73,9 @@ check("len(INTENTS)==51(既有 43 + Central Desk 八件)",
       len(INT) == 51 and PROJECT_INTENT <= INT and DESK <= INT)
 # ★ 旧断言 `HAND_SURFACE ⊆ INTENTS` 被非顺利路径与 ADR 0094 HITL 回复作废。
 #   不得只删不补:钉住「漏进来的**恰好**是具名例外」,多一件少一件都红。
-check("HAND_SURFACE 里的非意图工具恰好 = UNDO + HAND_HITL + BRAIN_ASK + MEMORY_SPACE + APPROVAL + ARCHITECTURE + CONSULT(都是判过的例外,不是漂移)",
+check("HAND_SURFACE 里的非意图工具恰好 = UNDO + HAND_HITL + BRAIN_ASK + MEMORY_SPACE + APPROVAL + ARCHITECTURE + INFRA + CONSULT(都是判过的例外,不是漂移)",
       (HAND - INT) == (UNDO | HAND_HITL | BRAIN_ASK | MEMORY_SPACE | APPROVAL | ARCHITECTURE
-                       | P.CONSULT), str(sorted(HAND - INT)))
+                       | INFRA | P.CONSULT), str(sorted(HAND - INT)))
 # 2026-08-11:46 → 48(+team_discuss +profile_ask,ADR 0111 议事同步化并收归 /ask 视角维)。
 check("HAND_SURFACE 恰好 56(48 + Central Desk 八件)",
       HAND == {"work_next", "work_context", "work_signal", "work_alive", "work_changes", "work_report",
@@ -84,7 +84,7 @@ check("HAND_SURFACE 恰好 56(48 + Central Desk 八件)",
            "team_surface", "team_roster", "team_resources",
            "workitem_create", "workitem_get", "workitem_list", "workitem_ledger",
            "team_commit",
-           "kanban_cancel", "kanban_comment", "workitem_accept", "workitem_abandon",
+           "kanban_cancel", "workitem_accept", "workitem_abandon",
            "agent_run_status", "agent_run_approve", "agent_run_clarify", "agent_run_message",
            "agent_run_start", "agent_run_observe", "agent_run_cancel",
            "kanban_unblock",
@@ -92,6 +92,7 @@ check("HAND_SURFACE 恰好 56(48 + Central Desk 八件)",
            "memory_find", "memory_unit_list", "memory_unit_open",
            "approval_prepare",
            "architecture_map", "architecture_locate", "architecture_impact",
+           "infra_query",
            "project_intent_get", "project_intent_query", "project_intent_validate",
            "project_intent_ask_context",
            "team_discuss", "profile_ask",
@@ -118,9 +119,9 @@ check("WorkItem:手面 intake 三件 + 台账 + accept、update/cancel 不进手
     str(sorted(WORKITEM & HAND)))
 
 # ── 2. 降级写原语不在手面 + 不在手面模块里被 @mcp.tool ──────────────────────────
-# ★ 旧断言 `DEMOTED ∩ HAND == ∅` 被非顺利路径 W1 作废(作废/留痕两件进了手面)。
-#   替换成:进来的**恰好**是那两件,其余全部仍在外。只删不补 = 边界无人守。
-check("DEMOTED ∩ HAND_SURFACE == 作废/留痕 + HITL 解阻", (DEM & HAND) == (UNDO | {"kanban_unblock"}),
+# ★ 旧断言 `DEMOTED ∩ HAND == ∅` 被非顺利路径 W1 作废(作废与 HITL 解阻进了手面)。
+#   替换成:进来的**恰好**是这两个具名例外,其余全部仍在外。只删不补 = 边界无人守。
+check("DEMOTED ∩ HAND_SURFACE == 作废 + HITL 解阻", (DEM & HAND) == (UNDO | {"kanban_unblock"}),
       str(sorted(DEM & HAND)))
 check("其余降级原语仍不在手面(complete/block/claim/sweep/改图/写记忆)",
       (DEM - UNDO - {"kanban_unblock"}).isdisjoint(HAND),
@@ -275,8 +276,8 @@ check("squad 用自己的闸键,不再搭 team 的车(该闸现在对手面成�
 # ★ 非顺利路径 W1:原语闸键从 `DEMOTED <= _surface` / `elif BOT_PRIMITIVES <= _surface`
 #   改为 `(DEMOTED | BOT_PRIMITIVES) & _surface` + `tools=` 交集。
 #   旧的两个 `<=` 分支在**手面上都不成立**(13 件里只有 2 件),`cockpit_api` 整块不注册,
-#   `kanban_cancel`/`kanban_comment` 在 wire 上根本不出现 —— ADR 0084 那个坑的第三次出现。
-check("原语按 tools= 交集注册(`&` 而非 `<=`,否则手面那两件在 wire 上不出现)",
+#   `kanban_cancel` 在 wire 上根本不出现 —— ADR 0084 那个坑的第三次出现。
+check("原语按 tools= 交集注册(`&` 而非 `<=`,否则手面作废口在 wire 上不出现)",
       "cockpit_api.register(mcp, io=_io, persona=_per, tools=_primitive_tools)" in server_src
       and "elif PERSONA.BOT_PRIMITIVES <= _surface:" not in server_src)
 check("Records/Approval 按 capability 子集注册",
@@ -461,4 +462,4 @@ _ok, _n = sum(_results), len(_results)
 print(f"\n== {_ok}/{_n} checks passed ==")
 if _ok != _n:
     sys.exit(1)
-print("✅ 三层纵切不变量:Hand 56(含 Central Desk 八件)、Dream/mutation 留在座舱、WorkItem update/cancel 仍座舱、server 瘦装配。")
+    print("✅ 三层纵切不变量:Hand 56(含 Central Desk 八件与 infra_query)、Dream/mutation 留在座舱、WorkItem update/cancel 仍座舱、server 瘦装配。")

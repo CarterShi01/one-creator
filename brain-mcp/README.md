@@ -91,7 +91,7 @@ L2 = 按能力**纵切 4 类**,只暴露**意图**工具;写/家务**原语**下
 | `workitem_create/get/list/update/accept/cancel` | 业务 WorkItem 面：create 幂等创建 Storage Work Unit 并绑定 Backlog root Card；其余 Founder-only；Hand 不暴露 |
 
 ### cockpit_api 原语 / 家务(**cockpit-only :8932**,保留旧名 = founder 控制台手动兜底)
-`kanban_complete` · `kanban_block` · `kanban_comment` · `kanban_cancel` ·
+`kanban_complete` · `kanban_block` · `kanban_cancel` ·
 `kanban_unblock` · `kanban_reassign` · `kanban_subgraph` · `kanban_card` ·
 `memory_write` · `memory_ingest_adr`。
 > ⛔ **`kanban_claim` · `kanban_sweep` · `kanban_priority` 已退役**(2026-08-11,ADR 0112):

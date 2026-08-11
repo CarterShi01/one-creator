@@ -400,7 +400,7 @@ def _envelope_keys():
 
     work_api.register(mcp, io=_io)
     saved = (work_api.P.resolve, work_api.REACH.gate, work_api.VIEWER.is_anonymous,
-             work_api.PC.current_or, work_api._pickup_boards, work_api.K.awaiting_hand_multi,
+             work_api.VIEWER.resolve, work_api._pickup_boards, work_api.K.awaiting_hand_multi,
              work_api.LEASE.split_and_acquire_multi)
 
     async def _resolve(ctx=None, **kw):
@@ -408,7 +408,7 @@ def _envelope_keys():
     work_api.P.resolve = _resolve
     work_api.REACH.gate = lambda *a, **kw: None
     work_api.VIEWER.is_anonymous = lambda: False
-    work_api.PC.current_or = lambda default=None: "carter"
+    work_api.VIEWER.resolve = lambda: "carter"
     work_api._pickup_boards = lambda b, v: ([b], False, 0)
     work_api.K.awaiting_hand_multi = lambda boards: {"awaiting": [], "boards": boards}
     work_api.LEASE.split_and_acquire_multi = lambda cards, holder=None, default_board=None: ([], [])
@@ -416,7 +416,7 @@ def _envelope_keys():
         return set(asyncio.run(mcp.tools["work_next"](project="demo")))
     finally:
         (work_api.P.resolve, work_api.REACH.gate, work_api.VIEWER.is_anonymous,
-         work_api.PC.current_or, work_api._pickup_boards, work_api.K.awaiting_hand_multi,
+         work_api.VIEWER.resolve, work_api._pickup_boards, work_api.K.awaiting_hand_multi,
          work_api.LEASE.split_and_acquire_multi) = saved
 
 

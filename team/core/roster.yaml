@@ -66,7 +66,7 @@ roles:
   - {cc-plugin: wshobson/c4-architecture} # P1:C4 架构分层图
 - name: dev
   labels: {hand: claude-code, project: "*", division: engineering}
-  description: "后端/实现:挑顶票→choose-engine 委派 Claude Code/Codex→开 draft PR;【交付物】后端实现 / draft-PR;【不做】写测试 / 改接口契约 / merge / 部署"
+  description: "后端实现:修复 bug、实现业务逻辑/算法/API/数据库,挑顶票→choose-engine 委派 Claude Code/Codex→开 draft PR;【交付物】后端实现 / bugfix / draft-PR;【不做】写测试 / 改接口契约 / merge / 部署"
   bind:
   - {skill: autonomous-ai-agents}
   - {skill: writing-plans}
@@ -83,7 +83,7 @@ roles:
   - {cc-plugin: official/frontend-design}
 - name: qa
   labels: {hand: claude-code, project: "*", division: engineering}
-  description: "测试:审 PR 的 build/健康/运行正确性→人话总结,如实报失败(测运行行为,不评代码质量);【交付物】测试 / 测试报告;【不做】改实现 / merge / 代码质量评审"
+  description: "测试/质量保障:复现用户缺陷与偶发故障、回归验证,审 PR 的 build/健康/运行正确性→人话总结,如实报失败(测运行行为,不评代码质量);【交付物】复现步骤 / 测试 / 测试报告;【不做】改实现 / 部署运维 / merge / 代码质量评审"
   bind:
   - {mcp: playwright}
   - {mcp: mcp-k6}                          # P1:k6 负载/性能(load/perf 当前零覆盖)
@@ -171,7 +171,7 @@ roles:
   - {cc-plugin: designer-skills/visual-critique}
 - name: data
   labels: {hand: claude-code, project: "*", division: data}
-  description: "数据/ML 工程:数据采集/清洗管线、质量评估、(后续)微调流水线"
+  description: "数据/ML 工程:表格与数据集整理、格式转换、数据采集/清洗管线、质量评估、模型训练输入与(后续)微调流水线;【不做】普通笔记编辑"
   bind:
   - {skill: data-science}
   - {skill: mlops}
@@ -193,14 +193,14 @@ roles:
   - {cc-plugin: knowledge-work/brand-voice}
 - name: growth
   labels: {hand: claude-code, project: "*", division: gtm-marketing}
-  description: "增长:转化漏斗、裂变路径、留存、增长实验"
+  description: "增长执行机制:转化漏斗、老带新裂变路径、留存、可度量增长实验;【不做】品牌/渠道/活动方向草案(marketing-lead)"
   bind:
   - {skill: research}
   - {skill: productivity}
   - {cc-plugin: marketingskills}
 - name: marketing-lead
   labels: {hand: claude-code, project: "*", division: gtm-marketing}
-  description: "营销策略:品牌定位、渠道与活动策略草稿(产草稿,不统筹/不指挥他人);【交付物】营销策略 / 品牌定位草稿;【不做】统筹他人 / 执行 / merge"
+  description: "营销策略:品牌定位、拉新方向、渠道与活动 campaign 策略草稿(产方向草案,不统筹/不指挥他人);【交付物】营销策略 / 活动方向 / 品牌定位草稿;【不做】裂变漏斗与增长实验(growth)/ 统筹他人 / 执行 / merge"
   bind:
   - {skill: research}
   - {skill: productivity}
@@ -208,7 +208,7 @@ roles:
   - {cc-plugin: knowledge-work/marketing}
 - name: seo
   labels: {hand: claude-code, project: "*", division: gtm-marketing}
-  description: "SEO/ASO:关键词、内容结构、应用商店优化"
+  description: "SEO/ASO:搜索/应用商店排名、竞品排名变化、关键词、内容结构与优化"
   bind:
   - {skill: research}
   - {skill: productivity}
@@ -216,7 +216,7 @@ roles:
   - {cc-plugin: aso/aso-skills}
 - name: social-media
   labels: {hand: claude-code, project: "*", division: gtm-marketing}
-  description: "社媒运营:小红书/抖音/视频号/公众号 种草与社区(中国平台)"
+  description: "社媒运营:小红书/抖音/视频号/公众号的发布、评论区互动与回复、种草与社区(中国平台);【不做】跨渠道客服分类与升级(support)"
   bind:
   - {skill: social-media}
   - {cc-plugin: marketingskills}

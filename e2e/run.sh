@@ -130,7 +130,11 @@ cmd_record() {
 preflight() {
   info "preflight: endpoints"
   local c; c="$(webui_health "$WEBUI_LOCAL")"; log "webui(local) $WEBUI_LOCAL -> $c"
-  assert_json_ok "$(mcp_orch kanban_boards '{}' 2>&1)" && ok "brain-mcp orchestrator reachable" || warn "brain-mcp orchestrator UNREACHABLE ($EP_ORCH)"
+  # `kanban_boards` 已随原始看板面退役；继续拿未知工具做健康探针会把一个完全
+  # 可用的 Brain 谎报成 UNREACHABLE。用现役只读意图端点，既验传输也验注册面。
+  assert_json_ok "$(mcp_orch recall_board '{"view":"boards"}' 2>&1)" \
+    && ok "brain-mcp orchestrator reachable" \
+    || warn "brain-mcp orchestrator UNREACHABLE ($EP_ORCH)"
 }
 
 run_suite() {

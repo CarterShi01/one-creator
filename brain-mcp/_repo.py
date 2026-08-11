@@ -129,6 +129,30 @@ def infra_api():
     return _public_api("oc_infra_api", "infra", "api.py")
 
 
+def infra_manager():
+    """Load ``InfraManager`` without racing the flat ``adapters/infra.py`` module.
+
+    ``_paths`` intentionally puts every brain-mcp subdirectory ahead of the repo
+    root, so a normal ``import infra.manager`` resolves ``app/adapters/infra.py``
+    first and cannot have submodules. Load the declaration package under a stable
+    private package name; relative imports inside its manager keep the package
+    self-contained.
+    """
+    package_name = "oc_infra_domain"
+    package = sys.modules.get(package_name)
+    if package is None:
+        directory = os.path.join(REPO, "infra")
+        init_path = os.path.join(directory, "__init__.py")
+        spec = importlib.util.spec_from_file_location(
+            package_name, init_path, submodule_search_locations=[directory])
+        if spec is None or spec.loader is None:
+            raise RuntimeError("Infra domain package cannot be loaded: %s" % init_path)
+        package = importlib.util.module_from_spec(spec)
+        sys.modules[package_name] = package
+        spec.loader.exec_module(package)
+    return importlib.import_module(package_name + ".manager").InfraManager
+
+
 def architecture_api():
     """系统全景模型的读门(只读;ADR:architecture 作为一级公民)。"""
     return _public_api("oc_architecture_api", "architecture", "api.py")

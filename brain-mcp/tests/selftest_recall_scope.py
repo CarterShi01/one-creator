@@ -120,6 +120,19 @@ finally:
     R.K.boards = _real_boards
     DISPATCH.OwnerResolver = _real_resolver
 
+# ★ ADR 0112 切到 Backlog 后 native `boards()` 返回裸 slug 列表。第一版只改了后端，
+# recall 边界仍把每项当 `{slug: ...}` 读，线上 KB01 直接 `'str' object has no attribute get'`。
+# 旧夹具只有 Hermes 字典形状，恰好把这条真实接缝漏掉；两种形状都必须守。
+R.K.boards = lambda: {"current": BETA, "boards": [ALPHA, BETA]}
+DISPATCH.OwnerResolver = _fake_resolver
+try:
+    native = R._boards_for("carter")
+    check("★ ① Backlog 裸 slug 板清单在 recall 边界归一成公开字典形状",
+          native.get("boards") == [{"slug": ALPHA, "current": False}], native)
+finally:
+    R.K.boards = _real_boards
+    DISPATCH.OwnerResolver = _real_resolver
+
 # ── ② 看不见与不存在同一个回答 ──────────────────────────────────────────────
 miss = R._not_visible(ALPHA)
 check("② 拒绝形状是 board-not-found(与「不存在」同一个 error code)",

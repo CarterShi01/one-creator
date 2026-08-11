@@ -60,6 +60,7 @@ leased……leased ≠ 禁止,是"先想想是不是你的"」。**W1 之后手�
 只是"不可用"的触发面从"单个文件"变成了"一个连接"。
 """
 import os
+import secrets
 import sys
 import time
 
@@ -128,13 +129,20 @@ def split_and_acquire(board, cards, holder=None):
                         fresh.append(card)
                         continue
                     row = conn.execute(
-                        "SELECT holder, acquired_at FROM work_lease WHERE board=? AND card_id=?",
+                        "SELECT holder, run_id, acquired_at FROM work_lease WHERE board=? AND card_id=?",
                         (board_key, tid)).fetchone()
                     if row is None:
+                        # bridge 退役后，work_next **就是**权威 claim 的入口。旧实现仍沿用
+                        # “呈现层租约”写法把 run_id 存成 NULL，结果响应里也只能给 None；
+                        # MCP 的 work_signal(run_id:int) 因而根本无法被合法调用。
+                        # run token 只需在同一卡的相邻租约间不同；63 bit 保持在常见有符号
+                        # 整数范围内，也与公开 MCP schema 的 int 契约一致。
+                        run_id = secrets.randbits(63) or 1
                         conn.execute(
                             "INSERT INTO work_lease(board, card_id, holder, run_id, acquired_at, expires_at)"
                             " VALUES (?,?,?,?,?,?)",
-                            (board_key, tid, me, None, now, now + TTL))
+                            (board_key, tid, me, run_id, now, now + TTL))
+                        card["run_id"] = run_id
                         fresh.append(card)
                     elif me != "?" and row["holder"] == me:
                         # ★ 是我自己没做完的活 —— 续租并当 fresh 端回去。
@@ -144,6 +152,7 @@ def split_and_acquire(board, cards, holder=None):
                             "UPDATE work_lease SET acquired_at=?, expires_at=?"
                             " WHERE board=? AND card_id=?",
                             (now, now + TTL, board_key, tid))
+                        card["run_id"] = row["run_id"]
                         fresh.append(card)
                     else:
                         leased.append({**card, "leased_ago_s": int(now - row["acquired_at"])})

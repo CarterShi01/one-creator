@@ -135,6 +135,10 @@ def main():
     mode = os.environ.get("OC_SCORE_MODE", "classify")
     profiles = load_profiles()
     rows = [(r["task"].strip(), r["expected_role"].strip()) for r in csv.DictReader(open(probe, encoding="utf-8"))]
+    unknown = sorted({expected for _, expected in rows if expected not in profiles})
+    if unknown:
+        sys.exit("❌ probe 含已退役/未安装的 expected_role: " + ", ".join(unknown) +
+                 "。先迁移标签或重新生成 probe,不能把不可命中的标签算成路由退化。")
     n = len(rows)
 
     accs = []

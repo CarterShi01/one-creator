@@ -1,5 +1,5 @@
 task,expected_role,level,rationale
-我们打算做海外市场，但完全不知道从哪下手，你觉得得配哪些能力？,chief-consultant,gen-casual,
+我们打算做海外市场，但完全不知道从哪下手，你觉得得配哪些能力？,team-consult,gen-casual,
 现在登录这块乱得很，第三方登录、手机号、邮箱都要支持，你给定个方案，后面让开发照着做,architect,gen-casual,
 用户反馈搜索结果顺序很奇怪，能不能把排序逻辑调一调,dev,gen-casual,
 做个数据大屏，老板要给客户演示用，就几个核心指标转一转那种,frontend,gen-casual,

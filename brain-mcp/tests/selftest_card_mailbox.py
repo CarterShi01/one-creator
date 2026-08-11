@@ -115,6 +115,15 @@ def main():
           set(agent) == {"INHERITED", "NOTES"} and set(human) == {"FINDING", "ACCEPTANCE"})
     check("[S5] ACCEPTANCE 读的是原生 AC 块", "判据一" in human["ACCEPTANCE"], human["ACCEPTANCE"])
 
+    # cancel 是控制面接管动作：它先释放 lease 再留理由，不能冒充旧 holder。唯一允许的
+    # 旁路仍只 append 人侧 FINDING，并把 actor 写明。
+    check("[S5] 控制面作废理由可在无 lease 时追加 FINDING",
+          M.append_override_finding(P, U, a, "principal://founder", "主动停止探针").get("ok"))
+    override = M.edges(P, U, a)["FINDING"]
+    check("[S5] 作废理由带 actor 且不覆盖既有 FINDING",
+          "principal://founder" in override and "主动停止探针" in override
+          and "A 的发现一" in override, override.replace("\n", " | ")[:180])
+
     # ── S6 编译器 ──────────────────────────────────────────────────────────
     LEASE.acquire(BOARD, b, H1, run_id=2)
     M.append_finding(P, U, b, H1, 2, "B 的发现")
@@ -159,7 +168,7 @@ def main():
     check("[S7] 每条带出处卡与四个去向", items and set(items[0]["targets"]) ==
           {"adr", "design", "memory", "archive"})
     check("[S7] ★ 不做硬门:harvest_list 只产清单,不改任何卡、不阻止关卡",
-          M.edges(P, U, a)["FINDING"] == fin.replace("", ""))
+          M.edges(P, U, a)["FINDING"] == override)
 
     shutil.rmtree(tmp, ignore_errors=True)
     ok, n = sum(results), len(results)

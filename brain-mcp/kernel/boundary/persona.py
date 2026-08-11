@@ -8,11 +8,9 @@ can't write control structure.
 三层纵切(docs/design/interaction-alignment.md §9):brain-mcp = L2 意图层；Project Intent
 增加一组 Project 内部规范图工具（读面供 Ask，Dream/写面由座舱治理），原生原语下沉为 cockpit-only。机制(最小、零 Hermes
 侵入):服务按 env `OC_MCP_PERSONA`(默认 `hand`)跑成 ONE persona,server.py **条件注册**——
-手 persona 不注册议事(team_discuss)与绝大多数降级原语,thin 手 `tools/list` = 28 个
-(6 work 执行/对账 + 1 learn + 3 recall + 3 只读团队咨询 team_surface/roster/resources,ADR 0041
-+ 3 WorkItem intake create/get/list,ADR 0084 + 1 规划 team_commit,ADR 0089
-+ 2 作废/留痕 kanban_cancel/comment + 2 验收/整图作废 workitem_accept·abandon,非顺利路径 W1/W2
-+ 5 HITL 回复/解阻,ADR 0094;议事、其余降级原语、WorkItem 的 update/cancel 连出现都不出现)。
+手 persona 只注册 `HAND_SURFACE` 声明的窄面；其中看板写原语仅保留按创建/作废对称
+放行的 `kanban_cancel` 与 HITL 解阻口，已被四条 Card 边取代的自由评论流不再出现。
+其余降级原语、WorkItem 的 update/cancel 连出现都不出现。
 要肥面(founder 座舱):跑第二个 `OC_MCP_PERSONA=orchestrator` 实例,独占 tailnet 端口(:8932)。
 
 总原则:**写/动作类经 L1 命令;只读 recall_* 可直调**。`recall_board` persona-aware——手上只回本人卡
@@ -80,6 +78,10 @@ RECALL_INTENTS = frozenset({"recall_memory", "recall_notebook", "recall_board"})
 # 系统全景查询(只读,零副作用)。**三面都给** —— 手、座舱、公网 panel 都可能需要先问
 # 「这属于哪根轴、谁管」再决定下一步;不给等于让每只手自己去读 68 篇设计文档。
 ARCHITECTURE = frozenset({"architecture_map", "architecture_locate", "architecture_impact"})
+
+# 基础设施声明图查询(只读,零副作用)。与 ARCHITECTURE 同为系统路标，统一端点、
+# 公网 Panel 与本地手都需要先问“它依赖谁/坏了波及谁/一项规程还差什么”。
+INFRA = frozenset({"infra_query"})
 
 WORKITEM_MUTATIONS = frozenset(DISCLOSURE.mutation_tools(domains={"workitem"}))
 WORKITEM_READ_TOOLS = frozenset({"workitem_get", "workitem_list"})
@@ -179,7 +181,7 @@ PLAN_INTENTS = frozenset({"team_commit"})
 #    · 改依赖边(`unblock`/`reassign`)—— 改图 = 改执行计划,风险等级完全不同,
 #      (`priority` 已于 2026-08-11 整个退役,不在此列了 —— ADR 0112)
 #      而且它们**不是撤销**,是改别人的活,对称性判据根本不覆盖。
-UNDO_INTENTS = frozenset({"kanban_cancel", "kanban_comment"})
+UNDO_INTENTS = frozenset({"kanban_cancel"})
 
 # 手面的 WorkItem 验收(非顺利路径 W1)。**这一条修的是一处没有理由的不对称。**
 #
@@ -265,7 +267,7 @@ TEAM_INTENTS = frozenset({"team_discuss"})
 CONSULT = frozenset({"profile_ask"})
 
 # 手面(thin :8930)= 执行者能力(12,含待人项读/答)+ 只读团队咨询(3,ADR 0041)+ WorkItem intake(3,ADR 0084)
-#                   + 规划(1,ADR 0089)+ 作废/留痕(2)+ 验收/整图作废(2)
+#                   + 规划(1,ADR 0089)+ 作废(1)+ 验收/整图作废(2)
 #                   + HITL 回复/解阻(5,ADR 0094)+ `/brain` 后台问答通天窗(3)= 31。
 # ★ `work_pending` / `work_respond`(2026-08-06)是**执行体无关**的待人项读/答端点:
 #   手与座舱读同一份、答同一处 —— 真相源一个、触发点两个。格式与状态机的唯一实现在
@@ -282,12 +284,12 @@ HAND_SURFACE = frozenset({
     "work_pending", "work_respond",
     "learn_deposit",
     "recall_memory", "recall_notebook", "recall_board",
-}) | READ_TEAM | HAND_WORKITEM_INTENTS | PLAN_INTENTS | UNDO_INTENTS | HAND_ACCEPT_INTENTS | HAND_HITL_INTENTS | BRAIN_ASK_INTENTS | MEMORY_SPACE | DESK | APPROVAL | ARCHITECTURE | PROJECT_INTENT_READ | TEAM_INTENTS | CONSULT
+}) | READ_TEAM | HAND_WORKITEM_INTENTS | PLAN_INTENTS | UNDO_INTENTS | HAND_ACCEPT_INTENTS | HAND_HITL_INTENTS | BRAIN_ASK_INTENTS | MEMORY_SPACE | DESK | APPROVAL | ARCHITECTURE | INFRA | PROJECT_INTENT_READ | TEAM_INTENTS | CONSULT
 
 # 降级原语 = 从手面移出的写/家务原始工具,保留旧名,只 cockpit 注册(founder 控制台)。
 # 注:看板只读 list/list_ready/boards/digest 与 my_work 不在此 —— 它们折进 recall_board(persona-aware)。
 DEMOTED = frozenset({
-    "kanban_complete", "kanban_block", "kanban_comment", "kanban_cancel",
+    "kanban_complete", "kanban_block", "kanban_cancel",
     "memory_write", "memory_ingest_adr",
     "kanban_subgraph", "kanban_card",
     "kanban_unblock", "kanban_reassign",
@@ -368,7 +370,7 @@ CONTEXT = frozenset({"context_read"})
 #   ④ 顺带消掉一笔烂账:Backlog 只有 High/Medium/Low **三档**,OC 是 0–5,
 #      映射**有损**(`2 → high → 读回 1`)。一直在有损地维护一个没人读的字段。
 BOARD_WRITES = frozenset({
-    "kanban_comment", "kanban_complete", "kanban_block", "kanban_cancel",   # 原四动作
+    "kanban_complete", "kanban_block", "kanban_cancel",
     "kanban_unblock", "kanban_reassign",                                    # 放行两动作
 })
 # 座舱看板面上**不是 kanban 原语**的写动作。今天只有一件:待人项答复。
@@ -557,7 +559,7 @@ PANEL_SURFACE = (DECLARE | TEAM_DRAFTS | BOT_RECORDS | APPROVAL | BOT_WORKITEM_I
                  | BOT_NOTEBOOK | CRON_READ | SESSIONS | AGENT_INTENTS | MEMORY_SPACE
                  | DESK
                  # ★ 只有 USER_AUTH,**没有** USER_ADMIN(理由见 USER_ADMIN 上方那段)。
-                 | USER_AUTH | HAND_INTENTS | ARCHITECTURE)
+                 | USER_AUTH | HAND_INTENTS | ARCHITECTURE | INFRA)
 
 # 座舱面(:8932)= 手面 + 降级原语 + squad + 声明层写 + Records + 定时任务 + 账号。
 # 注:落卡(team_commit)已在手面(ADR 0089)、**议事与咨询已在手面(ADR 0111)**,

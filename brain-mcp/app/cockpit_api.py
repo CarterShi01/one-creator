@@ -4,10 +4,10 @@
 (server.py 条件注册 + 此处 call-time 兜底);它们是 founder 控制台的手动兜底:
 happy-path 下 board 控制态由 bridge 原生改(complete/block,ADR 0010)、家务由 Hermes/cron 跑。
 
-★ **三个例外**:`kanban_cancel` / `kanban_comment` 已进手面(非顺利路径 W1),
-`kanban_unblock` 也进手面(ADR 0094 HITL resolved 后解阻)。
-前两者判据是**创建/撤销对称**(你能创建的就该能作废,否则是把人锁在自己造的错误里);
-第三者判据是 `/next` 与 cockpit 回答同一 pending HITL 后必须能恢复同一张卡。
+★ **两个例外**:`kanban_cancel` 已进手面(非顺利路径 W1),`kanban_unblock` 也进手面
+(ADR 0094 HITL resolved 后解阻)。前者判据是**创建/作废对称**(你能创建的就该能
+作废,否则是把人锁在自己造的错误里);后者判据是 `/next` 与 cockpit 回答同一
+pending HITL 后必须能恢复同一张卡。
 这些工具体里**刻意没有**额外 persona 早退;边界由 server.py 的注册闸 +
 `tools=` 交集守。别顺手把早退加回来 —— 那会让面开了而工具仍然拒。
 
@@ -15,7 +15,10 @@ happy-path 下 board 控制态由 bridge 原生改(complete/block,ADR 0010)、�
 **始终导出**,plan_tools 直调它们(不经 MCP)——本模块只是把其中一部分包成 MCP 工具,
 移除 wrapper 不影响那些原生路径。
 """
+import hashlib
+
 import kanban_tools as K
+import card_mailbox as MAILBOX
 import memory_tools as M
 import mutation_contract as MUTATION
 import persona as PERSONA
@@ -38,8 +41,7 @@ def _override_trace(board, task_id, reason, outcome="canceled"):
     Records 是 **metadata-only 的回执索引**,`_EVIDENCE_SCHEMES` 是个闭集,只收 `scheme://` 形的
     **引用**,不收正文。理由是正文。所以分两处放,各归其位:
 
-      · **理由 → 卡的 comment**(`kanban_comment`)—— 它就在人看得见的地方,
-        这也正是 `kanban_comment` 与 `kanban_cancel` 同一批开放的原因;
+      · **理由 → 卡的 `FINDING`** —— 它是四条边中明确给人看的 append-only 边;
       · **索引 → Records**(`type=run` / `outcome=canceled`,target 是那张卡的 `kanban://` ref)。
 
     ## 为什么留痕失败不回滚动作
@@ -49,18 +51,26 @@ def _override_trace(board, task_id, reason, outcome="canceled"):
     """
     note = (reason or "").strip()
     trace = {}
-    body = "【作废】理由:%s" % (note or "(未填 —— 三个月后没人知道这张卡为什么没做)")
+    body = note or "(未填 —— 三个月后没人知道这张卡为什么没做)"
     try:
-        K.comment(task_id, body, board=board, author="override")
-        trace["reason_on_card"] = True
+        project, unit = board.split("/", 1)
+        finding = MAILBOX.append_override_finding(project, unit, task_id,
+                                                   PC.current_or(None) or "override", body)
+        trace["reason_on_card"] = bool(finding.get("ok"))
+        if not finding.get("ok"):
+            trace["reason_error"] = finding.get("error") or "写 FINDING 失败"
     except Exception as error:  # noqa: BLE001
         trace["reason_on_card"] = False
         trace["reason_error"] = "%s: %s" % (type(error).__name__, str(error)[:120])
     try:
         import records_tools
         who = str(PC.current_or(None) or PERSONA.persona() or "unknown")
+        # board 是 `<project>/<unit>`，斜杠不在 Records receipt_id 闭集里。用内容哈希
+        # 既保住重试稳定性，也避免把存储路径语法硬塞进另一个域的主键。
+        receipt_id = "override-" + hashlib.sha256(
+            (str(board) + "\0" + str(task_id)).encode("utf-8")).hexdigest()[:32]
         records_tools.append(
-            "override:%s:%s" % (board, task_id), "run", _utc_now(), who,
+            receipt_id, "run", _utc_now(), who,
             ["kanban://%s/%s" % (board, task_id)], outcome,
             ["kanban://%s/%s" % (board, task_id)])
         trace["receipt"] = True
@@ -120,21 +130,6 @@ def register(mcp, *, io, persona=None, tools=None):
     # 新执行面里没有这个动作可做:「在飞」是**租约**的事,卡状态不变(ADR 0110 §⑨),
     # 领卡走 `work_lease.pull_next`(`/work` 面),不存在一个原子的 ready→running 跃迁。
 
-    @expose("kanban_comment")
-    async def kanban_comment(task_id: str, body: str, project: str | None = None,
-                             board: str | None = None, author: str = "claude-code",
-                             ctx: Context | None = None) -> dict:
-        """给一张卡追加进度 / 决策留痕(audit trail)。手内环的常规上报走 work_report;
-        本工具是**覆写留痕**的最低成本载体 —— 零结构风险,只往卡上加一段文字。
-
-        ★ 手面也有(非顺利路径 W1)。**刻意没有 `is_orchestrator` 早退** ——
-        留痕如果只有座舱做得了,"偏离要被记录"这条纪律就只对不偏离的人生效了。
-        边界由注册闸 + `tools=` 交集守,不由工具体守。"""
-        sc = await P.resolve(ctx, project=project, board=board)
-        if "error" in sc:
-            return sc
-        return await io(K.comment, task_id, body, board=sc["board"], author=author)
-
     @expose("kanban_cancel")
     async def kanban_cancel(task_id: str, reason: str | None = None,
                             project: str | None = None,
@@ -150,7 +145,7 @@ def register(mcp, *, io, persona=None, tools=None):
         但**没有取消归档的回路**。别在文案里写"撤销",用户会期待一个不存在的 undo。
         下游不会因此死锁 —— `kanban_db` 明写「archived 父卡不再阻塞子卡,与 done 同等」。
 
-        `reason` 会 ① 作为一条 comment 落在**卡上**(人看得见的地方)② 在 Records 里留一条索引。
+        `reason` 会 ① 作为一条 FINDING 落在**卡上**(人看得见的地方)② 在 Records 里留一条索引。
         **手请务必填** —— 三个月后只有它解释得了这张卡为什么没做。"""
         sc = await P.resolve(ctx, project=project, board=board)
         if "error" in sc:

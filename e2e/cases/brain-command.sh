@@ -2,7 +2,7 @@
 # Surface: brain-command — CLI `/brain` as the natural-language OC question window.
 
 _br_cmd="$REPO_DIR/team/core/commands/brain.md"
-_br_res="$REPO_DIR/team/core/resources.yaml"
+_br_res="$REPO_DIR/team/core/catalog.yaml"
 _next_cmd="$REPO_DIR/team/core/commands/next.md"
 
 CASE BR01 brain-command auto "/brain 用户面只有自然语言入口,不暴露二级命令树"
@@ -14,7 +14,7 @@ tc_BR01() {
     case_fail "brain.md frontmatter 不是自然语言参数提示"; return
   fi
   if ! printf '%s' "$res" | grep -q 'command: {argument-hint: "\[自然语言问题\]"}'; then
-    case_fail "resources.yaml 仍未物化自然语言参数提示"; return
+    case_fail "catalog.yaml 仍未物化自然语言参数提示"; return
   fi
   if printf '%s\n%s' "$cmd" "$res" | grep -q '\[equip|team|profiles'; then
     case_fail "仍暴露旧 section 命令树([equip|team|profiles...])"; return
@@ -67,20 +67,19 @@ PY
   case_pass "hand surface 支持 /brain; /next 仍禁止绕过 work_pending/work_respond"
 }
 
-CASE BR04 brain-command auto "真实 MCP wire:可达端点必须暴露 agent_run_*;thin 不可达则明示 skip"
+CASE BR04 brain-command auto "真实 MCP wire:现役统一端点必须暴露完整 agent_run_*"
 tc_BR04() {
-  local endpoint="${OC_E2E_EP_THIN_REAL:-http://${OC_TS_IP}:8930/mcp}"
+  local endpoint="${OC_E2E_EP_THIN_REAL:-$EP_THIN}"
   local tools rc
   tools="$(timeout -s KILL 10 python3 "$E2E_DIR/lib/mcp_call.py" --list "$endpoint" 2>&1)"; rc=$?
   if [ "$rc" != 0 ]; then
     local why
     why="$(printf '%s' "$tools" | grep -oE 'Connection refused|timed out|No route to host|Name or service not known|TRANSPORT_ERROR[^"]*|PROTOCOL_ERROR[^"]*' | head -1)"
     [ -n "$why" ] || why="rc=$rc"
-    case_skip "thin endpoint 不可达($endpoint):$why"
-    return
+    case_fail "现役统一端点不可达($endpoint):$why"; return
   fi
   for must in agent_run_start agent_run_observe agent_run_cancel agent_run_approve agent_run_clarify agent_run_message agent_run_status; do
     printf '%s\n' "$tools" | grep -qx "$must" || { case_fail "wire 缺 $must(endpoint=$endpoint)"; return; }
   done
-  case_pass "thin wire 暴露完整 agent_run_*($endpoint)"
+  case_pass "统一 wire 暴露完整 agent_run_*($endpoint)"
 }

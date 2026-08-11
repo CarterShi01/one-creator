@@ -1,4 +1,4 @@
-import { useEffect } from "react";
+import { useCallback, useEffect } from "react";
 import { ArrowRight, Check, Clock, ListChecks, PenLine, Terminal } from "lucide-react";
 import { RefLink } from "./RefLink";
 import { SeverityTag } from "./SeverityStripe";
@@ -180,9 +180,15 @@ function QueueActions({
    * 不是"取引用"。落到抽屉而不是在这里直接写:run-id 守卫、preview→确认、
    * 陈旧处理全在 `BoardCardDrawer` 里,在队列里再写一份必然与它漂移。
    */
-  const go = canAct && boardAction
-    ? () => onOpenBoardCard!(boardAction.board, boardAction.cardId)
-    : goRef;
+  const actionBoard = boardAction?.board;
+  const actionCardId = boardAction?.cardId;
+  const go = useCallback(() => {
+    if (canAct && actionBoard && actionCardId) {
+      onOpenBoardCard!(actionBoard, actionCardId);
+      return;
+    }
+    goRef();
+  }, [actionBoard, actionCardId, canAct, goRef, onOpenBoardCard]);
 
   /**
    * Enter = 一等动作。它必须与那个按钮走**同一个 `go`** ——

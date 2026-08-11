@@ -199,7 +199,7 @@ L0  卡内 subagent（失明层，tool-policy 已强制）：只 Read/Edit/Bash�
 | notebook_search/read | `recall_notebook` | 同上 |
 | kanban_list/list_ready/boards/digest · my_work | `recall_board`(persona-aware:手 view=mine 只本人卡;座舱 view=list/boards/digest 全板) | 看板只读统一;整板视图非 orchestrator 即 denied(守 ADR 0011 失明) |
 | **kanban_complete · kanban_block** | **移出手面 → cockpit_api(:8932)** | happy-path 手自己经 work_signal 落终态(2026-08-11 起,原文写"bridge 原生做" —— bridge 已删);底层 helper 仍在 kanban_tools |
-| **~~kanban_claim~~ · kanban_cancel · kanban_comment** | **移出手面 → cockpit_api** | cancel/comment 是创始人座舱动作。⛔ `kanban_claim` **已整个退役**(2026-08-11,ADR 0112):领卡改走 `work_lease` 拿租约 |
+| **~~kanban_claim~~ · kanban_cancel · ~~kanban_comment~~** | `kanban_cancel` 为手/座舱共用的作废口 | `claim` 已由 `work_lease` 取代；自由评论已由 Card 四条边取代，进展/发现分别落 `NOTES`/`FINDING` |
 | **~~kanban_sweep~~** | ~~移出手面 → cockpit_api~~ | ⛔ **已整个退役**(2026-08-11,ADR 0112):reclaim 由租约 TTL 事务内自动淘汰,promote 不存在了(`ready` 是 DAG 现算的派生量) |
 | **memory_write · memory_ingest_adr** | **移出手面 → cockpit_api** | 手写记忆走 `learn_deposit`;直写 MEMORY=学习闭环/创始人(对齐"reflux 别喂 USER.md") |
 

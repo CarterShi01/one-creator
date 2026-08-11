@@ -176,8 +176,8 @@ check("语义 prompt:最多六卡且不超过 6000 字节",
     card.attention != null);
 }
 
-// ADR 0112 删除 board.priority 后闭集为 18；`board.respond` 映到 `work_respond`。
-check("L0 能力表:18 个稳定 ID 且没有重复定义", L0_CAPABILITIES.length === 18
+// 自由评论动作退役后闭集为 17；`board.respond` 映到 `work_respond`。
+check("L0 能力表:17 个稳定 ID 且没有重复定义", L0_CAPABILITIES.length === 17
   && new Set(L0_CAPABILITIES.map((cap) => cap.id)).size === L0_CAPABILITIES.length);
 check("L0 能力表:Partner 构造式排除声明、派发、看板写、私域咨询与基建管理",
   capabilitiesForAudience("partner").every((cap) => cap.audiences.includes("partner"))
@@ -422,8 +422,8 @@ check(`L0 能力表:看板写闭集 == BOARD_ACTIONS(${BOARD_ACTIONS.length} 个
     && scopeKeys.every((k) => k in scopedSource));
   check("W5:每条规则都写了理由(没理由的规则等于没规则)",
     scopeKeys.every((k) => SNAPSHOT_SCOPE[k].why.trim().length >= 10));
-  check("W5:team/infra 是**不分区**档(它们没有 owner)",
-    SHARED_FIELDS.slice().sort().join() === "infra,team");
+  check("W5:team/infra/infraFindings 是**不分区**档(它们没有 owner)",
+    SHARED_FIELDS.slice().sort().join() === "infra,infraFindings,team");
   /*
    * ★ 这条原来验的是「『不分区』不等于『人人可见』—— partner 看不到 team/infra」。
    *
@@ -550,18 +550,21 @@ check("WorkItems 已知空 = []", buildWorkItems({ ...raw, workitems: [] })?.len
   check("看板直写:complete 严格校验后映射唯一 kanban 工具",
     complete.ok && boardActionToolCall(complete.value).tool === "kanban_complete"
     && boardActionToolCall(complete.value).args.expected_run_id === 77);
-  const comment = acceptBoardAction({
-    action: "board.comment", board: "demo", task_id: "c1", body: "note",
-  });
-  check("看板直写:评论作者由认证 principal 注入,请求体不能伪造",
-    comment.ok && boardActionToolCall(comment.value, "founder").args.author === "founder"
-    && !acceptBoardAction({
-      action: "board.comment", board: "demo", task_id: "c1", body: "note", author: "forged",
+  check("看板直写:退役的自由评论动作 fail-closed",
+    !acceptBoardAction({
+      action: "board.comment", board: "demo", task_id: "c1", body: "note",
     }).ok);
   check("看板直写:complete/block 缺 run-id 与未知字段 fail-closed",
     !acceptBoardAction({ action: "board.complete", board: "demo", task_id: "c1", result: "done" }).ok
     && !acceptBoardAction({ action: "board.block", board: "demo", task_id: "c1", reason: "x" }).ok
-    && !acceptBoardAction({ action: "board.cancel", board: "demo", task_id: "c1", force: true }).ok);
+    && !acceptBoardAction({ action: "board.cancel", board: "demo", task_id: "c1", force: true }).ok
+    && !acceptBoardAction({ action: "board.cancel", board: "demo", task_id: "c1" }).ok);
+  const cancel = acceptBoardAction({
+    action: "board.cancel", board: "demo", task_id: "c1", reason: "目标已撤销",
+  });
+  check("看板直写:作废理由穿透到 kanban_cancel",
+    cancel.ok && boardActionToolCall(cancel.value).tool === "kanban_cancel"
+    && boardActionToolCall(cancel.value).args.reason === "目标已撤销");
 }
 
 if (raw.workitems?.length) {

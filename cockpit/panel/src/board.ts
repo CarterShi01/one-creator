@@ -160,10 +160,9 @@ export function acceptBoardAction(raw: unknown): Accepted<BoardActionRequest> {
   if (!source) return { ok: false, reason: "看板动作必须是对象" };
   const action = String(source.action ?? "");
   const allowedKeys: Record<string, Set<string>> = {
-    "board.comment": new Set(["action", "board", "task_id", "body"]),
     "board.complete": new Set(["action", "board", "task_id", "result", "summary", "expected_run_id"]),
     "board.block": new Set(["action", "board", "task_id", "reason", "expected_run_id"]),
-    "board.cancel": new Set(["action", "board", "task_id"]),
+    "board.cancel": new Set(["action", "board", "task_id", "reason"]),
     "board.unblock": new Set(["action", "board", "task_id", "reason", "expected_run_id"]),
     "board.reassign": new Set(["action", "board", "task_id", "assignee", "expected_run_id"]),
     // 待人项答复(2026-08-06)。座舱与 `/next` 走**同一个** brain 工具 `work_respond` ——
@@ -179,14 +178,11 @@ export function acceptBoardAction(raw: unknown): Accepted<BoardActionRequest> {
   if (!BOARD_KEY.test(board) || !BOARD_KEY.test(taskId)) {
     return { ok: false, reason: "board/task_id 非法" };
   }
-  if (action === "board.comment") {
-    const body = requiredText(source.body, "body", 8000);
-    return body.ok
-      ? { ok: true, value: { action, board, task_id: taskId, body: body.value } }
-      : body;
-  }
   if (action === "board.cancel") {
-    return { ok: true, value: { action, board, task_id: taskId } };
+    const reason = requiredText(source.reason, "reason", 4000);
+    return reason.ok
+      ? { ok: true, value: { action, board, task_id: taskId, reason: reason.value } }
+      : reason;
   }
   if (action === "board.respond") {
     const requestId = requiredText(source.request_id, "request_id", 128);
@@ -255,7 +251,7 @@ export function acceptBoardAction(raw: unknown): Accepted<BoardActionRequest> {
   } };
 }
 
-export function boardActionToolCall(request: BoardActionRequest, actor = "cockpit"): {
+export function boardActionToolCall(request: BoardActionRequest, _actor = "cockpit"): {
   tool: string;
   args: Record<string, unknown>;
 } {
@@ -265,7 +261,7 @@ export function boardActionToolCall(request: BoardActionRequest, actor = "cockpi
   if (action === "board.respond") return { tool: "work_respond", args };
   return {
     tool: `kanban_${action.slice("board.".length)}`,
-    args: action === "board.comment" ? { ...args, author: actor } : args,
+    args,
   };
 }
 

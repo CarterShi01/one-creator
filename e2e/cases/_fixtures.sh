@@ -2,6 +2,15 @@
 # _fixtures.sh — shared helpers for case files (sourced first via glob order).
 # No CASE declarations here; just functions. All read-only / safe.
 
+# Backlog authority 的板名是 `<project>/<unit>`，旧默认 `demo` 已不是合法板。显式环境值优先；
+# 否则在用例真正需要时才从公开 registry 选一块，避免 `audit/list` 仅加载目录也触网。
+READ_BOARD="${OC_E2E_READ_BOARD:-}"
+resolve_read_board() {
+  [ -n "${READ_BOARD:-}" ] && return 0
+  READ_BOARD="$(mcp_orch recall_board '{"view":"boards"}' 2>/dev/null | jval "(d.get('boards') or [{}])[0].get('slug','')")"
+  [ -n "$READ_BOARD" ]
+}
+
 # jget <json> <python-path-expr>  — extract a value; prints '' on miss.
 #   jget "$out" "d['count']"      jget "$out" "d['cards'][0]['id']"
 jget() {

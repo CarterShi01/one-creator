@@ -76,6 +76,7 @@ def main():
     HAND_ACCEPT = set(P.HAND_ACCEPT_INTENTS)
     HAND_HITL = set(P.HAND_HITL_INTENTS)
     BRAIN_ASK = set(P.BRAIN_ASK_INTENTS)
+    INFRA = set(P.INFRA)
     # 2026-08-06:23 → 25,+2 = `work_pending` / `work_respond`(待人项的读端点与答端点)。
     # 它们**不是**又一组 HITL 工具,而是把已经存在的那套收成**一处**:改造前格式住在 runner
     # 私有模块、状态机只写在 `/next` 的提示词里,座舱侧零实现 —— 破了「真相源一个、触发点两个」。
@@ -104,15 +105,16 @@ def main():
     # ★ +2 = team_discuss / profile_ask(ADR 0111)。判据不是"再放宽一点",是**议事的形态变了**:
     #   从异步建卡改成同步返回纪要之后,「是否在本次对话之外占用注意力」这条判据不再指向它。
     #   两件都不写 board、不占 worker、预算花在人眼前且可中止。
+    # ★ +1 = infra_query(基础设施声明图/规程差集,只读零副作用)。
     check("HAND_SURFACE = 56(48 + Central Desk 八件)", len(HAND) == 56, str(len(HAND)))
-    check("HAND_SURFACE 恰好 = 既有手面 + Project Intent 只读四件 + 议事/咨询 + Desk",
+    check("HAND_SURFACE 恰好 = 既有手面 + Project Intent 只读四件 + 议事/咨询 + 系统路标 + Desk",
           HAND == {"work_next", "work_context", "work_signal", "work_alive", "work_changes", "work_report",
                    "work_pending", "work_respond",
                    "learn_deposit", "recall_memory", "recall_notebook", "recall_board",
                    "team_surface", "team_roster", "team_resources",
                    "workitem_create", "workitem_get", "workitem_list", "workitem_ledger",
                    "team_commit",
-                   "kanban_cancel", "kanban_comment", "workitem_accept", "workitem_abandon",
+                   "kanban_cancel", "workitem_accept", "workitem_abandon",
                    "agent_run_status", "agent_run_approve", "agent_run_clarify", "agent_run_message",
                    "agent_run_start", "agent_run_observe", "agent_run_cancel",
                    "kanban_unblock",
@@ -121,6 +123,7 @@ def main():
                    "memory_cache_pull",
                    "approval_prepare",
                    "architecture_map", "architecture_locate", "architecture_impact",
+                   "infra_query",
                    "project_intent_get", "project_intent_query", "project_intent_validate",
                    "project_intent_ask_context",
                    "team_discuss", "profile_ask",
@@ -163,8 +166,8 @@ def main():
     # 这是**有意**加的面,不是漂移 —— `focus.yaml` 此前只能手改,而它是 `/ocgoal` 的第一落点。
     # ⚠️ 它是在**重生 `.gen` 之后**才现形的:本断言经 `disclosure_catalog` 读派生名录,
     #    名录不刷就看不见新 mutation。加面的人跑不到这条闸,只有跑全局生成器的人跑得到。
-    # 原 60 + Central Desk 八件 - 退役的 kanban_priority 一件 = 67。
-    check("PANEL_SURFACE 恰好 67(既有 59 + Central Desk 八件)",
+    # 原 60 + Central Desk 八件 - 退役的 priority/comment 两件 + infra_query 一件 = 67。
+    check("PANEL_SURFACE 恰好 67(既有 58 + Central Desk 八件 + infra_query)",
             len(BOT) == 67 and DESK <= BOT
             and "recall_notebook" in BOT
             and TEAM_DRAFTS <= BOT
@@ -173,7 +176,7 @@ def main():
                   "team_draft_create", "team_draft_list", "team_draft_get",
                   "team_draft_decide", "team_draft_apply",
                   "workitem_create", "workitem_get", "workitem_list", "workitem_accept",
-                  "kanban_comment", "kanban_complete", "kanban_block", "kanban_cancel",
+                  "kanban_complete", "kanban_block", "kanban_cancel",
                   "kanban_unblock", "kanban_reassign",
                   "kanban_subgraph", "kanban_card",
                   "cron_get", "cron_runs", "cron_run_output", "cron_status",
@@ -242,8 +245,8 @@ def main():
     check("② ' 咨询进手面:profile_ask ∈ HAND(同判据:N=1 同步不建卡)",
           P.CONSULT == {"profile_ask"} and P.CONSULT <= HAND,
           str(sorted(P.CONSULT - HAND)))
-    check("③ DEMOTED ∩ HAND == 作废/留痕 + HITL 解阻(失明第二半只开这些具名口)",
-          (DEM & HAND) == (UNDO | {"kanban_unblock"}) and UNDO == {"kanban_cancel", "kanban_comment"},
+    check("③ DEMOTED ∩ HAND == 作废 + HITL 解阻(失明第二半只开这些具名口)",
+          (DEM & HAND) == (UNDO | {"kanban_unblock"}) and UNDO == {"kanban_cancel"},
           str(sorted(DEM & HAND)))
     # ★ 旧断言 `DEMOTED.isdisjoint(HAND)` 与 `HAND_SURFACE ⊆ INTENTS` 双双被本轮作废 ——
     #   手面第一次有了**原语**(不是意图)。**不得只删不补**,补三条:
@@ -254,9 +257,9 @@ def main():
     # 中心 Memory 五件是**手侧无状态**这个存储形态的前提,不是顺手放宽(见 HAND_SURFACE 那条注释)。
     # 2026-08-11:非意图集 +CONSULT(profile_ask,ADR 0111)。同性质 —— 判过的例外:
     # 它是 N=1、同步、不建卡的咨询,按新判据不属于座舱专属。
-    check("ⓐ 手面里的非意图工具**恰好**是作废/留痕 + HITL 回复/解阻 + `/brain` 后台问答 + 中心 Memory + approval_prepare + architecture + 咨询(都是判过的例外,不是漂移)",
+    check("ⓐ 手面里的非意图工具**恰好**是作废 + HITL 回复/解阻 + `/brain` 后台问答 + 中心 Memory + approval_prepare + architecture/infra 路标 + 咨询(都是判过的例外,不是漂移)",
           (HAND - INT) == (UNDO | HAND_HITL | BRAIN_ASK | P.MEMORY_SPACE | APPROVAL
-                           | P.ARCHITECTURE | P.CONSULT),
+                           | P.ARCHITECTURE | INFRA | P.CONSULT),
           str(sorted(HAND - INT)))
     check("ⓑ 其余降级原语仍全在手面之外(claim/sweep/complete/block/改图/写记忆)",
           (DEM - UNDO - {"kanban_unblock"}).isdisjoint(HAND),
@@ -320,7 +323,7 @@ def main():
           set(P.surface_for("hand")) == HAND and set(P.surface_for("orchestrator")) == COCK)
     # 关键失明不变量:写/家务原语永不在手面。
     # 允许进手面的都从泄漏集里扣掉,且**每一条都指向一条判据**:
-    #   只读团队咨询(0041)· WorkItem intake(0084)· 规划(0089)· 作废/留痕 + 验收(本轮对称性)
+    #   只读团队咨询(0041)· WorkItem intake(0084)· 规划(0089)· 作废 + 验收(本轮对称性)
     #   · 议事与咨询(0111:同步、不建卡、不写 board,判据不再指向它们)。
     # ⚠️ `TEAM`/`CONSULT` 2026-08-11 从泄漏集里移出 —— **这不是把闸放松**:
     #    它们各自被上面 ② / ②' 两条**正断言**接管了,收回座舱一样会红。

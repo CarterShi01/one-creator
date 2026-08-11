@@ -315,15 +315,6 @@ def _with_duration(outcome, started_at):
 
 
 def _signal_runner_blocked(mcp, card, reason):
-    try:
-        mcp.call("kanban_comment", {
-            "task_id": card.get("id"),
-            "board": card.get("board"),
-            "body": "OC_RUNNER_ATTENTION\n%s" % reason,
-            "author": "oc-runner",
-        })
-    except McpError as error:
-        print(f"[oc run] runner attention comment 失败:{error}")
     signal = mcp.call("work_signal", {
         "task_id": card.get("id"),
         "run_id": card.get("run_id"),

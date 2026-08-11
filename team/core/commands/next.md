@@ -67,7 +67,8 @@ argument-hint: "(通常直接回车即可)"
 
 解阻、留痕、relay 结果都由 `work_respond` 一次做完,**不要再手动 `kanban_comment` + `kanban_unblock`**。
 
-用户选"我接手"时:不 respond,用 `kanban_comment` 记一条 takeover,这张卡转人工处理。
+用户选"我接手"时:先不 respond,让这张卡保持 blocked 作为可见留痕；人工处理完成后再用
+`work_respond` 回填结果并恢复同一张卡。不要写已经退役的自由评论流。
 
 ## 被推翻的判断怎么做(第 5 类)
 

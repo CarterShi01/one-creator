@@ -378,7 +378,7 @@ class WorkItemManager(Manager, owns=[WorkItem], profile="workitem-manager",
     def workitem_update(self, workitem_ref, title=None, objective=None, goal_refs=None,
                         success_criteria=None, constraints=None, labels=None,
                         execution_policy=None, autonomy=None, ask=None,
-                        expected_revision=None):
+                        expected_revision: int | None = None):
         """CAS 改**业务可编辑**字段。执行绑定(`runtime`)不对客户端开放。
 
         终态的 WorkItem 不可改 —— 那是 `status` 的 `transition_only` 与本方法
@@ -399,7 +399,8 @@ class WorkItemManager(Manager, owns=[WorkItem], profile="workitem-manager",
     @append(target=WorkItem, into="ledger", identity=LEDGER_IDENTITY, entries="entries",
             exposure="internal", precondition=cas("revision", "expected_revision"),
             approval=WriterHasWorkItemScope, revalidate=_VALIDATORS, writes=_WRITES)
-    def ledger_append(self, workitem_ref, entries=None, expected_revision=None, card_ref=None):
+    def ledger_append(self, workitem_ref, entries=None,
+                      expected_revision: int | None = None, card_ref=None):
         """关注点台账(ADR 0095)—— **用人当初写下的话**记录每条关注点怎样了。
 
         这是链路上**唯一一份写给人的摘要**。所以纪律是**词汇约束而不是"讲简单点"**:
@@ -443,7 +444,7 @@ class WorkItemManager(Manager, owns=[WorkItem], profile="workitem-manager",
     @amend(target=WorkItem, into="ledger", select="indexes", sets=("acked",),
            exposure="internal", precondition=cas("revision", "expected_revision"),
            approval=WriterHasWorkItemScope, revalidate=_VALIDATORS, writes=_WRITES)
-    def ledger_ack(self, workitem_ref, indexes=None, expected_revision=None):
+    def ledger_ack(self, workitem_ref, indexes=None, expected_revision: int | None = None):
         """把若干 `broken` 条目标记为人已处理(`/next` 第 5 类的收尾动作)。
 
         **`exposure="internal"`** —— 手面上的动词仍是 `workitem_ledger` 那一个
@@ -510,7 +511,7 @@ class WorkItemManager(Manager, owns=[WorkItem], profile="workitem-manager",
            approval=WriterHasWorkItemScope,     # 同上:saga 的持久化不该等人点头
            revalidate=_VALIDATORS, writes=_WRITES)
     def bind_runtime(self, workitem_ref, binding_state=None, root_card_ref=None,
-                     last_error=None, expected_revision=None):
+                     last_error=None, expected_revision: int | None = None):
         """落**执行绑定**的结果(saga 的持久化那一步)。
 
         `runtime` 是 server_managed + write_locked —— 工具面永远碰不到它,
@@ -547,7 +548,8 @@ class WorkItemManager(Manager, owns=[WorkItem], profile="workitem-manager",
                 sets=("artifact_index_ref",),
                 precondition=cas("revision", "expected_revision"),
                 approval=HumanConfirmation, revalidate=_VALIDATORS, writes=_WRITES)
-    def workitem_accept(self, workitem_ref, artifact_index_ref=None, expected_revision=None):
+    def workitem_accept(self, workitem_ref, artifact_index_ref=None,
+                        expected_revision: int | None = None):
         """盖章 —— 这件活做完了,证据是这份 Artifact Index。
 
         `artifact_index_ref` 走 `sets=` 而不是拆成第二次写:拆开会留下一个
@@ -599,7 +601,7 @@ class WorkItemManager(Manager, owns=[WorkItem], profile="workitem-manager",
                 exposure="hidden",
                 precondition=cas("revision", "expected_revision"),
                 approval=HumanConfirmation, revalidate=_VALIDATORS, writes=_WRITES)
-    def workitem_cancel(self, workitem_ref, expected_revision=None):
+    def workitem_cancel(self, workitem_ref, expected_revision: int | None = None):
         """取消 —— 连同 Backlog 中整棵 Card 子图一起作废。
 
         子图作废在状态迁移**之前**:归档失败就整件不迁,不留「WorkItem 已 canceled

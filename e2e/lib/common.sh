@@ -75,7 +75,7 @@ assert_eq()        { [ "$1" = "$2" ] || { CASE_ERR="expected '$2' got '$1' ($3)"
 assert_contains()  { case "$1" in *"$2"*) return 0;; *) CASE_ERR="'$1' missing '$2' ($3)"; return 1;; esac; }
 assert_nonempty()  { [ -n "${1// }" ] || { CASE_ERR="empty: $2"; return 1; }; }
 assert_json_ok()   { # <json> : true if not a transport/protocol error blob
-  case "$1" in *TRANSPORT_ERROR*|*PROTOCOL_ERROR*) CASE_ERR="mcp error: $1"; return 1;; esac; return 0; }
+  case "$1" in *TRANSPORT_ERROR*|*PROTOCOL_ERROR*|*TOOL_ERROR*) CASE_ERR="mcp error: $1"; return 1;; esac; return 0; }
 
 # ── Cost gate: the claude -p human-interaction mock (OFF by default) ──────────
 # Defense-in-depth: cc-mock.sh ALSO refuses unless OC_E2E_ALLOW_CC=1 (set only by

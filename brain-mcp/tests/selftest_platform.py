@@ -82,11 +82,12 @@ check("MCP 总闸:INTENTS == 各领域意图集合并集",
 #    (原注释写的是"两处",漏了 layering —— 2026-08-11 ADR 0111 那次正是被这个漏字绊到:
 #     前两处改了、这处没改,而当时的回归脚本又靠 grep 文本判红,把它藏了一轮。)
 # 2026-08-11(ADR 0111):非意图集 +`CONSULT`(profile_ask)——同性质的"判过的例外"。
-check("MCP 总闸:hand surface well-defined;非意图部分恰好是作废/留痕 + HITL 回复/解阻 + `/brain` 问脑 + 中心 Memory + approval_prepare + architecture 三件 + 咨询",
+check("MCP 总闸:hand surface well-defined;非意图部分恰好是作废/留痕 + HITL 回复/解阻 + `/brain` 问脑 + 中心 Memory + approval_prepare + architecture/infra 路标 + 咨询",
       P.surface_for("hand") == P.HAND_SURFACE
       and (P.HAND_SURFACE - P.INTENTS) == (set(P.UNDO_INTENTS) | set(P.HAND_HITL_INTENTS)
                                            | set(P.BRAIN_ASK_INTENTS) | set(P.MEMORY_SPACE)
                                            | set(P.APPROVAL) | set(P.ARCHITECTURE)
+                                           | set(P.INFRA)
                                            | set(P.CONSULT)),
       str(sorted(P.HAND_SURFACE - P.INTENTS)))
 check("MCP 总闸:orchestrator surface ⊇ hand(座舱含手面)",

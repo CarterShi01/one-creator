@@ -46,9 +46,20 @@ expectations:
   - name: cli-proxy-api-serving
     asserts: infra://cli-proxy-api
     probe: {kind: port, args: ["127.0.0.1", "8317"]}
-    severity: warn
+    severity: critical
     why: >-
       节点已有的 `container:oc-cli-proxy-api` 只证明**容器在**,不证明**它在服务** ——
       而所有模型调用都经这一层。容器起着但端口不通,正是 container 探针漏掉的那类故障
       (同 `gateway-default` 停 9 天的形状)。旧模型里一个节点只能有一条 check,
-      所以这条断言此前**无处安放**。同样先 warn,核实后升 critical。
+      所以这条断言此前**无处安放**。2026-08-12 已在 core-host 实证端口可连,
+      按 handoff 033 的判据升为 critical。
+
+  - name: brain-mcp-backlog-runtime-present
+    asserts: infra://brain-mcp-orchestrator
+    probe: {kind: cmd, args: ["docker exec oc-brain-mcp-orchestrator sh -lc 'command -v backlog >/dev/null && backlog --version >/dev/null'"]}
+    severity: critical
+    why: >-
+      Brain 的 Python 代码走 bind mount，日常 force-recreate 不会重建基础镜像。2026-08-12
+      Dockerfile 已安装 backlog.md、运行中的旧镜像却仍缺二进制：两个容器都健康，实际所有
+      Card 写路统一报 BacklogUnavailable。容器存活断言看不见这类“镜像能力落后代码”的假绿，
+      因而单独守住新 kanban authority 的运行时前提。

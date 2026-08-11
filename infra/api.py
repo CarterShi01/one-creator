@@ -24,6 +24,8 @@ _TWO_ARG_KINDS = ("backup-age", "port")
 # 具体对象;但**端口是稳定的**,而三条 socat 桥各自转一个端口(docker-compose.yml
 # 的 `bridge-socat-*`)。所以这三条只能按端口解析。
 _BRIDGE_BY_PORT = {
+    "2280": "l3-bridge",
+    "8100": "l3-bridge-top3",
     "8931": "bridge-socat-browser",
     "8951": "bridge-socat-win",
     "8971": "bridge-socat-cu",
@@ -398,10 +400,23 @@ def _is_gitignored(path):
     """
     import subprocess                                              # noqa: PLC0415
     try:
-        return subprocess.run(["git", "check-ignore", "-q", path], cwd=REPO,
-                              capture_output=True, timeout=5).returncode == 0
+        # Directory-only rules such as `/notebook/` do not match the spelling
+        # `notebook` when that independently restored directory is absent.
+        candidates = [path]
+        if path and not path.endswith("/"):
+            candidates.append(path + "/")
+        return any(
+            subprocess.run(["git", "check-ignore", "-q", candidate], cwd=REPO,
+                           capture_output=True, timeout=5).returncode == 0
+            for candidate in candidates
+        )
     except (OSError, subprocess.SubprocessError):
         return True
+
+
+def _declared_target(path):
+    """A repo path becomes `file://`; a typed authority URI stays typed."""
+    return path if "://" in path else "file://%s" % path
 
 
 def _split_endpoint(endpoint):
@@ -442,8 +457,8 @@ def _resolve_backing(endpoint, component_names):
     host, port = _split_endpoint(endpoint)
     if host in component_names:                       # 内网 DNS 名 == 组件名
         return "infra://%s" % host, "endpoint.host"
-    if ("${" in host or host.startswith("100.")) and port in _BRIDGE_BY_PORT:
-        return "infra://%s" % _BRIDGE_BY_PORT[port], "endpoint.port(tailnet 占位符)"
+    if ("${" in host or host.startswith(("100.", "172.18."))) and port in _BRIDGE_BY_PORT:
+        return "infra://%s" % _BRIDGE_BY_PORT[port], "endpoint.port(bridge)"
     if _is_external_host(host):
         return None, "external"                       # 公网 SaaS:正确地没有对象
     return None, "unresolved"
@@ -496,7 +511,7 @@ def edges(core_dir=None, catalog_path=None):
         for surface in component.get("surfaces") or []:
             out.append(_edge(ref, "exposes", surface, "components.surfaces"))
         for path in _declared_paths(component.get("declared_in")):
-            out.append(_edge(ref, "declared_by", "file://%s" % path,
+            out.append(_edge(ref, "declared_by", _declared_target(path),
                              "components.declared_in"))
     # `checked_via` 走 typed probe(而不是再解析一次字符串)—— 于是**声明的断言
     # 也贡献这条边**,不只是从节点字段派生的那些。

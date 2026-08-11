@@ -61,6 +61,10 @@ def _scope(board):
 
 class _Viewer:
     @staticmethod
+    def resolve():
+        return _PC.current_or(None)
+
+    @staticmethod
     def is_anonymous():
         return False
 
@@ -141,6 +145,10 @@ async def main():
     out_a = await pull("cc-a")
     ids_a = [c["id"] for c in out_a.get("awaiting") or []]
     check("[①] ★ 手 A 取到 ready 的父卡", parent in ids_a, ids_a)
+    run_a = next((c.get("run_id") for c in out_a.get("awaiting") or []
+                  if c.get("id") == parent), None)
+    check("[①] ★ work_next 同次领取就返回可用于 work_signal 的非空整数 run_id",
+          isinstance(run_a, int) and run_a > 0, run_a)
     check("[①] ★ 依赖未满足的子卡**不进**队列(DAG 真的在挡)", child not in ids_a, ids_a)
 
     # ── ② 并发:手 B 同时取,同一张卡不会被派两次 ──────────────────────────
@@ -158,6 +166,8 @@ async def main():
 
     held = LEASE.held_by(BOARD, parent)
     check("[③] 租约现在归 B", (held or {}).get("holder") == "u1/cc-b", held)
+    check("[③] 接管生成新 run_id(旧 run 立刻失效)",
+          str((held or {}).get("run_id")) != str(run_a), held)
 
     # ── ④ 迟到的 complete:A 带着旧 run 回来收卡 → 必须被拒且不写卡 ────────
 
@@ -172,6 +182,7 @@ async def main():
     # ── ⑤ B 正常收卡 → DAG 推进,子卡变 ready ─────────────────────────────
     os.environ["OC_HAND_LABEL"] = "cc-b"
     rid = (LEASE.held_by(BOARD, parent) or {}).get("run_id")
+    check("[⑤] 当前租约的 run_id 非空", rid is not None, rid)
     ok = await RW.signal(_io, _scope(BOARD), parent, rid, "done",
                          result="契约 v1", summary="给子卡:字段用 snake_case")
     check("[⑤] B 收卡成功", (ok.get("terminal") or {}).get("ok"), ok.get("terminal"))
@@ -201,6 +212,11 @@ async def main():
     check("[⑧] ★ 报 done 却没带交接 → 留下一条 handoff:missing 告警(不静默)",
           len(missing) == 1, "%d 条" % len(missing))
     check("[⑧] 卡仍然收掉了(不惩罚已干完的活)", body["status"] == "done", body["status"])
+
+    # ── ⑨ root 已被单卡归档/查不到时，WorkItem 级取消仍须幂等收敛 ──────────
+    canceled = R.cancel_subgraph("TASK-NOPE", board=BOARD)
+    check("[⑨] ★ root 缺席不把 WorkItem 永久锁死；整板无活卡时取消幂等成功",
+          canceled.get("ok") is True and not canceled.get("failed"), canceled)
 
     shutil.rmtree(tmp, ignore_errors=True)
     ok_n, n = sum(results), len(results)

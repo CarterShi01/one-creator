@@ -14,7 +14,7 @@ check 类型:
     python3 infra/infra-ops/doctor.py --selftest # 离线红绿例(不碰真环境)
 只读:doctor 报告漂移,绝不自动修(修是人/runbook 的事;自动修=又一个可能坏的执行面)。
 """
-import json, os, re, sys, subprocess, time
+import json, os, re, sys, subprocess, tempfile, time
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 REPO = os.path.dirname(os.path.dirname(HERE))   # infra/infra-ops/ → 仓库根
@@ -54,15 +54,64 @@ def check_gateway(profile):
     return running, f"gateway {profile} {'running' if running else 'NOT running'}"
 
 
+BACKUP_RECEIPT = os.path.join(".git", "oc-backup-last-success.json")
+
+
+def _git_output(path, *args):
+    try:
+        done = subprocess.run(["git", "-C", path, *args], capture_output=True,
+                              text=True, timeout=10)
+    except (OSError, subprocess.TimeoutExpired):
+        return None
+    return done.stdout.strip() if done.returncode == 0 else None
+
+
+def _backup_timestamp(path):
+    """Return (timestamp, evidence, error) for the latest successful backup.
+
+    New backup jobs leave a content-free receipt only after the remote ref has been
+    verified. Repositories not migrated to that contract retain the old commit-time
+    fallback. An existing but invalid/stale receipt never falls back: doing so could
+    turn an unpushed local commit into a green backup check.
+    """
+    receipt = os.path.join(path, BACKUP_RECEIPT)
+    if os.path.exists(receipt):
+        try:
+            with open(receipt, encoding="utf-8") as stream:
+                payload = json.load(stream)
+            head = _git_output(path, "rev-parse", "HEAD")
+            branch = _git_output(path, "symbolic-ref", "--quiet", "--short", "HEAD")
+            if payload.get("schema") != 1:
+                return None, None, "同步回执 schema 无效"
+            if not head or not branch:
+                return None, None, "无法读取当前 Git HEAD/分支"
+            if payload.get("head") != head or payload.get("branch") != branch:
+                return None, None, "同步回执与当前 Git HEAD/分支不一致"
+            timestamp = float(payload["remote_verified_at"])
+            if timestamp <= 0 or timestamp > time.time() + 300:
+                return None, None, "同步回执时间无效"
+            return timestamp, "远端同步", None
+        except (OSError, ValueError, TypeError, KeyError, json.JSONDecodeError):
+            return None, None, "同步回执损坏"
+
+    out = _git_output(path, "log", "-1", "--format=%ct")
+    if not out:
+        return None, None, "无 git 或无 commit"
+    try:
+        return float(out), "备份(commit 兼容模式)", None
+    except ValueError:
+        return None, None, "commit 时间无效"
+
+
 def check_backup_age(spec):
     d, max_h = spec.rsplit(":", 1)
     path = os.path.join(REPO, d)
-    rc, out = _sh(f"git -C '{path}' log -1 --format=%ct 2>/dev/null")
-    if rc != 0 or not out.strip():
-        return False, f"{d} 无 git 或无 commit"
-    age_h = (time.time() - int(out.strip())) / 3600
+    timestamp, evidence, error = _backup_timestamp(path)
+    if error:
+        return False, f"{d} {error}"
+    age_h = (time.time() - timestamp) / 3600
     ok = age_h <= float(max_h)
-    return ok, f"{d} 备份 {age_h:.1f}h 前(阈 {max_h}h)"
+    return ok, f"{d} {evidence} {age_h:.1f}h 前(阈 {max_h}h)"
 
 
 def check_port(spec):
@@ -333,6 +382,29 @@ def _selftest():
     chk("declared → skip", run_check("declared")[0] == "skip")
     chk("空 check → skip", run_check(None)[0] == "skip")
     chk("未知类型 → skip", run_check("bogus:x")[0] == "skip")
+
+    # backup-age 的新鲜度来自「已验证远端」回执,不是最后一次内容 commit。
+    with tempfile.TemporaryDirectory() as td:
+        subprocess.run(["git", "-C", td, "init", "-q"], check=True)
+        subprocess.run(["git", "-C", td, "config", "user.name", "doctor-selftest"], check=True)
+        subprocess.run(["git", "-C", td, "config", "user.email", "doctor@selftest.local"], check=True)
+        subprocess.run(["git", "-C", td, "commit", "-q", "--allow-empty", "-m", "fixture"], check=True)
+        head = _git_output(td, "rev-parse", "HEAD")
+        branch = _git_output(td, "symbolic-ref", "--quiet", "--short", "HEAD")
+        receipt = os.path.join(td, BACKUP_RECEIPT)
+        with open(receipt, "w", encoding="utf-8") as stream:
+            json.dump({"schema": 1, "branch": branch, "head": head,
+                       "remote_verified_at": time.time()}, stream)
+        stamp, evidence, error = _backup_timestamp(td)
+        chk("backup receipt 匹配 HEAD/分支 → 采用远端同步时间",
+            error is None and evidence == "远端同步" and time.time() - stamp < 5,
+            (stamp, evidence, error))
+        with open(receipt, "w", encoding="utf-8") as stream:
+            json.dump({"schema": 1, "branch": branch, "head": "0" * 40,
+                       "remote_verified_at": time.time()}, stream)
+        stamp, evidence, error = _backup_timestamp(td)
+        chk("backup receipt 与 HEAD 不一致 → 标红且不退回 commit 时间",
+            stamp is None and "不一致" in str(error), (stamp, evidence, error))
 
     # ── 自指禁令(2026-07-27 fork bomb 的防线)────────────────────────────────
     # 判据要**证明它真的没执行**,而不只是返回 red:所以挑一条"若执行必 rc=0"的命令,

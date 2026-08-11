@@ -1,8 +1,9 @@
 import { defineConfig, devices } from "@playwright/test";
 
-const browser = process.env.CI
-  ? { ...devices["Desktop Chrome"] }
-  : { ...devices["Desktop Edge"], channel: "msedge" as const };
+const useSystemEdge = !process.env.CI && process.platform === "win32";
+const browser = useSystemEdge
+  ? { ...devices["Desktop Edge"], channel: "msedge" as const }
+  : { ...devices["Desktop Chrome"] };
 
 /**
  * 视觉/布局回归门禁(P3)。
@@ -14,9 +15,9 @@ const browser = process.env.CI
  * 谁都不会每天故意把窗口拖窄,所以它必须由机器每次替你拖一遍。
  *
  * ## 为什么用系统 Edge 而不是 `playwright install`
- * `channel: "msedge"` 直接用机器上已有的 Edge,省掉 ~150MB 的浏览器下载。
- * 这台是本地 Windows 开发机,Edge 一定在。CI 上如果没有,再换回 chromium 并加下载步骤
- * —— 但别为了 CI 的假设先在本地付一次下载。
+ * Windows 本地用系统 Edge，Linux/macOS 与 CI 用 Playwright Chromium。不能把
+ * “非 CI”当成“Windows”——那会在 Linux 开发机上硬找 `/opt/microsoft/msedge`，
+ * 让整套测试在 4ms 内假失败。
  *
  * ## 确定性
  * · `VITE_OC_OFFLINE=1`:走 fixture,不依赖 bus / 私域是否活着;
@@ -44,7 +45,7 @@ export default defineConfig({
 
   projects: [
     {
-      name: process.env.CI ? "chromium" : "edge",
+      name: useSystemEdge ? "edge" : "chromium",
       use: browser,
     },
   ],

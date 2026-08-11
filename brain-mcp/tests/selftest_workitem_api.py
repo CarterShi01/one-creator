@@ -11,8 +11,10 @@ import typing
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, os.path.dirname(HERE))
 import _paths  # noqa: F401,E402
+import citizen_reflect as REFLECT  # noqa: E402
 import mutation_contract as MUTATION  # noqa: E402
 import workitem_api  # noqa: E402
+from workitem.manager import WorkItemManager  # noqa: E402
 from workitem_errors import WorkItemConflict  # noqa: E402
 
 
@@ -131,6 +133,10 @@ def main():
         "workitem_ledger",
     }
     assert set(cockpit.tools) == expected, sorted(set(cockpit.tools) ^ expected)
+    specs = {row["name"]: row for row in REFLECT.tool_specs(WorkItemManager)}
+    for name in ("workitem_update", "workitem_accept", "workitem_cancel"):
+        revision = specs[name]["inputSchema"]["properties"]["expected_revision"]
+        assert revision["type"] == "integer", (name, revision)
 
     async def exercise():
         # ★ 2026-08-10:改成**按名传参**。原来是十个位置参数,而 G5 之后签名由

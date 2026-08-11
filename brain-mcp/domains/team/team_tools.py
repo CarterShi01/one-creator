@@ -154,6 +154,22 @@ def _bigrams(text):
             if any("一" <= c <= "鿿" for c in s[i:i + 2])}
 
 
+def _consult_intent(question):
+    """Remove the routing-question wrapper before matching role descriptions.
+
+    MCP callers commonly send ``这个任务该派给谁:实际任务``. Scoring the prefix makes
+    generic orchestrator/consult profiles outrank the role that owns the actual work.
+    Only strip when the left side clearly asks for routing, so ordinary colons inside a
+    task remain meaningful.
+    """
+    q = (question or "").strip()
+    match = re.match(r"^(.*?)([:：])(.*)$", q)
+    left, separator, right = match.groups() if match else (q, "", "")
+    if separator and right.strip() and re.search(r"派给|哪个角色|谁来|谁做|profile|角色名", left, re.I):
+        return right.strip()
+    return q
+
+
 def consult(question, max_roles=6):
     """大脑提供决策信息(ADR 0020 咨询面,Zone 0 只读):给一句意图,返回
     ① 候选角色(roster 相关度排序)② 能力缺口提示(旧治理清单已移除)。
@@ -166,8 +182,9 @@ def consult(question, max_roles=6):
     roster = _load_roster()
     if not roster:
         return {"error": "roster 读不到(team/roster.yaml 未挂载?设 OC_TEAM_DIR)"}
-    qbi = _bigrams(q)
-    words = [w for w in re.split(r"[\s,，。、:：;；/()()]+", q.lower())
+    intent = _consult_intent(q)
+    qbi = _bigrams(intent)
+    words = [w for w in re.split(r"[\s,，。、:：;；/()()]+", intent.lower())
              if len(w) >= 2 and w not in _CONSULT_STOP]
     scored = []
     for x in roster:

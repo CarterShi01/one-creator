@@ -1,7 +1,8 @@
 import { useEffect, useState } from "react";
 import {
-  Archive, CheckCircle2, CircleSlash2, LoaderCircle, MessageSquareText, X,
+  Archive, CheckCircle2, CircleSlash2, LoaderCircle, X,
 } from "lucide-react";
+import type { LucideIcon } from "lucide-react";
 import type {
   BoardActionRequest,
   BoardCardDetail,
@@ -18,7 +19,6 @@ export function BoardCardDrawer({ board, cardId, canWrite, onClose, onChanged }:
   const [detail, setDetail] = useState<BoardCardDetail | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
-  const [comment, setComment] = useState("");
   const [result, setResult] = useState("");
   const [reason, setReason] = useState("");
   const [pending, setPending] = useState<BoardActionRequest | null>(null);
@@ -53,9 +53,7 @@ export function BoardCardDrawer({ board, cardId, canWrite, onClose, onChanged }:
   const preview = (action: BoardActionRequest["action"]): void => {
     if (!detail) return;
     setNotice(null);
-    if (action === "board.comment" && comment.trim()) {
-      setPending({ action, board, task_id: cardId, body: comment.trim() });
-    } else if (action === "board.complete" && detail.run_id != null && result.trim()) {
+    if (action === "board.complete" && detail.run_id != null && result.trim()) {
       setPending({
         action, board, task_id: cardId, result: result.trim(), expected_run_id: detail.run_id,
       });
@@ -63,8 +61,8 @@ export function BoardCardDrawer({ board, cardId, canWrite, onClose, onChanged }:
       setPending({
         action, board, task_id: cardId, reason: reason.trim(), expected_run_id: detail.run_id,
       });
-    } else if (action === "board.cancel") {
-      setPending({ action, board, task_id: cardId });
+    } else if (action === "board.cancel" && reason.trim()) {
+      setPending({ action, board, task_id: cardId, reason: reason.trim() });
     }
   };
 
@@ -82,7 +80,6 @@ export function BoardCardDrawer({ board, cardId, canWrite, onClose, onChanged }:
       } else {
         setNoticeTone("ok");
         setNotice("动作已由 Hermes 权威应用。");
-        setComment("");
         setResult("");
         setReason("");
       }
@@ -154,18 +151,15 @@ export function BoardCardDrawer({ board, cardId, canWrite, onClose, onChanged }:
               {canWrite ? (
                 <section className="grid gap-3 border-t pt-3" aria-label="Card 动作" style={{ borderColor: "var(--line)" }}>
                   <span className="oc-eyebrow">推进 Card</span>
-                  <ActionInput label="评论" value={comment} onChange={setComment} rows={2}
-                    actionLabel="预览评论" icon={MessageSquareText}
-                    disabled={!comment.trim()} onPreview={() => preview("board.comment")} />
                   <ActionInput label="完成结果" value={result} onChange={setResult} rows={3}
                     actionLabel="预览完成" icon={CheckCircle2}
                     disabled={detail.run_id == null || !result.trim()} onPreview={() => preview("board.complete")} />
-                  <ActionInput label="阻塞原因" value={reason} onChange={setReason} rows={2}
+                  <ActionInput label="阻塞 / 作废原因" value={reason} onChange={setReason} rows={2}
                     actionLabel="预览阻塞" icon={CircleSlash2}
                     disabled={detail.run_id == null || !reason.trim()} onPreview={() => preview("board.block")} />
                   {detail.run_id == null && <span className="text-xs" style={{ color: "var(--muted)" }}>当前没有活跃 run，不能完成或阻塞。</span>}
-                  <button type="button" className="oc-btn w-fit" onClick={() => preview("board.cancel")}>
-                    <Archive size={13} aria-hidden />预览取消
+                  <button type="button" className="oc-btn w-fit" disabled={!reason.trim()} onClick={() => preview("board.cancel")}>
+                    <Archive size={13} aria-hidden />预览作废
                   </button>
                 </section>
               ) : (
@@ -197,19 +191,18 @@ export function BoardCardDrawer({ board, cardId, canWrite, onClose, onChanged }:
 }
 
 const ACTION_LABEL: Record<BoardActionRequest["action"], string> = {
-  "board.comment": "追加评论",
   "board.complete": "完成 Card",
   "board.block": "阻塞 Card",
-  "board.cancel": "取消 Card",
+  "board.cancel": "作废 Card",
   "board.unblock": "放行 Card",
   "board.reassign": "改指派",
   "board.respond": "回答待人项",
 };
 
 function actionContent(action: BoardActionRequest): string {
-  if (action.action === "board.comment") return action.body;
   if (action.action === "board.complete") return action.result;
   if (action.action === "board.block") return action.reason;
+  if (action.action === "board.cancel") return action.reason;
   if (action.action === "board.unblock") {
     // 说清它落在哪一格 —— 放行 ≠ 立刻有手接,依赖没满足时它停在 todo。
     return action.reason
@@ -244,7 +237,7 @@ function ActionInput({ label, value, onChange, rows, actionLabel, icon: Icon, di
   onChange: (value: string) => void;
   rows: number;
   actionLabel: string;
-  icon: typeof MessageSquareText;
+  icon: LucideIcon;
   disabled: boolean;
   onPreview: () => void;
 }) {

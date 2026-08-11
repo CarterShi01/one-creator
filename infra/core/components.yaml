@@ -279,6 +279,28 @@ components:
     doctor: { check: "container:oc-bridge-socat-cu" }
     recovery: { how: "infra/infra-ops/up.sh;IP 变了先核 Windows 端 `tailscale ip -4`", data: none }
 
+  # ── L3 常驻 HTTP 能力桥(2026-08-12 core-host 实证)──────────────────────────
+  # catalog 的 Dify / Idea Factory 端点并不是无主的 172.18.0.1 端口；它们由
+  # agentgateway 副栈的两个 host-network socat sidecar 转到 L3 承载机。
+  - name: l3-bridge
+    layer: compose
+    area: info-gateway
+    category: mechanism
+    domain: io-access
+    declared_in: external/gateway/agentgateway/docker-compose.agentgateway.yml
+    critical: false
+    doctor: { check: "container:oc-l3-bridge" }
+    recovery: { how: "docker compose -f external/gateway/agentgateway/docker-compose.agentgateway.yml up -d l3-bridge", data: ".env 的 L3_HOST_IP" }
+  - name: l3-bridge-top3
+    layer: compose
+    area: info-gateway
+    category: mechanism
+    domain: io-access
+    declared_in: external/gateway/agentgateway/docker-compose.agentgateway.yml
+    critical: false
+    doctor: { check: "container:oc-l3-bridge-top3" }
+    recovery: { how: "docker compose -f external/gateway/agentgateway/docker-compose.agentgateway.yml up -d l3-bridge-top3", data: ".env 的 L3_HOST_IP" }
+
   # ── compose profile 门控的选装服务(2026-08-11 补录)────────────────────────
   # 这两条带 `profiles:`,**`up.sh` 的裸 `docker compose up -d` 不会起它们** ——
   # 所以探针只能是 `declared`:写 `container:` 会让没开该 profile 的机器天天红(假红)。

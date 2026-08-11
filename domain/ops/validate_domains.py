@@ -262,6 +262,20 @@ def _reflected_registrations(path_spec: str):
                     and call.args and isinstance(call.args[0], ast.Constant)
                     and isinstance(call.args[0].value, str)):
                 imported[node.targets[0].id] = call.args[0].value
+        # 顶层域名可能与 brain-mcp 的扁平 adapter 同名(`infra` 就真实撞了)。
+        # 生产 binding 因此经 `_repo.<domain>_manager()` 做无冲突加载；离线闸不能
+        # 为了看懂它而 import 整个 Brain，但这个显式零参数调用已经足够静态还原
+        # 到 `<domain>/manager.py`。不认这一形状会把线上已注册的工具诬告成未暴露。
+        if (isinstance(node, ast.Assign) and len(node.targets) == 1
+                and isinstance(node.targets[0], ast.Name)
+                and isinstance(node.value, ast.Call)
+                and isinstance(node.value.func, ast.Attribute)
+                and isinstance(node.value.func.value, ast.Name)
+                and node.value.func.value.id == "_repo"
+                and node.value.func.attr.endswith("_manager")
+                and not node.value.args and not node.value.keywords):
+            domain = node.value.func.attr[:-len("_manager")]
+            imported[node.targets[0].id] = domain + ".manager"
     out = []
     for node in ast.walk(tree):
         if not isinstance(node, ast.Call):

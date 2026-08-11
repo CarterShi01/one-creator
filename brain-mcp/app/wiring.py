@@ -200,7 +200,35 @@ def _wire_workitem_citizen(service=None, store=None):
 
     def _cancel_subgraph(manifest):
         service = _service()
-        board, card_id = service._card_parts(manifest)
+        runtime = manifest.get("runtime") or {}
+        board_ref = str(runtime.get("board_ref") or "")
+        root_ref = str(runtime.get("root_card_ref") or "")
+        if root_ref and root_ref.startswith(board_ref + "/"):
+            board, card_id = service._card_parts(manifest)
+            return service.kanban().cancel_subgraph(card_id, board=board)
+
+        # 绑 root 失败的 WorkItem 仍必须能被人取消。旧接线一上来调用
+        # `_card_parts()`，会把这种 durable recovery state 永久锁成 active。
+        # 先按 bind_root 的幂等 marker 找可能已经落下的半成品卡；没有板/没有卡
+        # 就是“无执行子图可清”，可以继续做 WorkItem 状态迁移与 Context 退役。
+        if runtime.get("binding_state") != "failed" or not board_ref.startswith("kanban://"):
+            service._card_parts(manifest)       # 保留原有 validation 错误形状
+        board = board_ref[len("kanban://"):]
+        kanban = service.kanban()
+        if not kanban.board_known(board):
+            return {"ok": True, "root_id": None, "archived": [], "failed": []}
+        marker = "oc-workitem:%s" % manifest.get("id")
+        found = kanban.find_by_created_by(marker, board=board, include_archived=True)
+        if found.get("error"):
+            return {"error": found["error"]}
+        cards = list(found.get("cards") or [])
+        if len(cards) > 1:
+            return {"error": "multiple Backlog Cards share WorkItem marker"}
+        if not cards:
+            return {"ok": True, "root_id": None, "archived": [], "failed": []}
+        card_id = cards[0].get("id")
+        if not card_id:
+            return {"error": "WorkItem marker Card has no id"}
         return service.kanban().cancel_subgraph(card_id, board=board)
 
     configure_ports(

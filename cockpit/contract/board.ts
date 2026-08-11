@@ -203,7 +203,6 @@ interface BoardActionTarget {
 }
 
 export type BoardActionRequest =
-  | (BoardActionTarget & { action: "board.comment"; body: string })
   | (BoardActionTarget & {
       action: "board.complete";
       result: string;
@@ -215,7 +214,7 @@ export type BoardActionRequest =
       reason: string;
       expected_run_id: number;
     })
-  | (BoardActionTarget & { action: "board.cancel" })
+  | (BoardActionTarget & { action: "board.cancel"; reason: string })
   // ★ 放行三动作的 `expected_run_id` 是**可选**的,与 Brain 签名一致 —— 这不是放松守卫。
   //   complete/block 必然作用在一张**在跑**的卡上,故必有 run;而 blocked 卡可能从未跑过
   //   (`gate: human` 的人闸卡就是),要求它反而会让这类卡永远解不开。
@@ -250,7 +249,6 @@ export type BoardActionRequest =
  * 生成物/手写表加了成员却忘了补 union,`tsc` 在这里当场红,而不是等用户点完才发现没落盘。
  */
 const _BOARD_ACTION_SHAPES = {
-  "board.comment": {} as Extract<BoardActionRequest, { action: "board.comment" }>,
   "board.complete": {} as Extract<BoardActionRequest, { action: "board.complete" }>,
   "board.block": {} as Extract<BoardActionRequest, { action: "board.block" }>,
   "board.cancel": {} as Extract<BoardActionRequest, { action: "board.cancel" }>,

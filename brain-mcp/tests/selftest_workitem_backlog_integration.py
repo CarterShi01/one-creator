@@ -63,13 +63,20 @@ def draft():
 def main():
     root = tempfile.mkdtemp(prefix="oc-wi-backlog-integration-")
     calls = []
-    original_create, original_edit = B.create_card, B.edit_card
+    original_init, original_create, original_edit = B.init_unit, B.create_card, B.edit_card
     try:
         units = os.path.join(root, "units")
         B.register_memory_space(
             projects=lambda: [], units=lambda _project: [],
             unit_dir=lambda project, unit: os.path.join(units, project, unit),
         )
+
+        # `create_with_root` provisions the unit before writing the root card.  Stub that
+        # transport seam as well as create/edit: this test deliberately proves the OC
+        # identity/saga wiring on a bare host, not the separately gated Backlog binary.
+        B.init_unit = lambda project, unit, name=None: {
+            "ok": True, "statuses": list(B.OC_STATUSES),
+        }
 
         def create_card(project, unit, title, **kwargs):
             calls.append(("create", project, unit, title, kwargs))
@@ -107,7 +114,7 @@ def main():
         print("PASS WorkItem→two-segment board→Backlog unit root binding")
         return 0
     finally:
-        B.create_card, B.edit_card = original_create, original_edit
+        B.init_unit, B.create_card, B.edit_card = original_init, original_create, original_edit
         shutil.rmtree(root, ignore_errors=True)
 
 

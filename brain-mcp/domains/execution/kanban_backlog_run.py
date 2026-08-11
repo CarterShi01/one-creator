@@ -513,8 +513,17 @@ def cancel_subgraph(root_id, board=None, db_path=None, limit=1000):
     `truncated` 必须当错处理:图超限意味着**没看全**,而"没看全就作废"会留下活卡。
     """
     graph = F.subgraph(root_id, board=board, limit=limit)
-    if graph.get("error") or graph.get("truncated"):
-        return {"error": graph.get("error") or "WorkItem graph exceeds cancellation limit"}
+    if graph.get("truncated"):
+        return {"error": "WorkItem graph exceeds cancellation limit"}
+    if graph.get("error"):
+        # 单卡 cancel 可能已先把 root 归档。此时 WorkItem 仍 active，之后再做
+        # workitem_cancel 不该永远卡在 “unknown root”。一活一板保证整块 unit
+        # 只属于这一件 WorkItem，因此 root 缺席时可安全退化为枚举板上剩余活卡；
+        # 若一张都没有就是幂等成功。不能对未知/非法板这么做。
+        if not F.board_known(board):
+            return {"error": graph.get("error")}
+        cards = F.list_cards(board=board, limit=limit).get("cards") or []
+        graph = {"cards": [{**card, "depth": 0} for card in cards]}
     project, unit = F._split(board)
     active = [c for c in graph.get("cards") or []
               if c.get("status") not in ("done", "archived")]

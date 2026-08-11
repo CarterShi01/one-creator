@@ -71,13 +71,12 @@ def _project_live_boards(project_board):
     2026-08-11(ADR 0112):从 `live_boards` 换到 `pickup_boards`,顺带修掉
     「`live_boards` 不按项目过滤、把别的项目的板也扫进来」这处既存越界。
     """
-    boards = [project_board]
     try:
         from workitem_boards import pickup_boards
         scanned, _truncated, _dropped = pickup_boards(project_board)
     except Exception:  # noqa: BLE001
-        return boards
-    return sorted(set(scanned) | {project_board})
+        return []
+    return sorted(set(scanned))
 
 
 def _mine_across_boards(roles, status, project_board, limit=50):

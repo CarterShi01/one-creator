@@ -35,6 +35,7 @@ import work_api  # noqa: E402   (EXECUTE 纵切)
 import squad_api  # noqa: E402  (每项目 squad 中心化读写,ADR 0039;座舱面 — /team enable/disable 是 founder 动作,不破 worker 9-意图失明 ADR 0011;worker JIT 物化是否需 squad_get 待 P2)
 import learn_api  # noqa: E402  (LEARN 纵切)
 import architecture_api  # noqa: E402 (系统全景查询,只读)
+import infra_api  # noqa: E402 (基础设施声明图/规程差集,只读)
 import recall_api  # noqa: E402 (RECALL 横切只读)
 import notebook_api  # noqa: E402 (行动面 §8:笔记收件箱写入面,座舱/Bot only)
 import memory_api  # noqa: E402 (storage-convergence M1c:中心 Memory 空间 —— 手侧 cache 的写回口)
@@ -136,6 +137,8 @@ if PERSONA.LEARN_INTENTS <= _surface:
 if PERSONA.RECALL_INTENTS <= _surface:
     recall_api.register(mcp, io=_io, persona=_per)
     architecture_api.register(mcp, io=_io, persona=_per)
+if PERSONA.INFRA & _surface:
+    infra_api.register(mcp, io=_io, persona=_per)
 # 笔记面(行动面 §8):写(notebook_capture)给座舱 + Panel Bot,**不给手** —— 手的沉淀走
 # learn_deposit 落项目记忆,个人笔记是创始人的资产,不是执行手的写入目标。
 # 读(recall_notebook)在座舱面已由 recall_api 登记;Bot 面只要笔记这一样、不吃整组 RECALL,
@@ -228,10 +231,10 @@ if PERSONA.CONSULT <= _surface:
     profile_ask.register(mcp, io=_io, persona=_per)
 # 原始看板/家务原语。闸键用 `&` + `tools=` 交集,**不能再是 `<=`**(同 WorkItem/cron/agent 那条教训)。
 #
-# ⚠️ 非顺利路径 W1 之后,手面也有两件(`kanban_cancel` / `kanban_comment`,创建/撤销对称)。
+# ⚠️ 非顺利路径 W1 之后,手面也有 `kanban_cancel`(创建/作废对称)。
 #   旧写法是 `if DEMOTED <= _surface: ... elif BOT_PRIMITIVES <= _surface: ...` —— 手面
-#   **两个分支都不成立**(13 件里只有 2 件、BOT_PRIMITIVES 也不是子集),于是
-#   `cockpit_api` 整块不注册,那两件在 wire 上**根本不出现**。
+#   **两个分支都不成立**(整组并非子集),于是 `cockpit_api` 整块不注册,
+#   手面的作废口在 wire 上**根本不出现**。
 #   这正是 ADR 0084 那个坑的第三次出现:面改对了,注册闸没跟上,而且失败是静默的。
 _primitive_tools = (PERSONA.DEMOTED | PERSONA.BOT_PRIMITIVES) & _surface
 if _primitive_tools:

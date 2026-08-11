@@ -17,7 +17,13 @@ import os
 import subprocess
 import sys
 
-sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+# 本脚本从 brain-mcp/ 根移进 offline/housekeeping 后，原来的同目录注入只会让
+# housekeeping 自己可导入，重构后的 domains/project/projects_registry.py 不再可见。
+# 所有其它离线入口与 selftest 都经根级 `_paths` 建立扁平导入面；这里必须走同一条。
+_BRAIN_ROOT = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
+if _BRAIN_ROOT not in sys.path:
+    sys.path.insert(0, _BRAIN_ROOT)
+import _paths  # noqa: F401,E402
 import projects_registry as R  # noqa: E402
 
 

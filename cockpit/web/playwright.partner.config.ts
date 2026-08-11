@@ -1,8 +1,9 @@
 import { defineConfig, devices } from "@playwright/test";
 
-const browser = process.env.CI
-  ? { ...devices["Desktop Chrome"] }
-  : { ...devices["Desktop Edge"], channel: "msedge" as const };
+const useSystemEdge = !process.env.CI && process.platform === "win32";
+const browser = useSystemEdge
+  ? { ...devices["Desktop Edge"], channel: "msedge" as const }
+  : { ...devices["Desktop Chrome"] };
 
 export default defineConfig({
   testDir: "./e2e",
@@ -14,7 +15,7 @@ export default defineConfig({
     trace: "retain-on-failure",
     screenshot: "only-on-failure",
   },
-  projects: [{ name: process.env.CI ? "chromium" : "edge", use: browser }],
+  projects: [{ name: useSystemEdge ? "edge" : "chromium", use: browser }],
   expect: {
     toHaveScreenshot: { maxDiffPixelRatio: 0.002 },
   },

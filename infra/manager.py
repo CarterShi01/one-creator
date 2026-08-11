@@ -33,8 +33,8 @@ ADR 0114 的判据:**有写口 ⇒ 反射成 typed 工具**(强类型保障值�
 那不是单个公民说得清的事。见 `infra/model.py` 末段。
 """
 from domain import CitizenError, Manager, compile
-from infra import api
-from infra.model import Component, Expectation, Hand, Machine, Procedure
+from . import api
+from .model import Component, Expectation, Hand, Machine, Procedure
 
 
 def _overview(edges):
@@ -100,6 +100,8 @@ class InfraManager(Manager, owns=[Machine, Hand, Component, Expectation, Procedu
                        "summary": ("Machine、Hand 与 Component 的基础设施 as-code 声明域。"),
                        "truth_kind": "declaration-yaml",
                        "public_read_boundary": "infra/api.py",
+                       "api_bindings": ["brain-mcp/app/infra_api.py"],
+                       "mutation_api_binding": "brain-mcp/app/infra_api.py",
                        "hand": "hermes",
                        "skills": ["infra-ops-lifecycle"],
                        # ★ `mutate` 已按 ADR 0104 删除 —— 全仓唯一一处

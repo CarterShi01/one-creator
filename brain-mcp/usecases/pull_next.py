@@ -24,7 +24,10 @@ async def run(io, pickup_boards, project=None, board=None, executor=None, ctx=No
 
     if VIEWER_mod.is_anonymous():
         return VIEWER_mod.deny("work_next")
-    viewer = PC_mod.current_or(None)
+    # 逐请求 principal 为空的本地/tailnet 调用必须回落到部署 principal。
+    # 直接读 PC 会得到 None，随后租约 holder 变成 "?"，而 work_signal 的写闸
+    # fail-closed 拒绝 no-holder —— 表面领到了卡，实际上永远收不了。
+    viewer = VIEWER_mod.resolve()
 
     boards, truncated, dropped = await io(pickup_boards, sc["board"], viewer)
     raw = await io(K_mod.awaiting_hand_multi, boards)
