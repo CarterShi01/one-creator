@@ -11,11 +11,10 @@ happy-path 下 board 控制态由 bridge 原生改(complete/block,ADR 0010)、�
 这些工具体里**刻意没有**额外 persona 早退;边界由 server.py 的注册闸 +
 `tools=` 交集守。别顺手把早退加回来 —— 那会让面开了而工具仍然拒。
 
-注:底层 helper(K.complete/block/claim/comment/cancel、HK.sweep、M.write/ingest_adr)在 kanban_tools/
-housekeeping/memory_tools 里**始终导出**,bridge/housekeeping/plan_tools 直调它们(不经 MCP)——本模块只是
-把其中一部分包成 MCP 工具,移除 wrapper 不影响那些原生路径。
+注:底层 helper(K.complete/block/cancel、M.write/ingest_adr)在 kanban_tools/memory_tools 里
+**始终导出**,plan_tools 直调它们(不经 MCP)——本模块只是把其中一部分包成 MCP 工具,
+移除 wrapper 不影响那些原生路径。
 """
-import housekeeping as HK
 import kanban_tools as K
 import memory_tools as M
 import mutation_contract as MUTATION
@@ -166,17 +165,10 @@ def register(mcp, *, io, persona=None, tools=None):
         trace = await io(_override_trace, sc["board"], task_id, reason)
         return {**(r if isinstance(r, dict) else {"result": r}), "override_trace": trace}
 
-    @expose("kanban_sweep")
-    async def kanban_sweep(project: str | None = None, board: str | None = None,
-                           ctx: Context | None = None) -> dict:
-        """(座舱/家务)确定性 housekeeping(ADR 0009):reclaim 崩溃/超时 running + promote 依赖就绪 todo。
-        **零编排零 spawn**。可由 Hermes 或 cron 在 idle 跑;普通完成链已自动 promote。"""
-        if not PERSONA.is_orchestrator():
-            return PERSONA.denied("kanban_sweep")
-        sc = await P.resolve(ctx, project=project, board=board)
-        if "error" in sc:
-            return sc
-        return {"project": sc["board"], "via": sc["via"], **(await io(HK.sweep, board=sc["board"]))}
+    # 删于 2026-08-11:`kanban_sweep`(ADR 0112)。它是 `housekeeping.sweep` 的座舱口,
+    # 而那趟 sweep 的两件事在新执行面上都没有了对应动作:reclaim 由租约 TTL 在事务内
+    # 自动淘汰,promote 则**根本不存在** —— `ready` 是 DAG 现算的派生量,不是存出来的状态。
+    # 留一个按下去什么都不做的按钮比没有按钮更坏。
 
     # ── 创始人放行面(补 ADR 0083 P3)──────────────────────────────────────────
     # 0083 §3 把这三件记为「Brain 侧当前确实没有对应工具」→ P3 不做。那是**功能缺口不是

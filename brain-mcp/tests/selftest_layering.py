@@ -213,7 +213,10 @@ ADAPTERS = {
     "learn_api.py": ["deposit_learning"],
     "recall_api.py": ["memory_tools", "notebook_tools", "kanban_tools"],
     "context_read.py": ["context_reader"],
-    "cockpit_api.py": ["kanban_tools", "memory_tools", "housekeeping"],
+    # `housekeeping` 删于 2026-08-11(ADR 0112):那趟 sweep 的两件事在新执行面上没有
+    # 对应动作(reclaim → 租约 TTL 事务内自动淘汰;promote → `ready` 是 DAG 现算的派生量),
+    # `kanban_sweep` 这个座舱口随之退。
+    "cockpit_api.py": ["kanban_tools", "memory_tools"],
     "records_api.py": ["records_tools"],
     "sessions_api.py": ["session_tools"],
     "workitem_api.py": ["workitem_service"],

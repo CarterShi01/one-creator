@@ -73,6 +73,31 @@ auto-company 那批提案已有出处(见「目标层/组合层治理」节的�
   死板照旧永不回落 —— 所以那层补偿**仍要留着**,判据与 `kanban_export` 暂留、
   以及 11 个选测钉死 `hermes` 完全一致:**等彻底不支持 Hermes 后端时,三者一起退。**
 
+## run 回执断供 —— `run_outcomes.sync()` 已无触发点,且它的词汇表也对不上新事件流
+
+- **状态**:开放(功能缺口)· **发现**:2026-08-11,退 housekeeping 时(ADR 0112)
+- **堵点**:这条**不是**退 housekeeping 造成的,是它照出来的 —— 退役前就已经全量空转:
+  1. **没有触发点了。** `run_outcomes.sync()` 的唯一生产调用点是 `housekeeping.sweep()`
+     (5 分钟 cron)。brief §2 只清点了 sweep 的 reclaim / promote 两件,**漏了第三件**
+     (closed run → metadata-only Records)。而那两件在新执行面上都有更好的接班人
+     (租约 TTL / DAG 现算),**第三件没有**。
+  2. **就算有触发点也编不出记录。** `run_outcomes._OUTCOME` 的键是 Hermes 的 attempt 词汇
+     (`completed`/`reclaimed`/`crashed`/`timed_out`/…),而新的 `run_outbox.closed_runs()`
+     从 OUTBOX 终态事件派生,`outcome` 只有 **`done` / `fail`** 两个值 —— 一个都对不上,
+     `compile_run()` 对每一行都返 `None`,全部计入 `skipped`。
+  3. **时间戳格式也对不上。** `_iso_utc()` 收 epoch 整数,`run_outbox` 写的是 ISO 串
+     (`_now()` = `"%Y-%m-%dT%H:%M:%SZ"`),`int()` 抛 → 返 None → 同样跳过。
+     换句话说 ①②③ 任意一条单独成立,回执就是 0 —— 三条同时成立。
+- **另注**:那条 cron 在被删之前 `last_status` 一直是 `error`,指向 restructure 前的旧路径
+  `brain-mcp/bridge/housekeeping/housekeeping_tick.py`,自目录重排起就没跑成过一次。
+  所以"退它"在事实上没有减少任何在跑的东西。
+- **下一步**(需要设计裁决,别自己发明):① run 回执还要不要?要的话 ② 词汇表按
+  `done`/`fail` 重写 + `_iso_utc` 认 ISO 串;③ 触发点挂哪 —— 挂在 `complete`/`block`
+  的写路径上(事件即回执,无需 sweep)比再起一个周期扫描更合新架构的形状。
+- **引用**:`brain-mcp/app/run_outcomes.py` · `brain-mcp/domains/work/run_outbox.py::closed_runs`
+  · `brain-mcp/tests/selftest_run_outcomes.py`(仍绿 —— 它喂的是 Hermes 词汇的假数据,
+  正是这类闸测不出真实断供的原因)
+
 ## kanban_export 暂留 —— 它守的是**回滚路径**,不是新路径
 
 - **状态**:暂留(不是待办)· **发现**:2026-08-11 阶段 E

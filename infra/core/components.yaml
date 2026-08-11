@@ -244,20 +244,15 @@ components:
     critical: true
     doctor: { check: "backup-age:hermes-home:1" }   # 备份 cron 活 = 调度器活(每分钟 commit)
     recovery: { how: "jobs.json 随 hermes-home 恢复 + restart hermes-agent", data: "jobs.json(git 备份)" }
-  - name: hermes-cron-run-records
-    layer: in-container
-    area: records
-    category: mechanism
-    domain: scheduling
-    declared_in: brain-mcp/offline/housekeeping/housekeeping_tick.py + hermes-home/cron/jobs.json
-    critical: false
-    doctor:
-      check: "cmd:docker exec oc-hermes-agent sh -lc 'grep -q housekeeping_tick.py /home/hermes/.hermes/cron/jobs.json'"
-    recovery:
-      how: >-
-        docker exec oc-hermes-agent hermes cron create --schedule "*/5 * * * *" --no-agent
-        --script "python3 /one-creator/brain-mcp/offline/housekeeping/housekeeping_tick.py"
-      data: "task_runs metadata → memories/records/index.jsonl;零 LLM"
+  # 删于 2026-08-11:`hermes-cron-run-records`(5 分钟一跳的 housekeeping sweep,ADR 0112)。
+  # 它做三件,前两件在新执行面上**已经有人做了,而且做得更好**:
+  #   · reclaim 崩溃/陈旧的 running 卡 → 租约 **TTL 自动过期**(`work_lease.split_and_acquire`
+  #     每次进事务先 `DELETE … WHERE expires_at < now`),不需要外部 sweep 去捡。
+  #   · promote 依赖就绪的 todo → ready → **这个动作不存在了**:`ready` 由 DAG **现算**
+  #     (`backlog_backend.ready_cards`),不是存出来的状态,没有状态可迁。
+  # 第三件(closed run → Records 回执)**没有接班人**,见 docs/TODO.md「run 回执断供」。
+  # 注:这条 cron 在删除前已经 `last_status: error` 很久了 —— 它指向 restructure 前的旧路径
+  # `brain-mcp/bridge/housekeeping/housekeeping_tick.py`,自那次目录重排起就没跑成过一次。
 
   # ── L4 数据 / 状态 ─────────────────────────────────────────────────────────
   - name: hermes-home
