@@ -80,3 +80,11 @@ external/mcp/inbound/policy.yaml
 docs/core-zone-firewall-baseline.local.md
 # oc-dmz-proxy DMZ 代理真 key(gitignored;各工具 *_KEY)
 /external/mcp/dmz-proxy/.env
+
+# Backlog.md 二进制的取件脚手架(ADR 0110)。npm 只是**拿二进制的手段**,
+# 核心机不需要 Node 运行时 —— 故这三样是本地脚手架,不是仓库依赖。
+# 真正的东西是 node_modules/backlog.md-<platform>/backlog 那个 97MB 静态二进制,
+# 由 `OC_BACKLOG_BIN` 指向;版本 pin 该落在哪份部署清单里另议(见 handoff 031)。
+/node_modules/
+/package.json
+/package-lock.json

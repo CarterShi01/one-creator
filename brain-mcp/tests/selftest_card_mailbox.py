@@ -41,6 +41,21 @@ def main():
     os.environ["OC_MEMORY_ROOT"] = tmp
     os.environ["OC_LEASE_DB"] = os.path.join(tmp, "oc.db")
 
+    # ★ 2026-08-11:本文件不经 `app/wiring.py`,端口化之后要自己接两份 ——
+    #   接的实现与线上逐字相同(`app/wiring.py` 那两段),只是接线动作自己做。
+    #   ① execution 只要「一个 unit 住在哪」,不该 import memory 域(结构不变量 2)。
+    import memory_space                                        # noqa: PLC0415
+    B.register_memory_space(projects=memory_space.projects,
+                            units=memory_space.units,
+                            unit_dir=memory_space.unit_dir)
+    #   ② work 的卡信箱不该 import execution —— 把那条隐式契约接成显式四格。
+    #   ⚠️ `write_lock` 必须是后端**那一把**锁,不能新建一把:卡信箱的写与后端的写
+    #      要串行,各持各的等于没锁。
+    M.register_card_backend(get_card=B.get_card,
+                            list_cards=B.list_cards,
+                            run_cli=B._cli,
+                            write_lock=B._WRITE_LOCK)
+
     B.init_unit(P, U)
     g = B.create_graph(P, U, [{"title": "上游 A"}, {"title": "上游 B"},
                               {"title": "下游 C", "depends_on": [0, 1]}])
