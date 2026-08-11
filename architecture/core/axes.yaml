@@ -87,15 +87,18 @@ axes:
     canon: storage-plane
     citizens: []
     modules:
+      - path: storage
+        role: custody
+        note: "统一实例根、Store Catalog、类型化 Location、目录原子性、备份/恢复边界；不拥有业务语义。"
       - path: brain-mcp/kernel/oc_store.py
-        role: sqlite
-        note: "有界结构:workitem · record · work_lease · session · export_state 五张表。"
+        role: sqlite-consumer
+        note: "有界结构消费者；当前仍自管连接/旧路径，M1 改从 Storage 获取 work.runtime-db Location。"
       - path: brain-mcp/domains/memory
-        role: markdown
-        note: "无界正文:tier1 单期 Context + tier3 长期记忆,住 <HERMES_HOME>/memory/。"
+        role: markdown-consumer
+        note: "无界正文与 work:// 语义 owner；物理根在 M1/M3a 改从 Storage Catalog 取得。"
     note: >-
       形态由四问推导(谁写 · 增长有没有界 · 归谁 · 谁读),不由技术偏好选。
-      本地文件那一格是 git repo:人写的声明 · 六文种 · 派生物。
+      Storage 统一托管位置/介质/事务/恢复,不把 SQLite、Git 文本、普通目录与 provider Home 压成一种。
 
   - id: governance
     ordinal: 6

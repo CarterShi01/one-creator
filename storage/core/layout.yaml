@@ -1,0 +1,157 @@
+# storage/core/layout.yaml — physical custody catalog, not business truth.
+layout_version: 1
+stores:
+  - id: platform.users
+    authority: oc
+    medium: git-file
+    scope: platform
+    path: durable/git/platform/users.json
+    durability: authoritative
+    backup: git
+    normal_read: authority-only
+    secret_policy: none
+  - id: platform.ownership
+    authority: oc
+    medium: git-file
+    scope: platform
+    path: durable/git/platform/ownership.json
+    durability: authoritative
+    backup: git
+    normal_read: authority-only
+    secret_policy: none
+  - id: work.runtime-db
+    authority: oc
+    medium: sqlite
+    scope: principal
+    path: state/tenants/{principal}/oc.db
+    durability: authoritative
+    backup: sqlite-export
+    normal_read: authority-only
+    secret_policy: none
+  - id: project.registry
+    authority: project
+    medium: git-file
+    scope: project
+    path: durable/git/projects/{project}/project.yaml
+    durability: authoritative
+    backup: git
+    normal_read: authority-only
+    secret_policy: none
+  - id: project.squad
+    authority: team
+    medium: git-file
+    scope: project
+    path: durable/git/projects/{project}/squad.yaml
+    durability: authoritative
+    backup: git
+    normal_read: authority-only
+    secret_policy: none
+  - id: project.memory
+    authority: memory
+    medium: git-tree
+    scope: project
+    path: durable/git/projects/{project}/memory
+    durability: authoritative
+    backup: git
+    normal_read: authority-only
+    secret_policy: scan
+  - id: project.intent
+    authority: project-intent
+    medium: git-tree
+    scope: project
+    path: durable/git/projects/{project}/intent
+    durability: authoritative
+    backup: git
+    normal_read: authority-only
+    secret_policy: scan
+  - id: work.unit
+    authority: execution
+    medium: git-tree
+    scope: workitem
+    path: durable/git/projects/{project}/work/{unit}
+    durability: authoritative
+    backup: git
+    normal_read: authority-only
+    secret_policy: scan
+  - id: ledger.audit
+    authority: oc
+    medium: git-tree
+    scope: global
+    path: durable/git/ledgers/audit
+    durability: authoritative
+    backup: git
+    normal_read: authority-only
+    secret_policy: scan
+  - id: ledger.usage
+    authority: oc
+    medium: git-tree
+    scope: global
+    path: durable/git/ledgers/usage
+    durability: authoritative
+    backup: git
+    normal_read: authority-only
+    secret_policy: scan
+  - id: ledger.reflux
+    authority: memory
+    medium: git-tree
+    scope: global
+    path: durable/git/ledgers/reflux
+    durability: authoritative
+    backup: git
+    normal_read: authority-only
+    secret_policy: scan
+  - id: recovery.workitem-export
+    authority: recovery
+    medium: git-tree
+    scope: global
+    path: durable/git/exports/workitems
+    durability: recoverable
+    backup: git
+    normal_read: forbidden
+    secret_policy: scan
+  - id: recovery.record-export
+    authority: recovery
+    medium: git-tree
+    scope: global
+    path: durable/git/exports/records
+    durability: recoverable
+    backup: git
+    normal_read: forbidden
+    secret_policy: scan
+  - id: desk.files
+    authority: principal
+    medium: filesystem
+    scope: principal
+    path: durable/desks/{principal}
+    durability: authoritative
+    backup: snapshot
+    normal_read: authority-only
+    secret_policy: scan
+  - id: provider.hermes.home
+    authority: provider-hermes
+    medium: provider-home
+    scope: provider
+    path: providers/hermes/home
+    durability: recoverable
+    backup: provider-policy
+    normal_read: provider-only
+    provider: hermes
+    secret_policy: exclude
+  - id: cache.local
+    authority: cache
+    medium: cache
+    scope: global
+    path: cache
+    durability: ephemeral
+    backup: none
+    normal_read: allowed
+    secret_policy: none
+  - id: derived.indexes
+    authority: derived
+    medium: derived
+    scope: global
+    path: derived/indexes
+    durability: rebuildable
+    backup: none
+    normal_read: allowed
+    secret_policy: none

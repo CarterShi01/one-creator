@@ -32,6 +32,28 @@
 schema_version: 1
 components:
 
+  # ── Storage Custody（ADR 0111 · M0 已实现，部署切根仍 planned）────────────
+  - name: storage-catalog
+    layer: in-container
+    area: storage
+    category: mechanism
+    domain: knowledge-storage
+    declared_in: storage/core/layout.yaml
+    critical: false
+    doctor: { check: "path:storage/core/layout.yaml" }
+    recovery: { how: "从主仓恢复 storage/ 并运行 validate_layout.py", data: "layout/schema 随 repo" }
+    presence: "M0 已实现；Brain 调用方尚未在 M1 切到公共 API"
+  - name: storage-root
+    layer: data-store
+    area: storage
+    category: mechanism
+    domain: knowledge-storage
+    declared_in: storage/core/layout.yaml
+    critical: false
+    doctor: { check: declared }
+    recovery: { how: "ADR 0111 M4/M5：Git 文本 + Desk snapshot + provider policy 三通道恢复", data: "由 OC_STORAGE_ROOT 定位；生产切根尚未执行" }
+    presence: "planned：M4 才创建生产根并迁移 legacy authority"
+
   # ── L0 宿主 ────────────────────────────────────────────────────────────────
   - name: docker-daemon
     layer: host

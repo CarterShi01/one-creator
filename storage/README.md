@@ -1,0 +1,33 @@
+# storage — OC 数据托管底座
+
+`storage/` 只回答：字节住哪、用什么介质、如何安全读写、如何备份与恢复。业务对象的字段、状态机、
+可见性和业务校验仍归各领域所有。决策见 ADR 0111，目标态见
+`docs/design/storage-custody.md`。
+
+公共调用只从 `storage` 或 `storage.api` 进入：
+
+```python
+from storage import location
+
+unit = location("work.unit", project="one-creator", unit="wi_123-demo")
+print(unit.path)
+```
+
+生产只配置一个根：`OC_STORAGE_ROOT`。未配置时，开发环境解析到仓内被忽略的 `oc-storage/`，但 API
+不会仅因解析地址就创建目录。需要强制显式配置时调用 `root(required=True)`。
+
+不变量：
+
+- 业务代码不得读取 `OC_STORAGE_ROOT` 后自行拼子路径；
+- `Location` 是一次调用内的类型化地址，领域 ref 不保存绝对路径；
+- recovery export 的 `normal_read=forbidden`，普通运行目的无法解析；
+- provider Home 只能经 `provider_home()` 解析；
+- Layout 的每条规则都有红例，`validate_layout.py --selftest` 是结构闸。
+
+验证：
+
+```bash
+python3 storage/storage-ops/validate_layout.py
+python3 storage/storage-ops/validate_layout.py --selftest
+PYTHONPATH=. python3 storage/storage-ops/selftest_layout.py
+```

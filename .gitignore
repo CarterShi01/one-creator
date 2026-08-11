@@ -9,6 +9,10 @@
 # hermes-home/ is Hermes' real home + its OWN git repo (auto-committed → oc-brain-bus).
 /hermes-home/
 
+# ADR 0111: local fallback for the unified Storage root. Production uses an
+# explicit OC_STORAGE_ROOT outside the checkout; neither form belongs in Git.
+/oc-storage/
+
 # notebook/ is the personal knowledge project + its OWN git repo (CarterShi01/oc-notebook-bus). Managed by the notebook-manager profile; exposed to hands at container /notebook.
 /notebook/
 

@@ -1,0 +1,94 @@
+#!/usr/bin/env python3
+"""Focused behavioral checks for Storage addressing."""
+
+from __future__ import annotations
+
+import os
+import sys
+import tempfile
+from pathlib import Path
+
+
+REPO = Path(__file__).resolve().parents[2]
+if str(REPO) not in sys.path:
+    sys.path.insert(0, str(REPO))
+
+from storage.api import StorageCatalog  # noqa: E402
+from storage.model import StorageLocationError  # noqa: E402
+
+
+def main():
+    checks = []
+
+    def check(name, condition, got=None):
+        ok = bool(condition)
+        checks.append(ok)
+        print(("PASS " if ok else "FAIL ") + name)
+        if not ok and got is not None:
+            print("  got: %r" % (got,))
+
+    def rejects(name, fn):
+        try:
+            fn()
+        except StorageLocationError:
+            check(name, True)
+        else:
+            check(name, False)
+
+    with tempfile.TemporaryDirectory(prefix="oc-storage-layout-") as tmp:
+        catalog = StorageCatalog(storage_root=tmp)
+        a = catalog.location("work.runtime-db", principal="carter")
+        b = catalog.location("work.runtime-db", principal="tseme")
+        check("不同 principal 的 DB 地址不同", a.path != b.path)
+        da = catalog.location("desk.files", principal="carter")
+        db = catalog.location("desk.files", principal="tseme")
+        check("不同 principal 的 Desk 地址不同", da.path != db.path)
+
+        m1 = catalog.location("project.memory", project="one-creator")
+        check("Project Memory 不落 principal 子树",
+              "tenants" not in m1.relative_path and "desks" not in m1.relative_path,
+              m1.relative_path)
+        platform = catalog.location("platform.users")
+        check("平台表在所有 principal 之外", "tenants" not in platform.relative_path,
+              platform.relative_path)
+        unit = catalog.location("work.unit", project="one-creator", unit="wi_123-demo")
+        expected = Path(tmp) / "durable/git/projects/one-creator/work/wi_123-demo"
+        check("work.unit 第一份真相就落最终路径", unit.path == expected.resolve(), unit.path)
+        check("只寻址不创建目录", not unit.path.exists())
+        check("inventory 稳定按 id 排序",
+              [row["id"] for row in catalog.inventory()] ==
+              sorted(row["id"] for row in catalog.inventory()))
+        check("Hermes Home 精确落 provider 子树",
+              catalog.provider_home("hermes").relative_path == "providers/hermes/home")
+
+        rejects("非法 principal 不能逃根",
+                lambda: catalog.location("desk.files", principal="../root"))
+        rejects("非法 project 不能逃根",
+                lambda: catalog.location("project.memory", project="../../etc"))
+        rejects("非法 unit 不能逃根",
+                lambda: catalog.location("work.unit", project="one-creator", unit="../bad"))
+        rejects("普通运行逻辑不能读 recovery export",
+                lambda: catalog.location("recovery.workitem-export"))
+        recovery = catalog.location("recovery.workitem-export", purpose="recovery")
+        check("恢复工具可显式解析 export", recovery.relative_path.endswith("exports/workitems"))
+        rejects("普通逻辑不能直接解析 provider Home",
+                lambda: catalog.location("provider.hermes.home"))
+
+    saved_root = os.environ.get("OC_STORAGE_ROOT")
+    try:
+        os.environ["OC_STORAGE_ROOT"] = "relative/storage"
+        from storage.api import root
+        rejects("OC_STORAGE_ROOT 必须是绝对路径", lambda: root())
+    finally:
+        if saved_root is None:
+            os.environ.pop("OC_STORAGE_ROOT", None)
+        else:
+            os.environ["OC_STORAGE_ROOT"] = saved_root
+
+    print("\nlayout API selftest: %d 过 · %d 败" % (
+        sum(checks), len(checks) - sum(checks)))
+    return 0 if all(checks) else 1
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())
