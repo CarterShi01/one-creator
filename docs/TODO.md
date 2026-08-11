@@ -56,6 +56,20 @@ auto-company 那批提案已有出处(见「目标层/组合层治理」节的�
   里的 `runlog.status` 从 `planned` 改为 `implemented`,并同步更新 registry parity 相关兼容视图。
 - **引用**:`docs/handoff/2026-08-08-context-layers/002-dev-brief.md` · `memory/domain.yaml`
 
+## Storage durable Git 异机备份接线
+
+- **状态**:⏸ 暂不做,不阻塞首轮 Storage 切根 · **归属**:infra/storage ·
+  **决定**:2026-08-12 创始人裁定先留 TODO
+- **堵点/why**:`durable/git` 的 secret 扫描、单向 push、`ls-remote` 复验与 Doctor 回执机制已完成,
+  但尚未指定独立远端与定时任务。首轮切根接受这项风险,严格
+  `doctor.py --require-backups` 会继续保持红,不得伪造回执或把本地 commit 当异机备份。
+- **安全约束**:完成异机备份与 restore drill 前,不得删除 Memory/Core legacy source、Provider
+  recovery quarantine 或迁移 journal；“已切根”不等于“已有灾备”。
+- **下一步**:以后创建独立私有远端 → 配置单向 push/cron → 取得 verified receipt → 空目录 clone、
+  schema/import hash 验收 → 再解除 legacy/recovery 清理禁令。
+- **引用**:`storage/storage-ops/backup_git.py` · `storage/storage-ops/doctor.py` ·
+  `docs/briefs/storage-custody-convergence-spec-and-plan.md` §9
+
 ## ~~关单不归档 unit 目录~~ ✅ **已实现(2026-08-11)**
 
 - ADR 0110 ① 的「关单退役 = 整个目录 archive」此前只是设计意图,实现里没有 ——
