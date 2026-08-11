@@ -22,6 +22,7 @@ from context_ref_resolver import ContextRefResolver, parse_any
 import memory_space
 import memory_tools as memory
 import projects_registry as projects
+from kernel import storage_port
 from workitem_store import WorkItemStore
 
 
@@ -94,9 +95,20 @@ class ContextReader:
         self.role = str(role or "").strip().lower()
         self.workitems = workitems
         self.declarations = declarations if declarations is not None else projects.declarations()
-        home = os.environ.get("HERMES_HOME") or "~/workspace/one-creator/hermes-home"
+        if runlog_root:
+            resolved_runlog_root = runlog_root
+        elif os.environ.get("OC_RUNLOG_ROOT"):
+            # Explicit compatibility/test pin. Production composition uses Storage.
+            resolved_runlog_root = os.environ["OC_RUNLOG_ROOT"]
+        elif storage_port.configured():
+            provider_home = storage_port.location(
+                "provider.hermes.home", purpose="provider")
+            resolved_runlog_root = os.path.join(provider_home, "memories", "runlogs")
+        else:
+            home = os.environ.get("HERMES_HOME") or os.path.join(_repo.REPO, "hermes-home")
+            resolved_runlog_root = os.path.join(home, "memories", "runlogs")
         self.runlog_root = os.path.abspath(os.path.expanduser(
-            runlog_root or os.environ.get("OC_RUNLOG_ROOT") or os.path.join(home, "memories", "runlogs")))
+            resolved_runlog_root))
         self.repo_root = os.path.abspath(repo_root or _repo.REPO)
         # Injectable only so selftests can prove fail-closed behaviour; production passes None.
         self._carrier_schemes = None if carrier_schemes is None else set(carrier_schemes)

@@ -14,7 +14,7 @@ truth:
   kind: sqlite-store
   owner: workitem
   paths:
-  - $HERMES_HOME/oc.db:workitem
+  - storage://work.runtime-db#workitem
   - workitem/core/workitem.schema.json
   - workitem/core/artifact-index.schema.json
   - workitem/core/labels.yaml
@@ -38,7 +38,7 @@ mutations:
 - name: workitem_create
   kind: create
   writes:
-  - $HERMES_HOME/oc.db:workitem
+  - storage://work.runtime-db#workitem
   forbidden_fields:
   - artifact_index_ref
   - context
@@ -63,7 +63,7 @@ mutations:
 - name: workitem_update
   kind: cas-update
   writes:
-  - $HERMES_HOME/oc.db:workitem
+  - storage://work.runtime-db#workitem
   forbidden_fields:
   - artifact_index_ref
   - context
@@ -88,7 +88,7 @@ mutations:
 - name: record_planner
   kind: upsert
   writes:
-  - $HERMES_HOME/oc.db:workitem
+  - storage://work.runtime-db#workitem
   forbidden_fields:
   - artifact_index_ref
   - context
@@ -113,7 +113,7 @@ mutations:
 - name: bind_runtime
   kind: cas-update
   writes:
-  - $HERMES_HOME/oc.db:workitem
+  - storage://work.runtime-db#workitem
   forbidden_fields:
   - artifact_index_ref
   - context
@@ -138,7 +138,7 @@ mutations:
 - name: workitem_accept
   kind: terminal-accepted
   writes:
-  - $HERMES_HOME/oc.db:workitem
+  - storage://work.runtime-db#workitem
   forbidden_fields:
   - artifact_index_ref
   - context
@@ -163,7 +163,7 @@ mutations:
 - name: workitem_cancel
   kind: terminal-canceled
   writes:
-  - $HERMES_HOME/oc.db:workitem
+  - storage://work.runtime-db#workitem
   forbidden_fields:
   - artifact_index_ref
   - context
@@ -188,7 +188,7 @@ mutations:
 - name: ledger_append
   kind: append-ledger
   writes:
-  - $HERMES_HOME/oc.db:workitem
+  - storage://work.runtime-db#workitem
   forbidden_fields:
   - artifact_index_ref
   - context
@@ -213,7 +213,7 @@ mutations:
 - name: ledger_ack
   kind: amend-ledger
   writes:
-  - $HERMES_HOME/oc.db:workitem
+  - storage://work.runtime-db#workitem
   forbidden_fields:
   - artifact_index_ref
   - context
@@ -238,7 +238,7 @@ mutations:
 - name: workitem_ledger
   kind: append-audit
   writes:
-  - $HERMES_HOME/oc.db:workitem
+  - storage://work.runtime-db#workitem
   forbidden_fields: []
   approval: writer-has-workitem-scope
   tool: workitem_ledger
@@ -252,7 +252,7 @@ mutations:
 - name: workitem_abandon
   kind: converge-plan
   writes:
-  - $HERMES_HOME/oc.db:workitem
+  - storage://work.runtime-db#workitem
   forbidden_fields: []
   approval: explicit-human-confirmation
   tool: workitem_abandon

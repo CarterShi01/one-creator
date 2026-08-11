@@ -12,8 +12,43 @@ per-project home `$HERMES_HOME/projects/one-creator/`,而**不是全局根** `$H
 """
 import glob
 import os
+import re
+import sys
 
 OC_PROJECT_SLUG = "one-creator"
+_PROJECT_SLUG = re.compile(r"^[a-z0-9](?:[a-z0-9._-]{0,62}[a-z0-9])?$")
+_HERE = os.path.dirname(os.path.abspath(__file__))
+_TEAM = os.path.dirname(os.path.dirname(_HERE))
+_REPO = os.path.dirname(_TEAM)
+
+_STORAGE_STORES = {
+    "resource-usage.jsonl": "ledger.usage",
+    "usage-sweep-state.json": "ledger.usage",
+    "gateway-usage-state.json": "ledger.usage",
+    "hermes-usage-state.json": "ledger.usage",
+    ".oc-candidates.json": "ledger.reflux",
+    ".oc-suggestions.json": "team.operations",
+    ".oc-team-drafts.json": "team.operations",
+}
+
+
+def _storage_ledger(name, ensure_dir=False):
+    """Resolve a known OC ledger through Storage when the instance is cut over."""
+    if _REPO not in sys.path:
+        sys.path.append(_REPO)
+    import storage
+    if not storage.configured():
+        return None
+    storage.root(required=True)
+    storage.require_activation(storage.OC_CORE_SCOPE)
+    try:
+        store_id = _STORAGE_STORES[name]
+    except KeyError as exc:
+        raise RuntimeError("OC ledger is not declared in Storage Catalog: %s" % name) from exc
+    directory = storage.container_path(store_id)
+    if ensure_dir:
+        directory.mkdir(mode=0o700, parents=True, exist_ok=True)
+    return os.fspath(directory / name)
 
 
 def resolve_hermes_home(team_dir=None):
@@ -38,7 +73,42 @@ def oc_project_home(hermes_home):
 def oc_ledger(hermes_home, name, ensure_dir=False):
     """OC 专属台账规范路径,如 oc_ledger(h, '.oc-candidates.json')。
     写方传 ensure_dir=True 自动建 projects/one-creator/(读方不必)。"""
+    selected = _storage_ledger(name, ensure_dir=ensure_dir)
+    if selected:
+        return selected
     home = oc_project_home(hermes_home)
     if ensure_dir:
         os.makedirs(home, exist_ok=True)
     return os.path.join(home, name)
+
+
+def project_suggestions(hermes_home, slug, ensure_dir=False):
+    """Project learner suggestions have project scope, unlike team operations."""
+    value = str(slug or "")
+    if not _PROJECT_SLUG.fullmatch(value):
+        raise ValueError("invalid project slug")
+    if _REPO not in sys.path:
+        sys.path.append(_REPO)
+    import storage
+    if storage.configured():
+        storage.root(required=True)
+        storage.require_activation(storage.OC_CORE_SCOPE)
+        target = storage.location("project.suggestions", project=value).path
+    else:
+        from pathlib import Path
+        target = Path(hermes_home) / "projects" / value / ".oc-suggestions.json"
+    if ensure_dir:
+        target.parent.mkdir(mode=0o700, parents=True, exist_ok=True)
+    return os.fspath(target)
+
+
+def reflux_pending(hermes_home):
+    """Resolve the learning queue without exposing its physical ledger layout."""
+    if _REPO not in sys.path:
+        sys.path.append(_REPO)
+    import storage
+    if storage.configured():
+        storage.root(required=True)
+        storage.require_activation(storage.OC_CORE_SCOPE)
+        return os.fspath(storage.container_path("ledger.reflux") / "pending.md")
+    return os.path.join(hermes_home, "memories", ".reflux", "pending.md")

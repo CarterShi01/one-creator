@@ -649,7 +649,7 @@
             "PYTHONPATH=brain-mcp python3 brain-mcp/tests/selftest_memory_center.py"
           ],
           "writes": [
-            "$OC_MEMORY_ROOT"
+            "storage://work.unit"
           ]
         },
         {
@@ -667,7 +667,7 @@
             "PYTHONPATH=brain-mcp python3 brain-mcp/tests/selftest_memory_center.py"
           ],
           "writes": [
-            "$OC_MEMORY_ROOT"
+            "storage://work.unit"
           ]
         },
         {
@@ -686,7 +686,8 @@
             "PYTHONPATH=brain-mcp python3 brain-mcp/tests/selftest_memory.py"
           ],
           "writes": [
-            "$OC_MEMORY_ROOT"
+            "storage://project.memory",
+            "storage://ledger.reflux"
           ]
         },
         {
@@ -705,7 +706,8 @@
             "PYTHONPATH=brain-mcp python3 brain-mcp/tests/selftest_memory.py"
           ],
           "writes": [
-            "$OC_MEMORY_ROOT"
+            "storage://project.memory",
+            "storage://memory.global"
           ]
         },
         {
@@ -723,7 +725,7 @@
             "PYTHONPATH=brain-mcp python3 brain-mcp/tests/selftest_memory.py"
           ],
           "writes": [
-            "$OC_MEMORY_ROOT"
+            "storage://project.memory"
           ]
         }
       ],
@@ -865,9 +867,12 @@
           "context/core/vocabulary.yaml",
           "context/domain.yaml",
           "context/core/*.schema.json",
-          "$OC_MEMORY_ROOT",
-          "$HERMES_HOME/memories/MEMORY.md",
-          "$HERMES_HOME/memories/USER.md"
+          "storage://project.memory",
+          "storage://memory.global",
+          "storage://work.unit",
+          "storage://ledger.reflux",
+          "storage://provider.hermes.home/memories/MEMORY.md",
+          "storage://provider.hermes.home/memories/USER.md"
         ],
         "public_read_boundary": "context/api.py"
       }
@@ -949,7 +954,7 @@
             "python3 workitem/workitem-ops/validate_workitems.py"
           ],
           "writes": [
-            "$HERMES_HOME/oc.db:workitem"
+            "storage://work.runtime-db#workitem"
           ]
         },
         {
@@ -979,7 +984,7 @@
             "python3 workitem/workitem-ops/validate_workitems.py"
           ],
           "writes": [
-            "$HERMES_HOME/oc.db:workitem"
+            "storage://work.runtime-db#workitem"
           ]
         },
         {
@@ -1009,7 +1014,7 @@
             "python3 workitem/workitem-ops/validate_workitems.py"
           ],
           "writes": [
-            "$HERMES_HOME/oc.db:workitem"
+            "storage://work.runtime-db#workitem"
           ]
         },
         {
@@ -1039,7 +1044,7 @@
             "python3 workitem/workitem-ops/validate_workitems.py"
           ],
           "writes": [
-            "$HERMES_HOME/oc.db:workitem"
+            "storage://work.runtime-db#workitem"
           ]
         },
         {
@@ -1069,7 +1074,7 @@
             "python3 workitem/workitem-ops/validate_workitems.py"
           ],
           "writes": [
-            "$HERMES_HOME/oc.db:workitem"
+            "storage://work.runtime-db#workitem"
           ]
         },
         {
@@ -1099,7 +1104,7 @@
             "python3 workitem/workitem-ops/validate_workitems.py"
           ],
           "writes": [
-            "$HERMES_HOME/oc.db:workitem"
+            "storage://work.runtime-db#workitem"
           ]
         },
         {
@@ -1129,7 +1134,7 @@
             "python3 workitem/workitem-ops/validate_workitems.py"
           ],
           "writes": [
-            "$HERMES_HOME/oc.db:workitem"
+            "storage://work.runtime-db#workitem"
           ]
         },
         {
@@ -1159,7 +1164,7 @@
             "python3 workitem/workitem-ops/validate_workitems.py"
           ],
           "writes": [
-            "$HERMES_HOME/oc.db:workitem"
+            "storage://work.runtime-db#workitem"
           ]
         },
         {
@@ -1177,7 +1182,7 @@
             "python3 workitem/workitem-ops/validate_workitems.py"
           ],
           "writes": [
-            "$HERMES_HOME/oc.db:workitem"
+            "storage://work.runtime-db#workitem"
           ]
         },
         {
@@ -1195,7 +1200,7 @@
             "python3 workitem/workitem-ops/validate_workitems.py"
           ],
           "writes": [
-            "$HERMES_HOME/oc.db:workitem"
+            "storage://work.runtime-db#workitem"
           ]
         }
       ],
@@ -1236,7 +1241,7 @@
         "kind": "sqlite-store",
         "owner": "workitem",
         "paths": [
-          "$HERMES_HOME/oc.db:workitem",
+          "storage://work.runtime-db#workitem",
           "workitem/core/workitem.schema.json",
           "workitem/core/artifact-index.schema.json",
           "workitem/core/labels.yaml"
@@ -2216,7 +2221,7 @@
     }
   },
   "schema_version": 1,
-  "source_sha256": "580f902969727a0ad08241b447f55bb5af0bdd5eb13088789cf420e2718cad55",
+  "source_sha256": "1fa53bf8339b8d665db3a36fb4e02268b0d65b8c4eaf9971c8b91fe980c74a4f",
   "sources": [
     "team/domain.yaml",
     "project/domain.yaml",

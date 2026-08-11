@@ -31,16 +31,23 @@ import json
 import os
 import time
 
+try:
+    import storage_port
+except ImportError:  # pragma: no cover - standalone legacy use.
+    storage_port = None
+
 
 def enabled():
     return os.environ.get("OC_TOOL_AUDIT") == "1"
 
 
 def log_path():
-    """落点。默认 `hermes-home/audit/tool-calls.jsonl`(随 hermes-home 备份)。"""
+    """Tool audit log under the Storage audit ledger."""
     override = os.environ.get("OC_TOOL_AUDIT_LOG")
     if override:
         return override
+    if storage_port is not None and storage_port.configured():
+        return os.path.join(storage_port.container("ledger.audit"), "tool-calls.jsonl")
     home = os.environ.get("HERMES_HOME") or os.path.expanduser("~/.hermes")
     return os.path.join(os.path.abspath(os.path.expanduser(home)), "audit", "tool-calls.jsonl")
 

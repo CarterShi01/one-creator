@@ -38,6 +38,7 @@ if _HERE not in sys.path:
 
 import atomic_file  # noqa: E402
 import oc_store  # noqa: E402
+import storage_port  # noqa: E402
 
 RECORDS_RELPATH = os.path.join("memories", "records", "index.jsonl")
 _LEDGER_REF = "index.jsonl"          # record 账本在 export_state 里的固定 ref
@@ -50,6 +51,10 @@ def _now():
 def _yaml():
     import yaml
     return yaml
+
+
+def _has_column(conn, table, column):
+    return any(row[1] == column for row in conn.execute("PRAGMA table_info(%s)" % table))
 
 
 # ── 路径 ─────────────────────────────────────────────────────────────────────
@@ -67,12 +72,25 @@ def workitem_path(project, workitem_id, home=None, projects_root=None):
     `projects_root` 直接钉死 projects 目录(store 自己持有它,测试也靠它隔离);
     没给就从 `home` 推。两者都没有 → DB 所在的家。
     """
-    base = (os.path.abspath(os.path.expanduser(projects_root)) if projects_root
-            else os.path.join(export_home(home), "projects"))
-    return os.path.join(base, project, "workitems", workitem_id + ".yaml")
+    if projects_root:
+        base = os.path.abspath(os.path.expanduser(projects_root))
+        return os.path.join(base, project, "workitems", workitem_id + ".yaml")
+    if home:
+        return os.path.join(export_home(home), "projects", project,
+                            "workitems", workitem_id + ".yaml")
+    if storage_port.configured():
+        base = storage_port.container(
+            "recovery.workitem-export", principal=storage_port.principal(), purpose="recovery")
+        return os.path.join(base, project, workitem_id + ".yaml")
+    return os.path.join(export_home(), "projects", project,
+                        "workitems", workitem_id + ".yaml")
 
 
 def records_path(home=None):
+    if home is None and storage_port.configured():
+        return os.path.join(storage_port.container(
+            "recovery.record-export", principal=storage_port.principal(),
+            purpose="recovery"), "index.jsonl")
     return os.path.join(export_home(home), RECORDS_RELPATH)
 
 
@@ -118,15 +136,24 @@ def export_records(conn, home=None):
         "SELECT exported_rev FROM export_state WHERE entity='record' AND ref=?",
         (_LEDGER_REF,)).fetchone()
     since = int(row["exported_rev"]) if row else 0
+    owner_expr = "owner" if _has_column(conn, "record", "owner") else "'' AS owner"
     pending = conn.execute(
-        "SELECT seq, doc FROM record WHERE seq > ? ORDER BY seq", (since,)).fetchall()
+        "SELECT seq, %s, doc FROM record WHERE seq > ? ORDER BY seq" % owner_expr,
+        (since,)).fetchall()
     if not pending:
         return 0
     path = records_path(home)
-    chunk = "".join(
-        json.dumps(json.loads(item["doc"]), ensure_ascii=False,
-                   separators=(",", ":"), sort_keys=True) + "\n"
-        for item in pending)
+    envelopes = []
+    for item in pending:
+        document = json.loads(item["doc"])
+        # Recovery metadata is intentionally outside the Records business
+        # document.  Old exports omit it and therefore replay as unowned.
+        if item["owner"]:
+            document["owner"] = item["owner"]
+        envelopes.append(document)
+    chunk = "".join(json.dumps(document, ensure_ascii=False,
+                               separators=(",", ":"), sort_keys=True) + "\n"
+                    for document in envelopes)
     atomic_file.append_text(path, chunk)
     _mark_exported(conn, "record", _LEDGER_REF, pending[-1]["seq"], path)
     conn.commit()
@@ -223,12 +250,16 @@ def upsert_workitem(conn, document):
 def import_workitems(conn, root=None, home=None):
     """从 `<home>/projects/*/workitems/*.yaml` 读进 DB。返回 `{imported, errors}`。"""
     yaml = _yaml()
-    base = root or os.path.join(export_home(home), "projects")
+    storage_shape = root is None and home is None and storage_port.configured()
+    base = (storage_port.container(
+        "recovery.workitem-export", principal=storage_port.principal(), purpose="recovery")
+            if storage_shape else root or os.path.join(export_home(home), "projects"))
     imported, errors = 0, []
     if not os.path.isdir(base):
         return {"imported": 0, "errors": []}
     for project in sorted(os.listdir(base)):
-        directory = os.path.join(base, project, "workitems")
+        directory = os.path.join(base, project) if storage_shape else os.path.join(
+            base, project, "workitems")
         if not os.path.isdir(directory):
             continue
         for filename in sorted(os.listdir(directory)):
@@ -260,14 +291,19 @@ def import_records(conn, path=None, home=None):
                 continue
             try:
                 document = json.loads(line)
+                owner = str(document.pop("owner", "") or "")
+                if owner:
+                    import principal_ctx
+                    if principal_ctx.normalize(owner) != owner:
+                        raise ValueError("invalid recovery owner")
                 targets = document.get("target_refs") or []
                 conn.execute(
-                    "INSERT INTO record(id,at,kind,actor,target_ref,outcome,doc)"
-                    " VALUES (?,?,?,?,?,?,?)"
+                    "INSERT INTO record(id,at,kind,actor,target_ref,outcome,owner,doc)"
+                    " VALUES (?,?,?,?,?,?,?,?)"
                     " ON CONFLICT(id) DO NOTHING",
                     (document.get("receipt_id"), document.get("timestamp"),
                      document.get("type"), document.get("actor"),
-                     targets[0] if targets else None, document.get("outcome"),
+                     targets[0] if targets else None, document.get("outcome"), owner,
                      json.dumps(document, ensure_ascii=False)))
                 imported += 1
             except Exception as error:  # noqa: BLE001
@@ -292,8 +328,10 @@ def state_hash(conn):
         fields = list(row)
         fields[-1] = json.dumps(json.loads(row["doc"]), sort_keys=True, ensure_ascii=False)
         digest.update(repr(fields).encode("utf-8"))
+    owner_expr = "owner" if _has_column(conn, "record", "owner") else "'' AS owner"
     for row in conn.execute(
-            "SELECT id,at,kind,actor,target_ref,outcome,doc FROM record ORDER BY id"):
+            "SELECT id,at,kind,actor,target_ref,outcome,%s,doc "
+            "FROM record ORDER BY id" % owner_expr):
         fields = list(row)
         fields[-1] = json.dumps(json.loads(row["doc"]), sort_keys=True, ensure_ascii=False)
         digest.update(repr(fields).encode("utf-8"))

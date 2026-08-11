@@ -47,6 +47,7 @@ if _STORE_DIR not in sys.path:
 
 import oc_export  # noqa: E402
 import oc_store  # noqa: E402
+import storage_port  # noqa: E402
 
 
 IDENTITY_FIELDS = frozenset(("schema_version", "id", "project_ref", "created_by_ref", "created_at"))
@@ -56,10 +57,13 @@ _COLUMNS = ("ref", "id", "project", "status", "owner", "board_ref", "root_card_r
 
 
 def default_root():
-    """导出根 = `<home>/projects`。**与改造前逐字节相同** —— 它现在是导出位置,不再是真相源。"""
+    """Recovery export collection; explicit legacy overrides remain test-only pins."""
     override = os.environ.get("OC_WORKITEM_ROOT")
     if override:
         return os.path.abspath(os.path.expanduser(override))
+    if storage_port.configured():
+        return storage_port.container("recovery.workitem-export",
+                                      principal=storage_port.principal(), purpose="recovery")
     home = _home_for_caller() or os.environ.get("HERMES_HOME")
     if not home:
         home = os.path.join(_repo.REPO, "hermes-home")
@@ -79,6 +83,7 @@ def _home_for_caller():
 class WorkItemStore:
     def __init__(self, root=None, contract=None, db=None):
         explicit_root = root is not None
+        self._storage_exports = not explicit_root and storage_port.configured()
         self.root = os.path.abspath(root or default_root())
         self.contract = contract or _repo.workitem_api()
         if db:
@@ -133,7 +138,8 @@ class WorkItemStore:
         """
         try:
             with self._conn() as conn:
-                oc_export.export_workitem(conn, ref, projects_root=self.root)
+                oc_export.export_workitem(
+                    conn, ref, projects_root=None if self._storage_exports else self.root)
         except Exception:  # noqa: BLE001
             pass
 

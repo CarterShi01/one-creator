@@ -13,7 +13,8 @@ name: brain-mcp-selftest
 on:
   pull_request:
     paths: &paths ["brain-mcp/**", "context/**", "goal/**", "domain/**", "docs/handbook/**",
-                   ".github/workflows/brain-mcp-selftest.yml"]
+                   "storage/**", "project/**", "team/**", "workflows/**", "tools/**", "infra/**",
+                   "workitem/**", "docker-compose.yml", ".github/workflows/brain-mcp-selftest.yml"]
   push:
     paths: *paths
 jobs:
@@ -26,5 +27,9 @@ jobs:
       # pydantic:生产靠 `mcp` 传递带入,裸 CI 不装 mcp → 必须显式装,否则
       # selftest_goal_reflect 的运行期拒绝断言(②b–②e)跑不到。见 requirements.txt。
       - run: pip install pyyaml jsonschema pydantic
+      - name: Enforce Storage path custody boundary
+        run: |
+          python3 storage/storage-ops/check_path_boundary.py
+          python3 storage/storage-ops/check_path_boundary.py --selftest
       - name: Run brain-mcp selftests (vendor-free subset on CI)
         run: bash brain-mcp/run-selftests.sh

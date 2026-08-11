@@ -181,6 +181,10 @@ def discover(legacy_home: Path, catalog: StorageCatalog) -> MigrationPlan:
                       category="global-memory", project=None, unit=None,
                       directories=directories, files=files, errors=errors)
             continue
+        if entry.name == ".reflux":
+            # OC core migration owns the reflection ledger.  It is adjacent to
+            # project Memory in the legacy layout but is not a project.
+            continue
         try:
             project_target = catalog.location(
                 "project.memory", project=entry.name, purpose="admin").path

@@ -42,7 +42,7 @@ components:
     critical: false
     doctor: { check: "path:storage/core/layout.yaml" }
     recovery: { how: "从主仓恢复 storage/ 并运行 validate_layout.py", data: "layout/schema 随 repo" }
-    presence: "Catalog 已实现；Memory/Backlog 组装已接公共 API，未设置 OC_STORAGE_ROOT 时仍走 legacy"
+    presence: "Catalog 已实现；Memory/Backlog 组装已接公共 API，生产切根前仍走 legacy"
   - name: storage-root
     layer: data-store
     area: storage
@@ -51,7 +51,7 @@ components:
     declared_in: storage/core/layout.yaml
     critical: false
     doctor: { check: declared }
-    recovery: { how: "ADR 0112 M4/M5：backup_git 单向 Git + Desk snapshot + provider policy 三通道恢复", data: "由 OC_STORAGE_ROOT 定位；生产切根尚未执行" }
+    recovery: { how: "ADR 0112 M4/M5：backup_git 单向 Git + Desk snapshot + provider policy 三通道恢复", data: "由统一 Storage root 定位；生产切根尚未执行" }
     presence: "planned：M4 才创建生产根并迁移 legacy authority"
 
   # ── L0 宿主 ────────────────────────────────────────────────────────────────
@@ -297,7 +297,7 @@ components:
     recovery: { how: "notebook-manager repo 恢复", data: "git 备份 ✓" }
   # ── 中心 Memory 空间(storage-convergence M1 · docs/design/memory-plane.md)──
   # tier1 单期 Context + tier3 项目长期记忆合并成的一个中心化 markdown 空间。
-  # 它是**介质**(storage-plane.md §1 规则 3:介质必进备份),纯文件,随 hermes-home 走。
+  # 它是**介质**(storage-plane.md §1 规则 3:介质必进备份),纯文件,由 Storage 托管。
   - name: memory-space
     layer: data-store
     area: brain-memory
@@ -305,8 +305,8 @@ components:
     domain: knowledge-storage
     declared_in: brain-mcp/domains/memory/memory_space.py
     critical: true
-    doctor: { check: "backup-age:hermes-home:1" }   # 它住 <HERMES_HOME>/memory,与 hermes-home 同一条备份
-    recovery: { how: "git clone oc-brain-bus 恢复(Memory 空间是纯 markdown,重建索引即可)", data: "git 备份 ✓" }
+    doctor: { check: declared }   # M4 接入 storage doctor 后改为实际 backup-age 闸
+    recovery: { how: "从 Storage durable/git replica 恢复(Memory 是纯 markdown,索引可重建)", data: "Storage Git 通道" }
   # 索引引擎。★ 它是**派生物**不是介质 —— 丢了重建即可,故不进备份;
   #   但它是一个**新的可静默失败的活动部件**,必须有 doctor(gateway-default 停 9 天的教训)。
   - name: memory-index-engine
@@ -371,9 +371,9 @@ components:
     declared_in: brain-mcp/kernel/boundary/audit.py
     critical: false
     # ADR 0072 §五缓解 4:来自公网网关的每次调用都要留痕(工具/路径 + 透传身份 + 来源 IP)。
-    # 落 hermes-home/audit/cross-domain.jsonl,随 hermes-home 的 git 备份。
+    # 落 Storage ledger.audit/cross-domain.jsonl,与其余 OC 审计共享备份边界。
     doctor: { check: "cmd:python3 brain-mcp/kernel/boundary/audit.py" }
-    recovery: { how: "确认 HERMES_HOME 可写;OC_AUDIT_LOG 可覆盖落点", data: "git 备份 ✓(随 hermes-home)" }
+    recovery: { how: "确认 Storage ledger.audit 可写；显式审计日志 override 仅作运维逃生", data: "Storage Git 通道" }
   - name: kanban-db
     layer: data-store
     area: kanban

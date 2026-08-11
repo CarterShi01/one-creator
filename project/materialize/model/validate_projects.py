@@ -45,6 +45,13 @@ import project_resolver as pres  # noqa: E402
 CORE = pres.core_dir()
 
 
+def _storage():
+    if pres.REPO not in sys.path:
+        sys.path.append(pres.REPO)
+    import storage
+    return storage if storage.configured() else None
+
+
 def _known_users():
     """平台用户表里的 active 用户 id 集合。**读不到返回 None**(不是 set())。
 
@@ -52,12 +59,18 @@ def _known_users():
     后者是"表在,但一个 active 用户都没有"(那才是错误)。
     混掉这两者会让 CI 每次都红,而每次都红的门等于没有门。
     """
-    import json
+    storage = _storage()
+    if storage is not None:
+        storage.require_activation(storage.OC_CORE_SCOPE)
+        path = os.fspath(storage.location("platform.users").path)
+    else:
+        path = None
     home = os.environ.get("OC_PLATFORM_ROOT")
-    if not home:
+    if path is None and not home:
         base = os.environ.get("HERMES_HOME") or os.path.join(pres.REPO, "hermes-home")
         home = os.path.join(os.path.expanduser(base), "_platform")
-    path = os.path.join(home, "users.json")
+    if path is None:
+        path = os.path.join(home, "users.json")
     try:
         with open(path, encoding="utf-8") as stream:
             doc = json.load(stream)
@@ -71,7 +84,14 @@ def _known_users():
 
 
 def _hermes_projects():
-    """本机 hermes-home 里已存在的项目目录(拿不到就返回 None → 跳过第 8 条)。"""
+    """本机已物化的项目目录(拿不到就返回 None → 跳过第 8 条)。"""
+    storage = _storage()
+    if storage is not None:
+        storage.require_activation(storage.OC_CORE_SCOPE)
+        d = os.fspath(storage.collection_path("project.registry"))
+        if not os.path.isdir(d):
+            return None
+        return set(n for n in os.listdir(d) if os.path.isdir(os.path.join(d, n)))
     root = os.environ.get("HERMES_HOME") or os.path.join(pres.REPO, "hermes-home")
     d = os.path.join(root, "projects")
     if not os.path.isdir(d):
@@ -210,7 +230,7 @@ def check():
     if _known is None:
         if any(v.get("members") for v in views):
             out.append(_f("S1-members-unverified", "warn",
-                          "声明了 members,但本机读不到平台用户表($HERMES_HOME/_platform/users.json)"
+                          "声明了 members,但本机读不到 Storage/legacy 平台用户表"
                           " —— 跳过成员值域对账。在跑着 OC 的机器上复跑一次即可核对。"))
     else:
         for v in views:

@@ -1,17 +1,17 @@
 """OC Storage Custody public boundary (ADR 0112)."""
 
-from .api import (catalog, collection_path, describe, inventory, location,
+from .api import (catalog, collection_path, configured, container_path, describe, inventory, location,
                   provider_home, root, spec)
 from .model import (Durability, Location, Medium, NormalRead, Scope,
                     StorageError, StorageLocationError, StorageRootMissing,
                     StoreSpec)
-from .activation import (MEMORY_WORK_SCOPE, StorageActivationError,
+from .activation import (MEMORY_WORK_SCOPE, OC_CORE_SCOPE, StorageActivationError,
                          activate_scope, read_activation, require_activation)
 
 __all__ = [
     "Durability", "Location", "Medium", "NormalRead", "Scope",
     "StorageActivationError", "StorageError", "StorageLocationError",
-    "StorageRootMissing", "StoreSpec", "MEMORY_WORK_SCOPE", "activate_scope",
-    "catalog", "collection_path", "describe", "inventory", "location",
+    "StorageRootMissing", "StoreSpec", "MEMORY_WORK_SCOPE", "OC_CORE_SCOPE", "activate_scope",
+    "catalog", "collection_path", "configured", "container_path", "describe", "inventory", "location",
     "provider_home", "read_activation", "require_activation", "root", "spec",
 ]

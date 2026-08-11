@@ -7,13 +7,18 @@ import string
 from pathlib import Path
 from typing import Any
 
-from .model import (Location, NormalRead, Scope, StorageLocationError,
+from .model import (Location, Medium, NormalRead, Scope, StorageLocationError,
                     StorageRootMissing, StoreSpec, validate_scope_value)
 from .validation import DEFAULT_LAYOUT, validated_document
 
 
 _REPO = Path(__file__).resolve().parent.parent
 _PURPOSES = {"runtime", "recovery", "admin", "provider"}
+
+
+def configured() -> bool:
+    """Whether this process explicitly selected a production Storage root."""
+    return bool(os.environ.get("OC_STORAGE_ROOT"))
 
 
 def root(required: bool = False) -> Path:
@@ -155,6 +160,23 @@ class StorageCatalog:
                 "collection path escapes OC_STORAGE_ROOT: %s" % item.path) from exc
         return candidate
 
+    def container_path(self, store_id: str, *, principal: str | None = None,
+                       project: str | None = None, unit: str | None = None,
+                       purpose: str = "runtime") -> Path:
+        """Return the declared filesystem container for one resolved store.
+
+        File and SQLite stores live *in* a directory, while tree-like stores
+        are their own containers.  Keeping that distinction in the Catalog
+        prevents callers from guessing it with ``.parent`` or duplicating a
+        physical suffix such as ``project.yaml``.
+        """
+
+        location = self.location(store_id, principal=principal, project=project,
+                                 unit=unit, purpose=purpose)
+        if location.medium in (Medium.GIT_FILE, Medium.SQLITE):
+            return location.path.parent
+        return location.path
+
     def describe(self, store_id: str) -> dict[str, Any]:
         return self.spec(store_id).as_dict()
 
@@ -199,6 +221,13 @@ def collection_path(store_id: str, *, principal: str | None = None,
                     purpose: str = "runtime") -> Path:
     return catalog().collection_path(store_id, principal=principal, project=project,
                                      unit=unit, purpose=purpose)
+
+
+def container_path(store_id: str, *, principal: str | None = None,
+                   project: str | None = None, unit: str | None = None,
+                   purpose: str = "runtime") -> Path:
+    return catalog().container_path(store_id, principal=principal, project=project,
+                                    unit=unit, purpose=purpose)
 
 
 def provider_home(provider: str, instance: str = "default") -> Location:

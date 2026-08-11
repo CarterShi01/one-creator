@@ -10,20 +10,15 @@ import os
 
 import _repo
 import egress as W
+import resource_tools as R
 
 
 _PROJECT_RESOURCE_DIRS = ("resources", "docs", "notes")
 _MAX_FILES_PER_ROOT = 80
 
 
-def _home():
-    return os.path.abspath(os.path.expanduser(
-        os.environ.get("HERMES_HOME") or "~/workspace/one-creator/hermes-home"))
-
-
 def _common_root():
-    return os.path.abspath(os.path.expanduser(
-        os.environ.get("OC_RESOURCE_ROOT") or os.path.join(_home(), "resources")))
+    return R.common_root()
 
 
 def _project_root():
@@ -84,6 +79,6 @@ def index():
             if not os.path.isdir(base):
                 continue
             for dirname in _PROJECT_RESOURCE_DIRS:
-                root = os.path.join(base, dirname)
+                root = R.project_resource_root(slug, dirname)
                 items.extend(_walk(root, "projects/%s/%s" % (slug, dirname), "project", slug, dirname))
     return W.index(items, limit=500)

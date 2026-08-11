@@ -1,8 +1,5 @@
 """Composition root for brain-mcp kernel ports."""
 
-import os
-
-
 def _wire_storage_custody(memory_space):
     """Select the complete Storage graph only when cutover is explicit.
 
@@ -10,14 +7,17 @@ def _wire_storage_custody(memory_space):
     an all-or-nothing startup decision: no fallback reads and no per-store
     switches are installed here.
     """
-    if not os.environ.get("OC_STORAGE_ROOT"):
-        return False
     import _repo
     storage = _repo.storage_api()
+    if not storage.configured():
+        return False
     # Production must never silently land in the repository fallback once the
     # cutover variable was requested.
     storage.root(required=True)
     storage.require_activation(storage.MEMORY_WORK_SCOPE)
+    storage.require_activation(storage.OC_CORE_SCOPE)
+    import storage_port
+    storage_port.configure(storage)
     memory_space.register_storage_locations(
         projects_root=lambda: storage.collection_path("project.memory"),
         project_memory=lambda project: storage.location(

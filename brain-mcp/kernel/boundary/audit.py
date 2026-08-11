@@ -18,6 +18,11 @@ import os
 import sys
 import time
 
+try:
+    import storage_port
+except ImportError:  # pragma: no cover - standalone selftest without bootstrap.
+    storage_port = None
+
 _HERE = os.path.dirname(os.path.abspath(__file__))
 _BRAIN = _HERE
 while _BRAIN != os.path.dirname(_BRAIN) and not os.path.isfile(os.path.join(_BRAIN, "_paths.py")):
@@ -32,10 +37,12 @@ PRINCIPAL_HEADER = "x-oc-principal"
 
 
 def log_path():
-    """审计落点。默认 hermes-home/audit/cross-domain.jsonl(随 hermes-home 备份)。"""
+    """Cross-domain audit log under the Storage audit ledger."""
     p = os.environ.get("OC_AUDIT_LOG")
     if p:
         return os.path.abspath(os.path.expanduser(p))
+    if storage_port is not None and storage_port.configured():
+        return os.path.join(storage_port.container("ledger.audit"), "cross-domain.jsonl")
     hh = os.environ.get("HERMES_HOME") or os.path.join(_REPO, "hermes-home")
     return os.path.join(os.path.abspath(os.path.expanduser(hh)), "audit", "cross-domain.jsonl")
 

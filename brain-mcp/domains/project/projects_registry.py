@@ -48,6 +48,7 @@ if _BRAIN not in sys.path:
     sys.path.insert(0, _BRAIN)
 import _paths  # noqa: F401,E402
 import atomic_file  # noqa: E402
+import storage_port  # noqa: E402
 
 # project.yaml 的字段(扁平 k:v,顺序即写出顺序)—— 物化层字段,只有这些落盘。
 _FIELDS = ("slug", "board", "local_workdir", "substrate", "remote", "git_remote", "remote_host", "note")
@@ -95,20 +96,26 @@ def derive_substrate(workdir):
 
 
 def root():
-    """projects 注册表根 = hermes-home/projects/(memories/ 的同级,不在其下)。"""
+    """Project materialization collection, selected by the custody boundary."""
+    if storage_port.configured():
+        return storage_port.collection("project.registry")
     base = os.environ.get("OC_PROJECTS_ROOT")
     if not base:
         hh = os.environ.get("HERMES_HOME")
-        base = (hh.rstrip("/") + "/projects") if hh else \
-            "~/workspace/one-creator/hermes-home/projects"
+        base = (hh.rstrip("/") + "/projects") if hh else os.path.join(
+            os.path.dirname(_BRAIN), "hermes-home", "projects")
     return os.path.abspath(os.path.expanduser(base))
 
 
 def project_dir(slug):
+    if storage_port.configured():
+        return storage_port.container("project.registry", project=slug)
     return os.path.join(root(), slug)
 
 
 def yaml_path(slug):
+    if storage_port.configured():
+        return storage_port.location("project.registry", project=slug)
     return os.path.join(project_dir(slug), "project.yaml")
 
 
@@ -120,6 +127,8 @@ def memory_path(slug):
 def squad_path(slug):
     """本项目手上开了哪些资源 = projects/<slug>/squad.yaml(ADR 0039,运行态,按 slug,
     脑侧权威;手经 brain-mcp 读、物化到平台可见位)。与 project.yaml 同处。"""
+    if storage_port.configured():
+        return storage_port.location("project.squad", project=slug)
     return os.path.join(project_dir(slug), "squad.yaml")
 
 

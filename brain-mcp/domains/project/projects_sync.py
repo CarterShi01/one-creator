@@ -25,8 +25,10 @@ import projects_registry as reg  # noqa: E402
 
 
 def _hermes_home():
+    repo = os.path.dirname(os.path.dirname(os.path.dirname(os.path.dirname(
+        os.path.abspath(__file__)))))
     return os.path.abspath(os.path.expanduser(
-        os.environ.get("HERMES_HOME") or "~/workspace/one-creator/hermes-home"))
+        os.environ.get("HERMES_HOME") or os.path.join(repo, "hermes-home")))
 
 
 def _global_workspaces_file():

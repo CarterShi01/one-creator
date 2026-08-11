@@ -51,8 +51,8 @@ from workitem.model import LEDGER_IDENTITY, WorkItem, workitem_ref
 # 写后校验(规则 8)。与既有 manifest 的 `validate_after` 逐字相同。
 _VALIDATORS = (ValidatorSpec("workitem", ("workitem/workitem-ops/validate_workitems.py",)),)
 
-# `$HERMES_HOME/oc.db:workitem` —— manifest 的 `writes` 字面量,别在别处再写一遍。
-_WRITES = ("$HERMES_HOME/oc.db:workitem",)
+# 领域声明只记录稳定 Store 身份，不泄漏当前 provider Home 或物理文件名。
+_WRITES = ("storage://work.runtime-db#workitem",)
 
 
 class WriterHasWorkItemScope:
@@ -205,7 +205,7 @@ class WorkItemManager(Manager, owns=[WorkItem], profile="workitem-manager",
                           "title": "WorkItem",
                           "summary": "业务工作项、验收、关注点台账与执行图绑定的运行态资源域。",
                           "truth_kind": "sqlite-store",
-                          "truth_paths": ["$HERMES_HOME/oc.db:workitem"],
+                          "truth_paths": list(_WRITES),
                           # ⚠️ 两份 schema.json **仍在 truth 里** —— G8 还没删它们,
                           #    manifest 少列一个就是说假话。删掉那天这两行跟着删。
                           "truth_extra_paths": ["workitem/core/workitem.schema.json",
@@ -255,7 +255,7 @@ class WorkItemManager(Manager, owns=[WorkItem], profile="workitem-manager",
                           "extra_mutations": [{
                               "name": "workitem_ledger",
                               "kind": "append-audit",
-                              "writes": ["$HERMES_HOME/oc.db:workitem"],
+                              "writes": list(_WRITES),
                               "forbidden_fields": [],
                               # ⚠️ **不是人工确认**:台账是卡做完之后 agent 自动记的,
                               #    逐条要人点头等于把它变成手工活,那条链路当场断掉。
@@ -270,7 +270,7 @@ class WorkItemManager(Manager, owns=[WorkItem], profile="workitem-manager",
                           }, {
                               "name": "workitem_abandon",
                               "kind": "converge-plan",
-                              "writes": ["$HERMES_HOME/oc.db:workitem"],
+                              "writes": list(_WRITES),
                               "forbidden_fields": [],
                               "approval": "explicit-human-confirmation",
                               "tool": "workitem_abandon",

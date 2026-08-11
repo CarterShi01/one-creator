@@ -64,6 +64,24 @@ stores:
     backup: git
     normal_read: authority-only
     secret_policy: none
+  - id: project.about
+    authority: project
+    medium: git-file
+    scope: project
+    path: durable/git/projects/{project}/about.yaml
+    durability: authoritative
+    backup: git
+    normal_read: authority-only
+    secret_policy: scan
+  - id: project.suggestions
+    authority: project
+    medium: git-file
+    scope: project
+    path: durable/git/projects/{project}/suggestions.json
+    durability: authoritative
+    backup: git
+    normal_read: authority-only
+    secret_policy: scan
   - id: project.memory
     authority: memory
     medium: git-tree
@@ -82,11 +100,47 @@ stores:
     backup: git
     normal_read: authority-only
     secret_policy: scan
+  - id: project.docs
+    authority: resources
+    medium: git-tree
+    scope: project
+    path: durable/git/projects/{project}/docs
+    durability: authoritative
+    backup: git
+    normal_read: authority-only
+    secret_policy: scan
+  - id: project.notes
+    authority: resources
+    medium: git-tree
+    scope: project
+    path: durable/git/projects/{project}/notes
+    durability: authoritative
+    backup: git
+    normal_read: authority-only
+    secret_policy: scan
+  - id: project.resources
+    authority: resources
+    medium: git-tree
+    scope: project
+    path: durable/git/projects/{project}/resources
+    durability: authoritative
+    backup: git
+    normal_read: authority-only
+    secret_policy: scan
   - id: memory.global
     authority: memory
     medium: git-tree
     scope: global
     path: durable/git/global/memory
+    durability: authoritative
+    backup: git
+    normal_read: authority-only
+    secret_policy: scan
+  - id: resource.common
+    authority: resources
+    medium: git-tree
+    scope: global
+    path: durable/git/global/resources
     durability: authoritative
     backup: git
     normal_read: authority-only
@@ -127,11 +181,20 @@ stores:
     backup: git
     normal_read: authority-only
     secret_policy: scan
+  - id: team.operations
+    authority: team
+    medium: git-tree
+    scope: global
+    path: durable/git/global/team
+    durability: authoritative
+    backup: git
+    normal_read: authority-only
+    secret_policy: scan
   - id: recovery.workitem-export
     authority: recovery
     medium: git-tree
-    scope: global
-    path: durable/git/exports/workitems
+    scope: principal
+    path: durable/git/exports/tenants/{principal}/workitems
     durability: recoverable
     backup: git
     normal_read: forbidden
@@ -139,8 +202,8 @@ stores:
   - id: recovery.record-export
     authority: recovery
     medium: git-tree
-    scope: global
-    path: durable/git/exports/records
+    scope: principal
+    path: durable/git/exports/tenants/{principal}/records
     durability: recoverable
     backup: git
     normal_read: forbidden

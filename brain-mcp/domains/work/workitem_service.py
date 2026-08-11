@@ -21,6 +21,8 @@ from workitem_store import WorkItemStore
 
 
 def _default_project_read(slug):
+    # Compatibility for standalone/offline tests. Production wiring replaces
+    # this with the Project domain port before any request is served.
     root = os.environ.get("OC_PROJECTS_ROOT")
     if not root:
         return {}
@@ -604,4 +606,3 @@ class WorkItemService:
     # `accept` 删于 2026-08-10(ADR 0103 · G8)。继任者
     # `workitem.manager.workitem_accept`(@transition);四道运行期前置经端口,
     # 接线在 `app/wiring.wire_workitem_citizen`(线上与离线选测共用同一份)。
-

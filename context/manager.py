@@ -37,7 +37,7 @@ provider 留在 `brain-mcp/app/context_resources.py`。
 ### ② 写面:5 条 mutation 写的是**仓外正文**,没有对应的 Citizen
 
 `memory_unit_open` / `memory_doc_write` / `learn_deposit` / `memory_write` /
-`memory_ingest_adr` 全部写 `$OC_MEMORY_ROOT`(中心 Memory 空间,**在仓外、由环境变量定位**),
+`memory_ingest_adr` 全部写 Storage Catalog 管理的中心 Memory/Work Unit Store,
 实现全在 `brain-mcp/domains/memory/` 与 `app/` —— 那是**运行期域**。
 
 `@write` 要求 `target` 是本 Manager 拥有的 `Citizen`,而"记忆正文"没有、也不该有
@@ -105,22 +105,31 @@ _READ_TEMPLATES = [
 
 _MEMORY_VALIDATE = ["PYTHONPATH=brain-mcp python3 brain-mcp/tests/selftest_memory.py"]
 _CENTER_VALIDATE = ["PYTHONPATH=brain-mcp python3 brain-mcp/tests/selftest_memory_center.py"]
+_PROJECT_MEMORY = "storage://project.memory"
+_GLOBAL_MEMORY = "storage://memory.global"
+_WORK_UNIT = "storage://work.unit"
+_REFLUX = "storage://ledger.reflux"
+_PROVIDER_MEMORY = (
+    "storage://provider.hermes.home/memories/MEMORY.md",
+    "storage://provider.hermes.home/memories/USER.md",
+)
 
 # 5 条写**仓外正文**的 mutation —— 反射表达不了(理由见模块 docstring ②),原样登记。
 _MEMORY_MUTATIONS = [
-    {"name": "memory_unit_open", "kind": "create-unit", "writes": ["$OC_MEMORY_ROOT"],
+    {"name": "memory_unit_open", "kind": "create-unit", "writes": [_WORK_UNIT],
      "forbidden_fields": [], "approval": "writer-has-workitem-scope",
      "tool": "memory_unit_open",
      "api_binding": "brain-mcp/domains/memory/memory_api.py",
      "implemented_by": "brain-mcp/domains/memory/memory_api.py",
      "command_exposure": "l3", "validate_after": _CENTER_VALIDATE, "status": "implemented"},
-    {"name": "memory_doc_write", "kind": "upsert-document", "writes": ["$OC_MEMORY_ROOT"],
+    {"name": "memory_doc_write", "kind": "upsert-document", "writes": [_WORK_UNIT],
      "forbidden_fields": [], "approval": "writer-has-workitem-scope",
      "tool": "memory_doc_write",
      "api_binding": "brain-mcp/domains/memory/memory_api.py",
      "implemented_by": "brain-mcp/domains/memory/memory_api.py",
      "command_exposure": "l3", "validate_after": _CENTER_VALIDATE, "status": "implemented"},
-    {"name": "learn_deposit", "kind": "append-note", "writes": ["$OC_MEMORY_ROOT"],
+    {"name": "learn_deposit", "kind": "append-note",
+     "writes": [_PROJECT_MEMORY, _REFLUX],
      "forbidden_fields": [], "approval": "writer-has-workitem-scope",
      "tool": "learn_deposit",
      "api_binding": "brain-mcp/app/learn_api.py",
@@ -129,7 +138,8 @@ _MEMORY_MUTATIONS = [
      "validate_after": ["PYTHONPATH=brain-mcp python3 brain-mcp/tests/selftest_reflux.py"]
                        + _MEMORY_VALIDATE,
      "status": "implemented"},
-    {"name": "memory_write", "kind": "append-note", "writes": ["$OC_MEMORY_ROOT"],
+    {"name": "memory_write", "kind": "append-note",
+     "writes": [_PROJECT_MEMORY, _GLOBAL_MEMORY],
      "forbidden_fields": [], "approval": "explicit-human-confirmation",
      "tool": "memory_write",
      "api_binding": "brain-mcp/app/cockpit_api.py",
@@ -137,7 +147,7 @@ _MEMORY_MUTATIONS = [
      "command_exposure": "l3", "validate_after": _MEMORY_VALIDATE, "status": "implemented",
      "note": ("座舱兼容面;项目与 global-notes 均已写入中心 Memory 根,"
               "不再写旧 projects/<slug>/memory.md。")},
-    {"name": "memory_ingest_adr", "kind": "append-index", "writes": ["$OC_MEMORY_ROOT"],
+    {"name": "memory_ingest_adr", "kind": "append-index", "writes": [_PROJECT_MEMORY],
      "forbidden_fields": [], "approval": "explicit-human-confirmation",
      "tool": "memory_ingest_adr",
      "api_binding": "brain-mcp/app/cockpit_api.py",
@@ -155,11 +165,12 @@ class ContextManager(Manager, owns=[Carrier, ContextSlot, HarvestSpecial],
                          "truth_extra_paths": [
                              "context/domain.yaml",
                              "context/core/*.schema.json",
-                             # 正文的落盘处 —— 自 memory/domain.yaml 迁入(ADR 0101)。
-                             # 在仓外、由环境变量定位,没有也不该有声明层的 Citizen。
-                             "$OC_MEMORY_ROOT",
-                             "$HERMES_HOME/memories/MEMORY.md",
-                             "$HERMES_HOME/memories/USER.md",
+                             # 正文的物理位置只由 Storage Catalog 解释；这里登记稳定身份。
+                             _PROJECT_MEMORY,
+                             _GLOBAL_MEMORY,
+                             _WORK_UNIT,
+                             _REFLUX,
+                             *_PROVIDER_MEMORY,
                          ],
                          "public_read_boundary": "context/api.py",
                          "owns": ["ref-syntax", "carrier-lifecycle", "harvest-destinations",

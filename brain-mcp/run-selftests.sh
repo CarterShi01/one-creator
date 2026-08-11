@@ -27,6 +27,18 @@ TESTDIR="$HERE/tests"                                  # restructure: selftests 
 # restructure: 把 brain-mcp 根入 PYTHONPATH → tests/ 下的 `import _paths` 可解析(_paths 再把子目录全入 path)。
 export PYTHONPATH="$HERE:${PYTHONPATH:-}"
 PYTHON_BIN="${PYTHON:-python3}"
+fail=0
+
+# Storage custody boundary is repository-wide (Python + shell + workflow YAML), but this
+# runner is the existing first-party hard gate.  Keep both the real scan and its red/green
+# fixture here so a parser regression cannot silently turn the scan into a no-op.
+if "$PYTHON_BIN" "$ROOT/storage/storage-ops/check_path_boundary.py" \
+   && "$PYTHON_BIN" "$ROOT/storage/storage-ops/check_path_boundary.py" --selftest; then
+  echo "✅ Storage path boundary"
+else
+  echo "❌ Storage path boundary"
+  fail=1
+fi
 
 # Resolve vendor (same default as the selftests: ../vendor/hermes-agent).
 VENDOR="${OC_HERMES_SRC:-$ROOT/vendor/hermes-agent}"
@@ -104,7 +116,6 @@ if [ -n "$MISSING" ]; then
   echo "                一级公民反射面(pydantic:注解的运行期拒绝断言)"
 fi
 
-fail=0
 for t in "${TESTS[@]}"; do
   name="$(basename "$t")"
   if timeout 120 "$PYTHON_BIN" "$t" >/tmp/oc-selftest.out 2>&1; then

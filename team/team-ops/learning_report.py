@@ -119,9 +119,7 @@ _STAMP = re.compile(r"^- \((\d{4}-\d{2}-\d{2} \d{2}:\d{2})\)")
 
 def pending_oldest_ts(home):
     """pending 队列最老条目的 ts(队列空/不存在 → None)。"""
-    p = os.path.join(home, "memories", ".reflux", "pending.md")
-    if os.environ.get("OC_REFLUX_DIR"):
-        p = os.path.join(os.environ["OC_REFLUX_DIR"], "pending.md")
+    p = oc_paths.reflux_pending(home)
     if not os.path.isfile(p):
         return None
     try:

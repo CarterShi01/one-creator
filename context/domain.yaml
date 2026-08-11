@@ -19,9 +19,12 @@ truth:
   - context/core/vocabulary.yaml
   - context/domain.yaml
   - context/core/*.schema.json
-  - $OC_MEMORY_ROOT
-  - $HERMES_HOME/memories/MEMORY.md
-  - $HERMES_HOME/memories/USER.md
+  - storage://project.memory
+  - storage://memory.global
+  - storage://work.unit
+  - storage://ledger.reflux
+  - storage://provider.hermes.home/memories/MEMORY.md
+  - storage://provider.hermes.home/memories/USER.md
   public_read_boundary: context/api.py
   owns:
   - ref-syntax
@@ -122,7 +125,7 @@ mutations:
 - name: memory_unit_open
   kind: create-unit
   writes:
-  - $OC_MEMORY_ROOT
+  - storage://work.unit
   forbidden_fields: []
   approval: writer-has-workitem-scope
   tool: memory_unit_open
@@ -136,7 +139,7 @@ mutations:
 - name: memory_doc_write
   kind: upsert-document
   writes:
-  - $OC_MEMORY_ROOT
+  - storage://work.unit
   forbidden_fields: []
   approval: writer-has-workitem-scope
   tool: memory_doc_write
@@ -149,7 +152,8 @@ mutations:
 - name: learn_deposit
   kind: append-note
   writes:
-  - $OC_MEMORY_ROOT
+  - storage://project.memory
+  - storage://ledger.reflux
   forbidden_fields: []
   approval: writer-has-workitem-scope
   tool: learn_deposit
@@ -164,7 +168,8 @@ mutations:
 - name: memory_write
   kind: append-note
   writes:
-  - $OC_MEMORY_ROOT
+  - storage://project.memory
+  - storage://memory.global
   forbidden_fields: []
   approval: explicit-human-confirmation
   tool: memory_write
@@ -179,7 +184,7 @@ mutations:
 - name: memory_ingest_adr
   kind: append-index
   writes:
-  - $OC_MEMORY_ROOT
+  - storage://project.memory
   forbidden_fields: []
   approval: explicit-human-confirmation
   tool: memory_ingest_adr

@@ -43,6 +43,11 @@ if _HERE not in sys.path:
 import oc_filelock  # noqa: E402
 import password as PW  # noqa: E402
 
+try:  # Direct CLI execution remains available before brain-mcp bootstrap.
+    import storage_port  # noqa: E402
+except ImportError:  # pragma: no cover - exercised only by standalone legacy CLI use.
+    storage_port = None
+
 SCHEMA_VERSION = 1
 USERS_FILE = "users.json"
 PLATFORM_DIR = "_platform"
@@ -94,7 +99,9 @@ def _sha256(text):
 
 # ── 落点 ────────────────────────────────────────────────────────────────────
 def root():
-    """平台层目录。`OC_PLATFORM_ROOT` 覆盖 > `$HERMES_HOME/_platform` > repo 内 hermes-home。"""
+    """Platform authority container from Storage, or the pre-cutover root."""
+    if storage_port is not None and storage_port.configured():
+        return storage_port.container("platform.users")
     override = os.environ.get("OC_PLATFORM_ROOT")
     if override:
         return os.path.abspath(os.path.expanduser(override))
@@ -107,6 +114,8 @@ def root():
 
 
 def path():
+    if storage_port is not None and storage_port.configured():
+        return storage_port.location("platform.users")
     return os.path.join(root(), USERS_FILE)
 
 
@@ -442,7 +451,7 @@ _init_dummy()
 def _main(argv=None):
     import argparse
     ap = argparse.ArgumentParser(description="OC 平台用户表(owner 私域面)")
-    ap.add_argument("--path", default=None, help="覆盖平台目录(默认 $HERMES_HOME/_platform)")
+    ap.add_argument("--path", default=None, help="覆盖平台目录(默认由 Storage/legacy adapter 解析)")
     sub = ap.add_subparsers(dest="cmd")
 
     b = sub.add_parser("bootstrap", help="建第一个 owner(没人能给自己发邀请)")

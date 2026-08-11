@@ -31,6 +31,7 @@ import time
 import memory_center as MC
 import memory_tools as M  # sibling — reuse the portable write path (never touches curated MEMORY/USER)
 import principal_ctx
+import storage_port
 
 
 def _emit_usage(**kw):
@@ -59,7 +60,8 @@ def _reflux_dir():
     if a root `docker exec` ever created it first, the non-root deposit user can't write."""
     base = os.environ.get("OC_REFLUX_DIR")
     if not base:
-        base = os.path.join(M._root(), ".reflux")
+        base = (storage_port.container("ledger.reflux")
+                if storage_port.configured() else os.path.join(M._root(), ".reflux"))
     return os.path.abspath(os.path.expanduser(base))
 
 

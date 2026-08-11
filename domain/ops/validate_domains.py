@@ -105,6 +105,19 @@ def _rel(path: Path) -> str:
 def _path_exists(spec: str) -> bool:
     if not spec or spec.startswith("$"):
         return True
+    if spec.startswith("storage://"):
+        address = spec[len("storage://"):]
+        store_and_path = address.split("#", 1)[0]
+        store_id, _, suffix = store_and_path.partition("/")
+        if (not store_id or any(part in {"", ".", ".."}
+                                for part in suffix.split("/") if suffix)):
+            return False
+        try:
+            import storage  # noqa: PLC0415
+            storage.spec(store_id)
+        except Exception:  # noqa: BLE001 - a bad/missing Catalog entry is a red manifest.
+            return False
+        return True
     text = spec.split(":", 1)[0] if ":" in spec and "/" in spec.split(":", 1)[0] else spec
     path = REPO / text
     if "*" in text:

@@ -37,6 +37,11 @@ if _HERE not in sys.path:
 import oc_filelock  # noqa: E402
 import users_store  # noqa: E402
 
+try:
+    import storage_port  # noqa: E402
+except ImportError:  # pragma: no cover - standalone legacy CLI only.
+    storage_port = None
+
 FILE = "ownership.json"
 SCHEMA_VERSION = 1
 
@@ -49,6 +54,8 @@ class OwnershipError(RuntimeError):
 
 
 def path():
+    if storage_port is not None and storage_port.configured():
+        return storage_port.location("platform.ownership")
     return os.path.join(users_store.root(), FILE)
 
 

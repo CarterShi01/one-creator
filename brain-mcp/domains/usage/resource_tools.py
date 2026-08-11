@@ -13,7 +13,9 @@ import os
 import re
 import time
 
+import _repo
 from ports import PortSet
+import storage_port
 
 _SLUG_RE = re.compile(r"^[a-z0-9][a-z0-9._-]{0,79}$")
 _SAFE_PART_RE = re.compile(r"^[A-Za-z0-9][A-Za-z0-9._ -]{0,119}$")
@@ -26,11 +28,13 @@ def register_project_dir(fn):
 
 def _home():
     hh = os.environ.get("HERMES_HOME")
-    base = hh if hh else "~/workspace/one-creator/hermes-home"
+    base = hh if hh else os.path.join(_repo.REPO, "hermes-home")
     return os.path.abspath(os.path.expanduser(base))
 
 
 def common_root():
+    if storage_port.configured():
+        return storage_port.container("resource.common")
     return os.path.abspath(os.path.expanduser(
         os.environ.get("OC_RESOURCE_ROOT") or os.path.join(_home(), "resources")))
 
@@ -40,6 +44,15 @@ def _project_dir(slug):
     if project_dir is not None:
         return project_dir(slug)
     return os.path.join(_home(), "projects", slug)
+
+
+def project_resource_root(slug, kind):
+    slug = _slug(slug)
+    if kind not in {"docs", "notes", "resources"}:
+        raise ValueError("kind must be docs|notes|resources")
+    if storage_port.configured():
+        return storage_port.container("project.%s" % kind, project=slug)
+    return os.path.join(_project_dir(slug), kind)
 
 
 def _slug(value, field="slug"):
@@ -108,7 +121,7 @@ def write_project(slug, content, *, kind="docs", path=None, title=None, source=N
     if not content:
         return {"error": "empty content"}
     rel = _safe_rel(path, _default_name(title))
-    root = os.path.join(_project_dir(slug), kind)
+    root = project_resource_root(slug, kind)
     dest = os.path.abspath(os.path.join(root, rel))
     if not dest.startswith(os.path.abspath(root) + os.sep):
         return {"error": "path escapes project resource root"}

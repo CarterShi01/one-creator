@@ -27,7 +27,7 @@ ok.append(check("project_upsert contract carries writes/approval",
 ledger = MUTATION.require("workitem_ledger")
 ok.append(check("workitem_ledger is declared as a mutation",
                 ledger.get("kind") == "append-audit"
-                and "$HERMES_HOME/oc.db:workitem" in ledger.get("writes", []), ledger))
+                and "storage://work.runtime-db#workitem" in ledger.get("writes", []), ledger))
 ok.append(check("known approval policies are closed",
                 {project.get("approval"), ledger.get("approval")} <= MUTATION.APPROVAL_POLICIES,
                 MUTATION.APPROVAL_POLICIES))

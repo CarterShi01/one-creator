@@ -67,6 +67,12 @@ def main():
         check("project 集合根由同一份 layout 推导",
               catalog.collection_path("project.memory") ==
               (Path(tmp) / "durable/git/projects").resolve())
+        check("文件 store 的容器由 Catalog 显式给出",
+              catalog.container_path("platform.users") ==
+              (Path(tmp) / "durable/git/platform").resolve())
+        check("tree store 的容器就是权威目录自身",
+              catalog.container_path("ledger.audit") ==
+              (Path(tmp) / "durable/git/ledgers/audit").resolve())
         check("inventory 稳定按 id 排序",
               [row["id"] for row in catalog.inventory()] ==
               sorted(row["id"] for row in catalog.inventory()))
@@ -82,9 +88,11 @@ def main():
         rejects("不能跳过外层 project 只给 unit",
                 lambda: catalog.collection_path("work.unit", unit="wi_123-demo"))
         rejects("普通运行逻辑不能读 recovery export",
-                lambda: catalog.location("recovery.workitem-export"))
-        recovery = catalog.location("recovery.workitem-export", purpose="recovery")
-        check("恢复工具可显式解析 export", recovery.relative_path.endswith("exports/workitems"))
+                lambda: catalog.location("recovery.workitem-export", principal="carter"))
+        recovery = catalog.location("recovery.workitem-export", principal="carter",
+                                    purpose="recovery")
+        check("恢复工具可显式解析 export",
+              recovery.relative_path.endswith("tenants/carter/workitems"))
         rejects("普通逻辑不能直接解析 provider Home",
                 lambda: catalog.location("provider.hermes.home"))
 

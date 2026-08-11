@@ -30,6 +30,8 @@ CURATED = ["MEMORY.md", "USER.md"]
 # Tool-written global accumulation (distinct from the curated index).
 GLOBAL_INBOX = "global-notes.md"
 _PORTS = PortSet()
+_REPO = os.path.dirname(os.path.dirname(os.path.dirname(os.path.dirname(
+    os.path.abspath(__file__)))))
 
 
 def register_projects(*, memory_path=None, root=None, list_all=None):
@@ -91,7 +93,7 @@ def _curated_root():
         if hh:
             base = hh.rstrip("/") + "/memories"
         elif not base:
-            base = "~/workspace/one-creator/hermes-home/memories"
+            base = os.path.join(_REPO, "hermes-home", "memories")
     return os.path.abspath(os.path.expanduser(base))
 
 

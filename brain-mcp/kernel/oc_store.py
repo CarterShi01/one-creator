@@ -27,6 +27,8 @@ import sqlite3
 import sys
 import threading
 
+import storage_port
+
 _HERE = os.path.dirname(os.path.abspath(__file__))
 if _HERE not in sys.path:
     sys.path.insert(0, _HERE)
@@ -198,10 +200,19 @@ def default_home():
 
 
 def db_path(principal=None):
-    """`<home>/oc.db`。`OC_DB_PATH` 直接钉死(测试隔离用)。"""
+    """Resolve the sole runtime DB; ``OC_DB_PATH`` remains a test pin."""
     pinned = os.environ.get("OC_DB_PATH")
     if pinned:
         return os.path.abspath(os.path.expanduser(pinned))
+    if storage_port.configured():
+        if principal is None:
+            try:
+                import principal_ctx
+                principal = principal_ctx.current_or(None)
+            except Exception:  # noqa: BLE001 - local/offline caller below has an explicit default.
+                principal = None
+        principal = principal or os.environ.get("OC_MCP_PRINCIPAL") or "founder"
+        return storage_port.location("work.runtime-db", principal=principal)
     home = _home_for_caller(principal) if principal is not None else default_home()
     if not home:
         home = default_home()

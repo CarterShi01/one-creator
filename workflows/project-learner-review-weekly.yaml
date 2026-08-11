@@ -67,8 +67,13 @@ tasks:
       若出现 `S3-attribution-poor`,先说这条 —— 份额本身不可信,不要基于它开方。
 
       然后按 SOUL 第四步落地:
-        · 每项目的建议写 `$HERMES_HOME/projects/<slug>/.oc-suggestions.json`
-          (⚠️ 别覆盖 team-builder 写的 one-creator 那一份)
+        · 每项目的建议通过统一写门发布：
+          `python3 /one-creator/team/team-ops/write_project_suggestions.py --project <slug> <<'JSON'`
+          （下一行放数组，末行 `JSON`；不要给 one-creator 写团队整队形建议）
+          每条严格使用：
+          {"id":"proj-NN","type":"stalled|focus|debt|attribution|horizon|other",
+           "priority":"high|medium|low","title":"<一句话>","reason":"<根因判断>",
+           "evidence":["<证据指针>"],"handoff":"<交回 project-learner 的执行指令>"}
         · 组合层结论上浮 MEMORY(**一句话 + 指针**,不搬正文)
 
       ★ 纪律:**只产建议、绝不自改** —— 本轮绝不改任何声明层文件。
@@ -84,6 +89,6 @@ tasks:
       medium/low 留在台账里等创始人自己翻,不值得打断他。
 
       有 high 才推,一条,压到能决策为止:
-      {{feishu}} "🧭 组合层哨兵:<N> 条需要你,最急的是<一句话>。详见各项目 .oc-suggestions.json"
+      {{feishu}} "🧭 组合层哨兵:<N> 条需要你,最急的是<一句话>。详见各项目 Suggestions。"
 
       ★ 不产周报 —— 每周一份没人读的报告等于零。

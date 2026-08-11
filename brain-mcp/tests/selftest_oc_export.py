@@ -92,9 +92,11 @@ try:
         for i in range(1, 6):
             item = receipt(i)
             conn.execute(
-                "INSERT INTO record(id,at,kind,actor,target_ref,outcome,doc) VALUES (?,?,?,?,?,?,?)",
+                "INSERT INTO record(id,at,kind,actor,target_ref,outcome,owner,doc)"
+                " VALUES (?,?,?,?,?,?,?,?)",
                 (item["receipt_id"], item["timestamp"], item["type"], item["actor"],
-                 item["target_refs"][0], item["outcome"], json.dumps(item, ensure_ascii=False)))
+                 item["target_refs"][0], item["outcome"], "carter" if i == 1 else "",
+                 json.dumps(item, ensure_ascii=False)))
         conn.commit()
         check("12 件 + 5 条回执入库",
               S.table_counts(conn)["workitem"] == 12 and S.table_counts(conn)["record"] == 5,
@@ -142,8 +144,9 @@ try:
         with open(rpath, encoding="utf-8") as stream:
             lines = [ln for ln in stream if ln.strip()]
         check("回执导成 5 行 JSONL", len(lines) == 5, len(lines))
-        check("JSONL 编码与 records_tools 一致(紧凑 + sort_keys)",
-              lines[0] == json.dumps(receipt(1), ensure_ascii=False,
+        first_receipt = {**receipt(1), "owner": "carter"}
+        check("JSONL 编码紧凑、确定且携带 recovery owner",
+              lines[0] == json.dumps(first_receipt, ensure_ascii=False,
                                      separators=(",", ":"), sort_keys=True) + "\n")
 
         item = receipt(6)

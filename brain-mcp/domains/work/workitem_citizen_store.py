@@ -1,7 +1,7 @@
 """`WorkItem.__store__` 的**实现**(ADR 0103 · A3 · G6)。
 
 `InjectedStore` 只声明契约(`rows` / `get_row` / `put_row` / `lock` / `label`),
-truth 在 `$HERMES_HOME/oc.db` 的 `workitem` 表。这个文件是那份契约到
+truth 在 Storage Catalog 的 `work.runtime-db` 的 `workitem` 表。这个文件是那份契约到
 `WorkItemStore` 的适配器 —— **它是全部的适配代码**,不做任何领域判断。
 
 ## 为什么要一层适配而不是让 Citizen 直接用 WorkItemStore
@@ -31,7 +31,7 @@ import workitem_store
 class WorkItemRows:
     """`oc.db:workitem` → `InjectedStore` 的行接口。"""
 
-    label = "$HERMES_HOME/oc.db:workitem"
+    label = "storage://work.runtime-db#workitem"
 
     def __init__(self, store=None):
         self._store = store

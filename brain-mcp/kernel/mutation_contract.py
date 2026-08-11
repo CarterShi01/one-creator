@@ -9,6 +9,7 @@ from contextlib import contextmanager
 from contextvars import ContextVar
 
 import disclosure_catalog
+import storage_port
 
 
 class MutationContractError(RuntimeError):
@@ -60,6 +61,8 @@ def log_path():
     override = os.environ.get("OC_MUTATION_AUDIT_LOG")
     if override:
         return os.path.abspath(os.path.expanduser(override))
+    if storage_port.configured():
+        return os.path.join(storage_port.container("ledger.audit"), "mutations.jsonl")
     home = os.environ.get("HERMES_HOME") or os.path.join(_REPO, "hermes-home")
     return os.path.join(os.path.abspath(os.path.expanduser(home)), "audit",
                         "mutations.jsonl")

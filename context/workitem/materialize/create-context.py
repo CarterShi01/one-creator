@@ -39,6 +39,7 @@ import sys
 
 
 HERE = os.path.dirname(os.path.abspath(__file__))
+REPO = os.path.dirname(os.path.dirname(os.path.dirname(HERE)))
 WORKITEM_REF = re.compile(
     r"^workitem://(?P<project>[a-z0-9](?:[a-z0-9._-]{0,62}[a-z0-9])?)/"
     r"(?P<id>wi_[a-z0-9](?:[a-z0-9._-]{0,126}[a-z0-9])?)$"
@@ -64,6 +65,26 @@ DEFAULT_USER = os.environ.get("OC_USER") or "founder"
 
 class ContextError(Exception):
     pass
+
+
+def _storage():
+    if REPO not in sys.path:
+        sys.path.append(REPO)
+    import storage
+    return storage if storage.configured() else None
+
+
+def _principal():
+    return os.environ.get("OC_MCP_PRINCIPAL") or os.environ.get("OC_USER") or "founder"
+
+
+def _storage_work_root(storage):
+    return os.path.abspath(os.fspath(storage.collection_path("work.unit")))
+
+
+def _storage_manifest_root(storage):
+    return os.path.abspath(os.fspath(storage.location(
+        "recovery.workitem-export", principal=_principal(), purpose="recovery").path))
 
 
 # ── 生成 ──────────────────────────────────────────────────────────────────────
@@ -221,6 +242,10 @@ def work_root(explicit=None):
     """
     if explicit:
         return os.path.abspath(os.path.expanduser(explicit))
+    storage = _storage()
+    if storage is not None:
+        storage.require_activation(storage.MEMORY_WORK_SCOPE)
+        return _storage_work_root(storage)
     for candidate in (os.environ.get("OC_MEMORY_ROOT"),
                       os.path.join(os.environ["HERMES_HOME"], "memory")
                       if os.environ.get("HERMES_HOME") else None):
@@ -236,6 +261,10 @@ def unit_path(root, project, unit_name):
     归属记在每篇 frontmatter 的 `owner`,可见性走 `project.members`
     (docs/design/memory-plane.md §3)。
     """
+    storage = _storage()
+    if storage is not None and os.path.abspath(root) == _storage_work_root(storage):
+        return os.fspath(storage.location(
+            "work.unit", project=project, unit=unit_name).path)
     return os.path.join(root, project, unit_name)
 
 
@@ -299,6 +328,10 @@ def manifest_root(explicit=None):
     """
     if explicit:
         return os.path.abspath(explicit) if os.path.isdir(explicit) else None
+    storage = _storage()
+    if storage is not None:
+        storage.require_activation(storage.OC_CORE_SCOPE)
+        return _storage_manifest_root(storage)
     home = os.environ.get("HERMES_HOME")
     for candidate in (os.environ.get("OC_WORKITEM_ROOT"),
                       os.path.join(home, "projects") if home else None,
@@ -312,7 +345,12 @@ def load_manifest(root, workitem_id):
     if not root:
         return None
     import yaml
-    for path in glob.glob(os.path.join(root, "*", "workitems", workitem_id + ".yaml")):
+    storage = _storage()
+    storage_shape = (storage is not None and
+                     os.path.abspath(root) == _storage_manifest_root(storage))
+    pattern = (os.path.join(root, "*", workitem_id + ".yaml") if storage_shape
+               else os.path.join(root, "*", "workitems", workitem_id + ".yaml"))
+    for path in glob.glob(pattern):
         with open(path, encoding="utf-8") as stream:
             return yaml.safe_load(stream) or {}
     return None
@@ -324,11 +362,17 @@ def iter_units(root):
     ★ 两层,不是三层 —— storage-convergence M3 把 `<user>/` 段从路径里去掉了
     (owner 进 frontmatter,不进路径;理由见 `unit_path`)。
     """
-    for path in sorted(glob.glob(os.path.join(root, "*", "wi_*"))):
+    storage = _storage()
+    storage_shape = storage is not None and os.path.abspath(root) == _storage_work_root(storage)
+    pattern = (os.path.join(root, "*", "work", "wi_*") if storage_shape
+               else os.path.join(root, "*", "wi_*"))
+    for path in sorted(glob.glob(pattern)):
         if not os.path.isdir(path):
             continue
-        rel = os.path.relpath(path, root).replace(os.sep, "/")
-        project, name = rel.split("/", 1)
+        physical_rel = os.path.relpath(path, root).replace(os.sep, "/")
+        pieces = physical_rel.split("/")
+        project, name = pieces[0], pieces[-1]
+        rel = "%s/%s" % (project, name)
         parsed = UNIT_DIR.fullmatch(name)
         yield {"path": path, "rel": rel, "project": project,
                "name": name, "id": parsed.group("id") if parsed else None,
@@ -404,9 +448,14 @@ def backfill(root, manifests=None, statuses=("active",)):
     import yaml
     manifest_dir = manifest_root(manifests)
     if not manifest_dir:
-        raise ContextError("找不到 WorkItem manifest 目录(给 --manifests 或设 HERMES_HOME)")
+        raise ContextError("找不到 WorkItem manifest 目录(给 --manifests 或配置存储根)")
     done = []
-    for path in sorted(glob.glob(os.path.join(manifest_dir, "*", "workitems", "wi_*.yaml"))):
+    storage = _storage()
+    storage_shape = (storage is not None and
+                     os.path.abspath(manifest_dir) == _storage_manifest_root(storage))
+    pattern = (os.path.join(manifest_dir, "*", "wi_*.yaml") if storage_shape
+               else os.path.join(manifest_dir, "*", "workitems", "wi_*.yaml"))
+    for path in sorted(glob.glob(pattern)):
         with open(path, encoding="utf-8") as stream:
             manifest = yaml.safe_load(stream) or {}
         if manifest.get("status") not in statuses:
@@ -435,7 +484,7 @@ def main(argv=None):
     parser = argparse.ArgumentParser(description=__doc__.split("\n")[0])
     parser.add_argument("workitem_ref", nargs="?")
     parser.add_argument("slug", nargs="?")
-    parser.add_argument("--root", help="中心 Memory 空间根(默认 $OC_MEMORY_ROOT 或 $HERMES_HOME/memory)")
+    parser.add_argument("--root", help="中心 Memory 空间根(默认由 Storage/legacy adapter 解析)")
     parser.add_argument("--user", default=DEFAULT_USER,
                         help="frontmatter 的 owner(默认 $OC_USER)。**不进路径** —— 见 unit_path")
     parser.add_argument("--from-json", dest="from_json", metavar="PATH|-",
@@ -444,7 +493,7 @@ def main(argv=None):
     parser.add_argument("--check", action="store_true",
                         help="生成块不漂(OC:GEN 块 == 从 manifest 重新渲染)")
     parser.add_argument("--backfill", action="store_true", help="给存量 active WorkItem 补物化")
-    parser.add_argument("--manifests", help="WorkItem manifest 根目录(默认 HERMES_HOME/projects)")
+    parser.add_argument("--manifests", help="WorkItem manifest 根目录(默认由 Storage/legacy adapter 解析)")
     args = parser.parse_args(argv)
     root = work_root(args.root)
 

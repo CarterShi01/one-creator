@@ -65,9 +65,10 @@ tasks:
       ③ 纪律:**只产建议、不自改 —— 本轮绝不 `team_apply`**(创始人 review 后把某条交回给你才动手)。
       ④ 落地·两个去处:
          (a) **写 webui 台账**(让 Team「Health」浮现 + 导航红点,= Line-B 候选 skill 同款配套):
-             把建议写成 JSON 数组写到 **`$HERMES_HOME/projects/one-creator/.oc-suggestions.json`**
-             (OC 母项目 home,= gen-portal 读台账的同一规范路径;**就写这个确切路径、别写别处**,否则前端读不到),用 terminal,如
-             `python3 -c "import json,os; d=os.path.join(os.environ['HERMES_HOME'],'projects','one-creator'); os.makedirs(d,exist_ok=True); json.dump([...], open(os.path.join(d,'.oc-suggestions.json'),'w'), ensure_ascii=False, indent=2)"`,
+             把建议 JSON 数组通过统一写门发布：
+             `python3 /one-creator/team/team-ops/write_team_suggestions.py <<'JSON'`（下一行放数组，末行 `JSON`）。
+             写门会校验 schema、原子替换，并经 Storage/legacy compatibility facade 选择唯一台账地址；
+             **不要绕过统一写门自行拼物理目录**，否则会制造第二地址。
              每条 schema(前端 gen-portal-view + team.js 按此渲染):
                {"id":"sug-NN", "type":"merge|disable|sharpen|scope|describe|add", "priority":"high|medium|low",
                 "title":"<一句话>", "targets":["<角色/资源>"], "reason":"<你的判断:为什么>",

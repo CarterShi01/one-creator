@@ -6,7 +6,7 @@
 #   这是全设计里唯一在 Hermes/OC 调度体系之外的件,刻意为之。
 #
 # 三个年龄检查(超限 → 飞书告警,经 lark_notify.py,零 token):
-#   ① hermes-home 最新备份 commit > 3h    → 原生 cron 调度器疑似停摆(备份 cron 每 2h 一跳)
+#   ① Storage Git authority 最新备份 commit > 3h → 备份调度疑似停摆(backup cron 每 2h 一跳)
 #      ⚠️ 这个阈值与备份 cron 的周期**耦合**:备份改周期,这里必须跟着改,否则每天误报。
 #      2026-08-06 备份从 */10min 改成 0 */2h(创始人:太频繁),阈值随之 1h → 3h。
 #      3h = 一个完整周期 + 1h 余量;心跳自己每天 09:30 只跑一次,正常最坏年龄略小于 2h。
@@ -16,25 +16,30 @@
 # 宿主 crontab 注册(创始人已 opt-in,2026-07-02):
 #   30 9 * * * /home/claude-user/workspace/one-creator/infra/infra-ops/learning-heartbeat.sh >> /tmp/learning-heartbeat.log 2>&1
 #
-# env 可覆盖:OC_HERMES_HOME · OC_HB_BACKUP_MAX_S(默认 10800 = 3h)· OC_HB_PENDING_MAX_S / OC_HB_REFLECT_MAX_S(默认 8 天)
+# 地址统一由 Storage health-path adapter 解析；阈值仍可用 OC_HB_* 覆盖。
 set -u
 
 HERE="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 REPO="$(dirname "$(dirname "$HERE")")"
-HOME_DIR="${OC_HERMES_HOME:-$REPO/hermes-home}"
-LEDGER="$HOME_DIR/projects/one-creator/resource-usage.jsonl"
-PENDING="$HOME_DIR/memories/.reflux/pending.md"
+mapfile -t STORAGE_PATHS < <(python3 "$REPO/storage/storage-ops/health_paths.py")
+if [ "${#STORAGE_PATHS[@]}" -ne 3 ]; then
+  echo "$(date -Is) learning-heartbeat ERROR: Storage 地址解析失败"
+  exit 1
+fi
+BACKUP_DIR="${STORAGE_PATHS[0]}"
+LEDGER="${STORAGE_PATHS[1]}"
+PENDING="${STORAGE_PATHS[2]}"
 NOW=$(date +%s)
 BACKUP_MAX="${OC_HB_BACKUP_MAX_S:-10800}"   # 3h,跟备份 cron 的 2h 周期走(见顶部 ①)
 WEEK8="${OC_HB_PENDING_MAX_S:-691200}"   # 8d
 REFLECT_MAX="${OC_HB_REFLECT_MAX_S:-691200}"
 ALERTS=()
 
-# ① 备份 commit 年龄(hermes-home 非 git 仓 → 跳过,不告警)
-if git -C "$HOME_DIR" rev-parse --git-dir >/dev/null 2>&1; then
-  LAST_COMMIT=$(git -C "$HOME_DIR" log -1 --format=%ct 2>/dev/null || echo "")
+# ① 备份 commit 年龄(尚未初始化 Git 的 pre-cutover 环境跳过)
+if git -C "$BACKUP_DIR" rev-parse --git-dir >/dev/null 2>&1; then
+  LAST_COMMIT=$(git -C "$BACKUP_DIR" log -1 --format=%ct 2>/dev/null || echo "")
   if [ -n "$LAST_COMMIT" ] && [ $((NOW - LAST_COMMIT)) -gt "$BACKUP_MAX" ]; then
-    ALERTS+=("① hermes-home 备份 commit $(( (NOW - LAST_COMMIT) / 3600 ))h 没动(阈 $((BACKUP_MAX/3600))h)→ 原生 cron 调度器疑似停摆")
+    ALERTS+=("① Storage 备份 commit $(( (NOW - LAST_COMMIT) / 3600 ))h 没动(阈 $((BACKUP_MAX/3600))h)→ 备份调度疑似停摆")
   fi
 fi
 

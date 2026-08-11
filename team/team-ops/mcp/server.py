@@ -17,6 +17,7 @@ import json
 import os
 import socket
 import subprocess
+import sys
 
 from mcp.server.fastmcp import FastMCP
 
@@ -26,6 +27,22 @@ PIPE = os.path.join(REPO, "team", "team-ops", "pipeline")
 CHECKUP = os.path.join(REPO, "team", "team-ops", "checkup.py")
 
 mcp = FastMCP("team-ops")
+
+
+def _storage():
+    if REPO not in sys.path:
+        sys.path.append(REPO)
+    import storage
+    return storage if storage.configured() else None
+
+
+def _squad_path(slug):
+    storage = _storage()
+    if storage is not None:
+        storage.require_activation(storage.OC_CORE_SCOPE)
+        return os.fspath(storage.location("project.squad", project=slug).path)
+    home = _hermes_home()
+    return os.path.join(home, "projects", slug, "squad.yaml") if home else None
 
 
 def _run(cmd, timeout=90):
@@ -124,10 +141,9 @@ def team_roster_read(what: str = "roster", slug: str = "") -> dict:
     elif what == "squad":
         if not slug:
             return {"ok": False, "error": "what=squad 需传 slug"}
-        hh = _hermes_home()  # ★squad 在 HERMES_HOME(/home/*/.hermes),不在 REPO 下
-        if not hh:
-            return {"ok": False, "error": "找不到 hermes-home"}
-        path = os.path.join(hh, "projects", slug, "squad.yaml")
+        path = _squad_path(slug)
+        if not path:
+            return {"ok": False, "error": "找不到 squad authority"}
     else:
         return {"ok": False, "error": f"what 必须是 roster/resources/squad,收到 {what!r}"}
     if not os.path.isfile(path):
@@ -198,6 +214,9 @@ def team_hands() -> dict:
 
 
 def _hermes_home():
+    storage = _storage()
+    if storage is not None:
+        return os.fspath(storage.provider_home("hermes").path)
     h = os.environ.get("HERMES_HOME")
     if h and os.path.isdir(os.path.join(h, "projects")):
         return h
@@ -219,28 +238,33 @@ def team_project_context(slug: str) -> dict:
     """
     if not slug:
         return {"ok": False, "error": "需传 slug"}
+    storage = _storage()
     hh = _hermes_home()
     if not hh:
-        return {"ok": False, "error": "找不到 hermes-home(HERMES_HOME 未设且 /home/*/.hermes 无 projects)"}
-    pdir = os.path.join(hh, "projects", slug)
+        return {"ok": False, "error": "找不到 Hermes provider home"}
+    pdir = (os.fspath(storage.container_path("project.registry", project=slug))
+            if storage is not None else os.path.join(hh, "projects", slug))
     out = {"ok": True, "slug": slug}
     # squad
     try:
         import yaml
-        sp = os.path.join(pdir, "squad.yaml")
+        sp = _squad_path(slug)
         out["squad"] = yaml.safe_load(open(sp, encoding="utf-8")) if os.path.isfile(sp) else None
     except Exception as e:  # noqa: BLE001
         out["squad"] = {"error": str(e)}
     # identity = 可选 about.yaml(人工策展)+ 项目 memory 近期尾段(reflux 沉淀)
     identity = {}
-    ap = os.path.join(pdir, "about.yaml")
+    ap = (os.fspath(storage.location("project.about", project=slug).path)
+          if storage is not None else os.path.join(pdir, "about.yaml"))
     if os.path.isfile(ap):
         try:
             import yaml
             identity["about"] = yaml.safe_load(open(ap, encoding="utf-8"))
         except Exception:  # noqa: BLE001
             pass
-    mp = os.path.join(pdir, "memory.md")
+    mp = (os.path.join(os.fspath(storage.location(
+        "project.memory", project=slug).path), "memory.md")
+          if storage is not None else os.path.join(pdir, "memory.md"))
     if os.path.isfile(mp):
         identity["memory_tail"] = open(mp, encoding="utf-8").read()[-2000:]
     out["identity"] = identity or None

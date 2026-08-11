@@ -62,6 +62,8 @@ def main():
                 check("空卷即使显式设置也 fail-closed", False)
             storage.activate_scope(storage.MEMORY_WORK_SCOPE, mode="fresh",
                                    source_digest="sha256:selftest")
+            storage.activate_scope(storage.OC_CORE_SCOPE, mode="fresh",
+                                   source_digest="sha256:selftest")
             check("组装层接受显式 Storage cutover", wiring._wire_storage_custody(memory_space))
             check("Memory 空间报告由 Storage 托管", memory_space.storage_managed())
 
