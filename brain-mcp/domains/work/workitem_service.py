@@ -322,7 +322,7 @@ class WorkItemService:
             found = self.kanban().find_by_created_by(marker, board=board, include_archived=True)
             cards = list(found.get("cards") or [])
             if len(cards) > 1:
-                raise WorkItemError("multiple Hermes Cards share WorkItem marker")
+                raise WorkItemError("multiple Backlog Cards share WorkItem marker")
             card = cards[0] if cards else None
             if card and card.get("status") == "archived":
                 raise WorkItemError("existing WorkItem root Card is archived")
@@ -333,7 +333,7 @@ class WorkItemService:
                     manifest["title"], assignee=assignee, body=self._root_body(manifest),
                     board=board, created_by=marker, idempotency_key=marker, triage=True)
                 if created.get("error") or created.get("id") is None:
-                    raise WorkItemError(created.get("error") or "Hermes create returned no Card id")
+                    raise WorkItemError(created.get("error") or "Backlog create returned no Card id")
                 card = {"id": created["id"], "status": "triage"}
             root_ref = "kanban://%s/%s" % (board, card["id"])
             return self._replace_runtime(

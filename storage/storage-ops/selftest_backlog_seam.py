@@ -24,8 +24,10 @@ for item in (str(REPO), str(BRAIN)):
 
 import _paths  # noqa: F401,E402 — installs brain-mcp's flat internal imports
 import backlog_backend  # noqa: E402
+import kanban_backlog_facade  # noqa: E402
 import memory_tools  # noqa: E402
 import memory_space  # noqa: E402
+import plan_tools  # noqa: E402
 import wiring  # noqa: E402
 import storage  # noqa: E402
 from storage.activation import StorageActivationError  # noqa: E402
@@ -123,6 +125,27 @@ def main():
                       graph.get("ok") and len(backlog_backend.list_cards(
                           "one-creator", "wi_123-demo")) == 1
                       and any((unit / "backlog/tasks").glob("*.md")), graph)
+
+                # New WorkItems only create their Context skeleton first.  The first
+                # Card write must provision Backlog at this same Storage address; a
+                # deployment that needs an out-of-band `backlog init` is not cutover-ready.
+                auto_board = "one-creator/wi_124-auto"
+                auto_unit = Path(memory_space.unit_dir("one-creator", "wi_124-auto"))
+                root_card = kanban_backlog_facade.create(
+                    "Fresh root", assignee="dev", board=auto_board, triage=True)
+                check("首张 root Card 自动初始化最终 Storage unit",
+                      root_card.get("ok") and (auto_unit / "backlog/tasks").is_dir(), root_card)
+                plan_tools.register_roster_port(lambda: ["dev", "qa"])
+                planned = plan_tools.plan_for_root(
+                    [{"title": "Build", "assignee": "dev"},
+                     {"title": "Verify", "assignee": "qa", "depends_on": [0]}],
+                    board=auto_board, root_id=root_card.get("id"), root_assignee="dev")
+                root_after = kanban_backlog_facade.get(root_card.get("id"), board=auto_board)
+                child_ids = [card.get("id") for card in planned.get("staged") or []]
+                check("真实 plan 链在 Storage 上写出 DAG 并把 root 作为完成汇点",
+                      planned.get("mode") == "decompose" and len(child_ids) == 2
+                      and set(root_after.get("dependencies") or []) == set(child_ids),
+                      {"plan": planned, "root": root_after})
             else:
                 check("未安装 Backlog binary 时真写 smoke 显式跳过", True)
     finally:

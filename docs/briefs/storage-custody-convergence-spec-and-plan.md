@@ -4,13 +4,10 @@
 > 当前设计：[storage-plane.md](../design/storage-plane.md) ·
 > 当前现状：[storage-plane.md](../design/storage-plane.md)
 >
-> **状态(2026-08-12):M0–M4 Storage 机制面已落地,M5 Canon 收拢与代码级恢复自检已完成;
-> 真实数据仅做了校验式 pre-copy,生产 activation/cutover 尚未开始。**
-> Storage 分支已包含最新 master `9c18b417`。该复查确认 WorkItem 的单段 `board_ref`
-> 与 Backlog 两段 `<project>/<unit>` 板 slug 结构不兼容,root binding 会落 `failed`;
-> `plan_tools` 与 Workflow graph writer 也仍未合缝。因此 Storage 物理机制可继续验证,
-> 但生产切根新增“WorkItem→Backlog E2E 转绿”硬门,另仍受停写复验、离机备份、
-> Provider 原地接管与 compose 数据挂载约束。
+> **状态(2026-08-12):M0–M5 代码与 Canon 已落地；WorkItem/Context/Backlog 已统一二段式
+> `<project>/<unit>` 身份，planner 与 Workflow 共用一个 Backlog graph writer，真实 CLI 接缝转绿。**
+> 创始人选择 fresh cutover：旧 OC 业务数据不迁移、可删除；异机 Git 与 snapshot 延期并登记 TODO。
+> 剩余是生产现场的 fresh 初始化/activation、Hermes Provider 零复制接管、部署挂载与在线 smoke。
 
 ## 0. 目标与完成定义
 
@@ -41,6 +38,9 @@ Project 外的 Central Desk；把 Hermes 变成物理受管、语义联邦的 re
 | DB | SQLite 继续按 principal 分家 | 不做一个全局大 DB |
 | 写面 | Brain MCP 单点定序 | 远程 Hand 不直写 authority |
 | 迁移 | 停写切换、旧根短期只读 | 不长期双写、不永久 symlink |
+| Board 身份 | `kanban://<project>/<unit>`，与 `work://<project>/<unit>` 同构 | 不接受单段、不猜 Project |
+| 首轮数据 | fresh 初始化，旧 OC 业务数据不迁移 | Provider 启动资产不属于可丢业务数据 |
+| 首轮备份 | 异机 Git/snapshot 延期，严格 Doctor 保持红 | 不伪造 receipt、不声称已有灾备 |
 
 ## 2. 前置事实与冲突检查
 
@@ -82,10 +82,10 @@ legacy Memory 根时仅发现 7 份项目 `memory.md`、尚无 `wi_*` unit/Backl
 未设置 `OC_STORAGE_ROOT` 时完整走 legacy；显式设置后 Project Memory、Global Memory、Work Unit 与
 `BACKLOG_CWD` 一次性切到最终根，不双读、不双写。
 
-**Storage 寻址接缝不再受 Kanban 文件路径阻塞,但现役业务接缝仍被 `board_ref` E2E 硬门阻塞;
-生产翻根禁止裸开环境变量。** 必须先修复并验证 WorkItem→root Card,再 copy/verify 现有
-Memory/Work Unit，确认 `durable/git` 有离机备份，再挂载数据根并启用；否则即使当前无卡，也会让 7 份
-项目 Memory 从运行视图中消失。
+**该接缝已于 2026-08-12 合上。** WorkItem 编译同时派生 `work://<project>/<unit>` 与
+`kanban://<project>/<unit>`；root 首写会在 Storage 的 `work.unit` 上惰性初始化 Backlog；真实 CLI
+自测已证明首次拆卡、追加、兄弟依赖、root 完成汇点与 Workflow 幂等。生产仍禁止只裸开环境变量，
+必须写 activation evidence 并完成在线 smoke。旧 Memory/Work Unit 不再 copy/verify：fresh 决策明确放弃。
 
 Backlog 语义仍由 `brain-mcp/domains/execution/backlog_backend.py`（该计划的目标文件）拥有；Storage 只给
 它 `work.unit` Location，不解析 Card frontmatter、不调用 Backlog 状态机。
@@ -104,9 +104,9 @@ Backlog 语义仍由 `brain-mcp/domains/execution/backlog_backend.py`（该计�
   `brain-mcp/bridge/housekeeping/housekeeping_tick.py`（当前实现已在 `offline/housekeeping/`），且
   `backup.sh` 的 export sweep 仍指 `native/store/oc_export.py`（当前实现已在 `kernel/oc_export.py`）。
 
-因此:**Storage 代码可继续,生产 cutover 同时被 WorkItem/Backlog E2E 与 backup gate 正确阻塞。** 先由 Kanban 迁移线合上 `board_ref`/graph writer,并修独立 provider
-仓的 cron/backup 并看到远端追平，再为新 `durable/git` 建独立离机仓；不能把“Memory 已被 `.gitignore`
-放行”误写成“Memory 已经成功离机备份”。
+以上是历史 preflight 证据，不再构成业务数据迁移要求。WorkItem/Backlog E2E 已绿；backup 机制完成但
+真实远端仍缺，按创始人裁决移入 TODO、不阻塞首轮。必须继续保持两个事实：本地 Git commit 不是异机备份；
+Hermes config/credential/profile/cron 是 Provider 启动资产，不能随旧 OC 业务数据一起丢弃。
 
 物理迁移前必须在真实核心机记录：
 
@@ -675,22 +675,22 @@ manifest 本身还校验 canonical path、唯一/排序、聚合计数与父子 
 - 不 fork Backlog/Hermes；
 - 不用永久软链维持旧 `hermes-home`；
 - 不因“都在一个根”把 Notebook、项目 repo 或远端 Hand 本地状态吞进中心；
-- 不在未做真实数据 verify/restore drill 前删除任何 legacy authority。
+- 旧 OC 业务 authority 可按 fresh 决策删除；Hermes Provider 启动资产必须先在新 Home 通过 contract/smoke。
 
 ## 12. 最终验收清单
 
 - [x] `storage/` 模块、layout schema、validator 与红绿例落地；
 - [x] Storage 轴只认顶层 custody 模块，不把它登记成业务公民；
-- [ ] 所有 OC-owned 地址调用方走 Storage API；
+- [x] 所有 OC-owned 地址调用方走 Storage API，path-boundary 闸零违规；
 - [x] 直拼/normal-read-export 复发门进 CI；
 - [x] Central Desk 全 API、CAS、trash、quota、path escape、审计通过；
 - [x] `desk://` Context Resource 与 principal 隔离通过；
 - [x] Backlog S4 使用最终 `work.unit` 地址；
-- [ ] WorkItem 单段 `board_ref` 与 Backlog 两段 board slug 已统一,且 root binding/workflow 选测入闸转绿；
-- [ ] OC authority 全部迁入 `$OC_STORAGE_ROOT` 并通过 hash/semantic parity；
+- [x] WorkItem/Context/Backlog 统一二段 board 身份，root binding/planner/workflow 选测入闸转绿；
+- [ ] OC authority 在 `$OC_STORAGE_ROOT` fresh 初始化并写 activation evidence（不迁旧业务数据）；
 - [ ] Hermes Home 变成 `providers/hermes/home` 且原生 contract 通过；
 - [x] Provider 零复制 adoption、quarantine 与重复 cutover-check 机制通过；
-- [ ] Git、Desk snapshot、provider 三条备份均完成空机恢复；
+- [ ] Git、Desk snapshot、provider 三条异机备份接线与空机恢复（已延期 TODO，不阻塞首切）；
 - [ ] Provider 删除演练通过；
 - [ ] legacy path/override/symlink/双写全部删除；
 - [x] canonical design、ADR index、design index、Semantic/Infra/README 全部对齐；
@@ -704,11 +704,14 @@ manifest 本身还校验 canonical path、唯一/排序、聚合计数与父子 
 - `brain-mcp/run-selftests.sh` 全绿，Storage path boundary 为 `0 denied`；
 - ADR/doc lifecycle、Architecture、Context、Infra、Semantic、Workflow 静态校验与
   `docker compose config` 全绿；
-- Workflow 三个独立脚本中，`selftest_workflow.py` 在缺 Hermes CLI 时按约定跳过，
-  `selftest_workflow_workitem.py` 为 `14/14` 绿；旧 `selftest_workflow_graph.py` 仍直接调用
-  已删除的 `instantiate_template_graph` 而红。后一个必须由新 Backlog graph writer 测试替换，
-  前一个 mock 测试也不能替代真实两段 board slug 的 root binding E2E；
+- Workflow 旧 Hermes 集成脚本已删除；`selftest_workflow_workitem.py` 为 `14/14`，新的
+  `selftest_workflow_graph.py` 为 `8/8`，均纳入 Brain runner 与 Workflow CI；
+- `selftest_backlog_seam.py` 用真实 Backlog CLI 在 Storage `work.unit` 上通过 19 项，包括首张 root
+  自动初始化与 plan DAG/root 汇点；`selftest_extend_plan.py` 真实 CLI 10/10；
+- `selftest_workflow_storage_e2e.py` 通过真实 WorkItem citizen/root saga、Storage unit、Backlog DAG 与
+  同 run-id 幂等重试全链（无 Backlog binary 的 CI 明确 skip，不伪造传输层）；
 - 对真实目标 `/home/claude-user/.local/share/one-creator/storage` 运行严格 Doctor：root、现有
   `carter` SQLite integrity 绿，但 `memory-work`、`oc-core`、`provider-hermes` 三个 scope 均未
   activation；provider contract 未接管，durable Git 无 remote tracking/verified push receipt，
-  且未配置离根 snapshot。Doctor 正确返回红，生产仍保持未切换。
+  且未配置离根 snapshot。严格 Doctor 因 deferred backups 保持红是预期；首切以 activation、Provider
+  contract、业务 smoke 的非 backup 门为准，不能宣称已有灾备。

@@ -47,6 +47,19 @@ else
   fail=1
 fi
 
+# Workflow shares the same WorkItem/Backlog graph writer.  Keep these outside the
+# test-directory mode switch: both are vendor-free and are part of the Storage seam.
+for wf_test in "$ROOT/workflows/scripts/selftest_workflow_workitem.py" \
+               "$ROOT/workflows/scripts/selftest_workflow_graph.py" \
+               "$ROOT/workflows/scripts/selftest_workflow_storage_e2e.py"; do
+  if PYTHONPATH="$HERE" "$PYTHON_BIN" "$wf_test"; then
+    echo "✅ $(basename "$wf_test")"
+  else
+    echo "❌ $(basename "$wf_test")"
+    fail=1
+  fi
+done
+
 # Resolve vendor (same default as the selftests: ../vendor/hermes-agent).
 VENDOR="${OC_HERMES_SRC:-$ROOT/vendor/hermes-agent}"
 if [ -d "$VENDOR/hermes_cli" ]; then
@@ -65,8 +78,9 @@ else
                 selftest_mutation_contract selftest_team_drafts selftest_disclosure_catalog)
   # Central Desk:principal 隔离、CAS/原子写、Resource 同貌失败。纯 stdlib,裸 CI 必跑。
   VENDOR_FREE+=(selftest_desk_api selftest_desk_resources)
-  VENDOR_FREE+=(selftest_workitem_store selftest_workitem_service selftest_workitem_root selftest_workitem_api
-                selftest_workitems_projection selftest_ledger)
+  VENDOR_FREE+=(selftest_workitem_store selftest_workitem_service selftest_workitem_root
+                selftest_workitem_backlog_integration selftest_workitem_api
+                selftest_workitems_projection selftest_ledger selftest_extend_plan)
   VENDOR_FREE+=(selftest_cron)
   VENDOR_FREE+=(selftest_agent_relay)
   # 用户维度(docs/briefs/user-dimension-implementation-plan.md)。全部纯 stdlib,不碰 hermes_cli

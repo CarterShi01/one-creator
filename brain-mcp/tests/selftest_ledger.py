@@ -228,6 +228,7 @@ def _wire_check(root):
         #   真 store 上 bind_root 会把 revision 顶掉,拿 `entry` 的 revision 去 CAS 必冲突。
         item = created["workitem"]
         ref = "workitem://one-creator/%s" % item["id"]
+        card_ref = "%s/42" % item["runtime"]["board_ref"]
         out.append(("原话经工具面落盘", item["ask"]["verbatim"] == "把登录接口重构成 OAuth", ""))
         # ★ 用 `.get()` 而不是下标:两条写路径对**可选字段缺省**的落法不同 ——
         #   旧 `workitem_service.create` 显式写 `"autonomy": None`(键在、值 null),
@@ -247,7 +248,7 @@ def _wire_check(root):
                     neither.get("ok") is False and neither["error"]["code"] == "bad_request", ""))
 
         appended = await hand.tools["workitem_ledger"](
-            ref, item["revision"], card_ref="kanban://one-creator/42",
+            ref, item["revision"], card_ref=card_ref,
             entries=[{"ref": "success:0", "verdict": "met", "one_line": "多 4ms(上限 50ms)"},
                      {"ref": "premise:0", "verdict": "broken", "one_line": "缺 provider 列"}])
         out.append(("经工具面追加成功且回带 concerns",
@@ -303,6 +304,7 @@ def main():
         # ── 建:ask 落进 manifest,ledger 恒从空开始 ──────────────────────────
         item = ledger.create(draft())
         ref = "workitem://one-creator/%s" % item["id"]
+        card_ref = "%s/42" % item["runtime"]["board_ref"]
         check("create 带 ask → 原话落盘", item["ask"]["verbatim"] == "把登录接口重构成 OAuth")
         check("create 台账从空开始", item["ledger"] == [])
 
@@ -319,19 +321,19 @@ def main():
             {"ref": "success:0", "verdict": "met", "one_line": "实测多 4ms(上限 50ms)",
              "evidence_ref": "repo://one-creator/bench/login.md"},
             {"ref": "premise:0", "verdict": "broken", "one_line": "session 表缺 provider 列"},
-        ], item["revision"], card_ref="kanban://one-creator/42")
+        ], item["revision"], card_ref=card_ref)
         check("追加两条只涨一个 revision", saved["revision"] == item["revision"] + 1,
               str(saved["revision"]))
         check("at 由服务端填", all(row["at"].startswith("2026-08-06T") for row in saved["ledger"]))
         check("acked 恒从 False 开始", all(row["acked"] is False for row in saved["ledger"]))
         check("整批 card_ref 落到每条上",
-              all(row["card_ref"] == "kanban://one-creator/42" for row in saved["ledger"]))
+              all(row["card_ref"] == card_ref for row in saved["ledger"]))
 
         # ── 幂等:重跑 /result 是常态 ────────────────────────────────────────
         replayed = ledger.append(ref, [
             {"ref": "success:0", "verdict": "met", "one_line": "实测多 4ms(上限 50ms)",
              "evidence_ref": "repo://one-creator/bench/login.md",
-             "card_ref": "kanban://one-creator/42"},
+             "card_ref": card_ref},
         ], saved["revision"])
         check("同一条重放幂等:不重复、revision 不涨",
               len(replayed["ledger"]) == 2 and replayed["revision"] == saved["revision"],

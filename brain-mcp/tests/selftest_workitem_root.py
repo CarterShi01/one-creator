@@ -144,9 +144,9 @@ def main():
         item = result["workitem"]
         ref = "workitem://one-creator/%s" % item["id"]
         assert item["runtime"]["binding_state"] == "bound"
-        # 板名 = WorkItem id(ADR 0087 修订),所以 root card ref 要从记录自己的板推,
-        # 不能再写死项目板。
-        assert item["runtime"]["board_ref"] == "kanban://%s" % item["id"]
+        # Board 与 Context/Storage Work Unit 共用同一 project/unit。
+        assert item["runtime"]["board_ref"] == item["context"]["root_ref"].replace(
+            "work://", "kanban://", 1)
         assert item["runtime"]["root_card_ref"] == "%s/41" % item["runtime"]["board_ref"]
         assert kanban.create_calls == 1
         again = _wire(runtime).create_with_root(draft(), request_id=REQUEST_ID)

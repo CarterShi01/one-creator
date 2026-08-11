@@ -64,9 +64,11 @@ python3 storage/storage-ops/backup_snapshot.py --help
 python3 storage/storage-ops/doctor.py --help
 ```
 
-生产 custody gate 使用 `doctor.py --require-activation --require-backups`。它只证明地址、迁移证据、
-数据库、Provider contract 与三条备份健康，不替业务域证明“新地址上的业务主路可用”。生产启用
-`OC_STORAGE_ROOT` 前还必须让 WorkItem→Backlog root binding 与 Workflow graph 的真实集成闸转绿；
-当前 `board_ref` 形状接缝未合，因此即使 custody Doctor 将来全绿也不得单独作为切根许可。
+严格 custody gate 使用 `doctor.py --require-activation --require-backups`。它只证明地址、迁移证据、
+数据库、Provider contract 与三条备份健康，不替业务域证明“新地址上的业务主路可用”。
+WorkItem/Context/Backlog 已统一为同一 `<project>/<unit>` 地址，Workflow 与 planner 复用同一个
+Backlog graph writer；`selftest_backlog_seam.py` 用真实 CLI 守 root/DAG 接缝。首轮 fresh cutover 经
+创始人显式接受，可在异机 Git 与 snapshot 尚未接线时运行非 `--require-backups` Doctor；严格门仍红，
+不得把它描述成已有灾备。
 Snapshot 目标必须独立于 `OC_STORAGE_ROOT`，通过 `OC_STORAGE_SNAPSHOT_ROOT` 或
 `--snapshot-root` 明确配置。

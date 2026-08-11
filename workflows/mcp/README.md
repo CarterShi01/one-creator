@@ -28,4 +28,5 @@ profile `config.yaml` 的 `mcp_servers`(stdio command),install-team 部署。**�
 ## 自检
 `python3 workflows/mcp/selftest_workflows.py`(投影选择性 + 委托 + 引擎 smoke;本机无 mcp 包时跳过装配验证)。
 
-底座复用 `workflows/scripts/workflow.py`(不复制引擎),经 subprocess 调；业务边界归 WorkItem，Task/DAG/Run 归 Hermes。
+底座复用 `workflows/scripts/workflow.py`(不复制引擎),经 subprocess 调；业务边界归 WorkItem，
+Card/DAG 归 Backlog，lease/run-event 归 `oc.db`，Hermes 只作为可选常驻执行 Hand。

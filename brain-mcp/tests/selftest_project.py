@@ -125,11 +125,12 @@ async def main():
     r1 = await P.resolve(None, project="Foo Bar")
     check("resolve: 显式 project 优先", r1.get("board") == "foo-bar" and r1.get("via") == "explicit",
           str(r1))
-    r2 = await P.resolve(None, board="baz")
-    check("resolve: 显式 board 也认", r2.get("board") == "baz", str(r2))
-    r2b = await P.resolve(None, project="oc-e2e-demo", board="wi_demo_1")
+    r2 = await P.resolve(None, board="demo/wi_abc-work")
+    check("resolve: 显式两段 board 也认", r2.get("board") == "demo/wi_abc-work", str(r2))
+    r2b = await P.resolve(None, project="oc-e2e-demo", board="oc-e2e-demo/wi_demo_1-work")
     check("resolve: project+board 同传时优先更细的 board",
-          r2b.get("board") == "wi_demo_1" and r2b.get("via") == "explicit", str(r2b))
+          r2b.get("board") == "oc-e2e-demo/wi_demo_1-work"
+          and r2b.get("via") == "explicit", str(r2b))
     ctx = _Ctx([_Root("file://" + repo, "My Proj")])
     # 注入 exists_check=True 测纯 roots 解析:resolve() 现在(234e742 对齐护栏)默认用真实
     # _board_exists,会让本 offline 测试依赖线上看板("my-proj" 非真 board → 误报)。
@@ -148,10 +149,10 @@ async def main():
     r6 = await P.resolve(_NoRoots())
     check("resolve: 客户端无 roots 能力 → error 不崩", "error" in r6)
 
-    # --- 对齐护栏(两侧对齐):roots 自动识别 + board 不存在 → 响亮报错,不静默建库 ---
+    # roots 解析的是 Project,不是两段 Backlog board；不得再拿 board existence 误拦。
     g1 = await P.resolve(ctx, exists_check=lambda s: False)
-    check("guard: roots 自动 + board 不存在 → error(不静默放行)",
-          "error" in g1 and g1.get("resolved") == "my-proj", str(g1)[:60])
+    check("roots Project 不受 unit-board existence 错粒度拦截",
+          g1.get("board") == "my-proj" and g1.get("via") == "roots", str(g1)[:60])
     g2 = await P.resolve(ctx, exists_check=lambda s: True)
     check("guard: roots 自动 + board 存在 → 正常 board",
           g2.get("board") == "my-proj" and g2.get("via") == "roots", str(g2))
@@ -164,23 +165,7 @@ async def main():
 
     shutil.rmtree(d, ignore_errors=True)
 
-    # === Section B: integration —— 把**线上那份**存在性端口接上,测默认接线真跑 ===
-    #
-    # ## 2026-08-11:夹具换成新后端,并且暴露出一处**粒度错配**(ADR 0112)
-    #
-    # 改造前这里在一个隔离的 `HERMES_KANBAN_HOME` 里 `kb.connect(board="x")` 真建一块板,
-    # 再跑两次无注入的 `resolve()`。Hermes 的板 slug 是**单段**(`"x"`),而 resolve()
-    # 从 roots 目录名派生出来的也是单段,两边天然对得上。
-    #
-    # ⚠️ 新后端的板是 **`"<project>/<unit>"` 两段**(一活一板,ADR 0087/0110),而
-    #    `resolve()` 派生的仍是**项目**粒度的单段 slug。于是接上去的
-    #    `kanban_tools.board_known("my-proj")` 会在 `_split()` 处直接判 False
-    #    (不是 None) ⇒ 所有 roots 自动识别的项目都会被护栏当成"板不存在"挡掉。
-    #
-    #    **这是一处真实的开放缺口,不是本测试的夹具问题**,已记 docs/TODO.md
-    #    「项目 slug 与单元板 slug 粒度错配」。在它有裁决之前,这里**只测端口本身的契约**
-    #    (板存在→True · 不存在→False · 测不了→None),不去断言那条尚未裁决的组合行为
-    #    —— 断言一个正在坏着的行为等于把 bug 焊进闸里。
+    # === Section B:integration —— 两段 board existence 端口自身仍需真跑 ===
     P._board_exists = _real_board_exists
     import backlog_backend as _B                        # noqa: PLC0415
     import kanban_tools as _K                           # noqa: PLC0415
@@ -214,4 +199,4 @@ async def main():
 
 
 if __name__ == "__main__":
-    asyncio.run(main())
+    raise SystemExit(asyncio.run(main()))

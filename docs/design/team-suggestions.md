@@ -2,7 +2,7 @@
 doc: design
 title: "团队治理建议 — team-builder 判断、Storage 托管、人审后执行"
 status: current
-summary: "team-builder 定期检查 roster/边界/装备/scope/执行,建议写 Storage team.operations,座舱只读浮现;机器不自动改 Team truth。定时 Workflow 当前受迁移缝阻断。"
+summary: "team-builder 定期检查 roster/边界/装备/scope/执行，建议写 Storage team.operations，座舱只读浮现；机器不自动改 Team truth，定时 Workflow 经统一 Backlog graph writer 执行。"
 adrs: ["0113", "0112", "0110", "0019", "0025"]
 last_reconciled: "2026-08-11"
 ---

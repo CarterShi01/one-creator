@@ -2,7 +2,7 @@
 doc: design
 title: "workflow — 声明式确定性 DAG 卡源"
 status: current
-summary: "Workflow 是可复用的 Card DAG 模板:角色外键指向 roster,目标落点是 Storage work.unit 中的 Backlog;它不拥有第二套运行状态。当前默认实例化会因旧 Hermes writer 退役而响亮失败,且 WorkItem 单段 board_ref 与 Backlog 两段 slug 冲突仍阻断真正迁移。"
+summary: "Workflow 是可复用的 Card DAG 模板:角色外键指向 roster,目标落点是 Storage work.unit 中的 Backlog；WorkItem root 是完成汇点，持久 step marker 提供重试幂等，它不拥有第二套运行状态。"
 canon_ref: workitem-execution
 adrs: ["0113", "0112", "0110", "0019", "0031", "0081"]
 last_reconciled: "2026-08-12"
@@ -30,15 +30,11 @@ cron / 人 / event
 
 ## 当前实况
 
-Hermes Kanban 已依 ADR 0112 退役,`brain-mcp/domains/execution/kanban_tools.py`
-明确删除 `instantiate_template_graph`。`workflow.py` 的默认 writer 现会抛出带 TODO 指针的
-`RuntimeError`,不再泄漏成误导性 `AttributeError`。此外 WorkItem 单段 `board_ref`
-与 Backlog 两段 `<project>/<unit>` 板 slug 不兼容。因此:
-
-- schema / validate / role FK 仍可用;
-- 生产 instantiate 写路当前不可用,已 fail loud;
-- 正确收口是 Execution 的 Backlog graph create 端口,不是恢复 Hermes API;
-- 这是 Kanban 迁移的未合缝,不是 Storage cutover 的物理迁移阻塞项。
+Hermes Kanban 已依 ADR 0112 退役。`workflow.py` 默认调用共享的
+`backlog_graph_writer.instantiate_template_graph`：先创建/复用 WorkItem/root，再将 step 编译为 Backlog
+dependencies，最后把所有 step 挂为 root 的依赖。`oc:workflow_step=<workflow>/<step>` 持久 marker
+负责重试去重；若只发现部分 marker，写侧 fail closed，不复制半张图。二段式 board 与 Storage 真实 CLI
+接缝均有常驻测试。
 
 ## workflow vs skill
 
@@ -52,5 +48,6 @@ Hermes Kanban 已依 ADR 0112 退役,`brain-mcp/domains/execution/kanban_tools.p
 - Workflow 不自建调度器、状态库或 UI。
 - `tasks[].role` 必须是 Team roster 中的合法 role。
 - root Card 是 WorkItem 与整个 DAG 的唯一收口锚。
+- 同一 run-id 重试复用 WorkItem，并通过持久 step marker 复用 Card graph。
 - Card/DAG 只写 Backlog;lease/run event 只写 `oc.db`;不恢复 Hermes Kanban DB。
 - 业务代码经 Storage `work.unit` 寻址,不知道 durable Git 的实际目录形状。

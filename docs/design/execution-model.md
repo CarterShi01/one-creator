@@ -3,7 +3,7 @@ doc: design
 title: "执行模型 — Backlog 卡 + oc.db 定序 · profile worker · 拉模型外部手"
 status: current
 adrs: ["0009", "0010", "0081", "0089", "0094", "0110", "0111", "0112"]
-last_reconciled: "2026-08-11"
+last_reconciled: "2026-08-12"
 ---
 
 # 执行模型
@@ -18,9 +18,9 @@ last_reconciled: "2026-08-11"
 > 本文里凡提「Hermes 板 / dispatcher / bridge」的地方,除非明确标着「已退役」,
 > 都是**历史机械**,不是现状。
 >
-> ⚠️ **`plan_tools`(WorkItem 拆卡那条路)是唯一还挂在 Hermes kanban 上的件** ——
-> 它直调 `kb.decompose_triage_task` / `create_task` / `link_tasks`,尚未迁。
-> 因此 `execution_adapter.py` 与 `hermes_native.kb()` 也还在。见 `docs/TODO.md`。
+> **2026-08-12 收口完成：**`plan_tools` 与 Workflow 已复用
+> `backlog_graph_writer.write_graph`；`execution_adapter.py`、`hermes_native.kb()` 与最后的
+> Hermes `kanban_db` import 已删除。WorkItem/Context/board 共享二段式 `<project>/<unit>` 身份。
 >
 > WorkItem 业务边界见 [`workitem-execution.md`](workitem-execution.md)。
 > 决策史见 ADR 0009/0010/0110/0112;实际行为以代码为准(本文引 file:line,vendor = `one-creator/vendor/hermes-agent`;vendor 不入仓——gitignored,按 pinned commit 由 infra/build 重建)。
@@ -45,38 +45,26 @@ last_reconciled: "2026-08-11"
 >   (`scope="division ~ engineering"`)。规模化路由走②,**两阶段**(选部门 → 部门内路由)把 1-of-100 降成 1-of-12 + 1-of-7,纯 OC、零原生。当前用户入口见 [`command-surface.md`](command-surface.md) 的 `/do` 配队流程。
 > - 组织树(division 路径标签)+ 子树 selector `~` 见 `team-meta-model.md §3`;`scope_resources`/`scoped_roster` 是落地。
 
-## 规划者可插拔(ADR 0089)
+## 规划与写图分离(ADR 0089)
 
-**规划(谁把目标编译成 Card DAG)与写图(谁把 DAG 原子落库)在两层,可以分别替换。**
+**规划(谁把目标编译成 Card DAG)与写图(谁把 DAG 持久化)仍是两层。** 当前唯一生产入口是
+`team_commit`：用例先创建或解析 WorkItem/root，再调用 `plan_for_root`。无 WorkItem 的
+`prepare_goal` 已退役；`stage_plan` 只保留为要求显式 `board + root_id` 的兼容别名，避免重开无主 Card authority。
 
-Hermes 侧本来就是切开的:
+所有规划者最终给出 `[{title, body, assignee, depends_on(索引)}]`，统一写入：
 
-```
-decompose_task()                    ← LLM 调用(aux 模型 auxiliary.kanban_decomposer)
-   └─ kb.decompose_triage_task()    ← 纯结构原语,不含 LLM
-                                      吃 [{title, body, assignee, parents(索引)}]
-                                      原子建子卡 + 连边 + root triage→todo
-```
-
-→ **任何能产出 children 列表的规划者都走同一条写图路径,Hermes 侧零改动。**
-
-brain-mcp 侧把这个可替换性做成了注入参数 —— `brain-mcp/domains/execution/plan_tools.py`:
-
-```python
-def prepare_goal(goal, *, board=None, ..., decompose_fn=None, ...):
-    decompose_fn = decompose_fn or _default_decompose      # :95
+```text
+plan_for_root
+  ├─ root=Triage             → write_graph(mode=decompose)
+  └─ root=To Do/Ready/…      → write_graph(mode=append)
+                                  │
+                                  ├─ Backlog drafts 建图并回填兄弟依赖
+                                  └─ root.dependencies += 所有新卡
 ```
 
-**两个规划器已在生产并行跑:**
-
-| 入口 | 规划器 | 场景 |
-|---|---|---|
-| `prepare_goal` 默认 | `_default_decompose` → 原生 aux LLM | 便宜,人不在时 |
-| `stage_plan`(`:236` 的 `_structural`) | CC/Opus 拆好的图,**不调 LLM** | 人在场 |
-
-`stage_plan:191-206` 做 **profile-landing parity**:用与原生**同一套**
-`_build_roster` / `_normalize_assignee_choice` / `default_assignee` 校验改写 assignee,
-并把改写明告调用方(`reassigned`),避免落下 dispatcher 判 `nonspawnable` 的僵尸卡。
+root 是整件 WorkItem 的完成汇点；独立子卡绝不反向依赖 root。Workflow 也走同一 writer，并用持久
+`oc:workflow_step` marker 幂等恢复；发现半张标记图时 fail closed，不重复造卡。assignee 仍经 OC roster
+端口校验，default 改派与 unresolved 都在响应中明告。
 
 **面边界(ADR 0089):** `team_commit` 已进手面(`HAND_SURFACE` 15 → 16;此后再开到 **20**,见 `command-surface.md` §3.5 的补注),
 任意手都能发起规划。`team_discuss`(议事)**2026-08-11 起也进手面**(ADR 0111):

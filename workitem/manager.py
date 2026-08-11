@@ -46,7 +46,7 @@ import uuid
 
 from domain import (ConflictError, HumanConfirmation, InvariantError, Manager,
                     ValidatorSpec, amend, append, cas, read, transition, write)
-from workitem.model import LEDGER_IDENTITY, WorkItem, workitem_ref
+from workitem.model import LEDGER_IDENTITY, WorkItem, board_ref_for_context, workitem_ref
 
 # 写后校验(规则 8)。与既有 manifest 的 `validate_after` 逐字相同。
 _VALIDATORS = (ValidatorSpec("workitem", ("workitem/workitem-ops/validate_workitems.py",)),)
@@ -76,7 +76,7 @@ _PORTS = {
     "clock": None,              # () -> ISO8601 服务端时钟
     "authorities": None,        # () -> {project_refs, goal_refs, role_refs, …} 闭集
     "context_unit": None,       # (manifest, created_by_ref) -> None,建共享 Context 单元
-    "bind_root": None,          # (ref) -> manifest,建/绑 Hermes root Card
+    "bind_root": None,          # (ref) -> manifest,建/绑 Backlog root Card
     "card_done": None,          # (manifest) -> bool,root Card 是不是 done
     "cancel_subgraph": None,    # (manifest) -> {...},作废整棵子图
     "artifact_index": None,     # (ref, artifact_index_ref) -> 校验过的 index
@@ -163,19 +163,6 @@ def _foreign_key_errors(row):
     workflow = policy.get("workflow_ref")
     if workflow and workflow_refs is not None and workflow not in set(workflow_refs):
         errors.append("unknown workflow_ref: %s" % workflow)
-    # 板归属的**项目板那一半**。自己的板 `kanban://<id>` 由 model 的不变量判;
-    # 项目板要查别的域,所以在这里。两种归属都合法(ADR 0087 修订)——
-    # Hermes 没有跨板搬卡的原语,所以存量 WorkItem 的 root card 永远留在项目板上,
-    # 混合模式是**永久**的。写成等式会让存量在每次写上失败,即整体冻死。
-    boards = known.get("board_refs_by_project")
-    if boards is not None:
-        board = (row.get("runtime") or {}).get("board_ref")
-        allowed = {"kanban://%s" % row.get("id")}
-        if boards.get(row.get("project_ref")):
-            allowed.add(boards[row["project_ref"]])
-        if board not in allowed:
-            errors.append("runtime.board_ref must be the WorkItem's own board "
-                          "or the Project board")
     return errors
 
 
@@ -343,15 +330,16 @@ class WorkItemManager(Manager, owns=[WorkItem], profile="workitem-manager",
                             ("allowed_hand_refs", []), ("workflow_ref", None)):
             policy.setdefault(name, [] if empty == [] else None)
         slug = str(project_ref or "").replace("project://", "", 1)
+        unit = "%s-%s" % (workitem_id, _title_slug(title))
+        context_ref = "work://%s/%s" % (slug, unit)
         server = {
             "schema_version": 1,
             "id": workitem_id,
-            # 一个 WorkItem 一块板(ADR 0087 修订)。板名就是 id —— `wi_<hex>` 天然满足
-            # `kanbanBoardRef` 的 pattern。板不需要显式创建,`bind_root` 第一次用它时自动 provision。
-            "context": {"root_ref": "work://%s/%s-%s" % (slug, workitem_id,
-                                                         _title_slug(title)),
+            # WorkItem / Context unit / Backlog project 共用同一 `(project, unit)` 身份。
+            # Backlog 不需要显式建板；`bind_root` 第一次写 root 时按这个地址 provision。
+            "context": {"root_ref": context_ref,
                         "revision": None},
-            "runtime": {"board_ref": "kanban://%s" % workitem_id,
+            "runtime": {"board_ref": board_ref_for_context(context_ref),
                         "root_card_ref": None, "binding_state": "pending",
                         "last_error": None},
             # ⚠️ `status` 与 `artifact_index_ref` **不在这里** —— 它们是 `transition_only`,

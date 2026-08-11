@@ -149,7 +149,7 @@ def main():
         duplicate = copy.deepcopy(item)
         duplicate["project_ref"] = "project://other"
         duplicate["context"]["root_ref"] = "repo://other/docs/work/%s-test" % item["id"]
-        duplicate["runtime"]["board_ref"] = "kanban://other"
+        duplicate["runtime"]["board_ref"] = "kanban://other/%s-test" % item["id"]
         store.create(duplicate)
         try:
             store.get_by_id(item["id"])

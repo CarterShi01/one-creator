@@ -92,9 +92,11 @@ def main():
         assert first["deduped"] is False
         item = first["workitem"]
         ref = "workitem://one-creator/%s" % item["id"]
-        # 一个 WorkItem 一块板(ADR 0087 修订):板名 = WorkItem id,不再是项目板。
+        context_ref = item["context"]["root_ref"]
+        board_ref = context_ref.replace("work://", "kanban://", 1)
+        # 一个 WorkItem 一块板；板与 Storage Work Unit 使用同一 project/unit。
         assert item["runtime"] == {
-            "board_ref": "kanban://%s" % item["id"], "root_card_ref": None,
+            "board_ref": board_ref, "root_card_ref": None,
             "binding_state": "pending", "last_error": None}
         # 新建的活落 `work://`(中心 Memory 空间);存量 `repo://` 仍合法但不再生成。
         assert item["context"]["root_ref"].startswith(
@@ -132,24 +134,13 @@ def main():
         #       ⑤ CAS 过期 → ConflictError
         #   在那里验才对:被验的东西现在住在那儿,验它就该在真正的实现上验。
 
-        # ── 存量 WorkItem 必须仍可变更 ────────────────────────────────────────
-        # Hermes 没有跨板搬卡的原语,所以老记录的 root card 永远在项目板上,
-        # 混合模式是**永久**的。板归属判据若写成等式,这些记录会在每次
-        # update/accept/cancel 上校验失败 —— 即整体冻死。这条守的就是那个。
-        legacy = service.store.get(ref)
-        legacy = copy.deepcopy(legacy)
-        legacy["runtime"]["board_ref"] = "kanban://one-creator"
-        legacy["revision"] += 1
-        errors = service.contract.validation_errors(legacy, **authority())
-        assert not errors, "legacy 项目板记录必须仍然合法: %s" % errors
-
-        # 而第三种板(既不是自己的、也不是项目的)仍要被拦住
-        rogue = copy.deepcopy(legacy)
-        rogue["runtime"]["board_ref"] = "kanban://someone-elses-board"
+        # 两段形状合法但与 Context unit 不同,仍必须被拦住。
+        rogue = copy.deepcopy(service.store.get(ref))
+        rogue["runtime"]["board_ref"] = "kanban://one-creator/%s-different" % item["id"]
         assert service.contract.validation_errors(rogue, **authority()), \
-            "无关的板必须被拒绝"
+            "board_ref 与 Context unit 不一致必须被拒绝"
 
-        print("PASS WorkItemService compile/authority/idempotency/update/legacy-board")
+        print("PASS WorkItemService compile/authority/idempotency/context-board identity")
         return 0
     finally:
         shutil.rmtree(root, ignore_errors=True)

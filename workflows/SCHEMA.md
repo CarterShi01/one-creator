@@ -1,19 +1,19 @@
-# workflow.yaml - reusable Hermes Task DAG template
+# workflow.yaml - reusable WorkItem / Backlog Card DAG template
 
 A Workflow is a reusable definition, not a runtime authority. Each trigger creates one business WorkItem, uses its
-Hermes root Card as the execution/acceptance anchor, and materializes the template as native Cards and `task_links`.
-Task/DAG/Run truth stays entirely in Hermes.
+Backlog root Card as the execution/acceptance anchor, and materializes the template as Cards and `dependencies`.
+Card/DAG truth stays in Backlog; lease/run-event truth stays in `oc.db`.
 
 ```text
 trigger
   -> WorkItem manifest + root triage Card
-  -> Hermes decompose_triage_task(root, template children)
-  -> dispatcher executes ready Cards
+  -> shared Backlog graph writer(root, template children)
+  -> ready is derived from dependencies; Hands pull leases
   -> all children complete, then root wakes for coordinator acceptance
 ```
 
-The YAML is reviewed as code. `workflow_template_id` and `current_step_key` are trace labels only; they are not a
-second state machine.
+The YAML is reviewed as code. Durable `oc:workflow_step` and `oc:graph_meta` body markers are trace/idempotency
+metadata only; they are not a second state machine.
 
 ## Top-Level Fields
 
@@ -30,39 +30,38 @@ second state machine.
 | `trigger` | | Trigger metadata only: `cron`, `manual`, or `event`. Scheduling remains external. |
 | `inputs` | | Default values used by `{{key}}` placeholders. `--set key=value` overrides them. |
 | `defaults` | | Step defaults such as `{workspace: scratch}`. |
-| `tasks` | yes | Non-empty relative Hermes Card DAG template. |
+| `tasks` | yes | Non-empty relative Backlog Card DAG template. |
 
 ## Task Fields
 
 | Field | Required | Meaning |
 |---|---|---|
-| `id` | yes | Unique template step key; copied to `current_step_key`. |
+| `id` | yes | Unique template step key; persisted in the workflow step marker. |
 | `role` | yes | Roster role mapped 1:1 to Card `assignee`. |
 | `prompt` | yes | Expected output and validation instructions; supports `{{inputs}}`. |
 | `title` | | Card title; defaults to `<workflow> - <id>`. |
-| `skills` | | Extra skills force-loaded for this Card. Every skill must be declared. |
-| `parents` | | Upstream step ids; compiled to native child-index dependencies and then `task_links`. |
+| `skills` | | Declared extra-skill intent persisted as graph metadata. Every skill must be declared. |
+| `parents` | | Upstream step ids; compiled to Backlog Card dependencies. |
 | `gate` | | `human` parks the Card in sticky `blocked` until an explicit unblock. |
-| `priority` | | Native Card priority. |
-| `timeout` | | Native `max_runtime_seconds`. |
-| `workspace` | | `scratch` or `worktree`. |
+| `timeout` | | Trace metadata for an execution adapter; Backlog itself does not enforce it. |
+| `workspace` | | `scratch` or `worktree`, persisted as trace metadata. |
 
 Every Card body is compiled with the current WorkItem ref, Task objective, Role, relevant success criteria,
 constraints, `context.root_ref`, and expected output. Templates must not contain absolute Card ids, WorkItem status,
 or run state.
 
-## Native Graph Semantics
+## Graph Semantics
 
-Hermes `decompose_triage_task` creates the template Cards atomically and makes them dependencies that flow into the
-WorkItem root. Parent-free entries become `ready`; dependent steps remain `todo`; sticky human gates remain
-`blocked`. After all template and dynamically-created descendants complete, the root becomes `ready` and wakes its
-coordinator to judge overall completion.
+The shared writer creates every Card as a Backlog draft, promotes the complete batch, fills sibling dependencies,
+then makes every new Card a dependency of the WorkItem root. Parent-free entries derive as `ready`; dependent steps
+remain `todo`; human gates persist as `Blocked`. After all template and dynamically-created descendants complete,
+the root derives as `ready` and wakes its coordinator to judge overall completion.
 
-WorkItem execution/cancel views therefore traverse the dependency closure that can reach the root (`child_id ->
-parent_id` during traversal), while stored `task_links` retain their real execution direction.
+WorkItem execution/cancel views therefore traverse the root's dependency closure.
 
 There is no completed audit anchor and no Workflow checkpoint/state store. The WorkItem root is the audit and
-acceptance anchor. Retrying the same `--run-id` resolves to the same deterministic WorkItem and root graph.
+acceptance anchor. Retrying the same `--run-id` resolves to the same WorkItem; durable step markers recover the same
+root graph. A partial marked graph fails closed rather than creating duplicates.
 
 ## Shapes
 
@@ -94,14 +93,16 @@ hermes cron create --schedule "17 8 * * 1" --no-agent \
 ```
 
 `idea_top3_to_workitem.py` is a trigger adapter, not a Workflow runtime: it calls `idea_factory_top3` through
-agentgateway, then creates one `project://idea-factory` WorkItem whose root is assigned to cto. cto dynamically
-decomposes that root with Hermes. No `nodes:` pipeline or one-child placeholder template is retained.
+agentgateway, then creates one `project://idea-factory` WorkItem whose root is assigned to cto. cto plans that
+bound root through the same Backlog writer. No `nodes:` pipeline or one-child placeholder template is retained.
 
 ## Validation
 
 ```bash
 python3 workflows/scripts/workflow.py validate --all
 python3 workflows/scripts/selftest_workflow_workitem.py
+python3 workflows/scripts/selftest_workflow_graph.py
+python3 workflows/scripts/selftest_workflow_storage_e2e.py  # real CLI when backlog is installed
 ```
 
 Hard failures include missing/invalid name or `project_ref`, unknown coordinator/Role/skill, dangling parents,

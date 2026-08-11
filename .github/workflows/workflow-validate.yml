@@ -43,10 +43,11 @@ jobs:
         run: |
           PYTHONPATH=brain-mcp python3 workflows/scripts/selftest_workflow_workitem.py
           PYTHONPATH=brain-mcp python3 workflows/scripts/selftest_workflow_graph.py
+          PYTHONPATH=brain-mcp python3 workflows/scripts/selftest_workflow_storage_e2e.py
           python3 workflows/mcp/selftest_workflows.py
           PYTHONPATH=brain-mcp python3 brain-mcp/tests/selftest_workitem_service.py
           PYTHONPATH=brain-mcp python3 brain-mcp/tests/selftest_workitem_root.py
-          PYTHONPATH=brain-mcp python3 brain-mcp/tests/selftest_hermes_contract.py
+          PYTHONPATH=brain-mcp python3 brain-mcp/tests/selftest_planreq.py
           python3 brain-mcp/tests/selftest_mounts.py
       - name: Retired v2 runtime stays absent
         run: |

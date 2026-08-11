@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Vendor-free W4 contract tests for Workflow -> WorkItem -> Hermes root graphs."""
+"""Vendor-free contract tests for Workflow -> WorkItem -> Backlog root graphs."""
 
 import os
 import sys
@@ -28,11 +28,11 @@ class FakeWorkItems:
                 "project_ref": draft["project_ref"],
                 "success_criteria": list(draft["success_criteria"]),
                 "constraints": list(draft["constraints"]),
-                "context": {"root_ref": "repo://%s/docs/work/wi_workflow-test" % slug},
+                "context": {"root_ref": "work://%s/wi_workflow-test" % slug},
                 "execution_policy": dict(draft["execution_policy"]),
                 "runtime": {
-                    "board_ref": "kanban://%s" % slug,
-                    "root_card_ref": "kanban://%s/t_root" % slug,
+                    "board_ref": "kanban://%s/wi_workflow-test" % slug,
+                    "root_card_ref": "kanban://%s/wi_workflow-test/t_root" % slug,
                 },
             },
         }
@@ -94,11 +94,11 @@ def main():
     workitems = FakeWorkItems()
     graphs = FakeGraphWriter()
     first = W.instantiate(
-        wf, board="one-creator", overrides={"target": "release"}, run_id="stable-run",
+        wf, board="one-creator/wi_workflow-test", overrides={"target": "release"}, run_id="stable-run",
         workitems=workitems, graph_writer=graphs,
     )
     second = W.instantiate(
-        wf, board="one-creator", overrides={"target": "release"}, run_id="stable-run",
+        wf, board="one-creator/wi_workflow-test", overrides={"target": "release"}, run_id="stable-run",
         workitems=workitems, graph_writer=graphs,
     )
 
@@ -116,7 +116,7 @@ def main():
     check("every Card brief carries WorkItem intent and Context refs",
           all("WorkItem: workitem://one-creator/wi_workflow" in child["body"]
               and "Relevant success criteria:" in child["body"]
-              and "repo://one-creator/docs/work/wi_workflow-test" in child["body"]
+              and "work://one-creator/wi_workflow-test" in child["body"]
               for child in children))
     check("template parents map to native child indices",
           children[0]["parents"] == [] and children[1]["parents"] == [0])
@@ -137,7 +137,7 @@ def main():
         mismatch_rejected = False
     except ValueError:
         mismatch_rejected = True
-    check("board cannot diverge from WorkItem Project board", mismatch_rejected)
+    check("board cannot diverge from exact WorkItem unit board", mismatch_rejected)
 
     idea_workitems = FakeWorkItems()
     idea_payload = '{"date":"2026-07-31","top3":[]}'

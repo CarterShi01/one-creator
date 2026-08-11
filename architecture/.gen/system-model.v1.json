@@ -870,7 +870,7 @@
       "kind": "canon",
       "source_ref": "docs/design/card-sources.md",
       "status": "current",
-      "summary": "OC Card authority 只有 Storage work.unit 内 Backlog markdown;显式 Card mutation 已走 Backlog,但 WorkItem 的单段 board_ref 与 Backlog 两段 <project>/<unit> 形状不兼容,root 绑定会失败;plan_tools 和 Workflow writer 也仍是断缝。三条修复前不能声称 WorkItem→Card 主路可用,更不能回退 Hermes Kanban。",
+      "summary": "OC Card authority 只有 Storage work.unit 内 Backlog markdown；WorkItem root、手侧规划、Workflow 与显式写卡均经 Brain 的 Backlog 单写链，board_ref 与 work_ref 同构为 <project>/<unit>。",
       "title": "Backlog Card 的输入源 — WorkItem 绑定 · 手侧规划 · Workflow · 显式写卡"
     },
     {
@@ -1142,7 +1142,7 @@
       "kind": "canon",
       "source_ref": "docs/design/workitem-execution.md",
       "status": "current",
-      "summary": "WorkItem 管完整业务改变与整体验收;Storage work.unit 托管 Context/Backlog Card DAG,principal oc.db 托管 WorkItem/lease/run-event。Hermes Kanban 已退役。当前 authority 与物理落点已定,但 WorkItem 单段 board_ref 与 Backlog 两段 slug 冲突导致 root 绑定失败;主路 E2E 修复前不能宣称执行面可用。",
+      "summary": "WorkItem 管完整业务改变与整体验收；Storage work.unit 托管 Context/Backlog Card DAG，principal oc.db 托管 WorkItem/lease/run-event。WorkItem、Context 与 board 共享 <project>/<unit> 身份，Hermes Kanban 已彻底退出。",
       "title": "WorkItem 与执行模型 — Storage Work Unit · Backlog DAG · SQLite 定序"
     },
     {

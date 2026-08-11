@@ -43,13 +43,16 @@ ROLE_REF = r"^agent://[A-Za-z0-9][A-Za-z0-9._~/-]{0,254}$"
 HAND_REF = r"^hand://[A-Za-z0-9][A-Za-z0-9._~/-]{0,254}$"
 PRINCIPAL_REF = r"^(?:principal|agent)://[A-Za-z0-9][A-Za-z0-9._~/-]{0,254}$"
 REPO_REF = r"^repo://[a-z0-9](?:[a-z0-9._-]{0,62}[a-z0-9])?/.{1,1024}$"
-WORK_REF = (r"^work://[a-z0-9](?:[a-z0-9._-]{0,62}[a-z0-9])?/"
-            r"wi_[a-z0-9][a-z0-9._-]*-[a-z0-9][a-z0-9-]*$")
-WORK_PATH_REF = (r"^work://[a-z0-9](?:[a-z0-9._-]{0,62}[a-z0-9])?/"
-                 r"wi_[a-z0-9][a-z0-9._-]*-[a-z0-9][a-z0-9-]*/[^ ?#]{1,255}$")
-BOARD_REF = r"^kanban://[A-Za-z0-9][A-Za-z0-9._~-]{0,127}$"
-CARD_REF = (r"^kanban://[A-Za-z0-9][A-Za-z0-9._~-]{0,127}/"
-            r"[A-Za-z0-9][A-Za-z0-9._~-]{0,127}$")
+PROJECT_SLUG_EXPR = r"[a-z0-9](?:[a-z0-9._-]{0,62}[a-z0-9])?"
+WORK_UNIT_EXPR = r"wi_[a-z0-9][a-z0-9._-]*-[a-z0-9][a-z0-9-]*"
+WORK_REF = r"^work://%s/%s$" % (PROJECT_SLUG_EXPR, WORK_UNIT_EXPR)
+WORK_PATH_REF = r"^work://%s/%s/[^ ?#]{1,255}$" % (PROJECT_SLUG_EXPR, WORK_UNIT_EXPR)
+# 一个 WorkItem 就是一个 Storage Work Unit,一个 Work Unit 就是一个 Backlog project。
+# 三者共享同一对 `(project, unit)`；board ref 不再保存单段 id,也不再兼容项目级板。
+BOARD_REF = r"^kanban://%s/%s$" % (PROJECT_SLUG_EXPR, WORK_UNIT_EXPR)
+CARD_REF = (r"^kanban://%s/%s/"
+            r"[A-Za-z0-9][A-Za-z0-9._~-]{0,127}$") % (
+                PROJECT_SLUG_EXPR, WORK_UNIT_EXPR)
 WORKFLOW_REF = r"^workflow://[a-z0-9](?:[a-z0-9._-]{0,126}[a-z0-9])?$"
 SLUG_VALUE = SLUG
 LEDGER_REF = r"^(new|(?:success|constraint|premise|not_this):[0-9]{1,3})$"
@@ -334,16 +337,17 @@ class WorkItem(Citizen,
     def runtime_binding_is_coherent(self):
         """`binding_state` 与 `root_card_ref`/`last_error` 的三态一致性。
 
-        板有**两种**合法归属(ADR 0087 修订):自己的板 `kanban://<id>`(新建常态)
-        与项目板(存量 —— Hermes 没有跨板搬卡原语,所以混合模式是**永久**的)。
-        写成等式会让存量 WorkItem 在每次 update/accept/cancel 上失败,即整体冻死。
-        这里只判"是不是自己的板";项目板那一半要查别的域,由 manager 在写路径注入。
+        板与 Context unit 必须共享同一 `(project, unit)`。这是一个稳定身份,不是
+        `bind_root` 临时做的物理映射；任何不一致都在写入 WorkItem 时被拒。
         """
         runtime = self.runtime or {}
         board = runtime.get("board_ref")
+        expected_board = board_ref_for_context((self.context or {}).get("root_ref"))
         root = runtime.get("root_card_ref")
         binding = runtime.get("binding_state")
         last_error = runtime.get("last_error")
+        if board != expected_board:
+            raise AssertionError("runtime.board_ref 必须与 context.root_ref 使用同一 project/unit")
         if root and not str(root).startswith(str(board or "") + "/"):
             raise AssertionError("runtime.root_card_ref 必须属于 runtime.board_ref")
         if binding == "pending" and root is not None:
@@ -371,11 +375,32 @@ def ledger_key(entry):
     return tuple(entry.get(name) for name in LEDGER_IDENTITY)
 
 
+def board_ref_for_context(root_ref):
+    """把 Context unit 身份机械投影成唯一 Backlog board ref。
+
+    现行 `work://<project>/<unit>` 与历史 `repo://<project>/docs/work/<unit>`
+    都只取已经显式存在的 project/unit；缺段或多余路径一律拒绝,绝不猜。
+    """
+    text = str(root_ref or "")
+    if text.startswith("work://"):
+        tail = text[len("work://"):]
+        parts = tail.split("/", 1)
+    elif text.startswith("repo://") and "/docs/work/" in text:
+        tail = text[len("repo://"):]
+        project, unit = tail.split("/docs/work/", 1)
+        parts = [project, unit]
+    else:
+        return None
+    if len(parts) != 2 or not all(parts) or "/" in parts[1]:
+        return None
+    return "kanban://%s/%s" % (parts[0], parts[1])
+
+
 def workitem_ref(project_ref, workitem_id):
     """`project://<slug>` + `wi_<id>` → 主键。**唯一的拼法**,别在别处再拼一次。"""
     slug = str(project_ref or "").replace("project://", "", 1)
     return "workitem://%s/%s" % (slug, workitem_id)
 
 
-__all__ = ["WorkItem", "ledger_key", "workitem_ref", "LEDGER_IDENTITY",
+__all__ = ["WorkItem", "board_ref_for_context", "ledger_key", "workitem_ref", "LEDGER_IDENTITY",
            "CONCERN_SOURCES", "WORKITEM_REF", "WORKITEM_ID"]

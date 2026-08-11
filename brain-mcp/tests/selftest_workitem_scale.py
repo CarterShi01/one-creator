@@ -69,7 +69,8 @@ try:
         doc["id"] = wid
         doc["status"] = "active" if i % 4 else "canceled"
         doc["context"]["root_ref"] = "repo://one-creator/docs/work/%s-scale" % wid
-        doc["runtime"] = {"board_ref": "kanban://%s" % wid, "root_card_ref": None,
+        doc["runtime"] = {"board_ref": "kanban://one-creator/%s-scale" % wid,
+                          "root_card_ref": None,
                           "binding_state": "pending", "last_error": None}
         store.create(doc)
     create_s = time.perf_counter() - t0

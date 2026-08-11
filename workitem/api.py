@@ -14,6 +14,8 @@ import re
 
 import yaml
 
+from workitem.model import board_ref_for_context
+
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 CORE = os.path.join(HERE, "core")
@@ -293,18 +295,9 @@ def validation_errors(document, *, project_refs=None, goal_refs=None, role_refs=
     root_ref = runtime.get("root_card_ref")
     binding = runtime.get("binding_state")
     last_error = runtime.get("last_error")
-    if board_refs_by_project is not None:
-        expected_board = board_refs_by_project.get(project_ref)
-        # 板有**两种**合法归属(ADR 0087 修订):
-        #   ① 自己的板 `kanban://<wi_id>` —— 新建 WorkItem 的常态,一个活一块板;
-        #   ② 项目板 —— 存量记录。Hermes **没有跨板搬卡的原语**,所以老 WorkItem 的
-        #      root card 永远留在项目板上,混合模式是**永久**的、不是过渡期。
-        # 因此这里必须是集合成员判断,不能是等式 —— 写成等式会让存量 WorkItem
-        # 在每一次 update/accept/cancel 上校验失败,即**整体冻死**。
-        own_board = "kanban://%s" % document.get("id")
-        allowed = {own_board} | ({expected_board} if expected_board else set())
-        if board_ref not in allowed:
-            errors.append("runtime.board_ref must be the WorkItem's own board or the Project board")
+    expected_board = board_ref_for_context(context_ref)
+    if board_ref != expected_board:
+        errors.append("runtime.board_ref must use the same project/unit as context.root_ref")
     if root_ref and not root_ref.startswith(str(board_ref or "") + "/"):
         errors.append("runtime.root_card_ref must belong to runtime.board_ref")
     if binding == "pending" and root_ref is not None:

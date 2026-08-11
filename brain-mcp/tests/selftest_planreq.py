@@ -2,10 +2,9 @@
 """Offline selftest for the ADR 0020 intent channel(借用 CC 大脑拆卡版,2026-06-15)—
 consult(只读决策信息)+ plan_commit(你+Opus 拆好定稿→原生结构落卡)。
 
-两段:
+三段:
   A. 纯离线(无 hermes_cli):consult 的 roster 相关度 / 缺口 / 只读。
-  B. 落卡(需 hermes_cli=容器内或 vendor 已 checkout):plan_commit=stage_plan 真落卡
-     + assignee 校验对齐①(非法→default)。无 hermes_cli 时 SKIP(不判失败)。
+  B. WorkItem-bound Backlog 落图入口 + assignee 校验对齐(非法→default)。
 
 NOTE(2026-06-15):① 旧治理层已整体移除;② plan_request/think_tools(便宜①草拆预览)
 已删——②的拆解直接交给 CC 的 Opus,见 docs/oc-system-model §2.6。本测试只验 consult + 落卡。
@@ -13,8 +12,6 @@ Run:  python3 brain-mcp/selftest_planreq.py
 """
 import os
 import sys
-import tempfile
-import shutil
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, os.path.dirname(HERE))  # restructure: tests/ → brain-mcp 根(import _paths 解析)
@@ -104,59 +101,57 @@ def section_a2_subtask_contract():
 
 
 def section_b_staging():
-    """需要 hermes_cli(容器内 /opt/hermes,或 OC_HERMES_SRC 指向已 checkout 的 vendor)。"""
-    src = os.environ.get("OC_HERMES_SRC")
-    if src and src not in sys.path:
-        sys.path.insert(0, src)
-    try:
-        from hermes_cli import kanban_db as kb  # noqa: F401
-    except Exception as e:  # noqa: BLE001
-        print(f"\n⏭  SKIP 落卡段(B):hermes_cli 不可用({e}). 容器内或 vendor checkout 后跑此段。")
-        return
+    """不允许无主图；已绑定 root 的计划统一进入 Backlog graph writer。"""
     import plan_tools as PLAN
+    import backlog_graph_writer as GRAPH
+    import kanban_backlog_facade as FACADE
 
-    d = tempfile.mkdtemp()
-    db = os.path.join(d, "kanban.db")
-    cfg = {"kanban": {}}
+    unbound = PLAN.stage_plan([{"title": "A", "assignee": "dev"}])
+    check("stage_plan 不再创建无主 root(所有执行图先有 WorkItem)",
+          bool(unbound.get("error")) and not unbound.get("staged"), unbound.get("error"))
+    check("prepare_goal 旧无主入口响亮退役",
+          bool(PLAN.prepare_goal("A").get("error")))
+
+    original_get, original_write = FACADE.get, GRAPH.write_graph
+    captured = []
+
+    def fake_get(task_id, board=None, db_path=None):
+        return {"id": task_id, "status": "triage", "board": board}
+
+    def fake_write(root_id, children, **kwargs):
+        captured.append((root_id, children, kwargs))
+        return {"ok": True, "root_id": root_id, "board": kwargs["board"],
+                "staged": [{"id": "TASK-%d" % (i + 1), "title": child["title"],
+                            "status": "ready", "assignee": child.get("assignee")}
+                           for i, child in enumerate(children)]}
+
+    FACADE.get, GRAPH.write_graph = fake_get, fake_write
     subtasks = [
         {"title": "出落地页中文版", "assignee": "dev"},
         {"title": "部署上线落地页", "assignee": "devops", "depends_on": [0]},
     ]
+    try:
+        res = PLAN.plan_for_root(subtasks, board="one-creator/wi_bound", root_id="TASK-ROOT")
+        check("plan_for_root 把合法图交给唯一 Backlog writer",
+              res.get("mode") == "decompose" and len(res.get("staged") or []) == 2
+              and captured[0][2]["board"] == "one-creator/wi_bound")
 
-    # 落卡:无 dispatcher 拒绝层、无旧治理层(均已移除)→ 直接结构化落卡
-    res = PLAN.stage_plan(subtasks, goal="上线落地页", db_path=db, cfg=cfg)
-    check("plan_commit:不再有 refused 拒绝(dispatcher 拒绝层已移除)", not res.get("refused"),
-          str(res.get("reason", ""))[:40])
-    staged = res.get("staged", [])
-    check("plan_commit:审过的计划真落成卡(≥2)", len(staged) >= 2, str(res.get("counts", {})))
-    titles = [c.get("title", "") for c in staged]
-    check("plan_commit:'部署上线'卡正常落卡(不再被门控)", any("上线" in t for t in titles), str(titles))
+        roles = TEAM.roster_role_names() or []
+        bad = [{"title": "瞎编角色卡", "assignee": "totally-not-a-real-role-xyz"}]
+        res2 = PLAN.plan_for_root(
+            bad, board="one-creator/wi_bound", root_id="TASK-ROOT",
+            cfg={"default_assignee": roles[0] if roles else ""})
+        a2 = (res2.get("staged") or [{}])[0].get("assignee")
+        check("非法 assignee → 有 default 时改写成真 profile",
+              bool(roles) and a2 == roles[0], "assignee=%s" % a2)
 
-    # profile 落点对齐①:非法 assignee(瞎编的角色)被改写成真 profile(default),不搁死
-    #
-    # ⚠️ 2026-08-11 补前置:这条断言要的是「**有 default 时**改写成 default」,
-    #   而原来传的 `cfg={"kanban": {}}` **没有 default_assignee** —— 走的是另一条
-    #   合法分支(没 default → 记进 unresolved 报出来,不静默改写)。
-    #   断言描述 A 分支、前置摆的是 B 分支,所以它从来就过不了
-    #   (无 vendor 时整段 section 不跑,于是一直没人看见)。
-    #   default 从 roster 里取真的那个 —— 硬编码角色名等于把 ADR 0038 ⑦ 拆掉的
-    #   「cto 是唯一编排器」从后门装回来。
-    roles = TEAM.roster_role_names() or []
-    bad = [{"title": "瞎编角色卡", "assignee": "totally-not-a-real-role-xyz"}]
-    res2 = PLAN.stage_plan(bad, goal="非法 assignee 探针", db_path=db,
-                           cfg={**cfg, "default_assignee": roles[0] if roles else ""})
-    a2 = (res2.get("staged") or [{}])[0].get("assignee")
-    check("plan_commit:非法 assignee → 有 default 时改写成真 profile(对齐①,不搁死)",
-          bool(roles) and a2 == roles[0], "assignee=%s · default=%s" % (a2, roles[0] if roles else "—"))
-
-    # 另一半:**没有 default 时**不静默改写,而是报出来 —— 两条分支都要有例。
-    bad2 = [{"title": "无 default 的瞎编卡", "assignee": "totally-not-a-real-role-xyz"}]
-    res3 = PLAN.stage_plan(bad2, goal="非法 assignee 无 default 探针", db_path=db, cfg=cfg)
-    a3 = (res3.get("staged") or [{}])[0].get("assignee")
-    check("plan_commit:非法 assignee 且无 default → 不静默改写(原样留着并报出来)",
-          a3 == "totally-not-a-real-role-xyz", "assignee=%s" % a3)
-
-    shutil.rmtree(d, ignore_errors=True)
+        res3 = PLAN.plan_for_root(
+            bad, board="one-creator/wi_bound", root_id="TASK-ROOT", cfg={})
+        a3 = (res3.get("staged") or [{}])[0].get("assignee")
+        check("非法 assignee 且无 default → 原样保留并显式 warning",
+              a3 == "totally-not-a-real-role-xyz" and res3.get("unresolved_assignee"))
+    finally:
+        FACADE.get, GRAPH.write_graph = original_get, original_write
 
 
 def section_c_contract_sync():

@@ -2,8 +2,8 @@
 
 ## 为什么是一个独立模块,而不是直接改 `kanban_tools`
 
-`kanban_tools` 当年在裸 host 上**根本 import 不了**:`execution_adapter` 模块级就
-`kb = hermes_native.kb()`,需要 `hermes_cli`;而那 36 个测试文件正是换后端的回归网。
+旧 `kanban_tools` 在裸 host 上曾因 Hermes kanban import 无法加载；本实现从一开始即可
+独立测试。2026-08-12 最后的 `execution_adapter` 与 `hermes_native.kb()` 已删除。
 **在跑不了回归网的机器上改那 41 个函数是盲改。**
 
 所以拆成两步:实现放这里(**可独立测试,不需要 hermes_cli**),`kanban_tools` 那边只留

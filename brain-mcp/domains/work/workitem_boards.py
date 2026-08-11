@@ -1,4 +1,4 @@
-"""活板集合 —— 「哪些 Hermes 看板还值得被扫」的唯一真相(ADR 0087 修订)。
+"""按 Project 选出活跃 WorkItem 的 Backlog unit boards。
 
 ## 为什么需要它
 
@@ -31,7 +31,7 @@ def _open_store():
 
 
 def _board_slug(manifest):
-    """`kanban://<slug>` → `<slug>`;形状不对就丢掉(投影层不猜)。"""
+    """`kanban://<project>/<unit>` → `<project>/<unit>`;形状不对就丢。"""
     ref = str((manifest.get("runtime") or {}).get("board_ref") or "")
     if not ref.startswith("kanban://"):
         return None
@@ -107,8 +107,7 @@ def pickup_boards(project_board, owner=None, store=None, limit=PICKUP_BOARD_LIMI
 
     ## 组成
 
-        项目板(保底,永远在第一个)
-      + 本项目**本人**名下 status=active 的 WorkItem 的 `wi_*` 板
+        本项目**本人**名下 status=active 的 `<project>/<unit>` 板
 
     ## 三条边界,每条都有理由
 
@@ -119,17 +118,15 @@ def pickup_boards(project_board, owner=None, store=None, limit=PICKUP_BOARD_LIMI
        派发闸的既定判据逐字一致。
        ⚠️ 这一层是**省扫描**,不是安全边界。真正的归属闸在 `workitem_dispatch.resolve()`,
        合并之后仍然要过 —— 两者是纵深,不是替代。
-    ③ **上游读不到就只回项目板**,不回空:空集会让调用方以为"没有板可扫"。
-       退回项目板 = 退回改造前的行为,最坏也只是"看不见 wi_ 板上的卡"(今天的现状),
-       而不是"一张卡都领不到"。
+    ③ **上游读不到就回空并披露不了解 WorkItem**。Backlog 不存在项目级板,
+       伪造一个单段 fallback 只会让后端 `_split()` 拒绝或静默漏卡。
     """
     base = str(project_board or "").strip()
-    boards = [base] if base else []
     try:
         source = store or _open_store()
         listing = source.list()
     except Exception:  # noqa: BLE001 -- 读不到 WorkItem 就只扫项目板(退回改造前行为)
-        return boards, False, 0
+        return [], False, 0
 
     want_project = "project://%s" % base if base else None
     who = str(owner or "").strip()
@@ -151,7 +148,7 @@ def pickup_boards(project_board, owner=None, store=None, limit=PICKUP_BOARD_LIMI
     cap = max(1, int(limit))
     kept = [slug for _updated, slug in candidates[:cap]]
     dropped = max(0, len(candidates) - len(kept))
-    return boards + kept, dropped > 0, dropped
+    return kept, dropped > 0, dropped
 
 
 __all__ = ["board_projects", "pickup_boards", "PICKUP_BOARD_LIMIT"]

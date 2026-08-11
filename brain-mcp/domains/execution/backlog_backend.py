@@ -310,6 +310,14 @@ def init_unit(project, unit, name=None):
 
 
 def create_card(project, unit, title, body=None, assignee=None, deps=None, draft=False):
+    # WorkItem creates the Context unit before binding its root, but a bare Context
+    # directory is not yet a Backlog project.  Provision lazily at the single write
+    # boundary so *every* producer (WorkItem, Workflow, planner) gets the same rule.
+    # RLock makes the nested init safe in-process; Backlog owns its cross-process locks.
+    if not os.path.isdir(tasks_dir(project, unit)):
+        initialized = init_unit(project, unit)
+        if not initialized.get("ok"):
+            return {"ok": False, "error": initialized.get("stderr") or "Backlog init failed"}
     args = ["task", "create", title]
     if body:
         args += ["-d", body]
@@ -327,7 +335,7 @@ def create_card(project, unit, title, body=None, assignee=None, deps=None, draft
     return {"ok": True, "id": m.group(1) if m else None, "stdout": proc.stdout.strip()[-200:]}
 
 
-def edit_card(project, unit, card_id, status=None, assignee=None, milestone=None):
+def edit_card(project, unit, card_id, status=None, assignee=None, milestone=None, deps=None):
     args = ["task", "edit", str(card_id)]
     if status:
         args += ["-s", status]
@@ -335,6 +343,8 @@ def edit_card(project, unit, card_id, status=None, assignee=None, milestone=None
         args += ["-a", assignee]
     if milestone:
         args += ["--milestone", milestone]
+    if deps is not None:
+        args += ["--dep", ",".join(str(dep) for dep in deps)]
     with _WRITE_LOCK:
         proc = _cli(project, unit, args)
     return {"ok": proc.returncode == 0, "error": "" if proc.returncode == 0 else (proc.stderr or proc.stdout)[-400:]}
@@ -399,7 +409,9 @@ def create_graph(project, unit, children):
             before = _task_ids(project, unit)
             proc = _cli(project, unit, ["draft", "promote", str(did)])
             if proc.returncode != 0:
+                cleanup_failed = _archive_promoted(project, unit, ids)
                 return {"ok": False, "ids": ids, "staged": staged,
+                        "cleanup_failed": cleanup_failed,
                         "error": "转正失败 %s:%s" % (did, (proc.stderr or proc.stdout)[-200:])}
             new = _task_ids(project, unit) - before
             if len(new) != 1:
@@ -414,13 +426,24 @@ def create_graph(project, unit, children):
                 continue
             proc = _cli(project, unit, ["task", "edit", str(ids[i]), "--dep", ",".join(deps)])
             if proc.returncode != 0:
+                cleanup_failed = _archive_promoted(project, unit, ids)
                 return {"ok": False, "ids": ids, "staged": [],
+                        "cleanup_failed": cleanup_failed,
                         "error": "回填依赖失败 %s:%s" % (ids[i], (proc.stderr or proc.stdout)[-200:])}
     return {"ok": True, "ids": ids, "staged": []}
 
 
 def _task_ids(project, unit):
     return {str(c.get("id")) for c in list_cards(project, unit) if c.get("id")}
+
+
+def _archive_promoted(project, unit, ids):
+    """Best-effort compensation for cards already promoted before graph failure."""
+    failed = []
+    for card_id in reversed(list(ids or [])):
+        if not archive_card(project, unit, card_id).get("ok"):
+            failed.append(card_id)
+    return failed
 
 
 def list_drafts(project, unit):

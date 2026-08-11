@@ -2,7 +2,7 @@
 doc: design
 title: "Backlog Card 的输入源 — WorkItem 绑定 · 手侧规划 · Workflow · 显式写卡"
 status: current
-summary: "OC Card authority 只有 Storage work.unit 内 Backlog markdown;显式 Card mutation 已走 Backlog,但 WorkItem 的单段 board_ref 与 Backlog 两段 <project>/<unit> 形状不兼容,root 绑定会失败;plan_tools 和 Workflow writer 也仍是断缝。三条修复前不能声称 WorkItem→Card 主路可用,更不能回退 Hermes Kanban。"
+summary: "OC Card authority 只有 Storage work.unit 内 Backlog markdown；WorkItem root、手侧规划、Workflow 与显式写卡均经 Brain 的 Backlog 单写链，board_ref 与 work_ref 同构为 <project>/<unit>。"
 canon: card-sources
 adrs: ["0113", "0112", "0110", "0020", "0019", "0004", "0081", "0089"]
 last_reconciled: "2026-08-12"
@@ -48,15 +48,14 @@ Brain/Cockpit 当作 OC Card，也不构成回滚路径。
 
 | 源头 | 入口 | 规划者 | 当前状态 |
 |---|---|---|---|
-| WorkItem root saga | `WorkItemService.create_with_root` | 无需拆解,只建 root | ⛔ `board_ref` 是单段,Backlog 要两段,root 绑定失败 |
-| 手侧结构化规划 | `/do` → `team_commit` → `stage_plan/plan_for_root` | 在场的 CC/Codex/Hermes Hand | ⛔ `plan_tools` 仍直写旧 Hermes DB，跨库断缝 |
-| Workflow/cron | `workflow.py instantiate` | 声明式 DAG template | ⛔ 仍引用已删除 `instantiate_template_graph` |
+| WorkItem root saga | `WorkItemService.create_with_root` | 无需拆解,只建 root | ✅ 首写自动初始化 Backlog，marker 幂等绑定 |
+| 手侧结构化规划 | `/do` → `team_commit` → `plan_for_root` | 在场的 CC/Codex/Hermes Hand | ✅ 共享 Backlog graph writer |
+| Workflow/cron | `workflow.py instantiate` | 声明式 DAG template | ✅ 同一 writer + durable step marker |
 | 显式单卡/受控动作 | `kanban_create` 等 Brain facade | 人/调用用例 | ✅ Backlog |
 
-“当前状态”是可执行事实,不是目标态:前三条断缝在修复前必须响亮失败,不能静默写入旧 Hermes DB,
-也不能把文档里的目标路径当作已验证能力。
+四条均只写 Backlog，不存在 Hermes fallback。
 
-## 3. WorkItem root(目标形状;当前被 `board_ref` 阻断)
+## 3. WorkItem root
 
 创建可跟踪工作时，先创建 WorkItem，再在同一 Work Unit 初始化 Backlog root：
 
@@ -65,10 +64,8 @@ Brain/Cockpit 当作 OC Card，也不构成回滚路径。
 - 任一步失败由 saga 补偿或留下明确 `binding_state=failed`，不能产生“DB 有活、文件无 root”的静默半态；
 - 请求 id 保证重试幂等。
 
-当前 WorkItem 公民生成 `kanban://wi_<id>` 单段 ref,而 Backlog `_split()` 要求
-`<project>/<unit>` 两段且明确拒绝猜 project。`bind_root` 因此把错误收成
-`binding_state=failed`。在 ref 形状统一且端到端选测转绿前,上述列表是目标 saga,
-不是已可靠的起点。三个候选解法及连带面见 `docs/TODO.md`。
+WorkItem 编译从同一个 context unit 同时派生 `work://<project>/<unit>` 与
+`kanban://<project>/<unit>`，两者必须严格相等投影；单段 board 会在 schema/facade 入口被拒。
 
 ## 4. 手侧规划的目标形状
 
@@ -81,8 +78,7 @@ Brain/Cockpit 当作 OC Card，也不构成回滚路径。
 5. root 是所有子 Card 的下游收口点；`ready` 由 DAG 现算；
 6. planner identity 写回 WorkItem `planner_ref`，失败只告警，不把已成功写图伪装成失败。
 
-当前 `plan_tools.py` 尚未切到第 4 步，仍调用 Hermes `kb.*`。由于 root 已在 Backlog，它去旧 DB 查 root
-必然 not-found；这是功能断裂，不是“暂时双后端”。修复清单见 `docs/TODO.md`。
+首次规划要求 root=Triage；追加规划保留 root 原有 dependencies，再加入全部新卡。终态 root 明确拒绝。
 
 ## 5. Workflow 的目标形状
 
@@ -94,9 +90,8 @@ Workflow Definition 是可复用 DAG 声明，不拥有运行状态。实例化�
 4. 在 Card/WorkItem refs 记录 template/step provenance；
 5. 后续执行完全走相同 lease/run path。
 
-当前 `workflow.py` 对默认 writer 已响亮报错:旧 `instantiate_template_graph` 已删;
-即使改接 Backlog graph writer,也会先被上述 `board_ref` 形状冲突阻断。正确修法是
-先统一稳定 ref/板 slug,再与手侧规划共享 Backlog graph writer,不在 Workflow 里另造图存储。
+Workflow 已与手侧规划共享 Backlog writer。step marker 与 graph metadata 进入 Card body；全量 marker
+命中即幂等复用，部分命中则拒绝继续，避免重试制造第二张图。
 
 ## 6. Assignee 与 Project 对齐
 
@@ -114,7 +109,7 @@ Workflow Definition 是可复用 DAG 声明，不拥有运行状态。实例化�
 4. 规划者可以替换，写图/校验/lease 机制不可分叉。
 5. Source 失败不得留下不可诊断的半图；失败位置和补偿结果必须可见。
 6. Storage 地址从 Catalog 注入，Hand/Workflow 不自拼 Work Unit。
-7. 文档必须如实标明 `board_ref` / `plan_tools` / Workflow 三条断缝,直到端到端测试转绿再更新。
+7. WorkItem root、planner、Workflow 与真实 Storage/Backlog CLI 接缝必须常驻测试。
 
 ## 8. 相邻章节
 

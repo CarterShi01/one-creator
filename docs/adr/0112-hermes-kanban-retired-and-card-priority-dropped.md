@@ -110,6 +110,11 @@ related_to: ["0009", "0010", "0033", "0083", "0087", "0097"]
   但直到本次退役的收尾复查才被发现 —— 因为暴露它的三个 workflow 选测**不在任何闸里**。
   见 `docs/TODO.md` 两条同名条目。
 
+> **后续兑现（2026-08-12，不改写本 ADR 当时的事实）：**上述 `plan_tools`、project/unit 粒度与
+> `board_ref` 三项已全部收口。WorkItem/Context/Backlog 统一为 `<project>/<unit>`；planner 与
+> Workflow 复用 `backlog_graph_writer`；`execution_adapter.py` 与 `hermes_native.kb()` 已删除，相关
+> TODO 已按台账规则移除。现状以 `docs/design/{execution-model,workitem-execution,card-sources}.md` 为准。
+
 ## 6. 关联
 
 - [ADR 0110](0110-backlog-markdown-carrier-ocdb-sequencing-card-mailbox.md) —— 卡的真相源换 Backlog + `oc.db`;本 ADR 是它的收尾。

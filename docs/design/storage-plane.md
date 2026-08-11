@@ -5,7 +5,7 @@ status: current
 summary: "OC 以顶层 storage/ 和唯一 OC_STORAGE_ROOT 统一托管位置、介质、原子性、备份与恢复；Catalog 是物理地址唯一入口，业务语义仍归领域一级公民。根内并存 durable Git、principal SQLite、Central Desk、Hermes 原生 Provider Home、recovery、cache 与 derived；生产物理切根仍受 activation 与离机恢复门约束。"
 canon: storage-plane
 adrs: ["0113", "0112", "0110", "0102", "0101", "0100", "0099", "0098", "0097", "0091", "0086", "0081", "0066", "0062", "0049", "0033", "0021", "0005"]
-last_reconciled: "2026-08-11"
+last_reconciled: "2026-08-12"
 ---
 
 # 存储面（Storage Custody）
@@ -15,9 +15,10 @@ last_reconciled: "2026-08-11"
 > [`storage/README.md`](../../storage/README.md)；生产迁移证据和剩余门见
 > [`storage-custody-convergence-spec-and-plan.md`](../briefs/storage-custody-convergence-spec-and-plan.md)。
 >
-> **当前状态（2026-08-11）：** Catalog、Central Desk、迁移/零复制接管/回滚、Git 与 snapshot
-> 备份、Doctor、Brain 接缝均已实现并通过自测；生产仍从 legacy `hermes-home` 运行，三个 activation
-> scope 尚未全部激活。机制已是 current，物理 cutover 不是既成事实。
+> **当前状态（2026-08-12）：** Catalog、Central Desk、迁移/零复制接管/回滚、Git 与 snapshot
+> 机制、Doctor、二段式 WorkItem/Backlog/Workflow 接缝均已实现并通过自测。创始人选择首轮
+> **fresh cutover**：旧 OC 业务数据不迁移；异机 Git 与 snapshot 接线延期。Hermes 启动必需资产仍须
+> 原样纳入 Provider Home。代码已具备切换条件，物理 cutover 是否完成以 activation/Doctor 现场证据为准。
 
 ## 0. 一句话
 
@@ -185,12 +186,14 @@ Storage 按 authority 分三个 activation scope：
 1. 在线 `--copy` 只做不覆盖的 pre-copy。
 2. 维护窗口先停所有新旧写者，再做 `--final-copy --verify`；SQLite 必须用 backup API 含 WAL。
 3. 只有校验成功才写 activation evidence；仅设置 `OC_STORAGE_ROOT` 不会激活任何 scope。
-4. `doctor.py --require-activation --require-backups` 全绿后，才允许部署切根。
+4. 严格门是 `doctor.py --require-activation --require-backups`。首轮 fresh cutover 经创始人显式接受
+   可暂不要求 backups；此时必须明确记录“无异机灾备”，不得伪造回执或宣称严格门已绿。
 5. 观察期发现 provider 漂移前可 journal rollback；回滚会把 activation 标为 `revoked`，Doctor 重新变红。
-6. 空根 restore drill 和 provider 删除演练通过后，才裁决 legacy/quarantine 清理。
+6. 旧 OC 业务数据按 fresh 决策可直接清理；Provider config/credential/profile/cron 与 adoption journal
+   不属于可丢业务数据，必须在新 Home 验收后才处理旧位置。
 
-生产目前仍停在第 1 步之后：本地 durable Git 已初始化，但离机 Git remote、独立 snapshot 目标与维护窗口
-尚未具备，因此不得把“代码已完成”误写成“生产已切换”。
+离机 Git remote 与独立 snapshot 目标仍未具备；这是已登记且显式接受的首切风险。不得把“代码已完成”
+误写成“生产已切换”，也不得把“已切换”误写成“已有灾备”。
 
 ## 8. 介质选择仍由四问推导
 

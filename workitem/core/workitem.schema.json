@@ -70,11 +70,11 @@
     },
     "kanbanBoardRef": {
       "type": "string",
-      "pattern": "^kanban://[A-Za-z0-9][A-Za-z0-9._~-]{0,127}$"
+      "pattern": "^kanban://[a-z0-9](?:[a-z0-9._-]{0,62}[a-z0-9])?/wi_[a-z0-9][a-z0-9._-]*-[a-z0-9][a-z0-9-]*$"
     },
     "kanbanCardRef": {
       "type": "string",
-      "pattern": "^kanban://[A-Za-z0-9][A-Za-z0-9._~-]{0,127}/[A-Za-z0-9][A-Za-z0-9._~-]{0,127}$"
+      "pattern": "^kanban://[a-z0-9](?:[a-z0-9._-]{0,62}[a-z0-9])?/wi_[a-z0-9][a-z0-9._-]*-[a-z0-9][a-z0-9-]*/[A-Za-z0-9][A-Za-z0-9._~-]{0,127}$"
     },
     "workflowRef": {
       "type": "string",

@@ -99,7 +99,7 @@ def fixture():
             "workflow_ref": None,
         },
         "runtime": {
-            "board_ref": "kanban://one-creator",
+            "board_ref": "kanban://one-creator/wi_fixture01-contract",
             "root_card_ref": None,
             "binding_state": "pending",
             "last_error": None,
@@ -143,7 +143,8 @@ def selftest():
     bad = copy.deepcopy(good); bad["execution_policy"]["preferred_hand_refs"] = ["hand://hermes-core"]
     check("preferred Hand must be allowed", any("subset" in e for e in api.validation_errors(bad, **refs)))
     bad = copy.deepcopy(good); bad["runtime"].update({
-        "binding_state": "bound", "root_card_ref": "kanban://other/1"})
+        "binding_state": "bound",
+        "root_card_ref": "kanban://other/wi_fixture01-contract/1"})
     check("root Card must be on board", any("root_card_ref" in e for e in api.validation_errors(bad, **refs)))
     bad = copy.deepcopy(good); bad.update({"status": "accepted", "artifact_index_ref": None})
     check("accepted requires Artifact Index", any(

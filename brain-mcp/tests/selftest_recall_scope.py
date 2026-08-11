@@ -48,6 +48,8 @@ import recall_api as R  # noqa: E402
 import workitem_dispatch as DISPATCH  # noqa: E402
 
 _ok = []
+ALPHA = "one-creator/wi_alpha-work"
+BETA = "one-creator/wi_beta-work"
 
 
 def check(desc, cond, got=None):
@@ -60,18 +62,18 @@ class FakeStore:
     def list(self, project_ref=None):
         return {"items": [
             {"id": "wi_alpha", "created_by_ref": "principal://carter",
-             "runtime": {"board_ref": "kanban://wi_alpha"}},
+             "runtime": {"board_ref": "kanban://" + ALPHA}},
             {"id": "wi_beta", "created_by_ref": "principal://tseme",
-             "runtime": {"board_ref": "kanban://wi_beta"}},
+             "runtime": {"board_ref": "kanban://" + BETA}},
         ], "errors": []}
 
 
 MEMBERS = {"solo-proj": ["carter"], "shared-proj": ["carter", "tseme"]}
 BOARDS = {
-    "current": "wi_beta",
+    "current": BETA,
     "boards": [
-        {"slug": "wi_alpha", "current": False},     # carter 的活
-        {"slug": "wi_beta", "current": True},       # tseme 的活
+        {"slug": ALPHA, "current": False},     # carter 的活
+        {"slug": BETA, "current": True},       # tseme 的活
         {"slug": "solo-proj", "current": False},    # 只声明了 carter
         {"slug": "shared-proj", "current": False},  # 两人共享
         {"slug": "open-proj", "current": False},    # 未声明 members
@@ -97,8 +99,8 @@ try:
         return sorted(b["slug"] for b in out.get("boards") or [])
 
     check("① carter 看到:自己的活板 + 自己在册的项目 + 未分区项目",
-          slugs(carter) == ["open-proj", "shared-proj", "solo-proj", "wi_alpha"], slugs(carter))
-    check("① tseme **看不到** carter 的活板 wi_alpha", "wi_alpha" not in slugs(tseme), slugs(tseme))
+          slugs(carter) == [ALPHA, "open-proj", "shared-proj", "solo-proj"], slugs(carter))
+    check("① tseme **看不到** carter 的活板", ALPHA not in slugs(tseme), slugs(tseme))
     check("① tseme **看不到** 只声明了 carter 的 solo-proj",
           "solo-proj" not in slugs(tseme), slugs(tseme))
     check("① 共享项目两人都看得到",
@@ -108,7 +110,7 @@ try:
     check("★ ① `current` 指向看不见的板时被抹掉(否则等于告诉你它存在)",
           carter.get("current") is None, carter.get("current"))
     check("① `current` 指向看得见的板时保留",
-          tseme.get("current") == "wi_beta", tseme.get("current"))
+          tseme.get("current") == BETA, tseme.get("current"))
     check("★ ① 匿名一板不见(不是回落成全量)",
           slugs(nobody) == [] and nobody.get("current") is None, nobody)
 finally:
@@ -116,7 +118,7 @@ finally:
     DISPATCH.OwnerResolver = _real_resolver
 
 # ── ② 看不见与不存在同一个回答 ──────────────────────────────────────────────
-miss = R._not_visible("wi_alpha")
+miss = R._not_visible(ALPHA)
 check("② 拒绝形状是 board-not-found(与「不存在」同一个 error code)",
       miss.get("error") == "board-not-found", miss)
 check("★ ② 回答里不含任何「它存在但不给你」的线索",
@@ -164,10 +166,10 @@ async def _fake_resolve(ctx, project=None, board=None):
 W.P.resolve = _fake_resolve
 W.DISPATCH.OwnerResolver = _fake_resolver
 try:
-    sc, err = _scope("wi_alpha", principal="carter")
-    check("③ 自己的活板:放行", err is None and sc and sc["board"] == "wi_alpha", (sc, err))
+    sc, err = _scope(ALPHA, principal="carter")
+    check("③ 自己的活板:放行", err is None and sc and sc["board"] == ALPHA, (sc, err))
 
-    sc, err = _scope("wi_alpha", principal="tseme")
+    sc, err = _scope(ALPHA, principal="tseme")
     check("★ ③ **别人的活板:知道卡号也进不去**(这条是 W1-b 的全部意义)",
           sc is None and (err or {}).get("error") == "board-not-found", (sc, err))
 
@@ -178,11 +180,11 @@ try:
     sc, err = _scope("solo-proj", principal="tseme")
     check("③ 只声明了别人的项目板:拒", (err or {}).get("error") == "board-not-found", (sc, err))
 
-    sc, err = _scope("wi_alpha", principal=None, public=True)
+    sc, err = _scope(ALPHA, principal=None, public=True)
     check("★ ③ **公网面 + 无凭据 = 匿名 → 拒**,且拒的形状是 anonymous 不是 not-found",
           (err or {}).get("error") == "anonymous", (sc, err))
 
-    sc, err = _scope("wi_alpha", principal=None, public=False)
+    sc, err = _scope(ALPHA, principal=None, public=False)
     check("③ 本地/tailnet 无头 → 回落进程级身份,不当匿名(单用户部署不被误伤)",
           err is None or (err or {}).get("error") != "anonymous", (sc, err))
 finally:

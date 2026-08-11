@@ -63,12 +63,27 @@ auto-company 那批提案已有出处(见「目标层/组合层治理」节的�
 - **堵点/why**:`durable/git` 的 secret 扫描、单向 push、`ls-remote` 复验与 Doctor 回执机制已完成,
   但尚未指定独立远端与定时任务。首轮切根接受这项风险,严格
   `doctor.py --require-backups` 会继续保持红,不得伪造回执或把本地 commit 当异机备份。
-- **安全约束**:完成异机备份与 restore drill 前,不得删除 Memory/Core legacy source、Provider
-  recovery quarantine 或迁移 journal；“已切根”不等于“已有灾备”。
+- **本轮风险接受**:创始人选择 fresh cutover，旧 Memory/WorkItem/Kanban 业务数据不迁移、可删除，
+  因而它们不再是备份门。**Hermes 启动必需的 config/credential/profile/cron 属 Provider 运行资产，
+  不在“旧业务数据可丢”范围内**；切根必须保住它们，但首轮仍没有离机灾备。
 - **下一步**:以后创建独立私有远端 → 配置单向 push/cron → 取得 verified receipt → 空目录 clone、
-  schema/import hash 验收 → 再解除 legacy/recovery 清理禁令。
+  schema/import hash 验收。新根在此之前的损坏/丢盘风险由本次决策显式接受。
 - **引用**:`storage/storage-ops/backup_git.py` · `storage/storage-ops/doctor.py` ·
   `docs/briefs/storage-custody-convergence-spec-and-plan.md` §9
+
+## Storage Desk / Provider 异机 snapshot 接线
+
+- **状态**:⏸ 暂不做,不阻塞首轮 fresh cutover · **归属**:infra/storage ·
+  **决定**:2026-08-12 创始人采纳建议,首切后再接
+- **已有机制**:`backup_snapshot.py` 已提供 manifest、checksum、secret gate 与空根 restore；缺的是
+  独立故障域的真实目标和周期任务，不得把 `$OC_STORAGE_ROOT` 内第二个目录冒充备份。
+- **建议落点**:优先 S3-compatible object storage，启用服务端加密、版本化、生命周期与不可变/保留策略；
+  若先用本机方案，只能是独立挂载卷，且仍不算异机恢复。
+- **范围**:Central Desk 全量；Hermes Provider 只做白名单 snapshot，secret/登录凭据走独立加密恢复。
+- **下一步**:配置 `OC_STORAGE_SNAPSHOT_ROOT` 或对象存储 adapter → 定时 snapshot → 空根 restore drill →
+  给 Doctor 写 verified receipt 并恢复严格 `--require-backups` 门。
+- **引用**:`storage/storage-ops/backup_snapshot.py` · `storage/storage-ops/doctor.py` ·
+  `docs/design/storage-plane.md` §6
 
 ## ~~关单不归档 unit 目录~~ ✅ **已实现(2026-08-11)**
 
@@ -91,115 +106,6 @@ auto-company 那批提案已有出处(见「目标层/组合层治理」节的�
   active 的 WorkItem 的板无差别加进来 —— **它从来没有按项目过滤过**。
   两个"项目内"的调用方(`recall_api` / `board_resources`)因此一直在扫别的项目的板。
   现改用 `pickup_boards()`(同一份数据上真的按项目收窄的那个)。
-
-## ★ `plan_tools` 仍在 Hermes kanban 上 —— 拆卡这条路是**跨库断的**
-
-- **状态**:开放(功能缺口,**挡着 ADR 0112 的最后一步**)· **发现**:2026-08-11,退 Hermes kanban 时
-- **事实**:`brain-mcp/domains/execution/plan_tools.py`(687 行)**整个绕开 `kanban_tools`**,
-  直调 Hermes 原生:`kb.decompose_triage_task` / `create_task` / `link_tasks` /
-  `recompute_ready` / `get_task`,写的是 Hermes 的 `kanban.db`。
-- **后果不是"没迁完",是 `plan_work` 这条路端到端断了**:
-  `workitem_service.bind_root` 经 `kanban_tools.create` 把 root 卡建在 **Backlog**,
-  而 `plan_for_root` 拿那个 id 去 **Hermes 库**里 `kb.get_task` —— 查不到,
-  直接返回 `{"error": "root card not found: …"}`。**拆卡拆不下去。**
-  (这条**不是**本次退役造成的:默认后端翻成 backlog 那一刻就断了,ADR 0110 阶段 D。)
-- **它挡着什么**:`execution_adapter.py` 与 `hermes_native.kb()` 因此**不能删** ——
-  brief §3-4 把这两件列为可删,没有把 `plan_tools` 算进来。ADR 0112 的其余部分已完成。
-- **新落点已经现成**:`backlog_backend.create_graph()` 就是为它写的
-  ——「Hermes 的 `kb.decompose_triage_task` 是整批原子建图(`plan_tools.py:289` 逐字)」
-  是那个函数 docstring 的第一句。它用 Backlog 原生 `drafts/` 做三段式补偿
-  (全建 draft → 全建成才批量转正 → 用最终 id 回填依赖),解决了「Backlog 一张张建、
-  建到一半崩会留下半张图」这个原子性缺口。
-- **下一步**(需要逐条对照,不是照搬):把 `prepare_goal` / `extend_plan` / `plan_for_root` /
-  `stage_plan` 四个入口改吃 `create_graph`。要**逐条**核对的语义差别:
-  ① `auto_promote`(Hermes 概念,新面 `ready` 是现算的,没有可 promote 的);
-  ② `root_assignee` 与「root 是每张子卡的下游」那条边方向(`selftest_extend_plan`
-     整个文件就是为钉死这个方向而写的,别改坏);
-  ③ `triage` 首拆与 `extend_plan` 追加两条路的分叉判据(root 状态);
-  ④ `_apply_profile_landing` 的 assignee 落位。
-  迁完之后:`selftest_extend_plan` 跟着迁夹具,`execution_adapter.py` +
-  `hermes_native.kb()` 才能删,ADR 0112 才算真的收干净。
-- **引用**:`brain-mcp/domains/execution/plan_tools.py` ·
-  `brain-mcp/domains/execution/backlog_backend.py::create_graph` ·
-  `brain-mcp/usecases/plan_work.py` · `brain-mcp/tests/selftest_extend_plan.py`
-
-## ★★ WorkItem 的 `board_ref` 与新后端的板 slug **结构不兼容** —— 绑不上 root 卡
-
-- **状态**:开放(**这是整个 kanban 迁移剩下最大的一件**)· **发现**:2026-08-11 复查时
-- **事实(两边都是硬约束,不是配置)**:
-  - WorkItem 公民生成的是**单段** `kanban://wi_<id>`(`workitem/manager.py:354`),
-    而且 `workitem/model.py:50` 的 `BOARD_REF = r"^kanban://[A-Za-z0-9][A-Za-z0-9._~-]{0,127}$"`
-    **不允许斜杠** —— 就是说 `<project>/<unit>` 形状的 board_ref **过不了公民的 schema 校验**;
-  - 新后端的板必须是**两段** `<project>/<unit>`(`kanban_backlog_facade._split`,缺一半就抛,
-    「猜一个默认 project 会让写错板名变成静默写到别的项目里」)。
-- **后果**:`workitem_service.bind_root` 拿 `board_ref[len("kanban://"):]` = `wi_<id>` 去调
-  `find_by_created_by` → `_split` **ValueError** → 被 `except Exception` 接住 →
-  落 `binding_state="failed"`。**每一件 WorkItem 都绑不上 root 卡**,整条
-  「WorkItem → 卡」的路在新后端下不通。
-  ⚠️ 它**不崩、不报到人面前**,只是在 manifest 里留一个 `failed` + `last_error`。
-- **实证**:`workflows/scripts/selftest_workflow.py` 跑出的原话 ——
-  `ValueError: board 必须是 '<project>/<unit>',实得 'wi_e934b52749a75c209a91ce04cd042362'`,
-  调用栈经 `wiring.py:156 bind_root`。**该错在 ADR 0112 之前就存在**(已用 worktree
-  对基线 `729a2cb8` 复跑确认),是 ADR 0110 阶段 D 翻默认后端时引入的。
-- **为什么之前没人发现**:见下面那条「三个 workflow 选测不在任何闸里」。
-- **下一步**(需要裁决,别自己挑):板 ref 的形状统一到哪一边?
-  ① WorkItem 的 board_ref 改成两段(要同步放宽 `BOARD_REF` pattern、
-     `workitem_dispatch._WI_BOARD` 那个 `^wi_…$` 正则、`board_projects`/`pickup_boards`
-     的解析,以及**存量 manifest 的迁移**);
-  ② 新后端接受单段并自己补 project(**与 `_split` 那句"不猜"的判据直接冲突**);
-  ③ 在 `bind_root` 这一层做映射(`wi_<id>` → `<project>/wi_<id>`,project 从
-     manifest 的 `project_ref` 取)—— 看起来最小,但要确认所有读板名的地方都走同一个映射。
-- **引用**:`workitem/manager.py:354` · `workitem/model.py:50` ·
-  `brain-mcp/domains/work/workitem_service.py:317` ·
-  `brain-mcp/domains/execution/kanban_backlog_facade.py::_split` ·
-  `brain-mcp/domains/work/workitem_dispatch.py:45`
-
-## ★ 三个 workflow 选测不在任何闸里 —— 两个红了没人知道
-
-- **状态**:开放(可观测缺口)· **发现**:2026-08-11 复查时
-- **事实**:`brain-mcp/run-selftests.sh` 只 glob `brain-mcp/tests/`,而
-  `workflows/scripts/selftest_workflow.py` · `selftest_workflow_graph.py` ·
-  `selftest_workflow_workitem.py` 三个**不在任何 runner / CI 清单里**。
-  前两个在基线 `729a2cb8` 上就已经是红的(worktree 复跑确认),没有任何闸会喊。
-- ⚠️ `workitem_service.py:347` 的注释里其实已经写过一次
-  「2026-08-11 实测炸过一次,而那个选测不在 run-selftests 的清单里」—— **发现过、没修**。
-- **下一步**:把 `workflows/scripts/selftest_*.py` 纳入 runner。
-  ⚠️ **纳入即 CI 红**(它们测的是上面那条真实断的路)—— 所以先修那条,或者纳入时
-  明确标成 known-red 并写明为什么,**别为了绿而把它们排除在外**,那正是今天这个状态。
-
-## Workflow 建图路径断在 `instantiate_template_graph`(ADR 0112 的连带)
-
-- **状态**:开放 · **发现**:2026-08-11
-- `workflows/scripts/workflow.py` 的 `instantiate` 默认 `graph_writer =
-  kanban_tools.instantiate_template_graph`,而那个函数已随 Hermes kanban 退役
-  —— brief 附录 B.4 判它「0 调用点 · 死代码」,**又一次数漏**:调用点在 `workflows/` 下,
-  而计数是在 `brain-mcp/` 里 grep 的。
-- **已做**:把默认值那一处从「留下 `AttributeError`」改成**响亮 `RuntimeError`**,
-  错误文案直接指出是迁移缺口并给出本条 TODO 的落点。`graph_writer=` 仍可显式注入。
-- **没做**:真正迁到 `backlog_backend.create_graph`。**迁了也跑不通** ——
-  它被上面那条 board_ref 结构不兼容挡在前面。两条要一起解。
-- **引用**:`workflows/scripts/workflow.py` · `workflows/mcp/server.py:105`
-  (`instantiate` 经 MCP 暴露,是活路径不是脚本)
-
-## 项目 slug 与单元板 slug 粒度错配 —— roots 自动识别的项目会被存在性护栏挡掉
-
-- **状态**:开放(设计裁决)· **发现**:2026-08-11,迁 `selftest_project` Section B 时
-- **事实**:新后端的板是 **`<project>/<unit>` 两段**;而 `project_scope.resolve()` 从
-  MCP roots(CC 的启动目录)派生出来的是**项目粒度的单段 slug**(如 `one-creator`)。
-  `app/wiring.py` 把 `kanban_tools.board_known` 接成存在性端口,它对单段 slug 会在
-  `_split()` 处直接判 `False`(**不是 `None`**)—— 而 `resolve()` 对 `False` 是**拒绝**、
-  对 `None` 才放行。于是**所有 roots 自动识别的项目都会被护栏挡掉**,
-  报「自动识别到项目 X,但看板里没有这个 board」。
-- ⚠️ 显式传 `project=` 不受影响(用户断言意图那条路直接放行),所以这条**不会全线阻断**,
-  只是让"零配置自动识别"这条便利路径失效 —— 而它失效的方式是**报错**,不是静默,
-  这一点是好的。
-- **下一步**(需要裁决):`board_known` 对**项目粒度** slug 应该答什么?
-  三个方向:① 项目存在即 True(存在性从"板"降到"项目");
-  ② 端口拆两个(`project_known` / `board_known`);③ `resolve()` 不再做板存在性检查
-  (它本来就是**项目**作用域解析,检查板是越权)。**别自己挑一个就实现。**
-- **引用**:`brain-mcp/domains/project/project_scope.py::_board_exists` ·
-  `brain-mcp/domains/execution/kanban_backlog_facade.py::board_known` ·
-  `brain-mcp/app/wiring.py` · `brain-mcp/tests/selftest_project.py` Section B
 
 ## `work_changes` 在新后端下会抛 —— 它调的 `comments_since` 是明确不实现的
 

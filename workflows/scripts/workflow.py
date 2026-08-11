@@ -2,13 +2,13 @@
 """workflow.py — OC 声明式工作流定义层(ADR 0019,native-aligned)。
 
 一份 `workflows/*.yaml` = 可保存、可复用的【角色 × 步骤顺序 × 依赖边 × 触发】模板。
-本脚本先创建业务 WorkItem/root Card，再经 Hermes 原生 decomposition 物化 Cards/task_links；
-之后由原生 dispatcher 单写者执行，Workflow 不持运行状态。
+本脚本先创建业务 WorkItem/root Card，再经 Brain 的 Backlog 单写者物化 Cards DAG；
+之后由统一执行面调度，Workflow 不持运行状态。
 
-骑原生执行/追踪/路由底座(ADR 0019 修正版):
-    - 步骤顺序 = 原生 `parents`(task_links)，root 是整图完成/接受锚;
-    - workflow 身份只写原生 `workflow_template_id` / `current_step_key` 追溯列;
-  - 不引擎、不新表、不调度器;就绪/gating/spawn 全归原生(别造第二个调度器)。
+复用统一执行/追踪/路由底座(ADR 0019 修正版):
+    - 步骤顺序 = Backlog `dependencies`，root 是整图完成/接受锚;
+    - workflow 身份写入卡正文的持久 step marker 与 graph metadata;
+  - 不引擎、不新表、不调度器;就绪由 DAG 现算，run 定序归 oc.db。
 
 子命令(裸 argv):
   workflow.py validate [<yaml>|--all]          校验(role∈roster / skills∈已声明 / 无环 / 占位符∈inputs);漂移即非零退出
@@ -17,8 +17,8 @@
   workflow.py list                              列出 workflows/ 下所有模板
 
 instantiate opts:
-    --project-ref <ref> WorkItem 归属 Project(默认读模板 project_ref);其声明决定 Hermes board
-    --board <slug>      兼容断言；若给出，必须与 Project board 一致
+    --project-ref <ref> WorkItem 归属 Project(默认读模板 project_ref)
+    --board <p/u>       兼容断言；若给出，必须与生成的 WorkItem unit board 精确一致
   --set k=v           覆盖 inputs[k](可多次)
     --run-id <id>       实例幂等键(省略则每次新建;同号重跑不重复建卡)
   --dry               只打印将建的卡,不写 board(= show 的别名)
@@ -41,12 +41,11 @@ WORKFLOWS_DIR = os.path.dirname(SCRIPTS)                 # workflows(本功能�
 ROOT = os.path.dirname(WORKFLOWS_DIR)                    # repo root
 ROSTER_YAML = os.path.join(ROOT, "team", "core", "roster.yaml")  # 外键引用 team 域真相源
 
-# ADR 0033:kanban_db 经 brain-mcp 反腐层 hermes_native(全 OC 唯一 import 站点;它自管 vendor path)。
+# 加载 Brain 的 Storage/Backlog/WorkItem 组合模块。
 _BRAIN = os.path.join(ROOT, "brain-mcp")
 if _BRAIN not in sys.path:
     sys.path.insert(0, _BRAIN)
-# brain-mcp 语义重构后 hermes_native 挪进 brain-mcp/native/:先 import _paths 触发 sys.path-flat 引导,
-# 否则反腐层依赖的扁平模块会 ModuleNotFoundError。
+# 先 import _paths 触发 sys.path-flat 引导。
 try:
     import _paths  # noqa: F401
 except ImportError:
@@ -196,6 +195,10 @@ def validate_workflow(wf, roles, skills, *, project_refs=None, path=""):
         for req in ("role", "prompt"):
             if not t.get(req):
                 errs.append(f"{where}({tid}) 缺 {req}")
+        if "priority" in t:
+            errs.append(
+                f"{where}({tid}) priority 已退役;Card 不再保存优先级,"
+                "请由手在当前上下文中决定执行顺序")
         role = t.get("role")
         if role and role not in roles:
             errs.append(f"{where}({tid}) role『{role}』不在 roster(漂移)")
@@ -336,7 +339,6 @@ def instantiate(wf, *, board=None, project_ref=None, overrides=None, run_id=None
             "skills": t.get("skills") or None,
             "parents": list(t.get("parents", []) or []),
             "gate": t.get("gate"),
-            "priority": int(t.get("priority", 0)),
             "timeout": t.get("timeout"),
             "workspace": t.get("workspace", default_ws),
         })
@@ -365,9 +367,8 @@ def instantiate(wf, *, board=None, project_ref=None, overrides=None, run_id=None
         "principal://workflow", request_id)
     manifest = created["workitem"]
     actual_board = manifest["runtime"]["board_ref"][len("kanban://"):]
-    project_board = effective_project[len("project://"):] if effective_project.startswith("project://") else None
-    if board and board not in {actual_board, project_board}:
-        raise ValueError("board must match the WorkItem board or Project board")
+    if board and board != actual_board:
+        raise ValueError("board must exactly match the WorkItem '<project>/<unit>' board")
     workitem_ref = "workitem://%s/%s" % (
         manifest["project_ref"][len("project://"):], manifest["id"])
     root_id = manifest["runtime"]["root_card_ref"].rsplit("/", 1)[1]
@@ -379,29 +380,12 @@ def instantiate(wf, *, board=None, project_ref=None, overrides=None, run_id=None
             "body": _task_brief(manifest, workitem_ref, item),
             "assignee": item["role"], "skills": item["skills"],
             "parents": [index_by_id[parent] for parent in item["parents"]],
-            "gate": item["gate"], "priority": item["priority"],
+            "gate": item["gate"],
             "timeout": item["timeout"], "workspace_kind": item["workspace"],
         })
     if graph_writer is None:
-        # ⛔ `kanban_tools.instantiate_template_graph` **已随 Hermes kanban 退役**
-        #    (2026-08-11,ADR 0112)。模板图是 Hermes 独有概念,新后端上没有对应物。
-        #
-        # ⚠️ 退役那一程按 brief 附录 B.4 的「0 调用点」判它是死代码 —— **那张表数漏了这一处**
-        #    (它在 `workflows/` 下,而计数是在 `brain-mcp/` 里 grep `K.<fn>` 三种别名做的)。
-        #
-        # 这里**响亮失败**而不是留一个 `AttributeError`:后者看起来像代码 bug,
-        # 会让人去查拼写;而真实情况是一条**没迁完的路**,该被当成迁移缺口处理。
-        #
-        # ⚠️ 就算把建图函数换成 `backlog_backend.create_graph`,**这条路现在也仍然跑不通**:
-        #    WorkItem 的 `board_ref` 是单段 `kanban://wi_<id>`(`workitem/manager.py`,
-        #    且 `model.BOARD_REF` 的 pattern **不允许斜杠**),而新后端的板是
-        #    `<project>/<unit>` 两段。两者结构上不兼容,要先裁决板 ref 的形状。
-        #    详见 docs/TODO.md「WorkItem 的 board_ref 与新后端的板 slug 结构不兼容」。
-        raise RuntimeError(
-            "workflow instantiate 尚未迁到新执行面(ADR 0112):"
-            "`kanban_tools.instantiate_template_graph` 已随 Hermes kanban 退役,"
-            "而 WorkItem 的 board_ref(单段 `wi_<id>`)与新后端的板 slug(`<project>/<unit>`)"
-            "结构不兼容 —— 见 docs/TODO.md。可显式传 `graph_writer=` 绕过本默认值。")
+        from backlog_graph_writer import instantiate_template_graph
+        graph_writer = instantiate_template_graph
     graph = graph_writer(
         root_id, children, name,
         (manifest["execution_policy"].get("coordinator_role_ref") or "agent://cto")[len("agent://"):],
@@ -501,7 +485,7 @@ def cmd_instantiate(argv):
                       overrides=opts["sets"], run_id=opts["run_id"])
     print(f"✅ 已实例化『{wf['name']}』→ WorkItem {out['workitem']['id']} + {len(out['tasks'])} Cards")
     print(f"   root={out['root']}  steps={json.dumps(out['tasks'], ensure_ascii=False)}")
-    print("   dispatcher 下一 tick 自动认领起手卡;人闸卡停在 Blocked 列等创始人放行。")
+    print("   起手卡由 DAG 现算为 ready，Hand 经 work lease 拉取；人闸卡停在 Blocked 等创始人放行。")
 
 
 def cmd_list(argv):

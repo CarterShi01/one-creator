@@ -220,40 +220,35 @@ async def slug_only(ctx=None, *, project=None):
 
 
 async def resolve(ctx=None, *, project=None, board=None, exists_check=None):
-    """Return {"board": slug, "via": …} for the request, or {"error": …}.
+    """Return the explicit unit board or resolved Project scope.
 
     explicit project/board > roots(**DEPRECATED 兜底**) > error。
-    Convention: slug == kanban board name.
+    Project 是单段 slug；Backlog board 是更细的 `<project>/<unit>`。两者不再假装同物。
 
     ⚠️ **roots 已于 MCP 规范 2026-07-28 废弃**(SEP-2577);官方迁移方向 = 工具参数。
     OC 的工具参数**早就有**:每个意图都带 `project=`,走的就是下面第一个分支。所以
     **显式 `project=` 是主路径,roots 只是给老客户端的兜底**(带超时,见 `_roots_slug`)。
     新代码/新客户端一律显式传 `project=`。
 
-    Alignment guard (两侧对齐): 脑侧 board 是人显式建的(current/?board=);手侧目录
-    派生的 slug 若不匹配,connect() 会**静默新建**一个分叉 board.db。所以当 slug 是
-    【自动从 roots 识别】且 Hermes 里**没有**这个 board 时,不静默放行,而是报响亮错误,
-    列出现有 board,提示用 .oc/project / 显式 project= 对齐。**显式传 project= 视为用户
-    断言意图(允许首次创建),不拦。** exists_check 可注入(测试)。"""
-    check = exists_check or _board_exists
+    roots 只解析 Project,不再拿单段 project slug 去问两段 board 是否存在。`exists_check`
+    留作调用兼容参数,不再参与 Project resolution。"""
     # `board` 是比 `project` 更细的落点(例如一活一板后的 `wi_*`)。
     # 当两者同时传入时必须优先吃 `board`,否则 `work_next` 回传了卡自己的
     # board 之后,调用方再把 `project=<项目板>` 一并带回 `work_context/work_signal`
     # 会被这里静默改回项目板,最终在错板上查卡→ `unknown task`。
-    explicit = board or project
-    if explicit:
-        s = normalize(explicit)
+    if board:
+        parts = str(board).strip().split("/", 1)
+        if len(parts) == 2:
+            project_slug, unit_slug = normalize(parts[0]), normalize(parts[1])
+            if project_slug and unit_slug:
+                return {"board": "%s/%s" % (project_slug, unit_slug), "via": "explicit"}
+        return {"error": "board 必须是 <project>/<unit>,实得 %r" % board}
+    if project:
+        s = normalize(project)
         if s:
-            return {"board": s, "via": "explicit"}   # 显式 = 信任,允许首次创建,不 guard
+            return {"board": s, "via": "explicit"}
     s = await _roots_slug(ctx)                       # DEPRECATED 兜底(SEP-2577),带超时
     if s:
-        if check(s) is False:                        # 仅在能确认"不存在"时拦(None=测不了→放行)
-            known = _known_boards()
-            return {"error": f"自动识别到项目 '{s}',但 Hermes 看板里没有这个 board。"
-                             f"现有 board:{known or '(无)'}。这通常是项目身份没对齐——"
-                             f"在项目根放 .oc/project=<上面某个现有 board>,或显式传 project=;"
-                             f"若确属新项目,显式传 project='{s}' 确认创建(自动识别不静默建库,以免串项目)。",
-                    "resolved": s, "via": "roots", "known_boards": known}
         return {"board": s, "via": "roots"}
     # 提示只教 `project=`:roots 已废弃(SEP-2577),不该再引导调用方去满足一个将被移除的特性。
     return {"error": "无法确定 project:请显式传 project=<名字>(推荐,且是 MCP 废弃 roots 后的官方方向)。"

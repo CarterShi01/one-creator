@@ -57,7 +57,8 @@ def base():
         "execution_policy": {"coordinator_role_ref": None, "required_role_refs": [],
                              "allowed_role_refs": [], "preferred_hand_refs": [],
                              "allowed_hand_refs": [], "workflow_ref": None},
-        "runtime": {"board_ref": "kanban://wi_000000000000000000000000000000aa",
+        "runtime": {"board_ref": ("kanban://oc/"
+                                   "wi_000000000000000000000000000000aa-daying"),
                     "root_card_ref": None, "binding_state": "pending", "last_error": None},
         "artifact_index_ref": None,
         "status": "active",
@@ -231,7 +232,8 @@ def main():
     rejects("㉖ context 缺 revision 键要拒", context__revision=_DELETE)
     rejects("㉗ context.root_ref 形状非法要拒", context__root_ref="work://oc/nope")
     accepts("㉗ context.root_ref 收 repo:// 存量形态",
-            context__root_ref="repo://oc/docs/unit")
+            context__root_ref=("repo://oc/docs/work/"
+                               "wi_000000000000000000000000000000aa-daying"))
     rejects("㉘ context 多一个键要拒", context__where="laptop")
     rejects("㉙ execution_policy 缺必填键要拒", execution_policy__workflow_ref=_DELETE)
     rejects("㉚ coordinator_role_ref 不合 agent:// 要拒",
@@ -294,30 +296,35 @@ def main():
 
     rejects("⑧ pending 却带着 root_card_ref 要拒",
             runtime={**base()["runtime"],
-                     "root_card_ref": "kanban://wi_000000000000000000000000000000aa/c1"})
+                     "root_card_ref": ("kanban://oc/"
+                                       "wi_000000000000000000000000000000aa-daying/c1")})
     rejects("⑨ bound 却没有 root_card_ref 要拒",
             runtime={**base()["runtime"], "binding_state": "bound"})
     rejects("⑩ bound 却留着 last_error 要拒",
             runtime={**base()["runtime"], "binding_state": "bound",
-                     "root_card_ref": "kanban://wi_000000000000000000000000000000aa/c1",
+                     "root_card_ref": ("kanban://oc/"
+                                       "wi_000000000000000000000000000000aa-daying/c1"),
                      "last_error": "旧的失败"})
     rejects("⑪ failed 却没有 last_error 要拒",
             runtime={**base()["runtime"], "binding_state": "failed"})
     rejects("⑫ root_card_ref 不属于 board_ref 要拒",
             runtime={**base()["runtime"], "binding_state": "bound",
-                     "root_card_ref": "kanban://other-board/c1"})
+                     "root_card_ref": ("kanban://oc/"
+                                       "wi_000000000000000000000000000000aa-other/c1")})
 
     rejects("⑬ accepted 却没绑 root Card 要拒", status="accepted")
     rejects("⑭ accepted 却没有 artifact_index_ref 要拒",
             status="accepted",
             runtime={**base()["runtime"], "binding_state": "bound",
-                     "root_card_ref": "kanban://wi_000000000000000000000000000000aa/c1"})
+                     "root_card_ref": ("kanban://oc/"
+                                       "wi_000000000000000000000000000000aa-daying/c1")})
     accepts("⑮ 齐全的 accepted 放行",
             status="accepted",
             artifact_index_ref=("work://oc/wi_000000000000000000000000000000aa-daying/"
                                 "artifact-index.yaml"),
             runtime={**base()["runtime"], "binding_state": "bound",
-                     "root_card_ref": "kanban://wi_000000000000000000000000000000aa/c1"})
+                     "root_card_ref": ("kanban://oc/"
+                                       "wi_000000000000000000000000000000aa-daying/c1")})
 
     print("── 必填字段缺席 ─────────────────────────────────────────")
     for name in ("project_ref", "title", "objective", "labels", "context",

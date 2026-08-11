@@ -124,7 +124,8 @@ class FakeRuntime:
     def _bind_root(self, ref):
         self.calls.append("bind_root")
         row = WorkItem.__store__.impl.data[ref]
-        row["runtime"] = {**row["runtime"], "root_card_ref": "kanban://%s/root" % row["id"],
+        row["runtime"] = {**row["runtime"],
+                          "root_card_ref": row["runtime"]["board_ref"] + "/root",
                           "binding_state": "bound"}
         return copy.deepcopy(row)
 
@@ -158,7 +159,8 @@ def main():
     chk("① 建成功,主键是 typed ref", out["created"] and ref.startswith("workitem://oc/wi_"), out)
     chk("① 服务端字段由基座填(时钟 · id · 板 · context 身份)",
         (lambda r: r["created_at"] == CLOCK and r["revision"] == 1
-         and r["runtime"]["board_ref"] == "kanban://%s" % r["id"]
+         and r["runtime"]["board_ref"] == (
+             r["context"]["root_ref"].replace("work://", "kanban://", 1))
          and r["context"]["root_ref"].startswith("work://oc/%s-" % r["id"]))(
             WorkItem.get(ref).to_dict()))
     chk("① 建完绑了 root Card、建了 Context 单元",

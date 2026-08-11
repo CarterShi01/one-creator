@@ -41,8 +41,10 @@ if _BRAIN not in sys.path:
     sys.path.insert(0, _BRAIN)
 import _paths  # noqa: F401,E402
 
-# 活板的形状:`wi_<id>`(ADR 0087 的一活一板)。项目板则是裸 slug。
-_WI_BOARD = re.compile(r"^wi_[a-z0-9][a-z0-9._-]*$", re.I)
+# 活板的形状:`<project>/<unit>`；单段 slug 只表示 Project scope,不是 Card board。
+_WI_BOARD = re.compile(
+    r"^[a-z0-9](?:[a-z0-9._-]{0,62}[a-z0-9])?/"
+    r"wi_[a-z0-9][a-z0-9._-]*-[a-z0-9][a-z0-9-]*$", re.I)
 _PORTS = PortSet(project_members=lambda slug: [])
 
 
@@ -130,7 +132,7 @@ class OwnerResolver:
         owner = ""
         if _WI_BOARD.match(key):
             owner = self._owner_via_workitem(key)
-        if not owner:
+        else:
             # ② 项目板:成员唯一时才归他。**两个及以上成员时刻意不猜** ——
             #    猜错的代价是串台,而不猜的代价只是"这张卡没人领,去看一眼"。
             members = self._members_of(key)

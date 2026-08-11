@@ -2,7 +2,7 @@
 doc: design
 title: "WorkItem 与执行模型 — Storage Work Unit · Backlog DAG · SQLite 定序"
 status: current
-summary: "WorkItem 管完整业务改变与整体验收;Storage work.unit 托管 Context/Backlog Card DAG,principal oc.db 托管 WorkItem/lease/run-event。Hermes Kanban 已退役。当前 authority 与物理落点已定,但 WorkItem 单段 board_ref 与 Backlog 两段 slug 冲突导致 root 绑定失败;主路 E2E 修复前不能宣称执行面可用。"
+summary: "WorkItem 管完整业务改变与整体验收；Storage work.unit 托管 Context/Backlog Card DAG，principal oc.db 托管 WorkItem/lease/run-event。WorkItem、Context 与 board 共享 <project>/<unit> 身份，Hermes Kanban 已彻底退出。"
 canon: workitem-execution
 adrs: ["0113", "0112", "0110", "0081", "0010", "0019", "0044", "0061", "0080", "0084", "0089", "0095", "0096", "0097", "0098", "0099", "0100"]
 last_reconciled: "2026-08-12"
@@ -16,9 +16,9 @@ last_reconciled: "2026-08-12"
 > **当前边界：** 本地 Card/DAG authority 是 Backlog markdown，claim/run event 在 `oc.db`。Hermes
 > Kanban 已退役且不再是回滚路径。Hermes cron/gateway/worker 仍可用，但只作为 provider/Hand。
 >
-> **当前可用性门:**WorkItem 生成单段 `kanban://wi_<id>`,Backlog 要求
-> `<project>/<unit>` 两段板 slug,root binding 因此落 `failed`。下文的稳态模型是已锁定目标;
-> 业务主路尚未达标,见 `docs/TODO.md`。
+> **当前可用性：**WorkItem/Context/Backlog 使用同一 `<project>/<unit>` 身份；root binding、首次/追加
+> plan、Workflow 与真实 Storage/Backlog CLI 接缝均已转绿。生产可用性仍取决于 Storage activation、
+> Backlog binary、Provider contract 与在线 smoke。
 
 ## 0. 一句话
 
@@ -74,7 +74,7 @@ $OC_STORAGE_ROOT/durable/git/projects/<project>/work/<wi_id>-<slug>/
 
 未设置 `OC_STORAGE_ROOT` 时 legacy resolver 只服务迁移/测试;生产选择 Storage 后必须同时激活
 `memory-work` 与 `oc-core`，禁止 Work Unit 已写新根而 WorkItem DB 仍写旧 Home 的半切状态。
-在 `board_ref` 绑定 E2E 转绿前,也禁止以“Storage 地址已对”为由激活生产。
+`board_ref` 必须是 context ref 的严格投影，单段或跨 unit 引用在落盘前拒绝。
 
 ## 3. WorkItem 与 Work Unit 的分工
 
@@ -154,10 +154,9 @@ Agent 只是执行 leaf，结果经同一 signal/lease guard 回写。只有外�
 Workflow Definition 只生成 Card DAG，不持有第二套 runtime 状态。规划者产出结构化 children/dependency，
 Brain 校验 assignee、依赖、自环与 scope，再通过一个 Card 写入面落 Backlog。
 
-截至 2026-08-12,authority 已完全迁出 Hermes Kanban,但实现有三条未合缝:
-`board_ref` 形状冲突、`plan_tools` 仍直调旧 Hermes DB、Workflow 旧 graph writer 已退役。
-其中第一条让每个 WorkItem root binding 失败,是生产 Storage activation 的硬门。
-这不改变 Storage Catalog/备份/Provider adoption 机制的正确性,但阻止现役业务栈切根。
+截至 2026-08-12，authority 与写图实现均已迁出 Hermes Kanban。`plan_for_root` 按 root 状态选择首次
+拆图或追加，共享 writer 用 Backlog drafts 建子图、回填依赖，并让 root 依赖所有新 Card；Workflow 在
+同一 writer 上增加持久 step marker 做幂等。无 WorkItem 的 `prepare_goal` 已退役，避免产生无主图。
 
 ## 9. Cockpit 与 Provider 删除
 

@@ -1,8 +1,8 @@
-"""brain-mcp · plan tools — stage a goal/plan into the native kanban as a card graph.
+"""brain-mcp · plan tools — validate and write a plan into a WorkItem Backlog graph.
 
 THIN GLUE, not a new engine (CLAUDE.md glue-only). It composes existing parts:
 
-  reuse  hermes_cli.kanban_db.decompose_triage_task   → the real board card graph
+  reuse  backlog_graph_writer.write_graph             → the real board card graph
 
 What this adds:
   - Scopes the produced cards to THIS goal only (by child id), never the whole board.
@@ -11,7 +11,7 @@ What this adds:
 
 ★ 2026-08-11(S2 拆卡脱钩):
   · **aux-LLM 拆卡路径已废** —— 终态只保留「手读 team://surface 自己规划 → team_commit 落地」
-    (`do.md:42-47`);OC 只做校验 + 写图,手是主语。`_default_decompose` 现在直接抛。
+    (`do.md:42-47`);OC 只做校验 + 写图,手是主语。
   · **Engine-① guard 已删** —— 它守的是 aux model 必须跑在①(ADR 0002)。没有 aux model 了,
     留着只会报假警。成本纪律的变更由创始人显式接受。
   · **不再 import `hermes_cli.kanban_decompose`** —— 那三个下划线私有函数是条独立接缝,
@@ -23,33 +23,19 @@ dispatcher "prepare-only" guard were REMOVED as premature for a 1.0 not yet run 
 interactive CC + CC's native permission at execution time — uniform across all card
 sources. Re-introduce a deterministic gate only when an autonomous-① executor is added.
 
-It NEVER executes/spawns (不具体执行). It front-loads on ①; the founder executes in
-② interactive CC. Front-loaded cards are tool-neutral kanban cards (不锁死).
+It NEVER executes/spawns (不具体执行). Hands submit a validated plan and later
+claim ready Cards through the Execution lease surface; persisted Cards remain tool-neutral.
 """
 import os
 import sys
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))  # sibling imports
 
-# hermes_cli lives in the agent image; OC_HERMES_SRC points at vendor for dev/selftest.
-_SRC = os.environ.get("OC_HERMES_SRC")
-if _SRC and _SRC not in sys.path:
-    sys.path.insert(0, _SRC)
-
-
-def _kb():
-    import execution_adapter
-    return execution_adapter.kb
-
-
 # ── 规划者身份(ADR 0089 ③)────────────────────────────────────────────────────
 #
-# 可插拔规划器**早就实现了**(`prepare_goal` 的 `decompose_fn` 是注入参数),而且两个规划器
-# 已经在生产并行跑。缺的一直是:落完卡分不出**哪张图是谁拆的**。单规划者时这不算事,
-# 多规划者时它就是个现存缺陷 —— 拆得少到底是 planner 判断如此,还是被谁悄悄吃了,查不出来。
+# 规划者身份是落图溯源:它记录哪只 Hand 提交了这张图,不表示 OC 会调用
+# 第二个隐式 planner。卡的数量和边必须与 Hand 提交的结构逐字一致。
 #
-# 两个默认值对应两条已存在的路径,不是新增能力:
-NATIVE_PLANNER_REF = "agent://hermes-aux"     # ⛔ 已废(2026-08-11):原生 aux LLM 那条老路的身份,留作历史 ref
 STRUCTURAL_PLANNER_REF = "agent://cc-opus"    # ② `_structural` → 在场的强模型自己拆好的图,不调 LLM
 _WORKITEM_SERVICE_FACTORY = None
 # assignee 判据源 —— **端口,不是 import**。
@@ -93,23 +79,27 @@ def _load_cfg(cfg=None):
 def _record_planner(board, planner_ref):
     """把规划者写进这块板对应的 WorkItem(ADR 0089 ③)。返回一句**可读的结果**,不静默。
 
-    板→活的解析靠 ADR 0087 的「一活一板」:`compile()` 把 `board_ref` 定成
-    `kanban://<workitem_id>`,所以板名就是活的 id,`get_by_id` 再校一次全局唯一。
-    存量 WorkItem 的 root card 仍在**项目板**上(Hermes 无跨板搬卡原语,这是永久的混合态),
-    那种板名不是 `wi_` 开头 → **什么都不写**。溯源缺一条,好过把项目板上所有卡记到某一件活头上。
+    板→活按完整二段式身份精确匹配:`kanban://<project>/<unit>`。不能从标题或
+    unit 前缀猜 WorkItem id；猜错比少一条溯源更坏。
 
-    **绝不阻断落卡。** 走到这里时卡已经进图了(Hermes 侧已提交),溯源是元数据:
+    **绝不阻断落卡。** 走到这里时卡已经进 Backlog 图了,溯源是元数据:
     写不进去就如实说写不进去,不能反过来让一次成功的落卡看起来失败。
     """
     if not board or not planner_ref:
         return None
-    if not str(board).startswith("wi_"):
-        return {"recorded": False, "reason": "board 不是一活一板(存量项目板),无对应 WorkItem"}
     try:
         if _WORKITEM_SERVICE_FACTORY is None:
             return {"recorded": False, "reason": "WorkItemService factory 未注入"}
         service = _WORKITEM_SERVICE_FACTORY()
-        manifest = service.store.get_by_id(board)
+        parts = str(board).split("/", 1)
+        if len(parts) != 2 or not all(parts):
+            return {"recorded": False, "reason": "board 不是 <project>/<unit>"}
+        candidates = [item for item in service.store.list("project://%s" % parts[0])
+                      if (item.get("runtime") or {}).get("board_ref") == "kanban://%s" % board]
+        if len(candidates) != 1:
+            return {"recorded": False,
+                    "reason": "board 精确匹配到 %d 件 WorkItem(要求 1)" % len(candidates)}
+        manifest = candidates[0]
         ref = service.contract.workitem_ref(manifest["project_ref"], manifest["id"])
         # ★ 2026-08-11(ADR 0103 · G8):`workitem_service.record_planner` 已删,
         #   继任者 `workitem.manager.record_planner`(@write · exposure=internal)。
@@ -129,111 +119,16 @@ def _record_planner(board, planner_ref):
 
 def prepare_goal(goal, *, board=None, context=None, assignee=None,
                  decompose_fn=None, planner_ref=None, cfg=None, db_path=None):
-    """Stage a goal into the native kanban as a scoped card graph (no execution).
+    """Retired unbound entrypoint.
 
-    Flow: create triage card → decompose(注入的 decompose_fn) → stamp the planner →
-    return the staged cards (scoped to this goal). NEVER executes/spawns; the dispatcher
-    picks up ready cards and routes them (to the human-driven bridge, for hand!=none roles).
-
-    `planner_ref` (ADR 0089): who is doing the planning. Defaults to the identity of the
-    decomposer that actually runs — the caller may override to name itself precisely.
+    Every execution graph must first have a WorkItem and its root Card.  The live
+    use case creates/binds that WorkItem and calls :func:`plan_for_root`; retaining
+    an entrypoint that invents a standalone root would reopen a second authority.
     """
     if not goal or not goal.strip():
         return {"error": "empty goal"}
-    cfg = _load_cfg(cfg)
-    warnings = []
-
-    # ⛔ Engine-① guard 已于 2026-08-11 随 aux-LLM 拆卡路径一并删除。
-    #    它守的是"拆卡的 aux model 必须跑在①(便宜引擎)上"(ADR 0002)。终态里拆卡由
-    #    **在场的手**自己做(`do.md:42-47`),没有 aux model 可守 —— 留着它只会对每次
-    #    拆卡报一次假警。成本纪律的变更已由创始人显式接受(拆卡搬到强模型上)。
-    # 规划者身份跟着**真正跑的那个 decomposer** 走,不跟着入口走 —— 否则 stage_plan 借道
-    # 本函数时会被记成原生 aux,溯源就在唯一需要它的地方说了谎。
-    #
-    # ⚠️ 这道守卫必须在 `_kb()` **之前** —— `_kb()` 会 import `hermes_cli`,裸 host 上直接
-    #    ModuleNotFoundError,调用方看到的就成了"Hermes 没装",而真实原因是"没传 decompose_fn"。
-    #    参数校验永远排在副作用前面。
-    if decompose_fn is None:
-        # 老路(OC 调 aux LLM 去拆)已废。**不静默回落** —— 静默回落等于把拆卡偷偷送回 Hermes,
-        # 而那正是本次要脱钩的东西。让误调在入口就看得见。
-        return {"error": "decompose_fn 未提供:aux-LLM 拆卡路径已废弃(2026-08-11)。"
-                         "走 `/do` → team_commit(手自己拆好图交进来),或显式注入 decompose_fn。"}
-
-    kb = _kb()
-
-    # 3. Create the triage card. Align the board env so the REUSED decomposer (which
-    #    opens its OWN connection, ignoring our board/db_path) resolves the SAME board —
-    #    otherwise it 404s the triage id and silently yields zero children (critic C1).
-    if board:
-        os.environ["HERMES_KANBAN_BOARD"] = board
-    body = goal.strip() if not context else f"{goal.strip()}\n\n背景:{context}"
-    with kb.connect_closing(_p(kb, db_path), board=board) as conn:
-        triage_id = kb.create_task(conn, title=_title(goal), body=body,
-                                   assignee=assignee, triage=True, board=board)
-
-    # 4. Decompose —— 由注入的规划者做(终态:在场的手自己拆好图交进来)。
-    outcome = decompose_fn(triage_id)
-    if outcome is not None and getattr(outcome, "ok", True) is False:
-        return {"error": f"decompose failed: {getattr(outcome, 'reason', '?')}",
-                "triage_id": triage_id, "warnings": warnings}
-
-    # Scope to EXACTLY this goal's cards — NEVER the whole board (critic C3: a board is
-    # long-lived; list_tasks over all of it could block/abort unrelated running work).
-    #   fanout=true  → the produced child_ids;
-    #   fanout=false → the triage card itself became the single work card (critic C2);
-    #   else         → nothing gateable.
-    child_ids = list(getattr(outcome, "child_ids", None) or [])
-    fanout = getattr(outcome, "fanout", bool(child_ids))
-    if child_ids:
-        target_ids = child_ids
-    elif outcome is not None and not fanout:
-        target_ids = [triage_id]
-    else:
-        target_ids = []
-        warnings.append("decompose 未产出可门控的卡(无 child_ids 且非 fanout=false)")
-
-    # Collect the staged cards (scoped to THIS goal by id).
-    staged = []
-    with kb.connect_closing(_p(kb, db_path), board=board) as conn:
-        for tid in target_ids:
-            t = kb.get_task(conn, tid)
-            if not t:
-                continue
-            staged.append({"id": t.id, "title": t.title,
-                           "status": t.status, "assignee": t.assignee})
-
-    # 溯源:落完卡才写(拆失败的活不该留下一个"某某拆过"的假记录)。
-    provenance = _record_planner(board, planner_ref) if staged else None
-    if provenance and not provenance.get("recorded"):
-        warnings.append("planner_ref 未落到 WorkItem:%s" % provenance.get("reason"))
-
-    return {
-        "goal": goal.strip(),
-        "triage_id": triage_id,
-        "fanout": fanout,
-        "decompose": _outcome_summary(outcome),
-        "staged": staged,
-        "counts": {"staged": len(staged)},
-        "planner_ref": planner_ref,
-        "planner_provenance": provenance,
-        "warnings": warnings,
-        "note": "已落卡(未执行任何卡)。dispatcher 促 ready 卡 → hand!=none 路由到人驱动 bridge;"
-                "执行时人在 CC + CC permission 是闸。",
-    }
-
-
-def _default_decompose(triage_id):
-    """⛔ **已废弃(2026-08-11)。** 原生 aux LLM 拆卡 —— 那条「OC 调一个 LLM 去拆」的老路。
-
-    终态只保留一条:**手读 `team://surface/{project}` 自己规划,`team_commit` 落地**
-    (`do.md:42-47`),OC 只做校验 + 写图。手是主语,不是 OC 调 planner。
-
-    留这个函数只为让**误调**看得见:它现在直接抛,不会静默把拆卡打回 Hermes。
-    真要恢复廉价引擎路线,把 `decompose_fn` 显式注入即可 —— 那才是 ADR 0089 的可插拔本意。
-    """
-    raise RuntimeError(
-        "aux-LLM 拆卡路径已于 2026-08-11 废弃(创始人裁决:手的平级 task 规划)。"
-        "请显式传 decompose_fn,或走 `/do` → team_commit(手自己拆好图交进来)。")
+    return {"error": "prepare_goal 已退役:执行图必须先创建 WorkItem/root Card。"
+                     "请走 team_commit(它会创建或解析 WorkItem),再由 plan_for_root 落图。"}
 
 
 class SubtaskContractError(ValueError):
@@ -247,7 +142,7 @@ class SubtaskContractError(ValueError):
 
 
 def _normalize_subtasks(subtasks):
-    """CC-provided plan → kb.decompose_triage_task children shape.
+    """CC-provided plan → shared Backlog graph-writer child shape.
     Each item: {title, body?, assignee?, depends_on?(0-based indices into this list)}.
 
     ⚠️ **显式报错,不静默丢弃**(ADR 0089 ④)。这里原先对非 dict、空 title、越界
@@ -305,26 +200,6 @@ def _normalize_subtasks(subtasks):
     return children
 
 
-def _topo_order(children):
-    """返回**原始下标**的拓扑序(父先于子)。前置:`_reject_cycles` 已过。
-
-    追加路径需要它:`kb.create_task(parents=…)` 在**建卡时**就要父卡 id,
-    所以必须先建父后建子。`decompose_triage_task` 不需要,因为它整批原子建图。
-    """
-    n = len(children)
-    pending = {i: set(children[i]["parents"]) for i in range(n)}
-    order, done = [], set()
-    while len(order) < n:
-        ready = [i for i in range(n) if i not in done and not (pending[i] - done)]
-        if not ready:                      # 不该发生 —— _reject_cycles 已经拦过
-            raise SubtaskContractError([{"index": -1, "field": "",
-                                         "message": "依赖图无法拓扑排序(有环?)"}])
-        for i in sorted(ready):
-            order.append(i)
-            done.add(i)
-    return order
-
-
 def _reject_cycles(children):
     """`depends_on` 里有环 → 显式报错(ADR 0089 ④ 的同一条纪律)。
 
@@ -369,8 +244,8 @@ def _default_assignee(cfg=None):
 def _apply_profile_landing(children, cfg=None):
     """把 assignee 校验/改写到真 profile —— 判据源换成 **OC 自己的 roster**。
 
-    不做的话,CC 拼错或还没安装的角色会落成一张 dispatcher 判 `profile_exists=False`
-    → `skipped_nonspawnable` 的**僵尸卡**:它在板上、永远不会被执行、也不报错。
+    不做的话,CC 拼错或还没安装的角色会落成无法被任何 Hand
+    合法领取的**僵尸卡**:它在板上、永远不会被执行、也不报错。
 
     ## 2026-08-11:从 Hermes 私有 API 切到 OC 自己的 roster(经端口)
 
@@ -434,44 +309,25 @@ def _reassign_note(res, landing):
     if reassigned:
         res["reassigned"] = reassigned
         res.setdefault("warnings", []).append(
-            "下列 assignee 不在 roster 里,已改派到 default_assignee(否则卡会被 dispatcher 判 nonspawnable 搁死):"
+            "下列 assignee 不在 roster 里,已改派到 default_assignee(否则没有 Hand 能合法领取):"
             + "; ".join(f"{r['from']}→{r['to']}" for r in reassigned))
     if unresolved:
         # 没有 default_assignee 可回落时**不猜**:明告,别让它悄悄变成僵尸卡(见 `_apply_profile_landing`)。
         res["unresolved_assignee"] = unresolved
         res.setdefault("warnings", []).append(
-            "下列卡的 assignee 落不了地且**无 default_assignee 可回落**,它们可能被 dispatcher 判 "
-            "nonspawnable 搁死 —— 请指定真 profile,或在实例 config.yaml 里配 default_assignee:"
+            "下列卡的 assignee 落不了地且**无 default_assignee 可回落**,它们可能无法被 Hand 领取 "
+            "—— 请指定真 profile,或在实例 config.yaml 里配 default_assignee:"
             + "; ".join(f"{r['title']}({r['assignee']}:{r['reason']})" for r in unresolved))
     return res
 
 
-# root 卡处于这些状态时可以**追加**子卡。
-# `triage` 不在里面 —— 那是第一次拆,走 `decompose_triage_task`(它硬性要求 triage)。
+# root 卡处于这些状态时可以追加；Triage 是首次拆卡。
 APPENDABLE_ROOT = frozenset({"todo", "ready", "running", "blocked"})
 TERMINAL_ROOT = frozenset({"done", "archived", "canceled"})
 
 
 def extend_plan(subtasks, *, board, root_id, planner_ref=None, cfg=None, db_path=None):
-    """给**已经拆过**的一件活追加子卡(使用分层 W1)。
-
-    ## 它修的是一个静默失败
-
-    第一次 `plan` 之后 root 卡从 `triage → todo`,而 `kanban_decompose.decompose_task`
-    **硬性检查 `task.status != "triage"` 即拒绝**。所以"对已有 WorkItem 再 plan"
-    如果还走那条路,会**一张卡都落不上去而且不报错** —— 用户以为加上了。
-
-    追加路径因此不调 `decompose_triage_task`,直接建子卡 + 连边到 root。
-
-    ## 三条边界
-
-    ① **不把 root 状态改回 `triage` 来"复用"分诊路径** —— 那会让 dispatcher
-       重新分诊整张图,已经在跑的卡被重新编排。
-    ② **assignee 校验复用同一套**(`_apply_profile_landing`),否则追加的卡会落成
-       dispatcher 判 `nonspawnable` 的僵尸卡 —— 与首次拆卡同一个坑。
-    ③ **终态明确报错**,不静默无操作:给一件已经 done/archived 的活追加卡,
-       几乎一定是用户搞错了对象。
-    """
+    """Append children to an existing WorkItem graph through the Backlog writer."""
     try:
         children = _normalize_subtasks(subtasks)
     except SubtaskContractError as error:
@@ -482,73 +338,23 @@ def extend_plan(subtasks, *, board, root_id, planner_ref=None, cfg=None, db_path
         return {"error": "empty/invalid subtasks (need [{title, body?, assignee?, depends_on?}])"}
 
     landing = _apply_profile_landing(children, cfg)
-    kb = _kb()
-    staged = []
-    with kb.connect_closing(_p(kb, db_path), board=board) as conn:
-        root = kb.get_task(conn, root_id)
-        if not root:
-            return {"error": "root card not found: %s" % root_id, "board": board}
-        status = str(getattr(root, "status", "") or "")
-        if status in TERMINAL_ROOT:
-            return {"error": "这件活的 root 卡已是终态(%s),不能再追加子卡 —— "
-                             "要继续做请另起一件 WorkItem。" % status,
-                    "root_id": root_id, "root_status": status}
-        if status == "triage":
-            return {"error": "root 卡仍是 triage(还没拆过第一次)—— 走首次拆卡路径,"
-                             "不要用追加。", "root_id": root_id, "root_status": status}
-        if status not in APPENDABLE_ROOT:
-            return {"error": "root 卡状态 %s 不支持追加" % status,
-                    "root_id": root_id, "root_status": status}
-
-        by_index = {}
-        for i in _topo_order(children):
-            child = children[i]
-            # 只连**兄弟依赖**。没有兄弟依赖 = 这张卡现在就能开工 → 空 parents。
-            # ⚠️ 这里**绝不能**回退成 `or [root_id]`:`parents` 的原生语义是
-            #    "本卡依赖这些卡"(`create_task`:无 parents 才 ready),写成 root
-            #    就是让新卡**倒过来等 root**,而 root 又在等它的老子卡 ——
-            #    新卡永远卡在 todo,且 root 根本不等它。实测过:追加的卡一张都不会动。
-            parents = [by_index[p] for p in child["parents"]]
-            new_id = kb.create_task(conn, title=child["title"], body=child["body"],
-                                    assignee=child["assignee"], parents=parents, board=board)
-            by_index[i] = new_id
-        # root 反过来**依赖**每一张新卡 —— 与原生 `decompose_triage_task` 逐字同法
-        # (kanban_db.py:4487「link the ROOT task as a child of every leaf child」,
-        # 它也不算叶子、直接连全部,理由是无环且更简单)。不连这一步的话,
-        # root 会在新卡还没干完时就 ready,orchestrator 提前判完成 = 整体验收失真。
-        for new_id in by_index.values():
-            kb.link_tasks(conn, new_id, root_id)
-        # 依赖判 ready/todo 交给原生重算 —— 我们**不自己写 status**(同 unblock 那条纪律)。
-        kb.recompute_ready(conn)
-        root_after = kb.get_task(conn, root_id)
-        root_status_after = str(getattr(root_after, "status", "") or "")
-        for i in range(len(children)):
-            t = kb.get_task(conn, by_index[i])
-            if t:
-                staged.append({"id": t.id, "title": t.title,
-                               "status": t.status, "assignee": t.assignee})
-
-    res = {
-        "mode": "extend",
-        "root_id": root_id,
-        "board": board,
-        "staged": staged,
-        "counts": {"staged": len(staged)},
+    from backlog_graph_writer import write_graph
+    written = write_graph(root_id, children, board=board, mode="append")
+    if written.get("error"):
+        return _reassign_note(written, landing)
+    staged = written.get("staged") or []
+    res = {**written,
+        "mode": "extend", "counts": {"staged": len(staged)},
         "planner_ref": planner_ref or STRUCTURAL_PLANNER_REF,
         "planner_provenance": _record_planner(board, planner_ref or STRUCTURAL_PLANNER_REF),
         "warnings": [],
-        "root_status": root_status_after,
         "note": "已在既有执行图上**追加**子卡(未执行任何卡),并把 root 连成它们的下游 —— "
                 "这件活要等新卡也干完才谈整体验收。",
     }
-    if status == "running":
-        # root 已经在跑 = orchestrator 正在判完成。`link_tasks` 只把 ready 降回 todo,
-        # **降不动 running**(降它等于腰斩一个活着的 run)。所以这一种情况下,
-        # 新卡确实挂上去了,但那个 run 可能在它们干完之前就把 root 判 done。
+    if written.get("root_status") == "running":
         res["warnings"].append(
             "root 卡当时是 running(orchestrator 正在判这件活完没完)。新卡已挂上,"
-            "但那次运行可能在它们完成之前就把 root 判 done —— 若已发生,"
-            "去看板上把 root 重新打开(kanban_unblock / 重新分诊)再验收。")
+            "但本次正在运行的验收可能已读取旧图；完成前应重新读取依赖闭包。")
     return _reassign_note(res, landing)
 
 
@@ -558,7 +364,7 @@ def plan_for_root(subtasks, *, board, root_id, root_assignee=None, planner_ref=N
 
     `kubectl apply` 的 create-or-extend 语义 —— 调用方不需要知道这次是"建"还是"追加":
 
-        root 卡是 triage(还没拆过)   → 走原生 `decompose_triage_task`(整批原子建图)
+        root 卡是 triage(还没拆过)   → 走共享 Backlog graph writer
         root 卡已拆过、还没终态        → 走 `extend_plan` 追加
         root 卡终态(done/archived)   → **明确报错**(不是静默无操作)
 
@@ -575,12 +381,11 @@ def plan_for_root(subtasks, *, board, root_id, root_assignee=None, planner_ref=N
     if not children:
         return {"error": "empty/invalid subtasks (need [{title, body?, assignee?, depends_on?}])"}
 
-    kb = _kb()
-    with kb.connect_closing(_p(kb, db_path), board=board) as conn:
-        root = kb.get_task(conn, root_id)
-        if not root:
-            return {"error": "root card not found: %s" % root_id, "board": board}
-        status = str(getattr(root, "status", "") or "")
+    import kanban_backlog_facade as facade
+    root = facade.get(root_id, board=board)
+    if root.get("error"):
+        return {"error": "root card not found: %s" % root_id, "board": board}
+    status = str(root.get("status") or "")
 
     if status in TERMINAL_ROOT:
         return {"error": "这件活的 root 卡已是终态(%s),不能再往它下面加卡 —— "
@@ -590,46 +395,29 @@ def plan_for_root(subtasks, *, board, root_id, root_assignee=None, planner_ref=N
         return extend_plan(subtasks, board=board, root_id=root_id,
                            planner_ref=planner_ref, cfg=cfg, db_path=db_path)
 
-    # 首次拆:root 已经存在(WorkItem 的 `create_with_root` 建的),**不再另建一张 triage 卡**。
+    # 首次拆:root 已由 WorkItem 的 create_with_root 建好,不再发明独立 root。
     landing = _apply_profile_landing(children, cfg)
-    staged = []
-    with kb.connect_closing(_p(kb, db_path), board=board) as conn:
-        ids = kb.decompose_triage_task(
-            conn, root_id,
-            root_assignee=root_assignee or children[0].get("assignee") or "cto",
-            children=children, auto_promote=True)
-        for tid in list(ids or []):
-            t = kb.get_task(conn, tid)
-            if t:
-                staged.append({"id": t.id, "title": t.title,
-                               "status": t.status, "assignee": t.assignee})
-    res = {
+    from backlog_graph_writer import write_graph
+    written = write_graph(
+        root_id, children, board=board, mode="decompose",
+        root_assignee=root_assignee or children[0].get("assignee"))
+    if written.get("error"):
+        return _reassign_note(written, landing)
+    staged = written.get("staged") or []
+    res = {**written,
         "mode": "decompose",
-        "root_id": root_id,
-        "board": board,
-        "staged": staged,
         "counts": {"staged": len(staged)},
         "planner_ref": planner_ref or STRUCTURAL_PLANNER_REF,
         "planner_provenance": _record_planner(board, planner_ref or STRUCTURAL_PLANNER_REF),
         "warnings": [],
-        "note": "已落卡(未执行任何卡)。dispatcher 促 ready 卡 → hand!=none 路由到人驱动 bridge。",
+        "note": "已落卡(未执行任何卡)。ready 由 DAG 现算,Hand 经 work lease 主动领取。",
     }
     return _reassign_note(res, landing)
 
 
 def stage_plan(subtasks, *, goal=None, board=None, root_assignee=None,
-               planner_ref=None, cfg=None, db_path=None):
-    """在场入口(ADR 0006):CC(Opus,走 Max ②)已自己把目标拆好 → 结构化落卡(**不调①**)。
-
-    Same as prepare_goal (scope + no-execute) — only the ① decompose step is replaced
-    by CC's own plan. `subtasks`: list of {title, body?, assignee?, depends_on?(0-based)}.
-    This is the entrance that lets the strong model plan while you're in the loop; the
-    cheap-① entrance is prepare_goal (for when you're away). Both converge here.
-
-    `planner_ref` (ADR 0089): the caller names itself. Defaults to `agent://cc-opus`,
-    which is only a **default** — with planning open to any hand (`team_commit` is in
-    `HAND_SURFACE`), whoever actually planned should say so rather than inherit this.
-    """
+               planner_ref=None, cfg=None, db_path=None, root_id=None):
+    """Compatibility alias that now requires an already-bound WorkItem root."""
     try:
         children = _normalize_subtasks(subtasks)
     except SubtaskContractError as error:
@@ -640,48 +428,10 @@ def stage_plan(subtasks, *, goal=None, board=None, root_assignee=None,
                 "expected": "[{title, body?, assignee?, depends_on?(本列表内 0-based 下标)}]"}
     if not children:
         return {"error": "empty/invalid subtasks (need [{title, body?, assignee?, depends_on?}])"}
-    kb = _kb()
-
-    # Profile-landing parity with native ① decompose —— 与追加路径共用同一套(见 `_apply_profile_landing`)。
-    landing = _apply_profile_landing(children, cfg)
-
-    def _structural(triage_id):  # no LLM — just stage CC's plan into the real graph
-        with kb.connect_closing(_p(kb, db_path), board=board) as conn:
-            ids = kb.decompose_triage_task(
-                conn, triage_id,
-                root_assignee=root_assignee or children[0].get("assignee") or "cto",
-                children=children, auto_promote=True)
-
-        class _O:
-            ok = ids is not None
-            reason = "structural (CC-provided plan, no ①)"
-            fanout = True
-            child_ids = ids or []
-        return _O()
-
-    res = prepare_goal(goal or children[0]["title"], board=board, decompose_fn=_structural,
-                       planner_ref=planner_ref or STRUCTURAL_PLANNER_REF,
-                       cfg=cfg, db_path=db_path)
-    if isinstance(res, dict):
-        res.setdefault("mode", "decompose")
-    return _reassign_note(res, landing)
-
-
-def _outcome_summary(outcome):
-    if outcome is None:
-        return None
-    return {
-        "ok": getattr(outcome, "ok", None),
-        "reason": getattr(outcome, "reason", None),
-        "fanout": getattr(outcome, "fanout", None),
-        "children": len(getattr(outcome, "child_ids", None) or []),
-    }
-
-
-def _p(kb, db_path):
-    return kb.Path(db_path) if db_path else None
-
-
-def _title(goal):
-    t = goal.strip().splitlines()[0]
-    return t[:200]
+    if not board or not root_id:
+        return {"error": "stage_plan 不再创建无主 root:必须提供 WorkItem 的 board + root_id；"
+                         "正常入口是 team_commit → plan_for_root。", "staged": []}
+    return plan_for_root(subtasks, board=board, root_id=root_id,
+                         root_assignee=root_assignee,
+                         planner_ref=planner_ref or STRUCTURAL_PLANNER_REF,
+                         cfg=cfg, db_path=db_path)

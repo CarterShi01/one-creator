@@ -168,8 +168,8 @@ project(slug 解析 → 可见性 → board 名) · work(建 manifest)
 
 跨域引用只经 ref(`workitem://` `board://` `work://`)。`kanban://` 仅作兼容 scheme,
 不表示 Hermes 仍是 authority。
-这让「联邦引用不吞并」从纪律变成结构:`work/` 里出现 `import execution_adapter`
-= 结构违规,可机检。
+这让「联邦引用不吞并」从纪律变成结构:`work/` 里出现 `import backlog_backend`
+= 结构违规,可机检；跨域接线只在 composition root。
 
 ### 5.3 用例清单(可枚举 = 好信号)
 
