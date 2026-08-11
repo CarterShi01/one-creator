@@ -102,6 +102,13 @@ related_to: ["0009", "0010", "0033", "0083", "0087", "0097"]
   因此 `execution_adapter.py` 与 `hermes_native.kb()` **这次没删**。见 `docs/TODO.md`。
 - **项目 slug 与单元板 slug 粒度错配。** 新后端的板是 `<project>/<unit>` 两段,而
   `project_scope.resolve()` 从 roots 派生的仍是项目粒度的单段 slug。见 `docs/TODO.md`。
+- **★ WorkItem 的 `board_ref` 与新后端的板 slug 结构不兼容(整个迁移剩下最大的一件)。**
+  公民生成的是单段 `kanban://wi_<id>`,且 `workitem/model.py` 的 `BOARD_REF` pattern
+  **不允许斜杠**;新后端的 `_split` 要求两段且明确「不猜」。于是每一件 WorkItem 的
+  `bind_root` 都落 `binding_state="failed"`,**「WorkItem → 卡」这条路在新后端下不通**。
+  ⚠️ 这条**早于本 ADR**(ADR 0110 阶段 D 翻默认后端时引入,已用 worktree 对基线复跑确认),
+  但直到本次退役的收尾复查才被发现 —— 因为暴露它的三个 workflow 选测**不在任何闸里**。
+  见 `docs/TODO.md` 两条同名条目。
 
 ## 6. 关联
 

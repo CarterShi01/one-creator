@@ -376,8 +376,25 @@ def instantiate(wf, *, board=None, project_ref=None, overrides=None, run_id=None
             "timeout": item["timeout"], "workspace_kind": item["workspace"],
         })
     if graph_writer is None:
-        import kanban_tools
-        graph_writer = kanban_tools.instantiate_template_graph
+        # ⛔ `kanban_tools.instantiate_template_graph` **已随 Hermes kanban 退役**
+        #    (2026-08-11,ADR 0112)。模板图是 Hermes 独有概念,新后端上没有对应物。
+        #
+        # ⚠️ 退役那一程按 brief 附录 B.4 的「0 调用点」判它是死代码 —— **那张表数漏了这一处**
+        #    (它在 `workflows/` 下,而计数是在 `brain-mcp/` 里 grep `K.<fn>` 三种别名做的)。
+        #
+        # 这里**响亮失败**而不是留一个 `AttributeError`:后者看起来像代码 bug,
+        # 会让人去查拼写;而真实情况是一条**没迁完的路**,该被当成迁移缺口处理。
+        #
+        # ⚠️ 就算把建图函数换成 `backlog_backend.create_graph`,**这条路现在也仍然跑不通**:
+        #    WorkItem 的 `board_ref` 是单段 `kanban://wi_<id>`(`workitem/manager.py`,
+        #    且 `model.BOARD_REF` 的 pattern **不允许斜杠**),而新后端的板是
+        #    `<project>/<unit>` 两段。两者结构上不兼容,要先裁决板 ref 的形状。
+        #    详见 docs/TODO.md「WorkItem 的 board_ref 与新后端的板 slug 结构不兼容」。
+        raise RuntimeError(
+            "workflow instantiate 尚未迁到新执行面(ADR 0112):"
+            "`kanban_tools.instantiate_template_graph` 已随 Hermes kanban 退役,"
+            "而 WorkItem 的 board_ref(单段 `wi_<id>`)与新后端的板 slug(`<project>/<unit>`)"
+            "结构不兼容 —— 见 docs/TODO.md。可显式传 `graph_writer=` 绕过本默认值。")
     graph = graph_writer(
         root_id, children, name,
         (manifest["execution_policy"].get("coordinator_role_ref") or "agent://cto")[len("agent://"):],
