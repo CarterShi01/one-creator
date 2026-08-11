@@ -61,4 +61,5 @@ disclosure:
   l2:
     resources: []
   l3:
-    tools: []
+    tools:
+    - infra_query
