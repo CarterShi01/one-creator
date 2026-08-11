@@ -15,7 +15,7 @@ REPO = Path(__file__).resolve().parents[2]
 if str(REPO) not in sys.path:
     sys.path.insert(0, str(REPO))
 
-from storage.desk import (Desk, DeskConflict, DeskNotFound, DeskQuotaExceeded,
+from storage.desk import (Desk, DeskAuditError, DeskConflict, DeskNotFound, DeskQuotaExceeded,
                           desk_ref, parse_desk_ref)  # noqa: E402
 from storage.adapters.filesystem import UnsafePath  # noqa: E402
 
@@ -141,6 +141,18 @@ def main():
               events and all("data" not in item and "body" not in item for item in events), events)
         check("Storage 元数据不出现在用户根 list",
               all(not row["name"].startswith(".oc-storage") for row in desk.list()))
+        check("Desk principal 根权限不向 group/world 开放",
+              (root.stat().st_mode & 0o077) == 0, oct(root.stat().st_mode & 0o777))
+
+        def broken_audit(_envelope):
+            raise RuntimeError("audit down")
+
+        noisy = Desk(Path(tmp) / "audit-failure", "carter", quota_bytes=128,
+                     max_file_bytes=96, free_reserve_bytes=0, audit=broken_audit)
+        rejects("audit sink 失败会明确披露 mutation 已提交", DeskAuditError,
+                lambda: noisy.write("committed.txt", b"committed"))
+        check("audit 失败不谎称回滚文件 mutation",
+              noisy.read("committed.txt")["data"] == b"committed")
 
     print("\nDesk selftest: %d 过 · %d 败" % (sum(checks), len(checks) - sum(checks)))
     return 0 if all(checks) else 1

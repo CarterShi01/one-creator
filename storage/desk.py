@@ -51,6 +51,12 @@ class DeskTypeError(DeskError):
     pass
 
 
+class DeskAuditError(DeskError):
+    """The file mutation committed, but its injected audit sink failed."""
+
+    committed = True
+
+
 def desk_ref(principal: str, path: str = "") -> str:
     owner = validate_scope_value("principal", principal)
     relative = normalize_relative_path(path, allow_root=True)
@@ -96,6 +102,9 @@ class Desk:
         self.free_reserve_bytes = free_reserve_bytes
         self._audit_callback = audit
         self._fs = DirectoryBoundary(root, create=True)
+        # A principal Desk is private even before Brain's authorization layer is
+        # connected.  Keep owner execute for directories and no group/world bits.
+        os.chmod(self._fs.root, 0o700)
         with self._fs.open_dir((RESERVED_PREFIX,), create=True):
             pass
         with self._fs.open_dir((RESERVED_PREFIX, "trash"), create=True):
@@ -128,7 +137,12 @@ class Desk:
             "bytes": int(byte_count), "outcome": outcome,
         }
         envelope.update(extra)
-        self._audit_callback(envelope)
+        try:
+            self._audit_callback(envelope)
+        except Exception as exc:  # mutation is already durable; say so explicitly
+            error = DeskAuditError("Desk mutation committed but audit sink failed")
+            error.envelope = envelope
+            raise error from exc
 
     @staticmethod
     def _hash_file(parent_fd, name):
@@ -342,7 +356,7 @@ class Desk:
                             raise DeskConflict("expected_etag is required to overwrite an existing file")
                         if actual != expected_etag:
                             raise DeskConflict("etag mismatch")
-                        old_mode = stat.S_IMODE(current.st_mode)
+                        old_mode = stat.S_IMODE(current.st_mode) & 0o700
                     elif expected_etag is not None:
                         raise DeskConflict("target does not exist")
 
@@ -354,6 +368,8 @@ class Desk:
                         view = memoryview(payload)
                         while view:
                             written = os.write(temp_fd, view)
+                            if written <= 0:
+                                raise OSError("short Desk write made no progress")
                             view = view[written:]
                         os.fsync(temp_fd)
                         os.fchmod(temp_fd, old_mode)
@@ -425,6 +441,8 @@ class Desk:
                 view = memoryview(encoded)
                 while view:
                     written = os.write(out, view)
+                    if written <= 0:
+                        raise OSError("short trash metadata write made no progress")
                     view = view[written:]
                 os.fsync(out)
             finally:
