@@ -2,13 +2,17 @@ import { Minus, TrendingDown, TrendingUp } from "lucide-react";
 import { delta, type TrendKey, type TrendPoint } from "../trend";
 
 /**
- * 迷你趋势 —— 一条 svg 折线 + 一个与上次的差。
+ * A tiny trend indicator: an SVG line plus a delta from the previous
+ * value.
  *
- * 刻意做得极小(56×16):它是**给数字加一个方向**,不是一张图表。
- * 一旦长成图表,人就会开始盯着它读细节,而这些数只有"在涨还是在落"是有决策价值的。
+ * Deliberately kept minuscule: it's meant to give a number a direction,
+ * not to be a chart. Grown into a chart, people start reading it for
+ * detail, while the only thing with decision value here is whether it's
+ * rising or falling.
  *
- * 语义色反着用:`异常数在涨` = 坏(warn),`在落` = 好(ok)。
- * 所以 `invert` 默认为 true —— 这些指标全是"越少越好"。
+ * Semantic color is inverted: a rising exception count is bad (warn), a
+ * falling one is good (ok). So invert defaults to true — these metrics
+ * are all "less is better."
  */
 export function Sparkline({
   points,
