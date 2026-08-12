@@ -73,12 +73,34 @@ def main():
         check("启动对账只列本 owner/runner 的 active execution",
               [item["execution_id"] for item in active] == ["exec_1"], active)
 
+        denied_close = E.abandon(
+            execution_id="exec_1", board="p/wi", card_id="t1", owner="u1",
+            runner_id="node-1", driver="hermes-acp", executor="hermes",
+            claim_run_id=999, state="lost")
+        check("失去 lease 后的关闭仍按旧 claim token fencing",
+              denied_close.get("error") == "execution-identity-conflict", denied_close)
+
         conflict = E.checkpoint(
             execution_id="exec_1", board="p/other", card_id="t1", owner="u1",
             runner_id="node-1", driver="hermes-acp", executor="hermes",
             claim_run_id=11, state="running")
         check("execution identity 不可换板复用", conflict.get("error") == "execution-identity-conflict",
               conflict)
+
+        abandoned = E.abandon(
+            execution_id="exec_1", board="p/wi", card_id="t1", owner="u1",
+            runner_id="node-1", driver="hermes-acp", executor="hermes",
+            claim_run_id=11, state="lost")
+        check("lease 已失效后可把精确匹配的 active execution 收成 lost",
+              abandoned.get("ok") and abandoned["execution"]["state"] == "lost"
+              and E.list_active("u1", runner_id="node-1") == [], abandoned)
+
+        # 后续 terminal 场景需要一个 active checkpoint，模拟同 execution 的新 claim。
+        E.checkpoint(
+            execution_id="exec_1", board="p/wi", card_id="t1", owner="u1",
+            runner_id="node-1", driver="hermes-acp", executor="hermes",
+            claim_run_id=11, state="running",
+            external_handle={"gateway_run_id": "gw_1"}, cursor="8")
 
         terminal = E.checkpoint(
             execution_id="exec_1", board="p/wi", card_id="t1", owner="u1",

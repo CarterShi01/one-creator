@@ -5,8 +5,7 @@
 
 1. 格式曾住在 **runner 私有模块**(现源码在`runner/oc_runner/hitl.py`),
    座舱侧零实现 —— 破了「真相源一个、触发点两个(手 / 座舱)」这条不变式;
-2. `pending → resolved` 的状态判定**根本没有代码**,只写在 `/next` 的提示词里
-   ——「回答成功后用 kanban_comment 写 hitl.resolved 摘要」。
+2. `pending → resolved` 的状态判定**根本没有代码**,只写在 `/next` 的提示词里。
    **写在提示词里的状态机会被省略,写在代码里的省不掉。**
 
 形状照抄 ACP(创始人 2026-08-06 定调:靠业界标准,减少自造)。本测试同时守住
@@ -16,6 +15,7 @@
 Run:  PYTHONPATH=brain-mcp python3 brain-mcp/tests/selftest_pending.py
 """
 import os
+import re
 import sys
 
 HERE = os.path.dirname(os.path.abspath(__file__))
@@ -91,6 +91,16 @@ def main():
     check("答过之后重发同一个 request_id 不会复活",
           [p["request_id"] for p in pending] == ["r3"], [p["request_id"] for p in pending])
 
+    # 新四边模型把多条 request/resolution 连续 append 在同一个 NOTES section。
+    # 读整节时必须扫描所有 fenced block，不能只吃第一段 JSON。
+    notes = _comment(None, P.request_body(req) + "\n" +
+                     P.resolved_body({"request_id": "r1", "option_id": "allow_once"}) + "\n" +
+                     P.request_body(text_req), None)
+    pending, resolved = P.parse([notes])
+    check("同一 NOTES section 内可解析多条 request/resolution",
+          [p["request_id"] for p in pending] == ["r3"] and resolved == {"r1"},
+          (pending, resolved))
+
     dup = [_comment(1, P.request_body(text_req), "2026-08-06T01:00:00Z"),
            _comment(2, P.request_body(text_req), "2026-08-06T09:00:00Z")]
     pend_dup, _ = P.parse(dup)
@@ -101,6 +111,18 @@ def main():
     broken = [_comment(1, P.MARKER_REQUEST + "\n(没有 json 围栏)", "2026-08-06T01:00:00Z"),
               _comment(2, P.MARKER_REQUEST + "\n```json\n{\"no\":\"id\"}\n```", "2026-08-06T02:00:00Z")]
     check("形状不对的一律当不存在(不半截渲染)", P.parse(broken)[0] == [], P.parse(broken)[0])
+
+    report_src = open(os.path.join(os.path.dirname(HERE), "usecases", "report_work.py"),
+                      encoding="utf-8").read()
+    respond_src = open(os.path.join(os.path.dirname(HERE), "usecases", "respond_pending.py"),
+                       encoding="utf-8").read()
+    check("HITL 新写只走 NOTES，不恢复已退役的自由 comment",
+          re.search(r"\bK\.comment\s*\(", report_src + respond_src) is None
+          and "append_runner_notes" in report_src
+          and "append_control_notes" in respond_src)
+    respond_run = respond_src[respond_src.index("async def run"):]
+    check("HITL 答复先持久 NOTES，再做 best-effort live relay",
+          respond_run.index("append_control_notes") < respond_run.index("relay = await resume"))
 
     # ── ④ 答复校验:不猜 ─────────────────────────────────────────────────────
     check("permission 不给 option_id → 拒", P.validate_answer(req) is not None)

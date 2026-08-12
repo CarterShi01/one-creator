@@ -546,7 +546,8 @@ def _finalize_outcome(mcp, card, outcome):
     # 先把待提交终态持久化，再调 work_signal。如果只在 Gateway 里记 terminal，
     # 而随后 Brain 网络瞬断，下次轮询会重新启动外部 Agent，重复产生副作用。
     # HITL 仍保持 waiting_human，因为它的可恢复事实是 pending request，不是终态交付。
-    if sig in {"done", "blocked", "failed"} and not isinstance(out.get("hitl_request"), dict):
+    hitl_request = out.get("hitl_request") if isinstance(out.get("hitl_request"), dict) else None
+    if sig in {"done", "blocked", "failed"} and hitl_request is None:
         writer = card.get("_checkpoint_fn")
         if callable(writer):
             prior = ((card.get("_checkpoint") or {}).get("external_handle")
@@ -562,6 +563,23 @@ def _finalize_outcome(mcp, card, outcome):
                 if out.get(key) is not None
             }
             writer("terminal", external_handle=handle)
+    elif sig == "blocked" and hitl_request is not None:
+        # Persist the complete pending projection before crossing the Brain
+        # boundary.  If that MCP call drops, the next claim must re-submit the
+        # same request, not restart the external Agent and ask/charge again.
+        writer = card.get("_checkpoint_fn")
+        if callable(writer):
+            prior = ((card.get("_checkpoint") or {}).get("external_handle")
+                     if isinstance(card.get("_checkpoint"), dict) else {})
+            handle = dict(prior) if isinstance(prior, dict) else {}
+            handle["pending_outcome"] = {
+                key: out.get(key) for key in
+                ("sig", "reason", "gateway_run_id", "runlog")
+                if out.get(key) is not None
+            }
+            handle["pending_outcome"]["hitl_request"] = dict(hitl_request)
+            writer("waiting_human", external_handle=handle,
+                   pending_request_id=str(hitl_request.get("request_id") or "") or None)
     if sig == "done":
         args = {"task_id": card.get("id"), "run_id": card.get("run_id"),
                 "board": card.get("board"), "sig": "done",
@@ -569,8 +587,8 @@ def _finalize_outcome(mcp, card, outcome):
                 "result": out.get("result") or "Agent run completed",
                 "summary": out.get("summary") or out.get("result") or "Agent run completed"}
         signal = mcp.call("work_signal", args)
-    elif sig == "blocked" and isinstance(out.get("hitl_request"), dict):
-        signal = HITL.project(mcp, card, out["hitl_request"])
+    elif sig == "blocked" and hitl_request is not None:
+        signal = HITL.project(mcp, card, hitl_request)
     elif sig in {"blocked", "failed"}:
         signal = mcp.call("work_signal", {
             "task_id": card.get("id"), "run_id": card.get("run_id"),
@@ -618,6 +636,20 @@ def _run_card(cfg, mcp, card, project):
         if isinstance(cached_outcome, dict):
             # 上一次外部 Agent 已终结，只重试 Brain 收卡，严禁重跑 Driver。
             return _finalize_outcome(mcp, card, cached_outcome)
+        cached_pending = (prior_handle or {}).get("pending_outcome") if isinstance(prior_handle, dict) else None
+        pending_answer = ((card.get("_checkpoint") or {}).get("pending_answer")
+                          if isinstance(card.get("_checkpoint"), dict) else None)
+        if isinstance(cached_pending, dict) and not isinstance(pending_answer, dict):
+            # 上一次 Agent 已经问完，只是持久投影那一跳失败；只重交请求。
+            return _finalize_outcome(mcp, card, cached_pending)
+        if isinstance(cached_pending, dict) and isinstance(pending_answer, dict):
+            # 人已经答了，清掉“待重交请求”再把答复交给 Driver 做热/冷恢复。
+            clean_handle = dict(prior_handle)
+            clean_handle.pop("pending_outcome", None)
+            card["_checkpoint_fn"](
+                "recovering", external_handle=clean_handle,
+                cursor=(card.get("_checkpoint") or {}).get("cursor"),
+                pending_request_id=(card.get("_checkpoint") or {}).get("pending_request_id"))
         manager = WorkspaceManager(cfg)
         workspace = manager.prepare(card, workdir)
         card["workdir"] = workspace.path
@@ -665,9 +697,39 @@ def loop(cfg, mcp, *, once=False):
     try:
         reconciled = mcp.call("work_executions", {
             "runner_id": runner_identity(cfg), "limit": 100})
+        active_executions = list((reconciled or {}).get("executions") or [])
+        closed = 0
+        for execution in active_executions:
+            if execution.get("state") not in {"starting", "running", "recovering"}:
+                continue
+            try:
+                alive = mcp.call("work_alive", {
+                    "task_id": execution.get("card_id"),
+                    "run_id": int(execution.get("claim_run_id")),
+                    "board": execution.get("board"),
+                })
+                if not isinstance(alive, dict) or alive.get("alive") is not False:
+                    continue
+                result = mcp.call("work_execution_checkpoint", {
+                    "execution_id": execution.get("execution_id"),
+                    "task_id": execution.get("card_id"),
+                    "run_id": int(execution.get("claim_run_id")),
+                    "board": execution.get("board"),
+                    "runner_id": execution.get("runner_id"),
+                    "driver": execution.get("driver"),
+                    "executor": execution.get("executor"),
+                    "state": "lost",
+                    "external_handle": execution.get("external_handle") or {},
+                    "cursor": execution.get("cursor"),
+                    "pending_request_id": execution.get("pending_request_id"),
+                })
+                if isinstance(result, dict) and result.get("ok"):
+                    closed += 1
+            except Exception:
+                continue
         state["reconcile"] = {
             "at": RUNLOG.now_iso(), "count": int((reconciled or {}).get("count") or 0),
-            "ok": bool((reconciled or {}).get("ok")),
+            "closed": closed, "ok": bool((reconciled or {}).get("ok")),
         }
     except Exception as error:
         state["reconcile"] = {"at": RUNLOG.now_iso(), "count": 0, "ok": False,

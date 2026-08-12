@@ -11,6 +11,7 @@ sys.path.insert(0, HERE)
 import workflow as W  # noqa: E402
 import idea_top3_to_workitem as IDEA  # noqa: E402
 import workflow_trigger as TRIGGER  # noqa: E402
+from workitem_errors import WorkItemConflict  # noqa: E402
 
 
 class FakeWorkItems:
@@ -28,6 +29,7 @@ class FakeWorkItems:
             "workitem": {
                 "id": "wi_workflow",
                 "project_ref": draft["project_ref"],
+                "created_by_ref": created_by_ref,
                 "success_criteria": list(draft["success_criteria"]),
                 "constraints": list(draft["constraints"]),
                 "context": {"root_ref": "work://%s/wi_workflow-test" % slug},
@@ -36,6 +38,32 @@ class FakeWorkItems:
                     "board_ref": "kanban://%s/wi_workflow-test" % slug,
                     "root_card_ref": "kanban://%s/wi_workflow-test/t_root" % slug,
                 },
+            },
+        }
+
+
+class DriftWorkItems:
+    def __init__(self):
+        self.lookups = []
+
+    def create_with_root(self, draft, created_by_ref, request_id):
+        raise WorkItemConflict("same request identity, changed template payload")
+
+    def get_by_create_request(self, project_ref, created_by_ref, request_id):
+        self.lookups.append((project_ref, created_by_ref, request_id))
+        slug = project_ref[len("project://"):]
+        return {
+            "id": "wi_old_run", "project_ref": project_ref,
+            "created_by_ref": created_by_ref,
+            "success_criteria": ["old criterion"], "constraints": ["old constraint"],
+            "context": {"root_ref": "work://%s/wi_old_run-flow" % slug},
+            "execution_policy": {
+                "coordinator_role_ref": "agent://cto",
+                "workflow_ref": "workflow://contract-flow",
+            },
+            "runtime": {
+                "board_ref": "kanban://%s/wi_old_run-flow" % slug,
+                "root_card_ref": "kanban://%s/wi_old_run-flow/t_root" % slug,
             },
         }
 
@@ -142,6 +170,22 @@ def main():
     check("same run id retries same WorkItem/root graph",
           second["deduped"] is True and second["root"] == first["root"]
           and second["tasks"] == first["tasks"])
+
+    drift_workitems = DriftWorkItems()
+    drift_graph_writes = FakeGraphWriter()
+    drift = W.instantiate(
+        wf, run_id="stable-run", workitems=drift_workitems,
+        graph_writer=drift_graph_writes,
+        graph_reader=lambda root, workflow, board=None: {
+            "ok": True, "complete": True, "deduped": True,
+            "root_id": root, "tasks": {"old-step": "TASK-OLD"},
+        },
+        wake=lambda _manifest: None,
+    )
+    check("stable run adopts its old durable graph across template drift",
+          drift["deduped"] and drift["template_drift"]
+          and drift["tasks"] == {"old-step": "TASK-OLD"}
+          and drift_graph_writes.calls == [] and len(drift_workitems.lookups) == 1)
 
     try:
         W.instantiate(

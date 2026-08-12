@@ -41,7 +41,16 @@ async def run(io, pickup_boards, project=None, board=None, executor=None,
         return {"ok": False, "error": "runner-id-required",
                 "reason": "automated work_next 必须带稳定 runner_id"}
 
-    boards, truncated, dropped = await io(pickup_boards, sc["board"], viewer)
+    # ``sc["board"]`` is either a Project slug or an exact ``project/unit``
+    # address.  WorkItem authority enumerates by Project, so feeding an exact
+    # board into it silently produced an empty scan.  Resolve visibility at the
+    # Project boundary first, then narrow to the requested board; this supports
+    # deterministic Runner probes without turning ``board=`` into an owner-gate
+    # bypass.
+    pickup_scope = sc["board"].split("/", 1)[0] if board else sc["board"]
+    boards, truncated, dropped = await io(pickup_boards, pickup_scope, viewer)
+    if board:
+        boards = [sc["board"]] if sc["board"] in set(boards or []) else []
     raw = await io(K_mod.awaiting_hand_multi, boards)
     cards = raw.get("awaiting") or []
 

@@ -21,7 +21,7 @@
 | 层 | 谁负责 | 为什么 |
 |---|---|---|
 | 跟**执行体**说话 | **ACP**(`session/request_permission` / `options` / `outcome`) | 现成标准,零自造 |
-| 跟**人**说话(持久待人项) | **本模块 + Backlog Card comment** | ACP 是 **connection-scoped** 的:请求随连接生死。而我们的硬需求是「人可能在 live run 已经死掉之后、从另一个面回答」——**ACP 结构上给不了,也不该给** |
+| 跟**人**说话(持久待人项) | **本模块 + Backlog Card NOTES 边** | ACP 是 **connection-scoped** 的:请求随连接生死。而我们的硬需求是「人可能在 live run 已经死掉之后、从另一个面回答」——**ACP 结构上给不了,也不该给** |
 
 所以本模块 = **ACP 权限请求的持久投影**。字段直接采用 ACP 的词汇:
 
@@ -51,7 +51,7 @@ ACP 里没有独立的 "clarify" RPC —— agent 提问就是结束一轮、等
 | `permission` | `session/request_permission` | 选一个 `optionId` |
 | `input` | 一轮结束等用户输入(含手侧「我干不下去了」) | 自由文本 |
 
-## 格式(落在卡的 comment 里 —— comment 是 Backlog 已有的持久留痕)
+## 格式(落在卡的 NOTES 边)
 
     OC_HITL_REQUEST
     ```json
@@ -64,7 +64,11 @@ ACP 里没有独立的 "clarify" RPC —— agent 提问就是结束一轮、等
     ```
 
 **pending = 出现过 REQUEST 且没有同 `request_id` 的 RESOLVED。** 就这一条规则,
-两个面读同一份 comment 得到同一个答案 —— 不可能漂。
+两个面读同一份 NOTES 得到同一个答案 —— 不可能漂。
+
+2026-08-13 对齐四边模型：自由 comment 已退役，待人项不是“第五种评论”。请求由持 lease
+的 Runner append 到 NOTES；答复由已经完成身份/请求校验的控制面 append 到同一 NOTES。
+读侧仍兼容迁移前 comment rows，但所有新写只走 NOTES。
 """
 import json
 import re
@@ -86,6 +90,8 @@ REQUEST_KEYS = ("request_id", "source", "kind", "question", "options",
                 "tool_call", "card", "board", "run_id", "resume")
 
 _FENCE = re.compile(r"```json\s*(\{.*?\})\s*```", re.S)
+_ENTRY = re.compile(
+    r"(OC_HITL_REQUEST|OC_HITL_RESOLVED)\s*```json\s*(\{.*?\})\s*```", re.S)
 
 # ACP kind → Hermes Gateway 的 choice。**唯一的翻译点**,只在 relay 边界上用。
 _GATEWAY_CHOICE = {"allow_once": "once", "reject_once": "deny", "reject_always": "deny"}
@@ -165,8 +171,26 @@ def _payload(body):
     return got if isinstance(got, dict) else None
 
 
+def _entries(body):
+    """Yield every request/resolution block from one NOTES/comment body.
+
+    NOTES is one append-only section, so one read commonly contains several
+    fenced blocks.  The old parser stopped after the first fence and therefore
+    could not observe a resolution appended later in the same section.
+    """
+    out = []
+    for match in _ENTRY.finditer(str(body or "")):
+        try:
+            got = json.loads(match.group(2))
+        except (TypeError, ValueError):
+            continue
+        if isinstance(got, dict):
+            out.append((match.group(1), got))
+    return out
+
+
 def request_body(request):
-    """请求的 comment 正文。格式只有这一处产出。"""
+    """请求的 NOTES 正文。格式只有这一处产出。"""
     picked = {k: request.get(k) for k in REQUEST_KEYS}
     return (MARKER_REQUEST + "\n```json\n"
             + json.dumps(picked, ensure_ascii=False, sort_keys=True, indent=2)
@@ -180,7 +204,10 @@ def resolved_body(resolution):
 
 
 def parse(comments):
-    """一张卡的评论 → `(pending, resolved_ids)`。**状态机只有这一处实现。**
+    """一张卡的 NOTES/comment rows → `(pending, resolved_ids)`。
+
+    **状态机只有这一处实现。** 兼容 comment rows 是迁移读能力，不是恢复自由
+    comment 写面；新数据由调用方把整段 NOTES 作为一个 row 传入。
 
     规则一句话:**出现过 REQUEST 且没有同 `request_id` 的 RESOLVED,就是 pending。**
 
@@ -188,28 +215,29 @@ def parse(comments):
     —— 人关心的是「这件事等了多久」,不是「系统重发了几次」。
     """
     requests, resolved = {}, set()
+    order = 0
     for row in comments or []:
         body = str(row.get("body") or "")
-        if MARKER_RESOLVED in body:
-            got = _payload(body)
-            if got and got.get("request_id"):
-                resolved.add(str(got["request_id"]))
-            continue
-        if MARKER_REQUEST not in body:
-            continue
-        got = _payload(body)
-        if not got or not got.get("request_id"):
-            continue                       # 形状不对 = 当它不存在,不半截渲染
-        rid = str(got["request_id"])
-        if rid in requests:
-            continue                       # 已有更早的一条,重发不覆盖
-        item = {k: got.get(k) for k in REQUEST_KEYS}
-        item["request_id"] = rid
-        item["asked_at"] = row.get("created_at")
-        item["comment_id"] = row.get("id")
-        requests[rid] = item
+        for marker, got in _entries(body):
+            rid = str(got.get("request_id") or "")
+            if not rid:
+                continue                   # 形状不对 = 当它不存在,不半截渲染
+            if marker == MARKER_RESOLVED:
+                resolved.add(rid)
+                continue
+            if rid in requests:
+                continue                   # 已有更早的一条,重发不覆盖
+            item = {k: got.get(k) for k in REQUEST_KEYS}
+            item["request_id"] = rid
+            item["asked_at"] = row.get("created_at")
+            item["comment_id"] = row.get("id")
+            item["_order"] = order
+            order += 1
+            requests[rid] = item
     pending = [v for k, v in requests.items() if k not in resolved]
-    pending.sort(key=lambda x: (str(x.get("asked_at") or ""), x.get("request_id")))
+    pending.sort(key=lambda x: (str(x.get("asked_at") or ""), int(x.get("_order") or 0)))
+    for item in pending:
+        item.pop("_order", None)
     return pending, resolved
 
 

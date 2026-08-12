@@ -4,7 +4,7 @@
 > 规矩:一项一行块,写清 **状态 · 归属 · 堵点 · 下一步 · 引用**;做完就删(不留已完成噪音,历史在 git)。
 > 详情各归其位(ADR / runbook / design),这里只放指针 + 当前卡在哪。**不写真 IP/凭证**(见 [[dont-commit-ips-acl-to-git]])。
 
-最近更新:2026-08-12
+最近更新:2026-08-13
 
 ---
 
@@ -106,9 +106,15 @@ auto-company 那批提案已有出处(见「目标层/组合层治理」节的�
   2026-08-12 又完成 Role execution placement：`labels.hand` 仍是原生能力轴，
   `execution.fallback_hands` 只提供显式有序降级；Brain 在 claim 前联算 WorkItem policy、Role placement
   与 `runner_node` freshness/health/capacity/project，鲜活自有 lease 不搬家。三个核心 Node 的在线投影
-  已进入 Cockpit snapshot，Hermes Runner 同时消费 `one-creator` 与 `notebook-manager`。
-- **剩余缺口**:仍需跑>默认lease时长续租、lease被取代、HITL live/dead、Hermes Gateway长跑与真实高并发负载；
-  更高风险流程仍需在worktree外叠加容器sandbox。
+  已进入 Cockpit snapshot，Hermes Runner 同时消费 `one-creator` 与 `notebook-manager`。2026-08-13
+  R0-R3/R10/R11 在线回归已过：含 mode 闸、容量、fencing、cron producer 幂等、Hermes fallback、
+  preferred seat 与 owned lease recovery。期间修复 exact-board owner 过滤、Workflow 模板漂移重放、
+  HITL 从已退役 comment 写面迁到 NOTES、pending 投影瞬断重跑 Driver，以及 stale execution 启动对账；
+  核心机 Runner 已完整重铺，CC/Codex 均使用默认 checkout，CC 以显式 `allowed_tools`（非危险跳过审批）运行。
+- **剩余缺口**:仍需跑>默认lease时长续租、真实 Worker 执行中 lease 被外部取代、HITL live/dead、
+  Hermes Gateway长跑与真实高并发负载；更高风险流程仍需在worktree外叠加容器sandbox。当前 CC
+  `allowed_tools` 仍是机器 lane 级固定白名单，WorkItem autonomy 尚未编译成逐 Card tool policy/
+  `disallowedTools`，不得把它表述成已经完成的细粒度最小权限。
 - **下一步**:按`automation-runner.md` §19逐条补长时/故障矩阵并留回执；持续观察三个已启用Node，
   不搬运任何机器的登录凭证。
 - **引用**:[ADR 0094](adr/0094-runner-acp-first-kanban-glue.md) ·

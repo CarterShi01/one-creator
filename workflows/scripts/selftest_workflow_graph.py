@@ -10,7 +10,7 @@ sys.path.insert(0, BRAIN)
 import _paths  # noqa: F401,E402
 
 import backlog_backend as B  # noqa: E402
-from backlog_graph_writer import instantiate_template_graph  # noqa: E402
+from backlog_graph_writer import inspect_template_graph, instantiate_template_graph  # noqa: E402
 
 CARDS = {}
 COUNTER = 0
@@ -105,6 +105,10 @@ def main():
         check("workflow metadata survives in card body",
               "oc:workflow_step=contract-flow/build" in CARDS[build]["sections"]["DESCRIPTION"]
               and "software-development" in CARDS[build]["sections"]["DESCRIPTION"])
+        observed = inspect_template_graph(
+            "ROOT-1", "contract-flow", board="one-creator/wi_flow")
+        check("reader adopts a completely attached durable graph",
+              observed.get("complete") and observed.get("tasks") == first["tasks"])
 
         # Simulate a crash after child promotion but before gates/root attachment.
         CARDS["ROOT-1"]["status"] = "Triage"
@@ -126,6 +130,10 @@ def main():
             "body": "<!-- oc:workflow_step=broken-flow/build -->",
             "assignee": partial["assignee"], "depends_on": [],
         }])
+        incomplete = inspect_template_graph(
+            "ROOT-2", "broken-flow", board="one-creator/wi_flow")
+        check("reader leaves an unattached crash graph to writer recovery",
+              incomplete.get("ok") and not incomplete.get("complete"))
         refused = instantiate_template_graph(
             "ROOT-2", children(), "broken-flow", "cto", board="one-creator/wi_flow")
         check("partial marked graph fails closed instead of duplicating", bool(refused.get("error")))

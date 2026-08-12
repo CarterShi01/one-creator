@@ -131,3 +131,15 @@
 - `selftest_team`、`selftest_runner_routing`、`selftest_work_dispatch`、`selftest_workflow_producer`、
   Workflow WorkItem/validator/persona/layering 等专项测试通过；`brain-mcp/run-selftests.sh` 全绿，
   Team roster `--regen` 一致性闸通过，Workflow 9/9 校验通过。
+
+2026-08-13 可执行 E2E 补充回执：
+
+- `e2e/runner/r10-cron-migration.sh` 现场全过；三个 cron 状态目录曾被容器 root 写成宿主不可读的
+  `0600`，已只对目标目录恢复 provider uid/gid，没有扩大修改整个 Home；
+- 同周期 producer 在模板更新后曾因 WorkItem 严格幂等比较抛 `ConflictError`。现保留 WorkItem 的严格
+  冲突语义，由 Workflow 层按确定性 request identity 读取既有实例，验证 owner/project/workflow_ref，
+  并读取旧持久 DAG；稳定 run id 不被重新解释成“套用最新模板”；
+- `e2e/runner/r11-role-fallback.sh` 现场全过，覆盖未授权 Codex、CC 满载时 Hermes fallback、CC 恢复后
+  owned lease 不搬家、原 run id 收卡和 preferred Hermes；
+- E2E 同时发现并修复 exact-board scan：`work_next(board=project/unit)` 先按 Project 做 owner 过滤，再
+  收窄指定板，避免 placement 之前候选被错误清空。

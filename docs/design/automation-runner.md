@@ -5,12 +5,12 @@ status: current
 summary: "目标形态是一套顶层、hand-neutral OC Runner Core：Resident Agent、cron 与 webhook 只向 Brain 产生标准 WorkItem/Card；Runner 按容量领取租约并以隔离 Worker 执行；Hermes、Claude Code、Codex 只作为可插拔 ACP Driver。源码从 Team 物化器抽离，但 oc run、bundle 分发与本机登录态复用契约保持不变。"
 canon_ref: workitem-execution
 adrs: ["0009", "0010", "0048", "0055", "0077", "0081", "0091", "0094", "0110", "0112"]
-last_reconciled: "2026-08-12"
+last_reconciled: "2026-08-13"
 ---
 
 # 自动化 Runner 架构
 
-> **本文已与 2026-08-12 实现及核心机部署对齐。** `oc run` 安装仍默认关闭；核心机已由机器主人
+> **本文已与 2026-08-13 实现及核心机部署对齐。** `oc run` 安装仍默认关闭；核心机已由机器主人
 > 显式启用Hermes、Claude Code、Codex三个独立Node。启用后由一套顶层 Runner Core
 > 执行服务端自动化门禁、容量领取、Worker Pool、续租、durable checkpoint/HITL recovery 与
 > worktree 隔离。Hermes 可直接使用；Claude Code/Codex lane 已实现为显式配置的
@@ -510,7 +510,9 @@ Driver permission/input event
   → Worker释放slot；Driver live run可挂起但不再占业务lease
 ```
 
-人的回答永远先经 `work_respond` 持久落到Card comment。Hermes Gateway可由Brain做best-effort热relay，
+人的回答永远先经 `work_respond` 持久追加到 Card `NOTES`。请求由持 lease 的 Runner 追加，回答由
+认证控制面在 Card 已 blocked 后追加；两条写路径都不恢复通用自由 comment 写面。Hermes Gateway 可由
+Brain做best-effort热relay，
 但这只是加速路径；CC/Codex Driver可能在用户机器上，Brain未必能直连，所以正确性不能依赖Brain主动
 连接执行体。
 
@@ -548,7 +550,8 @@ Runner启动时先用`work_executions(runner_id)`读取未终结检查点并记�
 1. `running/recovering`：Gateway handle存在就attach并从cursor续observe；只有404才冷启动。
 2. `waiting_human`：Card未解阻时不会被领取；答复持久化并unblock后才重领。
 3. `terminal + terminal_outcome`：只重试`work_signal`，禁止重跑Driver造成外部副作用。
-4. lease或alive被取代：Supervisor通知Driver cancel，旧结果仍会被run-id fence拒绝。
+4. lease或alive被取代：Supervisor通知Driver cancel，旧结果仍会被run-id fence拒绝；Runner 启动对账
+   会把已无鲜活 lease 的 `starting/running/recovering` execution 精确收敛为 `lost`。
 
 Brain的`oc.db`已把execution checkpoint作为run-plane数据保存，字段包含：
 
@@ -725,26 +728,27 @@ CC/Codex另造第二套安装命令，也不得把凭证纳入bundle。
 
 ## 17. 当前基线与差距
 
-| 能力 | 当前事实（2026-08-12） | 剩余动作 |
+| 能力 | 当前事实（2026-08-13） | 剩余动作 |
 |---|---|---|
 | 源码归属 | 顶层`runner/`是唯一实现；materialize只打包/安装 | 无 |
 | `oc run`分发 | CLI、bundle、`~/.oc/runner`、systemd/Windows保持兼容；核心机已原位升级安装 | 其他OS/机器随实际启用验证 |
 | Runner Core | Registry + Supervisor + bounded Worker Pool；Core统一Brain终态/HITL回写 | 长周期生产观测 |
 | Brain协议 | automated policy/limit/renew/checkpoint/reconcile均已注册到Hand面；真实Card已完成checkpoint/ack | 长时与异常鉴权演练 |
 | Execution placement | Role 原生 Hand + 显式 `fallback_hands` 与 Runner presence 在服务端合取；preferred/allowed seat、project、health、capacity、owned lease 均已覆盖 | 继续积累跨机故障回执 |
-| Workflow producer | `work_workflow_start` 在 Brain 内幂等落 mode-a WorkItem/DAG 并 kick；五条核心机 cron 已迁移为固定模板薄触发器 | reflux 迁成 Workflow 后再恢复 |
+| Workflow producer | `work_workflow_start` 在 Brain 内幂等落 mode-a WorkItem/DAG 并 kick；稳定 run id 在模板漂移后验证 owner/project/workflow 并复用旧 DAG；五条核心机 cron 已迁移为固定模板薄触发器 | reflux 迁成 Workflow 后再恢复 |
 | Hermes Driver | start/observe/cancel/recover并只返回归一outcome | 真实Gateway长跑演练 |
-| HITL | Brain持久pending+answer；Runner可热attach，404时冷启动 | live/dead两档在线验收 |
+| HITL | Brain以 Card NOTES 持久 pending+answer；Runner在投影前保存 `pending_outcome`，投影瞬断只重交、不重跑 Driver；可热attach，404时冷启动 | live/dead两档在线验收 |
 | Driver插件 | Hermes/Gateway ACP + CC print/Codex exec程序化JSON Driver；Codex自动Card与CC真实登录态回显均成功 | 继续积累真实负载回执 |
 | 多任务 | 默认global=2、per-project=1；无slot不领卡 | 按真实负载调参 |
 | Autonomy | Brain租约前只放active `mode-a`并校验allowed hand | 无 |
 | Lease | Supervisor显式renew；拒绝即通知Driver取消；alive由Supervisor轮询 | 超45分钟在线演练 |
-| 重启恢复 | `runner_execution`持久handle/cursor/attempt/answer；Codex根卡已在进程重启后按同execution/session续跑并完成 | Gateway/HITL恢复矩阵 |
+| 重启恢复 | `runner_execution`持久handle/cursor/attempt/answer；启动对账会关闭无 lease 的 stale execution；Codex根卡已在进程重启后按同execution/session续跑并完成 | Gateway/HITL恢复矩阵 |
 | 工作区 | 默认每Card detached worktree；脏源/共享目录fail-closed | 更高风险流程叠加容器sandbox |
 | 服务 | Compose `oc-runner-hermes`及systemd `oc-run@claude/codex`均已启用并上报在线Node；Windows模板保留 | 持续观察 |
 
-离线守卫覆盖 Runner 48项、node5项、派发59项、claim27项、checkpoint11项、Supervisor11项、workspace6项。
-首轮线上验收已完成且留有accepted WorkItem；尚未完成的长时/HITL故障演练仍按§19披露。
+离线守卫当前覆盖 Runner 50项、checkpoint 13项、派发 60 项，并保留 node/claim/workspace、Workflow
+producer/graph 等专项守卫。R0-R3、R10、R11 已在线通过；R9 的缺陷发现与最终金丝雀见下节。
+尚未完成的长时/HITL故障演练仍按§19披露。
 
 ## 18. 实施顺序
 
@@ -832,6 +836,17 @@ CC/Codex另造第二套安装命令，也不得把凭证纳入bundle。
   编译；Runner同时保留对旧`body/sections`返回形状的滚动升级回退，FINDING/ACCEPTANCE不进入agent prompt。
 - Claude Code `claude-code-print`在宿主现有官方登录态下真实返回精确结果并捕获session；Codex同类直接冒烟与自动卡均成功。
 - 尚未跑的矩阵：超过默认lease时长的续租、lease被外部取代、approval live/dead、Hermes Gateway长跑和真实高并发负载。
+
+### 2026-08-13 Runner 轴在线回归
+
+- R0-R3 在生产 Brain/Storage 全过；R10 证明五条 cron wrapper 与 Provider 运行态一致，同一 ISO week
+  重放只返回一个 mode-a Workflow WorkItem；R11 证明 Role 原生层、Hermes fallback、owned lease
+  recovery 与 preferred seat 均按服务端 placement 生效；
+- 精确板领取已修为“Project owner 过滤后再收窄 exact board”，不再把 `project/unit` 当 Project slug；
+- R9 首轮暴露的 HITL 写面漂移已修：pending request/answer 新写只走 lease-fenced/control-fenced NOTES，
+  旧 comment 仅作迁移读兼容；Runner 在投影前持久 pending outcome，投影失败只重交，不重跑 Driver；
+- 核心机完整 Runner 制品已通过 materialize bootstrap 原位升级，Claude/Codex 项目 workdir 统一指向
+  默认 checkout；新版启动对账已把一条无租约但遗留 `running` 的 execution 收敛为 `lost`。
 
 ## 20. 被拒绝的替代方案
 

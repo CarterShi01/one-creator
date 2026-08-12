@@ -193,6 +193,44 @@ def instantiate_template_graph(root_id, children, workflow, root_assignee, *, bo
                        mode="decompose", workflow=workflow)
 
 
+def inspect_template_graph(root_id, workflow, *, board):
+    """Read an already materialized Workflow graph without applying a newer template.
+
+    A stable ``run_id`` identifies an instance, not the latest template revision.  On
+    replay, completed graph attachment is therefore enough to adopt the durable old
+    instance.  An incomplete graph is returned as such so the normal writer can repair
+    a crash; duplicate markers still fail closed.
+    """
+    try:
+        project, unit = F._split(board)
+    except ValueError as error:
+        return {"error": str(error), "board": board, "tasks": {}}
+    root = F.get(root_id, board=board)
+    if root.get("error"):
+        return {"error": "root card not found: %s" % root_id,
+                "board": board, "tasks": {}}
+    prefix = _workflow_marker(workflow, "")[:-4]
+    tasks = {}
+    for card in B.list_cards(project, unit, include_archive=False):
+        body = _description(card)
+        for line in body.splitlines():
+            line = line.strip()
+            if not line.startswith(prefix) or not line.endswith(" -->"):
+                continue
+            step_key = line[len(prefix):-4].strip()
+            if not step_key:
+                continue
+            if step_key in tasks and tasks[step_key] != card.get("id"):
+                return {"error": "workflow step marker is not unique: %s" % step_key,
+                        "board": board, "tasks": {}}
+            tasks[step_key] = card.get("id")
+    attached = set(str(value) for value in (root.get("dependencies") or []))
+    complete = bool(tasks) and set(str(value) for value in tasks.values()) <= attached
+    return {"ok": True, "complete": complete, "root_id": root_id,
+            "board": board, "ids": list(tasks.values()), "tasks": tasks,
+            "deduped": complete}
+
+
 def _cycle_problem(rows):
     color = [0] * len(rows)
 

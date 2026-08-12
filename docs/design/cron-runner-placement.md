@@ -5,7 +5,7 @@ status: current
 summary: "Hermes cron 只保留确定性触发与 Provider 本地维护；业务流程幂等地产生 mode-a WorkItem。Brain 复用 Team Role、WorkItem policy、runner_node 心跳和 work_lease，在服务端选择原生 Hand 或显式 fallback，心跳只影响新租约，不迁移在飞任务。"
 canon_ref: workitem-execution
 adrs: ["0019", "0034", "0048", "0055", "0091", "0097", "0110", "0112", "0113"]
-last_reconciled: "2026-08-12"
+last_reconciled: "2026-08-13"
 ---
 
 # Cron 生产者迁移与 Runner Execution Placement
@@ -202,7 +202,8 @@ Profile 不再拥有 cron 计划、Card 队列、并发、lease、重试或业�
 - 没有 schedulable placement：零派发，响应输出 routing reason；Card 保持可领取，不改状态。
 - 心跳库不可读：自动领取零派发；人工路径与任务真相不伪造在线状态。
 - kick 失败：producer 仍成功，最多等待普通 poll。
-- producer 重试：稳定 run id 得到同一个 WorkItem/root graph。
+- producer 重试：稳定 run id 得到同一个 WorkItem/root graph；即使仓库模板已更新，也验证既有实例的
+  owner/project/workflow_ref 后复用其旧 DAG，不用新模板重写同一周期的在飞实例。
 - Driver 崩溃：租约续期停止；到期后由当前 placement 重新决定。
 - 在飞 Node 心跳暂失但进程仍续租：租约继续权威；不因 Presence 单独复制任务。
 

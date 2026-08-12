@@ -17,6 +17,7 @@
 import os
 
 import kanban_tools as K
+import card_mailbox as MAILBOX
 import pending as PENDING
 import principal_ctx as PC
 import runner_execution as RUNNER_EXECUTION
@@ -27,7 +28,7 @@ import viewer as VIEWER
 MISSING_HANDOFF = (
     "⚠️ 上游外部手未回传交接(work_signal 只报了 done,未带 result/summary)。"
     "本段**不是**上游产出,不要据此推断上游做了什么;"
-    "需要上游信息请查本卡的 run 日志/附件/评论,或问创始人。"
+    "需要上游信息请查本卡的 run 日志/附件/NOTES,或问创始人。"
 )
 
 TERMINAL = {"done", "blocked", "failed"}
@@ -73,8 +74,12 @@ async def signal(io, scope_visible, task_id, run_id, sig, result=None, summary=N
             card=task_id, board=sc["board"], run_id=run_id,
             kind=kind or "input", question=question, options=options,
             tool_call=tool_call, source=source or "hand", resume=resume)
-        await io(K.comment, task_id, PENDING.request_body(req),
-                 board=sc["board"], author="oc-hitl")
+        holder = _holder(VIEWER.resolve(), runner_id)
+        written = await io(MAILBOX.append_runner_notes, sc["board"], task_id,
+                           holder, run_id, PENDING.request_body(req))
+        if not isinstance(written, dict) or not written.get("ok"):
+            raise RuntimeError("HITL request NOTES write failed:%s" %
+                               ((written or {}).get("error") or "unknown"))
         asked = req["request_id"]
         reason = reason or ("hitl:%s:%s" % (req["kind"], req["question"][:180]))
 

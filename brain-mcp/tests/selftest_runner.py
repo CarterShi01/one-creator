@@ -539,6 +539,75 @@ def main():
           and replay_checkpoints[-1]["external_handle"]["terminal_outcome"]["result"] == "already done",
           (replay_checkpoints, replay_signals))
 
+    # 12) HITL 投影那一跳失败/重启时，只重交同一个 pending，不重跑外部 Agent。
+    pending_previous = {
+        "execution_id": "exec_pending", "state": "waiting_human", "driver": "hermes-acp",
+        "runner_id": replay_runner_id, "cursor": "4", "pending_request_id": "ap_pending",
+        "pending_answer": None,
+        "external_handle": {
+            "gateway_run_id": "gw_pending",
+            "pending_outcome": {
+                "sig": "blocked", "reason": "install dependency",
+                "hitl_request": {
+                    "request_id": "ap_pending", "kind": "permission",
+                    "question": "install dependency?", "options": [],
+                    "source": "acp", "resume": {"gateway_run_id": "gw_pending"},
+                },
+            },
+        },
+    }
+
+    class PendingReplayMcp:
+        def __init__(self):
+            self.calls = []
+
+        def call(self, tool, arguments=None):
+            arguments = arguments or {}
+            self.calls.append((tool, arguments))
+            if tool == "work_context":
+                return {"context": "must not restart external agent"}
+            if tool == "work_execution_get":
+                return {"ok": True, "execution": pending_previous}
+            if tool == "work_execution_checkpoint":
+                return {"ok": True, "execution": dict(
+                    pending_previous, state=arguments["state"],
+                    external_handle=arguments.get("external_handle") or {},
+                    pending_request_id=arguments.get("pending_request_id"))}
+            if tool == "work_signal":
+                return {"ok": True, "sig": arguments["sig"],
+                        "pending_request_id": arguments.get("request_id")}
+            raise AssertionError(tool)
+
+    pending_mcp = PendingReplayMcp()
+    old_driver_run = hermes_acp.run
+    pending_driver_runs = []
+
+    def forbidden_pending_rerun(*_args, **_kwargs):
+        pending_driver_runs.append(True)
+        raise AssertionError("durable pending projection must not rerun driver")
+
+    hermes_acp.run = forbidden_pending_rerun
+    try:
+        pending_replayed = R._run_card(
+            replay_cfg, pending_mcp,
+            {"id": "t-pending", "title": "pending", "board": "wi_x", "run_id": "r10"},
+            "one-creator")
+    finally:
+        hermes_acp.run = old_driver_run
+    pending_signals = [args for tool, args in pending_mcp.calls if tool == "work_signal"]
+    pending_checkpoints = [args for tool, args in pending_mcp.calls
+                           if tool == "work_execution_checkpoint"]
+    check("HITL 检查点恢复只重交待人项，Driver 零重跑",
+          pending_replayed.get("sig") == "blocked" and not pending_driver_runs
+          and len(pending_signals) == 1
+          and pending_signals[0].get("request_id") == "ap_pending",
+          (pending_driver_runs, pending_mcp.calls))
+    check("HITL 重交前仍保留完整 pending_outcome 与 waiting_human checkpoint",
+          pending_checkpoints[-1]["state"] == "waiting_human"
+          and pending_checkpoints[-1]["external_handle"]["pending_outcome"]
+              ["hitl_request"]["request_id"] == "ap_pending",
+          pending_checkpoints)
+
     # 收尾
     R.CONFIG_PATH = old["CONFIG_PATH"]
     R.STATE_PATH = old["STATE_PATH"]

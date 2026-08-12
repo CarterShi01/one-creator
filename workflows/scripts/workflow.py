@@ -365,9 +365,37 @@ def _task_brief(manifest, workitem_ref, item):
     )
 
 
+def _is_create_conflict(error):
+    """Keep the Workflow layer compatible with both current and legacy stores."""
+    kinds = []
+    try:
+        from domain import ConflictError
+        kinds.append(ConflictError)
+    except Exception:  # noqa: BLE001 -- offline workflow validation has no citizen runtime
+        pass
+    try:
+        from workitem_errors import WorkItemConflict
+        kinds.append(WorkItemConflict)
+    except Exception:  # noqa: BLE001 -- same offline compatibility boundary
+        pass
+    return bool(kinds) and isinstance(error, tuple(kinds))
+
+
+def _adopt_existing_run(workitems, project_ref, actor, request_id, workflow):
+    """Load and verify the producer-owned instance behind a stable run identity."""
+    manifest = workitems.get_by_create_request(project_ref, actor, request_id)
+    policy = manifest.get("execution_policy") or {}
+    expected = "workflow://%s" % workflow
+    if (manifest.get("project_ref") != project_ref
+            or manifest.get("created_by_ref") != actor
+            or policy.get("workflow_ref") != expected):
+        raise RuntimeError("stable workflow run identity belongs to a different instance")
+    return manifest
+
+
 def instantiate(wf, *, board=None, project_ref=None, overrides=None, run_id=None,
                 dry=False, workitems=None, graph_writer=None, wake=None,
-                created_by_ref=None):
+                created_by_ref=None, graph_reader=None):
     """Create one WorkItem and instantiate the template into its native root graph."""
     name = wf["name"]
     version = wf.get("version", 1)
@@ -421,9 +449,18 @@ def instantiate(wf, *, board=None, project_ref=None, overrides=None, run_id=None
         _wire_runtime()
         from workitem_service import WorkItemService
         workitems = WorkItemService()
-    created = workitems.create_with_root(
-        _workitem_draft(wf, effective_project, inputs),
-        created_by_ref or _producer_actor(), request_id)
+    actor = created_by_ref or _producer_actor()
+    template_drift = False
+    try:
+        created = workitems.create_with_root(
+            _workitem_draft(wf, effective_project, inputs), actor, request_id)
+    except Exception as error:  # noqa: BLE001 -- only the typed conflict is adopted
+        if not _is_create_conflict(error):
+            raise
+        manifest = _adopt_existing_run(
+            workitems, effective_project, actor, request_id, name)
+        created = {"workitem": manifest, "deduped": True}
+        template_drift = True
     manifest = created["workitem"]
     actual_board = manifest["runtime"]["board_ref"][len("kanban://"):]
     if board and board != actual_board:
@@ -443,17 +480,27 @@ def instantiate(wf, *, board=None, project_ref=None, overrides=None, run_id=None
             "timeout": item["timeout"], "workspace_kind": item["workspace"],
         })
     if graph_writer is None:
-        from backlog_graph_writer import instantiate_template_graph
+        from backlog_graph_writer import instantiate_template_graph, inspect_template_graph
         graph_writer = instantiate_template_graph
-    graph = graph_writer(
-        root_id, children, name,
-        (manifest["execution_policy"].get("coordinator_role_ref") or "agent://cto")[len("agent://"):],
-        board=actual_board)
+        graph_reader = graph_reader or inspect_template_graph
+    graph = None
+    if created.get("deduped") and callable(graph_reader):
+        observed = graph_reader(root_id, name, board=actual_board)
+        if observed.get("error"):
+            raise RuntimeError(observed["error"])
+        if observed.get("complete"):
+            graph = observed
+    if graph is None:
+        graph = graph_writer(
+            root_id, children, name,
+            (manifest["execution_policy"].get("coordinator_role_ref") or "agent://cto")[len("agent://"):],
+            board=actual_board)
     if graph.get("error"):
         raise RuntimeError(graph["error"])
     kick = wake(manifest) if callable(wake) else (_wake_runners(manifest) if use_default_wake else None)
     return {"workitem": manifest, "root": root_id, "tasks": graph["tasks"],
             "deduped": bool(created["deduped"] or graph.get("deduped")),
+            "template_drift": template_drift,
             "request_id": request_id, "kick": kick}
 
 

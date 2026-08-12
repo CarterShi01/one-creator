@@ -110,6 +110,7 @@ def instantiate(name, run_id, inputs, principal):
         "root": result["root"],
         "tasks": len(result["tasks"]),
         "deduped": bool(result["deduped"]),
+        "template_drift": bool(result.get("template_drift")),
         "request_id": result["request_id"],
         "kick": result.get("kick"),
     }
