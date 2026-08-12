@@ -1,22 +1,30 @@
-"""brain-mcp · WorkItem 存储的 500 件规模性能闸(ADR 0097 W7)。
+"""brain-mcp - a scale gate for WorkItem storage at 500 records.
 
-## 这条闸防的是什么
+## What this gate protects against
 
-摸排实测(改造前):文件+YAML 实现在 N=106 时 `store.list()` 要 1.31 s,
-外推 N=500 要 6.2 s——而同形状的事故已经真实发生过一次:
-`workitem_dispatch.py:86` 记着「51 块板 → recall_board 从毫秒级涨到 ~13 秒,
-直接超过 preflight 的 12s 探活超时……**这是一次全量 e2e 才抓得到的回归**:
-单测里 store 是个返回两条记录的假对象,列 51 次也是毫秒级——复杂度问题在
-小夹具上不显形。」
+Empirical measurement (before this rework): the file+YAML implementation
+took 1.31s for `store.list()` at N=106, extrapolating to 6.2s at N=500 --
+and an incident of exactly this shape already happened for real:
+`workitem_dispatch.py:86` records that at 51 boards, recall_board went
+from millisecond-scale to ~13 seconds, blowing straight through
+preflight's 12s liveness-probe timeout. **That was a regression only a
+full e2e test could catch**: in unit tests the store is a fake object
+that returns two records, so listing it 51 times is still
+millisecond-scale -- complexity problems don't show up on small
+fixtures.
 
-本文件就是那个"不能只用小夹具"的教训的解药:每次 CI 都跑 500 件合成数据,
-不是断言"应该很快",是**量**出来、**卡**上限。上限不达标 = 硬红,不是警告。
+This file is the antidote to that "you can't rely on small fixtures"
+lesson: every CI run generates 500 synthetic records, not to assert
+"this should be fast" but to actually **measure** it and **cap** the
+upper bound. Missing the cap is a hard failure, not a warning.
 
-## 为什么阈值定在这里
+## Why the threshold is set here
 
-ADR 0097 W2 实测(真实 sqlite,非 mock):N=500 时 `store.list()` 29.70 ms。
-CI runner 比本机慢、且可能与其他 job 抢 CPU,阈值放 3 倍余量到 150 ms ——
-仍然比改造前的 6.2 s 快 40 倍以上,不是"放到失去意义"的宽松。
+Empirical measurement (real sqlite, not mocked): at N=500,
+`store.list()` takes 29.70ms. CI runners are slower than a local
+machine and may compete for CPU with other jobs, so the threshold
+carries a 3x margin up to 150ms -- still more than 40x faster than the
+pre-rework 6.2s baseline, not a margin loosened into meaninglessness.
 """
 import copy
 import os
@@ -35,8 +43,9 @@ import oc_store as S  # noqa: E402
 from workitem_store import WorkItemStore  # noqa: E402
 
 N = 500
-# 3x 摸排实测(29.70ms)的余量,给 CI runner 的抖动留够空间,
-# 仍然比改造前 6.2s 的基线快 40 倍以上 —— 不是放水到失去意义的阈值。
+# 3x margin over the empirically measured 29.70ms, to leave enough room
+# for CI runner jitter -- still more than 40x faster than the pre-rework
+# 6.2s baseline, not a threshold loosened into meaninglessness.
 LIST_BUDGET_MS = 150
 GET_BY_ID_BUDGET_MS = 5
 
@@ -76,7 +85,7 @@ try:
     create_s = time.perf_counter() - t0
     print("创建 %d 件耗时: %.0f ms(不设闸,仅参考)" % (N, create_s * 1000))
 
-    # ── 闸 ① store.list():全量,无 mock,量的是真实 sqlite ──────────────────
+    # -- Gate 1. store.list(): full scale, no mocks, measuring real sqlite --------
     t0 = time.perf_counter()
     result = store.list()
     list_ms = (time.perf_counter() - t0) * 1000
@@ -86,7 +95,7 @@ try:
           len(result["items"]) == N and not result["errors"],
           (len(result["items"]), len(result["errors"])))
 
-    # ── 闸 ② status 收窄查询:live_boards() 依赖的正是这条路径 ──────────────
+    # -- Gate 2. status-narrowed query: this is exactly the path live_boards() depends on --------
     t0 = time.perf_counter()
     active_only = store.list(status="active")
     active_ms = (time.perf_counter() - t0) * 1000
@@ -96,7 +105,7 @@ try:
     check("② status 收窄结果数量正确",
           len(active_only["items"]) == expected_active, len(active_only["items"]))
 
-    # ── 闸 ③ get_by_id():曾经要遍历所有项目目录,现在是索引点查 ────────────
+    # -- Gate 3. get_by_id(): used to scan every project directory, now an indexed point lookup --------
     sample_id = "wi_scale%026d" % (N // 2)
     t0 = time.perf_counter()
     for _ in range(50):
