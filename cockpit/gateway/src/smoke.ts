@@ -3,9 +3,10 @@ import { loadConfig } from "./config.js";
 import { identityOf } from "./proxy.js";
 
 /**
- * gateway 冒烟 —— 纯函数部分,不起服务、不连网络。
- * 盯的是"转发前的判断"这一层:上游路径白名单、身份映射。
- * 真链路(gateway ↔ mock brain ↔ panel)由 one-creator 的 e2e/cases/tunnel-gateway 覆盖。
+ * Gateway smoke coverage — pure-function parts only, no service started, no
+ * network. Focused on the pre-forward decision layer: the upstream path
+ * allowlist and identity mapping. The real path (gateway to mock brain to
+ * panel) is covered by a separate e2e suite.
  */
 
 let pass = 0;
@@ -15,7 +16,8 @@ function chk(desc: string, cond: boolean, got?: unknown): void {
   else fails.push(`${desc}${got === undefined ? "" : `  | got: ${JSON.stringify(got)}`}`);
 }
 
-// —— 上游白名单(与 server.ts 同一份规则;这里复刻判断以便纯函数测)——
+// the upstream allowlist — the same rule as the server, replicated here so
+// it can be tested as a pure function
 const ALLOW = ["/mcp", "/cockpit/", "/bundle/", "/oc"];
 function upstreamPathOf(rawPath: string): string | null {
   if (!rawPath.startsWith("/")) return null;
@@ -34,7 +36,7 @@ chk("拒 /mcpx(前缀不等于精确匹配)", upstreamPathOf("/mcpx") === null);
 chk("拒路径穿越", upstreamPathOf("/cockpit/../../etc/passwd") === null);
 chk("拒绝对 URL(防 SSRF 跳板)", upstreamPathOf("http://evil.example/x") === null);
 
-// —— 身份映射 ——
+// identity mapping
 const cfg = loadConfig({
   OC_HAND_MAP: "tok-a:cc-mac,tok-b:codex-win",
   OC_BRAIN_URL: "http://127.0.0.1:8932/",
@@ -47,7 +49,7 @@ chk("未映射 token → hash 前缀(不回明文)", /^hand-[0-9a-f]{8}$/.test(i
 chk("身份里绝不含明文 token", !identityOf("tok-zzz", cfg).hand.includes("tok-zzz"));
 chk("无 token → anonymous", identityOf(null, cfg).hand === "anonymous");
 
-// —— 用户维度(实施计划 W1)——
+// the user dimension
 chk("私域解析出 user → 带进身份",
   identityOf("tok-x", cfg, { user: "carter", engine: "cc" }).user === "carter");
 chk("私域没给 user(legacy key)→ user 为空,**不猜、不兜底成创始人**",
@@ -60,8 +62,9 @@ chk("OC_HAND_MAP 仍能覆盖显示名,但覆盖不了 user",
   identityOf("tok-a", cfg, { user: "carter", engine: "cc" }).hand === "cc-mac"
   && identityOf("tok-a", cfg, { user: "carter", engine: "cc" }).user === "carter");
 
-// —— 准入换源(ADR 0072 终态:清单从 bus git 换成 <brain>/admission)——
-// 这段起一个本地 stub server:准入是这次改动的核心,不能只靠"编译过了"。
+// admission source: the list now comes from a live admission endpoint
+// rather than a bus git pull — this section starts a local stub server,
+// since admission is the crux of this design and deserves more than "it compiles"
 {
   const { createServer } = await import("node:http");
   const { isDev, verify, _resetCache } = await import("../../shared/admission.js");
@@ -73,7 +76,8 @@ chk("OC_HAND_MAP 仍能覆盖显示名,但覆盖不了 user",
 
   const srv = createServer((req, res) => {
     hits++;
-    // 不保持连接:否则 undici 的连接池会抱着 socket 不放,跟进程退出抢跑。
+    // no keep-alive — otherwise the HTTP client's connection pool holds the
+    // socket open and races the process exit
     const head = { "content-type": "application/json", connection: "close" };
     if (req.url !== "/admission") { res.writeHead(404, head).end("{}"); return; }
     if (mode === "500") { res.writeHead(503, head).end('{"error":"x"}'); return; }
@@ -93,14 +97,16 @@ chk("OC_HAND_MAP 仍能覆盖显示名,但覆盖不了 user",
   await verify(KEY, opts);
   chk("60s 内命中缓存,不重复打大脑", hits === before, `hits +${hits - before}`);
 
-  // 上游坏掉 → STALE_MS 内沿用上一份(理由见 shared/admission.ts 的 STALE_MS 注释)
+  // an upstream failure falls back to the previous list within the
+  // staleness window — see the staleness-constant comment in the shared
+  // admission module for why
   mode = "500";
   _resetCache();
   chk("清单取不到且无缓存 → fail-closed", !(await verify(KEY, opts)));
 
   mode = "ok";
   _resetCache();
-  await verify(KEY, opts);          // 先灌一份好的
+  await verify(KEY, opts);          // seed a good list first
   mode = "500";
   await new Promise((r) => setTimeout(r, 1));
   chk("清单取不到但有近期缓存 → 沿用(让代理层去报 503,而不是误报 401)",
@@ -109,12 +115,16 @@ chk("OC_HAND_MAP 仍能覆盖显示名,但覆盖不了 user",
   chk("未配 brainUrl 时不放行(也不崩)",
     !(await verify(KEY, { brainUrl: "", accessTokens: ["x"] })));
 
-  // —— 回归锁:2026-07-26 实测过的一个真实漏洞 ——
-  // 曾经 gateway 把 ADMISSION 写成 { brainUrl, accessTokens },没有 guardedElsewhere。
-  // 于是「没配 OC_ACCESS_TOKENS」被 isDev() 判成开发模式 → verify() 无条件返回 true。
-  // 而本服务默认绑 0.0.0.0、背后是私域大脑的全量读写:实测匿名无 token 即可
-  // 读全量快照、列 26 个工具、并成功写入真相源。DEPLOY.md 当时还恰好建议"token 不必写进 .env"。
-  // 下面三条把修复钉死,别再有人为了本地方便把 guardedElsewhere 拿掉。
+  // regression lock for a real, previously observed vulnerability: the
+  // gateway once built its admission config without the flag marking that
+  // it has its own separate gatekeeper, so an unconfigured access-token
+  // list was judged as dev mode and verification unconditionally passed.
+  // This service defaults to binding all interfaces, sitting in front of
+  // full private-side read/write access — an anonymous caller with no
+  // token could read the full snapshot, list every tool, and successfully
+  // write to the source of truth, while the deployment docs at the time
+  // happened to suggest the token was optional. The three checks below
+  // pin the fix down, so nobody removes that flag again for local convenience
   const gwLike = (env: NodeJS.ProcessEnv) => {
     const c = loadConfig(env);
     return { brainUrl: c.brainUrl, accessTokens: c.accessTokens, guardedElsewhere: !c.devOpen };
@@ -128,8 +138,9 @@ chk("OC_HAND_MAP 仍能覆盖显示名,但覆盖不了 user",
   chk("④ DEV_OPEN 只认 \"1\",不认 true/yes",
     !isDev(gwLike({ OC_GATEWAY_DEV_OPEN: "true" } as NodeJS.ProcessEnv)));
 
-  // —— 双形状清单(实施计划 W1)——
-  // 公网网关与私域大脑**不会同时发版**。只认新形状 → 大脑没升的那段时间全员 401。
+  // the dual-shape admission list: the public gateway and the private
+  // brain do not deploy together. Accepting only the new shape would 401
+  // everyone during the window before the brain upgrades
   const { _parseAdmission } = await import("../../shared/admission.js");
   const legacyDoc = { keys: [HASH] };
   const newDoc = { keys: [HASH], principals: [{ h: HASH, u: "carter", e: "cc" }] };
@@ -142,18 +153,22 @@ chk("OC_HAND_MAP 仍能覆盖显示名,但覆盖不了 user",
   chk("垃圾文档 → 空表(fail-closed,不放行)", _parseAdmission(null).size === 0
     && _parseAdmission({ principals: "not-an-array" }).size === 0);
 
-  // 等它真的关完再往下走:直接 close() 接 process.exit() 会跟 libuv 抢跑,
-  // 在 Windows 上报 UV_HANDLE_CLOSING 断言并给出一个非零退出码 —— 测试全过却报失败。
+  // wait for it to actually finish closing before continuing — closing and
+  // immediately exiting races the event loop internals and triggers an
+  // assertion failure on Windows, turning a fully passing test into a
+  // nonzero exit code
   await new Promise<void>((r) => srv.close(() => r()));
 }
 
-// ─────────────────────────────────────────────────────────────────────────────
-// ★★ 实施计划 W1 的**头号回归**:伪造的 `X-OC-Principal` 必须被剥掉。
+// the top regression risk in this identity work: a forged principal header
+// must be stripped.
 //
-// 这是整条身份链唯一的致命面 —— 漏了它,任何人加一行头就能以别人的身份读写私域。
-// 故这里不测 STRIP 集合的内容(那是白盒、会随重构失真),而是**跑一次真实转发**,
-// 断言上游实际收到了什么。上游收到什么才是唯一要紧的事实。
-// ─────────────────────────────────────────────────────────────────────────────
+// this is the one genuinely fatal spot in the whole identity chain — miss
+// it, and anyone can add a header claiming someone else's identity and read
+// or write the private side as them. Rather than testing the contents of an
+// internal strip-list (white-box, and would drift out of sync with a
+// refactor), this runs an actual forward and asserts what upstream actually
+// received — that is the only fact that matters
 {
   const { createServer } = await import("node:http");
   const { proxy } = await import("./proxy.js");
@@ -183,7 +198,7 @@ chk("OC_HAND_MAP 仍能覆盖显示名,但覆盖不了 user",
   await fetch(`http://127.0.0.1:${gwPort}/mcp`, {
     method: "POST",
     headers: {
-      // ↓↓ 全是攻击者可控的伪造 ↓↓
+      // everything below is attacker-controlled, forged input
       "x-oc-principal": "victim",
       "x-oc-hand": "somebody-elses-hand",
       "x-oc-face": "private",
@@ -204,8 +219,10 @@ chk("OC_HAND_MAP 仍能覆盖显示名,但覆盖不了 user",
   chk("★ 客户端 Authorization 不转给私域", received["authorization"] === undefined);
   chk("★ 客户端 Cookie 不转给私域", received["cookie"] === undefined);
 
-  // 匿名(无身份)时:**不发** principal 头,而不是发一个空串。
-  // 审计行里"声称了一个空身份"与"没声称"读起来完全不同,而审计是用来对账的。
+  // anonymous means no principal header sent at all, never an empty
+  // string — an audit line reading "claimed an empty identity" reads very
+  // differently from "claimed nothing," and audit trails exist to be
+  // reconciled against
   const gw2 = createServer((req, res) => {
     void proxy(req, res, "/mcp", { hand: "anonymous", user: "" }, gwCfg);
   });
@@ -226,6 +243,8 @@ chk("OC_HAND_MAP 仍能覆盖显示名,但覆盖不了 user",
 
 console.log(`gateway smoke: ${pass} 过 · ${fails.length} 败`);
 for (const f of fails) console.log(`  ✗ ${f}`);
-// 用 exitCode 而不是 process.exit():后者会在 fetch 的连接池还没收干净时强杀事件循环,
-// 在 Windows 上触发 libuv 断言,把一个全过的测试变成非零退出码。
+// sets exitCode rather than calling process.exit() directly, which would
+// force-kill the event loop before the fetch connection pool finishes
+// cleaning up and trigger an assertion failure on Windows, turning a fully
+// passing test into a nonzero exit code
 process.exitCode = fails.length === 0 ? 0 : 1;
