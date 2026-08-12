@@ -1,14 +1,18 @@
 import { defineConfig, devices } from "@playwright/test";
 
 /**
- * member(用户表背书)端到端配置 —— 实施计划 W0/W4/W5。
+ * The end-to-end config for a user-table-backed member.
  *
- * 与 `playwright.partner.config.ts` 的关键差别只有一处:**不配 `OC_PARTNER_USERS`**。
- * 这是刻意的 —— 它证明新的那条腿(登录问大脑 + 授权项目来自声明层 members)
- * **不依赖 env 里那份副本**。若哪天有人把 env 那条腿删了,这份配置照样绿;
- * 若有人不小心让新腿去读 env,这份配置会立刻红。
+ * The one key difference from the sibling non-founder e2e config: this
+ * one never configures the env-based user list. Deliberate — it proves
+ * the new path (login asking the private side, authorized projects
+ * sourced from the declaration layer's members field) does not depend on
+ * that env copy. If the env-based path were ever removed entirely, this
+ * config would still pass; if someone accidentally made the new path read
+ * from env instead, this config would fail immediately.
  *
- * 端口另开一套(5418/5420/5422),好让两份 e2e 可以并排跑而不抢端口。
+ * Uses its own set of ports so both e2e suites can run side by side
+ * without fighting over ports.
  */
 const browser = process.env.CI
   ? { ...devices["Desktop Chrome"] }
@@ -39,9 +43,10 @@ export default defineConfig({
       env: {
         OC_PANEL_PORT: "5420",
         OC_BRAIN_URL: "http://127.0.0.1:5422",
-        // ★ 刻意**不配** OC_PARTNER_USERS —— 见文件头。
-        //   但仍要配一个 founder 口令,否则 `principalLoginEnabled` 为假 = 登录整条腿关掉,
-        //   而我们要测的恰恰是"登录开着、但走的是用户表那条"。
+        // deliberately does not configure the env-based user list — see the
+        // module docstring. Still configures a founder password, though, or
+        // login would be disabled entirely, and what's actually being
+        // tested is login enabled but going through the user-table path
         OC_LOGIN_USER: "founder",
         OC_LOGIN_PASSWORD: "founder-e2e-password",
         OC_SESSION_SECRET: "member-e2e-session-secret",
