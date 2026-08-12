@@ -680,6 +680,10 @@ def loop(cfg, mcp, *, once=False):
             print(f"[oc run] {active.card.get('id')} → {outcome.get('sig')}")
 
     try:
+        # Presence must exist before the first claim attempt.  Otherwise a
+        # fallback Node can be denied by the very routing snapshot it is about
+        # to publish, producing one avoidable idle cycle after every restart.
+        _heartbeat(cfg, mcp, supervisor, state)
         while True:
             collect(supervisor.poll(mcp))
             had_work = False

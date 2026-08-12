@@ -66,6 +66,7 @@ roles:
   - {cc-plugin: wshobson/c4-architecture} # P1:C4 架构分层图
 - name: dev
   labels: {hand: claude-code, project: "*", division: engineering}
+  execution: {fallback_hands: [hermes]}
   description: "后端实现:修复 bug、实现业务逻辑/算法/API/数据库,挑顶票→choose-engine 委派 Claude Code/Codex→开 draft PR;【交付物】后端实现 / bugfix / draft-PR;【不做】写测试 / 改接口契约 / merge / 部署"
   bind:
   - {skill: autonomous-ai-agents}
@@ -186,6 +187,7 @@ roles:
   # ── gtm-marketing ──
 - name: content-writer
   labels: {hand: claude-code, project: "*", division: gtm-marketing}
+  execution: {fallback_hands: [hermes]}
   description: "内容创作:种草/科普/文案内容草稿,品牌嗓音"
   bind:
   - {skill: creative}
@@ -245,6 +247,7 @@ roles:
   - {cc-plugin: knowledge-work/customer-support}
 - name: researcher
   labels: {hand: claude-code, project: "*", division: strategy}
+  execution: {fallback_hands: [hermes]}
   description: "深度研究:对一个明确问题做多源检索+对抗核验+带引用综合(含市场/竞品/用户调研与分析,已并入 market-researcher),产出独立研究报告;只供证据不替人决策;【交付物】带引用的研究报告;【不做】执行 / 选型决断(供 architect)/ 产品决策(供 pm)/ 商务(供 sales)"
   bind:
   - {skill: research}

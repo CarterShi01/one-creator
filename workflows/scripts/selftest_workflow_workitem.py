@@ -1,6 +1,7 @@
 #!/usr/bin/env python3
 """Vendor-free contract tests for Workflow -> WorkItem -> Backlog root graphs."""
 
+import asyncio
 import os
 import sys
 
@@ -9,6 +10,7 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
 import workflow as W  # noqa: E402
 import idea_top3_to_workitem as IDEA  # noqa: E402
+import workflow_trigger as TRIGGER  # noqa: E402
 
 
 class FakeWorkItems:
@@ -71,6 +73,9 @@ def main():
         "version": 2,
         "description": "Ship one tested result",
         "project_ref": "project://one-creator",
+        "automation": {"mode": "mode-a",
+                       "preferred_hand_refs": ["hand://cc-core"],
+                       "allowed_hand_refs": ["hand://cc-core", "hand://hermes-core"]},
         "inputs": {"target": "default"},
         "tasks": [
             {"id": "build", "role": "dev", "skills": ["software-development"],
@@ -93,23 +98,32 @@ def main():
     check("unknown input override fails closed", unknown_input_rejected)
     workitems = FakeWorkItems()
     graphs = FakeGraphWriter()
+    wakes = []
     first = W.instantiate(
         wf, board="one-creator/wi_workflow-test", overrides={"target": "release"}, run_id="stable-run",
         workitems=workitems, graph_writer=graphs,
+        wake=lambda manifest: wakes.append(manifest["id"]),
     )
     second = W.instantiate(
         wf, board="one-creator/wi_workflow-test", overrides={"target": "release"}, run_id="stable-run",
         workitems=workitems, graph_writer=graphs,
+        wake=lambda manifest: wakes.append(manifest["id"]),
     )
 
     draft, actor, request_id = workitems.calls[0]
     children = graphs.calls[0]["children"]
     check("one WorkItem draft owns project and workflow ref",
           draft["project_ref"] == "project://one-creator"
-          and draft["execution_policy"]["workflow_ref"] == "workflow://contract-flow")
+          and draft["execution_policy"]["workflow_ref"] == "workflow://contract-flow"
+          and draft["autonomy"] == "mode-a"
+          and draft["execution_policy"]["preferred_hand_refs"] == ["hand://cc-core"]
+          and draft["execution_policy"]["allowed_hand_refs"]
+              == ["hand://cc-core", "hand://hermes-core"])
     check("workflow actor and arbitrary run id compile to stable UUID",
-          actor == "principal://workflow" and request_id == workitems.calls[1][2]
+          actor == "principal://founder" and request_id == workitems.calls[1][2]
           and W._request_uuid("contract-flow", "stable-run") == request_id)
+    check("durable graph completion emits only a best-effort Runner wake hint",
+          wakes == ["wi_workflow", "wi_workflow"])
     check("input identity is metadata-only digest",
           any(value.startswith("Workflow input digest: sha256:") for value in draft["constraints"])
           and "release" not in " ".join(draft["constraints"]))
@@ -132,7 +146,7 @@ def main():
     try:
         W.instantiate(
             wf, board="other", run_id="other", workitems=FakeWorkItems(),
-            graph_writer=FakeGraphWriter(),
+            graph_writer=FakeGraphWriter(), wake=lambda _manifest: None,
         )
         mismatch_rejected = False
     except ValueError:
@@ -153,6 +167,28 @@ def main():
     check("idea-top3 bounds WorkItem objective",
           len(large_workitems.calls[0][0]["objective"]) <= 8000
           and "[truncated by trigger adapter]" in large_workitems.calls[0][0]["objective"])
+
+    remote_calls = []
+
+    async def fake_brain(tool, arguments, url=None):
+        remote_calls.append((tool, arguments, url))
+        if tool == "workitem_create":
+            return {"ok": True, "deduped": False, "workitem": {
+                "id": "wi_remote", "project_ref": "project://idea-factory",
+                "runtime": {"root_card_ref": "kanban://idea-factory/unit/TASK-1"},
+            }}
+        return {"ok": True, "project": arguments["project"], "seq": 1}
+
+    original_call = TRIGGER.call_brain
+    TRIGGER.call_brain = fake_brain
+    try:
+        remote = asyncio.run(IDEA.create_remote(idea_payload, "http://brain"))
+    finally:
+        TRIGGER.call_brain = original_call
+    check("idea-top3 Hermes trigger delegates WorkItem authority and kick to Brain",
+          [call[0] for call in remote_calls] == ["workitem_create", "work_runner_kick"]
+          and remote["workitem"]["id"] == "wi_remote" and remote["root"] == "TASK-1"
+          and remote_calls[0][1]["request_id"] == idea["request_id"])
 
     source = open(os.path.join(HERE, "workflow.py"), encoding="utf-8").read()
     check("workflow no longer creates a completed anchor",

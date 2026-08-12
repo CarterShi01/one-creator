@@ -46,6 +46,8 @@ def policy_by_board(store=None, limit=2000):
         out[board] = {
             "workitem_id": manifest.get("id"),
             "autonomy": manifest.get("autonomy"),
+            "preferred_hand_refs": tuple(
+                str(ref) for ref in (policy.get("preferred_hand_refs") or []) if ref),
             "allowed_hand_refs": tuple(str(ref) for ref in (policy.get("allowed_hand_refs") or [])
                                        if ref),
         }

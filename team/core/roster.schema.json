@@ -158,6 +158,9 @@
         "labels": {
           "$ref": "#/$defs/labels"
         },
+        "execution": {
+          "$ref": "#/$defs/execution"
+        },
         "model": {
           "type": "string",
           "description": "per-role 模型覆盖(如 brain-model)。"
@@ -189,6 +192,20 @@
               }
             }
           }
+        }
+      }
+    },
+    "execution": {
+      "type": "object",
+      "description": "运行放置覆盖。原生 Hand 恒从 labels.hand 派生；这里只按顺序声明允许的 fallback Hand，不改变 Role 的能力物化轴。",
+      "additionalProperties": false,
+      "properties": {
+        "fallback_hands": {
+          "type": "array",
+          "maxItems": 8,
+          "uniqueItems": true,
+          "items": {"type": "string"},
+          "description": "原生 Hand 无健康容量时可消费新租约的 Hand，按数组顺序逐级降级。"
         }
       }
     }

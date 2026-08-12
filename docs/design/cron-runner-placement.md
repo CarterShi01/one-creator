@@ -149,10 +149,16 @@ dev = [claude-code(native), hermes(fallback-1)]
 
 - cron 只运行薄 wrapper；
 - wrapper 计算稳定周期 key，例如 `github-trending-weekly:2026-W33`；
-- `workflow.py instantiate --run-id <key>` 幂等创建 `mode-a` WorkItem/DAG；
-- producer 使用部署 principal 作为 `created_by_ref`，不能伪造 `principal://workflow` owner；
+- wrapper 只向 Brain MCP 提交固定模板名、稳定 run id 与已声明 inputs，不携带路径、board 或自由 prompt；
+- Brain 的 `work_workflow_start` 只接受仓库中校验通过的 `mode-a` 模板，并在自己的 Storage authority
+  内复用 `workflow.py` / `WorkItemService` 幂等创建 WorkItem/DAG；
+- producer 使用本次认证 principal 作为 `created_by_ref`，不能伪造 `principal://workflow` owner；
 - 成功落图后 best-effort `runner_kick(project)`；
 - Runner 按上述服务端 placement 自动推进。
+
+Hermes 容器按 Custody 设计只挂 Provider Home，不持有 `OC_STORAGE_ROOT`。因此不得为了让 cron 直写而给
+Hermes 补 Storage 挂载；`workflow_trigger.py → Brain MCP` 这道边界是架构要求，不是部署绕路。只有在
+Brain/Storage authority 所在环境做本地维护或离线验证时，才直接运行 `workflow.py instantiate`。
 
 ### 5.3 退役
 
@@ -179,17 +185,17 @@ Profile 不再拥有 cron 计划、Card 队列、并发、lease、重试或业�
 
 | 现有 job | 结论 |
 |---|---|
-| `github-trending-weekly` | Workflow producer；稳定 ISO week key、mode-a、kick |
-| `oc-self-evolution-weekly` | Workflow producer；同上 |
-| `team-builder-checkup-weekly` | Workflow producer；同上 |
-| `notebook-gardener-weekly` | Profile agent cron → 单卡 Workflow + 根级 producer |
-| `notebook-synth-weekly` | Profile agent cron → 单卡 Workflow + 根级 producer |
-| `wf-resume-watch` | 删除；Backlog DAG + Runner 已取代 checkpoint watcher |
-| `hermes-home-backup` | 删除；Provider Home 已不是 Git authority |
+| `github-trending-weekly` | 已迁移；根级 no-agent wrapper → Brain producer，稳定 ISO week key、mode-a、kick |
+| `oc-self-evolution-weekly` | 已迁移；同上 |
+| `team-builder-checkup-weekly` | 已迁移；同上 |
+| `notebook-gardener-weekly` | 已从 Profile agent cron 迁成单卡 Workflow + 根级 producer |
+| `notebook-synth-weekly` | 已从 Profile agent cron 迁成单卡 Workflow + 根级 producer |
+| `wf-resume-watch` | 已删除；Backlog DAG + Runner 已取代 checkpoint watcher |
+| `hermes-home-backup` | 已删除；Provider Home 已不是 Git authority |
 | `oc-learning-report` | 保留 no-agent Provider 本地确定性任务 |
 | `idea-factory-daily` | 保持暂停，待数据源决策，不借本次迁移擅自启用 |
-| `idea-top3-lark` | 保留 no-agent，修正导入后现场验证 |
-| `oc-reflux-reflect` | 先停止 cron 内直接 Agent fanout；迁成可审计 WorkItem producer 后再启用 |
+| `idea-top3-lark` | 保留 no-agent；导入已修正并现场运行成功 |
+| `oc-reflux-reflect` | 已暂停；迁成可审计 WorkItem producer 后才能恢复 |
 
 ## 8. 失败语义与可观测性
 

@@ -25,6 +25,10 @@ trigger:
   type: cron
   expr: "0 9 * * 5"                 # 周五 09:00(周一是 team-builder 的队形体检)
 
+automation:
+  mode: mode-a
+  allowed_hand_refs: [hand://hermes-core]
+
 inputs:
   checkup: "python3 /one-creator/project/project-ops/checkup.py"
   feishu: "python3 /one-creator/brain-mcp/offline/housekeeping/lark_notify.py send"

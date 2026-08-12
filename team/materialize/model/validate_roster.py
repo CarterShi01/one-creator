@@ -370,6 +370,14 @@ def main():
         hand = rres.effective_labels(role, defaults).get("hand")
         if not hand or hand == "none" or hand not in known_hands:
             errs.append(f"[hand] {role.get('name')} 未显式归属已声明 Hand:{hand!r}")
+        fallbacks = ((role.get("execution") or {}).get("fallback_hands") or [])
+        if len(fallbacks) != len(set(fallbacks)):
+            errs.append(f"[placement] {role.get('name')}.execution.fallback_hands 有重复值")
+        for fallback in fallbacks:
+            if fallback not in known_hands:
+                errs.append(f"[placement] {role.get('name')} fallback Hand 未声明:{fallback!r}")
+            if fallback == hand:
+                errs.append(f"[placement] {role.get('name')} fallback 不得重复原生 Hand:{hand!r}")
 
     # 别铺平软门(原 capability-scope.flat_expose_max,ADR 0034 移到这里按 role 算):
     # 单角色暴露的 tool(mcp+toolset)过多 = 拖累推理,warn 非 fail。

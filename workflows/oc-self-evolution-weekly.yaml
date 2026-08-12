@@ -10,6 +10,10 @@ trigger:
   type: cron
   expr: "0 10 * * 1"                 # 每周一 10:00(错开 github-trending 的 09:00)
 
+automation:
+  mode: mode-a
+  allowed_hand_refs: [hand://cc-core, hand://hermes-core]
+
 inputs:
   per_topic: 5
   notebook_dir: "/notebook/knowledge/oc-evolution"              # 报告落盘路径(容器内 /notebook)

@@ -229,6 +229,12 @@ requested_autonomy: mode-a
 Trigger 只绑定本次参数，Brain 负责实例化 WorkItem 与 DAG。不要让 Resident Agent 每次从零规划同一
 流程。若输入无法预先分类，第一张 Card 可以是低风险 triage；风险分支必须进入明确的人工门。
 
+当前固定入口是 `work_workflow_start(name, run_id, inputs)`：它只接受仓库中校验通过的 `mode-a`
+模板，调用者不能提供文件路径、board 或自由 prompt。Hermes cron/webhook 通过薄
+`workflow_trigger.py` 调该入口；真正的 `WorkItemService`/Backlog 写入留在挂有 Storage 的 Brain。
+这保持了 Provider Custody 边界：Hermes 只挂自己的 Provider Home，不因承担触发职责而获得业务
+Storage authority。
+
 ### 4.3 Kick 只是降延迟
 
 WorkItem/DAG 落地成功后，Producer 调用 Brain 的 `work_runner_kick(project)` 推进单调水位；Runner 的
@@ -725,6 +731,8 @@ CC/Codex另造第二套安装命令，也不得把凭证纳入bundle。
 | `oc run`分发 | CLI、bundle、`~/.oc/runner`、systemd/Windows保持兼容；核心机已原位升级安装 | 其他OS/机器随实际启用验证 |
 | Runner Core | Registry + Supervisor + bounded Worker Pool；Core统一Brain终态/HITL回写 | 长周期生产观测 |
 | Brain协议 | automated policy/limit/renew/checkpoint/reconcile均已注册到Hand面；真实Card已完成checkpoint/ack | 长时与异常鉴权演练 |
+| Execution placement | Role 原生 Hand + 显式 `fallback_hands` 与 Runner presence 在服务端合取；preferred/allowed seat、project、health、capacity、owned lease 均已覆盖 | 继续积累跨机故障回执 |
+| Workflow producer | `work_workflow_start` 在 Brain 内幂等落 mode-a WorkItem/DAG 并 kick；五条核心机 cron 已迁移为固定模板薄触发器 | reflux 迁成 Workflow 后再恢复 |
 | Hermes Driver | start/observe/cancel/recover并只返回归一outcome | 真实Gateway长跑演练 |
 | HITL | Brain持久pending+answer；Runner可热attach，404时冷启动 | live/dead两档在线验收 |
 | Driver插件 | Hermes/Gateway ACP + CC print/Codex exec程序化JSON Driver；Codex自动Card与CC真实登录态回显均成功 | 继续积累真实负载回执 |

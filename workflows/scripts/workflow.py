@@ -178,6 +178,31 @@ def validate_workflow(wf, roles, skills, *, project_refs=None, path=""):
         if name != stem:
             warns.append(f"{tag}name『{name}』≠ 文件名『{stem}』(建议一致,便于检索)")
 
+    trigger_type = str((wf.get("trigger") or {}).get("type") or "manual")
+    automation = wf.get("automation") or {}
+    if not isinstance(automation, dict):
+        errs.append(f"{tag}automation 必须是对象")
+        automation = {}
+    mode = automation.get("mode")
+    if mode is not None and mode not in {"mode-a", "mode-b"}:
+        errs.append(f"{tag}automation.mode 只支持 mode-a/mode-b")
+    if trigger_type in {"cron", "event"} and mode != "mode-a":
+        errs.append(f"{tag}{trigger_type} Workflow 必须显式 automation.mode=mode-a")
+    preferred = automation.get("preferred_hand_refs") or []
+    allowed = automation.get("allowed_hand_refs") or []
+    for field, refs in (("preferred_hand_refs", preferred), ("allowed_hand_refs", allowed)):
+        if not isinstance(refs, list):
+            errs.append(f"{tag}automation.{field} 必须是列表")
+            continue
+        if len(refs) != len(set(refs)):
+            errs.append(f"{tag}automation.{field} 不得重复")
+        for ref in refs:
+            if not re.fullmatch(r"hand://[A-Za-z0-9][A-Za-z0-9._~/-]{0,254}", str(ref or "")):
+                errs.append(f"{tag}automation.{field} 含非法 HandRef:{ref!r}")
+    if isinstance(preferred, list) and isinstance(allowed, list) and allowed \
+            and not set(preferred) <= set(allowed):
+        errs.append(f"{tag}automation.preferred_hand_refs 必须是 allowed_hand_refs 子集")
+
     tasks = wf.get("tasks")
     if not isinstance(tasks, list) or not tasks:
         errs.append(f"{tag}tasks 必须是非空列表")
@@ -274,6 +299,7 @@ def _workitem_draft(wf, project_ref, inputs):
         "Workflow template: %s v%s" % (name, wf.get("version", 1)),
         "Workflow input digest: sha256:%s" % digest,
     ]
+    automation = wf.get("automation") if isinstance(wf.get("automation"), dict) else {}
     return {
         "title": (wf.get("title") or "Workflow: %s" % name)[:160],
         "objective": wf.get("description") or "Complete workflow %s" % name,
@@ -291,10 +317,40 @@ def _workitem_draft(wf, project_ref, inputs):
             "coordinator_role_ref": "agent://%s" % coordinator,
             "required_role_refs": ["agent://%s" % role for role in roles],
             "allowed_role_refs": role_refs,
-            "preferred_hand_refs": [], "allowed_hand_refs": [],
+            "preferred_hand_refs": list(automation.get("preferred_hand_refs") or []),
+            "allowed_hand_refs": list(automation.get("allowed_hand_refs") or []),
             "workflow_ref": "workflow://%s" % name,
         },
+        "autonomy": automation.get("mode"),
     }
+
+
+def _producer_actor():
+    """Workflow is provenance, never a fake tenant owner."""
+    try:
+        import storage_port
+        principal = storage_port.principal()
+    except Exception:  # noqa: BLE001 -- offline CLI keeps the deployment default
+        principal = os.environ.get("OC_MCP_PRINCIPAL") or "founder"
+    return "principal://%s" % str(principal).replace("principal://", "", 1)
+
+
+def _wake_runners(manifest):
+    """Best-effort wake hint after the authoritative graph is durable."""
+    try:
+        import runner_node
+        owner_ref = str(manifest.get("created_by_ref") or _producer_actor())
+        owner = owner_ref.replace("principal://", "", 1)
+        project = str(manifest.get("project_ref") or "").replace("project://", "", 1)
+        return runner_node.kick(owner, project)
+    except Exception as error:  # noqa: BLE001 -- polling remains the correctness path
+        return {"ok": False, "error": "%s:%s" % (type(error).__name__, error)}
+
+
+def _wire_runtime():
+    """Bind the same Storage/Backlog ports as the Brain service composition root."""
+    import wiring
+    wiring.wire(required_storage=True)
 
 
 def _task_brief(manifest, workitem_ref, item):
@@ -310,7 +366,8 @@ def _task_brief(manifest, workitem_ref, item):
 
 
 def instantiate(wf, *, board=None, project_ref=None, overrides=None, run_id=None,
-                dry=False, workitems=None, graph_writer=None):
+                dry=False, workitems=None, graph_writer=None, wake=None,
+                created_by_ref=None):
     """Create one WorkItem and instantiate the template into its native root graph."""
     name = wf["name"]
     version = wf.get("version", 1)
@@ -359,12 +416,14 @@ def instantiate(wf, *, board=None, project_ref=None, overrides=None, run_id=None
     effective_project = project_ref or wf.get("project_ref")
     if not effective_project:
         raise ValueError("project_ref is required for workflow instantiation")
+    use_default_wake = workitems is None
     if workitems is None:
+        _wire_runtime()
         from workitem_service import WorkItemService
         workitems = WorkItemService()
     created = workitems.create_with_root(
         _workitem_draft(wf, effective_project, inputs),
-        "principal://workflow", request_id)
+        created_by_ref or _producer_actor(), request_id)
     manifest = created["workitem"]
     actual_board = manifest["runtime"]["board_ref"][len("kanban://"):]
     if board and board != actual_board:
@@ -392,9 +451,10 @@ def instantiate(wf, *, board=None, project_ref=None, overrides=None, run_id=None
         board=actual_board)
     if graph.get("error"):
         raise RuntimeError(graph["error"])
+    kick = wake(manifest) if callable(wake) else (_wake_runners(manifest) if use_default_wake else None)
     return {"workitem": manifest, "root": root_id, "tasks": graph["tasks"],
             "deduped": bool(created["deduped"] or graph.get("deduped")),
-            "request_id": request_id}
+            "request_id": request_id, "kick": kick}
 
 
 # ── CLI ──────────────────────────────────────────────────────────────────

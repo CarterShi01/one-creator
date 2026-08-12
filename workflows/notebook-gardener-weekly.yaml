@@ -1,0 +1,36 @@
+name: notebook-gardener-weekly
+version: 1
+project_ref: project://notebook-manager
+description: 每周巡检 Notebook 项目工作区的孤儿、断链、重复、缺标签与陈旧内容，只新增一份园丁报告。
+coordinator_role: notebook-gardener
+
+trigger:
+  type: cron
+  expr: "0 9 * * 1"
+
+automation:
+  mode: mode-a
+  preferred_hand_refs: [hand://hermes-core]
+  allowed_hand_refs: [hand://hermes-core]
+
+success_criteria:
+  - 在当前 Notebook 项目工作区的 .meta/gardener/ 新增本周园丁报告
+  - 报告中的每条发现包含文件位置与一条明确建议
+  - 没有改写、移动或删除任何既有笔记
+
+constraints:
+  - 只在 Runner 提供的当前 Notebook 项目 worktree 内行动
+  - 只诊断和建议，不对外发送
+
+defaults:
+  workspace: scratch
+
+tasks:
+  - id: inspect
+    role: notebook-gardener
+    skills: [notebook-gardening]
+    prompt: |
+      按 notebook-gardening 手艺巡检当前 Notebook 项目 worktree：检查孤儿、断链、重复、缺标签、
+      陈旧未提升、该连未连。只新增 `.meta/gardener/report-<当天 YYYY-MM-DD>.md`，逐条写
+      `文件:行`、证据和一句建议。严禁使用绝对 `/notebook` 路径绕过 worktree，严禁改写、删除、
+      移动任何已有笔记；不写项目外文件，不发送外部消息。

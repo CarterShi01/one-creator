@@ -304,15 +304,38 @@ def role_hand(role):
     return h
 
 
-def external_executor(role):
-    """role → 需要外部拉取的执行手。
+def role_placements(role):
+    """Role 的有序执行放置：原生 ``labels.hand`` + 显式 fallback。
 
-    Hermes 由 Gateway/定时/外部事件显式启动 resident run，不经
-    `/work` 拉卡；因此这一个“执行平面选择器”才对 Hermes 返回 None。
-    这是 lifecycle 差异，不是身份或业务权威差异。
+    原生层只从硬轴派生，避免在 ``execution`` 里复制第二份 truth。未知 Role、
+    陈旧 Hand 或非法重复由 Team validator 拦；运行期仍做去重并 fail closed。
     """
-    hand = role_hand(role)
-    return None if hand in (None, "hermes") else hand
+    r = next((x for x in _load_roster() if x.get("name") == role), None)
+    if not r:
+        return []
+    native = role_hand(role)
+    if not native:
+        return []
+    execution = r.get("execution") if isinstance(r.get("execution"), dict) else {}
+    ordered = [native]
+    for hand in execution.get("fallback_hands") or []:
+        value = str(hand or "").strip()
+        if value and value not in ordered:
+            ordered.append(value)
+    return [
+        {"hand": hand, "kind": "native" if index == 0 else "fallback",
+         "priority": index}
+        for index, hand in enumerate(ordered)
+    ]
+
+
+def external_executor(role):
+    """Compatibility name for the Role's native Runner executor.
+
+    Hermes now consumes the same Brain pull/lease plane as CC/Codex.  Resident
+    lifecycle only produces work; it no longer excludes Hermes Roles here.
+    """
+    return role_hand(role)
 
 
 def roles_for_hand(hand):

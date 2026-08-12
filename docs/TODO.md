@@ -103,6 +103,10 @@ auto-company 那批提案已有出处(见「目标层/组合层治理」节的�
   进程重启后同卡续跑、worktree保持clean，最终WorkItem带Artifact Index正式`accepted`；Claude登录态Driver
   已真实精确回显并捕获session。该演练还修复了`work_context`迁移后只返`body`导致Runner收到
   `Context: None`的问题，Brain现编译DESCRIPTION+INHERITED+NOTES，Runner保留滚动升级回退。
+  2026-08-12 又完成 Role execution placement：`labels.hand` 仍是原生能力轴，
+  `execution.fallback_hands` 只提供显式有序降级；Brain 在 claim 前联算 WorkItem policy、Role placement
+  与 `runner_node` freshness/health/capacity/project，鲜活自有 lease 不搬家。三个核心 Node 的在线投影
+  已进入 Cockpit snapshot，Hermes Runner 同时消费 `one-creator` 与 `notebook-manager`。
 - **剩余缺口**:仍需跑>默认lease时长续租、lease被取代、HITL live/dead、Hermes Gateway长跑与真实高并发负载；
   更高风险流程仍需在worktree外叠加容器sandbox。
 - **下一步**:按`automation-runner.md` §19逐条补长时/故障矩阵并留回执；持续观察三个已启用Node，
@@ -353,11 +357,17 @@ auto-company 那批提案已有出处(见「目标层/组合层治理」节的�
 - **引用**:[ADR 0082](adr/0082-reach-tiering-open-controlled-uncontrolled-surfaces.md) · [`docs/design/system-topology.md`](design/system-topology.md) §7 · [`docs/remote-access.md`](remote-access.md)
 
 ### Hermes cron 的 job payload 锁成模板闭集(ADR 0082 前置)
-- **状态**:☐ 未做
+- **状态**:🟡 业务自动化链已收口；通用 cron CRUD 自由 prompt 仍待封闭
 - **归属**:architect
-- **堵点/why**:cron 条目本身结构化(形可控),但**定时直接触发、无人在环**—— 若 payload 允许自由 prompt,该字段实为不可控面。未锁前 cron 整面按不可控处置,不得穿透。
-- **下一步**:盘 Storage `provider.hermes.home/cron/jobs.json` 的**当前** job 集合与 payload 形式；
-  旧台账的“7 job”不再当现状。判断哪些能收成模板闭集，不能收的继续按不可控面处理。
+- **当前事实**:2026-08-12 已盘点并迁移运行态。业务 Agent cron 不再携带自由 prompt 或在 Profile 内直跑；
+  五条根级 no-agent wrapper 只提交仓库固定 Workflow 名、稳定周期 run id 与已声明 inputs，Brain
+  `work_workflow_start` 只接受校验通过的 `mode-a` 模板，并在 Storage authority 内落 WorkItem/DAG。
+  当前根级 9 job = 7 active（5 Workflow producer + learning report + idea top-3 Lark）和 2 paused
+  （idea factory + reflux）；失效 backup/watcher 已删除，Notebook 两条 Profile cron 已删除。
+- **剩余堵点**:Hermes 通用 `cron_create/update` 与原生 job schema 仍允许自由 `prompt`；虽然当前业务集合
+  已安全收口，能力面本身还不是模板 enum，因此 ADR 0082 的一般性前置尚未完全满足。
+- **下一步**:把 Brain cron 写面改成具名模板/脚本闭集或只允许已安装 no-agent script，拒绝自由 prompt；
+  在此之前不把通用 cron 写面开放到公网 Bot。
 - **引用**:[ADR 0082](adr/0082-reach-tiering-open-controlled-uncontrolled-surfaces.md) §4
 
 ### 私域不可控面(chat / founder-ambient / 记忆写入)—— 本轮只标记不做

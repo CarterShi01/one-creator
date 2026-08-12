@@ -373,6 +373,7 @@ def role_view(role, roster):
     defaults = roster.get("defaults", {}) or {}
     labels = effective_labels(role, defaults)
     res = resolve_resources(role, roster)
+    execution = role.get("execution") if isinstance(role.get("execution"), dict) else {}
     return {
         "name": role.get("name"),
         "hand": labels.get("hand"),
@@ -380,6 +381,9 @@ def role_view(role, roster):
         "division": labels.get("division"),
         "model": role.get("model") or defaults.get("model"),
         "description": (role.get("description") or "").strip(),
+        "execution": {
+            "fallback_hands": list(execution.get("fallback_hands") or []),
+        },
         "skills": res["skill"],
         "mcp": res["mcp"],
         "plugins": res["cc-plugin"],

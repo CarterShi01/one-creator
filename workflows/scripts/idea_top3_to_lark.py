@@ -22,7 +22,7 @@ import urllib.request
 # 复用现成的飞书发送模块
 _HERE = os.path.dirname(os.path.abspath(__file__))
 _REPO = os.path.dirname(os.path.dirname(_HERE))  # workflows/scripts → repo 根
-sys.path.insert(0, os.path.join(_REPO, "brain-mcp", "bridge", "housekeeping"))
+sys.path.insert(0, os.path.join(_REPO, "brain-mcp", "offline", "housekeeping"))
 import lark_notify  # noqa: E402
 
 IDEA_PAGE = "https://idea.enjoyapier.cloud"       # 人可点开看详情的页面

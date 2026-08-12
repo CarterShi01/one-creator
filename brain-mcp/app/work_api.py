@@ -220,6 +220,27 @@ async def scope_visible(io, ctx, project, board, tool):
 
 def register(mcp, *, io, persona=None):
     @mcp.tool()
+    async def work_workflow_start(name: str, run_id: str, inputs: dict | None = None,
+                                  ctx: Context | None = None) -> dict:
+        """幂等启动一个仓库已声明的 mode-a Workflow。
+
+        cron/webhook/Resident sensing 只提交 ``name + stable run_id + inputs``；Brain 在
+        Storage authority 内创建 WorkItem/root DAG 并 best-effort 唤醒 Runner。不能传路径、
+        任意 prompt 或 board，非 mode-a/校验失败的模板一律拒绝。周期任务的 run_id 必须稳定，
+        例如 ``github-trending-weekly:2026-W33``。
+        """
+        if VIEWER.is_anonymous():
+            return VIEWER.deny("work_workflow_start")
+        import workflow_adapter
+        try:
+            return await io(workflow_adapter.instantiate, name, run_id, inputs, VIEWER.resolve())
+        except workflow_adapter.WorkflowProducerError as error:
+            return {"ok": False, "error": str(error), "workflow": str(name or "")}
+        except Exception as error:  # noqa: BLE001 -- do not expose Storage/filesystem internals
+            return {"ok": False, "error": "workflow-runtime-unavailable",
+                    "detail": type(error).__name__, "workflow": str(name or "")}
+
+    @mcp.tool()
     async def work_next(project: str | None = None, board: str | None = None,
                         executor: str | None = None,
                         automated: bool = False, limit: int | None = None,

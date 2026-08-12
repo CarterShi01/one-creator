@@ -500,6 +500,9 @@ async def _capacity_before_lease():
     class Policy:
         filter_automated = staticmethod(lambda cards, hand_ref=None: (cards, {}))
 
+    class Routing:
+        filter_by_placement = staticmethod(lambda cards, **kwargs: (cards, {}))
+
     class Lease:
         TTL = 2700
 
@@ -521,7 +524,7 @@ async def _capacity_before_lease():
         automated=True, runner_id="runner-a", limit=1,
         K_mod=Kanban, P_mod=Scope, REACH_mod=Reach,
         VIEWER_mod=Viewer, LEASE_mod=Lease, BOARDS_mod=Boards,
-        DISPATCH_mod=Dispatch, POLICY_mod=Policy)
+        DISPATCH_mod=Dispatch, POLICY_mod=Policy, ROUTING_mod=Routing)
     return out, leased_inputs, leased_holders
 
 

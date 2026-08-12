@@ -36,7 +36,7 @@ labels:
 
 - `hand: hermes`: 真实归属 Hermes Hand。
 - `role_hand(role)`: 返回真实 Hand，Hermes Role 返回 `hermes`。
-- `external_executor(role)`: 只表示是否进 CC/Codex 拉卡面；Hermes 返回 `None`。
+- `external_executor(role)`: 兼容名，返回 Role 原生 Hand；Hermes/CC/Codex 都进入统一 Runner 拉卡面。
 
 ## 3. Hermes 在 Team 中的精确位置
 

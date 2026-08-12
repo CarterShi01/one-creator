@@ -1,6 +1,6 @@
 # Cron 迁移与 Runner 自动降级实施执行文档
 
-> 状态：执行中
+> 状态：已完成（2026-08-12）
 >
 > 基线：2026-08-12 `master`
 > 设计：[`../design/cron-runner-placement.md`](../design/cron-runner-placement.md)
@@ -48,64 +48,65 @@
 
 ### P1 — Team Execution Placement
 
-- [ ] `roster.schema.json` 增加 Role `execution.fallback_hands`；
-- [ ] resolver 的 role view 暴露 execution；
-- [ ] `validate_roster.py` 校验 fallback Hand 外键、唯一性与非原生；
-- [ ] `team_tools.role_placements(role)` 派生原生 + fallback 顺序；
-- [ ] 给需要 mode-a 自动降级的 CC Role 显式增加 Hermes fallback；
-- [ ] 补 Team selftest。
+- [x] `roster.schema.json` 增加 Role `execution.fallback_hands`；
+- [x] resolver 的 role view 暴露 execution；
+- [x] `validate_roster.py` 校验 fallback Hand 外键、唯一性与非原生；
+- [x] `team_tools.role_placements(role)` 派生原生 + fallback 顺序；
+- [x] 给需要 mode-a 自动降级的 CC Role 显式增加 Hermes fallback；
+- [x] 补 Team selftest。
 
 验收：未声明 fallback 的 Role 不会被其他 Hand 领取；`dev` 的原生层仍是 Claude Code。
 
 ### P2 — Brain 服务端路由
 
-- [ ] 统一候选面纳入所有合法 Role（包括 Hermes）；
-- [ ] 增加 runner routing 模块，复用 `runner_node.list_nodes`；
-- [ ] schedulable 判据覆盖 freshness/health/capacity/project/allowed seat；
-- [ ] 支持 WorkItem preferred seat；
-- [ ] 新卡按第一可用 placement 层选择；
-- [ ] 已由本 Runner 持有的鲜活 lease 绕过重新放置，但仍过 mode-a/allow-list 硬门；
-- [ ] Runner 首轮 poll 前先 heartbeat；
-- [ ] 领取响应公开聚合 routing counters；
-- [ ] 补 native/fallback/recovery/offline/capacity 测试。
+- [x] 统一候选面纳入所有合法 Role（包括 Hermes）；
+- [x] 增加 runner routing 模块，复用 `runner_node.list_nodes`；
+- [x] schedulable 判据覆盖 freshness/health/capacity/project/allowed seat；
+- [x] 支持 WorkItem preferred seat；
+- [x] 新卡按第一可用 placement 层选择；
+- [x] 已由本 Runner 持有的鲜活 lease 绕过重新放置，但仍过 mode-a/allow-list 硬门；
+- [x] Runner 首轮 poll 前先 heartbeat；
+- [x] 领取响应公开聚合 routing counters；
+- [x] 补 native/fallback/recovery/offline/capacity 测试。
 
 验收：primary online 时 fallback 领不到；primary offline/blocked/full 时显式 fallback 可领；旧 lease 不搬家。
 
 ### P3 — Workflow 自动化生产契约
 
-- [ ] Workflow schema validator 支持 `automation.mode/preferred_hand_refs/allowed_hand_refs`；
-- [ ] WorkItem draft 写入 autonomy 与 Hand policy；
-- [ ] producer owner 使用部署 principal；
-- [ ] 实例化成功后 best-effort runner kick；
-- [ ] cron wrapper 使用稳定 ISO 周期 run id，不再传错误的项目板 `--board`；
-- [ ] cron/event 自动流程补 mode-a 声明；
-- [ ] 补幂等、owner、policy、kick 测试。
+- [x] Workflow schema validator 支持 `automation.mode/preferred_hand_refs/allowed_hand_refs`；
+- [x] WorkItem draft 写入 autonomy 与 Hand policy；
+- [x] producer owner 使用认证 principal；
+- [x] 增加 `work_workflow_start`：Hermes 只提交固定模板/run id，Brain 在 Storage authority 内实例化；
+- [x] 实例化成功后 best-effort runner kick；
+- [x] cron wrapper 使用稳定 ISO 周期 run id，不再传错误的项目板 `--board`；
+- [x] cron/event 自动流程补 mode-a 声明；
+- [x] 补幂等、owner、policy、kick 与 Producer 边界测试。
 
 验收：同一周触发两次只产生一个 WorkItem/root graph，且 founder Runner 可见。
 
 ### P4 — Cron 迁移与清理
 
-- [ ] 新增 notebook gardener/synthesizer 单卡 Workflow 与薄 wrapper；
-- [ ] 安装/更新 Git 中有 authority 的 cron wrapper 到 Provider Home；
-- [ ] 用 CLI 注册两条根级 no-agent producer；
-- [ ] 用 CLI 删除两条 Profile agent cron；
-- [ ] 删除 `wf-resume-watch`；
-- [ ] 删除失效的 `hermes-home-backup`；
-- [ ] 修复并运行 `idea-top3-lark`；
-- [ ] 三条既有 weekly producer 手工触发一次验证幂等；
-- [ ] 暂停旧 `oc-reflux-reflect`，以免继续绕过 WorkItem 直接运行 Agent；后续只在 producer 迁完后恢复。
+- [x] 新增 notebook gardener/synthesizer 单卡 Workflow 与薄 wrapper；
+- [x] 安装/更新 Git 中有 authority 的 cron wrapper 到 Provider Home；
+- [x] 用 CLI 注册两条根级 no-agent producer；
+- [x] 用 CLI 删除两条 Profile agent cron；
+- [x] 删除 `wf-resume-watch`；
+- [x] 删除失效的 `hermes-home-backup`；
+- [x] 修复并运行 `idea-top3-lark`；
+- [x] 五条 weekly producer 手工触发并验证成功，同周期重复触发返回 `deduped=true`；
+- [x] 暂停旧 `oc-reflux-reflect`，以免继续绕过 WorkItem 直接运行 Agent；后续只在 producer 迁完后恢复。
 
 验收：启用 job 中无已知必然失败项；Profile job 清零；业务 agent 不在 cron 进程直接运行。
 
 ### P5 — 验证、部署与收口
 
-- [ ] Team/Workflow/Brain/Runner 相关 selftest 全绿；
-- [ ] 部署 Brain/Runner/cron wrapper；
-- [ ] 三个核心 Runner Node 均在线且 health/capacity 正常；
-- [ ] 建立 throwaway mode-a WorkItem 验证 native 与 fallback，再清理测试数据；
-- [ ] Cockpit snapshot 可见 Runner 状态；
-- [ ] 更新 `docs/design/README.md`、`automation-runner.md`、`SCHEMA.md`、`TODO.md`；
-- [ ] 检查 git diff、提交并推送 `master`。
+- [x] Team/Workflow/Brain/Runner 相关 selftest 全绿；
+- [x] 部署 Brain/Runner/cron wrapper；
+- [x] 三个核心 Runner Node 均在线且 health/capacity 正常；
+- [x] 现场 mode-a Workflow 验证原生 Hermes placement，且 `researcher` 在 CC 满载时由 Hermes fallback 领取；
+- [x] Cockpit snapshot 可见 Runner 状态；
+- [x] 更新 `automation-runner.md`、`SCHEMA.md`、`TODO.md` 与本设计/执行文档；
+- [x] 检查 git diff、提交并推送 `master`。
 
 ## 3. 回滚与安全
 
@@ -117,5 +118,16 @@
 
 ## 4. 实施记录
 
-实施中逐阶段把 `[ ]` 更新为 `[x]`，并在最终提交前记录：测试命令、部署 commit、Runner Node 快照、
-cron 最终清单与已知未启用项。若任何步骤未验收，不得把本文状态改为完成。
+2026-08-12 核心机实施回执：
+
+- Brain/Hermes/Runner 已按当前 checkout 重建；Hermes Runner 同时声明 `one-creator` 与
+  `notebook-manager`，Notebook 仓以 `/notebook` 挂载；
+- `work_runner_nodes` 与 `/cockpit/snapshot` 均显示 `hermes-core-01`、`core-claude-login-01`、
+  `core-codex-login-01` 在线，`health=ok`，容量投影正常；
+- 根 cron 最终为 7 条 active（5 条 Workflow producer、learning report、idea top-3 Lark）和
+  2 条 paused（idea factory、reflux）；Notebook 两个 Profile job 均为零；
+- 五条 Workflow producer 本轮运行均为 `ok`；同一 notebook 周期二次触发得到同一 request/WorkItem，
+  `deduped=true`；`idea-top3-lark` 修复后现场运行 `ok`；
+- `selftest_team`、`selftest_runner_routing`、`selftest_work_dispatch`、`selftest_workflow_producer`、
+  Workflow WorkItem/validator/persona/layering 等专项测试通过；`brain-mcp/run-selftests.sh` 全绿，
+  Team roster `--regen` 一致性闸通过，Workflow 9/9 校验通过。
