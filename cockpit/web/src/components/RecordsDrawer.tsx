@@ -8,22 +8,29 @@ import { EmptyState } from "./States";
 import { RefLink } from "./RefLink";
 
 /**
- * 回执历史(原「记录」一级频道)—— 现为「任务」页的二级抽屉。
+ * Receipt history, formerly a top-level channel, now a secondary drawer on
+ * the tasks page.
  *
- * 降级的判据:它回答的是「**已经发生了什么**」,而左栏四项(收件箱 · 行动 | 任务 · 定时)
- * 全是「**现在要你怎样 / 现在正在怎样**」。历史是查证时才进的面,不是每天扫的面 ——
- * 一级位是创始人带宽的固定尺寸(ADR 0062),放一个低频面在那里,等于把高频面挤下去。
+ * The demotion criterion: it answers "what already happened," while the
+ * four left-column entries all answer "what do you need to do now / what's
+ * happening right now." History is a surface for verification, not
+ * something scanned daily — a top-level slot is fixed-size founder
+ * bandwidth, and putting a low-frequency surface there crowds out a
+ * high-frequency one.
  *
- * ★ **只降导航,不降数据面**:`snapshot.records` 整条保留 —— `actions/registry.ts`
- * 的 `knownRefs()` 靠它授权 `ui.reveal-evidence`,partner 作用域也靠它裁剪。
+ * Only navigation is demoted, not the data itself: the records field in
+ * the snapshot is kept in full — the evidence-reveal action's known-refs
+ * check relies on it for authorization, and non-founder scoping relies on
+ * it too.
  */
 
 const TYPE: Record<RecordProjection["type"], { label: string; Icon: LucideIcon }> = {
   answer: { label: "回答", Icon: MessageSquareText },
   change: { label: "变更", Icon: FilePenLine },
   run: { label: "运行", Icon: Play },
-  // `task` 回执指的是 **Backlog Card**(执行层),与「任务」tab(WorkItem 业务层)不是一回事。
-  // tab 拿走了「任务」这个词,这里就叫它本来的名字。
+  // a task-type receipt refers to a backlog card (execution layer), a
+  // different thing from the tasks tab (WorkItem business layer). The tab
+  // claimed that word, so this uses the receipt's own original name
   task: { label: "卡片", Icon: ListChecks },
   workitem: { label: "工作项", Icon: BookMarked },
 };
@@ -71,23 +78,27 @@ function memoryCandidate(record: RecordProjection): MemoryCandidate | null {
   };
 }
 
-/** 项目选项。带 `board` 是因为回执可能只挂 `kanban://`,没有 `project://`。 */
+/** A project option. Carries board since a receipt may reference only a
+ kanban board, not a project. */
 export interface RecordProjectOption {
   slug: string;
   title: string;
   board?: string;
 }
 
-/** 「无项目」桶的哨兵值。 */
+/** The sentinel value for the "no project" bucket. */
 export const NO_PROJECT = "~none";
 
 /**
- * 回执归属的项目 slug。判据与 `panel/src/principal.ts::refProject` 同源:
- * `project://<slug>` 直取;取不到再用 `kanban://<board>/` 经 board→项目 回退。
+ * The project slug a receipt belongs to, using the same criterion as the
+ * private side's own project-resolution logic: a direct project reference
+ * first, falling back to resolving a board reference to its project.
  *
- * ★ 两者都没有 → 返回 `null`,落**「无项目」桶**,而不是被筛掉。
- * answer / change 类回执常常只挂 `goal://` 或 `cockpit://` —— 没有这个桶,
- * 一按项目筛选它们就静默消失,而"筛完少了东西"是最难发现的那类错。
+ * Neither present returns null, landing in the "no project" bucket rather
+ * than being filtered out. Answer/change-type receipts often reference
+ * only a goal or an internal action — without this bucket, filtering by
+ * project would make them vanish silently, and "the filtered result is
+ * missing something" is one of the hardest classes of bug to notice.
  */
 function recordProject(record: RecordProjection, boardToSlug: Map<string, string>): string | null {
   const refs = [...record.targets, ...record.evidence];
@@ -143,7 +154,8 @@ export function RecordsDrawer({
 }: {
   records: RecordProjection[] | null;
   projects: RecordProjectOption[];
-  /** 当前项目筛选。`null` = 全部;`NO_PROJECT` = 只看无项目归属的回执。 */
+  /** The current project filter. null means all; the sentinel means only
+  receipts with no project. */
   project: string | null;
   onProject: (next: string | null) => void;
   onClose: () => void;
@@ -155,7 +167,9 @@ export function RecordsDrawer({
     return map;
   }, [projects]);
 
-  // 每条回执算一次归属,筛选与计数**用同一份结果** —— 否则 chip 上的数字和列表长度会对不上。
+  // ownership is computed once per receipt, and filtering and counting
+  // share that same result — otherwise a chip's number could stop matching
+  // the list length
   const attributed = useMemo(
     () => (records ?? []).map((record) => ({ record, slug: recordProject(record, boardToSlug) })),
     [records, boardToSlug],
@@ -170,7 +184,8 @@ export function RecordsDrawer({
     return map;
   }, [attributed]);
 
-  // 只列**真的有回执**的项目 —— 一排点不动的 0 计数 chip 是噪音,不是信息。
+  // only lists projects that genuinely have receipts — a row of unclickable
+  // zero-count chips is noise, not information
   const chips = useMemo(
     () => projects.filter((option) => (counts.get(option.slug) ?? 0) > 0),
     [projects, counts],
@@ -236,7 +251,8 @@ export function RecordsDrawer({
               <span className="mono" style={{ color: "var(--muted)" }}>{counts.get(option.slug)}</span>
             </button>
           ))}
-          {/* 「无项目」永远显示(只要有):它是筛选**没有吞东西**的证据。 */}
+          {/* the "no project" chip always shows when it has any items — proof
+              that filtering isn't silently swallowing anything. */}
           {orphans > 0 && (
             <button
               type="button"
