@@ -10,7 +10,9 @@ import { useParam } from "../../url";
 import type { TeamHealthItem, TeamResource, TeamResourceDraft, TeamRole } from "../../types";
 import type { Selection } from "./TeamPortalView";
 
-/** 列取值器提到模块顶层:它们是常量,放在组件里每次 render 都是新对象,会把 useMemo 拖坠。 */
+/** Column accessors are hoisted to module scope — they're constants, and
+ defining them inside a component would create a new object every render,
+ dragging down a memo hook depending on them. */
 const ROLE_SORT: SortAccessors<TeamRole> = {
   name: (r) => r.name,
   division: (r) => r.division,
@@ -25,8 +27,10 @@ const RESOURCE_SORT: SortAccessors<TeamResource> = {
 };
 
 /**
- * L4 花名册 —— "我有谁"。按 division 分组的表,不是组织树:
- * 37 个角色的树在 214px 主区里只会更难扫,而管理者的真实问句是"谁能干这个"。
+ * The roster lens: who do I have. A table grouped by division, not an
+ * organization tree — a tree of dozens of roles in a narrow main area
+ * would only be harder to scan, and a manager's real question is "who can
+ * do this."
  */
 export function RosterLens({
   roster,
@@ -53,7 +57,8 @@ export function RosterLens({
     [roster, query, division, hand],
   );
 
-  // 未点表头时 sorted === rows(保持上面那个有信息量的默认序)
+  // when no header has been clicked, sorted equals rows — preserving the
+  // informative default order above
   const { sorted, state, toggle } = useSort(rows, ROLE_SORT, "sortRoster");
 
   const maxRes = Math.max(1, ...roster.map((r) => r.resource_count));
@@ -109,7 +114,9 @@ export function RosterLens({
                 <ReuseBar n={r.resource_count} max={maxRes} />
               </td>
               <td style={{ color: "var(--ink-dim)" }}>
-                {/* 截断必须配 tooltip:看不到全文又没地方看全文,等于这一列不存在 */}
+                {/* truncation must pair with a tooltip — unable to see the
+                    full text with nowhere else to see it means the column
+                    might as well not exist. */}
                 <span className="oc-clamp" title={r.does}>
                   <Highlight text={r.does} query={query} />
                 </span>
@@ -124,8 +131,10 @@ export function RosterLens({
 }
 
 /**
- * L1 目录 —— "我有什么本事"。资源是一等公民(resource-centric 的心智转向),
- * `consumers` 是反向依赖:0 消费者 = 孤儿,这一列本身就是治理信号。
+ * The catalog lens: what capability do I have. Resources are first-class,
+ * a resource-centric mental model. The consumers field is a reverse
+ * dependency — zero consumers means orphaned, and that column is itself a
+ * governance signal.
  */
 export function CatalogLens({
   resources,
@@ -222,8 +231,9 @@ export function CatalogLens({
 }
 
 /**
- * L6 体检 —— 团队频道**唯一的异常来源**。
- * 每条都带"该做什么",不做纯报数:报了不知道怎么办的数,只是又一堵监控墙。
+ * The health lens, the team channel's sole source of exceptions. Every
+ * finding carries what to do about it, never a bare count — a number with
+ * no clear next action is just another monitoring wall.
  */
 export function HealthLens({ health, onSelect }: { health: TeamHealthItem[]; onSelect: (s: Selection) => void }) {
   if (health.length === 0) {
