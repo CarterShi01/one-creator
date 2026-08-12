@@ -1,39 +1,66 @@
 #!/usr/bin/env python3
-"""oc-discuss.py — 团队讨论 / council 机制 v0(ADR 0032 议事面 · ADR 0033 走公开 CLI)。
+"""oc-discuss.py: the v0 team-discussion/council mechanism.
 
-让多个【真 profile】就一个议题轮流发言,driver(缝)持有共享 transcript、每轮喂给下一位;
-主持人 profile 每轮判终止,收敛后综合出【讨论纪要:共识 + 分歧 + 建议】。
+Lets multiple real profiles speak in turn on one topic; a driver script
+(the glue) holds the shared transcript and feeds it to the next speaker
+each round. A chair profile judges termination each round, and once
+converged, synthesizes a discussion memo: consensus, disagreement, and
+recommendations.
 
-原理(ADR 0032 §"借身份 + 搬记录本"):
-  原生 Hermes 没有"profile 间互相对话"的总线 —— profile 间只经看板单向 handoff(DAG)。
-  讨论是 loop 不是 DAG,所以反转成:driver 每轮"借"一个 profile 的身份发言一次,
-  profile 本身无状态(下轮重新喂 transcript),"对话"这件事的状态全在 driver 手上。
-  → profile = 身份(谁在说);loop = 协议(怎么轮、何时停),协议归 driver(偷 AutoGen
-    的 speaker-selection + termination 两个模式)。
+Underlying principle, "borrow an identity, carry the transcript
+yourself": the native provider has no bus for profiles talking to each
+other — profiles only ever hand off one-directionally through a board,
+a graph, not a loop. Discussion is a loop, not a graph, so this inverts
+the model: each round, the driver borrows one profile's identity to
+speak once. The profile itself is stateless — the transcript gets fed
+back in fresh every round — and all of the conversation's actual state
+lives in the driver. So a profile is an identity, who is speaking; the
+loop is a protocol, how turns rotate and when it stops, and that
+protocol belongs to the driver, borrowing two ideas from an external
+multi-agent framework: speaker selection and termination conditions.
 
-为什么走公开 CLI 不 import run_agent.AIAgent(ADR 0033 第 2 条):
-  公开 `hermes -p <role> chat -q` 比内部 AIAgent 构造稳,且 CLI 自己完整解析 profile 配置
-  (SOUL / 记忆 / skills / model)→ 免掉 reflux-reflect 里那个 `_model_kwargs()` hack。
+Why this goes through the public CLI instead of importing an internal
+agent class directly: the public chat-query invocation is more stable
+than constructing that internal class directly, and the CLI already
+fully resolves a profile's own configuration — soul, memory, skills,
+model — sparing this from a fragile keyword-argument hack used
+elsewhere.
 
-铁律对账(ADR 0032 §五条铁律):
-  ① 议事只产 memo,不派活/不写 board 结构(单写者不破)。机制=【会议纪律(框架词)非能力闸】:辩手
-  保有全能力(可做小实验/查证佐证观点),按纪律不启动真工程、不派卡;真派卡等方案定了走 plan_commit +
-  创始人门(现实会议机制:开会只做最少支撑性动作,真活等方案定了再干)。④ 记忆模型(2026-06-19 定 a 案,ADR 0032):
-  CLI 无 skip-memory flag → 各轮以 skip_memory=False 跑,各 profile 记自己看到/说的那部分、
-  主持人(team-discuss)累积全局议事史 —— 视为无害且有用(角色按视角积累经验,主持人记得
-  主持过的会),接受 background_review 据此造 skill;最终 memo 仍经 learn_deposit 回流项目记忆(v1)。
+Reconciled against five standing rules:
+Rule 1: discussion only produces a memo, never dispatches work or
+writes board structure (the single-writer rule stays intact). The
+mechanism is meeting discipline, a framing convention, not a capability
+gate: a debater keeps full capability the whole time (can run a small
+experiment, verify a claim) but by discipline never starts real
+engineering work or dispatches a card; a real dispatch happens only
+once a plan is settled, through the commit path plus the founder's own
+gate — mirroring how a real meeting works: do the minimum supporting
+work during the meeting, do the real work once a plan is decided.
+Rule 4, the memory model: the CLI has no skip-memory flag, so every
+round runs with memory enabled — each profile remembers its own slice
+of what it saw and said, and the chair accumulates the full discussion
+history across rounds. This is treated as harmless and useful (a role
+accumulates experience from its own perspective; a chair remembers the
+meetings it has chaired), feeding a later background-review pass that
+can turn it into a skill; the final memo still flows back into project
+memory through the normal learning-deposit path.
 
-跑在 agent 容器(有 hermes bin)。触发面 = **`/ask` 视角维的「召集」档**(`/ask discuss`),
-经 `app/dispatch.py::team_discuss` **同步**调 `discuss()` 拿纪要(ADR 0111);不再建议事卡、
-不再经 dispatcher/bridge。本文件也可直接当 CLI 跑(`--question`)。
+Runs inside an agent container with the provider binary available. The
+trigger surface is the "convene" facet of the asking command; a
+dispatch function calls discuss() synchronously to get the memo back —
+no discussion card is created anymore, and it no longer goes through a
+dispatcher or bridge. This file can also be run directly as a CLI.
 
-用法:
+Usage:
   oc-discuss.py --question "..." [--panel architect security] [--chair team-discuss] [--rounds 4] [--mode state_machine]
-  oc-discuss.py --selftest        # 离线 dry-run 验循环逻辑(本沙箱 / CI 可跑,不调 hermes)
+  oc-discuss.py --selftest        # an offline dry run verifying loop logic; runs in this sandbox or CI, calls no provider
 
-默认 panel/chair = roster 角色(ADR 0032 第 7 条:chair 用专职 council-chair profile team-discuss
-当主持人,architect/security 当两个对立视角=设计 vs 风险)。panel 成员须是已物化的 Hermes profile
-(gen-profiles 已生成);`hermes -p <role>` 自己解析该 profile,driver 不必设 HERMES_HOME。
+Default panel/chair come from roster roles: chair uses a dedicated
+council-chair profile as the moderator, with architect and security as
+two opposing perspectives — design versus risk. Panel members must be
+already-materialized profiles; the CLI itself resolves each profile, so
+the driver doesn't need to set a home-directory environment variable.
+
 """
 from __future__ import annotations
 
@@ -43,7 +70,7 @@ import os
 import subprocess
 import sys
 
-# ── 主持人 / 辩手的框架词(prompt-ware)──────────────────────────────────────────
+# framing language for the chair and debaters (prompt-ware)
 _CHAIR_OPEN = (
     "【讨论主持 · 开场】你是本场讨论的主持人。议题:\n{question}\n\n"
     "与会者:{panel}。规则:① 紧扣议题、给论据不空谈;② 后说的人要回应前面已说的;"
@@ -73,16 +100,21 @@ _STOP_VERDICTS = ("CONSENSUS", "DEADLOCK")
 
 
 def _render(transcript: list[tuple[str, str]]) -> str:
-    """把 (role, text) 列表渲染成可读 transcript。"""
+    """Renders a list of (role, text) pairs into a readable transcript."""
     return "\n\n".join(f"[{role}]: {text}" for role, text in transcript)
 
 
 def _invoke_profile(role: str, prompt: str, *, max_turns: int = 3, timeout: int = 300) -> str:
-    """借 `role` 的身份发言一次 —— 走公开 CLI(ADR 0033 第 2 条),捕获 stdout。
+    """Speaks once, borrowing role's identity, through the public CLI,
+    capturing stdout.
 
-    `hermes -p <role> chat -q "<prompt>" --quiet`:`-p` 在 chat 前(dispatcher 原生同款),
-    `-q` 一次性查询;`--quiet`=programmatic 模式,stdout 只出 final response(去掉 banner/spinner/
-    tool 预览,session 信息走 stderr)。CLI 自己解析该 profile 的 SOUL/记忆/skills/model。
+    The invocation places the profile flag before the chat subcommand,
+    matching the dispatcher's own native call shape; a one-shot query
+    flag runs it once; a quiet flag switches to programmatic mode, so
+    stdout carries only the final response with banner, spinner, and
+    tool-preview output stripped, and session information routed to
+    stderr instead. The CLI resolves that profile's own soul, memory,
+    skills, and model itself.
     """
     cmd = ["hermes", "-p", role, "chat", "-q", prompt, "--quiet", "--max-turns", str(max_turns)]
     r = subprocess.run(cmd, capture_output=True, text=True, timeout=timeout, env={**os.environ})
@@ -92,18 +124,22 @@ def _invoke_profile(role: str, prompt: str, *, max_turns: int = 3, timeout: int 
 
 
 def _select_speaker(mode: str, panel: list[str], rnd: int) -> str:
-    """speaker-selection(偷自 AutoGen GroupChatManager)。
+    """Speaker selection, an idea borrowed from an external multi-agent
+    framework's own group-chat manager.
 
-    v0 两种确定性模式都落到"按 panel 轮转":
-      - state_machine:panel=[proposer, skeptic] 时即 proposer↔skeptic 交替(状态机最小形态)
-      - round_robin:同样按 panel 顺序轮转
-    v1 再加 mode=auto(主持人 LLM 看 transcript 选下一个)。
+    Both v0 deterministic modes collapse to "rotate through the panel":
+    a state-machine mode alternates between two roles when the panel is
+    exactly a proposer and a skeptic, the minimal form of a state
+    machine; a round-robin mode rotates through the panel in order the
+    same way. A later version adds an auto mode, where the chair model
+    reads the transcript and picks the next speaker itself.
     """
     return panel[(rnd - 1) % len(panel)]
 
 
 def _is_stop(verdict_text: str) -> tuple[bool, str]:
-    """解析主持人 termination 裁决(偷自 AutoGen termination condition)。"""
+    """Parses the chair's termination verdict, an idea borrowed from an
+external multi-agent framework's own termination condition."""
     last = ""
     for line in (verdict_text or "").splitlines():
         s = line.strip()
@@ -122,9 +158,11 @@ def discuss(
     check_each_round: bool = True,
     invoke=None,
 ) -> dict:
-    """讨论循环 driver。invoke(role, prompt)->str 默认走 CLI;dry-run/测试时注入 stub。
+    """The discussion loop driver. invoke defaults to calling the CLI; a dry
+    run or test injects a stub instead.
 
-    只产出纪要(memo)+ transcript;**不写任何 board 结构**(ADR 0032 单写者红线)。
+    Produces only a memo plus a transcript — never writes any board
+    structure, the standing single-writer line.
     """
     invoke = invoke or _invoke_profile
     transcript: list[tuple[str, str]] = []
@@ -159,20 +197,28 @@ def discuss(
     }
 
 
-# ── card-worker 模式:**已删除**(2026-08-11,ADR 0111)────────────────────────────
+# card-worker mode: removed
 #
-# 原路径:`team_discuss` 建议事卡(skills=[discuss])→ patched dispatcher 经 handoff_skill
-# 路由到 bridge → bridge 见 discuss skill → 起本脚本 `--card-worker` → 读卡跑议事 → `K.complete`。
+# the old path: an entry point created a discussion card, a patched
+# dispatcher routed it through a handoff skill to a bridge, the bridge
+# recognized the discuss skill and started this script in card-worker
+# mode, which read the card, ran the discussion, and completed it.
 #
-# 议事改为**同步**执行(`/ask` 视角维的召集档)之后**不再建卡**,这条路径没有生产者了。
-# 删前实测:139 个 kanban 库共 61 张 discuss 卡,**未终态 0 张**,不遗留孤儿。
+# once discussion became a synchronous call, no card was created
+# anymore, and this path had no producer left. Verified before removal:
+# across 139 kanban repositories, 61 discuss cards total, zero non-
+# terminal — nothing was left orphaned.
 #
-# 一并删掉的 `_parse_spec` / `run_card` / `_card_worker` 都只服务于「从卡上读参数、
-# 把纪要写回卡」—— 同步路径直接拿 `discuss()` 的返回值,不经过卡,也就不需要它们。
-# **`discuss()` 本身一行没动** —— 循环一轮没少,少的只是那张卡。
+# three helper functions removed alongside it existed only to read
+# parameters off a card and write the memo back onto it — the
+# synchronous path takes discuss()'s return value directly, never
+# touching a card, so none of them are needed anymore. discuss() itself
+# didn't change by a single line — the loop lost nothing, only the card
+# around it disappeared
 
 
-# ── 离线 selftest(dry-run,不调 hermes;本沙箱 / CI 可跑)─────────────────────────
+# offline selftest: a dry run, calling no provider; runs in this
+# sandbox or CI
 def _selftest() -> int:
     fails = []
     n = [0]
@@ -183,13 +229,14 @@ def _selftest() -> int:
         if not ok:
             fails.append(name)
 
-    # stub invoker:第 2 轮后主持人判共识 → 验早停 + transcript 累积 + 纪要产出
+    # a stub invoker: the chair judges consensus after round two,
+    # verifying early stopping, transcript accumulation, and memo output
     calls = {"n": 0}
 
     def stub(role, prompt):
         calls["n"] += 1
         if "判终止" in prompt:
-            # 头一轮 CONTINUE,之后 CONSENSUS(验早停)
+            # continue on the first round, consensus afterward — verifies early stopping
             return "略。\nVERDICT: " + ("CONTINUE" if "[skeptic]" not in prompt else "CONSENSUS")
         if "综合纪要" in prompt:
             return "## 共识\nX\n## 分歧 / 保留意见\nY\n## 建议\nZ"
@@ -210,15 +257,19 @@ def _selftest() -> int:
     check("只产 memo,无 board 结构(返回里没有 card/task 字段)",
           not any(k in out for k in ("card", "task", "board_writes")))
 
-    # _is_stop 解析
+    # parsing the stop check
     check("_is_stop 认 CONSENSUS", _is_stop("foo\nVERDICT: CONSENSUS")[0] is True)
     check("_is_stop 认 CONTINUE 不停", _is_stop("VERDICT: CONTINUE")[0] is False)
     check("_is_stop 取最后一条 VERDICT", _is_stop("VERDICT: CONTINUE\nVERDICT: DEADLOCK")[1] == "DEADLOCK")
 
-    # ── card-worker 的四条断言随 ADR 0111 一并删除 ──────────────────────────
-    # 它们测的是 `_parse_spec` / `run_card`(从卡读参数、把纪要写回卡)。议事同步化之后
-    # 不再经过卡,那三个函数已删,断言跟着走 —— **不是漏测**:
-    # 同步路径的等价覆盖在 `discuss()` 上(上面那几条:轮次上限 / 终止判定 / 不写 board)。
+    # four assertions covering card-worker mode were removed along with it
+    # they tested the two helper functions reading parameters off a card
+    # and writing the memo back onto it. Once discussion became
+    # synchronous and stopped touching a card, those functions were
+    # removed, and the assertions went with them — this isn't a coverage
+    # gap: the synchronous path's equivalent coverage lives on discuss()
+    # itself, in the assertions above covering round limits, termination
+    # judgment, and never writing board structure
 
     print()
     print(f"{'PASS' if not fails else 'FAIL'} — {n[0]} 项,{len(fails)} 失败")
@@ -235,7 +286,9 @@ def main(argv):
     ap.add_argument("--rounds", type=int, default=4, help="最大轮数(硬上限)")
     ap.add_argument("--mode", default="state_machine", choices=["state_machine", "round_robin"])
     ap.add_argument("--no-check", action="store_true", help="不每轮判终止(省调用,跑满 rounds)")
-    # 注:`--card-worker` 随议事同步化删除(ADR 0111)—— 议事不再建卡,没有卡可读。
+    # note: card-worker mode was removed once discussion became
+    # synchronous — discussion no longer creates a card, so there's
+    # nothing left to read
     ap.add_argument("--selftest", action="store_true", help="离线 dry-run 自测,不调 hermes")
     a = ap.parse_args(argv)
 
