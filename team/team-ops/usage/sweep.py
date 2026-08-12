@@ -1,17 +1,20 @@
 #!/usr/bin/env python3
-"""sweep.py — 用量采集单入口(ADR 0059 定律2/§3:探头装合流点,采集一个入口)。
+"""The single usage-collection entry point.
 
-收敛此前三个各自求生的 scraper(其中 gateway_scrape 建好从没被调度=死件)成一条命令、一条 cron。
-幂等:每个 pull-adapter 靠 side-state 记 last-seen,连跑两次第二次 delta 空。fail-soft:某探头挂
-(网关不可达 / 无 hermes-home)不影响其余,返回各探头结果供 doctor/日志看。
+Collapses several once-independent scrapers into one command and one cron job.
+Idempotent: each pull adapter tracks a last-seen cursor in side state, so running
+twice in a row leaves the second delta empty. Fail-soft: one probe failing (an
+unreachable gateway, a missing hermes-home) does not affect the others, and every
+probe's result is returned for doctor/logs to see.
 
-★otel-ingest 不在此(它是 push 型 compose 服务,CC 主动推;sweep 只管 pull 型探头)。
-★role 不在此(它是交易面,看板权威,读时联邦 of('role'),不采集不落账本)。
+otel-ingest is not here: it is a push-type service the CC hooks call, and sweep
+manages pull-type probes only. Roles are not here either: role usage is a
+transaction whose authority is the board and is federated at read time, never
+collected or written to this ledger.
 
-用法:
-  python3 team/team-ops/usage/sweep.py            # 扫一轮所有 pull 探头(并落盘供座舱读)
+Usage:
+  python3 team/team-ops/usage/sweep.py            # one pass over every pull probe
   python3 team/team-ops/usage/sweep.py --selftest
-cron(挂完整 Storage 根的 Brain 容器):见 infra/core/components.yaml 的 usage-sweep 组件。
 """
 import json
 import os
@@ -26,16 +29,17 @@ _TEAM = HERE
 while os.path.basename(_TEAM) != "team" and _TEAM != os.path.dirname(_TEAM):
     _TEAM = os.path.dirname(_TEAM)
 if _TEAM not in sys.path:
-    sys.path.insert(0, _TEAM)   # ADR 0055:走 materialize 公共门,不深捅内部
+    sys.path.insert(0, _TEAM)   # through materialize's public gate, never its internals
 from materialize import api    # noqa: E402
 
 oc_paths = api.paths
 
-# 各 pull-adapter(合流点探头)。加一只新手 = 在此加一行 import + 一次调用(定律2 open-closed)。
-import gateway_scrape        # noqa: E402  网关合流点(leaf-mcp prometheus)
-import hermes_usage_scrape   # noqa: E402  脑内合流点(skills/.usage.json)
+# Each pull adapter probes a confluence point. Adding a hand means one import and
+# one call here.
+import gateway_scrape        # noqa: E402  the gateway confluence point (leaf-mcp prometheus)
+import hermes_usage_scrape   # noqa: E402  the in-brain confluence point (skills/.usage.json)
 
-# 探头注册表:名字 → (调用, 结果是否算"有产出")。想加手/探头就往这加一条。
+# The probe registry: name → (call, whether a result counts as output). Add a hand or probe by adding an entry.
 ADAPTERS = [
     ("gateway", lambda: gateway_scrape.scrape()),
     ("hermes",  lambda: hermes_usage_scrape.scrape()),
@@ -43,34 +47,41 @@ ADAPTERS = [
 
 
 def sweep():
-    """跑一轮所有 pull 探头。返回 {探头名: 结果或 {'__error__':...}}。fail-soft:一个挂不拖累其余。
+    """Run one pass over every pull probe. Returns {probe_name: result or
+    {'__error__':...}}, fail-soft — one probe failing does not affect the others.
 
-    ⚠ **这不是只读操作**:每个 pull-adapter 会推进自己的 last-seen 游标(见模块开头"幂等")。
-    连跑两次,第二次 delta 为空。因此它只允许由 cron 调用一次 —— 谁在请求路径上调它,
-    谁就在跟记账抢增量。座舱要数据请读 `read_state()`。
+    This is not a read-only operation: each adapter advances its own last-seen
+    cursor, so running it twice in a row leaves the second delta empty. It must
+    only be called once by cron — anything calling it on a request path competes
+    with the ledger for the same increment. The cockpit reads `read_state()`
+    instead.
     """
     out = {}
     for name, fn in ADAPTERS:
         try:
             out[name] = fn()
-        except Exception as e:  # noqa: BLE001 — 采集 fail-soft,单探头挂不停整轮
+        except Exception as e:  # noqa: BLE001  fail-soft: one probe failing does not stop the pass
             out[name] = {"__error__": f"{type(e).__name__}: {e}"}
     return out
 
 
-# ── 采集结果落盘(2026-07-27)────────────────────────────────────────────────────
+# ── Persisting the collection results ───────────────────────────────────────
 #
-# 为什么要落盘:座舱快照的 usage 源**原本在 HTTP 请求路径上直接调 `sweep()`**。
-# 而 sweep 不是只读 —— 它推进游标。后果有三层:
-#   ① 自称"只读适配器"的东西在写盘(声明↔现实漂移);
-#   ② 面板显示的是"自上次快照构建以来"的增量 —— 随轮询周期漂移的一个数,没有口径意义;
-#   ③ 面板与记账 cron **抢同一份增量**,谁先跑谁消费掉 →
-#      **用量账本可能因为有人打开了面板而少记**。这是数据正确性问题,不是性能问题。
-# 现在:采集只由 cron 跑一次并把结果写在这;快照改成**读**这份结果(一次跑、两处用)。
+# The cockpit's usage source used to call `sweep()` directly on the HTTP request
+# path, and sweep is not read-only — it advances cursors. That meant something
+# claiming to be a read-only adapter was writing to disk, the panel showed a
+# number that drifted with the polling period and had no stable meaning, and the
+# panel competed with the accounting cron for the same increment: opening the
+# panel could make the ledger under-count. This is a correctness problem, not a
+# performance one.
 #
-# 落点只经 `oc_paths.oc_ledger` 到 Storage `ledger.usage`。生产 cron 在 Brain 容器执行，
-# 因为它同时能只读 provider 探头并写
-# Storage authority；Hermes Agent 只挂 provider 子树，不能借遥测脚本重新获得 OC 全根写权。
+# Now collection runs once from cron and writes the result here; the snapshot
+# reads it instead (run once, use twice).
+#
+# The write path goes through `oc_paths.oc_ledger` to Storage. The production cron
+# runs in the Brain container, which can both read provider probes and write
+# Storage authority; the Hermes agent mounts only the provider subtree and cannot
+# regain full OC root write access through a telemetry script.
 STATE_NAME = "usage-sweep-state.json"
 
 
@@ -79,7 +90,7 @@ def state_path(ensure_dir=False):
 
 
 def write_state(results):
-    """把一轮采集结果落盘。**原子替换** —— 读侧永远看不到写一半的 JSON。"""
+    """Persist one collection pass. An atomic replace, so a reader never sees a partial JSON."""
     sp = state_path(ensure_dir=True)
     tmp = sp + ".tmp"
     with open(tmp, "w", encoding="utf-8") as f:
@@ -89,7 +100,7 @@ def write_state(results):
 
 
 def read_state():
-    """→ (results, at)。没落过盘就 (None, 0.0) —— 由调用方决定怎么表达"没有"。"""
+    """→ (results, at). Nothing persisted yet returns (None, 0.0); the caller decides how to express "none"."""
     sp = state_path()
     if not os.path.isfile(sp):
         return None, 0.0
@@ -147,7 +158,8 @@ if __name__ == "__main__":
     if "--selftest" in sys.argv:
         sys.exit(_selftest())
     out = sweep()
-    # 落盘失败要**响** —— 增量已经被消费掉了,静默失败会让座舱一直读到陈数据却没人知道。
+    # a persistence failure must be loud: the increment is already consumed, and a
+    # silent failure leaves the cockpit reading stale data with nobody noticing
     sp = write_state(out)
     print(json.dumps(out, ensure_ascii=False))
     print(f"(采集结果已落盘,座舱快照读这份:{sp})", file=sys.stderr)
