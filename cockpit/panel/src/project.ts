@@ -36,15 +36,18 @@ import { buildBoardGraphs, buildBoards, buildCronJobs } from "./board.js";
 import { buildWorkItems } from "./work-items.js";
 
 /**
- * 投影层 —— 私域快照(按真相源组织)→ read-model(按创始人注意力组织)。
+ * The projection layer: private snapshot (organized by truth source) → read
+ * model (organized by the founder's attention).
  *
- * 这一步就是"上下文编译":同一批事实,裁到**接收者(创始人)的吸收上限**、且意图最显著。
- * 恒定尺寸法则由前端守(§7),这里只负责:口径归一 + 按 severity 预排 + 只投影不造数据。
- *
- * **不造数据**:快照缺的字段一律留空/省略,由前端走空态(§6)。绝不猜、绝不填假值。
+ * This step is context compilation: the same facts, cut to the receiver's
+ * absorption limit with intent most salient. The constant-size law is held by
+ * the frontend; this layer only normalizes units, pre-sorts by severity, and
+ * projects without fabricating data. A field missing from the snapshot stays
+ * empty or omitted, handled by the frontend's empty state — never guessed,
+ * never filled with a fake value.
  */
 
-// ── 口径映射:infra_view 出英文 key,契约 §3 是中文枚举 ──────────────────────
+// ── Vocabulary mapping between the infra view's keys and the contract's enum ──
 const CATEGORY_LABEL: Record<string, InfraCategory> = {
   machine: "机器",
   hand: "手",
@@ -65,20 +68,21 @@ const DOMAIN_LABEL: Record<string, string> = {
 
 const RANK: Record<Severity, number> = { critical: 3, high: 2, info: 1, ok: 0 };
 
-// ── 私域路径兜底消毒 ─────────────────────────────────────────────────────────
+// ── Private-path fallback redaction ───────────────────────────────────────
 //
-// **主修在私域**(`dumper/whitelist.py:error_text()`),这里是**最后一道兜底**。
+// The primary fix lives on the private side; this is the last line of defence.
+// It exists because the same class of leak has recurred: relying on every
+// upstream field remembering to sanitize is an assumption that has failed
+// twice. This layer is the last controllable point before content leaves this
+// machine into the browser and into LLM request bodies.
 //
-// 为什么值得多这一道:同型泄漏已经复发过一次。第一次是 `sources[].error` 把宿主绝对路径
-// 带出私域、当场从源头修掉;2026-07-26 冒烟又抓到同一处再次泄漏
-// (`FileNotFoundError: 记忆根不存在:/home/<user>/workspace/…/hermes-home/memories`)。
-// 一次是疏忽,两次就说明「靠上游每个新字段都记得消毒」这个假设不成立 ——
-// 而这一层是内容离开本机、进入浏览器**和 LLM 请求体**之前的最后一个可控点。
+// A fallback does not replace the primary fix — dirty data would still sit on
+// the public bus otherwise. This only guarantees it is never forwarded again
+// from here.
 //
-// 兜底不替代主修:上游仍要修,否则脏数据照样躺在公网 bus 上(bus 本身就在公网)。
-// 这里只保证「即便躺着,也不会被这台机再转发一次」。
-//
-// 保留末两段而不是整段抹掉:创始人还得看懂是哪个目录出的事(带宽第一,别把信号也消毒掉)。
+// The last two path segments are kept rather than redacting the whole thing:
+// the founder still needs to tell which directory the problem is in — bandwidth
+// first, without redacting the signal itself.
 const PRIVATE_PATH = /(?:\/home\/[^\s"'，。;:]+|\/root\/[^\s"'，。;:]+|[A-Za-z]:\\Users\\[^\s"'，。;:]+)/g;
 
 function redactPaths(s: string): string {
@@ -88,7 +92,8 @@ function redactPaths(s: string): string {
   });
 }
 
-/** 对 read-model 做一次递归兜底消毒。快照只有 10KB 量级,整棵走一遍的代价可以忽略。 */
+/** Recursively redact the read-model as a fallback. The snapshot is only tens of
+ * KB, so walking the whole tree costs nothing measurable. */
 function redact<T>(value: T): T {
   if (typeof value === "string") return redactPaths(value) as T;
   if (Array.isArray(value)) return value.map(redact) as T;
@@ -119,8 +124,9 @@ export function project(snap: BrainSnapshot, pending: Intent[] = []): CockpitSna
     records: buildRecords(snap),
     board_graphs: buildBoardGraphs(snap),
     boards_detail: buildBoards(snap),
-    // notebook 索引直透(ADR 0090)。**不可达 ≠ 空** —— 与 notebookInbox() 同一条纪律:
-    // 拿 [] 冒充"查过了没有"是在编事实,故非数组一律 null。
+    // the notebook index passes through directly. Unreachable is not the same as
+    // empty — the same discipline as notebookInbox(): reporting [] as "checked and
+    // there is none" fabricates a fact, so anything not an array becomes null.
     notebook: Array.isArray(snap.learning?.notebook) ? snap.learning.notebook : null,
     cron: buildCronJobs(snap),
     areas,
@@ -128,7 +134,8 @@ export function project(snap: BrainSnapshot, pending: Intent[] = []): CockpitSna
     projects: buildProjects(snap, messages),
     team: buildTeam(snap),
     infra: buildInfra(snap),
-    // 声明层的结构性问题 —— 与 `infra[].health`(运行时的红)分开投,不合并。
+    // structural problems in the declaration layer, projected separately from
+    // infra[].health (runtime red), never merged
     infraFindings: snap.infra?.findings ?? [],
     intents: buildIntents(snap, pending),
   });
@@ -198,9 +205,10 @@ export function buildRuns(snap: BrainSnapshot): RunProjection[] | null {
   });
 }
 
-// ── 目标频道(ADR 0073 第五频道 · ADR 0076 拆成两个海拔)────────────────────────────────
+// ── The goals channel, split into two altitudes ─────────────────────────
 
-/** horizon 是否已过。YYYY-Qn 或 YYYY-MM-DD;解析不了 → false(**不误报**)。 */
+/** Whether the horizon has passed. Format YYYY-Qn or YYYY-MM-DD; unparseable →
+ * false, so nothing is falsely reported. */
 export function horizonExpired(h: string | undefined, today = new Date()): boolean {
   if (!h) return false;
   const d = today.toISOString().slice(0, 10);
@@ -213,16 +221,18 @@ export function horizonExpired(h: string | undefined, today = new Date()): boole
 }
 
 /**
- * 领域卡投影(ADR 0076 —— 注意力的**分母**)。
+ * Area card projection: the denominator of attention.
  *
- * ★ `actual_share` / `mismatch` / `level` / `basis` **一律由私域算好放进快照**,
- * 这里不重算。理由:阈值(15/30)与权重(α/β)住在私域 `thresholds.yaml`,
- * 在前端复制一份就是第二处真相,调阈值时必然漂。
- * 私域没给 → 全 `null`,前端显示「—」——**这是正确显示,不是缺陷**。
+ * `actual_share`/`mismatch`/`level`/`basis` are always computed by the private
+ * side into the snapshot and never recomputed here — thresholds and weights
+ * live in a private-side file, and a frontend copy would be a second truth that
+ * inevitably drifts when the threshold changes. Their absence yields all-null,
+ * and the frontend displaying "—" is the correct display, not a defect.
  *
- * ★ `objects_backed` 是**这层唯一自己算的东西**,而且刻意如此:它不是指标,
- * 是一个**结构事实**(这个域声明了一等对象,但一个活项目都没有)。算它只需要
- * 快照里已有的两个键,不需要任何私域阈值 —— 没有第二真相源的风险。
+ * `objects_backed` is the one thing this layer computes itself, deliberately:
+ * it is not a metric but a structural fact (this domain declared first-class
+ * objects but has zero live projects). Computing it needs only two keys already
+ * in the snapshot, with no risk of a second truth source.
  */
 export function buildAreas(
   snap: BrainSnapshot,
@@ -242,11 +252,13 @@ export function buildAreas(
     const myGoals = goals.filter((g) => g.area === a.slug);
     const objects = a.objects ?? [];
 
-    // 一等对象"有没有底座" = 该域下有没有项目在实现它。
-    // 没声明对象的域不算 gap(它还没到那一步),所以默认 true。
+    // whether a first-class object has an implementation means whether a project
+    // under this domain implements it; a domain declaring no objects is not a gap
+    // yet, so it defaults to true
     const objectsBacked = objects.length === 0 || mine.length > 0;
 
-    // attention 三个来源取最高:① messages 反推 ② 该域下有过期目标 ③ 名字空转
+    // attention takes the max of three sources: inferred from messages, an
+    // expired goal underneath, or a declared object with no implementation
     const related = messages.filter((m) => m.evidence_ref.href.includes(`/area/${a.slug}/`));
     const worst = related.reduce<MessageItem | null>(
       (acc, m) => (acc == null || RANK[m.severity] > RANK[acc.severity] ? m : acc),
@@ -279,11 +291,13 @@ export function buildAreas(
 }
 
 /**
- * 领域层**本地可判的 gap** —— 不依赖快照的任何计算字段,只看声明与今天。
+ * Locally decidable gaps for the area layer, independent of any computed
+ * snapshot field, looking only at declarations and today.
  *
- * 为什么要有它:即使 messages 通路与私域份额计算都没接上,这几种缺口也必须能浮出来。
- * 它们全是**结构性缺口**(声明了但没落点),不是指标 —— 所以在这层算不违反
- * "份额一律私域算"那条纪律。
+ * These must surface even if the messages pipeline and private-side share
+ * computation are both unwired. They are all structural gaps (declared but with
+ * no landing point), not metrics, so computing them here does not violate the
+ * "share is always computed privately" discipline.
  */
 function localAreaGap(
   a: AreaRecord,
@@ -319,10 +333,9 @@ function localAreaGap(
 }
 
 /**
- * 目标卡投影(ADR 0073 建,0076 瘦身)。
- *
- * ★ 0076 之后它**不再持有 budget/份额/错配** —— 那些是领域层的事。
- * 目标只回答"这一季要拿下什么、到期没有、有没有项目在做"。
+ * Goal card projection. A goal no longer carries budget/share/misallocation —
+ * those belong to the area layer. A goal only answers what this season should
+ * achieve, whether it is due, and whether any project is working it.
  */
 export function buildGoals(snap: BrainSnapshot, messages: MessageItem[]): GoalCard[] {
   const recs = snap.goals;
@@ -338,9 +351,10 @@ export function buildGoals(snap: BrainSnapshot, messages: MessageItem[]): GoalCa
     const expired = horizonExpired(g.horizon);
     const mine = projectsOf(g.slug);
 
-    // attention 两个来源取最高:① messages 反推(同 ProjectCard)② 本地推导的缺口。
-    // ②是刻意加的 —— 即使 messages 通路还没接上,过期目标也必须能浮出来
-    // (它是目标层唯一会**主动来找创始人**的字段,ADR 0073 §7 的落地风险对策)。
+    // attention takes the max of two sources: inferred from messages (as with
+    // ProjectCard), and a locally derived gap. The second is deliberate — an
+    // expired goal must surface even if the messages pipeline is unwired, since
+    // it is the goal layer's only field that actively seeks the founder out.
     const related = messages.filter((m) => m.evidence_ref.href.includes(`/goal/${g.slug}/`));
     const worst = related.reduce<MessageItem | null>(
       (acc, m) => (acc == null || RANK[m.severity] > RANK[acc.severity] ? m : acc),
@@ -373,15 +387,19 @@ export function buildGoals(snap: BrainSnapshot, messages: MessageItem[]): GoalCa
 }
 
 /**
- * 焦点顶条(ADR 0073 裁决 C):从**独立真相**降为**注意力链的派生投影**。
+ * The focus banner, demoted from an independent truth to a derived projection
+ * of the attention chain.
  *
- * 净收益:消掉一个第二真相源 —— 顶条与领域/目标层不可能不一致,因为它就是它们的一个视图。
+ * The net benefit: eliminating a second truth source, since the banner cannot
+ * disagree with the area/goal layers — it is just a view of them. The main
+ * thread now takes the highest-quota active area's nearest-horizon active goal;
+ * each altitude contributes half — the area answers what matters most, the goal
+ * answers what that means this season.
  *
- * ★ 0076 后主线取**配额最高的活领域下、horizon 最近的活目标** ——
- * 两个海拔各出一半:领域回答"你说你最在乎哪个",目标回答"那这一季具体是什么"。
- *
- * ⚠️ **默认关**(`OC_FOCUS_DERIVED=1` 才开)。迁移纪律:先并排显示一周,
- * 确认派生结果可读之后再翻默认值 —— 现有 focus 是人工填的,直接切会让顶条突然变样。
+ * Off by default. Migration discipline: display side by side for a week to
+ * confirm the derived result reads well before flipping the default, since the
+ * existing focus is hand-written and switching outright would change the
+ * banner abruptly.
  */
 export function buildFocus(
   snap: BrainSnapshot,
@@ -400,7 +418,8 @@ export function buildFocus(
   const byHorizon = (a: GoalCard, b: GoalCard) =>
     String(a.horizon ?? "9999").localeCompare(String(b.horizon ?? "9999"));
 
-  // 配额最高的活领域(并列取 slug 稳定序,避免顶条每次刷新跳来跳去)
+  // the highest-quota active area, ties broken by slug for stable ordering, so
+  // the banner does not jump on every refresh
   const topArea = [...areas]
     .filter((a) => a.status === "active")
     .sort((a, b) => b.budget - a.budget || a.slug.localeCompare(b.slug))[0];
@@ -411,7 +430,8 @@ export function buildFocus(
   return {
     mainline: main?.title ?? topArea?.title ?? "",
     weekly: (main?.projects ?? topArea?.projects ?? []).slice(0, 3),
-    // 不做 = 被暂停/归档的**领域**(那才是"这段时间我不碰这块")+ 被放弃的目标
+    // not-doing means a paused or archived area — that is what "not touching this
+    // for now" means — plus abandoned goals
     notdoing: [
       ...areas.filter((a) => a.status !== "active").map((a) => a.title),
       ...goals.filter((g) => g.status === "dropped").map((g) => g.title),
@@ -419,11 +439,12 @@ export function buildFocus(
   };
 }
 
-// ── 消息甲板 ────────────────────────────────────────────────────────────────
+// ── The message deck ──────────────────────────────────────────────────────
 
 function buildMessages(snap: BrainSnapshot): MessageItem[] {
-  // 待人项排在最前:它们是**唯一有明确动作闭集**的一类,其余都是"去看一眼"。
-  // 收件箱按可行动性切(`attention.ts::actionabilityOf`),这里给它真实的 `actions`。
+  // pending items sort first: they are the only kind with an explicit closed set
+  // of actions, everything else is "go take a look". The inbox splits by
+  // actionability, and this gives it real actions.
   const out: MessageItem[] = [
     ...(snap.pending ?? []).map(fromPending),
     ...(snap.decision_queue ?? []).map(fromDecision),
@@ -431,19 +452,20 @@ function buildMessages(snap: BrainSnapshot): MessageItem[] {
     ...deadProbes(snap),
     ...notebookInbox(snap),
   ];
-  // 契约 §3:后端已按 severity desc 预排(前端仍会再排一次做防御)
+  // the backend already pre-sorts by severity descending; the frontend re-sorts defensively
   return out.sort((a, b) => RANK[b.severity] - RANK[a.severity]);
 }
 
 /**
- * 待人项 → 可决消息。**这是座舱侧"两个触发点"的那一半。**
+ * A pending item → a decidable message. This is half of the cockpit's two
+ * interaction trigger points.
  *
- * ⚠️ `actions` 这个字段此前在契约里标着「上下游从来没有填充过」——
- * 现在它被填充了,而且是**唯一**被填充的来源。渲染方按 `endpoint` + `payload` POST 回
- * `/api/board/action`(`board.respond` → brain 的 `work_respond`)。
+ * `actions` is now populated, and this is its only source. The renderer POSTs
+ * `endpoint` plus `payload` back to /api/board/action.
  *
- * **不要在这里另接 `agent_run_*`**:那会绕开唯一真相(Kanban),
- * 并且手那一面(`/next`)拿不到同样的结果 —— 两个面就分叉了。
+ * Never wire `agent_run_*` in here: that would bypass the single truth (the
+ * board), and the hand-facing surface would not see the same result, splitting
+ * the two into different truths.
  */
 function fromPending(p: BrainPendingItem): MessageItem {
   const what = p.tool_call?.title ? `：${p.tool_call.title}` : "";
@@ -451,7 +473,7 @@ function fromPending(p: BrainPendingItem): MessageItem {
     p.kind === "permission"
       ? p.options.map((o, i) => ({
           label: o.name || o.optionId,
-          // 只用来给 UI 挑样式(主/次/危险),不参与语义判定 —— 语义在 optionId。
+          // used only to pick UI styling; semantics live in optionId
           kind: o.kind.startsWith("allow") ? "approve" : "reject",
           primary: i === 0,
           endpoint: "/api/board/action",
@@ -474,12 +496,12 @@ function fromPending(p: BrainPendingItem): MessageItem {
             task_id: p.card,
             request_id: p.request_id,
           },
-          // `input` 类要人打字 —— UI 据此开输入框,再把 text 补进 payload。
+          // an `input` kind needs typed text; the UI opens a text box and adds it to the payload
           needsText: true,
         }];
   return {
     id: `hitl-${p.board}-${p.card}-${p.request_id}`,
-    // 有人被挡住等你 = 现在就拦着事情往前走。恒为 critical,进 `decide` 档。
+    // someone blocked waiting on you is blocking progress right now; always critical
     severity: "critical",
     group: "decision",
     summary: `「${p.card_title || p.card}」等你${p.kind === "permission" ? "放行" : "回话"}${what}`,
@@ -501,7 +523,8 @@ function fromDecision(d: DecisionItem): MessageItem {
     evidence_ref: asRef(d.evidence_ref),
     action_ref: d.action_ref ? asRef(d.action_ref) : undefined,
     guide: d.guide,
-    // Message 只保留事件指针;Card 的有限动作住按需详情抽屉,不在消息卡复制第二套状态面。
+    // a Message keeps only an event pointer; a card's limited actions live in the
+    // on-demand detail drawer, never duplicated as a second state surface on the message card
   };
 }
 
@@ -517,7 +540,7 @@ function fromHealthRed(c: HealthComponent): MessageItem {
   };
 }
 
-/** 探头死件(如 ADR 0059 的 gateway_scrape)——不报错,但要让人知道口径缺了一块。 */
+/** A dead probe — never an error, but a person should know a signal is missing. */
 function deadProbes(snap: BrainSnapshot): MessageItem[] {
   const probes = (snap.cost as { _probes?: Record<string, boolean> })?._probes ?? {};
   return Object.entries(probes)
@@ -533,36 +556,36 @@ function deadProbes(snap: BrainSnapshot): MessageItem[] {
 }
 
 /**
- * 笔记收件箱积压 —— Notebook 三接点的「③ 觉」(action-plane §8.2)。
+ * Notebook inbox backlog.
  *
- * ## 为什么是**检测残留**,不是定时提醒
+ * This detects residue rather than nagging on a schedule: a scheduled reminder
+ * is illegal on an exception-first deck, since `summary` answers why this needs
+ * looking at now, and "because it's Friday" is not a reason — such a message
+ * gets ignored, and an ignored message drags the whole deck's credibility down.
+ * So the trigger is a fact the system can already see: N thoughts were
+ * captured, none organized yet — an objective residue, not a calendar.
  *
- * 定时提醒在 exception-first 的甲板上是非法的:`summary` 那一栏回答的是
- * 「**为什么现在**要看」,而"因为到周五了"不是理由 —— 那种消息会被忽略,
- * 而被忽略的消息会连带把整个甲板的可信度拖下水。
+ * No contract changes were needed: notebook-manager is already its own
+ * project, so `origin.kind: "project"` holds naturally, and `digest` was
+ * already available. The right way to add notebook is to let its exceptions
+ * enter the message stream, not to open it a dedicated channel — unbounded
+ * content poured into bounded bandwidth is a positioning inversion.
  *
- * 所以触发条件是**系统已经能看出的事实**:你接住了 N 条杂思,但一条都还没整理。
- * 这是"有东西悬着"的客观残留,不是日历。
- *
- * ## 为什么零契约改动
- *
- * `notebook-manager` 本来就是一个独立 project(独立 repo + workspace),
- * 所以 `origin.kind: "project"` 天然成立;`MessageGroup` 里 `digest` 也是现成的。
- * 补 notebook 的正确方式是**让它的异常进消息**,不是给它开一个频道
- * —— 无界内容灌进有界带宽 = 定位反转(§8.3)。
- *
- * ## 为什么恒为 info、且永远不升级
- *
- * 三档信号里(积压 / 判断无痕 / 重复踩坑),积压是**最弱**的那一档:它只说明有东西没整理,
- * 不说明有判断丢了。真正值钱的是"同一类失败第 3 次、笔记里查无结论"那一档 ——
- * 那需要 receipt 交叉比对 + runlog,尚未建成(§9 待确认 #6)。
- * 在那之前,这条不许占 `decision`、不许升 high:抢注意力的弱信号比没有信号更坏。
+ * It is always `info` and never escalates. Of the three signal tiers
+ * (backlog, judgement lost without a trace, repeated mistakes), backlog is the
+ * weakest — it only says something is unorganized, not that a judgement was
+ * lost. What is genuinely valuable is a failure repeating for the third time
+ * with no conclusion findable in notes, which needs cross-referencing receipts
+ * and run logs, not yet built. Until then, this must never occupy `decision`
+ * or escalate to high — a weak signal grabbing attention is worse than no
+ * signal.
  */
 const NOTEBOOK_INBOX_THRESHOLD = 5;
 
 function notebookInbox(snap: BrainSnapshot): MessageItem[] {
   const entries = snap.learning?.notebook;
-  // null = 源不可达。**不可达 ≠ 空** —— 拿"0 条积压"冒充"查过了没有积压"是在编事实。
+  // null means the source is unreachable. Unreachable is not empty — reporting
+  // "0 backlogged" as "checked and there is none" fabricates a fact.
   if (!Array.isArray(entries)) return [];
 
   const pending = entries.filter((entry) => {
@@ -578,21 +601,21 @@ function notebookInbox(snap: BrainSnapshot): MessageItem[] {
     group: "digest",
     summary: `笔记收件箱积压 ${pending} 条,还没归档`,
     evidence_ref: { label: "notebook/inbox", href: "notebook://inbox" },
-    // 提醒必须**可就地行动**:成本高于它省下的成本,就必然被忽略。
+    // a reminder must be actionable on the spot, or its cost exceeds what it saves and it gets ignored
     action_ref: { label: "去行动面", href: "/?v=act" },
     guide: "交给 notebook-manager 归档(fleeting → permanent),或在行动面继续接新的",
     origin: { kind: "project", slug: "notebook-manager", label: "笔记" },
   }];
 }
 
-// ── 项目域 ──────────────────────────────────────────────────────────────────
+// ── The project domain ──────────────────────────────────────────────────
 
 /**
- * 项目域。分组键 = **领域**(ADR 0076),不再是 `category`。
- *
- * 理由:分组键应该是**注意力链上的归属**(这个项目吃的是哪个域的配额),
- * 而 `category` 回答的是"这是什么类型的项目" —— 后者是属性,不是归属。
- * 前端仍可按 category/division/substrate/exposure 切组(那是镜头,不是真相)。
+ * The project domain, grouped by area, no longer by category. The grouping key
+ * should be attention-chain ownership (whose quota this project draws from),
+ * while category answers what type of project this is — an attribute, not
+ * ownership. The frontend may still slice by category/division/substrate/
+ * exposure as a lens, not as truth.
  */
 function buildProjects(snap: BrainSnapshot, messages: MessageItem[]): ProjectGroup[] {
   const groups = new Map<string, ProjectCard[]>();
@@ -600,8 +623,9 @@ function buildProjects(snap: BrainSnapshot, messages: MessageItem[]): ProjectGro
 
   for (const rec of snap.projects ?? []) {
     const card = toProjectCard(rec, snap, messages);
-    // 无 area = 声明层没归属它。**不猜、不归进某个域** ——
-    // 它自成一组叫"未归属",那本身就是一张 gap 卡。
+    // no area means the declaration layer never attributed it; never guess or
+    // place it under some area — it forms its own unattributed group, which is
+    // itself a gap card
     const key = card.area ?? "未归属";
     if (!groups.has(key)) groups.set(key, []);
     groups.get(key)!.push(card);
@@ -615,11 +639,10 @@ function buildProjects(snap: BrainSnapshot, messages: MessageItem[]): ProjectGro
 }
 
 /**
- * 这个项目"占着"哪些看板 = 项目板 + 它名下 active WorkItem 的 `wi_*` 板。
- *
- * 与 brain 侧 `workitem_boards.pickup_boards` 是同一个概念,数据也同源
- * (`snap.workitems` 的 `project` + `board`),所以两边不会漂。
- * 终态的活(accepted / canceled)不算 —— 它们的板已经退出所有热路径。
+ * Which boards this project occupies: its project board plus every active
+ * WorkItem's board under it. Shares its concept and data source with the
+ * brain-side pickup boards, so the two never drift. Terminal work
+ * (accepted/canceled) does not count — its board has left every hot path.
  */
 function projectBoards(rec: ProjectRecord, snap: BrainSnapshot, base: string): string[] {
   const out = new Set<string>([base]);
@@ -639,18 +662,18 @@ function toProjectCard(
   snap: BrainSnapshot,
   messages: MessageItem[],
 ): ProjectCard {
-  // 看板按项目切(brief B5):用 `snap.boards`。
+  // The board sliced by project uses snap.boards.
   //
-  // ★ 2026-08-06:必须**把这个项目的活板一起算进来**。ADR 0087 一活一板之后,
-  //   活卡都在 `wi_*` 板上,而这里原本只取 `rec.board ?? rec.slug` 一块 ——
-  //   于是项目卡的 running/blocked/ready **常年显示 0**、项目域徽标**永远不亮**,
-  //   而项目实际上有一堆活在跑。板集合从 `snap.workitems` 现算(它带 project + board),
-  //   与 brain 侧 `workitem_boards` 同源,不另建索引。
+  // This project's active boards must be counted in too. With one board per
+  //   WorkItem, active cards live on wi_* boards, and taking only the project's
+  //   own board name once made running/blocked/ready always show 0 and the
+  //   project domain badge never light up — while the project genuinely had work
+  //   running. The board set is now computed live from snap.workitems, sharing
+  //   its source with the brain-side board lookup, with no separate index.
   //
-  // 三种"拿不到"仍必须与"确实是 0"区分开 —— 全部给 null:
-  //   · snap.boards === null      看板不可达(私域查不了)
-  //   · 一块板都不在快照里         该项目的板都没出现
-  //   · snap.boards === undefined 源没有提供该契约
+  // Three flavours of "unavailable" still stay distinct from "genuinely 0",
+  //   all as null: snap.boards === null (unreachable), no board in the snapshot
+  //   at all, and snap.boards === undefined (source never provided this contract).
   const board = rec.board ?? rec.slug;
   const boards = projectBoards(rec, snap, board);
   const states = snap.boards === undefined
@@ -666,8 +689,9 @@ function toProjectCard(
         }
       : { running: null, blocked: null, ready: null };
 
-  // attention 同理:消息的 evidence 带的是**卡所在的板**(可能是 wi_*),
-  // 只按项目板匹配会让徽标永远不亮。
+  // attention likewise: a message's evidence carries the card's own board
+  // (possibly wi_*), and matching only the project board would leave the badge
+  // never lighting up
   const related = messages.filter((m) =>
     boards.some((b) => m.evidence_ref.href.includes(`/${b}/`)));
   const worst = related.reduce<MessageItem | null>(
@@ -684,14 +708,16 @@ function toProjectCard(
     category: rec.category || "未分类",
     area: rec.area,
     substrate: rec.substrate ?? "t0",
-    // 声明层的路由面 —— 项目卡上最该出现的一段字,原来整条丢在投影里没往下传
+    // the declaration layer's routing surface, the most important line on a
+    // project card
     description: rec.description,
     division: rec.division,
     exposure: rec.exposure,
     board: rec.board,
     attention: worst ? { severity: worst.severity, note: worst.summary } : undefined,
     ...counts,
-    // 裁决 A:实例归项目。dumper 未接就是 undefined —— 空着,不猜、不填假值
+    // instances belong to the project; an unwired source is undefined, left
+    // empty rather than guessed or faked
     instances: rec.instances?.map((i) => ({
       kind: (["cron", "workflow", "hand", "card"].includes(i.kind) ? i.kind : "card") as ProjectInstance["kind"],
       name: i.name,
@@ -754,7 +780,7 @@ function projectResourceRefs(entries: IndexEntry[], slug: string): Ref[] {
   return refs.slice(0, 24);
 }
 
-// ── 团队域 ──────────────────────────────────────────────────────────────────
+// ── The team domain ────────────────────────────────────────────────────
 
 function buildTeam(snap: BrainSnapshot): TeamSummary {
   const roster = snap.team?.roster ?? [];
@@ -771,7 +797,7 @@ function buildTeam(snap: BrainSnapshot): TeamSummary {
   }
 
   return {
-    // portal 在时以它为准(它带 division;roster 索引不一定带)
+    // when the portal is present it takes priority, since it carries division and the roster index may not
     roles: portal ? portal.stats.roles : roster.length,
     divisions: portal
       ? divisionCounts(portal.roster)
@@ -799,10 +825,11 @@ function divisionCounts(roles: TeamRole[]): TeamSummary["divisions"] {
 }
 
 /**
- * 资源门户投影 —— 私域 `portal.json` 的裁剪版(`docs/design/team-portal-ui.md` §2)。
- *
- * **前端零绑定逻辑**是那份设计的铁律:selector/继承在私域 gen 期就 resolve 完了,
- * 这里只做口径归一(kind 分组、孤儿判定、治理项归一成 severity),不重算任何绑定。
+ * The resource portal projection: a trimmed version of the private-side portal
+ * data. Zero binding logic in the frontend is the design's hard rule — selector
+ * and inheritance resolution finished at private-side generation time; this
+ * only normalizes units (grouping by kind, orphan detection, governance items
+ * normalized to severity) and recomputes no binding.
  */
 function buildTeamPortal(snap: BrainSnapshot): TeamPortal | undefined {
   const raw = snap.team?.portal;
@@ -884,10 +911,10 @@ function kindTally(resources: TeamResource[]): Record<string, number> {
 }
 
 /**
- * 治理信号归一 —— 全部落在 `info`。
- *
- * 刻意不给更高的档:孤儿资源和薄描述是**该收拾的存量**,不是"现在拦着你的事"。
- * 把它们标成 high 会让团队徽标常年亮着,而带宽第一的代价是真 critical 被稀释。
+ * Governance signals all normalize to `info`, deliberately never higher: an
+ * orphan resource or a thin description is backlog to clean up, not something
+ * blocking you right now. Marking it high would leave the team badge lit
+ * permanently, and bandwidth-first costs a diluted critical signal elsewhere.
  */
 function buildTeamHealth(raw: NonNullable<BrainSnapshot["team"]["portal"]>): TeamHealthItem[] {
   const h = raw.health ?? {};
@@ -919,7 +946,7 @@ function buildTeamHealth(raw: NonNullable<BrainSnapshot["team"]["portal"]>): Tea
   ];
 }
 
-// ── 基建域 ──────────────────────────────────────────────────────────────────
+// ── The infra domain ──────────────────────────────────────────────────────
 
 function buildInfra(snap: BrainSnapshot): InfraGroup[] {
   const buckets = snap.infra?.buckets ?? {};
@@ -927,7 +954,7 @@ function buildInfra(snap: BrainSnapshot): InfraGroup[] {
 
   for (const [rawCategory, atoms] of Object.entries(buckets)) {
     const category = CATEGORY_LABEL[rawCategory];
-    if (!category) continue; // 未知桶不猜,宁可不显示
+    if (!category) continue; // an unknown bucket is never guessed; it is left undisplayed
     if (!byLabel.has(category)) byLabel.set(category, []);
     byLabel.get(category)!.push(...atoms.map(toCapability));
   }
@@ -962,14 +989,17 @@ function toCapability(a: InfraAtom): InfraCapability {
   };
 }
 
-// ── 意图两态 ────────────────────────────────────────────────────────────────
+// ── The two-state intent view ──────────────────────────────────────────
 
 function buildIntents(snap: BrainSnapshot, pending: Intent[]): CockpitSnapshot["intents"] {
   const applied = new Set(snap.applied_intents ?? []);
 
-  // 只投影 pending 队列里的意图。ack 的显示窗口正是"私域已应用、公网还没剔除"这一段
-  // (PLAN §4.2):在这段里它显示"已应用",被剔除后就该消失 —— 已经落地的事不再占带宽。
-  // 刻意**不**为"已 ack 但已出队"的 id 造条目:那样得凭空编一个 target,等于用假数据填契约。
+  // only intents in the pending queue are projected. The ack display window is
+  // exactly the gap between the private side applying it and the public side
+  // dequeueing it: it shows "applied" in that window and disappears once
+  // dequeued, since a landed change no longer occupies bandwidth. Deliberately
+  // no entry is fabricated for an acked-but-dequeued id — that would mean
+  // inventing a target, filling the contract with fake data.
   return pending.map((p) => ({
     id: p.id,
     target: p.target,
@@ -979,7 +1009,7 @@ function buildIntents(snap: BrainSnapshot, pending: Intent[]): CockpitSnapshot["
 }
 
 function intentLabel(p: Intent): string {
-  // 标签给人看:优先用提案标题,其次「target/slug」,最后退回 id
+  // human-facing label: prefer the proposal title, then target/slug, then fall back to id
   if (p.title) return p.title;
   return p.slug ? `${p.target} · ${p.slug}` : p.target;
 }
