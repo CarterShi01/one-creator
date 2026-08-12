@@ -1,32 +1,49 @@
 #!/usr/bin/env python3
-"""brain-mcp · kernel/boundary/admission — 公网网关的准入 key 管理(ADR 0064:应用层准入)。
+"""brain-mcp - kernel/boundary/admission: admission-key management for
+the public-facing gateway.
 
-tailnet 原本提供的是**网络层**准入;端点搬上公网后,`secret-free` 撑不住独木桥,
-必须换一个应用层等价物——这里就是那把钥匙的私域侧管理。
+A private network used to provide network-layer admission; once the
+endpoint moved onto the public internet, being secret-free could no
+longer carry that weight alone, and an application-layer equivalent
+became necessary — this is the private side's own management of that
+key.
 
-私域侧只维护一份**准入清单,只存 key 的 sha256,不存明文**——泄漏这份台账也换不回可用 key。
-明文只在 `generate()` 的返回值里出现这一次,之后不可复现;交给要用它的人走带外渠道(不进版本库)。
+The private side keeps exactly one admission ledger, storing only each
+key's SHA-256 hash, never the plaintext — leaking this ledger can never
+be turned back into a usable key. Plaintext appears exactly once, in
+the generate call's own return value, and is never reproducible after
+that; it's handed to whoever needs it through an out-of-band channel,
+never committed to version control.
 
-清单默认落 `brain-mcp/kernel/boundary/.state/admission_keys.json`(机器本地状态,不进版本库 ——
-见 `brain-mcp/.gitignore` 的 `.state/` 规则)。
+The ledger defaults to a machine-local state file, itself excluded from
+version control.
 
-⚠ 路径由 `DEFAULT_PATH = os.path.join(_HERE, ".state", ...)` 给出,**跟着本模块走**。
-  2026-07-28 从 `dumper/` 搬到边界层时,那份清单文件必须一并搬 —— 否则读不到
-  会让 `export_public()` 返回空列表,`GET /admission` 依然 **200**,而每只手都拿 401。
-  (最坏的一种失败:不报错,只是谁都进不来;而 401 会让人去查自己的 token、查错方向。)
+Its path deliberately follows this module's own location. When this
+module moved out of an older location into the boundary layer, that
+ledger file had to move along with it — otherwise an unreadable ledger
+would make the export function return an empty list, the admission
+endpoint would still return success, and every hand would get an
+unauthorized response. That's the worst kind of failure: nothing
+errors, nobody can get in, and an unauthorized response sends a person
+off double-checking their own token instead of looking in the right
+direction.
 
-★ 下发链路(2026-07-26,ADR 0072 终态):公网网关穿隧道直接来要 ——
-    `GET <brain>/admission` → brain-mcp/app/http/admission_routes.py → 本模块 export_public()
-旧链路是 `dump_bundle.py` 推上 bus 的 `bundles/admission.json`,网关再 git fetch 读——
-那是隧道之前“公网够不到私域”时的办法,已退役。
-**影响到你的只有一点:`revoke` 现在最坏 60 秒生效(网关侧缓存),旧链路要等 10 分钟 cron。**
+Delivery chain: the public gateway asks through the tunnel directly —
+a request hits an admission route, which calls this module's own export
+function. An older chain pushed a bundle file up to the bus for the
+gateway to fetch via git — the pre-tunnel answer to "the public side
+can't reach the private side," since retired.
+The one thing that actually changes for you: a revocation now takes
+effect in 60 seconds at worst, limited by the gateway's own cache; the
+old chain took up to 10 minutes, gated by a cron interval.
 
-用法:
-    python3 brain-mcp/kernel/boundary/admission.py generate <label>   # 打印一次性明文 token,仅此一次可见
+Usage:
+    python3 brain-mcp/kernel/boundary/admission.py generate <label>   # prints a one-time plaintext token, visible exactly once
     python3 brain-mcp/kernel/boundary/admission.py revoke <label>
     python3 brain-mcp/kernel/boundary/admission.py list
-    python3 brain-mcp/kernel/boundary/admission.py export             # 未撤销 key 的 hash 清单(= /admission 返回的那份)
+    python3 brain-mcp/kernel/boundary/admission.py export             # the hash ledger of unrevoked keys (= what the admission endpoint returns)
     python3 brain-mcp/kernel/boundary/admission.py --selftest
+
 """
 import argparse
 import hashlib
@@ -59,14 +76,20 @@ def _save(path, entries):
 
 
 def generate(label, path=DEFAULT_PATH, user=None, engine=None):
-    """生成一把新 key,返回**明文**(仅此一次可见)。清单里只落它的 hash。
+    """Generates a new key, returning the plaintext — visible exactly this
+    once. Only its hash lands in the ledger.
 
-    ★ 实施计划 W1:`user` 是这把 key 代表**谁**。它是整个用户维度在"手"这一侧的载体 ——
-      手不需要登录、也不该有第二套账号,token 本身就是身份。
-      `label` 保持原义(人读的机器名),`engine` 记引擎(cc/codex),供座舱「我的手」展示。
+    user is who this key represents. It's the entire user dimension's
+    carrier on the hand side — a hand needs no login and shouldn't have
+    a second account system; the token itself is the identity. label
+    keeps its original meaning, a human-readable machine name; engine
+    records which provider it belongs to, shown on the cockpit's own
+    hands page.
 
-    `user=None` 仍然允许(单用户存量 / bootstrap),此时该 key 是"未归属"的 ——
-    `export_public()` 会把它标成 legacy,由公网侧决定怎么处置。
+    user=None is still allowed, for a legacy single-user deployment or
+    bootstrapping — that key is then unattributed, and the export
+    function marks it legacy, leaving the public side to decide how to
+    handle it.
     """
     token = secrets.token_urlsafe(32)
     entries = _load(path)
@@ -82,7 +105,8 @@ def generate(label, path=DEFAULT_PATH, user=None, engine=None):
 
 
 def revoke(label, path=DEFAULT_PATH):
-    """按 label 撤销(标 `revoked`,不物理删除,留痕)。返回是否命中未撤销的记录。"""
+    """Revokes by label — marked revoked, never physically deleted, keeping
+a trace. Returns whether an unrevoked record was actually found."""
     entries = _load(path)
     hit = False
     for e in entries:
@@ -95,27 +119,38 @@ def revoke(label, path=DEFAULT_PATH):
 
 
 def list_entries(path=DEFAULT_PATH):
-    """清单(不含明文,只有 label/hash/issued_at/revoked)。"""
+    """The full ledger, never including plaintext — only label, hash,
+issued time, and revoked status."""
     return _load(path)
 
 
 def export_public(path=DEFAULT_PATH):
-    """未撤销 key 的清单 —— `brain-mcp/app/http/admission_routes.py` 的 `GET /admission` 发的就是它。
+    """The ledger of unrevoked keys — exactly what the admission endpoint
+    returns.
 
-    ## 双形状下发(实施计划 W1)—— 为了消掉部署顺序风险
+    ## Dual-shape delivery, to eliminate a deployment-ordering risk
 
-    `keys`       旧形状,纯 hash 字符串数组。**保留**。
-    `principals` 新形状,`[{"h": <hash>, "u": <user|"">, "e": <engine|"">}]`。
+    keys is the old shape, a plain array of hash strings, kept for
+    compatibility. principals is the new shape, an array of objects
+    each carrying a hash, user, and engine.
 
-    为什么两份都发而不是直接换掉:公网网关与私域大脑**不会同时发版**(一个在暴露机、
-    一个在核心机)。只发新形状 → 老网关拿到一堆对象、`Set<string>` 比对全不中 →
-    **全员 401**。只发旧形状 → 新网关拿不到 user。两份都发,两个方向的版本差都能跑,
-    多出的字节是一个 hash 数组的量级。
+    Why both are sent rather than switching outright: the public
+    gateway and the private brain never deploy at the same moment,
+    since one lives on an exposed machine and the other on the core
+    machine. Sending only the new shape would mean an old gateway
+    receiving a pile of objects, comparing against a plain string set,
+    and matching nothing — everyone gets an unauthorized response.
+    Sending only the old shape would leave a new gateway with no user
+    information. Sending both lets either version skew survive in
+    either direction, at the cost of roughly one extra hash array's
+    worth of bytes.
 
-    等两侧都升上去之后再删 `keys` —— 那是一次独立的、可回滚的收窄。
+    The old keys field gets removed once both sides have upgraded — a
+    separate, independently revertible narrowing step, done later.
 
-    (史:旧链路是 `dump_bundle.py` 推上 bus 的 `bundles/admission.json`。
-     ADR 0072 终态改走隧道后那条链路退役,脚本已于 2026-07-28 删除。)
+    History: an older chain pushed a bundle file up to the bus via a
+    dump script; that chain was retired once the tunnel became the
+    final delivery path, and the script itself was removed.
     """
     live = [e for e in _load(path) if not e.get("revoked")]
     return {
@@ -126,9 +161,11 @@ def export_public(path=DEFAULT_PATH):
 
 
 def resolve(token, path=DEFAULT_PATH):
-    """明文 token → `{"user":…, "label":…, "engine":…}`,未命中/已撤销 → None。
+    """Resolves a plaintext token into its user, label, and engine. Returns
+    None when not found or revoked.
 
-    私域侧自用(公网侧有同构实现在 `cockpit/shared/admission.ts`)。
+    Used by the private side itself; the public side has an isomorphic
+    implementation of its own in a shared frontend module.
     """
     h = _hash(token)
     for e in _load(path):
@@ -139,7 +176,8 @@ def resolve(token, path=DEFAULT_PATH):
 
 
 def list_for_user(user, path=DEFAULT_PATH):
-    """某个用户名下的手(不含 hash —— 台账页不需要它,少一处泄漏面)。"""
+    """A given user's own hands, never including the hash — a ledger page
+has no need for it, and one less field is one less leak surface."""
     return [{"label": e.get("label"), "engine": e.get("engine") or "",
              "issued_at": e.get("issued_at"), "last_seen": e.get("last_seen"),
              "revoked": bool(e.get("revoked"))}
@@ -147,11 +185,14 @@ def list_for_user(user, path=DEFAULT_PATH):
 
 
 def revoke_for_user(label, user, path=DEFAULT_PATH):
-    """按 (label, user) 撤销 —— 撤不掉别人的手。
+    """Revokes by a (label, user) pair — can never revoke someone else's
+    hand.
 
-    ★ 与 `revoke(label)` 的差别是刻意的:那个是**运维**入口(命令行,创始人手动跑),
-      这个是**产品**入口(座舱「我的手」页,任何用户点)。产品入口必须带归属校验,
-      否则一个用户能撤掉另一个用户的机器。
+    Deliberately different from a plain label-only revoke: that's an
+    operational entry point, a command line run by hand by the founder;
+    this is a product entry point, the cockpit's own hands page, clicked
+    by any user. A product entry point must carry an ownership check, or
+    one user could revoke a different user's machine.
     """
     entries = _load(path)
     hit = False
@@ -166,8 +207,10 @@ def revoke_for_user(label, user, path=DEFAULT_PATH):
 
 
 def touch(token_hash, path=DEFAULT_PATH):
-    """记一次使用时间(座舱「我的手」的 `last_seen`)。**永不抛** —— 它是可观测性,
-    不该带停真实调用。写失败就当没记。"""
+    """Records a usage timestamp — the last-seen field on the cockpit's own
+    hands page. Never raises — this is observability and must never be
+    able to block a real call. A failed write is simply treated as
+    unrecorded."""
     try:
         entries = _load(path)
         for e in entries:
@@ -181,9 +224,12 @@ def touch(token_hash, path=DEFAULT_PATH):
 
 
 def verify(token, path=DEFAULT_PATH):
-    """校验一个明文 token 是否有效(未撤销)。公网端点服务(`oc-cockpit`)应实现同构逻辑
-    ——它拿到的是 §4 里 `export_public()` 产的 hash 清单,校验时对请求带来的 token 现算 hash 再比对,
-    不需要、也不应该拿到明文。"""
+    """Validates whether a plaintext token is still valid, meaning
+    unrevoked. The public-facing endpoint service should implement
+    isomorphic logic of its own — it only ever holds the hash ledger the
+    export function produces, computing a hash from the request's own
+    token on the fly and comparing against that; it neither needs nor
+    should ever receive the plaintext."""
     h = _hash(token)
     return any(e["hash"] == h and not e.get("revoked") for e in _load(path))
 
@@ -225,10 +271,11 @@ def selftest():
         pub_after = export_public(path=path)
         chk("撤销后导出清单只剩未撤销的那把", pub_after["keys"] == [_hash(t2)])
 
-    # ── 实施计划 W1:token 带用户(独立台账,不打扰上面那组的前提)────────────
+    # tokens carrying a user, in their own isolated ledger, without
+    # disturbing the preconditions of the group above
     with tempfile.TemporaryDirectory() as tmp2:
         path = os.path.join(tmp2, "keys.json")
-        legacy = generate("legacy-hand", path=path)                       # 无 user
+        legacy = generate("legacy-hand", path=path)                       # no user attached
         t3 = generate("mac-air", path=path, user="carter", engine="cc")
 
         chk("resolve 回出 user/engine",
