@@ -108,6 +108,7 @@ try:
         "choices": ["once", "session", "always", "deny"],
     })
     GC.respond_approval("run_1", "ap_1", "always")
+    GC.respond_clarify("run_1", "clarify_1", "其他：紫色")
     check("start_run 对上游发送 input 字段,不发送旧 message 字段",
           _captured[0]["body"].get("input") == "hi"
           and "message" not in _captured[0]["body"]
@@ -120,6 +121,11 @@ try:
           _captured[2]["body"] == {"choice": "always"}
           and _captured[2]["url"].endswith("/v1/runs/run_1/approval"),
           str(_captured[2]))
+    check("clarify response 走 run + clarify ownership 路径",
+          _captured[3]["body"] == {"response": "其他：紫色"}
+          and _captured[3]["url"].endswith(
+              "/v1/runs/run_1/clarifications/clarify_1/respond"),
+          str(_captured[3]))
 finally:
     GC.urllib.request.build_opener = _real_opener
     GC._ensure_pump = _real_ensure_pump

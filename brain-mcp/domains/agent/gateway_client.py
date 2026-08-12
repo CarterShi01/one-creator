@@ -480,12 +480,20 @@ def respond_approval(run_id, approval_id, choice):
 
 
 def respond_clarify(run_id, clarify_id, response):
-    check_id(run_id)
-    check_id(clarify_id, "clarify_id")
+    rid = check_id(run_id)
+    cid = check_id(clarify_id, "clarify_id")
     text = str(response or "")
     if not text.strip():
         raise GatewayInvalid("response 不能为空")
-    raise GatewayInvalid("当前 Hermes API server 不提供 clarification response endpoint")
+    return _request(
+        "POST",
+        "/v1/runs/%s/clarifications/%s/respond" % (
+            urllib.parse.quote(rid, safe=""),
+            urllib.parse.quote(cid, safe=""),
+        ),
+        {"response": text.strip()},
+        timeout=15,
+    )
 
 
 def queue_message(run_id, message, mode="steer"):
