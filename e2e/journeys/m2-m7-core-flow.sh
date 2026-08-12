@@ -35,6 +35,27 @@
 # 三条发现已用于清场(取消了那张卡了几星期的历史探针卡与本轮的 palindrome_check 卡,
 # 代码文件保留),但**没有改动产品代码**——run_id 数值问题涉及跨层协议,不是这条
 # e2e 旅程该单方面决定怎么修的。
+#
+# ## 2026-08-12 补测(闸 A 建完后复跑,验证 /do 字面前缀修复):两条 test-design 教训,零产品 bug
+#
+# ① **M3 与 M2 共享 session,问法一重叠就会被合理地"零工具应答"**:M2 那句
+#    "这个项目现在挂在哪个目标/领域下面"命中的读取里已经带回了完整 project 声明
+#    (category/domain/board/visibility/members 全在),M3 紧接着问"这个项目是什么状态、
+#    归谁管"对模型来说是纯重复信息,合理地不再发起新工具调用直接用已有上下文回答——
+#    这是**正确行为**(不该为了拿数据而拿数据),不是路由 bug,是我 M2/M3 两句话的
+#    语义边界没切干净。已把 M3 改问"物化到哪些手 / 成员权限怎么配"(M2 那句答不到的
+#    维度),不再依赖零工具调用这个偶然信号。
+#
+# ② **M5 的场景本身在 /do 的三判据边界上,补了字面 `/do` 前缀后模型判断更保守、
+#    两轮都没落板**:同一个 palindrome_check 场景(单人 private lab 项目、单会话可完成、
+#    单目录范围)按 `/do` 自己的三条判据(跨时间/跨手/跨视野)**本来就三条都不成立**,
+#    首轮实测能落板(`workitem_create`)更多是运气,这轮模型更严格地守住了判据、
+#    第二轮听到"就按你说的方案走,直接落卡"仍判断这句话有歧义("落卡"是口头禅还是真要
+#    正式 WorkItem?)、正确地又问了一遍而不是猜——**这本身是 /do 设计意图正确生效
+#    (不为琐碎单人活硬开 WorkItem)**,不是 bug。已把第二轮消息改成消歧义后完全无歧义
+#    的显式要求("明确就是要一张正式 WorkItem 卡片……不是让你直接帮我 commit")。
+#    如果这样改了之后 /do 仍然不落板,那才是真值得继续深挖的东西(显式要求都拗不过判据),
+#    留给下一轮判断。
 set -uo pipefail
 HERE="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 ROOT="$(cd "$HERE/.." && pwd)"
@@ -66,7 +87,7 @@ rec M2_OCGOAL "$([ $FAILED -eq 0 ] && echo pass || echo fail)" "ocgoal 查询完
 echo "▶ M3 /project —— 这个项目在 OC 里是什么"
 budget_turn "问:这个项目的身份/归属"
 s3="$(act --label M3_PROJECT --cwd "$WORKDIR" --session-file "$SF" --model haiku --max-turns 15 \
-    --persona-id "$PERSONA" --msg '/project 这个项目在系统里是什么状态,归谁管?')"
+    --persona-id "$PERSONA" --msg '/project 这个项目现在物化到哪些手上,成员权限是怎么配的?')"
 echo "$s3" > "$OUT/steps/M3_summary.json"
 a "M3 真读了 project 声明(不是空手编)" bash -c "[ \"\$(python3 -c \"import json,sys; print(len(json.load(sys.stdin).get('tools',[])))\" <<<'$s3' 2>/dev/null)\" != '0' ]"
 rec M3_PROJECT "$([ $FAILED -eq 0 ] && echo pass || echo fail)" "project 查询完成" "$s3"
@@ -94,7 +115,7 @@ echo "$s5a" > "$OUT/steps/M5_plan_summary.json"
 # 真人这时会直接回一句"按你说的走",这一轮才是真正的落板点头。
 budget_turn "对具体角色/细节点头(第二轮才是真正的确认)"
 s5="$(act --label M5_DO --cwd "$WORKDIR" --session-file "$SF" --model sonnet --max-turns 25 \
-    --persona-id "$PERSONA" --msg '就按你说的方案走,直接落卡。')"
+    --persona-id "$PERSONA" --msg '对,我明确就是要一张正式 WorkItem 卡片留痕,不是随口说说、也不是让你直接帮我 commit——请照 WorkItem 走。')"
 echo "$s5" > "$OUT/steps/M5_summary.json"
 a "★ M5 第一轮先摊开方案问细节,不是直接闷头落板(HITL 判断门生效)" \
   bash -c "! echo '$s5a' | python3 -c \"import json,sys; print(','.join(json.load(sys.stdin).get('tools',[])))\" 2>/dev/null | grep -qE 'team_commit|workitem_create'"
