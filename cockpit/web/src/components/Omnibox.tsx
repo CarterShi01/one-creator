@@ -1,12 +1,17 @@
 /**
- * Omnibox —— **导航 palette 的触发器**(⌘P)。
+ * Omnibox: the trigger for the navigation palette.
  *
- * ★ 2026-07-27:快捷键从 ⌘K 换成 ⌘P,因为 ⌘K 给了常驻对话栏(`ChatRail.tsx`)。
- *   分工:⌘K 把光标放进对话栏(问系统)· ⌘P 打开这个(跳到某个频道)。
- *   两件事的代价结构不同 —— 导航确定性、即时、不花钱;问答要等模型、要计配额。
- *   合在一个入口里,人每次按下去前都得先在心里分一次类。
+ * The shortcut changed away from an earlier binding once that key was
+ * given to a persistent conversation surface. Division of labor: one key
+ * places the cursor in that conversation surface (asking the system),
+ * this shortcut opens the navigation palette (jumping to a channel). The
+ * two have entirely different cost structures — navigation is
+ * deterministic, instant, and free, while asking a question waits on a
+ * model and spends quota. Merged into one entry point, a person has to
+ * mentally classify their intent before every keypress.
  *
- * 高度收在 `.oc-omnibox`(32px):顶栏只有 52px,一个 40px 的输入框会把整条栏撑成搜索页。
+ * Height is fixed at 32px: the top bar is only 52px tall, and a 40px
+ * input would stretch the whole bar into looking like a search page.
  */
 export function Omnibox({ onOpen }: { onOpen: () => void }) {
   return (
