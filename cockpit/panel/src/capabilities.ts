@@ -1,27 +1,34 @@
 /**
- * L0 能力注册表 —— 座舱**有哪些原子能力**的单一声明。
+ * The L0 capability registry, the single declaration of what atomic
+ * capabilities the cockpit has.
  *
- * ## 它的前身与差别(ADR 0088)
+ * Its predecessor was an 830-line function-calling tool table for an LLM:
+ * every entry carried a JSON Schema input shape, an executor route, and
+ * authorization semantics, compiled into a manifest per turn by the local
+ * orchestrator. That orchestrator was retired, and all three of those went
+ * with it — the cockpit no longer runs any function-calling loop.
  *
- * 前身是 `panel/src/bot/tools/registry.ts` 里那张 830 行的 `BOT_TOOLS`,
- * 那是一张**给 LLM 用的 function-calling 工具表**:每条带 JSON Schema `inputSchema`、
- * `executor` 路由、`authorization` 语义,供 Panel 本地编排器按轮编译 manifest。
- * 编排器随 ADR 0088 退役,那三样**一起删掉** —— 座舱侧不再有任何函数调用循环。
+ * What's left is pure declaration: which capabilities the cockpit has,
+ * whether each is read or write, who can see it, and how it describes
+ * itself. Two consumers, neither related to an LLM: the action-plane
+ * exit-contract assertion (an action's commits must be existing L0 write
+ * capabilities), and the semantic catalog's action cards (the system's own
+ * self-description, read by people and by a backend agent).
  *
- * 留下的是纯粹的**声明**:座舱有哪些能力、各自是读还是写、谁看得见、怎么自描述。
- * 两个消费者,都与 LLM 无关:
- *   ① `actions/registry.ts` —— L1 行动的出口契约断言(`commits` 必须是既有 L0 **写**能力);
- *   ② `semantic/catalog.ts` —— 语义目录的 `action` 卡(系统自描述,给人和后台 agent 读)。
+ * Why this layer is kept rather than removed along with the orchestrator:
+ * the earlier decision only rejected the cockpit choosing its own tools and
+ * running its own loop, not the cockpit knowing what capabilities it has.
+ * L0 is still the base of the three-layer action-plane model, and
+ * permission auditing happens only at L0 — actions can grow to fifty
+ * without growing the attack surface, precisely because they can only ever
+ * pick from this table. Removing it would leave the exit contract's rule
+ * that an action with no landing effect must not exist with nothing to
+ * assert against.
  *
- * ## 为什么保留这一层,而不是随编排器一起删干净
- *
- * ADR 0088 只否定了「**座舱自己挑工具、自己跑循环**」,没有否定「座舱知道自己有哪些能力」。
- * L0 仍是 action-plane §3 三层模型的底座,而且**权限审计只在 L0 做** ——
- * 行动长到 50 个攻击面也不涨,正因为它们只能从这张表里挑。删掉它,
- * L1 的出口契约(§3.1①「没有落点的行动不许存在」)就失去可断言的依据。
- *
- * ⚠️ **这张表不再进任何模型上下文。** 它是构建期常量,只被上面两个消费者读。
- * 往里加条目 = 声明"座舱多了一个能力",不是"给某个模型多一个工具"。
+ * This table no longer enters any model's context at all. It is a
+ * build-time constant, read only by the two consumers above. Adding an
+ * entry declares that the cockpit gained a capability, not that some model
+ * gained a tool.
  */
 
 import type {
@@ -31,7 +38,8 @@ import type {
   SemanticExposure,
 } from "../../contract/semantic.js";
 
-/** 能力的作用类型。`write` 是唯一能当 L1 出口的那档(action-plane §3.1③)。 */
+/** A capability's effect type. write is the only kind that may serve as
+ an L1 exit point. */
 export type CapabilityEffect = "read" | "navigate" | "write" | "execute";
 
 export interface CapabilityDescriptor {
@@ -308,7 +316,7 @@ export const L0_CAPABILITIES: readonly CapabilityDescriptor[] = [
       source_refs: ["panel/src/bot/router.ts", "contract/board.ts"],
     },
   },
-  // `board.priority` 退役于 2026-08-11(ADR 0112):卡级 priority 整个删掉。
+  // card-level priority was removed entirely as of this writing
   {
     id: "recall.notebook",
     title: "检索个人笔记",
@@ -343,7 +351,7 @@ export const L0_CAPABILITIES: readonly CapabilityDescriptor[] = [
   },
 ] as const;
 
-/** L1 出口契约要的两张 id 集合(`actions/registry.ts` 在模块加载期断言用)。 */
+/** The two id sets the exit contract needs, asserted against at module load time. */
 export const CAPABILITY_IDS: ReadonlySet<string> = new Set(
   L0_CAPABILITIES.map((cap) => cap.id),
 );
@@ -352,9 +360,11 @@ export const WRITE_CAPABILITY_IDS: ReadonlySet<string> = new Set(
 );
 
 /**
- * 语义目录里的 `action` 卡 —— 系统对"我能做什么"的自描述。
+ * The action card in the semantic catalog, the system's own
+ * self-description of what it can do.
  *
- * 读者是**人与后台 agent**,不是本地模型(本地已经没有模型了)。
+ * Read by people and a backend agent, never a local model — there is no
+ * local model anymore.
  */
 export function capabilitySemanticCards(
   capabilities: readonly CapabilityDescriptor[] = L0_CAPABILITIES,
