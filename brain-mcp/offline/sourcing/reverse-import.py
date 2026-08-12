@@ -1,17 +1,29 @@
 #!/usr/bin/env python3
-"""reverse-import.py — 反向投射(ADR 0046 / 源 B):把【已接入 L2 手本地 store】里的一个对象
-注册进【中心 roster】,经 P5 自动反映进该角色 A2A 卡。promote-learned(源 A=session 学习)的姊妹:
-两源共用 learn-skill 写盘 + 同一条有门尾巴,只是"源"不同(A=Hermes 候选区;B=手自带商店)。
+"""reverse-import.py -- reverse projection (source B): registers an object that already
+lives in an L2 hand's local store into the central roster, which automatically reflects
+into that role's A2A card via downstream projection. This is the sibling of
+promote-learned (source A = session-derived learning): both sources share the same
+learn-skill write path and the same approval-gated tail, differing only in where the
+object comes from (A = the Hermes candidate area; B = a hand's own built-in store).
 
-三类落点(capability-materialization §1 判据:装进 role 身份=装备 / 有独立 loop·入口我去调用=peer):
-  · 可投影原子(skill,跨 L2 标准 SKILL.md)→ 入册 resources + 绑到 role(→ P5 进 A2A 卡)。【本器全实现】
-  · 手特化(cc-plugin 等,平台专有 bundle)→ 该立 hand-fused kind,本器只检测+给指引(不自动折)。
-  · peer 产品/agent(有独立 loop)→ 注册成独立 A2A 名片/MCP peer 委派,不折进 role。本器检测+给指引。
+Three destination classes (decided by whether it becomes part of a role's identity as
+equipment, versus something with its own independent loop that gets called as a peer):
+  - Projectable atoms (a skill, in the standard cross-L2 SKILL.md format) -> registered
+    into roster resources and bound to a role (which then flows into the A2A card via
+    downstream projection). This tool implements this class fully.
+  - Hand-specific bundles (cc-plugin and similar, platform-proprietary) -> these should
+    become their own hand-fused kind; this tool only detects and points the user in the
+    right direction, it does not fold them in automatically.
+  - Peer products/agents (with their own independent loop) -> registered as a standalone
+    A2A card / MCP peer delegation, never folded into a role. This tool detects and
+    points the user in the right direction.
 
-有门(镜像记忆 promote 的 write_approval):默认 --dry-run 出计划(diff);--apply 才真写 as-code。
-角色归属(--role)必填:反向投射不是自动灌,一次一条、人审、明确归到哪个 profile。
+Approval-gated (mirroring memory's promote write_approval): by default, --dry-run prints
+the plan (a diff); only --apply actually writes as-code. --role is required: reverse
+projection is never automatic bulk-import, it's one object at a time, human-reviewed, and
+explicitly assigned to a specific profile.
 
-用法:
+Usage:
   reverse-import.py --hand codex --config-dir <CODEX_HOME> --name <obj> --role <role> [--division X] [--apply]
   reverse-import.py --hand claude-code --config-dir <CLAUDE_CONFIG_DIR> --name <obj> --role <role> [--apply]
   reverse-import.py --selftest
@@ -29,30 +41,31 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 
 
 def _repo_root(start):
-    # restructure: sourcing 迁入 brain-mcp/offline/sourcing/;向上找含 team/+brain-mcp/ 的 repo 根(深度无关)
+    # restructure: sourcing moved into brain-mcp/offline/sourcing/; walk up to find the repo root containing both team/ and brain-mcp/ (depth-independent)
     d = start
     while d != os.path.dirname(d):
         if os.path.isdir(os.path.join(d, "team")) and os.path.isdir(os.path.join(d, "brain-mcp")):
             return d
         d = os.path.dirname(d)
-    return os.path.dirname(os.path.dirname(os.path.dirname(start)))  # 兜底:sourcing→bridge→brain-mcp→repo
+    return os.path.dirname(os.path.dirname(os.path.dirname(start)))  # fallback: sourcing -> bridge -> brain-mcp -> repo
 
 
 REPO = _repo_root(HERE)
 
 
 def locate(hand, config_dir, name):
-    """在手本地 store 定位对象 → (cls, path)。cls ∈ {skill, hand-fused, peer, None}。
-    skill:store 里的 SKILL.md(cc/codex 同款标准格式);hand-fused:plugins/ 下的 bundle。"""
+    """Locate an object in a hand's local store -> (cls, path). cls is one of {skill,
+    hand-fused, peer, None}. skill: a SKILL.md in the store (the same standard format
+    across cc/codex); hand-fused: a bundle under plugins/."""
     cands = [
         os.path.join(config_dir, "skills", name, "SKILL.md"),         # codex CODEX_HOME/skills/<n>/SKILL.md
         os.path.join(config_dir, ".claude", "skills", name, "SKILL.md"),  # cc .claude/skills/<n>/SKILL.md
-        os.path.join(config_dir, "skills", f"{name}.md"),             # 扁平 SKILL.md
+        os.path.join(config_dir, "skills", f"{name}.md"),             # flat SKILL.md
     ]
     for p in cands:
         if os.path.isfile(p):
             return "skill", p
-    # plugin bundle(cc 专有)→ 手特化
+    # plugin bundle (cc-specific) -> hand-specific
     for pd in (os.path.join(config_dir, "plugins"), os.path.join(config_dir, ".claude", "plugins")):
         if os.path.isdir(os.path.join(pd, name)) or os.path.isdir(os.path.join(pd, "marketplaces", name)):
             return "hand-fused", os.path.join(pd, name)
@@ -68,8 +81,10 @@ def _classify_guidance(cls, hand, name):
 
 
 def add_role_binding(roster_path, role, name, kind="skill", dry_run=False):
-    """给 roster.yaml 顶层 bindings 追加一条个体绑定 `{give:{kind:name}, select:"name==role"}`
-    (个体语法糖,特异度最高 → 精确绑到该 role)。幂等。返回 {added|skipped, line}。"""
+    """Append one individual binding to roster.yaml's top-level bindings:
+    `{give:{kind:name}, select:"name==role"}` (individual-binding syntax sugar, with
+    the highest specificity, so it binds precisely to that one role). Idempotent.
+    Returns {added|skipped, line}."""
     txt = open(roster_path, encoding="utf-8").read()
     lines = txt.split("\n")
     new_line = f'  - {{ give: {{{kind}: {name}}}, select: "name == {role}" }}   # 反向投射 ADR 0046'
@@ -90,7 +105,7 @@ def add_role_binding(roster_path, role, name, kind="skill", dry_run=False):
 
 
 def import_skill(path, name, role, division, hand, project, team_dir, roster_path, apply):
-    """class ① skill:reuse learn-skill 入册 resources + 绑到 role(→ P5 进 A2A 卡)。"""
+    """class 1, skill: reuses learn-skill to register into roster resources and bind to a role (which flows into the A2A card via downstream projection)."""
     content = open(path, encoding="utf-8").read()
     desc = name
     if content.startswith("---"):
@@ -144,7 +159,9 @@ def main(argv):
     if cls != "skill":
         print(json.dumps({"class": cls, "guidance": _classify_guidance(cls, a.hand, a.name),
                           "auto": False}, ensure_ascii=False, indent=2)); sys.exit(0)
-    # cc-plugin/codex-skill 等手特化在 locate 已分流;此处 cls==skill = 跨 L2 标准 SKILL.md
+    # hand-specific formats like cc-plugin/codex-skill were already routed off in
+    # locate(); reaching here with cls==skill means it's the standard cross-L2
+    # SKILL.md format
     out = import_skill(path, a.name, a.role, a.division, "*", a.project, a.team_dir, roster_path, a.apply)
     print(json.dumps(out, ensure_ascii=False, indent=2))
     sys.exit(0 if "error" not in (out.get("register") or {}) else 1)
@@ -158,19 +175,19 @@ def _selftest():
     def chk(n, c):
         nonlocal ok
         print(("✓" if c else "✗"), n); ok = ok and c
-    # class 检测:skill(SKILL.md)
+    # class detection: skill (SKILL.md)
     os.makedirs(os.path.join(d, "skills", "demo"), exist_ok=True)
     open(os.path.join(d, "skills", "demo", "SKILL.md"), "w").write("---\nname: demo\ndescription: 一个演示\n---\nbody")
     cls, p = locate("codex", d, "demo")
     chk("codex SKILL.md → class skill", cls == "skill" and p.endswith("SKILL.md"))
-    # class 检测:plugin bundle → hand-fused
+    # class detection: plugin bundle -> hand-fused
     os.makedirs(os.path.join(d, "plugins", "some-plugin"), exist_ok=True)
     cls2, _ = locate("claude-code", d, "some-plugin")
     chk("plugins/<n> → class hand-fused", cls2 == "hand-fused")
-    # 未找到 → None
+    # not found -> None
     cls3, _ = locate("codex", d, "nope")
     chk("不存在 → None", cls3 is None)
-    # 绑定追加(幂等)到临时 roster
+    # append the binding (idempotently) to the temp roster
     rp = os.path.join(d, "roster.yaml")
     open(rp, "w").write("team: t\naxes: [hand, project]\nbindings:\n  - { give: {skill: a}, select: \"hand != none\" }\nroles:\n  - name: dev\n")
     b1 = add_role_binding(rp, "dev", "demo", "skill", dry_run=False)
