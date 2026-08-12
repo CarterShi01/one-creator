@@ -1,45 +1,58 @@
 #!/usr/bin/env python3
-"""notify_awaiting — 「有卡在等你」的**零 token** 推送(ADR 0018 的功能在新架构下的落点)。
+"""notify_awaiting — the zero-token push for "a card is waiting on you" (the landing spot, under the current architecture, of an older notification feature).
 
-## 它替代的是什么
+## What it replaces
 
-bridge 时代这条通知挂在 **spawn 那一刻**:dispatcher 把卡派给外部手 → 起 `bridge.py`
-代持 run → 顺手发一条飞书「🔔 有卡,去 CC @role 处理」。一卡一进程,**天然去重**。
+In the bridge era, this notification was tied to the moment of spawn: the dispatcher
+assigned a card to an external hand, which started `bridge.py` to hold the run, which in
+turn fired off a Feishu message ("a card is waiting, go handle it @role"). One card, one
+process — deduplication was automatic.
 
-ADR 0110/0111 之后 bridge 删除、外部手从**推**改成**拉**(`/work` 领租约)——
-于是**没有"spawn"这个时刻了**,那条推送失去触发点。功能本身没有过时:
-创始人不可能一直盯着座舱,「有活等你」仍然需要一条带外通道。
+After bridge was removed and external hands switched from push to pull (claiming a lease
+via `/work`), there is no "spawn" moment anymore, so that push notification lost its
+trigger point. The feature itself isn't obsolete: the founder can't watch the cockpit at
+all times, and "something is waiting for you" still needs an out-of-band channel.
 
-## 新架构下它该是什么形状
+## What shape it should take under the current architecture
 
-照抄旧触发点是不可能的(那个时刻不存在了)。按现有架构里同类件的形状重建:
+Copying the old trigger point verbatim is impossible — that moment no longer exists.
+Rebuild it in the shape of comparable pieces already in the current architecture:
 
-  · **周期扫描 + 阈值才响** —— 与 `learning-heartbeat.sh` 同款(三个年龄检查,超限才推)
-  · **零 LLM 零 token** —— native cron `--no_agent`,与 `housekeeping_tick` 同款;
-    `capability-map.md` 把飞书通知列为「免费通道」,这条纪律不破
-  · **exception-first** —— 没有等你的卡就**一个字都不发**(而不是每跳报一次平安)
-  · **拉模型的语义**:推送只说"有新活",人再自己 `/work` 去拉。
-    它**不派活、不改卡、不碰租约** —— 单写者(ADR 0009)不破。
+  · **Periodic scan, fire only past a threshold** — same pattern as `learning-heartbeat.sh`
+    (three age checks, push only once a limit is exceeded).
+  · **Zero LLM, zero token** — a native cron job run with `--no_agent`, same pattern as
+    `housekeeping_tick`; `capability-map.md` lists Feishu notifications as a "free
+    channel", and this stays within that discipline.
+  · **Exception-first** — if no card is waiting on you, it sends nothing at all (rather
+    than reporting "all clear" on every tick).
+  · **Pull-model semantics** — the push only says "there's new work"; the human still has
+    to `/work` to pull it themselves. It never assigns work, edits a card, or touches a
+    lease — the single-writer rule stays intact.
 
-## 三条判据(决定"什么才算在等你")
+## Three criteria (what counts as "waiting on you")
 
-1. **候选来自 `awaiting_hand_multi`** —— 与 `/work` 取活面**同一个函数**。
-   用同一个源才能保证"通知说有、点进去却没有"不会发生。
-2. **已被领走的不算** —— 卡上有活租约 = 已经有手在做,再喊就是骚扰。
-   判据是 `work_lease.held_map`,与座舱 lease 列同源。
-3. **每张卡只喊一次** —— 靠 OUTBOX 的**幂等键**(`<card>:notify`)去重,
-   不新建状态表。第二次扫到同一张卡时 `emit_event` 返回 `dedup=True`,直接跳过。
-   > 刻意**不做**"解阻后重新喊":推送是"有新活"的信号,不是催办。
-   > 催办是 `/next` 的活(它本来就按 exception-first 排注意力)。
+1. **Candidates come from `awaiting_hand_multi`** — the same function that backs the
+   `/work` pull surface. Using the same source guarantees you'll never get a notification
+   that says "there's something" only to find nothing when you go look.
+2. **A card already claimed doesn't count** — an active work lease on a card means a hand
+   is already on it; pinging again would just be noise. The check is
+   `work_lease.held_map`, the same source the cockpit's lease column reads from.
+3. **Each card is only announced once** — deduplicated via the OUTBOX's idempotency key
+   (`<card>:notify`), with no new state table. On the second scan of the same card,
+   `emit_event` returns `dedup=True` and the card is skipped.
+   > Deliberately NOT implemented: re-announcing after a card is unblocked. The push is a
+   > signal that "there's new work," not a nag. Nagging is `/next`'s job — it already
+   > prioritizes attention exception-first.
 
-Usage(Hermes no-agent cron,例:每 10 分钟):
+Usage (Hermes no-agent cron, e.g. every 10 minutes):
     */10 * * * *  OC_HERMES_SRC=/opt/hermes /opt/hermes/.venv/bin/python \\
                   /one-creator/brain-mcp/offline/housekeeping/notify_awaiting.py [board]
+
 """
 import os
 import sys
 
-# restructure: 上溯找 brain-mcp 根 + import _paths(同 housekeeping_tick)
+# restructure: walk up to find the brain-mcp root, then import _paths (same as housekeeping_tick)
 _R = os.path.dirname(os.path.abspath(__file__))
 while _R != os.path.dirname(_R) and not os.path.isfile(os.path.join(_R, "_paths.py")):
     _R = os.path.dirname(_R)
@@ -50,21 +63,28 @@ import work_lease as LEASE  # noqa: E402
 
 
 def _live_boards():
-    """该被扫的板 = **存在的板**(`known_boards()`)。
+    """The boards to scan are the boards that currently exist (`known_boards()`).
 
-    2026-08-11(ADR 0112):`live_boards()` 那层补偿删了。它存在的全部理由是
-    「Hermes 没有删板原语,`known_boards()` 随历史线性增长且永不回落」——
-    而新落点下关单 = 整个 unit 目录 archive(`memory_space.archive_unit`,
-    下划线开头 → `units()` 天然不列),**板会真的消失**。补偿的对象没有了,补偿也就该退。
-    """
+    The `live_boards()` compensation layer that used to sit here has been removed. Its
+    entire reason for existing was that Hermes has no primitive for deleting a board, so
+    `known_boards()` only ever grew and never shrank. Under the current design, closing a
+    unit means archiving its whole directory (`memory_space.archive_unit`, which prefixes
+    it with an underscore so `units()` naturally stops listing it) — so a board can
+    genuinely disappear now. The thing the compensation was working around no longer
+    exists, so the compensation was retired too.
+
+"""
     return K.known_boards() or []
 
 
 def collect(boards=None, emit=None, held_map=None):
-    """扫出「没人在做、且还没喊过」的卡。返回 `[{board, id, title, assignee}]`。
+    """Scan for cards that nobody is working on and that haven't been announced yet.
+    Returns `[{board, id, title, assignee}]`.
 
-    `emit` / `held_map` 可注入 → 离线选测不碰真 OUTBOX/租约。
-    """
+    `emit` / `held_map` are injectable so offline selftest doesn't touch the real
+    OUTBOX or leases.
+
+"""
     emit = emit or K.emit_event
     held_of = held_map or LEASE.held_map
     targets = list(dict.fromkeys(boards or _live_boards() or []))
@@ -73,7 +93,7 @@ def collect(boards=None, emit=None, held_map=None):
 
     try:
         raw = K.awaiting_hand_multi(targets)
-    except Exception as error:  # noqa: BLE001 — 扫不动就不发,别把 cron 弄崩
+    except Exception as error:  # noqa: BLE001 — if the scan fails, send nothing rather than crash the cron job
         print("notify_awaiting: awaiting_hand_multi 失败:%s" % error, file=sys.stderr)
         return []
 
@@ -86,12 +106,12 @@ def collect(boards=None, emit=None, held_map=None):
         if board not in held_cache:
             try:
                 held_cache[board] = held_of(board) or {}
-            except Exception:  # noqa: BLE001 — 租约读不到 → 保守跳过(宁可不喊,不错喊)
+            except Exception:  # noqa: BLE001 — if the lease can't be read, skip conservatively (better to miss an announcement than to announce wrongly)
                 held_cache[board] = None
         held = held_cache[board]
         if held is None or cid in held:
-            continue                      # 已被领走(或判不了)→ 不喊
-        # 幂等键去重:同一张卡第二次扫到时 emit 返回 dedup=True
+            continue                      # already claimed (or undecidable) -- don't announce
+        # deduped via idempotency key: emit returns dedup=True the second time this card is scanned
         res = emit(cid, "status", payload={"notified": "awaiting-hand"},
                    idempotency_key="%s:notify" % cid, board=board) or {}
         if res.get("error") or res.get("dedup"):
@@ -102,7 +122,7 @@ def collect(boards=None, emit=None, held_map=None):
 
 
 def render(cards):
-    """一条飞书消息。**只在有卡时被调用** —— 没有"今日无事"这种消息。"""
+    """Send one Feishu message. Only called when there are cards to report -- there's no "nothing today" message."""
     lines = ["🔔 有 %d 张卡在等你(去 CC 里 `/work` 领)" % len(cards)]
     for c in cards[:10]:
         lines.append("  · [%s] %s — %s" % (c.get("assignee") or "-",
@@ -124,7 +144,7 @@ def main(argv):
         ok, detail = lark_notify.send_text(text)
         print("notify_awaiting: %d 张 → 飞书 %s(%s)"
               % (len(cards), "已发" if ok else "失败", detail))
-    except Exception as error:  # noqa: BLE001 — 通知失败不该让 cron 变红
+    except Exception as error:  # noqa: BLE001 — a notification failure shouldn't turn the cron job red
         print("notify_awaiting: 飞书发送异常(仅本地日志):%s" % error, file=sys.stderr)
         print(text)
     return 0
