@@ -1,29 +1,41 @@
 #!/usr/bin/env python3
-"""validate_roster.py — team roster v2 的 as-code 一致性闸(ADR 0034 Phase 4)。
+"""As-code consistency gate for the team roster.
 
-把"声明↔现实一致即编译失败"写成可跑的不变式(创始人反复踩的漂移类 bug → CI 拦死)。
-漂移即非零退出。CI(.github/workflows/team-roster-validate.yml)在改 roster/scripts 时跑。
+Writes "declaration and reality agree, or the compile fails" as runnable
+invariants. Drift exits non-zero; CI runs it whenever the roster or these scripts
+change.
 
-不变式:
-  1. schema      —— roster.yaml 过 roster.schema.json
-  2. selector 键 —— 每条 binding/inline 的 selector 只引用 axes ∪ 已用标签键 ∪ name
-  3. 资源存在    —— give 的 skill ∈ skills/+capdesc · mcp ∈ capability catalog(无悬空引用)
-  4. card↔string 同源 —— 二者都从同一 role.description 派生(不可能两份真相)
-  4b. 硬轴显式 —— axes 里每个硬轴(hand/project)必须在每个 role/resource 的 labels 显式出现,不许继承(ADR 0045 防漂移)
-  4c. hand-fused kind —— 个性化 kind 名带 hand 前缀(cc-/codex-)→ 该资源 labels.hand 必须==前缀对应手,不许 '*'(ADR 0045 结构不变式)
-  4h. Role 本体 —— 每个 roster Role 必须有 core/roles/<name>.md，禁止声明了却无法投影
-  4e. provenance FK —— 资源/角色的 metadata.provenance.derived_from ∈ 学习源注册表 id(ADR 0052;
-                  双靶:team/reference + context/reference 两个 sources.yaml,ADR 0061 ⑥/0080)
-  4f. 学习源面 —— sources.yaml mined_for = 四面(resource/team-ops-method/materialize-method/eval-method):
-                  过 sources.schema.json + kinds 仅 resource 面(数据面·自助闭环 vs 机制面·只提案,派生不变式,ADR 0052)
-  4g. 写作能力有人具备 —— 每个 write-* skill 至少被一个 roster 角色绑上(ADR 0085 ⑧;取代原「文种默认 owner ↔ bind」)
-  5. selector↔profile —— resolve_resources(role) == .gen 的 resources.json(若已生成)
-  6. Hand 归属 —— 每个 Role 必须显式归属已声明 Hand，不得用 none 暗示 Hermes
-  7. Agent Card  —— 每张 card 具 A2A 必填(name/description/skills:list)
-  8. Hermes 投影 —— 每个 Hermes Role 都生成 profile，且统一禁用原生 kanban
-  9. Task Agent —— hands.yaml 的 task capability/delegate allow-list 经公共 Agent directory 闭集校验
+Invariants:
+  1.  schema         — roster.yaml satisfies roster.schema.json
+  2.  selector keys  — every binding/inline selector references only
+                       axes ∪ used label keys ∪ name
+  3.  resources exist — every `give` resolves; no dangling reference
+  4.  card ↔ string same source — both derive from one role.description, so two
+                       truths are impossible
+  4b. hard axes explicit — every hard axis must appear explicitly in every
+                       role/resource's labels; inheriting a hard axis is a drift
+                       vector
+  4c. hand-fused kind — a kind name carrying a hand prefix requires that resource's
+                       hand label to equal that hand, never '*'
+  4h. role body      — every roster Role needs core/roles/<name>.md: no declaring
+                       what cannot be projected
+  4e. provenance FK  — a resource/role's metadata.provenance.derived_from must be an
+                       id in a learning-source registry (two targets, since a
+                       reference lives with its consumer)
+  4f. learning-source faces — sources.yaml `mined_for` is one of four faces, and
+                       `kinds` is allowed only on the resource face (a data face
+                       closes its own loop; a mechanism face only proposes)
+  4g. writing capability is held — every write-* skill is bound by at least one
+                       role. An unheld write skill means nobody can write that kind
+                       of document, which is as broken as pinning the wrong owner
+  5.  selector ↔ profile — resolve_resources(role) equals the generated resources.json
+  6.  hand ownership — every Role explicitly belongs to a declared Hand
+  7.  Agent Card     — every card has the A2A required fields
+  8.  Hermes projection — every Hermes Role generates a profile
+  9.  task agents    — the task capability / delegate allow-lists validate against
+                       the public Agent directory closed set
 
-用法:python3 team/materialize/model/validate_roster.py [--regen]   # --regen 先跑 gen-profiles 再比 .gen
+Usage: python3 team/materialize/model/validate_roster.py [--regen]
 """
 import json
 import os
@@ -32,7 +44,7 @@ import sys
 
 import yaml
 
-TEAM = os.path.dirname(os.path.abspath(__file__))      # 向上找 team/(深度无关)
+TEAM = os.path.dirname(os.path.abspath(__file__))      # walk up to team/, depth-independent
 while os.path.basename(TEAM) != "team" and TEAM != os.path.dirname(TEAM):
     TEAM = os.path.dirname(TEAM)
 for _s in ("model", "compile", "state"):
@@ -43,7 +55,7 @@ GEN = os.path.join(TEAM, ".gen")
 
 
 def _known_skills():
-    names = set(rres.skill_descriptions())   # ADR 0036:统一资源注册表(取代 capability-descriptions.yaml)
+    names = set(rres.skill_descriptions())   # from the unified resource registry
     sd = os.path.join(TEAM, "core", "skills")
     if os.path.isdir(sd):
         for f in os.listdir(sd):
@@ -55,16 +67,18 @@ def _known_skills():
 
 
 def _known_mcp():
-    return set(rres.tools_view())   # ADR 0036:派生自 capability catalog(取代 tools.yaml)
+    return set(rres.tools_view())   # derived from the capability catalog
 
 
 def is_shared_shelf(resource):
-    """tier-0 共享货架 —— **装手全局、不是某个角色的公民**,故豁免孤儿判定(ADR 0051)。
+    """A tier-0 shared shelf is installed globally rather than owned by a role, so it is
+    exempt from the orphan check.
 
-    抽成函数是因为它有第二个读者(`team-ops/checkup.py` 的路由传感器)。
-    这条规则原来在两处各写一遍,而**只有这里写全了** —— 传感器少了 tier-0 这一格,
-    于是把七个规规矩矩的共享货架报成孤儿,天天喊而每次都是假的。
-    一条规则一处实现:那种噪音训练人忽略告警,比没有告警更糟。
+    A function because it has a second reader, the routing sensor in checkup. Two
+    copies of this rule once diverged, and the copy missing the tier-0 case reported
+    perfectly ordinary shared shelves as orphans every day. One rule, one
+    implementation: that kind of noise trains people to ignore alerts, which is
+    worse than having none.
     """
     return (resource.get("labels") or {}).get("tier") == 0
 
@@ -73,32 +87,34 @@ def main():
     roster = rres.load_roster(os.path.join(TEAM, "core", "roster.yaml"))
     roles = roster.get("roles", [])
     defaults = roster.get("defaults", {}) or {}
-    # 硬轴 = 投影器分区、必须每条显式声明的 label(flat-artifact-kinds:从 roster `axes:` 字段收敛成常量——
-    #   硬轴极稳定[改它=重大架构变],单一读点在此,不值得作数据字段;改硬轴=改这一行)。
+    # Hard axes are the labels the projector partitions on, and every entry must
+    #   declare them explicitly. They are extremely stable — changing one is a major
+    #   architectural change — and this is the single read point, so they are a
+    #   constant rather than a data field.
     HARD_AXES = ("hand", "project")
     axes = set(HARD_AXES)
     errs, warns = [], []
 
-    # 1. schema(roster + resources 统一注册表)
+    # 1. schema (roster plus the unified resource registry)
     try:
         import jsonschema
         schema = json.load(open(os.path.join(TEAM, "core", "roster.schema.json"), encoding="utf-8"))
         jsonschema.validate(roster, schema)
         rschema = json.load(open(rres.resource_schema_path(), encoding="utf-8"))
-        jsonschema.validate(rres.load_resources(normalize=False), rschema)   # 校验原始结构(kind/substrate 仅在 labels)
+        jsonschema.validate(rres.load_resources(normalize=False), rschema)   # validate the raw structure
     except ImportError:
         warns.append("jsonschema 未装,跳过 schema 校验")
     except Exception as e:
         errs.append(f"[schema] roster/resources 不过 schema:{str(e).splitlines()[0]}")
 
-    # 标签键全集(出现在任一角色 labels 里的键)+ name + axes
+    # every label key used by any role, plus name and the axes
     label_keys = set()
     for r in roles:
         label_keys |= set((r.get("labels") or {}).keys())
     label_keys |= set((roster.get("defaults", {}).get("labels") or {}).keys())
     allowed_keys = label_keys | axes | {"name"}
 
-    # 2. selector 键合法
+    # 2. selector keys are legal
     for b in roster.get("bindings", []) or []:
         try:
             ast = rres.parse_selector(b["select"])
@@ -108,7 +124,7 @@ def main():
         except Exception as e:
             errs.append(f"[selector] 解析失败 {b.get('select')!r}:{e}")
 
-    # 3. 资源存在(no dangling)+ 4. card↔string 同源 + 7. Agent Card
+    # 3. resources exist (no dangling) + 4. card ↔ string same source + 7. Agent Card
     known_sk, known_mcp = _known_skills(), _known_mcp()
     def _refs(role):
         out = []
@@ -140,7 +156,8 @@ def main():
         if not (card.get("name") and isinstance(card.get("skills"), list)):
             errs.append(f"[A2A] {n}:Agent Card 缺 name/skills(A2A 必填)")
 
-    # 3b. WorkItem RoleRef directory 与 roster 同源;Engine/Hand 不冒充 Role。
+    # 3b. the WorkItem RoleRef directory shares the roster's source; an Engine/Hand
+    # must not pose as a Role.
     try:
         if TEAM not in sys.path:
             sys.path.insert(0, TEAM)
@@ -155,15 +172,17 @@ def main():
     except Exception as e:
         errs.append(f"[RoleRef] 公共角色目录无效:{e}")
 
-    # 4b. 硬轴显式必填(ADR 0045 防漂移):axes 声明的每个硬轴必须在每个 role/resource 的 labels 里
-    #     显式出现,不许靠 defaults 继承 —— 继承硬轴=漂移向量(同 cc-plugin hand:'*' bug 根)。
+    # 4b. Hard axes are explicitly required: each declared hard axis must appear in
+    #     every role's and resource's labels, never inherited from defaults —
+    #     inheriting a hard axis is a drift vector.
     for r in roles:
         miss = sorted(a for a in axes if a not in (r.get("labels") or {}))
         if miss:
             errs.append(f"[硬轴] role {r.get('name')}:labels 缺显式硬轴 {miss}(硬轴须显式声明,不许继承 defaults)")
-    # 4b2. label 值域(core/labels.yaml,ADR 0047):闭集 label 的每个值 ∈ 登记表(含 '*');typo/漂移即红。
-    #      selector 的合法值域单一真相;加新值=改 labels.yaml(刻意注册)。开集(name 等)不校验。
-    #      tags = 系统分界线轴(闭集 + boundary_only):R1 值域由本段覆盖;R2 粒度守卫见 4b3。
+    # 4b2. Label domains: every value of a closed-set label must be in the registry
+    #      (including '*'), so a typo or drift is red. The registry is the single
+    #      source for a selector's legal values, and adding one is a deliberate
+    #      registration. Open sets such as name are not validated.
     import re as _re
     import yaml as _yaml
     _lp = os.path.join(TEAM, "core", "labels.yaml")
@@ -175,7 +194,7 @@ def main():
         for k, val in (labels or {}).items():
             if k not in _closed:
                 continue
-            vs = val if isinstance(val, list) else [val]   # tags 是 list(系统分界线轴),其余闭集是标量
+            vs = val if isinstance(val, list) else [val]   # tags is a list; the other closed sets are scalars
             for v in vs:
                 if v not in _closed[k] and v != "*":
                     errs.append(f"[值域] {who}:labels.{k}={v!r} 不在 core/labels.yaml 登记(加值→改 labels.yaml)")
@@ -184,22 +203,26 @@ def main():
     for x in rres.load_resources(normalize=False).get("resources", []):
         _check_domain(x.get("labels"), f"resource {x.get('name')}")
 
-    # 4b3. 粒度守卫(R2):boundary_only 轴(如 tags)的每个登记值必须是【系统边界】而非功能类。
-    #      语义无法从字符串机判 → 强制人书面自证:labels.yaml 里该值那行须带 `# boundary: <归属|信任|生命周期> …`。
-    #      功能类新词(perf/browser-automation/…)编不出边界理由=进不来,粒度不被稀释。
+    # 4b3. Granularity guard: every registered value on a boundary_only axis must be
+    #      a system boundary, not a functional category. A machine cannot judge that
+    #      from a string, so the person must justify it in writing — the value's line
+    #      in labels.yaml must carry a `# boundary: …` reason. A functional word that
+    #      cannot be argued as a boundary does not get in, and the granularity is not
+    #      diluted.
     for k, v in _dims.items():
         if not v.get("boundary_only"):
             continue
         for val in v.get("values", []):
-            # 在原文里找该值的列表项行(`- <val>`),要求同行带 `# boundary:` 理由注释。
+            # find the value's list-item line and require a `# boundary:` reason on it
             pat = _re.compile(r"^\s*-\s*" + _re.escape(str(val)) + r"\b(.*)$", _re.M)
             m = pat.search(_lp_txt)
             if not m or "# boundary:" not in m.group(1):
                 errs.append(f"[粒度] labels.{k}={val!r}:boundary_only 轴的值须在 labels.yaml 该行注明 "
                             f"`# boundary: <归属|信任|生命周期> — 理由`(证明它是系统边界,不是功能类)")
 
-    # 4c. hand-fused kind 名 ↔ hand 标签一致(ADR 0045 结构不变式):个性化 kind 把 hand 编进名
-    #     (cc-* / codex-*)→ 该资源 labels.hand 必须 == 前缀对应的手,不许 '*'(结构性杜绝 hand:'*' 漂移)。
+    # 4c. A hand-fused kind name encodes the hand into the kind, so that resource's
+    #     hand label must equal the prefixed hand and may not be '*' — structurally
+    #     preventing a wildcard hand from drifting in.
     HAND_PREFIX = {"cc-": "claude-code", "codex-": "codex"}
     for x in rres.load_resources().get("resources", []):
         kind = x.get("kind") or ""
@@ -212,18 +235,18 @@ def main():
                 errs.append(f"[hand-fused] resource {x.get('name')}:kind={kind} 应 hand=={want_hand},"
                             f"实为 {labels.get('hand')!r}(hand 编进 kind 名=结构不变式,见 ADR 0045)")
 
-    # 4d. 无 profile-less 持久资源(ADR 0048/E5):每个【资源(citizen)】必须被某 binding 给出(归属);
-    #     ★声明即绑:只要被任一 binding/bind 的 give 引用即非孤儿——哪怕 selector 当前匹配 0 角色
-    #     (如远程手桥 a-browser/a-cu/a-win → hand==codex,暂无 codex 角色,仍是"给 codex 手"的明确归属,非遗忘)。
-    #     toolset/cli 已移出资源注册表(引擎原生工具面/底座二进制 gh/扫描器,按名直接调,非可分发资源)
-    #     → kind 收敛后无 kind 级豁免:所有 citizen(skill/mcp/cc-plugin)必绑。
+    # 4d. No profile-less persistent resource: every resource must be given out by
+    #     some binding. Declaring is binding — being referenced by any binding's
+    #     `give` makes it non-orphan, even when that selector currently matches zero
+    #     roles: that is still an explicit assignment to a hand, not something
+    #     forgotten.
     SUBSTRATE_KINDS = set()
     bound_res = set()
     for r in roles:
         for k, names in rres.resolve_resources(r, roster).items():
             for n in names:
                 bound_res.add((k, n))
-    for b in roster.get("bindings", []) or []:          # 声明即绑:give 引用即归属(含匹配 0 角色的 binding)
+    for b in roster.get("bindings", []) or []:          # declaring is binding, including bindings matching zero roles
         for k, n in rres._as_refs(b["give"]):
             bound_res.add((k, n))
     for r in roles:
@@ -234,13 +257,14 @@ def main():
         k, n = x.get("kind"), x.get("name")
         if (k, n) in bound_res or k in SUBSTRATE_KINDS:
             continue
-        if is_shared_shelf(x):                          # tier-0 = 共享货架 → 豁免孤儿(ADR 0051)
+        if is_shared_shelf(x):                          # tier-0 shared shelf: exempt from the orphan check
             continue
         errs.append(f"[孤儿] resource {n}({k}):无任何 binding give 它 —— citizen 不得 profile-less"
                     f"(给某 profile,或宽 selector 给某手,或标 tier:0 共享货架;ADR 0048/0051)")
 
-    # 4g. flat-kind 本体/impl 存在(flat-artifact-kinds §8):command 须有可移植本体 core/commands/<name>.md;
-    #     hook 须有合法 intent + CC impl render/cc/hooks/<file>(声明↔本体一致,漂移即红)。
+    # 4g. A flat kind's body and implementation exist: a command needs its portable
+    #     body, and a hook needs a legal intent plus its CC implementation. A
+    #     declaration disagreeing with its body is red.
     _HOOK_INTENTS = {"session-start", "periodic-nudge", "post-turn", "pre-tool"}
     _cmd_dir = os.path.join(TEAM, "core", "commands")
     _cc_hooks_dir = os.path.join(TEAM, "materialize", "compile", "cc", "hooks")
@@ -258,9 +282,9 @@ def main():
             elif not os.path.isfile(os.path.join(_cc_hooks_dir, fil)):
                 errs.append(f"[flat-kind] hook {n}:CC impl render/cc/hooks/{fil} 不存在(声明↔impl 漂移)")
 
-    # 4e. provenance FK(ADR 0052):带 metadata.provenance.derived_from 的资源/角色,其值必须 ∈ 学习源注册表的 id。
-    #     靶 = 两个注册表(ADR 0061 ⑥:reference 跟着消费者住):team/reference/sources.yaml(team 面)
-    #     + context/reference/sources.yaml(records 承载面,文档模板源;ADR 0080 C2 从 idp-standards/ 迁入)。
+    # 4e. provenance FK: a metadata.provenance.derived_from value must be an id in a
+    #     learning-source registry. There are two registries, because a reference
+    #     lives with its consumer.
     _src_path = os.path.join(TEAM, "reference", "sources.yaml")
     _src_ids = set()
     if os.path.isfile(_src_path):
@@ -283,11 +307,12 @@ def main():
     for r in roles:
         _check_prov(r.get("metadata"), f"role {r.get('name')}")
 
-    # 4f. 学习源 mined_for 面结构 + 派生闭合模式(ADR 0052 §入向学习四面):
-    #     sources.yaml 每条 mined_for = 一个学习面 face(reference 学习按『产出落哪个平面』分流,
-    #     = materialize/team-ops/eval 三正交轴入向投影 + core)。face ∈ 四枚举。
-    #     ★派生不变式:face=resource ⇒ 数据面·自助闭环(可带 kinds);face=*-method ⇒ 代码面·只提案(不得带 kinds)。
-    #     完成模式由 face 派生、不落库(无可漂移存储)→ 此处只守结构:过 schema + 合法 face + kinds 仅 resource 面。
+    # 4f. Learning-source face structure. Each `mined_for` names one face, routing
+    #     inbound learning by which plane its output lands on. The derived invariant:
+    #     the resource face is a data plane that closes its own loop and may carry
+    #     `kinds`; a method face is a code plane that only proposes and may not.
+    #     The completion mode is derived from the face and never stored, so there is
+    #     nothing to drift; this only guards the structure.
     if os.path.isfile(_src_path):
         try:
             import jsonschema as _js
@@ -311,22 +336,22 @@ def main():
                     errs.append(f"[学习源] {s.get('id')}:face={face!r} 不得带 kinds"
                                 f"(kinds 仅 resource 数据面有意义;*-method=代码面·提案,ADR 0052 4f)")
 
-    # 4g. 写作能力有人具备(ADR 0085 ⑧ —— 取代原「genres.yaml 文种默认 owner ↔ bind」)。
-    #     文种已降为纯标签,不再钉死「谁写」:溢出是在某一步由某个 role 产生的,**谁溢出谁写**;
-    #     `genres.yaml` 的 owner 字段随之删除,原检查失去输入。
-    #     **不得只删不补** —— 换成方向相反、但护同一件事的不变式:
-    #       原来防「声明的 owner 没绑技能」;现在防「有写作技能却没有任何角色会用」。
-    #     无角色持有的 write-* skill = 该类文档实际上没人能写,和文种钉错人一样是断链。
+    # 4g. Someone holds each writing capability. A document kind is a label now and
+    #     no longer pins who writes: whoever overflows writes it. That removed the
+    #     old check's input, so it was replaced by the opposite-direction invariant
+    #     guarding the same thing — not "a declared owner has no skill bound" but "a
+    #     writing skill no role will ever use". An unheld write-* skill means nobody
+    #     can write that kind of document, which is the same broken link.
     _known_sk = _known_skills()
     for sk in sorted(s for s in _known_sk if s.startswith("write-")):
         if not any(sk in (rres.resolve_resources(r, roster).get("skill") or []) for r in roles):
             errs.append(f"[doc-write] 写作 skill {sk} 没有任何 roster 角色绑定 —— "
                         f"该类文档没人能写(个体 bind 或组级 binding 补上;ADR 0085 ⑧)")
 
-    # (原「tier:0 不得双装」规则已删除 —— tier:0 语义 = 【允许不绑(豁免 must-bind)】,但**不禁止**绑;
-    #  双装是允许的特性,非错。ADR 0051 更正:tier:0 是许可(relaxes E5),不加禁止。)
+    # tier:0 means "may go unbound" (it relaxes must-bind), not "must not be bound".
+    # Binding one as well is an allowed feature, not an error.
 
-    # 5. selector↔profile(.gen resources.json 与 resolve 一致)
+    # 5. selector ↔ profile: the generated resources.json matches resolve
     regen = "--regen" in sys.argv
     if regen:
         generated = subprocess.run(
@@ -348,8 +373,9 @@ def main():
                 if sorted(got.get(kind, [])) != want.get(gk, []):
                     errs.append(f"[漂移] {n}.{kind}:resources.json={got.get(kind)} != resolve={want[gk]}(跑 gen-profiles)")
 
-        # Hermes 只是 Hand + Resident Provider，不再持有第二份 Card/DAG authority。
-        # 这条放在生成物闸，新增 Hermes Role 时即使忘记改 policy 也会被拦住。
+        # Hermes is a Hand plus resident provider and holds no second Card/DAG
+        # authority. Placed on the generated-artifact gate so that adding a Hermes
+        # Role is blocked even if the policy edit is forgotten.
         hand = rres.effective_labels(r, defaults).get("hand")
         cfg_path = os.path.join(GEN, "profiles", n, "config.overrides.yaml")
         if regen and hand == "hermes":
@@ -363,7 +389,7 @@ def main():
                 if "kanban" in cfg:
                     errs.append(f"[Hermes 投影] {n} 仍下发 kanban 配置，与 Brain Card authority 冲突")
 
-    # 6. Hand 归属:Hermes 是平级 Hand，不用 none 暗示“脑原生”。
+    # 6. Hand ownership: Hermes is a peer Hand; `none` must not imply brain-native.
     hands_doc = yaml.safe_load(open(os.path.join(TEAM, "core", "hands.yaml"), encoding="utf-8")) or {}
     known_hands = set((hands_doc.get("hands") or {}).keys())
     for role in roles:
@@ -371,8 +397,8 @@ def main():
         if not hand or hand == "none" or hand not in known_hands:
             errs.append(f"[hand] {role.get('name')} 未显式归属已声明 Hand:{hand!r}")
 
-    # 别铺平软门(原 capability-scope.flat_expose_max,ADR 0034 移到这里按 role 算):
-    # 单角色暴露的 tool(mcp+toolset)过多 = 拖累推理,warn 非 fail。
+    # Flattening soft gate, computed per role: too many tools exposed to one role
+    # drags on its reasoning. A warning, not a failure.
     FLAT_CAP = 12
     for r in roles:
         res = rres.resolve_resources(r, roster)
@@ -380,7 +406,7 @@ def main():
         if ntool > FLAT_CAP:
             warns.append(f"[别铺平] {r.get('name')} 暴露 {ntool} 个 tool(mcp+toolset)> 软上限 {FLAT_CAP}")
 
-    # 9. 资源注册表(ADR 0036 底座对称):名字唯一 + give-select 可解析(对称绑定不悬空)
+    # 9. Resource registry: unique names, and every give-select resolves
     reg = rres.load_resources()
     seen_r = set()
     for r in reg.get("resources", []):
@@ -393,7 +419,7 @@ def main():
         for it in (give if isinstance(give, list) else [give]):
             if isinstance(it, dict) and "select" in it:
                 try:
-                    rres.select_resources(it["select"], reg)   # 解析+求值不抛 = selector 合法
+                    rres.select_resources(it["select"], reg)   # parsing and evaluating without raising means the selector is legal
                 except Exception as e:
                     errs.append(f"[资源] binding give-select {it['select']!r} 非法:{e}")
 

@@ -1,55 +1,44 @@
-"""Team 域的**数据接口**(ADR 0103)。
+"""Data interface for the Team domain.
 
-两个公民,住两份声明源、两种 authority —— 这正是 `team_upsert` 当年把它们
-合成一个 `scope` 参数所掩盖的区别(交接槽 008 §2 / lane-a 009 §1.2 裁决 A):
+Two citizens in two declaration sources with two authorities — the very difference
+a single `scope` parameter used to flatten away:
 
-    Role      team/core/roster.yaml  的 `roles[]`      authority = domain-truth
-    Resource  team/core/catalog.yaml 的 `resources[]`  authority = capability-catalog
+    Role      `roles[]`     in team/core/roster.yaml   authority = domain-truth
+    Resource  `resources[]` in team/core/catalog.yaml  authority = capability-catalog
 
-## ⚠️ 字段声明顺序 == 落盘顺序
+Field declaration order is persistence order, matching the files' actual key order:
 
-`Citizen.upsert()` 按 `__fields__` 声明序组装,`store.render_entry` 用 `sort_keys=False`。
-两个类的顺序**逐字对齐今天文件里的实际键序**(机械统计,不是印象):
-
-    Role      name · labels · model · description · bind            (45 条,4 种组合)
+    Role      name · labels · model · description · bind
     Resource  name · labels · description · license|mcp|command|hook · metadata
-                                                                    (125 条,8 种组合)
 
-**改这里的顺序 = 改落盘字节。** 对等性证明 #2 直接盯这一条。
+Reordering changes the persisted bytes.
 
-## 为什么把 schema 里的闭集原样搬进字段
+The closed sets from the schemas move into the fields unchanged: both schemas are
+`additionalProperties: false`, so the key sets were already closed. Typed fields
+are therefore not a narrowing, only a different notation for an existing closed
+set.
 
-`roster.schema.json` 的 `$defs.role` 与 `catalog.schema.json` 的 resource 项
-**都是 `additionalProperties: false`** —— 键集**本来就是闭的**。
-所以 typed 字段**不是一次收窄**,只是把已经存在的闭集换一种记法(证明 #1 因此守得住)。
+One field is deliberately left undeclared: Role's `metadata`, which the schema has
+and no data uses. `Citizen.upsert` preserves undeclared keys, so it can grow
+naturally.
 
-一处刻意**不声明**:Role 的 `metadata` —— schema 里有、数据里零条在用,
-留给它自然长出来(`Citizen.upsert` 的 `ordered.update(...)` 会把未声明键原样保留)。
+`core/*.schema.json` deliberately survives. Of eleven measured constraints the
+classes hold six and miss five, and every miss is a *nested payload shape* — the
+base's field system cannot express the internal structure of a nested object, so a
+`dict` reflects to `{"type":"object"}` and stops. Flat scalars and scalar lists
+never hit that wall. Those two schemas are the only post holding those five
+classes of violation, not legacy baggage; the conclusion is pinned in
+`team/team-ops/selftest_schema_coverage.py`, which will say so when the base grows
+nested contracts.
 
-> `cc-plugin` **曾经**也在这一列 —— 理由是「Python 标识符不能带连字符」。
-> lane-a 的 `Field(source=)`(024 §3.1)解掉了它:属性名与存储键名从此是两个东西。
-> 现在它是**声明字段**,虽然全仓 125 条里今天零条在用。
+Body sidecars are not stores: `roles/*.md`, `skills/*.md` and `commands/*.md` are
+the *bodies of declaration rows*, not independent citizens (criterion: could it
+exist without the declaration row?). `BodyFile` is a standalone helper that is not
+wired into `Citizen`, so it hangs here as a plain class attribute the Manager uses
+explicitly.
 
-## ⚠️ `core/*.schema.json` 为什么**没有**随 G8 删掉
-
-goal 的 G8-2 删了它的两份 schema,判据是「构造式反证全绿 ⇒ 类是 schema 的超集」。
-**team 走不通**:实测 11 条约束,类接住 6 条、**漏 5 条**,漏的全部是**嵌套 payload 形状**
-(`bind[]` 的元素结构 · `mcp` 块 · `hook.intent` 闭集 · `command` 块)。
-
-根因是基座的字段系统**表达不了嵌套对象的内部结构** —— `mcp: dict` 反射成
-`{"type":"object"}` 就到头了。goal 的字段全是扁平标量与标量列表,所以碰不到这堵墙。
-
-⇒ 两份 schema 是这 5 类违例**今天唯一的岗**,不是历史包袱。
-结论钉在 `team/team-ops/selftest_schema_coverage.py`,它会在基座长出嵌套契约时**主动提醒**可以删了。
-
-## 正文侧车不是 store
-
-`roles/*.md` `skills/*.md` `commands/*.md` 是**声明行的正文**,不是独立公民
-(lane-a 006 §3:判据「能不能脱离声明行单独存在」)。`BodyFile` 是独立辅助件、
-没有接进 `Citizen`,所以这里当**普通类属性**挂,由 Manager 显式取用。
-
-`Resource` 的正文按 `labels.kind` 落在**两个不同目录**(skill→`skills/`、
-command→`commands/`),所以它挂的是一张 kind→BodyFile 的表,不是单个侧车。
+A Resource's body lands in a different directory per `labels.kind`, so it carries a
+kind→BodyFile table rather than a single sidecar.
 """
 from domain import BodyFile, Citizen, YamlList, field, invariant, item, nonempty
 
@@ -59,20 +48,23 @@ _ROLE_NAME = r"^[a-z][a-z0-9-]*$"
 class Role(Citizen,
            store=YamlList("team/core/roster.yaml", "roles", key="name", env="OC_TEAM_ROSTER"),
            key="name", key_field=field(pattern=_ROLE_NAME)):
-    """一个路由身份 —— A2A AgentCard 的 description 与 Hermes 路由串同源于此。
+    """One routing identity: the A2A AgentCard's description and the Hermes routing
+    string both derive from here.
 
-    `name` = 路由身份 = workflow/卡 assignee 的引用,greenfield 后保持稳定。
+    `name` is the routing identity referenced by workflow and card assignees, and
+    stays stable.
     """
 
-    # 顺序即落盘序,见模块 docstring。可选字段一律**不给默认值** ——
-    # 给了默认值 `Citizen.upsert` 会在缺席时补进去,那就是落盘字节变化。
+    # Declaration order is persistence order (see the module docstring). Optional
+    # fields get no default: a default makes `Citizen.upsert` fill it in when
+    # absent, which changes the persisted bytes.
     labels: dict = field()
     model: str | None = field()
     description: str = nonempty(minlen=1)
-    # ★ 2026-08-11:`bind[]` 的元素结构从手写 schema 搬进类(`shape=`)。
-    #   基座在 `93f78aa2` 就长出了 `shape=`(lane-a 交接单 020 §1 明确告知过并给了
-    #   可粘的形状),而这里一直是光秃秃的 `field()` —— 于是 `{'skil': ...}` 这种拼写错误
-    #   类放行、只有 schema 拦得住,而拼错的 bind 会**静默解析成 []**(那个角色悄悄少一项能力)。
+    # `bind[]`'s element structure lives in the class via `shape=`. Without it a
+    #   bare `field()` lets a misspelled key through — only the schema would catch
+    #   it — and a misspelled bind resolves silently to [], quietly costing that
+    #   role a capability.
     bind: list | None = field(item=item(shape={
         "skill":     field(annotation=str | None),
         "mcp":       field(annotation=str | None),
@@ -81,21 +73,23 @@ class Role(Citizen,
     }))
     metadata: dict | None = field()
 
-    #: 角色 prompt 正文侧车,缺席合法(新角色还没写 prompt)。
+    #: The role prompt's body sidecar; absence is legal (a new role has no prompt yet).
     __body__ = BodyFile("team/core/roles")
 
     @classmethod
     def scheme(cls):
-        """角色的稳定引用是 `agent://<name>` —— OC 的逻辑执行者身份
-        (`system-topology.md` §Agent/Role;它不是 Hand)。
-        默认取类名小写会得到 `role://`,那个 scheme 全仓没有人用。"""
+        """A role's stable reference is `agent://<name>`, OC's logical executor identity —
+        not a Hand. The default lowercased class name would give `role://`, a scheme
+        nothing in the repo uses."""
         return "agent"
 
     @invariant()
     def labels_declare_hard_axes(self):
-        """硬轴 `hand` 必须显式 —— 路由靠它选执行器,缺了就落不到手上。
+        """The hard axis `hand` must be explicit: routing picks the executor by it, and
+        without it the work lands on no hand.
 
-        `project` 有 schema 缺省 `'*'`,`hand` 没有,所以只查这一个。
+        `project` has a schema default of `'*'`; `hand` does not, so only it is
+        checked here.
         """
         assert (self.labels or {}).get("hand"), "labels.hand 缺失(硬轴必须显式)"
 
@@ -103,22 +97,26 @@ class Role(Citizen,
 class Resource(Citizen,
                store=YamlList("team/core/catalog.yaml", "resources", key="name", env="OC_TEAM_CATALOG"),
                key="name", key_field=field(minlen=1)):
-    """全局能力注册表里的一条 —— skill / mcp / cc-plugin / command / hook。
+    """One entry in the global capability catalog: skill / mcp / cc-plugin / command /
+    hook.
 
-    `labels.kind` 是协议判别位;`hand`/`project` 缺省 `'*'`(全局)。
+    `labels.kind` is the protocol discriminator; `hand`/`project` default to `'*'`
+    (global).
     """
 
     labels: dict = field()
     description: str = nonempty(minlen=1)
     license: str | None = field()
-    # 三个 kind-exclusive payload 块:形状逐字搬自 catalog.schema.json,
-    # 闭集用 `choices=`(= schema 的 enum),未声明的键一律拒(= additionalProperties:false)。
+    # Three kind-exclusive payload blocks, their shapes taken verbatim from the
+    # schema. Closed sets use `choices=` (the schema's enum), and undeclared keys
+    # are rejected (additionalProperties: false).
     mcp: dict | None = field(shape={
         "transport": field(choices=("http", "stdio", "cli"), annotation=str | None),
         "endpoint":  field(annotation=str | None),
         "identity":  field(annotation=str | None),
     })
-    # 属性名不能带连字符,存储键名必须是 `cc-plugin` —— `source=` 就是为这个(024 §3.1)。
+    # An attribute name cannot contain a hyphen while the storage key must; that is
+    # what `source=` is for.
     cc_plugin: dict | None = field(source="cc-plugin")
     command: dict | None = field(shape={
         "argument-hint": field(annotation=str | None),
@@ -134,7 +132,7 @@ class Resource(Citizen,
     })
     metadata: dict | None = field()
 
-    #: 正文按 kind 分目录 —— 与 Role 的单一侧车不同,见模块 docstring。
+    #: Bodies live in a different directory per kind, unlike Role's single sidecar.
     __bodies__ = {
         "skill": BodyFile("team/core/skills", exclude=("README",)),
         "command": BodyFile("team/core/commands", exclude=("README",)),
@@ -142,16 +140,17 @@ class Resource(Citizen,
 
     @classmethod
     def scheme(cls):
-        """能力注册表住 `team://` 地址空间(旧 manifest 的 `refs.schemes: [team, agent]`
-        就是这两条)。默认的 `resource://` 全仓没有人用。"""
+        """The capability catalog lives in the `team://` address space. The default
+        `resource://` is used nowhere in the repo."""
         return "team"
 
     @classmethod
     def body_for(cls, kind):
-        """该 kind 的正文侧车;没有正文概念的 kind(mcp/cc-plugin/hook)→ None。"""
+        """This kind's body sidecar; None for kinds that have no body concept."""
         return cls.__bodies__.get(kind)
 
     @invariant()
     def labels_declare_kind(self):
-        """`kind` 是协议判别位,缺了整条读不出该走哪个 payload 块。"""
+        """`kind` is the protocol discriminator: without it there is no telling which payload
+        block applies."""
         assert (self.labels or {}).get("kind"), "labels.kind 缺失(协议判别位)"
