@@ -1,9 +1,12 @@
-"""brain-mcp · intent/cockpit/cron_api — 定时任务的 MCP 绑定(座舱专属)。
+"""brain-mcp · intent/cockpit/cron_api -- the MCP binding for scheduled jobs (cockpit-only).
 
-薄绑定:参数校验 + 错误映射 + `io` 编组,业务逻辑全在 `cron_tools` / `cron_runner`。
+A thin binding: argument validation, error mapping, and `io` marshaling. All business
+logic lives in `cron_tools` / `cron_runner`.
 
-★ 面归属见 `kernel/boundary/persona.py::CRON_INTENTS` —— 只在 `COCKPIT_ONLY`,
-**永不进 `PANEL_SURFACE`**(让 LLM 能建定时 prompt = 把注入面变成自复制的)。
+Surface ownership is declared in `kernel/boundary/persona.py::CRON_INTENTS` -- these
+intents live only in `COCKPIT_ONLY` and must never enter `PANEL_SURFACE` (letting an LLM
+create scheduled prompts would turn the injection surface into something that can
+replicate itself).
 """
 from __future__ import annotations
 
@@ -26,8 +29,9 @@ def _error(error):
     return {"ok": False, "error": {"code": error.code, "message": str(error)}}
 
 
-# 与 `cron_tools.CronNotFound` 的错误形状**逐字一致** —— 别人的 job 与不存在的 job
-# 必须长得一模一样,否则就是一个可枚举"这个 job 存在但不是我的"的 oracle。
+# Matches `cron_tools.CronNotFound`'s error shape exactly -- someone else's job and
+# a job that doesn't exist must look identical, or this becomes an oracle that lets
+# someone enumerate "this job exists but isn't mine."
 _NOT_FOUND = {"ok": False, "error": {"code": "not-found", "message": "cron job not found"}}
 
 
@@ -38,18 +42,22 @@ def register(mcp, *, io, persona=None, tools=None):
         return mcp.tool() if name in allowed else (lambda fn: fn)
 
     def caller():
-        """本次调用者。无身份 → `None`(由 `owned` 判成"什么都不属于你")。"""
+        """The caller for this invocation. No identity means `None` (which `owned` then treats as "nothing belongs to you")."""
         return PC.current_or(None)
 
     def owned(job_id):
-        """归属闸(实施计划 W2)。返回错误 dict 表示拒绝,None 表示放行。
+        """Ownership gate. Returns an error dict to deny, or None to allow.
 
-        ★ 归属落在 **OC 自己的旁表**(`tenancy/ownership`),不给上游 `jobs.json` 加字段 ——
-          那份数据的真相源是 hermes-agent,webui 是平级消费者,加字段会破 ADR 0033
-          且上游一次升级就可能把它洗掉(归属静默丢失,表现为"我的定时任务全不见了")。
+        Ownership lives in OC's own side table (`tenancy/ownership`), rather than
+        adding a field to upstream's `jobs.json` -- that data's source of truth is
+        hermes-agent, with the webui as a peer consumer; adding a field there would
+        break that layering and could get silently wiped out by an upstream upgrade
+        (ownership would vanish quietly, showing up as "all my scheduled jobs
+        disappeared").
 
-        ★ **未归属 = 谁都读不到**,不是"归创始人"。回填漏掉的那些应该刺眼地消失,
-          而不是静默出现在某个人名下。
+        **Unowned means nobody can read it**, not "belongs to the founder." Anything
+        missed during backfill should disappear conspicuously, not quietly show up
+        under someone's name.
         """
         who = caller()
         if not who or not OWN.owned_by("cron", job_id, who):
@@ -57,15 +65,16 @@ def register(mcp, *, io, persona=None, tools=None):
         return None
 
     async def invoke(fn, *args, **kwargs):
-        """跑一个阻塞的 cron 操作并归一化错误。
+        """Run a blocking cron operation and normalize its errors.
 
-        ⚠️ `cron_run_now` **不走这里的 `io`** —— 见该工具的注释。
+        `cron_run_now` does NOT go through this `io` wrapper -- see that tool's own
+        comment for why.
         """
         try:
             return await io(fn, *args, **kwargs)
         except CronError as error:
             return _error(error)
-        except Exception as error:  # noqa: BLE001 -- 不把文件系统/上游内部细节漏出边界
+        except Exception as error:  # noqa: BLE001 -- never leak filesystem/upstream internal details across the boundary
             return {"ok": False, "error": {
                 "code": "cron-runtime-unavailable",
                 "message": "Cron runtime is unavailable: %s" % type(error).__name__,
@@ -74,20 +83,23 @@ def register(mcp, *, io, persona=None, tools=None):
     def guard(name):
         return None if PERSONA.is_orchestrator() else PERSONA.denied(name)
 
-    # ── 读 ────────────────────────────────────────────────────────────────────
+    # -- reads -----------------------------------------------------------------
     #
-    # 没有 `cron_list`:列表在快照里(`snapshot["cron"]`)。本面只补快照故意不出的东西。
+    # There is no `cron_list`: the list lives in the snapshot (`snapshot["cron"]`).
+    # This surface only fills in what the snapshot deliberately leaves out.
     #
-    # ⚠️ 也**不要**在本文件里写 `import cron` 想拿 `app/adapters/cron_adapter.py` ——
-    # `hermes_native` 会把 Hermes 的源码目录插到 `sys.path[0]`,那之后 `import cron`
-    # 解析到的是 **Hermes 的 cron 包**,不是那个适配器。同名不同物,而且只在运行期才炸。
+    # Also do NOT write `import cron` in this file expecting to get
+    # `app/adapters/cron_adapter.py` -- `hermes_native` inserts Hermes's source
+    # directory at `sys.path[0]`, and after that `import cron` resolves to Hermes's
+    # own cron package, not this adapter. Same name, different module, and it only
+    # blows up at runtime.
 
     @expose("cron_get")
     async def cron_get(job_id: str, ctx: Optional[Context] = None) -> dict:
         """Read ONE job's detail on demand, including its prompt/script body.
 
-        ★ This is the only exit for cron bodies: the snapshot stays metadata-only
-        (ADR 0062), bodies are fetched on demand and used transiently. `workdir` is
+        ★ This is the only exit for cron bodies: the snapshot stays metadata-only by
+        design, and bodies are fetched on demand and used transiently. `workdir` is
         never emitted — a private host absolute path is topology, not state.
         """
         denied = guard("cron_get") or owned(job_id)
@@ -129,8 +141,10 @@ def register(mcp, *, io, persona=None, tools=None):
         scheduler or the WebUI are invisible here. Never present "not running" as
         authoritative.
         """
-        # `job_id` 可选:带了就按归属闸,不带就是"本进程在跑什么"的自查。
-        # 后者只回本进程的运行态、不回任何 job 正文,故按 owner 过滤 id 列表即可。
+        # `job_id` is optional: pass it to go through the ownership gate; omit it
+        # for a self-check of "what's this process currently running." The latter
+        # only returns this process's runtime state, never any job body, so
+        # filtering the id list by owner is enough.
         denied = guard("cron_status") or (owned(job_id) if job_id else None)
         if denied:
             return denied
@@ -146,7 +160,7 @@ def register(mcp, *, io, persona=None, tools=None):
                     if OWN.owned_by("cron", str((r or {}).get("job_id") or r), who)]}
         return {"ok": True, **result}
 
-    # ── 写 ────────────────────────────────────────────────────────────────────
+    # -- writes ------------------------------------------------------------------
 
     @expose("cron_create")
     async def cron_create(prompt: str, schedule: str, name: Optional[str] = None,
@@ -164,8 +178,9 @@ def register(mcp, *, io, persona=None, tools=None):
             return denied
         who = caller()
         if not who:
-            # 建一个**没有归属**的定时任务 = 建一个谁都读不到、却仍会定时跑的 agent 指令。
-            # 那比拒绝危险得多,所以这里 fail-closed。
+            # Creating a scheduled job with no ownership means creating an agent
+            # instruction that nobody can read but that still runs on schedule.
+            # That's far more dangerous than refusing, so this fails closed.
             return {"ok": False, "error": {
                 "code": "no-principal",
                 "message": "这次调用没有可解析的身份;定时任务必须有归属,拒绝创建"}}
@@ -173,8 +188,10 @@ def register(mcp, *, io, persona=None, tools=None):
                               skills, model, provider)
         if isinstance(result, dict) and result.get("ok") is False:
             return result
-        # 登记归属。★ 顺序是**先建后登记** —— 反过来的话建失败会留下一条指向不存在 job 的
-        # 孤儿归属,而那个 id 将来可能被别人复用。
+        # Record ownership. The order is deliberately create-then-record --
+        # reversing it would leave an orphaned ownership record pointing at a job
+        # that failed to get created, and that id could later be reused by someone
+        # else.
         job_id = str((result or {}).get("id") or "")
         if job_id:
             await io(OWN.claim, "cron", job_id, who)
@@ -204,7 +221,7 @@ def register(mcp, *, io, persona=None, tools=None):
         result = await invoke(cron_tools.delete, job_id)
         if result.get("ok") is False:
             return result
-        await io(OWN.release, "cron", job_id)   # 清账;失败无害(只留一条孤儿记录)
+        await io(OWN.release, "cron", job_id)   # clear the ownership record; harmless on failure (just leaves one orphaned record)
         return {"ok": True, **result}
 
     @expose("cron_pause")
@@ -239,10 +256,13 @@ def register(mcp, *, io, persona=None, tools=None):
         denied = guard("cron_run_now") or owned(job_id)
         if denied:
             return denied
-        # ★ **刻意不走 `io`**:`io` 是 `asyncio.to_thread` 的共享池,而一次 run 是
-        # 分钟到小时级的模型调用 —— 占住一个池 worker 那么久会堵死整个 MCP server。
-        # `run_now` 自己起 daemon thread 并立即返回,所以直接同步调用是安全的:
-        # 它只做「查 job + 登记 + 起线程」三件毫秒级的事。
+        # Deliberately does NOT go through `io`: `io` is a shared pool backed by
+        # `asyncio.to_thread`, while a single run can take minutes to hours (it's a
+        # model call) -- tying up a pool worker for that long would stall the
+        # entire MCP server. `run_now` spawns its own daemon thread and returns
+        # immediately, so calling it synchronously here is safe: it only does
+        # three millisecond-scale things -- look up the job, record it, and start
+        # the thread.
         try:
             return cron_runner.run_now(job_id)
         except CronError as error:
