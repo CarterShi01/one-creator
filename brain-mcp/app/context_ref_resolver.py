@@ -1,22 +1,25 @@
 """Context ref parsing boundary for runtime readers.
 
-ADR 0100 adds subject/root/branch semantics on top of existing URI refs.  This
+Adds subject/root/branch semantics on top of existing URI refs.  This
 module keeps that attribution in one place while preserving the old reader
 behaviour: syntax errors and authorization failures are still handled by the
 scheme handlers and surface as the same `not_found` shape.
 
-★ M4 收口(ADR 0100 ⑨):`subject` **不再在这里硬编码**,改从声明侧读门
-  `context/api.py::subject_for_ref()` 取 —— 它由各 `domain.yaml` 的 `carriers[]` 派生。
-  此前这里自持一份 scheme→subject 映射,那是同一个轴的**第二个真相**
-  (协议 §2.1 违反,与 memory 双轨 M6 #1 同形)。
+`subject` is no longer hardcoded here; it's read instead from the declaration side's
+  `context/api.py::subject_for_ref()`, which derives it from each `domain.yaml`'s `carriers[]`. This
+  used to keep its own scheme-to-subject mapping, which was a second source of truth for the same
+  axis (the same class of violation as memory's earlier dual-track problem).
 
-  收口当场抓到那份硬编码的一个真 bug:`memory://<project>` 是项目记忆的**等价简写**
-  (`context/api.py::_MEMORY_SHORTHAND`,注册表 `project-memory` 模板的 description
-  也这么写),而旧代码按 `netloc == "project"` 判,于是简写被判成了 `principal`。
-  派生版按模板判,简写与全写同归 `project`。
+  Closing that gap caught a real bug the hardcoded mapping had been carrying: `memory://<project>` is
+  an equivalent shorthand for project memory (per `context/api.py::_MEMORY_SHORTHAND`, and the
+  registry's `project-memory` template description says the same thing), but the old code judged it
+  by `netloc == "project"`, which misclassified the shorthand as `principal`. The derived version
+  judges by template instead, so the shorthand and the fully-written form both correctly land on
+  `project`.
 
-  取不到声明侧时返回 `None`(= 不知道),**不退回硬编码** —— 猜一个主体比说不知道更糟,
-  而 `None` 与「未注册 scheme」同貌,合 fail-closed(ADR 0078)。
+  When the declaration side is unreachable, this returns `None` (meaning "unknown") rather than
+  falling back to a hardcoded guess -- guessing a subject is worse than admitting it isn't known, and
+  `None` looks identical to an unregistered scheme, which keeps this fail-closed.
 """
 from __future__ import annotations
 
@@ -98,10 +101,10 @@ def _parts(parsed):
 
 
 def _subject(parsed):
-    """ref → subject。**唯一依据是声明侧的 `carriers[]`**,本模块不持副本(见模块 docstring)。"""
+    """Maps a ref to its subject. The only source of truth is the declaration side's `carriers[]`; this module keeps no copy of its own (see the module docstring)."""
     try:
         return _declaration_api().subject_for_ref(parsed.geturl())
-    except Exception:      # noqa: BLE001 —— 声明侧不可达时说「不知道」,不猜
+    except Exception:      # noqa: BLE001 -- when the declaration side is unreachable, admit "unknown" rather than guess
         return None
 
 
