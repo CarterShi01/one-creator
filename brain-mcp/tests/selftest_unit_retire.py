@@ -1,19 +1,31 @@
 #!/usr/bin/env python3
-"""selftest_unit_retire — 关单退役:单元目录归档(ADR 0110 ①「板会真的消失」)。
+"""selftest_unit_retire -- retiring a closed WorkItem's unit directory via
+archiving, so that its board really disappears.
 
-## 它守的那个伤
+## The wound this guards
 
-ADR 0110 写「关单退役 = 整个目录 archive」,附录 A 据此判定 `live_boards()` 的补偿层
-可以拆。但**实现里一直没有** —— 关单之后 unit 目录仍在原处,`known_boards()` 照样列出它,
-于是**新后端继承了它本该治好的伤**(Hermes 没有删板原语 ⇒ 死板永不回落热路径)。
+The design decision was: closing a WorkItem's unit means archiving its
+entire directory, and once that's true, the compensating filter layer in
+`live_boards()` can be removed. But **the implementation never actually
+did the archiving** -- after closing a unit, its directory stayed right
+where it was, and `known_boards()` kept listing it. The new backend then
+inherited exactly the wound it was supposed to have healed (Hermes has no
+primitive for deleting a board, so a dead board never falls back out of
+the hot path).
 
-四条断言,每条都对着一个"错了不报错"的形状:
+Four assertions, each targeting a shape of bug that would otherwise fail
+silently:
 
-  ① 归档后 `units()` / `known_boards()` **真的**看不到它了(否则等于没归档)
-  ② 归档后 `work://` ref **仍然解析得到**(ADR 0096「ref 是身份」——
-     少了这条兜底,关一次单就把那件活的历史 ref 全打成死链)
-  ③ 幂等:再归档一次不报错、不重复搬
-  ④ 归档位已被占用时**响亮报错、不覆盖**(单元目录是那件活的全部产物)
+  1. After archiving, `units()` / `known_boards()` **actually** stop
+     seeing it (otherwise the archive didn't really happen)
+  2. After archiving, the `work://` ref **still resolves** ("a ref is an
+     identity" -- without this guarantee, closing a unit would turn
+     every historical reference to that piece of work into a dead link)
+  3. Idempotent: archiving the same unit again doesn't error and doesn't
+     move it a second time
+  4. If the archive destination is already occupied, this **fails
+     loudly and never overwrites** (the unit directory is the entire
+     record of that piece of work)
 """
 import os
 import shutil
@@ -48,13 +60,13 @@ def main():
     check("[准备] 两个活单元都在", sorted(MS.units(P)) == [U, OTHER] or
           sorted(MS.units(P)) == sorted([U, OTHER]), MS.units(P))
 
-    # ── ① 归档后不再被列出 ────────────────────────────────────────────────
+    # -- 1. no longer listed after archiving --
     res = MS.archive_unit(P, U)
     check("[①] 归档成功", res.get("ok"), res)
     check("[①] ★ `units()` 再也看不到它(死板真的退出热路径)",
           MS.units(P) == [OTHER], MS.units(P))
 
-    # ── ② 但 ref 仍然解析得到(ADR 0096「ref 是身份」)──────────────────────
+    # -- 2. but the ref still resolves ("a ref is an identity") --
     resolved = MS.unit_dir(P, U)
     check("[②] ★ 归档后 `unit_dir` 仍解析得到(ref 不成死链)",
           os.path.isdir(resolved), resolved)
@@ -62,19 +74,19 @@ def main():
           MS.ARCHIVE_DIR in resolved and os.path.isfile(os.path.join(resolved, "keep.md")),
           resolved)
 
-    # ── ③ 幂等 ───────────────────────────────────────────────────────────
+    # -- 3. idempotent --
     again = MS.archive_unit(P, U)
     check("[③] 再归档一次:幂等,不报错", again.get("ok") and again.get("already"), again)
 
-    # ── ④ 归档位被占用 → 响亮报错,不覆盖 ─────────────────────────────────
-    os.makedirs(os.path.join(MS.project_dir(P), U), exist_ok=True)   # 同名单元又出现
+    # -- 4. archive destination already occupied -> fail loudly, no overwrite --
+    os.makedirs(os.path.join(MS.project_dir(P), U), exist_ok=True)   # a unit with the same name reappears
     try:
         MS.archive_unit(P, U)
         check("[④] ★ 归档位已占用时不覆盖(响亮报错)", False, "居然没抛")
     except MS.MemorySpaceError as exc:
         check("[④] ★ 归档位已占用时不覆盖(响亮报错)", True, str(exc)[:60])
 
-    # ── ⑤ 不存在的单元:返回 ok=False,不抛 ───────────────────────────────
+    # -- 5. nonexistent unit: returns ok=False, doesn't raise --
     missing = MS.archive_unit(P, "wi_never")
     check("[⑤] 不存在的单元 → ok=False 而不是抛", missing.get("ok") is False, missing)
 
