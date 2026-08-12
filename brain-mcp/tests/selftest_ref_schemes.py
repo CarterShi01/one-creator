@@ -1,29 +1,35 @@
-"""brain-mcp · **ref scheme 完备性闸** —— 一个 scheme 要么五处都在,要么哪儿都不在。
+"""brain-mcp · **the ref-scheme completeness gate** -- a scheme is either wired into all
+five places, or it should be wired into none of them.
 
-## 为什么必须是穷举
+## Why this has to be exhaustive
 
-`work://` 在 2026-08-06(ADR 0096)进了 `workitem.schema.json` 就算"上线"了,而它的三个
-消费口一个都没接:
+`work://` was considered "shipped" the moment it landed in `workitem.schema.json`, while
+none of its three consumer sites had been wired up:
 
-| 处 | 后果 |
+| Site | Consequence |
 |---|---|
-| Context derived view `resources.read` | `read_schemes()` 无 `work` → `parse_ref()` 返回 None |
-| `native/context/context_reader.py` handler 表 | `context_read("work://…")` 一律 `not_found` |
-| `kernel/boundary/egress.py::WORKITEM_REF_SCHEMES` | **座舱里每个新 WorkItem 的 `context_ref` 恒为 null** |
+| Context derived view `resources.read` | `read_schemes()` has no `work` -> `parse_ref()` returns None |
+| `native/context/context_reader.py` handler table | `context_read("work://...")` always returns `not_found` |
+| `kernel/boundary/egress.py::WORKITEM_REF_SCHEMES` | every new WorkItem's `context_ref` in the cockpit is permanently null |
 
-三处失效**全部是静默的**。而 `egress.py` 自己在 160 行之后为 `cron` 补 `RECORD_REF_SCHEMES`
-时写过警告:「少这一项会**静默丢掉**那个 ref……而空 targets 的审计条目没人会去查」——
-**同一个坑,同一个文件,隔了 160 行又踩一次**。
+All three failures are **completely silent**. And `egress.py` itself, about 160 lines
+further down, already carries a warning written when `RECORD_REF_SCHEMES` was backfilled
+for `cron`: "missing this entry silently drops that ref... and nobody ever audits an
+entry with empty targets" -- **the same trap, in the same file, hit again 160 lines
+later**.
 
-说明这不是个人疏忽,是「往白名单加 scheme」这个动作**没有闸**。本文件就是那道闸。
+That's not an individual oversight -- it means the action of "add a scheme to the
+whitelist" has no gate at all. This file is that gate.
 
-## 判据方向(别写反)
+## Which direction the check runs (don't flip it)
 
-- **context read scheme ⊆ WORKITEM_REF_SCHEMES**,不是相等。
-  后者还含 `agent`/`goal`/`kanban`/`principal`/`workitem`/… 那些**不是可读正文承载**的 ref 族,
-  它们本来就不该有 reader handler。
-- Context derived view 是**源**,其余四处是**消费点**。缺任一消费点即红;多出一个消费点也红
-  (那是"实现了但没声明",同样会漂)。
+- **context read scheme is a subset of WORKITEM_REF_SCHEMES**, not equal to it. The
+  latter also includes ref families like `agent`/`goal`/`kanban`/`principal`/`workitem`/...
+  that aren't readable-body-carrying refs to begin with, and were never supposed to have
+  a reader handler.
+- The Context derived view is the **source**; the other four sites are **consumers**.
+  Missing any consumer fails the gate; having an extra consumer also fails it (that means
+  "implemented but never declared," which drifts the same way).
 """
 import os
 import re
@@ -60,7 +66,7 @@ def _module_src(name):
     raise FileNotFoundError(filename)
 
 
-# ── ① 源:Context read templates ─────────────────────────────────────────────
+# -- 1. source: Context read templates -----------------------------------------
 api = _repo.context_api()
 declared = set(api.read_schemes())
 check("Context derived view 至少声明了 5 个 scheme", len(declared) >= 5, sorted(declared))
@@ -68,9 +74,11 @@ check("★ `work` 已登记(storage-convergence M1a)", "work" in declared, sorte
 
 templates = {t["uriTemplate"] for t in api.templates() if t.get("uriTemplate")}
 
-# ── ② parse_ref 认得每一个 ───────────────────────────────────────────────────
-# 每个 scheme 给一个**合法样例**,parse 不出来就是没接。样例故意写在这里而不是从注册表推 ——
-# 推出来的样例会和 parser 用同一套假设,那就测不出东西了。
+# -- 2. parse_ref recognizes every one of them ----------------------------------
+# Give each scheme one legal example; if parse can't handle it, it isn't wired up.
+# The examples are deliberately hand-written here rather than derived from the
+# registry -- a derived example would share the same assumptions as the parser,
+# which would defeat the point of testing it.
 SAMPLES = {
     "repo": "repo://one-creator/docs/design/storage-plane.md",
     "work": "work://one-creator/wi_abc123-slug/context/spec.md",
@@ -84,7 +92,7 @@ check("每个已声明 scheme 都有样例(加 scheme 要同步加样例)", not 
 unparsed = [s for s in sorted(declared & set(SAMPLES)) if api.parse_ref(SAMPLES[s]) is None]
 check("★ `parse_ref` 认得每一个已声明 scheme", not unparsed, unparsed)
 
-# ── ③ context_reader 的 handler 表 ──────────────────────────────────────────
+# -- 3. context_reader's handler table -------------------------------------------
 reader_src = _module_src("context_reader")
 block = re.search(r"handlers\s*=\s*\{(.*?)\n\s*\}", reader_src, re.S)
 handled = set(re.findall(r'"([a-z][a-z0-9+.-]*)"\s*:', block.group(1))) if block else set()
@@ -94,7 +102,7 @@ check("★ 每个已声明 scheme 都有 reader handler",
 check("没有实现了却没声明的 handler(那是反向漂移)",
       not (handled - declared), sorted(handled - declared))
 
-# ── ④ egress 白名单 ─────────────────────────────────────────────────────────
+# -- 4. egress whitelist -----------------------------------------------------------
 sys.path.insert(0, os.path.join(BRAIN, "kernel", "boundary"))
 import egress as W  # noqa: E402
 
@@ -102,9 +110,10 @@ check("★ context read scheme ⊆ WORKITEM_REF_SCHEMES(单向,不是相等)",
       not (declared - set(W.WORKITEM_REF_SCHEMES)),
       sorted(declared - set(W.WORKITEM_REF_SCHEMES)))
 
-# ── ⑤ MCP Resource 装饰器逐字一致 ───────────────────────────────────────────
-# 与 `context/api.py` 的 validator 规则 12 同一条纪律,但方向相反:那边查
-# "注册表里的模板有没有出现在 api";这里查 "每个 scheme 有没有至少一条资源"。
+# -- 5. MCP Resource decorators match exactly ------------------------------------
+# Same discipline as `context/api.py`'s validator rule 12, but checked in the
+# opposite direction: that one checks "does every registry template appear in the
+# api"; this one checks "does every scheme have at least one resource."
 resources_src = _module_src("context_resources_api")
 exposed = set(re.findall(r'@mcp\.resource\("([a-z][a-z0-9+.-]*)://', resources_src))
 check("★ 每个已声明 scheme 都有 @mcp.resource",
@@ -112,17 +121,22 @@ check("★ 每个已声明 scheme 都有 @mcp.resource",
 for uri in sorted(templates):
     check("uriTemplate 逐字出现在 resources_api:%s" % uri, uri in resources_src)
 
-# ── ⑥ 语法负例:穿越与畸形一律 None(fail-closed 同貌)──────────────────────
-# ⚠️ `work://p/notaunit/spec.md` **不在这里** —— 它语法合法(`{path}` 刻意宽,见 _PATTERNS),
-#    单元名是**布局**判据,归 `memory_space.parse_work_ref` 那第二道(⑦ 已覆盖)。
-#    两道分工:语法这道守注册表白名单与穿越,布局那道守单元名。合并会让 `{path}` 被迫收窄,
-#    从而静默拒掉带非 ASCII 文件名的真实文档。
+# -- 6. syntax negative cases: traversal and malformed refs all return None
+#    (indistinguishable from fail-closed) ------------------------------------------
+# `work://p/notaunit/spec.md` deliberately does NOT appear here -- it's
+#    syntactically legal (`{path}` is deliberately permissive, see _PATTERNS); the
+#    unit name is a layout-level check that belongs to the second pass in
+#    `memory_space.parse_work_ref` (already covered by case 7). The division of
+#    labor: this syntax pass guards the registry whitelist and path traversal,
+#    while the layout pass guards unit names. Merging them would force `{path}` to
+#    be narrowed, which would silently reject real documents that have non-ASCII
+#    filenames.
 BAD = ["work://one-creator/../etc/passwd", "work://one-creator",
        "work://ONE/wi_a-b", "repo://one-creator", "nosuch://a/b"]
 leaked = [b for b in BAD if api.parse_ref(b) is not None]
 check("★ 负例一律 None(穿越 / 非法单元 / 未注册 scheme 同貌)", not leaked, leaked)
 
-# ── ⑦ memory_space 的第二道(布局)与 parse_ref 的第一道(语法)不重不漏 ────
+# -- 7. memory_space's second pass (layout) and parse_ref's first pass (syntax) neither overlap nor leave a gap --
 sys.path.insert(0, os.path.join(BRAIN, "domains", "memory"))
 import memory_space as MS  # noqa: E402
 
