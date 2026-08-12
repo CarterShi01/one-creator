@@ -1,23 +1,33 @@
 #!/usr/bin/env python3
-"""selftest_agent_relay — Gateway 中继的纯函数 + 假 gateway 门(vendor-free)。
+"""selftest_agent_relay: pure-function tests for the gateway relay, plus
+a fake gateway gate — vendor-free.
 
-Gateway 那台机**这里够不到**(8643 只在 hermes-net 内网,开发机物理不可达)。
-所以本测的立场是:**契约是确定的,可达性不是** —— 凡是不依赖真 gateway 的部分,
-一条都不许漏测:
+The real gateway machine can't be reached from here — it only lives on
+a private internal network, physically unreachable from a dev machine.
+So this test's stance is: the contract is deterministic even when
+reachability isn't — everything not depending on a real gateway must be
+covered without exception:
 
-  1. **URL 构造与转义** —— run_id 进路径,松一格就是路径注入面;
-  2. **闭集** —— `choice` 不含 `always`(座舱刻意不放行)、`mode ∈ steer|queue`、
-     run status 闭集;
-  3. **错误分档** —— 没配 / 401 / 不可达 / 404 必须是**四种不同的 code**,
-     糊成一个是这条链路最贵的错;
-  4. **事件封套** —— 坏事件丢弃、未知 type 标记而非丢弃、payload 封顶可见;
-  5. **不跟随重定向** —— 3xx 会把 Bearer 送去别的 host。
+  1. URL construction and escaping — a run id flows into a path, and
+     loosening this even slightly opens a path-injection surface;
+  2. closed sets — the choice value never includes always, since the
+     cockpit deliberately never grants it; mode is either steer or
+     queue; run status is a closed set;
+  3. error tiering — unconfigured, unauthorized, unreachable, and not-
+     found must be four genuinely distinct codes; collapsing them
+     together is the most expensive mistake this chain can make;
+  4. event envelopes — a malformed event is dropped, an unknown type is
+     marked rather than dropped, and payload size stays capped and
+     visible;
+  5. no redirect following — a 3xx response could send the bearer token
+     to a different host entirely.
 
-跑真 gateway 的部分不在这里,那要核心机 —— 用 `tools/verify_agent_relay_live.py`
-(T1 档)。核心机已于 2026-08-03 交付过一次 MCP 层跑通证据,见
-`docs/handoff/2026-08-03-agent-relay-deploy/002-core-report.md` §A4+§B3。
+The parts that exercise a real gateway live elsewhere, run from the
+core machine instead. The core machine already delivered working proof
+at the MCP layer once, documented in a handoff report.
 
 Run:  python3 brain-mcp/tests/selftest_agent_relay.py
+
 """
 import json
 import os
@@ -59,7 +69,7 @@ def raises(exc, fn, *args, **kwargs):
     return False
 
 
-# ── 1. 未配置 ────────────────────────────────────────────────────────────────
+# 1. unconfigured
 os.environ.pop("OC_HERMES_GATEWAY_URL", None)
 check("未配 URL → configured() 假", not GC.configured())
 check("未配 URL → base_url 抛 GatewayNotConfigured", raises(GatewayNotConfigured, GC.base_url))
@@ -111,7 +121,7 @@ try:
 finally:
     GC.urllib.request.build_opener = _real_opener
 
-# ── 2. id 形状闸 ─────────────────────────────────────────────────────────────
+# 2. id shape gate
 BAD = ["", "  ", "../x", "a/b", "a?b", "a#b", "a b", "x" * 129, None, "%2e%2e"]
 check("run_id 拒绝空/穿越/查询串/超长",
       all(raises(GatewayInvalid, GC.check_id, v) for v in BAD),
@@ -119,16 +129,19 @@ check("run_id 拒绝空/穿越/查询串/超长",
 check("run_id 接受正常形状",
       all(GC.check_id(v) == v for v in ["run_123", "run-1.2:3", "A9_x"]))
 
-# ── 3. 闭集 ─────────────────────────────────────────────────────────────────
+# 3. closed sets
 check("approval choice 闭集恰好 once/session/deny", GC.APPROVAL_CHOICES == {"once", "session", "deny"})
-# ★ 这条是安全断言,不是整洁断言:`always` 写的是跨会话持久 allowlist,
-#   一次点击永久放宽一台**有 shell 的 agent**。座舱刻意不放行。
+# a security assertion, not a tidiness one: an always choice writes a
+# permanent, cross-session allowlist entry, permanently loosening
+# restrictions on a shell-capable agent from a single click. The
+# cockpit deliberately never grants it
 check("`always` 被拒(它是上游合法值,但座舱不放行 —— 同理不做 YOLO)",
       "always" not in GC.APPROVAL_CHOICES)
 check("message mode 闭集恰好 steer/queue", GC.MESSAGE_MODES == {"steer", "queue"})
 
-# 闭集校验必须发生在**发请求之前**(否则等于把非法值送到后台)
-os.environ["OC_HERMES_GATEWAY_URL"] = "http://127.0.0.1:1"   # 必然连不上
+# closed-set validation must happen before the request is ever sent,
+# otherwise an illegal value would reach the backend anyway
+os.environ["OC_HERMES_GATEWAY_URL"] = "http://127.0.0.1:1"   # guaranteed unreachable
 check("choice=always 在发请求前就被拒(不是等 gateway 报错)",
       raises(GatewayInvalid, GC.respond_approval, "run_1", "ap_1", "always"))
 check("mode 非法在发请求前就被拒",
@@ -155,11 +168,11 @@ check("SSE token 正文留在 payload.delta", parsed["events"][0]["payload"].get
 check("SSE completed → status=completed 且 terminal", parsed["status"] == "completed"
       and parsed["events"][-1].get("terminal") is True)
 
-# ── 4. 不可达 ────────────────────────────────────────────────────────────────
+# 4. unreachable
 check("连不上 → GatewayUnreachable(不是泛 Exception)",
       raises(GatewayUnreachable, GC.get_run, "run_1"))
 
-# ── 5. 错误分档(用假 opener 打桩 HTTP 状态码)──────────────────────────────────
+# 5. error tiering, stubbing HTTP status codes with a fake opener
 class _FakeHTTPError(urllib.error.HTTPError):
     def __init__(self, code):
         super().__init__("http://x/v1", code, "err", {}, None)
@@ -187,7 +200,8 @@ try:
           raises(GatewayNotFound, GC.get_run, "run_1"))
     GC.urllib.request.build_opener = _stub(500)
     check("500 → Unreachable", raises(GatewayUnreachable, GC.get_run, "run_1"))
-    # ★ 响应体可能带私域路径/凭证片段 —— 错误串里一个字都不许回显。
+    # a response body may carry a private path or a credential
+    # fragment — none of it may ever appear in an error string
     try:
         GC.get_run("run_1")
         leaked = True
@@ -197,11 +211,12 @@ try:
 finally:
     GC.urllib.request.build_opener = _real_opener
 
-# 不跟随重定向:3xx 会把 Bearer 送去 Location 指的那台机
+# never follows redirects: a 3xx response would send the bearer token
+# to whichever host its Location header points at
 check("重定向处理器返回 None(= 不跟随)",
       GC._NoRedirect().redirect_request(None, None, 302, "", {}, "") is None)
 
-# ── 6. 事件封套 ──────────────────────────────────────────────────────────────
+# 6. event envelopes
 check("坏事件(无 type)被丢弃", GE.shape_event({"seq": 1}) is None)
 check("坏事件(无 seq)被丢弃", GE.shape_event({"type": "token.delta"}) is None)
 check("坏事件(seq 是 bool)被丢弃", GE.shape_event({"type": "x", "seq": True}) is None)
@@ -244,10 +259,13 @@ check("shape_run 出重连元数据",
 check("shape_run 是构造式白名单(未 pick 的字段出不去)",
       "secret" not in GE.shape_run({"run_id": "r", "secret": "x"}))
 
-# ── 7. 面归属 ────────────────────────────────────────────────────────────────
+# 7. surface ownership
 AGENT = set(P.AGENT_INTENTS)
-# ADR 0088:旧断言是 `AGENT.isdisjoint(PANEL_SURFACE)`(主语=panel 里的 LLM)。
-# LLM 删除后那条反而挡住了真正需要它的 panel 进程 —— 于是**方向反过来**:必须全在。
+# an older assertion required these tools to be disjoint from the
+# panel surface, back when the subject was an LLM running inside the
+# panel. Once that LLM was removed, that same assertion started
+# blocking the actual panel process that genuinely needs these tools —
+# so the direction reversed: they must all be present instead
 check("★ agent 面全在 panel 面(少一件,panel→brain 那一跳就静默哑掉)",
       AGENT <= set(P.PANEL_SURFACE), str(sorted(AGENT - set(P.PANEL_SURFACE))))
 check("agent 面全进手面(`/brain` 与 cockpit Action bot 共用中继)",
@@ -287,8 +305,9 @@ async def _approval_context_probe():
     return out, seen, MUTATION.current_approval()
 
 
-# 运行时 run approval 的 truth source 是 Gateway pending approval;
-# 这里刻意保留 run/approval 原生 ref,不迁到 records://approval:*。
+# a run's own approval truth source at runtime is the gateway's
+# pending-approval state; this deliberately keeps the native run and
+# approval refs rather than migrating them onto a records-based scheme
 _approval_out, _approval_seen, _approval_after = asyncio.run(_approval_context_probe())
 check("agent_run_approve 调 Gateway 时带 mutation approval context",
       _approval_out == {"ok": True}
@@ -299,25 +318,38 @@ check("agent_run_approve 调 Gateway 时带 mutation approval context",
       and _approval_after == {},
       {"out": _approval_out, "seen": _approval_seen, "after": _approval_after})
 
-# ── 8. 跨语言闭集对齐(合仓后才可能守的那道)────────────────────────────────────
+# 8. cross-language closed-set alignment — only became possible to
+# guard after the repos merged
 #
-# 这一节是为**一个真实付出过代价的 bug** 立的:
-# `e1e7aa2` 把部署 Gateway 实测到的 7 个事件名补进了上面的 `KNOWN_TYPES`,
-# 却没同步 TS 侧的 `AGENT_EVENT_TYPES`,更没给 web reducer 补 case。后果是一条
-# **看上去全绿的失明链**:brain-mcp 认得它们(不打 `unknown`)→ panel 原样透传
-# → web 的 switch 落进 `default` 把正文丢掉 → 而专门用来暴露"座舱变瞎"的
-# `unknownEvents` 因为没打标记恒为 0。净效果:后台真跑完,浏览器答案区是空的。
+# this section exists for a bug that genuinely cost real time: a commit
+# added seven event names, observed against a real deployed gateway,
+# into the known-types set here, without syncing the TypeScript side's
+# own event-type list, and without adding a case to the web frontend's
+# own reducer. The consequence was a failure chain that looked entirely
+# green: brain-mcp recognized the events and never flagged them as
+# unknown, the panel passed them through unchanged, the frontend's own
+# switch statement fell into its default branch and dropped the body
+# entirely, and the counter specifically built to expose "the cockpit
+# has gone blind" stayed at zero the whole time, since nothing had ever
+# marked these as unknown. Net effect: the backend genuinely finished
+# the work, and the browser's own answer area stayed empty.
 #
-# ★ 光对齐两个**声明**还不够 —— 真正丢数据的是**消费方**(reducer 的 switch)。
-#   所以第 3 条查的是"闭集里每个 type 都得有人接",这才是能捞到那个 bug 的一条。
-#   合仓(`1f2ee09`)之前两套词汇在两个仓,这道闸物理上建不起来。
+# aligning the two declared lists alone isn't enough — the actual data
+# loss happens at the consumer, the reducer's switch statement. So the
+# third check here verifies that every type in the closed set has
+# someone actually handling it — that's the check that would have
+# caught this bug. Before the repos merged, the two vocabularies lived
+# in two separate repos, and this gate was physically impossible to
+# build at all
 ROOT = os.path.dirname(BRAIN)
 _CONTRACT = os.path.join(ROOT, "cockpit", "contract", "agent.ts")
 _REDUCER = os.path.join(ROOT, "cockpit", "web", "src", "agent", "useAgentRun.ts")
 
 
 def _strip_comments(text):
-    # 先剥 `//` 行注释:注释正文里就有成对的 ASCII 引号,不剥会被当成闭集成员。
+    # line comments are stripped first — the comment text itself
+    # contains paired ASCII quotes, and without stripping them, they'd
+    # be mistaken for closed-set members
     return re.sub(r"//[^\n]*", "", text)
 
 
@@ -332,8 +364,10 @@ def _ts_cases(path):
     return set(re.findall(r'case\s+"([^"]+)"\s*:', src))
 
 
-# 闭集里**故意**不接的 type,必须逐条写明理由 —— 让"不接"是一次署名的决定,
-# 而不是 switch 漏写后由 `default` 默默兜掉。
+# a type deliberately excluded from the closed set must have its
+# reason written down individually — making "not handled" a signed
+# decision, never a switch statement that simply forgot a case and let
+# the default branch quietly absorb it
 _INTENTIONALLY_UNHANDLED = {
     "title.updated": "座舱不显示 run 标题",
     "usage.updated": "用量不进这条对话面(成本观测归阶段 3,见 docs/TODO.md)",
@@ -341,7 +375,8 @@ _INTENTIONALLY_UNHANDLED = {
 }
 
 if not os.path.isdir(os.path.join(ROOT, "cockpit")):
-    # 缺依赖 = 跳过并**说出来**,不算通过(纪律同 tools/verify_goal_layer.py)。
+    # a missing dependency is skipped and reported explicitly, never
+    # counted as passing — the same discipline used elsewhere
     print("⏭ 跨语言闭集对齐:本 checkout 没有 cockpit/,跳过(不计入通过)")
 else:
     _ts_types = _ts_const(_CONTRACT, "AGENT_EVENT_TYPES")
