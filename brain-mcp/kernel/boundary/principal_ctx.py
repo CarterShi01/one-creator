@@ -1,72 +1,99 @@
-"""brain-mcp · gate/principal_ctx — 逐请求的调用者身份(实施计划 W1 的地基)。
+"""brain-mcp - gate/principal_ctx: per-request caller identity, the
+foundation of the multi-user work.
 
-## 为什么是 contextvars,不是环境变量
+## Why context variables, not environment variables
 
-仓里已经有两处"临时把 `HERMES_HOME` 换掉再换回来"的写法
-(`usecases/appliers.py` 的 `_with_temp_home`、`declare_api.py` 的同款)。
-那两处是**单线程脚本路径**,换 env 没问题。
+Two places in the repo already have a pattern of temporarily swapping
+an environment variable and swapping it back — both single-threaded
+script paths, where that's perfectly safe.
 
-**搬进请求路径就是并发串号**:`os.environ` 是进程全局的,两个请求交错时
-A 的 principal 会被 B 覆盖,而且不报错 —— 只是安静地把 A 的数据发给 B。
-这是本轮最可能出的隐蔽 bug,故这里从一开始就用 `contextvars`。
+Moving the same pattern onto a request path would mean concurrent
+requests crossing wires: an environment variable is global to the whole
+process, so two interleaved requests would let one overwrite the
+other's principal, with no error raised — just silently sending A's
+data to B. That's the single most likely hidden bug this whole effort
+could introduce, which is why this uses context variables from the
+start instead.
 
-`contextvars` 能穿过 `server.py` 的 `_io`(= `asyncio.to_thread`):
-CPython 的 `to_thread` 内部做 `contextvars.copy_context()` 再在工作线程里 run。
-**这条有 `selftest_principal_ctx.py` 的并发例钉着,不靠"我记得是这样"。**
+Context variables survive crossing into the server's own IO helper,
+which runs work in a thread pool: the underlying thread-pool helper
+copies the current context and runs inside that copy on the worker
+thread. This isn't relied on from memory — a dedicated concurrency
+selftest pins it down directly.
 
-## 能力面 vs 数据面(实施计划 §1)
+## Capability surface versus data surface
 
-本模块只服务**数据面**(这次调用该读写谁的东西)。
-**能力面**(注册哪些工具)仍由 `gate/surface.py` 按进程级 `(principal, role)` 决定,
-一行不改 —— 那条路依赖 FastMCP 多挂载,上游还没有。
+This module serves only the data surface — whose data a given call
+should read or write. The capability surface — which tools get
+registered — is still decided by a separate gate module, keyed on a
+process-level (principal, role) pair, left completely unchanged; that
+path depends on a multi-mount capability upstream doesn't support yet.
 
-## fail-closed
+## Fail-closed
 
-`current()` 在没有身份时**抛**,不回落到 owner。
-"认不出你是谁就当创始人"在多用户下是灾难;要显式兜底的调用方用 `current_or()`。
+Resolving the current identity raises when none is present, rather than
+falling back to the founder. "Can't tell who you are, so treat you as
+the founder" would be a disaster under multiple users; a caller that
+genuinely needs a fallback uses a separate, explicit fallback function
+instead.
+
 """
 import contextvars
 import re
 
-# 与 `tenancy/users_store.USER_ID` 同一形状。此处**再写一遍而不是 import**:
-# 本模块要能被最底层的门 import,不该反向依赖 tenancy 层(那会造成 import 环)。
-# 两处漂移由 `selftest_principal_ctx.py` 的一致性断言守着。
+# matches the tenancy layer's own user-id pattern exactly. Duplicated
+# here rather than imported, since this module needs to be importable
+# by the lowest-level gates and shouldn't depend back on the tenancy
+# layer, which would create an import cycle. Drift between the two
+# copies is guarded by a dedicated consistency assertion
 PRINCIPAL_ID = re.compile(r"^[a-z][a-z0-9-]{0,30}[a-z0-9]$")
 
 _CURRENT = contextvars.ContextVar("oc_principal", default=None)
 
 
 class PrincipalMissing(RuntimeError):
-    """这次调用没有可解析的身份。**不静默当 owner。**"""
+    """Raised when this call has no resolvable identity. Never silently
+treated as the owner."""
 
 
 def normalize(value):
-    """把外来输入(HTTP 头 / 登录表单)收成合法 principal id,不合法一律 None。
+    """Normalizes an external input — an HTTP header or a login form field —
+    into a legal principal id, returning None for anything invalid.
 
-    fail-closed 的形状闸:头是外部可控输入,松一格就是一个冒充面。
+    A fail-closed shape gate: a header is externally controllable input,
+    and loosening this even slightly opens an impersonation surface.
 
-    ## `strip().lower()` 是**刻意的折叠**,不是宽容
+    ## Lowercasing and trimming is a deliberate collapse, not leniency
 
-    `Carter` / `CARTER` / `carter\\n` 全部折成 `carter`。三条理由:
+    Every casing and trailing-whitespace variant of the same name
+    collapses to one lowercase form. Three reasons:
 
-    1. **id 在创建期已被限死小写**(`users_store.USER_ID`),所以 `Carter` 这个
-       principal **不可能真实存在** —— 折叠不会让任何人多拿到一个身份,
-       它只是把"同一个人的另一种写法"收敛掉。
-    2. **正好防住大小写不敏感文件系统的撞名**。W6 之后 id 就是目录名,
-       Windows/macOS 上 `Carter/` 与 `carter/` 是同一个目录;如果这里放行大写,
-       两个"不同"的 principal 会写进同一个家 —— 那才是真正的串台。
-       折叠让这种情况在**进门时**就不存在。
-    3. 登录框里人会打大写。
+    1. an id is already constrained to lowercase at creation time, so a
+       differently-cased variant can never actually exist as a real
+       principal — collapsing it never hands anyone an extra identity,
+       it only merges together different ways of writing the same
+       person's own id.
+    2. this specifically prevents a case-insensitive filesystem
+       collision: an id doubles as a directory name, and on a
+       case-insensitive filesystem, two differently-cased directory
+       names are the same directory. Allowing uppercase through here
+       would let two "different" principals write into the same home
+       directory — the real cross-wiring risk. Collapsing case removes
+       that possibility right at the door.
+    3. people genuinely type uppercase into login forms.
 
-    换句话说:折叠收窄了身份空间(多对一),没有放宽它。真正非法的形状
-    (点、下划线、数字开头、超长、空)照旧一律 None。
+    In other words, collapsing narrows the identity space (many inputs
+    to one id), it never widens it. A genuinely invalid shape — a dot,
+    an underscore, a leading digit, excessive length, or empty — still
+    returns None unconditionally either way.
     """
     text = str(value or "").strip().lower()
     return text if PRINCIPAL_ID.match(text) else None
 
 
 def set_current(value):
-    """设当前身份,返回 token(调用方**必须**在 finally 里 `reset(token)`)。"""
+    """Sets the current identity, returning a token — the caller must reset
+it with that token inside a finally block."""
     return _CURRENT.set(normalize(value))
 
 
@@ -74,7 +101,9 @@ def reset(token):
     try:
         _CURRENT.reset(token)
     except (ValueError, RuntimeError):
-        # 跨 context reset 会抛;吞掉 —— 请求收尾阶段不该因为这个 500。
+        # resetting across a context boundary can raise; swallowed here
+        # — a request's own teardown phase shouldn't turn into a server
+        # error because of this
         pass
 
 
@@ -86,7 +115,8 @@ def current():
 
 
 def current_or(default=None):
-    """显式兜底版。**只给真的允许匿名的路径用**(如私域本地 stdio 调用)。"""
+    """An explicit-fallback variant. Used only on paths that genuinely
+permit anonymity, such as a private local stdio call."""
     return _CURRENT.get() or default
 
 
@@ -94,19 +124,27 @@ def has_current():
     return _CURRENT.get() is not None
 
 
-# ── 这次请求从**哪道门**进来(ADR 0091)────────────────────────────────────────
+# which gate this request came in through
 #
-# 身份只回答"你是谁";还要知道"你从哪进来",因为**无身份**在两道门下的正解相反:
-#   · 本地 stdio / tailnet 直连,无身份 → 进程级 principal 是正确答案(部署决定,伪造不了);
-#   · 公网面,无身份                    → **匿名,零权**(回落=兜底成 founder=灾难)。
-# 判据落在 `gate/viewer.py`,这里只负责把这一位事实带进请求上下文。
+# identity only answers "who are you"; it's also necessary to know
+# "where did you come in from," since the correct answer to "no
+# identity present" is the exact opposite depending on which gate: on a
+# local stdio or private-network direct connection, no identity means
+# the process-level principal is the correct answer, decided by
+# deployment and unforgeable; on the public-facing surface, no identity
+# means anonymous with zero permission — falling back to the founder
+# there would be a disaster. The actual judgment lives in a separate
+# viewer gate; this module's only job is carrying that one fact into
+# the request context.
 #
-# 与 principal 同一个中间件设置(`kernel/boundary/audit.py`),同一条 finally 复位 —— 不新开机制。
+# set by the same middleware that sets principal, reset in the same
+# finally block — no new mechanism introduced
 _PUBLIC_FACE = contextvars.ContextVar("oc_public_face", default=False)
 
 
 def set_public_face(value):
-    """标记本次请求来自公网面,返回 token(调用方**必须**在 finally 里复位)。"""
+    """Marks this request as coming from the public-facing surface,
+returning a token — the caller must reset it inside a finally block."""
     return _PUBLIC_FACE.set(bool(value))
 
 
