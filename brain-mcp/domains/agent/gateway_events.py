@@ -1,20 +1,29 @@
-"""brain-mcp · native/gateway/gateway_events — 事件封套校验与整形(纯函数)。
+"""brain-mcp · native/gateway/gateway_events -- envelope validation and reshaping for
+events (pure functions).
 
-原则:**原样透传,不发明第二套词汇。** 上游 RFC 已经定了封套与家族表
-(`docs/rfcs/hermes-run-adapter-contract.md`),座舱再造一套映射只会多一处漂移点。
+Principle: **pass values through as-is; never invent a second vocabulary.** The upstream
+RFC (`docs/rfcs/hermes-run-adapter-contract.md`) already defines the envelope and the
+family table; building a parallel mapping in the cockpit would only add another place for
+drift.
 
-这一层只做三件事:
-  ① **封套校验** —— `seq` / `type` 缺了就是坏事件,丢掉比让下游猜好;
-  ② **未知 type 标记而非丢弃** —— 上游加事件时座舱不该静默变瞎,但也不能假装认识;
-  ③ **体积封顶** —— 单事件 payload 有上限。tool 输出可以是一整个文件,不封顶
-     会让一次 observe 拖垮整条 SSE。
+This layer does exactly three things:
+  1. **Envelope validation** -- a missing `seq` or `type` means a broken event; dropping
+     it is better than making downstream guess.
+  2. **Flag unknown types rather than drop them** -- when upstream adds a new event, the
+     cockpit shouldn't go silently blind, but it also shouldn't pretend to recognize
+     something it doesn't.
+  3. **Size capping** -- a single event's payload has an upper bound. A tool's output can
+     be an entire file; without a cap, one observe call could take down the whole SSE
+     stream.
 
-★ **不做**内容过滤。payload 里是 agent 的真实输出(token/工具结果),
-它就是用户要看的东西;在这里裁它等于替用户决定他能看多少。
-浏览器侧当**不可信数据**渲染(React 默认转义),那是那一层的职责。
+This layer deliberately does **not** filter content. The payload carries the agent's
+actual output (tokens, tool results) -- that's exactly what the user is here to see;
+trimming it at this layer would mean deciding on the user's behalf how much they're
+allowed to see. The browser renders it as **untrusted data** (React escapes by default),
+and that's where that responsibility belongs.
 """
 
-# 上游 RFC 的事件家族闭集(`hermes-run-adapter-contract.md` §Event Families)。
+# The closed set of event families defined by the upstream RFC (`hermes-run-adapter-contract.md`, Event Families section).
 KNOWN_TYPES = frozenset({
     "run.started", "status",
     "token.delta",
@@ -26,39 +35,42 @@ KNOWN_TYPES = frozenset({
     "title.updated",
     "usage.updated", "usage.final",
     "error", "done",
-    # Deployed Hermes Gateway SSE names observed on core 2026-08-03.
+    # SSE event names actually observed from the deployed Hermes Gateway on the core machine.
     "message.delta", "reasoning.available", "run.completed",
     "run.failed", "run.cancelled", "run.canceled", "message.raw",
-    # Core live probe 2026-08-04 observed Gateway emits this spelling for
-    # completed tool calls. Keep it visible and non-unknown end to end.
+    # A live probe against the core machine found that Gateway emits this exact
+    # spelling for completed tool calls. Keep it visible and non-unknown end to
+    # end.
     "tool.completed",
 })
 
-# 同 RFC §Reconnect Metadata。
+# Same as the RFC's Reconnect Metadata section.
 RUN_STATUS = frozenset({
     "queued", "running", "awaiting_approval", "awaiting_clarify", "paused",
     "cancelling", "cancelled", "failed", "completed", "expired",
-    # 实际部署的 Gateway 起 run 时回 `{"run_id": …, "status": "started"}`
-    # (核心机 2026-08-03 实测,见 `2026-08-03-agent-relay-deploy/002-core-report.md` §A4)。
-    # 漏了它 → `shape_run` 把每次 start 的状态都判成 `unknown`。不致命(不会误判终态),
-    # 但闭集少一个**已经观测到**的值,等于闭集在说谎。
+    # The Gateway actually deployed on the core machine returns
+    # `{"run_id": ..., "status": "started"}` when a run starts (confirmed by a live
+    # probe against the core machine). Omitting this value means `shape_run` would
+    # classify every run start as `unknown`. Not fatal (it can't misclassify a
+    # terminal status), but a closed set missing a value that has actually been
+    # observed is a closed set that's lying.
     "started",
 })
 
-# 单事件 payload 上限(序列化后字节)。tool.done 可能带一整个文件。
+# Upper bound on a single event's payload, in serialized bytes. tool.done can carry an entire file.
 MAX_PAYLOAD_BYTES = 64 * 1024
-# 单次 observe 返回的事件条数上限 —— 重放一个长 run 时别一次吐十万条。
+# Upper bound on how many events a single observe call can return -- don't dump a hundred thousand events at once when replaying a long run.
 MAX_EVENTS = 500
 
 
 def run_status(raw):
-    """run 状态 → 闭集。认不出就是 `unknown`(**不猜**,也不填 running)。"""
+    """Map a run status to the closed set. Unrecognized always becomes `unknown` (never guessed, and never defaulted to running)."""
     value = str(raw or "").strip().lower()
     return value if value in RUN_STATUS else "unknown"
 
 
 def _payload(raw):
-    """payload 原样透传,只封顶。非 dict 一律包成 `{"value": …}`,保持下游形状稳定。"""
+    """Pass the payload through as-is, only capping its size. Anything that isn't a dict gets wrapped as `{"value": ...}` to keep the downstream shape stable."""
     import json
     body = raw if isinstance(raw, dict) else ({} if raw is None else {"value": raw})
     try:
@@ -67,20 +79,20 @@ def _payload(raw):
         return {"_unserializable": True}
     if len(encoded.encode("utf-8")) <= MAX_PAYLOAD_BYTES:
         return body
-    # 截断要**看得见** —— 悄悄截断会让人以为工具就输出了这么多。
+    # Truncation must be visible -- truncating silently would make it look like the tool only ever produced that much output.
     return {"_truncated": True, "_bytes": len(encoded.encode("utf-8")),
             "preview": encoded[:4096]}
 
 
 def shape_event(raw):
-    """一条事件 → 出境封套。坏事件返回 `None`(调用方丢弃)。"""
+    """Convert one event into its egress envelope. A broken event returns `None` (the caller drops it)."""
     item = raw if isinstance(raw, dict) else None
     if item is None:
         return None
     kind = str(item.get("type") or "").strip()
     seq = item.get("seq")
     if not kind or not isinstance(seq, (int, float)) or isinstance(seq, bool):
-        # 没有 type 或没有单调序号 = 无法去重、无法排序,留着只会污染下游。
+        # No type, or no monotonic sequence number, means it can't be deduplicated or ordered -- keeping it would only pollute downstream.
         return None
     shaped = {
         "event_id": str(item.get("event_id") or "")[:128] or None,
@@ -93,16 +105,18 @@ def shape_event(raw):
         "payload": _payload(item.get("payload")),
     }
     if kind not in KNOWN_TYPES:
-        # ★ 标记而非丢弃:上游加了新事件,座舱要能看见"有我不认识的东西",
-        #   而不是安静地少显示一块。
+        # Flag it rather than drop it: when upstream adds a new event, the cockpit
+        #   needs to be able to see "there's something I don't recognize," rather
+        #   than quietly showing one fewer thing.
         shaped["unknown"] = True
     return shaped
 
 
 def shape_observe(raw):
-    """`GET /v1/runs/{id}/events` 的响应 → 出境形状。
+    """Convert a `GET /v1/runs/{id}/events` response into its egress shape.
 
-    cursor 原样透传 —— 它是上游的不透明句柄,座舱**不解析、不构造**。
+    cursor passes through as-is -- it's an opaque handle owned by upstream, and the
+    cockpit never parses or constructs it.
     """
     body = raw if isinstance(raw, dict) else {}
     items = body.get("events")
@@ -116,14 +130,14 @@ def shape_observe(raw):
     return {
         "events": events,
         "cursor": str(cursor)[:256] if cursor not in (None, "") else None,
-        # 上游可能把 status 一并带回;带了就透传,没带就是 None(**不猜**)。
+        # Upstream may return status alongside this; if present, pass it through as-is, and if absent, it's None (never guessed).
         "status": run_status(body.get("status")) if body.get("status") else None,
         "truncated": isinstance(items, list) and len(items) > MAX_EVENTS,
     }
 
 
 def shape_run(raw):
-    """`GET /v1/runs/{id}` 的响应 → 重连元数据(RFC §Reconnect Metadata)。"""
+    """Convert a `GET /v1/runs/{id}` response into reconnect metadata (per the RFC's Reconnect Metadata section)."""
     body = raw if isinstance(raw, dict) else {}
     controls = body.get("active_controls")
     return {
