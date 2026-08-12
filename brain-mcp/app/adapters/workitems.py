@@ -1,4 +1,4 @@
-"""Read-only WorkItem business manifests with Hermes root-graph aggregates."""
+"""Read-only WorkItem manifests with Backlog graph/runtime aggregates."""
 
 import re
 
@@ -59,7 +59,7 @@ def _aggregate(manifest, graph=None, graph_unavailable=False):
                            "summary": "Root Card binding failed"})
     if graph_unavailable:
         exceptions.append({"kind": "graph-unavailable", "count": 1,
-                           "summary": "Hermes execution graph is unavailable"})
+                           "summary": "Backlog execution graph is unavailable"})
 
     if graph is None:
         summary = _empty_summary()
@@ -153,7 +153,7 @@ def read(limit=500, store=None, graph_reader=None):
                 if not isinstance(graph, dict) or graph.get("error"):
                     graph = None
                     graph_unavailable = True
-            except Exception:  # The business manifest remains useful when Hermes is offline.
+            except Exception:  # The manifest remains useful when execution storage is unavailable.
                 graph = None
                 graph_unavailable = True
         item = dict(manifest)

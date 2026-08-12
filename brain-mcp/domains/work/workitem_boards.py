@@ -1,4 +1,10 @@
-"""按 Project 选出活跃 WorkItem 的 Backlog unit boards。
+"""按 Project/owner 选出活跃 WorkItem 的 Backlog unit boards。
+
+**当前契约:**Backlog 只有 `<project>/<unit>` board，不存在单段
+Project fallback board。本模块从 `work.runtime-db` 的 active WorkItem 派生
+领卡扫描集，并提供 board → Project 映射；它不拥有 Backlog 真相。
+
+**以下「为什么」段落是 ADR 0112 前的问题证据，不是兼容路径。**
 
 ## 为什么需要它
 

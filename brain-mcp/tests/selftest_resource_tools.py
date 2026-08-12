@@ -21,15 +21,14 @@ def check(name, cond, detail=""):
 
 def main():
     tmp = tempfile.mkdtemp()
-    os.environ["HERMES_HOME"] = tmp
-    os.environ.pop("OC_RESOURCE_ROOT", None)
-    os.environ.pop("OC_PROJECTS_ROOT", None)
+    os.environ["OC_RESOURCE_ROOT"] = os.path.join(tmp, "resources")
+    os.environ["OC_PROJECTS_ROOT"] = os.path.join(tmp, "projects")
     try:
         p = R.write_project("one-creator", "项目学习正文", kind="docs",
                             path="memory-resource-learn.md", title="Memory Resource Learn")
         check("project docs 写入成功", p.get("ok") and p["file"] == "projects/one-creator/docs/memory-resource-learn.md", str(p))
         pfile = os.path.join(tmp, "projects", "one-creator", "docs", "memory-resource-learn.md")
-        check("project docs 正文落在 hermes-home/projects/<slug>/docs",
+        check("project docs 正文落在显式隔离测试根",
               os.path.isfile(pfile) and "项目学习正文" in open(pfile, encoding="utf-8").read())
 
         pr = R.write_project("one-creator", "项目资源正文", kind="resources",
@@ -43,7 +42,7 @@ def main():
         check("common resource 写入成功",
               c.get("ok") and c["file"] == "resources/tools/playwright/trace.md", str(c))
         cfile = os.path.join(tmp, "resources", "tools", "playwright", "trace.md")
-        check("common resource 正文落在 hermes-home/resources",
+        check("common resource 正文落在显式隔离测试根",
               os.path.isfile(cfile) and "通用工具正文" in open(cfile, encoding="utf-8").read())
 
         bad = False
@@ -54,7 +53,8 @@ def main():
         check("domain 路径穿越被拒", bad)
     finally:
         shutil.rmtree(tmp, ignore_errors=True)
-        os.environ.pop("HERMES_HOME", None)
+        os.environ.pop("OC_RESOURCE_ROOT", None)
+        os.environ.pop("OC_PROJECTS_ROOT", None)
 
     ok, n = sum(results), len(results)
     print(f"\n== {ok}/{n} checks passed ==")

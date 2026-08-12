@@ -18,7 +18,7 @@ PROJECT_KEYS 和 oc-cockpit 的 ProjectRecord 契约,而脑侧 projects_registry
                    (team 里那份手抄的项目名册被钉死在声明层上,不许各行其是)
   6. 描述非占位  —— warning:description 含 `TODO(...)` 占位标记 = 该项目对派发器实质不可见
   7. 出境提示    —— warning:exposure=public 是单向门,列出来让人每次 CI 都看见
-  8. 未声明项目  —— warning:hermes-home/projects/<slug>/ 存在但本层无声明(软门,不阻断干活)
+  8. 未声明项目  —— warning:Storage project.registry 有记录但本层无声明(软门,不阻断干活)
   9. 领域有主    —— 每个项目必须挂在一个 **active 领域**下(无主项目 = 注意力黑洞;ADR 0076)
  10. 两个闭集  —— `area` ∈ goal/core/areas.yaml 且 `goals[]` ⊆ goal/core/goals.yaml
  11. 配额配平    —— warning:active **领域**的 budget 之和 ∈ [95,105](0076 后配额住领域)
@@ -65,12 +65,11 @@ def _known_users():
         path = os.fspath(storage.location("platform.users").path)
     else:
         path = None
-    home = os.environ.get("OC_PLATFORM_ROOT")
-    if path is None and not home:
-        base = os.environ.get("HERMES_HOME") or os.path.join(pres.REPO, "hermes-home")
-        home = os.path.join(os.path.expanduser(base), "_platform")
     if path is None:
-        path = os.path.join(home, "users.json")
+        home = os.environ.get("OC_PLATFORM_ROOT")
+        if not home:
+            return None
+        path = os.path.join(os.path.abspath(os.path.expanduser(home)), "users.json")
     try:
         with open(path, encoding="utf-8") as stream:
             doc = json.load(stream)
@@ -83,7 +82,7 @@ def _known_users():
             if isinstance(u, dict) and u.get("status") == "active"}
 
 
-def _hermes_projects():
+def _materialized_projects():
     """本机已物化的项目目录(拿不到就返回 None → 跳过第 8 条)。"""
     storage = _storage()
     if storage is not None:
@@ -92,8 +91,10 @@ def _hermes_projects():
         if not os.path.isdir(d):
             return None
         return set(n for n in os.listdir(d) if os.path.isdir(os.path.join(d, n)))
-    root = os.environ.get("HERMES_HOME") or os.path.join(pres.REPO, "hermes-home")
-    d = os.path.join(root, "projects")
+    root = os.environ.get("OC_PROJECTS_ROOT")
+    if not root:
+        return None
+    d = os.path.abspath(os.path.expanduser(root))
     if not os.path.isdir(d):
         return None
     return set(n for n in os.listdir(d) if os.path.isdir(os.path.join(d, n)))
@@ -222,15 +223,15 @@ def check():
 
     # 6b. members 值域(实施计划 W5)—— 成员必须是平台用户表里的 active 用户。
     #
-    # 为什么是 **warn 不是 error**:用户表住在 `$HERMES_HOME/_platform/`(运行期状态,
-    # 机器本地、不进版本库),而本校验跑在 CI 上 —— CI 机器**读不到那份表**。
+    # 为什么是 **warn 不是 error**:用户表是 Storage 运行期状态，而本校验跑在 CI 上时
+    # 通常没有激活的实例根，因此读不到那份表。
     # 判成 error 会让每次 CI 都因为"看不见用户表"而红,那种红三天后就会被忽略。
     # 读得到时才对账;读不到时明说跳过。
     _known = _known_users()
     if _known is None:
         if any(v.get("members") for v in views):
             out.append(_f("S1-members-unverified", "warn",
-                          "声明了 members,但本机读不到 Storage/legacy 平台用户表"
+                          "声明了 members,但本机读不到 Storage 平台用户表"
                           " —— 跳过成员值域对账。在跑着 OC 的机器上复跑一次即可核对。"))
     else:
         for v in views:
@@ -248,16 +249,16 @@ def check():
                       f"exposure=public(单向门,已出境内容收不回):{pub}"))
 
     # 8. 未声明项目(软门)
-    hp = _hermes_projects()
+    hp = _materialized_projects()
     if hp is not None:
         undeclared = hp - declared
         if undeclared:
             out.append(_f("S1-undeclared-project", "warn",
-                          f"hermes-home/projects/ 里有 {sorted(undeclared)} 但本层无声明"
+                          f"Storage project.registry 里有 {sorted(undeclared)} 但本层无声明"
                           f" —— 补一条 project/core/<slug>.yaml(软门,不阻断干活)"))
     else:
         out.append(_f("S1-undeclared-skipped", "info",
-                      "hermes-home/projects/ 不可达,跳过第 8 条(CI 环境常态)"))
+                      "Storage project.registry 不可达,跳过第 8 条(CI 环境常态)"))
 
     # 9-12. 领域/目标层对账(ADR 0073 建,ADR 0076 改为以领域为归属)。
     #       goal/ 不在 → 四条整体跳过(允许层尚未落地时 CI 仍绿)。

@@ -1,7 +1,8 @@
 """brain-mcp · intent/cockpit/agent_api — Hermes Gateway 中继的 MCP 面(座舱专属)。
 
-总原则(设计文档 `docs/design/agent-relay.md` §0):**座舱只做导航与讲解,
-其余一切「问 OC / 让 OC 干活」经这一面路由到后台 Hermes** —— 后台拥有一切数据与全部工具。
+总原则(设计文档 `docs/design/agent-relay.md` §0):座舱将需要 LLM 的
+临时问答/run 经 Brain 中继给常驻 Hermes Provider。Hermes 只能使用已授权的
+Brain MCP 业务面，不拥有 Storage 数据或业务 authority。
 
 薄绑定:形状校验 + 错误映射 + `io` 编组,业务逻辑全在 `gateway_client` / `gateway_events`。
 

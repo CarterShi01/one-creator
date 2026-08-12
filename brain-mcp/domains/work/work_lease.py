@@ -7,11 +7,10 @@ work_next 各自把同批卡完整重做一遍——数据层有 run-id 守卫�
 
 设计边界(**2026-08-11 起分两层,读的时候别混**):
 
-- **呈现层**(`split_and_acquire` / `split_and_acquire_multi`)——仍是**建议性乐观锁**:
-  只影响 work_next 的呈现,不写 board、不碰原生状态机。bridge 还持有真 run 时,
-  这是唯一站得住的边界(ADR 0010 不动)。
+- **呈现层**(`split_and_acquire` / `split_and_acquire_multi`)——**建议性乐观锁**:
+  只影响 work_next 的呈现,不写 board、不碰 Card 状态机。
 - **权威层**(`acquire` / `verify` / `held_by`,S3-2 新增)——**没有租约就不许写**。
-  Hermes 降为平级手之后,原本让位给 bridge 的那半权力回到这里。
+  它是所有 Hand 共用的 run 定序点，与 Provider 类型无关。
 
 ★ **事务实现一行没改**:同一张表、同一段 `BEGIN IMMEDIATE`、同样的 TTL 与 holder 语义。
   变的只是**授权语义** —— 选型档 §5.1 那句「改归属,不是造轮子」指的正是这件事。
@@ -205,14 +204,13 @@ def split_and_acquire_multi(cards, holder=None, default_board=None):
 # ── 权威 claim(S3-2,2026-08-11)────────────────────────────────────────────────
 #
 # 上面的 `split_and_acquire` 是**呈现层**原语:它回答"work_next 该把哪些卡端给这只手",
-# 只影响呈现,不写 board、不碰状态机 —— 那是 bridge 还持有真 run 时唯一站得住的边界。
+# 只影响呈现,不写 board、不碰状态机。
 #
 # 下面三个是**权威层**原语,回答的是另一个问题:"这只手现在到底能不能动这张卡"。
 # 判据从「先想想是不是你的」变成「没有租约就不许写」。
 #
 # ★ 事务实现一行没改 —— 同一张表、同一段 `BEGIN IMMEDIATE`。变的只是**授权语义**:
-#   Hermes 降为平级手之后,原本让位给 bridge 的那半权力回到这里。选型档 §5.1 那句
-#   「改归属,不是造轮子」指的就是这三个函数。
+#   它们是所有 Hand 共用的 run 定序点，与 Provider 类型无关。
 #
 # `run_id` 从此**必须写**。此前它恒为 NULL(呈现层不需要它),而权威 claim 必须把
 # 租约与一次具体的 run 绑起来 —— 否则"迟到的 complete"无从拒绝:一只崩过的手重连回来

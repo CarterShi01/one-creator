@@ -17,6 +17,7 @@ Run:  python3 brain-mcp/tests/selftest_cron.py
 """
 import os
 import sys
+import tempfile
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 BRAIN = os.path.dirname(HERE)
@@ -26,6 +27,14 @@ import _paths  # noqa: F401,E402
 import cron_tools  # noqa: E402
 import persona as P  # noqa: E402
 from cron_errors import CronInvalid  # noqa: E402
+
+
+# Provider output location is injected explicitly in this vendor-free isolated test.
+class _CronJobs:
+    OUTPUT_DIR = tempfile.mkdtemp(prefix="oc-cron-output-")
+
+
+cron_tools.register_cron_jobs(lambda: _CronJobs)
 
 results = []
 

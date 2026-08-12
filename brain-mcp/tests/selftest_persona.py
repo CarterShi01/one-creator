@@ -76,7 +76,6 @@ def main():
     HAND_ACCEPT = set(P.HAND_ACCEPT_INTENTS)
     HAND_HITL = set(P.HAND_HITL_INTENTS)
     BRAIN_ASK = set(P.BRAIN_ASK_INTENTS)
-    INFRA = set(P.INFRA)
     # 2026-08-06:23 → 25,+2 = `work_pending` / `work_respond`(待人项的读端点与答端点)。
     # 它们**不是**又一组 HITL 工具,而是把已经存在的那套收成**一处**:改造前格式住在 runner
     # 私有模块、状态机只写在 `/next` 的提示词里,座舱侧零实现 —— 破了「真相源一个、触发点两个」。
@@ -259,7 +258,7 @@ def main():
     # 它是 N=1、同步、不建卡的咨询,按新判据不属于座舱专属。
     check("ⓐ 手面里的非意图工具**恰好**是作废 + HITL 回复/解阻 + `/brain` 后台问答 + 中心 Memory + approval_prepare + architecture/infra 路标 + 咨询(都是判过的例外,不是漂移)",
           (HAND - INT) == (UNDO | HAND_HITL | BRAIN_ASK | P.MEMORY_SPACE | APPROVAL
-                           | P.ARCHITECTURE | INFRA | P.CONSULT),
+                           | P.ARCHITECTURE | P.CONSULT),
           str(sorted(HAND - INT)))
     check("ⓑ 其余降级原语仍全在手面之外(claim/sweep/complete/block/改图/写记忆)",
           (DEM - UNDO - {"kanban_unblock"}).isdisjoint(HAND),

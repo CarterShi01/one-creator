@@ -83,7 +83,7 @@ def s1_declaration():
 # ── S2 三层漂移 ──────────────────────────────────────────────────────────────
 
 def s2_drift():
-    """声明 ↔ `hermes-home/projects/` ↔ `<workdir>/.oc/` 的一致性。
+    """声明 ↔ Storage `project.registry` ↔ `<workdir>/.oc/` 的一致性。
 
     经 `apply.py::drift_findings()` —— **不 import 它的内部函数、也不解析它的文案**:
     那边有自己的手/路径解析逻辑,复制会漂。

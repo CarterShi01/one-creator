@@ -29,8 +29,8 @@ def _takeover(board, card_id, actor):
     (**这正是接管的意义**),acquire 让本次行政动作成为合法持有者,
     从而能过 `complete` 的租约闸。
 
-    租约层不可用时**静默跳过** —— 默认(Hermes)路径本来就不看租约,
-    不该因为 `oc.db` 连不上就让作废计划这件事做不成。
+    租约层不可用时**静默跳过**：行政作废是 Brain 的收口动作，
+    不应因 `work.runtime-db` 的租约辅助操作失败而丢失作废语义。
     """
     try:
         import work_lease as LEASE                              # noqa: PLC0415
@@ -41,7 +41,7 @@ def _takeover(board, card_id, actor):
 
 
 def open_with_root(service, draft, created_by_ref="principal://founder", request_id=None):
-    """建 WorkItem 并绑上它的 Hermes root Card。
+    """建 WorkItem 并绑上它的 Backlog root Card。
 
     ★ 2026-08-10(ADR 0103 · G8):`workitem_service.create` 已删,这里改成
     **纯委派**到 `workitem.manager.workitem_create` —— 那个方法本身就是

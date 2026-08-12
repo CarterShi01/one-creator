@@ -50,7 +50,6 @@ def wire(*, required_storage=False):
     import cron_tools
     import declare_api
     import hermes_native
-    import home
     import kanban_tools
     import memory_center
     import memory_space
@@ -75,7 +74,6 @@ def wire(*, required_storage=False):
 
     scope.register("can_see", workitem_dispatch.can_see)
     surface.register_active_ids(users_store.active_ids)
-    home.register_user_id_matcher(users_store.USER_ID.match)
     project_scope.register_board_ports(
         exists=kanban_tools.board_known,
         known=kanban_tools.known_boards,
@@ -87,13 +85,13 @@ def wire(*, required_storage=False):
     memory_center.register_project_members(projects_registry.members_of)
     resource_tools.register_project_dir(projects_registry.project_dir)
     workitem_dispatch.register_project_members(projects_registry.members_of)
-    workitem_dispatch.register_role_executor(team_tools.role_executor)
+    workitem_dispatch.register_role_hand(team_tools.role_hand)
     # ⚠️ **这是「谁是外部手」的唯一注册点。** 改造前它与下面 `register_run_plane(
-    #    role_executor=…)` 并存,各写各的状态(`kanban_tools._PORTS` vs
+    #    external_executor=…)` 并存,各写各的状态(`kanban_tools._PORTS` vs
     #    `kanban_backlog_run._PLANE`),只改一处就会让门面与执行面对同一个角色给出不同答案
     #    —— 而后果是静默的(`awaiting_hand` 与 `active_runs.holder` 各判各的)。
-    #    现在 `kanban_tools.register_role_executor` 转发到 run 面那一份,下面不再重复传。
-    kanban_tools.register_role_executor(team_tools.role_executor)
+    #    现在 `kanban_tools.register_external_executor` 转发到 run 面那一份,下面不再重复传。
+    kanban_tools.register_external_executor(team_tools.external_executor)
     team_drafts.register_team_upsert(declare_api.team_upsert)
     plan_tools.register_workitem_service_factory(workitem_service.WorkItemService)
     # assignee 判据源:execution 只要「合法角色名闭集」这件事,不该 import team
@@ -125,8 +123,8 @@ def wire(*, required_storage=False):
     import kanban_backlog_run
     import run_outbox
     import work_lease
-    # `role_executor` 不在这里传 —— 它的唯一注册点是上面那行
-    # `kanban_tools.register_role_executor`(本函数转发到同一个 `_PLANE`)。
+    # `external_executor` 不在这里传 —— 它的唯一注册点是上面那行
+    # `kanban_tools.register_external_executor`(本函数转发到同一个 `_PLANE`)。
     # `records`(2026-08-12):取代 `run_outcomes.sync()` 那趟已经全量空转的周期扫描 ——
     # `complete`/`cancel` 收尾时直接写 Records,不用等一趟事后翻译。
     kanban_backlog_run.register_run_plane(lease=work_lease, outbox=run_outbox,
@@ -166,14 +164,14 @@ def _wire_workitem_citizen(service=None, store=None):
 
     **它比前三个公民重得多,而那正是这个域的实情**:goal/project/team 的写路径是
     纯声明层动作(读旧值 · 合并 · 落盘 · 跑校验脚本);workitem 的 `accept` 要问
-    Hermes「root Card 是不是 done」、读 Artifact Index、跑孤儿闸、写回执、算收割摘要。
+    Brain Execution「root Card 是不是 done」、读 Artifact Index、跑孤儿闸、写回执、算收割摘要。
 
     那些是**运行期动作**(要网络 / SQLite / 文件系统),声明层的依赖面是
     stdlib + PyYAML,给不了实现,也**不给默认实现** —— 没注入就响亮失败。
 
     ⚠️ 这些端口里**只有一部分是过渡件**。`clock`/`authorities` 会随 G8 收窄;
     `kanban`/`receipt`/`harvest`/`artifact_index` 是**长期端口** ——
-    Hermes 看板与中心 Memory 是运行态,声明层永远不该知道它们存在
+    Brain Execution 与中心 Memory 是运行态,声明层永远不该知道它们的存储细节
     (同 lane-b 对 team 的 `routing_surface` 的判断,ADR 0051 同款判据)。
     """
     import workitem_citizen_store
@@ -306,7 +304,7 @@ def _retire_context(manifest):
 
 
 def _board_view(project):
-    """`board://<project>/mine` 的实现 —— 读 Hermes 看板的**运行态**。
+    """`board://<project>/mine` 的实现 —— 读 Brain Execution 的**运行态**。
 
     留在 brain-mcp 是因为它读的是 kanban,不是 OC 的声明数据(ADR 0101:
     execution 不是一级公民,是 ③ 控制面的 adapter)。

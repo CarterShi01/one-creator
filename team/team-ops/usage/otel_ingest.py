@@ -153,7 +153,7 @@ def _selftest():
     import threading, urllib.request, time
     up2 = os.path.join(tempfile.mkdtemp(), "u2.jsonl")
     _orig = oc_usage.ledger_path
-    oc_usage.ledger_path = lambda ensure_dir=False, hermes_home=None: up2   # 重定向台账到临时
+    oc_usage.ledger_path = lambda ensure_dir=False: up2   # 重定向台账到临时
     srv = HTTPServer(("127.0.0.1", 0), _Handler)
     threading.Thread(target=srv.handle_request, daemon=True).start()
     time.sleep(0.1)

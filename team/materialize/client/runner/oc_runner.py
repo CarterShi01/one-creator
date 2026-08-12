@@ -46,7 +46,7 @@ DEFAULT_CONFIG = {
     #   **我服务这些项目** + **它们在这台机器上的哪个目录**。
     #
     # 为什么工作目录必须住在这里、不能从大脑查:registry 里确实有 `local_workdir`
-    # (`hermes-home/projects/<slug>/project.yaml`),但那份 registry 在**核心机**上,
+    # （Storage `project.registry`），但那份 registry 在**核心机**上，
     # `one-creator` 的值是 `/one-creator`(容器路径)—— 对另一台机器上的手毫无用处。
     # **项目→目录的映射天生是每台机器本地的。**
     #

@@ -156,10 +156,10 @@ def compile(hands=None):  # noqa: A001 —— 门上的动词名,故意与 built
 
 
 def deploy(all=True, board=None):  # noqa: A002 —— 门动词
-    """让声明**生效落到手**(= install-team:materialize profiles 进 live hermes-home)。
+    """让声明**生效落到手**（materialize profiles 进受管 Hermes Provider Home）。
     这正是 team-ops"最后一步落手"的正名(ADR 0055 §4.2:耦合在契约不在路径)。
     过渡期 = 薄封装 install-team.sh(§7 步4 溶解留 shim);须在 hermes-agent 容器内跑(需 hermes CLI)。
-    ⚠️ 写 live hermes-home + 可能 restart hermes-agent —— 需部署机权限,由创始人在部署机执行。返回 (rc, output)。"""
+    ⚠️ 写 live Provider Home + 可能 restart hermes-agent —— 需部署机权限,由创始人在部署机执行。返回 (rc, output)。"""
     import subprocess
     cmd = ["bash", os.path.join(_HERE, "install", "install-team.sh")]
     if all:

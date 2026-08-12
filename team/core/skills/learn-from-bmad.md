@@ -37,7 +37,10 @@ metadata:
 
 ## 📓 沉淀日志(历次学习的决策/坑/映射规则)
 - 2026-07-04(G1 首挖,ADR 0061):@ ce65425(v6)。story 契约融进 tasks.md(不单立文种,理由见上);Dev Agent Record 改名「完成记录」保留回填语义;checklist 骨架并进 report.md。坑:BMAD v6 大重构,网上教程/旧 memory 里的 bmad-core/templates/story-tmpl.yaml 路径已死,实际在 src/bmm-skills/4-implementation/;它的 story 模板本体极薄(50 行),真正的方法论在同目录 SKILL.md + checklist.md 里,挖结构要连它们一起读。
-- 2026-07-31(ADR 0081):上述 `tasks.md` 落点被架构重整取代。Task/DAG/Run 唯一 authority 是 Hermes；保留 BMAD 的自足 Context 方法，但编译进 Card brief，不再持久化第二份 Task 分解。
+- 2026-07-31(ADR 0081；ADR 0112 校正):上述 `tasks.md` 落点被架构重整取代。
+  Task/DAG 唯一 authority 是 Storage `work.unit` 中的 Backlog，Run/lease event 归
+  principal `work.runtime-db`；保留 BMAD 的自足 Context 方法，但编译进 Card brief，
+  不再持久化第二份 Task 分解。
 
 ## 流程
 1. `context/reference/sync-source.sh bmad` 刷镜像(或确认已最新)

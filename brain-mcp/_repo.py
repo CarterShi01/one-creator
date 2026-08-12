@@ -130,17 +130,15 @@ def infra_api():
 
 
 def infra_manager():
-    """Load ``InfraManager`` without racing the flat ``adapters/infra.py`` module.
+    """Load ``InfraManager`` without colliding with flat ``adapters/infra.py``.
 
-    ``_paths`` intentionally puts every brain-mcp subdirectory ahead of the repo
-    root, so a normal ``import infra.manager`` resolves ``app/adapters/infra.py``
-    first and cannot have submodules. Load the declaration package under a stable
-    private package name; relative imports inside its manager keep the package
-    self-contained.
+    Brain's legacy flat import path already owns the top-level name ``infra``.
+    The declaration domain is therefore loaded once under a private package name;
+    callers still receive the canonical class from ``infra/manager.py`` rather
+    than introducing a second adapter or registration surface.
     """
     package_name = "oc_infra_domain"
-    package = sys.modules.get(package_name)
-    if package is None:
+    if package_name not in sys.modules:
         directory = os.path.join(REPO, "infra")
         init_path = os.path.join(directory, "__init__.py")
         spec = importlib.util.spec_from_file_location(

@@ -12,7 +12,11 @@ last_reconciled: "2026-08-08"
 
 > **ADR 0036 部分落地:投影器成形为 `project(manifest, engine)` 单入口(projector: ruler 已接 claude-code/codex equip 线;`team/core/hands.yaml` 整体仍标 DRAFT/未启用,单引擎期实际走 choose-engine)。** 把"选谁(substrate selector)"与"怎么落地(projector)"切开:两条线(profile/scope)产同一个 **Manifest IR**(`team/materialize/model/manifest.py`),`team/materialize/compile/projector.py` 按 `hands.yaml projection.projector` 分流——**ruler 前置**(equip/scope 线:emit 真 `.ruler/` = AGENTS.md 规则 + `ruler.toml [mcp_servers]` + 本地 `skills/<n>/SKILL.md`,`ruler apply --agents <id> --skills` 投到平台原生位)、**self 兜底**(profile/worker 线 = gen-profiles/cc-apply,缺 ruler→guard 降级)。CC 的 `projector` 已 self→ruler(equip 线);worker 失明面仍 self(cc-apply 出收窄 subagent)。conformance 已实测:scope manifest 经 ruler 投到 dest → CLAUDE.md+.mcp.json+.claude/skills 到达。决策史 ADR 0036;IR/底座对称见 [`team-meta-model.md`](team-meta-model.md) §8。
 
-> **ADR 0034 演进中**:team/ 升为平台中立顶点,**Hermes 降为 `hands.yaml` 里一条平级 adapter**(`hermes` 引擎,投影器=gen-profiles;"平级"只指物化层,运行时脑/单写者角色不动)。能力面用 A2A-native 描述符单源 → 渲染 Hermes string + A2A Agent Card(导出=恒等)。加一只手仍 = 加一条 engine 描述符;骨架见 [`team-meta-model.md`](team-meta-model.md) §4-5。
+> **ADR 0034 + 0112 现状**:team/ 是平台中立顶点，Hermes 是 `hands.yaml`
+> 里与 Claude Code/Codex 平级的 adapter(`hermes` 引擎，投影器=gen-profiles)；
+> 它额外具有 Resident Agent Provider 生命周期，但不是 Brain 或业务单写者。
+> 能力面用 A2A-native 描述符单源 → 渲染 Hermes string + A2A Agent Card(导出=恒等)。
+> 加一只手仍 = 加一条 engine 描述符；骨架见 [`team-meta-model.md`](team-meta-model.md) §4-5。
 
 > **本章评估:OC 的"一脑 N 手"里,加一个新 L2 平台(第二只手,如 Codex)是否 open-closed** ——
 > 清晰、不损害已有手、增量小。结论:**brain-mcp 的平台抽象本就 0 改动;§4 三刀重构(目录提层 + dispatch.sh
@@ -23,7 +27,8 @@ last_reconciled: "2026-08-08"
 
 ## 1. 问题:加一只手要动多少、伤不伤别人?
 
-OC = 一个脑(Hermes)+ N 只可换的手(CC 现行,Codex/其它将来)。手 = L2 执行平台。
+OC = Brain 控制中心 + N 只可换的 Hand(Hermes/Claude Code/Codex/其他)。
+Hand = 执行平台；Hermes 的常驻 Provider 身份是横切生命周期，不改变平级性。
 判一个多平台抽象好不好,就三条:**① 加平台清晰(填已知扩展点)· ② 不损害已有手(各走各的)· ③ 增量小(不复制不重写)。**
 本章逐缝拿这三条量。真相源 = 代码,带 `file:line`。
 

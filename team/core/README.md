@@ -25,7 +25,7 @@
 | **manifest**(IR) | **派生**:从 core 编译出来的中间形态,机器算的,不是你写的 | `team/materialize/assemble/manifest.schema.json` |
 | **hook impl**(bash 脚本) | **每手实现件**:hook 的 CC 实现(声明本身已进 `team/core/catalog.yaml` `kind:hook`,是指针;impl 非可移植)| `team/materialize/render/cc/hooks/` |
 | **hands**(capability-matrix) | **过程**:同一份装配单怎么物理落地到各只手 | `team/materialize/render/hands.yaml` |
-| **squad** | **运行态**:某项目现场实际启用的子集,运行期人手 toggle | `hermes-home/projects/<slug>/`(**不在 repo**) |
+| **squad** | **运行态**:某项目现场实际启用的子集,运行期人手 toggle | Storage `project.squad`(**不在源码 repo**) |
 
 > 一句话:**core = 源码;其余 = 编译器 / 适配 / 运行态。** 改 team,先改这里;改完跑
 > `team/scripts/install-team.sh` 编译并部署。模型详见 [`docs/design/resource-model.md`](../../docs/design/resource-model.md)。

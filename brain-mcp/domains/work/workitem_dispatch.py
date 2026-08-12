@@ -2,8 +2,9 @@
 
 ## 这个模块解决什么
 
-`work_next` 要按 owner 派卡,但**卡本身没有 owner 字段** —— 卡的真相源是 Hermes 的
-`kanban.db`,归属在 OC 这边。所以要有一条从「一张卡」回溯到「谁的活」的链。
+`work_next` 要按 owner 派卡,但**Backlog Card 本身没有 owner 字段**。
+Card 的执行真相在 Storage `work.unit`，归属来自 principal `work.runtime-db`
+中的 WorkItem。所以需要一条从「一张卡」回溯到「谁的活」的链。
 
 ## 解析链(逐级回落,每一级都写明理由)
 
@@ -62,8 +63,8 @@ def register_project_members(fn):
     _PORTS.configure(project_members=fn)
 
 
-def register_role_executor(fn):
-    _PORTS.configure(role_executor=fn)
+def register_role_hand(fn):
+    _PORTS.configure(role_hand=fn)
 
 
 def _ref_owner(ref):
@@ -215,13 +216,13 @@ def _project_members(slug):
         return []
 
 
-def _role_executor(role):
-    role_executor = _PORTS.get("role_executor")
-    if role_executor is not None:
-        return role_executor(role)
+def _role_hand(role):
+    role_hand = _PORTS.get("role_hand")
+    if role_hand is not None:
+        return role_hand(role)
     module = sys.modules.get("team_tools")
-    if module is not None and hasattr(module, "role_executor"):
-        return module.role_executor(role)
+    if module is not None and hasattr(module, "role_hand"):
+        return module.role_hand(role)
     return None
 
 
@@ -243,7 +244,7 @@ def filter_by_executor(cards, executor):
     dropped = 0
     for card in cards or []:
         role = str((card or {}).get("assignee") or "").strip()
-        if role and _role_executor(role) == value:
+        if role and _role_hand(role) == value:
             kept.append(card)
         else:
             dropped += 1

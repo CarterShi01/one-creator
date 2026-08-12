@@ -1,17 +1,19 @@
 #!/usr/bin/env python3
-"""brain-mcp · projects_sync — 注册表 → webui workspace 句柄(方案 A 的"建壳脚本")。
+"""brain-mcp · projects_sync — Storage Project registry → Hermes WebUI handles.
 
-把【中心化注册表 hermes-home/projects/】物化成 webui 能选的 workspace 句柄:
+把 Storage `project.registry` 物化成 WebUI 可选择的 workspace 句柄：
   · 本地项目(remote=false):句柄 = local_workdir = 真 clone。存在→登记;缺失→响亮 warn(不自动 clone)。
   · 远程项目(remote=true):句柄 = local_workdir = 【薄壳】。建空目录 + 写 .oc/project.yaml 指针(slug),
     让它在 webui workspace 下拉里可选、可作为 chat 的项目 scope;真执行在远端(board 那条线)。
-然后把所有句柄写进【全局 workspaces.json】(写实文件,经 hermes-home bind 共享;旧全员软链方案已退役)。
+句柄视图属于 Hermes Provider 原生 UI 状态，写入 Storage 纳管的
+`provider.hermes.home/webui`；Project record 与 squad 始终留在各自业务 store。
 
 为什么要壳:webui chat 的项目上下文来自选中 workspace;远程项目本机没 repo,给个壳(指向中心记录)
-→ 远程项目也能在 chat 里被选中、scope 到它的 board + memory/<slug>/memory.md。壳是 handle,不是 repo。
+→ 远程项目也能在 chat 里被选中并经 Brain 解析 scope。壳是 handle，不是 repo 或真相源。
 
-容器内跑(/workspace 等是容器路径)。路径可配:HERMES_HOME / HERMES_WEBUI_STATE_DIR / OC_WORKSPACE_ROOT。
-  python3 brain-mcp/projects_sync.py [--seed-from-workspaces] [--dry-run]
+本适配器必须在同时可见 OC Storage root 与 Provider Home 的 Brain/admin 进程运行；
+Hermes Agent 容器只拿 Provider 子树，不负责跨 store 物化。
+  python3 brain-mcp/domains/project/projects_sync.py [--dry-run]
 
 依赖:projects_registry(同目录,stdlib-only)。无 pyyaml 依赖。
 """
@@ -21,19 +23,29 @@ import os
 import sys
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+_BRAIN = os.path.dirname(os.path.abspath(__file__))
+while _BRAIN != os.path.dirname(_BRAIN) and not os.path.isfile(os.path.join(_BRAIN, "_paths.py")):
+    _BRAIN = os.path.dirname(_BRAIN)
+if _BRAIN not in sys.path:
+    sys.path.insert(0, _BRAIN)
+import _paths  # noqa: F401,E402
 import projects_registry as reg  # noqa: E402
+import storage_port  # noqa: E402
 
 
-def _hermes_home():
-    repo = os.path.dirname(os.path.dirname(os.path.dirname(os.path.dirname(
-        os.path.abspath(__file__)))))
-    return os.path.abspath(os.path.expanduser(
-        os.environ.get("HERMES_HOME") or os.path.join(repo, "hermes-home")))
+def _provider_home():
+    """Managed provider root; explicit HERMES_HOME is an isolated-test/admin pin only."""
+    if storage_port.configured():
+        return storage_port.provider_home("hermes")
+    pinned = os.environ.get("HERMES_HOME")
+    if pinned:
+        return os.path.abspath(os.path.expanduser(pinned))
+    raise RuntimeError("Storage port is not configured; HERMES_HOME is only an explicit test/admin pin")
 
 
 def _global_workspaces_file():
-    """与原生 config.py STATE_DIR 一致:HERMES_WEBUI_STATE_DIR 覆盖,否则 <home>/webui。"""
-    sd = os.environ.get("HERMES_WEBUI_STATE_DIR") or os.path.join(_hermes_home(), "webui")
+    """Hermes-native WebUI state under the managed Provider Home."""
+    sd = os.environ.get("HERMES_WEBUI_STATE_DIR") or os.path.join(_provider_home(), "webui")
     return os.path.join(os.path.abspath(os.path.expanduser(sd)), "workspaces.json")
 
 
@@ -49,37 +61,6 @@ def _load_json(p, default):
         return default
 
 
-# ── seed:从现有 workspaces.json 引导注册表(一次性迁移)──────────────────────
-
-def seed_from_workspaces(dry=False):
-    """把现有全局 workspaces.json 里的本地目录,登记成注册表里的本地项目(remote=false)。
-    'Home'(/workspace 根)这类非项目入口跳过。幂等:已存在的 slug 不覆盖。"""
-    from project_scope import normalize  # 复用同一归一化(slug == board name)
-    gw = _global_workspaces_file()
-    entries = _load_json(gw, [])
-    ws_root = _workspace_root()
-    seeded = []
-    for w in entries:
-        path = (w.get("path") or "").rstrip("/")
-        if not path:
-            continue
-        # 跳过 workspace 根本身(Home),它不是单个项目
-        if os.path.abspath(path) == ws_root:
-            continue
-        # slug 一律由目录 basename 归一(= board name);workspaces.json 的 name 只是显示标签
-        slug = normalize(os.path.basename(path))
-        if not slug or reg.read(slug):
-            continue  # 无效 / 已有(不覆盖)
-        rec = {"slug": slug, "board": slug, "local_workdir": os.path.abspath(path),
-               "remote": False}
-        if dry:
-            seeded.append((slug, "would-seed", os.path.abspath(path)))
-        else:
-            reg.write(slug, rec)
-            seeded.append((slug, "seeded", os.path.abspath(path)))
-    return seeded
-
-
 # ── sync:注册表 → 句柄(建壳)+ 全局 workspaces.json ─────────────────────────
 
 def _ensure_stub(handle, slug, dry=False):
@@ -91,14 +72,15 @@ def _ensure_stub(handle, slug, dry=False):
     ptr = os.path.join(handle, ".oc", "project")
     if not os.path.isfile(ptr):
         with open(ptr, "w", encoding="utf-8") as f:
-            f.write(f"# OC remote-project stub → 中心记录 hermes-home/projects/{slug}/\n{slug}\n")
+            f.write(f"# OC remote-project stub → Brain project.registry:{slug}\n{slug}\n")
     # 一个可见的占位说明,免得有人以为是空 repo
     rm = os.path.join(handle, "REMOTE-PROJECT.md")
     if not os.path.isfile(rm):
         with open(rm, "w", encoding="utf-8") as f:
             f.write(f"# {slug}(远程项目壳)\n\n"
                     f"这是远程项目 **{slug}** 的本地壳(handle),不是工作副本。\n"
-                    f"真执行在远端;脑侧记录在 `hermes-home/projects/{slug}/`,看板在 board `{slug}`。\n")
+                    f"真执行在远端；项目记录由 Brain 从 Storage `project.registry` 解析，"
+                    f"ProjectRef 为 `{slug}`。\n")
     return "stub-ready"
 
 
@@ -151,7 +133,7 @@ def sync(dry=False):
 
 # ── 统一物化器(ADR 0040 续):registry × squad → 全局 + per-profile scoped 视图 ──────
 # 取代旧 sync(只全局)+ 旧全员软链方案(无 scope、绝对软链跨容器断)。
-# 写【实文件】→ 经 hermes-home host bind 共享,条目里的路径(/workspace/*)由 webui 容器解析,
+# 写 Provider 原生实文件，经受管 Provider Home bind 共享；条目中的 `/workspace/*` 由 WebUI 容器解析，
 # 故运行位置无关(host / brain-mcp 容器都行)。从 registry 重建(不 merge)→ 自动清非注册表残留。
 
 _NONPROJECT_NAMES = {"home"}   # 保留的非项目入口(Home = /workspace 根),给每个视图都带上
@@ -230,7 +212,7 @@ def materialize_views(dry=False):
             prof2projs.setdefault(prof, []).append(p)
 
     # 3) 每个 named profile 写自己的 scoped 视图(实文件,替换旧软链)
-    profiles_dir = os.path.join(_hermes_home(), "profiles")
+    profiles_dir = os.path.join(_provider_home(), "profiles")
     try:
         names = sorted(d for d in os.listdir(profiles_dir)
                        if os.path.isdir(os.path.join(profiles_dir, d)))
@@ -246,18 +228,22 @@ def materialize_views(dry=False):
 
 def main():
     ap = argparse.ArgumentParser(description="注册表 → webui workspace 句柄(建壳)")
-    ap.add_argument("--seed-from-workspaces", action="store_true",
-                    help="一次性:从现有 workspaces.json 引导本地项目进注册表")
     ap.add_argument("--dry-run", action="store_true", help="只打印,不落盘")
     args = ap.parse_args()
 
+    # Standalone execution is an admin composition root. Runtime imports arrive
+    # through app.wiring and therefore already have this port bound.
+    if not storage_port.configured():
+        repo = os.path.dirname(_BRAIN)
+        if repo not in sys.path:
+            sys.path.insert(0, repo)
+        import storage
+        storage.root(required=True)
+        storage.require_activation(storage.OC_CORE_SCOPE)
+        storage_port.configure(storage)
+
     print(f"  projects 根: {reg.root()}")
     print(f"  全局 workspaces.json: {_global_workspaces_file()}")
-    if args.seed_from_workspaces:
-        s = seed_from_workspaces(dry=args.dry_run)
-        print(f"  seed:{len(s)} 个本地项目入注册表" + ("(dry)" if args.dry_run else ""))
-        for slug, act, path in s:
-            print(f"     · {slug:18} {act:11} {path}")
 
     r = materialize_views(dry=args.dry_run)
     print(f"  全局(default profile):{r['global']} 条" + ("(dry)" if args.dry_run else ""))

@@ -40,7 +40,7 @@ const EXECUTION_LABEL: Record<WorkItemProjection["execution_state"], string> = {
 const LENSES: { key: LifecycleLens; label: string; hint: string }[] = [
   { key: "open", label: "未收束", hint: "还没完成整体验收的工作项" },
   { key: "blocked", label: "阻塞", hint: "执行阻塞或等待整体验收" },
-  { key: "working", label: "进行中", hint: "Hermes root graph 正在推进" },
+  { key: "working", label: "进行中", hint: "Backlog root graph 正在推进" },
   { key: "queued", label: "待启动", hint: "等待 root 绑定或可运行 Card" },
   { key: "done", label: "已完成", hint: "已完成整体验收" },
   { key: "ended", label: "已终止", hint: "业务已取消" },

@@ -581,7 +581,7 @@
       ],
       "resources": {
         "api_bindings": [
-          "brain-mcp/app/infra_api.py"
+          "brain-mcp/app/architecture_api.py"
         ],
         "providers": [],
         "read": []
@@ -2414,7 +2414,7 @@
     }
   },
   "schema_version": 1,
-  "source_sha256": "a6a0ebe4c3973a7a6f2f061ed95a4c355b947c3d3cf90c342f263c7b2f48d8a6",
+  "source_sha256": "17d6f2b7500c78e3721de7ebbd1ba6122695b1b758fa8281856fee6dfe1e9b36",
   "sources": [
     "team/domain.yaml",
     "project/domain.yaml",

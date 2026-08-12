@@ -64,7 +64,7 @@ def main():
                             unit_dir=memory_space.unit_dir)
     # `dev` 是外部手角色,`cto` / `architect` 不是 —— holder 三分类靠它。
     R.register_run_plane(lease=LEASE, outbox=run_outbox,
-                         role_executor=lambda role: "claude-code" if role == "dev" else None)
+                         external_executor=lambda role: "claude-code" if role == "dev" else None)
     B.init_unit(P, U)
 
     # 图:t7 → t10 → t11(t10 依赖 t7,t11 依赖 t10),外加两张独立卡。

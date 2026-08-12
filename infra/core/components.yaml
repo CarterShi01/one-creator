@@ -32,27 +32,30 @@
 schema_version: 1
 components:
 
-  # ── Storage Custody（ADR 0113 · M0/M3a 代码已实现，部署切根仍 planned）────
+  # ── Storage Custody（ADR 0113 · fresh cutover 已完成）──────────────────────
   - name: storage-catalog
     layer: in-container
     area: storage
     category: mechanism
     domain: knowledge-storage
     declared_in: storage/core/layout.yaml
-    critical: false
+    critical: true
     doctor: { check: "path:storage/core/layout.yaml" }
     recovery: { how: "从主仓恢复 storage/ 并运行 validate_layout.py", data: "layout/schema 随 repo" }
-    presence: "Catalog 已实现；Memory/Backlog 组装已接公共 API，生产切根前仍走 legacy"
+    presence: "active：生产唯一 Storage root 已激活，业务代码无 Hermes Home fallback"
   - name: storage-root
     layer: data-store
     area: storage
     category: mechanism
     domain: knowledge-storage
     declared_in: storage/core/layout.yaml
+    # 逻辑根没有独立运行态；健康与告警由 `storage-custody` 的唯一 cutover probe 承担。
     critical: false
+    # 统一 Storage 健康由下面的 `storage-custody` 组件执行一次 `storage:cutover`。
+    # `storage-root` 只是 Catalog 中的逻辑根；重复挂同一探针会产生两份告警与两份状态。
     doctor: { check: declared }
-    recovery: { how: "ADR 0113 M4/M5：backup_git 单向 Git + Desk snapshot + provider policy 三通道恢复", data: "由统一 Storage root 定位；生产切根尚未执行" }
-    presence: "planned：M4 才创建生产根并迁移 legacy authority"
+    recovery: { how: "ADR 0113 M4/M5：backup_git 单向 Git + Desk snapshot + provider policy 三通道恢复", data: "由统一 Storage root 定位；离机备份仍是 TODO" }
+    presence: "active：memory-work、oc-core、provider-hermes 三个 scope 已激活；离机备份仍是已接受 TODO"
 
   # ── L0 宿主 ────────────────────────────────────────────────────────────────
   - name: docker-daemon
@@ -117,16 +120,23 @@ components:
   # ── L1 常驻栈(compose)──────────────────────────────────────────────────────
   - name: hermes-agent
     layer: compose
-    area: hands
+    area: agent-provider
     category: mechanism
     domain: runtime-substrate
     declared_in: docker-compose.yml
     critical: true
     doctor: { check: "container:oc-hermes-agent" }
     recovery: { how: "infra/infra-ops/up.sh", data: "Storage provider 白名单 snapshot + 独立凭证 runbook" }
+    agent_provider_contract:
+      provider: hermes
+      identities: [hand, resident-agent-provider]
+      responsibilities: [external-interaction, scheduled-trigger, resident-agent-runs]
+      state_store: provider.hermes.home
+      business_write_via: brain-mcp
+      forbidden_authorities: [brain, business-orchestrator, workitem, backlog-card-dag, oc-memory, storage]
   - name: hermes-webui
     layer: compose
-    area: hands
+    area: agent-provider
     category: mechanism
     domain: io-access
     declared_in: docker-compose.yml
@@ -309,13 +319,13 @@ components:
   # `docs/design/infra-ontology.md` 的 Slot/Implementation/Instance 三段。
   - name: hermes-studio
     layer: compose
-    area: brain
+    area: agent-provider
     category: mechanism
     domain: runtime-substrate
     declared_in: docker-compose.yml
     critical: false
     doctor: { check: declared }   # profiles: [studio];只在显式开启时才该有容器
-    recovery: { how: "docker compose --profile studio up -d;需 HERMES_STUDIO_PASSWORD", data: "共享 hermes-home" }
+    recovery: { how: "docker compose --profile studio up -d;需 HERMES_STUDIO_PASSWORD", data: "共享 provider.hermes.home" }
   - name: n8n
     layer: compose
     area: info-gateway
@@ -332,7 +342,7 @@ components:
   # ── L2 容器内动态 ──────────────────────────────────────────────────────────
   - name: gateway-default
     layer: in-container
-    area: brain
+    area: agent-provider
     category: mechanism
     domain: runtime-substrate
     critical: true
@@ -340,7 +350,7 @@ components:
     recovery: { how: "hermes profile use default → s6 拉起(见 gateway 排障记忆)", data: none }
   - name: hermes-native-cron
     layer: in-container
-    area: brain
+    area: agent-provider
     category: mechanism
     domain: scheduling
     declared_in: storage://provider.hermes.home/cron/jobs.json

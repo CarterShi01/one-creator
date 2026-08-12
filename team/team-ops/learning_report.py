@@ -7,7 +7,10 @@
   复利榜 team/core/skills/ 里 metadata.oc.from 标记的"学来的 skill" × 账本 kind=skill 激活数
          (CC 侧 otel skill_activated + 脑侧 hermes_usage_scrape 同 kind 汇流)
   代谢   原生 skills/.usage.json 的 state/pinned(curator 治理的落点,复用 hermes_usage_scrape)
-  健康   reflect_run 最近成功年龄 · pending 队列最老条目年龄 · hermes-home 备份 commit 年龄
+  健康   reflect_run 最近成功年龄 · pending 队列最老条目年龄
+
+Storage 异机 Git/snapshot 备份由 Storage Doctor 独立负责；真实接线已按创始人决定延期，
+见 docs/TODO.md。学习周报不再拿已退役的 Provider Home Git commit 冒充备份健康。
 
 北极星:近 30 天被激活的已 promote skill / 全部已 promote skill。
 
@@ -45,7 +48,7 @@ DAY = 86400
 
 def funnel(now, days, ledger=None, home=None):
     """账本漏斗事件 → 本窗口计数 + reflect 健康。"""
-    evs = oc_usage.read_events(path=ledger, hermes_home=home, kinds=oc_usage.FUNNEL_KINDS)
+    evs = oc_usage.read_events(path=ledger, kinds=oc_usage.FUNNEL_KINDS)
     win = [e for e in evs if e.get("ts", 0) >= now - days * DAY]
     deposits = [e for e in win if e["kind"] == "learn_deposit"]
     by_role, by_slug = {}, {}
@@ -89,7 +92,7 @@ def learned_skills(team_dir=None):
 def compounding(now, promoted, ledger=None, home=None):
     """复利榜:每个学来的 skill 的激活数(总/窗口)+ 北极星(30 天激活率)。
     激活 = 账本 kind=skill 事件(CC otel + hermes adapter 汇流),失败 outcome 不计。"""
-    evs = [e for e in oc_usage.read_events(path=ledger, hermes_home=home, kinds={"skill"})
+    evs = [e for e in oc_usage.read_events(path=ledger, kinds={"skill"})
            if e.get("outcome") not in oc_usage.FAIL_OUTCOMES]
     rows = []
     active_30d = 0
@@ -117,9 +120,9 @@ def curator_metabolism(home):
 _STAMP = re.compile(r"^- \((\d{4}-\d{2}-\d{2} \d{2}:\d{2})\)")
 
 
-def pending_oldest_ts(home):
-    """pending 队列最老条目的 ts(队列空/不存在 → None)。"""
-    p = oc_paths.reflux_pending(home)
+def pending_oldest_ts(path=None):
+    """pending 队列最老条目的 ts；``path`` 仅供隔离测试注入。"""
+    p = path or oc_paths.reflux_pending()
     if not os.path.isfile(p):
         return None
     try:
@@ -128,18 +131,6 @@ def pending_oldest_ts(home):
             if m:
                 return time.mktime(time.strptime(m.group(1), "%Y-%m-%d %H:%M"))
     except (OSError, ValueError):
-        pass
-    return None
-
-
-def backup_age_s(home, now):
-    """hermes-home 最近一次 git commit 的年龄秒数(非 git 仓/无 git → None)。"""
-    try:
-        r = subprocess.run(["git", "-C", home, "log", "-1", "--format=%ct"],
-                           capture_output=True, text=True, timeout=10)
-        if r.returncode == 0 and r.stdout.strip():
-            return now - int(r.stdout.strip())
-    except Exception:  # noqa: BLE001
         pass
     return None
 
@@ -154,15 +145,14 @@ def _age(now, ts):
     return f"{d / DAY:.1f}d" if d >= DAY else f"{d / 3600:.1f}h"
 
 
-def build_report(now=None, days=7, home=None, ledger=None, team_dir=None):
+def build_report(now=None, days=7, home=None, ledger=None, team_dir=None, pending=None):
     now = int(now if now is not None else time.time())
     home = home or oc_paths.resolve_hermes_home(_TEAM)
     fn = funnel(now, days, ledger=ledger, home=home if ledger is None else None)
     promoted = learned_skills(team_dir)
     cp = compounding(now, promoted, ledger=ledger, home=home if ledger is None else None)
     meta = curator_metabolism(home)
-    oldest = pending_oldest_ts(home)
-    bk = backup_age_s(home, now)
+    oldest = pending_oldest_ts(pending)
 
     L = [f"# 学习周报 {time.strftime('%Y-%m-%d', time.localtime(now))}(近 {days} 天)", ""]
     ok, total = cp["north_star"]
@@ -194,9 +184,7 @@ def build_report(now=None, days=7, home=None, ledger=None, team_dir=None):
           f"- pending 队列最老条目:{_age(now, oldest)}"
           + (" 前" if oldest is not None else "(队列空)")
           + (" **⚠️ 超 8 天,reflect 疑似断供**" if oldest and now - oldest > 8 * DAY else ""),
-          f"- hermes-home 备份 commit:{_age(now, now - bk if bk is not None else None)} 前"
-          + (" **⚠️ 超 1 小时,原生 cron 疑似停摆**" if bk is not None and bk > 3600 else "")
-          if bk is not None else "- hermes-home 备份 commit:n/a(非 git 仓)", ""]
+          "- Storage 异机备份:由 Storage Doctor 判定(当前延期 TODO，不在学习周报伪造健康)", ""]
     return "\n".join(L)
 
 
@@ -216,7 +204,7 @@ def deliver(text, home=None):
     try:
         head = "\n".join(text.splitlines()[:12])
         r = subprocess.run([sys.executable,
-                            os.path.join(_REPO, "brain-mcp", "bridge", "housekeeping", "lark_notify.py"),
+                            os.path.join(_REPO, "brain-mcp", "offline", "housekeeping", "lark_notify.py"),
                             "send", f"📚 学习周报\n{head}\n(全文在 notebook/reports/)"],
                            capture_output=True, text=True, timeout=30)
         out["lark"] = "sent" if r.returncode == 0 else f"rc={r.returncode}"
@@ -257,10 +245,9 @@ def _selftest():
     os.makedirs(os.path.join(home, "skills"))
     json.dump({"a": {"state": "active", "pinned": True}, "b": {"state": "stale"}},
               open(os.path.join(home, "skills", ".usage.json"), "w"))
-    os.makedirs(os.path.join(home, "memories", ".reflux"))
+    pending = os.path.join(tempfile.mkdtemp(), "pending.md")
     stamp = time.strftime("%Y-%m-%d %H:%M", time.localtime(now - 9 * DAY))
-    open(os.path.join(home, "memories", ".reflux", "pending.md"), "w").write(
-        f"- ({stamp}) [one-creator][dev] old entry\n")
+    open(pending, "w").write(f"- ({stamp}) [one-creator][dev] old entry\n")
 
     fn = funnel(now, 7, ledger=led)
     chk("漏斗:deposit=2(按角色 dev/qa 各1)", fn["deposits"] == 2 and fn["deposits_by_role"] == {"dev": 1, "qa": 1})
@@ -272,8 +259,9 @@ def _selftest():
     chk("北极星 1/2(my-skill 激活过,dead-skill 零)", cp["north_star"] == (1, 2))
     chk("复利榜行:my-skill total=3", any(r["skill"] == "my-skill" and r["total"] == 3 for r in cp["rows"]))
     chk("代谢:states + pinned", curator_metabolism(home) == {"states": {"active": 1, "stale": 1}, "pinned": 1})
-    chk("pending 最老条目解析到 9d 前", abs((now - pending_oldest_ts(home)) - 9 * DAY) < DAY / 2)
-    rpt = build_report(now=now, days=7, home=home, ledger=led, team_dir=team)
+    chk("pending 最老条目解析到 9d 前", abs((now - pending_oldest_ts(pending)) - 9 * DAY) < DAY / 2)
+    rpt = build_report(now=now, days=7, home=home, ledger=led, team_dir=team,
+                       pending=pending)
     chk("报告成文:含北极星/漏斗/复利榜/健康", all(s in rpt for s in ("北极星", "## 漏斗", "复利榜", "## 健康")))
     chk("报告点名零激活(dead-skill ⚠️)", "dead-skill ⚠️零激活" in rpt)
     chk("报告报 pending 超 8 天", "疑似断供" in rpt)

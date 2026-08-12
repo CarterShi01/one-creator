@@ -35,7 +35,6 @@ import work_api  # noqa: E402   (EXECUTE 纵切)
 import squad_api  # noqa: E402  (每项目 squad 中心化读写,ADR 0039;座舱面 — /team enable/disable 是 founder 动作,不破 worker 9-意图失明 ADR 0011;worker JIT 物化是否需 squad_get 待 P2)
 import learn_api  # noqa: E402  (LEARN 纵切)
 import architecture_api  # noqa: E402 (系统全景查询,只读)
-import infra_api  # noqa: E402 (基础设施声明图/规程差集,只读)
 import recall_api  # noqa: E402 (RECALL 横切只读)
 import notebook_api  # noqa: E402 (行动面 §8:笔记收件箱写入面,座舱/Bot only)
 import memory_api  # noqa: E402 (storage-convergence M1c:中心 Memory 空间 —— 手侧 cache 的写回口)
@@ -59,7 +58,7 @@ import agent_api  # noqa: E402 (Gateway 中继:一切「问 OC/让 OC 干活」�
 import cron_api  # noqa: E402 (定时任务:正文/运行历史/写动作,cockpit-only,**永不进 Bot 面**)
 import users_api  # noqa: E402 (实施计划 W0:平台账号 —— 开户/停用/踢人,owner 座舱专属)
 import hands_api  # noqa: E402 (实施计划 W4:「我的手」—— 用户自助签发/撤销自己机器的准入 token)
-import workitem_api  # noqa: E402 (ADR 0081:业务 WorkItem + Hermes root Card saga)
+import workitem_api  # noqa: E402 (ADR 0081:业务 WorkItem + Backlog root Card saga)
 import project_intent_api  # noqa: E402 (ADR 0109:Project 内部规范意图图)
 import surface as SURFACE  # noqa: E402  (ADR 0034: 能力清单(principal+role)取代 persona env 二分)
 import wiring as WIRING  # noqa: E402  (Composition root: kernel ports → domain implementations)
@@ -136,9 +135,11 @@ if PERSONA.LEARN_INTENTS <= _surface:
     learn_api.register(mcp, io=_io, persona=_per)
 if PERSONA.RECALL_INTENTS <= _surface:
     recall_api.register(mcp, io=_io, persona=_per)
+if PERSONA.ARCHITECTURE <= _surface:
+    # Architecture 三件与 infra_query 共用唯一只读入口；不能搭完整 RECALL 的闸。
+    # Panel 只拿 recall_notebook，不含 recall_memory/recall_board，但明确声明了四件系统路标。
+    # 若继续嵌在上面的分支，清单看似有能力，wire 实际少四件。
     architecture_api.register(mcp, io=_io, persona=_per)
-if PERSONA.INFRA & _surface:
-    infra_api.register(mcp, io=_io, persona=_per)
 # 笔记面(行动面 §8):写(notebook_capture)给座舱 + Panel Bot,**不给手** —— 手的沉淀走
 # learn_deposit 落项目记忆,个人笔记是创始人的资产,不是执行手的写入目标。
 # 读(recall_notebook)在座舱面已由 recall_api 登记;Bot 面只要笔记这一样、不吃整组 RECALL,

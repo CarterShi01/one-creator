@@ -4,7 +4,7 @@ team eval past hand-written 20). For each real role, the brain model writes N co
 'founder just dumped a thought' tasks that should route to that role. Output: probe-200.csv.
 
 Casual on purpose (mirror real users) but each is clearly-ownable by its role, so the label is
-defensible. Native routing is then evaluated against these labels (see score_native.py).
+defensible. Brain Role-description routing is then evaluated against these labels (see score_native.py).
 """
 import json, os, re, urllib.request, csv, concurrent.futures as cf
 import yaml

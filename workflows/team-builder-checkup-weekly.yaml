@@ -29,7 +29,7 @@ tasks:
         · `team_roster_read("roster")` —— 全部角色 + 描述 + 绑定
         · `team_roster_read("resources")` —— 全部装备(skill/mcp/plugin/cli)
         · `team_hands()` —— 接了哪些执行手(CC/Codex/Hermes)、各自本征强项 + 在线状态
-        · 看 `hermes-home/projects/` —— 在跑哪些项目(供下一步按项目查缺口)
+        · 经 Brain Project 工具读取 `project.registry` —— 在跑哪些项目(供下一步按项目查缺口)
       给出团队全景基线:多少角色、哪些 division、各角色干啥、接了哪些手、覆盖哪些 project。
       **只盘现状、不诊断** —— 这是后面逐维体检的底图,整理好留给下一步。
 

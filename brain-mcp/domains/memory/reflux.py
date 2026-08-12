@@ -1,13 +1,13 @@
 """brain-mcp · learning reflux — ADR 0021: 嘴在手上时,把学习闭合回脑(可移植)。
 
-ADR 0020 把交互/发起闭合在手(CC),但 Hermes 的核心价值是「从跟你对话里学习」的闭环
-(记忆 + background_review 造 skill + 用户模型)——而那条闭环**只被人↔Hermes 主交互轮喂**
-(cron/subagent 全 skip_memory=True)。嘴搬到手后它会断粮,且交互沉进 CC 本地存储 = 撞使命
-「不锁死=思维资产可移植」。本模块把学习回流回脑,两条路:
+Hermes、Claude Code 与 Codex 都会产生值得跨任务复用的结论；若各自留在
+Hand 本地记忆，就会锁在 Provider 内。本模块把精选学习经 Brain 回流到
+Storage `project.memory`，再由常驻 Hermes Provider 按时触发可选的 Role/skill 策展。
+Hermes 在这里是执行定时反思的 Hand，不是 Memory 或 Team authority。两条路:
 
   ① DETERMINISTIC deposit(常开,手侧重建 background_review 的「主动持久化」那半):
      CC 在会话末把「会改变未来跨任务决策」的高价值结论经 brain-mcp 写进**项目记忆**
-     (hermes-home/memory/<slug>/memory.md,git 备份/可移植),并排进每周「待回放」摘要。
+     (Storage `project.memory`,git 备份/可移植),并排进每周「待回放」摘要。
      —— 复用 memory_tools.write(),不碰人工策展的 MEMORY.md/USER.md。
 
   ② skill 自进化(reflux v2,每周,见 ADR 0021 2026-06-14 修订 + docs/research/oc-1n-modeling/reflux-v2-design.md):
@@ -52,16 +52,13 @@ def _emit_usage(**kw):
 
 
 def _reflux_dir():
-    """Where the weekly pending digest + shipped archive live (git-backed in hermes-home).
-
-    Anchored UNDER the memories root (memory_tools._root()) on purpose: that tree is owned by
-    whoever does the durable memory writes (the brain-mcp host-UID user that serves CC's
-    reflux_deposit). Putting reflux beside a fresh HERMES_HOME/reflux risks a UID mismatch —
-    if a root `docker exec` ever created it first, the non-root deposit user can't write."""
+    """Where the weekly pending digest + shipped archive live."""
     base = os.environ.get("OC_REFLUX_DIR")
     if not base:
-        base = (storage_port.container("ledger.reflux")
-                if storage_port.configured() else os.path.join(M._root(), ".reflux"))
+        if not storage_port.configured():
+            raise RuntimeError(
+                "Storage port is not configured; set OC_REFLUX_DIR only for an isolated test")
+        base = storage_port.container("ledger.reflux")
     return os.path.abspath(os.path.expanduser(base))
 
 

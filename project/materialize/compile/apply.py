@@ -89,11 +89,25 @@ def drift_findings():
       · 有 local_workdir 但缺缓存 → 漂移(接入过却没物化,SessionStart 注入不到项目身份)
       · 物化了但缓存 ≠ 声明     → 漂移,**点名具体字段**(该重跑 apply.py)
     """
-    sys.path.insert(0, os.path.join(pres.REPO, "brain-mcp", "registry"))
+    brain = os.path.join(pres.REPO, "brain-mcp")
+    if brain not in sys.path:
+        sys.path.insert(0, brain)
     try:
+        import _paths  # noqa: F401,PLC0415 - register current Brain domain paths.
         import projects_registry as REG
+        import storage_port
+        if not storage_port.configured():
+            if pres.REPO not in sys.path:
+                sys.path.insert(0, pres.REPO)
+            import storage
+            if storage.configured():
+                storage.root(required=True)
+                storage.require_activation(storage.OC_CORE_SCOPE)
+                storage_port.configure(storage)
     except ImportError:
         return [], 0, False, "projects_registry 不可达(裸 host 无 brain-mcp)"
+    except Exception as e:  # noqa: BLE001 - sensor must report unavailable, not guess green.
+        return [], 0, False, f"Storage project.registry 不可达:{type(e).__name__}: {e}"
     bad, skipped = [], 0
     for d in pres.load_projects():
         slug = d.get("slug")
@@ -205,9 +219,9 @@ def selftest():
     chk("重跑只替换托管块,不重复追加", body2.count(PJ.MARK_BEGIN) == 1, body2.count(PJ.MARK_BEGIN))
     chk("块外的人手内容保留", "人手写的内容不该被吃掉" in body2, body2[-80:])
 
-    # hermes:落点在 projects_registry,本投影器不重复造
+    # Hermes resident scope 由 Brain/Project registry 注入，本投影器不写 Provider Home。
     pl_h = PJ.plan(d, "hermes", wd)
-    chk("hermes 无 repo 落点(交给 projects_registry.ensure)", pl_h["targets"] == [], pl_h)
+    chk("hermes 无 Provider 业务副本(由 Brain 注入 Project scope)", pl_h["targets"] == [], pl_h)
 
     # 漂移体检:隔离的空 registry 下应全跳过且 rc=0(未物化 ≠ 错)
     old_root = os.environ.get("OC_PROJECTS_ROOT")

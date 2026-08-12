@@ -56,14 +56,14 @@ import kanban_backlog_facade as F  # noqa: E402
 _PLANE = {}
 
 
-def register_run_plane(*, lease=None, outbox=None, role_executor=None, records=None):
+def register_run_plane(*, lease=None, outbox=None, external_executor=None, records=None):
     """组装层注入 run 面的四样(见 `app/wiring.py`)。
 
     `records` **可选** —— 收尾回执写不进去不该拖累已经成功的收尾动作,与
     `workitem_service._write_receipt` 同一条纪律(见 `_write_run_receipt`)。
     """
     _PLANE.update({k: v for k, v in
-                   {"lease": lease, "outbox": outbox, "role_executor": role_executor,
+                   {"lease": lease, "outbox": outbox, "external_executor": external_executor,
                     "records": records}.items()
                    if v is not None})
 
@@ -85,8 +85,8 @@ def _outbox():
     return _plane("outbox")
 
 
-def _role_executor(role):
-    fn = _PLANE.get("role_executor")
+def _external_executor(role):
+    fn = _PLANE.get("external_executor")
     return fn(role) if (fn and role) else None
 
 
@@ -239,7 +239,7 @@ def active_runs(board=None, db_path=None, limit=500, conn=None):
         #   变的是它在 `oc.db` 上多了一条租约。照抄旧判据会让座舱的"在飞"永远是空的。
         in_flight = c["id"] in held
         external = in_flight and (BRIDGE_SKILL in skills
-                                  or _role_executor(assignee) is not None)
+                                  or _external_executor(assignee) is not None)
         out.append({
             "board": board,
             "card_id": c["id"],
@@ -330,7 +330,7 @@ def unblock(task_id, reason=None, expected_run_id=None, board=None, db_path=None
                    run_id=expected_run_id)
     after = F.get(task_id, board=board).get("status")
     return {"ok": True, "status": after, "promoted": [],
-            "note": ("已放行 → ready,等 dispatcher 派" if after == "ready" else
+            "note": ("已放行 → ready，等对应 Hand 领取或 resident trigger 启动" if after == "ready" else
                      "已解阻,当前 %s —— 还有未完成的父卡;依赖满足后自动进 ready" % after)}
 
 
@@ -436,7 +436,7 @@ _PICKABLE = ("ready", "running")
 def awaiting_hand(board=None, db_path=None, limit=50):
     """外部手的取活面:**可被外部手接手的卡** + run_id。
 
-    判定与 dispatcher 一致:assignee 是外部手角色(`role_executor` 非空)**或**卡带
+    判定:assignee 是需外部拉取的手(`external_executor` 非空)**或**卡带
     `external-bridge` skill。★ 每张卡必须带 `board` —— 归属解析、跨板领卡、回写三处都要它。
 
     ## ★ 为什么筛 `ready ∪ running`,而 Hermes 版只筛 `running`
@@ -460,7 +460,7 @@ def awaiting_hand(board=None, db_path=None, limit=50):
     for status in _PICKABLE:
         for c in F.list_cards(status=status, board=board, limit=200)["cards"]:
             skills = c.get("skills") or []
-            if BRIDGE_SKILL in skills or _role_executor(c.get("assignee")) is not None:
+            if BRIDGE_SKILL in skills or _external_executor(c.get("assignee")) is not None:
                 out.append({"id": c["id"], "title": c.get("title"),
                             "assignee": c.get("assignee"),
                             "run_id": (held.get(c["id"]) or {}).get("run_id"),
@@ -575,8 +575,10 @@ def attachment_get(task_id, filename, board=None, db_path=None, max_bytes=None):
     为什么抛而不是返回空:附件是**内容**,静默返回"没有附件"会让下游手以为这张卡本来
     就没附件,照常往下跑 —— 那是"不报错但失真"。缺口要可见。
 
-    落点未定(留在 Hermes / OC 自己在 unit 目录下开一个 `attachments/`),见 handoff 032。
+    落点尚未定，但只能由 Storage `work.unit` 契约扩展，不得落入
+    Hermes Provider Home；见 handoff 032。
     """
     raise NotImplementedError(
         "attachment_get 在 Backlog 后端下无落点 —— Backlog 1.50.1 没有 assets/,"
-        "附件存放位置尚未裁决(见 handoff 2026-08-11-kanban-authority-swap/032)")
+        "附件存放位置尚未裁决；必须位于 Storage work.unit 边界"
+        "(见 handoff 2026-08-11-kanban-authority-swap/032)")

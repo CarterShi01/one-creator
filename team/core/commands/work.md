@@ -1,7 +1,7 @@
 ---
 description: "OC 工作模式(活的事):/work 领卡执行 · /work new 起草并建 WorkItem · /work items 看业务项 · /work plan 拆卡落板(软分派/硬落卡)· /work <卡号> 干指定卡"
 argument-hint: "[new <目标> | items | plan [<orchestrator>] <目标> | <卡号> | [n] [project]]"
-# surfaces 退役(flat-artifact-kinds):投哪些手 = capability catalog hand label + capability-matrix。不进 Hermes(动词在 Hermes 是原生,见 README)。plan 段任何手可跑(ADR 0089:team_commit 已进手面)。
+# surfaces 退役(flat-artifact-kinds):投哪些手 = capability catalog hand label + capability-matrix。Hermes 直接使用同一 Brain MCP 面；plan 段任何手可跑。
 ---
 
 > **恢复为显式域命令(2026-08-08):** `/do` / `/next` 仍是默认人机入口。
@@ -88,9 +88,9 @@ argument-hint: "[new <目标> | items | plan [<orchestrator>] <目标> | <卡号
    - **在已有的活上继续拆就传 `workitem_ref`**,别传 `goal` —— 传 goal 会**再建一件新的 WorkItem**,同一件事被记成两件。
    - **`planner_ref` 必须自报**(ADR 0089 ③):你是哪个规划者,写成 `agent://<标识>`(例:`agent://cc-opus`、`agent://codex`)。规划权开给任何手之后,这是**唯一**能事后分辨"这张图是谁拆的"的东西;不填就会落到默认值上,多规划者并行时等于没有溯源。它写进这件活的 `planner_ref` 字段,与 `created_by_ref`(谁的活)是两根不同的轴——**A 帮 B 拆 B 的活**是合法场景。
    - ⚠️ **拆卡契约会显式报错**(ADR 0089 ④):非 dict 项 / 空 title / 越界·自环·**成环**的 `depends_on`,一律带 `subtasks[i]` 下标回错并**整批拒绝、零落卡**(不再静默丢弃)。拿到 `invalid_subtasks` 就照着 index 改完重提,别以为"落了几张是几张"。
-   - ⚠️ **返回值里有 `handback_note` 就一字不落地转达我**:它说的是"这 N 张卡不会自己动,等你亲自干"。这是**机制给的**,不是你要不要提的问题。
+   - ⚠️ **返回值里有 `handback_note` 就一字不落地转达我**:它会区分 Hermes resident-triggerable、CC/Codex 需领取与无法路由的卡。resident 只表示可被明确触发，不表示卡存在就会自动执行。
    - ⚠️ 返回值里有 `warnings` 提到**占位验收标准**(自动建 WorkItem 时会有),也要转达 —— 那件活的验收判据还是空的,得去补。
-5. 之后走 dispatcher → bridge → `/work` 执行。要在同一件活上再加卡 → `/work plan <workitem-ref> <补充目标>`(**追加**,不会重建)。
+5. 之后 CC/Codex 等手经 `/work` 领取;Hermes 角色由 Gateway/cron/外部事件明确启动 resident run。要在同一件活上再加卡 → `/work plan <workitem-ref> <补充目标>`(**追加**,不会重建)。
 
 > 兼容规则:如果用户输入的是普通目标,而不是明确要 `plan/new/items/<卡号>` 这些域操作,不要强迫他理解本命令树;改走 `/do <原话>` 的一屏预演。
 

@@ -37,7 +37,7 @@ def draft():
         "project_ref": "project://one-creator",
         "goal_refs": ["goal://ship"],
         "success_criteria": ["reader passes"],
-        "constraints": ["Hermes remains Task authority"],
+        "constraints": ["Backlog remains Card authority"],
         "labels": {
             "kind": "feature", "intent": "build", "source": "founder",
             "impact": "medium", "urgency": "normal", "risk": "low",

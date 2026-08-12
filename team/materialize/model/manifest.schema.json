@@ -30,9 +30,7 @@
     },
     "enforcement": {
       "type": "object",
-      "properties": {
-        "routing_scope": {"type": ["array", "null"], "items": {"type": "string"}}
-      }
+      "description": "Hand-specific projector enforcement. Hermes native Kanban routing is deliberately absent."
     },
     "resources": {
       "type": "object",

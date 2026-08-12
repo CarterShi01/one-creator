@@ -1,8 +1,9 @@
 """brain-mcp · cockpit_api — 原始工具(L2,docs/design/interaction-alignment.md §9)。
 
 从手面**移出**的写/家务原语,保留旧名。绝大多数**只 cockpit(orchestrator)注册**
-(server.py 条件注册 + 此处 call-time 兜底);它们是 founder 控制台的手动兜底:
-happy-path 下 board 控制态由 bridge 原生改(complete/block,ADR 0010)、家务由 Hermes/cron 跑。
+(server.py 条件注册 + 此处 call-time 兜底);它们是 founder 控制台的手动兜底。
+happy-path 下 Hand 经 `work_signal` 由 Brain Execution 更新 Backlog/lease；家务也只能
+经声明过的 Brain 意图执行，不存在 Hermes Kanban/bridge 回退路径。
 
 ★ **两个例外**:`kanban_cancel` 已进手面(非顺利路径 W1),`kanban_unblock` 也进手面
 (ADR 0094 HITL resolved 后解阻)。前者判据是**创建/作废对称**(你能创建的就该能
@@ -46,7 +47,7 @@ def _override_trace(board, task_id, reason, outcome="canceled"):
 
     ## 为什么留痕失败不回滚动作
 
-    走到这里卡已经作废了(Hermes 侧已提交)。留痕写不进去就**如实报一句**,
+    走到这里 Backlog 卡已经作废。留痕写不进去就**如实报一句**,
     不能反过来让一次成功的作废看起来失败 —— 与 `workitem_service._write_receipt` 同一条纪律。
     """
     note = (reason or "").strip()

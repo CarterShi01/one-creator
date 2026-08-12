@@ -1,12 +1,17 @@
 # Infra Core
 
-Infra 的标准声明层。三类对象各有一份 YAML 和 Draft 2020-12 schema:
+Infra 的标准声明层。三类对象各有一份 YAML 和 Draft 2020-12 schema；常驻 Agent Provider
+作为 Component 的类型化 contract 声明：
 
 | 对象 | URI | 含义 |
 |---|---|---|
 | Machine | `machine://<name>` | 具体计算节点 |
 | Hand | `hand://<name>` | 某个 Engine 在某台 Machine 上的具体执行席位 |
 | Component | `infra://<name>` | mechanism、hardware 或 account |
+
+`infra://hermes-agent.agent_provider_contract` 是 Hermes 系统身份的结构化真相：身份严格只有
+`hand` 与 `resident-agent-provider`；外部交互、定时触发和常驻运行是职责，Provider 私有状态落
+`provider.hermes.home`；Brain、业务编排、WorkItem/Backlog、OC Memory、Storage 均列入禁止 authority。
 
 边界:
 

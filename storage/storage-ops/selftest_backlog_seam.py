@@ -45,14 +45,14 @@ def main():
 
     saved = {key: os.environ.get(key) for key in
              ("HERMES_HOME", "OC_MEMORY_ROOT", "OC_STORAGE_ROOT")}
-    legacy = None
+    isolated = None
     try:
-        legacy = tempfile.mkdtemp(prefix="oc-storage-legacy-trap-")
+        isolated = tempfile.mkdtemp(prefix="oc-storage-test-pin-")
         os.environ["HERMES_HOME"] = "/trap/hermes-home"
-        os.environ["OC_MEMORY_ROOT"] = legacy
+        os.environ["OC_MEMORY_ROOT"] = isolated
         os.environ.pop("OC_STORAGE_ROOT", None)
-        check("未显式切根时仍走 legacy（不偷偷启用开发 fallback）",
-              Path(memory_space.root()) == Path(legacy).resolve(), memory_space.root())
+        check("孤立单测只能走显式 test pin（不偷偷启用开发 fallback）",
+              Path(memory_space.root()) == Path(isolated).resolve(), memory_space.root())
 
         with tempfile.TemporaryDirectory(prefix="oc-storage-backlog-seam-") as tmp:
             os.environ["OC_STORAGE_ROOT"] = tmp
@@ -149,8 +149,8 @@ def main():
             else:
                 check("未安装 Backlog binary 时真写 smoke 显式跳过", True)
     finally:
-        if legacy:
-            shutil.rmtree(legacy, ignore_errors=True)
+        if isolated:
+            shutil.rmtree(isolated, ignore_errors=True)
         for key, value in saved.items():
             if value is None:
                 os.environ.pop(key, None)

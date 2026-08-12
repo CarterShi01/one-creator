@@ -1,18 +1,12 @@
 """brain-mcp · surface — 能力清单解析(ADR 0034 §6,取代 OC_MCP_PERSONA env-var)。
 
-把"部分可见"拆成三正交关注点:
-  · 能力 scope = 看到哪些工具 —— 由 (principal, role) 解析出 manifest(本文件)。
-  · 强制      = 由 hand —— hand:none 走 Hermes 原生失明;外部手走 brain-mcp 的本 manifest 端点。
-  · 审计      = 由 principal —— 连接寻址 /p/<principal>/role/<role>,落审计 + 可单独收权。
+ADR 0091 后，能力面与数据归属分开:
+  · 能力由已认证连接统一暴露；
+  · 业务数据由 principal/project/WorkItem 的运行时闸逐请求隔离；
+  · 审计由 principal 寻址与 mutation contract 承担。
 
-关键事实(为什么不是"role 决定座舱面"):team_* 座舱面是 **founder 座舱**(principal/模式)特权,
-不是某个 roster 角色的能力 —— cto/team-consult/team-discuss 虽脑侧但 hand:none、走原生 kanban 不连 brain-mcp。
-故映射:**所有 roster 角色 → HAND_SURFACE(worker 失明);只有特殊 `cockpit` 角色 + 授权 principal → COCKPIT_SURFACE**。
-单进程 role-in-URL 下,cockpit 必须按 principal 授权,否则任何手都能要座舱面 → fail-closed 降级为 HAND_SURFACE。
-
-保 ADR 0011 失明不变式:worker 的 manifest 缺议事/recall_board(full)/写原语;同 Hermes 原生给 hand:none 的收窄面同构。
-⚠️ ADR 0089 起 `team_commit`(规划)**在** worker manifest 里 —— 规划发生在领卡之前/之外,
-不在执行路径上;失明的第一半(整板)由 `recall_api` 的运行时判定独立守住,与本文件无关。
+Hermes/CC/Codex 都是 Hand，不因 lifecycle 差异获得另一套 Brain 能力面。
+Cockpit 也只是交互面，业务 authority 仍在 Brain MCP 的域内门面。
 """
 import json
 import os

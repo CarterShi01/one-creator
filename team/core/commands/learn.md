@@ -22,7 +22,7 @@ argument-hint: "(无需参数;可选:一句话提示这次想沉淀什么)"
 	   - `project-doc`:项目学习整理、复盘、背景包、长文说明。
 	   - `project-note`:半结构化项目笔记。
 	   - `project-resource`:项目内 runbook/资料/API 摘要。
-	   - `resource`:跨项目工具/API/会议/第三方资料;住 `hermes-home/resources/<domain>/...`,不放 team。
+	   - `resource`:跨项目工具/API/会议/第三方资料;经 Brain 写 Storage `resource.common/<domain>/...`,不放 team。
 	   - `skill_candidate`:可复用方法论/流程/坑,未来同类活会触发。
 	   - `command_candidate`:用户操作入口或命令 prompt 需要变。
 	   - `mcp_candidate` / `plugin_candidate`:团队需要新工具或外部能力。
@@ -39,7 +39,7 @@ argument-hint: "(无需参数;可选:一句话提示这次想沉淀什么)"
 	   - 若是 resource/role 变更,写 `team_upsert` 可接受的 YAML body,不含 `name`。
 	   - 必须写清 `reason`、`effect`、`targets`,让 `/next`/cockpit 上的人不用读聊天上下文也能判断。
 4. **★停下来★**,把分流方案摆给我看,并问:
-	   - **写入这个落点?**(memory/resource/project-doc 可直接写核心机 hermes-home)。
+	   - **写入这个落点?**(memory/resource/project-doc 经 Brain 写对应 Storage store)。
 	   - **放入 team 候选?**(team skill/resource/role/binding 走 draft)。
 	   - **立即晋级 team draft?**(只有我明确要马上生效时才走)。
 	   - **驳回/让你改?**

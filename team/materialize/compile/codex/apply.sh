@@ -134,7 +134,7 @@ lines = [
     f"active project: {active_slug or '<none>'}",
     "",
     "## 你是 OC 的一只手(Codex)",
-    "领脑(Hermes)派的活、干、回写;**不编排、不抢写 board 结构**(那是脑的事)。",
+    "经 Brain MCP 领活、干、回写;**不直写 WorkItem/Card 结构**(那是 Brain Execution 的事)。",
     "铁律:① 经 MCP 的 brain-mcp 工具领卡/回写(work_next→work_context→干→work_signal);",
     "② 发现别的角色/跨项目的活只 suggest,不自建卡;③ 只在本卡 scope 内动。",
     "",

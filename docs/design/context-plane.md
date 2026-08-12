@@ -265,7 +265,7 @@ A2A 定义了 **Task** 的生命周期(`submitted / working / input-required / c
 | OC 需要的 | 现成的 |
 |---|---|
 | WorkItem | A2A `contextId` |
-| Hermes Card | A2A `Task` |
+| Backlog Card | A2A `Task` |
 | 正式交付物 | A2A `Artifact` |
 | 进行中的交接 | A2A `Message` + `parts` |
 | 跨边界读正文 | MCP `Resource` + `resources/read` |

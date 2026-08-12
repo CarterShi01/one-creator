@@ -1,26 +1,25 @@
-# team/bridge — 外部执行层:OC 接外部执行器/手的所有粘合(ADR 0016)
+# team/materialize/compile — per-Hand 投影适配层
 
-> **本目录 = 执行器关注点的家**,三块:
-> - `hands.yaml` / `plugins.yaml` — 引擎注册表 + CC 插件来源(声明)。
-> - `cc/`(`codex/` 将来)— 某个执行器的**工作模式投影**(`/do` `/next` · hooks · tool-policy;←原 `team/harness/cc`)。详见 `cc/README.md`。
-> - `bridge.py`(实体在 brain-mcp)+ 下文 = **external_bridge**:让人驱动的外部 CC 插进原生 worker 生命周期。
->
-> ⚠️ 这里只管"**怎么接执行器**";组队**方法论**(seat-validator/模式/team-architect)在 `team/team-ops/`。
+本目录把 `team/core/` 的中立 Role/能力声明编译为各 Hand 的原生配置：
 
-## external_bridge(本目录核心)
+- `hermes/`：Hermes profile、SOUL、MCP 与 toolset 收窄。
+- `cc/`：Claude Code agent/command/hook/tool-policy 投影。
+- `codex/`：Codex 适配位（按需扩展）。
+- `views/`：仅供 UI/分发消费的可重建视图。
 
-原生 Hermes 执行一张卡 = `_default_spawn` 起一个**自治 LLM worker**(独立进程、profile-scoped、单卡)。
-OC 的**唯一增量**:让"**人驱动的外部 CC**"也能插进这同一套 worker 生命周期(claim/heartbeat/complete/run-id)。
-**其余一切与原生对齐**(角色=profile、路由=decompose、技能=skill 库、评测=batch_runner)。
-（进化评估:今天无原生路由优化器,暂用模型一次重写描述;darwinian 不适配,见 `docs/research/learning-routing-eval-evolution.md`。）
+Role 与 Hand 是两个维度。Hermes 是与 Claude Code/Codex 平级的 Hand，同时拥有
+Resident Agent Provider lifecycle；这不赋予它 Brain、Card/DAG 或 Storage authority。
 
-## 实际文件(运行时不在本目录,在 brain-mcp,因 import 耦合,勿移)
-- `brain-mcp/bridge.py` — bridge worker:非 LLM 进程,替人驱动的 CC 撑住卡的原生 run,人 signal done→原生 complete。
-- `infra/build/patches/0001-kanban-handoff-worker.patch` — 给原生 `_default_spawn` 加一支:assignee ∈ handoff_roles
-  或卡带 `external-bridge` skill → 起 bridge 而非 LLM worker;否则完全走原生。
-- `team/scripts/gen-handoff-roles.py` — 从 roster(`hand≠none`)派生 `handoff_roles`(哪些角色走人驱动 bridge)。
-- profile 标记:`gen-profiles.py` 给 `hand≠none` 的 profile 写 `external_bridge: true`(profile.yaml)。
+Hermes 投影器对每个 `hand: hermes` Role 统一注入
+`agent.disabled_toolsets: [kanban, ...]`。Hermes 原生 dispatcher/bridge/decompose 接缝已退役；
+Role 需要读写 WorkItem/Card 时，与其他 Hand 一样调 Brain MCP。
 
-## 判定原则(ADR 0016)
-一张卡该不该走 bridge,**只看 assignee 角色是不是 external**(`hand≠none`)。是 → 人驱动 CC(bridge);
-否 → 原生自治 LLM worker。**这是执行层唯一的 OC 侵入。**
+主要验证：
+
+```bash
+python3 team/materialize/compile/hermes/gen-profiles.py
+python3 team/materialize/model/validate_roster.py --regen
+python3 team/materialize/model/manifest.py --selftest
+```
+
+`.gen/` 是可重建产物，不是第二真相源。

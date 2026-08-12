@@ -9,20 +9,20 @@ team: oc
 defaults:
   model: tc-code
   labels:
-    hand: claude-code        # 缺省执行器(=座位);role 可覆盖为 none/codex
+    hand: claude-code        # 缺省归属 Hand;role 可显式覆盖为 hermes/codex
     project: "*"             # 缺省全局
 
 # ── 组级/共享资源绑定(替掉旧 defaults.plugins / division_plugins / per-role 三特例)──
 # 就近覆盖:select 越具体越胜(name== > 标签 > '*')。
 bindings:
-  - { give: {cc-plugin: anthropics-skills/document-skills}, select: "hand != none" }          # 全 CC/codex 手共享(原 defaults.plugins)
-  - { give: {cc-plugin: superpowers/superpowers},           select: "division == engineering and hand != none" }  # 原 division_plugins
+  - { give: {cc-plugin: anthropics-skills/document-skills}, select: "hand in [claude-code, codex]" }          # 全 CC/codex 手共享
+  - { give: {cc-plugin: superpowers/superpowers},           select: "division == engineering and hand in [claude-code, codex]" }
   - { give: {skill: software-development},                select: "division == engineering" }                   # 组级 skill 共享
 
 roles:
-  # ── 编排脑:hand:none,失明面之外的全权由能力清单解析(非 spawn 字段)──
+  # ── Hermes Hand 上的编排 Role:业务写入仍只经 Brain MCP ──
   - name: cto
-    labels: { hand: none, division: leadership, tier: core, autonomy: autonomous }
+    labels: { hand: hermes, division: leadership, tier: core, autonomy: autonomous }
     descriptor:
       summary: "路由型总指挥(唯一建卡派活的编排器,别的角色都不拆卡):拆目标→建看板卡派给角色→升级→日报,自己绝不执行。【交付物】路由/看板卡/升级/日报。【不做】执行/merge。"
       skills:

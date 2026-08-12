@@ -1,9 +1,9 @@
 # Routing — 任务信号 → 角色 + 交接 + 护栏(创业团队版)
 
-> **ADR 0016:实际路由 = 原生 `kanban_decompose`**,它按每个 profile 的 `description`(由 `roster` 的
-> does/owns/does_not 经 `gen-profiles.py` 生成)匹配任务到 assignee —— **本表不是路由器**。
-> 本文件是 cto 拆解时的**人读参考**:① 信号→角色表(与描述一致的速查索引)+ ② **交接链** + ③ **HITL 护栏** +
-> ④ human-only。其中 ②③④ 是**编排/流程知识、原生描述里没有**,才是本表真正的增量价值。
+> **当前路由面 = Brain `team_surface` 返回的 Role 描述 + selector。**
+> 规划 Role 可以用它做 dry-run，人确认后经 `team_commit` 写 WorkItem/Card。
+> Hermes 原生 `kanban_decompose` 已退役，本表是人读速查、交接链与 HITL 护栏，
+> 不是第二个路由 authority。
 >
 > 跨项目默认;具体项目的 task DAG 见该项目自己的 roadmap。
 > 全景见 `.gen/TEAM.md`;能力真相源 `roster.yaml` + `roles/<role>.md`。借 squad `routing.md` 思路。
@@ -46,11 +46,11 @@ researcher(依据) ─▶ marketing-lead(策略) ─▶ content-writer(草稿) �
 ```
 
 ## 护栏(硬规则)
-- cto 只派给真实 profile(`hermes profile list`);**未知 assignee 被 dispatcher 静默丢弃**。依赖用 `parents=[...]`;独立 lane 并行。
+- cto 只选 roster 中的真实 Role；Brain 对未知 assignee fail closed，绝不静默丢弃。依赖在 DAG 中显式表达，独立 lane 可并行。
 - **不可逆/对外/花钱/合规 = 人工门(HITL)**,绝不让 hitl-assistant 自动执行:
   - 对外发布(social/content)· 销售承诺/签约(sales)· 财务动作(finance)· 部署/回滚(devops 先确认)· 法务/合规策略(legal=人)· 财税(accounting=人)。
-- autonomy=autonomous 的角色(eng/research/编码审)可自跑到"产出+评审";autonomy=hitl-assistant 只产草稿、创始人拍板。
-- 不创建 `ready` 卡除非 assignee+workdir 真实(dispatcher 扫所有看板会自动派,见记忆 `hermes-dispatcher-scans-all-boards`)。
+- autonomy 是 Role 行为边界，不是启动器。CC/Codex 由手拉卡；Hermes Role 由 Gateway/cron/外部事件明确启动。
+- 卡的存在不会自动启动 Hermes。执行者须经 Brain 取 context/lease，完成后经 `work_signal` 回写。
 - 方向性/不可逆决策(选型、scope、品牌、定价)→ 升级 cto/创始人,别让 worker 拍。
 
 ## Human-only(不建 agent)

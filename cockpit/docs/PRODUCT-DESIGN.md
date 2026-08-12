@@ -34,7 +34,7 @@ Area/Goal/Project/Team/Infra 仍是 authority 索引，不被 UI 吞并。
 ## 2. 运行页对象
 
 运行页的一等对象是 **WorkItem**：一次完整业务改变、Project 级共享 Context、执行约束、正式
-Artifact 与整体验收。它不是 A2A Task，也不是 Hermes Card。
+Artifact 与整体验收。它不是 A2A Task，也不是 Backlog Card。
 
 每行优先回答：
 

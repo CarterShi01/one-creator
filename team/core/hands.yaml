@@ -1,10 +1,9 @@
 # team/core/hands.yaml — Agentic 引擎注册表(CC / Codex / 未来 X;ADR 0055:hands 升声明层入 core/,与 roster/resources 平级)
 #
-# ⚠️ 状态:DRAFT / 未启用。单引擎期(只 CC)实际机制直接用 oh-my-hermes 的 choose-engine +
-#    implement-with-* skill(reference/oh-my-hermes)。本注册表是"多引擎"的未来插槽,Codex 真落地再启用
-#    (避免过早抽象;详见 HANDS.md 顶部状态说明)。
+# 状态:active。Hermes、Claude Code、Codex 都是已声明的平级 Hand engine；具体机器上的席位
+# 由 `infra/core/hands.yaml` 声明，角色到 Hand 的绑定由 roster labels 决定。
 #
-# 标准全文见 team/HANDS.md。一条 descriptor = Hermes "以某角色身份驱动一个 agentic 工具"所需的全部。
+# 标准全文见 team/HANDS.md。一条 descriptor = OC 把同一 Role 投影到某个 Hand 所需的全部。
 # ★ 加一个新 agentic 工具(自带脑的)= 在此加一条 descriptor + 给它 per-engine config 源;
 #   系统其余部分(角色/路由/调用契约/install)engine-agnostic,无需改。
 #
@@ -45,64 +44,65 @@
 # Codex(emit.hook=degrade):无 hook → hook 降级成 AGENTS.md standing 指令;command 降级成 oc-commands/ spec + 指针。
 
 hands:
-  # ADR 0034:Hermes 是 team/ 中立顶点下的一条【平级 adapter】(hand:none 角色的执行器)。
-  # ⚠️ 这里说的"平级"只指 team authoring/物化层;Hermes 作脑/board 单写者/dispatcher 的【运行时角色不在此表、一行不动】。
+  # ADR 0034/0112/0113:Hermes 是 team/ 中立顶点下的一条平级 Hand adapter。
+  # 它额外常驻并承接 Gateway/外部事件/cron；生命周期差异不赋予 Brain、Card/DAG 或业务数据 authority。
   # hermes-adapter 的投影器 = gen-profiles.py(把 A2A descriptor 渲染成 profile.yaml.description + config.overrides)。
   hermes:
     status: active
     binary: hermes
     config_dir_env: HERMES_HOME
-    profile_root: hermes-home/profiles/<role>
-    creds: {mode: shared, note: "脑侧原生 worker,无外部凭证;模型经 cli-proxy/LKEAP"}
+    profile_root: "provider.hermes.home + profiles/<role>"
+    creds: {mode: shared, note: "Resident Provider 内的 Hermes Hand；模型经 cli-proxy/LKEAP"}
     config:
       kind: profile-distribution
       source: team/roster.yaml(descriptor + bindings)   # ADR 0034:中立源,selector 编译期压平
-      applied: "hermes-home/profiles/<role>/{profile.yaml,config.yaml,SOUL.md,skills/}"
+      applied: "Storage Catalog: provider.hermes.home/profiles/<role>/{profile.yaml,config.yaml,SOUL.md,skills/}"
     projection:
       landing:
-        profile: "profile.yaml.description(原生 kanban_decompose 路由面)"
-        project: {repo: "n/a(脑侧单实例,board=project)", global: "hermes-home/profiles/<role>/"}
+        profile: "profile.yaml.description(Hermes Hand 的 Role 身份与能力描述)"
+        project: {repo: "n/a(Resident Provider 单实例)", global: "Storage Catalog: provider.hermes.home/profiles/<role>/"}
       content:
         skills_dir: "skills/ (profile 内,install-team 按 resources.json 裁剪)"
         rules_file: "SOUL.md"
         mcp: "config.yaml mcp_servers(resources.json.mcp → capability catalog 端点)"
-      ambient: {supported: true, mechanism: "Hermes 原生(cron/background_review/dispatcher)"}
+      ambient: {supported: true, mechanism: "Hermes 原生(cron/background_review/gateway)"}
       emit:                              # flat-artifact-kinds capability-matrix
-        command: skip                    #   动词在 Hermes 原生(跟 orchestrator 对话即拆派)→ OC 不投 command
-        hook: skip                       #   Hermes 有原生 cron/background_review(非 CC bash impl)→ OC flat-kind 投影器不投;原生 ambient 归脑自身
+        command: skip                    # Hermes 无 slash-command surface；直接调用同一 Brain MCP 意图面
+        hook: skip                       # Hermes 有原生 cron/background_review；触发层仍不得拥有业务状态
       projector: self                    # 后端:gen-profiles.py(OC 自投)
       adapter: hermes                    # 派发器平台名(= 本表键)
     invoke:
-      local: "hermes -p <role> chat / kanban worker(原生 dispatcher spawn)"
-      remote: "n/a(脑侧本地)"
+      local: "hermes -p <role> chat"
+      remote: "n/a(Resident Provider 本地)"
     permission_modes: [native]
-    routing: "hand:none 角色(cto/team-consult/team-discuss/team-builder/notebook-gardener/notebook-synthesizer)→ Hermes 原生 worker"
-    caveat: "原生失明三道(一卡一进程/profile-env/钉板)即 hand:none 的'部分可见'强制(ADR 0011/0034 §6)"
+    routing: "Team/Execution 按 Role 的 hand=hermes 选择本 Hand；持久任务仍经 Brain lease/work_signal"
+    caveat: "Provider session/profile 不是权限或业务状态边界；可见性与 mutation 始终由 Brain MCP 判定"
     # card — team_hands 端给 team-builder 的能力卡(§8.1;结构化、可持续扩字段)
     card:
-      display: "Hermes(原生脑 worker)"
-      role: brain-worker
+      display: "Hermes Hand(resident-capable)"
+      role: worker
       maturity: production
-      excels_at:                         # ★本征强项:脑独有、外部手做不到的(选手的真正依据)
-      - 原生学习闭环 + 持久记忆 —— 从交互自学、跨会话携带;外部手的学习锁在本地 session、带不走
-      - 原生多角色多级看板编排 / dispatcher / cron(无需外部工具)
-      - 零外部依赖、零额外计量(它就是脑本身)
+      excels_at:                         # ★本征强项:常驻 Provider 生命周期带来的优势
+      - 常驻 Gateway 与外部平台 adapter —— 持续接收消息/webhook 并维持会话
+      - 原生 cron 与 background trigger —— 无需临时启动一只 Hand
+      - Provider 私有 session/profile/memory 可维持 Hermes 自身连续性，但不替代 OC authority
       strengths:                         # OC 用法边界(我构建的:在 OC 里它承担什么)
-      - hand:none 角色的执行器(纯脑:咨询/编排/治理)
-      - 原生失明三道天然合规(一卡一进程/profile-env/钉板)
+      - 执行 roster 中 `hand: hermes` 的角色，与 CC/Codex 平级
+      - 将外部事件与定时触发规范化后提交 Brain MCP；持久工作走 WorkItem/Backlog/lease
       constraints:
       - 无 GUI / computer-use(那是手层工具)
       - 模型经 cli-proxy / LKEAP(非订阅)
+      - 不是 Brain、业务 orchestrator、WorkItem/Backlog/OC Memory/Storage authority
       seat: {supports: [skill, mcp]}   # toolset 已非资源 kind(引擎原生工具面默认全开,disabled_toolsets 减法)
-      when_to_use: "纯脑 hand:none 角色(cto / team-* / notebook-*);咨询·编排·治理,不碰具体 repo 执行"
-      probe: {kind: self}                # 它就是运行中的脑 → 恒 online
+      when_to_use: "外部交互、定时触发、需要常驻会话的任务，或 roster 明确绑定 hand:hermes 的角色"
+      probe: {kind: self}                # 由运行中的 Resident Provider 自检
 
   claude-code:
     status: active
     binary: claude
     config_dir_env: CLAUDE_CONFIG_DIR
-    profile_root: hermes-home/profiles/<role>/claude-code
-    creds: {mode: shared, file: .credentials.json, from: "hermes-home/claude-code (Max OAuth, softlink)"}
+    profile_root: "<hand-local-config>/profiles/<role>/claude-code"
+    creds: {mode: shared, file: .credentials.json, from: "Hand 本机凭证库；OC 不搬运凭证"}
     config:
       kind: plugins
       source: team/core/catalog.yaml   # ADR 0036 统一注册表(marketplaces + plugin 资源;原 bridge/plugins.yaml）
@@ -150,7 +150,7 @@ hands:
       - PR · CI · git 工作流
       - 有 hook → 能装 squad 门 · ambient 注入 · 最小权限 subagent(OC 据此投影收窄)
       constraints:
-      - "headless `claude -p` 计入按量信用池(订阅红线)→ 默认 cost-gate 拦死,经 cc.sh 手动开关"
+      - "headless 合规策略由 cc-headless-guard 控制；是否启用由部署者显式决定"
       - per-profile 插件隔离 bug(claude-code#15071)
       seat: {supports: [skill, mcp, plugin, subagent, hook]}
       when_to_use: "复杂/多文件/需架构判断/写测试/repo 操作/需 hook 或最小权限 subagent"
@@ -201,10 +201,10 @@ hands:
         repo: product-on-purpose/pm-skills
         name: pm-skills-marketplace
   codex:
-    status: planned   # 2026-07-03 落点改 Mac(创始人机,核心 tailnet 内);席位已建(dev-codex/code-reviewer-codex),Mac onboarding 跑通后翻 active
+    status: active
     binary: codex
     config_dir_env: CODEX_HOME
-    profile_root: hermes-home/profiles/<role>/codex
+    profile_root: "$CODEX_HOME/oc-profiles/<role>"
     creds: {mode: per-engine, note: "OpenAI 账号,创始人 Mac 本机自登;oc 只检测绝不搬运凭证(封号线)"}
     config:
       kind: skills
@@ -240,7 +240,7 @@ hands:
     card:
       display: "Codex CLI"
       role: executor
-      maturity: planned                  # status: planned → team_hands 标 planned(Mac onboarding 跑通后翻)
+      maturity: production
       excels_at:                         # ★本征强项:Codex 对 CC 的绝对优势
       - 模型多样性(OpenAI GPT/o 系,非 Anthropic)→ 第二意见评审 / 交叉验证抓单模型盲区 / 不单一供应商
       - targeted 小改 / 快速原型更快更省
@@ -261,7 +261,7 @@ hands:
   #   status: planned
   #   binary: ...
   #   config_dir_env: ...
-  #   profile_root: hermes-home/profiles/<role>/<engine>
+  #   profile_root: <hand-local-config>/profiles/<role>/<engine>
   #   config: {kind: ..., source: team/<engine>-config.yaml, applied: ...}
   #   projection: {landing: {profile: ..., project: {repo: ..., global: ...}},
   #                content: {skills_dir: ..., rules_file: ..., mcp: ...},

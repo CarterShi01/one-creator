@@ -133,7 +133,7 @@ else
   echo "  ⚠ records 标准安装失败 —— 手动:context/materialize/install/install-context.sh $PROJ_DIR $SLUG" >&2
 fi
 
-# 2) 脑侧 registry 记录 + board(同机 / 共享 hermes-home 直写;board=slug)
+# 2) 同机 admin 经 Storage 写 project.registry；跨机必须经 Brain MCP（board=slug）
 if python3 "$REPO/brain-mcp/domains/project/projects_registry.py" ensure "$SLUG" "$PROJ_DIR"; then :; else
   echo "  ⚠ registry 写失败 —— 跨机/远程手需经 brain-mcp(见 docs/design/onboarding.md §5)" >&2
 fi
@@ -151,7 +151,7 @@ else
        "python3 project/materialize/compile/apply.py $SLUG --hand claude-code --workdir $PROJ_DIR)"
 fi
 
-# 3) webui workspace(壳 + workspaces.json 软链;非阻断,容器内 projects_sync 才完整)
+# 3) WebUI Provider-native workspace 视图（跨 store 投影；仅 Brain/admin 环境可完整执行）
 if python3 "$REPO/brain-mcp/domains/project/projects_sync.py" >/dev/null 2>&1; then
   echo "  ✓ webui workspace 同步"
 else

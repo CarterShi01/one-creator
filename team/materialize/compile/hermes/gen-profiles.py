@@ -3,7 +3,7 @@
 
 v2 起:roster 是中立顶点,资源经 selector 绑定+编译期压平(roster_resolver.resolve_resources);
 role 能力面是 A2A-native descriptor,这里渲染成两份投影:
-  · profile.yaml.description  = render_hermes_description(descriptor)  ← 原生 kanban_decompose 路由面
+  · profile.yaml.description  = render_hermes_description(descriptor)  ← Hermes Role 发现/启动面
   · .gen/agent-cards/<role>.json = render_agent_card(...)             ← A2A 对外名片(导出=恒等)
 
 每个角色产出 .gen/profiles/<role>/:
@@ -14,7 +14,7 @@ role 能力面是 A2A-native descriptor,这里渲染成两份投影:
   · resources.json      ← 压平后的 {skills,mcp,plugins,toolsets}(install-team / cc-adapter 消费,不再 re-parse roster)
 另:.gen/roles.tsv(name|hand,install-team 角色清单)· .gen/agent-cards/<role>.json
 
-hand != none → external_bridge(human-driven CC);handoff dispatcher 据此分流。可重跑(从头重建 .gen/)。
+`hand: hermes` 是 resident-capable profile；其他 Hand 的 profile 是跨 Hand 投影描述。可重跑(从头重建 .gen/)。
 用法:python3 gen-profiles.py [<roster.yaml>]   # 默认 team/roster.yaml
 """
 import json
@@ -86,7 +86,7 @@ def main(roster_path=None):
     defaults = roster.get("defaults", {}) or {}
     tools = rres.tools_view()   # ADR 0036:派生自 capability catalog(取代 tools.yaml 端点表)
     reg = rres.load_resources()
-    # Hermes 纯脑角色 toolset 收窄:源 = render/hermes/toolset-policy.yaml(镜像 CC tool-policy;hand-specific
+    # Hermes Hand 角色 toolset 收窄:源 = compile/hermes/toolset-policy.yaml(镜像 CC tool-policy;hand-specific
     #   收窄归 adapter,不进中立 roster —— flat-artifact-kinds)。role → 禁用 toolset 列表;未列 = 不禁用。
     _tp = os.path.join(TEAM, "materialize", "compile", "hermes", "toolset-policy.yaml")
     toolset_policy = ((yaml.safe_load(open(_tp, encoding="utf-8")) or {}).get("roles", {})
@@ -134,7 +134,11 @@ def main(roster_path=None):
 
         # config overrides(install-team merge 进 native config.yaml)
         # disabled_toolsets 源 = toolset-policy.yaml(按角色名;未列=不禁用),非 roster 字段(已移出中立 roster)。
-        _disabled = toolset_policy.get(role) or []
+        _disabled = list(toolset_policy.get(role) or [])
+        # Hermes Provider 可以保留上游原生能力，但 OC Role 不得获得第二份
+        # Card/DAG authority。统一在投影器禁用，避免新增 Role 忘记单独配置。
+        if hand == "hermes":
+            _disabled = sorted(set(_disabled + ["kanban"]))
         # ADR 0060:该 profile bound 的 http leaf 总数(决定网关路径形状:1→/<role>,≥2→/<role>/<leaf>)
         _nhttp = sum(1 for _m in res["mcp"] if _m in tools and tools[_m].get("transport") == "http")
         _mcp = {name: _mcp_cfg(tools[name], name, role, _nhttp) for name in res["mcp"] if name in tools}
@@ -152,12 +156,6 @@ def main(roster_path=None):
         # kind 收敛后 res["toolset"] 恒空(toolset 已非资源 kind),此处天然不写。
         if res.get("toolset"):
             cfg["toolsets"] = res["toolset"]
-        # 路由 scope(可选):编排者角色声明 `routes: <selector>`(组织树某子树)→ 物化成
-        # kanban.routing_scope 名单,喂给 hermes-patch 0002(native decompose 只在该子树里路由)。
-        # 自动去掉自己防自环;未声明 routes = 不写 = native 全表(向后兼容)。组织树语义只在这翻译,
-        # Hermes 只收到一个名字数组。
-        if m["enforcement"]["routing_scope"]:
-            cfg["kanban"] = {"routing_scope": m["enforcement"]["routing_scope"]}
         with open(os.path.join(d, "config.overrides.yaml"), "w", encoding="utf-8") as f:
             yaml.safe_dump(cfg, f, allow_unicode=True, sort_keys=False)
 

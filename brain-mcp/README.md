@@ -9,7 +9,7 @@
 > WorkItem/lease/run-event 在 principal `oc.db`；Brain 做边界校验、领域编排与聚合投影。
 >
 > ⚠️ 区分:**本目录 = 我们暴露的 MCP 服务**;我们消费的第三方 MCP(lark/playwright/
-> windows 远程手)配置在 `hermes-home/config.yaml` 的 `mcp_servers:`,与此无关。
+> windows 远程手)配置在受管 `provider.hermes.home/config.yaml` 的 `mcp_servers:`,与此无关。
 
 ## 目录结构
 
@@ -85,7 +85,7 @@ L2 = 按能力**纵切 4 类**,只暴露**意图**工具;写/家务**原语**下
 ### ORCHESTRATE — `team_*`(规划,**cockpit-only :8932**)
 | 意图 | 作用 |
 |---|---|
-| `team_surface` | 路由契约只读面 = 原生 `kanban_decompose` system_prompt + 项目 roster(`/team` 用 Opus 套它 dry-run,同源)(= routing_surface) |
+| `team_surface` | Brain 路由契约只读面 = 项目 Role 描述 + selector + plan contract；供规划 Role dry-run，不依赖 Hermes native decompose(= routing_surface) |
 | `team_commit` | 把拆好定稿的计划落成卡(大脑单写者,ADR 0009)(= plan_commit) |
 | `team_roster` | 查团队三合一:默认/role/capability/division/tier 查 roster · `manifest=true` 整 team 投影 · `question=` 离线兜底候选角色(= roster_query + team_manifest + consult) |
 | `workitem_create/get/list/update/accept/cancel` | 业务 WorkItem 面：create 幂等创建 Storage Work Unit 并绑定 Backlog root Card；其余 Founder-only；Hand 不暴露 |
@@ -119,10 +119,8 @@ git worktree 自动归并到一个项目(共享看板)。**flat 并行 = 你 sup
 
 ## 成本纪律(务必守住)
 
-- **brain-mcp 全是 Zone-0 数据操作,永不调模型、永不打 Anthropic。** 推理留在 ② 交互式 CC(flat Max)
-  与 Hermes 大脑(① LKEAP via `cli-proxy-api` 路由,非 Anthropic、不碰 6-15 计费/封号域)。
-- 历史上的 think/plan 编排面(在引擎 ① 上做目标拆解/路由)已随 ADR 0011/0012 重建**整体删除**
-  (commit `7739ea7`)——编排回归 Hermes chat,brain-mcp 退回纯数据面。
+- **brain-mcp 是确定性业务与控制中心，永不自己调模型。** 推理由 Hermes/Claude Code/Codex 等 Hand 完成，业务读写再经 Brain 域内工具提交。
+- Hermes 不是 Brain；它是平级 Hand + Resident Agent Provider。历史 think/plan、Hermes Kanban/dispatcher 等路径已退役，不得作为回退后端。
 
 ## 怎么挂上(HTTP 服务 + Tailscale,支持漫游 CC)
 

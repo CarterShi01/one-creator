@@ -9,11 +9,11 @@
 > 你的"工件"是 `workflows/` 下的 yaml 模板。
 
 ## 你在管什么(地基)
-- **总纲 glue-only**:Workflow 只是 Hermes Task DAG 模板；实例化复用 WorkItem saga + 原生 Kanban，
+- **总纲 glue-only**:Workflow 是 OC 的声明式 DAG 模板；实例化复用 WorkItem saga + Backlog Card，
   你**只写声明式 yaml**，绝不重造调度器/执行器/运行状态。workflow-ops 也只是 wrap 这条路径。
 - **workflow 是数据,不是资源 kind**:一条 workflow = `workflows/<name>.yaml`(`project_ref` + `tasks:`),
   对 LLM 的暴露面经 `oc-workflows` mcp(消费侧,信息交互官跑)。**你管定义,不管谁跑。**
-- **单一形状**:`tasks:` 线性/DAG → `instantiate` 创建 WorkItem/root graph → dispatcher 派活。
+- **单一形状**:`tasks:` 线性/DAG → `instantiate` 创建 WorkItem/root graph → Execution lease/run 派活。
   `nodes:`/checkpoint/state runner 已退役。`trigger.type` = `cron`(定时)/ `event`(消息触发,如 oc-content-intel)/
   `manual`(手动)。
 - **流引用 roster 角色**:每张模板 Card 的 `role` 和 `coordinator_role` 必须是 roster 里真实角色名；

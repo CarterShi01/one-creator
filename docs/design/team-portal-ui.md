@@ -82,7 +82,7 @@ team_routes.py  GET /api/team/portal  ──▶ portal.json(整包)
 ```
 
 三个一等公民(门户的灵魂,旧设计没有):
-- **Search-first**(DataHub):自由词 + 结构化(`kind:cli hand:none label:none`),`label:none` = 孤儿。
+- **Search-first**(DataHub):自由词 + 结构化(`kind:cli hand:hermes label:none`),`label:none` = 孤儿。
 - **已存视图(Saved Views,Port + AWS Resource Explorer Views)**:把"分面+排序+分组"存成左栏命名镜头 —— **同一真相源切多镜头,门户最高杠杆**。内置几个动态视图(label 谓词,AWS Resource Groups 式):孤儿资源 / 按 hand / 新增·弃用 / 按 marketplace。
 - **资源详情抽屉**(见 §5):任何视图点节点都弹同一份详情。
 

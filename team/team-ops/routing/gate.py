@@ -1,16 +1,16 @@
 #!/usr/bin/env python3
-"""gate.py — native routing regression gate (ADR 0016).
+"""gate.py — Brain Role-description routing regression gate.
 
 Replaces the old selfcheck.py, which exercised the bespoke router_provider/run_local
-pipeline. Per ADR 0016 routing is NATIVE (kanban_decompose matches a task against each
-profile's description); the only thing worth gating is "does native routing still hit
-our labeled probes above the floor". This runs score_native.py on a probe set
+pipeline. Production planning reads the same roster-derived Role descriptions through
+``team_surface``; this gate checks whether description matching still hits labeled probes.
+It runs score_native.py on a probe set
 and asserts accuracy >= floor.
 
     python3 gate.py [probe.csv]            # default: probe-200.csv, floor 0.75
     OC_ROUTE_FLOOR=0.78 python3 gate.py    # raise the floor
 
-Needs the routing model (cli-proxy-api proxy) reachable — native routing IS an LLM call,
+Needs the routing model (cli-proxy-api proxy) reachable — the evaluation is an LLM call,
 so unlike the old offline selfcheck this gate talks to the proxy. Exit 0 = at/above floor.
 """
 import json, os, subprocess, sys

@@ -2,7 +2,7 @@
 doc: design
 title: "存储面 — 统一 Storage Custody · Central Desk · 受管 Provider Home"
 status: current
-summary: "OC 以顶层 storage/ 和唯一 OC_STORAGE_ROOT 统一托管位置、介质、原子性、备份与恢复；Catalog 是物理地址唯一入口，业务语义仍归领域一级公民。根内并存 durable Git、principal SQLite、Central Desk、Hermes 原生 Provider Home、recovery、cache 与 derived；生产物理切根仍受 activation 与离机恢复门约束。"
+summary: "OC 以顶层 storage/ 和唯一 OC_STORAGE_ROOT 统一托管位置、介质、原子性、备份与恢复；Catalog 是物理地址唯一入口，业务语义仍归领域一级公民。生产 fresh cutover 已完成，根内并存 durable Git、principal SQLite、Central Desk、Hermes 原生 Provider Home、recovery、cache 与 derived；离机备份仍是显式 TODO。"
 canon: storage-plane
 adrs: ["0113", "0112", "0110", "0102", "0101", "0100", "0099", "0098", "0097", "0091", "0086", "0081", "0066", "0062", "0049", "0033", "0021", "0005"]
 last_reconciled: "2026-08-12"
@@ -143,8 +143,8 @@ HERMES_HOME=$OC_STORAGE_ROOT/providers/hermes/home
 - Hermes Agent/WebUI 只挂 provider 子树；Brain/Cockpit 才按职责挂 Storage 根。不能为方便把 OC 根重新
   暴露给 Agent。
 - 已退役的 Hermes Kanban 不是 provider contract，也不迁入；OC Backlog/Work Unit 位于 durable Git。
-- 旧 `memories/MEMORY.md`、`USER.md` 在迁移时各做一次有证据的分流：一份保留在 provider Home 供
-  Hermes 原生注入，另一份播种 OC `memory.global`。切换后两者是不同 authority，**不双写、不自动同步**。
+- Provider 原生 `memories/MEMORY.md`、`USER.md` 保留在 provider Home 供 Hermes continuity。
+  Fresh cutover 不将旧内容播种为 OC authority；OC `memory.global` 从新链路开始。两者不双写、不自动同步。
 - `.env`、token 与凭证不进入普通 Git/snapshot；必须由独立 secret 恢复步骤重建。
 
 大体积 legacy Home 可在同一文件系统停写后用 rename 零复制 adoption。OC-owned/retired/cache 排除项

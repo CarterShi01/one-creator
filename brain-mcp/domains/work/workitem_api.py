@@ -45,12 +45,8 @@ def caller_ref(register_principal):
 def _owned_by(manifest, owner):
     """这件 WorkItem 是不是 `owner` 的。
 
-    ★ 归属键是 `created_by_ref` —— schema 里**本来就有且必填**(`workitem.schema.json`),
-      只是此前从没有人用它过滤过。所以这里不新增字段、不迁移存量,只是开始读它。
-
-    存量数据里 `created_by_ref` 可能是 `principal://founder`(旧的进程级默认)。
-    回填脚本 `tenancy/backfill_owner.py` 把它们改成真实 owner id;
-    没回填的会**归不到任何人**,由调用方决定怎么处置(list 里不出现)。
+    归属键是 schema 必填的 `created_by_ref`。新链路若产生无法解析的值，
+    该 WorkItem 违反当前不变式，必须 fail-closed，不猜测 owner。
     """
     return _ref_owner(manifest.get("created_by_ref")) == owner
 
@@ -125,7 +121,7 @@ def register(mcp, *, io, principal, role, service=None, tools=None):
     @expose("workitem_get")
     async def workitem_get(workitem_ref: str, ctx: Optional[Context] = None) -> dict:
         """Read one of **your** WorkItems plus a bounded execution summary derived from its
-        Hermes root graph.
+        Backlog root graph and runtime events.
 
         Someone else's WorkItem returns the same `workitem-not-found` as a nonexistent one —
         no existence oracle.
@@ -145,9 +141,8 @@ def register(mcp, *, io, principal, role, service=None, tools=None):
         """List **your own** WorkItem business manifests; Task progress remains a derived
         projection.
 
-        Scoped to the caller. Items with no resolvable owner (pre-W2 data that the backfill
-        script has not touched) belong to nobody and therefore appear for nobody — that is
-        deliberate: guessing an owner is worse than showing nothing.
+        Scoped to the caller. Items with no resolvable owner violate the current write
+        contract and therefore appear for nobody: guessing an owner is worse than showing nothing.
         """
         result = await invoke("list", project_ref)
         if result.get("ok") is False:
@@ -158,8 +153,7 @@ def register(mcp, *, io, principal, role, service=None, tools=None):
             dropped = len(result.get("items") or []) - len(kept)
             result = {**result, "items": kept}
             if dropped:
-                # 明说"过滤掉了 N 件",不静默 —— 否则一个刚回填失败的部署会表现为
-                # "我的活凭空少了几件",而没有任何线索指向归属。
+                # 明说"过滤掉了 N 件",不静默；这是 owner 不变式或可见性的诊断信号。
                 result["filtered_not_mine"] = dropped
         return {"ok": True, **result}
 
@@ -174,9 +168,9 @@ def register(mcp, *, io, principal, role, service=None, tools=None):
                               ctx: Optional[Context] = None) -> dict:
         """关注点台账(ADR 0095):**用人当初写下的话**记录一张卡做完之后每条关注点怎样了。
 
-        这是链路上**唯一一份写给人的摘要** —— `work_signal.result` 给 bridge、
-        Hermes `handoff_summary` 给下一张卡的 worker、board-feedback 给模型的下一轮 prompt,
-        没有一份的接收者是人。所以这里的纪律是**词汇约束而不是"讲简单点"**:
+        这是链路上**唯一一份写给人的摘要**。`work_signal.result` 与 Card
+        handoff 主要服务执行链，不能取代人的关注点对账。所以这里的纪律是
+        **词汇约束而不是"讲简单点"**:
         `one_line` 的主语必须是用户原词,实现层名词(类名/文件名/库名)只许出现在 `evidence_ref`。
 
         **四态闭集**(读第二次就不必再读格式):

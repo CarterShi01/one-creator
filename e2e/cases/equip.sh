@@ -161,30 +161,29 @@ PY
   else case_fail "$out"; fi
 }
 
-CASE EQ11 equip auto "路由 scope 物化:routes selector → gen-profiles 写 kanban.routing_scope(去自己);无 routes=不写(向后兼容)"
+CASE EQ11 equip auto "Hermes Role 全量投影且统一禁用原生 kanban，无第二 Card/DAG 配置"
 tc_EQ11() {
   local out; out="$( cd "$REPO_DIR" && python3 - <<'PY'
-import sys; sys.path.insert(0,"team/materialize/model");sys.path.insert(0,"team/materialize/compile");sys.path.insert(0,"team/materialize/model")
+import os, subprocess, sys, yaml
+sys.path.insert(0,"team/materialize/model")
 import roster_resolver as rres
 r=rres.load_roster("team/core/roster.yaml")
 ok=True; msg=[]
-# routes → 名单(去自己),全是该子树角色 —— 喂 hermes-patch 0002 的 kanban.routing_scope
-scope=[n for n in rres.roles_matching(r,"division ~ engineering") if n!="cto"]
-if not scope: ok=False; msg.append("engineering routes 解析为空")
-if "cto" in scope: ok=False; msg.append("未去掉自己")
-divs={(x.get("labels") or {}).get("division","") for x in r["roles"] if x["name"] in scope}
-if not all(d.startswith("engineering") for d in divs): ok=False; msg.append(f"混入非工程: {divs}")
-# 现役 roster 无 role 声明 routes → 不应物化出 routing_scope(inert/向后兼容)
-import os
+g=subprocess.run([sys.executable,"team/materialize/compile/hermes/gen-profiles.py"],capture_output=True,text=True)
+if g.returncode: ok=False; msg.append("gen-profiles 失败:"+(g.stderr or g.stdout).strip())
 gen=os.path.join("team",".gen","profiles")
-leaked=[d for d in (os.listdir(gen) if os.path.isdir(gen) else [])
-        if os.path.isfile(os.path.join(gen,d,"config.overrides.yaml"))
-        and "routing_scope" in open(os.path.join(gen,d,"config.overrides.yaml"),encoding="utf-8").read()]
-if leaked: ok=False; msg.append(f"无 routes 声明却物化了 routing_scope: {leaked}")
-print("OK n=%d" % len(scope) if ok else "FAIL: "+"; ".join(msg))
+roles=[x for x in r["roles"] if (x.get("labels") or {}).get("hand")=="hermes"]
+for role in roles:
+    p=os.path.join(gen,role["name"],"config.overrides.yaml")
+    if not os.path.isfile(p): ok=False; msg.append(role["name"]+"缺 profile"); continue
+    cfg=yaml.safe_load(open(p,encoding="utf-8")) or {}
+    disabled=((cfg.get("agent") or {}).get("disabled_toolsets") or [])
+    if "kanban" not in disabled: ok=False; msg.append(role["name"]+"未禁用 kanban")
+    if "kanban" in cfg: ok=False; msg.append(role["name"]+"仍下发 kanban 配置")
+print("OK n=%d" % len(roles) if ok else "FAIL: "+"; ".join(msg))
 PY
 )"
-  if printf '%s' "$out" | grep -q "^OK"; then case_pass "routes→routing_scope 物化正确(去自己/限子树)+ 无声明时 inert($(printf '%s' "$out" | grep -oE 'n=[0-9]+'))"
+  if printf '%s' "$out" | grep -q "^OK"; then case_pass "Hermes profiles 全部禁用 native kanban，无第二 authority($(printf '%s' "$out" | grep -oE 'n=[0-9]+'))"
   else case_fail "$out"; fi
 }
 

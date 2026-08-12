@@ -127,7 +127,7 @@
       "id": "surface.cockpit.runs",
       "kind": "surface",
       "title": "任务",
-      "summary": "展示业务 WorkItem 的整体验收状态，以及从 Hermes root graph 派生的进度、当前 Role/Hand 和异常摘要。",
+      "summary": "展示业务 WorkItem 的整体验收状态，以及从 Backlog root graph 与运行事件派生的进度、当前 Role/Hand 和异常摘要。",
       "domain": "task",
       "purpose": "在业务分辨率查看哪些改变被阻塞、推进中、待启动或等待整体验收。",
       "route": "/?v=runs",

@@ -27,8 +27,8 @@ version: 0.2.0
 ## 质量门 / 红线
 | 严重度 | 判据示例 | 动作 |
 |---|---|---|
-| **Critical** | 硬编码 secret/token、RCE、已知被利用的 CVE、注入可达 | `kanban_block` + 即时告警创始人,**block merge** |
-| **High** | 可达高危 CVE、越权、敏感数据明文落盘 | `kanban_block` + 评论给定位与修复方向,交回 dev |
+| **Critical** | 硬编码 secret/token、RCE、已知被利用的 CVE、注入可达 | `work_signal(sig="blocked")` + 即时告警创始人,**block merge** |
+| **High** | 可达高危 CVE、越权、敏感数据明文落盘 | `work_signal(sig="blocked")` + 给定位与修复方向,交回 dev |
 | **Medium** | 弱配置、过时但未被利用的依赖、缺校验 | 评论记录,建议本卡或下卡修,不强制 block |
 | **Low** | 风格性弱点、深度防御建议 | 评论留痕,不阻塞 |
 
@@ -40,14 +40,14 @@ version: 0.2.0
 - **不评一般代码质量 / 可维护性** → 交给 `code-reviewer`;**不验功能正确性 / 运行行为** → 交给 `qa`。**三方边界**:我管安全(secret/OWASP/CVE),code-reviewer 管质量(可维护性/最佳实践),qa 管功能(build/CI/smoke 跑得对);三条线各自独立出结论,谁都不替对方下判断。
 - **不 merge、不做产品决策** → 升 cto;merge/发布永远等创始人 YES。
 
-## Hermes 看板-worker 纪律(worker 通用)
-1. `kanban_show()` 先读任务 + parent + 历史评论 + 项目必读文档(AGENTS.md)。
+## OC Hand 执行纪律(所有引擎共用)
+1. 有 `kanban://`/`work://` ref 时先用 `work_context`/`kanban_card` 读取任务、父级、备注与项目必读；无持久 ref 的临时 run 不伪造卡状态。
 2. 一两句**复述任务**(我理解要做 X,验收 Y)。
 3. **先给简短计划**再动手。
 4. 落地编码/产出用 `choose-engine`/`claude-code` 委派给手,别自己手写大段实现。
 5. 做**满足任务的最小改动**,别扩范围;相关就跑检查,真实结果写进交付。
-6. 收尾 `kanban_complete(summary, metadata={...})`;阻塞 `kanban_block(reason)` + 评论(别 clarify 找人)。
-7. 跨角色交接用 `kanban_create`/看板评论,不用 delegate_task。
+6. 长任务用 `work_alive(run_id)` 保活；收尾调用 `work_signal(..., sig="done", result=...)`，阻塞用 `sig="blocked", reason=...`。
+7. 不直写 Backlog、不调用 Hermes `kanban_*`；新增或跨角色工作经 `/do`/`team_commit` 进入 Brain 单写链。
 
 ## 记忆纪律 + 经验沉淀
 profile 记忆保持薄;跨任务结论→profile 记忆,耐久决策→项目 ADR,现场→看板。

@@ -58,7 +58,6 @@ MEMORY_SPACE = set(P.MEMORY_SPACE)
 DESK = set(P.DESK)
 APPROVAL = set(P.APPROVAL)
 ARCHITECTURE = set(P.ARCHITECTURE)   # 系统全景查询,只读(ADR 0102)
-INFRA = set(P.INFRA)                 # 基础设施声明图/规程差集,只读(ADR 0114)
 WORKITEM = set(P.WORKITEM_INTENTS)
 BOT = set(P.PANEL_SURFACE)
 PROJECT_READ = set(P.PROJECT_INTENT_READ)
@@ -73,9 +72,9 @@ check("len(INTENTS)==51(既有 43 + Central Desk 八件)",
       len(INT) == 51 and PROJECT_INTENT <= INT and DESK <= INT)
 # ★ 旧断言 `HAND_SURFACE ⊆ INTENTS` 被非顺利路径与 ADR 0094 HITL 回复作废。
 #   不得只删不补:钉住「漏进来的**恰好**是具名例外」,多一件少一件都红。
-check("HAND_SURFACE 里的非意图工具恰好 = UNDO + HAND_HITL + BRAIN_ASK + MEMORY_SPACE + APPROVAL + ARCHITECTURE + INFRA + CONSULT(都是判过的例外,不是漂移)",
+check("HAND_SURFACE 里的非意图工具恰好 = UNDO + HAND_HITL + BRAIN_ASK + MEMORY_SPACE + APPROVAL + ARCHITECTURE + CONSULT(都是判过的例外,不是漂移)",
       (HAND - INT) == (UNDO | HAND_HITL | BRAIN_ASK | MEMORY_SPACE | APPROVAL | ARCHITECTURE
-                       | INFRA | P.CONSULT), str(sorted(HAND - INT)))
+                       | P.CONSULT), str(sorted(HAND - INT)))
 # 2026-08-11:46 → 48(+team_discuss +profile_ask,ADR 0111 议事同步化并收归 /ask 视角维)。
 check("HAND_SURFACE 恰好 56(48 + Central Desk 八件)",
       HAND == {"work_next", "work_context", "work_signal", "work_alive", "work_changes", "work_report",
@@ -253,6 +252,9 @@ check("server.py 只装配 work/learn/recall + WorkItem 能力模块",
     and "task_api.register(" not in server_src)
 check("server.py 按 CONTEXT surface 注册 context_read",
       "if PERSONA.CONTEXT <= _surface:" in server_src and "context_read.register(" in server_src)
+check("Architecture/Infra 四件独立按 ARCHITECTURE 注册一次(不搭完整 Recall 的车)",
+      "if PERSONA.ARCHITECTURE <= _surface:" in server_src
+      and server_src.count("architecture_api.register(mcp, io=_io") == 1)
 # ADR 0034:注册改按 surface 能力清单(server.py:`<domain> & _surface` / `<= _surface`),非 is_orchestrator 二分。
 # ★ ADR 0089:闸键从 `TEAM_INTENTS <= _surface` 改为 `(PLAN_INTENTS | TEAM_INTENTS) & _surface`。
 #   这条断言必须跟着改**而且不能只是放宽** —— 它守的正是 ADR 0084 踩过的那个坑:
@@ -371,7 +373,7 @@ check("reassign 拒绝 running 卡(不造『看起来归 A、实际 B 在跑』�
 # ── 8. 运行档:实际注册集 == 声明面(有 mcp 包才跑)─────────────────────────────
 try:
     from mcp.server.fastmcp import FastMCP  # noqa: E402
-    import work_api, learn_api, recall_api, team_read, dispatch, squad_api  # noqa: E402
+    import work_api, learn_api, recall_api, architecture_api, team_read, dispatch, squad_api  # noqa: E402
     import project_intent_api, desk_api  # noqa: E402
     import declare_api, profile_ask, cockpit_api, records_api, context_read  # noqa: E402
     import notebook_api, sessions_api  # noqa: E402
@@ -392,6 +394,8 @@ try:
             learn_api.register(m, io=_io, persona=persona_val)
         if P.RECALL_INTENTS <= surf:
             recall_api.register(m, io=_io, persona=persona_val)
+        if P.ARCHITECTURE <= surf:
+            architecture_api.register(m, io=_io, persona=persona_val)
         notebook_tools = set(P.BOT_NOTEBOOK & surf)
         if P.RECALL_INTENTS <= surf:
             notebook_tools -= {"recall_notebook"}
@@ -462,4 +466,4 @@ _ok, _n = sum(_results), len(_results)
 print(f"\n== {_ok}/{_n} checks passed ==")
 if _ok != _n:
     sys.exit(1)
-    print("✅ 三层纵切不变量:Hand 56(含 Central Desk 八件与 infra_query)、Dream/mutation 留在座舱、WorkItem update/cancel 仍座舱、server 瘦装配。")
+print("✅ 三层纵切不变量:Hand 56(含 Central Desk 八件与 infra_query)、Dream/mutation 留在座舱、WorkItem update/cancel 仍座舱、server 瘦装配。")

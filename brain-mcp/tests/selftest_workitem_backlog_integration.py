@@ -86,6 +86,7 @@ def main():
             calls.append(("edit", project, unit, card_id, kwargs))
             return {"ok": True}
 
+        B.init_unit = lambda project, unit, name=None: {"ok": True}
         B.create_card, B.edit_card = create_card, edit_card
         service = WorkItemService(
             WorkItemStore(root=os.path.join(root, "manifests")),

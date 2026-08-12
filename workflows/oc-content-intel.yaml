@@ -50,7 +50,8 @@ tasks:
     prompt: |
       基于上一步摘要,把素材里**可能对 OC 有用的点**提炼出来(具体到机制/做法,不泛泛):
       ① 它解决的问题是什么;② 有什么可迁移到 OC 的理念/技巧/工具/工作流;
-      ③ OC 主轴自查:若借鉴,会不会撞 Hermes 单编排 / board 单写者 / glue-only / 不锁死?先标出来。
+      ③ OC 主轴自查：若借鉴，会不会撞 Brain 单控制面 / Backlog 单 Card authority /
+      Storage 统一寻址 / glue-only / 不锁死？先标出来。
       若上一步已判"无借鉴价值",这里简短给出"为何不适合 OC"即可。
 
   - id: evolve
@@ -60,8 +61,10 @@ tasks:
     prompt: |
       基于上一步 analyze,产出《OC 可借鉴评估报告》写入 {{notebook_dir}}/{{slug}}.md(目录不存在则建,用 Bash mkdir -p)。
       报告结构:① 素材是什么(一句)② 对 OC 有没有借鉴价值(有/弱/无 + 理由)③ 若有:最小 glue 怎么接(具体)
-      ④ OC 主轴自查(不撞 Hermes 单编排 / board 单写者 / glue-only / 不锁死)⑤ 处置建议(归档/待办/不动)。
-      **OC 主轴提醒(内联,无需读整摞文档)**:一人公司 AI 操作系统 = Hermes 大脑 + 开源的手,薄 glue 缝起来;
+      ④ OC 主轴自查（不撞 Brain 单控制面 / Backlog 单 Card authority / Storage 统一寻址 /
+      glue-only / 不锁死）⑤ 处置建议(归档/待办/不动)。
+      **OC 主轴提醒(内联,无需读整摞文档)**:一人公司 AI 操作系统 = 接入体验 + Brain 控制中心 +
+      领域公民 + Storage 托管，Hermes/CC/Codex 是平级 Hand；Hermes 另具常驻外部交互与定时触发生命周期；
       使命=能力放大(复利)+ 不被任何技术锁死(思维资产可移植、执行层可换);铁律=能用开源就不自研。
       **纪律:不自改系统,只提案**(落地走 ADR+PR)。需要时才用 web/读文件查证,别预载整摞文档(会锚定 + 拖慢)。
       写完用 Bash 跑:{{feishu}} "🧠 OC内容情报已出({{slug}}):本条<值得融X/暂不动Y>,理由<一句>。在线全文 {{notebook_url}}/{{slug}}"

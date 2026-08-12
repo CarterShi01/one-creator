@@ -44,7 +44,7 @@ Project 外的 Central Desk；把 Hermes 变成物理受管、语义联邦的 re
 
 ## 2. 前置事实与冲突检查
 
-### 2.1 当前路径分叉
+### 2.1 开工前路径分叉（历史基线）
 
 至少以下入口各自解析根：
 
@@ -78,9 +78,9 @@ rg -l 'HERMES_HOME|OC_HERMES_HOME' \
 
 原计划要求 M3a 先于 Backlog 默认切换；Kanban session 实际先完成了语义切换。2026-08-11 复核真实
 legacy Memory 根时仅发现 7 份项目 `memory.md`、尚无 `wi_*` unit/Backlog authority，因此当前没有存量
-卡片搬迁冲突；但这只是当次 preflight，cutover 前必须重新盘点。Storage 现已提供启动时整组二选一：
-未设置 `OC_STORAGE_ROOT` 时完整走 legacy；显式设置后 Project Memory、Global Memory、Work Unit 与
-`BACKLOG_CWD` 一次性切到最终根，不双读、不双写。
+卡片搬迁冲突；但这只是当次 preflight。实现期曾提供整组二选一用于验证切换；该过渡支路已经删除。
+当前 Brain 启动没有 `OC_STORAGE_ROOT` 或 activation evidence 会 fail closed；只有 isolated selftest
+可通过显式 child-root pin，生产不双读、不双写、不回落 legacy。
 
 **该接缝已于 2026-08-12 合上。** WorkItem 编译同时派生 `work://<project>/<unit>` 与
 `kanban://<project>/<unit>`；root 首写会在 Storage 的 `work.unit` 上惰性初始化 Backlog；真实 CLI
@@ -149,7 +149,7 @@ M3a 最终 Work unit 接缝（已落地，物理 cutover 已完成）
    │                       legacy copy/verify + backup gate
    ├── M3b Central Desk core（可并行）
    ↓
-M1 其余寻址 Facade（仍可映射 legacy）
+M1 其余寻址 Facade（历史过渡已完成；legacy 映射已删除）
    ↓
 M2 全调用方收口 + 直拼复发门
    ↓
@@ -157,7 +157,7 @@ M3b Desk Brain/Context 接线
    ↓
 M4 停写物理迁移 + Hermes provider cutover（已完成）
    ↓
-M5 备份恢复演练 + 删除兼容 + canon 积分
+M5 删除兼容 + canon 积分（已完成）；异机备份/恢复演练延期 TODO
 ```
 
 每阶段独立合并、独立验收。M0/M3a/M3b-core 不移动生产 legacy 字节；M4 是唯一需要维护窗口的波次。
@@ -187,7 +187,6 @@ StoreSpec(
     id, authority, medium, scope, path,
     durability, backup, normal_read,
     provider=None, secret_policy=None,
-    legacy_path=None,
 )
 
 Location(
@@ -196,8 +195,8 @@ Location(
 )
 ```
 
-`legacy_path` 是迁移期唯一兼容位：M1/M2 中 `$OC_STORAGE_ROOT` 未切时把 store id 指回今天的路径；M5
-删除。它不得被业务调用方看到，也不得成为第二份 layout 文件。
+实现期曾规划 `legacy_path`，fresh-cut 裁决后未进入终态 Catalog；`StoreSpec` 与 schema 已直接删除该字段。
+旧源只由显式 offline migration/admin 参数读取，运行期 Location 永远只有一份。
 
 ### 4.3 首批 store id
 
@@ -507,25 +506,16 @@ cron 尚未配置，故这里只是机制完成，不是生产备份完成。每
 等于本地 HEAD 后才原子更新 `.git/oc-storage-last-push.json`；统一 Doctor 校验回执 HEAD/branch 与年龄，
 不会把远端失联后残留的本地 tracking ref 长期当成绿色备份。
 
-### 8.2 逐项迁移矩阵
+### 8.2 最终 cutover 矩阵(fresh 裁决)
 
 | legacy | target | 方法 | 验证 |
 |---|---|---|---|
-| `hermes-home/oc.db` | `state/tenants/<p>/oc.db` | 停写 + WAL checkpoint + SQLite backup/VACUUM INTO | integrity + user_version + 每表行数 + 状态 hash |
-| `hermes-home/memory/<project>` | `durable/git/projects/<project>/{memory,work}` | 按 unit/project 分类复制，保留 `work/_archive` | ref resolve + 文件/空目录 hash + Memory selftest |
-| `hermes-home/memories/{MEMORY.md,USER.md}` | `durable/git/global/memory` | 只迁 OC curated global Memory；runlog/record 不混入 | 文件 hash + Global Memory read |
-| `hermes-home/projects/<slug>/project.yaml` | `durable/git/projects/<slug>/project.yaml` | 原子复制 | registry list/slug/local_workdir |
-| `.../squad.yaml` | 同 project 根 | 原子复制 | squad round-trip |
-| `hermes-home/_platform` | `durable/git/platform` | 保 mode、原子复制 | users/ownership schema + outside-tenant assertion |
-| `hermes-home/audit` | `durable/git/ledgers/audit` | append ledger copy | 行数/hash/末序 |
-| usage/reflux | `durable/git/ledgers/{usage,reflux}` | append ledger copy | 聚合结果 parity |
-| WorkItem/Record exports | `durable/git/exports` | 重跑 exporter，不拿旧副本当 truth | export→import 状态 hash |
-| Project Intent future store | `durable/git/projects/<slug>/intent` | 若未启用则只建父目录契约，不造空 truth | provider fail-closed/round-trip |
-| 剩余纯 Hermes Home | `providers/hermes/home` | 空间足则 final-copy；本机用同盘 adoption 保持 inode | 全量 hash + Hermes config/cron/session contract smoke |
+| 旧 OC DB/Memory/Project/ledger/export | 新 Catalog stores | **不迁**；新链路 fresh 初始化 | Storage activation + Brain/Workflow/Backlog smoke |
+| `hermes-home/memories/{MEMORY.md,USER.md}` | `providers/hermes/home/memories` | 仅随 Provider Home 保留，不播种 OC Memory | Provider contract |
+| Hermes Provider Home | `providers/hermes/home` | 同盘 adoption 保持 inode | 全量 hash + Hermes config/cron/session contract smoke |
 | Provider 排除项 | `recovery/legacy/providers/hermes` | adoption 时同盘 rename 隔离、观察期禁止普通读/备份 | journal + 排除项存在性；观察期后人工裁决 |
 
-`memory/<project>/<unit>` 分流到新 `work/<unit>` 时，要先识别 unit 正则再移动；不认识的目录 fail closed
-进入迁移报告，不能猜它是 project memory 或 Work unit。
+前文 `migrate_legacy.py`/`migrate_core.py` 是已实现的迁移装置与决策史，不再是生产必跑路径。
 
 ### 8.3 停写窗口
 

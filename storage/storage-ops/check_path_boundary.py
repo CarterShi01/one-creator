@@ -1,12 +1,10 @@
 #!/usr/bin/env python3
 """Fail closed when OC production code invents a storage address.
 
-Storage Catalog is the only authority for OC-owned paths.  This gate deliberately
-does not demand a repository-wide zero count for ``HERMES_HOME``: provider-native
-code, migration tooling and compatibility shims still need that name during the
-cutover.  Instead every hit is either structurally classified or pinned to an
-audited, line-specific allowlist entry.  Moving or changing an exception makes it
-red again and forces a fresh review.
+Storage Catalog is the only authority for OC-owned paths. Provider-native code and
+explicit migration tools may still need ``HERMES_HOME``; OC business code may not.
+Isolated-test/admin pins must be line-specific allowlist entries. Moving or changing
+an exception makes it red again and forces a fresh review.
 """
 from __future__ import annotations
 
@@ -24,7 +22,7 @@ from pathlib import Path
 REPO = Path(__file__).resolve().parents[2]
 DEFAULT_ALLOWLIST = REPO / "storage" / "core" / "path-boundary-allowlist.json"
 SCAN_ENTRIES = (
-    "brain-mcp", "context", "domain", "infra", "project", "team", "tools",
+    "brain-mcp", "context", "domain", "external", "infra", "project", "team", "tools",
     "workflows", "workitem", "storage", "docker-compose.yml",
 )
 TEXT_SUFFIXES = {".sh", ".yaml", ".yml"}
@@ -49,13 +47,13 @@ PROVIDER_PATHS = {
     "brain-mcp/domains/execution/plan_tools.py",
     "brain-mcp/domains/project/projects_sync.py",
     "brain-mcp/domains/schedule/cron_tools.py",
-    "brain-mcp/kernel/home.py",
     "brain-mcp/offline/sourcing/oc-reflux-reflect.py",
     "brain-mcp/offline/sourcing/promote-learned.py",
     "context/core/context-slots.yaml",
+    "external/notebook/notebook-fold-now.sh",
+    "external/notebook/notion-import.py",
     "team/core/hands.yaml",
     "team/materialize/install/install-team.sh",
-    "team/team-ops/mcp/server.py",
     "team/team-ops/pipeline/apply/apply.sh",
     "tools/verify_goal_layer.py",
 }

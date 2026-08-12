@@ -11,17 +11,17 @@
   4. card↔string 同源 —— 二者都从同一 role.description 派生(不可能两份真相)
   4b. 硬轴显式 —— axes 里每个硬轴(hand/project)必须在每个 role/resource 的 labels 显式出现,不许继承(ADR 0045 防漂移)
   4c. hand-fused kind —— 个性化 kind 名带 hand 前缀(cc-/codex-)→ 该资源 labels.hand 必须==前缀对应手,不许 '*'(ADR 0045 结构不变式)
+  4h. Role 本体 —— 每个 roster Role 必须有 core/roles/<name>.md，禁止声明了却无法投影
   4e. provenance FK —— 资源/角色的 metadata.provenance.derived_from ∈ 学习源注册表 id(ADR 0052;
                   双靶:team/reference + context/reference 两个 sources.yaml,ADR 0061 ⑥/0080)
   4f. 学习源面 —— sources.yaml mined_for = 四面(resource/team-ops-method/materialize-method/eval-method):
                   过 sources.schema.json + kinds 仅 resource 面(数据面·自助闭环 vs 机制面·只提案,派生不变式,ADR 0052)
   4g. 写作能力有人具备 —— 每个 write-* skill 至少被一个 roster 角色绑上(ADR 0085 ⑧;取代原「文种默认 owner ↔ bind」)
   5. selector↔profile —— resolve_resources(role) == .gen 的 resources.json(若已生成)
-  6. handoff↔hand —— handoff 集 == {role | labels.hand != none}
+  6. Hand 归属 —— 每个 Role 必须显式归属已声明 Hand，不得用 none 暗示 Hermes
   7. Agent Card  —— 每张 card 具 A2A 必填(name/description/skills:list)
-  8. routes 路由 scope —— 声明 routes=<selector> 的角色:selector 合法 + 去自己后非空 + 路由图无环
-                          (喂 hermes-patch 0002:native decompose 只在该子树里路由)
-    9. Task Agent —— hands.yaml 的 task capability/delegate allow-list 经公共 Agent directory 闭集校验
+  8. Hermes 投影 —— 每个 Hermes Role 都生成 profile，且统一禁用原生 kanban
+  9. Task Agent —— hands.yaml 的 task capability/delegate allow-list 经公共 Agent directory 闭集校验
 
 用法:python3 team/materialize/model/validate_roster.py [--regen]   # --regen 先跑 gen-profiles 再比 .gen
 """
@@ -72,6 +72,7 @@ def is_shared_shelf(resource):
 def main():
     roster = rres.load_roster(os.path.join(TEAM, "core", "roster.yaml"))
     roles = roster.get("roles", [])
+    defaults = roster.get("defaults", {}) or {}
     # 硬轴 = 投影器分区、必须每条显式声明的 label(flat-artifact-kinds:从 roster `axes:` 字段收敛成常量——
     #   硬轴极稳定[改它=重大架构变],单一读点在此,不值得作数据字段;改硬轴=改这一行)。
     HARD_AXES = ("hand", "project")
@@ -122,6 +123,8 @@ def main():
                 errs.append(f"[资源] binding 给了不存在的 mcp: {name}")
     for r in roles:
         n = r.get("name")
+        if not os.path.isfile(os.path.join(TEAM, "core", "roles", f"{n}.md")):
+            errs.append(f"[Role 本体] {n} 缺 core/roles/{n}.md，无法投影到任何 Hand")
         for kind, name in _refs(r):
             if kind == "skill" and name not in known_sk:
                 errs.append(f"[资源] {n}.bind 给了不存在的 skill: {name}")
@@ -324,12 +327,19 @@ def main():
     #  双装是允许的特性,非错。ADR 0051 更正:tier:0 是许可(relaxes E5),不加禁止。)
 
     # 5. selector↔profile(.gen resources.json 与 resolve 一致)
-    if "--regen" in sys.argv:
-        subprocess.run([sys.executable, os.path.join(TEAM, "materialize", "compile", "hermes", "gen-profiles.py")],
-                       capture_output=True, text=True)
+    regen = "--regen" in sys.argv
+    if regen:
+        generated = subprocess.run(
+            [sys.executable, os.path.join(TEAM, "materialize", "compile", "hermes", "gen-profiles.py")],
+            capture_output=True, text=True)
+        if generated.returncode:
+            errs.append(f"[生成] gen-profiles 失败:{generated.stderr.strip() or generated.stdout.strip()}")
     for r in roles:
         n = r.get("name")
         rj = os.path.join(GEN, "profiles", n, "resources.json")
+        if regen and not os.path.isfile(rj):
+            errs.append(f"[生成] {n} 缺 .gen/profiles/{n}/resources.json")
+            continue
         if os.path.isfile(rj):
             got = json.load(open(rj, encoding="utf-8"))
             want = rres.resolve_resources(r, roster)
@@ -338,48 +348,28 @@ def main():
                 if sorted(got.get(kind, [])) != want.get(gk, []):
                     errs.append(f"[漂移] {n}.{kind}:resources.json={got.get(kind)} != resolve={want[gk]}(跑 gen-profiles)")
 
-    # 6. handoff↔hand
-    defaults = roster.get("defaults", {}) or {}
-    handoff = {r["name"] for r in roles if rres.effective_labels(r, defaults).get("hand") != "hermes"}
-    expect = {r["name"] for r in roles if rres.role_view(r, roster)["hand"] != "hermes"}
-    if handoff != expect:
-        errs.append(f"[handoff] 集合不一致:{handoff ^ expect}")
+        # Hermes 只是 Hand + Resident Provider，不再持有第二份 Card/DAG authority。
+        # 这条放在生成物闸，新增 Hermes Role 时即使忘记改 policy 也会被拦住。
+        hand = rres.effective_labels(r, defaults).get("hand")
+        cfg_path = os.path.join(GEN, "profiles", n, "config.overrides.yaml")
+        if regen and hand == "hermes":
+            if not os.path.isfile(cfg_path):
+                errs.append(f"[Hermes 投影] {n} 缺 config.overrides.yaml")
+            else:
+                cfg = yaml.safe_load(open(cfg_path, encoding="utf-8")) or {}
+                disabled = (((cfg.get("agent") or {}).get("disabled_toolsets")) or [])
+                if "kanban" not in disabled:
+                    errs.append(f"[Hermes 投影] {n} 未禁用原生 kanban")
+                if "kanban" in cfg:
+                    errs.append(f"[Hermes 投影] {n} 仍下发 kanban 配置，与 Brain Card authority 冲突")
 
-    # 8. routes(路由 scope,hermes-patch 0002):selector 合法 + 解析非空(去自己后)+ 无路由环。
-    #    组织树某节点声明 routes=<selector> → 它的 native decompose 只在该子树里路由;
-    #    环(A 路由含 B、B 路由含 A)= 自动多层时会递归爆炸,as-code 期拦死。
-    role_names = {r.get("name") for r in roles}
-    routing = {}  # role -> set(它能路由到的角色名)
-    for r in roles:
-        sel = (r.get("routes") or "").strip()
-        if not sel:
-            continue
-        n = r.get("name")
-        try:
-            ast = rres.parse_selector(sel)
-        except Exception as e:
-            errs.append(f"[routes] {n}.routes {sel!r} 解析失败:{e}"); continue
-        bad = rres.selector_keys(ast) - allowed_keys
-        if bad:
-            errs.append(f"[routes] {n}.routes {sel!r} 引用未知键 {sorted(bad)}")
-        scope = {x for x in rres.roles_matching(roster, sel) if x != n}
-        if not scope:
-            errs.append(f"[routes] {n}.routes {sel!r} 去掉自己后匹配为空(scope 写不出来,八成写错)")
-        routing[n] = scope & role_names
-    # 环检测(DFS):路由图里有环 = 配置事故
-    WHITE, GREY, BLACK = 0, 1, 2
-    color = {}
-    def _dfs(u, stack):
-        color[u] = GREY
-        for v in routing.get(u, ()):  # 只有声明了 routes 的节点才有出边
-            if color.get(v, WHITE) == GREY:
-                errs.append(f"[routes] 检测到路由环:{' → '.join(stack + [v])}(会致递归爆炸)"); return
-            if color.get(v, WHITE) == WHITE and v in routing:
-                _dfs(v, stack + [v])
-        color[u] = BLACK
-    for u in routing:
-        if color.get(u, WHITE) == WHITE:
-            _dfs(u, [u])
+    # 6. Hand 归属:Hermes 是平级 Hand，不用 none 暗示“脑原生”。
+    hands_doc = yaml.safe_load(open(os.path.join(TEAM, "core", "hands.yaml"), encoding="utf-8")) or {}
+    known_hands = set((hands_doc.get("hands") or {}).keys())
+    for role in roles:
+        hand = rres.effective_labels(role, defaults).get("hand")
+        if not hand or hand == "none" or hand not in known_hands:
+            errs.append(f"[hand] {role.get('name')} 未显式归属已声明 Hand:{hand!r}")
 
     # 别铺平软门(原 capability-scope.flat_expose_max,ADR 0034 移到这里按 role 算):
     # 单角色暴露的 tool(mcp+toolset)过多 = 拖累推理,warn 非 fail。
@@ -416,7 +406,7 @@ def main():
             print("  ✗", e)
         print(f"FAIL: {len(errs)} 处漂移/错误")
         return 1
-    print(f"✓ PASS:schema · selector 键 · 资源存在 · card↔string 同源 · flat-kind 本体/impl · selector↔profile · handoff↔hand · A2A 全过")
+    print(f"✓ PASS:schema · selector 键 · 资源存在 · card↔string 同源 · flat-kind 本体/impl · selector↔profile · Role↔Hand · A2A 全过")
     return 0
 
 

@@ -150,10 +150,11 @@ WorkItem 目标 · 业务状态 · root graph 摘要 · 异常/持球者 · 下�
 ```
 
 - 默认不显示 card_id/run_id/完整 DAG;
-- 经 **§4.3 看板面**按需下钻 root Card 子图；完整 DAG/Run 历史仍跳 Hermes WebUI；
+- 经 **§4.3 看板面**按需下钻 root Card 子图；完整 DAG/Run 历史经
+  Brain 读 Backlog `work.unit` 与 `work.runtime-db`；
 - 代码/终端工作跳 CC/Codex,知识编辑跳 Notebook/Obsidian,领域对象跳 Idea Factory/专业系统;
 - Panel 用 `surfaceRef + guide` 指路,不复制专业工作面的编辑能力;
-- 跨 Role/Engine/Hand 仍投影同一 WorkItem + Hermes root graph，不制造第二种本地 Task。
+- 跨 Role/Engine/Hand 仍投影同一 WorkItem + Backlog root graph，不制造第二种本地 Task。
 
 ### 4.3 看板面(Card 层,ADR 0083)
 
@@ -361,7 +362,7 @@ system-of-record **只能长在底层基建流程上**(idea-factory 侧机会域
 > 以下只保留决策史语境,**不是当前部署说明**。当前主路是公网 Panel 经 tailnet 隧道向
 > Brain MCP 现取白名单投影,不再用 git bus 快照。
 
-Cockpit 未来部署在**北京机器·公网**,而大脑 Hermes 在**私域**(不公开)。跨这条信任域边界同步感知,
+Cockpit 未来部署在**北京机器·公网**,而 Brain MCP 与 Hermes Resident Provider 在**私域**(不公开)。跨这条信任域边界同步感知,
 遵循一条安全铁律:
 
 > **门永远从私域往外开、不往里开:私域只出不进,公网只读不控。**
@@ -373,7 +374,7 @@ Cockpit 未来部署在**北京机器·公网**,而大脑 Hermes 在**私域**(�
 ```text
   私域(大脑,不公开)            中立总线 bus(git,已在用)         北京公网
                     ──push──▶   brain/    状态快照        ──pull──▶
-  Hermes:看板/cron/记忆         (metadata-only+时间戳)              Cockpit 面板
+  Brain:业务投影 · Hermes:外部事件/cron   (metadata-only+时间戳)   Cockpit 面板
   team/core · memories
                     ◀──pull──   cockpit/  你的操作意图     ◀──push──
                                 (team/memory 的提案)
@@ -445,7 +446,7 @@ Bet           决定下注的方向
 Experiment    最低成本验证动作
 Initiative    已进入正式推进的主线
 Task          A2A 有状态工作单元(系统层,跨项目/Agent/后台统一)
-WorkItem      领域内容对象;可关联一个或多个 Task,不等于 Hermes Card
+WorkItem      领域内容对象;可绑定一个 root Backlog Card,不等于 Card/DAG
 Decision      决策记录
 Outcome       结果和证据
 Learning      沉淀结论 / skill / memory

@@ -3,7 +3,7 @@
  *
  * ## 一句话:panel **一个字节都不存**
  *
- * 会话索引住私域(brain-mcp `session_*` 工具 → `hermes-home/cockpit/sessions/`),
+ * 会话索引住私域（brain-mcp `session_*` 工具 → Storage `work.runtime-db` session 表），
  * panel 只是转发。判据是 §5.1 那条:「凡是需要**记住**的交给私域;凡是**这一屏之内答完**的
  * 留在 panel」—— 会话持久化按定义就是"记住"。
  *
@@ -14,8 +14,7 @@
  * 有 TTL(终态 24h)。过期之后列表仍答得出"我当时问了什么",答案则诚实标成已过期,
  * **不从别处伪造一份**。「cockpit 不持对话真相」这条铁律在多轮会话下依然成立。
  *
- * `hermes_session_id` 为 null = 还没接上 Hermes `SessionDB`;接上之后是**加字段**不是搬家 ——
- * 因为索引已经和它同侧了。
+ * `hermes_session_id` 只是可选 Provider 会话关联键；它不改变 OC 会话索引的 authority。
  *
  * ## `anchor` 是能超过 ChatGPT 的地方
  *
@@ -58,8 +57,8 @@ export interface SessionRef {
   /** cockpit 侧标识,形如 `sess-<uuid>`。 */
   id: string;
   /**
-   * 私域 Hermes 的 session 标识。**正文在那边** —— cockpit 只拿这个键去取。
-   * 为空 = 这次会话还没在私域落地(例如 panel runtime 的一次性快答被"存为会话"之前)。
+   * 可选 Hermes Provider session 标识；不是 OC 会话 authority。
+   * 为空表示本次会话没有关联 Provider-native session。
    */
   hermes_session_id: string | null;
   runtime: ActionRuntime;

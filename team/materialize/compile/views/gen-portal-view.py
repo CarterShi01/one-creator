@@ -66,7 +66,7 @@ def _candidates(res_names):
     """读候选台账(reflect 记的 Hermes 自学 skill)→ webui promote 评审用:描述/来源/近似已有/promote 命令。
     门户只读;真正 promote 仍人工跑命令。台账 = projects/one-creator/.oc-candidates.json(见 oc_paths)。"""
     home = oc_paths.resolve_hermes_home(TEAM)
-    led = oc_paths.oc_ledger(home, ".oc-candidates.json")
+    led = oc_paths.oc_ledger(".oc-candidates.json")
     if not os.path.isfile(led):
         return _existing_runtime_field("candidates")
     try:
@@ -105,7 +105,7 @@ def _suggestions():
     """读团队优化建议台账 → webui Health 视图浮现(候选 skill 的对偶;前端配套)。
     ★台账由 team-builder 自己写★(它用 LLM 判断产建议,非机械生成器)—— 见 docs/design/team-suggestions.md。
     台账 = projects/one-creator/.oc-suggestions.json(见 oc_paths,与 _candidates 同源解析)。门户只读。"""
-    led = oc_paths.oc_ledger(oc_paths.resolve_hermes_home(TEAM), ".oc-suggestions.json")
+    led = oc_paths.oc_ledger(".oc-suggestions.json")
     if not os.path.isfile(led):
         return _existing_runtime_field("suggestions")
     try:

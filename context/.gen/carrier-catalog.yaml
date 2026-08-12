@@ -10,7 +10,7 @@ schema_version: 1
 generated_from:
 - context/domain.yaml
 - workitem/domain.yaml
-count: 19
+count: 20
 by_exposure:
   documented:
   - adr
@@ -21,6 +21,7 @@ by_exposure:
   - runbook
   flowed:
   - artifact-index
+  - central-desk
   - global-notes
   - plan
   - project-memory
@@ -303,6 +304,23 @@ carriers:
   note: 顶层运维面:会再执行的操作程序。一次性记录/调查/评估归 research/。暂无模板(0057 P3 补齐 frontmatter 即可)。
   domain: context
   tier: 2
+- id: central-desk
+  component: documents
+  exposure: flowed
+  subject: principal
+  medium: filesystem
+  status: implemented
+  role: truth
+  truth_owner: principal
+  reads_via:
+  - central-desk
+  evict: archive
+  audience:
+  - user
+  - assistant
+  note: principal-owned、Project-independent 的中心文件空间;Storage 管物理托管,Context 只管 ref/暴露协议。
+  domain: context
+  tier: 3
 - id: global-memory
   component: memory
   exposure: injected

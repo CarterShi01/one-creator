@@ -2,7 +2,7 @@
 """oc_usage.py — 资源级用量台账(popcon;ADR 0051 / execution-plan E11)。
 
 资源"实际多被用"= **实测**信号,与**声明**的 tier(= Debian Priority)分开存(ADR 0051 铁律:
-实测绝不进 team/core)。落 `$HERMES_HOME/projects/one-creator/resource-usage.jsonl`(经 oc_paths,
+实测绝不进 team/core)。落 Storage `ledger.usage`(经 oc_paths,
 **append-only spool**:每事件一行 = 并发安全、无 read-modify-write 竞态,读时聚合 = popcon「事件→聚合」)。
 
 ★ metadata-only:只记 name/kind/hand/outcome/ts,**绝不记 args/内容**(record 签名本就不收)。
@@ -33,7 +33,7 @@ import oc_paths  # noqa: E402
 LEDGER_NAME = "resource-usage.jsonl"
 
 
-def ledger_path(ensure_dir=False, hermes_home=None):
+def ledger_path(ensure_dir=False):
     # OC_USAGE_LEDGER:显式指定台账文件(e2e/沙箱隔离用 —— 埋点方(learn-skill 等)在临时目录跑时
     # 绝不能落真台账/在 worktree 凭空建 hermes-home;测试还能借它断言事件)。
     envp = os.environ.get("OC_USAGE_LEDGER")
@@ -43,8 +43,7 @@ def ledger_path(ensure_dir=False, hermes_home=None):
             if d:
                 os.makedirs(d, exist_ok=True)
         return envp
-    h = hermes_home or oc_paths.resolve_hermes_home(_TEAM)
-    return oc_paths.oc_ledger(h, LEDGER_NAME, ensure_dir=ensure_dir)
+    return oc_paths.oc_ledger(LEDGER_NAME, ensure_dir=ensure_dir)
 
 
 FAIL_OUTCOMES = {"error", "crashed", "timed_out", "gave_up", "fail", "failed", "blocked"}
@@ -120,10 +119,10 @@ def record(name, kind=None, hand=None, outcome=None, ts=None, count=1, path=None
         pass  # 遥测绝不阻塞主流程(含 ev 构造)
 
 
-def read_events(path=None, hermes_home=None, since_ts=None, kinds=None):
+def read_events(path=None, since_ts=None, kinds=None):
     """逐条读事件(解析失败的行跳过)→ list[dict]。since_ts=只要 ts>=它;kinds=只要这些 kind。
     漏斗读方(learning-report / 心跳)用这个;资源 popularity 用 usage_counts。台账不存在 = []。"""
-    p = path or ledger_path(hermes_home=hermes_home)
+    p = path or ledger_path()
     out = []
     if not os.path.isfile(p):
         return out
@@ -149,12 +148,12 @@ def read_events(path=None, hermes_home=None, since_ts=None, kinds=None):
     return out
 
 
-def usage_counts(path=None, hermes_home=None, kinds=None):
+def usage_counts(path=None, kinds=None):
     """聚合 spool → {name: count}。★只数成功(已知失败 outcome 不计入,防坏资源靠重试刷 popularity,
     review #3 修)。★默认排除学习漏斗事件(ADR 0056:FUNNEL_KINDS 不是资源激活,混进会虚增 popularity);
     kinds= 显式白名单时按白名单取(漏斗读方自取)。台账不存在 = 空 dict(优雅:读方回落 tier 先验)。"""
     counts = {}
-    for ev in read_events(path=path, hermes_home=hermes_home, kinds=kinds):
+    for ev in read_events(path=path, kinds=kinds):
         if kinds is None and ev.get("kind") in FUNNEL_KINDS:
             continue
         if ev.get("outcome") not in FAIL_OUTCOMES:
@@ -198,7 +197,7 @@ def _role_counts_from_board():
         return None   # board 不可达 —— 联邦读面对 role 返回 None,消费者据此显示"需 board 环境"
 
 
-def of(kind, name=None, path=None, hermes_home=None):
+def of(kind, name=None, path=None):
     """★统一读面(ADR 0059):按 kind 联邦到正确的源,消费者只认这一扇门、不知底下两个源。
       · kind='role' → 看板(交易权威);name 给则返回该角色派卡数(board 不可达→None),不给则 {role:count}
       · 其余 kind(skill/mcp/…)→ 账本;name 给则返回该资源激活数,不给则 {name:count}(只该源该 kind)
@@ -209,7 +208,7 @@ def of(kind, name=None, path=None, hermes_home=None):
             return board          # None(board 不可达)或 {role: 派卡数}
         return None if board is None else board.get(name, 0)
     # 资源族:读账本,按该 kind 过滤(kinds={kind} 走白名单路径,不被 FUNNEL 默认排除逻辑干扰)
-    counts = usage_counts(path=path, hermes_home=hermes_home, kinds={kind})
+    counts = usage_counts(path=path, kinds={kind})
     return counts if name is None else counts.get(name, 0)
 
 

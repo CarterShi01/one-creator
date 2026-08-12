@@ -80,8 +80,10 @@ OC_TS_IP=100.80.85.62 bash team/bridge/cc/oc-init.sh    # 自检→pull→cc --a
 #   claude        # 首次交互登录(自己账号)
 ```
 
-### #1 项目身份寻址 + 两侧对齐(brain-mcp/project.py)
-**项目 = 一个核心维度**,且 OC 没有项目注册表:**项目身份 = 一个 slug 字符串 = kanban board 名 = webui 第二个下拉里的"项目"**(下拉列表来自 `kanban_boards()` → `kb.list_boards()`)。board 不预注册,首次写入自动 provision,**谁先写谁定名**。
+### #1 项目身份寻址 + Storage/Brain 对齐
+
+项目身份由 Project 业务模块解析，但物理地址只由 Storage Catalog 给出。Hand 只提交
+project slug/ref，不拼 `HERMES_HOME`、DB 或 Backlog 路径。
 
 **一个目录本身就是一个项目(Codex 桌面端式):你打开 / 启动 CC 的那个目录就是项目,不要求 git、不要求 marker、不向上追溯。**
 项目根 = 在 git 仓库内时取 **repo 根**(于是一个 repo 的所有 worktree/clone 是同一个项目),否则就是**目录自己**。在项目根上按身份解析 slug:
@@ -89,25 +91,16 @@ OC_TS_IP=100.80.85.62 bash team/bridge/cc/oc-init.sh    # 自检→pull→cc --a
 2. **git `remote.origin.url` 仓库名**——身份派生;一个 repo 的**所有 clone/worktree 无论本地目录叫什么**都归一(跨机关键)。
 3. **目录自己的 basename**——**零配置默认**:任意普通目录 = 以它文件夹名命名的项目。
 
-→ 跨机命门:同一项目在两台机**绝对路径不同**(`/home/.../one-creator` vs `/Users/x/dev/one-creator`)经 remote/marker 归一到**同一 board**;而一个裸目录 `~/notes` 直接就是项目 `notes`。**不向上找 marker——打开的目录就是项目,到此为止。** 验证:`brain-mcp/selftest_project.py`(21/21)。
+→ 跨机时，绝对路径可不同；`.oc-project` 或 remote-derived slug 将它们归一为同一
+Project ref。Brain 再通过 Storage `project.registry` / `work.unit` 解析真正存储位置。
 
-#### 两侧对齐(核心):脑侧 vs 手侧用同一个真相源
-项目身份在**两条代码路径**各解析一次,必须算出同一 slug 才不串:
-| 侧 | 谁解析 | 输入 |
-|---|---|---|
-| **手侧**(CC/Codex) | `project.py resolve()` | roots/list = CC 启动目录 |
-| **脑侧**(Hermes/webui) | Hermes 原生 `get_current_board()` / 你在第二个下拉选的 | terminal.cwd / 已存在的 board |
+#### 手侧与 Brain 的唯一 join key
 
-**join key = 目录**:两侧看的是同一个项目目录,只要对它套**同一条规则**就对齐。
-- **默认(同机、命名规范的 repo)**:目录名 = git remote 名 = workspace 名 = board slug,**四者天然一致,零操作**。
-- **会错位时**(跨机、clone 改了名、非 git 目录、或脑侧 board 名是人手敲的自定义名):**在项目根 commit 一个 `.oc-project`,内容 = 下拉里那个 board slug**。它随 git 走 → 每台机的手侧都解析到同一 board,且**显式压过**自动猜测。**这就是把"人在下拉里看到的项目"与"手自动领到的 board"钉死成一个**的对齐杠杆。
+CC/Codex 把解析后的 Project ref 传给 Brain；Brain 去 Project Registry 与 Storage Catalog 寻址。
+Hermes WebUI 中的原生 board 不是 OC Project/Card 的 join key，也不是兼容后端。
 
-**坐实(脑侧 board 命名,vendor/hermes-agent kanban_db.py)**:Hermes board 解析 = `board=` 实参 / `HERMES_KANBAN_BOARD` env / `<root>/kanban/current` 文件(`hermes kanban boards switch` 写)/ `default`——**纯人为显式,绝不看目录/git/`.oc-project`**;而 `connect(board=slug)` 对不存在的 slug 会 `mkdir+init` **静默新建**。手侧每个卡工具 `resolve→K.op(board)→connect`,于是手把目录派生 slug **强加**给 kanban_db,不匹配就静默裂出第二个 `board.db`。**两侧唯一交汇 = slug 字符串;脑侧结构上不可能靠目录自动对齐。**
-
-**对齐护栏(已落地,手侧 brain-mcp,零侵入 vendor)**:`project.py resolve()` 在 **roots 自动识别**出 slug 后,若 Hermes 里**没有**这个 board → **不静默建库,返回响亮 error** 列出现有 board,提示用 `.oc-project` / 显式 `project=` 对齐(`kanban_tools.board_known/known_boards` 查存在性,best-effort:测不了则放行不误伤离线)。**显式 `project=` 视为用户断言意图(允许首次创建),不拦。** 验证:`brain-mcp/selftest_project.py`(25/25,含 4 条 guard 用例)。
-- ⏭ **可选(B,改 vendor webui,以后)**:webui 建 board 时默认 slug 由 workspace 目录身份派生 → 人选名与手派生名**天生相等**,连"记得同名"的纪律都省。代价=动 vendor(英文注释)。当前 A(契约+护栏)已足够,B 留作优化。
-
-> 还有一道前置要求(另记、梳理 team 时落实):**每张卡必须带 `role/assignee`**(=roster 角色名),`/next` 才能自动 spawn 对应最小权限 subagent。
+每张 OC Card 必须带 roster Role/assignee。`role_hand` 决定它归属哪只 Hand；
+CC/Codex 通过 `/work` 拉取，Hermes Role 由 Gateway/cron/外部事件明确启动。
 
 ### #2 版本戳 + 漂移自检,杜绝「Mac 声明陈旧」
 多机最常见坑:你在 Ubuntu 改了 roster,Mac 还按旧角色/旧工具跑。机制:
@@ -122,7 +115,7 @@ OC_TS_IP=100.80.85.62 bash team/bridge/cc/oc-init.sh    # 自检→pull→cc --a
 ## 现状 / 待落地
 - ✅ 本目录 = 声明 + 命令/hook 模板 + `tool-policy.yaml`(role→CC tools 最小授权)。
 - ✅ **`project.sh cc --apply` 已实现**:生成 `agents/<role>.md`(tools 从 tool-policy 最小授权、skills/mcp 从 roster;
-  只读角色锁 Read/Grep/Glob、写角色最小写集、hand=none 跳过)+ 装 OC slash 命令 + hooks + 合并 settings(幂等)+ 打印
+  只读角色锁 Read/Grep/Glob、写角色最小写集、非 claude-code Hand 跳过)+ 装 OC slash 命令 + hooks + 合并 settings(幂等)+ 打印
   brain-mcp 手面注册命令。验证:`python3 brain-mcp/selftest_projector.py`(14/14)。subagent **不带看板工具**(board I/O 归 driver,失明最大化)。
 - ✅ **跨机就绪**(CC 可跑在另一台机如 Mac):`oc-init.sh` 一键上新机;**#1** board 按 repo 身份寻址
   (`project.py`:marker>remote>basename,17/17);**#2** 版本戳 `oc/harness-version` + session-start 漂移自检(18/18)。详见上「跨机部署」。

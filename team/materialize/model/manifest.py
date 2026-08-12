@@ -3,7 +3,7 @@
 
 team 编译器的【IR 层】:把"选谁(substrate selector)"和"怎么落地(projector)"切开。
 两条线产同一个 Manifest:
-  · manifest_for_profile(role)        —— profile 线(看板/work):带 identity(SOUL/Card/路由串)+ enforcement
+  · manifest_for_profile(role)        —— profile 线:带 identity(SOUL/Card/路由串)+ resources
   · manifest_for_scope(project, hand) —— equip 线(咨询/装备):无 identity,纯 resources
 
 下游(Phase 2 projector)只认 Manifest、不认它来自哪条线:project(manifest, engine) → 各平台原生位
@@ -30,8 +30,11 @@ SCHEMA = "oc.manifest/1"
 
 
 def engine_for_hand(hand):
-    """hand 标签 → 引擎键。none/未声明 = Hermes(脑侧原生);其余 hand 值即引擎键(claude-code/codex)。"""
-    return "hermes" if hand in (None, "none", "hermes") else hand
+    """hand 标签 → 引擎键。每个 Role 必须显式归属一只 Hand。"""
+    value = str(hand or "").strip()
+    if not value or value == "none":
+        raise ValueError("Role 必须显式声明 hand；不再将 none/缺省值隐式映射为 Hermes")
+    return value
 
 
 def _mcp_entry(name, registry=None):
@@ -70,8 +73,11 @@ def _a2a_skills_from_resources(res, registry=None):
 
 
 def manifest_for_profile(role, roster, registry=None):
-    """profile 线:一个角色 → Manifest(identity + enforcement + resources;target=该角色的引擎)。
-    携带 gen-profiles/projector 物化所需的全部输入(SOUL 源、路由串、A2A Card、disabled、routing_scope)。"""
+    """profile 线:一个角色 → Manifest(identity + resources;target=该角色的引擎)。
+
+    Hermes 原生 Kanban/routing_scope 已随 Card authority 迁移退役。路由由 Brain
+    消费 Role 描述与 Team selector，不再向 Provider profile 下发第二份 DAG 配置。
+    """
     defaults = roster.get("defaults", {}) or {}
     name = role.get("name")
     labels = rres.effective_labels(role, defaults)
@@ -80,10 +86,6 @@ def manifest_for_profile(role, roster, registry=None):
     description = (role.get("description") or "").strip()
     # P5:A2A 卡 skills[] 从 bind ⋈ resources 派生(不在 roster 硬存);路由串=description 本体
     card_skills = _a2a_skills_from_resources(res, registry)
-    routes = (role.get("routes") or "").strip()
-    routing_scope = None
-    if routes:
-        routing_scope = sorted(n for n in rres.roles_matching(roster, routes) if n != name)
     return {
         "schema": SCHEMA,
         "line": "profile",
@@ -96,11 +98,9 @@ def manifest_for_profile(role, roster, registry=None):
             "routing_description": rres.render_hermes_description(description),   # = description 本体
             "agent_card": rres.render_agent_card(name, description, skills=card_skills, labels=labels),   # 派生 skills → A2A 卡真实反映 bind
         },
-        "enforcement": {
-            # disabled_toolsets 已移出 roster/IR:Hermes toolset 收窄归 render/hermes/toolset-policy.yaml
-            # (hand-specific 归 adapter,flat-artifact-kinds;gen-profiles 按角色名直接读)。
-            "routing_scope": routing_scope,
-        },
+        # Hand-specific enforcement 归各 adapter；Hermes 禁用原生 kanban 由
+        # gen-profiles + toolset-policy 强制，不再伪装成中立 IR 字段。
+        "enforcement": {},
         "resources": _resources_block(res["skill"], res["mcp"], res["cc-plugin"], res.get("toolset", []), registry),
     }
 
@@ -127,7 +127,7 @@ def manifest_for_scope(project=None, hand=None, role=None, scope_select=None, su
         "line": "scope",
         "target": {"engine": engine_for_hand(hand) if hand else None, "hand": hand, "project": project},
         "identity": None,
-        "enforcement": {"routing_scope": None},
+        "enforcement": {},
         "resources": _resources_block(skills, mcp_names, plugins, [], registry),
     }
 
@@ -146,7 +146,7 @@ def manifest_for_hand(hand, roster=None, registry=None):
         "line": "hand",
         "target": {"engine": engine_for_hand(hand), "hand": hand, "project": None},
         "identity": None,
-        "enforcement": {"routing_scope": None},
+        "enforcement": {},
         "resources": _resources_block([], [], [], [], reg, commands=cmds, hooks=hks),
     }
 
@@ -165,7 +165,7 @@ def selftest():
     roster = rres.load_roster(os.path.join(TEAM, "core", "roster.yaml"))
     reg = rres.load_resources()
 
-    # profile 线:dev(工程 CC)应带 identity + 工程 skill;cto(hand:none)→ engine=hermes
+    # profile 线:dev(工程 CC)应带 identity + 工程 skill;cto 显式归属 Hermes Hand。
     dev = rres.role_by_name(roster, "dev")
     md = manifest_for_profile(dev, roster, reg)
     if md["target"]["engine"] != "claude-code":
@@ -180,9 +180,9 @@ def selftest():
     cto = rres.role_by_name(roster, "cto")
     mc = manifest_for_profile(cto, roster, reg)
     if mc["target"]["engine"] != "hermes":
-        errs.append(f"cto(hand:none) target.engine 应=hermes,实={mc['target']['engine']}")
+        errs.append(f"cto(hand:hermes) target.engine 应=hermes,实={mc['target']['engine']}")
     if mc["identity"]["external_bridge"]:
-        errs.append("cto external_bridge 应=False(hand:none)")
+        errs.append("cto external_bridge 应=False(resident Hermes Hand)")
 
     # scope 线:notebook-manager 含 notebook-gardening、idea-factory 不含(= projector 旧断言)
     m1 = manifest_for_scope(project="notebook-manager")

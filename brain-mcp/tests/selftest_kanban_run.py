@@ -52,7 +52,7 @@ def main():
     B.register_memory_space(projects=memory_space.projects, units=memory_space.units,
                             unit_dir=memory_space.unit_dir)
     R.register_run_plane(lease=LEASE, outbox=run_outbox,
-                         role_executor=lambda role: "cc" if role == "dev" else None)
+                         external_executor=lambda role: "cc" if role == "dev" else None)
 
     B.init_unit(P, U)
     B.init_unit(P, "wi_other")
@@ -138,7 +138,7 @@ def main():
     # 照抄到没有 dispatcher 的新面上 → **一张卡都返回不了**,表现成"没活",不报错。
     g2 = B.create_graph(P, U, [{"title": "给外部手的活"}])
     ext = g2["ids"][0]
-    F.reassign(ext, "dev", board=BOARD)          # dev → role_executor 非空 = 外部手
+    F.reassign(ext, "dev", board=BOARD)          # dev → external_executor 非空 = 外部手
     LEASE.release(BOARD, ext)
     check("[⑨] ★ ready 卡进候选(没有 dispatcher 会把它置 running)",
           ext in [c["id"] for c in R.awaiting_hand(board=BOARD)["awaiting"]],

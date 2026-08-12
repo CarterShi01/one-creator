@@ -28,12 +28,10 @@ REQUIRED = ("id", "target", "op")
 # slug 必须落在 `brain-mcp/domains/project/project.py::normalize()` 的**值域**里:
 # 首尾字母数字,中间只许 [a-z0-9._-],长度 ≤64。
 #
-# ⚠ 这不是洁癖,是拦一条**私域任意路径写**:slug 一路流到
-# `memory_tools.write(scope="project", slug=…)` → `projects_registry.memory_path(slug)`
-# = `os.path.join(root(), slug) + "/memory.md"`,那里**不做任何 sanitize**,且
-# `_project_file(create=True)` 会 `os.makedirs`。slug 传 `../../../…` 就能在私域任意
-# 可写目录建 `memory.md` 并追加至多 MAX_CONTENT 的攻击者可控内容——而那类文件正是
-# 要被注入进大脑提示词的东西(越界写 + 跨域提示词注入)。
+# ⚠ 这不是洁癖,是拦一条**Storage 私域路径逃逸**:slug 一路流到
+# `memory_tools.write(scope="project", slug=…)` → Storage `project.memory` container。
+# 不在入口收窄时，`../../../…` 会尝试越出项目空间并追加会被后续
+# 注入提示词的攻击者可控内容(越界写 + 跨域提示词注入)。
 #
 # 触发面 = bus 的 cockpit 分支被污染(公网机被攻陷即够),**正是 ADR 0062/0063 让本模块
 # 去挡的那个威胁模型**。故这里是第一道;`apply.py` 落地前还要查 slug ∈ 注册表(第二道)。

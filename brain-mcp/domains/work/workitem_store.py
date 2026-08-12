@@ -57,27 +57,15 @@ _COLUMNS = ("ref", "id", "project", "status", "owner", "board_ref", "root_card_r
 
 
 def default_root():
-    """Recovery export collection; explicit legacy overrides remain test-only pins."""
+    """Recovery export collection; the explicit override is an isolated-test pin."""
     override = os.environ.get("OC_WORKITEM_ROOT")
     if override:
         return os.path.abspath(os.path.expanduser(override))
-    if storage_port.configured():
-        return storage_port.container("recovery.workitem-export",
-                                      principal=storage_port.principal(), purpose="recovery")
-    home = _home_for_caller() or os.environ.get("HERMES_HOME")
-    if not home:
-        home = os.path.join(_repo.REPO, "hermes-home")
-    return os.path.join(os.path.abspath(os.path.expanduser(home)), "projects")
-
-
-def _home_for_caller():
-    """当前调用者的家。多家模式关 → 基础 home;拿不到 → None(调用方退回旧逻辑)。"""
-    try:
-        import principal_ctx
-        import home as _home
-        return _home.home_for(principal_ctx.current_or(None))
-    except Exception:  # noqa: BLE001
-        return None
+    if not storage_port.configured():
+        raise RuntimeError(
+            "Storage port is not configured; set OC_WORKITEM_ROOT only for an isolated test")
+    return storage_port.container("recovery.workitem-export",
+                                  principal=storage_port.principal(), purpose="recovery")
 
 
 class WorkItemStore:

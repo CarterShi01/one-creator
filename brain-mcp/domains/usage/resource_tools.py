@@ -1,8 +1,7 @@
 """brain-mcp · resource tools — OC shared/project resource layer.
 
 Resources are brain-side durable knowledge files, not team executable resources.
-They live under `$HERMES_HOME/resources/` or under a project home:
-`$HERMES_HOME/projects/<slug>/{docs,notes,resources}/`.
+Their physical locations are resolved from the Storage Catalog.
 
 This module is intentionally plain file IO. It is used by learn_deposit after
 the caller explicitly chooses a non-memory destination.
@@ -13,7 +12,6 @@ import os
 import re
 import time
 
-import _repo
 from ports import PortSet
 import storage_port
 
@@ -26,24 +24,25 @@ def register_project_dir(fn):
     _PORTS.configure(project_dir=fn)
 
 
-def _home():
-    hh = os.environ.get("HERMES_HOME")
-    base = hh if hh else os.path.join(_repo.REPO, "hermes-home")
-    return os.path.abspath(os.path.expanduser(base))
-
-
 def common_root():
     if storage_port.configured():
         return storage_port.container("resource.common")
-    return os.path.abspath(os.path.expanduser(
-        os.environ.get("OC_RESOURCE_ROOT") or os.path.join(_home(), "resources")))
+    override = os.environ.get("OC_RESOURCE_ROOT")
+    if override:
+        return os.path.abspath(os.path.expanduser(override))
+    raise RuntimeError(
+        "Storage port is not configured; set OC_RESOURCE_ROOT only for an isolated test")
 
 
 def _project_dir(slug):
     project_dir = _PORTS.get("project_dir")
     if project_dir is not None:
         return project_dir(slug)
-    return os.path.join(_home(), "projects", slug)
+    root = os.environ.get("OC_PROJECTS_ROOT")
+    if root:
+        return os.path.join(os.path.abspath(os.path.expanduser(root)), slug)
+    raise RuntimeError(
+        "project directory port is not configured; set OC_PROJECTS_ROOT in an isolated test")
 
 
 def project_resource_root(slug, kind):

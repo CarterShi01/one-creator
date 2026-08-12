@@ -12,7 +12,8 @@
 (ADR 0011 失明,全板视野不给打工手)。本适配器绕开 MCP 意图层、**直调 native 层**
 `kanban_tools`,因此不受 persona 门限制——但这也意味着**它必须只在私域脑宿主上跑**。
 
-本模块【只读】,绝不写看板。写动作一律路由到座舱工具(`kanban_complete/block/claim`)。
+本模块【只读】,绝不写看板。写动作一律路由到 Brain
+Execution 意图或座舱工具；已退役的 `claim/sweep` 不存在回退路径。
 """
 import _repo
 

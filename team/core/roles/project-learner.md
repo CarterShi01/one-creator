@@ -154,7 +154,7 @@ python3 /one-creator/project/project-ops/checkup.py --json [切片参数]
 ### 第四步 · 落地
 
 #### (a) 项目层建议 → 每项目一份台账
-写到 **`$HERMES_HOME/projects/<slug>/.oc-suggestions.json`**。
+写到 Storage Catalog 的 **`project.suggestions`**(逻辑寻址含 `<slug>`)。通过 `oc_paths.project_suggestions()` 解析，不读环境变量自行拼路径。
 
 ⚠️ `team-builder` 写的是 `one-creator` 那一份,**别覆盖它**。
 跨项目的组合层结论不进台账,走 (b)。

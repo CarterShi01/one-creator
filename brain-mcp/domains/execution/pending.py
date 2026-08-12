@@ -5,8 +5,8 @@
 创始人 2026-08-06 的不变式:
 
 > **真相源只有一个(Storage Work Unit 的 Backlog Card);交互触发点有两个 —— 各种手,以及 oc-cockpit。**
-> 而且座舱的能力**与执行体无关**:一张卡是 Hermes 原生 worker 跑的、还是 CC/Codex
-> 手跑的,在座舱上能做的事必须相同。
+> 而且座舱的能力**与执行 Hand 无关**:一张卡是 Hermes、CC 还是
+> Codex 执行,在座舱上能做的事必须相同。
 
 改造前不是这样:格式(`OC_HITL_REQUEST` marker)住在 **runner 私有模块**里、座舱侧没有;
 `pending → resolved` 的状态判定**根本没有实现**,只写在 `/next` 的提示词里。

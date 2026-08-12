@@ -80,8 +80,7 @@ def main():
                 "common_resource": Path(resource_tools.common_root()),
                 "project_docs": Path(resource_tools.project_resource_root(
                     "storage-seam", "docs")),
-                "usage": Path(oc_paths.oc_ledger(
-                    "/trap/provider-home", "resource-usage.jsonl")),
+                "usage": Path(oc_paths.oc_ledger("resource-usage.jsonl")),
             }
             check("核心地址全部来自同一个 Storage root", actual == expected, actual)
             check("诱饵 HERMES_HOME 未泄漏进核心地址",

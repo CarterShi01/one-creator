@@ -106,9 +106,8 @@ team-builder 在 chat 里直接改 yaml,不是可调用函数。ADR-0064 已明�
 | `title` | 可选,建议标题 |
 | `slug` / `scope` | 不使用(team 是独立 tab,不按项目切) |
 
-应用路径(`apply.py::_apply_team` 新实现):路径经 `team/materialize/state/oc_paths.py::resolve_hermes_home` +
-`oc_ledger` 解析(调用既有纯函数取路径,不改 `team/` 代码),追加一条记录到
-`$HERMES_HOME/projects/one-creator/.oc-suggestions.json`:
+当前建议台账路径由 `team/materialize/state/oc_paths.py::oc_ledger` 直接解析到 Storage
+`team.operations`；Provider Home 不再是参数或 fallback。下列 JSON 只保留为当时的载荷形状说明：
 
 ```json
 {

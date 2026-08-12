@@ -3,11 +3,11 @@
 ## 它为什么存在
 
 `oc.db` 是 SQLite = 二进制。把它直接提交进 git 会同时踩三个坑:不可 diff、每次全量重写、
-`.git` 已经 156 MB。所以 **DB 跑、文本备**:写入时同步导出成**与今天布局同构**的文本,
-由既有的 hermes-home git 备份携带。
+难以审查。所以 **DB 跑、文本备**：写入时同步导出到 Storage Catalog 声明的
+`recovery.workitem-export` / `recovery.record-export`，再由 durable Git 备份链携带。
 
-"与今天同构"不是审美 —— 它让**导出格式同时成为回滚路径**:万一 DB 方案不成立,
-把代码指回文件实现即可。这是 ADR 0097 敢做一次性切换而不双写的全部依据。
+导出形状不是运行期兼容后端，只用于恢复验证。正常读取永远回到 authoritative DB；
+导入器负责证明导出确实可恢复，不允许生产逻辑回读 recovery store。
 
 ## 两种形状,两条理由(别统一)
 

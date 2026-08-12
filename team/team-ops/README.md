@@ -22,9 +22,9 @@ team/team-ops/
 │   ├── tools/                   一文件一工具(discover/evaluate/vet/checkup/apply…)
 │   └── schema/                  各工具 I/O 契约
 ├── methodology/             ← 治理知识层(非工具,借 harness 方法论)
-│   ├── binding.md               ★字典:harness 概念 → Hermes + 复用/N/A
+│   ├── binding.md               ★字典:harness 概念 → OC Role/Brain/Backlog + 复用/N/A
 │   ├── STEWARDSHIP.md           playbook:加/改/合角色 + 定期体检
-│   └── patterns.md              6 模式 → spawn/decompose 绑定
+│   └── patterns.md              6 模式 → Role 边界/Backlog DAG 绑定
 ├── checkup.py               ⑧ 体检(横切治理子系统:审计 + 路由混淆;与 routing/ 紧耦合,不拆)
 ├── routing/                 路由/设计遥测(传感器:score_native[--repeat] · gate · bench · 探针)
 └── selftest_lifecycle.sh    生命链路自测

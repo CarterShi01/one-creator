@@ -115,7 +115,7 @@ L2  会话 Session      长周期容器 · 可挂靠对象 · 有历史
 
 - 不能自由新建、不能命名、没有文件树、没有历史
 - 终点是 **commit 到出口**,不是「保存」
-- 一旦 commit,正文归属立刻转移到私域(notebook / 项目声明 / Hermes Card),cockpit 不再持有
+- 一旦 commit,正文归属立刻转移到私域(notebook / 项目声明 / Backlog Card),cockpit 不再持有
 
 **这条是行动面能不能立住的关键论证** —— 它让「cockpit 不持真相、不做编辑器」这条铁律不破:
 canvas 持有的是**尚未成为真相的东西**。
@@ -237,8 +237,8 @@ context: { view: workitem, selection: wi-0142 }   # 白捡的 provenance
 **「论证不通过」是一等出口,不是失败。** 少了这一支,每个 idea 都会被推成项目,这个 Action 就变成
 项目生产机 —— 而 area/goal 那套「注意力有配额」的设计(ADR 0076)正是防这个的。存档那一支正好喂 notebook。
 
-「把想法变成实现」**不做成独立 Action** —— 它是论证够格后的下一跳(→ WorkItem → Hermes
-decomposition)。否则两个 Action 语义重叠,每次都要先想用哪个。
+「把想法变成实现」**不做成独立 Action** —— 它是论证够格后的下一跳
+(→ WorkItem → Brain 规划 → Backlog Card DAG)。否则两个 Action 语义重叠,每次都要先想用哪个。
 
 ### 4.4 上浮结论(deposit)
 
@@ -314,12 +314,14 @@ hermes-agent(核心机)
 ├── hermes CLI ──── `chat -q`(客户端用法)
 │              └── `gateway run/start`(服务端用法)★
 ├── gateway 进程
-│   ├── kanban dispatcher      ← WorkItem/Card/bridge 全靠它
-│   └── platform adapters
+│   └── platform adapters       ← 外部事件/定时触发 resident run
 │       ├── api_server  ★ API_SERVER_ENABLED=true → :8642
 │       └── telegram / discord / feishu / ...
 └── hermes-webui = 独立进程,api_server 的客户端之一
 ```
+
+WorkItem/Card/DAG/lease/run-event 不在该进程树里；它们由 Brain MCP +
+Execution + Storage/Backlog 拥有。Gateway 只负责启动指定 Role/run，不扫板派活。
 
 **「用 CLI」和「用 Gateway」不是二选一 —— Gateway 就是 CLI 起的。** 而 `hermes kanban daemon` 已
 DEPRECATED 并指向 `hermes gateway start`,意味着 gateway 一直在跑。核实 compose 后确认**它不但在跑,

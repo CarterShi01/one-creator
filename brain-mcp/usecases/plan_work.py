@@ -13,26 +13,38 @@ def _coverage(result):
     staged = (result or {}).get("staged") or []
     if not staged:
         return {}
-    cache, needs_human, autonomous = {}, [], []
+    cache, resident, pickup, unroutable = {}, [], [], []
     for card in staged:
         role = card.get("assignee") or ""
         if role not in cache:
             try:
-                cache[role] = TEAM.role_executor(role) if role else None
+                cache[role] = TEAM.role_hand(role) if role else None
             except Exception:  # noqa: BLE001
                 cache[role] = None
-        (needs_human if cache[role] else autonomous).append(card)
-    out = {"automation": {"total": len(staged),
-                          "autonomous": len(autonomous),
-                          "needs_human": len(needs_human)}}
-    if needs_human:
-        out["needs_human_cards"] = [
+        if cache[role] == "hermes":
+            resident.append(card)
+        elif cache[role]:
+            pickup.append(card)
+        else:
+            unroutable.append(card)
+    out = {"execution": {"total": len(staged),
+                         "resident_triggerable": len(resident),
+                         "hand_pickup_required": len(pickup),
+                         "unroutable": len(unroutable)}}
+    if pickup:
+        out["hand_pickup_cards"] = [
             {"id": c.get("id"), "title": c.get("title"), "assignee": c.get("assignee")}
-            for c in needs_human]
+            for c in pickup]
+    if unroutable:
+        out["unroutable_cards"] = [
+            {"id": c.get("id"), "title": c.get("title"), "assignee": c.get("assignee")}
+            for c in unroutable]
+    if pickup or resident or unroutable:
         out["handback_note"] = (
-            "已落 %d 张卡 —— %d 张可自治执行(hand: hermes),**%d 张需要你亲自干**。"
-            "逐张见 `needs_human_cards`;它们不会自己动,等你 `/work` 去领。"
-            % (len(staged), len(autonomous), len(needs_human)))
+            "已落 %d 张卡:%d 张可由 Hermes resident run 在收到明确触发后执行;"
+            "%d 张需 CC/Codex 等手从 `/work` 领取;%d 张无法路由。"
+            "注意:resident 不表示自动调度，Brain 不会因为卡的存在就自行启动 Hermes。"
+            % (len(staged), len(resident), len(pickup), len(unroutable)))
     return out
 
 

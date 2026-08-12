@@ -107,7 +107,7 @@ WORKITEMS = [
         "objective": "让 Project × WorkItem 成为共享 Context 的最小持久粒度。",
         "goal_refs": ["goal://context-os"],
         "success_criteria": ["跨 Role 复用同一 Context"],
-        "constraints": ["执行日志留在 Hermes"],
+        "constraints": ["执行事件留在 work.runtime-db"],
         "labels": {"kind": "feature", "intent": "build", "source": "workflow",
                    "impact": "medium", "urgency": "normal", "risk": "low",
                    "horizon": "this-cycle", "tags": ["context"]},
@@ -139,7 +139,7 @@ WORKITEMS = [
     {
         "id": "wi_fixture_accepted", "project_ref": "project://one-creator",
         "title": "收口 Workflow 第二运行时",
-        "objective": "Workflow 只保留 Hermes DAG 模板语义。",
+        "objective": "Workflow 只保留 Backlog DAG 模板语义。",
         "goal_refs": ["goal://context-os"],
         "success_criteria": ["无 Workflow 自有 checkpoint"], "constraints": [],
         "labels": {"kind": "deprecation", "intent": "simplify", "source": "founder",
@@ -191,7 +191,7 @@ SWEEP = {
 
 HEALTH = [
     ("docker-daemon", "host", "substrate", True, "ok", "`docker info` rc=0"),
-    ("hermes-agent", "runtime", "brain", True, "ok", "container 在跑"),
+    ("hermes-agent", "runtime", "provider", True, "ok", "container 在跑"),
     ("brain-mcp", "runtime", "brain", True, "ok", "container 在跑"),
     ("host-cron-doctor", "host", "substrate", False, "red", "crontab 缺 'doctor.py'"),
     ("gateway_scrape", "probe", "usage", False, "red", "探头无产出(ADR 0059 死件)"),

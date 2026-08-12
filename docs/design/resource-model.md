@@ -249,7 +249,7 @@ workflow 跟 team 一样有**消费侧**和**建设侧**两个对称面,各自�
 | | `tier` | `usage` |
 |---|---|---|
 | 性质 / 业界对应 | 声明、稳定 / Debian `Priority` | 实测、时变 / Debian popcon |
-| 家 | `team/core`(`labels.tier`,git,可 select) | state 库(`$HERMES_HOME/projects/one-creator/`,经 `oc_paths.py`) |
+| 家 | `team/core`(`labels.tier`,git,可 select) | Storage `ledger.usage`（经 `oc_paths.py` / Catalog） |
 | 谁写 / 谁读 | 人 / selector·gen·推荐器 | 机器(dispatch+CC hook,metadata-only)/ checkup·推荐器 |
 
 铁律:usage 绝不进 `team/core/catalog.yaml`;tier 绝不进 state 库。只在**推荐器读时**撮合 `sort_key=f(tier 先验, usage 证据)`,不回写。反例钉死:`a-win` = tier-0 基础件**但** usage 极低,合并就表达不了。

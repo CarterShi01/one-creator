@@ -19,12 +19,12 @@ qa 的 PR build-health 冒烟:**最便宜的"它到底跑不跑"确定性证据*
 - 重 E2E 之前先确认 build/boot 基线(基线红就没必要往下测,直接退回)。
 
 ## 步骤
-1. **读卡 + 取分支**:`kanban_show` 读任务/parent/项目必读(AGENTS.md);取 PR 分支(worktree 或 `gh pr checkout <n>`),别污染主干。
+1. **读工作上下文 + 取分支**:从 `work_context`/Card 读任务、parents 与项目必读(`AGENTS.md`)；临时 run 无 Card 时直接使用输入上下文。取 PR 分支(worktree 或 `gh pr checkout <n>`),别污染主干。
 2. **装 + build**:按项目约定(`npm ci && npm run build` / `make` / `docker compose build` / `pytest --collect-only` 看能否导入)。**build 失败 = 红,立即记失败原文**。
 3. **起 + 探针**:起服务/容器(`docker compose up -d` / 启进程),打健康探针:HTTP `curl -fsS localhost:<port>/health`、CLI `--version`/`--help` 退出码、或日志里 boot 成功标志。给合理超时,别无限等。
 4. **基本流冒烟**:跑 1–3 条最关键 happy-path(登录/核心端点/主命令),确认不 500、不崩。**不**做穷举功能测试(那是更重的 E2E)。
 5. **收尾清理**:`docker compose down` / kill 进程 / 删 worktree,别留垃圾占资源。
-6. **出人话结论 + 收卡**:`kanban_complete(summary=...)` 写"绿/红 + 证据":红就贴**失败命令 + 原始报错前若干行**;绿就说清"build ✓ / boot ✓ / 探针 ✓ / 冒烟 N 条 ✓"。阻塞(环境起不来非代码问题)→ `kanban_block(reason)`。
+6. **出人话结论 + 回执**:写"绿/红 + 证据":红就贴**失败命令 + 原始报错前若干行**;绿就说清"build ✓ / boot ✓ / 探针 ✓ / 冒烟 N 条 ✓"。有持久 WorkItem 时用 `work_signal(sig="done", result=...)`；环境问题阻塞则用 `work_signal(sig="blocked", reason=...)`。临时 run 只返回结果，不伪造卡状态。
 
 ## 纪律
 - **如实报失败**(qa 头号戒律):贴真实输出,不改写、不乐观估计;skip 了就说 skip。

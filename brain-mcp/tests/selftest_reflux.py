@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Offline selftest for learning reflux v2 (ADR 0021 2026-06-14 修订).
 
-Pure/offline — no network, no AIAgent. Uses a temp HERMES_HOME so memory/projects/reflux resolve under it.
+Pure/offline — no network, no AIAgent. Uses explicit test roots; production resolves Storage.
 Covers the brain-mcp-side surface (deposit + digest + by-role grouping + rotate). The agent-side reflect
 (AIAgent skip_memory=False per role) is verified separately (reflux-v2-design.md §6 / live).
 
@@ -27,7 +27,10 @@ def check(name, cond, detail=""):
 def main():
     import importlib
     d = tempfile.mkdtemp()
-    os.environ["HERMES_HOME"] = d
+    os.environ["OC_MEMORY_ROOT"] = os.path.join(d, "memory")
+    os.environ["OC_CURATED_MEMORY_ROOT"] = os.path.join(d, "curated")
+    os.environ["OC_PROJECTS_ROOT"] = os.path.join(d, "projects")
+    os.environ["OC_REFLUX_DIR"] = os.path.join(d, "reflux")
     usage_ledger = os.path.join(d, "usage.jsonl")
     os.environ["OC_USAGE_LEDGER"] = usage_ledger   # 漏斗埋点(ADR 0056)隔离到临时账本 + 可断言
     import reflux
@@ -47,7 +50,7 @@ def main():
     check("deposit 持久化成功(项目记忆,scope=project)", r.get("persisted", {}).get("ok") is True,
           str(r.get("persisted"))[:60])
     mem_file = os.path.join(d, "memory", "one-creator", "memory.md")
-    check("deposit 写进 hermes-home/memory/<slug>/memory.md(中心 Memory truth)",
+    check("deposit 写进显式测试 Memory 根(生产 truth 由 Storage Catalog 解析)",
           os.path.isfile(mem_file) and "plan_commit" in open(mem_file, encoding="utf-8").read())
     check("deposit 排进每周待回放队列", r.get("queued", {}).get("ok") is True)
     pending = reflux._pending_path()
@@ -112,7 +115,9 @@ def main():
     check("rotate 后 by-role 空", reflux.build_digest_by_role() == {})
 
     shutil.rmtree(d, ignore_errors=True)
-    os.environ.pop("HERMES_HOME", None)
+    for key in ("OC_MEMORY_ROOT", "OC_CURATED_MEMORY_ROOT", "OC_PROJECTS_ROOT",
+                "OC_REFLUX_DIR", "OC_USAGE_LEDGER"):
+        os.environ.pop(key, None)
 
     ok, n = sum(results), len(results)
     print(f"\n== {ok}/{n} checks passed ==")

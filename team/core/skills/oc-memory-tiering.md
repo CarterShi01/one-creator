@@ -1,29 +1,24 @@
 ---
 name: oc-memory-tiering
-description: OC 记忆分层原则(大脑当索引不是仓库):跨项目/共享记忆 vs 项目自己 repo vs 每只手原生记忆 vs 待建的 runlog 层,该写哪一层、什么值得"上浮"进大脑。任何要往 memory 写东西、或 Claude Code auto memory 提醒"要不要记住"时先读这个,判断该落本地 memory 还是走 /learn 分流到 OC 项目记忆——不要同一条同时塞两处。原是 CLAUDE.md 常驻段,渐进式暴露重设计(2026-08-07)搬到这里按需读。
-version: 1.0.0
+description: OC 记忆分层原则:Storage 中心 Memory、项目 repo、各 Hand/Provider 原生记忆与 runlog 各归其位。任何 memory 写入前先判断 authority，不将 Hermes Provider Memory 当作 OC Memory。
+version: 2.0.0
 license: internal
 metadata:
   hermes:
     tags: [memory, architecture, system]
 ---
 
-## 记忆分层(大脑当索引,不是仓库)
+## 记忆分层
 
-不是所有手的决策/记忆都塞进大脑。大脑记忆(`hermes-home/memories` 的 MEMORY.md / USER.md)是
-**有界、精选**的快照(Hermes 每轮注入系统提示、有字数上限),只放:跨项目长期有效的高层事实、
-用户画像、全局约定,以及**指针**——指向详情在哪。详情各归其位:
-- project 级关键决策 → 该项目**自己的 repo**(随代码走,不进大脑)
-- 每只手的原生记忆   → 各自项目内的位置;大脑不强行合并
-- 对话/运行细节       → 🚧 **待建**(拟落 `hermes-home/memories/runlogs/`,runlog-export 尚未实现)。
-  意图与目标见 [`docs/briefs/memory-plane-intent-and-goals.md`](docs/briefs/memory-plane-intent-and-goals.md),
-  当前卡在哪见 [`docs/TODO.md`](docs/TODO.md)。**在它建起来之前,这一档没有落点** ——
-  别按"已经在自动归档"来推理。
+不是所有 Hand 的决策/记忆都塞进 Brain，更不能塞进 Hermes Home 当作共享真相。
 
-只有"会改变未来跨任务决策"的高价值结论才**上浮**进大脑(例:某只手在某条件下不可靠、
-某约定全局适用、用户的硬偏好);其余留在原文件,大脑用指针引用。**联邦记忆,引用而不吞并。**
+- 跨项目、跨 Hand 的精选事实/用户偏好/全局约定 → Storage `memory.global`。
+- 项目共享经验 → Storage `project.memory`，经 Brain `learn_deposit` 写入。
+- 与代码强绑定的架构决策 → 项目自己的 repo。
+- 每只 Hand 的本地 auto-memory → 各自原生配置根，不自动并入 OC。
+- Hermes `provider.hermes.home/memories` → Provider 私有 continuity/策展输入；Brain 可读取精选 `MEMORY.md`/`USER.md`，但它们不是 OC Memory authority。
+- 会话/runlog → 对应 Provider/Hand 的运行记录；需跨手共享时只上浮结论或指针。
 
-Claude Code auto memory 若提醒"要记到记忆中么":只关于本机/本手偏好的留给 Claude Code 本地记忆;
-需要跨机器、跨手、跨会话共享的项目经验,提醒用户改走 `/learn` 分流,或明确调用 `learn_deposit`
-写入 OC 项目 memory。不要把同一条同时塞进本地 memory 和 OC memory。
+只有“会改变未来跨任务决策”的高价值结论才上浮到 OC Memory；其余留在原位，OC 存指针。**联邦记忆，引用而不吞并。**
 
+Claude Code/Codex 原生 memory 若值得跨机器、跨手、跨会话共享，改走 `/learn` 或明确调用 `learn_deposit`。不要把同一条同时写进本地 memory 和 OC Memory。

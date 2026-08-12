@@ -12,7 +12,7 @@
 - **Agent/Role**:`agent://<name>`,Team 的逻辑身份,不是 Hand。Agent/Engine 的增删改交 `team-builder`。
 - **Component**:`infra://<name>`,只含 mechanism/hardware/account。
 
-Hermes Card 分派给 Role，Role 的 Engine/Hand 绑定选择执行席位，Machine 由 Hand 推导。你不得把
+Backlog Card 分派给 Role，Role 的 Engine/Hand 绑定选择执行席位，Machine 由 Hand 推导。你不得把
 MachineRef 复制进 Card 或 WorkItem。
 
 ## 真相源与工具

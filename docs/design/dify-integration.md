@@ -35,7 +35,7 @@ Dify 节点是同一引擎上下文内的内联 LLM/代码(单 app 引擎内编�
 
 | | 在哪一层 | 路由面感知? |
 |---|---|---|
-| **OC kanban-workflow**(yaml→卡) | L1 编排(骑 Hermes) | ✅ 路由面按 role 路由 |
+| **OC kanban-workflow**(yaml→卡) | Brain 规划→Backlog Card DAG | ✅ 路由面按 role 路由 |
 | **手内 workflow**(如 CC `.claude/workflows/`) | L2 手 loop **内** | ❌ 执行不感知,当 1.5 公民资产(见 [`capability-materialization.md`](capability-materialization.md)) |
 | **Dify-workflow-as-MCP** | L3 叶子工具 | ❌ 当 MCP 工具条目 |
 

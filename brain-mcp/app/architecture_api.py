@@ -1,4 +1,4 @@
-"""brain-mcp · architecture_api —— 系统全景模型的查询面(只读)。
+"""brain-mcp · architecture_api —— 系统全景与基础设施图的查询面(只读)。
 
 `/brain <自然语言>` 与座舱行动窗口的**第一落点**:先问「这是什么、归哪根轴、canon 在哪、
 谁管、代码在哪」,认出来了就直接回答并转派;认不出来才走原来的路。
@@ -8,6 +8,9 @@
     architecture_map()        这个系统由什么组成          → 六轴全景
     architecture_locate(x)    X 是什么 / 归哪 / 谁管       → 一次答清 5 个问题
     architecture_impact(x)    改 X 要动哪些地方            → 沿边走一跳的清单
+
+Infra 域另以同一入口注册一个 `infra_query`：它仍只读取 Infra 自己的声明图，
+这里仅承担无歧义加载与一次性 MCP 注册，不复制模型或查询实现。
 
 ## 只读,没有写口(刻意的)
 
@@ -27,7 +30,7 @@ def _api():
 
 
 def register(mcp, *, io, persona=None):
-    """三个只读查询动词改由 `ArchitectureManager` 反射注册(ADR 0103 · A-4)。
+    """注册 Architecture 三件与 Infra 单一图查询(ADR 0103/0114)。
 
     **description 逐字未变** —— 工具的文案来自方法 docstring,而模型读的就是它。
     迁移期把原文整段搬进了 `architecture/manager.py`,这里不再留第二份。
@@ -38,5 +41,8 @@ def register(mcp, *, io, persona=None):
     """
     import citizen_reflect as reflect
     from architecture.manager import ArchitectureManager
+    InfraManager = _repo.infra_manager()
 
-    return set(reflect.register_tools(mcp, ArchitectureManager, io=io))
+    registered = set(reflect.register_tools(mcp, ArchitectureManager, io=io))
+    registered.update(reflect.register_tools(mcp, InfraManager, io=io))
+    return registered

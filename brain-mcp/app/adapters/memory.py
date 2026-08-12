@@ -28,7 +28,7 @@ def _tools():
 def index(slug=None):
     """记忆索引——**只有名字与大小,没有正文**。
 
-    ⚠ **源不在 ≠ 源为空**:记忆根不存在(本机无 hermes-home)时**抛错**,
+    ⚠ **源不在 ≠ 源为空**:Storage Memory 根不存在时**抛错**,
     让 probe 标 `ok:false`,而不是安静地返回空列表。
     安静的空 = "以为在感知、其实探头死了"(ADR 0059 `gateway_scrape` 死件的同型)。
     """

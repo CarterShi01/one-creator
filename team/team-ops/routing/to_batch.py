@@ -9,7 +9,7 @@ eval, run the assignee profile over the card and check the deliverable.
 Usage:  python3 to_batch.py <probe.csv> <out.jsonl>
 Then (on a live Hermes container):
   python3 batch_runner.py --dataset_file=<out.jsonl> --run_name=route_eval   # + cto profile/distribution
-  python3 score_native.py <probe.csv> --mode native                          # score the assignees
+  python3 score_native.py <probe.csv>                                       # score the assignees
 """
 import csv, json, sys
 
@@ -26,4 +26,4 @@ with open(out, "w", encoding="utf-8") as f:
             "expected_role": (r.get("expected_role") or "").strip(),
         }, ensure_ascii=False) + "\n")
         n += 1
-print(f"to_batch: {n} 行 → {out}(喂 batch_runner;assignee 用 score_native --mode native 打分)")
+print(f"to_batch: {n} 行 → {out}(喂 batch_runner;assignee 用 score_native classify 打分)")

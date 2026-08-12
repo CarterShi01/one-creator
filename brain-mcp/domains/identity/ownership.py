@@ -5,7 +5,8 @@
 有些资源的真相源不在 OC 手里:
   · **cron job** —— 真相源是 hermes-agent 的 `cron.jobs`(`jobs.json`),
     webui 与 OC 是两个**平级消费者**;上游的 `create_job()` 只收七个参数。
-  · 将来的看板卡等同理。
+
+Card/DAG 不用本旁表：它们在 OC Backlog，owner 由 WorkItem 绑定派生。
 
 给上游的数据结构塞一个 OC 私有字段,会破 ADR 0033 的反腐层纪律(「全 OC 只有
 `hermes_native` 认识 Hermes 的包」),而且上游一次升级就可能把它洗掉 —— 那时归属**静默丢失**,
@@ -15,14 +16,14 @@
 
 ## 落点与平台表同级
 
-`$HERMES_HOME/_platform/ownership.json`。理由同 `users_store`:它是**跨用户**的事实
-(谁拥有什么),不能住在任何一个用户家里 —— 住进去那个用户就能改别人的归属。
+物理地址由 Storage Catalog 的 `platform.ownership` 提供。它是**跨用户**的事实
+(谁拥有什么),不能住在任何一个 principal scope 里 —— 住进去那个用户就能改别人的归属。
 
 ## 语义
 
 - `owner_of(kind, id)` → `str | None`。**None = 未归属**,不是"属于创始人"。
   调用方据此决定处置(通常是:不出现在任何人的列表里)。这条不能松:
-  一旦把未归属兜底成某个人,回填漏掉的那些就会静默出现在他名下。
+  一旦把未归属兜底成某个人，写入契约的错误就会被静默掩盖。
 - `claim` 幂等;`release` 用于资源被删时清账,不清也只是留一条孤儿记录(无害)。
 """
 import json

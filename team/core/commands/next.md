@@ -1,7 +1,7 @@
 ---
 description: "把当前需要人的事压缩成可决项:先对账,再给出现在该你处理的人工卡/HITL/验收"
 argument-hint: "(通常直接回车即可)"
-# surfaces 退役(flat-artifact-kinds):投哪些手 = capability catalog 的 hand label + hands.yaml capability-matrix,不再写 frontmatter。绝不物化进 Hermes:动词在 Hermes 是原生。
+# surfaces 退役(flat-artifact-kinds):投哪些手 = capability catalog 的 hand label + hands.yaml capability-matrix,不再写 frontmatter。Hermes 直接使用同一 Brain MCP 面，不生成 slash command。
 ---
 
 # /next — 现在轮到你什么
