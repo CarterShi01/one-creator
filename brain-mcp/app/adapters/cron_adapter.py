@@ -1,41 +1,56 @@
-"""brain-mcp · projection/adapters/cron — 定时任务只读适配器(ADR 0083 配套)。
+"""brain-mcp · projection/adapters/cron -- read-only adapter over
+scheduled jobs.
 
-真相源:**hermes-agent 的 `cron.jobs`**(webui 的 `/api/crons` 读的是同一份 ——
-`from cron.jobs import list_jobs`)。OC 与 webui 是这份数据的两个平级消费者,互不依赖。
+Source of truth: **hermes-agent's `cron.jobs`** (the webui's
+`/api/crons` reads the exact same data via `from cron.jobs import
+list_jobs`). OC and the webui are two peer consumers of this data, with
+no dependency between them.
 
-回答的问题是「**系统在我不看的时候自己在干什么**」:哪些 job 在排期、下次何时跑、
-上次跑成什么样。这是创始人必须看得见的产能事实,却是 Cockpit 目前完全没有的一块。
+The question this answers is "**what is the system doing on its own
+while I'm not watching**": which jobs are scheduled, when each runs
+next, and how the last run went. This is a capacity fact the founder
+needs visibility into, and one Cockpit currently has none of.
 
-★ 本模块【只读】,**永不写** —— 投影层的职责就是投影,写动作不该藏在这里。
-`selftest_projection_board.py` 静态守着这条(本文件里出现 create/update/delete/run_job 即红)。
+This module is **read-only, and never writes** -- the projection layer's
+job is to project, and write actions have no business hiding in here.
+`selftest_projection_board.py` statically enforces this (any
+create/update/delete/run_job appearing in this file fails the check).
 
-座舱的 cron 读写面在别处:`native/cron/cron_tools.py` + `intent/cockpit/cron_api.py`,
-经 `CRON_INTENTS` 闸门、founder 座舱专属。正文(prompt/script)的过滤仍在
-`kernel/boundary/egress.py::cron_job` 做(构造式白名单)—— **快照永远只有元数据**,
-正文只从按需详情出(同 ADR 0083 的 `kanban_card`)。
+Cockpit's cron read/write surface lives elsewhere:
+`native/cron/cron_tools.py` + `intent/cockpit/cron_api.py`, gated by
+`CRON_INTENTS` and exclusive to the founder's cockpit. Body content
+(prompt/script) filtering still happens in
+`kernel/boundary/egress.py::cron_job` (a constructive allowlist) -- **the
+snapshot only ever carries metadata**, and body content only comes out
+through on-demand detail views (same pattern as `kanban_card`).
 """
 import _repo
 
 
 def _jobs():
     _repo.ensure_brain_mcp()
-    # 经反腐层(ADR 0033)取,不直 import cron —— 全 OC 只有 hermes_native 认识 Hermes 的包。
+    # fetched through the anti-corruption layer, never a direct `import cron` -- across all of OC, only hermes_native is allowed to know Hermes's package.
     import hermes_native
     return hermes_native.cron_jobs()
 
 
 def jobs(include_disabled=True):
-    """全部 cron job 原样返回(裁剪归 egress)。
+    """Returns every cron job as-is (redaction is egress's job).
 
-    **默认带上 disabled 的**:一个被关掉的 job 恰恰是最需要被看见的 —— 「我以为它还在跑」
-    是最贵的那类误解。UI 上把它标成 disabled,而不是让它从列表里消失。
+    **Disabled jobs are included by default**: a job that's been turned
+    off is exactly the one that most needs to stay visible -- "I thought
+    it was still running" is the most expensive kind of
+    misunderstanding. The UI marks it disabled instead of letting it
+    vanish from the list.
 
-    cron 不可达 → **抛**(由 `probe()` 兜成 `sources.cron.ok=false`)。刻意不返回 `[]`:
-    空列表 = "查过了,一个 job 都没有",与"查不了"是两回事。
+    cron unreachable -> **raises** (caught by `probe()` and turned into
+    `sources.cron.ok=false`). Deliberately never returns `[]`: an empty
+    list means "checked, and there are zero jobs," which is a different
+    fact from "couldn't check."
     """
     J = _jobs()
     got = J.list_jobs(include_disabled=include_disabled)
-    # list_jobs 可能给 dataclass/对象;统一成 dict 再交给 egress(它只认 .get())。
+    # list_jobs may hand back a dataclass/object; normalize to dict before handing off to egress (which only understands .get()).
     out = []
     for job in (got or []):
         if isinstance(job, dict):
@@ -43,6 +58,6 @@ def jobs(include_disabled=True):
         elif hasattr(job, "__dict__"):
             out.append(dict(vars(job)))
         else:
-            # 认不出的形状**跳过**,不塞占位 —— 半个 job 比没有 job 更误导人。
+            # an unrecognized shape is **skipped**, never padded with a placeholder -- a half-populated job is more misleading than no job at all.
             continue
     return out
