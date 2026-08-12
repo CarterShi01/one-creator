@@ -3,8 +3,9 @@ import { teamPortalFixture } from "./fixture.team";
 
 type InfraFixtureGroup = {
   category: InfraGroup["category"];
-  // 两个关系派生字段在 fixture 里**可省** —— `fixtureInfra` 补空数组缺省,
-  // 否则 ~50 条字面量每条都要加两行噪音。
+  // two relation-derived fields are optional in fixture data — the infra
+  // builder fills empty-array defaults, or every one of ~50 literals would
+  // need two extra noise lines
   items: (Omit<InfraCapability, "ref" | "expectations" | "impacted_capabilities">
     & Partial<Pick<InfraCapability, "expectations" | "impacted_capabilities">>)[];
 };
@@ -13,9 +14,10 @@ function fixtureInfra(groups: InfraFixtureGroup[]): InfraGroup[] {
   return groups.map((group) => ({
     ...group,
     items: group.items.map((item) => ({
-      // 两个关系派生字段给缺省,fixture 的 ~50 条字面量因此不必逐条改。
-      // 缺省是**空数组**,而空 `expectations` 恰好就是"没人看着"—— 在 fixture 里
-      // 那是真话:样本数据本来就没跑过体检。个别条目下面显式给了样本值。
+      // the two relation-derived fields default so ~50 literals need not each be
+      // edited; the default is an empty array, and empty expectations happens
+      // to mean "nobody is watching," which is true of sample data that never
+      // ran a health check — a few entries below give explicit sample values
       expectations: [],
       impacted_capabilities: [],
       ...item,
@@ -25,20 +27,17 @@ function fixtureInfra(groups: InfraFixtureGroup[]): InfraGroup[] {
 }
 
 /**
- * M1 fixture —— 真数据样本(非 lorem)。
+ * The M1 fixture: real data samples, not lorem ipsum, drawn from the repo's
+ * own truth sources.
  *
- * 取值来源(one-creator repo 的真相源,截至 2026-07-26):
- *   focus / messages / intents  ← dumper/fixtures/populated.json(decision_queue · work_pipeline · cost)
- *   projects                    ← Project declarations + Storage project.registry
- *   team                        ← team/core/roster.yaml(37 角色,division 实际分布)
- *   infra                       ← infra/core/(Machine/Hand/Component)+ infra/infra-ops/infra_view.py
+ * Normalization notes, left for the backend adapter, not frontend work: the
+ * infra scanner emits English keys while the contract's InfraCategory is a
+ * fixed enum — the mapping happens on the API side, and the frontend
+ * consumes the contract shape; a presence field is a free-text note upstream
+ * but a boolean in the contract, normalized the same way.
  *
- * 口径注记(留给后端 adapter,不是前端的活):
- *   · infra_view.py 出的是英文 key(machine/hand/mechanism/hardware/account 与 scheduling/…),
- *     契约 §3 的 InfraCategory 是中文枚举 —— **映射在 /api/cockpit 侧做**,前端按契约消费。
- *   · system.yaml 的 presence 是字符串备注,契约是 boolean —— 同样由 adapter 归一。
- *
- * M6 会用 `GET /api/cockpit` 替掉本文件;在那之前它是唯一数据源。
+ * A live cockpit API endpoint will replace this file; until then it is the
+ * sole data source.
  */
 export const fixture = {
   generated_at: "2026-07-26T02:10:00+08:00",
@@ -64,18 +63,22 @@ export const fixture = {
     notdoing: ["飞书推送", "秒级实时", "work 看板实时同步"],
   },
 
-  // 领域层(ADR 0076)—— 注意力的**分母**。**七条,与私域 `goal/core/areas.yaml` 一一对应**。
+  // the area layer, the denominator of attention: seven entries, matching the
+  // private-side areas declaration one for one.
   //
-  // ★ 不裁成"够跑分支就行"的四条:领域数是**恒定尺寸**本身(ADR 0062 第一约束),
-  //   七个域就是七张卡。fixture 只放四条会让离线态看起来像"这一层还没建完",
-  //   而它恰恰是这一层最该被一眼看见的性质。
+  // not trimmed down to "just enough to exercise a branch": the area count
+  // is a fixed size in its own right, so seven areas means seven cards. A
+  // fixture with only four would make the offline state look like this layer
+  // is unfinished, when a fixed count is exactly the property it most needs
+  // to make visible at a glance.
   //
-  // 各自仍分担一条渲染分支:
-  //   venture   —— 有实际份额 + 高错配(带色的错配)
-  //   amplifier —— **actual_share: null**(私域算不出来)→ 显示「—」而不是 0
-  //   network / runway / health —— **配额 0 + 有一等对象但零项目**(objects_backed: false)
-  //                声明先落地、底座还没有 —— 这正是 areas.yaml 迁移纪律要看见的那个洞
-  //   learning  —— status: paused(折叠区那条分支)
+  // each entry still carries its own render branch: one has an actual share
+  // with high mismatch (colored mismatch); one has a null actual share
+  // (uncomputable on the private side), rendered as a dash rather than zero;
+  // three have zero budget with first-class objects but no backing project
+  // (objects_backed: false) — a declaration landed before any project backs
+  // it, exactly the gap the areas migration discipline needs to surface; one
+  // is paused (the collapsed-section branch)
   areas: [
     {
       slug: "venture", title: "创业变现", budget: 50,
@@ -161,10 +164,10 @@ export const fixture = {
     },
   ],
 
-  // 目标层(ADR 0073 建,0076 瘦身:**不再持有 budget/份额**)。三条各走一条分支:
-  //   first-3-users     —— 正常在跑,有项目挂着
-  //   explain-every-layer—— **没有项目在做** → "只在嘴上的目标"那条分支
-  //   weekly-intake     —— horizon 已过期(到期措辞那条分支)
+  // the goal layer no longer holds budget/share. Three entries, three
+  // branches: one running normally with a project attached; one with no
+  // project working on it, the "goal in name only" branch; one with an
+  // expired horizon, the overdue-wording branch
   goals: [
     {
       slug: "first-3-users", title: "拿到 3 个外部真实用户", area: "venture",
@@ -191,7 +194,7 @@ export const fixture = {
     },
   ],
 
-  // 后端已按 severity desc 预排;前端不重排(§7)
+  // the backend pre-sorts by severity descending; the frontend does not re-sort
   messages: [
     {
       id: "gate-4818",
@@ -472,10 +475,12 @@ export const fixture = {
     },
   ],
 
-  // Card 执行子图(ADR 0083)。故意造成多层 + 一张 truncated 图 ——
-  // 截断横幅不能只存在于代码里而从来没被渲染过(只跑正路的验收什么都证明不了)。
-  // 六列看板(ADR 0083)。故意让 triage/todo 各有卡 —— 若它们被归并进 ready,
-  // 这两列会空掉,视觉基线立刻能看出来。
+  // the card execution subgraph: deliberately multi-level plus one truncated
+  // graph, since a truncation banner that exists only in code and is never
+  // rendered proves nothing — a happy-path-only fixture proves nothing.
+  // the six-column board: deliberately gives triage and todo their own
+  // cards, so that if they were ever merged into ready, those columns would
+  // go empty and the visual baseline would show it immediately
   boards_detail: [
     {
       board: "one-creator/wi_fixture_projection-cockpit",
@@ -500,18 +505,22 @@ export const fixture = {
           { id: "299", title: "跨域主路选型", assignee: "architect", status: "done", run_id: null, lease: null },
         ],
       },
-      // done 列标为已截断 —— 截断横幅不能只存在于代码里而从没被渲染过。
+      // the done column is marked truncated, so the truncation banner is
+      // actually rendered somewhere, not just present in code
       truncated: { triage: false, todo: false, ready: false, running: false, blocked: false, done: true },
       recent_events: [
         { id: 4819, card: "312", kind: "discovery", created_at: "2026-07-25T01:52:00+08:00" },
       ],
     },
     {
-      // Storage Work Unit 与 Backlog project 同址 ⇒ 板上的卡**就是**这个活的卡,
-      //   六列即精确答案,不走子图近似。留一块在 fixture 里,「精确 vs 近似」两条路
-      //   才都被渲染过 —— 只测一条等于另一条从没跑过。
-      //   挂在终态的 wi_fixture_accepted 上:它不进「未收束」计数,
-      //   于是 contracts.spec 已断言的那几个数字一个都不用改。
+      // when the storage work unit and the backlog project are colocated, the
+      // board's card is the exact card, so the six columns are the precise
+      // answer with no subgraph approximation needed. Keeping one such case
+      // in the fixture means both the precise and the approximated paths
+      // actually get rendered — testing only one leaves the other never run.
+      // attached to a terminal work item so it does not enter the
+      // unresolved count, keeping the numbers already asserted elsewhere
+      // unchanged
       board: "one-creator/wi_fixture_accepted-workflow",
       cursor: 4830,
       columns: {
@@ -530,10 +539,13 @@ export const fixture = {
     },
   ],
 
-  // 定时任务(快照层 metadata)。第二个 job 刻意 disabled + 带 last_error,
-  // 覆盖「关掉的 job 仍要被看见」与「错误已剥路径」两条。
-  // 正文与运行历史不在这里 —— 它们是按需拉的,离线模式下点开详情会失败,这是预期的。
-  // 笔记索引(ADR 0090)。只放路径,**没有正文** —— 快照恒 metadata-only。
+  // scheduled jobs, snapshot-layer metadata. The second job is deliberately
+  // disabled with a last_error, covering both "a disabled job must still be
+  // visible" and "the error has had its path stripped."
+  // bodies and run history are not here — they are fetched on demand, and
+  // opening detail in offline mode is expected to fail.
+  // the notebook index: paths only, no bodies, since the snapshot is always
+  // metadata-only
   notebook: [
     { name: "daily/2026-08-04.md" },
     { name: "knowledge/role-capability-map.md" },
@@ -575,10 +587,13 @@ export const fixture = {
       truncated: false,
     },
     {
-      // 第三张图**刻意独立于 318**:看板按 WorkItem 切分后,状态→列的映射由前端
-      // `boardFromGraph` 做,而 triage / todo 两列**只有图里带这两个状态才验得到**。
-      // 不塞进 318 —— 那张图同时被「运行详情」与多条视觉基线渲染,往里加节点会连带
-      // 改掉一堆与本守卫无关的断言(实测:子图节点数 4→6,五条基线全红)。
+      // the third graph is deliberately independent from the other fixture
+      // graph: once the board is split by WorkItem, the status-to-column
+      // mapping is a frontend concern, and the triage/todo columns can only
+      // be exercised if the graph itself carries those statuses. Not folded
+      // into the shared graph, since that one is also rendered by run detail
+      // and several visual baselines — adding nodes there would shift node
+      // counts and break a pile of unrelated assertions
       board: "one-creator/wi_fixture_incident-admission",
       root_id: "315",
       cards: [
@@ -649,8 +664,9 @@ export const fixture = {
     },
   ],
 
-  // ★ 分组键 = **领域**(ADR 0076),与后端 `buildProjects` 一致。
-  //   以前是 `category` —— 那是属性不是归属。前端仍可切回按性质看(镜头)。
+  // the grouping key is area, matching the backend builder. It used to be
+  // category, which is a property, not an ownership — the frontend can still
+  // switch to viewing by property as a lens
   projects: [
     {
       key: "amplifier",
@@ -723,9 +739,10 @@ export const fixture = {
           substrate: "t2",
           description:
             "传统蒙古文方向的 AI 产品(创业线)—— 传统蒙文 ≠ 西里尔,服务端按传统蒙文竖排渲染;多供应商调用、不自训模型;不碰密钥,落地走 worktree。它是 OC 最早的多角色实战场景(1 orchestrator + N worker via 看板的原型)。合规是高压区:民族语言内容监管 · 微信内容安全 · 个人语音数据 · ICP/小程序备案 —— 一律 HITL + 专业 SaaS,不做 agent。",
-          // ★ null = 该项目的看板不在快照里(**不知道**),与上面 one-creator 的真数字、
-          //   以及下面 idea-factory 的真 0 三者并存 —— 前端必须把它们渲染成三种不同的东西。
-          //   没有这条样例,"卡 —" 那条分支就永远没人走过(brief B5 §8 F)。
+          // null means this project's board is absent from the snapshot
+          // (unknown), coexisting with a real nonzero count above and a real
+          // zero below — the frontend must render all three as distinct.
+          // without this case, the dash-card branch would never be exercised
           running: null,
           blocked: null,
           ready: null,
@@ -773,7 +790,7 @@ export const fixture = {
       { key: "product", label: "产品", count: 1 },
       { key: "strategy", label: "战略", count: 1 },
     ],
-    // 资源门户(team-portal-ui.md)——真数据,见 fixture.team.ts
+    // the resource portal uses real data, see fixture.team.ts
     portal: teamPortalFixture,
   },
 
@@ -1156,8 +1173,8 @@ export const fixture = {
     },
   ]),
 
-  // 声明层的结构性问题 —— 与 infra[].health(运行时的红)分开。
-  // 取自 `infra/api.py::graph_findings()` 的真实输出(截至 2026-08-11)。
+  // declaration-layer structural findings, kept separate from infra health
+  // (runtime alerts). Taken from the graph-findings API's real output.
   infraFindings: [
     "declared_by 指向仓内不存在、且未被 gitignore 的路径:infra://notebook → notebook",
     "能力 dify-canary 是 transport:http 但落不到任何 infra 对象",
