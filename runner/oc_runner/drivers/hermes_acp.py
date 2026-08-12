@@ -7,7 +7,7 @@ import time
 
 from .. import gateway_client as GW
 from .. import hitl
-from ..driver import DriverUnavailable
+from ..driver import DriverUnavailable, worker_context_text
 from ..models import DriverHealth
 from ..runlog import RunLog
 
@@ -61,7 +61,7 @@ def _event_text(event):
 
 
 def _build_prompt(card, context, engine="hermes"):
-    ctx_text = context.get("context") if isinstance(context, dict) else ""
+    ctx_text = worker_context_text(context)
     title = card.get("title") or (context.get("title") if isinstance(context, dict) else "") or card.get("id")
     return f"""你是 OC runner 通过 {engine} ACP 执行的一次 card run。
 

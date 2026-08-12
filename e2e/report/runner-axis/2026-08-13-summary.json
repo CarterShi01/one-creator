@@ -1,0 +1,15 @@
+{
+  "suite": "runner-axis",
+  "environment": "core production Brain/Storage with isolated probe WorkItems",
+  "date": "2026-08-13",
+  "results": {
+    "R0": {"status": "pass", "evidence": "same producer key returned one WorkItem"},
+    "R1": {"status": "pass", "evidence": "automated claim returned mode-a only"},
+    "R2": {"status": "pass", "evidence": "capacity 1 claimed one of four; next node saw the other three"},
+    "R3": {"status": "pass", "evidence": "exclusive lease and old run-id fencing held"},
+    "R9": {"status": "pass", "evidence": "production Codex node autonomously claimed an exact durable execution and created the unique marker in its checkpointed worktree; the canary also exposed and fixed Ubuntu AppArmor userns preflight/deployment"},
+    "R10": {"status": "pass", "evidence": "five thin cron wrappers, Provider runtime migration, stable weekly Workflow replay and mode-a/workflow_ref verified"},
+    "R11": {"status": "pass", "evidence": "unauthorized Codex denied; Hermes fallback, owned recovery and preferred seat verified"}
+  },
+  "raw_receipts": "archived outside the repository; this file is the intentionally bounded Git receipt"
+}

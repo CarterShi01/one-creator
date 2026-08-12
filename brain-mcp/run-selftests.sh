@@ -90,7 +90,7 @@ else
   # 用户维度(docs/briefs/user-dimension-implementation-plan.md)。全部纯 stdlib,不碰 hermes_cli
   # → 必须进 vendor-free 子集,否则裸 CI 上跑不到,而它们守的恰恰是**跨用户串台**这类
   #   "不报错、只是把 A 的东西给了 B" 的失败。
-  VENDOR_FREE+=(selftest_users selftest_principal_ctx selftest_work_dispatch selftest_ownership)
+  VENDOR_FREE+=(selftest_users selftest_principal_ctx selftest_work_dispatch selftest_runner_routing selftest_workflow_producer selftest_ownership)
   VENDOR_FREE+=(selftest_runner)
   # 运行期存储面(ADR 0097)。纯 stdlib(sqlite3),不碰 hermes_cli → 必须进 vendor-free 子集:
   # 它们守的是真相源的事务/并发/导出往返,裸 CI 上跑不到就等于没有闸。

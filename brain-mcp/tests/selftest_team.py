@@ -97,13 +97,22 @@ def main():
           str([e["name"] for e in mani["executors"]]))
     check("team_manifest 无 governance 字段(已退役)", "governance" not in mani)
 
-    # 身份与 lifecycle 分开:CTO 归 Hermes 手,但不进外部拉卡面。
+    # 三只 Hand 共用统一 Runner pull/lease 面；Resident lifecycle 只负责产活。
     check("role_hand(dev)=claude-code",
           TEAM.role_hand("dev") == "claude-code", str(TEAM.role_hand("dev")))
     check("role_hand(cto)=hermes",
           TEAM.role_hand("cto") == "hermes", str(TEAM.role_hand("cto")))
-    check("external_executor(cto)=None(resident run 需明确触发)",
-          TEAM.external_executor("cto") is None, str(TEAM.external_executor("cto")))
+    check("dev placement 保持 CC 原生、Hermes 显式 fallback",
+          TEAM.role_placements("dev") == [
+              {"hand": "claude-code", "kind": "native", "priority": 0},
+              {"hand": "hermes", "kind": "fallback", "priority": 1},
+          ], str(TEAM.role_placements("dev")))
+    check("未声明 fallback 的 CTO 只有 Hermes 原生层",
+          TEAM.role_placements("cto") == [
+              {"hand": "hermes", "kind": "native", "priority": 0}],
+          str(TEAM.role_placements("cto")))
+    check("external_executor(cto)=hermes(统一 Runner 候选面)",
+          TEAM.external_executor("cto") == "hermes", str(TEAM.external_executor("cto")))
     rfe = TEAM.roles_for_hand("claude-code")
     check("roles_for_hand(claude-code) 含 dev 不含 cto", "dev" in rfe and "cto" not in rfe,
           f"{len(rfe)} roles")

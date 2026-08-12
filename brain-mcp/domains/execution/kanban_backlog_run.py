@@ -311,6 +311,15 @@ def unblock(task_id, reason=None, expected_run_id=None, board=None, db_path=None
     进不进 ready 由 DAG 下次计算时决定 —— 与 Hermes 版"交给 recompute_ready 判"同义。
 
     守卫:状态必须**仍是** blocked(人读看板到点按钮之间,卡可能已被推走)。
+
+    ⚠️ **不走 `_gate`,是接管动作 —— 同 `cancel` 的道理(实测修复,2026-08-13)**:
+    `block()` 进入 blocked 状态时**已经释放了原持有者的租约**("卡在等人,但这只手的 run
+    已经交回去了"),所以走到这里永远没有一个仍然鲜活的 `(holder, run_id)` 能通过
+    `_gate` 的 `LEASE.verify` —— 之前按 `_gate` 实现,导致 `work_respond` 答完 HITL
+    问题、以及座舱 `kanban_unblock` 手动放行两条**唯一的真实调用路径都必然 no-holder
+    拒绝**,卡答完/点了放行也永远出不了 blocked。安全性同 cancel:来自状态闸(必须仍是
+    blocked,人/答复到达与放行生效之间卡可能已被推走)和"旧持有者的租约早已不在、
+    它的迟到写会被 fencing 拒绝",不是靠再验一次根本不存在的租约。
     """
     card = F.get(task_id, board=board)
     if card.get("error"):
@@ -319,9 +328,13 @@ def unblock(task_id, reason=None, expected_run_id=None, board=None, db_path=None
         return {"ok": False, "stale": True, "status": card.get("status"),
                 "reason": "卡现在是 %s,不是 blocked —— 它已经被推走了,不重复放行"
                           % card.get("status")}
-    bad = _gate(board, task_id, holder, expected_run_id)
-    if bad:
-        return bad
+    # ★ 只 release,不 acquire——同 cancel 的写法。第一版这里 acquire 了一个 admin 租约
+    #   想留痕,结果它一直占着直到 45min TTL 才过期,别的手在那之前完全领不到这张卡
+    #   (release 反而没做):放行了个"放不出去"的 bug。留痕交给 `_write_run_receipt`,
+    #   不需要真的占一把锁。
+    admin_holder = holder or {"user": "system", "hand": "admin"}
+    _lease().release(board, task_id)
+    _write_run_receipt(board, task_id, admin_holder, "unblocked")
     res = F.set_status(task_id, "todo", board=board)
     if not res.get("ok"):
         return {"ok": False, "error": res.get("error")}

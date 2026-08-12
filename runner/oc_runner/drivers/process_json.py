@@ -23,7 +23,7 @@ import subprocess
 import threading
 import time
 
-from ..driver import DriverUnavailable
+from ..driver import DriverUnavailable, worker_context_text
 from ..models import DriverDescriptor, DriverHealth
 from ..runlog import RunLog
 
@@ -38,7 +38,7 @@ def _cfg_get(cfg, *path, default=None):
 
 
 def _prompt(card, context, executor, recovery_answer=None):
-    ctx_text = context.get("context") if isinstance(context, dict) else ""
+    ctx_text = worker_context_text(context)
     title = (card.get("title") or
              (context.get("title") if isinstance(context, dict) else "") or
              card.get("id"))
@@ -149,6 +149,37 @@ class ProcessJsonDriver:
                 env.pop("OPENAI_API_KEY", None)
         return env
 
+    def _codex_sandbox_probe(self, cfg, binary):
+        """Build a no-model preflight for the exact Codex sandbox lane.
+
+        Login health alone is insufficient: Ubuntu/AppArmor or a container
+        runtime can reject bubblewrap user namespaces even though ``codex
+        login status`` is green. Probe before claim so node health/capacity can
+        degrade instead of turning a real Card into a false terminal.
+        """
+        lane = self._lane(cfg)
+        sandbox = str(lane.get("sandbox") or "workspace-write")
+        permission = {
+            "read-only": ":read-only",
+            "workspace-write": ":workspace",
+            "danger-full-access": ":danger-full-access",
+        }.get(sandbox)
+        if not permission:
+            return None
+        command = [binary, "sandbox"]
+        if lane.get("profile"):
+            command.extend(["--profile", str(lane["profile"])])
+        command.extend(["--permission-profile", permission])
+        projects = cfg.get("projects") if isinstance(cfg, dict) else None
+        if isinstance(projects, dict):
+            for spec in projects.values():
+                workdir = spec.get("workdir") if isinstance(spec, dict) else spec
+                if workdir and os.path.isdir(os.path.expanduser(str(workdir))):
+                    command.extend(["--cd", os.path.expanduser(str(workdir))])
+                    break
+        command.extend(["--", "/bin/true"])
+        return command
+
     def health(self, cfg):
         if not self.configured(cfg):
             return DriverHealth(
@@ -172,8 +203,24 @@ class ProcessJsonDriver:
                 self.descriptor.name, type(error).__name__))
         if checked.returncode != 0:
             return DriverHealth(False, "%s CLI is not authenticated" % self.descriptor.name)
+        if self.vendor == "codex":
+            probe = self._codex_sandbox_probe(cfg, resolved)
+            if probe:
+                try:
+                    checked = subprocess.run(
+                        probe, env=self._env(cfg), stdin=subprocess.DEVNULL,
+                        stdout=subprocess.PIPE, stderr=subprocess.PIPE,
+                        text=True, timeout=15, check=False)
+                except (OSError, subprocess.SubprocessError) as error:
+                    return DriverHealth(False, "%s sandbox probe:%s" % (
+                        self.descriptor.name, type(error).__name__))
+                if checked.returncode != 0:
+                    detail = str(checked.stderr or checked.stdout or "").strip()[:300]
+                    return DriverHealth(False, "%s sandbox probe rejected:%s" % (
+                        self.descriptor.name, detail or checked.returncode))
         return DriverHealth(True, detail={"transport": "process-json-v1",
-                                         "binary": resolved})
+                                         "binary": resolved,
+                                         "sandbox_checked": self.vendor == "codex"})
 
     def _command(self, card, cfg, prompt, session_id=""):
         lane = self._lane(cfg)

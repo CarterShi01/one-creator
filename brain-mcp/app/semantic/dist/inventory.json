@@ -1,10 +1,10 @@
 {
   "cockpit_revision": "sha256:e53ddc1a07b012900890e3c8bc41dd2b9114a830aaa8085b0c59b34f1bc8c53b",
   "counts": {
-    "brain_tools": 122,
+    "brain_tools": 123,
     "cockpit_nav_keys": 13,
     "commands": 10,
-    "current_design": 64,
+    "current_design": 65,
     "panel_routes": 18,
     "semantic_cards": 29
   },
@@ -124,6 +124,7 @@
       "work_runner_kick",
       "work_runner_nodes",
       "work_signal",
+      "work_workflow_start",
       "workitem_abandon",
       "workitem_accept",
       "workitem_cancel",
@@ -177,6 +178,7 @@
       "context-layers.md",
       "context-plane.md",
       "control-plane.md",
+      "cron-runner-placement.md",
       "declaration-modules.md",
       "dify-integration.md",
       "domain-resource-protocol.md",
@@ -302,5 +304,5 @@
     ]
   },
   "schema_version": 1,
-  "source_revision": "sha256:0db44a5a23d2a90c977466dd121c0ea54982699b6222733c1a576b2a31f5a925"
+  "source_revision": "sha256:5e197c8f2811effa9cbac90d1341d79eb4e977c3c5c6bfd94d2ab3acabc2dcbc"
 }

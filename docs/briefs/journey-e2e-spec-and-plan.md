@@ -1,6 +1,6 @@
 # 旅程 e2e —— 以测试引导开发的验证面重构
 
-> **状态:** ready-for-implementation
+> **状态:** ready-for-implementation（`J1`/`J6`/`X1` 已实施；`J2–J10`/`X2–X6` 待补）
 >
 > **一句话**:现有 e2e 按**模块**组织(kanban / cc-collab / team-mgmt),
 > 那既不是边界也不是场景,是代码结构。本文加一根正交的**场景轴**(用户旅程),
@@ -8,7 +8,12 @@
 > 因为整套操作的一致性完全依赖每一次执行的精准性,而今天**没有任何东西在测它**。
 >
 > 上位:[`docs/design/verification-plane.md`](../design/verification-plane.md) ·
-> 全景层 L5:[`panorama-e2e-l5-spec-and-plan.md`](panorama-e2e-l5-spec-and-plan.md)
+> 全景层 L5:[`panorama-e2e-l5-spec-and-plan.md`](panorama-e2e-l5-spec-and-plan.md) ·
+> **姊妹篇(2026-08-12 并入)：[`e2e-persona-simulation-redesign.md`](e2e-persona-simulation-redesign.md)** ——
+> 同一个 `journeys/` 目录、同一套 `lib/{llm,calls,budget,noise}.sh` 上加的**第二条轴**：
+> 本文档的 `J/X` 矩阵是**深度优先**(把 `/do`+`/next` 摸穿：并发/跨面/负例)，
+> 那份文档的 `M0–M9` 矩阵是**广度优先**(一个完全不懂的人把十个命令依次摸一遍，
+> 从座舱接入页冷启动开始)。两条轴不重叠，前缀不冲突(`M` 未被本文档使用)。
 >
 > 被测对象:[ADR 0093](../adr/0093-command-surface-v2-do-next-two-faces.md)(`/do` × `/next`)·
 > [ADR 0094](../adr/0094-runner-acp-first-kanban-glue.md)(runner 与待人项)
@@ -235,6 +240,9 @@ ADR 0091 §6.5 把审计列为"仍然保留的五件事"之一,但它现在的�
 | **J10** | **交叉** | 活干完 → 验收 → 座舱 records 有回执 | 验收闭环 | 小 |
 
 **交叉场景占一半** —— 那正是创始人指出我第一版完全忽略的那一半。
+
+> **M 轴指针**：这张矩阵不覆盖 `/ask`/`/ocgoal`/`/project`/`/result`/`/learn`/`/brain` ——
+> 那六个命令的真手覆盖在 `e2e-persona-simulation-redesign.md` 的 `M0–M9`。
 
 ### 4.5.5 座舱那一侧怎么驱动
 

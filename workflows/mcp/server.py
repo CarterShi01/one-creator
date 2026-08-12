@@ -10,7 +10,7 @@
   · run_workflow(name, inputs)  → dispatch 原语 / 逃生口(给未单独投影的、或泛调用场景;cron 走 --script 不经此)。
   · list_workflows()            → 自省目录(name/description/tags/inputs/shape)。
 
-底座复用 workflows/scripts/workflow.py(不复制引擎);经 subprocess 调,kanban/路由全归原生。
+目录/校验复用 workflows/scripts/workflow.py(不复制引擎)；真跑经 Brain MCP，Storage 写入不落 Hermes。
 作用域:本 mcp 只 bind 给 info-interaction-officer profile(roster),故这些 per-workflow 工具只在该
 profile 生效,不漏给别的 profile。
 
@@ -22,10 +22,12 @@ from __future__ import annotations
 import os
 import subprocess
 import sys
+import uuid
 
 ROOT = os.environ.get("OC_ROOT") or os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 WF_DIR = os.path.join(ROOT, "workflows")
 WF_PY = os.path.join(WF_DIR, "scripts", "workflow.py")
+WF_TRIGGER = os.path.join(WF_DIR, "scripts", "workflow_trigger.py")
 
 try:
     import yaml
@@ -93,18 +95,18 @@ def _tool_specs():
             for c in _catalog() if c.get("trigger") != "cron"]
 
 
-def _run_workflow_core(name, inputs=None, board=None):
-    """Create one WorkItem and start its Hermes root graph."""
+def _run_workflow_core(name, inputs=None, board=None, run_id=None):
+    """Ask Brain to create one WorkItem and start its root graph."""
     c = _find(name)
     if not c:
         return {"error": f"未知 workflow『{name}』。先调 list_workflows 看可用的。"}
-    path = os.path.join(WF_DIR, c["file"])
+    if board:
+        return {"ok": False, "error": "board 已退役：WorkItem unit board 由 Brain 创建，调用方不得指定"}
     sets = []
     for k, v in (inputs or {}).items():
         sets += ["--set", f"{k}={v}"]
-    cmd = [sys.executable, WF_PY, "instantiate", path] + sets
-    if board:
-        cmd += ["--board", board]
+    stable_id = run_id or "%s:manual:%s" % (name, uuid.uuid4())
+    cmd = [sys.executable, WF_TRIGGER, name, "--run-id", stable_id] + sets
     r = subprocess.run(cmd, capture_output=True, text=True, timeout=120)
     return {"ok": r.returncode == 0, "shape": "task-dag", "started": r.returncode == 0,
             "stdout": r.stdout.strip()[-2000:], "stderr": r.stderr.strip()[-1000:] if r.returncode else ""}
@@ -116,8 +118,9 @@ def _make_workflow_tool(spec):
     每个 workflow 一个 → LLM 工具列表里直接按 description 选中(路由面=description),委托 _run_workflow_core。"""
     name = spec["name"]
 
-    def _tool(inputs: dict | None = None, board: str | None = None) -> dict:
-        return _run_workflow_core(name, inputs, board)
+    def _tool(inputs: dict | None = None, board: str | None = None,
+              run_id: str | None = None) -> dict:
+        return _run_workflow_core(name, inputs, board, run_id)
 
     # 唯一化 __name__(避免 FastMCP 内部以函数名建 schema model 时撞名);工具名/描述显式传 add_tool。
     _tool.__name__ = spec["py_name"]
@@ -137,9 +140,10 @@ def build_mcp():
         return {"workflows": _catalog()}
 
     @mcp.tool()
-    async def run_workflow(name: str, inputs: dict | None = None, board: str | None = None) -> dict:
-        """按名创建 WorkItem 并启动其 Hermes root graph。"""
-        return _run_workflow_core(name, inputs, board)
+    async def run_workflow(name: str, inputs: dict | None = None, board: str | None = None,
+                           run_id: str | None = None) -> dict:
+        """按名请求 Brain 幂等创建 WorkItem/root graph；可传稳定 run_id。"""
+        return _run_workflow_core(name, inputs, board, run_id)
 
     # ★per-workflow typed 工具:每个 workflow 一个,description=模板顶层 description
     for spec in _tool_specs():

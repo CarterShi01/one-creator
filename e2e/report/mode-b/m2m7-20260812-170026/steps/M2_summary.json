@@ -1,0 +1,1 @@
+{"ok": false, "rc": 1, "session": "452ff153-4df8-4393-97de-a2898de89c8b", "turns": 34, "tools": ["ToolSearch", "ToolSearch", "ToolSearch", "ToolSearch", "ToolSearch", "ToolSearch", "ToolSearch", "ToolSearch", "ToolSearch", "ToolSearch", "ToolSearch", "Read", "Bash", "Bash", "Read"], "tool_errors": 1, "result": "", "persona": "junior-dev"}

@@ -180,6 +180,22 @@ def main():
           LEASE.held_by(BOARD, own) is None)
     check("[⑨'] 卡落 blocked", F.get(own, board=BOARD)["status"] == "blocked")
 
+    # ── ⑨'' ★ unblock 是接管,不是 _gate(实测修复,2026-08-13)───────────────
+    # block() 已经释放了原持有者的租约,所以 work_respond/kanban_unblock 唯二两条真实
+    # 调用路径永远没有一个仍然鲜活的 holder 可传 —— 之前误用 _gate 导致两条路径都
+    # 100% no-holder 拒绝,答完 HITL 问题、点了座舱"放行"都放不出 blocked。这里钉死:
+    # 不传 holder(两条真实调用点都是这样调的)也必须放行成功。
+    unblocked = R.unblock(own, reason="hitl.resolved:e2e", board=BOARD)
+    check("[⑨''] ★★ 不带 holder 的 unblock 必须成功(此前 100% no-holder 拒绝)",
+          unblocked.get("ok") is True, unblocked)
+    check("[⑨''] 放行后卡回到 todo/ready(不再是 blocked)",
+          F.get(own, board=BOARD)["status"] in ("todo", "ready"),
+          F.get(own, board=BOARD)["status"])
+    check("[⑨''] ★★★ 放行不留任何租约(第一版曾 acquire 一把 admin 锁忘了放,"
+          "45min 内谁都领不走这张卡)", LEASE.held_by(BOARD, own) is None)
+    check("[⑨''] 状态闸仍生效:非 blocked 卡再放行一次 → stale",
+          R.unblock(own, board=BOARD).get("stale") is True)
+
     # ── ⑩ attachment_get 响亮失败 ─────────────────────────────────────────
     try:
         R.attachment_get(a, "x.png", board=BOARD)

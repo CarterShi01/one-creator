@@ -131,6 +131,44 @@ def resolve_pending(board, card_id, request_id, answer):
     return int(cur.rowcount or 0)
 
 
+def abandon(*, execution_id, board, card_id, owner, runner_id, driver, executor,
+            claim_run_id, state="lost"):
+    """Close a stale active checkpoint after its Card lease is already gone.
+
+    Normal checkpoint writes remain lease-fenced.  Cancellation is the one
+    unavoidable inverse: by the time a Runner observes ``work_alive=false``,
+    the authoritative lease has already disappeared, so requiring that lease
+    would make ``running`` records immortal.  This transition only permits
+    ``cancelled|lost`` and matches the complete immutable execution identity
+    plus the exact old claim token; it cannot mutate the Card or revive work.
+    """
+    if state not in {"cancelled", "lost"}:
+        return {"ok": False, "error": "invalid-abandon-state"}
+    now = _now()
+    with _conn() as conn:
+        with oc_store.txn(conn):
+            row = conn.execute(
+                "SELECT * FROM runner_execution WHERE execution_id=?",
+                (str(execution_id or ""),)).fetchone()
+            if row is None:
+                return {"ok": False, "error": "execution-not-found"}
+            expected = (board, card_id, owner, runner_id, driver, executor,
+                        str(claim_run_id or ""))
+            actual = (row["board"], row["card_id"], row["owner"], row["runner_id"],
+                      row["driver"], row["executor"], str(row["claim_run_id"] or ""))
+            if any(str(left) != str(right) for left, right in zip(actual, expected)):
+                return {"ok": False, "error": "execution-identity-conflict"}
+            if str(row["state"] or "") not in ACTIVE_STATES:
+                return {"ok": False, "error": "execution-not-active",
+                        "state": str(row["state"] or "")}
+            conn.execute(
+                "UPDATE runner_execution SET state=?,updated_at=? WHERE execution_id=?",
+                (state, now, str(execution_id)))
+        closed = conn.execute("SELECT * FROM runner_execution WHERE execution_id=?",
+                              (str(execution_id),)).fetchone()
+    return {"ok": True, "execution": _row(closed)}
+
+
 def acknowledge_terminal(board, card_id, owner, runner_id, claim_run_id):
     """Clear the retry-only terminal outcome after Brain accepted the Card terminal.
 
@@ -165,4 +203,4 @@ def acknowledge_terminal(board, card_id, owner, runner_id, claim_run_id):
 
 
 __all__ = ["ACTIVE_STATES", "STATES", "checkpoint", "latest", "list_active",
-           "resolve_pending", "acknowledge_terminal"]
+           "resolve_pending", "abandon", "acknowledge_terminal"]

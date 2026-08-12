@@ -306,7 +306,7 @@ class WorkItemManager(Manager, owns=[WorkItem], profile="workitem-manager",
            injected=("created_by_ref",),
            idempotent_on=("project_ref", "title", "objective", "goal_refs",
                           "success_criteria", "constraints", "ask", "labels",
-                          "context", "execution_policy", "created_by_ref"),
+                          "context", "execution_policy", "autonomy", "created_by_ref"),
            approval=HumanConfirmation, revalidate=_VALIDATORS, writes=_WRITES)
     def workitem_create(self, project_ref=None, title=None, objective=None,
                         goal_refs=None, success_criteria=None, constraints=None,

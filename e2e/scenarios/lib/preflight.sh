@@ -14,7 +14,13 @@ PF_JUDGE_KEY="${OC_BRAIN_LLM_API_KEY:-local-router-key}"
 PF_PUBLIC_URL="${OC_PUBLIC_COCKPIT:-https://oc.enjoyapier.cloud}"
 
 CAP_COCKPIT=0; CAP_BRAIN=0; CAP_THIN=0; CAP_L2=0; CAP_JUDGE=0; CAP_PUBLIC=0; CAP_BROWSER=0
+CAP_FRESH=0
 declare -A CAP_NOTE=()
+
+# 被测服务 ↔ 它们 bind-mount 进去的源码路径。判据用「最后一次改**这些路径**的提交」
+# 而不是 HEAD —— 否则一条纯文档提交就会误报整套环境过期(假判据比没判据更糟)。
+PF_FRESH_SERVICES="${OC_E2E_FRESH_SERVICES:-oc-brain-mcp-orchestrator oc-brain-mcp-cockpit-bot}"
+PF_FRESH_PATHS="${OC_E2E_FRESH_PATHS:-brain-mcp storage}"
 
 # 只读探活:调一个便宜工具,超时即判死(带 board 避免 project-scoped hang)。
 _pf_mcp() { # <endpoint> <tool> <json>
@@ -61,6 +67,9 @@ preflight_probe() {
     CAP_BROWSER=1; CAP_NOTE[browser]="playwright 可用(cockpit/web/node_modules)"
   else CAP_NOTE[browser]="playwright 不可用 → 浏览器臂 skip"; fi
 
+  # 代码新鲜度(闸,不是探针):跑的是不是磁盘上这份代码
+  preflight_freshness
+
   # 独立 judge 后端(8317 跨 provider 计量端点)—— 与被测 actor(claude -p 订阅)隔离
   if _pf_judge_ping; then
     CAP_JUDGE=1; CAP_NOTE[judge]="judge 后端 $PF_JUDGE_MODEL@8317 可用(独立于被测 actor)"
@@ -71,6 +80,74 @@ preflight_probe() {
     CAP_JUDGE=1; CAP_NOTE[judge]="⚠ router 不可用 → 降级 claude 独立会话判分(同厂,独立性打折,如实标注)"
     export OC_JUDGE_BACKEND=claude
   else CAP_NOTE[judge]="judge 后端不可用 → 自动判分将 skip(仍出硬断言矩阵)"; fi
+}
+
+# ── 代码新鲜度:跑的是不是磁盘上这份代码 ──────────────────────────────────
+#
+# 容器 bind-mount 源码,但**不热重载** —— 进程比源码老 = 你测的是旧代码。
+#
+# 2026-08-12 实测教训:`brain-mcp` 跑着 8 小时前启动的进程,而当天 06:33 有一次
+# **改 Storage 语义**的提交;前半程测试结论全部作废、重跑。
+# `cockpit/DEPLOY.md` 的排障表里早有「跑的是旧进程」这一条(还注明历史上出现过两次),
+# **e2e 一直没有继承这条判据** —— 这个函数就是来补它的。
+#
+# 它是**闸不是探针**:其余 CAP_* 探不到就 skip 场景;这一条不满足意味着**已跑的结论不可信**,
+# 所以默认让编排器停下来。`OC_E2E_ALLOW_STALE=1` 可显式豁免,但报告里必须如实标注。
+preflight_freshness() {
+  local repo src_ct src_when svc started started_ct stale=() missing=()
+  repo="$(cd "$PF_E2E/.." && pwd)"
+
+  # 判据用**文件 mtime**,不用 `git log` 的 commit 时间。
+  # commit 时间是坏判据:`git checkout` 到旧分支、`git rebase` 改写 committer 时间,
+  # 都会让它与「进程加载的到底是哪份字节」脱节(2026-08-12 实测:一次 rebase 就让本闸误报)。
+  # mtime 才贴近真问题 —— 进程 import 那一刻,磁盘上是什么。
+  #
+  # ⚠️ 它仍会**过触发**:git 操作会在内容没变时碰 mtime。这是**故意接受**的不对称:
+  #   · 假阳性的代价 = 一次 `docker compose restart`(约 10 秒,零风险)
+  #   · 假阴性的代价 = 整轮测试结论作废(2026-08-12 真发生过,数小时)
+  # 代价差三个数量级,所以宁可过触发。**不要**为了"少弹一次"把它改回 commit 时间。
+  src_ct="$(cd "$repo" && find $PF_FRESH_PATHS \
+             \( -name __pycache__ -o -name '*.pyc' -o -name .gen \) -prune -o \
+             -type f -printf '%T@\n' 2>/dev/null | sort -rn | head -1 | cut -d. -f1)"
+  if [ -z "$src_ct" ]; then
+    CAP_NOTE[fresh]="扫不到源码文件($PF_FRESH_PATHS)—— 无法判断新鲜度"
+    return
+  fi
+  src_when="$(date -d "@$src_ct" '+%m-%d %H:%M' 2>/dev/null || echo "@$src_ct")"
+
+  command -v docker >/dev/null 2>&1 || {
+    CAP_NOTE[fresh]="无 docker —— 跳过新鲜度判断(非容器部署?)"; return; }
+
+  for svc in $PF_FRESH_SERVICES; do
+    started="$(docker inspect -f '{{.State.StartedAt}}' "$svc" 2>/dev/null)"
+    [ -n "$started" ] || { missing+=("$svc"); continue; }
+    started_ct="$(date -d "$started" +%s 2>/dev/null || echo 0)"
+    [ "$started_ct" -lt "$src_ct" ] && stale+=("$svc($(date -d "@$started_ct" '+%m-%d %H:%M' 2>/dev/null))")
+  done
+
+  if [ ${#missing[@]} -gt 0 ]; then
+    CAP_NOTE[fresh]="服务不在:${missing[*]} —— 栈没起全,先起栈"
+    return
+  fi
+  if [ ${#stale[@]} -gt 0 ]; then
+    CAP_NOTE[fresh]="⚠ 进程早于源码改动($src_when):${stale[*]} —— 可能测的是旧代码,重启一次最省事"
+    return
+  fi
+  CAP_FRESH=1
+  CAP_NOTE[fresh]="进程不早于源码最后改动($src_when)—— 测的是当前代码"
+}
+
+# 闸:不新鲜就让编排器停下(显式豁免除外)。返回非零 = 别往下跑。
+preflight_require_fresh() {
+  [ "$CAP_FRESH" = 1 ] && return 0
+  if [ "${OC_E2E_ALLOW_STALE:-0}" = 1 ]; then
+    echo "⚠️  OC_E2E_ALLOW_STALE=1 —— 明知不新鲜仍继续。**报告里必须标注「测的是旧进程」**" >&2
+    return 0
+  fi
+  echo "⛔ 代码新鲜度闸未过:${CAP_NOTE[fresh]}" >&2
+  echo "   修:cd $(cd "$PF_E2E/.." && pwd) && docker compose restart $PF_FRESH_SERVICES" >&2
+  echo "   或:OC_E2E_ALLOW_STALE=1 显式豁免(结论按旧代码解读)" >&2
+  return 1
 }
 
 _pf_judge_ping() {
@@ -97,5 +174,6 @@ preflight_print() {
   printf "  公网座舱 https %s  %s\n" "$([ $CAP_PUBLIC = 1 ] && echo ✅ || echo ❌)" "${CAP_NOTE[public]}"
   printf "  浏览器  pw     %s  %s\n" "$([ $CAP_BROWSER = 1 ] && echo ✅ || echo ❌)" "${CAP_NOTE[browser]}"
   printf "  judge   8317   %s  %s\n" "$([ $CAP_JUDGE = 1 ] && echo ✅ || echo ❌)" "${CAP_NOTE[judge]}"
+  printf "  代码新鲜度     %s  %s\n" "$([ $CAP_FRESH = 1 ] && echo ✅ || echo ⛔)" "${CAP_NOTE[fresh]}"
   echo "───────────────────────────────────────────────────────"
 }

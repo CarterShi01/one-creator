@@ -1,0 +1,13 @@
+{
+  "ok": false,
+  "card": "TASK-2",
+  "run_id": 2128483522640804719,
+  "sig": "done",
+  "terminal": {
+    "ok": false,
+    "stale": true,
+    "reason": "run superseded — 无租约(未领取或已过期)(无过期写入)"
+  },
+  "stale": true,
+  "reason": "run superseded — 无租约(未领取或已过期)(无过期写入)"
+}

@@ -7,6 +7,33 @@ from typing import Any, Mapping, Protocol, runtime_checkable
 from .models import DriverDescriptor, DriverHealth
 
 
+def worker_context_text(context: Any) -> str:
+    """Return prompt-ready agent context across Brain contract generations.
+
+    Current Brain provides a compiled ``context`` string.  The fallback keeps
+    rolling upgrades safe with the short-lived Backlog response shape that
+    exposed only top-level ``body`` and ``sections``.  Only agent-audience
+    mailbox sections are rendered; human FINDING/ACCEPTANCE stay out.
+    """
+    if not isinstance(context, Mapping):
+        return str(context or "").strip()
+    compiled = context.get("context")
+    if isinstance(compiled, str) and compiled.strip():
+        return compiled.strip()
+    parts = []
+    body = str(context.get("body") or "").strip()
+    if body:
+        parts.append("## Card instructions\n%s" % body)
+    sections = context.get("sections")
+    sections = sections if isinstance(sections, Mapping) else {}
+    for name, label in (("INHERITED", "Inherited context"),
+                        ("NOTES", "Execution notes")):
+        value = str(sections.get(name) or "").strip()
+        if value:
+            parts.append("## %s\n%s" % (label, value))
+    return "\n\n".join(parts)
+
+
 class DriverUnavailable(RuntimeError):
     """The selected runtime cannot safely start a Card on this node."""
 

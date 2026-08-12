@@ -26,6 +26,7 @@ from oc_runner.drivers import hermes_acp  # noqa: E402
 from oc_runner.drivers import process_json as PROCESS  # noqa: E402
 from oc_runner import gateway_client as GW  # noqa: E402
 from oc_runner import registry as REGISTRY  # noqa: E402
+from oc_runner.driver import worker_context_text  # noqa: E402
 
 _results = []
 
@@ -56,6 +57,30 @@ def main():
     base = R.load_config(cfg_path)
     check("load_config 缺文件 → enabled:false", base["enabled"] is False)
     check("load_config 默认 ACP-first", base["engine"] == "hermes" and base["driver"] == "hermes-acp", base)
+    legacy_context = {
+        "body": "RETURN RUNNER_CONTEXT_OK",
+        "sections": {
+            "INHERITED": "upstream handoff",
+            "NOTES": "resume here",
+            "FINDING": "human-only finding",
+            "ACCEPTANCE": "human-only acceptance",
+        },
+    }
+    rendered = worker_context_text(legacy_context)
+    check("Driver 兼容 Backlog raw context:body + agent edges 进入 prompt",
+          all(x in rendered for x in ("RUNNER_CONTEXT_OK", "upstream handoff", "resume here")),
+          rendered)
+    check("Driver context 不混入 human-only FINDING/ACCEPTANCE",
+          "human-only finding" not in rendered and "human-only acceptance" not in rendered,
+          rendered)
+    check("Brain 已编译 context 时优先使用,不重复拼接 raw fields",
+          worker_context_text({"context": "compiled once", "body": "raw duplicate"}) == "compiled once")
+    check("两类 Driver prompt 都不会再生成 Context: None",
+          "Context:\nNone" not in PROCESS._prompt({"id": "t-context"}, legacy_context, "codex")
+          and "Context:\nNone" not in hermes_acp._build_prompt(
+              {"id": "t-context"}, legacy_context),
+          (PROCESS._prompt({"id": "t-context"}, legacy_context, "codex"),
+           hermes_acp._build_prompt({"id": "t-context"}, legacy_context)))
     with open(cfg_path, "w", encoding="utf-8") as f:
         f.write(
             "enabled: true\n"
@@ -248,12 +273,18 @@ def main():
           and not codex_process.configured({}) and not claude_process.configured({}))
     codex_command = codex_process._command(
         {"workdir": "/tmp/work", "assignee": "dev"}, codex_lane, "do it")
+    codex_probe = codex_process._codex_sandbox_probe(
+        {**codex_lane, "projects": {"one-creator": {"workdir": tmp}}}, "codex")
     claude_command = claude_process._command(
         {"workdir": "/tmp/work", "assignee": "dev"}, claude_lane, "do it")
     check("Codex lane只调用稳定exec JSON接口并显式workspace-write",
           codex_command[:3] == ["codex", "exec", "--json"]
           and "--sandbox" in codex_command and "workspace-write" in codex_command
           and "--approve-for-me" not in codex_command)
+    check("Codex lane领卡前用同一profile/workspace policy做无模型sandbox preflight",
+          codex_probe[:2] == ["codex", "sandbox"]
+          and codex_probe[-2:] == ["--", "/bin/true"]
+          and ":workspace" in codex_probe and tmp in codex_probe)
     codex_review_command = codex_process._command(
         {"workdir": "/tmp/work"}, {"drivers": {"codex-exec": {
             "enabled": True, "transport": "process-json-v1", "binary": "codex",
@@ -513,6 +544,75 @@ def main():
           and replay_checkpoints[-1]["state"] == "terminal"
           and replay_checkpoints[-1]["external_handle"]["terminal_outcome"]["result"] == "already done",
           (replay_checkpoints, replay_signals))
+
+    # 12) HITL 投影那一跳失败/重启时，只重交同一个 pending，不重跑外部 Agent。
+    pending_previous = {
+        "execution_id": "exec_pending", "state": "waiting_human", "driver": "hermes-acp",
+        "runner_id": replay_runner_id, "cursor": "4", "pending_request_id": "ap_pending",
+        "pending_answer": None,
+        "external_handle": {
+            "gateway_run_id": "gw_pending",
+            "pending_outcome": {
+                "sig": "blocked", "reason": "install dependency",
+                "hitl_request": {
+                    "request_id": "ap_pending", "kind": "permission",
+                    "question": "install dependency?", "options": [],
+                    "source": "acp", "resume": {"gateway_run_id": "gw_pending"},
+                },
+            },
+        },
+    }
+
+    class PendingReplayMcp:
+        def __init__(self):
+            self.calls = []
+
+        def call(self, tool, arguments=None):
+            arguments = arguments or {}
+            self.calls.append((tool, arguments))
+            if tool == "work_context":
+                return {"context": "must not restart external agent"}
+            if tool == "work_execution_get":
+                return {"ok": True, "execution": pending_previous}
+            if tool == "work_execution_checkpoint":
+                return {"ok": True, "execution": dict(
+                    pending_previous, state=arguments["state"],
+                    external_handle=arguments.get("external_handle") or {},
+                    pending_request_id=arguments.get("pending_request_id"))}
+            if tool == "work_signal":
+                return {"ok": True, "sig": arguments["sig"],
+                        "pending_request_id": arguments.get("request_id")}
+            raise AssertionError(tool)
+
+    pending_mcp = PendingReplayMcp()
+    old_driver_run = hermes_acp.run
+    pending_driver_runs = []
+
+    def forbidden_pending_rerun(*_args, **_kwargs):
+        pending_driver_runs.append(True)
+        raise AssertionError("durable pending projection must not rerun driver")
+
+    hermes_acp.run = forbidden_pending_rerun
+    try:
+        pending_replayed = R._run_card(
+            replay_cfg, pending_mcp,
+            {"id": "t-pending", "title": "pending", "board": "wi_x", "run_id": "r10"},
+            "one-creator")
+    finally:
+        hermes_acp.run = old_driver_run
+    pending_signals = [args for tool, args in pending_mcp.calls if tool == "work_signal"]
+    pending_checkpoints = [args for tool, args in pending_mcp.calls
+                           if tool == "work_execution_checkpoint"]
+    check("HITL 检查点恢复只重交待人项，Driver 零重跑",
+          pending_replayed.get("sig") == "blocked" and not pending_driver_runs
+          and len(pending_signals) == 1
+          and pending_signals[0].get("request_id") == "ap_pending",
+          (pending_driver_runs, pending_mcp.calls))
+    check("HITL 重交前仍保留完整 pending_outcome 与 waiting_human checkpoint",
+          pending_checkpoints[-1]["state"] == "waiting_human"
+          and pending_checkpoints[-1]["external_handle"]["pending_outcome"]
+              ["hitl_request"]["request_id"] == "ap_pending",
+          pending_checkpoints)
 
     # 收尾
     R.CONFIG_PATH = old["CONFIG_PATH"]

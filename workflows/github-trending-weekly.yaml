@@ -9,6 +9,10 @@ trigger:                              # 仅备注;真正注册见 hermes cron(�
   type: cron
   expr: "0 9 * * 1"                   # 每周一 09:00
 
+automation:
+  mode: mode-a
+  allowed_hand_refs: [hand://cc-core, hand://hermes-core]
+
 inputs:
   top_n: 10
   notebook_dir: "/notebook/knowledge/github-trending"

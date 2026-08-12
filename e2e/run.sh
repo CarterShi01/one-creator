@@ -117,6 +117,8 @@ cmd_audit() {  # consistency invariant: every CASES.md id ↔ a runnable tc_; an
   for id in $declared; do grep -q "\b$id\b" "$md" 2>/dev/null || { err "audit: $id runnable but NOT in CASES.md"; rc=1; }; done
   for id in $in_md;   do grep -qx "$id" <<<"$declared" || { err "audit: $id in CASES.md but NO tc_$id"; rc=1; }; done
   [ "$rc" = 0 ] && ok "audit: catalog ↔ harness in sync" || err "audit: DRIFT (fix before commit)"
+  info "audit: 闸 A —— M 轴命令覆盖(代码派生闭集 vs journeys/m*.sh 的 # uses: 声明)"
+  python3 "$HERE/journeys/gate_command_coverage.py" || rc=1
   return $rc
 }
 

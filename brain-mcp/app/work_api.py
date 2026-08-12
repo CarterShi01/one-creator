@@ -82,9 +82,8 @@ def _event_summary(item):
 # **恢复有两种,分开看才不会把能力当成事实:**
 #
 #   · 热恢复 —— live session 还在 → respond 回去,agent 从断点继续。**尽力而为,经常失败。**
-#   · 冷恢复 —— session 没了 → 下次执行体领这张卡时,答复**作为 comment 已经在
-#     `build_worker_context` 里**(vendor `kanban_db.py:215`,最近 30 条)。**这条是免费的**,
-#     是拿 Kanban 当载体捡到的红利,不是设计出来的。
+#   · 冷恢复 —— session 没了 → 下次执行体领这张卡时,答复已经作为 NOTES 边进入
+#     `build_worker_context`。它复用 Card mailbox，不建立 Runner 私有的答复存储。
 #
 # 所以热恢复失败**从来不是错误** —— 冷恢复恒定兜底。返回值只是把发生了什么如实说出来,
 # 静默降级会让人以为 agent 还在跑。
@@ -132,7 +131,7 @@ async def _resume_acp(io, req, option, text):
 async def _resume_cold(io, req, option, text):
     """没有热通道的执行体(人驱动的 CC/Codex 手,以及所有未注册的 source)。
 
-    **什么都不用做** —— 答复已经落成 comment,下一次 `work_context` 天然带上。
+    **什么都不用做** —— 答复已经落进 NOTES,下一次 `work_context` 天然带上。
     显式写出来是为了让"这条路径是有意为之"可见,而不是看起来像漏了一个分支。
     """
     return {"attempted": False, "ok": True, "reason": "cold-resume-via-card-context"}
@@ -151,7 +150,7 @@ def is_stale_request(item, live_run):
 
     ## 它修的洞
 
-    有人在 hermes-webui 里直接 unblock 一张带未答待人项的卡时,**不会**留下 RESOLVED 评论
+    有人在 hermes-webui 里直接 unblock 一张带未答待人项的卡时,**不会**留下 RESOLVED NOTES 块
     —— 那条问题于是永远"未答"。等这张卡将来因为**别的原因**再 blocked,
     它会**诈尸重现**,让人看到一个早就过时的问题然后照着它做判断。
 
@@ -220,6 +219,27 @@ async def scope_visible(io, ctx, project, board, tool):
 
 def register(mcp, *, io, persona=None):
     @mcp.tool()
+    async def work_workflow_start(name: str, run_id: str, inputs: dict | None = None,
+                                  ctx: Context | None = None) -> dict:
+        """幂等启动一个仓库已声明的 mode-a Workflow。
+
+        cron/webhook/Resident sensing 只提交 ``name + stable run_id + inputs``；Brain 在
+        Storage authority 内创建 WorkItem/root DAG 并 best-effort 唤醒 Runner。不能传路径、
+        任意 prompt 或 board，非 mode-a/校验失败的模板一律拒绝。周期任务的 run_id 必须稳定，
+        例如 ``github-trending-weekly:2026-W33``。
+        """
+        if VIEWER.is_anonymous():
+            return VIEWER.deny("work_workflow_start")
+        import workflow_adapter
+        try:
+            return await io(workflow_adapter.instantiate, name, run_id, inputs, VIEWER.resolve())
+        except workflow_adapter.WorkflowProducerError as error:
+            return {"ok": False, "error": str(error), "workflow": str(name or "")}
+        except Exception as error:  # noqa: BLE001 -- do not expose Storage/filesystem internals
+            return {"ok": False, "error": "workflow-runtime-unavailable",
+                    "detail": type(error).__name__, "workflow": str(name or "")}
+
+    @mcp.tool()
     async def work_next(project: str | None = None, board: str | None = None,
                         executor: str | None = None,
                         automated: bool = False, limit: int | None = None,
@@ -248,8 +268,9 @@ def register(mcp, *, io, persona=None):
     @mcp.tool()
     async def work_context(task_id: str, fetch: str | None = None, project: str | None = None,
                            board: str | None = None, ctx: Context | None = None) -> dict:
-        """读一张卡的**完整原生 worker 上下文**(``context`` 字段 = 标题/正文/历次尝试/父卡交接/
-        角色历史/评论 —— 与原生 LLM worker 拿到的一致)+ 结构化字段 + 附件清单。动手前先读。
+        """读一张卡的 worker 上下文。``context`` 是从同一 Backlog Card 编译出的 agent 投影：
+        DESCRIPTION + INHERITED + NOTES；FINDING/ACCEPTANCE 属人侧投影，不进入 worker prompt。
+        返回值同时保留 ``body``/``sections`` 等结构化原生字段。动手前先读。
         要取某个附件的**内容**(text→utf-8,binary→base64):传 ``fetch=<filename>``(远程手读不到
         脑主机 stored_path,brain-mcp 代读再经 MCP 流过来,2MB 上限)。project 自动探测,或显式传。"""
         sc, err = await scope_visible(io, ctx, project, board, "work_context")
@@ -308,7 +329,7 @@ def register(mcp, *, io, persona=None):
         """列出**现在等人处理的待人项**(HITL),跨板、只回你自己的、已扣掉答过的。
 
         这是 `/next` 与 oc-cockpit **共用的同一个读端点** —— 真相源只有一个
-        (Storage Work Unit 的 Backlog Card 与评论),交互触发点有两个(手 / 座舱)。
+        (Storage Work Unit 的 Backlog Card NOTES；旧 comment 只读兼容),交互触发点有两个(手 / 座舱)。
 
         **执行体无关**:一条待人项是 Hermes ACP run 提的(`source=acp`)还是
         CC/Codex 手提的(`source=hand`),形状完全一样;`source` 只影响答复时
@@ -330,7 +351,9 @@ def register(mcp, *, io, persona=None):
         for board_name in visible:
             for card in await io(K.blocked_cards, board=board_name):
                 comments = await io(K.comments_of, card.get("id"), board=board_name)
-                found, _resolved = PENDING.parse(comments)
+                import card_mailbox as MAILBOX
+                notes = await io(MAILBOX.pending_rows, board_name, card.get("id"))
+                found, _resolved = PENDING.parse(list(comments or []) + list(notes or []))
                 # 这张卡当前那次 run 的 id。用它把**陈旧待人项**滤掉,见下。
                 obs = await io(K.card_observation, card.get("id"), board=board_name)
                 # ⚠️ 键是 `run_id` 不是 `current_run_id`。`current_run_id` 是**列名**,
@@ -436,6 +459,17 @@ def register(mcp, *, io, persona=None):
                   "hand": stable_runner_id}
         lease = await io(LEASE.verify, sc["board"], task_id, holder, run_id)
         if not lease.get("ok"):
+            if state in {"cancelled", "lost"}:
+                # Cancellation is observed only after authority is gone.  A
+                # lease requirement here would leave stale ``running`` rows
+                # forever; the domain operation instead fences the complete
+                # immutable execution identity + old claim token and can only
+                # close, never mutate/revive the Card.
+                return await io(
+                    RUNNER_EXECUTION.abandon, execution_id=execution_id,
+                    board=sc["board"], card_id=task_id, owner=owner,
+                    runner_id=stable_runner_id, driver=driver, executor=executor,
+                    claim_run_id=run_id, state=state)
             return {"ok": False, "error": "lease-denied", "reason": lease.get("reason")}
         return await io(
             RUNNER_EXECUTION.checkpoint, execution_id=execution_id, board=sc["board"],

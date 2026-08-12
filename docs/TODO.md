@@ -4,7 +4,7 @@
 > 规矩:一项一行块,写清 **状态 · 归属 · 堵点 · 下一步 · 引用**;做完就删(不留已完成噪音,历史在 git)。
 > 详情各归其位(ADR / runbook / design),这里只放指针 + 当前卡在哪。**不写真 IP/凭证**(见 [[dont-commit-ips-acl-to-git]])。
 
-最近更新:2026-08-12
+最近更新:2026-08-13
 
 ---
 
@@ -91,19 +91,34 @@ auto-company 那批提案已有出处(见「目标层/组合层治理」节的�
 
 ## `oc run` runner 的生产启用与在线故障演练
 
-- **状态**:通用Runner M0-M5实现完成；进入核心机在线验收 · **归属**:execution/runner
+- **状态**:✅ 核心机首轮生产启用与正式WorkItem验收完成；仅剩长时/故障矩阵 · **归属**:execution/runner
 - **当前事实**:顶层`runner/`已是唯一实现authority；Brain已在lease前执行`active + mode-a +
   execution_policy`门禁和容量截断；Supervisor提供跨项目有界并发、`work_alive/work_renew`、取消与pending背压；
   `oc.db.runner_execution`持久保存handle/cursor/attempt/HITL答复，支持热attach与404冷启动；代码任务默认
   每Card worktree。自动租约按`principal/runner_id/run_id`定序，重启时自有lease在容量截断前优先；
   Gateway已终结但Brain收卡瞬断时只重交持久终态，不重跑Driver。Brain/Cockpit已接Runner node/slot/
   renew error投影，`/do`经Brain best-effort kick。Hermes可用；CC/Codex同时有Gateway-v1与官方非交互
-  JSON Driver，未启用/不可达时领卡前fail-closed。Codex真实登录态Driver已冒烟完成；Claude登录态/
-  JSON协议健康，但本轮被官方session额度冷却挡住，不是代码或认证故障。
-- **剩余缺口**:仍需用真实自动Card跑长任务、进程kill/restart、lease被取代、HITL live/dead与>45分钟
-  续租演练；Claude额度恢复后补完成回执。更高风险流程仍需在worktree外叠加容器sandbox。
-- **下一步**:按`automation-runner.md` §19逐条跑在线矩阵并留回执 → 稳定一周后再把核心机
-  `enabled:true`常驻；CC/Codex只在官方CLI旁的程序化adapter验证通过后逐机启用，不搬运登录凭证。
+  JSON Driver，未启用/不可达时领卡前fail-closed。核心机`oc-runner-hermes`、`oc-run@claude`、
+  `oc-run@codex`已显式启用并上报在线。Codex真实mode-a WorkItem的子卡/root均形成独立execution/session、
+  进程重启后同卡续跑、worktree保持clean，最终WorkItem带Artifact Index正式`accepted`；Claude登录态Driver
+  已真实精确回显并捕获session。该演练还修复了`work_context`迁移后只返`body`导致Runner收到
+  `Context: None`的问题，Brain现编译DESCRIPTION+INHERITED+NOTES，Runner保留滚动升级回退。
+  2026-08-12 又完成 Role execution placement：`labels.hand` 仍是原生能力轴，
+  `execution.fallback_hands` 只提供显式有序降级；Brain 在 claim 前联算 WorkItem policy、Role placement
+  与 `runner_node` freshness/health/capacity/project，鲜活自有 lease 不搬家。三个核心 Node 的在线投影
+  已进入 Cockpit snapshot，Hermes Runner 同时消费 `one-creator` 与 `notebook-manager`。2026-08-13
+  R0-R3/R10/R11 在线回归已过：含 mode 闸、容量、fencing、cron producer 幂等、Hermes fallback、
+  preferred seat 与 owned lease recovery。期间修复 exact-board owner 过滤、Workflow 模板漂移重放、
+  HITL 从已退役 comment 写面迁到 NOTES、pending 投影瞬断重跑 Driver，以及 stale execution 启动对账；
+  核心机 Runner 已完整重铺，CC/Codex 均使用默认 checkout，CC 以显式 `allowed_tools`（非危险跳过审批）运行。
+  R9 真 Codex 终验也已通过：Node 自主 claim、durable execution 与隔离 worktree marker 均有回执；Ubuntu
+  AppArmor userns 只为 Codex 原生二进制加窄 profile，且 Runner 在 claim 前执行零模型 sandbox preflight。
+- **剩余缺口**:仍需跑>默认lease时长续租、真实 Worker 执行中 lease 被外部取代、HITL live/dead、
+  Hermes Gateway长跑与真实高并发负载；更高风险流程仍需在worktree外叠加容器sandbox。当前 CC
+  `allowed_tools` 仍是机器 lane 级固定白名单，WorkItem autonomy 尚未编译成逐 Card tool policy/
+  `disallowedTools`，不得把它表述成已经完成的细粒度最小权限。
+- **下一步**:按`automation-runner.md` §19逐条补长时/故障矩阵并留回执；持续观察三个已启用Node，
+  不搬运任何机器的登录凭证。
 - **引用**:[ADR 0094](adr/0094-runner-acp-first-kanban-glue.md) ·
   [`automation-runner.md`](design/automation-runner.md) · `runner/oc_runner/` ·
   `brain-mcp/domains/work/runner_{policy,execution,node}.py`
@@ -350,11 +365,17 @@ auto-company 那批提案已有出处(见「目标层/组合层治理」节的�
 - **引用**:[ADR 0082](adr/0082-reach-tiering-open-controlled-uncontrolled-surfaces.md) · [`docs/design/system-topology.md`](design/system-topology.md) §7 · [`docs/remote-access.md`](remote-access.md)
 
 ### Hermes cron 的 job payload 锁成模板闭集(ADR 0082 前置)
-- **状态**:☐ 未做
+- **状态**:🟡 业务自动化链已收口；通用 cron CRUD 自由 prompt 仍待封闭
 - **归属**:architect
-- **堵点/why**:cron 条目本身结构化(形可控),但**定时直接触发、无人在环**—— 若 payload 允许自由 prompt,该字段实为不可控面。未锁前 cron 整面按不可控处置,不得穿透。
-- **下一步**:盘 Storage `provider.hermes.home/cron/jobs.json` 的**当前** job 集合与 payload 形式；
-  旧台账的“7 job”不再当现状。判断哪些能收成模板闭集，不能收的继续按不可控面处理。
+- **当前事实**:2026-08-12 已盘点并迁移运行态。业务 Agent cron 不再携带自由 prompt 或在 Profile 内直跑；
+  五条根级 no-agent wrapper 只提交仓库固定 Workflow 名、稳定周期 run id 与已声明 inputs，Brain
+  `work_workflow_start` 只接受校验通过的 `mode-a` 模板，并在 Storage authority 内落 WorkItem/DAG。
+  当前根级 9 job = 7 active（5 Workflow producer + learning report + idea top-3 Lark）和 2 paused
+  （idea factory + reflux）；失效 backup/watcher 已删除，Notebook 两条 Profile cron 已删除。
+- **剩余堵点**:Hermes 通用 `cron_create/update` 与原生 job schema 仍允许自由 `prompt`；虽然当前业务集合
+  已安全收口，能力面本身还不是模板 enum，因此 ADR 0082 的一般性前置尚未完全满足。
+- **下一步**:把 Brain cron 写面改成具名模板/脚本闭集或只允许已安装 no-agent script，拒绝自由 prompt；
+  在此之前不把通用 cron 写面开放到公网 Bot。
 - **引用**:[ADR 0082](adr/0082-reach-tiering-open-controlled-uncontrolled-surfaces.md) §4
 
 ### 私域不可控面(chat / founder-ambient / 记忆写入)—— 本轮只标记不做

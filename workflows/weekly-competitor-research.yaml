@@ -9,6 +9,10 @@ trigger:                          # 仅备注;实际注册见 SCHEMA.md / 用 he
   type: cron
   expr: "17 8 * * 1"             # 周一 08:17,避开整点
 
+automation:
+  mode: mode-a
+  allowed_hand_refs: [hand://cc-core, hand://hermes-core]
+
 inputs:
   competitors: ["对手A", "对手B"]
 

@@ -98,6 +98,27 @@ def _brief(card, ready_ids):
             "milestone": card.get("milestone"), "ordinal": card.get("ordinal")}
 
 
+def _worker_context(body, sections):
+    """Compile the agent-facing Card context from the Backlog-native fields.
+
+    Backlog has no legacy ``build_worker_context`` column.  The durable inputs
+    are the Card DESCRIPTION plus the two agent-audience mailbox edges.  Keep
+    FINDING/ACCEPTANCE out: those are the human projection, not worker prompt
+    material.  The labels make the three sources explicit without inventing a
+    second authority.
+    """
+    parts = []
+    if str(body or "").strip():
+        parts.append("## Card instructions\n%s" % str(body).strip())
+    sections = sections if isinstance(sections, dict) else {}
+    for name, label in (("INHERITED", "Inherited context"),
+                        ("NOTES", "Execution notes")):
+        value = str(sections.get(name) or "").strip()
+        if value:
+            parts.append("## %s\n%s" % (label, value))
+    return "\n\n".join(parts)
+
+
 def _all(board, include_archive=False):
     project, unit = _split(board)
     cards = B.list_cards(project, unit, include_archive=include_archive)
@@ -232,6 +253,12 @@ def get(task_id, board=None, db_path=None):
     out["sections"] = card.get("sections") or {}
     # `body` 是正文那一段;Hermes 的 `get` 给 body,调用方(card_observation 等)读它。
     out["body"] = (card.get("sections") or {}).get("DESCRIPTION") or None
+    # Public ``work_context`` historically promises a ready-to-consume
+    # ``context`` string.  When Card authority moved to Backlog, only the raw
+    # body survived and this field silently disappeared; unattended Drivers
+    # consequently received ``Context: None``.  Rebuild the projection from
+    # the same Card file, while retaining the raw fields for structured users.
+    out["context"] = _worker_context(out["body"], out["sections"])
     return out
 
 

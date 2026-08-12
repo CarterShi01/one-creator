@@ -1,9 +1,9 @@
 #!/usr/bin/env python3
 """workflow-ops MCP —— workflow-builder 的工具层(stdio MCP),对称 team-ops。
 
-把 workflow 引擎(workflows/scripts/workflow.py)的现有子命令(list/show/validate/instantiate)
-包成 **typed 工具**,让 workflow-builder(Hermes profile)像调函数一样管 workflow,而不是从 prose 重构
-bash。工具描述 = workflow-builder 看到的「描述路由面」。
+把 workflow 引擎的 list/show/validate/dry 与 Brain 托管的真跑入口包成 **typed 工具**，让
+workflow-builder(Hermes profile)像调函数一样管 workflow，而不是从 prose 重构 bash。
+工具描述 = workflow-builder 看到的「描述路由面」。
 
 glue-only:只 wrap 既有引擎,不重造 workflow 解析/校验/执行。authoring(写新 workflow)走直接编辑
 `workflows/*.yaml`(同 team-builder 编辑 roster),本工具提供 list/show/validate/dry-run 支撑那个编辑闭环。
@@ -21,6 +21,7 @@ from __future__ import annotations
 import json
 import os
 import subprocess
+import uuid
 
 from mcp.server.fastmcp import FastMCP
 
@@ -29,6 +30,7 @@ ROOT = os.environ.get("OC_ROOT") or os.path.dirname(
     os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 WF_DIR = os.path.join(ROOT, "workflows")
 WF_PY = os.path.join(WF_DIR, "scripts", "workflow.py")
+WF_TRIGGER = os.path.join(WF_DIR, "scripts", "workflow_trigger.py")
 
 mcp = FastMCP("workflow-ops")
 
@@ -46,6 +48,26 @@ def _run(args, timeout=120):
     if p.stderr and p.stderr.strip():
         res["stderr_tail"] = p.stderr.strip()[-800:]
     return res
+
+
+def _run_trigger(name, inputs=None, run_id=None, timeout=120):
+    """Non-dry execution crosses the Brain MCP boundary; Hermes never writes Storage."""
+    stable_id = run_id or "%s:manual:%s" % (name, uuid.uuid4())
+    args = [name, "--run-id", stable_id]
+    for key, value in (inputs or {}).items():
+        args += ["--set", "%s=%s" % (key, value)]
+    cmd = ["python3", WF_TRIGGER] + args
+    try:
+        p = subprocess.run(cmd, cwd=ROOT, capture_output=True, text=True, timeout=timeout)
+    except subprocess.TimeoutExpired:
+        return {"ok": False, "error": "timeout", "run_id": stable_id, "timeout_s": timeout}
+    except Exception as error:  # noqa: BLE001
+        return {"ok": False, "error": str(error), "run_id": stable_id}
+    result = {"ok": p.returncode == 0, "exit_code": p.returncode,
+              "run_id": stable_id, "text": (p.stdout or "").strip()[-6000:]}
+    if p.stderr and p.stderr.strip():
+        result["stderr_tail"] = p.stderr.strip()[-800:]
+    return result
 
 
 def _resolve(name):
@@ -111,7 +133,8 @@ def wf_validate(name: str = "") -> dict:
 
 
 @mcp.tool()
-def wf_run(name: str, inputs: dict | None = None, dry: bool = True) -> dict:
+def wf_run(name: str, inputs: dict | None = None, dry: bool = True,
+           run_id: str | None = None) -> dict:
     """试跑一个 workflow(默认 dry=只预览不落卡/不执行;改它后验证行为用)。
 
     name: workflow 名或文件名。
@@ -126,7 +149,7 @@ def wf_run(name: str, inputs: dict | None = None, dry: bool = True) -> dict:
         sets += ["--set", f"{k}={v}"]
     if dry:
         return _run(["show", path] + sets)
-    return _run(["instantiate", path] + sets)
+    return _run_trigger(name, inputs, run_id)
 
 
 @mcp.tool()

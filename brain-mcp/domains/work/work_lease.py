@@ -241,6 +241,34 @@ def prioritize_owned_multi(cards, holder=None, default_board=None):
         return ordered
 
 
+def owned_keys_multi(cards, holder=None, default_board=None):
+    """Return fresh ``(board, card_id)`` leases owned by this exact holder.
+
+    This is a read-only placement hint.  Failure returns an empty set; the
+    later claim still performs the authoritative fail-closed transaction.
+    """
+    try:
+        me = holder_key(holder)
+        if me == "?":
+            return set()
+        now, owned = time.time(), set()
+        with _conn() as conn:
+            for card in cards or []:
+                board = str((card or {}).get("board") or default_board or "")
+                card_id = str((card or {}).get("id") or "")
+                if not card_id:
+                    continue
+                row = conn.execute(
+                    "SELECT 1 FROM work_lease WHERE board=? AND card_id=?"
+                    " AND holder=? AND expires_at>=?",
+                    (board, card_id, me, now)).fetchone()
+                if row is not None:
+                    owned.add((board, card_id))
+        return owned
+    except Exception:  # noqa: BLE001 -- authority remains split_and_acquire_multi
+        return set()
+
+
 # ── 权威 claim(S3-2,2026-08-11)────────────────────────────────────────────────
 #
 # 上面的 `split_and_acquire` 是**呈现层**原语:它回答"work_next 该把哪些卡端给这只手",

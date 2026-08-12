@@ -12,6 +12,10 @@ trigger:
   type: cron
   expr: "0 9 * * 1"                 # 每周一 09:00(注册命令见 docs/design/team-suggestions.md;HITL,创始人跑)
 
+automation:
+  mode: mode-a
+  allowed_hand_refs: [hand://hermes-core]
+
 inputs:
   notebook_dir: "/notebook/knowledge/team-health"
   notebook_url: "https://notebook.enjoyapier.cloud/knowledge/team-health"

@@ -1,0 +1,8 @@
+{
+  "ok": true,
+  "runner_id": "e2e-r8-unhealthy-376799",
+  "at": "2026-08-12T18:27:33.027897Z",
+  "kicks": {
+    "oc-e2e-demo": 0
+  }
+}

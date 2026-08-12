@@ -474,11 +474,12 @@ async def _capacity_before_lease():
     """Prove limit is applied to candidates, not to already-acquired leases."""
     leased_inputs = []
     leased_holders = []
+    pickup_scopes = []
 
     class Scope:
         @staticmethod
         async def resolve(ctx, project=None, board=None):
-            return {"board": "demo", "via": "test"}
+            return {"board": board or project, "via": "test"}
 
     class Reach:
         gate = staticmethod(lambda *a, **kw: None)
@@ -500,6 +501,9 @@ async def _capacity_before_lease():
     class Policy:
         filter_automated = staticmethod(lambda cards, hand_ref=None: (cards, {}))
 
+    class Routing:
+        filter_by_placement = staticmethod(lambda cards, **kwargs: (cards, {}))
+
     class Lease:
         TTL = 2700
 
@@ -516,21 +520,29 @@ async def _capacity_before_lease():
     async def aio(fn, *a, **kw):
         return fn(*a, **kw)
 
+    def pickup(scope, _viewer):
+        pickup_scopes.append(scope)
+        return (["demo/wi_auto-work", "demo/wi_other-work"], False, 0)
+
     out = await pull_next.run(
-        aio, lambda *a: (["demo/wi_auto-work"], False, 0), project="demo",
+        aio, pickup, project="demo", board="demo/wi_auto-work",
         automated=True, runner_id="runner-a", limit=1,
         K_mod=Kanban, P_mod=Scope, REACH_mod=Reach,
         VIEWER_mod=Viewer, LEASE_mod=Lease, BOARDS_mod=Boards,
-        DISPATCH_mod=Dispatch, POLICY_mod=Policy)
-    return out, leased_inputs, leased_holders
+        DISPATCH_mod=Dispatch, POLICY_mod=Policy, ROUTING_mod=Routing)
+    return out, leased_inputs, leased_holders, pickup_scopes
 
 
-_limited, _lease_candidates, _lease_holders = asyncio.run(_capacity_before_lease())
+_limited, _lease_candidates, _lease_holders, _pickup_scopes = asyncio.run(
+    _capacity_before_lease())
 check("★ claim limit 在租约前生效(容量 1 就只占 1 张,不偷占其余卡)",
       _limited["count"] == 1 and len(_lease_candidates) == 1,
       (_limited, _lease_candidates))
 check("★ automated 租约 holder 精确到 principal/runner_id(多机不被当成同一只手)",
       _lease_holders == [{"user": "carter", "hand": "runner-a"}], _lease_holders)
+check("★ exact board 先按 Project 做 owner 过滤，再收窄为指定板",
+      _pickup_scopes == ["demo"] and _limited["boards"] == ["demo/wi_auto-work"],
+      (_pickup_scopes, _limited["boards"]))
 
 
 async def _missing_runner_id_denied():

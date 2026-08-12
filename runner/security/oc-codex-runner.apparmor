@@ -1,0 +1,10 @@
+# Ubuntu 24.04 restricts unprofiled unprivileged user namespaces. Codex's
+# workspace-write sandbox legitimately needs one to start bundled bubblewrap.
+abi <abi/4.0>,
+include <tunables/global>
+
+profile oc-codex-runner @{HOME}/.npm-global/lib/node_modules/@openai/codex/node_modules/@openai/codex-linux-x64/vendor/x86_64-unknown-linux-musl/bin/codex flags=(unconfined) {
+  userns,
+
+  include if exists <local/oc-codex-runner>
+}

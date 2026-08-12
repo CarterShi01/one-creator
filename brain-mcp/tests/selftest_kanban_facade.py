@@ -147,6 +147,19 @@ def main():
     check("[②] ★ ready 映回 Backlog 是 To Do(存一个 Ready 会让存的和算的打架)",
           F._OC_TO_BACKLOG["ready"] == "To Do")
 
+    # Pure projection contract; keep it outside the optional Backlog-binary
+    # section so bare-host CI still guards the exact prompt payload.
+    synthetic = F._worker_context("do exactly this", {
+        "INHERITED": "upstream fact", "NOTES": "resume point",
+        "FINDING": "human finding", "ACCEPTANCE": "human acceptance",
+    })
+    check("[②] ★ worker context 编译 body + INHERITED + NOTES",
+          all(x in synthetic for x in ("do exactly this", "upstream fact", "resume point")),
+          synthetic)
+    check("[②] ★ worker context 不泄入 human-only FINDING/ACCEPTANCE",
+          "human finding" not in synthetic and "human acceptance" not in synthetic,
+          synthetic)
+
     if not B.binary():
         print("⏭  跳过落盘段 — 无 backlog 二进制")
         return done()

@@ -1,0 +1,16 @@
+{
+  "id": "TASK-2",
+  "title": "R4 HITL resume subtask",
+  "assignee": "dev",
+  "status": "ready",
+  "board": "oc-e2e-demo/wi_bc76b9bb6c3d54cb9518e9b31f87ff9f-r4-hitl-resume-probe",
+  "dependencies": [],
+  "parent_task_id": null,
+  "milestone": null,
+  "ordinal": null,
+  "sections": {
+    "NOTES": "OC_HITL_REQUEST\n```json\n{\n  \"board\": \"oc-e2e-demo/wi_bc76b9bb6c3d54cb9518e9b31f87ff9f-r4-hitl-resume-probe\",\n  \"card\": \"TASK-2\",\n  \"kind\": \"permission\",\n  \"options\": [\n    {\n      \"kind\": \"allow_once\",\n      \"name\": \"仅本次允许\",\n      \"optionId\": \"allow_once\"\n    },\n    {\n      \"kind\": \"reject_once\",\n      \"name\": \"仅本次拒绝\",\n      \"optionId\": \"reject_once\"\n    }\n  ],\n  \"question\": \"是否允许执行这次网络请求?\",\n  \"request_id\": \"TASK-2:8845114064191790418\",\n  \"resume\": {},\n  \"run_id\": 8845114064191790418,\n  \"source\": \"hand\",\n  \"tool_call\": {}\n}\n```\n人可在 `/next` 或 oc-cockpit 任一处回答 —— 两处等价。\n\nOC_HITL_RESOLVED\n```json\n{\n  \"at\": \"2026-08-12T18:23:27.316481Z\",\n  \"by\": \"unknown\",\n  \"kind\": \"permission\",\n  \"option_id\": \"allow_once\",\n  \"option_kind\": \"allow_once\",\n  \"relay\": {\n    \"attempted\": false,\n    \"ok\": true,\n    \"reason\": \"durable-before-live-relay\"\n  },\n  \"request_id\": \"TASK-2:8845114064191790418\",\n  \"text\": \"\"\n}\n```"
+  },
+  "body": null,
+  "context": "## Execution notes\nOC_HITL_REQUEST\n```json\n{\n  \"board\": \"oc-e2e-demo/wi_bc76b9bb6c3d54cb9518e9b31f87ff9f-r4-hitl-resume-probe\",\n  \"card\": \"TASK-2\",\n  \"kind\": \"permission\",\n  \"options\": [\n    {\n      \"kind\": \"allow_once\",\n      \"name\": \"仅本次允许\",\n      \"optionId\": \"allow_once\"\n    },\n    {\n      \"kind\": \"reject_once\",\n      \"name\": \"仅本次拒绝\",\n      \"optionId\": \"reject_once\"\n    }\n  ],\n  \"question\": \"是否允许执行这次网络请求?\",\n  \"request_id\": \"TASK-2:8845114064191790418\",\n  \"resume\": {},\n  \"run_id\": 8845114064191790418,\n  \"source\": \"hand\",\n  \"tool_call\": {}\n}\n```\n人可在 `/next` 或 oc-cockpit 任一处回答 —— 两处等价。\n\nOC_HITL_RESOLVED\n```json\n{\n  \"at\": \"2026-08-12T18:23:27.316481Z\",\n  \"by\": \"unknown\",\n  \"kind\": \"permission\",\n  \"option_id\": \"allow_once\",\n  \"option_kind\": \"allow_once\",\n  \"relay\": {\n    \"attempted\": false,\n    \"ok\": true,\n    \"reason\": \"durable-before-live-relay\"\n  },\n  \"request_id\": \"TASK-2:8845114064191790418\",\n  \"text\": \"\"\n}\n```"
+}

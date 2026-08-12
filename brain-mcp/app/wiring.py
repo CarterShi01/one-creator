@@ -32,6 +32,7 @@ def wire(*, required_storage=False):
     import project_scope
     import records_tools
     import resource_tools
+    import runner_routing
     import scope
     import surface
     import team_tools
@@ -59,7 +60,8 @@ def wire(*, required_storage=False):
     resource_tools.register_project_dir(projects_registry.project_dir)
     workitem_dispatch.register_project_members(projects_registry.members_of)
     workitem_dispatch.register_role_hand(team_tools.role_hand)
-    # ⚠️ **这是「谁是外部手」的唯一注册点。** 改造前它与下面 `register_run_plane(
+    runner_routing.register_role_placements(team_tools.role_placements)
+    # ⚠️ **这是「哪些 Role 进入统一 Runner 候选面」的唯一注册点。** 改造前它与下面 `register_run_plane(
     #    external_executor=…)` 并存,各写各的状态(`kanban_tools._PORTS` vs
     #    `kanban_backlog_run._PLANE`),只改一处就会让门面与执行面对同一个角色给出不同答案
     #    —— 而后果是静默的(`awaiting_hand` 与 `active_runs.holder` 各判各的)。

@@ -169,6 +169,50 @@ async function probeCard(page) {
   return { card, found: entries.length, text: entries.join("\n\n---\n\n").slice(0, 4000) };
 }
 
+/**
+ * 「接入」页的实际展示内容(M0 用:让 actor **读页面照做**,而不是脚本里硬编码装机命令)。
+ *
+ * ⚠️ `OnboardingDomain.tsx` 自己的注释写着「这一页是静态文案，不是从大脑投影来的真相——
+ * 它会和 one-creator 的 docs/、team/materialize/ 漂移」。这正是 M0 要抓的东西:
+ * 把**这一刻页面上真实显示的文字**取出来,而不是从源码 `onboarding.ts` 里读 ——
+ * 后者验证的是"文案写对了没",前者验证的是"人真的能照它走通"，两者不是一回事。
+ */
+async function probeOnboarding(page) {
+  await page.goto(`${BASE}/?v=onboarding`, { waitUntil: "domcontentloaded", timeout: TIMEOUT });
+  await page.getByRole("navigation", { name: "主导航" }).waitFor({ state: "visible", timeout: TIMEOUT });
+  const steps = await page.locator("article").evaluateAll((nodes) =>
+    nodes.map((n) => {
+      const h2 = n.querySelector("h2");
+      const pres = Array.from(n.querySelectorAll("pre")).map((p) => (p.textContent || "").trim());
+      const text = (n.textContent || "").trim();
+      return { title: h2 ? h2.textContent?.trim() : null, code_blocks: pres, text: text.slice(0, 1500) };
+    }).filter((s) => s.title),
+  );
+  return { steps, step_count: steps.length };
+}
+
+/**
+ * 「我的手」面板:签发一把新机器的准入 token(M0 用)。
+ *
+ * ⚠️ 这一步是**机械的**(填一个名字、点一个按钮),不是「像真人一样探索」——
+ * `browser-probe.mjs` 文件头的纪律允许脚本做确定性步骤,只有需要判断的那半留给 actor。
+ * 价值不在"谁点的按钮",在于**拿到的是这一刻页面真实渲染出的、带一次性明文 token 的
+ * 装机命令**,而不是脚本里手编一条格式类似的假命令。
+ */
+async function probeIssueHand(page) {
+  const label = opt("hand-label", `e2e-m0-${Date.now()}`);
+  const engine = opt("hand-engine", "cc");
+  await page.goto(`${BASE}/?v=onboarding`, { waitUntil: "domcontentloaded", timeout: TIMEOUT });
+  await page.getByRole("navigation", { name: "主导航" }).waitFor({ state: "visible", timeout: TIMEOUT });
+  await page.getByPlaceholder("mac-air").fill(label);
+  await page.locator("select").filter({ hasText: "Claude Code" }).selectOption(engine);
+  await page.getByRole("button", { name: "添加一台机器" }).click();
+  const alert = page.getByRole("alert").filter({ hasText: "粘贴执行" });
+  await alert.waitFor({ state: "visible", timeout: TIMEOUT });
+  const command = (await alert.locator("code").textContent())?.trim() || "";
+  return { label, engine, command, minted: Boolean(command) };
+}
+
 const PROBES = {
   boards: probeBoards,
   nav: probeNav,
@@ -176,6 +220,8 @@ const PROBES = {
   anonymous: probeAnonymous,
   card: probeCard,
   "message-cards": probeMessageCards,
+  onboarding: probeOnboarding,
+  "issue-hand": probeIssueHand,
 };
 
 const browser = await chromium.launch();

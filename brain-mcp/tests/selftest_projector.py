@@ -220,8 +220,12 @@ def main():
     for nm, slug in proj_roles:
         h_in, h_out = tempfile.mkdtemp(), tempfile.mkdtemp()
         for h, pj in ((h_in, slug), (h_out, "__no_such_project__")):
+            # CLAUDE_CONFIG_DIR=h(同上文 home 那份隔离):没有它,`claude mcp add` 会绕过
+            # OC_CC_HOME 直接写真实 ~/.claude.json —— 曾用 OC_TS_IP="x" 实测把开发机的真
+            # brain-mcp 注册炸成 http://x:8932/mcp 死端点(2026-08-12 实测复现)。
             subprocess.run(["bash", SCRIPT, "cc", "--apply"],
-                           env=dict(os.environ, OC_CC_HOME=h, OC_PROJECT=pj, OC_TS_IP="x"),
+                           env=dict(os.environ, OC_CC_HOME=h, CLAUDE_CONFIG_DIR=h,
+                                    OC_PROJECT=pj, OC_TS_IP="x"),
                            capture_output=True, text=True)
         in_p = os.path.exists(os.path.join(h_in, "agents", f"{nm}.md"))
         out_p = os.path.exists(os.path.join(h_out, "agents", f"{nm}.md"))

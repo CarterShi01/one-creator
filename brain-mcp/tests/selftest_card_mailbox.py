@@ -103,6 +103,18 @@ def main():
     notes = M.edges(P, U, a)["NOTES"]
     check("[S5] NOTES 原生 append 生效(两条都在)",
           "进展一" in notes and "进展二" in notes, notes.replace("\n", " | "))
+    check("[S5] Runner 可用 board 形状经同一 lease 闸追加 NOTES",
+          M.append_runner_notes(BOARD, a, H1, 1, "OC_HITL_REQUEST probe").get("ok"))
+    rows = M.pending_rows(BOARD, a)
+    check("[S5] pending 读取保持整段 NOTES，不按行破坏 JSON fence",
+          len(rows) == 1 and "OC_HITL_REQUEST probe" in rows[0]["body"], rows)
+    B._cli(P, U, ["task", "edit", str(a), "--status", "Blocked"])
+    check("[S5] 已校验的控制面答复可在 blocked/无 lease 阶段追加 NOTES",
+          M.append_control_notes(BOARD, a, "principal://founder",
+                                 "OC_HITL_RESOLVED probe").get("ok"))
+    check("[S5] 控制面 NOTES append 不覆盖已有进展",
+          all(text in M.edges(P, U, a)["NOTES"] for text in
+              ("进展一", "OC_HITL_REQUEST probe", "OC_HITL_RESOLVED probe")))
 
     # ── 双投影:无交集,并集完整 ────────────────────────────────────────────
     B._cli(P, U, ["task", "edit", str(a), "--ac", "判据一"])

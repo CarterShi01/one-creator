@@ -20,6 +20,7 @@
 | 对象 | 类型 | 域 | 关键 | 声明处 | 恢复 |
 |---|---|---|---|---|---|
 | `cc-core` | hand | hands | ★ | infra/build/hermes-agent/Dockerfile | infra/infra-ops/up.sh 重建带 Claude Code overlay 的 hermes-agent |
+| `codex-core` | hand | hands |  | runner/service/oc-run@.service | 在核心宿主重新执行官方 Codex 登录，再重启 oc-run@codex |
 | `core-host` | machine | brain | ★ | docker-compose.yml | 按核心机部署 runbook 重建宿主与 docker compose 栈 |
 | `docker-daemon` | mechanism | substrate | ★ | — | 宿主装 docker + 用户入 docker 组 |
 | `hermes-core` | hand | hands | ★ | docker-compose.yml | infra/infra-ops/up.sh 重建 Hermes provider |

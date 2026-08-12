@@ -1,6 +1,7 @@
 """Use case: respond to a pending human-in-the-loop request."""
 
 import kanban_tools as K
+import card_mailbox as MAILBOX
 import pending as PENDING
 import principal_ctx as PC
 import viewer as VIEWER
@@ -15,7 +16,8 @@ async def run(io, scope_visible, resume, now_iso, task_id, request_id,
     if VIEWER.is_anonymous():
         return VIEWER.deny("work_respond")
     comments = await io(K.comments_of, task_id, board=sc["board"])
-    found, _resolved = PENDING.parse(comments)
+    notes = await io(MAILBOX.pending_rows, sc["board"], task_id)
+    found, _resolved = PENDING.parse(list(comments or []) + list(notes or []))
     req = next((i for i in found if str(i.get("request_id")) == str(request_id)), None)
     if req is None:
         return {"error": "no-such-pending-request", "task_id": task_id,
@@ -27,27 +29,30 @@ async def run(io, scope_visible, resume, now_iso, task_id, request_id,
                 "kind": req.get("kind"), "options": req.get("options")}
     option = PENDING.pick_option(req, option_id) if option_id else None
 
-    relay = await resume(io, req, option, text)
-
     who = PC.current_or(None) or "unknown"
-    await io(K.comment, task_id,
-             PENDING.resolved_body({
-                 "request_id": req["request_id"], "kind": req.get("kind"),
-                 "option_id": option_id, "option_kind": (option or {}).get("kind"),
-                 "text": (text or "")[:2000],
-                 "by": who, "at": now_iso(),
-                 "relay": relay,
-             }), board=sc["board"], author="oc-hitl")
-    # Persist the answer beside the external handle as well.  Brain may have
-    # already relayed it to a live Gateway, but a remote/local Driver can be
-    # unreachable from Brain; on the next claim the Runner can then respond
-    # itself before observing, or cold-start with the same answer in context.
-    await io(RUNNER_EXECUTION.resolve_pending, sc["board"], task_id, req["request_id"], {
+    answered_at = now_iso()
+    durable_answer = {
         "request_id": req["request_id"], "kind": req.get("kind"),
         "option_id": option_id, "option_kind": (option or {}).get("kind"),
-        "text": (text or "")[:2000], "by": who, "at": now_iso(),
-        "relay": relay,
-    })
+        "text": (text or "")[:2000],
+        "by": who, "at": answered_at,
+        "relay": {"attempted": False, "ok": True,
+                  "reason": "durable-before-live-relay"},
+    }
+    resolution = PENDING.resolved_body(durable_answer)
+    written = await io(MAILBOX.append_control_notes, sc["board"], task_id, who, resolution)
+    if not isinstance(written, dict) or not written.get("ok"):
+        return {"error": "pending-resolution-write-failed",
+                "detail": (written or {}).get("error") or "unknown"}
+    # Persist beside the external handle *before* live relay.  A remote/local
+    # Driver may be unreachable from Brain; this durable answer is what lets a
+    # later claim respond before observe, or cold-start with the same context.
+    await io(RUNNER_EXECUTION.resolve_pending, sc["board"], task_id,
+             req["request_id"], durable_answer)
+    relay = await resume(io, req, option, text)
+    checkpoint_answer = dict(durable_answer, relay=relay)
+    await io(RUNNER_EXECUTION.resolve_pending, sc["board"], task_id,
+             req["request_id"], checkpoint_answer)
     unblocked = await io(K.unblock, task_id, board=sc["board"],
                          reason="hitl.resolved:%s" % req["request_id"])
     return {"ok": True, "request_id": req["request_id"], "kind": req.get("kind"),

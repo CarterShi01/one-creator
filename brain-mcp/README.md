@@ -64,7 +64,7 @@ L2 = 按能力**纵切 4 类**,只暴露**意图**工具;写/家务**原语**下
 | 意图 | 作用(= 旧工具) |
 |---|---|
 | `work_next` | 领活:列 running 的 bridge 代持卡 + run_id(供人接)(= awaiting_hand) |
-| `work_context` | 读单卡完整原生上下文 + 附件清单;`fetch=<file>` 取附件内容(= kanban_get + attachment_get) |
+| `work_context` | 读单卡结构化字段 + agent 投影(`body + INHERITED + NOTES`);`fetch=<file>` 取附件内容 |
 | `work_signal` | 发终态信号 done/blocked/failed 给 bridge,bridge 据此**原生** complete/block(= signal;手不直接改卡) |
 | `work_alive` | 取消通道·手侧:按 run_id 轮询活性,被取消则自停(= kanban_check) |
 | `work_report` | 跨界自陈(discovery/need 等)投 outbox,不自建卡(= report,ADR 0010 内外环) |
