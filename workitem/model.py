@@ -170,6 +170,20 @@ class WorkItem(Citizen,
         "allowed_hand_refs": field(maxitems=64, uniqueitems=True, annotation=list,
                                    item=item(pattern=HAND_REF, annotation=str)),
         "workflow_ref": field(pattern=WORKFLOW_REF, annotation=str | None),
+        # 由 manager 从 autonomy + labels 编译；Runner/Driver 只能消费和收窄。
+        # optional 是为既有 durable WorkItem 的滚动升级兼容；所有新建/更新都会补齐。
+        "tool_policy": field(annotation=dict | None, shape={
+            "version": field(choices=(1,), annotation=int),
+            "filesystem": field(choices=("read-only", "workspace-write"), annotation=str),
+            "shell": field(annotation=bool),
+            "network": field(annotation=bool),
+            "derived_from": field(annotation=dict, shape={
+                "autonomy": field(minlen=1, maxlen=32, annotation=str),
+                "risk": field(minlen=1, maxlen=32, annotation=str),
+                "intent": field(minlen=1, maxlen=32, annotation=str),
+                "kind": field(minlen=1, maxlen=32, annotation=str),
+            }, required=("autonomy", "risk", "intent", "kind")),
+        }, required=("version", "filesystem", "shell", "network", "derived_from")),
     }, required=("coordinator_role_ref", "required_role_refs", "allowed_role_refs",
                  "preferred_hand_refs", "allowed_hand_refs", "workflow_ref"))
     # 执行图绑定。**工具改不了** —— 它由 `bind_root()` 与 kanban 的实况写。

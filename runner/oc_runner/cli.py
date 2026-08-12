@@ -34,6 +34,7 @@ from . import runlog as RUNLOG
 from .supervisor import Supervisor
 from .workspace import WorkspaceManager
 from . import hitl as HITL
+from . import tool_policy as TOOL_POLICY
 
 OC_DIR = os.path.abspath(os.path.expanduser(os.environ.get("OC_HOME") or "~/.oc"))
 CONFIG_PATH = os.path.abspath(os.path.expanduser(
@@ -487,13 +488,23 @@ def _finalize_runner_blocked(mcp, card, reason):
 
 def _checkpoint_writer(mcp, cfg, card, execution_id):
     def write(state, *, external_handle=None, cursor=None, pending_request_id=None):
+        handle = dict(external_handle or {})
+        current = card.get("_checkpoint") if isinstance(card.get("_checkpoint"), dict) else {}
+        prior = current.get("external_handle") if isinstance(current, dict) else {}
+        frozen = prior.get("tool_policy") if isinstance(prior, dict) else None
+        if not isinstance(frozen, dict):
+            frozen = card.get("_tool_policy")
+        if isinstance(frozen, dict):
+            # Driver callbacks may carry opaque handles but may never replace
+            # the permission receipt fixed by Runner Core.
+            handle["tool_policy"] = frozen
         result = mcp.call("work_execution_checkpoint", {
             "execution_id": execution_id,
             "task_id": card.get("id"), "run_id": card.get("run_id"),
             "board": card.get("board"), "runner_id": runner_identity(cfg),
             "driver": cfg.get("driver"),
             "executor": DRIVER_EXECUTOR.get(cfg.get("driver")) or cfg.get("engine") or "",
-            "state": state, "external_handle": external_handle or {},
+            "state": state, "external_handle": handle,
             "cursor": str(cursor) if cursor is not None else None,
             "pending_request_id": pending_request_id,
         })
@@ -530,8 +541,15 @@ def _prepare_execution(cfg, mcp, card):
     card["_checkpoint"] = previous if reusable else None
     card["_checkpoint_fn"] = writer
     card["execution_id"] = execution_id
+    prior_handle = previous.get("external_handle") if isinstance(previous, dict) else {}
+    frozen_policy = prior_handle.get("tool_policy") if isinstance(prior_handle, dict) else None
+    receipt = TOOL_POLICY.materialize(
+        card.get("tool_policy"), cfg, cfg.get("driver"), frozen=frozen_policy)
+    card["_tool_policy"] = receipt
+    initial_handle = dict(prior_handle) if reusable and isinstance(prior_handle, dict) else {}
+    initial_handle["tool_policy"] = receipt
     writer("recovering" if reusable else "starting",
-           external_handle=(previous or {}).get("external_handle") if reusable else {},
+           external_handle=initial_handle,
            cursor=(previous or {}).get("cursor") if reusable else None,
            pending_request_id=(previous or {}).get("pending_request_id") if reusable else None)
     return card
@@ -630,6 +648,14 @@ def _run_card(cfg, mcp, card, project):
     try:
         context = mcp.call("work_context", {"task_id": card.get("id"), "board": card.get("board")})
         card = _prepare_execution(cfg, mcp, card)
+        effective_policy = ((card.get("_tool_policy") or {}).get("effective")
+                            if isinstance(card.get("_tool_policy"), dict) else {})
+        if isinstance(effective_policy, dict) and effective_policy.get("enforcement") == "denied":
+            return _finalize_outcome(mcp, card, {
+                "sig": "blocked",
+                "reason": "runner.tool_policy_denied:%s" %
+                          (effective_policy.get("denied_reason") or "unsupported"),
+            })
         prior_handle = ((card.get("_checkpoint") or {}).get("external_handle")
                         if isinstance(card.get("_checkpoint"), dict) else {})
         cached_outcome = (prior_handle or {}).get("terminal_outcome") if isinstance(prior_handle, dict) else None

@@ -16,6 +16,7 @@ interactive workflow for mode-b and legacy WorkItems.
 """
 
 import workitem_boards as BOARDS
+from workitem.tool_policy import compile_policy, valid_policy
 
 
 def _open_store():
@@ -43,6 +44,12 @@ def policy_by_board(store=None, limit=2000):
             continue
         policy = manifest.get("execution_policy")
         policy = policy if isinstance(policy, dict) else {}
+        tool_policy = policy.get("tool_policy")
+        if not valid_policy(tool_policy):
+            # Rolling compatibility for durable pre-F5 manifests.  The exact
+            # same compiler is used by new WorkItem writes; this is not a
+            # second policy source.
+            tool_policy = compile_policy(manifest.get("labels"), manifest.get("autonomy"))
         out[board] = {
             "workitem_id": manifest.get("id"),
             "autonomy": manifest.get("autonomy"),
@@ -50,6 +57,7 @@ def policy_by_board(store=None, limit=2000):
                 str(ref) for ref in (policy.get("preferred_hand_refs") or []) if ref),
             "allowed_hand_refs": tuple(str(ref) for ref in (policy.get("allowed_hand_refs") or [])
                                        if ref),
+            "tool_policy": tool_policy,
         }
     return out
 
@@ -84,7 +92,9 @@ def filter_automated(cards, *, hand_ref=None, store=None):
         if allowed and presented not in allowed:
             stats["hand_not_allowed"] += 1
             continue
-        eligible.append(card)
+        decorated = dict(card)
+        decorated["tool_policy"] = dict(policy["tool_policy"])
+        eligible.append(decorated)
     return eligible, stats
 
 

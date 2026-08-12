@@ -7,7 +7,7 @@ upstream-PR-ready** source of truth; re-apply after re-cloning hermes).
 Apply / re-apply (from repo root):
 
 ```bash
-git apply infra/build/patches/*.patch
+git apply --unidiff-zero infra/build/patches/*.patch
 ```
 
 ---

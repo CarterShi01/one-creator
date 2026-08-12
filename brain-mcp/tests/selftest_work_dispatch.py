@@ -370,6 +370,10 @@ _eligible, _policy_stats = RUNNER_POLICY.filter_automated(
     _automation_cards, hand_ref="hand://other", store=AutomationStore())
 check("★ automated 只放 active + mode-a,mode-b/未标注/未知板都不放",
       [c["id"] for c in _eligible] == ["a"], (_eligible, _policy_stats))
+check("★ Brain 给每张自动 Card 附上规范化 tool_policy",
+      _eligible[0]["tool_policy"]["version"] == 1
+      and _eligible[0]["tool_policy"]["filesystem"] == "read-only",
+      _eligible[0])
 check("★ execution_policy.allowed_hand_refs 是硬闸",
       _policy_stats["hand_not_allowed"] == 1, _policy_stats)
 _eligible2, _ = RUNNER_POLICY.filter_automated(

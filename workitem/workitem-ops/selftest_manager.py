@@ -164,6 +164,12 @@ def main():
             WorkItem.get(ref).to_dict()))
     chk("① 建完绑了 root Card、建了 Context 单元",
         runtime.calls == ["context_unit", "bind_root"], runtime.calls)
+    created_policy = WorkItem.get(ref).to_dict()["execution_policy"]["tool_policy"]
+    chk("① autonomy + labels 在 WorkItem authority 内编译为 tool_policy",
+        created_policy["filesystem"] == "read-only"
+        and created_policy["shell"] is False
+        and created_policy["derived_from"]["autonomy"] == "unset",
+        created_policy)
 
     again = manager.invoke("workitem_create", request_id=REQUEST, **DRAFT)
     chk("② 同一个 request_id 重放 = 幂等 no-op(不是第二件活)",

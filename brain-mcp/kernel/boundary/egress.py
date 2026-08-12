@@ -690,6 +690,8 @@ def workitem_item(raw):
         "preferred_hand_refs": _workitem_refs(policy.get("preferred_hand_refs"), 32),
         "allowed_hand_refs": _workitem_refs(policy.get("allowed_hand_refs"), 64),
         "workflow_ref": _workitem_ref(policy.get("workflow_ref")),
+        "tool_policy": dict(policy.get("tool_policy"))
+        if isinstance(policy.get("tool_policy"), dict) else None,
         "root_card_ref": _workitem_ref(runtime.get("root_card_ref")),
         # 板名必须出境(ADR 0087 修订)。在此之前它被丢弃,座舱只能从
         # `root_card_ref` 里抠板名 —— 而 binding 未完成时那个字段是 null,

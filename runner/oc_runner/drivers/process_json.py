@@ -225,6 +225,9 @@ class ProcessJsonDriver:
     def _command(self, card, cfg, prompt, session_id=""):
         lane = self._lane(cfg)
         binary = self._binary(cfg)
+        receipt = card.get("_tool_policy") if isinstance(card.get("_tool_policy"), dict) else {}
+        effective = receipt.get("effective") if isinstance(receipt, dict) else {}
+        effective = effective if isinstance(effective, dict) else {}
         if self.vendor == "claude-code":
             command = [binary, "-p", "--output-format", "stream-json", "--verbose",
                        "--permission-mode", str(lane.get("permission_mode") or "dontAsk"),
@@ -233,16 +236,25 @@ class ProcessJsonDriver:
                 command.extend(["--model", str(lane["model"])])
             if lane.get("use_assignee_agent") and card.get("assignee"):
                 command.extend(["--agent", str(card["assignee"])])
-            allowed = lane.get("allowed_tools")
-            if isinstance(allowed, list) and allowed:
+            allowed = effective.get("allowed_tools", lane.get("allowed_tools"))
+            if isinstance(allowed, list):
                 command.extend(["--allowedTools", ",".join(str(item) for item in allowed)])
+            disallowed = effective.get("disallowed_tools")
+            if isinstance(disallowed, list) and disallowed:
+                command.extend(["--disallowedTools", ",".join(str(item) for item in disallowed)])
             if session_id:
                 command.extend(["--resume", session_id])
             command.append(prompt)
             return command
 
         if session_id:
-            command = [binary, "exec", "resume", "--json"]
+            command = [binary, "exec"]
+            if effective.get("sandbox"):
+                # `--sandbox` is an `exec` option and must precede the
+                # `resume` subcommand; this keeps cold resume under the exact
+                # sandbox frozen in the durable policy receipt.
+                command.extend(["--sandbox", str(effective["sandbox"])])
+            command.extend(["resume", "--json"])
             if lane.get("model"):
                 command.extend(["--model", str(lane["model"])])
             command.extend([session_id, prompt])
@@ -252,7 +264,10 @@ class ProcessJsonDriver:
         # Current Codex CLI makes these flags mutually exclusive.  The normal
         # Runner lane chooses an explicit sandbox; approve-for-me is a separate
         # opt-in that itself implies the workspace-write sandbox.
-        if lane.get("approve_for_me") is True:
+        policy_sandbox = effective.get("sandbox")
+        if policy_sandbox:
+            command.extend(["--sandbox", str(policy_sandbox)])
+        elif lane.get("approve_for_me") is True:
             command.append("--approve-for-me")
         else:
             command.extend(["--sandbox", str(lane.get("sandbox") or "workspace-write")])

@@ -47,6 +47,7 @@ import uuid
 from domain import (ConflictError, HumanConfirmation, InvariantError, Manager,
                     ValidatorSpec, amend, append, cas, read, transition, write)
 from workitem.model import LEDGER_IDENTITY, WorkItem, board_ref_for_context, workitem_ref
+from workitem.tool_policy import compile_policy
 
 # 写后校验(规则 8)。与既有 manifest 的 `validate_after` 逐字相同。
 _VALIDATORS = (ValidatorSpec("workitem", ("workitem/workitem-ops/validate_workitems.py",)),)
@@ -329,6 +330,9 @@ class WorkItemManager(Manager, owns=[WorkItem], profile="workitem-manager",
                             ("allowed_role_refs", []), ("preferred_hand_refs", []),
                             ("allowed_hand_refs", []), ("workflow_ref", None)):
             policy.setdefault(name, [] if empty == [] else None)
+        # Caller policy selects roles/hands/workflow; tool capability is derived
+        # here so a producer cannot self-award a wider unattended lane.
+        policy["tool_policy"] = compile_policy(labels, autonomy)
         slug = str(project_ref or "").replace("project://", "", 1)
         unit = "%s-%s" % (workitem_id, _title_slug(title))
         context_ref = "work://%s/%s" % (slug, unit)
@@ -385,11 +389,17 @@ class WorkItemManager(Manager, owns=[WorkItem], profile="workitem-manager",
         前置共同保证的:改一件已经关掉的活,改的是历史。
         """
         self._require_active(workitem_ref, expected_revision)
+        current = WorkItem.get(workitem_ref).to_dict()
+        effective_labels = labels if labels is not None else current.get("labels")
+        effective_autonomy = autonomy if autonomy is not None else current.get("autonomy")
+        effective_policy = dict(execution_policy if execution_policy is not None
+                                else (current.get("execution_policy") or {}))
+        effective_policy["tool_policy"] = compile_policy(effective_labels, effective_autonomy)
         changes = {"title": title, "objective": objective, "goal_refs": goal_refs,
                    "success_criteria": success_criteria, "constraints": constraints,
-                   "labels": labels, "execution_policy": execution_policy,
+                   "labels": labels, "execution_policy": effective_policy,
                    "autonomy": autonomy, "ask": ask}
-        self._reject_unknown_refs({**WorkItem.get(workitem_ref).to_dict(),
+        self._reject_unknown_refs({**current,
                                    **{k: v for k, v in changes.items() if v is not None}})
         return WorkItem.upsert(workitem_ref, changes, expected_revision,
                                server={"updated_at": _now(),

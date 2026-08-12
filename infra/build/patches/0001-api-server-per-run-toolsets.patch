@@ -1,0 +1,116 @@
+diff --git a/vendor/hermes-agent/gateway/platforms/api_server.py b/vendor/hermes-agent/gateway/platforms/api_server.py
+index 42ff0b5817..8128a16355 100644
+--- a/vendor/hermes-agent/gateway/platforms/api_server.py
++++ b/vendor/hermes-agent/gateway/platforms/api_server.py
+@@ -974,6 +974,7 @@ class APIServerAdapter(BasePlatformAdapter):
+         tool_start_callback=None,
+         tool_complete_callback=None,
+         gateway_session_key: Optional[str] = None,
++        enabled_toolsets_override: Optional[List[str]] = None,
+     ) -> Any:
+         """
+         Create an AIAgent instance using the gateway's runtime config.
+@@ -999,7 +1000,10 @@ class APIServerAdapter(BasePlatformAdapter):
+         model = _resolve_gateway_model()
+-
++
+         user_config = _load_gateway_config()
+-        enabled_toolsets = sorted(_get_platform_tools(user_config, "api_server"))
++        configured_toolsets = sorted(_get_platform_tools(user_config, "api_server"))
++        enabled_toolsets = (sorted(set(enabled_toolsets_override))
++                            if enabled_toolsets_override is not None
++                            else configured_toolsets)
+-
++
+         max_iterations = int(os.getenv("HERMES_MAX_ITERATIONS", "90"))
+-
++
+@@ -3594,6 +3598,34 @@ class APIServerAdapter(BasePlatformAdapter):
+         if not user_message:
+             return web.json_response(_openai_error("No user message found in input"), status=400)
+-
++
++        # Per-run toolsets are a narrowing request under the configured
++        # api_server platform ceiling.  Previously /v1/runs accepted the field
++        # but silently ignored it, so Runner receipts claimed a policy that the
++        # Agent never received.  Missing keeps the platform default; an explicit
++        # empty list means a tool-free run.
++        requested_toolsets = None
++        if "toolsets" in body:
++            raw_toolsets = body.get("toolsets")
++            if not isinstance(raw_toolsets, list) or len(raw_toolsets) > 128 \
++                    or any(not isinstance(item, str) or not item.strip()
++                           or len(item) > 128 for item in raw_toolsets):
++                return web.json_response(
++                    _openai_error("'toolsets' must be an array of 0-128 non-empty strings"),
++                    status=400,
++                )
++            from gateway.run import _load_gateway_config
++            from hermes_cli.tools_config import _get_platform_tools
++            configured = set(_get_platform_tools(_load_gateway_config(), "api_server"))
++            requested_toolsets = sorted(set(item.strip() for item in raw_toolsets))
++            widening = sorted(set(requested_toolsets) - configured)
++            if widening:
++                return web.json_response(
++                    _openai_error(
++                        "Requested toolsets exceed api_server ceiling: %s" % ", ".join(widening),
++                        code="tool_policy_exceeds_ceiling"),
++                    status=403,
++                )
++
+         instructions = body.get("instructions")
+         previous_response_id = body.get("previous_response_id")
+-
++
+@@ -3674,6 +3706,7 @@ class APIServerAdapter(BasePlatformAdapter):
+             created_at=created_at,
+             session_id=session_id,
+             model=body.get("model", self._model_name),
++            toolsets=requested_toolsets,
+         )
+-
++
+         async def _run_and_close():
+@@ -3685,6 +3718,7 @@ class APIServerAdapter(BasePlatformAdapter):
+                     stream_delta_callback=_text_cb,
+                     tool_progress_callback=event_cb,
+                     gateway_session_key=gateway_session_key,
++                    enabled_toolsets_override=requested_toolsets,
+                 )
+                 self._active_run_agents[run_id] = agent
+-
++
+diff --git a/vendor/hermes-agent/tests/gateway/test_api_server_toolset.py b/vendor/hermes-agent/tests/gateway/test_api_server_toolset.py
+index add2ce2734..786f5c471e 100644
+--- a/vendor/hermes-agent/tests/gateway/test_api_server_toolset.py
++++ b/vendor/hermes-agent/tests/gateway/test_api_server_toolset.py
+@@ -65,6 +65,27 @@ class TestApiServerPlatformConfig:
+-
++
+-
++
+ class TestApiServerAdapterToolset:
++    @patch("gateway.platforms.api_server.AIOHTTP_AVAILABLE", True)
++    def test_create_agent_accepts_per_run_narrowing_override(self):
++        """Runner's durable per-Card receipt reaches AIAgent exactly."""
++        from gateway.platforms.api_server import APIServerAdapter
++        from gateway.config import PlatformConfig
++
++        adapter = APIServerAdapter(PlatformConfig())
++        with patch("gateway.run._resolve_runtime_agent_kwargs") as mock_kwargs, \
++             patch("gateway.run._resolve_gateway_model") as mock_model, \
++             patch("gateway.run._load_gateway_config", return_value={}), \
++             patch("run_agent.AIAgent") as mock_agent_cls:
++            mock_kwargs.return_value = {"api_key": "test-key", "base_url": None,
++                                        "provider": None, "api_mode": None,
++                                        "command": None, "args": []}
++            mock_model.return_value = "test/model"
++            mock_agent_cls.return_value = MagicMock()
++
++            adapter._create_agent(enabled_toolsets_override=["search"])
++
++            assert mock_agent_cls.call_args.kwargs["enabled_toolsets"] == ["search"]
++
+     @patch("gateway.platforms.api_server.AIOHTTP_AVAILABLE", True)
+     def test_create_agent_reads_config_toolsets(self):
+         """API server resolves toolsets from config like all other platforms."""

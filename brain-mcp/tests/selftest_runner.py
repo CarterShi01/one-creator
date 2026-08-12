@@ -26,6 +26,7 @@ from oc_runner.drivers import hermes_acp  # noqa: E402
 from oc_runner.drivers import process_json as PROCESS  # noqa: E402
 from oc_runner import gateway_client as GW  # noqa: E402
 from oc_runner import registry as REGISTRY  # noqa: E402
+from oc_runner import tool_policy as TOOL_POLICY  # noqa: E402
 from oc_runner.driver import worker_context_text  # noqa: E402
 
 _results = []
@@ -295,6 +296,63 @@ def main():
     check("Claude lane只调用print stream-json接口且不操作TUI",
           claude_command[:4] == ["claude", "-p", "--output-format", "stream-json"]
           and "--permission-mode" in claude_command)
+    read_policy = {"version": 1, "filesystem": "read-only", "shell": False,
+                   "network": False, "derived_from": {
+                       "autonomy": "mode-a", "risk": "high",
+                       "intent": "validate", "kind": "quality"}}
+    claude_receipt = TOOL_POLICY.materialize(read_policy, claude_lane, "claude-code-print")
+    claude_read_command = claude_process._command(
+        {"workdir": "/tmp/work", "_tool_policy": claude_receipt},
+        claude_lane, "read only")
+    check("Card 只读策略编译到 Claude allowed/disallowedTools，机器白名单仅能收窄",
+          "--allowedTools" in claude_read_command
+          and claude_read_command[claude_read_command.index("--allowedTools") + 1] == "Read"
+          and "--disallowedTools" in claude_read_command
+          and "Edit" in claude_read_command[claude_read_command.index("--disallowedTools") + 1],
+          claude_read_command)
+    empty_claude_lane = {"drivers": {"claude-code-print": {
+        "enabled": True, "transport": "process-json-v1", "binary": "claude",
+        "permission_mode": "dontAsk", "allowed_tools": ["Edit"]}}}
+    empty_claude_receipt = TOOL_POLICY.materialize(
+        read_policy, empty_claude_lane, "claude-code-print")
+    empty_claude_command = claude_process._command(
+        {"workdir": "/tmp/work", "_tool_policy": empty_claude_receipt},
+        empty_claude_lane, "deny every machine tool")
+    check("Card∩机器白名单为空时仍显式传空 allowedTools，不回落 Provider 默认",
+          "--allowedTools" in empty_claude_command
+          and empty_claude_command[empty_claude_command.index("--allowedTools") + 1] == "",
+          empty_claude_command)
+    codex_receipt = TOOL_POLICY.materialize(read_policy, codex_lane, "codex-exec")
+    codex_read_command = codex_process._command(
+        {"workdir": "/tmp/work", "_tool_policy": codex_receipt}, codex_lane, "read only")
+    codex_resume_command = codex_process._command(
+        {"workdir": "/tmp/work", "_tool_policy": codex_receipt}, codex_lane,
+        "resume read only", session_id="thread-1")
+    check("Card 只读策略把 Codex 新跑与恢复都锁在 read-only sandbox",
+          "read-only" in codex_read_command
+          and codex_resume_command[:5] == ["codex", "exec", "--sandbox", "read-only", "resume"],
+          (codex_read_command, codex_resume_command))
+    frozen = TOOL_POLICY.materialize(
+        {**read_policy, "filesystem": "workspace-write", "shell": True},
+        codex_lane, "codex-exec", frozen=codex_receipt)
+    check("恢复复用 durable policy 且显式标记 Brain 漂移",
+          frozen["effective"]["sandbox"] == "read-only" and frozen["policy_drift"], frozen)
+    hermes_write = TOOL_POLICY.materialize({
+        "version": 1, "filesystem": "workspace-write", "shell": True,
+        "network": False, "derived_from": {
+            "autonomy": "mode-a", "risk": "low", "intent": "build",
+            "kind": "automation"}}, {"gateway": {"toolsets": [
+                "file", "terminal", "gw", "memory"]}}, "hermes-acp")
+    check("Hermes Card policy 只给 file/terminal + automation 所需 gw，不携带 memory",
+          hermes_write["effective"]["toolsets"] == ["file", "gw", "terminal"]
+          and hermes_write["enforcement"] == "degraded"
+          and "memory" not in hermes_write["effective"]["toolsets"], hermes_write)
+    hermes_read = TOOL_POLICY.materialize(
+        read_policy, {"gateway": {"toolsets": ["file", "terminal", "gw", "web"]}},
+        "hermes-acp")
+    check("Hermes 只读且禁网 Card 显式传空 toolsets，不继承 Gateway 默认全工具",
+          hermes_read["effective"]["toolsets"] == []
+          and hermes_read["enforcement"] == "native", hermes_read)
     check("process JSON事件归一化并提取可恢复session",
           PROCESS._session_id("codex", {"type": "thread.started", "thread_id": "th1"}) == "th1"
           and PROCESS._session_id("claude-code", {"session_id": "s1"}) == "s1"

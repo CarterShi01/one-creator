@@ -63,6 +63,8 @@ def _event_text(event):
 def _build_prompt(card, context, engine="hermes"):
     ctx_text = worker_context_text(context)
     title = card.get("title") or (context.get("title") if isinstance(context, dict) else "") or card.get("id")
+    policy = card.get("_tool_policy") if isinstance(card.get("_tool_policy"), dict) else {}
+    policy_line = str(policy.get("effective_digest") or "legacy-uncompiled")
     return f"""你是 OC runner 通过 {engine} ACP 执行的一次 card run。
 
 规则:
@@ -77,6 +79,7 @@ Card:
 - run_id: {card.get('run_id')}
 - assignee: {card.get('assignee')}
 - title: {title}
+- tool_policy: {policy_line}
 
 Context:
 {ctx_text}
@@ -220,6 +223,9 @@ def run(card, context, cfg, mcp):
     }
     gateway_run_id, cursor = _resume_gateway(card, cfg, log)
     if not gateway_run_id:
+        policy = card.get("_tool_policy") if isinstance(card.get("_tool_policy"), dict) else {}
+        effective = policy.get("effective") if isinstance(policy, dict) else {}
+        effective = effective if isinstance(effective, dict) else {}
         started = GW.start_run(
             prompt,
             profile=card.get("assignee"),
@@ -229,7 +235,8 @@ def run(card, context, cfg, mcp):
             workspace=card.get("workdir") or _cfg_get(cfg, "gateway", "workspace"),
             model=_cfg_get(cfg, "gateway", "model"),
             provider=_cfg_get(cfg, "gateway", "provider"),
-            toolsets=_cfg_get(cfg, "gateway", "toolsets", default=[]),
+            toolsets=effective.get(
+                "toolsets", _cfg_get(cfg, "gateway", "toolsets", default=[])),
             metadata=metadata,
             cfg=cfg,
         )
