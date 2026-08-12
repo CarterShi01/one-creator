@@ -1,56 +1,60 @@
 import type { CockpitSnapshot } from "./cockpit.js";
 
 /**
- * 快照逐字段的**归属规则**(实施计划 W5)。
+ * The per-field ownership rules for the snapshot.
  *
- * ## 为什么要有这张表
+ * Why this table exists: the cockpit has over a dozen channels, each backed
+ * by one snapshot field. The easiest mistake when adding a user dimension
+ * to resources is not writing a wrong rule somewhere but forgetting a field
+ * entirely — and a forgotten field shows up as one user seeing another's
+ * data in some tab, no error, discovered only when someone takes a
+ * screenshot and asks about it.
  *
- * 座舱有十几个频道,每个频道背后是快照上的一个字段。"给资源加用户维度"这件事,
- * 最容易出的错不是某一处写错,而是**漏掉一个字段** —— 而漏掉的表现是
- * 「B 在某个标签页里看到了 A 的东西」,不报错,只在有人截图问起时才被发现。
+ * So this does not rely on remembering every tab, it relies on the type
+ * system: the table is keyed by every field of the snapshot type, so adding
+ * a snapshot field without also giving it a rule here fails to compile.
+ * Whoever adds the field is forced to answer "who does this belong to"
+ * right then, not three months later when a user discovers it.
  *
- * 所以这里不靠"记住所有标签页",靠**类型系统**:
+ * This table governs partitioning, not visibility — two orthogonal axes,
+ * and conflating them causes real problems. Partitioning (this table) asks
+ * whether data should be split N ways by user, each with an owner.
+ * Visibility (the scoping function and each private-side gate) asks
+ * whether a given principal should see it at all. Shared means "not
+ * partitioned by user" (it has no owner), not "visible to everyone" — the
+ * team roster is unpartitioned, yet a non-founder still cannot see it, an
+ * independent, pre-existing authorization decision. Reading "unpartitioned"
+ * as "unguarded" would silently loosen a security boundary, and that kind
+ * of change looks like a single line in a diff.
  *
- *   `Record<keyof CockpitSnapshot, ScopeRule>`
+ * Four tiers: metadata is not business data at all (timestamps,
+ * per-source health), the same for everyone and leaks nothing. Shared
+ * covers team and infra, declaration-period data with no owner — written
+ * into the repo, reviewed, versioned, and more valuable the more widely
+ * shared. Per-user covers runtime resources with exactly one owner always
+ * — already filtered by principal on the private side, and any leak here
+ * is an incident. Derived is computed from the other two and has no
+ * independent existence — its partitioning follows whatever it depends on.
  *
- * 往 `CockpitSnapshot` 上加一个字段而不在这里给它定规则 → **编译失败**。
- * 加字段的人被迫当场回答"这东西算谁的",而不是三个月后由用户来发现。
- *
- * ## ⚠️ 这张表管的是**分区**,不是**可见性**
- *
- * 两根**正交**的轴,混了就会出事:
- *
- * - **分区**(本表):这份数据要不要按 user 切成 N 份、每份有个 owner?
- * - **可见性**(`scopeCockpit` 与私域各面的闸):某个 principal 该不该看到它?
- *
- * `shared` 的意思是「**不按用户分区**」(它没有 owner),**不是**「人人可见」。
- * team roster 不分区,但 partner 依然看不到它 —— 那是一条独立的、既有的授权裁决。
- * 把「不分区」读成「不设防」会静默放宽安全边界,而那种改动在 diff 里看起来只是一行。
- *
- * ## 四档规则
- *
- * | 档 | 含义 | 判据 |
- * |---|---|---|
- * | `metadata` | 不是业务数据(时间戳、逐源健康) | 谁看都一样,泄漏不了任何人的东西 |
- * | `shared` | **team infra** —— 声明期的东西,**无 owner** | 人写进 repo、评审、版本化;越共享越值钱 |
- * | `per-user` | 运行期资源,恒有唯一 owner | 私域已按 principal 过滤;串台即事故 |
- * | `derived` | 由上面两者推出,不独立存在 | 分区跟着它依赖的东西走 |
- *
- * 判据一句话:**声明期的不分区,运行期的归人。**
- * `shared` 那一栏恰好就是创始人说的「除了 team infra 之外」的那个 team infra ——
- * 它不是被特殊豁免,它是判据的另一侧。
+ * The rule in one sentence: declaration-period data is unpartitioned,
+ * runtime data belongs to a person. The shared tier is exactly the "team
+ * and infra" exception stated elsewhere as the one carve-out from
+ * per-user scoping — not a special exemption, but the other side of the
+ * same criterion.
  */
 export type ScopeRule = "metadata" | "shared" | "per-user" | "derived";
 
 export interface ScopeDecision {
   rule: ScopeRule;
-  /** 为什么是这一档。会被 selftest 断言非空 —— 没理由的规则等于没规则。 */
+  /** Why this tier applies. A selftest asserts this is non-empty — a rule
+  with no reason is not a rule. */
   why: string;
 }
 
 /**
- * ★ 这张表是**穷举**的。`Record<keyof CockpitSnapshot, …>` 保证了这一点:
- *   `CockpitSnapshot` 加字段而这里不加 → tsc 报 "missing property"。
+ * This table is exhaustive by construction: it is keyed by every field of
+ * the snapshot type, so adding a snapshot field without a matching entry
+ * here fails to compile.
  */
 export const SNAPSHOT_SCOPE: Record<keyof CockpitSnapshot, ScopeDecision> = {
   // ── metadata ──────────────────────────────────────────────────────────────
@@ -65,7 +69,8 @@ export const SNAPSHOT_SCOPE: Record<keyof CockpitSnapshot, ScopeDecision> = {
       + "否则 detail 里可能带上别人的 board 名。egress 已负责抹路径。",
   },
 
-  // ── shared:team infra(声明期,人写进 repo,评审可见)────────────────────
+  // shared: team and infra, declaration-period data written into the repo
+  // and visible under review
   team: {
     rule: "shared",
     why: "角色 roster 是声明层,单一真相源在 repo,按用户**物化 N 份**而非分叉 —— 故不分区。"
@@ -84,7 +89,7 @@ export const SNAPSHOT_SCOPE: Record<keyof CockpitSnapshot, ScopeDecision> = {
       + "它与 `infra[].health` 刻意分开投 —— 那个是服务有病(去重启),这个是声明有病(去改 YAML)。",
   },
 
-  // ── per-user:运行期资源,恒有唯一 owner ───────────────────────────────────
+  // per-user: runtime resources, always exactly one owner
   workitems: {
     rule: "per-user",
     why: "一次完整业务改变,owner = created_by_ref。私域 workitem_api 已按 principal 过滤。",
@@ -119,7 +124,7 @@ export const SNAPSHOT_SCOPE: Record<keyof CockpitSnapshot, ScopeDecision> = {
   },
   intents: { rule: "per-user", why: "待回放意图队列是调用方自己的,不共享。" },
 
-  // ── derived:可见性跟着依赖走 ─────────────────────────────────────────────
+  // derived: visibility follows whatever this depends on
   projects: {
     rule: "derived",
     why: "项目**声明**是共享的(repo 里的 project/core/<slug>.yaml),但**能看见哪些**"
@@ -133,16 +138,18 @@ export const SNAPSHOT_SCOPE: Record<keyof CockpitSnapshot, ScopeDecision> = {
   goals: { rule: "derived", why: "目标同 areas:声明层,可见性跟着可见项目走。" },
 };
 
-/** 某一档下的全部字段名(给断言与投影用)。 */
+/** All field names under a given tier, for assertions and projection. */
 export function fieldsWithRule(rule: ScopeRule): (keyof CockpitSnapshot)[] {
   return (Object.keys(SNAPSHOT_SCOPE) as (keyof CockpitSnapshot)[])
     .filter((key) => SNAPSHOT_SCOPE[key].rule === rule);
 }
 
 /**
- * 不分区字段 —— **没有 owner,不按用户切成 N 份**。
- * 这是"除了 team infra 之外都按用户切"里的那个例外,显式列出来便于断言。
+ * Unpartitioned fields — no owner, never split N ways by user. This is the
+ * explicit list backing the "everything is scoped per user except team and
+ * infra" exception, listed here so it can be asserted against.
  *
- * ⚠️ 再说一次:这**不是**"可见性放行名单"。见文件头 §「这张表管的是分区」。
+ * Not a visibility allowlist — see the module docstring on partitioning
+ * versus visibility.
  */
 export const SHARED_FIELDS = fieldsWithRule("shared");
