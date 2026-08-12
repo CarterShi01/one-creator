@@ -11,7 +11,7 @@ import tempfile
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, os.path.dirname(HERE))
 import _paths  # noqa: F401,E402
-sys.path.insert(0, os.path.dirname(os.path.dirname(HERE)))   # 仓根
+sys.path.insert(0, os.path.dirname(os.path.dirname(HERE)))   # repo root
 from domain import ConflictError, InvariantError  # noqa: E402
 from workitem_service import WorkItemService  # noqa: E402
 from workitem_store import WorkItemStore  # noqa: E402
@@ -55,12 +55,16 @@ def draft():
 
 
 def _citizen_create(service):
-    """本文件测的是**建**本身,不是绑 —— 所以 `bind_root` 端口接一个原样返回的桩。
+    """This file tests **creation** itself, not binding -- so the
+    `bind_root` port is wired to a pass-through stub.
 
-    ★ 2026-08-10 · G8:`workitem_service.create` 已删,继任者
-    `workitem.manager.workitem_create`。那个方法是「建 + context_unit + bind_root」
-    三步,而**绑**有它自己的红绿例(`selftest_workitem_root`,连失败恢复一起测)。
-    这里把绑桩掉,断言才落在建的产出上,不被另一个关注点污染。
+    * `workitem_service.create` has been deleted; its successor is
+    `workitem.manager.workitem_create`. That method is three steps
+    ("create + context_unit + bind_root"), and **binding** has its own
+    red/green cases (`selftest_workitem_root`, which also tests failure
+    recovery). Stubbing out binding here keeps the assertions focused
+    on what creation itself produces, without contaminating them with a
+    different concern.
     """
     import workitem_citizen_store                              # noqa: PLC0415
 
@@ -93,17 +97,22 @@ def main():
         ref = "workitem://one-creator/%s" % item["id"]
         context_ref = item["context"]["root_ref"]
         board_ref = context_ref.replace("work://", "kanban://", 1)
-        # 一个 WorkItem 一块板；板与 Storage Work Unit 使用同一 project/unit。
+        # One WorkItem, one board; the board and the Storage Work Unit share the same project/unit.
         assert item["runtime"] == {
             "board_ref": board_ref, "root_card_ref": None,
             "binding_state": "pending", "last_error": None}
-        # 新建的活只落 `work://`(中心 Storage Memory 空间)。
+        # A newly created item lands only under `work://` (the central Storage Memory space).
         assert item["context"]["root_ref"].startswith(
             "work://one-creator/%s-" % item["id"]), item["context"]["root_ref"]
-        # ★ storage-convergence M3:context 只剩**身份 + revision**。
-        #   位置四字段(origin_hand_ref/locations/shared_at/shared_revision)已删除 ——
-        #   Memory 中心化之后位置是**常量**,而那四个字段存在的唯一理由是"位置是状态"。
-        #   这条断言从"它们是空的"改成"它们不存在",两者语义不同:前者允许复活,后者不允许。
+        # * storage-convergence M3: context now holds only **identity
+        #   + revision**. The four location fields
+        #   (origin_hand_ref/locations/shared_at/shared_revision) have
+        #   been removed entirely -- once Memory is centralized,
+        #   location is a **constant**, and the only reason those four
+        #   fields existed was the premise that "location is state."
+        #   This assertion changed from "they're empty" to "they don't
+        #   exist," and those two mean different things: the former
+        #   allows them to come back, the latter doesn't.
         assert set(item["context"]) == {"root_ref", "revision"}, item["context"]
         again = create(draft(), request_id=REQUEST_ID)
         assert again["deduped"] is True and again["workitem"]["id"] == item["id"]
@@ -111,8 +120,10 @@ def main():
         try:
             create(changed, request_id=REQUEST_ID)
             raise AssertionError("same request id with different draft must conflict")
-        # 公民抛 `ConflictError`(旧 service 是 `WorkItemConflict`)—— 语义一致:
-        # 同一个 request_id 配不同的正文,不是重放,是撞车。
+        # The citizen raises `ConflictError` (the old service raised
+        # `WorkItemConflict`) -- the meaning is unchanged: the same
+        # request_id paired with a different body isn't a replay, it's
+        # a collision.
         except ConflictError:
             pass
 
@@ -125,15 +136,21 @@ def main():
         except InvariantError:
             pass
 
-        # ★ 2026-08-10 · G8:`workitem_service.update` 已删,这三条断言随之搬家。
-        #   **不是丢覆盖** —— 同样的三条性质在公民自己的红绿例里,而且更全:
+        # `workitem_service.update` has been deleted, and these
+        #   three assertions moved along with it. **This is not a loss
+        #   of coverage** -- the same three properties live in the
+        #   citizen's own red/green cases, and more completely:
         #     `workitem/workitem-ops/selftest_manager.py`
-        #       ④ 改中了 + revision 前进一格 + **没给的字段一个没丢**(合并语义)
-        #       ④ 执行绑定(`runtime`)没被客户端碰到
-        #       ⑤ CAS 过期 → ConflictError
-        #   在那里验才对:被验的东西现在住在那儿,验它就该在真正的实现上验。
+        #       4. the change actually landed + revision advanced by
+        #          one + **not a single unsupplied field was lost**
+        #          (merge semantics)
+        #       4. the runtime binding was never touched by the client
+        #       5. an expired CAS -> ConflictError
+        #   That's where they belong: the thing being verified now
+        #   lives there, so verifying it should happen against the
+        #   real implementation.
 
-        # 两段形状合法但与 Context unit 不同,仍必须被拦住。
+        # A two-segment shape that's syntactically valid but doesn't match the Context unit must still be rejected.
         rogue = copy.deepcopy(service.store.get(ref))
         rogue["runtime"]["board_ref"] = "kanban://one-creator/%s-different" % item["id"]
         assert service.contract.validation_errors(rogue, **authority()), \
