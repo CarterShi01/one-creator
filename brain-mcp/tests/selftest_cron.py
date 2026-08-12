@@ -1,17 +1,29 @@
 #!/usr/bin/env python3
-"""selftest_cron — 定时任务面的纯函数门(vendor-free,裸 CI 也跑)。
+"""selftest_cron -- pure-function gate for the scheduled-job surface
+(vendor-free, runs even on a bare CI host).
 
-守的是**不需要 Hermes 在场就能守**的那部分,也正是最容易出事的那部分:
+Covers the part that **can be guarded without Hermes even being
+present**, which is also the part most prone to real bugs:
 
-  1. 路径穿越:`job_id` / `filename` 的白名单闸(读运行输出会拼路径)。
-  2. 构造式白名单:详情投影**只出 pick 的字段** —— `workdir`(私域绝对路径)、
-     `toast_notifications`(webui 的 UI 偏好)不 pick 就出不去。
-  3. usage 解析:纯 `str → dict`,移植自 webui,行为必须对齐。
-  4. 可改字段闭集:座舱不该能改调度器拥有的字段(`id` / `last_run_at` / …)。
-  5. 面归属:cron **写面**不进 Bot 面(只读四件放行)—— 见 `kernel/boundary/persona.py` 的理由。
+  1. Path traversal: allowlist gates for `job_id` / `filename` (used to
+     build paths when reading run output).
+  2. Constructive allowlist: the detail projection **only emits fields
+     that were explicitly picked** -- `workdir` (a private-domain
+     absolute path) and `toast_notifications` (a webui UI preference)
+     can't leak out unless they're picked.
+  3. usage parsing: a pure `str -> dict` transform, ported from the
+     webui, whose behavior must stay aligned.
+  4. Editable-field closed set: the cockpit must never be able to
+     modify fields owned by the scheduler itself (`id`, `last_run_at`,
+     etc.).
+  5. Surface ownership: cron's **write surface** never reaches the Bot
+     surface (only the four read-only pieces are allowed through) --
+     see the reasoning in `kernel/boundary/persona.py`.
 
-跑真 job 的路径(`cron_runner`)**不在这里测**:那会真的调模型、真的花钱、
-还可能往创始人的投递渠道里冒东西。那部分靠 `selftest_hermes_contract` 的符号契约兜。
+The path that actually runs a job (`cron_runner`) is **not tested
+here**: that would really invoke a model, really spend money, and could
+leak something into the founder's own delivery channels. That path is
+instead covered by `selftest_hermes_contract`'s symbolic contract.
 
 Run:  python3 brain-mcp/tests/selftest_cron.py
 """
@@ -63,7 +75,7 @@ def rejects(fn, *args):
     return False
 
 
-# ── 1. job_id 闸 ──────────────────────────────────────────────────────────────
+# -- 1. job_id gate --
 BAD_IDS = ["", "  ", ".", "..", "../other", "..\\other", "a/b", "a\\b",
            "/abs", "%2e%2e", "x" * 65, None]
 check("job_id 拒绝穿越/空/超长", all(rejects(cron_tools.check_job_id, v) for v in BAD_IDS),
@@ -72,12 +84,12 @@ check("job_id 接受正常 12 位 hex 与常见形状",
       all(cron_tools.check_job_id(v) == v for v in
           ["a1b2c3d4e5f6", "daily-digest", "job_1.v2", "A-9"]))
 
-# ── 2. 运行文件名闸 ───────────────────────────────────────────────────────────
+# -- 2. run filename gate --
 BAD_NAMES = ["", "x.txt", "../a.md", "a/b.md", ".md", "sub/../../x.md", "x" * 130 + ".md", None]
 check("filename 拒绝非 .md / 穿越 / 空",
       all(rejects(cron_tools._run_path, "job1", n) for n in BAD_NAMES),
       str([n for n in BAD_NAMES if not rejects(cron_tools._run_path, "job1", n)]))
-# 正常名不该抛(文件不存在是后面的事,这里只验闸)
+# a well-formed name should never raise (the file not existing is a separate concern; this only tests the gate itself)
 try:
     path = cron_tools._run_path("job1", "2026-08-02_09-00-00.md")
     shaped = path.endswith(os.path.join("job1", "2026-08-02_09-00-00.md"))
@@ -86,11 +98,11 @@ except Exception as caught:  # noqa: BLE001
     path = f"raised {caught!r}"
 check("filename 接受正常 <timestamp>.md 且落在 job 目录下", shaped, str(path))
 
-# ── 3. 构造式白名单:详情投影 ─────────────────────────────────────────────────
+# -- 3. constructive allowlist: the detail projection --
 DIRTY = {
     "id": "j1", "name": "n", "schedule": "0 9 * * *", "enabled": True,
     "prompt": "body text", "script": "/opt/x.sh",
-    # ↓ 全都不该出境
+    # v all of these must never leave the boundary
     "workdir": "/home/founder/private/secret-project",
     "toast_notifications": False,
     "repeat": {"times": None, "completed": 3},
@@ -110,7 +122,7 @@ check("详情投影字段集恰好等于声明的那些",
 check("空 dict 不炸,且正文为 None(不是空串)",
       cron_tools.shape_detail({})["prompt"] is None)
 
-# ── 4. 可改字段闭集 ───────────────────────────────────────────────────────────
+# -- 4. editable-field closed set --
 FROZEN = ("id", "last_run_at", "last_status", "next_run_at", "state", "repeat")
 check("UPDATABLE 不含调度器拥有的字段",
       not [k for k in FROZEN if k in cron_tools.UPDATABLE],
@@ -118,7 +130,7 @@ check("UPDATABLE 不含调度器拥有的字段",
 check("UPDATABLE 含表单实际要改的字段",
       {"name", "prompt", "schedule", "deliver", "model", "provider", "enabled"} <= cron_tools.UPDATABLE)
 
-# ── 5. usage 解析(移植自 webui,行为对齐)───────────────────────────────────────
+# -- 5. usage parsing (ported from webui, behavior kept aligned) --
 SAMPLE = """**Model:** claude-opus-4
 **Provider:** anthropic
 **Estimated cost:** $0.0123
@@ -144,11 +156,18 @@ check("snippet:空正文 → (empty),不是空串", cron_tools.snippet("## Respo
 check("snippet:无 Response 标记则返回全文(有截断)", cron_tools.snippet("裸文本", 100) == "裸文本")
 check("snippet:按 limit 截断", len(cron_tools.snippet("## Response\n" + "x" * 900)) == 600)
 
-# ── 6. 面归属 ────────────────────────────────────────────────────────────────
-# 读写分开钉(2026-08-03):写面永不进 Bot(LLM 建定时 prompt = 把注入面变成自复制的);
-# 只读四件放行 —— 快照只出 `has_prompt` 布尔,公网否则答不出「定时任务在跑什么」,
-# 而看不见的自动化比看得见的危险。按需读正文的先例是 `kanban_card`。
-# 拆成两条断言,免得下次有人整组 `| CRON_INTENTS` 把写面顺手带进去。
+# -- 6. surface ownership --
+# Read and write are pinned separately: the write surface must never
+# reach the Bot surface (letting an LLM author a scheduled prompt would
+# turn the prompt-injection surface into something self-replicating);
+# only the four read-only pieces are allowed through -- the snapshot
+# only exposes a `has_prompt` boolean, since otherwise the system
+# couldn't even answer "what scheduled jobs are currently running,"
+# and invisible automation is more dangerous than visible automation.
+# The precedent for reading body content on demand is `kanban_card`.
+# Split into two separate assertions so a future `| CRON_INTENTS`
+# grouping change can't accidentally pull the write surface in with
+# it.
 check("cron 写面不进 Bot 面(LLM 不得创建/改/触发定时 prompt)",
       set(P.CRON_WRITE).isdisjoint(P.PANEL_SURFACE),
       str(sorted(set(P.CRON_WRITE) & set(P.PANEL_SURFACE))))
@@ -159,7 +178,7 @@ check("cron 一个工具都不进手面(ADR 0011 失明)",
       set(P.CRON_INTENTS).isdisjoint(P.HAND_SURFACE))
 check("cron 全在座舱面", set(P.CRON_INTENTS) <= set(P.COCKPIT_SURFACE))
 
-# ── 7. 反腐层纪律 ─────────────────────────────────────────────────────────────
+# -- 7. anti-corruption layer discipline --
 src = open(module_file("cron_tools"), encoding="utf-8").read()
 check("cron_tools.py 不直 import cron(全经 hermes_native)",
       "from cron import" not in src and "import cron." not in src)
@@ -167,11 +186,14 @@ runner_src = open(module_file("cron_runner"), encoding="utf-8").read()
 check("cron_runner.py 不直 import cron(全经 hermes_native)",
       "from cron import" not in runner_src and "import cron." not in runner_src)
 
-# ── 8. 归属闸(实施计划 W2)─────────────────────────────────────────────────
+# -- 8. ownership gate --
 #
-# cron 的真相源是 hermes-agent 的 `jobs.json`(webui 平级消费),所以归属**不能**
-# 塞进那份数据 —— 上游一次升级就可能把它洗掉,而归属静默丢失表现为
-# 「我的定时任务全不见了」,没有任何报错指向根因。故走 OC 自己的旁表。
+# cron's source of truth is hermes-agent's `jobs.json` (a peer consumer
+# also reads it from webui), so ownership data **cannot** be stuffed
+# into that structure -- an upstream update could wipe it out at any
+# time, and losing ownership silently would show up as "all my
+# scheduled jobs disappeared" with no error pointing at the root cause.
+# So ownership lives in OC's own side table instead.
 import tempfile  # noqa: E402
 import shutil  # noqa: E402
 
@@ -199,7 +221,7 @@ try:
           "job-legacy" not in mine and "job-legacy" not in theirs)
     check("无身份 → 空列表(不是全放行)", OWN.filter_mine("cron", jobs, "") == [])
 
-    # 闸门本身:cron_api 的每个按 job_id 的工具都过 `owned()`。
+    # the gate itself: every per-job_id tool in cron_api goes through `owned()`.
     api_src = open(module_file("cron_api"), encoding="utf-8").read()
     gated = api_src.count("or owned(job_id)")
     check("★cron_api 的 8 个按 job_id 的工具全部过归属闸", gated == 8, gated)
