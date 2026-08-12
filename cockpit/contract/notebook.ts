@@ -1,70 +1,80 @@
 /**
- * Notebook 契约 —— 权威设计见 `one-creator/docs/design/action-plane.md` §8。
+ * The notebook contract.
  *
- * ## notebook 在 cockpit 里的核心价值:跨时间的自我一致性
+ * Notebook's core value in the cockpit is self-consistency across time. The
+ * cockpit's other domains are all about now and should-be: what is running,
+ * what should matter, what just happened. None of them answer "what did I
+ * already figure out" — so every exception gets re-judged with no memory, and
+ * nothing stops the same mistake happening twice.
  *
- * Cockpit 的五个域全是**当下与应然**:workitem/run = 现在在跑什么,goal/area = 应该在乎什么,
- * record = 刚才发生了什么。**唯独没有「我过去想明白了什么」** —— 结果是每次异常都在无记忆地
- * 重新判断,同一个坑踩两次也没人拦。
+ * Notebook fills that axis: "don't repeat a mistake" for a person, and a
+ * prior for intent fidelity for an agent. It is not a sixth truth domain, it
+ * is a layer of prior cutting across the other five.
  *
- * notebook 补的就是这一轴。对人是"别重复踩坑",对 agent 是"意图保真的先验"。
- * 它不是第六个真相域,是横切在其它五域上的一层先验。
+ * Four touch points: reading (a retrieval tool with citations), writing
+ * (capture/deposit in the action plane, this file), noticing (governance
+ * exceptions entering the message stream with zero contract change), and
+ * browsing (a read-only page).
  *
- * **四个接点**(② 前三条不加频道;④ 是 ADR 0090 新增的只读页):
- * · ① 读 —— bot 的一个检索工具(`recall.notebook`),答案带引用
- * · ② 写 —— 行动面的 capture / deposit(本文件)
- * · ③ 觉 —— 园丁/周报异常进 `messages`,复用 `origin.kind:"project"`,零契约改动
- * · ④ **浏览 —— 只读页 `NotebookDomain`(ADR 0090)**
+ * The browsing page overturns an earlier "it needs no page of its own"
+ * decision. That reasoning was about editing, not browsing — the other three
+ * touch points are all agent-facing interfaces, and none of them cover a
+ * person opening the raw text. The moment a person needs to look back is
+ * exactly while already working in the cockpit, and switching to a separate
+ * editor is a context switch the earlier decision never provided a path around.
  *
- * ## ④ 为什么推翻了"它没有自己的页面"
- *
- * 旧裁决的论据是"Obsidian 已是最佳编辑器"。那句论证的是**编辑**,不是**浏览** ——
- * 而 ①②③ **全是给 agent 的接口**(检索带引用 / 结构化 capture / 异常上报),
- * **没有一条覆盖"人打开看原文"**。人需要回看的时刻恰恰是已经在座舱里干活时,
- * 切到 Obsidian 是一次上下文切换 —— 旧裁决承认了 §8.1 的价值,却没给通路。
- *
- * ## 明确不做(仍然成立)
- * · ❌ cockpit 里做笔记编辑器 / markdown 富文本 —— Obsidian 仍是唯一编辑器;
- *      ④ 只读,且刻意 `<pre>` 原文(需求就是"看原文",富文本恰恰把原文藏起来)
- * · ❌ 把索引一次铺平 —— "无界内容灌进有界带宽"仍成立,故 ④ 用**搜索 + 目录分组 + 默认折叠**
- * · ❌ 正文进快照 —— ADR 0062 恒 metadata-only,④ 的正文走按需端点 `/api/notebook/read`
- * · ❌ 公网反代 SilverBullet(与「公网 Cockpit 不反代私域 WebUI」同构铁律)
+ * Explicitly out of scope, still true: a note editor or markdown rich text in
+ * the cockpit — the external editor remains the only one, and browsing stays
+ * read-only, deliberately rendering raw text rather than rich text, since the
+ * need is to see the original, and rich text hides exactly that; flattening
+ * the whole index at once — unbounded content into bounded bandwidth still
+ * applies, so browsing uses search plus grouped, collapsed-by-default
+ * directories; bodies entering the snapshot — it stays metadata-only, and
+ * bodies go through an on-demand endpoint; and reverse-proxying the external
+ * notes tool onto the public side, the same rule that keeps the public
+ * cockpit from proxying the private webui.
  */
 
 /**
- * 一条 capture 的性质。**三种共用同一条写路**(同一个 L0 工具),差别只在 frontmatter 与前置引导。
+ * The kind of a capture. All three share the same write path (one L0 tool);
+ * they differ only in frontmatter and prior guidance.
  *
- * · `fleeting` —— 杂思。零摩擦、单轮、无 provenance 要求。Zettelkasten 的 fleeting note,
- *                 后续由 `notebook-manager` profile 提炼成 permanent note。
- * · `deposit`  —— 上浮结论。**必须**带 provenance;两段式(系统起草 → 人改+确认)。
- *                 这是 memory-plane 里那道悬了很久的**上浮门** —— cockpit 是全系统唯一
- *                 「人正在做判断」的地方,所以它就是那道门。
- * · `idea`     —— idea 论证不通过时的存档,留下"为什么当时判断不做"。
+ * `fleeting` is a captured thought: zero friction, single turn, no
+ * provenance requirement — a fleeting note later refined into a permanent
+ * one. `deposit` is surfacing a conclusion: provenance is required, in two
+ * stages (the system drafts, a person edits and confirms) — this is the
+ * long-hanging promotion gate in the memory plane, and the cockpit is the
+ * only place in the system where a person is actively judging something, so
+ * it is that gate. `idea` archives an idea that did not qualify, recording
+ * why it was judged not worth doing.
  */
 export const NOTE_KINDS = ["fleeting", "deposit", "idea"] as const;
 export type NoteKind = (typeof NOTE_KINDS)[number];
 
-/** 与 `contract/intent.ts` 的 `MAX_CONTENT` 同口径 —— 自由文本一律同一个上限。 */
+/** The same limit as intent.ts's MAX_CONTENT; free text always shares one cap. */
 export const NOTE_MAX_BODY = 20000;
 export const NOTE_MAX_TITLE = 200;
 
 /**
- * capture 请求。
+ * A capture request.
  *
- * ⚠️ **没有 `slug` / `path` / `filename` 字段,这是刻意的。**
- * 落盘文件名一律由**服务端**从时间戳生成 —— 这一条直接消灭 `contract/intent.ts` 注释里
- * 记录过的那整类 `../../` 路径穿越(那里的 `slug` 一路流到 `os.path.join` 且不做 sanitize)。
- * 公网侧不发明字段;私域 `validate()` 是最后一道构造式校验。
+ * No `slug`/`path`/`filename` field, deliberately: the persisted filename is
+ * always generated server-side from a timestamp, eliminating the whole class
+ * of path-traversal risk a caller-supplied path would create. No field is
+ * invented on the public side; the private-side validator is the last,
+ * constructive check.
  */
 export interface NoteCaptureRequest {
   note_kind: NoteKind;
   body: string;
   title?: string;
-  /** deposit 必填:`receipt://<id>` / `kanban://<board>/<card>` / `workitem://<key>`。 */
+  /** Required for deposit: a reference such as
+  `receipt://<id>` / `kanban://<board>/<card>` / `workitem://<key>`. */
   source_ref?: string;
   /**
-   * 白捡的 provenance —— 由 panel 从当前视野补,**不由模型编造**。
-   * 三周后翻到这条杂思,你还知道当时在看什么。
+   * Free provenance filled in by the panel from the current view, never
+   * fabricated by the model — three weeks later you still know what you were
+   * looking at.
    */
   context?: { view?: string; selection?: string };
 }
@@ -72,14 +82,16 @@ export interface NoteCaptureRequest {
 export interface NoteCaptureResult {
   ok: true;
   note_kind: NoteKind;
-  /** 相对 vault 根的落点,形如 `inbox/2026-08-01T142311Z-fleeting.md`。 */
+  /** The path relative to the vault root, e.g. `inbox/<timestamp>-fleeting.md`. */
   relpath: string;
   bytes: number;
-  /** 可粘贴的引用;在 cockpit 里**不可导航**(正文在 Obsidian),只提供复制。 */
+  /** A pastable reference; not navigable inside the cockpit, since the body
+  lives in the external editor — copy only. */
   ref: string;
 }
 
-/** `deposit` 必须有出处 —— 没有 provenance 的"结论"三周后就变成又一条无源杂思。 */
+/** A deposit must have a source — a "conclusion" with no provenance becomes
+ just another sourceless thought within weeks. */
 export function noteCaptureRejection(request: NoteCaptureRequest): string | null {
   const body = request.body?.trim() ?? "";
   if (!body) return "正文不能为空";
@@ -93,10 +105,11 @@ export function noteCaptureRejection(request: NoteCaptureRequest): string | null
 }
 
 /**
- * `notebook://<relpath>` —— cockpit 里**判成不可导航**,走"复制引用"。
- *
- * 这不是降级,是诚实:cockpit 明确告诉你"正文在 Obsidian 里,这是钥匙",
- * 而不是假装自己能打开它。RefLink 的既有纪律 —— 破一次承诺,以后就没人点了。
+ * `notebook://<relpath>` is judged non-navigable in the cockpit, offering a
+ * copy-reference instead. Not a degradation but honesty: the cockpit tells
+ * you plainly that the body lives elsewhere and this is the key, rather than
+ * pretending it can open it. Break that promise once and nobody clicks it
+ * again.
  */
 export function notebookRef(relpath: string): string {
   return `notebook://${relpath.replace(/^\/+/, "")}`;
