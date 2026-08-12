@@ -77,6 +77,11 @@ tailscale debug derp 900        # 对自建 DERP 做连通/延迟探测
 ## 续期 / 维护
 - LE 证书续期后(`certbot renew`),**重启本容器**让 derper 重读新证书:
   `docker compose -f infra/compose/docker-compose.derper.yml restart oc-derper`(可挂个 deploy-hook 自动 restart)。
+- `tailscaled` 重启会重建 `/var/run/tailscale/tailscaled.sock`。Compose 必须绑定整个
+  `/var/run/tailscale/` 目录，不能绑定单个 socket 文件；否则容器会钉住旧 inode，
+  `-verify-clients` 对所有节点报 `connect: connection refused`，依赖 DERP 的隧道会整体中断。
+  发现 `tailscale netcheck` 报自建 DERP 不可达时，先核宿主与容器里的 socket inode 一致，
+  再跑 `tailscale debug derp 900`。
 - 升级 tailscale 时,把 Dockerfile 的 `@v1.98.4` 同步钉到新版,重新 `--build`。
 
 ## 上线前 TODO
