@@ -1,4 +1,4 @@
-"""MCP binding for business-level WorkItem operations (ADR 0081)."""
+"""MCP binding for business-level WorkItem operations."""
 from __future__ import annotations
 
 from typing import Any, Dict, List, Optional
@@ -21,7 +21,8 @@ def _principal_ref(principal):
 
 
 def _ref_owner(ref):
-    """`principal://carter` / `agent://x` → `carter` / `x`。取不出 → `""`。"""
+    """Extracts the short name from a principal or agent ref; returns an
+empty string if it can't."""
     text = str(ref or "")
     for scheme in ("principal://", "agent://"):
         if text.startswith(scheme):
@@ -30,23 +31,30 @@ def _ref_owner(ref):
 
 
 def caller_ref(register_principal):
-    """本次调用的归属 ref(实施计划 W2)。
+    """This call's own attribution ref.
 
-    优先**请求身份**(`principal_ctx`,逐请求),回落到**注册期 principal**(进程级 env)。
+    Prefers the request-scoped identity, falling back to the
+    registration-time principal, a process-level environment value.
 
-    为什么保留回落而不是像会话面那样 fail-closed:WorkItem 面还有一条**私域本地 stdio**
-    的调用路径(手经 :8930 直连,没有 HTTP 头也就没有 `x-oc-principal`)。
-    那条路上进程级 principal 就是正确答案 —— 它由部署拓扑决定,不由请求方指定,
-    伪造不了。会话面没有这条路,所以那边可以直接抛。
+    Why the fallback is kept rather than failing closed the way the
+    session surface does: the WorkItem surface still has a private,
+    local stdio call path (a hand connecting directly with no HTTP
+    headers, so no request-scoped identity header exists at all). On
+    that path the process-level principal is the correct answer — it's
+    decided by deployment topology, never specified by the caller, and
+    can't be forged. The session surface has no such path, so it can
+    simply raise instead.
     """
     return _principal_ref(PC.current_or(None) or register_principal)
 
 
 def _owned_by(manifest, owner):
-    """这件 WorkItem 是不是 `owner` 的。
+    """Whether this WorkItem belongs to owner.
 
-    归属键是 schema 必填的 `created_by_ref`。新链路若产生无法解析的值，
-    该 WorkItem 违反当前不变式，必须 fail-closed，不猜测 owner。
+    The attribution key is created_by_ref, required by the schema. If a
+    new call path ever produces a value this can't resolve, that
+    WorkItem violates a current invariant and this fails closed rather
+    than guessing an owner.
     """
     return _ref_owner(manifest.get("created_by_ref")) == owner
 
@@ -57,7 +65,8 @@ def _error(error):
 
 
 def _citizen_code(error):
-    """公民异常族 → workitem 错误码。认不出的回 None,交给上面的兜底。"""
+    """Maps a citizen exception family to a workitem error code. Returns
+None for anything unrecognized, leaving it to the caller's own fallback."""
     try:
         from domain import CitizenError, CitizenNotFound, ConflictError, InvariantError
     except Exception:                             # noqa: BLE001
@@ -96,16 +105,23 @@ def register(mcp, *, io, principal, role, service=None, tools=None):
             }}
 
     async def invoke_citizen(name, **kwargs):
-        """`invoke` 的公民版:调 `WorkItemManager` 的 operation,**同一套出境错误契约**。
+        """The citizen-facing counterpart of the generic invoke: calls a
+        WorkItemManager operation, using the exact same outbound error
+        contract.
 
-        给的是手写门面(如 `workitem_ledger`)—— 它们底下的写已经搬进公民,
-        但门面本身还得留在 brain-mcp(一个工具两件事、要归属闸、要保持既有 wire 形状)。
+        Used by hand-written facades — their underlying writes have
+        already moved into the citizen layer, but the facade itself must
+        stay in brain-mcp, since it does two things at once (an
+        ownership gate, plus preserving an existing wire shape).
 
-        ⚠️ **不走 `reflect.call_write`**:那个会用 operation 名(`ledger_append`)
-        当审计里的 mutation 名,而门面外面已经裹了一层
-        `MUTATION.execute_async("workitem_ledger", ...)` —— 用它就变成
-        「一次调用两条审计、且里外两个名字」。manifest 里登记的是 `workitem_ledger`
-        (`extra_mutations`),审计就该记那个。approval 上下文同理由外层管。
+        Deliberately doesn't go through the generic reflector call path:
+        that path would use the operation name as the mutation name in
+        the audit log, while the facade is already wrapped one layer up
+        in its own mutation-execution call — using the reflector's path
+        too would mean one call producing two audit entries under two
+        different names. The manifest registers this facade's own name,
+        so that's what the audit log should record; the approval context
+        is likewise managed by that outer layer.
         """
         import citizen_reflect as reflect                      # noqa: PLC0415
         from workitem.manager import WorkItemManager           # noqa: PLC0415
@@ -114,8 +130,11 @@ def register(mcp, *, io, principal, role, service=None, tools=None):
             args = reflect.coerce_args(WorkItemManager, fn, kwargs)
             return await io(WorkItemManager().invoke, name, **args)
         except Exception as error:  # noqa: BLE001
-            # 复用反射工具那一份出境整形(`_shape` 自己会把 WorkItemError 原样翻)
-            # —— 门面与反射工具的错误形状必须一致,否则同一个失败经两条路出来两种壳。
+            # reuses the reflector's own outbound error shaping, which
+            # translates a WorkItemError itself — the facade and the
+            # reflector must produce identical error shapes, otherwise
+            # the same failure looks different depending on which path
+            # it came out through
             return _shape(error)
 
     @expose("workitem_get")
@@ -153,7 +172,9 @@ def register(mcp, *, io, principal, role, service=None, tools=None):
             dropped = len(result.get("items") or []) - len(kept)
             result = {**result, "items": kept}
             if dropped:
-                # 明说"过滤掉了 N 件",不静默；这是 owner 不变式或可见性的诊断信号。
+                # explicitly reports "N entries filtered out," never
+                # silently — a diagnostic signal for an ownership
+                # invariant or visibility issue
                 result["filtered_not_mine"] = dropped
         return {"ok": True, **result}
 
@@ -166,25 +187,39 @@ def register(mcp, *, io, principal, role, service=None, tools=None):
                               approval_choice: Optional[str] = None,
                               approval_source: Optional[str] = None,
                               ctx: Optional[Context] = None) -> dict:
-        """关注点台账(ADR 0095):**用人当初写下的话**记录一张卡做完之后每条关注点怎样了。
+        """A concerns ledger: records, in the words a person originally wrote,
+        what happened to each concern after a card was completed.
 
-        这是链路上**唯一一份写给人的摘要**。`work_signal.result` 与 Card
-        handoff 主要服务执行链，不能取代人的关注点对账。所以这里的纪律是
-        **词汇约束而不是"讲简单点"**:
-        `one_line` 的主语必须是用户原词,实现层名词(类名/文件名/库名)只许出现在 `evidence_ref`。
+        This is the only summary in the whole chain written for a
+        person to read. A work-signal result and card handoff data
+        mainly serve the execution chain and can't substitute for a
+        person reconciling their own concerns. So the discipline here is
+        a vocabulary constraint, not "keep it simple": one_line's
+        subject must be the user's own original words — implementation
+        nouns like class names, file names, or library names are only
+        allowed inside evidence_ref.
 
-        **四态闭集**(读第二次就不必再读格式):
-        · `met`     这条成立了              · `shifted` 还成立,但代价/形状变了
-        · `broken`  被现实推翻了(→ `/next`) · `new`     干活中冒出来、当初没想到的
+        A closed set of four states:
+        met (this held), shifted (still holds, but cost or shape
+        changed), broken (overturned by reality, routes back to
+        planning), new (surfaced while working, unanticipated at the
+        start).
 
-        `ref` 必须锚定意图里已有的条目:`success:<i>` / `constraint:<i>` / `premise:<i>` /
-        `not_this:<i>`,或字面量 `new`(且此时 `verdict` 必须是 `new`)。**孤儿条目会被拒**
-        —— 那正是本台账要消灭的东西:一段讲 agent 干了什么、而不是讲人在意什么的摘要。
+        ref must anchor to an entry already present in the original
+        intent — a success, constraint, premise, or not-this index, or
+        the literal new (in which case verdict must also be new). An
+        orphaned entry is rejected — that's exactly what this ledger
+        exists to eliminate: a summary describing what the agent did
+        rather than what the person cares about.
 
-        追加与 ack 是两个动作,**一次只能做一个**:
-        · 追加 → 给 `entries`(可选 `card_ref` 作为整批的默认来源卡)。同一条重放是幂等的。
-        · 标已处理 → 给 `ack`(台账下标数组)。**只有 `broken` 能 ack**,对其余档位报错而不是
-          静默跳过 —— 静默会让人以为自己清掉了一条 broken,实际它还在队列里。
+        Appending and acknowledging are two separate actions, and only
+        one can happen per call: appending takes entries, with an
+        optional default source card for the whole batch — replaying the
+        same entry is idempotent. Acknowledging takes an array of ledger
+        indices; only a broken entry can be acknowledged, and every
+        other state raises an error rather than silently skipping —
+        silently skipping would let someone believe they'd cleared a
+        broken entry when it's still sitting in the queue.
         """
         if bool(entries) == bool(ack):
             return {"ok": False, "error": {
@@ -213,8 +248,9 @@ def register(mcp, *, io, principal, role, service=None, tools=None):
                     expected_revision=expected_revision)
         if isinstance(result, dict) and result.get("ok") is False:
             return result
-        # 公民的写回 `{"ok", "entry"}`;门面对外的 wire 形状**不变**(`workitem` + `concerns`)
-        # —— 这是既有 API,搬实现不该改它。
+        # the citizen's own write returns an ok/entry pair; the facade's
+        # external wire shape stays unchanged, since this is an existing
+        # API and moving the implementation shouldn't change it
         saved = result["entry"]
         return {"ok": True, "workitem": saved,
                 "concerns": workitem_service.WorkItemService.concern_table(saved)}
@@ -225,20 +261,29 @@ def register(mcp, *, io, principal, role, service=None, tools=None):
                                approval_choice: Optional[str] = None,
                                approval_source: Optional[str] = None,
                                ctx: Optional[Context] = None) -> dict:
-        """**重新声明现状**:这件活剩下没做的卡全部作废,root 收敛为 done。
+        """Re-declares the current state: every remaining unfinished card is
+        voided, and the root converges to done.
 
-        用在「我用别的方式把事情做完了」——你要的不是逐张取消 5 张卡,而是一个
-        **WorkItem 级**动作(Kubernetes 的答案:不 undo,改期望状态,系统收敛)。
+        Used for "I got this done some other way" — what's needed isn't
+        canceling five cards one at a time, it's one WorkItem-level
+        action (the same answer a declarative orchestration system
+        gives: don't undo, change the desired state, let the system
+        converge).
 
-        做完之后这件活**可以 `workitem_accept` 盖章** —— root 是 done 不是 archived,
-        刻意如此:archived 会让 accept 的「root 必须 done」前置永远不成立,
-        把你锁在一个自己造的死角里。
+        Afterward, this work item can be stamped complete — the root
+        lands on done, not archived, deliberately: archived would make
+        acceptance's own "root must be done" precondition permanently
+        unsatisfiable, locking you inside a dead end of your own making.
 
-        ⚠️ 与 `workitem_cancel` 不是一回事:那个是「这件事**不做了**」(WorkItem 进终态,
-        座舱专属);这个是「这件事**达成了**,剩下的卡不用做」。
+        Not the same thing as canceling: cancellation means "this isn't
+        happening" (the WorkItem moves to a terminal state, cockpit-
+        exclusive); this means "this has been achieved, the remaining
+        cards don't need doing."
 
-        ⚠️ 作废是**退场态不是删除** —— 历史可查,但**没有取消归档的回路**。
-        `reason` 必填:三个月后只有它解释得了这些卡为什么没做。"""
+        Voiding is an exit state, not deletion — history stays
+        queryable, but there is no path back out of archived. reason is
+        required: three months later, it's the only thing that can
+        explain why these cards were never done."""
         with MUTATION.optional_approval_context(
                 approval_ref, approval_choice, approval_source):
             result = await MUTATION.execute_async(
@@ -246,29 +291,41 @@ def register(mcp, *, io, principal, role, service=None, tools=None):
                 caller_ref(principal))
         return result if result.get("ok") is False else {"ok": True, **result}
 
-    # ── 四条 typed 写改由 WorkItemManager 反射注册(ADR 0103 · A3 · G5)────────
+    # four typed writes are now registered through the WorkItemManager
+    # reflector instead of being hand-written here
     #
-    # 工具名与 inputSchema **逐字不变**(证明 #1:accept/cancel/create 参数集
-    # 逐字相同;`workitem_update` 的 `patch` blob → 9 个 typed 字段是记账过的改进)。
+    # tool names and their input schemas are unchanged byte for byte —
+    # accept/cancel/create keep identical parameter sets; update's old
+    # patch blob becoming nine typed fields is a deliberately recorded
+    # improvement, not an incidental drift.
     #
-    # 留在本文件手写的四个,各有各的理由,不是没迁完:
-    #   workitem_get / workitem_list  读面,manifest 里 status=planned,本轮不迁
-    #   workitem_ledger               **一个工具两件事**(entries 追加 / ack 盖回执)
-    #                                 —— 裁决 A 的 façade 形状,底下两个 typed 写是 internal
-    #   workitem_abandon              **它不写 WorkItem 的任何字段**(作废后代 Card、
-    #                                 root 收敛成 done,WorkItem 自己仍 active),
-    #                                 所以它不是任何一种写 kind
+    # four tools stay hand-written in this file, each for its own
+    # reason, not because migration is incomplete:
+    #   get/list are read-only, marked planned status in the manifest,
+    #     out of scope for this migration
+    #   ledger is one tool doing two things (appending entries, or
+    #     acknowledging with a receipt) — a deliberate facade shape,
+    #     with the two typed writes underneath it marked internal
+    #   abandon writes none of the WorkItem's own fields at all (it
+    #     voids descendant cards and converges the root to done while
+    #     the WorkItem itself stays active), so it doesn't fit any
+    #     write kind at all
     #
-    # 三个钩子都是**横切安全边界**,属 brain-mcp 不属公民:
+    # all three hooks below are cross-cutting security boundaries
+    # belonging to brain-mcp, never to the citizen:
     import citizen_reflect as reflect
     from workitem.manager import WorkItemManager
 
     def _guard(name, kwargs):
-        """归属闸:改一件不是你的活,回同一个 `workitem-not-found`,**不做存在性预言**。
+        """The ownership gate: editing something that isn't yours returns the
+        same not-found error — never confirming existence to someone
+        who shouldn't know it.
 
-        它是**租户不变式**不是字段约束 —— `Citizen.check()` 判不了它(它不知道"你"是谁)。
-        `workitem_create` 不过这道闸:那时候东西还不存在,归属由 `injected` 的
-        `created_by_ref` 决定。
+        A tenancy invariant, not a field constraint — the citizen's own
+        generic check can't judge it, since it has no notion of who
+        "you" are. workitem_create doesn't pass through this gate: at
+        that point the thing doesn't exist yet, and ownership is decided
+        by the injected creator reference instead.
         """
         ref = kwargs.get("workitem_ref")
         owner = _ref_owner(caller_ref(principal))
@@ -277,29 +334,38 @@ def register(mcp, *, io, principal, role, service=None, tools=None):
         try:
             from workitem.model import WorkItem
             manifest = WorkItem.get(ref).to_dict()
-        except Exception:                     # noqa: BLE001 -- 取不到就交给下游报错
+        except Exception:                     # noqa: BLE001 -- unreadable
+        # is left to downstream error handling
             return
         if not _owned_by(manifest, owner):
             raise WorkItemNotFound(ref)
 
     def _shape(error):
-        """出境错误整形。**workitem 面的既有约定是返回而不是抛** —— 换掉它就是换 API。
+        """Shapes an outbound error. The WorkItem surface's existing convention
+        is to return a structured failure, never raise — changing that
+        would mean changing the API's contract.
 
-        ★ 2026-08-10(G8):加**公民异常族 → workitem 错误码**的翻译。
-        声明层依赖面是 stdlib + PyYAML,它 import 不到 `workitem_errors`,
-        所以只能抛 `domain` 的族;翻译是边界的活(同 lane-b 给四个 bus 适配器
-        收的那个 `_as_rejected`,026 §2 同款判据)。
+        Translates a citizen exception family into a workitem error code.
+        The declaration layer's dependency surface is stdlib plus a YAML
+        library only, so it can't import the workitem-specific error
+        module and can only raise its own domain family; translation is
+        this boundary's job, the same pattern used elsewhere to fix up
+        rejections from four separate bus adapters.
 
-        不翻的后果不是崩,是**错误码退化**:契约拒绝(冲突/校验失败)会一律
-        报成 `workitem-runtime-unavailable`,而那是"服务挂了"的意思 ——
-        调用方据此重试,实际重试多少次都一样。
+        The consequence of skipping this translation isn't a crash, it's
+        error-code degradation: a legitimate contract rejection (a
+        conflict, a validation failure) would all get reported as a
+        generic runtime-unavailable error — meaning "the service is
+        down" to a caller, who'd retry pointlessly no matter how many
+        times.
         """
         if isinstance(error, WorkItemError):
             return _error(error)
         citizen = _citizen_code(error)
         if citizen:
             return {"ok": False, "error": {"code": citizen, "message": str(error)}}
-        # 不把文件系统 / SQLite 的内部细节漏出去(既有 `invoke()` 的同一条纪律)
+        # never leaks filesystem or database internals, the same
+        # discipline the generic invoke path already follows
         return {"ok": False, "error": {
             "code": "workitem-runtime-unavailable",
             "message": "WorkItem runtime is unavailable: %s" % type(error).__name__,
