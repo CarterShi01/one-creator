@@ -1,13 +1,17 @@
 import { useCallback, useEffect, useState } from "react";
 
 /**
- * 主题 —— 三态:`null` = 跟随系统 · `"light"` · `"dark"`。
+ * Theme, three states: null means follow the system, plus light and dark.
  *
- * 原来主题是 Shell 里一个裸 `useState`,**刷新即丢**:一个每天要开十几次的面板,
- * 每次都退回"跟随系统",于是这个按钮实际上只在当前这一屏有效 —— 它不是设置,是玩具。
+ * Theme used to be a bare piece of component state, lost on every
+ * refresh — for a panel opened a dozen times a day, that meant it always
+ * fell back to following the system, so the toggle only ever worked for
+ * the current screen. That's a toy, not a setting.
  *
- * 首屏闪烁由 index.html 里的内联脚本负责(它在 React 挂载前就把 data-theme 打上去);
- * 这里只负责运行时的读写与跨标签页同步。两处共用同一个 KEY,改名要一起改。
+ * First-paint flash is handled by an inline script in the HTML shell,
+ * which stamps the theme attribute before React even mounts; this module
+ * only handles runtime reads/writes and cross-tab sync. Both places share
+ * the same storage key, and renaming it means updating both.
  */
 const KEY = "oc-cockpit:theme:v1";
 
@@ -38,11 +42,12 @@ export function useTheme(): { theme: Theme; toggle: () => void; reset: () => voi
       if (theme) localStorage.setItem(KEY, theme);
       else localStorage.removeItem(KEY);
     } catch {
-      /* 无痕模式:降级为"本次会话有效",不该因此报错 */
+      /* private browsing: degrades to session-only persistence, never an error */
     }
   }, [theme]);
 
-  // 同一个人开着两个标签页时,主题该是一致的 —— 否则会以为其中一个坏了
+  // the same person with two tabs open should see a consistent theme, or
+  // one of them would look broken
   useEffect(() => {
     const onStorage = (e: StorageEvent) => {
       if (e.key === KEY) setTheme(read());
@@ -52,7 +57,8 @@ export function useTheme(): { theme: Theme; toggle: () => void; reset: () => voi
   }, []);
 
   const toggle = useCallback(() => {
-    // 跟随系统时,首次点击要翻到系统的**反面**,否则看起来像没反应
+    // while following the system, the first click must flip to the
+    // opposite of the system theme, or it would look like nothing happened
     setTheme((t) => ((t ?? systemTheme()) === "light" ? "dark" : "light"));
   }, []);
 
