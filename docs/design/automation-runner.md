@@ -20,6 +20,8 @@ last_reconciled: "2026-08-12"
 > [`workitem-execution.md`](workitem-execution.md)，当前领取与回写机械见
 > [`execution-model.md`](execution-model.md)，已有实现计划见
 > [`ocgo-runner-spec-and-plan.md`](../briefs/ocgo-runner-spec-and-plan.md)。
+> Cron/Profile 迁移、Runner 心跳自动降级与 Role Execution Placement 的当前契约见
+> [`cron-runner-placement.md`](cron-runner-placement.md)。
 
 ## 0. 决策摘要
 
