@@ -21,14 +21,19 @@ interface RailEntry<K extends string> {
 }
 
 /**
- * **第一区:人机边界。** 收件箱 = 系统对我说话;行动 = 我对系统说话。
+ * The first section: the human-agent boundary. Inbox is the system talking
+ * to me; action is me talking to the system.
  *
- * 两个方向相反的编译面(设计文档 §1):被动面把无界系统状态**压缩**成一眼可决的异常
- * (接收者=人),主动面把一句模糊话**放大**成意图最显著的结构化上下文(接收者=agent)。
- * 它们是一对,所以并排 —— 而且这一对就是每天的**主循环**:看一眼要我决什么 → 说一句要干什么。
+ * Two opposite-direction compilation surfaces: the passive one compresses
+ * unbounded system state into an exception a person can decide on at a
+ * glance, the active one amplifies a vague sentence into structured context
+ * with intent most salient, for an agent to consume. They are a pair, so
+ * they sit side by side — and that pair is the actual daily loop: glance at
+ * what needs deciding, then say what needs doing.
  *
- * 行动排第二位不是审美:手机底栏(`LeftRail` 的 `oc-mobile-nav`)一直就是这个顺序,
- * 桌面左栏此前是那个不一致的例外。
+ * Action ranking second is not aesthetic: the mobile bottom bar has always
+ * used this order; the desktop left column used to be the inconsistent
+ * exception.
  */
 export const EDGE: RailEntry<EdgeKey>[] = [
   { key: "home", label: "收件箱", Icon: Inbox },
@@ -36,33 +41,45 @@ export const EDGE: RailEntry<EdgeKey>[] = [
 ];
 
 /**
- * **第二区:已经在跑的。** 任务 = 我交出去的活;定时 = 不用我交待、自己也在跑的。
+ * The second section: things already running. Tasks are work I've handed
+ * off; scheduled are things running on their own, needing no handoff from
+ * me.
  *
- * 与第一区的分界是「要不要我现在动」:上面那两格需要我,这两格是**已经在动**的东西,
- * 我只是去看一眼。分成两区,让这条边界看得见。
+ * The boundary with the first section is "does this need me right now" —
+ * those two entries need me, these two are already moving and I'm only
+ * checking in. Splitting into two sections makes that boundary visible.
  *
- * ★ 「任务」此前叫「运行」。改名是让入口名跟人的说法走 —— 页内对象名仍是**工作项**
- * (ADR-0081 的 WorkItem),入口名 ≠ 对象名。为腾出「任务」这个词,回执类型 `task`
- * 的标签改叫「卡片」、定时页表头改叫「名称」(见 `RecordsDrawer` / `CronPanel`)。
+ * This entry used to be labeled differently. The rename aligns the entry
+ * label with how people actually refer to it — the object on the page
+ * itself is still a WorkItem; an entry label is not an object name. To free
+ * up the word for this label, a receipt type's own label and a scheduled-
+ * page column header were each renamed to avoid a collision.
  */
 export const FLOW: RailEntry<FlowKey>[] = [
   { key: "runs", label: "任务", Icon: Activity },
   { key: "cron", label: "定时", Icon: AlarmClock },
 ];
 
-/** 主动面单项。手机底栏与命令面板要单独引用它,故从 `EDGE` 里再导出一份引用。 */
+/** The single active-plane entry, exported separately from the edge group
+ since the mobile bottom bar and command palette need to reference it on
+ its own. */
 export const ACT: RailEntry<ActKey> = EDGE[1] as RailEntry<ActKey>;
 
 /**
- * 左栏第二区的**四个**真相域(ADR-0065 四频道 + ADR-0073 第五频道)。顺序固定,不随数据变。
+ * The truth domains in the left column's middle section. Order is fixed,
+ * never reshuffled by data.
  *
- * 顺序就是语义:**消息 → 目标 → 项目 → 团队 → 基础设施**。
- * 目标排在消息与项目之间,是因为它既是消息的**底层**(消息是注意力的外显),
- * 又是项目的**上层**(项目是注意力的落地)—— 位置就是语义。
+ * The order carries meaning: messages, goals, projects, team,
+ * infrastructure. Goals sits between messages and projects because it is
+ * simultaneously the layer underneath messages (a message is attention made
+ * visible) and the layer above projects (a project is attention landed) —
+ * position itself is meaning.
  *
- * 图标(P1-7):原来左栏只有五行纯文字,220px 宽的栏里九成是空白,
- * 眼睛每次都得**读字**才知道点哪里。图标不是装饰,是给高频导航项一个可以被形状记住的锚点
- * —— 一周之后人靠位置+形状点,不再读字。
+ * Icons: the left column used to be five lines of plain text, mostly
+ * whitespace in a narrow rail, and the eye had to read words every single
+ * time to know where to click. Icons are not decoration, they give a
+ * high-frequency navigation item a shape that can be remembered — after a
+ * week, a person clicks by position and shape, no longer reading the words.
  */
 export const DOMAINS: { key: DomainKey; label: string; Icon: LucideIcon }[] = [
   { key: "goals", label: "目标", Icon: Target },
@@ -72,18 +89,21 @@ export const DOMAINS: { key: DomainKey; label: string; Icon: LucideIcon }[] = [
 ];
 
 /**
- * 第三区。**它不能归到真相域里** —— 域徽标只回答"有几条需要你"
- * (见 `attention.ts`),而这一区是路径、永远无异常。混进去会把徽标的语义弄脏。
+ * The third section. It cannot be folded into the truth domains — a domain
+ * badge answers only "how many need you," and this section is a path,
+ * never carrying an exception. Mixing it in would corrupt what the badge means.
  */
 export const GUIDES: { key: GuideKey; label: string; Icon: LucideIcon }[] = [
   { key: "onboarding", label: "接入", Icon: BookOpen },
 ];
 
 /**
- * 第三区的另一格:**过去想明白的**(ADR 0090)。
+ * Another entry in the third section: what I've already figured out.
  *
- * 与 `GUIDES` 同区不同格:接入是**路径**,笔记是**先验**。两者的共同点是
- * 「永远无异常」—— 所以都不能进真相域(否则弄脏域徽标语义,见 `GUIDES` 上方那段)。
+ * Same section as the other entries there, different item: one is a path,
+ * this one is a prior. What they share is never carrying an exception, so
+ * neither belongs in the truth domains — see the comment above the other
+ * entry for why mixing them in would corrupt the badge's meaning.
  */
 export const LORE: { key: LoreKey; label: string; Icon: LucideIcon }[] = [
   { key: "notebook", label: "笔记", Icon: FileText },
