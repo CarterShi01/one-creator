@@ -1,40 +1,25 @@
 #!/usr/bin/env python3
-"""team:类 vs `core/*.schema.json` 的**覆盖对账**(ADR 0103 B4 · G8-2)。
+"""Coverage reconciliation between the team classes and `core/*.schema.json`.
 
     python3 team/team-ops/selftest_schema_coverage.py
 
-## 它证明的不是「可以删 schema」,而是「**还不能删**」
+This does not prove the schema can be deleted — it proves it still cannot.
 
-goal 的 G8-2 走完了同一道门:构造式反证全绿 ⇒ 类是 schema 的超集 ⇒ 删掉两份 JSON Schema。
-**team 走不通** —— 本文件把那个结论钉成机器断言,免得下一个人凭"goal 能删所以 team 也能"
-顺手删掉。
+goal went through the same gate: disproofs all pass, so the class is a superset of
+the schema, so both hand-written JSON Schemas were deleted. team cannot make the
+same move, and this file pins that conclusion as a machine assertion so the next
+person does not delete it on the assumption that what worked for goal works here
+too.
 
-⚠️ **2026-08-11 更正**:下面这段"漏 5 条"的记录**已过期**。基座在 `93f78aa2` 就长出了
-`shape=`(lane-a 交接单 020 §1 告知过并给了可粘的形状),`team/model.py` 补上之后
-**11 条全部接住**。但 schema 仍不可删 —— 真正的理由在文件末尾:`roster.yaml` 的
-`bindings`/`defaults`/`team` 三个顶层键**根本不是公民**,而 `validate_roster.py`
-校验的是整份文档。
+The class does now hold all eleven field-level constraints, since the base grew
+`shape=` and `team/model.py` adopted it. But the schema still cannot be deleted,
+for a different reason that was true from the start: `roster.yaml` has three
+top-level keys — `bindings`, `defaults`, `team` — that are not citizens at all,
+and `validate_roster.py` validates the whole document, not just entries.
 
-> 这条记录本身就是教训:**结论被机械化了,前提没有。** 断言会自己跑、会自己红,
-> 可它守的是一个人写下的判断;判断过期了,断言只会更用力地捍卫错误。
-
-历史记录(2026-08-10,已不成立):**11 条约束,类接住 6 条、漏 5 条**,漏掉的是嵌套 payload 形状:
-
-    bind[]        必须是 resourceRef(元素结构)
-    mcp           additionalProperties:false + transport enum
-    hook.intent   enum
-    command       additionalProperties:false
-
-根因是基座的字段系统**表达不了嵌套对象的内部结构**:`mcp: dict` 反射成
-`{"type": "object"}` 就到头了,里面有哪些键、各是什么形状,`Field` 没有地方放。
-goal 的字段全是**扁平标量与标量列表**,所以它碰不到这堵墙。
-
-⇒ (历史结论,已被上面的更正取代。)
-
-## 这个文件的两个用途
-
-① **回归**:哪天类真的长出了嵌套契约,`missed` 会掉到 0 —— 那时这条会**主动提醒**可以删了;
-② **防误删**:在那之前,它是"为什么 team 还留着 schema"的可执行答案。
+This file has two uses: it is a regression that goes to zero the day the class
+genuinely gains nested contracts, at which point it says so; and until then it is
+the executable answer to "why does team still have a schema".
 """
 import os
 import sys
@@ -52,7 +37,8 @@ _ROLE = {"name": "probe-role", "labels": {"hand": "hermes", "project": "*"},
 _RES = {"name": "probe-res", "labels": {"kind": "skill", "hand": "*", "project": "*"},
         "description": "d"}
 
-# (类, 基准行, 违例覆盖, 这条对应 schema 里的哪一句, 今天类接不接得住)
+# (class, baseline row, violation coverage, the matching schema clause, whether
+# the class catches it today)
 CASES = [
     (Role, _ROLE, {"name": "Bad Name"}, "roster: role.name pattern", True),
     (Role, _ROLE, {"description": ""}, "roster: role.description 非空", True),
@@ -93,9 +79,10 @@ def main():
     print("\n类接住 %d / 漏 %d" % (caught, missed))
 
     if surprises:
-        # 两个方向都要喊:
-        #  · 本该接住却漏了 → 类的约束被改坏了,回归意义;
-        #  · 本该漏却接住了 → 基座长出嵌套契约了,**该重新评估能不能删 schema**。
+        # Both directions must be flagged: missing a constraint the class should
+        #   catch means the class's constraints broke; catching one it should not
+        #   have missed means the base grew a nested contract and the schema should
+        #   be re-evaluated for deletion.
         print("\n✗ 与记录不符,请重新评估 G8-2:")
         for label, expected, got in surprises:
             print("   %-46s 记录=%s 实测=%s" % (label, expected, got))
@@ -105,22 +92,25 @@ def main():
         print("⇒ team/core/*.schema.json **不可删** —— 它是这 %d 类违例今天唯一的岗。" % missed)
         return 0
 
-    # ── 条目级已归零之后,真正的判据是**文档信封** ─────────────────────────
+    # ── Entry-level coverage is complete; the real criterion is the document
+    # envelope ────────────────────────────────────────────────────────────
     #
-    # ★ 2026-08-11:`shape=` 接上之后 11 条全部由类接住,`missed` 归零 ——
-    #   但**schema 仍然不可删**,理由换了一个,而且这个理由从一开始就在,只是当时没看见:
+    # With `shape=` adopted, the class catches all eleven constraints and `missed`
+    #   is zero — but the schema is still not deletable, for a reason that was true
+    #   from the start and just was not visible then:
     #
-    #   `roster.yaml` 有四个顶层键,类只覆盖其中一个:
+    #   roster.yaml has four top-level keys, and the class covers exactly one:
     #       team · defaults · bindings · roles
-    #                          ^^^^^^^^   ^^^^^ ← 只有这个是公民(Role)
+    #                          ^^^^^^^^   ^^^^^ ← only this one is a citizen
     #
-    #   `bindings` 是「哪个 selector 给哪些角色发什么资源」的规则表(schema 里有完整的
-    #   `$defs/binding`),**它根本不是公民** —— 没有类,也不该有(它不是一个"东西",
-    #   是一条规则)。`team`/`defaults` 同理。
+    #   `bindings` is a rule table — which selector gives which resources to which
+    #   roles — and is not a citizen at all: not a "thing", a rule. `team` and
+    #   `defaults` are the same.
     #
-    #   ⇒ 类与 schema 的关系不是"超集/子集",是**两个不同粒度**:
-    #     类管**一条 Role/Resource 长什么样**;schema 还管**整份文档长什么样**。
-    #     条目级归零只证明了前者。
+    #   The class and the schema are not superset/subset, they operate at two
+    #   different granularities: the class governs what one Role/Resource looks
+    #   like, the schema also governs what the whole document looks like.
+    #   Entry-level coverage proves only the former.
     envelope = [k for k in _ROSTER_TOP_KEYS if k != "roles"]
     print("\n⇒ 条目级约束已全部由类接住,但 **schema 仍不可删**:")
     print("   `roster.yaml` 的 %s 三个顶层键没有类(bindings 是规则不是公民),"

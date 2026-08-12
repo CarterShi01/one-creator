@@ -1,43 +1,32 @@
 #!/usr/bin/env python3
-"""project_gate.py — 会话的**项目边界**闸(PreToolUse)。
+"""The session's project-boundary gate (PreToolUse).
 
-## 它回答的问题
+The question: a session running in directory A — how is it kept to only claiming
+A's cards?
 
-「我这个会话在 A 目录里,怎么保证它只领 A 的卡?」
+The answer: this can only be enforced on the hand side, and blocking one entry
+point is enough.
 
-答案:**只能在手侧强制,而且只需要拦一个入口。**
+brain-mcp cannot tell two directories on the same machine apart — it sees the same
+principal, the same hand token, the same MCP registration, which is per-machine
+rather than per-project. So the brain can guarantee ownership (you only touch your
+own cards), which is already hard, but it cannot guarantee the project boundary,
+because that boundary is a hand-side cwd fact — and the only enforcement point on
+the hand side is the PreToolUse hook.
 
-### 为什么大脑侧保证不了
+Blocking three entry points is enough because a card id can only ever come from the
+claim entry point: work_next / work_pending / work_changes are blocked, while
+work_context / work_signal / work_alive read the board directly and the board only
+ever received card ids from the entry points. The project boundary is held by
+narrowing the entry, not by comparing at every step, so the cost stays constant:
+three tools, one string comparison.
 
-brain-mcp **分不清同一台机器上的两个目录** —— 它看到的是同一个 principal、
-同一个 hand token、同一个 MCP 注册(`claude mcp add` 是**每机一次**,不是每项目一次)。
-所以:
-
-  · 大脑能保证的是**归属**(你只能碰你自己的卡)—— 那一层已经硬了;
-  · 大脑保证不了**项目边界**,因为项目边界是一个**手侧的 cwd 事实**;
-  · 而手侧唯一有强制力的东西,就是 PreToolUse hook(`squad_gate.py` 已经在这么用)。
-
-### 为什么只拦三个入口就够
-
-判据抄既有的那条(`work_api.scope_visible` 的注释):
-
-  > run_id 只能从**已按 owner 过滤过的** `work_next` 拿到
-
-同构地:**卡号只从领卡入口来。拿不到卡号就没法开始。**
-
-    拦:  work_next / work_pending / work_changes      ← 入口
-    不拦:work_context / work_signal / work_alive …    ← 它们按 board 直取,而 board 只从入口拿
-
-**项目边界靠入口收窄保证,不靠每一步比对。** 开销也因此恒定:三个工具、一次字符串比较。
-
-## ⚠️ 定性:这是防误伤的闸,**不是安全边界**
-
-hook 在手侧 —— 一个坏掉的、被改过的、或者根本不是 Claude Code 的客户端,
-仍然能跨项目领卡。**真正的安全边界是大脑侧的归属闸**(跨用户那条是硬的)。
-
-这句话必须留在代码里:这个仓库已经吃过一次"两层互相以为对方在守"的亏
-(ADR 0091 §6.4.1 那句"大脑侧快照本来就按 principal 裁",而两层都没裁)。
-**别让下一个人以为项目边界是安全边界然后依赖它。**
+This is a mistake-prevention gate, not a security boundary. The hook runs on the
+hand side, so a broken, modified, or non-Claude-Code client can still claim across
+projects; the real security boundary is the brain-side ownership gate. This must
+stay in the code: the repo has already paid once for two layers each assuming the
+other enforced something neither did. Nobody should mistake the project boundary
+for a security boundary and depend on it.
 """
 import json
 import os
@@ -47,16 +36,16 @@ _HERE = os.path.dirname(os.path.abspath(__file__))
 if _HERE not in sys.path:
     sys.path.insert(0, _HERE)
 
-import oc_project  # noqa: E402  —— 判据只有这一份(锚),不新增第二个
+import oc_project  # noqa: E402  the anchor is the only criterion; never add a second
 
-# 领卡/收件箱入口。**只有这三件**,理由见模块 docstring。
+# The claim/inbox entry points. Exactly these three; see the module docstring.
 GATED = ("work_next", "work_pending", "work_changes")
 
 MCP_PREFIX = "mcp__"
 
 
 def tool_of(name):
-    """`mcp__brain-mcp__work_next` → `work_next`;非 MCP 工具 → None。"""
+    """`mcp__brain-mcp__work_next` → `work_next`; a non-MCP tool → None."""
     text = str(name or "")
     if not text.startswith(MCP_PREFIX):
         return None
@@ -65,15 +54,15 @@ def tool_of(name):
 
 
 def decide(tool_name, tool_input, cwd=None):
-    """返回 `(action, payload)`:
+    """Returns `(action, payload)`:
 
-        ("allow", None)          不关我事
-        ("deny", 理由)           跨项目 / 无锚
-        ("inject", {"project": …}) 没传 project → 补上锚
+        ("allow", None)             not this gate's business
+        ("deny", reason)            cross-project, or no anchor
+        ("inject", {"project": …})  no project was passed, so the anchor fills it in
 
-    `inject` 那条顺带修一个存量问题:不传 `project` 会走 `registry/project.py` 的
-    **roots 回落**,而 MCP roots 已被官方废弃(SEP-2577),那份代码自己都标着 DEPRECATED。
-    由这里注入锚之后,手侧不再走那条废弃路径。
+    `inject` also fixes a latent problem: omitting `project` used to fall back to
+    MCP roots, which is officially deprecated. Injecting the anchor here keeps the
+    hand side off that deprecated path.
     """
     tool = tool_of(tool_name)
     if tool not in GATED:
@@ -81,7 +70,8 @@ def decide(tool_name, tool_input, cwd=None):
 
     anchor = oc_project.oc_slug(cwd)
     if not anchor:
-        # 与 hooks 既有的「没锚 = 硬静默」一致:没接入 OC 的目录不该能领任何卡。
+        # matches the other hooks' "no anchor means hard silence": a directory not
+        # onboarded to OC must not be able to claim any card
         return ("deny",
                 "这个目录没有 `.oc/project` 锚 —— 它不是一个接入 OC 的项目,不能领卡。"
                 "要接入先在项目根跑 `oc-init`;只是想问问题的话直接说话,不必领卡。")
@@ -99,7 +89,7 @@ def decide(tool_name, tool_input, cwd=None):
 
 
 def emit(action, payload):
-    """PreToolUse 的输出协议。allow 时**什么都不打印**(零噪声)。"""
+    """The PreToolUse output protocol. Nothing is printed on allow, for zero noise."""
     if action == "deny":
         print(json.dumps({"hookSpecificOutput": {
             "hookEventName": "PreToolUse",
@@ -117,7 +107,7 @@ def emit(action, payload):
 def main():
     try:
         event = json.loads(sys.stdin.read() or "{}")
-    except Exception:  # noqa: BLE001 —— 读不懂事件就放行,门坏了不该把人锁在外面
+    except Exception:  # noqa: BLE001  an unparseable event allows; a broken gate must not lock a person out
         return 0
     tool_input = event.get("tool_input") or {}
     action, payload = decide(event.get("tool_name") or "", tool_input, event.get("cwd"))

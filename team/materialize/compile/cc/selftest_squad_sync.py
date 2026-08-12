@@ -1,8 +1,11 @@
 #!/usr/bin/env python3
-"""selftest — squad-sync(缓存管理)+ squad_gate(PreToolUse 硬门决策),隔离 HOME、无脑。
+"""selftest for squad-sync (cache management) plus squad_gate (the PreToolUse hard
+gate). Isolated HOME, no brain.
 
-2026-06-22 定稿模型:全加载 + 运行期门。squad-sync 不再搬 agent 文件,只管缓存(+脑,脑不可达降级);
-squad_gate 按缓存对 Agent/Task 调用放行/deny(选 B:未配置=拦 OC 角色)。脑相关 happy-path 留给部署后 e2e。
+Under the full-load model, squad-sync manages the cache only (plus the brain, with
+a degraded path when it is unreachable), and squad_gate allows/denies Agent/Task
+calls against that cache — unconfigured means blocking OC roles. Brain-dependent
+happy paths are left to post-deployment e2e.
 """
 import json
 import os
@@ -28,12 +31,12 @@ def env(home):
 
 
 def gate(home, payload):
-    """跑 squad_gate,返回 (decision|None)。"""
+    """Run squad_gate, returning (decision|None)."""
     r = subprocess.run([sys.executable, GATE], env=env(home), input=json.dumps(payload),
                        capture_output=True, text=True, timeout=15)
     out = (r.stdout or "").strip()
     if not out:
-        return None   # 静默 = 放行
+        return None   # silent means allow
     try:
         return json.loads(out)["hookSpecificOutput"]["permissionDecision"]
     except Exception:
@@ -41,7 +44,7 @@ def gate(home, payload):
 
 
 def gate_cwd(home, payload, cwd):
-    """跑 squad_gate,**不设 OC_PROJECT**,靠 cwd 的锚解析 slug(测锚驱动 / 撞名修复)。"""
+    """Run squad_gate without OC_PROJECT, resolving the slug from the cwd anchor."""
     e = env(home)
     e.pop("OC_PROJECT", None)
     r = subprocess.run([sys.executable, GATE], env=e, input=json.dumps(payload),
@@ -71,76 +74,84 @@ def main():
         except Exception:
             return None
 
-    # 1. enable(脑不可达→降级写缓存)
+    # 1. enable, degrading to a cache-only write when the brain is unreachable
     sync("enable", "dev", "qa")
     check("enable 降级写缓存 [dev,qa]", squad() == {"dev", "qa"})
     # 2. disable
     sync("disable", "qa")
     check("disable 去掉 qa", squad() == {"dev"})
 
-    # ── 门决策(选 B)──
+    # ── Gate decisions ────────────────────────────────────────────────────
     check("门:Agent dev(squad内)→放行", gate(home, {"tool_name": "Agent", "tool_input": {"subagent_type": "dev"}}) is None)
     check("门:Agent qa(OC角色不在squad)→deny", gate(home, {"tool_name": "Agent", "tool_input": {"subagent_type": "qa"}}) == "deny")
     check("门:Agent claude(内置)→放行", gate(home, {"tool_name": "Agent", "tool_input": {"subagent_type": "claude"}}) is None)
     check("门:Bash(非Agent)→放行", gate(home, {"tool_name": "Bash", "tool_input": {"command": "ls"}}) is None)
 
-    # 3. 选 B:删缓存(未配置)→ OC 角色全拦
+    # 3. an unconfigured cache blocks every OC role
     os.remove(os.path.join(home, ".oc-squad", "testproj.json"))
     check("选B:未配置 squad → Agent dev 也 deny(就当没 team)",
           gate(home, {"tool_name": "Agent", "tool_input": {"subagent_type": "dev"}}) == "deny")
 
-    # ── 锚驱动 + 撞名修复(docs/design/onboarding.md §3/§6;slug 不再回落 git-remote/basename)──
+    # ── Anchor-driven, with the name-collision fix; slug never falls back to
+    # git-remote/basename ──────────────────────────────────────────────────
     cdir = os.path.join(home, ".oc-squad")
     os.makedirs(cdir, exist_ok=True)
     json.dump({"profiles": ["dev"]}, open(os.path.join(cdir, "collide.json"), "w"))
     AG = {"tool_name": "Agent", "tool_input": {"subagent_type": "dev"}}
-    # 撞名:目录 basename = "collide" 且存在 collide squad 缓存,但**没锚** → 旧码凭 basename 漏放行;新码 deny。
+    # a name collision: the directory basename matches an existing cache but has no
+    # anchor. The old code would allow it by basename; the new code denies.
     collide = os.path.join(tempfile.mkdtemp(prefix="oc-noanchor-"), "collide")
     os.makedirs(collide)
-    # ★ 2026-08-11 更正断言:期望从 `deny` 改成**静默**(=不判定)。
-    #   产品在 2026-08-07 就改了(`squad_gate.oc_slug()` 无锚早退,与 `oc-gate.py`
-    #   的「没锚硬静默」对齐),而这三条断言一直停在旧行为上。
-    #   **守的性质没变、而且更准**:本条要的是「不拿 basename 当 slug 去翻别人的 squad」。
-    #   旧行为靠 deny 达成,代价是任何装了同名 agent 的目录都被 deny ——
-    #   即便它从没接入过 OC。新行为**根本不解析 slug、不读任何 squad**,
-    #   泄漏面是零,而且不误伤。gate 管的是「这个 OC 项目开了谁」,
-    #   不该管「这台机器上有没有装同名 agent」。
+    # Expects silent (undecided), not deny. The behaviour changed to match the
+    #   other gates' "no anchor means hard silence", and the property held here is
+    #   unchanged and now more precise: never treat a basename as a slug to look up
+    #   someone else's squad. The old deny worked, but it also blocked any directory
+    #   that happened to have an agent of the same name, even one never onboarded to
+    #   OC. The new behaviour resolves no slug and reads no squad at all, so it
+    #   leaks nothing and blocks nothing extra — the gate governs what this OC
+    #   project has enabled, not whether this machine happens to have a
+    #   same-named agent installed.
     check("撞名修复:无锚目录(basename=collide)**不去解析 slug** → 不判定(不漏别人 squad)",
           gate_cwd(home, AG, collide) is None)
-    # 补 `.oc/project=collide` 锚 → 是 OC 项目,slug=锚内容,dev 在 collide squad → 放行。
+    # with the anchor added, it is an OC project, the slug comes from the anchor,
+    # and dev is in that squad, so it allows
     os.makedirs(os.path.join(collide, ".oc"))
     open(os.path.join(collide, ".oc", "project"), "w").write("collide\n")
     check("锚驱动:有 .oc/project=collide → Agent dev 放行(锚=opt-in)",
           gate_cwd(home, AG, collide) is None)
-    # 旧扁平锚 `.oc-project` 已退役 → 不再认 = 非 OC 项目 → OC 角色 deny(不留歧义)。
+    # the retired flat anchor is no longer recognized, so it reads as not an OC
+    # project and OC roles are denied
     flat = tempfile.mkdtemp(prefix="oc-flat-")
     open(os.path.join(flat, ".oc-project"), "w").write("collide\n")
-    # 旧扁平锚不再认 ⇒ 等价于**无锚** ⇒ 同上,静默不判定(不是 deny)。
+    # the retired anchor is equivalent to no anchor, so silent, not deny
     check("旧锚退役:.oc-project=collide 不再认 → 等价无锚 → 不判定",
           gate_cwd(home, AG, flat) is None)
-    # 彻底无锚目录 → 非 OC 项目 → OC 角色 deny(硬隔离)。
+    # a completely anchor-less directory reads as not an OC project, so OC roles are denied
     bare = tempfile.mkdtemp(prefix="oc-bare-")
-    # 「硬隔离」的实现方式变了:不是 deny,是**不介入** —— 非 OC 项目本来就不归它管。
+    # hard isolation is now non-involvement rather than deny — a non-OC project is
+    # simply not this gate's business
     check("无锚目录 → 非 OC 项目 → 不判定(gate 不介入,不是 deny)",
           gate_cwd(home, AG, bare) is None)
 
-    # ── ADR 0041:门优先读 <cwd>/.oc/squad.json(锚==slug),旧 ~/.claude/.oc-squad/ 兜底 ──
+    # ── The gate prefers <cwd>/.oc/squad.json (anchor == slug), falling back to
+    # the legacy path ─────────────────────────────────────────────────────
     ocp = tempfile.mkdtemp(prefix="oc-ocp-")
     os.makedirs(os.path.join(ocp, ".oc"))
     open(os.path.join(ocp, ".oc", "project"), "w").write("ocp\n")
-    json.dump({"profiles": ["dev"]}, open(os.path.join(ocp, ".oc", "squad.json"), "w"))   # .oc/ 有 dev
-    json.dump({"profiles": []}, open(os.path.join(cdir, "ocp.json"), "w"))                  # 旧缓存空(冲突)
+    json.dump({"profiles": ["dev"]}, open(os.path.join(ocp, ".oc", "squad.json"), "w"))   # .oc/ has dev
+    json.dump({"profiles": []}, open(os.path.join(cdir, "ocp.json"), "w"))                  # the legacy cache is empty, a conflicting value
     check("ADR 0041:.oc/squad.json 优先于旧缓存(dev 在 .oc/、旧缓存空 → 放行 = 读了 .oc/)",
           gate_cwd(home, AG, ocp) is None)
-    # 锚 != slug(OC_PROJECT 覆盖)→ 不读该 .oc/,回旧缓存(防写错/读错别项目)
-    e = env(home); e["OC_PROJECT"] = "ocp"   # slug=ocp,但 cwd=bare 无锚 → 不应读 ocp/.oc/(它在别处)
+    # anchor != slug (an OC_PROJECT override): that .oc/ is not read; falls back
+    # to the legacy cache, preventing a read/write into the wrong project
+    e = env(home); e["OC_PROJECT"] = "ocp"   # slug=ocp, but cwd has no anchor, so ocp/.oc/ must not be read
     import subprocess as _sp
     r = _sp.run([sys.executable, GATE], env=e, cwd=bare, input=json.dumps(AG), capture_output=True, text=True, timeout=15)
     dec = (lambda o: json.loads(o)["hookSpecificOutput"]["permissionDecision"] if o else None)((r.stdout or "").strip())
     check("OC_PROJECT 覆盖但 cwd 无匹配锚 → 回旧缓存(此处旧缓存空 → deny)", dec == "deny")
 
-    # ── ADR 0050:统一门控 mcp / skill(端到端穿过 CC adapter)──
-    # 受管集来自 <cwd>/.oc/team.json resources.{mcp,skill};squad 来自 .oc/squad.json。
+    # ── Unified gating for mcp / skill, end to end through the CC adapter ────
+    # The managed set comes from resources.{mcp,skill}; the squad comes from squad.json.
     proj = tempfile.mkdtemp(prefix="oc-0050-")
     os.makedirs(os.path.join(proj, ".oc"))
     open(os.path.join(proj, ".oc", "project"), "w").write("p50\n")
@@ -156,15 +167,15 @@ def main():
     check("mcp 门:a-browser 在 squad → 放行", gate_cwd(home, MCP_ON, proj) is None)
     check("mcp 门:a-cu OC管辖未开 → deny", gate_cwd(home, MCP_OFF, proj) == "deny")
     check("mcp 门:brain-mcp 非 OC 管辖 → 放行(不误伤工作环)", gate_cwd(home, MCP_NONOC, proj) is None)
-    # skill 宽默认:squad.skills 空 → 放行(保护角色自带 skill)
+    # skill's permissive default: an empty squad.skills allows, protecting a role's bundled skills
     SK = {"tool_name": "Skill", "tool_input": {"skill": "software-development"}}
     check("skill 门:squad.skills 空 → software-development 放行(采纳前宽)", gate_cwd(home, SK, proj) is None)
-    # 采纳 skill 后(squad.skills 非空)→ 未开的转 deny
+    # once any skill is adopted (squad.skills non-empty), an unenabled one denies
     json.dump({"profiles": [], "skills": ["build-smoke"], "mcp": ["a-browser"], "plugins": []},
               open(os.path.join(proj, ".oc", "squad.json"), "w"))
     check("skill 门:已采纳(skills=[build-smoke])→ 未开的 software-development deny", gate_cwd(home, SK, proj) == "deny")
     check("skill 门:已采纳 → build-smoke 自身放行", gate_cwd(home, {"tool_name": "Skill", "tool_input": {"skill": "build-smoke"}}, proj) is None)
-    # team.json 缺失 → mcp/skill 管辖集空 → 放行(fail-open,不误伤)
+    # a missing team.json means an empty managed set, so it allows (fail-open, never blocking by accident)
     noTeam = tempfile.mkdtemp(prefix="oc-noteam-")
     os.makedirs(os.path.join(noTeam, ".oc"))
     open(os.path.join(noTeam, ".oc", "project"), "w").write("nt\n")
