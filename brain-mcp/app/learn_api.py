@@ -1,7 +1,10 @@
-"""brain-mcp · learn_api — LEARN 纵切(L2 意图层,docs/design/interaction-alignment.md §9)。
+"""brain-mcp - learn_api: the LEARN vertical slice (L2 intent layer; see
+docs/design/interaction-alignment.md sec 9).
 
-嘴在手上时把学习闭合回脑(可移植),不锁进 CC 本地。learn_deposit 薄包装 reflux(L3,ADR 0021)。
-hand + cockpit 两面都注册(任何会话都该能回流)。
+Closes the learning loop back into the brain (portable) whenever a mouth
+is attached to a hand, rather than locking it into local CC state.
+learn_deposit is a thin wrapper over reflux (L3). Registered on both the
+hand and cockpit surfaces, since any session should be able to reflux.
 """
 from mcp.server.fastmcp import Context
 
@@ -15,21 +18,28 @@ def register(mcp, *, io, persona=None):
                             destination: str | None = None, path: str | None = None,
                             domain: str | None = None,
                             ctx: Context | None = None) -> dict:
-        """把一条高价值学习**回流回脑**(ADR 0021)。
+        """Reflux a piece of high-value learning back into the brain.
 
-        默认 destination=project-memory:经 Memory 领域写入 Storage
-        `project.memory`,并排进每周 reflect 队列。
+        Default destination=project-memory: writes through the Memory
+        domain into Storage `project.memory`, and is queued for the
+        weekly reflect pass.
 
-        可显式分流:
-        - project-doc / project-note / project-resource → Storage
+        Can be routed explicitly instead:
+        - project-doc / project-note / project-resource -> Storage
           `project.{docs,notes,resources}`
-        - resource / common-resource → Storage `resource.common/<domain>`
-        - global-note → Storage `memory.global`(不是 Provider 私有 MEMORY.md/USER.md)
+        - resource / common-resource -> Storage `resource.common/<domain>`
+        - global-note -> Storage `memory.global` (not the Provider's
+          private MEMORY.md/USER.md)
 
-        正文只经 Brain 业务门落到 Storage Catalog 定址的 authority；
-        不写 Hermes Provider Home，也不在项目 repo 里造第二套 memory。
-        `role` = 这条学习归属的职责/座位(= 你正在干的卡的 assignee,如 'dev')——每周 reflect 据此把可复用
-        做法沉淀进**该职责自己的 skill**。非 project-memory 目的地不进 reflect 队列。"""
+        The body only ever lands through Brain's business gate, at an
+        authority addressed by the Storage Catalog; it never writes to
+        the Hermes Provider Home, and never grows a second memory store
+        inside a project repo.
+        `role` = the role/seat this learning belongs to (i.e. the
+        assignee of the card you're working on, e.g. 'dev') -- the
+        weekly reflect pass uses this to sink reusable practices into
+        **that role's own skill**. Destinations other than
+        project-memory are not queued for reflect."""
         import deposit_learning
         return await MUTATION.execute_async(
             "learn_deposit", deposit_learning.run, io, content, role=role, title=title,
