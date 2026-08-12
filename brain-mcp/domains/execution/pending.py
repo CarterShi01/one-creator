@@ -1,70 +1,86 @@
-"""brain-mcp · domains/execution/pending —— 待人项的**唯一格式与唯一状态机**(ACP 形状)。
+"""brain-mcp - domains/execution/pending: the single format and single
+state machine for a human-in-the-loop item, shaped after ACP.
 
-## 为什么这个模块必须存在
+## Why this module has to exist
 
-创始人 2026-08-06 的不变式:
+A founding invariant, stated plainly: there is exactly one source of
+truth — a Backlog card in a storage work unit — and exactly two
+interaction trigger points: whichever hand is running, and the cockpit.
+And the cockpit's own capability must be independent of which hand is
+executing — whatever's possible on the cockpit for a card must be
+identical whether that card is being run by one provider, an interactive
+coding agent, or another.
 
-> **真相源只有一个(Storage Work Unit 的 Backlog Card);交互触发点有两个 —— 各种手,以及 oc-cockpit。**
-> 而且座舱的能力**与执行 Hand 无关**:一张卡是 Hermes、CC 还是
-> Codex 执行,在座舱上能做的事必须相同。
+Before this module existed, that wasn't true: the format — a request
+marker — lived inside a runner's own private module, absent from the
+cockpit entirely; the pending-to-resolved state transition had no
+implementation at all, existing only as prose inside a prompt. A state
+machine written into a prompt gets skipped; one written into code
+cannot be.
 
-改造前不是这样:格式(`OC_HITL_REQUEST` marker)住在 **runner 私有模块**里、座舱侧没有;
-`pending → resolved` 的状态判定**根本没有实现**,只写在 `/next` 的提示词里。
-**写在提示词里的状态机会被省略,写在代码里的省不掉。**
+## Why the shape is copied directly from ACP rather than invented here
 
-## 为什么形状照抄 ACP,而不是自己定(创始人 2026-08-06 定调)
+The founder's own framing: lean toward the ACP protocol, since a future
+runner will need the same thing — using a more standard, industry-wide
+protocol narrows the room for reinventing something that already exists.
 
-「靠向 ACP 协议,因为以后 runner 也一样……用业界更标准的协议,减少自己造轮子的空间。」
+But ACP only covers half the problem, and that half needs to be stated
+precisely:
 
-**但 ACP 只能靠一半,这一半必须说清楚:**
-
-| 层 | 谁负责 | 为什么 |
+| layer | who's responsible | why |
 |---|---|---|
-| 跟**执行体**说话 | **ACP**(`session/request_permission` / `options` / `outcome`) | 现成标准,零自造 |
-| 跟**人**说话(持久待人项) | **本模块 + Backlog Card comment** | ACP 是 **connection-scoped** 的:请求随连接生死。而我们的硬需求是「人可能在 live run 已经死掉之后、从另一个面回答」——**ACP 结构上给不了,也不该给** |
+| talking to the executing agent | ACP itself (its permission-request RPC, options, and outcome) | an off-the-shelf standard, zero invention needed |
+| talking to a person (a persistent pending item) | this module plus a Backlog card comment | ACP is connection-scoped — a request lives and dies with the connection. Our hard requirement is that a person may answer from a different surface after the live run that asked has already died — something ACP structurally cannot provide, and shouldn't try to |
 
-所以本模块 = **ACP 权限请求的持久投影**。字段直接采用 ACP 的词汇:
+So this module is a persistent projection of an ACP permission request.
+Its fields borrow ACP's own vocabulary directly: an options list, each
+with an option id, name, and kind drawn from the same four-value
+enum (allow-once, allow-always, reject-once, reject-always); an answer
+is simply an option id sent back.
 
-    options: [{optionId, name, kind}]      kind ∈ allow_once|allow_always|reject_once|reject_always
-    答复回 optionId
+Three benefits from this: first, any future ACP-speaking executor plugs
+in with zero translation, since its own permission-request parameters
+are already this module's payload; second, the cockpit only ever
+renders one shape of options, with no need to know which executor is
+behind it; third, an external gateway's own once/session/deny choices
+collapse into a single translation performed only at that boundary, and
+never leak into this module's internal vocabulary.
 
-三条好处:① 将来任何 ACP 执行体接进来**零翻译**(它的 `session/request_permission`
-参数直接就是这里的 payload);② 座舱只渲染一次 options,**不需要知道执行体是谁**;
-③ Hermes Gateway 那套 `once/session/deny` 降级成**边界上的一次翻译**(见 `to_gateway_choice`),
-不进我们的内部词汇。
+## One deliberate split between format and policy
 
-## 一条策略与格式分开的取舍
+ACP has an allow-always option, while an external gateway's own approval
+call deliberately refuses to accept "always" — it would write a
+permanent, cross-session allowlist entry, permanently loosening
+restrictions on a shell-capable agent from a single click.
 
-ACP 有 `allow_always`,而 Hermes Gateway 的 `agent_run_approve` **刻意不接受 `always`**
-(它写跨会话永久白名单,一次点击就永久放宽一个有 shell 的 agent)。
+The resolution: the format keeps allow-always, staying faithful to ACP;
+policy, by default, simply never offers that option, and the
+translation layer explicitly rejects it if somehow received. Format
+fidelity and policy tightening are two separate concerns — loosening
+this later is a policy change, never a format change.
 
-处置:**格式上保留 `allow_always`(忠实于 ACP),策略上默认不发这个 option**,
-翻译层显式拒绝。格式忠实、策略收紧是两件事 —— 将来想放开是改策略,不是改格式。
+## Two kinds of pending item, the minimum addition beyond ACP
 
-## 两类待人项(比 ACP 多的那一点,刻意保持最少)
+ACP has no separate "clarify" RPC — an agent asking a question simply
+ends its turn and waits for the next prompt. So this only distinguishes
+two kinds:
 
-ACP 里没有独立的 "clarify" RPC —— agent 提问就是结束一轮、等下一次 `session/prompt`。
-所以这里只分两类:
-
-| kind | 对应 ACP | 人要给什么 |
+| kind | ACP equivalent | what a person provides |
 |---|---|---|
-| `permission` | `session/request_permission` | 选一个 `optionId` |
-| `input` | 一轮结束等用户输入(含手侧「我干不下去了」) | 自由文本 |
+| permission | the permission-request RPC | picks one option id |
+| input | a turn ending and awaiting user input (including a hand-side "I'm stuck") | free text |
 
-## 格式(落在卡的 comment 里 —— comment 是 Backlog 已有的持久留痕)
+## Format, stored in the card's own comment — an existing Backlog persistence mechanism
 
-    OC_HITL_REQUEST
-    ```json
-    {…见 REQUEST_KEYS…}
-    ```
+A request marker followed by a JSON block (see the request-keys set
+below), and a resolved marker followed by a JSON block carrying the
+request id, chosen option, free text, who answered, and when.
 
-    OC_HITL_RESOLVED
-    ```json
-    {"request_id":…, "option_id":…, "text":…, "by":…, "at":…}
-    ```
+pending means: a request marker appeared, and no resolved marker with
+the same request id followed it. That single rule is all it takes for
+both surfaces reading the same comment to arrive at the identical
+answer — drift between them is structurally impossible.
 
-**pending = 出现过 REQUEST 且没有同 `request_id` 的 RESOLVED。** 就这一条规则,
-两个面读同一份 comment 得到同一个答案 —— 不可能漂。
 """
 import json
 import re
@@ -72,37 +88,45 @@ import re
 MARKER_REQUEST = "OC_HITL_REQUEST"
 MARKER_RESOLVED = "OC_HITL_RESOLVED"
 
-# ACP `PermissionOptionKind` 全集。**照抄,不增不减** —— 增了就不是 ACP 了,
-# 减了将来接一个真 ACP 执行体时会静默丢掉它的一个选项。
+# ACP's full PermissionOptionKind set, copied exactly — adding to it
+# would stop being ACP; removing from it would silently drop an option
+# once a real ACP-speaking executor is connected in the future
 OPTION_KINDS = ("allow_once", "allow_always", "reject_once", "reject_always")
 
-# 策略层:默认不发给人的 kind。见模块 docstring「格式与策略分开」。
+# the policy layer: kinds never offered to a person by default, per
+# the module docstring's format-versus-policy split
 POLICY_WITHHELD_KINDS = ("allow_always",)
 
 KINDS = ("permission", "input")
 
-# 出境白名单(构造式):底层怎么变,出去的形状不变。
+# an outbound constructive allowlist: however the underlying
+# representation changes, the shape going out stays fixed
 REQUEST_KEYS = ("request_id", "source", "kind", "question", "options",
                 "tool_call", "card", "board", "run_id", "resume")
 
 _FENCE = re.compile(r"```json\s*(\{.*?\})\s*```", re.S)
 
-# ACP kind → Hermes Gateway 的 choice。**唯一的翻译点**,只在 relay 边界上用。
+# ACP kind to an external gateway's own choice value — the single
+# translation point, used only at the relay boundary
 _GATEWAY_CHOICE = {"allow_once": "once", "reject_once": "deny", "reject_always": "deny"}
 
 
 def to_gateway_choice(kind):
-    """ACP option kind → Hermes Gateway `agent_run_approve` 的 choice。
+    """Translates an ACP option kind into an external gateway's own approval
+    choice.
 
-    `allow_always` **返回 None = 拒绝翻译**:Gateway 侧刻意不接受 `always`,
-    在这里悄悄降级成 `once` 会让人以为"我点了永久允许"而实际只放行一次 ——
-    那是比报错更坏的失真。
+    allow_always returns None, meaning translation is refused: the
+    gateway deliberately doesn't accept an always value, and silently
+    downgrading it to once here would let a person believe they'd
+    granted permanent allowance when only a single run was actually
+    permitted — a distortion worse than simply raising an error.
     """
     return _GATEWAY_CHOICE.get(str(kind or ""))
 
 
 def default_options():
-    """没给 options 的 permission 请求用的默认闭集(已按策略滤掉 `allow_always`)。"""
+    """The default closed set of options used for a permission request that
+provided none, already filtered by policy to exclude allow_always."""
     return [
         {"optionId": "allow_once", "name": "批准这一次", "kind": "allow_once"},
         {"optionId": "reject_once", "name": "这次拒绝", "kind": "reject_once"},
@@ -122,7 +146,8 @@ def _clean_options(kind, options):
         if opt_kind not in OPTION_KINDS or not opt_id or opt_id in seen:
             continue
         if opt_kind in POLICY_WITHHELD_KINDS:
-            continue                       # 策略层拦,格式层不拦(见 docstring)
+            continue                       # blocked at the policy
+            # layer, never at the format layer, per the module docstring
         seen.add(opt_id)
         out.append({"optionId": opt_id,
                     "name": str(raw.get("name") or opt_id)[:64],
@@ -133,7 +158,8 @@ def _clean_options(kind, options):
 def build_request(*, request_id, card, board, run_id=None, kind="input",
                   question="", options=None, tool_call=None,
                   source="hand", resume=None):
-    """构造一条待人项。**唯一的构造入口** —— 谁都不许自己拼这个 dict。"""
+    """Constructs one pending item. The single construction entry point —
+nothing is allowed to assemble this dict by hand elsewhere."""
     kind = kind if kind in KINDS else "input"
     return {
         "request_id": str(request_id or "")[:128],
@@ -141,20 +167,25 @@ def build_request(*, request_id, card, board, run_id=None, kind="input",
         "kind": kind,
         "question": str(question or "")[:2000],
         "options": _clean_options(kind, options),
-        # ACP `ToolCall` 的摘要(title/kind/locations)。不解释,原样带 —— 座舱要拿它渲染
-        # "它想干什么",而那正是人做判断的依据。
+        # an ACP tool-call summary — title, kind, locations. Never
+        # interpreted, carried through unchanged — the cockpit uses it
+        # to render "what it wants to do," and that's exactly what a
+        # person's decision is based on
         "tool_call": tool_call if isinstance(tool_call, dict) else {},
         "card": str(card or ""),
         "board": str(board or ""),
         "run_id": run_id,
-        # 不透明的续跑信息(ACP 的 gateway_run_id / request_id 之类)。
-        # 本模块**不解释它**,原样存原样取 —— 加新执行体不用改格式。
+        # opaque resumption information, things like a gateway run id or
+        # request id from ACP. This module never interprets it — stored
+        # and returned unchanged, so adding a new executor never requires
+        # a format change
         "resume": resume if isinstance(resume, dict) else {},
     }
 
 
 def _payload(body):
-    """从 comment 正文里抠出 JSON。抠不出来返回 None —— **不猜、不半截**。"""
+    """Extracts JSON out of a comment's body. Returns None when it can't be
+extracted — never guesses, never returns a partial result."""
     match = _FENCE.search(str(body or ""))
     if not match:
         return None
@@ -166,7 +197,8 @@ def _payload(body):
 
 
 def request_body(request):
-    """请求的 comment 正文。格式只有这一处产出。"""
+    """A request's comment body. The format has exactly one place that
+produces it."""
     picked = {k: request.get(k) for k in REQUEST_KEYS}
     return (MARKER_REQUEST + "\n```json\n"
             + json.dumps(picked, ensure_ascii=False, sort_keys=True, indent=2)
@@ -180,12 +212,16 @@ def resolved_body(resolution):
 
 
 def parse(comments):
-    """一张卡的评论 → `(pending, resolved_ids)`。**状态机只有这一处实现。**
+    """Converts a card's comments into pending items and resolved ids. The
+    state machine has exactly one implementation, here.
 
-    规则一句话:**出现过 REQUEST 且没有同 `request_id` 的 RESOLVED,就是 pending。**
+    The rule in one sentence: a request marker appeared with no resolved
+    marker carrying the same request id — that's pending.
 
-    同一个 `request_id` 重复投影(runner 重启后重发)只算一条,取**最早**那条的时间戳
-    —— 人关心的是「这件事等了多久」,不是「系统重发了几次」。
+    The same request id projected multiple times, e.g. a runner
+    resending after a restart, counts as one entry, using the earliest
+    timestamp among the duplicates — what a person cares about is how
+    long this has been waiting, not how many times the system resent it.
     """
     requests, resolved = {}, set()
     for row in comments or []:
@@ -199,10 +235,12 @@ def parse(comments):
             continue
         got = _payload(body)
         if not got or not got.get("request_id"):
-            continue                       # 形状不对 = 当它不存在,不半截渲染
+            continue                       # a malformed shape is
+            # treated as absent, never rendered half-formed
         rid = str(got["request_id"])
         if rid in requests:
-            continue                       # 已有更早的一条,重发不覆盖
+            continue                       # an earlier entry already
+            # exists; a resend never overwrites it
         item = {k: got.get(k) for k in REQUEST_KEYS}
         item["request_id"] = rid
         item["asked_at"] = row.get("created_at")
@@ -214,10 +252,12 @@ def parse(comments):
 
 
 def pick_option(request, option_id):
-    """按 `optionId` 取出请求里的那个 option。取不到返回 None —— **不猜**。
+    """Looks up an option in a request by its option id. Returns None when
+    not found — never guesses.
 
-    刻意不兜底:一个被猜出来的 option 可能是「批准一个有 shell 的 agent 去装东西」,
-    猜错的代价远大于让人重答一次。
+    Deliberately has no fallback: a guessed option could mean approving
+    a shell-capable agent to install something — the cost of guessing
+    wrong is far greater than simply asking a person to answer again.
     """
     for opt in request.get("options") or []:
         if str(opt.get("optionId")) == str(option_id):
@@ -226,7 +266,8 @@ def pick_option(request, option_id):
 
 
 def validate_answer(request, option_id=None, text=None):
-    """答复合法性。通过返回 `None`,否则返回一条**可读的**错误串。"""
+    """Validates an answer's legitimacy. Returns None when valid, otherwise
+a readable error string."""
     if request.get("kind") == "permission":
         if not option_id:
             return "permission 待人项要选一个 optionId:%s" % (
