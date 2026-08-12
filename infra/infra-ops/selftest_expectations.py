@@ -1,27 +1,28 @@
 #!/usr/bin/env python3
-"""断言独立成型的行为闸(`docs/design/infra-ontology.md` §四)。
+"""Behavioural gate over assertions as their own type. See
+docs/design/infra-ontology.md §4.
 
     python3 infra/infra-ops/selftest_expectations.py
 
-## 它守什么
+`doctor` used to be a field on a node, which allowed exactly one check per node.
+This gate watches six things:
 
-`doctor` 曾是节点上的一个字段,于是**一个节点只能有一条检查**。这份闸盯住六件事:
+    1. lossless derivation — byte-faithful, so doctor's behaviour is unchanged and
+                             the existing tables need no edits
+    2. `declared` derives zero — the null-object yields no assertion, so "nobody
+                                 watches this" becomes visible in the shape
+    3. several assertions per node — the thing the old model could not express must
+                                     really be expressible
+    4. worst wins — one green and one red make the object red; green must not mask red
+    5. derived ≠ declared — each carries `source`
+    6. probe round-trips losslessly — render(parse(s)) == s, including a `cmd:`
+                                      containing colons
 
-    ① 过渡期无损        派生逐字节忠实 ⇒ doctor 行为不变,三张现有表零改动
-    ② `declared` 归零    null-object 派生出**零条**断言 —— "没人看着"从此形状可见
-    ③ 一节点多断言      旧模型表达不了的那件事,必须真的能表达
-    ④ 最坏优先          一绿一红 ⇒ 对象是红的,绿的不许把红的盖住
-    ⑤ 派生 ≠ 声明       每条带 `source`,派生的不许冒充声明的
-    ⑥ probe 往返无损    render(parse(s)) == s,含 `cmd:` 里带冒号的那种
+The first matters most: this step's entire safety rests on the derivation being
+faithful. If it stops being equivalent to the old field, the persisted health
+state drifts — and the cockpit's health adapter reads it by node name.
 
-第 ① 条最要紧:这一步的全部安全性都建立在"派生忠实"上 —— 一旦派生与旧字段不等价,
-`.state/health.json` 就会漂,而座舱的 `adapters/health.py` 正是按节点名读它。
-
-## 它只读
-
-不写任何文件、不改任何声明。
-
-依赖面:stdlib + PyYAML。**不需要 jsonschema**(投影与断言都走 `_raw_model`)。
+Read-only. stdlib + PyYAML; no jsonschema needed.
 """
 import os
 import sys

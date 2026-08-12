@@ -1,27 +1,27 @@
 #!/usr/bin/env python3
-"""Infra 关系投影的行为闸(`docs/design/infra-ontology.md` §三)。
+"""Behavioural gate over the Infra relation projection. See
+docs/design/infra-ontology.md §3.
 
     python3 infra/infra-ops/selftest_edges.py
 
-## 它守什么
+`api.edges()` unifies relations that are scattered across fields and strings into
+triples. This gate watches five things:
 
-`api.edges()` 把**今天散在字段与字符串里的关系**统一成三元组。这份闸盯住五件事:
+    1. no jsonschema needed  — the projection must not be blocked by a validator
+                               that is not installed on every machine
+    2. all six edge kinds     — one missing means a class of relation is invisible
+                                again
+    3. transport is the criterion — stdio ⇒ no backed_by; http ⇒ must land on an
+                                object or be judged public SaaS
+    4. a self-loop is not a relation — a probe checking its own object is not
+                                       borrowing another object's check
+    5. derived ≠ declared     — every edge carries `via`, so an inferred edge never
+                                poses as a declared one
 
-    ① 不需要 jsonschema         投影不该被校验器的缺席挡住(它在部分机器上没装)
-    ② 六种边都在                少一种 = 一类关系又变回不可见
-    ③ transport 是判据          stdio ⇒ 零 backed_by;http ⇒ 必须落到对象或判定为公网
-    ④ 自环不是关系              `hermes-home` 查自己不是"借用别人的检查"
-    ⑤ 派生 ≠ 声明               每条边必须带 `via`,推断出来的边不许冒充声明的边
+Read-only: writes no file, changes no declaration; `graph_findings()` reports
+drift and never repairs.
 
-第 ③ 条是本轮最要紧的:**一个 `transport: http` 的能力指向一个不存在的组件,
-今天系统一个字都不会说**。lark 那条链(catalog 的 endpoint 主机名 ↔ 组件名)
-唯一的连接是一个 URL 子串,没有任何校验器看着它。
-
-## 它只读
-
-不写任何文件、不改任何声明;`graph_findings()` 报告漂移,绝不自动修。
-
-依赖面:stdlib + PyYAML。
+stdlib + PyYAML.
 """
 import os
 import sys
@@ -48,11 +48,10 @@ def main():
     chk("edges() 跑得出来", bool(edges), len(edges))
 
     print("── ② 六种边的**派生**都还在(在合成 fixture 上验,不在活数据上)──")
-    # ⚠️ 这一段 2026-08-11 改过判据。原来断言"活数据里六种边都在",而
-    #    活数据会变:上游 ADR 0113 的 storage custody 删掉 `kanban-db` /
-    #    `hermes-kanban` 之后,`depends_on` 与 `checked_via` 在真声明里**归零**,
-    #    于是这份闸红了 —— 但派生逻辑一行没坏。
-    #    **断言"数据长什么样"是脆的;要断言的是"派生认不认得这种边"。**
+    # Assert what the derivation recognizes, not what the live data looks like.
+    #    Asserting "all six edge kinds appear in live data" is brittle: when
+    #    upstream declarations legitimately drop the last user of an edge kind, the
+    #    gate goes red while the derivation is perfectly fine.
     fixture_kinds = _fixture_kinds()
     for rel in ("runs_on", "depends_on", "exposes", "declared_by",
                 "checked_via", "backed_by"):
@@ -121,10 +120,12 @@ def _component_names():
 
 
 def _fixture_kinds():
-    """在一份**合成声明**上跑 `edges()`,回答"派生认不认得这六种边"。
+    """Run `edges()` over a synthetic declaration, answering whether the derivation
+    recognizes all six edge kinds.
 
-    与活数据分开的理由见 ②:活数据里某种边归零是**声明的正常演化**,
-    不是派生坏了。两件事混在一条断言里,真坏了反而分不出来。
+    Separate from live data because an edge kind dropping to zero there is normal
+    declaration evolution, not a broken derivation. Merged into one assertion, a
+    real break would be indistinguishable.
     """
     import json                                                    # noqa: PLC0415
     import shutil                                                  # noqa: PLC0415
@@ -142,13 +143,13 @@ def _fixture_kinds():
         dump("hands", {"schema_version": 1, "hands": [
             {"name": "h1", "machine_ref": "machine://m1", "declared_in": "CLAUDE.md"}]})
         dump("components", {"schema_version": 1, "components": [
-            # backed_by 的落点:主机名要与 catalog 的 endpoint 一致
+            # where backed_by lands: the hostname must match the catalog endpoint
             {"name": "c-svc", "layer": "compose", "declared_in": "docker-compose.yml",
              "surfaces": ["x://y"], "depends_on_refs": ["infra://c-data"],
              "doctor": {"check": "container:oc-c-svc"}},
             {"name": "c-data", "layer": "data-store",
              "doctor": {"check": "backup-age:c-data:1"}},
-            # checked_via:借 c-data 的备份检查(自环会被过滤,所以要借别人的)
+            # checked_via: borrow another object's backup check (self-loops are filtered out)
             {"name": "c-borrow", "layer": "data-store",
              "doctor": {"check": "backup-age:c-data:24"}},
         ]})

@@ -15,20 +15,21 @@ TEAM_CATALOG = os.path.join(REPO, "team", "core", "catalog.yaml")
 _STEMS = ("machines", "hands", "components")
 _SCHEME_OF = {"machines": "machine", "hands": "hand", "components": "infra"}
 
-# 两个 probe kind 的 args 是**两段**(其余都是一段);`cmd` 的那一段里允许带冒号。
+# Two probe kinds take two args (the rest take one); `cmd`'s single arg may contain colons.
 _TWO_ARG_KINDS = ("backup-age", "port")
 
-# ── 边投影用的两张小表(见 `edges()` 的 docstring)────────────────────────────
+# ── Two small tables for the edge projection; see `edges()`'s docstring ─────
 #
-# a-browser / a-win / a-cu 的 endpoint 主机名是 `${OC_WIN_TS_IP}` 占位符,落不到
-# 具体对象;但**端口是稳定的**,而三条 socat 桥各自转一个端口(docker-compose.yml
-# 的 `bridge-socat-*`)。所以这三条只能按端口解析。
+# Some endpoints' hostnames are `${…}` placeholders and resolve to no concrete
+# object, but their ports are stable and each socat bridge forwards one port. So
+# those can only be resolved by port.
 _BRIDGE_BY_PORT = {
     "8931": "bridge-socat-browser",
     "8951": "bridge-socat-win",
     "8971": "bridge-socat-cu",
 }
-# 公网 SaaS 端点:**正确地没有 infra 对象**(不归我们管期望态),不该报成缺口。
+# Public SaaS endpoints correctly have no infra object — we do not own their
+# expected state — so they must not be reported as gaps.
 _EXTERNAL_HOST_SUFFIXES = (".com", ".io", ".dev", ".ai", ".net", ".org")
 
 
@@ -37,8 +38,9 @@ class InfraDeclarationError(ValueError):
 
 
 class SchemaValidatorMissing(RuntimeError):
-    """`jsonschema` 缺席 —— **环境故障**,不是声明非法。理由同 `workitem/api.py` 的同名类:
-    把缺包当成一条校验错误返回,会让调用方静默降级(缺包 → "声明非法" → 当成没有)。
+    """Missing `jsonschema` is an environment failure, not an invalid declaration.
+    Returning it as one more validation error would let callers degrade silently:
+    missing package → "declaration invalid" → treated as absent.
     """
 
 
@@ -67,13 +69,14 @@ def validation_errors(core_dir=None, team_hands_path=None):
     documents = {}
     try:
         import jsonschema
-    except ImportError as exc:  # 环境故障 → 硬红,不伪装成一条校验错误
+    except ImportError as exc:  # environment failure: hard red, never disguised as a validation error
         raise SchemaValidatorMissing(
             "jsonschema is required for Infra declaration validation "
             "(hard dependency; `pip install jsonschema`)") from exc
 
-    # 断言表也要过 schema —— 但它**不进 `_STEMS`**:那三个是节点表,
-    # `_raw_model()` / `resources()` 的形状跟着它走,往里加会改那两个函数的返回形状。
+    # The expectations table is schema-validated too, but stays out of `_STEMS`:
+    # those three are the node tables and `_raw_model()` / `resources()` shape
+    # themselves after it, so adding one would change their return shape.
     for stem in (*_STEMS, "expectations", "procedures"):
         yaml_path = os.path.join(root, "%s.yaml" % stem)
         schema_path = os.path.join(root, "%s.schema.json" % stem)
@@ -114,7 +117,8 @@ def validation_errors(core_dir=None, team_hands_path=None):
         if hand.get("engine") not in engines:
             errors.append("%s references unknown Team engine %s" % (hand.get("name"), hand.get("engine")))
 
-    # 断言的 `asserts` 必须指到一个已知对象 —— 探针打空是本轮删掉的那条假红的同型。
+    # An assertion's `asserts` must point at a known object; a probe firing into
+    # nothing is the same shape as a false red.
     known_refs = {"machine://%s" % item["name"] for item in machines}
     known_refs |= {"hand://%s" % item["name"] for item in hands}
     known_refs |= {"infra://%s" % item["name"] for item in components}
@@ -242,14 +246,15 @@ def resources(core_dir=None, team_hands_path=None):
 
 
 # ══════════════════════════════════════════════════════════════════════════════
-# 断言(`docs/design/infra-ontology.md` §四)
+# Assertions — see docs/design/infra-ontology.md §4
 # ══════════════════════════════════════════════════════════════════════════════
 
 def parse_probe(check, timeout_s=None):
-    """遗留的 `kind:arg[:arg]` 字符串 → typed probe。`declared`/空 → None。
+    """Legacy `kind:arg[:arg]` string → typed probe. `declared` or empty → None.
 
-    **`declared` 返回 None 是这套设计的要点**:它是一个 null-object,意思是
-    "没有检查";而"没有检查"在新模型里的表达是**没有断言**,不是有一条假的。
+    Returning None for `declared` is the point of the design: it is a null-object
+    meaning "no check", and "no check" is expressed by having no assertion rather
+    than a fake one.
     """
     if not check or check == "declared":
         return None
@@ -258,7 +263,7 @@ def parse_probe(check, timeout_s=None):
         head, _, tail = rest.rpartition(":")
         args = [head, tail]
     else:
-        args = [rest]                    # `cmd` 的命令里允许带冒号,故不拆
+        args = [rest]                    # a `cmd` command may contain colons, so do not split
     probe = {"kind": kind, "args": args}
     if timeout_s:
         probe["timeout_s"] = timeout_s
@@ -266,19 +271,20 @@ def parse_probe(check, timeout_s=None):
 
 
 def render_probe(probe):
-    """typed probe → 遗留 check 字符串。让 `doctor.py` 的七个探针函数零改动复用。"""
+    """typed probe → legacy check string, so `doctor.py`'s seven probe functions are
+    reused unchanged."""
     return ":".join([probe["kind"], *probe.get("args", [])])
 
 
 def expectations(core_dir=None):
-    """全部断言 = **声明的** + 从节点 `doctor:` 字段**派生的**。
+    """All assertions: the declared ones plus those derived from nodes' `doctor:` field.
 
-    过渡期的设计(`infra/core/expectations.yaml` 头部有完整说明):派生是逐字节
-    忠实的,所以 `doctor` 的行为不变;`check: declared` 派生出**零条**。
-    ⇒ 三张现有表一个字节都不用改,而"一个节点多条断言"这个新能力立刻可用。
+    The derivation is byte-faithful, so `doctor` behaviour is unchanged, and
+    `check: declared` derives zero assertions. The existing tables need no edits
+    while "several assertions per node" becomes available immediately.
 
-    每条带 `source`(declared|derived)—— 同 `edges()` 的 `via`:
-    **派生出来的东西不许冒充声明的东西。**
+    Each carries `source` (declared|derived), like `edges()`'s `via`: something
+    derived must never pose as something declared.
     """
     root = core_dir or CORE
     out = []
@@ -295,12 +301,13 @@ def expectations(core_dir=None):
             spec = row.get("doctor") or {}
             probe = parse_probe(spec.get("check"), spec.get("timeout_s"))
             if probe is None:
-                continue                 # `declared` / 无 check ⇒ 这个节点没人看着
+                continue                 # `declared` or no check means nobody watches this node
             out.append({
                 "name": "%s-check" % row["name"],
                 "asserts": "%s://%s" % (scheme, row["name"]),
                 "probe": probe,
-                # 派生条的 severity 必须逐字节对应旧的 `critical`,否则告警面会漂。
+                # A derived entry's severity must correspond byte for byte to the
+                # old `critical`, or the alerting surface drifts.
                 "severity": "critical" if row.get("critical") else "warn",
                 "source": "derived",
             })
@@ -308,7 +315,7 @@ def expectations(core_dir=None):
 
 
 def expectations_by_target(core_dir=None):
-    """`{对象 ref: [断言, …]}` —— `doctor.py` 按节点分组跑的入口。"""
+    """`{object ref: [assertion, …]}` — the entry point `doctor.py` runs per node."""
     out = {}
     for item in expectations(core_dir):
         out.setdefault(item["asserts"], []).append(item)
@@ -316,11 +323,11 @@ def expectations_by_target(core_dir=None):
 
 
 # ══════════════════════════════════════════════════════════════════════════════
-# 规程(`docs/design/infra-ontology.md` §五)
+# Procedures — see docs/design/infra-ontology.md §5
 # ══════════════════════════════════════════════════════════════════════════════
 
 def procedures(core_dir=None):
-    """全部规程声明。"""
+    """All procedure declarations."""
     path = os.path.join(core_dir or CORE, "procedures.yaml")
     if not os.path.isfile(path):
         return []
@@ -336,19 +343,14 @@ def _matches(row, where):
 
 
 def procedure_diff(name, subject, core_dir=None, catalog_path=None):
-    """`produces − 现状` —— **"我要做这件事,现在还差什么"**。
+    """`produces − reality`: what is still missing to do this thing.
 
     → `{"procedure","subject","satisfied":[…],"missing":[…],"exemplars":[…],"gates":[…]}`
 
-    这是漂移体检机的**第三根轴**:
-
-        records-substrate-drift    【声明 ↔ 现实】
-        project-declaration-drift  【物化 ↔ 声明】
-        本函数                      【规程 ↔ 声明】
-
-    ⚠️ **每个 exemplar 的差集必须恒为空**(由 `selftest_procedures.py` 强制)。
-    一旦某条 `produces` 不可验证,已完成的实例也会报差,那份差集就再没人信 ——
-    所以不可验证的步骤只能进 `gates`/`refs`,不许进 `produces`。
+    Every exemplar's diff must always be empty, enforced by
+    `selftest_procedures.py`. One unverifiable `produces` entry makes even a
+    completed instance report a gap, and nobody trusts that diff again — so
+    unverifiable steps go in `gates`/`refs`, never in `produces`.
     """
     spec = next((p for p in procedures(core_dir) if p.get("name") == name), None)
     if spec is None:
@@ -395,7 +397,8 @@ def procedure_diff(name, subject, core_dir=None, catalog_path=None):
         "subject": subject,
         "satisfied": satisfied,
         "missing": missing,
-        # ★ 已完成实例 —— agent 不读散文,直接展开它们的当前子图当模板。
+        # Completed instances: an agent expands their current subgraphs as a
+        # template rather than reading prose.
         "exemplars": [e for e in (spec.get("exemplars") or []) if e != subject],
         "gates": spec.get("gates") or [],
         "refs": spec.get("refs") or [],
@@ -403,7 +406,7 @@ def procedure_diff(name, subject, core_dir=None, catalog_path=None):
 
 
 # ══════════════════════════════════════════════════════════════════════════════
-# 关系投影(`docs/design/infra-ontology.md` §三)
+# Relation projection — see docs/design/infra-ontology.md §3
 # ══════════════════════════════════════════════════════════════════════════════
 
 def _edge(src, rel, dst, via):
@@ -411,12 +414,11 @@ def _edge(src, rel, dst, via):
 
 
 def _declared_paths(value):
-    """`declared_in` → 路径列表。
+    """`declared_in` → a list of paths.
 
-    ⚠️ 这个字段**偶尔装着不止一个路径**(`hermes-cron-run-records` 写的是
-    `…/housekeeping_tick.py + hermes-home/cron/jobs.json`)。那是字段语义被撑破的
-    征兆 —— 一个 `declared_by` 关系被塞进一个字符串。这里按 ` + ` 拆开,
-    并由 `graph_findings()` 把"一个字段装了 N 条边"报出来。
+    This field occasionally holds more than one path, which is a sign the field's
+    semantics have burst: a `declared_by` relation stuffed into a string. Split on
+    ` + ` here, and `graph_findings()` reports fields carrying N edges.
     """
     if not value:
         return []
@@ -424,10 +426,9 @@ def _declared_paths(value):
 
 
 def _is_gitignored(path):
-    """仓外/运行期路径 —— `declared_in` 合法地指向它们,不该报成断链。
-
-    `hermes-home/kanban.db` · `external/router/cli-proxy-api/config.yaml` 这类
-    本来就 gitignore(含密钥或纯运行态)。没有 git 时保守返回 True(不误报)。
+    """Out-of-repo or runtime paths. `declared_in` legitimately points at them, so they
+    must not be reported as broken links — they are gitignored because they hold
+    secrets or pure runtime state. Without git, returns True conservatively.
     """
     import subprocess                                              # noqa: PLC0415
     try:
@@ -438,7 +439,7 @@ def _is_gitignored(path):
 
 
 def _split_endpoint(endpoint):
-    """`http://host:port/path` → `(host, port)`。port 可能是 None。"""
+    """`http://host:port/path` → `(host, port)`; port may be None."""
     rest = endpoint.split("://", 1)[-1].split("/", 1)[0]
     if ":" in rest:
         host, _, port = rest.rpartition(":")
@@ -447,16 +448,17 @@ def _split_endpoint(endpoint):
 
 
 def _is_external_host(host):
-    """公网 SaaS 端点 —— 它**不该**有 infra 对象,所以不是缺口。"""
+    """A public SaaS endpoint should have no infra object, so it is not a gap."""
     return any(host.endswith(suffix) for suffix in _EXTERNAL_HOST_SUFFIXES)
 
 
 def _catalog_http_leaves(catalog_path=None):
-    """catalog 里 `transport: http` 的条目 —— **有期望态的能力的闭集**。
+    """Catalog entries with `transport: http` — the closed set of capabilities that have
+    an expected state.
 
-    判据是 `transport` 本身,不是猜:
-      · `stdio`  用时起、用完走 ⇒ **无期望态,本就不该有 infra 对象**
-      · `http`   常驻端点       ⇒ **必然对应一个 infra 对象**(公网 SaaS 除外)
+    The criterion is `transport` itself, not a guess:
+      · `stdio` starts on use and exits after ⇒ no expected state, so no infra object
+      · `http`  is a resident endpoint        ⇒ must have one, public SaaS aside
     """
     path = catalog_path or TEAM_CATALOG
     if not os.path.isfile(path):
@@ -471,36 +473,43 @@ def _catalog_http_leaves(catalog_path=None):
 
 
 def _resolve_backing(endpoint, component_names):
-    """一个 http 端点落到哪个 infra 对象。→ `(ref | None, 说明)`。"""
+    """Which infra object an http endpoint lands on → `(ref | None, explanation)`."""
     host, port = _split_endpoint(endpoint)
-    if host in component_names:                       # 内网 DNS 名 == 组件名
+    if host in component_names:                       # an internal DNS name equals a component name
         return "infra://%s" % host, "endpoint.host"
     if ("${" in host or host.startswith("100.")) and port in _BRIDGE_BY_PORT:
         return "infra://%s" % _BRIDGE_BY_PORT[port], "endpoint.port(tailnet 占位符)"
     if _is_external_host(host):
-        return None, "external"                       # 公网 SaaS:正确地没有对象
+        return None, "external"                       # public SaaS: correctly has no object
     return None, "unresolved"
 
 
 def edges(core_dir=None, catalog_path=None):
-    """全部基建关系的统一投影 —— **派生物**,真相仍在各自字段里。
+    """A unified projection of every infrastructure relation. Derived: the truth stays
+    in the individual fields.
 
-    六种边,**零声明**:
+    Six edge kinds, none of them declared as edges:
 
-        runs_on      hands.machine_ref · components.layer(非 remote-node → 唯一 host 机)
+        runs_on      hands.machine_ref; components.layer (non remote-node → the
+                     single host machine)
         depends_on   components.depends_on_refs
         exposes      components.surfaces
         declared_by  declared_in → file://<path>
-        checked_via  doctor `backup-age:<X>:<h>` 里的 <X> ← 今天完全不可见的包含关系
-        backed_by    catalog 的 transport:http 端点 → infra 对象 ← 今天完全不可见
+        checked_via  the <X> inside a doctor `backup-age:<X>:<h>` — a containment
+                     relation otherwise entirely invisible
+        backed_by    a catalog transport:http endpoint → an infra object — also
+                     otherwise invisible
 
-    每条边带 `via`(派生出处),因为**并非每条边都同样硬**:`machine_ref` 是显式声明,
-    而"components.layer 非 remote-node ⇒ 跑在唯一那台 host 机上"是**推断**。
-    把两者混成一样会让下游以为推断出来的边和声明的边一样可信。
+    Each edge carries `via`, its derivation, because the edges are not equally
+    hard: `machine_ref` is an explicit declaration, while "a non remote-node layer
+    runs on the single host machine" is an inference. Conflating them would let
+    consumers trust an inferred edge as much as a declared one.
 
-    ⚠️ 本函数走 `_raw_model()` 而**不是** `model()`:投影不该被 schema 校验器的
-    缺席挡住(`jsonschema` 是 `validation_errors()` 的硬依赖,而它在部分机器上没装)。
-    引用完整性由 `graph_findings()` 负责,不由本函数;schema 校验仍是 `validate.py` 的活。
+    This goes through `_raw_model()` rather than `model()`: a projection must not
+    be blocked by the absence of the schema validator, which is a hard dependency
+    of `validation_errors()` and is not installed on every machine. Referential
+    integrity is `graph_findings()`'s job, and schema validation stays
+    `validate.py`'s.
     """
     data = _raw_model(core_dir)
     component_names = {c.get("name") for c in data["components"]}
@@ -531,8 +540,8 @@ def edges(core_dir=None, catalog_path=None):
         for path in _declared_paths(component.get("declared_in")):
             out.append(_edge(ref, "declared_by", "file://%s" % path,
                              "components.declared_in"))
-    # `checked_via` 走 typed probe(而不是再解析一次字符串)—— 于是**声明的断言
-    # 也贡献这条边**,不只是从节点字段派生的那些。
+    # `checked_via` goes through the typed probe rather than parsing the string
+    # again, so declared assertions contribute this edge too, not just derived ones.
     for expectation in expectations(core_dir):
         probe = expectation.get("probe") or {}
         if probe.get("kind") != "backup-age":
@@ -540,10 +549,11 @@ def edges(core_dir=None, catalog_path=None):
         target = (probe.get("args") or [""])[0]
         src = expectation["asserts"]
         dst = "infra://%s" % target
-        # 自环不是关系:`hermes-home` 的探针查的就是它自己,那不是"借用"。
+        # A self-loop is not a relation: a probe checking its own object is not borrowing.
         if target in component_names and dst != src:
-            # ★ `memory-space` 的探针是 `backup-age:hermes-home:1` —— 它**借了别的
-            #   对象的检查**,因为它住在那里面。这条包含关系此前只存在于探针字符串里。
+            # An object whose probe names another object borrows that object's
+            #   check because it lives inside it. This containment relation existed
+            #   only inside the probe string before.
             out.append(_edge(src, "checked_via", dst,
                              "expectation.probe(backup-age·%s)" % expectation["source"]))
     for name, endpoint in _catalog_http_leaves(catalog_path):
@@ -555,11 +565,14 @@ def edges(core_dir=None, catalog_path=None):
 
 
 def graph_findings(core_dir=None, catalog_path=None):
-    """图上的问题 —— 引用完整性 + 覆盖缺口。返回人可读的字符串列表。
+    """Problems in the graph: referential integrity plus coverage gaps, as
+    human-readable strings.
 
-    与 `validation_errors()` 分开的理由:那个是**声明合不合法**(schema + 跨表外键),
-    这个是**图合不合理**(边指得到吗 · 有期望态的东西有没有人看着)。
-    前者需要 `jsonschema`,后者不需要 —— 分开才能在没装校验器的机器上跑。
+    Separate from `validation_errors()` because that asks whether the declaration
+    is legal (schema plus cross-table foreign keys) while this asks whether the
+    graph makes sense (do edges resolve, is anything with an expected state
+    watched). The former needs `jsonschema`, the latter does not, and separating
+    them is what lets this run on a machine without the validator.
     """
     data = _raw_model(core_dir)
     known = {"machine://%s" % m["name"] for m in data["machines"]}
@@ -578,14 +591,14 @@ def graph_findings(core_dir=None, catalog_path=None):
         elif dst.startswith(("machine://", "hand://", "infra://")) and dst not in known:
             out.append("%s --%s--> %s:目标不存在" % (edge["src"], edge["rel"], dst))
 
-    # `transport: http` 的能力必须落到一个 infra 对象(公网 SaaS 除外)。
+    # A `transport: http` capability must land on an infra object, public SaaS aside.
     for name, endpoint in _catalog_http_leaves(catalog_path):
         target, why = _resolve_backing(endpoint, component_names)
         if target is None and why != "external":
             out.append("能力 %s 是 transport:http 但落不到任何 infra 对象(endpoint=%s)"
                        % (name, endpoint))
 
-    # 一个 `declared_in` 装了不止一条边 —— 字段语义被撑破的征兆。
+    # One `declared_in` holding more than one edge: the field's semantics have burst.
     for stem, scheme in (("machines", "machine"), ("hands", "hand"), ("components", "infra")):
         for row in data[stem]:
             paths = _declared_paths(row.get("declared_in"))
@@ -593,14 +606,15 @@ def graph_findings(core_dir=None, catalog_path=None):
                 out.append("%s://%s 的 declared_in 装了 %d 条路径,应是 %d 条 declared_by 边:%s"
                            % (scheme, row["name"], len(paths), len(paths), paths))
 
-    # 断言指向不存在的对象 —— 探针打空,是本轮删掉的那条假红的同型。
+    # An assertion pointing at a missing object: the probe fires into nothing.
     watched = expectations_by_target(core_dir)
     for target, items in watched.items():
         if target not in known:
             out.append("断言 %s 的 asserts 指向不存在的对象:%s"
                        % ([i["name"] for i in items], target))
 
-    # 没有任何断言看着的关键对象 —— `gateway-default` 停 9 天就是这一条的代价。
+    # A critical object no assertion watches — the cost of this gap is an outage
+    # nobody notices for days.
     for stem in _STEMS:
         scheme = _SCHEME_OF[stem]
         for row in data[stem]:

@@ -1,36 +1,28 @@
-"""Infra 域的**操作接口**(ADR 0103)—— 同时是 `infra-manager` profile 的定义。
+"""Operation interface for the Infra domain, and the `infra-manager` profile
+definition.
 
-取代 `infra/domain.yaml` 的 `truth`/`refs`/`manager` 那几段(它们现在由本类反射派生)。
+    mutations: []             writes are the profile editing as-code directly,
+                              deliberately without a contract
+    @compile infra_query      the single agent-facing surface
 
-## ⚠️ 零 mutation 不变;读面从「零」变成「**恰好一个**」(ADR 0114)
+One `@compile` rather than N `@read`s. The criterion: with a write port, reflect
+into typed tools, because strong typing on the write path is what pays. With no
+write port, a graph structure and many types, reflect into one query plus
+queryable ontology metadata, because resident cost is what pays. Infra hits all
+three: `mutations` is always empty, so typed tools' main value is zero here;
+nearly all the value is in the *edges* ("what breaks if core-host dies" is a
+four-hop traversal, and no set of pre-written methods covers every question); and
+the type set is still growing.
 
-    mutations: []             ADR 0104 裁定:写靠 profile 直编 as-code,刻意无契约 —— **不变**
-    @compile infra_query      ★ 唯一的 agent 面
+So adding a node type costs zero resident context. Reflected as N `@read`s, this
+one domain would flood L1, and "resident = O(domains)" would degrade to
+O(types) inside a single domain.
 
-原先这里写着"别因为它看起来空就往里加查询工具……真要加,按清单 §5 单独一个
-「补齐」commit + 出处"。**出处 = [ADR-0114](../docs/adr/0114-reflection-mode-per-domain.md)**,
-本文件的改动就是那个补齐 commit。
+Deliberately not generalized: the other citizens are high-frequency and have write
+paths, where typed tools are right.
 
-### 为什么是**一个** `@compile` 而不是 N 个 `@read`
-
-ADR 0114 的判据:**有写口 ⇒ 反射成 typed 工具**(强类型保障值钱);
-**零写口 + 图结构 + 类型多 ⇒ 反射成一个 query + 可查询的 ontology 元数据**
-(常驻成本值钱)。infra 三条全中:
-
-  · `mutations` 恒为空 ⇒ typed 工具最大的价值(写路径的强类型保障)对它等于零
-  · 价值 ~100% 在**边**上("core-host 挂了炸什么"是四跳遍历,不可能为每种问题预写一个方法)
-  · 类型还在长(节点三类 + 断言 + 规程,外加 17 个功能槽)
-
-⇒ **加一个节点类型,常驻 +0。** 若按 N 个 `@read` 反射,infra 一个域就能把 L1 挤爆,
-而 `citizen-object-model.md` §10.10 立的「常驻 = O(域数)」会在域**内部**退化成 O(类型数)。
-
-**明确不推广**:另外六个公民高频且有写路径,typed 工具在那里是对的。
-
-## 读走哪里
-
-`infra/api.py` 仍是 `public_read_boundary`:它做的是**跨三张表 + team 引擎闭集**的
-合成与校验(`resolve()` / `resources()` / `validation_errors()`),
-那不是单个公民说得清的事。见 `infra/model.py` 末段。
+`infra/api.py` is still the public read boundary: it composes and validates across
+all three tables plus team's engine closed set, which no single citizen can state.
 """
 from domain import CitizenError, Manager, compile
 from infra import api
@@ -38,7 +30,8 @@ from infra.model import Component, Expectation, Hand, Machine, Procedure
 
 
 def _overview(edges):
-    """这个域有什么 —— L1 的自描述(名词与边,不是动词清单)。"""
+    """What this domain holds: an L1 self-description of nouns and edges, not a list of
+    verbs."""
     counts, rels = {}, {}
     for scheme, cls in (("machine", Machine), ("hand", Hand), ("infra", Component)):
         counts[cls.__name__] = {"scheme": scheme, "count": len(cls.rows())}
@@ -54,22 +47,25 @@ def _overview(edges):
             "遍历": "infra_query(start='machine://core-host')",
             "怎么做": "infra_query(goal='onboard-http-mcp', subject='<短名>')",
         },
-        # 图上现存的问题 —— 与"有什么"同框给出,省一次往返。
+        # Current problems in the graph, returned alongside "what exists" to save a round trip.
         "findings": api.graph_findings(),
     }
 
 
 def _traverse(edges, start, follow, depth, direction):
-    """从 `start` 沿边走 `depth` 跳。**方向必须显式,不许混。**
+    """Walk `depth` hops from `start` along the edges. The direction must be explicit
+    and must not be mixed.
 
-    ⚠️ **别改成双向。** 实测:`lark-mcp` 双向走 2 跳会经 `runs_on` 撞进
-    `core-host` 这个 hub,再从 hub 反弹到全部 43 个对象 —— 答案变成"整个系统",
-    等于没答。方向一混,任何两点都在 2 跳内连通,遍历就失去意义。
+    Never make this bidirectional. Two bidirectional hops reach the `runs_on` hub
+    and bounce from there to every object in the system, so the answer becomes
+    "everything", which is no answer. With directions mixed, any two points are
+    connected within two hops and the traversal loses its meaning.
 
-    两个方向对应两个**不同的问题**,各自单向:
+    The two directions answer two different questions, each one-way:
 
-        impact  谁指向我 → **"我挂了炸什么"**(默认;这是问得最多的那个)
-        needs   我指向谁 → **"我要能工作,需要什么在"**
+        impact  who points at me → what breaks if I die (the default, and the most
+                asked)
+        needs   who I point at   → what must exist for me to work
     """
     wanted = set(follow) if follow else None
     seen, frontier, hops = {start}, [start], []
@@ -103,8 +99,8 @@ class InfraManager(Manager, owns=[Machine, Hand, Component, Expectation, Procedu
                        "api_bindings": ["brain-mcp/app/architecture_api.py"],
                        "hand": "hermes",
                        "skills": ["infra-ops-lifecycle"],
-                       # ★ `mutate` 已按 ADR 0104 删除 —— 全仓唯一一处
-                       #   「声称 mutate 却零契约」的离群值,那是说了假话。
+                       # No `mutate`: claiming a mutation with no contract was the
+                       #   repo's one place where the manifest lied.
                        "manager_note": (
                            "本域的写 = infra-manager profile 直编 as-code YAML,"
                            "刻意无 typed mutation(ADR 0104)。审计边界是 git commit"
@@ -119,16 +115,18 @@ class InfraManager(Manager, owns=[Machine, Hand, Component, Expectation, Procedu
                            "activate": ["bash infra/infra-ops/up.sh"],
                        },
                        "profile_ask": {"enabled": True, "tasks": ["manage"]},
-                       # `@compile` 不改 truth ⇒ 进不了反射出的 `mutations[]`,
-                       # 但它**确实在手面上**。不给这一格,manifest 就会说
-                       # "infra 有零个工具" —— 那是撒谎,而且是本域此前唯一的实话
-                       # 变成假话的那一刻。同 workitem 的 `workitem_get/list`。
+                       # `@compile` does not change truth, so it never enters the
+                       # reflected `mutations[]` — but it really is on the hand
+                       # surface. Without this slot the manifest would claim infra
+                       # has zero tools, which is a lie.
                        "extra_l3_tools": ["infra_query"],
                    }):
-    """OC 的基础设施声明域:节点、执行席位、机制/硬件/账号,以及它们之间的边。
+    """OC's infrastructure declaration domain: nodes, execution seats, mechanisms,
+    hardware and accounts, and the edges between them.
 
-    【交付物】声明变更 + `infra-ops/validate.py` 的校验报告 + 图查询/规程差集
-    【不做】typed mutation(ADR 0104 刻意不建)/ 碰运行态 / 改 Docker 构建物
+    Delivers: declaration changes, the `infra-ops/validate.py` report, and graph
+    queries / procedure diffs. Does not build typed mutations (deliberately), does
+    not touch runtime state, and does not change Docker build artifacts.
     """
 
     # ── @compile ─────────────────────────────────────────────────────────
@@ -136,31 +134,34 @@ class InfraManager(Manager, owns=[Machine, Hand, Component, Expectation, Procedu
     def infra_query(self, start: str | None = None, direction: str | None = None,
                     follow: list | None = None, depth: int | None = None,
                     goal: Procedure | None = None, subject: str | None = None) -> dict:
-        """查基建图,或算一件事还差什么。**infra 唯一的工具**(ADR 0114)。
+        """Query the infrastructure graph, or compute what a task is still missing. Infra's
+        only tool.
 
-        三种用法,按参数自动分派:
+        Three uses, dispatched by argument:
 
-          1. **不给参数** → 类型图 + 边清单 + 规程清单 + 现存问题(这个域有什么)
-          2. `start` → 从一个对象沿边遍历
-             `direction="impact"`(默认)谁指向我 → **"我挂了炸什么"**
-             `direction="needs"`          我指向谁 → **"我要能工作,需要什么在"**
-             例:`start="machine://core-host"` → 挂了会炸的 43 个对象
-          3. `goal` + `subject` → **「我要做这件事,现在差什么」**
-             例:`goal="onboard-http-mcp", subject="xiaohongshu"`
-             返回缺口逐条 + 每条的理由 + **可照抄的已完成实例** + 硬门
+          1. no arguments → the type graph, edge list, procedure list and current
+             problems: what this domain holds
+          2. `start` → traverse from one object along the edges
+             `direction="impact"` (default) who points at me → what breaks if I die
+             `direction="needs"`            who I point at   → what must exist for
+                                                               me to work
+          3. `goal` + `subject` → what is still missing to do this thing: each gap
+             with its reason, completed instances to copy from, and the hard gates
 
-        `start` 形如 `machine://<name>` / `hand://<name>` / `infra://<name>` /
-        `capability://<name>`;`follow` 是边名列表(不给 = 全部边);`depth` 默认 2。
-        `goal` 的取值见用法 1 返回的 `procedures`。
+        `start` looks like `machine://<name>` / `hand://<name>` / `infra://<name>` /
+        `capability://<name>`; `follow` is a list of edge names (omitted = all
+        edges); `depth` defaults to 2. Valid `goal` values come from use 1's
+        `procedures`.
 
-        ⚠️ 方向不许混:两个方向一起走的话,任何两点都会在 2 跳内经 `runs_on` 的
-        hub 连通,遍历失去意义(实测:`lark-mcp` 双向 2 跳 = 整个系统)。
+        Directions must not be mixed: walking both, any two points connect within
+        two hops through the `runs_on` hub and the traversal loses its meaning.
 
-        **服务端只做 join,不下判断**:它把素材(缺口 / 邻居 / 实例)整理好交给手,
-        "该套哪个规程 / 要不要新开一个"是模型的活。
+        The server joins, it does not judge: it assembles the material (gaps,
+        neighbours, instances) and hands it over. Which procedure applies, or
+        whether a new one is needed, is the model's job.
         """
-        # 反射器在调用前把字符串强制成 `Procedure`(citizen_reflect:326),
-        # 直接 Python 调用时仍是字符串 —— 两种都收。
+        # The reflector coerces the string into a `Procedure` before calling, while
+        # a direct Python call still passes a string. Accept both.
         goal_name = getattr(goal, "name", goal)
         if goal_name:
             if not subject:

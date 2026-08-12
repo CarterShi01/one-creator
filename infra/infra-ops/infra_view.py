@@ -1,23 +1,28 @@
 #!/usr/bin/env python3
-"""infra_view.py — infra.api → 能力注册表的声明读面(ADR 0068)。
+"""Declaration read view over infra.api: the capability registry.
 
-产能视角(cockpit 基础设施 tab 的 read-model):按 category(+ mechanism 的 domain)分组,
-每个能力原子给两组同构字段(契约见 docs/briefs/infra-abstraction-registry-and-recon.md §9):
-  说明书(静态)   what · category · domain · layer · declared_in · recover_how
-  管理指标(存量)  presence · health(ok/red/skip)· critical · freshness_hours
+The capacity view (the read model behind the cockpit's infrastructure tab) groups
+by category (and, for mechanisms, domain) and gives each capability atom two
+parallel field groups:
+  spec (static)     what · category · domain · layer · declared_in · recover_how
+  metrics (current) presence · health (ok/red/skip) · critical · freshness_hours
 
-不重复造轮子:health 直接复用 doctor.py。但分两种模式(2026-07-27):
-  `build(live=True)`  — 实时跑 `doctor.run_check`。CLI 默认,人在终端看就该实时。
-  `build(live=False)` — 只读 `doctor` 落的 `infra/.state/health.json`。座舱快照用
-                        (那是 HTTP 请求路径,不能背全量探测的成本)。
-两种模式下**声明字段都是实时读 yaml** —— 只有健康/新鲜度这两个指标分开。
-只读声明,不碰 doctor.py / gen-system-view.py。Machine/Hand/Component 三份 core 声明经
-infra.api 合成一次,本文件不感知 YAML 布局。
+health reuses doctor.py rather than reimplementing it, in two modes:
+  `build(live=True)`  — run `doctor.run_check` live. The CLI default: someone
+                        watching a terminal should see live state.
+  `build(live=False)` — read only what doctor persisted. Used by the cockpit
+                        snapshot, which is an HTTP request path and must not carry
+                        the cost of full probing.
+In both modes the declaration fields are read live from YAML; only health and
+freshness differ.
 
-用法:
-    python3 infra/infra-ops/infra_view.py           # 打印按 category 分组的人读视图(实时探测)
-    python3 infra/infra-ops/infra_view.py --json    # 打印 build() 的 JSON
-    python3 infra/infra-ops/infra_view.py --landed  # 不探测,只读落盘(= 座舱看到的那份)
+Read-only over declarations. The three core declarations are composed once through
+infra.api, so this file is unaware of the YAML layout.
+
+Usage:
+    python3 infra/infra-ops/infra_view.py           # human view grouped by category, probing live
+    python3 infra/infra-ops/infra_view.py --json    # build()'s JSON
+    python3 infra/infra-ops/infra_view.py --landed  # no probing; read what was persisted
 """
 import json
 import os
@@ -29,11 +34,11 @@ except ImportError:
     sys.exit("ERROR: 需要 PyYAML")
 
 HERE = os.path.dirname(os.path.abspath(__file__))
-REPO = os.path.dirname(os.path.dirname(HERE))   # infra/infra-ops/ → 仓库根
+REPO = os.path.dirname(os.path.dirname(HERE))   # infra/infra-ops/ → repo root
 
 sys.path.insert(0, HERE)
 sys.path.insert(0, REPO)
-import doctor  # noqa: E402  同目录的 doctor.py,复用 run_check(零逻辑分叉)
+import doctor  # noqa: E402  same-directory doctor.py; run_check is reused, never forked
 from infra import api as infra_api  # noqa: E402
 
 CATEGORY_ORDER = ["machine", "hand", "mechanism", "hardware", "account"]
@@ -46,17 +51,19 @@ DOMAIN_LABEL = {"scheduling": "调度·编排", "knowledge-storage": "知识·�
 
 
 def _landed_results():
-    """读 doctor 落的盘。**文件不存在就抛**。
+    """Read what doctor persisted. Raises when the file does not exist.
 
-    为什么不宽容成"空结果":那会让每个组件都退回 `skip`。而 `skip` 在本系统里有
-    确切含义 —— "只声明、有意不检"。于是"体检压根没跑过"会被显示成
-    "全部组件都不需要检" —— 一块看上去风平浪静的面板,而真相是你对系统健康
-    一无所知。**会撒谎的判据比没有判据更危险。**
+    Not tolerated as an empty result, which would make every component fall back to
+    `skip` — and `skip` has an exact meaning here: declared, deliberately not
+    checked. "The check never ran" would then display as "no component needs
+    checking": a calm-looking panel while you actually know nothing about system
+    health. A criterion that can lie is more dangerous than no criterion.
 
-    为什么不新增一个 `unknown` 值:快照契约已经把这个字段钉死在 `ok|red|skip`
-    (`brain-mcp/kernel/boundary/egress.py` 与公网侧 `contract/snapshot.ts` 两处),凭空多一个值
-    会当场打破契约。抛一下反而是现成且诚实的通道:调用方(projection)的 `probe()`
-    会把它变成 `sources.infra.ok=false`,面板据此说"拿不到",与 `health` 源同一个口径。
+    No new `unknown` value either: the snapshot contract pins this field to
+    `ok|red|skip` in two places, and inventing a value would break it outright.
+    Raising is the honest existing channel — the caller's `probe()` turns it into
+    `sources.infra.ok=false` and the panel says it could not fetch, the same way it
+    handles the `health` source.
     """
     if not os.path.isfile(doctor.STATE_PATH):
         raise FileNotFoundError(
@@ -67,11 +74,14 @@ def _landed_results():
 
 
 def _backing_index(core_dir=None):
-    """`{infra 对象 ref: {它背后撑着的能力名}}` —— `backed_by` 边的反向索引。
+    """`{infra object ref: {capability names it backs}}` — the reverse index of the
+    `backed_by` edge.
 
-    这条边此前**完全不可见**:catalog 的 `endpoint` 主机名与组件名之间唯一的连接是
-    一个 URL 子串,没有任何校验器看着它。判据是 `transport` 本身 ——
-    `stdio` 用时起用完走(无期望态),`http` 是常驻端点(必然对应一个 infra 对象)。
+    This edge used to be entirely invisible: the only link between a catalog
+    endpoint's hostname and a component name was a URL substring that no validator
+    watched. The criterion is `transport` itself — `stdio` starts on use and exits
+    (no expected state), `http` is a resident endpoint and must have an infra
+    object.
     """
     out = {}
     for edge in infra_api.edges(core_dir):
@@ -84,30 +94,31 @@ def _backing_index(core_dir=None):
 def _atom(c, live=True, landed=None, by_target=None, backing=None):
     impacted = (backing or {}).get(c.get("ref")) or set()
     if live:
-        # ★ 2026-08-11:改走**断言表**(`doctor.evaluate`),不再直接读节点的
-        #   `doctor.check`。此前这条路只认节点自己那一条 check,于是
-        #   `infra/core/expectations.yaml` 里**声明**的断言对 CLI 视图完全不可见,
-        #   而座舱走的落盘路(下面 else 分支)已经是新行为 ——
-        #   **同一份声明,两条路两个答案**。两边现在共用 `doctor.evaluate()`。
+        # Goes through the assertion table (`doctor.evaluate`), never the node's
+        #   `doctor.check` directly. Reading the node's own check made declared
+        #   assertions invisible to this view while the cockpit's persisted path
+        #   already had the new behaviour — one declaration, two paths, two answers.
+        #   Both sides now share `doctor.evaluate()`.
         got = doctor.evaluate((by_target or {}).get(c.get("ref"), []))
         health, detail = got["state"], got["detail"]
         fresh = got["freshness_hours"]
         expectations = got["expectations"]
     else:
-        # 读盘。这里的 `skip` 是真的"本次体检没覆盖到它" —— 因为能走到这一步,
-        # 就意味着体检**确实跑过**(没跑过的情况已经在 `_landed_results()` 抛掉了)。
+        # Read from disk. A `skip` here really means "this run did not cover it",
+        # because reaching this point means a run did happen — the never-ran case
+        # already raised in `_landed_results()`.
         r = (landed or {}).get(str(c.get("name"))) or {}
         health = r.get("state") or "skip"
         detail = r.get("detail") or "本次体检未覆盖该组件"
-        fresh = r.get("freshness_hours")      # 老版 state 文件没这个键 → None
-        expectations = list(r.get("expectations") or [])   # 同上,老盘无此键 → []
+        fresh = r.get("freshness_hours")      # older state files lack this key → None
+        expectations = list(r.get("expectations") or [])   # likewise → []
     return {
-        # 说明书(静态)—— 纯声明层,无论哪种模式都是**实时读 yaml**
+        # Spec (static): pure declaration layer, read live from YAML in both modes
         "name": c.get("name"),
         "ref": c.get("ref"),
         "title": c.get("title"),
         "description": c.get("description"),
-        "category": c.get("category", "mechanism"),   # 缺省视同既有条目未升级前的隐式态
+        "category": c.get("category", "mechanism"),   # the default matches older entries' implicit state
         "domain": c.get("domain"),
         "layer": c.get("layer"),
         "platform": c.get("platform"),
@@ -117,33 +128,36 @@ def _atom(c, live=True, landed=None, by_target=None, backing=None):
         "modes": list(c.get("modes") or []),
         "declared_in": c.get("declared_in"),
         "recover_how": (c.get("recovery") or {}).get("how"),
-        # 管理指标(存量)—— live 时现探,否则读 doctor 落的盘
+        # Metrics (current): probed live, or read from what doctor persisted
         "presence": c.get("presence"),
         "health": health,
         "health_detail": detail,
         "critical": bool(c.get("critical")),
         "freshness_hours": fresh,
-        # ── 关系派生的两格(2026-08-11)──────────────────────────────────
-        # ★ `health_detail` 是**聚合后的一句话**;两条断言时它会被拼成长条,
-        #   人看不出"哪一条红了"。明细在这里,座舱按行渲染。
+        # ── Two slots derived from relations ─────────────────────────────
+        # `health_detail` is the aggregated one-liner; with two assertions it
+        #   becomes one long string and a person cannot see which is red. The
+        #   detail is here, and the cockpit renders it per row.
         "expectations": expectations,
-        # ★ 这条红**会让哪些能力失能**。用"能力数"而不是"可达节点数":
-        #   所有组件都 `runs_on` 唯一那台 host 机,节点数没有区分度;
-        #   而能力才是人真正损失的东西。
+        # Which capabilities this red disables. Capability count, not reachable
+        #   node count: everything `runs_on` the single host machine, so node counts
+        #   have no discriminating power, while capabilities are what is actually
+        #   lost.
         "impacted_capabilities": sorted(impacted),
     }
 
 
 def build(core_dir=None, live=True):
-    """产能视角 read-model。
+    """The capacity-view read model.
 
-    `live=True`(CLI 默认):实时跑 `doctor.run_check` —— 人在终端手动看时就该是实时的。
-    `live=False`(座舱快照):只读 `doctor` 落的盘。
+    `live=True` (CLI default): run `doctor.run_check` live, as a person watching a
+    terminal should see. `live=False` (cockpit snapshot): read only what doctor
+    persisted.
 
-    ★ 为什么要这个开关(2026-07-27):本函数被 `brain-mcp/app/adapters/infra` 当库用,
-      而那是 **HTTP 请求路径**。原来每个快照请求都会把 system.yaml 声明的全部组件
-      现跑一遍 check(含多次 `docker ps` 与一次 `docker exec` 钻进别的容器)。
-      那是运维探针的成本,不该压在页面请求上 —— 与 `adapters/health` 同一条纪律。
+    The switch exists because this is used as a library on an HTTP request path.
+    Without it, every snapshot request would re-run every declared component's
+    check, including several `docker ps` calls and a `docker exec` into another
+    container. That is a probe's cost and must not sit on a page request.
     """
     resources = infra_api.resources(core_dir)
     landed = None if live else _landed_results()
@@ -158,18 +172,20 @@ def build(core_dir=None, live=True):
     return {
         "buckets": buckets,
         "n": len(atoms),
-        # ★ 结构性问题 —— 与运行时的红**分开**:那个是"服务有病"(去重启),
-        #   这个是"声明有病"(去改 YAML)。混在一起人会分不清该去哪儿。
-        #   它不属于任何单个对象,所以在顶层而不在原子里。
+        # Structural problems, kept separate from runtime reds: a runtime red means
+        #   a service is sick (go restart it), this means a declaration is sick (go
+        #   edit the YAML). Mixed together, a person cannot tell where to go. It
+        #   belongs to no single object, so it sits at the top level.
         "findings": infra_api.graph_findings(core_dir),
     }
 
 
 def findings(core_dir=None):
-    """结构性问题(声明有病),**不需要体检落盘**。
+    """Structural problems (a sick declaration); needs no persisted check results.
 
-    与 `build()` 分开的理由:`build(live=False)` 要读 `doctor` 落的盘,没跑过就抛;
-    而这些问题只看声明本身 —— 体检从没跑过时它们**更**该被看见,不是更不该。
+    Separate from `build()` because `build(live=False)` reads what doctor persisted
+    and raises when nothing ran, while these problems look only at the declarations
+    — and when no check has ever run they deserve *more* visibility, not less.
     """
     return list(infra_api.graph_findings(core_dir))
 
@@ -188,8 +204,9 @@ def _print_human(view):
             hit = a.get("impacted_capabilities") or []
             hits = f"  ⇢ 失能 {'/'.join(hit)}" if hit and a["health"] == "red" else ""
             exps = a.get("expectations") or []
-            # 一条断言时照旧一行;**多条时逐条打印** —— 聚合成一句话人就看不出
-            # 是哪一条红了,而那正是决定去修什么的信息。
+            # One assertion prints as one line; several print one per line, since
+            # aggregating hides which one is red — the information that decides
+            # what to fix.
             head = a["health_detail"] if len(exps) <= 1 else f"{len(exps)} 条断言"
             print(f"  {icon}{crit} {dom}{a['name']:<24} {head}{pres}{hits}")
             if len(exps) > 1:
@@ -204,7 +221,7 @@ def main():
     try:
         view = build(live="--landed" not in sys.argv)
     except FileNotFoundError as e:
-        # --landed 且还没落过盘。给一句人话,不甩栈。
+        # --landed with nothing persisted yet: say it plainly, don't dump a stack.
         sys.exit(f"ERROR: {e}")
     if "--json" in sys.argv:
         print(json.dumps(view, ensure_ascii=False, indent=2))

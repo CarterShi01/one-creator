@@ -1,23 +1,26 @@
 #!/usr/bin/env python3
-"""doctor.py — 系统漂移体检。对照 Infra core 声明查现实,红即 lark 告警。
+"""System drift check: compare reality against the Infra core declarations and alert
+on red.
 
-data-driven:检查逻辑全由 Machine/Hand/Component 的 `doctor.check` 驱动。
-Phase 0 的 gateway 停摆 9 天,在此设计下 = doctor 首日一行红。
+Data-driven: all check logic comes from Machine/Hand/Component `doctor.check`.
 
-check 类型:
-  container:<name>  host-cron:<pat>  gateway:<profile>  backup-age:<dir>:<小时>
-  port:<host>:<port>  path:<相对路径>  storage:cutover  declared(只声明不检)
+Check kinds:
+  container:<name>  host-cron:<pat>  gateway:<profile>  backup-age:<dir>:<hours>
+  port:<host>:<port>  path:<repo-relative>  storage:cutover  declared (declared,
+  not checked)
 
-用法:
-    python3 infra/infra-ops/doctor.py            # 体检,红则退出 1 + lark 告警(除非 --no-alert)
-    python3 infra/infra-ops/doctor.py --no-alert # 只打印不告警
-    python3 infra/infra-ops/doctor.py --selftest # 离线红绿例(不碰真环境)
-只读:doctor 报告漂移,绝不自动修(修是人/runbook 的事;自动修=又一个可能坏的执行面)。
+Usage:
+    python3 infra/infra-ops/doctor.py            # check; red exits 1 and alerts
+    python3 infra/infra-ops/doctor.py --no-alert # print only
+    python3 infra/infra-ops/doctor.py --selftest # offline cases, no real environment
+
+Read-only: doctor reports drift and never repairs. Repair belongs to a person or a
+runbook; auto-repair would be one more execution surface that can break.
 """
 import json, os, re, sys, subprocess, time
 
 HERE = os.path.dirname(os.path.abspath(__file__))
-REPO = os.path.dirname(os.path.dirname(HERE))   # infra/infra-ops/ → 仓库根
+REPO = os.path.dirname(os.path.dirname(HERE))   # infra/infra-ops/ → repo root
 if REPO not in sys.path:
     sys.path.insert(0, REPO)
 
@@ -45,8 +48,9 @@ def check_host_cron(pat):
 
 def check_gateway(profile):
     rc, out = _sh("docker exec oc-hermes-agent hermes gateway list 2>/dev/null")
-    # 行形如 "  ✓ default (current) — PID 399" 或 "  ✗ default — not running"
-    # ★词边界匹配:profile 名后必须跟空白/(,否则查 dev 会误中 devops(review 修)
+    # Lines look like "  ✓ default (current) — PID 399" or "  ✗ default — not running".
+    # Word-boundary match: the profile name must be followed by whitespace or `(`,
+    # or querying a short name matches a longer one that starts with it.
     import re as _re
     pat = _re.compile(r"[✓].*\b" + _re.escape(profile) + r"(\s|\(|$)")
     running = any(pat.search(line) or (profile + " " in line and "PID" in line)
@@ -116,27 +120,27 @@ def check_storage(mode):
         "Storage %s: %d error · %d warning" % (mode, errors, warnings))
 
 
-# ── 体检结果落盘 ────────────────────────────────────────────────────────────────
+# ── Persisting the check results ───────────────────────────────────────────────
 #
-# 为什么要落盘:座舱快照的 health 源**不该在 HTTP 请求路径上跑这 38 个 check**
-# (12 次 `docker ps` + 一次 `docker exec` 钻进别的容器,最坏 38×timeout)。
-# doctor 本来就要跑(cron),让它顺手把结果写下来,快照改成**读**这份结果 = 一次跑、两处用。
+# The cockpit snapshot's health source must not run these checks on the HTTP
+# request path — a dozen `docker ps` calls plus a `docker exec` into another
+# container, worst case one timeout per check. doctor runs on cron anyway, so it
+# writes the results down and the snapshot reads them: run once, use twice.
 #
-# 这同时把 2026-07-27 那个递归**从结构上**消灭掉:快照不再调用 doctor,
-# 那条 snapshot → doctor → snapshot 的环就不存在了,而不是靠一条字符串断言拦着。
+# This also removes the snapshot → doctor → snapshot recursion structurally rather
+# than holding it back with a string assertion.
 STATE_PATH = os.path.join(REPO, "infra", ".state", "health.json")
 
-# `backup-age:` 类 check 的 detail 里已经带着算好的小时数(形如 "12.3h 前")。
-# 直接从那里取,**不为了这个数再跑一次 git log** —— `infra_view` 原本就是那么干的
-# (每个 backup-age 组件白多一次 subprocess),现在那条路改成读本文件落的盘。
+# A `backup-age:` check's detail already carries the computed hour count, so read
+# it from there rather than running `git log` again for that one number.
 _BACKUP_AGE_RE = re.compile(r"([\d.]+)h 前")
 
 
 def freshness_hours(check, detail):
-    """该组件的新鲜度(小时)。非 backup-age 类无此度量 → None。
+    """This component's freshness in hours; None for non-backup-age checks.
 
-    公开给 `infra_view` 复用:它原本自己又跑一次 `check_backup_age` 只为拿这个数,
-    等于每个 backup-age 组件白多一次 subprocess。
+    Public so `infra_view` reuses it instead of running `check_backup_age` again
+    just for this number.
     """
     if not str(check or "").startswith("backup-age:"):
         return None
@@ -150,36 +154,37 @@ def _write_state(results):
         tmp = STATE_PATH + ".tmp"
         with open(tmp, "w", encoding="utf-8") as f:
             json.dump({"at": time.time(), "results": results}, f, ensure_ascii=False, indent=2)
-        os.replace(tmp, STATE_PATH)      # 原子替换:读侧永远看到完整 JSON,不会读到写一半的
+        os.replace(tmp, STATE_PATH)      # atomic: a reader always sees complete JSON, never a partial write
     except Exception as e:
         print(f"(体检结果落盘失败,不影响本次输出:{type(e).__name__}: {e})")
 
 
 def check_cmd(shell, timeout=10):
-    rc, _ = _sh(f"cd '{REPO}' && " + shell, timeout=timeout)   # 钉 repo 根:cmd 检查可用 repo 相对路径(cron 从哪跑都一样)
+    rc, _ = _sh(f"cd '{REPO}' && " + shell, timeout=timeout)   # pin the repo root so cmd checks can use repo-relative paths from any cwd
     return (rc == 0), f"`{shell}` {'rc=0' if rc == 0 else 'rc≠ 0'}"
 
 
-# ★ 自指禁令 —— doctor **不允许**跑任何会构建 snapshot 的东西。
+# Self-reference ban: doctor may not run anything that builds a snapshot.
 #
-# 2026-07-27 真实事故:`cockpit-data-endpoint` 的 check 写成了裸跑
-# `python3 brain-mcp/app/http/cockpit_routes.py`,而那个模块的 `__main__` 是完整 selftest →
-# `snapshot.build()` → `health.components()` → `doctor.run_check()` → 再跑一遍它。
-# 回到起点 = fork bomb。现场打到 **1763 PIDs / 5.44GiB / 159% CPU**。
+# A check once ran a module whose `__main__` was a full selftest → `snapshot.build()`
+# → `health.components()` → `doctor.run_check()` → itself again. Back to the start
+# is a fork bomb, and it reached 1763 PIDs / 5.44 GiB / 159% CPU.
 #
-# 为什么是黑名单而不是"修那一条":当时 system.yaml 里的**注释已经写对了**
-# ("探针只碰 /cockpit/health、不测 snapshot 构建本身"),错的是底下那行命令 ——
-# 意图对、实现偏了。靠人读注释拦不住这类错,得让它跑不起来。
+# A blocklist rather than fixing that one entry, because the declaration's comment
+# was already correct ("the probe only touches /cockpit/health, it does not test
+# snapshot construction") — the command underneath it was wrong. Intent right,
+# implementation off. A comment cannot stop that class of error; making it
+# unrunnable can.
 SNAPSHOT_ENTRYPOINTS = (
-    # 2026-07-28:dumper/ 并入 brain-mcp 后的新落点。**这条清单按路径字符串匹配** ——
-    # 搬家忘了改 = 防线对新路径失效。`_selftest()` 里那条断言会大声报红。
+    # This list matches on path strings, so a file move without updating it leaves
+    # the defence blind to the new path. The assertion in `_selftest()` goes red.
     "brain-mcp/app/snapshot.py",
     "/cockpit/snapshot",
 )
 
 
 def _self_referential(shell):
-    """这条 cmd 会不会又跑回 snapshot。命中则拒绝执行。"""
+    """Whether this cmd loops back into snapshot. A hit refuses to execute."""
     s = str(shell)
     if "cockpit_routes.py" in s and "--health-selftest" not in s:
         return "cockpit_routes.py 裸跑 = 完整 selftest = 建 snapshot;该用 --health-selftest"
@@ -190,11 +195,12 @@ def _self_referential(shell):
 
 
 def run_check(check, timeout_s=None):
-    """→ (state, detail):state ∈ ok|red|skip。
+    """→ (state, detail) where state ∈ ok|red|skip.
 
-    `timeout_s`:来自 Infra core 的**声明级**超时。不写则用 `_sh` 的 10s 默认。
-    为什么要可声明:38 个组件里有快有慢(`docker exec` 进另一个容器跑命令就不快),
-    一刷子 10s 要么把慢的误判成红、要么为了迁就慢的把所有人都拖长。
+    `timeout_s` is a declaration-level timeout from Infra core, defaulting to
+    `_sh`'s 10s. It has to be declarable because components differ widely in speed
+    — a `docker exec` into another container is not fast — and one flat timeout
+    either misjudges the slow ones as red or slows everyone down for them.
     """
     if not check or check == "declared":
         return "skip", "只声明(不检)"
@@ -202,7 +208,8 @@ def run_check(check, timeout_s=None):
     if kind == "cmd":
         why = _self_referential(arg)
         if why:
-            # 标红而不是抛:一条写错的 check 不该带倒整份体检,但必须刺眼到没人能忽略它。
+            # Red rather than raise: one malformed check must not take down the whole
+            # run, but must be glaring enough that nobody ignores it.
             return "red", f"☠ 拒绝执行(自指,会递归建 snapshot):{why}"
         ok, detail = check_cmd(arg, timeout=int(timeout_s or 10))
         return ("ok" if ok else "red"), detail
@@ -219,11 +226,12 @@ def run_check(check, timeout_s=None):
 
 
 def _expectations_for(c, by_target):
-    """一个对象身上的断言。
+    """The assertions on one object.
 
-    真跑时对象带 `ref`(`infra_api.resources()` 一定会设),按 ref 查断言表;
-    `_selftest` 传的是内存对象、没有 ref,**退回读它自己的 `doctor` 字段** ——
-    那条老路仍然逐字节等价(`api.expectations()` 的派生就是照它写的)。
+    In a real run the object carries a `ref` and the assertion table is looked up
+    by it. `_selftest` passes in-memory objects with no ref, so it falls back to
+    the object's own `doctor` field — a byte-equivalent path, since
+    `api.expectations()` derives exactly from it.
     """
     ref = c.get("ref")
     if ref:
@@ -237,21 +245,24 @@ def _expectations_for(c, by_target):
 
 
 def evaluate(items):
-    """跑一个对象的 0..n 条断言 → 聚合结果 + **每条断言的明细**。
+    """Run an object's 0..n assertions → an aggregate plus per-assertion detail.
 
         {"state", "detail", "critical_red", "freshness_hours", "expectations": [...]}
 
-    **对象的状态 = 它全部断言里最坏的那条。** 这是"一个节点多条检查"的直接后果:
-    两条断言一绿一红,对象就是红的 —— 绿的那条不该把红的盖住。
+    An object's state is the worst of all its assertions. That follows directly
+    from allowing several checks per node: with one green and one red, the object
+    is red — the green one must not mask the red.
 
-    ⚠️ **`expectations` 明细是给座舱的,不是装饰。** 只给聚合后的 `detail`,
-    两条断言就会被拼成一条长字符串塞进表格一格里;人看不出"哪一条红了",
-    而那正是决定去修什么的信息。
+    The `expectations` detail is for the cockpit, not decoration. With only the
+    aggregated `detail`, two assertions get concatenated into one long string in a
+    single table cell and a person cannot see *which* one is red — which is exactly
+    the information that decides what to fix.
 
-    ⚠️ **本函数是 `doctor` 与 `infra_view` 的唯一共同入口。** 两边各写一份的后果
-    已经发生过:`infra_view._atom(live=True)` 曾直接读节点的 `doctor.check`,
-    于是**声明的断言对 CLI 视图完全不可见**,而座舱走的落盘路已经是新行为 —— 同一份
-    声明,两条路两个答案。
+    This function is the only shared entry point for `doctor` and `infra_view`.
+    Writing it twice has already gone wrong once: one side read the node's
+    `doctor.check` directly, making declared assertions invisible to it while the
+    other side already had the new behaviour — one declaration, two paths, two
+    answers.
     """
     if not items:
         return {"state": "skip", "detail": "只声明(不检)", "critical_red": False,
@@ -288,23 +299,26 @@ def doctor(resources=None, alert=True):
         state, detail, critical_red = got["state"], got["detail"], got["critical_red"]
         results[str(c.get("name"))] = {
             "state": state, "detail": detail,
-            # 座舱的 infra 产能视角要这个度量。写在这 = 它不用再自己跑一遍 check。
+            # The cockpit's infra capacity view needs this metric; writing it here
+            # saves that view running the check again.
             "freshness_hours": got["freshness_hours"],
-            # ★ 每条断言的明细。**附加键** —— `adapters/health.py:91` 只读
-            #   `state`/`detail`,多一个键不影响它;而座舱要靠它显示"哪一条红了"。
+            # Per-assertion detail. An additive key: the health adapter reads only
+            #   `state`/`detail` and is unaffected, while the cockpit needs this to
+            #   show which assertion is red.
             "expectations": got["expectations"],
         }
         icon = {"ok": "✓", "red": "✗", "skip": "·"}[state]
-        # ★ 星号仍看**节点的 `critical`**(显示语义零变化),而**要不要叫醒人**改看
-        #   断言的 `severity`。两者分开是刻意的:星号是给人看的重要度提示,
-        #   severity 是告警判据 —— 把显示跟着 severity 走会让 `kanban-db` 这类
-        #   「节点关键、但现有断言只够 warn」的对象在列表里**失去重要度标记**。
+        # The star still follows the node's `critical` while whether to wake someone
+        #   follows the assertion's `severity`. Deliberately separate: the star is a
+        #   human-facing importance hint, severity is the alerting criterion. Tying
+        #   display to severity would strip the importance marker from objects that
+        #   are critical but whose current assertions only warrant a warning.
         crit = "★" if c.get("critical") else " "
         lines.append(f"{icon}{crit} {c.get('name'):<28} {detail}")
         if state == "red":
             reds.append((c, detail, critical_red))
     print("\n".join(lines))
-    if resources is None:          # 只有跑真 core 声明才落盘(selftest 内存对象不该污染)
+    if resources is None:          # persist only for the real core declarations; selftest objects must not pollute it
         _write_state(results)
     crit_reds = [(c, d) for c, d, is_crit in reds if is_crit]
     print(f"\n{'✗' if crit_reds else '✓'} doctor: {len(objects)} 对象 · "
@@ -312,7 +326,7 @@ def doctor(resources=None, alert=True):
     if crit_reds and alert:
         msg = "🩺 系统体检告警:\n" + "\n".join(f"✗ {c['name']}: {d}" for c, d in crit_reds)
         ln = os.path.join(REPO, "brain-mcp", "bridge", "housekeeping", "lark_notify.py")
-        try:  # list-args 免 shell 引号坑(msg 含单引号/换行时 f-string 拼 shell 会炸,review 修)
+        try:  # list args avoid shell quoting: a msg with quotes or newlines breaks an f-string built command
             subprocess.run(["python3", ln, "send", msg], timeout=30, capture_output=True)
         except Exception:
             pass
@@ -327,16 +341,17 @@ def _selftest():
         print(("✓" if c else "✗"), n, "" if c or got is None else f" | got: {got!r}")
         ok = ok and c
 
-    # check 分发:path 检真实存在的仓库文件 = ok;不存在 = red;declared = skip
+    # check dispatch: a path to an existing repo file is ok, a missing one is red, declared is skip
     chk("path 命中存在文件 → ok", run_check("path:infra/core/components.yaml")[0] == "ok")
     chk("path 缺失 → red", run_check("path:no/such/file")[0] == "red")
     chk("declared → skip", run_check("declared")[0] == "skip")
     chk("空 check → skip", run_check(None)[0] == "skip")
     chk("未知类型 → skip", run_check("bogus:x")[0] == "skip")
 
-    # ── 自指禁令(2026-07-27 fork bomb 的防线)────────────────────────────────
-    # 判据要**证明它真的没执行**,而不只是返回 red:所以挑一条"若执行必 rc=0"的命令,
-    # 断言它照样是 red —— red 只可能来自拒绝,不可能来自执行结果。
+    # ── Self-reference ban (the fork-bomb defence) ───────────────────────────
+    # The test must prove it really did not execute, not merely that it returned
+    # red: pick a command that would exit 0 if executed and assert it is still red,
+    # so red can only come from the refusal.
     st, det = run_check("cmd:python3 brain-mcp/app/snapshot.py --selftest")
     chk("cmd 命中 snapshot 入口 → 拒绝执行(标红)", st == "red" and "拒绝执行" in det, (st, det))
     st, det = run_check("cmd:python3 brain-mcp/app/http/cockpit_routes.py")
@@ -345,20 +360,20 @@ def _selftest():
         _self_referential("python3 brain-mcp/app/http/cockpit_routes.py --health-selftest") is None)
     chk("普通 cmd 不被误伤", _self_referential("test -f README.md") is None)
 
-    # ── 声明级 timeout ────────────────────────────────────────────────────────
+    # ── Declaration-level timeout ────────────────────────────────────────────
     t0 = time.time()
     st, _ = run_check("cmd:sleep 5", timeout_s=1)
     chk("timeout_s=1 能掐断 sleep 5(标红且 <3s 返回)",
         st == "red" and time.time() - t0 < 3, f"{time.time() - t0:.1f}s")
 
-    # ── 真 core 声明里不许出现自指 check ────────────────────────────────────
+    # ── No self-referencing check may appear in the real core declarations ───
     real = infra_api.resources()
     bad = [c.get("name") for c in real
            if str((c.get("doctor") or {}).get("check") or "").startswith("cmd:")
            and _self_referential(str((c.get("doctor") or {}).get("check"))[4:])]
     chk("真 Infra core 无自指 check", not bad, bad)
 
-    # 内存对象:一个 critical path-red → doctor 返回 1;--no-alert 不发
+    # in-memory objects: one critical path-red makes doctor return 1; --no-alert sends nothing
     fixture = [
         {"name": "good", "layer": "data-store", "critical": True, "doctor": {"check": "path:infra/core/components.yaml"}},
         {"name": "bad", "layer": "data-store", "critical": True, "doctor": {"check": "path:no/such"}},
@@ -367,7 +382,7 @@ def _selftest():
     ]
     rc = doctor(resources=fixture, alert=False)
     chk("critical red → doctor rc=1", rc == 1)
-    # 全绿(把 bad 去掉)→ rc=0
+    # all green (drop the bad one) → rc=0
     fixture = [
         {"name": "good", "layer": "data-store", "critical": True, "doctor": {"check": "path:infra/core/components.yaml"}},
         {"name": "declared-only", "layer": "data-store", "doctor": {"check": "declared"}},

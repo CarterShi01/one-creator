@@ -1,24 +1,24 @@
 #!/usr/bin/env python3
-"""infra 的 agent 面的行为闸(ADR 0114 · `docs/design/infra-ontology.md` §六)。
+"""Behavioural gate over infra's agent surface. See docs/design/infra-ontology.md §6.
 
     python3 infra/infra-ops/selftest_infra_query.py
 
-## 它守什么
+The pattern: a domain with no write port, a graph structure and many types
+reflects into one query tool plus queryable ontology metadata, not N typed tools.
+This gate watches six things:
 
-ADR 0114 的模式 B:**零写口 + 图结构 + 类型多的域,反射成一个 query 工具 +
-可查询的 ontology 元数据**,而不是 N 个 typed 工具。这份闸盯住六件事:
+    1. exactly one tool   — adding a node type costs zero resident context; a
+                            second tool means the pattern has drifted
+    2. kind is compile    — not @read: it has no stable address and joins by argument
+    3. self-description works — with no arguments it returns the type graph, edges,
+                                procedures and current problems
+    4. directions must not mix — a bidirectional traversal reaches the runs_on hub
+                                 and blows the answer up into "the whole system"
+    5. closed sets reach the schema — `goal`'s enum comes from `Procedure.keys()`,
+                                      not a free string
+    6. zero mutations     — this Manager may not have a single write method
 
-    ① 恰好一个工具      加一个节点类型 ⇒ 常驻 +0。多出第二个就是模式跑偏了
-    ② kind 是 compile   不是 @read(它没有稳定地址,且要按参数 join)
-    ③ 自描述可用        不给参数要返回类型图 + 边 + 规程 + 现存问题
-    ④ 方向不许混        ★ 双向遍历会经 runs_on 的 hub 把答案炸成"整个系统"
-    ⑤ 闭集进 schema     `goal` 的 enum 必须来自 `Procedure.keys()`,不是自由字符串
-    ⑥ 零 mutation       ADR 0104 不重开:这个 Manager 一个写方法都不许有
-
-第 ④ 条是实测逼出来的:`lark-mcp` 双向走 2 跳会经 `core-host` 反弹到**全部 43 个
-对象** —— 方向一混,任何两点都在 2 跳内连通,遍历就失去意义。
-
-依赖面:stdlib + PyYAML。**不需要 jsonschema**。
+stdlib + PyYAML; no jsonschema needed.
 """
 import os
 import sys
@@ -91,8 +91,10 @@ def main():
     chk("反射出恰好一个工具", len(reflect.tool_specs(InfraManager)) == 1)
     chk("goal 带 enum(来自 Procedure.keys() 闭集)",
         props["goal"].get("enum") == sorted(Procedure.keys()), props["goal"])
-    # `direction` 的闭集今天进不了 schema(注解是 str;基座只对 Citizen 子类生成 enum),
-    # 所以必须在运行时响亮地拒绝 —— 否则模型传错值会静默走默认分支。
+    # `direction`'s closed set cannot reach the schema today (the annotation is
+    # str, and the base only generates enums for Citizen subclasses), so it must be
+    # refused loudly at runtime — otherwise a wrong value silently takes the
+    # default branch.
     try:
         manager.infra_query(start="infra://lark-mcp", direction="sideways")
         chk("direction 传错值要抛", False, "没抛")

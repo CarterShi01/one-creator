@@ -1,26 +1,26 @@
 #!/usr/bin/env python3
-"""规程的行为闸(`docs/design/infra-ontology.md` §五)。
+"""Behavioural gate over procedures. See docs/design/infra-ontology.md §5.
 
     python3 infra/infra-ops/selftest_procedures.py
 
-## 它守什么
+A procedure declares an end state, not steps, so `produces − reality` is what you
+are still missing. This gate watches five things:
 
-规程写**终态**不写步骤,于是 `produces − 现状` 就是"你还差什么"。这份闸盯住五件事:
+    1. exemplars are self-consistent — every completed instance's diff is always
+                                       empty. This is the foundation of all trust
+    2. produces is verifiable — each entry must be decidable against api's read surface
+    3. undone work reports gaps — negative case: a non-existent subject must report
+                                  every gap
+    4. each gap carries a why — saying what is missing without why says nothing
+    5. exemplars really exist
 
-    ① exemplar 自洽      ★ **每个已完成实例的差集恒为空** —— 这是全部信任的地基
-    ② produces 可验证    每条都必须能对着 api 的读面判真假
-    ③ 未做的会报差       负例:一个不存在的 subject 必须报出全部缺口
-    ④ 每条差带 why       只说"差什么"不说"为什么"等于没说
-    ⑤ exemplar 真实存在  写在规程里的实例必须是真的
+The first is the foundation: one unverifiable `produces` entry (a step with no
+landing point in the graph, such as "go configure a gateway route") makes even a
+completed instance report a gap, nobody trusts that diff again, and the whole
+"infra tells you how to do this" capability degrades into noise. So unverifiable
+steps go in `gates`/`refs`, and this gate enforces that discipline.
 
-第 ① 条是这套设计的**地基**:一旦某条 `produces` 不可验证(比如"去 gateway 配路由"
-这种图上没有落点的步骤),已完成的实例也会报差 —— 那份差集就再没人信,
-整个"依托 infra 告诉你怎么做"的能力立刻退化成噪音。
-所以不可验证的步骤只能进 `gates`/`refs`,**这条闸就是那道纪律的执行者**。
-
-## 它只读
-
-不写任何文件、不改任何声明。依赖面:stdlib + PyYAML,**不需要 jsonschema**。
+Read-only. stdlib + PyYAML; no jsonschema needed.
 """
 import os
 import sys
@@ -87,7 +87,7 @@ def main():
     comps = {c["name"] for c in api._raw_model()["components"]}
     for spec in specs:
         for exemplar in spec.get("exemplars") or []:
-            # 约定:能力叫 `<subject>`,承载它的组件叫 `<subject>-mcp`。
+            # Convention: the capability is `<subject>` and the component carrying it is `<subject>-mcp`.
             chk("exemplar %r 有对应组件" % exemplar, "%s-mcp" % exemplar in comps,
                 sorted(n for n in comps if exemplar in n))
 

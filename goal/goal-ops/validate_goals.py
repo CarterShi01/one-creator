@@ -1,39 +1,36 @@
 #!/usr/bin/env python3
-"""validate_goals.py — goal 声明层的形校验(ADR 0073 建,ADR 0076 扩成两表)。
+"""Shape validation for the goal declaration layer.
 
-**两张表,一个校验器**(ADR 0076 裁决 A:领域与目标是同一问句的父子两层,
-不拆成两个顶级目录 —— 否则『每个 Goal 必须属于一个 active Area』要跨目录校验,
-正是 ADR 0069 §8.3 那类静默失败的温床):
+Two tables, one validator: areas and goals are parent and child layers of one
+question, so they share a directory. Split across two top-level directories,
+"every Goal must belong to an active Area" would need cross-directory validation,
+which is where silent failures breed.
 
-  · `core/areas.yaml` 领域 —— 永不结束,持 `budget`(配额)与 `standard`(什么算健康)
-  · `core/goals.yaml` 目标 —— 有终点,持 `horizon` 与 `success`,每条必填单值 `area`
+  · `core/areas.yaml` — areas never end; they hold `budget` and `standard`
+  · `core/goals.yaml` — goals have an end; they hold `horizon` and `success`, and
+    each requires a single-valued `area`
 
-**薄。** 只做本层自己能判定的事:
-  1. schema      —— 两表各过自己的 schema
-  2. slug 唯一   —— 各表内部
-  3. 至少 1 条 active area / active goal
-  4. **交叉引用** —— `goals[].area` ∈ areas 闭集(同目录,所以归这里)
-  5. **进行不一致** —— active goal 不得挂在 archived area 下
-  6. budget 求和 ∈ [95,105](软门,只警告)
-  7. `standard` 含 TODO(...) 占位 → warning(同 project 的 description 纪律)
+Thin: only what this layer can decide on its own.
+  1. schema      — each table against its own schema
+  2. unique slug — within each table
+  3. at least one active area and one active goal
+  4. cross-reference — `goals[].area` is in the areas closed set
+  5. consistency — an active goal may not hang under an archived area
+  6. budget sum in [95,105] (a soft gate, warning only)
+  7. a `standard` still holding a TODO placeholder warns
 
-**刻意不做**的跨文件校验(它们归 project/materialize/model/validate_projects.py):
-  · 每个项目至少挂 1 个 active area
-  · project 的 area / goals[] 引用在闭集内
-  · archived area 下不许有 running 项目
-理由:那些要同时拿到 project 声明与 goal 声明,归"两份名册对账"那道既有的闸,
-不在这里复制一份(声明↔现实一致的判断只能有一个地方,否则两处各说各话)。
+Deliberately not done here (they belong to validate_projects.py): each project
+having at least one active area, a project's area/goals references being in the
+closed set, and no running project under an archived area. Those need the project
+declarations too, and the declaration-vs-reality judgement can only live in one
+place.
 
-**为什么住 `goal-ops/` 而不是 `materialize/model/`**(对比 team/project 的 validator 位置):
-`materialize` 这个名字承诺的是「把声明编译、投影到各手」—— team 把 roster 物化成 profiles,
-project 物化到 `.oc/` 与规则文件。**goal 什么都不物化**:它不投影到任何手,只被读
-(被 validate_projects 读来校验引用、被 gen-projects-view 读来并进派生视图、
-被 checkup 读来算错配度)。建一个永远不会装编译器的 `materialize/`,
-是让目录名承诺一个不存在的东西 —— 声明↔现实漂移的一种。
-故 goal 只有两层:`core/`(声明)+ `goal-ops/`(治理工具),同构于 `team/team-ops/`。
+It lives in `goal-ops/` rather than `materialize/model/` because goal materializes
+nothing: it projects to no hand and is only read. A `materialize/` that will never
+hold a compiler makes the directory name promise something that does not exist.
 
-用法:python3 goal/goal-ops/validate_goals.py
-退出码:0 = 全绿;1 = 有错。
+Usage: python3 goal/goal-ops/validate_goals.py
+Exit codes: 0 all green, 1 errors found.
 """
 import json
 import os
@@ -49,7 +46,8 @@ AREAS_YAML = os.path.join(CORE, "areas.yaml")
 
 
 def load(path=None):
-    """读 goals.yaml → dict。文件不存在返回 None(调用方决定是跳过还是报错)。"""
+    """Read goals.yaml into a dict. None when the file is absent, so the caller decides
+    whether to skip or fail."""
     p = path or DEFAULT_YAML
     if not os.path.isfile(p):
         return None
@@ -57,13 +55,13 @@ def load(path=None):
 
 
 def goals(path=None):
-    """全部目标条目(list)。文件不存在 → []。这是本层的唯一读点。"""
+    """All goal entries; [] when the file is absent. The only read point in this layer."""
     doc = load(path)
     return (doc or {}).get("goals", []) or []
 
 
 def load_areas(path=None):
-    """读 areas.yaml → dict。文件不存在返回 None。"""
+    """Read areas.yaml into a dict; None when the file is absent."""
     p = path or AREAS_YAML
     if not os.path.isfile(p):
         return None
@@ -71,13 +69,13 @@ def load_areas(path=None):
 
 
 def areas(path=None):
-    """全部领域条目(list)。文件不存在 → []。"""
+    """All area entries; [] when the file is absent."""
     doc = load_areas(path)
     return (doc or {}).get("areas", []) or []
 
 
 def _dup_check(items, label, errs):
-    """slug 在本表内唯一。"""
+    """Slugs are unique within this table."""
     seen = {}
     for i, it in enumerate(items):
         s = (it or {}).get("slug")
@@ -89,17 +87,15 @@ def _dup_check(items, label, errs):
 
 
 def _class_invariants(errs):
-    """跑 `goal/model.py` 的字段约束与 `@invariant`(ADR 0103)。
+    """Run `goal/model.py`'s field constraints and `@invariant`s.
 
-    为什么加在这里:`Citizen.check()` 只在**写路径**跑(工具写完立刻验、红则回滚)。
-    但创始人是**手改 YAML** 的 —— 那条路径不经过任何工具。本闸是那条路径上唯一的岗,
-    所以类的约束必须在这里也跑一遍,否则「约束搬进了类」对手改就等于没搬。
+    `Citizen.check()` runs only on the write path. The founder edits the YAML by
+    hand, and that path goes through no tool, so this gate is the only post on it:
+    the class constraints must run here too, or moving constraints into the class
+    means nothing for hand edits.
 
-    ★ 2026-08-10(G8-2):`core/*.schema.json` 与随之而来的 `_schema_check` 已删,
-    **本函数从此是形校验在手改路径上的唯一岗**。删之前先证了覆盖:两份 schema 在
-    启用 `jsonschema` 下 0 错误,`selftest_goal_reflect` 的 26 条 ⑨ 逐关键字同步闸
-    与 46 条构造式反证全绿 —— 即「类 ⊇ schema」被机械证过,不是判断。
-    这些断言是纯 Python,**任何机器上都跑**(不再依赖 `jsonschema` 装没装)。
+    These assertions are pure Python and run on any machine, with no dependency on
+    whether `jsonschema` is installed.
     """
     import os
     import sys as _sys
@@ -118,9 +114,9 @@ def _class_invariants(errs):
 
 def main():
     errs, warns = [], []
-    _class_invariants(errs)          # ADR 0103:类的约束在手改路径上也要跑
+    _class_invariants(errs)          # class constraints must run on the hand-edit path too
 
-    # ── 领域表(areas.yaml)—— 永不结束的那一层 ───────────────────────────────
+    # ── Areas table: the layer that never ends ──────────────────────────────
     adoc = load_areas()
     if adoc is None:
         print(f"✗ 找不到 {AREAS_YAML}(ADR 0076 领域层未装?)", file=sys.stderr)
@@ -140,14 +136,14 @@ def main():
     if a_active and not (95 <= bsum <= 105):
         warns.append(f"active 领域的 budget 之和 = {bsum}(应 ≈100)—— 注意力配额没配平")
 
-    # standard 占位:同 project 的 description 纪律 —— 占位 = 这个领域还没有可判定的健康标准。
+    # A placeholder standard means this area has no decidable health criterion yet.
     for a in ars:
         std = str((a or {}).get("standard") or "")
         if "TODO(" in std:
             warns.append(f"领域 '{(a or {}).get('slug')}' 的 standard 含 TODO(...) 占位 —— "
                          f"它是这个域唯一的健康判据,空着就无法回答「这个域现在好不好」")
 
-    # ── 目标表(goals.yaml)—— 有终点的那一层 ────────────────────────────────
+    # ── Goals table: the layer that has an end ──────────────────────────────
     doc = load()
     if doc is None:
         print(f"✗ 找不到 {DEFAULT_YAML}", file=sys.stderr)
@@ -160,14 +156,14 @@ def main():
         errs.append("[status] 至少需要 1 条 active 目标 —— 全部 done/dropped 时"
                     "领域下没有任何有终点的东西,只剩维持")
 
-    # ★ 交叉引用:goals[].area ∈ areas 闭集。
-    #   这条住在这里而不是 validate_projects,正是 ADR 0076 裁决 A 的理由:
-    #   两张表同目录 → 一个校验器就能拿到两边,不用跨目录。
+    # Cross-reference: goals[].area is in the areas closed set. It lives here
+    #   rather than in validate_projects precisely because the two tables share a
+    #   directory, so one validator can see both sides.
     for g in gs:
         slug = (g or {}).get("slug")
         ar = (g or {}).get("area")
         if not ar:
-            continue                                   # schema 已拦(required)
+            continue                                   # already blocked by the schema (required)
         if ar not in a_all:
             errs.append(f"[area] 目标 '{slug}' 的 area '{ar}' 不在领域闭集内 —— "
                         f"闭集见 areas.yaml {sorted(a_all)}")
@@ -176,7 +172,8 @@ def main():
                         f"归档了还在追 = 声明与现实脱节"
                         f"(改挂别的领域,或把该领域改回 active)")
 
-    # 孤儿领域只是信息:一个 active 领域下没有任何 active 目标 —— 维持型领域合法地如此。
+    # An orphan area is informational: a maintenance area legitimately has no
+    # active goals under it.
     with_goal = set((g or {}).get("area") for g in act if (g or {}).get("area"))
     bare = sorted(set(a["slug"] for a in a_active if a.get("slug")) - with_goal)
     if bare:

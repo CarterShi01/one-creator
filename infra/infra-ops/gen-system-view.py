@@ -1,8 +1,10 @@
 #!/usr/bin/env python3
-"""gen-system-view.py — Infra core → 系统全景一页(infra/README.md 的 AUTO 区块)。
+"""Infra core → the whole-system page (the AUTO block in infra/README.md).
 
-等价 gen-adr-index / gen-design-index 之于各自域:清单是声明,视图是它的投影。CI diff 守。
-用法:python3 infra/infra-ops/gen-system-view.py
+The same relation as gen-adr-index / gen-design-index have to their own domains:
+the list is the declaration, the view is its projection, and a CI diff holds it.
+
+Usage: python3 infra/infra-ops/gen-system-view.py
 """
 import os, re, sys
 
