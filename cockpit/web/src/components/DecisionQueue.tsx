@@ -11,20 +11,27 @@ import type { MessageWorkItemLinks } from "../message-links";
 import type { MessageItem } from "../types";
 
 /**
- * 决策队列 —— 甲板的第二形态,也是**更贴使命的那一个**。
+ * The decision queue: the deck's second form, and the one closer to the
+ * product's actual mission.
  *
- * ## 为什么要有它
- * "消息甲板"是 inbox 模型,而 inbox 的宿命是清空焦虑:七张等权卡片摊开,
- * 人要先扫一遍、比一遍、排个序,才知道先动哪个 —— 那正是**把分诊工作又推回给人**。
- * 而 CLAUDE.md 写的是"压到 exception-first、一眼可决"。编译器不该把中间表示打印出来,
- * 它该编译完再交付。
+ * Why it exists: the message deck is an inbox model, and an inbox's fate is
+ * always the anxiety of clearing it — seven equally-weighted cards laid
+ * out, requiring a scan, a comparison, and a ranking before knowing which
+ * to act on first, which pushes triage work right back onto the person.
+ * The standing principle is compressing to exception-first, decidable at a
+ * glance — a compiler should not print its intermediate representation, it
+ * should finish compiling and deliver.
  *
- * 队列模式一次只交付一条:一条 + 它的全部上下文 + 两三个动作。做完自动推下一条。
- * 决定的成本从"在七个里挑一个"降到"对这一个说是或否"。
+ * Queue mode delivers exactly one item at a time: one card, its full
+ * context, and two or three actions. Finishing one automatically advances
+ * to the next. The cost of a decision drops from "pick one out of seven" to
+ * "say yes or no to this one."
  *
- * ## 为什么不直接取代列表
- * 列表回答"今天整体如何"(扫一眼就知道有几条硬门),队列回答"现在做哪个"。
- * 两个都是真需求。列表作为默认总览,队列则让需要逐条决策的人显式进入专注模式。
+ * Why this does not simply replace the list: the list answers "how's today
+ * overall" (a glance shows how many hard gates exist), the queue answers
+ * "which one right now." Both are real needs — the list is the default
+ * overview, and the queue is an explicit focus mode for someone working
+ * through decisions one at a time.
  */
 export function DecisionQueue({
   items,
@@ -46,16 +53,20 @@ export function DecisionQueue({
   onDone: (item: MessageItem) => void;
   onSnooze: (item: MessageItem) => void;
   onNote?: (item: MessageItem) => void;
-  /** 有弹层打开时由 Shell 关掉,避免和输入框抢键。 */
+  /** Turned off by the shell whenever an overlay is open, avoiding key
+  conflicts with an input field. */
   enterEnabled: boolean;
-  /** 写进给手的简报抬头,让对面知道这份上下文有多新。 */
+  /** Written into a hand's briefing header, so the other side knows how
+  fresh this context is. */
   generatedAt: string;
-  /** 队列空掉时说的那句话 —— 空态是好消息,不是错误(§6)。 */
+  /** The line shown when the queue empties — an empty state is good news,
+  not an error. */
   clearedHint: string;
-  /** 消息 → 工作项的派生指针(见 message-links.ts)。 */
+  /** The derived message-to-work-item pointer. */
   links?: MessageWorkItemLinks;
   onOpenWorkItem?: (taskId: string) => void;
-  /** 打开某张卡的抽屉 —— `action_ref` 是 `cockpit://board/...` 时的落点。缺省则退回引用兜底。 */
+  /** Opens a card's drawer, the landing point when action_ref is an
+  internal board reference; falls back to the reference display if absent. */
   onOpenBoardCard?: (board: string, cardId: string) => void;
 }) {
   const current = items[index];
@@ -80,7 +91,9 @@ export function DecisionQueue({
 
   return (
     <div className="oc-queue">
-      {/* 进度条不是装饰:队列模式看不见"还剩几条",人就不知道自己在长跑还是短跑 */}
+      {/* the progress bar is not decoration — without it, queue mode gives
+          no sense of "how many are left," and a person cannot tell if
+          they're on a sprint or a marathon */}
       <div className="oc-queue-progress" aria-hidden>
         <span style={{ width: `${(index / total) * 100}%`, background: tone.fg }} />
       </div>
@@ -95,7 +108,9 @@ export function DecisionQueue({
             {current.origin.label}
           </span>
         )}
-        {/* origin 是归属,workItem 是落点 —— 两回事。队列模式一次只给一条,更需要知道它说的是哪件事 */}
+        {/* origin is ownership, workItem is the landing target — two
+            different things, and queue mode showing one item at a time
+            makes knowing what it's about matter even more */}
         {workItem && onOpenWorkItem && (
           <button
             type="button"
@@ -119,9 +134,11 @@ export function DecisionQueue({
       <div className="oc-queue-refs">
         <RefLink refItem={current.evidence_ref} />
         {/*
-          ★ `cockpit://` 的动作引用**不进这一行**:这里是"拿去别处用的钥匙",
-            而内部动作不是钥匙,是按钮 —— 它已经是下面 QueueActions 的一等动作。
-            两处都出会让人以为有两件事可做。
+          an internal action reference never appears on this line — this
+          line is a key meant to be carried elsewhere, while an internal
+          action is not a key, it's a button, already the primary action in
+          the queue actions below. Showing it in both places would suggest
+          two separate things to do.
         */}
         {current.action_ref && !parseCockpitBoardAction(current.action_ref.href) && (
           <RefLink refItem={current.action_ref} />
@@ -175,26 +192,31 @@ function QueueActions({
   const toast = useToast();
 
   /**
-   * ★ 座舱内部动作优先于引用兜底(2026-08-03)。
-   * `action_ref` 是 `cockpit://board/unblock?...` 时,一等动作就是**放行这张卡**,
-   * 不是"取引用"。落到抽屉而不是在这里直接写:run-id 守卫、preview→确认、
-   * 陈旧处理全在 `BoardCardDrawer` 里,在队列里再写一份必然与它漂移。
+   * An internal action takes priority over the reference fallback. When
+   * action_ref names a board action, the primary action is genuinely
+   * performing it, not "copy the reference." Landing on the drawer rather
+   * than writing the action directly here: the run-id guard,
+   * preview-then-confirm, and staleness handling all live in one place, and
+   * duplicating that logic in the queue would inevitably drift from it.
    */
   const go = canAct && boardAction
     ? () => onOpenBoardCard!(boardAction.board, boardAction.cardId)
     : goRef;
 
   /**
-   * Enter = 一等动作。它必须与那个按钮走**同一个 `go`** ——
-   * 键盘与鼠标给出不同结果是控制台里最难查的一类不信任感。
-   * 写在这里而不是父层:`go` 是局部的,提到父层就得再造一份。
+   * Enter is the primary action, and it must go through the exact same
+   * handler as the button — keyboard and mouse giving different results is
+   * one of the hardest kinds of distrust to debug in a console. Kept here
+   * rather than lifted to the parent, since the handler is local, and
+   * lifting it would mean recreating it.
    */
   useEffect(() => {
     if (!enterEnabled) return;
     function onKey(e: KeyboardEvent) {
       if (e.key !== "Enter" || e.metaKey || e.ctrlKey || e.altKey) return;
       const el = e.target as HTMLElement | null;
-      // 焦点在输入框或任何按钮上时不抢 —— 那时 Enter 已经有主人
+      // never intercepted while focus is in an input or on any button —
+      // Enter already has an owner there
       if (el && (el.tagName === "INPUT" || el.tagName === "TEXTAREA" || el.tagName === "BUTTON" || el.tagName === "A" || el.isContentEditable)) return;
       e.preventDefault();
       go();
@@ -223,8 +245,10 @@ function QueueActions({
       </button>
 
       {/*
-        命令化指路:把这条压成一段能直接粘给手的简报。
-        座舱在公网只读,能做的最大贡献就是把"你接下来要说的话"预先编译好。
+        command-shaped guidance: compresses this item into a briefing that
+        can be pasted directly to a hand. The cockpit is read-only on the
+        public side, so the biggest contribution it can make is
+        pre-compiling what you're about to say.
       */}
       <button
         type="button"
@@ -251,7 +275,8 @@ function QueueActions({
         </button>
       )}
 
-      {/* 跳过 ≠ 收起:跳过只是"这条先不决定",不写任何分诊状态 */}
+      {/* skip is not the same as dismiss — skip only means "not deciding this
+          one right now" and writes no triage state at all */}
       {onSkip && (
         <button type="button" onClick={onSkip} className="oc-btn ml-auto gap-1.5" title="先看下一条,不改这条的状态">
           下一条
