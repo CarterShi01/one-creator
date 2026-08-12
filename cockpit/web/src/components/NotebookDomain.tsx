@@ -4,29 +4,36 @@ import { ApiError, readNote } from "../api";
 import type { CockpitSnapshot } from "../types";
 
 /**
- * 「笔记」页 —— notebook 的**只读**浏览面(ADR 0090)。
+ * The notebook page: notebook's read-only browsing surface.
  *
- * ## 它为什么存在
+ * Why it exists: the cockpit's other domains are all about now and
+ * should-be — what's running, what should matter, what just happened —
+ * with nothing answering "what did I already figure out." The moment a
+ * person needs to look back is exactly while already working in the
+ * cockpit, and switching to the external editor is a context switch.
  *
- * cockpit 其余五域全是**当下与应然**(在跑什么 / 该在乎什么 / 刚发生什么),
- * 唯独没有「我过去想明白了什么」。而人需要回看的时刻,恰恰是**已经在座舱里干活的时候** ——
- * 切到 Obsidian 是一次上下文切换。
+ * An earlier decision said notebook needs no page of its own, arguing that
+ * an external editor is already the best tool for it. This reverses only
+ * the first half of that reasoning: that argument was about editing, not
+ * browsing — the existing agent-facing interfaces for reading and writing
+ * notes cover neither one, since none of them let a person simply open and
+ * read the raw text.
  *
- * 旧裁决(`action-plane.md §8.1`)说 notebook「没有自己的页面」,论据是
- * 「Obsidian 已是最佳编辑器」。ADR 0090 只推翻**前半句**:那句论证的是**编辑**,不是**浏览**;
- * 而 `recall_notebook` / `notebook_capture` 都是**给 agent 的接口**,没有一条覆盖「人打开看原文」。
+ * Three invariants, read before touching this file: read-only — there is
+ * no editor here and there should never be one, writes go through the
+ * existing capture path (bot and the action plane), and the external
+ * editor remains the sole editor; bodies never enter the snapshot — the
+ * index comes from the snapshot's own metadata-only notebook field, and a
+ * body is fetched on demand only when an entry is opened, never stuffed
+ * into the snapshot for the sake of speed; and raw text is the product —
+ * markdown source is deliberately rendered as preformatted text, not rich
+ * text, since the need itself is to see the original, and a rich-text
+ * renderer is exactly the kind of thing that hides it.
  *
- * ## 三条不变量(改这个文件前先读)
- *
- * ① **只读。** 这里没有、也不该有编辑器。写走既有的 `notebook_capture`
- *    (bot 与行动面 `ActionDomain`),Obsidian 仍是唯一编辑器。
- * ② **正文不进快照。** 索引来自 `snapshot.notebook`(ADR 0062 恒 metadata-only),
- *    正文只在点开某一篇时经 `/api/notebook/read` 按需过一次。别为了"快"把正文塞进快照。
- * ③ **原文即产品。** 刻意用 `<pre>` 渲染 markdown 源码,**不做富文本** ——
- *    需求本身就是"直接查看原文";富文本编辑器恰恰是把原文藏起来的东西。
- *
- * 旧裁决的另一半「❌ 全量索引铺成列表页 —— 无界内容灌进有界带宽」**仍然成立**,
- * 所以这里靠**搜索 + 按目录分组 + 默认折叠**处理,而不是一次铺平。
+ * The other half of the earlier decision still holds: flattening the full
+ * index into one list page pours unbounded content into bounded bandwidth,
+ * so this page handles it with search plus directory grouping plus
+ * collapsed-by-default, rather than laying everything flat at once.
  */
 export function NotebookDomain({ snapshot }: { snapshot: CockpitSnapshot }) {
   const [query, setQuery] = useState("");
@@ -36,15 +43,17 @@ export function NotebookDomain({ snapshot }: { snapshot: CockpitSnapshot }) {
   const [error, setError] = useState<string | null>(null);
   const [loading, setLoading] = useState(false);
 
-  // null = 源不可达,[] = 确认没有。两者都渲染空态,但文案不同 —— 见下方 `unreachable`。
+  // null means the source is unreachable, [] means confirmed empty. Both
+  // render an empty state, but with different copy — see the unreachable
+  // handling below
   const unreachable = snapshot.notebook === null;
   const paths = useMemo(
     () => (snapshot.notebook ?? []).map((e) => String(e.name ?? "")).filter(Boolean),
     [snapshot.notebook],
   );
 
-  // 目录分组。顶层目录就是 notebook 自己的分层(daily / knowledge / growth / …),
-  // 不另发明一套分类。
+  // grouped by directory — the top-level directories are notebook's own
+  // existing structure, no separate classification invented here
   const groups = useMemo(() => {
     const q = query.trim().toLowerCase();
     const hit = q ? paths.filter((p) => p.toLowerCase().includes(q)) : paths;
@@ -58,7 +67,8 @@ export function NotebookDomain({ snapshot }: { snapshot: CockpitSnapshot }) {
     return [...by.entries()].sort((a, b) => a[0].localeCompare(b[0]));
   }, [paths, query]);
 
-  // 搜索时自动展开命中的组 —— 否则搜到了还要再点一次,等于没搜。
+  // a matched group auto-expands during search — otherwise finding a
+  // result would still need another click, defeating the search
   const expanded = query.trim() ? new Set(groups.map(([dir]) => dir)) : open;
 
   async function openNote(path: string) {
@@ -68,10 +78,12 @@ export function NotebookDomain({ snapshot }: { snapshot: CockpitSnapshot }) {
     setText(null);
     try {
       const res = await readNote(path);
-      // 权威返回 {file, content}(notebook_tools.read),**不是 {text}** —— 别再改回去。
+      // the authoritative response shape is {file, content}, never {text} —
+      // do not revert this
       setText(typeof res.content === "string" ? res.content : "(这一篇是空的)");
     } catch (e) {
-      // 403 = 服务端的 founder-only 闸。这不是 bug,是边界 —— 如实说,别伪装成"加载失败"。
+      // a 403 is the server's own founder-only gate, not a bug — a
+      // boundary, stated honestly rather than disguised as a load failure
       setError(
         e instanceof ApiError
           ? e.status === 403
@@ -160,7 +172,8 @@ export function NotebookDomain({ snapshot }: { snapshot: CockpitSnapshot }) {
             <h2 className="oc-notebook-title">{active}</h2>
             {loading && <p className="oc-muted">读取中…</p>}
             {error && <p className="oc-error">{error}</p>}
-            {/* ★ 刻意 <pre> 原文,不做 markdown 渲染 —— 见文件头不变量 ③。 */}
+            {/* deliberately raw preformatted text, never markdown-rendered —
+                see invariant three in the module docstring. */}
             {text !== null && <pre className="oc-notebook-text">{text}</pre>}
           </>
         )}
