@@ -1,30 +1,48 @@
-"""brain-mcp · native/store/oc_export —— 存储格式 ⟷ 备份格式(ADR 0097 §7)。
+"""brain-mcp - native/store/oc_export: converting between the storage
+format and the backup format.
 
-## 它为什么存在
+## Why this exists
 
-`oc.db` 是 SQLite = 二进制。把它直接提交进 git 会同时踩三个坑:不可 diff、每次全量重写、
-难以审查。所以 **DB 跑、文本备**：写入时同步导出到 Storage Catalog 声明的
-`recovery.workitem-export` / `recovery.record-export`，再由 durable Git 备份链携带。
+The database is SQLite, meaning binary. Committing it directly into git
+would hit three problems at once: it can't be diffed, it gets rewritten
+in full on every change, and it can't be meaningfully reviewed. So the
+database runs live while a text backup rides alongside it: on write, an
+export runs synchronously into the storage catalog's declared recovery
+paths for work items and records, carried onward by the durable git
+backup chain.
 
-导出形状不是运行期兼容后端，只用于恢复验证。正常读取永远回到 authoritative DB；
-导入器负责证明导出确实可恢复，不允许生产逻辑回读 recovery store。
+The export shape is never a runtime-compatible backend — it exists only
+for recovery verification. A normal read always goes back to the
+authoritative database; the importer's job is to prove the export can
+actually be recovered, and production logic is never allowed to read
+from the recovery store.
 
-## 两种形状,两条理由(别统一)
+## Two shapes, two separate reasons — don't unify them
 
-- **可变实体(WorkItem)** → 一件一 YAML。改一件只提交一个文件,逐条 git 历史完整保留。
-- **append-only 账本(records)** → JSONL 追加。追加本身就产生干净 diff;
-  拆成 520 个文件既无收益又制造噪音。
+Mutable entities, such as a work item, become one YAML file per entity —
+editing one commits exactly one file, with full per-entity git history
+preserved. An append-only ledger, such as records, becomes an appended
+JSONL file — appending by nature produces a clean diff, and splitting
+it into hundreds of individual files would add noise with no benefit.
 
-## 最终一致 + 自愈(刻意不用两阶段提交)
+## Eventually consistent and self-healing, deliberately avoiding a two-phase commit
 
-写路径是 `COMMIT → 导出文件 → 记 export_state`。崩在中间 → DB 领先导出。
-`dirty_refs()` 用一条索引查询识别脏行,`sweep()` 补导;`backup.sh` 在 commit 前调它。
-故导出**允许暂时落后,但不允许静默落后** —— 落后是可查询的状态,不是猜测。
+The write path is: commit to the database, export to file, then record
+the export state. A crash in the middle leaves the database ahead of
+the export. A dirty-refs check identifies exactly which rows fell
+behind using a single indexed query, and a sweep re-exports them; a
+backup script calls that sweep before every commit. So an export is
+allowed to lag temporarily, but never allowed to lag silently — lagging
+is a queryable state, never something left to guesswork.
 
-## 导入器不是只为迁移存在
+## The importer exists for more than migration
 
-它是**导出器的验收装置**:`export → import → 状态哈希比对`。没有它,导出器的 bug 会
-静默地让备份失真,而备份失真只在你真的需要恢复的那天才发现 —— 那是最坏的一种失败。
+It's the export mechanism's own acceptance device: export, then import,
+then compare a state hash between the two. Without it, a bug in the
+exporter could silently corrupt every backup, and a corrupted backup is
+only ever discovered on the day you actually need to recover from it —
+the worst possible moment for that kind of failure.
+
 """
 import datetime
 import hashlib
@@ -41,7 +59,8 @@ import oc_store  # noqa: E402
 import storage_port  # noqa: E402
 
 RECORDS_RELPATH = os.path.join("memories", "records", "index.jsonl")
-_LEDGER_REF = "index.jsonl"          # record 账本在 export_state 里的固定 ref
+_LEDGER_REF = "index.jsonl"          # the fixed ref used for the
+# record ledger inside export_state
 
 
 def _now():
@@ -57,20 +76,26 @@ def _has_column(conn, table, column):
     return any(row[1] == column for row in conn.execute("PRAGMA table_info(%s)" % table))
 
 
-# ── 路径 ─────────────────────────────────────────────────────────────────────
+# paths
 
 def export_home(home=None):
-    """导出根 = 家。默认与 DB 同一个家(它们必须同源,否则导出的是别人的数据)。"""
+    """The export root is the home directory. Defaults to the same home the
+database itself lives in — they must share a source, or the export
+would be someone else's data."""
     if home:
         return os.path.abspath(os.path.expanduser(home))
     return os.path.dirname(oc_store.db_path())
 
 
 def workitem_path(project, workitem_id, home=None, projects_root=None):
-    """**与今天逐字段同构** —— `workitem_store.default_root()` 就是 `<home>/projects`。
+    """Field-for-field identical to today's convention — the work-item
+    store's own default root is exactly the projects subdirectory under
+    home.
 
-    `projects_root` 直接钉死 projects 目录(store 自己持有它,测试也靠它隔离);
-    没给就从 `home` 推。两者都没有 → DB 所在的家。
+    projects_root pins the projects directory directly, since the store
+    itself holds it and tests rely on it for isolation; if unset, it's
+    derived from home instead. If neither is given, falls back to the
+    home directory the database itself lives in.
     """
     if projects_root:
         base = os.path.abspath(os.path.expanduser(projects_root))
@@ -94,7 +119,7 @@ def records_path(home=None):
     return os.path.join(export_home(home), RECORDS_RELPATH)
 
 
-# ── 导出 ─────────────────────────────────────────────────────────────────────
+# export
 
 def _mark_exported(conn, entity, ref, rev, path):
     conn.execute(
@@ -108,10 +133,12 @@ def _mark_exported(conn, entity, ref, rev, path):
 
 
 def export_workitem(conn, ref, home=None, projects_root=None):
-    """把一件 WorkItem 写成 YAML。返回写出的路径。
+    """Writes one WorkItem out as YAML. Returns the path written.
 
-    ⚠️ `sort_keys=False` 是**契约**不是偏好:今天的 `_atomic_write` 就是这么写的,
-    改成排序会让 106 件的 diff 一次性全炸,把"改了什么"淹掉。
+    Keeping key order unsorted is a contract, not a preference — the
+    existing atomic-write helper already writes this way, and switching
+    to sorted keys would blow up the diff across every existing entity
+    at once, drowning out what actually changed in this commit.
     """
     row = conn.execute(
         "SELECT ref, project, id, revision, doc FROM workitem WHERE ref=?", (ref,)).fetchone()
@@ -127,10 +154,13 @@ def export_workitem(conn, ref, home=None, projects_root=None):
 
 
 def export_records(conn, home=None):
-    """把尚未导出的回执**追加**进 JSONL。返回追加条数。
+    """Appends not-yet-exported receipts into the JSONL file. Returns how
+    many were appended.
 
-    编码与 `records_tools.append()` 逐字节一致(`separators` + `sort_keys=True`),
-    否则同一条记录经两条路径写出来会不一样,diff 里就会出现幽灵改动。
+    Encoding matches an existing append function byte for byte —
+    separators and sorted keys — otherwise the same record written
+    through two different paths would come out differently, producing a
+    phantom change in the diff for content that never actually changed.
     """
     row = conn.execute(
         "SELECT exported_rev FROM export_state WHERE entity='record' AND ref=?",
@@ -161,7 +191,8 @@ def export_records(conn, home=None):
 
 
 def dirty_refs(conn):
-    """尚未导出 / 导出落后的实体。**这就是对账** —— 不需要第二个脚本。"""
+    """Entities never exported, or exported but now behind. This is the
+reconciliation itself — no separate script is needed."""
     workitems = [r["ref"] for r in conn.execute(
         "SELECT w.ref FROM workitem w"
         " LEFT JOIN export_state e ON e.entity='workitem' AND e.ref=w.ref"
@@ -177,7 +208,8 @@ def dirty_refs(conn):
 
 
 def sweep(conn, home=None, projects_root=None):
-    """补导全部脏行。幂等 —— 重复跑只是重写同样的内容。"""
+    """Re-exports every dirty row. Idempotent — running it again just
+rewrites the same content."""
     dirty = dirty_refs(conn)
     for ref in dirty["workitem"]:
         export_workitem(conn, ref, home, projects_root)
@@ -186,7 +218,8 @@ def sweep(conn, home=None, projects_root=None):
 
 
 def export_all(conn, home=None, projects_root=None):
-    """全量导出(忽略 export_state)。灾备/校验用,不在热路径。"""
+    """A full export, ignoring the export state entirely. Used for disaster
+recovery and verification, never on a hot path."""
     refs = [r["ref"] for r in conn.execute("SELECT ref FROM workitem ORDER BY ref").fetchall()]
     for ref in refs:
         export_workitem(conn, ref, home, projects_root)
@@ -199,7 +232,8 @@ def export_all(conn, home=None, projects_root=None):
     return {"workitems": len(refs), "records": appended}
 
 
-# ── 导入(迁移 + 导出器的验收装置)────────────────────────────────────────────
+# import — used for migration, and as the export mechanism's own
+# acceptance device
 
 def _owner_of(ref):
     text = str(ref or "")
@@ -230,7 +264,8 @@ def columns_from(document):
 
 
 def upsert_workitem(conn, document):
-    """把一份 manifest 写进表。**纯投影,不校验** —— 校验归调用方(写时义务)。"""
+    """Writes one manifest into the table. A pure projection, never
+validating — validation is the caller's own obligation at write time."""
     cols = columns_from(document)
     conn.execute(
         "INSERT INTO workitem(ref,id,project,status,owner,board_ref,root_card_ref,"
@@ -248,7 +283,8 @@ def upsert_workitem(conn, document):
 
 
 def import_workitems(conn, root=None, home=None):
-    """从 `<home>/projects/*/workitems/*.yaml` 读进 DB。返回 `{imported, errors}`。"""
+    """Reads every work-item YAML file back into the database. Returns an
+imported count and any errors."""
     yaml = _yaml()
     storage_shape = root is None and home is None and storage_port.configured()
     base = (storage_port.container(
@@ -273,14 +309,16 @@ def import_workitems(conn, root=None, home=None):
                     raise ValueError("manifest must be an object")
                 upsert_workitem(conn, document)
                 imported += 1
-            except Exception as error:  # noqa: BLE001 — 一件坏不该让整次迁移停
+            except Exception as error:  # noqa: BLE001 — one malformed
+            # entity shouldn't halt the whole migration
                 errors.append({"path": path, "error": "%s: %s" % (type(error).__name__, error)})
     conn.commit()
     return {"imported": imported, "errors": errors}
 
 
 def import_records(conn, path=None, home=None):
-    """从 JSONL 读进 `record` 表。按文件顺序赋 seq(顺序即账本顺序)。"""
+    """Reads the JSONL file back into the record table, assigning sequence
+numbers in file order — order is exactly the ledger's own order."""
     target = path or records_path(home)
     imported, errors = 0, []
     if not os.path.isfile(target):
@@ -312,14 +350,18 @@ def import_records(conn, path=None, home=None):
     return {"imported": imported, "errors": errors}
 
 
-# ── 校验 ─────────────────────────────────────────────────────────────────────
+# verification
 
 def state_hash(conn):
-    """DB 内容的确定性哈希 —— 导出/导入往返的判据。
+    """A deterministic hash of the database's own content — the criterion
+    for an export/import round trip.
 
-    只哈希**业务内容**,不含 `export_state`(那是簿记,两边本来就该不同)
-    与 `record.seq`(自增,重放时可能不同 —— 顺序由 ORDER BY 保证)。
-    `doc` 走规范化 JSON(`sort_keys=True`),避免字段顺序造成的假阳性。
+    Hashes only business content, excluding the export-state bookkeeping
+    (which is expected to legitimately differ between the two) and a
+    record's own sequence number (auto-incrementing, and possibly
+    different on replay — order is guaranteed by an explicit ordering
+    clause instead). A document field is normalized as sorted-key JSON
+    first, avoiding false positives caused purely by field ordering.
     """
     digest = hashlib.sha256()
     for row in conn.execute(
@@ -339,9 +381,13 @@ def state_hash(conn):
 
 
 def verify(conn, home=None):
-    """往返验收:`export → 新库 import → 状态哈希比对`。返回 `{ok, before, after, ...}`。
+    """A round-trip acceptance check: export, import into a fresh database,
+    compare the state hash between the two. Returns ok, the before and
+    after hashes, and related detail.
 
-    这是导出器唯一可信的自检 —— 只看"文件写出来了"证明不了它写对了。
+    This is the export mechanism's only trustworthy self-check —
+    seeing that a file was written proves nothing about whether it was
+    written correctly.
     """
     import shutil
     import tempfile
