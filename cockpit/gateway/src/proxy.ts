@@ -3,49 +3,65 @@ import type { IncomingMessage, ServerResponse } from "node:http";
 import type { GatewayConfig } from "./config.js";
 
 /**
- * 反向代理核心 —— 把请求原样转给隧道另一端的私域 brain-mcp。
+ * The reverse-proxy core: forwards a request unchanged to the private side
+ * at the other end of the tunnel.
  *
- * **零业务逻辑**是本模块的硬约束(ADR 0072):不解析 payload、不做投影、不落盘、
- * 不缓存正文。公网机上不该出现私域数据的持久副本 —— 那正是隧道方案比 bus 方案
- * 更安全的地方(攻陷只能拿到当时穿过去的,且每次都在私域留审计)。
+ * Zero business logic is a hard constraint on this module: no payload
+ * parsing, no projection, nothing written to disk, no body caching. A
+ * persistent copy of private-side data should never exist on the public
+ * machine — this is exactly where the tunnel approach is safer than a bus:
+ * a compromise only yields whatever happened to be passing through at that
+ * moment, and every request leaves an audit trail on the private side.
  *
- * 只加两件事:
- *  · `X-OC-Face: public`  标记这条来自公网面(私域审计据此区分,本地调用不记)
- *  · `X-OC-Hand: <name>`  透传**手的身份**,而非以网关身份调用
- *    → 私域按既有 kernel/boundary/persona.py 决策,功能对等不打折,且审计能追到具体哪只手
+ * Only two things are added: a header marking the request as coming from
+ * the public face, so private-side auditing can distinguish it from a local
+ * call; and a header carrying the calling hand's own identity rather than
+ * the gateway's — so the private side decides using its existing identity
+ * logic with no loss of functional parity, and an audit trail can be traced
+ * to the specific hand.
  */
 
-/** 逐跳头(hop-by-hop)不能转发 —— 转了会破坏连接语义。 */
+/** Hop-by-hop headers must never be forwarded — doing so would break
+ connection semantics. */
 const HOP_BY_HOP = new Set([
   "connection", "keep-alive", "proxy-authenticate", "proxy-authorization",
   "te", "trailer", "transfer-encoding", "upgrade", "host", "content-length",
 ]);
 
-/** 客户端凭据绝不转给上游:私域不认它,带过去只是徒增泄漏面。
- *  `x-oc-*` 一律剔掉后重新注入 —— 这**四个**头是**网关的断言**,不允许请求方伪造。
+/** Client-supplied credentials are never forwarded upstream: the private
+ *  side does not honor them, and carrying them along would only widen the
+ *  leak surface. Every `x-oc-*` header is stripped and re-injected — these
+ *  four headers are the gateway's own assertion, and a caller must never be
+ *  able to forge them.
  *
- *  ★ `x-oc-principal`(实施计划 W1)是这条纪律里代价最高的一个:漏了它,
- *    任何人加一行 `X-OC-Principal: <别人>` 就能以别人的身份读写私域。
- *    回归断言在 `smoke.ts` 末尾 —— 不过不许部署。 */
+ *  The principal header is the costliest one to get wrong: miss stripping
+ *  it, and anyone could add a header claiming someone else's identity and
+ *  read or write the private side as them. A regression assertion guards
+ *  this at the end of the smoke test — never skip it before deploying. */
 const STRIP = new Set([
   "authorization", "cookie",
   "x-oc-face", "x-oc-hand", "x-oc-public-base", "x-oc-principal",
 ]);
 
-/** 网关解析出的调用者身份。`user` 为空 = legacy key / 部署级 token,准入过但无归属。 */
+/** The caller identity resolved by the gateway. An empty user means a
+ legacy key or deployment-level token — passing admission but unattributed. */
 export interface GatewayIdentity {
   hand: string;
   user: string;
 }
 
 /**
- * token → 身份(实施计划 W1)。
+ * Resolves a token to an identity.
  *
- * ★ 与旧版 `handIdentity(token, cfg): string` 的差别:身份的真相源从**公网机的 env**
- *   (`OC_HAND_MAP`)搬到了**私域的准入清单**。旧写法让公网机自己决定"这把 token 叫什么名字",
- *   而公网机是暴露面 —— 它不该是任何身份的权威。现在它只是转述私域说的话。
+ * Different from an earlier version that returned a bare string: the source
+ * of truth for identity moved from the public machine's own environment
+ * config to the private side's admission list. The old approach let the
+ * public machine decide "what name does this token have," and the public
+ * machine is an exposed surface — it should never be the authority for
+ * anyone's identity. It now only relays what the private side says.
  *
- * `OC_HAND_MAP` 仍作为**显示名**的回落(私域没给 label 时),但**不再产生 user**。
+ * The local env config still serves as a fallback display name when the
+ * private side gives no label, but it no longer produces a user.
  */
 export function identityOf(
   token: string | null,
@@ -69,12 +85,16 @@ function outboundHeaders(req: IncomingMessage, identity: GatewayIdentity, public
   }
   h.set("x-oc-face", "public");
   h.set("x-oc-hand", identity.hand);
-  // 只在真有身份时才发 —— 发一个空的 `x-oc-principal` 与不发是两回事:
-  // 私域的形状闸会把空串判成匿名(结果一样),但审计行里"声称了一个空身份"
-  // 与"没声称"读起来完全不同,而审计是用来对账的。
+  // sent only when an identity genuinely exists — sending an empty
+  // principal header and not sending it at all are different: the private
+  // side's shape check treats an empty string as anonymous either way, but
+  // an audit line reading "claimed an empty identity" reads very
+  // differently from "claimed nothing," and audit trails exist to be
+  // reconciled against
   if (identity.user) h.set("x-oc-principal", identity.user);
-  // 告诉大脑“对外你叫什么”—— `/oc` 据此烙出公网可达的安装脚本。
-  // 值来自网关自己的配置,不来自请求 —— 不可伪造。
+  // tells the private side its own public-facing name, used to stamp an
+  // install script reachable from the public side. The value comes from the
+  // gateway's own configuration, never from the request — unforgeable
   if (publicBase) h.set("x-oc-public-base", publicBase);
   return h;
 }
@@ -87,11 +107,13 @@ async function readBody(req: IncomingMessage): Promise<Buffer | undefined> {
 }
 
 /**
- * 转发一个请求到上游,并把响应**流式**回写。
+ * Forwards a request upstream and streams the response back.
  *
- * ★ SSE:MCP streamable-HTTP 会以 `text/event-stream` 推流。这里用 `body.getReader()`
- *   逐块回写而不是 `await res.text()` —— 后者会一直等到流结束,长连接直接挂死。
- *   这是本模块唯一有实质难度的地方(计划里标为风险 ①)。
+ * SSE: the streamable-HTTP transport pushes an event stream, so the
+ * response body is read chunk by chunk and written back incrementally
+ * rather than awaited as a whole — awaiting the full text would block until
+ * the stream ends, killing any long-lived connection outright. This is the
+ * one genuinely difficult part of this module.
  */
 export async function proxy(
   req: IncomingMessage,
@@ -103,7 +125,8 @@ export async function proxy(
   const url = cfg.brainUrl + upstreamPath;
   const ac = new AbortController();
   const timer = setTimeout(() => ac.abort(), cfg.timeoutMs);
-  // 客户端断开 → 一并掐上游,别把私域的连接漏在那儿
+  // a client disconnect cancels the upstream request too, rather than
+  // leaking a connection to the private side
   res.on("close", () => ac.abort());
 
   let upstream: Response;
@@ -117,8 +140,9 @@ export async function proxy(
     });
   } catch (e) {
     clearTimeout(timer);
-    // ★ 私域不可达是 ADR 0072 明写接受的代价 —— 要给**明确的 503**,
-    //   不能 500、更不能把上游地址/栈漏给公网调用方。
+    // an unreachable private side is an accepted, explicit outcome —
+    // answered with a clear 503, never a 500, and never leaking the
+    // upstream address or a stack trace to a public caller
     if (!res.headersSent) {
       res.writeHead(503, { "content-type": "application/json" });
       res.end(JSON.stringify({
@@ -146,11 +170,12 @@ export async function proxy(
       const { done, value } = await reader.read();
       if (done) break;
       if (!res.write(Buffer.from(value))) {
-        await new Promise((r) => res.once("drain", r));   // 背压:别把内存吃爆
+        await new Promise((r) => res.once("drain", r));   // backpressure: avoid unbounded memory growth
       }
     }
   } catch {
-    // 流中断(客户端走了 / 上游断了)—— 不再写头,直接收尾
+    // the stream broke, either the client left or upstream dropped — stop
+    // writing headers and just close out
   } finally {
     res.end();
   }
