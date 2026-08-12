@@ -1,18 +1,27 @@
 #!/usr/bin/env python3
-"""工具调用审计 —— `gate/tool_audit.py`。
+"""Tool-call audit -- `gate/tool_audit.py`.
 
-它补的是审计面的一个真实缺口:既有审计只记 HTTP 的 `path`,而 MCP 的 path 恒为 `/mcp`
-—— **那份审计答不了"调了什么"**。同时它是旅程 e2e 的前置:
-调用序列不可观测就没法测,没法测就只能靠 prompt 纪律,而纪律会被省略。
+This fills a real gap in the audit surface: existing audit logging only
+records the HTTP `path`, and for MCP that path is always `/mcp` --
+**that audit trail can't answer "what was actually called."** It's also
+a prerequisite for journey e2e tests: an unobservable call sequence
+can't be tested, and without tests you're relying on prompt discipline,
+which gets skipped.
 
-本测试钉四件事:
-  ① 默认**关**(生产不为测试付常驻写盘成本);
-  ② 包装**不改工具签名** —— 这是最危险的一处:包装器悄悄改掉签名会表现成
-     "某个参数在 wire 上消失了",而那是最难查的一类失败;
-  ③ 不记参数(卡正文 / 待人项答复 / 记忆内容都可能在参数里,记了就是第二个数据驻留面);
-  ④ 记录失败**永不带停真实调用**(审计是旁路)。
+This test pins down four things:
+  1. Off by default (production shouldn't pay the cost of persistent
+     disk writes just for testing);
+  2. The wrapper **never changes a tool's signature** -- this is the
+     most dangerous failure mode: a wrapper silently altering a
+     signature shows up as "some parameter vanished on the wire," one
+     of the hardest failure classes to debug;
+  3. Arguments are never recorded (card body / awaiting-human answers /
+     memory content can all show up in arguments, and recording them
+     would create a second place that data resides);
+  4. A logging failure **never blocks the real call** (the audit is a
+     side channel).
 
-纯离线。Run:  PYTHONPATH=brain-mcp python3 brain-mcp/tests/selftest_tool_audit.py
+Pure offline. Run:  PYTHONPATH=brain-mcp python3 brain-mcp/tests/selftest_tool_audit.py
 """
 import asyncio
 import inspect
@@ -37,7 +46,7 @@ def check(name, cond, detail=""):
 
 
 class FakeMCP:
-    """只记录被注册的函数,行为与 FastMCP 的 `tool()` 装饰器同构。"""
+    """Only records the registered function; behaves isomorphically to FastMCP's `tool()` decorator."""
 
     def __init__(self):
         self.tools = {}
@@ -60,19 +69,19 @@ def main():
         @mcp.tool()
         async def sample_tool(task_id: str, run_id: int = 3,
                               board: str | None = None) -> dict:
-            """样本意图。"""
+            """Sample intent."""
             return {"ok": True, "task_id": task_id}
 
         @mcp.tool()
         def sync_tool(project: str | None = None) -> dict:
-            """同步意图(如 team_surface)。"""
+            """Synchronous intent (e.g. team_surface)."""
             return {"ok": True}
 
         @mcp.tool()
         async def boom_tool() -> dict:
             raise RuntimeError("上游炸了")
 
-        # ── ② 包装不改签名 ────────────────────────────────────────────────
+        # -- 2. wrapping doesn't change the signature --------------------
         sig = inspect.signature(mcp.tools["sample_tool"])
         check("包装后签名一字不变(FastMCP 的 schema 靠它生成)",
               list(sig.parameters) == ["task_id", "run_id", "board"], str(sig))
@@ -83,12 +92,12 @@ def main():
               mcp.tools["sample_tool"].__name__ == "sample_tool"
               and "样本意图" in (mcp.tools["sample_tool"].__doc__ or ""))
 
-        # ── ① 默认关 ──────────────────────────────────────────────────────
+        # -- 1. off by default --------------------------------------------------
         out = asyncio.run(mcp.tools["sample_tool"]("t_1"))
         check("默认关:调用照常返回", out == {"ok": True, "task_id": "t_1"})
         check("默认关:零写入", TA.read() == [], TA.read())
 
-        # ── 打开之后 ──────────────────────────────────────────────────────
+        # -- once turned on --------------------------------------------------
         os.environ["OC_TOOL_AUDIT"] = "1"
         asyncio.run(mcp.tools["sample_tool"]("t_2", run_id=9, board="wi_x"))
         mcp.tools["sync_tool"](project="demo")
@@ -99,7 +108,7 @@ def main():
               any(r["tool"] == "sync_tool" for r in rows))
         check("记了成功与耗时", all(r["ok"] is True and isinstance(r["ms"], int) for r in rows))
 
-        # ── ③ 不记参数 ────────────────────────────────────────────────────
+        # -- 3. arguments are never recorded --------------------------------
         blob = json.dumps(rows, ensure_ascii=False)
         check("★ 不记参数:卡号/board/项目名一个都不许出现在审计行里",
               "t_2" not in blob and "wi_x" not in blob and "demo" not in blob, blob)
@@ -107,7 +116,7 @@ def main():
               all(set(r) <= {"ts", "tool", "principal", "hand", "ok", "ms", "error"}
                   for r in rows), [sorted(r) for r in rows])
 
-        # ── 失败也要记,而且原样抛 ─────────────────────────────────────────
+        # -- a failure is still logged, and re-raised unchanged --------------
         raised = False
         try:
             asyncio.run(mcp.tools["boom_tool"]())
@@ -119,10 +128,10 @@ def main():
               bad and bad[0]["ok"] is False and bad[0].get("error") == "RuntimeError"
               and "上游炸了" not in json.dumps(bad, ensure_ascii=False), bad)
 
-        # ── ④ 审计是旁路:落点不可写也不许带停调用 ──────────────────────────
+        # -- 4. audit is a side channel: an unwritable log location still must not block the call --------
         os.environ["OC_TOOL_AUDIT_LOG"] = os.path.join(tmp, "no-such-dir", "x", "a.jsonl")
         blocker = os.path.join(tmp, "no-such-dir")
-        open(blocker, "w").close()          # 用一个**文件**占住目录名 → makedirs 必失败
+        open(blocker, "w").close()          # occupy the directory name with a **file** -> makedirs is guaranteed to fail
         survived = asyncio.run(mcp.tools["sample_tool"]("t_3"))
         check("★ 落点写不了时,真实调用照常成功(审计永不带停调用)",
               survived == {"ok": True, "task_id": "t_3"}, survived)
