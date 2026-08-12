@@ -35,6 +35,36 @@ observe_wait_status() {
   echo "$st"; return 1
 }
 
+# observe_execution <project> <board> <card_id> — 读取这张卡的 durable execution。
+# claim 是 lease/execution 事实，Backlog Card 在 Driver 执行期间仍可能投影为 ready；因此
+# “Runner 是否已经自主领取”不能靠 Card status 推断。
+observe_execution() {
+  local project="$1" board="$2" card_id="$3"
+  mcp_orch work_execution_get "$(python3 -c "
+import json,sys
+print(json.dumps({'task_id':sys.argv[3], 'project':sys.argv[1], 'board':sys.argv[2]}))
+" "$project" "$board" "$card_id")" 2>/dev/null
+}
+
+# observe_wait_execution <project> <board> <card_id> <state-regex> <timeout_s> [poll_s]
+# 命中时回显完整 work_execution_get JSON，供调用方继续断言 runner/executor/workspace。
+observe_wait_execution() {
+  local project="$1" board="$2" card_id="$3" want="$4"
+  local timeout="${5:-120}" poll="${6:-5}" waited=0 raw state
+  while [ "$waited" -lt "$timeout" ]; do
+    raw="$(observe_execution "$project" "$board" "$card_id")"
+    state="$(echo "$raw" | python3 -c "
+import json,sys
+try: d=json.load(sys.stdin)
+except Exception: d={}
+print(((d.get('execution') or {}).get('state') or ''))
+" 2>/dev/null)"
+    if echo "$state" | grep -qE "$want"; then echo "$raw"; return 0; fi
+    sleep "$poll"; waited=$((waited + poll))
+  done
+  echo "$raw"; return 1
+}
+
 # observe_nodes — 回显 work_runner_nodes 的原始 JSON。
 observe_nodes() { mcp_orch work_runner_nodes '{}' 2>/dev/null; }
 

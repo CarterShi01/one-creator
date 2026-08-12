@@ -46,11 +46,20 @@ BOARD="$(echo "$STAGE" | awk '{print $1}')"; CHILD="$(echo "$STAGE" | awk '{prin
 a "子卡 stage 成功且 ready(交给生产 Runner 自主发现,这里之后完全不再手动 claim)" bash -c "[ -n '$CHILD' ]"
 rec R9_STAGED "$([ -n "$CHILD" ] && echo pass || echo fail)" "board=$BOARD child=$CHILD marker=$MARKER"
 
-echo "▶ R9 —— 不发任何消息,纯轮询生产 Runner 自己发现并领取(最多等 5 分钟)"
-CLAIMED_STATUS="$(observe_wait_status "$BOARD" "$CHILD" 'doing|running|blocked|done' 300 10)"
-a "★ 生产 Runner 自主发现并领取了这张卡(状态离开 ready,不是我手动 claim 的)" \
-  bash -c "echo '$CLAIMED_STATUS' | grep -qE 'doing|running|blocked|done'"
-rec R9_CLAIMED "$(echo "$CLAIMED_STATUS" | grep -qE 'doing|running|blocked|done' && echo pass || echo fail)" "status=$CLAIMED_STATUS"
+echo "▶ R9 —— 不发任何消息,纯轮询生产 Runner 自己发现并形成 durable execution(最多等 5 分钟)"
+CLAIMED_EXECUTION="$(observe_wait_execution "one-creator" "$BOARD" "$CHILD" \
+  'starting|running|recovering|waiting_human|terminal|lost|cancelled' 300 5)"
+CLAIMED_STATE="$(echo "$CLAIMED_EXECUTION" | python3 -c \
+  "import json,sys;print(((json.load(sys.stdin).get('execution') or {}).get('state') or ''))" 2>/dev/null)"
+CLAIMED_RUNNER="$(echo "$CLAIMED_EXECUTION" | python3 -c \
+  "import json,sys;print(((json.load(sys.stdin).get('execution') or {}).get('runner_id') or ''))" 2>/dev/null)"
+CLAIMED_EXECUTOR="$(echo "$CLAIMED_EXECUTION" | python3 -c \
+  "import json,sys;print(((json.load(sys.stdin).get('execution') or {}).get('executor') or ''))" 2>/dev/null)"
+a "★ 生产 Runner 自主领取并建立了精确 execution(不是脚本手动 claim)" \
+  bash -c "[ -n '$CLAIMED_STATE' ] && [ -n '$CLAIMED_RUNNER' ] && [ '$CLAIMED_EXECUTOR' = codex ]"
+rec R9_CLAIMED "$([ -n "$CLAIMED_STATE" ] && [ -n "$CLAIMED_RUNNER" ] && \
+  [ "$CLAIMED_EXECUTOR" = codex ] && echo pass || echo fail)" \
+  "state=$CLAIMED_STATE runner=$CLAIMED_RUNNER executor=$CLAIMED_EXECUTOR"
 
 echo "▶ 继续轮询到终态(最多再等 10 分钟——真程序化 Driver 一次真实小改动的合理上限)"
 TERMINAL_STATUS="$(observe_wait_status "$BOARD" "$CHILD" 'done|blocked|cancelled' 600 15)"

@@ -93,9 +93,9 @@ producer_create_workitem <project_ref> <title> <hand_ref> [idempotency_key]
 ### 3.2 `observe.sh` 的核心动作
 
 ```bash
-observe_wait_claimed <board> <card_id> <timeout>   # 轮询 recall_board,等 status 从 triage/ready 变 doing
+observe_wait_execution <project> <board> <card_id> # 轮询 durable execution；Card 在 lease 期间可仍投影 ready
 observe_wait_terminal <board> <card_id> <timeout>  # 等 done/blocked/cancelled
-observe_execution <execution_id>                   # work_executions(runner_id) 读 checkpoint 形状
+observe_execution <project> <board> <card_id>      # work_execution_get 读精确 checkpoint
 observe_nodes                                       # work_runner_nodes,读 online/health/capacity
 ```
 
@@ -142,8 +142,9 @@ mode-a 那张,mode-b 那张永不出现——即使它 `status=ready`。
    `e2e/runner/CANARY.md` 追加唯一 marker，默认指定 `dev-codex + hand://codex-core`。
 2. **不发送任何消息、不调用任何 persona/actor**——纯粹等待生产 Runner Supervisor 的
    poll 循环自己发现并领取。
-3. `observe.sh` 轮询直到 Card 到达 `doing`(证明真被领取、真起了 execution)。
-4. 继续轮询直到终态(`done`),期间记录 `execution_id`/`driver`/耗时。
+3. `observe.sh` 轮询直到形成带 `runner_id/executor` 的 durable execution（证明真被领取）；不能把
+   Card status 离开 `ready` 当作 claim 证据，因为 lease/execution 与 Card 投影是两套事实。
+4. 继续轮询直到 Card 终态(`done`),期间记录 `execution_id`/`driver`/耗时。
 5. 断言:Card 终态、真实 marker 位于 checkpoint 记录的隔离 workspace，且
    `work_execution_get` 的 checkpoint 完整(`state=terminal`、executor/workspace 非空)。
 6. 清场:探针改动是否保留由这轮判断(与 M 轴一致的"项目状态可持久但要 rigorous"原则)——
