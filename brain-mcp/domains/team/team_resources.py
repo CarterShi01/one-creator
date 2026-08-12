@@ -1,36 +1,38 @@
-"""`team://` 的 resource 面 —— **已退化为对反射的委派**(ADR 0103 B4 · G8)。
+"""The `team://` resource surface -- reduced entirely to a delegation onto reflection.
 
-原本这里是手写的 `templates()` / `list_()` / `read()` 各一份 URI 分支。
-它现在**一行业务逻辑都没有**:全部转调 `reflect` + `TeamManager`,
-真相在 `team/manager.py` 的 `@read` 装饰器上。
+This used to be a hand-written module with its own URI branches for `templates()` / `list_()` /
+`read()`. It now contains not a single line of business logic: everything forwards to `reflect` +
+`TeamManager`, and the actual source of truth lives on `team/manager.py`'s `@read` decorators.
 
-## 为什么留这个模块而不是删掉(同 goal G8-1 的判断)
+## Why this module still exists instead of being deleted
 
-四个消费者仍按模块接口用它:
+Four consumers still depend on it through the module interface:
 
-    server.py:162                       context://index 的聚合(extra_resource_modules)
-    tests/selftest_context_resources     同上
-    tests/selftest_disclosure_resources  直接 read() + 用 fixture 跑
-    app/team_resources_api.py            注册入口
+    server.py:162                       context://index's aggregation (extra_resource_modules)
+    tests/selftest_context_resources     same
+    tests/selftest_disclosure_resources  calls read() directly and runs it against a fixture
+    app/team_resources_api.py            the registration entry point
 
-把这四处改成直接吃 `TeamManager` 是**另一个 ticket**(context 聚合的 provider 协议
-要先长出"从 Manager 来"的形态)。「只有一份实现」这条不变量,委派已经兑现。
+Changing those four call sites to consume `TeamManager` directly is a separate piece of work (the
+context aggregation's provider protocol needs to grow a "sourced from a Manager" shape first). The
+invariant that matters -- exactly one implementation -- is already satisfied by delegating.
 
-## ⚠️ 端口注入在这里,理由与 goal 相同但内容不同
+## Why the port injection lives here, for reasons that parallel goal's but aren't identical
 
-goal 只需要注入 `egress`(横切安全边界)。team 还要注入**读面逻辑**:
-project 收窄 · selector 收窄 · 路由面渲染 · 候选资源撮合 —— 它们住
-`domains/team/{team_tools,routing}.py`。
+goal only needs to inject `egress` (the cross-cutting security boundary). team also needs to inject
+read-surface logic: project narrowing, selector narrowing, routing-surface rendering, and candidate
+resource matching -- all of which live in `domains/team/{team_tools,routing}.py`.
 
-那不是"还没搬完",是**它们本来就该在 brain-mcp**:
-`routing_surface` 是 A2A 路由面的**渲染**、`project_resource_candidates` 要撮合
-`usage` 这类**运行态**证据(ADR 0051:声明的 tier 与实测的 usage 永不互污)。
-声明层只许 stdlib+yaml+domain,也不该知道运行态。**所以这几个是长期端口,不是过渡件。**
+That isn't unfinished migration, it's where those pieces genuinely belong: `routing_surface` renders
+the A2A routing surface, and `project_resource_candidates` has to reconcile against `usage`, which is
+runtime evidence (declared tier and measured usage must never cross-contaminate). The declaration
+layer is only allowed stdlib+yaml+domain, and has no business knowing about runtime state. So these
+are permanent ports, not a temporary stopgap.
 
-## 单一实现的机器保证
+## The machine-enforced guarantee of a single implementation
 
-`domain/ops/selftest_domain_kernel.py` 断言 provider 不含 URI 字面量 ——
-哪天有人往这里塞回一段"临时"实现,当场红。
+`domain/ops/selftest_domain_kernel.py` asserts the provider contains no URI literals -- if anyone ever
+slips a "temporary" implementation back in here, it goes red immediately.
 """
 from __future__ import annotations
 
@@ -43,13 +45,15 @@ ResourceNotFound = RESOURCE.ResourceNotFound
 
 
 def _manager():
-    """取 TeamManager,并**顺手保证读面端口已注入**(幂等,重复调用零代价)。
+    """Gets the TeamManager, and along the way makes sure the read-surface ports are injected
+    (idempotent -- repeat calls cost nothing).
 
-    在这里注入而不是只在 `wiring.wire()`:本模块是 brain-mcp 侧的适配器,
-    `team_tools`/`routing` 就在它手边;而它的调用方(context 聚合、两个 selftest)
-    不一定跑过 composition root。
+    Injecting here, rather than only in `wiring.wire()`: this module is the brain-mcp-side adapter,
+    with `team_tools`/`routing` right at hand, while its own callers (context aggregation, two
+    selftests) aren't guaranteed to have gone through the composition root first.
 
-    方向仍然正确:**brain-mcp 注入,声明层只声明它需要什么。**
+    The direction is still correct: brain-mcp does the injecting, the declaration layer only
+    declares what it needs.
     """
     from team.manager import TeamManager, configure_ports
     configure_ports(roster_query=TEAM.roster_query,
