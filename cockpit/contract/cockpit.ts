@@ -5,66 +5,73 @@ import type { BoardProjection, CardGraph, CronJobProjection } from "./board.js";
 import type { IndexEntry } from "./snapshot.js";
 
 /**
- * Read-model 契约(脊柱)—— 逐字落自
- * one-creator: docs/briefs/oc-cockpit-frontend-v2-spec-and-plan.md §3。
+ * The read-model contract, the spine.
  *
- * 这是 **三条 worktree 的公共接口**(infra 域由 infra 读面填,intents 与项目 memory 由
- * team/memory 线填)。**不许在本仓擅改字段** —— 要改先回私域(创始人 / 主控 CC)对齐。
+ * This is the shared interface across worktrees: the infra domain fills it from
+ * infra's own read surface, intents and project memory fill it from the
+ * team/memory line. Fields must not be changed unilaterally in this repo — align
+ * on the private side first.
  *
- * 前端只消费 `GET /api/cockpit` 返回的 CockpitSnapshot;不写任何真相源(§0 法则 2)。
+ * The frontend only consumes the CockpitSnapshot returned by GET /api/cockpit and
+ * writes no truth source directly.
  */
 
 export interface CockpitSnapshot {
-  generated_at: string; // ISO;新鲜度"什么时候"
-  refreshed_by: "dumper" | "manual"; // "谁刷的"
-  sources: Record<string, { ok: boolean; detail?: string }>; // 逐源存活;任一挂只标它 ok:false
+  generated_at: string; // ISO timestamp: when it was fetched
+  refreshed_by: "dumper" | "manual"; // who refreshed it
+  sources: Record<string, { ok: boolean; detail?: string }>; // per-source liveness; a failed source is marked ok:false only
   focus: FocusFrame;
-  messages: MessageItem[]; // 注意力甲板;后端已按 severity desc 预排
-  /** null = Runs 源未知/不可达;[] = 确认没有活跃运行。只读投影,状态权威仍在 Hermes。 */
+  messages: MessageItem[]; // the attention deck, pre-sorted by severity descending on the backend
+  /** null means the runs source is unreachable; [] confirms there are none. A
+  read-only projection; state authority stays with Hermes. */
   runs: RunProjection[] | null;
-  /** null = WorkItem Store 不可达;[] = 权威确认没有 WorkItem。 */
+  /** null means the WorkItem store is unreachable; [] confirms there are none. */
   workitems: WorkItemProjection[] | null;
-  /** null = Records 源未知/不可达;[] = 权威索引确认为空。正文永不在此。 */
+  /** null means unreachable; [] confirms an empty index. Bodies never appear here. */
   records: RecordProjection[] | null;
   /**
-   * Card 执行子图(ADR 0083)。null = 源未知/不可达;[] = 确认一张图都没有。
-  * 看板是 **Card 层**的东西,与 `workitems`(业务层)并列不合并。
+   * The Card execution subgraph. null means the source is unreachable; []
+   * confirms there are none. The board is a Card-layer concern, kept parallel to
+   * `workitems` (the business layer) rather than merged into it.
    */
   board_graphs: CardGraph[] | null;
   /**
-   * 六列看板(ADR 0083)。null = 源未知/不可达;[] = 确认一块板都没有。
-   * 列序与 Hermes 上游一致，不在前端重新定义。
+   * The six-column board. null means unreachable; [] confirms there are none.
+   * Column order matches upstream Hermes and is not redefined in the frontend.
    */
   boards_detail: BoardProjection[] | null;
   /**
-   * notebook **索引**(ADR 0090)。null = 源不可达;[] = 权威确认一篇都没有。
+   * The notebook index. null means unreachable; [] confirms there are none.
    *
-   * ★ **只有索引,永远没有正文** —— 快照恒 metadata-only(ADR 0062,一个字不放松)。
-   *   正文只在人显式点开某一篇时,经 `GET /api/notebook/read` 按需过一次。
-   *   别为了"快"把正文塞进来:那会让每次刷快照都广播一遍全部笔记。
+   * Index only, never bodies — the snapshot is metadata-only without exception.
+   * A body is fetched through GET /api/notebook/read only when a person opens
+   * one entry. Never inline bodies here for speed's sake; that would broadcast
+   * every note on every snapshot refresh.
    */
   notebook: IndexEntry[] | null;
   /**
-   * 定时任务(只读)。null = 源未知/不可达;[] = 确认一个 job 都没有。
-   * 它回答「系统在我不看的时候自己在干什么」；正文永不在此。
+   * Scheduled jobs, read-only. null means unreachable; [] confirms there are
+   * none. Answers what the system does unattended; bodies never appear here.
    */
   cron: CronJobProjection[] | null;
   /**
-   * 目标频道的**上层**(ADR 0076)—— 注意力的**分母**。
-   * 领域永不结束、有配额;错配度算在它身上。
-  * Area 源失败时为 `[]`;频道显示不可用,不退回单层 Goal。
+   * The upper layer of the goals channel: the denominator of attention. An area
+   * never ends and carries a quota; misallocation is computed on it. A failed
+   * Area source yields []; the channel shows unavailable rather than falling
+   * back to a single-layer Goal view.
    */
   areas: AreaCard[];
   /**
-   * 目标频道的**下层**(ADR 0073 建,0076 改)—— 领域在这一季的落点。
-   * 目标有 horizon 有验收、可完成;**它身上没有配额**。
-  * Goal 源失败时为 `[]`;不构造兼容对象。
+   * The lower layer of the goals channel: where an area lands this season. A
+   * goal has a horizon and acceptance criteria and can complete; it carries no
+   * quota. A failed Goal source yields []; no compatibility object is fabricated.
    */
   goals: GoalCard[];
   projects: ProjectGroup[];
   team: TeamSummary;
   infra: InfraGroup[];
-  /** 基建**声明**层的结构性问题(与运行时的红分开:那个去重启,这个去改 YAML)。 */
+  /** Structural problems in the infra declaration layer, kept separate from
+  runtime red (that means restart, this means edit YAML). */
   infraFindings: string[];
   intents: IntentStatus[];
 }
@@ -76,86 +83,104 @@ export interface FocusFrame {
 }
 
 /**
- * 一个**领域**(ADR 0076)。频道位置:消息 → **目标(领域→目标两层)** → 项目 → 团队 → 基础设施。
+ * One area. Channel position: messages → goals (area → goal, two layers) →
+ * projects → team → infrastructure.
  *
- * 四层注意力模型:领域(永续·有配额)→ 目标(季·有期限)→ 项目(周·有成本产出)→ 消息(实时·有 severity)。
+ * A four-layer attention model: areas (perpetual, quota-bearing), goals
+ * (seasonal, deadline-bearing), projects (weekly, cost/output-bearing), messages
+ * (real-time, severity-bearing).
  *
- * **领域永远不会 `done`** —— 健康或不健康,不会“完成”。这是它与 GoalCard 的分界线。
+ * An area never becomes `done` — it is healthy or unhealthy, never "finished".
+ * That is the line separating it from a GoalCard.
  */
 export interface AreaCard {
   slug: string;
   title: string;
-  /** 领域为什么长期存在。对象定义必填。 */
+  /** Why the area exists long-term. Required. */
   why: string;
-  /** 什么算健康的维持型判据。 */
+  /** The criterion for what counts as a healthy maintenance state. */
   standard: string;
   /**
-   * 注意力配额 %。**只读展示** —— 前端不得有任何编辑控件。
-   * 理由(Goodhart,ADR 0073 裁决 D → 0076 搬到领域):错配度 = |实际份额 − budget|
-   * 是 project-learner 被考核的产出;如果它能改 budget,就能通过调配额让错配自动消失。
-   * **指标不能被被测者修改。**
+   * The attention quota %. Read-only display; the frontend must carry no edit
+   * control. Misallocation, |actual share − budget|, is what the learner is
+   * measured against, and if it could change budget it could make misallocation
+   * disappear by adjusting the denominator. A metric must not be changeable by
+   * the party being measured.
    */
   budget: number;
   /**
-   * 实际份额 %。**null = 算不出来**,不是 0。与 ProjectCard 的计数同一条纪律。
-   *
-   * ★ 0076 后它是**精确值不是近似** —— 项目 `area` 单值归属唯一,
-   * 不再需要 0073 §5.2 那个“挂 N 个目标就把权重均分”的认输式近似。
+   * Actual share %. null means uncomputable, never 0 — the same discipline as
+   * ProjectCard's counts. It is exact now, not an approximation: a project's
+   * area is single-valued, removing the old give-up approximation that split
+   * weight evenly across N attached goals.
    */
   actual_share: number | null;
-  /** |actual_share − budget|。actual_share 为 null 时同为 null。 */
+  /** |actual_share − budget|. null when actual_share is null. */
   mismatch: number | null;
-  /** mismatch 分档。null = 不可知。阈值来自私域 thresholds.yaml。 */
+  /** The misallocation tier. null means unknowable. Thresholds come from the
+  private side. */
   level: null | "ok" | "warn" | "high";
   /**
-   * 份额的**基准** —— `cost+cards`(设计完全体)或 `cards-only`(仅按卡动估算)。
-   * ★ 前端**必须把 cards-only 显式标出来** —— 否则读的人会把估算当成 token 份额读,
-   * 那就是**把估算当测量**。全仓目前没有 per-project token 源(见 B5 §1.3)。
+   * The share's basis: cost+cards (the full design) or cards-only (a card-
+   * activity estimate). The frontend must label cards-only explicitly, or a
+   * reader takes an estimate for a measurement — the repo has no per-project
+   * token source today.
    */
   basis?: "cost+cards" | "cards-only" | null;
   status: "active" | "paused" | "archived";
   /**
-   * 该域的**一等对象**名词(ADR 0076 裁决 C),例:`Signal` `Idea` `Opportunity`。
-   * 它们回答的是“这个域里的东西叫什么”—— UI 里必须能看到,否则座舱会退化成监控面板。
-   * ★ 列出来≠已实现 —— `objects_backed` 才回答“它在代码里有没有底座”。
+   * The first-class object nouns of this domain, e.g. `Signal`, `Idea`,
+   * `Opportunity`. They answer "what are the things called in this domain" and
+   * must be visible in the UI, or the cockpit degrades into a monitoring panel.
+   * Listed here does not mean implemented — `objects_backed` answers whether
+   * code actually backs it.
    */
   objects: string[];
   /**
-   * 这些一等对象里有多少已经有底座(该域下至少一个活项目)。
-   * `false` = 只在声明里有名字,没有任何东西在实现它 —— **这就是一张 gap 卡。**
+   * How many of those first-class objects have a real implementation (at least
+   * one live project under this area). `false` means it exists only as a name
+   * in the declaration, backed by nothing — that is itself a gap card.
    */
   objects_backed: boolean;
-  /** 挂在该领域下的目标 slug。空 = 这个域这一季没有落点(也是一种 gap)。 */
+  /** Goal slugs under this area. Empty means no landing point this season, also
+  a gap. */
   goals: string[];
-  /** 归属该领域的项目 slug。 */
+  /** Project slugs belonging to this area. */
   projects: string[];
-  /** 有才需你 → 驱动频道徽标;无则不显示。同 ProjectCard.attention。 */
+  /** Present means it needs you and drives the channel badge; absent means no
+  display. Same as ProjectCard.attention. */
   attention?: { severity: Severity; note: string };
 }
 
 /**
- * 一个**目标**(ADR 0073 建,0076 改)—— 某领域在这一季的落点。
+ * One goal: where an area lands this season.
  *
- * 与 AreaCard 的分界线:**目标有终点**(horizon + 验收),领域没有。
- * ★ **它身上没有 budget** —— 配额住领域。想看分母去 AreaCard。
+ * The line separating it from AreaCard: a goal has an end (horizon plus
+ * acceptance), an area does not. It carries no budget — the quota lives on the
+ * area.
  */
 export interface GoalCard {
   slug: string;
   title: string;
-  /** 这一阶段为什么值得做。 */
+  /** Why this phase is worth doing. */
   why: string;
-  /** 属于哪个领域(单值)。快照未升级时可能缺失 → UI 归到“未归属”。 */
+  /** Which area it belongs to (single-valued). May be missing on an unupgraded
+  snapshot, and the UI groups it as unattributed. */
   area?: string;
   horizon?: string;
-  /** 可验证的成果判据。 */
+  /** Verifiable success criteria. */
   success: string[];
-  /** horizon 已过 —— **不依赖快照**,只看声明与今天。 */
+  /** Whether the horizon has passed, computed from the declaration and today's
+  date, independent of the snapshot. */
   horizon_expired: boolean;
-  /** 领域有 `paused`,目标没有 —— 目标只会在跑 / 完成 / 放弃。 */
+  /** Areas have `paused`, goals do not — a goal is only running, done, or
+  abandoned. */
   status: "active" | "done" | "dropped";
-  /** 挂在该目标下的项目 slug。空 = **只在嘴上的目标**(一张 gap 卡)。 */
+  /** Project slugs under this goal. Empty means a goal that exists only in
+  words, a gap card. */
   projects: string[];
-  /** 有才需你 → 驱动频道徽标;无则不显示。同 ProjectCard.attention。 */
+  /** Present means it needs you and drives the channel badge; absent means no
+  display. Same as ProjectCard.attention. */
   attention?: { severity: Severity; note: string };
 }
 
@@ -169,42 +194,44 @@ export interface Ref {
 
 export interface MessageItem {
   id: string;
-  severity: Severity; // 排序 + 色条
-  group: MessageGroup; // 次级筛选镜,不是主切分
-  summary: string; // 四字段①:为什么现在要看
-  evidence_ref: Ref; // 四字段②:证据在哪(inspect)
-  action_ref?: Ref; // 四字段③:操作在哪(route)
-  guide?: string; // 四字段④:到了做什么、完成回写什么
-  origin?: { kind: "project" | "team" | "infra"; slug: string; label: string }; // 老家(指回)
+  severity: Severity; // sort order plus the colour bar
+  group: MessageGroup; // a secondary filter lens, not the primary split
+  summary: string; // field 1: why this needs looking at now
+  evidence_ref: Ref; // field 2: where the evidence is
+  action_ref?: Ref; // field 3: where the action is
+  guide?: string; // field 4: what to do once there, and what it writes back
+  origin?: { kind: "project" | "team" | "infra"; slug: string; label: string }; // where it points back to
   /**
-   * ★ **2026-08-06 起真的被填充了** —— 唯一来源是**待人项**(HITL,`project.ts::fromPending`)。
+   * Populated, but only for pending human-in-the-loop items — the only source
+   * that carries an explicit closed set of actions (ACP options or free text).
+   * Every other message still carries only `action_ref` (go look somewhere).
    *
-   * 在此之前这个字段确实是死的(brain 的 `decision_queue` 只发四字段、panel 也不构造它),
-   * 旧注释写着"别按它还活着来推理"。现在它活了,但**只为待人项而活**:
-   * 只有待人项自带一个**明确的动作闭集**(ACP 的 options / 一段文本),
-   * 其余消息仍然只有 `action_ref`(去某处看一眼)。
-   *
-   * 语义在 `payload.option_id`(ACP 的 `optionId`),`kind` 只用来挑 UI 样式。
-   * **不要按 `kind` 做语义判定** —— 那会在 ACP 加新 option kind 时静默错判。
+   * Semantics live in `payload.option_id`; `kind` is for UI styling only. Never
+   * branch on `kind` semantically — a new ACP option kind would silently
+   * misclassify.
    */
   actions?: MessageAction[];
 }
 
 /**
- * 消息上的一个动作。POST `endpoint`,body = `payload`(+ `needsText` 时补 `text`)。
+ * One action on a message. POST `endpoint` with `payload` as the body, plus
+ * `text` when `needsText`.
  *
- * 今天唯一的生产用法是待人项:`endpoint=/api/board/action`、
- * `payload.action="board.respond"` → brain 的 `work_respond`。
- * **不要为它另开端点** —— 座舱的看板写动作只有 `/api/board/action` 一个入口。
+ * The only production use today is pending human items: POST /api/board/action
+ * with `payload.action="board.respond"` to Hermes's work_respond. Do not open a
+ * second endpoint for this — the cockpit's board write actions have exactly one
+ * entry point.
  */
 export interface MessageAction {
   label: string;
-  /** 仅用于 UI 样式(主/次/危险)。**语义在 payload,不在这里。** */
+  /** UI styling only (primary/secondary/danger). Semantics live in the payload,
+  not here. */
   kind: "approve" | "unblock" | "reject" | "open";
   primary?: boolean;
   endpoint: string;
   payload?: Record<string, unknown>;
-  /** 真时 UI 要先让人打一段字,再把它作为 `text` 并进 payload。 */
+  /** When true, the UI must collect text from the user first and include it as
+  `text` in the payload. */
   needsText?: boolean;
 }
 
@@ -217,49 +244,55 @@ export interface ProjectGroup {
 export interface ProjectCard {
   slug: string;
   title: string;
-  category: string; // project/core/labels.yaml 的闭集:os / venture / knowledge / growth / ops / lab
+  category: string; // the closed set from project's labels: os / venture / knowledge / growth / ops / lab
   /**
-   * 该项目归哪个领域(**单值**,ADR 0076)。与 `category` 不同:
-   * category 是"这是什么类型的项目",area 是"它吃的是哪个域的注意力配额"。
-   * 两者高度重叠(ADR 0076 明确延后了废 `category` 的裁决)—— UI 上以 area 归组为主。
+   * Which area this project belongs to (single-valued). Different from
+   * `category`: category answers "what type of project is this", area answers
+   * "whose attention quota does it draw from". They overlap heavily; the UI
+   * groups by area primarily.
    */
   area?: string;
   substrate: "t0" | "t1" | "t2";
   /**
-   * 项目声明里的**唯一路由面**(`project/core/<slug>.yaml` 的 description)——
-   * "什么样的活派到这里"。它是项目卡上最该出现的一段字:没有它,一屏项目卡就只剩标题,
-   * 既回答不了"我正在用能力干什么",也回答不了"这件事该派给谁"。
+   * The project declaration's sole routing surface: what kind of work gets
+   * dispatched here. This is the most important text on a project card — without
+   * it a card is only a title, answering neither "what capability is in use here"
+   * nor "who should this be dispatched to".
    */
   description?: string;
-  division?: string; // 归属职能(值域复用 team/core/labels.yaml)
-  exposure?: "private" | "public"; // ADR-0066 单向门
+  division?: string; // the owning function, its domain shared with team's labels
+  exposure?: "private" | "public"; // a one-way door
   board?: string;
-  attention?: { severity: Severity; note: string }; // 有才需你 → 驱动域徽标;无则默认不显示
+  attention?: { severity: Severity; note: string }; // present means it needs you and drives the domain badge; absent means no display
   /**
-   * 实例数(库存,**只在项目下钻里显示,绝不进导航徽标** —— 徽标只回答"有几条需要你")。
+   * Instance counts, for the project drill-down only — never in navigation
+   * badges, which answer only "how many need you".
    *
-   * ★ **`null` = 不知道,`0` = 确实没有。二者语义不同,前端必须区分:null 显示 "—"。**
-   *
-   * 为什么值得为此改契约(brief B5):看板此前是**整板快照**,只有恰好等于
-   * `pipeline.board` 的那个项目拿得到真数,其余全被写成 0。把"不知道"编码成 0,
-   * 会让下游(project-learner)看到"这个目标份额 0%"就建议你砍掉它 ——
-   * 而事实只是看板没接线。**这不是洁癖,是它会开出错误的方子。**
+   * null means unknown, 0 means genuinely none, and the frontend must
+   * distinguish them: null displays as "—". The board used to be a whole-board
+   * snapshot, so only the one project matching it got real numbers while every
+   * other project was written as 0 — and encoding "unknown" as 0 makes a
+   * downstream learner see "this goal has 0% share" and recommend cutting it,
+   * when the truth was only that the board was unwired. This is not fastidiousness,
+   * it prescribes the wrong remedy.
    */
   running: number | null;
   blocked: number | null;
   ready: number | null;
   /**
-   * ADR-0065 裁决 A:**实例归项目**。正在跑的 cron、正在干活的手、某条 workflow,
-   * 都是"某个项目在动用某项能力",所以它们的落点在这里,不在基础设施
-   * (基础设施只回答"我有没有 cron 这项能力")。
+   * Instances belong to the project. A running cron job, an active hand, a
+   * workflow are all "a project drawing on a capability", so they land here, not
+   * in infrastructure, which only answers "do I have the cron capability at all".
    */
   instances?: ProjectInstance[];
-  /** 该项目服务哪些目标(多对多、**可空**,ADR 0073)。空 = 维护型项目,只挂领域。 */
+  /** Which goals this project serves, many-to-many and optional. Empty means a
+  maintenance project attached only to an area. */
   goals?: string[];
-  memory_ref?: Ref; // 项目 memory(team/memory 线)
-  /** 项目 brain-side home 下的记忆/文档索引。metadata-only,不含正文。 */
+  memory_ref?: Ref; // project memory, the team/memory line
+  /** The memory/document index under the project's brain-side home.
+  metadata-only, no bodies. */
   memory_refs?: Ref[];
-  /** 与该项目相关的 resource 索引。metadata-only,不含正文。 */
+  /** The resource index related to this project. metadata-only, no bodies. */
   resource_refs?: Ref[];
 }
 
@@ -274,11 +307,13 @@ export interface TeamSummary {
   roles: number;
   divisions: { key: string; label: string; count: number }[];
   /**
-   * 资源门户(one-creator `docs/design/team-portal-ui.md`)在座舱里的落地面。
+   * The resource portal's landing surface in the cockpit.
    *
-   * 心智铉死在那份设计里:**team = 资源管理器**——资源是一等公民,角色是消费者。
-   * 故这里既给 roster(我有谁)也给 resources(我有什么本事)+ 两者的复用关系。
-  * 源失败时为 `undefined`,团队频道显示不可用,不回退到角色计数。
+   * The mental model is fixed in the design: team is a resource manager, where
+   * resources are first-class and roles are consumers. So this gives both the
+   * roster (who exists) and resources (what capability exists), plus their
+   * reuse relationship. A failed source yields `undefined`, and the team
+   * channel shows unavailable rather than falling back to role counts.
    */
   portal?: TeamPortal;
 }
@@ -294,7 +329,8 @@ export interface TeamPortal {
 	  roster: TeamRole[];
 	  resources: TeamResource[];
 	  drafts?: TeamResourceDraft[];
-	  /** 已归一成"需要你处理"的治理项(L6 体检)——团队频道唯一的异常来源。 */
+	  /** Governance items already normalized into "needs your attention" — the
+	  team channel's only source of exceptions. */
 	  health: TeamHealthItem[];
 	}
 
@@ -323,7 +359,7 @@ export interface TeamRole {
   project?: string;
   is_orchestrator: boolean;
   does: string;
-  /** 已 resolve 的资源,按 kind 分组;前端只渲染。 */
+  /** Already-resolved resources, grouped by kind; the frontend only renders. */
   resources: { kind: string; names: string[] }[];
   resource_count: number;
 }
@@ -332,13 +368,13 @@ export interface TeamResource {
   name: string;
   kind: string; // skill | mcp | cc-plugin | command | hook
   does?: string;
-  source?: string; // marketplace / 来源声明
+  source?: string; // marketplace / source declaration
   division?: string;
-  /** 反向依赖 = 哪些角色 resolve 到它(复用计数)。 */
+  /** Reverse dependencies: which roles resolve to it (a reuse count). */
   consumers: string[];
-  /** 组级 binding 就近继承得到的那一部分(v2 selector 独有信号)。 */
+  /** The part inherited from group bindings via nearest-wins, a v2-selector-only signal. */
   inherited: string[];
-  orphan: boolean; // 0 消费者
+  orphan: boolean; // zero consumers
 }
 
 export interface TeamHealthItem {
@@ -360,8 +396,8 @@ export interface InfraCapability {
   ref: string;
   title?: string;
   description?: string;
-  domain?: string; // 仅"机制":调度编排/知识存储/接入IO/路由调用
-  // 说明书(静态)
+  domain?: string; // mechanism only: scheduling, knowledge storage, ingress IO, routed calls
+  // spec (static)
   layer: string;
   platform?: string;
   engine?: string;
@@ -370,15 +406,17 @@ export interface InfraCapability {
   modes?: ("interactive" | "headless" | "service")[];
   declared_in?: string;
   recover_how?: string;
-  // 管理指标(存量)
+  // metrics (current)
   presence: boolean;
   health: "ok" | "red" | "skip";
   critical: boolean;
   freshness?: string;
-  // 关系派生(docs/design/infra-ontology.md §三/§四)
-  /** 每条断言的明细。空数组 = **没有任何断言看着它**,这就是 `unverified` 缺口的判据。 */
+  // derived relations
+  /** Per-assertion detail. An empty array means nothing watches it at all — the
+  criterion for the `unverified` gap. */
   expectations: InfraExpectation[];
-  /** 这条红会让哪些能力失能 —— 异常带用它排序:先修波及面大的。 */
+  /** Which capabilities this red disables; the exception band sorts by it,
+  fixing the widest-impact first. */
   impacted_capabilities: string[];
 }
 
@@ -392,7 +430,7 @@ export interface InfraExpectation {
 
 export interface IntentStatus {
   id: string;
-  /** 与 `intent.ts` 的 INTENT_TARGETS 同步(ADR 0071 加了 project · 0073 加 goal · 0076 加 area)。 */
+  /** Kept in sync with `intent.ts`'s INTENT_TARGETS. */
   target: "team" | "memory" | "project" | "goal" | "area";
   label: string;
   state: "submitted" | "applied";
