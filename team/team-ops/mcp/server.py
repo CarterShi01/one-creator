@@ -1,16 +1,17 @@
 #!/usr/bin/env python3
-"""team-ops-mcp — team-builder 的工具层(stdio MCP)。
+"""team-ops-mcp: the tool layer for team-builder (stdio MCP).
 
-把 team-ops 9 站流水线的节点脚本(pipeline/* + checkup)包成 **typed 工具**,
-让 team-builder(Hermes profile)像调函数一样调,而不是从 prose 重构 bash。
-工具描述 = team-builder 看到的「描述路由面」(Hermes 按描述让 agent 选对工具)。
+Wraps the team-ops pipeline's node scripts as typed tools, so team-builder calls
+them like functions instead of reconstructing bash from prose. The tool
+descriptions are the routing surface an agent picks a tool by.
 
-设计:docs/design/team-builder-agent.md(R1)。glue-only:本服务只 wrap 既有脚本,
-不重造分析/扫描引擎;脚本未装第三方件时各自降级(不死路)。
+glue-only: this service wraps existing scripts and rebuilds no analysis or
+scanning engine; a script degrades gracefully when a third-party dependency is
+missing.
 
-运行(profile 经 stdio 拉起):
+Run (a profile pulls it up over stdio):
     python3 team/team-ops/mcp/server.py
-注册:team-builder profile config.yaml 的 mcp_servers 加一条 stdio command 指向本文件。
+Registered by adding a stdio command entry to the team-builder profile's config.
 """
 import json
 import os
@@ -20,7 +21,7 @@ import sys
 
 from mcp.server.fastmcp import FastMCP
 
-# repo 根:team/team-ops/mcp/server.py 往上四级。容器内 = /one-creator;宿主 = 真实 repo 根。
+# repo root: four levels up from this file
 REPO = os.path.dirname(os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__)))))
 PIPE = os.path.join(REPO, "team", "team-ops", "pipeline")
 CHECKUP = os.path.join(REPO, "team", "team-ops", "checkup.py")
@@ -44,8 +45,9 @@ def _squad_path(slug):
 
 
 def _run(cmd, timeout=90):
-    """跑一个脚本,返回结构化结果。stdout 若是 JSON 则解析进 data,否则放 text。
-    永不抛:失败也返回 {ok:false,...},让 agent 拿到清晰反馈而非异常。"""
+    """Run a script and return a structured result. JSON stdout parses into `data`;
+    otherwise it goes into `text`. Never raises: a failure returns {ok:false,...} so
+    the agent gets a clear signal instead of an exception."""
     try:
         p = subprocess.run(cmd, cwd=REPO, capture_output=True, text=True, timeout=timeout)
     except subprocess.TimeoutExpired:
@@ -65,13 +67,11 @@ def _run(cmd, timeout=90):
 
 @mcp.tool()
 def team_discover(kind: str, query: str) -> dict:
-    """搜外部生态,发现可复用的能力(发现≠安装)。
+    """Search the external ecosystem for a reusable capability. Discovery, not install.
 
-    kind: 要找哪类资源 —— "skill"(技能,经 OpenAgentSkill 排序+安全门 + awesome-list)
-          / "mcp"(官方 MCP Registry server)/ "plugin"(plugin marketplace)
-          / "profile"(现成 subagent/agent 定义)。
-    query: 关键词或一句"要干的活"(如 "scrape website")。
-    返回:候选列表(skill 模式带 match 分/安全门/权限提示)。命中后走 team_vet → team_write 入库。
+    kind: which resource to look for — skill, mcp, plugin, or profile.
+    query: keywords or a one-line description of the task.
+    Returns candidates; a hit goes through team_vet then team_write to land it.
     """
     if kind not in {"skill", "mcp", "plugin", "profile"}:
         return {"ok": False, "error": f"kind 必须是 skill/mcp/plugin/profile,收到 {kind!r}"}
@@ -80,36 +80,42 @@ def team_discover(kind: str, query: str) -> dict:
 
 @mcp.tool()
 def team_evaluate(repo: str) -> dict:
-    """评估一个开源项目的健康度,喂"复用 vs 自写"决策门。
+    """Assess an open-source project's health, feeding the reuse-vs-write-it-yourself
+    decision.
 
-    repo: "owner/name" 形式的 GitHub repo(如 "unclecode/crawl4ai")。
-    返回:{license, stars, forks, open_issues, desc}(打 deps.dev,免 key)。
-    注:OpenSSF 安全分此端点不给,要分需另跑 Scorecard CLI。
+    repo: "owner/name".
+    Returns {license, stars, forks, open_issues, desc}. The OpenSSF security score
+    is not available from this endpoint; get it from the Scorecard CLI separately.
     """
     return _run(["python3", os.path.join(PIPE, "evaluate", "health.py"), repo])
 
 
 @mcp.tool()
 def team_vet(target: str, kind: str = "skill") -> dict:
-    """第三方安全 vet:装进队伍前扫一遍(注入/凭证外发/secret)。
+    """Third-party security vetting before installing a candidate: injection,
+    credential exfiltration, secrets.
 
-    target: 已下载到本地的候选目录路径。
-    kind: "skill" 或 "mcp"(决定用哪个专扫)。
-    返回:findings + 门结论。扫描器未装时降级为安装提示(非死路);有 findings = HITL 门。
-    第三方=不可信代码,装本身仍是创始人 HITL。
+    target: the local path of a downloaded candidate.
+    kind: "skill" or "mcp", deciding which scanner runs.
+    Returns findings plus a gate verdict. A missing scanner degrades to an install
+    hint rather than a dead end; any finding is a human-in-the-loop gate, since
+    third-party code is untrusted and installing it is a founder decision either
+    way.
     """
     return _run(["bash", os.path.join(PIPE, "vet", "vet.sh"), target, "--kind", kind])
 
 
 @mcp.tool()
 def team_checkup(mode: str = "resource") -> dict:
-    """团队体检(横切治理):查结构债,出"该治理什么"报告。
+    """Cross-cutting team checkup: finds structural debt and reports what needs
+    governing.
 
-        mode: "resource"(孤儿/缺描述/重复描述/scope 膨胀,静态、零 LLM、最快)
-              / "roster"(26 次 LLM 路由快测,需 cli-proxy)
-            / "roster-full"(624 次 LLM 完整稳定混淆评测,昂贵、显式使用)
-          / "usage"(对 kanban board 聚合派工量/0 派工角色,需 board)。
-    据报告走 methodology/STEWARDSHIP.md 的加/改/合/下线纪律。
+        mode: "resource" (orphans, missing/duplicate descriptions, scope bloat —
+              static, no LLM, fastest)
+              "roster" (a quick routing probe, needs the LLM proxy)
+              "roster-full" (a full, expensive stable-confusion evaluation)
+              "usage" (assignment volume and zero-assignment roles from the board)
+    The report is acted on per STEWARDSHIP.md's add/change/merge/retire discipline.
     """
     if mode == "resource":
         return _run(["python3", CHECKUP], timeout=120)
@@ -124,11 +130,13 @@ def team_checkup(mode: str = "resource") -> dict:
 
 @mcp.tool()
 def team_roster_read(what: str = "roster", slug: str = "") -> dict:
-    """读当前团队真相源(回答团队现状前必读,绝不凭印象)。
+    """Read the current team truth source; always read this before answering a
+    question about team state, never answer from memory.
 
-    what: "roster"(角色+描述+绑定)/ "resources"(装备登记)/ "squad"(某项目启用子集,需 slug)。
-    slug: what="squad" 时的项目 slug。
-    返回:对应真相源文件内容。
+    what: "roster" (roles, descriptions, bindings), "resources" (the equipment
+          registry), or "squad" (one project's enabled subset, needs slug).
+    slug: the project slug when what="squad".
+    Returns the corresponding source file's content.
     """
     if what == "roster":
         path = os.path.join(REPO, "team", "core", "roster.yaml")
@@ -153,13 +161,16 @@ def team_roster_read(what: str = "roster", slug: str = "") -> dict:
 
 @mcp.tool()
 def team_apply(message: str, deploy_only: bool = False, install_args: str = "") -> dict:
-    """落地动作:把 team/ 真相源的改动 path-scoped 本地提交 + 脑侧部署(立即生效)。
+    """Land a change: a path-scoped local commit of the team/ truth source, plus a
+    brain-side deploy.
 
-    message: commit message(deploy_only=True 时忽略)。
-    deploy_only: 不提交,只重新部署(gen-profiles → install-team)。
-    install_args: install-team 额外参数(如 "--all")。
-    返回:commit short-sha + 部署结果。⚠️ git push 主干不在此(容器无 push 凭证,只能在宿主做);
-    调本工具前若涉及不可逆/对外动作,先给创始人方案 + diff,YES 才调。
+    message: the commit message (ignored when deploy_only=True).
+    deploy_only: skip the commit, just redeploy.
+    install_args: extra arguments for the installer.
+    Returns the commit short-sha and the deploy result. Pushing to the main branch
+    is not this tool's job — the container has no push credentials. Before an
+    irreversible or outward-facing action, present the plan and diff to the founder
+    and get a yes first.
     """
     cmd = ["bash", os.path.join(PIPE, "apply", "apply.sh")]
     cmd += ["--deploy-only"] if deploy_only else [message]
@@ -169,8 +180,9 @@ def team_apply(message: str, deploy_only: bool = False, install_args: str = "") 
 
 
 def _probe_hand(eng):
-    """探一个引擎/手的在线状态(§8.1,best-effort,绝不抛)。
-    status≠active → planned;self → online;tcp → 端口可达;local-config → 凭证在=configured。"""
+    """Probe one engine or hand's online status, best-effort, never raising. Not active
+    means planned; self means online; tcp means the port is reachable; local-config
+    means the credential is present, so configured."""
     if eng.get("status") != "active":
         return "planned"
     probe = (eng.get("card") or {}).get("probe") or {}
@@ -190,7 +202,7 @@ def _probe_hand(eng):
     if kind == "local-config":
         try:
             provider = os.fspath(_storage().provider_home("hermes").path)
-        except Exception:  # noqa: BLE001 — 探活必须 best-effort
+        except Exception:  # noqa: BLE001  a liveness probe is always best-effort
             return "unprobed"
         cands = [os.path.join(provider, "claude-code", ".claude.json"),
                  os.path.join(provider, "claude-code", ".credentials.json")]
@@ -200,11 +212,12 @@ def _probe_hand(eng):
 
 @mcp.tool()
 def team_hands() -> dict:
-    """列出现在接入的平级 Hand + 各自能力卡 + 在线状态(§8.1)。
+    """List the currently connected peer Hands, their capability cards, and their
+    online status.
 
-    派活/选手前调:据此把活派到对的手 —— coding/多文件→CC · Windows 桌面→Codex · 纯脑咨询治理→Hermes。
-    数据源:team/core/hands.yaml 的能力卡(strengths/constraints/seat/when_to_use)+ 现场探活。
-    status:online(在线)/configured(配好但未真探)/offline/planned(未真接)/unprobed。
+    Call before dispatching work or choosing a hand — coding and multi-file work
+    goes to CC, Windows desktop to Codex, pure brain consultation and governance to
+    Hermes. The source is hands.yaml's capability cards plus a live probe.
     """
     try:
         import yaml
@@ -218,13 +231,17 @@ def team_hands() -> dict:
 
 @mcp.tool()
 def team_project_context(slug: str) -> dict:
-    """聊某个具体项目的 team 建设时先调:拿该项目的 live 实况,据此给项目特定判断(§8.1)。
+    """Call before discussing a specific project's team building, to get that
+    project's live state.
 
-    slug: 项目 slug。返回项目 Team 上下文：
-    - squad:    该项目启用了哪些角色/装备(`project.squad`)
-    - identity: 项目画像(可选 about.yaml + 项目 memory 近期决策尾段)
-    - work:     指向 Brain MCP 的 WorkItem/Backlog 查询面，不在 Team adapter 里二次解析业务数据。
-    用法:回答"X 项目团队缺什么/谁来干"前先调；进度与卡状态另调 Brain `work_*`/`recall_board`。
+    slug: the project slug. Returns the project's team context —
+    - squad:    which roles/equipment are enabled for it
+    - identity: the project's profile (an optional about.yaml plus a recent tail of
+                project memory decisions)
+    - work:     a pointer to Brain MCP's WorkItem/Backlog query surface; business
+                data is never re-parsed inside this adapter
+    Call before answering "what's this project's team missing"; progress and card
+    state come from Brain's own tools.
     """
     if not slug:
         return {"ok": False, "error": "需传 slug"}
@@ -240,7 +257,7 @@ def team_project_context(slug: str) -> dict:
         out["squad"] = yaml.safe_load(open(sp, encoding="utf-8")) if os.path.isfile(sp) else None
     except Exception as e:  # noqa: BLE001
         out["squad"] = {"error": str(e)}
-    # identity = 可选 about.yaml(人工策展)+ 项目 memory 近期尾段(reflux 沉淀)
+    # identity: an optional curated about.yaml plus a recent tail of project memory
     identity = {}
     ap = os.fspath(storage.location("project.about", project=slug).path)
     if os.path.isfile(ap):

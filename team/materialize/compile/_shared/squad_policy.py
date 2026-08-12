@@ -1,40 +1,52 @@
 #!/usr/bin/env python3
-"""squad_policy.py — squad 运行期门的【hand-neutral 策略内核】(ADR 0050:enable 两阶段统一)。
+"""The hand-neutral policy kernel behind the squad runtime gate.
 
-★系统最核心价值之一★:把「该不该放行一个资源」的策略,从任何具体手(claude-code / codex /
-   hermes / 未来某个 L2 通用平台)里彻底剥离。本模块**零 I/O、零平台依赖、纯函数** —— 每个手的
-   gate adapter 只负责三件事:
-     ① 把本平台的"拦截事件"翻译成平台中立的 ResourceRef;
-     ② 喂入本项目 squad(已开集)+ OC 管辖清单(哪些资源归 OC 治理);
-     ③ 把返回的 Verdict 翻译回本平台的"裁决"格式(CC=permissionDecision JSON,Codex/L2=各自机制)。
-   策略本身永远只有这一份 —— 加一只手 = 写一个薄 adapter,绝不重写本内核。
+One of the system's most central pieces of value: the policy of whether a
+resource should be allowed is stripped entirely out of any specific hand. This
+module is pure — zero I/O, zero platform dependency — and each hand's gate
+adapter only has three jobs: translate its own platform's interception event into
+a platform-neutral ResourceRef, feed in this project's enabled squad plus the set
+of resources OC manages, and translate the returned verdict back into its
+platform's decision format. The policy itself exists exactly once; adding a hand
+means writing a thin adapter, never rewriting this kernel.
 
-两阶段模型(enable 统一,见 ADR 0050 / docs/design/resource-model.md):
-  · 阶段一(物化/全量,读 **roster**)= install/onboarding 期把资源全局物化到各手原生位
-    (profile→agents、skill→skills、mcp→注册端点、cc-plugin→plugin 装)。projector/install-team 干。
-  · 阶段二(本内核,读 **squad**)     = 运行期按本项目 squad 收窄;把角色/能力加入项目 squad
-    后,门 live 读 squad → 即时生效、零重启。
-  → 两个不同的源回答两个不同的问题(roster=宇宙里有啥 / squad=这项目这只手开了谁),不矛盾。
+Two phases, unified under one `enable`:
+  · phase one (materialization, reads the roster) — at install/onboarding time,
+    resources are materialized globally onto each hand's native location. Done by
+    the projector/installer.
+  · phase two (this kernel, reads the squad) — at runtime, narrowed to this
+    project's squad; once a capability is added to the project squad, the gate
+    reads it live and it takes effect immediately with no restart.
+  These are two different sources answering two different questions — what exists
+  in the universe, versus what this project has enabled for this hand — and they
+  do not conflict.
 
-资源 kind(对齐 brain-mcp squad_api.KINDS,单一真相):
-  profile / skill / mcp = 运行期可门控(GATEABLE_KINDS)。
-  cc-plugin             = **不在运行期门控**:plugin 带进来的 skill/command/agent 由 skill/profile 门
-                          自然收窄,plugin 本身的 enable 仅作 squad 记账(见 ADR 0050 §取舍)。
+Resource kinds, matching brain-mcp's single source:
+  profile / skill / mcp are gateable at runtime.
+  cc-plugin is not gated at runtime: the skills/commands/agents a plugin brings in
+  are narrowed by the skill/profile gates naturally, and enabling the plugin
+  itself is squad bookkeeping only.
 """
 from __future__ import annotations
 
-# kind → squad.yaml / 本地缓存里的复数键(镜像 brain-mcp squad_api.KINDS;改一处两处对齐)。
+# kind → the plural key in squad.yaml and the local cache, mirroring brain-mcp's
+# source so a change to one aligns the other.
 KIND_TO_KEY = {"profile": "profiles", "skill": "skills", "mcp": "mcp", "cc-plugin": "plugins"}
 
-# 运行期可门控的 kind(阶段二)。cc-plugin 故意不在内(见模块 docstring)。
+# The kinds gateable at runtime (phase two). cc-plugin is deliberately excluded.
 GATEABLE_KINDS = ("profile", "skill", "mcp")
 
-# 每 kind 的默认强度 —— 本项目该 kind「一个都没开」(squad 空)时怎么办:
-#   profile / mcp = 严(空=DENY,选 B):founder 显式 spawn / 开,空 = 就当没 team。
-#                   (mcp 是 founder 明确要的 opt-in:浏览器/远程控制类不该到处可用。)
-#   skill         = 宽(空=passthrough):skill 多为「角色自带、被 subagent 隐式使用」且未全局物化,
-#                   采纳前一律不拦以免误伤;本项目一旦开过任一 skill(squad 该 kind 非空)→ 自动转 DENY-by-default。
-# 这是策略原语(属内核),不是临时开关:表达「采纳前宽、采纳后严」的差异化默认。
+# The default strength per kind, for when this project has enabled none of it:
+#   profile / mcp are strict (empty means deny): the founder spawns or enables
+#     explicitly, and empty means treat it as having no team. mcp in particular is
+#     opt-in on purpose — a browser or remote-control capability should not be
+#     available everywhere by default.
+#   skill is permissive (empty means passthrough): skills mostly come bundled with
+#     a role and are used implicitly by subagents without global materialization,
+#     so nothing is blocked before adoption to avoid collateral damage. Once this
+#     project has enabled any skill, that kind switches to deny-by-default.
+# This is a policy primitive, part of the kernel, not a temporary switch — it
+# expresses a deliberately different default before and after adoption.
 DENY_WHEN_KIND_EMPTY = {"profile": True, "mcp": True, "skill": False}
 
 ALLOW = "allow"
@@ -42,10 +54,10 @@ DENY = "deny"
 
 
 class ResourceRef:
-    """一次"拦截事件"指向的资源引用(平台中立)。
+    """A platform-neutral reference to the resource one interception event targets.
 
-    kind ∈ KIND_TO_KEY;name = 资源名(角色名 / skill 名 / mcp server 名)。
-    由各手 adapter 从本平台的工具调用/事件翻译而来(如 CC 的 mcp__<server>__<tool> → kind=mcp,name=server)。
+    kind ∈ KIND_TO_KEY; name is the resource name. Translated by each hand's adapter
+    from its own platform's tool call or event.
     """
 
     __slots__ = ("kind", "name")
@@ -62,7 +74,8 @@ class ResourceRef:
 
 
 class Verdict:
-    """策略裁决:decision ∈ {ALLOW, DENY} + 人类可读 reason(供 adapter 翻译成本平台格式)。"""
+    """A policy verdict: decision ∈ {ALLOW, DENY} plus a human-readable reason, for the
+    adapter to translate into its own platform's format."""
 
     __slots__ = ("decision", "reason")
 
@@ -79,23 +92,31 @@ class Verdict:
 
 
 def enabled_names(squad_enabled, kind) -> set:
-    """从 squad enabled dict 取某 kind 的已开集合(容错:缺键/None = 空集)。"""
+    """The enabled set for one kind from the squad's enabled dict; a missing key or None
+    means the empty set."""
     return set((squad_enabled or {}).get(KIND_TO_KEY.get(kind, kind)) or [])
 
 
 def decide(ref, squad_enabled, managed) -> Verdict:
-    """★策略内核★ —— 给定资源引用 + 本项目 squad + OC 管辖清单,裁决放行/拦截。
+    """The policy kernel: given a resource reference, this project's squad, and the OC
+    management list, decide allow or deny.
 
-    ref           : ResourceRef(kind, name)。None / 无 name → 视为不可判,放行。
-    squad_enabled : 本项目已开集 {profiles/skills/mcp/plugins: [...]}(脑权威;手读本地缓存)。
-    managed       : OC 管辖清单 {kind: set(names)} —— 哪些资源是 OC 物化/治理的;**只 police 这些**。
+    ref: the resource reference; None or nameless is undecidable and allows.
+    squad_enabled: this project's enabled set, brain-authoritative and read by a
+        hand from its local cache.
+    managed: which resources OC materializes and governs, by kind — only these are
+        policed.
 
-    放行优先级(核心不变式:只拦「OC 管辖、可门控、但本项目没开」的资源,绝不误伤非 OC 工具):
-      1. kind 不可门控(cc-plugin / 未知)/ ref 空                 → ALLOW(passthrough)
-      2. name 不在 managed[kind](非 OC 资源,如 brain-mcp / 内置 skill / 通用 agent) → ALLOW
-      3. name 在本项目 squad                                       → ALLOW(已 enable)
-      4. 该 kind 本项目一个都没开(squad 空)且该 kind 默认宽(skill) → ALLOW(采纳前不拦,见 DENY_WHEN_KIND_EMPTY)
-      5. 其余(OC 管辖、可门控、本项目未开)                        → DENY(就当没 team)
+    Priority (the core invariant: only a resource OC manages, is gateable, and this
+    project has not enabled is ever blocked — non-OC tools are never touched):
+      1. an ungateable kind or empty ref → ALLOW
+      2. the name is not OC-managed for that kind (brain-mcp itself, a built-in
+         skill, a general agent) → ALLOW
+      3. the name is in this project's squad → ALLOW
+      4. this kind is empty for this project and defaults permissive (skill) →
+         ALLOW, not blocking before adoption
+      5. everything else — OC-managed, gateable, not enabled here → DENY, treated
+         as having no team
     """
     if ref is None or not ref.name or ref.kind not in GATEABLE_KINDS:
         return Verdict(ALLOW, "non-gateable")

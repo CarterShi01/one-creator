@@ -1,20 +1,26 @@
 #!/usr/bin/env python3
-"""squad-sync.py — CC adapter 的 squad 管理器(ADR 0038/0039,2026-06-22 定稿:全加载 + 运行期门)。
+"""The squad manager for the CC adapter, under the full-load model.
 
-全加载模型下,所有角色都在 ~/.claude/agents(apply.sh 写),**本器不搬文件**。它只维护:
-  脑侧权威 `projects/<slug>/squad.yaml`(brain-mcp squad_get/set)+ 本地 squad 缓存
-  `~/.claude/.oc-squad/<slug>.json` —— **PreToolUse 门(squad_gate.py)每次调用 live 读这个缓存**。
-故 enable/disable 改缓存即【即时生效、零重启】(绕开 CC 不热重载)。
+Every role is already at ~/.claude/agents (written by the installer); this manager
+moves no files. It maintains only the brain's authoritative
+`projects/<slug>/squad.yaml` plus the local squad cache — the PreToolUse gate
+reads that cache live on every call, so enable/disable takes effect immediately
+with no restart.
 
-模式(ADR 0050:四 kind 统一,enable 只写 squad,运行期门 live 读 → 即时生效):
-  sync                          脑 squad_get → 写本地缓存(会话开场刷新,给门 live 读);脑不可达 → 保留旧缓存
-  enable  [--kind K] <name...>  脑 squad_set(kind=K, enable=) + 写缓存(脑不可达 → 仅改本地缓存,下次 sync 对齐)
-  disable [--kind K] <name...>  脑 squad_set(kind=K, disable=) + 写缓存
-  show                          打印本项目当前 squad(已 enable 的各 kind)
-  --kind ∈ {profile(默认), skill, mcp, cc-plugin}(对齐 brain-mcp squad_api.KINDS)
+Modes (all four kinds unified; enable only writes squad, and the runtime gate
+reads it live):
+  sync                          brain squad_get → write the local cache; brain
+                                unreachable keeps the old cache
+  enable  [--kind K] <name...>  brain squad_set + write the cache; brain
+                                unreachable changes only the local cache, aligned
+                                on the next sync
+  disable [--kind K] <name...>  brain squad_set + write the cache
+  show                          print this project's currently enabled squad
+  --kind ∈ {profile (default), skill, mcp, cc-plugin}
 
-env:OC_CC_HOME(默认 ~/.claude)· OC_PROJECT(覆盖 slug)· OC_SQUAD_TIMEOUT(默认 4s)·
-    OC_BRAIN_URL(覆盖,默认读 ~/.claude.json mcpServers.brain-mcp.url)。
+env: OC_CC_HOME (default ~/.claude), OC_PROJECT (override the slug),
+    OC_SQUAD_TIMEOUT (default 4s), OC_BRAIN_URL (override, otherwise read from
+    ~/.claude.json).
 """
 import json
 import os
@@ -23,20 +29,21 @@ import sys
 
 _HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, _HERE)
-sys.path.insert(0, os.path.normpath(os.path.join(_HERE, "..", "..", "..", "_shared")))  # 源码态:render/_shared/
-import oc_mcp   # 生产侧共享 brain-mcp 客户端(hooks/lib/oc_mcp.py;不依赖 e2e 测试代码)
-import oc_project  # 锚驱动 slug 判据(与 oc-gate/squad_gate 共用唯一判据)
-from squad_policy import KIND_TO_KEY  # kind→缓存复数键映射(单一真相,与门同源)
+sys.path.insert(0, os.path.normpath(os.path.join(_HERE, "..", "..", "..", "_shared")))
+import oc_mcp   # the production-side shared brain-mcp client
+import oc_project  # anchor-driven slug criterion, shared with oc-gate/squad_gate
+from squad_policy import KIND_TO_KEY  # kind → cache plural-key mapping, the single source shared with the gate
 
 HOME = os.path.expanduser(os.environ.get("OC_CC_HOME", "~/.claude"))
 CACHE_DIR = os.path.join(HOME, ".oc-squad")
 TIMEOUT = float(os.environ.get("OC_SQUAD_TIMEOUT", "4"))
 
 
-# ── slug 解析:锚驱动(与 oc-gate / squad_gate 共用唯一判据 oc_project;脑 project.py 是权威)──
+# ── Slug resolution: anchor-driven, sharing the same criterion as the other gates ──
 def _slug():
-    # OC_PROJECT env > `.oc/project` 锚 > ""(非 OC 项目)。不回落 git-remote/basename
-    # —— 与两个门一致:没锚 = 不接入,enable/disable 不该落到一个没接入的目录上。
+    # OC_PROJECT env > the `.oc/project` anchor > "" (not an OC project). Never falls
+    # back to git-remote or basename, matching the other gates: no anchor means not
+    # onboarded, and enable/disable must not land on a directory that is not.
     return oc_project.oc_slug()
 
 
@@ -45,7 +52,8 @@ def _mcp_call(tool, args):
 
 
 def _mcp_call_ex(tool, args):
-    """(payload, kind);kind ∈ ok|transport|tool —— 别再把「工具不在本面」谎报成「脑不可达」。"""
+    """(payload, kind); kind ∈ ok|transport|tool — a tool absent from this surface must
+    never be misreported as the brain being unreachable."""
     return oc_mcp.call_ex(oc_mcp.brain_url(), tool, args, timeout=TIMEOUT)
 
 
@@ -55,8 +63,9 @@ def _fail_reason(kind):
 
 
 def _oc_dir(slug):
-    """当前 cwd 的 `.oc/` 目录 —— **仅当其锚内容 == slug**(否则 OC_PROJECT env 覆盖时会写错别的项目 .oc/)。
-    ADR 0041:per-project OC 缓存(squad/team)统一住 `.oc/`。"""
+    """The current directory's `.oc/` directory, only when its anchor equals the slug —
+    otherwise an OC_PROJECT override would write into a different project's `.oc/`.
+    Per-project OC caches live under `.oc/`."""
     d = os.path.join(os.getcwd(), ".oc")
     try:
         for line in open(os.path.join(d, "project"), encoding="utf-8"):
@@ -73,7 +82,8 @@ def _cache_path(slug):
 
 
 def _cache_targets(slug):
-    """缓存写/读位置(优先序):新 `.oc/squad.json`(锚==slug)→ 旧 `~/.claude/.oc-squad/<slug>.json`(兜底)。"""
+    """Cache read/write locations in priority order: `.oc/squad.json` (anchor matches
+    the slug), then the legacy path as a fallback."""
     ocd = _oc_dir(slug)
     return [p for p in (
         (os.path.join(ocd, "squad.json") if ocd else None),
@@ -81,7 +91,7 @@ def _cache_targets(slug):
 
 
 def _cache_write(slug, enabled):
-    # 双写(ADR 0041 + 不损伤原功能):新 .oc/squad.json(门优先读)+ 旧路径(兜底,过渡期)。
+    # dual write: the new path, which the gate prefers, plus the legacy path as a fallback
     for path in _cache_targets(slug):
         try:
             os.makedirs(os.path.dirname(path), exist_ok=True)
@@ -91,7 +101,7 @@ def _cache_write(slug, enabled):
 
 
 def _cache_read(slug):
-    # 优先 .oc/squad.json(新),兜底旧路径 —— 与门读序一致。
+    # prefer the new path, fall back to the legacy one, matching the gate's read order
     for path in _cache_targets(slug):
         try:
             return json.load(open(path, encoding="utf-8"))
@@ -101,8 +111,10 @@ def _cache_read(slug):
 
 
 def _team_cache_refresh(slug):
-    """ADR 0041:把团队真相(roster + 资源候选)从脑物化到 `.oc/team.json` —— 给 `/team` 咨询读本地缓存
-    (快/离线/任何手;源头仍是脑,不读 team/ 源文件)。脑不可达 → 保留旧 .oc/team.json,不裸奔。"""
+    """Materialize team truth (roster plus resource candidates) from the brain into
+    `.oc/team.json`, so `/team` consultation reads a local cache: fast, works
+    offline, and never reads the team/ source files directly. Brain unreachable
+    keeps the old cache."""
     ocd = _oc_dir(slug)
     if not ocd:
         return
@@ -114,7 +126,7 @@ def _team_cache_refresh(slug):
     if res and "candidates" in res:
         data["resources"] = res["candidates"]
         data["counts"] = res.get("counts", {})
-    if data:   # 至少拿到一半才写(脑全不可达 → 不动旧缓存)
+    if data:   # write only when at least half was fetched; brain fully unreachable leaves the old cache untouched
         try:
             json.dump(data, open(os.path.join(ocd, "team.json"), "w", encoding="utf-8"), ensure_ascii=False)
         except Exception:
@@ -131,12 +143,13 @@ def _report(slug, enabled, source):
 
 
 def cmd_sync(_roles):
-    """脑 squad_get → 写本地缓存(给 PreToolUse 门 live 读)。不搬 agent 文件(全加载)。"""
+    """brain squad_get → write the local cache the PreToolUse gate reads live. No agent
+    files move, under the full-load model."""
     slug = _slug()
     if not slug:
         print("no project resolved (无 .oc/project / git / OC_PROJECT)", file=sys.stderr)
         return 0
-    _team_cache_refresh(slug)   # ADR 0041:同时刷 .oc/team.json(roster + 资源候选,给 /team 咨询读)
+    _team_cache_refresh(slug)   # also refresh .oc/team.json, which /team consultation reads
     got, fkind = _mcp_call_ex("squad_get", {"project": slug})
     if got and "enabled" in got:
         _cache_write(slug, got["enabled"])
@@ -150,8 +163,9 @@ def cmd_sync(_roles):
 
 
 def _cmd_set(names, key, kind="profile"):
-    """enable/disable 某 kind 的若干资源:脑 squad_set 为权威 + 写本地缓存(门 live 读)。
-    ADR 0050:这是 enable 的唯一动作 —— 只改 squad,不再调 projector 物化(物化属阶段一/install)。"""
+    """Enable/disable resources of one kind: brain squad_set is authoritative, plus a
+    local cache write the gate reads live. This is the entire action — only squad
+    changes; materialization is a separate installation-time step."""
     if kind not in KIND_TO_KEY:
         print(f"unknown --kind '{kind}'(应 {sorted(KIND_TO_KEY)})", file=sys.stderr)
         return 64
@@ -164,9 +178,11 @@ def _cmd_set(names, key, kind="profile"):
         _cache_write(slug, got["enabled"])
         print(f"✅ {kind} {key} {names} —— 即时生效(PreToolUse 门 live 读缓存,无需重启)")
         return _report(slug, got["enabled"], f"brain({kind}.{key})")
-    # 降级:仅改本地缓存对应 kind 键(门照样 live 读)。如实报因,别给假承诺:
-    #  transport → 脑不可达,下次 sync 对齐;tool → thin 面根本没有 squad 权威,
-    #  本地 enable 不会同步到脑 —— 要入脑得在座舱(:8932)侧 enable 或交 founder。
+    # Degraded path: change only the local cache's kind key, which the gate still
+    #   reads live. Report the real reason rather than a false promise: transport
+    #   failure means brain unreachable, aligned on the next sync; a thin-surface
+    #   tool absence means squad authority is elsewhere and a local enable will
+    #   never sync to the brain — that needs the cockpit or the founder.
     cache_key = KIND_TO_KEY[kind]
     cached = _cache_read(slug) or {v: [] for v in KIND_TO_KEY.values()}
     cur = set(cached.get(cache_key, []))
@@ -188,7 +204,7 @@ def cmd_show(_roles):
 
 
 def _parse_kind(args):
-    """从 args 抽出 `--kind K` / `-k K`(默认 profile),返回 (kind, 剩余 names)。"""
+    """Extract `--kind K` / `-k K` from args (default profile); returns (kind, remaining names)."""
     kind, names, it = "profile", [], iter(args)
     for a in it:
         if a in ("--kind", "-k"):
