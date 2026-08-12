@@ -1,15 +1,23 @@
-"""brain-mcp · team tools — OC's org layer (team/), exposed to CC (slice 4).
+"""brain-mcp - team tools: OC's org layer, exposed to CC.
 
-team/ is OC-brain knowledge about HOW you organize work (跨项目、跟你走;ADR 0005):
-who can do what (roster). CC is a hand that CONSUMES this — before acting it asks
-"派给谁" — it doesn't own it.
+team/ is OC-brain knowledge about HOW you organize work — cross-project,
+travels with you — who can do what (the roster). CC is a hand that
+consumes this: before acting it asks "who should this go to" — it
+doesn't own the answer.
 
-Zone 0: reads team/roster.yaml. NO model call.
+Zone 0: reads the roster file only. No model call.
 
-治理旧清单已**整体移除**(2026-06-15,1.0 未跑通前过早,见 docs/design/system-model.md):
-不再有 governance_check / HARD_GATES / plan_tools 的 sticky-block overlay。真闸=执行时人在 CC + CC 原生
-permission(uniform 覆盖所有卡源头);引入自治①执行器时再加确定性闸。安全现状靠结构性(手无 push/钱/prod 凭证)。
-本模块只剩 roster 发现面 + ADR 0020 的 consult(只读:派给谁 / 有无缺口)。
+An older governance checklist was removed entirely as premature for a
+1.0 that hadn't been run through yet — no more governance-check, hard
+gates, or a sticky-block overlay on plan tools. The real gate is the
+human in an interactive coding session plus that session's own native
+permission system, uniform across every card source; a deterministic
+gate gets added back once an autonomous execution tier is introduced.
+Current security posture rests on structure instead — a hand has no
+push, payment, or production credentials. This module now only carries
+the roster discovery surface plus a read-only consult path answering
+"who should this go to" and "is there a capability gap."
+
 """
 import os
 import re
@@ -20,13 +28,15 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 
 
 def _repo_root():
-    # restructure: 本文件已深入 brain-mcp/domains/team/,向上找含 team/ 与 brain-mcp/ 的 repo 根(深度无关)
+    # after a reorganization this file sits deeper inside brain-mcp,
+    # so it walks upward looking for the repo root containing both team/
+    # and brain-mcp/, independent of how many levels deep it currently sits
     d = HERE
     while d != os.path.dirname(d):
         if os.path.isdir(os.path.join(d, "team")) and os.path.isdir(os.path.join(d, "brain-mcp")):
             return d
         d = os.path.dirname(d)
-    return os.path.abspath(os.path.join(HERE, "..", "..", ".."))  # 兜底
+    return os.path.abspath(os.path.join(HERE, "..", "..", ".."))  # fallback
 
 
 def _team_dir():
@@ -35,8 +45,10 @@ def _team_dir():
 
 
 def _api():
-    """materialize 公共门(ADR 0055)。懒加载 + 缓存;失败由各调用方 try/except 兜底(never crash)。
-    团队目录入 sys.path 即可 `from materialize import api`,不再深捅 .../materialize/model。"""
+    """The shared materialize gate. Lazily loaded and cached; failure is
+    caught by each caller's own try/except, never crashing. Adding the
+    team directory to the path is enough to import the materialize API
+    directly, rather than reaching deep into its internal model module."""
     import sys
     td = _team_dir()
     if td not in sys.path:
@@ -56,13 +68,16 @@ def _load_roster():
     if not isinstance(d, dict):
         return d or []
     roles = d.get("roles", []) or []
-    # ADR 0034:roster 是 v2(labels/descriptor/bind),经 roster_resolver.role_view 派生成 v1 形状 dict
-    # (name/hand/project/tier/division/autonomy/description/skills/mcp/plugins/toolsets resolved),
-    # 下游(roster_query/project_roster/routing_surface/role_hand/team_manifest/consult)零改动。
+    # the roster's real storage format is v2 (labels/descriptor/bind),
+    # derived here into a v1-shaped dict with every field resolved
+    # (name/hand/project/tier/division/autonomy/description/skills/mcp/
+    # plugins/toolsets), so every downstream consumer needs zero changes
     try:
         rres = _api().resolver
         return [rres.role_view(r, d) for r in roles if isinstance(r, dict) and r.get("name")]
-    except Exception:  # noqa: BLE001 — roster_resolver 不可用 → 回退旧 defaults 合并(向后兼容 v1 roster)
+    except Exception:  # noqa: BLE001 — an unavailable resolver falls
+    # back to the old defaults-merge approach, for backward compatibility
+    # with a v1-shaped roster
         defaults = d.get("defaults", {}) or {}
         if defaults:
             roles = [({**defaults, **r} if isinstance(r, dict) else r) for r in roles]
@@ -93,7 +108,9 @@ def roster_query(role=None, capability=None, division=None, tier=None):
                 continue
         out.append({"name": x.get("name"), "division": x.get("division"),
                     "hand": x.get("hand"),
-                    "description": x.get("description")})  # 全原生:边界写进 description(含 【交付物】/【不做】)
+                    "description": x.get("description")})  # fully
+                    # native: boundaries are written into description
+                    # itself, including deliverables and out-of-scope notes
     return {"count": len(out), "roles": out}
 
 
@@ -103,26 +120,42 @@ def roster_role_names():
 
 
 def project_roster(slug=None):
-    """项目作用域 roster(#8,ADR 0024 项目级 profile 机制):**全局角色(`project` 为空或 `*`)+ 属于本项目
-    (`project == slug`)的角色**。slug=None → 全集(无项目上下文时退回全部,不漏)。
-    供 `routing_surface`(#3)给 `/team` / `/work plan` **只暴露本项目的角色**(省 token + 路由更准,且与
-    Hermes 在该项目 workspace 只看得到本项目 installed profiles **同源**)。
-    注:roster v2 缺省 `project: "*"`(roster.yaml defaults)= 全局,故"*"也算全局(早期只判空 → 误剪掉全部全局角色)。"""
+    """A project-scoped roster: global roles, with project unset or "*", plus
+    roles belonging to this project exactly. A None slug returns the
+    full set, falling back to everything with no project context rather
+    than dropping anything.
+    Used by the routing surface to expose only this project's roles to
+    the team and work-planning commands — saving tokens and routing more
+    precisely, and matching the same principle another provider follows
+    when it only sees this project's installed profiles inside that
+    project's own workspace.
+    Note: the roster's own defaults treat an unset project as "*", so
+    "*" must also count as global — an earlier version checked only for
+    empty and mistakenly pruned every global role."""
     roles = _load_roster()
     if not slug:
         return roles
     return [r for r in roles
-            if (r.get("project") or "*").strip() in ("", "*")  # 全局/共享角色(缺省 "*")
-            or (r.get("project") or "").strip() == slug]        # 本项目专属角色
+            if (r.get("project") or "*").strip() in ("", "*")  # a
+            # global/shared role, defaulting to "*"
+            or (r.get("project") or "").strip() == slug]        # a
+            # role exclusive to this project
 
 
 def scoped_roster(slug=None, scope=None):
-    """路由 roster 的作用域过滤:先按 project(project_roster),再按可选 `scope` selector 收窄。
-    `scope` = roster v2 selector 串;典型 = 组织树子树 `division ~ engineering` —— 让一只做开发任务的手
-    **只在开发部门子树里路由**。扁平存储 + scoped 路由 = 100+ profile 可扩展(全量塞一个路由 prompt 才会崩)。
+    """Scope-filters the routing roster: first by project, then optionally
+    narrowed by a scope selector. scope is a roster-v2 selector string,
+    typically an org-tree subtree such as an engineering division —
+    letting a hand doing development work route only within that
+    subtree. Flat storage plus scoped routing is what keeps this
+    scalable to 100+ profiles, since stuffing the full set into one
+    routing prompt would eventually break.
 
-    纯 OC 侧、不碰原生:OC 的路由决策本就是座舱 Opus 读这份 roster 自拆(ADR 0033/0016),
-    Hermes 只按已定 assignee 执行卡、不重新 route。所以收窄只发生在这份只读 roster 上。"""
+    Purely on the OC side, never touching native behavior: OC's routing
+    decision is already the cockpit model reading this roster and
+    self-decomposing; another provider only executes a card against its
+    already-fixed assignee and never re-routes. So this narrowing only
+    ever happens against this read-only roster."""
     roles = project_roster(slug)
     if not scope:
         return roles
@@ -140,26 +173,36 @@ def scoped_roster(slug=None, scope=None):
     return out
 
 
-# 常见词 → 去噪,免得 consult 的相关度被"做/帮/一个/需要"这类词带飞。
+# common filler words, stripped so consult's relevance scoring isn't
+# thrown off by words like "do," "help," "a," or "need"
 _CONSULT_STOP = frozenset(
     "的 了 吗 和 与 或 一个 一下 帮 做 搞 弄 需要 想 要 谁 该 由 给 把 在 用 这 那 它 我 你 "
     "怎么 如何 是否 有没有 a an the to of for and or do does who can".split())
 
 
 def _bigrams(text):
-    """字符级 bigram 集合,**仅保留含 CJK 的 bigram** —— 中文没有空格分词,靠 bigram 重叠近似相关度;
-    纯 ascii 的 2 字母重叠('pp'∈'support')是噪声,交给整词 substring 路径处理(乱码整词匹配不上 roster)。"""
+    """A character-level bigram set, keeping only bigrams containing CJK
+    characters — CJK text has no whitespace tokenization, so bigram
+    overlap approximates relevance instead. A pure-ASCII two-letter
+    overlap is noise and left to the whole-word substring path instead,
+    since a garbled whole word simply won't match anything in the roster."""
     s = re.sub(r"\s+", "", (text or "").lower())
     return {s[i:i + 2] for i in range(len(s) - 1)
             if any("一" <= c <= "鿿" for c in s[i:i + 2])}
 
 
 def consult(question, max_roles=6):
-    """大脑提供决策信息(ADR 0020 咨询面,Zone 0 只读):给一句意图,返回
-    ① 候选角色(roster 相关度排序)② 能力缺口提示(旧治理清单已移除)。
-    **只读、不写、不落卡** —— 真要把活落成卡:你+Opus 在 CC 里拆好 → team_commit。
-    纯文件/规则,不发 LLM(确定性、可离线自测);LLM 排序是上层 server 的可选增强。
-    匹配:① 分词后逐词 substring 命中(英文/带空格友好)+ ② 字符 bigram 重叠(中文连写友好)。"""
+    """Provides decision-support information, a Zone 0 read-only consult
+    path: given one intent sentence, returns candidate roles ranked by
+    roster relevance and a capability-gap hint (the old governance
+    checklist behind that hint was removed). Read-only — never writes,
+    never creates a card. To actually turn work into a card: you and the
+    model decompose it together in an interactive session, then commit
+    it. Pure file/rule matching with no model call — deterministic,
+    testable offline; LLM-based ranking is an optional enhancement at
+    the server layer above this. Matching combines tokenized whole-word
+    substring hits, friendly to English and space-delimited text, with
+    character-bigram overlap, friendly to unspaced CJK text."""
     q = (question or "").strip()
     if not q:
         return {"error": "empty question"}
@@ -174,13 +217,15 @@ def consult(question, max_roles=6):
         name = x.get("name")
         if not name:
             continue
-        # ADR 0016:边界/职责已折进单一 description 字段(含 【交付物】/【不做】)
+        # boundaries and responsibilities are folded into a single
+        # description field, including deliverables and out-of-scope notes
         hay = " ".join([str(x.get("name", "")), str(x.get("description", "")),
                         " ".join(x.get("skills", []) or []),
                         " ".join(x.get("toolsets", []) or [])]).lower()
         word_hits = sum(1 for w in words if w in hay)
         bi_overlap = len(qbi & _bigrams(hay))
-        score = word_hits * 3 + bi_overlap          # 整词命中权重更高,bigram 兜底
+        score = word_hits * 3 + bi_overlap          # whole-word hits
+        # weighted higher; bigram overlap as a fallback signal
         if score > 0:
             scored.append({"role": {"name": name, "division": x.get("division"),
                                     "hand": x.get("hand"),
@@ -197,7 +242,8 @@ def consult(question, max_roles=6):
     }
 
 
-# ── ADR 0007:统一 capability 投影 + 执行器(=座位;ADR 0014 卸"多脑 peer"框架)──────────
+# a unified capability projection plus executors (meaning seats — an
+# earlier "multi-brain peer" framing was retired)
 
 def _load_yaml(name):
     import yaml
@@ -210,10 +256,16 @@ def _load_yaml(name):
 
 
 def project_resource_candidates(project=None, hand="cc"):
-    """本项目可装的资源候选(skill/mcp/plugin,带描述)—— 供 /team 咨询面挑装备,经 brain 返回
-    (任何手都能查,不依赖本地 team/)。候选 = team/core/catalog.yaml(单一真相源,P4)里
-    labels.project ∈ {未声明,'*',project} 且 labels.hand ∈ {未声明,'*',hand} 的资源,按 kind 分组。
-    cli/toolset 不是手侧 toggle(ADR 0038),不列。手侧 Opus 据描述挑最小子集(只读,不 enable)。"""
+    """Candidate installable resources for this project — skills, MCP
+    servers, plugins, each with a description — for a team-consult
+    surface to pick equipment from, returned through the brain so any
+    hand can query it without depending on a local team directory.
+    Candidates come from the single source-of-truth catalog, grouped by
+    kind, filtered to resources whose project label is unset, "*", or
+    this project, and whose hand label is unset, "*", or this hand. CLI
+    tools and toolsets aren't a hand-side toggle, so they're excluded.
+    A hand-side model picks the minimal subset based on the descriptions
+    — read-only, never enabling anything itself."""
     try:
         res = (_api().resources() or {}).get("resources") or []
     except Exception:  # noqa: BLE001
@@ -228,7 +280,8 @@ def project_resource_candidates(project=None, hand="cc"):
         if not isinstance(r, dict):
             continue
         labels = r.get("labels") or {}
-        kind = labels.get("kind")            # ADR 0047:kind 真相源 = labels.kind
+        kind = labels.get("kind")            # kind's source of truth is
+        # always this label
         if kind not in out:
             continue
         if labels.get("project") not in (None, "*", project):
@@ -241,25 +294,34 @@ def project_resource_candidates(project=None, hand="cc"):
 
 
 def _load_tools():
-    # ADR 0036 底座对称:tools registry 派生自 capability catalog(单一真相源),形状不变。
+    # substrate symmetry: the tools registry is derived from the same
+    # single-source-of-truth capability catalog, with an unchanged shape
     try:
         return {"tools": _api().resolver.tools_view()}
-    except Exception:  # noqa: BLE001 — 派生失败兜底空,never crash(同 _load_yaml 语义)
+    except Exception:  # noqa: BLE001 — a failed derivation falls back
+    # to empty, never crashing, the same semantics used elsewhere for
+    # loading yaml
         return {}
 
 
 def _load_engines():
     try:
-        d = _api().hands()                                  # ADR 0055:hands.yaml 迁 core/,经门读(位置透明)
-    except Exception:  # noqa: BLE001 — never crash(同 _load_yaml 语义)
+        d = _api().hands()                                  # the hands
+        # file moved into core/, read through the gate so its location
+        # stays transparent to callers
+    except Exception:  # noqa: BLE001 — never crashes, the same
+    # semantics used elsewhere for loading yaml
         d = _load_yaml("core/hands.yaml") or _load_yaml("materialize/compile/hands.yaml")
     return d.get("hands", {}) if isinstance(d, dict) else {}
 
 
 def _default_executor():
-    """角色未显式设 hand 时落到的默认执行手 = roster `defaults.labels.hand`(currently claude-code)。
-    ADR 0034:不再"取第一个 active 引擎"——Hermes 是一只显式声明的平级 Hand，
-    不是缺省或无 Hand 时的隐式回落;默认手的真相源是 roster defaults。"""
+    """The default execution hand a role falls back to when it doesn't
+    explicitly set one — the roster's own default hand label, currently
+    a specific coding agent. No longer "pick the first active engine" —
+    an alternate provider is an explicitly declared, peer-level hand,
+    never an implicit fallback for "unset" or "no hand"; the default
+    hand's source of truth is the roster's own defaults."""
     import yaml
     try:
         d = yaml.safe_load(open(os.path.join(_team_dir(), "core", "roster.yaml"), encoding="utf-8")) or {}
@@ -272,11 +334,13 @@ def _default_executor():
 
 
 def role_hand(role):
-    """role → 真实归属手。
+    """Maps a role to its real owning hand.
 
-    `hermes` 与 `claude-code` / `codex` 一样是一只手，因此必须返回
-    `hermes`，不能再用 `None` 偷渡成“Brain 原生角色”。历史声明 `hand:none`
-    已无运行语义；若陈旧夹具仍出现它，就 fail closed 为无法路由。
+    An alternate provider is a hand exactly like any other, so it must
+    be returned as itself, never smuggled through as None meaning "a
+    Brain-native role." A historical hand:none declaration carries no
+    runtime meaning anymore; if a stale fixture still has it, this fails
+    closed as unroutable rather than guessing.
     """
     r = next((x for x in _load_roster() if x.get("name") == role), None)
     if not r:
@@ -288,11 +352,14 @@ def role_hand(role):
 
 
 def external_executor(role):
-    """role → 需要外部拉取的执行手。
+    """Maps a role to the hand that needs external pulling, if any.
 
-    Hermes 由 Gateway/定时/外部事件显式启动 resident run，不经
-    `/work` 拉卡；因此这一个“执行平面选择器”才对 Hermes 返回 None。
-    这是 lifecycle 差异，不是身份或业务权威差异。
+    That provider is explicitly started as a resident run by a gateway,
+    scheduler, or external event, never pulling a card through the work
+    surface itself — which is exactly why this particular execution-
+    plane selector returns None for it. This reflects a lifecycle
+    difference only, never a difference in identity or business
+    authority.
     """
     hand = role_hand(role)
     return None if hand in (None, "hermes") else hand
@@ -301,22 +368,31 @@ def external_executor(role):
 def roles_for_hand(hand):
     """role names whose effective `role_hand` equals hand.
 
-    这是纯归属查询；是否需要外部拉卡由 `external_executor` 单独回答。
+    A pure ownership query; whether external pulling is needed is
+    answered separately by the external-executor function above.
     """
     return [x.get("name") for x in _load_roster()
             if x.get("name") and role_hand(x.get("name")) == hand]
 
 
 def team_manifest():
-    """ADR 0007 ②发现面:把 super-team 投影成机器可读清单(派生,非手写)。
-    下游工具一插即发现:有哪些 role / 执行器(=座位,角色 hand 落于此)/ tool(invoke:tool,MCP)/ 治理。
-    真相源 = roster+engines+tools。
-    注(ADR 0014):"执行器=同级 peer 经 MCP-pull 自治拉卡 / 外部 A2A agent"框架已随 ADR 0009 转向作废;
-    执行层真相 = 人驱动手经 bridge(ADR 0009/0010)。这里 executor 只是"座位",不是自治 peer。"""
+    """A discovery surface: projects the whole team into a machine-readable
+    manifest, derived rather than hand-written. A downstream tool
+    discovers what's available on connection: which roles, which
+    executors (meaning seats — where a role's hand lands), which tools
+    reachable through invoke/MCP, and governance. Source of truth is the
+    roster plus engines plus tools.
+    Note: an earlier framing where "executor" meant a peer-level agent
+    autonomously pulling cards via MCP, or an external agent-to-agent
+    peer, was retired along with a prior direction shift — the real
+    execution-layer truth is a human driving a hand through a bridge.
+    An executor here means only a seat, never an autonomous peer."""
     roles = _load_roster()
     th = _load_tools()
     engines = _load_engines()
-    executors = [{"name": k, "kind": "hand",  # 兼容字段名 executors；值是真实 Hand，不暗示 dispatcher/bridge
+    executors = [{"name": k, "kind": "hand",  # the field is still
+    # named executors for compatibility; its values are real hands,
+    # implying nothing about a dispatcher or bridge
                   "status": (e or {}).get("status"), "binary": (e or {}).get("binary"),
                   "routing": (e or {}).get("routing")}
                  for k, e in (engines or {}).items()]
@@ -332,9 +408,11 @@ def team_manifest():
         "roles": [{"name": r.get("name"), "division": r.get("division"),
                    "autonomy": r.get("autonomy"), "hand": r.get("hand"),
                    "description": r.get("description")} for r in roles],
-        "executors": executors,                              # 兼容发现面：实际是 Hand 清单
+        "executors": executors,                              # kept for
+        # discovery-surface compatibility: really a list of hands
         "tools": tools,                              # invoke:tool · MCP/CLI
-        # 治理旧清单已退役,不再是 manifest 字段
+        # the old governance checklist was retired and is no longer a
+        # manifest field
         "acquire_via": "MCP:roster_query / team_manifest / memory_* / "
                        "kanban_* / my_work / report",
         "note": "派生投影(ADR 0007 ②);真相源 = team/core/{roster,hands,catalog}.yaml",
