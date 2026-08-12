@@ -1,13 +1,12 @@
 """Scoped body reader for Context carriers (Memory, runlog, Artifact, repo files).
 
-The set of **legal ref schemes is not hardcoded here** — it comes from the Context
-derived view (`context/api.py`, ADR 0100 · M6). Adding an entry is a declaration
-change plus a handler; it is never an `elif` in this file.
+The set of legal ref schemes is not hardcoded here -- it comes from the Context derived view
+(`context/api.py`). Adding an entry is a declaration change plus a handler; it is never an `elif` in
+this file.
 
-Fail-closed twice over: a scheme the derived view does not declare, a scheme it
-declares but this reader has no handler for (e.g. `status: planned`), and an object the
-caller may not see all return the **same** `not_found` shape — absence and denial must
-be indistinguishable (ADR 0078).
+Fail-closed twice over: a scheme the derived view does not declare, a scheme it declares but this
+reader has no handler for (e.g. `status: planned`), and an object the caller may not see all return
+the same `not_found` shape -- absence and denial must be indistinguishable.
 """
 from __future__ import annotations
 
@@ -36,15 +35,17 @@ _ENTRY = re.compile(r"^[A-Za-z0-9][A-Za-z0-9._~/-]{0,239}$")
 
 
 def _workitem_id_re():
-    """WorkItem id 正则 —— 单一真相源在 `workitem/api.py`,经 context/api.py 转发。
+    """The WorkItem id regex -- the single source of truth lives in `workitem/api.py`, forwarded through
+    context/api.py.
 
-    ADR 0085 ⑤:此处曾自持一份与上游逐字相同的拷贝(全仓三套 ref 语法权威之一),
-    两处会漂且没有任何东西会发现。取不到上游时退回等价副本,并由
-    `context_api.validation_errors()` 的第 8 条守住不漂。
+    This used to keep its own byte-for-byte copy of the upstream pattern (one of three ref-syntax
+    authorities scattered across the repo), and the two copies could drift with nothing to notice.
+    It now falls back to an equivalent copy only when the upstream value is unavailable, and
+    `context_api.validation_errors()`'s rule 8 guards against the two ever drifting apart.
     """
     try:
         return _repo.context_api().workitem_id_pattern()
-    except Exception:  # noqa: BLE001 —— 读门不因声明侧缺席而炸
+    except Exception:  # noqa: BLE001 -- the read gate must never crash just because the declaration side is unavailable
         return re.compile(r"^wi_[a-z0-9](?:[a-z0-9._-]{0,126}[a-z0-9])?$")
 
 
@@ -232,7 +233,7 @@ class ContextReader:
         """Top-level `repo://<project-slug>/<path>` — the `records` carrier's read path.
 
         Same resolver (and therefore the same visibility + traversal guards) that an
-        Artifact part already used; ADR 0080 promotes it to a first-class ref so work
+        Artifact part already used; this promotes it to a first-class ref so work
         docs are reachable without wrapping them in an Artifact first.
         """
         resolved = self._repo_part(ref, visible, budget)
@@ -243,14 +244,17 @@ class ContextReader:
                 "truncated": resolved["truncated"], "bytes": resolved["bytes"]}
 
     def _work_ref(self, ref, parsed, visible, budget, audience):
-        """`work://<project>/<unit>[/<file>]` —— 中心 Memory 空间的单期 Context。
+        """`work://<project>/<unit>[/<file>]` -- a single-cycle Context in the central Memory space.
 
-        与 `_repo_ref` 的差别只有一处:根不是项目 repo,是 `memory_space.root()`。
-        可见性判据**完全复用** `visible`(项目集合)—— 中心化之后 Memory 的可见性就是
-        项目可见性(memory-plane.md §3:owner 只记不控读,可见性走 `project.members`)。
+        The only difference from `_repo_ref`: the root isn't the project repo, it's
+        `memory_space.root()`. Visibility is decided entirely by reusing `visible` (the project set)
+        -- now that Memory is centralized, its visibility is just project visibility (owner only
+        records who created something, it never gates who can read it; visibility runs through
+        `project.members`).
 
-        目录 ref(`work://p/wi_x-slug`,无文件部分)返回**清单**而不是正文 —— 那是
-        `context_state()` 与手侧 cache 下发要的形状,且它不吃 byte budget 的正文额度。
+        A directory ref (`work://p/wi_x-slug`, with no file part) returns a listing rather than a
+        body -- that's the shape `context_state()` and the hand-side cache pull expect, and it
+        doesn't consume any of the byte budget reserved for body content.
         """
         resolved = memory_space.resolve(ref)
         if resolved is None:
@@ -259,8 +263,9 @@ class ContextReader:
         if slug not in visible:
             return self._not_found(ref)
         if os.path.isdir(resolved):
-            # 两侧过 `realpath`,理由同 `memory_center.read()`:`resolve()` 展开短名/软链,
-            # `os.walk` 不展开,不归一会静默给出空清单。
+            # Both sides go through `realpath`, for the same reason as `memory_center.read()`: `resolve()`
+            # expands short names/symlinks but `os.walk` doesn't, and without normalizing both sides
+            # the mismatch silently produces an empty listing.
             names = []
             prefix = os.path.realpath(resolved) + os.sep
             for full, rel in memory_space.iter_documents(slug):
@@ -371,10 +376,12 @@ class ContextReader:
 
     def read(self, refs, *, audience=None, visibility=None, allowed_project_refs=None,
              byte_budget=DEFAULT_BUDGET):
-        # `visibility` 是正名(ADR 0085):它一直是**权限轴**{founder, partner} ——
-        # 「调用方有权看什么」,不是 MCP `annotations.audience` {user, assistant} 的
-        # 「这份内容给谁看」。两个 audience 同名不同义,是 context 域最误导的一处命名。
-        # 旧名保留为别名:`context_read` 工具签名是 Panel 的契约,不能单方面改。
+        # `visibility` is the correct name for this: it has always been the permission axis
+        # {founder, partner} -- "what is the caller allowed to see," not MCP's
+        # `annotations.audience` {user, assistant}, which means "who is this content meant for."
+        # Two different concepts sharing the name "audience" is the single most misleading naming
+        # collision in the context domain. The old name is kept as an alias, since `context_read`'s
+        # tool signature is part of the Panel's contract and can't be changed unilaterally.
         audience = visibility if visibility is not None else (
             audience if audience is not None else "founder")
         if audience not in {"founder", "partner"}:
@@ -390,9 +397,10 @@ class ContextReader:
             "runlog": lambda ref, parsed, vis, budget, aud: self._runlog(ref, parsed, vis, budget),
             "artifact": self._artifact,
             "repo": self._repo_ref,
-            # storage-convergence M1a:中心 Memory 空间的单期 Context。
-            # 这一格此前**缺席**,而 `work://` 已在 workitem schema 生效 →
-            # `context_read("work://…")` 一律 not_found,与「对象不存在」同貌。
+            # A single-cycle Context in the central Memory space. This case used to be entirely
+            # missing here, while `work://` was already live in the workitem schema -- so
+            # `context_read("work://...")` always returned not_found, indistinguishable from the
+            # object simply not existing.
             "work": self._work_ref,
             "desk": self._desk_ref,
         }
