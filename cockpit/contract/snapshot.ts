@@ -7,18 +7,19 @@ import type {
 import type { BoardProjection, CardGraph, CronJobProjection } from "./board.js";
 
 /**
- * 私域 `GET /cockpit/snapshot` 的响应形状 —— 面板服务的**输入**契约。
+ * The response shape of the private-side snapshot endpoint — the panel
+ * service's input contract.
  *
- * 权威源:one-creator `brain-mcp/app/http/cockpit_routes.py`,它就地调
- * `brain-mcp/app/snapshot.py::build()` + `brain-mcp/kernel/boundary/egress.py` 现取现返。
+ * There is no `brain/latest.json` file: the cross-domain path is a tailnet
+ * tunnel, not a bus mailbox, and the public side holds no copy of private
+ * data. The transport layer retired; the construction and allowlist logic
+ * that built the snapshot did not.
  *
- * ADR-0072 之后**没有 `brain/latest.json` 这份文件了**:跨域主路从 bus 邮筒换成
- * tailnet 隧道,公网不再持有任何私域数据副本。dumper 不是被废弃,是换了入口——
- * 退役的只有 `dump.py` / `apply.py` 那层传输,构造器与白名单照旧工作。
- *
- * 注意这**不是** read-model(CockpitSnapshot)。两者刻意不同构:
- * 快照是私域按真相源组织的、metadata-only 的投影;read-model 是按创始人注意力组织的。
- * 中间那一步转换在 `project.ts`,那里正是"上下文编译"发生的地方。
+ * This is not the read model (CockpitSnapshot). They are deliberately not
+ * isomorphic: the snapshot is a metadata-only projection organized by truth
+ * source, the read model is organized by the founder's attention. The
+ * conversion between them happens in project.ts, exactly where context
+ * compilation takes place.
  */
 
 export interface SourceStatus {
@@ -39,81 +40,88 @@ export interface BrainSnapshot {
   decision_queue: DecisionItem[];
   work_pipeline: WorkPipeline;
   /**
-   * Hermes kanban 的活跃卡/run/event 元数据。缺省 = 私域未升级或源失败;
-   * `[]` = 已查询且确认没有活跃运行。正文、result、event payload 均不在契约中。
+   * Active card/run/event metadata from the board. Absent means the source
+   * failed or is on an older version; `[]` confirms there are none. Bodies,
+   * results, and event payloads are never in this contract.
    */
   runs?: BrainRunRecord[];
   /** Business WorkItems plus root-graph aggregates. Missing = source unavailable; [] = known empty. */
   workitems?: BrainWorkItemRecord[];
-  /** 待人项(HITL)。缺省 = 源不可达;`[]` = 现在没有要你处理的。见 `BrainPendingItem`。 */
+  /** Pending human items. Absent means unreachable; `[]` confirms there is
+  nothing waiting on you. See `BrainPendingItem`. */
   pending?: BrainPendingItem[];
   /** P5 metadata-only receipt index. Missing = source unavailable or private side not upgraded. */
   records?: BrainRecord[];
   /**
-   * Card 执行子图(ADR 0083)。每张图 = 一个 sink 卡 + 它依赖的全部祖先卡。
+   * Card execution subgraphs: each is a sink card plus every ancestor it
+   * depends on.
    *
-   * ★ **缺省 = 该源不可达**(前端渲染源故障)；`[]` = 查过了、一张图都没有(渲染空态)。
-   * 两者语义不同 —— 跟 `boards` / `goals` 同一条纪律。
-   * metadata-only:正文走按需端点,不在快照里。
+   * Absent means the source is unreachable (the frontend renders a source
+   * failure); `[]` confirms there are none (an empty state). The two differ,
+   * the same discipline as `boards`/`goals`. metadata-only: bodies go through
+   * an on-demand endpoint, never the snapshot.
    */
   board_graphs?: CardGraph[];
   /**
-   * 六列看板(ADR 0083)。每项 = 一块板的 triage/todo/ready/running/blocked/done。
+   * The six-column board: each entry is one board's triage/todo/ready/running/
+   * blocked/done. Kept parallel to `work_pipeline` (a single-board, three-
+   * column summary), never merged — that is a summary, this is the board a
+   * person operates, and losing the triage/todo split would hide which cards
+   * were never looked at.
    *
-   * 与 `work_pipeline`(单板三栏摘要，嗂大脑用)**并列不合并** ——
-   * 那个是摘要，这个是人要操作的板；少了 triage/todo 两列就分不出「未分诊」与「已就绪」。
-   *
-   * ★ **缺省 = 该源不可达**；`[]` = 查过了、一块板都没有。
+   * Absent means unreachable; `[]` confirms there are none.
    */
   boards_detail?: BoardProjection[];
   /**
-   * 定时任务只读投影。真相源 = hermes-agent 的 `cron.jobs`。
+   * A read-only projection of scheduled jobs. prompt/script bodies are already
+   * blocked by Brain's constructive allowlist; only scheduling facts and
+   * presence flags reach here.
    *
-   * prompt / script 正文已在 Brain 的构造式白名单被挡下(ADR 0082 §4 不可控面)，
-   * 这里只会拿到调度事实与存在性标志。
-   *
-   * ★ **缺省 = 该源不可达**；`[]` = 查过了、一个 job 都没有。
+   * Absent means unreachable; `[]` confirms there are none.
    */
   cron?: CronJobProjection[];
   /**
-   * 每块板的卡状态 + 时间维度(ADR-0065 裁决 A · brief B5)。
+   * Per-board card status plus a time dimension. `work_pipeline` was a
+   * single-board snapshot, so only the one project matching it got real
+   * numbers while every other project's counts were indistinguishable from
+   * unknown. This lets the projection layer pull each project's own board.
    *
-   * `work_pipeline` 是**单块板**的快照 —— 于是只有恰好等于 `pipeline.board`
-   * 那个项目拿得到真数,其余全是 0,而 0 与“不知道”在类型上分不开。
-   * 有了这一项,投影侧能按项目自己的 board 取。
-   *
-   * ★ `null` = 看板不可达(查不了)；`{}` = 查过了、一块板都没有；
-   * 缺省 = 私域还没升级。**三者语义不同,投影层靠它们决定给 0 还是给 null。**
+   * `null` means unreachable, `{}` confirms there are none, absent means an
+   * older private side. The three are distinct, and the projection layer uses
+   * them to decide between 0 and null.
    */
   boards?: Record<string, BoardState> | null;
   cost: Record<string, unknown>;
   health: { components: HealthComponent[]; summary?: { total: number; red: number; critical_red: number } };
-  /** `findings` = 声明有病(去改 YAML);`buckets[].health` = 服务有病(去重启)。两类修的地方不同,故并列不混。 */
+  /** `findings` means a sick declaration (go edit YAML); `buckets[].health`
+  means a sick service (go restart it). Different fixes, kept apart. */
   infra: { buckets: Record<string, InfraAtom[]>; findings?: string[] };
   projects: ProjectRecord[];
   /**
-   * 领域声明(ADR 0076)—— 注意力配额的真相源。**分母住这里,不在 goals 上。**
+   * Area declarations, the truth source of attention quotas. The denominator
+   * lives here, not on goals.
    *
-  * ★ **缺省 = 该源失败**(座舱显示不可用,不降级)；`[]` = 权威确认一个领域都没有。
-   * 两者语义不同 —— 跟 `boards` / `goals` 同一条纪律。
+   * Absent means the source failed (the cockpit shows unavailable, never a
+   * degraded view); `[]` confirms there are none, the same discipline as
+   * elsewhere.
    */
   areas?: AreaRecord[];
   /**
-   * 目标声明(ADR 0073 建,ADR 0076 改)。
+   * Goal declarations.
    *
-  * ★ **缺省 = 该源失败**(座舱显示不可用)；`[]` = 权威确认一个目标都没有。
-   * 两者语义不同 —— 跟 `boards` 同一条纪律。
+   * Absent means the source failed; `[]` confirms there are none.
    */
   goals?: GoalRecord[];
   learning: { memory: IndexEntry[]; notebook: IndexEntry[]; resources?: IndexEntry[] };
   team: {
     roster: IndexEntry[];
     /**
-     * team 资源门户视图 = 私域 `team/.gen/portal.json` 的**裁剪投影**。
-     *
-     * 为什么可以出私域:它全是 team 的**声明**(角色职责 / 资源清单 / 绑定关系),
-     * 与 ADR-0064 已放行外发的 team bundle 同类——不含记忆正文、不含对话、不含凭据。
-    * 源失败时缺省,团队频道显示不可用,不回退到浅层存量。
+     * A trimmed projection of the private-side resource portal. It may leave
+     * the private side because it is all team declarations (role duties,
+     * resource lists, bindings), the same class as the already-approved team
+     * bundle export — no memory bodies, no conversation, no credentials. A
+     * failed source leaves it absent, showing unavailable rather than falling
+     * back to a shallow role count.
      */
     portal?: TeamPortalRaw;
   };
@@ -152,7 +160,7 @@ export interface BrainWorkItemRecord {
   allowed_hand_refs: string[];
   workflow_ref: string | null;
   root_card_ref: string | null;
-  /** `kanban://<project>/<unit>` —— 与 Context Work Unit 一一对应的 Backlog board。 */
+  /** The Backlog board corresponding one-to-one with a Context Work Unit. */
   board_ref?: string | null;
   execution_surface_ref: string | null;
   created_by_ref: string | null;
@@ -160,7 +168,8 @@ export interface BrainWorkItemRecord {
   updated_at: string | null;
 }
 
-/** `portal.json` 的子集 —— 只取八镜头里能在公网面板上落地的那四个(目录/矩阵/花名册/体检)。 */
+/** A subset of the resource portal data: only the four lenses that land on
+ the public panel (directory/matrix/roster/checkup). */
 export interface TeamPortalRaw {
 	  stats?: {
 	    resources?: number;
@@ -207,7 +216,8 @@ export interface TeamRoleRaw {
   project?: string;
   is_orchestrator?: boolean;
   does?: string;
-  /** kind → 资源名(已经私域 selector 引擎 resolve 过 —— 前端永不复刻绑定逻辑)。 */
+  /** kind → resource names, already resolved by the private-side selector
+  engine; the frontend never reimplements binding logic. */
   resources?: Record<string, string[]>;
 }
 
@@ -233,34 +243,39 @@ export interface DecisionItem {
   action_ref?: string;
   guide?: string;
   /**
-   * 2026-08-06:队列改成**跨全部活板**派生之后,条目必须自带坐标。
-   * 改造前它只取单块板(`board_digest(board=None)`),ADR 0087 一活一板之后
-   * 等于「手 blocked 的卡永远进不了收件箱」。
+   * Once the queue derives across every active board rather than one, each
+   * entry must carry its own coordinates — with one board per unit, taking
+   * only the default board would mean a hand-blocked card never reaches the
+   * inbox at all.
    */
   board?: string;
   card?: string;
 }
 
 /**
- * 待人项(HITL)—— **执行体无关**。形状照抄 ACP `session/request_permission`。
+ * A pending human item, executor-agnostic. Its shape is copied straight from
+ * ACP's permission-request protocol.
  *
- * 真相在 Storage Work Unit 的 Backlog Card comment,读端点是 brain 的 `work_pending`;
- * 手(`/next`)与座舱读的是**同一份**,答的是**同一个** `work_respond`。
- * 在这里另造一套渲染或另走 `agent_run_*`,就等于造了第二份实现。
+ * The truth is a Backlog Card comment in the Storage Work Unit, read through
+ * Brain's own pending-items endpoint; a hand and the cockpit read the same
+ * data and answer through the same call. Building a second rendering here or
+ * routing through `agent_run_*` would create a second implementation.
  *
- * ★ **缺省 = 源不可达**;`[]` = 查过了、现在没有要你处理的。两者不许混 ——
- *   拿 `[]` 冒充"没有要你决的"是最坏的一种谎。
+ * Absent means the source is unreachable; `[]` confirms nothing is waiting on
+ * you. Never conflate the two — reporting `[]` as "nothing to decide" would be
+ * the worst kind of lie.
  */
 export interface BrainPendingItem {
   request_id: string;
-  /** `permission`(选一个 option)| `input`(给一段文本) */
+  /** `permission` (choose an option) or `input` (give text). */
   kind: string;
-  /** 谁提的:`acp` / `hand` / 未来任意执行体。只影响答复时要不要 respond 回 live run。 */
+  /** Who raised it: `acp`, `hand`, or any future executor. Only affects whether
+  answering responds back to a live run. */
   source: string;
   question: string;
   /** ACP `PermissionOption`:kind ∈ allow_once|allow_always|reject_once|reject_always */
   options: { optionId: string; name: string; kind: string }[];
-  /** ACP ToolCall 摘要 = 「它想干什么」,人做判断的依据。 */
+  /** An ACP ToolCall summary of what it wants to do, the basis for a person's judgement. */
   tool_call?: { title?: string; kind?: string };
   card: string;
   card_title?: string;
@@ -313,16 +328,18 @@ export interface BrainRecord {
 }
 
 /**
- * 一块看板的状态(brief B5)。只出**卡 id 与时间戳** ——
- * 项目频道要的是“有几张、多久没动”,不是“谁在干什么”(那是看板自己的面)。
+ * One board's status: only card ids and timestamps. The project channel needs
+ * how many cards and how long since movement, not who is doing what — that is
+ * the board's own surface.
  */
 export interface BoardState {
   running: string[];
   blocked: string[];
   ready: string[];
-  /** 最老一张**仍处于 blocked** 的卡被 block 的时间。无则 null。 */
+  /** When the oldest still-blocked card was blocked. `null` if none. */
   oldest_blocked_at?: string | null;
-  /** 该板最后一次事件时间 = “多久没动”的唯一信号(卡上没有时间戳)。无则 null。 */
+  /** This board's last event time, the only signal for "how long since
+  movement" (cards carry no timestamp themselves). `null` if none. */
   last_move_at?: string | null;
 }
 
@@ -335,7 +352,7 @@ export interface HealthComponent {
   detail?: string;
 }
 
-/** ADR 0068 能力原子(`infra/infra-ops/infra_view.py` 的读面,经 Brain egress 白名单裁剪)。 */
+/** A capability atom, trimmed through Brain's egress allowlist. */
 export interface InfraAtom {
   name: string;
   ref: string;
@@ -357,26 +374,29 @@ export interface InfraAtom {
   critical: boolean;
   freshness_hours?: number;
   /**
-   * 每条断言的明细(`infra/core/expectations.yaml` + 从节点 doctor 字段派生的)。
-   * `health_detail` 是**聚合后的一句话**;一个对象挂两条断言时它会被拼成长串,
-   * 人看不出**哪一条红了** —— 而那正是决定去修什么的信息。
+   * Per-assertion detail. `health_detail` is the aggregated one-liner, and with
+   * two assertions on one object it becomes a long string a person cannot pick
+   * apart to see which one is red — the exact information that decides what to
+   * fix.
    */
   expectations?: InfraExpectation[];
-  /** 这条红**会让哪些能力失能**(`backed_by` 边的反向)。 */
+  /** Which capabilities this red disables, the reverse of the backed_by edge. */
   impacted_capabilities?: string[];
 }
 
-/** 一条关于某个基建对象的断言。`severity` 在断言上而不在节点上 —— "红了要不要叫醒人"本来就是这条断言的属性。 */
+/** An assertion about one infra object. `severity` lives on the assertion, not
+ the node — whether it should wake someone is a property of the assertion. */
 export interface InfraExpectation {
   name: string;
   severity: "critical" | "warn";
   state: "ok" | "red" | "skip";
   detail: string;
-  /** `declared` = expectations.yaml 里写的;`derived` = 从节点 doctor 字段派生的。 */
+  /** `declared` comes from the expectations file; `derived` comes from a node's
+  own doctor field. */
   source: "declared" | "derived";
 }
 
-/** ADR 0004/0005 + 0066 的项目身份索引。 */
+/** The project identity index. */
 export interface ProjectRecord {
   slug: string;
   board?: string;
@@ -385,69 +405,79 @@ export interface ProjectRecord {
   substrate?: "t0" | "t1" | "t2";
   remote: boolean;
   exposure: "private" | "public";
-  /** `project/core/<slug>.yaml` 的 description —— 声明层的唯一路由面(已在 dumper 白名单里)。 */
+  /** The project declaration's description — the declaration layer's sole
+  routing surface. */
   description?: string;
-  /** 归属职能;值域复用 team/core/labels.yaml。 */
+  /** The owning function, sharing its domain with team's labels. */
   division?: string;
   /**
-   * 该项目归哪个领域(**单值**,ADR 0076)。归属唯一 —— 所以实际份额能精确算,
-   * 不再需要 0073 §5.2 那个"挂 N 个目标就把权重均分"的近似。
+   * Which area this project belongs to, single-valued. Ownership is unique,
+   * so actual share is exact rather than the old give-up approximation of
+   * splitting weight evenly across attached goals.
    */
   area?: string;
   /**
-   * ADR-0065 裁决 A 的落点:该项目**正在动用**的实例(cron / workflow / 手)。
-   * 快照未产出时缺省 —— 项目卡就只显示看板计数,不造数据。
+   * Instances this project is currently using (cron/workflow/hand). Absent
+   * when the snapshot has not produced it, so a project card falls back to
+   * showing only board counts rather than fabricating data.
    */
   instances?: {
     kind: string; name: string; state: string; detail?: string;
-    /** 最后一次活动时间 —— checkup 算 idle_days 的输入之一。拿不到就 null。 */
+    /** Last activity time, one input to the checkup's idle-days calculation.
+    `null` when unavailable. */
     last_active_at?: string | null;
   }[];
-  /** 该项目服务哪些目标(**多对多**,ADR 0073)。声明层派生视图合进来的。 */
+  /** Which goals this project serves, many-to-many, merged in from the
+  declaration layer's derived view. */
   goals?: string[];
 }
 
 /**
- * 一条领域声明(ADR 0076)。领域 = **永不结束的负责面**(PARA 的 Area of Responsibility),
- * 有配额、有健康标准,**没有 `done`**。与目标(有期限有验收、可完成)是两个海拔。
+ * One area declaration: a never-ending area of responsibility, carrying a
+ * quota and a health standard, never `done`. Goals (deadline-bearing,
+ * completable) are a different altitude.
  *
- * `why` 与 `standard` 是领域对象的定义信息,由私域构造式白名单显式放行。
- * 当前仍处开发期,不兼容缺字段旧快照:缺失 = 源契约失败,不是可展示的 Area。
+ * `why` and `standard` are the area's own definitional fields, explicitly
+ * allowed through the private-side allowlist. A missing field means the
+ * source contract failed, not a displayable Area.
  */
 export interface AreaRecord {
   slug: string;
   title: string;
   why: string;
   standard: string;
-  /** 注意力配额 %。active 求和 ≈100。**只读展示** —— 任何工具不可写(Goodhart)。 */
+  /** The attention quota %, active areas summing to ~100. Read-only display;
+  no tool may write it. */
   budget: number;
   status: "active" | "paused" | "archived";
   /**
-   * 该域的**一等对象**名词(ADR 0076 裁决 C),例:`Signal` `Idea` `Opportunity`。
-   * 它们是词汇不是判断,所以出境 —— 且必须出境:名字不先在 UI 里,
-   * 前端就会退化成系统监控面板(`docs/design/opc-cockpit.md` §7 的教训)。
+   * The first-class object nouns of this domain, e.g. `Signal`, `Idea`,
+   * `Opportunity`. They are vocabulary, not judgement, so they leave the
+   * private side — and must, since without these names visible the frontend
+   * degrades into a system monitoring panel.
    */
   objects?: string[];
 }
 
 /**
- * 一条目标声明(ADR 0073 建,ADR 0076 改)。
+ * One goal declaration.
  *
- * `why` 与 `success` 是目标对象的定义信息,由私域构造式白名单显式放行。
- * 当前仍处开发期,不兼容缺字段旧快照:缺失 = 源契约失败,不是可展示的 Goal。
- *
- * ★ **也没有 `budget`** —— ADR 0076 把配额搬到了 `AreaRecord`。
+ * `why` and `success` are the goal's own definitional fields, explicitly
+ * allowed through the allowlist. A missing field means the source contract
+ * failed, not a displayable Goal. It carries no `budget` either — the quota
+ * moved to AreaRecord.
  */
 export interface GoalRecord {
   slug: string;
   title: string;
   why: string;
-  /** 属于哪个领域(**单值必填**,闭集 = `areas[].slug`)。 */
+  /** Which area it belongs to, single-valued and required. */
   area?: string;
-  /** YYYY-Qn 或 YYYY-MM-DD。到期 = 强制复盘点。 */
+  /** YYYY-Qn or YYYY-MM-DD. Expiry is a forced review point. */
   horizon?: string;
   success: string[];
-  /** 领域有 `paused`,目标没有 —— 目标只会在跑 / 完成 / 放弃。 */
+  /** Areas have `paused`, goals do not — a goal is only running, done, or
+  abandoned. */
   status: "active" | "done" | "dropped";
 }
 
