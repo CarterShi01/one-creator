@@ -1,26 +1,39 @@
-"""brain-mcp · **穷举**归属闸:每一个意图工具都必须要么过闸、要么显式豁免(ADR 0091 W1-d)。
+"""brain-mcp · an **exhaustive** ownership gate: every intent tool must
+either pass through the ownership gate or be explicitly exempted.
 
-## 为什么是穷举,而不是挑几个测
+## Why exhaustive, rather than testing a sample
 
-0091 用**一条**横切规则换掉了 32 份面闭集。清单塌成一条的直接好处是:
-**负例也从 32 类塌成 1 类,而 1 类可以穷举** ——
+A single cross-cutting rule replaced 32 separate per-surface closed
+sets. The direct benefit of collapsing that list into one rule is that
+**the negative-test space also collapses from 32 categories into 1, and
+1 category can be exhaustively enumerated**:
 
-    A 的凭据,能不能碰到 B 的任何一行?
+    Can A's credentials touch any of B's rows?
 
-穷举的价值不在今天(今天我逐个看过了),在**将来**:有人加了一个新的意图工具、
-忘了接闸,这条会当场红。而"忘了接闸"恰恰是这类漏洞的**唯一**产生方式 ——
-没有人会故意写一个不判归属的工具,都是加的时候没想到。
+The value of exhaustiveness isn't today (today, every tool has been
+checked by hand); it's **in the future**: when someone adds a new
+intent tool and forgets to wire it into the gate, this test goes red on
+the spot. "Forgot to wire the gate in" is the **only** way this class
+of vulnerability is ever introduced -- nobody deliberately writes a
+tool that skips an ownership check, it just never occurs to them while
+adding one.
 
-## 清单从哪来:`persona.INTENTS`,**不手抄第二份**
+## Where the tool list comes from: `persona.INTENTS`, never a hand-copied second list
 
-工具清单只有一处真相(`kernel/boundary/persona.py::INTENTS`)。这里 import 它而不是复制一份,
-所以"加了工具"和"这条测试知道有新工具"是同一个动作 —— 漏不掉。
-(W2 拆掉面闭集之后,`INTENTS` 就是那份唯一清单,本测试的依据只会更硬。)
+The tool list has exactly one source of truth
+(`kernel/boundary/persona.py::INTENTS`). This test imports it instead of
+duplicating it, so "a tool was added" and "this test knows about the
+new tool" are the same action -- nothing can slip through. (Once the
+per-surface closed sets were dismantled, `INTENTS` became the single
+authoritative list, which only makes this test's foundation more
+solid.)
 
-## 豁免必须写理由
+## Every exemption must state its reason
 
-`EXEMPT` 里每一条都带一句为什么它不碰"某个用户的行"。**豁免不是白名单,是举证**:
-读的时候能判断这条豁免是否还成立,而不是看到一个名字就放过去。
+Every entry in `EXEMPT` carries a sentence explaining why it never
+touches "some specific user's row." **An exemption is not a whitelist,
+it's a burden of proof**: a reader must be able to judge whether the
+exemption still holds, not wave it through just because a name matches.
 """
 import glob
 import os
@@ -41,7 +54,7 @@ def check(desc, cond, got=None):
     print(("PASS " if cond else "FAIL ") + desc + ("" if cond or got is None else f" — {got!r}"))
 
 
-# ── 豁免:不碰"某个用户的行"的工具,逐条写明理由 ──────────────────────────────
+# -- exemptions: tools that never touch "some specific user's row," each with its reason --
 EXEMPT = {
     "team_surface": "声明期:路由契约由 roster/resources 决定,不分区(0091 §2「声明期的不分区」)。",
     "team_roster": "声明期:角色名册由 team/core/roster.yaml 声明,是共享真相,不按用户分区。",
@@ -57,8 +70,11 @@ EXEMPT = {
                        "founder-only 硬拒(ADR 0090)。多用户化时要回来补这条。",
 }
 
-# 认得出"这里有闸"的痕迹。宽松匹配是刻意的:闸可能直接调、也可能经 SCOPE/helper 转一手,
-# 只要这个模块**引用了归属机制**就算过 —— 真正逐条验行为的是那几份专门的红绿例。
+# Recognizes evidence that "a gate is present here." The matching is
+# deliberately loose: the gate might be called directly, or indirectly
+# through SCOPE/a helper -- as long as this module **references the
+# ownership mechanism at all**, it passes. The dedicated pass/fail
+# suites elsewhere are what actually verify behavior line by line.
 GATE = re.compile(r"SCOPE\.check|scope_visible|VIEWER\.|DISPATCH\.|can_see|_owned_by"
                   r"|home_for|filter_mine|owned_by|caller_ref|PC\.current")
 
@@ -66,7 +82,7 @@ TOOLS = sorted(PERSONA.INTENTS)
 check(f"清单来自 persona.INTENTS(共 {len(TOOLS)} 个),不是本文件里手抄的",
       len(TOOLS) >= 20, len(TOOLS))
 
-# ── 工具 → 实现文件 ──────────────────────────────────────────────────────────
+# -- tool -> implementation file --
 _BRAIN = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 
 
@@ -79,29 +95,38 @@ def _src_with_usecases(path):
     return src
 
 
-# ★ 2026-08-10(ADR 0103 · G5):**手写 `async def` 不再是唯一的实现形态。**
-# 公民化之后一部分工具由 `citizen_reflect.register_tools(mcp, XManager, ...)`
-# 从 Manager 类**反射**出来 —— brain-mcp 里根本没有那个 `def`,于是这道闸把
-# `workitem_{create,update,accept,cancel}` 全报成"找不到实现"。
+# **Hand-written `async def` is no longer the only implementation
+# shape.** After citizen-ification, some tools are **reflected** off a
+# Manager class via `citizen_reflect.register_tools(mcp, XManager,
+# ...)` -- there's no matching `def` anywhere in brain-mcp for those, so
+# this gate was reporting `workitem_{create,update,accept,cancel}` as
+# entirely missing an implementation.
 #
-# 修法是让发现跟着**真实装配**走,而不是补一张豁免名单:
-#   ① 手写:文件里有 `async def <tool>(`
-#   ② 反射:文件里 `register_tools(mcp, <Manager>, ...)`,工具名问 `tool_specs()` 要
-# 归属闸对②同样成立且**必须**成立 —— 它是横切的租户不变式,由注册方
-# (如 `workitem_api._guard`)挂上,所以实现文件记的就是那个注册方。
+# The fix is to make discovery follow **real wiring** rather than
+# patching in an exemption list:
+#   1. hand-written: the file contains `async def <tool>(`
+#   2. reflected: the file contains `register_tools(mcp, <Manager>,
+#      ...)`, and the tool name is looked up via `tool_specs()`
+# The ownership gate applies equally, and **must** apply, to case 2 --
+# it's a cross-cutting tenancy invariant hung on by the registrar (e.g.
+# `workitem_api._guard`), so the implementation file recorded is that
+# registrar's file.
 _REGISTERS = re.compile(r"register_tools\(\s*\w+\s*,\s*(\w+)")
 
 
 def _reflected_tools(src):
-    """这个文件经反射注册了哪些工具 —— 问类,不数字面量。"""
+    """Which tools this file registers via reflection -- asks the class, doesn't hardcode literals."""
     names = set()
     for cls_name in _REGISTERS.findall(src):
         module = re.search(rf"from\s+([\w.]+)\s+import\s+[^\n]*\b{cls_name}\b", src)
         module_name = module.group(1) if module else None
         if not module_name:
-            # `project-intent` 是合法的一级公民目录名，却不是合法的 Python
-            # import statement token；其边界使用常量 importlib 赋值。静态发现必须
-            # 识别真实装配形态，不能把整个域列成豁免。
+            # `project-intent` is a valid first-class-citizen
+            # directory name, but not a valid Python import statement
+            # token; its boundary uses a constant importlib assignment
+            # instead. Static discovery has to recognize this real
+            # wiring shape rather than exempting the whole domain
+            # outright.
             dynamic = re.search(
                 rf"{cls_name}\s*=\s*importlib\.import_module\(\s*"
                 rf"[\"']([^\"']+)[\"']\s*\)\.{cls_name}", src, re.S)
@@ -113,7 +138,7 @@ def _reflected_tools(src):
             cls = getattr(importlib.import_module(module_name), cls_name)
             names |= {spec["name"] for spec in reflect.tool_specs(cls)}
         except Exception as error:              # noqa: BLE001
-            # 不静默吞:发现机制自己坏了,比"少一个工具"更值得当场看见。
+            # never swallow silently: the discovery mechanism itself breaking is more worth seeing immediately than "one tool missing" would be.
             print("WARN 反射发现失败 %s.%s: %s" % (module_name, cls_name, error))
     return names
 
@@ -148,7 +173,7 @@ check("每条豁免都写了理由,且理由不是空话",
       all(len(v) > 20 for v in EXEMPT.values()),
       [k for k, v in EXEMPT.items() if len(v) <= 20])
 
-# ── 闸只有一处实现 ───────────────────────────────────────────────────────────
+# -- the gate has exactly one implementation --
 scope_path = next((os.path.join(r, "scope.py") for r, _d, fs in os.walk(_BRAIN)
                    if "scope.py" in fs), "")
 scope_src = open(scope_path, encoding="utf-8").read() if scope_path else ""
@@ -160,7 +185,7 @@ for path in glob.glob(os.path.join(_BRAIN, "**", "*.py"), recursive=True):
     if path == scope_path or os.sep + "tests" + os.sep in path:
         continue
     src = open(path, encoding="utf-8", errors="replace").read()
-    # 自己拼 board-not-found 而不经 scope.py = 又抄了一份闸
+    # hand-assembling a board-not-found response instead of going through scope.py would mean re-implementing the gate a second time
     if 'error": "board-not-found"' in src or "error': 'board-not-found'" in src:
         others.append(os.path.relpath(path, _BRAIN))
 check("★ 没有第二处自己拼 `board-not-found` 的地方(一条规则一处实现)",
