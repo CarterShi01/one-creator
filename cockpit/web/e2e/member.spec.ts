@@ -1,20 +1,25 @@
 import { expect, test } from "@playwright/test";
 
 /**
- * member(用户表背书的成员)端到端 —— 实施计划 W0/W4/W5。
+ * End-to-end tests for a user-table-backed member.
  *
- * 与 `authenticated-nonfounder.spec.ts` 的分工(那份原名 `partner.spec.ts`,随 ADR 0091
- * 改名):那份验**已认证非创始人的能力与创始人无差**;这份验**新用户表腿**下三件事:
+ * Division of labor with the file that tests an authenticated non-founder's
+ * capability parity with the founder: this file tests three things specific
+ * to the user-table login path — login goes through the private-side user
+ * table (the public machine cannot read that table, only ask the private
+ * side), with authorized projects coming from the project declaration
+ * layer's members field rather than an env-config copy requiring a restart
+ * to change; a shared project shows other people's work with an ownership
+ * badge, so it can be told apart at a glance; and a personal key can be
+ * self-issued, with its plaintext shown exactly once.
  *
- *   ① 登录经私域用户表(公网机读不到那份表,只能问大脑),授权项目来自
- *      项目声明层的 `members` —— 不再是 env 里那份要重启才能改的副本;
- *   ② 共享项目里**看得见别人的活**,且带归属徽标(要先看得出这是谁的);
- *   ③ 「我的手」能自助签发,且明文**只显示一次**。
+ * Both login paths are kept: the env-based one stays for one version cycle
+ * as a rollback path, and it needs its own test coverage too.
  *
- * 两份都保留:env 腿要留一个版本周期作为回滚路径,它也得有测试守着。
- *
- * ⚠️ ADR 0091 之后本文件有两处断言**方向翻转**(panel 不再自己裁快照、POST 不再按身份拒),
- * 各自在原地写明了理由 —— 别当成"测试被放宽了"。
+ * Two assertions in this file are reversed from what they used to check
+ * (the panel no longer scopes the snapshot itself; a POST is no longer
+ * rejected by identity), each explained in place — do not read these as the
+ * tests being loosened.
  */
 
 async function loginMember(page: import("@playwright/test").Page) {
@@ -22,10 +27,11 @@ async function loginMember(page: import("@playwright/test").Page) {
   await page.getByLabel("用户名").fill("bob");
   await page.getByLabel("密码").fill("member-test-password");
   await page.getByRole("button", { name: "进入" }).click();
-  // ⚠️ 必须等页面真的进来再往下走 —— 点完「进入」只是把请求发出去了,`/api/me` 若在
-  //    cookie 落地前发出会拿到 `principal: null`,而那看起来像"登录被拒",
-  //    实际是竞态。`partner.spec.ts` 里同一个坑已经踩过并留了注释,这份漏了同步点。
-  //    等一个只有登录后才渲染的东西,比 `waitForTimeout` 稳。
+  // must wait for the page to actually land before continuing — clicking
+  // submit only fires the request, and a fetch before the cookie lands
+  // returns a null principal, which looks like a rejected login but is
+  // actually a race. Waiting for something that only renders post-login is
+  // more reliable than a fixed timeout
   await expect(page.getByRole("navigation", { name: "主导航" })).toBeVisible();
 }
 
@@ -40,14 +46,17 @@ test("① member 经用户表登录,授权项目来自声明层 members", async 
   expect(serialized).toContain("shared-public");
 
   /*
-   * ★ ADR 0091 起,原来那条「listed-private 不该出现在 bob 身上」**翻转**了。
+   * An earlier assertion that a private-listed fixture should not appear
+   * for this user is reversed.
    *
-   * 它验的是 panel 侧 `scopeCockpit()` 的裁剪,而那层已塌成恒等 —— 裁剪回到唯一的一处:
-   * 私域出快照时按 principal 裁(`app/snapshot.py`)。本文件的 mock brain
-   * **不模拟那个**,它对谁都返回同一整份,所以这里断言"看不到"只能证明 mock 的行为。
-   *
-   * 跨用户隔离的真断言在私域侧(`selftest_recall_scope` / `selftest_scope_exhaustive` /
-   * `selftest_store_scope`)。这里改为钉住语义:**panel 是透传,不是第二个闸。**
+   * It used to verify the panel-side scoping layer, which has since
+   * collapsed to an identity function — scoping lives in exactly one place
+   * now, the private side scoping a snapshot by principal. This file's mock
+   * brain does not simulate that at all, returning the same full payload to
+   * everyone, so asserting "cannot see" here would only prove something
+   * about the mock. Real cross-user isolation is asserted on the private
+   * side. This instead pins the semantics: the panel is a passthrough, not
+   * a second gate.
    */
   expect(serialized, "panel 应原样透传大脑给的快照").toContain("listed-private");
 });
@@ -58,17 +67,19 @@ test("② 共享项目里看得见别人的活,且带归属徽标", async ({ pag
   const cockpit = await page.evaluate(async () => (await fetch("/api/cockpit")).json());
   const shared = cockpit.workitems?.find((w: { title: string }) => w.title === "shared workitem");
   expect(shared).toBeTruthy();
-  // ★ `created_by` 必须留着 —— 「只能看不能领」要先看得出这是谁的活。
-  //   W5 之前这个字段对 partner 是被置 null 的。
+  // created_by must stay present — "view only, cannot claim" requires
+  // first being able to tell whose work it is
   expect(shared.created_by).toBeTruthy();
   expect(String(shared.created_by.href)).toContain("founder");
 
   /*
-   * ★ ADR 0091:member 的 POST **不再按身份拒**。
+   * A member's POST is no longer rejected by identity.
    *
-   * 原断言是 `403 partner_read_only` —— 那是能力分级,而 0091 之后「已认证 = 全能力」。
-   * 现在这条动作会走到业务校验(mock 返回 400),而**不是**被身份闸挡下。
-   * 判据因此改成:**错误里不能再出现按身份拒的错误码**。
+   * The old assertion expected an identity-tiered 403 — capability
+   * splitting that no longer exists now that authenticated means full
+   * capability. This action now reaches business validation instead (the
+   * mock returns a 400), never blocked by an identity gate. The criterion
+   * is therefore that no identity-rejection error code appears at all.
    */
   const denied = await page.evaluate(async () => {
     const res = await fetch("/api/board/action", {
@@ -85,7 +96,7 @@ test("② 共享项目里看得见别人的活,且带归属徽标", async ({ pag
 test("③ 我的手:自助签发,明文只显示一次,可撤销", async ({ page }) => {
   await loginMember(page);
 
-  // 台账初始为空,且**永不**含 token 材料。
+  // the ledger starts empty and never carries token material
   const empty = await page.evaluate(async () => (await fetch("/api/hands")).json());
   expect(empty.hands).toEqual([]);
 
@@ -99,10 +110,10 @@ test("③ 我的手:自助签发,明文只显示一次,可撤销", async ({ page
   });
   expect(issued.ok).toBe(true);
   expect(issued.token_shown_once).toBe(true);
-  // 装机命令里有 token;它是这段明文的**唯一**出口。
+  // the install command carries the token — its one and only plaintext exit
   expect(issued.install_command).toContain("one-time-token-abc123");
 
-  // ★ 之后的任何一次列表都**不再**含那段明文 —— 关掉就没了。
+  // every subsequent listing never carries that plaintext again — once closed, it's gone
   const listed = await page.evaluate(async () => (await fetch("/api/hands")).json());
   expect(JSON.stringify(listed)).not.toContain("one-time-token-abc123");
   expect(listed.hands.map((h: { label: string }) => h.label)).toEqual(["mac-air"]);
@@ -112,7 +123,8 @@ test("③ 我的手:自助签发,明文只显示一次,可撤销", async ({ page
     return { status: res.status, body: await res.json() };
   });
   expect(revoked.status).toBe(200);
-  // 如实说出生效延迟 —— 不说的话人会点完立刻去试、发现还能用,以为撤销没生效。
+  // honestly states the propagation delay — without it, a person would
+  // click, immediately test, find it still works, and assume revocation failed
   expect(revoked.body.note).toContain("60");
 
   const after = await page.evaluate(async () => (await fetch("/api/hands")).json());
@@ -127,8 +139,10 @@ test("④ 激活页:错码与对码的两条路都走得通", async ({ page }) =
   await page.getByLabel("设定密码(至少 8 位)").fill("new-password-123");
   await page.getByLabel("再输一次").fill("new-password-123");
   await page.getByRole("button", { name: "激活并进入" }).click();
-  // 错码 / 过期 / 已用过在私域已收敛成同一个 invalid_invite(不给存在性 oracle),
-  // 前端也只给一句话 —— 三种情况的补救动作恰好相同:找发码的人要一张新的。
+  // wrong code, expired, and already-used are all collapsed on the private
+  // side into one invalid_invite response, avoiding an existence oracle,
+  // and the frontend gives one message too — the remedy is identical in
+  // all three cases: ask whoever issued it for a new one
   await expect(page.getByRole("alert")).toContainText("邀请码无效");
 
   await page.getByLabel("邀请码").fill("good-invite-code");
