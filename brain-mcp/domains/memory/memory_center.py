@@ -1,29 +1,36 @@
-"""brain-mcp · native/memory/memory_center —— 中心 Memory 空间的**业务层**。
+"""brain-mcp - native/memory/memory_center: the business layer above the
+central memory space.
 
-设计见 [`docs/design/memory-plane.md`](../../../docs/design/memory-plane.md)。
+## What this manages
 
-## 它管什么
+A companion module manages layout — how a path is assembled, how a ref
+is resolved; this module manages business rules — who can see it, who
+can write it, whether a write satisfies the contract. The underlying
+engine manages indexing, in its own module. The three layers are split
+deliberately — swapping engines only ever touches the third.
 
-`memory_space` 管**布局**(路径怎么拼、ref 怎么解),本模块管**业务**:
-谁能看、谁能写、写进去合不合契约。引擎(Basic Memory)管**索引**,在 `bm_engine`。
-三层分开是刻意的 —— 换引擎只动第三层。
+## Two separate axes, never merged
 
-## 两根轴,别合并(ADR 0091 §2)
-
-| 轴 | 落在 | 语义 | 本模块怎么用 |
+| axis | lives on | means | how this module uses it |
 |---|---|---|---|
-| **owner** | 每篇 frontmatter 的 `owner` | 这篇是**谁写的** | 只记录 + 写侧判 |
-| **visibility** | `project.members` | 谁能**看**这个项目 | 读写都先过它 |
+| owner | each document's own frontmatter | who wrote this | recorded only, and judged on the write side |
+| visibility | a project's members field | who can see this project at all | checked first, on both reads and writes |
 
-**可见性判据不另写第二份** —— 复用 `workitem_dispatch.OwnerResolver` 已经在用的
-`projects_registry.members_of()`,与 `work_next` / 快照裁剪同一条规则。
-在这里另写一份,就会出现"手读得到但座舱看不见"这种最难查的不一致。
+Visibility judgment is never reimplemented a second time here — it
+reuses the exact same lookup an existing ownership resolver already
+uses, the same rule applied to dispatch and snapshot trimming.
+Reimplementing it here would create the hardest kind of inconsistency
+to trace: a hand able to read something the cockpit can't see.
 
-## fail-closed 同貌
+## fail-closed presents identically
 
-看不见 · 不存在 · 语法不合 —— 三者一律 `MemoryNotFound`。
-能区分"没有这个项目"与"有但不给你看"本身就是一条信息泄漏(同 `scope.py` 纪律)。
-⚠️ 但**读门本身坏了 ≠ 对象不存在**:那是部署故障,原样上抛。
+Invisible, nonexistent, and malformed all present as the same not-found
+error. Being able to distinguish "this project doesn't exist" from "it
+exists but you can't see it" is itself an information leak, the same
+discipline applied to the scope module elsewhere.
+A broken read gate itself is not the same thing as a nonexistent
+object, though — that's a deployment failure, and propagates unchanged.
+
 """
 import io
 import os
@@ -31,8 +38,10 @@ import os
 from ports import PortSet
 import memory_space as SPACE
 
-MAX_BYTES = 262144          # 单次读上限,与 context_reader 的 byte budget 同量级
-MAX_WRITE_BYTES = 1048576   # 单篇正文上限:1 MiB。超了大概率是把二进制/日志当正文写
+MAX_BYTES = 262144          # per-read cap, the same order of
+# magnitude as the context reader's own byte budget
+MAX_WRITE_BYTES = 1048576   # per-document cap: 1 MiB. Exceeding it
+# usually means binary data or a log file got written as a document body
 _PORTS = PortSet(project_members=lambda slug: [])
 
 
@@ -41,37 +50,47 @@ def register_project_members(fn):
 
 
 class MemoryError_(Exception):
-    """基类。刻意不叫 `MemoryError`(那是 Python 内建的 OOM 异常)。"""
+    """The base class, deliberately not named to collide with Python's own
+built-in out-of-memory exception."""
 
 
 class MemoryNotFound(MemoryError_):
-    """缺席 / 无权 / 语法不合 —— 三者同貌(ADR 0078)。"""
+    """Raised identically for absent, unauthorized, or malformed — the
+three present the same way."""
 
 
 class MemoryRejected(MemoryError_):
-    """契约不过(frontmatter / 体积 / 单元名)。**与 not_found 不同貌**是对的:
-    这条是调用方自己写错了,告诉他错在哪不泄漏任何别人的东西。"""
+    """Raised when the contract itself is violated: frontmatter, size, or
+    unit naming. Deliberately presenting differently from not-found is
+    correct here — this means the caller made a mistake of their own,
+    and telling them exactly what's wrong leaks nothing belonging to
+    anyone else."""
 
 
-# ── 可见性 ───────────────────────────────────────────────────────────────────
+# visibility
 
 def _members_of(slug):
     try:
         return (_PORTS.get("project_members") or (lambda _slug: []))(str(slug or "")) or []
-    except Exception:  # noqa: BLE001 —— 声明层读不到 = 判不出,不猜
+    except Exception:  # noqa: BLE001 — an unreadable declaration
+    # layer means unresolvable, never guessed
         return []
 
 
 def can_see(project, principal):
-    """`principal` 能不能看这个项目的 Memory。
+    """Whether a principal can see this project's memory.
 
-    三档,与 `workitem_dispatch.visible()` 的第 ②③ 档逐字同构:
-      · 匿名 → 一律不可见
-      · 声明了 `members` → 必须在里面
-      · **没声明 `members` → 可见**(声明期的留白不是拒绝,0091 §2)
+    Three tiers, structurally identical to two of the tiers used by an
+    existing visibility check elsewhere: an anonymous caller is never
+    visible; a project with members declared requires being among them;
+    a project with members undeclared is visible — a declaration-time
+    gap is never a rejection.
 
-    ⚠️ 第三档是刻意的:今天 5 个声明项目里 0 个写了 `members`,读成空集会让
-    每个项目的 Memory 对所有人消失。想隔离就去项目声明里写 `members` —— 一处声明立刻生效。
+    The third tier is deliberate: today, zero of five declared projects
+    have members set, and reading that as an empty set would make every
+    project's memory disappear for everyone. Anyone wanting isolation
+    writes members into that project's own declaration — one
+    declaration, effective immediately.
     """
     who = str(principal or "").strip()
     if not who:
@@ -89,13 +108,15 @@ def _guard(project, principal):
         raise MemoryNotFound("not_found")
 
 
-# ── 读 ───────────────────────────────────────────────────────────────────────
+# reads
 
 def read(ref, principal, *, byte_budget=MAX_BYTES):
-    """`work://<project>/<unit>[/<file>]` → 正文(或目录清单)。
+    """Resolves a work ref into a document body, or a directory listing.
 
-    目录 ref 返回**清单**,文件 ref 返回**正文** —— 与 `context_reader._work_ref` 同形,
-    因为它们读的是同一批文件;那边是 MCP Resource 面,这边是业务面。
+    A directory ref returns a listing; a file ref returns the body —
+    matching the shape of an equivalent MCP resource-layer function
+    exactly, since they read the same underlying files; that one is the
+    MCP resource surface, this one is the business surface.
     """
     parsed = SPACE.parse_work_ref(ref)
     if parsed is None:
@@ -106,9 +127,12 @@ def read(ref, principal, *, byte_budget=MAX_BYTES):
     if path is None or not os.path.exists(path):
         raise MemoryNotFound("not_found")
     if os.path.isdir(path):
-        # ⚠️ 两侧都过 `realpath`:`SPACE.resolve()` 走 `Path.resolve()`(会展开 Windows 的
-        #    8.3 短名与符号链接),而 `iter_documents` 走 `os.walk` 的原始拼接 ——
-        #    不归一就会在**恰好含短名的路径上**静默返回空清单(temp 目录就是这种)。
+        # both sides pass through a real-path resolution: one path
+        # resolves symbolic links and legacy short-name forms, while
+        # directory iteration walks with raw string concatenation
+        # instead — without normalizing both, a path that happens to
+        # contain a short name would silently return an empty listing,
+        # exactly what a temp directory path can look like
         base = os.path.realpath(path) + os.sep
         names = sorted(
             os.path.relpath(os.path.realpath(full), os.path.realpath(path)).replace(os.sep, "/")
@@ -128,7 +152,7 @@ def read(ref, principal, *, byte_budget=MAX_BYTES):
             "unit": unit, "front": SPACE.read_frontmatter(path)}
 
 
-# ── 写 ───────────────────────────────────────────────────────────────────────
+# writes
 
 def _render(front, body):
     import yaml
@@ -139,10 +163,15 @@ def _render(front, body):
 
 
 def write(ref, principal, *, body, front=None, engine=None):
-    """写一篇。**owner 由调用者身份决定,不由入参自称。**
+    """Writes one document. owner is decided by the caller's own identity,
+    never taken from a self-declared parameter.
 
-    这是 `tenancy.md` §7 那条教训的直接应用:会话工具原本把 owner 作为调用方传参,
-    修法是**把参数删掉**而不是加校验 —— 加了校验参数还在,签名仍然诱导下一个人照抄。
+    A direct application of a lesson learned elsewhere: an earlier
+    session tool used to accept owner as a caller-supplied parameter,
+    and the fix was removing the parameter entirely rather than adding
+    validation on top of it — validation alone would leave the
+    parameter in the signature, still inviting the next person to copy
+    the same mistake.
     """
     who = str(principal or "").strip()
     if not who:
@@ -160,7 +189,8 @@ def write(ref, principal, *, body, front=None, engine=None):
         raise MemoryRejected("body exceeds %d bytes" % MAX_WRITE_BYTES)
 
     front = dict(front or {})
-    front["owner"] = who                     # ← 永远盖掉入参,见 docstring
+    front["owner"] = who                     # always overwrites
+    # whatever was passed in, per the docstring above
     front.setdefault("tier", 1)
     front.setdefault("workitem_ref", "workitem://%s/%s" % (project, unit.split("-", 1)[0]))
     errors = SPACE.frontmatter_errors(front)
@@ -176,10 +206,12 @@ def write(ref, principal, *, body, front=None, engine=None):
             "tier": front["tier"]}
 
 
-# ── 搜 ───────────────────────────────────────────────────────────────────────
+# search
 
 def search(query, principal, *, project=None, limit=20, engine=None):
-    """全文搜。结果**逐条过可见性** —— 引擎不认识 owner,闸在这一层(memory-plane §5 边界一)。"""
+    """Full-text search. Every result is filtered by visibility individually
+— the underlying engine has no notion of owner, so this layer is where
+the gate has to live."""
     scope = visible_projects(principal)
     if project is not None:
         if not can_see(project, principal):
@@ -196,10 +228,10 @@ def _engine():
     return bm_engine.engine()
 
 
-# ── 单元 ─────────────────────────────────────────────────────────────────────
+# units
 
 def create_unit(project, unit, principal, *, engine=None):
-    """建一个单期 Context 单元(目录骨架)。幂等。"""
+    """Creates a single Context unit — its directory skeleton. Idempotent."""
     _guard(project, principal)
     if not SPACE.is_unit(unit):
         raise MemoryRejected("bad unit name: %r" % unit)
@@ -215,15 +247,18 @@ def list_units(project, principal):
             "units": [SPACE.unit_ref(project, u) for u in SPACE.units(project)]}
 
 
-# ── 手侧 cache 下发 ──────────────────────────────────────────────────────────
+# distributing a hand-side cache
 
 def cache_dir(project, unit=None, base=None):
-    """手侧可丢弃工作副本的落点。
+    """The landing spot for a hand's own disposable working copy.
 
-    **名字里带 `cache` 是刻意的** —— 目录名要自己说出它不是真相。
-    此前那个位置叫 `~/.oc/work`,而"work"读起来像"我的工作在这儿",于是它
-    真的变成了手侧第一份不可重建的真相(ADR 0096 的已知代价)。改名不是洁癖:
-    一个叫 cache 的目录,人不会犹豫要不要删。
+    Carrying the word cache in the name is deliberate — a directory's
+    own name should announce that it isn't ground truth. The old
+    location was named as though it held someone's actual work, and
+    that name made it read like "my work lives here" — so it genuinely
+    became the hand side's first piece of unrecoverable state, a known
+    cost of an earlier decision. Renaming it isn't fastidiousness: a
+    directory called cache is one a person won't hesitate to delete.
     """
     root = base or os.environ.get("OC_CACHE_ROOT") or os.path.join(
         os.path.expanduser("~"), ".oc", "cache")
@@ -234,13 +269,18 @@ def cache_dir(project, unit=None, base=None):
 
 
 def export_cache(project, principal, *, unit=None, base=None):
-    """把这个 principal 看得见的单元下发成本地 cache。
+    """Distributes whichever units this principal can see into a local cache.
 
-    **按可见性下发,不是全量拷贝** —— 中心按 `project.members` 判,手上因此
-    物理上就不存在别人的东西。这是"暴露机被攻陷也没有真相"那条的兑现方式。
+    Distributed by visibility, never a full copy — the center judges by
+    a project's own members, so someone else's material physically
+    doesn't exist on this hand's disk at all. This is how the
+    "compromising an exposed machine reveals no ground truth" property
+    is actually delivered.
 
-    幂等:整份覆盖。cache 是可丢弃的,没有"合并本地改动"这回事 ——
-    本地改动要生效必须经 `memory_doc_write` 回中心(memory-plane.md §6)。
+    Idempotent: the whole cache is overwritten each time. A cache is
+    disposable, and there's no such thing as merging a local edit — a
+    local edit only takes effect once it's written back to the center
+    through the write path.
     """
     _guard(project, principal)
     written, target_root = [], cache_dir(project, base=base)
@@ -260,7 +300,8 @@ def export_cache(project, principal, *, unit=None, base=None):
             with io.open(destination, "w", encoding="utf-8", newline="\n") as dst:
                 dst.write(text)
             written.append(destination)
-    # 一张说明牌,防止有人把 cache 当成可提交的工作目录。
+    # a plain notice, to keep someone from mistaking the cache for a
+    # working directory meant to be committed
     if written:
         io.open(os.path.join(target_root, "README-CACHE.md"), "w",
                 encoding="utf-8", newline="\n").write(
