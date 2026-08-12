@@ -11,7 +11,7 @@ import tempfile
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, os.path.dirname(HERE))
 import _paths  # noqa: F401,E402
-sys.path.insert(0, os.path.dirname(os.path.dirname(HERE)))   # 仓根:公民在这里
+sys.path.insert(0, os.path.dirname(os.path.dirname(HERE)))   # repo root: the citizen lives here
 from domain import ConflictError, InvariantError  # noqa: E402
 from workitem_errors import WorkItemError, WorkItemValidationError  # noqa: E402
 from workitem_service import WorkItemService  # noqa: E402
@@ -27,7 +27,7 @@ class FakeKanban:
         self.cancel_error = None
 
     def ensure_board(self, slug):
-        """`bind_root` 建卡前的板初始化(ADR 0112 收尾复查补的一步)。假板永远"已存在"。"""
+        """Board initialization that `bind_root` needs before creating a card (a step added during final review). The fake board always reports as "already exists"."""
         return {"ok": True, "already": True}
 
     def find_by_created_by(self, marker, board=None, include_archived=True):
@@ -109,14 +109,18 @@ def make_service(root, kanban, artifact_loader=None, receipt_writer=None):
 
 
 def _citizen(service):
-    """把公民接到这份 service 上,**用线上那一套接线**(`app/wiring.wire_workitem_citizen`)。
+    """Wire the citizen to this service, using the exact same production
+    wiring (`app/wiring.wire_workitem_citizen`).
 
-    ★ 2026-08-10 · G8:`workitem_service.{accept,cancel}` 与
-    `workitem_operations.{accept,cancel}` 已删,继任者是
-    `workitem.manager.workitem_{accept,cancel}`(@transition)。
+    * `workitem_service.{accept,cancel}` and
+    `workitem_operations.{accept,cancel}` have been deleted; the
+    successor is `workitem.manager.workitem_{accept,cancel}`
+    (@transition).
 
-    端口是**进程级**的,所以每次换 service 都要重接一次 —— 本文件有五份
-    service(各带自己的临时 store / 假看板 / 假回执),用之前先接。
+    The ports are **process-level**, so every time the service changes
+    they must be rewired -- this file has five separate services (each
+    with its own temp store / fake board / fake receipts), and each
+    must be wired before use.
     """
     import wiring                                              # noqa: PLC0415
     wiring.wire_workitem_citizen(service=service)
@@ -125,7 +129,7 @@ def _citizen(service):
 
 
 def _wire(service):
-    """接线后把 service 原样返回,好写成 `_wire(svc).create_with_root(...)`。"""
+    """After wiring, returns the service unchanged, so callers can chain it as `_wire(svc).create_with_root(...)`."""
     _citizen(service)
     return service
 
@@ -135,7 +139,7 @@ def _artifact_ref(item):
 
 
 def _unbind(service, item):
-    """把一条已绑的 WorkItem 复位成"未绑" —— 只动 `runtime`,别的不碰。"""
+    """Reset an already-bound WorkItem back to "unbound" -- only touches `runtime`, nothing else."""
     ref = "workitem://one-creator/%s" % item["id"]
     row = copy.deepcopy(service.store.get(ref))
     row["runtime"] = {"board_ref": row["runtime"]["board_ref"], "root_card_ref": None,
@@ -153,7 +157,7 @@ def main():
         item = result["workitem"]
         ref = "workitem://one-creator/%s" % item["id"]
         assert item["runtime"]["binding_state"] == "bound"
-        # Board 与 Context/Storage Work Unit 共用同一 project/unit。
+        # The Board and the Context/Storage Work Unit share the same project/unit.
         assert item["runtime"]["board_ref"] == item["context"]["root_ref"].replace(
             "work://", "kanban://", 1)
         assert item["runtime"]["root_card_ref"] == "%s/41" % item["runtime"]["board_ref"]
@@ -183,8 +187,11 @@ def main():
                 _citizen(cancel_runtime).invoke(
                     "workitem_cancel", cancel_ref, cancel_item["revision"])
                 raise AssertionError("truncated graph must not commit cancellation")
-            # 公民抛 `ConflictError`(旧实现是 `WorkItemError`)——「执行态与本次迁移
-            # 不一致」,不是"服务挂了";见 domain kernel 选测 ⑩ 那道异常族闸。
+            # The citizen raises `ConflictError` (the old implementation
+            # raised `WorkItemError`) -- meaning "the execution state
+            # doesn't match this transition," not "the service is
+            # broken"; see check 10 in the domain kernel selftest's
+            # exception-family gate.
             except ConflictError:
                 pass
             assert cancel_runtime.store.get(cancel_ref)["status"] == "active"
@@ -196,8 +203,11 @@ def main():
         try:
             kanban2 = FakeKanban()
             runtime2 = make_service(root2, kanban2)
-            # 同 marker 那段:这里要的前置是**卡已落、manifest 还没绑**。
-            # 公民建完必然已绑,所以照常建再把 runtime 与假看板复位。
+            # Same as the marker section above: the precondition needed
+            # here is **the card already exists but the manifest is not
+            # yet bound**. The citizen always binds as part of creation,
+            # so create normally and then reset the runtime and fake
+            # board back to unbound.
             pending = _wire(runtime2).create_with_root(
                 draft(), request_id="a19d5d27-36fc-4e7f-b300-620cc6816f44")["workitem"]
             _unbind(runtime2, pending)
@@ -220,13 +230,21 @@ def main():
             try:
                 marker_kanban = FakeKanban()
                 marker_runtime = make_service(marker_root, marker_kanban)
-                # ★ 2026-08-10 · G8:`workitem_service.create`(建而**不绑**)已删,
-                #   而公民的 `workitem_create` 建完必然顺手 bind_root。
-                #   这一段要的前置恰恰是**未绑**的 WorkItem —— 它测的是
-                #   `bind_root` 自己遇到坏 marker 时 fail-closed,那条路
-                #   (`_replace_runtime`)刻意没迁,得留着能测。
-                #   所以:照常建(会绑一次),再把 runtime 与假看板**复位**成未绑,
-                #   把前置逐字还原出来。比另留一个"建而不绑"的后门诚实。
+                # `workitem_service.create` (create **without** binding)
+                #   has been deleted, and the citizen's `workitem_create`
+                #   always binds root as part of creation. What this
+                #   section needs as a precondition is exactly an
+                #   **unbound** WorkItem -- it's testing `bind_root`'s
+                #   own fail-closed behavior when it hits a bad marker,
+                #   and that code path (`_replace_runtime`) was
+                #   deliberately left un-migrated so it could still be
+                #   tested.
+                #   So: create it normally (which binds it once), then
+                #   **reset** the runtime and fake board back to
+                #   unbound, reconstructing the precondition
+                #   byte-for-byte. More honest than leaving behind a
+                #   separate "create without binding" back door just
+                #   for this test.
                 marker_item = _wire(marker_runtime).create_with_root(
                     draft(), request_id=("dd34f4aa-0d48-49db-b9d3-0c0839f4d71a"
                                          if marker_case == "archived"
@@ -321,9 +339,12 @@ def main():
                 _citizen(empty_runtime).invoke(
                     "workitem_accept", empty_ref, empty_artifact_ref, empty_item["revision"])
                 raise AssertionError("empty Artifact Index must not be accepted")
-            # 这条的校验在 **brain-mcp 侧**的 `artifact_index` 端口里
-            # (`wiring._validated_index` 跑 Artifact Index 自己的 schema 闸),
-            # 所以仍是 `WorkItemValidationError` —— 不是所有拒绝都来自公民。
+            # This particular validation lives in the `artifact_index`
+            # port on the **brain-mcp side**
+            # (`wiring._validated_index` runs Artifact Index's own
+            # schema gate), so it still raises
+            # `WorkItemValidationError` -- not every rejection
+            # originates from the citizen.
             except WorkItemValidationError:
                 pass
             assert empty_runtime.store.get(empty_ref)["status"] == "active"
