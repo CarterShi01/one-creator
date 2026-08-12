@@ -1,103 +1,126 @@
 /**
- * 行动面(Action Plane)契约 —— 权威设计见 `one-creator/docs/design/action-plane.md`。
+ * The action plane contract.
  *
- * ⚠️ **不要裸用 `Action` 命名**(设计文档 §2):这套契约里 `action` 已被占三处 ——
- * `UiActionCall`(浏览器效果)、`MessageAction`(消息上的放行按钮)、`semantic.kind: "action"`
- * (语义目录里的系统动作卡)。展示名叫「行动 / Action」,标识符一律 `act` / `ActionFlow`。
+ * Never use bare `Action` naming: `action` is already claimed three ways
+ * elsewhere in this contract set (UI effects, message-attached buttons, and
+ * semantic-catalog system-action cards). The display name is "Action"; the
+ * identifier is always `act`/`ActionFlow`.
  *
- * ## 三层模型(设计文档 §3)
+ * A three-layer model:
  *
  * ```text
- * L2  会话 Session      长周期容器 · 可挂靠对象 · 有历史        → session.ts
- * L1  行动 ActionFlow   引导流程 = prompt + skill + 编排        → 本文件
- * L0  工具 Tool         原子能力,**权限只在这一层**            → bot-tool.ts
+ * L2  Session      a long-lived container, may attach to an object, has history
+ * L1  ActionFlow   a guided flow: prompt + skill + orchestration
+ * L0  Tool         an atomic capability; permission lives only here
  * ```
  *
- * 每一层只是下一层的编排。三条推论:
+ * Each layer only orchestrates the next. Three consequences: capturing a
+ * thought is not its own kind of write, it is the thinnest wrapper around one
+ * L0 tool, with note_kind as that tool's parameter, not a property of the
+ * action; one session may run several ActionFlows, since an action is not a
+ * session's type but one invocation within it; and permission auditing happens
+ * only at L0 — the action catalog can grow to fifty entries without widening
+ * the attack surface at all, since every action can only pick from existing L0
+ * tools.
  *
- * 1. 「记录杂思」不是一种写,它是 `notebook.capture`(L0)最薄的一层包装;
- *    `note_kind` 是**工具的参数**,不是行动的属性。
- * 2. 一个 session 里可以跑多个 ActionFlow —— 行动不是会话的类型,是会话里的一次调用。
- * 3. **权限审计只在 L0 做。** 行动长到 50 个,攻击面也不涨一分 —— 它们只能从 L0 工具里挑。
+ * Three hard rules:
  *
- * ## 三条铁律(设计文档 §3.1)
- *
- * ① **出口契约:没有落点的行动不许存在。** 落成可机检断言 = `commits` 非空,或 `advisory: true`;
- *    二者皆无 → `assertActionFlows()` 在构建期报错。防的是"聊爽了关掉,系统里什么都没发生"。
- * ② **canvas 是「未落盘的提案」,不是编辑器。** 一旦 commit,正文归属转移到私域,cockpit 不再持有。
- * ③ **不因为多了入口就多一套写权限。** 行动是新入口,不是新权限 —— 故 `tools` 只能引用既有 L0 工具 id。
+ * 1. Exit contract: an action with no landing point must not exist. This is a
+ *    checkable build-time assertion — either `commits` is non-empty or
+ *    `advisory: true` is set, or `assertActionFlows()` fails the build. This
+ *    guards against a conversation that ends with nothing having happened in
+ *    the system.
+ * 2. The canvas is an unpersisted proposal, not an editor. Once committed,
+ *    ownership of the body transfers to the private side; the cockpit no
+ *    longer holds it.
+ * 3. More entry points does not mean more write permission. An action is a new
+ *    entry point, not a new permission, so `tools` may only reference existing
+ *    L0 tool ids.
  */
 
 import type { NavKey } from "./surface.js";
 import type { SemanticAudience, SemanticDomain } from "./semantic.js";
 
 /**
- * 一次行动在哪个运行时跑。**显式声明,不靠模型猜**(设计文档 §5.7)——
- * 「本地答还是转后台」做不好体验就崩:该转没转 → 答得浅;不该转硬转 → 干等 40 秒。
+ * Which runtime one action runs on, declared explicitly rather than guessed by
+ * a model — getting local-vs-background wrong breaks the experience either
+ * way: not offloading means a shallow answer, offloading unnecessarily means a
+ * long silent wait.
  *
- * · `panel`  —— 这一屏之内答完,秒级。不需要"记住"的都归这里。
- * · `hermes` —— 需要多轮 + 记忆 + 技能,十秒到分钟级,经 brain-mcp 中继到 Gateway `/v1/runs`。
+ * `panel` answers within this screen, in seconds; anything not needing to be
+ * remembered belongs here. `hermes` needs multiple turns, memory, and skills,
+ * taking seconds to minutes, relayed through brain-mcp to the gateway.
  *
- * 📌 **ADR 0088 已决定把这个轴改名为 `deterministic | agent`**(语义从「哪台机跑 LLM」
- * 变成「要不要模型」),但**刻意与编排器退役同批落地**,不在本轮改。两条理由:
- *   ① Panel 编排器还在跑,`panel` 这个值**今天仍然是真的** —— 提前改名等于换一个方向说假话;
- *   ② 本枚举被 `contract/session.ts` 复用,而私域 `native/sessions` 的闭集是
- *      `("panel","hermes") else "panel"` —— 一个**静默回落**。单改 TS 侧会让所有会话被
- *      悄悄存成 `panel`、读回来又不在闭集里,正是本仓刚付过一次代价的那类跨语言漂移。
- *      改名要**两侧同批 + 迁移存量行**。
+ * This axis is planned to be renamed once the semantics shift from "which
+ * machine runs the LLM" to "does it need a model at all", but that lands
+ * together with the orchestrator's retirement, not before — renaming early
+ * would tell a false story in the other direction while the panel
+ * orchestrator is still running, and this enum is reused by session.ts, whose
+ * private-side counterpart silently falls back to `panel` for anything
+ * unrecognized. Changing one side alone would silently mis-store every
+ * session. The rename must land on both sides together, with existing rows
+ * migrated.
  */
 export const ACTION_RUNTIMES = ["panel", "hermes"] as const;
 export type ActionRuntime = (typeof ACTION_RUNTIMES)[number];
 
 export interface ActionFlowDescriptor {
   schema_version: 1;
-  /** 稳定标识,形如 `notebook.capture` / `project.create` / `idea.appraise`。 */
+  /** A stable id, e.g. `notebook.capture` / `project.create` / `idea.appraise`. */
   id: string;
   label: string;
-  /** 复用既有九域,**不发明新分类**。 */
+  /** Reuses the existing nine domains; no new category is invented. */
   domain: SemanticDomain;
-  /** 在哪些视图置顶。复用 panel 编译 manifest 时已有的"按当前视图收窄"机制。 */
+  /** Which views pin it to the top, reusing the existing per-view narrowing
+  mechanism from manifest compilation. */
   affinity: NavKey[];
-  /** 一句话:什么时候用它。同时是给 LLM 的选择依据,所以要写得像人话。 */
+  /** One line: when to use it. Also the LLM's basis for choosing it, so it must
+  read like natural language. */
   when: string;
   runtime: ActionRuntime;
   /**
-   * 这次行动的**引导 prompt**。`runtime: "hermes"` 时必填(构建期断言)。
+   * This action's guiding prompt. Required (checked at build time) when
+   * `runtime: "hermes"`.
    *
-   * ★ 为什么现在才有这个字段(ADR 0088 §4):本文件开头写着
-   * 「L1 行动 ActionFlow 引导流程 = **prompt + skill + 编排**」,但此前 descriptor 里
-   * 根本没有 prompt —— 那段 prompt 一直由 Panel 编排器**隐式合成**
-   * (`ACTION_FLOW_CATALOG.find(...).tools` → manifest → SYSTEM)。编排器一退役,
-   * 「把 flow 编译成 prompt」这一环就没有落点,所以必须显式化。
+   * This field was missing until the orchestrator's prompt compilation had to
+   * be replaced: previously the prompt was synthesized implicitly by the panel
+   * orchestrator. Once that retires, compiling a flow into a prompt has
+   * nowhere to happen unless it is made explicit here.
    *
-   * ⚠️ 它是**构建期闭集的一部分**(§7.1「不可运行时增删改」):能运行时注册行动 =
-   * 任意 prompt 注入面。故加这个字段不扩攻击面 —— 前提是永远不给它开运行时写入。
+   * Part of the build-time closed set — runtime registration of an action
+   * would be an arbitrary prompt-injection surface, so this field must never
+   * gain a runtime write path.
    */
   prompt?: string;
   /**
-   * 交给后台时激活的 skill(复用 `team/core/skills/` 既有的,**不新建概念**)。
-   * 与 `prompt` 的分工:prompt 说「这一次要干什么」,skill 说「按哪套方法论干」。
+   * The skill activated when handed to the background, reusing an existing one
+   * rather than a new concept. `prompt` says what to do this time, `skill`
+   * says by what methodology.
    */
   skill?: string;
-  /** 编排哪些 L0 工具(读 + 写都在这)。必须是 `BOT_TOOLS` 里已存在的 id。 */
+  /** Which L0 tools it orchestrates (both read and write). Must be an existing
+  id from `BOT_TOOLS`. */
   tools: readonly string[];
-  /** `tools` 里 `effect: "write"` 的子集 = 这次行动的出口。 */
+  /** The subset of `tools` with `effect: "write"`, the action's exit. */
   commits: readonly string[];
-  /** `commits` 为空时**必须**显式声明(纯引导/解释型),否则构建期报错。 */
+  /** Required explicitly when `commits` is empty (a pure guidance/explanation
+  action), or the build fails. */
   advisory?: true;
-  /** 谁看得见。partner 只拿到 `partner` 子集(设计文档 §7.1)。 */
+  /** Who can see it; a partner gets only the partner subset. */
   audiences: readonly SemanticAudience[];
   /**
-   * 零摩擦直提:跳过「① 澄清 → ② 草稿 → ③ 确认」三段,输入即 commit。
-   * 只给「记录杂思」这类**不需要引导**的行动 —— 摩擦决定 capture 会不会被用(设计文档 §4.1)。
+   * Zero-friction direct submission: skips clarify → draft → confirm, input
+   * commits immediately. Reserved for actions like capturing a thought that
+   * need no guidance — friction decides whether capture gets used at all.
    */
   direct_commit?: true;
 }
 
 /**
- * 构建期不变量。三条都对应设计文档里一条铁律,漏了会在运行时变成"看起来能用但什么都没发生"。
- *
- * 放在契约层而不是 panel,是因为 web 与 panel 都读这张表 —— 谁先加载谁先发现。
+ * Build-time invariants, each matching one hard rule; missing one becomes,
+ * at runtime, "looks usable but nothing happens". Placed in the contract
+ * layer rather than the panel, since both web and panel read this table and
+ * whichever loads first catches a violation.
  */
 export function assertActionFlows(
   flows: readonly ActionFlowDescriptor[],
@@ -109,7 +132,7 @@ export function assertActionFlows(
     if (seen.has(flow.id)) throw new Error(`ActionFlow id 重复:${flow.id}`);
     seen.add(flow.id);
 
-    // ① 出口契约
+    // rule 1: the exit contract
     if (flow.commits.length === 0 && flow.advisory !== true) {
       throw new Error(
         `ActionFlow ${flow.id} 既没有 commits 也没声明 advisory —— ` +
@@ -120,7 +143,8 @@ export function assertActionFlows(
       throw new Error(`ActionFlow ${flow.id} 同时有 commits 与 advisory,语义矛盾`);
     }
 
-    // ③ 不新增写权限:出口必须是既有 L0 写工具,行动不能凭空发明一条写路
+    // rule 3: no new write permission — the exit must be an existing L0 write
+    // tool, an action cannot invent a write path
     for (const tool of flow.tools) {
       if (!knownToolIds.has(tool)) {
         throw new Error(`ActionFlow ${flow.id} 引用了不存在的 L0 工具:${tool}`);
@@ -138,23 +162,26 @@ export function assertActionFlows(
       }
     }
 
-    // 零摩擦直提只对单出口成立:多出口意味着要选,选就是引导,引导就不是零摩擦
+    // direct submission only holds for a single exit: multiple exits mean a
+    // choice, a choice is guidance, and guidance is not zero-friction
     if (flow.direct_commit && flow.commits.length !== 1) {
       throw new Error(`ActionFlow ${flow.id} 声明了 direct_commit,但出口不唯一`);
     }
 
-    // ④ 交后台的行动必须自带 prompt(ADR 0088 §4)。
-    //    Panel 编排器退役后没有任何一处还能替它合成 —— 漏了不会报错,只会在生产上
-    //    变成"把一句空指令送进后台",那正是本仓最怕的那类**看上去还在跑**的失败。
-    //    现在就立这道闸(而不是等退役那天),是为了让退役变成纯删除:届时 catalog 里
-    //    每条 hermes 行动都已经自带 prompt,不必在拆编排器的同时补内容。
+    // rule 4: an action handed to the background must carry its own prompt. Once
+    //    the panel orchestrator retires, nothing synthesizes it anymore — missing
+    //    one would not error, it would send an empty instruction to the
+    //    background in production, exactly the "looks like it's still running"
+    //    failure this repo fears most. This gate is raised now, before
+    //    retirement, so retiring the orchestrator becomes a pure deletion.
     if (flow.runtime === "hermes" && !flow.prompt?.trim()) {
       throw new Error(
         `ActionFlow ${flow.id} 是 runtime:"hermes" 却没有 prompt —— ` +
           "编排器退役后没有别处能合成它(ADR 0088 §4)",
       );
     }
-    // 反向:零模型的行动不该带 prompt,带了说明 runtime 标错了(便宜,防悄悄漂回去)
+    // the reverse: a zero-model action should carry no prompt; one present means
+    // runtime is mislabelled
     if (flow.runtime === "panel" && flow.prompt) {
       throw new Error(
         `ActionFlow ${flow.id} 是 runtime:"panel" 却带了 prompt —— ` +
@@ -164,7 +191,8 @@ export function assertActionFlows(
   }
 }
 
-/** 按 principal 与当前视图排序 —— 亲和视图置顶,其余按 id 稳定排序(设计文档 §3.4①)。 */
+/** Sorted by principal and the current view: affinity view pinned first, the
+ rest sorted stably by id. */
 export function rankActionFlows(
   flows: readonly ActionFlowDescriptor[],
   audience: SemanticAudience,
@@ -180,7 +208,8 @@ export function rankActionFlows(
     .map((item) => item.flow);
 }
 
-/** 一次行动运行的公开形状。状态机**复用 `BotRunView`**,这里只记"哪次运行属于哪个行动"。 */
+/** The public shape of one action run. The state machine reuses `BotRunView`;
+ this only records which run belongs to which action. */
 export interface ActionFlowRunRef {
   flow_id: string;
   run_id: string;
@@ -188,31 +217,40 @@ export interface ActionFlowRunRef {
 }
 
 /**
- * ## 行动目录(构建期静态闭集)
+ * The action catalog: a build-time static closed set.
  *
- * 放在契约层而不是 panel,有两个理由:
- * 1. **web 与 panel 都要读它** —— panel 负责按 principal 过滤后下发,web 在离线开发时直接读;
- *    两处各抄一份必然漂移,而漂移的表现是"线上有这个按钮、离线没有",最难查。
- * 2. 它就是**共享词汇**,和 `INTENT_TARGETS` / `NAV_KEYS` 同性质。
+ * Placed in the contract layer rather than the panel for two reasons: both web
+ * and panel read it — the panel filters and serves it by principal, web reads
+ * it directly offline, and two copies would inevitably drift in the hardest
+ * way to notice, a button present in production but missing offline; and it is
+ * shared vocabulary, the same kind of thing as the intent targets or nav keys.
  *
- * ⚠️ **不可运行时增删改。** 参照物是 cron:那边的 `prompt` 是自由文本,而行动面是
- * 完全同构的问题 —— 每个行动背后同样是一段 prompt + skill。能运行时注册行动 =
- * 任意 prompt 注入面。校验在 panel(`actions/registry.ts`),因为只有那里能看到 L0 工具表。
+ * No runtime addition, deletion, or modification: the same problem shape as
+ * cron, where every action carries a prompt plus a skill behind it, and
+ * runtime registration would be an arbitrary prompt-injection surface.
+ * Validation lives in the panel's registry, the only place that can see the L0
+ * tool table.
  *
- * 📌 cron 的写面已经开给 founder 座舱(`CRON_INTENTS`,自由 prompt),那是一个**知情取舍**,
- * 靠"永不进 Bot 面 + 只 founder 座舱"兜。**别拿它当先例**给这里松绑:cron 的表单背后是人在
- * 逐个填,而行动目录是给 Bot 挑的 —— 让 LLM 能注册行动,才是真正的自复制注入面。
+ * cron's write surface is already open to the founder cockpit with free-text
+ * prompts, but that is an informed trade-off held up by never reaching the bot
+ * surface and being founder-cockpit-only. Do not treat it as precedent for
+ * relaxing this one: cron's form is filled in by a person one field at a time,
+ * while the action catalog is chosen from by a bot — letting an LLM register
+ * actions is the actual self-replicating injection surface.
  */
 export const ACTION_FLOW_CATALOG: readonly ActionFlowDescriptor[] = [
-  // ── 记录杂思 ────────────────────────────────────────────────────────────
+  // ── Capture a thought ──────────────────────────────────────────────────
   //
-  // **零摩擦是硬要求**,否则 capture 必死:不要标题、不要 slug、不要确认弹窗、不要选分类。
-  // 敲完回车走人 —— 故 `direct_commit`,跳过三段引导。
+  // Zero friction is a hard requirement, or capture dies: no title, no slug, no
+  // confirmation dialog, no category to pick — type and hit enter, hence
+  // direct_commit, skipping all three guidance steps.
   //
-  // 唯一自动带的是当时的上下文(`BotContext` 里已有 view + selection,是免费的):
-  // 三周后翻到这条,你还知道当时在看什么。
+  // The only thing auto-attached is the context at the time (view plus
+  // selection, already free in BotContext), so three weeks later you still
+  // know what you were looking at.
   //
-  // partner 也给 —— 让协作者随手丢想法价值很高、风险很低(隔离目录 + 强制署名 + 只写不读)。
+  // Given to a partner too: a collaborator dropping a thought is high value,
+  // low risk — isolated directory, forced attribution, write-only.
   {
     schema_version: 1,
     id: "notebook.capture.fleeting",
@@ -227,16 +265,19 @@ export const ACTION_FLOW_CATALOG: readonly ActionFlowDescriptor[] = [
     direct_commit: true,
   },
 
-  // ── 新建项目 ────────────────────────────────────────────────────────────
+  // ── Create a project ───────────────────────────────────────────────────
   //
-  // 写路**已经存在**(`intent{target:project}`),这个行动只是给它一个引导壳:
-  // 把「我想做个 X」变成填好 slug/title/content/area/category/goals 的结构化提案。
+  // The write path already exists; this action is only a guided shell around
+  // it, turning "I want to do X" into a structured proposal with slug/title/
+  // content/area/category/goals filled in.
   //
-  // ⚠️ `exposure` / `budget` / `status` 刻意不在 intent 契约里(ADR 0071 §4 / 0073 裁决 D),
-  // 引导流程也**不许**"帮用户想起来"这些字段。
+  // exposure/budget/status are deliberately absent from the intent contract,
+  // and the guidance flow must not "helpfully remind the user" of them either.
   //
-  // ① 澄清阶段的纪律:**能从 snapshot 推的绝不问** —— area/category/关联 goal 都该是预填下拉。
-  // 问题数量就是这个面的摩擦,摩擦决定它会不会被用。
+  // Clarification discipline: never ask what can be inferred from the
+  // snapshot — area/category/related goal should all be pre-filled dropdowns.
+  // Question count is this surface's friction, and friction decides whether
+  // it gets used.
   {
     schema_version: 1,
     id: "project.create",
@@ -244,22 +285,27 @@ export const ACTION_FLOW_CATALOG: readonly ActionFlowDescriptor[] = [
     domain: "project",
     affinity: ["act", "projects", "goals", "map"],
     when: "有一件要持续投入的事,需要在 OC 里立成项目并归到某个领域。",
-    // 零模型:area/category/关联 goal 全从 snapshot 预填成下拉,没有一个字段需要模型去想。
+    // zero model: area/category/related goal are all pre-filled dropdowns from
+    // the snapshot, with no field needing the model to think
     runtime: "panel",
     tools: ["context.read", "declaration.upsert"],
     commits: ["declaration.upsert"],
     audiences: ["founder"],
   },
 
-  // ── idea 论证(必须分岔)─────────────────────────────────────────────────
+  // ── Idea appraisal (must branch) ───────────────────────────────────────
   //
-  //   论证 ─┬─ 够格   → declaration.upsert(项目) 或 workitem.create
-  //         └─ 不够格 → notebook.capture{idea} 存档,留下"为什么当时判断不做"
+  //   appraise ─┬─ qualifies     → upsert a project, or create a WorkItem
+  //             └─ does not     → capture{idea}, archived with why it was
+  //                                judged not worth doing
   //
-  // **「论证不通过」是一等出口,不是失败。** 少了这一支,每个 idea 都会被推成项目,
-  // 这个行动就变成项目生产机 —— 而 area/goal 那套「注意力有配额」(ADR 0076)正是防这个的。
+  // "Did not qualify" is a first-class exit, not a failure. Without this
+  // branch every idea gets pushed into a project and this action becomes a
+  // project factory — exactly what quota-bearing attention exists to prevent.
   //
-  // 走 hermes:它要多轮追问 + 查历史结论 + 对照配额,是典型的"需要记住"的编排。
+  // Runs on hermes: it needs multiple follow-up turns, checking historical
+  // conclusions, and comparing against quota — a textbook "needs to be
+  // remembered" orchestration.
   {
     schema_version: 1,
     id: "idea.appraise",
@@ -286,23 +332,27 @@ export const ACTION_FLOW_CATALOG: readonly ActionFlowDescriptor[] = [
     audiences: ["founder"],
   },
 
-  // ── 上浮结论 ────────────────────────────────────────────────────────────
+  // ── Surface a conclusion ───────────────────────────────────────────────
   //
-  // 这是全系统唯一不可替代的位置。memory-plane 里那道**上浮门**一直悬着:结论要从流水上浮进
-  // 长期记忆,但**上浮必须有人工门**,而系统里一直没有那道门。
+  // The one irreplaceable position in the whole system. Promoting a conclusion
+  // from the stream into long-term memory needs a human gate, and the system
+  // never had one until now.
   //
-  // **Cockpit 就是那道门** —— 它是全系统唯一「人正在做判断」的地方。你放行一个 block、
-  // 完成一个 WorkItem 时脑子里那句"以后别这么干",目前只能死在 card comment 里 ——
-  // 那是流水,没人会读第二遍。
+  // The cockpit is that gate — the only place in the system where a person is
+  // actively judging something. The thought "don't do this again" that occurs
+  // while unblocking a card or finishing a WorkItem currently dies in a card
+  // comment nobody reads twice.
   //
-  // 顺着「本轮不做自由文本写入」那条裁定设计,而不是绕过它:
-  // 两段式(系统依据 receipt 起草 → 人改+确认)+ append-only + 强制 provenance。
+  // Designed within the existing free-text-write restriction rather than
+  // around it: a two-stage flow (the system drafts from a receipt, a person
+  // edits and confirms), append-only, with forced provenance.
   {
     schema_version: 1,
     id: "notebook.deposit",
     label: "上浮结论",
     domain: "memory",
-    // `runs` 兼管回执历史 —— 「记录」已降为该页的二级抽屉(`?v=runs&hist=1`)。
+    // `runs` also carries receipt history; the record view is now a secondary
+    // drawer on that page
     affinity: ["act", "runs", "workitem", "home"],
     when: "刚做完一次判断,把「以后别这么干」写成能被未来检索到的结论。",
     runtime: "hermes",
