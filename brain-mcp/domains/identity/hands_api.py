@@ -1,24 +1,38 @@
-"""brain-mcp · 「我的手」API —— 用户自助签发/撤销自己机器的准入 token(实施计划 W4)。
+"""brain-mcp - the "My Hands" API: lets a user self-serve issue/revoke
+admission tokens for their own machines (implementation plan W4).
 
-## 它替掉什么
+## What this replaces
 
-原来接一台机器要创始人在核心机上跑
-`python brain-mcp/kernel/boundary/admission.py generate <label>`,再把 token 带外发过去,
-而且那把 token **不属于任何人**(见 W1:`user` 字段是那次才加的)。
+Connecting a new machine used to require the founder to run
+`python brain-mcp/kernel/boundary/admission.py generate <label>` on the
+core machine, then hand-carry the token out of band -- and that token
+**belonged to no one in particular** (the `user` field was only added
+in W1).
 
-现在:用户在座舱点「添加一台机器」→ 拿到一条完整的装机命令(内嵌只显示一次的 token)
-→ 在那台机器上粘贴执行。token 从签发那一刻起就带着归属。
+Now: the user clicks "add a machine" in the cockpit, gets back a
+complete install command (with a token embedded that is shown exactly
+once), and pastes it to run on that machine. The token carries
+ownership from the moment it's issued.
 
-## 三条边界
+## Three boundary rules
 
-1. **只能管自己的手** —— `hand_list` / `hand_revoke` 都按 `(label, user)` 过滤;
-   撤销别人的手返回 `not_found`(与"没这台机器"同貌,不给存在性 oracle)。
-2. **明文 token 只出现一次** —— `hand_issue` 的返回值是唯一出口,之后不可复现。
-   与 `kernel/boundary/admission.py::generate()` 同一条纪律。
-3. **不进公网 panel 面?——这条与开户面不同,它进。**
-   判据是「爆炸半径里多了什么」:`user_invite` 给的是**新身份**(持久化、能打私域面);
-   `hand_issue` 给的是**已有身份的一把新钥匙** —— 一个被攻陷的 panel 本来就能以该用户
-   身份调用一切,多签一把 token 不扩大它已经拥有的权限,而且用户能自己在台账里看见并撤销。
+1. **Can only manage your own hands** -- both `hand_list` / `hand_revoke`
+   filter by `(label, user)`; revoking someone else's hand returns
+   `not_found` (indistinguishable from "no such machine," so it gives
+   no existence oracle).
+2. **Plaintext token appears exactly once** -- `hand_issue`'s return
+   value is the only place it comes out; it can't be reproduced
+   afterward. Same discipline as
+   `kernel/boundary/admission.py::generate()`.
+3. **Does this reach the public-network panel surface? Unlike the
+   account-creation surface, yes, it does.**
+   The deciding question is "what does this add to the blast radius":
+   `user_invite` grants a **new identity** (persisted, able to reach the
+   private domain surface); `hand_issue` grants **a new key to an
+   identity that already exists** -- a compromised panel can already
+   act as that user for everything, so issuing one more token doesn't
+   expand permissions it doesn't already have, and the user can see and
+   revoke it themselves in their own ledger.
 """
 from __future__ import annotations
 
@@ -29,7 +43,7 @@ import persona as PERSONA
 import principal_ctx as PC
 from mcp.server.fastmcp import Context
 
-# 机器名:人读的标签,会进审计行与台账页。收窄到无歧义的形状。
+# Machine name: a human-readable label that flows into audit lines and the ledger page. Constrained to an unambiguous shape.
 LABEL = re.compile(r"^[a-z0-9][a-z0-9._-]{0,47}$", re.I)
 ENGINES = frozenset({"cc", "codex", "other"})
 
@@ -65,7 +79,7 @@ def register(mcp, *, io, persona=None, tools=None):
         if kind not in ENGINES:
             return {"ok": False, "error": "invalid_engine",
                     "detail": "engine 只能是 %s" % sorted(ENGINES)}
-        # 同名机器先撤旧的 —— 重新接一台机器是常见动作,留两把有效 token 只会让台账变糊。
+        # Revoke the old token first when the machine name matches -- reconnecting a machine is common, and leaving two valid tokens around would only muddy the ledger.
         await io(ADMISSION.revoke_for_user, name, who)
         token = await io(ADMISSION.generate, name, ADMISSION.DEFAULT_PATH, who, kind)
         return {"ok": True, "label": name, "engine": kind, "token": token}
