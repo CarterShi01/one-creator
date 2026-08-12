@@ -1,9 +1,13 @@
 #!/usr/bin/env python3
-"""selftest_bundle.py — 分发层回归门(ADR 0055 验收门①/③/⑤)。
+"""The regression gate for the distribution layer.
 
-离线自证:build_bundle 产出的 bundle 经其根 applier 落到隔离 HOME,与"有 repo 直接 apply"
-产出的手侧终态**逐字节一致**(归一化 OC_CC_HOME 绝对路径后;版本戳 sha 合法不同 = repo-git vs bundle-hash)。
-= "绝不为远程改本地" + "同一 applier 同一输入" 的机器证明。sandbox 无 claude → 两侧同样跳过 plugin-install。
+Offline proof: applying a bundle build_bundle produces, through its own root
+applier, into an isolated HOME, is byte-identical to applying with a real repo
+checkout (after normalizing the absolute HOME path; the version stamp legally
+differs, repo-git SHA versus bundle content hash). This is the machine proof of
+"never change local behaviour for the sake of remote" and "same applier, same
+input". With no claude CLI in the sandbox, both sides equally skip plugin
+install.
 """
 import os
 import re
@@ -33,7 +37,9 @@ def _apply_bundle(home, bundle_tar):
 
 
 def _normalize(home):
-    """settings.json 里内嵌 OC_CC_HOME 绝对路径 → 占位符(两侧 HOME 不同,非配置差异)。"""
+    """Replace the absolute OC_CC_HOME path embedded in settings.json with a
+    placeholder: the two sides' HOME differ, which is not a real configuration
+    difference."""
     sp = os.path.join(home, "settings.json")
     if os.path.isfile(sp):
         s = open(sp, encoding="utf-8").read().replace(home, "__HOME__")
@@ -51,14 +57,16 @@ def main():
     assert os.path.isfile(bundle), "bundle 未产出"
     print("✓ build_bundle cc")
 
-    # 2) repo-apply vs bundle-apply → 逐字节(排 harness-version)
+    # 2) repo-apply vs bundle-apply, byte for byte, excluding the version stamp
     ha = tempfile.mkdtemp(); hb = tempfile.mkdtemp()
     try:
         _apply_repo(ha)
         _apply_bundle(hb, bundle)
         _normalize(ha); _normalize(hb)
-        # 排除:harness-version(repo-git vs bundle-hash,合法)+ .claude.json(claude CLI 自身
-        # 每目录随机 machineID/userID,非 OC 物化产物)。逐字节门只管 OC 的 agents/commands/hooks/settings。
+        # Excluded: the version stamp (legally different) and .claude.json, whose
+        #   machineID/userID are randomized per directory by the CLI itself, not an
+        #   OC materialization artifact. The byte-for-byte gate governs only OC's
+        #   own agents/commands/hooks/settings.
         diff = subprocess.run(["diff", "-r", "--exclude=harness-version", "--exclude=.claude.json",
                                "--exclude=backups", ha, hb], capture_output=True, text=True)
         na = sum(len(f) for _, _, f in os.walk(ha))
@@ -67,7 +75,7 @@ def main():
             print(f"✓ 逐字节门:bundle-apply == repo-apply(config 全同,{na}={nb} 文件)")
         else:
             fails.append("逐字节门 FAIL:\n" + diff.stdout[:800])
-        # 3) 版本戳:bundle 侧应 = 内容哈希(非空、非 git SHA 形态)
+        # 3) the version stamp on the bundle side should be a content hash, not a git SHA
         vb = os.path.join(hb, "oc", "harness-version")
         import json
         if os.path.isfile(vb):

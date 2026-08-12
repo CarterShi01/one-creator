@@ -1,8 +1,9 @@
-"""compile/_shared/runner_bootstrap.py — 把 `oc run` 铺进 `~/.oc/runner/`(ADR 0094 / brief §7)。
+"""Deploy `oc run` into `~/.oc/runner/`.
 
-hand-neutral 内核(与 `squad_policy.py` 同一层次,ADR 0050):cc/apply.sh 与 codex/apply.sh
-都调这一份,不各写一遍。**无条件铺文件、`enabled: false` 只在配置不存在时才写**——
-装是无条件的,开不是(ADR 0094 两道合取的第一道)。不加勾选框、不加提示、不多问一步。
+A hand-neutral kernel: both adapters call this one implementation rather than
+each writing it. Files are deployed unconditionally; `enabled: false` is written
+only when no configuration exists yet — installing is unconditional, enabling is
+not. No checkbox, no prompt, no extra step.
 """
 import os
 import shutil
@@ -35,11 +36,13 @@ gateway:
 
 
 def deploy(team_dir):
-    """team_dir = TEAM_DIR(fast-path 是真 repo 的 team/,bundle 路是解包出来的 team/ 副本;
-    两条路对这个函数完全一样——它只认相对路径,不关心自己身处 repo 还是 tmp 解包目录)。"""
+    """team_dir is TEAM_DIR: the real repo's team/ on the fast path, or an unpacked copy
+    on the bundle path. Both look identical to this function, which only reads
+    relative paths and does not care which one it is in."""
     src = os.path.join(team_dir, "materialize", "client", "runner")
     if not os.path.isdir(src):
-        return None  # bundle 未收进 client/runner(旧版本 bundle / 单元测试的最小 TEAM_DIR)—— 静默跳过,不报错
+        return None  # a bundle without client/runner (older bundle, or a minimal test
+        # TEAM_DIR) silently skips rather than erroring
 
     oc_home = os.path.expanduser(os.environ.get("OC_HOME") or "~/.oc")
     dst = os.path.join(oc_home, "runner")

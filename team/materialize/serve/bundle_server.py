@@ -1,15 +1,16 @@
 #!/usr/bin/env python3
-"""serve/bundle_server.py — bundle 分发端点(ADR 0055 §2)。
+"""The bundle distribution endpoint.
 
-生产端点 = **brain-mcp 加一条只读 GET 路由**(创始人 2026-07-02 拍;patch 见 serve/README.md)。
-本独立 server = ① 本地/CI 测试分发路;② brain-mcp 路由未部署时的兜底。tailnet 私域;bundle secret-free。
+The production endpoint is a read-only GET route added to brain-mcp; this
+standalone server serves local/CI testing and as a fallback when that route is
+not deployed. Private tailnet only; bundles are secret-free.
 
-路由:
-  GET /oc                     → oc 客户端脚本(`curl http://<脑>/oc | sh` 上手第一步)
-  GET /bundle/<hand>          → <hand>.tar.gz(oc join/sync 拉取)
-  GET /bundle/<hand>/manifest → <hand>.manifest.json(版本对比,sync 判 no-op)
+Routes:
+  GET /oc                     → the oc client script
+  GET /bundle/<hand>          → <hand>.tar.gz, pulled by oc join/sync
+  GET /bundle/<hand>/manifest → <hand>.manifest.json, for version comparison
 
-用法:python3 serve/bundle_server.py [--port 8930] [--bundles <dir>]
+Usage: python3 serve/bundle_server.py [--port 8930] [--bundles <dir>]
 """
 import argparse
 import http.server
@@ -51,7 +52,7 @@ class Handler(http.server.BaseHTTPRequestHandler):
             return self._send(404, "bundle not found (build_bundle.py 先跑?)\n".encode(), "text/plain")
         self._send(404, b"routes: /oc  /bundle/<hand>  /bundle/<hand>/manifest\n", "text/plain")
 
-    def log_message(self, *a):  # 安静
+    def log_message(self, *a):  # silent
         pass
 
 

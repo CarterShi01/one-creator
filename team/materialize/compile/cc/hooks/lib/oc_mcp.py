@@ -1,13 +1,16 @@
 #!/usr/bin/env python3
-"""oc_mcp.py — 生产侧极简 brain-mcp 客户端(streamable-HTTP / JSON-RPC,纯 stdlib)。
+"""A minimal production-side brain-mcp client, streamable-HTTP / JSON-RPC, pure
+stdlib.
 
-手侧 hook / adapter 脚本(oc-gate、squad-sync…)共用这一份,**不依赖 e2e**(e2e 是测试代码,
-有它自己的 mcp_call)。Zone-0 只读/写数据意图,不跑模型 → 免费。
+Shared by every hand-side hook and adapter script, and never depends on e2e test
+code, which has its own client. Zone-0 only reads/writes data intent and runs no
+model, so it is free.
 
-  url  = ~/.claude.json 里 mcpServers.brain-mcp.url(或 OC_BRAIN_URL 覆盖)
-  call(url, tool, args, timeout) → payload(dict/解析后的 JSON) 或 None(脑不可达/工具不在面/出错)
+  url  = the configured brain-mcp url, or an env override
+  call(url, tool, args, timeout) → payload, or None on any failure
 
-fail-safe:任何传输/协议错都吞成 None,绝不让 hook 因脑不在而报错或卡住。
+fail-safe: any transport or protocol error is swallowed into None, so a hook
+never errors or hangs because the brain is unreachable.
 """
 import json
 import os
@@ -35,10 +38,10 @@ def _post(url, payload, timeout, sid=None):
     sid2 = r.headers.get("mcp-session-id")
     ctype = (r.headers.get("Content-Type") or "").lower()
     try:
-        if "text/event-stream" not in ctype:           # plain JSON / 空 202
+        if "text/event-stream" not in ctype:           # plain JSON, or an empty 202
             raw = r.read().decode("utf-8", "replace").strip()
             return sid2, (json.loads(raw) if raw.startswith("{") else None)
-        for bline in r:                                 # SSE:取到第一条 JSON-RPC 就返回,不等流关
+        for bline in r:                                 # SSE: return on the first JSON-RPC message, without waiting for the stream to close
             ln = bline.decode("utf-8", "replace").strip()
             if ln.startswith("data:"):
                 chunk = ln[5:].strip()
@@ -53,9 +56,11 @@ def _post(url, payload, timeout, sid=None):
 
 
 def call_ex(url, tool, args, timeout=4.0):
-    """同 call(),但区分失败种类 → (payload|None, kind):
-    kind ∈ "ok" | "transport"(连不上/超时/握手败)| "tool"(连上了但工具级错:不在本面/参数错/denied)。
-    背景:曾把 thin 面「工具不存在」误报成「脑不可达」并静默分叉本地 squad(Mode B 实测 2026-07-08)。"""
+    """Like call(), but distinguishes the kind of failure → (payload|None, kind), where
+    kind is ok, transport (unreachable, timeout, handshake failure), or tool
+    (connected but a tool-level error — absent from this surface, bad arguments,
+    denied). This exists because a tool absent from a thin surface was once
+    misreported as the brain being unreachable, silently forking the local squad."""
     if not url:
         return None, "transport"
     try:
@@ -85,6 +90,7 @@ def call_ex(url, tool, args, timeout=4.0):
 
 
 def call(url, tool, args, timeout=4.0):
-    """调 brain-mcp <tool>(args)。成功 → payload(dict);任何失败 → None(fail-safe,不分种类)。"""
+    """Call brain-mcp's <tool>(args). Success returns the payload; any failure returns
+    None, fail-safe and undifferentiated."""
     payload, _kind = call_ex(url, tool, args, timeout)
     return payload
