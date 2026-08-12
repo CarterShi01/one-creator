@@ -1,13 +1,17 @@
 import type { TeamPortal } from "./types";
 
 /**
- * team 资源门户 fixture —— 由私域 `team/.gen/portal.json` 裁剪生成(2026-07-26)。
+ * The team resource portal fixture, trimmed from the private side's own
+ * generated data.
  *
- * 只含**声明面**:角色职责 / 资源清单 / 复用关系 / 体检信号。
- * 不含记忆正文、对话、凭据 —— 与 dumper 的 metadata-only 纪律同口径。
+ * Declaration surface only: role responsibilities, resource inventory,
+ * reuse relationships, health signals. No memory bodies, conversations, or
+ * credentials — the same metadata-only discipline applied throughout.
  *
- * 真数据(37 角色 · 110 资源),不是 lorem:门户这类界面用假数据看不出密度问题,
- * 而密度正是它要解决的东西(复用集中在哪、孤儿在哪、哪几个角色描述太薄)。
+ * Real data, not lorem ipsum: a density-focused UI like this portal can't
+ * surface density problems with fake data, and density is exactly what it
+ * exists to solve — where reuse concentrates, where orphans are, which
+ * roles are under-described.
  */
 export const teamPortalFixture: TeamPortal = {
   "stats": {
