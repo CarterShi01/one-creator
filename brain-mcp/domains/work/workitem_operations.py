@@ -7,30 +7,41 @@ import workitem_model
 from workitem_errors import WorkItemConflict, WorkItemError, WorkItemValidationError
 
 
-# 行政关单占用的 run id。`complete` 的闸要 `(holder, run_id)` **两个都对得上**,
-# 所以接管时写进租约的和关单时带上的必须是同一个值 —— 拆成常量,免得两处各写各的。
+# The run id used by an administrative card close. The `complete` gate
+# requires **both** `(holder, run_id)` to match, so the value written
+# into the lease during takeover and the value passed at close time must
+# be the exact same string -- pulled into a constant so the two call
+# sites can't drift apart.
 ADMIN_RUN = "admin-close"
 
 
 def _holder_of(actor):
-    """行政动作的 holder。`actor` 是 `principal://…` 或一个标签。
+    """The holder for an administrative action. `actor` is a
+    `principal://...` or a label.
 
-    形状与 `pull_next` 那边 `{"user":…, "hand":…}` 一致 —— 两处必须同形,
-    否则 `work_lease.holder_key()` 算出来的 key 对不上,同一个人会被判成两个持有者。
-    `hand` 固定写 `"admin"`:行政关单不是某只手在做活,是人在收口。
+    The shape matches `pull_next`'s `{"user":..., "hand":...}` exactly --
+    the two must stay identical in shape, or `work_lease.holder_key()`
+    computes a different key and the same person gets treated as two
+    different holders. `hand` is always `"admin"`: an administrative
+    close isn't a hand doing work, it's a human closing things out.
     """
     return {"user": str(actor or "?"), "hand": "admin"}
 
 
 def _takeover(board, card_id, actor):
-    """接管一张卡的租约 —— 行政动作专用(`abandon_plan` 的关单)。
+    """Takes over a card's lease -- for administrative actions only
+    (`abandon_plan`'s close).
 
-    先 `release` 再 `acquire`:release 掉的可能是一只已经不在的手的租约
-    (**这正是接管的意义**),acquire 让本次行政动作成为合法持有者,
-    从而能过 `complete` 的租约闸。
+    Calls `release` before `acquire`: what gets released may be the
+    lease of a hand that's no longer even around (**that's exactly the
+    point of a takeover**); the `acquire` then makes this administrative
+    action the legitimate holder, letting it pass `complete`'s lease
+    gate.
 
-    租约层不可用时**静默跳过**：行政作废是 Brain 的收口动作，
-    不应因 `work.runtime-db` 的租约辅助操作失败而丢失作废语义。
+    **Silently skipped** when the lease layer is unavailable: an
+    administrative cancellation is a Brain-side closing action, and it
+    shouldn't lose its cancellation semantics just because a
+    `work.runtime-db` lease helper call failed.
     """
     try:
         import work_lease as LEASE                              # noqa: PLC0415
@@ -41,27 +52,36 @@ def _takeover(board, card_id, actor):
 
 
 def open_with_root(service, draft, created_by_ref="principal://founder", request_id=None):
-    """建 WorkItem 并绑上它的 Backlog root Card。
+    """Creates a WorkItem and binds it to its Backlog root Card.
 
-    ★ 2026-08-10(ADR 0103 · G8):`workitem_service.create` 已删,这里改成
-    **纯委派**到 `workitem.manager.workitem_create` —— 那个方法本身就是
-    「建 + context_unit + bind_root」三步,与本函数原来手写的三步逐字对应。
+    `workitem_service.create` has been removed; this function is now a
+    **pure delegation** to `workitem.manager.workitem_create` -- that
+    method itself performs the same three steps this function used to
+    hand-write: create, context_unit, bind_root.
 
-    `service` 留在签名里只为**向后兼容调用方**;端口接线是组装层的活
-    (`app/wiring.wire_workitem_citizen`),这里不接。
+    `service` stays in the signature only for **backward compatibility**
+    with existing callers; wiring up ports is the assembly layer's job
+    (`app/wiring.wire_workitem_citizen`), not this function's.
 
-    ⚠️ `request_id=None` 时**这里补一个** —— 公民要求它是 UUID(id 由
-    `uuid5(created_by, request_id)` 推出,那正是幂等的根)。补随机值保住旧语义:
-    不给 request_id 就是"每次都建新的",本来也没有去重可言。
+    When `request_id=None`, **one is generated here** -- the citizen
+    requires it to be a UUID (the id is derived via
+    `uuid5(created_by, request_id)`, which is exactly what makes
+    creation idempotent). Generating a random value preserves the old
+    semantics: no request_id meant "always create a new one," since
+    there was never any deduplication to begin with.
     """
     import uuid                                                # noqa: PLC0415
 
     import citizen_reflect as reflect                          # noqa: PLC0415
     from workitem.manager import WorkItemManager                # noqa: PLC0415
 
-    # 未知键**当场拒**(不是悄悄丢)—— 沿用旧 `compile()` 的同一份白名单
-    # `workitem_model.CREATE_FIELDS`,不在这里再抄一遍(抄了就会漂)。
-    # 缺必填不在这里判:公民的字段声明自己会拒,判两遍就是两份真相。
+    # Unknown keys are **rejected on the spot** (never silently
+    # dropped) -- reuses the same `workitem_model.CREATE_FIELDS`
+    # allowlist that the old `compile()` used, rather than duplicating it
+    # here (duplicating it would let the two drift apart).
+    # Missing required fields are not checked here: the citizen's own
+    # field declarations already reject those, and checking twice would
+    # just create two sources of truth.
     unknown = sorted(set(draft or {}) - workitem_model.CREATE_FIELDS)
     if unknown:
         raise WorkItemValidationError("unknown WorkItem fields: %s" % unknown)
@@ -92,14 +112,21 @@ def abandon_plan(service, workitem_ref, reason, actor="workitem-runtime"):
     for card in sorted(rest, key=lambda item: (item["depth"], str(item["id"])), reverse=True):
         outcome = kanban.cancel(card["id"], board=board)
         (failed if (isinstance(outcome, dict) and outcome.get("error")) else archived).append(card["id"])
-    # ★ 这是一次**行政关单**(创始人手工达成/作废),不是"一只手报完自己的活"。
-    #   ADR 0110 阶段 D 给写卡加了租约闸(先 verify 再写),而 root 卡的租约此刻可能
-    #   still 握在某只手里、也可能压根没有 —— 两种情况下 `complete` 都会被拒。
+    # This is an **administrative close** (the founder manually
+    #   completing or abandoning it by hand), not "a hand reporting its
+    #   own work done." Writing a card now goes through a lease gate that
+    #   verifies before it writes, and the root card's lease at this
+    #   point might still be held by some hand, or might not exist at
+    #   all -- either way `complete` would reject the call.
     #
-    #   处理方式与 `cancel` 同一条判据:**行政动作是接管,不是抢锁**。所以先接管
-    #   (release 掉旧租约、以 actor 的身份重新 acquire),再以持有者身份关单。
-    #   不给 `complete` 开"免检"后门 —— 那会让闸对**所有**调用方失效,
-    #   而这里只需要让这一个调用方**成为合法持有者**。
+    #   This is handled by the same rule as `cancel`: **an administrative
+    #   action takes over, it doesn't fight for the lock.** So it takes
+    #   over first (releasing whatever lease exists and re-acquiring
+    #   under the actor's identity), then closes the card as the
+    #   legitimate holder. This deliberately does not add an "exempt
+    #   from checking" backdoor to `complete` -- that would disable the
+    #   gate for **every** caller, when all that's actually needed here
+    #   is making this one caller a **legitimate holder**.
     _takeover(board, root_id, actor)
     done = kanban.complete(root_id, "手工达成 / 计划作废:%s" % note[:400],
                            board=board, holder=_holder_of(actor),
@@ -119,14 +146,17 @@ def abandon_plan(service, workitem_ref, reason, actor="workitem-runtime"):
     }
 
 
-# `cancel` 删于 2026-08-10(ADR 0103 · G8)—— 继任者 `workitem.manager.workitem_cancel`。
+# `cancel` has been removed -- its successor is `workitem.manager.workitem_cancel`.
 
 
 def _orphan_errors(subject):
-    """孤儿闸的规则住**声明侧**(`context/api.py::orphan_errors`),这里只转发。
+    """The orphan-gate rules live on the **declaration side**
+    (`context/api.py::orphan_errors`); this just forwards to it.
 
-    声明侧不可达时返回 `[]` —— 刻意的:闸缺席不该把关单也一起打死,
-    而 `--carriers` 那道 CI 门已经在提交前守住同一批声明(两道,不减)。
+    Returns `[]` when the declaration side is unreachable -- deliberately:
+    a missing gate shouldn't also block closing the card, and the
+    `--carriers` CI check already guards the same declarations before
+    merge (two layers, not fewer).
     """
     try:
         import os                                             # noqa: PLC0415
@@ -172,4 +202,4 @@ def harvest_summary(service, manifest):
     return summary
 
 
-# `accept` 删于 2026-08-10(ADR 0103 · G8)—— 继任者 `workitem.manager.workitem_accept`。
+# `accept` has been removed -- its successor is `workitem.manager.workitem_accept`.
