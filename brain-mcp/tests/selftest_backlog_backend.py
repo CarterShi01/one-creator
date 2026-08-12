@@ -1,14 +1,19 @@
-"""selftest_backlog_backend — S4 卡语义后端(2026-08-11)。
+"""selftest_backlog_backend -- the S4 card-semantics backend.
 
-考四件事,每件都对应一条设计判据,不是"跑通就行":
+Tests four things, each mapped to a specific design criterion, not just "does it run":
 
-  ① 读**不需要**二进制    —— 直接解析是 17ms/1000 卡那条路的前提;若读悄悄依赖了 CLI,
-                              50 项目扫一遍就会退化回 10.8s
-  ② 写**必须**有二进制    —— 不静默降级:写路径静默失败 = 卡没落但看起来落了
-  ③ 原子性补偿           —— Backlog 一张张建,建到一半崩必须留 drafts 而不是污染板面
-  ④ 对账(护栏 ②)        —— 直接解析 vs `--json`,守住"解析契约归我们了"这笔账
+  1. Reads do NOT require the binary -- direct parsing is what makes the 17ms/1000-card
+     path possible; if reads secretly depended on the CLI, scanning across 50 projects
+     would degrade back to 10.8 seconds.
+  2. Writes MUST require the binary -- no silent degradation: a silently failing write
+     path means a card looks like it landed when it actually didn't.
+  3. Atomicity via compensation -- Backlog cards are created one at a time, so a crash
+     partway through must leave drafts behind rather than polluting the board.
+  4. Reconciliation (a second safety net) -- direct parsing vs. `--json` output, guarding
+     the claim that "we own the parsing contract."
 
-没有 `backlog` 二进制时,①③④ 里不需要写的部分照跑,需要写的段跳过并明说。
+Without the `backlog` binary available, the parts of 1/3/4 that don't require writing
+still run; the parts that do require it are skipped, with an explicit message saying so.
 """
 import os
 import shutil
@@ -61,19 +66,22 @@ def main():
     tmp = tempfile.mkdtemp(prefix="oc-backlog-")
     os.environ["OC_MEMORY_ROOT"] = tmp
 
-    # ★ 2026-08-11:先接 **memory 空间位置端口**。`backlog_backend` 不再
-    #   `import memory_space`(结构不变量 2:域之间不互相 import,跨域只经 ref),
-    #   位置查询改成注入的。本文件不经 `app/wiring.py`,所以自己接一份 ——
-    #   接的实现与线上逐字相同(`memory_space` 的那三个),只是接线动作自己做。
+    # First wire up the memory-space location port. `backlog_backend` no longer
+    #   imports memory_space directly (structural invariant 2: domains never import
+    #   each other, cross-domain access only goes through a ref); location lookups
+    #   are now injected instead. This file doesn't go through `app/wiring.py`, so
+    #   it wires up its own copy here -- using the exact same implementations
+    #   production wires up (the same three functions from `memory_space`), just
+    #   performed by hand.
     import memory_space                                        # noqa: PLC0415
     B.register_memory_space(projects=memory_space.projects,
                             units=memory_space.units,
                             unit_dir=memory_space.unit_dir)
 
-    # ── ① 读不需要二进制 ────────────────────────────────────────────────────
+    # -- 1. reads don't require the binary ---------------------------------------
     bin_backup = os.environ.pop("OC_BACKLOG_BIN", None)
     path_backup = os.environ.get("PATH", "")
-    os.environ["PATH"] = "/nonexistent"          # 保证 shutil.which 找不到
+    os.environ["PATH"] = "/nonexistent"          # guarantees shutil.which can't find it
     try:
         check("[①] 无二进制时 binary() 返回 None(而不是抛)", B.binary() is None)
         tdir = B.tasks_dir(PROJECT, UNIT)
@@ -99,7 +107,7 @@ def main():
               len(B.list_cards(PROJECT, UNIT)) == 1
               and B.get_card(PROJECT, UNIT, "task-7")["id"] == "TASK-7")
 
-        # ── ② 写必须有二进制:不静默降级 ────────────────────────────────────
+        # -- 2. writes require the binary: no silent degradation --------------------
         try:
             B.create_card(PROJECT, UNIT, "应该抛")
             check("[②] 无二进制时写路径**抛** BacklogUnavailable(不静默降级)", False)
@@ -110,7 +118,7 @@ def main():
         if bin_backup:
             os.environ["OC_BACKLOG_BIN"] = bin_backup
 
-    # ── ready:DAG 语义由依赖算出来,不是存出来的 ────────────────────────────
+    # -- ready: DAG semantics are computed from dependencies, never stored directly --
     u2 = "wi_002-dag"
     d2 = B.tasks_dir(PROJECT, u2)
     os.makedirs(d2, exist_ok=True)
@@ -122,7 +130,7 @@ def main():
     check("[ready] 依赖已 Done 的卡 ready;依赖未完成的不 ready",
           ready == {"TASK-2", "TASK-3"}, sorted(ready))
 
-    # ── 需要真二进制的段 ───────────────────────────────────────────────────
+    # -- the section that requires the real binary -----------------------------------
     if not B.binary():
         skip("[②③④] 写 / 原子性 / 对账", "无 backlog 二进制(设 OC_BACKLOG_BIN 后可跑)")
         done()
@@ -148,7 +156,7 @@ def main():
     check("[②] 改完之后下游卡变 ready(DAG 由依赖算)",
           {c["id"] for c in B.ready_cards(PROJECT, u3)} == {c2["id"]})
 
-    # ── ③ 原子性:全建成功 → 全部转正;中途失败 → 留 drafts,不污染板面 ────────
+    # -- 3. atomicity: if all creates succeed, all become real cards; if it fails partway, drafts are left behind, never polluting the board --
     u4 = "wi_004-graph"
     B.init_unit(PROJECT, u4)
     g = B.create_graph(PROJECT, u4, [
@@ -168,7 +176,7 @@ def main():
           len(B.list_cards(PROJECT, u4)) == 3 and len(B.list_drafts(PROJECT, u4)) >= 1,
           "板面 %d 张 / drafts %d 张" % (len(B.list_cards(PROJECT, u4)), len(B.list_drafts(PROJECT, u4))))
 
-    # ── ④ 对账:直接解析 vs --json ──────────────────────────────────────────
+    # -- 4. reconciliation: direct parsing vs. --json --------------------------------
     rec = B.reconcile(PROJECT, u3)
     check("[④] ★ 直接解析与 --json 零漂移(解析契约归我们了,这是那笔账的守卫)",
           rec.get("ok") is True, rec.get("drift") or rec.get("reason"))
