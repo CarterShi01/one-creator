@@ -39,6 +39,10 @@ def main():
     approval = R.approval_prepare(
         "command:/do", "wi_1", ["project://one-creator"],
         ["brain-mcp://command/do"])
+    next_draft_approval = R.approval_prepare(
+        "command:/next", "trd_20260813010101_0001",
+        ["team://draft/trd_20260813010101_0001"],
+        ["brain-mcp://team-draft/trd_20260813010101_0001"])
     drafted = R.approval_prepare(
         "command:/project", target_refs=["project://alpha"],
         evidence_refs=["brain-mcp://command/project"],
@@ -58,9 +62,10 @@ def main():
     listed = R.list_()
 
     check("首次追加返回 records ref", first["ref"] == "records://cmd-001")
-    check("同 ID 同内容幂等", duplicate["deduped"] is True and listed["count"] == 6)
+    check("同 ID 同内容幂等", duplicate["deduped"] is True and listed["count"] == 7)
     check("列表按最新优先", [item["receipt_id"] for item in listed["records"]]
           == ["workitem:wi_opaque:accepted", drafted["record"]["receipt_id"],
+              next_draft_approval["record"]["receipt_id"],
               "approval:command:do:wi_1",
               "cmd-003", "cmd-002", "cmd-001"])
     check("memory 回执可回链原 Run receipt",
@@ -72,6 +77,13 @@ def main():
           and approval["confirmation_id"] == "wi_1"
           and approval["record"]["type"] == "answer"
           and approval["record"]["outcome"] == "answered")
+    check("/next team draft 审批回执接受 team target + brain evidence",
+          next_draft_approval["approval_source"] == "command:/next"
+          and next_draft_approval["approval_choice"] == "once"
+          and next_draft_approval["record"]["target_refs"]
+              == ["team://draft/trd_20260813010101_0001"]
+          and next_draft_approval["record"]["evidence_refs"]
+              == ["brain-mcp://team-draft/trd_20260813010101_0001"])
     check("approval_prepare 可由工具端计算 draft hash 且键序/空值不影响幂等",
           drafted["confirmation_id"].startswith("project-alpha-")
           and len(drafted["draft_hash12"]) == 12

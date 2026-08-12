@@ -50,11 +50,15 @@ def register(mcp, *, io, persona=None, tools=None):
     async def team_draft_list(status: str | None = "pending",
                               include_legacy: bool = True,
                               ctx: Context | None = None) -> dict:
-        """列出 team resource drafts。默认只列 pending,并把旧 candidates/suggestions 适配进来。"""
+        """列出 team resource draft 的有界决策摘要。
+
+        默认只列 pending,并把旧 candidates/suggestions 适配进来；完整 body/skill_content
+        只由 team_draft_get 按单条读取，避免 inbox 一次灌入全部候选正文。
+        """
         return await io(DRAFTS.list_drafts, status, include_legacy)
 
     async def team_draft_get(draft_id: str, ctx: Context | None = None) -> dict:
-        """读取单条 team_resource_draft 详情。"""
+        """读取单条 team_resource_draft 完整详情，含可 apply 的 body/skill_content。"""
         return await io(DRAFTS.get_draft, draft_id)
 
     async def team_draft_decide(draft_id: str, decision: str,

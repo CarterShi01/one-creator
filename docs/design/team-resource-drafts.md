@@ -3,7 +3,7 @@ doc: design
 title: "Team resource drafts: 统一候选、审批、晋级"
 status: draft
 summary: "把 skill/命令/role/binding 等 team 资源变更收敛成统一的 draft → 审批 → 晋级队列;部分取代 learning-lines 的『人工确认后直入资源中心』"
-last_reconciled: "2026-08-08"
+last_reconciled: "2026-08-13"
 ---
 
 > 📌 **命名换算(ADR 0099,2026-08-08)**:本章旧称的统一资源注册表 `resources.yaml` 已从 team 搬出、升级为**全局能力目录** `team/core/catalog.yaml`(122 条);schema 同步为 `team/core/catalog.schema.json`。语义一字未改 —— Team 从此只留 role/profile/binding。
@@ -196,6 +196,12 @@ failed -> pending | dismissed
 
 `/next` 和 `oc-cockpit` 调同一组后端 action;只是入口不同。
 
+当前接线(2026-08-13):`/next` 在只读 inbox 阶段分别调用 `team_draft_list` 读取
+`pending` 与 `failed`,只消费有界摘要;聚焦后才 `team_draft_get`。批准时先落
+`approval_prepare(source=command:/next)`,再把回执传给 `team_draft_decide(approve)`;
+返修/驳回也只改同一条 draft。Draft 不转成 WorkItem/Card,runner 不消费,
+`team_draft_apply` 只留作后端/兜底能力,不是 `/next` 正常路径。
+
 ## 9. `oc-cockpit` Review 面
 
 cockpit 应新增或扩展 Team 面:
@@ -258,4 +264,3 @@ cockpit 的原则:
 - 同一条 draft 只能有一个最终 decision。
 - `/next` 与 cockpit 等价:同一条 draft 在任一入口批准,另一入口应立即消失或显示已处理。
 - 资源本体和资源注册必须同生共死:不能有孤儿 `team/core/skills/*.md` draft applied 了但 `team/core/catalog.yaml` 没有登记,反之亦然。
-
