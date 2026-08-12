@@ -1,14 +1,22 @@
-"""brain-mcp · 中心 Memory 空间的红绿例(storage-convergence M1)。
+"""brain-mcp -- pass/fail cases for the central Memory space, part of the
+storage-convergence effort.
 
-守的是 `docs/design/memory-plane.md` 的四条承重不变量:
+Guards the four load-bearing invariants from
+`docs/design/memory-plane.md`:
 
-1. **owner 由调用者身份决定,不由入参自称**(`tenancy.md` §7 那条教训的直接应用)
-2. **可见性走 `project.members`,声明期的留白不是拒绝**
-3. **fail-closed 同貌** —— 看不见 / 不存在 / 语法不合,三者一个回答
-4. **穿越两道都挡** —— 语法一道(`context/api.py`)+ 布局一道(`memory_space`)
+1. **owner is determined by caller identity, never by a self-declared
+   argument** (a direct application of the lesson in `tenancy.md` §7)
+2. **visibility goes through `project.members`; a blank declaration is
+   not a rejection**
+3. **fail-closed looks the same everywhere** -- invisible, nonexistent,
+   and malformed all produce the same response
+4. **both gates block a bypass attempt** -- the syntax gate
+   (`context/api.py`) and the layout gate (`memory_space`)
 
-★ 全部用**行为断言**,不读注释:owner 那条尤其 —— 只有真的传一个假 owner 进去,
-  才看得出来它有没有被盖掉。
+All checks are **behavioral assertions**, never reading comments to
+decide pass/fail -- this matters especially for the owner invariant,
+since the only way to tell whether it's actually being enforced is to
+pass in a fake owner and see whether it gets overridden.
 """
 import os
 import shutil
@@ -32,10 +40,10 @@ def check(desc, cond, got=None):
 
 ROOT = tempfile.mkdtemp(prefix="oc-memory-")
 os.environ["OC_MEMORY_ROOT"] = ROOT
-os.environ["OC_MEMORY_ENGINE"] = "fs"        # 引擎无关的一层,固定用兜底后端
+os.environ["OC_MEMORY_ENGINE"] = "fs"        # pin the engine-agnostic layer to the fallback backend
 bm_engine.reset()
 
-# 假的成员表:`open` 项目不声明 members(应可见),`walled` 只给 alice。
+# fake membership table: the `open` project declares no members (should be visible), `walled` only lists alice.
 MEMBERS = {"walled": ["alice"]}
 MC._members_of = lambda slug: MEMBERS.get(slug, [])
 
@@ -44,13 +52,13 @@ REF_DIR = "work://open/%s" % UNIT
 REF_DOC = "work://open/%s/context/spec.md" % UNIT
 
 try:
-    # ── ① 可见性 ─────────────────────────────────────────────────────────────
+    # -- 1. visibility --
     check("未声明 members → 可见(声明期的留白不是拒绝)", MC.can_see("open", "bob"))
     check("声明了 members → 在里面才可见", MC.can_see("walled", "alice"))
     check("声明了 members → 不在里面不可见", not MC.can_see("walled", "bob"))
     check("匿名一律不可见", not MC.can_see("open", "") and not MC.can_see("walled", ""))
 
-    # ── ② 建单元 + 写 ────────────────────────────────────────────────────────
+    # -- 2. create unit + write --
     MC.create_unit("open", UNIT, "alice")
     check("单元目录建出来了", os.path.isdir(SPACE.unit_dir("open", UNIT)))
     check("骨架三格都在", all(os.path.isdir(os.path.join(SPACE.unit_dir("open", UNIT), d))
@@ -68,14 +76,14 @@ try:
     check("tier 默认 1", front.get("tier") == 1)
     check("workitem_ref 自动锚回", str(front.get("workitem_ref", "")).startswith("workitem://open/"))
 
-    # ── ③ 读 ─────────────────────────────────────────────────────────────────
+    # -- 3. read --
     got = MC.read(REF_DOC, "alice")
     check("读得回正文", got["kind"] == "document" and "要做什么" in got["content"])
     listing = MC.read(REF_DIR, "alice")
     check("目录 ref 返回清单不是正文",
           listing["kind"] == "listing" and "context/spec.md" in listing["entries"], listing)
 
-    # ── ④ fail-closed 同貌 ───────────────────────────────────────────────────
+    # -- 4. fail-closed looks the same everywhere --
     def denied(fn, *a, **kw):
         try:
             fn(*a, **kw)
@@ -93,12 +101,12 @@ try:
                denied(MC.read, bad_ref, "alice")}
     check("★ 看不见 / 不存在 / 语法不合 —— 三者同一个回答", answers == {"not_found"}, answers)
 
-    # ── ⑤ 穿越 ───────────────────────────────────────────────────────────────
+    # -- 5. bypass attempts --
     check("穿越挡住(读)", denied(MC.read, "work://open/%s/../../etc" % UNIT, "alice") == "not_found")
     check("穿越挡住(写)",
           denied(MC.write, "work://open/%s/../evil.md" % UNIT, "alice", body="x") == "not_found")
 
-    # ── ⑥ 契约拒绝与 not_found **不同貌**(这条是对的,不是漏) ────────────────
+    # -- 6. contract rejection and not_found deliberately look **different** (this is correct, not a gap) --
     def rejected(fn, *a, **kw):
         try:
             fn(*a, **kw)
@@ -116,7 +124,7 @@ try:
     check("匿名写 → not_found(不是 rejected:不泄漏这个 ref 存在)",
           denied(MC.write, REF_DOC, "", body="x") == "not_found")
 
-    # ── ⑦ 搜:结果逐条过可见性 ───────────────────────────────────────────────
+    # -- 7. search: results filtered through visibility one by one --
     MC.create_unit("walled", UNIT, "alice")
     MC.write("work://walled/%s/context/spec.md" % UNIT, "alice",
              body="# 机密\n\n只有 alice 能看的内容 SECRET-TOKEN。",
@@ -132,7 +140,7 @@ try:
     check("列不可见项目的单元 → not_found",
           denied(MC.list_units, "walled", "bob") == "not_found")
 
-    # ── ⑨ 手侧 cache 下发 ───────────────────────────────────────────────────
+    # -- 9. hand-side cache delivery --
     cache_root = os.path.join(ROOT, "handcache")
     out = MC.export_cache("open", "alice", base=cache_root)
     cached = os.path.join(MC.cache_dir("open", base=cache_root), UNIT, "context", "spec.md")
@@ -142,7 +150,7 @@ try:
     check("★ 看不见的项目下发 → not_found(手上物理不存在别人的东西)",
           denied(MC.export_cache, "walled", "bob", base=cache_root) == "not_found")
 
-    # ── ⑩ 引擎 port ─────────────────────────────────────────────────────────
+    # -- 10. engine port --
     check("兜底后端永远可用", bm_engine.engine().health()["ok"])
     check("兜底后端名字诚实", bm_engine.engine().name == "fs")
 
