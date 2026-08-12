@@ -42,15 +42,20 @@ export const WORK_ITEM_LABEL_DIMENSIONS: {
 ];
 
 /**
- * 七个维度不是等价的,前端必须按**人拿它干什么**分成两组:
+ * The seven dimensions are not equal, and the frontend must split them
+ * into two groups by what a person actually uses each one for.
  *
- * · **决策维度**(影响/紧迫度/风险/时间尺度)回答"我现在该不该动它、先动哪个" ——
- *   这是 WorkItem 作为人分辨率对象唯一的存在理由,必须在列表上一眼可读。
- * · **归档维度**(性质/意图/来源)回答"事后怎么归类、从哪来" ——
- *   对当下的取舍没有输入,放进列表只会摊薄决策维度的对比度。
+ * Decision dimensions (impact, urgency, risk, time scale) answer "should I
+ * act on this now, and which one first" — this is the entire reason a
+ * WorkItem exists as a human-facing resolution, and it must be readable at
+ * a glance in a list. Archival dimensions (nature, intent, origin) answer
+ * "how does this get filed, where did it come from" after the fact — they
+ * offer no input to a present decision, and putting them in a list would
+ * only dilute the contrast of the decision dimensions.
  *
- * 两组都在详情页出现,但列表只上决策组。这不是省地方,是分辨率匹配:
- * 列表是"扫一眼决定动哪个"的面,详情才是"看清全貌"的面。
+ * Both groups appear on the detail page, but the list surfaces only the
+ * decision group. Not to save space — to match resolution: a list is for
+ * deciding what to act on at a glance, detail is for seeing the full picture.
  */
 export const WORK_ITEM_DECISION_DIMENSIONS: ControlledWorkItemLabel[] = [
   "impact", "urgency", "risk", "horizon",
@@ -60,14 +65,16 @@ export const WORK_ITEM_ARCHIVE_DIMENSIONS: ControlledWorkItemLabel[] = [
   "kind", "intent", "source",
 ];
 
-/** 决策维度里再挑三个上列表行;时间尺度信息密度低,留给第二行 meta。 */
+/** Three of the decision dimensions surface directly on the list row;
+ time scale carries less information density, left for the secondary meta line. */
 export const WORK_ITEM_ROW_DIMENSIONS: ControlledWorkItemLabel[] = ["impact", "urgency", "risk"];
 
 export type WorkItemLabelTone = "crit" | "warn" | "plain";
 
 /**
- * 只有**值本身就在喊"看我"**时才上色。全表上色 = 没有重点,
- * 而 exception-first 的整个意义就是让例外自己跳出来。
+ * Colored only when the value itself is genuinely worth flagging. Coloring
+ * everything means nothing stands out, and the entire point of an
+ * exception-first design is letting the exception surface on its own.
  */
 const TONE_BY_VALUE: Partial<Record<ControlledWorkItemLabel, Record<string, WorkItemLabelTone>>> = {
   impact: { critical: "crit", high: "warn" },
@@ -130,18 +137,22 @@ const URGENCY_RANK: Record<string, number> = {
 };
 
 /**
- * 列表排序键 = 影响 × 紧迫度。影响乘 4 让它压过紧迫度:
- * "很急但无关紧要"排在"不急但会炸"后面,是这台座舱的立场。
+ * The list's sort key is impact times urgency, weighted so impact
+ * outranks urgency: "urgent but unimportant" sorting below "not urgent but
+ * catastrophic if ignored" is a deliberate stance this cockpit takes.
  *
- * ★ 缺任一维度就返回 `null` —— **不拿 0 冒充"最低优先级"**。
- *   把"没标"编码成"最不重要",会让没标的东西永远沉底、永远没人标,
- *   而人看到的还是一个自信的排序。未知就该以未知的样子出现在组尾。
+ * Missing either dimension returns null — never a zero standing in for
+ * "lowest priority." Encoding "unlabeled" as "least important" would leave
+ * unlabeled items permanently at the bottom and permanently unlabeled,
+ * while a person still sees a confidently-ordered list. Unknown should
+ * appear as unknown, sorting to the tail of the group.
  */
 /**
- * 一件活的归属者(实施计划 W5)。取不出 → `null` = **无主**。
+ * A piece of work's owner. Unresolvable means null, meaning unowned.
  *
- * 归属从 `created_by`(= 私域的 `created_by_ref`)取,**不新增字段** ——
- * 那份信息本来就随资源过来了,再加一个就是第二真相源。
+ * Read from the created-by field the private side already provides — no
+ * new field added, since that information already travels with the
+ * resource and adding one would create a second source of truth.
  */
 export function workItemOwner(item: { created_by?: { href?: string } | null }): string | null {
   const href = String(item.created_by?.href ?? "");
@@ -152,11 +163,13 @@ export function workItemOwner(item: { created_by?: { href?: string } | null }): 
 }
 
 /**
- * 这件活该不该显示归属徽标。
+ * Whether a piece of work should show an ownership badge.
  *
- * ★ 只在**不是自己的**时候显示。给每一件活都挂一个徽标等于没有徽标 ——
- *   共享项目里绝大多数活是你自己的,满屏"carter"只会变成视觉噪音,
- *   而真正要一眼看出来的恰恰是那几件**别人的**(你只能看,不能领)。
+ * Shown only when it does not belong to the current user. Badging
+ * everything is the same as badging nothing — most work in a shared
+ * project is the current user's own, so a screen full of one repeated name
+ * would just become visual noise, while what actually needs to stand out
+ * is the few items belonging to someone else, viewable but not claimable.
  */
 export function foreignOwner(
   item: { created_by?: { href?: string } | null },
@@ -174,7 +187,8 @@ export function workItemPriority(labels?: WorkItemLabels): number | null {
   return impact * 4 + urgency;
 }
 
-/** 已分级的按分数降序在前,未分级的保持原序落在组尾(稳定排序,不重排未知)。 */
+/** Scored items sort by descending score first; unscored items keep their
+ original order at the tail — a stable sort that never reshuffles the unknowns. */
 export function byWorkItemPriority<T>(items: T[], labelsOf: (item: T) => WorkItemLabels | undefined): T[] {
   return items
     .map((item, index) => ({ item, index, priority: workItemPriority(labelsOf(item)) }))
