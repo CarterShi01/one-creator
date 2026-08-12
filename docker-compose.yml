@@ -158,6 +158,7 @@ services:
     environment:
       - HERMES_HOME=/home/hermes/.hermes/profiles/oc-cockpit
       - HERMES_PROFILE=oc-cockpit
+      - OC_COCKPIT_PRINCIPAL=${OC_COCKPIT_PRINCIPAL:-founder}
       - OC_HERMES_SRC=/opt/hermes
       - HERMES_UID=${UID:-1000}
       - HERMES_GID=${GID:-1000}

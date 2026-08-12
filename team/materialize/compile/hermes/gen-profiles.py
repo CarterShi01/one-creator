@@ -174,6 +174,17 @@ def main(roster_path=None):
         if res.get("toolset"):
             cfg["toolsets"] = res["toolset"]
         _role_runtime = runtime_policy.get(role) or {}
+        _mcp_headers = _role_runtime.get("mcp_headers") or {}
+        for _server, _headers in _mcp_headers.items():
+            if _server not in _mcp:
+                raise ValueError("Hermes runtime mcp_headers 引用了未绑定 MCP:%s/%s" % (
+                    role, _server))
+            if not isinstance(_headers, dict) or not _headers:
+                raise ValueError("Hermes runtime mcp_headers 必须是非空映射:%s/%s" % (
+                    role, _server))
+            _mcp[_server]["headers"] = {
+                str(key): str(value) for key, value in _headers.items()
+            }
         _plugins = sorted(set(_role_runtime.get("plugins") or []))
         if _plugins:
             cfg["plugins"] = {"enabled": _plugins}
@@ -288,6 +299,11 @@ def _selftest():
     assert _cockpit.get("api_server_toolsets") == ["clarify"], \
         "oc-cockpit API Server 只能启用 clarify；MCP server 由平台默认附加"
     assert _cockpit.get("plugins") == ["oc-business-approval"]
+    assert ((_cockpit.get("mcp_headers") or {}).get("brain-mcp") or {}) == {
+        "X-OC-Principal": "${OC_COCKPIT_PRINCIPAL}",
+        "X-OC-Face": "public",
+        "X-OC-Hand": "hermes",
+    }
     print("✓ oc-cockpit ceiling:clarify + Brain MCP；无 shell/file 旁路；原生业务审批插件已启用")
     print("== gen-profiles selftest PASS ==")
 

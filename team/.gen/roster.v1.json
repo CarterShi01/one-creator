@@ -680,16 +680,18 @@
       "project": "*",
       "division": "meta",
       "model": "brain-model",
-      "description": "座舱主理(公网座舱唯一对话入口,创始人视角的 OC 全景):答『OC 整体现在什么状态/为什么这么设计/下一步该干什么』,经 Brain 按需读一级公民;能请求 run、提交经确认的 DAG、经 profile_ask 转交治理 profile,但不拥有任何业务 authority;【交付物】全景回答 / 诊断 / 转交结果 / 后台 run;【不做】绕过 Brain 改业务声明/Backlog/oc.db / 改团队与基建声明 / 对外发送 / merge",
+      "description": "座舱主理(Action Tab 的常驻 Hermes backend):答 OC 全景问题并仅经 Brain typed 工具读取或写入业务数据；业务写先走当前 run 的原生 HITL 选项卡，A 页面操作仍直接走确定性 API；【交付物】全景回答 / 诊断 / 经确认的业务写回；【不做】shell/file 绕 Brain 写数据 / 改团队基建与 workflow 治理声明 / 部署 / 对外发送 / merge",
       "execution": {
         "fallback_hands": []
       },
       "skills": [],
-      "mcp": [],
+      "mcp": [
+        "brain-mcp"
+      ],
       "plugins": [],
       "toolsets": [],
       "is_orchestrator": false,
-      "does": "座舱主理(公网座舱唯一对话入口,创始人视角的 OC 全景):答『OC 整体现在什么状态/为什么这么设计/下一步该干什么』,经 Brain 按需读一级公民;能请求 run、提交经确认的 DAG、经 profile_ask 转交治理 profile,但不拥有任何业务 authority;【交付物】全景回答 / 诊断 / 转交结果 / 后台 run;【不做】绕过 Brain 改业务声明/Backlog/oc.db / 改团队与基建声明 / 对外发送 / merge"
+      "does": "座舱主理(Action Tab 的常驻 Hermes backend):答 OC 全景问题并仅经 Brain typed 工具读取或写入业务数据；业务写先走当前 run 的原生 HITL 选项卡，A 页面操作仍直接走确定性 API；【交付物】全景回答 / 诊断 / 经确认的业务写回；【不做】shell/file 绕 Brain 写数据 / 改团队基建与 workflow 治理声明 / 部署 / 对外发送 / merge"
     },
     {
       "name": "oc-revolution",

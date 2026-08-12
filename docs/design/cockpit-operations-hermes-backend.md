@@ -368,6 +368,8 @@ docker-compose.yml
 ### 权限边界
 
 - `oc-cockpit` 不能用 shell/文件直改 OC authority；
+- 当前创始人单用户部署由固定 backend 在 Brain MCP 连接头注入部署身份；模型不能选择或覆盖 principal。
+  多用户部署必须按 principal 分离 backend/连接，不得共享这条固定 founder 身份连接；
 - 没进入开放闭集的治理 mutation 不可调用；
 - 未来显式管理 profile 的独立 backend 仍复用同一 Chat approval UX，不引入 B→A；浏览器不能给当前
   backend 注入自由 profile。
