@@ -1,41 +1,49 @@
 /**
- * L2 会话契约 —— 权威设计见 `one-creator/docs/design/action-plane.md` §5.4。
+ * The L2 session contract.
  *
- * ## 一句话:panel **一个字节都不存**
+ * The panel stores nothing at all: the session index lives on the private
+ * side, and the panel only forwards. The criterion is that anything needing
+ * to be remembered belongs to the private side; anything answered within one
+ * screen stays on the panel — session persistence is remembering by
+ * definition.
  *
- * 会话索引住私域（brain-mcp `session_*` 工具 → Storage `work.runtime-db` session 表），
- * panel 只是转发。判据是 §5.1 那条:「凡是需要**记住**的交给私域;凡是**这一屏之内答完**的
- * 留在 panel」—— 会话持久化按定义就是"记住"。
+ * The cost of storing it on the panel would be real: the panel runs on a
+ * publicly exposed machine with no persistent state by design, and storing it
+ * there would add the public surface's first file on disk, lose everything on
+ * a machine change or reinstall, and leak history along with a compromise.
  *
- * 落 panel 的代价是实在的:panel 跑在公网暴露机上、设计上无持久状态,放那儿等于
- * ① 给公网面加第一个落盘文件 ② 换机器/重装即丢 ③ 被攻陷时连历史一起丢。
+ * The private side stores only the index and each turn's question text, never
+ * the answer body — the answer lives in the panel's run store, with a TTL.
+ * After expiry, the list can still say what was asked; the answer is honestly
+ * marked expired rather than fabricated from elsewhere. The rule that the
+ * cockpit holds no conversation truth still holds across multi-turn sessions.
  *
- * 私域侧也**只存索引与每轮问题原文,不存答案正文** —— 答案在 panel 的 `BotRunStore` 里、
- * 有 TTL(终态 24h)。过期之后列表仍答得出"我当时问了什么",答案则诚实标成已过期,
- * **不从别处伪造一份**。「cockpit 不持对话真相」这条铁律在多轮会话下依然成立。
+ * `hermes_session_id` is only an optional provider session correlation key;
+ * it never changes which side is authoritative for the OC session index.
  *
- * `hermes_session_id` 只是可选 Provider 会话关联键；它不改变 OC 会话索引的 authority。
+ * `anchor` is where this can beat a plain chat history: a long-lived
+ * conversation is almost always about a specific object — a project, an idea,
+ * a WorkItem. Attached, the session list is not a flat timeline but grouped
+ * by object, so opening a project shows every conversation about it directly.
+ * A flat list cannot do that, because it has no object system. Do not copy
+ * that flat list; it is a compromise, not a strength.
  *
- * ## `anchor` 是能超过 ChatGPT 的地方
- *
- * 长周期对话几乎总是围绕**某个具体对象**:某个项目、某个 idea、某个 WorkItem。
- * 挂靠之后,会话列表不是一条扁平时间线,而是**按对象聚合** —— 在 projects 视图打开某项目,
- * 直接看到"关于它的历次对话"。ChatGPT 做不到,因为它没有对象体系。
- * **别抄那条扁平列表,那是它的妥协不是它的优点。**
- *
- * ## 边界(设计文档 §7.3)
- *
- * 1. 公网只留**活跃会话窗口**,历史按需从私域拉 —— cockpit 不做会话仓库。
- * 2. partner session 完全隔离:不共池、不可见对方列表(owner 隔离在私域侧执法,
- *    取别人的与不存在返回同一个 not_found)。
- * 3. 会话正文是**未经审查的自由文本**,与 `notebook/inbox/` 同一条隔离原则 ——
- *    只有经过上浮门的结论才有资格进 agent 注入面。故私域侧落点刻意在 `memories/` 之外
- *    (那是 git 备份白名单),代价是不进备份。
+ * Boundaries: the public side keeps only the active session window, with
+ * history pulled on demand — the cockpit is not a session archive. A
+ * partner's sessions are fully isolated, sharing no pool and never seeing
+ * another's list, enforced on the private side, where fetching someone
+ * else's and fetching a non-existent one return the same not_found. Session
+ * bodies are uncensored free text, under the same isolation principle as the
+ * notebook inbox — only a conclusion that has passed the promotion gate is
+ * fit to enter an agent's injected context. So the private-side storage
+ * location is deliberately outside the git backup allowlist, at the cost of
+ * not being backed up.
  */
 
 import type { ActionRuntime } from "./action-flow.js";
 
-/** 会话挂靠的对象类型。`idea` 不是五域之一,它是尚未成为项目的候选(见 `idea.appraise` 的分岔出口)。 */
+/** The type of object a session attaches to. `idea` is not one of the five
+ domains; it is a candidate that has not yet become a project. */
 export const SESSION_ANCHOR_KINDS = [
   "project",
   "workitem",
@@ -47,45 +55,53 @@ export type SessionAnchorKind = (typeof SESSION_ANCHOR_KINDS)[number];
 
 export interface SessionAnchor {
   kind: SessionAnchorKind;
-  /** 对象 slug / key。与 snapshot 里同名对象对齐,不另建一套地址。 */
+  /** The object's slug/key, aligned with the snapshot's own naming rather than a
+  separate address scheme. */
   slug: string;
   label?: string;
 }
 
 export interface SessionRef {
   schema_version: 1;
-  /** cockpit 侧标识,形如 `sess-<uuid>`。 */
+  /** The cockpit-side identifier, e.g. `sess-<uuid>`. */
   id: string;
   /**
-   * 可选 Hermes Provider session 标识；不是 OC 会话 authority。
-   * 为空表示本次会话没有关联 Provider-native session。
+   * An optional Hermes provider session identifier, not the OC session
+   * authority. Empty means no provider-native session is associated.
    */
   hermes_session_id: string | null;
   runtime: ActionRuntime;
   anchor?: SessionAnchor;
-  /** 首轮问题裁出来的一行,只为列表可读;**不是**标题生成(那是 webui 应用层能力,见 §5.10)。 */
+  /** A one-line excerpt of the first turn's question, for list readability
+  only — not title generation, which is a separate application-layer capability. */
   preview: string;
   created_at: string;
   updated_at: string;
-  /** 这条会话里跑过哪些行动。用于"这次对话最后落了什么"的回溯。 */
+  /** Which actions ran in this session, for tracing back what a conversation
+  ultimately produced. */
   flow_ids: readonly string[];
 }
 
 export interface SessionCreateRequest {
-  /** 首轮输入。空串 = 开一条空会话(允许,但列表里显示为"未开始")。 */
+  /** The first turn's input. An empty string opens an empty session, allowed
+  but shown as "not started" in the list. */
   question: string;
   anchor?: SessionAnchor;
-  /** 来自浮窗「升舱」时带上,把当前一次性问答作为首轮。 */
+  /** Carried over when promoted from the floating panel, using the current
+  one-off exchange as the first turn. */
   adopt_run_id?: string;
 }
 
 /**
- * 会话里的一轮。**存问题文本 + run 指针,不存答案正文。**
+ * One turn in a session: the question text plus a run pointer, never the
+ * answer body.
  *
- * 为什么这么切:`BotRun` 有自己的 TTL(终态 24h),而会话要活得比它久。
- * 只留指针的话,三天后打开历史会看到一串空壳;把问题原文留下,至少"我当时问了什么"不会丢。
- * 答案正文则**尽力而为** —— run 还在就拉得到,过期了就诚实标成已过期,
- * 不从别处伪造一份(cockpit 不持对话真相,那条铁律不破)。
+ * A run has its own TTL and a session must outlive it. A pointer alone would
+ * mean opening history days later shows a row of empty shells; keeping the
+ * question text means at least "what was asked" survives. The answer is
+ * best-effort — fetched if the run still exists, honestly marked expired
+ * otherwise, never fabricated from elsewhere. The cockpit-holds-no-truth rule
+ * is not broken here.
  */
 export interface SessionTurn {
   question: string;
@@ -94,7 +110,8 @@ export interface SessionTurn {
   at: string;
 }
 
-/** 列表项 = `SessionRef`;详情多带 turns。正文仍在私域/run store,这里只有指针与问题原文。 */
+/** A list item is a SessionRef; detail adds turns. Bodies still live on the
+ private side / run store; only pointers and question text are here. */
 export interface SessionDetail extends SessionRef {
   turns: readonly SessionTurn[];
 }
@@ -106,28 +123,33 @@ export interface SessionAppendTurnRequest {
 }
 
 /**
- * 会话列表的**分组**形态 —— 这是超过 ChatGPT 的那一点(见本文件头部)。
+ * The grouped shape of the session list, the advantage over a flat history
+ * (see the module docstring).
  *
- * `anchor == null` 的落进「未挂靠」一组,按最近更新倒序 —— 那一组才是 ChatGPT 那条扁平列表,
- * 它是**兜底不是主视图**:真正长周期的对话总是围绕某个对象,挂上去才找得回来。
+ * Sessions with no anchor fall into an "unattached" group, sorted by recent
+ * update — that group is the familiar flat list, a fallback, not the main
+ * view: a genuinely long-lived conversation is always about some object, and
+ * attaching it there is how it gets found again.
  */
 export interface SessionGroup {
-  /** `null` = 未挂靠。 */
+  /** `null` means unattached. */
   anchor: SessionAnchor | null;
   sessions: readonly SessionRef[];
 }
 
 /**
- * 浮窗(常驻/PWA)与行动面的分工(设计文档 §6)。
+ * The split between the floating panel and the action plane.
  *
- * | | 浮窗 | 行动面 |
- * |---|---|---|
- * | 交互 | 一次性、无状态 | 多轮、有状态 |
- * | 能力 | 导航 + 问答 | 引导流程(编排 read + write) |
- * | session | **无**(ephemeral) | 有 |
- * | **写权限** | **零** | 有 |
+ * |               | Floating panel     | Action plane            |
+ * |---------------|---------------------|--------------------------|
+ * | interaction   | one-off, stateless  | multi-turn, stateful     |
+ * | capability    | navigation + Q&A    | guided flows (read+write)|
+ * | session       | none, ephemeral     | present                  |
+ * | write         | zero                | present                  |
  *
- * **浮窗零写权限**是一条干净的安全边界:所有写(含记录杂思)都在行动面。
- * 衔接点只有一个 —— 升舱:浮窗判断这是 L1 行动 → `ui.navigate` 送进行动面并预填。
+ * Zero write permission on the floating panel is a clean security boundary:
+ * every write, including capturing a thought, happens in the action plane.
+ * There is exactly one bridge — promotion: the floating panel recognizes this
+ * is an L1 action and navigates into the action plane, pre-filled.
  */
 export const FLOATING_RAIL_WRITE_ALLOWED = false as const;
