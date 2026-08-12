@@ -1,10 +1,15 @@
 /**
- * 前端对契约的入口 —— 真身在 `contract/cockpit.ts`(前后端共用的那一份)。
+ * The frontend's entry point to the contract — the real definition lives
+ * in the shared contract module used by both frontend and backend.
  *
- * ADR-0064:面板服务与 team 资源服务同仓但独立,只共用极少量准入/配置代码。
- * read-model 契约是这"极少量"之一:它是**三条 worktree 的公共接口**,必须只有一份,
- * 否则前后端各自漂移正是消毒边界糊掉的开始。
+ * The panel service and the team resource service share a repo but stay
+ * independent, sharing only a small amount of admission/config code. The
+ * read-model contract is one of those few shared pieces: a public
+ * interface across three worktrees, and it must exist as exactly one
+ * copy, or frontend and backend drifting independently is exactly how a
+ * sanitization boundary blurs.
  */
 export type * from "../../contract/cockpit";
-/** 看板面(Card 层,ADR 0083)—— 与 WorkItem 业务层并列的另一份读模型。 */
+/** The board surface, card layer — a separate read model alongside the
+ WorkItem business layer. */
 export type * from "../../contract/board";
