@@ -5,22 +5,29 @@ import type { ResourceObjectRef } from "../../resource-object";
 import type { TeamPortal } from "../../types";
 
 /**
- * team 资源门户 —— one-creator `docs/design/team-portal-ui.md` 在座舱里的落地面。
+ * The team resource portal, this cockpit's implementation of an existing
+ * design.
  *
- * 那份设计原本挂在 hermes-webui 的 Team tab 上(8 镜头);座舱按 ADR-0065 接管团队频道后,
- * 它跟着搬过来,但**只搬能在带宽有界的一块屏上成立的四个镜头**:
+ * That design originally lived as an eight-lens tab elsewhere; once the
+ * cockpit took over the team channel, it moved here, but only the four
+ * lenses that fit on one screen of bounded bandwidth: roster (who do I
+ * have), catalog (what capability do I have), reuse matrix (who's using
+ * what), health (what needs cleanup).
  *
- *   L4 花名册(我有谁)· L1 目录(我有什么本事)· L2 复用矩阵(谁在用什么)· L6 体检(该收拾什么)
+ * The three lenses left behind, and why — a tradeoff, not an oversight:
+ * lineage DAG and supply chain need a graph library, and this package is
+ * deliberately dependency-free; calibration depends on a private-side
+ * evaluation endpoint. That last reason is now outdated: once cross-domain
+ * traffic moved to a tailnet tunnel, the public side can reach the private
+ * side, so "never calls back to the private side" is no longer a blocker.
+ * Calibration is simply not built yet, not impossible — building it means
+ * adding a forwarding route through the tunnel on the panel side, never a
+ * direct connection from the frontend.
  *
- * 没搬的三个及原因(不是遗漏,是取舍):
- *   L3 血缘 DAG / L7 供应链 —— 要图库(cytoscape+dagre),而本仓库刻意零依赖;
- *   L8 校准 —— 依赖 `/api/team/eval` 这个私域端点。
- *     ⚠️ 原因已过期(ADR-0072):跨域主路改成 tailnet 隧道后,公网面**可以**触达私域了,
- *     "不回连私域"不再是拦路的理由。L8 现在是**还没做**,不是做不了 —— 要做就在
- *     `panel` 侧加一条经隧道的转发,别在前端直连。
- *
- * 心智不变:**team = 资源管理器**。资源是一等公民,角色是消费者。
- * 门户只读;真相仍在 `team/core/roster.yaml` + `capability/core/catalog.yaml`,前端零绑定逻辑。
+ * The mental model is unchanged: team means a resource manager. Resources
+ * are first-class, roles are consumers. The portal is read-only; truth
+ * still lives in the roster and capability catalog declarations, with zero
+ * binding logic on the frontend.
  */
 
 export type Selection = { kind: "role" | "resource"; name: string } | null;
@@ -35,7 +42,8 @@ export function TeamPortalView({
   onOpenObject: (ref: ResourceObjectRef) => void;
 }) {
   /**
-  * 透镜 / 搜索词全在 URL 里(P1-6);对象选择统一交给 `obj=role:...`。
+   * The lens and search term both live in the URL; object selection is
+   * unified under one param.
    */
   const [lensRaw] = useParam("lens", { defaultValue: "roster" });
   const [query, setQuery] = useParam("q");
