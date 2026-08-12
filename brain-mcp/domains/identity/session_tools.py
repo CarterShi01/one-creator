@@ -1,36 +1,55 @@
-"""brain-mcp · Cockpit L2 会话存储 —— 索引与每轮的问题原文,**不存答案正文**。
+"""brain-mcp · Cockpit L2 session storage -- index plus each round's
+original question text, **never the answer text**.
 
-权威设计:`docs/design/action-plane.md` §3(三层模型)· §5.4(会话存哪)· §7.3(三条边界)。
-存储层见 ADR 0097 W3:从单文件 `index.json`(整仓一次性读写)换到 `oc.db` 的
-`session` 表(一行一条会话,`doc` 存完整 JSON)。**公开面一个字不改**。
+Authoritative design: `docs/design/action-plane.md` §3 (the
+three-layer model), §5.4 (where sessions are stored), §7.3 (the three
+boundaries). Storage layer: migrated from a single `index.json` file
+(read/written as a whole) to `oc.db`'s `session` table (one row per
+session, `doc` holds the full JSON). **The public surface is
+unchanged, byte-for-byte.**
 
-## 为什么住在私域而不是 panel
+## Why this lives in the private domain and not the panel
 
-panel 跑在**公网暴露机**上,设计上是无持久状态的 relay。§5.1 的切分判据是
-「凡是需要**记住**的,交给私域;凡是**这一屏之内答完**的,留在 panel」—— 会话持久化
-按定义就是"记住"。放 panel 等于:① 给公网面加了第一个落盘文件;② 换机器/重装即丢;
-③ 北京机被攻陷时连历史一起丢。
+The panel runs on a **publicly exposed machine** and is designed as a
+relay with no persistent state. The design's split criterion is:
+whatever needs to be **remembered** belongs in the private domain,
+whatever gets **fully answered within one screen** stays in the panel
+-- and session persistence is, by definition, "remembering." Putting
+it in the panel would mean: (1) giving the public surface its first
+on-disk file, (2) losing it on any machine change or reinstall, and
+(3) losing history along with everything else if the public-facing
+machine were ever compromised.
 
-## 存什么、不存什么
+## What is stored, and what isn't
 
-存:`SessionRef`(id / owner / anchor / preview / 时间戳 / 跑过哪些行动)+ 每轮的
-**问题原文 + run 指针**。
+Stored: a `SessionRef` (id / owner / anchor / preview / timestamps /
+which actions ran) plus, for each round, the **original question text
+plus a run pointer**.
 
-不存:**答案正文**。答案在 panel 的 `BotRunStore` 里、有 TTL(终态 24h);过期之后
-列表仍答得出"我当时问了什么",答案则诚实标成已过期,**不从别处伪造一份**。
+Not stored: **the answer text**. Answers live in the panel's
+`BotRunStore` with a TTL (currently 24h); after expiry, the list can
+still answer "what did I ask back then," but the answer itself is
+honestly marked expired -- **never faked from elsewhere**.
 
-## 落点与备份边界
+## Where it lives, and the backup boundary
 
-会话索引随 principal 写入 Storage `work.runtime-db` 的 `session` 表，不进入 Hermes
-Provider Home，也不进入 OC Memory 注入面。问题原文是未经审查的自由文本；只有经过
-上浮门的结论才可进入长期 Memory。`session` 表当前不导出，离机备份统一留在 Storage
-backup TODO（见 `docs/design/runtime-storage-plane.md` §4 与 `docs/TODO.md`）。
+The session index is written per-principal into Storage's
+`work.runtime-db`, in the `session` table -- it never enters the
+Hermes Provider Home, and never enters the OC Memory ingestion
+surface. Question text is unreviewed free-form input; only
+conclusions that pass through the promotion gate are allowed into
+long-term Memory. The `session` table currently isn't exported;
+off-machine backup is tracked as a Storage backup TODO (see
+`docs/design/runtime-storage-plane.md` §4 and `docs/TODO.md`).
 
-## 换存储没有改变的边界
+## What the storage migration didn't change
 
-每次读改写单条会话现在是"一行的 SELECT → Python 改 → UPDATE",包在 `BEGIN IMMEDIATE`
-事务里 —— 与旧实现"整个 JSON 数组读出来、改一条、原子替换整个文件"的原子性等级相同,
-只是不再需要为改一条会话把其余几百条一起搬一遍。
+Reading, modifying, and writing back a single session is now "SELECT
+one row -> modify in Python -> UPDATE," wrapped in a `BEGIN IMMEDIATE`
+transaction -- the same atomicity guarantee as the old
+implementation's "read the whole JSON array, change one entry,
+atomically replace the entire file," just without needing to move a
+few hundred unrelated sessions every time one changes.
 """
 from __future__ import annotations
 
@@ -47,7 +66,7 @@ if _STORE_DIR not in sys.path:
 
 import oc_store  # noqa: E402
 
-INDEX_FILE = "index.json"           # 历史常量,不再是真相源路径,保留供引用
+INDEX_FILE = "index.json"           # a historical constant, no longer the source-of-truth path, kept for reference
 ANCHOR_KINDS = frozenset({"project", "workitem", "goal", "area", "idea"})
 SLUG = re.compile(r"^[A-Za-z0-9][A-Za-z0-9._-]{0,127}$")
 SESSION_ID = re.compile(r"^sess-[0-9a-f-]{8,40}$")
@@ -68,8 +87,10 @@ def _conn():
 
 
 def _root():
-    """兼容 `selftest_store_scope`:会话表随 `oc_store.db_path()` 按 principal 分家,
-    本函数不再自己解析 —— 与 `records_tools._root()` 同一条纪律。"""
+    """Compatibility shim for `selftest_store_scope`: the session table is
+    partitioned by principal via `oc_store.db_path()`; this function no
+    longer resolves that itself -- the same discipline as
+    `records_tools._root()`."""
     return _db() or oc_store.db_path()
 
 
@@ -91,8 +112,11 @@ def _ref(session):
 
 
 def clean_anchor(anchor):
-    """anchor 必须落在闭集;形状不对返回 None —— 由调用方拒绝,**不静默丢掉**
-    (丢了会变成一条挂不上的孤儿会话,而挂靠正是这套设计强过扁平列表的地方)。"""
+    """anchor must land within the closed set; a malformed shape returns
+    None -- callers must treat that as a reason to reject, **never
+    silently drop it** (dropping it would produce an orphan session with
+    nowhere to attach, and attachment is exactly where this design
+    improves on a flat list)."""
     if anchor is None:
         return None
     if not isinstance(anchor, dict):
@@ -132,8 +156,12 @@ def create(owner, runtime="panel", anchor=None):
                 "INSERT INTO session(id, owner, created_at, updated_at, doc) VALUES (?,?,?,?,?)",
                 (session["id"], str(owner or ""), at, at,
                  json.dumps(session, ensure_ascii=False)))
-            # 按 owner 收上限:私域也不做无界仓库。淘汰最旧的**自己的**(按创建顺序),
-            # 不动别人的 —— 与旧实现"insert(0,...) 再砍尾巴"是同一条淘汰顺序。
+            # Caps are enforced per owner: even the private domain
+            # doesn't allow an unbounded store. Evicts the oldest
+            # sessions **belonging to this owner** (by creation order)
+            # and never touches anyone else's -- the same eviction order
+            # as the old implementation's "insert(0, ...) then trim the
+            # tail."
             conn.execute(
                 "DELETE FROM session WHERE owner=? AND id NOT IN ("
                 "  SELECT id FROM session WHERE owner=? ORDER BY created_at DESC, id DESC LIMIT ?)",
@@ -150,8 +178,10 @@ def list_(owner):
 
 
 def grouped(owner):
-    """按 anchor 聚合。未挂靠的落**最后**一组 —— 那是兜底不是主视图
-    (`contract/session.ts`:别抄 ChatGPT 那条扁平列表,那是它的妥协不是优点)。"""
+    """Groups by anchor. Unattached sessions land in the **last** group --
+    a fallback, not the primary view (`contract/session.ts`: don't copy
+    ChatGPT's flat list, that's a compromise on their part, not a
+    virtue)."""
     buckets = {}
     order = []
     for ref in list_(owner)["sessions"]:
@@ -172,7 +202,7 @@ def get(owner, session_id):
             "SELECT doc FROM session WHERE id=? AND owner=?",
             (str(session_id or ""), str(owner or ""))).fetchone()
     if row is None:
-        # 不存在与不属于你返回**同一个** not_found —— 不泄漏"这条会话存在但不是你的"。
+        # a nonexistent session and one that isn't yours return the **exact same** not_found -- never leaking "this session exists but isn't yours."
         return {"ok": False, "error": "not_found"}
     return {"ok": True, "session": _public(json.loads(row["doc"]))}
 
@@ -195,8 +225,11 @@ def append_turn(owner, session_id, question, run_id, flow_id=None):
                 turn["flow_id"] = str(flow_id)
             item["turns"] = (item.get("turns") or [])[-(MAX_TURNS_PER_SESSION - 1):] + [turn]
             item["updated_at"] = at
-            # preview 取**首轮**:列表要回答"这是关于什么的对话",而那由它怎么开始决定;
-            # 取最后一轮会让同一条会话不断改名,找不回来。
+            # preview is taken from the **first round**: the list
+            # needs to answer "what is this conversation about," and
+            # that's decided by how it started; using the last round
+            # instead would make the same session keep renaming itself
+            # and become impossible to find again.
             if not item.get("preview"):
                 item["preview"] = _preview(text)
             if flow_id and flow_id not in item.get("flow_ids", []):
