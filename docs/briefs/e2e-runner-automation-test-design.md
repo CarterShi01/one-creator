@@ -1,8 +1,8 @@
 # e2e Runner/自动化线测试设计 — 与 M 轴并行的第二条线
 
-> **状态:** 已形成可执行 R0-R3/R9-R11 轴（2026-08-13）。R0-R3、R10、R11 已在核心机
-> 生产 Brain/Storage 上通过；R9 首轮暴露并推动修复 HITL NOTES 写面、stale execution 对账与
-> 精确板扫描问题，最终真 Codex Driver 金丝雀也已通过。R4-R8 仍是长时/故障矩阵。
+> **状态:** R0-R12、F3 与生产 TTL endurance 均已脚本化（2026-08-13）。最新完整回执为
+> 17 pass / 1 fail / 0 skip：实现判据全部通过，唯一失败是 Claude 官方订阅周额度 429；额度恢复后
+> 只需重跑 F3，不需要改实现。M 轴仍独立保持已完成。
 >
 > 权威设计见 [`automation-runner.md`](../design/automation-runner.md)(Runner Core 架构、
 > §19 验收矩阵是本文档 R0-R9 的直接出处)与
@@ -41,7 +41,7 @@ Runner Node / Driver Instance / Worker Session)之间的边界。M 轴的产物�
 - 生产 3-node 栈(`hermes-core-01` / `core-codex-login-01` / `core-claude-login-01`,
   经 `work_runner_nodes` 实测均 `health=ok, online=true`)上跑,风险等级多高。
 
-## 2. 轴设计:R0-R11
+## 2. 轴设计:R0-R12 + F3
 
 | ID | 判据出处(§) | 层级 | 需要真 Driver? | 本轮执行 |
 |---|---|---|---|---|
@@ -49,14 +49,16 @@ Runner Node / Driver Instance / Worker Session)之间的边界。M 轴的产物�
 | R1 | §19 行2"mode-b Hermes Card 永不取得lease" | 自动化闸 | 否(Zone-0) | ✅ 跑 |
 | R2 | §19 行3"1个slot、10张ready Card只领1张" | 容量截断 | 否(Zone-0) | ✅ 跑 |
 | R3 | §19 行4/6"两个Runner竞争同一卡"+"lease被取代" | lease fencing | 否(Zone-0,伪造第二 `runner_id` 竞争,不需要真起第二个进程) | ✅ 跑 |
-| R4 | §19 行7/8 approval live/dead 热冷恢复 | HITL durable resume | 是(需要一次真 Driver run 走到 permission/input) | 视预算 |
-| R5 | §19 行7"Runner执行中重启" | durable resume(重启) | 是(需重启 `oc-runner-hermes` 容器) | 视预算,侵入性最高 |
-| R6 | §19 行10"kick丢失,poll兜底" | producer→runner 唤醒 | 否(只需不调 kick,观察 poll 周期内是否仍发现) | 视预算(纯等待,不烧钱但耗时) |
-| R7 | §19 行11"同项目两张代码卡" | 隔离与背压 | 是(两次真 Driver run) | 视预算 |
-| R8 | §19 行12/13 Driver不可达/未配置 fail-closed | Driver 健康降级 | 否(可用配置层面模拟不可达,不需要真跑) | 视预算 |
+| R4 | §19 行7/8 approval live/dead 热冷恢复 | HITL durable resume | 否（Brain durable 热冷等价路径） | ✅ 跑 |
+| R5 | §19 行6/7 lease取代 + Runner执行中重启 | fencing / durable resume | 是（真实 Codex Node 重启） | ✅ 跑 |
+| R6 | §19 行10"kick丢失,poll兜底" | producer→runner 唤醒 | 否 | ✅ 跑 |
+| R7 | §19 行11"同项目两张代码卡" | 隔离与背压 | 否（结构断言；F3补真实三卡） | ✅ 跑 |
+| R8 | §19 行12/13 Driver不可达/未配置 fail-closed | Driver 健康降级 | 否 | ✅ 跑 |
 | R9 | §19 全篇 + 2026-08-12 在线回执 | **端到端金丝雀** | 是(唯一目的就是真跑一次) | ✅ 真 Codex Node 全过 |
 | R10 | `cron-runner-placement.md` §5 cron→Workflow producer 迁移 | 生产者分类 | 否(静态 + Zone-0 producer) | ✅ 跑 |
 | R11 | `cron-runner-placement.md` §2-3 Role fallback_hands 路由 | 服务端 placement | 否(Zone-0) | ✅ 跑 |
+| R12 | §17/§19 autonomy最小权限 | 逐 Card tool policy | 是（真 Codex read-only） | ✅ 跑 |
+| F3 | §19 多 Driver 故障隔离 | 三 Node 同时执行、精确 Worker 故障、Gateway 工作区 | 是 | ⚠ Claude额度429；其余判据通过 |
 
 ## 3. 目录与共享基础设施
 
@@ -69,10 +71,12 @@ e2e/runner/
 ├── r1-mode-gate.sh
 ├── r2-capacity-cap.sh
 ├── r3-lease-fencing.sh
-├── r9-e2e-canary.sh
+├── r4-hitl-resume.sh … r9-e2e-canary.sh
 ├── r10-cron-migration.sh
 ├── r11-role-fallback.sh
-└── (r4/r5/r6/r7/r8 视预算追加)
+├── r12-card-tool-policy.sh
+├── f3-hermes-longrun.sh / f3-concurrency.sh
+└── r5a-lease-renewal-ttl.sh
 ```
 
 复用 `e2e/lib/mcp_call.py`(极简 MCP JSON-RPC 客户端,免费)与 `e2e/scenarios/lib/journey-common.sh`
@@ -168,8 +172,8 @@ mode-a 那张,mode-b 那张永不出现——即使它 `status=ready`。
   后再启用"的迁移状态,应该在迁移完成后补一条"producer 幂等 + 不再有 cron 内联 Agent"
   的组合断言。
 
-实际脚本同时读取 Provider Home 的三份 `jobs.json`，确认五条 producer active/no-agent/空 prompt、
-两条 Profile cron 清零、退役项消失、reflux 保持暂停。随后对同一 ISO week 连续调用两次
+实际脚本同时读取 Provider Home 的三份 `jobs.json`，确认六条 producer（含 reflux）
+active/no-agent/空 prompt、两条 Profile cron 清零、退役项消失。随后对同一 ISO week 连续调用两次
 `work_workflow_start`，断言同一 WorkItem、第二次 `deduped=true`，并读取 WorkItem 验证
 `autonomy=mode-a + workflow_ref`。模板在周期内更新时，稳定 `run_id` 复用旧实例及其已持久 DAG，
 不拿新模板改写在飞实例。
@@ -210,6 +214,12 @@ R11 使用只服务 `oc-e2e-demo` 的短租约伪 Node，不开关三个生产 N
   `codex-exec` 增加领卡前无模型 sandbox preflight。同类故障今后先降 Node health，不再领真实卡。
 - canary 只要求隔离 worktree 内保留单文件 diff，不要求 Agent commit；`workspace-write` 保护 Git 元数据
   是预期安全边界，提交/集成应由后续显式发布流程负责。
+- R5A 使用生产 TTL=2700 秒运行 3083 秒，10 次 renew 后跨过首次到期点并用原 run-id 收卡；R4-R8、
+  R5C 重启恢复、Hermes Gateway 长跑与 R12 read-only 拒写均通过。
+- `runner-full-20260813-fixed` 中 F3 观测到 `active=1,1,1`、三个 execution/worktree、精确 Codex PID
+  终止后该 lane 无 marker 且诚实 blocked、Hermes 独立 done/marker、三个 Node 最终恢复 idle。Claude lane
+  返回官方周额度 429（重置 2026-08-16 07:00 Asia/Shanghai），Runner 诚实 blocked、未写 marker；这是
+  最新回执唯一失败项。
 
 ## 7. 与 M 轴、既有 selftest 的关系
 

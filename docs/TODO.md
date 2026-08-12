@@ -91,7 +91,7 @@ auto-company 那批提案已有出处(见「目标层/组合层治理」节的�
 
 ## `oc run` runner 的生产启用与在线故障演练
 
-- **状态**:✅ 核心机首轮生产启用与正式WorkItem验收完成；仅剩长时/故障矩阵 · **归属**:execution/runner
+- **状态**:⚠️ 实现与故障矩阵已收口；只欠 Claude 周额度恢复后的单条生产重跑 · **归属**:execution/runner
 - **当前事实**:顶层`runner/`已是唯一实现authority；Brain已在lease前执行`active + mode-a +
   execution_policy`门禁和容量截断；Supervisor提供跨项目有界并发、`work_alive/work_renew`、取消与pending背压；
   `oc.db.runner_execution`持久保存handle/cursor/attempt/HITL答复，支持热attach与404冷启动；代码任务默认
@@ -113,12 +113,17 @@ auto-company 那批提案已有出处(见「目标层/组合层治理」节的�
   核心机 Runner 已完整重铺，CC/Codex 均使用默认 checkout，CC 以显式 `allowed_tools`（非危险跳过审批）运行。
   R9 真 Codex 终验也已通过：Node 自主 claim、durable execution 与隔离 worktree marker 均有回执；Ubuntu
   AppArmor userns 只为 Codex 原生二进制加窄 profile，且 Runner 在 claim 前执行零模型 sandbox preflight。
-- **剩余缺口**:仍需跑>默认lease时长续租、真实 Worker 执行中 lease 被外部取代、HITL live/dead、
-  Hermes Gateway长跑与真实高并发负载；更高风险流程仍需在worktree外叠加容器sandbox。当前 CC
-  `allowed_tools` 仍是机器 lane 级固定白名单，WorkItem autonomy 尚未编译成逐 Card tool policy/
-  `disallowedTools`，不得把它表述成已经完成的细粒度最小权限。
-- **下一步**:按`automation-runner.md` §19逐条补长时/故障矩阵并留回执；持续观察三个已启用Node，
-  不搬运任何机器的登录凭证。
+  2026-08-13 的 R5A 在生产 TTL=2700 秒下运行 3083 秒、续租 10 次并跨过首次到期点；R4-R8、Hermes
+  Gateway 长跑、三 Node 同时 active、精确 Codex Worker 故障、Runner 重启恢复与 R12 逐 Card 只读策略
+  均形成可重复回执。`oc-reflux-reflect` 已迁为 active no-agent Workflow producer。逐 Card policy 已由
+  Brain 编译并固化进 execution receipt；Claude/Codex/Hermes 分别收窄为原生工具参数、sandbox 或
+  Gateway toolsets，不支持的维度明确记录 degradation。用户已明确排除额外容器级高风险隔离，不能再
+  把它列成缺口。
+- **唯一待复跑项**:`runner-full-20260813-fixed` 为 17 pass / 1 fail / 0 skip。失败项 F3_CONCURRENCY
+  已证明三个正式 Node 同时 `active=1`、三个独立 worktree、Codex 精确故障被诚实隔离、Hermes marker
+  与最终三 Node idle 全成立；Claude 官方订阅在执行时返回周额度 429（重置 2026-08-16 07:00
+  Asia/Shanghai），因此该 lane 诚实 `blocked` 且没有 marker。额度恢复后只需在 clean checkout 重跑
+  `bash e2e/runner/f3-concurrency.sh`，不需要新增实现或搬运凭证。
 - **引用**:[ADR 0094](adr/0094-runner-acp-first-kanban-glue.md) ·
   [`automation-runner.md`](design/automation-runner.md) · `runner/oc_runner/` ·
   `brain-mcp/domains/work/runner_{policy,execution,node}.py`
@@ -368,10 +373,10 @@ auto-company 那批提案已有出处(见「目标层/组合层治理」节的�
 - **状态**:🟡 业务自动化链已收口；通用 cron CRUD 自由 prompt 仍待封闭
 - **归属**:architect
 - **当前事实**:2026-08-12 已盘点并迁移运行态。业务 Agent cron 不再携带自由 prompt 或在 Profile 内直跑；
-  五条根级 no-agent wrapper 只提交仓库固定 Workflow 名、稳定周期 run id 与已声明 inputs，Brain
+  六条根级 no-agent wrapper（含 reflux）只提交仓库固定 Workflow 名、稳定周期 run id 与已声明 inputs，Brain
   `work_workflow_start` 只接受校验通过的 `mode-a` 模板，并在 Storage authority 内落 WorkItem/DAG。
-  当前根级 9 job = 7 active（5 Workflow producer + learning report + idea top-3 Lark）和 2 paused
-  （idea factory + reflux）；失效 backup/watcher 已删除，Notebook 两条 Profile cron 已删除。
+  当前根级 9 job = 8 active（6 Workflow producer + learning report + idea top-3 Lark）和 1 paused
+  （idea factory）；失效 backup/watcher 已删除，Notebook 两条 Profile cron 已删除。
 - **剩余堵点**:Hermes 通用 `cron_create/update` 与原生 job schema 仍允许自由 `prompt`；虽然当前业务集合
   已安全收口，能力面本身还不是模板 enum，因此 ADR 0082 的一般性前置尚未完全满足。
 - **下一步**:把 Brain cron 写面改成具名模板/脚本闭集或只允许已安装 no-agent script，拒绝自由 prompt；

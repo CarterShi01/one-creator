@@ -195,7 +195,7 @@ Profile 不再拥有 cron 计划、Card 队列、并发、lease、重试或业�
 | `oc-learning-report` | 保留 no-agent Provider 本地确定性任务 |
 | `idea-factory-daily` | 保持暂停，待数据源决策，不借本次迁移擅自启用 |
 | `idea-top3-lark` | 保留 no-agent；导入已修正并现场运行成功 |
-| `oc-reflux-reflect` | 已暂停；迁成可审计 WorkItem producer 后才能恢复 |
+| `oc-reflux-reflect` | 已迁移并恢复；根级 no-agent wrapper → `oc-reflux-reflect-weekly` Workflow producer，稳定 ISO week key；空队列是健康 no-op |
 
 ## 8. 失败语义与可观测性
 

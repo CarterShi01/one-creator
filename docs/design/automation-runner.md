@@ -680,7 +680,9 @@ CC/Codex另造第二套安装命令，也不得把凭证纳入bundle。
 
 1. **认证与授权：**Runner使用Brain颁发的principal token；`runner_id/capabilities`不构成授权。
 2. **自动化门禁：**只有`mode-a`进入无人值守lane；默认缺省与`mode-b`都留给人。
-3. **工具最小化：**Driver传入Card assignee profile与显式gateway toolset；更细的Card级tool policy不得伪称已实现。
+3. **工具最小化：**Brain把WorkItem autonomy、Card风险与意图编译为逐Card tool policy；机器lane
+   白名单仍是上限。Runner把收窄结果映射到Claude原生tool参数、Codex sandbox与Hermes Gateway
+   toolsets；Driver不能表达的维度必须在execution receipt中明确degradation，不得静默放宽。
 4. **工作区隔离：**无人值守代码修改必须使用sandbox、容器或独立worktree；profile不是文件沙箱。
 5. **高风险动作：**外部发布、生产部署、消费资金、删除数据、权限/secret变更必须产生明确permission。
 6. **数据驻留：**完整ACP事件默认只在本机runlog；Brain只存恢复句柄、安全摘要和业务交接。
@@ -732,23 +734,23 @@ CC/Codex另造第二套安装命令，也不得把凭证纳入bundle。
 |---|---|---|
 | 源码归属 | 顶层`runner/`是唯一实现；materialize只打包/安装 | 无 |
 | `oc run`分发 | CLI、bundle、`~/.oc/runner`、systemd/Windows保持兼容；核心机已原位升级安装 | 其他OS/机器随实际启用验证 |
-| Runner Core | Registry + Supervisor + bounded Worker Pool；Core统一Brain终态/HITL回写 | 长周期生产观测 |
-| Brain协议 | automated policy/limit/renew/checkpoint/reconcile均已注册到Hand面；真实Card已完成checkpoint/ack | 长时与异常鉴权演练 |
+| Runner Core | Registry + Supervisor + bounded Worker Pool；Core统一Brain终态/HITL回写 | 无；持续积累生产回执 |
+| Brain协议 | automated policy/limit/renew/checkpoint/reconcile均已注册到Hand面；真实Card已完成checkpoint/ack | 无；持续积累生产回执 |
 | Execution placement | Role 原生 Hand + 显式 `fallback_hands` 与 Runner presence 在服务端合取；preferred/allowed seat、project、health、capacity、owned lease 均已覆盖 | 继续积累跨机故障回执 |
-| Workflow producer | `work_workflow_start` 在 Brain 内幂等落 mode-a WorkItem/DAG 并 kick；稳定 run id 在模板漂移后验证 owner/project/workflow 并复用旧 DAG；五条核心机 cron 已迁移为固定模板薄触发器 | reflux 迁成 Workflow 后再恢复 |
-| Hermes Driver | start/observe/cancel/recover并只返回归一outcome | 真实Gateway长跑演练 |
-| HITL | Brain以 Card NOTES 持久 pending+answer；Runner在投影前保存 `pending_outcome`，投影瞬断只重交、不重跑 Driver；可热attach，404时冷启动 | live/dead两档在线验收 |
+| Workflow producer | `work_workflow_start` 在 Brain 内幂等落 mode-a WorkItem/DAG 并 kick；稳定 run id 在模板漂移后验证 owner/project/workflow 并复用旧 DAG；六条核心机业务 cron（含 reflux）均为固定模板薄触发器 | 无 |
+| Hermes Driver | start/observe/cancel/recover并只返回归一outcome；Gateway run 已完成长跑/cursor/终态与 worktree 绑定回执 | 无；持续积累生产回执 |
+| HITL | Brain以 Card NOTES 持久 pending+answer；Runner在投影前保存 `pending_outcome`，投影瞬断只重交、不重跑 Driver；可热attach，404时冷启动 | 无；R4 热冷等价路径已在线覆盖 |
 | Driver插件 | Hermes/Gateway ACP + CC print/Codex exec程序化JSON Driver；Codex自动Card与CC真实登录态回显均成功；Codex claim 前验证真实 sandbox 可启动 | 继续积累真实负载回执 |
 | 多任务 | 默认global=2、per-project=1；无slot不领卡 | 按真实负载调参 |
 | Autonomy | Brain租约前只放active `mode-a`并校验allowed hand | 无 |
-| Lease | Supervisor显式renew；拒绝即通知Driver取消；alive由Supervisor轮询 | 超45分钟在线演练 |
-| 重启恢复 | `runner_execution`持久handle/cursor/attempt/answer；启动对账会关闭无 lease 的 stale execution；Codex根卡已在进程重启后按同execution/session续跑并完成 | Gateway/HITL恢复矩阵 |
-| 工作区 | 默认每Card detached worktree；脏源/共享目录fail-closed | 更高风险流程叠加容器sandbox |
+| Lease | Supervisor显式renew；拒绝即通知Driver取消；alive由Supervisor轮询；生产TTL下已续租10次、跨首次到期点 | 无 |
+| 重启恢复 | `runner_execution`持久handle/cursor/attempt/answer；启动对账会关闭无 lease 的 stale execution；Codex在进程重启后按同execution恢复并完成 | 无 |
+| 工作区 | 默认每Card detached worktree；脏源/共享目录fail-closed；Gateway拒绝不可见workspace并绑定terminal/file tools | 无；用户明确排除额外容器级隔离 |
 | 服务 | Compose `oc-runner-hermes`及systemd `oc-run@claude/codex`均已启用并上报在线Node；Windows模板保留 | 持续观察 |
 
-离线守卫当前覆盖 Runner 50项、checkpoint 13项、派发 60 项，并保留 node/claim/workspace、Workflow
-producer/graph 等专项守卫。R0-R3、R10、R11 已在线通过；R9 的缺陷发现与最终金丝雀见下节。
-尚未完成的长时/HITL故障演练仍按§19披露。
+离线守卫覆盖 Runner、checkpoint、派发、node/claim/workspace、Workflow producer/graph 与逐Card
+tool policy；2026-08-13 的 Brain selftest、roster校验及10份Workflow校验均通过。Runner全轴最新结果是
+17 pass / 1 fail / 0 skip；唯一失败来自Claude官方订阅周额度429，细节按§19披露。
 
 ## 18. 实施顺序
 
@@ -835,11 +837,12 @@ producer/graph 等专项守卫。R0-R3、R10、R11 已在线通过；R9 的缺�
 - 线上发现并修复Backlog迁移后的上下文适配缺口：`work_context.context`现在由DESCRIPTION、INHERITED、NOTES
   编译；Runner同时保留对旧`body/sections`返回形状的滚动升级回退，FINDING/ACCEPTANCE不进入agent prompt。
 - Claude Code `claude-code-print`在宿主现有官方登录态下真实返回精确结果并捕获session；Codex同类直接冒烟与自动卡均成功。
-- 尚未跑的矩阵：超过默认lease时长的续租、lease被外部取代、approval live/dead、Hermes Gateway长跑和真实高并发负载。
+- 本段是首轮历史回执；当时未跑的矩阵已在下一段补齐，不能继续当作当前缺口。
 
 ### 2026-08-13 Runner 轴在线回归
 
-- R0-R3 在生产 Brain/Storage 全过；R10 证明五条 cron wrapper 与 Provider 运行态一致，同一 ISO week
+- R0-R8、R10、R11 与R12在生产 Brain/Storage全过；R10证明六条cron wrapper（含reflux）与Provider
+  运行态一致，同一 ISO week
   重放只返回一个 mode-a Workflow WorkItem；R11 证明 Role 原生层、Hermes fallback、owned lease
   recovery 与 preferred seat 均按服务端 placement 生效；
 - 精确板领取已修为“Project owner 过滤后再收窄 exact board”，不再把 `project/unit` 当 Project slug；
@@ -850,6 +853,16 @@ producer/graph 等专项守卫。R0-R3、R10、R11 已在线通过；R9 的缺�
 - R9 终验已由在线 `core-codex-login-01` 自主 claim 并在 checkpoint worktree 写出唯一 marker。Ubuntu
   24.04 的 AppArmor userns 限制以 Codex 原生二进制专用 profile 修复；`codex-exec` 同时新增领卡前
   `codex sandbox` 零模型 preflight，sandbox 不可用时 Node 先报 blocked，不再消费 Card。
+- R5A用生产TTL=2700秒持续3083秒、renew 10次并跨过首次到期点；R5B证明lease取代后旧run-id
+  被fencing，R5C证明正式Codex Node重启后沿同execution恢复。Hermes Gateway长跑、cursor/终态、
+  不可见workspace fail-closed及terminal/file tools工作目录绑定均已通过。
+- F3真实并发中，Claude、Codex、Hermes三个正式Node同时达到`active=1`，各有独立execution/worktree。
+  精确终止Codex Worker后该lane诚实blocked且无marker；Hermes独立done并写marker；三Node最终均恢复
+  `active=0, health=ok, renew_errors=0`。Claude官方订阅返回周额度429（重置2026-08-16 07:00
+  Asia/Shanghai），所以该lane诚实blocked且无marker；这是最新完整回执唯一未通过项，额度恢复后只重跑F3。
+- 逐Card tool policy已由Brain编译并进入durable execution receipt；R12在线证明Codex read-only Card
+  映射为`read-only/false/false`，写入被拒且marker不存在。`oc-reflux-reflect`也已恢复为active no-agent
+  Workflow producer，同周期幂等且空队列为受控no-op。
 
 ## 20. 被拒绝的替代方案
 
