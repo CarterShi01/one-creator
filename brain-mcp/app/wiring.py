@@ -86,47 +86,67 @@ def wire(*, required_storage=False):
     resource_tools.register_project_dir(projects_registry.project_dir)
     workitem_dispatch.register_project_members(projects_registry.members_of)
     workitem_dispatch.register_role_hand(team_tools.role_hand)
-    # ⚠️ **这是「谁是外部手」的唯一注册点。** 改造前它与下面 `register_run_plane(
-    #    external_executor=…)` 并存,各写各的状态(`kanban_tools._PORTS` vs
-    #    `kanban_backlog_run._PLANE`),只改一处就会让门面与执行面对同一个角色给出不同答案
-    #    —— 而后果是静默的(`awaiting_hand` 与 `active_runs.holder` 各判各的)。
-    #    现在 `kanban_tools.register_external_executor` 转发到 run 面那一份,下面不再重复传。
+    # this is the single registration point for "who counts as an
+    # external hand." Before this fix, it coexisted with a second,
+    # separate call passing the same information to the run plane, each
+    # writing to its own independent state — changing only one meant the
+    # facade and the execution plane could give different answers for
+    # the same role, and silently: one function's own awaiting-hand
+    # judgment and another's active-run holder judgment would each judge
+    # independently. Now the facade's registration forwards to the run
+    # plane's own copy, so the call below no longer passes it a second time
     kanban_tools.register_external_executor(team_tools.external_executor)
     team_drafts.register_team_upsert(declare_api.team_upsert)
     plan_tools.register_workitem_service_factory(workitem_service.WorkItemService)
-    # assignee 判据源:execution 只要「合法角色名闭集」这件事,不该 import team
-    # (结构不变量 2:跨域只经 ref)。接线是组装层的活 —— 就是这里。
+    # assignee's source of truth: execution only needs "the closed set
+    # of legal role names," and shouldn't import the team domain
+    # directly, per the structural invariant that domains cross
+    # boundaries only through a ref. Wiring it is the composition
+    # layer's job — done right here
     plan_tools.register_roster_port(team_tools.roster_role_names)
-    # execution 只要「一个 unit 住在哪」,不该 import memory 域(结构不变量 2)。
+    # execution only needs "where a unit lives," and shouldn't import
+    # the memory domain directly, per the same structural invariant
     import backlog_backend
     import memory_space
     backlog_backend.register_memory_space(projects=memory_space.projects,
                                           units=memory_space.units,
                                           unit_dir=memory_space.unit_dir)
-    # work 的卡信箱不该 import execution —— 同上,把那条隐式契约接成显式四格。
-    # ⚠️ `write_lock` 必须是后端**那一把**锁,不能新建一把:卡信箱的写与后端的写
-    #    要串行,各持各的等于没锁。
+    # the work domain's card mailbox shouldn't import execution directly
+    # either — same reasoning, turning that implicit contract into four
+    # explicit named slots.
+    # write_lock must be the exact same lock object the backend uses,
+    # never a new one — the card mailbox's writes and the backend's
+    # writes must serialize together; each holding a separate lock is
+    # the same as holding no lock at all
     import card_mailbox
     card_mailbox.register_card_backend(get_card=backlog_backend.get_card,
                                        list_cards=backlog_backend.list_cards,
                                        run_cli=backlog_backend._cli,
                                        write_lock=backlog_backend._WRITE_LOCK)
-    # NOTES/FINDING 写了要留一条痕迹,好让 `work_changes` 知道"有新内容",不用回去调
-    # 已经明确不实现的 `comments_since`(卡上的话被四条边取代之后,那条游标就没有意义了)。
+    # writing NOTES or FINDING leaves a trace, so a change-detection
+    # function knows there's new content, without calling back into a
+    # deliberately unimplemented comments-since cursor — once a card's
+    # own commentary was replaced by the four communication edges, that
+    # cursor stopped meaning anything
     import run_outbox
     card_mailbox.register_outbox(run_outbox.emit)
-    # execution 的 run 面(ADR 0110 阶段 D)只要「一个定序点」+「一条事件流」这两件事,
-    # 不该 import work 域 —— 同上,接成端口。
-    # ⚠️ 无条件接线。(改造前这里注释写「不看 `OC_CARD_BACKEND`,走不走这条路是
-    #    `kanban_tools` 末尾那个开关的事」—— 那个开关已随 Hermes kanban 一起拆掉,
-    #    ADR 0112:不再有第二条路可选,只剩这一条。)
+    # execution's run plane only needs two things — one ordering point
+    # and one event stream — and shouldn't import the work domain
+    # directly, same reasoning, wired as a port.
+    # wired unconditionally now. An earlier comment here noted that
+    # whether this path ran depended on a backend-selection switch
+    # elsewhere; that switch was removed along with the backend it
+    # selected between — there's no longer a second path to choose, only
+    # this one
     import kanban_backlog_run
     import run_outbox
     import work_lease
-    # `external_executor` 不在这里传 —— 它的唯一注册点是上面那行
-    # `kanban_tools.register_external_executor`(本函数转发到同一个 `_PLANE`)。
-    # `records`(2026-08-12):取代 `run_outcomes.sync()` 那趟已经全量空转的周期扫描 ——
-    # `complete`/`cancel` 收尾时直接写 Records,不用等一趟事后翻译。
+    # external_executor isn't passed here — its single registration
+    # point is the earlier call above, which now forwards to this same
+    # internal state.
+    # records replaces a periodic sync scan that had become a full no-op
+    # — completion and cancellation now write Records directly at the
+    # moment they finish, with no need to wait for a later translation pass
     kanban_backlog_run.register_run_plane(lease=work_lease, outbox=run_outbox,
                                           records=records_tools.append)
     workitem_service.configure_ports(
@@ -148,31 +168,45 @@ def wire(*, required_storage=False):
 
 
 def wire_workitem_citizen(service=None, store=None):
-    """`_wire_workitem_citizen` 的显式版:**把端口接到给定的 service/store 上**。
+    """An explicit variant of the internal citizen-wiring function: wires the
+    ports onto a given service and store.
 
-    离线选测要的是同一套接线、不同的底料(临时目录的 store + 假看板 + 假回执),
-    而**不是第二份接线** —— 第二份会漂,漂了之后测的就不是线上那条路
-    (本轮 `selftest_ledger` / `selftest_workitem_api` 都栽在"假件比真件宽松")。
+    An offline selftest needs the exact same wiring with different
+    material underneath it — a temp-directory store, a fake board, fake
+    receipts — never a second, separate wiring. A second wiring would
+    drift, and once it drifted, the test would stop exercising the real
+    production path (this was hit in practice: a fake turning out looser
+    than the real thing broke two selftests this round).
 
-    `service=None` 时行为与原来逐字相同(惰性构造真 `WorkItemService`)。
+    With service left unset, behavior is unchanged byte for byte —
+    lazily constructing the real service.
     """
     return _wire_workitem_citizen(service=service, store=store)
 
 
 def _wire_workitem_citizen(service=None, store=None):
-    """workitem 公民的 store 绑定与端口注入(ADR 0103 · A3 · G5/G6)。
+    """Binds the workitem citizen's store and injects its ports.
 
-    **它比前三个公民重得多,而那正是这个域的实情**:goal/project/team 的写路径是
-    纯声明层动作(读旧值 · 合并 · 落盘 · 跑校验脚本);workitem 的 `accept` 要问
-    Brain Execution「root Card 是不是 done」、读 Artifact Index、跑孤儿闸、写回执、算收割摘要。
+    This is far heavier than the previous three citizens, and that's
+    simply the truth of this domain: goal, project, and team's write
+    paths are pure declaration-layer actions — read the old value, merge,
+    write to disk, run a validation script. A WorkItem's accept has to
+    ask Brain Execution whether the root card is done, read the artifact
+    index, run the orphan gate, write a receipt, and compute a harvest
+    summary.
 
-    那些是**运行期动作**(要网络 / SQLite / 文件系统),声明层的依赖面是
-    stdlib + PyYAML,给不了实现,也**不给默认实现** —— 没注入就响亮失败。
+    Those are runtime actions requiring network access, a database, or a
+    filesystem — while the declaration layer's dependency surface is
+    stdlib plus a YAML library only, unable to provide an implementation
+    and deliberately given no default one either: failing to inject
+    fails loudly.
 
-    ⚠️ 这些端口里**只有一部分是过渡件**。`clock`/`authorities` 会随 G8 收窄;
-    `kanban`/`receipt`/`harvest`/`artifact_index` 是**长期端口** ——
-    Brain Execution 与中心 Memory 是运行态,声明层永远不该知道它们的存储细节
-    (同 lane-b 对 team 的 `routing_surface` 的判断,ADR 0051 同款判据)。
+    Only some of these ports are transitional. clock and authorities
+    will narrow as migration continues; kanban, receipt, harvest, and
+    artifact_index are long-term ports — Brain Execution and central
+    memory are runtime concerns, and the declaration layer should never
+    know their storage details, the same judgment already applied
+    elsewhere to team's own routing surface.
     """
     import workitem_citizen_store
     import workitem_operations
@@ -181,8 +215,10 @@ def _wire_workitem_citizen(service=None, store=None):
     from workitem.manager import configure_ports
     from workitem.model import WorkItem
 
-    # ① truth 的实现 —— 声明层只声明契约,这里绑上 `oc.db`
-    #   (选测传 store= 时绑它自己那份临时目录 store,接线不变)
+    # step one: the implementation of truth — the declaration layer only
+    # declares the contract, and the real database is bound here (a
+    # selftest passing its own store binds its own temp-directory store
+    # instead, with the wiring itself unchanged)
     WorkItem.__store__.bind(workitem_citizen_store.WorkItemRows(
         store=store if store is not None else (service.store if service is not None else None)))
 
@@ -251,17 +287,23 @@ def _wire_project_intent_citizen(store=None, id_allocator=None, ordinal_allocato
 
 
 def _retire_context(manifest):
-    """关单退役:把这件活的 Context 单元整体归档(ADR 0110 ①)。
+    """Retiring a work item: archives its whole context unit.
 
-    ★ **这才是「板会真的消失」的兑现点。** 在此之前 ADR 0110 只写了设计意图,
-    实现里没有 —— 于是关单之后 unit 目录仍在原处,`known_boards()` 照样扫得到,
-    **新后端继承了它本该治好的那个伤**(Hermes 没有删板原语 ⇒ 死板永不回落)。
+    This is the actual point where "a board genuinely disappears" gets
+    delivered. Before this fix, an earlier design only stated the
+    intent, with no implementation behind it — so after closing a work
+    item, its unit directory stayed exactly where it was, board listing
+    still found it, and the new backend inherited the exact wound it was
+    supposed to cure (the old backend had no primitive for deleting a
+    board, so a dead board never went away).
 
-    取 ref 的路径与 `workitem_service._ensure_context_unit`(建它的那一半)**逐字对称**:
-    `manifest["context"]["root_ref"]`,且**只认 `work://`**。
+    The ref-lookup path is symmetric byte for byte with the function
+    that creates the context unit in the first place, reading the same
+    manifest field and accepting only the same ref scheme.
 
-    没有单元的活**不是错误**,返回 `skipped`:一件从没建过 Context 单元的活
-    照样可以正常关掉。
+    A work item with no unit isn't an error, returning skipped instead —
+    a work item that never created a context unit closes normally all
+    the same.
     """
     import memory_space
 
@@ -276,21 +318,26 @@ def _retire_context(manifest):
 
 
 def _board_view(project):
-    """`board://<project>/mine` 的实现 —— 读 Brain Execution 的**运行态**。
+    """The implementation behind a "my boards" ref — reads Brain Execution's
+    own runtime state.
 
-    留在 brain-mcp 是因为它读的是 kanban,不是 OC 的声明数据(ADR 0101:
-    execution 不是一级公民,是 ③ 控制面的 adapter)。
+    Stays in brain-mcp rather than becoming a citizen, since it reads
+    the kanban system, not OC's declared data — execution is not a
+    first-class citizen, it's an adapter on the control-plane tier.
     """
     import board_resources
     return board_resources.read("board://%s/mine" % project)
 
 
 def _validated_index(service, workitem_ref, artifact_index_ref):
-    """读 Artifact Index 并跑它自己的 schema 闸。
+    """Reads the artifact index and runs its own schema gate.
 
-    **形状校验留在这里而不是 manager** —— `artifact_index_errors` 要 `jsonschema`,
-    而声明层的依赖面是 stdlib + PyYAML。manager 只判「它指不指回本 WorkItem」,
-    那是**领域判断**;「它是不是一份合法的 Artifact Index」是契约件的事。
+    Shape validation stays here rather than in the manager, since its
+    error module requires a schema-validation library the declaration
+    layer's stdlib-plus-YAML dependency surface doesn't have. The
+    manager only judges whether it points back to this WorkItem — a
+    domain judgment; whether it's a legitimate artifact index at all is
+    the contract layer's job.
     """
     index = service.artifact_loader(artifact_index_ref)
     errors = service.contract.artifact_index_errors(index)
@@ -301,12 +348,15 @@ def _validated_index(service, workitem_ref, artifact_index_ref):
 
 
 def _wire_goal_citizen():
-    """goal 公民对象化的端口注入(ADR 0103)。
+    """Injects the ports the goal citizen needs.
 
-    只剩 egress:出境裁剪(`area_record` / `goal_record` 的构造式白名单)是
-    brain-mcp 的**横切安全边界**,不属任何单一公民,所以它是长期端口不是过渡件。
+    Only egress remains: trimming on the way out, a constructive
+    allowlist for both area and goal records, is a cross-cutting
+    security boundary belonging to brain-mcp, not to any single citizen
+    — so it's a long-term port, not a transitional one.
 
-    (G3–G5 那组 legacy 端口已随实现搬进 `goal/manager.py` 而删除。)
+    An earlier group of legacy ports was removed once its implementation
+    moved into the citizen's own manager module.
     """
     import egress
 
@@ -316,10 +366,12 @@ def _wire_goal_citizen():
 
 
 def _wire_project_citizen():
-    """project 公民的端口注入(ADR 0103 A2)。
+    """Injects the ports the project citizen needs.
 
-    只有 egress —— 出境裁剪(`_project_record` 的构造式白名单 + 按 visibility 抹字段)
-    是 brain-mcp 的横切安全边界,不属任何单一公民。同 goal 那次。
+    Only egress — trimming on the way out, a constructive allowlist plus
+    field-stripping by visibility, is a cross-cutting security boundary
+    belonging to brain-mcp, not to any single citizen. The same reasoning
+    as goal above.
     """
     import project_resources
 
@@ -329,12 +381,15 @@ def _wire_project_citizen():
 
 
 def _wire_team_citizen():
-    """team 公民的端口注入(ADR 0103 B4 · G5)。
+    """Injects the ports the team citizen needs.
 
-    ⚠️ **与 goal/project 不同,这里注入的还不只是 egress。** team 的读面逻辑
-    (project 收窄 · selector 收窄 · 路由面渲染 · 候选资源撮合)今天仍住在
-    `brain-mcp/domains/team/{team_tools,routing}.py`,而声明层只许
-    `stdlib + yaml + domain`。所以 G5 阶段这几个是**过渡端口**,G6 搬完实现后删。
+    Unlike goal and project, more than just egress is injected here.
+    Team's own read-side logic — project narrowing, selector narrowing,
+    routing-surface rendering, candidate-resource matching — still lives
+    outside the citizen layer today, while the declaration layer only
+    permits stdlib, YAML, and domain-layer dependencies. So these are
+    transitional ports for now, to be removed once that implementation
+    finishes migrating in.
     """
     import routing
     import team_tools
