@@ -1,21 +1,38 @@
 #!/usr/bin/env python3
-"""oc-reflux-reflect.py — reflux v2 每周 reflect(ADR 0021 / docs/research/oc-1n-modeling/reflux-v2-design.md)。
+"""oc-reflux-reflect.py: a weekly reflect pass for the reflux v2 loop.
 
-Hermes Resident Provider 定时消费各 Hand 回流的本周 pending（按 Role 分组），
-在**每个角色 profile 下**经公开 CLI `hermes chat -q -Q` 跑，让该 Hermes Hand 用原生 skill_manage 把该角色
-的学习沉淀成【该角色自己的】skill(per-role,git-backed),curator 之后 7 天治理。
-记忆那半 deposit(scope=project)已做;本脚本只做 skill 自进化那半。
+A resident provider periodically consumes each hand's pending
+back-flowed learning for the week, grouped by role, and runs it under
+each role's own profile through the public chat CLI, letting that
+provider hand use its own native skill-management capability to
+distill that role's learning into a skill belonging to that role alone
+— per-role, git-backed, with a curator governance pass seven days later.
+The memory half of this loop (project-scoped deposits) is already
+implemented; this script handles the skill self-evolution half only.
 
-ADR 0033 步②:从 `run_agent.AIAgent`(内部符号 + `_model_kwargs` hack)转成**公开 CLI** `hermes chat`
-—— CLI 自己解析 profile config(model 等),零 `run_agent` import、零 hack。memory 默认开(=skip_memory=False)。
-跑在 **agent 容器**(有 hermes bin);经 native cron `--no-agent --script` 触发。
-切 profile = 设 HERMES_HOME=该 profile 目录(hermes_cli/profiles.py:853 实证)→ CLI 在该 home 下解析角色配置。
+Switched from an internal agent construction path (an internal symbol
+plus a model-kwargs hack) to the public chat CLI instead — the CLI
+resolves a profile's own config (model and so on) itself, needing zero
+internal import and zero hack. Memory writes stay on by default. Runs
+inside an agent container with the CLI binary present; triggered by a
+native cron entry running as a plain script with no agent wrapper.
+Switching profile means setting the home-directory environment variable
+to that profile's own directory, verified against the real profile-
+resolution code — the CLI resolves that role's config under whichever
+home directory is set.
 
-模式:
-  (orchestrator,默认)  读 pending → 按 role 分组 → 每 role 起一个 `--role` 子进程
-                        (HERMES_HOME=profiles/<role>,无该 profile 的 role[含 general]→落 base 主脑)→ 全完成后 rotate
-  --role <r> --digest-file <f>   worker:当前 HERMES_HOME(=该角色 profile)下跑 `hermes chat -q -Q`
-  --dry-run             只打印分组/计划,不起 hermes、不 rotate(离线/agent 容器可验)
+Modes:
+  orchestrator (default): reads pending items, groups by role, starts
+    one role-scoped subprocess per role (pointed at that role's own
+    profile directory; a role with no profile of its own, including a
+    general role, falls back to the base brain's home directory), then
+    rotates once every role has finished.
+  --role <r> --digest-file <f>: a worker, running hermes chat -q -Q
+    under whichever home directory is currently set (that role's own
+    profile).
+  --dry-run: prints only the grouping and plan, never starting hermes
+    or rotating — verifiable offline or inside the agent container.
+
 """
 import argparse
 import json
@@ -25,8 +42,11 @@ import sys
 import tempfile
 import time
 
-# 位置鲁棒:本文件两处运行 —— ① in-repo `brain-mcp/offline/sourcing/`(向上找含 _paths.py+server.py 的根)
-# ② 部署到 Provider Home `scripts/`（扁平；找不到则回退只读源码挂载）。env 最高优先。
+# location-robust: this file runs from two places — inside the repo
+# (walking upward to find the root containing both a paths module and a
+# server entry point), or deployed flat into a provider home's scripts
+# directory (falling back to a read-only source mount if not found
+# there). An environment variable override takes priority over both
 _OWN = os.path.dirname(os.path.abspath(__file__))
 
 
@@ -44,9 +64,14 @@ BRAIN_MCP = (os.environ.get("OC_BRAIN_MCP_DIR")
              or "/one-creator/brain-mcp")
 if BRAIN_MCP not in sys.path:
     sys.path.insert(0, BRAIN_MCP)
-import _paths  # noqa: F401,E402 — brain-mcp 全子目录入 sys.path(import reflux/memory_tools 等解析)
-# oc_paths(OC 母项目台账规范路径,单一真相源)住 team/materialize/model;repo = BRAIN_MCP 上一级。
-_TEAM = os.path.join(os.path.dirname(BRAIN_MCP), "team")   # ADR 0055:走 materialize 公共门
+import _paths  # noqa: F401,E402 — adds every brain-mcp subdirectory
+# to the import path, so importing reflux, memory_tools, and similar
+# modules resolves correctly
+# the OC parent project's canonical path module, the single source of
+# truth for standard paths, lives under team/materialize/model; the
+# repo root is brain-mcp's own parent directory
+_TEAM = os.path.join(os.path.dirname(BRAIN_MCP), "team")   # goes through
+# the shared materialize gate
 if _TEAM not in sys.path:
     sys.path.insert(0, _TEAM)
 from materialize import api  # noqa: E402
@@ -69,14 +94,20 @@ def _profiles_dir():
 
 
 def run_worker(role, digest_file):
-    """In-profile worker:HERMES_HOME 已被 orchestrator 设成该角色 profile → 经【公开 CLI】
-    `hermes chat -q -Q` 在该 profile 下跑(ADR 0033 步②:不再 import run_agent.AIAgent)。
-    CLI **自己解析 profile config**(model/provider 等)→ 免掉旧 `_model_kwargs` hack;memory 默认开
-    (skip_memory=False 等价 = chat 默认行为),skill_manage 落该 profile 的 skills/。"""
+    """An in-profile worker: the orchestrator has already pointed the home
+    directory at this role's own profile, so this runs through the
+    public chat CLI under that profile — no longer importing the
+    internal agent class. The CLI resolves that profile's own config
+    (model, provider, and so on) itself, eliminating the old model-
+    kwargs hack; memory writes stay on by default (equivalent to the
+    chat command's own default behavior), and skill management writes
+    into that profile's own skills directory."""
     with open(digest_file, encoding="utf-8") as f:
         digest = f.read()
-    # profile 经继承的 HERMES_HOME 选定;model 由 CLI 从 profile config.yaml 自解析。
-    # OC_REFLUX_MODEL 覆盖 → -m;OC_REFLUX_MAX_TURNS 控工具轮数。
+    # the profile is selected through the inherited home-directory
+    # environment variable; the CLI resolves the model itself from that
+    # profile's own config file. An override environment variable maps
+    # to the model flag; a separate variable controls the tool-turn cap
     cmd = ["hermes", "chat", "-q", FRAMING.format(role=role, digest=digest),
            "-Q", "--max-turns", str(int(os.environ.get("OC_REFLUX_MAX_TURNS", "12")))]
     if os.environ.get("OC_REFLUX_MODEL"):
@@ -90,17 +121,28 @@ def run_worker(role, digest_file):
     print(json.dumps(payload, ensure_ascii=False))
 
 
-# ── 候选台账(webui promote 红点 + gen-portal-view 枚举的数据源)──────────────────────────
-# reflect 跑完 diff Provider skills 目录 → 新建/改动的 skill = 候选；候选元数据写入
-# Storage `ledger.reflux`（role/skill/path/learned_at/note），不把业务台账塞回 Provider Home。
-# ★最小标记:只为"能枚举候选"存在,不是重的 provenance 系统。
+# the candidate ledger — the data source behind the webui's promote
+# notification badge and a portal-view listing
+# after a reflect pass, the provider's own skills directory is diffed
+# before and after — a new or changed skill becomes a candidate; its
+# metadata is written into a storage ledger (role, skill, path, learned
+# time, note), never stuffing business bookkeeping back into the
+# provider's own home directory. A minimal marker, existing only to make
+# candidates enumerable — not a heavyweight provenance system
 
 
 def _skill_files(skills_dir):
-    """skills 树快照 {SKILL.md 路径: 内容哈希}。
-    ★必须内容哈希不能 mtime:worker(hermes chat)启动会把 bundled skills 同步进 profile、
-    刷全体 mtime → mtime diff 把 ~80 个自带 skill 全误报成"本轮学到的候选"(2026-07-02 live
-    实测污染 327 条台账)。内容不变哈希不变,bundled 同步天然免疫。"""
+    """A snapshot of the skills tree, mapping each skill file's path to a
+    content hash.
+
+    Must be a content hash, never a modification time: starting the
+    worker syncs bundled skills into the profile, touching every file's
+    modification time — a timestamp-based diff would misreport roughly
+    80 built-in skills as "learned this round" every single time. This
+    actually happened once in production, polluting 327 ledger entries
+    in a single incident. Unchanged content means an unchanged hash, so
+    a bundled sync is naturally immune to this.
+    """
     import hashlib
     snap = {}
     for root, _d, files in os.walk(skills_dir):
@@ -115,10 +157,16 @@ def _skill_files(skills_dir):
 
 
 def _bundled_names(skills_dir):
-    """读 `<skills>/.bundled_manifest`(引擎 bundled 同步清单,`name:hash` 行式)→ name 集合。
-    manifest key == SKILL.md frontmatter 的 name(≠目录名,如 audiocraft/ 的 name 是
-    audiocraft-audio-generation,live 实证)。用于把首次 bundled 同步"新出现"的自带 skill
-    挡在候选之外(内容哈希 diff 挡不住"新文件出现"这种情况)。"""
+    """Reads a bundled-sync manifest file — the engine's own record of
+    synced built-in skills, one name-hash pair per line — into a set of
+    names.
+
+    A manifest key matches a skill file's own frontmatter name, not its
+    directory name — verified in production that these can differ.
+    Used to keep a built-in skill appearing for the first time during a
+    bundled sync out of the candidate set, since a content-hash diff
+    alone can't catch the case of a brand-new file simply appearing.
+    """
     names = set()
     m = os.path.join(skills_dir, ".bundled_manifest")
     try:
@@ -132,7 +180,8 @@ def _bundled_names(skills_dir):
 
 
 def _frontmatter_name(skill_md_path):
-    """SKILL.md → frontmatter 的 name(拿不到 → None)。"""
+    """Extracts a skill file's frontmatter name; returns None if it can't
+be read."""
     try:
         head = open(skill_md_path, encoding="utf-8").read(600)
     except OSError:
@@ -162,8 +211,12 @@ def _frontmatter_field(skill_md_path, field):
 
 
 def _record_candidates(base_home, role, changed_paths, note, owner):
-    """把本轮新建/改动的 skill 记进候选台账(按 role+skill 去重)。
-    台账经 Storage `ledger.reflux` 定址；path 仅描述 Provider Home 内的 skill 相对位置。"""
+    """Records this round's new or changed skills into the candidate ledger,
+    deduplicated by role and skill.
+
+    Addressed through the storage ledger; path only ever describes a
+    skill's relative location inside the provider's own home directory.
+    """
     led = oc_paths.oc_ledger(".oc-candidates.json", ensure_dir=True)
     data = []
     if os.path.isfile(led):
@@ -183,7 +236,8 @@ def _record_candidates(base_home, role, changed_paths, note, owner):
                                    "path": os.path.relpath(skill_dir, base_home),
                                    "learned_at": learned_at, "note": (note or "")[:160]}
         recorded.append(skill)
-        api.usage.record(skill, kind="skill_candidate", hand=role)   # 漏斗③(ADR 0056;record 自身 fail-safe)
+        api.usage.record(skill, kind="skill_candidate", hand=role)   # funnel stage
+        # three; the recording call itself is fail-safe
     try:
         with open(led, "w", encoding="utf-8") as f:
             json.dump(list(existing.values()), f, ensure_ascii=False, indent=1)
@@ -195,10 +249,14 @@ def _record_candidates(base_home, role, changed_paths, note, owner):
 
 
 def _record_team_drafts(role, changed_paths, note):
-    """Line-B-lite 新出口:reflect 产出的 skill 直接进入 team_resource_draft。
+    """A newer exit path: skills produced by reflect land directly in the
+    team resource draft queue.
 
-    旧 `.oc-candidates.json` 仍保留一段时间供旧 portal/promote 路径兼容;新 `/next` 和
-    cockpit review 队列读这里,避免每周 reflect 继续停在 legacy 台账。
+    An older candidates file is kept around for a while for backward
+    compatibility with the old portal and promote paths; the newer
+    review flow and the cockpit's own review queue both read from here
+    instead, so the weekly reflect pass isn't permanently stuck feeding
+    only the legacy ledger.
     """
     try:
         import team_drafts
@@ -236,7 +294,9 @@ def _record_team_drafts(role, changed_paths, note):
 
 
 def _regen_portal():
-    """best-effort 重生成 portal.json(候选变了 → webui 红点刷新)。ADR 0055:经门,门自解析 materialize 位置。"""
+    """Best-effort regeneration of the portal JSON file, so the webui's
+notification badge refreshes once candidates change. Goes through the
+shared gate, which resolves the materialize location itself."""
     try:
         api.render_portal()
     except Exception:  # noqa: BLE001
@@ -247,7 +307,9 @@ def run_orchestrator(dry_run):
     import reflux
     groups = reflux.build_digest_by_role()
     if not groups:
-        # 空队列也是一次健康的 run(ADR 0056:心跳靠 reflect_run 事件年龄判环活死,skip ≠ 断)
+        # an empty queue still counts as a healthy run — a heartbeat
+        # judges the loop alive or dead by how recent its own reflect-
+        # run event is, and skipping is not the same as broken
         if not dry_run:
             api.usage.record("weekly-reflect", kind="reflect_run", outcome="ok")
         print(json.dumps({"skipped": "no pending reflections — nothing to reflect"}, ensure_ascii=False))
@@ -257,7 +319,9 @@ def run_orchestrator(dry_run):
     plan, ran = [], []
     for role, digest in groups.items():
         profile_home = os.path.join(pdir, role)
-        # role 有自己 profile → 落该 profile;否则(含 'general')→ 落 base 主脑 home
+        # a role with its own profile lands there; otherwise, including
+        # a general role, it falls back to the base brain's own home
+        # directory
         target_home = profile_home if os.path.isdir(profile_home) else base_home
         plan.append({"role": role, "target_home": target_home,
                      "own_profile": os.path.isdir(profile_home),
@@ -267,11 +331,19 @@ def run_orchestrator(dry_run):
         with tempfile.NamedTemporaryFile("w", suffix=".md", delete=False, encoding="utf-8") as tf:
             tf.write(digest)
             df = tf.name
-        os.chmod(df, 0o644)  # worker 可能降权到 Provider Home owner → 让它读得到 digest
+        os.chmod(df, 0o644)  # the worker may drop privileges to the
+        # provider home's own owner, so this ensures it can still read
+        # the digest file
         env = {**os.environ, "HERMES_HOME": target_home, "HERMES_PROFILE": role}
-        # ★UID:agent 容器跑 root,但 Provider Home 属主是 host 对齐用户(如 1003)。worker 写 skill/memory
-        # 必须以该 UID 落盘,否则 root 属主文件 = 全栈 1003 读不了 + git-backup 不一致 = 破坏可移植。
-        # root 才能 setuid;非 root(如离线测试)就按当前用户跑。
+        # on UID handling: the agent container runs as root, while the
+        # provider home directory is owned by a host-aligned user
+        # instead. A worker writing a skill or memory must write as that
+        # owning user, otherwise the resulting root-owned files become
+        # unreadable by the rest of the stack running as that user, and
+        # a git-backed backup ends up inconsistent — breaking
+        # portability. Only root can change to another user id; a non-
+        # root context, such as an offline test, simply runs as whatever
+        # user it already is
         popen_kw, owner = {}, None
         try:
             owner = os.stat(target_home if os.path.isdir(target_home) else base_home)
@@ -279,7 +351,8 @@ def run_orchestrator(dry_run):
                 popen_kw = {"user": owner.st_uid, "group": owner.st_gid}
         except (OSError, AttributeError):
             pass
-        # diff skills 前后快照 → 记候选(给 webui promote 红点)
+        # diffs the before/after skills snapshot, recording candidates
+        # for the webui's promote notification badge
         skills_dir = os.path.join(target_home, "skills")
         before = _skill_files(skills_dir)
         try:
@@ -305,11 +378,16 @@ def run_orchestrator(dry_run):
     if dry_run:
         print(json.dumps({"dry_run": True, "plan": plan}, ensure_ascii=False, indent=2))
         return
-    # 全部角色处理完 → 归档 pending,下周从干净开始(可回滚不删)
+    # once every role has been processed, pending is archived so next
+    # week starts clean — archived, not deleted, so it stays reversible
     rotated = reflux._rotate_pending()
-    if any(e.get("candidates") for e in ran):   # 有新候选 → 刷新 portal.json(webui 红点)
+    if any(e.get("candidates") for e in ran):   # any new candidate
+    # triggers a portal.json refresh for the webui's notification badge
         _regen_portal()
-    # 漏斗②(ADR 0056):本次 reflect 的成败入账(任一角色 rc!=0/timeout → error;失败不计入聚合但心跳可见)
+    # funnel stage two: this reflect run's own success or failure gets
+    # recorded — any role returning a nonzero exit code or timing out
+    # counts as an error; a failure isn't folded into the aggregate but
+    # stays visible to the heartbeat
     all_ok = all(e.get("rc") == 0 for e in ran)
     api.usage.record("weekly-reflect", kind="reflect_run", outcome="ok" if all_ok else "error")
     print(json.dumps({"ok": True, "ran": ran, "rotated_to": rotated}, ensure_ascii=False))
