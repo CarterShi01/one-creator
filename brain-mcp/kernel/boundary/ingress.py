@@ -1,45 +1,69 @@
-"""brain-mcp · gate/ingress — 意图白名单与校验(ADR 0063 裁决 D/E,经 ADR 0071 扩面)。
+"""brain-mcp - gate/ingress: intent allowlisting and validation.
 
-公网写进 bus `cockpit` 分支的是**提案**,不是真相。私域这一侧必须先过白名单再应用。
-跨信任域的入站数据天然不可信——这是 OC 已验证的 DMZ 消毒肌肉(idea-factory → DMZ → workflow)
-在新边界上的同一条线。
+Whatever the public-facing side writes into the bus's cockpit branch is
+a proposal, never ground truth. This private side must pass everything
+through the allowlist before applying anything. Inbound data crossing a
+trust boundary is inherently untrusted — the same DMZ-sanitization
+discipline OC already validated elsewhere, applied here at a new
+boundary.
 
-**白名单是允许集,不是拒绝集**:没被显式列出的 target/op 一律拒绝。
+The allowlist is an allow-set, not a deny-set: any target or operation
+not explicitly listed is rejected.
 
-★ ADR 0071【功能面对等】:公网的**功能 scope 与私域对齐**,只有**数据 scope**由
-`exposure` 分级。故 TARGETS 不再是 0063 裁决 E 的「只限 memory/team 两样」—— 那条是
-**功能限制**而非安全边界,已被 0071 推翻。安全边界(SLUG_RE 防路径穿越、构造式白名单、
-私域零入站、只走既有写入路径)**一条不放**。
+An earlier decision established functional-surface parity: the public
+side's functional scope is aligned with the private side, and only data
+scope is tiered by an exposure label. So the target set is no longer
+limited to a narrow pair of domains — that earlier restriction was a
+functionality limitation, not a security boundary, and has since been
+superseded. The actual security boundaries — slug-pattern path-traversal
+protection, a constructive allowlist, zero unsolicited private-side
+inbound, and only ever going through existing write paths — remain
+completely intact.
+
 """
 import re
 
-# ADR 0071:功能面对等 —— 私域能建项目,公网就能建项目。
-# ADR 0073:goal 是第三张声明表(team / project / goal),同一条纪律。
-# ADR 0076:goal 拆成两个海拔 —— 领域(area,永不结束)与目标(goal,有终点),故多一个 target。
-# ⚠️ **本闭集与公网 `oc-cockpit/panel/src/ingress.ts` 的 TARGETS 必须同步。**
-#   只改这边 → 公网早失败先拦(用户看到 400,吵但安全);
-#   只改公网 → 面板收下、私域静默拒掉(用户看到"提交成功但什么都没发生")—— **静默失败,更危险**。
+# functional-surface parity: if the private side can create a project,
+# the public side can too.
+# goal is a third declaration table alongside team and project, the same
+# discipline applied consistently.
+# goal later split into two altitudes — area, which never ends, and
+# goal, which has an endpoint — hence one more target.
+# this closed set must stay in sync with the public-facing frontend's own
+# target set. Changing only this side means the public side fails first
+# and loudly (a user sees an error, annoying but safe); changing only the
+# public side means the panel accepts it and this side silently rejects
+# it — the user sees "submitted successfully" but nothing happened,
+# silent failure, the more dangerous direction
 TARGETS = ("memory", "team", "project", "goal", "area")
 OPS = ("upsert",)
 
 MAX_CONTENT = 20000
 REQUIRED = ("id", "target", "op")
 
-# slug 必须落在 `brain-mcp/domains/project/project.py::normalize()` 的**值域**里:
-# 首尾字母数字,中间只许 [a-z0-9._-],长度 ≤64。
+# a slug must fall inside an existing normalization function's own
+# value range: alphanumeric at both ends, only [a-z0-9._-] in the
+# middle, at most 64 characters.
 #
-# ⚠ 这不是洁癖,是拦一条**Storage 私域路径逃逸**:slug 一路流到
-# `memory_tools.write(scope="project", slug=…)` → Storage `project.memory` container。
-# 不在入口收窄时，`../../../…` 会尝试越出项目空间并追加会被后续
-# 注入提示词的攻击者可控内容(越界写 + 跨域提示词注入)。
+# this isn't fastidiousness, it blocks a real storage path-traversal
+# escape: a slug flows all the way down into a memory write call scoped
+# to a project's own storage container. Without narrowing it at the
+# entry point, a path like "../../../..." would attempt to escape the
+# project's own space and append attacker-controlled content that gets
+# injected into a later prompt — an out-of-bounds write combined with a
+# cross-domain prompt injection.
 #
-# 触发面 = bus 的 cockpit 分支被污染(公网机被攻陷即够),**正是 ADR 0062/0063 让本模块
-# 去挡的那个威胁模型**。故这里是第一道;`apply.py` 落地前还要查 slug ∈ 注册表(第二道)。
+# the trigger surface is simply the bus's cockpit branch being
+# poisoned, which only requires the public-facing machine being
+# compromised — exactly the threat model this module exists to guard
+# against. So this is the first check; before landing, the apply step
+# checks the slug against the registry as a second, independent check
 SLUG_RE = re.compile(r"^[a-z0-9](?:[a-z0-9._-]{0,62}[a-z0-9])?$")
 
 
 class Rejected(Exception):
-    """校验不通过。拒绝要留痕(ADR 0063:白名单外的字段被拒绝且留痕)。"""
+    """Raised when validation fails. A rejection must leave a trace — a
+field outside the allowlist is both rejected and recorded."""
 
 
 def _s(v, n):
@@ -47,10 +71,12 @@ def _s(v, n):
 
 
 def validate(it):
-    """校验单条意图,返回**重新构造**的干净副本。
+    """Validates a single intent, returning a freshly reconstructed clean
+    copy.
 
-    注意是**构造**而非过滤:只有下面显式取出的字段能活下来,
-    多带的字段(不论恶意还是手滑)一律进不去。
+    This is construction, not filtering: only the fields explicitly
+    picked out below survive. An extra field, whether malicious or a
+    typo, never makes it through.
     """
     if not isinstance(it, dict):
         raise Rejected("意图不是对象")
@@ -78,11 +104,18 @@ def validate(it):
     if target == "memory" and scope != "project":
         raise Rejected(f"memory scope 越界:{scope}(公网回流只允许 project)")
 
-    # project(ADR 0071):公网建/改项目声明。slug 必填,content = description(唯一路由面,必填)。
-    # ★ `exposure` 刻意**不接受** —— 构造式白名单天然挡住(不 pick 就不存在)。
-    #   理由:exposure 是**数据 scope 的控制器**且是单向门(已出境收不回),
-    #   ADR 0071 对齐的是**功能 scope**,数据 scope 仍由私域独占。公网建的项目一律
-    #   落 private,要翻 public 得创始人在私域改 —— 漏配的后果保守而非泄漏。
+    # project: the public side creates or edits a project declaration.
+    # slug is required; content is the description, the only routing
+    # surface, also required.
+    # exposure is deliberately never accepted — the constructive
+    # allowlist blocks it naturally, since whatever isn't picked doesn't
+    # exist. exposure is the controller for data scope and a one-way
+    # gate (once exposed, it can't be pulled back); functional-surface
+    # parity aligns functional scope only, and data scope remains
+    # exclusively the private side's call. A project created from the
+    # public side always lands private; flipping it to public requires
+    # the founder to change it privately — a misconfiguration fails
+    # toward being conservative, never toward leaking
     if target == "project":
         if not slug:
             raise Rejected("project 意图缺 slug(项目标识 = 看板名 = 记忆 namespace)")
@@ -98,10 +131,13 @@ def validate(it):
             for x in g:
                 if not SLUG_RE.match(str(x)):
                     raise Rejected(f"project 的 goals 含非法 slug:{str(x)[:40]!r}")
-        # ★ storage-convergence M4:`members` 从零承重变成**可见性的唯一声明源**
-        #   (中心 Memory 空间按它判读写,见 docs/design/memory-plane.md §3)。
-        #   此前它有 schema、有消费者(`workitem_dispatch.visible`),却**没有任何写路径**
-        #   —— `project_upsert` 连参数都没有,5 个项目 0 个写。声明了却写不进去 = 死字段。
+        # members went from load-bearing nothing to the sole declaration
+        # source for visibility, the central memory space judges reads
+        # and writes by it. Before this, it had a schema and a real
+        # consumer (an existing visibility check) but no write path at
+        # all — the upsert function didn't even accept it as a
+        # parameter, so every project had it declared and none had it
+        # ever written. A field declared but unwritable is a dead field
         m = it.get("members")
         if m is not None:
             if not isinstance(m, (list, tuple)):
@@ -110,18 +146,24 @@ def validate(it):
                 if not SLUG_RE.match(str(x)):
                     raise Rejected(f"project 的 members 含非法用户 id:{str(x)[:40]!r}")
 
-    # team(ADR 0071):公网**直接改**团队声明(推翻 0064「只收推荐」)。
-    # scope 区分两个声明源:resource → team/core/catalog.yaml · role → roster.yaml。
-    # content = 该条目的 YAML 映射体(不含 name;name 从 slug 来)。
+    # team: the public side edits a team declaration directly, superseding
+    # an earlier decision that only accepted suggestions. scope
+    # distinguishes two declaration sources: resource maps to the
+    # capability catalog, role maps to the roster. content is that
+    # entry's own YAML mapping body, excluding name, since name comes
+    # from the slug
     if target == "team":
         if scope not in ("resource", "role"):
             raise Rejected(f"team 意图的 scope 须是 ['resource','role'],得到:{scope!r}")
         if not slug:
             raise Rejected("team 意图缺 slug(= 条目 name)")
 
-    # goal(ADR 0073 建,0076 改):公网建/改**目标**声明。slug 必填,content = why。
-    # ★ 0076 后 `budget` 已**不再是 goal 的字段**(它搬到了 area);`status` 仍不接受。
-    #   目标的 area 归属可传(新建必须有,由 applier 判);值域在 applier 侧对账 areas.yaml。
+    # goal: the public side creates or edits a goal declaration. slug is
+    # required; content is why. budget is no longer a goal field, since
+    # it moved onto area; status is still never accepted. A goal's area
+    # membership can be passed (required on creation, judged by the
+    # applier); its value range is checked against the areas file on the
+    # applier side
     if target == "goal":
         if not slug:
             raise Rejected("goal 意图缺 slug(目标标识 = project 侧 goals[] 的引用值)")
@@ -131,12 +173,19 @@ def validate(it):
         if a is not None and not SLUG_RE.match(str(a)):
             raise Rejected(f"goal 的 area 非法:{str(a)[:40]!r}")
 
-    # area(ADR 0076):公网建/改**领域**声明。slug 必填,content = why(永久理由)。
-    # ★ `budget` 与 `status` 刻意**不接受** —— 构造式白名单天然挡住(不 pick 就不存在)。
-    #   理由与 0073 同型,只是对象从 goal 换成了 area:budget 是 **project-learner 被考核的那个分母**。
-    #   「错配度 = |实际份额 − budget|」——如果 agent 能改 budget,它就能通过调配额让错配
-    #   自动消失(Goodhart)。**指标不能被被测者修改。** status 同理:把高错配领域改成
-    #   archived 也能让告警消失。两者只能创始人在私域手改 goal/core/areas.yaml。
+    # area: the public side creates or edits an area declaration. slug is
+    # required; content is why, a permanent rationale.
+    # budget and status are deliberately never accepted — the
+    # constructive allowlist blocks them naturally. The reasoning
+    # mirrors the goal case above, just applied to area instead: budget
+    # is the denominator a project-learner is scored against.
+    # Misallocation is measured as the gap between actual share and
+    # budget — if an agent could edit budget, it could make that gap
+    # disappear just by adjusting the allocation, a textbook Goodhart's
+    # Law failure. A metric must never be editable by whatever it's
+    # measuring. status is the same story: turning a high-misallocation
+    # area to archived would make the alert disappear too. Both can only
+    # ever be hand-edited by the founder on the private side
     if target == "area":
         if not slug:
             raise Rejected("area 意图缺 slug(领域标识 = goals/projects 侧 area 的引用值)")
@@ -158,9 +207,12 @@ def validate(it):
         "title": _s(it.get("title"), 200),
         "scope": scope,
         "slug": _s(it.get("slug"), 120),
-        "category": _s(it.get("category"), 40),      # project 用;值域在 apply 側对账 labels.yaml
-        "division": _s(it.get("division"), 40),      # project 用;值域 = team/core/labels.yaml
-        "area": _s(it.get("area"), 40),              # project/goal 共用:归属领域(ADR 0076,单值)
+        "category": _s(it.get("category"), 40),      # used by project;
+        # value range checked against labels.yaml on the apply side
+        "division": _s(it.get("division"), 40),      # used by project;
+        # value range comes from team/core/labels.yaml
+        "area": _s(it.get("area"), 40),              # shared by project
+        # and goal: the area it belongs to, a single value
         "content": _s(content, MAX_CONTENT),
         "submitted_at": _s(it.get("submitted_at"), 40),
     }
@@ -177,19 +229,29 @@ def validate(it):
         if objs is not None:
             out["objects"] = [_s(o, 32) for o in objs][:12]
     if target == "project" and it.get("goals") is not None:
-        # 服务哪些目标(多对多,ADR 0073)。**新建项目必填** —— 由 apply 侧对账 active 闭集,
-        # 因为闭集在 goal/core/goals.yaml 里,本模块刻意不读别的声明源(职责是形校验)。
+        # which goals this serves, a many-to-many relationship. Required
+        # for a newly created project — checked against the active
+        # closed set on the apply side, since that closed set lives in
+        # a separate declaration file and this module deliberately never
+        # reads another declaration source; its responsibility is shape
+        # validation only
         out["goals"] = [_s(x, 32) for x in it["goals"]][:10]
     if target == "project" and it.get("members") is not None:
-        # 可见性名单。**空数组与缺席不是一回事**:缺席 = 未分区(所有人可见,0091 §2
-        # 「声明期的留白不是拒绝」);空数组 = 显式分区给零个人 = 谁都看不见。
-        # 两者都合法,由 apply 侧原样落盘,不在这里替人做决定。
+        # the visibility member list. An empty array and an absent field
+        # are not the same thing: absent means unpartitioned (visible to
+        # everyone — a declaration-time gap is never a rejection); an
+        # empty array means explicitly partitioned to zero people,
+        # visible to no one. Both are legal, written through unchanged
+        # on the apply side; this module never decides between them on
+        # anyone's behalf
         out["members"] = [_s(x, 32) for x in it["members"]][:64]
     return out
 
 
 def partition(pending):
-    """把一批意图分成 (通过, 被拒[(id, 原因)])。**永不抛**——单条脏数据不该带停整批。"""
+    """Splits a batch of intents into accepted and rejected (id, reason)
+pairs. Never raises — one malformed entry shouldn't be able to halt the
+whole batch."""
     ok, rejected = [], []
     for raw in pending or []:
         try:
@@ -217,16 +279,17 @@ def selftest():
     chk("多余字段构造不出来", "evil" not in v)
     chk("必要字段在", v["id"] == "it-1" and v["target"] == "memory")
 
-    # ADR 0071:project 进白名单(功能面对等)
+    # project entered the allowlist per functional-surface parity
     p = validate({"id": "p-1", "target": "project", "op": "upsert", "slug": "new-proj",
                   "title": "New", "category": "lab", "division": "engineering",
                   "content": "路由面描述", "exposure": "public"})
     chk("project target 获准", p["target"] == "project" and p["slug"] == "new-proj")
     chk("project 带 category/division", p["category"] == "lab" and p["division"] == "engineering")
-    # ★ exposure 是单向门 = 数据 scope,公网永远设不了 —— 构造式白名单天然挡住
+    # exposure is a one-way gate — data scope — and the public side can
+    # never set it, blocked naturally by the constructive allowlist
     chk("exposure 构造不出来(公网不得自己翻 public)", "exposure" not in p)
 
-    # ADR 0071:team 直改 —— scope 区分两个声明源
+    # team is edited directly now; scope distinguishes two declaration sources
     t = validate({"id": "t-1", "target": "team", "op": "upsert", "scope": "resource",
                   "slug": "some-skill", "content": "description: x"})
     chk("team scope=resource 获准", t["scope"] == "resource" and t["slug"] == "some-skill")
@@ -242,15 +305,18 @@ def selftest():
         except Rejected:
             chk(why_t, True)
 
-    # ADR 0073:goal 是第三张声明表。content = why;horizon/success 可选。
+    # goal is a third declaration table. content is why; horizon and
+    # success are optional
     g = validate({"id": "g-1", "target": "goal", "op": "upsert", "slug": "venture",
                   "title": "创业", "content": "为什么值得占注意力", "horizon": "2026-Q4",
                   "success": ["有 3 个外部真实用户"],
                   "budget": 99, "status": "active"})
     chk("goal target 获准", g["target"] == "goal" and g["slug"] == "venture")
     chk("goal 带 horizon/success", g["horizon"] == "2026-Q4" and g["success"] == ["有 3 个外部真实用户"])
-    # ★ budget/status 是 project-learner 被考核的分母 = 控制器,agent 永远设不了
-    #   (Goodhart:指标不能被被测者修改)—— 构造式白名单天然挡住
+    # budget/status are the denominator a project-learner is scored
+    # against — controllers an agent can never set, per Goodhart's Law
+    # (a metric must never be editable by whatever it's measuring),
+    # blocked naturally by the constructive allowlist
     chk("budget 构造不出来(指标不能被被测者修改)", "budget" not in g)
     chk("status 构造不出来", "status" not in g)
     for bad_g, why_g in [
@@ -272,7 +338,8 @@ def selftest():
         ({"id": "a", "target": "memory", "op": "delete", "content": "x"}, "op 越界应拒"),
         ({"id": "a", "target": "memory", "op": "upsert"}, "缺 content 应拒"),
         ({"target": "memory", "op": "upsert", "content": "x"}, "缺 id 应拒"),
-        # 越界写:slug 是流到 os.path.join + makedirs 的那个值
+        # an out-of-bounds write: slug is the exact value that flows
+        # into a path join and a directory creation call
         ({"id": "a", "target": "memory", "op": "upsert", "content": "x",
           "slug": "../../../../home/claude-user/.claude"}, "slug 路径穿越应拒"),
         ({"id": "a", "target": "memory", "op": "upsert", "content": "x",
