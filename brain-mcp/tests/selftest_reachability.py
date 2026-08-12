@@ -1,8 +1,10 @@
 #!/usr/bin/env python3
-"""selftest:派发可达性硬门(ADR 0061 ⑨)—— locality 三级判定 × 项目 substrate 的红绿例。
+"""selftest: hard gate on dispatch reachability — pass/fail cases for the
+three-tier locality determination crossed with project substrate.
 
-全程临时 OC_PROJECTS_ROOT + 假 ctx(结构同 starlette),不碰真 hermes-home / 不起服务。
-本机独立可跑:python3 brain-mcp/tests/selftest_reachability.py
+Uses a temporary OC_PROJECTS_ROOT and a fake ctx (same shape as starlette)
+throughout; never touches a real hermes-home or starts a service. Runs standalone:
+python3 brain-mcp/tests/selftest_reachability.py
 """
 import os
 import subprocess
@@ -26,9 +28,9 @@ def check(desc, cond, got=None):
 
 
 def _ctx(host):
-    """假 FastMCP Context:ctx.request_context.request.client.host = <host>;host=None 模拟拿不到。"""
+    """Fake FastMCP Context: ctx.request_context.request.client.host = <host>; host=None simulates the host being unavailable."""
     if host is None:
-        return SimpleNamespace()   # 无 request_context 属性 → _client_host 走 except → None
+        return SimpleNamespace()   # no request_context attribute -> _client_host falls into except -> None
     return SimpleNamespace(request_context=SimpleNamespace(
         request=SimpleNamespace(client=SimpleNamespace(host=host))))
 
@@ -43,7 +45,7 @@ def main():
     os.environ["OC_PROJECTS_ROOT"] = os.path.join(td, "projects")
     _envclear()
 
-    # 三档项目入 registry
+    # register projects across all three locality tiers
     t1 = os.path.join(td, "p-t1"); os.makedirs(t1)
     subprocess.run(["git", "-C", t1, "init", "-q"], check=True)
     t2 = os.path.join(td, "p-t2"); os.makedirs(t2)
