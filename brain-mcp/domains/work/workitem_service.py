@@ -15,9 +15,10 @@ from workitem_errors import WorkItemConflict, WorkItemError, WorkItemValidationE
 from workitem_store import WorkItemStore
 
 
-# `CREATE_FIELDS` / `UPDATE_FIELDS` 的再导出删于 2026-08-11:前者的唯一用户
-# 搬去了 `workitem_operations.open_with_root`(直接引 `workitem_model`),
-# 后者随 `update()` 一起退休(白名单真相源 = `@write(fields=)`)。
+# the re-exports of CREATE_FIELDS/UPDATE_FIELDS were removed: the former's
+# only caller moved to referencing the model directly, and the latter
+# retired along with update() - the allowlist's source of truth is now
+# the write decorator's own fields argument
 
 
 def _default_project_read(slug):
@@ -81,10 +82,11 @@ def live_authorities():
         workflow_refs.add("workflow://%s" % name)
     return {
         "project_refs": project_model.Project.refs(),
-        # ⚠️ **只收活目标**(ADR 0106)。原来是 `Goal.keys()` 全量 —— 于是
-        #    一件新 WorkItem 可以挂到一个已经 `dropped` 的目标上,而那正是
-        #    goal 的 status 存在要防的。`Area.keys(status="active")` 一直是这么做的,
-        #    goal 与 project 这次跟上。
+        # only active goals are accepted. This used to read every goal
+        # key unfiltered, so a new WorkItem could attach to a goal that had
+        # already been dropped - exactly what a goal's status field exists
+        # to prevent. Area's own key lookup has always filtered to active;
+        # goal and project now match it
         "goal_refs": {"goal://%s" % slug for slug in goal_model.Goal.keys(status="active")},
         "role_refs": {"agent://%s" % role["name"] for role in roster.get("roles", [])
                       if role.get("name")},
@@ -94,9 +96,12 @@ def live_authorities():
 
 
 def _conflict_error():
-    """公民层的 `ConflictError`,**惰性取**(理由见 `bind_root` 里的注释)。
+    """The citizen layer's own conflict-error type, fetched lazily (see the
+reasoning in bind_root).
 
-    取不到就退回一个永不匹配的私有异常 —— 声明层缺席时不该把 `except` 变成裸 `Exception`。
+    Falls back to a private exception that never matches anything when
+    unavailable - the declaration layer being absent shouldn't turn an
+    except clause into a bare catch-all.
     """
     try:
         from domain import ConflictError                       # noqa: PLC0415
@@ -144,14 +149,17 @@ class WorkItemService:
         except Exception as error:  # noqa: BLE001 -- receipt outage must not roll back business truth
             return {"ok": False, "error": "%s: %s" % (type(error).__name__, str(error)[:180])}
 
-    # ── 建 WorkItem 的三件套删于 2026-08-11(ADR 0103 · G8 收尾清理)────────
-    # `compile()` · `_id()` · `_same_request()` 都只被 `create()` 用,而 `create()`
-    # 已在 G8 删除。继任者是 `workitem.manager.workitem_create`:
-    #   manifest 字面量 → `model.py` 的字段声明(声明顺序 == 落盘顺序)
-    #   `_id()`         → `manager._derive_id()`(uuid5(created_by, request_id))
-    #   `_same_request` → `@write(mode="create")` 的 `idempotent_on` 语义
-    # `CREATE_FIELDS` 的白名单判定搬去了 `workitem_operations.open_with_root`;
-    # `UPDATE_FIELDS` 整个退休 —— 业务可写面的真相源现在是 `@write(fields=)`。
+    # the three-part helper for creating a WorkItem was removed: compile,
+    # id-derivation, and same-request-detection were used only by the old
+    # create() function, itself removed. Its successor is the manager's
+    # own workitem_create: a manifest literal now maps to the model's own
+    # field declarations (declaration order equals persisted order), id
+    # derivation moved to the manager (a uuid5 of creator and request id),
+    # and same-request detection is now the write decorator's own
+    # idempotent-on semantics. The CREATE_FIELDS allowlist check moved to
+    # a separate open-with-root operation; UPDATE_FIELDS retired entirely
+    # - the business-writable surface's source of truth is now the write
+    # decorator's own fields argument
     def _validate(self, manifest):
         errors = self.contract.validation_errors(manifest, **self.authority_provider())
         if errors:
@@ -165,27 +173,32 @@ class WorkItemService:
             raise WorkItemValidationError("unknown project_ref")
         return self.store.list(project_ref)
 
-    # `update` 删于 2026-08-10(ADR 0103 · G8)。继任者 `workitem.manager.workitem_update`
-    # (@write + CAS);业务可编辑白名单的真相源随之从 `UPDATE_FIELDS` 变成
-    # `@write(fields=)` —— 不在里面的字段**进不了方法签名**,连"试着传"都不成立。
+    # update was removed. Its successor is the manager's own write-plus-CAS
+    # update; the editable-fields allowlist's source of truth moved from a
+    # standalone constant to the write decorator's own fields argument - a
+    # field not listed there can't even bind to the method signature,
+    # ruling out "just try passing it"
 
 
-    # `record_planner` 删于 2026-08-11(ADR 0103 · G8)。继任者
-    # `workitem.manager.record_planner`(@write · fields=() · injected=("planner_ref",)
-    # · exposure="internal")—— `planner_ref` 是 server_managed + write_locked,
-    # 经 `server=` 落,类创建期的闸不许把它写进 `fields=`。
+    # record_planner was removed. Its successor takes no caller-writable
+    # fields at all and injects planner_ref instead - that field is
+    # server-managed and write-locked, landed through a server-side
+    # parameter, with the same class of gate used at creation time
+    # refusing to let it ever appear in a caller-writable fields list
 
-    # ── 关注点台账(ADR 0095)────────────────────────────────────────────────
-    # 台账回答的问题不是"agent 做了什么",是"**你当初在意的那几条,现在各自怎样了**"。
-    # 这个方向的翻转就是它存在的全部理由:链路上其余每一份摘要的接收者都是 agent
-    # (`work_signal.result` 给 bridge · Card mailbox 的 NOTES 给下一张卡的 worker ·
-    #  board-feedback 给模型的下一轮 prompt),**没有一份是写给人的**。
-    #
-    # 四态是**闭集**,与座舱放行四动作同纪律 —— 人读第二次就不必再读格式,
-    # 全部认知带宽留给内容。
+    # the concerns ledger: the question it answers isn't "what did the
+    # agent do," it's "what happened to the specific things you cared
+    # about." That reversed direction is its entire reason for existing -
+    # every other summary in this pipeline is written for an agent to
+    # read next, none of them for a person. The four states form a closed
+    # set, the same discipline used for the cockpit's own release actions
+    # - a person reading this a second time never has to re-learn the
+    # format, and every bit of attention goes to the content instead
     _LEDGER_ENTRY_FIELDS = MODEL.LEDGER_ENTRY_FIELDS
-    # 幂等键:重跑 `/result` 是常态(卡改了再看一次、换个会话再问一次),
-    # 同一条判定不该在台账里出现两遍、更不该白涨 revision。
+    # an idempotency key: re-running a result query is routine (checking
+    # again after a card changes, asking again from a different session),
+    # and the same judgment must never appear twice in the ledger or
+    # inflate the revision for nothing
     _LEDGER_IDENTITY = MODEL.LEDGER_IDENTITY
 
     @classmethod
@@ -198,56 +211,71 @@ class WorkItemService:
             raise WorkItemConflict("terminal WorkItem is immutable")
         return manifest
 
-    # ── 台账的写已搬进公民(ADR 0103 · G8,2026-08-10)──────────────────────
-    # `append_ledger` / `ack_ledger` 删于此。继任者:
-    #   `workitem.manager.ledger_append`(@append)/ `ledger_ack`(@amend)
-    # 门面仍是 `workitem_api.workitem_ledger`(一个工具两件事),经 `invoke_citizen` 下去。
-    # 下面 `open_concerns` / `concern_table` 是**读**,不是写路径,留在这里。
+    # the ledger's writes have moved into the citizen layer. Their
+    # successors are two append/amend methods on the manager. The facade
+    # is still one tool doing two things, dispatched down through the
+    # citizen invocation path. open_concerns/concern_table below are reads,
+    # not the write path, and stay here
     @staticmethod
     def open_concerns(manifest):
-        """未 ack 的 `broken` —— `/next` 的第 5 类注意力。
+        """An unacknowledged broken entry - a fifth category of attention.
 
-        它与现有四类的区别是**它不要你动手,它要你改主意**:一条你当初写下的判断被现实
-        推翻了。这是「问错了问题」在执行期唯一的现形机会,所以它必须打断人。
+        Different from the other four: it doesn't ask you to do
+        something, it asks you to change your mind. A judgment you wrote
+        down has since been overturned by reality. This is the only
+        chance "the wrong question was asked" ever surfaces during
+        execution, so it must interrupt a person.
         """
         return MODEL.open_concerns(manifest)
 
-    # 关注点的四个来源 → `ref` 前缀。顺序即展示顺序(人先看判据,再看约束,最后看自己的前提)。
+    # the four sources of a concern map to a ref prefix. Order is display
+    # order - a person sees the criterion first, then the constraint, then
+    # their own assumption last
     CONCERN_SOURCES = MODEL.CONCERN_SOURCES
 
     @classmethod
     def concern_table(cls, manifest):
-        """关注点 × 最新判定 —— `/result` 渲染的那张表。
+        """Concerns crossed with their latest judgment - the table a result query
+renders.
 
-        **派生、不存储**(与 `execution()`/`context_state()` 同构)。每个 `ref` 取按 `at` 排序的
-        **末条**作为"现在怎样",完整历史仍在 `ledger` 里 —— 表是视图,台账是真相。
+        Derived, never stored, the same shape used elsewhere for derived
+        read models. Each ref takes its latest entry, sorted by time, as
+        "how it stands now"; the full history still lives in the ledger -
+        this table is a view, the ledger is truth.
         """
         return MODEL.concern_table(manifest)
 
     def abandon_plan(self, workitem_ref, reason, actor="workitem-runtime"):
-        """**重新声明现状**:把这件活剩下没做的卡全部作废,并把 root 收敛为 done(非顺利路径 W2)。
+        """Re-declares the current state: voids every remaining undone card on
+this work and converges the root to done.
 
-        ## 它解决的真实场景
+        The real scenario this solves: a user got the work done some
+        other way. What they want isn't "cancel these five cards one by
+        one," it's "this WorkItem is achieved, the remaining cards don't
+        need doing." That's a WorkItem-level action, not five card-level
+        operations - the same answer an orchestrator gives: you don't
+        undo, you change the desired state and let the system converge.
 
-        用户**用别的方式把事情做完了**。他要的不是"逐张取消这 5 张卡",而是
-        「这件 WorkItem 已经达成,剩下的卡不用做了」。那是一个 **WorkItem 级动作**,
-        不是 5 次卡级操作 —— 这正是 Kubernetes 的答案:你不 undo,你**改期望状态**,系统收敛。
+        Why the root converges to done rather than being archived along
+        with everything else: archiving the whole subgraph would also
+        archive the root itself, but one of acceptance's four
+        preconditions is that the root card must be done - once archived,
+        this work could never be accepted again, and the user would be
+        stuck in a dead end of their own making, exactly what this
+        feature exists to avoid.
 
-        ## 为什么 root 要收敛成 done,而不是一起 archive
+        So: descendants voided, root completed. Acceptance can then stamp
+        it normally.
 
-        `cancel_subgraph(root)` 会把 root 自己也归档。而 `accept()` 的四道前置里有一条是
-        **root Card 必须 done** —— root 一旦 archived,这件活就**再也验收不了**,
-        用户会卡在一个自己造的死角里。那正是本轮判据("别把用户锁在自己造的错误里")要避免的。
+        The distinction from a full cancel, easy to confuse: this means
+        the work was achieved and the rest isn't needed, leaving the
+        WorkItem active and acceptable; a full cancel means the work
+        isn't happening at all, moving the WorkItem to a terminal state,
+        cockpit-only.
 
-        所以:**后代作废 + root 完成**。做完之后 `workitem_accept` 可以正常盖章。
-
-        ## 与 `workitem_cancel` 的区别(别混)
-
-        · `abandon_plan` —— 「这件事**达成了**,剩下的卡不做了」→ WorkItem 仍 active、可验收;
-        · `workitem_cancel` —— 「这件事**不做了**」→ WorkItem 进终态,座舱专属。
-
-        `reason` **必填** —— 覆写留痕的全部价值就在于三个月后看得懂;
-        它落进 root 卡的 result,并留一条 Records 回执。
+        A reason is required - the entire value of an override trail is
+        being readable three months later. It lands in the root card's
+        result and leaves a records receipt.
         """
         return OPS.abandon_plan(self, workitem_ref, reason, actor)
 
@@ -281,17 +309,23 @@ class WorkItemService:
         return "\n".join(lines)
 
     def _replace_runtime(self, manifest, *, binding_state, root_card_ref=None, last_error=None):
-        """★ 2026-08-11(ADR 0103 · G8 最后一条):**纯委派**到公民。
+        """Pure delegation to the citizen layer.
 
-        原来这里直写 `store.replace` —— 它是全仓最后一条绕过公民的写,
-        `workitem.schema.json` 就是为它一个人留着的。
+        This used to write directly to the store - the last write in the
+        whole repo to bypass the citizen layer, and the schema file
+        existed for this one caller alone.
 
-        `bind_root` 的 saga 控制流**一个字没改**:它照旧决定「写 bound 还是写 failed」、
-        照旧在失败时先落 failed 再抛。变的只是落盘那一下走哪条路 ——
-        把决策与持久化分开,才能在不动 saga 的前提下把写收进公民。
+        bind_root's own saga control flow is unchanged in every respect:
+        it still decides whether to write bound or failed, and still
+        lands failed before raising on failure. The only thing that
+        changed is which path the actual write goes through - separating
+        the decision from the persistence is what let the write move into
+        the citizen layer without touching the saga at all.
 
-        CAS 基准仍是**调用方手上那份 manifest 的 revision**(不是重新读一次)——
-        重读会把"你拿着的是旧值"这件事悄悄吃掉,而那正是这里要 CAS 的理由。
+        The CAS baseline is still the revision on the manifest the caller
+        already holds, never a fresh read - re-reading would silently
+        erase the very fact this CAS exists to check, that the caller may
+        be holding a stale value.
         """
         import citizen_reflect as reflect                      # noqa: PLC0415
 
@@ -322,9 +356,12 @@ class WorkItemService:
             if card and card.get("status") == "archived":
                 raise WorkItemError("existing WorkItem root Card is archived")
             if card is None:
-                # Context 只建 unit 骨架；绑 root 前显式 provision Backlog,让 saga
-                # 能把初始化失败记为 durable failed state。create_card 的惰性初始化
-                # 是其他 producer 的防线,不取代这个明确的 saga step。
+                # context only builds the unit skeleton; the backlog is
+                # explicitly provisioned before binding the root, so the
+                # saga can record an initialization failure as a durable
+                # failed state. A card creator's own lazy initialization is
+                # a safety net for other producers, not a replacement for
+                # this explicit saga step
                 ensure = self.kanban().ensure_board(board)
                 if not ensure.get("ok"):
                     raise WorkItemError(
@@ -346,14 +383,17 @@ class WorkItemService:
             try:
                 self._replace_runtime(
                     manifest, binding_state="failed", root_card_ref=None, last_error=detail)
-            # 公民抛的是 `domain.ConflictError`;`WorkItemConflict` 留着是因为
-            # `store.replace` 那一层仍会抛它。两个都要 —— 落 failed 态本身撞车
-            # **不该盖掉原始错误**,原始错误才是调用方要看的那个。
+            # the citizen layer raises its own domain-level conflict error;
+            # a legacy conflict type is kept because the store's own
+            # replace path can still raise it. Both are needed - a race
+            # while landing the failed state itself must never mask the
+            # original error, which is what the caller actually needs to see.
             #
-            # ⚠️ `domain` 在**函数内**导入,不在模块顶层:本模块的调用方不都把仓根
-            #    放在 sys.path 上(`workflows/scripts/selftest_workflow.py` 就没有),
-            #    顶层导入会让整个模块在那种上下文里 import 不进来。
-            #    —— 2026-08-11 实测炸过一次,而那个选测不在 run-selftests 的清单里。
+            # the domain module is imported inside the function, not at
+            # module scope: not every caller of this module has the repo
+            # root on its own sys.path, and a top-level import would break
+            # the whole module in that context - this broke once in
+            # practice, in a selftest not covered by the standard run
             except (WorkItemConflict, _conflict_error()):
                 pass
             raise
@@ -362,26 +402,32 @@ class WorkItemService:
         return OPS.open_with_root(self, draft, created_by_ref, request_id)
 
     def _ensure_context_unit(self, manifest, created_by_ref):
-        """建 Context 单元的目录骨架。**中心化之后这是脑的活。**
+        """Builds a Context unit's directory skeleton. Now that units are
+centralized, this is the brain's own job.
 
-        ## 为什么这一步以前不存在,以及它缺席的代价
+        Why this step didn't exist before, and the cost of that absence:
+        in an earlier era, a unit lived on the hand side, and the brain
+        only had a read-only mount of a hand's workspace - so this
+        function explicitly only detected, never created, leaving
+        creation to a hand-side script.
 
-        ADR 0096 时代单元住**手侧**,而大脑对手的工作区是 `/workspace:ro` 只读挂载 ——
-        所以那时 `context_state()` 明确"只检测不创建",创建交给手侧
-        `create-workitem-context.py`。
+        But nobody ran it. Live testing on the core machine found zero
+        unit directories anywhere, two days after that design landed -
+        not a single unit had ever materialized. That also explains an
+        earlier design note's own admission that harvesting had never run
+        against a real closed work item: there was nothing to harvest.
 
-        **但没有人跑它。** 2026-08-08 核心机实测:`hermes-home/memory` 与 `~/.oc/work`
-        下的 `wi_*` 目录数**都是 0** —— ADR 0096 落地两天,一个单元都没物化出来。
-        这也解释了 0096 §6 自陈的"收割还没跑过一次真实关单":收割的对象根本不存在。
+        Units later moved into the central memory space, where the brain
+        has read-write access - the "read-only, so can't create" reason
+        disappeared with that move. So creating a unit returned to where
+        it belonged: whoever creates the WorkItem creates its context.
 
-        ADR 0098 把单元搬进**中心 Memory 空间**,脑对它是 RW —— 那条"只读所以不能建"
-        的理由随之消失。于是建单元回到它本来该在的地方:**谁建 WorkItem,谁建它的 Context**。
-
-        ## 失败不阻断创建
-
-        单元建不出来(磁盘满 / 权限)时**只记 warning,不回滚 WorkItem** ——
-        WorkItem 已经在 `oc.db` 里落定了,为了一个可重建的目录骨架去撤销一次业务创建,
-        代价与收益完全不成比例。缺失是**可见**的:`context_state()` 会报 `materialized: false`。
+        Failure never blocks creation: when the unit can't be built (a
+        full disk, a permission error), this only logs a warning, never
+        rolls back the WorkItem - the WorkItem is already durably
+        recorded, and undoing a business-level creation over a
+        rebuildable directory skeleton would be wildly disproportionate.
+        The gap stays visible: a state check reports materialized: false.
         """
         root_ref = str((manifest.get("context") or {}).get("root_ref") or "")
         if not root_ref.startswith("work://"):
@@ -397,7 +443,8 @@ class WorkItemService:
             project, unit, _ = parsed
             owner = str(created_by_ref or "").split("://")[-1]
             return create_unit(project, unit, owner)
-        except Exception as error:            # noqa: BLE001 —— 见 docstring「失败不阻断创建」
+        except Exception as error:            # noqa: BLE001 — see the
+        # docstring: failure never blocks creation
             self._log_warning("Context 单元未能物化(%s: %s);WorkItem 已创建,"
                               "context_state 会报 materialized:false"
                               % (type(error).__name__, error))
@@ -431,22 +478,29 @@ class WorkItemService:
         }
 
     def context_state(self, manifest):
-        """派生读模型:共享 Context 目录**物化了没有**(ADR 0085 ③/④)。
+        """A derived read model: whether the shared context directory has
+materialized.
 
-        创建由 `_ensure_context_unit()` 在 WorkItem 创建链路完成；本方法保持纯读，
-        让物化缺口可见，不在读路径偷偷补写。
+        Creation happens once, in the WorkItem creation chain; this
+        method stays purely read, keeping a materialization gap visible
+        rather than quietly writing to fill it in on the read path.
 
-        派生、不存储、不回写 manifest —— 与 `execution()` 同构(承载不回写五域)。
-        「该有哪些文档」来自 Context derived view 的 `dir`(ADR 0085 ⑨ 修正后才可用:
-        此前它零读者且工作面三条全部错一级)。
+        Derived, never stored, never written back to the manifest - the
+        same shape used elsewhere, since carrier data is never written
+        back across the five domains. Which documents should exist comes
+        from the context derived view's own directory field, usable only
+        after an earlier fix - before that it had zero readers and every
+        one of the three work-surface checks was off by a level.
         """
         ref = ((manifest.get("context") or {}).get("root_ref") or "")
         state = {"root_ref": ref, "materialized": False, "present": [], "missing": []}
         unit = None
         if ref.startswith("work://"):
-            # storage-convergence M3:中心 Memory 空间。**位置是常量** —— 不再有
-            # 「本机有没有那份」这个问题,也就不再需要 `staleness()`/`locations` 来回答它。
-            # 解析收口在 `memory_space`(全 OC 唯一知道该空间物理布局的地方)。
+            # the central memory space: location is now a constant - there is
+            # no longer a "does this machine have a copy" question, so
+            # staleness/locations no longer need to answer one. Resolution
+            # is consolidated in one place, the only part of the system
+            # that knows that space's physical layout
             resolve = _PORTS.get("memory_resolve")
             if resolve is None:
                 state["reason"] = "Memory resolver 未注入"
@@ -458,8 +512,10 @@ class WorkItemService:
         else:
             state["reason"] = "context.root_ref 不是合法的 work:// 单元引用"
             return state
-        # 解析出来的单元路径**只算这一次**,并带回给调用方(`harvest_summary` 复用它)——
-        # 两处各解一遍 root_ref,就会在 work:// 这种迁移时刻分头漂。
+        # the resolved unit path is computed once and handed back to the
+        # caller, reused rather than resolved a second time - two
+        # independent resolutions of the same reference would drift apart
+        # exactly during a scheme migration like this one
         state["unit"] = unit
         if not os.path.isdir(unit):
             state["reason"] = "共享 Context 目录尚未物化(由手侧 create-workitem-context.py 建)"
@@ -471,20 +527,27 @@ class WorkItemService:
 
     @staticmethod
     def _expected_documents(unit):
-        """工作面文种 → 该单元内的期望落点。
+        """Maps a work-surface document type to its expected landing spot inside
+the unit.
 
-        真相源是 `carriers[]` 的 `dir`,不在此硬编码 ——
-        这正是 ADR 0085 ⑨ 修正 `dir` 之后才可能做的事(此前它零读者,且工作面三条全部错一级)。
-        ★2026-08-08:直读 `carriers()`,不再经已退役的 `entries()` 兼容视图。
-          筛选条件 `tier == 1 且有 schema` 精确等价于旧的 `plane == "work"`
-          ——「有 schema ⟺ 它是一个文种」是判别式本身,不需要 `form` 这个派生字段。
-        只把**开工与关单必备**的三份算作缺失:spec(要做什么)· plan(怎么做)·
-        acceptance(做完的标准);qa/review/handoff 报告按需产出,不算缺。
+        The source of truth is each carrier's own directory field, not
+        hardcoded here - only possible once that field was fixed, since
+        before that it had zero readers and every one of the three
+        work-surface checks was off by a level. This now reads carriers
+        directly, no longer through a retired compatibility view. The
+        filter (tier one, with a schema) is exactly equivalent to the old
+        plane check - having a schema is itself the defining test for
+        "this is a document type," with no need for a separate derived field.
+        Only the three documents required to open and close work count as
+        missing: spec (what to do), plan (how), and acceptance (the
+        standard for done); qa/review/handoff reports are produced as
+        needed and never count as missing.
         """
         required = {"spec": "spec.md", "plan": "plan.md"}
         try:
             entries = _repo.context_api().carriers()
-        except Exception:      # noqa: BLE001 —— 取不到声明视图 = 检测不了,不假装「没缺」
+        except Exception:      # noqa: BLE001 — an unreachable declaration
+        # view means undetectable, never faked as "nothing missing"
             return ()
         out = {}
         for entry in entries:
@@ -498,25 +561,36 @@ class WorkItemService:
                 if filename:
                     out[filename] = os.path.join(unit, *tail.split("/"), filename)
                 elif entry.get("id") == "report" and tail.rstrip("/").endswith("context"):
-                    # acceptance 是 doc:report + report_kind:acceptance,住 context/(ADR 0085 ⑨)
+                    # acceptance is a report document with an acceptance kind,
+                    # living in the context directory
                     out["acceptance.md"] = os.path.join(unit, *tail.split("/"), "acceptance.md")
         return tuple(out.items())
 
-    # 关单汇总的去向闭集 —— ★M6:从 Context derived view 派生,不再硬编码。
-    # 此前 schema / validate-adr.py / 本处三份拷贝,漏改一处就静默漂移(实际发生过)。
-    # 取不到声明视图就让 brain 起不来 —— 与读门 fail-loud 同纪律,不静默降级成旧值。
+    # the closed set of closing-summary destinations is now derived from
+    # the context declaration view, no longer hardcoded. It used to be
+    # copied in three places, and a missed update in one caused real
+    # drift once. An unreachable declaration view now fails the brain's
+    # own startup loudly, the same discipline used elsewhere, rather than
+    # silently degrading to a stale copy
     HARVEST_DESTINATIONS = _repo.context_api().harvest_destinations()
-    # 「留长期」= 出了这个 WorkItem 还活着的那几个去向;todo 是活的待办,none 是明确不留。
+    # "kept long-term" means destinations that outlive this WorkItem;
+    # todo is a live to-do, none means explicitly not kept
     LONG_TERM = _repo.context_api().long_term_destinations()
 
     def harvest_summary(self, manifest):
-        """关单汇总(ADR 0085 ④):这单产生了什么 + 哪些留长期。
+        """A closing summary: what this work produced, and what's kept long-term.
 
-        **是汇总,不是门。** 永不拦 `accept` —— ADR 0062 的立场是判断权在人;
-        硬门会逼 agent 替人判断,还会逼出敷衍的 `none`。这里只把清单摆出来。
+        A summary, not a gate. It never blocks acceptance - the standing
+        position is that judgment belongs to a person; a hard gate would
+        force an agent to judge on a person's behalf, and would also
+        pressure a perfunctory "none" answer out of it. This only lays
+        the list out.
 
-        派生、不存储:真相在各工作面文档自己的 `harvest` frontmatter 里(P1 已把它的
-        去向变成闭集,此前只查数组存在、词表形同虚设)。本方法只是把它们收拢分组。
+        Derived, never stored: the truth lives in each work-surface
+        document's own frontmatter, whose destination field is now a
+        closed set - it used to just check for array presence, making the
+        vocabulary effectively meaningless. This method only collects and
+        groups them.
         """
         return OPS.harvest_summary(self, manifest)
 
@@ -544,16 +618,20 @@ class WorkItemService:
         return {"workitem": manifest,
                 "execution": self.execution(workitem_ref),
                 "context": self.context_state(manifest),
-                # 关注点 × 最新判定(ADR 0095)。带进 view 是因为 `/result` 与 `/next` 都要它,
-                # 而它是纯派生 —— 不带就逼每个调用方各自展平一遍 ledger,那才是抄第二遍。
+                # concerns crossed with their latest judgment. Included in the
+                # view because both a result query and a next-action query
+                # need it, and it's purely derived - leaving it out would
+                # force every caller to flatten the ledger itself, which
+                # would be the real duplication
                 "concerns": self.concern_table(manifest)}
 
-    # `cancel` 删于 2026-08-10(ADR 0103 · G8)。继任者
-    # `workitem.manager.workitem_cancel`(@transition);四道运行期前置经端口,
-    # 接线在 `app/wiring.wire_workitem_citizen`(线上与离线选测共用同一份)。
+    # cancel was removed. Its successor is a transition method on the
+    # manager; its four runtime preconditions go through a port, wired up
+    # in one place shared by both the live path and the offline selftest
 
     def _load_artifact_index(self, artifact_index_ref):
-        """从 Storage Work Unit 读取 Artifact Index；不接受旧 `repo://` 地址。"""
+        """Reads the artifact index from the storage work unit; no longer accepts
+the older repo-reference address form."""
         if not isinstance(artifact_index_ref, str):
             raise WorkItemValidationError("artifact_index_ref must be a string")
         if not artifact_index_ref.startswith("work://"):
@@ -570,6 +648,6 @@ class WorkItemService:
         except (OSError, yaml.YAMLError) as error:
             raise WorkItemValidationError("Artifact Index unreadable: %s" % error) from error
 
-    # `accept` 删于 2026-08-10(ADR 0103 · G8)。继任者
-    # `workitem.manager.workitem_accept`(@transition);四道运行期前置经端口,
-    # 接线在 `app/wiring.wire_workitem_citizen`(线上与离线选测共用同一份)。
+    # accept was removed. Its successor is a transition method on the
+    # manager; its four runtime preconditions go through a port, wired up
+    # in one place shared by both the live path and the offline selftest
