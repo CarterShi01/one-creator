@@ -1,19 +1,26 @@
-"""brain-mcp · surface — 能力清单解析(ADR 0034 §6,取代 OC_MCP_PERSONA env-var)。
+"""brain-mcp - surface: capability-manifest resolution, replacing an
+older environment-variable-based persona switch.
 
-ADR 0091 后，能力面与数据归属分开:
-  · 能力由已认证连接统一暴露；
-  · 业务数据由 principal/project/WorkItem 的运行时闸逐请求隔离；
-  · 审计由 principal 寻址与 mutation contract 承担。
+After a later decision, the capability surface and data ownership were
+split apart: capability is uniformly exposed to any authenticated
+connection; business data is isolated per request by a runtime gate
+keyed on principal, project, and WorkItem; auditing is carried by
+principal addressing and the mutation contract.
 
-Hermes/CC/Codex 都是 Hand，不因 lifecycle 差异获得另一套 Brain 能力面。
-Cockpit 也只是交互面，业务 authority 仍在 Brain MCP 的域内门面。
+Every provider — whichever ones exist — is a Hand, and none gets a
+separate Brain capability surface just because its lifecycle differs.
+The cockpit is likewise only an interaction surface; business authority
+still lives in Brain MCP's own domain-facing gates.
+
 """
 import json
 import os
 
-from persona import PANEL_SURFACE, COCKPIT_SURFACE, HAND_SURFACE, FULL_SURFACE  # 工具集真相源仍在 persona(避免重复定义)
+from persona import PANEL_SURFACE, COCKPIT_SURFACE, HAND_SURFACE, FULL_SURFACE  # the
+# tool-set source of truth still lives in the persona module, avoiding a duplicate definition
 
-# 座舱角色名(founder 编排控制台;不是 roster 角色)。
+# the cockpit's own role name — the founder's orchestration console,
+# not a roster role
 COCKPIT_ROLES = frozenset({"cockpit", "orchestrator"})
 BOT_ROLES = frozenset({"cockpit-bot"})
 _ACTIVE_IDS = None
@@ -23,58 +30,82 @@ def register_active_ids(fn):
     global _ACTIVE_IDS
     _ACTIVE_IDS = fn
 
-# 哪些 principal 可用座舱面。单进程下这是座舱授权闸,替代旧的"独占 :8932 端口 + tailnet ACL"。
+# which principals can use the cockpit surface. In a single process,
+# this is the cockpit's own authorization gate, replacing an older
+# approach of an exclusively bound port plus a network ACL.
 #
-# ★ 实施计划 W0 起,真相源是**平台用户表**(`tenancy/users_store`):任何 active 用户
-#   都够得着座舱面 —— 单租户多成员形态下 member 本来就要用座舱看共享项目。
-#   `owner` 与 `member` 的差别**不在这一层**:能力面判不到"是不是 owner",
-#   那道判在 `users_api` 的工具体里(两道闸正交,见 users_api docstring)。
+# the source of truth is the platform's own users table: any active
+# user reaches the cockpit surface — under a single-tenant, multi-member
+# shape, a member is expected to use the cockpit to see shared projects
+# anyway. The owner-versus-member distinction doesn't live at this
+# layer: the capability surface can't judge "is this the owner," that
+# judgment happens inside the user-management tool bodies themselves,
+# two orthogonal gates.
 #
-# env `OC_COCKPIT_PRINCIPALS` 保留为**并集的一半**,不是被取代:
-#   ① bootstrap —— 用户表还不存在时(首次部署)不能把所有人关在门外;
-#   ② 回滚路径 —— W0 若要退掉,摘掉用户表即可回到纯 env 行为。
+# an environment variable listing cockpit principals is kept as one
+# half of a union, not replaced: first, as a bootstrap path — the users
+# table doesn't exist yet on first deployment, and nobody should be
+# locked out before it does; second, as a rollback path — removing the
+# users table falls straight back to pure environment-variable behavior
 def cockpit_principals():
     raw = os.environ.get("OC_COCKPIT_PRINCIPALS", "founder")
     from_env = {p.strip() for p in raw.split(",") if p.strip()}
     try:
         return frozenset(from_env | set(_ACTIVE_IDS())) if _ACTIVE_IDS else frozenset(from_env)
-    except Exception:  # noqa: BLE001  用户表不可读 ≠ 座舱不可用;退回 env(fail-open 到旧行为)
+    except Exception:  # noqa: BLE001  an unreadable users table
+    # doesn't mean the cockpit is unavailable; falls back to the
+    # environment variable, failing open to the older behavior
         return frozenset(from_env)
 
 
 def surface_for(principal, role):
-    """(principal, role) → 应注册/暴露的工具集。**ADR 0091 起恒为全量。**
+    """Maps (principal, role) to the tool set that should be registered or
+    exposed. Always the full set, since a later decision.
 
-    ## 为什么这里可以一律放行
+    ## Why this is safe to always grant in full
 
-    0091 把「能力」与「数据」彻底分开:
+    An earlier decision split "capability" and "data" apart completely:
 
-      · **能力**由**一道认证门**统一放行 —— 门在北京公网机(账密 / token),
-        到得了 brain-mcp 就是已认证。再按 (principal, role) 切一次能力面,
-        是在回答一个已经被回答过的问题。
-      · **数据**由**一条归属规则**统一隔离 —— `kernel/boundary/scope.py`,
-        逐请求、行级、fail-closed。**用户之间的隔离在那儿,不在这儿。**
+      - capability is granted uniformly by one authentication gate,
+        sitting on the public-facing edge (credentials or a token) —
+        reaching brain-mcp at all already means authenticated. Slicing
+        the capability surface again by (principal, role) here would be
+        answering a question that's already been answered.
+      - data is isolated uniformly by one ownership rule, applied per
+        request, at row granularity, fail-closed. Isolation between
+        users lives there, not here.
 
-    所以这个函数塌成一行不是"放弃隔离",是把隔离挪到了它该在的那一层。
-    W1 先把那一层接满(`recall_board`/`work_*`/`team_commit`/`learn_deposit`/
-    记忆/记录/会话)并用 `selftest_scope_exhaustive` 穷举守住,**然后**才有这一行 ——
-    顺序反了会有一段"能力已放开、隔离还没接上"的真空期(0091 §4)。
+    So this function collapsing into a single line isn't abandoning
+    isolation — it's moving isolation to the layer it actually belongs
+    on. That layer was fully wired up first, covering board recall, work
+    operations, plan committing, learning deposits, memory, records, and
+    sessions, and guarded by an exhaustive selftest, before this line
+    was allowed to exist — the reverse order would have left a real gap
+    where capability had already opened up but isolation hadn't been
+    wired in yet.
 
-    ⚠️ 参数保留但不再参与判断:调用点还在传,一次性改签名会把这次塌缩混进
-    一堆无关改动里。清理调用点是后续动作。
+    The parameters are kept even though they no longer participate in
+    the decision: call sites still pass them, and changing the signature
+    in the same pass would bury this collapse inside a pile of unrelated
+    changes. Cleaning up call sites is a separate, later step.
     """
     return FULL_SURFACE
 
 
 def is_cockpit(principal, role):
-    """ADR 0091 起恒真 —— 座舱面与手面不再是两个面。理由同 `surface_for`。"""
+    """Always true since the same decision — the cockpit surface and the
+hand surface are no longer two separate surfaces. Same reasoning as the
+surface-resolution function above."""
     return True
 
 
-# ── manifest 物化(编译期产物;server.py 按连接的 (principal,role) 读对应 manifest)──
+# manifest materialization — a build-time artifact; the server reads
+# the matching manifest for a connection's own (principal, role) pair
 def emit_manifests(out_dir, roster_roles):
-    """为每个 roster 角色 + cockpit 写一份 manifest JSON 到 out_dir。
-    roster_roles = [role_name, ...]。worker 角色用一个代表 principal(不影响其手面结果)。"""
+    """Writes one manifest JSON per roster role, plus one for the cockpit,
+    into an output directory. roster_roles is a plain list of role
+    names; a worker role uses one representative principal, which
+    doesn't affect its hand-surface result."""
     os.makedirs(out_dir, exist_ok=True)
     written = []
     for r in roster_roles:
@@ -82,7 +113,7 @@ def emit_manifests(out_dir, roster_roles):
         json.dump({"role": r, "principal_class": "worker", "surface": surf, "cockpit": False},
                   open(os.path.join(out_dir, f"{r}.json"), "w", encoding="utf-8"), ensure_ascii=False, indent=2)
         written.append(r)
-    # cockpit(founder 授权)
+    # cockpit, founder-authorized
     json.dump({"role": "cockpit", "principal_class": "founder", "surface": sorted(COCKPIT_SURFACE), "cockpit": True},
               open(os.path.join(out_dir, "cockpit.json"), "w", encoding="utf-8"), ensure_ascii=False, indent=2)
     written.append("cockpit")
@@ -93,30 +124,43 @@ def emit_manifests(out_dir, roster_roles):
 
 
 def selftest():
-    """能力面的红绿例 —— **契约已被 ADR 0091 换过一次,这里是新契约。**
+    """The capability surface's red/green selftest — the contract has been
+    replaced once by a later decision, and this covers the new contract.
 
-    ## 旧契约(0091 之前)守的是什么,它去哪了
+    ## What the old contract guarded, and where that went
 
-    旧版这里有一张长长的黑名单:worker 手面不许有 `team_discuss` / `kanban_complete` /
-    `cron_create` / `agent_run_start` / `user_invite` …… 一共 25 项,每一项都带着
-    "为什么这个不能给手"的论证。**那些论证没有作废,是换了承载**:
+    An earlier version of this test held a long blocklist: 25 tools a
+    worker hand must never have, each paired with an argument for why a
+    hand shouldn't get it. Those arguments weren't invalidated, they
+    were relocated:
 
-      · "不能给**别的用户**碰" → 搬到 `kernel/boundary/scope.py` 的归属行级过滤,
-        由 `tests/selftest_scope_exhaustive.py` **穷举**守着(每个工具要么过闸、
-        要么写明豁免理由)。那份穷举比这张黑名单强:黑名单漏一条就 fail-open,
-        穷举漏一条会当场红。
-      · "不能给**未认证的**碰" → 搬到那道认证门(北京公网机的账密 / token)。
+      - "can't touch another user's data" moved to the row-level
+        ownership filtering module, guarded exhaustively by a dedicated
+        selftest — every tool either passes through that gate or has an
+        exemption reason explicitly written down. That exhaustive check
+        is stronger than the old blocklist: a missed blocklist entry
+        fails open silently; a missed exhaustive-check entry fails
+        loudly and immediately.
+      - "can't touch it while unauthenticated" moved to the
+        authentication gate itself, sitting on the public-facing edge.
 
-    所以本函数**不再断言"谁看不到什么工具"** —— 那个问题 0091 之后只有一个答案。
-    它改为断言三件事,每一件都是"塌缩没塌坏"的证据。
+    So this function no longer asserts "who can't see which tool" — that
+    question now has exactly one answer. It instead asserts three
+    things, each one evidence that the collapse didn't collapse into
+    something broken.
 
-    ⚠️ 第三条尤其重要:能力面一律放行**只有在隔离确实搬走了之后**才成立。
-    如果哪天 `scope.py` 被删了而这里还一律放行,那就是一个纯粹的放开。
-    把这条依赖写成断言,是为了让它删不掉而不被发现。
+    The third assertion matters especially: granting the capability
+    surface in full is only safe once isolation has genuinely moved
+    away from here. If the isolation module were ever deleted while this
+    still grants everything unconditionally, that would be a pure,
+    unguarded opening. Writing that dependency as an assertion exists
+    specifically so it can't be deleted without something noticing.
     """
     errs = []
 
-    # ① 恒等:认证过就全有,与 (principal, role) 无关(0091「能力无差别」)。
+    # assertion one: identical regardless — authenticated means
+    # everything, independent of (principal, role), per the "capability
+    # is undifferentiated" decision
     for principal, role in (("founder", "cockpit"), ("founder", "cockpit-bot"),
                             ("tseme", "cockpit"), ("tseme", "cockpit-bot"),
                             ("worker", "dev"), ("worker", "notebook-editor"),
@@ -126,14 +170,17 @@ def selftest():
         if not is_cockpit(principal, role):
             errs.append(f"is_cockpit 应恒真:({principal!r},{role!r})")
 
-    # ② 完备:塌缩是把三份并起来,**不能反而少了工具**。
+    # assertion two: completeness — the collapse is a union of three
+    # sets, and must never end up with fewer tools than before
     for name, surf in (("HAND", HAND_SURFACE), ("COCKPIT", COCKPIT_SURFACE),
                        ("PANEL", PANEL_SURFACE)):
         missing = surf - FULL_SURFACE
         if missing:
             errs.append(f"塌缩丢了 {name} 面的工具:{sorted(missing)}")
-    # ADR 0088 的两组正断言原样保留 —— 它们守的是"面里必须有",与谁能用无关,
-    # 少了它们 panel→brain 那一跳会静默不工作。
+    # two groups of positive assertions from an earlier decision are
+    # kept exactly as they were — they guard "this must be present on
+    # the surface," independent of who can use it; losing them would
+    # make the panel-to-brain hop silently stop working
     if not (FULL_SURFACE >= {"session_create", "session_list", "session_get",
                              "session_append_turn", "session_delete"}):
         errs.append("ADR 0088:session_* 必须在面里(否则会话功能默默不工作)")
@@ -144,9 +191,12 @@ def selftest():
     if "team_commit" not in FULL_SURFACE:
         errs.append("面里缺 team_commit(ADR 0089:任何手都可发起规划)")
 
-    # ③ ★ 隔离确实搬走了 —— 能力面敢一律放行的**前提**。
-    #    这条不是形式主义:没有它,谁把 scope.py 删了,上面那个"恒为全量"
-    #    就从"隔离在别处"变成"没有隔离",而且不会有任何东西报错。
+    # assertion three: isolation genuinely moved away — the precondition
+    # that lets the capability surface be granted unconditionally.
+    # this isn't formalism: without it, deleting the isolation module
+    # would silently turn "always full, because isolation lives
+    # elsewhere" into "always full, because there's no isolation at
+    # all," with nothing left to raise an error
     import os as _os
     _gate = _os.path.join(_os.path.dirname(_os.path.abspath(__file__)), "scope.py")
     if not _os.path.isfile(_gate):
