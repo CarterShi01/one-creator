@@ -1,26 +1,30 @@
-"""`area://` / `goal://` 的 resource 面 —— **已退化为对反射的委派**(ADR 0103 G8)。
+"""The `area://` / `goal://` resource surface -- reduced entirely to a delegation onto reflection.
 
-原本这里是 ~170 行手写实现(`templates()` / `list_()` / `read()` 各一份 URI 分支)。
-它现在**一行业务逻辑都没有**:全部转调 `reflect` + `GoalManager`,
-真相在 `goal/manager.py` 的 `@read` 装饰器上。
+This used to be roughly 170 lines of hand-written implementation, with its own URI branches for
+`templates()` / `list_()` / `read()`. It now contains not a single line of business logic: everything
+forwards to `reflect` + `GoalManager`, and the actual source of truth lives on `goal/manager.py`'s
+`@read` decorators.
 
-## 为什么留这个模块而不是删掉
+## Why this module still exists instead of being deleted
 
-原计划(brief §G8 步骤 1)是删。实际有四个消费者还按模块接口用它:
+The original plan was to delete it. In practice, four consumers still depend on it through the module
+interface:
 
-    server.py:164                      context://index 的聚合(extra_resource_modules)
-    tests/selftest_context_resources   同上
-    tests/selftest_disclosure_resources 直接 read() + 用 fixture 跑
-    app/goal_resources_api.py          注册入口
+    server.py:164                      context://index's aggregation (extra_resource_modules)
+    tests/selftest_context_resources   same
+    tests/selftest_disclosure_resources calls read() directly and runs it against a fixture
+    app/goal_resources_api.py          the registration entry point
 
-把这四处改成直接吃 `GoalManager` 是**另一个 ticket**(context 聚合的 provider 协议
-要先长出"从 Manager 来"的形态)。而"只有一份实现"这条不变量,委派已经兑现 ——
-删不删这个文件不影响它。**留一个零逻辑的适配器,比为了删它而顺手改四个消费者安全。**
+Changing those four call sites to consume `GoalManager` directly is a separate piece of work (the
+context aggregation's provider protocol needs to grow a "sourced from a Manager" shape first). The
+invariant that actually matters -- exactly one implementation -- is already satisfied by delegating,
+whether or not this file gets deleted. Keeping one zero-logic adapter around is safer than touching
+four consumers just to remove it.
 
-## 单一实现的机器保证
+## The machine-enforced guarantee of a single implementation
 
-`domain/ops/selftest_domain_kernel.py` 断言本模块不含任何 URI 字面量 ——
-哪天有人往这里塞回一段"临时"实现,当场红。
+`domain/ops/selftest_domain_kernel.py` asserts this module contains no URI literals at all -- if
+anyone ever slips a "temporary" implementation back in here, it goes red immediately.
 """
 from __future__ import annotations
 
@@ -31,13 +35,15 @@ ResourceNotFound = RESOURCE.ResourceNotFound
 
 
 def _manager():
-    """取 GoalManager,并**顺手保证 egress 端口已注入**。
+    """Gets the GoalManager, and along the way makes sure the egress port is injected.
 
-    为什么在这里注入而不是只在 `wiring.wire()`:本模块是 brain-mcp 侧的适配器,
-    egress 就在它手边;而它的调用方(context 聚合、两个 selftest)不一定跑过
-    composition root。端口注入是幂等的,重复调用零代价。
+    Why the injection happens here rather than only in `wiring.wire()`: this module is the
+    brain-mcp-side adapter, with egress right at hand, while its own callers (context aggregation,
+    two selftests) aren't guaranteed to have gone through the composition root first. Port injection
+    is idempotent, so repeat calls cost nothing.
 
-    方向仍然正确:**brain-mcp 注入,声明层只声明需要什么**。
+    The direction is still correct: brain-mcp does the injecting, the declaration layer only
+    declares what it needs.
     """
     import egress
     from goal.manager import GoalManager, configure_ports
@@ -58,7 +64,7 @@ def read(uri: str, *, visibility="founder"):
 
 
 def _areas():
-    """原始行(测试与聚合仍在用)。排序与读面一致。"""
+    """The raw rows (still used by tests and by aggregation). Ordered the same way as the read surface."""
     from goal.manager import _sorted_areas
     return _sorted_areas()
 
