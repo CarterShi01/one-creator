@@ -81,14 +81,18 @@ export function WorkItemsDomain({
   me,
 }: {
   workitems: WorkItemProjection[] | null;
-  /** 项目板(Card 层)。`null` = 源不可达;`undefined` = 本次不提供。 */
+  /** The project board, card layer. `null` means the source is
+  unreachable; `undefined` means not provided this time. */
   boards?: BoardProjection[] | null;
-  /** Card 执行子图 —— **按 WorkItem 切板的依据**(ADR 0087)。`null` = 源不可达。 */
+  /** The card execution subgraph, the basis for slicing the board by
+  WorkItem. `null` means the source is unreachable. */
   graphs?: CardGraph[] | null;
-  /** 第二个参数是卡所在的板 —— 卡详情端点要 `board + id` 两个,只给 id 打不开抽屉。 */
+  /** The second argument is the card's board — the card-detail endpoint
+  needs both board and id; id alone cannot open the drawer. */
   onOpenBoardCard?: (card: BoardCardBrief, board: string) => void;
   onOpenWorkItem: (item: WorkItemProjection) => void;
-  /** 回执历史。`null` = 源不可达 —— 与「没有回执」是两回事,抽屉里分开报。 */
+  /** Receipt history. `null` means the source is unreachable, a different
+  case from "no receipts," reported separately in the drawer. */
   records?: RecordProjection[] | null;
   recordProjects?: RecordProjectOption[];
   onRemember?: (candidate: MemoryCandidate) => void;
@@ -96,8 +100,10 @@ export function WorkItemsDomain({
   messageCounts?: Map<string, number>;
   onOpenMessages?: (workitemId: string) => void;
   /**
-   * 当前用户 id(实施计划 W5)。用来判"这件活是不是别人的"并挂归属徽标。
-   * `null`/缺省 = 判不出 → 一个徽标都不挂(宁可不标,不误标)。
+   * The current user id, used to judge whether a piece of work belongs to
+   * someone else and attach an ownership badge. `null`/absent means
+   * unjudgeable, so no badge is shown at all — better unmarked than
+   * mismarked.
    */
   me?: string | null;
 }) {
@@ -106,24 +112,30 @@ export function WorkItemsDomain({
   const [viewRaw, setView] = useParam("bv");
   const [histRaw, setHist] = useParam("hist");
   const [projRaw, setProj] = useParam("proj");
-  // 从 WorkItem 详情下钻进来的作用域(ADR 0087)。**不叫 `wi`** —— 那个键已被收件箱的
-  // 工作项预筛占用,同名不同义会在共享链接里互相串味。
+  // scope drilled in from a WorkItem detail view. Not named the same as the
+  // inbox's work-item pre-filter key — reusing that name with a different
+  // meaning would cross-contaminate shared links
   const [scopeRaw] = useParam("wib");
   const patch = useParamBatch();
   const lens: LifecycleLens = isLifecycleFilter(stateRaw) ? stateRaw : "open";
   const holder: WorkItemHolder | null = isHolderFilter(holderRaw) ? holderRaw : null;
-  // 看板镜头要么有项目板、要么有执行图就该存在 —— 两个源**各自独立可空**,
-  // 只看 boards 会在"图健在、板列不到"时白白藏掉一整面能画的板。
+  // the board lens should exist if either the project board or the
+  // execution graph is present — the two sources are independently
+  // nullable, and checking boards alone would hide an entire drawable board
+  // in the case where the graph is healthy but the board list failed
   const boardable = boards !== undefined || graphs !== undefined;
   const onBoard = boardable && viewRaw === "board";
-  // 历史是**二级面**:只在被打开时才存在。`records === undefined` = 本次不提供历史镜头。
+  // history is a secondary surface, existing only when opened;
+  // records === undefined means the history lens is not provided this time
   const historyable = records !== undefined;
   const onHistory = historyable && histRaw === "1";
 
   /*
-   * ── hooks 必须全部在任何条件返回之前 ──
-   * 索引化:逐个 `find` 是 O(items × graphs),而这条路每次重渲染都会走
-   * (开关抽屉、开命令面板、每次快照轮询都会重渲染本组件)。
+   * All hooks must run before any conditional return.
+   * Indexed rather than repeated `find` calls, which would be
+   * O(items x graphs) on a path that runs every re-render (opening a
+   * drawer, opening the command palette, every snapshot poll re-renders
+   * this component).
    */
   const graphIndex: GraphIndex = useMemo(() => indexGraphs(graphs), [graphs]);
   const unassigned = useMemo(
@@ -148,9 +160,11 @@ export function WorkItemsDomain({
         .map((key) => ({ key, items: visible.filter((item) => lifecycleLensOf(item) === key) }))
         .filter((section) => section.items.length > 0)
       : [];
-    // 能不能按工作项切板,取决于**有没有 join key**。partner 的 `root_card` 是被服务端
-    // 裁掉的(principal.ts),所以对 partner 恒为 false —— 必须走项目板退路,
-    // 而不是给他 N 个灰盒子(那等于把「有卡」显示成「没有」)。
+    // whether the board can be sliced by work item depends on having a join
+    // key. A partner's root_card is stripped server-side, so this is always
+    // false for a partner — the project-board fallback must be used instead
+    // of showing N grayed-out boxes, which would display "has cards" as
+    // "has none"
     const sliceable = workitems.some((item) => rootPartsOf(item) != null);
     return { byLens, visible, counts, holderCounts, sections, sliceable };
   }, [workitems, lens, holder]);
@@ -160,8 +174,10 @@ export function WorkItemsDomain({
       <Plus size={13} aria-hidden />新建工作项
     </button>
   ) : undefined;
-  // 「记录」原是一级频道,现降为本页二级抽屉 —— 所以这个按钮**不再是 oc-mobile-only**:
-  // 降级之后它是历史的**唯一**入口,桌面端藏起来等于把整个面藏掉。
+  // "records" used to be a top-level channel, now a secondary drawer on this
+  // page — so this button is no longer mobile-only, since after the
+  // downgrade it is the sole entry point to history, and hiding it on
+  // desktop would hide the whole surface
   const recordsAction = historyable ? (
     <button type="button" className="oc-btn" aria-expanded={onHistory} onClick={() => setHist(onHistory ? "" : "1")}>
       <History size={13} aria-hidden />历史记录
@@ -174,15 +190,18 @@ export function WorkItemsDomain({
       project={projRaw || null}
       onProject={(next) => setProj(next ?? "")}
       onClose={() => setHist("")}
-      // 「沉淀为项目记忆」会拉起意图撰写器,而本抽屉是 z-index 70 的浮层 ——
-      // 不先关掉,撰写器就被压在遮罩底下点不动(e2e 里表现为 pointer events 被拦截)。
+      // "deposit as project memory" opens the intent composer, and this
+      // drawer is a high z-index overlay — without closing it first, the
+      // composer would be pinned under the backdrop and unclickable
       onRemember={onRemember && ((candidate) => { setHist(""); onRemember(candidate); })}
     />
   ) : null;
-  // 分辨率切换:业务(WorkItem 列表)↔ 执行(Card 看板)。改的是**看同一批活的粒度**,
-  // 不是换页面 —— 所以走 replace,不往后退栈里塞一层。
-  // 切回列表时**必须一并清掉 `wib`**:作用域只作用于看板,留着它会让列表顶上
-  // 挂一条"只看工作项 X"的横幅,而列表根本没按它筛 —— 那是界面在撒谎。
+  // switching resolution: business (work item list) vs execution (card
+  // board). This changes the granularity of viewing the same work, not the
+  // page, so it replaces history rather than pushing a new entry.
+  // switching back to the list must also clear the board scope: it only
+  // applies to the board, and leaving it would show a "only work item X"
+  // banner atop a list that is not actually filtered by it — the UI lying
   const viewAction = boardable ? (
     <div className="oc-segments" role="group" aria-label="分辨率">
       <button
@@ -214,9 +233,11 @@ export function WorkItemsDomain({
   const scopedItem = scopeRaw && workitems ? workitems.find((item) => item.id === scopeRaw) ?? null : null;
   const holderRowVisible = lens !== "done" && lens !== "ended";
 
-  // 两排筛选:**两个分辨率共用**,常驻顶部。它们曾被看板的 early return 整排吃掉,
-  // 于是"切到看板"看起来像"筛选功能被删了"。计数要 workitems 才算得出,
-  // 所以业务源不可达时不渲染 —— 那是"算不出",不是"筛没了"。
+  // two filter rows, shared by both resolutions, always at the top. These
+  // used to be swallowed whole by the board's early return, so switching to
+  // the board looked like filtering had been removed. Counts require the
+  // work-item source, so they do not render when it is unreachable — that
+  // is "uncomputable," not "filters removed"
   const filterRows = derived && workitems && workitems.length > 0 ? (
     <>
       <div className="mb-0.5 flex flex-wrap items-center gap-1.5" role="group" aria-label="生命周期">
@@ -266,9 +287,11 @@ export function WorkItemsDomain({
     </>
   ) : null;
 
-  // ── 看板分辨率(ADR 0087:一个 WorkItem 一块板)──
-  // 它**不依赖 WorkItem 投影可达**的那两个早退:业务层挂了不代表执行层看不了,
-  // 而"现在什么在跑/被挡"恰恰是业务层挂掉时最该看得见的东西。
+  // the board resolution — one board per WorkItem. Its early returns do
+  // not depend on the WorkItem projection being reachable: the business
+  // layer being down does not mean the execution layer cannot be viewed,
+  // and "what is running or blocked right now" is exactly what most needs
+  // to stay visible when the business layer is down
   if (onBoard) {
     return (
       <section className="grid gap-3.5">
@@ -363,11 +386,14 @@ export function WorkItemsDomain({
 }
 
 /**
- * 「没有图」的三种原因 —— 对人的含义完全不同,**不能都渲染成空板**。
+ * There are three reasons for "no graph," meaning different things to a
+ * person, and they must not all render as an empty board.
  *
- * ★ `no-graph` 的文案刻意**不断言原因**:图源那边既有"孤立 root 不成图",
- *   也有"整份快照最多只发 20 张图"(且那个上限**不带任何标志**),
- *   从前端分不出是哪一种。写死其中一个 = 把猜测说成事实。
+ * The no-graph copy deliberately does not assert a reason: the graph source
+ * can mean either an isolated root that never forms a graph, or a
+ * per-snapshot cap on how many graphs are sent (with no flag marking that
+ * the cap was hit) — the frontend cannot tell which. Hardcoding one would
+ * state a guess as fact.
  */
 const GRAPH_GAP: Record<Exclude<WorkItemGraph["kind"], "ok">, { title: string; hint: string; bad: boolean }> = {
   "no-root": {
@@ -388,13 +414,16 @@ const GRAPH_GAP: Record<Exclude<WorkItemGraph["kind"], "ok">, { title: string; h
 };
 
 /**
- * 看板分辨率 —— **一个 WorkItem 一块板**(ADR 0087)。
+ * The board resolution: one board per WorkItem.
  *
- * ⚠️ 这是对 **ADR 0083 §6 的修订**(§6 把项目板派给运行页、把子图派给详情页),
- *    依据是 2026-08-02 创始人的显式裁定。别再引用 §6 来论证它。
+ * This revises an earlier decision that assigned the project board to the
+ * run page and the subgraph to the detail page, per an explicit founder
+ * ruling; do not cite that earlier decision to argue against this one.
  *
- * ★ 刻意**不**在板头上重复 `execution_summary` 的计数:那份计数把 triage/todo 折进了
- *   ready(Brain 侧 `_STATUS_ALIAS`),而六列是不折的 —— 并排放会得到两个对不上的数。
+ * Deliberately does not repeat the execution-summary count in the board
+ * header: that count folds triage/todo into ready on the backend, while the
+ * six columns here do not fold them — showing both side by side would
+ * produce two numbers that disagree.
  */
 function BoardLens({
   items, index, boards, unassigned, scoped, sliceable, onOpenCard, onOpenWorkItem, me,
@@ -409,7 +438,8 @@ function BoardLens({
   onOpenWorkItem: (item: WorkItemProjection) => void;
   me?: string | null;
 }) {
-  // 图源整体不可达 → **一条**消息,不是每个工作项各喊一遍同一件事。
+  // the graph source being wholly unreachable produces one message, not
+  // every work item repeating the same complaint
   if (index == null) {
     return (
       <div className="grid gap-5">
@@ -419,8 +449,10 @@ function BoardLens({
       </div>
     );
   }
-  // 没有任何 join key(partner 的 root_card 被服务端裁掉,或绑定都还没完成)
-  // → 切不了就说切不了,并给出粒度更粗的真答案,而不是 N 个"没有 root Card"的灰盒子。
+  // no join key at all (a partner's root_card stripped server-side, or
+  // binding not yet complete) — say plainly that slicing is not possible,
+  // and give a coarser but honest answer, rather than N grayed-out "no root
+  // card" boxes
   if (!sliceable) {
     return (
       <div className="grid gap-5">
@@ -452,11 +484,14 @@ function BoardLens({
             <span className="mono text-[11px]" style={{ color: "var(--muted)" }}>{entry.cards.length}</span>
           </div>
           {/*
-            这些卡真实存在于项目板上,却没被任何 WorkItem 的子图圈住。按工作项切板会让
-            它们整个消失 —— 静默丢掉就是把"有"显示成"没有"。
-            不可点是**结构性**的:卡详情端点只认得出现在某张子图里的卡,点了必然 404。
-            ★ 只要有一张图被截断,这份清单就**不能断言**"不属于任何工作项" ——
-              被截掉的卡确实有主,只是没被投影出来。
+            these cards genuinely exist on the project board but are not
+            enclosed by any WorkItem's subgraph. Slicing by work item would
+            make them vanish entirely — silently dropping them displays
+            "exists" as "does not." Non-clickability is structural: the
+            card-detail endpoint only recognizes cards appearing in some
+            subgraph, so clicking would always 404. If even one graph was
+            truncated, this list cannot assert "belongs to no work item" —
+            a truncated card does have an owner, it just was not projected.
           */}
           <p className="m-0 text-xs" style={{ color: "var(--muted)" }}>
             {unassigned.uncertain
@@ -478,7 +513,8 @@ function BoardLens({
   );
 }
 
-/** 项目板退路 —— 切不动的时候给的那份粒度更粗、但确凿的答案。 */
+/** The project-board fallback: a coarser but certain answer for when
+ slicing is not possible. */
 function ProjectBoards({ boards, onOpenCard }: {
   boards?: BoardProjection[] | null;
   onOpenCard?: (card: BoardCardBrief, board: string) => void;
@@ -490,7 +526,9 @@ function ProjectBoards({ boards, onOpenCard }: {
         hint="这不是「板上没有卡」—— 是这次查不到。未知没有被伪装成空板。" />
     );
   }
-  // 「权威确认为空」与「查不到」必须分开 —— 这一档曾在改版中整个丢掉过。
+  // "authoritatively confirmed empty" and "could not be fetched" must be
+  // kept distinct — this case has been entirely dropped once already
+  // during a rewrite
   if (boards.length === 0) {
     return <EmptyState icon={Activity} tone="good" title="没有看板" hint="权威确认为空。" />;
   }
@@ -515,12 +553,15 @@ function WorkItemBoard({ item, index, boards, onOpenCard, onOpenWorkItem, me }: 
   boards?: BoardProjection[] | null;
   onOpenCard?: (card: BoardCardBrief, board: string) => void;
   onOpenWorkItem: (item: WorkItemProjection) => void;
-  /** 当前用户 id;用来判"这件活是不是别人的"(实施计划 W5)。 */
+  /** The current user id, used to judge whether a piece of work belongs to
+  someone else. */
   me?: string | null;
 }) {
-  // ① 精确路径:这个活独占一块板 → 板上的卡**就是**它的卡,六列即答案。
+  // the precise path: this work item has its own dedicated board, so the
+  // board's cards are exactly its cards, and the six columns are the answer
   const exact = exactBoardOf(item, boards);
-  // ② 降级路径:板详情源暂不可用时,用 root 执行子图保留有界可见性。
+  // the degraded path: when the board-detail source is unavailable, the
+  // root execution subgraph preserves bounded visibility
   const found = exact ? null : lookupWorkItemGraph(item, index);
   return (
     <section className="grid gap-2" aria-label={`工作项看板 ${item.title}`}>
@@ -528,10 +569,12 @@ function WorkItemBoard({ item, index, boards, onOpenCard, onOpenWorkItem, me }: 
         <h2 className="m-0 text-[13px] font-semibold" style={{ color: "var(--ink)" }}>{item.title}</h2>
         <span className="text-[11px]" style={{ color: "var(--muted)" }}>{item.project.label}</span>
         {/*
-          归属徽标(实施计划 W5)—— **只在不是自己的活时出现**。
-          共享项目里绝大多数活是你自己的,给每件都挂徽标等于没有徽标;
-          真正要一眼看出来的恰恰是那几件别人的:你**只能看,不能领**
-          (动作在响应里就不下发,不是在这里 disable)。
+          an ownership badge, appearing only when the work is not the
+          current user's own. Most work in a shared project is your own, so
+          badging everything would be the same as badging nothing; what
+          actually needs to stand out at a glance is the few items that
+          belong to someone else — you can view but not claim them (the
+          action is simply absent from the response, not disabled here).
         */}
         {(() => {
           const other = foreignOwner(item, me);
@@ -543,8 +586,10 @@ function WorkItemBoard({ item, index, boards, onOpenCard, onOpenWorkItem, me }: 
           ) : null;
         })()}
         {/*
-          两种读源必须**看得出来**。子图近似当成完整板用,人就会照着一份可能缺卡的板做决定 ——
-          而这块板恰恰长得跟精确的一模一样,不标就分不出。
+          the two read sources must be distinguishable. Treating a subgraph
+          approximation as a complete board would let a person decide based
+          on a board that may be missing cards — and it looks identical to
+          the precise one unless marked.
         */}
         {!exact && (
           <span className="oc-tag" style={{ color: "var(--muted)", borderColor: "var(--line)" }}
