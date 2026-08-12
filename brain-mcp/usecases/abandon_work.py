@@ -1,34 +1,39 @@
 """Use cases for abandoning or canceling WorkItems.
 
-两个动作不是一回事,别合并:
-  · `abandon_plan` —— 这件事**达成了**,剩下的卡不做了(WorkItem 仍 active)
-  · `run_cancel`   —— 这件事**不做了**(WorkItem 迁到 canceled)
+These two actions are not the same thing, and must not be merged:
+  - `abandon_plan` -- this goal has been achieved; the remaining cards just aren't going to be done
+    (the WorkItem stays active).
+  - `run_cancel` -- this goal isn't happening at all (the WorkItem transitions to canceled).
 """
 
 import workitem_operations as OPS
 
 
 def run_abandon_plan(service, workitem_ref, reason, actor="workitem-runtime"):
-    """★ 仍走 `workitem_operations` —— 它**不写 WorkItem 的任何字段**
-    (作废后代 Card、root 收敛成 done,WorkItem 自己仍 active),
-    所以它不是任何一种写 kind,不在 G8 的搬迁范围里。
+    """Still goes through `workitem_operations` -- it never writes any WorkItem field at all (it voids
+    descendant cards and converges the root to done, but the WorkItem itself stays active), so it
+    doesn't fall into any write-kind category and was out of scope for the citizen migration.
     """
     return OPS.abandon_plan(service, workitem_ref, reason, actor)
 
 
 def run_cancel(workitem_ref, expected_revision):
-    """★ 2026-08-10(ADR 0103 · G8):实现已搬进公民,这里是**纯委派**。
+    """The implementation has moved into the citizen model; this is now pure delegation.
 
-    `workitem_operations.cancel` / `workitem_service.cancel` 都已删,继任者
-    `workitem.manager.workitem_cancel`(@transition;子图作废在状态迁移**之前**,
-    归档失败就整件不迁,不留「WorkItem 已 canceled 但卡还在跑」的错配)。
+    Both `workitem_operations.cancel` and `workitem_service.cancel` have been removed; the successor
+    is `workitem.manager.workitem_cancel` (a `@transition`): the subgraph gets voided before the
+    state transition happens, so a failed archive leaves the whole thing un-migrated rather than
+    leaving behind the mismatch of "the WorkItem says canceled but its cards are still running."
 
-    签名去掉 `service` / `actor`,理由同 `accept_work.run`:
-      · `service` 是"用哪份 runtime",接线时决定,不是每次调用带的
-      · `actor` 由公民钉成 `workitem-runtime` —— 归属不该由调用方说了算
+    `service` / `actor` were dropped from the signature, for the same reason as `accept_work.run`:
+      - `service` means "which runtime to use," which is decided at wiring time, not something every
+        call needs to carry.
+      - `actor` is pinned by the citizen model to `workitem-runtime` -- ownership shouldn't be
+        something the caller gets to declare.
 
-    ⚠️ **不在这里接端口** —— 那是组装层(`app/wiring.py`)的活;
-    用例不 import `app`(不变量 2c:写编排不碰组装层)。
+    Ports are deliberately not wired here -- that's the assembly layer's job (`app/wiring.py`); use
+    cases never import `app` (a structural invariant: write orchestration never touches the assembly
+    layer).
     """
     import citizen_reflect as reflect
     from workitem.manager import WorkItemManager
