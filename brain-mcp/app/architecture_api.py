@@ -1,22 +1,30 @@
-"""brain-mcp · architecture_api —— 系统全景与基础设施图的查询面(只读)。
+"""brain-mcp · architecture_api -- a read-only query surface over the system-wide
+architecture and infrastructure map.
 
-`/brain <自然语言>` 与座舱行动窗口的**第一落点**:先问「这是什么、归哪根轴、canon 在哪、
-谁管、代码在哪」,认出来了就直接回答并转派;认不出来才走原来的路。
+The first landing point for `/brain <natural language>` and the cockpit's action window:
+it first asks "what is this, which axis does it belong to, where's the canon doc, who
+owns it, where's the code," answers directly and dispatches if it recognizes the target,
+and only falls back to the original path if it doesn't.
 
-## 三个动词,递进
+## Three verbs, in increasing specificity
 
-    architecture_map()        这个系统由什么组成          → 六轴全景
-    architecture_locate(x)    X 是什么 / 归哪 / 谁管       → 一次答清 5 个问题
-    architecture_impact(x)    改 X 要动哪些地方            → 沿边走一跳的清单
+    architecture_map()        what does this system consist of      -> the full six-axis map
+    architecture_locate(x)    what is X / where does it belong / who owns it -> answers
+                               all five of those questions in one call
+    architecture_impact(x)    what has to change if X changes        -> a one-hop list
+                               along the graph's edges
 
-## 只读,没有写口(刻意的)
+## Read-only, with no write surface (deliberately)
 
-改系统要去改**对应的声明源**:轴 → `architecture/core/axes.yaml` ·
-公民 → `<citizen>/domain.yaml` · 概念 → 语义卡 · canon → 设计章。
-**一个能写的全景模型会立刻变成真相源,那就是母域** —— 本仓已犯过三次同样的错
-(team 装全系统能力 · context 装 domain 协议 · capability 半套骨架)。
+Changing the system means changing the corresponding declaration source instead: an axis
+lives in `architecture/core/axes.yaml`, a citizen in `<citizen>/domain.yaml`, a concept in
+its semantic card, canon in a design chapter. A writable full-system model would instantly
+become a source of truth, which would make it a parent domain -- this repo has already
+made that exact mistake three times (team absorbing whole-system capability, context
+absorbing the domain protocol, capability ending up as a half-built skeleton).
 
-薄包装 `architecture/api.py`(唯一读门),本模块不持任何模型逻辑。
+This is a thin wrapper around `architecture/api.py` (the one and only read gate); this
+module holds no model logic of its own.
 """
 
 import _repo
@@ -27,14 +35,18 @@ def _api():
 
 
 def register(mcp, *, io, persona=None):
-    """注册 Architecture 三件与 Infra 单一图查询(ADR 0103/0114)。
+    """Register the three Architecture tools plus Infra's single graph query.
 
-    **description 逐字未变** —— 工具的文案来自方法 docstring,而模型读的就是它。
-    迁移期把原文整段搬进了 `architecture/manager.py`,这里不再留第二份。
+    The description text is unchanged, word for word -- a tool's description comes
+    from its method's docstring, and that's exactly what the model reads. The
+    original text was moved in its entirety into `architecture/manager.py` during
+    migration; no second copy is kept here.
 
-    这个域**零写口**且不该有:一个能写的全景模型会立刻变成真相源,那就是母域。
-    所以没有 `inject`/`guard`/`on_error` 三个钩子 —— 全景模型对三面是同一份,
-    它本来就是路标,不含任何人的私有数据。
+    This domain has zero write surface, and should never have one: a writable
+    full-system model would instantly become a source of truth, making it a parent
+    domain. That's also why there are no `inject`/`guard`/`on_error` hooks -- the
+    full-system model is the same single view across all three surfaces; it's
+    fundamentally a signpost, and contains nobody's private data.
     """
     import citizen_reflect as reflect
     from architecture.manager import ArchitectureManager
