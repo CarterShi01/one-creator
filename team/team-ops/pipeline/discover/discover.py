@@ -1,16 +1,16 @@
 #!/usr/bin/env python3
-"""discover.py — team-ops-lifecycle「搜外部」薄 glue(ADR 0025 · ecosystem-glue-plan ③)。
+"""Thin glue for discovering resources in the external ecosystem.
 
-在生态里发现 4 类资源,供 team-builder 调(经 team-ops-mcp 的 team_discover)。
-**纯 stdlib(urllib + json),零依赖** —— 不需要 jq、不需要 curl(故在任何带 python3 的容器都能跑,
-且不触发 curl|管道 类命令安全扫描)。前身 discover.sh(2026-06,因 agent 容器无 jq 改写为 python)。
+Discovers four kinds of resource for team-builder to call. Pure stdlib
+(urllib + json), zero dependencies, so it runs in any container with python3 and
+never triggers a curl-pipe security scan.
 
-用法:
-  discover.py mcp     <关键词>   # 官方 MCP Registry 子串搜 server
-  discover.py plugin  <关键词>   # 官方 plugin marketplace + ccpi 索引
-  discover.py profile <关键词>   # subagent 库(VoltAgent)索引 = 现成 agent 定义
-  discover.py skill   <关键词>   # OpenAgentSkill 排序/审计 API + awesome-list 兜底
-发现≠安装:命中→走 vet→进真相源。
+Usage:
+  discover.py mcp     <keyword>   # search the official MCP Registry
+  discover.py plugin  <keyword>   # the official plugin marketplace plus an index
+  discover.py profile <keyword>   # a subagent library index
+  discover.py skill   <keyword>   # a ranked/audited skill API, falling back to an index
+Discovery is not installation: a hit goes through vetting before it lands.
 """
 import json
 import os
@@ -32,7 +32,7 @@ OAS_API = os.environ.get("OC_OAS_API", "https://www.openagentskill.com")
 
 
 def _fetch(url, timeout=20):
-    """GET → text;失败返回 None(egress 受限/4xx/超时都吞掉)。"""
+    """GET → text; None on failure, swallowing restricted egress, 4xx and timeouts alike."""
     try:
         req = urllib.request.Request(url, headers={"User-Agent": "oc-discover/1.0"})
         with urllib.request.urlopen(req, timeout=timeout) as r:
@@ -113,7 +113,7 @@ def do_profile(kw):
 
 
 def do_skill(kw):
-    # ① OpenAgentSkill resolve:活→选中skill+备选+安全门(排序/审计自带,胜过 grep)
+    # the primary source: ranking, auditing and a security gate all included
     d = _fetch_json(f"{OAS_API}/api/agent/resolve?task={_enc(kw)}&agent=claude", timeout=25)
     if d is not None:
         print("## 源: OpenAgentSkill(排序+审计 API)")
@@ -134,7 +134,7 @@ def do_skill(kw):
                 print(f"    gate: {g}")
     else:
         print("## 源: OpenAgentSkill 不可达(egress 受限时正常;deploy 重试)")
-    # ② awesome-list raw 粗筛(兜底/补充,无排序无审计)
+    # a fallback list, unranked and unaudited
     for u in [x for x in SKILL_INDEXES.split(",") if x]:
         md = _fetch(u)
         if md is None:

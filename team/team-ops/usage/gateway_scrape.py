@@ -1,15 +1,17 @@
 #!/usr/bin/env python3
-"""gateway_scrape.py — agentgateway MCP 用量 → oc_usage(ADR 0053 层①:leaf-mcp 收敛在 gateway)。
+"""agentgateway MCP usage → oc_usage.
 
-抓 agentgateway 的 Prometheus `agentgateway_mcp_requests_total{method=tools/call, server, resource}`,
-按 **server(= mcp 资源名)** 聚合 tool 调用数,把 counter 相对上次的 **delta** 记进 oc_usage(kind=mcp)。
-counter 累积 → 存 last-seen 状态,只记增量;gateway 重启(counter 变小)→ 视作从 0 重来。周期跑(cron/loop)。
+Scrapes agentgateway's Prometheus counter, aggregating tool calls by server (the
+mcp resource name), and records the delta against last time into oc_usage. A
+counter going down (a gateway restart) is treated as starting over from zero.
+Runs periodically.
 
-平台中立:所有走 gateway 的手的 leaf-mcp 调用都在这数(ADR 0053)。通用型/系统 mcp(serena/github/team-ops…)
-直连/stdio、不经 gateway、本就不排 usage → 不在这数(与 tier 咬合)。
+Platform neutral: every hand's leaf-mcp calls going through the gateway are
+counted here. System/general-purpose mcp servers that connect directly over
+stdio, never through the gateway, are not counted here at all.
 
-用法:
-  gateway_scrape.py                 # 抓默认 gateway(OC_AGENTGATEWAY_METRICS 或 http://oc-agentgateway:15020/metrics)
+Usage:
+  gateway_scrape.py                 # scrape the default gateway
   gateway_scrape.py <metrics-url>
   gateway_scrape.py --selftest
 """
@@ -23,7 +25,7 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 _TEAM = HERE
 while os.path.basename(_TEAM) != "team" and _TEAM != os.path.dirname(_TEAM):
     _TEAM = os.path.dirname(_TEAM)
-sys.path.insert(0, _TEAM)   # ADR 0055:走 materialize 公共门,不深捅内部
+sys.path.insert(0, _TEAM)   # through materialize's public gate, never its internals
 from materialize import api  # noqa: E402
 oc_usage = api.usage
 oc_paths = api.paths
@@ -38,7 +40,7 @@ def _labels(s):
 
 
 def parse(text):
-    """prometheus text → {server: tools/call 总数}(只取 method=tools/call、server 非 unknown)。"""
+    """Prometheus text → {server: total tools/call count}."""
     agg = {}
     for line in text.splitlines():
         m = _LINE.match(line)
@@ -63,8 +65,8 @@ def _fetch(url, timeout=5):
 
 
 def scrape(url=None, state_path=None, hermes_home=None, text=None, usage_path=None):
-    """抓一次 → 记 delta 进 oc_usage。返回 {server: delta}(或 {'__error__': ...} 若 gateway 不可达)。
-    text 传入 = 测试(不抓网络);usage_path 传入 = 测试(不落真台账)。"""
+    """One scrape, recording the delta into oc_usage. Returns {server: delta}, or an
+    error entry when the gateway is unreachable."""
     if text is None:
         try:
             text = _fetch(url or DEFAULT_URL)
@@ -81,7 +83,7 @@ def scrape(url=None, state_path=None, hermes_home=None, text=None, usage_path=No
     deltas = {}
     for server, total in cur.items():
         prev = int(last.get(server, 0))
-        delta = total - prev if total >= prev else total   # counter reset(变小)→ 从 0 记
+        delta = total - prev if total >= prev else total   # a counter reset records from zero
         if delta > 0:
             oc_usage.record(server, kind="mcp", hand="*", count=delta, path=usage_path)
             deltas[server] = delta
