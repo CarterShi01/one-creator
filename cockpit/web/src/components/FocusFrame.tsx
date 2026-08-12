@@ -1,10 +1,12 @@
 import type { FocusFrame as FocusFrameData } from "../types";
 
 /**
- * 取景框 —— 主线 + 本周≤3。战略慢变量,稳定不闪。
+ * The focus frame: the main thread plus at most three items for the
+ * week. A strategic, slow-changing variable, stable and never flickering.
  *
- * 拿掉了"焦点 · 主线"这个小标题:顶栏最左那行字不需要自我介绍。
- * 层次用**位置 + 字重**表达就够了,再压一行 label 只是把带宽花在解释自己。
+ * A small heading was removed — the top bar's leftmost text doesn't need
+ * to introduce itself. Position and weight alone carry the hierarchy;
+ * adding a label just spends bandwidth explaining itself.
  */
 export function FocusFrame({ focus }: { focus: FocusFrameData }) {
   return (

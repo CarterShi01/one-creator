@@ -1,6 +1,7 @@
 import { RefreshCw, TriangleAlert } from "lucide-react";
 
-/** §6 loading 态:骨架屏(顶栏 + 两区轮廓)。不转圈、不跳动 —— 取景框要稳。 */
+/** The loading state: a skeleton screen (top bar plus two region
+ outlines). No spinner, no jumping — the focus frame must stay stable. */
 export function ShellSkeleton() {
   return (
     <div className="grid min-h-screen grid-rows-[auto_minmax(0,1fr)]" aria-busy="true" aria-label="加载中">
@@ -29,11 +30,14 @@ export function ShellSkeleton() {
 }
 
 function Bar({ w, h = "18px" }: { w: string; h?: string }) {
-  // 与列表骨架同一套 shimmer(见 .oc-skeleton):两处加载态长得一样,人才认得出"这是在等"
+  // shares the same shimmer treatment as the list skeleton — the two
+  // loading states must look alike, or a person won't recognize either as
+  // "still waiting"
   return <span className="oc-skeleton block" style={{ width: w, height: h }} />;
 }
 
-/** §6 error 态:整屏一条"快照拉取失败,重试"。不白屏、不静默。 */
+/** The error state: a full-screen "snapshot fetch failed, retry" message
+ — never a blank screen, never silent. */
 export function ShellError({ message, onRetry }: { message: string; onRetry: () => void }) {
   return (
     <div className="grid min-h-screen place-items-center p-6">

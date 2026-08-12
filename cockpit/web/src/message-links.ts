@@ -14,9 +14,10 @@ function workItemRefs(item: WorkItemProjection, graphs: CardGraph[] | null): str
   const refs = [item.context, item.artifact_index, item.root_card]
     .filter((ref): ref is NonNullable<typeof ref> => ref != null)
     .map((ref) => ref.href);
-  // `kanban://<board>/<card>` 的解析与配图规则只此一处(`board-scope.ts`)——
-  // 曾经这里和 WorkItemDetail 各抄了一份同样的正则,改 scheme 得记得改两处,
-  // 而漏掉的那处只会**静默**不再连消息,不会报错。
+  // reference parsing and matching lives in exactly one place — this used
+  // to be copied verbatim into another component too, so changing the
+  // scheme meant remembering to update both, and a missed spot would
+  // silently stop linking messages rather than error
   const graph = graphFor(item, graphs);
   if (graph) refs.push(...graph.cards.map((card) => `kanban://${graph.board}/${card.id}`));
   return [...new Set(refs)];

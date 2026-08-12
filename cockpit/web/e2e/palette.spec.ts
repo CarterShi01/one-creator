@@ -16,14 +16,16 @@ test("⌘P 零模型导航:索引含对象与筛选,且不发模型请求", asyn
   await page.route("**/api/agent/**", (r) => { botCalls++; return r.abort(); });
   await page.goto("/");
   const box = await openPalette(page);
-  // 占位符里带出目的地总数 —— 远多于旧的 11 条静态标签
+  // the placeholder surfaces the total destination count — far more than
+  // the old static label list
   const ph = await box.getByRole("textbox").getAttribute("placeholder");
   const total = Number(/(\d+) 个目的地/.exec(ph ?? "")?.[1] ?? 0);
   expect(total).toBeGreaterThan(20);
-  // 搜一个**对象**(项目),旧 palette 根本索引不到
+  // searching for an object (a project), something the old palette
+  // couldn't index at all
   await box.getByRole("textbox").fill("one-creator");
   await expect(box.getByRole("button", { name: /one-creator/i }).first()).toBeVisible();
-  // 搜一个**筛选**
+  // searching for a filter
   await box.getByRole("textbox").fill("lens=health");
   await expect(box.getByRole("button", { name: /team · lens=health/ })).toBeVisible();
   await box.getByRole("button", { name: /team · lens=health/ }).click();
