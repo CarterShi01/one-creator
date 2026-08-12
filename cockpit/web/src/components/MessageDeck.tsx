@@ -11,8 +11,9 @@ import type { MessageWorkItemLinks } from "../message-links";
 import type { MessageGroup, MessageItem } from "../types";
 
 /**
- * **主切分 = 可行动性**(PARA 核心原则)。开甲板的第一句问的不是"这条从哪来",
- * 是"**这条要不要我动**"。判据在 `attention.ts::actionabilityOf`。
+ * The primary split is actionability. Opening the deck asks not "where did
+ * this come from" but "does this need me to act." The criterion lives in
+ * attention.ts's actionability function.
  */
 const LENSES: { key: Actionability | "all"; label: string; hint: string }[] = [
   { key: "all", label: "全部", hint: "不分档" },
@@ -21,7 +22,8 @@ const LENSES: { key: Actionability | "all"; label: string; hint: string }[] = [
   { key: "noise", label: "可忽略", hint: "severity=ok —— 存着,但不占你的带宽" },
 ];
 
-/** 筛选镜(§2)—— **次级**筛选,不是主切分;只过滤,不改排序法则(§7)。 */
+/** The filter lens: a secondary filter, not the primary split — it filters
+ only, never changing the ranking rule. */
 const FILTERS: { key: MessageGroup | "all"; label: string }[] = [
   { key: "all", label: "全部来源" },
   { key: "decision", label: "决策" },
@@ -31,13 +33,15 @@ const FILTERS: { key: MessageGroup | "all"; label: string }[] = [
   { key: "cost", label: "成本" },
 ];
 
-/** §7:可见项超过此数时,info + ok 折进 MoreCollapsed。critical/high 永不折。 */
+/** When visible items exceed this count, info + ok fold into a collapsed
+ group; critical/high never fold. */
 const VISIBLE_THRESHOLD = 12;
 
 /**
- * 消息甲板 = 创始人**每天第一眼**落的地方,所以它的核心动词不是"看",是"消掉"。
- * 分诊(已处理 / 稍后)与键盘流(j/k · e · s · u · Enter)都是为了让一次开机能把甲板扫空;
- * 分诊只是本机阅读状态,不写真相(见 `triage.ts` 的自限三条)。
+ * The message deck is where the founder's eyes land first each day, so its
+ * core verb is not "read" but "clear." Triage (handled / later) and the
+ * keyboard flow exist so a single sitting can empty the deck; triage is only
+ * a local read state and never writes truth.
  */
 export function MessageDeck({
   messages,
@@ -49,22 +53,27 @@ export function MessageDeck({
   onOpenBoardCard,
 }: {
   messages: MessageItem[];
-  /** 写进给手的简报抬头。 */
+  /** Written into a hand's briefing header. */
   generatedAt: string;
-  /** 有弹层打开时由 Shell 关掉,避免和输入框抢键。 */
+  /** Turned off by the shell whenever an overlay is open, avoiding key
+  conflicts with an input field. */
   keyboard?: boolean;
   onNote?: (item: MessageItem) => void;
-  /** 消息 → 工作项的派生指针(见 message-links.ts)。 */
+  /** The derived message-to-work-item pointer. */
   links?: MessageWorkItemLinks;
   onOpenWorkItem?: (taskId: string) => void;
-  /** 决策队列里 `cockpit://board/...` 动作的落点(打开该卡抽屉)。 */
+  /** The landing action for a board reference in the decision queue,
+  opening that card's drawer. */
   onOpenBoardCard?: (board: string, cardId: string) => void;
 }) {
-  // 主切分(可行动性)与次级筛选(来源)都镀在地址栏:
-  // "只看卡在我这里的" / "只看基建" 这两种习惯才能被收藏下来。
-  // 参数名用 `act` 而不是 `lens`:团队频道已占了 `lens`。
-  // 两个频道虽不同屏,但共用一个 query 键意味着切频道时会带着对方的值跑 ——
-  // 现在靠“认不出就回退 all”掩着,哪天两边碰巧有同名镜头就是静默串镜。
+  // both the primary split (actionability) and the secondary filter
+  // (origin) live in the address bar, so habits like "only what's blocked
+  // on me" or "only infra" can be bookmarked. Named `act` rather than
+  // `lens`, since the team channel already claims `lens` — the two
+  // channels are different screens but share one query namespace, so a
+  // param carries over across a channel switch; this is currently papered
+  // over by falling back to "all" on an unrecognized value, which would
+  // silently cross-wire two lenses if they ever happened to share a name
   const [lensRaw, setLensRaw] = useParam("act", { defaultValue: "all" });
   const lens = (LENSES.some((l) => l.key === lensRaw) ? lensRaw : "all") as Actionability | "all";
   const [filterRaw, setFilterRaw] = useParam("f", { defaultValue: "all" });
@@ -74,17 +83,20 @@ export function MessageDeck({
   const [expanded, setExpanded] = useState(false);
   const [cursor, setCursor] = useState(0);
   /**
-   * 队列 / 列表双模式(P2-11)。默认列表用于快速总览,
-   * 需要一次只处理一条时可显式切到队列,选择仍镀在 URL 里。
+   * Dual queue/list mode. The default list gives a quick overview; switching
+   * explicitly to queue handles one item at a time. The choice still lives
+   * in the URL.
    */
   const [mode, setMode] = useParam("mode", { defaultValue: "list" });
   const queueMode = mode === "queue";
-  /** 从运行页带过来的作用域:只看指向某个工作项的消息。值是 opaque 工作项 id。 */
+  /** Scope carried over from the run page: only messages pointing at one
+  work item. The value is an opaque work item id. */
   const [workItemFilter, setWorkItemFilter] = useParam("wi");
   /**
-   * 选中高亮**只在用过键盘之后**才出现。
-   * 否则每次打开面板第一张卡都自带一块高亮底色 —— 那是在告诉人"这条被选中了",
-   * 可他并没有选过任何东西,颜色就成了纯噪声。
+   * The selection highlight appears only after the keyboard has been used.
+   * Otherwise the first card would always carry a highlight on open, telling
+   * a person "this is selected" when they never selected anything — pure
+   * noise.
    */
   const [keyboardActive, setKeyboardActive] = useState(false);
 
@@ -92,13 +104,18 @@ export function MessageDeck({
   const toast = useToast();
 
   /**
-   * 所有分诊动作都走这里 —— **动作与撤销必须同处发生**。
+   * Every triage action goes through here — the action and its undo must
+   * happen in the same place.
    *
-   * 原来按 `e` 之后卡片瞬间消失,唯一提示是筛选栏末尾一行小字从"已消掉 1"变成"已消掉 2",
-   * 撤销则藏在一个没人知道的 `u`。破坏性操作 + 零反馈 + 撤销在别处 = 每次误消都是一次恐慌。
+   * A card used to vanish instantly on dismiss, the only hint a small
+   * counter incrementing in the filter bar, with undo hidden behind a key
+   * nobody knew about. A destructive action, zero feedback, and undo
+   * elsewhere adds up to a moment of panic on every accidental dismiss.
    *
-   * 措辞也一并改诚实:这里做的是"我不看了",不是"我处理完了"。分诊只写本机 localStorage、
-   * 不改真相(triage.ts 的自限三条),那 UI 上就不能用"已处理"去冒充一个它没做的动作。
+   * The wording was also made honest: this marks "I'm done looking at it,"
+   * not "I've handled it." Triage only writes local state and never changes
+   * truth, so the UI must not use "handled" to impersonate an action it
+   * never performed.
    */
   const markWithUndo = useCallback(
     (item: MessageItem, state: TriageState) => {
@@ -113,13 +130,18 @@ export function MessageDeck({
     [triage, toast],
   );
 
-  // 两道镜头串联:先按可行动性(主),再按来源(次)。两者都只过滤,不改排序口径。
-  // 工作项预筛在最外层:它是从运行页带过来的作用域,不是一道镜头,
-  // 下面两排 chip 的计数应该跟着它走 —— 否则数字对不上,人就不再信它。
+  // two lenses chained: actionability first (primary), origin second
+  // (secondary). Both filter only, never changing the ranking. The
+  // work-item pre-filter is outermost — it is scope carried over from the
+  // run page, not a lens, and the two chip rows below should have their
+  // counts follow it, or the numbers stop matching and nobody trusts them.
   //
-  // ★ 带着 `wi` 进来时**绕过分诊**。分诊是"今天我不看了"的日常带宽管理;
-  //   带着工作项进来是定向查询"关于这件事都来过什么"。后者不该被前者藏起来 ——
-  //   那会让运行页角标上的数与这里看到的条数对不上,而对不上的徽标等于没有徽标。
+  // arriving with a work-item scope bypasses triage: triage is everyday
+  // bandwidth management ("I'm not looking at this today"), while arriving
+  // scoped is a targeted query ("everything that has touched this"). The
+  // latter must not be hidden by the former, or the count on the run page's
+  // badge would stop matching what is shown here, and a badge that stops
+  // matching is a badge nobody trusts
   const scoped = useMemo(
     () => (workItemFilter
       ? messages.filter((m) => links?.byMessage.get(m.id)?.id === workItemFilter)
@@ -130,7 +152,9 @@ export function MessageDeck({
     () => (lens === "all" ? scoped : scoped.filter((m) => actionabilityOf(m) === lens)),
     [scoped, lens],
   );
-  // 标题从全量指针里取,不从 `scoped` 里取 —— 那几条全被 triage 掉了也得知道在看哪个工作项
+  // the title is read from the full pointer list, not the scoped one — even
+  // if every matching message has been triaged away, it must still be
+  // possible to tell which work item is being viewed
   const workItemTitle = workItemFilter
     ? [...(links?.byMessage.values() ?? [])].find((item) => item.id === workItemFilter)?.title
     : undefined;
@@ -138,11 +162,13 @@ export function MessageDeck({
     () => (filter === "all" ? byLens : byLens.filter((m) => m.group === filter)),
     [byLens, filter],
   );
-  // 后端已按 severity desc 预排;这里再排一次是防御 —— critical 必须永远置顶。
+  // the backend already pre-sorts by severity descending; sorting again
+  // here is defensive — critical must always stay on top
   const sorted = useMemo(() => bySeverityDesc(filtered), [filtered]);
 
   const overflowing = sorted.length > VISIBLE_THRESHOLD;
-  // 队列模式不折叠:它本来就一次只给一条,再藏一半就成了“你看不到的那些也不存在”
+  // queue mode never folds: it already shows one item at a time, and
+  // hiding half of what remains would imply the rest do not exist
   const shown =
     !queueMode && overflowing && !expanded
       ? sorted.filter((m) => m.severity === "critical" || m.severity === "high")
@@ -150,7 +176,8 @@ export function MessageDeck({
   const collapsedCount = sorted.length - shown.length;
   const handledCount = triage.doneCount + triage.snoozedCount;
 
-  // 消掉一条后光标不该跑掉:列表变短时把它夹回最后一条
+  // dismissing an item should not lose the cursor — clamp it back to the
+  // last item as the list shrinks
   useEffect(() => {
     setCursor((c) => Math.max(0, Math.min(c, shown.length - 1)));
   }, [shown.length]);
@@ -209,9 +236,12 @@ export function MessageDeck({
   return (
     <section>
       {/*
-        标题只留名词。原来是"消息 · 现在需要你"+ 一句快捷键说明 —— 前半句在解释这个页面
-        存在的理由(左栏点进来的人已经知道了),后半句把快捷键当公告栏挂着。
-        快捷键收进 kbd 小件:认得的人一眼认得,不认得的人也不会被一句中文说明教会。
+        the heading is a bare noun. It used to spell out the page's purpose
+        plus a shortcut hint — the first half explaining something a person
+        who clicked in from the left column already knows, the second
+        turning the heading into a bulletin board for keybindings. Shortcuts
+        now live in small kbd elements: recognizable at a glance to those
+        who know them, and a caption would not teach them to those who don't.
       */}
       <div className="oc-page-head mb-3">
         <h1 className="oc-page-title">消息</h1>
@@ -253,9 +283,11 @@ export function MessageDeck({
       </div>
 
       {/*
-        键盘流的光标移动对读屏原本是**完全无声**的 —— 选中态只靠一圈边框颜色。
-        这里把"现在停在哪一条"播出去;toast 那个 live region 负责"刚才发生了什么"。
-        两个分开,因为一个是位置、一个是事件,合在一起会互相打断。
+        keyboard cursor movement used to be entirely silent to a screen
+        reader — selection was carried by a border color alone. This
+        announces "which item is current now"; a separate toast live region
+        covers "what just happened." Kept apart because one is a position
+        and the other an event, and merging them would interrupt each other.
       */}
       <p className="sr-only" aria-live="polite">
         {keyboardActive && shown[cursor]
@@ -310,10 +342,14 @@ export function MessageDeck({
 
       <div className="mb-3.5 flex flex-wrap items-center gap-1.5" aria-label="消息筛选">
         {FILTERS.map((f) => {
-          // 计数直接印在筛选器上。没有计数的筛选器等于让人**点进去才知道是不是空的**
-          // —— 六个 chip 就是六次盲点。数字还顺便回答了"今天哪一类在闹"。
-          // ★ 计数跟随主镜头 —— 否则选了"等我拍板"后来源 chip 仍显全量数,
-          //   点下去却是空的；徽标一旦对不上,人就不再信它。
+          // counts are printed directly on the filter. A filter with no count
+          // means a person only learns whether it's empty by clicking in —
+          // six chips, six blind clicks. The numbers also answer "which
+          // category is noisy today" for free.
+          // counts follow the primary lens — otherwise selecting "waiting on
+          // my decision" would leave an origin chip still showing the full
+          // count while clicking it produces nothing, and a badge that
+          // stops matching is a badge nobody trusts
           const n =
             f.key === "all" ? byLens.length : byLens.filter((m) => m.group === f.key).length;
           return (
@@ -367,7 +403,7 @@ export function MessageDeck({
           clearedHint={handledCount > 0 ? "本轮清空了 ✓" : "此刻无需你处理 ✓"}
         />
       ) : shown.length === 0 && collapsedCount === 0 ? (
-        // 空态是好消息,不是错误(§6)
+        // an empty state is good news, not an error
         <EmptyState
           tone="good"
           title={handledCount > 0 ? "甲板已清空，本轮看完了" : "此刻无需你处理"}
