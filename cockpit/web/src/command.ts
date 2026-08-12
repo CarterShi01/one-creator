@@ -1,23 +1,31 @@
 import type { MessageItem } from "./types";
 
 /**
- * 命令化"指路" —— 把一条消息压成**能直接粘给手的一段简报**。
+ * Command-shaped guidance, compressing a message into a briefing that can
+ * be pasted directly to a hand.
  *
- * ## 为什么这是产品的核心而不是一个小功能
- * 座舱在公网只读、执行全在私域,所以它对每条异常能做的最大贡献就是"指路"。
- * 原来指路是一行灰字("控制面 · 放行 / 驳回")+ 一个复制标识符的按钮 ——
- * 人拿到 `kanban://one-creator/305` 之后,还得自己回忆卡在哪、要说什么、给哪只手。
- * 那段回忆才是真正的成本,而它每天重复发生。
+ * Why this is core to the product rather than a small feature: the cockpit
+ * is read-only on the public side, with execution entirely on the private
+ * side, so the biggest contribution it can make on any exception is
+ * pointing the way. Guidance used to be a gray line of text plus a button
+ * copying a bare identifier — a person then had to remember on their own
+ * which card that was, what to say, and which hand to send it to. That
+ * recall is the real cost, repeated every day.
  *
- * 这里把那段回忆**预先编译好**:一段自带证据引用、归属项目、可执行工具名与原始指引的文本,
- * 粘进 Claude Code / 终端 / 另一台机的对话框就能开工。这正是 CLAUDE.md 说的
- * "给定接收者(agent)+ 任务,编译出恰好保真的上下文" —— 接收者是手,所以格式是给手读的。
+ * This pre-compiles that recall: a block of text carrying its own evidence
+ * reference, owning project, an executable tool name, and the original
+ * guidance, ready to paste directly into a conversation and get to work.
+ * This is a literal implementation of compiling context that's exactly
+ * faithful for a given recipient and task — the recipient here is a hand,
+ * so the format is written for a hand to read.
  *
- * ## 自限
- * · **不编造命令**。工具名只来自 `action_ref` / `actions`,没有就不写那一行 ——
- *   一条跑不通的命令比没有命令更贵。
- * · 不含任何凭据、不含记忆正文(快照里本来就没有)。
- * · 输出是**给人过目的简报**,不是自动执行的脚本;第一行就写明来源与时间。
+ * Self-imposed limits: never fabricates a command — a tool name is used
+ * only when it comes from the message's own action reference, and the line
+ * is simply omitted otherwise, since a command that doesn't work is worse
+ * than no command at all; carries no credentials and no memory bodies
+ * (the snapshot never has any to begin with); and the output is a briefing
+ * for a person to review, not a script that auto-executes — the first line
+ * always states its source and time.
  */
 export function toHandBrief(item: MessageItem, generatedAt: string): string {
   const lines: string[] = [];
@@ -32,7 +40,9 @@ export function toHandBrief(item: MessageItem, generatedAt: string): string {
     lines.push(`操作面:${item.action_ref.label} <${item.action_ref.href}>`);
   }
   if (item.actions && item.actions.length > 0) {
-    // 只列服务端给的动作名,不拼参数 —— 拼错的参数会让手跑出一个看似成功的错误结果
+    // lists only the action name the server provided, never assembles
+    // parameters — a wrong assembled parameter could make a hand produce a
+    // result that looks successful but is wrong
     lines.push(`可用动作:${item.actions.map((a) => a.label).join(" / ")}`);
   }
   if (item.guide) {
