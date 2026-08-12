@@ -29,9 +29,11 @@ class FakeMCP:
 
 
 class FakeService:
-    """★ `created_by_ref` 在 `workitem.schema.json` 里是**必填**的,所以 fake 也必须带 ——
-    此前不带,于是 W2 的归属过滤一上来就把 fixture 全滤没了。fake 与 schema 不一致时,
-    受害的永远是下一个改动:它会以为自己写错了。"""
+    """created_by_ref is required by the workitem schema, so the fake fixture
+    must carry it too — it used to be missing, and the very first
+    ownership-filtering pass silently filtered out every fixture item
+    entirely. When a fake diverges from the schema, the next change
+    always pays for it — it ends up believing its own code is wrong."""
 
     def __init__(self, owner_ref="principal://founder"):
         self.calls = []
@@ -70,16 +72,20 @@ async def direct_io(function, *args, **kwargs):
 
 
 def _wire_fake_runtime():
-    """给**反射式**写工具接上假运行期 —— 复用 `selftest_manager.py` 已有的那套。
+    """Wires a fake runtime to the reflected write tools, reusing the setup
+    an existing manager selftest already has.
 
-    ★ 2026-08-10:G5 之后 `workitem_create/update/accept/cancel` 走反射 → `WorkItemManager`,
-    **不再经 `service.create_with_root`**。而 manager 要 `WorkItem.__store__` 与
-    `clock`/`context_unit`/`bind_root` 等端口 —— 本文件此前只给了 `FakeService`,
-    于是 create 一上来就 `RuntimeError: clock 端口未注入`,被 `_shape` 包成
-    `workitem-runtime-unavailable`,真因看不见。
+    Once create/update/accept/cancel moved through the reflector to the
+    WorkItemManager, they stopped going through the old service's own
+    root-creation path. The manager needs a store plus clock, context-
+    unit, and bind-root ports — this file used to provide only a fake
+    service, so create immediately raised a missing-port error, wrapped
+    by the error-shaping function into a generic runtime-unavailable
+    code, hiding the real cause entirely.
 
-    **不在这里另写一套假件**:`workitem/workitem-ops/selftest_manager.py` 已经有
-    `MemoryRows`(内存版 InjectedStore)与 `FakeRuntime.ports()`,两个选测共用一份。
+    No second fake is written here — an existing manager selftest
+    already has an in-memory injected store and a fake runtime's own
+    port set; both selftests now share the same one.
     """
     repo = os.path.dirname(os.path.dirname(HERE))          # tests → brain-mcp → repo
     ops = os.path.join(repo, "workitem", "workitem-ops")
@@ -91,9 +97,11 @@ def _wire_fake_runtime():
 
     runtime = HARNESS.FakeRuntime()
     WorkItem.__store__.bind(HARNESS.MemoryRows())
-    # 只覆盖 `authorities` 一格:共用 harness 的闭集是给 `selftest_manager` 的
-    # (`project://oc`),而本文件的 fixture 用 `project://one-creator` 与 `agent://cto`。
-    # **不改 harness 本身** —— 那会动到另一个选测的基准。
+    # only the authorities slot is overridden: the shared harness's own
+    # closed set belongs to the manager selftest, while this file's
+    # fixtures use different project and agent refs. The shared harness
+    # itself is never modified — that would shift the other selftest's
+    # own baseline
     ports = runtime.ports()
     ports["authorities"] = lambda: {
         "project_refs": ["project://one-creator"],
@@ -124,20 +132,26 @@ def main():
     expected = {
         "workitem_create", "workitem_get", "workitem_list", "workitem_update",
         "workitem_accept", "workitem_cancel",
-        # 非顺利路径 W2:整图作废(「这件事**达成了**,剩下的卡不做」)。
-        # 与 `workitem_cancel`(「这件事**不做了**」)是两个不同的动作,别合并。
+        # a non-happy-path addition: voiding the whole graph, meaning
+        # "this has been achieved, the remaining cards don't need
+        # doing." A different action from cancellation, meaning "this
+        # isn't happening" — don't merge the two
         "workitem_abandon",
-        # ADR 0095:关注点台账。座舱与手都有 —— 它是给人的那一份摘要的写口。
+        # the concerns ledger, available on both cockpit and hand
+        # surfaces — the write path for the summary meant for a person
         "workitem_ledger",
     }
     assert set(cockpit.tools) == expected, sorted(set(cockpit.tools) ^ expected)
 
     async def exercise():
-        # ★ 2026-08-10:改成**按名传参**。原来是十个位置参数,而 G5 之后签名由
-        #   `WorkItemManager.workitem_create` 反射产出,**参数次序与旧手写工具不同**
-        #   (旧:request_id 在最前;新:project_ref 在最前、request_id 靠后)。
-        #   位置调用于是整体错位 —— `project_ref` 收到 None,报 `unknown project_ref`。
-        #   MCP 本来就是**按名**下发参数的,所以按名写既是修复,也更贴近真实调用。
+        # switched to passing every argument by keyword. It used to be
+        # ten positional arguments, and once the signature became
+        # reflected out of the manager, its parameter order changed from
+        # the old hand-written tool's order — so a positional call
+        # misaligned every argument, with project_ref silently receiving
+        # None and failing with an unknown-ref error. MCP itself always
+        # dispatches by keyword anyway, so writing this by keyword is
+        # both the fix and a closer match to how it's actually called
         created = await bot.tools["workitem_create"](
             request_id="7195853d-f6f1-4b98-a17a-5ca750e40b5d",
             project_ref="project://one-creator",
@@ -147,17 +161,25 @@ def main():
                     "impact": "low", "urgency": "normal", "risk": "low",
                     "horizon": "this-cycle", "tags": []},
             execution_policy={"coordinator_role_ref": "agent://cto"},
-            # ⚠️ `autonomy` 是**字符串闭集** `("mode-a","mode-b")`(model.py:189,
-            #    schema 同),不是 dict。旧 fixture 传 `{"mode": "mode-b"}` ——
-            #    走 FakeService 时没人校验,所以一直没露馅;走公民就当场红。
+            # autonomy is a closed string set with two values, not a
+            # dict. An old fixture passed a dict instead — nothing
+            # validated it while going through the fake service, so it
+            # never surfaced; going through the real citizen fails
+            # immediately
             autonomy="mode-b")
-        # ★ 2026-08-10:G5 之后 create 走反射 → manager,**不再经 `service.create_with_root`**,
-        #   所以断言从「fake service 被这样调过」改成**盯真正的产出**。守的性质没变:
-        #   ① 归属恒来自调用者(`injected=created_by_ref`,参数指定不了)
-        #   ② autonomy 原样落盘
-        #   后者比原来更强 —— 它盯的是**写进去的东西**,不是中间调用的形状。
-        # `entry` 是落盘那一刻的行,`workitem` 是 bind_root 之后的行 —— 后者才是
-        # 建完的真实状态(真 store 上 bind_root 会顶 revision),后续 CAS 都用它。
+        # once create moved through the reflector to the manager, no
+        # longer going through the old service's root-creation path, the
+        # assertion changed from "the fake service was called this way"
+        # to watching the actual output. The property guarded is
+        # unchanged: ownership always comes from the caller, injected,
+        # never specifiable by parameter; and autonomy is written through
+        # unchanged. The second half is actually stronger than before —
+        # it watches what got written, not the shape of an intermediate
+        # call.
+        # entry is the row at the moment of writing; workitem is the row
+        # after bind_root runs — the latter is the real, fully-created
+        # state (bind_root bumps the revision on a real store), and every
+        # later compare-and-swap uses it
         entry = created["workitem"]
         assert created["ok"] is True, created
         assert entry["created_by_ref"] == "principal://founder", entry
@@ -165,25 +187,33 @@ def main():
         got = await cockpit.tools["workitem_get"]("workitem://one-creator/wi_test")
         assert got["ok"] is True and got["execution"]["known"] is True
         listed = await cockpit.tools["workitem_list"]("project://one-creator")
-        # ★ 实施计划 W2:list 按 owner 过滤 —— fixture 里有一件是别人的,不该出现。
+        # listing is filtered by owner — one fixture item belongs to
+        # someone else and must never appear
         assert listed["ok"] is True and len(listed["items"]) == 1, listed
         assert listed["items"][0]["id"] == "wi_test"
         assert listed["filtered_not_mine"] == 1, listed
-        # ★ 2026-08-10:写口这一段整体改成**打在真被建出来的那件**上。
-        #   G5 之前 `FakeService` 是无状态的,`wi_test` 想改几次改几次、accept 完还能
-        #   cancel。走公民之后底下是**真的存储 + 真的状态机**:
-        #     · 地址得是 create 真写进去的那个(否则 `CitizenNotFound`)
-        #     · revision 得顺着涨(CAS 前置)
-        #     · accept 之后是终态,**同一件再 cancel 落不下去**(`from_=("active",)`)
-        #   所以 cancel 另建一件。读口(get/list)仍走 `FakeService` 的 `wi_test`,不变。
+        # this whole write-path section was changed to target the item
+        # actually created for real. Before this, the fake service was
+        # stateless — a test item could be edited endlessly, and even
+        # canceled after being accepted. Once going through the citizen
+        # layer, there's a real store and a real state machine
+        # underneath: the address has to be whatever create actually
+        # wrote, or it raises not-found; the revision has to advance in
+        # order, a compare-and-swap precondition; and once accepted is a
+        # terminal state, the same item can no longer be canceled
+        # afterward. So cancellation creates its own separate item
+        # instead. The read path (get/list) still uses the fake
+        # service's own test item, unchanged
         ref = "workitem://one-creator/%s" % entry["id"]
         rev = entry["revision"]
         updated = await cockpit.tools["workitem_update"](
             workitem_ref=ref, title="New", expected_revision=rev,
             approval_ref="records://approval:cockpit:workitem:wi_test-r2-update",
             approval_choice="once", approval_source="cockpit:workitem")
-        # `@write` 的返回是 `{"ok", "entry"}`(与 create 同型),没有 `workitem` 键
-        #  —— 那是 `@transition` 才有的(accept/cancel 额外裹了收据与执行结果)。
+        # a plain write returns an ok/entry pair, the same shape as
+        # create, with no workitem key — that only appears on a
+        # transition, since accept and cancel additionally wrap a
+        # receipt and an execution outcome
         assert updated["ok"] is True, updated
         assert updated["entry"]["revision"] == rev + 1, updated
         assert updated["entry"]["title"] == "New", updated
@@ -199,11 +229,14 @@ def main():
             expected_revision=rev + 1)
         assert accepted["workitem"]["status"] == "accepted", accepted
         assert accepted["workitem"]["artifact_index_ref"] == artifact_ref, accepted
-        # 收据断言从「fake 说 ok」改成**盯 outcome** —— 共用 harness 的 receipt 端口
-        # 回的是 `{"outcome": ...}`。守的性质更准:盖的是「accepted」这一章。
+        # the receipt assertion changed from "the fake reported ok" to
+        # watching the outcome directly — the shared harness's own
+        # receipt port returns an outcome key, a more precise property:
+        # it covers the "accepted" chapter specifically
         assert accepted["receipt"]["outcome"] == "accepted", accepted
 
-        # cancel 另建一件 —— 上面那件已 accepted(终态)。
+        # cancellation creates its own separate item — the one above
+        # is already accepted, a terminal state
         runtime.cancel_result = {"archived": ["41"]}
         second = await bot.tools["workitem_create"](
             request_id="0f1c2d3e-4a5b-6c7d-8e9f-0a1b2c3d4e5f",
@@ -221,7 +254,8 @@ def main():
             expected_revision=second["workitem"]["revision"])
         assert canceled["ok"] is True, canceled
         assert canceled["workitem"]["status"] == "canceled", canceled
-        # 归档结果**原样透出** —— 这条守的是「子图作废的产出不被吞掉」。
+        # the archival result is passed through unchanged — this guards
+        # "the output of voiding a subgraph isn't swallowed"
         assert canceled["execution"]["archived"] == ["41"], canceled
 
         class BrokenService(FakeService):
@@ -238,10 +272,12 @@ def main():
 
     asyncio.run(exercise())
 
-    # ── ★ 实施计划 W2:归属边界 ────────────────────────────────────────────
+    # ownership boundary
     #
-    # 守两件事:① 别人的活读不到,且与"不存在"**逐字同貌**(不给存在性 oracle);
-    #          ② 归属来自**请求身份**(contextvar),不来自参数也不来自注册期默认。
+    # guards two things: first, someone else's work item can't be read,
+    # presenting identically to nonexistent, giving no existence oracle;
+    # second, ownership comes from the request-scoped identity, never
+    # from a parameter and never from a registration-time default
     import principal_ctx as PC
 
     async def ownership():
@@ -249,11 +285,13 @@ def main():
         workitem_api.register(mine, io=direct_io, principal="founder", role="cockpit",
                               service=FakeService(owner_ref="principal://carter"))
 
-        # 无请求身份 → 回落注册期 principal("founder") → 这件 carter 的活读不到
+        # no request identity falls back to the registration-time
+        # principal, so this item belonging to a different owner can't
+        # be read
         got = await mine.tools["workitem_get"]("workitem://one-creator/wi_test")
         assert got["ok"] is False and got["error"]["code"] == "not-found", got
 
-        # 有请求身份且就是 owner → 读得到
+        # a request identity present and matching the owner: readable
         token = PC.set_current("carter")
         try:
             got = await mine.tools["workitem_get"]("workitem://one-creator/wi_test")
@@ -263,7 +301,8 @@ def main():
         finally:
             PC.reset(token)
 
-        # 有请求身份但不是 owner → 与"不存在"**逐字相同**的错误
+        # a request identity present but not matching the owner: the
+        # identical error to nonexistent
         token = PC.set_current("tseme")
         try:
             stolen = await mine.tools["workitem_get"]("workitem://one-creator/wi_test")
@@ -275,15 +314,19 @@ def main():
         finally:
             PC.reset(token)
 
-        # 建活时归属**恒来自调用者**,参数指定不了
+        # ownership on creation always comes from the caller, never
+        # specifiable by parameter
         token = PC.set_current("tseme")
         try:
             svc = FakeService()
             m2 = FakeMCP()
             workitem_api.register(m2, io=direct_io, principal="founder", role="cockpit",
                                   service=svc, tools={"workitem_create"})
-            # ★ request_id 换一个新的:走真存储之后 `mode="create"` 的**幂等**是真的,
-            #   沿用上面那条会命中去重、原样回那件 founder 的活,这条断言就假绿了。
+            # uses a fresh request id: idempotency on create mode is
+            # genuine now that a real store is involved, and reusing the
+            # earlier one would hit deduplication and return the same
+            # founder-owned item unchanged, turning this assertion into
+            # a false pass
             owned = await m2.tools["workitem_create"](
                 request_id="b7c9e1a2-3d4f-5061-7283-94a5b6c7d8e9",
                 project_ref="project://one-creator", title="T", objective="O",
@@ -292,9 +335,13 @@ def main():
                         "impact": "low", "urgency": "normal", "risk": "low",
                         "horizon": "this-cycle", "tags": []},
                 execution_policy=None, autonomy="mode-a")
-            # 断言从「fake 被这样调过」改成**盯落盘的那行**:注册时 principal 写的是
-            # `founder`,而当前请求身份是 `tseme` —— 落下去的必须是后者。
-            # 这比原来强:原来只证明"传给了 service",现在证明"写进去了"。
+            # the assertion changed from "the fake was called this way"
+            # to watching the row actually written to disk: the
+            # registered principal is one identity, while the current
+            # request identity is a different one — whatever gets
+            # written must be the latter. Stronger than before: the old
+            # version only proved something was passed to the service;
+            # this proves it was actually written
             assert owned["ok"] is True, owned
             assert owned["workitem"]["created_by_ref"] == "principal://tseme", owned["workitem"]
             assert owned["workitem"]["autonomy"] == "mode-a", owned["workitem"]
