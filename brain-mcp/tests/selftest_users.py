@@ -1,13 +1,17 @@
-"""brain-mcp · 平台用户表红绿例(实施计划 W0)。
+"""brain-mcp · pass/fail cases for the platform user table.
 
-守的是**账号面的边界**,不是"函数能跑":
-  ① 表里不含任何明文(邀请码 / 密码)
-  ② 错码 / 过期 / 已用过 → 同一个 invalid_invite(不给 oracle)
-  ③ 邀请码一次性
-  ④ 并发激活同一码 → 恰好 1 次成功(锁真的在)
-  ⑤ suspend 立即断登录;revoke_sessions 只影响本人
-  ⑥ 平台表不在任何用户家之下(结构性断言)
-  ⑦ id 形状比 PRINCIPAL_ID 更窄(大写/点/保留字全拒)
+Guards the boundaries of the account surface, not just "the functions run without
+crashing":
+  1. The table never contains any plaintext (invite codes / passwords).
+  2. A wrong code, an expired code, and an already-used code all return the identical
+     invalid_invite (never an oracle that distinguishes them).
+  3. Invite codes are one-time use.
+  4. Concurrently activating the same code succeeds exactly once (the lock is real).
+  5. Suspend immediately cuts off login; revoke_sessions only affects that one user.
+  6. The platform table is never nested under any user's own home directory (a
+     structural assertion).
+  7. The id shape is stricter than PRINCIPAL_ID's (uppercase letters, dots, and reserved
+     words are all rejected).
 """
 import json
 import os
@@ -34,7 +38,7 @@ def check(desc, cond, got=None):
 
 
 try:
-    # ── ⑦ id 形状 ─────────────────────────────────────────────────────────
+    # -- 7. id shape ------------------------------------------------------------------
     for bad, why in [("Carter", "大写(大小写不敏感文件系统会撞目录)"),
                      ("a.b", "点(. 与 .. 会成为合法 id)"),
                      ("1abc", "数字开头"),
@@ -52,7 +56,7 @@ try:
     check("id 接受 carter", U.check_user_id("carter") == "carter")
     check("id 接受带连字符 li-hua", U.check_user_id("li-hua") == "li-hua")
 
-    # ── ⑥ 落点结构性断言 ─────────────────────────────────────────────────
+    # -- 6. structural assertion on where the table lives ------------------------------
     check("平台表落点在配置的根下", os.path.abspath(U.root()) == os.path.abspath(_TMP))
     bad_root = os.path.join(_TMP, "users", "carter", "_platform")
     try:
@@ -69,14 +73,14 @@ try:
     check("ensure_owner 幂等", U.ensure_owner("carter", "Carter Shi")["ok"])
     check("owners() 列出 carter", U.owners() == ["carter"])
 
-    # ── 邀请 → 激活 ───────────────────────────────────────────────────────
+    # -- invite -> activation ------------------------------------------------------
     inv = U.invite("tseme", "Tseme", "member")
     check("invite 返回明文码(仅此一次)", inv["ok"] and isinstance(inv["code"], str) and len(inv["code"]) > 20)
     check("invite 后用户是 invited 态", U.get("tseme")["status"] == "invited")
 
     code = inv["code"]
 
-    # ① 明文不落盘
+    # 1. no plaintext ever hits disk
     raw = open(U.path(), encoding="utf-8").read()
     check("① 落盘文件里搜不到邀请码明文", code not in raw)
     check("① 落盘文件里搜不到 owner 密码明文", "owner-pass-1234" not in raw)
@@ -84,31 +88,32 @@ try:
           all("password" not in u for u in U.list_users()["users"]))
     check("① get() 不含 password 字段", "password" not in U.get("carter"))
 
-    # ② 三种失败同貌
+    # 2. three failure modes look identical
     e1 = U.activate("totally-wrong-code", "member-pass-1234")
     check("② 错码 → invalid_invite", e1 == {"ok": False, "error": "invalid_invite"}, e1)
 
-    # 造一张过期码
+    # manufacture an expired code
     U.invite("expired-user", "E", "member", ttl_days=-1)
     doc = json.load(open(U.path(), encoding="utf-8"))
     expired_code = None
-    # 过期码的明文已不可复现 —— 直接构造一次:重发一张 ttl=-1 的并留住明文
+    # the plaintext of an expired code can no longer be reproduced -- construct
+    # one directly instead: reissue a code with ttl=-1 and keep its plaintext
     again = U.invite("expired-user", "E", "member", ttl_days=-1)
     expired_code = again["code"]
     e2 = U.activate(expired_code, "member-pass-1234")
     check("② 过期码 → 同一个 invalid_invite(不泄漏『存在但过期』)",
           e2 == {"ok": False, "error": "invalid_invite"}, e2)
 
-    # 正常激活
+    # a normal activation
     act = U.activate(code, "member-pass-1234")
     check("激活成功", act["ok"] and act["user"]["status"] == "active", act)
 
-    # ③ 一次性
+    # 3. one-time use
     e3 = U.activate(code, "another-pass-1234")
     check("③ 同一张码不可复用 → 同一个 invalid_invite",
           e3 == {"ok": False, "error": "invalid_invite"}, e3)
 
-    # 重发码作废旧码
+    # reissuing a code invalidates the old one
     inv2 = U.invite("zed", "Zed", "member")
     old = inv2["code"]
     inv3 = U.invite("zed", "Zed", "member")
@@ -119,7 +124,7 @@ try:
     check("已 active 的用户不能再被 invite",
           U.invite("tseme")["error"] == "already_active")
 
-    # ── 登录 ──────────────────────────────────────────────────────────────
+    # -- login ------------------------------------------------------------------------
     check("正确密码可认证", U.authenticate("tseme", "member-pass-1234") is not None)
     check("错误密码不可认证", U.authenticate("tseme", "wrong") is None)
     check("不存在的用户返回 None(且走了等价耗时路径)",
@@ -142,7 +147,7 @@ try:
     check("最后一个 active owner 不许停用(否则全员锁在门外)",
           U.set_status("carter", "suspended")["error"] == "last_owner")
 
-    # ── ④ 并发激活同一码 ──────────────────────────────────────────────────
+    # -- 4. concurrently activating the same code -------------------------------------
     race = U.invite("racer", "Racer", "member")
     results = []
     barrier = threading.Barrier(8)
@@ -161,7 +166,7 @@ try:
     check("④ 其余 7 次都是 invalid_invite",
           all(r.get("error") == "invalid_invite" for r in results if not r.get("ok")))
 
-    # ── 密码模块本身 ──────────────────────────────────────────────────────
+    # -- the password module itself -----------------------------------------------------
     check("password selftest 全绿", PW.selftest())
 
 finally:
