@@ -1,17 +1,25 @@
 """Use cases for worker reports and run signals.
 
-## ★ 2026-08-11:终态由**手自己**落,不再等 bridge(ADR 0110 阶段 D + 0111 之后)
+## The card's terminal state is now written directly by the hand, no longer through a bridge
 
-当前没有 bridge 或 Provider dispatcher。**Hand 的信号就是收卡动作本身**:
-手持有 `work.runtime-db` 租约，先 `verify` 再经 Brain 写 Backlog 终态。
+There is currently no bridge or Provider dispatcher. **The hand's
+signal is the card-close action itself**: the hand holds the
+`work.runtime-db` lease, calls `verify`, and writes the Backlog terminal
+state through Brain.
 
-搬过来的不只是"调一下 complete",还有 bridge 里两件**被设计过的**行为,它们不能随
-机制一起消失:
+What moved over isn't just "call complete" -- it's also two behaviors
+from the old bridge that were **deliberately designed** and must not
+disappear along with the mechanism itself:
 
-  ① `failed` → 以 `external hand failed: …` 为由 block,交回人复核(不是静默丢)。
-  ② 报了 done 却**没带任何交接**时,写一个**自描述占位符**并记一条可审计事件 ——
-     旧值是 "done (external hand)",下游子卡会把那七个字当成上游的真实产出读
-     (子卡除了 parent-handoff 拿不到任何上游信息),那是一次**静默的信息造假**。
+  1. `failed` -> blocks with reason `external hand failed: ...`, handed
+     back for human review (not silently dropped).
+  2. When `done` is reported with **no handoff attached at all**, a
+     **self-describing placeholder** is written along with an auditable
+     event. The old placeholder value was "done (external hand)," which
+     a downstream subtask would read as the upstream's real output
+     (since a subtask has no other way to learn anything about its
+     upstream besides the parent handoff) -- that amounted to
+     **silently fabricating information**.
 """
 
 import os
@@ -20,8 +28,12 @@ import kanban_tools as K
 import pending as PENDING
 import principal_ctx as PC
 
-# 手报了 done 却没回传任何交接时,写进卡 result 的占位符(→ 成为下游子卡的 parent-handoff)。
-# 它必须**自描述**:明说"此处没有交接",让下游知道该去别处找,而不是据此推断上游做了什么。
+# The placeholder written into the card's result when the hand
+# reports done with no handoff attached at all (this becomes a
+# downstream subtask's parent-handoff). It must be **self-describing**:
+# it states plainly "there is no handoff here," so a downstream reader
+# knows to look elsewhere rather than infer what the upstream actually
+# did from it.
 MISSING_HANDOFF = (
     "⚠️ 上游外部手未回传交接(work_signal 只报了 done,未带 result/summary)。"
     "本段**不是**上游产出,不要据此推断上游做了什么;"
@@ -32,27 +44,34 @@ TERMINAL = {"done", "blocked", "failed"}
 
 
 def _holder(viewer):
-    """本次调用者的 holder。**形状必须与 `pull_next` 那边逐字相同** ——
-    `work_lease.holder_key()` 拿 `user/hand` 两段算 key,两处对不上就会把同一个人
-    判成两个持有者,于是手自己领的卡自己写不进去。"""
+    """The holder for this call. **The shape must match `pull_next`'s
+    exactly** -- `work_lease.holder_key()` computes its key from the
+    `user/hand` pair, and any mismatch between the two would make the
+    same person get treated as two different holders, causing a hand to
+    be unable to write to the very card it just claimed."""
     if not viewer:
         return None
     return {"user": viewer, "hand": os.environ.get("OC_HAND_LABEL") or "?"}
 
 
 async def _flag_missing_handoff(io, task_id, run_id, board):
-    """把"手完成但没写交接"记成一条可审计的 OUTBOX 事件(ADR 0008)。
+    """Records "hand completed but wrote no handoff" as an auditable
+    OUTBOX event.
 
-    为什么记事件而不是拒绝完成:活**确实**干完了,拒绝只会惩罚错对象,还把一次
-    "交接质量问题"升级成"卡死"。所以照常完成,但让降级**可见** ——
-    `events_since` / `board_digest` / 座舱都能捞到。best-effort,绝不拖垮完成。
+    Why record an event instead of rejecting completion: the work was
+    **genuinely** finished; rejecting it would punish the wrong thing,
+    and would escalate a "handoff quality problem" into "the card is
+    stuck." So completion proceeds normally, but the degradation is
+    made **visible** -- discoverable through `events_since` /
+    `board_digest` / the cockpit. Best-effort, and must never block
+    completion.
     """
     try:
         await io(K.emit_event, task_id, "status",
                  payload={"handoff": "missing",
                           "note": "手报 done 未带 result/summary,下游 parent-handoff 已降级为占位符"},
                  run_id=run_id, board=board)
-    except Exception:  # noqa: BLE001 — 记不上不该拖垮收卡
+    except Exception:  # noqa: BLE001 -- a failed record must not block closing the card
         pass
 
 
@@ -78,18 +97,23 @@ async def signal(io, scope_visible, task_id, run_id, sig, result=None, summary=N
     r = await io(K.signal, task_id, run_id, sig, result=result, summary=summary,
                  reason=reason, board=sc["board"])
 
-    # ── 终态：手自己经 Brain 收卡 ─────────────────────────────────────────
+    # -- terminal state: the hand closes the card directly through Brain --
     #
-    # ⚠️ **不在这里 release 租约。** 收卡动作自己会在终态释放(`complete`/`block` 内)。
-    #    此前这里有一句无条件 `LEASE.release(board, task_id)` —— 那在旧模型下无害
-    #    （旧模型里租约仅是建议性的），但**当前模型下租约就是定序点**：
-    #    信号一到就放租约,而卡还没进终态,中间这段窗口别的手可以把卡领走。
+    # **The lease is not released here.** The card-close action itself
+    #    releases the lease as part of reaching a terminal state (inside
+    #    `complete`/`block`). This used to have an unconditional
+    #    `LEASE.release(board, task_id)` call -- harmless under the old
+    #    model (where the lease was only advisory), but **under the
+    #    current model the lease is the sequencing point**: releasing it
+    #    the moment a signal arrives, before the card actually reaches a
+    #    terminal state, opens a window where another hand could claim
+    #    the card out from under it.
     if sig in TERMINAL and isinstance(r, dict) and not r.get("error"):
         holder = _holder(PC.current_or(None))
         if sig == "done":
             handoff, summary_out = result, summary
             if not str(result or "").strip() and not str(summary or "").strip():
-                handoff = MISSING_HANDOFF          # 自描述占位符,别让下游误读
+                handoff = MISSING_HANDOFF          # self-describing placeholder, so a downstream reader can't misread it
                 await _flag_missing_handoff(io, task_id, run_id, sc["board"])
             term = await io(K.complete, task_id, handoff or summary_out,
                             summary=summary_out, expected_run_id=run_id,
@@ -97,15 +121,18 @@ async def signal(io, scope_visible, task_id, run_id, sig, result=None, summary=N
         else:
             why = reason or sig
             if sig == "failed":
-                # 失败交回人复核，不静默丢。
+                # failure is handed back for human review, never silently dropped.
                 why = "external hand failed: %s" % why
             term = await io(K.block, task_id, why, expected_run_id=run_id,
                             board=sc["board"], holder=holder)
         if isinstance(term, dict):
             r = dict(r)
             r["terminal"] = term
-            # 收卡被租约守卫拒(迟到的信号)必须**上浮**,不能只报"信号已投递"——
-            # 手会以为活收了,而卡还在别人手上。
+            # A close rejected by the lease guard (a late-arriving
+            # signal) must **surface as an error**, not just report
+            # "signal delivered" -- otherwise the hand would think its
+            # work was accepted while the card actually remains held by
+            # someone else.
             if not term.get("ok"):
                 r["ok"] = False
                 r["stale"] = term.get("stale", True)
