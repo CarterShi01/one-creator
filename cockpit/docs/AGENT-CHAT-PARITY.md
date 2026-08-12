@@ -25,7 +25,7 @@
 | Markdown/code/copy | WebUI 完整 Markdown/code renderer 与复制 | 安全纯文本 | done：安全 React renderer、不执行 HTML；提供全文复制 | component E2E |
 | completion notification | 后台 session 完成提示 | 无 | done：页面后台且已授权时使用浏览器 Notification | component inspection |
 | attachments/media | WebUI upload + multipart content | start contract 无上传引用 | adapter：先补 Gateway upload/reference contract，再接 relay/UI | contract backlog |
-| model/workspace/toolsets | WebUI 使用 runtime options | 浏览器曾可填 workspace，但 `/v1/runs` 不消费该字段；身份字段按 ADR 0088 禁止自由字符串 | adapter：固定 backend 显示固定值；per-run workspace/model/profile/toolset 必须来自受信 options/构建期闭集 | boundary selftest |
+| model/workspace/toolsets | WebUI 使用 runtime options；Gateway `/v1/runs` 已校验并绑定可用的绝对 workspace | 当前固定 backend 只显示固定 workspace/toolset；身份与运行配置字段按 ADR 0088 禁止浏览器自由字符串 | done（固定 backend）：显示构建期固定值且不伪装可切换；未来若开放选择，model/profile/toolset 必须来自受信 options/构建期闭集 | Gateway workspace tests + boundary selftest |
 | voice | 浏览器录音/转写 | 无 | adapter：需要正式 upload/transcription contract | contract backlog |
 | retry/regenerate | WebUI 可重试 turn | 只有重新手输 | done：对已存问题一键发起新 run，不复用已终结 run | session E2E |
 

@@ -325,9 +325,10 @@ docker-compose.yml
 - model/workspace/toolset 与语音入口；
 - Gateway 尚无端点的能力先补 adapter contract，再接 Panel/Web，不以 Cockpit 私有模拟代替。
 
-已完成 session/history/title/usage、Markdown/代码安全渲染、复制/重试和后台通知。固定 backend 使用
-固定 workspace；当前 `/v1/runs` 不消费 per-run workspace。附件/多模态、per-run workspace、model/toolset
-选项源和浏览器语音需要独立的 upload/options/transcription contract，见
+已完成 session/history/title/usage、Markdown/代码安全渲染、复制/重试和后台通知。Gateway 的
+`/v1/runs` 已校验并真实绑定可用的绝对 workspace；当前 `oc-cockpit` 是固定 backend，浏览器按 ADR 0088
+不开放自由 workspace/model/profile/toolset 字符串。附件/多模态、受信任的 model/toolset 选项源和浏览器
+语音仍需要独立的 upload/options/transcription contract，见
 `cockpit/docs/AGENT-CHAT-PARITY.md`，不得用被忽略字段、自由字符串或正文解析模拟。
 
 ### S4 — 开放第一批 B 写工具（完成）
@@ -337,11 +338,16 @@ docker-compose.yml
 - 每个领域验证 clarify → approval → mutation → receipt 的完整链路；
 - 同时验证 deny、领域校验失败、Gateway 断线和重复 approval response。
 
-### S5 — Live E2E 与灰度（部署验收步骤）
+### S5 — Live E2E 与灰度（完成）
 
 - 在真实 Cockpit→Panel→Brain→Gateway→Hermes 链上创建/修改一条可清理的测试对象；
 - 验证未批准零写入、批准后恰好一次写入、刷新后 pending 状态恢复；
 - 默认按 tool allowlist 灰度；出现问题时关闭 B 的 mutation 工具，A 和 B 的只读/执行能力继续可用。
+
+2026-08-13 已在生产链路完成验收：普通读直接调用 Brain read tool；带三个候选项的 clarify 可选择列表外的
+「其他」并回到原 run；拒绝 mutation 后 Cron authority 零变化；`once` 批准后只发生一次 `cron_create`，
+随后又通过一次受审批的 `cron_delete` 清理测试对象，最终零残留。北京侧 Web/Panel/Gateway 与核心侧
+Brain/`hermes-cockpit` 均已重建并通过健康检查。
 
 ## 9. 验收标准
 
