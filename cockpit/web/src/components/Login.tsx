@@ -2,11 +2,13 @@ import { useState, type FormEvent } from "react";
 import { ApiError, activate, login, type PrincipalInfo } from "../api";
 
 /**
- * 登录页 —— 面板的第一道门(早期防护)。
+ * The login page, the panel's first gate.
  *
- * 它刻意长得**不像面板**:整屏、居中、只有两个框。这不是审美偏好 ——
- * 面板的规矩是"一眼可决",而没登录时屏幕上一条可决的内容都没有;
- * 这时候摆骨架屏或半个甲板,只会让人误以为数据在加载。门就该看起来是门。
+ * Deliberately does not look like the panel: full screen, centered, just
+ * two fields. Not an aesthetic choice — the panel's own rule is decidable
+ * at a glance, and before login there is nothing decidable on screen at
+ * all. A skeleton screen or a half-rendered deck here would only make it
+ * look like data is loading. A gate should look like a gate.
  */
 export function Login({ onDone }: { onDone: (result: { user: string | null; principal: PrincipalInfo }) => void }) {
   const [user, setUser] = useState("");
@@ -14,13 +16,16 @@ export function Login({ onDone }: { onDone: (result: { user: string | null; prin
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   /**
-   * 激活模式(实施计划 W0)。
+   * Activation mode.
    *
-   * ★ 与登录**同一屏、切换而非并列** —— 新人拿到的只是一句"打开座舱、用这个码激活",
-   *   他不该先在两个入口之间做选择。而老用户永远不会切到这一档,代价为零。
+   * Toggled on the same screen as login, not shown alongside it — a new
+   * person is only ever told "open the cockpit, activate with this code,"
+   * and shouldn't have to choose between two entry points first. An
+   * existing user never toggles into this mode at all, at zero cost.
    *
-   * 也刻意**不做成独立路由**:独立 URL 意味着那个 URL 会被转发、被收藏、被搜索引擎抓,
-   *   而它是一次性的东西。切换态没有这些问题。
+   * Deliberately not a separate route either: a distinct URL means it
+   * could be forwarded, bookmarked, or indexed, and this is meant to be
+   * one-time-use. A toggled state has none of those problems.
    */
   const [mode, setMode] = useState<"login" | "activate">("login");
   const [code, setCode] = useState("");
@@ -50,7 +55,9 @@ export function Login({ onDone }: { onDone: (result: { user: string | null; prin
       onDone({ user: result.user, principal: result.principal });
     } catch (err) {
       setError(describe(err, activating));
-      // 失败就清密码框:下一次是重新输,不是在错的东西上改一个字符。
+      // clears the password field on failure — the next attempt is
+      // retyping from scratch, not editing one character on top of
+      // something wrong
       setPassword("");
       setConfirm("");
     } finally {
@@ -156,9 +163,10 @@ function Field({
 
 function describe(e: unknown, activating = false): string {
   if (!(e instanceof ApiError)) return e instanceof Error ? e.message : String(e);
-  // 激活失败时私域已经把「错码 / 过期 / 已用过」收敛成同一个 invalid_invite
-  // (不给存在性 oracle),所以这里也只能给一句话 —— 三种情况的补救动作恰好相同:
-  // 找发码的人要一张新的。
+  // on activation failure, the private side has already collapsed wrong
+  // code, expired, and already-used into one response to avoid an
+  // existence oracle, so this can only show one message too — the remedy
+  // is identical in all three cases: ask whoever issued the code for a new one
   if (activating) {
     if (e.status === 400) return "邀请码无效、已过期或已被使用 —— 找发码的人要一张新的";
     if (e.status === 503) return "私域大脑连不上,稍后再试";
