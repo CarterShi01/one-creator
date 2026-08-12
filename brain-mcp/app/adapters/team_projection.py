@@ -1,9 +1,12 @@
-"""brain-mcp · projection/adapters/team — team 只读适配器(FIELD-MAP §1.8)。
+"""brain-mcp · projection/adapters/team — read-only adapter over team data.
 
-真相源:`team/core/*.yaml`,经 `brain-mcp/domains/team/team_tools.py` 读。
+Source of truth: `team/core/*.yaml`, read through
+`brain-mcp/domains/team/team_tools.py`.
 
-输出浅层 roster + `team/.gen/portal.json` 的四个已声明镜头。职责、资源清单和 resolve 后的
-绑定关系属于 Team 声明;prompt / note / candidates / suggestions / 对话 / 凭据不出境。
+Outputs a shallow roster plus the four declared lenses of
+`team/.gen/portal.json`. Responsibilities, resource inventories, and
+resolved bindings belong to the Team declaration; prompts, notes,
+candidates, suggestions, conversations, and credentials never leave it.
 """
 import json
 import os
@@ -23,7 +26,7 @@ def _tools():
 
 
 def roster():
-    """花名册索引:角色名 + 可查询到的浅层字段。"""
+    """Roster index: role names plus their queryable shallow fields."""
     T = _tools()
     try:
         rows = T.roster_query()
@@ -43,7 +46,7 @@ def role_names():
 
 
 def portal():
-    """资源门户四镜头。生成物缺失是 Team 源失败,不回退成浅层计数。"""
+    """The four-lens resource portal. A missing build artifact is a Team-source failure, not something to fall back to a shallow count for."""
     path = os.environ.get("OC_TEAM_PORTAL", _PORTAL)
     if not os.path.isfile(path):
         raise RuntimeError("team/.gen/portal.json 不存在 —— 先运行 team materialize portal generator")
@@ -52,12 +55,12 @@ def portal():
 
 
 def view():
-    """Team 原子投影:roster 与 portal 必须一起成功。"""
+    """Atomic Team projection: roster and portal must both succeed together."""
     return {"roster": roster(), "portal": portal()}
 
 
 def selftest():
-    """Portal 构造与缺失行为。测试不依赖工作区 `.gen` 是否存在。"""
+    """Portal construction and missing-artifact behavior. Doesn't depend on whether the workspace `.gen` directory actually exists."""
     fixture = {
         "stats": {"roles": 1, "resources": 1, "by_kind": {"skill": 1}},
         "roles": [{"name": "dev", "division": "engineering", "hand": "claude-code",
