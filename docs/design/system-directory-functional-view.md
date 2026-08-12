@@ -2,10 +2,10 @@
 doc: design
 title: "系统目录功能视图 — 领域公民 · 控制中心 · Storage · 接触面 · 外部能力"
 status: current
-summary: "仓库目录按功能与生命周期分组：七个领域/协议公民各自声明，brain-mcp 是控制与组装中心，storage 是非公民的一级 custody 底座，cockpit/CLI/Hands 是接触面，infra 是运行拓扑，vendor/external 是第三方能力。生产数据在仓外 OC_STORAGE_ROOT；legacy hermes-home 只存在于迁移前现网，不再是目标目录或混合 authority 容器。"
+summary: "仓库目录按功能与生命周期分组：七个领域/协议公民各自声明，brain-mcp 是控制与组装中心，runner 是 hand-neutral 自动执行面，storage 是非公民的一级 custody 底座，cockpit/CLI/Hands 是接触面，infra 是运行拓扑。生产数据在仓外 OC_STORAGE_ROOT。"
 canon: system-directory-functional-view
 adrs: ["0113", "0112", "0110", "0103", "0102", "0101", "0099", "0098", "0097", "0058"]
-last_reconciled: "2026-08-11"
+last_reconciled: "2026-08-12"
 ---
 
 # 系统目录功能视图
@@ -32,6 +32,7 @@ one-creator/
 │                                      # 七个领域/协议公民
 ├── domain/                            # 公民元规范与跨域生成/校验
 ├── brain-mcp/                         # 控制中心、用例、投影与 MCP/HTTP 组装
+├── runner/                            # 无人值守 Supervisor、Driver、恢复与工作区
 ├── storage/                           # 一级数据托管底座（不是业务公民）
 ├── cockpit/                           # 人的全局工作面
 ├── project-intent/ capability/        # 领域协议/能力目录，不满足公民全套判据
@@ -76,7 +77,20 @@ brain-mcp/
 Brain 只通过 Storage port 获取生产地址；Provider coupling 只在 Hermes cron/gateway adapter。Card/Memory/
 Desk 等 mutation 仍归对应领域用例，不因经过 Brain 就变成 Brain 自己的数据。
 
-### 1.3 Storage
+### 1.3 Runner
+
+```text
+runner/
+├── oc_runner/       # Core、Supervisor、Driver Registry、checkpoint/HITL 恢复
+├── config/          # 默认 disabled 的部署示例
+└── service/         # systemd user unit / Windows Task Scheduler 模板
+```
+
+Runner 不是第八个业务公民，也不拥有 Card/lease 真相。它从 Brain pull 经
+`mode-a` 门禁的 Card，以有界 Worker Pool 执行并通过公开 `work_*` 契约续租、恢复与回写。
+Hermes/Claude Code/Codex 只是 Driver lane。Team materialize 负责把它运输到手侧，不拥有 Runner 源码副本。
+
+### 1.4 Storage
 
 ```text
 storage/
@@ -90,7 +104,7 @@ storage/
 公共入口只从 `storage` / `storage.api`；`layout.yaml` 是 store 地址/介质/scope/backup policy 的唯一目录。
 Storage 目录装**机制代码**，不装生产 payload。
 
-### 1.4 接触面
+### 1.5 接触面
 
 | 目录/组件 | 接收者 | 边界 |
 |---|---|---|
@@ -98,10 +112,11 @@ Storage 目录装**机制代码**，不装生产 payload。
 | Team command materialization | Claude Code/Codex 等 Hand | 项目内工作命令与渐进披露 |
 | Hermes Agent/WebUI | 外部交互、cron、原生聊天 | resident provider/Hand；不拥有 OC Card/DB/Memory |
 | `brain-mcp/app/` | 所有客户端 | 认证、资源、工具和 read model 的统一入口 |
+| `runner/` / `oc run` | 无人值守 Hand node | 只消费授权的`mode-a` Card；不直写 Backlog |
 
 Cockpit 不持业务 authority；Hermes WebUI 也不是 OC Backlog 编辑器。
 
-### 1.5 第三方能力与 Infra
+### 1.6 第三方能力与 Infra
 
 - `vendor/`：需读取源码 build 的第三方，按 commit/tag 重建，目录本身 gitignored。
 - `external/`：预构建服务及其宿主配置/薄 glue，按 router/notebook/mcp/gateway 等功能区分。
@@ -147,8 +162,8 @@ WorkItem 结构在 tenant DB，正文/Backlog/产出在 Work Unit；二者由稳
 ### 3.2 执行链
 
 ```text
-WorkItem.root_card_ref → Backlog Card DAG → work_lease/run_event → Worker Lane
-                                                       └→ Hermes / CC / Codex / remote
+WorkItem.root_card_ref → Backlog Card DAG → work_lease/run_event → Runner Supervisor
+                                                       └→ Driver → Hermes / CC / Codex
 ```
 
 Hermes 是 lane，不是 DAG store。Workflow 只生成 DAG，不持第二套 runtime。
@@ -175,6 +190,7 @@ Recovery/quarantine 不是正常读面；derived/cache 恢复后重建。
 | `e2e/report/` | 历史验收输出 | 不当 current Canon |
 | `notebook/` | 独立人的知识仓 | 不属于 Storage Memory/Desk |
 | `oc-hands-workspace/` | 仓外项目 checkout/临时工作区 | Hand 工作介质，不进 Provider Home |
+| `oc-runner-home/` | Compose Runner 的默认本机挂载根 | gitignored；配置/诊断/工作区均不是业务 authority |
 
 ## 5. 容易混淆的同名对象
 
@@ -197,6 +213,7 @@ Recovery/quarantine 不是正常读面；derived/cache 恢复后重建。
 5. Hermes Home 只含 Provider state；OC DB/Memory/Work/Desk 不寄居其中。
 6. 生成物/本机 cache 必须可重建；空目录不代表能力存在。
 7. 旧 `hermes-home` 只在未 cutover 现实与迁移证据中出现，不再作为目标架构目录。
+8. Runner 只持执行句柄和可丢诊断；Card、lease、pending 与终态始终在 Brain/Backlog。
 
 ## 7. 相邻章节
 
@@ -207,6 +224,7 @@ Recovery/quarantine 不是正常读面；derived/cache 恢复后重建。
 | Brain 目录 | [`brain-mcp-architecture.md`](brain-mcp-architecture.md) |
 | Provider Home | [`brain-home.md`](brain-home.md) |
 | Infra 运行拓扑 | [`system-topology.md`](system-topology.md) |
+| 自动化 Runner | [`automation-runner.md`](automation-runner.md) |
 
 ---
 *维护：新增/删除顶层模块或 authority 生命周期变化时就地更新本章并刷新 `last_reconciled`。*

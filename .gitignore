@@ -14,6 +14,12 @@
 # explicit OC_STORAGE_ROOT outside the checkout; neither form belongs in Git.
 /oc-storage/
 
+# Container-local Runner config/state/token snapshot.  Template lives under
+# runner/config; this directory is a bind-mounted runtime Home and may contain
+# admission credentials.
+/oc-runner-home/*
+!/oc-runner-home/.gitkeep
+
 # notebook/ is the personal knowledge project + its OWN git repo (CarterShi01/oc-notebook-bus). Managed by the notebook-manager profile; exposed to hands at container /notebook.
 /notebook/
 

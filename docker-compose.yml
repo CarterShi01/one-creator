@@ -1,9 +1,10 @@
 # One-Creator — P0 glue-shell stack
 #
-# Three services on one bridge network (hermes-net):
+# Core services share one bridge network (hermes-net), including:
 #   1. hermes-agent  ★常驻 provider/Hand★ — 外部交互与定时触发
 #   2. hermes-webui  ★Hermes 原生交互面★ — built from pinned vendor
 #   3. cli-proxy-api ★router★ — pinned-digest prebuilt image (eceasy/cli-proxy-api)
+#   4. oc-runner-hermes ★默认关闭的自动化执行面★ — independent Supervisor
 #
 # Topology is adapted from vendor/hermes-webui/docker-compose.two-container.yml
 # (the upstream-supported agent+webui shape) with two changes:
@@ -129,6 +130,41 @@ services:
     restart: unless-stopped
     depends_on:
       - cli-proxy-api
+    networks:
+      - hermes-net
+
+  # ── 自动化 Runner Supervisor ────────────────────────────────────────────
+  # 与 Resident Agent 同镜像/网络/Provider Gateway，但独立进程与生命周期。
+  # 它只消费 Brain mode-a Card，不把 resident session 当 worker，也不持有 Task truth。
+  # 默认 runner.yaml 不存在/disabled → 正常退出且不会反复重启；启用步骤见 runner/README.md。
+  oc-runner-hermes:
+    image: one-creator/hermes-agent:cc
+    container_name: oc-runner-hermes
+    hostname: oc-runner-hermes
+    entrypoint: ["/opt/hermes/.venv/bin/python"]
+    command: ["/one-creator/runner/oc_runner.py", "start"]
+    user: "${UID:-1000}:${GID:-1000}"
+    environment:
+      - PYTHONUNBUFFERED=1
+      - HOME=/home/hermes
+      - OC_BRAIN=http://brain-mcp-orchestrator:8932
+      - OC_TOKEN=${OC_RUNNER_TOKEN:-}
+      - OC_HAND=hermes-runner
+      - OC_RUNNER_ID=${OC_RUNNER_ID:-hermes-core-01}
+      - OC_HERMES_GATEWAY_URL=http://hermes-agent:8643
+      - OC_HERMES_GATEWAY_KEY=${API_SERVER_KEY:-}
+    volumes:
+      - ./runner:/one-creator/runner:ro
+      # Contains runner.yaml/state/runlogs/worktrees; may contain the Brain token,
+      # so it is gitignored and separate from Provider Home.
+      - ${OC_RUNNER_HOME:-./oc-runner-home}:/home/hermes/.oc
+      # Project clones live here. Per-Card worktrees are created under Runner Home.
+      - ${HANDS_WORKSPACE:-../../oc-hands-workspace}:/workspace
+    depends_on:
+      - hermes-agent
+      - brain-mcp-orchestrator
+    restart: "on-failure:5"
+    stop_grace_period: 45s
     networks:
       - hermes-net
 

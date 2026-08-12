@@ -271,6 +271,28 @@ def runs(raw):
     return [run_item(item) for item in (raw or [])][:500]
 
 
+def runner_nodes(raw):
+    """Runner presence projection; credentials, paths and external handles never leave Brain."""
+    out = []
+    for item in (raw or [])[:100]:
+        health = str(item.get("health") or "unknown")
+        out.append({
+            "runner_id": str(item.get("runner_id") or "")[:160],
+            "driver": str(item.get("driver") or "")[:80],
+            "executor": str(item.get("executor") or "")[:80],
+            "hand_ref": str(item.get("hand_ref") or "")[:160],
+            "projects": [str(x)[:160] for x in (item.get("projects") or [])[:100]],
+            "capacity": max(0, int(item.get("capacity") or 0)),
+            "active": max(0, int(item.get("active") or 0)),
+            "health": health if health in {"ok", "degraded", "blocked", "unknown"} else "unknown",
+            "renew_errors": max(0, int(item.get("renew_errors") or 0)),
+            "last_error": error_text(item.get("last_error") or "", limit=200),
+            "last_seen": _ts(item.get("last_seen")),
+            "online": bool(item.get("online")),
+        })
+    return out
+
+
 # ── 看板图(Card 层执行子图,ADR 0083)──────────────────────────────────────────
 # `kanban_tools.subgraph(root)` = 根卡 + 它**依赖的**全部祖先卡(边 parent→child = child 依赖 parent)。
 # 出境只留 metadata:id/title/assignee/status/depth + 边。**正文(body/comments/result)一律不出**

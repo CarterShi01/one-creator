@@ -4,6 +4,7 @@ import kanban_tools as K
 import pending as PENDING
 import principal_ctx as PC
 import viewer as VIEWER
+import runner_execution as RUNNER_EXECUTION
 
 
 async def run(io, scope_visible, resume, now_iso, task_id, request_id,
@@ -37,6 +38,16 @@ async def run(io, scope_visible, resume, now_iso, task_id, request_id,
                  "by": who, "at": now_iso(),
                  "relay": relay,
              }), board=sc["board"], author="oc-hitl")
+    # Persist the answer beside the external handle as well.  Brain may have
+    # already relayed it to a live Gateway, but a remote/local Driver can be
+    # unreachable from Brain; on the next claim the Runner can then respond
+    # itself before observing, or cold-start with the same answer in context.
+    await io(RUNNER_EXECUTION.resolve_pending, sc["board"], task_id, req["request_id"], {
+        "request_id": req["request_id"], "kind": req.get("kind"),
+        "option_id": option_id, "option_kind": (option or {}).get("kind"),
+        "text": (text or "")[:2000], "by": who, "at": now_iso(),
+        "relay": relay,
+    })
     unblocked = await io(K.unblock, task_id, board=sc["board"],
                          reason="hitl.resolved:%s" % req["request_id"])
     return {"ok": True, "request_id": req["request_id"], "kind": req.get("kind"),

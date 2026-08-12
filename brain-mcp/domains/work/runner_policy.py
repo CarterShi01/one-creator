@@ -1,0 +1,89 @@
+"""Automated Runner claim policy.
+
+The server is the authority for whether a WorkItem may be consumed without a
+person pressing ``next``.  A client supplied ``automated=true`` is therefore a
+request for the stricter lane, never an assertion of permission.
+
+Fail-closed rules:
+
+* the board must resolve to an active WorkItem;
+* ``autonomy`` must be exactly ``mode-a``;
+* when ``execution_policy.allowed_hand_refs`` is non-empty, the Runner must
+  present one of those hand refs.
+
+Human ``work_next`` calls do not pass through this filter, preserving the
+interactive workflow for mode-b and legacy WorkItems.
+"""
+
+import workitem_boards as BOARDS
+
+
+def _open_store():
+    return BOARDS._open_store()  # one storage authority; kept injectable in tests
+
+
+def policy_by_board(store=None, limit=2000):
+    """Return active WorkItem policy indexed by canonical board slug.
+
+    ``None`` means the authority could not be read.  That is deliberately
+    distinct from an empty mapping so callers can disclose the failure.
+    """
+    try:
+        source = store or _open_store()
+        listing = source.list()
+    except Exception:  # noqa: BLE001 -- an unavailable policy store must deny automation
+        return None
+
+    out = {}
+    for manifest in list(listing.get("items") or [])[:max(1, int(limit))]:
+        if manifest.get("status") != "active":
+            continue
+        board = BOARDS._board_slug(manifest)
+        if not board:
+            continue
+        policy = manifest.get("execution_policy")
+        policy = policy if isinstance(policy, dict) else {}
+        out[board] = {
+            "workitem_id": manifest.get("id"),
+            "autonomy": manifest.get("autonomy"),
+            "allowed_hand_refs": tuple(str(ref) for ref in (policy.get("allowed_hand_refs") or [])
+                                       if ref),
+        }
+    return out
+
+
+def filter_automated(cards, *, hand_ref=None, store=None):
+    """Return ``(eligible, stats)`` for an unattended Runner claim.
+
+    The reason counters are intentionally aggregate: they make the skip
+    observable without leaking other WorkItems' policy details into a response.
+    """
+    index = policy_by_board(store=store)
+    stats = {
+        "mode_b_or_unset": 0,
+        "inactive_or_unknown": 0,
+        "hand_not_allowed": 0,
+        "policy_unavailable": index is None,
+    }
+    if index is None:
+        return [], stats
+
+    eligible = []
+    presented = str(hand_ref or "").strip()
+    for card in cards or []:
+        policy = index.get(str((card or {}).get("board") or ""))
+        if policy is None:
+            stats["inactive_or_unknown"] += 1
+            continue
+        if policy.get("autonomy") != "mode-a":
+            stats["mode_b_or_unset"] += 1
+            continue
+        allowed = policy.get("allowed_hand_refs") or ()
+        if allowed and presented not in allowed:
+            stats["hand_not_allowed"] += 1
+            continue
+        eligible.append(card)
+    return eligible, stats
+
+
+__all__ = ["filter_automated", "policy_by_board"]

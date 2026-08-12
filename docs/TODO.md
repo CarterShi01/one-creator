@@ -57,7 +57,7 @@ auto-company 那批提案已有出处(见「目标层/组合层治理」节的�
   `context/core/carriers.yaml` 里的 `runlog.status` 继续保持 `planned`，不得声称“自动归档 + 自动 Git”。
 - **下一步**:以现有 JSONL 为唯一输入格式设计 central export/import → 接 `runlog://` 解析与权限 →
   实现 push/retention/backup → 空根恢复验收后再翻 carrier 状态。
-- **引用**:`team/materialize/client/runner/runlog.py` · `brain-mcp/tests/selftest_runner.py` ·
+- **引用**:`runner/oc_runner/runlog.py` · `brain-mcp/tests/selftest_runner.py` ·
   `context/core/carriers.yaml`
 
 ## Storage durable Git 异机备份接线
@@ -89,19 +89,24 @@ auto-company 那批提案已有出处(见「目标层/组合层治理」节的�
 - **引用**:`storage/storage-ops/backup_snapshot.py` · `storage/storage-ops/doctor.py` ·
   `docs/design/storage-plane.md` §6
 
-## `oc run` runner 的 durable resume / live hardening
+## `oc run` runner 的生产启用与在线故障演练
 
-- **状态**:W0-W5 baseline 已实现；剩余可靠性收尾 · **归属**:execution/runner
-- **当前事实**:`oc run` 已是 ACP-first 手侧 pull runner，完成
-  `work_next → work_context → Hermes ACP → work_signal/work_alive`、本地 runlog、HITL 投影、
-  readiness/预算上浮与 future-driver 显式降级；默认关闭，不是第五个 slash 命令。
-- **剩余缺口**:用户回答 approval/clarify 后的 durable resume 状态机与 live session 断线恢复尚未闭环；
-  Claude Code/Codex ACP driver 仍只是显式 future 插槽，不能当已支持执行体宣传。沙箱也不在当前 baseline 内。
-- **下一步**:先用真实 Hermes ACP 卡跑断线/重启/回答恢复 drill → 补 durable resume →
-  让 `/next` 与 Cockpit 在 live/dead 两档都只消费同一 pending item；其他 driver 等有真 ACP 后再接。
+- **状态**:通用Runner M0-M5实现完成；进入核心机在线验收 · **归属**:execution/runner
+- **当前事实**:顶层`runner/`已是唯一实现authority；Brain已在lease前执行`active + mode-a +
+  execution_policy`门禁和容量截断；Supervisor提供跨项目有界并发、`work_alive/work_renew`、取消与pending背压；
+  `oc.db.runner_execution`持久保存handle/cursor/attempt/HITL答复，支持热attach与404冷启动；代码任务默认
+  每Card worktree。自动租约按`principal/runner_id/run_id`定序，重启时自有lease在容量截断前优先；
+  Gateway已终结但Brain收卡瞬断时只重交持久终态，不重跑Driver。Brain/Cockpit已接Runner node/slot/
+  renew error投影，`/do`经Brain best-effort kick。Hermes可用；CC/Codex同时有Gateway-v1与官方非交互
+  JSON Driver，未启用/不可达时领卡前fail-closed。Codex真实登录态Driver已冒烟完成；Claude登录态/
+  JSON协议健康，但本轮被官方session额度冷却挡住，不是代码或认证故障。
+- **剩余缺口**:仍需用真实自动Card跑长任务、进程kill/restart、lease被取代、HITL live/dead与>45分钟
+  续租演练；Claude额度恢复后补完成回执。更高风险流程仍需在worktree外叠加容器sandbox。
+- **下一步**:按`automation-runner.md` §19逐条跑在线矩阵并留回执 → 稳定一周后再把核心机
+  `enabled:true`常驻；CC/Codex只在官方CLI旁的程序化adapter验证通过后逐机启用，不搬运登录凭证。
 - **引用**:[ADR 0094](adr/0094-runner-acp-first-kanban-glue.md) ·
-  [`docs/briefs/ocgo-runner-spec-and-plan.md`](briefs/ocgo-runner-spec-and-plan.md) ·
-  `team/materialize/client/runner/oc_runner.py`
+  [`automation-runner.md`](design/automation-runner.md) · `runner/oc_runner/` ·
+  `brain-mcp/domains/work/runner_{policy,execution,node}.py`
 
 ## Claude Code 物化态与 CC05 盲测重新对齐
 

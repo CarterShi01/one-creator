@@ -51,6 +51,13 @@ export function SystemStatus({
   const dead = deadSources(snapshot);
   const submitted = snapshot.intents.filter((i) => i.state === "submitted").length;
   const applied = snapshot.intents.filter((i) => i.state === "applied").length;
+  const runners = snapshot.runners ?? null;
+  const runnerOnline = runners?.filter((node) => node.online).length ?? 0;
+  const runnerActive = runners?.reduce((sum, node) => sum + node.active, 0) ?? 0;
+  const runnerCapacity = runners?.filter((node) => node.online)
+    .reduce((sum, node) => sum + node.capacity, 0) ?? 0;
+  const runnerUnhealthy = runners?.filter((node) =>
+    !node.online || node.health !== "ok" || node.renew_errors > 0).length ?? 0;
   // 拉取失败但手里还有旧快照:显示的是陈数据,必须说清楚,不能让它冒充现状
   const degraded = stale || staleError != null || dead.length > 0;
 
@@ -152,6 +159,41 @@ export function SystemStatus({
                 </>
               )}
             </dl>
+
+            <div className="oc-popover-sep" />
+
+            <span className="oc-eyebrow">Runner</span>
+            <dl className="oc-kv">
+              <dt>节点</dt>
+              <dd className="mono">{runners == null ? "源不可达" : `${runnerOnline}/${runners.length} 在线`}</dd>
+              <dt>槽位</dt>
+              <dd className="mono">{runners == null ? "—" : `${runnerActive}/${runnerCapacity} 使用中`}</dd>
+              {runnerUnhealthy > 0 && (
+                <>
+                  <dt>异常</dt>
+                  <dd style={{ color: "var(--warn)" }}>{runnerUnhealthy} 个节点离线、阻塞或续租异常</dd>
+                </>
+              )}
+            </dl>
+
+            {runners && runners.length > 0 && (
+              <ul className="oc-srclist">
+                {runners.map((node) => (
+                  <li key={node.runner_id}>
+                    {node.online && node.health === "ok" && node.renew_errors === 0 ? (
+                      <CircleCheck size={13} aria-hidden style={{ color: "var(--ok)" }} className="flex-none" />
+                    ) : (
+                      <TriangleAlert size={13} aria-hidden style={{ color: "var(--warn)" }} className="flex-none" />
+                    )}
+                    <span className="mono flex-none">{node.driver || node.runner_id}</span>
+                    <span className="truncate" style={{ color: "var(--muted)" }} title={node.last_error || undefined}>
+                      {node.active}/{node.capacity} · {node.online ? node.health : "offline"}
+                      {node.renew_errors > 0 ? ` · renew×${node.renew_errors}` : ""}
+                    </span>
+                  </li>
+                ))}
+              </ul>
+            )}
 
             <div className="oc-popover-sep" />
 

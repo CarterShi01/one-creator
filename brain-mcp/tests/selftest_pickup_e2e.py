@@ -35,6 +35,7 @@ import kanban_backlog_run as R  # noqa: E402
 import kanban_tools as K  # noqa: E402
 import pull_next  # noqa: E402
 import report_work as RW  # noqa: E402
+import runner_execution as EXECUTION  # noqa: E402
 import run_outbox  # noqa: E402
 import work_lease as LEASE  # noqa: E402
 
@@ -183,11 +184,23 @@ async def main():
     os.environ["OC_HAND_LABEL"] = "cc-b"
     rid = (LEASE.held_by(BOARD, parent) or {}).get("run_id")
     check("[⑤] 当前租约的 run_id 非空", rid is not None, rid)
+    EXECUTION.checkpoint(
+        execution_id="exec-parent", board=BOARD, card_id=parent, owner="u1",
+        runner_id="cc-b", driver="hermes-acp", executor="hermes",
+        claim_run_id=rid, state="terminal",
+        external_handle={"gateway_run_id": "gw-parent",
+                         "terminal_outcome": {"sig": "done", "result": "契约 v1"}})
     ok = await RW.signal(_io, _scope(BOARD), parent, rid, "done",
-                         result="契约 v1", summary="给子卡:字段用 snake_case")
+                         result="契约 v1", summary="给子卡:字段用 snake_case",
+                         runner_id="cc-b")
     check("[⑤] B 收卡成功", (ok.get("terminal") or {}).get("ok"), ok.get("terminal"))
     check("[⑤] 卡落 done", F.get(parent, board=BOARD)["status"] == "done")
     check("[⑤] ★ 终态即时释放租约", LEASE.held_by(BOARD, parent) is None)
+    evidence = EXECUTION.latest(BOARD, parent, "u1")
+    check("[⑤] ★ 收卡后清除待重交终态，但保留Gateway执行证据",
+          "terminal_outcome" not in evidence["external_handle"]
+          and evidence["external_handle"].get("gateway_run_id") == "gw-parent",
+          evidence)
     check("[⑤] ★ DAG 推进:子卡变 ready",
           [c["id"] for c in F.list_ready(board=BOARD)["ready"]] == [child])
 

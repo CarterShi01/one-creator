@@ -116,6 +116,7 @@ export function project(snap: BrainSnapshot, pending: Intent[] = []): CockpitSna
     messages,
     workitems: buildWorkItems(snap),
     runs: buildRuns(snap),
+    runners: Array.isArray(snap.runners) ? snap.runners : null,
     records: buildRecords(snap),
     board_graphs: buildBoardGraphs(snap),
     boards_detail: buildBoards(snap),

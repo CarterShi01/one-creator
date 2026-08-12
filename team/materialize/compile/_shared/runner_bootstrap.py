@@ -1,23 +1,44 @@
-"""compile/_shared/runner_bootstrap.py — 把 `oc run` 铺进 `~/.oc/runner/`(ADR 0094 / brief §7)。
+"""compile/_shared/runner_bootstrap.py — 把顶层 Runner 制品铺进 `~/.oc/runner/`。
 
 hand-neutral 内核(与 `squad_policy.py` 同一层次,ADR 0050):cc/apply.sh 与 codex/apply.sh
 都调这一份,不各写一遍。**无条件铺文件、`enabled: false` 只在配置不存在时才写**——
 装是无条件的,开不是(ADR 0094 两道合取的第一道)。不加勾选框、不加提示、不多问一步。
+
+源码authority在仓库顶层 ``runner/``。本模块只负责运输/安装，不import Runner实现。
+repo fast-path 从 ``<repo>/runner`` 取；bundle 路由 ``OC_RUNNER_SOURCE`` 指向解包制品；
+旧bundle仍可从历史 ``team/materialize/client/runner`` 读取，便于滚动升级。
 """
 import os
 import shutil
 
 _DEFAULT_CONFIG = """\
-enabled: false            # ★ 默认 false。这一项归**这台机器的主人**
-projects: []              # 空 = 不领任何项目;显式列 slug 才领
-engine: hermes            # 本轮 runner 只跑 Hermes;CC/Codex 等 ACP 化后再作为 driver 插件接入
-driver: hermes-acp         # ACP-first 标准路径;cli 仅 legacy/debug,不作为 L3 默认
+version: 2
+enabled: false            # ★ 安装不等于授权；默认绝不领卡
+runner_id: ""             # 空则按 hostname:OC_HAND 派生；常驻节点建议显式写稳定值
+hand_ref: ""              # execution_policy.allowed_hand_refs 使用的可选 hand:// ref
+projects: {}              # slug: {workdir: /safe/clone, concurrency: 1}
+engine: hermes
+driver: hermes-acp
+mode: execute
+max_cards_per_poll: 1
 poll:
   idle_seconds: 30        # 空队列时的基础间隔
   max_backoff_seconds: 300
-concurrency: 1             # 同时最多几张卡。>1 时每张卡仍是独立进程
+  wake_seconds: 5         # idle heartbeat；读取 /do best-effort kick 水位
+workers:
+  global: 2
+  per_project: 1
+  lease_renew_seconds: 300
+  cancel_check_seconds: 10
+  shutdown_grace_seconds: 30
+workspace:
+  isolation: worktree
+  root: ~/.oc/workspaces
+  allow_dirty_source: false
+  allow_shared: false
 limits:
-  weekly_session_minutes: 600   # 额度闸;超了自停 + 上浮到收件箱
+  weekly_session_minutes: 600   # 额度闸;超了在领卡前停止该 lane
+  max_pending_human: 10         # 待人项背压；达到后不再领新自动卡
 runlog:
   dir: ~/.oc/runlogs
   keep_days: 30
@@ -31,21 +52,58 @@ gateway:
   toolsets: []
   observe_seconds: 2
   max_run_seconds: 3600
+drivers:
+  claude-code-acp:
+    enabled: false
+    transport: gateway-v1
+    gateway: {url: ""}
+  codex-acp:
+    enabled: false
+    transport: gateway-v1
+    gateway: {url: ""}
+  claude-code-print:
+    enabled: false
+    transport: process-json-v1
+    binary: claude
+    permission_mode: dontAsk
+    allowed_tools: []
+    use_assignee_agent: false
+    allow_api_key: false
+  codex-exec:
+    enabled: false
+    transport: process-json-v1
+    binary: codex
+    sandbox: workspace-write
+    approve_for_me: false
+    allow_api_key: false
 """
+
+
+def _source(team_dir):
+    explicit = os.environ.get("OC_RUNNER_SOURCE")
+    candidates = [
+        explicit,
+        os.path.join(os.path.dirname(os.path.abspath(team_dir)), "runner"),
+        os.path.join(team_dir, "materialize", "client", "runner"),  # legacy bundle
+    ]
+    for candidate in candidates:
+        if candidate and os.path.isfile(os.path.join(candidate, "oc_runner.py")):
+            return os.path.abspath(candidate)
+    return None
 
 
 def deploy(team_dir):
     """team_dir = TEAM_DIR(fast-path 是真 repo 的 team/,bundle 路是解包出来的 team/ 副本;
     两条路对这个函数完全一样——它只认相对路径,不关心自己身处 repo 还是 tmp 解包目录)。"""
-    src = os.path.join(team_dir, "materialize", "client", "runner")
-    if not os.path.isdir(src):
-        return None  # bundle 未收进 client/runner(旧版本 bundle / 单元测试的最小 TEAM_DIR)—— 静默跳过,不报错
+    src = _source(team_dir)
+    if not src:
+        return None  # 旧/最小 bundle 未带 Runner——保持历史的静默跳过兼容
 
     oc_home = os.path.expanduser(os.environ.get("OC_HOME") or "~/.oc")
     dst = os.path.join(oc_home, "runner")
     if os.path.isdir(dst):
         shutil.rmtree(dst)
-    shutil.copytree(src, dst)
+    shutil.copytree(src, dst, ignore=shutil.ignore_patterns("__pycache__", "*.pyc"))
     for root, _dirs, files in os.walk(dst):
         for fn in files:
             if fn.endswith(".py") or fn.endswith(".ps1"):

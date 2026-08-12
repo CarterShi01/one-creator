@@ -30,6 +30,7 @@ from adapters import memory as A_memory
 from adapters import notebook as A_notebook
 from adapters import projects as A_projects
 from adapters import records as A_records
+from adapters import runners as A_runners
 from adapters import resources as A_resources
 from adapters import team_projection as A_team
 from adapters import usage as A_usage
@@ -265,6 +266,7 @@ def _build(board=None, since_event_id=0, generator="brain-projection", applied_i
     nb, sources["notebook"] = probe(A_notebook.index)
     resources, sources["resources"] = probe(A_resources.index)
     foc, sources["focus"] = probe(A_focus.read)
+    runner_nodes, sources["runners"] = probe(A_runners.nodes, principal=principal)
 
     snap = {
         "schema_version": SCHEMA_VERSION,
@@ -318,6 +320,8 @@ def _build(board=None, since_event_id=0, generator="brain-projection", applied_i
         # 裁决 A:底层无真相源 → 恒为空占位,等底层长出来。这不是 bug,是宪法。
         "opportunity": [],
     }
+    if runner_nodes is not None:
+        snap["runners"] = W.runner_nodes(runner_nodes)
     # 活跃 Run 是 Backlog Card + `work.runtime-db` lease/event 的只读投影。
     # 源失败时省略键,不拿 [] 冒充“没有运行”。
     if active_runs is not None:
@@ -383,7 +387,7 @@ def selftest():
     expected = {"kanban", "blocked", "pending", "boards", "boards_detail", "runs",
                 "board_graphs", "workitems",
                 "records", "cron", "usage", "health", "infra", "projects", "areas", "goals",
-                "team", "memory", "notebook", "resources", "focus"}
+                "team", "memory", "notebook", "resources", "focus", "runners"}
     # boards_detail 与 cron 是后加的源,当时漏了同步本断言(正是上面那条纪律要防的事)。
     # 补上时按纪律逐个想过降级语义,两者都取**缺席**:
     #   boards_detail 失败 → 顶层 `boards_detail` 缺席(:185 `is not None` 守着)

@@ -35,7 +35,7 @@ if _HERE not in sys.path:
     sys.path.insert(0, _HERE)
 
 DB_FILENAME = "oc.db"
-SCHEMA_VERSION = 2
+SCHEMA_VERSION = 4
 
 # 路径 → 已建表。与上游 `kanban_db._INITIALIZED_PATHS` 同款:建表是幂等的,
 # 但每次连接都跑一遍 `executescript` 要 ~6 ms,而它只在进程首次碰这个库时有意义。
@@ -149,6 +149,63 @@ CREATE INDEX IF NOT EXISTS ix_outbox_cursor  ON run_event(board, id);
 CREATE INDEX IF NOT EXISTS ix_outbox_card    ON run_event(board, card_id, id DESC);
 CREATE INDEX IF NOT EXISTS ix_outbox_clock   ON run_event(board, created_at, id);
 
+-- Durable external Agent attempt/checkpoint.  This is run-plane recovery data,
+-- never a second Card state machine: Card ready/blocked/done remains in Backlog
+-- and write authority remains in work_lease.
+CREATE TABLE IF NOT EXISTS runner_execution (
+  execution_id      TEXT PRIMARY KEY,
+  board             TEXT NOT NULL,
+  card_id           TEXT NOT NULL,
+  owner             TEXT NOT NULL DEFAULT '',
+  runner_id         TEXT NOT NULL,
+  driver            TEXT NOT NULL,
+  executor          TEXT NOT NULL,
+  claim_run_id      TEXT,
+  state             TEXT NOT NULL,
+  external_handle   TEXT,
+  cursor            TEXT,
+  pending_request_id TEXT,
+  pending_answer    TEXT,
+  attempt_no        INTEGER NOT NULL DEFAULT 1,
+  started_at        TEXT NOT NULL,
+  updated_at        TEXT NOT NULL
+);
+CREATE INDEX IF NOT EXISTS ix_runner_exec_card
+  ON runner_execution(board, card_id, updated_at DESC);
+CREATE INDEX IF NOT EXISTS ix_runner_exec_node
+  ON runner_execution(owner, runner_id, state, updated_at DESC);
+
+-- Runner Node is a lease-like presence projection, not task truth.  Missing or
+-- stale heartbeat means "unknown/offline"; Card/DAG and work_lease remain the
+-- only execution authority.  The kick table is merely an invalidation sequence
+-- used to shorten idle polling and is intentionally safe to lose.
+CREATE TABLE IF NOT EXISTS runner_node (
+  owner          TEXT NOT NULL,
+  runner_id      TEXT NOT NULL,
+  driver         TEXT NOT NULL DEFAULT '',
+  executor       TEXT NOT NULL DEFAULT '',
+  hand_ref       TEXT NOT NULL DEFAULT '',
+  projects       TEXT NOT NULL DEFAULT '[]',
+  capacity       INTEGER NOT NULL DEFAULT 0,
+  active         INTEGER NOT NULL DEFAULT 0,
+  health         TEXT NOT NULL DEFAULT 'unknown',
+  renew_errors   INTEGER NOT NULL DEFAULT 0,
+  last_error     TEXT NOT NULL DEFAULT '',
+  last_seen      REAL NOT NULL,
+  updated_at     TEXT NOT NULL,
+  PRIMARY KEY (owner, runner_id)
+);
+CREATE INDEX IF NOT EXISTS ix_runner_node_seen
+  ON runner_node(owner, last_seen DESC);
+
+CREATE TABLE IF NOT EXISTS runner_kick (
+  owner       TEXT NOT NULL,
+  project     TEXT NOT NULL,
+  seq         INTEGER NOT NULL DEFAULT 0,
+  updated_at  TEXT NOT NULL,
+  PRIMARY KEY (owner, project)
+);
+
 -- 导出簿记:脏行识别的唯一依据(设计 §7.2)。
 -- exported_rev 的含义按实体不同:workitem = revision;record = seq。
 CREATE TABLE IF NOT EXISTS export_state (
@@ -258,6 +315,8 @@ def migrate(conn):
         if "owner" not in columns:
             conn.execute("ALTER TABLE record ADD COLUMN owner TEXT NOT NULL DEFAULT ''")
         conn.execute("CREATE INDEX IF NOT EXISTS ix_rec_owner ON record(owner, seq DESC)")
+    # v3/v4 are additive; SCHEMA_SQL creates runner_execution/runner_node/kick
+    # for both fresh and existing databases before user_version advances.
     if current < SCHEMA_VERSION:
         conn.execute("PRAGMA user_version=%d" % SCHEMA_VERSION)
     conn.commit()
@@ -270,7 +329,8 @@ def reset_init_cache():
         _INITIALIZED.clear()
 
 
-TABLES = ("workitem", "record", "work_lease", "session", "export_state")
+TABLES = ("workitem", "record", "work_lease", "session", "run_event",
+          "runner_execution", "runner_node", "runner_kick", "export_state")
 
 
 def table_counts(conn):

@@ -5,9 +5,11 @@ from __future__ import annotations
 import os
 import time
 
-import gateway_client as GW
-import hitl
-from runlog import RunLog
+from .. import gateway_client as GW
+from .. import hitl
+from ..driver import DriverUnavailable
+from ..models import DriverHealth
+from ..runlog import RunLog
 
 
 TERMINAL_DONE = {"run.completed", "done"}
@@ -16,12 +18,23 @@ TERMINAL_CANCELLED = {"run.cancelled", "run.canceled"}
 HITL_TYPES = {"approval.requested", "clarify.requested"}
 
 
-class DriverUnavailable(RuntimeError):
-    pass
-
-
 def configured(cfg):
     return GW.configured(cfg)
+
+
+def health(cfg):
+    if not configured(cfg):
+        return DriverHealth(False, "Hermes Gateway 未配置")
+    try:
+        observed = GW.health(cfg=cfg)
+    except GW.GatewayError as error:
+        return DriverHealth(False, "%s:%s" % (error.code, error))
+    status = str((observed or {}).get("status") or "").lower()
+    if isinstance(observed, dict) and (observed.get("ok") is False
+                                      or status in {"error", "failed", "unhealthy", "down"}):
+        return DriverHealth(False, "Gateway health 报告 %s" % (status or "ok=false"),
+                            detail=observed)
+    return DriverHealth(True, detail=observed if isinstance(observed, dict) else {})
 
 
 def _cfg_get(cfg, *path, default=None):
@@ -47,14 +60,14 @@ def _event_text(event):
     return ""
 
 
-def _build_prompt(card, context):
+def _build_prompt(card, context, engine="hermes"):
     ctx_text = context.get("context") if isinstance(context, dict) else ""
     title = card.get("title") or (context.get("title") if isinstance(context, dict) else "") or card.get("id")
-    return f"""你是 OC runner 通过 Hermes ACP 执行的一次 card run。
+    return f"""你是 OC runner 通过 {engine} ACP 执行的一次 card run。
 
 规则:
 - 只做本卡 scope 内的事。
-- 不要改 Kanban 控制态;完成/失败由 oc runner 通过 work_signal 回写。
+- 不要直改 Backlog Card 控制态;完成/失败由 oc runner 通过 work_signal 回写。
 - 运行中需要批准、澄清或设计选择时,使用 Hermes/ACP 原生 approval/clarify 机制,不要在普通正文里等待用户。
 - 输出最终结果时给一行 result 和一段可交接给下游卡的 summary。
 
@@ -141,6 +154,52 @@ def _synthetic_hitl_event(observed, gateway_run_id):
     return {"type": typ, "seq": observed.get("cursor") or "status", "run_id": gateway_run_id, "payload": payload}
 
 
+def _checkpoint(card, state, *, gateway_run_id="", cursor=None, pending_request_id=None):
+    writer = card.get("_checkpoint_fn")
+    if callable(writer):
+        handle = {}
+        if gateway_run_id:
+            handle["gateway_run_id"] = gateway_run_id
+        if card.get("_workspace"):
+            handle["workspace"] = card.get("_workspace")
+        return writer(state, external_handle=handle,
+                      cursor=cursor, pending_request_id=pending_request_id)
+    return {}
+
+
+def _resume_gateway(card, cfg, log):
+    """Return an attachable Gateway run id, or empty when cold start is safe."""
+    checkpoint = card.get("_checkpoint")
+    if not isinstance(checkpoint, dict):
+        return "", None
+    handle = checkpoint.get("external_handle")
+    handle = handle if isinstance(handle, dict) else {}
+    gateway_run_id = str(handle.get("gateway_run_id") or "")
+    if not gateway_run_id:
+        return "", None
+    try:
+        current = GW.get_run(gateway_run_id, cfg=cfg)
+    except GW.GatewayNotFound:
+        log.append("recovery.gone", {"gateway_run_id": gateway_run_id})
+        return "", None
+
+    answer = checkpoint.get("pending_answer")
+    status = str((current or {}).get("status") or "").lower()
+    awaiting = status in {"awaiting_approval", "awaiting_clarify", "awaiting_clarification"}
+    if awaiting and isinstance(answer, dict) and not ((answer.get("relay") or {}).get("ok")):
+        request_id = str(answer.get("request_id") or checkpoint.get("pending_request_id") or "")
+        if answer.get("kind") == "permission":
+            choice = {"allow_once": "once", "reject_once": "deny",
+                      "reject_always": "deny"}.get(str(answer.get("option_kind") or ""))
+            if choice and request_id:
+                GW.respond_approval(gateway_run_id, request_id, choice, cfg=cfg)
+        elif request_id and str(answer.get("text") or "").strip():
+            GW.respond_clarify(gateway_run_id, request_id, answer.get("text"), cfg=cfg)
+    log.append("recovery.attached", {"gateway_run_id": gateway_run_id,
+                                     "status": (current or {}).get("status")})
+    return gateway_run_id, checkpoint.get("cursor")
+
+
 def run(card, context, cfg, mcp):
     if not configured(cfg):
         raise DriverUnavailable("Hermes Gateway 未配置")
@@ -150,34 +209,45 @@ def run(card, context, cfg, mcp):
     log = RunLog(_cfg_get(cfg, "runlog", "dir", default="~/.oc/runlogs"),
                  project=project, board=card.get("board"), card_id=card.get("id"),
                  run_id=card.get("run_id"))
-    prompt = _build_prompt(card, context)
+    prompt = _build_prompt(card, context, _cfg_get(cfg, "engine", default="hermes"))
     metadata = {
         "oc": "runner",
         "project": project,
         "board": card.get("board"),
         "card": card.get("id"),
         "kanban_run_id": card.get("run_id"),
+        "execution_id": card.get("execution_id"),
     }
-    started = GW.start_run(
-        prompt,
-        profile=card.get("assignee"),
-        # ★ 工作区来自**这张卡**(`oc_runner.workdir_for` 按卡的项目查出来的),
-        #   而不是配置里的全局一个。改造前是 `gateway.workspace` —— 于是一个
-        #   服务多项目的 runner 会把 A 和 B 的卡跑在**同一个目录**里。
-        #   `gateway.workspace` 降为兜底(单项目部署仍可只配它)。
-        workspace=card.get("workdir") or _cfg_get(cfg, "gateway", "workspace"),
-        model=_cfg_get(cfg, "gateway", "model"),
-        provider=_cfg_get(cfg, "gateway", "provider"),
-        toolsets=_cfg_get(cfg, "gateway", "toolsets", default=[]),
-        metadata=metadata,
-        cfg=cfg,
-    )
-    gateway_run_id = _run_id(started)
+    gateway_run_id, cursor = _resume_gateway(card, cfg, log)
     if not gateway_run_id:
-        raise DriverUnavailable("Gateway start_run 未返回 run_id")
-    log.append("run.started", {"gateway_run_id": gateway_run_id, "card": card})
+        started = GW.start_run(
+            prompt,
+            profile=card.get("assignee"),
+            # ★ 工作区来自**这张卡**(`oc_runner.workdir_for` 按卡的项目查出来的),
+            #   而不是配置里的全局一个。改造前是 `gateway.workspace` —— 于是一个
+            #   服务多项目的 runner 会把 A 和 B 的卡跑在**同一个目录**里。
+            workspace=card.get("workdir") or _cfg_get(cfg, "gateway", "workspace"),
+            model=_cfg_get(cfg, "gateway", "model"),
+            provider=_cfg_get(cfg, "gateway", "provider"),
+            toolsets=_cfg_get(cfg, "gateway", "toolsets", default=[]),
+            metadata=metadata,
+            cfg=cfg,
+        )
+        gateway_run_id = _run_id(started)
+        if not gateway_run_id:
+            raise DriverUnavailable("Gateway start_run 未返回 run_id")
+        cursor = None
+        # ``card`` also carries Core-private callables/events (`_checkpoint_fn`,
+        # `_cancel_event`).  Never serialize the control object itself into a
+        # JSONL log; keep only the stable, non-secret execution identity.
+        log.append("run.started", {
+            "gateway_run_id": gateway_run_id,
+            "card": {key: card.get(key) for key in (
+                "id", "title", "board", "run_id", "project", "assignee",
+                "execution_id", "workdir") if card.get(key) is not None},
+        })
+    _checkpoint(card, "running", gateway_run_id=gateway_run_id, cursor=cursor)
 
-    cursor = None
     seen = set()
     final_text = []
     started_at = time.time()
@@ -185,29 +255,26 @@ def run(card, context, cfg, mcp):
     max_run_seconds = float(_cfg_get(cfg, "gateway", "max_run_seconds", default=3600) or 3600)
 
     while True:
-        alive = mcp.call("work_alive", {
-            "task_id": card.get("id"),
-            "run_id": card.get("run_id"),
-            "board": card.get("board"),
-        })
-        if isinstance(alive, dict) and alive.get("alive") is False:
+        cancel_event = card.get("_cancel_event")
+        if cancel_event is not None and cancel_event.is_set():
             try:
                 GW.cancel_run(gateway_run_id, cfg=cfg)
             except GW.GatewayError as error:
                 log.append("gateway.cancel_failed", {"code": error.code, "message": str(error)})
-            log.append("kanban.cancelled", alive)
-            return {"sig": "cancelled", "gateway_run_id": gateway_run_id, "runlog": log.path}
-
+            try:
+                _checkpoint(card, "cancelled", gateway_run_id=gateway_run_id, cursor=cursor)
+            except DriverUnavailable:
+                pass
+            log.append("supervisor.cancelled", {"reason": "shutdown-or-lease-renew-failed"})
+            return {"sig": "cancelled", "reason": "supervisor cancelled execution",
+                    "gateway_run_id": gateway_run_id, "runlog": log.path}
         if time.time() - started_at > max_run_seconds:
             try:
                 GW.cancel_run(gateway_run_id, cfg=cfg)
             except GW.GatewayError as error:
                 log.append("gateway.cancel_failed", {"code": error.code, "message": str(error)})
             reason = "runner.timeout: Hermes ACP run exceeded %ss" % int(max_run_seconds)
-            mcp.call("work_signal", {
-                "task_id": card.get("id"), "run_id": card.get("run_id"),
-                "sig": "blocked", "reason": reason, "board": card.get("board"),
-            })
+            _checkpoint(card, "terminal", gateway_run_id=gateway_run_id, cursor=cursor)
             log.append("run.timeout", {"reason": reason})
             return {"sig": "blocked", "reason": reason, "gateway_run_id": gateway_run_id, "runlog": log.path}
 
@@ -218,6 +285,7 @@ def run(card, context, cfg, mcp):
             if synthetic:
                 events.append(synthetic)
         cursor = _cursor(observed, cursor)
+        _checkpoint(card, "running", gateway_run_id=gateway_run_id, cursor=cursor)
         fresh = []
         for event in events:
             key = (event.get("run_id") or gateway_run_id, event.get("seq"), event.get("type"))
@@ -233,11 +301,13 @@ def run(card, context, cfg, mcp):
         for event in fresh:
             if str(event.get("type") or "") in HITL_TYPES:
                 request = hitl.request_from_event(event, gateway_run_id=gateway_run_id, card=card)
-                result = hitl.project(mcp, card, request)
-                log.append("hitl.projected", {"request": request, "signal": result})
+                _checkpoint(card, "waiting_human", gateway_run_id=gateway_run_id,
+                            cursor=cursor, pending_request_id=request.get("request_id"))
+                log.append("hitl.requested", {"request": request})
                 return {
                     "sig": "blocked",
                     "reason": "hitl:%s:%s" % (request["kind"], request.get("question") or request["request_id"]),
+                    "hitl_request": request,
                     "gateway_run_id": gateway_run_id,
                     "runlog": log.path,
                 }
@@ -247,12 +317,9 @@ def run(card, context, cfg, mcp):
             text = "\n".join(t for t in final_text if t).strip()
             result = text.splitlines()[-1][:500] if text else "Hermes ACP run completed"
             summary = text[-4000:] if text else result
-            signal = mcp.call("work_signal", {
-                "task_id": card.get("id"), "run_id": card.get("run_id"),
-                "sig": "done", "result": result, "summary": summary, "board": card.get("board"),
-            })
-            log.append("work_signal.done", signal)
-            return {"sig": "done", "result": result, "gateway_run_id": gateway_run_id, "runlog": log.path}
+            _checkpoint(card, "terminal", gateway_run_id=gateway_run_id, cursor=cursor)
+            return {"sig": "done", "result": result, "summary": summary,
+                    "gateway_run_id": gateway_run_id, "runlog": log.path}
         if terminal in {"failed", "cancelled", "canceled"}:
             reason = "Hermes ACP run %s" % terminal
             for event in reversed(fresh):
@@ -260,11 +327,7 @@ def run(card, context, cfg, mcp):
                 if text:
                     reason = text[:500]
                     break
-            signal = mcp.call("work_signal", {
-                "task_id": card.get("id"), "run_id": card.get("run_id"),
-                "sig": "failed", "reason": reason, "board": card.get("board"),
-            })
-            log.append("work_signal.failed", signal)
+            _checkpoint(card, "terminal", gateway_run_id=gateway_run_id, cursor=cursor)
             return {"sig": "failed", "reason": reason, "gateway_run_id": gateway_run_id, "runlog": log.path}
 
         time.sleep(observe_seconds)

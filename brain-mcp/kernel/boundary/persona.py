@@ -47,6 +47,14 @@ DESK = frozenset({
     "desk_mkdir", "desk_move", "desk_trash", "desk_restore",
 })
 
+# Unattended Runner control plane.  These tools do not broaden Card authority:
+# renew/checkpoint are fenced by the same holder+run_id lease, and reads remain
+# principal-scoped.  They live in the Hand surface because Runner is a Hand.
+RUNNER_CONTROL = frozenset({
+    "work_renew", "work_execution_checkpoint", "work_execution_get", "work_executions",
+    "work_runner_heartbeat", "work_runner_nodes", "work_runner_kick",
+})
+
 # ── L2 意图面(含 Project Intent)——这是 brain-mcp 对外的全部意图工具 ─────────────
 # ⚠️ 这个数字此前是 22,而同文件 docstring 写 23 —— 两处**本来就已经对不上**
 #    (2026-08-06 加 work_pending/work_respond 时发现)。现在两处都按 `len(INTENTS)` 校准。
@@ -66,12 +74,12 @@ INTENTS = frozenset({
     #   关注点台账(ADR 0095)也进手面 —— 它是**报告**不是变更,判据见 HAND_WORKITEM_INTENTS。
     "workitem_create", "workitem_get", "workitem_list", "workitem_update",
     "workitem_accept", "workitem_cancel", "workitem_abandon", "workitem_ledger",
-}) | PROJECT_INTENT_INTENTS | DESK
+}) | PROJECT_INTENT_INTENTS | DESK | RUNNER_CONTROL
 
 WORK_INTENTS = frozenset({
     "work_next", "work_context", "work_signal", "work_alive", "work_changes", "work_report",
     "work_pending", "work_respond",
-})
+}) | RUNNER_CONTROL
 LEARN_INTENTS = frozenset({"learn_deposit"})
 RECALL_INTENTS = frozenset({"recall_memory", "recall_notebook", "recall_board"})
 
@@ -282,7 +290,7 @@ HAND_SURFACE = frozenset({
     "work_pending", "work_respond",
     "learn_deposit",
     "recall_memory", "recall_notebook", "recall_board",
-}) | READ_TEAM | HAND_WORKITEM_INTENTS | PLAN_INTENTS | UNDO_INTENTS | HAND_ACCEPT_INTENTS | HAND_HITL_INTENTS | BRAIN_ASK_INTENTS | MEMORY_SPACE | DESK | APPROVAL | ARCHITECTURE | PROJECT_INTENT_READ | TEAM_INTENTS | CONSULT
+}) | RUNNER_CONTROL | READ_TEAM | HAND_WORKITEM_INTENTS | PLAN_INTENTS | UNDO_INTENTS | HAND_ACCEPT_INTENTS | HAND_HITL_INTENTS | BRAIN_ASK_INTENTS | MEMORY_SPACE | DESK | APPROVAL | ARCHITECTURE | PROJECT_INTENT_READ | TEAM_INTENTS | CONSULT
 
 # 降级原语 = 从手面移出的写/家务原始工具,保留旧名,只 cockpit 注册(founder 控制台)。
 # 注:看板只读 list/list_ready/boards/digest 与 my_work 不在此 —— 它们折进 recall_board(persona-aware)。

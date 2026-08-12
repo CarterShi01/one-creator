@@ -89,8 +89,8 @@ Card 一旦在板上(= 某个 `<project>/<unit>` 的 Backlog 里),**与它从哪
 卡(assignee=role,在 <project>/<unit> 板上)
   → ready 由 DAG **现算**(依赖全终态的 To Do)——不是被谁"促"出来的状态
   → assignee 的 hand 字段决定执行体:
-       hand = hermes    ⟹ 等待 Gateway/cron/外部事件明确启动 Role run
-       hand = cc/codex  ⟹ 人在 CC/Codex 里 `/work` **拉租约**
+       hand = hermes    ⟹ Gateway/cron/外部事件明确启动 Role run,或已启用的 `oc run` 拉租约
+       hand = cc/codex  ⟹ 人在 CC/Codex 里 `/work` 拉租约，或显式配置的ACP Runner消费mode-a卡
   → 执行 → work_signal(手自己两段式落终态:先 verify 租约,再写卡)
   → 依赖满足的下一张自动进 ready …… 走完 DAG
 ```
@@ -116,16 +116,27 @@ Card 一旦在板上(= 某个 `<project>/<unit>` 的 Backlog 里),**与它从哪
 信息交互、ambient/personal assistant、团队/流程/基础设施/项目/目标/上下文/
 WorkItem 管理与 notebook 类 Role。数量由 roster 机械验证，不再以手写名单作真相源。
 
-这些 Role 的 `autonomy` 只是运行中的行为界限，不是 scheduler。若需“看见卡就启动”，
-必须另有明示 trigger/runner 设计；当前不存在这条隐式链路。
+这些 Role 的 `autonomy` 只是运行中的行为界限，不是 scheduler。“看见卡就启动”只能由显式启用的
+`oc run` 链路完成，且Brain只放行`mode-a`；未启用Runner时仍不存在隐式调度。
 
-### 2.c — runner 消费(执行体 = 手侧 pull runner)🚧 **计划中,尚未实现**
+### 2.c — runner 消费(执行体 = 手侧 pull runner)✅ **离线实现完成，生产默认关闭**
 
-**当前 `hand: claude-code` / `codex` 的卡必须有人在 CC/Codex 里处理 `/next` 队列才会动。**
-把可自治的 Card 交给明示手侧常驻进程(`oc run`,ACP-first)的决策见
-[ADR 0094](../adr/0094-runner-acp-first-kanban-glue.md),
-实施计划见 [`docs/briefs/ocgo-runner-spec-and-plan.md`](../briefs/ocgo-runner-spec-and-plan.md)。
-**在它落地之前,本节只是一个指针,别按"已经在跑"来推理**;今天的真实路径仍是下面的 2.b。
+顶层`runner/`是实现authority；`team/materialize`只把它以既有`oc run`接口安装到
+`~/.oc/runner/`。Brain的`work_next(automated=true, limit=空闲slot)`在发lease前只放行
+active `mode-a`且满足execution policy的Card。Runner默认global=2、per-project=1，
+Supervisor统一`work_alive/work_renew`与取消，Core统一终态/HITL回写。
+
+每次外部Agent执行在`oc.db.runner_execution`保存execution id、handle、cursor、attempt与人工答复；
+Runner重启先reconcile，同节点重新领卡后优先attach live Gateway，明确404才以已进入Card context的答复
+冷启动。代码任务默认进入每Card detached worktree；脏source/shared workspace均fail-closed。
+
+Hermes Driver可直接使用。`claude-code-acp`/`codex-acp`共用可配置Gateway-v1 adapter，只有所在机器
+显式启用并配置程序化ACP端点才ready；OC不读取、搬运或保存该机CLI登录凭证。Compose已有独立
+`oc-runner-hermes`服务，systemd/Windows入口仍兼容，但`enabled:false`保持默认。生产启用前仍要完成
+真实Gateway长跑、kill/restart、HITL live/dead与超过45分钟续租演练。当前机制与演练矩阵见
+[`automation-runner.md`](automation-runner.md)。决策史见
+[ADR 0094](../adr/0094-runner-acp-first-kanban-glue.md),已有基线的机械见
+[`ocgo-runner-spec-and-plan.md`](../briefs/ocgo-runner-spec-and-plan.md)。
 
 ### 2.b — 外部手 profile 消费(执行体 = 人驱动的 CC)
 

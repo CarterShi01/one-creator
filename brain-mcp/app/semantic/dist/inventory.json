@@ -1,10 +1,10 @@
 {
   "cockpit_revision": "sha256:e53ddc1a07b012900890e3c8bc41dd2b9114a830aaa8085b0c59b34f1bc8c53b",
   "counts": {
-    "brain_tools": 115,
+    "brain_tools": 122,
     "cockpit_nav_keys": 13,
     "commands": 10,
-    "current_design": 63,
+    "current_design": 64,
     "panel_routes": 18,
     "semantic_cards": 29
   },
@@ -112,10 +112,17 @@
       "work_alive",
       "work_changes",
       "work_context",
+      "work_execution_checkpoint",
+      "work_execution_get",
+      "work_executions",
       "work_next",
       "work_pending",
+      "work_renew",
       "work_report",
       "work_respond",
+      "work_runner_heartbeat",
+      "work_runner_kick",
+      "work_runner_nodes",
       "work_signal",
       "workitem_abandon",
       "workitem_accept",
@@ -155,6 +162,7 @@
     ],
     "current_design": [
       "ask-command.md",
+      "automation-runner.md",
       "brain-home.md",
       "brain-mcp-architecture.md",
       "capability-map.md",
@@ -294,5 +302,5 @@
     ]
   },
   "schema_version": 1,
-  "source_revision": "sha256:58a39e25aee72804889809b0ad7b6a30853447333e13cea27acf8f704c33a536"
+  "source_revision": "sha256:0db44a5a23d2a90c977466dd121c0ea54982699b6222733c1a576b2a31f5a925"
 }

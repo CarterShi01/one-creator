@@ -17,13 +17,15 @@ import tempfile
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 REPO = os.path.dirname(os.path.dirname(HERE))
-RUNNER = os.path.join(REPO, "team", "materialize", "client", "runner")
+RUNNER = os.path.join(REPO, "runner")
 sys.path.insert(0, RUNNER)
 
-import mcp_client as MC  # noqa: E402
-import oc_runner as R  # noqa: E402
-from drivers import hermes_acp  # noqa: E402
-import gateway_client as GW  # noqa: E402
+from oc_runner import cli as R  # noqa: E402
+from oc_runner import mcp_client as MC  # noqa: E402
+from oc_runner.drivers import hermes_acp  # noqa: E402
+from oc_runner.drivers import process_json as PROCESS  # noqa: E402
+from oc_runner import gateway_client as GW  # noqa: E402
+from oc_runner import registry as REGISTRY  # noqa: E402
 
 _results = []
 
@@ -148,9 +150,15 @@ def main():
             self.calls = 0
 
         def call(self, tool, arguments=None):
+            if tool == "work_executions":
+                return {"ok": True, "count": 0, "executions": []}
+            if tool == "work_runner_heartbeat":
+                return {"ok": True, "kicks": {"one-creator": 0}}
             self.calls += 1
             assert tool == "work_next"
-            assert arguments == {"project": "one-creator"}
+            assert arguments == {
+                "project": "one-creator", "automated": True, "limit": 1,
+                "runner_id": R.runner_identity({}), "claim": False}
             return {
                 "principal": "principal://carter",
                 "awaiting": [
@@ -201,10 +209,85 @@ def main():
     # 7) W3/W4/W5:executor 映射、预算闸、未来 driver 插槽显式降级
     check("W3 work_next args 按 driver 带 executor=hermes",
           R._work_next_args({"driver": "hermes-acp"}, "one-creator") == {
-              "project": "one-creator", "executor": "hermes"})
+              "project": "one-creator", "automated": True, "limit": 1,
+              "runner_id": R.runner_identity({}), "executor": "hermes"})
     check("W5 future driver 只保留 executor 映射,执行仍显式降级",
           R._work_next_args({"driver": "codex-acp"}, "one-creator") == {
-              "project": "one-creator", "executor": "codex"})
+              "project": "one-creator", "automated": True, "limit": 1,
+              "runner_id": R.runner_identity({}), "executor": "codex"})
+    cc_driver = REGISTRY.get("claude-code-acp")
+    check("CC ACP lane 已实现但未配置时 fail-closed",
+          cc_driver.descriptor.runnable and not cc_driver.health({}).ready)
+    live_lane = {"drivers": {"claude-code-acp": {
+        "enabled": True, "transport": "gateway-v1",
+        "gateway": {"url": "http://127.0.0.1:8643"}}}}
+    check("CC ACP lane 配置闭集只在显式 opt-in 后成立",
+          cc_driver.configured(live_lane))
+    old_health = hermes_acp.GW.health
+    hermes_acp.GW.health = lambda **_kw: {"status": "ok"}
+    try:
+        lane_ready = cc_driver.health(live_lane).ready
+    finally:
+        hermes_acp.GW.health = old_health
+    check("CC ACP lane 领卡前还必须通过 Gateway 实时健康检查", lane_ready)
+    check("Codex ACP lane 同样默认 fail-closed",
+          not REGISTRY.get("codex-acp").health({}).ready)
+
+    # Stable non-interactive process lanes are distinct from ACP endpoints.
+    codex_process = REGISTRY.get("codex-exec")
+    claude_process = REGISTRY.get("claude-code-print")
+    codex_lane = {"drivers": {"codex-exec": {
+        "enabled": True, "transport": "process-json-v1", "binary": "codex",
+        "sandbox": "workspace-write", "approve_for_me": False}}}
+    claude_lane = {"drivers": {"claude-code-print": {
+        "enabled": True, "transport": "process-json-v1", "binary": "claude",
+        "permission_mode": "dontAsk", "allowed_tools": ["Read", "Edit"]}}}
+    check("Codex exec/Claude print 是独立显式opt-in Driver",
+          codex_process.configured(codex_lane)
+          and claude_process.configured(claude_lane)
+          and not codex_process.configured({}) and not claude_process.configured({}))
+    codex_command = codex_process._command(
+        {"workdir": "/tmp/work", "assignee": "dev"}, codex_lane, "do it")
+    claude_command = claude_process._command(
+        {"workdir": "/tmp/work", "assignee": "dev"}, claude_lane, "do it")
+    check("Codex lane只调用稳定exec JSON接口并显式workspace-write",
+          codex_command[:3] == ["codex", "exec", "--json"]
+          and "--sandbox" in codex_command and "workspace-write" in codex_command
+          and "--approve-for-me" not in codex_command)
+    codex_review_command = codex_process._command(
+        {"workdir": "/tmp/work"}, {"drivers": {"codex-exec": {
+            "enabled": True, "transport": "process-json-v1", "binary": "codex",
+            "approve_for_me": True}}}, "do it")
+    check("Codex approve-for-me opt-in 与显式sandbox互斥",
+          "--approve-for-me" in codex_review_command
+          and "--sandbox" not in codex_review_command)
+    check("Claude lane只调用print stream-json接口且不操作TUI",
+          claude_command[:4] == ["claude", "-p", "--output-format", "stream-json"]
+          and "--permission-mode" in claude_command)
+    check("process JSON事件归一化并提取可恢复session",
+          PROCESS._session_id("codex", {"type": "thread.started", "thread_id": "th1"}) == "th1"
+          and PROCESS._session_id("claude-code", {"session_id": "s1"}) == "s1"
+          and PROCESS._event_text("codex", {"type": "item.completed", "item": {
+              "type": "agent_message", "text": "done"}}) == "done"
+          and PROCESS._terminal("codex", {"type": "turn.completed"}) == "done"
+          and PROCESS._terminal("claude-code", {"type": "result",
+                                                 "permission_denials": [{}]}) == "blocked")
+    old_anthropic, old_openai = os.environ.get("ANTHROPIC_API_KEY"), os.environ.get("OPENAI_API_KEY")
+    os.environ["ANTHROPIC_API_KEY"] = "must-not-leak"
+    os.environ["OPENAI_API_KEY"] = "must-not-leak"
+    try:
+        process_env_clean = ("ANTHROPIC_API_KEY" not in claude_process._env(claude_lane)
+                             and "OPENAI_API_KEY" not in codex_process._env(codex_lane))
+    finally:
+        if old_anthropic is None:
+            os.environ.pop("ANTHROPIC_API_KEY", None)
+        else:
+            os.environ["ANTHROPIC_API_KEY"] = old_anthropic
+        if old_openai is None:
+            os.environ.pop("OPENAI_API_KEY", None)
+        else:
+            os.environ["OPENAI_API_KEY"] = old_openai
+    check("本机登录态lane默认剥离provider API key环境变量", process_env_clean)
 
     class ControlMcp:
         def __init__(self, expected_args):
@@ -214,6 +297,10 @@ def main():
         def call(self, tool, arguments=None):
             arguments = arguments or {}
             self.calls.append((tool, arguments))
+            if tool == "work_executions":
+                return {"ok": True, "count": 0, "executions": []}
+            if tool == "work_runner_heartbeat":
+                return {"ok": True, "kicks": {"one-creator": 0}}
             if tool == "work_next":
                 assert arguments == self.expected_args
                 return {"awaiting": [{"id": "tb", "board": "wi_x", "run_id": "rb", "title": "budget"}]}
@@ -223,28 +310,26 @@ def main():
                 return {"ok": True, "sig": arguments["sig"]}
             raise AssertionError(tool)
 
-    budget_mcp = ControlMcp({"project": "one-creator", "executor": "hermes"})
+    budget_mcp = ControlMcp(None)
     R.loop({"projects": ["one-creator"], "driver": "hermes-acp",
             "poll": {"idle_seconds": 1, "max_backoff_seconds": 2},
             "limits": {"weekly_session_minutes": 0},
             "runlog": {"dir": os.path.join(tmp, "runlogs"), "keep_days": 30}},
            budget_mcp, once=True)
-    budget_signals = [c for c in budget_mcp.calls if c[0] == "work_signal"]
-    check("W4 budget exceeded → 上浮 blocked,不进入 work_context",
-          budget_signals and budget_signals[-1][1]["reason"].startswith("runner.budget_exceeded")
-          and not any(c[0] == "work_context" for c in budget_mcp.calls),
+    check("W4 budget exceeded → 领卡前拒绝,不制造租约或 blocked 卡",
+          not any(c[0] in {"work_next", "work_signal", "work_context"}
+                  for c in budget_mcp.calls),
           budget_mcp.calls)
 
-    future_mcp = ControlMcp({"project": "one-creator", "executor": "claude-code"})
+    future_mcp = ControlMcp(None)
     R.loop({"projects": ["one-creator"], "driver": "claude-code-acp",
             "poll": {"idle_seconds": 1, "max_backoff_seconds": 2},
             "limits": {"weekly_session_minutes": 600},
             "runlog": {"dir": os.path.join(tmp, "runlogs"), "keep_days": 30}},
            future_mcp, once=True)
-    future_signals = [c for c in future_mcp.calls if c[0] == "work_signal"]
-    check("W5 future driver → 明确 blocked,不偷偷用 legacy CLI",
-          future_signals and future_signals[-1][1]["reason"].startswith("runner.driver_future")
-          and not any(c[0] == "work_context" for c in future_mcp.calls),
+    check("W5 future driver → 领卡前 fail-closed,不偷偷用 legacy CLI",
+          not any(c[0] in {"work_next", "work_signal", "work_context"}
+                  for c in future_mcp.calls),
           future_mcp.calls)
 
     # 8) W1: hermes-acp driver completed → work_signal(done) + runlog
@@ -280,15 +365,24 @@ def main():
                 "runlog": {"dir": os.path.join(tmp, "runlogs"), "keep_days": 30}}
     try:
         outcome = hermes_acp.run({"id": "t3", "title": "third", "board": "wi_x",
-                                  "run_id": "r3", "assignee": "team-consult"},
+                                  "run_id": "r3", "assignee": "team-consult",
+                                  "_core_private": object()},
                                  {"context": "do the thing"}, cfg_exec, exec_mcp)
     finally:
         hermes_acp.GW.start_run, hermes_acp.GW.observe_run = old_start, old_observe
         hermes_acp.configured = old_configured
+    check("Driver completed 只返归一 outcome,不直接写 Brain",
+          outcome["sig"] == "done" and not any(c[0] == "work_signal" for c in exec_mcp.calls),
+          exec_mcp.calls)
+    finalized = R._finalize_outcome(exec_mcp,
+                                    {"id": "t3", "board": "wi_x", "run_id": "r3"}, outcome)
     signal_calls = [c for c in exec_mcp.calls if c[0] == "work_signal"]
-    check("W1 completed → work_signal(done)", outcome["sig"] == "done"
+    check("Runner Core 统一 work_signal(done)", finalized["sig"] == "done"
           and signal_calls[-1][1]["sig"] == "done", signal_calls)
     check("W1 completed → runlog 写盘", os.path.isfile(outcome["runlog"]), outcome.get("runlog"))
+    check("runlog 不序列化Core私有控制对象且权限为0600",
+          stat.S_IMODE(os.stat(outcome["runlog"]).st_mode) == 0o600,
+          oct(stat.S_IMODE(os.stat(outcome["runlog"]).st_mode)))
 
     # 9) W2: approval.requested → kanban_comment + work_signal(blocked)
     old_start, old_observe = hermes_acp.GW.start_run, hermes_acp.GW.observe_run
@@ -309,6 +403,7 @@ def main():
         hermes_acp.GW.start_run, hermes_acp.GW.observe_run = old_start, old_observe
         hermes_acp.configured = old_configured
     comments = [c for c in hitl_mcp.calls if c[0] == "kanban_comment"]
+    R._finalize_outcome(hitl_mcp, {"id": "t4", "board": "wi_x", "run_id": "r4"}, outcome2)
     blocks = [c for c in hitl_mcp.calls if c[0] == "work_signal"]
     # ★ 2026-08-06 断言换契约(不是删):runner **不再自己拼 marker 评论** ——
     #   格式与状态机收进大脑侧 `domains/execution/pending.py`(那边由 selftest_pending 守)。
@@ -341,6 +436,8 @@ def main():
     finally:
         hermes_acp.GW.start_run, hermes_acp.GW.observe_run = old_start, old_observe
         hermes_acp.configured = old_configured
+    R._finalize_outcome(synthetic_mcp,
+                        {"id": "t5", "board": "wi_x", "run_id": "r5"}, outcome3)
     synthetic_asks = [c for c in synthetic_mcp.calls if c[0] == "work_signal"]
     check("W2 awaiting-only → 仍合成待人项(不无限等待)",
           outcome3["sig"] == "blocked"
@@ -357,6 +454,65 @@ def main():
     except GW.GatewayInvalid:
         always_rejected = True
     check("Gateway approval 不放行 always", always_rejected)
+
+    # 11) Gateway 已终结、Brain 收卡那一跳瞬断时，只重交终态，不重跑 Agent。
+    replay_cfg = {"projects": {"one-creator": tmp}, "driver": "hermes-acp",
+                  "workspace": {"isolation": "shared", "allow_shared": True}}
+    replay_runner_id = R.runner_identity(replay_cfg)
+    previous = {
+        "execution_id": "exec_terminal", "state": "terminal", "driver": "hermes-acp",
+        "runner_id": replay_runner_id, "cursor": "9", "pending_request_id": None,
+        "external_handle": {
+            "gateway_run_id": "gw_terminal",
+            "terminal_outcome": {"sig": "done", "result": "already done",
+                                 "summary": "durable handoff", "gateway_run_id": "gw_terminal"},
+        },
+    }
+
+    class ReplayMcp:
+        def __init__(self):
+            self.calls = []
+
+        def call(self, tool, arguments=None):
+            arguments = arguments or {}
+            self.calls.append((tool, arguments))
+            if tool == "work_context":
+                return {"context": "must not be re-executed"}
+            if tool == "work_execution_get":
+                return {"ok": True, "execution": previous}
+            if tool == "work_execution_checkpoint":
+                return {"ok": True, "execution": dict(previous, state=arguments["state"])}
+            if tool == "work_signal":
+                return {"ok": True, "sig": arguments["sig"]}
+            raise AssertionError(tool)
+
+    replay_mcp = ReplayMcp()
+    old_driver_run = hermes_acp.run
+    driver_runs = []
+
+    def forbidden_rerun(*_args, **_kwargs):
+        driver_runs.append(True)
+        raise AssertionError("terminal external execution must not rerun")
+
+    hermes_acp.run = forbidden_rerun
+    try:
+        replayed = R._run_card(
+            replay_cfg, replay_mcp,
+            {"id": "t-terminal", "title": "terminal", "board": "wi_x", "run_id": "r9"},
+            "one-creator")
+    finally:
+        hermes_acp.run = old_driver_run
+    replay_signals = [args for tool, args in replay_mcp.calls if tool == "work_signal"]
+    replay_checkpoints = [args for tool, args in replay_mcp.calls
+                          if tool == "work_execution_checkpoint"]
+    check("终态检查点恢复只重试 work_signal，Driver 零重跑",
+          replayed.get("sig") == "done" and not driver_runs and len(replay_signals) == 1,
+          (driver_runs, replay_mcp.calls))
+    check("重交终态仍带 runner_id，且在 signal 前先持久化 terminal outcome",
+          replay_signals[0].get("runner_id") == replay_runner_id
+          and replay_checkpoints[-1]["state"] == "terminal"
+          and replay_checkpoints[-1]["external_handle"]["terminal_outcome"]["result"] == "already done",
+          (replay_checkpoints, replay_signals))
 
     # 收尾
     R.CONFIG_PATH = old["CONFIG_PATH"]

@@ -65,7 +65,7 @@ last_reconciled: "2026-08-11"
 
 → (a) 不需要独立步骤(惰性投影 / `--fresh(别名 --refresh)`);(b) 用默认+flag+幂等 no-op 消化。机器级就此不再是用户面的"接入步骤"。
 
-> 🚧 **计划中(ADR 0094):手侧 runner 随 bundle 无条件铺开,但默认关。**
+> ✅ **已落地(ADR 0094):手侧 runner 随 bundle 无条件铺开,但默认关。**
 > `oc run`(pull runner)会作为 (a) 类声明投影的一部分落到 `~/.oc/runner/`,
 > 并写一份 `enabled: false` 的 `~/.oc/runner.yaml`。**接入流程不因此多一步** ——
 > 判据是「一个默认关闭的组件不该增加接入步数;装了没开与没装,对用户是同一种体验」。

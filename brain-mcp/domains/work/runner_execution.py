@@ -1,0 +1,168 @@
+"""Durable checkpoints for external Runner executions."""
+
+from __future__ import annotations
+
+import json
+import os
+import time
+
+import oc_store
+
+
+ACTIVE_STATES = frozenset({"starting", "running", "waiting_human", "recovering"})
+STATES = ACTIVE_STATES | frozenset({"terminal", "cancelled", "lost"})
+
+
+def _conn():
+    override = os.environ.get("OC_LEASE_DB")
+    path = os.path.abspath(os.path.expanduser(override)) if override else None
+    return oc_store.connect_closing(path)
+
+
+def _now():
+    return time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime())
+
+
+def _json(value, default):
+    try:
+        parsed = json.loads(value) if value else default
+    except (TypeError, ValueError):
+        parsed = default
+    return parsed
+
+
+def _row(row):
+    if row is None:
+        return None
+    return {
+        "execution_id": row["execution_id"], "board": row["board"],
+        "card_id": row["card_id"], "runner_id": row["runner_id"],
+        "driver": row["driver"], "executor": row["executor"],
+        "claim_run_id": row["claim_run_id"], "state": row["state"],
+        "external_handle": _json(row["external_handle"], {}),
+        "cursor": row["cursor"], "pending_request_id": row["pending_request_id"],
+        "pending_answer": _json(row["pending_answer"], None),
+        "attempt_no": int(row["attempt_no"] or 1),
+        "started_at": row["started_at"], "updated_at": row["updated_at"],
+    }
+
+
+def checkpoint(*, execution_id, board, card_id, owner, runner_id, driver, executor,
+               claim_run_id, state, external_handle=None, cursor=None,
+               pending_request_id=None):
+    if state not in STATES:
+        return {"ok": False, "error": "invalid-state", "allowed": sorted(STATES)}
+    required = (execution_id, board, card_id, owner, runner_id, driver, executor)
+    if not all(str(value or "").strip() for value in required):
+        return {"ok": False, "error": "missing-execution-identity"}
+    now = _now()
+    encoded_handle = json.dumps(external_handle or {}, ensure_ascii=False, sort_keys=True)
+    with _conn() as conn:
+        with oc_store.txn(conn):
+            old = conn.execute(
+                "SELECT board,card_id,owner,runner_id,driver,executor,claim_run_id,state,attempt_no,"
+                "pending_request_id,pending_answer FROM runner_execution WHERE execution_id=?",
+                (execution_id,)).fetchone()
+            if old is None:
+                conn.execute(
+                    "INSERT INTO runner_execution(execution_id,board,card_id,owner,runner_id,driver,"
+                    "executor,claim_run_id,state,external_handle,cursor,pending_request_id,attempt_no,"
+                    "started_at,updated_at) VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)",
+                    (execution_id, board, card_id, owner, runner_id, driver, executor,
+                     str(claim_run_id or ""), state, encoded_handle,
+                     str(cursor) if cursor is not None else None, pending_request_id, 1, now, now))
+            else:
+                immutable = ("board", "card_id", "owner", "runner_id", "driver", "executor")
+                expected = (board, card_id, owner, runner_id, driver, executor)
+                if any(str(old[key]) != str(value) for key, value in zip(immutable, expected)):
+                    return {"ok": False, "error": "execution-identity-conflict"}
+                changed_run = str(old["claim_run_id"] or "") != str(claim_run_id or "")
+                attempt = int(old["attempt_no"] or 1) + (1 if changed_run else 0)
+                # A new pending request invalidates any answer to the previous one.
+                clear_answer = (pending_request_id and
+                                str(pending_request_id) != str(old["pending_request_id"] or ""))
+                consumed_answer = (state in {"running", "terminal", "cancelled", "lost"}
+                                   and pending_request_id is None
+                                   and old["pending_answer"] is not None)
+                conn.execute(
+                    "UPDATE runner_execution SET claim_run_id=?,state=?,external_handle=?,cursor=?,"
+                    "pending_request_id=?,pending_answer=?,attempt_no=?,updated_at=? WHERE execution_id=?",
+                    (str(claim_run_id or ""), state, encoded_handle,
+                     str(cursor) if cursor is not None else None, pending_request_id,
+                     None if (clear_answer or consumed_answer) else old["pending_answer"],
+                     attempt, now, execution_id))
+        row = conn.execute("SELECT * FROM runner_execution WHERE execution_id=?",
+                           (execution_id,)).fetchone()
+    return {"ok": True, "execution": _row(row)}
+
+
+def latest(board, card_id, owner):
+    with _conn() as conn:
+        row = conn.execute(
+            "SELECT * FROM runner_execution WHERE board=? AND card_id=? AND owner=?"
+            " ORDER BY updated_at DESC, rowid DESC LIMIT 1", (board, card_id, owner)).fetchone()
+    return _row(row)
+
+
+def list_active(owner, runner_id=None, limit=100):
+    sql = ("SELECT * FROM runner_execution WHERE owner=? AND state IN (?,?,?,?)")
+    args = [owner, *sorted(ACTIVE_STATES)]
+    if runner_id:
+        sql += " AND runner_id=?"
+        args.append(runner_id)
+    sql += " ORDER BY updated_at ASC LIMIT ?"
+    args.append(max(1, min(500, int(limit or 100))))
+    with _conn() as conn:
+        rows = conn.execute(sql, args).fetchall()
+    return [_row(row) for row in rows]
+
+
+def resolve_pending(board, card_id, request_id, answer):
+    """Attach the durable human answer to the matching waiting checkpoint."""
+    now = _now()
+    encoded = json.dumps(answer or {}, ensure_ascii=False, sort_keys=True)
+    with _conn() as conn:
+        with oc_store.txn(conn):
+            cur = conn.execute(
+                "UPDATE runner_execution SET pending_answer=?,updated_at=?"
+                " WHERE board=? AND card_id=? AND pending_request_id=?"
+                " AND state='waiting_human'",
+                (encoded, now, board, card_id, str(request_id)))
+    return int(cur.rowcount or 0)
+
+
+def acknowledge_terminal(board, card_id, owner, runner_id, claim_run_id):
+    """Clear the retry-only terminal outcome after Brain accepted the Card terminal.
+
+    Runner persists ``external_handle.terminal_outcome`` *before* ``work_signal`` so
+    a transport failure can be retried without re-running the external Agent.  Once
+    the fenced Card mutation succeeds, retaining that payload would be dangerous:
+    an intentionally reopened Card gets a new claim and must not inherit an old
+    delivery.  Match the exact owner/Runner/claim tuple and keep the remaining
+    recovery evidence (Gateway handle and workspace).
+    """
+    now = _now()
+    with _conn() as conn:
+        with oc_store.txn(conn):
+            row = conn.execute(
+                "SELECT execution_id,external_handle FROM runner_execution"
+                " WHERE board=? AND card_id=? AND owner=? AND runner_id=?"
+                " AND claim_run_id=? AND state='terminal'"
+                " ORDER BY updated_at DESC,rowid DESC LIMIT 1",
+                (board, card_id, owner, runner_id, str(claim_run_id or ""))).fetchone()
+            if row is None:
+                return 0
+            handle = _json(row["external_handle"], {})
+            if not isinstance(handle, dict) or "terminal_outcome" not in handle:
+                return 0
+            handle.pop("terminal_outcome", None)
+            cur = conn.execute(
+                "UPDATE runner_execution SET external_handle=?,updated_at=?"
+                " WHERE execution_id=?",
+                (json.dumps(handle, ensure_ascii=False, sort_keys=True), now,
+                 row["execution_id"]))
+    return int(cur.rowcount or 0)
+
+
+__all__ = ["ACTIVE_STATES", "STATES", "checkpoint", "latest", "list_active",
+           "resolve_pending", "acknowledge_terminal"]

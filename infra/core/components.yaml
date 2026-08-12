@@ -134,6 +134,17 @@ components:
       state_store: provider.hermes.home
       business_write_via: brain-mcp
       forbidden_authorities: [brain, business-orchestrator, workitem, backlog-card-dag, oc-memory, storage]
+  - name: oc-runner-hermes
+    layer: compose
+    area: execution
+    category: mechanism
+    domain: scheduling
+    declared_in: docker-compose.yml
+    critical: false
+    # Runner 随产品铺装但默认 disabled；用 container probe 会把未授权启用误报成故障。
+    doctor: { check: "path:runner/oc_runner.py" }
+    recovery: { how: "恢复 runner/ 与独立 Runner Home；配置 Brain token/Gateway/workdir 后再显式 enabled", data: "runner.yaml/state/runlog/worktree 在独立 Runner Home；业务真相在 Brain" }
+    presence: "installed，默认 disabled；启用后以独立 oc-runner-hermes 容器消费 mode-a Card"
   - name: hermes-webui
     layer: compose
     area: agent-provider

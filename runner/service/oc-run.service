@@ -7,7 +7,7 @@
 # systemd 按 Restart=on-failure 不会重跑一个正常退出的进程。
 
 [Unit]
-Description=OC run —— 手侧 pull runner(ADR 0094;Kanban 领卡 → Hermes ACP 执行 → 回写)
+Description=OC run —— 手侧 pull runner(ADR 0094;Brain/Backlog 领卡 → ACP Driver 执行 → 回写)
 Documentation=https://github.com/oc/one-creator/blob/master/docs/adr/0094-runner-acp-first-kanban-glue.md
 After=network-online.target
 Wants=network-online.target
@@ -18,6 +18,8 @@ EnvironmentFile=-%h/.oc/runner.env
 ExecStart=/usr/bin/env python3 %h/.oc/runner/oc_runner.py start
 Restart=on-failure
 RestartSec=30
+TimeoutStopSec=45
+KillMode=control-group
 StandardOutput=journal
 StandardError=journal
 

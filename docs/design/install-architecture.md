@@ -3,8 +3,8 @@ doc: design
 title: "安装与分发平面 — Team 编译与分发 · oc 客户端动词 · materialize API"
 status: current
 canon: install-distribution
-adrs: ["0055", "0040", "0013", "0007", "0034", "0036", "0064"]
-last_reconciled: "2026-08-08"
+adrs: ["0094", "0055", "0040", "0013", "0007", "0034", "0036", "0064"]
+last_reconciled: "2026-08-12"
 ---
 
 # 安装与分发平面(install plane)
@@ -18,7 +18,7 @@ last_reconciled: "2026-08-08"
 ## 0. 一页结论
 
 - **心智模型:client–server 产品,不是"仓库+脚本"。** 脑 = 编译器 + 分发服务器(装备从脑拉,与手连脑同一条信任线);手侧 = 一个哑客户端 `oc`(单文件,零 repo 依赖)。**git 退回它该在的位置——声明的版本控制(创始人侧),不再兼职运输队。**
-- **UX 契约:partner 已登录 CC/Codex 桌面端为前提,则上手 = 一行 curl 装 `oc` + 一句 `oc join`。** 终生只有三个动词:`join`(接入项目)/ `sync`(声明变了刷新)/ `doctor`(自检)。founder 本机走同一流程(脑=localhost),**无本地/远程分支**。
+- **UX 契约:partner 已登录 CC/Codex 桌面端为前提,则上手 = 一行 curl 装 `oc` + 一句 `oc join`。** 日常接入仍只有三个主动作:`join`(接入项目)/ `sync`(声明变了刷新)/ `doctor`(自检)；另有可选、默认关闭的 `oc run` 服务命名空间管理自动化Runner。founder本机走同一流程(脑=localhost),**无本地/远程分支**。
 - **引擎库化:materialize 变成真正的库,开一扇门 `api`,全仓消费者(team-ops/brain-mcp/e2e/gateway)一律走门**,杀掉 `sys.path.insert` 硬捅 ×6、subprocess 调脚本、硬编码内部路径 ×20+ 这三类病灶。
 - **安装终态逐字节不变(铁律)**:本次只重构"怎么送达、怎么封装",**不动内部使用逻辑**(squad/gate/热加载/enable-disable = 踩坑定型方案,ADR 0038/0039/0040 语义原样继承)。验收 = apply 产物 `diff -r` 为空。
 
@@ -48,9 +48,10 @@ $ oc join
 | **`oc join [slug]`** | 接入本项目:建锚 + registry + board + 惰性确保机器前置(拉 bundle → apply) | = `oc-init`(ADR 0040 动词一) |
 | **`oc sync`** | 声明变了刷新 env(对比脑端 manifest 版本,已最新则 no-op) | = `oc-init --fresh`(动词二) |
 | **`oc doctor`** | 自检:脑连接 / 手检测 / 版本戳漂移 / MCP 注册 | 新增(收拢散装验证) |
-| ~~`oc run`~~ | **不进 v1**(见 §8):plain `claude` 即产品体验;`oc-cc.sh` 留 founder 工具箱 | — |
+| **`oc run <install|start|once|status|logs>`** | 安装/运行可选手侧pull Runner；复用这台机器自己的登录态、workdir与Driver，默认`enabled:false` | ADR 0094 · [`automation-runner.md`](automation-runner.md) |
 
 - **配团队不在安装里**:`oc join` 只铺 substrate(命令/hooks/机制/连接),角色/能力由 `/do` 流程按项目需要顺手开启(command-surface §1)——**install ≠ configure**。
+- **装Runner也不等于开Runner**:`oc join/sync`可随bundle无条件铺Runner制品，真正自动领卡仍要求本机`runner.yaml enabled:true`与WorkItem自动化门禁同时成立。
 - session-start hook 对比脑端 manifest 版本(替代对比 git HEAD),落后 → 提示 `oc sync`。
 - 登录纪律不变:**永远用自己账号,绝不拷他人 `.credentials.json`**(封号线,见 [[oauth-haiku-shim-caused-account-ban]])。
 
@@ -229,7 +230,10 @@ team/
 ## 8. 范围 / 非目标
 
 - **非目标**:team-ops / eval / reference 的目录与职责(三者正交,team-layout §2.1);内部使用逻辑(squad/gate/热加载);角色/资源声明协议(team-core-protocol);A2A/投影语法(team-meta-model)。
-- **已决(2026-07-02)**:① 分发端点 = brain-mcp 只读 GET 路由;② `oc run` **不进 v1**(动词表守 join/sync/doctor 三个;plain `claude`/`codex` 即产品体验,不造第二种启动方式;`oc-cc.sh` 原样留 founder 侧工具箱,真高频再产品化)。
+- **分发端点决策不变(2026-07-02)**:bundle由brain-mcp只读GET路由分发。
+- **`oc run`结论已被后续事实取代(2026-08-06,ADR 0094)**:它已经作为可选服务命名空间进入`oc`，但不取代plain `claude`/`codex`交互体验。`join/sync/doctor`仍是接入三主动作，`run`只管理无人值守消费。
+- **源码归属与安装归属分开**:Runner Core已在顶层`runner/`，Team materialize仍把它编进同一bundle并装到`~/.oc/runner/`。该迁移保持命令、配置、服务名、默认关闭与本机登录态复用，见[`automation-runner.md`](automation-runner.md) §1.3。
+- **本机登录态不进bundle**:用户在哪台已登录CC/Codex的机器启用相应Driver，Runner就复用那台机器自己的程序化凭证与workdir；Brain和分发服务器都不接触凭证。
 
 ## 9. 代码锚点
 

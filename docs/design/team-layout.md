@@ -5,7 +5,7 @@ status: current
 canon: team-layout
 summary: "team/ 的目录结构:一源 core/ + 确定性编译器 materialize/(api 门 → model → compile → install,外围 serve/state/client/tests)+ team-builder 的治理工具箱 team-ops/ + 验证闸 eval/ + 只挖不跑的 reference/;三者正交靠『答哪个问题』判,不靠目录名对齐;边界铁律 = team 是设计时、brain-mcp 是运行时"
 adrs: ["0016", "0034", "0036", "0047", "0048", "0021", "0039", "0055", "0099"]
-last_reconciled: "2026-08-08"
+last_reconciled: "2026-08-12"
 ---
 
 > 📌 **命名换算(ADR 0099,2026-08-08)**:本章旧称的统一资源注册表 `resources.yaml` 已从 team 搬出、升级为**全局能力目录** `team/core/catalog.yaml`(122 条);schema 同步为 `team/core/catalog.schema.json`。语义一字未改 —— Team 从此只留 role/profile/binding。
@@ -114,7 +114,7 @@ team/                    # team-as-code · 一源 + 确定性编译器 + agent �
 │   ├── install/         #   部署:install-team.sh · oc-init.sh
 │   ├── serve/           #   分发服务(ADR 0055):build_bundle · bundle_server
 │   ├── state/           #   运行态路径/账本:oc_paths · oc_usage
-│   ├── client/          #   oc 客户端前门
+│   ├── client/          #   oc 客户端薄前门（Runner源码已在顶层runner/）
 │   └── tests/           #   selftest_bundle 等
 ├── team-ops/            # 治理 team-builder 的 9 步生命链路(pipeline/{discover,evaluate,vet,apply} · mcp/ · methodology/ · routing/ · recommend/)
 ├── eval/                # 验证 交付物独立真值核验(validators/)
@@ -134,6 +134,27 @@ team/                    # team-as-code · 一源 + 确定性编译器 + agent �
 
 > ✅ **遗留空壳已清干净**(2026-08-08 实测):`materialize/{resolve,assemble,views,render}/` 与
 > `team/{scripts,discuss,bridge}/` 全部不存在。读到旧文档里的这些路径,一律按 §4 的映射表换算。
+
+### 3.1 顶层`runner/`已抽离；materialize只运输
+
+历史 `team/materialize/client/runner/` 曾存放`oc run`实现，因为Runner最初作为随CC/Codex bundle
+铺到手侧的轻量附件，直接复用了materialize分发链。该实现现已迁到顶层`runner/`并删除旧副本。
+
+Runner现已包含Supervisor、Worker Pool、lease续期、durable resume、worktree与多ACP Driver：
+
+```text
+runner/                                      # 顶层Runner实现authority
+team/materialize/client/oc                   # `oc run`薄入口，保留
+team/materialize/compile/_shared/
+  runner_bootstrap.py                        # 打包/安装适配器，保留
+~/.oc/runner/oc_runner.py                    # 手侧兼容launcher，保留
+```
+
+源码抽离未改变产品契约：`oc run`命令、bundle分发、`runner.yaml`、systemd/Windows服务与默认关闭均保持；
+用户仍可在拥有本机CC/Codex登录态、项目workdir与程序化ACP端点的机器上启用对应Driver。
+完整机制见[`automation-runner.md`](automation-runner.md) §1.3。
+
+所以本章铁律补一条：**materialize可以运输一等运行时制品，但运输关系不产生源码所有权。**
 
 ---
 
