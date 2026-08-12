@@ -2,30 +2,36 @@ import { useCallback, useEffect, useMemo, useState } from "react";
 import type { MessageItem } from "./types";
 
 /**
- * 分诊状态 —— 让消息甲板**能被清空**。
+ * Triage state, letting the message deck actually be cleared.
  *
- * 为什么需要它:甲板是纯投影,同一条阻塞在真相源变化前会每 10 分钟重新出现一次。
- * 没有"我已经处理过了"的概念,创始人第二天看到的还是昨天那七条 —— 甲板于是退化成监控墙,
- * 一周后没人再看。**exception-first 的前提是异常能被消掉。**
+ * Why this is needed: the deck is a pure projection, so the same blocking
+ * item would reappear every ten minutes until its underlying truth
+ * changes. With no notion of "I've already handled this," a founder would
+ * see the same seven items the next day too — the deck degrades into a
+ * monitoring wall nobody looks at within a week. Exception-first only
+ * works if an exception can actually be cleared.
  *
- * 为什么不破"无第二真相源"(ADR-0062 裁决 A):这里存的是**这个人的阅读状态**,
- * 不是系统的真相。它满足三条自限:
- *   1. 只存 message id + 标记,不存任何消息正文;
- *   2. 只落 localStorage,**不写 bus、不回私域**;
- *   3. 消息一旦从快照里消失(= 真相已变),它的标记立即被 GC —— 状态永远不比真相长寿。
- * 所以它改变的是"我看不看",不是"是不是还阻塞着"。
+ * Why this doesn't break the no-second-truth rule: what's stored is this
+ * person's own read state, never system truth. It satisfies three
+ * self-imposed limits: only a message id plus a marker is stored, never
+ * any message body; it's written only to local storage, never to a bus and
+ * never back to the private side; and once a message disappears from the
+ * snapshot (meaning truth has changed), its marker is garbage-collected
+ * immediately — state never outlives truth. So this changes whether I look
+ * at something, never whether it's still blocking.
  */
 
 const KEY = "oc-cockpit:triage:v1";
 
-/** 稍后 = 2 小时。够跨过一个上午,又短到当天一定会再问一次。 */
+/** Snooze duration: two hours — long enough to get through a morning,
+ short enough to resurface again the same day. */
 export const SNOOZE_MS = 2 * 60 * 60 * 1000;
 
 export type TriageState = "done" | "snoozed";
 
 interface Mark {
   state: TriageState;
-  /** 仅 snoozed:到期时间戳。 */
+  /** snoozed only: the expiry timestamp. */
   until?: number;
 }
 
@@ -37,7 +43,8 @@ function read(): TriageMap {
     const parsed: unknown = raw ? JSON.parse(raw) : null;
     return parsed && typeof parsed === "object" ? (parsed as TriageMap) : {};
   } catch {
-    // 存储被禁用/内容损坏都不该让甲板打不开 —— 分诊状态是增益,不是依赖
+    // disabled storage or corrupted content should never block the deck
+    // from opening — triage state is an enhancement, not a dependency
     return {};
   }
 }
@@ -46,16 +53,19 @@ function write(map: TriageMap): void {
   try {
     localStorage.setItem(KEY, JSON.stringify(map));
   } catch {
-    /* 无痕模式等场景:静默降级为"本次会话有效" */
+    /* private browsing and similar cases: silently degrades to
+    session-only persistence */
   }
 }
 
 export interface Triage {
-  /** 过滤掉已处理 / 未到期的稍后之后,真正该占创始人带宽的那些。 */
+  /** What's left after filtering out handled items and not-yet-expired
+  snoozes — what genuinely deserves the founder's attention. */
   visible: MessageItem[];
   doneCount: number;
   snoozedCount: number;
-  /** 最近一次标记,给"撤销"用;撤销一次只回退一步,不做多级历史。 */
+  /** The most recent marking, for undo — one step back only, no
+  multi-level history. */
   lastId: string | null;
   mark(id: string, state: TriageState): void;
   restore(id: string): void;
@@ -67,13 +77,16 @@ export function useTriage(messages: MessageItem[]): Triage {
   const [lastId, setLastId] = useState<string | null>(null);
   const [now, setNow] = useState(() => Date.now());
 
-  // snooze 到期靠时钟推进,不靠下一次快照 —— 否则"稍后 2 小时"会变成"稍后到下次刷新"
+  // a snooze expires by the clock advancing, never by the next snapshot —
+  // otherwise "snooze for two hours" would really mean "snooze until the
+  // next refresh"
   useEffect(() => {
     const timer = setInterval(() => setNow(Date.now()), 60_000);
     return () => clearInterval(timer);
   }, []);
 
-  // GC:快照里已不存在的消息,其标记一并丢弃(真相变了,阅读状态就该失效)
+  // garbage collection: a marker for a message no longer in the snapshot
+  // is dropped along with it — once truth changes, read state should expire too
   useEffect(() => {
     setMap((prev) => {
       const live = new Set(messages.map((m) => m.id));
