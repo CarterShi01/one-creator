@@ -1,27 +1,44 @@
-"""brain-mcp · Cockpit L2 会话 API —— founder-only 的会话索引面。
+"""brain-mcp · Cockpit L2 session API -- a founder-only session index
+surface.
 
-权威设计:`docs/design/action-plane.md` §3 / §5.4 / §7.3。形制照抄同目录的 `records_api.py`。
+Authoritative design: `docs/design/action-plane.md` §3 / §5.4 / §7.3. Its
+shape is copied directly from `records_api.py` in the same directory.
 
-## 三条边界(都落成了代码,不是注释)
+## Three boundaries, all enforced in code, not just documented
 
-1. **owner 隔离** —— owner 从**请求身份**取,取别人的会话与不存在返回**同一个** `not_found`,
-   不泄漏存在性。用户之间不共池、不可见对方列表(§7.3 ②)。
-2. **不存答案正文** —— 只有索引 + 每轮的问题原文。答案在后台 Hermes 的 run 里、有 TTL;
-   过期就诚实标注,不从别处伪造(§5.4)。
-3. **cockpit-only** —— 这套工具不进手面。会话是**人**在管的东西。
+1. **Owner isolation** -- owner is taken from the **request identity**;
+   fetching someone else's session and fetching a nonexistent session
+   both return the exact **same** `not_found`, so existence is never
+   leaked. Users never share a pool and never see each other's session
+   lists (§7.3 ②).
+2. **No stored answer text** -- only the index plus each round's
+   original question. Answers live inside a background Hermes run with
+   a TTL; once expired, that's reported honestly rather than faked from
+   elsewhere (§5.4).
+3. **Cockpit-only** -- these tools never appear on the hand surface.
+   Sessions are something a **human** manages.
 
-## 🔴 2026-08-04(实施计划 W2):`owner` 参数**已删除**
+## The `owner` parameter was removed from every tool signature
 
-原先五个工具的签名都是 `async def session_xxx(owner: str, ...)`,`owner` 由调用方传入,
-私域**从不校验调用方是否真是这个 owner**。今天安全只因为两件事同时成立:
-`is_orchestrator()` 闸 + 全系统只有一个 founder。
+All five tools originally had signatures like `async def
+session_xxx(owner: str, ...)`, with `owner` supplied by the caller, and
+the private domain **never verified the caller actually was that
+owner**. This was only safe because two conditions happened to both
+hold at once: the `is_orchestrator()` gate, and there being exactly one
+founder in the whole system.
 
-第二个用户一上线,这就是一个完整的漏洞:**传一个别人的 owner 字符串就能读/删他的会话。**
+The moment a second user joins, this becomes a complete vulnerability:
+**passing someone else's owner string as a parameter lets you read or
+delete their session.**
 
-修法是**把参数删掉**,不是加一道校验:
-  · 加校验 = 参数还在,签名还在诱导调用方传值,下一个人加工具时会照着抄;
-  · 删掉   = 这个面上**根本不存在**"指定别人"这个动作,结构性不可表达。
-`tests/selftest_sessions.py` 有一条**静态**断言守着(本文件里不许再出现 `owner` 参数)。
+The fix was to **delete the parameter**, not to add a check:
+  - adding a check would leave the parameter (and the signature) still
+    inviting a caller to supply a value, and the next person adding a
+    tool would likely copy that pattern;
+  - deleting it means the action of "specify someone else" **doesn't
+    exist on this surface at all** -- it's structurally inexpressible.
+`tests/selftest_sessions.py` has a **static** assertion guarding this
+(the `owner` parameter must never reappear anywhere in this file).
 """
 from __future__ import annotations
 
@@ -32,11 +49,14 @@ from mcp.server.fastmcp import Context
 
 
 def _owner():
-    """本次调用的 owner = 请求身份。
+    """The owner for this call is the request identity.
 
-    没有身份时**抛** `PrincipalMissing`(由 `principal_ctx.current()` 抛),不兜底成任何人 ——
-    "认不出你是谁就当创始人"在多用户下是灾难。私域本地 stdio 调用要用这套工具的话,
-    得显式带上身份,而不是靠一个隐式默认。
+    When there's no identity, this **raises** `PrincipalMissing` (raised
+    by `principal_ctx.current()`) and never falls back to any default
+    identity -- "if I can't tell who you are, assume you're the
+    founder" is a disaster under multiple users. A local stdio call in
+    the private domain that wants to use these tools must supply an
+    identity explicitly rather than relying on an implicit default.
     """
     return PC.current()
 
