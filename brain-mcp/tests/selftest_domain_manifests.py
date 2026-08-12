@@ -120,12 +120,18 @@ probe_errors = validate_domains._validate_mutation_entrypoint(
     {
         "name": "team_upsert",
         "tool": "team_upsert",
-        # ⚠️ 这里要的是一个**不走反射**的 binding —— 反射式 binding 的写审计集中在
-        #    `reflect.call_write`,`_reflect_executes_contract` 认它,负例就不成立。
-        #    原来写的是 `team_resources_api.py`,B4 G5 把它改成反射注册之后这条就假绿了
-        #    (2026-08-10 修)。改用 `context_resources_api.py`:ADR 0105 已裁定
-        #    context 本轮不迁,它在可见的将来都不会变成反射式。
-        #    **下一个迁移的人若动了它,请一并把这里换成另一个未迁的 binding。**
+        # This test needs a binding that does **not** go through reflection --
+        #    reflection-based bindings route their write audit through
+        #    `reflect.call_write`, which `_reflect_executes_contract` accepts, so
+        #    the negative case wouldn't hold. This used to point at
+        #    `team_resources_api.py`, but once that module was migrated to
+        #    reflection-based registration this negative case started passing for
+        #    the wrong reason (a false green). It now uses
+        #    `context_resources_api.py` instead: context resources are
+        #    deliberately not being migrated in this round and aren't expected to
+        #    become reflection-based for the foreseeable future.
+        #    **If the next migration touches this module, swap this reference to
+        #    another still-unmigrated binding.**
         "api_binding": "brain-mcp/app/context_resources_api.py",
         "status": "implemented",
     },
@@ -258,7 +264,7 @@ if catalog.returncode:
 
 
 def _gate(label, *argv):
-    """跑一个住在 `domain/ops/` 下的闸(runner 只扫 `brain-mcp/tests/`,扫不到那边)。"""
+    """Run a gate that lives under `domain/ops/` (the test runner only scans `brain-mcp/tests/` and would never discover it there)."""
     done = subprocess.run([sys.executable, *argv], cwd=REPO, text=True,
                           stdout=subprocess.PIPE, stderr=subprocess.STDOUT)
     print(done.stdout.strip())
@@ -267,22 +273,28 @@ def _gate(label, *argv):
         raise SystemExit(done.returncode)
 
 
-# ── 已迁公民:manifest 是**派生物**,catalog 那道闸看不见它漂 ────────────────
+# -- Already-migrated citizens: the manifest is a derived artifact, and the
+# catalog gate above can't see it drift --
 #
-# 根因:`gen-domain-capabilities.py --check` 拿 `<citizen>/domain.yaml` 当输入。
-# 改了 `goal/manager.py` 却没跑生成器时,`goal/domain.yaml` 保持陈旧、与 catalog
-# **仍然自洽** → 上面那道闸绿灯,漂移照过。必须直接对着类反射一次才抓得到。
+# Root cause: `gen-domain-capabilities.py --check` takes `<citizen>/domain.yaml`
+# as its input. If `goal/manager.py` changes without re-running the generator,
+# `goal/domain.yaml` stays stale but remains **internally consistent** with the
+# catalog -- so the gate above stays green and the drift sails through. The
+# only way to catch it is to reflect directly against the class.
 #
-# 迁第二个公民时在这里加一行(别抄成第二份清单 —— 等三个以上再考虑遍历 registry)。
+# When migrating a second citizen, add a line here (don't fork this into a
+# second list -- once there are three or more, consider iterating the
+# registry instead).
 _gate("goal manifest 与 GoalManager 漂了",
       os.path.join(REPO, "domain", "ops", "gen-citizen-manifest.py"), "goal", "--check")
 _gate("project-intent manifest 与 ProjectIntentManager 漂了",
       os.path.join(REPO, "domain", "ops", "gen-citizen-manifest.py"),
       "project-intent", "--check")
 
-# ── domain/ 元规范内核自检 ───────────────────────────────────────────────────
+# -- domain/ meta-schema kernel selftest --
 #
-# 它住 `domain/ops/`(是 domain 的治理工具,不是 brain-mcp 的测试),而 runner 只
-# `ls brain-mcp/tests/selftest_*.py` —— 不从这里带一把,它在任何 CI 上都不跑。
+# It lives under `domain/ops/` (a domain governance tool, not a brain-mcp
+# test), and the test runner only does `ls brain-mcp/tests/selftest_*.py` --
+# without being pulled in from here, it never runs in any CI.
 _gate("domain 内核自检失败",
       os.path.join(REPO, "domain", "ops", "selftest_domain_kernel.py"))
