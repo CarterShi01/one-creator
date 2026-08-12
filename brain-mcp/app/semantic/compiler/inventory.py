@@ -17,28 +17,36 @@ from catalog import CARDS_ROOT, GEN_ROOT, REPO_ROOT, cockpit_root, load_cards
 
 FM_RE = re.compile(r"^---\s*\n(.*?)\n---\s*\n", re.DOTALL)
 
-# ── 本清单的输入 —— **声明成数据,因为要被闸检查** ────────────────────────────
+# -- The inputs to this inventory: declared as data because a gate checks
+# them --
 #
-# `verification-plane.md` §2 立的规矩:「触发条件里写的是**会影响我的文件**,
-# 不是**属于我的文件**」。而这条纪律**自己没有闸守着**,于是它被违反了:
-# `semantic-handbook-validate.yml` 的 `paths` 只列了 `brain-mcp/app/semantic/**`
-# 一类"属于我的",而下面这三个真正的输入一个都不在里面 ——
-# 改 `persona.py` 加一个工具、改 `team/core/commands/` 加一个命令、加一篇设计章,
-# **都不会触发这个 workflow**,于是 `inventory.json` 悄悄漂掉。
+# The rule set by verification-plane.md §2 is: trigger conditions should
+# list files that **affect** this inventory, not just files that **belong
+# to** it. That rule had no gate enforcing it on itself, and it got
+# violated: `semantic-handbook-validate.yml`'s `paths` only listed
+# `brain-mcp/app/semantic/**` -- the "belongs to me" category -- while none
+# of the three real inputs below were in there. Adding a tool in
+# `persona.py`, adding a command under `team/core/commands/`, or adding a
+# new design chapter would trigger none of them, so `inventory.json` would
+# silently drift out of date.
 #
-# 实测:HEAD 上它就是漂的(`brain_tools` 磁盘 78 / 实际 87、`commands` 4 / 实际 6)。
-# 而 workflow 顶部的注释还在得意地讲"闸建了却守不住它要守的东西"—— 它防的正是自己。
+# Confirmed in practice: at HEAD it was already drifted (`brain_tools`
+# showed 78 on disk vs. 87 actual, `commands` showed 4 vs. 6 actual) --
+# while the comment at the top of the workflow was still smugly describing
+# how the gate had been built but couldn't guard what it was supposed to
+# guard. It was guarding exactly nothing but itself.
 #
-# 现在把输入声明成数据,`selftest_gate_inputs.py` 拿它比对 workflow 的 `paths`。
-# **加一个输入而不加 paths → 当场红。**
+# The inputs are now declared as data here, and `selftest_gate_inputs.py`
+# diffs them against the workflow's `paths`. **Adding an input without
+# adding its path fails immediately.**
 INPUT_GLOBS = (
-    "brain-mcp/app/semantic/**",             # 卡片与编译器自身
+    "brain-mcp/app/semantic/**",             # the cards and the compiler itself
     "brain-mcp/**/persona.py",               # brain_tools
     "team/core/commands/**",                 # commands
-    "docs/design/**",                        # current_design(读全部章节的 frontmatter)
+    "docs/design/**",                        # current_design (reads frontmatter from every chapter)
     "cockpit/contract/surface.ts",           # nav_keys
     "cockpit/panel/src/server.ts",           # panel_routes
-    "cockpit/panel/resources/semantic/**",   # 运输副本(生成物,也要守)
+    "cockpit/panel/resources/semantic/**",   # the shipped copy (a generated artifact, but still needs guarding)
     "docs/handbook/**",
 )
 
@@ -136,9 +144,12 @@ def main() -> int:
     parser.add_argument(
         "--cockpit-root",
         type=Path,
-        # 合仓后 cockpit 就在本仓内。复用 `catalog.cockpit_root()`,它同时认合仓布局
-        # (`<repo>/cockpit`,优先)与分仓遗留(`../oc-cockpit`),并可用 OC_COCKPIT_ROOT 覆盖 ——
-        # 定位逻辑只写一处,免得两个编译器对"cockpit 在哪"给出不同答案。
+        # Since the repo merge, cockpit lives inside this repo. Reuses
+        # `catalog.cockpit_root()`, which recognizes both the merged layout
+        # (`<repo>/cockpit`, preferred) and the pre-merge split-repo layout
+        # (`../oc-cockpit`), and can be overridden via OC_COCKPIT_ROOT -- the
+        # location logic lives in exactly one place so the two compilers can't
+        # disagree about where cockpit is.
         default=None,
         help="path to the cockpit tree (default: auto-detect, see catalog.cockpit_root)",
     )
