@@ -17,13 +17,16 @@ import {
 } from "../api";
 
 /**
- * 一次 agent run 的前端状态机 —— 把上游事件流折叠成可渲染的一轮对话。
+ * The frontend state machine for one agent run, folding an upstream event
+ * stream into a renderable turn.
  *
- * 设计取向(`one-creator/docs/design/agent-relay.md`):
- * · **事件是真相,这里只是折叠** —— 不缓存"我以为的状态",全部从事件推;
- * · **至少一次投递** —— 按 `seq` 去重(panel 去过一次,这里再去一次);
- * · **断线带 cursor 续传** —— 不从头重放,否则正文会翻倍;
- * · **中继失败 ≠ run 失败** —— 四种失败分开报,不糊成"出错了"。
+ * Design stance: events are the truth and this only folds them — no
+ * cached "what I think the state is," everything is derived from events;
+ * delivery is at-least-once, deduplicated by seq (once in the panel,
+ * again here); a disconnect resumes from a cursor rather than replaying
+ * from scratch, which would double the body; and a relay failure is not
+ * the same as a run failure — the four failure kinds are reported
+ * separately, never collapsed into one generic error.
  */
 
 export interface ToolCard {
@@ -48,16 +51,18 @@ export interface ClarifyAsk {
 export interface AgentTurnState {
   runId: string | null;
   status: AgentRunStatus;
-  /** 累积的 `token.delta`。 */
+  /** Accumulated token deltas. */
   text: string;
   reasoning: string;
   progress: string | null;
   tools: ToolCard[];
   approval: ApprovalAsk | null;
   clarify: ClarifyAsk | null;
-  /** run 自身失败(上游 `error` 事件的 safe_message)。 */
+  /** The run itself failing, carrying the safe message from an upstream
+  error event. */
   error: string | null;
-  /** **中继**失败 —— 没配 / key 空 / 够不到。与 `error` 是两回事。 */
+  /** A relay failure — unconfigured, missing key, or unreachable. A
+  different thing from a run error. */
   relayError: { code: string; message: string } | null;
   unknownEvents: number;
 }
@@ -68,11 +73,13 @@ const EMPTY: AgentTurnState = {
 };
 
 /**
- * 从 payload 里取一段文本。
+ * Extracts a text delta from a payload.
  *
- * ★ 刻意接受多个键名:上游 RFC 只说了「delta text」,没钉死字段名,而这条链路
- * **至今没有跑过真 gateway**(探测单未回报)。宁可多认几个键,也不要因为猜错一个
- * 字段名就整条流白屏 —— 那种失败在生产上极难归因。
+ * Deliberately accepts multiple key names: the upstream RFC specifies only
+ * "delta text" without pinning down the exact field, and this path has
+ * never yet run against a real gateway. Better to recognize a few extra
+ * keys than to guess wrong on one field name and blank the whole stream —
+ * that kind of failure is extremely hard to diagnose in production.
  */
 function textOf(payload: Record<string, unknown>): string {
   for (const key of ["delta", "text", "content", "message", "output"]) {
@@ -90,21 +97,24 @@ function idOf(payload: Record<string, unknown>, ...keys: string[]): string {
   return "";
 }
 
-/** 把一条事件折叠进状态。纯函数 —— 好测,也便于重放时重建。 */
+/** Folds one event into state. A pure function, easy to test and easy to
+ rebuild during replay. */
 export function reduceEvent(state: AgentTurnState, event: AgentEvent): AgentTurnState {
   const payload = event.payload ?? {};
   if (event.unknown) return { ...state, unknownEvents: state.unknownEvents + 1 };
 
   switch (event.type) {
-    // `message.delta` = 实际部署的 Gateway 对 `token.delta` 的叫法(核心机实测)。
-    // 两套词汇都认 —— 与私域 `KNOWN_TYPES` 同一决定,不在这里发明第三套。
+    // the deployed gateway's own name for a token delta, observed in
+    // testing. Both vocabularies are recognized, the same decision made on
+    // the private side's known-types set — no third vocabulary invented here
     case "token.delta":
     case "message.delta":
       return { ...state, text: state.text + textOf(payload) };
     case "reasoning.delta":
       return { ...state, reasoning: state.reasoning + textOf(payload) };
-    // `reasoning.available` 给的是**整段**(不是增量),故赋值而非累加 ——
-    // 累加会在它重放时把同一段思考翻倍(事件保证至少一次)。
+    // this event carries the whole segment, not a delta, so it's assigned
+    // rather than appended — appending would double the same reasoning on
+    // replay, since delivery is only guaranteed at-least-once
     case "reasoning.done":
     case "reasoning.available":
       return { ...state, reasoning: textOf(payload) || state.reasoning };
@@ -168,7 +178,9 @@ export function reduceEvent(state: AgentTurnState, event: AgentEvent): AgentTurn
         approval: {
           id: idOf(payload, "approval_id", "id"),
           summary: idOf(payload, "summary", "command", "description") || "该动作需要你批准",
-          // 上游可能给 `always`,已在 panel/brain-mcp 两处剥掉;这里兜第三次。
+          // upstream may send an always-approve option, already stripped on
+          // both the panel and the private side; this is a third layer of
+          // defense
           choices: choices.length ? choices : ["once", "session", "deny"],
         },
       };
@@ -197,18 +209,22 @@ export function reduceEvent(state: AgentTurnState, event: AgentEvent): AgentTurn
     case "run.completed":
       return {
         ...state,
-        // ★ `run.completed` 带 `output` = 本轮全文。**只在正文仍为空时**用它兜底 ——
-        //   正常情况下文字已由 message.delta 累加完,再拼一次就是整段翻倍。
-        //   这一路兜的是"Gateway 只发终帧、不发增量"的情形,那时不兜就是白屏。
+        // the completion event's output field carries the whole turn's text,
+        // used as a fallback only when the body is still empty — normally
+        // the text has already been assembled from deltas, and using this
+        // too would double it. This path exists for a gateway that only
+        // sends a final frame with no deltas at all, where skipping the
+        // fallback would blank the screen
         text: state.text || textOf({ text: payload.output }),
         status: typeof payload.status === "string" ? payload.status as AgentRunStatus : "completed",
       };
     case "run.cancelled":
     case "run.canceled":
       return { ...state, status: "cancelled" };
-    // `message.raw` 是私域 `_events_from_sse` 对**解析不了的帧**的兜底包装。
-    // 它在 KNOWN_TYPES 里 → 不会被打 `unknown`,若在这里静默 default 掉,
-    // 就又回到"看上去是绿的"那种失明。计进可见计数器。
+    // this is the private side's fallback wrapper for a frame it could not
+    // parse. It is in the known-types set, so it is never marked unknown,
+    // and silently falling into a default branch here would recreate the
+    // same "looks fine but isn't" blindness — counted into a visible counter instead
     case "message.raw":
       return { ...state, unknownEvents: state.unknownEvents + 1 };
     default:
@@ -243,7 +259,7 @@ export function useAgentRun() {
       try {
         frame = JSON.parse(raw.data) as AgentStreamFrame;
       } catch {
-        return;   // 坏帧丢弃,不炸整条流
+        return;   // a bad frame is discarded, never crashes the whole stream
       }
       if (frame.kind === "relay-error") {
         setState((prev) => ({ ...prev, relayError: { code: frame.code, message: frame.message } }));
@@ -256,7 +272,8 @@ export function useAgentRun() {
       setState((prev) => {
         let next = prev;
         for (const event of frame.events) {
-          // ★ 至少一次投递 —— 按 seq 去重。漏了这条,重连后正文会翻倍。
+          // delivery is at-least-once, deduplicated by seq — miss this and a
+          // reconnect doubles the body
           if (seenRef.current.has(event.seq)) continue;
           seenRef.current.add(event.seq);
           next = reduceEvent(next, event);
@@ -266,7 +283,8 @@ export function useAgentRun() {
       });
     };
     source.onerror = () => {
-      // EventSource 自带重连;带着 cursor 重开,不从头重放。
+      // the event source reconnects on its own; resumes with a cursor
+      // rather than replaying from scratch
       close();
       setBusy(false);
     };
