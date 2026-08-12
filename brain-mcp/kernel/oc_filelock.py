@@ -1,24 +1,36 @@
-"""brain-mcp · tenancy/oc_filelock — 跨进程 + 跨线程的建议性文件锁(Windows/POSIX 双分支)。
+"""brain-mcp · tenancy/oc_filelock -- an advisory file lock that works
+across both processes and threads (separate Windows/POSIX branches).
 
-## 为什么单独成文件
+## Why this is its own file
 
-同一段锁逻辑此前只在 `domains/work/workitem_store.py` 里私有存在,而
-`domains/work/work_lease.py` 用的是**裸 `fcntl`** —— 那个文件在 Windows 上 import 即炸,
-本机连测试都跑不起来。多用户维度要动这两处,再抄第三遍就必然漂移,故收进这里。
+The same locking logic used to exist only privately inside
+`domains/work/workitem_store.py`, while `domains/work/work_lease.py` used
+bare `fcntl` -- which blows up on import on Windows, so tests couldn't
+even run there locally. The multi-user-tenancy work needs to touch both
+call sites, and copy-pasting a third version would guarantee drift, so
+the logic was pulled out into this shared module.
 
-## 名字为什么带 `oc_` 前缀
+## Why the name has an `oc_` prefix
 
-PyPI 上有一个叫 `filelock` 的包。`_paths.py` 把 brain-mcp 的全部子目录**扁平**插进
-`sys.path` 且插在最前,一个裸 `filelock.py` 会静默劫持任何 `import filelock` ——
-包括第三方依赖内部的那次。前缀是为了这条,不是风格。
+There's a package on PyPI called `filelock`. `_paths.py` flattens every
+brain-mcp subdirectory into `sys.path` and inserts them at the front, so
+a bare `filelock.py` here would silently hijack any `import filelock` --
+including one made internally by a third-party dependency. The prefix
+exists for that reason, not for style.
 
-## 语义
+## Semantics
 
-- **建议性**(advisory):只有都来拿锁的进程之间有效,不阻止别人直接改文件。
-- 锁落在**独立的 `.lock` 文件**上,不锁数据文件本身 —— 数据写入走 `os.replace` 原子替换,
-  锁住数据文件会和原子替换互相打架(Windows 上被锁的文件不能被 replace)。
-- 线程锁在进程内先收一道:`msvcrt.locking` 是**按文件描述符**的,同进程多线程各自 open
-  会各自拿到锁而互不排斥 —— 少了这道,同进程并发就是无锁。
+- **Advisory**: only effective between processes that both go through
+  this lock; it does not stop anyone from editing the file directly.
+- The lock is taken on a **separate `.lock` file**, never on the data
+  file itself -- data writes go through an atomic `os.replace`, and
+  locking the data file directly would fight with that atomic replace (a
+  locked file can't be replaced on Windows).
+- An in-process thread lock is taken first: `msvcrt.locking` locks **per
+  file descriptor**, so multiple threads in the same process each
+  opening their own descriptor would each get their own lock and never
+  actually exclude each other. Without this extra step, same-process
+  concurrency would be effectively unlocked.
 """
 import contextlib
 import os
@@ -35,14 +47,14 @@ def _thread_lock(path):
 
 @contextlib.contextmanager
 def exclusive(lock_path):
-    """独占锁。`lock_path` 是**锁文件**路径(通常是数据文件旁边的 `.lock`)。"""
+    """Exclusive lock. `lock_path` is the path to the **lock file** itself (typically a `.lock` file next to the data file)."""
     local = _thread_lock(lock_path)
     with local:
         parent = os.path.dirname(lock_path)
         if parent:
             os.makedirs(parent, exist_ok=True)
         with open(lock_path, "a+b") as handle:
-            # 锁字节区间要求文件非空;`msvcrt.locking` 锁的是"从当前位置起 N 字节"。
+            # locking a byte range requires the file to be non-empty -- msvcrt.locking locks N bytes starting from the current position
             handle.seek(0, os.SEEK_END)
             if handle.tell() == 0:
                 handle.write(b"\0")
@@ -90,7 +102,7 @@ def selftest():
         with exclusive(lock):
             pass
 
-        # 并发自增:没有锁的话必然丢更新。
+        # concurrent increment: without the lock this would definitely lose updates.
         errors = []
 
         def bump():
@@ -99,7 +111,7 @@ def selftest():
                     with exclusive(lock):
                         with open(data, encoding="utf-8") as f:
                             n = int(f.read() or "0")
-                        time.sleep(0.0005)          # 放大竞态窗口
+                        time.sleep(0.0005)          # widen the race window
                         with open(data, "w", encoding="utf-8") as f:
                             f.write(str(n + 1))
             except Exception as e:                   # noqa: BLE001
