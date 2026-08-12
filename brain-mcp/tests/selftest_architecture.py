@@ -1,6 +1,8 @@
-"""brain-mcp · 四条结构不变量(docs/design/brain-mcp-architecture.md §8)。
+"""brain-mcp - four structural invariants (see
+docs/design/brain-mcp-architecture.md sec 8).
 
-KNOWN_VIOLATIONS 必须保持为空:四条结构不变量已经是防线,不是债务账本。
+KNOWN_VIOLATIONS must stay empty: the four structural invariants are a
+line of defense, not a ledger of accepted debt.
 """
 import os
 import re
@@ -31,7 +33,7 @@ def imported_names(path):
 
 
 def module_index(*parts):
-    """目录下的模块名 → 它属于哪个子目录。"""
+    """Module name in the directory -> which subdirectory it belongs to."""
     out = {}
     root = os.path.join(BRAIN, *parts)
     for dirpath, dirnames, filenames in os.walk(root):
@@ -44,7 +46,7 @@ def module_index(*parts):
 
 
 def module_paths(*parts):
-    """目录下的模块名 → 相对 brain-mcp 的路径列表。"""
+    """Module name in the directory -> list of paths relative to brain-mcp."""
     out = {}
     root = os.path.join(BRAIN, *parts)
     for dirpath, dirnames, filenames in os.walk(root):
@@ -62,7 +64,7 @@ def layer_of_path(path):
     return parts[0]
 
 
-# ── 已知违规:每条写明它归哪个阶段修 ──────────────────────────────────────
+# -- Known violations: each entry states which phase will fix it --------------------------
 KNOWN_VIOLATIONS = {}
 
 domain_of = module_index("domains")
@@ -76,7 +78,7 @@ for top in ("domains", "app", "kernel", "usecases", "offline"):
 module_layers = {name: sorted({layer_of_path(path) for path in paths})
                  for name, paths in all_modules.items()}
 
-# ── 不变量 1:kernel 不 import domains / usecases ────────────────────────
+# -- Invariant 1: kernel never imports domains / usecases --------------------------
 kernel_mods = set(module_index("kernel"))
 violations_1 = []
 for path in py_files("kernel"):
@@ -88,7 +90,7 @@ for path in py_files("kernel"):
                 violations_1.append(key)
 check("★ 不变量 1:kernel 不反向依赖 domains(新增的当场红)", not violations_1, violations_1)
 
-# ── 不变量 2:domains/A 不 import domains/B ──────────────────────────────
+# -- Invariant 2: domains/A never imports domains/B --------------------------
 violations_2 = []
 for path in py_files("domains"):
     mine = os.path.relpath(path, os.path.join(BRAIN, "domains")).split(os.sep)[0]
@@ -102,7 +104,7 @@ for path in py_files("domains"):
 check("★ 不变量 2:域之间不互相 import(跨域只经 ref)",
       not sorted(set(violations_2)), sorted(set(violations_2)))
 
-# ── 不变量 2b:domains 不反向依赖 app/usecases ──────────────────────────
+# -- Invariant 2b: domains never depend back on app/usecases --------------------------
 violations_2b = []
 for path in py_files("domains"):
     mine = os.path.relpath(path, BRAIN)
@@ -113,7 +115,7 @@ for path in py_files("domains"):
 check("★ 不变量 2b:domains 不 import app/usecases(只暴露域能力)",
       not sorted(set(violations_2b)), sorted(set(violations_2b)))
 
-# ── 不变量 2c:usecases 不依赖 app 组装层 ───────────────────────────────
+# -- Invariant 2c: usecases never depend on the app assembly layer --------------------------
 violations_2c = []
 if os.path.isdir(os.path.join(BRAIN, "usecases")):
     for path in py_files("usecases"):
@@ -125,13 +127,13 @@ if os.path.isdir(os.path.join(BRAIN, "usecases")):
 check("★ 不变量 2c:usecases 不 import app(写编排不碰组装层)",
       not sorted(set(violations_2c)), sorted(set(violations_2c)))
 
-# ── 不变量 2d:扁平导入下模块名全局唯一 ────────────────────────────────
+# -- Invariant 2d: module names are globally unique under flat imports --------------------------
 duplicates = {name: paths for name, paths in all_modules.items()
               if name != "__init__" and len(paths) > 1}
 check("★ 不变量 2d:生产模块文件名全局唯一(_paths 扁平导入不遮蔽)",
       not duplicates, duplicates)
 
-# ── 不变量 2e:usecase 不调 domain service 私有面 ──────────────────────
+# -- Invariant 2e: usecases never call a domain service's private surface --------------------------
 private_calls = []
 if os.path.isdir(os.path.join(BRAIN, "usecases")):
     private_call = re.compile(r"\bservice\._[A-Za-z]\w*\(")
@@ -142,9 +144,11 @@ if os.path.isdir(os.path.join(BRAIN, "usecases")):
 check("★ 不变量 2e:usecases 不调用 domain service 私有方法",
       not private_calls, private_calls)
 
-# ── 不变量 2f:Resources provider 归属 ─────────────────────────────────
-# Desk Resource 同时组合 Context ref 词法、请求 principal 与 Storage Desk
-# port,与 context_resources 同属边界组合,不是单域内的 store provider。
+# -- Invariant 2f: Resources provider ownership --------------------------
+# Desk Resource composes Context ref lexical parsing, the request
+# principal, and the Storage Desk port together; it belongs alongside
+# context_resources as a boundary-layer composition, not a single
+# domain's store provider.
 allowed_app_resources = {"board_resources.py", "context_resources.py", "desk_resources.py"}
 app_resource_providers = {
     os.path.basename(path) for path in py_files("app")
@@ -154,16 +158,18 @@ misplaced_resources = sorted(app_resource_providers - allowed_app_resources)
 check("★ 不变量 2f:单域 Resources provider 留在 domains,app 只放跨域组合",
       not misplaced_resources, misplaced_resources)
 
-# ── 不变量 3:每个域要么有 _store 要么有 _adapter ────────────────────────
-# ⚠️ 存量文件不改名(见设计章 §3 命名纪律),所以这条按**语义**判:
-#    域内是否出现「持久化写」或「外部 authority 调用」的痕迹。
+# -- Invariant 3: every domain has either a _store or an _adapter --------------------------
+# Warning: existing files are not being renamed (see the naming
+# discipline in design doc sec 3), so this check is **semantic**:
+# whether traces of "persistent writes" or "external authority calls"
+# appear anywhere in the domain.
 STORE_HINT = re.compile(r"oc_store|connect_closing|INSERT INTO|atomic_file|memory_space")
 ADAPTER_HINT = re.compile(
     r"hermes_native|hermes_cli|subprocess\.run|_repo\.\w+_api|requests\.|httpx|OC_NOTEBOOK_DIR"
     # First-class citizens outside brain-mcp expose their runtime boundary
     # through the shared reflector.  That is an adapter, not an empty domain.
     r"|citizen_reflect")
-EMPTY_OK = {"goal", "infra", "usage"}          # W5 才往里放 view
+EMPTY_OK = {"goal", "infra", "usage"}          # view gets added in W5
 missing = []
 for d in domains:
     if d in EMPTY_OK:
@@ -176,16 +182,21 @@ for d in domains:
 check("★ 不变量 3:每个域要么持真相要么适配外部(两者皆无 = 它不是域)",
       not missing, missing)
 
-# ── 不变量 4:碰 ≥2 个域的写动作要有用例文件 ────────────────────────────
+# -- Invariant 4: a write action touching >= 2 domains needs a usecase file --------------------------
 usecase_dir = os.path.join(BRAIN, "usecases")
 if os.path.isdir(usecase_dir):
     have = {f[:-3] for f in os.listdir(usecase_dir) if f.endswith(".py")}
-    # ⚠️ 2026-08-08:`compact_context` / `promote_context` 已删。它们是 ADR 0100 M4 建的,
-    #    但只打印清单、明确拒绝干活(「本机不执行搬运」),**除本闸外零调用者** ——
-    #    也就是说它们唯一的存在理由是让本闸变绿。不变量 4 说的是「碰 ≥2 个域的**写**动作
-    #    要有用例文件」,它们不写任何东西,按定义本就不该在这张清单里。
-    #    真正承重的那半(孤儿闸)在 `context/api.py::orphan_errors()`,由
-    #    `workitem_operations` 在关单路径上调 —— 那条留着。
+    # Warning: `compact_context` / `promote_context` have been deleted.
+    #    They only printed a checklist and explicitly refused to do any
+    #    work ("this machine does not perform the move"), and had
+    #    **zero callers besides this gate** -- meaning their only
+    #    reason to exist was to make this gate pass. Invariant 4 is
+    #    about write actions touching >= 2 domains needing a usecase
+    #    file; these wrote nothing at all, so by definition they never
+    #    belonged on this list. The half that actually carries weight
+    #    (the orphan gate) lives in `context/api.py::orphan_errors()`,
+    #    called by `workitem_operations` on the ticket-close path --
+    #    that one stays.
     expected = {"open_work", "plan_work", "accept_work", "abandon_work", "pull_next",
                 "report_work", "respond_pending", "deposit_learning", "harvest_work",
                 "declare", "onboard_user"}
@@ -195,7 +206,7 @@ if os.path.isdir(usecase_dir):
 else:
     print("SKIP 不变量 4:usecases/ 尚未建立(W5)")
 
-# ── 债务可见 ────────────────────────────────────────────────────────────
+# -- debt visibility --------------------------------------------------------
 print("\n已知违规(%d 条,各归其阶段修):" % len(KNOWN_VIOLATIONS))
 for key, why in sorted(KNOWN_VIOLATIONS.items()):
     print("  · %s —— %s" % (key, why))
