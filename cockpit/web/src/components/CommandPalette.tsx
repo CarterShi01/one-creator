@@ -4,26 +4,36 @@ import type { UiActionCall, UiActionResult } from "../../../contract/ui-action.j
 import { buildDestinations, matchDestinations } from "../palette";
 
 /**
- * 导航 palette(⌘P)—— **召唤式**。
+ * The navigation palette, summoned on demand.
  *
- * ★ 2026-07-27 拆职:问答搬去了**常驻对话栏**(`ChatRail.tsx`,⌘K)。
- *   拆的理由不是审美:这两件事的**代价结构完全不同** ——
- *   导航是确定性的、即时的、不花钱;问答要等模型、要计配额、可能 429。
- *   合在一个入口里,人每次按下去前都得先在心里分一次类。
- *   而且旧实现每次打开都 `setQ("")` 清空 —— 对导航是对的(残留查询会把列表过滤空),
- *   对问答是灾难(上一句答案当场消失)。一个组件满足不了两种寿命。
+ * Q&A was split off into a separate, persistent conversation surface. Not
+ * an aesthetic choice: navigation and Q&A have entirely different cost
+ * structures — navigation is deterministic, instant, and free, while Q&A
+ * waits on a model, spends quota, and can be rate limited. Merged into one
+ * entry point, a person has to mentally classify their intent before every
+ * keypress. The old implementation also cleared its query on every open,
+ * correct for navigation (a leftover query would filter the list to
+ * nothing) but disastrous for Q&A (the previous answer vanishing on the
+ * spot). One component cannot serve two different lifetimes.
  *
- * 它仍保留一个问答入口作为**降级路径**(窄屏 / 习惯性先敲 ⌘P 再发现想问东西),
- * 但它没有上下文感知也没有会话 —— 那两样只在对话栏里。
+ * A Q&A entry point still remains here as a degraded fallback (a narrow
+ * screen, or habitually opening this palette before realizing there's a
+ * question to ask), but it carries no context awareness and no session —
+ * both of those live only in the dedicated conversation surface.
  *
- * 安全语义要摆在人眼前(§9 M5 验收):答案区脚注写死"只来自快照、不含记忆正文与凭据"。
- *   → 原文写的是"不回连私域"。ADR 0072 后面板本身就是穿隧道取数的,那句话作为整体描述已不成立;
- *     但“看不到记忆正文”仍属实(实测:快照全文无 content/excerpt/body 任一字段)。
- *     摆在人眼前的安全声明宁可说得窄,不能说错。
+ * The security statement shown to a person here must stay accurate: the
+ * answer area's footnote states plainly that it draws only from the
+ * snapshot, never memory bodies or credentials. An earlier version of that
+ * statement claimed the panel never calls back to the private side at all —
+ * no longer true once the panel started fetching live through the tunnel —
+ * but "no memory bodies visible" remains true, verified against the actual
+ * snapshot shape. A security statement shown to a person should rather be
+ * narrower than the truth than wrong.
  *
- * a11y:Esc 关 · 焦点陷阱 · 全程键盘可达。
+ * Accessibility: Escape closes it, focus is trapped inside, fully keyboard-reachable.
  */
-/** 客户端长度上限只是 UX 兜底,**权威在服务端** `config.llm.maxQuestionChars`。 */
+/** The client-side length cap is a UX convenience only; the server-side
+ config is the authority. */
 const MAX_QUESTION_CHARS = 500;
 
 export function CommandPalette({
@@ -35,11 +45,14 @@ export function CommandPalette({
 }: {
   open: boolean;
   onClose: () => void;
-  /** 当前快照 —— 目的地索引的来源(项目/目标/角色/基建…全在里面)。 */
+  /** The current snapshot, the source of the destination index —
+  projects, goals, roles, infra, all of it. */
   snapshot: CockpitSnapshot;
-  /** 与助手、与证据链接**同一个**执行器。不给导航造第二条路。 */
+  /** The exact same executor used by the assistant and evidence links —
+  navigation is never given a second path. */
   onUiAction: (call: UiActionCall) => Promise<UiActionResult>;
-  /** 唤起意图撰写器 —— 公网面板唯一被允许的"写"(team/memory 提案)。 */
+  /** Opens the intent composer, the one write the public panel is allowed
+  to make — a team/memory proposal. */
   onCompose?: () => void;
 }) {
   const [q, setQ] = useState("");
@@ -49,12 +62,14 @@ export function CommandPalette({
 
   useEffect(() => {
     if (!open) return;
-    // 每次召唤都是干净的一次:残留上次的查询会把导航列表过滤空,看起来像坏了
+    // every open is a clean slate — a leftover query would filter the
+    // navigation list to nothing, looking broken
     setQ("");
     inputRef.current?.focus();
   }, [open]);
 
-  // 焦点陷阱:Tab 在面板内循环,不跑到底下的座舱里去
+  // focus trap: Tab cycles within the palette, never escaping to the
+  // cockpit underneath
   useEffect(() => {
     if (!open) return;
 
@@ -88,8 +103,9 @@ export function CommandPalette({
 
   if (!open) return null;
 
-  // 目的地索引:频道 + 快照里每个对象 + 每条枚举型筛选(见 `palette.ts`)。
-  // **零模型**——导航是确定性的,不该为它付一次模型往返,也不该被配额挡住。
+  // the destination index: channels, every object in the snapshot, and
+  // every enumerable filter. Zero model — navigation is deterministic and
+  // should never pay for a model round trip or be blocked by quota
   const destinations = buildDestinations(snapshot);
   const matches = matchDestinations(destinations, q);
 
@@ -153,7 +169,8 @@ export function CommandPalette({
                   type="button"
                   onClick={() => {
                     void (async () => {
-                      // 按序执行;前一步失败就停,不把后一步的失败归到用户头上
+                      // run in sequence, stopping at the first failure —
+                      // never blame the user for a downstream step's failure
                       for (const call of d.calls) {
                         const result = await onUiAction(call);
                         if (result.state !== "succeeded") break;
