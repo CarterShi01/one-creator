@@ -10,16 +10,21 @@ import type {
 } from "../../contract/cron.js";
 
 /**
- * 定时任务的按需读 + 写动作边界(镜像 `panel/src/board.ts`)。
+ * The on-demand read plus write-action boundary for scheduled jobs,
+ * mirroring the same treatment used for the board.
  *
- * 与看板同一套纪律:
- *   ① **闭集 + 拒绝未知键** —— 不透传 body,轮不到 Brain 去判断格式;
- *   ② **可见性 404** —— 目标必须已在这个 principal 的作用域快照里,
- *      不存在与不可见回同一个 404(不给 partner 存在性 oracle);
- *   ③ Brain 侧还有第二道构造式白名单,这里的形状校验是纵深,不是唯一防线。
+ * The same discipline as the board: a closed set rejecting unknown keys,
+ * never passing a raw body through for the private side to interpret;
+ * visibility gated by a 404, requiring the target to already be in this
+ * principal's scoped snapshot, with nonexistent and invisible returning
+ * the identical 404 so a non-founder gets no existence oracle; and a
+ * second constructive allowlist on the private side, making this shape
+ * validation depth, never the sole boundary.
  *
- * ⚠️ cron 对 partner **整体不可见**(`sanitizeCronJobs()` 恒返回 null),
- * 所以 `cronJobVisible` 对 partner 天然恒假 —— 不需要、也**不要**再加第二条 partner 规则。
+ * Scheduled jobs are entirely invisible to a non-founder (the sanitizer
+ * always returns null for them), so the visibility check is naturally
+ * always false for a non-founder already — no second, separate
+ * non-founder rule is needed, and none should be added.
  */
 
 function object(raw: unknown): Record<string, unknown> | null {
@@ -32,8 +37,8 @@ function nullableText(raw: unknown): string | null {
   return typeof raw === "string" ? raw : null;
 }
 
-// 与私域 `cron_tools._JOB_ID` 逐字一致。两个边界同一条规则,是本仓的既定做法
-// (`panel/src/server.ts` 对 card id 也是这么干的)。
+// matches the private side's own job-id pattern exactly — the same rule
+// enforced on both boundaries is the established practice in this repo
 const JOB_ID = /^[A-Za-z0-9_-][A-Za-z0-9_.-]{0,63}$/;
 const RUN_FILENAME = /^[A-Za-z0-9_][A-Za-z0-9_.-]{0,127}\.md$/;
 
@@ -45,12 +50,13 @@ export function isCronRunFilename(raw: string): boolean {
   return RUN_FILENAME.test(raw) && !raw.includes("..");
 }
 
-/** 一个 job 只有已经出现在作用域快照里才可被按需读取/写入。 */
+/** A job can be read or written on demand only once it already appears
+ in the scoped snapshot. */
 export function cronJobVisible(snapshot: CockpitSnapshot, jobId: string): boolean {
   return snapshot.cron?.some((job) => job.id === jobId) === true;
 }
 
-// ── 按需读:构造式白名单(不 pick 就不存在)────────────────────────────────────
+// on-demand read: a constructive allowlist, nothing exists unless explicitly picked
 
 function toUsage(raw: unknown): CronRunUsage {
   const source = object(raw);
@@ -62,7 +68,9 @@ function toUsage(raw: unknown): CronRunUsage {
   const num = (key: "estimated_cost_usd" | "duration_seconds"
     | "input_tokens" | "output_tokens" | "total_tokens") => {
     const value = source[key];
-    // 只收有限数值。**拿不到就不出这个键**,不落 0 —— `$0.00` 与"这次没记成本"是两回事。
+    // only finite values are accepted. When unavailable, the key is
+    // omitted entirely, never filled with 0 — a real zero cost and no cost
+    // recorded this run are different things
     if (typeof value === "number" && Number.isFinite(value)) usage[key] = value;
   };
   text("model"); text("provider");
@@ -132,7 +140,7 @@ export function buildCronRunDetail(raw: unknown): CronRunDetail | null {
   };
 }
 
-// ── 写动作边界 ────────────────────────────────────────────────────────────────
+// the write-action boundary
 
 type Accepted<T> = { ok: true; value: T } | { ok: false; reason: string };
 
@@ -163,7 +171,8 @@ function acceptSkills(raw: unknown): Accepted<string[] | undefined> {
   return { ok: true, value: values };
 }
 
-/** 可改字段闭集。与私域 `cron_tools.UPDATABLE` 对齐 —— 调度器拥有的字段一个都不收。 */
+/** The closed set of updatable fields, aligned with the private side's
+ own updatable set — never accepting a field the scheduler itself owns. */
 const UPDATABLE = new Set([
   "name", "prompt", "schedule", "deliver", "skills", "model", "provider", "enabled",
 ]);
@@ -200,7 +209,8 @@ function acceptUpdates(raw: unknown): Accepted<CronUpdatableFields> {
     if (!got.ok) return got;
     if (got.value !== undefined) updates.skills = got.value;
   }
-  // model / provider 收空串:那是**清除覆盖**的唯一表达(私域侧把 "" 归一成 None)。
+  // model/provider accept an empty string, the only way to express
+  // clearing an override — the private side normalizes an empty string to none
   for (const key of ["model", "provider"] as const) {
     if (!(key in source)) continue;
     if (source[key] !== "" && typeof source[key] !== "string") {
@@ -226,7 +236,8 @@ const ALLOWED_KEYS: Record<string, Set<string>> = {
   "cron.run": new Set(["action", "job_id"]),
 };
 
-/** 公网直动作边界:未知 action / 未知键 / 非法 job_id 全在到达 Brain 之前失败。 */
+/** The boundary for public-side direct actions: an unknown action,
+ unknown key, or invalid job id all fail before ever reaching the private side. */
 export function acceptCronAction(raw: unknown): Accepted<CronActionRequest> {
   const source = object(raw);
   if (!source) return { ok: false, reason: "定时动作必须是对象" };
@@ -299,7 +310,9 @@ export function cronActionToolCall(request: CronActionRequest): {
   return { tool: TOOL[action], args };
 }
 
-/** 写动作影响的对象引用。审计回执用它,`cron` scheme 已在私域 `RECORD_REF_SCHEMES` 里放行。 */
+/** The object reference a write action affects, used for the audit
+ receipt — the cron scheme is already allowed in the private side's own
+ reference-scheme closed set. */
 export function cronActionRef(request: CronActionRequest): string {
   return request.action === "cron.create" ? "cron://new" : `cron://${request.job_id}`;
 }
