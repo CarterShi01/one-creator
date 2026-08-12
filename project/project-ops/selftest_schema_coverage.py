@@ -1,30 +1,25 @@
 #!/usr/bin/env python3
-"""`project.schema.json` **已删**,本文件是它留下的那道闸(ADR 0103 · A-3 · G8)。
+"""The gate left behind by the deleted `project.schema.json`.
 
     python3 project/project-ops/selftest_schema_coverage.py
 
-## 两个方向
+Two directions:
 
-  **反证**  对每条 schema 约束造一个违例,断言 `Project.check()` 抓得到。
-            比「拿现有数据跑一遍」强 —— 后者只证明现状合法,不证明违例会被拒。
-  **对账**  反射出的 schema 与手写那份**逐字段逐约束**比。
-            反证证明「约束都在」,对账证明「**没有多出来的**」——
-            只做前者,一次手滑加严会静默拒掉合法存量,而那只在生产里现形。
+  disproof   For each constraint, construct a violation and assert
+             `Project.check()` catches it. Stronger than running existing data
+             through, which proves only that current data is legal.
+  reconcile  Compare the reflected schema against the hand-written one field by
+             field and constraint by constraint. Disproof proves every constraint
+             is present; reconciliation proves none was added. Without the second,
+             one slip toward stricter silently rejects legal existing data, and
+             that only shows up in production.
 
-## 依赖面
+stdlib only; no `jsonschema` needed.
 
-stdlib。**不需要 `jsonschema`** —— 这正是把契约挪进声明层换来的:
-判断"这份 schema 还有没有用"这件事,自己不再需要那份 schema 的运行时。
-
-## 它删了之后这个文件还有什么用
-
-对账那一半没了对账对象,**反证那一半仍然承重**:`Project` 的每条约束都有一个
-违例守着。schema 走了以后,这些断言就是「那些约束还在不在」的唯一证据 ——
-删一条 `maxlen` 不会有任何别的闸红。
-
-**已删的那份 schema 的全文快照留在下面的 `HAND_SCHEMA` 里**,
-对账继续跑:它现在证明的是「类没有偏离迁移那天的契约」。
-真要放宽某条约束,就同时改这里 —— 那一步是有意的,应该看得见。
+`HAND_SCHEMA` below is a snapshot of the deleted schema's full text, so
+reconciliation keeps running: it now proves the class has not drifted from the
+contract as of the migration. Relaxing a constraint means changing this too — a
+deliberate step that should be visible.
 """
 import os
 import sys
@@ -38,11 +33,12 @@ from project.model import Project                                     # noqa: E4
 
 OK = []
 
-# ── 已删的 `project/core/project.schema.json` 的约束快照 ──────────────────────
+# ── Constraint snapshot of the deleted project.schema.json ──────────────────
 #
-# 迁移那天(2026-08-10)它的原文,只留约束、去掉 description。
-# 对账拿它当基准:证明的不再是"类跟得上 schema",而是**"类没有偏离迁移那天的契约"**。
-# 要放宽某条约束就同时改这里 —— 那一步是有意的,应该看得见,而不是悄悄消失。
+# Its text as of the migration, constraints only, descriptions removed.
+# Reconciliation uses it as the baseline, so what it proves is no longer "the class
+# keeps up with the schema" but "the class has not drifted from the contract".
+# Relaxing a constraint means changing this too — a deliberate, visible step.
 HAND_SCHEMA = {
     "required": [
         "slug",
@@ -165,14 +161,16 @@ def main():
         rejects("⑬ 缺必填字段 %s 要拒" % name, **{name: _DELETE})
     for name in ("division", "members", "board", "goals"):
         accepts("⑭ 可选字段 %s 缺席放行" % name, **{name: _DELETE})
-    # `exposure` 是**已知加严**:schema 给它 `default: private`(可缺席),
-    # 而类声明成必填。真数据里它恒在(applier 一直写它),所以加严与现实一致 ——
-    # 而"缺席等于 private"是一条**只存在于 schema 默认值里的规则**,
-    # 没有任何代码依赖它。让它显式,单向门(private→public)才守得住。
+    # `exposure` is a known tightening: the schema gave it `default: private` and
+    # allowed absence, while the class requires it. It is always present in real
+    # data, so the tightening matches reality — and "absent means private" was a
+    # rule that existed only in a schema default with no code depending on it.
+    # Making it explicit is what lets the one-way door hold.
     rejects("⑭b exposure 缺席要拒(已知加严,理由见注释)", exposure=_DELETE)
     rejects("⑮ 未声明字段要拒(additionalProperties: false)", flavour="spicy")
-    # `status` 是**快照之后**加的(ADR 0106 的退场轴),所以它不在 HAND_SCHEMA 里。
-    # 它的行为闸在 `selftest_lifecycle.py`;这里只守住它是必填、且值域是那三个。
+    # `status` was added after the snapshot (the exit axis), so it is not in
+    # HAND_SCHEMA. Its behavioural gate is `selftest_lifecycle.py`; this only holds
+    # that it is required and takes one of those three values.
     rejects("⑮b status 缺席要拒(回填过,不许再有说不清的中间态)", status=_DELETE)
     rejects("⑮c status 越出三态要拒", status="done")
 
@@ -180,14 +178,15 @@ def main():
     hand = HAND_SCHEMA
     keys = ("type", "enum", "pattern", "minLength", "maxLength", "minItems",
             "maxItems", "uniqueItems", "items")
-    # 类比手写 schema **严一档**的地方,每条都要有理由。
+    # Where the class is stricter than the hand-written schema; each needs a reason.
     KNOWN_TIGHTER = {
-        # 手写只说 `type: string`;类要求非空 / 合 slug 形状。
-        # 一个空 category 或带空格的 division 过得了那份 schema,过不了这里。
+        # The hand-written schema says only `type: string`; the class requires
+        # non-empty and slug shape. An empty category or a division with a space
+        # passes that schema and fails here.
         "category": {"minLength"},
         "division": {"pattern"},
-        # key field 额外带 minLength(nonempty)—— pattern 本身已经蕴含非空,
-        # 两者不冲突,只是多说了一遍。
+        # The key field also carries minLength; the pattern already implies
+        # non-empty, so this only says it twice, without conflict.
         "slug": {"minLength"},
     }
 
@@ -196,20 +195,21 @@ def main():
         if "items" in out:
             out["items"] = norm(out["items"])
         if "enum" in out:
-            out.pop("type", None)                 # enum 蕴含 type
+            out.pop("type", None)                 # enum implies type
         return out
 
     fields = dict(Project.__fields__)
     fields[Project.__key__] = Project.__key_field__
     for name, spec in sorted(fields.items()):
         if name == "status":
-            continue                                  # 见 ⑰:快照之后加的
+            continue                                  # added after the snapshot; see above
         if name not in hand["properties"]:
             chk("⑯ %s 在手写 schema 里没有(类多出来的?)" % name, False)
             continue
         mine, theirs = norm(reflect.of_field(spec)), norm(hand["properties"][name])
-        # 引用字段反射出 enum(活闭集),手写那份只有 pattern —— **反射更严**,
-        # 且那是它存在的理由(schema enum 挡住模型)。比 pattern 那部分即可。
+        # A reference field reflects into an enum (the live closed set) while the
+        # hand-written one had only a pattern. Reflection is stricter, and that is
+        # why it exists — the enum stops the model. Compare the pattern part only.
         if "enum" in mine and "enum" not in theirs:
             mine.pop("enum")
             mine.setdefault("type", "string")
@@ -218,7 +218,7 @@ def main():
         chk("⑯ %s 只在已知加严处不同" % name, not extra,
             {k: (mine.get(k), theirs.get(k)) for k in extra})
 
-    # `status` 在类里、不在快照里 —— 那是 ADR 0106 **有意**加的轴,不是漂移。
+    # `status` is in the class but not the snapshot: a deliberately added axis, not drift.
     chk("⑰ 字段集合只多出 ADR 0106 的 status",
         set(fields) - set(hand["properties"]) == {"status"}
         and not set(hand["properties"]) - set(fields),

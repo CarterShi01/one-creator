@@ -1,25 +1,25 @@
 #!/usr/bin/env python3
-"""Project 退场轴的行为闸(ADR 0106)。
+"""Behavioural gate over the Project exit axis.
 
     python3 project/project-ops/selftest_lifecycle.py
 
-## 它守什么
+Three transitions and one discipline:
 
-三条状态迁移 + 一条纪律:
+    active ⇄ paused           reversible — "not for now"
+    active|paused → archived  irreversible — an exit state is not a deletion, but
+                              there is no way back
+    the closed set takes active only — it is the option set an agent chooses from,
+                              not an archive for a person to browse
 
-    active ⇄ paused        可逆 —— 「这阵子不做」
-    active|paused → archived  **不可逆** —— 退场态不是删除,但没有回路
-    闭集只收 active           `refs()` 是**给 agent 用的选项集**,不是给人看的档案
+The one that matters most: `archived` having no way back is held by the base's
+`from_` gate, not by anyone remembering. A reversible terminal state is not
+terminal.
 
-最要紧的是**第 ⑤ 条**:`archived` 回不来这件事由基座的 `from_` 闸挡着,
-不靠任何人记得。一个可逆的终态不是终态。
+It runs on a copy: `OC_PROJECT_CORE` is redirected to a temporary copy of
+`project/core/`, deleted in `finally`, and one of the assertions checks that the
+real declaration source is untouched.
 
-## 它在副本上跑
-
-`OC_PROJECT_CORE` 重定向到 `project/core/` 的一份临时副本,
-`finally` 里删掉 —— **真声明源零改动**,而且第 ⑦ 条会断言这一点。
-
-依赖面:stdlib + PyYAML。
+stdlib + PyYAML.
 """
 import os
 import shutil

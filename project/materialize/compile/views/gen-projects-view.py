@@ -1,14 +1,16 @@
 #!/usr/bin/env python3
-"""生成 project/.gen/projects.v1.json —— 声明层的扁平派生视图(对标 team 的 gen-roster-view.py)。
+"""Generate project/.gen/projects.v1.json: a flat derived view of the declaration
+layer.
 
-下游(projection 的 projects 适配器 / cockpit 项目频道 / 各手物化器)读这一份,**不各自解析
-project/core/**,避免在多处复刻归一逻辑(默认值 board=slug、exposure=private 只写一次)。
+Every downstream consumer reads this one file instead of parsing project/core/
+itself, so the normalization rules (board defaulting to the slug, exposure
+defaulting to private) are written once.
 
-字段与 oc-cockpit/opc/contract/snapshot.ts 的 ProjectRecord 对齐 —— 但多带一个
-`description`(路由面)。快照要不要放行 description 由 brain-mcp/gate/egress.py 决定,
-不是本视图的事(本视图落在私域 repo 里,不出境)。
+The fields align with the cockpit contract's ProjectRecord, plus `description` for
+the routing surface. Whether the snapshot lets description out is the egress
+boundary's decision, not this view's — this file stays on the private side.
 
-用法:python3 project/materialize/compile/views/gen-projects-view.py
+Usage: python3 project/materialize/compile/views/gen-projects-view.py
 """
 import json
 import os
@@ -29,13 +31,15 @@ def build():
         "source": "project/core/<slug>.yaml",
         "projects": views,
     }
-    # 领域/目标层(ADR 0073 建、0076 拆两海拔)并进本视图,**不另建 goal/.gen/** ——
-    # goal 不物化到任何手,只被读;下游(projection / checkup / 座舱)已经在读这一份,
-    # 多开一个派生文件是多一处漂移。
-    # 不在 → **不出该键**(不是 []):缺席 = 该层尚未落地,空数组 = 声明了零条。
+    # The area/goal layer is merged into this view rather than getting its own
+    # `.gen/`: goal materializes to no hand and is only read, downstream already
+    # reads this file, and a second derived file is a second place to drift.
+    # Absent → the key is omitted, not []: absence means the layer does not exist
+    # yet, an empty array means zero were declared.
     #
-    # ⚠️ 0076 后**配额住领域**:areas 按 budget 降序(重要的在前);
-    #    goals 没有 budget 了,改按 (area, slug) 排 —— 同样稳定,且同一领域的目标聚在一起。
+    # The quota lives on areas, so areas sort by budget descending (most important
+    # first). Goals have no budget and sort by (area, slug) — equally stable, and
+    # goals of one area stay together.
     areas = pres.load_areas()
     if areas is not None:
         out["areas"] = sorted(areas, key=lambda a: (-int(a.get("budget") or 0), a.get("slug") or ""))

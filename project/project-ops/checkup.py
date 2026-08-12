@@ -1,29 +1,33 @@
 #!/usr/bin/env python3
-"""checkup.py — project 组合层体检的机械脊柱(ADR 0074 · brief B2)。
+"""The mechanical spine of the project portfolio checkup.
 
-**发现靠机械(本文件,零 LLM、秒级、免费、确定性),解释靠 LLM(project-learner,brief B3)。**
+Finding is mechanical (this file: no LLM, seconds, free, deterministic);
+explaining is the learner's job. This answers which numbers are wrong, never what
+to do about it — the latter needs cross-dimensional synthesis, judging which
+finding is real structural debt and which share a root cause, and a mechanical
+script cannot reach that.
 
-它只回答"哪些数不对",不回答"该怎么办"。后者需要跨维度综合、判断哪条是真结构债、
-哪些同根因该合成一条 —— 那是 profile 的活,机械脚本抓不到。
+A pure derivation with no new collection: project's signals are already in the
+snapshot's sources.
 
-对照 team:`team/team-ops/checkup.py` 必须自建采集器(路由混淆矩阵没有现成数据源);
-project 的信号已在 `brain-mcp/projection/snapshot.py` 的各源里,所以本文件是**纯派生器**,零新采集。
+Usage:
+  checkup.py                                    # whole portfolio (cron sentinel)
+  checkup.py --goal venture --since <ISO-date>   # one goal plus a time window
+  checkup.py --project one-creator              # one project
+  checkup.py --no-snapshot                      # S1+S2 only; works without a snapshot
+  checkup.py --json                             # machine-readable
+  checkup.py --selftest                         # offline, never touches real data
 
-用法:
-  checkup.py                                  # 全组合(cron 哨兵用)
-  checkup.py --goal venture --since 2026-07-01  # 单目标 + 时间窗
-  checkup.py --project one-creator             # 单项目
-  checkup.py --no-snapshot                     # 只跑 S1+S2(快照不可达也能跑)
-  checkup.py --json                            # 机器可读(learner / bot 用)
-  checkup.py --selftest                        # 离线自检,不碰真数据
+The slice parameters are not garnish: the cockpit bot compiles the founder's
+natural language into exactly these three, and on-demand consultation has nowhere
+to land without them.
 
-★ 切片参数(--goal/--project/--since)不是锦上添花:ADR 0075 的座舱 bot 把创始人的
-  自然语言**编译成的就是这三个参数**。没有它们,按需咨询无从落地。
-
-退出码:
-  0 = 体检完成(**有发现也算完成** —— checkup 是传感器不是闸,红灯归 CI 的 validate)
-  1 = 跑不通(声明层读不到 / 参数非法 / fixture 缺失)
-  2 = 快照不可达且未加 --no-snapshot(环境问题,区别于 1)
+Exit codes:
+  0 = the checkup completed — findings still count as completion. This is a sensor,
+      not a gate; red lights belong to CI's validate
+  1 = could not run (declaration layer unreadable, bad argument, missing fixture)
+  2 = snapshot unreachable without --no-snapshot (an environment problem, distinct
+      from 1)
 """
 import argparse
 import datetime
@@ -51,10 +55,11 @@ def load_thresholds():
 
 
 def load_declarations():
-    """只读 `.gen`,不读 `core/` —— 与 projects_registry 同一条纪律(归一逻辑只写一次)。
+    """Reads `.gen` only, never `core/`, so the normalization logic is written once.
 
-    返回 (projects, areas, goals, err)。ADR 0076 后是**两张声明表**:
-    领域(持配额,错配度算在它上)与目标(持 horizon,到期检查算在它上)。
+    Returns (projects, areas, goals, err). Two declaration tables: areas hold the
+    quota, so misallocation is computed on them, and goals hold the horizon, so
+    expiry is computed on them.
     """
     if not os.path.isfile(GEN):
         return None, None, None, f"{os.path.relpath(GEN, REPO)} 不存在 —— 请先跑 gen-projects-view.py(B1)"
@@ -75,8 +80,8 @@ def parse_args(argv=None):
 
 
 def validate_scope(args, projects, areas, goals):
-    """早失败。**slug 只用于过滤内存里的列表,不参与任何文件路径构造** ——
-    这条是给 ADR 0075 打的地基:那条路上 slug 来自公网。"""
+    """Fail early. A slug is only used to filter an in-memory list and never enters a
+    file path: on the cockpit-bot route the slug comes from the public side."""
     if getattr(args, "area", None) is not None:
         closed = sorted(a["slug"] for a in (areas or []))
         if args.area not in closed:
@@ -138,7 +143,7 @@ def run(args):
         s3 = S.degraded("--no-snapshot")
         s4 = S.degraded("--no-snapshot")
         per, rows, expired = {}, [], []
-        # 到期检查不依赖快照 —— 即使 --no-snapshot 也照常算
+        # the expiry check does not need the snapshot; it runs under --no-snapshot too
         _, rows, expired = S.s4_portfolio(None, mine, areas, goals, {}, th)
     else:
         snap, why = S.load_snapshot()
@@ -147,7 +152,7 @@ def run(args):
         s3, per = S.s3_runtime(snap, mine, th)
         s4, rows, expired = S.s4_portfolio(snap, mine, areas, goals, per, th)
 
-    # 作用域过滤:只留下落在切片内的发现(无 target 的全局发现一律保留)
+    # scope filter: keep findings inside the slice; global findings with no target always stay
     def in_scope(f):
         t = f.get("target")
         if not t:
@@ -162,7 +167,8 @@ def run(args):
     for v in sensors.values():
         v["findings"] = [f for f in v["findings"] if in_scope(f)]
 
-    # S4 降级时,到期发现无处可去 —— 挂到 s1(它不依赖快照,ADR 0074 §S4)
+    # when S4 degrades the expiry findings have nowhere to go, so they attach to s1,
+    # which does not depend on the snapshot
     if not s4["available"] and expired:
         s1["findings"] = list(s1["findings"]) + [f for f in expired if in_scope(f)]
 
@@ -189,7 +195,7 @@ def run(args):
     return out, 0, None
 
 
-# ── 人读输出 ─────────────────────────────────────────────────────────────────
+# ── Human-readable output ───────────────────────────────────────────────────
 
 _ICON = {"high": "❌ high", "warn": "⚠️ warn", "info": "ℹ️ info"}
 _TITLE = {"s1_declaration": "S1 声明健康", "s2_drift": "S2 三层漂移",
@@ -217,7 +223,8 @@ def render(out):
         basis = next((g.get("basis") for g in out["goals"] if g.get("basis")), None)
         head = "【目标配额】"
         if basis == "cards-only":
-            # ★ 基准必须显式打出来 —— 不标的话读的人会把卡动估算当成 token 份额读。
+            # The basis must be printed: unlabelled, a card-activity estimate reads
+            # as a token share.
             head += "  ⚠ 基准 cards-only(无 per-project 成本源,仅按卡动估算,精度低)"
         elif basis:
             head += f"  基准 {basis}"
@@ -236,11 +243,11 @@ def render(out):
 # ── selftest ─────────────────────────────────────────────────────────────────
 
 def _hydrate(obj, today=None):
-    """把 fixture 里的 `{{DAYS_AGO:n}}` 注水成 n 天前的 ISO 时间戳。
+    """Expand `{{DAYS_AGO:n}}` in a fixture into an ISO timestamp n days ago.
 
-    为什么不写死日期:45 天的 idle fixture 过两个月自己就变成 idle-long,
-    测试会在没人改代码的情况下变红 —— **会腐烂的测试比没有测试更糟**,
-    因为它训练人忽略红灯。
+    Not a hardcoded date: a 45-day idle fixture becomes idle-long a couple of
+    months later and the test turns red with nobody having changed any code. A test
+    that rots is worse than no test, because it trains people to ignore red.
     """
     now = today or datetime.datetime.now().astimezone().replace(microsecond=0)
     if isinstance(obj, dict):
@@ -254,9 +261,10 @@ def _hydrate(obj, today=None):
 
 
 def selftest():
-    """用 fixture 跑一遍全部传感器,不碰真数据(CI 与裸 host 都能跑)。
+    """Run every sensor against fixtures, touching no real data.
 
-    S3/S4 的 code 断言是**全等**而非包含 —— 漏报和误报都要被抓到。
+    The S3/S4 code assertions are equality, not containment, so both missed and
+    spurious findings are caught.
     """
     fx = os.path.join(HERE, "fixtures")
     exp_path = os.path.join(fx, "expected.json")
@@ -286,7 +294,7 @@ def selftest():
     codes = sorted({f["code"] for f in (s3["findings"] + s4["findings"])})
     chk(f"S3/S4 code 全等(期望 {expected['codes']})", codes == expected["codes"], codes)
 
-    # ★ 最重要的一组:降级路径必须给 null,不是 0
+    # The most important group: a degraded path must yield null, not 0
     s3d, _perd = S.s3_runtime({"work_pipeline": {"board": None}}, ps, th)
     s4d, rowsd, expd = S.s4_portfolio({}, ps, ars, gs, {}, th)
     chk("看板未切时 S3 降级", s3d["available"] is False and bool(s3d["reason"]), s3d)
@@ -299,14 +307,15 @@ def selftest():
     chk("horizon 到期不依赖快照(S4 降级时照常输出)",
         [f["code"] for f in expd] == ["S4-horizon-expired"], [f["code"] for f in expd])
 
-    # "配得刚好(0)"与"算不出来(null)"必须能区分 —— 这是本文件全部降级逻辑的意义所在
+    # "exactly balanced (0)" and "not computable (null)" must stay distinguishable —
+    # the point of every degradation path in this file
     chk("可用时 mismatch 全是数字(与 null 可区分)",
         all(r["mismatch"] is not None for r in rows),
         [(r["slug"], r["mismatch"]) for r in rows])
     chk("零快照与正常快照给出不同结论(降级不是静默全绿)",
         [r["actual_share"] for r in rows] != [r["actual_share"] for r in rowsd])
 
-    # ★ basis 必须被标出来 —— 否则卡动估算会被当成 token 份额读(把估算当测量)
+    # basis must be labelled, or a card-activity estimate reads as a token share
     chk("有成本源时 basis == cost+cards",
         all(r["basis"] == "cost+cards" for r in rows), [r["basis"] for r in rows])
     snap_nocost = {k: v for k, v in snap.items() if k != "cost"}

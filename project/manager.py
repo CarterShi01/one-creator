@@ -1,19 +1,12 @@
-"""Project 域的**操作接口**(ADR 0103)—— 同时是 `project-manager` profile 的定义。
+"""Operation interface for the Project domain, and the `project-manager` profile
+definition.
 
-取代 `project/domain.yaml` 的 `resources[]`/`mutations[]`/`manager`/`commands`/`disclosure`,
-以及 brain-mcp 里 `domains/project/project_resources.py` + `app/project_resources_api.py` +
-`app/declare_api.py` 的 project 部分。
+The only port is egress: `project_record` trimming, brain-mcp's cross-cutting
+security boundary, which belongs to no single citizen.
 
-## 唯一的端口:egress
-
-`project_record` 出境裁剪。它是 brain-mcp 的**横切安全边界**(ADR 0091 一族),
-不属任何单一公民 —— 同 goal 那次。
-
-## 读面为什么不再读 `projects.v1.json`
-
-旧 `project_resources._load_view()` 从**派生视图**取数,公民读自己的真相才对。
-排序规则复刻既有实现(`_load_projects` 的文件名序 = `YamlDir.read()` 的排序),
-故读面输出逐字节不变。
+The read surface reads this domain's own truth rather than a derived view. The
+sort rule reproduces the previous implementation (filename order, which is
+`YamlDir.read()`'s order), so the read output is byte-identical.
 """
 import os as _os
 
@@ -23,12 +16,13 @@ from domain import (
 )
 from project.model import Project
 
-# 写后校验(规则 8):project 自己的跨表对账。
+# Post-write validation: project's own cross-table check.
 _WRITE_VALIDATORS = (
     ValidatorSpec("project", ("project/materialize/model/validate_projects.py",)),
 )
 
-# 规则 10:写成功后刷派生视图(下游唯一读点;CI 有 in-sync 门,不刷会红)。
+# Refresh the derived view after a successful write: it is the only read point
+# downstream, and CI's in-sync gate goes red if it is stale.
 _VIEW = "project/materialize/compile/views/gen-projects-view.py"
 
 
@@ -40,7 +34,7 @@ _PORTS = {"project_record": None}
 
 
 def configure_ports(**kw):
-    """brain-mcp 在注册期注入出境裁剪器。"""
+    """brain-mcp injects the egress trimmer at registration time."""
     _PORTS.update({k: v for k, v in kw.items() if k in _PORTS})
 
 
@@ -54,16 +48,16 @@ def _shape(row, visibility):
 
 
 def _rows():
-    """归一后的行 —— 真相在 `Project.normalized()`,这里只是个短名。"""
+    """Normalized rows; the truth is `Project.normalized()` and this is just a short name."""
     return Project.normalized()
 
 
 def _visible(visibility):
-    """非 founder 只看得见 `exposure: public` 的项目。
+    """A non-founder sees only `exposure: public` projects.
 
-    这是**行级可见性**,与 goal 那次的 `visibility="founder"`(整个 resource 给不给看)
-    不是一回事 —— 那是"列不列",这是"哪些行"。两者都由 brain-mcp 传进来的
-    `visibility` 决定,但作用在不同粒度上。
+    Row-level visibility, not the same as `visibility="founder"`, which decides
+    whether a whole resource is listed at all. Both come from the `visibility`
+    brain-mcp passes in, but they act at different granularities.
     """
     rows = _rows()
     if visibility == "founder":
@@ -84,7 +78,7 @@ class ProjectManager(Manager, owns=[Project], profile="project-manager", domain=
                          "hand": "hermes",
                          "skills": ["project-governance"],
                          "manager_note": "project-learner 是只读组合诊断,不是 Project 写 manager。",
-                         # 同 workitem:schema 覆盖对账与生命周期闸此前没人调度。
+                         # The schema-coverage and lifecycle gates previously had no scheduler.
                          "ops": {"validate": ["python3 project/materialize/model/validate_projects.py",
                                               "python3 project/project-ops/selftest_schema_coverage.py",
                                               "python3 project/project-ops/selftest_lifecycle.py"],
@@ -96,19 +90,20 @@ class ProjectManager(Manager, owns=[Project], profile="project-manager", domain=
                                        "status": "implemented"}],
                          "disclosure_l2": ["project://index", "project://{project}"],
                      }):
-    """OC 的项目声明域:身份、归属的 Area/Goal、成员可见性与物化落点。
+    """OC's project declaration domain: identity, owning Area/Goal, member visibility
+    and materialization target.
 
-    【交付物】Project 声明变更草案,或 `project_upsert` 后的校验报告
-    【不做】改 exposure(单向门,私域手改)/ 组合层诊断(那是 project-learner 的只读活)/
-            改项目的执行态
+    Delivers: draft Project declaration changes, or the validation report after
+    `project_upsert`. Does not change exposure (a one-way door, edited by hand), does
+    not do portfolio-level diagnosis, and does not touch project execution state.
     """
 
     # ── @read ────────────────────────────────────────────────────────────
-    # ⚠️ 定义顺序承重:静态地址在前、模板实例在后(复刻 project_resources.list_())。
+    # Definition order load-bears: static addresses first, then template instances.
     @read(address="project://index", name="project-index",
           title="Project declaration index", list_title="项目声明索引")
     def index(self, visibility="founder"):
-        """项目名册:归属、类型与可见性。"""
+        """Project roster: ownership, category and visibility."""
         records = [_shape(row, visibility) for row in _visible(visibility)]
         return {"count": len(records), "projects": records}
 
@@ -118,7 +113,7 @@ class ProjectManager(Manager, owns=[Project], profile="project-manager", domain=
               (row["slug"], "项目声明 · %s" % (row.get("title") or row["slug"]))
               for row in _visible(visibility) if row.get("slug")])
     def project(self, project: str, visibility="founder"):
-        """单个项目声明。"""
+        """One project declaration."""
         for row in _visible(visibility):
             if row.get("slug") == project:
                 return _shape(row, visibility)
@@ -132,15 +127,18 @@ class ProjectManager(Manager, owns=[Project], profile="project-manager", domain=
     def project_upsert(self, slug: str, description: str = None, title: str = None,
                        category: str = None, division: str = None, area: str = None,
                        goals: list = None, members: list = None):
-        """建/改一个项目声明 → `project/core/<slug>.yaml`(ADR 0069 声明层,在 git 里)。
+        """Create or change a project declaration → `project/core/<slug>.yaml`, in git.
 
-        幂等 upsert。**exposure 不可由本工具设** —— 它是数据 scope 的单向门,
-        只能创始人在私域改(ADR 0071 §4);已存在项目的 exposure 原样保留。
+        Idempotent upsert. `exposure` cannot be set here: it is a one-way door on
+        data scope, changed only by the founder, and an existing project's exposure
+        is preserved as-is.
 
-        `area` = 归属领域(**单值,新建必填**,ADR 0076)—— 无主项目 = 注意力黑洞。
-        `goals` = 服务哪些目标(**多对多、可选、可跨领域**)。
-        `members` = **谁能看这个项目**(可见性,不是所有权)。
-        **不给 = 保留原值;显式给空数组 = 分区给零个人**(与「没声明」不是一回事)。
+        `area` is the owning area: single-valued, required on create — an unowned
+        project is an attention black hole. `goals` are the goals served:
+        many-to-many, optional, may cross areas. `members` is who can *see* this
+        project (visibility, not ownership); not given keeps the current value,
+        while an explicit empty array partitions it to nobody, which is not the same
+        as never declaring it.
         """
         existing = next((r for r in _rows() if r.get("slug") == slug), None)
         result = Project.upsert(slug, {
@@ -156,24 +154,26 @@ class ProjectManager(Manager, owns=[Project], profile="project-manager", domain=
         return {"ok": True, "file": result["file"], "slug": slug,
                 "created": result["created"], "exposure": entry["exposure"]}
 
-    # ── @transition:退场轴(ADR 0106)────────────────────────────────────
+    # ── @transition: the exit axis ───────────────────────────────────────
     #
-    # 三个都 `exposure="hidden"` —— 按 ADR 0084 的「intake vs 变更」判据,
-    # 结束/暂停一个项目是**变更**,座舱专属,不进 L3 阶段档。
-    # 手在阶段档里看见「把这条线停掉」不会帮它做当前这件事,只会多一个选项。
+    # All three are `exposure="hidden"`. By the intake-vs-mutation criterion,
+    # ending or pausing a project is a mutation: cockpit-only, out of the L3 stage
+    # sheet. A hand seeing "shut this line down" in its stage sheet gains an option,
+    # not help with the task in front of it.
 
     @transition(target=Project, state_field="status", to="archived",
                 from_=("active", "paused"), exposure="hidden",
                 approval=HumanConfirmation, revalidate=_WRITE_VALIDATORS,
                 writes=("project/core",))
     def project_archive(self, slug: str):
-        """归档一个项目 —— 它做完了,或者不做了。
+        """Archive a project: it is finished, or it is not being done.
 
-        **退场态不是删除**:声明仍在 `project/core/`、`project://<slug>` 仍读得到。
-        消失的只是它在**闭集**里的位置 —— 也就是「还该不该往里放新东西」那个答案。
+        An exit state is not a deletion: the declaration stays in `project/core/`
+        and `project://<slug>` still reads. What disappears is its place in the
+        closed set — the answer to "should new things still go into it".
 
-        ⚠️ **没有取消归档的回路。** 一个可逆的终态不是终态(同 `workitem_abandon`)。
-        只是这阵子不做 → 用 `project_pause`,那个是可逆的。
+        There is no un-archive path. A reversible terminal state is not terminal.
+        For "not for now", use `project_pause`, which is reversible.
         """
         return Project.transition(slug, after_write=_refresh_view)
 
@@ -182,10 +182,11 @@ class ProjectManager(Manager, owns=[Project], profile="project-manager", domain=
                 approval=HumanConfirmation, revalidate=_WRITE_VALIDATORS,
                 writes=("project/core",))
     def project_pause(self, slug: str):
-        """暂停一条线 —— 这阵子不做,**可逆**。
+        """Pause a line: not for now, and reversible.
 
-        暂停的项目**不进闭集**:暂停的意思就是「这阵子别往里放新东西」。
-        它与归档的区别只有一条,但那一条是全部:**这个回得来**。
+        A paused project stays out of the closed set — pausing means "don't put new
+        things in for now". It differs from archiving in exactly one way, and that
+        one way is everything: this one comes back.
         """
         return Project.transition(slug, after_write=_refresh_view)
 
@@ -194,16 +195,17 @@ class ProjectManager(Manager, owns=[Project], profile="project-manager", domain=
                 approval=HumanConfirmation, revalidate=_WRITE_VALIDATORS,
                 writes=("project/core",))
     def project_resume(self, slug: str):
-        """恢复一条暂停的线。
+        """Resume a paused line.
 
-        `from_=("paused",)` 而不是不限来源:**从 archived 回不来**是刻意的,
-        由基座的 from_ 闸挡着,不靠人记得。
+        `from_=("paused",)` rather than any source: there is deliberately no way
+        back from archived, held by the base's from_ gate rather than by memory.
         """
         return Project.transition(slug, after_write=_refresh_view)
 
     # ── @compile ─────────────────────────────────────────────────────────
     @compile(gate=lambda mgr: bool(_rows()))
     def review(self):
-        """审查 Project→Area→Goal 链所需素材:无主项目 / 断链 / 归档域下的活项目。"""
+        """Material for reviewing the Project→Area→Goal chain: unowned projects, broken
+        links, and live projects under an archived area."""
         raise NotImplementedError(
             "review 的方法体不在 A2 范围(同 goal 的 review)。本步只落 kind 与反射。")

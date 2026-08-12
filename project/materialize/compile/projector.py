@@ -1,21 +1,27 @@
 #!/usr/bin/env python3
-"""projector.py — 项目声明 → 各手物化计划(ADR 0069 落地阶段 ④)。
+"""Project declaration → each hand's materialization plan.
 
-**不发明新的能力矩阵**:每手的落点与能力早已声明在 `team/core/hands.yaml` 的
-`projection` 里,本模块只读它(glue-only):
-  · `content.rules_file`   —— 该手在项目内读哪个规则文件(CLAUDE.md / AGENTS.md / SOUL.md)
-  · `ambient.supported`    —— 有没有 hook。**这一条决定物化策略**:
-        true(cc)  → native :hook 能读 `.oc/project.json`,不必污染 repo 内规则文件
-        false(codex) → degrade:无 hook,项目身份只能落进 rules_file 才被看见
+No new capability matrix is invented: each hand's targets and capabilities are
+already declared in team's `hands.yaml` under `projection`, and this module only
+reads them:
+  · `content.rules_file` — which rules file that hand reads inside a project
+  · `ambient.supported`  — whether it has a hook, which decides the strategy:
+        true  → native:  the hook reads `.oc/project.json`, so the project's rules
+                         file is left alone
+        false → degrade: with no hook, the project identity is only seen if it
+                         lands in the rules file
 
-两个落点,风险不同:
-  · `.oc/project.json`  —— 可弃缓存(ADR 0041 已把 `.oc/` 定为此用途)、**gitignored、不 travel**。
-                           默认只写它。
-  · <rules_file> 托管块 —— 在项目 repo 里、**会随 git travel**。故 opt-in(`--rules`),
-                           给没有 hook 的手兜底。块带 BEGIN/END 标记,幂等重写,不是真相源。
+Two targets with different risk:
+  · `.oc/project.json` — a disposable cache, gitignored and does not travel.
+                         Written by default.
+  · the managed block in <rules_file> — lives in the project repo and travels with
+                         git, hence opt-in (`--rules`), as the fallback for a hand
+                         with no hook. The block carries BEGIN/END markers, is
+                         rewritten idempotently, and is not a source of truth.
 
-Resident Hermes 是生命周期特例：它不靠项目 repo 内的规则文件识别 Project，
-而由 Brain 使用 Storage `project.registry` 注入 scope。本模块只报告，不写 Provider Home。
+Resident Hermes is a lifecycle exception: it does not identify a Project from a
+rules file in the repo — Brain injects the scope from the Storage project
+registry. This module only reports; it never writes the provider home.
 """
 import json
 import os
@@ -33,7 +39,7 @@ MARK_END = "<!-- END OC PROJECT -->"
 
 
 def hands():
-    """team/core/hands.yaml 的 hands 表。团队声明源不可达 → {}。"""
+    """The hands table from team's hands.yaml; {} when the team declaration is unreachable."""
     p = os.path.join(REPO, "team", "core", "hands.yaml")
     if not os.path.isfile(p):
         return {}
@@ -41,16 +47,18 @@ def hands():
 
 
 def strategy(hand):
-    """该手的物化策略,**从 hands.yaml 的 ambient.supported 推导**,不另立矩阵。
+    """This hand's materialization strategy, derived from hands.yaml's
+    `ambient.supported` rather than a second matrix.
 
-    native  = 有 hook,能在会话开场读 `.oc/project.json` → 不必碰 repo 内规则文件
-    degrade = 无 hook,项目身份必须落进 rules_file 才被看见
+    native  = has a hook and can read `.oc/project.json` at session start, so the
+              repo's rules file is left alone
+    degrade = no hook, so the project identity must land in the rules file to be seen
     """
     h = hands().get(hand)
     if h is None:
         return None
     if hand == "hermes":
-        return "native"       # resident scope 由 Brain/Project registry 注入
+        return "native"       # the resident scope is injected by the Brain/Project registry
     amb = ((h.get("projection") or {}).get("ambient") or {})
     return "native" if amb.get("supported") else "degrade"
 
@@ -61,10 +69,10 @@ def rules_file(hand):
 
 
 def render_json(decl):
-    """`.oc/project.json` 内容 —— 机器可读的项目身份缓存。
+    """The contents of `.oc/project.json`: a machine-readable project identity cache.
 
-    只出声明层字段:物化层的 local_workdir/note 不进(它们本就是每手自己的东西),
-    运行态(memory/squad)更不进(那是 brain-mcp 的事)。
+    Declaration-layer fields only. Materialization-layer fields stay out (they
+    belong to each hand), and runtime state stays further out (that is brain-mcp's).
     """
     out = {k: decl[k] for k in
            ("slug", "board", "title", "category", "description", "division", "exposure")
@@ -75,7 +83,7 @@ def render_json(decl):
 
 
 def render_block(decl):
-    """规则文件里的托管块 —— 给没有 hook 的手(codex/copilot)看的项目身份。"""
+    """The managed block in the rules file: the project identity for a hand with no hook."""
     slug = decl.get("slug")
     desc = " ".join(str(decl.get("description") or "").split())
     lines = [MARK_BEGIN,
@@ -96,7 +104,8 @@ def render_block(decl):
 
 
 def upsert_block(text, block):
-    """把托管块幂等写进已有文本:有标记就替换,没有就追加。返回 (新文本, 动作)。"""
+    """Write the managed block into existing text idempotently: replace when the markers
+    are present, append otherwise. Returns (new text, action)."""
     text = text or ""
     i, j = text.find(MARK_BEGIN), text.find(MARK_END)
     if i != -1 and j != -1 and j > i:
@@ -107,7 +116,7 @@ def upsert_block(text, block):
 
 
 def plan(decl, hand, workdir):
-    """某项目 → 某手 → 该写哪些落点。纯计算,不落盘。"""
+    """One project → one hand → which targets to write. Pure computation, no disk."""
     st = strategy(hand)
     if st is None:
         return {"hand": hand, "error": f"hands.yaml 里没有 '{hand}' —— 加一只手 = 先在 "

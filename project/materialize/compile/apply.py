@@ -1,16 +1,19 @@
 #!/usr/bin/env python3
-"""apply.py — 把一个项目物化到某只手的落点(ADR 0069 落地阶段 ④)。
+"""Materialize one project into one hand's target.
 
-**物化 = 把项目纳入这只手的管辖范围**。声明是真相、单向下行;这里写出的都是可弃副本,
-丢了重跑即可,**任何落点都不得回写声明**。
+Materializing means bringing the project into that hand's jurisdiction. The
+declaration is the truth and flows one way down; everything written here is a
+disposable copy that can be regenerated, and no target may write back to the
+declaration.
 
-用法:
-  python3 project/materialize/compile/apply.py <slug> --hand <hand> --workdir <项目目录>
-      [--rules]     额外把托管块写进项目内规则文件(CLAUDE.md/AGENTS.md)。
-                    **会随 git travel**,故 opt-in;无 hook 的手(codex)不加这个等于白物化,
-                    会给出警告。
-      [--dry-run]   只打印计划,不落盘
-  python3 project/materialize/compile/apply.py --drift      物化↔声明漂移体检(doctor 用,漂移即 rc=1)
+Usage:
+  python3 project/materialize/compile/apply.py <slug> --hand <hand> --workdir <dir>
+      [--rules]     also write the managed block into the project's rules file
+                    (CLAUDE.md/AGENTS.md). That travels with git, hence opt-in;
+                    for a hand with no hook, omitting it makes materialization
+                    pointless, and a warning says so.
+      [--dry-run]   print the plan, write nothing
+  python3 project/materialize/compile/apply.py --drift      materialization-vs-declaration drift check
   python3 project/materialize/compile/apply.py --selftest
 """
 import json
@@ -32,7 +35,7 @@ def _decl(slug):
 
 
 def apply(slug, hand, workdir, write_rules=False, dry=False, decl=None):
-    """返回 [(动作, 路径)]。幂等:重跑不变即 unchanged。"""
+    """Returns [(action, path)]. Idempotent: an unchanged re-run reports unchanged."""
     d = decl or _decl(slug)
     if d is None:
         raise SystemExit(f"✗ 未声明的项目 '{slug}' —— 先写 project/core/{slug}.yaml")
@@ -75,19 +78,22 @@ def apply(slug, hand, workdir, write_rules=False, dry=False, decl=None):
 
 
 def drift_findings():
-    """物化↔声明漂移体检的**结构化结果**(不打印、不退出)。
+    """Structured results of the materialization-vs-declaration drift check. Prints
+    nothing, exits nothing.
 
-    `drift()` 拿它渲染 CLI(doctor 按 rc 用);`project/project-ops/checkup.py` 的 S2
-    拿它当传感器 —— 一份逻辑两个消费方,比让 checkup 解析文案少一处漂移。
+    `drift()` renders it for the CLI and checkup's S2 uses it as a sensor — one
+    implementation, two consumers, one less place to drift than parsing text.
 
-    返回 `(findings, skipped, available, reason)`:
-      · `available=False` 表示**查不了**(projects_registry 不可达)—— 与"查了没问题"
-        必须能区分开,否则 checkup 会把"不知道"当成"全绿"报上去。
+    Returns `(findings, skipped, available, reason)`. `available=False` means the
+    check could not run, which must stay distinguishable from "checked and fine",
+    or checkup reports "unknown" as "all green".
 
-    判读(三条,各有意义):
-      · 声明了但本手未物化      → 跳过(按需物化 = 这只手不参与该项目,不是错)
-      · 有 local_workdir 但缺缓存 → 漂移(接入过却没物化,SessionStart 注入不到项目身份)
-      · 物化了但缓存 ≠ 声明     → 漂移,**点名具体字段**(该重跑 apply.py)
+    Three readings, each meaningful:
+      · declared but not materialized here → skipped: materialization is on demand,
+        so this hand simply does not take part in that project
+      · has a local_workdir but no cache   → drift: onboarded but never materialized,
+        so session start cannot inject the project identity
+      · materialized but cache ≠ declaration → drift, naming the specific fields
     """
     brain = os.path.join(pres.REPO, "brain-mcp")
     if brain not in sys.path:
@@ -114,12 +120,12 @@ def drift_findings():
         rec = REG.read(slug)
         if rec is None:
             skipped += 1
-            continue                      # 未物化到本手 —— 按需物化,不是错
+            continue                      # not materialized for this hand; on-demand, not an error
         wd = rec.get("local_workdir")
         wd = os.path.abspath(os.path.expanduser(wd)) if wd else None
         if not wd or not os.path.isdir(wd):
             skipped += 1
-            continue                      # 本机无句柄(远程项目)
+            continue                      # no handle on this machine (remote project)
         cache = os.path.join(wd, ".oc", "project.json")
         want = PJ.render_json(d)
         if not os.path.isfile(cache):
@@ -145,12 +151,13 @@ def drift_findings():
 
 
 def drift(as_json=False):
-    """物化↔声明漂移体检(ADR 0069 落地阶段 ⑤)。改了 project/core/<slug>.yaml 之后,
-    各手已物化的 `.oc/project.json` 会**静默变陈**——没人会发现,除非有这道检查。
+    """Materialization-vs-declaration drift check. After editing a project declaration,
+    every hand's materialized `.oc/project.json` goes stale silently, and nobody
+    notices without this check.
 
-    注意方向:三层分离之前只有「声明↔现实」(substrate vs 就地推导,records_sweep --drift,
-    那条**仍然正确**,不需反转——substrate 本就是物化层的推导缓存)。缺的是这一条:
-    **物化产物 vs 声明源**。
+    Note the direction: the pre-existing check compares declaration against reality,
+    which is still correct. The missing one was this — materialized output against
+    the declaration source.
     """
     bad, skipped, available, reason = drift_findings()
     if as_json:
@@ -172,7 +179,8 @@ def drift(as_json=False):
 
 
 def selftest():
-    """离线自检:临时目录里物化,盯住幂等 · 单向下行 · degrade 兜底 · 未知手报错。"""
+    """Offline selftest: materialize into a temp directory, watching idempotency,
+    one-way flow, the degrade fallback, and an unknown hand erroring."""
     import tempfile
     ok = []
 
@@ -184,7 +192,7 @@ def selftest():
          "division": "engineering", "exposure": "private",
          "description": "一句话\n  路由面"}
 
-    # 策略从 hands.yaml 的 ambient.supported 推导,不是硬编码
+    # the strategy is derived from hands.yaml's ambient.supported, not hardcoded
     chk("cc 有 hook → native", PJ.strategy("claude-code") == "native", PJ.strategy("claude-code"))
     chk("codex 无 hook → degrade", PJ.strategy("codex") == "degrade", PJ.strategy("codex"))
     chk("未在 hands.yaml 登记的手 → 无策略", PJ.strategy("github-copilot") is None,
@@ -203,7 +211,7 @@ def selftest():
     _, a2 = apply("t-proj", "claude-code", wd, decl=d)
     chk("重跑幂等(unchanged)", a2[0][0] == "unchanged", a2)
 
-    # degrade 的手:必须落 rules_file 才看得见
+    # a degrade hand: only the rules_file makes it visible
     _, a3 = apply("t-proj", "codex", wd, write_rules=True, decl=d)
     agents = os.path.join(wd, "AGENTS.md")
     chk("codex 走 AGENTS.md(rules_file 由 hands.yaml 声明)",
@@ -212,18 +220,19 @@ def selftest():
     chk("托管块含标记与描述(块标量归一为单行)",
         PJ.MARK_BEGIN in body and "一句话 路由面" in body, body[:120])
 
-    # 幂等:块被替换而非重复追加
+    # idempotent: the block is replaced, not appended again
     open(agents, "a", encoding="utf-8").write("\n人手写的内容不该被吃掉\n")
     apply("t-proj", "codex", wd, write_rules=True, decl=d)
     body2 = open(agents, encoding="utf-8").read()
     chk("重跑只替换托管块,不重复追加", body2.count(PJ.MARK_BEGIN) == 1, body2.count(PJ.MARK_BEGIN))
     chk("块外的人手内容保留", "人手写的内容不该被吃掉" in body2, body2[-80:])
 
-    # Hermes resident scope 由 Brain/Project registry 注入，本投影器不写 Provider Home。
+    # The resident scope is injected by the Brain/Project registry; this projector
+    # never writes the provider home.
     pl_h = PJ.plan(d, "hermes", wd)
     chk("hermes 无 Provider 业务副本(由 Brain 注入 Project scope)", pl_h["targets"] == [], pl_h)
 
-    # 漂移体检:隔离的空 registry 下应全跳过且 rc=0(未物化 ≠ 错)
+    # drift check: against an isolated empty registry everything skips and rc=0
     old_root = os.environ.get("OC_PROJECTS_ROOT")
     os.environ["OC_PROJECTS_ROOT"] = os.path.join(wd, "_empty_registry")
     try:
