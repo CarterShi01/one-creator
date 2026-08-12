@@ -1,32 +1,38 @@
 import { expect, test } from "@playwright/test";
 
 /**
- * 断点冒烟 —— 钉死 P0-1 那个 bug 永不复发。
+ * Breakpoint smoke coverage, pinning down a severe layout bug so it never
+ * recurs.
  *
- * ## 那个 bug 长什么样(2026-07-26 实测)
- * 视口 916px(< 980 断点)时:
- *   · `.oc-layout` 只声明了一行显式行 → 主区掉进隐式第二行,第一行被压成 0px;
- *   · `.oc-rail` 的 `position:sticky` + `min-height:calc(100vh-52px)` 在窄屏没被重置
- *     (因为那条媒体查询写在它**前面**,同优先级下后写的赢);
- *   · 于是左栏脱出那个 0px 行浮起来,变成一块 100vw × (100vh-52px) 的**不透明面板**,
- *     把整个消息甲板严丝合缝盖住。人看到的是一整屏空白。
+ * What the bug looked like: at a viewport just under the layout breakpoint,
+ * the grid declared only one explicit row, so the main area fell into an
+ * implicit second row and the first row collapsed to zero height. The left
+ * rail's sticky positioning and min-height were not reset at that width,
+ * because the media query resetting them was declared before it in the
+ * stylesheet and lost at equal specificity. So the left rail escaped that
+ * zero-height row and floated as an opaque full-viewport panel, covering
+ * the entire message deck edge to edge — a person saw a completely blank
+ * screen.
  *
- * 所以断言不是"截图像不像",是**两个盒子不许重叠**——那才是 bug 的本体。
- * 截图对比放在 visual.spec.ts,两者分工:这里管结构,那里管观感。
+ * So the assertion here is not "does the screenshot look right," it is
+ * "these two boxes must never overlap" — that is the actual bug. Screenshot
+ * comparison lives in a separate visual spec; this file owns structure,
+ * that one owns appearance.
  */
 
-/** 覆盖断点两侧各一档,以及几种真实会遇到的窗口宽度。 */
+/** Covers one width on each side of the breakpoint, plus several
+ real-world window widths. */
 const WIDTHS = [
-  1512, // 外接大屏
-  1280, // 常见笔记本
+  1512, // external large monitor
+  1280, // a common laptop width
   1100,
-  1024, // iPad 横向
-  981, // 断点上沿
-  980, // 断点本身
-  979, // 断点下沿 —— 一切开始出错的地方
-  916, // 实测出 bug 的那个宽度(VS Code 里侧开一个面板就是这个数)
+  1024, // iPad landscape
+  981, // just above the breakpoint
+  980, // exactly at the breakpoint
+  979, // just below the breakpoint — where everything started breaking
+  916, // the exact width the bug was first observed at
   768,
-  480, // 手机
+  480, // phone
 ] as const;
 
 for (const width of WIDTHS) {
@@ -44,7 +50,8 @@ for (const width of WIDTHS) {
     expect(railBox, "左栏必须有实际尺寸").not.toBeNull();
     expect(mainBox, "主区必须有实际尺寸").not.toBeNull();
 
-    // 两个盒子的矩形不许相交(允许 1px 的亚像素误差)
+    // the two boxes' rectangles must never intersect (1px of subpixel
+    // tolerance allowed)
     const overlaps =
       railBox!.x < mainBox!.x + mainBox!.width - 1 &&
       railBox!.x + railBox!.width - 1 > mainBox!.x &&
@@ -52,16 +59,19 @@ for (const width of WIDTHS) {
       railBox!.y + railBox!.height - 1 > mainBox!.y;
     expect(overlaps, `${width}px:左栏盖住了主区(P0-1 回归)`).toBe(false);
 
-    // 主区必须真的有内容上屏 —— 不重叠但高度为 0 同样是坏的
+    // the main area must genuinely have content on screen — not
+    // overlapping but collapsed to zero height is equally broken
     expect(mainBox!.height, `${width}px:主区高度为 0`).toBeGreaterThan(80);
 
-    // 恒定尺寸法则:窄屏该"收起",不该让人左右拖
+    // the fixed-size rule: a narrow screen should collapse content, never
+    // force horizontal scrolling
     const overflowX = await page.evaluate(
       () => document.documentElement.scrollWidth - document.documentElement.clientWidth,
     );
     expect(overflowX, `${width}px:出现了横向滚动`).toBeLessThanOrEqual(1);
 
-    // 甲板的第一条内容必须在视口内(不能被什么东西推到一屏之外)
+    // the deck's first item must be within the viewport, not pushed off
+    // screen by something else
     const firstCard = page.locator(".oc-queue, .oc-card, .oc-state").first();
     await expect(firstCard).toBeVisible();
     const cardBox = await firstCard.boundingBox();
@@ -99,7 +109,8 @@ test("手机使用四项底栏,历史记录从任务页二级进入", async ({ p
   await page.getByRole("button", { name: "历史记录" }).click();
   await expect(page.getByRole("dialog", { name: "历史记录" })).toBeVisible();
   await expect(mobile.getByRole("button", { name: "任务" })).toHaveAttribute("aria-current", "page");
-  // 模态抽屉盖住底栏 —— 关掉才能继续导航。
+  // a modal drawer covers the bottom bar — it must be closed before
+  // navigation can continue
   await page.getByRole("button", { name: "关闭历史记录" }).click();
   await expect(page.getByRole("dialog", { name: "历史记录" })).toBeHidden();
 
@@ -109,16 +120,21 @@ test("手机使用四项底栏,历史记录从任务页二级进入", async ({ p
 });
 
 /**
- * 手机上的**主动面**不许横向溢出。
+ * The active conversation surface must not overflow horizontally on a phone.
  *
- * 原用例断的是「Intent Rail 展开后覆盖完整视口」——那个 rail(`.oc-chat[data-state]`)
- * 随 `c0761b6` 一起没了(它属于已退役的 Panel 助手面;`.oc-chat*` 的样式还留在
- * `index.css` 里,是一批孤儿规则,没有任何组件引用)。
+ * The original case asserted that an intent rail expanded to cover the
+ * full viewport — that rail was removed along with the retired panel
+ * assistant surface (its styles are still present as orphaned rules with
+ * no component referencing them).
  *
- * 主动面本身没有消失,只是换了承载:现在是「行动」频道里的 `AgentChat`。
- * 原断言想守的东西 —— **窄屏下这一面不能把甲板顶坏** —— 原样保留,只是从
- * 「精确等于视口尺寸」改成更本质的「不横向溢出、留在视口内」:
- * 前者绑死一种布局实现,后者绑的是那个真正会坏的性质(见本文件顶部 P0 那个 979px 的教训)。
+ * The active surface itself did not disappear, only its carrier changed —
+ * it is now the chat component in the action channel. What the original
+ * assertion actually guarded — this surface must not break the deck on a
+ * narrow screen — is preserved unchanged, just restated from "exactly
+ * equals the viewport size" to the more essential "does not overflow
+ * horizontally, stays within the viewport": the former locks in one layout
+ * implementation, the latter locks in the property that actually breaks
+ * (see this file's opening lesson about the breakpoint bug).
  */
 test("手机上主动面不横向溢出", async ({ page }) => {
   await page.setViewportSize({ width: 480, height: 820 });
@@ -131,7 +147,8 @@ test("手机上主动面不横向溢出", async ({ page }) => {
   expect(box!.x).toBeGreaterThanOrEqual(0);
   expect(box!.x + box!.width).toBeLessThanOrEqual(480);
 
-  // 整页也不许横向滚动 —— 单看某个元素的盒子会漏掉「另一个元素把 body 撑宽」这种。
+  // the whole page must not scroll horizontally either — checking only one
+  // element's box would miss a different element widening the body
   const overflow = await page.evaluate(() => ({
     scrollWidth: document.documentElement.scrollWidth,
     clientWidth: document.documentElement.clientWidth,
