@@ -18,7 +18,8 @@ test("任务页内表单创建 Brain 工作项", async ({ page }) => {
   await page.getByRole("button", { name: "新建工作项" }).click();
   const dialog = page.getByRole("dialog", { name: "新建工作项" });
   await expect(dialog).toBeVisible();
-  // 页面已经回答了"建哪类对象",弹窗里不得再出现对象切换器
+  // the page has already answered "what kind of object" — the dialog
+  // must never show an object-type switcher again
   await expect(page.getByRole("radiogroup", { name: "创建对象" })).toHaveCount(0);
   await expect(
     page.getByText("WorkItem 业务承诺 · Backlog root Card · Project × WorkItem Context"),

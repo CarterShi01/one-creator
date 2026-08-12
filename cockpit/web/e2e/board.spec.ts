@@ -76,7 +76,7 @@ test("Card 动作先 preview；stale complete 单次提交且不自动重试", a
     result: "完成并通过验收",
     expected_run_id: 9012,
   });
-  // stale 后只允许读刷新；绝不能偷偷再发第二次写。
+  // once stale, only a read refresh is allowed — never silently firing a second write
   expect(detailReads).toBeGreaterThanOrEqual(2);
   expect(writes).toBe(1);
 });

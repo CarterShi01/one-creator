@@ -6,7 +6,8 @@ import { ToastHost } from './components/Toast.tsx'
 
 createRoot(document.getElementById('root')!).render(
   <StrictMode>
-    {/* ToastHost 包在最外层:登录页也要能报"密码错了"这类反馈 */}
+    {/* ToastHost wraps the outermost level — the login page needs to be
+        able to report feedback like a wrong password too. */}
     <ToastHost>
       <App />
     </ToastHost>

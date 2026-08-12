@@ -361,7 +361,9 @@ function InfraObject({
     : item.critical && !item.presence
       ? "承重能力当前不在手上"
       : item.critical && item.expectations.length === 0
-        // "没有断言" ≠ "健康"。它是"坏了你也不会知道" —— gateway-default 停 9 天就是这一档。
+        // no expectations does not mean healthy — it means you wouldn't
+        // know if it broke; a component silently down for over a week
+        // falls exactly in this tier
         ? "承重却没有任何断言看着它 —— 坏了不会有人知道"
         : undefined;
   const objectType = category === "手" ? "Hand" : category;

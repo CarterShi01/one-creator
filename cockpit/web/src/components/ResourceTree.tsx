@@ -51,7 +51,8 @@ export function ResourceTree({
   onSelectObject: (ref: ResourceObjectRef) => void;
 }) {
   const [state, setState] = useState<TreeState>(readTreeState);
-  // ADR 0091:资源树不再按身份收窄 —— 隔离在数据侧(私域按 principal 出快照)。
+  // the resource tree is no longer narrowed by identity — isolation lives
+  // on the data side, where the private side scopes a snapshot by principal
   const domains = DOMAINS;
 
   const updateState = (next: TreeState) => {

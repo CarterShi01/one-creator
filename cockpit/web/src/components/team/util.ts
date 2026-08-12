@@ -1,6 +1,7 @@
 import type { TeamResource, TeamRole } from "../../types";
 
-/** 门户的纯函数(分面统计 / 搜索匹配)—— 与 `bits.tsx` 的组件分开放,免得破坏 fast refresh。 */
+/** The portal's pure functions (faceted stats, search matching), kept
+ separate from that module's components to avoid breaking fast refresh. */
 
 export const KIND_LABEL: Record<string, string> = {
   skill: "skill",

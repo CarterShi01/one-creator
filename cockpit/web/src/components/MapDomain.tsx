@@ -7,7 +7,8 @@ import { TeamDomain } from "./TeamDomain";
 import { ResourceObjectPage } from "./ResourceObjectPage";
 import { domainForResourceObject, type ResourceObjectRef } from "../resource-object";
 
-/** 四个上下文索引的统一入口。组件仍读同一份 read-model,不复制任何状态。 */
+/** The unified entry point for the four context indices. Components
+ still read the same read model, never duplicating any state. */
 export function MapDomain({
   kind,
   snapshot,
