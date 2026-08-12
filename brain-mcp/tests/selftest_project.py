@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Offline selftest for the brain-mcp project resolver (ADR 0004). No live CC — the
+"""Offline selftest for the brain-mcp project resolver. No live CC -- the
 roots/list path is exercised with a FAKE ctx (injectable), like the think selftest.
 """
 import asyncio
@@ -10,8 +10,8 @@ import tempfile
 import subprocess
 
 HERE = os.path.dirname(os.path.abspath(__file__))
-sys.path.insert(0, os.path.dirname(HERE))  # restructure: tests/ → brain-mcp 根(import _paths 解析)
-import _paths  # noqa: F401,E402  (restructure: 子目录入 sys.path)
+sys.path.insert(0, os.path.dirname(HERE))  # restructure: tests/ -> brain-mcp root (resolves import _paths)
+import _paths  # noqa: F401,E402  (restructure: subdirectory added to sys.path)
 import project_scope as P  # noqa: E402
 
 results = []
@@ -46,10 +46,15 @@ class _Ctx:
 
 
 async def main():
-    # 从根上禁用真实 board 查询:下面的 offline 逻辑段绝不碰 live 看板。把默认 _board_exists
-    # 换成"被调用即失败"的守卫——任何到达默认存在性检查的 resolve() 都视为漏注入 exists_check,
-    # 立刻响亮暴露(不再隐性依赖 ambient 线上看板,根治 flaky)。真实接线由文末 integration 段
-    # (隔离临时库)专测,届时恢复 _real_board_exists。
+    # Disable real board lookups from the root: the offline logic section
+    # below must never touch a live board. The default _board_exists is
+    # replaced with a "fails the moment it's called" guard -- any
+    # resolve() call that reaches the default existence check is treated
+    # as a missing exists_check injection and fails loudly right away (no
+    # more implicit dependence on an ambient live board, which was the
+    # source of flakiness). The real wiring is exercised separately by
+    # the integration section at the end of the file (against an
+    # isolated temp store), which restores _real_board_exists.
     _real_board_exists = P._board_exists
 
     def _forbidden(slug):
@@ -77,47 +82,48 @@ async def main():
     check("slug_from_path(非 git 目录)=目录名 slug", P.slug_from_path(plain) == "plain-dir",
           P.slug_from_path(plain))
 
-    # --- 跨机寻址(#1):repo 身份(remote / marker)压过 dir basename ---
-    # 同一 repo 在另一台机 clone 成不同目录名,应解析成同一 board → 用 remote 身份。
-    renamed = os.path.join(d, "oc-on-mac")           # 故意和 repo 不同名(模拟换机/换目录)
+    # --- Cross-machine addressing (#1): repo identity (remote / marker) beats dir basename ---
+    # The same repo cloned into a differently-named directory on another
+    # machine should resolve to the same board -> use the remote identity.
+    renamed = os.path.join(d, "oc-on-mac")           # deliberately named differently than the repo (simulates a machine/directory switch)
     subprocess.run(["git", "init", "-q", renamed], check=True)
     subprocess.run(["git", "-C", renamed, "remote", "add", "origin",
                     "git@github.com:CarterShi01/one-creator.git"], check=True)
     check("slug_from_path: 有 remote → 用 repo 身份(忽略本地目录名)",
           P.slug_from_path(renamed) == "one-creator", P.slug_from_path(renamed))
-    # ssh / https / 带不带 .git 都归一
+    # ssh / https, with or without .git, all normalize the same
     for url, want in [("https://github.com/x/proj-a.git", "proj-a"),
                       ("https://github.com/x/proj-a", "proj-a"),
                       ("git@host:proj-a.git", "proj-a")]:
         subprocess.run(["git", "-C", renamed, "remote", "set-url", "origin", url], check=True)
         check(f"remote url 归一: {url} → {want}", P.slug_from_path(renamed) == want,
               P.slug_from_path(renamed))
-    # .oc/project marker 压过 remote(显式 override,离线也成立)
+    # .oc/.oc/project marker beats remote (explicit override, holds offline too)
     os.makedirs(os.path.join(renamed, ".oc"), exist_ok=True)
     with open(os.path.join(renamed, ".oc", "project"), "w", encoding="utf-8") as fh:
         fh.write("# 本仓库的规范 project id\nMy Canonical Proj\n")
     check("slug_from_path: .oc/project marker 压过 remote",
           P.slug_from_path(renamed) == "my-canonical-proj", P.slug_from_path(renamed))
-    # 无 remote 无 marker → 回退 repo 根目录名(向后兼容,老用例不变)
+    # No remote, no marker -> fall back to the repo root directory name (backward compatible, old cases unchanged)
     check("slug_from_path: 无 remote/marker → 回退仓库根名(向后兼容)",
           P.slug_from_path(repo) == "my-proj", P.slug_from_path(repo))
 
-    # --- 项目 = 任意目录(Codex 式:你打开的目录本身就是项目,零配置)---
+    # --- project = any directory (Codex-style: the directory you opened is itself the project, zero config) ---
     proj = os.path.join(d, "Plain Project")
     os.makedirs(os.path.join(proj, "a", "b"))
     check("非 git 目录本身即项目(= 目录名,零配置、无需 marker)",
           P.slug_from_path(proj) == "plain-project", P.slug_from_path(proj))
-    # 不向上追溯:非 git 子目录 = 它自己的项目(= 子目录名),不去父级找
+    # No upward traversal: a non-git subdirectory is its own project (= the subdirectory name); it never searches parent directories
     check("不向上追溯:非 git 子目录 = 自身名(opened dir is the project)",
           P.slug_from_path(os.path.join(proj, "a", "b")) == "b",
           P.slug_from_path(os.path.join(proj, "a", "b")))
-    # .oc/project 在该目录根 = 显式覆盖(想自定义 slug / 跨机对齐时)
+    # .oc/project at that directory's root = explicit override (for customizing the slug / aligning across machines)
     os.makedirs(os.path.join(proj, ".oc"), exist_ok=True)
     with open(os.path.join(proj, ".oc", "project"), "w", encoding="utf-8") as fh:
         fh.write("Canonical X\n")
     check("非 git 目录根的 .oc/project = 覆盖目录名",
           P.slug_from_path(proj) == "canonical-x", P.slug_from_path(proj))
-    # marker 只在被打开的那个目录根生效,不会泄漏到它的子目录(无向上追溯)
+    # The marker only takes effect at the root of the directory that was opened; it doesn't leak into its subdirectories (no upward traversal)
     check("marker 不向下泄漏:子目录仍是自身名(不继承父 marker)",
           P.slug_from_path(os.path.join(proj, "a", "b")) == "b")
 
@@ -132,9 +138,12 @@ async def main():
           r2b.get("board") == "oc-e2e-demo/wi_demo_1-work"
           and r2b.get("via") == "explicit", str(r2b))
     ctx = _Ctx([_Root("file://" + repo, "My Proj")])
-    # 注入 exists_check=True 测纯 roots 解析:resolve() 现在(234e742 对齐护栏)默认用真实
-    # _board_exists,会让本 offline 测试依赖线上看板("my-proj" 非真 board → 误报)。
-    # board 不存在的护栏由下方 g1/g2 专测,这里只断言"roots → repo 名"这一步。
+    # Inject exists_check=True to test pure roots resolution: resolve()
+    # now defaults to the real _board_exists (per the guard aligned in
+    # 234e742), which would make this offline test depend on a live
+    # board ("my-proj" isn't a real board -> false failure). The
+    # board-doesn't-exist guard is tested separately by g1/g2 below;
+    # here we only assert the "roots -> repo name" step.
     r3 = await P.resolve(ctx, exists_check=lambda s: True)
     check("resolve: 无显式 → roots(CC启动目录)→ repo 名",
           r3.get("board") == "my-proj" and r3.get("via") == "roots", str(r3))
@@ -149,7 +158,7 @@ async def main():
     r6 = await P.resolve(_NoRoots())
     check("resolve: 客户端无 roots 能力 → error 不崩", "error" in r6)
 
-    # roots 解析的是 Project,不是两段 Backlog board；不得再拿 board existence 误拦。
+    # roots resolution is for Project, not a two-segment Backlog board; it must not be blocked again by a board-existence check.
     g1 = await P.resolve(ctx, exists_check=lambda s: False)
     check("roots Project 不受 unit-board existence 错粒度拦截",
           g1.get("board") == "my-proj" and g1.get("via") == "roots", str(g1)[:60])
@@ -165,7 +174,7 @@ async def main():
 
     shutil.rmtree(d, ignore_errors=True)
 
-    # === Section B:integration —— 两段 board existence 端口自身仍需真跑 ===
+    # === Section B: integration -- the two-segment board-existence port itself still needs a real run ===
     P._board_exists = _real_board_exists
     import backlog_backend as _B                        # noqa: PLC0415
     import kanban_tools as _K                           # noqa: PLC0415
@@ -180,9 +189,9 @@ async def main():
     os.environ["OC_MEMORY_ROOT"] = bhome
     import memory_space as _MS                          # noqa: PLC0415
     _B.register_memory_space(projects=_MS.projects, units=_MS.units, unit_dir=_MS.unit_dir)
-    # 逐字照抄 `app/wiring.py` 的那两格 —— 接的就是线上那份端口。
+    # Copied verbatim from the two lines in `app/wiring.py` -- this wires up the exact same production port.
     P.register_board_ports(exists=_K.board_known, known=_K.known_boards)
-    _B.init_unit("proj-x", "wi_a")                      # 真建一块板(proj-x/wi_a),wi_b 不建
+    _B.init_unit("proj-x", "wi_a")                      # actually create a board (proj-x/wi_a); wi_b is not created
     check("integration: 存在性端口对**真的**板答 True(默认接线真跑)",
           P._board_exists("proj-x/wi_a") is True, str(P._board_exists("proj-x/wi_a")))
     check("integration: 对不存在的板答 False(护栏真跑,不是恒 None 的假绿)",
