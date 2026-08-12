@@ -4,13 +4,16 @@ import { fixture } from "./fixture";
 import type { CockpitSnapshot } from "./types";
 
 /**
- * 快照拉取 —— §6 的四态在这里落地:loading / ok / error / (stale 由 FreshnessBadge 判)。
+ * Snapshot fetching, where the loading/ok/error states land (staleness is
+ * judged separately by the freshness badge).
  *
- * **离线模式**:`VITE_OC_OFFLINE=1` 时用 fixture。这不是懒,是 PLAN M2 明确要的能力
- * ——"前端可完全离线开发",不被 bus 或私域的可用性绑架。
+ * Offline mode uses the fixture instead. Not laziness — this is an
+ * explicitly required capability: the frontend must be fully developable
+ * offline, never held hostage to the bus or the private side's availability.
  */
 
-/** bus 是 10 分钟一推,面板每 2 分钟轮一次足够,且不给公网服务添无谓负载。 */
+/** The bus pushes every ten minutes; polling the panel every two minutes
+ is enough, without adding needless load to a public-facing service. */
 const POLL_MS = 120_000;
 
 export type SnapshotState =
@@ -44,11 +47,14 @@ export function useSnapshot() {
   return { ...state, reload: () => void load(true), offline: OFFLINE };
 }
 
-/** 把异常压成一行**人能读懂**的因由 —— 报错本身也是要被人吸收的上下文,不能吐 [object Object]。 */
+/** Compresses an exception into one human-readable reason — an error is
+ itself context a person has to absorb, and must never render as a raw
+ object dump. */
 function describe(e: unknown): string {
   if (!(e instanceof ApiError)) return e instanceof Error ? e.message : String(e);
   if (e.status === 401) return "准入被拒:缺少或无效的 token";
-  // 0 = fetch 都没成功;502/503/504 = 反代活着但后面的面板服务没起来
+  // 0 means the fetch itself never succeeded; 502/503/504 mean the reverse
+  // proxy is alive but the panel service behind it isn't up
   if (e.status === 0 || (e.status >= 502 && e.status <= 504)) {
     return `面板服务不可达(${e.status || "网络中断"})—— 确认 api 服务是否在跑`;
   }
@@ -60,6 +66,7 @@ function describe(e: unknown): string {
         ? e.detail
         : JSON.stringify(e.detail);
 
-  // 空对象等于没信息,别把 "{}" 摆到人脸上
+  // an empty object carries no information — never show a person a raw
+  // "{}"
   return detail && detail !== "{}" ? `${e.message} — ${detail.slice(0, 160)}` : e.message;
 }
