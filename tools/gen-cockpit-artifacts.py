@@ -1,25 +1,25 @@
 #!/usr/bin/env python3
-"""从 brain 的真相源生成 cockpit 侧的闭集(S2 生成闸)。
+"""Generate the cockpit-side closed sets from brain's source of truth.
 
-## 为什么
+Both classes of drift this cures had one cause: the same truth hand-copied a second
+time. Putting the two copies in one commit is not the same as requiring them to
+agree — something must pin them at build time, and the `.gen.ts` this produces is
+that pin.
 
-S0 修的两类漂移(语义副本陈旧、看板闭集三处停在旧值)有同一个成因:**同一份真相被人手
-抄了第二遍**。合仓(S1)把两份放进了同一个 commit,但"放在一起"不等于"必须一致" ——
-仍然要有东西在构建期把它们钉住。本脚本产出的 `.gen.ts` 就是那根钉子。
+What is generated: the *members* of the closed sets — which tools exist and which
+are writes. That follows brain.
 
-## 边界:生成什么、不生成什么
+What is not generated: the full `ToolDescriptor`. Three reasons — the
+`maxLength`/`enum` inside `inputSchema` are the panel's own defence-in-depth,
+stricter than brain's, and generating would flatten them; the `ui.*` tools do not
+exist in brain at all, and brain should not know what the pages are called; and
+authorization, surfaces and semantics are presentation and authorization
+judgements that belong to the cockpit.
 
-**生成**:闭集的**成员**(哪些工具存在、哪些是写)。它随 brain 变。
+Usage:
 
-**不生成** `ToolDescriptor` 全量。三条理由:
-  · `inputSchema` 里的 `maxLength`/`enum` 是 panel 侧**比 brain 更严**的纵深收窄,生成会抹平;
-  · `ui.*` 四个工具压根不在 brain —— brain 不该知道页面叫什么名字;
-  · `authorization`/`surfaces`/`semantic` 是**呈现与授权语义**,属于 cockpit 的判断。
-
-## 用法
-
-    python3 tools/gen-cockpit-artifacts.py            # 写
-    python3 tools/gen-cockpit-artifacts.py --check    # 漂了就 exit 1(CI 用)
+    python3 tools/gen-cockpit-artifacts.py            # write
+    python3 tools/gen-cockpit-artifacts.py --check    # exit 1 on drift (for CI)
 """
 from __future__ import annotations
 
@@ -128,7 +128,7 @@ def main() -> int:
             drift.append(path)
             if not args.check:
                 path.parent.mkdir(parents=True, exist_ok=True)
-                # cockpit 树强制 LF(`cockpit/.gitattributes`)—— 覆盖式发布要求同内容同字节。
+                # the cockpit tree enforces LF: an overwrite release requires identical bytes for identical content
                 with path.open("w", encoding="utf-8", newline="") as stream:
                     stream.write(want)
 

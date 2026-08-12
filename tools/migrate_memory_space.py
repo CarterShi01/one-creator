@@ -1,35 +1,35 @@
 #!/usr/bin/env python3
-"""把散在三处的正文迁进中心 Memory 空间(storage-convergence M2)。
+"""Migrate bodies scattered across three places into the central Memory space.
 
-设计 [`docs/design/memory-plane.md`](../docs/design/memory-plane.md) ·
-计划 [`docs/briefs/storage-convergence-spec-and-plan.md`](../docs/briefs/storage-convergence-spec-and-plan.md) ·
-决策 [ADR 0098](../docs/adr/0098-memory-centralization-position-is-a-constant.md)
+See docs/design/memory-plane.md.
 
-## 搬什么
+What moves:
 
-    ~/.oc/work/<user>/<project>/<unit>/     →  <center>/memory/<project>/<unit>/     tier1
-    hermes-home/projects/<slug>/memory.md   →  <center>/memory/<slug>/memory.md      tier3
-    hermes-home/projects/<slug>/{docs,notes,resources}/
-                                            →  <center>/memory/<slug>/<sub>/         tier3
-    hermes-home/resources/                  →  <center>/memory/_global/resources/    tier3
-    hermes-home/memories/global-notes.md    →  <center>/memory/_global/              tier3
+    ~/.oc/work/<user>/<project>/<unit>/     →  <center>/memory/<project>/<unit>/  tier1
+    <home>/projects/<slug>/memory.md        →  <center>/memory/<slug>/memory.md   tier3
+    <home>/projects/<slug>/{docs,notes,resources}/
+                                            →  <center>/memory/<slug>/<sub>/      tier3
+    <home>/resources/                       →  <center>/memory/_global/resources/ tier3
+    <home>/memories/global-notes.md         →  <center>/memory/_global/           tier3
 
-**不搬**(联邦引用不吞并):`memories/{MEMORY.md,USER.md}`(Hermes 原生注入面,ADR 0021 红线)·
-`kanban.db` · `cron/jobs.json` · `profiles/<role>/`(派生物)。
+What does not move, because a federated reference is not an annexation:
+`memories/{MEMORY.md,USER.md}` (Hermes's own injection surface, a red line), the
+kanban database, cron jobs, and derived profile directories.
 
-## 三条纪律
+Three disciplines:
 
-1. **复制不删原件**(除非 `--cutover`)。迁移失败要能原地重来,而不是"数据在半路"。
-2. **frontmatter 补齐但不覆盖**:已有 `doc`/`tier`/`owner` 的一个字不改 ——
-   人写的值永远优先于脚本推出来的值。
-3. **round-trip 是验收装置,不是可选步骤**:`--verify` 比对**正文哈希**
-   (剥掉 frontmatter 后)。导出器/导入器互为验收是 ADR 0097 立的规矩,这里照用。
+1. Copy, never delete the original (unless `--cutover`). A failed migration must be
+   restartable in place rather than leaving data halfway.
+2. Frontmatter is filled in but never overwritten: an existing `doc`/`tier`/`owner`
+   is untouched. A human-written value always beats one this script inferred.
+3. Round-trip is the acceptance device, not an optional step: `--verify` compares
+   body hashes with frontmatter stripped.
 
-## 为什么 owner 从 `created_by_ref` 推
-
-WorkItem 的 owner 是既有事实(`created_by_ref`),不该在迁移时重新发明。
-推不出来就写 `""` —— **未归属就是未归属,不兜底给创始人**(同 `ownership.owner_of` 纪律)。
-未归属的条目在 `memory_center.can_see()` 下仍按项目可见性放行,不会消失。
+owner is inferred from the WorkItem's `created_by_ref`, which is an existing fact
+and must not be reinvented during a migration. When it cannot be inferred, it is
+written as `""` — unattributed is unattributed, never defaulted to the founder.
+Unattributed entries are still visible under project visibility, so nothing
+disappears.
 """
 import argparse
 import hashlib
@@ -47,26 +47,30 @@ sys.path.insert(0, os.path.join(REPO, "brain-mcp", "native", "memory"))
 _FM = re.compile(r"\A---\n(.*?)\n---\n?", re.S)
 _UNIT = re.compile(r"^wi_[a-z0-9][a-z0-9._-]{0,126}$")
 
-# 文件名 → 文种。认不出的落 `note`(**不猜**,note 是"没说是什么"的诚实默认)。
+# Filename → document kind. Unrecognized becomes `note`, the honest default for
+# "unspecified" rather than a guess.
 _DOC_BY_NAME = {"spec.md": "spec", "plan.md": "plan", "acceptance.md": "report",
                 "memory.md": "note"}
 
 
 def _split(text):
-    """→ (frontmatter 原文 or None, 正文)。"""
+    """→ (raw frontmatter or None, body)."""
     match = _FM.match(text)
     return (match.group(1), text[match.end():]) if match else (None, text)
 
 
 def body_hash(path):
-    """**只哈希正文** —— frontmatter 会被补齐,拿它比对必然假红。
+    """Hash the body only: frontmatter gets filled in, so hashing it guarantees a false
+    red.
 
-    ⚠️ 正文两端的空白**归一化掉**:给一份原本没有 frontmatter 的文件补上 `---` 块时,
-    分隔符后面会多一个空行 —— 那是**排版约定,不是内容**。不归一化的话,
-    "补 frontmatter"这个动作本身就会让每一份无头文件的 round-trip 变红,
-    于是这个验收装置对最常见的那一类文件永远是假红,人就会开始忽略它。
+    Whitespace at both ends of the body is normalized. Adding a `---` block to a
+    file that had no frontmatter leaves a blank line after the separator, which is a
+    formatting convention, not content. Without normalizing, the act of adding
+    frontmatter would itself turn every headerless file's round-trip red, and this
+    acceptance device would be permanently false-red on the most common kind of
+    file — after which people start ignoring it.
 
-    中间的空白**不动** —— 那才是正文。
+    Whitespace in the middle is left alone; that is the body.
     """
     try:
         text = io.open(path, encoding="utf-8", errors="replace").read()
@@ -76,14 +80,14 @@ def body_hash(path):
 
 
 def _front_for(name, tier, owner, workitem_ref, existing):
-    """补齐 frontmatter。**已有的键一个不改**(纪律 2)。"""
+    """Fill in frontmatter. Existing keys are never changed."""
     import yaml
     have = {}
     if existing:
         try:
             loaded = yaml.safe_load(existing)
             have = loaded if isinstance(loaded, dict) else {}
-        except Exception:  # noqa: BLE001 —— 坏 frontmatter 当没有,不让迁移停
+        except Exception:  # noqa: BLE001  bad frontmatter counts as none; don't halt the migration
             have = {}
     out = dict(have)
     out.setdefault("doc", _DOC_BY_NAME.get(name, "note"))
@@ -101,7 +105,7 @@ def _copy(src, dst, tier, owner, workitem_ref, dry):
         return {"src": src, "dst": dst, "action": "would-copy"}
     os.makedirs(os.path.dirname(dst), exist_ok=True)
     if not src.endswith(".md"):
-        shutil.copy2(src, dst)                       # 非 markdown(artifact-index.yaml 等)原样搬
+        shutil.copy2(src, dst)                       # non-markdown files move verbatim
         return {"src": src, "dst": dst, "action": "copied"}
     text = io.open(src, encoding="utf-8", errors="replace").read()
     existing, body = _split(text)
@@ -111,14 +115,15 @@ def _copy(src, dst, tier, owner, workitem_ref, dry):
     return {"src": src, "dst": dst, "action": "copied+frontmatter"}
 
 
-# ── 源 ───────────────────────────────────────────────────────────────────────
+# ── Sources ─────────────────────────────────────────────────────────────────
 
 def _owner_index(hermes_home):
-    """`wi_id → owner`,从 WorkItem manifest 导出的 YAML 推。
+    """`wi_id → owner`, inferred from the exported WorkItem manifests.
 
-    ⚠️ 读的是**备份格式**,这是本脚本**唯一**一处这么做,且是刻意的:
-    迁移是一次性动作、不是运行期逻辑,而在核心机上跑时 `oc.db` 才是权威。
-    真跑时优先用 `--from-store` 走 `WorkItemStore`;这里是够不到 store 时的降级。
+    This reads the backup format, the only place in this script that does, and
+    deliberately: a migration is a one-off action rather than runtime logic, and on
+    the core machine the database is authoritative. A real run prefers
+    `--from-store`; this is the fallback when the store is unreachable.
     """
     import glob
     import yaml
@@ -136,7 +141,7 @@ def _owner_index(hermes_home):
 
 
 def plan_units(work_root, center, owners):
-    """手侧 `~/.oc/work/<user>/<project>/<unit>/` → 中心 `<center>/<project>/<unit>/`。"""
+    """Hand-side `~/.oc/work/<user>/<project>/<unit>/` → central `<center>/<project>/<unit>/`."""
     jobs = []
     if not os.path.isdir(work_root):
         return jobs
@@ -156,8 +161,9 @@ def plan_units(work_root, center, owners):
                 if not os.path.isdir(unit_dir) or not unit.startswith("wi_"):
                     continue
                 wid = unit.split("-", 1)[0]
-                # 路径里的 `<user>` 段被丢弃 —— owner 改由 manifest 的 `created_by_ref` 决定,
-                # 因为那才是**既有事实**;目录名只是当初的落点约定。
+                # The `<user>` path segment is dropped: owner comes from the
+                # manifest's `created_by_ref`, which is the existing fact, while the
+                # directory name was only a placement convention.
                 owner = owners.get(wid, user)
                 wref = "workitem://%s/%s" % (project, wid)
                 for root, _, names in os.walk(unit_dir):
@@ -198,10 +204,11 @@ def plan_project_memory(hermes_home, center):
 
 
 def plan_global(hermes_home, center):
-    """`hermes-home/resources/` 与 `memories/global-notes.md` → `_global/`(裁决 ④)。
+    """`<home>/resources/` and `memories/global-notes.md` → `_global/`.
 
-    ⚠️ `MEMORY.md` / `USER.md` **不在这里**,也永远不该加进来 —— 它们是 Hermes 原生
-    注入面(ADR 0021 红线:USER.md 谁都不碰)。联邦引用不吞并。
+    `MEMORY.md` / `USER.md` are not here and must never be added: they are Hermes's
+    own injection surface and a red line. A federated reference is not an
+    annexation.
     """
     jobs = []
     notes = os.path.join(hermes_home, "memories", "global-notes.md")
@@ -226,7 +233,7 @@ def build_plan(work_root, hermes_home, center):
             + plan_global(hermes_home, center))
 
 
-# ── 执行与验收 ───────────────────────────────────────────────────────────────
+# ── Execution and acceptance ────────────────────────────────────────────────
 
 def run(jobs, dry=False):
     return [_copy(j["src"], j["dst"], j["tier"], j["owner"], j["workitem_ref"], dry)
@@ -234,7 +241,8 @@ def run(jobs, dry=False):
 
 
 def verify(jobs):
-    """round-trip:逐条比对**正文哈希**。ADR 0097 的"导出器/导入器互为验收"同款。"""
+    """Round-trip: compare body hashes entry by entry — exporter and importer accept each
+    other."""
     problems, checked = [], 0
     for job in jobs:
         if not os.path.isfile(job["dst"]):
@@ -290,7 +298,8 @@ def main(argv=None):
     if result["problems"]:
         return 1
     if a.cutover:
-        # 只删**确认已验收**的那些源;目录留着(空目录无害,删空目录容易误删别的)
+        # delete only sources that passed verification; leave the directories (an
+        # empty directory is harmless, and deleting one easily takes others with it)
         for job in jobs:
             try:
                 os.remove(job["src"])

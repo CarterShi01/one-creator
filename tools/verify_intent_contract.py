@@ -1,19 +1,20 @@
-"""跨语言契约测试(私域侧一半)。
+"""Cross-language contract test, the private-side half.
 
-喂给它的是**公网受理器真实产出**的意图(`opc/api/src/intent-samples.ts` 打出来的),
-在这里跑私域权威校验器 `brain-mcp/gate/ingress.py::partition()`。
+It is fed intents really produced by the public-side acceptor, and runs them
+through the private side's authoritative validator.
 
-全过 = 两侧对齐;任何一条被拒 = 契约漂移,当场暴露。
+All pass means the two sides agree; any rejection is contract drift, exposed on the
+spot.
 
-用法:python3 tools/verify_intent_contract.py <samples.json>
+Usage: python3 tools/verify_intent_contract.py <samples.json>
 """
 import json
 import sys
 import os
 
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "brain-mcp"))
-import _paths  # noqa: E402,F401  brain-mcp 全子目录入 path
-import ingress as intents  # noqa: E402  (gate/ingress:2026-07-28 前叫 dumper/intents)
+import _paths  # noqa: E402,F401  puts every brain-mcp subdirectory on the path
+import ingress as intents  # noqa: E402
 
 
 def main():
@@ -29,8 +30,10 @@ def main():
     for b in bad:
         print("  X %s: %s" % (b.get("id"), b.get("reason")))
 
-    # 逐条比对:私域 validate() 是**构造式**的,构造出来的字段必须和公网送来的一致,
-    # 否则说明公网送了私域根本不看的字段(= 白送,或更糟:以为送到了其实没有)。
+    # Compare entry by entry: the private validator is constructive, so the fields
+    # it constructs must match what the public side sent. A mismatch means the
+    # public side sent fields the private side never looks at — wasted, or worse,
+    # believed delivered when they were not.
     drift = []
     by_id = {s.get("id"): s for s in samples}
     for clean in ok:
