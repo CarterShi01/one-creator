@@ -1,25 +1,40 @@
-"""brain-mcp · records tools — metadata-only receipt ledger for Cockpit(ADR 0097 W3)。
+"""brain-mcp · records tools -- metadata-only receipt ledger for
+Cockpit.
 
-真相源从 append-only JSONL 换到 `oc.db` 的 `record` 表;**公开面一个字不改**
-(`append(receipt_id, type, timestamp, actor, target_refs, outcome, evidence_refs, memory_ref=None)`
-· `list_(limit=200)`,错误类型 `Rejected` / `Corrupt`)。
+The source of truth moved from an append-only JSONL file to `oc.db`'s
+`record` table; **the public surface is unchanged, byte-for-byte**
+(`append(receipt_id, type, timestamp, actor, target_refs, outcome,
+evidence_refs, memory_ref=None)`, `list_(limit=200)`, error types
+`Rejected` / `Corrupt`).
 
-## 语义没变的部分
+## What stayed semantically the same
 
-- `append()` 幂等:同 id 同内容 = no-op;同 id 异内容 = `Rejected`。
-- 磁盘上只留白名单字段(`schema_version/receipt_id/type/timestamp/actor/target_refs/outcome/evidence_refs[/memory_ref]`)—
-  答案正文、卡内容、记忆正文一律不进这条账本,那是它作为 metadata-only 索引存在的全部理由。
+- `append()` is idempotent: the same id with identical content is a
+  no-op; the same id with different content is `Rejected`.
+- Only a fixed set of fields is persisted
+  (`schema_version/receipt_id/type/timestamp/actor/target_refs/outcome/evidence_refs[/memory_ref]`)
+  -- answer text, card content, and memory content never enter this
+  ledger; that restriction is the entire reason it exists as a
+  metadata-only index.
 
-## 语义**刻意改变**的一点(设计文档 W3 已预告)
+## One semantic change made **deliberately**
 
-旧实现 `list_()` 每次都读**整个文件**、验证**每一行**,任一行坏就让整次调用 `Corrupt` ——
-这是"审计账本要么完整可信、要么大声说坏了"的立场,代价是 O(总行数)。
+The old implementation's `list_()` read the **entire file** every time
+and validated **every line**, and any single bad line made the whole
+call raise `Corrupt` -- reflecting a stance that an audit ledger is
+either fully trustworthy or loudly broken, at the cost of O(total row
+count).
 
-新实现只查询并验证**返回的那一页**(`ORDER BY seq DESC LIMIT N`)。这不是偷懒:
-写路径本身已经把每条记录过 `_record()` 校验过(INSERT 前),DB 又不像"任何进程都能
-`open(path,'a')`追加一行垃圾"那样容易被绕过 —— 绕过写路径直接改库行,比绕过文件锁
-`open(...).write()` 难得多。窗口外的历史损坏因此从"每次都查"变成"没有主动信号",
-这是**已知、有记录的**代价,不是疏漏。
+The new implementation only queries and validates **the page it
+actually returns** (`ORDER BY seq DESC LIMIT N`). This isn't cutting
+corners: the write path already validates every record through
+`_record()` before it's inserted, and a database isn't nearly as easy
+to bypass as "any process can `open(path, 'a')` and append a line of
+garbage" -- bypassing the write path to edit a database row directly is
+much harder than bypassing a file lock to `open(...).write()`. As a
+result, corruption outside the returned window goes from being
+"detected on every call" to "producing no active signal" -- that's a
+**known, documented** tradeoff, not an oversight.
 """
 from __future__ import annotations
 
@@ -39,7 +54,7 @@ import oc_store  # noqa: E402
 
 
 SCHEMA_VERSION = 1
-INDEX_FILE = "index.jsonl"          # 导出文件名,保留供测试/工具引用(不再是真相源路径)
+INDEX_FILE = "index.jsonl"          # export filename, kept for tests/tooling to reference (no longer the source-of-truth path)
 
 _ID = re.compile(r"^[A-Za-z0-9][A-Za-z0-9._:-]{0,127}$")
 _CONFIRMATION_ID = re.compile(r"^[A-Za-z0-9][A-Za-z0-9._:-]{0,63}$")
@@ -69,8 +84,9 @@ class Corrupt(RuntimeError):
 
 
 def _db():
-    """测试隔离:`OC_RECORDS_DB` 直接钉死库路径(与旧的 `OC_RECORDS_ROOT` 平级)。
-    没设就走 `oc_store` 的默认解析(跟着 principal/home 走)。
+    """Test isolation: `OC_RECORDS_DB` pins the database path directly (a
+    peer of the old `OC_RECORDS_ROOT`). When unset, falls back to
+    `oc_store`'s default resolution (which follows the principal/home).
     """
     override = os.environ.get("OC_RECORDS_DB")
     return os.path.abspath(os.path.expanduser(override)) if override else None
@@ -81,11 +97,15 @@ def _conn():
 
 
 def _root():
-    """兼容 `selftest_store_scope`(ADR 0091 W1-c 的多家分区验证)。
+    """Compatibility shim for `selftest_store_scope` (multi-tenancy
+    partition verification).
 
-    records 不再有专属子目录 —— 真相源现在是与 workitem/session/lease 共享的 `oc.db`,
-    "根"就是那个库文件本身。它随 principal 换根的机制完全交给 `oc_store.db_path()`,
-    本函数**不再自己解析家**(那条职责已经在 W2 交出去了)。
+    records no longer has its own dedicated subdirectory -- the source
+    of truth now lives in the same `oc.db` shared with
+    workitem/session/lease, and its "root" is that database file itself.
+    Switching roots per principal is handled entirely by
+    `oc_store.db_path()`; this function **no longer resolves the home
+    directory itself** (that responsibility was handed off earlier).
     """
     return _db() or oc_store.db_path()
 
@@ -152,7 +172,7 @@ def _record(receipt_id, type, timestamp, actor, target_refs, outcome,
 
 
 def _decode_row(row):
-    """行 → record dict。坏 JSON / 未知字段 → `Corrupt`(与旧实现同语义)。"""
+    """Row -> record dict. Malformed JSON or an unknown field -> `Corrupt` (same semantics as the old implementation)."""
     try:
         raw = json.loads(row["doc"])
     except (TypeError, ValueError) as exc:
@@ -170,14 +190,17 @@ def _decode_row(row):
 
 
 def _caller():
-    """本次调用的 principal。**取不到就是匿名(`""`),不兜底成创始人。**
+    """The principal for this call. **When it can't be determined, that's
+    anonymous (`""`), never a fallback to the founder.**
 
-    CLAUDE.md 硬规则:「认不出身份 = 匿名,不是创始人。任何『兜底成 founder』的默认都是灾难。」
+    A hard project rule: "unrecognized identity means anonymous, not
+    the founder. Any default that falls back to the founder is a
+    disaster."
     """
     try:
         import principal_ctx
         return str(principal_ctx.current_or("") or "")
-    except Exception:  # noqa: BLE001 —— 裸 host / 未挂 tenancy
+    except Exception:  # noqa: BLE001 -- bare host / tenancy not wired up
         return ""
 
 
@@ -188,9 +211,12 @@ def append(receipt_id, type, timestamp, actor, target_refs, outcome,
     Reusing an id with identical data is a no-op. Reusing it with different data
     is rejected so retries cannot silently rewrite history.
 
-    ★ storage-convergence M4:落 `owner` 列(**由调用者身份决定,不是入参**)。
-      `actor` 与 `owner` 不是一回事:前者是"谁干的"(可能是 `agent://cto`),
-      后者是"这条归谁"(必是一个 principal)。合并会让"agent 替 A 干活"的回执无主。
+    This also writes an `owner` column, **determined by caller
+      identity, never by an argument**. `actor` and `owner` are not the
+      same thing: the former is "who did this" (which might be
+      `agent://cto`), the latter is "who this record belongs to" (always
+      a principal). Conflating them would leave a receipt for "an agent
+      acting on A's behalf" with no real owner.
     """
     record = _record(receipt_id, type, timestamp, actor, target_refs, outcome,
                      evidence_refs, memory_ref)
@@ -368,18 +394,27 @@ def approval_prepare(source, confirmation_id=None, target_refs=None, evidence_re
 def list_(limit=200):
     """Return newest receipts first, **scoped to the caller**.
 
-    ⚠️ 只校验**返回的这一页**,不再是整本账;见模块 docstring。
-    `count` 是**该 principal 可见范围内**的全量(不因分页失真,也不泄漏别人的条数)。
+    Only validates **the returned page**, not the whole ledger; see the
+    module docstring. `count` is the total **within what this principal
+    can see** (not skewed by pagination, and never leaks another
+    principal's count).
 
-    ## 归属(storage-convergence M4)
+    ## Ownership scoping
 
-    此前本函数**不过滤**,而 `records_api` 的闸是 `is_orchestrator()`(ADR 0091 后恒真)
-    —— 四层都没有归属,任何已认证用户能读到全部用户的回执。现在按 `owner` 收窄:
+    This function previously **did not filter at all**, while
+    `records_api`'s gate was `is_orchestrator()` -- so with no ownership
+    anywhere in the stack, any authenticated user could read every
+    user's receipts. It's now narrowed by `owner`:
 
-      · 有身份 → 只出自己的 **+ 未归属的存量**(`owner=''`)。
-        存量不隐藏是刻意的:迁移前的行本来就没有主,把它们藏起来等于**静默丢历史**,
-        而"多看到一条自己参与过的旧回执"远不如"审计账本突然少了一半"危险。
-      · **匿名(取不到 principal)→ 只出未归属的**,绝不出任何有主的行。
+      - With an identity -> only that principal's own receipts **plus
+        the unowned legacy rows** (`owner=''`). Not hiding legacy rows
+        is deliberate: rows written before ownership existed genuinely
+        have no owner, and hiding them would be a **silent loss of
+        history** -- seeing one extra old receipt you happened to be
+        involved in is far less dangerous than an audit ledger suddenly
+        losing half its rows.
+      - **Anonymous (no resolvable principal) -> only unowned rows**,
+        never any row that has an owner.
     """
     try:
         maximum = int(limit)
