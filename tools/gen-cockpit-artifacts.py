@@ -38,7 +38,7 @@ import disclosure_catalog as DISCLOSURE  # noqa: E402
 import persona as P  # noqa: E402
 
 CONTRACT = REPO / "cockpit" / "contract"
-BANNER = "// ⚠️ 生成物,**勿手改** —— 由 `tools/gen-cockpit-artifacts.py` 从 brain 真相源产出。\n// 改这里不会改变 brain 的行为,只会让下一次 `--check` 报漂。\n"
+BANNER = "// Generated — do not hand-edit. Produced by `tools/gen-cockpit-artifacts.py` from brain's own source of truth.\n// Editing this file does not change brain's behavior, it only makes the next `--check` report drift.\n"
 
 
 def _ts_list(name: str, items) -> str:
@@ -53,13 +53,14 @@ def brain_surface_ts() -> str:
     return (
         BANNER
         + "//\n"
-        + "// `BRAIN_PANEL_SURFACE` = 一个**被攻陷的公网 panel 进程**最多能调到的 brain 工具集\n"
-        + "// (`persona.py::PANEL_SURFACE`)= panel 的**爆炸半径**。\n"
+        + "// BRAIN_PANEL_SURFACE is the maximum set of brain tools a compromised\n"
+        + "// public panel process could call — panel's own blast radius.\n"
         + "//\n"
-        + "// ⚠️ 原注释还有一句「它不等于『LLM 本轮能拿到什么』—— 后者由 BOT_TOOLS +\n"
-        + "// 每轮 compileToolManifest 决定,永远更窄」。**ADR 0088 后那句作废**:\n"
-        + "// panel 侧的 Function Calling 编排器整体退役,**不再有第二层更窄的模型工具面**。\n"
-        + "// 这个集合现在就是唯一的那一层,也就是说它必须真的收窄到 panel 用得着的那些。\n\n"
+        + "// This used to be narrower than what a model could reach in any given turn,\n"
+        + "// since a separate per-turn tool manifest sat in front of it. That layer is\n"
+        + "// gone along with the panel-side function-calling orchestrator, so this set\n"
+        + "// is now the only layer left — it must actually be narrowed to what the\n"
+        + "// panel needs.\n\n"
         + _ts_list("BRAIN_PANEL_SURFACE", P.PANEL_SURFACE)
         + "\n"
         + f'export const BRAIN_SURFACE_REVISION = "sha256:{digest}";\n'
@@ -72,13 +73,16 @@ def board_actions_ts() -> str:
     return (
         BANNER
         + "//\n"
-        + "// 公网放行的看板**写**动作闭集,由 `persona.py::BOARD_WRITES` 映射而来\n"
-        + "// (`kanban_X` → `board.X`,与 `panel/src/board.ts::boardActionToolCall` 的拼法同构)。\n"
+        + "// The closed set of board write actions allowed on the public side,\n"
+        + "// mapped from persona.py's own board-writes set (isomorphic to the\n"
+        + "// naming used on the panel side).\n"
         + "//\n"
-        + "// 不放行的三件(ADR 0083 §3 **逐条判过**的安全裁决,不是缺口):\n"
-        + "//   · `claim`  —— 认领是执行手的动作,人去 claim 会与 dispatcher 抢同一个 run;\n"
-        + "//   · `sweep`  —— 家务原语,不是工作面;\n"
-        + "//   · 改依赖边 —— 改图 = 改执行计划,风险等级完全不同。\n\n"
+        + "// Three actions deliberately excluded, each a judged safety decision,\n"
+        + "// not a gap: claim is an executing hand's own action, and a person\n"
+        + "// claiming would race the dispatcher for the same run; sweep is a\n"
+        + "// housekeeping primitive, not a work surface; and editing dependency\n"
+        + "// edges means editing the execution plan itself, an entirely different\n"
+        + "// risk tier.\n\n"
         + _ts_list("BOARD_ACTIONS", actions)
     )
 
@@ -97,10 +101,11 @@ def mutation_approvals_ts() -> str:
     return (
         BANNER
         + "//\n"
-        + "// 需要 durable approval triplet 的 mutation tool 闭集,由\n"
-        + "// `.gen/domain-capabilities.v1.json::indexes.mutations_by_name[*].approval` 派生。\n"
-        + "// Panel 只负责把 `approval_prepare` 返回的三元组透传给这些工具;是否允许调用仍由\n"
-        + "// Brain MCP 的 persona/surface 与 mutation_contract 决定。\n\n"
+        + "// The closed set of mutation tools requiring a durable approval triplet,\n"
+        + "// derived from the domain-capabilities catalog's own approval field.\n"
+        + "// The panel only passes the triplet returned by approval_prepare through\n"
+        + "// to these tools; whether a call is actually allowed is still decided by\n"
+        + "// brain MCP's own persona/surface and mutation_contract.\n\n"
         + _ts_list("EXPLICIT_CONFIRMATION_TOOLS", tools)
         + "\n"
         + "export type ExplicitConfirmationTool = (typeof EXPLICIT_CONFIRMATION_TOOLS)[number];\n"
@@ -117,7 +122,7 @@ OUTPUTS = {
 
 def main() -> int:
     parser = argparse.ArgumentParser()
-    parser.add_argument("--check", action="store_true", help="漂了就 exit 1,不写盘")
+    parser.add_argument("--check", action="store_true", help="exit 1 on drift, never writes to disk")
     args = parser.parse_args()
 
     drift = []
@@ -136,8 +141,8 @@ def main() -> int:
         for path in drift:
             print(f"DRIFT {path}", file=sys.stderr)
         print(
-            "\n生成物与 `brain-mcp/kernel/boundary/persona.py` 不一致 —— 跑 "
-            "`python3 tools/gen-cockpit-artifacts.py` 重生成并提交。",
+            "\nGenerated output does not match brain-mcp/kernel/boundary/persona.py — run "
+            "`python3 tools/gen-cockpit-artifacts.py` to regenerate and commit.",
             file=sys.stderr,
         )
         return 1

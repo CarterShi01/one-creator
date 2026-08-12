@@ -1,13 +1,16 @@
-// ⚠️ 生成物,**勿手改** —— 由 `tools/gen-cockpit-artifacts.py` 从 brain 真相源产出。
-// 改这里不会改变 brain 的行为,只会让下一次 `--check` 报漂。
+// Generated — do not hand-edit. Produced by `tools/gen-cockpit-artifacts.py` from brain's own source of truth.
+// Editing this file does not change brain's behavior, it only makes the next `--check` report drift.
 //
-// 公网放行的看板**写**动作闭集,由 `persona.py::BOARD_WRITES` 映射而来
-// (`kanban_X` → `board.X`,与 `panel/src/board.ts::boardActionToolCall` 的拼法同构)。
+// The closed set of board write actions allowed on the public side,
+// mapped from persona.py's own board-writes set (isomorphic to the
+// naming used on the panel side).
 //
-// 不放行的三件(ADR 0083 §3 **逐条判过**的安全裁决,不是缺口):
-//   · `claim`  —— 认领是执行手的动作,人去 claim 会与 dispatcher 抢同一个 run;
-//   · `sweep`  —— 家务原语,不是工作面;
-//   · 改依赖边 —— 改图 = 改执行计划,风险等级完全不同。
+// Three actions deliberately excluded, each a judged safety decision,
+// not a gap: claim is an executing hand's own action, and a person
+// claiming would race the dispatcher for the same run; sweep is a
+// housekeeping primitive, not a work surface; and editing dependency
+// edges means editing the execution plan itself, an entirely different
+// risk tier.
 
 export const BOARD_ACTIONS = [
   "board.block",

@@ -1,13 +1,14 @@
-// ⚠️ 生成物,**勿手改** —— 由 `tools/gen-cockpit-artifacts.py` 从 brain 真相源产出。
-// 改这里不会改变 brain 的行为,只会让下一次 `--check` 报漂。
+// Generated — do not hand-edit. Produced by `tools/gen-cockpit-artifacts.py` from brain's own source of truth.
+// Editing this file does not change brain's behavior, it only makes the next `--check` report drift.
 //
-// `BRAIN_PANEL_SURFACE` = 一个**被攻陷的公网 panel 进程**最多能调到的 brain 工具集
-// (`persona.py::PANEL_SURFACE`)= panel 的**爆炸半径**。
+// BRAIN_PANEL_SURFACE is the maximum set of brain tools a compromised
+// public panel process could call — panel's own blast radius.
 //
-// ⚠️ 原注释还有一句「它不等于『LLM 本轮能拿到什么』—— 后者由 BOT_TOOLS +
-// 每轮 compileToolManifest 决定,永远更窄」。**ADR 0088 后那句作废**:
-// panel 侧的 Function Calling 编排器整体退役,**不再有第二层更窄的模型工具面**。
-// 这个集合现在就是唯一的那一层,也就是说它必须真的收窄到 panel 用得着的那些。
+// This used to be narrower than what a model could reach in any given turn,
+// since a separate per-turn tool manifest sat in front of it. That layer is
+// gone along with the panel-side function-calling orchestrator, so this set
+// is now the only layer left — it must actually be narrowed to what the
+// panel needs.
 
 export const BRAIN_PANEL_SURFACE = [
   "agent_run_approve",

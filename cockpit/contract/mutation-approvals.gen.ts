@@ -1,10 +1,11 @@
-// ⚠️ 生成物,**勿手改** —— 由 `tools/gen-cockpit-artifacts.py` 从 brain 真相源产出。
-// 改这里不会改变 brain 的行为,只会让下一次 `--check` 报漂。
+// Generated — do not hand-edit. Produced by `tools/gen-cockpit-artifacts.py` from brain's own source of truth.
+// Editing this file does not change brain's behavior, it only makes the next `--check` report drift.
 //
-// 需要 durable approval triplet 的 mutation tool 闭集,由
-// `.gen/domain-capabilities.v1.json::indexes.mutations_by_name[*].approval` 派生。
-// Panel 只负责把 `approval_prepare` 返回的三元组透传给这些工具;是否允许调用仍由
-// Brain MCP 的 persona/surface 与 mutation_contract 决定。
+// The closed set of mutation tools requiring a durable approval triplet,
+// derived from the domain-capabilities catalog's own approval field.
+// The panel only passes the triplet returned by approval_prepare through
+// to these tools; whether a call is actually allowed is still decided by
+// brain MCP's own persona/surface and mutation_contract.
 
 export const EXPLICIT_CONFIRMATION_TOOLS = [
   "area_upsert",
