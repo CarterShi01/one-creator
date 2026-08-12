@@ -1,13 +1,15 @@
 #!/usr/bin/env python3
-"""runner/mcp_client.py — 手侧最小 MCP over HTTP 客户端(stdlib only,ADR 0094 / brief §3)。
+"""A minimal hand-side MCP-over-HTTP client, stdlib only.
 
-不引入 `mcp` 包:runner 只需要 initialize → tools/call 这一小段协议,拖一整个 SDK 换一次
-握手不值得(还得给远端手多装一个依赖)。JSON-RPC 2.0 over streamable HTTP ——
-`POST {base}/mcp`,会话 id 走 `mcp-session-id` 响应头,之后每次请求原样带回
-(header 名取自 mcp 1.28 `MCP_SERVER_SESSION_ID_HEADER`)。
+Not the `mcp` package: the runner needs only initialize → tools/call, and pulling
+in a whole SDK for that small a slice — plus a new dependency for every remote
+hand — is not worth it. JSON-RPC 2.0 over streamable HTTP: `POST {base}/mcp`, a
+session id carried in a response header and echoed back on every following
+request.
 
-瞬断先原样重试一次再报错——执行环的人版(`/next`)那条路上记过的实测:
-headless 会话偶发"工具已加载但调用不通"。
+A transient failure is retried once before erroring, following an observed
+pattern on the human-loop path: headless sessions occasionally load a tool but
+fail its call.
 """
 from __future__ import annotations
 
@@ -18,16 +20,18 @@ import urllib.request
 
 
 class McpError(RuntimeError):
-    """协议 / 传输层错误(连接失败、非 2xx、JSON-RPC error 对象、工具执行失败)。
+    """A protocol- or transport-level error (connection failure, non-2xx, a JSON-RPC
+    error object, tool execution failure).
 
-    业务层返回值(工具正常应答但 payload 里带 "error" 键,如 work_next 的
-    scope 错误)**不算这个**——那是调用方该读的正常返回值,不是异常。
+    A business-level return value — a tool answering normally with an "error" key
+    in its payload — does not count: that is a normal return the caller reads, not
+    an exception.
     """
 
 
 class McpClient:
-    # mcp 1.28.1 `mcp.types.LATEST_PROTOCOL_VERSION`——服务端按自己支持的版本协商,
-    # 这里只需给一个合法值起手,不必逐字节对齐服务端实现版本。
+    # a starting protocol version; the server negotiates down to what it supports,
+    # so this only needs to be legal, not exactly matched
     PROTOCOL_VERSION = "2025-11-25"
     SESSION_HEADER = "mcp-session-id"
 
@@ -68,7 +72,8 @@ class McpClient:
 
     @staticmethod
     def _parse_sse(raw):
-        """从 `data: <json>\\n\\n` 事件流里取最后一条消息(单次工具调用只关心终态那条)。"""
+        """Take the last message from an SSE event stream; a single tool call only
+        cares about the terminal one."""
         last = None
         for line in raw.splitlines():
             line = line.strip()
@@ -110,10 +115,12 @@ class McpClient:
         self._initialized = True
 
     def call(self, tool, arguments=None):
-        """`tools/call` 一次;瞬断(传输失败)原样重试一次再报错。
+        """Call `tools/call` once, retrying a transient (transport-level) failure once
+        before erroring.
 
-        不重试**工具返回的业务错误**(如未知 board)——那不是瞬断,重试也不会变好,
-        只会把"这张卡有问题"的信号拖延一倍延迟才报出来。
+        A business-level error the tool returns is never retried: it is not
+        transient, retrying will not fix it, and it only delays reporting the real
+        problem.
         """
         arguments = arguments or {}
         last_err = None
@@ -130,15 +137,16 @@ class McpClient:
                     time.sleep(2)
                     continue
                 raise
-        raise last_err  # pragma: no cover — 上面 raise 已覆盖全部路径
+        raise last_err  # pragma: no cover  every path above already raises
 
 
 def _unwrap_tool_result(result):
-    """FastMCP `tools/call` 结果形状:`{"content":[...], "structuredContent": {...}, "isError": bool}`。
+    """The shape of a FastMCP `tools/call` result.
 
-    OC 的 work_* 工具都标注 `-> dict` 返回,FastMCP 据此自动生成 `structuredContent` ==
-    工具原样返回的 dict——优先取它;拿不到才退回解析第一段 text content 里的 JSON
-    (兼容旧版/未声明输出 schema 的工具,防止空手而归)。
+    OC's work_* tools all declare a dict return, from which FastMCP auto-generates
+    `structuredContent` identical to the tool's own returned dict, and that is
+    preferred; only when it is absent does this fall back to parsing JSON out of
+    the first text content block, for tools without a declared output schema.
     """
     if result is None:
         return {}
