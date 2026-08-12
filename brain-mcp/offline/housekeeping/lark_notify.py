@@ -1,24 +1,33 @@
 #!/usr/bin/env python3
-"""lark_notify —— 不经 LLM、纯 HTTP 给飞书发一条文本通知(ADR 0018:飞书=零 token 通知通道)。
+"""lark_notify: send a plain-text Lark notification over pure HTTP, no LLM
+involved (Lark is the zero-token notification channel).
 
-用途:零 token 飞书推送。`send_text` 是通道本体 —— `learning-heartbeat.sh`、
-四个 workflow 的 `feishu:` 命令、以及 `notify_awaiting.py` 都经它出去。
+Purpose: zero-token Lark push. `send_text` is the channel itself --
+`learning-heartbeat.sh`, the `feishu:` command in four workflows, and
+`notify_awaiting.py` all go out through it.
 
-⚠️ 2026-08-11:`notify_card` **不再有调用方**。它原本挂在 bridge spawn 那一刻,
-而 bridge 已随 ADR 0110/0111 删除、外部手改成拉模型 —— 拉模型里没有"spawn"这个时刻。
-**功能没丢,触发点换了**:改由 `offline/housekeeping/notify_awaiting.py` 周期扫描
-(见 `docs/design/execution-model.md` §2.b-1)。本函数保留为通用单卡渲染件,
-新路径用的是它那条 `send_text`。
-也可独立当 CLI 跑(联调 / 手动发)。只用 stdlib(容器里无额外依赖)。
+Warning: `notify_card` **no longer has any callers**. It used to hang
+off the moment a bridge spawned, but the bridge was removed and
+external hands switched to a pull model -- there is no "spawn" moment
+in a pull model. **The functionality wasn't lost, only the trigger
+point moved**: it's now driven by
+`offline/housekeeping/notify_awaiting.py`'s periodic scan (see
+`docs/design/execution-model.md` sec 2.b-1). This function remains as a
+generic single-card renderer; the new path uses its `send_text` call.
 
-凭证双源(host 与容器都能用):
-  - 优先读 os.environ 的 LARK_APP_ID / LARK_APP_SECRET / LARK_NOTIFY_CHAT_ID(容器经 compose 注入);
-  - 缺则回退解析 .env 文件(host 上跑时;查 ./.env 与 /one-creator/.env)。
+Can also run standalone as a CLI (for manual testing / sending). Uses
+only stdlib (no extra dependencies inside the container).
+
+Dual credential source (works on both host and in the container):
+  - Prefers os.environ's LARK_APP_ID / LARK_APP_SECRET /
+    LARK_NOTIFY_CHAT_ID (injected via compose in the container);
+  - Falls back to parsing a .env file if missing (when run on the host;
+    checks ./.env and /one-creator/.env).
 
 CLI:
-  python3 lark_notify.py send "文本" [chat_id]   发一条(chat_id 默认取 LARK_NOTIFY_CHAT_ID)
-  python3 lark_notify.py list-chats               列出 bot 所在的会话(拿 chat_id 用)
-  python3 lark_notify.py test                      发一条自检消息到默认 chat
+  python3 lark_notify.py send "text" [chat_id]   send one message (chat_id defaults to LARK_NOTIFY_CHAT_ID)
+  python3 lark_notify.py list-chats               list the chats the bot is in (to find a chat_id)
+  python3 lark_notify.py test                      send a self-test message to the default chat
 """
 import json
 import os
@@ -34,7 +43,7 @@ def _env_file():
     if _ENV_CACHE is not None:
         return _ENV_CACHE
     _ENV_CACHE = {}
-    # restructure: 本文件现在 brain-mcp/offline/housekeeping/ → repo 根上溯四级(host 兜底;容器用 /one-creator/.env)
+    # restructure: this file now lives at brain-mcp/offline/housekeeping/ -> repo root is four levels up (host fallback; container uses /one-creator/.env)
     _repo = os.path.dirname(os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__)))))
     for p in ("/one-creator/.env", os.path.join(_repo, ".env")):
         if os.path.isfile(p):
@@ -49,7 +58,7 @@ def _env_file():
 
 
 def cred(key):
-    """os.environ 优先,回退 .env 文件。"""
+    """Prefers os.environ, falls back to a .env file."""
     return os.environ.get(key) or _env_file().get(key, "")
 
 
@@ -69,7 +78,7 @@ def _get(url, token):
 
 
 def tenant_token():
-    """app 身份(bot)的 tenant_access_token。"""
+    """The app identity's (bot's) tenant_access_token."""
     app_id, secret = cred("LARK_APP_ID"), cred("LARK_APP_SECRET")
     if not app_id or not secret:
         raise RuntimeError("缺 LARK_APP_ID / LARK_APP_SECRET(env 或 .env)")
@@ -80,7 +89,7 @@ def tenant_token():
 
 
 def send_text(text, chat_id=None, token=None):
-    """给 chat_id 发一条文本。chat_id 默认取 LARK_NOTIFY_CHAT_ID。返回 (ok, detail)。"""
+    """Send one text message to chat_id. chat_id defaults to LARK_NOTIFY_CHAT_ID. Returns (ok, detail)."""
     chat_id = chat_id or cred("LARK_NOTIFY_CHAT_ID")
     if not chat_id:
         return False, "缺 LARK_NOTIFY_CHAT_ID(还没配目标会话;先 list-chats 拿 id)"
@@ -95,19 +104,19 @@ def send_text(text, chat_id=None, token=None):
 
 
 def list_chats():
-    """列出 bot 所在的会话(name + chat_id),用于拿 LARK_NOTIFY_CHAT_ID。"""
+    """List the chats the bot is in (name + chat_id), for finding a LARK_NOTIFY_CHAT_ID."""
     d = _get(f"{FEISHU}/im/v1/chats?page_size=50", tenant_token())
     return d.get("data", {}).get("items", [])
 
 
 def notify_card(card_id, title, assignee, board=None):
-    """bridge 用:有卡派到 CC 侧时发的提醒。失败只返回 False,绝不抛(不许拖垮 bridge)。"""
+    """Used by the bridge: sends a reminder when a card is dispatched to the CC side. On failure it only returns False, never raises (must not be allowed to take down the bridge)."""
     bits = [f"@{assignee}" if assignee else "", f"〔{board}〕" if board else ""]
     text = f"🔔 有卡来了,去 CC 处理\n{' '.join(b for b in bits if b)}\n{title}\n(id {card_id})"
     try:
         ok, detail = send_text(text)
         return ok, detail
-    except Exception as e:  # noqa: BLE001 — 通知失败绝不能影响代持
+    except Exception as e:  # noqa: BLE001 -- a notification failure must never affect custody
         return False, f"notify error: {e}"
 
 
