@@ -1,47 +1,68 @@
-"""backlog_backend — 卡语义的后端(S4,2026-08-11)。Backlog.md 是 markdown 承载层。
+"""The card-semantics backend. Backlog.md is the markdown storage layer
+underneath it.
 
-## 读写分工(S0 实测定的,别掉个儿)
+## Read/write split, decided by measurement — don't flip this back
 
-    读  →  **直接解析 markdown**      17ms/1000 卡,零常驻进程
-    写  →  backlog CLI(BACKLOG_CWD)   ~200ms/次,只在真写时付
+    read  →  parses markdown directly   17ms per 1000 cards, no resident process
+    write →  the backlog CLI            ~200ms per call, paid only on an actual write
 
-判据是**项目数**:未来 50 个项目并行,座舱每次刷新要扫全部。实测扫 50 项目——
-经 CLI 每项目起一次进程 **10.8s**,直接解析 **17ms**,差 635 倍。而那 200ms 的大头是
-97MB Bun 静态二进制的**进程启动**,不是它干的活 —— 所以"CLI 慢"不是"换常驻进程"的理由,
-是"别把读放进进程"的理由。
+The deciding factor is project count: dozens of projects running in
+parallel eventually, and the cockpit scans all of them on every refresh.
+Measured across 50 projects, spawning one CLI process per project took
+roughly 11 seconds versus 17ms for direct parsing — a 635x difference.
+Most of that 200ms is the process-startup cost of a ~100MB static binary,
+not the actual work it does — so "the CLI is slow" isn't a reason to
+switch to a resident process, it's a reason to keep reads out of a
+process entirely.
 
-**不接它的 MCP**:它支持多项目(README:268「A single user-scope server covers every repo」),
-但那是**跟随当前活跃 workspace**、一次一个 —— 为编辑器场景优化。OC 要的是并发扫全部,
-用 re-resolve 去做等于每扫一个项目重建一次 ContentStore,比起进程还慢。
+Its own MCP server isn't used for this either: it does support multiple
+projects, but by following whichever workspace is currently active, one
+at a time — optimized for an editor's use case. OC needs to scan
+everything concurrently; re-resolving through that server would rebuild
+its content store once per project per scan, slower than spawning a
+process.
 
-**写仍然复用它全部**:ID 分配、依赖校验、状态机、lifecycle 文件移动、`.locks`。一行不重写。
+Writes still reuse all of it: id allocation, dependency validation, the
+status machine, lifecycle file moves, its own lock files. None of that
+is reimplemented.
 
-## 两条护栏(缺一不可)
+## Two guardrails, both required
 
-### ① 直接读可能撞上半截文件
+### 1. A direct read can land on a half-written file
 
-上游写卡是 `Bun.write(filepath, content)`(`file-system/operations.ts:745`)——
-**就地写,不是 tmp+rename**。上游自己知道,`utils/task-watcher.ts:91` 的应对是重试 + settle 延迟。
+Upstream writes a card in place, not via a temp-file-plus-rename pattern
+— upstream is aware of this itself, and its own file watcher compensates
+with retries and a settle delay.
 
-我们这边靠**单写者**关掉:Brain 是唯一写者,它知道自己何时在写哪张卡。
-`_WRITE_LOCK` 把本进程内的读写串行化;跨进程还有 Backlog 自己的 `.locks/` 兜一层。
+This side closes the gap with a single-writer guarantee: Brain is the
+only writer, and it always knows when it's writing which card. An
+in-process write lock serializes reads and writes within this process;
+across processes, Backlog's own lock directory provides a second layer.
 
-⚠️ **一旦允许手绕过 Brain 直接写卡,这个风险立刻回来。** 法则 1 不是洁癖。
+The moment a hand is allowed to bypass Brain and write a card directly,
+this risk comes straight back. The single-writer rule isn't fastidiousness.
 
-### ② 解析契约归我们了
+### 2. We own the parsing contract
 
-走 `--json` 时 frontmatter 变形由上游吸收;直接读 = **我们自己拥有解析器**,
-上游改字段形状我们会**静默读错**。
+Going through the CLI's JSON output lets upstream absorb any frontmatter
+reshaping; parsing directly means we own the parser ourselves — if
+upstream changes a field's shape, we'll silently read it wrong.
 
-所以:**只解析 `STABLE_FIELDS`**(七个),再加一个 `reconcile()` ——
-同一个项目,直接解析 vs `--json`,比对结果。**不是每次调用付,是每次升级付。**
+So: only the seven stable fields are parsed, plus a reconcile function
+that compares direct-parse results against the CLI's JSON output for the
+same project. Not paid on every call — paid once per upstream upgrade.
 
-## 不做的事
+## Deliberately out of scope
 
-- 不 fork Backlog.md(glue-only;要什么上游提 issue/PR)
-- 不把 `.locks/` 当定序点 —— 它挡"同时写坏一个文件",挡不住"两只手都以为领到了同一张卡"。
-  定序永远是 `oc.db` 的 `BEGIN IMMEDIATE`(`work_lease.acquire`/`verify`)
-- 不在卡里存 Hand / Engine / 机器(ADR 0098「位置是常量」,那些进 `oc.db`)
+- No fork of Backlog.md (glue-only; anything needed goes upstream as an
+  issue or PR)
+- The lock directory is never treated as an ordering point — it prevents
+  two writes corrupting one file simultaneously, not two hands both
+  believing they've claimed the same card. Ordering always goes through
+  the database's own transaction start
+- No hand, engine, or machine identity is stored on a card (location is
+  a constant elsewhere in the design; those live in the database instead)
+
 """
 import json
 import os
@@ -59,19 +80,28 @@ if _BRAIN not in sys.path:
     sys.path.insert(0, _BRAIN)
 import _paths  # noqa: F401,E402
 
-# 只解析这几个 —— 见模块 docstring 护栏 ②。多解析一个字段 = 多一处会静默读错的地方。
-# ★ 2026-08-11 补 `assignee`(阶段 D 实测发现的洞)。
-#   少了它的后果不是"少一个字段",是**整条按角色派活的路静默失灵**:
-#   `list_for_roles` 按 assignee 过滤 → 恒空;`awaiting_hand` 靠 assignee 认外部手 → 认不出;
-#   而 `reassign` 照常写得进去 —— 写得进、读不回来,最难查的一类。
-# ★ 2026-08-11 又去掉 `priority`(ADR 0112):卡级 priority 整个退役,OC 侧没有任何
-#   消费者了。**继续解析一个没人读的字段,只会让下一个人以为它还在被用**——
-#   而这个字段恰恰有一段有损映射的历史(0–5 压进 High/Medium/Low),最容易被误当真相。
-#   Backlog 卡上原生的 `priority` frontmatter 不受影响,人在它自己的 UI/CLI 里照常用。
+# only these fields are parsed — see guardrail two above. Parsing one
+# more field means one more place that can silently read wrong.
+#   assignee was added after a real gap was found during testing:
+#   losing it isn't "one fewer field," it's the entire role-based
+#   dispatch path silently failing — role-filtered listing comes back
+#   empty, external-hand detection can't recognize the assignee, while
+#   reassignment still writes fine — write succeeds, read never comes
+#   back, one of the hardest classes of bug to trace.
+#   priority was later removed: card-level priority was fully retired,
+#   with zero consumers left on the OC side. Continuing to parse a field
+#   nobody reads only makes the next person assume it's still in use —
+#   and this particular field has a lossy-mapping history (six values
+#   compressed into three), making it especially easy to mistake for
+#   ground truth. Backlog's own native priority frontmatter on a card is
+#   unaffected; a person still uses it normally through Backlog's own UI
+#   or CLI
 STABLE_FIELDS = ("id", "title", "status", "assignee",
                  "dependencies", "parent_task_id", "milestone", "ordinal")
 
-# 本进程内把卡的读写串行化(护栏 ①)。跨进程靠 Backlog 的 `.locks/`,跨手靠 `work_lease`。
+# serializes card reads and writes within this process, per guardrail
+# one above. Across processes, Backlog's own lock directory covers it;
+# across hands, the lease mechanism does
 _WRITE_LOCK = threading.RLock()
 
 _FM = re.compile(r"\A---\r?\n(.*?)\r?\n---\r?\n", re.S)
@@ -79,15 +109,19 @@ _SECTION = re.compile(r"<!--\s*SECTION:([A-Z_]+):BEGIN\s*-->(.*?)<!--\s*SECTION:
 
 
 class BacklogUnavailable(RuntimeError):
-    """`backlog` 二进制不可用。**显式抛,不静默降级** —— 写路径静默失败 = 卡没落但看起来落了。"""
+    """The backlog binary isn't available. Raised explicitly rather than
+degrading silently — a silent failure on the write path means a card
+never landed while appearing to have."""
 
 
 def binary():
-    """`OC_BACKLOG_BIN` > `PATH` 里的 `backlog`。找不到返回 None。
+    """Resolves to an explicit override environment variable, falling back to
+whatever's on PATH. Returns None if neither is found.
 
-    ⚠️ 真正的东西是 `backlog.md-<platform>-<arch>/backlog` 这个 **97MB 静态二进制**;
-    npm 包(44K,零依赖)只是个 launcher(`resolveBinary.cjs` 按平台挑)。
-    **核心机不需要 Node** —— 直接指到二进制即可。
+    The real artifact is a platform-specific static binary, tens of MB in
+    size; the small, dependency-free npm package is only a launcher that
+    picks the right one for the current platform. The core machine needs
+    no Node runtime at all — pointing straight at the binary is enough.
     """
     override = os.environ.get("OC_BACKLOG_BIN")
     if override:
@@ -95,20 +129,25 @@ def binary():
     return shutil.which("backlog")
 
 
-# ── memory 空间的位置端口 ────────────────────────────────────────────────
+# a location port into the memory-space domain
 #
-# ★ 2026-08-11:原来这里直接 `import memory_space`,撞结构不变量 2
-#   「域之间不互相 import,跨域只经 ref」(`selftest_architecture`;
-#   那条闸的 `KNOWN_VIOLATIONS` 要求恒为空 —— 四条结构不变量是防线,不是债务账本)。
+# an earlier version imported the memory-space module directly, violating
+# a structural invariant that domains never import each other and only
+# cross domain boundaries through a ref — a selftest gate requires that
+# invariant's known-violations list to stay permanently empty, since the
+# four structural invariants are a line of defense, not a debt ledger.
 #
-#   execution 需要的不是 memory 这个模块,是**「一个 unit 住在哪」**这件事。
-#   写成端口,execution 就不必知道它落在中心 Memory 空间还是别处 ——
-#   与 plan_tools 的 `register_roster_port`、workitem 的 `configure_ports` 同一形状。
+#   what execution needs isn't the memory module itself, but the answer
+#   to "where does a unit live." Writing it as a port lets execution stay
+#   ignorant of whether that answer comes from the central memory space or
+#   somewhere else — the same shape used by ports elsewhere in the
+#   codebase
 _SPACE = {}
 
 
 def register_memory_space(*, projects=None, units=None, unit_dir=None):
-    """组装层注入 memory 空间的三个位置查询(见 `app/wiring.py`)。"""
+    """Injected by the composition layer with three memory-space location
+queries."""
     _SPACE.update({k: v for k, v in
                    {"projects": projects, "units": units, "unit_dir": unit_dir}.items()
                    if v is not None})
@@ -124,12 +163,13 @@ def _space(name):
 
 
 def projects():
-    """中心 Memory 空间里的项目名 —— 经端口。"""
+    """The project name in the central memory space — resolved through the
+port."""
     return _space("projects")()
 
 
 def units(project):
-    """某项目下的 unit 名 —— 经端口。"""
+    """A unit name under a project — resolved through the port."""
     return _space("units")(project)
 
 
@@ -138,11 +178,14 @@ def _unit_dir(project, unit):
 
 
 def backlog_dir(project, unit):
-    """`<center>/memory/<project>/<unit>/backlog` —— Backlog 的项目根在 unit 目录。
+    """Backlog's project root sits inside the unit directory.
 
-    WorkItem = **一整个 Backlog project**(不是 milestone):这样 `work://<project>/<unit>`
-    仍解析到一个**自足**目录(ADR 0096「ref 是身份」保住、存量零迁移成立),
-    关单退役 = 整个目录 archive。milestone 空出来改作 WorkItem 内部分组。
+    A work item maps to an entire Backlog project, not a milestone: this
+    way a work-item ref still resolves to one self-contained directory,
+    preserving the "ref is identity" invariant with zero migration of
+    existing data, and closing a work item means archiving the whole
+    directory. Milestone is left free to use for grouping within a work
+    item instead.
     """
     return os.path.join(_unit_dir(project, unit), "backlog")
 
@@ -151,12 +194,14 @@ def tasks_dir(project, unit):
     return os.path.join(backlog_dir(project, unit), "tasks")
 
 
-# ── 读:直接解析,不起进程 ──────────────────────────────────────────────────────
+# reads: parsed directly, no process spawned
 
 def parse_card(path):
-    """一张卡 → `{**STABLE_FIELDS, sections:{NAME: text}, path}`。坏卡返回 None,不抛。
+    """Parses one card into its stable fields, its named sections, and its
+path. Returns None for a malformed card rather than raising.
 
-    一篇写坏的卡不该让整次板扫描崩掉 —— 与 `memory_space.read_frontmatter` 同纪律。
+    One badly-written card shouldn't crash an entire board scan — the
+    same discipline used by frontmatter parsing elsewhere in the codebase.
     """
     try:
         with open(path, encoding="utf-8") as fh:
@@ -176,12 +221,13 @@ def parse_card(path):
             continue
         key, _, val = line.partition(":")
         key, val = key.strip(), val.strip()
-        # ⚠️ **两种列表形式都要认**(实测踩过):Backlog 写空列表是内联 `[]`,
-        #    非空列表是 **block 形式**:
-        #        dependencies:
-        #          - TASK-1
-        #    只认内联的解析器会对"有依赖的卡"静默返回 None —— 正是护栏 ② 说的那种错,
-        #    而且它偏偏只在**有依赖**时才发作,单卡冒烟测试永远发现不了。
+        # both list forms must be recognized, a gap actually hit in
+        # practice: Backlog writes an empty list inline, but a non-empty
+        # list in block form instead. A parser recognizing only the
+        # inline form would silently return None for any card that has
+        # dependencies — exactly the class of error guardrail two warns
+        # about, and one that only manifests once a card actually has
+        # dependencies, so a single-card smoke test would never catch it
         if val == "" and i < len(lines) and lines[i].strip().startswith("- "):
             items = []
             while i < len(lines) and lines[i].strip().startswith("- "):
@@ -198,9 +244,11 @@ def parse_card(path):
 
 
 def _scalar(val):
-    """YAML 标量的**最小**解析:够 `STABLE_FIELDS` 用,不引 yaml 依赖。
+    """A minimal scalar YAML parser: just enough for the stable fields, with
+no external yaml dependency pulled in.
 
-    刻意只认这几种形状 —— 认得越多,上游改格式时我们越晚发现(护栏 ②)。
+    Deliberately recognizes only a few shapes — recognizing more would
+    only mean noticing an upstream format change later, per guardrail two.
     """
     if val.startswith("[") and val.endswith("]"):
         inner = val[1:-1].strip()
@@ -213,7 +261,8 @@ def _scalar(val):
 
 
 def list_cards(project, unit, include_archive=False):
-    """扫一个 unit 的全部卡。**不起进程** —— 实测 1000 张卡 17ms。"""
+    """Scans every card in a unit. No process spawned — measured at 17ms for
+1000 cards."""
     out = []
     roots = [tasks_dir(project, unit)]
     if include_archive:
@@ -238,9 +287,11 @@ def get_card(project, unit, card_id):
 
 
 def ready_cards(project, unit):
-    """依赖已全部终态的 `To Do` 卡。**`ready` 是 OC 的 DAG 语义,Backlog 没有这个状态**
-    —— 它由依赖关系算出来,不是存出来的。这也是词汇裁决里「不对齐 A2A」的理由之一:
-    A2A 没有 DAG,自然没有 `ready`。
+    """To-do cards whose dependencies have all reached a terminal state. ready
+    is OC's own dependency-graph semantics — Backlog has no such state; it's
+    computed from dependency relationships, not stored. This is also part
+    of why the status vocabulary deliberately doesn't align with A2A: A2A
+    has no dependency graph, so it naturally has no ready either.
     """
     cards = list_cards(project, unit)
     done = {str(c.get("id")).lower() for c in cards
@@ -255,7 +306,8 @@ def ready_cards(project, unit):
     return out
 
 
-# ── 写:走 CLI,复用它的 ID 分配 / 校验 / 状态机 / lifecycle ────────────────────
+# writes: go through the CLI, reusing its id allocation, validation,
+# status machine, and lifecycle handling
 
 def _cli(project, unit, args, timeout=60):
     exe = binary()
@@ -268,26 +320,36 @@ def _cli(project, unit, args, timeout=60):
     return proc
 
 
-# OC 的**持久**状态集,原样落进 Backlog 的 `config.yml`。
+# OC's own persistent status set, written into Backlog's config file
+# unchanged.
 #
-# ★ 词汇不对齐 A2A(ADR 0110 ⑧):`ready` 与 `triage` 在 A2A 里没有对应物(A2A 无 DAG),
-#   硬对齐会丢掉整个依赖语义。对齐点放在出境边界(`egress.board_status`),不放内部。
+# the status vocabulary deliberately doesn't align with A2A: two of these
+# values have no A2A counterpart, since A2A has no dependency graph; a
+# forced alignment would throw away the whole dependency semantics. The
+# alignment point lives at the egress boundary instead, never internally.
 #
-# `ready` **不在这里** —— 它是 DAG 算出来的,不是存出来的(见 `ready_cards`)。
-# `archived` 也不在 —— 它是"在 archive 目录里",不是一个状态值。
-# 把派生量存成状态,就会有"存的和算的不一致"这种永远查不清的 bug。
+# ready is absent here — it's computed from the graph, not stored (see
+# the readiness function). archived is absent too — it means "sitting in
+# the archive directory," not a status value. Storing a derived value as
+# stored state is exactly how "stored disagrees with computed" bugs that
+# can never be fully tracked down get created
 OC_STATUSES = ["Triage", "To Do", "In Progress", "Blocked", "Done"]
 
 
 def init_unit(project, unit, name=None):
-    """在 unit 目录上初始化一个 Backlog project(`--no-git`),并把 OC 的状态集写进去。
+    """Initializes a Backlog project on a unit directory with git integration
+disabled, then writes OC's own status set into it.
 
-    `--no-git`:卡住在中心 Memory,不在任何 repo 里 —— Backlog 的 git 功能
-    (checkActiveBranches / autoCommit / remoteOperations)在这里全无意义。
+    Git integration is disabled since cards live in the central memory
+    space, not inside any repo — Backlog's git-related features are all
+    meaningless here.
 
-    状态集**直接改 `config.yml`**:`backlog config set statuses` 明确拒绝并指路
-    「Edit the list in the project config file directly」—— 这是上游钦定的做法,
-    不是绕过它。Brain 是 unit 目录的唯一写者,改自己的配置文件天经地义。
+    The status set is written by editing the config file directly: the
+    CLI's own status-set command explicitly refuses and points the
+    caller to edit the project config file directly instead — this is
+    upstream's own sanctioned approach, not a workaround. Brain is the
+    unit directory's only writer, so editing its own config file is
+    entirely legitimate.
     """
     os.makedirs(_unit_dir(project, unit), exist_ok=True)
     with _WRITE_LOCK:
@@ -304,7 +366,9 @@ def init_unit(project, unit, name=None):
                           text, flags=re.M)
             with open(cfg, "w", encoding="utf-8") as fh:
                 fh.write(text)
-        except Exception as exc:  # noqa: BLE001 — 配不上就如实说,别让后面的 edit 撞"Invalid status"
+        except Exception as exc:  # noqa: BLE001 — reports the real cause
+        # honestly rather than letting a later edit fail with an opaque
+        # invalid-status error
             return {"ok": False, "stderr": "状态集写入失败:%s" % exc}
     return {"ok": True, "statuses": OC_STATUSES}
 
@@ -351,12 +415,14 @@ def edit_card(project, unit, card_id, status=None, assignee=None, milestone=None
 
 
 def archive_card(project, unit, card_id):
-    """归档一张卡 —— **`archived` 不是状态,是"在归档目录里"**(ADR 0110 §4-3)。
+    """Archives a card — archived isn't a status, it's "sitting in the
+    archive directory."
 
-    所以它走 `task archive` 而不是 `task edit -s`:OC 的状态闭集里没有 `archived`
-    (`config.yml` 只有 Triage/To Do/In Progress/Blocked/Done),
-    `edit_card(status="archived")` 会被 CLI 拒("未知状态")。
-    这不是绕路,是**归档在上游本来就是位置变更,不是状态变更**。
+    So this goes through the CLI's own archive command rather than a
+    status edit: OC's closed status set has no archived value at all, and
+    an edit attempting to set status to archived would be rejected by the
+    CLI as unknown. This isn't a workaround — upstream itself treats
+    archiving as a location change, not a status change.
     """
     with _WRITE_LOCK:
         proc = _cli(project, unit, ["task", "archive", str(card_id)])
@@ -364,36 +430,51 @@ def archive_card(project, unit, card_id):
             "error": "" if proc.returncode == 0 else (proc.stderr or proc.stdout)[-400:]}
 
 
-# ── 原子性补偿:Backlog 一张张建,没有"整批原子建图" ─────────────────────────────
+# atomicity compensation: Backlog creates cards one at a time, with no
+# atomic whole-graph creation primitive
 #
-# Hermes 的 `kb.decompose_triage_task` 是**整批原子建图**(`plan_tools.py:289` 逐字:
-# "它整批原子建图",所以不需要先建父后建子)。Backlog 是一张张 `task create` ——
-# 建到一半崩会留下**半张图**:几张孤儿卡,依赖边缺一半,而且看起来像"拆卡拆少了"。
+# an older backend created a whole graph atomically in one batch, so
+# parents never needed to exist before children. Backlog creates cards
+# one task-create call at a time — a crash partway through leaves half a
+# graph: a few orphaned cards, dependency edges half-wired, looking
+# exactly like a graph that was simply decomposed too coarsely.
 #
-# 用它原生的 `drafts/` 补:全部先建成 draft(不进板、不会被领),**全建成了再批量转正**。
-# 崩在中途 → 留下的是 drafts,`sweep_drafts()` 能识别并清掉,而不是污染板面。
+# compensated for using Backlog's own drafts feature: everything is first
+# created as a draft (off the board, unclaimable), and only promoted in
+# bulk once every draft has been created successfully. A mid-way crash
+# leaves drafts behind, which a sweep function recognizes and cleans up
+# rather than polluting the board
 
 def create_graph(project, unit, children):
-    """整批建图。`children = [{title, body?, assignee?, depends_on?(0-based 下标)}]`。
+    """Creates a whole graph in one batch, given a list of children each
+carrying a title, optional body, optional assignee, and optional
+zero-based dependency indices.
 
-    **三段式**,返回 `{ok, ids, error, staged}`:
+    Three phases, returning ok/ids/error/staged:
 
-      ① 全部建成 draft(**不带依赖**)
-      ② 全建成功才批量转正,拿到最终 id
-      ③ 用最终 id 回填依赖边
+      1. create every card as a draft, with no dependencies yet
+      2. only once all creations succeed, promote them all to real cards
+         and obtain their final ids
+      3. backfill dependency edges using those final ids
 
-    ⚠️ **为什么依赖必须放在第三段**(实测踩过):转正会**改 id** —— `DRAFT-1` → `TASK-1`。
-    在第一段就带依赖,那些边指向的是 draft id,转正后全部失效,而且**不报错**:
-    卡都在、图却是散的。这正是"看起来成功了"的那类失败。
+    Why dependencies must wait for the third phase, a gap actually hit in
+    practice: promotion changes a card's id. Attaching dependencies in the
+    first phase would point those edges at draft ids, which all become
+    invalid once promoted — and silently: the cards all exist, but the
+    graph is disconnected. Exactly the kind of failure that looks like
+    success.
 
-    转正后的 id **不靠 `DRAFT-n → TASK-n` 这个命名巧合猜**,靠转正前后的目录 diff 取 ——
-    命名规则是上游的实现细节,不是契约。
+    A promoted card's final id is never guessed from a draft-to-task
+    naming convention; it's obtained by diffing the directory before and
+    after promotion instead — the naming scheme is an upstream
+    implementation detail, not a contract.
 
-    `staged` 是已建的 draft id;失败时交给调用方决定清理还是重试,**不静默吞掉**。
+    staged lists the drafts already created; on failure, cleanup versus
+    retry is left to the caller's decision rather than silently swallowed.
     """
     drafts, staged = [], []
     with _WRITE_LOCK:
-        # ① 建 draft(不带依赖)
+        # phase one: create drafts, no dependencies yet
         for i, child in enumerate(children or []):
             res = create_card(project, unit, child.get("title") or "",
                               body=child.get("body"), assignee=child.get("assignee"), draft=True)
@@ -403,7 +484,8 @@ def create_graph(project, unit, children):
             drafts.append(res["id"])
             staged.append(res["id"])
 
-        # ② 逐个转正,用目录 diff 认领新 id
+        # phase two: promote one at a time, claiming each new id via a
+        # directory diff
         ids = []
         for did in drafts:
             before = _task_ids(project, unit)
@@ -419,7 +501,7 @@ def create_graph(project, unit, children):
                         "error": "转正 %s 后无法唯一认领新卡(新增 %s 张)" % (did, len(new))}
             ids.append(next(iter(new)))
 
-        # ③ 用最终 id 回填依赖
+        # phase three: backfill dependencies using the final ids
         for i, child in enumerate(children or []):
             deps = [ids[j] for j in (child.get("depends_on") or []) if 0 <= j < len(ids)]
             if not deps:
@@ -447,7 +529,8 @@ def _archive_promoted(project, unit, ids):
 
 
 def list_drafts(project, unit):
-    """残留的 draft —— `create_graph` 崩在中途的痕迹。给清理器用。"""
+    """Leftover drafts — traces of a create_graph call that crashed partway
+through. Used by the cleanup sweep."""
     root = os.path.join(backlog_dir(project, unit), "drafts")
     if not os.path.isdir(root):
         return []
@@ -460,13 +543,16 @@ def list_drafts(project, unit):
     return out
 
 
-# ── 对账:直接解析 vs `--json`(护栏 ②)──────────────────────────────────────────
+# reconciliation: direct parse versus the CLI's JSON output, per
+# guardrail two
 
 def reconcile(project, unit):
-    """同一个 unit,直接解析 vs `backlog task list --json`,比对 `STABLE_FIELDS`。
+    """Compares direct parsing against the CLI's own JSON listing for the same
+    unit, checking every stable field.
 
-    **每次升级 Backlog 跑一次**,不是每次调用跑。返回 `{ok, checked, drift[]}`。
-    二进制不可用 → `{"ok": None}`(跳过,不是失败)。
+    Run once per Backlog upgrade, not on every call. Returns a checked
+    count and a drift list alongside an ok flag. An unavailable binary
+    returns ok as None — meaning skipped, not failed.
     """
     exe = binary()
     if not exe:
@@ -490,10 +576,15 @@ def reconcile(project, unit):
             a, b = mine[cid].get(key), upstream[cid].get(up_key)
             if (a or None) != (b or None):
                 drift.append({"id": cid, "field": key, "mine": a, "upstream": b})
-    # ★ `dependencies` 必须单独对 —— 它是**最容易静默坏**的一个字段(block vs 内联两种
-    #   YAML 形式,实测踩过),而且是唯一驱动 DAG 语义的字段:它悄悄读成空,整张图就散了,
-    #   但每张卡看起来都正常。初版 reconcile 漏了它,那次漏检正是这条注释存在的理由。
-    #   `task list --json` 不带 dependencies,得逐张 `task view --json` 取。
+    # dependencies must be checked separately — it's the single field most
+    # prone to silently breaking, given its two YAML forms actually hit in
+    # practice, and it's the only field driving dependency-graph
+    # semantics: reading it as empty silently disconnects the whole
+    # graph while every individual card still looks fine. An earlier
+    # version of this reconciliation missed it entirely, and that missed
+    # detection is the reason this comment exists. The CLI's own listing
+    # doesn't include dependencies, so each card has to be fetched
+    # individually instead
     for cid in sorted(set(upstream) & set(mine)):
         proc = _cli(project, unit, ["task", "view", upstream[cid].get("id") or cid, "--json"])
         if proc.returncode != 0:
