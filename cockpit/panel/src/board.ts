@@ -14,14 +14,18 @@ import type {
 import { BOARD_CARD_STATUS, BOARD_COLUMNS, CRON_STATE } from "../../contract/board.js";
 
 /**
- * 看板面投影(Card 层)—— ADR 0083。
+ * The board panel projection, card layer.
  *
- * Brain 侧已经做过归并与白名单(`brain-mcp/kernel/boundary/egress.py::card_graph`),这里**不重做**,
- * 只做两件本层该做的事:
- *   ① 可用性语义保真 —— `undefined`(源不可达)→ `null`,`[]`(确认没有图)原样;
- *   ② 纵深校验 —— 状态值必须落在契约闭集里,越界一律 `unknown`(不信上游,也不猜)。
+ * The private side already handles folding and allowlisting; this layer
+ * does not redo that, only two things that belong here: preserving
+ * availability semantics (an unreachable source becomes `null`, a confirmed
+ * empty graph stays `[]`), and defense in depth — a status value must fall
+ * inside the contract's closed set, or it is coerced to `unknown` rather
+ * than trusted or guessed.
  *
- * 刻意**不做**的事:不算依赖、不排版、不合并到 WorkItem 层。布局靠 `depth`,前端自己按层画。
+ * Deliberately not done here: no dependency computation, no layout, no
+ * merging into the WorkItem layer. Layout is driven by `depth`; the
+ * frontend draws by level itself.
  */
 
 function toStatus(raw: unknown): BoardCardStatus {
@@ -36,8 +40,9 @@ function toNode(raw: CardGraphNode): CardGraphNode {
     title: String(raw.title ?? ""),
     assignee: raw.assignee ?? null,
     status: toStatus(raw.status),
-    // run_id 必须原样透传:写动作靠它做 run-id 守卫(ADR 0010)。
-    // 拿不到就是 null,**不是 0** —— 0 是一个真实的 run id 形状,会让守卫误判。
+    // run_id must pass through unchanged: write actions use it as a run-id
+    // guard. Missing means null, never 0 — 0 is a legitimate run id shape,
+    // and using it as a sentinel would make the guard misjudge
     run_id: typeof raw.run_id === "number" ? raw.run_id : null,
     lease: toLease(raw.lease),
     depth: Number.isFinite(raw.depth) ? Math.max(0, Math.trunc(raw.depth)) : 0,
@@ -51,7 +56,9 @@ function toGraph(raw: CardGraph): CardGraph {
     board: String(raw.board ?? ""),
     root_id: String(raw.root_id),
     cards,
-    // 悬空边 Brain 已丢过一次;这里再挡一次 —— 画出指向虚空的线比少一条边糟糕得多。
+    // a dangling edge has slipped through the private side once already;
+    // guarded again here — a line drawn to nowhere is far worse than one
+    // fewer edge
     links: (raw.links ?? []).filter((link) => known.has(link.parent) && known.has(link.child)),
     truncated: Boolean(raw.truncated),
   };
@@ -143,8 +150,10 @@ function requiredText(raw: unknown, field: string, maxLength: number): Accepted<
 }
 
 /**
- * 放行三动作的 run 守卫是**可选**的(与 Brain 签名一致),但给了就必须合法 ——
- * 「传了个垃圾值 = 当没传」会把守卫悄悄变成可绕过的。
+ * The run guard on these three actions is optional, matching the private
+ * side's own signature — but once given, it must be valid. Treating a
+ * garbage value as if it were absent would quietly turn the guard into
+ * something bypassable.
  */
 function optionalRunId(raw: unknown): Accepted<number | undefined> {
   if (raw === undefined) return { ok: true, value: undefined };
@@ -166,8 +175,9 @@ export function acceptBoardAction(raw: unknown): Accepted<BoardActionRequest> {
     "board.cancel": new Set(["action", "board", "task_id"]),
     "board.unblock": new Set(["action", "board", "task_id", "reason", "expected_run_id"]),
     "board.reassign": new Set(["action", "board", "task_id", "assignee", "expected_run_id"]),
-    // 待人项答复(2026-08-06)。座舱与 `/next` 走**同一个** brain 工具 `work_respond` ——
-    // 不接 `agent_run_*`:那会绕开唯一真相(Kanban),两个面立刻分叉。
+    // answering a pending item: the cockpit and the CLI both go through the
+    // same private-side tool, never a raw agent-run action, which would
+    // bypass the single source of truth and let the two surfaces diverge
     "board.respond": new Set(["action", "board", "task_id", "request_id", "option_id", "text"]),
   };
   const keys = allowedKeys[action];
@@ -193,8 +203,9 @@ export function acceptBoardAction(raw: unknown): Accepted<BoardActionRequest> {
     if (!requestId.ok) return requestId;
     const optionId = source.option_id == null ? "" : String(source.option_id);
     const text = source.text == null ? "" : String(source.text);
-    // 两者都空 = 什么都没答。**不兜底、不猜** —— 猜出来的 option 可能等于
-    // 批准一个有 shell 的 agent 去装东西(与 brain 侧 `pending.validate_answer` 同一条纪律)。
+    // both empty means nothing was answered — no fallback, no guessing: a
+    // guessed option could amount to approving a shell-capable agent to
+    // install something, the same discipline enforced on the private side
     if (!optionId && !text.trim()) {
       return { ok: false, reason: "答复要么给 option_id,要么给 text" };
     }
@@ -208,8 +219,9 @@ export function acceptBoardAction(raw: unknown): Accepted<BoardActionRequest> {
       },
     };
   }
-  // ── 放行两动作:run 守卫可选(blocked 卡可能从未跑过),其余字段逐条收窄 ──
-  //    (`board.priority` 退役于 2026-08-11,ADR 0112 —— 卡级 priority 整个删掉。)
+  // these two actions: the run guard is optional, since a blocked card may
+  // never have run; every other field is narrowed individually
+  // (card-level priority was removed entirely as of this writing)
   if (action === "board.unblock" || action === "board.reassign") {
     const runId = optionalRunId(source.expected_run_id);
     if (!runId.ok) return runId;
@@ -260,8 +272,9 @@ export function boardActionToolCall(request: BoardActionRequest, actor = "cockpi
   args: Record<string, unknown>;
 } {
   const { action, ...args } = request;
-  // 待人项答复不是 kanban 原语 —— 它要按 source 分派恢复(热/冷),那是 brain 的事。
-  // 所以它映到 `work_respond`,与手面(`/next`)**同一个**工具。
+  // answering a pending item is not a kanban primitive — it dispatches
+  // resumption by source (warm/cold), which is the private side's job, so
+  // it maps to the same tool the CLI uses
   if (action === "board.respond") return { tool: "work_respond", args };
   return {
     tool: `kanban_${action.slice("board.".length)}`,
@@ -270,8 +283,9 @@ export function boardActionToolCall(request: BoardActionRequest, actor = "cockpi
 }
 
 /**
- * `undefined` = Brain 侧该源不可达 → `null`(前端渲染源故障)。
- * `[]` = 查过了、一张图都没有 → `[]`(前端渲染空态)。**两者不许混。**
+ * `undefined` (the source is unreachable on the private side) becomes
+ * `null`, rendered as a source failure. `[]` (checked, genuinely no graphs)
+ * stays `[]`, rendered as an empty state. The two must never be conflated.
  */
 export function buildBoardGraphs(snap: BrainSnapshot): CardGraph[] | null {
   if (snap.board_graphs == null) return null;
@@ -279,10 +293,12 @@ export function buildBoardGraphs(snap: BrainSnapshot): CardGraph[] | null {
 }
 
 /**
- * Partner 裁剪:只留可见 board 的图。
+ * Scoping for a non-founder: keeps only graphs for boards they can see.
  *
- * 与 runs 同法 —— 判据是 board 归属,不是"图里有没有敏感字段"(图本来就 metadata-only)。
- * 源不可达(`null`)时原样透传 `null`,不要变成 `[]`:那会把"看不了"谎报成"没有"。
+ * The same method as run scoping — the criterion is board ownership, not
+ * whether a graph carries sensitive fields, since a graph is already
+ * metadata-only. When the source is unreachable, `null` passes through as
+ * `null`, never coerced to `[]`, which would misreport "cannot see" as "there is none."
  */
 export function sanitizeBoardGraphs(
   graphs: CardGraph[] | null,
@@ -291,10 +307,10 @@ export function sanitizeBoardGraphs(
   return graphs?.filter((graph) => boards.has(graph.board)) ?? graphs;
 }
 
-// ── 六列看板(ADR 0083 §3.3 修订)────────────────────────────────────────────
-// Brain 侧已做过归并与白名单;这里只做本层该做的两件事:
-//   ① 可用性语义保真(undefined→null,[] 原样);
-//   ② 纵深校验 —— 状态/列名越界一律兜住,不信上游也不猜。
+// the six-column board — the private side already handles folding and
+// allowlisting; this layer only does two things: preserving availability
+// semantics (undefined becomes null, [] stays [] ), and defense in depth —
+// an out-of-range status/column name is always coerced, never trusted or guessed
 
 function toBoardCard(raw: BoardColumnCard): BoardColumnCard {
   return {
@@ -304,8 +320,9 @@ function toBoardCard(raw: BoardColumnCard): BoardColumnCard {
     status: (BOARD_CARD_STATUS as readonly string[]).includes(String(raw.status))
       ? raw.status
       : "unknown",
-    // run_id 原样透传:写动作靠它做 run-id 守卫(ADR 0010)。
-    // 拿不到是 null,**不是 0** —— 0 是合法的 run id 形状,会让守卫误判成"有 run"。
+    // run_id passes through unchanged: write actions use it as a run-id
+    // guard. Missing is null, never 0 — 0 is a legitimate run id shape and
+    // would make the guard misjudge that a run exists
     run_id: typeof raw.run_id === "number" ? raw.run_id : null,
     lease: toLease(raw.lease),
   };
@@ -316,8 +333,10 @@ function toBoard(raw: BoardProjection): BoardProjection {
   const truncated = {} as Record<BoardColumn, boolean>;
   for (const name of BOARD_COLUMNS) {
     columns[name] = (raw.columns?.[name] ?? []).map(toBoardCard);
-    // 缺省按**已截断**处理:漏报"还有更多"会让人照着不完整的板做决定,
-    // 误报只是多一行提示。两种错的代价不对称,选代价小的那边。
+    // absent defaults to truncated: failing to report "there is more"
+    // would let a person decide from an incomplete board, while a false
+    // positive is only an extra hint — the two errors are not symmetric in
+    // cost, so the cheaper one is chosen
     truncated[name] = raw.truncated?.[name] !== false;
   }
   return {
@@ -329,13 +348,15 @@ function toBoard(raw: BoardProjection): BoardProjection {
   };
 }
 
-/** `undefined` = 源不可达 → `null`;`[]` = 查过了一块板都没有 → `[]`。两者不许混。 */
+/** `undefined` (source unreachable) becomes `null`; `[]` (checked,
+ genuinely no boards) stays `[]`. The two must never be conflated. */
 export function buildBoards(snap: BrainSnapshot): BoardProjection[] | null {
   if (snap.boards_detail == null) return null;
   return snap.boards_detail.map(toBoard);
 }
 
-/** Partner 裁剪:只留可见 board。源不可达原样透传 null,不谎报成"没有"。 */
+/** Scoping for a non-founder: keeps only visible boards. An unreachable
+ source passes through as null, never misreported as "there is none." */
 export function sanitizeBoards(
   boards: BoardProjection[] | null,
   visible: Set<string>,
@@ -343,9 +364,10 @@ export function sanitizeBoards(
   return boards?.filter((board) => visible.has(board.board)) ?? boards;
 }
 
-// ── 定时任务(只读)────────────────────────────────────────────────────────
-// Brain 已把 prompt/script 正文挡在构造式白名单外(ADR 0082 §4)。这里**不做兜底补全** ——
-// 如果哪天上游漏出了正文字段,应该是 Brain 的门红,而不是被前端悄悄擦掉。
+// scheduled jobs, read-only — the private side's constructive allowlist
+// already excludes prompt/script bodies; this layer does not backfill or
+// paper over that. If a body field ever leaked through upstream, that
+// should fail the private side's own gate, not be silently scrubbed here
 
 export function buildCronJobs(snap: BrainSnapshot): CronJobProjection[] | null {
   if (snap.cron == null) return null;
@@ -357,9 +379,11 @@ export function buildCronJobs(snap: BrainSnapshot): CronJobProjection[] | null {
 }
 
 /**
- * Partner 不该看到定时任务:它暴露的是**私域自动化的节奏与产能编排** ——
- * 哪些 job 在跑、跑给谁、用什么模型。与项目 scope 无关,没有"部分可见"的切法,
- * 所以是整体拒绝(fail-closed)而不是逐条裁剪。
+ * A non-founder should not see scheduled jobs at all: they expose the
+ * private side's own automation cadence and capacity planning — which jobs
+ * run, for whom, on which model. This has nothing to do with project scope
+ * and has no partial-visibility cut, so it is a wholesale fail-closed
+ * rejection rather than per-item filtering.
  */
 export function sanitizeCronJobs(): CronJobProjection[] | null {
   return null;
