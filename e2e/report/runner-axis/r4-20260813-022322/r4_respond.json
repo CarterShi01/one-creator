@@ -1,0 +1,17 @@
+{
+  "ok": true,
+  "request_id": "TASK-2:8845114064191790418",
+  "kind": "permission",
+  "option_id": "allow_once",
+  "relayed": {
+    "attempted": false,
+    "ok": true,
+    "reason": "cold-resume-via-card-context"
+  },
+  "unblocked": {
+    "ok": true,
+    "status": "ready",
+    "promoted": [],
+    "note": "已放行 → ready，等对应 Hand 领取或 resident trigger 启动"
+  }
+}

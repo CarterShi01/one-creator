@@ -1,0 +1,1 @@
+{"step": "R4", "status": "pass", "evidence": "block+respond+unblock+cold-reclaim 全链路;详见 r4_*.json"}
