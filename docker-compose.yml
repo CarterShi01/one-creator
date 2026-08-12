@@ -144,7 +144,12 @@ services:
     image: one-creator/hermes-agent:cc
     container_name: oc-hermes-cockpit
     working_dir: /workspace
+    # The image's default s6 entrypoint owns the resident multi-profile services and
+    # treats a leading `-p` as an executable. This backend is deliberately one direct
+    # foreground process, so it must bypass s6 (also avoids shared log-lock contention).
+    entrypoint: ["/opt/hermes/.venv/bin/hermes"]
     command: ["-p", "oc-cockpit", "gateway", "run"]
+    user: "${UID:-1000}:${GID:-1000}"
     environment:
       - HERMES_HOME=/home/hermes/.hermes
       - OC_HERMES_SRC=/opt/hermes
