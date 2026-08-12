@@ -1,27 +1,33 @@
 import { expect, test, type Page } from "@playwright/test";
 
 /**
- * 视觉回归 —— 管"观感",结构由 breakpoints.spec.ts 管。
+ * Visual regression coverage, owning appearance — structure is owned by
+ * the breakpoints spec.
  *
- * ## 为什么必须 mask
- * 页面上有一批**随时间漂**的东西:状态芯片里的"19 小时前"、趋势线(依赖本机观测历史)。
- * 不 mask 就会每天红一次,而**每天都红的门禁等于没有门禁** —— 人会开始习惯性忽略它,
- * 于是真正的回归也一起被忽略掉。这是回归测试最常见的死法。
+ * Why masking is required: the page carries elements that drift with
+ * time, a relative timestamp in the status chip, and the trend line, which
+ * depends on locally observed history. Without masking them, the gate
+ * would fail every single day, and a gate that's always red is the same as
+ * no gate at all — people start habitually ignoring it, and real
+ * regressions get ignored right along with it. This is the most common way
+ * a regression suite dies.
  *
- * ## 首次运行
- * `npx playwright test --update-snapshots` 生成基线,基线要进 git。
- * 换机器/换 Edge 大版本后基线会漂,那时**先人眼看一遍 diff 再更新**,别无脑 -u。
+ * First run: generate a baseline with the update-snapshots flag, and
+ * commit the baseline to git. A baseline will drift after a machine or
+ * browser major-version change — when that happens, look at the diff by
+ * eye first, then update; never update blindly.
  */
 
-/** 随时间漂的区域,截图时盖掉。 */
+/** Regions that drift with time, masked out during screenshots. */
 function volatile(page: Page) {
   return [page.locator(".oc-status-chip"), page.locator(".oc-spark")];
 }
 
 async function settle(page: Page) {
-  // 等字体上屏,否则第一帧是回退字体,截出来的宽度全不对
+  // waits for the font to actually render — otherwise the first frame
+  // uses a fallback font and every measured width comes out wrong
   await page.evaluate(() => document.fonts.ready);
-  // 关掉动画,免得截到过渡中间态
+  // animations are disabled, avoiding a screenshot caught mid-transition
   await page.addStyleTag({
     content: `*, *::before, *::after { animation: none !important; transition: none !important; }`,
   });
@@ -55,7 +61,7 @@ for (const view of VIEWS) {
   for (const theme of ["dark", "light"] as const) {
     test(`${view.label} · ${theme}`, async ({ page }) => {
       await page.setViewportSize({ width: 1440, height: 900 });
-      // 主题从 localStorage 读(见 theme.ts / index.html 的防闪脚本)
+      // theme is read from local storage
       await page.addInitScript((t) => {
         localStorage.setItem("oc-cockpit:theme:v1", t as string);
       }, theme);
