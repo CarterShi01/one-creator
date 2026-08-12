@@ -39,7 +39,7 @@ def install(home: str | os.PathLike[str] | None = None, brain_url: str | None = 
         "url": endpoint + "/mcp",
         "connect_timeout": 30,
         "timeout": 120,
-        "tools": {"include": [TOOL]},
+        "tools": {"include": [TOOL], "resources": False, "prompts": False},
     }
 
     mode = path.stat().st_mode & 0o777
