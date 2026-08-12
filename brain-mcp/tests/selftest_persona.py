@@ -1,13 +1,16 @@
 #!/usr/bin/env python3
-"""Offline selftest for the persona gate (ADR 0011 hand 面失明) + 三层纵切的面集合。
-No MCP/network. 深结构/注册不变量在 selftest_layering.py;本测只验 persona 机制 + 面集合关系。"""
+"""Offline selftest for the persona gate (hand-surface blindness) plus the
+three-tier surface sets.
+No MCP/network. Deep structural/registration invariants live in a
+separate selftest; this one only verifies the persona mechanism and the
+relationships between surface sets."""
 import importlib
 import os
 import sys
 
 HERE = os.path.dirname(os.path.abspath(__file__))
-sys.path.insert(0, os.path.dirname(HERE))  # restructure: tests/ → brain-mcp 根(import _paths 解析)
-import _paths  # noqa: F401,E402  (restructure: 子目录入 sys.path)
+sys.path.insert(0, os.path.dirname(HERE))  # tests/ up to the brain-mcp root, so _paths resolves
+import _paths  # noqa: F401,E402  (adds subdirectories to sys.path)
 import disclosure_catalog  # noqa: E402
 results = []
 
@@ -26,11 +29,14 @@ def main():
     # default (unset) = hand
     os.environ.pop("OC_MCP_PERSONA", None)
     P = reload_persona()
-    # ADR 0091:`persona()` 仍如实回答"这个进程的 env 写了什么"(部署信息,还有用),
-    # 但 `is_orchestrator()` **恒真** —— 能力面不再按 persona 二分。
-    # 原断言("默认 hand ⇒ 不是 orchestrator")守的是那道二分,而二分已被取代:
-    #   · 跨用户隔离 → `kernel/boundary/scope.py` 的归属行级过滤(穷举守着);
-    #   · 未认证    → 那道认证门(北京公网机的账密 / token)。
+    # persona() still answers honestly what this process's own environment
+    # declares (deployment information, still useful), but
+    # is_orchestrator() is always true now — capability is no longer split
+    # by persona. The original assertion ("default hand implies not
+    # orchestrator") guarded that split, and the split has since been
+    # replaced: cross-user isolation now lives in ownership row-level
+    # filtering (guarded exhaustively); unauthenticated access is blocked
+    # by the authentication gate itself
     check("persona() 仍如实报 env(部署信息不丢)", P.persona() == "hand")
     check("★ ADR 0091:is_orchestrator 恒真 —— 能力面不再二分(隔离已搬去 scope.py)",
           P.is_orchestrator())
@@ -48,7 +54,7 @@ def main():
     check("显式 hand:persona() 照报,is_orchestrator 仍恒真(同上)",
           P.persona() == "hand" and P.is_orchestrator())
 
-    # ── 面集合(三层纵切的真相源)──────────────────────────────────────────
+    # surface sets — the source of truth for the three-tier cut
     INT, HAND, COCK = set(P.INTENTS), set(P.HAND_SURFACE), set(P.COCKPIT_SURFACE)
     TEAM, DEM = set(P.TEAM_INTENTS), set(P.DEMOTED)
     SQUAD, DECLARE = set(P.SQUAD), set(P.DECLARE)
@@ -76,13 +82,20 @@ def main():
     HAND_ACCEPT = set(P.HAND_ACCEPT_INTENTS)
     HAND_HITL = set(P.HAND_HITL_INTENTS)
     BRAIN_ASK = set(P.BRAIN_ASK_INTENTS)
-    # 2026-08-06:23 → 25,+2 = `work_pending` / `work_respond`(待人项的读端点与答端点)。
-    # 它们**不是**又一组 HITL 工具,而是把已经存在的那套收成**一处**:改造前格式住在 runner
-    # 私有模块、状态机只写在 `/next` 的提示词里,座舱侧零实现 —— 破了「真相源一个、触发点两个」。
-    # 2026-08-06:25 → 30,+5 = `team_draft_*`(`/learn` 最新人工策展队列)。
-    # 同日远端 `/brain` agent-relay 放开 BRAIN_ASK 三件,手面总数为 31。
-    # 2026-08-06:30 → 31,+1 = `workitem_ledger`(ADR 0095 关注点台账)——
-    # 它是**报告**不是变更(不改范围/验收/执行图),且 broken 只会提高人的介入,故进手面。
+    # the count grew from 23 to 25 with work_pending/work_respond, the read
+    # and answer endpoints for pending items. These are not another set of
+    # HITL tools, they consolidate an existing one into a single place —
+    # the format used to live in a runner's private module with the state
+    # machine only encoded in prompt text, zero implementation on the
+    # cockpit side, breaking the rule of one source of truth with two
+    # trigger points.
+    # then 25 to 30 with team_draft_* (the latest human-curation queue).
+    # The same day, the remote agent-relay opened three BRAIN_ASK tools,
+    # bringing the hand surface to 31.
+    # then 30 to 31 with workitem_ledger, a concerns ledger — a report,
+    # not a change (it never touches scope/acceptance/execution graph),
+    # and a broken state only ever increases human involvement, so it
+    # belongs on the hand surface
     check("INTENTS = 51(43 + Central Desk 八件)",
           len(INT) == 51 and PROJECT_INTENT <= INT and DESK <= INT, str(sorted(INT)))
     check("DECLARE 从 capability catalog 的 command-visible mutation tools 派生",
@@ -93,17 +106,24 @@ def main():
           set(P.WORKITEM_MUTATIONS) == set(disclosure_catalog.mutation_tools(
               domains={"workitem"})),
           str(sorted(P.WORKITEM_MUTATIONS)))
-    # 2026-08-07(storage-convergence M1c):32 → 37,+5 = `MEMORY_SPACE`(中心 Memory 空间)。
-    # ★ 判据不是"多给一点权限",是**这个存储形态成立的前提**:手侧只有可丢弃 cache,
-    #   不给这一组,手就没有任何办法把产物送回中心(docs/design/memory-plane.md §6)。
-    #   作用域是它自己那件活的 Context 单元,且每次调用都过 `memory_center.can_see()`
-    #   (项目成员关系)—— 比失明更窄,不是更宽。
-    # ★ +3 = architecture_{map,locate,impact}(系统全景查询,只读零副作用)。
-    #   给手面的理由:手要先知道「这属于哪根轴、谁管」才好决定下一步;
-    #   不给等于让每只手自己去读 68 篇设计文档。
-    # ★ +2 = team_discuss / profile_ask(ADR 0111)。判据不是"再放宽一点",是**议事的形态变了**:
-    #   从异步建卡改成同步返回纪要之后,「是否在本次对话之外占用注意力」这条判据不再指向它。
-    #   两件都不写 board、不占 worker、预算花在人眼前且可中止。
+    # then 32 to 37 with the central memory space. The criterion is not
+    # "grant a bit more access," it's the precondition the storage model
+    # itself depends on: the hand side has only discardable cache, and
+    # without this group a hand has no way at all to send its output back
+    # to the center. The scope is its own work item's context unit, and
+    # every call passes a project-membership visibility check — narrower
+    # than blindness, not wider.
+    # then +3 for read-only, zero-side-effect architecture queries. Reason
+    # for the hand surface: a hand needs to know which axis this belongs
+    # to and who owns it before deciding a next step; without it, every
+    # hand would have to read dozens of design documents on its own.
+    # then +2 for team_discuss/profile_ask. The criterion isn't "loosen a
+    # bit more," it's that the shape of discussion itself changed — once
+    # it moved from asynchronously opening a card to synchronously
+    # returning a summary, the criterion of "does this consume attention
+    # outside this conversation" no longer points at it. Neither writes a
+    # board, occupies a worker, or spends budget outside a person's view,
+    # and both are interruptible
     check("HAND_SURFACE = 57(49 + Central Desk 八件)", len(HAND) == 57, str(len(HAND)))
     check("HAND_SURFACE 恰好 = 既有手面 + Project Intent 只读四件 + 议事/咨询 + Desk",
           HAND == {"work_next", "work_context", "work_signal", "work_alive", "work_changes", "work_report",
@@ -133,37 +153,65 @@ def main():
           and PROJECT_INTENT <= COCK and PROJECT_INTENT.isdisjoint(BOT),
           str(sorted(PROJECT_INTENT & HAND)))
     check("context_read 只在 Cockpit surface", CONTEXT == {"context_read"} and CONTEXT.isdisjoint(HAND))
-    # 2026-08-03(ADR 0088):27 → 36,且这个集合的**含义变了** ——
-    # 从「panel 里那个 LLM 本轮最多能调什么」变成「一个被攻陷的 panel **进程**能调什么」。
-    #   +7 AGENT_INTENTS · +5 SESSIONS —— panel 一直在调它们,却从来不在面里,
-    #      于是 server.py 的 `& _surface` 恒不成立、工具**根本没注册**(会话与中继都是哑的)。
-    #   −3 `profile_ask` / `context_read` / `recall_notebook` —— 它们当年只为喂 LLM 的
-    #      function manifest;panel 的确定性路由一个都不调,留着白扩爆炸半径。
-    # 负例集仍是这条断言的重心 —— 它钉的是**没被放行的那些**,别只更新计数就算改完。
-    # 2026-08-04(实施计划 W0/W1):36 → 39,+3 = `USER_AUTH`(authenticate / activate /
-    #   session_check)。**只有这三件**:登录必须问大脑(用户表在私域,公网机读不到),
-    #   激活按定义不能要求身份,踢人判据只出一个整数。
-    #   `USER_ADMIN`(开户/停用/踢人)**刻意不进** —— panel 被攻陷能伪造会话(可整改),
-    #   但不该能开账号(持久化,且对私域面同样有效)。下面有一条负断言钉着。
-    # 2026-08-04(实施计划 W4):39 → 42,+3 = `HAND_INTENTS`(签发/列/撤销**自己的**机器)。
-    #   与 `USER_ADMIN` 不同档:前者**造人**(新身份、持久化、打得到私域面),后者**配钥匙**
-    #   (已有身份的又一把,不扩大被攻陷 panel 已有的权限,且用户自己看得见、撤得掉)。
-    # 2026-08-04(ADR 0090):43 → 44,+1 = `recall_notebook`(座舱只读浏览页要拿正文;
-    #   座舱 UI 由 panel 进程服务、连 `:8933`,不扩面则页面读不到)。
-    #   ⚠️ 这是**读**面第一次进 Bot 面。ADR 0082 对 **LLM 消费路径**的顾虑仍成立;
-    #   0090 放行的是"正文进人的浏览器"这条无 LLM 的路径,并由 panel 侧对 partner
-    #   **硬拒** + 快照恒 metadata-only(正文按需过一次)兜住。
-    # 2026-08-06:44 → 49,+5 = `team_draft_*`。这是 `/learn` 最新人工策展队列,
-    # panel/cockpit 必须能看、批、应用;它写的是共享 team as-code 候选,不是运行期私数据。
-    # 2026-08-07(storage-convergence M1c):49 → 54,+5 = `MEMORY_SPACE`。
-    # 座舱要能读/搜中心 Memory 的正文(运行页的 Context 面),而 panel 是它的服务进程。
-    # ⚠️ 与 `context_read` 不同:那一件仍**不在**本面(:8932 专属),因为它是**跨承载聚合**;
-    #    这五件的作用域是单一 Memory 空间,且逐次过项目成员关系闸。
-    # 59 → 60:`focus_update`(欠账 #1,ADR 0103 · lane-b `c43deab7`)。
-    # 这是**有意**加的面,不是漂移 —— `focus.yaml` 此前只能手改,而它是 `/ocgoal` 的第一落点。
-    # ⚠️ 它是在**重生 `.gen` 之后**才现形的:本断言经 `disclosure_catalog` 读派生名录,
-    #    名录不刷就看不见新 mutation。加面的人跑不到这条闸,只有跑全局生成器的人跑得到。
-    # 原 60 + Central Desk 八件 - 退役的 kanban_priority 一件 + infra_query = 68。
+    # a later revision, growing this set further, changed what it means
+    # entirely — from "what can this turn's model in the panel call at
+    # most" to "what can a compromised panel process call." Seven agent-
+    # intent and five session tools were being called by the panel all
+    # along yet had never been on this surface, so the server's own
+    # registration gate never held true and those tools were never
+    # registered at all — sessions and the relay were both dead on
+    # arrival. Three tools were removed — they existed only to feed an
+    # LLM's function manifest, and the panel's deterministic routing never
+    # called any of them, only expanding the blast radius for nothing. The
+    # negative set remains this assertion's real weight — it pins down
+    # what was never released, not just an updated count.
+    #
+    # three tools were added for user authentication (authenticate,
+    # activate, session check) — exactly these three: login must ask the
+    # private side, since the user table lives there and the public
+    # machine can't read it; activation by definition can't require
+    # identity; and the kick criterion returns only an integer. User
+    # administration (opening/disabling/kicking accounts) is deliberately
+    # excluded — a compromised panel forging a session is a containable
+    # incident, but it must never be able to open an account (persistent,
+    # and just as effective against the private side). A negative
+    # assertion below pins this down.
+    #
+    # three tools were added for a hand's own machine (issue/list/revoke)
+    # — a different tier from account administration: the latter creates a
+    # person (a new, persistent identity reaching the private surface),
+    # this one issues a key (another key for an existing identity, never
+    # expanding a compromised panel's existing access, and visible and
+    # revocable by the user themselves).
+    #
+    # recall_notebook was added — the cockpit's read-only browsing page
+    # needs the body, and since the cockpit UI is served by the panel
+    # process, not expanding this surface would leave the page unable to
+    # read it. This is the first time a read tool entered the bot surface.
+    # An earlier concern about the LLM-consumption path still holds; what
+    # this allows is "body into a person's browser," a path with no LLM
+    # involved, backstopped by a hard rejection for non-founders on the
+    # panel side plus the snapshot staying metadata-only (the body is
+    # fetched on demand, once).
+    #
+    # team_draft_* was added — the latest human-curation queue that the
+    # panel/cockpit must be able to view, approve, and apply; it writes
+    # shared team-as-code candidates, not runtime-private data.
+    #
+    # the central memory space's five tools were added — the cockpit needs
+    # to read and search the central memory body (the run page's context
+    # surface), and the panel is its serving process. Different from a
+    # separate cross-source aggregation read tool, which stays off this
+    # surface entirely: these five are scoped to a single memory space and
+    # each pass a project-membership check individually.
+    #
+    # focus_update was added deliberately, not by drift — the focus
+    # declaration used to be hand-edited only, and this is its first
+    # programmatic landing point. It only became visible after
+    # regenerating derived artifacts: this assertion reads a generated
+    # catalog, and a stale catalog hides a new mutation — someone adding a
+    # surface entry won't hit this gate, only someone who runs the global
+    # generator will
     check("PANEL_SURFACE 恰好 68(既有 60 + Central Desk 八件)",
             len(BOT) == 68 and DESK <= BOT
             and "recall_notebook" in BOT
@@ -180,36 +228,52 @@ def main():
                   "notebook_capture"} <= BOT
                 and not BOT & {"work_next", "record_list", "kanban_sweep", "kanban_claim",
                                "workitem_update", "workitem_cancel",
-                               # ★ 这两个是 ADR 0088 划出去的:纯 LLM 时代的遗留。
-                               #   原本是三个,`recall_notebook` 已被 **ADR 0090 划回来**
-                               #   (座舱只读浏览页要读正文)—— 它现在在上面的正断言里。
-                               #   ⚠️ `context_read` 仍然禁:它是**跨源正文聚合**读,
-                               #   与"读指定的一篇笔记"不是一档暴露面,别顺手一起放开。
+                               # these two were carved out — leftovers from the
+                               # pure-LLM era. There were originally three;
+                               # recall_notebook was carved back in since the
+                               # cockpit's read-only browsing page needs to read
+                               # the body — it's in the positive assertion above
+                               # now. context_read stays forbidden: it's a
+                               # cross-source body-aggregation read, a different
+                               # exposure tier from "read one named note," and
+                               # must not be casually opened alongside it
                                "profile_ask", "context_read",
                                "cron_create", "cron_update", "cron_delete",
                                "cron_pause", "cron_resume", "cron_run_now"},
             str(sorted(BOT)))
-    # ★ 正向断言 —— 这条本来就该有,少了它才让"中继工具没注册"这个 bug 活了下来。
-    #   `server.py` 用 `AGENT_INTENTS & _surface` 决定注册与否:面里没有 = 静默不注册,
-    #   panel 调用时才 tool-not-found。**必须从面这一侧断言它在。**
+    # a positive assertion — one that should have existed from the start;
+    # its absence is exactly what let the relay-tools-never-registered bug
+    # survive. The server decides registration by intersecting the intent
+    # set with the surface: absent from the surface means silently
+    # unregistered, and the panel only discovers tool-not-found at call
+    # time. This must be asserted from the surface side
     check("中继七件必须在 PANEL_SURFACE 里(否则 panel→brain 那一跳结构上跑不通)",
           AGENT <= BOT, str(sorted(AGENT - BOT)))
     check("会话五件必须在 PANEL_SURFACE 里(panel 是会话索引的唯一客户端)",
           SESSIONS <= BOT, str(sorted(SESSIONS - BOT)))
     check("team draft 五件必须在 PANEL_SURFACE 里(`/learn` 候选/晋级队列)",
           set(P.TEAM_DRAFTS) <= BOT, str(sorted(set(P.TEAM_DRAFTS) - BOT)))
-    # ★ ADR 0084:手面按【intake vs 变更】切,不再是「Hand 零 WorkItem 工具」。
-    # 旧断言 `WORKITEM.isdisjoint(HAND)` 已作废 —— 但**绝不能只删不补**:
-    # 下面这条是新的失明红线,少了它,以后谁顺手把 accept/cancel 加进手面就没有任何东西会拦。
-    # ★ 2026-08-03(ADR 0071 功能对等):Bot 侧从「仅 create」放宽到 create/get/list/accept
-    #   —— 公网能建活却看不到、列不出、验收不了,是功能限制不是安全边界。
-    #   **手面一个字没动**(失明红线不受影响);Bot 的 update/cancel 仍不放行。
-    # ★ 2026-08-04(非顺利路径 W1):`workitem_accept` 进手面。旧断言
-    #   `not (HAND & {update, accept, cancel})` 被作废,**不得只删不补** ——
-    #   拆成「accept 在」+「update/cancel 仍不在」两条。
-    #   判据:改造前公网 Panel 有 accept 而本地手没有,是一处**没有理由的不对称**;
-    #   accept 的四道结构性前置(revision / active / **root Card 必须 done** /
-    #   Artifact Index 归属)决定它只能给**已经做完**的活盖章,对手面同样成立、而且更成立。
+    # the hand surface now splits by intake versus change, no longer "zero
+    # WorkItem tools for a hand." The old blanket-disjoint assertion is
+    # retired — but never removed without a replacement: the assertion
+    # below is the new blindness redline, and without it, anyone could
+    # casually add accept/cancel to the hand surface with nothing to stop them.
+    #
+    # the bot side widened from create-only to create/get/list/accept —
+    # being able to create work but never see, list, or accept it was a
+    # functional limitation, not a security boundary. The hand surface
+    # itself is untouched (the blindness redline is unaffected); the bot's
+    # update/cancel are still not released.
+    #
+    # workitem_accept entered the hand surface. The old assertion that
+    # neither update, accept, nor cancel intersected the hand set is
+    # retired — never removed without a replacement, split instead into
+    # "accept is present" plus "update/cancel are still absent." The
+    # criterion: the public panel having accept while the local hand
+    # didn't was an unjustified asymmetry; accept's four structural
+    # preconditions (revision/active/root-card-must-be-done/artifact-
+    # index ownership) mean it can only stamp work that's already
+    # finished, which holds for the hand surface too, if anything even more so
     check("WorkItem:手面 = intake 三件 + accept;update/cancel 永不进手面;"
           "Bot 得建/读/验收但无 update/cancel",
           HAND_WI == {"workitem_create", "workitem_get", "workitem_list", "workitem_ledger"}
@@ -220,20 +284,36 @@ def main():
                                    "workitem_list", "workitem_accept"}
           and not (BOT & {"workitem_update", "workitem_cancel"}),
           str(sorted(WORKITEM & HAND)))
-    # ★ ADR 0089:旧断言 `TEAM == {commit, discuss} and TEAM.isdisjoint(HAND)` **已作废** ——
-    #   `team_commit` 进了手面。但**绝不能只删不补**(与 ADR 0084 ⑤ 同一条纪律):
-    #   那条断言此前一个人守着三件事,拆开必须三件都补上,否则边界就没人守了。
-    #     ① `team_commit ∈ HAND` —— 正断言。少了它,谁把 PLAN_INTENTS 收回去都没东西拦,
-    #        而后果是**静默的**:面里没有 = server.py 的注册闸不成立 = 工具压根不出现在 wire 上,
-    #        调用时才 tool-not-found(这正是 ADR 0088 那次 bug 的形状)。
-    #     ② `team_discuss ∈ HAND` —— **2026-08-11 由负断言翻成正断言(ADR 0111)**。
-    #        原文是「ADR 0089 只开规划不开议事;没有它,下次谁写 `HAND_SURFACE | TEAM_INTENTS`
-    #        就顺手把议事一起放开了」。那条守卫在它成文时是对的,现在**被判据本身作废**:
-    #        议事已从异步建卡改成同步返回纪要,新判据(「是否在本次对话之外占用注意力」)
-    #        不再指向它。翻成正断言不是把守卫删掉 —— 是把守卫**换个方向**继续守:
-    #        少了它,谁把议事收回座舱都没东西拦,而 `/ask` 的视角维会静默失去召集档。
-    #     ③ `DEMOTED ∩ HAND == ∅` —— 失明的第二半仍然关着。它下面本来就有一条同名断言,
-    #        在此显式并入,把「规划开了、别的写原语没跟着开」钉成一条可读的整体。
+    # a single old assertion that used to guard three things at once —
+    # team's shape and its disjointness from the hand set — is retired
+    # once team_commit entered the hand surface, and never removed without
+    # a replacement: all three things it guarded need their own assertion now.
+    #
+    # team_commit in HAND is a positive assertion. Without it, anyone
+    # could pull planning back off the hand surface with nothing to stop
+    # them, and the consequence would be silent: absent from the surface
+    # means the server's registration gate never holds, the tool never
+    # appears on the wire, and only a call-time tool-not-found reveals it
+    # — the exact shape of an earlier real bug.
+    #
+    # team_discuss in HAND was flipped from a negative to a positive
+    # assertion. The original reasoning was that planning opened but
+    # discussion didn't, and without a negative assertion, the next person
+    # to broaden the hand surface with the team intent set would casually
+    # open discussion along with it. That guard was correct when written
+    # and is now invalidated by the criterion itself: discussion moved
+    # from asynchronously opening a card to synchronously returning a
+    # summary, and the new criterion (does this consume attention outside
+    # this conversation) no longer points at it. Flipping it to positive
+    # doesn't remove the guard, it points the same guard the other
+    # direction: without it, anyone could pull discussion back into the
+    # cockpit with nothing to stop them, and a query surface would
+    # silently lose its convening tier.
+    #
+    # the demoted-set-disjoint-from-hand assertion is the second half of
+    # blindness, still closed. An assertion with the same name already
+    # existed below it; it's explicitly merged in here, pinning "planning
+    # opened, no other write primitive followed" as one readable whole
     check("① 规划进手面:team_commit ∈ HAND(ADR 0089 第五根正交轴)",
           PLAN == {"team_commit"} and PLAN <= HAND, str(sorted(PLAN - HAND)))
     check("② 议事进手面:team_discuss ∈ HAND(ADR 0111 同步化;它是 /ask 视角维的召集档)",
@@ -245,15 +325,24 @@ def main():
     check("③ DEMOTED ∩ HAND == 作废/留痕 + HITL 解阻(失明第二半只开这些具名口)",
           (DEM & HAND) == (UNDO | {"kanban_unblock"}) and UNDO == {"kanban_cancel", "kanban_comment"},
           str(sorted(DEM & HAND)))
-    # ★ 旧断言 `DEMOTED.isdisjoint(HAND)` 与 `HAND_SURFACE ⊆ INTENTS` 双双被本轮作废 ——
-    #   手面第一次有了**原语**(不是意图)。**不得只删不补**,补三条:
-    #     ⓐ 漏进手面的原语**恰好**是 UNDO_INTENTS(多一件少一件都红);
-    #     ⓑ 其余降级原语仍全部在外(claim/sweep/complete/block/改依赖边/写记忆…);
-    #     ⓒ 判据本身可断言:开的是**作废**,不是**改图**。
-    # 2026-08-07:非意图集 +MEMORY_SPACE。它与前三组同性质 —— 都是「判过的例外」:
-    # 中心 Memory 五件是**手侧无状态**这个存储形态的前提,不是顺手放宽(见 HAND_SURFACE 那条注释)。
-    # 2026-08-11:非意图集 +CONSULT(profile_ask,ADR 0111)。同性质 —— 判过的例外:
-    # 它是 N=1、同步、不建卡的咨询,按新判据不属于座舱专属。
+    # two old assertions — the demoted set disjoint from hand, and the
+    # hand surface a subset of intents — are both retired at once: the
+    # hand surface has primitives on it for the first time, not just
+    # intents. Never removed without a replacement, so three things are
+    # added: the primitives that leaked onto the hand surface are exactly
+    # the undo set (one more or one fewer both fail); every other demoted
+    # primitive is still entirely excluded (claim/sweep/complete/block/
+    # editing dependency edges/writing memory, etc.); and the criterion
+    # itself is assertable — what opened is undo, not graph editing.
+    #
+    # the non-intent set gained the central memory space, the same nature
+    # as the earlier groups — a judged exception: the memory space's five
+    # tools are the precondition of the hand-side-stays-stateless storage
+    # model, not a casual widening.
+    #
+    # the non-intent set gained the consult tool, same nature — a judged
+    # exception: it's a single-turn, synchronous, no-card consultation,
+    # which by the new criterion doesn't belong exclusively to the cockpit
     check("ⓐ 手面里的非意图工具**恰好**是作废/留痕 + HITL 回复/解阻 + `/brain` 后台问答 + 中心 Memory + approval_prepare + architecture + 咨询(都是判过的例外,不是漂移)",
           (HAND - INT) == (UNDO | HAND_HITL | BRAIN_ASK | P.MEMORY_SPACE | APPROVAL
                            | P.ARCHITECTURE | P.CONSULT),
@@ -261,9 +350,9 @@ def main():
     check("ⓑ 其余降级原语仍全在手面之外(claim/sweep/complete/block/改图/写记忆)",
           (DEM - UNDO - {"kanban_unblock"}).isdisjoint(HAND),
           str(sorted((DEM - UNDO - {"kanban_unblock"}) & HAND)))
-    # `kanban_claim` / `kanban_sweep` / `kanban_priority` 三件本身已退役
-    # (ADR 0112),留在这个否定集合里是**故意**的:判据仍成立,而闸从"别放进来"
-    # 退成"别复活"。
+    # these three tools are themselves already retired, and remaining in
+    # this negative set is deliberate: the criterion still holds, and the
+    # gate has downgraded from "never let it in" to "never let it come back"
     check("ⓒ HITL 只开 unblock,不开 claim/sweep/reassign/priority/complete/block",
           "kanban_unblock" in HAND
           and not (HAND & {"kanban_claim", "kanban_sweep",
@@ -272,8 +361,10 @@ def main():
                              "kanban_reassign", "kanban_priority"})))
     check("只读团队咨询(surface/roster/resources)在手面(ADR 0041)",
           {"team_surface", "team_roster", "team_resources"} <= HAND)
-    # 笔记写面(行动面 §8):个人笔记是创始人的资产 —— 手的沉淀走 learn_deposit 落项目记忆,
-    # 不能直写 notebook。读面(recall_notebook)手一直有,不变。
+    # the note-writing surface: personal notes are the founder's own
+    # asset — a hand's own output writes to project memory through a
+    # separate deposit path, never directly to the notebook. The read
+    # surface a hand has always had is unchanged
     check("notebook 写面 cockpit/Bot only;手面只读不写",
           NOTEBOOK_W == {"notebook_capture"} and NOTEBOOK_W.isdisjoint(HAND)
           and "recall_notebook" in HAND and NOTEBOOK_W <= BOT)
@@ -281,9 +372,11 @@ def main():
           COCK == HAND | TEAM | DEM | SQUAD | DECLARE | CONSULT | RECORDS | CONTEXT | WORKITEM
                   | APPROVAL | NOTEBOOK_W | SESSIONS | CRON | AGENT | USER_ADMIN | USER_AUTH
                   | HANDS | TEAM_DRAFTS | PROJECT_DREAM | PROJECT_MUTATIONS)
-    # ★ 账号面的两条边界(实施计划 W0)。判据与 cron 写面同款,而且更硬:
-    #   cron 写的是"未来要执行的指令",账号写的是**"未来谁能进来"** ——
-    #   一次注入就能给自己开一个长期账号,且它绕过的是整个身份体系而不是某一个资源。
+    # the account surface's two boundaries. The criterion matches the cron
+    # write surface's, and is stricter: cron writes "an instruction to run
+    # in the future," an account writes "who can get in in the future" —
+    # one injection could open a standing account for itself, bypassing
+    # the entire identity system rather than one resource
     check("① 开户面(USER_ADMIN)一件都不进公网 panel 面 —— 那是持久化,不是会话",
           USER_ADMIN.isdisjoint(BOT), sorted(USER_ADMIN & BOT))
     check("② 账号面整体不进手面 —— 手连『有哪些用户』都不该看得见",
@@ -294,13 +387,22 @@ def main():
           HANDS <= BOT, sorted(HANDS - BOT))
     check("⑤ 「我的手」不进手面 —— 手不该能给自己再签一把钥匙",
           HANDS.isdisjoint(HAND), sorted(HANDS & HAND))
-    # ★ cron **写面**是唯一一个既能写、又一个工具都不进 Bot 面的能力域。这条断言就是那个决定的守卫:
-    # Bot 是 LLM,给它建定时 prompt 的能力 = 让注入面**自复制**(注入成功一次 → 留下一个
-    # 每天自己再跑一遍的后门)。看板动作能进 Bot 面(ADR 0083)改的是**既有卡的状态**;
-    # cron 写的是**未来要执行的指令** —— 不是同一档风险,别拿前者的先例给后者背书。
-    # ★ 2026-08-03:只读四件已放行给 Bot(快照只出 has_prompt 布尔,公网否则答不出
-    #   「定时任务在跑什么」;按需读正文的先例是 kanban_card)。故断言从「整域隔离」
-    #   拆成读写两条 —— 拆开写才拦得住「整组 | CRON_INTENTS 顺手带进去」。
+    # cron's write surface is the one capability domain that can write
+    # and yet has zero tools on the bot surface. This assertion guards
+    # exactly that decision: the bot is an LLM, and giving it the ability
+    # to create a scheduled prompt would let the injection surface
+    # self-replicate — one successful injection leaves behind a backdoor
+    # that reruns itself daily. A board action reaching the bot surface
+    # changes an existing card's state; a cron write is an instruction to
+    # run in the future — not the same risk tier, and the former's
+    # precedent must never be used to justify the latter.
+    #
+    # four read-only tools were already released to the bot (the snapshot
+    # only exposes a has_prompt boolean, and without them the public side
+    # couldn't answer "what's scheduled to run"; on-demand body reads
+    # follow the same precedent as board cards). So the assertion split
+    # from whole-domain isolation into two, read and write — splitting is
+    # what stops someone from casually widening the write side alongside the group
     check("cron 写面隔离:不进 Bot 面 / 不进手面;全域仍 ⊆ 座舱面",
           CRON == set(P.CRON_READ) | set(P.CRON_WRITE)
           and set(P.CRON_WRITE).isdisjoint(BOT) and CRON.isdisjoint(HAND) and CRON <= COCK,
@@ -308,23 +410,31 @@ def main():
     check("cron 只读四件在 Bot 面(公网要答得出「系统在我不看时干什么」)",
           set(P.CRON_READ) <= BOT, str(sorted(set(P.CRON_READ) - BOT)))
     check("cron 无 cron_list(列表在快照里,同一份数据不开第二个出口)", "cron_list" not in CRON)
-    # ★ agent 中继(ADR 0088 改):panel 面必须**全给** —— 中继是座舱唯一的问答/执行通道。
-    #   `/brain` 再把 start/observe/cancel 三件放给手,让 CLI 与 Action bot 共用同一条后台通天窗。
-    #   `/next` 的职责仍是 pending HITL 收件箱,不是直接操作 agent run。
-    #   旧断言写的是 `AGENT.isdisjoint(BOT)`,那条的主语是"panel 里的 LLM";
-    #   LLM 已随 ADR 0088 删除,而那条断言反过来把真正需要它的 panel 进程也挡住了。
+    # the agent relay: the panel surface must have all of it, since the
+    # relay is the cockpit's sole ask/execute channel. Three tools were
+    # also given to the hand, letting the CLI and an action bot share the
+    # same backend gateway. A separate command's job remains the pending
+    # HITL inbox, not directly operating an agent run. The old assertion's
+    # subject was "the LLM inside the panel"; that LLM has since been
+    # removed, and the old assertion, left as written, ended up blocking
+    # the very panel process that actually needs this
     check("agent 中继:手面与 panel 面都能走完整中继(`/brain`/Action bot 等价);`/next` 仍只用 pending HITL",
           AGENT <= HAND and AGENT <= COCK and AGENT <= BOT,
           str(sorted((AGENT & HAND) | (AGENT - BOT))))
     check("surface_for(hand)=HAND_SURFACE · surface_for(orchestrator)=COCKPIT_SURFACE",
           set(P.surface_for("hand")) == HAND and set(P.surface_for("orchestrator")) == COCK)
-    # 关键失明不变量:写/家务原语永不在手面。
-    # 允许进手面的都从泄漏集里扣掉,且**每一条都指向一条判据**:
-    #   只读团队咨询(0041)· WorkItem intake(0084)· 规划(0089)· 作废/留痕 + 验收(本轮对称性)
-    #   · 议事与咨询(0111:同步、不建卡、不写 board,判据不再指向它们)。
-    # ⚠️ `TEAM`/`CONSULT` 2026-08-11 从泄漏集里移出 —— **这不是把闸放松**:
-    #    它们各自被上面 ② / ②' 两条**正断言**接管了,收回座舱一样会红。
-    #    泄漏集守的是"没人明确判过的东西漏进来",判过的走具名断言。
+    # the key blindness invariant: write and housekeeping primitives are
+    # never on the hand surface. Everything allowed onto it is subtracted
+    # from the leak set, and each one points to its own criterion:
+    # read-only team consultation, WorkItem intake, planning, undo/audit
+    # plus acceptance, and discussion/consultation (synchronous, no card
+    # written, the criterion no longer points at them).
+    #
+    # team and consult were removed from the leak set — this is not
+    # loosening the gate: each is now covered by its own named positive
+    # assertion above, and pulling either back would still fail. The leak
+    # set guards against something slipping in that nobody explicitly
+    # judged; anything judged gets its own named assertion instead
     leaks = HAND & ((DEM - UNDO - {"kanban_unblock"}) | SQUAD | DECLARE | RECORDS | CONTEXT
                     | (WORKITEM - HAND_WI - HAND_ACCEPT) | NOTEBOOK_W)
     check("手面零泄漏(无其余写原语、无声明/Records/Context/笔记写、无 WorkItem update/cancel)",
