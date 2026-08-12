@@ -1,26 +1,33 @@
 #!/usr/bin/env python3
-"""brain-mcp · MCP server — one-creator's brain, exposed to Claude Code over MCP.
+"""brain-mcp - MCP server: one-creator's brain, exposed to Claude Code over MCP.
 
-三层纵切(docs/design/interaction-alignment.md §9):本文件 = **瘦装配器**,按 persona 条件注册
-L2 意图模块;所有 `@mcp.tool()` 意图体住在能力模块(work_api/team_read/dispatch/learn_api/recall_api/cockpit_api),
-各模块薄包装 L3 适配层(Backlog/lease/team/routing/memory/notebook/reflux/plan)。
-Brain 是 Card mutation 单写入口，手通过意图面提交动作，不直写 Storage authority。
+Three-tier cut: this file is a thin assembler, registering L2 intent
+modules conditionally by persona; every actual tool body lives in a
+capability module, each a thin wrapper over the L3 adapter layer. The
+brain is the sole write entry point for card mutation - a hand submits
+actions through the intent surface, never writing storage authority directly.
 
-PROJECT SCOPING (ADR 0004): "project" 是唯一作用域轴。每个卡工具从请求的 project 解析目标 board —
-explicit project/board > MCP roots/list(CC 启动目录 → git 仓根 → slug)> error。
+Project scoping: project is the sole scoping axis. Every card tool
+resolves its target board from the requested project - explicit
+project/board first, then MCP roots (CC's launch directory to the git
+repo root to a slug), then an error.
 
-SURFACE (ADR 0011 失明 / ADR 0034 能力清单):注册哪一层由 `surface.surface_for(principal, role)` 解析,
-  不再是 persona 的 is_orchestrator 二分。truth = surface.py(principal scope/审计 + fail-closed)。
-  · 向后兼容:只设旧 `OC_MCP_PERSONA` 时派生 role(orchestrator→cockpit / hand→worker),
-    现有 :8930(手,9 个执行意图)/ :8932(座舱,+team_*+降级原语)双实例部署一行不用改。
-  · principal:env `OC_MCP_PRINCIPAL`(默认 founder);未授权 principal 请求 cockpit → fail-closed 降手面。
-  · 完整 role-in-URL(单进程按连接 /p/<principal>/role/<role> 发不同面)待 FastMCP 多挂载,本步未做。
+Surface: which layer gets registered is resolved by a dedicated
+surface-for(principal, role) function, no longer persona's own
+orchestrator/hand binary split. The source of truth is the surface
+module itself (principal scope, auditing, fail-closed). Backward
+compatible: setting only the legacy persona env variable still derives
+a role (orchestrator to cockpit, hand to worker), so the existing
+two-instance deployment (a worker instance with nine execution intents,
+a cockpit instance with team tools plus demoted primitives) needs no
+changes. principal comes from its own env variable, defaulting to
+founder; an unauthorized principal requesting the cockpit role fails
+closed down to the hand surface. Full role-in-URL (one process serving
+different surfaces per connection) awaits multi-mount support and isn't
+done in this step.
 
-Transport (OC_MCP_TRANSPORT):
-  stdio (default) — same-host / selftest.
-  http            — streamable-HTTP for ROAMING CC, bound to Ubuntu Tailscale IP (zero public surface).
-Run (service):  OC_MCP_TRANSPORT=http python /one-creator/brain-mcp/server.py
-Wire (once):    claude mcp add --scope user brain-mcp --transport http http://<TS_IP>:8930/mcp
+Transport: stdio by default for same-host use and selftests; http for a
+roaming client, bound to a private tailnet IP with zero public surface.
 """
 import asyncio
 import os
@@ -28,44 +35,61 @@ import sqlite3
 import sys
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))  # local import
-import _paths  # noqa: F401,E402  (restructure: 子目录入 sys.path)
-import persona as PERSONA  # noqa: E402  (ADR 0011: persona 决定注册哪一层)
-import tool_audit as TOOL_AUDIT  # noqa: E402  (谁调了哪个工具;默认关)
-import work_api  # noqa: E402   (EXECUTE 纵切)
-import squad_api  # noqa: E402  (每项目 squad 中心化读写,ADR 0039;座舱面 — /team enable/disable 是 founder 动作,不破 worker 9-意图失明 ADR 0011;worker JIT 物化是否需 squad_get 待 P2)
-import learn_api  # noqa: E402  (LEARN 纵切)
-import architecture_api  # noqa: E402 (系统全景查询,只读)
-import recall_api  # noqa: E402 (RECALL 横切只读)
-import notebook_api  # noqa: E402 (行动面 §8:笔记收件箱写入面,座舱/Bot only)
-import memory_api  # noqa: E402 (storage-convergence M1c:中心 Memory 空间 —— 手侧 cache 的写回口)
-import desk_api  # noqa: E402 (Central Desk:principal-scoped 中心文件空间)
-import context_read  # noqa: E402 (动态正文:Memory/runlog/Artifact 稳定 ref 只读)
-import context_resources_api  # noqa: E402 (ADR 0085:同一批上下文的 MCP Resources 原语)
+import _paths  # noqa: F401,E402  (adds subdirectories to sys.path)
+import persona as PERSONA  # noqa: E402  (persona decides which layer gets registered)
+import tool_audit as TOOL_AUDIT  # noqa: E402  (who called which tool; off by default)
+import work_api  # noqa: E402   (the execute cut)
+import squad_api  # noqa: E402  (per-project squad centralized read/write;
+# cockpit surface — enabling/disabling a squad is a founder action, and
+# doesn't break the worker's nine-intent blindness; whether worker
+# just-in-time materialization needs its own read tool is still open)
+import learn_api  # noqa: E402  (the learn cut)
+import architecture_api  # noqa: E402 (system-wide architecture queries, read-only)
+import recall_api  # noqa: E402 (the recall cross-cut, read-only)
+import notebook_api  # noqa: E402 (the notebook inbox write surface, cockpit/bot only)
+import memory_api  # noqa: E402 (the central memory space's write-back path for hand-side cache)
+import desk_api  # noqa: E402 (a principal-scoped central file space)
+import context_read  # noqa: E402 (dynamic body reads: memory/runlog/artifact stable-ref, read-only)
+import context_resources_api  # noqa: E402 (MCP resource primitives for the same context batch)
 import team_resources_api  # noqa: E402 (disclosure-plane ①:team:// stable read resources)
 import project_resources_api  # noqa: E402 (disclosure-plane:project:// stable read resources)
 import goal_resources_api  # noqa: E402 (disclosure-plane:area:// + goal:// stable read resources)
 import board_resources_api  # noqa: E402 (disclosure-plane ①:board:// stable read resources)
 import notebook_resources_api  # noqa: E402 (disclosure-plane ①:notebook:// stable read resources)
-import team_read  # noqa: E402  (模式 A 资源中心:team 只读咨询,任何手可读 ADR 0041)
-import dispatch  # noqa: E402   (模式 B 控制中心:team 写/编排 commit/discuss,cockpit-only)
-import declare_api  # noqa: E402 (ADR 0072: 声明层写 project_upsert/team_upsert,复用 usecases/appliers)
-import team_draft_api  # noqa: E402 (team resource drafts: /learn/cockpit/next 共用的人审队列)
-import profile_ask  # noqa: E402 (ADR 0075: 座舱咨询面 —— 同步借具名 profile 问一次,座舱专属)
-import cockpit_api  # noqa: E402 (降级原语 + 家务,cockpit-only)
-import records_api  # noqa: E402 (P5:metadata-only 回执索引,cockpit-only)
-import sessions_api  # noqa: E402 (action-plane §5.4:L2 会话索引,cockpit-only;刻意不进 bot 面)
-import agent_api  # noqa: E402 (Gateway 中继:一切「问 OC/让 OC 干活」经此路由到后台,cockpit-only)
-import cron_api  # noqa: E402 (定时任务:正文/运行历史/写动作,cockpit-only,**永不进 Bot 面**)
-import users_api  # noqa: E402 (实施计划 W0:平台账号 —— 开户/停用/踢人,owner 座舱专属)
-import hands_api  # noqa: E402 (实施计划 W4:「我的手」—— 用户自助签发/撤销自己机器的准入 token)
-import workitem_api  # noqa: E402 (ADR 0081:业务 WorkItem + Backlog root Card saga)
-import project_intent_api  # noqa: E402 (ADR 0109:Project 内部规范意图图)
-import surface as SURFACE  # noqa: E402  (ADR 0034: 能力清单(principal+role)取代 persona env 二分)
+import team_read  # noqa: E402  (the resource-center pattern: read-only team
+# consultation, readable by any hand)
+import dispatch  # noqa: E402   (the control-center pattern: team writes/
+# orchestration for commit/discuss, cockpit-only)
+import declare_api  # noqa: E402 (declaration-layer writes for project/team
+# upsert, reusing the shared applier)
+import team_draft_api  # noqa: E402 (team resource drafts, the shared human-curation queue)
+import profile_ask  # noqa: E402 (the cockpit consult surface: a synchronous
+# named-profile question, cockpit-only)
+import cockpit_api  # noqa: E402 (demoted primitives plus housekeeping, cockpit-only)
+import records_api  # noqa: E402 (the metadata-only receipt index, cockpit-only)
+import sessions_api  # noqa: E402 (the L2 session index, cockpit-only,
+# deliberately excluded from the bot surface)
+import agent_api  # noqa: E402 (the gateway relay: everything asking or
+# directing the system to act routes through here to the backend, cockpit-only)
+import cron_api  # noqa: E402 (scheduled jobs: body/run history/write
+# actions, cockpit-only, never on the bot surface)
+import users_api  # noqa: E402 (platform accounts: open/disable/kick, owner-cockpit-only)
+import hands_api  # noqa: E402 ("my hands" — self-service issuance/
+# revocation of a user's own machine admission tokens)
+import workitem_api  # noqa: E402 (the business WorkItem plus its root-card
+# binding saga)
+import project_intent_api  # noqa: E402 (a project's internal normative intent graph)
+import surface as SURFACE  # noqa: E402  (a capability manifest keyed on
+# principal plus role, replacing persona's env-based binary split)
 import wiring as WIRING  # noqa: E402  (Composition root: kernel ports → domain implementations)
-import bundle_routes  # noqa: E402  (ADR 0055: 分发端点 —— 只读 GET /oc·/bundle/<hand>,手侧 oc 拉装备)
-import cockpit_routes  # noqa: E402  (ADR 0072: 人面数据端点 —— 只读 GET /cockpit/snapshot,公网面板穿隧道取)
-import admission_routes  # noqa: E402  (ADR 0072 终态: 准入清单 —— 只读 GET /admission,网关自用,**不进网关白名单**)
-import audit as AUDIT  # noqa: E402  (ADR 0072: 跨域调用审计 —— ASGI 中间件,不碰任何工具实现)
+import bundle_routes  # noqa: E402  (a read-only distribution endpoint, used
+# by a hand-side client to pull its own equipment)
+import cockpit_routes  # noqa: E402  (the human-facing data endpoint, read-only,
+# fetched by the public panel through the tunnel)
+import admission_routes  # noqa: E402  (the admission list, read-only, used by
+# the gateway itself — never part of the gateway's own allowlist)
+import audit as AUDIT  # noqa: E402  (cross-domain call auditing, an ASGI
+# middleware layer touching no tool implementation)
 
 from mcp.server.fastmcp import FastMCP  # noqa: E402
 
@@ -74,13 +98,15 @@ _HOST = os.environ.get("OC_MCP_HOST", "127.0.0.1")
 _PORT = int(os.environ.get("OC_MCP_PORT", "8930"))
 
 
-# ── BUG-6 fix: offload blocking Zone-0 data ops off the single asyncio event loop ──
-# FastMCP runs `async def` tools ON the event loop. A handler that blocks there
-# (a SQLite write waiting on a board-db lock up to busy_timeout, slow file/HTTP I/O)
-# head-of-line-blocks the WHOLE MCP server → unrelated concurrent calls hang too.
-# `_io` runs the blocking sync call in a worker thread (loop stays responsive) and
-# retries transient `database is locked` (pairs with a shorter busy_timeout, T1).
-# 注入给各能力模块的 register(io=_io),意图体统一经它跑阻塞调用。
+# offloading blocking data operations off the single asyncio event loop.
+# The MCP framework runs async tools directly on the event loop, and a
+# handler that blocks there (a database write waiting on a lock, slow
+# file/HTTP I/O) head-of-line-blocks the entire server, hanging unrelated
+# concurrent calls too. This helper runs the blocking sync call in a
+# worker thread instead, keeping the loop responsive, and retries a
+# transient locked-database error. Injected into each capability
+# module's own register call, so every intent body routes blocking
+# calls through it uniformly
 async def _io(fn, *args, **kwargs):
     last = None
     for attempt in range(3):
@@ -97,25 +123,37 @@ async def _io(fn, *args, **kwargs):
 
 mcp = FastMCP("brain-mcp", host=_HOST, port=_PORT)
 
-# 「谁在什么时候调了哪个工具」(`gate/tool_audit.py`)。**默认关**,`OC_TOOL_AUDIT=1` 才记。
-# 既有审计只记 HTTP 的 `path`,而 MCP 的 path 恒为 `/mcp` —— 那份审计答不了调了什么。
-# 这里是唯一的焊点:包 `mcp.tool()` 一层就覆盖全部意图,对工具实现零侵入。
+# records who called which tool, when. Off by default, enabled only
+# explicitly. An existing HTTP-level audit only records the request
+# path, and every MCP request shares the same path, so it can't answer
+# what was actually called. This is the one seam that matters: wrapping
+# the tool-registration decorator once covers every intent, with zero
+# intrusion into any tool's own implementation
 TOOL_AUDIT.instrument(mcp)
-# Fresh Storage cutover:服务进程没有 legacy business-data 回退。测试若要隔离运行，
-# 直接调用 wiring.wire() 并注入临时 store；真实 MCP server 一律要求已激活 Storage。
+# after the storage cutover, the service process has no legacy business-
+# data fallback. A test that needs isolation should call the wiring
+# function directly and inject a temporary store; the real MCP server
+# always requires an activated storage layer
 WIRING.wire(required_storage=True)
 
-# ── 条件注册(三层纵切的焊点)——ADR 0034:按 (principal, role) 解析的能力清单注册 ──────────
-# 解析本实例代表的 (principal, role)。向后兼容:只设旧 OC_MCP_PERSONA 时派生 role
-#   (orchestrator→cockpit / hand(默认)→worker),现有 :8930/:8932 双实例部署一行不用改。
-# 真相源 = surface.py(取代 persona 的 is_orchestrator 二分);fail-closed:未授权 principal 请求
-#   cockpit 会被 surface 降级为手面。完整 role-in-URL(单进程按连接发不同面)待 FastMCP 多挂载。
+# conditional registration, the seam of the three-tier cut: registers a
+# capability manifest resolved by principal and role.
+# resolves which (principal, role) this instance represents. Backward
+# compatible: setting only the legacy persona env variable still derives
+# a role (orchestrator to cockpit, hand as the default to worker), so the
+# existing two-instance deployment needs no changes.
+# The source of truth is the surface module, replacing persona's own
+# binary split; fail-closed: an unauthorized principal requesting cockpit
+# is downgraded to the hand surface by the surface module itself. Full
+# role-in-URL (one process serving different surfaces per connection)
+# awaits multi-mount support
 _principal = os.environ.get("OC_MCP_PRINCIPAL", "founder").strip().lower()
 _role = os.environ.get("OC_MCP_ROLE", "").strip().lower() or (
     "cockpit" if PERSONA.persona() == "orchestrator" else "worker")
 _surface = SURFACE.surface_for(_principal, _role)
 _is_cockpit = SURFACE.is_cockpit(_principal, _role)
-_per = "orchestrator" if _is_cockpit else "hand"   # 能力模块内部仍按此分支(如 recall_board persona-aware)
+_per = "orchestrator" if _is_cockpit else "hand"   # capability modules
+# still branch on this internally (a persona-aware recall, for example)
 
 
 def _register_mcp_resources(api_module, label, **kwargs):
@@ -128,7 +166,8 @@ def _register_mcp_resources(api_module, label, **kwargs):
               % label, file=sys.stderr, flush=True)
         return None
 
-# 每个能力组都按 surface 装配；PANEL_SURFACE 不再被迫继承整个 HAND_SURFACE。
+# each capability group is assembled by surface; the panel surface no
+# longer has to inherit the entire hand surface
 if PERSONA.WORK_INTENTS <= _surface:
     work_api.register(mcp, io=_io, persona=_per)
 if PERSONA.LEARN_INTENTS <= _surface:
@@ -136,10 +175,14 @@ if PERSONA.LEARN_INTENTS <= _surface:
 if PERSONA.RECALL_INTENTS <= _surface:
     recall_api.register(mcp, io=_io, persona=_per)
     architecture_api.register(mcp, io=_io, persona=_per)
-# 笔记面(行动面 §8):写(notebook_capture)给座舱 + Panel Bot,**不给手** —— 手的沉淀走
-# learn_deposit 落项目记忆,个人笔记是创始人的资产,不是执行手的写入目标。
-# 读(recall_notebook)在座舱面已由 recall_api 登记;Bot 面只要笔记这一样、不吃整组 RECALL,
-# 故在这里按交集补登记,并剔掉已注册的,避免重名。
+# the notebook surface: writing goes to the cockpit and panel bot, never
+# to a hand — a hand's own output writes to project memory through a
+# separate deposit path, since personal notes are the founder's own
+# asset, not something an executing hand writes to.
+# reading is already registered on the cockpit surface by the recall
+# module; the bot surface needs only the notebook piece, not the whole
+# recall group, so it's registered here by intersection and deduplicated
+# against what's already registered
 _notebook_tools = set(PERSONA.BOT_NOTEBOOK & _surface)
 if PERSONA.RECALL_INTENTS <= _surface:
     _notebook_tools -= {"recall_notebook"}
@@ -149,8 +192,10 @@ if "recall_board" in _surface:
     _register_mcp_resources(board_resources_api, "Board")
 if "recall_notebook" in _surface:
     _register_mcp_resources(notebook_resources_api, "Notebook")
-# 中心 Memory 空间(storage-convergence M1c)。闸键用 `&` + `tools=` 交集 —— 同 WorkItem/cron/agent
-# 那条教训:面只含子集时 `<=` 会**整块漏注册**,而且失败是静默的。
+# the central memory space. Gated with an intersection rather than a
+# subset check — the same lesson learned repeatedly elsewhere: when a
+# surface contains only a subset, a subset check fails whole-group
+# registration entirely, and it fails silently
 if PERSONA.MEMORY_SPACE & _surface:
     memory_api.register(mcp, io=_io, persona=_per,
                         tools=PERSONA.MEMORY_SPACE & _surface)
@@ -159,11 +204,16 @@ if PERSONA.DESK & _surface:
                       tools=PERSONA.DESK & _surface)
 if PERSONA.CONTEXT <= _surface:
     context_read.register(mcp, io=_io, principal=_principal, role=_role)
-    # ADR 0085 ⑤:同一件事的**正确原语**。Tool 版(上一行)保留一个过渡期,因为它的签名
-    # 是 Panel 的契约;部署顺序恒为 core 先、Cockpit 后,Panel 迁完再删 Tool 版。
-    # ⚠️ 缺 `.resource` 原语 = 部署故障,**响亮抛**,不静默少一个面(那会伪装成「什么都没有」)。
-    #    留一个**显式** opt-out:老 mcp 版本上要先起服务再修时,得有人明确按下这个开关 ——
-    #    缺席永远是一次刻意动作,不是一次沉默。
+    # the correct primitive for the same thing. An older tool-shaped
+    # version (above) is kept for a transition period, since its
+    # signature is a contract with the panel; deployment order always
+    # brings up core before cockpit, and the old version is removed once
+    # the panel has migrated. A missing resource primitive is a
+    # deployment fault and raises loudly, never silently dropping a
+    # surface (which would masquerade as "nothing here"). An explicit
+    # opt-out is kept for the case of bringing up a service on an older
+    # MCP version before fixing it — absence must always be a deliberate
+    # action, never a silent gap
     _register_mcp_resources(
         context_resources_api, "Context",
         extra_resource_modules=(team_resources_api.team_resources,
@@ -172,105 +222,146 @@ if PERSONA.CONTEXT <= _surface:
                                 board_resources_api.board_resources,
                                 notebook_resources_api.notebook_resources,
                                 project_intent_api.project_intent_resources))
-# 只读团队咨询(team_surface/roster/resources)= 任何手可读(ADR 0041:读团队真相不在执行路径、不违反失明)。
-# 资源中心(模式 A):team 本身即资源 → domains/team/team_read。
+# read-only team consultation, readable by any hand — reading team truth
+# isn't on the execution path and doesn't violate blindness.
+# the resource-center pattern: team itself is a resource
 if PERSONA.READ_TEAM <= _surface:
     team_read.register(mcp, io=_io, persona=_per)
     _register_mcp_resources(team_resources_api, "Team")
 if PERSONA.DECLARE <= _surface:
     _register_mcp_resources(project_resources_api, "Project")
     _register_mcp_resources(goal_resources_api, "Goal")
-# WorkItem 是业务改变的唯一座舱对象。Bot 只获 create;手面获 intake 三件(ADR 0084);Founder 座舱获完整业务面。
-# 闸键用 WORKITEM_INTENTS 而非 BOT_WORKITEM_INTENTS:后者只含 create,面一旦含 get/list 而不含 create
-# 就会漏注册(注册集 != surface,selftest_layering 会红)。真正的收窄由下面的 tools= 交集完成。
+# WorkItem is the sole cockpit-facing object for business change. The
+# bot gets create only; the hand surface gets the three intake tools;
+# the founder cockpit gets the full business surface. Gated by the
+# broader WorkItem intent set rather than the bot-specific one — the
+# latter contains only create, and a surface containing get/list but not
+# create would fail registration entirely (registration set diverging
+# from the surface fails a dedicated selftest). The real narrowing
+# happens through the tools intersection below
 if PERSONA.WORKITEM_INTENTS & _surface:
     workitem_api.register(mcp, io=_io, principal=_principal, role=_role,
                           tools=PERSONA.WORKITEM_INTENTS & _surface)
-# Project Intent:Ask 只拿读面；Dream 与 mutation 只在 cockpit。真正收窄由 tools= 交集完成。
+# project intent: an ask-only tool gets the read surface; a dream tool
+# and mutations stay cockpit-only. Real narrowing happens through the
+# tools intersection
 _project_intent_tools = PERSONA.PROJECT_INTENT_INTENTS & _surface
 if _project_intent_tools:
     project_intent_api.register(mcp, io=_io, principal=_principal, role=_role,
                                 tools=_project_intent_tools)
-# 分发端点(ADR 0055):只读 GET /oc·/bundle/<hand>·/manifest — 手侧 oc join/sync 拉装备。
-# 所有面都发(bundle secret-free、tailnet 私域);不占 MCP 工具面,不破失明。
+# the distribution endpoint: read-only, used by a hand-side client to
+# pull its own equipment. Served on every surface, since the bundle
+# carries no secrets and stays inside the private tailnet; it occupies
+# no MCP tool surface and doesn't break blindness
 bundle_routes.register(mcp)
-# 人面数据端点(ADR 0072):只读 GET /cockpit/snapshot·/cockpit/health —— 公网 api/ 穿隧道拿快照。
-# 同样不占 MCP 工具面、不破失明;内部复用 app/snapshot.py(2026-07-28 从 dumper/ 并入)。
+# the human-facing data endpoint, read-only, fetched by the public API
+# layer through the tunnel. Same non-interference with the MCP tool
+# surface and blindness; internally reuses the same snapshot module used elsewhere
 cockpit_routes.register(mcp)
-# 准入清单(ADR 0072 终态):只读 GET /admission —— 公网网关用它校验手的 token。
-# 替掉了「dump_bundle 推 bus → 网关 git fetch」那条邮筒(为一个 sha256 列表挂一个仓库,纯残留复杂度)。
-# ⚠️ 它**不在网关 ALLOW 白名单里** —— 是网关自己要的东西,不是给手的。
+# the admission list, read-only, used by the public gateway to validate
+# a hand's token. Replaces an earlier mailbox mechanism that pushed to a
+# bus and fetched via git, pure leftover complexity for carrying a list
+# of hashes.
+# it is not in the gateway's own allowlist — this is something the
+# gateway itself needs, not something offered to a hand
 admission_routes.register(mcp)
-# 落卡(手面,ADR 0089)/ 议事(cockpit-only)+ squad 管理(cockpit-only)。
-# 控制中心(模式 B):落卡/议事 → app/dispatch。
+# planning (hand surface) plus discussion (cockpit-only) and squad
+# management (cockpit-only). The control-center pattern: planning and
+# discussion route through the dispatch module.
 #
-# ⚠️ **闸键必须是 `(PLAN_INTENTS | TEAM_INTENTS) & _surface`,不能再是 `TEAM_INTENTS <= _surface`。**
-#   ADR 0089 把 `team_commit` 从 `TEAM_INTENTS` 移进了 `PLAN_INTENTS`/手面,于是在手面上
-#   `TEAM_INTENTS <= _surface` 恒为假(手面没有 team_discuss)→ 整个 dispatch **不注册** →
-#   `team_commit` 在 wire 上根本不出现。这正是 ADR 0084 原样踩过的坑(面定义改了但注册不上去),
-#   与 WorkItem / cron / agent 三处同一条教训:**面只含子集时 `<=` 会整块漏注册**,
-#   真正的收窄交给 `tools=` 交集。
-# ⚠️ squad 必须**拆出去单独判**:它一直搭在 team 的闸上,而那个闸现在对手面成立了 ——
-#   继续搭车会把 squad_get/squad_set 一起漏进手面。用它自己的键 `SQUAD`,不再借。
+# the gate key must be a union intersected with the surface, never a
+# plain subset check. Moving team_commit onto the hand surface once made
+# a subset check against the original team-intent set always false on
+# the hand surface (it lacks team_discuss), so the entire dispatch group
+# failed to register, and team_commit simply never appeared on the wire.
+# This is the same trap hit repeatedly — a surface definition changes
+# but registration doesn't follow, and it fails silently, the same
+# lesson as WorkItem, cron, and agent: when a surface contains only a
+# subset, a subset check fails whole-group registration, and real
+# narrowing must be left to the tools intersection instead.
+# squad must be judged separately: it used to ride along on team's own
+# gate, and that gate now holds true on the hand surface too - riding
+# along would leak squad's own tools onto the hand surface as a side
+# effect. It gets its own dedicated key instead of borrowing team's
 _dispatch_tools = (PERSONA.PLAN_INTENTS | PERSONA.TEAM_INTENTS) & _surface
 if _dispatch_tools:
     dispatch.register(mcp, io=_io, persona=_per, tools=_dispatch_tools)
 if PERSONA.SQUAD <= _surface:
     squad_api.register(mcp, io=_io, persona=_per)
-# 声明层写(ADR 0072):project_upsert / team_upsert —— 补 0071 在隧道路径上的缺口。
-# 实现复用 usecases/appliers.py 的 applier,bus 路径与隧道路径共用一份。
+# declaration-layer writes: project and team upsert, closing a gap left
+# on the tunnel path by an earlier design. The implementation reuses the
+# same applier used elsewhere, shared by both the bus path and the tunnel path
 if PERSONA.DECLARE <= _surface:
     declare_api.register(mcp, io=_io, persona=_per)
 if PERSONA.TEAM_DRAFTS & _surface:
     team_draft_api.register(mcp, io=_io, persona=_per, tools=PERSONA.TEAM_DRAFTS & _surface)
-# 具名 profile 面(ADR 0075):只读咨询 + 显式管理;profile/task/resource 闭集在 register() 校验。
+# the named-profile surface: read-only consultation plus explicit
+# management; the profile/task/resource closed sets are validated inside
+# the registration call itself
 if PERSONA.CONSULT <= _surface:
     profile_ask.register(mcp, io=_io, persona=_per)
-# 原始看板/家务原语。闸键用 `&` + `tools=` 交集,**不能再是 `<=`**(同 WorkItem/cron/agent 那条教训)。
+# raw board and housekeeping primitives, gated by intersection rather
+# than a subset check, the same recurring lesson.
 #
-# ⚠️ 非顺利路径 W1 之后,手面也有两件(`kanban_cancel` / `kanban_comment`,创建/撤销对称)。
-#   旧写法是 `if DEMOTED <= _surface: ... elif BOT_PRIMITIVES <= _surface: ...` —— 手面
-#   **两个分支都不成立**(13 件里只有 2 件、BOT_PRIMITIVES 也不是子集),于是
-#   `cockpit_api` 整块不注册,那两件在 wire 上**根本不出现**。
-#   这正是 ADR 0084 那个坑的第三次出现:面改对了,注册闸没跟上,而且失败是静默的。
+# after a non-happy-path change, the hand surface also gained two of
+# these (cancel/comment, a symmetric pair to create). An earlier
+# if/elif written as two separate subset checks made both branches false
+# on the hand surface (only two of thirteen primitives were present, and
+# the second check wasn't a subset match either), so the whole module
+# failed to register and those two tools simply never appeared on the
+# wire — a third occurrence of the exact same trap: the surface
+# definition changed correctly but registration didn't follow, and it
+# failed silently
 _primitive_tools = (PERSONA.DEMOTED | PERSONA.BOT_PRIMITIVES) & _surface
 if _primitive_tools:
     cockpit_api.register(mcp, io=_io, persona=_per, tools=_primitive_tools)
 _record_tools = (PERSONA.RECORDS | PERSONA.APPROVAL) & _surface
 if _record_tools:
     records_api.register(mcp, io=_io, persona=_per, tools=_record_tools)
-# 会话索引整组同进同出 —— **不像 records 那样给 bot 留子集**(见 persona.SESSIONS 注释:
-# 让 LLM 能删你的历史没有任何好处,只多一个攻击面)。
+# the session index is registered as one whole group, never a partial
+# subset given to the bot the way records are — letting a model delete
+# your own history has no upside, only another attack surface
 if PERSONA.SESSIONS & _surface:
     sessions_api.register(mcp, io=_io, persona=_per, tools=PERSONA.SESSIONS & _surface)
-# 定时任务(cron):按需正文 + 运行历史 + 写动作。闸键用 `&` 而非 `<=` —— 同 WorkItem 那条教训,
-# 面只含子集时 `<=` 会整块漏注册,真正的收窄由 tools= 交集完成。
-# ⚠️ `CRON_INTENTS` 不在 `PANEL_SURFACE` 里,所以 Bot persona 下这里恒不成立 —— 那是刻意的。
+# scheduled jobs: on-demand body, run history, write actions. Gated by
+# intersection rather than subset, the same lesson. The cron intent set
+# is deliberately excluded from the panel surface, so this is always
+# false under a bot persona — intentional
 if PERSONA.CRON_INTENTS & _surface:
     cron_api.register(mcp, io=_io, persona=_per, tools=PERSONA.CRON_INTENTS & _surface)
-# Agent 中继(docs/design/agent-relay.md):Action bot 与 `/brain` 的问 OC 通天窗都经后台 Hermes。
-# 闸键用 `&`(同 WorkItem/cron 那条教训);不同 surface 用 tools= 交集收窄。
+# the agent relay: both the action bot and a CLI's own gateway to asking
+# the system route through the same backend. Gated by intersection, the
+# same lesson; different surfaces are narrowed with their own tools intersection
 if PERSONA.AGENT_INTENTS & _surface:
     agent_api.register(mcp, io=_io, persona=_per, tools=PERSONA.AGENT_INTENTS & _surface)
-# 平台账号(实施计划 W0):开户 / 停用 / 踢人。闸键用 `&`(同上三条教训)。
-# ⚠️ `USER_ADMIN` 不在 `PANEL_SURFACE` 里 —— 公网 panel 进程被攻陷时,爆炸半径里不该有
-#   "开账号"。而 `user_activate` 在 `USER_PUBLIC` 里、刻意不要求身份(拿邀请码来设密码的人
-#   按定义还没有身份),它的防线是邀请码本身。owner-only 那道判在 users_api 的工具体里。
+# platform accounts: opening, disabling, kicking. Gated by intersection.
+# Account administration is excluded from the panel surface entirely - a
+# compromised public panel process's blast radius must never include
+# opening an account. An account-activation tool sits in a separate
+# public set, deliberately requiring no identity (someone using an
+# invite code to set a password has no identity yet by definition); its
+# defense is the invite code itself. The owner-only check for
+# administration lives inside the accounts module's own tool body
 if PERSONA.USER_INTENTS & _surface:
     users_api.register(mcp, io=_io, persona=_per, tools=PERSONA.USER_INTENTS & _surface)
-# 「我的手」(实施计划 W4):与开户面**不同档** —— 前者造人不给公网,后者配钥匙给。
-# 判据见 persona.HAND_INTENTS 上方那段。
+# "my hands": a different tier from account administration - the latter
+# creates a person and stays off the public surface, this one issues a
+# key and is given to it. The criterion is documented above the hand-
+# intent set itself
 if PERSONA.HAND_INTENTS & _surface:
     hands_api.register(mcp, io=_io, persona=_per, tools=PERSONA.HAND_INTENTS & _surface)
 
 
 if __name__ == "__main__":
     if _TRANSPORT == "http":
-        # ADR 0072:隧道打通后会收到来自公网网关的调用 —— 审计中间件包在最外层,
-        # 一处看全部请求(/mcp 与 /cockpit/* 全覆盖),**不必碰任何一个工具实现**。
-        # 只记录不拒绝:能力边界仍归 kernel/boundary/persona.py 的 surface 门。
+        # once the tunnel is live, this receives calls from the public
+        # gateway - the audit middleware wraps the outermost layer, seeing
+        # every request from one place, covering both MCP and the human-
+        # facing endpoints, with zero changes needed to any tool
+        # implementation. It only records, never rejects - capability
+        # boundaries still belong to the surface gate
         import uvicorn
         _app = AUDIT.middleware(mcp.streamable_http_app())
         uvicorn.run(_app, host=_HOST, port=_PORT)
     else:
-        mcp.run()                              # stdio:同机 / selftest
+        mcp.run()                              # stdio: same-host / selftest
