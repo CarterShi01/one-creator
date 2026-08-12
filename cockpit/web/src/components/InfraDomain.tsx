@@ -4,13 +4,17 @@ import type { ResourceObjectRef } from "../resource-object";
 import type { InfraGroup } from "../types";
 
 /**
- * 基建域(ADR-0065 的问句:**我能调动什么?**)。
- * 骨架在这儿,内容全在 `infra/InfraView` —— 一张表 + 两个正交维度(桶 / 层)。
+ * The infra domain, answering "what can I command."
+ * The scaffolding lives here; the content lives in a dedicated view — one
+ * table with two orthogonal dimensions, category and layer.
  *
- * ★ 定时任务**已从本频道移出**,升为一级频道「定时」(`?v=cron`)。
- * 判据是两个问句不同:基建回答「我**有没有** cron 这项能力」(能力存量),
- * 而那一面回答「今天这几个 job 跑成了什么样」(每天要扫的产能事实)。
- * 前者一个季度看一次,后者每天看 —— 混在一页里,高频的那个会被低频的淹掉。
+ * Scheduled jobs have moved out of this channel entirely, promoted to
+ * their own top-level channel. The criterion is a different question:
+ * infra answers "do I have the cron capability at all" (capability
+ * inventory), while that channel answers "how did today's jobs actually
+ * run" (a daily production fact to scan). The former gets checked once a
+ * quarter, the latter daily — mixed into one page, the high-frequency one
+ * would get drowned out by the low-frequency one.
  */
 export function InfraDomain({
   groups,
@@ -18,7 +22,7 @@ export function InfraDomain({
   onOpenObject,
 }: {
   groups: InfraGroup[];
-  /** 声明层的结构性问题(`snapshot.infraFindings`)。与运行时的红分开投。 */
+  /** Declaration-layer structural findings, projected separately from runtime alerts. */
   findings?: string[];
   onOpenObject: (ref: ResourceObjectRef) => void;
 }) {
