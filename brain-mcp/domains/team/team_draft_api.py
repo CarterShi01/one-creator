@@ -34,11 +34,12 @@ def register(mcp, *, io, persona=None, tools=None):
                                 created_by: str = "hand",
                                 project: str = "one-creator",
                                 ctx: Context | None = None) -> dict:
-        """创建一个 team_resource_draft,不改 team 真相源。
+        """Create a team_resource_draft without touching the team source of truth.
 
-        kind 可为 skill_candidate/mcp_candidate/plugin_candidate/command_candidate/hook_candidate/
-        role_candidate/binding_change/scope_change/retirement_candidate/team_suggestion。
-        skill_candidate 需要 name+skill_content;其它可 apply 的 team draft 需要 name+target_scope+body。
+        kind can be skill_candidate/mcp_candidate/plugin_candidate/command_candidate/hook_candidate/
+        role_candidate/binding_change/scope_change/retirement_candidate/team_suggestion.
+        skill_candidate needs name+skill_content; other applicable team drafts need
+        name+target_scope+body.
         """
         return await io(DRAFTS.create_draft, kind, title, reason, effect or "",
                         name=name, target_scope=target_scope, body=body,
@@ -50,11 +51,11 @@ def register(mcp, *, io, persona=None, tools=None):
     async def team_draft_list(status: str | None = "pending",
                               include_legacy: bool = True,
                               ctx: Context | None = None) -> dict:
-        """列出 team resource drafts。默认只列 pending,并把旧 candidates/suggestions 适配进来。"""
+        """List team resource drafts. Defaults to pending only, and adapts in legacy candidates/suggestions."""
         return await io(DRAFTS.list_drafts, status, include_legacy)
 
     async def team_draft_get(draft_id: str, ctx: Context | None = None) -> dict:
-        """读取单条 team_resource_draft 详情。"""
+        """Read the detail of a single team_resource_draft."""
         return await io(DRAFTS.get_draft, draft_id)
 
     async def team_draft_decide(draft_id: str, decision: str,
@@ -64,7 +65,7 @@ def register(mcp, *, io, persona=None, tools=None):
                                 approval_choice: str | None = None,
                                 approval_source: str | None = None,
                                 ctx: Context | None = None) -> dict:
-        """审批 team_resource_draft: approve 会立即 apply; dismiss/revise 只改状态。"""
+        """Decide on a team_resource_draft: approve applies it immediately; dismiss/revise only change its status."""
         return await io(DRAFTS.decide, draft_id, decision, decided_by, note,
                         approval_ref, approval_choice, approval_source)
 
@@ -75,7 +76,7 @@ def register(mcp, *, io, persona=None, tools=None):
                                approval_choice: str | None = None,
                                approval_source: str | None = None,
                                ctx: Context | None = None) -> dict:
-        """直接 apply 已审 draft 的兜底工具;正常 UI 用 team_draft_decide(approve)。"""
+        """Fallback tool to directly apply an already-decided draft; the normal UI path uses team_draft_decide(approve)."""
         return await io(DRAFTS.apply_draft, draft_id, decided_by, note,
                         approval_ref, approval_choice, approval_source)
 
