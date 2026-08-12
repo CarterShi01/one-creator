@@ -1,13 +1,22 @@
 #!/usr/bin/env python3
-"""Offline tests for the Context **Resources** surface (ADR 0085 ⑤).
+"""Offline tests for the Context **Resources** surface.
 
-覆盖三件事,一件都不能少:
-  ① 声明侧语法(Resource Template + parse/build)是运行侧既有行为的**超集**,收语法没收窄能力;
-  ② fail-closed 四情形同貌(未注册 scheme · 语法不合 · 承载未实现 · 无权)—— ADR 0078 不变;
-  ③ 注册壳:模板挂得上、`.resource` 缺席时**响亮抛**而不是静默少一个面。
+Covers three things, none of which can be dropped:
+  1. The declaration-side syntax (Resource Template + parse/build) is a
+     **superset** of the runtime side's existing behavior -- tightening
+     the syntax never narrows actual capability;
+  2. all four fail-closed cases look identical (unregistered scheme,
+     malformed syntax, backing not implemented, unauthorized) -- an
+     unchanged invariant;
+  3. the registration shell: a template must actually attach, and a
+     missing `.resource` must **fail loudly** rather than silently drop
+     a surface.
 
-`mcp` 包不在开发机上,故 ③ 用 FakeMCP 打桩(沿用 selftest_workitem_api.py 的既有做法)。
-真 FastMCP 的形状仍须在核心机冒烟一次 —— 这条写在 brief P2 的验收里,不当它已验证。
+The `mcp` package isn't present on the dev machine, so case 3 uses a
+FakeMCP stub (the same approach as selftest_workitem_api.py). Real
+FastMCP's shape still needs to be smoke-tested once on the core machine
+-- that's tracked as an acceptance item in the implementation brief, and
+this test doesn't treat it as already verified.
 """
 from __future__ import annotations
 
@@ -36,7 +45,7 @@ EXTRA_RESOURCE_MODULES = (team_resources, project_resources, goal_resources,
 
 
 class FakeMCP:
-    """只记「注册了什么 uri 模板」——注册壳该做的全部就是这个。"""
+    """Records only "which uri templates were registered" -- that's the entirety of what the registration shell needs to do."""
 
     def __init__(self):
         self.resources = {}
@@ -49,7 +58,7 @@ class FakeMCP:
 
 
 class NoResourceMCP:
-    """老版本 FastMCP:没有 .resource —— 必须响亮失败。"""
+    """An older FastMCP version: no .resource -- this must fail loudly."""
 
 
 async def direct_io(function, *args, **kwargs):
@@ -94,13 +103,15 @@ def main():
                                    runlog_root=runlog_root, repo_root=repo_root)
             return ContextResources(principal, role, reader=reader)
 
-        # ── ① 模板声明 ────────────────────────────────────────────────────
+        # -- 1. template declaration --
         templates = context_resources.templates()
         context_shapes = {t["uriTemplate"] for t in templates}
-        # storage-convergence M1a:+`work://` —— 中心 Memory 空间的单期 Context。
-        # 它此前**只在 workitem schema 里生效**,注册表/读门/出境三处都没有,
-        # 于是 `context_read("work://…")` 一律 not_found。完备性现由
-        # `tests/selftest_ref_schemes.py` 穷举守住。
+        # `work://` was added -- the single-period Context for the
+        # central Memory space. It previously **only worked inside the
+        # workitem schema**, missing from the registry, the read gate,
+        # and egress all three, so `context_read("work://...")` always
+        # returned not_found. Completeness is now guarded exhaustively
+        # by `tests/selftest_ref_schemes.py`.
         assert context_shapes == {"repo://{project}/{path}", "work://{project}/{path}",
                                   "memory://global/{name}",
                                   "memory://project/{project}", "runlog://{project}/{entry}",
@@ -112,7 +123,7 @@ def main():
             assert "carrier" not in t, "对外模板不得泄漏内部承载 id"
         print("PASS Resource Template 声明:7 个家族 · annotations 用 MCP 闭集")
 
-        # ── ② 读:正常路径 ────────────────────────────────────────────────
+        # -- 2. read: the normal path --
         founder = _surface()
         got = founder.read("repo://public/doc.md", visibility="founder")
         block = got["contents"][0]
@@ -126,7 +137,7 @@ def main():
         assert global_mem["contents"][0]["text"] == "global memory body"
         print("PASS resources/read 正文 + annotations(含 lastModified)")
 
-        # ── ③ fail-closed 四情形同貌(ADR 0078)────────────────────────────
+        # -- 3. all four fail-closed cases look identical --
         _expect_not_found(founder, "catalog://core", "未注册 scheme")
         _expect_not_found(founder, "repo://PUBLIC/doc.md", "语法不合(大写 slug)")
         _expect_not_found(founder, "repo://public/../escape.txt", "路径穿越")
@@ -147,7 +158,7 @@ def main():
             raise AssertionError("partner 不得读到 memory://global/*")
         print("PASS fail-closed:未注册/语法不合/穿越/不存在/未实现/无权 —— 六路一个外观")
 
-        # ── ④ 枚举面随授权变化(MCP 规范明许)──────────────────────────────
+        # -- 4. the enumerated surface changes with authorization (explicitly permitted by the MCP spec) --
         founder_list = founder.list_(visibility="founder")["resources"]
         assert any(r["uri"] == "memory://global/MEMORY.md" for r in founder_list)
         assert any(r["uri"] == "memory://project/private" for r in founder_list)
@@ -162,7 +173,7 @@ def main():
             "全局记忆是 founder 座舱专属,role 不对也不给"
         print("PASS resources/list 随授权收窄(partner 不见 global / 非座舱 role 不见 global)")
 
-        # ── ⑤ 注册壳 ─────────────────────────────────────────────────────
+        # -- 5. registration shell --
         fake = FakeMCP()
         info = api_shim.register(fake, io=direct_io, principal="founder", role="cockpit",
                                  resources=founder, cockpit_principals={"founder"},
@@ -180,12 +191,12 @@ def main():
         assert "area://{area}" in index
         assert "desk://founder/" in index and "desk://{principal}/{path}" in index
 
-        # visibility 由 principal 推,调用方说了不算
+        # visibility is derived from the principal, not whatever the caller claims
         assert api_shim._visibility("founder", "cockpit", {"founder"}) == "founder"
         assert api_shim._visibility("tseme", "cockpit", {"founder"}) == "partner", \
             "未授权 principal 必须 fail-closed 收窄为 partner"
 
-        # 老版本 FastMCP → 响亮抛,不得静默少一个面
+        # older FastMCP version -> fails loudly, must never silently drop a surface
         try:
             api_shim.register(NoResourceMCP(), io=direct_io, principal="founder", role="cockpit",
                               resources=founder, cockpit_principals={"founder"},
@@ -196,7 +207,7 @@ def main():
             raise AssertionError("FastMCP 无 resource 原语时必须响亮抛,不能静默降级")
         print("PASS 注册壳:7 模板 + index 挂上 · visibility 由 principal 推 · 缺原语响亮抛")
 
-        # ── ⑥ 语法收编后仍是运行侧行为的超集 ───────────────────────────────
+        # -- 6. after tightening the syntax, it's still a superset of runtime behavior --
         capi = _repo.context_api()
         for uri in ("repo://public/docs/a b.md", "repo://public/docs/中文.md",
                     "runlog://public/2026-08/x.jsonl", "memory://global",
@@ -209,9 +220,13 @@ def main():
         assert "re.compile" not in source, "适配器不得自持 ref 正则(语法单一真相源在 context/api.py)"
         print("PASS ref 语法单一真相源:适配器零正则 · 解析是运行侧的超集")
 
-        # ── ⑦ WorkItem 共享 Context 的物化检测(ADR 0085 ③/④)────────────────
-        # `context.root_ref` 此前从未被任何代码解引用 —— 系统不知道共享 Context 存不存在。
-        # 创建发生在 WorkItem 创建写链；这里守住纯读路径只报告物化状态。
+        # -- 7. materialization detection for a WorkItem's shared
+        # Context --
+        # `context.root_ref` was previously never dereferenced by any
+        # code -- the system had no way to know whether a shared
+        # Context actually existed. Creation happens in the WorkItem
+        # creation write path; this guards that the pure read path only
+        # reports materialization status.
         import memory_space  # noqa: PLC0415
         from workitem_service import WorkItemService, configure_ports  # noqa: PLC0415
         configure_ports(memory_resolve=memory_space.resolve)
@@ -229,12 +244,12 @@ def main():
         full = service.context_state(manifest)
         assert full["materialized"] is True and not full["missing"], full
         assert service.context_state({"context": {"root_ref": "kanban://a/1"}})["materialized"] is False
-        # 期望文档来自 Context derived view 的 dir,不是硬编码 —— P1 修 dir 之后才成立
+        # the expected document comes from the Context derived view's dir, not a hardcoded value -- this only holds after P1's dir fix
         assert "acceptance.md" in dict(WorkItemService._expected_documents(unit)), \
             "acceptance 必须能被定位(report_kind 闭集 + dir 修正的意义所在)"
         print("PASS WorkItem 共享 Context:root_ref 真被解引用 · 缺口可见 · 只检测不创建")
 
-        # ── ⑧ 关单汇总(ADR 0085 ④)——是汇总不是门 ──────────────────────────
+        # -- 8. close-out summary -- a summary, not a gate --
         with open(os.path.join(unit, "spec.md"), "w", encoding="utf-8") as s:
             s.write('---\ndoc: spec\ntitle: s\nstatus: done\nowner: pm\n'
                     'workitem_ref: "workitem://public/wi_x"\nprd_ref: []\n'
