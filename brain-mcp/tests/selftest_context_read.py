@@ -126,13 +126,15 @@ def main():
         assert "task_runtime" not in source and "EXTENSION_URI" not in source
         print("PASS context_read memory/runlog/WorkItem Artifact scope and budgets")
 
-        # ── ADR 0080 C5:scheme 白名单来自 Context 承载注册表,不是本文件的 if/elif ──
+        # -- the scheme whitelist comes from the Context carrier registry, never from an if/elif
+        #    in this file -------------------------------------------------------------
         live = context_reader.registry_schemes()
         assert {"memory", "runlog", "artifact", "repo"} <= live, live
         assert "catalog" not in live, "read_scheme:null 的承载不该出现在白名单里"
         assert reader.carrier_schemes() == live, "默认构造应直接消费真实注册表"
 
-        # repo:// 升为一等 ref(records 承载的读路径),复用同一套可见性 + 穿越防护
+        # repo:// is promoted to a first-class ref (the records carrier's read path), reusing the
+        # same visibility and traversal protection
         repo_ok = reader.read(["repo://public/evidence.txt"], audience="founder", byte_budget=2000)
         assert repo_ok["items"][0]["content"] == "repo artifact body"
         assert repo_ok["items"][0]["project_ref"] == "project://public"
@@ -142,11 +144,13 @@ def main():
         repo_escape = reader.read(["repo://public/../escape.txt"], audience="founder", byte_budget=2000)
         assert repo_escape["items"][0]["error"] == "not_found", "路径穿越必须挡住"
 
-        # 未注册 scheme → not_found(与"不存在/无权"同一外观,不泄漏存在性)
+        # an unregistered scheme -> not_found (identical in appearance to "doesn't exist" / "no
+        # permission," so existence is never leaked)
         unknown = reader.read(["catalog://core", "nope://x"], audience="founder", byte_budget=500)
         assert [item["error"] for item in unknown["items"]] == ["not_found", "not_found"]
 
-        # 注册了但本 reader 没实现(status: planned 的承载)→ 同样 not_found,绝不炸
+        # registered but not yet implemented by this reader (a carrier still `status: planned`)
+        # -> also not_found, never a crash
         declared_only = ContextReader("founder", "cockpit", workitems=WorkItems(), declarations=declarations,
                                       runlog_root=runlog_root, repo_root=repo_root,
                                       carrier_schemes={"memory", "someday"})
@@ -155,7 +159,8 @@ def main():
         assert planned["items"][0]["error"] == "not_found"
         assert planned["items"][1]["content"] == "public memory body"
 
-        # 声明视图本身取不到 = 部署故障,必须响亮报错,不能退化成"全都 not_found"
+        # the declaration view itself being unreachable is a deployment fault and must raise
+        # loudly, never silently degrade into "everything is not_found"
         original = _repo.context_api
         _repo.context_api = _boom
         try:
