@@ -1,30 +1,43 @@
 /**
- * 面板服务配置 —— 全部经环境变量,**任何密钥都不进仓库**。
+ * The panel service's configuration, entirely from environment variables —
+ * no secret ever enters the repository.
  *
- * 这台机是公网机:它不持任何私域凭据。
- * ADR 0072 终态后它只碰两样东西:**经隧道向私域现取数据**(`OC_BRAIN_URL`,见 `tunnel.ts`)、公网 LLM。
- * bus 那条已完全移除 —— 公网不再持有任何私域数据副本,连一份陈快照都不留。
+ * This machine is public-facing and holds no private-side credentials. It
+ * touches exactly two things: fetching data live from the private side
+ * through the tunnel, and a public-facing LLM. The bus path has been
+ * removed entirely — the public side no longer holds any copy of
+ * private-side data, not even a stale snapshot.
  */
 
 import type { LoginConfig } from "./session.js";
 import { parsePartnerLogins, principalLoginEnabled } from "./principal.js";
 
 /**
- * 环境变量读取:**空串视同未设**。
+ * Reads an environment variable, treating an empty string the same as
+ * unset.
  *
- * 为什么必须有这层 —— `docker-compose.yml` 用 `${VAR:-}` 传参,变量没配时注入的是
- * **空串,不是 undefined**;而 `??` 只挡 null/undefined。于是 `Number("")` = **0**,
- * "没配"被静默翻译成"配成 0"。2026-07-28 线上实测:bot 一开口就回
- * 「问题最多 0 字(收到 2)」—— 同一个根因还会让超时变 0ms、配额变 0、baseUrl/model 变空串。
+ * Why this layer is necessary: the compose file passes variables through a
+ * default-to-empty substitution, so an unconfigured variable injects an
+ * empty string, not undefined — and the nullish-coalescing operator only
+ * guards against null/undefined, so parsing an empty string as a number
+ * silently produces zero, translating "not configured" into "configured as
+ * zero." This has caused a real incident: a bot immediately responding that
+ * the question limit was zero characters, with the same root cause also
+ * turning a timeout into 0ms, a quota into zero, and a base URL or model
+ * name into an empty string.
  *
- * 默认值的单一真相源留在本文件,**不往 compose 里复制**(复制 = 两处要改 = 必然漂移)。
+ * The single source of truth for defaults lives in this file, never
+ * duplicated into the compose file — duplication means two places to edit,
+ * which inevitably drift.
  */
 export function envStr(name: string, dflt: string): string {
   const v = process.env[name];
   return v == null || v.trim() === "" ? dflt : v;
 }
 
-/** 同上,且**非数字也回落默认** —— 免得 `NaN` 飘进比较里,让每个 `>` 都恒为假。 */
+/** Same as above, and also falls back to the default on a non-numeric
+ value — otherwise NaN could drift into a comparison and make every
+ greater-than check silently false. */
 export function envNum(name: string, dflt: number): number {
   const v = process.env[name];
   if (v == null || v.trim() === "") return dflt;
@@ -33,19 +46,24 @@ export function envNum(name: string, dflt: number): number {
 }
 
 /**
- * 面板登录(浏览器面的锁;机器面的锁是下面的 `accessTokens`)。
- * 用户名与密码**同时非空**才启用 —— 只配一半 = 没配,不许半开着门。
+ * Panel login, the lock for the browser surface (the machine surface's
+ * lock is the access-token list below). Enabled only when both username
+ * and password are set — configuring just one counts as unconfigured; a
+ * half-open door is not allowed.
  */
 const login: LoginConfig = {
   user: process.env.OC_LOGIN_USER ?? "",
   password: process.env.OC_LOGIN_PASSWORD ?? "",
   secret: process.env.OC_SESSION_SECRET ?? "",
   ttlSec: envNum("OC_SESSION_TTL_SEC", 7 * 24 * 3600),
-  /** 公网必须 HTTPS,否则密码是明文过网;置 0 只该发生在本机 http 调试。 */
+  /** A public deployment must use HTTPS, or the password crosses the
+  network in plaintext; disabling this should only happen during local http debugging. */
   cookieSecure: process.env.OC_COOKIE_SECURE !== "0",
   /**
-   * 测试环境绕过闸。只认**恰好等于 `"1"`** —— 不接受 `true`/`yes`/`on` 这类宽容写法:
-   * 一个能关掉鉴权的开关,宁可让人多敲一次,也不能让它被一个残留的 `OC_LOGIN_BYPASS=false` 误触。
+   * A test-only bypass gate, requiring an exact match on the string "1" —
+   * not accepting lenient forms like true/yes/on. A switch that can
+   * disable authentication should rather cost a person an extra keystroke
+   * than be accidentally tripped by a leftover falsy-looking value.
    */
   bypass: process.env.OC_LOGIN_BYPASS === "1",
 };
@@ -53,13 +71,15 @@ const login: LoginConfig = {
 const partners = parsePartnerLogins(process.env.OC_PARTNER_USERS ?? "", login.user);
 
 export const config = {
-  /** 本地 bypass 调试只绑 loopback;生产 compose 显式覆盖为 0.0.0.0。 */
+  /** Local bypass debugging binds to loopback only; a production compose
+  file explicitly overrides this to bind all interfaces. */
   host: envStr("OC_PANEL_HOST", "127.0.0.1"),
   port: envNum("OC_PANEL_PORT", 8787),
 
   /**
-   * 应用层准入(ADR 0066):替代 tailnet 原本提供的网络层准入。
-   * 留空 = 不设防,**只允许在本机开发时如此**;公网部署必须设。
+   * Application-layer admission, replacing the network-layer admission a
+   * tailnet would otherwise provide. Empty means unguarded, acceptable
+   * only during local development; a public deployment must set it.
    */
   accessTokens: (process.env.OC_ACCESS_TOKENS ?? "")
     .split(",")
@@ -70,26 +90,33 @@ export const config = {
   partners,
 
   /**
-   * 给 `shared/admission.ts` 的信号:配了登录就别再因"没配 token"退回开发模式。
-   * 这台机允许"只开登录、不发 token"(面板给人用,token 给手用,不是每个部署都需要后者)。
+   * A signal to the shared admission module: once login is configured, do
+   * not fall back to dev mode just because no token list is configured.
+   * This machine allows "login enabled, no tokens issued" — the panel
+   * serves people, tokens serve hands, and not every deployment needs the latter.
    */
   guardedElsewhere: principalLoginEnabled(login, partners),
 
   /**
-   * ⚠️ ADR 0088:**panel 不再持有任何 LLM provider** —— `baseUrl` / `apiKey` / `model` /
-   * `timeoutMs` / `maxAnswerTokens` / `quota` 六项随本地编排器一并删除
-   * (`OC_LLM_*` 与 `OC_BOT_PER_*` 可从部署里摘掉)。
+   * The panel no longer holds any LLM provider config — the base URL, API
+   * key, model name, timeout, answer-token cap, and quota were all removed
+   * along with the local orchestrator, and their corresponding environment
+   * variables can be dropped from any deployment.
    *
-   * 只留一个 `maxInputChars`:它现在守的不是"prompt 会变成账单",而是
-   * **公网入口的请求体上限** —— 中继与插话都把这句话原样送去后台,
-   * 没有上限就等于把一个无界字符串直接转发进私域。它是入口卫生,不是成本闸。
+   * Only a max-input-chars limit remains, and it no longer guards against
+   * a runaway billing prompt — it caps the public entry point's request
+   * body size. Both the relay and the interjection path forward this text
+   * to the backend unchanged, and without a cap, an unbounded string would
+   * be forwarded straight into the private side. This is entry-point
+   * hygiene, not a cost gate.
    */
   input: {
     maxInputChars: envNum("OC_PANEL_MAX_INPUT_CHARS", 4000),
   },
 };
 
-/** 开发模式 = **一把锁都没配**(既没登录也没准入 token)。 */
+/** Dev mode means no lock at all is configured — neither login nor an
+ admission token list. */
 export function isDev(): boolean {
   return config.accessTokens.length === 0 && !config.guardedElsewhere;
 }
