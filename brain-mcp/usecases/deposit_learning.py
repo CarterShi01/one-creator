@@ -12,9 +12,11 @@ async def run(io, content, role=None, title=None, project=None, board=None,
     sc = await P.resolve(ctx, project=project, board=board)
     if "error" in sc:
         return sc
-    # 学习回流是**写**:往一个项目的记忆里落东西。不判可见性的话,
-    # 知道项目 slug 就能往别人的项目记忆里写 —— 而记忆是会被后续会话读进提示的,
-    # 那是一条从"写"到"影响别人的 agent"的路。
+    # Learning reflux is a *write*: it deposits something into a project's
+    # memory. Without a visibility check, just knowing a project's slug
+    # would be enough to write into someone else's project memory -- and
+    # since memory gets read back into prompts by later sessions, that is
+    # a direct path from "write" to "influencing someone else's agent".
     err = await SCOPE.check(io, sc["board"], "learn_deposit")
     if err:
         return err
