@@ -1,46 +1,59 @@
-"""brain-mcp · native/memory/memory_space —— 中心 Memory 空间的**唯一**路径解析站点。
+"""brain-mcp - native/memory/memory_space: the single path-resolution
+site for the central memory space.
 
-设计见 [`docs/design/memory-plane.md`](../../../docs/design/memory-plane.md)。
+## What this is
 
-## 它是什么
+Cell three of the storage-plane design: tier-1 single-episode Context
+and tier-3 long-term project memory merged into one centralized
+markdown space. This module owns Memory ref and traversal semantics;
+the physical address is injected by the composition layer from the
+top-level storage catalog. Every other module imports this one to
+resolve paths, never assembling one independently — the same discipline
+already applied to a native module owning the kanban database and a
+store module owning the shared database.
 
-`storage-plane.md` 的第 ③ 格:tier1 单期 Context 与 tier3 项目长期记忆合并成的一个
-**中心化 markdown 空间**。本模块拥有 Memory ref/遍历语义；物理地址由组装层注入顶层
-Storage Catalog。其余模块一律 `import memory_space` 取路径,不自己拼。与
-`hermes_native` 收口 `kanban_db`、`oc_store` 收口 `oc.db` 是同一条纪律(ADR 0033)。
-
-## 布局
+## Layout
 
     <storage>/durable/git/
-      projects/<project>/memory/          tier3 · 项目长期
+      projects/<project>/memory/               tier 3, long-term per project
         *.md
-      projects/<project>/work/<wi_id>-<slug>/  tier1 · 单期 Context
+      projects/<project>/work/<wi_id>-<slug>/  tier 1, single-episode Context
         context/{spec,plan,acceptance}.md
         reports/<role>/*.md
         outputs/
         artifact-index.yaml
-      global/memory/                      跨项目:global-notes · 共享 resources
+      global/memory/                           cross-project: global notes, shared resources
 
-真实 Brain server 强制配置并激活 `OC_STORAGE_ROOT`。本模块未接线时的本地目录实现只服务
-显式单元测试，不是生产兼容、双读或回滚路径。
+A real Brain server always configures and activates a storage root
+environment variable. This module's local-directory fallback when
+unwired only serves explicit unit tests — it's never a production
+compatibility path, a dual-read path, or a rollback path.
 
-## 中心化的三个后果(别按旧模型推理)
+## Three consequences of centralization — don't reason from the old model
 
-1. **位置是常量,不是状态。** ADR 0096 那套 `locations[]`/`shared_at`/`shared_revision`/
-   `sharing_required()` 在中心化之后失去存在理由,已随 storage-convergence M3 删除。
-   任何"这份在哪台机上"的字段都不该复活。
-2. **手侧只有可丢弃 cache**(`~/.oc/cache/`),不是真相 —— 名字里带 `cache` 是刻意的。
-3. **它不按 home 分家。** 与 `oc.db` 不同:Memory 按 **project** 切目录,归属靠每篇
-   frontmatter 的 `owner`,可见性靠 `project.members`。按 owner 切目录会让同项目两个成员
-   的结论互相看不见 —— 那正好把"复利"减半(memory-plane.md §3)。
+1. Location is a constant, not state. An older set of fields —
+   locations, shared-at, shared-revision, and a sharing-required check —
+   lost their reason to exist once centralized, and were removed. Any
+   field asking "which machine is this on" should never come back.
+2. A hand only ever has a disposable cache, never ground truth —
+   carrying the word cache in its name is deliberate.
+3. It's never partitioned by home. Unlike the shared database, memory
+   is partitioned by project, with ownership carried in each
+   document's own frontmatter and visibility governed by a project's
+   members. Partitioning by owner instead would make two members of the
+   same project unable to see each other's conclusions — cutting the
+   whole point of compounding shared knowledge in half.
+
 """
 import io
 import os
 import re
 from pathlib import Path
 
-# `_global` 前缀下划线,与 `_platform` 同一条纪律:它不是任何项目的名字,
-# 且 project slug 的正则不允许下划线开头,故永不可能与真项目撞名。
+# an underscore-prefixed name, the same convention used elsewhere: it's
+# never any real project's name, and a project slug's own pattern
+# forbids a leading underscore, so a collision with a real project is
+# structurally impossible
 GLOBAL_SPACE = "_global"
 
 UNIT_DIR = "context"
@@ -48,14 +61,18 @@ REPORTS_DIR = "reports"
 OUTPUTS_DIR = "outputs"
 ARTIFACT_INDEX = "artifact-index.yaml"
 
-# 单元名 = `<wi_id>-<slug>`。刻意宽(slug 由标题派生),只挡控制字符与路径分隔。
+# a unit name is a work-item-id-slug pair. Deliberately permissive,
+# since the slug is derived from a title — only control characters and
+# path separators are blocked
 _UNIT = re.compile(r"^wi_[a-z0-9][a-z0-9._-]{0,126}$")
 _PROJECT = re.compile(r"^[a-z0-9](?:[a-z0-9._-]{0,62}[a-z0-9])?$")
 
 TIERS = (1, 3)
 FRONTMATTER_KEYS = ("doc", "tier", "owner", "workitem_ref")
 
-# 物理地址端口必须整组注入，禁止 project memory 已切而 work unit 仍落旧根的半切状态。
+# the physical-address port must be injected as one complete unit —
+# never allowing a half-migrated state where project memory has cut
+# over but work units are still landing under the old root
 _STORAGE = {}
 
 
@@ -84,11 +101,16 @@ def storage_managed():
 
 
 def root():
-    """项目集合根。Storage 已接线时来自 Catalog；否则须由隔离测试显式钉根。
+    """The root of the whole project collection. Comes from the storage
+    catalog once storage is wired in; otherwise an isolated test must
+    pin it explicitly.
 
-    ⚠️ **不经 `home_for(principal)`** —— 这是刻意的,不是漏接。Memory 是中心化的:
-    一个部署一个空间,按 project 切、不按 user 切(见模块 docstring 第 3 条)。
-    与 `oc_store.db_path()` 的按家分区**方向不同**,别照抄。
+    Deliberately doesn't go through a per-principal home resolution —
+    this is intentional, not an oversight. Memory is centralized: one
+    deployment, one space, partitioned by project, never by user, per
+    the module docstring's third point above. This runs the opposite
+    direction from a database module's own per-home partitioning
+    elsewhere — don't copy that pattern here.
     """
     if _STORAGE:
         return os.fspath(_STORAGE["projects_root"]())
@@ -118,7 +140,8 @@ def global_dir():
     return os.path.join(root(), GLOBAL_SPACE)
 
 
-ARCHIVE_DIR = "_archive"      # 下划线开头 → `is_unit` 认不出 → `units()` 天然不列它
+ARCHIVE_DIR = "_archive"      # a leading underscore means the unit
+# check doesn't recognize it, so a live listing naturally excludes it
 
 
 def work_units_dir(project):
@@ -131,17 +154,21 @@ def work_units_dir(project):
 
 
 def archive_dir(project):
-    """`<work-units>/<project>/_archive` —— 退役单元的去处。"""
+    """The retirement destination for a unit — where an archived unit lands."""
     return os.path.join(work_units_dir(project), ARCHIVE_DIR)
 
 
 def unit_dir(project, unit):
-    """单元目录。**活的优先,归档的兜底,都没有就给活的位置**(建单元时要用)。
+    """A unit's directory. The live location takes priority, falling back to
+    the archived one; if neither exists, returns the live location —
+    used when creating a unit.
 
-    ★ 归档之后 ref 仍然解析得到(ADR 0096「ref 是身份」):
-    `work://<project>/<unit>` 在关单前后指向同一份内容,只是内容搬到了 `_archive/` 下。
-    这条兜底是「板会真的消失」与「ref 恒定」两个要求能同时成立的原因 ——
-    少了它,关一次单就把那件活的历史 ref 全部打成死链。
+    A ref still resolves after archiving, since ref is identity: a work
+    ref points to the same content before and after closing, only the
+    content itself moved under the archive directory. This fallback is
+    the reason "a board genuinely disappears" and "a ref stays constant"
+    can both hold true at once — without it, closing a work item once
+    would turn every historical ref to that work into a dead link.
     """
     if not is_unit(unit):
         raise MemorySpaceError("bad unit: %r" % unit)
@@ -156,14 +183,18 @@ def unit_dir(project, unit):
 
 
 def archive_unit(project, unit):
-    """把一个单元整体移进 `_archive/` —— 关单退役(ADR 0110 ①)。
+    """Moves a whole unit into the archive directory — retirement on close.
 
-    这是「板会真的消失」的兑现点:`units()` 只列活目录,所以搬完之后
-    `known_boards()` 再也扫不到它,死板**真的**退出所有热路径 ——
-    而不是像 Hermes 那样只能靠 `live_boards()` 那层补偿去过滤。
+    This is the actual point where "a board genuinely disappears" gets
+    delivered: a live listing only ever lists live directories, so once
+    moved, an unbounded board listing can no longer find it at all — a
+    dead board genuinely exits every hot path, rather than relying on a
+    compensation layer to filter it out the way the old backend had to.
 
-    **幂等**:已经在归档位就直接返回。目标已存在(重名)时**不覆盖、响亮报错** ——
-    单元目录是那件活的全部产物,静默覆盖等于销毁历史。
+    Idempotent: already sitting in the archive location returns
+    immediately. A name collision at the destination never overwrites
+    and raises loudly instead — a unit's directory is that work's entire
+    output, and silently overwriting it would mean destroying history.
     """
     if not is_unit(unit):
         raise MemorySpaceError("bad unit: %r" % unit)
@@ -184,17 +215,21 @@ def archive_unit(project, unit):
 
 
 def unit_ref(project, unit):
-    """→ `work://<project>/<unit>` —— **身份**,恒定不变。"""
+    """Converts to a work ref — identity, constant regardless of state."""
     return "work://%s/%s" % (project, unit)
 
 
-# ── ref ⇄ 路径 ───────────────────────────────────────────────────────────────
+# ref to path, and back
 
 def parse_work_ref(ref):
-    """`work://<project>/<unit>[/<relative>]` → `(project, unit, relative)`。
+    """Parses a work ref into its project, unit, and relative-path components.
 
-    不合语法 / 带 `..` → `None`。**与 `context/api.py::parse_ref` 是两道,不是一道**:
-    那边守语法(注册表白名单),这边守布局(单元名 + 穿越)。两道都在,少一道都不减。
+    Malformed syntax, or a path containing a parent-directory sequence,
+    returns None. This is a second, separate gate from a similarly-named
+    ref parser elsewhere, not a duplicate of it: that one guards syntax
+    against a registry allowlist; this one guards layout — unit naming
+    and traversal. Both stay in place; neither can be dropped without
+    losing coverage.
     """
     text = str(ref or "").strip()
     if not text.startswith("work://"):
@@ -212,10 +247,13 @@ def parse_work_ref(ref):
 
 
 def resolve(ref):
-    """`work://…` → 绝对路径(**不保证存在**);不合法 → `None`。
+    """Converts a work ref into an absolute path — existence is never
+    guaranteed; an invalid ref returns None.
 
-    穿越用 `Path.resolve()` + `relative_to()` 兜第二道 —— 与 `context_reader._safe_file`
-    同款。语法那道已在 `parse_work_ref`,两道叠加不减。
+    A second layer against traversal uses real-path resolution plus a
+    relative-to check, the same pattern used by an equivalent safe-file
+    function elsewhere. The syntax layer already lives in the ref
+    parser above; the two layers stack without either being redundant.
     """
     parsed = parse_work_ref(ref)
     if parsed is None:
@@ -236,7 +274,8 @@ _FM = re.compile(r"\A---\n(.*?)\n---\n?", re.S)
 
 
 def read_frontmatter(path):
-    """读 markdown 的 YAML frontmatter;没有 / 读不了 → `{}`(不抛)。"""
+    """Reads a markdown file's YAML frontmatter; returns an empty dict when
+absent or unreadable, never raising."""
     try:
         text = io.open(path, encoding="utf-8", errors="replace").read()
     except OSError:
@@ -247,13 +286,15 @@ def read_frontmatter(path):
     try:
         import yaml
         loaded = yaml.safe_load(match.group(1))
-    except Exception:  # noqa: BLE001 —— 坏 frontmatter 不该让整次读崩
+    except Exception:  # noqa: BLE001 — malformed frontmatter shouldn't
+    # crash the whole read
         return {}
     return loaded if isinstance(loaded, dict) else {}
 
 
 def frontmatter_errors(front):
-    """`memory-plane.md` §4 的契约校验。返回错误串列表(空 = 过)。"""
+    """The contract validation from the memory-plane design. Returns a list
+of error strings; empty means it passed."""
     errors = []
     if not isinstance(front, dict):
         return ["frontmatter must be a mapping"]
@@ -268,7 +309,9 @@ def frontmatter_errors(front):
         errors.append("owner is required")
     ref = front.get("workitem_ref")
     if tier == 1:
-        # tier1 = 单期,必须锚回一件活;否则收割时无从判断它该不该退役。
+        # tier 1 is single-episode and must anchor back to a real piece
+        # of work; without that, a harvest pass has no way to judge
+        # whether it should be retired
         if not isinstance(ref, str) or not ref.startswith("workitem://"):
             errors.append("tier 1 requires workitem_ref (workitem://<project>/<id>)")
     elif ref is not None and not (isinstance(ref, str) and ref.startswith("workitem://")):
@@ -277,7 +320,9 @@ def frontmatter_errors(front):
 
 
 def owner_of(path):
-    """这篇是谁写的。**判不出返回 `""`,不兜底给创始人** —— 同 `ownership.owner_of` 纪律。"""
+    """Who wrote this document. Returns an empty string when unresolvable,
+never defaulting to the founder — the same discipline followed by an
+ownership-resolution function elsewhere."""
     return str(read_frontmatter(path).get("owner") or "")
 
 
@@ -286,10 +331,11 @@ def tier_of(path):
     return value if value in TIERS else None
 
 
-# ── 遍历 ─────────────────────────────────────────────────────────────────────
+# traversal
 
 def iter_documents(project=None):
-    """产出 `(abs_path, rel_path)`;`project=None` = 全空间。只出 `.md` 与 artifact-index。"""
+    """Yields (abs_path, rel_path) pairs; project=None means the whole
+space. Only yields markdown files and the artifact index."""
     if not _STORAGE:
         roots = [(root() if project is None else project_dir(project), "")]
     elif project is not None:
@@ -317,7 +363,7 @@ def iter_documents(project=None):
 
 
 def units(project):
-    """某项目下的全部单期单元名。"""
+    """Every single-episode unit name under one project."""
     base = work_units_dir(project)
     if not os.path.isdir(base):
         return []
@@ -326,7 +372,7 @@ def units(project):
 
 
 def projects():
-    """空间里有哪些项目(不含 `_global`)。"""
+    """Which projects exist in the space, excluding the global namespace."""
     base = root()
     if not os.path.isdir(base):
         return []
