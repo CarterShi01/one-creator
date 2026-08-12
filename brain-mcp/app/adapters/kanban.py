@@ -1,19 +1,27 @@
-"""brain-mcp · projection/adapters/kanban — 看板只读适配器(FIELD-MAP §1.3 / §1.2)。
+"""brain-mcp - a read-only projection adapter for the kanban board.
 
-真相源:kanban(`brain-mcp/domains/execution/kanban_tools.py`)—— 它现在是 Backlog(卡)
-+ `oc.db`(run/事件)两个后端的门面,不再是 Hermes(ADR 0110/0112)。
-读法:`board_digest()` 一个函数就给全 running / ready / blocked + 自游标以来的事件 + 新游标。
+Source of truth: the kanban module, which is now a facade over two
+backends — Backlog for cards and the shared database for runs and
+events — no longer the old Hermes backend. One function call returns
+the full running/ready/blocked view plus every event since a cursor
+plus the new cursor.
 
-⚠️ **没有"连接"可复用了。** 改造前这里到处是 `with K.open_connection(...) as conn`
-(ADR 0097 W5 的连接复用),那是 Hermes SQLite 的语义;新后端读是解析文件、写是起进程
-(ADR 0110 §4-1),`conn=` 参数在门面里被忽略。所以本模块一律直调,不再传 `conn`。
+There's no longer a "connection" to reuse. Before this migration, the
+module was full of connection-reuse calls, matching the old backend's
+own SQLite semantics; the new backend reads by parsing files and writes
+by spawning a process, so a connection parameter is simply ignored by
+the facade now. This module always calls directly and never passes one.
 
-⚠ **persona 约束(FIELD-MAP §2.4)**:`recall_board` 的整板视图对"手"是 denied 的
-(ADR 0011 失明,全板视野不给打工手)。本适配器绕开 MCP 意图层、**直调 native 层**
-`kanban_tools`,因此不受 persona 门限制——但这也意味着**它必须只在私域脑宿主上跑**。
+A persona constraint applies: a whole-board view is denied to a hand —
+full-board visibility isn't given to a worker hand by design. This
+adapter bypasses the MCP intent layer and calls the native kanban module
+directly, so it isn't subject to that persona gate itself — which also
+means it must only ever run on a private brain host.
 
-本模块【只读】,绝不写看板。写动作一律路由到 Brain
-Execution 意图或座舱工具；已退役的 `claim/sweep` 不存在回退路径。
+This module is read-only and never writes to the board. Writes are
+always routed through a Brain Execution intent or a cockpit tool; the
+retired claim/sweep actions have no fallback path here.
+
 """
 import _repo
 
@@ -25,18 +33,25 @@ def _tools():
 
 
 def scan_boards(boards=None):
-    """**该被扫的板** —— 所有扇出的唯一入口(ADR 0087 修订)。
+    """The boards that should be scanned — the single entry point every
+    fan-out goes through.
 
-    ## 2026-08-11:`live_boards()` 那层补偿删了(ADR 0112)
+    ## A compensation layer was removed here
 
-    它存在的全部理由是「Hermes 没有删板原语,`known_boards()` 随历史线性增长且
-    **永不回落**」。新落点下关单 = 整个 unit 目录 archive
-    (`memory_space.archive_unit`,下划线开头 → `units()` 天然不列),
-    **板会真的消失** —— 补偿的对象没有了,补偿也就该退。
+    Its entire reason for existing was that the old backend had no
+    primitive for deleting a board, so its own board-listing function
+    grew linearly with history and never shrank back down. On the new
+    backend, closing a work item archives the whole unit directory
+    (using an underscore-prefixed name that a plain listing naturally
+    excludes), so a board genuinely disappears — the thing being
+    compensated for is gone, so the compensation should go too.
 
-    ⚠️ 顺带去掉了 `_project_boards()`(把项目 slug 也当板扫)。新后端的板是
-    **`<project>/<unit>` 两段**,项目 slug 是单段,喂给 `list_cards` 会在
-    `_split()` 处直接抛 —— 扫它不是"多扫一块",是**整个 `boards()` 当场炸**。
+    A function that also scanned bare project slugs as boards was
+    removed along with it. A board on the new backend is always a two-
+    segment project/unit pair; a bare project slug is one segment, which
+    would raise immediately when fed to card listing — scanning it
+    wasn't "one extra board scanned," it would crash the whole board-
+    listing call outright.
     """
     if boards is not None:
         return list(boards)
@@ -44,29 +59,39 @@ def scan_boards(boards=None):
 
 
 def digest(board=None, since_event_id=0, limit=20):
-    """整板快照 + 事件。返回 `board_digest()` 原样,由 egress 负责裁剪。"""
+    """A whole-board snapshot plus events. Returns the board digest
+unchanged; trimming is egress's responsibility."""
     K = _tools()
     return K.board_digest(board=board, since_event_id=since_event_id, limit=limit)
 
 
 def boards(limit=200, board_list=None):
-    """**每块板**的卡状态 + 时间维度(ADR 0065 裁决 A · brief B5)。
+    """Card status and time dimensions per board.
 
-    补的是 `oc-cockpit/PLAN.md` §7 未决 5 的另一半:`work_pipeline` 是**单块板**的快照,
-    于是只有恰好等于 `pipeline.board` 的那一个项目拿得到真数,其余 N−1 个全是 0 ——
-    而 0 与"不知道"在类型上无法区分。这个函数给出全部板,让投影侧能按项目自己的 board 取。
+    This fills the other half of a previously open question: an
+    existing pipeline snapshot function is scoped to a single board, so
+    only the one project whose board happens to match got real numbers
+    back, and the remaining projects all read as zero — indistinguishable
+    by type from "unknown." This function returns every board, letting
+    the projection side pick each project's own board out of the result.
 
-    返回 `{board_slug: {running, blocked, ready, oldest_blocked_at, last_move_at}}`。
-    **看板不可达 → 抛**(由 `probe()` 兜成 `sources.kanban.ok=false`)——
-    刻意不返回 `{}`:空字典的意思是"查过了,一块板都没有",与"查不了"是两回事。
+    Returns a mapping from board slug to its running/blocked/ready
+    counts plus oldest-blocked and last-move timestamps. Raises when the
+    board system is unreachable, caught by the probe layer as a source
+    failure — deliberately never returns an empty dict, since an empty
+    dict means "checked, and there are no boards," a different thing
+    entirely from "couldn't check."
     """
     K = _tools()
     out = {}
     for slug in scan_boards(board_list):
-        # 一次 list_cards_by_status() 拿全部状态,而不是 running/blocked/ready 各查一次。
-        # (ADR 0097 W5 的连接复用随 Hermes kanban 退役一起消失 —— 新后端没有"连接"
-        #  这个概念:读是解析文件、写是起进程,见 ADR 0110 §4-1。少查几次仍然值,
-        #  因为每次 list_cards_by_status 内部要把整块板的卡解析一遍。)
+        # one status-listing call fetches every status at once, rather
+        # than querying running/blocked/ready separately. The old
+        # connection-reuse optimization disappeared along with the old
+        # backend — the new backend has no notion of a connection at
+        # all: a read parses a file, a write spawns a process. Reducing
+        # the call count still matters, since each status-listing call
+        # internally reparses the whole board's cards
         grouped = K.list_cards_by_status(
             board=slug, per_status=limit,
             statuses=("running", "blocked", "ready"))["columns"]
@@ -82,7 +107,9 @@ def boards(limit=200, board_list=None):
 
 
 def runs(limit=500, board_list=None):
-    """全部活板的活跃 Run 元数据。卡那半在 Backlog、run 那半在 `oc.db`,这里只读并展平。"""
+    """Active-run metadata across every live board. The card half lives in
+Backlog, the run half in the shared database; this reads and flattens
+both."""
     K = _tools()
     out = []
     for slug in scan_boards(board_list):
@@ -93,16 +120,21 @@ def runs(limit=500, board_list=None):
 
 
 def blocked(board_list=None, limit=200):
-    """**全部活板**的 blocked 卡(带标题/assignee/board)。
+    """Blocked cards across every live board, with title, assignee, and board
+    attached.
 
-    ★ 这修的是一个 ADR 0087 之后的漏报:座舱收件箱的 `decision_queue` 一直取
-      `board_digest(board=None)` —— 那是**单块板**(`kb.get_current_board()`),
-      而一活一板之后活卡都在 `wi_*` 板上。**手 blocked 的卡因此进不了收件箱。**
-      同一份快照里 `boards` / `boards_detail` / `runs` / `board_graphs` 早就是全板扫的,
-      只有喂收件箱的这一路还是单板 —— 迁移时漏掉的一条。
+    Fixes a real under-reporting bug: the cockpit inbox's decision queue
+    used to fetch a single-board digest, while after the one-board-per-
+    work-item migration, work item cards live on their own boards — so a
+    hand's blocked card never made it into the inbox. Every other field
+    in that same snapshot (boards, boards_detail, runs, board_graphs) had
+    already become a full board scan; only the path feeding the inbox
+    stayed single-board, a spot missed during the migration.
 
-    看板不可达 → 抛(由 `probe()` 兜成 `sources.blocked.ok=false`);
-    刻意不返回 `[]`:空列表 = "查过了没有 blocked",与"查不了"是两回事。
+    Raises when the board system is unreachable, caught by the probe
+    layer as a source failure; deliberately never returns an empty list,
+    since an empty list means "checked, nothing blocked," a different
+    thing entirely from "couldn't check."
     """
     K = _tools()
     out = []
@@ -114,13 +146,17 @@ def blocked(board_list=None, limit=200):
 
 
 def pending(board_list=None, limit=200):
-    """**全部活板**上现在等人答的待人项(HITL)。
+    """Every human-in-the-loop item currently awaiting a person's answer,
+    across all live boards.
 
-    ★ 复用 `domains/execution/pending.py` 的**同一套**解析与状态机 —— 手面
-      (`work_pending`)与座舱走同一份实现。这正是「真相源一个、触发点两个」那条:
-      在这里另写一份解析,两个面迟早给出不同的答案。
+    Reuses the exact same parsing and state machine as an existing
+    pending-item module — the hand-facing surface and the cockpit run
+    through the identical implementation. This is the standard "one
+    source of truth, two trigger points" rule: writing a second parser
+    here would eventually give the two surfaces different answers.
 
-    陈旧过滤(run 已被取代的项不诈尸)也复用 `work_api.is_stale_request`,同理。
+    Stale filtering — a superseded run's item never comes back from the
+    dead — reuses an existing staleness check for the same reason.
     """
     K = _tools()
     _repo.ensure_brain_mcp()
@@ -145,36 +181,48 @@ def pending(board_list=None, limit=200):
 
 
 def graph(root_id, board=None, limit=500):
-    """一张 Card 执行子图(ADR 0083)。原样返回 `subgraph()`,裁剪归 egress。"""
+    """One card's execution subgraph. Returns the subgraph unchanged;
+trimming is egress's responsibility."""
     K = _tools()
     return K.subgraph(root_id, board=board, limit=limit)
 
 
-# 六列 = Hermes 上游 BOARD_COLUMNS 原序。**不在这里归并** —— 归并(含 legacy 值)是
-# egress 的事,适配器只负责"把六列取全"。列名与 egress.BOARD_COLUMNS 必须一致,
-# 由 selftest 断言守住(两处分别写死会漂)。
+# the six columns preserve the old backend's own original column order.
+# Merging, including legacy values, is never done here — that's egress's
+# job; this adapter's only responsibility is fetching all six columns in
+# full. Column names must match egress's own column list exactly, guarded
+# by a selftest assertion, since two independently hardcoded lists would
+# eventually drift
 _COLUMNS = ("triage", "todo", "ready", "running", "blocked", "done")
 
 
 def board_columns(board=None, per_column=200, since_event_id=0, event_limit=50):
-    """一块板的六列 + 事件游标(ADR 0083 看板面)。
+    """One board's six columns plus its event cursor.
 
-    ⚠️ `event_limit` 参数保留但**不生效**(与改造前逐字节相同 —— 那时它经
-    `board_digest(limit=event_limit)` 传下去,而 `board_digest` 内部只拿这个 `limit`
-    去查 running/ready/blocked 三栏,`events_since` 永远是硬编码 `limit=200`;
-    这个函数从没消费过 digest 的那三栏,所以 `event_limit` 从一开始就是死参数。
-    这里如实保留同一个死参数,不假装修好一个从未生效过的东西)。
+    The event_limit parameter is kept but has no effect — matching the
+    old behavior byte for byte. Before this migration it was passed down
+    into the board digest function, which only ever used that limit to
+    query the running/ready/blocked columns, while events-since always
+    used a hardcoded limit internally. This function never consumed the
+    digest's three columns to begin with, so event_limit had been a dead
+    parameter from day one. It's kept dead here honestly, rather than
+    pretending to fix something that was never actually wired up.
 
-    为什么不用 `board_digest()`:它只给 running/ready/blocked 三栏(它是给大脑每轮
-    注入用的摘要,不是给人看的板)。人要看的板必须**六列齐全** —— 少了 triage/todo,
-    「还没被分诊」和「已就绪」就分不开了。
+    Why this doesn't use the board digest function: that function only
+    returns the running/ready/blocked columns, since it's meant as a
+    per-turn summary injected for the model, not a board for a person to
+    look at. A human-facing board needs all six columns — without triage
+    and todo, "not yet triaged" and "ready" become indistinguishable.
 
-    ⚠️ 多取一条(`per_column + 1`)只为判断"是否被截断",出境时由 egress 砍回 per_column。
-    看板最容易骗人的方式就是只显示前 N 张却让人以为是全部。
+    Fetches one extra row per column only to determine whether it was
+    truncated; egress trims back to the requested count on the way out.
+    The easiest way for a board to mislead someone is showing only the
+    first N cards while letting them believe that's everything.
 
-    ⚠️ 事件 kind 是 **`done`** —— 不是 `completed`。新执行面的 OUTBOX 由
-    `kanban_backlog_run.complete()` 投,投的是 `"done"`;`completed` 是 Hermes 时代的词,
-    留着它这一栏永远筛不出收卡事件(静默少一类,不报错)。
+    The event kind checked here is done, not completed. The new
+    execution surface's outbox publishes done; completed was the old
+    backend's own word, and keeping it would silently make this column
+    never match a single completion event again, with no error raised.
     """
     K = _tools()
     batch = K.list_cards_by_status(board=board, per_status=per_column, statuses=_COLUMNS)
@@ -190,16 +238,22 @@ def board_columns(board=None, per_column=200, since_event_id=0, event_limit=50):
 
 
 def boards_detail(per_column=200, max_boards=200, board_list=None):
-    """**活板**的六列投影。
+    """Six-column projections across every live board.
 
-    **看板不可达 → 抛**(由 `probe()` 兜成 `sources.boards_detail.ok=false`)——
-    刻意不返回 `[]`:空列表 = "查过了,一块板都没有",与"查不了"是两回事。
+    Raises when the board system is unreachable, caught by the probe
+    layer as a source failure; deliberately never returns an empty list,
+    since an empty list means "checked, there are no boards," a
+    different thing entirely from "couldn't check."
 
-    ★ 板粒度改成一个 WorkItem 一块之后,`max_boards` 从 20 提到 200:20 是按
-      "板≈项目"定的,现在板≈活,20 会把大部分活默默切在外面。
-    ⚠️ 已知缺口:**超出 `max_boards` 时仍然是静默丢弃**。`probe()` 的 meta 只有
-      ok/error 两档,没有"部分"这一档,补它要动快照契约与前端 —— 不在本轮。
-      已记入 docs/TODO.md。200 这个数字是"够用到该修它的时候"的意思,不是"够用"。
+    The board cap was raised from 20 to 200 once board granularity
+    became one board per work item — 20 was set back when a board was
+    roughly one project; now a board is roughly one work item, and 20
+    would silently cut off most active work.
+    A known gap: exceeding the cap still silently drops the excess. The
+    probe layer's status metadata only has ok and error, no "partial"
+    tier — adding one would touch the snapshot contract and the frontend
+    and is out of scope for now, tracked separately. 200 means "enough
+    to last until this actually gets fixed," not "enough."
     """
     K = _tools()
     out = []
@@ -209,18 +263,27 @@ def boards_detail(per_column=200, max_boards=200, board_list=None):
 
 
 def graphs(max_graphs=200, roots_per_board=20, node_limit=500, board_list=None):
-    """**活板**的执行子图,按 sink 卡(图的天然根)枚举。
+    """Execution subgraphs across every live board, enumerated by sink card —
+    each graph's natural root.
 
-    **看板不可达 → 抛**(由 `probe()` 兜成 `sources.board_graphs.ok=false`)——
-    刻意不返回 `[]`:空列表 = "查过了,一张图都没有",与"查不了"是两回事,
-    而前端要靠这个区别决定是渲染空态还是渲染源故障。
+    Raises when the board system is unreachable, caught by the probe
+    layer as a source failure; deliberately never returns an empty list,
+    since an empty list means "checked, there are no graphs," a
+    different thing entirely from "couldn't check" — a distinction the
+    frontend relies on to decide between rendering an empty state and
+    rendering a source failure.
 
-    ★ 两处修正(ADR 0087 修订):
-      ① `max_graphs` 原先**同时**当作"每块板取几个 root"用,于是第一块板有 20 个 sink
-         就把总预算吃光、后面的板一张都轮不到(强烈偏向 `known_boards()` 的头部,
-         而那个顺序本身是不保证的)。现在每板的 root 上限独立 = `roots_per_board`;
-      ② 总上限从 20 提到 200,理由同 `boards_detail`。
-    ⚠️ 同样的已知缺口:超限仍是静默截断,见 `boards_detail` 的说明与 docs/TODO.md。
+    Two fixes made together:
+      1. a shared cap used to double as both the total budget and the
+         per-board root count, so a board with 20 sinks alone could
+         exhaust the entire budget and starve every later board of even
+         one graph — heavily favoring whichever boards happened to come
+         first in an unordered listing. The per-board root cap is now
+         independent of the total.
+      2. the total cap was raised from 20 to 200, for the same reason as
+         the six-column projection function above.
+    The same known gap applies: exceeding the cap still silently
+    truncates, tracked the same way as noted above.
     """
     K = _tools()
     out = []
