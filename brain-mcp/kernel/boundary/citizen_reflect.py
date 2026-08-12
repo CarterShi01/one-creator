@@ -1,21 +1,21 @@
-"""类 → MCP 面的**反射器**(ADR 0103)。
+"""A reflector from a class to the MCP surface.
 
-一个 `Manager` 子类进来,tool / resource / schema / 可见性出去。
-**写一次服务七个公民** —— 它取代的是每域一套的 `*_resources.py` + `*_resources_api.py` +
-`declare_api` 里那一段手写注册。
+A Manager subclass goes in; tools, resources, schemas, and visibility
+come out. Written once, it serves every citizen — replacing what used
+to be a per-domain trio of a resources module, a resources-API module,
+and a hand-written registration block.
 
-## 边界(复用 team-layout.md 那条铁律)
+Boundary, reusing an existing rule: the domain layer is design time
+(what counts as a citizen); brain-mcp is runtime (how a citizen gets
+called). So types, fields, invariants, and the method surface live in
+the domain layer and each citizen's own directory; egress trimming,
+principal-to-visibility, auditing, and approval stay here, since they
+are cross-cutting security boundaries that belong to no single citizen.
 
-    domain/ 是设计时(什么算一个公民)· brain-mcp 是运行时(公民怎么被调用)
-
-所以:类型、字段、不变量、方法面 → `domain/` + 公民目录;
-**出境裁剪(egress)、principal→visibility、审计、approval → 留在这里**,
-它们是横切安全边界,不属任何单一公民(ADR 0091 一族)。
-
-## 工具名 = 方法名
-
-没有映射表。`GoalManager.goal_upsert` → MCP 工具 `goal_upsert`,逐字节不变 ——
-这是打样期能随时回滚、且 `/ocgoal` 一个字不改的前提。
+Tool name equals method name. No mapping table: a manager method maps
+to an MCP tool with the identical name, byte for byte - the precondition
+that lets this stay rollback-safe during the pilot period, with zero
+changes needed on the calling side.
 """
 from __future__ import annotations
 
@@ -30,7 +30,8 @@ _REPO = os.path.dirname(_BRAIN)
 if _BRAIN not in sys.path:
     sys.path.insert(0, _BRAIN)
 if _REPO not in sys.path:
-    sys.path.append(_REPO)              # ★ append —— 理由见 kernel/atomic_file.py
+    sys.path.append(_REPO)              # append, not insert — see the
+    # reasoning in kernel/atomic_file.py
 
 import _paths  # noqa: F401,E402
 
@@ -41,16 +42,18 @@ from domain import schema                # noqa: E402
 
 try:
     from mcp.server.fastmcp import Context   # noqa: F401
-except ModuleNotFoundError:                  # selftest 环境无 mcp
+except ModuleNotFoundError:                  # the selftest environment has no MCP package
     Context = object
 
 ResourceNotFound = RESOURCE.ResourceNotFound
 
-# `_json` 外壳里的 priority 恒 0.8 —— 与 `goal_resources._json()` 逐字节一致。
-# 模板/列表条目的 priority 可以不同(focus 是 0.9),两者不是一个东西。
+# priority inside this JSON envelope is always 0.8, matching an existing
+# resources module byte for byte. A template or list entry's own
+# priority can differ - the two are not the same thing
 _CONTENT_PRIORITY = 0.8
 
-# approval 是 MCP mutation protocol 的参数,不属于领域实体或 Manager 方法签名。
+# approval is a parameter of the MCP mutation protocol, never part of a
+# domain entity or a manager method's own signature
 APPROVAL_PARAMS = {
     "approval_ref": {"type": "string",
                      "description": "approval_prepare 返回的回执 ref"},
@@ -61,7 +64,7 @@ APPROVAL_PARAMS = {
 }
 
 
-# ── 地址工具 ─────────────────────────────────────────────────────────────────
+# address utilities
 
 _PLACEHOLDER = re.compile(r"\{([^}]+)\}")
 
@@ -71,21 +74,27 @@ def _is_template(address):
 
 
 def _template_params(address):
-    """`team://surface/{project}/{scope}` → `["project", "scope"]`。
+    """Extracts every placeholder from a template URI, e.g. yielding both
+project and scope from a two-segment template.
 
-    ⚠️ 原来这里叫 `_template_param`,只取第一个 `{}` —— 与 `_fill`、`read_uri` 三处
-    共同假设**恰好一个占位符**。goal(`area://{area}`)与 project(`project://{project}`)
-    都只有一个,所以打样期没压到;team 的两条读面各有两个,实测 134 个读点里
-    **36 个**因此 `ResourceNotFound`(2026-08-10 · handoff 014)。
+    This function used to take only the first placeholder, an
+    assumption shared across three call sites that a template has
+    exactly one. Two single-placeholder domains never triggered the
+    bug during the pilot; team's own read surfaces have two
+    placeholders each, and in practice 36 of 134 read points failed
+    with a resource-not-found error as a result.
     """
     return _PLACEHOLDER.findall(address)
 
 
 def _address_re(address):
-    """模板 → 匹配用的正则。每个占位符吃**一段**(不跨 `/`),字面量原样转义。
+    """Converts a template into a matching regex. Each placeholder consumes
+one segment, never crossing a slash, and literal text is escaped
+unchanged.
 
-    用正则而不是"按 `/` 切段"是因为占位符不一定落在段边界上
-    (`records://approval:{id}` 这类前缀式地址就不是)。
+    A regex is used rather than splitting on slashes, since a
+    placeholder doesn't always fall on a segment boundary - a prefix-
+    style address is one example that doesn't.
     """
     pattern, last = [], 0
     for match in _PLACEHOLDER.finditer(address):
@@ -97,7 +106,8 @@ def _address_re(address):
 
 
 def _fill(address, key):
-    """把占位符逐个填上。`key` 是单值或**与占位符等长**的序列。"""
+    """Fills in each placeholder in turn. key is either a single value or a
+sequence exactly as long as the placeholder list."""
     keys = [key] if isinstance(key, str) or not isinstance(key, (list, tuple)) else list(key)
     names = _template_params(address)
     if len(keys) != len(names):
@@ -112,10 +122,11 @@ def _fill(address, key):
     return "".join(out)
 
 
-# ── ① 反射出 spec(纯数据,不碰 mcp)────────────────────────────────────────
+# step one: reflecting out a spec — pure data, never touching the MCP package
 
 def tool_specs(manager_cls, *, only=None):
-    """`@write` 与无地址的 `@read` / `@compile` → MCP tool spec。"""
+    """Converts a write method, plus an addressless read or compile method,
+into an MCP tool spec."""
     out = []
     for name, fn in manager_cls.methods():
         kind = fn.__kind__
@@ -123,17 +134,24 @@ def tool_specs(manager_cls, *, only=None):
         if operation.status != "implemented":
             continue
         if kind == "read" and getattr(fn, "__address__", None):
-            continue                                   # 有地址的走 resource
+            continue                                   # anything with an
+            # address goes through the resource path instead
         if operation.exposure == "internal":
-            continue        # 只在实现层存在(façade 底下的 typed 写),不注册成工具
-        # `exposure="hidden"` **仍然注册** —— 它只是不进 L3 披露包。
-        # 两件事正交:「有没有这个工具」vs「要不要摆在手面前」。
+            continue        # exists only at the implementation layer (a
+            # typed write beneath the facade), never registered as a
+            # standalone tool
+        # a hidden exposure is still registered - it's only excluded from
+        # the L3 disclosure package. Two orthogonal questions: whether the
+        # tool exists at all, versus whether it's surfaced to a hand
         if only is not None and name not in only:
             continue
         input_schema = schema.of(fn)
-        # approval 三元组跟着 **`approval=`**,不跟着 kind。原来判的是 `kind == "write"`,
-        # 于是 `@transition`/`@append` 声明了 HumanConfirmation 也长不出那三个参数 ——
-        # goal 打样期没有这两种 kind,所以没暴露(2026-08-10 · A3 发现)。
+        # the approval triplet follows the approval flag, never the
+        # operation kind. An earlier version checked for a specific write
+        # kind instead, so a transition or append operation declaring
+        # human confirmation still never grew those three parameters —
+        # undiscovered during the pilot simply because those two kinds
+        # never appeared there
         if fn.__operation__.approval is not None:
             input_schema["properties"].update(
                 {key: dict(value) for key, value in APPROVAL_PARAMS.items()})
@@ -146,10 +164,12 @@ def tool_specs(manager_cls, *, only=None):
 
 
 def resource_templates(manager_cls, *, visibility="founder"):
-    """MCP `resources/templates/list` 条目。
+    """An MCP resource-template list entry.
 
-    ⚠️ **次序不承重**(协议里模板列表无序),对等性按**集合**比。
-    承重的是 `resource_list()` 的次序 —— 那个是给人看的。
+    Order carries no meaning here, since the protocol treats a template
+    list as unordered, and an equivalence check compares it as a set.
+    What does carry meaning is a separate resource-list function's own
+    order, which is meant for a person to read.
     """
     out = []
     for _name, fn in manager_cls.methods(kind="read"):
@@ -167,10 +187,11 @@ def resource_templates(manager_cls, *, visibility="founder"):
 
 
 def resource_list(manager_cls, *, visibility="founder"):
-    """MCP `resources/list` 条目。
+    """An MCP resource-list entry.
 
-    次序 = **静态地址按定义序在前,模板实例按定义序在后** ——
-    复刻 `goal_resources.list_()` 的既有次序(对等性证明 #3)。
+    Order is static addresses first in declaration order, then template
+    instances in declaration order — replicating an existing resources
+    module's own order exactly.
     """
     static, templated = [], []
     for _name, fn in manager_cls.methods(kind="read"):
@@ -179,9 +200,11 @@ def resource_list(manager_cls, *, visibility="founder"):
                 or not address or not _visible(fn, visibility)):
             continue
         if _is_template(address):
-            # listing 与读方法同一条:**声明了 visibility 才收得到**。
-            # project 的 partner 面只列 exposure=public 的行 —— 不传下去就会
-            # 把私有项目列给 partner(A2 实测踩到)。
+            # listing follows the same rule as reading: only a method that
+            # declares a visibility parameter receives it. A non-founder's
+            # own listing surface must show only public-exposure rows —
+            # without passing this through, a private project would be
+            # listed to a non-founder, a real failure observed once
             listing = fn.__listing__
             items = []
             if listing:
@@ -201,7 +224,8 @@ def resource_list(manager_cls, *, visibility="founder"):
 
 
 def _family(fn):
-    """`area-declaration` → `area`。给实例条目拼 `area-venture` 这样的 name。"""
+    """Converts a resource type like area-declaration into its short form
+area, used to build an instance entry's name, e.g. area-venture."""
     return (fn.__name_meta__ or "").split("-")[0]
 
 
@@ -213,20 +237,25 @@ def _listed(uri, name, title, priority, mime="application/json",
 
 
 def _visible(fn, visibility):
-    """`visibility="founder"` 的读面只给 founder。**不列 ≠ 无权限**,这里只管列不列。"""
+    """A read surface marked founder-only visibility is shown only to the
+founder. Not listed does not mean not permitted - this only governs
+whether it's listed."""
     return not (getattr(fn, "__visibility__", "scoped") == "founder"
                 and visibility != "founder")
 
 
-# ── ② 读:按 URI 派发 ────────────────────────────────────────────────────────
+# step two: reads, dispatched by URI
 
 def _read_kwargs(fn, visibility):
-    """`@read` 方法**声明了 `visibility` 参数才收得到它**(ADR 0103 A2 加)。
+    """A read method receives a visibility parameter only if it declares one.
 
-    goal 的读面不需要 visibility(裁剪与它无关),project 需要
-    (按 `exposure` 过滤行、对非 founder 抹掉 `description`/`members`)。
-    与其让所有读方法都被迫收一个多余参数,不如**按签名给** ——
-    同 `_visible()` 那条:能力由声明决定,不由基座假设。
+    Goal's own read surface has no need for visibility at all
+    (trimming doesn't apply to it); project does (filtering rows by
+    exposure, stripping description and members for a non-founder).
+    Rather than forcing every read method to accept a parameter it
+    doesn't need, this is given based on the declared signature - the
+    same rule used elsewhere: capability is decided by declaration, never
+    assumed by the base layer.
     """
     import inspect as _inspect
     if "visibility" in _inspect.signature(fn).parameters:
@@ -235,7 +264,8 @@ def _read_kwargs(fn, visibility):
 
 
 def read_uri(manager_cls, uri, *, visibility="founder"):
-    """把一个 URI 派给对应的 `@read` 方法,套上 MCP `contents` 外壳。"""
+    """Dispatches a URI to its matching read method, wrapping the result in
+the MCP contents envelope."""
     manager = manager_cls()
     for _name, fn in manager_cls.methods(kind="read"):
         if fn.__operation__.status != "implemented":
@@ -257,12 +287,14 @@ def read_uri(manager_cls, uri, *, visibility="founder"):
                for _n, other in manager_cls.methods(kind="read")
                if other.__operation__.status == "implemented"
                and getattr(other, "__address__", None) and not _is_template(other.__address__)):
-            continue                                   # 静态地址优先(goal://focus 不是 {goal})
+            continue                                   # a static address always
+            # takes priority (a focus address is not a template match)
         if not _visible(fn, visibility):
             raise ResourceNotFound(uri)
         try:
-            # 占位符按**出现顺序**依次传成位置参数 —— 方法签名
-            # (`surface_scoped(self, project, scope)`)与模板逐段对齐。
+            # placeholders are passed as positional arguments in the order
+            # they appear in the URI, aligned segment by segment with the
+            # method's own signature
             return _contents(uri, fn(manager, *match.groups(),
                                      **_read_kwargs(fn, visibility)),
                              fn.__mime__, fn.__audience__)
@@ -272,10 +304,12 @@ def read_uri(manager_cls, uri, *, visibility="founder"):
 
 
 def _contents(uri, payload, mime="application/json", audience=("assistant",)):
-    """与 `goal_resources._json()` 逐字节一致(`indent=2` · priority 0.8)。
+    """Matches an existing resources module's own JSON formatting byte for
+byte.
 
-    **非 JSON 的载荷原样返回**,不 `json.dumps` —— 把 markdown 塞进 JSON 字符串
-    再声明成 markdown,两边都错。
+    A non-JSON payload is returned unchanged, never re-encoded — stuffing
+    markdown into a JSON string and then declaring it as markdown would
+    be wrong on both sides.
     """
     text = (json.dumps(payload, ensure_ascii=False, indent=2)
             if mime == "application/json" else str(payload))
@@ -287,26 +321,35 @@ def _contents(uri, payload, mime="application/json", audience=("assistant",)):
     }]}
 
 
-# ── ③ 写:强制 + 契约 preflight + 审计 ──────────────────────────────────────
+# step three: writes — coercion, contract preflight, and auditing
 
 def coerce_args(manager_cls, fn, kwargs):
-    """把线上传来的字符串强制成域对象。
+    """Coerces a string received over the wire into a domain object.
 
-    `area: Area` → `Area.get("venture")`。**schema enum 已经挡住模型**,
-    这一层挡的是绕过 schema 的直调 —— 两层都要有(brief §G6 第 6 条用例)。
+    A typed field is resolved through its own lookup, for example
+    converting a plain string into the matching domain object. A schema
+    enum already blocks a model from sending an invalid value; this
+    layer blocks a direct call that bypasses the schema entirely — both
+    layers are needed.
     """
     import inspect
     import typing
     from domain import Citizen, CitizenError, CitizenNotFound
 
-    # ★ 2026-08-10:**先拒未知参数**,再谈强制。
-    # 少了这一步,多给一个形参之外的键(如给 `workitem_update` 传 `ledger`)会一路
-    # 走到 `fn(**args)` 才炸成 `TypeError`,而边界把 TypeError 当"运行期挂了" ——
-    # 于是「这个字段不可写」对外报成 `workitem-runtime-unavailable`,调用方去重试。
-    # 抛 `CitizenError` 才能被各域边界翻成 validation(同 026 §2 的 `_as_rejected`)。
+    # unknown parameters are rejected before coercion is even attempted.
+    # Without this step, an extra key beyond the declared parameters
+    # would sail all the way through to the actual function call before
+    # blowing up as a generic type error, and the boundary treats a
+    # generic type error as "the runtime is down" - so "this field isn't
+    # writable" would be misreported to the caller as a runtime
+    # unavailability, prompting a pointless retry. Raising the domain's
+    # own error type is what lets each domain boundary translate it into
+    # a proper validation failure instead.
     #
-    # 它同时是**声明层白名单的运行期那一半**:`@write(fields=)` 之外的字段进不了签名,
-    # 而签名之外的键到这里就被点名拒掉,不会被静默忽略。
+    # this is also the runtime half of the declaration-layer allowlist: a
+    # field outside the write decorator's own fields argument can't even
+    # bind to the signature, and a key outside the signature gets called
+    # out and rejected right here, never silently ignored
     accepted = {n for n, p in inspect.signature(fn).parameters.items() if n != "self"}
     if not any(p.kind == inspect.Parameter.VAR_KEYWORD
                for p in inspect.signature(fn).parameters.values()):
@@ -345,13 +388,15 @@ def _citizen_of(annotation):
 
 def call_write(manager_cls, name, kwargs, *, approval_ref=None,
                approval_choice=None, approval_source=None):
-    """跑一次**写族**操作:强制 → 契约 preflight → approval 上下文 → 审计。
+    """Runs one write-family operation: coerce, contract preflight, approval
+context, audit.
 
-    ⚠️ 收的是**全部写 kind**,不只是 `@write`。原来这里(与 `call_tool` 的分派)
-    只认 `kind == "write"`,于是 `@transition`/`@append`/`@document`/`@amend`
-    **整个绕过 mutation 契约** —— 没有 approval、没有审计回执。
-    goal/project 打样期只有 `@write`,所以没暴露;lane-b 的 `focus_update`
-    是 `@document`,是第一个撞上的(2026-08-10 · A3 G5 前发现)。
+    Accepts every write kind, not only the plain write kind. This and
+    the tool dispatch used to recognize only that one kind, so
+    transition/append/document/amend operations bypassed the mutation
+    contract entirely - no approval, no audit receipt. The pilot domains
+    only ever used the plain write kind, so this went undetected until a
+    document-kind operation elsewhere became the first to hit it.
     """
     writes = {n: f for n, f in manager_cls.methods() if f.__operation__.writes_truth}
     if name not in writes:
@@ -365,7 +410,7 @@ def call_write(manager_cls, name, kwargs, *, approval_ref=None,
 
 def call_tool(manager_cls, name, kwargs, *, approval_ref=None,
               approval_choice=None, approval_source=None):
-    """按 `OperationSpec.kind` 派发一个无地址工具。"""
+    """Dispatches an addressless tool by its operation kind."""
     methods = dict(manager_cls.methods())
     if name not in methods:
         raise KeyError("%s 没有 operation %s" % (manager_cls.__name__, name))
@@ -381,35 +426,45 @@ def call_tool(manager_cls, name, kwargs, *, approval_ref=None,
     return manager_cls().invoke(name, **args)
 
 
-# ── ④ 注册进 FastMCP ────────────────────────────────────────────────────────
+# step four: registering into the MCP framework
 
 def register_tools(mcp, manager_cls, *, io, only=None, inject=None,
                    guard=None, on_error=None):
-    """把写族(与无地址的读/编译)注册成 MCP tool。工具名 = 方法名。
+    """Registers the write family (plus addressless reads/compiles) as MCP
+tools. Tool name equals method name.
 
-    三个可选钩子,都是**横切安全边界**(ADR 0091 一族)——
-    它们属 brain-mcp 不属公民,所以留在这一层,由注册方按域给:
+    Three optional hooks, all cross-cutting security boundaries — they
+    belong to brain-mcp, not to any citizen, so they stay at this layer
+    and are supplied per domain by whoever registers it:
 
-    `inject={参数名: () -> 值}`
-        宿主注入的参数(`OperationSpec.injected` 声明的那些)。调用时求值,
-        **覆盖线上传来的同名值** —— 这正是它的意义:`created_by_ref` 由部署拓扑
-        与请求身份决定,不由调用方指定。能指定别人 = 能替别人建活。
+    inject maps a parameter name to a value-producing function, for a
+    host-injected parameter declared by the operation's own injected
+    list. Evaluated at call time, and it overrides any same-named value
+    received over the wire — that's the entire point: something like a
+    creator reference is decided by deployment topology and request
+    identity, never specified by the caller. Being able to name someone
+    else there would mean being able to create work on their behalf.
 
-    `guard=(name, kwargs) -> None`
-        调用前的域级闸,不满足就 raise。workitem 的归属检查
-        (「这件活是不是你的」)就是它 —— 那是**租户不变式**,不是字段约束,
-        `Citizen.check()` 判不了它(它不知道"你"是谁)。
+    guard is a domain-level check run before the call, raising if
+    unsatisfied. A WorkItem's own ownership check ("is this yours") is
+    exactly this kind of hook — a tenancy invariant, not a field
+    constraint, and the citizen's own generic check can't judge it since
+    it has no notion of who "you" are.
 
-    `on_error=(exc) -> dict`
-        出境错误整形。workitem 面的既有约定是**返回** `{"ok": False, "error": …}`
-        而不是抛 —— 不整形就等于换掉了那个约定。给 None 则原样抛(goal/project 的现状)。
+    on_error reshapes an outgoing error. An existing WorkItem-surface
+    convention returns a structured failure object rather than raising —
+    skipping this reshaping would silently break that convention. Passing
+    none lets the error propagate unchanged, the current behavior for
+    goal and project.
     """
     specs = tool_specs(manager_cls, only=only)
-    # ★ 先把**不需要 pydantic** 的那半闸跑完,再逐个绑。
-    #   `_bind_tool` 里 `_mcp_signature` 会 import pydantic,于是在没装它的机器上
-    #   任何契约错都表现成 ModuleNotFoundError —— **看不见自己的红**
-    #   (2026-08-10 · A-2 G5 实际发生,lane-b 在 025 抓到)。
-    #   契约判断与运行时依赖分开,判断就能处处跑。
+    # the half of the gate that needs no dependency runs entirely first,
+    # before anything is bound. Building the actual MCP signature imports
+    # an optional dependency, so on a machine without it, any contract
+    # error would instead present as a plain module-not-found error -
+    # making a real failure invisible as itself, something that actually
+    # happened once in practice. Separating contract judgment from
+    # runtime dependency lets the judgment run everywhere
     check_injection(manager_cls, inject, only={s["name"] for s in specs})
     registered = []
     for spec in specs:
@@ -419,13 +474,17 @@ def register_tools(mcp, manager_cls, *, io, only=None, inject=None,
 
 
 def check_injection(manager_cls, inject=None, *, only=None):
-    """注入契约:**未被满足的需求要抛,用不上的供给不抛**。
+    """The injection contract: an unmet requirement raises, an unused supply
+never does.
 
-    `inject` 是整个 manager 共用的一张**供给表**,`injected=` 是每个方法的**需求**。
-    一个域里只有部分方法要调用者身份是常态(workitem 的 create 要,
-    update/accept/cancel 不要 —— 它们已经有 key 定位了)。
+    inject is one supply table shared across the whole manager;
+    injected is each method's own requirement. It's routine for only
+    some methods in a domain to need the caller's identity — a create
+    operation typically does, while update/accept/cancel typically don't,
+    since they already locate their target by key.
 
-    纯声明层判断,**不 import pydantic** —— 所以它在任何机器上都跑得动。
+    A pure declaration-layer check, importing no optional dependency, so
+    it runs on any machine.
     """
     problems = []
     for name, fn in manager_cls.methods():
@@ -442,7 +501,8 @@ def check_injection(manager_cls, inject=None, *, only=None):
 
 
 def _runtime_annotation(fragment):
-    """JSON Schema 片段 → FastMCP/Pydantic 真正消费的类型注解。"""
+    """Converts a JSON Schema fragment into the type annotation the MCP
+framework actually consumes."""
     import typing
 
     enum = fragment.get("enum")
@@ -478,16 +538,17 @@ def _runtime_annotation(fragment):
 
 
 def _mcp_signature(fn, input_schema):
-    """方法签名 → **MCP 面**的签名。
+    """Converts a method's own signature into the MCP surface's signature.
 
-    三处改写(每一处都承重):
-      · 去掉 `self`
-      · 从同一份 inputSchema 生成 Literal / Annotated 约束
-      · 追加 approval 三元组与 `ctx`
+    Three rewrites, each load-bearing: drops self; generates literal and
+    annotated constraints from the same input schema; and appends the
+    approval triplet plus a context parameter.
 
-    ⚠️ FastMCP 从 `inspect.signature()` + `get_type_hints()` 建 inputSchema,
-    所以包装函数**必须带真签名**;`**kwargs` 会让它生成一个空 schema(静默的、
-    只有连上真客户端才会发现的那种坏)。
+    The framework builds its own input schema by inspecting the wrapper
+    function's real signature, so the wrapper must carry a genuine
+    signature - a generic keyword-arguments signature would produce an
+    empty schema, the kind of silent failure only discovered once a real
+    client connects.
     """
     import inspect as _inspect
     import typing
@@ -523,15 +584,19 @@ def _mcp_signature(fn, input_schema):
 
 def _bind_tool(mcp, manager_cls, spec, io, *, inject=None, guard=None, on_error=None):
     name = spec["name"]
-    # `inject` 是**整个 manager 共用的一张供给表**,`injected=` 是**每个方法的需求**。
-    # 判据方向:**未被满足的需求要抛,用不上的供给不抛** ——
-    # 一个域里只有部分方法要调用者身份是常态(workitem 的 create 要,
-    # update/accept/cancel 不要,它们已经有 key 定位了)。
+    # inject is one supply table shared across the whole manager;
+    # injected is each method's own requirement. The criterion runs one
+    # direction only: an unmet requirement raises, an unused supply never
+    # does — it's routine for only some methods in a domain to need the
+    # caller's identity, since some already locate their target by key.
     #
-    # ⚠️ 我第一版把方向写反了(供给里有方法没声明的 → 抛),于是同一张表喂给四个工具时
-    # 三个当场炸(2026-08-10 · lane-b handoff 025 抓到)。这台机器没有 pydantic,
-    # `_bind_tool` 走到 `_runtime_annotation` 就先 ModuleNotFoundError 了 ——
-    # **我看不见自己的红**,那正是交接槽存在的理由。
+    # an earlier version had this backwards, raising whenever the supply
+    # table offered something a method hadn't declared, so feeding the
+    # same table to four tools broke three of them immediately. On a
+    # machine without the optional dependency, the actual failure
+    # surfaced first as a plain module-not-found error before ever
+    # reaching the real check - a failure invisible as itself, exactly
+    # the reason a written handoff record exists
     declared = set(getattr(dict(manager_cls.methods())[name].__operation__,
                            "injected", ()) or ())
     supplied = {k: v for k, v in (inject or {}).items() if k in declared}
@@ -541,7 +606,7 @@ def _bind_tool(mcp, manager_cls, spec, io, *, inject=None, guard=None, on_error=
                     for k in ("approval_ref", "approval_choice", "approval_source")}
         kwargs.pop("ctx", None)
         for param, supply in supplied.items():
-            kwargs[param] = supply()          # ★ 覆盖,不是 setdefault
+            kwargs[param] = supply()          # overrides unconditionally, never setdefault
         try:
             if guard is not None:
                 guard(name, kwargs)
@@ -556,18 +621,19 @@ def _bind_tool(mcp, manager_cls, spec, io, *, inject=None, guard=None, on_error=
 
     signature, annotations = _mcp_signature(dict(manager_cls.methods())[name],
                                              spec["inputSchema"])
-    tool.__name__ = name                      # ★ FastMCP 在 decoration 时读它
+    tool.__name__ = name                      # the framework reads this at decoration time
     tool.__qualname__ = name
     tool.__doc__ = spec["description"]
     tool.__signature__ = signature
     tool.__annotations__ = annotations
-    mcp.tool()(tool)                          # 与既有 *_api.register 同款调用形状
+    mcp.tool()(tool)                          # the same call shape used
+    # by every existing capability module's own registration
     return name
 
 
 def register_resources(mcp, manager_cls, *, io, principal=None, role=None,
                        cockpit_principals=None):
-    """把有地址的 `@read` 注册成 MCP resource。"""
+    """Registers an addressed read method as an MCP resource."""
     if not hasattr(mcp, "resource"):
         raise RESOURCE.ResourceSurfaceUnavailable(
             "FastMCP instance has no .resource(); %s resources cannot be registered."
@@ -597,15 +663,17 @@ def register_resources(mcp, manager_cls, *, io, principal=None, role=None,
 
 
 def _bind_resource(mcp, address, read, io):
-    """注册一条 resource。模板型的 handler **必须带与模板变量同名的真参数** ——
-    FastMCP 靠签名把 URI 里的段绑给参数。"""
+    """Registers one resource. A template's handler must carry real parameters
+    matching the template's own variable names — the framework binds a
+    URI's segments to parameters by signature."""
     import inspect as _inspect
 
     if _is_template(address):
         params = _template_params(address)
 
         async def handler(*args, **kwargs):
-            # FastMCP 可能按名给、也可能按位给;两种都收,再按模板顺序回填成完整 URI。
+            # the framework may pass arguments by name or by position; both
+            # are accepted, then reassembled into the full URI in template order
             values = [kwargs[name] if name in kwargs else args[index]
                       for index, name in enumerate(params)]
             return await io(read, _fill(address, values))
