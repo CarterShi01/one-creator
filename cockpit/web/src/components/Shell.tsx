@@ -35,10 +35,10 @@ import { linkMessagesToWorkItems } from "../message-links";
 import { executeUiAction } from "../actions/registry";
 
 /**
- * CockpitShell:CSS grid 外壳,顶栏 + 左栏(220px)+ 主区 + **常驻对话栏**。
- * 契约:one-creator docs/briefs/oc-cockpit-frontend-v2-spec-and-plan.md §4。
+ * CockpitShell: the CSS grid shell — top bar, left column, main area.
  *
- * M6 起数据来自 `GET /api/cockpit`(离线开发走 fixture,见 useSnapshot)。
+ * Data comes from a live cockpit API endpoint (offline development uses the
+ * fixture, see useSnapshot).
  */
 export function Shell({
   user,
@@ -52,33 +52,42 @@ export function Shell({
   onLogout: () => void;
 }) {
   /*
-   * ADR 0091:座舱侧不再按身份分能力,所以这里原本的 `const partner = …` 没了。
-   * `principal.kind` 本身**仍然保留**(0091 §6.4.1)—— 它的唯一剩余用途是给
-   * **token 签发**把门(那是 0091 之后仅剩的一条不对称),不再决定 UI 摆什么。
-   * 用户之间的隔离在数据侧:私域按 principal 出快照 + 归属行级过滤。
+   * The cockpit no longer splits capability by identity, so the earlier
+   * partner-role branch is gone. `principal.kind` itself is still kept —
+   * its only remaining use is gating token issuance, the one asymmetry left
+   * after that change, no longer deciding what the UI shows. Isolation
+   * between users lives on the data side: the private side emits a snapshot
+   * scoped and row-filtered by principal.
    */
   const { theme, toggle: toggleTheme } = useTheme();
   const { density, toggle: toggleDensity } = useDensity();
-  // 视图存在地址栏里(?v=team),不在组件内存里 —— 可收藏、可分享、后退键不再退出应用
+  // the view lives in the address bar, not component memory — bookmarkable,
+  // shareable, and back no longer exits the app
   const [active, setActive] = useView();
   const [mapKind, setMapKind] = useMapView();
   const [paletteOpen, setPaletteOpen] = useState(false);
   const [composer, setComposer] = useState<ComposerDraft | null>(null);
-  // 创建器不再是全局开关,而是"哪个页面叫的它" —— kind 由调用方定,弹窗不再反问一遍。
+  // the creator is no longer a global toggle but "whichever page invoked
+  // it" — kind is set by the caller, so the dialog never asks again
   const [createKind, setCreateKind] = useState<CreationKind | null>(null);
   /*
-   * 看板上被点开的那张卡。**不进 URL**:它是一次性的操作抽屉,不是视图位置 ——
-   * 与 `WorkItemDetail` / `RunDetail` 里的 `selectedCard` 同一套做法,不另立门户。
-   * 要带 `board`,因为卡详情端点认的是 `board + id`,只有 id 打不开。
+   * The card opened from the board. Not placed in the URL: it is a one-off
+   * action drawer, not a view position, the same treatment as the analogous
+   * selected-card state elsewhere — no separate URL scheme for it. It
+   * carries `board` because the card-detail endpoint keys on board + id; id
+   * alone cannot open it.
    *
-   * ⚠️ 与那两处有个**关键差别**:它们的 `selectedCard` 是组件内 state,组件一卸载就没了;
-   *    而 Shell 从不卸载。只把渲染挂在 `active === "runs"` 上**不够** —— 切走再切回来
-   *    (或按浏览器后退再前进)会凭空弹出上次点的那张卡。所以下面显式清。
+   * A key difference from those other cases: their selected-card state is
+   * component-local and disappears when the component unmounts, while Shell
+   * never unmounts. Gating render on the active view alone is not enough —
+   * navigating away and back (or browser back then forward) would pop the
+   * last-opened card back up out of nowhere. Hence the explicit clear below.
    */
   const [boardCard, setBoardCard] = useState<{ board: string; cardId: string } | null>(null);
   const { status, snapshot, error, reload, offline } = useSnapshot();
 
-  // 时间维度:把每份快照的几个标量记在本机,让"在变好还是变坏"有处可答(见 trend.ts 的自限)
+  // the time dimension: a few scalars from each snapshot are kept locally,
+  // giving "getting better or worse" somewhere to be answered
   const trend = useTrend(snapshot);
 
   const attention = useMemo(
@@ -87,9 +96,11 @@ export function Shell({
   );
 
   /*
-   * 消息 ↔ 工作项的双向指针。**在前端派生**,不让后端多发一个字段:
-   * 两条清单已经在同一份快照里,链接是它们的纯函数;而且 web 只看得到
-  * **已被裁剪过**的 messages 与 workitems —— 裁剪由私域按 principal 出快照时完成(ADR 0091)。
+   * The bidirectional pointer between messages and work items. Derived on
+   * the frontend rather than adding a backend field: both lists already
+   * live in the same snapshot, and the link is a pure function of them —
+   * and the web layer only ever sees messages and work items already
+   * filtered by principal at snapshot time.
    */
   const messageLinks = useMemo(
     () => linkMessagesToWorkItems(
@@ -98,9 +109,11 @@ export function Shell({
     [snapshot],
   );
 
-  // 意图撰写器要选"写到哪个项目的记忆",项目清单只有快照里有。
-  // `board` 是给历史抽屉的项目筛选用的:回执可能只挂 `kanban://<board>/` 而没有
-  // `project://` —— 没有这层映射,那些回执会被判成「无项目」。
+  // the intent composer needs to pick which project's memory to write to,
+  // and the project list only exists in the snapshot. `board` is for the
+  // history drawer's project filter: a receipt may carry only a board
+  // reference and no project reference — without this mapping, such
+  // receipts would be judged as belonging to no project
   const projectOptions = useMemo(
     () =>
       (snapshot?.projects ?? [])
@@ -109,10 +122,11 @@ export function Shell({
     [snapshot],
   );
 
-  // 当前选中项 —— 对话栏的上下文之一。两个参数各管一半:
-  //   `sel`  团队/基建频道的详情抽屉 · `area` 目标频道展开的那个领域
-  // 从 URL 读而不是从组件内存提上来:选中态本来就住在地址栏(可深链可后退),
-  // 再建一份就是第二处真相。
+  // the current selection, part of the conversation's context. Two
+  // params each cover half: sel for the team/infra channel's detail
+  // drawer, area for the goal channel's expanded area. Read from the URL
+  // rather than lifted from component memory — selection state already
+  // lives in the address bar, and a second copy would be a second truth
   const [selected] = useParam("sel");
   const [areaParam] = useParam("area");
   const [objectParam] = useParam("obj");
@@ -120,7 +134,8 @@ export function Shell({
   const [runParam] = useParam("run");
   const [workitemParam] = useParam("workitem");
   const [legacyTaskParam] = useParam("task");
-  /** 只用来在离开看板分辨率时关掉卡抽屉 —— 看板本身的参数解析在 WorkItemsDomain 里。 */
+  /** Used only to close the card drawer on leaving the board resolution —
+  the board's own param parsing lives in WorkItemsDomain. */
   const [boardViewParam] = useParam("bv");
   const setParams = useParamBatch();
 
@@ -164,14 +179,16 @@ export function Shell({
   };
 
   /*
-   * ⌘K / Ctrl+K → **跳到行动面**(座舱唯一的 bot 入口,ADR 0088)。
+   * Cmd/Ctrl+K jumps to the action plane, the cockpit's sole bot entry point.
    *
-   * ★ 它原先是"聚焦右侧常驻对话栏"。ChatRail 随 ADR 0088 删除后,
-   *   这个快捷键没有第二个会话面可去了 —— 于是它退化成一次确定性导航。
-   *   保留按键本身是因为肌肉记忆比实现活得久:改成"什么都不做"最糟。
+   * It used to focus a persistent chat rail. With that rail removed, this
+   * shortcut has nowhere else to go and has degraded into plain
+   * deterministic navigation. The keybinding itself is kept because muscle
+   * memory outlives implementation — making it do nothing would be worse.
    *
-   * ⌘P → 导航 palette。两个键的分工没变,而且现在更干净:
-   *   **两个都是零模型的确定性导航**,谁都不会等模型、不会计配额。
+   * Cmd/Ctrl+P opens the navigation palette. The split between the two keys
+   * is unchanged and now cleaner: both are zero-model deterministic
+   * navigation, neither ever waits on a model or spends quota.
    */
   useEffect(() => {
     function onKeyDown(e: KeyboardEvent) {
@@ -190,16 +207,20 @@ export function Shell({
   }, [setActive]);
 
 
-  // 换频道、或离开看板分辨率,就丢掉抽屉的选中卡。见 `boardCard` 声明处那段 ⚠️ ——
-  // Shell 不卸载,不显式清就会在切回来时凭空弹窗(抽屉是 aria-modal,
-  // 开着的时候连左栏都点不动,所以人唯一的出路是浏览器后退 —— 那条路必须干净)。
+  // switching channels, or leaving the board resolution, drops the drawer's
+  // selected card — see the note where boardCard is declared: Shell never
+  // unmounts, so without an explicit clear the card would pop back up out
+  // of nowhere on return (the drawer is aria-modal, blocking even the left
+  // column while open, so a person's only way out is browser back — that
+  // path must be clean)
   useEffect(() => {
     const params = new URLSearchParams(window.location.search);
     if (params.get("v") !== "runs" || params.get("bv") !== "board") setBoardCard(null);
   }, [active, boardViewParam]);
 
   if (status === "loading") return <ShellSkeleton />;
-  // 从没拿到过快照才整屏报错;拿到过就继续显示旧的 + 顶栏的过期提示(§6)
+  // a full-screen error only for never having received a snapshot; once one
+  // has been received, keep showing the stale one plus a top-bar staleness notice
   if (!snapshot || !attention) return <ShellError message={error ?? "未知错误"} onRetry={reload} />;
 
   const selectedRun = snapshot.runs?.find((run) => runKey(run) === runParam) ?? null;
@@ -212,7 +233,8 @@ export function Shell({
   const openWorkItemById = (id: string) => {
     setParams({ v: "workitem", workitem: id, task: null, run: null, wi: null }, { replace: false });
   };
-  /** 从运行页带着作用域去收件箱。运行页的 st/hold 不跟着跑 —— 它们是另一面的坐标。 */
+  /** Carries scope from the run page into the inbox; the run page's own
+  state/hold params do not carry over, since they belong to a different plane. */
   const openMessagesForWorkItem = (id: string) => {
     setParams(
       { v: "home", wi: id, st: null, hold: null, workitem: null, task: null, run: null, obj: null },
@@ -224,17 +246,23 @@ export function Shell({
   };
 
   return (
-    // h-screen 而非 min-h-screen:外壳必须**被视口钉死**,主区才会内部滚动。
-    // 用 min-h 的话外壳会被内容撑高、整页跟着滚,于是 sticky 的左栏只覆盖第一屏,
-    // 往下一滚就露出页面底色 —— 那道白到灰的断口正是"排版碎了"的观感来源。
+    // fixed to the viewport height rather than min-height: the shell must be
+    // pinned to the viewport so the main area scrolls internally. A
+    // min-height shell would grow with content and scroll the whole page,
+    // leaving the sticky left column covering only the first screen and
+    // exposing the page background below it — that visible seam is what
+    // "the layout broke" looks like.
     //
-    // data-chat 提到最外层:频道内的详情抽屉要根据它降级成覆盖式(见 index.css),
-    // 而那些抽屉渲染在主区里 —— 标记必须在它们的祖先上。
+    // the chat-mode marker is lifted to the outermost element: channel
+    // detail drawers need it to downgrade into an overlay, and those
+    // drawers render inside the main area, so the marker must sit on an
+    // ancestor of theirs
     <div
       className="grid h-screen grid-rows-[auto_minmax(0,1fr)] overflow-hidden"
-      // ChatRail 删除后右侧不再有第三栏 —— 布局恒为 collapsed。
-      // 保留这个属性是因为 `index.css` 的多处 grid/drawer 规则挂在它上面;
-      // 一并清理 CSS 属于样式重构,不夹带进本次退役。
+      // with the chat rail removed there is no third column anymore, so
+      // this is always collapsed. The attribute stays because several
+      // grid/drawer rules in the stylesheet key off it; cleaning those up is
+      // a styling refactor, not part of this retirement
       data-chat="collapsed"
     >
       <TopBar
@@ -320,9 +348,12 @@ export function Shell({
               onOpenBoard={(id) => setParams(
                 { v: "runs", bv: "board", wib: id, workitem: null, task: null }, { replace: false },
               )}
-              // 回列表要把看板镜头**和作用域**一并清掉 —— `patchCurrentParams` 保留
-              // 未提及的键:漏清 `bv` 会落回看板;漏清 `wib` 会让列表顶上挂一条
-              // "只看工作项 X" 的横幅,而列表根本没按它筛 —— 那是界面在撒谎。
+              // returning to the list must clear both the board lens and the
+              // scope, since the param patcher preserves any key not
+              // mentioned — leaving the board-view param would fall back to
+              // the board, and leaving the scope param would leave a "only
+              // showing work item X" banner up while the list is not
+              // actually filtered by it, which is the UI lying
               onBack={() => setParams(
                 { v: "runs", workitem: null, task: null, bv: null, wib: null }, { replace: true },
               )}
@@ -359,22 +390,29 @@ export function Shell({
         </main>
 
         {/*
-          常驻对话栏(ChatRail)已随 ADR 0088 删除。
+          The persistent chat rail has been removed.
 
-          它当年不是妥协 —— action-plane §6 给过两条正当理由(导航天然全局、
-          canvas 需要宽空间)。但它跑在 **Panel 本地编排器**上,而那套整体退役了;
-          再造一个"窄栏版中继"等于把同一个会话面实现两遍。
-          于是「浮窗零写权限」这条边界也不再需要代码去守 —— 它被 ADR 0088 规则②
-          (bot 永不执行业务声明写)**结构性接管**了。
+          It was not a compromise at the time — navigation being naturally
+          global and the canvas needing width were both legitimate reasons
+          for it. But it ran on the local panel orchestrator, and that whole
+          layer was retired; rebuilding a narrow-rail relay version would
+          mean implementing the same conversation surface twice. The
+          zero-write-permission boundary on the floating panel no longer
+          needs code to enforce it either — it is structurally subsumed by
+          the rule that a bot never executes a business-declaration write.
 
-          问 OC 现在只有一个入口:行动面(`v=act`)那个中继 chat。
-          「升舱」这个概念也随之消失 —— 没有窄栏,就没有从窄栏升上去这回事。
+          Asking the system now has exactly one entry point: the relay chat
+          in the action plane. The notion of "promoting" a conversation
+          disappears along with it — with no narrow rail, there is nothing
+          to promote from.
         */}
       </div>
 
       {/*
-        看板卡抽屉 —— 只在运行页挂载:抽屉不是视图位置,离开这个频道它就该消失,
-        否则切回来会凭空弹出一张上次点的卡。写权限与其它两处一致。
+        the board card drawer, mounted only on the run page: the drawer is
+        not a view position, so it must disappear on leaving this channel,
+        or returning would pop the last-opened card back up out of nowhere.
+        Write permissions match the other two instances of this pattern.
       */}
       {active === "runs" && boardCard && (
         <BoardCardDrawer
