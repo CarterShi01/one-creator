@@ -2,25 +2,31 @@ import { useEffect, useRef, useState } from "react";
 import type { CardGraph, CardGraphNode } from "../types";
 
 /**
- * Card 执行子图 —— 移植自 hermes-webui fork 的 `static/kanban-graph.js`(自建，MIT 底座)。
+ * The card execution subgraph, ported from an earlier internal fork's
+ * kanban-graph module.
  *
- * 照搬的是**产品形态**，不是代码:原版是无构建的 vanilla JS + 全局 `window.*`，
- * 这里用 React + TS 重写，但保留它全部的信息设计:
- *   · 节点按状态着色，标签为「@role / 短标题」，悬停出全称;
- *   · 边 = `task_links`(parent → child = child 依赖 parent)，dagre 分层;
- *   · **跨角色交接边**虚线(两端 assignee 不同 —— 这是组织边界，不是技术边界);
- *   · **阻塞边**红色加粗(child 是 blocked);
- *   · **活跃交接边**金色 + 行军蚂蚁(child 在跑、parent 已完成/在跑 = 活正流过这条边);
- *   · **running 节点脉冲边框** —— 一眼看出此刻是谁在干。
+ * What was ported is the product form, not the code: the original was
+ * build-free vanilla JS with global state, rewritten here in React and TS
+ * but keeping its entire information design — nodes colored by status with
+ * an "@role / short title" label and full name on hover; edges from task
+ * links, dagre-layered, with a child depending on its parent; a dashed edge
+ * for a cross-role handoff, where the two ends have different assignees —
+ * an organizational boundary, not a technical one; a thick red edge for a
+ * blocked child; a gold animated edge for an active handoff, where the
+ * child is running and the parent is done or running, meaning work is
+ * actively flowing across that edge; and a pulsing border on a running node
+ * for an at-a-glance "who is working right now."
  *
- * 三条从原版继承的性能纪律(都不是可选的):
- *   ① **图库懒加载**:cytoscape + dagre 只在**首次渲染图**时才 import，
- *      只看列表的人一个字节都不付;
- *   ② **拓扑不变则增量更新**:只 patch data，不重建不重排 —— 保住缩放/平移;
- *   ③ **没有活跃元素就不开定时器**:没有 running/active 时动画循环根本不启动。
+ * Three performance disciplines inherited from the original, none optional:
+ * the graph library loads lazily, imported only on first render, so someone
+ * who only looks at the list pays nothing; an unchanged topology only
+ * patches data rather than rebuilding or re-laying-out, preserving the
+ * user's zoom and pan; and the animation loop never starts at all unless
+ * there is an active element to animate.
  */
 
-// 状态色板逐值照搬原版(它在明暗两套皮肤下都验证过)。
+// the status color palette is copied value-for-value from the original,
+// already validated in both light and dark themes
 const STATUS_COLOR: Record<string, string> = {
   triage: "#9aa0a6",
   todo: "#5b8def",
@@ -45,7 +51,9 @@ const STATUS_LABEL: Record<string, string> = {
   unknown: "未知",
 };
 
-/** 边在读屏里要说人话:用卡标题而不是 id。找不到就退回 id,不编。 */
+/** An edge must read in plain language to a screen reader: the card's
+ title, not its id. Falls back to the id if the title can't be found,
+ never fabricated. */
 function titleOf(graph: CardGraph, id: string): string {
   return graph.cards.find((card) => card.id === id)?.title ?? id;
 }
@@ -71,7 +79,8 @@ type CytoscapeFactory = (options: Record<string, unknown>) => CyInstance;
 
 let libsPromise: Promise<CytoscapeFactory> | null = null;
 
-/** 懒加载 + 注册 dagre。失败时清掉 promise，让下次进入可以重试。 */
+/** Lazily loads and registers dagre. Clears the promise on failure so the
+ next attempt can retry. */
 function ensureCytoscape(): Promise<CytoscapeFactory> {
   if (!libsPromise) {
     libsPromise = (async () => {
@@ -85,7 +94,9 @@ function ensureCytoscape(): Promise<CytoscapeFactory> {
           cytoscape.use(dagreMod.default ?? dagreMod);
           cytoscape.__ocDagre = true;
         } catch {
-          // 注册失败退回内置布局:图仍可读，只是不再分层。不因布局失败而整块空白。
+          // falling back to a built-in layout on registration failure keeps
+          // the graph readable, just unlayered — a layout failure should
+          // never blank the whole thing
         }
       }
       return cytoscape as CytoscapeFactory;
@@ -115,7 +126,9 @@ function buildElements(graph: CardGraph): Elements {
         id: card.id,
         full: title,
         role: card.assignee || "—",
-        // 画布上只放两行:@角色 + 短标题。全称留给悬停 —— 画布上塞长文字等于没文字。
+        // the canvas shows only two lines: @role and a short title, with the
+        // full name left to hover — cramming long text onto the canvas is
+        // the same as having no text
         glabel: (card.assignee ? `@${card.assignee}\n` : "") + short,
         status: card.status,
         running: card.status === "running" ? 1 : 0,
@@ -216,7 +229,8 @@ export function CardGraphView({
   onOpenCard,
 }: {
   graph: CardGraph;
-  /** 传出整个节点而不只是 id —— 调用方往往还需要 status/assignee 做后续判断。 */
+  /** Passes the whole node out, not just its id — a caller usually needs
+  status/assignee for follow-up decisions. */
   onOpenCard?: (card: CardGraphNode) => void;
 }) {
   const hostRef = useRef<HTMLDivElement | null>(null);
@@ -227,7 +241,8 @@ export function CardGraphView({
   const [failed, setFailed] = useState(false);
   openRef.current = onOpenCard;
 
-  // 单节点不是图，是一张卡 —— 画出来只是浪费读者的注意力。
+  // a single node is not a graph, it's a card — drawing it as a graph only
+  // wastes a reader's attention
   const renderable = graph.cards.length >= 2;
 
   useEffect(() => {
@@ -241,7 +256,8 @@ export function CardGraphView({
       }
     };
 
-    /** 只有真的存在活跃元素时才开循环 —— 静态图不该烧 CPU。 */
+    /** The loop starts only when an active element genuinely exists — a
+    static graph should never burn CPU. */
     const startAnimation = (cy: CyInstance) => {
       stopAnimation();
       const active = cy.edges("[active = 1]");
@@ -252,7 +268,7 @@ export function CardGraphView({
         dash = (dash + 1) % 100000;
         try {
           cy.batch(() => {
-            if (active.length) active.style("line-dash-offset", -dash); // 蚂蚁朝 target 走
+            if (active.length) active.style("line-dash-offset", -dash); // ants march toward the target
             if (running.length) running.style("border-width", 3 + 2 * (1 + Math.sin(dash / 3)));
           });
         } catch {
@@ -276,7 +292,8 @@ export function CardGraphView({
         .map((e) => e.data.id)
         .join(",")}`;
 
-      // 拓扑没变 → 只 patch data，保住用户当前的缩放与平移位置。
+      // unchanged topology only patches data, preserving the user's current
+      // zoom and pan
       if (cyRef.current && topo === topoRef.current) {
         const cy = cyRef.current;
         cy.batch(() => {
@@ -298,7 +315,7 @@ export function CardGraphView({
         try {
           cyRef.current.destroy();
         } catch {
-          /* 已经没了就算了 */
+          /* already gone, nothing to do */
         }
         cyRef.current = null;
       }
@@ -313,7 +330,8 @@ export function CardGraphView({
       });
       cyRef.current = cy;
       topoRef.current = topo;
-      // 回传原始节点对象而非 cytoscape 内部结构:调用方不应该被迫认识图库的类型。
+      // returns the raw node object rather than a graph-library internal —
+      // a caller should never be forced to learn the library's own types
       cy.on("tap", "node", (evt) => {
         const hit = graph.cards.find((card) => card.id === evt.target.id());
         if (hit) openRef.current?.(hit);
@@ -321,7 +339,7 @@ export function CardGraphView({
       try {
         cy.fit(undefined, 30);
       } catch {
-        /* 容器尚未量出尺寸时忽略 */
+        /* ignored while the container has not yet been measured */
       }
       startAnimation(cy);
     })();
@@ -332,7 +350,8 @@ export function CardGraphView({
     };
   }, [graph, renderable]);
 
-  // 只在卸载时销毁实例(上面的 effect 每次 graph 变都会跑，不能在那里销毁)。
+  // the instance is destroyed only on unmount — the effect above re-runs
+  // every time the graph changes, so destroying there would be wrong
   useEffect(
     () => () => {
       if (cyRef.current) {
@@ -370,10 +389,13 @@ export function CardGraphView({
       )}
 
       {/*
-        DOM 影子层 —— 不是为测试凑的,是这张图的**可访问性本体**。
-        cytoscape 画在 <canvas> 上:屏幕阅读器读不到、键盘 tab 不到、也无法用 DOM 定位。
-        canvas 只是给能看见的人的**快速通道**;下面这层才是所有人都能用的那份。
-        图库加载失败时它也照常在,所以依赖关系永远不会因为一个 CDN 抖动而彻底消失。
+        a shadow DOM layer, not added merely to satisfy tests — this is the
+        graph's actual accessibility substance. The canvas cannot be read by
+        a screen reader, tabbed to, or targeted by DOM locators; it is only
+        a fast path for someone who can see it, while this layer is the one
+        everyone can use. It stays present even if the graph library fails
+        to load, so dependency information never disappears entirely just
+        because a library failed to load.
       */}
       <ul className="oc-cardgraph-nodes" aria-label="图中的卡">
         {graph.cards.map((card) => (
@@ -383,8 +405,9 @@ export function CardGraphView({
               className={`oc-cardgraph-node oc-cardgraph-${card.status}`}
               style={{ borderLeftColor: STATUS_COLOR[card.status] ?? STATUS_COLOR.unknown }}
               onClick={() => onOpenCard?.(card)}
-              // 可访问名说的是**这个按钮会做什么**,不只是它是什么 ——
-              // 读屏用户听到的是"查看 Card 详情:xxx",而不是一串状态词。
+              // the accessible name says what this button does, not merely
+              // what it is — a screen reader user hears "view card detail:
+              // x," not a string of status words
               aria-label={`查看 Card 详情:${card.title}`}
               title={card.title}
             >
@@ -399,8 +422,10 @@ export function CardGraphView({
       </ul>
 
       {/*
-        边只对读屏与断言有意义(能看见的人直接看图),故 sr-only。
-        但**必须存在** —— 否则读屏用户拿到的是一堆孤立的卡,依赖关系整个丢了。
+        edges only matter to a screen reader and to assertions — a sighted
+        person reads the graph directly — so this is screen-reader-only, but
+        it must exist, or a screen reader user would get a pile of isolated
+        cards with all dependency information lost.
       */}
       <ul className="oc-sr-only" aria-label="依赖关系">
         {graph.links.map((link) => (
