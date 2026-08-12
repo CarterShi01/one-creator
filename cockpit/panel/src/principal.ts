@@ -15,11 +15,13 @@ export type Principal =
   | { kind: "partner"; id: string; projects: string[] };
 
 /**
- * 私域用户表里的一条账号(实施计划 W0)。panel 经 `user_authenticate` 拿到它。
+ * An account row from the private-side user table, obtained by the panel
+ * through an authentication call.
  *
- * `role` → `Principal.kind` 的映射是 1:1 的(owner→founder / member→partner),
- * 故这里**不新增第三套词汇**。ADR 会在 W5 把 `founder|partner` 整体改名成 `owner|member`,
- * 那是一次纯改名;现在改会和 `scopeCockpit` 的重写撞在一起。
+ * The mapping from role to Principal.kind is 1:1, so no third vocabulary is
+ * introduced here. A later rename to unify the two naming schemes is a pure
+ * rename and deliberately deferred, since doing it now would collide with
+ * the scoping rewrite.
  */
 export interface BrainUser {
   id: string;
@@ -35,23 +37,26 @@ export function kindToRole(kind: Principal["kind"]): BrainUser["role"] {
   return kind === "founder" ? "owner" : "member";
 }
 
-/** 用户表里的账号 + 它被授权的项目 → Principal。 */
+/** Combines a user-table account with its authorized projects into a Principal. */
 export function principalOf(user: BrainUser, projects: string[]): Principal {
   return user.role === "owner"
     ? { kind: "founder", id: user.id }
     : { kind: "partner", id: user.id, projects };
 }
 
-/** 签发一个由私域用户表背书的会话(与 env 那条腿并列,见 `authenticatePrincipal`)。 */
+/** Issues a session backed by the private-side user table, parallel to the
+ env-based login path. */
 export function issueBrainSession(user: BrainUser, cfg: LoginConfig): string {
   return issueClaims({ user: user.id, role: user.role, epoch: user.session_epoch }, cfg);
 }
 
 /**
- * 从会话 cookie 还原一个由私域用户表背书的 Principal。
+ * Restores a user-table-backed Principal from a session cookie.
  *
- * ★ **不做 epoch 校验** —— 那需要问大脑(当前 epoch 是多少),是一次 I/O。
- *   校验放在调用方(`server.ts`),它有缓存也有 async。这里保持纯函数,便于冒烟。
+ * No epoch validation here — that requires asking the private side for the
+ * current epoch, an I/O call. Validation belongs to the caller, which has
+ * both caching and async available; this stays a pure function for easy
+ * smoke testing.
  */
 export function brainPrincipalFromSession(
   token: string | null,
@@ -163,10 +168,13 @@ export function issuePrincipalSession(login: PrincipalLogin): string {
 }
 
 /**
- * WorkItem 的归属 —— 从 `created_by_ref` 取(它已在 egress 白名单里出境)。
+ * A WorkItem's owner, read from a field already cleared through the egress
+ * allowlist.
  *
- * ★ 刻意**不新增** `owner` 字段:归属信息本来就随资源过来了,再加一个就是第二真相源。
- * 取不出 → `null` = **无主**,消费端当"谁都不能操作"处理,**不猜**。
+ * Deliberately not adding a separate owner field: ownership already travels
+ * with the resource, and adding one would create a second source of truth.
+ * When it cannot be resolved, `null` means unowned, and a consumer treats
+ * that as "no one may act on it" — never guessed.
  */
 export function workItemOwner(item: { created_by?: string | null }): string | null {
   const ref = String(item.created_by ?? "");
@@ -176,50 +184,52 @@ export function workItemOwner(item: { created_by?: string | null }): string | nu
   return null;
 }
 
-/** 这条资源归不归 `principal`。无主 → 对谁都是 false。 */
+/** Whether this resource belongs to a principal. Unowned means false for everyone. */
 export function ownedBy(owner: string | null, principal: Principal): boolean {
   return owner !== null && owner === principal.id;
 }
 
 /**
- * 把一份读模型编译成某个 principal 该看到的样子(实施计划 W5)。
+ * Compiles a read model into what a given principal should see.
  *
- * ## 逐字段的规则来自 `contract/scoping.ts`,不来自这里
+ * The per-field rules come from a shared scoping table, not from this file.
+ * That table is keyed by every field of the snapshot type, so adding a
+ * snapshot field without also giving it a rule fails to compile — deliberate,
+ * since the easiest mistake in this kind of change is not writing something
+ * wrong but forgetting a whole tab, and a forgotten tab shows up as one user
+ * silently seeing another's data, not as an error. Rather than relying on
+ * memory to enumerate every channel, the type system is made to remember it.
  *
- * 那张表是 `Record<keyof CockpitSnapshot, …>` —— **快照加字段而不定规则会编译失败**。
- * 这一点是刻意的:这套改造最容易出的错不是某处写错,而是**漏掉一个标签页**,
- * 而漏掉的表现是「B 在某个页面看到了 A 的东西」,不报错。
- * 与其靠记忆穷举所有频道,不如让类型系统去记。
- *
- * ## 三条不变式
- *
- * 1. `shared`(team / infra)对**所有已认证用户**原样放行 —— 这就是创始人定的
- *    「除了 team infra 之外都按用户切」里的那个例外。
- * 2. `per-user` 的过滤**主要在私域完成**(W2/W3);这里是**纵深**,不是唯一防线。
- * 3. `derived`(projects / areas / goals)按可见项目收窄。
+ * Three invariants: shared fields (team, infra) pass through unchanged for
+ * every authenticated user — the one exception to "everything is scoped per
+ * user except team and infra"; per-user filtering happens mainly on the
+ * private side, and this layer is defense in depth, not the sole boundary;
+ * derived fields (projects, areas, goals) are narrowed to visible projects.
  */
 export function scopeCockpit(snapshot: CockpitSnapshot, principal: Principal): CockpitSnapshot {
   /*
-   * ADR 0091:**恒等。** 座舱侧不再按身份裁剪快照。
+   * Now an identity function: the cockpit no longer scopes the snapshot by
+   * identity itself.
    *
-   * ## 为什么这不是"放开数据"
+   * This is not loosening data access. Scoping always had two
+   * implementations: one on the private side, which builds a snapshot
+   * keyed to the principal and caches it per principal and board, and this
+   * one, which its own earlier comment already called defense in depth, not
+   * the sole boundary. A single cross-cutting rule replaced dozens of
+   * per-surface closed sets elsewhere, under the same discipline applied
+   * here: one truth keeps one implementation. What was removed is the
+   * redundant layer, not the boundary itself.
    *
-   * 裁剪本来就有两份实现,这里是**第二份**:
-   *   · 第一份在私域 —— `app/snapshot.py` 收 `principal` 出快照,
-   *     `app/http/cockpit_routes.py` 按 `(principal, board)` 分键缓存;
-   *   · 第二份是这里 —— 旧注释自己就写着「**这里是纵深,不是唯一防线**」。
+   * The function and its call sites are kept rather than deleted outright,
+   * since callers still use the scoped result for checks like "is this card
+   * in your snapshot" — those checks remain valid, since the snapshot is
+   * already principal-scoped, they just no longer need a second pass first.
+   * Keeping an identity function here means this change has exactly one
+   * semantic edit, easy to read and easy to revert.
    *
-   * 0091 用一条横切规则换掉 32 份面闭集,同一条纪律适用于这里:
-   * **同一份真相不留第二份实现**。删掉的是纵深那一层,不是边界本身。
-   *
-   * ## 为什么保留函数与调用点,而不是删干净
-   *
-   * 调用点拿到的 `scoped` 还在做 `boardCardVisible` / `cronJobVisible` 这类
-   * 「这张卡在不在你的快照里」的判断 —— 那些判断**仍然有效**(快照已按 principal 出),
-   * 只是不再需要先裁一遍。保留恒等函数让这次改动只有一处语义变化,可读也可 revert。
-   *
-   * ⚠️ 随之成为死代码的 `sanitizeProject` / `sanitizeWorkItem` 等**本轮不删** ——
-   * 面的塌缩与清单的清理分两步,同 `kernel/boundary/persona.py` 的处置。
+   * Helper functions that became dead code as a result are deliberately not
+   * removed this round — collapsing the surface and cleaning up the
+   * leftover helpers are two separate steps, same treatment as elsewhere.
    */
   void principal;
   return snapshot;
