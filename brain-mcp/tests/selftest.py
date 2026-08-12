@@ -1,21 +1,26 @@
 #!/usr/bin/env python3
-"""brain-mcp 卡面的**基础环路**红绿例 —— 隔离临时空间,不碰任何真板。
+"""Pass/fail cases for brain-mcp's **basic card loop** -- runs against an
+isolated temporary space and never touches a real board.
 
-跑的是 CC 每天要走的那条:`list_ready → get → 领 → 记进展 → 收卡`,外加 block 路径。
+Exercises the path CC walks every day: `list_ready -> get -> claim ->
+record progress -> close the card`, plus the block path.
 
-## 2026-08-11:夹具从 Hermes 迁到新执行面(ADR 0112)
+## Fixtures migrated from Hermes to the new execution surface
 
-被测的**业务语义没变**,变的只有夹具与三个动作的落点:
+The **business semantics under test haven't changed**; only the fixtures
+and where three actions land have:
 
-| 原来(Hermes) | 现在(新执行面) | 为什么 |
+| Before (Hermes) | Now (new execution surface) | Why |
 |---|---|---|
-| `kb.create_task` + `db_path=` | `B.init_unit` + `B.create_graph` | 卡的真相源换成 Backlog markdown(ADR 0110) |
-| `K.claim`(ready→running) | `LEASE.acquire`(拿租约) | 「在飞」是**租约**的事,卡状态不变(ADR 0110 §⑨);`claim` 已删 |
-| `K.comment` | `card_mailbox.write_notes` | 评论被四条边取代:进展→NOTES、发现→FINDING |
-| `K.complete(...)` | `K.complete(..., holder=, expected_run_id=)` | 写闸从 Hermes 的 run-id 列比对换成 `oc.db` 租约(法则 2) |
+| `kb.create_task` + `db_path=` | `B.init_unit` + `B.create_graph` | the card's source of truth moved to Backlog markdown |
+| `K.claim` (ready->running) | `LEASE.acquire` (take a lease) | "in flight" is now a **lease** concern; the card's own status doesn't change; `claim` has been removed |
+| `K.comment` | `card_mailbox.write_notes` | comments were replaced by four typed edges: progress -> NOTES, finding -> FINDING |
+| `K.complete(...)` | `K.complete(..., holder=, expected_run_id=)` | the write gate moved from comparing against Hermes's run-id list to an `oc.db` lease |
 
-「重复 claim 被拒」那条**没有丢**,只是判据换了源:原来问"卡是不是已经 running",
-现在问"租约是不是已经在别人手上" —— 同一件事,新的权威。
+The "duplicate claim gets rejected" guarantee **hasn't been lost**, only
+the check moved to a new source: it used to ask "is the card already
+running," now it asks "is the lease already held by someone else" -- same
+guarantee, new authority.
 """
 import os
 import shutil
@@ -23,8 +28,8 @@ import sys
 import tempfile
 
 HERE = os.path.dirname(os.path.abspath(__file__))
-sys.path.insert(0, os.path.dirname(HERE))  # restructure: tests/ → brain-mcp 根(import _paths 解析)
-import _paths  # noqa: F401,E402  (restructure: 子目录入 sys.path)
+sys.path.insert(0, os.path.dirname(HERE))  # restructure: tests/ -> brain-mcp root (so `import _paths` resolves)
+import _paths  # noqa: F401,E402  (restructure: puts subdirectories on sys.path)
 
 import backlog_backend as B  # noqa: E402
 import card_mailbox as MAILBOX  # noqa: E402
@@ -75,7 +80,7 @@ def main():
     check("get 返回卡详情(title/assignee/body)",
           g.get("assignee") == "dev" and "X" in g.get("title", "") and g.get("body"))
 
-    # --- own(领 = 拿租约,不是把卡写成 running)---
+    # --- claim (claiming = taking a lease, not writing the card to running) ---
     c = LEASE.acquire(BOARD, t1, "u1/cc-a", "run-1")
     check("领卡:拿到租约", c.get("ok"), str(c))
     check("★ 领卡**不改卡状态** —— 在飞是租约的事,不是卡上的字段",
@@ -83,15 +88,18 @@ def main():
     c2 = LEASE.acquire(BOARD, t1, "u1/cc-b", "run-2")
     check("别的手重复领被拒(租约排他)", not c2.get("ok"), str(c2))
 
-    # --- progress(评论 → NOTES 边)---
-    # ⚠️ 卡信箱按 `(project, unit)` 取参,不是 `"<project>/<unit>"` 那个 board slug ——
-    #    它在 execution 域的下面一层,那里没有"板"这个概念。
+    # --- progress (comment -> NOTES edge) ---
+    # card_mailbox takes (project, unit) as separate arguments, not the
+    #    "<project>/<unit>" board slug -- it sits one layer below the
+    #    execution domain, where "board" isn't even a concept.
     cm = MAILBOX.write_notes(P, U, t1, "u1/cc-a", "run-1", "进展:接口骨架完成,跑了测试")
     check("进展写进 NOTES 边", cm.get("ok"), str(cm))
     check("NOTES 可读回", "骨架" in (MAILBOX.edges(P, U, t1).get("NOTES") or ""))
-    # ⚠️ 信箱的写闸是**抛** `WriteRefused`,不是返回 `ok:False` —— 与 `kanban_tools`
-    #    那边"返回拒绝 payload"不同。这条差异本身值得钉住:调用方按错的那种去接就会
-    #    要么吞掉异常、要么等一个永远不来的 `ok:False`。
+    # The mailbox's write gate **raises** `WriteRefused`, it does not
+    #    return `ok:False` -- unlike `kanban_tools`, which returns a
+    #    rejection payload. This difference is itself worth pinning down:
+    #    a caller that expects the wrong shape will either swallow the
+    #    exception or wait forever for an `ok:False` that never comes.
     try:
         MAILBOX.write_notes(P, U, t1, "u1/cc-b", "run-2", "我不持有这张卡")
         refused = None
@@ -99,7 +107,7 @@ def main():
         refused = str(error)
     check("★ 不持租约的手写不进 NOTES(信箱与卡共用同一个定序点)", refused, refused)
 
-    # --- finish(两段式:先判租约,再写卡)---
+    # --- finish (two-phase: check the lease first, then write the card) ---
     cp = K.complete(t1, result="PR #123: 实现完成", summary="done", board=BOARD,
                     holder="u1/cc-a", expected_run_id="run-1")
     check("complete → done", cp.get("ok"), str(cp))
@@ -123,7 +131,7 @@ def main():
     check("done/blocked 不再出现在 ready 队列", t1 not in ids2 and t2 not in ids2,
           f"{len(ids2)} ready")
 
-    # --- list by status(CC 撞过的缺口:blocked / all,不只 ready)---
+    # --- list by status (a gap CC actually hit: blocked / all, not just ready) ---
     blocked_ids = [c["id"] for c in K.list_cards(status="blocked", board=BOARD)["cards"]]
     check("list_cards(status=blocked) 含被 block 的卡", t2 in blocked_ids, str(blocked_ids))
     done_ids = [c["id"] for c in K.list_cards(status="done", board=BOARD)["cards"]]
