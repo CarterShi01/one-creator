@@ -1,0 +1,114 @@
+{
+  "ok": true,
+  "file": "storage://work.runtime-db#workitem",
+  "ref": "workitem://oc-e2e-demo/wi_766ad84098005728ba268072676c9dae",
+  "created": true,
+  "deduped": false,
+  "entry": {
+    "schema_version": 1,
+    "id": "wi_766ad84098005728ba268072676c9dae",
+    "project_ref": "project://oc-e2e-demo",
+    "title": "R7 isolation probe 2",
+    "objective": "e2e R7",
+    "goal_refs": [],
+    "success_criteria": [
+      "e2e Runner 轴探针完成且可被观测到终态"
+    ],
+    "constraints": [],
+    "ledger": [],
+    "labels": {
+      "kind": "automation",
+      "intent": "build",
+      "source": "founder",
+      "impact": "low",
+      "urgency": "normal",
+      "risk": "low",
+      "horizon": "this-cycle",
+      "tags": [
+        "e2e-runner-axis"
+      ]
+    },
+    "context": {
+      "root_ref": "work://oc-e2e-demo/wi_766ad84098005728ba268072676c9dae-r7-isolation-probe-2",
+      "revision": null
+    },
+    "execution_policy": {
+      "allowed_hand_refs": [
+        "hand://cc-core"
+      ],
+      "preferred_hand_refs": [],
+      "coordinator_role_ref": null,
+      "required_role_refs": [],
+      "allowed_role_refs": [],
+      "workflow_ref": null
+    },
+    "runtime": {
+      "board_ref": "kanban://oc-e2e-demo/wi_766ad84098005728ba268072676c9dae-r7-isolation-probe-2",
+      "root_card_ref": null,
+      "binding_state": "pending",
+      "last_error": null
+    },
+    "artifact_index_ref": null,
+    "status": "active",
+    "created_by_ref": "principal://founder",
+    "planner_ref": null,
+    "autonomy": "mode-a",
+    "created_at": "2026-08-12T18:34:37.226Z",
+    "updated_at": "2026-08-12T18:34:37.226Z",
+    "revision": 1
+  },
+  "workitem": {
+    "schema_version": 1,
+    "id": "wi_766ad84098005728ba268072676c9dae",
+    "project_ref": "project://oc-e2e-demo",
+    "title": "R7 isolation probe 2",
+    "objective": "e2e R7",
+    "goal_refs": [],
+    "success_criteria": [
+      "e2e Runner 轴探针完成且可被观测到终态"
+    ],
+    "constraints": [],
+    "ledger": [],
+    "labels": {
+      "kind": "automation",
+      "intent": "build",
+      "source": "founder",
+      "impact": "low",
+      "urgency": "normal",
+      "risk": "low",
+      "horizon": "this-cycle",
+      "tags": [
+        "e2e-runner-axis"
+      ]
+    },
+    "context": {
+      "root_ref": "work://oc-e2e-demo/wi_766ad84098005728ba268072676c9dae-r7-isolation-probe-2",
+      "revision": null
+    },
+    "execution_policy": {
+      "allowed_hand_refs": [
+        "hand://cc-core"
+      ],
+      "preferred_hand_refs": [],
+      "coordinator_role_ref": null,
+      "required_role_refs": [],
+      "allowed_role_refs": [],
+      "workflow_ref": null
+    },
+    "runtime": {
+      "board_ref": "kanban://oc-e2e-demo/wi_766ad84098005728ba268072676c9dae-r7-isolation-probe-2",
+      "root_card_ref": "kanban://oc-e2e-demo/wi_766ad84098005728ba268072676c9dae-r7-isolation-probe-2/TASK-1",
+      "binding_state": "bound",
+      "last_error": null
+    },
+    "artifact_index_ref": null,
+    "status": "active",
+    "created_by_ref": "principal://founder",
+    "planner_ref": null,
+    "autonomy": "mode-a",
+    "created_at": "2026-08-12T18:34:37.226Z",
+    "updated_at": "2026-08-12T18:34:38.215Z",
+    "revision": 2
+  }
+}
+
