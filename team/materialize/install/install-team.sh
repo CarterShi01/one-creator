@@ -35,6 +35,12 @@ python3 "$TEAM_DIR/materialize/compile/views/gen-portal-view.py"
 # bundle 比 live profiles 新的 skew)。纯 stdlib,容器裸 python3 可跑;brain-mcp GET 端点静态发它。
 python3 "$TEAM_DIR/materialize/serve/build_bundle.py" || echo "⚠️ build_bundle 失败(非致命,分发 bundle 未刷新)"
 
+# Hermes API server 常驻在 default profile；Runner 的 per-Card toolset 只能从 default
+# profile 已注册的 MCP server 中做减法。这里 additive upsert 一条只暴露
+# `team_draft_create` 的 Brain leaf，供受治理 automation Card 创建人审 draft；不替换
+# 其它 MCP、也不把完整 Brain 写面授给无人值守 Agent。
+python3 "$TEAM_DIR/materialize/install/install-runner-brain-mcp.py"
+
 # 角色清单【直接读 gen-profiles 写的 .gen/roles.tsv】(它用脚本文件解析 roster,结果可靠)——
 # 不再在这里自己 `python3 -c` 解析 roster:容器 bash 里那个多行 -c 会诡异地把首行输出成 "33"(已实测,raw=「33」)。
 [ -f "$TEAM_DIR/.gen/roles.tsv" ] || { echo "✗ gen-profiles 未产出 .gen/roles.tsv(它失败了?)">&2; exit 1; }

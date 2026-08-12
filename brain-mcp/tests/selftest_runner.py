@@ -342,13 +342,13 @@ def main():
         "network": False, "derived_from": {
             "autonomy": "mode-a", "risk": "low", "intent": "build",
             "kind": "automation"}}, {"gateway": {"toolsets": [
-                "file", "terminal", "gw", "memory"]}}, "hermes-acp")
-    check("Hermes Card policy 只给 file/terminal + automation 所需 gw，不携带 memory",
-          hermes_write["effective"]["toolsets"] == ["file", "gw", "terminal"]
+                "file", "terminal", "oc-brain-runner", "memory"]}}, "hermes-acp")
+    check("Hermes Card policy 只给 file/terminal + 单工具 Brain leaf，不携带 memory",
+          hermes_write["effective"]["toolsets"] == ["file", "oc-brain-runner", "terminal"]
           and hermes_write["enforcement"] == "degraded"
           and "memory" not in hermes_write["effective"]["toolsets"], hermes_write)
     hermes_read = TOOL_POLICY.materialize(
-        read_policy, {"gateway": {"toolsets": ["file", "terminal", "gw", "web"]}},
+        read_policy, {"gateway": {"toolsets": ["file", "terminal", "oc-brain-runner", "web"]}},
         "hermes-acp")
     check("Hermes 只读且禁网 Card 显式传空 toolsets，不继承 Gateway 默认全工具",
           hermes_read["effective"]["toolsets"] == []

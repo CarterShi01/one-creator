@@ -299,6 +299,25 @@ check("agent_run_approve 调 Gateway 时带 mutation approval context",
       and _approval_after == {},
       {"out": _approval_out, "seen": _approval_seen, "after": _approval_after})
 
+# ── 7c. durable status / approval endpoint contract ──────────────────────────
+_old_request = GC._request
+_gateway_calls = []
+GC._request = lambda method, path, payload=None, timeout=60: (
+    _gateway_calls.append((method, path, payload))
+    or {"status": "completed", "output": "durable result"})
+try:
+    _polled = GC.observe_run("run_poll_1", cursor="legacy-cursor")
+    GC.respond_approval("run_poll_1", "approval_1", "once")
+finally:
+    GC._request = _old_request
+check("Brain Gateway observe 使用 status endpoint,不消费单订阅 SSE queue",
+      _polled.get("output") == "durable result"
+      and _gateway_calls[0][:2] == ("GET", "/v1/runs/run_poll_1"), _gateway_calls)
+check("Brain Gateway approval 使用生产 run-scoped endpoint",
+      _gateway_calls[1] == (
+          "POST", "/v1/runs/run_poll_1/approval", {"choice": "once"}),
+      _gateway_calls)
+
 # ── 8. 跨语言闭集对齐(合仓后才可能守的那道)────────────────────────────────────
 #
 # 这一节是为**一个真实付出过代价的 bug** 立的:

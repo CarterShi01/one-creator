@@ -94,21 +94,20 @@ def _gateway(policy, lane, driver):
         desired.add("file")
     if policy["shell"]:
         desired.add("terminal")
-    # Workflow Cards need Brain mutations such as team_draft_create.  Hermes
-    # can only narrow MCP at server granularity today, so this scoped grant is
-    # carried as an explicit degradation below rather than presented as
-    # per-tool enforcement.
+    # Workflow Cards need the governed ``team_draft_create`` mutation.  The
+    # Provider root registers a least-privilege MCP leaf containing only that
+    # tool; the Card policy selects the leaf by its toolset alias.
     if (policy["filesystem"] == "workspace-write"
             and policy.get("derived_from", {}).get("kind") == "automation"):
-        desired.add("gw")
+        desired.add("oc-brain-runner")
     if policy["network"]:
         desired.add("web")
     ceiling = lane.get("toolsets")
     if isinstance(ceiling, list) and ceiling:
         desired &= {str(item) for item in ceiling}
     degraded = []
-    if "gw" in desired:
-        degraded.append("gateway-mcp-tools-are-toolset-scoped-not-per-tool")
+    if "oc-brain-runner" in desired:
+        degraded.append("automation-brain-grant-is-kind-scoped")
     if "terminal" in desired and not policy["network"]:
         degraded.append("network-not-isolated-from-gateway-terminal")
     return {

@@ -206,23 +206,14 @@ def start_run(message, session_id=None, workspace=None, profile=None,
 
 
 def observe_run(run_id, cursor=None):
-    """拉事件。兼容 JSON envelope 与当前 Hermes Gateway 的 SSE 帧。
+    """轮询 durable run 状态，不消费 Gateway 的单订阅 SSE queue。
 
-    超时刻意短(15s):这是被 panel 每 250ms 打一次的热路径,挂住比失败更糟。
+    ``/events`` 会在订阅者断开时移除该 run 的 queue，而 Agent 仍可能继续运行；
+    Brain/Panel 这种无状态观察者只能走专用 status endpoint。``cursor`` 留在签名中
+    仅用于滚动升级兼容。
     """
     rid = check_id(run_id)
-    query = ""
-    if cursor not in (None, ""):
-        query = "?cursor=" + urllib.parse.quote(str(cursor), safe="")
-    raw = _request_raw("GET", "/v1/runs/%s/events%s" % (
-        urllib.parse.quote(rid, safe=""), query), timeout=15)
-    try:
-        body = json.loads(raw or "{}")
-        if isinstance(body, dict):
-            return body
-    except json.JSONDecodeError:
-        pass
-    return _events_from_sse(raw, run_id=rid)
+    return _request("GET", "/v1/runs/%s" % urllib.parse.quote(rid, safe=""), timeout=15)
 
 
 def get_run(run_id):
@@ -242,20 +233,19 @@ def respond_approval(run_id, approval_id, choice):
     if value not in APPROVAL_CHOICES:
         # `always` 落在这里 —— 它是上游的合法值,但**座舱不放行**。
         raise GatewayInvalid("choice 必须是 %s 之一" % "/".join(sorted(APPROVAL_CHOICES)))
-    return _request("POST", "/v1/runs/%s/approvals/%s/respond" % (
-        urllib.parse.quote(rid, safe=""), urllib.parse.quote(aid, safe="")),
-        {"choice": value}, timeout=15)
+    # api_server 的 approval registry 以 run/session 为作用域，生产端点只接 run id。
+    # approval_id 仍做形状校验：它是 Brain 持久待人项的 fencing/replay identity。
+    return _request("POST", "/v1/runs/%s/approval" % urllib.parse.quote(rid, safe=""),
+                    {"choice": value}, timeout=15)
 
 
 def respond_clarify(run_id, clarify_id, response):
-    rid = check_id(run_id)
-    cid = check_id(clarify_id, "clarify_id")
+    check_id(run_id)
+    check_id(clarify_id, "clarify_id")
     text = str(response or "")
     if not text.strip():
         raise GatewayInvalid("response 不能为空")
-    return _request("POST", "/v1/runs/%s/clarifications/%s/respond" % (
-        urllib.parse.quote(rid, safe=""), urllib.parse.quote(cid, safe="")),
-        {"response": text}, timeout=15)
+    raise GatewayInvalid("当前 Hermes API server 不提供 clarification response endpoint")
 
 
 def queue_message(run_id, message, mode="steer"):
