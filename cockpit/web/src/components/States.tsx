@@ -2,17 +2,22 @@ import { Check, Search, TriangleAlert, type LucideIcon } from "lucide-react";
 import type { ReactNode } from "react";
 
 /**
- * 空 / 错 / 加载 三态的唯一实现。
+ * The single implementation of the empty, error, and loading states.
  *
- * 原来它们散在六七个地方各写各的:有的用 `.oc-surface`、有的用内联 style;
- * 文案有"没有匹配的项目""没有匹配的条目""没有匹配的能力原子""体检无异常 ✓"。
- * 三态是**产品里出现频率最高的界面**(数据没来、搜不到、都处理完了),
- * 每处各长一副样子,人就没法建立"这是什么情况"的条件反射。
+ * These used to be scattered across half a dozen places, each written its
+ * own way — some using one class, some inline styles, and each with its
+ * own wording. These three states are the most frequently seen surfaces in
+ * the product (data hasn't arrived, nothing matched, everything's been
+ * handled), and each one looking different meant a person could never
+ * build a reflex for recognizing which situation they're in.
  *
- * 三态各有各的语气,这不是统一样式就完事:
- *   · **空 ≠ 错**。"搜不到"是我搜窄了,"都处理完了"是好消息 —— 后者必须长得像奖励;
- *   · **错要给因由与出路**,不能只有一个红叹号;
- *   · **加载要占住最终布局的位置**,否则内容一到位整页跳一下(CLS)。
+ * Each state carries its own tone — this isn't solved by unifying the
+ * styling alone: empty is not the same as error (nothing matched means my
+ * search was too narrow, everything's handled is good news, and the
+ * latter must actually look like a reward); an error must state its cause
+ * and a way out, never just a red exclamation mark; and loading must
+ * occupy the final layout's actual space, or content arriving later shifts
+ * the whole page (layout shift).
  */
 
 type Tone = "neutral" | "good" | "bad";
@@ -56,8 +61,10 @@ export function EmptyState({
 }
 
 /**
- * 列表骨架 —— 用**最终布局的形状**占位,不是一个转圈。
- * 转圈只说"在等",骨架还顺带说"等来的是一张表还是几张卡",人于是不必重新定位视线。
+ * A list skeleton, occupying the shape of the final layout rather than a
+ * spinner. A spinner only says "waiting"; a skeleton also says whether
+ * what's coming is a table or a row of cards, so a person doesn't have to
+ * reorient their eyes once it arrives.
  */
 export function ListSkeleton({ rows = 5, height = 34 }: { rows?: number; height?: number }) {
   return (
