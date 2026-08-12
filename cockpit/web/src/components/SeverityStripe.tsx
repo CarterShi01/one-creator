@@ -1,7 +1,7 @@
 import { SEVERITY_COLOR, SEVERITY_HINT, SEVERITY_LABEL } from "../severity";
 import type { Severity } from "../types";
 
-/** 卡左侧色条。 */
+/** The colored stripe on a card's left edge. */
 export function SeverityStripe({ severity }: { severity: Severity }) {
   return (
     <span
@@ -13,9 +13,10 @@ export function SeverityStripe({ severity }: { severity: Severity }) {
 }
 
 /**
- * 卡内严重度小标签 —— 显示**人话**,不显示枚举值。
- * 中文标签不再需要 uppercase / extrabold:那两条是为了让全小写英文单词看起来像标签,
- * 中文字体里的合成加粗只会让它糊成一坨。
+ * A small severity label inside a card, showing plain language, never
+ * the raw enum value. A CJK label no longer needs uppercase or
+ * extra-bold — those existed to make an all-lowercase English word read
+ * as a label, and synthetic bold on CJK glyphs just blurs them together.
  */
 export function SeverityTag({ severity }: { severity: Severity }) {
   const c = SEVERITY_COLOR[severity];

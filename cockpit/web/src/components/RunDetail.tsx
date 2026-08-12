@@ -32,7 +32,8 @@ export function RunDetail({
 }: {
   run: RunProjection | null;
   runs: RunProjection[] | null;
-  /** null = 图源不可达(不渲染);[] = 确认没有图。两者在这里表现相同,但语义不同。 */
+  /** null means the graph source is unreachable (not rendered); [] means
+  confirmed no graphs. Both render the same here, but the semantics differ. */
   graphs?: CardGraph[] | null;
   onBack: () => void;
   onOpenRun: (run: RunProjection) => void;
@@ -69,8 +70,9 @@ export function RunDetail({
     href: `brain-mcp://kanban?board=${encodeURIComponent(run.source.board ?? "")}&card=${run.source.card_id}`,
   };
 
-  // 按 card_id **精确匹配**找它所在的图;找不到就不渲染(ADR 0083 C4 fail-soft)。
-  // 不猜、不模糊匹配 —— 画错图比不画图糟得多。
+  // finds the graph containing this card by an exact card_id match; not
+  // found means not rendered, fail-soft. Never guessed or fuzzy-matched —
+  // drawing the wrong graph is far worse than drawing none
   const cardKey = String(run.source.card_id);
   const graph = (graphs ?? []).find(
     (candidate) => candidate.board === run.source.board && candidate.cards.some((card) => card.id === cardKey),

@@ -146,10 +146,11 @@ const KIND_TITLE: Record<CreationKind, string> = {
 };
 
 /**
- * 确定性创建表单。**建什么由调用它的页面决定**,不在弹窗里再问一遍 ——
- * 人从运行页点进来就是要建工作项,从项目页点进来就是要建项目。
- * 全局 `+新建` 看上去是"一个入口建所有东西",实际上只是把这个已经被页面
- * 回答过的问题又问了人一遍。
+ * A deterministic creation form. What gets created is decided by the page
+ * that opens it, never re-asked in the dialog — clicking in from the run
+ * page means creating a work item, from the project page means creating a
+ * project. A global "new" button looks like one entry point for creating
+ * anything, but it's actually re-asking a question the page has already answered.
  */
 export function CreateComposer({
   open,

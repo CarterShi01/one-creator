@@ -4,10 +4,11 @@ import type { ResourceObjectRef } from "../resource-object";
 import type { TeamSummary } from "../types";
 
 /**
- * 团队域(ADR-0065 的问句:**我用什么本事?**)。
+ * The team domain, answering "what capability am I using."
  *
- * 快照带 `portal` 时渲染资源门户(`docs/design/team-portal-ui.md` 的四镜头落地);
- * 不带时明确不可用,不拿角色计数冒充对象视图。
+ * Renders the resource portal when the snapshot carries a portal field;
+ * when it doesn't, this is stated plainly as unavailable, never faked
+ * with a role count standing in for the object view.
  */
 export function TeamDomain({
   team,
