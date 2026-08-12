@@ -5,11 +5,13 @@ import { AuditStatusView } from "./AuditStatus";
 import { RefLink } from "./RefLink";
 
 /**
- * team / memory 的结构化快捷撰写器。ADR-0072 后写入走隧道同步应用;
- * 更广的 area / goal / project 自然语言草案由右侧 Intent Rail 承担。
+ * A structured quick composer for team/memory writes, applied
+ * synchronously through the tunnel. Broader natural-language drafts for
+ * area/goal/project are handled by a separate intent surface.
  */
 
-/** 与 `contract/intent.ts` 的 MAX_CONTENT 对齐(权威在私域 dumper/intents.py)。 */
+/** Aligned with the shared intent contract's own content cap, whose
+ authority lives on the private side. */
 const MAX_CONTENT = 20000;
 
 export interface ComposerDraft {
@@ -45,7 +47,9 @@ export function IntentComposer({
 
   useEffect(() => {
     if (!open) return;
-    // 每次召唤都从 draft 重置:残留上一条结论最容易写串项目
+    // resets from the draft on every open — a leftover conclusion from
+    // last time is the easiest way to accidentally write it into the
+    // wrong project
     setTarget(draft?.target ?? "memory");
     setSlug(draft?.slug ?? projects[0]?.slug ?? "");
     setTitle(draft?.title ?? "");
@@ -68,7 +72,8 @@ export function IntentComposer({
 
   if (!open) return null;
 
-  // memory 走逐项目记忆,没有 slug 就没有落点;team 落推荐台账,不需要 slug
+  // memory writes to per-project memory and has no landing spot without
+  // a slug; team writes to a recommendation ledger and needs no slug
   const needsSlug = target === "memory";
   const ready = content.trim().length > 0 && (!needsSlug || slug.length > 0) && state.kind !== "sending";
 
