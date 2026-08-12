@@ -2,13 +2,16 @@ import { useCallback, useMemo } from "react";
 import { useParam } from "./url";
 
 /**
- * 表格排序 —— 控制台里的表**不能只有一种顺序**。
+ * Table sorting: a table in a console must not have only one order.
  *
- * 原来三张表(花名册 / 目录 / 能力原子)都是写死的排序:花名册按部门再按装备数、
- * 目录按被用次数、基建按桶序。这些默认值都合理,但"合理的默认"不等于"唯一的顺序":
- * 治理时想按名字找一个、排查时想把 red 顶上来、盘点时想按最少复用排 —— 一个都做不到。
+ * The three tables (roster, catalog, capability atoms) used to have
+ * hardcoded sort orders. Each default was reasonable, but a reasonable
+ * default isn't a sole order: wanting to find one by name during
+ * governance, wanting reds surfaced first while debugging, wanting to sort
+ * by least reuse during an audit — none of those were possible.
  *
- * 排序键写进 URL(`?sort=name:asc`),所以"按孤儿排的目录"这种视图可以被收藏、被发出去。
+ * The sort key lives in the URL, so a view like "catalog sorted by
+ * orphans" can be bookmarked and shared.
  */
 export type SortDir = "asc" | "desc";
 
@@ -17,7 +20,8 @@ export interface SortState {
   dir: SortDir;
 }
 
-/** 一列的取值器。返回 string 用本地化比较(中文按拼音),number 直接比。 */
+/** A column's value accessor. A string return uses locale-aware
+ comparison; a number compares directly. */
 export type SortAccessors<T> = Record<string, (row: T) => string | number | boolean>;
 
 function compare(a: string | number | boolean, b: string | number | boolean): number {
@@ -28,7 +32,8 @@ function compare(a: string | number | boolean, b: string | number | boolean): nu
 export function useSort<T>(
   rows: T[],
   accessors: SortAccessors<T>,
-  /** URL 参数名。同一页有两张表时必须给不同的名字,否则互相踩。 */
+  /** The URL param name. When a page has two tables, each must use a
+  different name or they'll clobber each other. */
   paramKey = "sort",
 ): {
   sorted: T[];
@@ -47,14 +52,17 @@ export function useSort<T>(
     if (!state.key) return rows;
     const get = accessors[state.key];
     const sign = state.dir === "asc" ? 1 : -1;
-    // 复制再排:直接排会就地改掉调用方的数组(上游可能是 memo 过的快照切片)
+    // copies before sorting — sorting in place would mutate the caller's
+    // own array, which may be a memoized slice of the snapshot upstream
     return [...rows].sort((a, b) => sign * compare(get(a), get(b)));
   }, [rows, accessors, state]);
 
   const toggle = useCallback(
     (key: string) => {
-      // 三态循环:升 → 降 → **回到默认顺序**。没有第三态的话,人一旦点了就再也回不去
-      // 后端预排的那个顺序 —— 而那个顺序往往才是最有信息量的(比如 severity desc)。
+      // a three-state cycle: ascending, descending, back to the default
+      // order. Without that third state, clicking once would strand a
+      // person away from the backend's own pre-sorted order forever — and
+      // that order is often the most informative one, like severity descending
       if (state.key !== key) setRaw(`${key}:asc`);
       else if (state.dir === "asc") setRaw(`${key}:desc`);
       else setRaw("");
