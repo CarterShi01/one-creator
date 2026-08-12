@@ -34,30 +34,39 @@ const INFRA_SORT: SortAccessors<InfraRow> = {
   bucket: (r) => r.bucket,
   layer: (r) => {
     const i = (LAYER_ORDER as readonly string[]).indexOf(r.layer);
-    // 未知层排到最后而不是最前(-1):新出现的层不该顶掉 host 那条依赖链的头
+    // an unknown layer sorts last, not first — a newly appeared layer
+    // should not displace the host layer from the head of the dependency chain
     return i < 0 ? LAYER_ORDER.length : i;
   },
   declared: (r) => r.declared_in ?? "",
 };
 
 /**
- * 基建域 —— "我能调动什么"(ADR-0065 的问句)。
+ * The infra domain answers "what can I command."
  *
- * **原来那一版为什么不合理**(三条,都是结构性的):
+ * Three structural problems with the earlier version: it built one tree by
+ * category alone, demoting layer — the other half of infra's two
+ * dimensions — to a small line inside a card, even though "a lower layer
+ * failing takes everything above it down" is only visible when sorted by
+ * layer. Every category rendered as a heading plus "nothing needs
+ * attention" plus a collapsed count — five categories were five repeats of
+ * the same empty statement, and three of those categories' atoms are
+ * entirely made of a checker-unreachable status (things the health checker
+ * cannot reach across machines), so they permanently sat collapsed — on the
+ * page, those categories effectively did not exist. And every atom rendered
+ * as an eight-line card; dozens of atoms laid out that way became a wall,
+ * whose only effect was to make people not read it.
  *
- * 1. 只按桶建了一棵树,把 ADR-0068 的另一半 —— **层** —— 降级成了卡片里的一行小字。
- *    可"底层塌了上面全塌"这件事只有按层排才看得见。
- * 2. 每个桶都长成「标题 + 无需关注项 + 查看存量(N)→」。五个桶就是五遍同样的空话,
- *    而机器 / 硬件 / 手 三个桶的原子全是 `health:"skip"`(doctor 探不到跨机的东西),
- *    于是它们**永远落在折叠里** —— 页面上等于没有 Hand 和 Machine 这两个桶。
- * 3. 每条原子渲染成一张八行的卡。几十条原子铺开是一堵墙,而墙的唯一作用是让人不看它。
+ * This version is one table, three lenses (by category, by layer, and which
+ * card is missing), plus a top alert band and a detail drawer — the table
+ * for scanning, the drawer for looking something up, alerts always on top,
+ * each thing in its own place.
  *
- * **这一版**:一张表,三个镜头(按桶 / 按层 / **哪张牌不在手**)+ 顶部异常带 + 详情抽屉。
- * 表能扫、抽屉能查、异常永远在最上面,三件事各归其位。
- *
- * ★ 第三个镜头与前两个**不是同一个问题的两种排法**:按桶/按层回答"我有什么",
- *   它回答"**我缺什么**"。缺口那一面在前两个镜头里只能靠人自己在几十行里找,
- *   而"没人在找的东西 = 不存在"。
+ * The third lens is not another ordering of the same question the first two
+ * ask: category and layer both answer "what do I have," this one answers
+ * "what am I missing." In the first two lenses, a gap can only be found by
+ * a person scanning dozens of rows by hand, and something nobody is looking
+ * for might as well not exist.
  */
 export function InfraView({
   groups,
@@ -65,11 +74,14 @@ export function InfraView({
   onOpenObject,
 }: {
   groups: InfraGroup[];
-  /** 声明层的结构性问题。**与运行时的红分开**:那个去重启,这个去改 YAML。 */
+  /** Declaration-layer structural findings, kept separate from runtime
+  alerts — one is fixed by restarting, the other by editing YAML. */
   findings?: string[];
   onOpenObject: (ref: ResourceObjectRef) => void;
 }) {
-  // 分组维度与搜索词都进 URL:"按层看、只看 doctor 相关"这种排查现场才能发给另一台机
+  // both the grouping dimension and the search term live in the URL, so a
+  // debugging state like "grouped by layer, filtered to checker-related"
+  // can be handed off to another machine
   const [axis, setAxis] = useParam("axis", { defaultValue: "bucket" });
   const group: "bucket" | "layer" | "gap" | "backing" =
     axis === "layer" ? "layer"
@@ -83,8 +95,9 @@ export function InfraView({
 
   const all = useMemo(() => flatten(groups), [groups]);
   const alerts = useMemo(() => exceptions(all), [all]);
-  // 第四镜头:能力 ↔ 撑着它的组件。roster / catalog 都答不了这一面 ——
-  // 它们只说 bind 了什么,不说**能不能用**。
+  // the fourth lens: a capability and the component backing it. Neither
+  // the roster nor the catalog can answer this — they say what is bound,
+  // not whether it works
   const backing = useMemo(() => backingRows(all), [all]);
   const backingDown = backing.filter((b) => b.backing.health === "red").length;
 
@@ -97,11 +110,14 @@ export function InfraView({
     [all, query, bucket, onlyCritical],
   );
 
-  // 分组键与顺序随维度切换;三边都用"固定顺序,不随数据变" —— 顺序本身是信息
+  // the grouping key and order switch with the dimension; all three use a
+  // fixed order that never reshuffles with the data — the order itself is information
   const sections = useMemo(() => {
     if (group === "gap") {
-      // ★ 这里一条原子可能出现在多段里 —— 每一档是一个待办不是一次分类。
-      //   去重会让第二个待办静默消失(既不在手、又没恢复路径 —— 那是两件事)。
+      // one atom can appear in multiple tiers here — each tier is a to-do,
+      // not a classification. Deduplicating would silently drop a second
+      // to-do (absent and also lacking a recovery path are two separate
+      // things)
       return GAP_ORDER.map((key: GapKind) => ({
         key,
         label: GAP_LABEL[key],
@@ -130,8 +146,9 @@ export function InfraView({
     [all],
   );
 
-  // 镜头徽标上的数 = **有缺口的原子条数**(不是缺口条数)——
-  // 徽标回答"有几张牌要处理",不回答"一共有多少个待办格子"。
+  // the lens badge counts atoms with a gap, not gaps themselves — the
+  // badge answers "how many cards need attention," not "how many to-do
+  // slots exist in total"
   const gapCount = useMemo(() => all.filter((r) => gapsOf(r).length > 0).length, [all]);
 
   return (
@@ -171,8 +188,10 @@ export function InfraView({
                   {" · "}
                   {row.recover_how ?? "未声明恢复路径"}
                 </span>
-                {/* ★ 波及面放在**行尾且不参与截断** —— 它是决定"先修哪个"的那个数,
-                    被 truncate 吃掉就等于没有。 */}
+                {/* blast radius sits at the row's end and is exempt from
+                    truncation — it is the number that decides what to fix
+                    first, and losing it to truncation is the same as not
+                    having it. */}
                 {(row.impacted_capabilities?.length ?? 0) > 0 && (
                   <span
                     className="mono flex-none text-[11px]"
@@ -275,7 +294,8 @@ export function InfraView({
         {group === "backing" ? (
           <BackingTable rows={backing} onSelect={(row) => onOpenObject({ kind: "infra", id: row.name })} />
         ) : sections.length === 0 ? (
-          // 缺口镜头下的"空"是**好消息**,不是"没搜到" —— 两者用同一句话会把喜讯读成故障
+          // "empty" under the gap lens is good news, not "no results" —
+          // using the same copy for both would read good news as a failure
           group === "gap" && !query ? (
             <EmptyState
               tone="good"
@@ -314,14 +334,19 @@ export function InfraView({
 }
 
 /**
- * 声明层的结构性问题。**与异常带刻意分开、且默认折叠。**
+ * Declaration-layer structural findings, deliberately kept apart from the
+ * alert band and collapsed by default.
  *
- * 判据是"去哪儿修":异常带里的红是**服务**有病(去重启 / 看日志),
- * 这里的是**声明**有病(去改 `infra/core/*.yaml`)。两类混在一条带里,
- * 人得先分辨才能行动 —— 那道分辨本该由界面替他做完。
+ * The split criterion is where the fix happens: a red in the alert band
+ * means a service is sick (restart it, check logs), while these mean a
+ * declaration is sick (edit the YAML). Mixing the two into one band would
+ * force a person to sort them before they could act — a sort the interface
+ * should have already done for them.
  *
- * 默认折叠的理由:它们是**慢变量**(断引用不会自己变好也不会突然变坏),
- * 与 doctor 的红并列会抢注意力,而注意力是这块面板唯一的稀缺资源。
+ * Collapsed by default because these are slow variables — a broken
+ * reference does not fix itself and does not suddenly get worse either —
+ * and placing them alongside health-checker reds would compete for
+ * attention, the one scarce resource on this panel.
  */
 function FindingsBand({ findings }: { findings: string[] }) {
   const [open, setOpen] = useState(false);
@@ -358,15 +383,18 @@ function FindingsBand({ findings }: { findings: string[] }) {
 }
 
 /**
- * 第四镜头「我的手现在实际能用什么」。
+ * The fourth lens: what my hands can actually use right now.
  *
- * 本视图的题目是「我能调动什么」(ADR-0065),但前三个镜头都用**组件**回答,
- * 而创始人真正调动的是**能力**。桥是 `backed_by` 边:一条 `transport: http` 的能力
- * 必然对应一个 infra 对象,它挂了这个能力就**静默失能** —— 而 roster / catalog
- * 都答不了这一面,它们只说 bind 了什么。
+ * This view's question is "what can I command," but the first three lenses
+ * all answer in terms of components, while what a founder actually commands
+ * is capability. The bridge is the backed-by edge: a capability with a live
+ * transport necessarily maps to an infra object, and that object failing
+ * silently disables the capability — neither the roster nor the catalog can
+ * answer this, they only say what is bound.
  *
- * 刻意只有三列:能力 / 后端 / 后端状态。这里不重复"层""桶"那些 —— 换镜头是为了
- * 换问题,把同一批列再铺一遍等于没换。
+ * Deliberately only three columns: capability, backend, backend status. Not
+ * repeating layer or category here — switching lenses is meant to switch
+ * the question, and re-laying the same columns would not be a switch at all.
  */
 function BackingTable({ rows, onSelect }: { rows: BackingRow[]; onSelect: (row: InfraRow) => void }) {
   if (rows.length === 0) {
@@ -421,7 +449,8 @@ function InfraTable({
   query: string;
   onSelect: (r: InfraRow) => void;
 }) {
-  // 排序状态共用一个 URL 参数 —— 五个分段各自一套排序是在制造困惑
+  // sort state is shared across one URL param — five segments each with
+  // their own sort order would only create confusion
   const { sorted, state, toggle } = useSort(rows, INFRA_SORT, "sortInfra");
 
   return (
@@ -429,9 +458,11 @@ function InfraTable({
       <thead>
         <tr>
           {/*
-            列语义**固定**。原来第 3/4 列会随"按桶/按层"互换含义(域 ↔ 桶),
-            切一下视角就得重读一遍表头 —— 认知成本直接翻倍,而省下的只是一列宽度。
-            "域"移入抽屉:它不是扫视时要比的东西。
+            column meaning is fixed. Columns used to swap meaning depending
+            on the grouping dimension, so switching views meant re-reading
+            the header — doubling cognitive cost to save one column's width.
+            The domain field moved into the drawer, since it is not
+            something to compare while scanning.
           */}
           <SortableTh label="名称" sortKey="name" state={state} onToggle={toggle} className="w-[230px]" />
           <SortableTh label="状态" sortKey="health" state={state} onToggle={toggle} className="w-[76px]" title="按健康排序 —— 降序把红的顶上来" />
