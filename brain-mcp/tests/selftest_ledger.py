@@ -1,14 +1,21 @@
 #!/usr/bin/env python3
-"""Offline red/green tests for the concern ledger (ADR 0095).
+"""Offline red/green tests for the concern ledger.
 
-三条硬性质与验证面 §4 一致:**离线 · 确定性 · 零花费** —— 临时目录 store,不碰真实数据、
-不起网络、不 import hermes_cli(故必须在 vendor-free 子集里)。
+Three hard properties match an existing verification-surface standard:
+offline, deterministic, zero cost — a temp-directory store, never
+touching real data, opening no network connection, and never importing
+the Hermes CLI dependency (so this must stay inside the vendor-free
+subset).
 
-它守的是一类常规单测覆盖不到的东西:台账条目**必须锚定人当初写下的关注点**。
-一条孤儿条目不会让任何东西崩,它只是悄悄把台账变回"agent 干了什么"的流水 ——
-而那正是本台账存在的理由要消灭的。所以孤儿必须在**磁盘被改之前**弹回。
+What this guards against is something ordinary unit tests wouldn't
+catch: a ledger entry must anchor to a concern the person originally
+wrote down. An orphaned entry crashes nothing by itself — it just
+quietly turns the ledger back into a log of "what the agent did," which
+is exactly what this ledger exists to eliminate. So an orphan must be
+rejected before disk is ever touched.
 
 Run:  python3 brain-mcp/tests/selftest_ledger.py
+
 """
 
 import copy
@@ -23,11 +30,14 @@ sys.path.insert(0, os.path.dirname(HERE))
 import _paths  # noqa: F401,E402
 from workitem_errors import WorkItemConflict, WorkItemValidationError  # noqa: E402
 
-sys.path.insert(0, os.path.dirname(os.path.dirname(HERE)))            # 仓根:公民在这里
+sys.path.insert(0, os.path.dirname(os.path.dirname(HERE)))            # the repo root, where the citizen lives
 from domain import CitizenError  # noqa: E402
 
-# G8 之后台账的实现是公民,它抛的是 `domain` 的族(声明层 import 不到 workitem_errors)。
-# 两族都收 —— 这个文件现在同时测**旧 service 的读面**与**公民的写面**。
+# after the migration the ledger's implementation is a citizen, which
+# raises the domain exception family, since the declaration layer can't
+# import the workitem-specific error module. Both families are caught
+# here — this file now tests both the old service's read surface and
+# the citizen's write surface
 _REJECTIONS = (WorkItemValidationError, WorkItemConflict, CitizenError)
 from workitem_service import WorkItemService  # noqa: E402
 from workitem_store import WorkItemStore  # noqa: E402
@@ -84,7 +94,8 @@ def draft(with_ask=True):
 
 
 class Clock:
-    """单调假时钟 —— `at` 是排序键,测"最新判定"就必须让它真的会变。"""
+    """A monotonic fake clock — at is a sort key, and testing "the latest
+verdict" requires it to actually advance."""
 
     def __init__(self):
         self.tick = 0
@@ -106,10 +117,13 @@ class FakeMCP:
 
 
 class FakeKanban:
-    """够 bind_root + execution 用的最小假看板 —— 不碰 hermes_cli,保持 vendor-free。"""
+    """A minimal fake board, just enough for bind_root plus execution to
+work — never touching the Hermes CLI dependency, keeping this vendor-free."""
 
     def ensure_board(self, slug):
-        """`bind_root` 建卡前的板初始化(ADR 0112 收尾复查补的一步)。假板永远"已存在"。"""
+        """The board initialization bind_root performs before creating a card, a
+step added during a closeout review. The fake board always reports
+already-existing."""
         return {"ok": True, "already": True}
 
     def find_by_created_by(self, marker, board=None, include_archived=False):
@@ -123,10 +137,14 @@ class FakeKanban:
 
 
 class CitizenLedger:
-    """`workitem_service.append_ledger` / `ack_ledger` 的继任者(ADR 0103 · G8 已删)。
+    """The successor to the old service's append-ledger and ack-ledger
+    functions, since removed.
 
-    **只换入口,不换性质** —— 下面每一条断言原样保留,连 needle 都没动。
-    返回值统一成**行本身**(旧 service 的形状),免得三十条断言跟着改壳。
+    Only the entry point changed, never the properties being tested —
+    every assertion below is kept exactly as it was, not even the search
+    needles were touched. The return value is normalized back to the row
+    itself, matching the old service's own shape, so thirty assertions
+    didn't have to change their unwrapping logic too.
     """
 
     def __init__(self, service):
@@ -141,11 +159,12 @@ class CitizenLedger:
         return self._manager.invoke("ledger_ack", ref, indexes, expected)["entry"]
 
     def create(self, draft):
-        """`workitem_service.create` 的继任者(G8 已删)。
+        """The successor to the old service's create function, since removed.
 
-        本文件测的是**台账**,不是绑 root —— 所以 `bind_root` 端口在
-        `_wire_citizen` 里接的是这份 service 自己的实现,而它没有假看板。
-        这里给一个原样返回的桩,让建这一步落在台账要的前置上。
+        This file tests the ledger, not root binding — so the bind-root
+        port is wired to this test service's own implementation, which
+        has no fake board. A pass-through stub is provided here so
+        creation lands on exactly the precondition the ledger tests need.
         """
         import uuid                                             # noqa: PLC0415
 
@@ -158,19 +177,25 @@ class CitizenLedger:
 
 
 def _wire_citizen(service):
-    """把 workitem 公民绑到**本测试这一份** service/store 上(ADR 0103 · G5 之后)。
+    """Wires the workitem citizen to this test's own service and store.
 
-    ★ 2026-08-10:`workitem_create` / `workitem_ledger` 之下已经是
-    `WorkItemManager`,而 manager 要 `WorkItem.__store__` 与运行期端口。
-    本文件**不经 `app/wiring.py`**(那会拉起真 `oc.db` 与真 Hermes,毁掉
-    「离线 · 确定性 · 零花费」三条),所以在这里自己接一份。
+    workitem_create and workitem_ledger are now backed by
+    WorkItemManager, and that manager needs its own store class plus
+    runtime ports. This file deliberately doesn't go through the real
+    composition module, since that would bring up a real database and a
+    real external provider, breaking all three hard properties above —
+    so it wires its own instead.
 
-    两处刻意:
-      · **store 复用 service 自己那份**(`WorkItemRows(store=...)`),不另起内存版
-        —— 本文件的价值正是「工具面 → 真 service → 真 schema」,换成内存假件
-        就把真 schema 校验这一格测没了。
-      · **只注需要的四个端口**。`accept`/`cancel` 那几个不注 —— 没注入就响亮失败,
-        比塞个假实现更诚实(这四个工具本来也不该走到那里)。
+    Two deliberate choices here: the store reuses the exact same
+    instance the test service already uses, rather than spinning up a
+    separate in-memory version — this file's whole value is proving
+    "tool surface -> real service -> real schema," and swapping in an
+    in-memory fake would erase real schema validation from that chain.
+    And only the four ports actually needed are injected — accept/cancel
+    and similar are left unwired, so an unexpected call to them fails
+    loudly rather than silently succeeding against a fake, which is more
+    honest anyway since these four tools shouldn't reach that code path
+    to begin with.
     """
     import workitem_citizen_store
 
@@ -188,7 +213,8 @@ def _wire_citizen(service):
 
 
 def _wire_check(root):
-    """工具面 → 真 service → 真 schema。返回 [(name, condition, detail)]。"""
+    """Exercises the full chain: tool surface -> real service -> real
+schema. Returns a list of (name, condition, detail) tuples."""
     import asyncio
 
     import persona as PERSONA
@@ -207,9 +233,14 @@ def _wire_check(root):
                 str(sorted(hand.tools))))
 
     async def exercise():
-        # ★ 回归钉:**不传 autonomy** 必须能建成。此前默认 `{}` 让这条路径必然 validation 失败。
-        # ★ 2026-08-10:改**按名传参**。G5 之后签名由 `WorkItemManager.workitem_create`
-        #   反射产出,参数次序与旧手写工具不同(旧 request_id 在最前),位置调用会整体错位。
+        # a regression pin: creation must succeed with no autonomy passed
+        # at all. An earlier version defaulted it to an empty dict, which
+        # made this path always fail validation.
+        # switched to passing arguments by name: after the reflector
+        # migration, the signature is generated from the WorkItemManager
+        # create method, whose parameter order differs from the old
+        # hand-written tool (request_id used to come first), so a
+        # positional call would misalign every argument
         created = await hand.tools["workitem_create"](
             request_id="7195853d-f6f1-4b98-a17a-5ca750e40b5d",
             project_ref="project://one-creator",
@@ -226,18 +257,25 @@ def _wire_check(root):
                     created.get("ok") is True, str(created.get("error"))))
         if created.get("ok") is not True:
             return
-        # ⚠️ 取 `workitem` 不是 `entry`:`workitem_create` 回的两个键**不是同一行** ——
-        #   `entry` 是落盘那一刻的行,`workitem` 是 `bind_root` 绑完 root Card **之后**的行。
-        #   真 store 上 bind_root 会把 revision 顶掉,拿 `entry` 的 revision 去 CAS 必冲突。
+        # reads the workitem key, not entry: the two keys create
+        # returns are not the same row — entry is the row at the exact
+        # moment it was written to disk, workitem is the row after root
+        # binding has completed. On the real store, root binding bumps
+        # the revision, so using entry's revision for a compare-and-swap
+        # would always conflict
         item = created["workitem"]
         ref = "workitem://one-creator/%s" % item["id"]
         card_ref = "%s/42" % item["runtime"]["board_ref"]
         out.append(("原话经工具面落盘", item["ask"]["verbatim"] == "把登录接口重构成 OAuth", ""))
-        # ★ 用 `.get()` 而不是下标:两条写路径对**可选字段缺省**的落法不同 ——
-        #   旧 `workitem_service.create` 显式写 `"autonomy": None`(键在、值 null),
-        #   公民路径**整个键不落**。schema 里 autonomy 不在 `required`,两种都合法,
-        #   全仓也没有生产消费者下标取它(只有选测)。这条钉的性质是
-        #   **「缺省不是 {}」**(当初的真 bug),那个性质两条路径都成立。
+        # uses .get() rather than subscripting: the two write paths
+        # handle an unset optional field differently — the old service's
+        # create wrote an explicit null under the key, while the citizen
+        # path omits the key entirely. autonomy isn't in the schema's
+        # required list, so both are legal, and no production consumer
+        # anywhere in the repo subscripts it directly, only selftests do.
+        # what this pin actually protects is "the default is never an
+        # empty dict" (a real bug once), and that property holds for
+        # both write paths
         out.append(("autonomy 缺省不是 {}(缺省 = 无值)",
                     item.get("autonomy") is None, repr(item.get("autonomy"))))
 
@@ -262,7 +300,7 @@ def _wire_check(root):
         got = await hand.tools["workitem_get"](ref)
         out.append(("workitem_get 带 concerns 表", "concerns" in got, ""))
 
-        # 跨用户:同一个 not-found,不做存在性预言
+        # cross-user: the same not-found, never confirming existence
         other = FakeMCP()
         workitem_api.register(other, io=_direct_io, principal="mallory", role="hand",
                               service=service, tools=PERSONA.HAND_WORKITEM_INTENTS)
@@ -272,11 +310,16 @@ def _wire_check(root):
         out.append(("别人的活写不进,且返回同一个 not-found(无存在性预言)",
                     leaked.get("ok") is False and leaked["error"]["code"] == "not-found", ""))
 
-        # ★ 公民异常族**必须**在门面上翻成 workitem 错误码。
-        #   G8 把台账搬进公民之后,「改一件已关掉的活」抛的是 `domain.ConflictError`,
-        #   而不再是 `WorkItemConflict`。不翻的话它会掉进兜底、报成
-        #   `workitem-runtime-unavailable`(= "服务挂了",调用方会去重试)——
-        #   错误码从**契约拒绝**退化成**服务故障**,是这次搬迁最容易悄悄丢的一格。
+        # the citizen exception family must be translated into a
+        # workitem error code at the facade. After the ledger's migration
+        # to the citizen layer, editing a closed work item raises the
+        # domain conflict type, no longer the old workitem-specific
+        # conflict type. Without translation it falls into the generic
+        # fallback and reports as runtime-unavailable, meaning "the
+        # service is down" to a caller who'd then retry — degrading a
+        # legitimate contract rejection into an apparent service failure,
+        # exactly the detail most easily lost silently during this kind
+        # of migration
         row = copy.deepcopy(service.store.get(ref))
         row["status"] = "canceled"
         row["revision"] += 1
@@ -304,7 +347,7 @@ def main():
                                   authority_provider=authority, clock=clock)
         ledger = CitizenLedger(service)
 
-        # ── 建:ask 落进 manifest,ledger 恒从空开始 ──────────────────────────
+        # creation: an ask lands in the manifest; the ledger always starts empty
         item = ledger.create(draft())
         ref = "workitem://one-creator/%s" % item["id"]
         card_ref = "%s/42" % item["runtime"]["board_ref"]
@@ -312,14 +355,17 @@ def main():
         check("create 台账从空开始", item["ledger"] == [])
 
         bare = ledger.create(draft(with_ask=False))
-        # "没跑过 /ask" 与 "跑了但什么都没抽出来" 是两回事,别把前者压成 {}。
-        # `.get()`:公民对**可选字段缺省**是整个键不落(旧 service 显式写 null)。
-        # 两种都合 schema(`ask` 不在 required),守的性质是「不被压成 {}」——
-        # "没跑过 /ask" 与 "跑了但什么都没抽出来" 是两回事,那条两边都成立。
+        # "never ran an ask" and "ran it but extracted nothing" are two
+        # different facts, and the former must never collapse into an
+        # empty dict. .get() is used since the citizen path omits an
+        # unset optional field's key entirely, while the old service
+        # wrote an explicit null; both are legal against the schema
+        # (ask isn't required), and the property this protects — never
+        # collapsing into an empty dict — holds for both write paths
         check("不带 ask 也合法,且缺省是无值(不是 {})",
               bare.get("ask") is None and bare["ledger"] == [], repr(bare.get("ask")))
 
-        # ── 追加 ───────────────────────────────────────────────────────────
+        # appending
         saved = ledger.append(ref, [
             {"ref": "success:0", "verdict": "met", "one_line": "实测多 4ms(上限 50ms)",
              "evidence_ref": "repo://one-creator/bench/login.md"},
@@ -332,7 +378,7 @@ def main():
         check("整批 card_ref 落到每条上",
               all(row["card_ref"] == card_ref for row in saved["ledger"]))
 
-        # ── 幂等:重跑 /result 是常态 ────────────────────────────────────────
+        # idempotency: rerunning a result report is routine
         replayed = ledger.append(ref, [
             {"ref": "success:0", "verdict": "met", "one_line": "实测多 4ms(上限 50ms)",
              "evidence_ref": "repo://one-creator/bench/login.md",
@@ -342,19 +388,20 @@ def main():
               len(replayed["ledger"]) == 2 and replayed["revision"] == saved["revision"],
               "%d 条 / rev %d" % (len(replayed["ledger"]), replayed["revision"]))
 
-        # ── 孤儿条目必须在磁盘被改之前弹回 ──────────────────────────────────
+        # an orphaned entry must be rejected before disk is ever touched
         before = copy.deepcopy(service.store.get(ref))
         rejects("指向不存在的关注点 → 拒",
                 lambda: ledger.append(
                     ref, [{"ref": "success:9", "verdict": "met", "one_line": "x"}],
                     before["revision"]),
-                "越界")          # 公民的措辞;旧 service 说 "out of range"
+                "越界")          # the citizen's own wording; the old
+                # service said "out of range" instead
         check("被拒之后磁盘未被修改", service.store.get(ref) == before)
         rejects("verdict=new 却锚定了具体条目 → 拒",
                 lambda: ledger.append(
                     ref, [{"ref": "success:0", "verdict": "new", "one_line": "x"}],
                     before["revision"]),
-                "要求 ref 'new'")   # 同上
+                "要求 ref 'new'")   # same as above
         rejects("未知字段 → 拒(构造式白名单)",
                 lambda: ledger.append(
                     ref, [{"ref": "new", "verdict": "new", "one_line": "x", "severity": "high"}],
@@ -363,13 +410,15 @@ def main():
         rejects("空 entries → 拒", lambda: ledger.append(ref, [], before["revision"]),
                 "非空")
 
-        # ── new:unknown unknowns 的事后捕获口,无锚但合法 ───────────────────
+        # new: a catch point for unknown unknowns discovered after the
+        # fact, unanchored but legal
         saved = ledger.append(ref, [
             {"ref": "new", "verdict": "new", "one_line": "回调地址要按环境配"},
         ], before["revision"])
         check("new 条目无锚也合法", len(saved["ledger"]) == 3)
 
-        # ── ack:只有 broken 能 ack,其余报错而不是静默跳过 ───────────────────
+        # ack: only a broken entry can be acknowledged, everything else
+        # raises rather than silently skipping
         rejects("ack 一条 met → 报错(不静默)",
                 lambda: ledger.ack(ref, [0], saved["revision"]),
                 "只有 broken")
@@ -380,7 +429,7 @@ def main():
         replay_ack = ledger.ack(ref, [1], acked["revision"])
         check("ack 重放幂等,revision 不涨", replay_ack["revision"] == acked["revision"])
 
-        # ── 派生读 ─────────────────────────────────────────────────────────
+        # derived reads
         check("open_concerns 扣掉已 ack 的", service.open_concerns(acked) == [])
         fresh = ledger.append(ref, [
             {"ref": "constraint:0", "verdict": "broken", "one_line": "必须加一列才能上线"},
@@ -399,7 +448,8 @@ def main():
         check("unanswered 列出没被判过的", "success:1" in table["unanswered"])
         check("new 条目单列在 surfaced", len(table["surfaced"]) == 1)
 
-        # 同一个 ref 判两次 → 表里取**最新**那条,历史仍在 ledger 里
+        # the same ref judged twice: the table shows the latest verdict
+        # only, with history still preserved in the ledger itself
         later = ledger.append(ref, [
             {"ref": "success:0", "verdict": "shifted", "one_line": "多 40ms,仍在上限内"},
         ], fresh["revision"])
@@ -410,7 +460,7 @@ def main():
               [row["verdict"] for row in later["ledger"] if row["ref"] == "success:0"]
               == ["met", "shifted"])
 
-        # ── CAS 与终态 ─────────────────────────────────────────────────────
+        # compare-and-swap and terminal states
         stale = copy.deepcopy(service.store.get(ref))
         rejects("过期 revision → 冲突",
                 lambda: ledger.append(
@@ -430,20 +480,28 @@ def main():
         rejects("终态 WorkItem 拒 ack",
                 lambda: ledger.ack(ref, [0], terminal["revision"]), "terminal")
 
-        # ── ledger 不在业务 patch 面 ────────────────────────────────────────
-        # 放进去 = 一次 patch 能覆盖整段历史,与 planner_ref 同一条判据。
-        # 同上:白名单的真相源是 `@write(fields=)`,`ledger` 不在里面 ——
-        # 放进去 = 一次 patch 能覆盖整段历史,与 planner_ref 同一条判据。
+        # the ledger is never part of the business patch surface —
+        # allowing it would mean one patch could overwrite the entire
+        # history, the same criterion applied to the planner reference.
+        # the allowlist's source of truth is the write decorator's own
+        # fields argument, and ledger isn't in it — allowing it would
+        # mean one patch could overwrite the entire history, the same
+        # criterion applied to the planner reference
         from workitem.manager import WorkItemManager                  # noqa: PLC0415
         editable = dict(WorkItemManager.methods())["workitem_update"].__operation__.patch_fields
         check("ledger 不在 workitem_update 的可写字段里(改不了 = 表达不出来)",
               "ledger" not in editable, str(sorted(editable)))
 
-        # ── 线上工具面(真 service,不是 FakeService)────────────────────────
-        # ★ 既有 `selftest_workitem_api` 全程用 FakeService,于是**真校验从没被工具面跑过** ——
-        #   `workitem_create` 把 `autonomy` 默认成 `{}`(schema 要的是 "mode-a"/"mode-b"/null),
-        #   任何不传 autonomy 的调用都会 validation 失败,而这条路径没有任何测试覆盖。
-        #   这里补上:工具面 → 真 service → 真 schema 走一遍。
+        # the live tool surface, using the real service rather than a
+        # fake one.
+        # an existing selftest for the workitem API uses a fake service
+        # throughout, so real schema validation had never actually been
+        # exercised through the tool surface — create used to default
+        # autonomy to an empty dict while the schema wanted a specific
+        # enum value or null, so any call omitting autonomy would fail
+        # validation with zero test coverage on that path. This closes
+        # the gap: tool surface -> real service -> real schema, exercised
+        # end to end
         wire = _wire_check(root)
         for name, condition, detail in wire:
             check(name, condition, detail)
