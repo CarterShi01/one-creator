@@ -1,22 +1,30 @@
-"""MCP **Resources** adapter over the Context reader (ADR 0085 ⑤).
+"""MCP **Resources** adapter over the Context reader.
 
-为什么是 Resources 而不是 Tool:`context_read` 此前被实现成 MCP **Tool**,于是凡 Resources
-白送的东西都得手写 —— `resources/list` 的可发现性、`annotations`(audience/priority/
-lastModified)、Resource Template、订阅、client 缓存协商。**不是缺功能,是用错原语,
-所以功能得自己造**;每一次手造都长出一条自造词汇。本模块把原语换回来。
+Why Resources instead of Tool: `context_read` used to be implemented as an MCP **Tool**,
+which meant everything Resources gives you for free had to be hand-built instead --
+`resources/list` discoverability, `annotations` (audience/priority/lastModified), Resource
+Templates, subscriptions, client cache negotiation. This wasn't a missing feature, it was
+using the wrong primitive, so the feature had to be built by hand -- and every hand-built
+version grows its own private vocabulary. This module switches back to the right
+primitive.
 
-三条边界,写在最前面防止后来者踩:
+Three boundaries, stated up front so future readers don't trip over them:
 
-1. **fail-closed 同貌(ADR 0078,不变)**:scheme 未注册 · 语法不合 · 承载未实现 ·
-   调用方看不见的对象 —— 四者一律 `ResourceNotFound`,不泄漏存在性。
-   ⚠️ 但**读门本身坏了 ≠ 对象不存在**:那是部署故障,原样上抛,不得伪装成 not_found。
-2. **两个 audience 不是一回事**(命名碰撞,别读串):
-     · MCP `annotations.audience` ∈ {user, assistant}  —— 这份内容**给谁看**
-     · OC 的 `visibility`         ∈ {founder, partner} —— 调用方**有权看什么**(旧名 audience)
-   本模块一律用 `visibility` 指后者。
-3. **能枚举的才进 `resources/list`**:memory 是有界精选,可以枚举;repo/runlog/artifact
-   是参数化家族(一个项目几千个文件),只出 Resource Template。这正是 MCP 把
-   `resources/list` 与 `resources/templates/list` 分开的原因。
+1. **Uniform fail-closed behavior (unchanged)**: an unregistered scheme, malformed
+   syntax, an unimplemented carrier, and an object the caller can't see -- all four map to
+   `ResourceNotFound`, never leaking which case actually happened.
+   But a broken read gate itself is NOT the same as "the object doesn't exist" -- that's
+   a deployment failure and must be raised as-is, never disguised as not_found.
+2. **The two "audience" concepts are not the same thing** (a naming collision -- don't
+   conflate them):
+     - MCP's `annotations.audience` is in {user, assistant} -- who this content is *for*.
+     - OC's `visibility` is in {founder, partner} -- what the caller is *allowed to see*
+       (previously named audience).
+   This module always uses `visibility` to mean the latter.
+3. **Only enumerable things go in `resources/list`**: memory is a bounded, curated set and
+   can be enumerated; repo/runlog/artifact are parameterized families (thousands of files
+   per project) and only get a Resource Template. This is exactly why MCP separates
+   `resources/list` from `resources/templates/list`.
 """
 from __future__ import annotations
 
@@ -35,7 +43,7 @@ _MIME_BY_SUFFIX = {".md": "text/markdown", ".jsonl": "application/x-ndjson",
                    ".yaml": "application/yaml", ".yml": "application/yaml",
                    ".json": "application/json", ".py": "text/x-python"}
 
-# 全局记忆的三个具名文件 —— 闭集,与 context_api 的 {name} 形检同源。
+# The three named files of global memory -- a closed set, sourced from the same {name} shape check as context_api.
 _GLOBAL_MEMORY = ("MEMORY.md", "USER.md", "global-notes.md")
 
 
@@ -44,7 +52,7 @@ def _api():
 
 
 def templates():
-    """`resources/templates/list`。声明源是 `context/api.py`,本模块不自持语法。"""
+    """`resources/templates/list`. The declarations come from `context/api.py`; this module doesn't hold its own copy of the syntax."""
     return [{k: v for k, v in item.items() if k not in ("carrier", "carrier_status", "visibility", "status")}
             for item in _api().resource_templates()]
 
@@ -62,10 +70,12 @@ class ContextResources:
 
     # ── resources/list ────────────────────────────────────────────────────
     def list_(self, *, visibility="founder", allowed_project_refs=None):
-        """只列**可枚举**的资源。参数化家族走 templates()。
+        """List only the enumerable resources. Parameterized families go through templates()
+        instead.
 
-        MCP 规范允许结果随授权变化(*"MAY vary by the authorization presented on the
-        request"*),所以按 visibility 收窄不是违规,是 spec 明许的用法。
+        The MCP spec explicitly allows results to vary by authorization (*"MAY vary
+        by the authorization presented on the request"*), so narrowing this list by
+        visibility isn't a spec violation -- it's exactly the usage the spec permits.
         """
         reader = self.reader()
         visible = reader._visible_projects(visibility, allowed_project_refs)
@@ -93,15 +103,15 @@ class ContextResources:
     # ── resources/read ────────────────────────────────────────────────────
     def read(self, uri, *, visibility="founder", allowed_project_refs=None,
              byte_budget=context_reader.DEFAULT_BUDGET):
-        """单个 ref → MCP `contents`。四种失败一个外观(ADR 0078)。"""
+        """Convert a single ref into MCP `contents`. All four failure modes share one outward appearance."""
         parsed = _api().parse_ref(uri)
-        if parsed is None:                      # 未注册 scheme / 语法不合
+        if parsed is None:                      # unregistered scheme / malformed syntax
             raise ResourceNotFound(uri)
         result = self.reader().read([uri], audience=visibility,
                                     allowed_project_refs=allowed_project_refs,
                                     byte_budget=byte_budget)
         item = (result.get("items") or [None])[0]
-        if not item or item.get("error"):       # 承载未实现 / 无权 / 不存在
+        if not item or item.get("error"):       # unimplemented carrier / no permission / doesn't exist
             raise ResourceNotFound(uri)
         return {"contents": [self._content(uri, item, parsed)]}
 
@@ -109,7 +119,7 @@ class ContextResources:
         block = {"uri": uri,
                  "mimeType": item.get("content_type") or self._mime(parsed),
                  "text": item.get("content")}
-        if block["text"] is None:               # Artifact:多段,序列化成一块
+        if block["text"] is None:               # Artifact: multiple parts, serialized into one block
             import json
             block["text"] = json.dumps(
                 {k: v for k, v in item.items() if k not in ("ref", "bytes")},
@@ -120,7 +130,7 @@ class ContextResources:
             annotations["lastModified"] = modified
         block["annotations"] = annotations
         if item.get("truncated"):
-            # 截断必须如实说 —— 静默截断会让接收方以为自己读全了。
+            # Truncation must be reported honestly -- truncating silently would make the recipient think they read the whole thing.
             block["_meta"] = {"one-creator/truncated": True,
                               "one-creator/bytes": item.get("bytes")}
         return block
@@ -133,11 +143,11 @@ class ContextResources:
         for template in _api().resource_templates():
             if template["uriTemplate"] == parsed["template"]:
                 return dict(template.get("annotations") or {})
-        # memory://<project> 简写没有独立模板,借项目记忆那条的标注。
+        # The memory://<project> shorthand has no template of its own; it borrows the annotation from the project-memory entry.
         return {"audience": ["assistant"], "priority": 0.7}
 
     def _last_modified(self, item, parsed):
-        """跨时间断判新鲜度用的 MCP 原生字段。取不到就不写 —— 不编造时间戳。"""
+        """The native MCP field used to judge freshness across time. Omitted entirely if it can't be determined -- never a fabricated timestamp."""
         if item.get("mtime_ns") is not None:
             stamp = datetime.fromtimestamp(
                 item["mtime_ns"] / 1_000_000_000, tz=timezone.utc)
