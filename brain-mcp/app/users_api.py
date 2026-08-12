@@ -1,14 +1,22 @@
-"""brain-mcp · 平台账号 API —— owner 座舱专属的开户 / 停用 / 踢人面(实施计划 W0)。
+"""brain-mcp - platform account API: the owner-only cockpit surface for
+account creation / deactivation / removal (implementation plan W0).
 
-形制照抄同目录的 `sessions_api.py`。三条边界都落成了代码:
+Shaped after the sibling `sessions_api.py`. Three boundary rules are all
+enforced in code here:
 
-1. **owner-only** —— `USER_ADMIN` 四件必须调用者 `role == "owner"`。
-   能力面(`surface.py`)只判到"能不能要座舱面",判不到"是不是 owner",
-   所以最后一道判在这里。两道闸正交,不互相替代。
-2. **激活是公开的** —— `user_activate` 刻意**不要求身份**:拿着邀请码来设密码的人
-   按定义还没有身份。它的防线是邀请码本身(一次性 + 有期限 + 只存 hash)。
-3. **明文只出现一次** —— `user_invite` 的返回值是邀请码明文的**唯一**出口;
-   之后不可复现(同 `kernel/boundary/admission.py::generate()`)。
+1. **owner-only** -- all four USER_ADMIN operations require the caller's
+   role == "owner". The capability surface (`surface.py`) only decides
+   whether a caller can reach the cockpit surface at all, not whether
+   they're the owner, so this final check lives here. The two gates are
+   orthogonal and neither substitutes for the other.
+2. **activation is public** -- `user_activate` deliberately requires no
+   identity: someone showing up with an invite code to set a password
+   has, by definition, no identity yet. Its defense is the invite code
+   itself (one-time use, time-limited, stored only as a hash).
+3. **plaintext appears exactly once** -- `user_invite`'s return value is
+   the **only** place the invite code's plaintext ever comes out; it
+   cannot be reproduced afterward (same pattern as
+   `kernel/boundary/admission.py::generate()`).
 """
 from __future__ import annotations
 
@@ -19,15 +27,16 @@ from mcp.server.fastmcp import Context
 
 
 def caller_id():
-    """本次调用者。无身份 → None。"""
+    """The caller for this invocation. No identity -> None."""
     return PC.current_or(None)
 
 
 def _owner_guard(tool_name):
-    """返回错误 dict 表示拒绝,None 表示放行。
+    """Returns an error dict to deny, None to allow.
 
-    ★ 拒绝理由**不区分**"没登录"与"不是 owner" —— 区分了就是一个可枚举
-      "谁是 owner" 的 oracle。
+    * The rejection reason deliberately does **not** distinguish "not
+      logged in" from "not the owner" -- distinguishing them would turn
+      this into an oracle for enumerating who the owner is.
     """
     who = PC.current_or(None)
     if not who:
