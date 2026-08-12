@@ -1,21 +1,26 @@
 """MCP binding for `project://` resources.
 
-★ **ADR 0103 A2:注册改由 `ProjectManager` 反射产出。**
+Registration is now produced by reflecting over `ProjectManager` instead
+of hand-written per-resource handlers.
 
-从「手写两个 `@mcp.resource` handler」退化成「一句 `reflect.register_resources`」。
-URI、元数据、输出**逐字节不变** —— 影子比对 6/6(12 个 URI × visibility 的输出
-与旧实现相同)。
+What used to be two hand-written `@mcp.resource` handlers collapsed into
+a single `reflect.register_resources` call. URI, metadata, and output
+are **byte-for-byte unchanged** — verified by a 6/6 shadow comparison
+(output for all 12 URI x visibility combinations matched the old
+implementation).
 
-`domains/project/project_resources.py` 打样期仍在:`server.py` 把它当
-`extra_resource_modules` 喂给 `context://index` 聚合,两个 selftest 也直接用它。
-同 goal 那次,G8 把它退化成对反射的委派。
+`domains/project/project_resources.py` is still around during the
+transition: `server.py` still feeds it to `context://index` as an
+`extra_resource_modules` entry, and two selftests use it directly. As
+with the equivalent goal-resources migration, this collapses
+hand-written registration into a delegation to reflection.
 """
 from __future__ import annotations
 
 import citizen_reflect as reflect
 import resource_contract as RESOURCE
 
-import project_resources                  # noqa: F401 —— server.py 仍取它做 context 聚合
+import project_resources                  # noqa: F401 -- server.py still uses it for context aggregation
 
 ResourceSurfaceUnavailable = RESOURCE.ResourceSurfaceUnavailable
 
