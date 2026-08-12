@@ -1,62 +1,101 @@
-"""work_lease — work_next 的乐观领取租约(F2 修复,2026-07-14 Mode B 实测:两手并发
-work_next 各自把同批卡完整重做一遍——数据层有 run-id 守卫不会脏,但执行层算力全浪费)。
+"""An optimistic acquisition lease for the work-dispatch loop.
 
-机制:work_next 首次把某卡端给一只手时对该卡记一条租约(`oc.db` 事务写);租约
-有效期内(默认 45min,OC_WORK_LEASE_SECS 覆盖)其他 work_next 调用者看到它在
-`leased`(已被别手领取中)而非 `awaiting` —— 第二只手当场知道"有人在做",不再重复劳动。
+    Fixed a real observed waste: two hands concurrently calling the
+    dispatch loop each independently redid the same batch of cards in
+    full — the data layer's run-id guard kept this from corrupting
+    anything, but the execution layer's compute was fully wasted.
 
-设计边界(**2026-08-11 起分两层,读的时候别混**):
+Mechanism: the first time the dispatch loop hands a card to a hand, it
+records a lease for that card via a database transaction. While the
+lease is valid (45 minutes by default, overridable), other dispatch
+calls see that card as leased — already claimed by another hand —
+rather than awaiting, so a second hand knows immediately that someone
+else is working it and skips redoing the work.
 
-- **呈现层**(`split_and_acquire` / `split_and_acquire_multi`)——**建议性乐观锁**:
-  只影响 work_next 的呈现,不写 board、不碰 Card 状态机。
-- **权威层**(`acquire` / `verify` / `held_by`,S3-2 新增)——**没有租约就不许写**。
-  它是所有 Hand 共用的 run 定序点，与 Provider 类型无关。
+Design boundary, split into two layers — don't conflate them when
+reading:
 
-★ **事务实现一行没改**:同一张表、同一段 `BEGIN IMMEDIATE`、同样的 TTL 与 holder 语义。
-  变的只是**授权语义** —— 选型档 §5.1 那句「改归属,不是造轮子」指的正是这件事。
-  `run_id` 从此必须写(此前恒 NULL):权威 claim 必须把租约绑到一次具体的 run 上,
-  否则"迟到的 complete"无从拒绝。
-- TTL 过期自动回到 awaiting(手挂了不永久卡死);work_signal 任何终态即时释放。
-- 存储(ADR 0097 W3):`oc.db` 的 `work_lease` 表,`(board, card_id)` 为键,**不导出**
-  (瞬时、带 TTL——恢复一个过期的租约比没有更糟,见 `docs/design/runtime-storage-plane.md` §4)。
+- The presentation layer (the split-and-acquire functions) is an
+  advisory, optimistic lock: it only affects what the dispatch loop
+  presents, never writes to the board, never touches the card state
+  machine.
+- The authority layer (acquire / verify / held_by) enforces that no
+  write happens without a lease. It's the ordering point every hand
+  shares for a run, regardless of provider type.
 
-## 2026-08-04(实施计划 W3)三处改动
+The transaction implementation itself is unchanged — same table, same
+transaction-start statement, same TTL and holder semantics. What changed
+is the authorization semantics only. run_id must now always be written
+(it used to always be NULL): an authoritative claim must bind the lease
+to one specific run, otherwise a late-arriving completion can't be
+rejected.
+- TTL expiry automatically reverts to awaiting, so a dead hand doesn't
+  block a card forever; any terminal work-signal state releases
+  immediately.
+- Storage: a dedicated table in the shared database, keyed by board and
+  card id, never exported — it's transient and TTL-bound, and reviving
+  an expired lease would be worse than having none at all.
 
-### ① 租约带 **holder 身份**
+## Three changes made together, in one pass
 
-原注释写着「租约无持有者身份(手侧无稳定 identity):同一只手断线重连后自己的卡也会显示
-leased……leased ≠ 禁止,是"先想想是不是你的"」。**W1 之后手有稳定身份了**
-(token → user,见 `kernel/boundary/admission.py`),那条缺陷可以真的修掉:同一 holder 再来,
-自己的租约**不算 leased**,续租后直接接着做。
+### 1. The lease now carries holder identity
 
-### ② 跨用户抢单**不靠这里挡**
+An older comment described a real limitation: leases carried no holder
+identity, since hands had no stable identity, so the same hand
+reconnecting after a disconnect would see its own cards as leased —
+leased didn't mean forbidden, just "stop and check whether this is
+yours first." Once hands gained stable identity, that limitation could
+actually be fixed: the same holder returning now doesn't count as
+leased against itself, and it renews and continues directly.
 
-租约是**同一用户多台手之间**的防重复,它从来挡不住跨用户 —— 建议性锁挡不住任何事。
-跨用户由 `work_api.work_next` 的**派发闸**结构性消除(别人的卡根本不出现在你的响应里)。
-两者是纵深,不是替代:少了派发闸,租约挡不住;少了租约,同一个人的两台机器会重复劳动。
+### 2. Cross-user contention is not blocked here
 
-### ③ fail-safe 方向**反转**(必须读懂再改)
+The lease only prevents duplicate work between multiple hands under the
+same user — it never blocked cross-user contention, since an advisory
+lock can't block anything by itself. Cross-user contention is
+structurally eliminated by the dispatch loop's own dispatch gate
+instead — another user's cards never appear in your response at all.
+The two are defense in depth, not substitutes for each other: without
+the dispatch gate, the lease alone can't block cross-user access;
+without the lease, two machines under the same person duplicate work.
 
-原代码:`except: return list(cards), []` —— 注释写「宁可重复劳动,不可漏派」。
-**那个取舍在单用户下是对的**:最坏结果是自己的两台机器做了同一件事,浪费算力而已。
+### 3. The fail-safe direction was deliberately reversed (understand this before touching it)
 
-多用户下它反了。租约**不可用**时把**所有卡**当 fresh 全派出去,意味着
-**别人的卡可能被派给你** —— 而这不会报错,只会安静地串台。
+The original code returned every card as fresh on any exception, with a
+comment favoring duplicate work over a missed dispatch. That tradeoff
+was correct under a single-user assumption: the worst case was two of
+your own machines doing the same thing, wasting compute and nothing
+else.
 
-所以现在:异常 → **一张都不派**(`([], [])`)。判据变了:
-宁可漏派(有人会喊"我的活怎么没来"),不可派错人(没人会喊,直到数据串了)。
+Under multiple users it's backwards. Treating every card as fresh when
+the lease layer is unavailable means someone else's card could be
+dispatched to you — and it wouldn't error, it would just quietly cross
+wires between people.
 
-⚠️ 这条**别按"修 bug"改回去**。它是一次有署名的取舍反转,不是遗漏。
+So now: an exception dispatches nothing at all. The criterion flipped:
+better to under-dispatch (someone will notice and complain that their
+work didn't show up) than to mis-dispatch (nobody notices, until the
+data has already crossed).
 
-### ④(ADR 0097 W3 追加)存储从"按板一个 JSON 文件"换成共享 `oc.db` 一张表
+This is a deliberate, signed reversal of a tradeoff, not an oversight —
+don't revert it as though fixing a bug.
 
-`(board, card_id)` 是表的主键,语义与"文件按板分片"逐字等价 —— 换存储没有改变
-"一块板一份租约命名空间"这个事实,只是命名空间现在由主键前缀表达而不是目录路径。
+### 4. Storage moved from one JSON file per board to a single shared database table
 
-**fail-closed 的粒度也跟着变粗一点,这是已知代价**:改造前一块板的 JSON 文件坏了不
-影响别的板;现在所有板共享一个 `oc.db` 连接,DB 层的问题(如磁盘满)会同时命中全部板。
-`split_and_acquire` 整段仍包在 `except Exception` 里 —— 见 ③,行为不变:**不可用时一张都不派**,
-只是"不可用"的触发面从"单个文件"变成了"一个连接"。
+The composite board-and-card-id key is the table's primary key, semantically
+identical to the old per-board file sharding — switching storage didn't
+change the fact that each board has its own lease namespace, only how
+that namespace is expressed (a key prefix instead of a directory path).
+
+The fail-closed blast radius grew slightly coarser as a known tradeoff:
+before, a corrupted JSON file for one board never affected other boards;
+now all boards share one database connection, so a database-layer
+problem (e.g. disk full) hits every board simultaneously. The
+split-and-acquire path is still wrapped in a blanket exception handler
+per point three above, so the behavior is unchanged — nothing is
+dispatched when unavailable — only the trigger surface for
+"unavailable" shifted from a single file to a single connection.
+
 """
 import os
 import sys
@@ -72,7 +111,8 @@ import _paths  # noqa: F401,E402
 
 import oc_store  # noqa: E402
 
-TTL = int(os.environ.get("OC_WORK_LEASE_SECS", "2700"))   # 45min:S2 实测单卡执行 9min+,留裕量
+TTL = int(os.environ.get("OC_WORK_LEASE_SECS", "2700"))   # 45min: real
+# single-card execution was measured taking 9+ minutes; this leaves headroom
 
 
 def _conn():
@@ -81,10 +121,14 @@ def _conn():
 
 
 def holder_key(holder):
-    """`{"user":…, "hand":…}` → 稳定字符串。无身份 → `"?"`(旧行为)。
+    """Converts an identity dict into a stable string. No identity falls back
+to a placeholder, matching the old behavior.
 
-    ★ 用 `user/hand` 而不是只用 hand:同一个人换台机器接着做**是**常见的;
-      而两个人的机器碰巧同名(`cc-mac`)也是可能的,只用 hand 会把两个人判成同一个 holder。
+    Combines user and hand rather than hand alone: the same person
+    switching machines and continuing is a routine case, while two
+    different people's machines coincidentally sharing a hand name is
+    also possible — hand alone would misjudge two different people as
+    the same holder.
     """
     if isinstance(holder, dict):
         user = str(holder.get("user") or "").strip()
@@ -96,15 +140,20 @@ def holder_key(holder):
 
 
 def split_and_acquire(board, cards, holder=None):
-    """cards(awaiting_hand 的 awaiting 列表)→ (fresh, leased)。
+    """Splits a list of awaiting cards into fresh and leased.
 
-    fresh  = 本次调用者可以做的卡(新领到租约的 + 本来就是自己持有的);
-    leased = 租约仍鲜活**且属于别的 holder**的卡。
+    fresh is what this caller can work on — newly leased cards plus
+    cards it already held; leased is cards whose lease is still alive
+    and belongs to a different holder.
 
-    ★ fail-closed:任何异常 → `([], [])`。见模块 docstring §③,**别改回全派**。
-    整段在一个 `BEGIN IMMEDIATE` 事务里做完(过期淘汰 + 判定 + 续租/新领),
-    与旧实现"读整个文件→改内存 dict→原子替换整个文件"是同一个原子性等级,
-    粒度从"整个板的租约表"细到"这次调用碰到的那些行"。
+    fail-closed: any exception returns nothing for both. See the module
+    docstring's point three above — don't revert this to dispatching
+    everything. The whole operation runs inside one transaction
+    (expiring stale leases, deciding, and renewing or acquiring), the
+    same atomicity level as the old implementation's read-whole-file,
+    mutate-in-memory, atomically-replace-whole-file approach, just with
+    the granularity narrowed from an entire board's lease table down to
+    the specific rows this call touches.
     """
     try:
         now = time.time()
@@ -113,11 +162,16 @@ def split_and_acquire(board, cards, holder=None):
         fresh, leased = [], []
         with _conn() as conn:
             with oc_store.txn(conn):
-                # 过期的先淘汰 —— 与旧实现 `_read()` 时过滤 TTL 是同一时机(读入时清)。
-                # ★ 判据走 `expires_at`,不再用 `acquired_at < now - TTL`(S3-2 顺修)。
-                #   `expires_at` 这一列 INSERT 时一直在写,却**从没有被读过** —— 旧判据用的是
-                #   **当前**的 TTL 去回算,于是改一次 `OC_WORK_LEASE_SECS` 会追溯性地改变
-                #   已存在租约的有效期。按写入时钉住的 `expires_at` 判才是那一列存在的理由。
+                # expired leases are evicted first, at the same point in
+                # time as the old implementation filtered by TTL on read.
+                # judged by a stored expires_at column, no longer
+                # recomputed from acquired-time plus the current TTL: the
+                # expires_at column had been written on every insert but
+                # never actually read — recomputing from the current TTL
+                # meant changing the TTL environment variable retroactively
+                # changed the effective expiry of leases that already
+                # existed. Judging by the value pinned at write time is
+                # the entire reason that column exists
                 conn.execute(
                     "DELETE FROM work_lease WHERE board=? AND expires_at < ?",
                     (board_key, now))
@@ -136,9 +190,11 @@ def split_and_acquire(board, cards, holder=None):
                             (board_key, tid, me, None, now, now + TTL))
                         fresh.append(card)
                     elif me != "?" and row["holder"] == me:
-                        # ★ 是我自己没做完的活 —— 续租并当 fresh 端回去。
-                        #   这正是原注释里那条"同一只手断线重连后自己的卡也显示 leased"的缺陷,
-                        #   W1 给了手稳定身份之后才修得掉。
+                        # this is my own unfinished work — renews and
+                        # hands it back as fresh. This is exactly the
+                        # limitation described above where a reconnecting
+                        # hand used to see its own cards as leased,
+                        # fixable only once hands gained stable identity
                         conn.execute(
                             "UPDATE work_lease SET acquired_at=?, expires_at=?"
                             " WHERE board=? AND card_id=?",
@@ -148,28 +204,37 @@ def split_and_acquire(board, cards, holder=None):
                         leased.append({**card, "leased_ago_s": int(now - row["acquired_at"])})
         return fresh, leased
     except Exception:  # noqa: BLE001
-        # fail-closed(实施计划 W3 §③):租约不可用 → 一张都不派。
-        # 旧行为是全派(`return list(cards), []`),那在多用户下会把别人的卡派给你,
-        # 且**不报错**。漏派有人会喊,派错人没人会喊。
+        # fail-closed: the lease layer being unavailable means nothing
+        # gets dispatched. The old behavior dispatched everything, which
+        # under multiple users could hand someone else's card to you,
+        # silently. Under-dispatching gets noticed and reported;
+        # mis-dispatching doesn't
         return [], []
 
 
 def split_and_acquire_multi(cards, holder=None, default_board=None):
-    """跨板版:按 `card["board"]` 分组,逐板走 `split_and_acquire`,再按原顺序合并。
+    """The cross-board version: groups cards by board, runs the single-board
+    version per board, then merges back in original order.
 
-    ## 为什么不能只改成"一次性全表操作"
+    ## Why this can't just become one whole-table operation
 
-    每块板独立起一段事务(`split_and_acquire` 内部各自 `BEGIN IMMEDIATE`),
-    而不是把所有板的行揉进一个大事务 —— 一块板的失败(如那块板的 card 数据本身有问题)
-    不该拖累别的板,这是从旧实现"按板分文件"继承下来的隔离粒度,存储换了但边界没变。
+    Each board runs its own independent transaction rather than folding
+    every board's rows into one large transaction — one board's failure
+    (say, that board's own card data being malformed) shouldn't drag
+    down every other board. This is the same isolation granularity
+    inherited from the old per-board-file storage; the storage changed
+    but the boundary didn't.
 
-    ## fail-closed 的粒度也跟着变细(这是好事)
+    ## The fail-closed blast radius got finer here, which is an improvement
 
-    `split_and_acquire` 异常时**该板**一张不派;别的板照常。
-    此前是整次调用一张不派 —— 一块坏板会让所有板的活都领不到。
+    When the single-board function raises, only that board dispatches
+    nothing; other boards proceed normally. Previously, the whole call
+    dispatched nothing on any failure — one bad board would starve every
+    board of dispatched work.
 
-    没有 `board` 的卡(理论上不该有,`awaiting_hand` 现在恒发)落到 `default_board`,
-    保持与改造前逐字节相同的行为。
+    A card with no board, which shouldn't happen in practice since the
+    upstream source always sets one now, falls back to a default board,
+    preserving byte-for-byte the same behavior as before the migration.
     """
     grouped = {}
     order = []
@@ -187,39 +252,55 @@ def split_and_acquire_multi(cards, holder=None, default_board=None):
             fresh_by_id[id(card)] = card
         leased_all.extend(leased)
 
-    # 按输入顺序还原 —— 分组是实现细节,调用方不该看到卡被按板重排。
+    # restores the original input order — grouping is an implementation
+    # detail, and a caller shouldn't see cards reordered by board
     fresh_all = [card for card in (cards or []) if id(card) in fresh_by_id]
     return fresh_all, leased_all
 
 
-# ── 权威 claim(S3-2,2026-08-11)────────────────────────────────────────────────
+# authoritative claims
 #
-# 上面的 `split_and_acquire` 是**呈现层**原语:它回答"work_next 该把哪些卡端给这只手",
-# 只影响呈现,不写 board、不碰状态机。
+# the split-and-acquire functions above are presentation-layer
+# primitives: they answer "which cards should the dispatch loop hand to
+# this hand" — presentation only, never writing to the board, never
+# touching the state machine.
 #
-# 下面三个是**权威层**原语,回答的是另一个问题:"这只手现在到底能不能动这张卡"。
-# 判据从「先想想是不是你的」变成「没有租约就不许写」。
+# the three functions below are authority-layer primitives, answering a
+# different question: "can this hand actually act on this card right
+# now." The criterion shifts from "stop and check whether this is yours"
+# to "no lease, no write."
 #
-# ★ 事务实现一行没改 —— 同一张表、同一段 `BEGIN IMMEDIATE`。变的只是**授权语义**:
-#   它们是所有 Hand 共用的 run 定序点，与 Provider 类型无关。
+# the transaction implementation is unchanged — same table, same
+# transaction-start statement. What changed is the authorization
+# semantics: these are the run-ordering point every hand shares,
+# regardless of provider type.
 #
-# `run_id` 从此**必须写**。此前它恒为 NULL(呈现层不需要它),而权威 claim 必须把
-# 租约与一次具体的 run 绑起来 —— 否则"迟到的 complete"无从拒绝:一只崩过的手重连回来
-# 说"我做完了",没有 run_id 就分不清它说的是不是当前这一轮。
+# run_id must always be written from here on. It used to always be NULL,
+# since the presentation layer never needed it, but an authoritative
+# claim must bind the lease to one specific run — otherwise a late-
+# arriving completion can't be rejected: a hand that crashed and
+# reconnected, reporting "I finished," can't be distinguished from
+# reporting on the current run without it
 
 
 def acquire(board, card_id, holder, run_id):
-    """权威领取一张卡。返回 ``{ok, holder, run_id, reason}``。
+    """Authoritatively claims a card. Returns ok, holder, run_id, and reason.
 
-    ``ok=True`` 的三种情形:无租约(新领)· 租约已过期(接管)· 本来就是自己持有(续租)。
-    ``ok=False`` 只有一种:租约鲜活且属于**别人**。
+    ok is true in three cases: no existing lease (a new claim), an
+    expired lease (a takeover), or the caller already holds it (a
+    renewal). ok is false in exactly one case: the lease is alive and
+    belongs to someone else.
 
-    ★ **同一 holder 换 run 也算续租**,并把 `run_id` 更新为新的 —— 一只手崩溃后重连、
-      起了新 run 继续做同一张卡,是正常路径不是异常。此时旧 run_id 立即失效,
-      于是那只手**旧 run 的迟到 complete 会被 `verify` 拒**(正是要的效果)。
+    The same holder switching to a new run also counts as a renewal,
+    updating run_id to the new one — a hand crashing, reconnecting, and
+    starting a new run to continue the same card is the normal path, not
+    an exception. The old run_id becomes invalid immediately, so that
+    hand's late-arriving completion for the old run gets rejected by
+    verification — exactly the intended effect.
 
-    fail-closed:任何异常 → `ok=False`。与 `split_and_acquire` §③ 同向 ——
-    领不到有人会喊,领错了没人会喊。
+    fail-closed: any exception returns ok as false, the same direction as
+    the dispatch-side reversal above — a failed claim gets noticed and
+    reported; a wrongly-granted claim wouldn't be.
     """
     try:
         now = time.time()
@@ -249,23 +330,31 @@ def acquire(board, card_id, holder, run_id):
                         (run_id, now, now + TTL, board_key, card_id))
         return {"ok": True, "holder": me, "run_id": run_id,
                 "reason": "renewed" if row is not None else "acquired"}
-    except Exception as exc:  # noqa: BLE001 — fail-closed,见模块 docstring §③
+    except Exception as exc:  # noqa: BLE001 — fail-closed, per the
+    # module docstring's reversal above
         return {"ok": False, "reason": "租约不可用(%s)" % type(exc).__name__}
 
 
 def verify(board, card_id, holder, run_id):
-    """写闸:这只手带着这个 run,现在能不能动这张卡?返回 ``{ok, reason}``。
+    """A write gate: can this hand, with this run, act on this card right
+    now? Returns ok and reason.
 
-    **每一次写卡之前都要过这里**(法则 2:先拿租约,再写文件)。四种拒绝:
+    Every write to a card must pass through here first — acquire the
+    lease before writing the file. Four ways to be rejected:
 
-    1. 没有租约 —— 过期了或从没领过
-    2. 租约属于别人
-    3. 租约属于我,但 `run_id` 对不上 —— **这就是"迟到的 complete"**:
-       我崩过、别人接管过、或我自己起了新 run,这一条来自一个已被取代的 run
-    4. 租约层不可用 —— fail-closed,不写
+    1. no lease — expired, or never acquired
+    2. the lease belongs to someone else
+    3. the lease belongs to me, but run_id doesn't match — this is the
+       late-arriving-completion case: I crashed, someone else took over,
+       or I started a new run myself, and this call is coming from a
+       run that's already been superseded
+    4. the lease layer is unavailable — fail-closed, no write
 
-    ⚠️ **只读、不续租。** 校验顺手续租会让一只挂死的手靠反复重试把租约永久续下去,
-    别的手永远接不了管。续租只在 `acquire` 里发生 —— 那是一个显式的"我要接着做"。
+    Read-only, never renews. Renewing as a side effect of verification
+    would let a hung hand keep its lease alive forever through repeated
+    retries, permanently locking other hands out of taking over.
+    Renewal happens only in the claim function — an explicit "I intend
+    to keep working this."
     """
     try:
         now = time.time()
@@ -284,15 +373,18 @@ def verify(board, card_id, holder, run_id):
             return {"ok": False,
                     "reason": "run 已被取代(租约上是 %s,你带的是 %s)" % (row["run_id"], run_id)}
         return {"ok": True, "reason": "held"}
-    except Exception as exc:  # noqa: BLE001 — fail-closed:租约层不可用 → 不许写
+    except Exception as exc:  # noqa: BLE001 — fail-closed: an
+    # unavailable lease layer means no write is permitted
         return {"ok": False, "reason": "租约不可用(%s)" % type(exc).__name__}
 
 
 def held_by(board, card_id):
-    """只读投影:这张卡的租约现状 ``{holder, run_id, expires_in_s}``,没有则 None。
+    """A read-only projection of a card's current lease state: holder,
+    run_id, and seconds until expiry. None if no lease exists.
 
-    给座舱用(S4f 要在卡上显示 holder 与过期倒计时 —— Backlog 没有 lease 概念,
-    这一列只能由这里出)。
+    Used by the cockpit, which shows holder and an expiry countdown on a
+    card — Backlog has no notion of a lease at all, so this column can
+    only come from here.
     """
     try:
         now = time.time()
@@ -304,16 +396,21 @@ def held_by(board, card_id):
             return None
         return {"holder": row["holder"], "run_id": row["run_id"],
                 "expires_in_s": int(float(row["expires_at"]) - now)}
-    except Exception:  # noqa: BLE001 — 投影读不到就是没有,不崩座舱
+    except Exception:  # noqa: BLE001 — an unreadable projection is
+    # treated as absent, rather than crashing the cockpit
         return None
 
 
 def held_map(board):
-    """一块板上**全部**鲜活租约:`{card_id: {holder, run_id, expires_in_s}}`。
+    """Every alive lease on a board, keyed by card id, each with holder,
+    run_id, and seconds until expiry.
 
-    给座舱投影用。**一次查询,不是逐卡查** —— 一块板 200 张卡走 `held_by` 就是 200 次
-    往返(N+1),而看板每次刷新都要全量。座舱的成本敏感度在 `adapters/kanban.py:26`
-    那条注释里已经吃过一次亏(扫描随历史线性增长),不重复。
+    Used for the cockpit's own projection. One query, not one per card —
+    a 200-card board queried card by card would be 200 round trips, and
+    the board refreshes at full scale every time. The cockpit's cost
+    sensitivity already burned this lesson once elsewhere in an adjacent
+    module (a scan that grew linearly with history); not repeating it
+    here.
     """
     try:
         now = time.time()
@@ -324,12 +421,14 @@ def held_map(board):
         return {r["card_id"]: {"holder": r["holder"], "run_id": r["run_id"],
                                "expires_in_s": int(float(r["expires_at"]) - now)}
                 for r in rows}
-    except Exception:  # noqa: BLE001 — 投影读不到就是没有,不崩座舱
+    except Exception:  # noqa: BLE001 — an unreadable projection is
+    # treated as absent, rather than crashing the cockpit
         return {}
 
 
 def release(board, task_id):
-    """work_signal 终态(done/blocked/failed)即时释放;失败静默(TTL 兜底)。"""
+    """Releases a lease immediately on a terminal work-signal state
+(done/blocked/failed); fails silently, with TTL expiry as the fallback."""
     try:
         with _conn() as conn:
             with oc_store.txn(conn):
