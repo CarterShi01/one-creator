@@ -3,15 +3,20 @@ import { copyText, describeRef } from "../refs";
 import { useToast } from "../toast";
 
 /**
- * 引用件 —— **可导航的才渲染成链接**,不可导航的渲染成"复制"按钮。
+ * A reference: rendered as a link only when navigable, and as a copy
+ * button otherwise.
  *
- * 原来一律 `<a href>`,于是 `kanban://one-creator/305` 这种语义引用点下去
- * 会弹一个系统级"找不到应用"的框(见 refs.ts 的长注释)。链接的社会契约是
- * "点了会到那里去";破一次,之后所有链接都不再被点。
+ * Everything used to render as an anchor tag, so a semantic reference
+ * would pop a system-level "no application found" dialog on click. A
+ * link's social contract is that clicking takes you there; break that
+ * once and every subsequent link stops getting clicked.
  *
- * 不可导航时给的是一个如实的动作:把标识符放进剪贴板,并**说清它能拿去干什么**
- * (`refHint`:粘给手 / 粘进控制面)。座舱在公网只读,指路本来就是它的一等职责,
- * 那就把指路做得像个动作,而不是像个坏掉的链接。
+ * When not navigable, this offers an honest action instead: copying the
+ * identifier to the clipboard, with a hint stating plainly what it can be
+ * used for (paste to a hand, paste into the control surface). The cockpit
+ * is read-only on the public side, and pointing the way is already its
+ * primary job — so this makes pointing the way feel like an action, not a
+ * broken link.
  */
 export function RefLink({ refItem }: { refItem: Ref }) {
   const toast = useToast();
