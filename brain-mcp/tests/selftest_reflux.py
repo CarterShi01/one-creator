@@ -1,9 +1,10 @@
 #!/usr/bin/env python3
-"""Offline selftest for learning reflux v2 (ADR 0021 2026-06-14 修订).
+"""Offline selftest for learning reflux v2.
 
-Pure/offline — no network, no AIAgent. Uses explicit test roots; production resolves Storage.
-Covers the brain-mcp-side surface (deposit + digest + by-role grouping + rotate). The agent-side reflect
-(AIAgent skip_memory=False per role) is verified separately (reflux-v2-design.md §6 / live).
+Pure/offline -- no network, no AIAgent. Uses explicit test roots; production resolves
+Storage. Covers the brain-mcp-side surface (deposit + digest + by-role grouping +
+rotate). The agent-side reflect (AIAgent skip_memory=False per role) is verified
+separately (reflux-v2-design.md sec 6 / live).
 
 Run:  python3 brain-mcp/selftest_reflux.py
 """
@@ -13,8 +14,8 @@ import tempfile
 import shutil
 
 HERE = os.path.dirname(os.path.abspath(__file__))
-sys.path.insert(0, os.path.dirname(HERE))  # restructure: tests/ → brain-mcp 根(import _paths 解析)
-import _paths  # noqa: F401,E402  (restructure: 子目录入 sys.path)
+sys.path.insert(0, os.path.dirname(HERE))  # restructure: tests/ -> brain-mcp root (resolves import _paths)
+import _paths  # noqa: F401,E402  (restructure: subdirectory added to sys.path)
 
 results = []
 
@@ -32,7 +33,7 @@ def main():
     os.environ["OC_PROJECTS_ROOT"] = os.path.join(d, "projects")
     os.environ["OC_REFLUX_DIR"] = os.path.join(d, "reflux")
     usage_ledger = os.path.join(d, "usage.jsonl")
-    os.environ["OC_USAGE_LEDGER"] = usage_ledger   # 漏斗埋点(ADR 0056)隔离到临时账本 + 可断言
+    os.environ["OC_USAGE_LEDGER"] = usage_ledger   # isolate funnel instrumentation to a temp ledger so it's assertable
     import reflux
     import principal_ctx as PC
     importlib.reload(reflux)
@@ -62,7 +63,7 @@ def main():
           utext[:100])
     check("deposit 空内容→error", "error" in reflux.deposit(""))
 
-    # --- deposit without role → 'general' (不绑某职责) ---
+    # --- deposit without role -> 'general' (not tied to any specific role) ---
     token = PC.set_current("alice")
     try:
         reflux.deposit("一条没指定 role 的学习", slug="one-creator")
@@ -92,18 +93,18 @@ def main():
     dig = reflux.build_digest()
     check("build_digest 含已排队内容", "plan_commit" in dig and "默认 slug" in dig)
 
-    # --- build_digest_by_role: 按职责分组(reflect 的输入)---
+    # --- build_digest_by_role: grouped by role (input to reflect) ---
     groups = reflux.build_digest_by_role()
     check("by-role: dev 组含 dev 那条", "dev" in groups and "plan_commit" in groups["dev"])
     check("by-role: qa 组含 qa 那条", "qa" in groups and "默认 slug" in groups["qa"])
     check("by-role: general 组含无 role 那条", "general" in groups and "没指定 role" in groups["general"])
     check("by-role: dev 组不含 qa 的(职责隔离)", "默认 slug" not in groups.get("dev", ""))
 
-    # --- _parse_role: 向后兼容 v1(只 [slug] 无 role)→ general ---
+    # --- _parse_role: backward-compat with v1 ([slug] only, no role) -> general ---
     check("_parse_role v2 [slug][dev] → dev", reflux._parse_role("- (t) [one-creator][dev] x") == "dev")
     check("_parse_role v1 [slug] only → general", reflux._parse_role("- (t) [one-creator] x") == "general")
 
-    # --- :8642 replay 已删干净 ---
+    # --- :8642 replay fully removed ---
     check("replay/build_request 已从模块删除",
           not hasattr(reflux, "replay") and not hasattr(reflux, "build_request"))
 
