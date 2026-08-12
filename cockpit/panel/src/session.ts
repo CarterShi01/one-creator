@@ -1,55 +1,77 @@
 import { createHash, createHmac, timingSafeEqual } from "node:crypto";
 
 /**
- * 面板登录 —— 用户名 + 密码 + HMAC 签名 cookie 会话。
+ * Panel login: username plus password, backed by an HMAC-signed cookie
+ * session.
  *
- * 为什么面板服务要**自己**长一把锁,而不是复用 `shared/admission.ts` 的准入 token:
- * 两把锁守的是两个受众。准入 token 是发给**机器**的(手、bot、脚本),它注定要被写进
- * 配置文件、被 curl 带在命令行里;而面板的受众是**一个人和一个浏览器**,人不会去粘贴
- * 一串 64 位 hex,浏览器也不该把长期凭据留在 JS 能读到的地方。硬把人塞进机器的锁里,
- * 结果一定是那串 token 被存进 localStorage —— 那时它既不是机器凭据也不是会话,两头不靠。
+ * The panel service grows its own lock rather than reusing the admission
+ * token, because the two locks guard two different audiences. An admission
+ * token is issued to machines — hands, bots, scripts — and is destined to
+ * live in a config file or a curl command line. The panel's audience is a
+ * person and a browser: a person will not paste a 64-character hex string,
+ * and a browser should not keep a long-lived credential somewhere JS can read
+ * it. Forcing a person through the machine lock only ends with that token
+ * saved in localStorage, where it is neither a proper machine credential nor
+ * a proper session.
  *
- * 所以分工是:**机器走 token(Authorization: Bearer),人走登录会话(HttpOnly cookie)**。
- * 两条腿在 `server.ts` 的准入闸上并列,谁通过都放行;都没配 = 开发模式(见 config.isDev)。
+ * So the split is: machines use the bearer token, people use a login
+ * session (an HttpOnly cookie). Both legs sit side by side on the admission
+ * gate, either passing lets the request through, and neither configured
+ * means dev mode.
  *
- * 会话本身**不落盘、不进内存表**:token = `payload.hmac`,服务端只留密钥。
- * 这是刻意的 —— 这台是公网机(ADR 0062/0063),不存会话表就没有会话表可被读走,
- * 重启也不需要考虑持久化。代价是"单个会话无法定点吊销",换来的是零状态;
- * 真要全部吊销:改密码(默认密钥由密码派生)或改 `OC_SESSION_SECRET`,所有会话立刻失效。
+ * The session itself is never persisted and never stored in a table: the
+ * token is `payload.hmac`, and the server keeps only the signing key. This is
+ * deliberate — this runs on a public machine, and with no session table
+ * there is no session table to be read, and no persistence to think about on
+ * restart. The cost is that a single session cannot be revoked individually;
+ * the gain is statelessness. Revoking everything is one step: change the
+ * password (the default key derives from it) or the session secret, and
+ * every session invalidates at once.
  *
- * 零依赖(只用 node: 内置),与 `server.ts` / `quota.ts` 同一条纪律:
- * 公网机上少一个包就少一片供应链攻击面。
+ * Zero dependencies, the same discipline as elsewhere on this machine: one
+ * fewer package is one less supply-chain attack surface.
  */
 
 export interface LoginConfig {
-  /** 面板用户名。与密码**同时非空**才算启用登录。 */
+  /** The panel username. Login is enabled only when both this and the password
+  are non-empty. */
   user: string;
-  /** 面板密码。明文只存在于这台机的环境变量里,不进仓库、不进快照、不回私域。 */
+  /** The panel password. Plaintext exists only in this machine's environment,
+  never in the repo, the snapshot, or the private side. */
   password: string;
-  /** cookie 签名密钥;留空则由 用户名+密码 派生 —— 改密码 = 旧会话全失效。 */
+  /** The cookie signing key; left empty it derives from username plus
+  password, so changing the password invalidates every existing session. */
   secret: string;
-  /** 会话有效期(秒)。 */
+  /** Session lifetime in seconds. */
   ttlSec: number;
-  /** cookie 是否带 `Secure`。公网必须开,否则密码/会话是明文过网;只有本机 http 调试才该关。 */
+  /** Whether the cookie carries `Secure`. Must be on in public, or the password
+  and session cross the network in the clear; off only for local http debugging. */
   cookieSecure: boolean;
   /**
-   * **测试环境绕过开关**(`OC_LOGIN_BYPASS=1`)。开着时登录整个不存在 ——
-   * 不是"登录了但不校验",而是当成根本没配登录。
+   * A test-environment bypass switch. On, login does not exist at all — not
+   * "required but unchecked", treated as never configured.
    *
-   * 为什么设成"一个开关关掉整条腿",而不是在准入闸里多一个 `if`:
-   * 后者会造出一个**矛盾态** —— `/api/me` 说要登录、闸却放行,前端会弹出一个登不登都一样的登录页。
-   * 测试环境里最害人的不是"不设防",是"说法和行为不一致"。
+   * One switch turning off the whole leg rather than another `if` inside the
+   * admission gate: the latter would produce a contradictory state where
+   * `/api/me` says login is required while the gate lets everything through,
+   * and the frontend would show a login page that logging in cannot change
+   * anything about. The most harmful thing in a test environment is not being
+   * unguarded, it is the story and the behaviour disagreeing.
    *
-   * ⚠️ 它会跟着连带关掉 `guardedElsewhere`(见 config.ts)—— 没配 token 时就真的全放行。
-   * 这正是测试想要的,也正是它**绝不能出现在公网部署里**的理由:启动日志会大声喊,
-   * `/api/me` 会告诉前端,顶栏会挂一个抹不掉的"免登录"角标 —— 三处都在防同一件事:忘了关。
+   * It also turns off token guarding elsewhere, letting everything through
+   * when no token is configured either — exactly what the tests want, and
+   * exactly why it must never appear in a public deployment: the startup log
+   * shouts about it, `/api/me` tells the frontend, and the top bar carries a
+   * permanent no-login badge. All three guard against the same thing: forgetting
+   * to turn it off.
    */
   bypass: boolean;
 }
 
 export const SESSION_COOKIE = "oc_session";
 
-/** 用户名与密码都配了才算开着登录。只配一半 = 没配(不许半开着门);bypass 一开则一律当没配。 */
+/** Login is on only when both username and password are configured; half
+ configured means unconfigured — no half-open door. Bypass overrides to always unconfigured. */
 export function loginEnabled(cfg: LoginConfig): boolean {
   return !cfg.bypass && Boolean(cfg.user && cfg.password);
 }
@@ -65,8 +87,10 @@ function sign(payload: string, cfg: LoginConfig): string {
 }
 
 /**
- * 定长比较。先各自 hash 再比,是为了让"长度不同"也走同一条路径 ——
- * 按字符早退会把"前几位对了"从耗时上泄漏出去,那等于给爆破一个逐位的进度条。
+ * Constant-time comparison. Hashing both sides first makes even a different
+ * length take the same path — an early exit per character would leak "how
+ * many leading characters matched" through timing, handing an attacker a
+ * character-by-character progress bar.
  */
 function sameSecret(a: string, b: string): boolean {
   const x = createHash("sha256").update(a, "utf8").digest();
@@ -74,31 +98,38 @@ function sameSecret(a: string, b: string): boolean {
   return timingSafeEqual(x, y);
 }
 
-/** 校验用户名+密码。**两项都比完**再合并,不用 `&&` 短路 —— 短路会让"用户名对不对"可测。 */
+/** Verify username plus password, comparing both fully before combining rather
+ than short-circuiting — a short circuit would let username correctness be probed. */
 export function credentialsOk(user: string, password: string, cfg: LoginConfig): boolean {
   const u = sameSecret(user, cfg.user);
   const p = sameSecret(password, cfg.password);
   return u && p;
 }
 
-/** 签发会话 token(仅签名,不加密:里面没有秘密,只有"谁"和"何时")。 */
+/** Issue a session token: signed only, never encrypted — it carries no secret,
+ only who and when. */
 export function issueSession(cfg: LoginConfig): string {
   const payload = Buffer.from(JSON.stringify({ u: cfg.user, t: Date.now() }), "utf8").toString("base64url");
   return `${payload}.${sign(payload, cfg)}`;
 }
 
 /**
- * 会话里携带的断言(实施计划 W0/W1)。
+ * The claims a session carries.
  *
- * `r`(role)与 `e`(session_epoch)是**登录那一刻**从私域用户表取回来的,签进 payload。
+ * `r` (role) and `e` (session_epoch) are fetched from the private-side user
+ * table at login time and signed into the payload.
  *
- * 为什么把 role 签进来而不是每次请求去问大脑:panel 在公网机上,读不到用户表;
- * 每请求一次往返会把每个页面加载变成 N 次跨隧道调用。签名已经保证不可篡改 ——
- * 这正是签名会话该干的活。
+ * Role is signed in rather than queried every request because the panel runs
+ * on a public machine with no access to the user table, and a query per
+ * request would turn every page load into N tunnel round trips. The
+ * signature already guarantees it cannot be tampered with — exactly what a
+ * signed session is for.
  *
- * 为什么 epoch 也签进来:它是**踢人**的判据。会话本身仍是零状态的(不建会话表),
- * 踢人 = 用户表里 epoch+1 → 旧会话带着旧 epoch,校验时对不上即失效。
- * 代价是需要一次(可缓存的)"当前 epoch 是多少"的查询,SLA 与 admission 撤销一致(≤60s)。
+ * The epoch is signed in too, as the criterion for kicking a user out: the
+ * session stays stateless, and kicking someone out means bumping their epoch
+ * in the user table, so an old session's signed epoch no longer matches at
+ * verification time. The cost is one cacheable query for the current epoch,
+ * on the same SLA as admission revocation.
  */
 export interface SessionClaims {
   user: string;
@@ -107,7 +138,8 @@ export interface SessionClaims {
   issuedAt: number;
 }
 
-/** 签发带断言的会话。`cfg` 只提供密钥与 TTL,身份来自 `claims`。 */
+/** Issue a session carrying claims. `cfg` supplies only the key and TTL;
+ identity comes from `claims`. */
 export function issueClaims(
   claims: Omit<SessionClaims, "issuedAt">,
   cfg: LoginConfig,
@@ -118,12 +150,14 @@ export function issueClaims(
 }
 
 /**
- * 验签并取出断言。签名不对 / 过期 / 形状不对 → null。
+ * Verify the signature and extract claims. A bad signature, expiry, or wrong
+ * shape all return null.
  *
- * ★ 与 `sessionUser()` 的关键差别:**不比对 `cfg.user`**。
- *   那条比对是单用户时代的产物(会话里的名字必须等于 env 里配的那一个)。
- *   多用户下每个人的名字都不同,再比就等于只有一个人能登录。
- *   身份的真相由**签名**保证,不由 env 保证。
+ * The key difference from the older `sessionUser()`: `cfg.user` is never
+ * compared. That comparison belonged to a single-user era, requiring the
+ * session's name to equal the one env-configured name — under multiple
+ * users each person's name differs, and comparing it would let only one
+ * person ever log in. Identity's truth is guaranteed by the signature, not by env.
  */
 export function sessionClaims(token: string | null, cfg: LoginConfig): SessionClaims | null {
   if (!token) return null;
@@ -133,7 +167,8 @@ export function sessionClaims(token: string | null, cfg: LoginConfig): SessionCl
   const payload = token.slice(0, dot);
   const mac = token.slice(dot + 1);
 
-  // 先验签再解析:未验签的 payload 是攻击者可控输入。
+  // verify the signature before parsing: an unverified payload is
+  // attacker-controlled input
   if (!sameSecret(sign(payload, cfg), mac)) return null;
 
   try {
@@ -148,7 +183,8 @@ export function sessionClaims(token: string | null, cfg: LoginConfig): SessionCl
   }
 }
 
-/** 验会话,通过则返回用户名,否则 null。签名不对、过期、或用户名已被改掉,都算不通过。 */
+/** Verify a session, returning the username on success or null. A bad
+ signature, expiry, or a since-changed username all fail. */
 export function sessionUser(token: string | null, cfg: LoginConfig): string | null {
   if (!token) return null;
 
@@ -157,13 +193,14 @@ export function sessionUser(token: string | null, cfg: LoginConfig): string | nu
   const payload = token.slice(0, dot);
   const mac = token.slice(dot + 1);
 
-  // 先验签再解析:未验签的 payload 是攻击者可控输入,不该喂给 JSON.parse 之后的任何逻辑
+  // verify the signature before parsing: an unverified payload must never reach
+  // any logic downstream of JSON.parse
   if (!sameSecret(sign(payload, cfg), mac)) return null;
 
   try {
     const claims = JSON.parse(Buffer.from(payload, "base64url").toString("utf8")) as { u?: unknown; t?: unknown };
     if (typeof claims.u !== "string" || typeof claims.t !== "number") return null;
-    if (claims.u !== cfg.user) return null; // 用户名换了 = 旧会话作废
+    if (claims.u !== cfg.user) return null; // a changed username invalidates the old session
     if (Date.now() - claims.t >= cfg.ttlSec * 1000) return null;
     return claims.u;
   } catch {
@@ -172,11 +209,12 @@ export function sessionUser(token: string | null, cfg: LoginConfig): string | nu
 }
 
 /**
- * `Set-Cookie` 串。三个属性都不是装饰:
- * · `HttpOnly` —— JS 读不到,XSS 偷不走会话;
- * · `SameSite=Strict` —— 跨站请求不带 cookie,这是本服务的 CSRF 防线
- *   (面板有 `POST /api/intent` 这样的写端点,没它就是一张现成的跨站写入卡);
- * · `Secure` —— 只走 HTTPS。
+ * The `Set-Cookie` string. None of its three attributes is decorative:
+ * `HttpOnly` keeps JS from reading it, so XSS cannot steal the session;
+ * `SameSite=Strict` means a cross-site request carries no cookie, this
+ * service's CSRF defence, since the panel has write endpoints that would
+ * otherwise be a ready-made cross-site write card; `Secure` restricts it to
+ * HTTPS.
  */
 export function sessionCookie(token: string, cfg: LoginConfig): string {
   const attrs = [`${SESSION_COOKIE}=${token}`, "Path=/", "HttpOnly", "SameSite=Strict", `Max-Age=${cfg.ttlSec}`];
@@ -190,7 +228,8 @@ export function clearedCookie(cfg: LoginConfig): string {
   return attrs.join("; ");
 }
 
-/** 从 `Cookie` 头里取一个 cookie。不引 cookie 解析包,这点活不值一片供应链面。 */
+/** Extract one cookie from the Cookie header. No cookie-parsing package is
+ pulled in; this much work does not justify a supply-chain surface. */
 export function cookieFrom(header: string | string[] | undefined, name: string): string | null {
   const raw = Array.isArray(header) ? header.join("; ") : header;
   if (!raw) return null;
@@ -204,24 +243,30 @@ export function cookieFrom(header: string | string[] | undefined, name: string):
 }
 
 /**
- * 登录失败节流 —— 密码是**可爆破**的凭据,这是 token 没有的弱点,所以必须有配套的闸。
+ * Login-failure throttling — a password is a brute-forceable credential in a
+ * way a token is not, so it needs its own gate.
  *
- * 只数**失败**,成功即清零:正常使用永远碰不到它。
- * 也**只按来源分桶、不设全局上限** —— 全局闸会让攻击者用注定失败的请求把创始人自己锁在门外
- * (限流器反过来成了 DoS 面)。这里宁可只压速率,不做全局锁死。
+ * Only failures are counted, clearing on success, so normal use never
+ * touches it. Bucketed only by source, with no global cap: a global gate
+ * would let an attacker lock the founder out with requests guaranteed to
+ * fail, turning the rate limiter itself into a denial-of-service surface. It
+ * throttles the rate rather than locking anything out entirely.
  *
- * ⚠️ 部署在 nginx 后面时 `remoteAddress` 恒为 127.0.0.1,这个桶会退化成"全机一个桶"。
- * 那也仍然把爆破速率钉死在 N 次/窗口(闸的主要作用),代价只是同窗口内自己也要等 —— 等几分钟,
- * 不是锁死。不去信 `X-Forwarded-For`:那是请求方可伪造的,信了等于这道闸可被一行头绕过。
+ * Behind a reverse proxy the remote address collapses to one bucket for the
+ * whole machine; that still caps the brute-force rate to N per window, at
+ * the cost of the founder waiting a few minutes in the same window, not
+ * being locked out. `X-Forwarded-For` is never trusted, since a requester
+ * can forge it, and trusting it would let this gate be bypassed with one header.
  */
 export interface LoginThrottle {
-  /** 返回还需等待的秒数;0 = 放行。 */
+  /** Seconds still to wait; 0 means allowed. */
   blockedFor(identity: string, now?: number): number;
   fail(identity: string, now?: number): void;
   reset(identity: string): void;
 }
 
-/** 来源表上限:分桶维度本身不能变成内存放大器(同 `quota.ts` 的理由)。 */
+/** A cap on the source table: the bucketing dimension itself must not become a
+ memory amplifier. */
 const MAX_SOURCES = 1024;
 
 export function createLoginThrottle(maxFails = 8, windowMs = 300_000): LoginThrottle {
