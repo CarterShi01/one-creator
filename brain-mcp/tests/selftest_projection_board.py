@@ -1,22 +1,28 @@
 #!/usr/bin/env python3
-"""selftest_projection_board — 看板面投影门(ADR 0083)。
+"""selftest_projection_board -- the board-projection egress gate.
 
-守的是"出境形状"这一层,**不需要 Hermes**:被测的是 `kernel/boundary/egress.py` 的纯函数,
-喂进去的是手造的 `subgraph()` 形状。这样本机(无 hermes_cli / 无 kanban.db)也能跑,
-不会混进那 11 个因缺依赖必失败的自测里。
+This guards the outbound-shape layer only, and deliberately needs no Hermes: what's under test is the
+pure function in `kernel/boundary/egress.py`, fed a hand-built `subgraph()` shape. That means it can
+run on a bare machine (no hermes_cli, no kanban.db) without getting mixed in with the other selftests
+that are guaranteed to fail for lack of dependencies.
 
-守的不变量:
-  1. 正例:图节点带 depth/run_id,边完整,board/root_id 透传。
-  2. **legacy 状态被归并**(todo/scheduled/triage→ready · review→blocked),原值不泄漏。
-  3. **未知状态 → `unknown`,绝不兜进 ready**(把 done 显示成待办比显示成 unknown 危险得多)。
-  4. **`truncated` 原样出境**;节点被 limit 砍掉时也必须置 true。
-  5. **悬空边被丢弃**(两端必须都在本图里,否则前端画出指向虚空的线)。
-  6. **正文一律不出**:body/comments/result/context 任何一个字段泄漏即红(ADR 0062 metadata-only)。
-  7. **None 与 [] 语义分开**:源不可达→None(snapshot 省略键);未知 root→None,不是空图。
-  8. 反回归:`kanban_tools` 仍导出 `subgraph` / `graph_roots`;`adapters.kanban` 仍是**只读**
-     (不得出现任何写工具名)。
+Invariants guarded here:
+  1. Positive case: graph nodes carry depth/run_id, edges are complete, board/root_id pass through.
+  2. Legacy statuses get merged (todo/scheduled/triage -> ready, review -> blocked), and the original
+     value never leaks through.
+  3. An unknown status maps to `unknown` and must never silently fall back to ready (showing a done
+     item as pending is far more dangerous than showing it as unknown).
+  4. `truncated` passes through unchanged, and must be set true whenever nodes get cut by the limit.
+  5. Dangling edges are dropped (both endpoints must exist in this graph, or the frontend ends up
+     drawing a line pointing into nothing).
+  6. Body content never leaves the boundary: a leak of any single body/comments/result/context field
+     is a failure (metadata-only egress).
+  7. None and [] carry different meanings: an unreachable source means None (the snapshot omits the
+     key); an unknown root also means None, not an empty graph.
+  8. Regression guard: `kanban_tools` must still export `subgraph` / `graph_roots`; `adapters.kanban`
+     must remain read-only (no write-tool name may appear on it).
 
-退出码:0=全过 · 1=有失败。
+Exit code: 0 = all passed, 1 = at least one failure.
 """
 import os
 import re
@@ -49,7 +55,7 @@ def _card(cid, status="ready", depth=0, run_id=None, title="t", assignee=None, *
     return out
 
 
-# ── 1. 正例 ──────────────────────────────────────────────────────────────────
+# -- 1. Positive case ---------------------------------------------------------
 g = W.card_graph(_raw(
     [_card("c1", "running", 1, run_id=77, title="上游", assignee="dev"),
      _card("c9", "ready", 0)],
@@ -61,8 +67,10 @@ check("正例 · depth/run_id/assignee 保真",
       n1["depth"] == 1 and n1["run_id"] == 77 and n1["assignee"] == "dev", repr(n1))
 check("正例 · truncated 默认 False", g["truncated"] is False)
 
-# ── 2. 状态映射(2026-08-01 修订:六个生产态恒等,只归并真实 legacy 值)─────────
-# 旧版把 triage/todo 归并进 ready —— 那是为"三列简化"做的,看板要六列就必须撤掉。
+# -- 2. Status mapping (revised so the six production states are identities; only genuine legacy
+#    values get merged) --------------------------------------------------------
+# The old version merged triage/todo into ready -- that was done for a three-column simplification;
+# a six-column board has to undo it.
 ALIAS = {"triage": "triage", "todo": "todo", "ready": "ready", "running": "running",
          "blocked": "blocked", "done": "done", "archived": "archived",
          "scheduled": "todo", "review": "blocked"}
@@ -74,7 +82,7 @@ check("映射结果全在契约闭集内",
 check("大小写/空白不影响归并",
       W.board_status("  ReAdY ") == "ready" and W.board_status("REVIEW") == "blocked")
 
-# ── 3. 未知状态不得兜进 ready(负例) ─────────────────────────────────────────
+# -- 3. Unknown status must never fall back to ready (negative case) ---------
 for weird in ("", None, "in-progress", "DONE-ish", "ready2", 42, "unknown"):
     got = W.board_status(weird)
     check(f"未知状态 {weird!r} → unknown", got == "unknown", f"实得 {got!r}")
@@ -85,12 +93,13 @@ over = W.card_graph(_raw([_card(f"c{i}") for i in range(5)]), limit=3)
 check("节点被 limit 砍 → truncated 置 True",
       len(over["cards"]) == 3 and over["truncated"] is True, repr(over)[:140])
 
-# ── 5. 悬空边被丢弃(负例) ──────────────────────────────────────────────────
+# -- 5. Dangling edges get dropped (negative case) ----------------------------
 dangling = W.card_graph(_raw([_card("c1"), _card("c9")],
                              links=[("c1", "c9"), ("cX", "c9"), ("c1", "cY")]))
 check("悬空边被丢弃", dangling["links"] == [{"parent": "c1", "child": "c9"}], repr(dangling["links"]))
 
-# ── 6. 正文一律不出(负例:底层多给了正文字段) ──────────────────────────────
+# -- 6. Body content never leaves the boundary (negative case: the backend supplies extra body
+#    fields) ----------------------------------------------------------------
 leaky = W.card_graph(_raw([_card("c1", body="机密正文", result="结论",
                                  comments=[{"author": "a", "body": "秘密"}],
                                  context="worker context")]))
@@ -99,7 +108,7 @@ LEAK = ("机密正文", "结论", "秘密", "worker context", "body", "comments"
 hit = [w for w in LEAK if w in blob]
 check("正文字段不出境(构造式白名单)", not hit, f"泄漏: {hit}")
 
-# ── 7. None 与 [] 语义分开 ───────────────────────────────────────────────────
+# -- 7. None and [] carry different meanings -----------------------------------
 check("源不可达 → None(不是 [])", W.card_graphs(None) is None)
 check("已知为空 → []", W.card_graphs([]) == [])
 check("未知 root → None,不是空图", W.card_graph({"error": "unknown task cX"}) is None)
@@ -109,7 +118,7 @@ check("一组图里取不到的那张被跳过,不填占位",
       and len(W.card_graphs([_raw([_card("c1")]), {"error": "x"}, _raw([_card("c2")])])) == 2)
 
 
-# ── 8. 反回归:native 导出 + adapter 只读 ────────────────────────────────────
+# -- 8. Regression guard: native exports + read-only adapter ------------------
 def _read(basename):
     for root, dirs, files in os.walk(BRAIN):
         if "tests" in root.split(os.sep):
@@ -119,18 +128,20 @@ def _read(basename):
     return ""
 
 
-# ⚠️ 断言的落点搬了(ADR 0112):`kanban_tools.py` 已退成纯 re-export,实现住在两个
-#    后端模块里。在它的源文本里 grep `def subgraph(` 会永远红 —— 那不是契约破了,
-#    是这道闸看错了地方。`kanban_tools` 无条件 `import *` 那两个,所以
-#    「定义在其中之一」== 「门面上导出」。
+# Where this assertion looks has moved: `kanban_tools.py` has been reduced to a pure re-export, and
+#    the real implementation now lives in two backend modules. Grepping for `def subgraph(` in its
+#    own source text would go red forever -- that wouldn't mean the contract broke, it would mean
+#    this gate was looking in the wrong place. `kanban_tools` does an unconditional `import *` from
+#    both of those modules, so "defined in one of them" is equivalent to "exported on the facade."
 kt = "\n".join(_read(f) for f in (
     "kanban_tools.py", "kanban_backlog_facade.py", "kanban_backlog_run.py"))
 check("kanban_tools 仍导出 subgraph", "def subgraph(" in kt)
 check("kanban_tools 导出 graph_roots(ADR 0083 新增)", "def graph_roots(" in kt)
 
 ad = _read("kanban.py")
-# `claim` / `sweep` 已随 Hermes kanban 退役(ADR 0112),留在这张表里是**故意**的:
-# 这条闸守的是"只读适配器不许调写工具",退役的名字留着才能拦住"顺手复活一个"。
+# `claim` / `sweep` were retired along with Hermes kanban, and keeping them in this table is
+# deliberate: this gate exists to guarantee the read-only adapter never calls a write tool, and
+# leaving the retired names in place is what catches someone casually reviving one.
 WRITE_TOOLS = ("complete(", "block(", "claim(", "cancel(", "comment(", "sweep(")
 wrote = [t for t in WRITE_TOOLS if re.search(r"K\.\w*" + re.escape(t), ad)]
 check("adapters/kanban 仍是只读(不调任何写工具)", not wrote, f"发现写调用: {wrote}")
@@ -155,7 +166,7 @@ hn = _read("hermes_native.py")
 check("hermes_native 持有 cron.jobs 的唯一 import", "from cron import jobs as _m" in hn)
 
 
-# ── 9. 六列看板(ADR 0083 §3.3 修订:保留 6 生产态,不再归并)───────────────────
+# -- 9. Six-column board (revised to keep all 6 production states distinct, no more merging) --
 COLS = ("triage", "todo", "ready", "running", "blocked", "done")
 check("列序与 Hermes 上游 BOARD_COLUMNS 一致", W.BOARD_COLUMNS == COLS, str(W.BOARD_COLUMNS))
 check("适配器列名与 egress 列名同一份(两处写死必漂)",
@@ -201,7 +212,7 @@ check("boards_detail:源不可达 → None", W.boards_detail(None) is None)
 check("boards_detail:已知为空 → []", W.boards_detail([]) == [])
 
 
-# ── 10. cron 只读投影:正文绝不出境 ──────────────────────────────────────────
+# -- 10. cron read-only projection: body content never leaves the boundary ----
 _raw_job = {
     "id": "j1", "name": "每日反刍", "schedule": "0 3 * * *",
     "schedule_display": "每天 03:00", "enabled": True, "state": "idle",
@@ -214,8 +225,9 @@ _raw_job = {
     "toast_notifications": True,
 }
 cj = W.cron_job(_raw_job)
-# 先把合法的存在性键剥掉,再查泄漏 —— 否则 `has_prompt` 里的 "prompt" 会让这条断言
-# 因为**错误的原因**变绿(测试自身的假阳性比没测试更糟)。
+# Strip the legitimate existence-flag keys first, then check for leaks -- otherwise the substring
+# "prompt" inside `has_prompt` would make this assertion pass for the wrong reason (a false positive
+# in the test itself is worse than no test at all).
 blob = repr({k: v for k, v in cj.items() if k not in ("has_prompt", "has_script")})
 LEAK = ("这是会喂给大脑的自由文本指令", "rm -rf", "secret-dir",
         "prompt", "script", "workdir", "toast_notifications")

@@ -1,13 +1,18 @@
-"""brain-mcp/app/http/bundle_routes.py — ADR 0055 §2 分发端点(brain-mcp 只读 GET 路由)。
+"""brain-mcp/app/http/bundle_routes.py — the distribution endpoint (brain-mcp's read-only GET
+routes).
 
-生产端点(创始人 2026-07-02 拍):手↔脑既有信任线、零新组件;tailnet 私域;bundle secret-free(build 时扫)。
-手侧 `oc` 从这里拉装备(worker 面 :8930 默认);同机 founder 走 fast-path 免 HTTP。
+A production endpoint, decided on deliberately: it reuses the existing hand<->brain trust line with
+zero new components, stays inside the tailnet private domain, and every bundle is secret-free (scanned
+at build time). Hands pull their equipment from here via `oc` (worker surface, :8930 by default); a
+founder on the same machine takes a fast path that skips HTTP entirely.
 
-  GET /oc                     → oc 客户端脚本(`curl http://<脑>/oc | sh` 上手第一步)
-  GET /bundle/<hand>          → <hand>.tar.gz(oc join/sync 拉取;build_bundle.py 预生成)
-  GET /bundle/<hand>/manifest → <hand>.manifest.json(sync 判 no-op)
+  GET /oc                     -> the oc client script (`curl http://<brain>/oc | sh` is step one of
+                                  onboarding)
+  GET /bundle/<hand>          -> <hand>.tar.gz (pulled by oc join/sync; pre-built by build_bundle.py)
+  GET /bundle/<hand>/manifest -> <hand>.manifest.json (used by sync to decide it's a no-op)
 
-只读 GET;hand 白名单防路径穿越;文件缺(bundle 未 build)→ 404,不泄内部路径。
+Read-only GET; a hand whitelist blocks path traversal; a missing file (bundle not yet built) returns
+404 without leaking internal paths.
 """
 import os
 
@@ -18,7 +23,7 @@ _BRAIN = _HERE
 while _BRAIN != os.path.dirname(_BRAIN) and not os.path.isfile(os.path.join(_BRAIN, "_paths.py")):
     _BRAIN = os.path.dirname(_BRAIN)
 _REPO = os.path.dirname(_BRAIN)
-_HANDS = {"cc", "codex"}                          # 白名单:只发已知手,杜绝 ../ 穿越
+_HANDS = {"cc", "codex"}                          # whitelist: only serves known hands, blocking ../ traversal
 
 
 def _team_dir():
@@ -38,22 +43,28 @@ def _serve_file(path, media_type):
 
 
 def register(mcp):
-    """把三条只读路由挂到 FastMCP 的底层 HTTP app。所有面(worker/座舱)都发(bundle 无密)。"""
+    """Mounts the three read-only routes onto FastMCP's underlying HTTP app. Served to every surface (worker/cockpit alike), since bundles carry no secrets."""
 
     @mcp.custom_route("/oc", methods=["GET"])
     async def _oc(request):  # noqa: ANN001
-        # 动态烙印自身来源(修 i1-i5 的根):客户端 POSIX 前导据 __OC_SRC_URL__ 自装到
-        # ~/.local/bin,并从该 URL 反推 OC_BRAIN/OC_TS_IP 默认值 → `curl <脑>/oc | sh` 一行即装。
+        # Dynamically stamps its own origin into the script (the root fix for a whole class of
+        # earlier bugs): the client's POSIX preamble reads __OC_SRC_URL__ to install itself into
+        # ~/.local/bin, and derives its OC_BRAIN/OC_TS_IP defaults by working backward from that same
+        # URL -- so `curl <brain>/oc | sh` installs everything in one line.
         path = os.path.join(_team_dir(), "materialize", "client", "oc")
         if not os.path.isfile(path):
             return PlainTextResponse("not found\n", status_code=404)
         with open(path, "rb") as f:
             body = f.read()
-        # ★ 经公网网关来的请求,烙的必须是**网关的公网地址**,不是本机 tailnet 地址。
-        #   网关转发时剥掉 Host(逐跳头),这里看到的会是 tailnet 端点 —— 直接烙进去,
-        #   公网的手拿到一个自己根本连不上的地址,而报错会指向网络层,查错方向。
-        #   `X-OC-Public-Base` 由网关按**自己的配置**注入(不是转发客户端 Host,故不可伪造),
-        #   并在网关侧从客户端请求中剥除。没有这个头 = 直连(tailnet 内),照旧用 request.url。
+        # A request arriving through the public gateway must be stamped with the gateway's own
+        #   public address, never this machine's tailnet address. The gateway strips Host on forward
+        #   (it's a hop-by-hop header), so what this handler would otherwise see is the tailnet
+        #   endpoint -- stamping that in would hand a public-facing hand an address it can never
+        #   reach, and the resulting error would point at the network layer, sending debugging in the
+        #   wrong direction. `X-OC-Public-Base` is injected by the gateway from its own configuration
+        #   (never forwarded from the client's Host, so it can't be spoofed), and the gateway strips
+        #   it from any client request first. No header present means a direct connection (inside the
+        #   tailnet), so request.url is used as-is.
         pub = request.headers.get("x-oc-public-base", "").strip().rstrip("/")
         src = (pub + "/oc") if pub.startswith(("http://", "https://")) else str(request.url)
         body = body.replace(b"__OC_SRC_URL__", src.encode())

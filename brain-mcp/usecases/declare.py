@@ -2,7 +2,7 @@
 
 
 def _appliers():
-    """惰性接 applier 与入境校验。返回 (appliers 模块, ingress 模块)。"""
+    """Lazily wires up the appliers and ingress-validation modules. Returns (appliers module, ingress module)."""
     import appliers as A
     import ingress as I
     return A, I

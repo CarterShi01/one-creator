@@ -1,19 +1,25 @@
 #!/usr/bin/env python3
-"""项目边界门 —— `hooks/lib/project_gate.py`(手侧 PreToolUse)。
+"""The project boundary gate -- `hooks/lib/project_gate.py` (hand-side PreToolUse).
 
-它回答的问题:「我这个会话在 A 目录里,怎么保证它只领 A 的卡?」
+The question it answers: "my session is sitting in directory A, so how do I guarantee it only ever
+picks up cards from A?"
 
-**大脑侧保证不了**(它分不清同一台机器上的两个目录 —— 同一个 principal、
-同一个 hand token、同一个 MCP 注册),所以只能在手侧强制;而手侧唯一有强制力的
-就是 PreToolUse。本测试钉四件事:
+The brain side can't guarantee this on its own -- it has no way to distinguish two directories on the
+same machine, since they share the same principal, the same hand token, and the same MCP
+registration -- so enforcement has to happen on the hand side, and PreToolUse is the only place on the
+hand side with actual enforcement power. This test pins down four things:
 
-  ① **只拦入口三件**(work_next/pending/changes)。多拦一件都是白付开销 ——
-     判据是"卡号只从入口来",下游按 board 直取,拦不住也不必拦。
-  ② 跨项目 → deny(这是它存在的理由)。
-  ③ 没传 project → **注入锚**,而不是放行让它走已废弃的 MCP roots 回落(SEP-2577)。
-  ④ 没锚 → deny(与 hooks 既有的「没锚 = 硬静默」一致)。
+  1. Only the three entry-point tools are intercepted (work_next/pending/changes). Intercepting
+     anything beyond that is pure wasted overhead -- the rule is that a card id only ever originates
+     from an entry point, and downstream calls fetch directly by board, so there's nothing further
+     downstream that needs (or benefits from) interception.
+  2. A cross-project attempt is denied -- this is the whole reason the gate exists.
+  3. No project passed means the anchor gets injected, rather than letting the call fall through to
+     the now-deprecated MCP roots fallback.
+  4. No anchor at all means denied, consistent with the existing hooks rule that "no anchor" fails
+     hard and silent.
 
-纯离线。Run:  PYTHONPATH=brain-mcp python3 brain-mcp/tests/selftest_project_gate.py
+Purely offline. Run: PYTHONPATH=brain-mcp python3 brain-mcp/tests/selftest_project_gate.py
 """
 import os
 import shutil
@@ -46,7 +52,7 @@ def main():
     os.environ.pop("OC_PROJECT", None)
 
     try:
-        # ── ① 只拦入口三件 ──────────────────────────────────────────────────
+        # -- 1. only the three entry-point tools are intercepted -------------------------
         check("拦 work_next", G.tool_of("mcp__brain-mcp__work_next") == "work_next")
         for t in ("work_next", "work_pending", "work_changes"):
             act, _ = G.decide(f"mcp__brain-mcp__{t}", {"project": "proj-b"}, anchored)
@@ -58,7 +64,7 @@ def main():
         act, _ = G.decide("Bash", {"command": "ls"}, anchored)
         check("非 MCP 工具一律放行(零噪声)", act == "allow")
 
-        # ── ② 跨项目 → deny ────────────────────────────────────────────────
+        # -- 2. cross-project -> deny ----------------------------------------------------
         act, why = G.decide("mcp__brain-mcp__work_next", {"project": "proj-b"}, anchored)
         check("★ 跨项目领卡被拒", act == "deny")
         check("理由说得出**当前绑的是谁、要的是谁、怎么办**",
@@ -66,25 +72,25 @@ def main():
         check("理由里写明它不是安全边界(免得下一个人依赖它)",
               "不是安全边界" in why, why)
 
-        # ── ③ 没传 project → 注入锚 ────────────────────────────────────────
+        # -- 3. no project passed -> inject the anchor -------------------------------------
         act, payload = G.decide("mcp__brain-mcp__work_next", {}, anchored)
         check("★ 没传 project → 注入锚(不走已废弃的 roots 回落)",
               act == "inject" and payload == {"project": "proj-a"}, (act, payload))
         act, _ = G.decide("mcp__brain-mcp__work_next", {"project": "proj-a"}, anchored)
         check("传对了 → 放行", act == "allow")
 
-        # ── ④ 没锚 → deny ──────────────────────────────────────────────────
+        # -- 4. no anchor -> deny -----------------------------------------------------------
         act, why = G.decide("mcp__brain-mcp__work_next", {"project": "proj-a"}, bare)
         check("★ 没锚的目录不能领任何卡(与「没锚 = 硬静默」一致)", act == "deny")
         check("并告诉人怎么接入", "oc-init" in why, why)
 
-        # ── 门坏了不该把人锁在外面 ──────────────────────────────────────────
+        # -- a broken gate must never lock someone out entirely ---------------------------
         act, _ = G.decide("", {}, anchored)
         check("工具名为空 → 放行(fail-open)", act == "allow")
         act, _ = G.decide("mcp__brain-mcp__work_next", None, anchored)
         check("tool_input 为 None → 当成没传,注入锚而不是崩", act == "inject")
 
-        # OC_PROJECT env 覆盖(与 oc_project.oc_slug 同一条优先级)
+        # OC_PROJECT env override (same priority order as oc_project.oc_slug)
         os.environ["OC_PROJECT"] = "proj-env"
         act, _ = G.decide("mcp__brain-mcp__work_next", {"project": "proj-env"}, anchored)
         check("OC_PROJECT env 优先于锚(判据只有 oc_slug 一份)", act == "allow")

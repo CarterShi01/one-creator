@@ -1,4 +1,4 @@
-"""Brain MCP boundary for Project Intent reads, mutations and resources (ADR 0109)."""
+"""Brain MCP boundary for Project Intent reads, mutations and resources."""
 from __future__ import annotations
 
 import importlib

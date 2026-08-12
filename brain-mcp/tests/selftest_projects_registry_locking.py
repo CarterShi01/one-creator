@@ -1,11 +1,12 @@
-"""brain-mcp · projects_registry 并发写互斥闸的红绿例(ADR 0097 W6)。
+"""brain-mcp · pass/fail cases for projects_registry's concurrent-write mutual-exclusion gate.
 
-`ensure(slug, **fields)` 是 read→merge→write。这条守的是:两个并发 `ensure()`
-各自带着**不重叠**的字段调用同一个 slug 时,两份都不能丢 —— 无锁场景下,后写的
-会拿着一份已经过期的 `cur` 整份覆盖回去,先写的那次补全静默消失,不报错。
+`ensure(slug, **fields)` is a read-merge-write. What this guards: when two concurrent `ensure()`
+calls target the same slug with non-overlapping fields, neither update may be lost -- in an unlocked
+scenario, whichever write lands second is still holding a now-stale `cur`, and overwrites the whole
+record with it, silently erasing the first call's contribution without ever raising an error.
 
-对照实验方法论同 `selftest_appliers_locking.py`:先在无锁的旧实现上复现问题,
-再证明现在的实现不丢。
+Same controlled-experiment method as `selftest_appliers_locking.py`: first reproduce the problem
+against the old, unlocked implementation, then prove the current implementation doesn't lose anything.
 """
 import os
 import shutil
@@ -32,13 +33,15 @@ import projects_registry as REG  # noqa: E402
 import atomic_file  # noqa: E402
 
 try:
-    # ── ① 当前实现(加锁):20 个并发 ensure,各带一个独一无二的字段 ──────────
+    # -- 1. current implementation (locked): 20 concurrent ensure calls, each carrying its own
+    #    unique field ----------------------------------------------------------------
     slug = "lock-test-proj"
-    REG.write(slug, {"slug": slug})   # 先建出基础记录
+    REG.write(slug, {"slug": slug})   # create the base record first
 
     def bump(i):
-        # `ensure` 只在 `not cur.get(k)` 时补 —— 用互不相同的 key 才能验证"没丢"
-        # (同 key 并发写,谁赢都合理,不是本测试要守的性质)。
+        # `ensure` only fills a field when `not cur.get(k)` -- distinct keys per writer are what
+        # let this test actually verify "nothing was lost" (a concurrent write to the same key could
+        # legitimately go either way, and that's not the property this test is guarding).
         REG.ensure(slug, **{"field_%02d" % i: "v%d" % i})
 
     threads = [threading.Thread(target=bump, args=(i,)) for i in range(20)]
@@ -51,7 +54,8 @@ try:
     missing = [i for i in range(20) if final.get("field_%02d" % i) != "v%d" % i]
     check("① 加锁:20 个并发 ensure() 补的字段一个不丢", not missing, missing)
 
-    # ── ② 对照:把锁短路成 no-op,复现"会丢"这件事(证明锁真的在起作用)────────
+    # -- 2. control: short-circuit the lock into a no-op, to reproduce actual data loss (proving
+    #    the lock genuinely does something) ------------------------------------------
     slug2 = "lock-test-proj-unlocked"
     REG.write(slug2, {"slug": slug2})
 
@@ -66,8 +70,9 @@ try:
     _real_write_locked = REG._write_locked
 
     def _slow_write_locked(s, data):
-        # 人为拉宽"读到写"之间的窗口,让无锁场景下的竞态**必然**显形
-        # (否则线程调度可能凑巧不撞车,测试变成看运气)。
+        # Artificially widens the window between read and write, so the unlocked race is
+        # guaranteed to manifest (without this, thread scheduling might just happen not to collide,
+        # turning the test into a coin flip).
         time.sleep(0.01)
         return _real_write_locked(s, data)
 
@@ -87,7 +92,7 @@ try:
         atomic_file.file_lock = _real_file_lock
         REG._write_locked = _real_write_locked
 
-    # ── ③ write() 崩溃安全:atomic_file 保证不留半截文件 ────────────────────
+    # -- 3. write() crash safety: atomic_file guarantees no half-written file is left behind ----
     path = REG.yaml_path(slug)
     with open(path, encoding="utf-8") as f:
         content_before = f.read()

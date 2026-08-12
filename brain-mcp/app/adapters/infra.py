@@ -1,30 +1,38 @@
-"""brain-mcp · projection/adapters/infra — 能力注册表(ADR 0068)的只读适配器。
+"""brain-mcp - projection/adapters/infra: a read-only adapter over the capability registry.
 
-真相源:`infra/core/`(声明)+ `infra/infra-ops/doctor.py` 落的 `.state/health.json`(指标)。
+Source of truth: `infra/core/` for declarations, plus the `.state/health.json` that
+`infra/infra-ops/doctor.py` writes for live metrics.
 
-**不重造读面**:infra 线已经把"五桶产能视角"做成 `infra_view.build()`。
-本模块只是 import 它当库用,再过白名单裁一遍。一个字都不用改 infra/ 的逻辑。
+This module doesn't rebuild a read surface: the infra line already exposes a "five-bucket capacity
+view" via `infra_view.build()`. This module just imports it as a library and clips the result through
+a whitelist. Not a single line of `infra/` logic is duplicated here.
 
-## ★ 2026-07-27:改用 `build(live=False)` —— 快照不再实时跑体检
+## Switched to `build(live=False)` -- snapshots no longer run a live health check
 
-原来调的是 `build()`(live 默认 True),于是**每一个 `/cockpit/snapshot` 请求**都会把
-Infra core 声明的全部对象现跑一遍 check(含多次 `docker ps` 与一次 `docker exec`
-钻进别的容器)。那是运维探针的成本,不该压在页面请求路径上 —— 与 `adapters/health`
-同一条纪律,只是那次(003)只搬了 health、漏了这条路。
+This used to call `build()` with `live` defaulting to True, which meant every single
+`/cockpit/snapshot` request would run a fresh check against every object declared in Infra core
+(including multiple `docker ps` calls and a `docker exec` that reaches into another container).
+That's the cost of an ops probe, and it doesn't belong on the page-request path -- the same rule
+already applies to `adapters/health`; an earlier pass fixed health but missed this adapter.
 
-**没落盘时怎么办—— 与 `adapters/health` 完全一致:抛。**
-曾经想过"清单照常出、健康列标 unknown",但那要么得给快照契约新增一个值
-(`egress.py` 与公网侧 `contract/snapshot.ts` 都把它钉在 `ok|red|skip`),
-要么得把它压成 `skip` —— 而 `skip` 的含义是"**有意**不检"。
-那就变成:体检压根没跑过 → 面板显示"全部对象无需检查",一片风平浪静。
-**会撒谎的判据比没有判据更危险。** 抛一下,`sources.infra.ok=false`,面板如实说拿不到。
+What happens when nothing has been written to disk yet -- exactly the same as `adapters/health`:
+raise. The alternative once considered was "still return the list, just mark health as unknown," but
+that either requires adding a new value to the snapshot contract (both `egress.py` and the
+public-facing `contract/snapshot.ts` pin it to `ok|red|skip`), or it gets folded into `skip` --
+except `skip` means "deliberately not checked." That would turn "the health check never ran" into
+"the panel shows every object as needing no check," which looks calm when it's actually blind. A
+check that can lie is more dangerous than no check at all. So it raises instead:
+`sources.infra.ok=false`, and the panel honestly reports that it couldn't get the data.
 
-与 `adapters/health` 的关系:同一份 Infra core 模型的**两个组织维度**(ADR 0068 §6)——
-health 投拓扑视角(layer,给 doctor/恢复),infra 投产能视角(category×domain,给 cockpit)。
-刻意不合并:两个读面各投各的,合并会把双组织重新塞回一棵树。
+Relationship to `adapters/health`: these are two organizing dimensions over the same Infra core
+model -- health projects the topology view (by layer, for doctor/recovery), infra projects the
+capacity view (by category x domain, for cockpit). They're deliberately kept separate: each read
+surface projects its own axis, and merging them would collapse two organizing dimensions back into
+a single tree.
 
-⚠ **已知的只读耦合**:`infra_view.build()` 并非声明的公开 API 之外的东西——它就是 infra 线
-为 cockpit 声明的入口(brief §7)。`selftest()` 里有契约测试盯着它的返回形状。
+Known read-only coupling: `infra_view.build()` isn't something outside the declared public API --
+it's the entry point the infra line declares specifically for cockpit. `selftest()` has a contract
+test watching its return shape.
 """
 import _repo
 import egress as W
@@ -39,9 +47,10 @@ def _view():
 
 
 def buckets():
-    """按 category 分桶的能力原子。返回白名单裁剪后的 dict。
+    """Capability atoms bucketed by category. Returns a dict clipped through the whitelist.
 
-    `live=False`:**只读 doctor 落的盘,绝不在请求路径上探测**(见模块 docstring)。
+    `live=False`: reads only what doctor already wrote to disk -- never probes on the request path
+    (see the module docstring).
     """
     V = _view()
     view = V.build(live=False)
@@ -52,15 +61,17 @@ def buckets():
 
 
 def findings():
-    """结构性问题 —— **与运行时的红分开**。
+    """Structural problems -- kept separate from runtime red flags.
 
-    doctor 的红是"**服务**有病"(去重启);这些是"**声明**有病"(去改 YAML)。
-    修的地方完全不同,混在一条异常带里人会分不清该去哪儿。它也不属于任何单个对象
-    (`declared_in` 指到不存在的路径、`transport:http` 的能力落不到组件……),
-    所以在 infra 节点顶层而不在原子里。
+    doctor's red means a service is unhealthy (go restart it); these findings mean a declaration is
+    broken (go fix the YAML). The fix lives in a completely different place, and mixing the two into
+    one alert stream would leave people unsure where to look. A finding also doesn't necessarily
+    belong to any single object (e.g. `declared_in` pointing at a path that doesn't exist, or a
+    `transport:http` capability that can't be traced to a component), so these live at the top of
+    the infra node rather than inside individual atoms.
 
-    ⚠️ **只读声明,不探测** —— 与 `buckets()` 同一条纪律:它是 HTTP 请求路径。
-    `graph_findings()` 恰好不需要 `jsonschema`,也不跑任何 probe。
+    Read-only, no probing -- the same rule as `buckets()`: this is on the HTTP request path.
+    `graph_findings()` happens to need neither `jsonschema` nor any probe.
     """
     V = _view()
     if not hasattr(V, "findings"):
@@ -69,7 +80,8 @@ def findings():
 
 
 def selftest():
-    """契约测试:盯住返回形状 + **读盘模式下不许探测** + 没落盘时的降级。上游变了这里先红。"""
+    """Contract test: pins the return shape, forbids probing in disk-read mode, and checks the
+    no-data-on-disk fallback. If the upstream shape changes, this goes red first."""
     import inspect
     import json
     import os
@@ -78,7 +90,7 @@ def selftest():
     V = _view()
     import doctor as D
 
-    # 上游必须仍然支持 live 开关 —— 没有它就等于又回到"每请求全量探测"
+    # The upstream must still support the live flag -- without it we fall back to probing on every request.
     assert "live" in inspect.signature(V.build).parameters, \
         "infra_view.build 不再接受 live 参数:快照会退回每请求实时探测,必须跟进"
 
@@ -86,7 +98,7 @@ def selftest():
     orig_state, orig_check = D.STATE_PATH, D.run_check
     called = []
     try:
-        # ① 没落盘 → **抛**(不允许把"体检没跑过"显示成"全部无需检查")
+        # 1. Nothing on disk yet -> raise (never let "the check hasn't run" render as "nothing needs checking").
         D.STATE_PATH = os.path.join(d, "nope.json")
         try:
             buckets()
@@ -94,9 +106,10 @@ def selftest():
         except FileNotFoundError:
             pass
 
-        # ② 有落盘 → 清单出得来,且全程**不得探测**。
-        #    打桩而不是读代码:2026-07-27 的教训是**注释写对了、实现照错的写**。
-        #    判据要能自动执行,否则等于没有。
+        # 2. Data is on disk -> the listing works, and none of this may probe. Stubbed out rather
+        #    than inspected by reading the code, because an earlier regression slipped through when a
+        #    comment said the right thing while the implementation quietly did the wrong thing -- a
+        #    check only counts if it runs automatically.
         D.STATE_PATH = os.path.join(d, "health.json")
         with open(D.STATE_PATH, "w", encoding="utf-8") as f:
             json.dump({"at": 0, "results": {}}, f)
@@ -113,9 +126,9 @@ def selftest():
 
     flat = [a for rows in b.values() for a in rows]
     assert flat, "Infra core 一个对象都没读到"
-    # 构造式白名单:多余字段出不来
+    # Constructive whitelist: extraneous fields simply can't appear in the output.
     assert all(set(a) <= set(W.INFRA_KEYS) for a in flat), "白名单外的字段漏出来了"
-    # 说明书 + 管理指标两组字段必须同构地存在(brief §9)
+    # Descriptive fields and operational-metric fields must both be present on every atom, in the same shape.
     assert all("category" in a and "health" in a for a in flat), "两组字段不同构"
     assert "machine" in b and "hand" in b and "agent" not in b, \
         "Infra 快照必须使用 Machine/Hand,不得复活 agent 能力桶"
@@ -124,6 +137,6 @@ def selftest():
     assert all(item.get("ref", "").startswith("hand://")
                and item.get("engine") and item.get("machine_ref", "").startswith("machine://")
                for item in b["hand"]), "Hand engine/machine_ref 未穿过 egress"
-    # 值域必须落在快照契约内(egress / contract/snapshot.ts 两处都钉了这三个)
+    # The value domain must stay within the snapshot contract -- both egress and contract/snapshot.ts pin it to these three values.
     assert all(a["health"] in ("ok", "red", "skip") for a in flat), "health 出现契约外的值"
     return True

@@ -1,8 +1,9 @@
-"""brain-mcp · projection/adapters/notebook — 知识库只读适配器(FIELD-MAP §1.6)。
+"""brain-mcp · projection/adapters/notebook — a read-only adapter over the knowledge base.
 
-真相源:notebook(plain-md 知识库),经 `brain-mcp/domains/notebook/` 读。
+Source of truth: notebook (a plain-md knowledge base), read through `brain-mcp/domains/notebook/`.
 
-⚠ 同 memory:**只调 `list_()`,不调 `read()`**。快照只带索引,不带正文。
+Same rule as memory: only `list_()` is ever called, never `read()`. The snapshot carries the index
+only, never body content.
 """
 import os
 
@@ -17,7 +18,7 @@ def _tools():
 
 
 def index(limit=100):
-    """知识库索引。**源不在 ≠ 源为空**:目录不存在就抛,由 probe 标 `ok:false`(同 memory)。"""
+    """The knowledge base index. Missing source is not the same as an empty source: if the directory doesn't exist, this raises, and probe marks it `ok:false` (same as memory)."""
     N = _tools()
     res = N.list_(limit=limit) or {}
     root = res.get("root")

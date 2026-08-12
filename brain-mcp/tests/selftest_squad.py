@@ -1,15 +1,16 @@
 #!/usr/bin/env python3
-"""selftest_squad — squad 中心化读写 + .oc/ slug 锚(ADR 0039)。
+"""selftest_squad — centralized squad read/write, plus the .oc/ slug anchor.
 
-不上 MCP wire,直接测核心:squad_api._read/_write 往返 + project._marker_slug 的
-`.oc/project` 统一唯一锚。临时 OC_PROJECTS_ROOT,不碰真 hermes-home。
+Skips the MCP wire and tests the core directly: squad_api._read/_write round-tripping, and
+project._marker_slug's single unified `.oc/project` anchor. Uses a temporary OC_PROJECTS_ROOT and
+never touches the real hermes-home.
 """
 import os
 import sys
 import tempfile
 
-sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))  # restructure: tests/ → brain-mcp 根
-import _paths  # noqa: F401,E402  (restructure: brain-mcp 子目录入 sys.path → import registry/intent 下的模块)
+sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))  # tests/ -> brain-mcp root
+import _paths  # noqa: F401,E402  (puts brain-mcp subdirectories on sys.path -> lets registry/intent modules import)
 
 _ok = 0
 _fail = 0
@@ -35,24 +36,24 @@ def main():
 
     slug = "demo-proj"
 
-    # 1. 空 → 全空集
+    # 1. empty -> the fully empty set
     check("empty squad → 空集", S._read(slug) == {"profiles": [], "skills": [], "mcp": [], "plugins": []})
 
-    # 2. squad_path 落在 projects/<slug>/squad.yaml
+    # 2. squad_path resolves to projects/<slug>/squad.yaml
     check("squad_path 正确", REG.squad_path(slug).endswith(f"projects/{slug}/squad.yaml"))
 
-    # 3. 写 → 读往返
+    # 3. write -> read round trip
     S._write(slug, {"profiles": ["dev", "qa"], "skills": ["playwright"], "mcp": [], "plugins": []})
     r = S._read(slug)
     check("write→read 往返 profiles", r["profiles"] == ["dev", "qa"])
     check("write→read 往返 skills", r["skills"] == ["playwright"])
 
-    # 4. 文件真落盘 + 有 header
+    # 4. the file actually lands on disk and carries a header
     p = REG.squad_path(slug)
     txt = open(p, encoding="utf-8").read()
     check("squad.yaml 落盘 + header", os.path.isfile(p) and "ADR 0039" in txt)
 
-    # 5. enable/disable 语义(模拟 squad_set 的合并)
+    # 5. enable/disable semantics (simulating squad_set's merge)
     enabled = S._read(slug)
     enabled["profiles"] = sorted(set(enabled["profiles"]) | {"security"})
     S._write(slug, enabled)
@@ -62,10 +63,10 @@ def main():
     S._write(slug, enabled)
     check("disable 去掉 dev", "dev" not in S._read(slug)["profiles"])
 
-    # 6. KINDS 边界:cli/toolset 不在手侧 toggle
+    # 6. KINDS boundary: cli/toolset are never toggled on the hand side
     check("KINDS 只含 4 类(无 cli/toolset)", set(S.KINDS) == {"profile", "skill", "mcp", "cc-plugin"})
 
-    # 7. .oc/ slug 锚:统一唯一锚 .oc/project
+    # 7. .oc/ slug anchor: the single unified anchor at .oc/project
     d1 = tempfile.mkdtemp(prefix="oc-anchor-")
     os.makedirs(os.path.join(d1, ".oc"), exist_ok=True)
     open(os.path.join(d1, ".oc", "project"), "w").write("# c\nalpha\n")

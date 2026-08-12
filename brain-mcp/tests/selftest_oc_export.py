@@ -1,14 +1,19 @@
-"""brain-mcp · 导出/导入往返的红绿例(ADR 0097 · W1)。
+"""brain-mcp · pass/fail cases for the export/import round trip.
 
-守的是**备份不会静默失真**这一件事。它的失败模式极其阴险:导出照跑、文件照生成、
-git 照提交,只有在你真的需要恢复的那天才发现内容是坏的。所以这里的判据不是
-"文件写出来了",而是 **export → import → 内容全等**。
+Guards a single thing: backups must never silently lose fidelity. Its failure mode is especially
+insidious -- the export still runs, the file still gets generated, git still commits it, and the only
+day you find out the content is broken is the day you actually need to restore from it. So the
+assertion here isn't "the file got written," it's export -> import -> content is exactly equal.
 
-四道闸:
-  ① 语义往返:manifest 深比对全等(含中文、嵌套、null、空列表);
-  ② 字段顺序保持:`sort_keys=False` 是契约 —— 排序会让全部 diff 一次性炸掉;
-  ③ 导出确定性:同样的库导两次,字节相同(否则每次备份都产生幽灵改动);
-  ④ 脏行识别与自愈:崩在"已 COMMIT 未导出"时,sweep 补得回来。
+Four gates:
+  1. Semantic round-trip: a deep comparison of the manifest is exactly equal (including Chinese
+     text, nesting, null, and empty lists).
+  2. Field order is preserved: `sort_keys=False` is part of the contract -- sorting would blow up
+     every diff at once.
+  3. Export determinism: exporting the same database twice produces byte-identical output
+     (otherwise every backup would introduce a phantom change).
+  4. Dirty-row detection and self-healing: if a crash happens right after COMMIT but before export,
+     a sweep can still recover it.
 """
 import json
 import os
@@ -32,7 +37,7 @@ def check(desc, cond, got=None):
 
 
 def manifest(n, project="one-creator", status="active"):
-    """刻意做得"难导":中文、嵌套、null、空列表、非字母序的键。"""
+    """Deliberately made hard to export: Chinese text, nesting, null, empty lists, and non-alphabetically-ordered keys."""
     wid = "wi_%032x" % n
     unit = "%s-export" % wid
     return {
@@ -103,7 +108,7 @@ try:
               S.table_counts(conn)["workitem"] == 12 and S.table_counts(conn)["record"] == 5,
               S.table_counts(conn))
 
-        # ── ① 语义往返 ──────────────────────────────────────────────────
+        # -- 1. semantic round-trip -----------------------------------------------
         X.export_all(conn, home=home)
         mismatched = []
         for doc in docs:
@@ -118,7 +123,7 @@ try:
                 mismatched.append((doc["id"], "内容不等"))
         check("12 件语义往返全等", not mismatched, mismatched[:3])
 
-        # ── ② 字段顺序保持 ──────────────────────────────────────────────
+        # -- 2. field order preserved ------------------------------------------------
         sample = docs[0]
         path = X.workitem_path(sample["project_ref"][len("project://"):], sample["id"], home=home)
         with open(path, encoding="utf-8") as stream:
@@ -127,7 +132,7 @@ try:
         check("顶层字段顺序与写入顺序一致(sort_keys=False 是契约)",
               top_level == list(sample.keys()), top_level[:6])
 
-        # ── ③ 导出确定性 ────────────────────────────────────────────────
+        # -- 3. export determinism ---------------------------------------------------
         with open(path, "rb") as stream:
             first = stream.read()
         X.export_all(conn, home=home)
@@ -135,12 +140,13 @@ try:
             second = stream.read()
         check("导两次字节相同(不产生幽灵 diff)", first == second)
 
-        # 路径与今天同构 —— 这是"导出即回滚路径"的物理前提
+        # the path structure matches today's -- this is the physical precondition for "export
+        # doubles as the rollback path"
         check("导出路径 = <home>/projects/<proj>/workitems/<id>.yaml",
               path == os.path.join(home, "projects", "one-creator", sample["id"][:0] + "workitems",
                                    sample["id"] + ".yaml"), path)
 
-        # ── records:JSONL 且增量追加 ────────────────────────────────────
+        # -- records: JSONL, appended incrementally --------------------------------
         rpath = X.records_path(home=home)
         with open(rpath, encoding="utf-8") as stream:
             lines = [ln for ln in stream if ln.strip()]
@@ -161,12 +167,12 @@ try:
         with open(rpath, encoding="utf-8") as stream:
             check("账本共 6 行", len([ln for ln in stream if ln.strip()]) == 6)
 
-        # ── ④ 脏行识别 + 自愈 ───────────────────────────────────────────
+        # -- 4. dirty-row detection + self-healing ------------------------------------
         check("刚导完:零脏行",
               not X.dirty_refs(conn)["workitem"] and X.dirty_refs(conn)["record"] == 0,
               X.dirty_refs(conn))
 
-        # 模拟"已 COMMIT、未导出"就崩了:改 DB 但不导出
+        # simulates a crash right after COMMIT but before export: mutate the DB without exporting
         target_ref = "workitem://one-creator/%s" % docs[0]["id"]
         bumped = dict(docs[0])
         bumped["revision"] = 4
@@ -185,13 +191,13 @@ try:
         check("sweep 后零脏行", not X.dirty_refs(conn)["workitem"])
         check("sweep 幂等(再跑一次不做事)", X.sweep(conn, home=home)["workitems"] == 0)
 
-        # ── ⑤ verify():导出器的自检 ────────────────────────────────────
+        # -- 5. verify(): the exporter's own self-check -------------------------------
         verdict = X.verify(conn, home=None)
         check("verify 往返 ok", verdict["ok"], verdict)
         check("verify 回放了全部 12 件", verdict["workitems"] == 12, verdict["workitems"])
         check("verify 回放了全部 6 条回执", verdict["records"] == 6, verdict["records"])
 
-    # ── ⑥ 从文件重建空库(灾难恢复路径)──────────────────────────────────
+    # -- 6. rebuilding an empty database from files (the disaster-recovery path) --------
     S.reset_init_cache()
     rebuilt = os.path.join(_TMP, "rebuilt.db")
     with S.connect_closing(rebuilt) as conn:
@@ -203,7 +209,7 @@ try:
     with S.connect_closing() as conn:
         check("重建库与原库状态哈希一致", X.state_hash(conn) == rebuilt_hash)
 
-    # ── ⑦ 坏文件不该让整次导入停 ─────────────────────────────────────────
+    # -- 7. a single bad file must never halt the whole import -----------------------
     S.reset_init_cache()
     broken_home = os.path.join(_TMP, "broken")
     shutil.copytree(os.path.join(home, "projects"), os.path.join(broken_home, "projects"))

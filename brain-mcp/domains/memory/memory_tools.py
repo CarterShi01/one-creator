@@ -1,4 +1,4 @@
-"""brain-mcp · memory tools — OC's personal-context layer, exposed to CC (ADR 0005).
+"""brain-mcp · memory tools — OC's personal-context layer, exposed to CC.
 
 Two federation layers (CLAUDE.md):
   - OC GLOBAL: Storage `memory.global`; tools write the accumulation inbox there.
@@ -10,9 +10,9 @@ Two federation layers (CLAUDE.md):
 Zone 0: pure plain-md file ops, NO model call. read/search = recall context;
 write = accumulate experience (default → the project namespace). Promotion of a
 note into the curated MEMORY.md stays a deliberate human/curation step, not a tool
-side effect — that's how "联邦记忆,引用而不吞并" stays true.
+side effect — that's how federated memory stays "reference, never absorb."
 
-Fresh cutover 后没有 Provider Home 或旧 Project 路径兼容分支。
+After the fresh cutover there is no Provider Home or legacy Project path compatibility branch.
 """
 import glob
 import os
@@ -57,12 +57,12 @@ def _list_projects():
 
 
 def _root():
-    """中心 Memory 根。保留函数名给旧调用方,但语义已收口到 memory_space.root()."""
+    """The central Memory root. The function name is kept for older callers, but its semantics have been consolidated into memory_space.root()."""
     return SPACE.root()
 
 
 def _curated_root():
-    """Hermes 原生 curated 根。MEMORY.md/USER.md 是联邦引用,不迁入中心。"""
+    """Hermes's native curated root. MEMORY.md/USER.md are federated references and are never migrated into the center."""
     curated = os.environ.get("OC_CURATED_MEMORY_ROOT")
     if curated:
         return os.path.abspath(os.path.expanduser(curated))
@@ -85,7 +85,7 @@ def _global_files():
 
 
 def _project_file(slug, create=False):
-    """项目记忆文件 = memory/<slug>/memory.md(中心 Memory 空间)。"""
+    """The project memory file: memory/<slug>/memory.md, in the central Memory space."""
     p = _project_memory_path(slug)
     if create:
         os.makedirs(os.path.dirname(p), exist_ok=True)
@@ -93,11 +93,11 @@ def _project_file(slug, create=False):
 
 
 def _rel(path):
-    """稳定逻辑显示名，不泄漏 Storage 的物理分层。
+    """A stable logical display name that never leaks Storage's physical layering.
 
-    Project Memory 在 legacy 是 ``<root>/<project>/memory.md``，在 Storage
-    是 ``<root>/<project>/memory/memory.md``；两者对调用方都必须仍显示
-    ``<project>/memory.md``。Global 同理稳定显示为 ``_global/...``。
+    Project Memory is ``<root>/<project>/memory.md`` under the legacy layout, and
+    ``<root>/<project>/memory/memory.md`` under Storage; either way it must still display to callers
+    as ``<project>/memory.md``. Global is likewise stably displayed as ``_global/...``.
     """
     center = _root()
     curated = _curated_root()
@@ -211,8 +211,9 @@ def _parse_adr(md):
 
 def ingest_adr(markdown, slug=None):
     """Ingest ONE ADR's markdown into the project memory namespace — append a compact
-    summary line under an 'ADRs(从 repo 吸收)' section, so OC can recall the decision
-    even without the repo checked out (ADR 0005 '多源吸收'). CC reads docs/adr/*.md and
+    summary line under the `_ADR_SECTION` header, so OC can recall the decision
+    even without the repo checked out (following OC's principle of absorbing lessons from
+    multiple sources). CC reads docs/adr/*.md and
     feeds each here (keeps the boundary: CC reads files, OC stores)."""
     if not slug:
         return {"error": "ingest 需要已解析的 project:请显式传 project=(roots 兜底已废弃,SEP-2577)"}
