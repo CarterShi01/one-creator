@@ -1,7 +1,8 @@
-"""brain-mcp · 上游资源归属旁表的红绿例(实施计划 W2)。
+"""brain-mcp - red/green cases for the upstream resource-ownership side table (implementation plan W2).
 
-薄封装 `tenancy/ownership.selftest()` —— 逻辑写在模块里(便于单跑),
-这里只把它挂进 `run-selftests.sh` 的门。
+Thin wrapper around `tenancy/ownership.selftest()` -- the logic lives in
+that module (so it can be run standalone); this file just wires it into
+the `run-selftests.sh` gate.
 """
 import os
 import sys
