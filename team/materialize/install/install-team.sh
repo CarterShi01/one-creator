@@ -29,8 +29,15 @@ python3 "$TEAM_DIR/materialize/compile/hermes/gen-profiles.py"
 # ADR 0034:产出 webui Team tab 用的 v1 扁平 roster 视图(.gen/roster.v1.json,经 role_view 解析),
 # 让 vendor webui 后端直接发给前端、team.js 零解析 v2 结构(避免在 JS 复刻 selector 绑定)。
 python3 "$TEAM_DIR/materialize/compile/views/gen-roster-view.py"
-# resource-centric 门户数据(.gen/portal.json;含 webui promote 红点的 candidates/pending_promote)
-python3 "$TEAM_DIR/materialize/compile/views/gen-portal-view.py"
+# resource-centric 门户数据依赖 OC Storage ledgers。Hermes Provider 容器刻意不挂
+# business Storage，因此 profile 安装不能把该附带视图当成前置条件；在拥有 Storage
+# 代码和显式根的控制面运行时才顺带刷新。Portal 自己的发布流程仍可严格生成。
+if [ -f "$REPO_DIR/storage/__init__.py" ] && [ -n "${OC_STORAGE_ROOT:-}" ]; then
+  python3 "$TEAM_DIR/materialize/compile/views/gen-portal-view.py" \
+    || echo "⚠️ portal view 刷新失败(非致命,不阻断 Hermes profile 安装)"
+else
+  echo "   ↷ 跳过 portal view(Hermes Provider 不持有 OC business Storage)"
+fi
 # ADR 0055:分发 bundle 与部署原子刷新 —— bundle 永远 == **已部署声明状态**(不追 core/ HEAD,杜绝
 # bundle 比 live profiles 新的 skew)。纯 stdlib,容器裸 python3 可跑;brain-mcp GET 端点静态发它。
 python3 "$TEAM_DIR/materialize/serve/build_bundle.py" || echo "⚠️ build_bundle 失败(非致命,分发 bundle 未刷新)"
