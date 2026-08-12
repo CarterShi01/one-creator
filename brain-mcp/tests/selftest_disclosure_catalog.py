@@ -1,15 +1,20 @@
 #!/usr/bin/env python3
-"""渐进披露名录:运行期读法与生成的 Capability Catalog 一致。
+"""Progressive-disclosure catalog: the runtime read path matches the
+generated Capability Catalog.
 
-## ⚠️ 2026-08-08(ADR 0101):`.gen/disclosure-plane.v1.json` 与它的编译器已删
+## Warning: `.gen/disclosure-plane.v1.json` and its compiler have been removed
 
-那份 L0/L1 投影**零生产消费者** —— 只有它自己的编译器和本文件读它,而渐进披露真正在用的
-名录是 `.gen/domain-capabilities.v1.json`(`kernel/disclosure_catalog.py` 读的就是它)。
-一条**自己编给自己校验**的链,删掉。
+That L0/L1 projection had **zero production consumers** -- only its own
+compiler and this test file ever read it, while the catalog progressive
+disclosure actually runs on is `.gen/domain-capabilities.v1.json` (the
+one `kernel/disclosure_catalog.py` reads). A chain that **compiled
+itself just to verify itself**, so it was deleted.
 
-**断言一条没丢**:原先基于 `plane["l0"]/["l1"]` 的检查,现在改用 `disclosure_catalog`
-的同名读法(`domain_summaries()` / `command_bundle()`)—— 它们本来就算的是同一件事,
-那正是「plane 是重复品」的证据。
+**No assertion was lost**: the checks that used to run against
+`plane["l0"]/["l1"]` now use `disclosure_catalog`'s equivalent read path
+(`domain_summaries()` / `command_bundle()`) instead -- they were always
+computing the same thing, which is exactly the evidence that the plane
+projection was a duplicate.
 """
 
 import os
@@ -30,7 +35,7 @@ def check(name, cond, detail=""):
     return bool(cond)
 
 
-# 名录本身不漂(派生物必须有 --check)
+# The catalog itself doesn't drift (derived artifacts must have --check)
 result = subprocess.run(
     [sys.executable, os.path.join(REPO, "domain", "ops",
                                   "gen-domain-capabilities.py"), "--check"],
@@ -65,13 +70,19 @@ ok.append(check("L1 /ocgoal 带 command 元数据",
                 goal and goal.get("command_file") == "team/core/commands/ocgoal.md"
                 and "area new" in (goal.get("argument_hint") or ""), goal))
 
-# 这是一条**闭集**断言:多一个少一个都红。那正是它的价值 —— 往命令面上加动词
-# 必须是有意的一次改动,顺手加进来会被这一行拦住。所以它"会过期"不是缺陷,
-# 是设计;过期时该做的是确认新动词确实该上命令面,然后更新这一行。
+# This is a **closed-set** assertion: one too many or one too few both
+# fail it. That's exactly its value -- adding a verb to the command
+# surface must be a deliberate change, and this line blocks it from
+# sneaking in incidentally. So it "going stale" isn't a defect, it's the
+# design; when it goes stale, the right move is to confirm the new verb
+# really belongs on the command surface, then update this line.
 #
-# ★ 2026-08-11 加入 `focus_update`:它 `command_exposure="l3"` 且确有命令面 ——
-#   `/ocgoal focus`(`team/core/commands/ocgoal.md` 的 argument-hint 与 A 节)。
-#   此前这条一直红着,因为断言写在 `focus_update` 出现之前,没跟着更新。
+# `focus_update` was added to the closed set: it has
+# `command_exposure="l3"` and does have a real command surface --
+# `/ocgoal focus` (`team/core/commands/ocgoal.md`'s argument-hint and
+# section A). This assertion had been failing for a while because it
+# was written before `focus_update` existed and wasn't updated
+# alongside it.
 ok.append(check("命令可见的 declare mutation 闭集",
                 set(disclosure_catalog.mutation_tools(
                     domains={"team", "project", "goal"}, command_exposure="l3"))
