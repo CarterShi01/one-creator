@@ -1,14 +1,18 @@
 import { useEffect, useRef } from "react";
 
 /**
- * 浮层的焦点纪律 —— 打开时把焦点搬进去,关闭时**搬回原处**,期间 Tab 不许跑出去。
+ * Focus discipline for an overlay: moves focus in on open, moves it back
+ * where it was on close, and traps Tab inside while open.
  *
- * 原来抽屉(团队详情 / 基建详情)只做了 Esc 关闭:焦点还留在触发它的那一行上,
- * Tab 一按就跑到抽屉背后的表里去,读屏用户则完全不知道"刚才屏幕上多了一块东西"。
- * 而"关闭后焦点回到刚才那一行"是键盘操作能连贯的前提 —— 否则每关一次抽屉,
- * 焦点就掉回页面开头,人得重新 Tab 二十几下。
+ * A drawer used to only handle Escape to close: focus stayed on the row
+ * that triggered it, so pressing Tab would jump into the table behind the
+ * drawer, and a screen reader user had no idea anything new had even
+ * appeared on screen. Focus returning to that same row on close is what
+ * makes keyboard navigation coherent — without it, every time a drawer
+ * closes, focus falls back to the top of the page and a person has to tab
+ * through two dozen elements again.
  *
- * 用法:`const ref = useFocusTrap<HTMLDivElement>(open, onClose)` 挂到浮层根节点。
+ * Usage: attach the returned ref to the overlay's root element.
  */
 export function useFocusTrap<T extends HTMLElement>(
   open: boolean,
@@ -23,7 +27,8 @@ export function useFocusTrap<T extends HTMLElement>(
     restoreTo.current = document.activeElement as HTMLElement | null;
 
     const node = ref.current;
-    // 优先聚焦第一个可操作元素;都没有就聚焦容器本身(需要 tabIndex={-1})
+    // focuses the first interactive element if one exists, otherwise the
+    // container itself (requires tabIndex={-1})
     const first = node?.querySelector<HTMLElement>(
       'button, [href], input, select, textarea, [tabindex]:not([tabindex="-1"])',
     );
@@ -58,7 +63,8 @@ export function useFocusTrap<T extends HTMLElement>(
     document.addEventListener("keydown", onKeyDown);
     return () => {
       document.removeEventListener("keydown", onKeyDown);
-      // 还回去。元素可能已经随数据刷新被卸载,所以要判一下还在不在文档里
+      // returns focus to where it was — the element may have unmounted
+      // during a data refresh, so its presence in the document is checked first
       const target = restoreTo.current;
       if (target && document.contains(target)) target.focus();
     };
