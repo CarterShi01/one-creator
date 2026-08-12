@@ -1,49 +1,49 @@
-"""brain-mcp · native/gateway/gateway_errors — Hermes Gateway 中继的类型化错误。
+"""brain-mcp · native/gateway/gateway_errors — typed errors for the Hermes Gateway relay.
 
-★ **四种失败必须可区分**(设计文档 `docs/design/agent-relay.md` §6)。
-把它们糊成一个「出错了」是这条链路最容易犯、也最贵的错:
-「没配」「key 空」「网络不通」「run 自己失败」需要的是四种完全不同的动作,
-而创始人只会看到前端那一句话。
+Four distinct failures must stay distinguishable. Collapsing them into a single generic "it failed"
+is the easiest and most expensive mistake to make in this chain: "not configured," "key is empty,"
+"network unreachable," and "the run itself failed" each call for a completely different action, and
+the founder will only ever see the one sentence the frontend shows them.
 """
 
 
 class GatewayError(Exception):
-    """Gateway 中继错误基类。`code` 是契约的一部分,前端按它分支。"""
+    """Base class for Gateway relay errors. `code` is part of the contract; the frontend branches on it."""
 
     code = "gateway-error"
     http_status = 502
 
 
 class GatewayNotConfigured(GatewayError):
-    """`OC_HERMES_GATEWAY_URL` 没配 —— 后台运行时压根没接入。"""
+    """`OC_HERMES_GATEWAY_URL` isn't configured -- the backend was never wired up to begin with."""
 
     code = "gateway-not-configured"
     http_status = 503
 
 
 class GatewayUnauthorized(GatewayError):
-    """401/403。绝大多数情况是 `API_SERVER_KEY` 为空(compose 默认就是空)。"""
+    """401/403. In the vast majority of cases this means `API_SERVER_KEY` is empty (compose defaults it to empty)."""
 
     code = "gateway-unauthorized"
     http_status = 502
 
 
 class GatewayUnreachable(GatewayError):
-    """连不上(DNS/拒绝连接/超时)。8643 只在 hermes-net 内网。"""
+    """Can't connect (DNS failure / connection refused / timeout). Port 8643 is only reachable inside the hermes-net internal network."""
 
     code = "gateway-unreachable"
     http_status = 503
 
 
 class GatewayInvalid(GatewayError):
-    """入参不合法(run_id 形状、闭集越界)。不该到达 Gateway 就被挡下。"""
+    """Invalid input (bad run_id shape, or a value outside a closed set). Should be caught before it ever reaches the Gateway."""
 
     code = "gateway-invalid"
     http_status = 400
 
 
 class GatewayNotFound(GatewayError):
-    """404 —— run 不存在或已过期。"""
+    """404 -- the run doesn't exist, or has expired."""
 
     code = "gateway-not-found"
     http_status = 404
