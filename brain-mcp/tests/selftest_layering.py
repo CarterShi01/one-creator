@@ -1,32 +1,45 @@
 #!/usr/bin/env python3
-"""selftest_layering — 三层纵切不变量门(docs/design/interaction-alignment.md §9)。
+"""selftest_layering: the three-tier cut's invariant gate.
 
-漂了 = CI 红 = "声明分层 ↔ 现实漂移即编译失败"(对齐记忆 consistency-invariants-as-ci-rules)。
-两档:静态文本档(vendor-free,裸 CI 也跑)+ 运行档(有 mcp 包才跑)。
+Drift here means CI fails: a declared layer diverging from reality is a
+compile-time failure. Two tiers: a static-text tier (no dependencies
+needed, runs even on a bare CI) and a runtime tier (needs the MCP
+package installed).
 
-守的不变量:
-  1. 手面恰好 38(10 执行/对账 + 3 只读团队咨询 + 3 WorkItem intake + 1 关注点台账 + 1 规划
-     + 2 作废/留痕 + 2 验收/整图作废 + 5 HITL 回复/解阻 + 3 `/brain` 后台问答
-     + 6 中心 Memory 空间);
-     手面里的**非意图工具**恰好是 UNDO_INTENTS + HAND_HITL_INTENTS + BRAIN_ASK_INTENTS
-     + MEMORY_SPACE(旧的 `⊆ INTENTS` 已作废)。
-  2. 降级写原语不在手面(ADR 0011 失明)、且不在 work/recall/learn_api 里被 @mcp.tool。
-  3. team_*/降级原语 的 @mcp.tool def 只在 team_read+dispatch/cockpit_api。
-  4. 薄复用:每个 *_api.py import 其 L3 适配层或 usecase;usecase 再 import L3,
-     且两层都**不直接 import hermes_cli**(只适配层可)。
-  5. server.py = 瘦装配器:无 @mcp.tool;条件注册(team/cockpit 按 surface 能力清单,ADR 0034)。
-  6. (Phase B 加)命令 spec 无悬空工具引用,且引用面与 persona 对齐。
-  7. 反回归:kanban_tools.py 仍导出 complete/block/claim/comment/cancel(bridge/housekeeping/plan 直调)。
-  8. (运行档)hand persona 注册集 == HAND_SURFACE;orchestrator == COCKPIT_SURFACE。
+Invariants guarded:
+
+1. the hand surface has exactly 38 tools (execution/reconciliation,
+   read-only team consultation, WorkItem intake, the concerns ledger,
+   planning, undo/audit, acceptance/whole-graph voiding, HITL response/
+   unblock, backend ask, and the central memory space); the hand
+   surface's non-intent tools are exactly the union of the undo,
+   hand-HITL, brain-ask, and memory-space sets (an earlier subset
+   check is retired).
+2. demoted write primitives stay off the hand surface and are never
+   registered as tools inside the execution/recall/learn modules.
+3. team and demoted-primitive tool definitions exist only inside the
+   team-read/dispatch/cockpit modules.
+4. thin reuse: every capability module imports its own L3 adapter or
+   use case; a use case imports L3 in turn, and neither layer imports
+   a provider CLI directly (only the adapter layer may).
+5. the server is a thin assembler: no tool definitions of its own,
+   only conditional registration by a resolved capability manifest.
+6. (added later) a command spec carries no dangling tool reference, and
+   its referenced surface aligns with persona.
+7. anti-regression: the kanban tools module still exports its direct-
+   call helpers for the bridge, housekeeping, and planning.
+8. (runtime tier) the actual registered set for a hand persona equals
+   the hand surface; for an orchestrator, the cockpit surface.
 """
 import os
 import re
 import sys
 
 HERE = os.path.dirname(os.path.abspath(__file__))
-BRAIN = os.path.dirname(HERE)   # restructure: selftests 住 brain-mcp/tests/ → 源码/引导在上一级 brain-mcp/
+BRAIN = os.path.dirname(HERE)   # selftests live in brain-mcp/tests/, one
+# level below where the source and bootstrap actually live
 sys.path.insert(0, BRAIN)
-import _paths  # noqa: F401,E402  (restructure: brain-mcp 全子目录入 sys.path)
+import _paths  # noqa: F401,E402  (adds every brain-mcp subdirectory to sys.path)
 _results = []
 
 
@@ -36,7 +49,8 @@ def check(name, ok, detail=""):
 
 
 def _read(p):
-    # restructure: 模块已分语义子目录,按 basename 在 brain-mcp/ 子树解析(tests/ 除外)
+    # modules are split across semantic subdirectories now, resolved by
+    # basename anywhere under the brain-mcp tree except tests itself
     base = os.path.basename(p)
     for root, _dirs, files in os.walk(BRAIN):
         if "tests" in root.split(os.sep):
@@ -58,7 +72,7 @@ BRAIN_ASK = set(P.BRAIN_ASK_INTENTS)
 MEMORY_SPACE = set(P.MEMORY_SPACE)
 DESK = set(P.DESK)
 APPROVAL = set(P.APPROVAL)
-ARCHITECTURE = set(P.ARCHITECTURE)   # 系统全景查询,只读(ADR 0102)
+ARCHITECTURE = set(P.ARCHITECTURE)   # system-wide architecture queries, read-only
 WORKITEM = set(P.WORKITEM_INTENTS)
 BOT = set(P.PANEL_SURFACE)
 PROJECT_READ = set(P.PROJECT_INTENT_READ)
@@ -66,17 +80,21 @@ PROJECT_DREAM = set(P.PROJECT_INTENT_DREAM)
 PROJECT_MUTATIONS = set(P.PROJECT_INTENT_MUTATIONS)
 PROJECT_INTENT = set(P.PROJECT_INTENT_INTENTS)
 
-# ── 1. 手面 ⊆ 意图全集(14:+team_resources 资源候选)────────────────────────
-# 2026-08-06:25 → 30(+team_draft_* 五件,`/learn`/team 资源 draft-first 人工策展队列)。
-# 2026-08-06:30 → 31(+workitem_ledger,ADR 0095 关注点台账)。
+# the hand surface as a subset of the full intent set.
+# grew from 25 to 30 with the five team-draft tools, a human-curation
+# queue.
+# then from 30 to 31 with the concerns ledger tool
 check("len(INTENTS)==51(既有 43 + Central Desk 八件)",
       len(INT) == 51 and PROJECT_INTENT <= INT and DESK <= INT)
-# ★ 旧断言 `HAND_SURFACE ⊆ INTENTS` 被非顺利路径与 ADR 0094 HITL 回复作废。
-#   不得只删不补:钉住「漏进来的**恰好**是具名例外」,多一件少一件都红。
+# an earlier assertion — the hand surface is a subset of pure intents —
+# is retired by a non-happy-path change plus HITL response tooling.
+# Never removed without a replacement: this pins that what leaked
+# through is exactly the named exceptions, no more, no fewer
 check("HAND_SURFACE 里的非意图工具恰好 = UNDO + HAND_HITL + BRAIN_ASK + MEMORY_SPACE + APPROVAL + ARCHITECTURE + CONSULT(都是判过的例外,不是漂移)",
       (HAND - INT) == (UNDO | HAND_HITL | BRAIN_ASK | MEMORY_SPACE | APPROVAL | ARCHITECTURE
                        | P.CONSULT), str(sorted(HAND - INT)))
-# 2026-08-12:+infra_query，Infra 图查询并入系统架构只读面。
+# infra_query was added, folding infra graph queries into the read-only
+# system-architecture surface
 check("HAND_SURFACE 恰好 57(49 + Central Desk 八件)",
       HAND == {"work_next", "work_context", "work_signal", "work_alive", "work_changes", "work_report",
                "work_pending", "work_respond",
@@ -103,12 +121,20 @@ check("Project Intent 分面:读四件给手；Dream/mutation 只给座舱；Pan
       and (PROJECT_DREAM | PROJECT_MUTATIONS).isdisjoint(HAND)
       and PROJECT_INTENT.isdisjoint(BOT), str(sorted(PROJECT_INTENT & HAND)))
 check("context_read 只在 Cockpit surface", set(P.CONTEXT) == {"context_read"} and set(P.CONTEXT).isdisjoint(HAND))
-# ★ ADR 0084:按【intake vs 变更】切。变更三件不进手面是新的失明红线 —— 旧断言只删不补 = 边界没人守。
-# ★ 2026-08-03(ADR 0071 功能对等):Bot 面从「仅 create」扩到 create/get/list/accept ——
-#   公网能建活却看不到、列不出、验收不了,是功能限制不是安全边界。
-#   `update`/`cancel` 仍不给 Bot(改范围 / 杀活),手面则连 accept 都不给(失明红线不动)。
-# ★ ADR 0095:手面 +`workitem_ledger`(关注点台账 = 报告不是变更)。**Bot 面刻意不给** ——
-#   台账是手侧干活时的回写,公网没有产生它的场景;公网要看,`workitem_get` 已经带出来了。
+# split by intake versus change. Excluding the three change tools from
+# the hand surface is the new blindness redline — removing an old
+# assertion without a replacement means nobody guards the boundary.
+# the bot surface widened from create-only to create/get/list/accept —
+# being able to create work but never see, list, or accept it was a
+# functional limitation, not a security boundary. update/cancel are
+# still withheld from the bot (they change scope or kill work
+# entirely), and the hand surface withholds even accept (the blindness
+# redline unmoved).
+# the hand surface gained the concerns ledger tool (a report, not a
+# change). The bot surface deliberately does not get it - the ledger is
+# a hand's own write-back while working, a scenario the public side
+# never produces; if the public side needs to see it, the WorkItem
+# read tool already surfaces it
 check("WorkItem:手面 intake 三件 + 台账 + accept、update/cancel 不进手;Bot 得 create/get/list/accept 但无台账/update/cancel",
     (WORKITEM & HAND) == set(P.HAND_WORKITEM_INTENTS) | HAND_ACCEPT
     and "workitem_ledger" in HAND
@@ -117,9 +143,12 @@ check("WorkItem:手面 intake 三件 + 台账 + accept、update/cancel 不进手
     and not (BOT & {"workitem_update", "workitem_cancel", "workitem_ledger"}),
     str(sorted(WORKITEM & HAND)))
 
-# ── 2. 降级写原语不在手面 + 不在手面模块里被 @mcp.tool ──────────────────────────
-# ★ 旧断言 `DEMOTED ∩ HAND == ∅` 被非顺利路径 W1 作废(作废/留痕两件进了手面)。
-#   替换成:进来的**恰好**是那两件,其余全部仍在外。只删不补 = 边界无人守。
+# demoted write primitives stay off the hand surface, and are never
+# registered as tools inside a hand-surface module.
+# an earlier disjointness assertion is retired once two undo/audit
+# tools entered the hand surface. Replaced with: exactly those two
+# entered, everything else stays excluded. Removing an assertion
+# without a replacement means nobody guards the boundary
 check("DEMOTED ∩ HAND_SURFACE == 作废/留痕 + HITL 解阻", (DEM & HAND) == (UNDO | {"kanban_unblock"}),
       str(sorted(DEM & HAND)))
 check("其余降级原语仍不在手面(complete/block/claim/sweep/改图/写记忆)",
@@ -128,16 +157,20 @@ check("其余降级原语仍不在手面(complete/block/claim/sweep/改图/写�
 check("通用 RECORDS ∩ HAND_SURFACE == ∅;手面只进 approval_prepare",
       RECORDS.isdisjoint(HAND) and APPROVAL <= HAND)
 hand_srcs = {f: _read(f) for f in ("work_api.py", "recall_api.py", "learn_api.py")}
-# `PLAN` 也在这条黑名单里 —— `team_commit` 虽已进手面(ADR 0089),但它的 @mcp.tool 定义
-# 仍然只该在 dispatch.py。「哪个面能调」和「定义在哪个模块」是两件事,别因为放开了面
-# 就允许它在手面模块里再长出一份。
+# planning is on this blocklist too - team_commit reaching the hand
+# surface doesn't mean its tool definition should too; it still belongs
+# only in the dispatch module. Which surface can call something and
+# which module defines it are two separate things, and opening the
+# surface must never be mistaken for permission to duplicate the
+# definition inside a hand-surface module
 leaked = {f: [d for d in (DEM | TEAM | PLAN | RECORDS) if re.search(rf"@mcp\.tool\(\)\s*\n\s*(async\s+)?def\s+{d}\b", src)]
           for f, src in hand_srcs.items()}
 leaked = {f: ds for f, ds in leaked.items() if ds}
 check("work/recall/learn_api 不 @mcp.tool 任何 团队意图/规划/降级原语", not leaked, str(leaked))
 
-# ── 3. team_*/降级原语 的 @mcp.tool def 只在 team_read+dispatch / cockpit_api ──────
-# restructure: team_api 拆成 domains/team/team_read(读) + app/dispatch(写)。
+# team and demoted-primitive tool definitions exist only inside team-
+# read/dispatch/cockpit-api.
+# an earlier combined module split into a read half and a write half
 team_api_src = _read("team_read.py") + "\n" + _read("dispatch.py")
 cockpit_src = _read("cockpit_api.py")
 check("team_*(含规划 team_commit)的 @mcp.tool def 在 team_read.py/dispatch.py",
@@ -147,46 +180,62 @@ check("降级原语的 @mcp.tool def 在 cockpit_api.py",
 records_src = _read("records_api.py")
 check("Records/Approval 工具的 @mcp.tool def 只在 records_api.py",
     all(re.search(rf"def\s+{name}\b", records_src) for name in RECORDS | APPROVAL))
-# ── 3b. cron 面:声明↔实现不漂移,且写面不外溢 ──────────────────────────────────
+# the cron surface: declaration and implementation stay in sync, and
+# the write surface never leaks further than intended
 CRON = set(P.CRON_INTENTS)
 cron_src = _read("cron_api.py")
 check("CRON_INTENTS 的每个工具都在 cron_api.py 里真实定义",
       all(re.search(rf"async def {name}\b", cron_src) for name in CRON),
       str(sorted(n for n in CRON if not re.search(rf"async def {n}\b", cron_src))))
 check("cron 面 ∩ 手面 == ∅(定时指令绝不进失明手面)", CRON.isdisjoint(HAND))
-# ★ 2026-08-03:cron **写面**仍不进 Bot(LLM 建定时 prompt = 注入面自复制);
-#   但**只读四件放行** —— 快照只出 `has_prompt` 布尔,公网否则答不出「定时任务在跑什么」,
-#   而看不见的自动化比看得见的危险。按需读正文的先例是 kanban_card。
-#   断言拆成两半,读写分开钉,免得下次有人整组 `| CRON_INTENTS` 一起带进来。
+# cron's write surface still never reaches the bot (letting a model
+# create a scheduled prompt would let the injection surface self-
+# replicate); but four read-only tools are allowed - the snapshot only
+# exposes a boolean, and without them the public side couldn't answer
+# "what's scheduled to run," and invisible automation is more dangerous
+# than visible automation. On-demand body reads follow the same
+# precedent used for board cards. The assertion is split into two
+# halves, read and write pinned separately, so nobody can bring the
+# whole set in together with the write half riding along
 check("cron 写面 ∩ Bot 面 == ∅(LLM 不得创建/改/触发定时 prompt —— 注入面自复制)",
       set(P.CRON_WRITE).isdisjoint(BOT), str(sorted(set(P.CRON_WRITE) & BOT)))
 check("cron 只读四件 ⊆ Bot 面(公网要答得出「系统在我不看时干什么」)",
       set(P.CRON_READ) <= BOT, str(sorted(set(P.CRON_READ) - BOT)))
-# `cron_runner` 是全 brain-mcp 唯一会触发模型的 native 模块(破 ADR 0002 Zone-0 纪律的
-# 知情例外)。把它单独关在一个文件里,正是为了让 `cron_tools` 那条纪律仍然逐字为真。
+# the cron runner is the one native module in the entire brain that
+# triggers a model call, a deliberate, informed exception to the
+# discipline every other native module follows. Isolating it into its
+# own file is exactly what keeps that discipline true everywhere else
 check("cron_tools.py 不触发运行(模型调用只在 cron_runner.py)",
       "run_job(" not in _read("cron_tools.py"))
 
-# ── 3c. agent 中继面:声明↔实现不漂移,且**整面**不外溢 ────────────────────────────
+# the agent relay surface: declaration and implementation stay in
+# sync, and the whole surface never leaks further than intended
 AGENT = set(P.AGENT_INTENTS)
 agent_src = _read("agent_api.py")
 check("AGENT_INTENTS 的每个工具都在 agent_api.py 里真实定义",
       all(("async def %s(" % name) in agent_src for name in AGENT),
       str(sorted(n for n in AGENT if ("async def %s(" % n) not in agent_src)))
-# ADR 0088:方向反转。旧断言 `AGENT.isdisjoint(BOT)` 的主语是 panel 里的 LLM;
-# 它没了之后,那条断言的实际效果是让 panel 进程调不到中继(server.py 静默不注册)。
+# a direction reversal: an earlier disjointness assertion's subject was
+# the LLM inside the panel; once that LLM was removed, the assertion's
+# actual effect was to leave the panel process itself unable to reach
+# the relay, silently unregistered
 check("agent 面 ⊆ panel 面(中继是座舱唯一通道,少一件就哑)", AGENT <= BOT, str(sorted(AGENT - BOT)))
 check("agent 面全进手面(`/brain` 与 cockpit Action bot 共用中继)",
       (AGENT & HAND) == AGENT,
       str(sorted(AGENT & HAND)))
-# 反腐纪律:**只有 gateway_client 发 HTTP**。上游改 `/v1` 路由只修那一处。
-# 判据用 `urllib` 而非 `/v1/` —— 后者在注释/文档串里合法出现,会误报。
+# an anti-corruption discipline: only one client module is allowed to
+# make HTTP calls, so an upstream route change requires editing exactly
+# one place. The check looks for the HTTP library import rather than
+# the route string itself - the latter can legally appear in a comment
+# or docstring and would false-positive
 _gw_offenders = [f for f in ("agent_api.py", "gateway_events.py") if "urllib" in _read(f)]
 check("只有 gateway_client.py 发 HTTP(agent_api / gateway_events 不碰 urllib)",
       not _gw_offenders, str(_gw_offenders))
 
-# FastMCP 在 decoration 时读取 __name__。用零依赖 probe 钉住声明/profile 的真实 wire 名，
-# 避免本机缺 mcp 时把 `*_tool` 注册漂移静默 SKIP。
+# the MCP framework reads a function's own name at decoration time. A
+# zero-dependency probe pins down the actual wire name for declarations
+# and profiles, avoiding a silent skip of tool-name drift on a machine
+# missing the MCP package
 import declare_api, profile_ask  # noqa: E402
 
 
@@ -208,7 +257,8 @@ check("声明/profile 在 decoration 前使用稳定 MCP wire 名",
       set(P.DECLARE) | set(P.CONSULT) <= _probe.names,
       str((set(P.DECLARE) | set(P.CONSULT)) - _probe.names))
 
-# ── 4. 薄复用:每个 *_api import L3 适配层、不直接 import hermes_cli ──────────────
+# thin reuse: every capability module imports the L3 adapter layer,
+# never a provider CLI directly
 ADAPTERS = {
     "work_api.py": ["kanban_tools"],
     "team_read.py": ["team_tools", "routing"],
@@ -216,9 +266,11 @@ ADAPTERS = {
     "learn_api.py": ["deposit_learning"],
     "recall_api.py": ["memory_tools", "notebook_tools", "kanban_tools"],
     "context_read.py": ["context_reader"],
-    # `housekeeping` 删于 2026-08-11(ADR 0112):那趟 sweep 的两件事在新执行面上没有
-    # 对应动作(reclaim → 租约 TTL 事务内自动淘汰;promote → `ready` 是 DAG 现算的派生量),
-    # `kanban_sweep` 这个座舱口随之退。
+    # a housekeeping module was removed: the two things its sweep used to
+    # do have no equivalent action on the new execution surface at all
+    # (reclaiming happens automatically when a lease expires; promoting
+    # is unnecessary since ready is now a computed, derived value), and
+    # the cockpit-facing sweep tool retired along with it
     "cockpit_api.py": ["kanban_tools", "memory_tools"],
     "records_api.py": ["records_tools"],
     "sessions_api.py": ["session_tools"],
@@ -242,7 +294,8 @@ for mod, adapters in USECASE_ADAPTERS.items():
     no_native = re.search(r"(^from|^import)\s+hermes_cli", src, re.M) is None
     check(f"{mod} import 适配层 {adapters} 且不直接 import hermes_cli", has_all and no_native)
 
-# ── 5. server.py = 瘦装配器(无 @mcp.tool + 条件注册)──────────────────────────
+# the server is a thin assembler: no tool definitions of its own, only
+# conditional registration
 server_src = _read("server.py")
 check("server.py 无 @mcp.tool 装饰(意图体全搬进能力模块)",
       re.search(r"^\s*@mcp\.tool", server_src, re.M) is None)
@@ -252,12 +305,17 @@ check("server.py 只装配 work/learn/recall + WorkItem 能力模块",
     and "task_api.register(" not in server_src)
 check("server.py 按 CONTEXT surface 注册 context_read",
       "if PERSONA.CONTEXT <= _surface:" in server_src and "context_read.register(" in server_src)
-# ADR 0034:注册改按 surface 能力清单(server.py:`<domain> & _surface` / `<= _surface`),非 is_orchestrator 二分。
-# ★ ADR 0089:闸键从 `TEAM_INTENTS <= _surface` 改为 `(PLAN_INTENTS | TEAM_INTENTS) & _surface`。
-#   这条断言必须跟着改**而且不能只是放宽** —— 它守的正是 ADR 0084 踩过的那个坑:
-#   `team_commit` 移出 `TEAM_INTENTS` 后,旧的 `<=` 在手面上恒假 → dispatch 整块不注册 →
-#   工具在 wire 上不出现。下面同时钉住「squad 已从这个闸上拆走」,因为该闸现在对手面成立,
-#   squad 继续搭车就会漏进手面。
+# registration is now gated by a resolved capability manifest, never
+# the old binary orchestrator split.
+# the gate key changed from a subset check to a union intersected with
+# the surface. This assertion had to change along with it, and not just
+# loosen - it guards exactly the trap hit once already: once
+# team_commit moved out of the plain team-intent set, the old subset
+# check was always false on the hand surface, so the whole dispatch
+# group failed to register and the tool never appeared on the wire.
+# Also pins down that squad has been split out of this same gate,
+# since the gate now holds true on the hand surface and squad riding
+# along would leak it there too
 m_team_gate = server_src.find("(PERSONA.PLAN_INTENTS | PERSONA.TEAM_INTENTS) & _surface")
 m_demo_gate = server_src.find("(PERSONA.DEMOTED | PERSONA.BOT_PRIMITIVES) & _surface")
 m_team_read = server_src.find("team_read.register(")
@@ -272,17 +330,20 @@ check("dispatch 按 tools= 子集注册(ADR 0089:两件工具面已不同,整组
 check("squad 用自己的闸键,不再搭 team 的车(该闸现在对手面成立)",
       "if PERSONA.SQUAD <= _surface:" in server_src
       and server_src.find("if PERSONA.SQUAD <= _surface:") < server_src.find("squad_api.register("))
-# ★ 非顺利路径 W1:原语闸键从 `DEMOTED <= _surface` / `elif BOT_PRIMITIVES <= _surface`
-#   改为 `(DEMOTED | BOT_PRIMITIVES) & _surface` + `tools=` 交集。
-#   旧的两个 `<=` 分支在**手面上都不成立**(13 件里只有 2 件),`cockpit_api` 整块不注册,
-#   `kanban_cancel`/`kanban_comment` 在 wire 上根本不出现 —— ADR 0084 那个坑的第三次出现。
+# the primitive gate key changed from two separate subset checks in an
+# if/elif to one union intersected with the surface, plus a tools
+# intersection. Both old subset checks were false on the hand surface
+# at once (only two of thirteen primitives were present), so the whole
+# module failed to register and two tools simply never appeared on the
+# wire - the same trap's third occurrence
 check("原语按 tools= 交集注册(`&` 而非 `<=`,否则手面那两件在 wire 上不出现)",
       "cockpit_api.register(mcp, io=_io, persona=_per, tools=_primitive_tools)" in server_src
       and "elif PERSONA.BOT_PRIMITIVES <= _surface:" not in server_src)
 check("Records/Approval 按 capability 子集注册",
     0 <= m_records_gate < m_records and "tools=_record_tools" in server_src)
 
-# ── 6. 命令 spec 无悬空工具引用(Phase B 起生效;命令未迁时跳过)──────────────────
+# a command spec carries no dangling tool reference (in effect once a
+# command has migrated; skipped otherwise)
 CMD = os.path.normpath(os.path.join(os.path.dirname(BRAIN), "team", "materialize", "compile", "commands"))
 
 
@@ -296,10 +357,14 @@ def _cmd_tools(fn):
 
 _do_refs = _cmd_tools("do.md")
 if _do_refs is not None and ("workitem_create" in _do_refs or "work_next" in _do_refs):
-    # 已迁(含意图名 / 不再含旧名)→ 强校验面对齐
-    # brain.md(人触发问脑,两 persona 都跑)→ 任何工具调用引用必 ⊆ HAND_SURFACE(公共子集);
-    # 它讲解 team_*/原语时用裸名(无 mcp__ 前缀)故不被算作"调用引用",合规。
-    # `/do` 与 `/next` 都是手面命令:它们可以编排手面工具,但不该直接引用 cockpit-only 的团队写面。
+    # once migrated, this strictly validates surface alignment.
+    # a person-triggered ask-the-brain command, run under both personas,
+    # must reference only tools inside the hand surface, the common
+    # subset; it explains team/primitive tools using their bare names
+    # with no call prefix, which doesn't count as a call reference and
+    # is fine. Both hand-surface commands can orchestrate hand-surface
+    # tools, but must never directly reference the cockpit-only team
+    # write surface
     for cmd, allowed in (("do.md", HAND), ("next.md", HAND), ("learn.md", HAND), ("brain.md", HAND)):
         refs = _cmd_tools(cmd) or set()
         bad = refs - allowed
@@ -307,33 +372,46 @@ if _do_refs is not None and ("workitem_create" in _do_refs or "work_next" in _do
 else:
     print("⏭️  #6 命令 spec 校验跳过(命令尚未迁到意图名,Phase B 启用)")
 
-# ── 7. 反回归:kanban_tools 仍导出 off-MCP 路径直调的 helper ──────────────────────
+# anti-regression: the kanban tools module still exports the direct-
+# call helpers used off the MCP path.
 #
-# ⚠️ **断言的落点搬了(ADR 0112),要守的东西没搬。** `kanban_tools.py` 已退成纯 re-export,
-#    实现住在两个后端模块里,再去它的源文本里 grep `^def complete` 只会永远红 ——
-#    而那不是"契约破了",是"这道闸看错了地方"。所以改成在**门面链的三个文件**里找:
-#    `kanban_tools` 无条件 `import *` 那两个,所以"定义在其中之一" == "门面上导出"。
-#    (不改成 `import kanban_tools` 后 `hasattr` 判,是为了保持本文件 vendor-free 的静态档。)
+# the assertion's checking location moved, but what it guards didn't.
+# The kanban tools module has become a pure re-export, with the real
+# implementation living in two backend modules - grepping its own
+# source text for a function definition would fail permanently, and
+# that's not a broken contract, it's a gate looking in the wrong place.
+# So this instead checks the three files in the facade chain: the two
+# modules the kanban tools module unconditionally star-imports, so
+# being defined in either one is equivalent to being exported at the
+# facade. Deliberately not switched to importing the module and
+# checking attribute presence, to keep this file's static tier free of
+# any dependency
 _FACADE_SRC = "\n".join(_read(f) for f in (
     "kanban_tools.py", "kanban_backlog_facade.py", "kanban_backlog_run.py"))
 kt_src = _FACADE_SRC
-# `claim` 删于 2026-08-11:领卡改走 `work_lease.pull_next` 拿租约,新执行面里没有
-# ready→running 这个跃迁可做(在飞是租约的事,卡状态不变,ADR 0110 §⑨)。
+# claim was removed: claiming work now goes through a lease pull
+# instead, and the new execution surface has no ready-to-running
+# transition to make at all — being in flight is the lease's job, and
+# card status never changes
 check("kanban_tools 仍导出 complete/block/comment/cancel(off-MCP 路径靠它)",
       all(re.search(rf"^def\s+{fn}\b", kt_src, re.M) for fn in
           ("complete", "block", "comment", "cancel")))
 check("`claim` 确实已从门面上消失(退役的东西不许靠 import * 悄悄回来)",
       not re.search(r"^def\s+claim\b", kt_src, re.M))
 
-# ── 7b. 看板面闭集(ADR 0083 + 放行三动作)——「顺手再加一个」的防线 ──────────────
-# ADR 0083 修订了 ADR 0079 的一条边界(看板原语可进 Bot 面),放行**恰好九个**:
-# 原四动作写 + 放行两动作写(unblock/reassign;`priority` 已退役,ADR 0112)+ 两个读。
-# 差集断言而非包含断言:多一个少一个都红,否则下次加工具时没人拦。
+# the board surface's closed set — a guard against "just add one more"
+# creep. An earlier boundary was revised to let board primitives reach
+# the bot surface, releasing exactly nine: four original write actions,
+# two release write actions, and two reads. A difference assertion
+# rather than a containment one — one extra or one missing both fail,
+# or nobody would catch the next casual addition
 check("PANEL_SURFACE 的看板部分恰好 = BOARD_INTENTS(不多不少)",
       (BOT & {t for t in BOT if t.startswith("kanban_")}) == set(P.BOARD_INTENTS) - {"memory_write"}
       and set(P.BOARD_INTENTS) <= BOT,
       f"实得 {sorted(t for t in BOT if t.startswith('kanban_'))}")
-# 两个工具本身都已退役(ADR 0112),这条从"别放进来"退成"别复活"——判据不变,仍恒为真。
+# both tools are themselves already retired, so this has downgraded
+# from "never let it in" to "never let it come back" — the criterion is
+# unchanged and still holds
 check("Bot 面**永不**含 claim/sweep(claim 与 dispatcher 抢 run · sweep 是家务)",
       not ({"kanban_claim", "kanban_sweep"} & BOT))
 check("BOARD_INTENTS 的每个工具都在 cockpit_api 里真实定义(声明↔现实不漂移)",
@@ -341,22 +419,30 @@ check("BOARD_INTENTS 的每个工具都在 cockpit_api 里真实定义(声明↔
       "闭集里声明了但没实现的工具会让 Bot 面凭空少能力")
 check("BOARD_INTENTS ⊆ DEMOTED(座舱面也必须有,否则 founder 反而比 Bot 少)",
       set(P.BOARD_INTENTS) <= set(P.DEMOTED))
-# ★ run-id 守卫句柄的**源换了,语义没换**(ADR 0112)。改造前它从 Hermes 卡上的
-#   `current_run_id` 列穿透;新后端里卡上**没有也不该有** run 字段(运行期事实写进
-#   markdown 会与 `oc.db` 打架),权威是 `work_lease` 的租约,`card_observation` 是那口。
-#   钉住的是"kanban_card 必须真的取到一个句柄",不是"它从哪个字段取"。
+# the run-id guard handle's source changed, its meaning didn't. An
+# earlier version threaded it straight through from a raw column on the
+# card; the new backend has no such field on the card, and shouldn't -
+# writing runtime facts into markdown would conflict with the runtime
+# database. The authority is the lease itself, surfaced through a
+# dedicated observation call. What's pinned down is that the tool must
+# genuinely resolve a handle, not which specific field it comes from
 check("kanban_card 的 run-id 守卫句柄从租约(card_observation)取,不再读 Hermes 列名",
       'K.card_observation' in cockpit_src
       and 'raw.get("current_run_id")' not in cockpit_src)
-# 放行动作的实现必须真在门面链上(闭集声明了、wrapper 也在,但底层没有 = 运行期才炸)。
-# `set_priority` 于 2026-08-11 随卡级 priority 一起退役(ADR 0112),从三件退成两件。
+# a release action's implementation must genuinely exist on the facade
+# chain — declared in the closed set with a wrapper present but no
+# underlying implementation would only explode at runtime.
+# a priority-setting tool retired along with card-level priority
+# itself, shrinking this from three actions to two
 check("放行两动作在门面链上有实现",
       all(re.search(rf"^def\s+{fn}\b", kt_src, re.M)
           for fn in ("unblock", "reassign")))
 check("`set_priority` 确实已从门面上消失(退役的东西不许靠 import * 悄悄回来)",
       not re.search(r"^def\s+set_priority\b", kt_src, re.M))
-# 「不自动重试」的守卫返回形状:写闸现在是 `kanban_backlog_run._gate`(判的是租约,
-# 不再是 Hermes 的 run-id 列比对),但吐 `stale: True` 让调用方禁止重试这条不变。
+# the "never auto-retry" guard's return shape: the write gate now
+# checks the lease rather than comparing a raw run-id column, but it
+# still emits a stale flag forbidding the caller from retrying — that
+# part is unchanged
 check("放行三动作共用陈旧守卫且会吐 stale(禁止自动重试,ADR 0083 §4)",
       "def _gate(" in kt_src and kt_src.count('"stale": True') >= 3)
 check("unblock 不自己写 ready —— ready 是 DAG 现算的派生量,存一个会与算的打架",
@@ -367,7 +453,7 @@ check("reassign 拒绝 running 卡(不造『看起来归 A、实际 B 在跑』�
       'if before.get("status") == "running"'
       in kt_src.split("def reassign(")[1].split("def set_status(")[0])
 
-# ── 8. 运行档:实际注册集 == 声明面(有 mcp 包才跑)─────────────────────────────
+# runtime tier: the actual registered set equals the declared surface
 try:
     from mcp.server.fastmcp import FastMCP  # noqa: E402
     import work_api, learn_api, recall_api, team_read, dispatch, squad_api  # noqa: E402
@@ -379,7 +465,8 @@ try:
     async def _io(fn, *a, **k):  # noqa: ANN001
         return fn(*a, **k)
 
-    import surface as SURFACE  # noqa: E402  (ADR 0034:注册按能力清单,对齐 server.py)
+    import surface as SURFACE  # noqa: E402  (registration follows the
+    # capability manifest, matching the server)
 
     def _registered(persona_val, role):
         os.environ["OC_MCP_PERSONA"] = persona_val
@@ -405,14 +492,15 @@ try:
                               audit_sink=lambda envelope: None)
         if P.CONTEXT <= surf:
             context_read.register(m, io=_io, principal="founder", role=role)
-        if P.WORKITEM_INTENTS & surf:      # 与 server.py 同形(ADR 0084:闸键不能是只含 create 的子集)
+        if P.WORKITEM_INTENTS & surf:      # matches the server's own shape —
+        # the gate key must not be the create-only subset
             workitem_api.register(m, io=_io, principal="founder", role=role,
                                   tools=P.WORKITEM_INTENTS & surf)
         if P.PROJECT_INTENT_INTENTS & surf:
             project_intent_api.register(
                 m, io=_io, principal="founder", role=role,
                 tools=P.PROJECT_INTENT_INTENTS & surf)
-        dispatch_tools = (P.PLAN_INTENTS | P.TEAM_INTENTS) & surf   # 与 server.py 同形(ADR 0089)
+        dispatch_tools = (P.PLAN_INTENTS | P.TEAM_INTENTS) & surf   # matches the server's own shape
         if dispatch_tools:
             dispatch.register(m, io=_io, persona=persona_val, tools=dispatch_tools)
         if P.SQUAD <= surf:
@@ -421,7 +509,7 @@ try:
             declare_api.register(m, io=_io, persona=persona_val)
         if P.CONSULT <= surf:
             profile_ask.register(m, io=_io, persona=persona_val)
-        primitive_tools = (P.DEMOTED | P.BOT_PRIMITIVES) & surf   # 与 server.py 同形(W1)
+        primitive_tools = (P.DEMOTED | P.BOT_PRIMITIVES) & surf   # matches the server's own shape
         if primitive_tools:
             cockpit_api.register(m, io=_io, persona=persona_val, tools=primitive_tools)
         record_tools = (P.RECORDS | P.APPROVAL) & surf
@@ -429,7 +517,8 @@ try:
             records_api.register(m, io=_io, persona=persona_val, tools=record_tools)
         if P.SESSIONS & surf:
             sessions_api.register(m, io=_io, persona=persona_val, tools=P.SESSIONS & surf)
-        if P.CRON_INTENTS & surf:      # 与 server.py 同形(`&` 而非 `<=`)
+        if P.CRON_INTENTS & surf:      # matches the server's own shape —
+        # intersection, never a subset check
             cron_api.register(m, io=_io, persona=persona_val, tools=P.CRON_INTENTS & surf)
         if P.AGENT_INTENTS & surf:
             agent_api.register(m, io=_io, persona=persona_val, tools=P.AGENT_INTENTS & surf)
