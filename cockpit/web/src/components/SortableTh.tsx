@@ -2,13 +2,15 @@ import { ArrowDown, ArrowUp, ChevronsUpDown } from "lucide-react";
 import type { SortState } from "../table";
 
 /**
- * 可排序表头。
+ * A sortable table header.
  *
- * 三个细节都不是装饰:
- *   · **未排序时也显示一个淡的双向箭头** —— 否则人根本不知道这一列能点(可供性问题,
- *     不是美观问题)。hover 才出现的图标解决不了"我从没想过要点它";
- *   · `aria-sort` 让读屏能念出"按名称升序排列",这是表格 a11y 的规定动作;
- *   · 点击区域是整格,不是那个 12px 的图标。
+ * Three details, none of them decoration: a faint bidirectional arrow
+ * shows even when unsorted, or a person would have no way to know the
+ * column is clickable at all — an affordance problem, not an aesthetic
+ * one, and a hover-only icon doesn't solve "it never occurred to me to
+ * click it"; aria-sort lets a screen reader announce "sorted ascending by
+ * name," the standard accessibility requirement for a table; and the
+ * clickable area is the whole cell, not just the 12px icon.
  */
 export function SortableTh({
   label,
