@@ -7,15 +7,19 @@ module therefore exposes only the provider-native cron surfaces still in use.
 import os
 import sys
 
-# hermes_cli 上 path:① 容器内本就可 import;② 本地/selftest 用 OC_HERMES_SRC 指 vendor/hermes-agent;
-# ③ 默认探测 repo 的 vendor/hermes-agent(routing/workflow 同款)。三者并存,先到先得。
+# Getting hermes_cli onto the path: (1) inside the container it's already
+# importable; (2) locally/in selftest, OC_HERMES_SRC points at vendor/hermes-agent;
+# (3) otherwise, fall back to probing the repo's own vendor/hermes-agent (same
+# pattern as routing/workflow). All three coexist; whichever resolves first wins.
 _SRC = os.environ.get("OC_HERMES_SRC")
 if _SRC and _SRC not in sys.path:
     sys.path.insert(0, _SRC)
-# ★ 2026-08-11 修:原来是一个 `".."`,算出来是 `brain-mcp/domains/vendor/hermes-agent`
-#   —— **那个路径不存在**,所以注释里写的探针 ③「默认探测 repo 的 vendor/hermes-agent」
-#   从来没有生效过,一直是被路线 ②(`OC_HERMES_SRC`)掩盖着。
-#   文件在 `domains/execution/` 下,要三级才回到仓根:execution → domains → brain-mcp → repo。
+# Fixed a real bug: this used to be a single `".."`, which resolved to
+#   `brain-mcp/domains/vendor/hermes-agent` -- a path that doesn't exist, so probe
+#   (3) above ("fall back to probing the repo's own vendor/hermes-agent") had never
+#   actually worked; it had simply been masked the whole time by probe (2)
+#   (`OC_HERMES_SRC`). This file lives under `domains/execution/`, so it takes three
+#   levels to reach the repo root: execution -> domains -> brain-mcp -> repo.
 _VENDOR = os.path.abspath(os.path.join(
     os.path.dirname(__file__), "..", "..", "..", "vendor", "hermes-agent"))
 if os.path.isdir(_VENDOR) and _VENDOR not in sys.path:
@@ -25,24 +29,33 @@ _CRON = None
 
 
 def cron_jobs():
-    """惰性 + 缓存返回 Hermes 的 `cron.jobs`(全 OC 唯一一处直 import)。
+    """Lazily import and cache-return Hermes's `cron.jobs` (the one and only place in
+    all of OC that imports it directly).
 
-    Hermes Provider 侧的 import 站点全收进本模块,上游一改只修这一处。
-    cron 是 Hermes Provider-native authority(webui 也读同一份)；这与已退役的
-    Hermes Kanban 不同，不会赋予 Provider 任何 OC 业务 authority。
+    Every import site on the Hermes Provider side is collected into this module, so
+    an upstream change only ever needs a fix in this one place. cron is a
+    Hermes-Provider-native authority (the webui reads the same data too); unlike the
+    now-retired Hermes Kanban, this does not grant the Provider any OC business
+    authority.
 
-    ⚠️ 本函数返回的模块**带写能力**(`create_job`/`update_job`/`remove_job`/…)。
-    分工是刻意的,别弄混:
-      · `app/adapters/cron_adapter.py` —— 只读投影,进快照,**永不调写函数**(selftest 守着);
-      · `native/cron/cron_tools.py`   —— 座舱的读写面,经 `CRON_INTENTS` 闸门,founder 座舱专属。
-    正文(prompt/script)**永不进快照**(`kernel/boundary/egress.py::cron_job` 只出 `has_prompt`/`has_script`),
-    只在按需详情里出 —— 与 ADR 0083 的 `kanban_card` 同一条「正文唯一出口」纪律。
+    The module this function returns carries write capability
+    (`create_job`/`update_job`/`remove_job`/...). The division of responsibility here
+    is deliberate, don't blur it:
+      - `app/adapters/cron_adapter.py` -- a read-only projection feeding the
+        snapshot, which never calls any write function (enforced by selftest).
+      - `native/cron/cron_tools.py`   -- the cockpit's read-write surface, gated by
+        `CRON_INTENTS`, founder-cockpit-only.
+    Body content (prompt/script) never enters the snapshot
+    (`kernel/boundary/egress.py::cron_job` only emits `has_prompt`/`has_script`); it
+    only appears in on-demand detail views -- the same "body has exactly one exit"
+    discipline `kanban_card` follows.
 
-    裸 host 无 hermes → 抛 ImportError,由 `probe()` 兜成 `sources.cron.ok=false`。
+    On a bare host with no hermes installed, this raises ImportError, which
+    `probe()` catches and turns into `sources.cron.ok=false`.
     """
     global _CRON
     if _CRON is None:
-        from cron import jobs as _m  # ← 唯一直 import cron.jobs 处
+        from cron import jobs as _m  # <- the one place that imports cron.jobs directly
         _CRON = _m
     return _CRON
 
@@ -51,19 +64,25 @@ _CRON_SCHED = None
 
 
 def cron_scheduler():
-    """惰性 + 缓存返回 Hermes 的 `cron.scheduler`(全 OC 唯一一处直 import)。
+    """Lazily import and cache-return Hermes's `cron.scheduler` (the one and only place
+    in all of OC that imports it directly).
 
-    只为 `run_job`(座舱的「立即运行」)。**刻意不碰**它的私有符号
-    (`_deliver_result` / `SILENT_MARKER` / `_KNOWN_DELIVERY_PLATFORMS`)—— ADR 0033 的整个论点
-    就是"别耦合上游的私有面",那些下划线开头的东西上游改起来不会通知任何人。
+    This exists solely for `run_job` (the cockpit's "run now"). It deliberately never
+    touches its private symbols (`_deliver_result` / `SILENT_MARKER` /
+    `_KNOWN_DELIVERY_PLATFORMS`) -- the whole point of not coupling to upstream's
+    private surface is that anything starting with an underscore can change upstream
+    without notifying anyone.
 
-    由此有一条**必须让用户知道**的行为差异:座舱手动触发的 run 会存输出、会回写 last_run,
-    但**不投递**到飞书/Telegram 等渠道(投递逻辑在那些私有符号里)。定时触发的照旧投递。
+    This creates one behavioral difference users need to know about: a run triggered
+    manually from the cockpit stores its output and writes back last_run, but does
+    NOT deliver to channels like Feishu/Telegram (that delivery logic lives inside
+    those private symbols). A run triggered on schedule still delivers normally.
 
-    裸 host 无 hermes → 抛 ImportError,由调用方兜成 `cron-runtime-unavailable`。
+    On a bare host with no hermes installed, this raises ImportError, which the
+    caller catches and turns into `cron-runtime-unavailable`.
     """
     global _CRON_SCHED
     if _CRON_SCHED is None:
-        from cron import scheduler as _m  # ← 唯一直 import cron.scheduler 处
+        from cron import scheduler as _m  # <- the one place that imports cron.scheduler directly
         _CRON_SCHED = _m
     return _CRON_SCHED
