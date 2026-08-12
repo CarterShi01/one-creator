@@ -1,17 +1,30 @@
 #!/usr/bin/env python3
-"""records_sweep.py — 文档标准的脑侧兜底执法 + substrate 漂移体检(ADR 0061 ⑨)。
+"""records_sweep.py -- brain-side backstop enforcement of the records
+standard, plus a substrate-drift health check.
 
-为什么存在:GitHub CI 只在 t2 项目有;t0/t1 项目的 records 纪律没有远端执法者。
-脑是唯一看得到全部本机项目(registry)的位置 → 借 ADR 0059 "sweep 单采集" 模式,
-从这里扫一遍。两个模式(doctor 经 system.yaml `cmd:` 调用,ADR 0058 data-driven):
+Why this exists: GitHub CI only runs on t2 projects; t0/t1 projects have
+no remote enforcer for records discipline. The brain is the only place
+that can see every local project (via the registry), so it borrows the
+single-collector "sweep" pattern used elsewhere and scans from here. It
+has two modes, both invoked by doctor through system.yaml's `cmd:`
+(data-driven):
 
-  --drift   声明↔现实:registry 的 substrate vs 就地推导 —— 漂移即 rc=1(doctor 红,该刷 registry)
-  --sweep   纪律兜底:对每个本机项目,若装了 records 标准(docs/adr/scripts/validate-adr.py),
-            在其 repo 内跑 validator,汇总 pass/fail —— **只报告不阻断(恒 rc=0)**;
-            fail 明细进 stdout(doctor 的 cmd 检查只看 rc,所以 sweep 不当红灯,当巡逻日报)
-  --selftest 离线红绿例(临时 registry,不碰真环境)
+  --drift    declared vs. actual: registry substrate vs. locally derived
+             substrate -- any drift is rc=1 (doctor goes red; time to
+             refresh the registry)
+  --sweep    discipline backstop: for every local project that has the
+             records standard installed
+             (docs/adr/scripts/validate-adr.py), run its validator inside
+             that repo and aggregate pass/fail -- **reports only, never
+             blocks (always rc=0)**; failure detail goes to stdout
+             (doctor's cmd check only looks at rc, so sweep acts as a
+             patrol report, not a red light)
+  --selftest offline pass/fail cases (temporary registry, never touches
+             the real environment)
 
-真孤儿检测(卡已关但 work 文档还活)需联看板,留 board 侧后续;此处先把"能确定性判"的做实。
+True orphan detection (card closed but its work doc still alive) needs to
+cross-reference the board and is left for a board-side follow-up; this
+module only implements the part that can be judged deterministically.
 """
 import os
 import subprocess
@@ -22,13 +35,13 @@ import projects_registry as R  # noqa: E402
 
 
 def drift():
-    """substrate 声明 vs 事实。漂移/该声明而未声明 → rc 1。"""
+    """Declared substrate vs. actual fact. Drift, or something that should be declared but isn't, yields rc 1."""
     bad = []
     for rec in R.list_all():
         slug, wd = rec.get("slug"), rec.get("local_workdir")
         actual = R.derive_substrate(wd)
         if actual is None:
-            continue   # 本机无句柄(远程项目)→ 本检查不管
+            continue   # no local handle (remote project) -> out of scope for this check
         declared = rec.get("substrate")
         if declared != actual:
             bad.append(f"  ✗ {slug}: 声明 substrate={declared!r} ≠ 事实 {actual!r}"
@@ -42,7 +55,7 @@ def drift():
 
 
 def sweep():
-    """对每个装了 records 标准的本机项目跑其 repo 内 validator;只报告不阻断。"""
+    """Runs the in-repo validator for every local project that has the records standard installed; reports only, never blocks."""
     rows, fails = [], 0
     for rec in R.list_all():
         slug, wd = rec.get("slug"), rec.get("local_workdir")
@@ -82,7 +95,7 @@ def _selftest():
 
     with tempfile.TemporaryDirectory() as td:
         os.environ["OC_PROJECTS_ROOT"] = os.path.join(td, "projects")
-        # t0 / t1 / t2 三档真目录
+        # real directories for all three substrate tiers: t0 / t1 / t2
         t0 = os.path.join(td, "p0"); os.makedirs(t0)
         t1 = os.path.join(td, "p1"); os.makedirs(t1)
         subprocess.run(["git", "-C", t1, "init", "-q"], check=True)
@@ -95,7 +108,7 @@ def _selftest():
         rec = R.ensure("p1", local_workdir=t1)
         chk("ensure 推导写入 substrate", rec.get("substrate") == "t1")
         chk("drift 绿", drift() == 0)
-        # 制造漂移:t1 项目升 t2(加 remote),声明未刷
+        # manufacture drift: promote a t1 project to t2 (add a remote) without refreshing its declaration
         subprocess.run(["git", "-C", t1, "remote", "add", "origin", "https://example.com/y.git"], check=True)
         chk("drift 红(声明 t1 事实 t2)", drift() == 1)
         rec = R.ensure("p1", local_workdir=t1)
