@@ -1,20 +1,33 @@
-"""brain-mcp · cockpit_api — 原始工具(L2,docs/design/interaction-alignment.md §9)。
+"""Raw tool primitives for the founder console.
 
-从手面**移出**的写/家务原语,保留旧名。绝大多数**只 cockpit(orchestrator)注册**
-(server.py 条件注册 + 此处 call-time 兜底);它们是 founder 控制台的手动兜底。
-happy-path 下 Hand 经 `work_signal` 由 Brain Execution 更新 Backlog/lease；家务也只能
-经声明过的 Brain 意图执行，不存在 Hermes Kanban/bridge 回退路径。
+Write/housekeeping primitives moved out of the hand surface, keeping
+their old names. Nearly all are registered for the cockpit orchestrator
+only (a conditional registration in the server, plus a call-time
+fallback here) — they exist as a manual fallback for the founder
+console. On the happy path, a hand updates Backlog/lease state through
+the work-signal channel via Brain Execution; housekeeping likewise only
+ever runs through a declared Brain intent — there is no fallback path
+through the old Hermes kanban/bridge.
 
-★ **三个例外**:`kanban_cancel` / `kanban_comment` 已进手面(非顺利路径 W1),
-`kanban_unblock` 也进手面(ADR 0094 HITL resolved 后解阻)。
-前两者判据是**创建/撤销对称**(你能创建的就该能作废,否则是把人锁在自己造的错误里);
-第三者判据是 `/next` 与 cockpit 回答同一 pending HITL 后必须能恢复同一张卡。
-这些工具体里**刻意没有**额外 persona 早退;边界由 server.py 的注册闸 +
-`tools=` 交集守。别顺手把早退加回来 —— 那会让面开了而工具仍然拒。
+Three exceptions: card cancellation and card commenting have already
+moved onto the hand surface (a non-happy-path addition), and card
+unblocking has too (unblocking once a human-in-the-loop item has been
+resolved). The first two are justified by create/cancel symmetry — if
+you can create something, you should be able to void it, otherwise a
+person is locked inside their own mistake; the third is justified by the
+requirement that whichever surface answers a pending human-in-the-loop
+item must be able to resume the same card that raised it. These tool
+bodies deliberately carry no extra persona early-exit of their own — the
+boundary is enforced by the server's registration gate and its tool-set
+intersection, not by the tool body. Don't casually add an early-exit
+back in — that would leave the surface open while the tool still
+silently refuses.
 
-注:底层 helper(K.complete/block/cancel、M.write/ingest_adr)在 kanban_tools/memory_tools 里
-**始终导出**,plan_tools 直调它们(不经 MCP)——本模块只是把其中一部分包成 MCP 工具,
-移除 wrapper 不影响那些原生路径。
+Note: the underlying helpers are always exported from their own modules
+and called directly elsewhere without going through MCP at all — this
+module only wraps a subset of them as MCP tools; removing a wrapper here
+doesn't affect those native call paths.
+
 """
 import kanban_tools as K
 import memory_tools as M
@@ -26,27 +39,36 @@ from mcp.server.fastmcp import Context
 
 
 def _override_trace(board, task_id, reason, outcome="canceled"):
-    """覆写留痕(非顺利路径 W3):理由落**卡**,索引落 **Records**。
+    """Override paper trail: reasoning lands on the card, an index entry
+    lands in Records.
 
-    ## 为什么要有
+    ## Why this exists
 
-    健康的逃生口和坏掉的系统,区别就在于**偏离有没有被记录**。经典对照是 Airflow 的
-    "Mark Success":你在对 DAG 撒谎说任务成功了,但 UI 永远显示这是**人工标记**的。
-    覆写能力如果不留痕,结构就退化成装饰。
+    The difference between a healthy escape hatch and a broken system
+    is whether a deviation gets recorded. The classic cautionary example
+    is a workflow tool's manual "mark success" — you're telling the DAG
+    the task succeeded when it didn't, but the UI always shows that it
+    was manually marked. An override capability that leaves no trace
+    degrades into pure decoration.
 
-    ## 为什么理由不写进 Records 的 `evidence_refs`
+    ## Why the reasoning doesn't go into Records' evidence-refs field
 
-    Records 是 **metadata-only 的回执索引**,`_EVIDENCE_SCHEMES` 是个闭集,只收 `scheme://` 形的
-    **引用**,不收正文。理由是正文。所以分两处放,各归其位:
+    Records is a metadata-only receipt index; its evidence-scheme set is
+    a closed list accepting only scheme-shaped references, never free
+    text. Reasoning is free text. So it splits into two places, each
+    where it belongs:
 
-      · **理由 → 卡的 comment**(`kanban_comment`)—— 它就在人看得见的地方,
-        这也正是 `kanban_comment` 与 `kanban_cancel` 同一批开放的原因;
-      · **索引 → Records**(`type=run` / `outcome=canceled`,target 是那张卡的 `kanban://` ref)。
+      - reasoning goes to the card's own comment, visible right where a
+        person is looking — the same reason card commenting and card
+        cancellation were opened onto the hand surface together;
+      - the index goes to Records, with the card's own ref as target.
 
-    ## 为什么留痕失败不回滚动作
+    ## Why a failed paper trail doesn't roll back the action
 
-    走到这里 Backlog 卡已经作废。留痕写不进去就**如实报一句**,
-    不能反过来让一次成功的作废看起来失败 —— 与 `workitem_service._write_receipt` 同一条纪律。
+    By the time this runs, the Backlog card has already been voided.
+    A paper trail that fails to write is reported honestly as a failure,
+    never inverted into making a successful void look like it failed —
+    the same discipline used elsewhere for receipt-writing.
     """
     note = (reason or "").strip()
     trace = {}
@@ -88,8 +110,10 @@ def register(mcp, *, io, persona=None, tools=None):
                               expected_run_id: int | None = None,
                               project: str | None = None, board: str | None = None,
                               ctx: Context | None = None) -> dict:
-        """(座舱手动)Finish a card (->done) and record the result. Pass expected_run_id so a superseded
-        run's completion is atomically rejected (ADR 0010)。Happy-path 由 bridge 原生做;此为创始人兜底。"""
+        """Manual cockpit action: Finish a card (->done) and record the result.
+        Pass expected_run_id so a superseded run's completion is
+        atomically rejected. The happy path does this natively through
+        the bridge; this exists as a founder-level fallback."""
         if not PERSONA.is_orchestrator():
             return PERSONA.denied("kanban_complete")
         sc = await P.resolve(ctx, project=project, board=board)
@@ -102,9 +126,12 @@ def register(mcp, *, io, persona=None, tools=None):
     async def kanban_block(task_id: str, reason: str, expected_run_id: int | None = None,
                            project: str | None = None,
                            board: str | None = None, ctx: Context | None = None) -> dict:
-        """(座舱手动)Block a card (->blocked) at a 人工评审 / 不可逆动作 / 不确定。Pass expected_run_id so a
-        superseded run's block is atomically rejected (ADR 0010) —— 与 kanban_complete 同一把守卫。
-        Happy-path 手用 work_signal(sig='blocked');此为创始人兜底。"""
+        """Manual cockpit action: Block a card (->blocked) for human review, an
+        irreversible action, or genuine uncertainty. Pass expected_run_id
+        so a superseded run's block is atomically rejected — the same
+        guard used by the complete action. The happy path uses a
+        blocked work-signal instead; this exists as a founder-level
+        fallback."""
         if not PERSONA.is_orchestrator():
             return PERSONA.denied("kanban_block")
         sc = await P.resolve(ctx, project=project, board=board)
@@ -112,25 +139,37 @@ def register(mcp, *, io, persona=None, tools=None):
             return sc
         return await io(K.block, task_id, reason, expected_run_id=expected_run_id, board=sc["board"])
 
-    # 删于 2026-08-11:`kanban_claim`(ADR 0112)。`kanban_tools.claim` 随 Hermes kanban 一起退。
+    # removed: card-claiming was retired along with the old Hermes
+    # kanban backend it depended on.
     #
-    # ⚠️ 它在删除前是**跨后端串写**的:默认后端已经是 backlog,而 `claim` 没有 Backlog 实现,
-    #    `import *` 覆盖不到它 —— 于是这个工具按下去会把 ready→running 写进 **Hermes 的
-    #    kanban.db**,而板上的卡在 Backlog 里。不报错,只是写去了没人读的地方。
+    # before removal it was actually writing cross-backend: the default
+    # backend was already the new one, but claiming had no implementation
+    # on it, so the wildcard re-export never covered it — pressing this
+    # tool wrote a ready-to-running transition into the old backend's own
+    # database, while the board's actual card lived in the new backend.
+    # No error, just a write landing somewhere nobody read it.
     #
-    # 新执行面里没有这个动作可做:「在飞」是**租约**的事,卡状态不变(ADR 0110 §⑨),
-    # 领卡走 `work_lease.pull_next`(`/work` 面),不存在一个原子的 ready→running 跃迁。
+    # there's no equivalent action on the new execution surface: "in
+    # flight" is a lease concern now, card status itself doesn't change.
+    # Claiming a card goes through the dispatch pull path instead — there
+    # is no atomic ready-to-running transition to perform anymore
 
     @expose("kanban_comment")
     async def kanban_comment(task_id: str, body: str, project: str | None = None,
                              board: str | None = None, author: str = "claude-code",
                              ctx: Context | None = None) -> dict:
-        """给一张卡追加进度 / 决策留痕(audit trail)。手内环的常规上报走 work_report;
-        本工具是**覆写留痕**的最低成本载体 —— 零结构风险,只往卡上加一段文字。
+        """Appends a progress or decision note to a card as an audit trail entry.
+        A hand's own inner loop reports through the normal work-report
+        channel instead; this tool is the lowest-cost carrier for an
+        override paper trail — zero structural risk, just appends text
+        to a card.
 
-        ★ 手面也有(非顺利路径 W1)。**刻意没有 `is_orchestrator` 早退** ——
-        留痕如果只有座舱做得了,"偏离要被记录"这条纪律就只对不偏离的人生效了。
-        边界由注册闸 + `tools=` 交集守,不由工具体守。"""
+        Also present on the hand surface (a non-happy-path addition),
+        deliberately with no orchestrator-only early exit of its own —
+        if only the cockpit could leave a paper trail, "deviation must be
+        recorded" would only apply to the people who never deviate. The
+        boundary is enforced by the registration gate and tool-set
+        intersection, not by this tool body."""
         sc = await P.resolve(ctx, project=project, board=board)
         if "error" in sc:
             return sc
@@ -140,19 +179,30 @@ def register(mcp, *, io, persona=None, tools=None):
     async def kanban_cancel(task_id: str, reason: str | None = None,
                             project: str | None = None,
                             board: str | None = None, ctx: Context | None = None) -> dict:
-        """**作废**一张卡(-> archived)—— BOARD 侧 async-hand cancel 通道(ADR 0010)。
-        关其 run,在飞的手迟到的 completion 被 run-id 守卫弹回;依赖重算。
-        不杀远程进程(手自己 work_alive 轮询后停手)。
+        """Voids a card (-> archived) — the board-side async-hand cancellation
+        channel. Closes its run, so an in-flight hand's late-arriving
+        completion is bounced by the run-id guard; dependents get
+        recomputed. Doesn't kill any remote process — a hand notices
+        through its own liveness polling and stops itself.
 
-        ★ 手面也有(非顺利路径 W1),判据是**对称性**:手经 ADR 0089 能落卡,就该能作废
-        自己落的卡 —— 否则是把人锁在自己刚犯的错里。**刻意没有 `is_orchestrator` 早退。**
+        Also present on the hand surface (a non-happy-path addition),
+        justified by symmetry: a hand that can create a card should be
+        able to void a card it created — otherwise a person is locked
+        inside a mistake they just made. Deliberately no orchestrator-
+        only early exit here either.
 
-        ⚠️ 语义是**作废,不是撤销/回滚**:`archived` 是退场态、不是删除,历史可查,
-        但**没有取消归档的回路**。别在文案里写"撤销",用户会期待一个不存在的 undo。
-        下游不会因此死锁 —— `kanban_db` 明写「archived 父卡不再阻塞子卡,与 done 同等」。
+        This is voiding, not undo or rollback: archived is an exit
+        state, not deletion — history stays queryable, but there is no
+        path back out of archived. Never describe this to a user as
+        "undo," since that sets an expectation of reversibility that
+        doesn't exist. This doesn't deadlock downstream work — an
+        archived parent no longer blocks its children, treated the same
+        as done.
 
-        `reason` 会 ① 作为一条 comment 落在**卡上**(人看得见的地方)② 在 Records 里留一条索引。
-        **手请务必填** —— 三个月后只有它解释得了这张卡为什么没做。"""
+        The reason is (1) left as a comment on the card itself, visible
+        to a person, and (2) indexed in Records. A hand should always
+        fill it in — three months later, it's the only thing that can
+        explain why this card never got done."""
         sc = await P.resolve(ctx, project=project, board=board)
         if "error" in sc:
             return sc
@@ -162,26 +212,39 @@ def register(mcp, *, io, persona=None, tools=None):
         trace = await io(_override_trace, sc["board"], task_id, reason)
         return {**(r if isinstance(r, dict) else {"result": r}), "override_trace": trace}
 
-    # 删于 2026-08-11:`kanban_sweep`(ADR 0112)。它是 `housekeeping.sweep` 的座舱口,
-    # 而那趟 sweep 的两件事在新执行面上都没有了对应动作:reclaim 由租约 TTL 在事务内
-    # 自动淘汰,promote 则**根本不存在** —— `ready` 是 DAG 现算的派生量,不是存出来的状态。
-    # 留一个按下去什么都不做的按钮比没有按钮更坏。
+    # removed: the board-sweeping housekeeping tool. It was the cockpit
+    # entry point for a sweep whose two responsibilities have no
+    # equivalent on the new execution surface: reclaiming is now handled
+    # automatically by lease TTL expiry inside a transaction, and
+    # promoting doesn't exist at all anymore, since ready is a graph-
+    # derived value computed on demand, not a stored state. Leaving a
+    # button that does nothing when pressed is worse than no button
 
-    # ── 创始人放行面(补 ADR 0083 P3)──────────────────────────────────────────
-    # 0083 §3 把这三件记为「Brain 侧当前确实没有对应工具」→ P3 不做。那是**功能缺口不是
-    # 安全裁决**(引擎侧 `kb.unblock_task` 一直在),按 ADR 0071「功能限制 → 删掉」补上。
-    # 与 claim/sweep/改依赖边的区别很清楚:那三件 0083 是**逐条判过不放行**的,这三件不是。
+    # founder-console release surface
+    # an earlier decision left these unimplemented, recorded as "Brain
+    # side genuinely has no matching tool yet" — a functionality gap, not
+    # a deliberate security decision, since the engine-side equivalent
+    # had existed all along. Added here per the standing rule that a
+    # functionality limitation with no deliberate rationale should be
+    # removed rather than left standing. Distinct from claim, sweep, and
+    # dependency-edge editing, each of which was individually reviewed
+    # and deliberately not released — these were not
     @expose("kanban_unblock")
     async def kanban_unblock(task_id: str, reason: str | None = None,
                              expected_run_id: int | None = None,
                              project: str | None = None, board: str | None = None,
                              ctx: Context | None = None) -> dict:
-        """(座舱/Bot)Release a blocked card so its DAG can move again。
+        """Cockpit/bot action: Release a blocked card so its dependency graph can
+        move again.
 
-        「等你 YES」队列(`egress.decision_queue`)里每一条都是 blocked 卡 —— 这就是那条队列
-        对应的动作。放行后由 `recompute_ready` 按依赖决定进 ready 还是继续等父卡;
-        返回的 `status` 说明它落在哪一格,**不假装按完就有手接**。
-        收到 `stale: true` 禁止自动重试(ADR 0083 §4),刷新后由人重判。"""
+        Every entry in the "awaiting your yes" decision queue is a
+        blocked card — this is the action that queue corresponds to.
+        Once released, dependency recomputation decides whether it moves
+        to ready or keeps waiting on a parent; the returned status
+        reports which bucket it actually landed in, never pretending a
+        hand is waiting the moment this is pressed. A stale response
+        forbids an automatic retry — a person must re-decide after
+        refreshing."""
         sc = await P.resolve(ctx, project=project, board=board)
         if "error" in sc:
             return sc
@@ -193,10 +256,13 @@ def register(mcp, *, io, persona=None, tools=None):
                               expected_run_id: int | None = None,
                               project: str | None = None, board: str | None = None,
                               ctx: Context | None = None) -> dict:
-        """(座舱/Bot)Hand a card to a different role/hand。
+        """Cockpit/bot action: Hand a card to a different role/hand.
 
-        **running 卡会被拒**:在飞的手仍持着那个 run,改 assignee 只改标签不改所有权。
-        要换人先 `kanban_cancel` 或等它停 —— 同 ADR 0083 不放行 claim 的理由。"""
+        A running card is rejected: an in-flight hand still holds that
+        run, so changing the assignee changes only the label, never the
+        actual ownership. Reassigning requires canceling first or
+        waiting for it to stop — the same reasoning behind not releasing
+        card-claiming onto this surface."""
         if not PERSONA.is_orchestrator():
             return PERSONA.denied("kanban_reassign")
         sc = await P.resolve(ctx, project=project, board=board)
@@ -205,18 +271,22 @@ def register(mcp, *, io, persona=None, tools=None):
         return await io(K.reassign, task_id, assignee,
                         expected_run_id=expected_run_id, board=sc["board"])
 
-    # 删于 2026-08-11:`kanban_priority`(ADR 0112)。卡级 priority 整个退役 ——
-    # 判据见 `persona.py::BOARD_WRITES` 上方那四条。一句话:写了没人读,
-    # 而真正在排序的那根轴在上一层(`workItemPriority(labels)`,座舱按它排)。
+    # removed: setting card-level priority. Card-level priority was
+    # retired entirely — see the four-point reasoning documented
+    # elsewhere. In short: written but never read, while the axis that
+    # actually drives sorting lives one layer up instead
 
-    # ── 看板面读工具(ADR 0083 P1)────────────────────────────────────────────
-    # 与上面的写原语同模块,因为守的是同一把锁(座舱/Bot 才有);但它们**只读**。
+    # board read tools
+    # kept in the same module as the write primitives above, since they're
+    # gated by the same lock (cockpit/bot only) — but these are read-only
     @expose("kanban_subgraph")
     async def kanban_subgraph(task_id: str, project: str | None = None,
                               board: str | None = None, limit: int = 500,
                               ctx: Context | None = None) -> dict:
-        """(座舱/Bot)Read one Card execution subgraph: the root card plus every ancestor it depends on.
-        Metadata only — no body/comments。前端按返回的 `depth` 分层渲染,不需要布局算法。"""
+        """Cockpit/bot action: Read one Card execution subgraph: the root card
+        plus every ancestor it depends on. Metadata only — no body or
+        comments. The frontend layers its rendering using the returned
+        depth field, with no layout algorithm needed."""
         if not PERSONA.is_orchestrator():
             return PERSONA.denied("kanban_subgraph")
         sc = await P.resolve(ctx, project=project, board=board)
@@ -227,11 +297,16 @@ def register(mcp, *, io, persona=None, tools=None):
     @expose("kanban_card")
     async def kanban_card(task_id: str, project: str | None = None,
                           board: str | None = None, ctx: Context | None = None) -> dict:
-        """(座舱/Bot)Read ONE card's detail **on demand**, including its body and comments.
+        """Cockpit/bot action: Read ONE card's detail on demand, including its
+        body and comments.
 
-        ★ 这是正文的**唯一**出口:快照恒 metadata-only(ADR 0062),卡正文只能按需取、瞬时用。
-        构造式白名单 —— `context`(worker 上下文,是给手的不是给人的)、`created_by`(saga marker)、
-        `skills`(内部路由)一律不出;不 pick 就不存在。
+        This is the only exit point for a card's body: a snapshot is
+        always metadata-only, and a card's full body can only ever be
+        fetched on demand, used transiently. A constructive allowlist —
+        fields such as worker context (meant for a hand, not a person),
+        the creator saga marker, and internal routing skills are never
+        exposed; whatever isn't explicitly picked doesn't exist on the
+        way out.
         """
         if not PERSONA.is_orchestrator():
             return PERSONA.denied("kanban_card")
@@ -241,16 +316,23 @@ def register(mcp, *, io, persona=None, tools=None):
         raw = await io(K.get, task_id, board=sc["board"])
         if not isinstance(raw, dict) or raw.get("error"):
             return raw
-        # ★ run_id 的源换了(ADR 0112),语义没换:它仍然是「写动作要原样回传的守卫句柄」。
+        # the source of run_id changed, but its meaning didn't: it's
+        # still the guard handle a write action must pass back unchanged.
         #
-        # 改造前这里从 `raw` 上读 Hermes 的 `current_run_id` 列 —— 而卡这一层
-        # 在新后端里**没有也不该有** run 字段(运行期事实写进 markdown 会与 `oc.db` 打架)。
-        # 于是它恒取到 None,`kanban_complete/block` 拿不到句柄 ⇒ **run-id 守卫恒空转**,
-        # 而守卫空转是静默的:迟到的完成会被照常写进去。
+        # before this change, run_id was read off a column belonging to
+        # the old backend — and a card on the new backend has no such
+        # field and shouldn't, since writing runtime facts into markdown
+        # would conflict with the database. So it always came back None,
+        # meaning the complete/block tools never got a real handle,
+        # meaning the run-id guard silently spun with nothing to check —
+        # and a spinning guard is silent: a late completion would be
+        # written through as though nothing was wrong.
         #
-        # 新的权威是**租约**(`work_lease`),`card_observation` 就是读它的那一口。
-        # ⚠️ 不再做 `isinstance(int)` 收窄:`work_lease.verify` 是按 `str()` 比的,
-        #    run_id 对它是不透明句柄;按 int 过滤会把合法的字符串 run 打成 None。
+        # the new authority is the lease mechanism; this is the read
+        # point for it. No longer narrowed to an integer type either,
+        # since lease verification compares by string form and treats
+        # run_id as an opaque handle — filtering by integer type would
+        # turn a legitimate string-form run into None
         obs = await io(K.card_observation, task_id, board=sc["board"])
         run_id = ((obs.get("card") or {}).get("run_id")
                   if isinstance(obs, dict) and not obs.get("error") else None)
@@ -274,8 +356,12 @@ def register(mcp, *, io, persona=None, tools=None):
     async def memory_write(content: str, scope: str = "project", title: str | None = None,
                            project: str | None = None, board: str | None = None,
                            ctx: Context | None = None) -> dict:
-        """(座舱)SAVE a note to personal memory。scope: project(默认,本项目命名空间)/ global(跨项目)。
-        NEVER 写策展的 MEMORY.md/USER.md(上浮那步留人工)。手回流走 learn_deposit(经每周 reflect 把关)。"""
+        """Cockpit action: SAVE a note to personal memory. scope is project
+        (the default, this project's own namespace) or global (cross-
+        project). Never writes the curated MEMORY.md/USER.md files — the
+        promotion step is deliberately left to a person. A hand's own
+        learning flows through a separate deposit path instead, gated by
+        a weekly reflection pass."""
         if not PERSONA.is_orchestrator():
             return PERSONA.denied("memory_write")
 
@@ -292,8 +378,10 @@ def register(mcp, *, io, persona=None, tools=None):
     @expose("memory_ingest_adr")
     async def memory_ingest_adr(markdown: str, project: str | None = None,
                                 board: str | None = None, ctx: Context | None = None) -> dict:
-        """(座舱)Ingest ONE ADR's markdown into THIS project's memory(附一段紧凑摘要,即使没 checkout
-        repo 也能召回该决策 — ADR 0005 多源吸收)。读一个 docs/adr/*.md 内容传进来,每 ADR 调一次。"""
+        """Cockpit action: Ingest ONE ADR's markdown into THIS project's memory,
+        attaching a compact summary so the decision can be recalled even
+        without a repo checkout present. Reads one ADR file's content
+        passed in; call once per ADR."""
         if not PERSONA.is_orchestrator():
             return PERSONA.denied("memory_ingest_adr")
 
