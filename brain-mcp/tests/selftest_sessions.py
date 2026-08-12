@@ -1,9 +1,13 @@
-"""brain-mcp · Cockpit L2 会话索引红绿例(action-plane §3 / §5.4 / §7.3)。
+"""brain-mcp · pass/fail cases for the Cockpit L2 session index.
 
-守的是三条**边界**,不是"函数能跑":
-  ① owner 隔离 —— 取别人的与不存在返回同一个 not_found,不泄漏存在性
-  ② 不存答案正文 —— 只有索引 + 每轮问题原文
-  ③ anchor 是闭集 —— 越界/穿越**被拒**而不是静默丢掉(丢了会变成挂不上的孤儿会话)
+Guards three boundaries, not just "the functions run without crashing":
+  1. Owner isolation -- fetching someone else's session and fetching a nonexistent one
+     return the identical not_found, never leaking which case actually happened.
+  2. Answer bodies are never stored -- only the index plus each round's original
+     question text.
+  3. anchor is a closed set -- an out-of-range or traversal value is rejected outright,
+     never silently dropped (a silent drop would leave behind an orphaned session with
+     nothing to hang it on).
 """
 import os
 import sys
@@ -14,7 +18,7 @@ sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 import _paths  # noqa: F401,E402
 
 _TMP = tempfile.mkdtemp(prefix="oc-sess-selftest-")
-os.environ["OC_SESSIONS_DB"] = os.path.join(_TMP, "oc.db")   # ADR 0097 W3:真相源换到 oc.db
+os.environ["OC_SESSIONS_DB"] = os.path.join(_TMP, "oc.db")   # the source of truth moved to oc.db
 
 import oc_store as OC  # noqa: E402
 import session_tools as S  # noqa: E402
@@ -45,14 +49,14 @@ try:
     S.create("founder:me")
     other = S.create("partner:bob")["session"]
 
-    # ① owner 隔离
+    # 1. owner isolation
     check("owner 隔离:me 只看到自己的 2 条", len(S.list_("founder:me")["sessions"]) == 2)
     check("owner 隔离:bob 只看到自己的 1 条", len(S.list_("partner:bob")["sessions"]) == 1)
     check("取别人的会话 → not_found(与不存在同貌,不泄漏存在性)",
           S.get("founder:me", other["id"]) == {"ok": False, "error": "not_found"})
     check("删不掉别人的会话", S.remove("founder:me", other["id"])["ok"] is False)
 
-    # ③ anchor 闭集
+    # 3. anchor is a closed set
     check("anchor kind 越闭集 → 拒绝(不静默丢)",
           S.create("x", "panel", {"kind": "banana", "slug": "z"})["ok"] is False)
     check("anchor slug 路径穿越 → 拒绝",
@@ -64,7 +68,7 @@ try:
     detail = S.get("founder:me", anchored["id"])["session"]
 
     check("两轮都记下了", len(detail["turns"]) == 2)
-    # ② 不存正文 —— 这条是本文件最承重的断言
+    # 2. body content is never stored -- this is the most load-bearing assertion in this file
     check("★ 每轮只有 question + run_id,无答案正文",
           all(set(turn) <= {"question", "run_id", "flow_id", "at"} for turn in detail["turns"]))
     check("preview 取**首轮**(取末轮会让同一条会话不断改名,找不回来)",
@@ -84,17 +88,22 @@ try:
           len(S.get("founder:me", anchored["id"])["session"]["turns"]) == 2)
     check("删自己的生效", S.remove("founder:me", anchored["id"])["ok"] is True)
 
-    # ── 🔴 实施计划 W2:MCP 面上不许再有 `owner` 参数 ──────────────────────────
+    # -- the MCP surface must never have an `owner` parameter again ----------------
     #
-    # 这是一条**静态**断言(读源码),不是行为断言 —— 因为它守的东西正是
-    # "行为测不到"的那类:`owner` 曾经是调用方传参且私域不校验,
-    # 传一个别人的字符串就能读/删他的会话。行为测试会照着签名传对的值,永远发现不了。
+    # This is a static assertion (it reads the source code), not a behavioral one --
+    # because what it guards against is exactly the class of bug a behavioral test
+    # can't catch: `owner` used to be a caller-supplied parameter that the private
+    # domain never validated, so passing someone else's string was enough to read or
+    # delete their session. A behavioral test would just pass the correct value per
+    # the signature and would never discover this.
     #
-    # 形制照抄 `selftest_projection_board.py`(文件里出现某字符串即红)。
+    # The pattern here is copied from `selftest_projection_board.py` (fails if a
+    # given string appears anywhere in the file).
     import re
     api_src = open(module_file("sessions_api"), encoding="utf-8").read()
-    # 只扫**真实定义**(行首四空格的嵌套 def);模块 docstring 里为了讲清楚历史,
-    # 逐字引用了旧签名 `async def session_xxx(owner: str, ...)` —— 那是文档不是代码。
+    # Only scans actual definitions (a nested def with four leading spaces); the
+    # module docstring quotes the old signature `async def session_xxx(owner: str,
+    # ...)` verbatim to explain the history -- that's documentation, not code.
     sigs = re.findall(r"^    async def (session_\w+)\((.*?)\)\s*->", api_src, re.S | re.M)
     check("★ 五个会话工具都还在", len(sigs) == 5, [s[0] for s in sigs])
     offenders = [name for name, params in sigs if re.search(r"\bowner\s*:", params)]
@@ -103,7 +112,9 @@ try:
     check("★ owner 来自请求身份(源码里有 principal_ctx 的调用)",
           "PC.current()" in api_src and "import principal_ctx" in api_src)
 
-    # store 层的 owner 隔离仍然逐条成立(上面已验),这里只再钉一次「不存在 == 不属于你」。
+    # The store layer's owner isolation still holds item by item (already verified
+    # above); this only pins down once more that "doesn't exist" and "isn't yours"
+    # look identical.
     ghost = S.get("nobody-at-all", "sess-does-not-exist")
     stolen = S.get("nobody-at-all", other["id"])
     check("★ 不存在与不属于你返回**逐字相同**的错误(不给存在性 oracle)",
