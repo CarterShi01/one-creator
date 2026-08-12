@@ -66,6 +66,33 @@ def python_blocks(src):
                 yield getattr(node, "lineno", 0), "docstring", doc
 
 
+def _trailing_comment_start(line):
+    """Index of a real trailing `//` in `line`, honoring string literals, or None.
+
+    A naive `"//" in line` false-positives on scheme strings like `project://demo`.
+    """
+    quote = None
+    i, n = 0, len(line)
+    while i < n:
+        c = line[i]
+        if quote:
+            if c == "\\":
+                i += 2
+                continue
+            if c == quote:
+                quote = None
+            i += 1
+            continue
+        if c in "\"'`":
+            quote = c
+            i += 1
+            continue
+        if c == "/" and i + 1 < n and line[i + 1] == "/":
+            return i
+        i += 1
+    return None
+
+
 def js_blocks(src):
     """Yield (lineno, kind, text) for grouped // runs and /* */ blocks."""
     lines = src.split("\n")
@@ -83,8 +110,10 @@ def js_blocks(src):
                 i += 1
             yield start + 1, "line", "\n".join(lines[start:i])
             continue
-        elif "//" in lines[i]:
-            yield i + 1, "trailing", lines[i][lines[i].index("//"):]
+        else:
+            idx = _trailing_comment_start(lines[i])
+            if idx is not None:
+                yield i + 1, "trailing", lines[i][idx:]
         i += 1
 
 

@@ -47,6 +47,34 @@ def python_comment_text(src):
                 yield getattr(node, "lineno", 0), doc
 
 
+def _trailing_slash_slash(line):
+    """Index of a real `//` comment start in `line`, honoring string literals.
+
+    A naive substring search false-positives on scheme strings like
+    `project://demo`.
+    """
+    quote = None
+    i, n = 0, len(line)
+    while i < n:
+        c = line[i]
+        if quote:
+            if c == "\\":
+                i += 2
+                continue
+            if c == quote:
+                quote = None
+            i += 1
+            continue
+        if c in "\"'`":
+            quote = c
+            i += 1
+            continue
+        if c == "/" and i + 1 < n and line[i + 1] == "/":
+            return i
+        i += 1
+    return None
+
+
 def js_comment_text(src):
     """Yield (lineno, text) for // and /* */ comment lines in a JS/TS file."""
     in_block = False
@@ -59,8 +87,12 @@ def js_comment_text(src):
         elif stripped.startswith("/*"):
             yield i, line
             in_block = "*/" not in stripped
-        elif JS_CMT.match(line) or "//" in line:
-            yield i, line[line.index("//"):] if "//" in line else line
+        elif JS_CMT.match(line):
+            yield i, line
+        else:
+            idx = _trailing_slash_slash(line)
+            if idx is not None:
+                yield i, line[idx:]
 
 
 def audit(path):

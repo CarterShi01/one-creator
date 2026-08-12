@@ -65,28 +65,30 @@ import { ACTION_FLOWS, actionFlowById, actionFlowsFor } from "./actions/registry
 import { approvalArgs } from "./approval.js";
 
 /**
- * 投影层 + bot 层冒烟测试 —— 不需要 bus、不需要私域、**不需要真 LLM key**,
- * 喂一份真实快照 JSON 即可跑。
+ * Smoke test for the projection layer, needing no bus, no private side, and no
+ * real LLM key — a real snapshot JSON is enough.
  *
- * 用法:npm run smoke -- <snapshot.json>
- *   快照样本在私域侧:one-creator 的 `dumper/fixtures/populated.json`。
- *   本仓不存它 —— 快照是私域产物,拷一份进公网仓就多一份会漂移的副本。
+ * Usage: npm run smoke -- <snapshot.json>
+ * A sample snapshot lives on the private side; it is not checked in here, since
+ * a snapshot is a private-side artifact and a copy in the public repo would be a
+ * second copy that drifts.
  *
- * ⚠ 不要改回 `node --experimental-strip-types src/smoke.ts`:那个标志要 Node 22+,
- *   而部署机可能是 Node 20 —— 实测过会直接 `node: bad option`(2026-07-26 核心机回报)。
- *   跑编译产物就没这个耦合。
+ * Runs against the compiled output rather than a runtime type-stripping flag,
+ * which needs a newer Node than a deployment machine may have.
  *
- * 盯住的是**契约不变式**,不是像素:
- * · read-model 必填字段齐全(前端 tsc 才不会在 M6 接上后炸)
- * · messages 按 severity desc 预排(§3 说后端预排)
- * · 投影不放大权限:快照里没有的正文,投影后也不能有
- * · bot 送给 LLM 的上下文同样不放大权限,且不让模型发明 URL
- * · ask 的配额闸真的挡得住(**用假时钟测,不靠等**)
- * · 登录会话的签名/过期/篡改/节流 —— "锁装了等于没装"最容易发生在这几个分支上
+ * What is watched are contract invariants, not pixels: read-model required
+ * fields are all present, messages arrive pre-sorted by severity, projection
+ * never amplifies permission (a body absent from the snapshot stays absent
+ * after projection), the context sent to the LLM likewise never amplifies
+ * permission and never lets the model invent a URL, the ask quota gate really
+ * blocks (tested with a fake clock, never by waiting), and login session
+ * signing/expiry/tampering/throttling all hold — "the lock is installed but
+ * does nothing" tends to hide in exactly these branches.
  *
- * bot 那段用**本地 stub LLM**跑通全链路。这比拿真 key 跑一次更可靠:
- * key 会过期、会被吊销、会让 CI 依赖外部服务,而契约不会 —— 要验的是我们的请求形状与
- * 错误分支,不是供应商今天在不在线。
+ * The bot section runs the whole chain against a local stub LLM, which is more
+ * reliable than a real key: a key expires, gets revoked, and makes CI depend on
+ * an external service, while the contract does not — what is being verified is
+ * our request shape and error branches, not whether a vendor is online today.
  */
 
 const RANK: Record<Severity, number> = { critical: 3, high: 2, info: 1, ok: 0 };
@@ -109,7 +111,8 @@ if (!file) {
 const raw = JSON.parse(readFileSync(file, "utf8")) as BrainSnapshot;
 const snap: CockpitSnapshot = project(raw, []);
 
-// 本地 Semantic Catalog:运行时零网络;Partner 目录必须在构建时就没有 private 卡。
+// the local Semantic Catalog makes zero network calls at runtime; a partner
+// directory must have no private card even at build time
 const founderSemantic = loadSemanticCatalog("founder");
 const partnerSemantic = loadSemanticCatalog("partner");
 check("语义目录:Founder 包含核心概念", founderSemantic.byId.has("concept.system.one-creator"));
@@ -122,10 +125,10 @@ check("语义检索:中英文问题召回 Area+Goal",
 const goalBundle = toSemanticBundle(goalSearch);
 check("语义 prompt:最多六卡且不超过 6000 字节",
   goalBundle.refs.length <= 6 && Buffer.byteLength(goalBundle.prompt, "utf8") <= 6000);
-// ── 座舱这一面的待人项与跨活板计数(2026-08-06)──────────────────────────────
+// ── Pending-for-human items and cross-board counts ─────────────────────────
 //
-// 这两条钉的是**评审时确认的两个存量缺陷**,它们都属于同一个结构性失衡:
-// 「人 → 系统」那半边做了,「系统 → 人」那半边一个字没动。
+// Both pin down confirmed structural gaps of the same shape: the human-to-system
+// half is built while the system-to-human half is not.
 {
   const wiBoard = "demo/wi_abc-work";
   const brain = {
@@ -136,7 +139,7 @@ check("语义 prompt:最多六卡且不超过 6000 字节",
     learning: { memory: [], notebook: [] }, team: { roster: [] }, opportunity: [],
     projects: [{ slug: "demo", title: "Demo", category: "venture", substrate: "t0",
                  exposure: "public", board: "demo" }],
-    // 项目板空、活板上有活 —— 这正是 ADR 0087 之后的真实形状。
+    // an empty project board with a live active board is the real shape now
     boards: { demo: { running: [], blocked: [], ready: [] },
               [wiBoard]: { running: [1, 2], blocked: [3], ready: [4] } },
     workitems: [{ id: "wi_abc", project_ref: "project://demo", title: "一件活",
@@ -176,34 +179,39 @@ check("语义 prompt:最多六卡且不超过 6000 字节",
     card.attention != null);
 }
 
-// ADR 0112 删除 board.priority 后闭集为 18；`board.respond` 映到 `work_respond`。
+// the closed set is 18; `board.respond` maps to `work_respond`
 check("L0 能力表:18 个稳定 ID 且没有重复定义", L0_CAPABILITIES.length === 18
   && new Set(L0_CAPABILITIES.map((cap) => cap.id)).size === L0_CAPABILITIES.length);
 check("L0 能力表:Partner 构造式排除声明、派发、看板写、私域咨询与基建管理",
   capabilitiesForAudience("partner").every((cap) => cap.audiences.includes("partner"))
   && capabilitiesForAudience("partner").every((cap) => !["declaration.upsert", "workitem.create", "profile.ask", "infra.manage"].includes(cap.id))
   && capabilitiesForAudience("partner").every((cap) => !cap.id.startsWith("board.")));
-// 笔记面的不对称是**故意的**(action-plane §7.2):写全开、读限 scope。
-// 「写出去可以回收,读出去回不来」—— 与 intent 契约里 exposure 单向门同理。
-// notebook 里有 growth/ 个人感悟与跨项目结论,partner 一旦能 grep 就收不回来了。
+// The notebook surface's asymmetry is deliberate: open write, scoped read. A
+// written entry can be reclaimed; a read one cannot — the same reasoning as
+// exposure being a one-way door in the intent contract. Notes hold personal
+// reflection and cross-project conclusions that cannot be recalled once a
+// partner can grep them.
 check("L0 能力表:Partner 可写笔记收件箱但读不到 vault",
   capabilitiesForAudience("partner").some((cap) => cap.id === "notebook.capture")
   && capabilitiesForAudience("partner").every((cap) => cap.id !== "recall.notebook")
   && capabilitiesForAudience("founder").some((cap) => cap.id === "recall.notebook"));
-// ★ 从契约闭集**派生**,不写死清单(2026-08-03)。此前这里硬编码了四个 id,
-//   于是 brain 侧放行 unblock/reassign/priority 之后,契约、注册表、这条断言三处
-//   各自停在旧值而全绿 —— 断言写死了它要守的那个东西,就守不住任何变化。
-//   ⚠️ executor 那一半随 ADR 0088 删掉了(L0 不再是 LLM 工具表,没有 executor 字段);
-//   「board.X 是否真映射到 kanban_X」现由私域 `selftest_layering` 那侧守。
+// Derived from the contract's closed set rather than a hardcoded list.
+// Hardcoding it once let the contract, the registry and this assertion each
+// stop at an old value while staying green — an assertion pinned to a fixed
+// value cannot guard against anything changing. Whether board.X really maps to
+// kanban_X is held on the private side instead.
 check(`L0 能力表:看板写闭集 == BOARD_ACTIONS(${BOARD_ACTIONS.length} 个)`,
   JSON.stringify(L0_CAPABILITIES.filter((cap) => cap.id.startsWith("board.")).map((cap) => cap.id).sort())
     === JSON.stringify([...BOARD_ACTIONS].sort()));
-// ── 行动面 L1(action-plane §3.1)───────────────────────────────────────────
-// `assertActionFlows` 在模块加载时已断言过一次(进程起不来 = 早失败);这里再显式验一遍,
-// 是因为**这三条是设计的承重墙**,值得在冒烟输出里看得见:
-//   ① 没有落点的行动不许存在 —— 防"聊爽了关掉,系统里什么都没发生";
-//   ③ 行动是新入口不是新权限 —— 出口只能是既有 L0 写工具;
-//   partner 子集必须真的收窄 —— 目录本身就是权限面。
+// ── The action plane's L1 layer ─────────────────────────────────────────
+// `assertActionFlows` already asserted this once at module load (a failure to
+// start is an early failure); it is re-verified explicitly here because these
+// three are load-bearing walls worth seeing in the smoke output: an action with
+// no landing point must not exist (guarding against a conversation that closes
+// with nothing actually happening); an action is a new entry point, not a new
+// permission, so its exit must be an existing L0 write tool; and the partner
+// subset must be genuinely narrowed, since the directory itself is the
+// permission surface.
 {
   const writeIds = new Set(L0_CAPABILITIES.filter((c) => c.effect === "write").map((c) => c.id));
   const knownIds = new Set(L0_CAPABILITIES.map((c) => c.id));
@@ -225,7 +233,7 @@ check(`L0 能力表:看板写闭集 == BOARD_ACTIONS(${BOARD_ACTIONS.length} 个
     actionFlowsFor("founder", "projects")[0]?.affinity.includes("projects") === true
     && actionFlowsFor("founder", "projects").length === actionFlowsFor("founder", null).length);
 }
-// ── 六列看板 + 定时任务(ADR 0083 §3.3 修订 / ADR 0082 §4)────────────────────
+// ── The six-column board plus scheduled jobs ────────────────────────────
 {
   const COLS = ["triage", "todo", "ready", "running", "blocked", "done"] as const;
   check("列序与 Hermes 上游一致(不在前端重新定义)",
@@ -274,7 +282,7 @@ check(`L0 能力表:看板写闭集 == BOARD_ACTIONS(${BOARD_ACTIONS.length} 个
   check("Partner:源不可达原样透传 null,不谎报成空",
     sanitizeBoards(null, new Set(["demo"])) === null);
 
-  // 定时任务
+  // scheduled jobs
   const noCron = { ...raw };
   delete noCron.cron;
   check("cron 缺席 = 未知(null),不是确认空", buildCronJobs(noCron) === null);
@@ -294,18 +302,16 @@ check(`L0 能力表:看板写闭集 == BOARD_ACTIONS(${BOARD_ACTIONS.length} 个
     cron != null && !("prompt" in cron[0]) && !("script" in cron[0]) && !("workdir" in cron[0]));
   check("★ Partner 整体看不到定时任务(没有『部分可见』的切法)", sanitizeCronJobs() === null);
 }
-// ── Tool Manifest / 浮窗零写权限 / Tool Schema / Tool Router 已随 ADR 0088 退役 ──────
-// 这四组测的都是 **Panel 本地 Function Calling 循环**的零件:按轮编译 manifest、
-// 按 surface(rail/act)构造式收窄写工具、JSON Schema fail-closed、tool call 路由。
-// 编排器整体删除后它们没有被测对象了。
-//
-// ★ 它们守的那些**不变量**并没有消失,只是换了守的地方:
-//   · 「浮窗零写权限」→ ADR 0088 规则②(bot 永不执行业务声明写)结构性接管,
-//     且 ChatRail 已删除,浮窗这个面本身不存在了;
-//   · 「出口只能是既有 L0 写能力」→ 上面『行动面 L1』那组 + `actions/registry.ts`
-//     的模块加载期断言;
-//   · 「不形成存在性 oracle」「typed ref 归一化」→ 归私域权威侧
-//     (`brain-mcp` 的 board/infra 工具自己校验,那才是绕不过去的一层)。
+// ── Retired ──────────────────────────────────────────────────────────────
+// These four groups tested parts of the panel's own local function-calling
+// loop, which was removed entirely, leaving nothing left to test. The
+// invariants they held did not disappear, only moved: zero write permission on
+// the floating panel is now structurally held by the bot never executing a
+// business declaration write, and the floating surface itself no longer
+// exists; exits being limited to existing L0 write capability is held by the
+// action-plane L1 group above plus a module-load-time assertion; not forming
+// an existence oracle and typed-ref normalization moved to the private-side
+// authority, which is the layer that cannot be bypassed.
 
 // P6 partner projection: authorization is server-side construction, never frontend hiding.
 {
@@ -381,18 +387,20 @@ check(`L0 能力表:看板写闭集 == BOARD_ACTIONS(${BOARD_ACTIONS.length} 个
     ],
   };
   /*
-   * ── ADR 0091:`scopeCockpit()` 已塌成恒等,下面这组断言随之**换了契约** ──────
+   * `scopeCockpit()` has collapsed to identity, and this assertion group's
+   * contract changed with it.
    *
-   * 原来这里验的是 panel 侧那层裁剪:partner 只拿到授权且 public 的项目、
-   * Runs/消息/Records 按 board 裁、team/infra/目标/内部慢变量一律不出。
+   * It used to verify panel-side trimming: a partner only got authorized
+   * public projects, runs/messages/records filtered by board, team/infra/goals
+   * and internal slow variables never leaving. Those concerns did not go away,
+   * they moved: trimming happens in exactly one place now, on the private side
+   * when the snapshot is built, keyed by principal. The panel layer was a
+   * second implementation of the same rule, and the point is that one truth
+   * keeps exactly one implementation.
    *
-   * **那些关注点没有作废,是换了承载** —— 裁剪回到唯一的一处:私域出快照时按
-   * principal 裁(`app/snapshot.py` + `app/http/cockpit_routes.py` 按
-   * `(principal, board)` 分键)。panel 这层是同一条规则的第二份实现,
-   * 0091 的主旨就是"同一份真相不留第二份实现"。
-   *
-   * 所以新契约只剩一条,但它很关键:**panel 必须是透传,不是第二个闸。**
-   * 哪天有人在 panel 侧又加一层裁剪,下面这条会红 —— 那正是不想要的第二份真相。
+   * So the new contract is one line, but it matters: the panel must be a pure
+   * pass-through, not a second gate. If someone adds a second trimming layer
+   * here, this assertion goes red — that is the unwanted second truth.
    */
   const partner = scopeCockpit(scopedSource, { kind: "partner", id: "alice", projects: ["shared-public"] });
   check("★0091:scopeCockpit 对非创始人也是恒等(panel 透传,不是第二个闸)",
@@ -400,7 +408,7 @@ check(`L0 能力表:看板写闭集 == BOARD_ACTIONS(${BOARD_ACTIONS.length} 个
   check("★0091:scopeCockpit 对创始人仍是恒等(两条身份走同一条路)",
     scopeCockpit(scopedSource, { kind: "founder", id: "founder" }) === scopedSource);
 
-  // ── 实施计划 W5:归属标记 + 穷举 scoping 表 ────────────────────────────────
+  // ── Ownership tags plus the exhaustive scoping table ─────────────────────
   check("W5:partner 能看到共享项目里活的 **created_by**(『只能看不能领』要先看得出这是谁的)",
     partner.workitems?.[0]?.created_by != null);
   check("W5:workItemOwner 从 created_by_ref 取归属(不新增第二个字段)",
@@ -414,8 +422,10 @@ check(`L0 能力表:看板写闭集 == BOARD_ACTIONS(${BOARD_ACTIONS.length} 个
     && ownedBy("carter", { kind: "founder", id: "carter" })
     && !ownedBy("carter", { kind: "partner", id: "tseme", projects: [] }));
 
-  // ★ 穷举表:漏一个字段 = 漏一个标签页 = 有人在某页看到别人的东西(且不报错)。
-  //   编译期已由 `Record<keyof CockpitSnapshot, …>` 保证不漏;这里再守两条运行期性质。
+  // An exhaustive table: a missing field is a missing tab, which means someone
+  // sees someone else's data with no error at all. The type system already
+  // guarantees exhaustiveness at compile time; this holds two runtime
+  // properties on top.
   const scopeKeys = Object.keys(SNAPSHOT_SCOPE) as (keyof typeof SNAPSHOT_SCOPE)[];
   check("W5:scoping 表覆盖快照的每一个字段(与真实快照对拍,不只是类型上对)",
     Object.keys(scopedSource).every((k) => k in SNAPSHOT_SCOPE)
@@ -425,11 +435,14 @@ check(`L0 能力表:看板写闭集 == BOARD_ACTIONS(${BOARD_ACTIONS.length} 个
   check("W5:team/infra 是**不分区**档(它们没有 owner)",
     SHARED_FIELDS.slice().sort().join() === "infra,team");
   /*
-   * ★ 这条原来验的是「『不分区』不等于『人人可见』—— partner 看不到 team/infra」。
+   * This used to verify that "unpartitioned" was not the same as "visible to
+   * everyone" — a partner could not see team/infra.
    *
-   * ADR 0091 之后 **team / infra 恰恰是「声明期的不分区」的典型**:roster 与基建台账
-   * 是共享真相,已认证用户都该看得到(0091 §2)。所以断言翻转为"看得到",
-   * 而"不该人人可见"的那些**运行期**资源由私域按 principal 裁 —— 不在这一层。
+   * team/infra are now the exact example of declaration-time unpartitioning:
+   * the roster and infra ledger are shared truth every authenticated user
+   * should see. So the assertion flipped to "is visible", and the runtime
+   * resources that genuinely should not be universally visible are trimmed on
+   * the private side by principal, not at this layer.
    */
   check("★0091:team / infra 原样透传(声明期不分区;这里断言的是『没被裁掉』,"
         + "值多少取决于夹具本身)",
@@ -472,7 +485,7 @@ delete withoutWorkItems.workitems;
 check("WorkItems 缺席 = 未知(null),不是确认空", buildWorkItems(withoutWorkItems) === null);
 check("WorkItems 已知空 = []", buildWorkItems({ ...raw, workitems: [] })?.length === 0);
 
-// ── 看板面(Card 层,ADR 0083)────────────────────────────────────────────────
+// ── The board surface (the Card layer) ──────────────────────────────────
 {
   const withoutGraphs = { ...raw };
   delete withoutGraphs.board_graphs;
@@ -487,12 +500,13 @@ check("WorkItems 已知空 = []", buildWorkItems({ ...raw, workitems: [] })?.len
       cards: [
         { id: "c9", title: "根卡", assignee: null, status: "ready", run_id: null, lease: null, depth: 0 },
         { id: "c1", title: "上游", assignee: "dev", status: "running", run_id: 77, lease: { holder: "dev/cc-core", expires_in_s: 90 }, depth: 1 },
-        // 越界状态:Brain 侧应已归并,这里是纵深 —— 不信上游,也不猜
+        // an out-of-range status should already be normalized on the brain side;
+        // this is defence in depth — never trust upstream, never guess
         { id: "c2", title: "怪状态", assignee: null, status: "in-progress" as never, run_id: null, lease: null, depth: 1 },
       ],
       links: [
         { parent: "c1", child: "c9" },
-        { parent: "cX", child: "c9" },   // 悬空边:两端必须都在图里
+        { parent: "cX", child: "c9" },   // a dangling edge: both ends must be in the graph
       ],
       truncated: true,
     }],
@@ -513,7 +527,7 @@ check("WorkItems 已知空 = []", buildWorkItems({ ...raw, workitems: [] })?.len
   check("看板图:truncated 原样出境(必须让人看见图不全)", graph?.truncated === true);
   check("看板图:正文字段不出境", !JSON.stringify(graph ?? {}).includes("body"));
 
-  // Partner 裁剪:判据是 board 归属,与 runs 同法
+  // partner trimming: the criterion is board ownership, the same as runs
   check("Partner:不可见 board 的图被裁掉",
     sanitizeBoardGraphs(graphs, new Set(["other"]))?.length === 0);
   check("Partner:可见 board 的图保留",
@@ -723,7 +737,7 @@ check(
   ),
 );
 
-// ── Notebook「③ 觉」:检测残留,不是定时催(action-plane §8.2)──────────────
+// ── Notebook awareness: detects backlog, does not nag on a schedule ──────
 {
   const withInbox = (files: string[]): CockpitSnapshot =>
     project({ ...raw, learning: { ...raw.learning, notebook: files.map((name) => ({ name })) } }, []);
@@ -747,7 +761,8 @@ check(
   check("笔记积压消息可就地行动(action_ref 指回行动面)",
     msg?.action_ref?.href === "/?v=act" && msg.evidence_ref.href.startsWith("notebook://"));
 
-  // 不可达 ≠ 空:拿"0 条积压"冒充"查过了没有积压"就是在编事实。
+  // unreachable is not the same as empty: reporting "0 backlogged" as "checked
+  // and there is none" would be fabricating a fact
   const dark = project({ ...raw, learning: { ...raw.learning, notebook: null as never } }, []);
   check("笔记源不可达 → 不编造积压消息", inboxOf(dark) === undefined);
 }
@@ -760,9 +775,10 @@ check(
         p.slug &&
         typeof p.category === "string" &&
         ["t0", "t1", "t2"].includes(p.substrate) &&
-        // ★ B5 之后计数是 `number | null` —— null 是**合法且必要**的取值(拿不到)。
-        //   这里只要求"要么三个都是整数,要么三个都是 null":
-        //   你不可能"知道 running 却不知道 blocked",混着出现说明投影逻辑漏了一支。
+        // counts are `number | null`, and null is a legal, necessary value for
+        // unavailable. Either all three are integers or all three are null: it is
+        // impossible to know one count without the others, and a mix means the
+        // projection logic missed a branch.
         ([p.running, p.blocked, p.ready].every((n) => Number.isInteger(n)) ||
           [p.running, p.blocked, p.ready].every((n) => n === null)),
     ),
@@ -807,10 +823,12 @@ check(
 
 check("团队 roles 是整数", Number.isInteger(snap.team.roles));
 
-// ── 看板按项目切(brief B5)—— 「拿不到」必须是 null,不是 0 ────────────────────
-// 这是全套里最容易被悄悄改坏的一段:把 null 写成 0,类型不会报错、页面不会崩,
-// 只有 project-learner 会照着一个不存在的 0 开方,而它开的方创始人会真的照做。
-// 四条分支各测一次。契约缺失不再回落旧 pipeline:那会把整仓计数冒充成单项目事实。
+// ── Board sliced by project: unavailable must be null, never 0 ───────────
+// This is the easiest section to quietly break: writing null as 0 raises no
+// type error and crashes no page — only the learner prescribes from a 0 that
+// was never real, and the founder actually acts on it. Each of the four
+// branches is tested separately, and a missing contract no longer falls back
+// to the old pipeline, which would pose whole-repo counts as one project's fact.
 {
   const withBoards = JSON.parse(JSON.stringify(raw)) as BrainSnapshot;
   withBoards.projects = [
@@ -860,9 +878,11 @@ check("团队 roles 是整数", Number.isInteger(snap.team.roles));
   );
 }
 
-// ── 两个海拔(ADR 0076)—— 用**合成快照**测,因为 fixture 未必带这两层 ──────────
-// 这一组盯的是"配额住领域、定义信息随对象出境"这条裁决:budget 不得挪回 goal,
-// why/standard/success 则必须贯通到对象 read-model。
+// ── Two altitudes, tested against a synthetic snapshot since the fixture may
+// not carry both layers ─────────────────────────────────────────────────────
+// This group watches the decision that the quota lives on the area and
+// definitional fields travel with the object read-model: budget must not
+// migrate back to the goal, and why/standard/success must reach the read-model.
 {
   const twoTier = JSON.parse(JSON.stringify(raw)) as BrainSnapshot;
   twoTier.areas = [
@@ -938,7 +958,8 @@ check("团队 roles 是整数", Number.isInteger(snap.team.roles));
   }
   check("Area/Goal 定义字段缺失直接拒绝,不编译降级对象", rejectedMissingDefinition);
 
-  // Area 源失败 → 领域层明确不可用,不拿 Goal 拼单层兼容页
+  // an Area source failure means the area layer is explicitly unavailable, not
+  // patched together from Goal into a single-layer compatibility page
   const noArea = JSON.parse(JSON.stringify(twoTier)) as BrainSnapshot;
   delete noArea.areas;
   noArea.sources.areas = { ok: false };
@@ -962,17 +983,22 @@ check(
   ),
 );
 
-// 安全不变式:投影不得放大权限。快照是 metadata-only,投影后同样不许出现正文/私域路径。
+// the security invariant: projection must never amplify permission. The
+// snapshot is metadata-only, and no body or private path may appear after
+// projection either
 const serialized = JSON.stringify(snap);
 check("不含私域绝对路径", !/\/home\/[a-z-]+\/|C:\\\\Users\\\\/.test(serialized));
 check("不含疑似凭据字段", !/"(api[_-]?key|secret|token|password)"\s*:/i.test(serialized));
 
-// 兜底消毒本身要被测:上一条现在靠它才绿,那它就必须有自己的回归测试,
-// 否则哪天有人"顺手简化"掉 redact(),上一条会静默地重新依赖上游干净 —— 而上游已经脏过两次。
+// The fallback redaction itself must be tested: the assertion above passes
+// because of it, so it needs its own regression, or a casual simplification of
+// redact() would silently make the previous test depend on upstream already
+// being clean — which it has not been, twice.
 //
-// ★ 夹具用**虚构用户名**(2026-08-03)。原来这里写的是真实开发者的家目录,
-//   而本文件会被发布到公网镜像仓 —— 于是「证明我们会抹掉宿主用户名」的那条测试,
-//   自己把宿主用户名和完整工作区布局漏了出去。断言力度不变,泄漏面没了。
+// The fixture uses a fictional username. It used to use a real developer's home
+// directory, and this file is published to a public repo — so the very test
+// proving hostname redaction leaked the real hostname and full workspace
+// layout. The assertion's strength is unchanged; the leak surface is gone.
 {
   const dirty = JSON.parse(JSON.stringify(raw)) as BrainSnapshot;
   dirty.sources = {
@@ -984,18 +1010,24 @@ check("不含疑似凭据字段", !/"(api[_-]?key|secret|token|password)"\s*:/i.
   check("兜底消毒:保留末两段(别把信号也消毒掉)", cleaned.includes("hermes-home/memories"));
 }
 
-// ── bot 层已随 ADR 0088 整体退役 ────────────────────────────────────────────
-// 这里原有约 300 行,测的是 **Panel 自持的 Function Calling 循环**:上下文编译消毒、
-// jumps 采纳、provider stub、BotRun 状态机、工具 manifest 收窄、schema 校验、模型配额。
-// 那套东西整体删除后,它们不是「暂时注释掉」,是**没有被测对象了**。
+// ── The bot layer, retired entirely ──────────────────────────────────────
+// About 300 lines here once tested the panel's own function-calling loop:
+// context compilation and sanitization, jump adoption, a provider stub, the
+// run state machine, tool manifest narrowing, schema validation, model quota.
+// With that loop removed entirely, there is nothing left to test, not merely
+// something commented out for later.
 //
-// 中继那条路的契约测在私域:`brain-mcp/tests/selftest_agent_relay.py`(52 项,
-// 含跨语言闭集对齐);浏览器那一跳由 `web/e2e` 覆盖。
+// The relay path's contract is tested on the private side; the browser hop is
+// covered by web e2e.
 //
-// ★ 刻意**保留**在下面的:登录会话/节流(与 bot 无关的准入面)、Records 写链的
-//   持久化与重试凭证(业务回执,不随 bot 走)、consult 早失败闸、intent MCP wrapper。
+// Deliberately kept below: the login session and throttling (an admission
+// surface unrelated to the bot), the records write chain's persistence and
+// retry credentials (a business receipt, not tied to the bot), the early-fail
+// gate, and the intent MCP wrapper.
 
-// Records 写链:业务回执只编成 metadata,索引失败不能反写业务成功,只能给可验证的重试凭证。
+// the records write chain: a business receipt is composed as metadata only,
+// and an index failure must never rewrite a business success, only produce a
+// verifiable retry credential
 {
   const secret = Buffer.alloc(32, 7);
   const mutation = intentRecord(
@@ -1029,8 +1061,9 @@ check("不含疑似凭据字段", !/"(api[_-]?key|secret|token|password)"\s*:/i.
     linkedMemory.evidence_refs.includes("records://run:one-creator:17"));
 }
 
-// 登录会话:签名/过期/篡改/节流。这些分支在浏览器里手点是测不出来的 ——
-// 而它们恰恰是"锁装了等于没装"最容易发生的地方。
+// login sessions: signing, expiry, tampering, throttling. These branches
+// cannot be exercised by clicking through a browser, and they are exactly
+// where "the lock is installed but does nothing" tends to hide.
 {
   const cfg: LoginConfig = {
     user: "founder",
@@ -1047,7 +1080,8 @@ check("不含疑似凭据字段", !/"(api[_-]?key|secret|token|password)"\s*:/i.
   check("登录:只配一半 = 没启用", !loginEnabled({ ...cfg, password: "" }) && !loginEnabled({ ...cfg, user: "" }));
   check("登录:配齐了就启用", loginEnabled(cfg));
 
-  // 测试绕过开关:它必须把登录整条腿关掉,而不是造出"说要登录但不校验"的矛盾态。
+  // the test bypass switch must turn off the entire login leg, never produce a
+  // contradictory state that claims login is required but does not check it
   check("绕过:开着时登录整个不存在", !loginEnabled({ ...cfg, bypass: true }));
 
   const token = issueSession(cfg);
@@ -1056,17 +1090,20 @@ check("不含疑似凭据字段", !/"(api[_-]?key|secret|token|password)"\s*:/i.
   check("会话:去掉签名段即失效", sessionUser(token.split(".")[0], cfg) === null);
   check("会话:空 token 即失效", sessionUser(null, cfg) === null && sessionUser("", cfg) === null);
 
-  // 密钥派生自密码 → 改密码/改用户名 = 存量会话全部作废,不需要任何会话表
+  // the signing key derives from the password, so changing it invalidates every
+  // existing session with no session table needed
   check("会话:改密码即吊销存量会话", sessionUser(token, { ...cfg, password: "rotated" }) === null);
   check("会话:改用户名即吊销存量会话", sessionUser(token, { ...cfg, user: "someone-else" }) === null);
   check("会话:过期即失效", sessionUser(token, { ...cfg, ttlSec: 0 }) === null);
 
-  // ── 私域用户表背书的会话(实施计划 W0/W1)─────────────────────────────────
+  // ── The private-side user-table-backed session leg ────────────────────
   //
-  // 与上面那条 env 腿并列。差别只有两处,但都要紧:
-  //  ① payload 里多了 `r`(role)与 `e`(session_epoch)—— 前者省掉每请求问一次大脑,
-  //     后者是**踢人**的判据(会话仍零状态,不建会话表);
-  //  ② **不比对 `cfg.user`** —— 那是单用户时代的产物,多用户下再比就只有一个人能登录。
+  // Parallel to the env leg above, differing in two places that both matter:
+  // the payload also carries a role and a session epoch, the former sparing a
+  // brain query on every request, the latter the criterion for kicking a user
+  // out while the session stays stateless; and `cfg.user` is never compared —
+  // that comparison belongs to a single-user era, and doing it under multiple
+  // users would let only one person ever log in.
   {
     const carter = { id: "carter", role: "owner" as const, session_epoch: 3 };
     const tseme = { id: "tseme", role: "member" as const, session_epoch: 1 };
@@ -1096,13 +1133,13 @@ check("不含疑似凭据字段", !/"(api[_-]?key|secret|token|password)"\s*:/i.
     check("用户表会话:缺 role/epoch 的旧格式 payload 不被接受(不猜身份)",
       sessionClaims(issueSession(cfg), cfg) === null);
 
-    // 角色映射是 1:1 的,不新增第三套词汇
+    // the role mapping is 1:1, adding no third vocabulary
     check("角色映射:owner↔founder / member↔partner 双向自洽",
       roleToKind("owner") === "founder" && roleToKind("member") === "partner"
       && kindToRole("founder") === "owner" && kindToRole("partner") === "member");
   }
 
-  // ── 隧道发出的头(实施计划 W1)────────────────────────────────────────────
+  // ── Headers the tunnel sends ──────────────────────────────────────────
   {
     const base = { brainUrl: "http://127.0.0.1:8932", token: "", timeoutMs: 1000 };
     check("隧道:带 principal 时发 x-oc-principal",
@@ -1121,7 +1158,9 @@ check("不含疑似凭据字段", !/"(api[_-]?key|secret|token|password)"\s*:/i.
   check("cookie:本机 http 调试才去掉 Secure", !sessionCookie(token, { ...cfg, cookieSecure: false }).includes("Secure"));
   check("cookie:登出把 cookie 立即作废", clearedCookie(cfg).includes("Max-Age=0"));
 
-  // 节流只数失败、成功清零,且**不设全局闸** —— 全局闸会让攻击者拿注定失败的请求把人锁在门外。
+  // throttling counts only failures and clears on success, and has no global
+  // gate — a global gate would let an attacker lock everyone out with requests
+  // guaranteed to fail
   const th = createLoginThrottle(3, 60_000);
   const t1 = 2_000_000;
   th.fail("ip-a", t1);
@@ -1149,7 +1188,8 @@ check("consult 早失败闸自检", consultSelftest());
   );
 }
 
-// 五类 intent 必须翻译成**现有** brain-mcp 工具签名,不能在 panel 发明参数。
+// every intent kind must translate into an existing brain-mcp tool signature;
+// the panel invents no parameters
 {
   const raws = [
     { target: "memory", slug: "one-creator", scope: "project", content: "memo" },
@@ -1187,15 +1227,16 @@ check("consult 早失败闸自检", consultSelftest());
   );
 }
 
-// ── 配置读取:空串必须视同未设(2026-07-28 线上事故回归)───────────────────────
-// `docker-compose.yml` 用 `${VAR:-}` 传参,变量没配时注入的是**空串不是 undefined**;
-// 而 `??` 只挡 null/undefined,`Number("")` 是 **0**。线上表现:bot 一开口就回
-// 「问题最多 0 字(收到 2)」。同一个根因还会让超时变 0ms、ask 配额变 0、baseUrl/model 变空串。
+// ── Config reading: an empty string must be treated as unset ─────────────
+// Compose injects an empty string, not undefined, when a variable is
+// unconfigured, and `??` only guards against null/undefined while
+// `Number("")` is 0. This once made a timeout become 0ms and a quota become
+// 0, silently.
 {
   const K = "OC_SMOKE_ENV_PROBE";
   const saved = process.env[K];
 
-  // ★真负例:这几条在修复前会**实际失败**(envNum 返回 0 / envStr 返回空串)
+  // a real negative case: these actually failed before the fix
   for (const blank of ["", "   "]) {
     process.env[K] = blank;
     check(`envNum:空串 ${JSON.stringify(blank)} 回落默认而不是 0`, envNum(K, 500) === 500);
@@ -1206,7 +1247,8 @@ check("consult 早失败闸自检", consultSelftest());
   check("envNum:未设时回落默认", envNum(K, 500) === 500);
   check("envStr:未设时回落默认", envStr(K, "hy3") === "hy3");
 
-  // 正路不能被默认吞掉 —— 否则"永远用默认"也能让上面几条全绿,等于没测
+  // the happy path must not be swallowed by the default, or "always use the
+  // default" would pass the checks above too, testing nothing
   process.env[K] = "120";
   check("envNum:真值照常生效", envNum(K, 500) === 120);
   process.env[K] = "glm-5.2";
@@ -1219,8 +1261,8 @@ check("consult 早失败闸自检", consultSelftest());
   else process.env[K] = saved;
 }
 
-// 不变量:入口长度上限一旦为 0,中继就是个只会拒绝的壳子。
-// (ADR 0088:baseUrl/model/apiKey/配额/答案上限五项随本地编排器删除 —— panel 不再有 LLM。)
+// invariant: if the input length cap were 0, the relay would be a shell that
+// only rejects. The panel no longer holds any LLM configuration at all.
 check("config:入口长度上限 > 0", config.input.maxInputChars > 0);
 
 console.log(
@@ -1231,8 +1273,10 @@ console.log(
     `角色 ${snap.team.roles} · 基建 ${snap.infra.reduce((n, g) => n + g.items.length, 0)} 项 · 意图 ${snap.intents.length}`,
 );
 
-// 用 exitCode 而不是 process.exit():上面 `fetch` 打过 stub,undici 的 keep-alive 连接
-// 此刻还没散场,硬 exit 会和正在关闭的句柄撞上 —— Windows 上直接 libuv 断言崩溃
-// (`Assertion failed: !(handle->flags & UV_HANDLE_CLOSING)`),退出码变成崩溃码,
-// 结果就是**测试全绿却报失败**,比测试红了更坏。设 exitCode 让事件循环自己排空。
+// exitCode is used rather than process.exit(): the stubbed fetch leaves
+// keep-alive connections still winding down, and a hard exit collides with a
+// closing handle — on Windows this crashes with a libuv assertion, and the
+// exit code becomes the crash code, so every test passes while the run
+// reports failure, worse than a red test. Setting exitCode lets the event
+// loop drain itself.
 process.exitCode = failures.length ? 1 : 0;
