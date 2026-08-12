@@ -35,10 +35,13 @@ export function BoardCardDrawer({ board, cardId, canWrite, onClose, onChanged }:
       if (current) setDetail(value);
     }).catch((caught) => {
       /*
-       * 404 要说人话。卡详情端点只认得**出现在当前可见执行图里**的卡
-       * (panel `boardCardVisible`),而快照是轮询来的:卡被归档、改挂到别的 root、
-       * 或被图截断挤出去之后,本地快照里还留着它,点下去就是 404。
-       * 不翻译的话这里会原样渲染后端的 `not_found` —— 一个没人看得懂的词。
+       * a 404 must speak plain language. The card-detail endpoint only
+       * recognizes cards appearing in the currently visible execution
+       * graph, while the snapshot is polled — after a card is archived,
+       * reassigned to a different root, or pushed out by graph truncation,
+       * it can still linger in the local snapshot, and clicking it 404s.
+       * Without translating it here, the raw backend not_found code would
+       * render as-is, a word nobody understands.
        */
       if (!current) return;
       setError(caught instanceof ApiError && caught.status === 404
@@ -211,19 +214,23 @@ function actionContent(action: BoardActionRequest): string {
   if (action.action === "board.complete") return action.result;
   if (action.action === "board.block") return action.reason;
   if (action.action === "board.unblock") {
-    // 说清它落在哪一格 —— 放行 ≠ 立刻有手接,依赖没满足时它停在 todo。
+    // states plainly which column it lands in — releasing it doesn't mean
+    // a hand picks it up instantly, and it stays in todo while dependencies
+    // remain unmet
     return action.reason
       ? `放行该卡:${action.reason}\n解阻后按依赖决定进 ready 还是继续等父卡。`
       : "放行该卡;解阻后按依赖决定进 ready 还是继续等父卡,再由 dispatcher 派。";
   }
   if (action.action === "board.respond") {
-    // 待人项是**执行体无关**的:这里只说人给了什么,不提 ACP/Hermes/CC —— 那是恢复层的事。
+    // a pending item is execution-agnostic — this only states what the
+    // person provided, never naming a specific runtime, which is a
+    // resumption-layer concern
     return action.option_id
       ? `回答待人项 ${action.request_id}:选了 ${action.option_id}`
       : `回答待人项 ${action.request_id}:${action.text ?? ""}`;
   }
   if (action.action === "board.reassign") return `改指派给:${action.assignee}`;
-  // `board.priority` 退役于 2026-08-11(ADR 0112):卡级 priority 整个删掉。
+  // card-level priority was removed entirely as of this writing
   return "归档 Card 并关闭当前 run；迟到写入将被拒绝。";
 }
 
