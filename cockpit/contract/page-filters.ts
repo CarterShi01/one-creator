@@ -1,35 +1,43 @@
 /**
- * 页面筛选闭集(Page Filters)—— **唯一真相源**。
+ * The page-filters closed set — the single source of truth.
  *
- * ## 为什么在契约层而不在 web
+ * Why this lives in the contract layer rather than the web package: this
+ * table used to live only in a frontend registry, while the apply-filter
+ * action's input schema accepted two free-form length-capped strings. The
+ * consequence: a model could generate any key/value pair, and it would pass
+ * all the way through the panel and only get rejected in the browser —
+ * burning a model call for nothing, with the failure surfacing as far from
+ * its cause as possible.
  *
- * 此前这张表只活在 `web/src/actions/registry.ts::FILTERS`,而 `ui.apply-filter` 的
- * `inputSchema` 是两个自由 `maxLength` 串。后果:**模型可以生成任意 key/value,
- * 一路穿过 panel,到浏览器才被拒** —— 白烧一轮模型调用,而且失败发生在离原因最远的地方。
+ * Moved into the contract, the panel can now offer legal keys to the model
+ * as an enum when building its tool manifest: a filter outside the closed
+ * set cannot even be proposed, the same idea as the manifest's other
+ * constructive narrowing steps.
  *
- * 收进契约后,panel 编 manifest 时就能把合法 key 作为 `enum` 交给模型:
- * 不在闭集里的筛选**连提都提不出来**,与 `manifest.ts` 那三道构造式收窄同一条思路。
+ * Why the source of truth stays in the cockpit rather than the backend:
+ * "which filters exist on the home page" describes what the screen looks
+ * like, not who is asking — by this refactor's ownership criterion, that
+ * belongs to the panel/web side. The backend should not need to know page
+ * names. By contrast, the board actions closed set changes with what the
+ * backend allows, so that one is a generated artifact instead.
  *
- * ## 为什么真相源留在 cockpit 而不是 brain
- *
- * 「home 页有哪些筛选」是**屏幕长什么样**,不是「谁在问」——按本轮重构的归属判据,
- * 它归 panel/web 这一侧。brain 不该知道页面叫什么名字。
- * (对比:`BOARD_ACTIONS` 随 brain 放行面变,所以那份是生成物。)
- *
- * ## 两类筛选
- *
- * · **枚举型**(`values` 非空)—— 可以整份交给模型当 `enum`,也用于 palette 穷举目的地;
- * · **开放型**(只有 `pattern`)—— 自由文本搜索 / slug,只能给形状约束。
- *   两者共用 `pattern` 做最终校验,枚举型的 pattern 由 `values` 生成,**不手写第二遍**。
+ * Two kinds of filter: enumerable (values is non-empty), which can be
+ * handed to a model wholesale as an enum and is also used to enumerate
+ * palette destinations; and open (pattern only), free-text search or a
+ * slug, constrained only by shape. Both share pattern for final validation
+ * — an enumerable filter's pattern is generated from its values, never
+ * hand-written a second time.
  */
 
-/** 一条筛选的约束。`values` 有值 = 枚举型。 */
+/** One filter's constraint. A non-empty values list means enumerable. */
 export interface PageFilterSpec {
-  /** 最终校验用。枚举型由 `values` 自动生成,避免"列表改了正则没改"。 */
+  /** Used for final validation. Auto-generated from values for an
+  enumerable filter, avoiding the list and its regex drifting apart. */
   pattern: RegExp;
-  /** 闭集;开放型为 undefined。 */
+  /** The closed set; undefined for an open filter. */
   values?: readonly string[];
-  /** 一句话:这个筛选在筛什么。进 `ui.apply-filter` 的 description,帮模型选对。 */
+  /** One line describing what this filter narrows, fed into the apply-
+  filter action's description to help a model choose correctly. */
   what: string;
 }
 
@@ -53,12 +61,15 @@ export const PAGE_FILTERS: Record<string, Record<string, PageFilterSpec>> = {
   runs: {
     st: oneOf(["blocked", "working", "queued", "done", "ended", "unknown"], "卡状态"),
     hold: oneOf(["human", "system"], "卡在谁那儿"),
-    // 分辨率切换:WorkItem 列表(业务层) ↔ Card 看板(执行层)。同一批活的两个分辨率,
-    // 不是两个页面 —— 看板刻意留在 Card 层,不上卷到 WorkItem(ADR 0083 §6 / 0087)。
+    // resolution switch: the WorkItem list (business layer) versus the card
+    // board (execution layer) — two resolutions of the same work, not two
+    // pages. The board deliberately stays at the card layer, never rolled
+    // up into WorkItem
     bv: oneOf(["list", "board"], "分辨率:WorkItem 列表 / Card 看板"),
-    // 回执历史抽屉(原「记录」频道)+ 它的项目筛选。
+    // the receipt history drawer, formerly its own channel, plus its project filter
     hist: oneOf(["1"], "展开回执历史抽屉"),
-    // `~none` 是「无项目」桶的哨兵,故不能只用 SLUG。
+    // a sentinel value marks the "no project" bucket, so this cannot use
+    // the plain slug pattern alone
     proj: free(/^(~none|[a-z0-9][a-z0-9-]{0,63})$/, "按项目筛回执(~none = 无项目)"),
   },
   projects: {
@@ -81,12 +92,14 @@ export const PAGE_FILTERS: Record<string, Record<string, PageFilterSpec>> = {
   },
 };
 
-/** 所有页面用到的筛选键的并集 —— 给 `ui.apply-filter` 的 `key` 当 enum。 */
+/** The union of every filter key used across all pages, offered as the
+ enum for the apply-filter action's key. */
 export const PAGE_FILTER_KEYS: readonly string[] = [
   ...new Set(Object.values(PAGE_FILTERS).flatMap((byKey) => Object.keys(byKey))),
 ].sort();
 
-/** 给模型看的一段人话:哪个页面有哪些筛选、各自筛什么。进 inputSchema 的 description。 */
+/** A human-readable summary for the model: which page has which filters
+ and what each narrows, fed into the input schema's description. */
 export function describePageFilters(): string {
   const head = "在当前页面的受控筛选闭集中更新视图状态。各页可用筛选与取值:";
   const lines = Object.entries(PAGE_FILTERS).map(([view, byKey]) => {
@@ -98,7 +111,8 @@ export function describePageFilters(): string {
   return [head, ...lines].join(String.fromCharCode(10));
 }
 
-/** 枚举型筛选的全部 (view,key,value) 三元组 —— ⌘P palette 穷举目的地用(S4.3)。 */
+/** Every (view, key, value) triple across enumerable filters, used to
+ enumerate command-palette destinations. */
 export function enumerablePageFilters(): Array<{ view: string; key: string; value: string; what: string }> {
   const out: Array<{ view: string; key: string; value: string; what: string }> = [];
   for (const [view, byKey] of Object.entries(PAGE_FILTERS)) {
