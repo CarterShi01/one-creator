@@ -1,32 +1,41 @@
-"""brain-mcp · tenancy/users_store — 平台级用户表(单租户多成员的账号权威)。
+"""brain-mcp - tenancy/users_store: the platform-level user table, the
+account authority for a single-tenant, multi-member deployment.
 
-设计见 `docs/briefs/user-dimension-account-and-onboarding-spec-and-plan.md` §2.1 / §6.1,
-实施见 `docs/briefs/user-dimension-implementation-plan.md` §2。
+## Must live outside every user's own home directory
 
-## 落点必须在任何用户家之外
+Source of truth: a platform-namespaced JSON file, a sibling of the
+per-user home directories, never a descendant of one. If the user table
+ever lived inside a user's own home, that user would be structurally
+able to edit anyone else's account, including promoting themselves to
+owner. The platform layer and the user layer are hierarchical, never
+peers. A dedicated assertion pins this down as an enforced invariant,
+so nobody "conveniently" moves it inside a home directory later.
 
-真相源 `$HERMES_HOME/_platform/users.json`。**它是 `users/<id>/` 的兄弟,不是子孙** ——
-用户表若落在某个用户家里,那个用户就结构性地能改别人的账号(包括把自己提成 owner)。
-平台层与用户层是上下级,不是平级。`_assert_outside_user_homes()` 把这条钉成断言,
-免得日后有人"顺手"把它挪进 home 里。
+## Only hashes are stored, never plaintext
 
-## 只存 hash,不存明文
+Passwords go through a dedicated password module (scrypt, salted, with
+tunable parameters); an invite code is stored only as a SHA-256 hash.
+Plaintext appears exactly once, in the invite call's own return value,
+and is never reproducible after that — the same discipline followed by
+a token-generation function elsewhere.
 
-- 密码 → `tenancy/password.py`(scrypt,带盐带参数);
-- 邀请码 → 只落 sha256。**明文只在 `invite()` 的返回值里出现这一次**,
-  之后不可复现 —— 与 `kernel/boundary/admission.py::generate()` 同一条纪律。
+## The id pattern is deliberately narrower than the general principal id
 
-## id 的形状比 `PRINCIPAL_ID` 更窄(刻意)
+Only lowercase letters, digits, and hyphens. The general principal-id
+pattern used on the frontend allows uppercase and dots, and both are
+directory-naming traps, since an id doubles as a directory name:
+uppercase is a problem because Windows and macOS are case-insensitive
+by default, so two different-looking ids collide on disk; a dot is a
+problem because it would make a single or double dot a legal id. A
+reserved-word list is added on top: colliding with the platform
+namespace's own name would let a user's home directory shadow the
+platform table itself.
 
-`^[a-z][a-z0-9-]{1,31}$`。`cockpit/panel/src/principal.ts` 的 `PRINCIPAL_ID` 允许大写与点,
-两个都是**目录名**的坑(W6 之后 id 就是目录名):
-  · 大写 —— Windows/macOS 大小写不敏感,`Carter` 与 `carter` 是同一个目录;
-  · 点   —— 让 `.` 与 `..` 成为合法 id。
-另加保留字表:`_platform` 撞名 = 用户家把平台表盖掉。
+## Project authorization does not live here
 
-## 授权项目**不在这里**
+It lives in the project declaration layer's own members field. Storing
+it here too would create a second source of truth, guaranteed to drift.
 
-在 project 声明层的 `members:`(见实施计划 W5)。存在这里就是第二份真相,必然漂移。
 """
 import json
 import os
@@ -52,14 +61,16 @@ SCHEMA_VERSION = 1
 USERS_FILE = "users.json"
 PLATFORM_DIR = "_platform"
 
-# 首字母、尾字母数字、中间可带连字符;2–32 字符。
-# **必须以字母数字结尾**这条与全仓 slug 约定一致(见 `project/core/project.schema.json`
-# 的 `^[a-z0-9](?:[a-z0-9._-]{0,62}[a-z0-9])?$`)—— 否则 `carter-` 与 `carter`
-# 会成为两个肉眼难分的身份,而它们最终是两个目录名。
+# alphanumeric at both ends, hyphens allowed in the middle, 2 to 32
+# characters. Requiring an alphanumeric ending matches the same slug
+# convention used repo-wide — otherwise a trailing-hyphen variant and
+# its bare form become two visually near-identical identities, and both
+# end up as separate directory names
 USER_ID = re.compile(r"^[a-z][a-z0-9-]{0,30}[a-z0-9]$")
 
-# 保留字。`_platform` 是硬的(见 docstring);其余是防"看起来像系统身份"的 id
-# 出现在审计行里造成误读。
+# reserved words. The platform namespace name is a hard constraint per
+# the module docstring above; the rest exist to prevent an id that
+# looks like a system identity from causing misreadings in an audit log
 RESERVED = frozenset({
     "_platform", "platform", "admin", "system", "root", "oc", "hermes",
     "founder", "anonymous", "public", "users", "all", "none", "null",
@@ -97,7 +108,7 @@ def _sha256(text):
     return hashlib.sha256(str(text).encode("utf-8")).hexdigest()
 
 
-# ── 落点 ────────────────────────────────────────────────────────────────────
+# storage location
 def root():
     """Platform authority container from Storage; override is test-only."""
     if storage_port is not None and storage_port.configured():
@@ -120,21 +131,24 @@ def _lock_path():
 
 
 def _assert_outside_user_homes(target=None):
-    """平台表**不得**落在 `.../users/<id>/...` 之下。见模块 docstring。
+    """Asserts the platform table never lives underneath a user's own home
+    directory. See the module docstring above.
 
-    这是一条结构性断言,不是风格检查:破了它 = 某个用户能改别人的账号。
+    A structural assertion, not a style check — violating it means some
+    user could edit someone else's account.
     """
     parts = os.path.abspath(target or root()).replace("\\", "/").split("/")
     if "users" in parts[:-1]:
         idx = parts.index("users")
-        # `.../users/<something>/...` = 落进了某个用户家
+        # a path shaped like a user's own home directory means it
+        # landed inside one
         if len(parts) > idx + 1:
             raise UserStoreError(
                 "平台用户表不得落在用户家之下(%s);它必须是 users/ 的兄弟" % target or root())
     return True
 
 
-# ── 读写 ────────────────────────────────────────────────────────────────────
+# reads and writes
 def _empty():
     return {"schema_version": SCHEMA_VERSION, "users": [], "invites": []}
 
@@ -180,7 +194,7 @@ def _find(doc, user_id):
     return None
 
 
-# ── 投影(出去的东西恒不含秘密)────────────────────────────────────────────
+# projection — whatever goes out never carries a secret
 _SECRET_KEYS = ("password",)
 
 
@@ -188,7 +202,7 @@ def _public(user):
     return {k: v for k, v in user.items() if k not in _SECRET_KEYS}
 
 
-# ── 校验 ────────────────────────────────────────────────────────────────────
+# validation
 def check_user_id(value):
     text = str(value or "").strip()
     if not USER_ID.match(text):
@@ -206,13 +220,16 @@ def check_password(value):
     return text
 
 
-# ── 动作 ────────────────────────────────────────────────────────────────────
+# actions
 def invite(user_id, display_name="", role="member", ttl_days=DEFAULT_INVITE_TTL_DAYS):
-    """开一个账号并产出**一次性邀请码**。明文只在返回值里出现这一次。
+    """Opens an account and produces a one-time invite code. Plaintext
+    appears exactly once, in this return value.
 
-    · 用户不存在 → 建成 `invited`;
-    · 已是 `invited` → 换一张新码(重发场景),旧码立即作废;
-    · 已是 `active` → 拒绝(要重置密码是另一件事,不该复用开户口)。
+    A nonexistent user is created in invited state; a user already
+    invited gets a fresh code, a resend scenario, with the old code
+    immediately invalidated; a user already active is rejected —
+    resetting a password is a different action and shouldn't reuse the
+    account-opening entry point.
     """
     uid = check_user_id(user_id)
     if role not in ROLES:
@@ -244,7 +261,8 @@ def invite(user_id, display_name="", role="member", ttl_days=DEFAULT_INVITE_TTL_
                 user["display_name"] = str(display_name)[:80]
 
         code = secrets.token_urlsafe(24)
-        # 旧码作废:同一 user 只留最新一张。
+        # the old code is invalidated — only the newest one survives
+        # per user
         doc["invites"] = [i for i in doc["invites"] if i.get("user_id") != uid]
         doc["invites"].append({
             "user_id": uid,
@@ -258,10 +276,13 @@ def invite(user_id, display_name="", role="member", ttl_days=DEFAULT_INVITE_TTL_
 
 
 def activate(code, new_password):
-    """用邀请码激活并设密码。
+    """Activates an account and sets a password using an invite code.
 
-    ★ 错码 / 过期 / 已用过 → **同一个** `invalid_invite`。区分了就是白送一个
-    "这张码存在但过期了"的 oracle,而邀请码是带外传递的、本就可能被转发。
+    A wrong code, an expired one, and an already-used one all raise the
+    identical invalid-invite error. Distinguishing them would hand an
+    attacker a free oracle confirming "this code exists but expired,"
+    and an invite code is passed out of band already — meaning it could
+    have been forwarded to someone else.
     """
     pw = check_password(new_password)
     digest = _sha256(str(code or ""))
@@ -273,10 +294,10 @@ def activate(code, new_password):
             if entry.get("code_hash") != digest:
                 continue
             if entry.get("used_at"):
-                break                                   # 已用过
+                break                                   # already used
             expires = _parse_iso(entry.get("expires_at"))
             if expires is None or expires < now:
-                break                                   # 过期
+                break                                   # expired
             hit = entry
             break
         if hit is None:
@@ -295,17 +316,23 @@ def activate(code, new_password):
 
 
 def authenticate(user_id, plain):
-    """用户名 + 密码 → 用户投影,失败 None。
+    """Verifies a username and password, returning the user projection or
+    None on failure.
 
-    ★ **两项都比完再合并**,不 `&&` 短路 —— 短路会让"用户名对不对"从耗时上可测。
-    用户不存在时也走一次真实的 scrypt(拿一份假记录),让耗时不区分两种失败。
+    Both checks always run to completion and are combined afterward,
+    never short-circuited — a short-circuit would make "was the
+    username correct" measurable purely from response timing. When the
+    user doesn't exist, a real scrypt derivation still runs against a
+    dummy record, so the two failure cases take the same amount of time.
     """
     uid = str(user_id or "").strip()
     doc = _load()
     user = _find(doc, uid)
 
     if user is None or user.get("status") != "active" or not user.get("password"):
-        # 时序等价:仍然做一次同参数的派生,避免"用户不存在"秒回。
+        # timing equivalence: a derivation with the same parameters
+        # still runs, avoiding an instant return that would leak "this
+        # user doesn't exist"
         PW.verify_password(str(plain or ""), _DUMMY_RECORD)
         return None
     if not PW.verify_password(plain, user["password"]):
@@ -314,7 +341,8 @@ def authenticate(user_id, plain):
 
 
 def touch_login(user_id):
-    """记一次成功登录的时间。失败静默 —— 它是可观测性,不该带停登录。"""
+    """Records a successful login's timestamp. Fails silently — this is
+observability, and shouldn't ever be able to block a login."""
     try:
         with oc_filelock.exclusive(_lock_path()):
             doc = _load()
@@ -349,7 +377,8 @@ def set_status(user_id, status):
         if status == "suspended" and user.get("role") == "owner" \
                 and len([u for u in doc["users"]
                          if u.get("role") == "owner" and u.get("status") == "active"]) <= 1:
-            # 最后一个 active owner 不许停用 —— 那会把所有人锁在门外,且没有恢复入口。
+            # the last active owner can never be deactivated — that
+            # would lock everyone out with no recovery path left
             return {"ok": False, "error": "last_owner"}
         user["status"] = status
         if status == "suspended":
@@ -359,9 +388,11 @@ def set_status(user_id, status):
 
 
 def revoke_sessions(user_id):
-    """踢人 —— epoch+1,该用户所有会话立即失效,**别人不受影响**。
+    """Kicks a user out: bumps their epoch by one, immediately invalidating
+    every one of their own sessions — nobody else is affected.
 
-    会话本身仍是零状态的(签名里带 epoch),所以这里不需要任何会话表。
+    Sessions themselves remain stateless, carrying the epoch inside
+    their own signature, so no session table is needed here at all.
     """
     uid = str(user_id or "").strip()
     with oc_filelock.exclusive(_lock_path()):
@@ -380,10 +411,12 @@ def session_epoch(user_id):
 
 
 def ensure_owner(user_id, display_name="", plain=None):
-    """Bootstrap:确保存在一个 active owner。幂等。
+    """Bootstrap: ensures an active owner exists. Idempotent.
 
-    给部署用 —— 第一个账号没法靠邀请产生(没人能发邀请)。
-    已存在同 id 的 active 用户 → 只补 role,不动密码。
+    For deployment use — the very first account can't be produced by an
+    invite, since there's nobody yet to send one. If an active user
+    already exists with the same id, only the role is filled in; the
+    password is left untouched.
     """
     uid = check_user_id(user_id)
     with oc_filelock.exclusive(_lock_path()):
@@ -422,7 +455,9 @@ def active_ids():
     return [u["id"] for u in _load()["users"] if u.get("status") == "active"]
 
 
-# 时序等价用的假记录(模块级常量:每次现算会引入额外耗时差)。
+# a dummy record used for timing equivalence, a module-level constant
+# — computing it fresh each time would introduce its own timing
+# variance
 _DUMMY_RECORD = None
 
 
@@ -439,11 +474,15 @@ def _init_dummy():
 _init_dummy()
 
 
-# ── CLI —— owner 的开户入口(私域面)────────────────────────────────────────
+# CLI: the owner's own account-opening entry point, private-side only
 #
-# 为什么开户是命令行/私域座舱而不是公网座舱页面:见 `kernel/boundary/persona.py` 里
-# `USER_ADMIN` 上方那段。一句话:panel 被攻陷时能伪造会话(可整改),
-# 但不该能**开账号**(持久化,且对私域面同样有效)。
+# why account-opening is a command line or private-console action
+# rather than a public-facing console page: see the comment sitting
+# above a related persona constant elsewhere. In one sentence: a
+# compromised public panel might be able to forge a session, a
+# recoverable situation — but it should never be able to open a new
+# account, since that's persistent and equally valid on the private
+# side too
 def _main(argv=None):
     import argparse
     ap = argparse.ArgumentParser(description="OC 平台用户表(owner 私域面)")
