@@ -2,18 +2,18 @@ import { expect, test } from "@playwright/test";
 import { holderOf, lifecycleLensOf } from "../src/work-item-lifecycle.js";
 import { parseUiActionCall } from "../../contract/ui-action.js";
 /*
- * ── Panel 本地 bot 的 e2e 已随 ADR 0088 整体退役 ──────────────────────────────
+ * The panel's local-bot e2e coverage was retired wholesale: nine cases driven
+ * by a mocked bot run (nav/object/filter/evidence actions, an object page's
+ * typed context, preview-confirm-write, WorkItem creation, complex task
+ * splitting, founder passthrough to infra-manager) plus their mock scaffolding
+ * — they tested the in-browser local orchestrator, which no longer exists.
  *
- * 删掉的是 9 个由 `mockBotRuns` 驱动的用例(Bot 导航/对象/筛选/证据四个动作、
- * 对象页 BotRun typed 上下文、预览确认写、创建 WorkItem、复杂任务拆分、
- * founder 穿透 infra-manager)+ 它们的 mock 脚手架。
- * 它们测的是**浏览器里那个本地编排器**,那套东西不存在了。
- *
- * ⚠️ **留下的覆盖缺口,写在这里而不是假装没有**:
- *   ① 「预览→确认→零写」这条写路本身还在(`/api/intent`、`/api/work-items`),
- *     但它此前只有 bot 驱动的 e2e;现在入口改成确定性表单,需要补一组新的 e2e。
- *   ② 中继那条路的 e2e 需要一个 `/api/agent/*` 的 mock,尚未写。
- *   两条都记在 ADR 0088 §6「后续动作」,别让它们在这里悄悄消失。
+ * Coverage gaps left behind, recorded here rather than pretended away: the
+ * preview-confirm-zero-write path itself still exists, but it previously had
+ * only bot-driven e2e coverage — the entry point is now a deterministic form
+ * and needs a new set of e2e cases; the relay path's e2e needs an agent-API
+ * mock that has not been written yet. Both are tracked as follow-up actions
+ * — do not let them quietly disappear here.
  */
 
 test("WorkItem 生命周期只由业务执行状态派生", () => {
@@ -32,16 +32,19 @@ test("UI Action 运行时协议对未知 ID 和畸形参数 fail-closed", () => 
     id: "ui.navigate",
     params: { view: "cron" },
   });
-  // 注意分层:本函数只校验**形状**,不查 NavKey 闭集 —— 闭集在 `actions/registry.ts`
-  // 执行时查(见 ui-actions.spec.ts 的 navigationCases)。所以这里不能断言 records 为 null。
+  // layering: this function checks shape only, not the NavKey closed set —
+  // that is checked at execution time elsewhere, so this must not assert
+  // records is null
 });
 
 /**
- * 交互契约冒烟 —— 钉住 P0/P1/P2 里那些"看不见但一坏就很伤"的行为。
+ * Interaction-contract smoke coverage, pinning down behaviors that are
+ * invisible but costly when they break.
  *
- * 挑的都是**回归后不会有人立刻发现**的东西:
- * 假链接会静默地弹系统框、撤销 toast 少了只是"少一个提示"、
- * 深链坏掉要等到有人分享 URL 才暴露。这类问题只能靠断言守。
+ * Picked deliberately for regressions nobody would notice right away: a fake
+ * link silently pops a system dialog, a missing undo toast is just "one fewer
+ * hint," a broken deep link only surfaces once someone shares the URL. This
+ * class of bug can only be caught by assertions.
  */
 
 test("收件箱默认使用列表,队列仍可显式选择", async ({ page }) => {
@@ -95,8 +98,10 @@ test("生命周期导航不复制真相:任务以 WorkItem 为主,历史只投�
   await expect(page.getByText(/WorkItem Artifact、回答、Card result 与记忆正文仍留在原真相源/)).toBeVisible();
   await expect(page.locator('a[href^="records:"], a[href^="goal:"], a[href^="snapshot:"]')).toHaveCount(0);
 
-  // 历史是**模态**抽屉:关掉才能继续导航。这正是它降级为二级面的代价,也是它该付的代价 ——
-  // 查证是一次离题的下钻,做完就回到主线。
+  // history is a modal drawer: navigation is blocked until it closes — the
+  // cost of being demoted to a secondary surface, and the right cost, since
+  // checking history is an off-path detour that should return to the main
+  // line when done
   await page.getByRole("button", { name: "关闭历史记录" }).click();
   await expect(page.getByRole("dialog", { name: "历史记录" })).toBeHidden();
 
@@ -172,16 +177,18 @@ test("运行列表按影响×紧迫度排序,未分级落组尾且归档维度�
   const rows = page.getByRole("region", { name: "进行中" }).locator("article.oc-run-row");
   await expect(rows).toHaveCount(3);
 
-  // 影响压过紧迫度:critical/immediate 在前,high/soon 次之,缺维度的**不参与排序**、落组尾
+  // impact outranks urgency: critical/immediate first, high/soon next, and
+  // anything missing a dimension is excluded from ranking and sorts last
   await expect(rows.nth(0)).toContainText("网关准入清单缓存失效");
   await expect(rows.nth(1)).toContainText("Context 编译链接入项目工作面");
   await expect(rows.nth(2)).toContainText("Panel 语义目录巡检");
 
-  // 未知就以未知的样子出现,不被渲染成"最低优先级"
+  // unknown appears as unknown, never rendered as "lowest priority"
   await expect(rows.nth(2)).toContainText("未分级");
   await expect(rows.nth(0)).not.toContainText("未分级");
 
-  // 列表只上决策维度;性质/意图/来源属于归档,留在详情
+  // the list surfaces only decision dimensions; nature/intent/origin are
+  // archival and stay in the detail view
   const top = rows.nth(0).getByLabel("工作项分类");
   await expect(top).toContainText("关键");
   await expect(top).toContainText("立即");
@@ -194,22 +201,27 @@ test("两排 chip:主镜头是生命周期,持球者计数跟随主镜头并写�
   const lenses = page.getByRole("group", { name: "生命周期" });
   const holders = page.getByLabel("持球者");
 
-  // 默认档是「未收束」，不是「全部」—— 存量视图不该被已经了结的事撑满
+  // the default tab is "unresolved," not "all" — a backlog view should not
+  // be crowded out by things already settled
   await expect(lenses.getByRole("button", { name: "未收束 4" })).toHaveAttribute("aria-pressed", "true");
   await expect(lenses.getByRole("button", { name: "阻塞 1" })).toBeVisible();
   await expect(lenses.getByRole("button", { name: "进行中 3" })).toBeVisible();
   await expect(lenses.getByRole("button", { name: "已完成 1" })).toBeVisible();
-  // 0 的档禁用但不隐藏 —— "这一档今天是空的"本身就是信息
+  // a zero-count tab is disabled, not hidden — "this tab is empty today" is
+  // itself information
   await expect(lenses.getByRole("button", { name: "待启动 0" })).toBeDisabled();
   await expect(page.getByText("收口 Workflow 第二运行时")).toHaveCount(0);
 
-  // 持球 chip 在未收束档下统计全部未终态
+  // the "ball in my court" chip counts everything non-terminal under the
+  // unresolved tab
   await expect(holders.getByRole("button", { name: "等我 1" })).toBeVisible();
   await expect(holders.getByRole("button", { name: "系统 3" })).toBeVisible();
 
   await lenses.getByRole("button", { name: "阻塞 1" }).click();
   expect(page.url()).toContain("st=blocked");
-  // 计数跟随主镜头:否则选了阻塞后持球 chip 仍显全量数,点下去却是空的
+  // counts follow the primary lens — otherwise selecting "blocked" would
+  // leave the "ball in my court" chip showing the full count while clicking
+  // it yields nothing
   await expect(holders.getByRole("button", { name: "系统 0" })).toBeDisabled();
   await holders.getByRole("button", { name: "等我 1" }).click();
   expect(page.url()).toContain("hold=human");
@@ -226,14 +238,17 @@ test("两排 chip:主镜头是生命周期,持球者计数跟随主镜头并写�
 
 test("终态档没有持球者那一排,行上也不再摆决策维度", async ({ page }) => {
   await page.goto("/?v=runs&st=done");
-  // 终态没有持球者 —— 整排禁用只会像坏了,直接不渲染
+  // a terminal state has no ball-holder — disabling the whole row would just
+  // look broken, so it is not rendered at all
   await expect(page.getByLabel("持球者")).toHaveCount(0);
   const rows = page.locator("article.oc-run-row");
   await expect(rows).toHaveCount(1);
   await expect(rows.nth(0)).toContainText("收口 Workflow 第二运行时");
-  // “已终止”盖了三种 state,所以终态行仍然要说清楚是哪一种
+  // "terminated" covers three underlying states, so the terminal row still
+  // has to spell out which one
   await expect(rows.nth(0)).toContainText("已完成");
-  // 影响/紧迫度/风险回答"该不该现在动它",对已了结的事没有输入
+  // impact/urgency/risk answer "should this be worked on now," which has no
+  // input for something already settled
   await expect(rows.nth(0).getByLabel("工作项分类")).toHaveCount(0);
   await expect(rows.nth(0)).not.toContainText("未分级");
 });
@@ -242,14 +257,16 @@ test("行上只留例外:系统推进退成图标,常态决策值不占对比度
   await page.goto("/?v=runs");
   const rows = page.getByRole("region", { name: "进行中" }).locator("article.oc-run-row");
 
-  // 关键/立即 上行;中/正常/低 不上行(详情页仍是全量)
+  // critical/immediate surface upward; medium/normal/low do not (the detail
+  // page still shows everything)
   const top = rows.nth(0);
   await expect(top).toContainText("关键");
   await expect(top).toContainText("立即");
   const migration = rows.nth(1);
   await expect(migration.getByLabel("工作项分类")).toHaveCount(0);
 
-  // 只有「等我」出声;系统推进退成图标,语义留在 aria-label 里
+  // only "waiting on me" speaks up; system-driven progress recedes to an
+  // icon, with the meaning carried in the aria-label
   await expect(rows.nth(0).getByLabel("系统推进")).toBeVisible();
   await expect(rows.nth(0)).not.toContainText("系统推进");
 });
@@ -262,12 +279,13 @@ test("消息与工作项互为指针:角标带作用域去收件箱,消息卡回
 
   expect(page.url()).toContain("v=home");
   expect(page.url()).toContain("wi=");
-  // 运行页的坐标不跟着跑到收件箱去
+  // the run page's coordinates do not follow along into the inbox
   expect(page.url()).not.toContain("st=");
   expect(page.url()).not.toContain("hold=");
   await expect(page.getByText("只看指向工作项:Cockpit 切到 WorkItem 业务投影")).toBeVisible();
 
-  // 作用域在最外层:两排 chip 的计数都跟着它走,否则数字对不上就没人信徽标
+  // scope lives at the outermost level: both chip rows' counts follow it,
+  // or the numbers stop matching and nobody trusts the badge
   await expect(page.getByRole("button", { name: "全部 3", exact: true })).toBeVisible();
   await expect(page.getByRole("button", { name: "基建 0" })).toBeDisabled();
 
@@ -278,7 +296,8 @@ test("消息与工作项互为指针:角标带作用域去收件箱,消息卡回
 
 test("落点靠 ref 精确相等推出,撞不上就不连", async ({ page }) => {
   await page.goto("/");
-  // 313 属于另一个严格 Work Unit —— 精确连到它自己的 WorkItem，不得误连当前项
+  // this fixture ID belongs to a different, strict work unit — it must
+  // link to its own WorkItem exactly, never mistakenly to the current one
   const otherUnit = page.locator("article.oc-card").filter({ hasText: "卡 313" }).first();
   await expect(otherUnit).toBeVisible();
   await expect(otherUnit.getByRole("button", { name: "回到工作项:Cockpit 切到 WorkItem 业务投影" })).toHaveCount(0);
@@ -291,12 +310,14 @@ test("落点靠 ref 精确相等推出,撞不上就不连", async ({ page }) => 
 test("triage 不改变工作项状态,角标数与点进去看到的条数一致", async ({ page }) => {
   await page.goto("/?v=home&wi=wi_fixture_projection");
   await expect(page.locator("article.oc-card")).toHaveCount(3);
-  // 定向查询绕过分诊:收起一条后条数不变,角标才不会跟列表打架
+  // a targeted query bypasses triage: collapsing one item leaves the count
+  // unchanged, so the badge does not fight the list
   await page.getByRole("button", { name: "收起" }).first().click();
   await expect(page.locator("article.oc-card")).toHaveCount(3);
 
   await page.goto("/?v=runs");
-  // 消息是事件、状态是属性:收起消息不把工作项从「阻塞 × 等我」挪走
+  // a message is an event, state is a property — dismissing a message does
+  // not move the work item out of "blocked x waiting on me"
   await expect(page.getByRole("group", { name: "生命周期" })
     .getByRole("button", { name: "阻塞 1" })).toBeVisible();
   await expect(page.getByLabel("持球者").getByRole("button", { name: "等我 1" })).toBeVisible();
@@ -439,7 +460,8 @@ test("视图/筛选/排序/对象都在 URL 里,刷新与后退都成立", async
   await expect(page.getByLabel("搜索团队")).toHaveValue("kanban");
   await expect(page.locator(".oc-mark").first(), "命中要被标出来").toBeVisible();
 
-  // 开对象页 → URL 变 → 后退回原来的目录镜头
+  // opening an object page changes the URL, and back returns to the
+  // original catalog lens
   await page.locator(".oc-table tbody tr").first().click();
   await expect(page.locator(".oc-object-page")).toBeVisible();
   expect(page.url()).toContain("obj=team-resource%3A");
@@ -471,11 +493,12 @@ test("表头可排序且写进 URL", async ({ page }) => {
 });
 
 /**
- * ★ 配额只读 —— 这条是**治理性质**的断言,不是 UI 偏好。
- *
- * 错配度 = |实际份额 − budget| 是 project-learner 被考核的产出;如果面板上能改 budget,
- * 就能通过调配额让错配自动消失(Goodhart)。ADR 0073 裁决 D → 0076 搬到领域。
- * 这类约束只能靠断言守 —— "顺手加个输入框"不会有任何编译错误。
+ * Budget is read-only in the panel. This assertion is a governance
+ * requirement, not a UI preference: the mismatch between actual share and
+ * budget is the very output the learner is measured on, so if the panel let
+ * budget be edited, mismatch could be made to vanish by adjusting the
+ * denominator instead of fixing the behavior. This class of constraint can
+ * only be held by an assertion — adding an input field would compile fine.
  */
 test("目标频道无任何编辑控件(配额不得被被测者修改)", async ({ page }) => {
   await page.goto("/?v=goals");
@@ -484,11 +507,12 @@ test("目标频道无任何编辑控件(配额不得被被测者修改)", async 
 });
 
 /**
- * 一等对象必须在**折叠态**就看得见(ADR 0076 裁决 C)。
- *
- * `docs/design/opc-cockpit.md` §7 在 2026-06 写下"代码里要先有这些名字,否则前端会退化成
- * 系统监控面板",而这句预言在 2026-07 的四频道重构里真的应验过一次。
- * 要点开才看得见的名字等于没有名字 —— 所以这条断言盯的是**默认可见**,不是"存在于 DOM"。
+ * First-class objects must be visible while collapsed. A design note
+ * warned that without these names appearing in code, the frontend would
+ * degrade into a plain system-monitoring panel — and that prediction came
+ * true once already, during an earlier refactor. A name that requires a
+ * click to see is no name at all, so this assertion checks default
+ * visibility, not merely presence in the DOM.
  */
 test("一等对象在折叠态就可见,且无底座的域标黄", async ({ page }) => {
   await page.goto("/?v=goals");
@@ -496,7 +520,8 @@ test("一等对象在折叠态就可见,且无底座的域标黄", async ({ page
   await expect(venture.getByText("Opportunity", { exact: true })).toBeVisible();
   await expect(venture.getByRole("button", { expanded: false }), "而且它还是折叠着的").toBeVisible();
 
-  // 声明了名字却没有项目在做 —— 这本身是一张 gap 卡,不能静悄悄
+  // a declared name with no project working on it is itself a gap card,
+  // and must not pass silently
   const network = page.locator("article").filter({ hasText: "人脉渠道" }).first();
   await expect(network.getByText("Touchpoint", { exact: true })).toBeVisible();
   await expect(network.getByText("⚠ 只有名字,没有底座")).toBeVisible();
@@ -504,7 +529,8 @@ test("一等对象在折叠态就可见,且无底座的域标黄", async ({ page
 
 test("领域展开进 URL:两个海拔可深链、可后退", async ({ page }) => {
   await page.goto("/?v=goals");
-  // 折叠态只回答"这块健不健康",目标是展开才看得到的下一层
+  // the collapsed state answers only "is this area healthy" — the goal is
+  // a next layer visible only when expanded
   const tile = page.locator("article").filter({ hasText: "创业变现" }).first();
   await expect(tile).toBeVisible();
   await tile.getByRole("button", { expanded: false }).click();
@@ -516,8 +542,11 @@ test("领域展开进 URL:两个海拔可深链、可后退", async ({ page }) =
 });
 
 /**
- * 甲板主切分 = 可行动性。这条盯的不是"有个筛选器",是**两道镜头串联后计数不能擒谎**
- * —— 选了"等我拍板"后来源 chip 若仍显全量数,点下去却是空的;徽标一旦对不上,人就不再信它。
+ * The deck's primary split is actionability. This checks not merely that a
+ * filter exists, but that chaining two lenses keeps counts honest — if
+ * selecting "waiting on my decision" left an origin chip still showing the
+ * full count while clicking it produced nothing, a badge that stops matching
+ * is a badge nobody trusts again.
  */
 test("甲板按可行动性切分,且次级筛选的计数跟随主镜头", async ({ page }) => {
   await page.goto("/?mode=list");
@@ -530,15 +559,17 @@ test("甲板按可行动性切分,且次级筛选的计数跟随主镜头", asyn
   const after = await page.locator("article.oc-card").count();
   expect(after, "筛完应该变少(fixture 里有无按钮的知情类消息)").toBeLessThan(before);
 
-  // 来源 chip 的计数必须是"主镜头之内"的数
+  // an origin chip's count must be the count within the primary lens
   const digest = page.getByRole("button", { name: /^早报/ });
   const n = Number((await digest.innerText()).replace(/\D+/g, "") || "0");
   expect(n, "主镜头选了拍板后,早报(纯知情)应当一条不剩").toBe(0);
 });
 
 /**
- * 基建第三镜头「哪张牌不在手」—— 前两个镜头回答"我有什么",它回答"我缺什么"。
- * 缺口那一面在存量视图里只能靠人自己在几十行里找 —— 没人在找的东西等于不存在。
+ * Infra's third lens answers "what card am I missing" — the first two lenses
+ * answer "what do I have." Without it, a gap can only be found by a person
+ * scanning dozens of rows by hand, and something nobody is looking for might
+ * as well not exist.
  */
 test("基建有缺口镜头,且分段按缺口种类而不是按桶", async ({ page }) => {
   await page.goto("/?v=infra&axis=gap");
@@ -555,8 +586,10 @@ test("基建有缺口镜头,且分段按缺口种类而不是按桶", async ({ p
 test("主题持久化:切换后刷新仍是那个主题", async ({ page }) => {
   await page.goto("/");
   const before = await page.evaluate(() => document.documentElement.getAttribute("data-theme"));
-  // 定位要精确到主题按钮:它旁边的密度按钮 aria-label 也以"当前…"开头,
-  // 用宽泛的 /切换|当前/ + first() 会点中密度,测试于是无声地测了另一个东西。
+  // the locator must target the theme button precisely: the adjacent
+  // density button's aria-label also starts with "current...", so a loose
+  // pattern plus first() would hit density instead, and the test would
+  // silently test the wrong thing
   await page.getByRole("button", { name: /切到深色|切到浅色|跟随系统/ }).click();
   const after = await page.evaluate(() => document.documentElement.getAttribute("data-theme"));
   expect(after).not.toBe(before);
@@ -583,12 +616,15 @@ test("状态芯片报了异常就要给得出路径(逐源健康 + 立即重取)
 });
 
 /**
- * 可点性 —— Tailwind v4 的 Preflight 把 `button` 的 cursor 重置成了 `default`。
- * 这条断言存在的理由:升级 Tailwind 时这类 Preflight 变更**不会有任何编译错误**,
- * 它只是让整屏的东西悄悄变得"摸上去没反应",而没人会为此提 bug —— 只会觉得"这前端有点low"。
+ * Clickability: Tailwind's Preflight reset button cursor to default. This
+ * assertion exists because a Preflight change like that during a Tailwind
+ * upgrade compiles fine — it just quietly makes the whole screen feel
+ * unresponsive to the touch, and nobody files a bug for that, they just feel
+ * the frontend is a bit off.
  */
 test("能点的东西必须是手型光标", async ({ page }) => {
-  // 分段控件只在甲板上,面筛选与透镜只在团队门户 —— 两页各查各的,别用一页去找另一页的件
+  // the segmented control lives only on the deck, area filters and lenses
+  // only on the team portal — each page checks its own, never the other's
   await page.goto("/?mode=list");
   for (const sel of [".oc-chip", ".oc-segment > button", ".oc-rail-item"]) {
     const el = page.locator(sel).first();
@@ -607,7 +643,8 @@ test("能点的东西必须是手型光标", async ({ page }) => {
 test("枚举型标签(筛选 chip / 透镜)悬停要抬起并变色", async ({ page }) => {
   await page.goto("/?v=team");
 
-  // 取一个**没被选中且没禁用**的:选中态与禁用态的悬停规则是另一套
+  // pick one that is neither selected nor disabled: those states follow a
+  // different hover rule
   const chip = page.locator('.oc-chip[aria-pressed="false"]:not(:disabled)').first();
   await expect(chip).toBeVisible();
   const before = await chip.evaluate((el) => {
@@ -617,9 +654,12 @@ test("枚举型标签(筛选 chip / 透镜)悬停要抬起并变色", async ({ p
 
   await chip.hover();
   /*
-   * 用轮询而不是 hover 完立刻读 —— 悬停样式带 120ms 过渡,机器一忙(8 个 worker 并行)
-   * 这一帧还没跑,读到的就还是初始值。实测:单 worker 稳过、并发时随机红。
-   * 这类"只在 CI 上偶尔红"的用例最消耗信任,宁可写长一点。
+   * Poll instead of reading immediately after hover: the hover style has a
+   * 120ms transition, and under load (parallel workers) that frame may not
+   * have run yet, reading back the initial value instead. Observed in
+   * practice: stable single-worker, flaky under concurrency. This class of
+   * "only flaky in CI" case burns the most trust, so it is worth writing
+   * longer.
    */
   await expect
     .poll(async () => chip.evaluate((el) => getComputedStyle(el).transform), {
