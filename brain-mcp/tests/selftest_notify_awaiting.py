@@ -1,13 +1,19 @@
 #!/usr/bin/env python3
-"""selftest_notify_awaiting — 「有卡等你」推送的三条判据(ADR 0018 在拉模型下的重建)。
+"""selftest_notify_awaiting -- the three correctness criteria for the "cards
+are waiting on you" push notification, reconstructed for the pull model.
 
-这三条错了都**不会报错**,只会表现成"通知很吵"或"通知不来":
+Getting any of these three wrong **never raises an error** -- it just shows
+up as "notifications are too noisy" or "notifications never arrive":
 
-  ① 已被领走的卡**不喊**(有活租约 = 已经有手在做,再喊就是骚扰)
-  ② 同一张卡**只喊一次**(靠 OUTBOX 幂等键,不新建状态表)
-  ③ 没有在等的卡就**一个字都不发**(exception-first,没有"今日无事"这种消息)
+  1. A card that's already been picked up **doesn't page** (an active lease
+     means a hand is already on it; paging again would just be noise).
+  2. The same card **pages at most once** (enforced via the OUTBOX
+     idempotency key, no separate state table needed).
+  3. When nothing is waiting, **nothing is sent at all** (exception-first --
+     there's no such thing as a "nothing to report today" message).
 
-全部注入依赖,不碰真 OUTBOX / 真租约 / 真飞书。
+All dependencies are injected; this never touches a real OUTBOX, a real
+lease, or real Feishu/Lark.
 """
 import os
 import sys
@@ -34,7 +40,7 @@ def check(name, cond, detail=""):
 
 
 class _Emit:
-    """假 OUTBOX:复刻 `emit_event` 的幂等语义(同 card+key 第二次 → dedup)。"""
+    """Fake OUTBOX: replicates `emit_event`'s idempotency semantics (a second call with the same card+key is deduplicated)."""
 
     def __init__(self):
         self.seen = set()
@@ -54,23 +60,23 @@ def main():
              {"board": BOARD, "id": "T-2", "title": "已被领走的", "assignee": "dev"}]
     NA.K.awaiting_hand_multi = lambda boards, **kw: {"awaiting": cards}
 
-    # ── ① 已被领走的不喊 ──────────────────────────────────────────────────
+    # -- 1. already-claimed cards don't page --
     emit = _Emit()
     out = NA.collect([BOARD], emit=emit, held_map=lambda b: {"T-2": {"holder": "u1/cc-a"}})
     ids = [c["id"] for c in out]
     check("[①] ★ 未被领走的卡进推送", ids == ["T-1"], ids)
     check("[①] ★ 已被领走的卡**不喊**(有手在做,再喊是骚扰)", "T-2" not in ids)
 
-    # ── ② 同一张卡只喊一次(幂等键去重)────────────────────────────────────
+    # -- 2. the same card pages at most once (deduped via idempotency key) --
     again = NA.collect([BOARD], emit=emit, held_map=lambda b: {"T-2": {"holder": "u1/cc-a"}})
     check("[②] ★ 第二次扫到同一张卡 → 不重复喊", again == [], again)
 
-    # ── ③ 没有在等的卡 → 不发 ─────────────────────────────────────────────
+    # -- 3. nothing waiting -> nothing sent --
     NA.K.awaiting_hand_multi = lambda boards, **kw: {"awaiting": []}
     check("[③] ★ 没有在等的卡 → 空(exception-first,不发'今日无事')",
           NA.collect([BOARD], emit=_Emit(), held_map=lambda b: {}) == [])
 
-    # ── ④ 租约读不到 → 保守跳过(宁可不喊,不错喊)────────────────────────
+    # -- 4. lease unreadable -> skip conservatively (better silent than wrong) --
     NA.K.awaiting_hand_multi = lambda boards, **kw: {"awaiting": cards}
 
     def _boom(board):
@@ -79,7 +85,7 @@ def main():
     check("[④] ★ 租约层不可用 → 一张都不喊(fail-closed,不是全喊)",
           NA.collect([BOARD], emit=_Emit(), held_map=_boom) == [])
 
-    # ── ⑤ 取活面炸了 → 不发,也不把 cron 弄崩 ─────────────────────────────
+    # -- 5. fetching the live surface blows up -> send nothing, and don't take cron down with it --
     def _boom2(boards, **kw):
         raise RuntimeError("board gone")
 
@@ -87,7 +93,7 @@ def main():
     check("[⑤] 取活面异常 → 返回空而不是抛(cron 不该因此变红)",
           NA.collect([BOARD], emit=_Emit(), held_map=lambda b: {}) == [])
 
-    # ── ⑥ 渲染:只列在等的,带板名 ────────────────────────────────────────
+    # -- 6. rendering: list only what's waiting, with board name --
     text = NA.render([{"board": BOARD, "id": "T-1", "title": "写契约", "assignee": "dev"}])
     check("[⑥] 消息里有卡数、标题、板名", "1 张卡" in text and "写契约" in text and BOARD in text, text)
 
