@@ -4,13 +4,17 @@ import { Login } from "@/components/Login";
 import { OFFLINE, UNAUTHORIZED_EVENT, fetchMe, logout, type PrincipalInfo } from "./api";
 
 /**
- * 准入闸的前端一侧。
+ * The frontend side of the admission gate.
  *
- * 三态而不是两态:`checking` 是必要的 —— 默认"没登录"会让已登录的人每次刷新先闪一下登录页,
- * 默认"已登录"则会让没登录的人先看到一屏拉取失败。两种都是在人脸上摆假信息。
+ * Three states, not two — a checking state is necessary. Defaulting to
+ * logged-out would flash the login page for an already-logged-in person on
+ * every refresh; defaulting to logged-in would show a not-logged-in person
+ * a screen of failed fetches first. Either default puts false information
+ * in front of a person.
  *
- * 判据来自服务端的 `/api/me`,不是本地存的任何东西:会话是 HttpOnly cookie、前端**看不见**它,
- * 所以"我登没登录"这件事只有服务端有资格回答。
+ * The criterion comes from a server endpoint, never anything stored
+ * locally: the session is an HttpOnly cookie, invisible to the frontend,
+ * so only the server is qualified to answer whether someone is logged in.
  */
 type Auth =
   | { state: "checking" }
@@ -21,7 +25,9 @@ function App() {
   const [auth, setAuth] = useState<Auth>({ state: "checking" });
 
   const check = useCallback(async () => {
-    // 离线开发不碰后端,准入闸自然也不问 —— 否则"完全离线"就成了半句话
+    // offline development never touches the backend, so the admission
+    // gate is never queried either — otherwise "fully offline" would only
+    // be half true
     if (OFFLINE) return setAuth({ state: "in", user: null, bypass: false, principal: { kind: "founder", id: "offline" } });
 
     try {
@@ -30,8 +36,10 @@ function App() {
         ? { state: "in", user: me.user, bypass: me.bypass === true, principal: me.principal }
         : { state: "out" });
     } catch {
-      // 连 /api/me 都问不到 = 服务不可达。这不是"没登录",别用登录页盖掉一个网络故障 ——
-      // 放行让 Shell 自己去报"面板服务不可达",那才是真因由。
+      // failing to reach the identity endpoint at all means the service is
+      // unreachable, not "not logged in" — never paper over a network
+      // failure with the login page. Letting it through lets the shell
+      // itself report that the panel is unreachable, the actual cause
       setAuth({ state: "in", user: null, bypass: false, principal: { kind: "founder", id: "unavailable" } });
     }
   }, []);
@@ -40,7 +48,8 @@ function App() {
     void check();
   }, [check]);
 
-  // 会话中途过期:任何请求吃到 401 都会广播(api.ts),这里接住并退回登录页
+  // a session expiring mid-use: any request hitting a 401 broadcasts it,
+  // caught here to fall back to the login page
   useEffect(() => {
     const onExpired = () => setAuth({ state: "out" });
     window.addEventListener(UNAUTHORIZED_EVENT, onExpired);
@@ -57,7 +66,8 @@ function App() {
       principal={auth.principal}
       loginBypass={auth.bypass}
       onLogout={async () => {
-        await logout().catch(() => undefined); // cookie 清不掉也照样退出界面,别把人卡在里面
+        await logout().catch(() => undefined); // exits the UI even if the cookie fails to clear, never stranding
+// someone inside
         setAuth({ state: "out" });
       }}
     />
