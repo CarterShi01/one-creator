@@ -1,9 +1,12 @@
 import { KIND_LABEL } from "./util";
 import type { Severity } from "../../types";
 
-/** 门户共用小件 —— 只有样式没有逻辑,放一处免得四个镜头各写一遍。 */
+/** Shared portal pieces — styling only, no logic, kept in one place so
+ the four lenses don't each rewrite them. */
 
-/** kind 用**中性灰阶**,不用语义色 —— 语义色(红/黄/绿)在座舱里专属严重度,混用会稀释告警。 */
+/** kind uses neutral gray tones, never semantic color — semantic colors
+ (red/yellow/green) are reserved for severity in the cockpit, and mixing
+ them in would dilute alerts. */
 export function KindTag({ kind }: { kind: string }) {
   return (
     <span
@@ -16,7 +19,8 @@ export function KindTag({ kind }: { kind: string }) {
 }
 
 export function HandTag({ hand }: { hand: string }) {
-  // 脑侧(hermes)与手侧(claude-code/codex)是最常被问的一刀,给它一点 accent 区分
+  // the brain-side versus hand-side split is the most frequently asked
+  // question, so it gets a bit of accent color to distinguish it
   const brain = hand === "hermes";
   return (
     <span
@@ -66,7 +70,8 @@ export function Facets<T extends string>({
   );
 }
 
-/** 复用强度条 —— 让"这本事有多常用"在列表层就能扫出来,不必点进详情。 */
+/** A reuse-intensity bar, letting "how often is this used" be scanned at
+ the list level without opening detail. */
 export function ReuseBar({ n, max }: { n: number; max: number }) {
   const pct = max > 0 ? Math.round((n / max) * 100) : 0;
   return (
@@ -87,6 +92,7 @@ export function ReuseBar({ n, max }: { n: number; max: number }) {
 export function SeverityDot({ severity }: { severity: Severity }) {
   const color =
     severity === "critical" ? "var(--crit)" : severity === "high" ? "var(--warn)" : "var(--accent)";
-  // block 不能省:inline 元素上的宽高会被忽略,点就整个不见了
+  // block display can't be omitted — width/height on an inline element
+  // are ignored, and the whole dot would just disappear
   return <span className="block h-[7px] w-[7px] flex-none rounded-full" style={{ background: color }} aria-hidden />;
 }
