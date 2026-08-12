@@ -1,33 +1,26 @@
-"""`Document` —— 声明层的**单例文档**基类(ADR 0103,lane-b 007 请求 C)。
+"""`Document`: base class for a singleton document in the declaration layer.
 
-## 与 `Citizen` 的分工
+`Citizen` is "many of a kind": primary key, list, `keys()` closed set,
+addressable as `<scheme>://<key>`. `Document` is "the system has exactly one of
+these" — asking "which focus?" is meaningless.
 
-`Citizen` 是「一类东西的很多个」:有主键、有列表、可以 `keys()` 取闭集、
-能被 `<scheme>://<key>` 指到。`Document` 是「全系统只有这一份」:
-`goal/core/focus.yaml`(当前主线 / 本周三件 / 不做清单)就是它 ——
-问「哪个 focus?」这句话本身没有意义。
+    Citizen    many instances · has a key · YamlList/YamlDir/BodyFile/InjectedStore
+    Document   one instance   · no key    · YamlDoc
 
-    Citizen    多实例 · 有主键 · YamlList/YamlDir/BodyFile/InjectedStore
-    Document   单实例 · 无主键 · YamlDoc
+Not modelled as a one-entry `Citizen`, which would force a fake primary key and
+make refs like `focus://<something>` imaginable, inventing a concept that does
+not exist. Not a `singleton=True` branch on `Citizen` either, which would scatter
+`if cls.__key__ is None` through the base class and make every multi-instance
+citizen carry the singleton's check.
 
-**为什么不做成"只有一个条目的 Citizen"**:那会逼 `focus.yaml` 长出一个假主键,
-而假主键会让 `focus://<什么>` 这种 ref 变得可想象 —— 那是发明了一个不存在的概念。
-**为什么不给 `Citizen` 加一个 `singleton=True` 分支**:那会在基类里撒一路
-`if cls.__key__ is None`,让每个多实例公民都替单例背一份判断。
-两条路都比"再开一个并列的基类"贵。
+The field machinery (declaration order, modifiers, invariants, violations) is the
+same implementation `Citizen` uses; only the primary-key part differs.
 
-字段机器(声明顺序 · 修饰 · 不变量 · 违例)与 `Citizen` **共用同一份实现**
-(`citizen._assign` / `_resolve_row` / `_field_errors` / `_ordered_dict`)——
-分开的只有主键那一段。
+There is exactly one write form, `@document`: patch fields of this document. No
+upsert (a document is either there or the domain is broken), no transition (no
+key means no per-row state machine), no append.
 
-## 写
-
-只有一种写形态:`@document` —— **patch 这一份文档的若干字段**。
-没有 upsert(没有"不存在则新建":文档要么在要么这个域就是坏的)、
-没有 transition(没有主键就没有"这一条的状态机")、没有 append。
-
-⚠️ **`YamlDoc.patch` 吃注释**(见 `store.YamlDoc.patch`)。给它配 header 之前,
-第一次经工具写会抹掉文件头部的人写注释。
+`YamlDoc.patch` eats comments — see `store.YamlDoc.patch`.
 """
 from .citizen import (CitizenError, InvariantError, _assign, _collect_fields,
                       _collect_invariants, _field_errors, _ordered_dict, _resolve_row,
@@ -35,14 +28,16 @@ from .citizen import (CitizenError, InvariantError, _assign, _collect_fields,
 from .operation import current_operation
 from .store import YamlDoc
 
-# 与 `Citizen` **分开的**注册表:结构闸②(有 store 与 key)对单例不成立 ——
-# 混进同一张表就得在闸里 `if hasattr(cls, "__key__")`,那是把两种形态的差别
-# 从类型系统挪到 if 里。分表之后闸各管各的,③(必须被 Manager 拥有)两张表都跑。
+# A registry separate from `Citizen`'s: the structural gate requiring a store
+# and a key does not hold for singletons. One shared registry would put
+# `if hasattr(cls, "__key__")` inside the gate, moving the difference between the
+# two shapes out of the type system and into an if. The ownership gate still runs
+# over both registries.
 _REGISTRY = {}
 
 
 def registry():
-    """全部已声明的单例文档。`domain/ops/` 的结构闸用它。"""
+    """Every declared singleton document. Used by the structural gates in `domain/ops/`."""
     return dict(_REGISTRY)
 
 
@@ -58,7 +53,7 @@ class Document:
         cls.__invariants__ = _collect_invariants(cls)
         _REGISTRY[cls.__name__] = cls
 
-    # ── 构造 ─────────────────────────────────────────────────────────────
+    # ── Construction ─────────────────────────────────────────────────────
     def __init__(self, **values):
         _assign(self, self.__class__, values)
 
@@ -70,30 +65,31 @@ class Document:
         obj._missing = missing
         return obj
 
-    # ── 读 ───────────────────────────────────────────────────────────────
+    # ── Read ─────────────────────────────────────────────────────────────
     @classmethod
     def read(cls):
-        """原始映射,不解引用。既有调用方(`Focus.current()`)要的就是这个形状。"""
+        """The raw mapping, not dereferenced — the shape existing callers expect."""
         if cls.__store__ is None:
             raise CitizenError("%s 没有 store,读不了" % cls.__name__)
         return cls.__store__.read()
 
     @classmethod
     def current(cls):
-        """当前这一份,已解引用。"""
+        """The current document, dereferenced."""
         return cls._from_row(cls.read())
 
     @classmethod
     def scheme(cls):
-        """单例没有 `<scheme>://<key>`,但它仍属于某个域 —— 默认取类名小写,
-        域名与类名不同时(`Focus` 属 `goal`)由子类覆盖。"""
+        """A singleton has no `<scheme>://<key>` but still belongs to a domain. Defaults
+        to the lowercased class name; subclasses override when the domain name
+        differs from the class name (`Focus` belongs to `goal`)."""
         return cls.__name__.lower()
 
-    # ── 落盘形状 ─────────────────────────────────────────────────────────
+    # ── Persistence shape ────────────────────────────────────────────────
     def to_dict(self):
         return _ordered_dict(self, self.__class__, {})
 
-    # ── 不变量 ───────────────────────────────────────────────────────────
+    # ── Invariants ───────────────────────────────────────────────────────
     def check(self):
         return _field_errors(self, self.__class__, self.__class__.__name__)
 
@@ -110,20 +106,23 @@ class Document:
                 errors.append("%s: %s" % (cls.__name__, error or name))
         return errors
 
-    # ── 写 ───────────────────────────────────────────────────────────────
+    # ── Write ────────────────────────────────────────────────────────────
     @classmethod
     def patch(cls, changes, *, after_write=None):
-        """把若干字段 patch 进这份文档。**通用步骤在这里,方法体只写域规则。**
+        """Patch fields into this document. The common steps live here; method bodies
+        carry only domain rules.
 
-        与 `Citizen.upsert` 的合并规则**刻意不同**:
+        The merge rule deliberately differs from `Citizen.upsert`:
 
-          · `upsert` 的"没给 = 保留旧值"是因为它同时承担新建 —— 新建时必须有个兜底
-          · `patch` 只改既有文档,"没给 = 不碰"是唯一说得通的语义。
-            所以 `None` 一律当"没给"(`YamlDoc.patch` 里过滤),
-            **要把一个字段清空得给显式空值**(`[]` / `""`)
+          · `upsert` treats "not given" as "keep the old value" because it also
+            creates, and a create needs a fallback
+          · `patch` only edits an existing document, so "not given" means "do not
+            touch" — `None` is filtered out, and clearing a field requires an
+            explicit empty value (`[]` / `""`)
 
-        write-locked 字段一律不许出现在 `changes` 里 —— 与 `@write` 同一条闸,
-        只是这里在 `_validate_operations` 就拦下了(签名里根本不会有那个参数)。
+        Write-locked fields may never appear in `changes`: the same gate as
+        `@write`, caught earlier in `_validate_operations` because the signature
+        never has that parameter.
         """
         operation = current_operation()
         if operation is None or operation.kind != "document" or operation.target is not cls:
@@ -150,7 +149,7 @@ class Document:
             try:
                 _run_validators(operation.validators)
             except Exception:
-                store.restore(original)                       # ★ 整文件回滚
+                store.restore(original)                       # whole-file rollback
                 raise
             if after_write:
                 after_write()

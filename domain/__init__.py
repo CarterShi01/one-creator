@@ -1,25 +1,22 @@
-"""`domain/` —— 一级公民的**元规范**(ADR 0101 建目录 · ADR 0103 收成基类)。
+"""`domain/`: the meta-specification of a first-class citizen.
 
-它回答一个问题:**什么算一个一级公民**。
+It answers one question: what counts as a first-class citizen.
 
-    Citizen   实例类型:字段 · 持久化 · 不变量 · 幂等 upsert
-    Manager   操作面:@read / @write / @compile,同时是这个域的 profile 定义
-    Field     字段修饰:founder_only / transition_only / server_managed(三者合成
-              Field.write_locked)· maxlen/truncate · nonempty · derived · invariant
-    schema    类型注解 → JSON Schema(反射器与 gen-catalog 共用)
+    Citizen   instance type: fields, persistence, invariants, idempotent upsert
+    Manager   operation surface: @read / @write / @compile, and this domain's
+              profile definition
+    Field     field modifiers: founder_only / transition_only / server_managed
+              (together Field.write_locked), maxlen/truncate, nonempty, derived,
+              invariant
+    schema    type annotations → JSON Schema, shared by the reflector and
+              gen-catalog
 
-## 它自己不是一级公民
+`domain/` is not itself a citizen: it has no `core/` and no declaration data. The
+criterion "has `core/` ⟺ has an as-code declaration source ⟺ is a citizen" is
+visible in the directory shape.
 
-没有 `core/`、没有声明数据 —— 判据「有 `core/` ⟺ 有 as-code 声明源 ⟺ 是一级公民」
-在目录形状上直接可见。
-
-> ⚠️ 打样期 `domain/core/domain-manifest.schema.json` **仍在**:另外六个公民的
-> `domain.yaml` 还靠它校验。删它是七个公民全迁完之后的事(ADR 0103 §落地)。
-
-## 依赖面(硬约束)
-
-stdlib + PyYAML。**不许 import pydantic,不许 import brain-mcp。**
-依赖方向恒为 **brain-mcp → domain → citizen**,永不反向。
+Dependency surface is a hard constraint: stdlib + PyYAML, never pydantic and
+never brain-mcp. The direction is always brain-mcp → domain → citizen.
 """
 from . import schema
 from .operation import cas
@@ -58,7 +55,7 @@ from .manager import (
     append,
     document,
     Manager,
-    compile,  # noqa: A004 —— 门上的动词名,故意与 builtin 同名
+    compile,  # noqa: A004  the verb on the gate, deliberately shadowing the builtin
     read,
     registry as manager_registry,
     transition,

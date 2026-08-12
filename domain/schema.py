@@ -1,22 +1,25 @@
-"""类型注解 → **JSON Schema**(ADR 0103)。
+"""Type annotations → JSON Schema.
 
-手写而不是用 pydantic:声明层的依赖面是硬约束(stdlib + PyYAML),
-`goal/goal-ops/validate_goals.py` 一类的闸是裸 `python3` 跑的。
-代价是这 ~120 行,换所有离线闸在任何机器上都能跑。
+Hand-written rather than pydantic: the declaration layer's dependency surface is
+a hard constraint (stdlib + PyYAML), and its gates run under a bare `python3`.
+The cost is these ~120 lines; the return is every offline gate running on any
+machine.
 
-## 反射规则(闭集,不要加第八条)
+Reflection rules — a closed set, do not add an eighth:
 
     str / int / bool        → {"type": ...}
     list[str]               → {"type":"array","items":{"type":"string"}}
-    X | None = None         → 同 X,不进 required
-    <Citizen 子类>          → {"type":"string","enum": Cls.keys(**Field.ref_where)} ★
+    X | None = None         → same as X, not in required
+    <Citizen subclass>      → {"type":"string","enum": Cls.keys(**Field.ref_where)}
     maxlen(n)               → + {"maxLength": n}
     nonempty()              → + {"minLength": 1} / {"minItems": 1}
-    founder_only / transition_only / server_managed → 【不生成】(Field.write_locked)
+    founder_only / transition_only / server_managed → nothing (Field.write_locked)
     docstring               → description
 
-★ 那一条是全部价值所在:`area: Area` 让 **active 领域闭集直接进 schema**,
-模型在语法上就传不出一个不存在的领域。今天那条路是「写进去 → 校验 → 回滚 → 报错 → 重试」。
+The citizen-subclass rule is where the value is: `area: Area` puts the closed set
+of active areas into the schema, so a model cannot even syntactically name one
+that does not exist. The alternative path is write → validate → roll back →
+error → retry.
 """
 import inspect
 import types
@@ -27,7 +30,7 @@ from .field import MISSING
 
 
 def _unwrap_optional(annotation):
-    """`X | None` / `Optional[X]` → `(X, True)`;其余 → `(annotation, False)`。"""
+    """`X | None` / `Optional[X]` → `(X, True)`; anything else → `(annotation, False)`."""
     origin = typing.get_origin(annotation)
     if origin in (typing.Union, types.UnionType):
         args = [a for a in typing.get_args(annotation) if a is not type(None)]
@@ -38,7 +41,7 @@ def _unwrap_optional(annotation):
 
 
 def of_annotation(annotation):
-    """一个类型注解 → 一段 JSON Schema。"""
+    """One type annotation → one piece of JSON Schema."""
     annotation, _ = _unwrap_optional(annotation)
 
     if isinstance(annotation, type) and issubclass(annotation, Citizen):
@@ -65,11 +68,12 @@ def of_annotation(annotation):
 
 
 def of_field(spec):
-    """一个 `Field` → 一段 JSON Schema。**与 `Field.violations()` 是同一组约束的两种投影。**"""
+    """One `Field` → one piece of JSON Schema: the same constraints
+    `Field.violations()` enforces, projected differently."""
     out = (of_field(spec.ref_to.__key_field__)
            if spec.ref_to is not None
-           # 没有注解、但声明了元素形状/数组约束 → 它就是数组。
-           # (`shape` 里的子字段可以省注解,由这条兜底。)
+           # No annotation but element shape / array constraints declared → it is
+           # an array. Sub-fields inside `shape` may omit annotations; this covers them.
            else of_annotation(spec.annotation
                               or (list if (spec.item is not None
                                            or spec.maxitems is not None
@@ -103,8 +107,9 @@ def of_field(spec):
     if spec.item is not None and is_array:
         out["items"] = of_field(spec.item)
     if spec.shape is not None:
-        # 对象的键契约。`additionalProperties: false` 是**默认**而不是选项 ——
-        # 声明层的对象要么把键说全,要么它就不是一个被声明的形状。
+        # Key contract for objects. `additionalProperties: false` is the default,
+        # not an option: a declaration-layer object either states all its keys or
+        # it is not a declared shape.
         out["type"] = "object"
         out["additionalProperties"] = False
         out["properties"] = {key: of_field(sub) for key, sub in spec.shape.items()}
@@ -116,7 +121,8 @@ def of_field(spec):
 
 
 def of_fields(citizen_cls, *, include_write_locked=False):
-    """一个 `Citizen` 的字段面。默认**不含** write-locked 字段 —— 那正是它们的全部意义。"""
+    """A `Citizen`'s field surface. Excludes write-locked fields by default, which is
+    their entire point."""
     return {name: of_field(spec)
             for name, spec in citizen_cls.__fields__.items()
             if include_write_locked or not spec.write_locked}
@@ -130,10 +136,12 @@ def _hints(fn):
 
 
 def of(fn):
-    """一个 manager 方法 → 领域参数的 JSON Schema。
+    """One manager method → the JSON Schema of its domain parameters.
 
-    写方法优先读取它的 `OperationSpec.target/patch_fields`,让方法签名和实体字段约束
-    真正汇合。approval 属运行时协议,由 brain-mcp 适配层追加。
+    Write methods read their `OperationSpec.target/patch_fields` first, so the
+    method signature and the entity's field constraints actually converge.
+    approval belongs to the runtime protocol and is appended by brain-mcp's
+    adapter layer.
     """
     hints = _hints(fn)
     signature = inspect.signature(fn)
@@ -145,8 +153,9 @@ def of(fn):
         if name in ("self", "cls", "ctx"):
             continue
         if name in _injected:
-            # **宿主注入的参数不上工具面。** 调用者身份是典型:
-            # `created_by_ref` 能被调用方指定,就等于能替别人建活。
+            # Host-injected parameters stay off the tool surface. Caller identity
+            # is the archetype: a caller-chosen `created_by_ref` means creating
+            # work on someone else's behalf.
             continue
         annotation = hints.get(name, parameter.annotation)
         if annotation is inspect.Parameter.empty:
@@ -170,23 +179,23 @@ def of(fn):
 
 
 def of_citizen_document(citizen_cls):
-    """Citizen 的持久化文档 schema,用于证明它覆盖旧的严格 JSON Schema。"""
+    """A Citizen's persisted-document schema, used to prove it covers the strict
+    hand-written JSON Schema."""
     properties = {citizen_cls.__key__: of_field(citizen_cls.__key_field__)}
     properties.update(of_fields(citizen_cls, include_write_locked=True))
     from .citizen import _is_optional                            # noqa: PLC0415
     item_schema = {
         "type": "object",
         "additionalProperties": False,
-        # **只有真必填的进 required** —— 判据与 `Field.violations` 同一条
-        # (注解带 `| None` 就是可选)。原来把 `__fields__` 整个铺进去,
-        # 于是 project 的 division/goals/members/board 会被说成必填。
+        # Only genuinely required fields go into required, on the same criterion
+        # `Field.violations` uses: an annotation with `| None` is optional.
         "required": [citizen_cls.__key__,
                      *(n for n, spec in citizen_cls.__fields__.items()
                        if not _is_optional(spec))],
         "properties": properties,
     }
-    # 容器形状随 store 走:`YamlList` 是「一个文件一个列表」,`YamlDir` 是
-    # 「一个文件就是一条」—— 后者的文档**就是** item 本身,没有外层。
+    # Container shape follows the store: `YamlList` is one list per file, while
+    # for `YamlDir` the document *is* the item, with no outer wrapper.
     list_key = getattr(citizen_cls.__store__, "list_key", None)
     if list_key is None:
         return item_schema
@@ -203,18 +212,18 @@ def of_citizen_document(citizen_cls):
 
 
 def description(fn):
-    """MCP tool description = 方法 docstring(整段,cleandoc)。"""
+    """The MCP tool description: the method's full docstring, cleandoc'd."""
     return inspect.cleandoc(fn.__doc__ or "")
 
 
 def summary(fn):
-    """L1 阶段档那一行 = docstring 首行。"""
+    """The L1 stage-sheet line: the docstring's first line."""
     text = description(fn)
     return text.splitlines()[0] if text else ""
 
 
 def body_is_ellipsis(fn):
-    """方法体是不是 `...` —— `domain/ops/` 的结构闸用它(不许是)。"""
+    """Whether the method body is `...`. The structural gate in `domain/ops/` forbids it."""
     try:
         source = inspect.getsource(fn)
     except (OSError, TypeError):
@@ -227,9 +236,10 @@ def body_is_ellipsis(fn):
 
 
 def write_locked_leaks(manager_cls):
-    """`@write` 的参数里出现 write-locked 字段 → 结构错误(控制器被当成数据)。
+    """A write-locked field appearing among `@write`'s parameters is a structural
+    error: a controller treated as data.
 
-    返回 `[(方法名, 公民名, 字段名)]`,空 = 过。
+    Returns `[(method, citizen, field)]`; empty means pass.
     """
     leaks = []
     for name, fn in manager_cls.methods(kind="write"):

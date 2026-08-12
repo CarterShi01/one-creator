@@ -1,19 +1,18 @@
-"""一级公民的**字段修饰**(ADR 0103)。
+"""Field modifiers for first-class citizens.
 
-一个字段的全部语义写在它自己的声明上,不散在别处:
+A field's whole semantics live on its own declaration, never scattered elsewhere:
 
-    budget: int = founder_only(0)        # 工具改不了 —— 反射器不为它生成参数
-    title:  str = truncate(30)           # 明确允许截断,同时带 maxLength
-    why:    str = maxlen(500)            # 超长是错误,不静默改写内容
+    budget: int = founder_only(0)        # tools cannot change it: the reflector
+                                         # generates no parameter for it
+    title:  str = truncate(30)           # truncation explicitly allowed, with maxLength
+    why:    str = maxlen(500)            # over-length is an error, never a silent rewrite
 
-`founder_only` 取代的是今天守同一件事的**六处**手写(签名故意不含参数 · ingress 构造式白名单 ·
-applier 纵深防御 `raise` · selftest 的 `inspect.signature` 断言 · manifest 的 `forbidden_fields` ·
-命令文件里的红线散文)。它不是「传了会被拒」,是 **schema 里没有那个参数**。
+`founder_only` is not "passing it gets rejected" — the parameter does not exist
+in the schema at all.
 
-## 依赖面
-
-只用 stdlib。**不许 import pydantic,不许 import brain-mcp** —— 声明层的闸
-(`goal/goal-ops/validate_goals.py` 一类)是裸 `python3` 跑的,多一个依赖就多一台机器会炸。
+stdlib only. Never import pydantic or brain-mcp: the declaration layer's gates
+run under a bare `python3`, and each added dependency is one more machine where
+they break.
 """
 
 import types
@@ -63,10 +62,11 @@ def _matches_type(value, annotation):
 
 
 class Field:
-    """一个公民字段的完整声明。
+    """The full declaration of a citizen field.
 
-    字段方法只判断**形状**;跨字段/跨表的判断归 `@invariant`,两者混在一起会让
-    schema 生成器不得不执行业务逻辑。
+    Field methods judge shape only. Cross-field and cross-table judgements belong
+    to `@invariant`; mixing them would force the schema generator to execute
+    business logic.
     """
 
     __slots__ = ("name", "annotation", "default", "factory", "founder_only",
@@ -83,12 +83,14 @@ class Field:
                  uniqueitems=False, item=None, shape=None, required=None,
                  annotation=None, source=None, doc="", truncate_at=None,
                  ref_where=None):
-        self.name = None            # 由 Citizen.__init_subclass__ 回填
-        # 顶层字段的注解由 `_collect_fields` 从 `__annotations__` 回填。
-        # **`shape` 里的子字段没有类注解**(它们不是类属性),所以要显式给 ——
-        # 不给就默认 `str`,一个 `list` 子键会被 schema 渲染成 `type: string`。
+        self.name = None            # filled in by Citizen.__init_subclass__
+        # Top-level annotations are filled in by `_collect_fields` from
+        # `__annotations__`. Sub-fields inside `shape` have no class annotation
+        # (they are not class attributes), so they must be given explicitly:
+        # without one they default to `str`, and a `list` sub-key would render as
+        # `type: string` in the schema.
         self.annotation = annotation
-        self.ref_to = None          # 同上:注解是 Citizen 子类时指向它
+        self.ref_to = None          # likewise: points at the Citizen subclass when annotated as one
         self.ref_where = dict(ref_where or {})
         self.default = default
         self.factory = factory
@@ -105,22 +107,24 @@ class Field:
         self.maximum = maximum
         self.maxitems = maxitems
         self.uniqueitems = bool(uniqueitems)
-        self.item = item            # 数组元素的 Field
-        # 对象值的**键契约**:`{键名: Field}`。与 `item` 同构 —— 那个管数组元素,
-        # 这个管对象的键,两者可以组合(`item=item(shape={...})` = 对象数组)。
+        self.item = item            # the Field of an array element
+        # Key contract for object values: `{key: Field}`. Isomorphic to `item`,
+        # which governs array elements while this governs an object's keys; the
+        # two compose (`item=item(shape={...})` is an array of objects).
         #
-        # 为什么需要它:workitem 有六个嵌套对象(labels/context/execution_policy/
-        # runtime/ask/ledger[]),它们的键各有 enum 与 pattern。没有 shape 就只能
-        # 声明成 `dict`,那些约束要么落进 `@invariant`(schema 生成器看不见,
-        # MCP 工具面上退化成 `type: object`),要么留在手写的 .schema.json 里
-        # (那正是这次迁移要消灭的第二份事实源)。
+        # Needed because nested objects carry their own enums and patterns per
+        # key. Without `shape` they could only be declared `dict`, and those
+        # constraints would either move into `@invariant` — invisible to the
+        # schema generator, degrading to `type: object` on the MCP tool surface —
+        # or stay in a hand-written .schema.json, a second source of truth.
         self.shape = dict(shape) if shape else None
-        # 必填键。**显式给** —— 不从子 Field 的注解推:嵌套 Field 多数不带注解,
-        # 推出来会把"没写注解"错当成"可选"。
+        # Required keys, given explicitly rather than inferred from sub-Field
+        # annotations: nested Fields mostly carry none, and inferring would read
+        # "no annotation written" as "optional".
         self.shape_required = tuple(required or ())
-        # **存储里的键名**,默认与属性名相同。两者分开是因为有些键名做不了字段名:
-        # `edge_rels[].from` / `.to` 是 Python 关键字,`cc-plugin` 带连字符。
-        # 与 `Citizen.key_param`(主键的属性名 vs 存储键名)是同一件事的两个位置。
+        # The key *in storage*, defaulting to the attribute name. They separate
+        # because some storage keys cannot be field names: `from`/`to` are Python
+        # keywords, `cc-plugin` has a hyphen. Same idea as `Citizen.key_param`.
         self.source = source
         if self.item is not None and self.item.name is None:
             self.item.name = "[]"
@@ -135,9 +139,9 @@ class Field:
                 raise ValueError("required 里有未声明的键:%s" % unknown)
         self.doc = doc
 
-    # ── 形状校验(与 JSON Schema 的约束一一对应)────────────────────────────
+    # ── Shape validation, one-to-one with the JSON Schema constraints ───────
     def violations(self, value):
-        """本字段的形状错误。`Citizen.check()` 调它 —— 写后跑,读不跑。"""
+        """This field's shape errors. Called by `Citizen.check()`: after writes, never on reads."""
         import re
         out = []
         if value is None:
@@ -185,8 +189,8 @@ class Field:
                     out.append("%s 不许重复:%r" % (self.name, duplicated))
             if self.item is not None:
                 for element in value:
-                    # 不再加前缀 —— `item.name` 已经是 `<字段>[]`,
-                    # 再套一层会印成 `tags[]: tags[] 形状不合…`。
+                    # No prefix here: `item.name` is already `<field>[]`, and
+                    # wrapping again prints `tags[]: tags[] …`.
                     out.extend(self.item.violations(element))
         if isinstance(value, dict) and self.shape is not None:
             unknown = sorted(set(value) - set(self.shape))
@@ -201,24 +205,25 @@ class Field:
                                for e in spec.violations(value[key]))
         return out
 
-    # ── 写权 ─────────────────────────────────────────────────────────────────
+    # ── Write rights ────────────────────────────────────────────────────────
     @property
     def write_locked(self):
-        """`@write` **不为它生成参数**的三种字段,合成一个判据。
+        """The three kinds of field `@write` generates no parameter for, as one criterion.
 
-        三者反射后果相同(参数不存在),但写路径不同 ——
-        `founder_only` / `transition_only` 保留既有值,`server_managed` 由系统填。
-        **判据只有一个,别在各处分别查三个 flag。**
+        All three reflect the same way (the parameter does not exist) but differ
+        on the write path: `founder_only` / `transition_only` keep the existing
+        value, `server_managed` is filled by the system. One criterion — never
+        check the three flags separately elsewhere.
         """
         return self.founder_only or self.transition_only or self.server_managed
 
-    # ── 默认值 ───────────────────────────────────────────────────────────────
+    # ── Defaults ────────────────────────────────────────────────────────────
     @property
     def has_default(self):
         return self.default is not MISSING or self.factory is not None
 
     def get_default(self):
-        """取默认值。可变默认(list/dict)每次深拷贝 —— 共享可变默认是经典 bug。"""
+        """Get the default. Mutable defaults (list/dict) are deep-copied each time."""
         if self.factory is not None:
             return self.factory()
         if self.default is MISSING:
@@ -228,13 +233,14 @@ class Field:
             return copy.deepcopy(self.default)
         return self.default
 
-    # ── 落盘前的形状收敛 ─────────────────────────────────────────────────────
+    # ── Shape coercion before persisting ────────────────────────────────────
     def coerce(self, value):
-        """把一个外部给进来的值收敛成落盘形状。**只做形状,不做判断。**"""
+        """Coerce an externally supplied value into its persisted shape. Shape only,
+        never judgement."""
         if value is None:
             return None
         if self.ref_to is not None:
-            # 引用字段落盘存 key 字符串;传进来的可能已经是对象
+            # Reference fields persist as a key string; the value may already be an object
             return getattr(value, value.__class__.__key__, value) \
                 if hasattr(value, "__key__") else value
         if self.truncate_at and isinstance(value, str):
@@ -253,96 +259,111 @@ class Field:
         return "<Field %s>" % " ".join(bits)
 
 
-# ── 构造器(声明里写的就是这几个)────────────────────────────────────────────
+# ── Constructors — these are what appear in declarations ────────────────────
 
 def field(default=MISSING, **kw):
-    """普通字段。直接写字面量当默认值时不必用它 —— `standard: str = "TODO"` 即可。"""
+    """An ordinary field. Not needed when a literal serves as the default —
+    `standard: str = "TODO"` is enough."""
     return Field(default, **kw)
 
 
 def founder_only(default=MISSING, **kw):
-    """**任何工具都改不了的字段**,只有创始人手改声明文件。
+    """A field no tool can change; only the founder edits the declaration file.
 
-    两类东西属于这里(判据:**它是控制器,不是数据**):
-      · 指标的分母(`area.budget`)—— Goodhart:被考核者不能改自己的分母
-      · 生命周期判断(`goal.status` `area.status`)—— 完成/放弃是人的判断
-      · 单向门(`project.exposure`)—— 已出境收不回
+    Criterion: it is a controller, not data.
+      · the denominator of a metric (`area.budget`) — Goodhart: the party being
+        measured must not change its own denominator
+      · lifecycle judgements (`goal.status`, `area.status`) — done or abandoned
+        is a human call
+      · one-way doors (`project.exposure`) — what left cannot be recalled
 
-    反射后果:`@write` 方法**不为它生成参数**;写入时既有值原样保留、新建落默认。
+    Reflection: `@write` generates no parameter for it; writes keep the existing
+    value, creates take the default.
     """
     kw["founder_only"] = True
     return Field(default, **kw)
 
 
 def transition_only(default=MISSING, **kw):
-    """**只能经 `@transition` 改**的字段 —— 典型是状态机的 `status`。
+    """A field changeable only through `@transition` — typically a state machine's
+    `status`.
 
-    与 `founder_only` 的区别(A1a 摸排发现,goal 打样期没暴露):
+        founder_only     no tool can set it; only the founder edits the file
+        transition_only  a tool *can* set it, but only via a state transition
 
-        founder_only     工具【完全】不能设,只有创始人手改声明文件(goal.status)
-        transition_only  工具【能】设,但只能经某条状态迁移设(workitem.status)
-
-    一个修饰表达不了这两件事。反射后果与 `founder_only` 相同(`@write` 不生成参数),
-    但 `@transition` **可以**写它;`@write` 的合并逻辑照样保留既有值。
+    One modifier cannot express both. Reflection matches `founder_only` (`@write`
+    generates no parameter), but `@transition` may write it, and `@write`'s merge
+    still keeps the existing value.
     """
     kw["transition_only"] = True
     return Field(default, **kw)
 
 
 def server_managed(default=MISSING, **kw):
-    """**系统填、谁都不该给**的字段:服务端时钟、CAS 计数器、初值恒定的标记。
+    """A field the system fills and nobody supplies: server clocks, CAS counters,
+    markers with a fixed initial value.
 
-    实例:`workitem.ledger[].at`(服务端时钟 —— 让调用方给等于让它改历史顺序)·
-    `acked`(恒从 False 起,一条判定不能自称"人已经看过了")· `revision`(CAS 计数器)。
+    Examples: `ledger[].at` — letting a caller supply it would let it rewrite the
+    order of history; `acked`, always starting False, since a judgement cannot
+    declare itself already read; `revision`, a CAS counter.
 
-    与 `founder_only` 语义不同:那个是「**人**手改」,这个是「**系统**填,人也不该改」。
-    反射后果同样是不生成参数;写路径由基座/操作填,不是保留旧值。
+    Different from `founder_only`: that means "a *person* edits it by hand", this
+    means "the *system* fills it and no person should". Reflection likewise
+    generates no parameter, but the write path fills it rather than keeping the
+    old value.
     """
     kw["server_managed"] = True
     return Field(default, **kw)
 
 
 def maxlen(n, default=MISSING, **kw):
-    """字符串上限。超限由校验拒绝,不改写用户内容。"""
+    """String upper bound. Over-length is rejected by validation, never rewritten."""
     kw["maxlen"] = n
     return Field(default, **kw)
 
 
 def truncate(n, default=MISSING, **kw):
-    """明确允许截断的字符串字段;约束和转换在声明上可区分。"""
+    """A string field where truncation is explicitly allowed, so constraint and
+    conversion stay distinguishable in the declaration."""
     kw["maxlen"] = n
     kw["truncate_at"] = n
     return Field(default, **kw)
 
 
 def item(**kw):
-    """数组元素的形状。`objects: list[str] = nonempty(item=item(pattern=...))`。"""
+    """The shape of an array element:
+    `objects: list[str] = nonempty(item=item(pattern=...))`."""
     return Field(**kw)
 
 
 def nonempty(default=MISSING, **kw):
-    """不许空(空串 / 空数组)。schema 带 `minLength`/`minItems`。"""
+    """May not be empty (empty string or array). The schema carries
+    `minLength`/`minItems`."""
     kw["nonempty"] = True
     return Field(default, **kw)
 
 
-# ── 派生属性与不变量 ─────────────────────────────────────────────────────────
+# ── Derived properties and invariants ───────────────────────────────────────
 
 def derived(fn):
-    """派生属性:**不存储、不进写面**,由其它事实算出来。
+    """A derived property: not stored, not on the write surface, computed from other
+    facts.
 
-    典型是反向引用(`Area.goals` = 挂在本域下的目标)—— 存起来就会漂,算出来不会。
+    Typically a back-reference (`Area.goals`): stored it drifts, computed it
+    cannot.
     """
     fn.__derived__ = True
     return property(fn)
 
 
 def invariant(fn=None, *, scope="instance"):
-    """不变量。`scope="instance"` 检一条;`scope="all"` 检整张表(签名收全量列表)。
+    """An invariant. `scope="instance"` checks one row; `scope="all"` checks the
+    whole table (the signature takes the full list).
 
-    ⚠️ **读不跑不变量。** `all()` / `get()` 只加载与解引用;`check()` 只在**写后**
-    与 `<x>-ops/` 里跑。理由:创始人手改坏一个字段,今天只是 validator 报红;
-    若读也跑不变量,整个读面会全炸 —— 那比问题本身更坏。
+    Reads never run invariants: `all()`/`get()` only load and dereference, and
+    `check()` runs after writes and in `<x>-ops/`. One hand-broken field is a red
+    validator today; if reads ran invariants the entire read surface would fail,
+    which is worse than the problem.
     """
     def wrap(f):
         f.__invariant__ = scope

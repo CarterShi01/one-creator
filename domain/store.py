@@ -1,27 +1,21 @@
-"""一级公民的**持久化后端**(ADR 0103)。
+"""Persistence backends for first-class citizens.
 
-两种形态就够了:
+Two shapes are enough:
 
-    YamlList("goal/core/goals.yaml", "goals")   一个文件里的一个顶层列表,按 key 索引
-    YamlDoc("goal/core/focus.yaml")             一个文件就是一份单例文档
+    YamlList("goal/core/goals.yaml", "goals")   one top-level list in one file,
+                                                indexed by key
+    YamlDoc("goal/core/focus.yaml")             one file is one singleton document
 
-## ★ 文本手术是从 `brain-mcp/usecases/appliers.py` 原样搬来的
+Writes are text surgery, never a yaml round-trip: `safe_load` + `safe_dump` would
+eat the hundreds of comment lines in catalog / roster / goals.yaml that carry the
+design reasoning. The accepted cost is that inline comments on the *one* updated
+entry are lost, which is visible in the diff and caught by review.
 
-`_render_team_entry` / `_upsert_yaml_entry` 一个字符没改,唯一的改动是
-`raise ingress.Rejected(...)` → `raise StoreError(...)`(`ingress` 属 brain-mcp,
-声明层不许依赖它)。
+List items must be at zero indentation (`- slug:` flush left). An indented item
+is never matched, so upsert takes the insert branch and duplicates the entry.
+Do not reformat these files.
 
-**为什么不能改成 yaml round-trip**(原注释的理由,原样保留):`safe_load` + `safe_dump`
-会把 catalog / roster / goals.yaml 里**上百行承载设计理由的注释全部吃掉**。那是不可接受的破坏。
-代价:被更新的**那一条**自身的行内注释会丢 —— diff 里看得见,由 review 兜。
-
-⚠️ **列表项必须零缩进**(`- slug:` 顶格)。这条硬前提写在
-`goal/core/{areas,goals}.yaml` 与 `team/core/roster.yaml` 的文件头注释里 ——
-缩进了就 upsert 不到(会被当成新增,重复一条)。**不要"顺手格式化"这些文件。**
-
-## 依赖面
-
-stdlib + yaml + `domain/atomic_file.py`。不许 import brain-mcp。
+stdlib + yaml + `domain/atomic_file.py`. Never import brain-mcp.
 """
 import copy
 import os
@@ -35,16 +29,17 @@ REPO = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 
 
 class StoreError(RuntimeError):
-    """落盘失败 / 声明文件形状不对。**不静默降级** —— 写不进去就响亮地说。"""
+    """Write failed, or the declaration file has the wrong shape. Never degrade
+    silently: if it cannot be written, say so loudly."""
 
 
-# ── 文本手术(自 appliers.py:280-336 原样搬入)────────────────────────────────
+# ── Text surgery ────────────────────────────────────────────────────────────
 
 def render_entry(name, entry, id_key="name"):
-    """条目 dict → YAML 列表项文本(`- <id_key>: X` 打头,其余缩进 2)。
+    """Entry dict → YAML list-item text (`- <id_key>: X` first, the rest indented 2).
 
-    `id_key` 让同一段文本手术能服务多张表:team 的 roster 用 `name`,
-    goal 的 goals.yaml 用 `slug`。
+    `id_key` lets one piece of text surgery serve several tables: team's roster
+    keys on `name`, goal's goals.yaml on `slug`.
     """
     d = {id_key: name}
     d.update({k: v for k, v in entry.items() if k != id_key})
@@ -55,9 +50,10 @@ def render_entry(name, entry, id_key="name"):
 
 
 def upsert_entry(text, list_key, name, entry, id_key="name"):
-    """在 `<list_key>:` 列表里按 `- <id_key>: <name>` upsert 一条,**保留文件其余部分的注释**。
+    """Upsert one `- <id_key>: <name>` entry inside the `<list_key>:` list, keeping
+    the comments in the rest of the file.
 
-    返回 `(新文本, 是否新增)`。
+    Returns `(new text, was inserted)`.
     """
     lines = text.splitlines(keepends=True)
     start = None
@@ -77,30 +73,32 @@ def upsert_entry(text, list_key, name, entry, id_key="name"):
         if _is_top_key(lines[i]):
             end_of_list = i
             break
-        if lines[i].startswith("- "):                 # 零缩进 = 目标列表自己的项
+        if lines[i].startswith("- "):                 # zero indent = an item of the target list
             top_level += 1
         if lines[i].rstrip("\n") == f"- {id_key}: {name}":
             hit = i
 
-    # ★ 格式闸:**零缩进列表项的条数必须等于解析出来的条目数**
-    #   (lane-b 2026-08-10 报的基座缺陷,判据换过一次 —— 见下)。
+    # Format gate: the number of zero-indent list items must equal the number of
+    # entries YAML parsed.
     #
-    # 本函数定位既有条目靠一次**精确、零缩进**的匹配。列表项若有缩进它永不命中,
-    # 于是走「新增」分支、在末尾追加一个零缩进块 —— 产出**不可解析的 YAML**。
-    # 那是把两件不同的事(条目不存在 / 文件格式不受支持)混为一谈,而且不报错。
+    # Locating an existing entry is an exact zero-indent match. An indented item
+    # never matches, so the insert branch appends a zero-indent block and produces
+    # unparseable YAML — conflating "entry does not exist" with "file format
+    # unsupported", silently.
     #
-    # ⚠️ **不能靠"有没有缩进的 `- `"来判**:条目**内部**的嵌套列表
-    # (`ledger:` 下面那些)天然就是缩进的 `- `,那样会误伤。缩进在这里是二义的。
-    # 改用**结构比对**:数零缩进的 `- ` 行,与 YAML 解析出的条目数对不上,
-    # 就说明这个文件的顶层项不全是顶格 —— 那才是真正不受支持的那件事。
+    # Don't judge by "is there an indented `- `": nested lists *inside* an entry are
+    # naturally indented `- `, so indentation is ambiguous here. Compare structure
+    # instead — a mismatch means this file's top-level items are not all flush
+    # left, which is the genuinely unsupported case.
     #
-    # 今天兜底的是 `Citizen.upsert` 写后 revalidate + 整文件回滚,所以后果是
-    # 「每次写必失败」而非落盘损坏 —— **但那道兜底是下游的**:哪个公民将来声明了
-    # 空 revalidate,坏 YAML 就会落盘。所以要在这里挡。
+    # `Citizen.upsert`'s post-write revalidate plus whole-file rollback happens to
+    # catch this downstream today, so the symptom is "every write fails" rather
+    # than corruption — but that backstop is downstream, and a citizen declaring
+    # an empty revalidate would persist broken YAML. Block it here.
     #
-    # 受影响的真实文件:`infra/core/{machines,hands,components}.yaml` 与
-    # `architecture/core/{axes,vocabulary}.yaml` 都是 2 缩进(两者今天 mutations 均为空,
-    # 所以碰不到;谁给它们加写口就会踩)。
+    # Files at 2-space indent today: `infra/core/{machines,hands,components}.yaml`
+    # and `architecture/core/{axes,vocabulary}.yaml`. Their mutations are empty,
+    # so nothing reaches this; adding a write port to them would.
     try:
         parsed = (yaml.safe_load(text) or {}).get(list_key) or []
     except yaml.YAMLError as error:
@@ -112,10 +110,10 @@ def upsert_entry(text, list_key, name, entry, id_key="name"):
             "  要给这个文件加写口,先把列表项改成顶格,或给它换一种 store。"
             % (list_key, len(parsed), top_level))
 
-    if hit is None:                                   # 新增:插在该列表末尾
+    if hit is None:                                   # insert at the end of the list
         return "".join(lines[:end_of_list]) + block + "".join(lines[end_of_list:]), True
 
-    stop = end_of_list                                # 既有:替换整块
+    stop = end_of_list                                # existing: replace the whole block
     for j in range(hit + 1, end_of_list):
         if lines[j].startswith("- ") or _is_top_key(lines[j]):
             stop = j
@@ -123,7 +121,7 @@ def upsert_entry(text, list_key, name, entry, id_key="name"):
     return "".join(lines[:hit]) + block + "".join(lines[stop:]), False
 
 
-# ── 后端 ─────────────────────────────────────────────────────────────────────
+# ── Backends ────────────────────────────────────────────────────────────────
 
 _CACHE = {}
 
@@ -133,7 +131,7 @@ def _abs(path):
 
 
 def _stat_key(path):
-    """mtime + size 当缓存键。同 `workitem/api.py` 的既有做法。"""
+    """mtime + size as the cache key, as in `workitem/api.py`."""
     try:
         st = os.stat(path)
     except OSError:
@@ -145,15 +143,13 @@ OVERRIDE_FLAG = "OC_ALLOW_DECL_OVERRIDE"
 
 
 def _resolve(path, env):
-    """声明源路径。`env` 给的重定向**只在显式放行时生效**。
+    """Declaration source path. An `env` redirect only takes effect when explicitly
+    enabled.
 
-    为什么要有重定向:测试必须能拿 fixture 跑**真正被注册的那条路径**。
-    ADR 0103 之前 `goal_resources.py` 有 `OC_PROJECT_DECL`/`OC_GOAL_FOCUS` 两个口子,
-    改走反射后那个能力一度丢了 —— 这里把它补回来,并且补成**通用**的。
-
-    为什么 fail-closed:这些路径**写路径也会用**(`Citizen.upsert` 就落在这里)。
-    一个生产环境的环境变量笔误若能静默改写声明落点,那是灾难。
-    同 `appliers._project_core_dir()` 的既有纪律:要重定向就得显式按下开关。
+    The redirect exists so tests can run fixtures through the path that is
+    actually registered. It is fail-closed because these paths are also the write
+    paths (`Citizen.upsert` lands here): a typo'd environment variable in
+    production silently rewriting where declarations land would be a disaster.
     """
     if not env:
         return _abs(path)
@@ -166,18 +162,18 @@ def _resolve(path, env):
 
 
 class YamlList:
-    """一个 YAML 文件里的一个顶层列表,按 `key` 字段索引。
+    """One top-level list in one YAML file, indexed by the `key` field.
 
-    `version_key` / `siblings` 描述**这个文件的容器形状**。默认是 goal/project 的
-    形状(`{version, <一个列表>}`),但那不是普遍的:
+    `version_key` / `siblings` describe *this file's* container shape. The default
+    is goal/project's shape (`{version, <one list>}`), which is not universal:
 
-      · `architecture/core/*.yaml` 用 `schema_version`;
-      · `vocabulary.yaml` **一个文件两个列表**(`node_kinds` + `edge_rels`),
-        彼此是对方的 sibling;
-      · `axes.yaml` 除 `axes` 外还有一个 `card_domain_axis` 映射。
+      · `architecture/core/*.yaml` uses `schema_version`;
+      · `vocabulary.yaml` holds two lists in one file (`node_kinds` +
+        `edge_rels`), each the other's sibling;
+      · `axes.yaml` carries a `card_domain_axis` mapping besides `axes`.
 
-    原来这三样都会被 `document_errors()` 判成「有未声明顶层字段」/「缺 version」——
-    那是把打样期两个文件的形状当成了契约(2026-08-10 · A-4 撞上)。
+    Without these, `document_errors()` would report all three as having
+    undeclared top-level fields or a missing version.
     """
 
     def __init__(self, path, list_key, key="slug", env=None,
@@ -193,12 +189,13 @@ class YamlList:
     def path(self):
         return _resolve(self._declared, self._env)
 
-    # ── 读 ───────────────────────────────────────────────────────────────
+    # ── Read ─────────────────────────────────────────────────────────────
     def _cache_key(self):
         return ("list", self.path, self.list_key, self.key)
 
     def document(self):
-        """原始 YAML 文档的隔离副本。缓存永不把可变对象直接交给调用方。"""
+        """An isolated copy of the raw YAML document. The cache never hands a mutable
+        object to a caller."""
         stat = _stat_key(self.path)
         cache_key = self._cache_key()
         hit = _CACHE.get(cache_key)
@@ -212,7 +209,7 @@ class YamlList:
         return copy.deepcopy(document)
 
     def read(self):
-        """全部原始行(list[dict])。带 mtime 缓存 —— 解引用会把它调用很多次。"""
+        """All raw rows. mtime-cached, because dereferencing calls it many times."""
         document = self.document()
         if not isinstance(document, dict):
             return []
@@ -220,7 +217,7 @@ class YamlList:
         return rows
 
     def document_errors(self, *, version=1, min_items=1):
-        """容器级严格契约,对应旧 JSON Schema 的根对象约束。"""
+        """Strict container-level contract: the root-object constraints."""
         document = self.document()
         label = os.path.relpath(self.path, REPO)
         if not isinstance(document, dict):
@@ -253,12 +250,14 @@ class YamlList:
     def invalidate(self):
         _CACHE.pop(self._cache_key(), None)
 
-    # ── 写 ───────────────────────────────────────────────────────────────
+    # ── Write ────────────────────────────────────────────────────────────
     def lock(self, key=None):
-        """按**目标文件**分闸(ADR 0097 W6)。共享一份声明文件的写必须整体互斥。
+        """Lock per target *file*: writes sharing one declaration file must be mutually
+        exclusive as a whole.
 
-        `key` 收下但忽略 —— 接口与 `YamlDir` 统一,让 `Citizen.upsert` 不必分支。
-        这边一份共享文件,**按 key 分闸是错的**(两个 slug 会同时改同一个文件)。
+        `key` is accepted and ignored, so the interface matches `YamlDir` and
+        `Citizen.upsert` needs no branch. Locking per key would be wrong here —
+        two slugs would edit the same file concurrently.
         """
         return _atomic.file_lock(self.path + ".lock")
 
@@ -267,15 +266,18 @@ class YamlList:
             return stream.read()
 
     def restore(self, text, key=None):
-        """整文件回滚 —— 校验红了不留半成品。"""
+        """Whole-file rollback: a failed validation leaves nothing half-written."""
         _atomic.write_text(self.path, text)
         self.invalidate()
 
     def write_entry(self, name, entry, expected=None):
-        """文本手术 + 原子写。返回是否新增。**调用方负责持锁。**
+        """Text surgery plus atomic write. Returns whether it inserted. The caller
+        holds the lock.
 
-        `expected` 收下但忽略 —— 接口与 `InjectedStore` 统一。文件 store 的互斥
-        靠 `lock()` + 整文件回滚,不需要行级 CAS;**声明它是为了让 `Citizen` 不必分支**。
+        `expected` is accepted and ignored, so the interface matches
+        `InjectedStore`. File stores get mutual exclusion from `lock()` plus
+        whole-file rollback and need no row-level CAS; it is declared only so
+        `Citizen` needs no branch.
         """
         original = self.snapshot()
         new_text, created = upsert_entry(original, self.list_key, name, entry, self.key)
@@ -285,24 +287,23 @@ class YamlList:
 
 
 class YamlDir:
-    """一个**目录**,每个实例一份 `<key>.yaml`,文档本身就是条目(扁平映射)。
+    """A directory holding one `<key>.yaml` per instance; the document *is* the
+    entry (a flat mapping).
 
-    `project/core/` 是这一形态:`idea-factory.yaml` · `one-creator.yaml` … 每份一个项目,
-    外加 `labels.yaml`(值域登记表)与 `project.schema.json` —— **后两个不是实例,必须排除**。
+    `project/core/` has this shape: one file per project, plus `labels.yaml` and
+    `project.schema.json`, which are not instances and must be excluded.
 
-    ## 与 `YamlList` 的两处根本不同
+    Two fundamental differences from `YamlList`:
 
-    ① **条目边界 == 文件边界**,所以不需要文本手术:重写这一条 = 重写这个文件。
-    ② 代价是**手写注释会被吃掉**。这是 `appliers._apply_project` 的**既有行为**
-       (它写 `header + yaml.safe_dump(data)`),迁移期逐字节保留 ——
-       但它与 `YamlList` 保注释的行为**不一致**,是一处真欠账:
-       今天 `project/core/idea-factory.yaml` 里那段手写的「★ 归属领域」注释,
-       只要有人跑一次 `project_upsert` 就会消失。修它属于「补齐」,不属于迁移。
+    1. Entry boundary == file boundary, so no text surgery is needed: rewriting
+       the entry is rewriting the file.
+    2. The cost is that hand-written comments are eaten — this writes
+       `header + yaml.safe_dump(data)`. That is inconsistent with `YamlList`
+       keeping comments, and is a known debt: a hand-written comment in
+       `project/core/*.yaml` disappears the first time `project_upsert` runs.
 
-    ## 锁的粒度
-
-    **按单个文件分闸** —— 不同 slug 互不阻塞(同 `_apply_project` 的 `_target_lock(path)`)。
-    这与 `YamlList` 相反:那边一份共享文件,必须整体互斥。
+    Lock granularity is per file, so different slugs never block each other. The
+    opposite of `YamlList`, where one shared file forces whole-file exclusion.
     """
 
     def __init__(self, directory, key="slug", exclude=(), header=None, env=None):
@@ -310,7 +311,7 @@ class YamlDir:
         self._env = env
         self.key = key
         self.exclude = frozenset(exclude)
-        self.header = header            # (key, entry) -> str,给 provenance 头用
+        self.header = header            # (key, entry) -> str, for the provenance header
 
     @property
     def path(self):
@@ -319,7 +320,7 @@ class YamlDir:
     def path_for(self, key):
         return os.path.join(self.path, "%s.yaml" % key)
 
-    # ── 读 ───────────────────────────────────────────────────────────────
+    # ── Read ─────────────────────────────────────────────────────────────
     def _files(self):
         directory = self.path
         if not os.path.isdir(directory):
@@ -333,7 +334,8 @@ class YamlDir:
         return ("dir", self.path, self.key)
 
     def read(self):
-        """全部实例(list[dict]),**按文件名排序** —— 次序必须稳定,否则派生物会抖。"""
+        """All instances, sorted by filename: the order must be stable or derived
+        artifacts churn."""
         files = self._files()
         stat = tuple((p, _stat_key(p)) for p in files)
         cache_key = self._cache_key()
@@ -350,10 +352,12 @@ class YamlDir:
         return copy.deepcopy(rows)
 
     def document_errors(self):
-        """容器级契约:每份文件必须是 object,且它的 key 必须与文件名一致。
+        """Container contract: each file must be an object whose key matches the
+        filename.
 
-        第二条是 `YamlList` 没有的问题 —— 那边条目没有独立身份,这边**文件名也是身份**,
-        两个身份对不上时按哪个算?不许出现这种情况。
+        The second half does not arise in `YamlList`, where entries have no
+        independent identity. Here the filename is also identity, and there is no
+        answer to which one wins when they disagree.
         """
         errors = []
         for path in self._files():
@@ -372,14 +376,15 @@ class YamlDir:
     def invalidate(self):
         _CACHE.pop(self._cache_key(), None)
 
-    # ── 写 ───────────────────────────────────────────────────────────────
+    # ── Write ────────────────────────────────────────────────────────────
     def lock(self, key=None):
         if key is None:
             raise StoreError("YamlDir 的锁必须按 key 分闸(不同实例互不阻塞)")
         return _atomic.file_lock(self.path_for(key) + ".lock")
 
     def snapshot(self, key=None):
-        """不存在返回 None —— 新建时没有可回滚的旧内容,这不是错误。"""
+        """None when absent: on create there is no old content to roll back to, which is
+        not an error."""
         path = self.path_for(key)
         if not os.path.isfile(path):
             return None
@@ -390,20 +395,22 @@ class YamlDir:
         path = self.path_for(key)
         if text is None:
             if os.path.isfile(path):
-                os.remove(path)                    # 新建失败 → 连文件一起撤掉
+                os.remove(path)                    # failed create: remove the file too
         else:
             _atomic.write_text(path, text)
         self.invalidate()
 
     def write_entry(self, name, entry, header=None, expected=None):
-        """整文件重写(条目边界 == 文件边界)。返回是否新增。**调用方负责持锁。**
+        """Whole-file rewrite (entry boundary == file boundary). Returns whether it
+        inserted. The caller holds the lock.
 
-        `expected` 同 `YamlList`:收下但忽略,接口统一用。
+        `expected` is accepted and ignored, as in `YamlList`.
 
-        ⚠️ **主键要写回文档且排在最前。** `Citizen.upsert` 传进来的 `entry` 是**不含主键**的
-        (那边 key 由 `render_entry` 补)。这边文档本身就是条目,主键不写回去,
-        下次 `read()` 就认不出它是谁 —— `document_errors` 那条「文件名也是身份」
-        正是为这种情况准备的。排最前是为了与 `_apply_project` 的 `{"slug": slug, …}` 同序。
+        The primary key must be written back into the document, first. The `entry`
+        `Citizen.upsert` passes in does not contain it (there `render_entry` adds
+        it), and here the document is the entry: without the key written back, the
+        next `read()` cannot tell which instance it is. First, to keep field order
+        stable.
         """
         path = self.path_for(name)
         created = not os.path.isfile(path)
@@ -419,34 +426,30 @@ class YamlDir:
 
 
 class InjectedStore:
-    """**实现由运行期注入**的 store —— truth 不在 git 里的公民用它。
+    """A store whose implementation is injected at runtime, for citizens whose truth
+    does not live in git.
 
-    ## 为什么不是 `SqliteStore`
+    Not a `SqliteStore`: workitem's truth is `$HERMES_HOME/oc.db` — one database
+    per principal, WAL, export-on-write, five tables sharing one kernel. Pulling
+    that into `domain/` would make the declaration layer depend on sqlite,
+    tenancy and the export mechanism, breaking its zero-new-dependency
+    constraint (stdlib + PyYAML).
 
-    摸排 §3.1 写「workitem 要 `SqliteStore`」。读完才发现那个名字承诺错了东西:
-    workitem 的 truth 是 `$HERMES_HOME/oc.db` —— **按 principal 分库**、带 WAL、
-    带写时导出、**5 张表共用一个 kernel**(`brain-mcp/kernel/oc_store.py`)。
-    把那套搬进 `domain/` 会让声明层依赖 sqlite + tenancy + 导出机制,
-    **违反 ADR 0103 ⑥「声明层零新依赖(stdlib + PyYAML)」这条硬约束**。
+    > Criterion: is the truth in the repo? Yes → the store carries its own
+    > implementation (`YamlList`/`YamlDir`). No → declare the contract only and
+    > inject the implementation.
 
-    > 判据:**truth 在不在仓里?** 在 → store 自带实现(`YamlList`/`YamlDir`);
-    > 不在 → **只声明契约,实现注入**。
+    It reuses the same store interface, so `Citizen` needs no change. The five
+    operations mean the same thing for a file and for a database; only "snapshot"
+    differs, from file text to that one row:
 
-    ## 它沿用同一套 store 接口,所以 `Citizen` 一行不用改
+        YamlList      snapshot(key) → the whole file's text   restore → write text
+        InjectedStore snapshot(key) → that row's dict          restore → write row
 
-    `read / lock / snapshot / restore / write_entry` 五件套的语义对文件与对数据库
-    是同构的 —— 只是「快照」从**文件文本**变成**那一行**:
-
-        YamlList     snapshot(key) → 整个文件的文本      restore → 写回文本
-        InjectedStore snapshot(key) → 那一行的 dict       restore → 写回那一行
-
-    这是 S1 冻结之后第三个样本没有逼base 改形状的原因:接口本来就抽对了。
-
-    ## CAS 落到 DB,不在这一层做 check-then-act
-
-    `write_entry(key, entry, expected=)` 把期望版本**传下去**,由实现在一条
-    SQL 里比对(`WorkItemStore.replace(ref, doc, expected_revision)` 就是这么做的)。
-    只在 `_begin_write` 里比一次是 check-then-act,两个并发写会都通过。
+    CAS is pushed down to the database rather than done here:
+    `write_entry(key, entry, expected=)` passes the expected version down so the
+    implementation compares it in one SQL statement. Comparing only in
+    `_begin_write` is check-then-act, and two concurrent writes would both pass.
     """
 
     def __init__(self, name, key="ref"):
@@ -454,12 +457,13 @@ class InjectedStore:
         self.key = key
         self._impl = None
 
-    # ── 注入 ─────────────────────────────────────────────────────────────
+    # ── Injection ────────────────────────────────────────────────────────
     def bind(self, impl):
-        """brain-mcp 在 composition root 注入实现。
+        """brain-mcp injects the implementation at the composition root.
 
-        `impl` 要提供:`rows()` · `get_row(key)` · `put_row(key, entry, expected)` ·
-        `lock(key)`(可选,不给就用进程内锁)。
+        `impl` must provide `rows()`, `get_row(key)`,
+        `put_row(key, entry, expected)` and optionally `lock(key)`; without the
+        last one an in-process lock is used.
         """
         self._impl = impl
         return self
@@ -474,15 +478,17 @@ class InjectedStore:
 
     @property
     def path(self):
-        """给返回值里的 `file` 字段用。数据库没有"文件",给个可读的标识。"""
+        """For the `file` field in return values. A database has no file, so give a
+        readable identifier."""
         return getattr(self._impl, "label", None) or ("store://%s" % self.name)
 
-    # ── 读 ───────────────────────────────────────────────────────────────
+    # ── Read ─────────────────────────────────────────────────────────────
     def read(self):
         return list(self.impl.rows())
 
     def document_errors(self):
-        """容器级契约:数据库自己保证 schema,这里无可校验的"文档形状"。"""
+        """Container contract: the database enforces its own schema, so there is no
+        document shape to validate here."""
         return []
 
     def invalidate(self):
@@ -490,55 +496,45 @@ class InjectedStore:
         if invalidate:
             invalidate()
 
-    # ── 写 ───────────────────────────────────────────────────────────────
+    # ── Write ────────────────────────────────────────────────────────────
     def lock(self, key=None):
         own = getattr(self._impl, "lock", None)
         if own:
             return own(key)
-        # 实现没给锁 → 用进程内锁兜底。**不是跨进程互斥** ——
-        # 真正的互斥应由实现(DB 事务)提供,这里只防同进程内的交错。
+        # No lock from the implementation: fall back to an in-process lock. This
+        # is not cross-process exclusion — real exclusion comes from the
+        # implementation's transactions; this only prevents in-process interleaving.
         return _atomic.file_lock(os.path.join(
             os.path.expanduser("~"), ".oc-injected-%s.lock" % self.name))
 
     def snapshot(self, key=None):
-        """回滚基准 = **那一行**(不存在返回 None,与 `YamlDir` 同义)。"""
+        """The rollback baseline is that row; None when absent, as in `YamlDir`."""
         return self.impl.get_row(key)
 
     def restore(self, value, key=None):
         self.impl.put_row(key, value, expected=None)
 
     def write_entry(self, name, entry, expected=None):
-        """返回是否新增。`expected` 是 CAS 期望值,由实现在一条语句里比对。"""
+        """Returns whether it inserted. `expected` is the CAS expectation, compared by
+        the implementation in one statement."""
         return self.impl.put_row(name, entry, expected=expected)
 
 
 class BodyFile:
-    """公民的**长正文侧车** —— `<dir>/<key>.md`,与声明行一一对应,**可缺席**。
+    """A citizen's long-body sidecar: `<dir>/<key>.md`, one per declaration row, and
+    optionally absent.
 
-    ## 它不是 store,是 store 的伴生物
+    Not a store but a store's companion. The declaration lives in the YAML; the md
+    is only that row's body. Criterion: can it exist without the declaration row?
+    No → sidecar, not a store, and it gets no `Citizen` of its own.
 
-    `team/core/roles/*.md` 一度被当成「第三种 store」(摸排 §3.1 那样写的),
-    读完内容才发现不是:**声明在 `roster.yaml`,md 只是那一条的正文**。
-    实测 39 份 md 全是 roster 45 条的子集,**零孤儿** —— 它没有独立身份,
-    所以不该有自己的 `Citizen`。
+    The body is not an ordinary field because it is markdown rather than a YAML
+    scalar; it has its own frontmatter, which is metadata *of the body*, not
+    declaration fields; and absence is legal and means "no prompt written yet",
+    a state rather than an empty value.
 
-    判据:**能不能脱离声明行单独存在?** 不能 → 侧车,不是 store。
-
-    ## 为什么正文不做成一个普通字段
-
-    ① 它是 markdown 不是 YAML 标量,塞进声明行会让 `roster.yaml` 变成一坨墙;
-    ② 它有自己的 frontmatter(角色的 `persona`/`version`、skill 的 `license` …),
-       那是**正文的元数据**,不是声明字段;
-    ③ 缺席是**合法**的 —— 45 条 role 里 6 条没有正文(`goal-manager` 等新角色)。
-       字段模型里"缺席合法"要靠 `| None`,而这里缺席意味着"这个角色还没写 prompt",
-       是一种状态不是一个空值。
-
-    ## ⚠️ 已知的一处不一致(不是本类的问题)
-
-    `team/core/skills/*.md` 有 **4 份孤儿**(`deploy-beijing-exposed` ·
-    `learn-from-*` 三份)—— 有正文却没在 `catalog.yaml` 登记。
-    roles 侧零孤儿,skills 侧有 4 个。**这是 team 迁移时要处置的欠账**,
-    本类只如实报出来(`orphans()`),不替它决定。
+    Bodies with no declaration are reported by `orphans()` rather than decided
+    here.
     """
 
     _FRONTMATTER = re.compile(r"^---\n(.*?)\n---\n?", re.S)
@@ -557,7 +553,8 @@ class BodyFile:
         return os.path.join(self.path, "%s%s" % (key, self.suffix))
 
     def keys(self):
-        """有正文的那些 key。目录不存在 → 空集(正文全缺席是合法状态)。"""
+        """Keys that have a body. A missing directory yields the empty set, since all
+        bodies being absent is a legal state."""
         directory = self.path
         if not os.path.isdir(directory):
             return set()
@@ -566,10 +563,11 @@ class BodyFile:
                 and name[:-len(self.suffix)] not in self.exclude}
 
     def read(self, key):
-        """`(frontmatter dict, 正文)`;文件不存在 → `(None, None)`,**不抛**。
+        """`(frontmatter dict, body)`; `(None, None)` when the file is absent, no raise.
 
-        缺席是合法状态,不是错误 —— 与 `Citizen.get()` 的 fail-loud 刻意不同:
-        那个是"你要的东西不在",这个是"这条还没写正文"。
+        Absence is a legal state, deliberately unlike `Citizen.get()`'s fail-loud:
+        that means "what you asked for is not there", this means "this row has no
+        body yet".
         """
         path = self.path_for(key)
         if not os.path.isfile(path):
@@ -582,7 +580,8 @@ class BodyFile:
         return (yaml.safe_load(match.group(1)) or {}), text[match.end():]
 
     def write(self, key, body, frontmatter=None):
-        """原子写。`frontmatter` 给了才出 —— 空 frontmatter 与没有不是一回事。"""
+        """Atomic write. `frontmatter` is emitted only when given: an empty frontmatter
+        is not the same as none."""
         head = ""
         if frontmatter:
             head = "---\n%s---\n" % yaml.safe_dump(
@@ -591,28 +590,27 @@ class BodyFile:
         _atomic.write_text(self.path_for(key), head + (body or ""))
 
     def orphans(self, declared_keys):
-        """有正文却没被声明的 key —— 如实报,不替调用方决定怎么处置。"""
+        """Keys with a body but no declaration. Reported, not decided."""
         return sorted(self.keys() - set(declared_keys))
 
     def missing(self, declared_keys):
-        """被声明却没有正文的 key。**不是错误**,是"还没写"。"""
+        """Keys declared with no body. Not an error — not written yet."""
         return sorted(set(declared_keys) - self.keys())
 
 
 class YamlDoc:
-    """一个文件就是一份**单例文档**(如 `goal/core/focus.yaml`)—— 没有主键、没有列表。
+    """One file is one singleton document (e.g. `goal/core/focus.yaml`): no primary
+    key, no list.
 
-    ## 写的形状与列表型不同
+    Writing has a different shape from the list stores. There the write is "upsert
+    one entry among many"; here it is "patch some fields of this one document", so
+    there is no `write_entry(key, …)`, only `patch(changes)`. The matching
+    operation kind is `@document`.
 
-    列表型 store 的写是「在一堆条目里 upsert 一条」;单例文档的写是
-    **「patch 这一份文档的若干字段」**。所以它没有 `write_entry(key, …)`,
-    只有 `patch(changes)`。对应的操作 kind 是 `@document`(lane-b 007 请求 C)。
-
-    ## 为什么不做成"只有一个条目的 YamlList"
-
-    那会逼 `focus.yaml` 长出一个假主键,而它本来就没有身份 ——
-    「当前焦点」全系统只有一份。假主键会让 `focus://<什么>` 这种 ref 变得可想象,
-    那是发明了一个不存在的概念。
+    Not modelled as a one-entry `YamlList`, which would force a fake primary key
+    onto a thing that has no identity — there is exactly one current focus. A fake
+    key would make refs like `focus://<something>` imaginable, inventing a concept
+    that does not exist.
     """
 
     def __init__(self, path, env=None):
@@ -640,13 +638,14 @@ class YamlDoc:
         _CACHE.pop(("doc", self.path), None)
 
     def document_errors(self):
-        """容器级契约:根必须是 object。单例文档没有 `version`/列表那两条。"""
+        """Container contract: the root must be an object. A singleton document has
+        neither the `version` nor the list constraint."""
         document = self.read()
         if not isinstance(document, dict):
             return ["%s 根必须是 object" % os.path.relpath(self.path, REPO)]
         return []
 
-    # ── 写 ───────────────────────────────────────────────────────────────
+    # ── Write ────────────────────────────────────────────────────────────
     def lock(self, key=None):
         return _atomic.file_lock(self.path + ".lock")
 
@@ -655,17 +654,18 @@ class YamlDoc:
             return stream.read()
 
     def restore(self, text, key=None):
-        """整文件回滚 —— 与 `YamlList` 同款,校验红了不留半成品。"""
+        """Whole-file rollback, as in `YamlList`: a failed validation leaves nothing
+        half-written."""
         _atomic.write_text(self.path, text)
         self.invalidate()
 
     def patch(self, changes, order=()):
-        """把若干字段 patch 进这份文档。**调用方负责持锁。**
+        """Patch fields into this document. The caller holds the lock.
 
-        ⚠️ **它吃注释。** 单例文档没有"条目边界",文本手术无处下刀 ——
-        `safe_dump` 整份重写是唯一选择。`focus.yaml` 今天有 5 行头注释,
-        第一次经工具写就会没。这是**已知代价**,写在这里而不是让它悄悄发生;
-        要保住就得给它一份 header(同 `YamlDir`)。
+        This eats comments. A singleton document has no entry boundary, so text
+        surgery has nothing to cut on and `safe_dump` rewriting the whole file is
+        the only option: the header comments disappear on the first tool write.
+        Keeping them requires giving it a header, as `YamlDir` has.
         """
         document = dict(self.read())
         document.update({k: v for k, v in changes.items() if v is not None})

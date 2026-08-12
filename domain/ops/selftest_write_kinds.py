@@ -1,19 +1,18 @@
 #!/usr/bin/env python3
-"""写族四形态的**最小冒烟**(ADR 0103 · A1)。
+"""Minimal smoke test of the four write kinds.
 
     python3 domain/ops/selftest_write_kinds.py
 
-`@write` 已由 goal 打样压测过。这里只压新长出来的两种与两个新修饰,
-用一个玩具公民、临时目录,不碰任何真声明源:
+Toy citizens in a temp directory; no real declaration source is touched.
 
-    @transition   状态迁移 + from_ 闸 + transition_only 强制
-    @append       只增不改 + identity 去重 + server_managed 覆盖
-    @document     单例文档 patch(无主键)+ 「没给 = 不碰」+ 整文件回滚
-    precondition  CAS 前置(A1a:workitem 六条里四条带它,goal 一条都没有)
-    YamlDir       每实例一份文件 · BodyFile 正文侧车 · InjectedStore truth 在仓外
+    @transition   state move + from_ gate + transition_only enforcement
+    @append       add-only + identity dedupe + server_managed overwrite
+    @document     singleton patch (no key) + "not given = untouched" + rollback
+    precondition  CAS
+    YamlDir       one file per instance · BodyFile sidecar · InjectedStore
 
-**它不是 workitem 的替身。** 真压测在 A3 —— 这里只保证基座自己站得住,
-让 A2/P2 不必等 workitem 才发现基座错了。
+This proves the base itself stands up, so a citizen migration does not have to be
+the first thing that discovers the base is wrong.
 """
 import os
 import shutil
@@ -63,29 +62,29 @@ def main():
         stream.write("slug: b1\ntitle: Box One\n")
 
     class Ticket(Citizen, store=YamlList(listing, "tickets"), key="slug"):
-        """玩具工单。"""
+        """Toy ticket."""
         title: str = nonempty()
         status: str = transition_only("open", choices=("open", "accepted", "cancelled"))
         revision: int = server_managed(1)
         ledger: list = field(factory=list, item=item())
 
     class Box(Citizen, store=YamlDir(boxes, key="slug"), key="slug"):
-        """玩具盒子(每实例一份文件)。"""
+        """Toy box, one file per instance."""
         title: str = nonempty()
 
     class Toys(Manager, owns=[Ticket, Box], profile="toy-manager", domain="toy"):
-        """玩具域。"""
+        """Toy domain."""
 
         @write(target=Ticket, fields=("title",))
         def ticket_rename(self, slug: str, title: str = None):
-            """改标题。"""
+            """Change the title."""
             return Ticket.upsert(slug, {"title": title})
 
         @transition(target=Ticket, state_field="status", to="accepted",
                     from_=("open",), precondition=cas(), approval=HumanConfirmation)
         def ticket_accept(self, slug: str, expected_revision: int = None,
                           evidence: str = None):
-            """验收。带一个额外证据参数 —— transition 允许。"""
+            """Accept. Carries an extra evidence parameter, which transition allows."""
             return Ticket.transition(slug, expected_revision,
                                      bump={"revision": expected_revision + 1})
 
@@ -93,13 +92,13 @@ def main():
                 precondition=cas())
         def ticket_log(self, slug: str, entries: list = None,
                        expected_revision: int = None):
-            """记一条台账。"""
+            """Record a ledger entry."""
             return Ticket.append(slug, entries, expected_revision,
                                  server_fields={"at": "FIXED-CLOCK"})
 
         @write(target=Box, fields=("title",))
         def box_rename(self, slug: str, title: str = None):
-            """改盒子标题。"""
+            """Change the box title."""
             return Box.upsert(slug, {"title": title})
 
     toys = Toys()
@@ -127,12 +126,12 @@ def main():
     print("── @amend 原地修订数组元素的受限键 ─────────────────────────")
 
     class Marks(Manager, owns=[Ticket], profile="mark-manager", domain="mark"):
-        """给台账条目盖回执。"""
+        """Stamp a receipt on a ledger entry."""
 
         @amend(target=Ticket, into="ledger", select="indexes", sets=("acked",),
                precondition=cas())
         def ack(self, slug: str, indexes: list = None, expected_revision: int = None):
-            """标记已处理。只有 verdict=broken 的能 ack。"""
+            """Mark handled. Only verdict=broken can be acked."""
             def only_broken(row):
                 if row.get("verdict") != "broken":
                     raise ValueError("只有 broken 能 ack,这条是 %s" % row.get("verdict"))
@@ -224,7 +223,7 @@ def main():
     from domain import InjectedStore
 
     class FakeDB:
-        """假实现:CAS 在 put_row 里比,不是 check-then-act。"""
+        """Fake implementation: CAS is compared inside put_row, not check-then-act."""
         label = "db://fake"
 
         def __init__(self):
@@ -267,18 +266,18 @@ def main():
         stream.write("main_thread: 老主线\nweek_top:\n- a\nnot_doing:\n- b\n")
 
     class Toy(Document, store=YamlDoc(doc_path)):
-        """玩具单例。"""
+        """Toy singleton."""
         main_thread: str = nonempty(maxlen=40)
         week_top: list = field(factory=list, item=item())
         not_doing: list = field(factory=list, item=item())
 
     class Solo(Manager, owns=[Toy], profile="solo-manager", domain="solo"):
-        """单例域。"""
+        """Singleton domain."""
 
         @document(target=Toy, fields=("main_thread", "week_top"),
                   approval=HumanConfirmation)
         def toy_update(self, main_thread: str = None, week_top: list = None):
-            """改主线与本周三件。"""
+            """Change the main thread and this week's three."""
             return Toy.patch({"main_thread": main_thread, "week_top": week_top})
 
     solo = Solo()
@@ -308,19 +307,19 @@ def main():
     os.makedirs(boxes2)
 
     class Crate(Citizen, store=YamlDir(boxes2, key="slug"), key="slug"):
-        """只建不改的玩具。"""
+        """Create-only toy."""
         title: str = nonempty()
         owner: str = nonempty()
         stamped_at: str = server_managed(None)
 
     class Crates(Manager, owns=[Crate], profile="crate-manager", domain="crate"):
-        """建箱子。"""
+        """Create a crate."""
 
         @write(target=Crate, fields=("title", "owner"), mode="create",
                idempotency="request_id", idempotent_on=("title", "owner"))
         def crate_open(self, slug: str, title: str = None, owner: str = None,
                        request_id: str = None):
-            """建一个箱子。同一个 request_id 重放是 no-op。"""
+            """Create a crate. Replaying one request_id is a no-op."""
             return Crate.create(slug, {"title": title, "owner": owner},
                                 server={"stamped_at": "FIXED-CLOCK"})
 
@@ -338,15 +337,16 @@ def main():
 
     print("── @transition(sets=) 与状态同时写下的证据 ──────────────────")
 
-    # ⚠️ **自己的 fixture 文件。** 两个玩具公民共用一份的话,`proof` 会作为未声明字段
-    #    漏进 `Ticket` 的行(`upsert` 保留旧行的未知键)—— 那不是 bug,是共用 fixture 的错。
+    # Its own fixture file. Sharing one between two toy citizens would leak
+    #    `proof` into `Ticket`'s row as an undeclared field, since `upsert` keeps
+    #    unknown keys — a fixture mistake, not a bug.
     sealed_path = os.path.join(root, "sealed.yaml")
     with open(sealed_path, "w", encoding="utf-8") as stream:
         stream.write("version: 1\ntickets:\n- slug: t1\n  title: One\n  status: open\n"
                      "  revision: 1\n  ledger: []\n")
 
     class Sealed(Citizen, store=YamlList(sealed_path, "tickets"), key="slug"):
-        """另一个玩具工单 —— 自己的 fixture,只为验 sets。"""
+        """Another toy ticket with its own fixture, purely to exercise sets."""
         title: str = nonempty()
         status: str = transition_only("open", choices=("open", "accepted", "cancelled"))
         proof: str | None = transition_only(None, pattern=r"^proof://.+$")
@@ -354,12 +354,12 @@ def main():
         ledger: list = field(factory=list, item=item())
 
     class Seal(Manager, owns=[Sealed], profile="seal-manager", domain="seal"):
-        """带证据的迁移。"""
+        """Transition carrying evidence."""
 
         @transition(target=Sealed, state_field="status", to="cancelled",
                     from_=("open", "accepted"), sets=("proof",))
         def seal(self, slug: str, proof: str = None):
-            """盖章 —— 状态与证据在同一次替换里落下。"""
+            """Stamp: state and evidence land in the same replacement."""
             return Sealed.transition(slug, sets={"proof": proof})
 
     out = Seal().invoke("seal", "t1", "proof://x1")
@@ -388,16 +388,16 @@ def main():
     print("── exposure=internal(实现层的写,不上手面)──────────────────")
 
     class Hidden(Manager, owns=[Ticket], profile="hidden-manager", domain="hid"):
-        """有一个只在实现层存在的写。"""
+        """Has one write that exists only in the implementation layer."""
 
         @write(target=Ticket, fields=("title",))
         def ticket_face(self, slug: str, title: str = None):
-            """façade —— 上工具面的那个。"""
+            """The façade: the one on the tool surface."""
             return Ticket.upsert(slug, {"title": title})
 
         @write(target=Ticket, fields=("title",), exposure="internal")
         def ticket_inner(self, slug: str, title: str = None):
-            """底下那个 typed 写 —— 不上工具面。"""
+            """The typed write beneath it, off the tool surface."""
             return Ticket.upsert(slug, {"title": title})
 
     faces = dict(Hidden.methods(kind="write"))

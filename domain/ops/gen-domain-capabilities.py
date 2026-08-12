@@ -64,7 +64,7 @@ def _compact_domain(doc: dict) -> dict:
             "profile": manager.get("profile"),
             "hand": manager.get("hand"),
             "skills": list(manager.get("skills") or []),
-            # `tasks` 删了(ADR 0107)—— 它此前从这里被转录进 `.gen`,而下游没人读。
+            # No `tasks`: it used to be transcribed into `.gen` and nothing downstream read it.
             "profile_ask": dict(manager.get("profile_ask") or {}),
             "note": manager.get("note"),
         },
@@ -112,9 +112,10 @@ def compile_catalog() -> dict:
                 "approval": item["approval"],
                 "tool": item.get("tool"),
                 "api_binding": item.get("api_binding"),
-                # ★ 2026-08-11:`exposure` 要**透传**。同一格在 manifest 与本索引
-                # 各丢了一次 —— 下游 `disclosure_catalog.mutation_tools()` 想过滤
-                # internal 也无从下手,于是"工具面"里混着四个没注册成工具的名字。
+                # `exposure` must pass through. Without it downstream
+                # `disclosure_catalog.mutation_tools()` cannot filter internal
+                # writes, so the tool surface names methods never registered as
+                # tools.
                 "exposure": item.get("exposure"),
                 "command_exposure": item.get("command_exposure"),
                 "status": item.get("status", "implemented"),

@@ -1,7 +1,8 @@
-"""一级公民操作的类型化契约。
+"""Typed contract for a first-class citizen's operations.
 
-`OperationSpec` 是一次操作的唯一描述:Manager 调用、Citizen 写后校验、manifest
-生成和 MCP 反射都读取同一个对象,不再靠若干松散的 ``__dunder__`` 属性拼装。
+`OperationSpec` is the single description of one operation: Manager dispatch,
+Citizen post-write validation, manifest generation and MCP reflection all read
+the same object rather than assembling loose ``__dunder__`` attributes.
 """
 import shlex
 from contextlib import contextmanager
@@ -11,7 +12,7 @@ from dataclasses import dataclass
 
 @dataclass(frozen=True)
 class ValidatorSpec:
-    """一条必须存在且必须成功的仓内校验命令。"""
+    """An in-repo validation command that must exist and must succeed."""
 
     name: str
     argv: tuple[str, ...]
@@ -29,14 +30,14 @@ class ValidatorSpec:
 
 @dataclass(frozen=True)
 class Precondition:
-    """写之前必须成立的条件 —— 目前只有 CAS(乐观锁)一种。
+    """A condition that must hold before a write. CAS (optimistic locking) is the
+    only kind today.
 
-    `field` 是被比对的实例字段(`revision`),`param` 是方法签名里携带期望值的参数名
-    (`expected_revision`)。两者分开,是因为**它们不该同名**:
-    参数是"调用方以为的版本",字段是"实际的版本",混成一个名字会让 diff 看不出方向。
-
-    来自 A1a:workitem 六条里有四条带 CAS,而 goal 一条都没有 ——
-    打样期没暴露这个缺口。
+    `field` is the instance field compared (`revision`); `param` is the signature
+    parameter carrying the expectation (`expected_revision`). They are separate
+    because they should *not* share a name: the parameter is the version the
+    caller believes, the field is the actual version, and one name for both hides
+    the direction.
     """
 
     kind: str
@@ -51,18 +52,19 @@ class Precondition:
 
 
 def cas(field="revision", param=None):
-    """乐观锁前置:`field` 的当前值必须等于调用方给的 `param`。"""
+    """Optimistic lock: `field`'s current value must equal the caller's `param`."""
     return Precondition("cas", field, param or ("expected_%s" % field))
 
 
-# 写族:三种都改 truth,所以都能带 target/validators/writes/approval/precondition。
-# `read` 与 `compile` 不属于写族,声明写契约会被拒。
+# The write family: all of these change truth, so all may carry
+# target/validators/writes/approval/precondition. `read` and `compile` are not in
+# the family and are rejected if they declare a write contract.
 WRITE_KINDS = ("write", "transition", "append", "document", "amend")
 
 
 @dataclass(frozen=True)
 class OperationSpec:
-    """Manager 方法的静态契约。"""
+    """The static contract of a Manager method."""
 
     kind: str
     target: type | None = None
@@ -72,42 +74,45 @@ class OperationSpec:
     writes: tuple[str, ...] = ()
     status: str = "implemented"
     precondition: "Precondition | None" = None
-    # kind="transition" 专用:改哪个字段、迁到什么、允许从哪些状态来(空 = 不限)
+    # transition only: which field changes, to what, from which states (empty = any)
     state_field: str | None = None
     to_state: str | None = None
     from_states: tuple[str, ...] = ()
-    # 与状态一起、在**同一次 CAS 替换**里写下的字段。只收 `transition_only`,
-    # 语义是「这次迁移的**证据**」而不是「顺便改的数据」—— 见 `manager.transition`。
+    # Fields written with the state in the same CAS replacement. Only
+    # `transition_only` is accepted: these are this transition's evidence, not
+    # data changed along the way. See `manager.transition`.
     sets: tuple[str, ...] = ()
-    # kind="append" 专用:追加进哪个数组字段、按哪几个键去重(空 = 不去重)
+    # append only: which array field to append to, which keys dedupe on (empty = none)
     into: str | None = None
     identity: tuple[str, ...] = ()
-    # 哪个参数装着要追加的条目。空 = 签名里恰好那一个额外参数(单参数时的省写)。
+    # Which parameter holds the entries. Empty means the signature's single extra parameter.
     entries_param: str | None = None
-    # kind="amend" 专用:哪个参数装着"选中哪几条"、允许改元素的哪几个键。
+    # amend only: which parameter holds the selection, which element keys may change.
     select_param: str | None = None
     amend_keys: tuple[str, ...] = ()
-    # kind="write" 专用:upsert(缺省)| create(只建不改,配幂等键)
+    # write only: upsert (default) | create (create-only, with an idempotency key)
     mode: str = "upsert"
     idempotency_param: str | None = None
-    # 判"是不是同一个请求的重放"要比哪几个字段。空 = 不做幂等,撞上既有的一律 ConflictError。
+    # Fields compared to decide "same request replayed". Empty = no idempotency;
+    # any collision is a ConflictError.
     idempotent_on: tuple[str, ...] = ()
-    # 主键**谁定**:given = 调用方给(goal/project 的 slug),derived = 系统派生
-    # (workitem 的 `wi_<hex>`)。derived 时签名里没有 key 参数 —— 让调用方给一个
-    # 它算不出来的值,只会得到一个假参数。
+    # Who decides the primary key: given = the caller (a slug), derived = the
+    # system (`wi_<hex>`). Under derived the signature has no key parameter —
+    # asking a caller for a value it cannot compute only yields a fake parameter.
     key_source: str = "given"
-    # **宿主注入的参数**,不上工具面:调用者身份 · 请求上下文 · 出处。
-    # 它们在签名里,但反射时不生成参数 —— `created_by_ref` 能被调用方指定,
-    # 就等于能替别人建活,而 owner 是后面所有过滤的根。
+    # Host-injected parameters, kept off the tool surface: caller identity,
+    # request context, provenance. They are in the signature but reflection
+    # generates no parameter — a caller-chosen `created_by_ref` would let anyone
+    # create work on someone else's behalf, and owner is the root of every later
+    # filter.
     injected: tuple[str, ...] = ()
-    # 写族通用:这个写在手面上的**三种可见度**。原来只有前后两档,
-    # 而 workitem 证明了中间那档真实存在(`workitem_cancel` 是注册好的工具,
-    # 但刻意不进 L3 披露包 —— 座舱专属,手不该在阶段档里看见它)。
-    #   tool     注册成工具,进 L3 披露包(缺省)
-    #   hidden   **注册成工具,但不进 L3** —— 有能力、不主动摆在手面前
-    #   internal 只在实现层存在,反射**不注册工具**(façade 底下的 typed 写)
-    # 需要 internal 的场景:一个手写 façade(`team_upsert(scope=...)`)在底下分派到
-    # 两个 typed 写。两个都上工具面就等于给手的 LLM 同一件事两个动词 —— 那正是要压的熵。
+    # Three visibilities on the hand surface, shared by the write family:
+    #   tool     registered as a tool and in the L3 disclosure bundle (default)
+    #   hidden   registered as a tool but not in L3 — available, not advertised
+    #   internal implementation-layer only; reflection registers no tool
+    # `internal` exists for the shape where one hand-written façade dispatches to
+    # two typed writes: surfacing both would give the hand's LLM two verbs for one
+    # thing, which is exactly the entropy being suppressed.
     exposure: str = "tool"
 
     def __post_init__(self):
@@ -145,7 +150,7 @@ class OperationSpec:
         if self.precondition is not None and not isinstance(self.precondition, Precondition):
             raise TypeError("precondition 必须是 Precondition")
 
-        # ── 每种写形态自己的必填项 ────────────────────────────────────────
+        # ── Per-kind required fields ──────────────────────────────────────
         if self.kind == "transition":
             if not (self.state_field and self.to_state):
                 raise ValueError("transition 必须声明 state_field 与 to_state")
@@ -199,10 +204,10 @@ class OperationSpec:
         elif self.mode != "upsert" or self.idempotency_param or self.idempotent_on:
             raise ValueError("mode/idempotency_param/idempotent_on 只对 kind=write 有意义")
 
-    # ── 反射用 ────────────────────────────────────────────────────────────
+    # ── For reflection ────────────────────────────────────────────────────
     @property
     def command_exposure(self):
-        """manifest 里那个 `command_exposure`。只有 `tool` 进 L3。"""
+        """The manifest's `command_exposure`. Only `tool` reaches L3."""
         return "l3" if self.exposure == "tool" else "hidden"
 
     @property
@@ -211,10 +216,9 @@ class OperationSpec:
 
     @property
     def manifest_kind(self):
-        """manifest 里那个 `kind` 字段 —— 比 OperationSpec.kind 细一档。
-
-        对齐既有 manifest 的词汇(`upsert` / `create` / `cas-update` /
-        `terminal-<state>` / `append-<into>`),迁移期不改这些字符串。
+        """The manifest's `kind` field, one notch finer than OperationSpec.kind, using
+        the manifest vocabulary (`upsert` / `create` / `cas-update` /
+        `terminal-<state>` / `append-<into>`).
         """
         if self.kind == "write":
             if self.mode == "create":
@@ -247,7 +251,7 @@ _CURRENT = ContextVar("domain_current_operation", default=None)
 
 
 def current_operation():
-    """当前 `Manager.invoke()` 正在执行的操作;没有则为 None。"""
+    """The operation `Manager.invoke()` is currently executing, or None."""
     return _CURRENT.get()
 
 

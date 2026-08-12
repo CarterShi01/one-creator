@@ -1,7 +1,8 @@
 #!/usr/bin/env python3
-"""`domain/` 基类的**结构闸**(ADR 0103)。
+"""Structural gates over the `domain/` base classes.
 
-守的是那几条「类型系统表达不了、但必须成立」的性质。**纪律必须是断言,不能是注释。**
+Holds the properties the type system cannot express but that must hold. A
+discipline has to be an assertion, not a comment.
 
     python3 domain/ops/selftest_domain_kernel.py
 """
@@ -27,7 +28,7 @@ def chk(label, cond, got=None):
 
 
 def _import_citizens():
-    """把已迁的公民导进来。未迁的不在这里 —— 迁一个加一行。"""
+    """Import the migrated citizens; one line per citizen."""
     loaded = []
     try:
         import goal.manager                                       # noqa: F401
@@ -41,33 +42,33 @@ def main():
     loaded = _import_citizens()
     print("已迁公民:%s" % (loaded or "无"))
 
-    # ── ① 依赖面:声明层不许碰 pydantic / brain-mcp ──────────────────────
+    # ── 1. Dependency surface: no pydantic, no brain-mcp ─────────────────
     banned = ("pydantic", "brain_mcp")
     leaked = [m for m in banned if m in sys.modules]
     chk("声明层没有引入禁用依赖(pydantic / brain-mcp)", not leaked, leaked)
 
-    # ── ② 每个 Citizen 必须有 store 与 key ──────────────────────────────
+    # ── 2. Every Citizen must have a store and a key ─────────────────────
     for name, cls in citizen_registry().items():
         chk("%s 有 store" % name, cls.__store__ is not None)
         chk("%s 有 key" % name, bool(cls.__key__))
         chk("%s 有 key Field 契约" % name, cls.__key_field__ is not None)
 
-    # ── ②b 每个 Document 必须有 store(单例没有 key,②的后两条对它不成立)──
+    # ── 2b. Every Document must have a store; singletons have no key ─────
     from domain import document_registry
     for name, cls in document_registry().items():
         chk("%s(单例文档)有 store" % name, cls.__store__ is not None)
 
-    # ── ③ 每个 Citizen / Document 必须被某个 Manager 拥有 ────────────────
+    # ── 3. Every Citizen / Document must be owned by a Manager ───────────
     owned = {c.__name__ for m in manager_registry().values() for c in m.__owns__}
     for name in (*citizen_registry(), *document_registry()):
         chk("%s 有 manager" % name, name in owned, sorted(owned))
 
-    # ── ④ 方法体不许是 `...` ────────────────────────────────────────────
+    # ── 4. A method body may not be `...` ────────────────────────────────
     for mname, mcls in manager_registry().items():
         for fname, fn in mcls.methods():
             chk("%s.%s 方法体不是 `...`" % (mname, fname), not schema.body_is_ellipsis(fn))
 
-    # ── ⑤ @write 参数里不许出现 write-locked 字段 ───────────────────────
+    # ── 5. No write-locked field among @write's parameters ───────────────
     for mname, mcls in manager_registry().items():
         leaks = schema.write_locked_leaks(mcls)
         chk("%s 的 @write 无 write-locked 泄漏" % mname, not leaks, leaks)
@@ -79,21 +80,22 @@ def main():
                 all(validator.argv and os.path.isfile(os.path.join(REPO, validator.argv[0]))
                     for validator in operation.validators), operation.validators)
 
-    # ── ⑥ 每个 Manager 必须声明 profile 与 domain ───────────────────────
+    # ── 6. Every Manager must declare profile and domain ─────────────────
     for mname, mcls in manager_registry().items():
         chk("%s 声明了 profile" % mname, bool(mcls.__profile__))
         chk("%s 声明了 domain" % mname, bool(mcls.__domain__))
         chk("%s 有 summary(L0 那一行)" % mname, bool(mcls.summary()))
 
-    # ── ⑦ 每个公共方法必须有 docstring(L1/L2 的文案源)─────────────────
+    # ── 7. Every public method needs a docstring: the L1/L2 copy source ──
     for mname, mcls in manager_registry().items():
         for fname, fn in mcls.methods():
             chk("%s.%s 有 docstring" % (mname, fname), bool(schema.summary(fn)))
 
-    # ── ⑧ 主键形状闸与 ingress 的那份必须逐字相同 ───────────────────────
-    #    两份正则(声明层的 KEY_RE / 入境的 SLUG_RE)是有意的重复:
-    #    一个是领域约束,一个是安全边界,住在不同的依赖层。
-    #    **重复必须是断言,不能是注释。**
+    # ── 8. The key-shape regex must match ingress's copy exactly ─────────
+    #    The two regexes (the declaration layer's KEY_RE and ingress's SLUG_RE)
+    #    are a deliberate duplication: one is a domain constraint, the other a
+    #    security boundary, and they live in different dependency layers.
+    #    A duplication has to be an assertion, not a comment.
     from domain.citizen import KEY_RE
     ingress_path = os.path.join(REPO, "brain-mcp", "kernel", "boundary", "ingress.py")
     ingress_src = open(ingress_path, encoding="utf-8").read()
@@ -103,9 +105,10 @@ def main():
         chk("domain.KEY_RE 与 ingress.SLUG_RE 逐字相同",
             KEY_RE.pattern == match.group(1), (KEY_RE.pattern, match.group(1)))
 
-    # ── ⑨ 已退化为委派的 resource 模块不许含 URI 字面量 ─────────────────
-    #    `goal_resources.py` 现在是零逻辑适配器。哪天有人往里塞回一段
-    #    "临时"实现,这条当场红 —— 它守的是「只有一份实现」。
+    # ── 9. Delegating resource modules may hold no URI literal ───────────
+    #    Those modules are zero-logic adapters now. If someone puts a
+    #    "temporary" implementation back in, this goes red: it holds the rule
+    #    that there is exactly one implementation.
     for delegated in (os.path.join(REPO, "brain-mcp", "domains", "goal", "goal_resources.py"),
                       os.path.join(REPO, "brain-mcp", "domains", "project",
                                    "project_resources.py")):
@@ -114,28 +117,27 @@ def main():
         src = open(delegated, encoding="utf-8").read()
         body = "\n".join(ln for ln in src.splitlines()
                          if not ln.lstrip().startswith("#"))
-        body = re.sub(r'""".*?"""', "", body, flags=re.S)          # 去掉 docstring
+        body = re.sub(r'""".*?"""', "", body, flags=re.S)          # strip docstrings
         leaked = re.findall(r'"(?:area|goal|project)://[^"]*"', body)
         chk("%s 已是纯委派(无 URI 字面量)" % os.path.basename(delegated),
             not leaked, leaked)
 
-    # ── ⑩ Manager 抛的异常必须在**边界翻得出来的族**里 ────────────────────
-    #    边界(如 `workitem_api._citizen_code`)按异常族翻错误码:
+    # ── 10. Manager exceptions must be in the family the boundary maps ───
+    #    The boundary maps error codes by exception family:
     #      CitizenNotFound → not-found · ConflictError → conflict
-    #      InvariantError / CitizenError → validation · 其余 → 兜底
-    #    兜底的意思是「服务挂了」,调用方会**盲重试**。所以一条契约拒绝若抛了
-    #    族外的 `ValueError` / 裸 `RuntimeError`,它就从"你传错了"退化成"稍后再试"
-    #    —— 重试多少次都一样。
+    #      InvariantError / CitizenError → validation · anything else → fallback
+    #    The fallback means "the service is down" and callers retry blindly. So a
+    #    contract refusal raising an out-of-family `ValueError` or bare
+    #    `RuntimeError` degrades from "you passed the wrong thing" into "try
+    #    again later" — and no number of retries helps.
     #
-    #    2026-08-10 实测:workitem 的 accept 四道前置 + `_reject_unknown_refs`
-    #    全抛 ValueError,G5 起一直报成 `workitem-runtime-unavailable`。
-    #    这条闸就是为了不再靠人逐个方法读出来。
-    #
-    #    豁免:`_port()` 那种**真的是运行期没接好**的,裸 RuntimeError 正确。
+    #    Exempt: cases like `_port()`, where the runtime really is unwired and a
+    #    bare RuntimeError is correct.
     family_exempt = {"未知端口", "端口未注入"}
-    #    ⚠️ `domain/manager.py` **不算** —— 它是基座(装饰器定义),里面的 TypeError
-    #    是**声明期**错误:`@write` 写错了会在 import 时就炸,永远到不了请求边界。
-    #    把它一起算进来会逼人给声明期错误也套公民异常族,那是把两种东西混成一种。
+    #    `domain/manager.py` is excluded: it is the base (decorator definitions),
+    #    and its TypeErrors are declaration-time errors that blow up at import and
+    #    never reach a request boundary. Including it would force declaration-time
+    #    errors into the citizen exception family, conflating two different things.
     for manager_py in sorted(glob.glob(os.path.join(REPO, "*", "manager.py"))):
         if os.path.basename(os.path.dirname(manager_py)) == "domain":
             continue

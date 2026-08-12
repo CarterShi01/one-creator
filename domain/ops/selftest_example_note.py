@@ -1,37 +1,35 @@
 #!/usr/bin/env python3
-"""**跑得起来的最小例子**:一个公民从声明到面,全部声明 40 行(ADR 0103)。
+"""A runnable minimal example: one citizen from declaration to surface, in 40 lines
+of declaration.
 
     python3 domain/ops/selftest_example_note.py
 
-## 为什么是选测,而不是设计文档里的一段代码块
+A selftest rather than a code block in a design doc, because an example in a doc
+rots — change a base signature and the example never goes red. As a selftest it is
+both the example and the proof that it has not expired.
+`docs/design/citizen-object-model.md` references this file instead of copying it.
 
-文档里的示例会烂 —— 基座改了签名,示例不会红。写成选测,它同时是**例子**
-和**它自己没过期的证据**:基座哪天动了 `@append` 的语义,这里当场红。
-(同 `workitem-ops/selftest_citizen_path.py` 的纪律:结论要么可执行,要么会过期。)
+One `Note` citizen plus four operations. None of the following is hand-written:
 
-设计文档 `docs/design/citizen-object-model.md` 引用本文件,不复制它的代码。
+    · the tool-surface JSON Schema an agent sees ← reflected from fields and types
+    · optimistic concurrency                     ← `precondition=cas(...)`
+    · idempotent append                          ← `@append(identity=...)`
+    · field constraints                          ← `field(minlen=1)`
+    · three classes of declaration error caught at class creation ← Manager gates
 
-## 它演示什么
+Plus two seals: `Note.create` cannot be called directly (it must go through an
+operation declaring `mode="create"`), and manager methods cannot be called
+directly (a write must happen inside the operation context `invoke()` sets up).
 
-一个 `Note` 公民 + 四个操作。**下面这些一行都没手写**:
-
-    · agent 看到的工具面 JSON Schema     ← 从字段声明与类型标注反射
-    · 乐观并发(拿旧 revision 改就冲突)   ← `precondition=cas(...)`
-    · 幂等追加(同一条再追加是 no-op)     ← `@append(identity=...)`
-    · 字段约束(空标题被拒)               ← `field(minlen=1)`
-    · 三类**声明错误在类创建期就炸**      ← Manager 的结构闸
-
-外加两道封装:`Note.create` 不能直调(必须经声明了 `mode="create"` 的操作);
-manager 的方法也不能直调(写必须在 `invoke()` 建立的操作上下文里发生)。
-
-依赖面:stdlib(反射那一段是**可选**的 —— 反射器住在 brain-mcp,声明层不依赖它)。
+stdlib only; the reflection section is optional, since the reflector lives in
+brain-mcp and the declaration layer does not depend on it.
 """
 import contextlib
 import copy
 import os
 import sys
 
-# domain/ops/<本文件> → domain/ops → domain → 仓根。数层数容易错,所以写明每一跳。
+# domain/ops/<this file> → domain/ops → domain → repo root; each hop spelled out.
 REPO = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 if REPO not in sys.path:
     sys.path.insert(0, REPO)
@@ -47,54 +45,54 @@ def chk(label, cond, got=None):
     print(("  ✓ " if cond else "  ✗ ") + label + ("" if cond else "\n      got: %r" % (got,)))
 
 
-# ══ 全部声明:一个公民 + 四个操作 ═════════════════════════════════════════
+# ══ The whole declaration: one citizen and four operations ════════════════
 class Note(Citizen, store=InjectedStore("demo:notes"), key="slug"):
-    """一条便签。"""
+    """One note."""
 
     slug:     str
     title:    str = field(minlen=1)
     status:   str = field(choices=("open", "done"), default="open")
     tags:     list = field(factory=list)
-    comments: list = field(factory=list)                  # 只增不改
+    comments: list = field(factory=list)                  # add-only
     revision: int = field(server_managed=True, default=1)
 
 
 class NoteManager(Manager, owns=[Note], profile="note-keeper", domain="note",
                   manifest={"title": "Notes", "summary": "便签域(示例)",
                             "truth_kind": "declaration-yaml"}):
-    """便签域 —— 本文件的全部"业务代码"。"""
+    """The note domain: all the "business code" in this file."""
 
     @read(address="note://{slug}", name="note", title="One note")
     def note(self, slug: str):
-        """读一条便签。"""
+        """Read one note."""
         return Note.get(slug).to_dict()
 
     @write(target=Note, fields=("title", "tags"), mode="create")
     def note_create(self, slug, title=None, tags=None):
-        """建一条便签。"""
+        """Create a note."""
         return Note.create(slug, {"title": title, "tags": tags}, server={"revision": 1})
 
     @write(target=Note, fields=("title", "tags"),
            precondition=cas("revision", "expected_revision"))
     def note_update(self, slug, title=None, tags=None, expected_revision=None):
-        """改标题与标签(乐观并发)。"""
+        """Change title and tags, under optimistic concurrency."""
         return Note.upsert(slug, {"title": title, "tags": tags}, expected_revision,
                            server={"revision": expected_revision + 1})
 
     @append(target=Note, into="comments", identity=("author", "text"), entries="entries",
             precondition=cas("revision", "expected_revision"))
     def note_comment(self, slug, entries=None, expected_revision=None):
-        """追加评论 —— 只增不改,同一条重复追加是 no-op。"""
+        """Append a comment: add-only, and re-appending the same one is a no-op."""
         return Note.append(slug, entries, expected_revision,
                            bump={"revision": expected_revision + 1})
-# ══ 声明到此为止 ═════════════════════════════════════════════════════════
+# ══ End of declaration ════════════════════════════════════════════════════
 
 
 class _Mem:
-    """内存存储:`InjectedStore` 契约的最小实现。
+    """In-memory store: the minimal implementation of the `InjectedStore` contract.
 
-    真实现见 `brain-mcp/domains/work/workitem_citizen_store.py`(接 `oc.db`)——
-    契约只有五个口,所以换底料不动任何声明。
+    The real one is backed by `oc.db`. The contract has five operations, so
+    swapping the substrate changes no declaration.
     """
 
     label = "demo"
@@ -150,10 +148,11 @@ class M(Manager, owns=[N], profile="p", domain="d", manifest=_M):
 
 
 def _reflected_schema():
-    """`note_update` 的工具面 schema。反射器不可用时回 None —— 那不算失败。
+    """The tool-surface schema for `note_update`. Returns None when the reflector is
+    unavailable, which is not a failure.
 
-    ⚠️ 反射器住在 **brain-mcp**(它是边界,不是声明层)。声明层的依赖面只有
-    stdlib + PyYAML,不该为了跑一个例子把边界拽进来。
+    The reflector lives in brain-mcp, which is the boundary, not the declaration
+    layer; running one example must not drag the boundary in.
     """
     try:
         sys.path.insert(0, os.path.join(REPO, "brain-mcp"))

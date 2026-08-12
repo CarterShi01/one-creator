@@ -1,9 +1,10 @@
 #!/usr/bin/env python3
-"""Domain Manifest 校验门。
+"""Domain manifest validation gate.
 
-`domain.yaml` 是一级资源协议事实源。这个脚本只做静态、无服务依赖的检查:
-路径存在、owner 唯一、已实现 URI 能在 provider/registry 找到、mutation/manager/command
-能追到现有实现。
+`domain.yaml` is the source of truth for the first-class resource protocol. This
+script does static checks only, with no service dependency: paths exist, owners
+are unique, implemented URIs are findable in the provider registry, and every
+mutation/manager/command traces to a real implementation.
 """
 
 from __future__ import annotations
@@ -29,13 +30,10 @@ import catalog_api as capability_api  # noqa: E402
 from domain.operation import WRITE_KINDS as _WRITE_KINDS  # noqa: E402
 
 SCHEMA = REPO / "domain" / "core" / "domain-manifest.schema.json"
-# ADR 0100 ⑨ / brief §4.1 前置 B:memory 与 execution 是 carriers[] 的落点,
-# 协议 §1.2 早已判它们「终态需要自己的 manifest」,本轮补齐(只描述现状,不改行为)。
-# ★ 6 个一级公民 —— 判据:**有 as-code 声明源(`core/`)+ 自己的 manager + 自己的 `*-ops/`**。
-#   2026-08-08(ADR 0101)去掉 memory / execution:那两个顶层目录各只有一份 domain.yaml,
-#   没有 core/ 也没有 *-ops/,是 M2 为了给 carrier 一个落点才建的(commit 22e20e2a)。
-#   它们的 truth 在别处(中心 Memory 文件树 / Hermes kanban),运行期实现在
-#   brain-mcp/domains/{memory,execution}/ —— 那是 ③ 控制面,不是 ① 声明面。
+# The first-class citizens. Criterion: an as-code declaration source (`core/`),
+# its own manager, and its own `*-ops/`. `memory` and `execution` are not on this
+# list: their truth lives elsewhere and their runtime implementations are in
+# brain-mcp/domains/, which is the control plane, not the declaration plane.
 DOMAIN_DIRS = ("team", "project", "goal", "infra", "context", "workitem", "architecture",
                "project-intent")
 HUMAN_CONFIRMATION_MARKERS = ("明确点头", "显式点头", "用户点头", "用户确认", "确认?")
@@ -59,11 +57,11 @@ def _load_json(path: Path):
 
 
 def _schema_registry():
-    """把 context/core/ 下的 *.schema.json 按 `$id` 就地登记,供 manifest 的 $ref 解析。
+    """Register context/core/*.schema.json locally by `$id`, so the manifest's `$ref`
+    resolves.
 
-    manifest schema 用 `$ref` 引 `carrier.schema.json`(ADR 0100 ⑨:条目 schema 的单一
-    真相源在 context/,不在 manifest 里复制一份)。没有这张 registry,`$ref` 会被当成
-    **网络地址**去抓 —— CI 上表现为超时或静默放行,两种都比红更糟。
+    Without this registry a `$ref` is fetched as a network address, which shows up
+    in CI as a timeout or a silent pass — both worse than red.
     """
     from referencing import Registry, Resource            # noqa: PLC0415
 
@@ -182,9 +180,10 @@ def _validate_write_authorities(path: Path, mutation: dict, truth_paths: list[st
         if authority not in KNOWN_WRITE_AUTHORITIES:
             errors.append("%s: mutation %s unknown write authority %s for %s"
                           % (_rel(path), mutation.get("name"), authority, entry))
-        # ★ `as_posix()` 不是 `str()`:后者在 Windows 上出反斜杠,而 domain.yaml 里的
-        #   路径恒为正斜杠 ⇒ 这道闸在任何 Windows 开发机上必红、Linux 上才过。
-        #   声明里的路径是**平台无关的仓内相对路径**,比对也必须平台无关。
+        # `as_posix()`, not `str()`: str yields backslashes on Windows while
+        # domain.yaml paths are always forward slashes, so this gate would fail on
+        # every Windows machine. Declared paths are platform-independent repo
+        # paths, so the comparison must be too.
         if authority == "capability-catalog" and entry != capability_api.CANONICAL.as_posix():
             errors.append("%s: mutation %s capability-catalog authority must target %s, got %s"
                           % (_rel(path), mutation.get("name"),
@@ -210,18 +209,20 @@ def _validate_mutation_validate_after(path: Path, mutation: dict,
     return errors
 
 
-# ── 反射式绑定(ADR 0103)────────────────────────────────────────────────────
+# ── Reflective bindings ─────────────────────────────────────────────────────
 #
-# 已迁的公民不再在 api_binding 里手写 `@mcp.resource("goal://index")` 与
-# `xxx.__name__ = "goal_upsert"` —— 那些字面量搬进了 `<citizen>/manager.py` 的
-# `@read(address=…)` / `@write` 装饰器。
+# Migrated citizens no longer hand-write `@mcp.resource(...)` and `__name__ =`
+# in their api_binding; those literals moved into `@read(address=…)` / `@write`
+# on `<citizen>/manager.py`.
 #
-# 本闸的**意图**没变(manifest 说暴露了什么,现实里就得真暴露),所以做法不是放宽,
-# 是**跟着反射走一跳**:binding 文件里 `reflect.register_*(mcp, GoalManager, …)`
-# 这一句指到哪个 manager 类,就去扫那个类。字面量必须真存在,只是换了个文件。
+# The gate's intent is unchanged — whatever the manifest says is exposed must
+# really be exposed — so instead of relaxing it, it follows the reflection one
+# hop: whichever manager class `reflect.register_*(mcp, …)` points at gets
+# scanned. The literals must still exist, just in another file.
 #
-# 为什么仍是 AST 扫而不是真 import:本模块是裸 `python3` 跑的离线闸
-# (`ops.validate`),import brain-mcp 会把 mcp/pydantic 变成它的依赖。
+# Still an AST scan rather than a real import: this is an offline gate run under
+# a bare `python3`, and importing brain-mcp would make mcp/pydantic dependencies
+# of it.
 
 _REFLECT_REGISTRARS = ("register_tools", "register_resources")
 
@@ -238,7 +239,8 @@ def _constant_names(node):
 
 
 def _reflected_registrations(path_spec: str):
-    """返回 `(manager 模块, registrar, only)`;静态闸与真实注册参数一致。"""
+    """Returns `(manager module, registrar, only)`, matching the real registration
+    arguments."""
     path = REPO / path_spec
     tree = ast.parse(path.read_text(encoding="utf-8"), filename=str(path))
     imported = {}
@@ -284,7 +286,7 @@ def _reflected_registrations(path_spec: str):
     return out
 
 
-# 方法 kind 闭集 —— **唯一来源是基座**。
+# Closed set of method kinds; the base is the only source.
 _TOOL_KINDS = ("read", "compile", *_WRITE_KINDS)
 
 
@@ -293,20 +295,20 @@ def _reflected_manager_modules(path_spec: str) -> set[str]:
 
 
 def _manager_decorated(path_spec: str, *, registrar=None, only=None):
-    """扫一个 `manager.py`,返回 `(工具名集合, resource 地址集合)`。
+    """Scan one `manager.py`, returning `(tool names, resource addresses)`.
 
-    工具名 = **写族四种** / `@compile` / 无 `address=` 的 `@read` 所修饰的方法名
-    (工具名 == 方法名,没有映射表);地址 = `@read(address="…")` 的那个常量。
+    Tool names are the methods decorated by any of the four write kinds,
+    `@compile`, or an `@read` with no `address=` (the tool name *is* the method
+    name; there is no mapping table). Addresses are the `@read(address="…")`
+    constants.
 
-    ⚠️ **kind 闭集从 `domain.operation.WRITE_KINDS` 来,别在这里再抄一份。**
-    这个函数原来写死 `("read", "write", "compile")` —— 写族只认了 `write`,
-    于是 `@transition`/`@append`/`@document` 修饰的方法在闸眼里**不存在**,
-    manifest 声明了它们就红。goal 打样期一条状态机都没有,所以没暴露;
-    lane-b 的 `focus_update` 与 A3 的 `workitem_accept`/`workitem_ledger`
-    会以完全一样的方式撞上(2026-08-10 · handoff 011)。
+    The kind closed set comes from `domain.operation.WRITE_KINDS` — never copy it
+    here. Hardcoding it would make methods decorated by the other write kinds
+    invisible to the gate, so a manifest declaring them would go red.
 
-    `exposure="internal"` 的写**刻意跳过** —— 它按设计就不注册成 MCP 工具
-    (`team_upsert` façade 底下的 typed 写),把它算进"应暴露的工具"会诬告一条红。
+    `exposure="internal"` writes are skipped deliberately: by design they are not
+    registered as MCP tools, and counting them as "should be exposed" would raise
+    a false red.
     """
     path = REPO / path_spec
     if not path.is_file():
@@ -344,7 +346,7 @@ def _manager_decorated(path_spec: str, *, registrar=None, only=None):
 
 
 def _reflected_surface(path_spec: str):
-    """一个 binding 文件经反射暴露出的 `(工具名, resource 地址)`。"""
+    """The `(tool names, resource addresses)` one binding file exposes via reflection."""
     tools, addresses = set(), set()
     for module, registrar, only in _reflected_registrations(path_spec):
         more_tools, more_addresses = _manager_decorated(
@@ -397,7 +399,7 @@ def _binding_tool_names(path_spec: str) -> set[str]:
                     continue
                 if isinstance(node.value, ast.Constant) and isinstance(node.value.value, str):
                     names.add(node.value.value)
-    names |= _reflected_surface(path_spec)[0]           # ADR 0103:跟着反射走一跳
+    names |= _reflected_surface(path_spec)[0]           # follow the reflection one hop
     return names
 
 
@@ -445,13 +447,11 @@ def _validate_mutation_entrypoint(path: Path, mutation: dict) -> list[str]:
         return errors
     if mutation.get("status", "implemented") != "implemented":
         return errors
-    # `command_exposure: hidden` = `@write(exposure="internal")` —— **按设计就不是 MCP 工具**
-    # (lane-a 012 §1 让 `_manager_decorated` 显式跳过了它们)。既然它不上工具面,
-    # 就不能再要求"binding 必须暴露这个工具",否则同一个事实被两条闸给出相反判定。
-    # 2026-08-10 B4 G7 撞到:team 的 role_upsert/resource_upsert 是 internal,
-    # manifest 如实登记了它们(谁能改 truth),这条却因为它们不是工具而红。
-    # 它仍然**必须**有可追溯的实现 —— 那由下面的 `implemented_by` 与
-    # `mutation_contract` 两道守着,没有放松。
+    # `command_exposure: hidden` == `@write(exposure="internal")`, which by design
+    # is not an MCP tool. Since it is not on the tool surface, requiring the
+    # binding to expose it would make two gates rule opposite ways on one fact.
+    # It still must have a traceable implementation — held by `implemented_by` and
+    # `mutation_contract` below, so nothing is relaxed.
     if mutation.get("command_exposure") != "hidden":
         tool_names = _binding_tool_names(str(api_binding))
         if tool not in tool_names:
@@ -468,12 +468,13 @@ _REFLECT_MODULE = "brain-mcp/kernel/boundary/citizen_reflect.py"
 
 
 def _reflect_executes_contract(path_spec: str) -> bool:
-    """反射式绑定的写路径审计闸(ADR 0103)。
+    """Write-path audit gate for reflective bindings.
 
-    反射后 `MUTATION.execute(name, …)` 的第一个参数是**变量**,常量扫描找不到它 ——
-    但审计并没有消失,它集中到了 `reflect.call_write` 一处。
-    所以这里不放宽,而是改盯那一处:binding 走反射 ⇒ `reflect.py` 必须真的
-    经 `mutation_contract` 执行。反射器哪天把审计漏掉,这条照样红。
+    After reflection the first argument to `MUTATION.execute(name, …)` is a
+    variable, so a constant scan cannot find it — but the audit did not disappear,
+    it concentrated in `reflect.call_write`. So this watches that one place
+    instead: a reflective binding requires `reflect.py` to really execute through
+    `mutation_contract`. The day the reflector drops the audit, this goes red.
     """
     if not _reflected_manager_modules(path_spec):
         return False
