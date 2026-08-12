@@ -1,12 +1,15 @@
-"""selftest_card_mailbox — S5/S6/S7:四条边 · 编译器 · 分流器(2026-08-11)。
+"""selftest_card_mailbox — S5/S6/S7: the four edges, the compiler, and the triage router.
 
-考的都是"错了不会报错"的那类语义:
+These all test the class of semantics that fail silently when broken:
 
-  S5  写闸(没租约不许写)· append-only 真的只加不改 · 双投影无交集且并集完整
-  S6  只吃直接依赖 · 可重算 · 手改 INHERITED 被覆盖
-  S7  只问 FINDING · 不做硬门
+  S5  the write gate (no lease means no write), append-only genuinely only appends and never edits,
+      and the two projections have no overlap while their union is complete
+  S6  only consumes direct dependencies, is recomputable, and any hand-edit to INHERITED gets
+      overwritten
+  S7  only asks about FINDING, never acts as a hard gate
 
-需要 `backlog` 二进制(设 `OC_BACKLOG_BIN`);没有则整体跳过并明说。
+Requires the `backlog` binary (set via `OC_BACKLOG_BIN`); the whole file is skipped, with an explicit
+message, if it isn't available.
 """
 import os
 import shutil
@@ -41,16 +44,20 @@ def main():
     os.environ["OC_MEMORY_ROOT"] = tmp
     os.environ["OC_LEASE_DB"] = os.path.join(tmp, "oc.db")
 
-    # ★ 2026-08-11:本文件不经 `app/wiring.py`,端口化之后要自己接两份 ——
-    #   接的实现与线上逐字相同(`app/wiring.py` 那两段),只是接线动作自己做。
-    #   ① execution 只要「一个 unit 住在哪」,不该 import memory 域(结构不变量 2)。
+    # This file doesn't go through `app/wiring.py`, so after the port-based split it has to wire
+    #   up two pieces itself -- the implementations wired here are identical, byte for byte, to
+    #   what `app/wiring.py` wires in production; only the act of wiring is done manually.
+    #   1. execution only needs to know where a unit lives, and must never import the memory domain
+    #      (a structural invariant).
     import memory_space                                        # noqa: PLC0415
     B.register_memory_space(projects=memory_space.projects,
                             units=memory_space.units,
                             unit_dir=memory_space.unit_dir)
-    #   ② work 的卡信箱不该 import execution —— 把那条隐式契约接成显式四格。
-    #   ⚠️ `write_lock` 必须是后端**那一把**锁,不能新建一把:卡信箱的写与后端的写
-    #      要串行,各持各的等于没锁。
+    #   2. work's card mailbox must never import execution -- this wires that implicit contract
+    #      into four explicit ports instead.
+    #      `write_lock` must be the backend's own single lock, never a freshly created one: the
+    #      mailbox's writes and the backend's writes have to serialize against each other, and each
+    #      side holding its own separate lock is equivalent to holding no lock at all.
     M.register_card_backend(get_card=B.get_card,
                             list_cards=B.list_cards,
                             run_cli=B._cli,
@@ -62,7 +69,7 @@ def main():
     a, b, c = g["ids"]
     check("[准备] 三卡图建成", g["ok"], g.get("error"))
 
-    # ── S5 写闸:没租约不许写 ───────────────────────────────────────────────
+    # -- S5 write gate: no write is allowed without a lease ------------------------
     try:
         M.append_finding(P, U, a, H1, 1, "无租约就写")
         check("[S5] ★ 没有租约时拒绝写 FINDING", False)
@@ -83,20 +90,20 @@ def main():
     except M.WriteRefused as e:
         check("[S5] ★ run 被取代后写被拒(迟到的写)", True, str(e)[:40])
 
-    # ── append-only:只加不改 ────────────────────────────────────────────────
+    # -- append-only: only ever appends, never edits --------------------------------
     M.append_finding(P, U, a, H1, 1, "A 的发现二")
     fin = M.edges(P, U, a)["FINDING"]
     check("[S5] ★ FINDING 是 append-only(第一条原样还在)",
           "A 的发现一" in fin and "A 的发现二" in fin, fin.replace("\n", " | "))
 
-    # ── INHERITED 是派生物,手写不了 ────────────────────────────────────────
+    # -- INHERITED is a derived value; it can't be hand-written ---------------------
     try:
         M._gate(P, U, a, H1, 1, "INHERITED")
         check("[S5] ★ INHERITED 手写不了(派生物)", False)
     except M.WriteRefused as e:
         check("[S5] ★ INHERITED 手写不了(派生物)", True, str(e)[:40])
 
-    # ── NOTES 走原生(glue-only:不自己改文件)────────────────────────────────
+    # -- NOTES goes through the native path (glue-only: never edits the file itself) --
     check("[S5] NOTES 走上游原生 --append-notes",
           M.write_notes(P, U, a, H1, 1, "进展一").get("ok"))
     M.write_notes(P, U, a, H1, 1, "进展二")
@@ -104,7 +111,7 @@ def main():
     check("[S5] NOTES 原生 append 生效(两条都在)",
           "进展一" in notes and "进展二" in notes, notes.replace("\n", " | "))
 
-    # ── 双投影:无交集,并集完整 ────────────────────────────────────────────
+    # -- two projections: no overlap, and their union is complete -------------------
     B._cli(P, U, ["task", "edit", str(a), "--ac", "判据一"])
     agent = M.project_for(P, U, a, "agent")
     human = M.project_for(P, U, a, "human")
@@ -115,7 +122,7 @@ def main():
           set(agent) == {"INHERITED", "NOTES"} and set(human) == {"FINDING", "ACCEPTANCE"})
     check("[S5] ACCEPTANCE 读的是原生 AC 块", "判据一" in human["ACCEPTANCE"], human["ACCEPTANCE"])
 
-    # ── S6 编译器 ──────────────────────────────────────────────────────────
+    # -- S6 compiler -----------------------------------------------------------------
     LEASE.acquire(BOARD, b, H1, run_id=2)
     M.append_finding(P, U, b, H1, 2, "B 的发现")
     r = M.compile_inherited(P, U, c)
@@ -128,7 +135,7 @@ def main():
     check("[S6] ★ 只吃直接依赖:A 自己没有依赖 → INHERITED 为空提示",
           M.compile_inherited(P, U, a)["candidates"] == 0)
 
-    # 可重算 + 覆盖手改
+    # recomputable, and overwrites any hand edit
     M.set_inherited(P, U, c, "手工乱写的内容")
     M.compile_inherited(P, U, c)
     inh2 = M.edges(P, U, c)["INHERITED"]
@@ -140,7 +147,8 @@ def main():
     check("[S6] ★ 上游 FINDING 变更后重编译,下游随之更新",
           "B 的发现二(后加的)" in M.edges(P, U, c)["INHERITED"])
 
-    # 可注入编译器（生产上是 LLM；这里证明接缝存在且被真的调用）
+    # injectable compiler (in production this is an LLM; here it just proves the seam exists and is
+# actually invoked)
     called = {}
 
     def fake(card, findings):
@@ -150,7 +158,7 @@ def main():
     check("[S6] ★ 编译器可注入(策略是策略,内核里不放模型)",
           called.get("n") == 2 and M.edges(P, U, c)["INHERITED"] == "只留一条")
 
-    # ── S7 分流器 ──────────────────────────────────────────────────────────
+    # -- S7 triage router --------------------------------------------------------------
     items = M.harvest_list(P, U)
     findings = {i["finding"] for i in items}
     check("[S7] ★ 关单清单只收 FINDING(不收 NOTES/INHERITED/ACCEPTANCE)",
