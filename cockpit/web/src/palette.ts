@@ -4,52 +4,60 @@ import type { UiActionCall } from "../../contract/ui-action.js";
 import { DOMAINS, EDGE, FLOW, GUIDES, type NavKey } from "./nav";
 
 /**
- * 导航目的地索引 —— **座舱唯一不可替代的那件事**。
+ * The navigation destination index — the one thing about the cockpit that
+ * cannot be replaced by anything else.
  *
- * ## 为什么这个文件存在
+ * Why this file exists: the capability to reach any object in the snapshot
+ * already existed, but the entry point was inverted. A fast, static
+ * command-palette index used to cover only a handful of left-column
+ * labels, instant and deterministic, while the full set of hundreds of
+ * destinations was reachable only through a model round trip plus an
+ * "act on my behalf" click. So the highest-frequency intent in the product
+ * — "take me to X" — took the longest path. This file wires the full
+ * index onto the fast index's entry point: the command palette feeds the
+ * action executor directly, zero model, zero quota, zero rate limiting.
  *
- * 能力早就有(`ui.navigate` / `ui.select-object` / `ui.apply-filter` / `ui.reveal-evidence`
- * 能到达快照里的每一个对象),缺的是**入口接反了**:
+ * One index, one executor, three entry points: destinations are enumerated
+ * once here, and execution always goes through the same action executor,
+ * which carries its own closed-set validation and a post-execution URL
+ * re-read for verification. All three entry points — typing into the
+ * palette, asking the assistant, clicking a reference — share this one
+ * path. Navigation is never given a second path, since two paths would
+ * eventually disagree on the same reference, and that is one of the
+ * hardest kinds of distrust to debug.
  *
- * | | 索引大小 | 交互 |
- * |---|---|---|
- * | ⌘P palette(旧) | 11 条静态左栏标签 | ✅ 即时、确定、不花钱 |
- * | `ui.*`(经模型) | 几百个目的地 | ❌ 一次模型往返 + 一次「帮我操作」点击 |
- *
- * 于是产品里**最高频**的意图(「带我去 X」)走了**最长**的路。本文件把大索引接到快索引的
- * 入口上:⌘P 直接喂 `executeUiAction`,零模型、零配额、零 429。
- *
- * ## 一个索引,一个执行器,三个入口
- *
- * 目的地在这里枚举一次;执行永远走 `actions/registry.ts::executeUiAction`(它自带
- * 闭集校验 + 执行后重读 URL 验证)。三个入口 —— 敲 ⌘P / 说给助手 / 点引用 —— 共用这一套。
- * **不给导航造第二条路**:两条路迟早对同一个 ref 给出不同结果,而那是最难查的一类不信任感。
- *
- * ## 身份
- *
- * ADR 0091 之后**目的地索引不按身份收窄** —— 已认证用户之间没有能力差。
- * 用户之间的隔离在**数据**那一侧(私域按 principal 出快照 + 归属行级过滤),
- * 而不是"哪些目的地摆得出来"。
+ * Identity: the destination index is not narrowed by identity —
+ * authenticated users carry no capability difference between them.
+ * Isolation between users lives on the data side (a snapshot scoped by
+ * principal and row-filtered by ownership), not in which destinations
+ * are offered.
  */
 
 export interface Destination {
-  /** 稳定 key,给 React list 用。 */
+  /** A stable key, for React lists. */
   id: string;
-  /** 主标题 —— 用户会读的那行。 */
+  /** The primary title, the line a user actually reads. */
   label: string;
-  /** 右侧灰字:这是什么类别 / 到了会看到什么。 */
+  /** Gray text on the right: what category this is, or what you'll see
+  once there. */
   hint: string;
   /**
-   * 选中后交给 `executeUiAction` 的调用**序列**(按序执行,前一步失败即停)。
+   * The sequence of calls handed to the action executor on selection, run
+   * in order, stopping at the first failure.
    *
-   * 为什么是序列不是单个:`ui.apply-filter` 在执行器里**要求你已经在那个页面上**
-   * (它是「改当前视图的筛选」,不是「跳过去再筛」)。而从 ⌘P 说「去 team 的 health 视角」
-   * 是从任意页面发起的 —— 所以筛选类目的地天然是 navigate + apply-filter 两步。
-   * 拆成序列而不是给执行器加一个「顺便跳过去」的旁路:执行器的每条动作各守各的语义,
-   * 组合发生在**调用方**,不在闸里面。
+   * Why a sequence rather than a single call: applying a filter in the
+   * executor requires already being on that page — it changes the current
+   * view's filter, it does not navigate and then filter. But invoking a
+   * filter destination from the palette can start from any page, so a
+   * filter destination is naturally a navigate step followed by an
+   * apply-filter step. Split into a sequence rather than adding a
+   * "navigate along the way" side channel to the executor: each action in
+   * the executor guards only its own semantics, and composition happens at
+   * the caller, not inside the gate.
    */
   calls: UiActionCall[];
-  /** 排序用:越小越靠前。频道 < 对象 < 筛选 < 证据。 */
+  /** Used for sorting: smaller ranks first. Channels before objects before
+  filters before evidence. */
   rank: number;
 }
 
@@ -62,7 +70,8 @@ const KIND_LABEL: Record<string, string> = {
   infra: "基础设施",
 };
 
-/** 快照里全部可选中对象 —— 与 `actions/registry.ts::exists()` 覆盖同一批,别只列一半。 */
+/** Every selectable object in the snapshot — must cover the exact same
+ set as the executor's own existence check, never only half of it. */
 function objectDestinations(snapshot: CockpitSnapshot): Destination[] {
   const out: Destination[] = [];
   const push = (kind: string, id: string, label: string): void => {
@@ -90,14 +99,16 @@ function objectDestinations(snapshot: CockpitSnapshot): Destination[] {
   return out;
 }
 
-/** 枚举型筛选的全部 (view,key,value) —— 由 `contract/page-filters.ts` 单源吐出。 */
+/** Every enumerable filter's (view, key, value) triple, emitted from the
+ single source of truth for page filters. */
 function filterDestinations(): Destination[] {
   return enumerablePageFilters().map(({ view, key, value, what }) => ({
     id: `filter:${view}.${key}=${value}`,
     label: `${view} · ${key}=${value}`,
     hint: what,
     calls: [
-      // 先到那一页,再落筛选 —— 见 `Destination.calls` 的注释。
+      // navigate to the page first, then apply the filter — see the
+      // Destination.calls comment
       { id: "ui.navigate", params: { view: view as NavKey } },
       { id: "ui.apply-filter", params: { view, key, value } },
     ],
@@ -124,10 +135,12 @@ export function buildDestinations(snapshot: CockpitSnapshot): Destination[] {
 }
 
 /**
- * 匹配 —— 刻意**只做子串**,不做模糊。
+ * Matching is deliberately substring-only, never fuzzy.
  *
- * 模糊匹配在几百个候选上会把不相关的东西排到前面,而导航的信任契约是
- * 「我打了什么就该出现什么」。宁可少召回,不可乱排序。
+ * Fuzzy matching against hundreds of candidates would rank unrelated
+ * results above relevant ones, breaking navigation's trust contract:
+ * what you typed should be what shows up. Better to recall less than to
+ * rank wrong.
  */
 export function matchDestinations(all: Destination[], query: string, limit = 40): Destination[] {
   const q = query.trim().toLowerCase();
@@ -138,7 +151,8 @@ export function matchDestinations(all: Destination[], query: string, limit = 40)
   return hit.sort((a, b) => a.rank - b.rank || a.label.localeCompare(b.label)).slice(0, limit);
 }
 
-/** 供自检:目的地总数与分类计数(e2e / smoke 断言用)。 */
+/** For self-checking: total destination count and per-category counts,
+ used by e2e and smoke assertions. */
 export function destinationStats(all: Destination[]): Record<string, number> {
   return {
     total: all.length,
