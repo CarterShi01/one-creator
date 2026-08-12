@@ -1,21 +1,22 @@
-"""Team 的能力目录读写门(skill / mcp / cc-plugin / command / hook)。
+"""The read/write gate for team's capability catalog (skill / mcp / cc-plugin /
+command / hook).
 
-真相源 `team/core/catalog.yaml` —— 122 条**角色装备**的统一注册表。
+The source of truth is `team/core/catalog.yaml`: a unified registry of role
+equipment.
 
-## 为什么它在 team 而不是自己一个顶层(ADR 0101,2026-08-08)
+It lives in team rather than its own top-level domain. It once had one — the
+reasoning was that it nominally belonged to team while in fact registering the
+whole system — but that half-built scaffold (only core plus api, no domain.yaml,
+no *-ops, its manager just being team-builder) showed it was never an independent
+citizen, only part of team pulled out. The criterion for a first-class citizen is
+an as-code declaration source, its own manager, and its own governance toolbox;
+the split-off version had exactly one of the three.
 
-它曾短暂住过 `capability/`(ADR 0099 从 team 拆出),理由是「名义上属于 Team、事实上
-登记了全系统」。六轴模型给了它反驳:**⑥ 治理面说「一级公民资源管理就是 team 的 meta role」**
-—— team 管全系统的装备不是越权,那正是它的职责。而 `capability/` 那半套骨架
-(只有 core + api、没有 domain.yaml、没有 *-ops、manager 就是 team-builder)
-说明它从来不是一个独立公民,只是 team 的一部分被搬了出去。
-
-判据:**一级公民 = 有 as-code 声明源 + 自己的 manager + 自己的治理工具箱。**
-capability 三条只占第一条。
-
-⚠️ 2026-08-08:旧路径的兼容回落已删。它当初是为「catalog 搬去 capability/」那次迁移留的
-过渡,而现在 catalog 就住 `team/core/` —— 回落指向的是同一个目录下一个不存在的旧文件名,
-留着只会让 `selftest_restructured_paths` 恒红,且掩盖真正的缺文件。
+The legacy path's compatibility fallback is removed: it existed only for the
+migration to the separate domain, and with the catalog living in `team/core/`
+again, the fallback pointed at a filename that no longer exists in that same
+directory — keeping it would make `selftest_restructured_paths` permanently red
+and hide a genuine missing file.
 """
 from __future__ import annotations
 

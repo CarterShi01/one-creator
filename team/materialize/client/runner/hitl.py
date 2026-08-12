@@ -1,25 +1,23 @@
 #!/usr/bin/env python3
-"""runner/hitl.py — 把 ACP 的待人请求**交给大脑**投影,不在这里拼格式。
+"""Hand a human-in-the-loop ACP request to the brain to project, without composing
+the format here.
 
-## 为什么这个文件比改造前薄得多
+Composing the marker and JSON itself, and calling the board comment and signal
+tools directly, once left the format living in a runner-private module that
+nothing on the cockpit side recognized, with the pending → resolved state
+transition never actually implemented. That broke the invariant that there is
+exactly one source of truth (the Backlog Card comment) with exactly two
+interaction trigger points — the hands, and the cockpit.
 
-改造前它自己拼 `OC_HITL_REQUEST` marker + JSON、自己 `kanban_comment` + `work_signal`。
-后果是**格式住在 runner 私有模块里**:座舱侧没有任何东西认识它,
-而 `pending → resolved` 的状态判定压根没实现(只写在 `/next` 的提示词里)。
-那破了创始人 2026-08-06 定的不变式:
+Now the runner only describes the request (the question, options, and a resume
+handle) through one `work_signal` call, and the format plus the state machine
+live entirely on the brain side. One implementation, two surfaces reading the
+same thing.
 
-> **真相源只有一个(Storage Work Unit 的 Backlog Card comment);交互触发点有两个 —— 各种手,以及 oc-cockpit。**
-
-现在:runner 只**描述**这条请求(问题、选项、续跑句柄),
-`work_signal(sig="blocked", question=…)` 一次调用,格式与状态机全在大脑侧
-(`brain-mcp/domains/execution/pending.py`)。**一份实现,两个面读同一份。**
-
-## 形状照抄 ACP
-
-`session/request_permission` 的 `options: [{optionId, name, kind}]` 原样带走,
-`kind ∈ allow_once|allow_always|reject_once|reject_always`。
-runner **不翻译**它 —— 翻成 Hermes Gateway 的 `once/deny` 是大脑侧 relay 那一层的事,
-在这里翻会变成第二个翻译点。
+The shape is copied straight from ACP: `options` travels unchanged, and the
+runner does not translate it — translating into the Hermes Gateway's own
+vocabulary belongs to the brain-side relay layer, and doing it here would create
+a second translation point.
 """
 from __future__ import annotations
 
@@ -32,7 +30,8 @@ def _payload(event):
 
 
 def _options(payload):
-    """取 ACP 的 options;拿不到就交空,由大脑侧套默认闭集(默认只有一处)。"""
+    """Take ACP's options; empty when absent, so the brain side applies the default
+    closed set — kept in exactly one place."""
     out = []
     for raw in (payload.get("options") or []):
         if not isinstance(raw, dict):
@@ -47,10 +46,11 @@ def _options(payload):
 
 
 def request_from_event(event, *, gateway_run_id, card):
-    """ACP 事件 → `work_signal` 的结构化待人项入参。
+    """An ACP event → the structured pending-item arguments for `work_signal`.
 
-    `kind` 只有两类(与大脑侧一致,也与 ACP 一致 —— ACP 没有独立的 clarify RPC):
-    `permission` = `session/request_permission`;`input` = 一轮结束等用户说话。
+    `kind` has exactly two values, matching both the brain side and ACP itself,
+    which has no separate clarify RPC: `permission` for a permission request,
+    `input` for a turn ending while waiting on the user.
     """
     payload = _payload(event)
     etype = str(event.get("type") or payload.get("type") or "")
@@ -69,14 +69,15 @@ def request_from_event(event, *, gateway_run_id, card):
         "options": _options(payload),
         "tool_call": tool_call if isinstance(tool_call, dict) else {},
         "source": "acp",
-        # 不透明续跑句柄:大脑侧 relay 用它判断 live run 还在不在、往哪 respond。
+        # an opaque resume handle the brain-side relay uses to tell whether the live
+        # run still exists and where to respond
         "resume": {"gateway_run_id": str(gateway_run_id or ""),
                    "request_id": str(request_id or "")},
     }
 
 
 def project(mcp, card, request):
-    """一次 `work_signal` 落地。**不再自己写 comment** —— 见模块 docstring。"""
+    """One `work_signal` call. No comment is written here; see the module docstring."""
     return mcp.call("work_signal", {
         "task_id": card.get("id"),
         "run_id": card.get("run_id"),

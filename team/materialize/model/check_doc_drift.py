@@ -1,33 +1,35 @@
 #!/usr/bin/env python3
-"""check_doc_drift.py — 设计文档↔现实一致性闸(防"声明↔现实漂移",ADR 0036)。
+"""A design-doc-vs-reality consistency gate.
 
-被删/改名的件不该再被【活跃设计文档】当**当前真相**写。规则:
-  · 扫描固定的活跃真相文档(下方 ACTIVE_DOCS),不扫 ADR(冻结决策档)/ 已归档 plan / research(历史档)。
-  · 任一行提到 DENY 里的已删件名 → 红,**除非**该行带迁移/历史标记(MARKERS:ADR 0036 / 旧 / 合一 / 取代 / 归档 / 决策史 / landed / superseded)。
-非零退出 = 漂移。CI(team-roster-validate)在改 team/docs 时跑。
+A deleted or renamed thing must not still be written as current truth by an
+active design doc. Only fixed active-truth docs are scanned, never ADRs (frozen
+decision records) or archived plans/research (history). Any line naming a deleted
+item is red, unless it carries a migration/historical marker.
 
-用法:python3 team/materialize/model/check_doc_drift.py
+Non-zero exit means drift; CI runs it whenever team/docs change.
+
+Usage: python3 team/materialize/model/check_doc_drift.py
 """
 import os
 import sys
 
 HERE = os.path.dirname(os.path.abspath(__file__))
-_TEAM = HERE                                     # 向上找 team/(深度无关:materialize/model/ 下)
+_TEAM = HERE                                     # walk up to team/, depth-independent
 while os.path.basename(_TEAM) != "team" and _TEAM != os.path.dirname(_TEAM):
     _TEAM = os.path.dirname(_TEAM)
-ROOT = os.path.dirname(_TEAM)   # repo 根 = team/ 的上一级
+ROOT = os.path.dirname(_TEAM)   # the repo root, one level above team/
 
-# 已删/改名的件(ADR 0036 三表合一 + projector 改名;ADR 0034 capability-scope 退役);出现在活跃文档=漂移。
+# Deleted or renamed things; appearing in an active doc is drift.
 DENY = ["tools.yaml", "capability-descriptions.yaml", "bridge/plugins.yaml", "capability_projector",
         "hermes-patches", "scripts/up.sh", "scripts/ensure-api-server", "scripts/notebook",
-        "scripts/lark-refresh", "scripts/notion-import", "docker/hermes-agent", "docker/hermes-webui",  # ADR 0058 迁 infra/
+        "scripts/lark-refresh", "scripts/notion-import", "docker/hermes-agent", "docker/hermes-webui",  # moved to infra/
         "capability-scope.yaml", "capability_scope.py"]
 
-# 允许标记:带这些的行=历史/迁移语境,不算漂移。
+# Markers permitted on a line: historical/migration context, not drift.
 MARKERS = ["ADR 0036", "0036", "ADR 0034", "0034", "旧", "合一", "合并", "取代", "归档", "决策史",
            "landed", "superseded", "已落地", "已退役", "退役", "原 "]
 
-# 只扫这些"活跃真相源"文档(相对 repo 根)。
+# Only these active-truth docs are scanned, relative to the repo root.
 ACTIVE_DOCS = [
     "docs/design/team-meta-model.md",
     "docs/design/platform-projection.md",
@@ -35,7 +37,7 @@ ACTIVE_DOCS = [
     "docs/design/team-roster.md",
     "team/README.md",
     "team/docs/HANDS.md",
-    # team-ops / team-builder 操作面也是活跃真相源(此前漂移未被守卫,2026-06-21 纳入)
+    # the team-ops / team-builder operating surface is active truth too
     "team/team-ops/methodology/STEWARDSHIP.md",
     "team/core/skills/team-ops-lifecycle.md",
     "team/core/roles/team-builder.md",

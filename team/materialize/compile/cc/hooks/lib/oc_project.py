@@ -1,24 +1,29 @@
 #!/usr/bin/env python3
-"""oc_project.py — 「这是不是一个 OC 项目」+「slug 是什么」的唯一判据(锚驱动)。
+"""The single, anchor-driven criterion for "is this an OC project" plus "what is its
+slug".
 
-手侧 hook / 门(oc-gate、squad_gate…)共用这一份(DRY:一个判据)。设计:docs/design/onboarding.md §3。
+Every hand-side hook and gate shares this one implementation. opt-in truth is the
+anchor existing (or an explicit env override): an `.oc/project` anchor or a
+non-empty `OC_PROJECT` means it is an OC project and the slug comes from it;
+neither present means it is not, the slug is empty, and gates hard-silence or
+deny.
 
-**opt-in 真相 = 锚存在**(或 OC_PROJECT env 显式):
-  - 有 `.oc/project` 锚,或 `OC_PROJECT` 非空 → 是 OC 项目;slug 取之。
-  - 都没有 → **不是** OC 项目(slug=""),门一律硬静默 / deny。
-
-**绝不回落 git-remote / basename。** 那是 ADR 0004 脑侧 registry 的 slug 解析(`brain-mcp/project.py`),
-不是手侧 opt-in 判据。在门里回落会让"没接入的目录"凭目录名/仓名撞上已接入 slug → 误激活 hook、
-漏别人的 squad(docs/design/onboarding.md §6 软隔离漏洞)。手侧判据只认显式锚 / 显式 env。
+Never falls back to git-remote or basename — that is brain-side registry
+resolution, not a hand-side opt-in criterion. Falling back here would let an
+onboarded directory's name collide with an already-onboarded slug, misfiring
+hooks and leaking someone else's squad. The hand-side criterion recognizes only
+an explicit anchor or explicit env.
 """
 import os
 
-# 唯一锚 = `.oc/project`(目录形式,内容一行 slug)。旧扁平 `.oc-project` 已全仓退役,不再读。
+# The only anchor is `.oc/project` (a directory, containing one line: the slug).
+# The old flat `.oc-project` is retired and no longer read.
 _ANCHOR = os.path.join(".oc", "project")
 
 
 def _read_anchor(d):
-    """读锚:首个非空、非注释行 = slug。读不到返回 ""。"""
+    """Read the anchor: the first non-empty, non-comment line is the slug. Absent
+    returns ""."""
     try:
         with open(os.path.join(d, _ANCHOR), encoding="utf-8") as f:
             for line in f:
@@ -31,7 +36,8 @@ def _read_anchor(d):
 
 
 def oc_slug(cwd=None):
-    """OC 项目 slug:OC_PROJECT env > 锚内容 > ""(空 = 非 OC 项目)。无 git-remote / basename 回落。"""
+    """The OC project slug: env override, then the anchor, then "" (empty means not an
+    OC project). No git-remote or basename fallback."""
     env = os.environ.get("OC_PROJECT", "").strip()
     if env:
         return env
@@ -40,13 +46,16 @@ def oc_slug(cwd=None):
 
 
 def is_oc_project(cwd=None):
-    """是不是 OC 项目 = 有锚 或 OC_PROJECT env 显式(= oc_slug 非空)。"""
+    """Whether this is an OC project: an anchor or explicit env, i.e. oc_slug is
+    non-empty."""
     return bool(oc_slug(cwd))
 
 
 def oc_dir(slug, cwd=None):
-    """当前 cwd 的 `.oc/` 目录 —— **仅当其锚内容 == slug**(防 OC_PROJECT env 覆盖时写错别项目的 .oc/)。
-    ADR 0041:per-project OC 缓存(squad/gate/board-seen/team)统一住 `<repo>/.oc/`(可弃、从脑重生成)。
-    返回 `.oc/` 路径,或 None(无匹配锚 → 调用方跳过/兜底,绝不破坏)。与 squad_gate/squad-sync 同款判据。"""
+    """The current directory's `.oc/`, only when its anchor equals the slug — an env
+    override must not write into a different project's `.oc/`. Per-project OC
+    caches live under `<repo>/.oc/`, disposable and regenerated from the brain.
+    Returns the path, or None when there is no matching anchor, so a caller skips
+    rather than breaking anything. The same criterion as squad_gate/squad-sync."""
     base = (cwd or os.getcwd()).rstrip("/") or "/"
     return os.path.join(base, ".oc") if (slug and _read_anchor(base) == slug) else None
