@@ -1,35 +1,48 @@
-"""brain-mcp · native/memory/bm_engine —— Memory 索引引擎的**唯一** import 站点。
+"""brain-mcp - native/memory/bm_engine: the single import site for the
+memory indexing engine.
 
-设计见 [`docs/design/memory-plane.md`](../../../docs/design/memory-plane.md) §5。
+## Why this is a port rather than calling the underlying engine directly
 
-## 为什么是一个 port 而不是直接调 Basic Memory
+The memory-plane design's own criterion is that markdown is the source
+of truth and an index is a derived artifact. The consequence: swapping
+the engine means rebuilding an index, never migrating data. For that to
+hold true in code, the engine has to be a swappable backend, never an
+import scattered across the business layer.
 
-`memory-plane.md` 立的判据是「**markdown 是真相源,索引是派生的**」。推论:
-**换引擎 = 重建索引,不是数据迁移**。要让这条在代码里成立,引擎就必须是一个可换的后端,
-而不是散落在业务层的 import。
+So this module is the only place in all of OC that knows about the
+engine at all — the same discipline already applied to a native module
+owning the kanban database and a store module owning the shared
+database.
 
-于是本模块是全 OC 唯一认识引擎的地方 —— 与 `hermes_native` 收口 `kanban_db`、
-`oc_store` 收口 `oc.db` 同一条纪律(ADR 0033)。
+## Two backends, one interface
 
-## 两个后端,一个接口
-
-| 后端 | 何时用 | 检索能力 |
+| backend | used when | search capability |
 |---|---|---|
-| `BasicMemoryEngine` | 装了 `basic-memory` 且 `OC_MEMORY_ENGINE != "fs"` | FTS5 + 向量混排 + wikilink 遍历 |
-| `FilesystemEngine` | 兜底(裸 host / 引擎未装 / 显式关掉) | 朴素全文扫描 |
+| the real engine backend | the engine package is installed and not explicitly disabled | full-text search plus vector hybrid ranking plus wikilink traversal |
+| a filesystem backend | the fallback — a bare host, the engine not installed, or explicitly turned off | plain full-text scanning |
 
-**兜底不是降级凑合,是设计的一部分**:`storage-plane.md` 的「可用性不做乘法」——
-索引挂了不该让"读一篇已知地址的文档"这件事也挂掉。而按地址取整篇(③a,约 90% 的用量)
-根本不需要索引。
+The fallback isn't a degraded compromise, it's part of the design: the
+storage-plane design's own rule that availability doesn't multiply — a
+broken index shouldn't be able to take down "read a document at a known
+address" too. And fetching a whole document by address, roughly 90% of
+real usage, needs no index at all.
 
-## 三条边界(memory-plane.md §5,逐条对应)
+## Three boundaries, each corresponding directly to the memory-plane design
 
-1. **引擎只被 brain-mcp 消费** —— 它没有租户模型,直连它的客户端能读全部。
-   归属闸在 `memory_center`,不在这里。本模块**不认识 principal**,这是刻意的:
-   一个不认识身份的层不可能"忘了判身份"。
-2. **所有写经本模块** —— 不是因为竞态(M0 证伪了那条,见 `BasicMemoryEngine` docstring),
-   而是因为**写路径只有一处**才谈得上"换引擎是一处改动"。
-3. **只取存储/索引/链接能力**,不取它的 observation 类型系统(OC 文种闭集唯一)。
+1. The engine is consumed only by brain-mcp — it has no tenant model of
+   its own, and a client connecting to it directly can read everything.
+   The ownership gate lives in a sibling module, not here. This module
+   deliberately has no notion of a principal at all: a layer with no
+   concept of identity can never "forget" to check it.
+2. Every write goes through this module — not because of a race
+   condition (a real benchmark disproved that concern, see the engine
+   backend's own docstring below), but because having exactly one write
+   path is the only way "swapping the engine is a single change"
+   remains true.
+3. Only storage, indexing, and linking capability is used from the
+   underlying engine — never its own observation type system, since OC
+   already has a single closed set of document types.
+
 """
 import io
 import json
@@ -43,17 +56,21 @@ _ENGINE = None
 
 
 class EngineUnavailable(RuntimeError):
-    """引擎装了但起不来 —— 部署故障,**响亮报**,不静默退回兜底。
+    """Raised when the engine is installed but won't start — a deployment
+    failure, reported loudly, never silently falling back.
 
-    ⚠️ 「没装」与「装了但坏了」必须分开:前者是配置,后者是故障。
-    静默把后者当前者,就会出现"索引悄悄没了但一切看起来正常"。
+    "Not installed" and "installed but broken" must stay distinct: the
+    first is configuration, the second is a failure. Silently treating
+    the second as the first would produce "the index is quietly gone
+    but everything still looks fine."
     """
 
 
-# ── 兜底:文件系统 ───────────────────────────────────────────────────────────
+# fallback: the filesystem backend
 
 class FilesystemEngine:
-    """无索引后端:写 = 原子落盘;搜 = 朴素扫描。**永远可用。**"""
+    """A backend with no index: a write is an atomic disk write; a search
+is a plain scan. Always available."""
 
     name = "fs"
 
@@ -90,7 +107,8 @@ class FilesystemEngine:
                     "excerpt": text[start:position + 160].replace("\n", " "),
                     "owner": SPACE.read_frontmatter(full).get("owner", ""),
                 })
-                if len(hits) >= limit * 4:      # 多取一些,交给上层按可见性再筛
+                if len(hits) >= limit * 4:      # fetches extra, leaving
+                # the caller to filter further by visibility
                     break
         return hits[:limit]
 
@@ -106,23 +124,32 @@ class FilesystemEngine:
 # ── Basic Memory ─────────────────────────────────────────────────────────────
 
 class BasicMemoryEngine(FilesystemEngine):
-    """Basic Memory 后端。
+    """The engine backend.
 
-    ## M0 实测结论(2026-08-07,basic-memory 0.22.1)改了边界二
+    ## A real benchmark against the underlying engine changed boundary two
 
-    设计初稿押在「所有写经它的 API,否则索引竞态」。实测**两条都不成立**:
+    The initial design bet on "every write must go through its own API,
+    otherwise the index races." A real benchmark found neither half of
+    that concern held:
 
-    1. **它自己会对账。** 每次 CLI 调用带一次 sync;外部直接改文件后不 reindex,
-       `search-notes` 也能查到新内容。所以"OC 写文件"不会产生静默漂移。
-    2. **但 `bm reindex` 有 ~8.5s 固定开销**(onnxruntime + 向量模型加载),
-       与条目数几乎无关。**在写路径上每次同步调它是不可接受的。**
+    1. it self-reconciles. Every CLI call carries its own sync pass, and
+       even after a file is changed directly from outside it, a search
+       still finds the new content without an explicit reindex. So OC
+       writing files directly never produces silent drift.
+    2. but a reindex carries roughly 8.5 seconds of fixed overhead — a
+       runtime plus a vector model loading — almost independent of entry
+       count. Calling it synchronously on every write is unacceptable.
 
-    于是形态定为:**写走文件(OC 原子落盘,与兜底同一实现),索引异步/批量**。
-    索引落后是**可见且可重跑**的(`bm status` 会说 `+N new`),不是不确定的竞态。
+    So the shape settled on: writes go straight to file, using the same
+    atomic-write implementation the fallback backend uses; indexing runs
+    asynchronously, in batches. A lagging index is visible and rerunnable
+    on demand, not an uncertain race condition.
 
-    ⚠️ 还有一条要知道:**它会写回文件** —— 往 frontmatter 注入 `permalink:` 键。
-       OC 的四个键(doc/tier/owner/workitem_ref)逐字保留,但 git 会看到引擎产生的 churn。
-       这是已知代价,不是故障。
+    One more thing worth knowing: the engine writes back into the file
+    itself, injecting a permalink key into the frontmatter. OC's own
+    four keys — document type, tier, owner, and work-item ref — are all
+    preserved unchanged, but git will see the churn the engine produces.
+    This is a known cost, not a malfunction.
     """
 
     name = "basic-memory"
@@ -141,26 +168,32 @@ class BasicMemoryEngine(FilesystemEngine):
         return done
 
     def write(self, path, text):
-        """原子落盘。**不在这里 reindex** —— 见类 docstring 第 2 条(8.5s 固定开销)。
+        """Writes to disk atomically. Never reindexes here — see the class
+        docstring's second point above, the fixed ~8.5-second overhead.
 
-        索引由 `reindex()` 异步/批量推进;落后是可见的(`bm status` 报 `+N new`)。
+        Indexing is advanced separately, asynchronously and in batches;
+        a lagging index is visible on demand.
         """
         return dict(super().write(path, text), engine=self.name)
 
     def reindex(self, projects=None):
-        """★ 命令是 `reindex`,不是 `sync` —— 0.22.1 没有 `bm sync`(M0 实测)。"""
+        """The command is reindex, not sync — the installed version has no sync
+command at all, confirmed by direct testing."""
         done = self._run("reindex", timeout=600)
         return {"engine": self.name, "ok": done.returncode == 0,
                 "stderr": (done.stderr or "")[-500:]}
 
     def search(self, query, projects, limit=20):
-        """★ 命令是 `tool search-notes <query>`(位置参数),不是 `tools search --query`。
+        """The command takes the query as a positional argument, not a flag.
 
-        输出是 JSON,取 `results[].file_path` —— 比从文本里正则抠 ref 稳。
+        Output is JSON; the file path is read directly from each
+        result's own field — more reliable than regex-extracting a ref
+        out of free text.
         """
         done = self._run("tool", "search-notes", str(query or ""))
         if done.returncode != 0:
-            # 索引查不了 ≠ 没有结果。退回朴素扫描,并把降级标出来。
+            # an unqueryable index doesn't mean no results exist —
+            # falls back to a plain scan, and marks the degradation explicitly
             hits = super().search(query, projects, limit=limit)
             for hit in hits:
                 hit["degraded"] = True
@@ -175,11 +208,14 @@ class BasicMemoryEngine(FilesystemEngine):
 
 
 def _parse_hits(stdout, projects, limit):
-    """引擎 JSON → 统一 hit 形状。**认不出的条目跳过,不塞占位** —— 半个结果比没有更误导。
+    """Converts the engine's own JSON into a unified hit shape. An
+    unrecognized entry is skipped, never filled with a placeholder — a
+    half-formed result is more misleading than none at all.
 
-    M0 实测:`bm tool search-notes <query>` 出 JSON,每条带
-    `file_path`(相对 Memory 根,形如 `one-creator/wi_x-slug/context/spec.md`)。
-    首段即 project —— 据此做可见性过滤。**用结构化字段,不从文本里正则抠 ref**。
+    Confirmed by direct testing: each result carries its own file path,
+    relative to the memory root. Its first path segment is the project
+    — visibility filtering is done against that directly. Structured
+    fields are used throughout, never a regex pulled out of free text.
     """
     try:
         payload = json.loads(stdout or "{}")
@@ -200,10 +236,11 @@ def _parse_hits(stdout, projects, limit):
     return hits
 
 
-# ── 选后端 ───────────────────────────────────────────────────────────────────
+# backend selection
 
 def available():
-    """引擎装没装。**不抛** —— 探测失败按"没装"处理,起不来才抛(见 EngineUnavailable)。"""
+    """Whether the engine is installed. Never raises — a failed probe is
+treated as "not installed"; only a failure to actually start raises."""
     if os.environ.get("OC_MEMORY_ENGINE") == "fs":
         return False
     binary = os.environ.get("OC_BM_BINARY") or "bm"
@@ -216,7 +253,8 @@ def available():
 
 
 def engine(force=None):
-    """当前后端(进程内缓存)。`force` ∈ {"fs", "basic-memory"} 只给测试用。"""
+    """The current backend, cached within this process. force accepts
+either backend name and exists only for tests to use."""
     global _ENGINE
     if force is not None:
         return FilesystemEngine() if force == "fs" else BasicMemoryEngine()
@@ -226,7 +264,7 @@ def engine(force=None):
 
 
 def reset():
-    """清后端缓存 —— 只给测试用。"""
+    """Clears the cached backend — exists only for tests to use."""
     global _ENGINE
     _ENGINE = None
 
