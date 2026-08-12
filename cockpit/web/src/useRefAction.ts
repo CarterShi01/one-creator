@@ -4,14 +4,19 @@ import { useToast } from "./toast";
 import type { Ref } from "./types";
 
 /**
- * "到达现场"这个动作的唯一实现。
+ * The single implementation of "go to the scene."
  *
- * 它被两处用:消息卡上的一等按钮,和决策队列里的 Enter 键。两处必须**做同一件事** ——
- * 键盘与鼠标给出不同结果是控制台里最难查的一类不信任感来源。
+ * Used in two places: the message card's primary button, and the decision
+ * queue's Enter key. Both must do exactly the same thing — keyboard and
+ * mouse giving different results is one of the hardest kinds of distrust
+ * to debug in a console.
  *
- * 语义分两种(见 refs.ts):可导航的开新窗;语义引用则复制标识符并说清它能拿去干什么。
- * 后者不是降级方案 —— 公网座舱本来就只读、只指路,把标识符递到手上就是这里能做的全部,
- * 那就把它做成一个明确的动作,而不是一个坏掉的链接。
+ * Two behaviors, depending on the reference: a navigable one opens a new
+ * window; a semantic reference copies the identifier and states plainly
+ * what it can be used for. The latter isn't a fallback — the public
+ * cockpit is read-only and its whole job is pointing the way, so handing
+ * over the identifier is the entire thing this can do here, and it's made
+ * into a clear action rather than a broken link.
  */
 export function useRefAction(target: Ref): {
   navigable: boolean;
