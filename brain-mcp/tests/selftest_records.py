@@ -143,10 +143,14 @@ def main():
         ambiguous_approval = True
     check("approval_prepare 拒绝同时传 confirmation_id 与 draft payload", ambiguous_approval)
 
-    # 损坏注入(ADR 0097 后改写):真相源从 JSONL 文件变成 oc.db 的一行,注入点跟着变 ——
-    # 被守的性质一个字没变:一条坏的必须让**返回的那一页**整体失败,不能悄悄吞掉证据。
-    # (list_() 现在只校验返回页,不再是整本账 —— 见 records_tools 模块 docstring,
-    #  所以这里注入的坏行必须落在会被 limit 覆盖的最新几行内,才测得到。)
+    # Corruption injection (rewritten after the source of truth moved from a
+    # JSONL file to a row in oc.db, so the injection point moved with it) --
+    # the property being guarded hasn't changed at all: one bad row must make
+    # the **entire returned page** fail, never silently swallow the evidence.
+    # (list_() now only validates the returned page, not the whole ledger --
+    #  see the records_tools module docstring -- so the bad row injected here
+    #  must land within the most recent rows covered by limit, or the test
+    #  won't catch it.)
     with S.connect_closing(os.environ["OC_RECORDS_DB"]) as conn:
         with S.txn(conn):
             conn.execute(
@@ -161,11 +165,15 @@ def main():
         corrupt = True
     check("损坏行让返回页失败而非静默丢证据", corrupt)
 
-    # ── 归属:跨用户泄漏(storage-convergence M4)────────────────────────────
+    # -- Ownership: cross-user leakage (storage-convergence M4) --------------
     #
-    # ★ 必须是**行为断言**:改造前 `records_api` 的闸是 `is_orchestrator()`(0091 后恒真)、
-    #   `record` 表没有 owner 列、快照也不裁 —— 四层都没有,而**每一层都以为别人在裁**。
-    #   只读代码是看不出来的,只有喂两个人的数据进去才看得出来。
+    # * Must be a **behavioral** assertion: before this rework, records_api's
+    #   only gate was is_orchestrator() (which had become an unconditional
+    #   true after an earlier change), the record table had no owner column,
+    #   and the snapshot didn't filter either -- none of the four layers
+    #   enforced it, because **each layer assumed some other layer was doing
+    #   the filtering**. Reading the code alone can't reveal this; only
+    #   feeding in two different users' data can.
     import principal_ctx as P
 
     def as_(who, fn, *a, **kw):
@@ -193,7 +201,8 @@ def main():
     check("count 也按可见范围算(不泄漏别人的条数)",
           as_("alice", R.list_)["count"] == len(alice_ids))
 
-    # 存量(owner='')对所有人可见 —— 刻意的:藏起来等于静默丢历史。
+    # Legacy rows (owner='') are visible to everyone -- intentional: hiding
+    # them would be equivalent to silently losing history.
     with S.connect_closing(os.environ["OC_RECORDS_DB"]) as conn:
         with S.txn(conn):
             conn.execute(
