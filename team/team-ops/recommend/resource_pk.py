@@ -1,14 +1,17 @@
 #!/usr/bin/env python3
-"""resource_pk.py — 资源 PK(team 精简范式 P8 / 运行期正交线):同 kind 多候选,选哪个?
+"""Resource pick: given several candidates of the same kind, which one?
 
-不是静态结构(kind/label),是**运行期选择**:有个需求 + 同 kind 一堆候选资源,按
-"与需求相关度 + 采用度(被多少角色绑=被验证过的信号)" 评分排序,给推荐。复用 consult 的
-word/bigram 匹配思路 + roster 绑定计数,纯函数可单测、不发 LLM(确定性;LLM 排序是上层可选增强)。
+Not a static structural question but a runtime choice: given a need and a set of
+same-kind candidate resources, score and rank them by relevance to the need plus
+adoption (how many roles bind it — an evidence of having been vetted). Reuses
+consult's word/bigram matching plus roster binding counts; a deterministic pure
+function, no LLM.
 
-与 team-consult(推 profile/角色)正交:那个选"谁干",本器选"同类装备里用哪个"。
+Orthogonal to team-consult, which recommends who does the work — this picks which
+piece of equipment among equivalents.
 
 CLI:
-  resource_pk.py "<需求>" --kind skill [--top 5]
+  resource_pk.py "<need>" --kind skill [--top 5]
   resource_pk.py --selftest
 """
 import os
@@ -16,13 +19,13 @@ import re
 import sys
 
 HERE = os.path.dirname(os.path.abspath(__file__))
-_TEAM = HERE                                            # 向上找 team/(深度无关)
+_TEAM = HERE                                            # walk up to team/, depth-independent
 while os.path.basename(_TEAM) != "team" and _TEAM != os.path.dirname(_TEAM):
     _TEAM = os.path.dirname(_TEAM)
-sys.path.insert(0, _TEAM)   # ADR 0055:走 materialize 公共门,不深捅内部
+sys.path.insert(0, _TEAM)   # through materialize's public gate, never its internals
 from materialize import api  # noqa: E402
 rres = api.resolver
-oc_usage = api.usage  # (ADR 0051/E11:实测 usage = popcon 证据)
+oc_usage = api.usage  # measured usage is the popcon evidence
 
 _STOP = frozenset("的 了 和 与 或 一个 帮 做 需要 想 要 谁 该 用 这 那 a an the to of for and or".split())
 
@@ -33,14 +36,16 @@ def _bigrams(text):
 
 
 def _relevance(query, hay):
-    """query 对 hay(name+description)的相关度:整词命中 ×3 + 中文 bigram 重叠兜底。"""
+    """The relevance of query against hay (name+description): a whole-word hit weighted
+    ×3, falling back to bigram overlap."""
     words = [w for w in re.split(r"[\s,，。、:：;；/()()]+", query.lower()) if len(w) >= 2 and w not in _STOP]
     word_hits = sum(1 for w in words if w in hay.lower())
     return word_hits * 3 + len(_bigrams(query) & _bigrams(hay))
 
 
 def adoption_counts(roster, registry=None):
-    """每个资源被多少角色 resolve 到(绑定计数=采用度/被验证信号)。{name: count}。"""
+    """How many roles resolve to each resource: the binding count as adoption, a
+    vetted-by-use signal. {name: count}."""
     counts = {}
     for role in roster.get("roles", []) or []:
         res = rres.resolve_resources(role, roster, registry)
@@ -51,20 +56,22 @@ def adoption_counts(roster, registry=None):
 
 
 def _popularity(name, usage, tier):
-    """popcon 信号(ADR 0051):tier 先验当【地板】,实测 usage 当【证据】只能抬高不能压低。
-    单调:用得越多 popularity 越高;绝不让"用过一次"反低于"没用过"(review #2 修)。usage 封顶防 runaway。"""
+    """The popcon signal: the declared tier prior is a floor, and measured usage can
+    only raise popularity, never lower it. Monotonic: more use never scores below
+    less use, and usage is capped to prevent runaway growth."""
     measured = min(usage.get(name, 0), 10)
     prior = max(0, 3 - tier) if isinstance(tier, int) else 0
     return max(measured, prior)
 
 
 def pk(query, kind, roster=None, registry=None, top=5, usage=None):
-    """同 kind 候选按 (相关度 + 采用度 + popularity) 排序。popularity = 实测 usage 证据(无则 tier 先验,ADR 0051)。
-    返回 ranked [{name, score, relevance, adoption, usage, tier, popularity, description}]。"""
+    """Rank same-kind candidates by relevance plus adoption plus popularity, where
+    popularity is the measured usage evidence when available, falling back to the
+    tier prior. Returns ranked entries."""
     reg = registry or rres.load_resources()
     roster = roster if roster is not None else rres.load_roster(os.path.join(rres.TEAM, "core", "roster.yaml"))
     adopt = adoption_counts(roster, reg)
-    usage = usage if usage is not None else oc_usage.usage_counts()   # 实测台账(裸 host 不存在=空→回落 tier)
+    usage = usage if usage is not None else oc_usage.usage_counts()   # the ledger; empty on a bare host falls back to tier
     out = []
     for r in reg.get("resources", []):
         if r.get("kind") != kind:
@@ -74,7 +81,7 @@ def pk(query, kind, roster=None, registry=None, top=5, usage=None):
         rel = _relevance(query, f"{name} {desc}")
         ad = adopt.get(name, 0)
         pop = _popularity(name, usage, tier)
-        score = rel + ad + pop                # 相关度为主;采用度(绑定)+ popularity(实测/先验)兜底破平
+        score = rel + ad + pop                # relevance leads; adoption plus popularity break ties
         out.append({"name": name, "score": score, "relevance": rel, "adoption": ad,
                     "usage": usage.get(name, 0), "tier": tier, "popularity": pop, "description": desc[:80]})
     return sorted(out, key=lambda x: (-x["score"], -x["popularity"], -x["adoption"], x["name"]))[:top]
@@ -86,21 +93,21 @@ def _selftest():
     def chk(n, c):
         nonlocal ok
         print(("✓" if c else "✗"), n); ok = ok and c
-    # 用真 registry/roster(确定性:同 kind 候选存在 + 排序合理)
+    # use the real registry/roster: same-kind candidates exist and rank sensibly
     r = pk("浏览器 网页 自动化", "mcp", top=5)
     chk("mcp PK 返回候选", len(r) > 0)
     chk("每条带 score/relevance/adoption", all({"score", "relevance", "adoption"} <= set(x) for x in r))
     chk("排序降序", all(r[i]["score"] >= r[i + 1]["score"] for i in range(len(r) - 1)))
-    # 相关度:含"浏览器/网页"描述的应排前(如 a-browser/playwright)
+    # relevance: a matching description ranks first
     top_names = [x["name"] for x in r[:3]]
     chk("浏览器类 mcp 排前(相关度起效)", any("browser" in n or "playwright" in n for n in top_names))
-    # 采用度:skill 里被多角色绑的 software-development 采用度应 > 0
+    # adoption: a skill bound by several roles has adoption > 0
     rs = pk("软件开发 工程", "skill", top=5)
     sd = next((x for x in rs if x["name"] == "software-development"), None)
     chk("software-development 采用度>0(被工程组绑)", sd is not None and sd["adoption"] > 0)
-    # 纯函数:相关度计算
+    # pure function: relevance computation
     chk("_relevance 整词命中加权", _relevance("浏览器", "驱动浏览器截图") > _relevance("浏览器", "写文档"))
-    # E11(ADR 0051):实测 usage 喂 popularity(证据);裸 host 空台账 → 回落 tier 先验
+    # measured usage feeds popularity; an empty ledger falls back to the tier prior
     ru = pk("软件开发 工程", "skill", usage={"software-development": 8}, top=5)
     sd2 = next((x for x in ru if x["name"] == "software-development"), None)
     chk("usage 证据喂排序(usage=8→popularity≥8、usage 字段透出)",

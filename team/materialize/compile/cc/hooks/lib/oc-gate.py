@@ -1,17 +1,21 @@
 #!/usr/bin/env python3
-"""OC 上下文门(gate-B,#1)。判据 = ① 当前目录是不是 OC 项目(有锚?`oc_project`,§3)→ **没锚硬静默**;
-② 是 OC 项目时,默认看 board 有没有【活卡】(todo/ready/running/blocked),广播模式(OC_GATE_ANY_PROJECT)锚在即激活。
-exit 0 = 激活(有活卡 / 广播模式锚在 / OC_SESSION=1);exit 1 = 静默。
-供 4 个 hook 当门:gate-B 一旦失败,hook 直接退出 → 在非 OC / 已消费完的目录里和原生 CC 一样安静。
-因为 session-start 也门控在此,所以"空队列彻底闭嘴"是 gate-B 的天然结果,不用额外逻辑。
+"""The OC context gate.
 
-- **opt-in / slug:锚驱动**(`oc_project.oc_slug`:OC_PROJECT env > `.oc/project` 锚 > 非 OC 项目)。
-  没锚 = 硬静默(不查脑)。**不回落 git-remote/basename**(消除撞名误激活;docs/design/onboarding.md §3/§6)。
-- 只读查 brain-mcp recall_board(view=list, slug),免费、无 LLM;**短超时(默认 3s)**,brain 不在也不拖慢启动。
-  (注:recall_board 整板视图是 cockpit-only;founder 默认连 :8932 座舱即可。手面 :8930 取不到则 live=None→静默,可接受。)
-- **TTL 缓存**(默认 60s,按 slug):多数启动一次文件读即返回,不每次都查。
-- 测试:OC_GATE_FIXTURE=<json 文件>(内容同 recall_board 返回 {"cards":[{status}]})跳过真查询。
-- env:OC_SESSION=1 显式覆盖激活;OC_GATE_TTL 缓存秒数;OC_GATE_TIMEOUT 查询超时秒数。
+Criterion: is the current directory an OC project (does it have an anchor)? No
+anchor is hard silence. If it is, does the board have any live card, unless
+broadcast mode is on, which activates on anchor alone. Exit 0 means activate, exit
+1 means silence.
+
+Used by four hooks as a gate: once gate-B fails, a hook exits immediately, staying
+as quiet as native CC in a non-OC or already-drained directory. Because
+session-start gates on this too, an empty queue going fully silent is a natural
+consequence, needing no extra logic.
+
+Opt-in and anchor-driven, never falling back to git-remote or basename — that
+eliminates false activation from a name collision. Queries brain-mcp read-only,
+free and with no LLM, under a short timeout so an unreachable brain never slows
+startup. TTL-cached by slug, so most startups return from one file read. Tests can
+inject a fixture to skip the real query.
 """
 import json
 import os
@@ -20,7 +24,7 @@ import time
 import urllib.request
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-from oc_project import oc_slug, oc_dir  # noqa: E402 — 锚驱动判据,与 squad_gate 共用(docs/design/onboarding.md §3)
+from oc_project import oc_slug, oc_dir  # noqa: E402  the anchor-driven criterion, shared with squad_gate
 
 LIVE = {"todo", "ready", "running", "blocked"}
 
@@ -34,7 +38,7 @@ def _brain_url():
 
 
 def _mcp_recall_board(url, slug, timeout):
-    """极简 streamable-HTTP MCP 调用 recall_board(view=list, project=slug)。返回 dict 或 None。"""
+    """A minimal streamable-HTTP MCP call to recall_board. Returns a dict or None."""
     def post(payload, sid=None):
         hdr = {"Content-Type": "application/json", "Accept": "application/json, text/event-stream"}
         if sid:
@@ -103,30 +107,33 @@ def _live_count(slug, timeout):
 def main():
     if os.environ.get("OC_SESSION") == "1":
         return 0
-    # opt-in = 锚存在(docs/design/onboarding.md §3)。没锚 = 非 OC 项目 → 硬静默:
-    # 不解析 slug 启发式、不查脑、不注入。彻底消除"撞名误激活"与非 OC 目录的脑往返。
+    # opt-in means the anchor exists. No anchor means not an OC project: hard
+    # silence, no slug heuristics, no brain query, no injection — eliminating both
+    # false activation from name collisions and brain round-trips for non-OC
+    # directories.
     slug = oc_slug()
     if not slug:
         return 1
-    # OC_GATE_ANY_PROJECT=1:广播模式 —— 锚在即激活,**不查板**(学习回流"日常非卡也提醒"用它)。
+    # broadcast mode: activate on anchor alone, without checking the board
     if os.environ.get("OC_GATE_ANY_PROJECT") == "1":
         return 0
-    # 默认模式:锚在 + 看本项目有没有活卡(查板)→ 有则激活,空队列/板不可达则静默。
+    # default mode: anchor plus a live card on the board activates; an empty
+    # queue or unreachable board stays silent
     ttl = int(os.environ.get("OC_GATE_TTL", "60"))
     timeout = float(os.environ.get("OC_GATE_TIMEOUT", "3"))
     now = int(time.time())
-    _ocd = oc_dir(slug)                                       # ADR 0041:per-project 缓存住 <repo>/.oc/
-    cache = os.path.join(_ocd, "gate.json") if _ocd else None  # None=无匹配锚 → 不缓存(读写 try/except 已容 None)
+    _ocd = oc_dir(slug)                                       # the per-project cache lives at <repo>/.oc/
+    cache = os.path.join(_ocd, "gate.json") if _ocd else None  # no matching anchor means no cache
     if not os.environ.get("OC_GATE_FIXTURE"):
         try:
             c = json.load(open(cache, encoding="utf-8"))
-            if now - int(c.get("ts", 0)) < ttl:  # 缓存存在 = 上次板可达
+            if now - int(c.get("ts", 0)) < ttl:  # a cache entry means the board was reachable last time
                 return 0 if int(c.get("live", 0)) > 0 else 1
         except Exception:
             pass
     live = _live_count(slug, timeout)
     if live is None:
-        return 1  # brain 够不到 / 板不存在 → 静默,绝不拖垮/挡住 plain CC
+        return 1  # an unreachable brain or missing board stays silent, never blocking plain CC
     try:
         json.dump({"ts": now, "live": live}, open(cache, "w", encoding="utf-8"))
     except Exception:
