@@ -4,15 +4,19 @@ import type { CronActionRequest, CronJobDetail, CronUpdatableFields } from "../.
 import { ApiError, applyCronAction } from "../api";
 
 /**
- * 新建 / 编辑定时任务。
+ * Creating or editing a scheduled job.
  *
- * ⚠️ **这里输入的 `prompt` 会成为定时、无人在环喂给 agent 的指令。** 按 ADR 0082 §4
- * 这是私域不可控面,它之所以还是开了,是一个知情取舍(见 `gate/persona.py::CRON_INTENTS`),
- * 靠三条兜:只 founder 座舱、永不进 Bot 面、panel 侧闭集 + 未知键拒绝。
- * 别顺手把这个表单接到任何 LLM 驱动的路径上。
+ * The prompt entered here becomes an instruction fed to an agent on a
+ * timer with no human in the loop. This is otherwise an uncontrolled
+ * surface on the private side, and it stays open only as a deliberate,
+ * informed tradeoff, guarded by three things: founder-only in the
+ * cockpit, never reachable from the bot surface, and a closed set on the
+ * panel side rejecting unknown keys. Never wire this form into any
+ * LLM-driven path.
  */
 
-/** 与 webui 一致的一次性判据:`30m` 这类时长写法**跑完就删**,不是循环。 */
+/** The one-time criterion, matching an established convention: a duration
+ form like "30m" runs once and deletes itself, never recurring. */
 function onceLike(schedule: string): boolean {
   const value = schedule.trim().toLowerCase();
   if (!value || value.startsWith("every ") || value.startsWith("@")) return false;
@@ -23,7 +27,7 @@ function onceLike(schedule: string): boolean {
 }
 
 export function CronFormDrawer({ edit, onClose, onSaved }: {
-  /** `null` = 新建。 */
+  /** null means creating a new job. */
   edit: CronJobDetail | null;
   onClose: () => void;
   onSaved: () => void;
@@ -49,7 +53,8 @@ export function CronFormDrawer({ edit, onClose, onSaved }: {
         if (name.trim() !== (edit.name ?? "")) updates.name = name.trim();
         if (!isScript && prompt !== (edit.prompt ?? "")) updates.prompt = prompt;
         if (deliver !== (edit.deliver ?? "")) updates.deliver = deliver;
-        // 空串是**清除覆盖**的表达,与"没改"不同 —— 所以只在真的变了时才带上。
+        // an empty string expresses clearing an override, different from
+        // not having changed it — so it's included only when it genuinely changed
         if (model !== (edit.model ?? "")) updates.model = model;
         request = { action: "cron.update", job_id: edit.id, updates };
       } else {
@@ -132,7 +137,9 @@ export function CronFormDrawer({ edit, onClose, onSaved }: {
               maxLength={64} placeholder="claude-opus-4" />
           </label>
 
-          {/* Skills 刻意不可改:上游 create 之后就不收这个字段,做成可编辑等于给一个假承诺。 */}
+          {/* skills is deliberately not editable — once created, the
+              upstream side no longer accepts this field, so making it
+              editable would be a false promise. */}
           {edit && edit.skills.length > 0 && (
             <p className="m-0 text-xs" style={{ color: "var(--muted)" }}>
               Skills({edit.skills.join(", ")})创建后不可改 —— 要改去 Hermes 重建。
