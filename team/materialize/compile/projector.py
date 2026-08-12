@@ -262,7 +262,7 @@ def apply(project_name, role=None, dest=None):
         return 0
     rc_any = 0
     for eng in ruler_engs:
-        hand = eng  # eng 即 hand(hermes/claude-code/codex)     # ruler 后端引擎键即 hand(claude-code/codex)
+        hand = eng  # the ruler backend's engine key is the hand
         m = mf.manifest_for_scope(project=project_name, role=role, hand=hand)
         rc = project(m, eng, dest=dest)
         rc_any = rc or rc_any
@@ -347,7 +347,7 @@ def selftest():
     if _priv:
         errs.append(f"失明不变式破:capability catalog 含特权/板工具 {_priv}(equip/ruler 不该能投板权限)")
 
-    # ★conformance:ruler 在场则真投到临时 dest,断言到达★
+    # conformance: if ruler is present, really project into a temp dest and assert it arrived
     avail = ruler_available()
     conf, skip = conformance()
     if avail and conf:

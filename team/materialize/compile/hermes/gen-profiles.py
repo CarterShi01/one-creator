@@ -237,17 +237,18 @@ def _selftest():
     # force a tool-name prefix and drift every key
     assert _mcp_cfg(LARK, "lark", "frontend", 2) == \
         {"url": f"http://{rres.GATEWAY_HOST}:{rres.GATEWAY_PORT}/frontend/lark/mcp"}
-    # 名单外 → 保持直连 upstream(灰度不外溢到没验证过的 http leaf)
+    # not on the list: keep connecting directly to upstream
     assert "not-yet-verified" not in rres.GATEWAY_ROUTED
     assert _mcp_cfg(LARK, "not-yet-verified", "frontend") == {"url": "http://lark-mcp:3000/mcp"}
-    # 名单内但缺 role 上下文 → 安全回退直连,绝不产半截 URL
+    # on the list but missing role context: fall back to direct connection rather
+    # than producing a half-built URL
     assert _mcp_cfg(LARK, "lark", None) == {"url": "http://lark-mcp:3000/mcp"}
-    # 两生成器同源:roster_resolver 的网关端口必须 == gen-gateway-config.build_config 默认端口
+    # both generators share one source: the gateway port here must match the other generator's default
     _gw = open(os.path.join(os.path.dirname(__file__), "..", "..", "..", "..",
                "external", "gateway", "agentgateway", "gen-gateway-config.py")).read()
     assert f"port={rres.GATEWAY_PORT}" in _gw, "网关端口在两生成器间漂移(ADR 0060 同源不变式)"
     assert "gateway_route_path" in _gw, "gen-gateway-config 未消费 rres 路径规则(ADR 0060 同源不变式)"
-    # 名单成员必须真是 http leaf(防手滑把 stdio 名加进名单变哑弹)
+    # every list member must really be an http leaf, or it becomes a dead entry
     _tv = rres.tools_view()
     for _n in rres.GATEWAY_ROUTED:
         assert _tv.get(_n, {}).get("transport") == "http", f"GATEWAY_ROUTED 含非 http leaf:{_n}"

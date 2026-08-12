@@ -1,6 +1,6 @@
-# team/materialize —— OC 团队声明的编译/分发/安装引擎(ADR 0055)。
+# team/materialize: the compile/distribute/install engine for team declarations.
 #
-# 唯一公共门 = api(见 api.py)。外部消费者(team-ops / brain-mcp / e2e / gateway /
-# workflows)一律 `from materialize import api`,不再 sys.path.insert 深捅内部路径。
-# 内部子目录(resolve/render/assemble/check/views/install/...)怎么重排是引擎自己的事;
-# 门的签名稳定 —— 这是本包存在的全部意义(耦合在契约上,不在文件路径上)。
+# The only public gate is api. Every external consumer imports it rather than
+# reaching into internal paths, so how the internal subdirectories are arranged
+# is this engine's own business; the gate's signature staying stable is the whole
+# point of this package — coupling lives in the contract, not in file paths.

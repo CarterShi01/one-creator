@@ -1,8 +1,10 @@
 #!/usr/bin/env python3
-"""selftest — oc-gate.py(gate-B,锚驱动)+ oc_project.py(锚判据)。隔离 HOME、无脑(fixture/锚)。
+"""selftest for oc-gate.py (anchor-driven) plus oc_project.py (the anchor
+criterion). Isolated HOME, no brain.
 
-验 docs/design/onboarding.md §3:没锚 = 硬静默(不查脑);有锚 = opt-in;广播模式锚在即激活;
-默认模式看活卡(fixture)。同时单测 oc_project.oc_slug / is_oc_project。
+Verifies: no anchor is hard silence with no brain query; an anchor is opt-in;
+broadcast mode activates on anchor alone; the default mode checks a live card via
+fixture. Also unit-tests oc_project's own functions.
 """
 import json
 import os
@@ -23,7 +25,8 @@ def check(name, cond):
 
 
 def run_gate(cwd, extra_env=None):
-    """跑 oc-gate.py,返回 exit code(0=激活, 1=静默)。隔离 HOME,清掉继承的 OC_* 干扰。"""
+    """Run oc-gate.py, returning its exit code (0 activates, 1 silences). Isolated
+    HOME, with inherited OC_* variables cleared."""
     home = tempfile.mkdtemp(prefix="oc-gate-home-")
     e = dict(os.environ, HOME=home)
     for k in ("OC_PROJECT", "OC_SESSION", "OC_GATE_ANY_PROJECT", "OC_GATE_FIXTURE"):
@@ -56,7 +59,7 @@ def main():
     anchored = mk_anchor("demoproj")
     flat = mk_anchor("demoproj", flat=True)
 
-    # ── oc-gate 行为(exit 0=激活 / 1=静默)──
+    # ── oc-gate behaviour ──────────────────────────────────────────────────
     check("没锚目录 → 硬静默(exit 1,不查脑)", run_gate(bare) == 1)
     check("OC_SESSION=1 → 激活(exit 0)即使没锚", run_gate(bare, {"OC_SESSION": "1"}) == 0)
     check("有锚 + 广播模式 → 激活(exit 0,不查板)",
@@ -70,7 +73,7 @@ def main():
     check("OC_PROJECT env(无锚)+ 广播 → 激活(exit 0,显式 opt-in)",
           run_gate(bare, {"OC_PROJECT": "envproj", "OC_GATE_ANY_PROJECT": "1"}) == 0)
 
-    # ── oc_project 单测 ──
+    # ── oc_project unit tests ─────────────────────────────────────────────
     sys.path.insert(0, LIBDIR)
     import oc_project
     os.environ.pop("OC_PROJECT", None)

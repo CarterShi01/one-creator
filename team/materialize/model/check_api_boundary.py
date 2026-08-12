@@ -1,14 +1,14 @@
 #!/usr/bin/env python3
-"""check_api_boundary.py — ADR 0055 验收门④:api 是 materialize 的唯一公共门。
+"""Gate: `api` is the only public gate into materialize.
 
-分两级(阶段渐进,门只硬守已达成的不变式,余项透明报):
-  ★ 硬门(exit 1):**产品代码**(非测试 .py)不得裸 `import roster_resolver/oc_paths/oc_usage/
-     projector/manifest/emit`,也不得 `sys.path.insert(.../materialize/<子目录>)` —— 一律 `from materialize import api`。
-     这条是阶段1达成的"import 耦合清零",守死"耦合在契约不在文件路径"。
-  · 报告(不 fail):产品代码里 subprocess 调 materialize/<子目录>/*.py 的**路径串**(gen-profiles/
-     gen-portal-view 等)= 阶段2待经 api.compile()/api.deploy() 收口;测试(selftest/e2e)白盒直跑内部脚本 = 容许。
+Two levels. A hard gate (exit 1): product code may not import materialize's
+internal modules directly or manipulate sys.path into its subdirectories —
+always `from materialize import api`. A report-only level (never fails): a
+subprocess call into an internal script by path string is flagged for a later
+migration to api.compile()/api.deploy(); a selftest or e2e running an internal
+script directly is allowed.
 
-用法:python3 team/materialize/model/check_api_boundary.py
+Usage: python3 team/materialize/model/check_api_boundary.py
 """
 import os
 import re

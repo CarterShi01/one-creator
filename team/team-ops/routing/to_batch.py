@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""ADR 0016 — convert a labeled probe CSV into a batch_runner dataset (jsonl).
+"""Convert a labeled probe CSV into a batch_runner dataset (jsonl).
 
 Native ``batch_runner.py`` (Hermes) is the eval ENGINE we reuse instead of the bespoke run_local.py:
 it runs the real agent over a jsonl dataset in parallel, with checkpointing + trajectory capture.

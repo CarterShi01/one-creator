@@ -1,13 +1,14 @@
 #!/usr/bin/env python3
-"""health.py — team-ops-lifecycle「评估 复用vs自写」薄 glue(ADR 0025 · ecosystem-glue-plan ④)。
+"""Thin glue for the reuse-vs-write-it-yourself health assessment.
 
-给一个 GitHub repo 打客观健康信号(license + stars/forks/issues),喂 team-builder 的
-"复用 vs 自写"决策门。**纯 stdlib(urllib + json),零依赖**(不需 jq/curl)——前身 health.sh
-(2026-06 因 agent 容器无 jq 改写为 python)。打 Google deps.dev 公开 API(免 key)。
+Scores a GitHub repo's objective health (license, stars/forks/issues), feeding
+team-builder's reuse decision. Pure stdlib, zero dependencies, hitting a public
+API that needs no key.
 
-用法:  health.py <owner/repo>           例: health.py obra/superpowers
-输出:  标准化 JSON {repo, license, stars, forks, open_issues, desc, scorecard}
-注:OpenSSF Scorecard 安全分 deps.dev 此端点不给 → 要分跑 Scorecard CLI 兜底(需 PAT)。
+Usage: health.py <owner/repo>
+Output: normalized JSON {repo, license, stars, forks, open_issues, desc, scorecard}
+The OpenSSF Scorecard security score is not available from this endpoint; it
+needs a separate Scorecard CLI run.
 """
 import json
 import os
@@ -22,7 +23,7 @@ def main():
     repo = sys.argv[1] if len(sys.argv) > 1 else ""
     if not repo:
         print("用法: health.py <owner/repo>", file=sys.stderr); return 2
-    # deps.dev v3:project_key 整体("github.com/owner/repo")percent-encode 成一段(斜杠→%2F)
+    # the whole project key is percent-encoded as one segment
     pkey = urllib.parse.quote(f"github.com/{repo}", safe="")
     url = f"{API}/v3/projects/{pkey}"
     try:
