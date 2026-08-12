@@ -83,8 +83,8 @@ def main():
     # 同日远端 `/brain` agent-relay 放开 BRAIN_ASK 三件,手面总数为 31。
     # 2026-08-06:30 → 31,+1 = `workitem_ledger`(ADR 0095 关注点台账)——
     # 它是**报告**不是变更(不改范围/验收/执行图),且 broken 只会提高人的介入,故进手面。
-    check("INTENTS = 59(含 Runner control 与固定 Workflow producer)",
-          len(INT) == 59 and PROJECT_INTENT <= INT and DESK <= INT, str(sorted(INT)))
+    check("INTENTS = 60(含 Runner control 与两个固定 Workflow producer)",
+          len(INT) == 60 and PROJECT_INTENT <= INT and DESK <= INT, str(sorted(INT)))
     check("DECLARE 从 capability catalog 的 command-visible mutation tools 派生",
           DECLARE == set(disclosure_catalog.mutation_tools(
               domains={"team", "project", "goal"}, command_exposure="l3")),
@@ -105,14 +105,14 @@ def main():
     #   从异步建卡改成同步返回纪要之后,「是否在本次对话之外占用注意力」这条判据不再指向它。
     #   两件都不写 board、不占 worker、预算花在人眼前且可中止。
     # ★ +1 = infra_query(基础设施声明图/规程差集,只读零副作用)。
-    check("HAND_SURFACE = 64(含 Runner control 与固定 Workflow producer)",
-          len(HAND) == 64, str(len(HAND)))
+    check("HAND_SURFACE = 65(含 Runner control 与两个固定 Workflow producer)",
+          len(HAND) == 65, str(len(HAND)))
     check("HAND_SURFACE 恰好 = 既有手面 + Project Intent 只读四件 + 议事/咨询 + 系统路标 + Desk",
           HAND == {"work_next", "work_context", "work_signal", "work_alive", "work_changes", "work_report",
                    "work_pending", "work_respond",
                    "work_renew", "work_execution_checkpoint", "work_execution_get", "work_executions",
                    "work_runner_heartbeat", "work_runner_nodes", "work_runner_kick",
-                   "work_workflow_start",
+                   "work_workflow_start", "work_reflux_start",
                    "learn_deposit", "recall_memory", "recall_notebook", "recall_board",
                    "team_surface", "team_roster", "team_resources",
                    "workitem_create", "workitem_get", "workitem_list", "workitem_ledger",

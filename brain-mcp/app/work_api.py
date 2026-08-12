@@ -219,6 +219,25 @@ async def scope_visible(io, ctx, project, board, tool):
 
 def register(mcp, *, io, persona=None):
     @mcp.tool()
+    async def work_reflux_start(run_id: str, ctx: Context | None = None) -> dict:
+        """幂等启动当前 Storage pending 的每周学习回流 Workflow。
+
+        调用者只提供稳定周期 run_id；Brain 自己读取并按 source role 分组，逐组创建固定
+        mode-a Workflow。所有 WorkItem/root graph 持久化后才把 pending 移入 shipped；
+        cron 进程不读 Storage、不携带自由 prompt，也不直接启动 Agent。
+        """
+        if VIEWER.is_anonymous():
+            return VIEWER.deny("work_reflux_start")
+        import reflux_adapter
+        try:
+            return await io(reflux_adapter.start, run_id, VIEWER.resolve())
+        except reflux_adapter.RefluxProducerError as error:
+            return {"ok": False, "error": str(error), "run_id": str(run_id or "")}
+        except Exception as error:  # noqa: BLE001 -- keep Storage/filesystem internals private
+            return {"ok": False, "error": "reflux-runtime-unavailable",
+                    "detail": type(error).__name__, "run_id": str(run_id or "")}
+
+    @mcp.tool()
     async def work_workflow_start(name: str, run_id: str, inputs: dict | None = None,
                                   ctx: Context | None = None) -> dict:
         """幂等启动一个仓库已声明的 mode-a Workflow。

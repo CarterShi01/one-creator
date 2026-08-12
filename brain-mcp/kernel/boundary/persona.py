@@ -59,7 +59,7 @@ RUNNER_CONTROL = frozenset({
 # board; Brain accepts only repository-declared, validated mode-a templates and
 # remains the Storage writer.  It therefore belongs to the common Hand/Runner
 # work plane, not the Provider-local cron control plane.
-WORKFLOW_PRODUCER = frozenset({"work_workflow_start"})
+WORKFLOW_PRODUCER = frozenset({"work_workflow_start", "work_reflux_start"})
 
 # ── L2 意图面(含 Project Intent)——这是 brain-mcp 对外的全部意图工具 ─────────────
 # ⚠️ 这个数字此前是 22,而同文件 docstring 写 23 —— 两处**本来就已经对不上**

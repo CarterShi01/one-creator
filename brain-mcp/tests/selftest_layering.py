@@ -68,20 +68,20 @@ PROJECT_INTENT = set(P.PROJECT_INTENT_INTENTS)
 # ── 1. 手面 ⊆ 意图全集(14:+team_resources 资源候选)────────────────────────
 # 2026-08-06:25 → 30(+team_draft_* 五件,`/learn`/team 资源 draft-first 人工策展队列)。
 # 2026-08-06:30 → 31(+workitem_ledger,ADR 0095 关注点台账)。
-check("len(INTENTS)==59(加 Runner control 与固定 Workflow producer)",
-      len(INT) == 59 and PROJECT_INTENT <= INT and DESK <= INT)
+check("len(INTENTS)==60(加 Runner control 与两个固定 Workflow producer)",
+      len(INT) == 60 and PROJECT_INTENT <= INT and DESK <= INT)
 # ★ 旧断言 `HAND_SURFACE ⊆ INTENTS` 被非顺利路径与 ADR 0094 HITL 回复作废。
 #   不得只删不补:钉住「漏进来的**恰好**是具名例外」,多一件少一件都红。
 check("HAND_SURFACE 里的非意图工具恰好 = UNDO + HAND_HITL + BRAIN_ASK + MEMORY_SPACE + APPROVAL + ARCHITECTURE + CONSULT(都是判过的例外,不是漂移)",
       (HAND - INT) == (UNDO | HAND_HITL | BRAIN_ASK | MEMORY_SPACE | APPROVAL | ARCHITECTURE
                        | P.CONSULT), str(sorted(HAND - INT)))
 # 2026-08-11:46 → 48(+team_discuss +profile_ask,ADR 0111 议事同步化并收归 /ask 视角维)。
-check("HAND_SURFACE 恰好 64(加 Runner control 与固定 Workflow producer)",
+check("HAND_SURFACE 恰好 65(加 Runner control 与两个固定 Workflow producer)",
       HAND == {"work_next", "work_context", "work_signal", "work_alive", "work_changes", "work_report",
                "work_pending", "work_respond",
                "work_renew", "work_execution_checkpoint", "work_execution_get", "work_executions",
                "work_runner_heartbeat", "work_runner_nodes", "work_runner_kick",
-               "work_workflow_start",
+               "work_workflow_start", "work_reflux_start",
                "learn_deposit", "recall_memory", "recall_notebook", "recall_board",
            "team_surface", "team_roster", "team_resources",
            "workitem_create", "workitem_get", "workitem_list", "workitem_ledger",
@@ -469,4 +469,4 @@ _ok, _n = sum(_results), len(_results)
 print(f"\n== {_ok}/{_n} checks passed ==")
 if _ok != _n:
     sys.exit(1)
-print("✅ 三层纵切不变量:Hand 64(含 Runner control/Workflow producer/Desk/infra_query)、Dream/mutation 留在座舱、WorkItem update/cancel 仍座舱、server 瘦装配。")
+print("✅ 三层纵切不变量:Hand 65(含 Runner control/Workflow producers/Desk/infra_query)、Dream/mutation 留在座舱、WorkItem update/cancel 仍座舱、server 瘦装配。")
