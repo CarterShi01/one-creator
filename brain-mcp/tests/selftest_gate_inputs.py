@@ -1,26 +1,37 @@
-"""brain-mcp · **闸的输入完备性**闸(storage-convergence 配套三道闸之一)。
+"""brain-mcp · a gate that checks a gate's **input completeness** (one of
+three gates supporting storage-convergence).
 
-## 它守的那条纪律,此前自己没有闸
+## The rule this guards, which previously had no gate of its own
 
-`verification-plane.md` §2 写着:
+`verification-plane.md` §2 states:
 
-> **触发条件里写的是「会影响我的文件」,不是「属于我的文件」。**
+> **Trigger conditions should list files that affect this workflow, not
+> just files that belong to it.**
 
-这条纪律**被违反了**,而且是被写着这句话的那个 workflow 违反的:
-`semantic-handbook-validate.yml` 的 `paths` 只列了 `brain-mcp/app/semantic/**`
-一类"属于我的",而 `inventory.py` 的真正输入 —— `brain-mcp/kernel/boundary/persona.py`、
-`team/core/commands/`、`docs/design/*.md` —— 一个都不在里面。
+That rule **was being violated**, and it was violated by the very
+workflow that states it: `semantic-handbook-validate.yml`'s `paths` only
+listed `brain-mcp/app/semantic/**` -- the "belongs to me" category --
+while `inventory.py`'s real inputs
+(`brain-mcp/kernel/boundary/persona.py`, `team/core/commands/`,
+`docs/design/*.md`) weren't in there at all.
 
-后果:加一个工具、加一个命令、加一篇设计章,**都不触发这个 workflow**,
-于是 `inventory.json` 悄悄漂掉。实测 HEAD 上就是漂的(`brain_tools` 磁盘 78 / 实际 87)。
+Consequence: adding a tool, adding a command, or adding a new design
+chapter would trigger none of this workflow, so `inventory.json` would
+silently drift. Confirmed in practice: at HEAD it was already drifted
+(`brain_tools` showed 78 on disk vs. 87 actual).
 
-而 workflow 顶部的注释还在讲"闸建了却守不住它要守的东西,而且看上去是绿的" ——
-**它防的正是自己**。这说明:**靠注释提醒的纪律会被违反,包括提醒自己的那条。**
+Meanwhile the comment at the top of that workflow was still describing
+how the gate had been built but couldn't guard what it was supposed to
+guard, and looked green while doing it -- **it was guarding exactly
+itself**. The lesson: **a rule enforced only by a comment gets violated,
+including the comment that says so.**
 
-## 判据方向
+## Direction of the check
 
-`INPUT_GLOBS ⊆ workflow.paths`,**不是相等** —— paths 可以更宽(多列几条只是多跑几次 CI,
-无害),但**不能更窄**(漏一条就是静默失效)。
+`INPUT_GLOBS` must be a **subset** of `workflow.paths`, **not equal to
+it** -- `paths` is allowed to be broader (a few extra entries just costs
+a few extra CI runs, harmless), but it must **never be narrower**
+(missing even one entry means silent failure).
 """
 import os
 import re
@@ -49,34 +60,38 @@ if COMPILER is None:
 if COMPILER is None:
     raise FileNotFoundError("brain-mcp/**/semantic/compiler/inventory.py")
 
-# ── ① 取 inventory 声明的输入 ────────────────────────────────────────────────
-# 用文本读而不是 import:`inventory.py` 会 `runpy` 整个 persona、还要 yaml,
-# 在裸 host 上未必起得来。**闸本身不该有比被闸更多的依赖。**
+# -- 1. read the inputs declared by inventory.py --
+# Read as text rather than importing: importing `inventory.py` would
+# `runpy` the entire persona module and require yaml, neither of which is
+# guaranteed to work on a bare host. **A gate should never have more
+# dependencies than the thing it's gating.**
 inventory_src = open(os.path.join(COMPILER, "inventory.py"), encoding="utf-8").read()
 block = re.search(r"INPUT_GLOBS\s*=\s*\((.*?)\n\)", inventory_src, re.S)
 check("inventory.py 声明了 INPUT_GLOBS(输入是数据,不是散在代码里)", bool(block))
 declared = set(re.findall(r'"([^"]+)"', block.group(1))) if block else set()
 check("INPUT_GLOBS 非空", bool(declared), sorted(declared))
 
-# ── ② 取 workflow 的 paths ──────────────────────────────────────────────────
+# -- 2. read the workflow's paths --
 workflow_path = os.path.join(REPO, ".github", "workflows", "semantic-handbook-validate.yml")
 workflow_src = open(workflow_path, encoding="utf-8").read()
 paths_block = re.search(r"paths:\s*&semantic_paths\n(.*?)\n\s*push:", workflow_src, re.S)
 check("workflow 有 paths 锚点", bool(paths_block))
 listed = set(re.findall(r'-\s*"([^"]+)"', paths_block.group(1))) if paths_block else set()
 
-# ── ③ ★ 完备性:声明的输入必须被 paths 覆盖 ─────────────────────────────────
+# -- 3. completeness: every declared input must be covered by paths --
 missing = sorted(declared - listed)
 check("★ inventory 的每个输入都在 workflow 的 paths 里(漏一条 = 静默失效)",
       not missing, missing)
 
-# ── ④ 生成物在不在 paths 里(原注释那条,一并守住)──────────────────────────
+# -- 4. is the generated artifact itself in paths (the thing the original comment was about, guarded here too) --
 check("运输副本也在 paths 里(只改副本这一改法必须触发)",
       any("panel/resources/semantic" in p for p in listed), sorted(listed))
 
-# ── ⑤ 派生物真的 in-sync ────────────────────────────────────────────────────
-# ★ 这条是**行为断言**:上面四条只证明"闸的范围对了",不证明"东西没漂"。
-#   两者都要 —— 范围对但内容漂,和内容对但范围窄,是两种不同的失败。
+# -- 5. the derived artifact is actually in sync --
+# This is a **behavioral assertion**: the four checks above only prove
+#   "the gate's scope is correct," not "nothing has drifted." Both are
+#   needed -- correct scope with drifted content, and correct content
+#   with too-narrow scope, are two distinct failure modes.
 import subprocess  # noqa: E402
 
 done = subprocess.run(
