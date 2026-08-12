@@ -1,42 +1,44 @@
-"""kanban_backlog_run — `kanban_tools` 的 **run 语义 9 个 + 混合 9 个**在新执行面上的实现
-(ADR 0110 阶段 D)。
+"""kanban_backlog_run - the new execution surface's implementation of
+kanban_tools's nine run-semantic functions plus nine mixed ones.
 
-## 与 `kanban_backlog_facade` 的分工
+Division of labor with the sibling facade module: that one owns the 18
+card-semantic functions, landing in the backlog's own markdown; this
+module owns the nine run-semantic and nine mixed functions, landing in
+the runtime database (lease sequencing plus run events) plus the card.
 
-| 模块 | 管什么 | 落点 |
-|---|---|---|
-| `kanban_backlog_facade` | 卡语义 18 个 | Backlog markdown |
-| **本模块** | run 语义 9 个 + 混合 9 个 | `oc.db`(`work_lease` 定序 + `run_event` 事件)**+** 卡 |
+kanban_tools imports both with a star import, facade first and this
+module second - the order matters: board_activity exists in both, and
+the correct one is this module's own (see below).
 
-`kanban_tools` 末尾按 **facade 先、本模块后**的顺序 `import *` —— 顺序是必需的:
-`board_activity` 两边都有,而正确的那份是本模块的(见下)。
+How the sequencing law lands here concretely: every write function is
+the same two-step sequence, and the order can never be reversed - verify
+the run in the runtime database first, and only write the card second.
+Reversed, this becomes a concurrency bug: writing the card first and
+checking the lease after means two hands could both write the card
+before either discovers it wasn't entitled to.
 
-## 法则 2 在这里的具体落地
+verify is read-only and never renews the lease - a hung hand retrying
+repeatedly could otherwise hold a lease forever, locking every other
+hand out permanently.
 
-每个**写**函数都是同一个两段式,顺序不可换:
+Why holder entered these four functions' signatures: the lease verifier
+needs a holder, while complete/block/unblock/cancel originally carried
+only an expected run id, no holder. Of three options, adding the
+parameter was chosen, on this basis: the write gate must live on the
+write primitives themselves. Putting it at a higher layer would leave
+kanban_tools as an ungated public write surface that anyone calling it
+directly could bypass sequencing on - relying on discipline rather than
+structure to hold, exactly the class of trap most easily fallen into
+according to a prior handoff document. The cost turned out far smaller
+than expected: these four functions have only eight non-test call sites
+total, not seventeen, a number that had accidentally included tests.
+And it doesn't collide with the facade's own signature-alignment gate,
+which covers only the 18 card-semantic functions, not these nine mixed ones.
 
-    v = LEASE.verify(board, card_id, holder, run_id)   # ① 先在 oc.db 判 run
-    if not v["ok"]: return {...拒绝...}
-    F.set_status(card_id, "done", board=board)          # ② 再写卡
-
-顺序反了就是并发 bug:先写卡再判租约,等于两只手都可能先把卡写了才发现自己没资格。
-
-⚠️ **`verify` 只读不续租** —— 挂死的手靠反复重试就能永久占住租约,别的手永远接不了管。
-
-## `holder` 为什么进了签名(2026-08-11 创始人裁决)
-
-`LEASE.verify` 需要 `(board, card_id, holder, run_id)`,而 `complete`/`block`/`unblock`/
-`cancel` 原签名里只有 `expected_run_id`,**没有 holder**。三个选项里选了「加参数」,判据:
-
-- 写闸必须在**写原语**上。放到上层(`usecases/`)意味着 `kanban_tools` 是一个没有闸的公开
-  写口,谁直调谁就绕过定序 —— 那是"靠纪律保证"而不是"靠结构保证",正是交接单 §8
-  说最容易踩的那类坑。
-- 代价比预估小得多:这四个函数的**非测试调用点一共 8 处**(不是 17 —— 那个数把测试算进去了)。
-- 不撞 facade 的签名逐字对齐闸:那道闸只覆盖**卡语义 18 个**(`selftest_kanban_facade`
-  的 `CARD_SEMANTICS`),这四个是混合的,不在其中。
-
-**`holder=None` → 拒绝写(fail-closed)。** 不兜底成"匿名持有者":那会让忘了传 holder
-静默变成"谁都能写",把刚立起来的定序点废掉。
+holder=None rejects the write, fail-closed. Never falls back to an
+anonymous holder - that would silently turn a forgotten holder argument
+into "anyone can write," discarding the sequencing guarantee that was
+just established.
 """
 import os
 import sys
@@ -48,19 +50,20 @@ if _HERE not in sys.path:
 import backlog_backend as B  # noqa: E402
 import kanban_backlog_facade as F  # noqa: E402
 
-# ── run 面端口(execution 不直接 import work 域 —— 结构不变量 2)──────────────
+# the run-surface port - execution never imports the work domain directly,
+# a structural invariant.
 #
-# 需要的不是 `work_lease` / `run_outbox` 这两个模块,是**「一个定序点」**和
-# **「一条事件流」**这两件事。与 `backlog_backend.register_memory_space`、
-# `card_mailbox.register_card_backend` 同一形状,接线在 `app/wiring.py`。
+# what's needed isn't the lease or outbox modules themselves, it's the
+# abstract notions of a sequencing point and an event stream. Same shape
+# as other cross-domain registrations elsewhere, wired up in one central place
 _PLANE = {}
 
 
 def register_run_plane(*, lease=None, outbox=None, external_executor=None, records=None):
-    """组装层注入 run 面的四样(见 `app/wiring.py`)。
+    """The four things the assembly layer injects into the run surface.
 
-    `records` **可选** —— 收尾回执写不进去不该拖累已经成功的收尾动作,与
-    `workitem_service._write_receipt` 同一条纪律(见 `_write_run_receipt`)。
+    records is optional - a failed closing receipt must never drag down
+    a closing action that already succeeded, the same discipline applied elsewhere.
     """
     _PLANE.update({k: v for k, v in
                    {"lease": lease, "outbox": outbox, "external_executor": external_executor,
@@ -91,18 +94,25 @@ def _external_executor(role):
 
 
 def _write_run_receipt(board, task_id, holder, outcome):
-    """收尾即回执:一次收尾动作(收卡/作废)成功之后,直接写一条 Records(P5)。
+    """Closing means a receipt: once a closing action (completing or canceling
+a card) succeeds, this writes a record directly.
 
-    2026-08-12:取代原来 `run_outcomes.sync()` 那套"周期扫描 OUTBOX 再翻译 Hermes 词汇"
-    的机制 —— 那套此前已经全量空转(词汇表对不上新 OUTBOX 的 done/fail,时间戳格式也
-    对不上,而且触发点已经随 housekeeping 一起退役)。改成在**唯一知道结果的地方**
-    直接写,不用翻译表:`complete()`/`cancel()` 写的时候就知道结果是什么,没必要等一趟
-    事后扫描再猜。旧 Hermes 词汇里 `blocked` 故意不产生回执(它是可续,不是收尾)——
-    这条判据原样保留:本函数只在 `complete`/`cancel` 里调,不在 `block` 里调。
+    Replaces an earlier mechanism that periodically scanned an outbox and
+    translated an older vocabulary - that mechanism had been running
+    entirely idle, its vocabulary no longer matching the new outbox's
+    done/fail values or timestamp format, and its own trigger point had
+    already retired. Replaced instead with a direct write at the one
+    place that actually knows the outcome, no translation table needed:
+    complete/cancel already know the result the moment they write, with
+    no reason to wait for an after-the-fact scan to guess it. The older
+    vocabulary's blocked state deliberately produced no receipt - it's
+    resumable, not a close - and that same criterion is preserved
+    unchanged: this function is only called from complete/cancel, never from block.
 
-    **回执写不进去不回滚业务写**(与 `workitem_service._write_receipt` 同一条纪律)——
-    走到这里时卡已经收尾了,让一次账本写失败倒回去撤销一次已经成立的收尾,代价与收益
-    完全不成比例。
+    A failed receipt write never rolls back the business write, the same
+    discipline used elsewhere - by the time this runs, the card is
+    already closed, and rolling back an already-successful close because
+    a ledger write failed would be wildly disproportionate.
     """
     writer = _PLANE.get("records")
     if writer is None:
@@ -111,11 +121,14 @@ def _write_run_receipt(board, task_id, holder, outcome):
         import time
         ref = "kanban://%s/%s" % (board, task_id)
         receipt_id = "run:%s:%s" % (str(board or "").replace("/", ":"), task_id)
-        # `cancel` 是接管动作、不要求持有租约(见它的 docstring),所以常常没有 holder ——
-        # 落一个通用 actor,总比因为没有 holder 就整条回执不写更诚实。
+        # cancel is a takeover action that doesn't require holding the
+        # lease (see its own docstring), so it often has no holder — a
+        # generic actor is written instead, more honest than skipping the
+        # receipt entirely for lack of one
         writer(receipt_id, "run", time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime()),
               str(holder) if holder else "system", [ref], outcome, [ref])
-    except Exception:  # noqa: BLE001 —— 回执写不进去不该拖累已经成功的收尾
+    except Exception:  # noqa: BLE001 — a failed receipt write must never
+    # drag down a closing action that already succeeded
         pass
 
 
@@ -124,9 +137,11 @@ _TERMINAL = frozenset(("done", "archived"))
 
 
 def _gate(board, card_id, holder, run_id):
-    """写闸:四个写函数共用。返回 `None` 表示放行,否则返回**拒绝的 payload**。
+    """The write gate, shared by all four write functions. Returns None to
+allow the write, otherwise returns a rejection payload.
 
-    `holder is None` → 直接拒。见模块 docstring:不兜底成匿名持有者。
+    holder is None rejects immediately - see the module docstring: never
+    falls back to an anonymous holder.
     """
     if holder is None:
         return {"ok": False, "error": "no-holder",
@@ -134,20 +149,23 @@ def _gate(board, card_id, holder, run_id):
                           "无 holder 无法判定这只手是否仍持有这张卡)"}
     verdict = _lease().verify(board, card_id, holder, run_id)
     if not verdict.get("ok"):
-        # `stale: True` 一律禁止自动重试 —— 吞掉它去重试 = 把并发保护废掉。
+        # stale: True always forbids automatic retry — swallowing it to
+        # retry anyway would discard the concurrency protection entirely
         return {"ok": False, "stale": True, "reason": verdict.get("reason")}
     return None
 
 
-# ── run 语义 9 个 ────────────────────────────────────────────────────────────
+# the nine run-semantic functions
 
 def emit_event(card, kind, payload=None, by=None, crosses=None, suggest_role=None,
                target_project=None, idempotency_key=None, run_id=None, board=None,
                db_path=None):
-    """内环 OUTBOX 上报 → `oc.db` 的 `run_event`。
+    """Converts an inner-loop outbox report into a run event in the runtime
+database.
 
-    存在性检查在这一层做(与 Hermes 版同分工):卡不在就不投事件,免得事件流里
-    躺着一堆指向不存在的卡的记录。
+    Existence is checked at this layer, the same division of labor used
+    elsewhere: a missing card means no event is emitted, avoiding an
+    event stream littered with records pointing at cards that don't exist.
     """
     if F.get(card, board=board).get("error"):
         return {"error": "unknown card %s" % card}
@@ -157,7 +175,7 @@ def emit_event(card, kind, payload=None, by=None, crosses=None, suggest_role=Non
 
 
 def events_since(since_id=0, board=None, db_path=None, limit=500, kinds=None, conn=None):
-    """`conn`/`db_path` 忽略(新后端无"连接"语义,见 ADR 0110 §4-1)。"""
+    """conn/db_path are ignored — the new backend has no notion of a connection at all."""
     return _outbox().events_since(board, since_id=since_id, limit=limit, kinds=kinds)
 
 
@@ -167,7 +185,8 @@ def events_after(since, board=None, db_path=None, limit=500, kinds=None):
 
 def signal(card, run_id, sig, result=None, summary=None, reason=None, by="claude-code",
            board=None, db_path=None):
-    """外部手 → bridge 的信号。`result`/`summary` 两个通道的分工原样保留。"""
+    """A signal from an external hand to the bridge. The division of labor
+between the result and summary channels is unchanged."""
     if F.get(card, board=board).get("error"):
         return {"error": "unknown card %s" % card}
     return _outbox().signal(board, card, run_id, sig, result=result, summary=summary,
@@ -179,11 +198,14 @@ def read_signal(card, run_id, board=None, db_path=None):
 
 
 def check_run(task_id, run_id, board=None, db_path=None):
-    """外部手的 cooperative-cancel 探针(run-scoped)。
+    """A cooperative-cancel probe for an external hand, scoped to a run.
 
-    ⚠️ **判据换了源,语义没换。** Hermes 版问的是卡上的 `current_run_id`;
-    Backlog 卡上**没有也不该有**这个字段(运行期事实写进 markdown 会与 `oc.db` 打架)。
-    新的权威是租约:租约还在我手上、且 run 对得上 → 继续;否则停手。
+    The criterion changed its source without changing its meaning. An
+    earlier version checked a field on the card itself; a backlog card
+    has no such field and shouldn't - writing runtime facts into markdown
+    would conflict with the runtime database. The new authority is the
+    lease: still held by me, with a matching run, means continue;
+    otherwise, stop.
     """
     card = F.get(task_id, board=board)
     if card.get("error"):
@@ -200,10 +222,13 @@ def check_run(task_id, run_id, board=None, db_path=None):
 
 
 def active_runs(board=None, db_path=None, limit=500, conn=None):
-    """座舱的只读运行投影源:活跃卡 + run 租约 + 依赖 + 最近真实事件。
+    """The cockpit's read-only run projection source: active cards, run
+leases, dependencies, and recent real events.
 
-    `holder` 的三分类判据与 Hermes 版逐字相同(只按结构事实判,不解释正文):
-    blocked → human · running 且外部手/bridge → external · 其余 → system。
+    The holder three-way classification matches the same logic used
+    elsewhere exactly, judged only from structural fact, never by
+    interpreting body text: blocked means human, running with an
+    external hand or bridge means external, everything else means system.
     """
     maximum = max(1, min(int(limit), 5000))
     project, unit = F._split(board)
@@ -228,15 +253,21 @@ def active_runs(board=None, db_path=None, limit=500, conn=None):
     for c in live:
         status = F._status_of(c, ready)
         skills = c.get("skills") or []
-        # ⚠️ 走 `F._assignee` 归一:本函数读的是 `B.list_cards()` 的**原始卡**,
-        #    绕过了 facade 的 `_brief`。而 Backlog 的 `assignee` 是**列表**,
-        #    直接拿去查角色表永远查不到 —— 于是"外部手"恒判成 system,
-        #    座舱的在飞归属静默全错(选测 ⑨ 抓到的正是这个)。
+        # normalized through the facade's own assignee helper: this function
+        # reads the raw card from the list-cards call, bypassing the
+        # facade's own summary shaping. A backlog card's assignee is a
+        # list, and looking that up directly against the role table would
+        # never match, so "external hand" would always resolve to system
+        # and the cockpit's in-flight ownership would be silently wrong
+        # across the board — exactly what a dedicated selftest case caught
         assignee = F._assignee(c)
-        # ★ 「在飞」判据是**租约**,不是卡上的 status(ADR 0110 §⑨)。
-        #   Hermes 版只能问 `status == "running"`,因为那边 dispatcher 会把卡置 running;
-        #   新执行面没有 dispatcher,一张 `ready` 卡被手领走之后**状态不变**,
-        #   变的是它在 `oc.db` 上多了一条租约。照抄旧判据会让座舱的"在飞"永远是空的。
+        # "in flight" is judged by the lease, never by the card's own status.
+        # An earlier version could check status == running, since a
+        # dispatcher set that status. The new execution surface has no
+        # dispatcher — a ready card claimed by a hand keeps its status
+        # unchanged, and what actually changes is that it gains a lease in
+        # the runtime database. Copying the old criterion verbatim would
+        # leave the cockpit's "in flight" view permanently empty
         in_flight = c["id"] in held
         external = in_flight and (BRIDGE_SKILL in skills
                                   or _external_executor(assignee) is not None)
@@ -260,13 +291,16 @@ def closed_runs(board=None, db_path=None, limit=2000):
     return _outbox().closed_runs(board, limit=limit)
 
 
-# ── 混合 9 个 —— 两段式 ──────────────────────────────────────────────────────
+# the nine mixed functions — the two-step pattern
 
 def complete(task_id, result, summary=None, expected_run_id=None, board=None, db_path=None,
              holder=None):
-    """收卡(→ done)。**迟到的 complete 必须在这里被拒。**
+    """Closes a card, moving it to done. A late-arriving complete call must be
+rejected right here.
 
-    这是全表调用点最密的一个,也是两段式最要紧的一个:先判租约,再写卡。
+    The most frequently called function in this whole table, and the
+    most important instance of the two-step pattern: verify the lease
+    first, then write the card.
     """
     bad = _gate(board, task_id, holder, expected_run_id)
     if bad:
@@ -279,14 +313,17 @@ def complete(task_id, result, summary=None, expected_run_id=None, board=None, db
         _outbox().emit(board, task_id, "done",
                        payload={"result": result, "summary": summary},
                        run_id=expected_run_id)
-        # 终态即时释放租约 —— 不等 TTL 自然过期,别的手才不用干等 45 分钟。
+        # a terminal state releases the lease immediately, rather than
+        # waiting for it to expire naturally, so another hand isn't left
+        # waiting the full TTL
         _lease().release(board, task_id)
         _write_run_receipt(board, task_id, holder, "completed")
     return {"ok": bool(res.get("ok")), **({} if res.get("ok") else {"error": res.get("error")})}
 
 
 def block(task_id, reason, expected_run_id=None, board=None, db_path=None, holder=None):
-    """挂起等人(→ blocked)。守卫与 `complete` 同 —— 不许 block 一个你已经不持有的 run。"""
+    """Suspends a card pending a person, moving it to blocked. Guarded the
+same way as complete — never allowed to block a run you no longer hold."""
     bad = _gate(board, task_id, holder, expected_run_id)
     if bad:
         return {"ok": False, "stale": True,
@@ -296,21 +333,30 @@ def block(task_id, reason, expected_run_id=None, board=None, db_path=None, holde
     if res.get("ok"):
         _outbox().emit(board, task_id, "blocked", payload={"reason": reason},
                        run_id=expected_run_id)
-        # ★ 释放租约。`blocked` 对**卡**不是终态(等人放行),但对**这只手的 run** 是:
-        #   它已经交回去了。不放的话卡要干等 45min TTL 才轮得到下一只手,
-        #   而 `unblock` 之后本该立刻可领。(旧模型里这一步是 bridge 进程退出隐含完成的。)
+        # releases the lease. blocked isn't a terminal state for the card
+        # itself, since a person can still release it — but it is terminal
+        # for this hand's run, which has handed control back. Without
+        # releasing it, the card would sit idle for the full lease TTL
+        # before the next hand could claim it, when it should be claimable
+        # the instant it's unblocked. An earlier model did this implicitly
+        # when the bridge process exited
         _lease().release(board, task_id)
     return {"ok": bool(res.get("ok")), **({} if res.get("ok") else {"error": res.get("error")})}
 
 
 def unblock(task_id, reason=None, expected_run_id=None, board=None, db_path=None, holder=None):
-    """放行(blocked → 重算 ready)。
+    """Releases a card, sending it back for ready recomputation.
 
-    ⚠️ **本函数不自己写 ready。** `ready` 在新后端是**算出来的**(依赖全终态的 To Do),
-    存一个 Ready 会让存的和算的打架。所以这里只把卡放回 `To Do`,
-    进不进 ready 由 DAG 下次计算时决定 —— 与 Hermes 版"交给 recompute_ready 判"同义。
+    This function never writes ready itself. In the new backend, ready
+    is a computed value - a to-do whose dependencies are all terminal -
+    and storing a separate ready value would put the stored and computed
+    versions at odds. So this only returns the card to to-do; whether it
+    becomes ready is decided the next time the dependency graph is
+    recomputed, the same meaning as deferring the judgment to a separate
+    recomputation elsewhere.
 
-    守卫:状态必须**仍是** blocked(人读看板到点按钮之间,卡可能已被推走)。
+    Guard: the state must still be blocked - a card can be pushed forward
+    in the time between a person reading the board and clicking the button.
     """
     card = F.get(task_id, board=board)
     if card.get("error"):
@@ -335,19 +381,26 @@ def unblock(task_id, reason=None, expected_run_id=None, board=None, db_path=None
 
 
 def cancel(task_id, board=None, db_path=None, holder=None):
-    """作废一张卡(→ archived):关掉它的 run,于是在飞外部手的晚到完成会撞守卫弹回。
+    """Voids a card, moving it to archived: closes its run, so a late-arriving
+completion from an in-flight external hand will bounce off the guard.
 
-    ⚠️ **cancel 不走 `_gate`。** 它是**接管**动作(创始人/座舱把一张别人在跑的卡撤掉),
-    要求"你得先持有这张卡"就等于永远撤不掉一只挂死的手 —— 那正是 cancel 存在的理由。
-    它的安全性来自别处:释放租约之后,原持有者的 `verify` 必然失败,写不进来。
+    cancel does not go through the shared write gate. It's a takeover
+    action - the founder or cockpit pulling a card someone else is
+    running out from under them - and requiring "you must already hold
+    this card" would make it permanently impossible to cancel a hung
+    hand, exactly the reason cancel exists. Its safety comes from
+    elsewhere: once the lease is released, the original holder's own
+    verify call is guaranteed to fail, and its write can never get through.
     """
-    # ⚠️ 走 `archive` 不是 `set_status("archived")` —— `archived` 不是状态,是**位置**
-    #    (ADR 0110 §4-3:它是"在归档目录里")。OC 的状态闭集里根本没有它。
+    # uses an archive call, not a status write — archived isn't a status,
+    # it's a location, meaning "inside the archive directory." It isn't
+    # even part of the closed set of states
     project, unit = F._split(board)
     res = B.archive_card(project, unit, task_id)
     if not res.get("ok"):
         return {"ok": False, "note": "卡不存在或已 archived", "error": res.get("error")}
-    _lease().release(board, task_id)          # 关 run:等价于 current_run_id → NULL
+    _lease().release(board, task_id)          # closes the run — equivalent
+    # to clearing the current run id
     _outbox().emit(board, task_id, "status", payload={"to": "archived", "by": "cancel"})
     _write_run_receipt(board, task_id, holder, "canceled")
     return {"ok": True,
@@ -355,7 +408,8 @@ def cancel(task_id, board=None, db_path=None, holder=None):
 
 
 def card_observation(task_id, board=None, db_path=None, conn=None):
-    """一张卡 + 它最新的事件游标。卡那半读 Backlog,事件那半读 `oc.db`。"""
+    """One card plus its latest event cursor. The card half reads the
+backlog, the event half reads the runtime database."""
     card = F.get(task_id, board=board)
     if card.get("error"):
         return {"error": "unknown task %s" % task_id}
@@ -376,7 +430,8 @@ def card_observation(task_id, board=None, db_path=None, conn=None):
 
 
 def board_digest(board=None, since_event_id=0, db_path=None, limit=20):
-    """每轮从板刷新的紧凑快照(ADR 0009)。卡那半读 Backlog,事件那半读 `oc.db` OUTBOX。"""
+    """A compact snapshot refreshed from the board every turn. The card half
+reads the backlog, the event half reads the runtime database's outbox."""
     running = F.list_cards(status="running", board=board, limit=limit)["cards"]
     ready = F.list_cards(status="ready", board=board, limit=limit)["cards"]
     blocked = F.list_cards(status="blocked", board=board, limit=limit)["cards"]
@@ -405,23 +460,25 @@ def board_digest(board=None, since_event_id=0, db_path=None, limit=20):
 
 
 def board_activity(board=None, db_path=None, conn=None):
-    """板的时间维度摘要 —— **必须覆盖 facade 那份**,所以本模块要在 facade 之后 import。
+    """A board's time-dimension summary — must override the facade's own
+version, which is why this module is imported after the facade.
 
-    ⚠️ facade 里也有一个 `board_activity`,但它返回的是
-    `{last_activity_at: <float mtime>}`;而两个真实消费者读的是别的东西:
+    The facade also defines a function with this same name, but it
+    returns a raw modified-time float under a different key, while both
+    real consumers read a different key entirely. A key mismatch means a
+    None value, means that cockpit column goes silently empty with no
+    error - exactly the class of silent distortion this migration most
+    needs to guard against, so this version matches the shape the two
+    real consumers actually expect, with times as ISO strings rather than
+    a raw modified-time float.
 
-      · `app/adapters/kanban.py:90`  → `act.get("last_move_at")`
-      · `kernel/boundary/egress.py:205` → `_ts(b.get("last_move_at"))`
-
-    键名对不上 ⇒ 取到 `None` ⇒ 座舱那一列**静默变空**(不报错)。这正是本次迁移
-    最该防的一类失真,所以这一份按 Hermes 版的契约给:
-    `{board, last_move_at, oldest_blocked_at, event_count}`,时间是 ISO 串不是 mtime 浮点。
-
-    它本来就该算混合而不是卡语义 —— Hermes 版整个函数读的是 `task_events`。
+    This was always mixed, not card-semantic, in the first place - an
+    earlier version's whole implementation read from a separate task-events table.
     """
     stats = _outbox().board_activity(board)
-    # 「最老的仍处于 blocked 的卡」—— 关联**当前状态**是必须的:历史上被 block 过、
-    # 后来放行了的卡不该算进淤积(与 Hermes 版那句 JOIN 同义)。
+    # "the oldest card still blocked" — joining on current state is
+    # required: a card blocked in the past and since released must not
+    # count toward backlog buildup
     still = [c["id"] for c in F.list_cards(status="blocked", board=board, limit=500)["cards"]]
     oldest = min(_outbox().blocked_since(board, still).values(), default=None)
     return {"board": board,
@@ -434,26 +491,36 @@ _PICKABLE = ("ready", "running")
 
 
 def awaiting_hand(board=None, db_path=None, limit=50):
-    """外部手的取活面:**可被外部手接手的卡** + run_id。
+    """The external-hand claim surface: cards an external hand may pick up,
+plus a run id.
 
-    判定:assignee 是需外部拉取的手(`external_executor` 非空)**或**卡带
-    `external-bridge` skill。★ 每张卡必须带 `board` —— 归属解析、跨板领卡、回写三处都要它。
+    A card qualifies if its assignee is a hand that requires external
+    pulling, or if it carries an external-bridge skill. Every card must
+    carry its board, needed for ownership resolution, cross-board
+    claiming, and writing back.
 
-    ## ★ 为什么筛 `ready ∪ running`,而 Hermes 版只筛 `running`
+    Why this filters ready-or-running, when an earlier version filtered
+    running alone: in that earlier system, a card was already claimed as
+    running by a dispatcher, with the bridge holding the run on its
+    behalf, before it was ever listed - so "waiting on an external hand"
+    simply meant running. The new execution surface has no dispatcher at
+    all - nothing ever sets a card to running - so filtering by running
+    alone would leave this claim surface permanently empty, and silently
+    so: returning zero cards looks exactly like "no work available."
 
-    Hermes 那边卡在被列出来之前**已经被 dispatcher claim 成 running**(bridge 代持着 run),
-    所以"等外部手"= running。**新执行面没有 dispatcher** —— 没有任何东西会把卡置 running,
-    只筛 running 会让取活**恒空**(而且是静默的:一张卡都不返回,看起来像"没活")。
+    In the new model, who's in flight is answered by the lease in the
+    runtime database, never by the card's own status. So what's returned
+    here is a set of candidates: ready means dependencies are satisfied
+    and nobody has claimed it, so the caller can pick it up and act; running
+    means already in flight, judged fresh if it's held by the caller
+    itself (a reconnect continuing the same work) or leased and excluded
+    if it's held by someone else.
 
-    新模型里"谁在飞"由 `oc.db` 的**租约**回答,不由卡上的状态回答(ADR 0110 §⑨:
-    lease 列 holder + 剩余秒数「只能由 OC 出」)。所以这里给的是**候选**:
-
-      · `ready`   —— 依赖已满足、没人领 → 调用方 `split_and_acquire` 领到就能做
-      · `running` —— 已在飞;是我自己的会被判成 `fresh`(断线重连接着做),
-                     是别人的会被判成 `leased` 排除掉
-
-    **本函数不写卡、不置 running** —— 在飞是租约的事。把它同时存成卡状态就是第二套真相,
-    正是 ADR 0110「把派生量存成状态,就会有『存的和算的不一致』」要防的。
+    This function never writes the card and never sets running — being
+    in flight belongs to the lease. Storing it as a card state too would
+    be a second source of truth, exactly what deriving a value and
+    separately storing it as state is meant to avoid: the two can
+    disagree.
     """
     held = _lease().held_map(board) or {}
     out = []
@@ -469,10 +536,12 @@ def awaiting_hand(board=None, db_path=None, limit=50):
 
 
 def awaiting_hand_multi(boards, db_path=None, limit=50):
-    """跨板取活面(ADR 0087 一活一板的必然结果)。`limit` 是**每板**上限。
+    """The cross-board claim surface, an inevitable consequence of each
+WorkItem having its own board. limit is a per-board cap.
 
-    不存在的板**跳过、不建** —— 与 Hermes 版同一条纪律(那边是怕 `connect()` 静默造空库,
-    这边是怕 `backlog init` 凭空造出一堆空 project)。
+    A nonexistent board is skipped, never created - the same discipline
+    used elsewhere: there it guarded against silently creating an empty
+    database, here it guards against silently seeding a pile of empty projects.
     """
     seen, ordered = set(), []
     for value in boards or ():
@@ -488,7 +557,8 @@ def awaiting_hand_multi(boards, db_path=None, limit=50):
             continue
         try:
             one = awaiting_hand(board=slug, limit=limit)
-        except Exception as error:  # noqa: BLE001 — 一块板坏了不该让整次领卡失败
+        except Exception as error:  # noqa: BLE001 — one broken board must
+        # never fail the whole claim attempt
             failed.append({"board": slug,
                            "error": "%s: %s" % (type(error).__name__, str(error)[:120])})
             continue
@@ -504,13 +574,18 @@ def awaiting_hand_multi(boards, db_path=None, limit=50):
 
 
 def cancel_subgraph(root_id, board=None, db_path=None, limit=1000):
-    """整棵子图作废(最深的先归档)。`workitem_cancel` 的执行半边。
+    """Voids an entire subgraph, deepest cards first. The execution half of a
+full WorkItem cancel.
 
-    ⚠️ 附录 B.4 把它列成"死代码(0 调用点)" —— **不对**:`app/wiring.py` 的
-    `cancel_subgraph` 端口就是它,`workitem_cancel` 靠它把卡收干净。真按死代码删掉,
-    作废一件活就只会改 WorkItem 的状态、**把卡全留在板上跑**。
+    An earlier audit misclassified this as dead code with zero call
+    sites - incorrect: it's wired up as the cancel-subgraph port used by
+    the full cancel flow, which relies on it to clean up every card.
+    Deleting it as dead code would leave canceling a WorkItem changing
+    only its own status while every one of its cards kept running on the board.
 
-    `truncated` 必须当错处理:图超限意味着**没看全**,而"没看全就作废"会留下活卡。
+    A truncated graph must be treated as an error: exceeding the graph
+    limit means it wasn't fully seen, and voiding without seeing it fully
+    would leave live cards behind.
     """
     graph = F.subgraph(root_id, board=board, limit=limit)
     if graph.get("error") or graph.get("truncated"):
@@ -519,25 +594,31 @@ def cancel_subgraph(root_id, board=None, db_path=None, limit=1000):
     active = [c for c in graph.get("cards") or []
               if c.get("status") not in ("done", "archived")]
     archived, failed = [], []
-    # 最深的先归档:先归档父卡会让子卡短暂变成孤儿(父没了、自己还在跑)。
+    # deepest cards archive first — archiving a parent first would
+    # briefly orphan its children, gone parent, still-running child
     for card in sorted(active, key=lambda i: (i.get("depth", 0), str(i["id"])), reverse=True):
         if B.archive_card(project, unit, card["id"]).get("ok"):
             archived.append(card["id"])
         else:
             failed.append(card["id"])
-        _lease().release(board, card["id"])      # 作废即关 run,别让租约挂到 TTL
+        _lease().release(board, card["id"])      # voiding closes the run, so
+        # the lease doesn't linger until it expires
     return {"ok": not failed, "root_id": root_id, "archived": archived, "failed": failed}
 
 
 def find_by_created_by(created_by, board=None, db_path=None, include_archived=True):
-    """按建卡者标记找卡 —— `bind_root` 那个 saga 的**崩溃恢复**入口。
+    """Finds a card by its creator marker - the crash-recovery entry point
+for the root-binding saga.
 
-    ⚠️ 同样被附录 B.4 误判为死代码;真调用方是 `workitem_service.bind_root`。
-    它回答的是「我是不是已经给这件活建过 root 卡了」——**少了它,崩在
-    「建完卡」与「写绑定」之间的重试会建出第二张 root 卡**,而且两张都合法,静默分叉。
+    Also misclassified as dead code by the same audit; its real caller
+    is the WorkItem service's own root-binding function. It answers "have
+    I already created a root card for this work" — without it, a retry
+    that crashes between creating the card and recording the binding
+    would create a second root card, both legal, silently forking.
 
-    Hermes 把标记存在 `tasks.created_by` 列;Backlog 没有那一列,
-    所以存在正文里(见 `kanban_backlog_facade._marked_body`)。这里按正文回捞。
+    An earlier system stored this marker in its own dedicated column;
+    the backlog has no such column, so it's stored in the body text
+    instead, and recovered from there here.
     """
     marker = str(created_by or "").strip()
     if not marker:
@@ -556,18 +637,22 @@ def find_by_created_by(created_by, board=None, db_path=None, include_archived=Tr
 
 
 def attachment_get(task_id, filename, board=None, db_path=None, max_bytes=None):
-    """⛔ **明确不实现,并且响亮失败。**
+    """Deliberately unimplemented, failing loudly.
 
-    交接单假设「Backlog 有 `assets/`」——**1.50.1 没有**。实测:`backlog task --help`
-    的子命令只有 create/list/edit/view/archive/complete/demote,**无附件相关项**;
-    `init` 之后的目录是 tasks/drafts/archive/completed/milestones/docs/decisions/
-    config.yml/.locks,**没有 `assets/`**。
+    An earlier handoff document assumed the backlog tool had an assets
+    directory; the deployed version doesn't. Verified directly: its
+    task subcommands cover only create/list/edit/view/archive/complete/
+    demote, nothing attachment-related; the directory layout after init
+    has no assets directory at all.
 
-    为什么抛而不是返回空:附件是**内容**,静默返回"没有附件"会让下游手以为这张卡本来
-    就没附件,照常往下跑 —— 那是"不报错但失真"。缺口要可见。
+    Why this raises rather than returning empty: an attachment is
+    content, and silently returning "no attachments" would let a
+    downstream hand assume the card genuinely has none and proceed
+    normally - wrong without ever raising an error. The gap must stay visible.
 
-    落点尚未定，但只能由 Storage `work.unit` 契约扩展，不得落入
-    Hermes Provider Home；见 handoff 032。
+    Where this should eventually land is undecided, but it can only be
+    an extension of the storage work-unit contract, never inside a
+    provider-specific home directory.
     """
     raise NotImplementedError(
         "attachment_get 在 Backlog 后端下无落点 —— Backlog 1.50.1 没有 assets/,"
