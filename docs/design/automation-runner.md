@@ -738,7 +738,7 @@ CC/Codex另造第二套安装命令，也不得把凭证纳入bundle。
 | Workflow producer | `work_workflow_start` 在 Brain 内幂等落 mode-a WorkItem/DAG 并 kick；稳定 run id 在模板漂移后验证 owner/project/workflow 并复用旧 DAG；五条核心机 cron 已迁移为固定模板薄触发器 | reflux 迁成 Workflow 后再恢复 |
 | Hermes Driver | start/observe/cancel/recover并只返回归一outcome | 真实Gateway长跑演练 |
 | HITL | Brain以 Card NOTES 持久 pending+answer；Runner在投影前保存 `pending_outcome`，投影瞬断只重交、不重跑 Driver；可热attach，404时冷启动 | live/dead两档在线验收 |
-| Driver插件 | Hermes/Gateway ACP + CC print/Codex exec程序化JSON Driver；Codex自动Card与CC真实登录态回显均成功 | 继续积累真实负载回执 |
+| Driver插件 | Hermes/Gateway ACP + CC print/Codex exec程序化JSON Driver；Codex自动Card与CC真实登录态回显均成功；Codex claim 前验证真实 sandbox 可启动 | 继续积累真实负载回执 |
 | 多任务 | 默认global=2、per-project=1；无slot不领卡 | 按真实负载调参 |
 | Autonomy | Brain租约前只放active `mode-a`并校验allowed hand | 无 |
 | Lease | Supervisor显式renew；拒绝即通知Driver取消；alive由Supervisor轮询 | 超45分钟在线演练 |
@@ -847,6 +847,9 @@ producer/graph 等专项守卫。R0-R3、R10、R11 已在线通过；R9 的缺�
   旧 comment 仅作迁移读兼容；Runner 在投影前持久 pending outcome，投影失败只重交，不重跑 Driver；
 - 核心机完整 Runner 制品已通过 materialize bootstrap 原位升级，Claude/Codex 项目 workdir 统一指向
   默认 checkout；新版启动对账已把一条无租约但遗留 `running` 的 execution 收敛为 `lost`。
+- R9 终验已由在线 `core-codex-login-01` 自主 claim 并在 checkpoint worktree 写出唯一 marker。Ubuntu
+  24.04 的 AppArmor userns 限制以 Codex 原生二进制专用 profile 修复；`codex-exec` 同时新增领卡前
+  `codex sandbox` 零模型 preflight，sandbox 不可用时 Node 先报 blocked，不再消费 Card。
 
 ## 20. 被拒绝的替代方案
 

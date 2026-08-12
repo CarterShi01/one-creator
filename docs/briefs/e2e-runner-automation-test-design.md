@@ -2,7 +2,7 @@
 
 > **状态:** 已形成可执行 R0-R3/R9-R11 轴（2026-08-13）。R0-R3、R10、R11 已在核心机
 > 生产 Brain/Storage 上通过；R9 首轮暴露并推动修复 HITL NOTES 写面、stale execution 对账与
-> 精确板扫描问题，最终真 Driver 金丝雀在提交后单独复跑。R4-R8 仍是长时/故障矩阵。
+> 精确板扫描问题，最终真 Codex Driver 金丝雀也已通过。R4-R8 仍是长时/故障矩阵。
 >
 > 权威设计见 [`automation-runner.md`](../design/automation-runner.md)(Runner Core 架构、
 > §19 验收矩阵是本文档 R0-R9 的直接出处)与
@@ -54,7 +54,7 @@ Runner Node / Driver Instance / Worker Session)之间的边界。M 轴的产物�
 | R6 | §19 行10"kick丢失,poll兜底" | producer→runner 唤醒 | 否(只需不调 kick,观察 poll 周期内是否仍发现) | 视预算(纯等待,不烧钱但耗时) |
 | R7 | §19 行11"同项目两张代码卡" | 隔离与背压 | 是(两次真 Driver run) | 视预算 |
 | R8 | §19 行12/13 Driver不可达/未配置 fail-closed | Driver 健康降级 | 否(可用配置层面模拟不可达,不需要真跑) | 视预算 |
-| R9 | §19 全篇 + 2026-08-12 在线回执 | **端到端金丝雀** | 是(唯一目的就是真跑一次) | 🟡 首轮缺陷已修，提交后终验 |
+| R9 | §19 全篇 + 2026-08-12 在线回执 | **端到端金丝雀** | 是(唯一目的就是真跑一次) | ✅ 真 Codex Node 全过 |
 | R10 | `cron-runner-placement.md` §5 cron→Workflow producer 迁移 | 生产者分类 | 否(静态 + Zone-0 producer) | ✅ 跑 |
 | R11 | `cron-runner-placement.md` §2-3 Role fallback_hands 路由 | 服务端 placement | 否(Zone-0) | ✅ 跑 |
 
@@ -204,6 +204,12 @@ R11 使用只服务 `oc-e2e-demo` 的短租约伪 Node，不开关三个生产 N
   投影前持久 `pending_outcome` 并只重交投影、启动时用 `work_alive` 把无租约执行收敛为 `lost`；
 - R9 必须在 Runner source checkout clean 时运行。脚本支持 `OC_E2E_REPORT_ROOT` 把报告写到仓外，避免
   测试自己的报告文件触发 dirty-source 安全闸。
+- R9 终验由 `core-codex-login-01` 自主形成 `state=running` 的精确 execution，随后 Card/Execution 均到
+  terminal，checkpoint worktree 内命中本轮唯一 marker。期间真实暴露 Ubuntu 24.04 AppArmor 阻止
+  Codex bubblewrap userns；核心机安装了只授予 Codex 原生二进制 `userns` 的窄 profile，并给
+  `codex-exec` 增加领卡前无模型 sandbox preflight。同类故障今后先降 Node health，不再领真实卡。
+- canary 只要求隔离 worktree 内保留单文件 diff，不要求 Agent commit；`workspace-write` 保护 Git 元数据
+  是预期安全边界，提交/集成应由后续显式发布流程负责。
 
 ## 7. 与 M 轴、既有 selftest 的关系
 

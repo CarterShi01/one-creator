@@ -273,12 +273,18 @@ def main():
           and not codex_process.configured({}) and not claude_process.configured({}))
     codex_command = codex_process._command(
         {"workdir": "/tmp/work", "assignee": "dev"}, codex_lane, "do it")
+    codex_probe = codex_process._codex_sandbox_probe(
+        {**codex_lane, "projects": {"one-creator": {"workdir": tmp}}}, "codex")
     claude_command = claude_process._command(
         {"workdir": "/tmp/work", "assignee": "dev"}, claude_lane, "do it")
     check("Codex lane只调用稳定exec JSON接口并显式workspace-write",
           codex_command[:3] == ["codex", "exec", "--json"]
           and "--sandbox" in codex_command and "workspace-write" in codex_command
           and "--approve-for-me" not in codex_command)
+    check("Codex lane领卡前用同一profile/workspace policy做无模型sandbox preflight",
+          codex_probe[:2] == ["codex", "sandbox"]
+          and codex_probe[-2:] == ["--", "/bin/true"]
+          and ":workspace" in codex_probe and tmp in codex_probe)
     codex_review_command = codex_process._command(
         {"workdir": "/tmp/work"}, {"drivers": {"codex-exec": {
             "enabled": True, "transport": "process-json-v1", "binary": "codex",

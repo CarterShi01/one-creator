@@ -75,5 +75,6 @@ drivers:
     transport: process-json-v1
     binary: codex
     sandbox: workspace-write
+    profile: ""
     approve_for_me: false
     allow_api_key: false

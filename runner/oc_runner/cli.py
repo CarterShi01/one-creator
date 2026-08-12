@@ -116,7 +116,7 @@ DEFAULT_CONFIG = {
             "use_assignee_agent": False, "allow_api_key": False},
         "codex-exec": {
             "enabled": False, "transport": "process-json-v1", "binary": "codex",
-            "sandbox": "workspace-write", "approve_for_me": False,
+            "sandbox": "workspace-write", "profile": "", "approve_for_me": False,
             "allow_api_key": False},
     },
 }

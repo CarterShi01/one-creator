@@ -33,8 +33,8 @@ $MARKER
 \`\`\`
 
 如果文件不存在就新建(标题写"# Runner 轴金丝雀探针记录"即可)。**只改这一个文件**,
-不要动任何其他文件。改完在本地 commit 一下就行,**不要 push、不要开 PR**——这条卡的验收只看
-文件内容和本地改动是否存在,不需要同步到远端。
+不要动任何其他文件。保留为隔离 worktree 内的单文件 diff，**不要 commit、不要 push、不要开 PR**——
+Codex 的 workspace-write 沙箱刻意保护 Git 元数据，这条卡的验收只看文件内容和本地改动是否存在。
 EOF
 
 echo "▶ R9 前置:直接经 MCP 建一个 mode-a WorkItem(project=one-creator,不发任何消息)"

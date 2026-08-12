@@ -49,3 +49,11 @@ interfaces, never drive an interactive TUI, and default to cached local auth
 with provider API-key environment variables removed. Each config must still
 set a distinct stable `runner_id` and remains `enabled:false` until its owner
 explicitly opts in.
+
+`codex-exec` also runs a no-model sandbox preflight before claiming a Card. If
+Ubuntu 24.04 reports a bubblewrap user-namespace denial, install the narrow
+profile shipped at `runner/security/oc-codex-runner.apparmor` and reload
+AppArmor (`sudo apparmor_parser -r -K ...`). This grants `userns` only to the
+Codex native binary; do not disable the host-wide AppArmor userns restriction
+or replace `workspace-write` with `danger-full-access`. A lane-specific Codex
+config can be selected with `drivers.codex-exec.profile`.

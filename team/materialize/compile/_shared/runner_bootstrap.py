@@ -74,6 +74,7 @@ drivers:
     transport: process-json-v1
     binary: codex
     sandbox: workspace-write
+    profile: ""             # 可选 $CODEX_HOME/<name>.config.toml；只作用于本 Runner lane
     approve_for_me: false
     allow_api_key: false
 """

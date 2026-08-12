@@ -111,6 +111,8 @@ auto-company 那批提案已有出处(见「目标层/组合层治理」节的�
   preferred seat 与 owned lease recovery。期间修复 exact-board owner 过滤、Workflow 模板漂移重放、
   HITL 从已退役 comment 写面迁到 NOTES、pending 投影瞬断重跑 Driver，以及 stale execution 启动对账；
   核心机 Runner 已完整重铺，CC/Codex 均使用默认 checkout，CC 以显式 `allowed_tools`（非危险跳过审批）运行。
+  R9 真 Codex 终验也已通过：Node 自主 claim、durable execution 与隔离 worktree marker 均有回执；Ubuntu
+  AppArmor userns 只为 Codex 原生二进制加窄 profile，且 Runner 在 claim 前执行零模型 sandbox preflight。
 - **剩余缺口**:仍需跑>默认lease时长续租、真实 Worker 执行中 lease 被外部取代、HITL live/dead、
   Hermes Gateway长跑与真实高并发负载；更高风险流程仍需在worktree外叠加容器sandbox。当前 CC
   `allowed_tools` 仍是机器 lane 级固定白名单，WorkItem autonomy 尚未编译成逐 Card tool policy/
