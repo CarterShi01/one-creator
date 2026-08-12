@@ -4,13 +4,18 @@ import { HandsPanel } from "./HandsPanel";
 import { GUIDE, GUIDE_INTRO, type GuideBlock } from "../onboarding";
 
 /**
- * 「接入」页 —— 新协作者的上手路径(内容见 `../onboarding.ts`)。
+ * The onboarding page: a getting-started path for a new collaborator, with
+ * content defined separately.
  *
- * 排版上刻意和三个真相域**不同**:域是"扫描"用的(异常优先、卡片并排、能一眼跳过),
- * 这一页是"照着做"用的 —— 必须是**一条单列的、有序的路**。把它排成两列卡片会好看,
- * 但人会不知道下一步在哪。
+ * Deliberately laid out differently from the truth domains: a domain is
+ * for scanning — exception-first, cards side by side, easy to skip past —
+ * while this page is for following along, and must be a single ordered
+ * column. Laying it out as two columns of cards would look nicer, but a
+ * person would lose track of what comes next.
  *
- * 代码块给复制按钮:上手页里最常见的失败不是看不懂,是手抄命令抄错一个字符。
+ * Code blocks get a copy button — the most common failure on an
+ * onboarding page isn't misunderstanding, it's a hand-typed command with
+ * one mistyped character.
  */
 export function OnboardingDomain() {
   return (
@@ -22,9 +27,11 @@ export function OnboardingDomain() {
       </p>
 
       {/*
-        「我的手」放在这一页的**最前面**(实施计划 W4)。
-        它不是又一个域,是这一页原本就缺的第一步:下面的指南讲"接上之后怎么用",
-        而在此之前你得先有一把钥匙 —— 那把钥匙以前只能找创始人 ssh 进核心机去发。
+        "my hands" sits at the very top of this page. Not another domain,
+        it's the step this page was missing: everything below explains how
+        to use the system once connected, but before that you need a key —
+        one that used to require finding the founder to ssh into the core
+        machine and issue by hand.
       */}
       <article
         className="grid gap-2.5 rounded-[10px] border p-4"
@@ -51,7 +58,9 @@ export function OnboardingDomain() {
             </h2>
           </div>
 
-          {/* 「为什么」排在所有步骤之前:照着做而不知道为什么,遇到第一个变化就会走错 */}
+          {/* "why" comes before every step — following instructions without
+              knowing why leads to a wrong turn at the first thing that
+              doesn't match exactly. */}
           <p className="m-0 text-xs leading-relaxed" style={{ color: "var(--muted)" }}>
             <Rich text={s.why} />
           </p>
@@ -123,7 +132,9 @@ function CodeBlock({ code }: { code: string }) {
             setCopied(true);
             setTimeout(() => setCopied(false), 1500);
           } catch {
-            // 剪贴板被浏览器策略挡住(非 HTTPS / 无权限)时不报错:命令就在上面,选中复制即可
+            // when the clipboard API is blocked by browser policy (non-HTTPS
+            // or no permission), this doesn't error out — the command is
+            // right there, selectable and copyable by hand
           }
         }}
         className="absolute top-2 right-2 rounded-md border px-1.5 py-0.5 text-[11px]"
@@ -140,10 +151,11 @@ function CodeBlock({ code }: { code: string }) {
 }
 
 /**
- * 极小的行内标记:只认 `**粗**` 与 `` `代码` ``。
+ * A minimal inline markup parser recognizing only bold and inline code.
  *
- * 不引 markdown 库 —— 这一页的文案是我们自己写的、不是用户输入,需要的表达就这两种;
- * 为两个标记引一个渲染器(以及它的 XSS 面)不划算。
+ * No markdown library is imported — this page's copy is authored by us,
+ * never user input, and these two forms are all it ever needs; pulling in
+ * a full renderer (and its XSS surface) for two markers isn't worth it.
  */
 function Rich({ text }: { text: string }) {
   const parts = text.split(/(\*\*[^*]+\*\*|`[^`]+`)/g);
