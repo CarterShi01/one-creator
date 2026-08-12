@@ -3,18 +3,27 @@ import { X } from "lucide-react";
 import { ToastCtx, type ToastInput, type ToastTone } from "../toast";
 
 /**
- * Toast + 屏幕阅读器播报 —— 座舱唯一的"瞬时反馈"通道。
+ * Toast plus screen reader announcements, the cockpit's only channel for
+ * momentary feedback.
  *
- * 为什么必须有:甲板的核心动词是"消掉"。按一下 `e`,卡片瞬间消失,原来的唯一提示是
- * 筛选栏末尾一行小字从"已消掉 1"变成"已消掉 2" —— **破坏性操作 + 零反馈 + 撤销藏在快捷键里**。
- * 人不会去读那行小字,于是每次误消都变成一次"刚才那条哪去了"的恐慌。
+ * Why this had to exist: the deck's core verb is dismissal. Pressing the
+ * dismiss shortcut used to make a card vanish instantly, with the only
+ * hint being a small counter incrementing in the filter bar — a
+ * destructive action, zero feedback, and undo hidden behind a keyboard
+ * shortcut nobody reads that counter closely enough to notice. Every
+ * accidental dismissal became a moment of "where did that just go."
  *
- * 两件事一起做,因为它们是同一件事的两种分辨率(给眼睛 / 给耳朵):
- *   · 视觉:右下角浮一条,带**就地撤销**按钮 —— 撤销必须在犯错的地方,不能在别处;
- *   · 听觉:`aria-live="polite"` 区把同一句话播出去。全站原本 0 个 aria-live,
- *     意味着整套 j/k/e/s/u 键盘流对读屏用户**完全无声**。
+ * Two things happen together, since they're the same event at two
+ * resolutions, for the eyes and for the ears: visually, a toast floats in
+ * the corner with an in-place undo button, since undo must live exactly
+ * where the mistake happened, nowhere else; audibly, a live region
+ * announces the same message — the whole site previously had zero live
+ * regions, meaning the entire keyboard-driven triage flow was completely
+ * silent to a screen reader.
  *
- * 自限:toast 只报告**已经发生**的事,不承载操作入口(除撤销)。它不是通知中心。
+ * Self-imposed limit: a toast only reports something that already
+ * happened, carrying no action entry point besides undo. It is not a
+ * notification center.
  */
 
 interface ToastRecord extends ToastInput {
@@ -37,9 +46,11 @@ export function ToastHost({ children }: { children: ReactNode }) {
     seq.current += 1;
     const rec: ToastRecord = { ...input, id: seq.current, bornAt: Date.now() };
     setItems((prev) => {
-      // 同 key 顶替:保持"一条在跳"而不是"一摞在堆"
+      // replacing by the same key keeps one toast active rather than a
+      // stack piling up
       const rest = input.key ? prev.filter((t) => t.key !== input.key) : prev;
-      // 最多三条:再多就不是反馈,是遮挡
+      // capped at three — beyond that it stops being feedback and starts
+      // blocking the view
       return [...rest, rec].slice(-3);
     });
   }, []);
@@ -48,8 +59,9 @@ export function ToastHost({ children }: { children: ReactNode }) {
     setItems((prev) => prev.filter((t) => t.id !== id));
   }, []);
 
-  // 一个统一的 250ms 心跳来收割过期项,而不是每条 toast 各挂一个 setTimeout
-  // —— 后者在"同 key 顶替"时会留下打在已卸载 id 上的孤儿定时器。
+  // a single shared 250ms heartbeat reaps expired entries, rather than a
+  // timer per toast — the latter would leave orphaned timers firing on
+  // ids already replaced by the same-key substitution above
   useEffect(() => {
     if (items.length === 0) return;
     const timer = setInterval(() => {
@@ -67,14 +79,20 @@ export function ToastHost({ children }: { children: ReactNode }) {
     <ToastCtx.Provider value={value}>
       {children}
 
-      {/* 播报区与视觉区分离:视觉区有动画和布局,读屏只要那句话。
-          role=status(= polite)不打断当前朗读 —— 分诊是低风险动作,不该抢话。 */}
+      {/* the announcement region is kept separate from the visual one — the
+          visual region carries animation and layout, a screen reader only
+          needs the sentence. A polite live region never interrupts current
+          speech, since triage is a low-risk action and shouldn't cut
+          anyone off. */}
       <div className="sr-only" role="status" aria-live="polite" aria-atomic="true">
         {items.length > 0 ? items[items.length - 1].message : ""}
       </div>
 
-      {/* 视觉区**不加** aria-hidden:里面有"撤销"按钮,把可聚焦元素藏起来是 a11y 的硬错。
-          它不是 live region,所以读屏不会重复念 —— 播报由上面那块负责。 */}
+      {/* the visual region does not carry aria-hidden — it contains the
+          undo button, and hiding a focusable element is a hard
+          accessibility error. It isn't a live region, so a screen reader
+          never double-announces it — the announcement is handled entirely
+          by the region above. */}
       <div className="oc-toast-host">
         {items.map((t) => (
           <div key={t.id} className="oc-toast">
