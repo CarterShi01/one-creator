@@ -1,30 +1,46 @@
-"""按 Project/owner 选出活跃 WorkItem 的 Backlog unit boards。
+"""Selects active WorkItems' Backlog unit boards, scoped by project and
+owner.
 
-**当前契约:**Backlog 只有 `<project>/<unit>` board，不存在单段
-Project fallback board。本模块从 `work.runtime-db` 的 active WorkItem 派生
-领卡扫描集，并提供 board → Project 映射；它不拥有 Backlog 真相。
+The current contract: Backlog only has two-segment project/unit boards
+— there is no single-segment project fallback board. This module
+derives the card-scanning set from active WorkItems in the runtime
+store, and provides a board-to-project mapping; it never owns Backlog's
+own ground truth.
 
-**以下「为什么」段落是 ADR 0112 前的问题证据，不是兼容路径。**
+The following "why" section documents the problem as it existed before
+a later fix — it describes historical evidence, not a compatibility
+path still in effect.
 
-## 为什么需要它
+## Why this module exists
 
-改成**一个 WorkItem 一块板**之后,板数不再等于项目数,而是等于「历史上创建过的活数」。
-而 Hermes **没有任何删除或归档看板的原语**(全仓零命中):`accept()` / `cancel()` 只归档
-卡,板目录留着,`kb.list_boards()` 会**永远**把它列出来。
+Once board granularity became one board per WorkItem, board count
+stopped tracking project count and started tracking "how many pieces of
+work have ever been created historically." The old backend had no
+primitive at all for deleting or archiving a board (verified across the
+whole repo): accepting or canceling only archived the cards, the board
+directory stayed behind, and a board-listing call would list it forever.
 
-在此之前,四条投影扇出 + 一个 5 分钟的 housekeeping cron 都是直接吃 `known_boards()` 的。
-不改的话,每次快照构建、每 5 分钟一次的 sweep,都会去遍历所有**已经结束的**活的板 ——
-成本随历史线性增长,且永不回落。
+Before this module existed, four projection fan-outs plus a five-minute
+housekeeping cron all consumed that unbounded listing directly. Left
+unfixed, every snapshot build and every five-minute sweep would iterate
+over every board belonging to work that had already finished — cost
+growing linearly with history, and never shrinking back down.
 
-所以本模块给出的是「**活**板」:status 仍为 `active` 的 WorkItem 的板,并上项目板
-(存量 WorkItem 的卡在那里,不属于任何活的临时卡也在那里)。终态 WorkItem 的板
-**不进这个集合** —— 这是在没有回收原语的前提下,唯一诚实的补偿:
-**板删不掉,但没有任何东西再去枚举它。**
+So this module returns only live boards: boards of WorkItems still in
+an active status, plus project boards (where legacy WorkItem cards live,
+and where temporary cards belonging to no work item live too). A
+terminal WorkItem's board never enters this set — the only honest
+compensation available without a real deletion primitive: the board
+can't be deleted, but nothing enumerates it anymore either.
 
-## 边界(别误用)
+## Boundary — don't misuse this
 
-- 这**不是**「存在哪些板」。要那个仍然用 `kanban_tools.known_boards()`。
-- 它是「该被扫的板」。两者在改板粒度之后**不再等价**,混用就是把成本重新加回来。
+- This is not "which boards exist." For that, an unbounded listing
+  function is still the right tool.
+- This is "which boards should be scanned." The two stopped being
+  equivalent once board granularity changed; conflating them re-adds
+  the exact cost this module exists to remove.
+
 """
 
 import _repo
@@ -37,7 +53,8 @@ def _open_store():
 
 
 def _board_slug(manifest):
-    """`kanban://<project>/<unit>` → `<project>/<unit>`;形状不对就丢。"""
+    """Converts a kanban ref into its project/unit board string; discarded
+if the shape doesn't match."""
     ref = str((manifest.get("runtime") or {}).get("board_ref") or "")
     if not ref.startswith("kanban://"):
         return None
@@ -45,40 +62,57 @@ def _board_slug(manifest):
     return slug or None
 
 
-# ⛔ `live_boards()` 删于 2026-08-11(ADR 0112)。
+# a live-boards function was removed once the underlying wound it
+# compensated for was fixed at the source
 #
-# 它是一层**补偿**:Hermes 没有任何删板原语,`known_boards()` 会随历史线性增长且
-# 永不回落,所以要另算一份「还活着的板」让死板退出热路径。
+# it was a compensation layer: the old backend had no primitive for
+# deleting a board, so an unbounded listing would grow linearly with
+# history and never shrink, and a separate "which boards are still
+# alive" calculation existed to keep dead boards out of the hot path.
 #
-# 新落点下这个伤口**在源头消失了** —— 关单 = 整个 unit 目录 archive
-# (`memory_space.archive_unit`,下划线开头 → `units()` 天然不列),板会真的消失,
-# `known_boards()` 自己就只列活的。补偿的对象没有了,补偿就该退,否则它变成
-# 「第二份该扫哪些板的答案」,而两份答案迟早不一致。
+# on the new backend that wound disappeared at the source — closing a
+# work item archives its entire unit directory, using an underscore-
+# prefixed name a plain listing naturally excludes, so a board actually
+# disappears, and the unbounded listing itself only ever lists live
+# boards now. The thing being compensated for is gone, so the
+# compensation should go too — leaving it in place would just make it a
+# second, competing answer to "which boards should be scanned," and two
+# competing answers eventually disagree.
 #
-# ⚠️ 它还带着一处**从未被发现的越界**,一并记在这里免得将来有人照抄:
-#    `live_boards(project_boards=[p])` 看起来是"按项目取活板",实际上
-#    `project_boards` 只是被塞进结果集合,函数体接着把**全部** status=active 的
-#    WorkItem 的板无差别加进来 —— 它从来没有按项目过滤过。两个"项目内"的调用方
-#    (`recall_api` / `board_resources`)因此一直在扫别的项目的板,而它们的注释
-#    明写着"不能把别的项目的卡混进来"。现在两处都改用 `pickup_boards()`,
-#    那才是同一份数据上真的按项目收窄的那个。
+# it also carried a real, previously undiscovered correctness gap,
+# recorded here so nobody copies the pattern later: passing a project
+# list looked like "get active boards scoped to a project," but that
+# parameter was only ever stuffed into the result set — the function
+# body went on to add every active-status WorkItem's board in
+# unconditionally, with no project filtering ever actually applied. Two
+# callers that believed they were scoped to one project were, as a
+# result, continually scanning other projects' boards too, despite their
+# own comments explicitly stating that another project's cards must
+# never be mixed in. Both callers now use a properly project-scoped
+# function over the same underlying data instead
 
 
 def board_projects(store=None, limit=2000):
-    """`{board_slug: project_slug}` —— **板属于哪个项目**。
+    """A mapping from board slug to project slug — which project a board
+    belongs to.
 
-    ## 为什么需要它
+    ## Why this is needed
 
-    `work_next` 回的卡此前只带 `board`,而 ADR 0087 之后 board 长成
-    `wi_47ea0c61…` 这种不透明的 id —— **人和执行体都看不出这张卡属于哪个项目**。
-    于是 runner 只能从"自己配置里的项目"反推(`card.get("project") or cfg[projects][0]`),
-    那是**从执行体那边编的**,不是从卡那边来的:板与项目一旦对不上就静默错标,
-    而错标的后果是**在错的项目目录里改代码**。
+    A dispatched card used to carry only a board field, and once board
+    naming became an opaque id, neither a person nor the executing
+    process could tell which project a card belonged to just by looking
+    at it. A runner was left guessing from its own configured project
+    list instead — something invented on the executor's side, not
+    derived from the card itself. Whenever board and project didn't
+    actually match, that guess silently mislabeled the card, and a
+    mislabeled card means editing code in the wrong project's directory.
 
-    项目是**卡的属性**(卡 → board → WorkItem → `project_ref`),链条一直是完整的,
-    只是没人用它。这个函数把它接上。
+    Project is genuinely a property of a card — card leads to board
+    leads to WorkItem leads to a project ref, an unbroken chain — it
+    just had no consumer. This function wires that chain up.
 
-    读不到就返回 `{}` —— 调用方据此**不填 project 字段**(而不是填一个猜的)。
+    Returns an empty dict when unreadable, so a caller leaves the
+    project field unset rather than filling it with a guess.
     """
     try:
         source = store or _open_store()
@@ -102,36 +136,52 @@ def _ref_owner(ref):
     return ""
 
 
-# 一次领卡最多扫几块板。50 是**成本闸**不是正确性闸:每块板一次 `connect + list_tasks`,
-# 活跃项目同时开着 50 件活已经极不寻常。超出时按 `updated_at` 取最近的,并**明说截断了** ——
-# 静默截断会表现成"我的卡怎么没来",而那是最难反查的一种失败。
+# the maximum number of boards scanned per dispatch call. This cap is a
+# cost guard, not a correctness guard — each board costs one connect
+# plus one task-listing call, and having 50 pieces of work active
+# simultaneously in one project would already be extremely unusual.
+# Exceeding it keeps the most recently updated boards and reports the
+# truncation explicitly — a silent truncation would present as "why
+# didn't my card show up," one of the hardest failures to trace back
 PICKUP_BOARD_LIMIT = 50
 
 
 def pickup_boards(project_board, owner=None, store=None, limit=PICKUP_BOARD_LIMIT):
-    """领卡该扫哪些板 → `(boards, truncated, dropped)`。
+    """Which boards a dispatch call should scan, returning boards, whether
+    truncated, and how many were dropped.
 
-    ## 组成
+    ## What's included
 
-        本项目**本人**名下 status=active 的 `<project>/<unit>` 板
+        this project's own active-status project/unit boards, scoped to
+        this caller
 
-    ## 三条边界,每条都有理由
+    ## Three boundaries, each with its own reason
 
-    ① **按项目收窄。** `/work [n] [project]` 本来就是项目作用域的命令;跨项目把别的项目的
-       活混进来,既不符合语义,也会让 `reachability.gate`(按项目判 substrate)失去意义。
-    ② **按 owner 收窄** —— 但只在**有身份时**。无身份(私域本地 stdio / 未归属 token)
-       那条路上没有第二个用户,贸然全滤会让单用户部署一张卡都领不到;这与 `work_api`
-       派发闸的既定判据逐字一致。
-       ⚠️ 这一层是**省扫描**,不是安全边界。真正的归属闸在 `workitem_dispatch.resolve()`,
-       合并之后仍然要过 —— 两者是纵深,不是替代。
-    ③ **上游读不到就回空并披露不了解 WorkItem**。Backlog 不存在项目级板,
-       伪造一个单段 fallback 只会让后端 `_split()` 拒绝或静默漏卡。
+    1. Scoped by project. A scoped work-dispatch command is inherently
+       project-scoped; mixing in another project's work would both
+       violate that semantics and make a substrate-reachability gate
+       (which judges by project) meaningless.
+    2. Scoped by owner — but only when an identity is present. On a path
+       with no identity (a private local stdio connection, or an
+       unattributed token), there's no second user to distinguish from,
+       so filtering unconditionally would leave a single-user deployment
+       unable to claim a single card — matching the dispatch gate's own
+       established criterion exactly. This layer only saves scanning
+       work, it isn't a security boundary — the real ownership gate
+       still runs afterward on the merged result; the two are defense
+       in depth, not substitutes for each other.
+    3. An unreadable upstream returns empty and reports that the
+       WorkItem couldn't be resolved. Backlog has no project-level
+       board; fabricating a single-segment fallback would only make the
+       backend's own split function reject it, or silently drop cards.
     """
     base = str(project_board or "").strip()
     try:
         source = store or _open_store()
         listing = source.list()
-    except Exception:  # noqa: BLE001 -- 读不到 WorkItem 就只扫项目板(退回改造前行为)
+    except Exception:  # noqa: BLE001 -- an unreadable WorkItem falls
+    # back to scanning only project boards, matching the pre-migration
+    # behavior
         return [], False, 0
 
     want_project = "project://%s" % base if base else None
@@ -141,15 +191,17 @@ def pickup_boards(project_board, owner=None, store=None, limit=PICKUP_BOARD_LIMI
         if manifest.get("status") != "active":
             continue
         if want_project and str(manifest.get("project_ref") or "") != want_project:
-            continue                                   # ① 按项目收窄
+            continue                                   # boundary one: scoped by project
         if who and _ref_owner(manifest.get("created_by_ref")) != who:
-            continue                                   # ② 有身份才按 owner 收窄
+            continue                                   # boundary two:
+            # owner-scoped, only when an identity is present
         slug = _board_slug(manifest)
         if not slug or slug == base:
             continue
         candidates.append((str(manifest.get("updated_at") or ""), slug))
 
-    # 最近更新的优先 —— 截断时留下的应该是你正在干的那些活,不是最老的那些。
+    # most recently updated first — what a truncation should leave
+    # behind is the work you're actually doing right now, not the oldest
     candidates.sort(key=lambda item: item[0], reverse=True)
     cap = max(1, int(limit))
     kept = [slug for _updated, slug in candidates[:cap]]
