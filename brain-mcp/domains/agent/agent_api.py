@@ -1,14 +1,20 @@
-"""brain-mcp · intent/cockpit/agent_api — Hermes Gateway 中继的 MCP 面(座舱专属)。
+"""brain-mcp - intent/cockpit/agent_api: the MCP surface (cockpit-only) that
+relays through the Hermes Gateway.
 
-总原则(设计文档 `docs/design/agent-relay.md` §0):座舱将需要 LLM 的
-临时问答/run 经 Brain 中继给常驻 Hermes Provider。Hermes 只能使用已授权的
-Brain MCP 业务面，不拥有 Storage 数据或业务 authority。
+General principle (see design doc `docs/design/agent-relay.md` sec 0): the
+cockpit relays LLM-needing ad-hoc Q&A/runs through Brain to the resident
+Hermes Provider. Hermes may only use Brain MCP business surfaces it has
+been authorized for; it holds no Storage data and no business authority.
 
-薄绑定:形状校验 + 错误映射 + `io` 编组,业务逻辑全在 `gateway_client` / `gateway_events`。
+Thin binding: shape validation + error mapping + `io` marshaling. All
+business logic lives in `gateway_client` / `gateway_events`.
 
-★ 面归属见 `kernel/boundary/persona.py::AGENT_INTENTS` —— 只在 `COCKPIT_ONLY`,
-**只给已鉴权的创始人**(ADR 0088:panel 侧不再有 LLM,故进 `PANEL_SURFACE`;
-等于把注入面直接接到执行面上。这个面只给人。
+* Surface ownership: see `kernel/boundary/persona.py::AGENT_INTENTS` --
+this lives only in `COCKPIT_ONLY`, restricted to the authenticated
+founder. Panel no longer has an LLM on its side, so putting this into
+`PANEL_SURFACE` instead would be equivalent to wiring an injection
+surface directly into the execution surface. This surface is for humans
+only.
 """
 from __future__ import annotations
 
@@ -40,11 +46,13 @@ def register(mcp, *, io, persona=None, tools=None):
         try:
             return await io(fn, *args, **kwargs)
         except GatewayError as error:
-            # ★ 四种失败必须可区分(设计文档 §6)。糊成一个"出错了"是这条链路
-            #   最容易犯、也最贵的错 —— 没配 / key 空 / 网络不通 / run 失败
-            #   需要的是四种完全不同的动作。
+            # * The four failure modes must stay distinguishable (see design
+            #   doc sec 6). Collapsing them into one generic "something went
+            #   wrong" is the easiest -- and most expensive -- mistake to make
+            #   on this path: not configured / empty key / network unreachable
+            #   / run failed each call for a completely different action.
             return _error(error)
-        except Exception as error:  # noqa: BLE001 -- 不把内部细节漏出边界
+        except Exception as error:  # noqa: BLE001 -- don't leak internal detail across the boundary
             return {"ok": False, "error": {
                 "code": "gateway-runtime-unavailable",
                 "message": "Gateway 中继不可用:%s" % type(error).__name__,
