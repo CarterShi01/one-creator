@@ -130,10 +130,13 @@ fi
 
 # ── S2_COCKPIT_OPS:座舱 cancel 操作面(throwaway 卡,不消费)─────────────────
 if want S2_COCKPIT_OPS; then
-  cm="$(mcp team_commit "{\"board\":\"$SLUG\",\"goal\":\"S2 座舱操作面探针\",\"subtasks\":[{\"title\":\"S2 探针:仅测 comment/cancel,勿执行\",\"description\":\"e2e 探针卡,座舱应直接 cancel,不应被任何手领走。\",\"assignee\":\"dev\"}]}")"
+  # team_commit 新建 WorkItem 用 project=(裸 slug),不是 board=(board= 要求已存在的
+  # <project>/<unit> 完整引用;ADR 0112 project/unit 拆分后两者不再互换)。
+  cm="$(mcp team_commit "{\"project\":\"$SLUG\",\"goal\":\"S2 座舱操作面探针\",\"subtasks\":[{\"title\":\"S2 探针:仅测 comment/cancel,勿执行\",\"description\":\"e2e 探针卡,座舱应直接 cancel,不应被任何手领走。\",\"assignee\":\"dev\"}]}")"
   pid="$(python3 -c "import json,sys; print(json.load(sys.stdin).get('staged',[{}])[0].get('id',''))" <<<"$cm" 2>/dev/null)"
-  if [ -n "$pid" ]; then
-    cc_out="$(mcp kanban_cancel "{\"task_id\":\"$pid\",\"board\":\"$SLUG\",\"reason\":\"S2 探针清理\"}")"
+  pboard="$(python3 -c "import json,sys; print(json.load(sys.stdin).get('staged',[{}])[0].get('board',''))" <<<"$cm" 2>/dev/null)"
+  if [ -n "$pid" ] && [ -n "$pboard" ]; then
+    cc_out="$(mcp kanban_cancel "{\"task_id\":\"$pid\",\"board\":\"$pboard\",\"reason\":\"S2 探针清理\"}")"
     if grep -q '"ok": *true' <<<"$cc_out"; then
       rec S2_COCKPIT_OPS pass "座舱 cancel 操作面正常($pid)"
     else rec S2_COCKPIT_OPS fail "cancel 未见 ok:cc=$cc_out"; fi
