@@ -10,27 +10,31 @@ import type { MessageItem } from "../types";
 const ORIGIN_KIND_LABEL = { project: "项目", team: "团队", infra: "基础设施" } as const;
 
 /**
- * 消息卡(§3 四字段):summary(为什么现在看)· evidence_ref(证据在哪)·
- * action_ref(操作在哪)· guide(到了做什么、完成回写什么)+ origin(老家,指回)。
+ * A message card carries: summary (why look now), evidence_ref (where the
+ * evidence is), action_ref (where to act), guide (what to do once there and
+ * what to write back on completion), and origin (where it came from).
  *
- * **动作面为什么长这样**:一等按钮是「去处理」与「已处理」「稍后」。
- * `actions` 分两种命运,判据是**它到底能不能真的做成事**:
- *   · **有 `payload`** → 真按钮,POST 回 `/api/board/action`。今天唯一的来源是**待人项**
- *     (HITL):它自带一个明确的动作闭集(ACP 的 options / 一段文本),
- *     而且座舱与 `/next` 打的是**同一个** brain 工具 `work_respond`。
- *   · **无 `payload`** → 仍然只是"到了控制面能做什么"的说明文字。
- * 假按钮(点了什么也不会发生)是最伤信任的一种坏 —— 所以判据是 payload 在不在,
- * 而不是"看起来像不像一个动作"。
+ * Why the action area is shaped this way: the primary buttons are
+ * "handle," "handled," and "later." `actions` splits on whether it can
+ * actually accomplish something: with a payload, it is a real button that
+ * posts to the board-action endpoint — today the only source of that is a
+ * pending human-input item, which carries its own closed set of options and
+ * hits the same backend tool the CLI does. Without a payload, it remains
+ * only descriptive text about what can be done at the control surface. A
+ * fake button that does nothing when clicked is the most trust-damaging
+ * kind of failure, so the criterion is whether a payload exists, not
+ * whether something merely looks like an action.
  *
- * ⚠️ 2026-08-03 更正两点,别再按旧文推理:
- * ① 原文说「裁决 E 明说看板动作不在公网可写范围,服务端对 `MessageAction.endpoint`
- *    一律回 501」—— **两半都已不成立**。ADR 0063 裁决 E 已被 0071/0072/0083 推翻,
- *    看板七动作现在就在公网放行闭集里(`contract/board.ts::BOARD_ACTIONS`);
- *    那个 501 兜底也已删除(它其实是给**任何**未匹配的 `POST /api/*` 回一句
- *    「看板/网关动作只在私域控制面执行」,连打错的路径都这么答)。
- * ② 旧文说「`MessageItem.actions` 上下游从来没有填充过、下面那段渲染是死分支」——
- *    **2026-08-06 起不再成立**:待人项(`panel/src/project.ts::fromPending`)会填充它,
- *    并且带 `payload`。`action_ref`(`cockpit://board/...`)仍是其余消息的入口,两者并存。
+ * Two points corrected since an earlier version of this comment, in case
+ * anyone still reasons from the old text: an earlier decision that once
+ * blocked board actions from public writability has since been reversed —
+ * the seven board actions are now in the public allowlist, and the
+ * blanket-501 fallback that used to answer every unmatched POST with "board
+ * actions only execute on the private control surface" has been removed.
+ * And the claim that `MessageItem.actions` was never populated and the
+ * render branch below was dead code is also no longer true: pending items
+ * populate it now, with a payload; `action_ref` remains the entry point for
+ * every other message, and the two coexist.
  */
 export function MessageCard({
   item,
@@ -46,15 +50,18 @@ export function MessageCard({
   onDone: () => void;
   onSnooze: () => void;
   onNote?: () => void;
-  /** 落点:这条消息说的是哪件事(派生指针,见 message-links.ts)。 */
+  /** The landing target: which piece of work this message is about, a
+  derived pointer. */
   workItem?: { id: string; title: string };
   onOpenWorkItem?: (taskId: string) => void;
 }) {
-  // action_ref 优先;没有操作面就退回证据面(至少能到达现场)
+  // action_ref takes priority; without an action surface, fall back to
+  // evidence, at least reaching the scene
   const target = item.action_ref ?? item.evidence_ref;
   const { navigable, hint, go } = useRefAction(target);
 
-  // 判据是 **payload 在不在**,不是"看起来像不像动作" —— 见组件顶部那段。
+  // the criterion is whether a payload exists, not whether it merely looks
+  // like an action — see the module docstring
   const decidable = (item.actions ?? []).filter((a) => a.payload != null);
   const advisory = (item.actions ?? []).filter((a) => a.payload == null);
   const needsText = decidable.some((a) => a.needsText);
@@ -72,8 +79,9 @@ export function MessageCard({
       } as unknown as BoardActionRequest;
       const out = await applyBoardAction(body);
       if (out.ok === false) {
-        // stale = 这条已经被另一个面答过了。**这不是错误,是两面对等的正常结果** ——
-        // 但必须说出来,否则人会以为自己那一下没生效而重复点。
+        // stale means this was already answered from another surface — not an
+        // error, a normal outcome of two equal surfaces, but it must be said
+        // plainly or a person would assume their click failed and retry
         setError(out.note ?? "这条已经被处理过了,刷新后再看。");
         return;
       }
@@ -105,14 +113,17 @@ export function MessageCard({
         <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-xs" style={{ color: "var(--muted)" }}>
           <RefLink refItem={item.evidence_ref} />
           {item.action_ref && <RefLink refItem={item.action_ref} />}
-          {/* 原来写"老家 · 项目 / one-creator"。「老家」是设计文档里的内部黑话,
-              产品面上它就是一个归属标签,写成标签本身即可。 */}
+          {/* used to spell out an internal design-doc term here; on the
+              product surface this is simply an ownership tag, written as
+              the tag itself. */}
           {item.origin && (
             <span className="oc-tag" style={{ borderColor: "var(--line2)" }} title={`归属${ORIGIN_KIND_LABEL[item.origin.kind]}`}>
               {item.origin.label}
             </span>
           )}
-          {/* origin 是**归属**(哪个项目/团队/基建),workItem 是**落点**(说的是哪件事)—— 两回事,各占一个标签 */}
+          {/* origin is ownership (which project/team/infra), workItem is the
+              landing target (what this is about) — two different things,
+              each its own tag */}
           {workItem && (
             <span className="oc-tag" style={{ borderColor: "var(--accent-dim)", color: "var(--ink-dim)" }} title="这条消息落在这个工作项上">
               <ListChecks size={11} aria-hidden />
@@ -126,7 +137,8 @@ export function MessageCard({
           </div>
         )}
         {decidable.length > 0 && (
-          /* 真按钮:待人项自带动作闭集,点下去会真的 POST(见组件顶部那段判据)。 */
+          /* a real button: a pending item carries its own closed set of
+          actions, and clicking genuinely posts — see the module docstring's criterion. */
           <div className="oc-hitl-actions">
             {needsText && (
               <input
@@ -152,16 +164,20 @@ export function MessageCard({
               </button>
             ))}
             {error && (
-              /* 失败必须说出来 —— 静默失败会让人以为已经答过了。 */
+              /* a failure must be surfaced — a silent one would make a person
+              think it was already answered. */
               <span className="oc-hitl-error" role="alert">{error}</span>
             )}
           </div>
         )}
         {advisory.length > 0 && (
           /*
-           * 不是按钮:这是"到了控制面能做什么"的说明。执行在私域,公网只指路。
-           * 原来用的是全卡最弱的灰小字 —— 而它是整张卡里**产品价值最高的一句**
-           * (告诉人下一步去哪里)。现在给它一个有边框的提示位,重量介于正文与脚注之间。
+           * not a button: descriptive text for what can be done at the
+           * control surface. Execution happens on the private side; the
+           * public side only points the way. This used to be the weakest,
+           * grayest text on the card, despite being the single highest-value
+           * sentence on it — telling a person where to go next. It now gets
+           * a bordered callout, weighted between body text and a footnote.
            */
           <p className="oc-controlplane" title="这些动作在私域控制面执行,公网面只指路">
             <span className="oc-eyebrow flex-none">控制面</span>
@@ -172,10 +188,13 @@ export function MessageCard({
 
       <div className="oc-card-actions">
         {/*
-          一等动作只有一个。原来四个按钮一字排开,七张卡 = **28 个按钮同屏** ——
-          动作密度一高,人反而不知道该按哪个,于是一个也不按。
-          其余三个降为次级:静默时不占视觉,hover / 键盘选中 / 聚焦时才现身
-          (Linear、Gmail 的行内动作都是这个规矩)。触屏无 hover,CSS 里恒显。
+          there is exactly one primary action. Four buttons used to sit in a
+          row, so seven cards on screen meant 28 buttons at once — enough
+          action density that a person could not tell which to press and
+          pressed none. The other three are demoted to secondary: invisible
+          at rest, appearing only on hover, keyboard selection, or focus, the
+          same convention used by inline row actions elsewhere. Touch has no
+          hover, so they stay always visible there via CSS.
         */}
         <button
           type="button"
@@ -217,9 +236,11 @@ export function MessageCard({
             </button>
           )}
           {/*
-            PRODUCT-DESIGN §4.1 的 `continue`:回到产生它的工作项继续处理。
-            这条早写在闭集里,一直没有落点 —— 消息与工作项之前没有任何指针。
-            ★ 它**不改分诊状态**:跳过去不等于把这条收起来。
+            "continue": return to the work item that produced this message.
+            This was in the closed set long before it had anywhere to land —
+            there used to be no pointer at all between a message and its
+            work item. It does not change triage state: jumping to it is not
+            the same as dismissing it.
           */}
           {workItem && onOpenWorkItem && (
             <button
