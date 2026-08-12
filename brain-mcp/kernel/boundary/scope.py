@@ -1,31 +1,45 @@
-"""brain-mcp · kernel/boundary/scope — **碰运行期资源前的那一道闸**(ADR 0091)。
+"""brain-mcp - kernel/boundary/scope: **the gate that runs before touching
+any runtime resource**.
 
-## 一条规则,一处实现
+## One rule, one implementation
 
-0091 用**一条横切规则**换掉了 32 份面闭集。既然是一条,就必须只有一处实现 ——
-否则又是"同一份真相被抄第二遍",而这一次抄错的代价是**串台**。
+This module replaced 32 separate per-surface closed sets with **a
+single cross-cutting rule**. Being one rule means it must have exactly
+one implementation -- otherwise it's the same truth copied a second
+time, and this time a copying mistake costs you **cross-tenant leakage**.
 
-所有以 board 为作用域的意图工具(`recall_board` / `work_*` / `team_commit` /
-`learn_deposit` / `team_discuss` …)在解析出 board 之后、真正动手之前,调 `check()`。
+Every board-scoped intent tool (`recall_board` / `work_*` /
+`team_commit` / `learn_deposit` / `team_discuss` ...) calls `check()`
+right after resolving the board and before actually doing anything.
 
-## 两件事,顺序不能换
+## Two checks, in an order that must not change
 
-    ① 认不出身份 → `anonymous`(公网面无凭据会走到这)。**不回落到进程级/创始人。**
-    ② 板不可见   → `board-not-found`。
+    1. Unrecognized identity -> `anonymous` (the public-network surface
+       lands here when there's no credential). **Never falls back to
+       process-level or the founder.**
+    2. Board not visible -> `board-not-found`.
 
-②**刻意与"这块板不存在"给同一个回答** —— 能区分"没有这块板"与"有但不给你看",
-本身就是一条信息泄漏(同 `workitem_api` 的 workitem-not-found 纪律)。
+Check 2 **deliberately returns the same answer as "this board doesn't
+exist"** -- being able to distinguish "there's no such board" from
+"there is one, but you can't see it" is itself an information leak
+(same discipline as `workitem_api`'s workitem-not-found rule).
 
-## 为什么写路径也用「可见性」而不是直接判 owner
+## Why the write path also uses "visibility" instead of checking owner directly
 
-0091 §2 里写路径本该判 owner(排他)。但**今天项目板判不出 owner**
-(`owner_of_board` 在成员数≠1 时刻意不猜,而实测 5 个声明项目里 0 个写了 `members`),
-直接上 owner 会把现有流程整个锁死。
+The write path was originally supposed to check owner (exclusive
+access). But **project boards can't determine an owner today**
+(`owner_of_board` deliberately refuses to guess when member count != 1,
+and in practice, of 5 declared projects, 0 have written `members`), so
+enforcing owner directly would lock the entire existing workflow.
 
-所以先统一到可见性 —— 它已经堵住了真正的洞(**知道板名/卡号就能往别人的板上落卡、
-读别人的卡**);等项目声明里真写了 `members`,再把写路径收紧到 owner-only,
-那时收紧不会误伤任何人。这个先后是**能力问题不是意愿问题**,写在这里免得下次有人
-以为是漏了。
+So it's unified on visibility for now -- that already closes the real
+hole (**knowing a board name/card number would otherwise let you drop
+cards onto someone else's board, or read their cards**); once project
+declarations actually populate `members`, the write path can be
+tightened to owner-only, and at that point tightening it won't lock
+anyone out unfairly. This ordering is a **capability limitation, not a
+matter of will** -- written down here so nobody mistakes it for an
+oversight later.
 """
 import os
 import sys
@@ -51,13 +65,13 @@ def _resolver(kind):
 
 
 def not_visible(board):
-    """看不见与不存在的**同一个**回答。"""
+    """The **same** answer for both invisible and nonexistent."""
     return {"error": "board-not-found", "board": board,
             "reason": "没有这块板,或它不归你(两种情况刻意给同一个回答)。"}
 
 
 async def check(io, board, tool):
-    """能碰这块板吗?能 → `None`;不能 → 一个可以直接 return 给调用方的错误 dict。"""
+    """Can this board be touched? Yes -> `None`; no -> an error dict the caller can return directly."""
     who = VIEWER.resolve()
     if not who:
         return VIEWER.deny(tool)
@@ -67,7 +81,7 @@ async def check(io, board, tool):
 
 
 def check_sync(board, tool):
-    """同步版(给不在 async 路径上的调用点)。语义与 `check` 完全一致。"""
+    """Synchronous version (for call sites not on an async path). Semantics are identical to `check`."""
     who = VIEWER.resolve()
     if not who:
         return VIEWER.deny(tool)
