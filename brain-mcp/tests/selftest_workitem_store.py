@@ -82,11 +82,14 @@ def main():
             thread.join()
         assert sorted(outcomes) == ["conflict", "saved"], outcomes
 
-        # 损坏隔离(ADR 0097 后改写):真相源从"一件一 YAML"变成 oc.db 的一行,
-        # 所以"损坏"的物理形态也变了 —— 从"目录里多一个坏 YAML"变成"某一行的 doc 读不出来"。
-        # **被守的性质一个字没变**:一条坏的不许把整次 list() 拖垮,它只该出现在 errors 里。
-        # (往 projects/ 里丢一个坏 YAML 现在不再是损坏,而是一个没人认领的文件 ——
-        #  它连真相源都不是,所以 list() 看不见它是**正确**行为,不是回归。)
+        # Corruption isolation (rewritten after the source of truth moved from one-YAML-per-item to
+        # a row in oc.db): the physical shape of "corruption" changed along with it -- it used to mean
+        # an extra bad YAML file sitting in the directory, now it means a single row whose doc column
+        # won't parse. What's being guarded stays exactly the same: one bad row must never take down
+        # the whole list() call, it should only ever show up in errors.
+        # (Dropping a bad YAML file into projects/ today isn't corruption anymore, it's just an
+        #  unclaimed file -- it was never the source of truth to begin with, so list() not seeing it
+        #  is correct behavior, not a regression.)
         import oc_store as _oc_store
         broken_store = WorkItemStore(root=root)
         with _oc_store.connect_closing(broken_store._db) as _conn:
@@ -102,20 +105,23 @@ def main():
         assert len(listed["items"]) == 1 and len(listed["errors"]) == 1, listed
         assert listed["errors"][0]["ref"] == "workitem://one-creator/wi_broken"
         assert WorkItemStore(root=root).get(ref)["revision"] == 3
-        # 坏行清掉,后面的用例(跨 project 同 id)不受它干扰
+        # Clean up the bad row so later cases (same id across projects) aren't affected by it.
         with _oc_store.connect_closing(broken_store._db) as _conn:
             with _oc_store.txn(_conn):
                 _conn.execute("DELETE FROM workitem WHERE id='wi_broken'")
 
-        # ── planner_ref(ADR 0089 ③)—— 溯源字段的四条边界,逐条钉住 ────────────────
-        # fixture 本身**没有** planner_ref,所以上面每一次 get/replace 都已经顺带证明了
-        # 「0089 之前写的存量清单仍然读得出来」。这正是它不进 schema `required` 的理由:
-        # `store.get()` 每次读都重新校验 manifest,设成必填 = 磁盘上每一件旧活下次读就变
-        # WorkItemCorrupt,整体冻死。**缺席 = 从没被拆过**,与显式 null 可区分,别去补齐它。
+        # -- planner_ref (the provenance field) -- pinning down its four boundaries one at a time --
+        # The fixture itself has no planner_ref, so every get/replace above has already incidentally
+        # proven that items written before this field existed still read back fine. That's exactly why
+        # it isn't in the schema's `required` list: `store.get()` re-validates the manifest on every
+        # read, so making it required would turn every old item on disk into a WorkItemCorrupt on its
+        # next read and freeze the whole store. Absence means "never re-planned," which is
+        # distinguishable from an explicit null -- don't backfill it.
         assert "planner_ref" not in item
 
-        # ① 不是 identity:规划者**可变**(重拆就换人)。进了冻结集就再也改不动,
-        #    「可插拔规划器」只在第一次成立。这条断言就是那个冻结集的负向守卫。
+        # 1. Not identity: the planner can change (re-planning swaps who did it). Anything in the
+        #    frozen identity set can never change again, and "pluggable planner" would only hold true
+        #    once. This assertion is the negative guard for that frozen set.
         assert "planner_ref" not in IDENTITY_FIELDS, sorted(IDENTITY_FIELDS)
         planned = copy.deepcopy(WorkItemStore(root=root).get(ref))
         planned["planner_ref"] = "agent://cc-opus"
@@ -124,19 +130,20 @@ def main():
         stamped = store.replace(ref, planned, expected_revision=3)
         assert stamped["planner_ref"] == "agent://cc-opus"
 
-        # ② 换规划者必须真的换得掉 —— 同一件活重拆一次就是另一个 planner。
+        # 2. Swapping the planner must actually work: re-planning the same item counts as a different planner.
         replanned = copy.deepcopy(stamped)
         replanned["planner_ref"] = "agent://hermes-aux"
         replanned["revision"] = 5
         replanned["updated_at"] = "2026-08-04T00:01:00Z"
         assert store.replace(ref, replanned, 4)["planner_ref"] == "agent://hermes-aux"
 
-        # ③ 不复用 created_by_ref:owner 是租户不变式(恰好一个、永不共享),
-        #    planner 是能力绑定。换了两轮 planner,owner 一个字没动 ——
-        #    这正是「A 帮 B 拆 B 的活」那个场景,合并两个字段就表达不了它。
+        # 3. Doesn't reuse created_by_ref: owner is a tenancy invariant (exactly one, never shared),
+        #    while planner is a capability binding. Owner doesn't move across two rounds of
+        #    re-planning -- that's exactly the "A re-plans B's item on B's behalf" scenario, which
+        #    merging the two fields could never express.
         assert store.get(ref)["created_by_ref"] == "principal://founder"
 
-        # ④ owner 仍然改不了(identity 冻结集没被这次改动打开)。
+        # 4. owner still can't be changed (this change didn't reopen the identity freeze set).
         steal = copy.deepcopy(store.get(ref))
         steal["created_by_ref"] = "principal://thief"
         steal["revision"] = 6
@@ -156,12 +163,13 @@ def main():
             raise AssertionError("global WorkItem id collision must fail closed")
         except WorkItemCorrupt:
             pass
-        # 导出仍走 temp+rename(`atomic_file`),所以"不留临时文件"这条守卫仍然有意义,
-        # 只是前缀从旧实现的 `.workitem-` 换成了 `.atomic-`。
+        # Export still goes through temp+rename (`atomic_file`), so the "no leftover temp files"
+        # guard still matters -- only the prefix changed, from the old implementation's `.workitem-`
+        # to `.atomic-`.
         export_dir = os.path.join(root, "one-creator", "workitems")
         assert not [name for name in os.listdir(export_dir) if name.startswith(".atomic-")]
-        # 写时即时导出(ADR 0097 §7.2):磁盘上必须始终有一份最新的可读副本 ——
-        # 它既是备份,也是回滚路径。少了这条断言,导出漏了不会有任何信号。
+        # Export-on-write: there must always be an up-to-date, readable copy on disk -- it's both a
+        # backup and a rollback path. Without this assertion, a broken export would fail silently.
         exported = os.path.join(export_dir, item["id"] + ".yaml")
         assert os.path.isfile(exported), exported
         import yaml as _yaml
@@ -176,7 +184,7 @@ def main():
 
 
 def _check_record_planner():
-    """`WorkItemService.record_planner`(ADR 0089 ③):写一次 · 幂等 · 不可被 patch。"""
+    """`WorkItemService.record_planner`: write-once, idempotent, and not patchable."""
     import workitem_citizen_store
     import workitem_service
 
@@ -189,10 +197,11 @@ def _check_record_planner():
         item = fixture()
         store.create(item)
         ref = "workitem://one-creator/%s" % item["id"]
-        # 空 authority → 只跑 schema/registry 校验,不需要真的项目/roster 注册表。
+        # Empty authority -> only runs schema/registry validation, no real project/roster registry needed.
         service = workitem_service.WorkItemService(store=store, authority_provider=dict)
-        # ★ 2026-08-11 · G8:`workitem_service.record_planner` 已删,继任者是公民。
-        #   只接这个写要的两个端口(clock + store)—— 溯源不碰看板/回执。
+        # `workitem_service.record_planner` has been removed; its successor is the citizen model.
+        #   Wire only the two ports this write needs (clock + store) -- provenance never touches the
+        #   board or receipts.
         WorkItem.__store__.bind(workitem_citizen_store.WorkItemRows(store=store))
         configure_ports(clock=service.clock)
         manager = WorkItemManager()
@@ -204,20 +213,24 @@ def _check_record_planner():
         assert stamped["planner_ref"] == "agent://cc-opus"
         assert stamped["revision"] == 2, stamped["revision"]
 
-        # 幂等:同一个规划者重复写(重试 / 重复落卡是常态)**不涨 revision** ——
-        # 否则每次重试都白撞一次别人的 expected_revision。
+        # Idempotent: writing the same planner again (retries / duplicate card drops are routine)
+        # must not bump revision -- otherwise every retry would collide with someone else's
+        # expected_revision for nothing.
         again = stamp("agent://cc-opus")
         assert again["revision"] == 2, again["revision"]
 
-        # 重拆 → 换人,revision 才涨。
+        # Re-planning to a different planner is what actually bumps revision.
         assert stamp("agent://hermes-aux")["revision"] == 3
 
-        # 它是**溯源**不是业务字段:`workitem_update` 的 patch 面不收它。
-        # 少了这条,谁都能把「谁拆的」改成任何人,溯源就不再是溯源。
-        # ★ 2026-08-10 · G8:`workitem_service.update` 已删,白名单的真相源变成
-        #   `@write(fields=)`。断言从「跑一次看它拒」改成**盯声明** ——
-        #   在公民里,不在 `fields=` 的字段根本进不了方法签名,连"试着传"都不成立。
-        #   这比原来强:原来验的是运行期拦得住,现在验的是**表达不出来**。
+        # This is provenance, not a business field: `workitem_update`'s patch surface doesn't
+        # accept it. Without this, anyone could rewrite "who re-planned this" to anyone, and
+        # provenance would stop being provenance.
+        # `workitem_service.update` has been removed; the source of truth for the field whitelist is
+        # now `@write(fields=)`. The assertion changed from "run it and check it gets rejected" to
+        # watching the declaration itself -- in the citizen model, a field that isn't in `fields=`
+        # can't even appear in the method signature, so "try passing it" isn't something you can even
+        # attempt. That's stronger than before: the old check verified runtime enforcement, the new
+        # one verifies the write is inexpressible in the first place.
         from workitem.manager import WorkItemManager                  # noqa: PLC0415
         editable = dict(WorkItemManager.methods())["workitem_update"].__operation__.patch_fields
         assert "planner_ref" not in editable, sorted(editable)
