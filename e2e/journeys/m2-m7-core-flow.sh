@@ -1,4 +1,5 @@
 #!/usr/bin/env bash
+# uses: ocgoal project ask do next result
 # journeys/m2-m7-core-flow.sh — M2-M7 主干:一条连续会话(真人不会话说到一半重开)。
 #
 #   M2 /ocgoal  我该往哪使劲                    目标频道
@@ -87,7 +88,7 @@ rec M4_ASK "$([ $FAILED -eq 0 ] && echo pass || echo fail)" "关注点已记录,
 echo "▶ M5 /do —— 同一句意图落地成 WorkItem+DAG(含 /team 配队子项)"
 budget_turn "确认落地,点头"
 s5a="$(act --label M5_DO_PLAN --cwd "$WORKDIR" --session-file "$SF" --model sonnet --max-turns 25 \
-    --persona-id "$PERSONA" --msg '好,confirm,把刚才那个 palindrome_check 的想法落成卡,需要的话顺便看看该配谁干。')"
+    --persona-id "$PERSONA" --msg '/do 好,confirm,把刚才那个 palindrome_check 的想法落成卡,需要的话顺便看看该配谁干。')"
 echo "$s5a" > "$OUT/steps/M5_plan_summary.json"
 # /do 按设计"先摊开、后点头":第一轮没指定具体角色时,它会先问清楚(不是 bug,是 HITL 判断门)。
 # 真人这时会直接回一句"按你说的走",这一轮才是真正的落板点头。

@@ -1,4 +1,5 @@
 #!/usr/bin/env bash
+# uses: brain
 # journeys/m1-brain-coldstart.sh — M1 `/brain` 冷启动可发现性。**可发现性第一道判据**。
 #
 #   persona: junior-dev(完全不懂 OC 怎么用,续 M0 的会话 —— 他刚装完手,不知道下一步)

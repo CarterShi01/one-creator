@@ -1,4 +1,5 @@
 #!/usr/bin/env bash
+# uses: (none —— 安装期,不经任何 slash 命令;闸 A 不对它计数)
 # journeys/m0-onboarding.sh — M0 冷启动接入。**M 轴第一步**(见 e2e-persona-simulation-redesign.md)。
 #
 #   persona: junior-dev(完全不懂 OC 怎么用)

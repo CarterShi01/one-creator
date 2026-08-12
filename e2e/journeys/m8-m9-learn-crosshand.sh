@@ -1,4 +1,5 @@
 #!/usr/bin/env bash
+# uses: learn work
 # journeys/m8-m9-learn-crosshand.sh — M8 /learn 回流 + M9 跨手(Codex 接同一套语义)。
 #
 #   M8 /learn   把这次 session 的经验沉淀下去           收件箱出现审批项(team draft)
