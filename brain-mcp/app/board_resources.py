@@ -65,11 +65,15 @@ def _project_from_uri(uri):
 
 
 def _project_live_boards(project_board):
-    """该项目下**该被扫的板**。判据与理由见 `recall_api._project_live_boards` ——
-    两处必须同一条,分叉就意味着同一个人从两个面看到不同的卡。
+    """The boards that *should* be scanned for this project. See
+    `recall_api._project_live_boards` for the matching criteria and
+    rationale -- the two implementations must stay in lockstep, or the
+    same person could see different cards depending on which surface
+    they look from.
 
-    2026-08-11(ADR 0112):从 `live_boards` 换到 `pickup_boards`,顺带修掉
-    「`live_boards` 不按项目过滤、把别的项目的板也扫进来」这处既存越界。
+    Switched from `live_boards` to `pickup_boards`, which incidentally
+    fixed a pre-existing scope leak: `live_boards` did not filter by
+    project, so it would pull in boards belonging to other projects too.
     """
     boards = [project_board]
     try:
