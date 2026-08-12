@@ -1,18 +1,21 @@
 import type { InfraCapability, InfraGroup, Severity } from "../../types";
 
 /**
- * 基建域的两个**正交维度**(ADR-0068 的核心裁决:两个组织维度永不合并进一棵树)。
+ * The infra domain has two orthogonal dimensions, deliberately never merged
+ * into one tree.
  *
- *   桶(category) = **产能视角** —— "我能调动什么牌":机器 / 硬件 / 手 / 机制 / 账号
- *   层(layer)    = **拓扑视角** —— "它长在系统的哪一层":L0 宿主 → L4 数据
+ * Category is the capacity view — "what cards can I play": machine,
+ * hardware, hand, mechanism, account. Layer is the topology view — "where
+ * does it sit in the system": from the host layer up to the data layer.
  *
- * 同一条能力原子同时挂在两个维度上(hermes-agent 既是 mechanism 桶,又在 compose 层)。
- * 所以正确的界面不是"选一个维度建树",而是**同一张表换两种分组**。
+ * The same capability atom sits on both dimensions at once. So the right
+ * interface is not "pick one dimension and build a tree," it is the same
+ * table regrouped two ways.
  */
 
 export const BUCKET_ORDER = ["机器", "手", "机制", "硬件", "账号"] as const;
 
-/** 桶的一句话定义 —— 放在 tooltip 里,不铺在页面上。 */
+/** A one-line definition of each category, kept in a tooltip rather than on the page. */
 export const BUCKET_HINT: Record<string, string> = {
   机器: "能调动的计算节点(machine)",
   硬件: "物理设备,坏了要动手(hardware)",
@@ -22,8 +25,9 @@ export const BUCKET_HINT: Record<string, string> = {
 };
 
 /**
- * 五层拓扑,**从下往上**(ADR-0058 / system-topology.md)。
- * 顺序固定:它是物理依赖顺序,底层塌了上面全塌 —— 排序本身就是信息。
+ * The five-layer topology, bottom to top. Order is fixed: it is the actual
+ * dependency order, and a lower layer failing takes everything above it
+ * down — the ordering itself is information.
  */
 export const LAYER_ORDER = ["host", "compose", "in-container", "remote-node", "data-store"] as const;
 
@@ -52,27 +56,33 @@ export function flatten(groups: InfraGroup[]): InfraRow[] {
 }
 
 /**
- * 一条原子当前"要不要你管"。
+ * Whether one atom currently needs attention.
  *
- * · red                    → 坏了。承重的算 critical,否则 high
- * · 承重但不在手上          → 声明了要有、实际没有。这同样是异常,只是慢性的
- * · 其余(含 skip)         → 不占带宽。**skip 不是坏**,是 doctor 够不着(跨机/外部手),
- *                            以前把它和 ok 一起塞进折叠,结果整个机器/Hand 两个桶从页面上消失了
+ * Red means broken — critical if load-bearing, high otherwise. Load-bearing
+ * but absent means declared but not actually present, also an anomaly, just
+ * a chronic one. Everything else, including skip, does not consume
+ * attention — skip is not broken, it means the health checker cannot reach
+ * it (a different machine or an external hand). It used to be folded in
+ * alongside ok, which made two whole categories disappear from the page.
  */
 export function rowSeverity(row: InfraRow): Severity | null {
   if (row.health === "red") return row.critical ? "critical" : "high";
   if (row.critical && !row.presence) return "high";
-  // 承重却一条断言都没有 —— 它不是"现在坏了",是"坏了你也不会知道"。
+  // load-bearing with zero expectations attached — not "currently broken,"
+  // but "you would not know if it broke"
   if (row.critical && (row.expectations?.length ?? 0) === 0) return "high";
   return null;
 }
 
 /**
- * 异常带。**同档之内按波及面排** —— severity 单独答不了"先修哪个"。
+ * The alert band. Within the same severity, rank by blast radius —
+ * severity alone cannot answer "fix which one first."
  *
- * `cli-proxy-api` 红和 `silverbullet` 红都是 red,但一个会让**每一次模型调用**失败。
- * 用「失能的能力数」而不是「可达节点数」:所有组件都 runs_on 唯一那台 host 机,
- * 节点数没有区分度;能力才是人真正损失的东西。
+ * Two components can both be red yet be nowhere near equally bad — one may
+ * fail every model call, the other nothing critical. Ranked by the number
+ * of capabilities disabled, not the number of reachable nodes: many
+ * components run on the same single host, so node count has no
+ * discriminating power, while capability is what a person actually loses.
  */
 export function exceptions(rows: InfraRow[]): { row: InfraRow; severity: Severity }[] {
   const RANK: Record<Severity, number> = { critical: 3, high: 2, info: 1, ok: 0 };
@@ -86,13 +96,16 @@ export function exceptions(rows: InfraRow[]): { row: InfraRow; severity: Severit
 }
 
 /**
- * 第四镜头「我的手现在实际能用什么」的行。
+ * A row for the fourth lens: "what can my hands actually use right now."
  *
- * 本视图的题目是「**我能调动什么**」(ADR-0065 的问句),但前三个镜头都用**组件**
- * 回答,而创始人真正调动的是**能力**。桥就是 `backed_by` 边:
- * 一条 `transport: http` 的能力必然对应一个 infra 对象,它挂了这个能力就静默失能。
+ * This view's question is "what can I command," but the first three lenses
+ * all answer in terms of components, while what a founder actually commands
+ * is capability. The bridge is the backed-by edge: a capability with a live
+ * transport necessarily maps to an infra object, and that object failing
+ * silently disables the capability.
  *
- * ⚠️ 这一面 roster / catalog 都答不了 —— 它们只说 bind 了什么,不说**能不能用**。
+ * Neither the roster nor the catalog can answer this — they say what is
+ * bound, not whether it works.
  */
 export interface BackingRow {
   capability: string;
@@ -107,31 +120,41 @@ export function backingRows(rows: InfraRow[]): BackingRow[] {
       || a.capability.localeCompare(b.capability));
 }
 
-/** 健康排序用"多坏"而不是字母序 —— 人要的是把红的顶上来。表排序与后端镜头共用一份。 */
+/** Health sorting ranks by "how broken," not alphabetically — what a
+ person wants is the red ones surfaced first, shared between the table
+ sort and the backend lens. */
 export const HEALTH_RANK: Record<string, number> = { red: 3, skip: 1, ok: 0 };
 
 /**
- * 第三镜头「哪张牌不在手」的分档(ADR 0076 的 gap 卡形态落到基建频道)。
+ * The four tiers for the third lens, "which card is missing" — the gap-card
+ * concept applied to the infra channel.
  *
- * 前两个镜头(按桶 / 按层)回答的都是"**我有什么**";这个镜头回答"**我缺什么**"。
- * 两者不是同一个问题的两种排法 —— 缺口那一面在前两个镜头里只能靠人自己在
- * 几十行里找,而"没人在找的东西 = 不存在"。
+ * The first two lenses (by category, by layer) both answer "what do I
+ * have"; this one answers "what am I missing." These are not two orderings
+ * of the same question — in the first two lenses, a gap can only be found
+ * by a person scanning dozens of rows by hand, and something nobody is
+ * looking for might as well not exist.
  *
- * 四档的判据全部取自原子自己的字段,不推测:
- * · `absent`      声明了要有,实际不在手上(`presence: false`)
- * · `broken`      在手但体检为红(`health: "red"`)
- * · `unverified`  **一条断言都没有**(`expectations.length === 0`)—— 它不是坏,
- *                 是**没有人在看它**。这一档最容易被当成 ok 混过去。
+ * All four tiers are read straight from the atom's own fields, never
+ * inferred: absent means declared but not actually present; broken means
+ * present but failing its health check; unverified means zero expectations
+ * attached — not broken, but unwatched, the tier most easily mistaken for
+ * ok; unrecoverable means load-bearing with no declared recovery path —
+ * invisible in normal times, discovered only on the day it breaks and no
+ * one knows how to fix it.
  *
- *                 ⚠️ 判据 2026-08-11 换过:原来是 `critical && health === "skip"`,
- *                 而 `skip` 来自节点上的 `doctor: {check: declared}` —— 那个 null-object
- *                 在断言独立成型后**已经不存在了**("没人看着"现在派生出零条断言)。
- *                 顺带**去掉了 `critical &&` 限制**:一个 `transport:http` 能力的后端
- *                 没人看着,同样是慢性缺口,而它不 critical 就永远不显示。
- * · `unrecoverable` 承重却没声明恢复路径 —— 平时完全看不见,出事那天才发现没人知道怎么修。
+ * The unverified criterion changed once: it used to depend on a
+ * checker-unreachable sentinel that no longer exists now that expectations
+ * are modeled independently — "nobody is watching" now simply derives zero
+ * expectations. A load-bearing restriction was dropped at the same time: a
+ * capability's backend being unwatched is just as much a chronic gap when
+ * it is not load-bearing, and restricting to load-bearing would have hidden
+ * it forever.
  *
- * 一条原子可能同时命中多档(比如既不在手、又没恢复路径),**允许重复出现** ——
- * 每一档是一个待办,不是一次分类;去重会让第二个待办消失。
+ * One atom can land in multiple tiers at once (both absent and lacking a
+ * recovery path, say), and duplication is allowed — each tier is a to-do,
+ * not a classification, and deduplicating would make the second to-do
+ * disappear.
  */
 export const GAP_ORDER = ["absent", "broken", "unverified", "unrecoverable"] as const;
 export type GapKind = (typeof GAP_ORDER)[number];
@@ -162,7 +185,9 @@ export function gapsOf(row: InfraRow): GapKind[] {
 export const HEALTH_TONE: Record<InfraCapability["health"], { label: string; color: string }> = {
   ok: { label: "正常", color: "var(--ok)" },
   red: { label: "故障", color: "var(--crit)" },
-  // "skip" 直译成 skip 是把实现细节丢给人读。它的意思是:doctor 探不到,不代表坏
+  // rendering the raw status word would leak an implementation detail —
+  // what it actually means is the health checker cannot reach it, not that
+  // it is broken
   skip: { label: "未检", color: "var(--muted)" },
 };
 
