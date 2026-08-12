@@ -78,35 +78,41 @@ import { NAV_KEYS, type NavKey } from "../../contract/surface.js";
 import type { ApprovalArgs } from "./approval.js";
 
 /**
- * Cockpit 面板服务(ADR 0064 的两个服务之一;另一个是 `gateway/` 公网手面网关,**独立进程、不互相 import**)。
- * 分法是受众:本服务服务创始人的浏览器,`gateway` 服务任意机器上的手。
+ * The cockpit panel service: one of two services, the other being `gateway/`, the
+ * public hand-facing gateway — separate processes, never importing each other.
+ * The split is by audience: this one serves the founder's browser, `gateway`
+ * serves hands on any machine.
  *
- * API 契约见 brief §8:
- *   GET  /api/cockpit  → CockpitSnapshot(前端只读)
- *   POST /api/agent/*  → Agent 中继(**唯一**的问答/执行入口,经 brain-mcp 到后台 Hermes)
- *   POST /api/intent   → { id, state:"applied", result }(area/goal/project/team/memory)
- *                        经隧道即时生效;失败就如实失败,没有 bus 等待队列(ADR-0072)
- *   POST /api/records/retry → 只重试本进程 HMAC 绑定的 metadata-only 回执
- * 成功回答/变更/落卡均附 audit:recorded|pending;审计失败不改写已发生的业务结果。
- * 准入面(`session.ts`):
- *   GET  /api/me · POST /api/login · POST /api/logout
+ * API contract:
+ *   GET  /api/cockpit  → CockpitSnapshot (read-only for the frontend)
+ *   POST /api/agent/*  → the agent relay, the only ask/execute entry point,
+ *                        through brain-mcp to background Hermes
+ *   POST /api/intent   → { id, state:"applied", result }, taking effect
+ *                        immediately through the tunnel; a failure fails
+ *                        honestly, with no bus wait queue
+ *   POST /api/records/retry → retries only this process's HMAC-bound
+ *                        metadata-only receipts
+ * Every successful answer/change/card write carries an audit status of
+ * recorded|pending; an audit failure never rewrites a business result that
+ * already happened.
+ * Admission surface (session.ts): GET /api/me, POST /api/login, POST /api/logout.
  *
- * 零依赖(只用 node: 内置):这台是公网机,少一个包就少一片供应链攻击面。
+ * Zero dependencies (node: built-ins only): this runs on a public machine, and
+ * one fewer package is one less supply-chain attack surface.
  */
 
 /**
- * 快照缓存 —— **按 principal 分键**(实施计划 W1)。
+ * The snapshot cache, keyed by principal.
  *
- * 🔴 原先是一个裸的 `let cached`,不带任何键。单用户时那是对的;多用户下它是一条
- * 静默的串台路径:A 先请求把快照灌进缓存,B 在 60s TTL 内再请求,拿到的是 **A 的快照** ——
- * 不报错,只是把别人的东西给了他。
- *
- * 私域侧有一处**完全同构**的 bug(`brain-mcp/app/http/cockpit_routes.py` 的 `_CACHE["key"] == board`),
- * 在 W5 一并修。两处都必须修:任何一处没修,整条链就还是串的。
+ * A single unkeyed cache variable is correct for one user but a silent
+ * cross-tenant leak for several: A's request fills the cache, and B's request
+ * inside the 60s TTL gets A's snapshot back — no error, just someone else's data
+ * handed over. The same bug shape exists on the private side and must be fixed
+ * there too; fixing only one side leaves the whole chain leaking.
  */
 const snapshotCache = new Map<string, { snap: CockpitSnapshot; at: number }>();
 const SNAPSHOT_TTL_MS = 60_000;
-/** 缓存条目上限 —— 分桶维度本身不能变成内存放大器(同 `session.ts` 的 MAX_SOURCES)。 */
+/** Cache entry cap: the bucketing dimension itself must not become a memory amplifier. */
 const MAX_CACHED_PRINCIPALS = 64;
 
 function invalidateSnapshot(principalId?: string): void {
@@ -114,14 +120,17 @@ function invalidateSnapshot(principalId?: string): void {
   else snapshotCache.delete(principalId);
 }
 
-/** 草案确认的进程级签名。重启后旧草案失效,但不引入数据库或第二真相源。 */
+/** A process-level signing key for draft confirmations. A restart invalidates old
+ * drafts rather than introducing a database or a second source of truth. */
 const interactionSecret = randomBytes(32);
 
-/** 登录失败节流(`session.ts`)。密码可爆破,这是 token 没有的弱点,所以它必须自带一把闸。 */
+/** Login failure throttling. A password is brute-forceable in a way a token is
+ * not, so it needs its own gate. */
 const loginThrottle = createLoginThrottle();
 
-// 注:此处原有 `identityOf()`(LLM 配额的分桶身份)随 `quota.ts` 一并退役 ——
-// 座舱侧不再有模型调用,也就不再需要模型配额。中继那条路的限流在后台 Hermes 侧。
+// Model quota bucketing retired along with quota.ts: the cockpit no longer makes
+// model calls itself, so it needs no model quota. Rate limiting for the relay
+// path lives on background Hermes.
 
 const TUNNEL = tunnelOptions();
 const RECORD_TIMEOUT_MS = 3_000;
@@ -131,13 +140,13 @@ function publicPrincipal(principal: Principal): { kind: Principal["kind"]; id: s
 }
 
 /**
- * 私域用户表背书的会话 → Principal(实施计划 W0/W1)。
+ * A session backed by the private-side user table → a Principal.
  *
- * 两步:① 验签取断言(纯函数,`brainPrincipalFromSession`);
- *       ② 校验 epoch 还是最新的 —— 这是**踢人**的落点。
- *
- * epoch 查询带 60s 缓存,与 admission 撤销同一个 SLA(`shared/admission.ts` 的 CACHE_MS)。
- * 不缓存的话每个请求都要穿一次隧道;不校验的话踢人要等到会话 TTL 到期(默认 7 天)。
+ * Two steps: verify the signature to extract the claim (a pure function), then
+ * check the epoch is still current — this is where kicking a user out lands.
+ * The epoch query is cached for 60s, the same SLA as admission revocation.
+ * Without caching, every request tunnels through; without checking it at all, a
+ * kicked-out user stays logged in until the session TTL expires.
  */
 const epochCache = new Map<string, { epoch: number; at: number }>();
 const EPOCH_CACHE_MS = 60_000;
@@ -153,13 +162,14 @@ async function currentEpoch(userId: string): Promise<number | null> {
     epochCache.set(userId, { epoch: doc.epoch, at: Date.now() });
     return doc.epoch;
   } catch {
-    // 取不到 ≠ 会话失效。隧道断了就该由下游如实报 503,而不是把所有人踢下线
-    // (同 `shared/admission.ts` 取不到清单时沿用上一份的立场)。
+    // Unreachable is not the same as invalid. A broken tunnel should surface as a
+    // downstream 503, not kick everyone out.
     return hit ? hit.epoch : null;
   }
 }
 
-/** 问大脑验一次口令。大脑够不到 → null(交给 env 那条腿兜,或如实失败)。 */
+/** Ask the brain to verify a password once; unreachable returns null, leaving the
+ * env fallback or an honest failure. */
 async function authenticateAgainstBrain(user: string, password: string): Promise<BrainUser | null> {
   if (!tunnelEnabled(TUNNEL)) return null;
   try {
@@ -179,13 +189,15 @@ async function authenticateAgainstBrain(user: string, password: string): Promise
 }
 
 /**
- * 这个用户能看见哪些项目(实施计划 W5)。
+ * Which projects this user can see.
  *
- * 真相源是**项目声明层的 `members`**(`project/core/<slug>.yaml`),读时反向索引出来。
- * 这替掉了 env `OC_PARTNER_USERS[].projects` —— 那份既要重启才能改,又与声明层各採一份。
+ * The truth source is the project declaration layer's `members`, reverse-indexed
+ * at read time. This replaces an env list that needed a restart to change and
+ * was a second copy of the declaration layer's own truth.
  *
- * 缓存 60s,与 epoch/admission 同一个 SLA。取不到 → 空(**不猜**:猜多了就是越权,
- * 而猜少了只是"页面暂时空着 + 下游 503",后者可恢复)。
+ * Cached for 60s. Unavailable returns empty rather than guessing: guessing too
+ * much is a privilege escalation, guessing too little is only a temporarily
+ * empty page plus a downstream 503, which is recoverable.
  */
 const projectsCache = new Map<string, { projects: string[]; at: number }>();
 
@@ -207,24 +219,28 @@ async function authorizedProjects(userId: string): Promise<string[]> {
 }
 
 async function brainPrincipal(cookie: string | null): Promise<Principal | null> {
-  // 先只验签取身份(纯函数),再用那个身份去查授权项目 —— 顺序不能反:
-  // 查询本身要带 principal,而 principal 只能从已验签的会话里来。
+  // Extract identity from the verified signature first, then use it to query
+  // authorized projects — the order cannot reverse, since the query itself needs
+  // a principal, and a principal can only come from an already-verified session.
   const shell = brainPrincipalFromSession(cookie, config.login, () => []);
   if (!shell) return null;
   const live = await currentEpoch(shell.principal.id);
-  // live === null:大脑够不到 —— 放行(下游报 503),不误判成"被踢了"。
+  // live === null means the brain is unreachable: let it through so downstream
+  // reports 503, rather than misreading it as kicked out.
   if (live !== null && live !== shell.epoch) return null;
   if (shell.principal.kind === "founder") return shell.principal;
-  // member:授权项目来自声明层的 members,不来自会话(会话里带项目 = 改 members 要重登)。
+  // authorized projects come from the declaration layer's members, never from the
+  // session — putting them in the session would mean a members change needs a re-login
   return { ...shell.principal, projects: await authorizedProjects(shell.principal.id) };
 }
 
 /**
- * 这次请求该用哪条隧道 —— **带上调用者身份**(实施计划 W1)。
+ * Which tunnel this request should use, carrying the caller's identity.
  *
- * ★ 刻意做成"每次调用显式传",而不是把 principal 塞进模块级的 `TUNNEL` 常量:
- *   panel 是并发服务器,模块级可变状态就是串号。这与私域侧坚持 contextvar
- *   而不是改 `os.environ` 是同一条纪律,只是 JS 这边靠**显式传参**做到。
+ * Deliberately passed explicitly on every call rather than stashed in a
+ * module-level constant: the panel is a concurrent server, and module-level
+ * mutable state is a cross-tenant leak. The same discipline as the private
+ * side's contextvar, expressed here as an explicit parameter.
  */
 function tunnelAs(principal: Principal | null) {
   return principal ? { ...TUNNEL, principal: principal.id } : TUNNEL;
@@ -268,21 +284,25 @@ async function prepareApproval(args: ApprovalPrepareRequest, principal: Principa
 }
 
 /**
- * L2 会话 —— **panel 只是代理,存储在私域**(brain-mcp `session_*` 工具)。
+ * L2 sessions: the panel only proxies; storage is on the private side.
  *
- * 为什么不落 panel:panel 跑在公网暴露机上、设计上无持久状态;而
- * `action-plane.md` §5.1 的切分判据是「凡是需要**记住**的交给私域」。
- * 落 panel 等于给公网面加第一个落盘文件,且换机器即丢、被攻陷即泄。
+ * Not stored on the panel because it runs on a publicly exposed machine with no
+ * persistent state by design, and the split criterion is that anything needing
+ * to be *remembered* belongs to the private side. Storing it here would add the
+ * public surface's first file on disk, lost on any machine change and leaked on
+ * any compromise.
  *
- * 私域侧只存索引与每轮**问题原文**,不存答案正文 —— 答案在后台 Hermes 的 run 里
- * (ADR 0088 之后座舱不再自持任何答案状态)。
+ * The private side stores only the index and each turn's question text, never
+ * the answer body — the answer lives in the background Hermes run.
  */
 /**
- * L2 会话工具的转发。
+ * Forwarding for the L2 session tools.
  *
- * ★ 实施计划 W2 起**不再传 `owner` 参数** —— 私域从请求身份取。
- *   原先 `owner` 是调用方传参且私域不校验,任何能走到这套工具的人传一个别人的
- *   owner 字符串就能读/删他的会话。参数留着就是留着后门,所以是删掉而不是加校验。
+ * `owner` is no longer passed as a parameter: the private side reads it from the
+ * request identity. It used to be caller-supplied and unvalidated, so anyone
+ * reaching these tools could pass someone else's owner string and read or delete
+ * their session. Leaving the parameter in place would keep the backdoor open, so
+ * it is removed rather than validated.
  */
 async function sessionTool(
   tool: string,
@@ -300,14 +320,15 @@ async function loadCockpit(principal: Principal, force = false): Promise<Cockpit
   const hit = snapshotCache.get(key);
   if (!force && hit && Date.now() - hit.at < SNAPSHOT_TTL_MS) return hit.snap;
 
-  // ADR 0072 终态:隧道是**唯一**路径,公网不持私域数据副本。
-  // 不再有 bus 兜底 —— 兜底看上去是善意,实际上会让面板在隐蔽故障下默默展示陈数据:
-  // 你看到一个看上去正常的面板,却不知道它已经不是现实。宁可报错。
+  // The tunnel is the only path; the public side holds no copy of private data.
+  // There is no bus fallback — a fallback looks kind but actually lets the panel
+  // silently show stale data under a hidden failure: it looks normal while no
+  // longer reflecting reality. An error is preferred.
   if (!tunnelEnabled(TUNNEL)) {
     throw new TunnelUnreachable("OC_BRAIN_URL 未配置");
   }
   const raw = await fetchSnapshot(tunnelAs(principal));
-  const snap = project(raw, []);   // 隧道路径下没有"待回放意图队列"这回事
+  const snap = project(raw, []);   // there is no pending-intent replay queue on the tunnel path
   if (snapshotCache.size >= MAX_CACHED_PRINCIPALS) snapshotCache.clear();
   snapshotCache.set(key, { snap, at: Date.now() });
   return snap;
@@ -328,7 +349,7 @@ function send(res: ServerResponse, status: number, body: unknown, extraHeaders?:
   res.writeHead(status, {
     "content-type": "application/json; charset=utf-8",
     "cache-control": "no-store",
-    // 面板与本服务同源部署(同机 nginx),不开放跨源
+    // the panel and this service deploy same-origin; cross-origin is not opened
     "x-content-type-options": "nosniff",
     ...extraHeaders,
   });
@@ -403,8 +424,9 @@ function evidenceFor(intent: Intent): { label: string; href: string }[] {
 async function applyCheckedIntent(intent: Intent, principal: Principal): Promise<unknown> {
   if (!tunnelEnabled(TUNNEL)) throw new TunnelUnreachable("OC_BRAIN_URL 未配置");
   const result = await applyIntent(intent, principal);
-  // 声明层是**共享**的(project/goal/area/team 都在 repo 里),一个人改了所有人都该看到新的
-  // → 整表失效,不只失效自己那格。这与业务资源(按 owner)刻意不同。
+  // The declaration layer is shared, so a change by anyone should be visible to
+  // everyone — the whole table invalidates, not just the caller's row. Unlike
+  // owner-scoped business resources, deliberately.
   invalidateSnapshot();
   return result;
 }
@@ -424,18 +446,20 @@ async function handle(req: IncomingMessage, res: ServerResponse): Promise<void> 
 
   const wantsLogin = principalLoginEnabled(config.login, config.partners);
   const cookie = cookieFrom(req.headers.cookie, SESSION_COOKIE);
-  // 两条会话腿并列(实施计划 W1):
-  //  ① 私域用户表背书的会话(带 role + epoch 断言)—— 新的主路;
-  //  ② env 背书的会话(founder / OC_PARTNER_USERS)—— bootstrap 与回滚路径,一个版本周期后退役。
-  // 先试 ①:它是权威。②只在①认不出时兜。
+  // Two parallel session legs: the private-side user-table-backed session, the
+  // new primary path, and an env-backed session, the bootstrap and rollback path
+  // retired after one release cycle. The primary is tried first, as the
+  // authority; the fallback covers only what it does not recognize.
   let principal = await brainPrincipal(cookie);
   if (principal === null && wantsLogin) {
     principal = principalFromSession(cookie, config.login, config.partners);
   }
 
-  // 前端启动时问一句"要不要登录、我登了没"。本身不设防(否则无法引出登录页),
-  // 也不泄露任何凭据 —— 只回几个布尔和已登录者自己的名字。
-  // `bypass` 也在这里告诉前端:免登录这件事必须在屏幕上看得见,否则它会被忘掉。
+  // The frontend asks on startup whether login is needed and whether it is
+  // already logged in. Unguarded by design (otherwise the login page could never
+  // be reached), and it leaks no credentials — only a few booleans and the
+  // logged-in user's own name. `bypass` is surfaced here too, so a no-login
+  // configuration stays visible on screen rather than being forgotten.
   if (req.method === "GET" && path === "/api/me") {
     return send(res, 200, {
       login_required: wantsLogin,
@@ -466,8 +490,8 @@ async function handle(req: IncomingMessage, res: ServerResponse): Promise<void> 
     const who_ = String(body.user ?? "");
     const pass_ = String(body.password ?? "");
 
-    // ── 腿 ①:私域用户表(权威)────────────────────────────────────────────
-    // 用户表在私域,公网机读不到 —— 登录只能问大脑。这是 W0 之后的主路。
+    // ── Leg 1: the private-side user table, the authority ────────────────────
+    // The user table lives on the private side; login has to ask the brain.
     const brainUser = await authenticateAgainstBrain(who_, pass_);
     if (brainUser) {
       loginThrottle.reset(who);
@@ -480,11 +504,12 @@ async function handle(req: IncomingMessage, res: ServerResponse): Promise<void> 
       );
     }
 
-    // ── 腿 ②:env(bootstrap / 回滚路径,一个版本周期后退役)──────────────
+    // ── Leg 2: env, the bootstrap/rollback path, retired after one release cycle ──
     const matched = authenticatePrincipal(who_, pass_, config.login, config.partners);
     if (!matched) {
       loginThrottle.fail(who);
-      // 不区分"用户名不对"和"密码不对":区分了等于白送一个可枚举用户名的 oracle
+      // never distinguish a wrong username from a wrong password: doing so hands
+      // out a username-enumeration oracle
       return send(res, 401, { error: "bad_credentials", detail: "用户名或密码不对" });
     }
 
@@ -497,9 +522,10 @@ async function handle(req: IncomingMessage, res: ServerResponse): Promise<void> 
     );
   }
 
-  // 拿邀请码来设密码 —— **刻意不要求身份**:持有有效邀请码的人按定义还没有身份。
-  // 防线是邀请码本身(一次性 + 有期限 + 私域只存 hash)。
-  // 放在准入闸**之前**,否则新人永远进不来。
+  // Setting a password from an invite code deliberately requires no identity: a
+  // valid invite holder by definition has none yet. The invite code itself is
+  // the defence — one-time, time-limited, and stored only as a hash. Placed
+  // before the admission gate, or a new user could never get in.
   if (req.method === "POST" && path === "/api/activate") {
     const who2 = req.socket.remoteAddress ?? "unknown";
     const wait2 = loginThrottle.blockedFor(who2);
@@ -516,7 +542,7 @@ async function handle(req: IncomingMessage, res: ServerResponse): Promise<void> 
       const doc = raw as { ok?: unknown; user?: unknown; error?: unknown } | null;
       if (doc?.ok !== true) {
         loginThrottle.fail(who2);
-        // 错码 / 过期 / 已用过 在私域已经收敛成同一个 invalid_invite,这里原样透传。
+        // a wrong, expired, or already-used code all collapse to one invalid_invite on the private side, and it is passed through unchanged
         return send(res, 400, { error: String(doc?.error ?? "invalid_invite") });
       }
       loginThrottle.reset(who2);
@@ -537,16 +563,19 @@ async function handle(req: IncomingMessage, res: ServerResponse): Promise<void> 
     return send(res, 200, { ok: true }, { "set-cookie": clearedCookie(config.login) });
   }
 
-  // 应用层准入(ADR 0064/0066):替代 tailnet 的网络层准入。
-  // 两条腿并列 —— **人走登录会话,机器走准入 token**,谁通过都放行。
-  // 两把锁都没配才是开发模式,那一档由 `verify` 内部的 `isDev` 处理(见 config.guardedElsewhere)。
+  // Application-layer admission, replacing network-layer admission: a person
+  // uses a login session, a machine uses an admission token, either passing
+  // lets the request through. Neither being configured means dev mode, handled
+  // inside `verify`.
   const token = tokenFrom(req.headers);
   if (principal === null) {
-    // 机器面:准入 token → 身份。`resolve` 而不是 `verify` —— 通过之后还要知道**是谁**。
+    // machine surface: an admission token → identity. `resolve`, not `verify` —
+    // passing still needs to know who
     const identity = await resolve(token, { ...config, brainUrl: TUNNEL.brainUrl });
     if (identity === null) {
-      // 因由要按**来者是谁**说:机器带了 token 却被拒,告诉它"token 无效"才有用;
-      // 回一句"请登录"会让运维顺着完全错误的方向排查。
+      // the reason must match who is asking: a machine's rejected token needs "token
+      // invalid" to be actionable, while "please log in" sends an operator down
+      // the wrong path entirely
       return send(res, 401, {
         error: "unauthorized",
         detail: token ? "无效的准入 token" : wantsLogin ? "未登录或会话已过期" : "缺少准入 token",
@@ -554,20 +583,21 @@ async function handle(req: IncomingMessage, res: ServerResponse): Promise<void> 
       });
     }
     if (identity.user) {
-      // 这把 token 归属某个用户 → 以那个用户的身份继续。
+      // this token belongs to a user, so continue as that user
       principal = principalOf({ id: identity.user, role: "member", session_epoch: 1 }, []);
     } else if (isDev()) {
-      // 一把锁都没配 = 本机开发。给一个**显式命名**的开发身份,而不是冒充创始人 ——
-      // 名字会出现在审计行与 owner 字段里,`dev` 一眼看得出这是没设防的环境。
+      // neither lock configured means local development: an explicitly named dev
+      // identity is used rather than impersonating the founder, so audit rows and
+      // owner fields show at a glance this is an unguarded environment
       principal = { kind: "founder", id: "dev" };
     } else {
-      // 🔴 **删掉了原先的 `principal = { kind: "founder", ... }` 兜底。**
+      // The old fallback of defaulting unrecognized callers to the founder is
+      // removed. It was a convenience for one user and a disaster for several: an
+      // unattributed legacy token would gain founder identity outright, able to
+      // read and write everything.
       //
-      // 那一行的意思是「认不出你是谁就当创始人」。单用户时它只是省事;
-      // 多用户下它是灾难 —— 一把未归属的 legacy token(或任何 `accessTokens` 里的
-      // 部署级明文 token)会**直接拿到创始人身份**,读写别人的一切。
-      //
-      // 现在:准入过了但带不出身份 = 拒绝,并明说该怎么修。fail-closed。
+      // Now: passing admission without a resolvable identity is rejected, with a
+      // clear message on how to fix it. Fail-closed.
       return send(res, 403, {
         error: "unattributed_token",
         detail: "这把准入 token 没有归属用户。请用 `admission.py generate <label> --user <id>` 重新签发。",
@@ -577,16 +607,16 @@ async function handle(req: IncomingMessage, res: ServerResponse): Promise<void> 
 
   if (req.method === "GET" && path === "/api/cockpit") {
     /*
-     * ⚠️ 这条路由此前**唯独没有** `TunnelUnreachable → 503` 的映射,而它是座舱的
-     *   主数据路由。全仓有 10 处做了这个映射(`/api/board/card` · `/api/cron/*` ·
-     *   `/api/notebook/read` · `/api/agent/*`),漏的偏偏是最常走的那条。
+     * This route was once the only one missing the TunnelUnreachable → 503
+     * mapping applied everywhere else, and it happens to be the panel's primary
+     * data route.
      *
-     *   后果不是"泄漏"也不是"端陈数据"(那条不变量没破,e2e 的 `P0_NO_STALE`
-     *   与 `P4_UI_SHOWS_ERROR` 都证明它确实拒绝作答),而是**故障叙述错了**:
-     *   前端把 500 当"未知错误",于是屏幕上写的是「internal — brain unreachable」
-     *   而不是那句该有的「脑不可达」。人看到的是一句半技术半乱码的话。
+     * The consequence was not leaking or serving stale data — that invariant
+     * held — but a wrong failure narrative: the frontend read a generic 500 as
+     * "unknown error" instead of the correct "brain unreachable", showing the
+     * user a half-technical, half-garbled message.
      *
-     *   由全景层 e2e 的 `P0_UNREACHABLE_SHAPE` 连续两轮抓到并钉住。
+     * Caught and pinned by e2e's unreachable-shape check.
      */
     try {
       const snap = await loadCockpit(principal, url.searchParams.get("refresh") === "1");
@@ -627,10 +657,12 @@ async function handle(req: IncomingMessage, res: ServerResponse): Promise<void> 
     }
   }
 
-  // ── 定时任务按需读(ADR 0083 的 kanban_card 同形:正文永不进快照,点开才拉)──────
-  // 三条路由共用一套前置:job_id 形状 → 可见性 404 → callTool → 构造式白名单。
-  // cron 对 partner 整体不可见(`sanitizeCronJobs()` 恒 null),所以这里天然对 partner 404,
-  // **不要**再加第二条 partner 规则 —— 两处各写一遍必然漂移。
+  // ── Scheduled jobs, read on demand: bodies never enter the snapshot, fetched
+  // only on open ──────────────────────────────────────────────────────────
+  // All three routes share one precondition: job_id shape, then visibility 404,
+  // then callTool, then a constructive allowlist. cron is entirely invisible to
+  // a partner already, so it naturally 404s here too — never add a second
+  // partner rule, or the two copies will drift.
   const cronJobPath = /^\/api\/cron\/job\/([^/]{1,64})(?:\/(runs|run))?(?:\/([^/]{1,128}))?$/.exec(path);
   if (req.method === "GET" && cronJobPath) {
     const jobId = decodeURIComponent(cronJobPath[1]);
@@ -643,7 +675,7 @@ async function handle(req: IncomingMessage, res: ServerResponse): Promise<void> 
     if (kind !== "run" && filename) return send(res, 404, { error: "not_found" });
     try {
       const scoped = scopeCockpit(await loadCockpit(principal), principal);
-      // 不可见与不存在回同一个 404 —— 不给存在性 oracle。
+      // invisible and non-existent return the same 404, giving no existence oracle
       if (!cronJobVisible(scoped, jobId)) return send(res, 404, { error: "not_found" });
 
       if (kind === "runs") {
@@ -680,21 +712,25 @@ async function handle(req: IncomingMessage, res: ServerResponse): Promise<void> 
     }
   }
 
-  // ── /api/bot/runs* 已随 ADR 0088 整体退役 ─────────────────────────────────
+  // ── Retired entirely ────────────────────────────────────────────────────
   //
-  // 那里曾是 Panel 自持的 Function Calling 循环(orchestrator + 18 工具的 JSON Schema
-  // + 每轮 manifest 编译 + panel 自己的 LLM key + 配额 + BotRun store)。
-  // 现在「问 OC / 让 OC 干活」**只有一条路**:`/api/agent/*` 中继到后台 Hermes。
-  // 座舱侧不再有任何模型调用 —— 不留兼容路由,免得有人以为还能回去。
+  // The panel once held its own function-calling loop with its own LLM key,
+  // quota, and run store. Now there is exactly one path for asking OC a
+  // question or having it do work: the agent relay to background Hermes. The
+  // cockpit side makes no model calls at all, and no compatibility route is
+  // kept, so nobody mistakes this as still reachable.
 
-  // ── 「我的手」(实施计划 W4)────────────────────────────────────────────
+  // ── "My hands" ─────────────────────────────────────────────────────────
   //
-  // 接一台机器的完整流程都在这三条路由上,全程不碰 env、不重启服务:
-  //   GET    /api/hands            我的机器台账(不含任何 token 材料)
-  //   POST   /api/hands            签发一台新机器 → 返回**只显示一次**的装机命令
-  //   DELETE /api/hands/<label>    撤销(≤60s 生效,受公网清单缓存限制)
+  // The complete flow for onboarding a machine lives on these three routes,
+  // never touching env and never restarting the service:
+  //   GET    /api/hands            this user's machine ledger, no token material
+  //   POST   /api/hands            issue a new machine, returning an install
+  //                                command shown exactly once
+  //   DELETE /api/hands/<label>    revoke, taking effect within 60s
   //
-  // 归属由私域按请求身份钉死 —— panel 不传 user,也就无从指定别人。
+  // Ownership is pinned by the private side from the request identity; the
+  // panel never passes a user, so it cannot name someone else's.
   if (path === "/api/hands" || path.startsWith("/api/hands/")) {
     const detail = /^\/api\/hands\/([A-Za-z0-9][A-Za-z0-9._-]{0,47})$/.exec(path);
 
@@ -714,14 +750,16 @@ async function handle(req: IncomingMessage, res: ServerResponse): Promise<void> 
       if (out?.ok !== true || typeof out.token !== "string") {
         return send(res, 400, { error: String(out?.error ?? "hand_issue_failed") });
       }
-      // 装机命令由 panel 拼 —— 它是**唯一**知道公网基址的一方(私域看到的是 tailnet 地址)。
-      // 与 `x-oc-public-base` 同一个理由:不能让请求方决定烙什么地址。
+      // the panel assembles the install command, since it is the only party that
+      // knows the public base address — the private side only sees the tailnet
+      // address, and the requester must never decide what address gets baked in
       const base = envStr("OC_PANEL_PUBLIC_URL", "").replace(/\/+$/, "");
       return send(res, 201, {
         ok: true,
         label: out.label,
         engine: out.engine,
-        // ★ 明文 token 在**这一次响应**里出现,之后私域也复现不出来。前端必须让人当场复制。
+        // the plaintext token appears in this one response only and cannot be
+        // reproduced afterward even by the private side; the user must copy it now
         install_command: base
           ? `curl -fsSL ${base}/oc | OC_TOKEN=${out.token} sh`
           : `OC_TOKEN=${out.token} sh -c 'curl -fsSL <你的座舱地址>/oc | sh'`,
@@ -732,7 +770,8 @@ async function handle(req: IncomingMessage, res: ServerResponse): Promise<void> 
     if (req.method === "DELETE" && detail) {
       const out = await callTool("hand_revoke", { label: detail[1] },
         tunnelAs(principal)) as Record<string, unknown>;
-      // 撤销别人的机器与"没这台机器"在私域已经收敛成同一个 not_found,这里原样透传。
+      // revoking someone else's machine and "no such machine" collapse to the same
+      // not_found on the private side, passed through unchanged
       return out?.ok === true
         ? send(res, 200, { ok: true, note: "已撤销;公网网关最多 60 秒后完全失效。" })
         : send(res, 404, { error: "not_found" });
@@ -741,12 +780,15 @@ async function handle(req: IncomingMessage, res: ServerResponse): Promise<void> 
     return send(res, 404, { error: "not_found" });
   }
 
-  // ── 行动面(action-plane §4)────────────────────────────────────────────
+  // ── The action plane ───────────────────────────────────────────────────
   //
-  // 主动面与被动面是同一台上下文编译器的两个方向:被动面把无界系统状态**压缩**成一眼可决的
-  // 异常(接收者=人),主动面把一句模糊话**放大**成意图最显著的结构化上下文(接收者=agent)。
+  // The active and passive planes are two directions of the same context
+  // compiler: the passive plane compresses unbounded system state into a
+  // one-glance exception for a person; the active plane amplifies one vague
+  // sentence into the most salient structured context for an agent.
   //
-  // 目录是**构建期闭集**(见 actions/registry.ts 头部):能运行时注册行动 = 任意 prompt 注入面。
+  // The action directory is a build-time closed set: allowing runtime action
+  // registration would be an arbitrary prompt-injection surface.
   if (req.method === "GET" && path === "/api/actions") {
     const viewParam = url.searchParams.get("view");
     const view = (NAV_KEYS as readonly string[]).includes(viewParam ?? "")
@@ -754,16 +796,20 @@ async function handle(req: IncomingMessage, res: ServerResponse): Promise<void> 
       : null;
     return send(res, 200, {
       flows: actionFlowsFor(principal.kind, view),
-      // 前端据此决定要不要显示"深答会慢"的提示(§5.7:不确定就问人,别赌)。
+      // the frontend decides from this whether to show a "this may take a while"
+      // hint — when uncertain, ask rather than gamble
       hermes_runtime_available: false,
     });
   }
 
-  // ── L2 会话(action-plane §3 / §5.4)──────────────────────────────────────
+  // ── L2 sessions ────────────────────────────────────────────────────────
   //
-  // **panel 只转发,存储在私域** —— 会话是"需要记住"的东西,按 §5.1 的判据归 OC 侧。
-  // 私域只存索引与每轮问题原文,不存答案正文;owner 隔离与 anchor 闭集校验也在那边做
-  // (校验放权威侧,不放转发侧 —— 转发侧的校验会被绕过,权威侧的不会)。
+  // The panel only forwards; storage is on the private side, since a session is
+  // something to remember. The private side stores only the index and each
+  // turn's question text, never the answer body; owner isolation and anchor
+  // validation live there too — validation belongs at the authority, not the
+  // forwarder, since a forwarder's validation can be bypassed and the
+  // authority's cannot.
   if (req.method === "GET" && path === "/api/sessions") {
     const out = await sessionTool("session_list", {}, principal);
     return out.ok === true
@@ -780,7 +826,8 @@ async function handle(req: IncomingMessage, res: ServerResponse): Promise<void> 
       runtime: "panel",
       ...(source.anchor === undefined ? {} : { anchor: source.anchor }),
     }, principal);
-    // anchor 越闭集是**用户输入错误**(400),不是权威挂了(502)。
+    // an anchor outside the closed set is a user input error (400), not the
+    // authority being down (502)
     if (out.ok !== true) {
       const detail = String(out.error ?? "");
       return send(res, detail.includes("anchor") ? 400 : 502, {
@@ -796,7 +843,8 @@ async function handle(req: IncomingMessage, res: ServerResponse): Promise<void> 
     const out = await sessionTool("session_get", {
       session_id: sessionDetail[1],
     }, principal);
-    // 不存在与不属于你在私域侧就是同一个 not_found —— panel 原样透传,不二次解释。
+    // non-existent and not-yours collapse to the same not_found on the private
+    // side, passed through unchanged
     return out.ok === true ? send(res, 200, { session: out.session }) : send(res, 404, { error: "not_found" });
   }
 
@@ -826,8 +874,10 @@ async function handle(req: IncomingMessage, res: ServerResponse): Promise<void> 
       : send(res, 400, { error: "invalid_turn", detail });
   }
 
-  // 记录杂思 / 上浮结论 —— **放在 partner 只读闸之前**,因为写全开、读限 scope 的不对称是故意的:
-  // 让协作者随手丢想法价值很高、风险很低(隔离目录 + 强制署名 + 只写不读)。
+  // Capturing a thought or surfacing a conclusion is placed before the read-only
+  // gate deliberately: open write, scoped read is asymmetric on purpose — a
+  // collaborator dropping a thought is high value and low risk, isolated by
+  // directory, forced attribution, and write-only.
   if (req.method === "POST" && path === "/api/notebook/capture") {
     const checked = acceptCapture(await readBody(req), principal);
     if (!checked.ok) return send(res, 400, { error: "invalid_capture", detail: checked.reason });
@@ -841,7 +891,9 @@ async function handle(req: IncomingMessage, res: ServerResponse): Promise<void> 
         return send(res, 422, { error: "rejected_by_brain", detail: "笔记权威拒绝了这次写入" });
       }
       const ref = notebookRef(result.relpath);
-      // 落盘了就必须留痕:审计失败不改写已发生的业务结果,但不能装作没写过。
+      // once persisted it must leave a trace: an audit failure never rewrites a
+      // business result that already happened, but it must not pretend nothing
+      // was written
       const audit = await appendAudit({
         receipt_id: `notebook:${checked.value.note_kind}:${Date.now()}`,
         type: "change",
@@ -871,32 +923,37 @@ async function handle(req: IncomingMessage, res: ServerResponse): Promise<void> 
   }
 
   /*
-   * ADR 0091:通用 partner 写闸**已删**。
+   * The general partner write gate is removed.
    *
-   * 「认证是唯一的权限边界:通过 = 全能力」—— 已认证用户之间不再有能力差。
-   * 用户之间的隔离改由**数据**承担:私域按 principal 出快照、按归属过滤行
-   * (`brain-mcp/kernel/boundary/scope.py`),而不是在这里按 kind 拒一整类方法。
+   * Authentication is the only authorization boundary: passing it means full
+   * capability, and authenticated users no longer differ in capability from
+   * each other. Isolation between users is carried by data instead — the
+   * private side scopes snapshots and filters rows by ownership rather than
+   * this layer rejecting a whole class of method by kind.
    *
-   * ⚠️ 这道闸此前只挡 POST,所以它从来挡不住 GET —— `/api/notebook/read` 与
-   *   `/api/agent/runs` 各自另立了一道 founder-only。那两道同批删,理由同上。
+   * This gate only ever blocked POST, so it never blocked GET either; two
+   * routes had their own separate founder-only gates for that reason, removed
+   * in the same change for the same reason.
    */
 
-  // ── 笔记正文按需读(ADR 0090)────────────────────────────────────────────────
+  // ── Notebook bodies, read on demand ────────────────────────────────────
   //
-  // 索引早已在快照里(`learning.notebook`),**正文永远不进快照**(ADR 0062 metadata-only
-  // 一个字不放松)—— 所以只在人显式点开某一篇时,经这条端点过一次。
+  // The index is already in the snapshot; bodies never enter it, so this route
+  // is hit only when a person explicitly opens one entry.
   //
-  // ★ **founder-only,partner 连 GET 都不给。** 上面那道 partner 闸只挡 POST,不够
-  //   (与 agent 中继同一个理由,见下方那段)。既有策略是「写全开、读限 scope」的
-  //   **刻意不对称**:capture 故意放在 partner 闸**之前**(隔离目录 + 强制署名 + 只写不读),
-  //   读则必须在闸**之后**。笔记是创始人的私人资产,不是协作面。
-  //   ⚠️ 在**服务端**拒,不靠前端不给入口 —— UI 藏不是边界。
+  // founder-only, with a partner denied even GET. The write side stays open,
+  // scoped read stays closed — deliberately asymmetric: capture sits before the
+  // gate (isolated directory, forced attribution, write-only), reading must sit
+  // after it. Notes are the founder's private asset, not a collaboration
+  // surface, and this is rejected server-side rather than by hiding the entry
+  // point in the UI, since a hidden UI element is not a boundary.
   if (path === "/api/notebook/read") {
-    // ADR 0091:founder-only **已删** —— 笔记是**共享**的知识底座,不按用户分区
-    // (0090 当时的顾虑是「partner 是受限身份」,而 0091 之后不存在受限身份)。
+    // founder-only is removed here: notes are a shared knowledge base and are
+    // not partitioned by user, now that there is no restricted identity
     if (req.method !== "GET") return send(res, 405, { error: "method_not_allowed" });
     const rel = (url.searchParams.get("path") ?? "").trim();
-    // 纵深第二道:`notebook_tools.read()` 侧本就有校验,这里不依赖它。
+    // a second layer of defence: notebook_tools.read() validates on its own
+    // side too, and this route does not depend on it
     if (!rel || rel.startsWith("/") || rel.includes("..") || rel.includes("\0")) {
       return send(res, 400, { error: "invalid_path", detail: "path 必须是 notebook 内的相对路径" });
     }
@@ -917,16 +974,17 @@ async function handle(req: IncomingMessage, res: ServerResponse): Promise<void> 
     }
   }
 
-  // ── Agent 中继(docs/design/agent-relay.md)────────────────────────────────
+  // ── The agent relay ────────────────────────────────────────────────────
   //
-  // 总原则:座舱只做导航与讲解,其余一切「问 OC / 让 OC 干活」路由到后台 Hermes。
-  // 链路:浏览器 ←SSE←(本层)←MCP← brain-mcp ←HTTP /v1← Gateway:8643。
+  // The cockpit only navigates and explains; everything else routes to
+  // background Hermes. Chain: browser ←SSE← here ←MCP← brain-mcp ←HTTP← the
+  // Gateway.
   //
-  // ★ **整面 founder-only,partner 连 GET 都不给** —— 它能起一个有 shell 权限的
-  //   后台 run;拿到 run_id 就能顺着 approve。上面那道 partner 闸只挡 POST,不够。
-  // ADR 0091:agent 中继的 founder-only **已删**。它当初的理由是「能起一个有 shell
-  // 权限的后台 run」—— 而 0091 之后**已认证 = 全能力**,起后台 run 正是全能力的一部分。
-  // 真正的边界回到那道认证门(北京公网机的账密 / token)与数据侧的归属过滤。
+  // founder-only is removed here too: it once guarded that this surface could
+  // start a run with shell access, but authentication now means full
+  // capability, and starting a background run is part of that capability. The
+  // real boundary is back at the authentication gate and the data-side
+  // ownership filter.
 
   if (req.method === "POST" && path === "/api/agent/runs") {
     const checked = acceptAgentStart(await readBody(req), config.input.maxInputChars);
@@ -954,11 +1012,11 @@ async function handle(req: IncomingMessage, res: ServerResponse): Promise<void> 
     const [, runId, operation] = agentPath;
     if (!isAgentId(runId)) return send(res, 400, { error: "invalid_run_id" });
 
-    // ── 事件流:内部按 cursor 轮询 brain-mcp,对浏览器重发成 SSE ──────────────
+    // ── Event stream: poll brain-mcp internally by cursor, re-emit as SSE ─────
     //
-    // ★ Gateway 侧本身就是 `GET …/events?cursor=` 的 JSON 轮询,**不是 SSE**
-    //   —— 上游 webui 自己也是这么做的(轮询 observe_run 再重发成它的 SSE)。
-    //   轮询只发生在 panel↔brain-mcp(同 tailnet,毫秒级);浏览器这一跳是推。
+    // The gateway side itself is JSON polling by cursor, not SSE — polling
+    // happens only between the panel and brain-mcp, on the same tailnet and at
+    // millisecond latency; the browser hop is push.
     if (req.method === "GET" && operation === "events") {
       res.writeHead(200, {
         "content-type": "text/event-stream; charset=utf-8",
@@ -969,7 +1027,7 @@ async function handle(req: IncomingMessage, res: ServerResponse): Promise<void> 
       const frame = (value: unknown): void => { res.write(`data: ${JSON.stringify(value)}
 
 `); };
-      // 断线续传:前端把上次的 cursor 带回来,不从头重放。
+      // resuming a dropped connection: the frontend carries back its last cursor rather than replaying from the start
       let cursor: string | null = url.searchParams.get("cursor") || null;
       let closed = false;
       req.on("close", () => { closed = true; });
@@ -993,7 +1051,7 @@ async function handle(req: IncomingMessage, res: ServerResponse): Promise<void> 
           const done = observed.events.some((e) => e.terminal)
             || (observed.status != null && isTerminalStatus(observed.status));
           if (done) break;
-          // 250ms:体感接近流式,且远低于 gateway 自身的 token 产出速率。
+          // 250ms feels close to streaming and stays well under the gateway's own token rate
           await new Promise((resolve) => setTimeout(resolve, 250));
         }
       } catch (error) {
@@ -1064,7 +1122,7 @@ async function handle(req: IncomingMessage, res: ServerResponse): Promise<void> 
     const checked = acceptCronAction(await readBody(req));
     if (!checked.ok) return send(res, 400, { error: "invalid_cron_action", detail: checked.reason });
     try {
-      // create 之外的动作都要先证明这个 job 已在作用域快照里。
+      // every action but create must first prove this job is in the scoped snapshot
       if (checked.value.action !== "cron.create") {
         const scoped = scopeCockpit(await loadCockpit(principal), principal);
         if (!cronJobVisible(scoped, checked.value.job_id)) {
@@ -1076,8 +1134,9 @@ async function handle(req: IncomingMessage, res: ServerResponse): Promise<void> 
       const response = raw != null && typeof raw === "object" && !Array.isArray(raw)
         ? raw as Record<string, unknown>
         : null;
-      // ★ 必须清缓存:快照 TTL 是 60s,不清的话暂停一个 job 之后面板还会拿旧值
-      // 冒充现状最多一分钟 —— 「在隐蔽故障下默默展示陈数据」正是本仓一直在防的事。
+      // the cache must be cleared: without it, a paused job's old value keeps
+      // posing as current for up to a minute, exactly the silent-stale-data
+      // failure this repo guards against
       invalidateSnapshot(principal.id);
       if (response?.ok !== true) {
         const detail = (response?.error as Record<string, unknown> | undefined)?.message;
@@ -1096,7 +1155,8 @@ async function handle(req: IncomingMessage, res: ServerResponse): Promise<void> 
         outcome: "applied",
         evidence_refs: [ref],
       }, principal);
-      // run_now 的返回带 status:"running",前端据此起轮询;其余动作回 job 本身。
+      // run_now's response carries status:"running", which the frontend polls
+      // on; other actions return the job itself
       return send(res, 200, {
         ok: true,
         status: typeof response.status === "string" ? response.status : null,
@@ -1266,7 +1326,8 @@ async function handle(req: IncomingMessage, res: ServerResponse): Promise<void> 
       const audit = await appendAudit(intentRecord(checked.intent, evidence), principal);
       return send(res, 200, { id: checked.intent.id, state: checked.intent.target === "team" ? "submitted" : "applied", result: out, audit });
     } catch (e) {
-      // 隐蔽失败是最坑人的:写不进去就说写不进去,不假装已受理。
+      // a hidden failure is the worst kind: an unwritten change must say so, never
+      // pretend it was accepted
       if (e instanceof TunnelUnreachable) {
         return send(res, 503, { error: "brain_unreachable", detail: e.detail });
       }
@@ -1300,8 +1361,10 @@ server.listen(config.port, config.host, () => {
     : ` · 准入=${[loginEnabled(config.login) ? "登录" : null, config.accessTokens.length ? "token" : null].filter(Boolean).join("+")}`;
   console.log(`oc-cockpit panel ${config.host}:${config.port} · brain=${TUNNEL.brainUrl || "(未配,面板取不到数据)"}${guard}`);
 
-  // 绕过开关开着时嗊得足够难看 —— 这不是嘴上安全。这类开关真正的死法从来不是"有人滥用",
-  // 而是"测完忘了关",过一周没人记得它开过。日志里不刺眼,就没人会想起来。
+  // A bypass switch left on must look ugly enough to notice — not security
+  // theatre. This class of switch is rarely killed by abuse; it is forgotten
+  // after testing, and if it is not glaring in the logs nobody remembers it is
+  // still on.
   if (config.login.bypass) {
     console.warn(
       "\n!!! OC_LOGIN_BYPASS=1 —— 登录鉴权已关闭(测试环境专用)\n" +
