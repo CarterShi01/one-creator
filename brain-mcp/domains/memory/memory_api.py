@@ -1,33 +1,40 @@
-"""brain-mcp · domains/memory/memory_api —— 中心 Memory 空间的 MCP 面(storage-convergence M1c)。
+"""brain-mcp - domains/memory/memory_api: the MCP surface for the central Memory space.
 
-设计见 [`docs/design/memory-plane.md`](../../../docs/design/memory-plane.md)。
+See [`docs/design/memory-plane.md`](../../../docs/design/memory-plane.md) for the design.
 
-## 为什么写面也在这里(而不是另开 usecase 门)
+## Why the write surface lives here too, instead of a separate usecase door
 
-`memory-plane.md` §6 定了**写回走 MCP**:手侧只有可丢弃 cache,产物经这几个工具回中心。
-读写是同一个域的两半,拆到两个目录会让"这个域的工具在哪"这个问题没有答案。
+The design calls for writeback to go through MCP: the hand side only ever holds a disposable cache,
+and artifacts flow back to the center through these tools. Reads and writes are two halves of the same
+domain, and splitting them across two directories would leave "where do this domain's tools live" with
+no clear answer.
 
-> 目录归位是下一阶段的事(`intent/` 二级目录按 domain 闭集重切)。本轮不动目录,
-> 只保证**同一个域的工具住在同一个文件里**。
+> Reorganizing directories is a later-phase concern (re-cutting the `intent/` second-level directories
+> along closed domain sets). This pass doesn't touch directory layout; it only guarantees that a
+> domain's tools all live in the same file.
 
-## 名字为什么不是 `memory_read` / `memory_write`
+## Why the names aren't `memory_read` / `memory_write`
 
-`memory_write` / `memory_ingest_adr` 是座舱兼容写面(`memory_tools.py`)。M6 #1 后
-它们的运行期落点也收到了中心 Memory 空间,但工具名仍保留给旧座舱调用。
-故新单元面继续用 `memory_<noun>_<verb>`,零碰撞。
+`memory_write` / `memory_ingest_adr` are the cockpit-compatibility write surface
+(`memory_tools.py`). Their runtime destination has since moved to the central Memory space as well,
+but the tool names are kept as-is for the old cockpit to keep calling. So this newer unit-facing
+surface uses `memory_<noun>_<verb>` instead, with zero name collisions.
 
-## 三条边界(逐条对应 memory-plane.md)
+## Three boundaries (each maps directly to memory-plane.md)
 
-1. **归属闸在业务层**(`memory_center`),不在引擎 —— 引擎没有租户模型。
-2. **owner 由 principal 决定**,不由入参自称:工具签名里**根本没有 owner 参数**。
-   这是 `tenancy.md` §7 的做法 —— 删掉参数,而不是加校验(留着参数会诱导下一个人照抄)。
-3. **fail-closed 同貌**:看不见 / 不存在 / 语法不合,一律 `not_found`。
+1. The ownership gate lives in the business layer (`memory_center`), not in the engine -- the engine
+   has no tenancy model at all.
+2. Owner is decided by the principal, never self-declared by the caller: there is no `owner` parameter
+   in any tool signature at all. This follows the pattern of deleting the parameter rather than adding
+   validation for it -- leaving the parameter in place would just invite the next person to copy it.
+3. Fail-closed looks the same everywhere: invisible, nonexistent, and syntactically invalid all return
+   the same `not_found`.
 """
 from __future__ import annotations
 
 try:
     from mcp.server.fastmcp import Context
-except ModuleNotFoundError:            # selftest 环境无 mcp
+except ModuleNotFoundError:            # the selftest environment has no mcp installed
     Context = object
 
 import memory_center as MC
@@ -42,9 +49,11 @@ TOOLS = frozenset({
 
 
 def _who():
-    """本次调用的 principal。**取不到就是匿名,不兜底成创始人。**
+    """The principal for the current call. If it can't be resolved, that's anonymous -- it never falls
+    back to the founder.
 
-    CLAUDE.md 的硬规则:「认不出身份 = 匿名,不是创始人。任何『兜底成 founder』的默认都是灾难。」
+    This is a hard rule: an unrecognized identity means anonymous, not founder. Any default that
+    falls back to "founder" is a disaster waiting to happen.
     """
     return principal_ctx.current_or("") or ""
 
@@ -70,20 +79,23 @@ def register(mcp, *, io, persona=None, tools=None):
     @expose("memory_doc_read")
     async def memory_doc_read(ref: str, byte_budget: int = MC.MAX_BYTES,
                               ctx: Context | None = None) -> dict:
-        """读中心 Memory 空间的一篇正文或一个单元的清单。
+        """Reads one document's body, or one unit's listing, from the central Memory space.
 
-        `ref` = `work://<project>/<wi_id>-<slug>[/<file>]`。目录 ref 出清单,文件 ref 出正文。
-        看不见 / 不存在 / 语法不合 —— 三者同一个 `not_found`。
+        `ref` = `work://<project>/<wi_id>-<slug>[/<file>]`. A directory ref returns a listing, a
+        file ref returns the body. Invisible, nonexistent, and syntactically invalid all produce the
+        same `not_found`.
         """
         return await _call(MC.read, ref, _who(), byte_budget=int(byte_budget))
 
     @expose("memory_doc_write")
     async def memory_doc_write(ref: str, body: str, doc: str = "note", tier: int = 1,
                                ctx: Context | None = None) -> dict:
-        """把一篇产物写回中心。**手侧 cache 不是真相,写回必须经这里。**
+        """Writes an artifact back to the center. The hand-side cache is never the source of truth --
+        writeback has to go through here.
 
-        ⚠️ 没有 `owner` 参数是刻意的:它由调用者身份决定。
-        `doc` 是文种(闭集见 Context derived view),`tier` ∈ {1, 3}。
+        The absence of an `owner` parameter is deliberate: it's determined by the caller's identity.
+        `doc` is the document kind (see the Context derived view for the closed set), `tier` is one
+        of {1, 3}.
         """
         front = {"doc": str(doc or "note"), "tier": int(tier)}
         return await MUTATION.execute_async(
@@ -92,29 +104,30 @@ def register(mcp, *, io, persona=None, tools=None):
     @expose("memory_find")
     async def memory_find(query: str, project: str | None = None, limit: int = 20,
                           ctx: Context | None = None) -> dict:
-        """全文搜。结果**逐条过可见性** —— 引擎不认识 owner,闸在业务层。"""
+        """Full-text search. Every result is filtered for visibility individually -- the engine doesn't know about owner, the gate lives in the business layer."""
         return await _call(MC.search, query, _who(),
                            project=project, limit=int(limit))
 
     @expose("memory_unit_open")
     async def memory_unit_open(project: str, unit: str,
                                ctx: Context | None = None) -> dict:
-        """建一个单期 Context 单元的目录骨架(幂等)。`unit` = `<wi_id>-<slug>`。"""
+        """Creates the directory skeleton for a single-cycle Context unit (idempotent). `unit` = `<wi_id>-<slug>`."""
         return await MUTATION.execute_async(
             "memory_unit_open", _call, MC.create_unit, project, unit, _who())
 
     @expose("memory_unit_list")
     async def memory_unit_list(project: str, ctx: Context | None = None) -> dict:
-        """列这个项目下我看得见的单期单元。"""
+        """Lists the single-cycle units I can see under this project."""
         return await _call(MC.list_units, project, _who())
 
     @expose("memory_cache_pull")
     async def memory_cache_pull(project: str, unit: str | None = None,
                                 ctx: Context | None = None) -> dict:
-        """把我看得见的单元下发成本地**可丢弃 cache**(`~/.oc/cache/<project>/…`)。
+        """Pulls the units I can see down into a local, disposable cache (`~/.oc/cache/<project>/...`).
 
-        cache 不是真相:随时可删、不备份、不进 git、换机重拉。
-        **本地改动不会自动生效** —— 要生效必须经 `memory_doc_write` 回中心。
+        The cache is never the source of truth: it can be deleted at any time, is never backed up,
+        never goes into git, and gets re-pulled fresh on a new machine. Local edits never take effect
+        automatically -- to take effect they must go back through `memory_doc_write` to the center.
         """
         return await _call(MC.export_cache, project, _who(), unit=unit)
 
