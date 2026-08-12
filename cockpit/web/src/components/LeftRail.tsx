@@ -7,19 +7,27 @@ import type { ResourceObjectRef } from "../resource-object";
 import { ResourceTree } from "./ResourceTree";
 
 /**
- * 左栏 —— 品牌位 + 一列导航项 + 底部账户区,分组之间只用一条发丝线,**不写分组标题**。
+ * The left column: a brand mark, a column of navigation items, and a
+ * bottom account area, with groups separated only by a hairline rule and
+ * no group headings.
  *
- * 原来每项右边挂一句解说("现在看什么"/"怎么上手")、分组上方还压一个"真相域"标题。
- * 那是**把设计文档的措辞直接搬进产品**:文档要解释为什么这么分,产品不需要——
- * 导航项是名词,点一下就知道里面是什么;每天看八遍的东西不该每天解释八遍。
+ * Each item used to carry an explanatory subtitle, and a group header sat
+ * above each section. That directly copied design-document phrasing into
+ * the product: a doc needs to explain why something is grouped this way, a
+ * product does not — a navigation item is a noun, and clicking it reveals
+ * what's inside; something looked at many times a day should not be
+ * re-explained every single time.
  *
- * P1-7 补两件专业控制台一定有、这里原本没有的东西:
- *   · **图标**。原注释引 Linear / Vercel / Grafana 说"侧栏只有名词与图标",
- *     但这里只有名词、没有图标 —— 220px 宽的栏九成是空白,扫视没有任何锚点。
- *   · **底部账户区**。"我是谁登录的、这台开没开免登录、怎么退出"原本挤在顶栏右上角,
- *     跟新鲜度、失联源混成一排。身份是常驻慢变量,该有自己的固定位置。
+ * Two things a professional console always has, missing here before:
+ * icons — the column used to have names but no icons, leaving a narrow
+ * rail mostly whitespace with no visual anchor to scan by; and a bottom
+ * account area — who's logged in, whether this deployment has login
+ * enabled, how to sign out used to be crammed into the top bar's corner,
+ * mixed in with freshness and unreachable-source indicators. Identity is a
+ * standing, slow-changing variable and deserves its own fixed place.
  *
- * 徽标语义不变:只在有异常时挂,接入页永不挂。
+ * Badge semantics are unchanged: shown only on an exception, never on the
+ * onboarding page.
  */
 export function LeftRail({
   active,
@@ -73,8 +81,11 @@ export function LeftRail({
       </div>
 
       {/*
-        第二区 —— 与第一区的分界是「要不要我现在动」:上面两格需要我(系统对我说 / 我对系统说),
-        这两格是**已经在动**的东西,我只是去看一眼。靠这道视觉分隔让那条边界看得见(nav.ts::FLOW)。
+        the second section — the boundary with the first is "does this need
+        me right now": the entries above need me (the system talking to me,
+        me talking to the system), these are things already in motion that
+        I'm only checking in on. This visual separation makes that boundary
+        visible.
       */}
       <div className="oc-rail-stack">
         {FLOW.map((item) => (
@@ -104,8 +115,10 @@ export function LeftRail({
       <hr className="oc-rail-sep" />
 
       <div className="oc-rail-stack">
-        {/* 笔记与接入同区:两者都**永远无异常**,故都不进真相域(见 nav.ts::LORE)。
-            笔记在前 —— 它是每天可能翻的先验,接入是一次性路径。 */}
+        {/* notebook and onboarding share a section: both never carry an
+            exception, so neither belongs in the truth domains. Notebook
+            comes first — it's a prior that might be checked daily, while
+            onboarding is a one-time path. */}
         {LORE.map((g) => (
           <RailItem
             key={g.key}
@@ -126,7 +139,9 @@ export function LeftRail({
         ))}
       </div>
 
-      {/* 账户区:推到栏底(窄屏时 .oc-rail 变横条,这块会跟着排到最右) */}
+      {/* the account area is pushed to the bottom of the column (on a
+          narrow screen the rail becomes a horizontal bar, and this
+          follows to the far right) */}
       <div className="oc-rail-foot">
         {loginBypass && (
           <span
@@ -138,7 +153,9 @@ export function LeftRail({
           </span>
         )}
 
-        {/* user 为 null = 这台没开登录(本机开发 / 只 token 守门),那就不该摆一个退不了的退出按钮 */}
+        {/* a null user means login isn't enabled on this deployment (local
+            development, or a token-only gate), so a sign-out button that
+            can't actually sign anyone out shouldn't appear */}
         {user && (
           <div className="oc-rail-user">
             <span className="oc-rail-avatar" aria-hidden>
@@ -195,7 +212,9 @@ function RailItem({
 }) {
   return (
     <button type="button" onClick={onSelect} aria-current={active ? "page" : undefined} className="oc-rail-item">
-      {/* strokeWidth 1.75 而非默认 2:13px 字号旁边,2px 描边的图标比字还重,层次会反 */}
+      {/* stroke width 1.75 rather than the default 2 — next to 13px text, a
+          2px stroke icon would visually outweigh the text and invert the
+          hierarchy */}
       <Icon size={15} strokeWidth={1.75} aria-hidden className="flex-none" />
       <span className="flex-1 truncate">{label}</span>
       {attention && (
