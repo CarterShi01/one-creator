@@ -1,27 +1,44 @@
-"""brain-mcp · learning reflux — ADR 0021: 嘴在手上时,把学习闭合回脑(可移植)。
+"""brain-mcp · learning reflux -- closes the loop, feeding learning back
+into the brain while the mouth is still on the hand (and keeping it
+portable).
 
-Hermes、Claude Code 与 Codex 都会产生值得跨任务复用的结论；若各自留在
-Hand 本地记忆，就会锁在 Provider 内。本模块把精选学习经 Brain 回流到
-Storage `project.memory`，再由常驻 Hermes Provider 按时触发可选的 Role/skill 策展。
-Hermes 在这里是执行定时反思的 Hand，不是 Memory 或 Team authority。两条路:
+Hermes, Claude Code, and Codex all produce conclusions worth reusing
+across tasks; if each kept them only in its own hand-local memory,
+they'd be locked inside that Provider. This module flows curated
+learning back through Brain into Storage's `project.memory`, where a
+standing Hermes Provider later triggers optional Role/skill curation on
+a schedule. Hermes here is the hand executing scheduled reflection, not
+the authority over Memory or Team. There are two paths:
 
-  ① DETERMINISTIC deposit(常开,手侧重建 background_review 的「主动持久化」那半):
-     CC 在会话末把「会改变未来跨任务决策」的高价值结论经 brain-mcp 写进**项目记忆**
-     (Storage `project.memory`,git 备份/可移植),并排进每周「待回放」摘要。
-     —— 复用 memory_tools.write(),不碰人工策展的 MEMORY.md/USER.md。
+  1. DETERMINISTIC deposit (always on -- the hand-side reconstruction of
+     the "active persistence" half of background review): at the end of
+     a session, CC writes high-value conclusions that would change
+     future cross-task decisions into **project memory** via brain-mcp
+     (Storage `project.memory`, git-backed and portable), and queues them
+     into a weekly "pending replay" digest.
+     -- Reuses memory_tools.write(); never touches the human-curated
+     MEMORY.md/USER.md.
 
-  ② skill 自进化(reflux v2,每周,见 ADR 0021 2026-06-14 修订 + docs/research/oc-1n-modeling/reflux-v2-design.md):
-     **本模块只管 deposit 与 digest**;真正的「喂活脑」由 agent 容器侧的
-     brain-mcp/oc-reflux-reflect.py 经公开 CLI `hermes chat`(ADR 0033 步②,memory 默认开)做(per-role:在每个
-     角色 profile 下把该角色本周 digest 沉淀成该角色自己的 skill,curator 治理)。
-     —— v1 的 ":8642 POST 伪造 primary turn" 已删(reinvented-wheel + 耦合内部默认值,审计判 off-track)。
+  2. Skill self-evolution (reflux v2, weekly): **this module only
+     handles deposit and digest**; the actual "feeding the live brain"
+     step happens on the agent-container side, in
+     brain-mcp/oc-reflux-reflect.py, via the public `hermes chat` CLI
+     (memory on by default) -- per role: under each role's profile, that
+     role's weekly digest is distilled into that role's own skill, with
+     curator governance.
+     -- v1's approach ("forging a primary turn via a POST to :8642") has
+     been removed (it reinvented an existing wheel and coupled to
+     internal defaults; an audit judged it off-track).
 
-记忆/技能分层:记忆按【项目】共享(deposit scope=project),skill 按【职责】私有(reflect 落各角色 profile)。
-deposit 给每条带 [slug][role] 标签,供 reflect 按角色确定性分组(role = 卡的 assignee,不靠 LLM 猜)。
+Memory/skill layering: memory is shared per **project** (deposit
+scope=project), skill is private per **role** (reflect lands in each
+role's own profile). Each deposit is tagged with [slug][role] so reflect
+can deterministically group by role (role = the card's assignee, never
+guessed by an LLM).
 
 CLI:
-  python reflux.py deposit "<高价值结论>" [--slug one-creator] [--role dev] [--title "..."]
-  python reflux.py digest [--by-role]      # 打印当前待回放摘要(不发;--by-role 按角色分组)
+  python reflux.py deposit "<high-value conclusion>" [--slug one-creator] [--role dev] [--title "..."]
+  python reflux.py digest [--by-role]      # prints the current pending-replay digest (doesn't send it; --by-role groups by role)
 """
 import json
 import os
@@ -35,8 +52,10 @@ import storage_port
 
 
 def _emit_usage(**kw):
-    """学习漏斗埋点(ADR 0056)→ oc_usage 账本,经 materialize 公共门(ADR 0055)。
-    fail-safe:遥测绝不阻塞 deposit 主流程(门不可达/沙箱无 team 目录 → 静默)。"""
+    """Learning-funnel telemetry point -> the oc_usage ledger, through the
+    shared materialize gate.
+    fail-safe: telemetry never blocks the main deposit flow (gate
+    unreachable / sandboxed with no team directory -> fails silently)."""
     try:
         team = os.path.join(os.path.dirname(os.path.dirname(os.path.dirname(
             os.path.dirname(os.path.abspath(__file__))))), "team")
@@ -79,7 +98,8 @@ def deposit(content, slug=None, role=None, title=None, queue=True):
 
     `role` = the role/seat this learning belongs to (= the card's assignee, e.g. 'dev'); it tags the
     queued line so the weekly reflect groups by role and self-evolves skills into THAT role's profile
-    (记忆按项目共享 / skill 按职责私有,见 ADR 0021)。无 role → 'general'(归到通用,不绑某职责)。
+    (memory is shared per project, skill is private per role). No role -> 'general' (goes to the
+    generic bucket, not tied to a specific role).
     Returns {persisted, queued} — `persisted` is memory_tools.write()'s result (the durable,
     git-backed write); `queued` records the append to the weekly digest (None if queue=False)."""
     content = (content or "").strip()
@@ -103,7 +123,7 @@ def deposit(content, slug=None, role=None, title=None, queue=True):
         except OSError as e:  # noqa: BLE001 — queue is best-effort; the durable write already happened
             queued = {"error": f"queue failed: {e}"}
     if "error" not in persisted:
-        _emit_usage(name=slug, kind="learn_deposit", hand=role)   # 漏斗①(ADR 0056)
+        _emit_usage(name=slug, kind="learn_deposit", hand=role)   # funnel stage 1
     return {"persisted": persisted, "queued": queued}
 
 
@@ -138,9 +158,9 @@ def _rotate_pending():
         return None
 
 
-# ── ② weekly reflect INPUT: group the pending digest by role ─────────────────
-# The reflect itself — `hermes chat` per role (ADR 0033 step②) → role-scoped skill
-# self-evolution — lives agent-side in brain-mcp/oc-reflux-reflect.py (only that
+# -- 2. weekly reflect INPUT: group the pending digest by role --
+# The reflect itself -- `hermes chat` per role -> role-scoped skill
+# self-evolution -- lives agent-side in brain-mcp/oc-reflux-reflect.py (only that
 # container can import run_agent). This module only prepares + rotates its input.
 
 
@@ -163,7 +183,8 @@ def build_digest_by_role(max_chars=8000):
     """Parse the pending queue → {role: digest_text}, grouped by the [role] tag.
 
     Each role's digest is what the weekly reflect feeds to `hermes chat` (memory on) under THAT
-    role's profile, so skill self-evolution lands in the right seat (ADR 0021 记忆/技能分层)。"""
+    role's profile, so skill self-evolution lands in the right seat (see the memory/skill layering
+    note in the module docstring)."""
     p = _pending_path()
     if not os.path.isfile(p):
         return {}
