@@ -516,7 +516,9 @@ services:
       - OC_REFLUX_BASE_URL=${OC_REFLUX_BASE_URL:-http://hermes-agent:8643}
       # Agent relay: dedicated fixed-profile backend. /v1/runs 本身不支持 per-run profile；
       # 指向默认 hermes-agent 会静默跑错身份。
-      - OC_HERMES_GATEWAY_URL=${OC_HERMES_GATEWAY_URL:-http://hermes-cockpit:8643}
+      # Use a dedicated host override name so legacy `.env` values that pointed
+      # OC_HERMES_GATEWAY_URL at the resident cannot silently bypass this backend.
+      - OC_HERMES_GATEWAY_URL=${OC_COCKPIT_HERMES_GATEWAY_URL:-http://hermes-cockpit:8643}
       - OC_HERMES_GATEWAY_KEY=${OC_HERMES_GATEWAY_KEY:-}
     volumes:
       - ./brain-mcp:/one-creator/brain-mcp:ro     # 2026-07-28:dumper/ 已并入(app/ · kernel/boundary/ · usecases/appliers.py)
