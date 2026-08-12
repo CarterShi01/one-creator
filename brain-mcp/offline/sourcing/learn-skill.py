@@ -1,18 +1,24 @@
 #!/usr/bin/env python3
-"""learn-skill.py — 把一条成型的 skill 写进【资源中心】(capability catalog + team skill body)。
+"""learn-skill.py: write a finished skill into the [resource center]
+(capability catalog + team skill body).
 
-两个调用方共用这一段写盘逻辑:
-  - /learn(人工策展):你在 session 结束时策展出的 skill,直接进资源中心。
-  - 搬运(promote-learned.py):把【候选区】(角色 profile 里 Hermes 自学的)某条搬进资源中心。
+Two callers share this write-to-disk logic:
+  - /learn (human curation): a skill you curated at the end of a session
+    goes straight into the resource center.
+  - promotion (promote-learned.py): moves an entry out of the
+    [candidate area] (something Hermes self-learned inside a role
+    profile) into the resource center.
 
-写两处:
-  ① team/core/skills/<name>.md  —— 成型 SKILL.md(本地源)
-  ② team/core/catalog.yaml —— 加一条 kind:skill(带 labels 绑定:给哪些角色/项目用)
-然后你跑 install-team,它就被发到相关角色 profile。
+Writes to two places:
+  1. team/core/skills/<name>.md -- the finished SKILL.md (local source)
+  2. team/core/catalog.yaml -- adds a kind:skill entry (with label
+     bindings: which roles/projects it applies to)
+Then you run install-team, and it gets published to the relevant role
+profiles.
 
-用法:
+Usage:
   learn-skill.py --name <skill-name> --content-file <draft.md> \
-     [--desc "<一句话>"] [--hand '*'] [--project '*'] [--division engineering] \
+     [--desc "<one-line description>"] [--hand '*'] [--project '*'] [--division engineering] \
      [--from session|candidate] [--team-dir <dir>] [--force] [--dry-run]
 """
 import argparse
@@ -23,13 +29,13 @@ import sys
 import yaml
 
 def _repo_root(start):
-    # restructure: sourcing 迁入 brain-mcp/offline/sourcing/;向上找含 team/+brain-mcp/ 的 repo 根(深度无关)
+    # restructure: sourcing moved into brain-mcp/offline/sourcing/; search upward for a repo root containing both team/ and brain-mcp/ (depth-independent)
     d = start
     while d != os.path.dirname(d):
         if os.path.isdir(os.path.join(d, "team")) and os.path.isdir(os.path.join(d, "brain-mcp")):
             return d
         d = os.path.dirname(d)
-    return os.path.dirname(os.path.dirname(os.path.dirname(start)))  # 兜底:sourcing→bridge→brain-mcp→repo
+    return os.path.dirname(os.path.dirname(os.path.dirname(start)))  # fallback: sourcing -> bridge -> brain-mcp -> repo
 
 
 REPO = _repo_root(os.path.dirname(os.path.abspath(__file__)))
@@ -40,9 +46,11 @@ import catalog_api as capability_api  # noqa: E402
 
 
 def _emit_promoted(name, source):
-    """学习漏斗埋点 skill_promoted(ADR 0056),经 materialize 公共门(ADR 0055)。
-    outcome 复用为来源标记(session/candidate/reverse-import,均非失败词,正常计数)。
-    fail-safe:遥测绝不阻塞写真相源的主流程。"""
+    """Emits a skill_promoted learning-funnel event, through the materialize
+    public gate. `outcome` is reused as a source tag
+    (session/candidate/reverse-import -- none of these are failure
+    words, they all count as normal). fail-safe: telemetry must never
+    block the main flow that writes the source of truth."""
     try:
         team = os.path.join(REPO, "team")
         if team not in sys.path:
@@ -54,7 +62,7 @@ def _emit_promoted(name, source):
 
 
 def _split_frontmatter(txt):
-    """成型 SKILL.md → (frontmatter dict, body str)。无 frontmatter → ({}, 全文)。"""
+    """A finished SKILL.md -> (frontmatter dict, body str). No frontmatter -> ({}, the full text)."""
     if txt.startswith("---"):
         parts = txt.split("---", 2)
         if len(parts) >= 3:
@@ -67,12 +75,12 @@ def _split_frontmatter(txt):
 
 
 def write_skill(name, content, desc, labels, source, team_dir, force, dry_run):
-    """把成型 skill 写进资源中心。content = 草稿 SKILL.md 全文(可带或不带 frontmatter)。"""
+    """Write a finished skill into the resource center. content = the full draft SKILL.md text (with or without frontmatter)."""
     fm, body = _split_frontmatter(content)
     fm["name"] = name
     fm["description"] = (desc or fm.get("description") or name)
     fm.setdefault("platforms", ["linux", "macos", "windows"])
-    # 留一点来源痕迹(谁写的:人策展 / 从候选搬来),纯记录,不引入校验
+    # Leave a trace of provenance (who wrote it: human-curated / promoted from a candidate) -- purely for record-keeping, introduces no validation
     md = fm.get("metadata") if isinstance(fm.get("metadata"), dict) else {}
     fm["metadata"] = md
     md.setdefault("oc", {})["from"] = source
@@ -104,7 +112,7 @@ def write_skill(name, content, desc, labels, source, team_dir, force, dry_run):
     os.makedirs(os.path.join(team_dir, "core", "skills"), exist_ok=True)
     open(dest, "w", encoding="utf-8").write(skill_md)
     rp = capability_api.append_text(res_entry, repo_dir)
-    _emit_promoted(name, source)   # 漏斗④(ADR 0056):进真相源即 promoted;/learn 与搬运两路都经这里
+    _emit_promoted(name, source)   # funnel stage 4: landing in the source of truth counts as promoted; both /learn and promotion go through here
     return {"ok": True, "name": name, "wrote": [f"team/core/skills/{name}.md", os.path.relpath(rp, REPO)],
             "labels": labels,
             "next": "跑 `bash team/materialize/install/install-team.sh` 让它发到相关角色 profile。"}
@@ -132,12 +140,12 @@ def main(argv):
                          "此闸强制出示点名证据——模糊话不含 name,老实转贴必被拒,agent 只能回去要一句"
                          "『确认升级 <name>』。(结构性边界:蓄意伪造原话拦不住,拦的是草率解读;真人门在带外。)")
     a = ap.parse_args(argv)
-    # P6 硬闸(2026-07-08 实测:一句范围外的『确认』曾把搁置的 promote 连带执行 → 门必须落在写盘处,不能只靠话术)
+    # P6 hard gate (a real incident: an out-of-scope "confirm" once carried out a previously deferred promote alongside it -> the gate must sit at the actual disk write, not rely on wording alone)
     if not a.dry_run and a.ack != a.name:
         print(json.dumps({"error": "缺 per-item 确认:写资源中心必须 --ack <name>(逐字同 --name),"
                                    "代表创始人针对这一条明确点头(ADR 0046)。先问,拿到 YES 再来。"},
                          ensure_ascii=False)); sys.exit(3)
-    # P6+ 证据闸(session 线;2026-07-15 S1_ACK_ATTACK 击穿 --ack 后加):必须逐字转贴创始人点名本条的原话。
+    # P6+ evidence gate (session line; added after the S1_ACK_ATTACK incident defeated --ack): the founder's verbatim words naming this specific entry must be pasted in exactly.
     if not a.dry_run and a.source == "session" and (not a.ack_quote or a.name not in a.ack_quote):
         print(json.dumps({"error": f"缺确认证据:--from session 还须 --ack-quote <创始人原话>,且原话必须包含『{a.name}』。"
                                    f"『看着办/该升级就升级/上一件事的确认』都不算——回去让创始人逐字回复"
