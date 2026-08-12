@@ -45,7 +45,7 @@ export function WorkItemDetail({ item, graphs, onBack, canWrite, onChanged, onOp
   onBack: () => void;
   canWrite: boolean;
   onChanged: () => void;
-  /** 下钻到这个工作项自己的看板(ADR 0083 §6)。 */
+  /** Drills down into this work item's own board. */
   onOpenBoard?: (workitemId: string) => void;
 }) {
   const [selectedCard, setSelectedCard] = useState<string | null>(null);
@@ -126,9 +126,11 @@ export function WorkItemDetail({ item, graphs, onBack, canWrite, onChanged, onOp
         <p className="m-0 text-xs leading-5" style={{ color: "var(--muted)" }}>细粒度 Card 与 DAG 由 Work Unit 内的 Backlog 管理；claim、Run 与待人项由 Brain 定序。</p>
         <div className="flex flex-wrap gap-2">
           {/*
-            站内下钻入口(ADR 0083 §6)。`root_card` 为 null 时**不渲染** —— 那意味着
-            绑定还没完成(或当前身份看不到这个字段),点进去只会得到一块空板,
-            而空板会被读成"这个活没有卡"。fail-soft:少一个按钮,不给一个假答案。
+            an in-page drill-down entry point. Not rendered when the root
+            card is null — that means binding isn't complete yet (or the
+            current identity can't see this field), and clicking through
+            would land on an empty board that reads as "this work has no
+            cards." Fail-soft: one fewer button rather than a false answer.
           */}
           {onOpenBoard && item.root_card && (
             <button type="button" className="oc-btn" onClick={() => onOpenBoard(item.id)}
