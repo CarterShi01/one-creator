@@ -1,26 +1,45 @@
-"""brain-mcp · routing — 路由契约的单一暴露面(#3)。
+"""brain-mcp · routing -- the single exposed surface for the routing
+contract.
 
-ADR 0033 步①:**删除对 `hermes_cli.kanban_decompose` 私有符号(`_SYSTEM_PROMPT`/`_USER_TEMPLATE`/
-`_format_roster`/`_normalize_assignee_choice`)的复刻耦合** —— 那是系统里最脆的一处(下划线私有、
-无契约、Hermes 升级即可能无预警断)。路由面 = **roster 描述本身**(ADR 0016:owns 退役,描述即路由面)。
+Removes a fragile coupling that used to replicate private symbols from
+`hermes_cli.kanban_decompose` (`_SYSTEM_PROMPT`/`_USER_TEMPLATE`/
+`_format_roster`/`_normalize_assignee_choice`) -- that was the most
+brittle spot in the whole system: underscore-private, no contract, and
+liable to break without warning on any Hermes upgrade. The routing
+surface is now **the roster description itself** (the `owns` field was
+retired; the description is the routing surface).
 
-CC `/team` 拿 roster 描述、用自己的 Opus 读描述对任务自路由(源②);源① 落卡归原生公开
-`decompose_task` 拥有。**三处同源 = 同一份 roster 描述**(不再是逐字相同的私有 prompt)。
-本模块只暴露契约,不跑 LLM。
+CC's `/team` fetches the roster description and uses its own model to
+route tasks by reading that description directly; card creation itself
+is owned by the native, public `decompose_task`. **All three consumers
+now share one source: the same roster description** (no longer a
+byte-for-byte-identical private prompt copied three times). This module
+only exposes the contract; it never runs an LLM itself.
 """
 
 
-# ── 拆卡契约(S2,2026-08-11)────────────────────────────────────────────────────
+# -- the decomposition (subtask) contract --
 #
-# 手在拆图前读 `team://surface/{project}` 取 roster(`do.md:42-47`)。此前它只拿到
-# **有哪些角色**,拿不到**拆成什么形状、哪些是硬约束** —— 那些只存在于 `_normalize_subtasks`
-# 的报错里,手靠**撞墙**学规则。ADR 0089 ④ 把静默丢弃改成显式报错是改进,但仍是事后告知。
+# The hand reads `team://surface/{project}` to fetch the roster before
+# decomposing a task. It used to only learn **which roles exist**, never
+# **what shape a decomposition should take or which constraints are
+# hard** -- that information only existed inside `_normalize_subtasks`'s
+# error messages, so a hand learned the rules by hitting the wall.
+# Turning silent discarding into an explicit error was an improvement,
+# but it's still after-the-fact.
 #
-# 这里把它改成事前告知。**刻意不新开 `plan://` scheme** —— 新 ref scheme 要五处同时登记
-# (memory-plane §2 那道闸),而这份内容跟着 roster 走本来就顺路:同一次读、同一个资源。
+# This turns it into before-the-fact instead. **Deliberately does not
+# introduce a new `plan://` scheme** -- a new ref scheme requires
+# registering it in five places at once (a gate defined in the
+# memory-plane design), and this content naturally travels with the
+# roster anyway: the same read, the same resource.
 #
-# 纪律:这段会进每一次拆图的上下文,**必须短**。规则的权威实现始终是 `_normalize_subtasks`,
-# 这里是它的正面表述,不是第二份真相 —— 改了那边记得同步这边(selftest 守)。
+# Discipline: this text lands in the context of every single
+# decomposition, so it **must stay short**. The authoritative
+# implementation of the rules is always `_normalize_subtasks`; what's
+# here is its positive-form restatement, not a second source of truth --
+# if that function changes, this must be kept in sync (a selftest
+# enforces it).
 PLAN_CONTRACT = {
     "shape": "subtasks=[{title, body?, assignee?, depends_on?}]  # depends_on 是**本列表内的 0-based 下标**",
     "hard": [
@@ -41,13 +60,20 @@ PLAN_CONTRACT = {
 
 
 def routing_surface(project_roster):
-    """返回路由契约(原样,不跑 LLM):``{available, roster, plan_contract, note}``。
-    project_roster = [{name, description}, …](项目作用域,调用方传入;#8 负责过滤)。
-    CC `/team` 拿这份 roster → 用 Opus 读描述对任务做 dry-run 路由 —— 和原生落卡**同源**
-    (同一份角色描述;改描述 → 路由随之变)。**裸客户端可直接调,不需 roots。**
+    """Returns the routing contract as-is (never runs an LLM):
+    ``{available, roster, plan_contract, note}``.
+    project_roster = [{name, description}, …] (project scope, supplied by
+    the caller; filtering is a separate concern). CC's `/team` fetches
+    this roster and uses its model to dry-run route a task by reading the
+    descriptions -- **sharing the same source** as native card creation
+    (the same role descriptions; changing a description changes routing
+    accordingly). **A bare client can call this directly, no roots
+    needed.**
 
-    `plan_contract`(S2,2026-08-11):拆卡的形状与硬约束。见上方 `PLAN_CONTRACT` 的说明 ——
-    手拿 roster 是为了知道**派给谁**,拿 contract 是为了知道**拆成什么样**,两件事同一次读。
+    `plan_contract`: the shape and hard constraints for decomposing a
+    task. See the `PLAN_CONTRACT` note above -- a hand fetches the roster
+    to know **who to assign to**, and fetches the contract to know **what
+    shape to decompose into**, both in the same read.
     """
     roster = [{"name": r.get("name"),
                "description": (r.get("description") or "").strip()
@@ -61,13 +87,17 @@ def routing_surface(project_roster):
                     "CC 读描述用 Opus 自路由。拆卡形状与硬约束见 plan_contract(S2:规则事前告知,不靠撞墙学)。"}
 
 
-# ── E1 守门(ADR 0047/0048):路由面是 profile 粒度,永不暴露资源/MCP(1.5 公民对路由面不可见)──
-# 谁想往路由面塞 skills/mcp/工具描述 → 这个 selftest 红。守住"路由面只 name+description"。
+# -- gate: the routing surface is profile-grained and must never
+# expose resources/MCP (a role's resources/MCP are invisible to the
+# routing surface) --
+# Anyone who tries to stuff skills/mcp/tool descriptions into the
+# routing surface makes this selftest fail. Enforces "the routing
+# surface is name+description only."
 _SURFACE_ALLOWED = {"name", "description", "has_description"}
 
 
 def _selftest():
-    # 喂一份带资源/MCP 字段的 roster,断言路由面输出只剩 name+description,不漏资源
+    # feeds a roster that includes resource/MCP fields, and asserts the routing surface output only has name+description, with no resource leakage
     src = [{"name": "dev", "description": "后端", "skills": ["x"], "mcp": ["a-browser"],
             "plugins": ["p"], "toolsets": ["t"], "is_orchestrator": False}]
     out = routing_surface(src)
@@ -83,12 +113,12 @@ def _selftest():
     chk("描述透传", out["roster"][0]["description"] == "后端")
     chk("空 roster 不崩", routing_surface([])["roster"] == [])
 
-    # ── 拆卡契约(S2)──────────────────────────────────────────────────────────
+    # -- the decomposition (subtask) contract --
     pc = out.get("plan_contract") or {}
     chk("带 plan_contract(手拆图前一次读到形状与硬约束,不靠撞墙学)",
         set(pc) == {"shape", "hard", "checked", "granularity", "title_matters"})
     chk("硬约束四条齐(assignee / title / depends_on / 环)", len(pc.get("hard") or []) == 4)
-    # 它会进**每一次**拆图的上下文 —— 长了就是在自己制造边界熵。留足余量但设上限。
+    # it lands in the context of **every single** decomposition -- being too long is itself a source of boundary entropy. Leaves headroom but caps it.
     size = sum(len(str(v)) for v in pc.values())
     chk(f"contract 够短(≤1200 字符,实测 {size})", size <= 1200)
     chk("空 roster 时 contract 仍在(规则与有没有角色无关)",
