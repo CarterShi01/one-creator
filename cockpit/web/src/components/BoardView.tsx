@@ -5,20 +5,27 @@ import { EmptyState } from "./States";
 import { LayoutGrid } from "lucide-react";
 
 /**
- * 六列看板(Card 层)—— 移植自 hermes-webui 的看板形态，数据换成走 MCP。
+ * The six-column board, card layer, ported from an earlier internal
+ * board's shape with data now flowing through MCP.
  *
- * 列序与 Hermes 上游 `BOARD_COLUMNS` 一致，**不在前端重新定义** ——
- * 少一列或换个顺序，人对"这张卡走到哪了"的心智就和 Hermes 那边对不上了。
+ * Column order matches the upstream board-columns constant exactly and is
+ * never redefined on the frontend — one missing column or a reordering
+ * would break a person's mental model of "where this card is" against the
+ * upstream system.
  *
- * 两条如实呈现的纪律:
- *   · **逐列截断必须显示** —— 看板最容易骗人的方式就是只显示前 N 张却让人以为是全部;
- *   · **空列照样占位** —— 一列空着是信息("没有卡被阻塞"是好消息)，把它隐藏掉
- *     会让板的形状随数据跳动，人就没法用位置记忆扫板。
+ * Two truthful-presentation disciplines: per-column truncation must be
+ * shown, since the easiest way for a board to lie is showing only the
+ * first N cards while implying the whole set; and an empty column still
+ * occupies its slot, since an empty column is itself information ("no
+ * cards blocked" is good news) — hiding it would make the board's shape
+ * jump around with the data, and a person could no longer scan it by
+ * spatial memory.
  *
- * 入参放宽到 `BoardLike`(见 `board-scope.ts`)是为了让**项目板**与**单个 WorkItem 的
- * 执行子图板**共用同一个组件(ADR 0083 §6)。
- * (原注释说「差别只在图节点不带 `priority`」—— 卡级 priority 已于 2026-08-11 整个退役,
- *  ADR 0112,两种来源现在连这一点差别都没有了。)
+ * The input type is widened to accept either a project board or a single
+ * WorkItem's execution subgraph board, letting both share this one
+ * component. An earlier note said the only difference between the two was
+ * that graph nodes carried no priority field — card-level priority has
+ * since been removed entirely, so now even that difference is gone.
  */
 
 const COLUMN_LABEL: Record<BoardColumn, string> = {
@@ -30,7 +37,8 @@ const COLUMN_LABEL: Record<BoardColumn, string> = {
   done: "完成",
 };
 
-/** 只有非常态才上色 —— 全都上色等于都没上色。 */
+/** Colored only when off the normal state — coloring everything is the
+ same as coloring nothing. */
 const COLUMN_TONE: Partial<Record<BoardColumn, string>> = {
   running: "oc-board-col-running",
   blocked: "oc-board-col-blocked",
@@ -57,7 +65,8 @@ function BoardCard({
         <span className="oc-board-card-meta">
           <span className="mono">#{card.id}</span>
           {card.assignee && <span>@{card.assignee}</span>}
-          {/* run_id 出现即表示这张卡有活跃 run —— 写动作的守卫参数就来自这里 */}
+          {/* the presence of run_id means this card has an active run — the
+              write action's guard parameter comes from here */}
           {card.run_id != null && <span className="mono">run {card.run_id}</span>}
         </span>
       </button>
@@ -75,9 +84,12 @@ export function BoardView({
   const total = BOARD_COLUMNS.reduce((sum, col) => sum + (board.columns[col]?.length ?? 0), 0);
   const anyTruncated = BOARD_COLUMNS.some((col) => board.truncated?.[col] === true);
   /*
-   * 「权威确认的空板」是一句**很强**的断言,只有在真的什么都没被藏起来时才说得出口。
-   * 被截断时六列一个卡都没有,恰恰说明**看不到的部分才是全部** —— 那时候更要
-   * 把列和截断横幅照常渲染出来,而不是盖一句"确认为空"。
+   * "Authoritatively confirmed empty" is a strong claim, only warranted
+   * when genuinely nothing is being hidden. When truncated, a board
+   * showing zero cards across all six columns means precisely that the
+   * unseen part is everything — exactly when the columns and the
+   * truncation banner must still render normally, rather than being
+   * papered over with a false "confirmed empty."
    */
   if (total === 0 && !anyTruncated) {
     return (
@@ -89,8 +101,10 @@ export function BoardView({
     );
   }
   return (
-    // 可及名字用 `label`(工作项标题 / 项目板名),**不是**板的 slug ——
-    // 一页上有 N 块板时,共用一个 "看板 one-creator" 等于 N 个没有名字的地标。
+    // the accessible name uses the label (a work item's title or a
+    // project board's name), never the board's slug — with N boards on
+    // one page, sharing one generic name would give N identically-named,
+    // effectively nameless landmarks
     <section className="oc-board" aria-label={`看板 ${board.label}`}>
       {BOARD_COLUMNS.map((col) => {
         const cards = board.columns[col] ?? [];
