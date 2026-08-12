@@ -1,38 +1,50 @@
-"""card_mailbox — 卡就是信箱:一张卡上的四条通信边(S5/S6/S7,2026-08-11)。
+"""card_mailbox: a card is a mailbox — four communication edges on one
+card.
 
-第 2 层(WorkItem 内的通信)按**边**切,不按**文种**切。ADR 0061 按文种切
-(spec/plan/acceptance/report/tasks),那套文种来自 spec-kit / BMAD 的文档标准本体论;
-而使命句写的是「在人与 agent 协作的**每一道边界**上管理上下文」—— 边界,不是文种。
+Communication within a work item is cut along edges, not document
+types. An earlier decision split by document type (spec/plan/
+acceptance/report/tasks), borrowed from an external documentation
+standard's own ontology; but the mission statement talks about managing
+context at every boundary in human-agent collaboration — a boundary,
+not a document type.
 
-穷举 WorkItem 内的边,只有四条:
+Exhaustively, there are exactly four edges within a work item:
 
-    INHERITED   上游卡 → 本卡        agent   Brain 编译,派生物
-    NOTES       手 → 下一只手        agent   持 lease 的手
-    FINDING     手 → 人 + 下游       human   持 lease 的手,append-only   ★
-    ACCEPTANCE  手 → 人              human   判据建卡写死,证据手填
+    INHERITED   upstream card -> this card    agent    compiled by Brain, derived
+    NOTES       hand -> next hand             agent    held by whichever hand has the lease
+    FINDING     hand -> human + downstream    human    held by the lease holder, append-only
+    ACCEPTANCE  hand -> human                 human    criteria fixed at card creation, evidence filled by a hand
 
-意图**不在这一层**:`/ask` 是命令面 2×2 的左上格、零存储,产物 `ask{}` 挂 **WorkItem**
-不挂 Card(ADR 0095 不动)。`plan` 也不在:plan 不是通信,plan 是卡的分解本身 = DAG。
+Intent isn't at this layer: asking is the top-left cell of the command
+surface's 2x2, with zero storage, and its artifact attaches to the
+WorkItem, never to a Card. Planning isn't here either: a plan isn't
+communication, a plan is the card decomposition itself — the graph.
 
-## 四条边里两条完全原生(glue-only,实测核对过才造)
+## Two of the four edges are fully native (glue-only; only built after checking)
 
-| 边 | 落点 | 造不造 |
+| edge | landing spot | built here? |
 |---|---|---|
-| `NOTES` | **原生 `SECTION:NOTES`**,`--notes` / `--append-notes` | ❌ 不造,连 SECTION 名都一样 |
-| `ACCEPTANCE` | **原生 `AC:BEGIN/END`**,`--ac` / `--check-ac` | ❌ 不造 |
-| `INHERITED` | 自定义 SECTION | ✅ 造(派生物,上游没有这个概念) |
-| `FINDING` | 自定义 SECTION | ✅ 造(append-only 由 Brain 保证) |
+| NOTES | native NOTES section, via --notes / --append-notes | no — not even the section name differs |
+| ACCEPTANCE | native AC:BEGIN/END, via --ac / --check-ac | no |
+| INHERITED | custom section | yes — a derived artifact upstream has no concept of |
+| FINDING | custom section | yes — append-only, guaranteed by Brain |
 
-`FINAL_SUMMARY` 原生存在但**不用来装 FINDING**:它是 replace 语义的"收尾",
-而 FINDING 是干活当中持续 append 的发现。语义不同,别因为形状像就并进去。
+A native final-summary section exists but isn't used to carry FINDING:
+it's a replace-semantics wrap-up, while FINDING is an ongoing append of
+discoveries made while working. Different semantics — don't merge them
+just because they look similar in shape.
 
-## 写权:每一次写都先过租约(法则 2)
+## Write authority: every write passes through the lease first
 
-`oc.db` 的 `work_lease.verify` 是唯一定序点。**`.locks/` 不是** —— 它挡"同时写坏
-一个文件",挡不住"两只手都以为领到了同一张卡"。
+Lease verification is the only ordering point. A lock directory is not
+— it prevents two writes corrupting one file simultaneously, not two
+hands both believing they've claimed the same card.
 
-自定义 SECTION 由 Brain **直接改文件**(CLI 不认识它们),因此必须与 `backlog_backend`
-共用同一把 `_WRITE_LOCK`:本进程内串行,跨进程还有 Backlog 的 `.locks/` 兜一层。
+Custom sections are edited directly by Brain (the CLI doesn't recognize
+them), so this must share the exact same write lock as the backlog
+backend: serialized within this process, with Backlog's own lock
+directory providing a second layer across processes.
+
 """
 import os
 import re
@@ -48,27 +60,33 @@ import _paths  # noqa: F401,E402
 
 import work_lease as LEASE  # noqa: E402
 
-# ── 卡后端端口 ───────────────────────────────────────────────────────────
+# card backend port
 #
-# ★ 2026-08-11:原来是 `import backlog_backend as B`(domains/execution),
-#   撞结构不变量 2「域之间不互相 import,跨域只经 ref」。
+# an earlier version imported the execution domain's backend module
+# directly, violating a structural invariant that domains never import
+# each other and only cross domain boundaries through a ref.
 #
-#   而且耦合比一次 import 更深:用到的四样里有**两个私有成员**
-#   (`_cli` 与 `_WRITE_LOCK`)—— work 域伸手进 execution 的内部,
-#   还持着它的写锁。那是一条**隐式契约**:"谁改卡,谁必须与后端的写串行"。
-#   端口化不是绕开耦合,是把那条隐式契约**变成显式的四格**:
+#   the coupling ran deeper than a single import too: two of the four
+# things used were private members — this domain was reaching into
+# execution's internals and holding onto its write lock directly. That
+# was an implicit contract: "whoever edits a card must serialize with
+# the backend's own writes." Turning this into a port doesn't dodge the
+# coupling, it makes that implicit contract explicit as four named slots:
 #
-#       get_card / list_cards  读
-#       run_cli                写(经后端自己的 CLI)
-#       write_lock             与后端的写串行 —— 必须是**同一把锁**,不能各持各的
+#       get_card / list_cards  reads
+#       run_cli                writes, through the backend's own CLI
+#       write_lock              serializes with the backend's writes — must
+#                                be the exact same lock, never a separate one
 #
-#   接线在 `app/wiring.py`。没注入就响亮失败,不给默认实现。
+#   wired in the composition layer. Failing to inject it fails loudly,
+#   with no default implementation given
 _BACKEND = {}
 _OUTBOX = {}
 
 
 def register_card_backend(*, get_card=None, list_cards=None, run_cli=None, write_lock=None):
-    """组装层注入卡后端(今天是 `execution/backlog_backend`)。"""
+    """Injected by the composition layer with a card backend, today the
+execution domain's own backlog backend."""
     _BACKEND.update({k: v for k, v in
                      {"get_card": get_card, "list_cards": list_cards,
                       "run_cli": run_cli, "write_lock": write_lock}.items()
@@ -76,11 +94,15 @@ def register_card_backend(*, get_card=None, list_cards=None, run_cli=None, write
 
 
 def register_outbox(emit):
-    """组装层注入 OUTBOX(今天是 `domains/work/run_outbox`)——**可选**。
+    """Injected by the composition layer with an outbox, today a work-domain
+    module — optional.
 
-    只为「NOTES/FINDING 写了要留一条痕迹,好让 `work_changes` 知道有新内容」这一件事。
-    不注入就静默不发(见 `_emit_note` 的 try/except)—— 少一条"有新内容"的提示,
-    不该把一次成功的写卡变成失败,那正是 `workitem_service._write_receipt` 同一条纪律。
+    Exists for exactly one purpose: leaving a trace whenever notes or a
+    finding is written, so a change-detection function knows there's new
+    content. If not injected, this silently emits nothing — missing a
+    "there's new content" hint should never turn an otherwise-successful
+    card write into a failure, the same discipline used for receipt-
+    writing elsewhere.
     """
     if emit is not None:
         _OUTBOX["emit"] = emit
@@ -94,7 +116,8 @@ def _emit_note(project, unit, card_id, holder, edge, text):
         preview = str(text or "").strip().replace("\n", " ")[:200]
         emit("%s/%s" % (project, unit), card_id, "note",
             payload={"edge": edge, "by": holder, "preview": preview})
-    except Exception:  # noqa: BLE001 —— 记不上一条"有新内容"的提示,不该拖累已经成功的写
+    except Exception:  # noqa: BLE001 — failing to record a "new
+    # content" hint should never drag down an otherwise-successful write
         pass
 
 
@@ -108,7 +131,9 @@ def _backend(name):
 
 
 class _B:
-    """把端口包成旧的 `B.` 形状 —— 调用点一个字不用改,读起来仍是"问后端要"。"""
+    """Wraps the port back into the old backend-module call shape — call
+sites need zero changes, and reading the code still looks like asking
+the backend directly."""
 
     @staticmethod
     def get_card(*a, **kw):
@@ -129,29 +154,35 @@ class _B:
 
 B = _B()
 
-# 每条边的接收者分辨率。同一张卡,两种投影,**零重复真相**:
-# 手只吃 agent 那半(意图保真、不被过程噪音淹),人只看 human 那半(exception-first、一眼可决)。
+# each edge's audience resolution. One card, two projections, zero
+# duplicated truth: a hand only ever consumes the agent half (intent
+# preserved, unswamped by process noise); a person only ever sees the
+# human half (exception-first, a glance is enough to decide)
 AUDIENCE = {
     "INHERITED": "agent",
     "NOTES": "agent",
     "FINDING": "human",
     "ACCEPTANCE": "human",
 }
-NATIVE = {"NOTES", "ACCEPTANCE"}          # 上游原生承载,OC 不造
-DERIVED = {"INHERITED"}                    # 派生物:手改了下次重算即覆盖
+NATIVE = {"NOTES", "ACCEPTANCE"}          # carried natively upstream, never built by OC
+DERIVED = {"INHERITED"}                    # a derived artifact:
+# hand-edited content gets overwritten the next time it's recomputed
 APPEND_ONLY = {"FINDING"}
 
 _AC = re.compile(r"<!--\s*AC:BEGIN\s*-->(.*?)<!--\s*AC:END\s*-->", re.S)
 
 
 class WriteRefused(PermissionError):
-    """写闸拒绝。**带原因** —— 手需要知道是"没租约"还是"run 被取代",两者的下一步不同。"""
+    """Raised when the write gate refuses. Carries a reason — a hand needs
+to know whether it's a missing lease or a superseded run, since the
+next step differs between the two."""
 
 
-# ── 读:四条边 + 双投影 ────────────────────────────────────────────────────────
+# reads: four edges, two projections
 
 def edges(project, unit, card_id):
-    """一张卡的四条边:`{INHERITED, NOTES, FINDING, ACCEPTANCE}`,缺的是空串。"""
+    """A card's four edges: INHERITED, NOTES, FINDING, ACCEPTANCE — a
+missing one reads as an empty string."""
     card = B.get_card(project, unit, card_id)
     if not card:
         return None
@@ -165,10 +196,12 @@ def edges(project, unit, card_id):
 
 
 def project_for(project, unit, card_id, audience):
-    """按接收者投影。`audience ∈ {"agent","human"}`。
+    """Projects by audience, either agent or human.
 
-    ★ 两种投影**无交集、并集 = 全部四条边**。这是"同一份卡、两种分辨率"的机器化表达:
-      任何一条边同时出现在两侧,就意味着有一份真相被复制了两遍,而复制就是漂移的起点。
+    The two projections are disjoint and their union is all four edges
+    — a machine-checkable expression of "one card, two resolutions." Any
+    edge appearing in both would mean one piece of truth was duplicated,
+    and duplication is exactly where drift begins.
     """
     all_edges = edges(project, unit, card_id)
     if all_edges is None:
@@ -176,10 +209,10 @@ def project_for(project, unit, card_id, audience):
     return {k: v for k, v in all_edges.items() if AUDIENCE.get(k) == audience}
 
 
-# ── 写:每一次都先过租约 ──────────────────────────────────────────────────────
+# writes: every one passes through the lease first
 
 def _gate(project, unit, card_id, holder, run_id, section):
-    """写闸。返回卡路径;拒绝则抛 `WriteRefused`。"""
+    """The write gate. Returns the card path; raises WriteRefused when denied."""
     if section in DERIVED:
         raise WriteRefused("`%s` 是派生物,只有编译器能写(手写了下次重算即覆盖)" % section)
     board = "%s/%s" % (project, unit)
@@ -193,9 +226,11 @@ def _gate(project, unit, card_id, holder, run_id, section):
 
 
 def append_finding(project, unit, card_id, holder, run_id, text):
-    """往 `FINDING` 追加一条。**append-only**:只加不改,已有内容一个字节不动。
+    """Appends one entry to FINDING. Append-only: only ever adds, never
+    edits — existing content is never touched.
 
-    这是四条边里唯一"人和下游都读"的一条,也是关单分流的**唯一输入**。
+    This is the only one of the four edges both a person and downstream
+    code read, and the sole input to closing-time triage.
     """
     path = _gate(project, unit, card_id, holder, run_id, "FINDING")
     line = "- " + str(text).strip().replace("\n", " ")
@@ -209,10 +244,13 @@ def append_finding(project, unit, card_id, holder, run_id, text):
 
 
 def write_notes(project, unit, card_id, holder, run_id, text, append=True):
-    """`NOTES` 边 —— **走上游原生 `--notes` / `--append-notes`**,不自己改文件。
+    """The NOTES edge — goes through the upstream CLI's own append flag,
+    never edits the file directly.
 
-    能复用就不造(glue-only):上游连 SECTION 名都叫 `NOTES`,`--append-notes` 就是
-    我们要的 append 语义。自己写文件只会多一处要跟上游对齐的地方。
+    Reused rather than rebuilt: upstream's own section is even named
+    NOTES, and its append flag is exactly the append semantics needed
+    here. Writing the file directly would only add one more place that
+    has to stay aligned with upstream.
     """
     _gate(project, unit, card_id, holder, run_id, "NOTES")
     flag = "--append-notes" if append else "--notes"
@@ -225,9 +263,11 @@ def write_notes(project, unit, card_id, holder, run_id, text, append=True):
 
 
 def set_inherited(project, unit, card_id, text):
-    """写 `INHERITED`。**整节覆写,不合并** —— 它是派生物,不是账本。
+    """Writes INHERITED. Replaces the whole section rather than merging —
+    it's a derived artifact, not a ledger.
 
-    没有 holder/run_id 参数:这条边**不属于任何一只手**,由编译器写(S6)。
+    Takes no holder or run_id parameter: this edge belongs to no hand at
+    all, and is written by the compiler instead.
     """
     card = B.get_card(project, unit, card_id)
     if not card:
@@ -255,20 +295,25 @@ def _append_section(body, name, text, audience="agent", append_only=False,
         marks += " append-only:true"
     if derived:
         marks += " derived:true"
-    # ⚠️ 标记放在 BEGIN **之外**(实测踩过):放在 BEGIN 同一行会被 SECTION 正则连同正文
-    #    一起捕获,于是编译 INHERITED 时上游的 `audience:human append-only:true` 会
-    #    **混进下游正文** —— 元数据被当成内容,而且下游 agent 会读到一句莫名其妙的话。
+    # the marker sits outside the BEGIN line, a gap actually hit in
+    # practice: placing it on the same line as BEGIN gets captured along
+    # with the body by the section regex, so compiling INHERITED would
+    # mix an upstream section's own metadata line into the downstream
+    # body — metadata mistaken for content, and a downstream agent would
+    # read a nonsensical stray line
     return body.rstrip() + (
         "\n\n## %s\n<!-- %s -->\n<!-- SECTION:%s:BEGIN -->\n%s\n<!-- SECTION:%s:END -->\n"
         % (name.title(), marks, name, text, name))
 
 
 def _atomic_write(path, body):
-    """tmp + rename。
+    """Writes via a temp file plus rename.
 
-    ⚠️ 上游写卡是 `Bun.write` **就地写**(`file-system/operations.ts:745`),
-    所以它自己要靠 `task-watcher.ts:91` 的重试兜半截读。**我们不学这个** ——
-    Brain 是唯一写者,顺手把它做成原子的,读侧就少一类要防的失败。
+    Upstream writes a card in place, so it has to compensate with
+    retries on its own watcher when a reader catches it mid-write. This
+    deliberately doesn't copy that approach — Brain is the only writer
+    here, so making the write atomic costs little and removes an entire
+    class of failure a reader would otherwise have to guard against.
     """
     tmp = path + ".oc-tmp"
     with open(tmp, "w", encoding="utf-8") as fh:
@@ -276,20 +321,27 @@ def _atomic_write(path, body):
     os.replace(tmp, path)
 
 
-# ── S6:FINDING 沿 DAG 编译成下游的 INHERITED ─────────────────────────────────
+# compiling FINDING along the dependency graph into a downstream card's INHERITED
 
 def compile_inherited(project, unit, card_id, compiler=None):
-    """读本卡 `dependencies[]` 上游卡的 `FINDING`,裁剪后整节覆写本卡 `INHERITED`。
+    """Reads the FINDING sections of every card this card directly depends
+    on, trims, and replaces this card's whole INHERITED section with the
+    result.
 
-    触发点是**下游卡拿到 lease 的同一次调用**(`work_next` 拿到租约之后、返回之前),
-    不新增往返。
+    Triggered in the same call that hands a downstream card its lease —
+    after acquiring it, before returning — adding no extra round trip.
 
-    `compiler(card, findings) -> str` 可注入。缺省是**确定性直通**(全量带出处),
-    不调模型 —— 理由与 ADR 0089 让规划可插拔同源:**编译策略是策略,不是内核**,
-    而内核里不该有模型(协调环里放模型 = 不可重放)。生产上由 Brain 注入 LLM 编译器。
+    A compiler function can be injected. The default is deterministic
+    pass-through, carrying everything with its source attached, calling
+    no model. The reasoning matches why planning itself stays pluggable:
+    compilation strategy is a strategy, not core logic, and core logic
+    shouldn't contain a model — putting a model inside a coordination
+    loop makes it unreplayable. In production, Brain injects an LLM-based
+    compiler instead.
 
-    ⚠️ 只吃**直接依赖**,不做传递闭包。多跳传递会不会失真尚未验证(S6 §8.3 的遗留局限),
-    在验证之前不扩大半径。
+    Only consumes direct dependencies, never a transitive closure. Whether
+    multi-hop propagation distorts meaning hasn't been verified yet, a
+    known limitation — the radius isn't widened until that's checked.
     """
     card = B.get_card(project, unit, card_id)
     if not card:
@@ -311,14 +363,18 @@ def compile_inherited(project, unit, card_id, compiler=None):
     set_inherited(project, unit, card_id, body)
     kept = sum(1 for ln in body.splitlines()
                if ln.strip() and not ln.strip().startswith("<!--"))
-    # kept/candidates 是 §8.2 那条"分区正确性"验收的**输入**:它量的不是裁剪率好不好,
-    # 是让人能一眼看出"丢了多少、留了多少",再去逐条问丢得对不对。
+    # kept/candidates are the input to a separate partition-correctness
+    # acceptance check: this doesn't measure whether the trimming ratio
+    # is good, it lets a person see at a glance how much was dropped
+    # versus kept, then go question individual drops for correctness
     return {"ok": True, "kept": kept, "candidates": candidates}
 
 
 def _passthrough(card, findings):
-    """缺省编译器:全量带出处。**不裁剪** —— 裁剪需要判断,判断需要模型,
-    而这个模块必须能在没有模型的环境里跑(选测、离线、降级)。
+    """The default compiler: everything, with its source attached. Never
+    trims — trimming requires judgment, judgment requires a model, and
+    this module must be able to run in an environment with no model
+    available (selftest, offline, degraded).
     """
     out = []
     for f in findings:
@@ -327,21 +383,30 @@ def _passthrough(card, findings):
     return "\n".join(out)
 
 
-# ── S7:关单分流器 ────────────────────────────────────────────────────────────
+# closing-time triage
 
 HARVEST_TARGETS = ("adr", "design", "memory", "archive")
 
 
 def harvest_list(project, unit):
-    """关单清单:全部卡的 `FINDING` 逐条摊平,每条待人四选一。
+    """The closing checklist: every card's FINDING flattened into individual
+    entries, each awaiting one of four human decisions.
 
-    **只问 FINDING,不问其余三节。** 它天生就是"跑起来才发现的" = 已过滤的候选集;
-    其余三节确定退役(INHERITED 是派生物、NOTES 是过程、ACCEPTANCE 已用于关卡判定)。
+    Only FINDING is asked — never the other three sections. It's
+    inherently "discovered only by actually doing the work," an
+    already-filtered candidate set; the other three sections are known
+    to be irrelevant at closing time (INHERITED is derived, NOTES is
+    process chatter, ACCEPTANCE has already been consumed by the gate
+    decision).
 
-    这正是「关单收割一次都没跑通」的形状修法:输入从"重读全部卡"降成"FINDING 的条目列表"。
+    This is the shape-level fix for closing-time review never having
+    worked in practice: the input shrinks from "reread every card" down
+    to "the list of FINDING entries."
 
-    **不做硬门**(ADR 0062:判断权在人)。本函数只产清单,不替人判、也不阻止关卡 ——
-    硬门会逼出敷衍的 `none`,那比没有门更糟。
+    No hard gate here — judgment stays with a person. This function only
+    produces the checklist, never decides on a person's behalf and never
+    blocks closing. A hard gate would force a perfunctory "none" through
+    it, which is worse than no gate at all.
     """
     items = []
     for card in B.list_cards(project, unit, include_archive=True):
