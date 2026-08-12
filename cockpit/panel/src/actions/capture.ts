@@ -1,8 +1,11 @@
 /**
- * 记录杂思 / 上浮结论的公网侧受理 —— 设计见 `one-creator/docs/design/action-plane.md` §4.1。
+ * Public-side acceptance of capturing a thought or surfacing a conclusion.
  *
- * 公网写的是**提案**,私域 `notebook_capture` 的构造式校验才是权威。这里只做早失败,
- * 以及一件私域做不了的事:**把 principal 变成落点与署名**(私域看不到谁是 partner)。
+ * The public side writes a proposal; the private-side constructive
+ * validator is the authority. This layer only fails fast, plus one thing
+ * the private side cannot do: turning a principal into a landing location
+ * and an attribution, since the private side cannot see who a non-founder
+ * caller is.
  */
 
 import {
@@ -20,8 +23,10 @@ export interface AcceptedCapture {
   source_ref: string | null;
   context: { view?: string; selection?: string } | null;
   /**
-   * 私域落点前缀。**由 principal 决定,不接受请求体里的任何路径输入**
-   * —— 连同"文件名一律服务端生成"一起,把路径穿越这一类从入口消灭。
+   * The private-side landing path prefix, decided by the principal, never
+   * accepting any path input from the request body — together with the
+   * server always generating the filename, this eliminates the whole
+   * path-traversal class of bug at the entry point.
    */
   inbox_scope: string;
   author: string;
@@ -57,8 +62,9 @@ export function acceptCapture(
   const rejection = noteCaptureRejection(request);
   if (rejection) return { ok: false, reason: rejection };
 
-  // partner 只能写 fleeting:deposit 是**上浮进长期记忆**的门,那是创始人的判断,
-  // 不是协作者能替他做的(action-plane §7.2 写全开、但门本身仍是 founder 的)。
+  // a non-founder can only write fleeting notes — deposit is the gate
+  // surfacing something into long-term memory, a founder's own judgment,
+  // not something a collaborator can make on their behalf
   if (principal.kind === "partner" && request.note_kind !== "fleeting") {
     return { ok: false, reason: "合作伙伴只能记录杂思" };
   }
@@ -72,8 +78,10 @@ export function acceptCapture(
         }
       : null;
 
-  // partner 落隔离目录并强制署名;founder 落 inbox 根。
-  // 「写出去可以回收,读出去回不来」—— 写全开、读限 scope 的不对称是故意的。
+  // a non-founder's writes land in an isolated directory with forced
+  // attribution; a founder's land at the inbox root. A write can be
+  // recalled, a read cannot — this asymmetry, open writes but
+  // scope-limited reads, is deliberate
   const safeId = principal.id.replace(/[^A-Za-z0-9._-]/g, "-").slice(0, 40) || "partner";
   const inbox_scope = principal.kind === "partner" ? `partner/${safeId}` : "";
 
@@ -92,8 +100,11 @@ export function acceptCapture(
 }
 
 /**
- * 私域工具调用。注意这里**没有** slug / path / filename —— 落盘文件名由私域从时间戳生成。
- * 公网多带的字段一律进不去(私域构造式白名单),这里不写只是不给错觉。
+ * The private-side tool call. No slug/path/filename field — the persisted
+ * filename is generated from a timestamp on the private side. Any extra
+ * field the public side sends never gets through the private side's
+ * constructive allowlist; omitting it here just avoids the illusion that
+ * it would be honored.
  */
 export function captureToolCall(value: AcceptedCapture): {
   tool: string;
