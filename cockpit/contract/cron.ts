@@ -1,24 +1,32 @@
 import type { CronJobProjection } from "./board.js";
 
 /**
- * 定时任务的**按需**契约 —— 快照之外的那一半。
+ * The on-demand contract for scheduled jobs — the half not covered by the
+ * snapshot.
  *
- * 快照(`CronJobProjection`,住 `contract/board.ts`)是常驻的 metadata-only 列表:
- * 名称、节奏、状态、下次/上次。本文件是点开某个 job 之后才拉的东西:
- * **正文**、运行历史、单次输出,以及写动作的闭集。
+ * The snapshot projection is a standing, metadata-only list: name, cadence,
+ * status, next/last run. This file is what gets fetched only once a job is
+ * opened: its body, run history, single-run output, and the closed set of
+ * write actions.
  *
- * ★ 为什么正文不能进快照(ADR 0062 + 0082 §4):快照是常驻的、每个消费者都拿得到的,
- * 而 cron 的 `prompt` 是**定时、无人在环地**喂给 agent 的指令。把它塞进快照 =
- * 让一份自由文本的 agent 指令长驻在公网面板的内存里。所以正文只在按需路径上出、
- * 瞬时用 —— 与 ADR 0083 的 `kanban_card`(卡正文的唯一出口)同一条纪律。
+ * Why the body cannot enter the snapshot: the snapshot is standing and
+ * reachable by every consumer, while a scheduled job's prompt is an
+ * instruction fed to an agent on a timer with no human in the loop. Putting
+ * it in the snapshot would mean a free-text agent instruction sitting
+ * persistently in a publicly exposed panel's memory. So the body only ever
+ * appears on the on-demand path, used transiently — the same discipline
+ * applied to a board card's body, its sole exit elsewhere in the contract.
  *
- * ⚠️ 契约字段不许在本仓单方面改。要改先回私域(one-creator)对齐 —— 那边
- * `brain-mcp/domains/schedule/cron_tools.py::shape_detail` 是构造式白名单,不 pick 就不存在。
+ * Contract fields must never be changed unilaterally in this repo — any
+ * change requires aligning with the private side first, where the
+ * corresponding module is a constructive allowlist: nothing exists there
+ * unless explicitly picked.
  */
 
 export type { CronJobProjection };
 
-/** token / 成本元数据。**字段全部可选** —— 解析不出就不出这个键,绝不填 0 冒充已知。 */
+/** Token/cost metadata. Every field is optional — an unparseable value
+ omits the key entirely, never filled with 0 to fake a known value. */
 export interface CronRunUsage {
   model?: string;
   provider?: string;
@@ -29,11 +37,11 @@ export interface CronRunUsage {
   total_tokens?: number;
 }
 
-/** 一次运行的清单项(不含正文 —— 列表一次要渲染几十条)。 */
+/** A run's list entry, no body included, since a list renders dozens of these at once. */
 export interface CronRunSummary {
   filename: string;
   size: number;
-  /** epoch 秒(浮点)。前端自行 `new Date(modified * 1000)`。 */
+  /** Epoch seconds as a float; the frontend converts it to a Date itself. */
   modified: number;
   usage: CronRunUsage;
 }
@@ -45,7 +53,7 @@ export interface CronRunPage {
   offset: number;
 }
 
-/** 单次运行的完整输出。 */
+/** The full output of a single run. */
 export interface CronRunDetail {
   job_id: string;
   filename: string;
@@ -55,10 +63,13 @@ export interface CronRunDetail {
 }
 
 /**
- * 一个 job 的按需详情。比 `CronJobProjection` 多的就是 `prompt` / `script` 两个正文字段。
+ * A job's on-demand detail, adding only the prompt and script body fields
+ * on top of the snapshot projection.
  *
- * ★ **没有 `workdir`**,是刻意的:那是私域宿主的绝对路径,属拓扑不属状态,
- * 泄漏的是目录布局/用户名/部署结构,对创始人毫无用处、对攻击者是现成侦察材料。
+ * Deliberately omits a working-directory field: that is the private-side
+ * host's absolute path, a topology detail, not state — leaking it exposes
+ * directory layout, usernames, and deployment structure, useless to the
+ * founder and ready-made reconnaissance for an attacker.
  */
 export interface CronJobDetail {
   id: string;
@@ -82,11 +93,12 @@ export interface CronJobDetail {
 }
 
 /**
- * 本进程的在跑状态。
+ * The current process's own running state.
  *
- * ★ 字段叫 `running_here` 而不是 `running`,是刻意的:这张表只认 **brain-mcp 本进程**
- * 起的运行 —— Hermes scheduler 或 WebUI 触发的,它看不见。所以 UI **永不能**
- * 把 `running_here: false` 呈现成"这个 job 没在跑"。
+ * Named running_here rather than running deliberately: this only knows
+ * about runs started by this private-side process itself — a run
+ * triggered by the scheduler or the external webui is invisible to it. The
+ * UI must never present running_here: false as "this job is not running."
  */
 export interface CronRunningStatus {
   job_id: string;
@@ -94,22 +106,25 @@ export interface CronRunningStatus {
   elapsed: number;
 }
 
-/** 可改字段闭集。与私域 `cron_tools.UPDATABLE` 对齐 —— 两边都改才算改。 */
+/** The closed set of updatable fields, aligned with the private side's own
+ updatable set — a change requires editing both sides. */
 export interface CronUpdatableFields {
   name?: string;
   prompt?: string;
   schedule?: string;
   deliver?: string;
   skills?: string[];
-  /** 空串 = 清除覆盖(与"没传"是两回事)。 */
+  /** An empty string clears an override, a different thing from omitting the field. */
   model?: string;
   provider?: string;
   enabled?: boolean;
 }
 
 /**
- * 写动作闭集。**枚举而非透传** —— panel 只认这六个 action 和它们声明的键,
- * 多一个未知键直接 400,轮不到 Brain 去判断。
+ * The closed set of write actions. Enumerated rather than passed through —
+ * the panel recognizes only these actions and their declared keys, and an
+ * unknown key is rejected with a 400 before it ever reaches the private
+ * side for judgment.
  */
 export type CronActionRequest =
   | {
