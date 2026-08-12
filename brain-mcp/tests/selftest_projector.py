@@ -1,7 +1,8 @@
 #!/usr/bin/env python3
-"""Offline selftest for `project.sh cc --apply` (ADR 0013 §八 — materialize CC work-mode).
-Runs the projector into a TEMP OC_CC_HOME (not real ~/.claude) and asserts what it generated.
-No network. Run:  python3 brain-mcp/selftest_projector.py
+"""Offline selftest for `project.sh cc --apply` (materializes the CC
+work-mode setup). Runs the projector into a TEMP OC_CC_HOME (not the
+real ~/.claude) and asserts what it generated. No network. Run:
+python3 brain-mcp/selftest_projector.py
 """
 import os
 import subprocess
@@ -10,7 +11,7 @@ import tempfile
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 REPO = os.path.dirname(os.path.dirname(HERE))  # restructure: tests/→brain-mcp→repo
-sys.path.insert(0, os.path.dirname(HERE)); import _paths  # noqa: F401,E402  (restructure: 子目录入 sys.path)
+sys.path.insert(0, os.path.dirname(HERE)); import _paths  # noqa: F401,E402  (restructure: puts subdirectories on sys.path)
 SCRIPT = os.path.join(REPO, "team", "materialize", "compile", "dispatch.sh")
 results = []
 
@@ -45,7 +46,7 @@ def expected_hooks_by_event():
     (flat-artifact-kinds: hook is a first-class kind, resolved hand-global via emit.py).
     Anti-drift: don't hardcode counts — track whatever the registry declares enabled+global for
     claude-code; map platform-neutral intent→CC event like the CC adapter does."""
-    sys.path.insert(0, os.path.join(REPO, "team"))   # ADR 0055:materialize 公共门
+    sys.path.insert(0, os.path.join(REPO, "team"))   # the shared materialize gate
     from materialize import api
     _emit = api.emit
     INTENT_TO_CC_EVENT = {"session-start": "SessionStart", "periodic-nudge": "UserPromptSubmit",
@@ -64,40 +65,44 @@ def main():
     if not os.path.exists(SCRIPT):
         print(f"⚠ {SCRIPT} 不存在,跳过"); sys.exit(0)
     home = tempfile.mkdtemp()
-    # CLAUDE_CONFIG_DIR=home:把 `claude mcp add` 的写入也圈进 tempdir,绝不碰真实 ~/.claude.json。
+    # CLAUDE_CONFIG_DIR=home: keeps `claude mcp add`'s writes inside the tempdir too, so the real ~/.claude.json is never touched.
     head = repo_head()
     env = dict(os.environ, OC_CC_HOME=home, CLAUDE_CONFIG_DIR=home,
                OC_HOME=os.path.join(home, "oc-home"), OC_TS_IP="100.80.85.62",
                PYTHON=os.environ.get("PYTHON") or sys.executable)
     if not head:
-        # 核心容器挂载的是源码视图,通常没有 .git;仍给版本戳一个稳定非空值。
+        # the core container mounts a source-code view and usually has no .git; still gives the version stamp a stable, non-empty value.
         env["OC_HARNESS_VERSION"] = "test-harness-version"
     r = subprocess.run(["bash", SCRIPT, "cc", "--apply"], env=env,
                        capture_output=True, text=True)
     check("project.sh cc --apply 退出 0", r.returncode == 0, r.stderr[-200:])
-    # claude 在场→项目脚本直接执行注册并回显 URL;不在场(裸 CI)→打印 `claude mcp add` 命令供手动跑。
-    # 两支都含 brain-mcp + 座舱默认 URL(:8932;远程手设 OC_BRAIN_PORT=8930),按 URL 校验=env-robust。
+    # if claude is present -> the project script runs registration
+    # directly and echoes the URL; if absent (a bare CI host) -> it
+    # prints the `claude mcp add` command for manual execution instead.
+    # Both branches include brain-mcp plus the cockpit's default URL
+    # (:8932; a remote hand sets OC_BRAIN_PORT=8930), verified by URL so
+    # the check is robust to either environment.
     check("brain-mcp 座舱默认注册(:8932)出现在输出",
           "brain-mcp" in r.stdout and "100.80.85.62:8932/mcp" in r.stdout, r.stdout[-200:])
 
     A = os.path.join(home, "agents")
-    # 写角色:dev = write 类(含 Edit/Write/Bash)
+    # write role: dev = the write category (includes Edit/Write/Bash)
     dev = read(os.path.join(A, "dev.md"))
     check("dev.md 生成", bool(dev))
     check("dev = write 工具(Edit/Write/Bash)", set(["Read", "Edit", "Write", "Bash"]) <= set(fm_tools(dev)), str(fm_tools(dev)))
     check("dev 不写 model: tc-code(继承会话,非 Hermes①)", "tc-code" not in dev)
-    # ADR 0038:profile 文件 = 纯 spec,**无 card 收窄壳**(旧 gate 文本已移除、无看板工具说明/卡 scope 由 /work spawn 注入)。
+    # profile files are pure specs, **with no card-narrowing shell** (the old gate text has been removed; there's no board-tool description here -- card scope is injected by /work spawn instead).
     check("dev 是纯 spec(无'这一张卡'/'没有看板'卡语言)", "这一张卡" not in dev and "没有看板" not in dev)
     check("dev 含角色身份 + 职责边界", "「dev」" in dev and "职责与边界" in dev)
-    # 只读+测试:qa = read_test(Bash 有,Edit/Write 无)
+    # read-only plus testing: qa = read_test (has Bash, no Edit/Write)
     qa = read(os.path.join(A, "qa.md"))
     check("qa = read_test(有 Bash 无 Edit/Write)",
           "Bash" in fm_tools(qa) and "Edit" not in fm_tools(qa) and "Write" not in fm_tools(qa), str(fm_tools(qa)))
-    # 纯只读:architect = read_only(无 Bash/Edit)
+    # pure read-only: architect = read_only (no Bash/Edit)
     arch = read(os.path.join(A, "architect.md"))
     check("architect = read_only(无 Bash/Edit/Write)",
           set(fm_tools(arch)) == {"Read", "Grep", "Glob"}, str(fm_tools(arch)))
-    # hand=none 的 cto 不生成
+    # cto, with hand=none, is not generated
     check("cto(hand=none)不生成 subagent", not os.path.exists(os.path.join(A, "cto.md")))
 
     # commands: six primary entries + four explicit domain entries
@@ -113,7 +118,7 @@ def main():
           and "project://index" in read(os.path.join(home, "commands", "project.md")))
     check("/ocgoal 命令已装(显式目标域入口)", "OC 目标一等对象" in read(os.path.join(home, "commands", "ocgoal.md"))
           and "goal://focus" in read(os.path.join(home, "commands", "ocgoal.md")))
-    # runner(W0):随 apply 无条件铺到 ~/.oc/runner/,但默认 enabled:false
+    # runner: unconditionally laid down at ~/.oc/runner/ on every apply, but defaults to enabled:false
     runner_home = os.path.join(env["OC_HOME"], "runner")
     check("runner 目录已铺", os.path.isdir(runner_home))
     check("runner 主体已铺", os.path.isfile(os.path.join(runner_home, "oc_runner.py")))
@@ -125,8 +130,11 @@ def main():
     check("session-start hook 已装 + 可执行", os.path.exists(ss) and os.access(ss, os.X_OK))
     check("board-feedback hook 已装", os.path.exists(os.path.join(home, "hooks", "oc-board-feedback.sh")))
     check("report-back hook 已退役:不再安装", not os.path.exists(os.path.join(home, "hooks", "oc-report-back.sh")))
-    # settings.json hooks — registry 驱动(anti-drift:期望计数从 hooks.yaml(intent→event)推导,不硬编码;
-    # 加/删 hook 改 hooks.yaml 本测自动跟随)。Stop 不支持 additionalContext → 全在 SessionStart/UserPromptSubmit。
+    # settings.json hooks are registry-driven (anti-drift: expected
+    # counts are derived from hooks.yaml's intent->event mapping, never
+    # hardcoded; adding/removing a hook in hooks.yaml is automatically
+    # tracked by this test). Stop doesn't support additionalContext, so
+    # everything lives under SessionStart/UserPromptSubmit instead.
     import json
     EXP = expected_hooks_by_event()
     exp_ss, exp_ups = EXP.get("SessionStart", []), EXP.get("UserPromptSubmit", [])
@@ -146,7 +154,7 @@ def main():
     check("equip-gap disabled:settings 不安装能力缺口预留 hook",
           "oc-equip-gap.sh" not in json.dumps(s["hooks"], ensure_ascii=False))
 
-    # 版本戳(跨机防漂移,#2):oc/harness-version 带 sha/repo/agents(ADR 0041:手全局戳收进 ~/.claude/oc/)
+    # version stamp (guards against cross-machine drift): oc/harness-version carries sha/repo/agents (hand-global stamps live under ~/.claude/oc/)
     vp = os.path.join(home, "oc", "harness-version")
     check("写版本戳 oc/harness-version", os.path.exists(vp))
     if os.path.exists(vp):
@@ -157,7 +165,7 @@ def main():
 
     # additionalContext hooks must be executable shell, not just present in settings.
     ss_path = os.path.join(home, "hooks", "oc-session-start.sh")
-    henv = dict(env, HOME=home, OC_SESSION="1")   # OC 会话才触发(gate),drift 测试需带它
+    henv = dict(env, HOME=home, OC_SESSION="1")   # only triggers under an OC session (a gate); the drift test needs this set
     r_clean = subprocess.run(["bash", ss_path], env=henv, capture_output=True, text=True)
     if r_clean.returncode == 0 and not r_clean.stdout.strip():
         clean_ok = True
@@ -186,15 +194,15 @@ def main():
         check("hook 漂移时:合法 JSON 且含『声明已变』告警", drift_ok)
     else:
         check("hook 漂移时:容器无 .git → 跳过本地 HEAD 比对", True, f"repo={REPO}")
-    # 重新物化恢复 stamp(后续幂等检查用)
+    # re-materializing restores the stamp (used by the following idempotency check)
     subprocess.run(["bash", SCRIPT, "cc", "--apply"], env=env, capture_output=True, text=True)
 
-    # 幂等:再跑一次,hook 不重复(SessionStart 稳定为 registry 声明数)
+    # idempotent: running it again doesn't duplicate hooks (SessionStart stays stable at the count declared in the registry)
     subprocess.run(["bash", SCRIPT, "cc", "--apply"], env=env, capture_output=True, text=True)
     s2 = json.load(open(os.path.join(home, "settings.json"), encoding="utf-8"))
     check(f"幂等:重复 apply SessionStart 稳定为 {len(exp_ss)} 个 hook(不重复)",
           len(s2["hooks"]["SessionStart"]) == len(exp_ss), str(len(s2["hooks"]["SessionStart"])))
-    # prune:模拟旧的 oc Stop hook 残留 → 再 apply 应被清掉(收敛到 registry,治本次 schema 迁移)
+    # prune: simulates a leftover old oc Stop hook -> a subsequent apply should clean it up (converges to the registry, fixing this schema migration)
     s2["hooks"].setdefault("Stop", []).append(
         {"hooks": [{"type": "command", "command": os.path.join(home, "hooks", "oc-report-back.sh")}]})
     json.dump(s2, open(os.path.join(home, "settings.json"), "w", encoding="utf-8"), ensure_ascii=False)
@@ -203,9 +211,9 @@ def main():
     check(f"prune:旧 oc Stop hook 残留被清(收敛 registry,只剩 SessionStart×{len(exp_ss)})",
           not s3["hooks"].get("Stop") and len(s3["hooks"]["SessionStart"]) == len(exp_ss))
 
-    # ── 项目级 profile scoping(ADR 0024 修订):roster project:<slug> → 只对该项目部署/可见 ──
+    # -- project-level profile scoping: a roster entry's project:<slug> -> deployed/visible only for that project --
     import shutil as _sh, yaml as _yaml, sys as _sys
-    _sys.path.insert(0, os.path.join(REPO, "team"))   # ADR 0055:materialize 公共门
+    _sys.path.insert(0, os.path.join(REPO, "team"))   # the shared materialize gate
     from materialize import api
     rres = api.resolver
     roster = rres.load_roster(os.path.join(REPO, "team", "core", "roster.yaml")) or {}
