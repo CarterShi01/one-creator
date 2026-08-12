@@ -54,7 +54,8 @@ def request_from_event(event, *, gateway_run_id, card):
     """
     payload = _payload(event)
     etype = str(event.get("type") or payload.get("type") or "")
-    is_permission = (etype in ("approval.requested", "session/request_permission")
+    is_permission = (etype in ("approval.request", "approval.requested",
+                               "session/request_permission")
                      or bool(payload.get("approval_id")) or bool(payload.get("options")))
     kind = "permission" if is_permission else "input"
     request_id = (payload.get("approval_id") or payload.get("clarify_id")

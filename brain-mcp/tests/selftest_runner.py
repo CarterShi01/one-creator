@@ -506,14 +506,14 @@ def main():
           and ask.get("question") and isinstance(ask.get("options"), list)
           and (ask.get("resume") or {}).get("gateway_run_id"), ask)
 
-    # 9b) W2:只返回 awaiting_approval 状态、无 events → 仍投影 HITL,不无限等待
+    # 9b) W2:只返回 pollable approval 状态、无 events → 仍投影 HITL,不无限等待
     old_start, old_observe = hermes_acp.GW.start_run, hermes_acp.GW.observe_run
     old_configured = hermes_acp.configured
     hermes_acp.configured = lambda cfg: True
     hermes_acp.GW.start_run = lambda *a, **k: {"run_id": "gw_3", "status": "started"}
     hermes_acp.GW.observe_run = lambda *a, **k: {
         "events": [],
-        "status": "awaiting_approval",
+        "status": "waiting_for_approval",
         "pending_approval_id": "ap_2",
         "question": "allow network?",
     }
@@ -543,6 +543,35 @@ def main():
     except GW.GatewayInvalid:
         always_rejected = True
     check("Gateway approval 不放行 always", always_rejected)
+
+    old_request = GW._request
+    gateway_calls = []
+    GW._request = lambda method, path, payload=None, timeout=60, cfg=None: (
+        gateway_calls.append((method, path, payload))
+        or {"status": "completed", "output": "durable poll result"})
+    try:
+        polled = GW.observe_run("run_poll_1", cursor="legacy-cursor", cfg={})
+        GW.respond_approval("run_poll_1", "approval_1", "once", cfg={})
+    finally:
+        GW._request = old_request
+    check("Gateway observe 使用 pollable status,不消费单订阅 SSE queue",
+          polled.get("output") == "durable poll result"
+          and gateway_calls[0][:2] == ("GET", "/v1/runs/run_poll_1"), gateway_calls)
+    check("Gateway approval 使用生产 api_server 的 run-scoped endpoint",
+          gateway_calls[1] == ("POST", "/v1/runs/run_poll_1/approval", {"choice": "once"}),
+          gateway_calls)
+
+    cancelled_runs = []
+    old_cancel = R.GW.cancel_run
+    R.GW.cancel_run = lambda run_id, cfg=None: cancelled_runs.append(run_id) or {"ok": True}
+    try:
+        R._cancel_gateway_run(
+            {"driver": "hermes-acp"},
+            {"_checkpoint": {"external_handle": {"gateway_run_id": "run_orphan"}}})
+    finally:
+        R.GW.cancel_run = old_cancel
+    check("Runner 异常收卡前精确停止 durable handle 对应 Gateway run",
+          cancelled_runs == ["run_orphan"], cancelled_runs)
 
     # 11) Gateway 已终结、Brain 收卡那一跳瞬断时，只重交终态，不重跑 Agent。
     replay_cfg = {"projects": {"one-creator": tmp}, "driver": "hermes-acp",

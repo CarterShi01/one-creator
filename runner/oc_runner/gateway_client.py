@@ -196,19 +196,16 @@ def start_run(message, *, session_id=None, workspace=None, profile=None, model=N
 
 
 def observe_run(run_id, cursor=None, cfg=None):
+    """Poll durable run status without consuming the one-shot SSE queue.
+
+    The upstream ``/events`` endpoint is a single-consumer stream: disconnecting
+    removes its queue while the agent keeps running.  A stateless Runner poller
+    therefore must use the dedicated ``GET /v1/runs/{id}`` status endpoint.
+    ``cursor`` stays in the signature for rolling bundle compatibility.
+    """
     rid = check_id(run_id)
-    query = ""
-    if cursor not in (None, ""):
-        query = "?cursor=" + urllib.parse.quote(str(cursor), safe="")
-    raw = _request_raw("GET", "/v1/runs/%s/events%s" % (
-        urllib.parse.quote(rid, safe=""), query), timeout=15, cfg=cfg)
-    try:
-        body = json.loads(raw or "{}")
-        if isinstance(body, dict):
-            return body
-    except json.JSONDecodeError:
-        pass
-    return _events_from_sse(raw, run_id=rid)
+    return _request("GET", "/v1/runs/%s" % urllib.parse.quote(rid, safe=""),
+                    timeout=15, cfg=cfg)
 
 
 def get_run(run_id, cfg=None):
@@ -227,17 +224,18 @@ def respond_approval(run_id, approval_id, choice, cfg=None):
     value = str(choice or "").strip().lower()
     if value not in APPROVAL_CHOICES:
         raise GatewayInvalid("choice 必须是 %s 之一" % "/".join(sorted(APPROVAL_CHOICES)))
-    return _request("POST", "/v1/runs/%s/approvals/%s/respond" % (
-        urllib.parse.quote(rid, safe=""), urllib.parse.quote(aid, safe="")),
-        {"choice": value}, timeout=15, cfg=cfg)
+    # api_server scopes its approval registry by run/session, so the public
+    # endpoint needs only the run id.  ``approval_id`` remains shape-checked
+    # because it is the durable Brain request identity used for fencing/replay.
+    return _request("POST", "/v1/runs/%s/approval" %
+                    urllib.parse.quote(rid, safe=""),
+                    {"choice": value}, timeout=15, cfg=cfg)
 
 
 def respond_clarify(run_id, clarify_id, response, cfg=None):
-    rid = check_id(run_id)
-    cid = check_id(clarify_id, "clarify_id")
+    check_id(run_id)
+    check_id(clarify_id, "clarify_id")
     text = str(response or "")
     if not text.strip():
         raise GatewayInvalid("response 不能为空")
-    return _request("POST", "/v1/runs/%s/clarifications/%s/respond" % (
-        urllib.parse.quote(rid, safe=""), urllib.parse.quote(cid, safe="")),
-        {"response": text}, timeout=15, cfg=cfg)
+    raise GatewayInvalid("当前 Hermes API server 不提供 clarification response endpoint")

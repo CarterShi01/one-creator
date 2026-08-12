@@ -486,6 +486,26 @@ def _finalize_runner_blocked(mcp, card, reason):
         return _signal_runner_blocked(mcp, card, reason)
 
 
+def _cancel_gateway_run(cfg, card):
+    """Best-effort stop for an exact Hermes run before releasing its Card.
+
+    A Gateway observation/checkpoint failure must not leave the remote Agent
+    executing after Runner has marked the lease blocked.  The durable opaque
+    handle is the only accepted target; missing/invalid handles are a no-op.
+    """
+    if cfg.get("driver") != "hermes-acp":
+        return
+    checkpoint = card.get("_checkpoint") if isinstance(card.get("_checkpoint"), dict) else {}
+    handle = checkpoint.get("external_handle") if isinstance(checkpoint, dict) else {}
+    run_id = str((handle or {}).get("gateway_run_id") or "")
+    if not run_id:
+        return
+    try:
+        GW.cancel_run(run_id, cfg=cfg)
+    except GW.GatewayError:
+        pass
+
+
 def _checkpoint_writer(mcp, cfg, card, execution_id):
     def write(state, *, external_handle=None, cursor=None, pending_request_id=None):
         handle = dict(external_handle or {})
@@ -690,15 +710,18 @@ def _run_card(cfg, mcp, card, project):
         manager.release(workspace, outcome)
         return outcome
     except DriverUnavailable as error:
+        _cancel_gateway_run(cfg, card)
         return _finalize_runner_blocked(
             mcp, card, "runner.driver_unavailable:%s" % error)
     except GW.GatewayError as error:
+        _cancel_gateway_run(cfg, card)
         return _finalize_runner_blocked(
             mcp, card, "runner.gateway_%s:%s" % (error.code, error))
     except McpError as error:
         print(f"[oc run] MCP 失败:{error}")
         return {"sig": "failed", "reason": str(error)}
     except Exception as error:  # noqa: BLE001
+        _cancel_gateway_run(cfg, card)
         return _finalize_runner_blocked(
             mcp, card, "runner.failed:%s" % type(error).__name__)
 

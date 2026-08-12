@@ -15,7 +15,7 @@ from ..runlog import RunLog
 TERMINAL_DONE = {"run.completed", "done"}
 TERMINAL_FAILED = {"run.failed", "error"}
 TERMINAL_CANCELLED = {"run.cancelled", "run.canceled"}
-HITL_TYPES = {"approval.requested", "clarify.requested"}
+HITL_TYPES = {"approval.request", "approval.requested", "clarify.requested"}
 
 
 def configured(cfg):
@@ -138,9 +138,10 @@ def _synthetic_hitl_event(observed, gateway_run_id):
     if not isinstance(observed, dict):
         return None
     status = str(observed.get("status") or "").lower()
-    if status not in {"awaiting_approval", "awaiting_clarify", "awaiting_clarification"}:
+    if status not in {"awaiting_approval", "waiting_for_approval",
+                      "awaiting_clarify", "awaiting_clarification"}:
         return None
-    if status == "awaiting_approval":
+    if status in {"awaiting_approval", "waiting_for_approval"}:
         request_id = observed.get("pending_approval_id") or observed.get("approval_id")
         typ = "approval.requested"
     else:
@@ -322,6 +323,8 @@ def run(card, context, cfg, mcp):
         terminal = _terminal_from(observed, fresh)
         if terminal == "completed":
             text = "\n".join(t for t in final_text if t).strip()
+            if not text:
+                text = _event_text(observed).strip()
             result = text.splitlines()[-1][:500] if text else "Hermes ACP run completed"
             summary = text[-4000:] if text else result
             _checkpoint(card, "terminal", gateway_run_id=gateway_run_id, cursor=cursor)
@@ -334,6 +337,10 @@ def run(card, context, cfg, mcp):
                 if text:
                     reason = text[:500]
                     break
+            if reason == "Hermes ACP run %s" % terminal:
+                text = _event_text(observed)
+                if text:
+                    reason = text[:500]
             _checkpoint(card, "terminal", gateway_run_id=gateway_run_id, cursor=cursor)
             return {"sig": "failed", "reason": reason, "gateway_run_id": gateway_run_id, "runlog": log.path}
 
