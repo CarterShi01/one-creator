@@ -1,13 +1,21 @@
-"""brain-mcp · 迁移脚本的红绿例(storage-convergence M2a)。
+"""brain-mcp - red/green cases for the migration script
+(storage-convergence M2a).
 
-守四条:
+Guards four properties:
 
-1. **路径里的 `<user>` 段被丢掉**,owner 改由 `created_by_ref` 决定 —— 目录名只是
-   当初的落点约定,`created_by_ref` 才是既有事实。
-2. **frontmatter 补齐但不覆盖** —— 人写的值永远优先于脚本推出来的。
-3. **round-trip 比对的是正文哈希**(剥掉 frontmatter),否则补齐动作本身会让它假红。
-4. **`MEMORY.md` / `USER.md` 永不进计划** —— Hermes 原生注入面,ADR 0021 红线。
-   这一条用**负例**守:不是"我们没写搬它的代码",是"喂给它也不会搬"。
+1. **The `<user>` segment in the path is dropped**, and ownership
+   instead comes from `created_by_ref` -- the directory name was only
+   ever a placement convention at write time; `created_by_ref` is the
+   actual fact.
+2. **Frontmatter is filled in but never overwritten** -- a human-written
+   value always takes priority over one the script infers.
+3. **The round-trip comparison hashes the body text** (with frontmatter
+   stripped), otherwise the fill-in step itself would produce a false
+   red.
+4. **`MEMORY.md` / `USER.md` never enter the migration plan** -- they
+   are Hermes's native injection surface, a hard line. This is guarded
+   with a **negative case**: not "we didn't write code to move it," but
+   "even if you feed it in, it still won't be moved."
 """
 import io
 import os
@@ -41,7 +49,7 @@ def write(path, text):
 
 
 try:
-    # 手侧单元:目录里的 user 是 `oldhand`,而 manifest 说 owner 是 `alice`
+    # Hand-side fixture: the directory's user is `oldhand`, but the manifest says owner is `alice`
     unit = os.path.join(WORK, "oldhand", "one-creator", "wi_mig01-demo")
     write(os.path.join(unit, "context", "spec.md"), "# Spec\n\nBODY-SENTINEL\n")
     write(os.path.join(unit, "context", "plan.md"),
@@ -49,24 +57,24 @@ try:
     write(os.path.join(unit, "artifact-index.yaml"), "workitem_ref: workitem://one-creator/wi_mig01\n")
     write(os.path.join(HOME, "projects", "one-creator", "workitems", "wi_mig01.yaml"),
           "id: wi_mig01\ncreated_by_ref: principal://alice\n")
-    # 项目长期记忆 + 全局
+    # Project long-term memory + global
     write(os.path.join(HOME, "projects", "one-creator", "memory.md"), "# 项目记忆\n\nTIER3-SENTINEL\n")
     write(os.path.join(HOME, "memories", "global-notes.md"), "# 全局收集箱\n\nGLOBAL-SENTINEL\n")
     write(os.path.join(HOME, "resources", "api", "notes.md"), "# 共享资料\n")
-    # ★ 红线:这两份必须永不出现在计划里
+    # * Hard line: these two must never appear in the plan
     write(os.path.join(HOME, "memories", "MEMORY.md"), "# 绝不该被搬\n")
     write(os.path.join(HOME, "memories", "USER.md"), "# 绝不该被搬\n")
 
     jobs = M.build_plan(WORK, HOME, CENTER)
     dsts = [j["dst"].replace(os.sep, "/") for j in jobs]
 
-    # ── ④ 红线负例(先测,它最要紧)────────────────────────────────────────
+    # -- 4. Hard-line negative case (test this first, it matters most) --------
     check("★ MEMORY.md 不在迁移计划里(Hermes 原生注入面,ADR 0021 红线)",
           not any("MEMORY.md" in d for d in dsts), [d for d in dsts if "MEMORY" in d])
     check("★ USER.md 不在迁移计划里",
           not any("USER.md" in d for d in dsts), [d for d in dsts if "USER" in d])
 
-    # ── ① 路径里的 user 段消失,owner 来自 created_by_ref ────────────────────
+    # -- 1. The user segment in the path disappears; owner comes from created_by_ref --
     check("路径里没有 <user> 段", not any("/oldhand/" in d for d in dsts), dsts[:3])
     check("单元落 <center>/<project>/<unit>/",
           any(d.endswith("center/one-creator/wi_mig01-demo/context/spec.md") for d in dsts), dsts)
@@ -79,13 +87,13 @@ try:
     check("项目记忆是 tier3", tier3["tier"] == 3)
     check("全局落 _global/", any("center/_global/global-notes.md" in d for d in dsts), dsts)
 
-    # ── 跑 ──────────────────────────────────────────────────────────────────
+    # -- run --------------------------------------------------------------
     M.run(jobs)
     spec_out = os.path.join(CENTER, "one-creator", "wi_mig01-demo", "context", "spec.md")
     plan_out = os.path.join(CENTER, "one-creator", "wi_mig01-demo", "context", "plan.md")
     idx_out = os.path.join(CENTER, "one-creator", "wi_mig01-demo", "artifact-index.yaml")
 
-    # ── ② frontmatter 补齐但不覆盖 ──────────────────────────────────────────
+    # -- 2. frontmatter filled in but never overwritten --------------------
     import yaml
     spec_front = yaml.safe_load(M._split(io.open(spec_out, encoding="utf-8").read())[0])
     check("没有 frontmatter 的补齐了四键",
@@ -105,11 +113,11 @@ try:
     check("正文真的搬过去了", "BODY-SENTINEL" in io.open(spec_out, encoding="utf-8").read())
     check("人写的正文没被动", "KEEP-MINE" in io.open(plan_out, encoding="utf-8").read())
 
-    # 篡改一份 → verify 必须红(否则这个装置是假的)
+    # tamper with one -> verify must fail (otherwise this harness is fake)
     io.open(spec_out, "a", encoding="utf-8").write("\nTAMPERED\n")
     check("★ 篡改后 verify 变红(验收装置本身是真的)", M.verify(jobs)["problems"])
 
-    # ── 复制不删原件 ────────────────────────────────────────────────────────
+    # -- copy, don't delete the original --------------------------------
     check("默认不删原件(失败要能原地重来)",
           os.path.isfile(os.path.join(unit, "context", "spec.md")))
 
