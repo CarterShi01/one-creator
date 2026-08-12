@@ -1,30 +1,44 @@
-"""brain-mcp · tenancy/ownership — **上游拥有的资源**的归属旁表(实施计划 W2)。
+"""brain-mcp · tenancy/ownership -- a side table tracking ownership for
+**resources owned by an upstream system**.
 
-## 为什么不直接给记录加一个 `owner` 字段
+## Why not just add an `owner` field to the record
 
-有些资源的真相源不在 OC 手里:
-  · **cron job** —— 真相源是 hermes-agent 的 `cron.jobs`(`jobs.json`),
-    webui 与 OC 是两个**平级消费者**;上游的 `create_job()` 只收七个参数。
+Some resources have a source of truth that isn't in OC's hands:
+  - **cron job** -- the source of truth is hermes-agent's `cron.jobs`
+    (`jobs.json`); webui and OC are two **peer consumers** of it, and
+    the upstream `create_job()` only accepts seven parameters.
 
-Card/DAG 不用本旁表：它们在 OC Backlog，owner 由 WorkItem 绑定派生。
+Card/DAG doesn't need this side table: they live in the OC Backlog, and
+owner is derived from the WorkItem binding.
 
-给上游的数据结构塞一个 OC 私有字段,会破 ADR 0033 的反腐层纪律(「全 OC 只有
-`hermes_native` 认识 Hermes 的包」),而且上游一次升级就可能把它洗掉 —— 那时归属**静默丢失**,
-表现为"我的定时任务全不见了",且没有任何报错指向根因。
+Stuffing an OC-private field into an upstream data structure would
+break the anti-corruption-layer discipline (only `hermes_native` is
+allowed to know Hermes's package across all of OC), and an upstream
+update could wipe that field out at any time -- ownership would then be
+**lost silently**, showing up as "all my scheduled jobs disappeared"
+with nothing pointing at the root cause.
 
-所以归属落**OC 自己的旁表**:`(kind, id) → owner`。上游随便怎么改,归属都在。
+So ownership lives in **OC's own side table** instead: `(kind, id) ->
+owner`. Whatever the upstream does, ownership survives.
 
-## 落点与平台表同级
+## Where it lives
 
-物理地址由 Storage Catalog 的 `platform.ownership` 提供。它是**跨用户**的事实
-(谁拥有什么),不能住在任何一个 principal scope 里 —— 住进去那个用户就能改别人的归属。
+The physical address is provided by the Storage Catalog's
+`platform.ownership`, at the same level as the platform tables. It's a
+**cross-user** fact (who owns what), so it can't live inside any single
+principal's scope -- if it did, that user could edit someone else's
+ownership.
 
-## 语义
+## Semantics
 
-- `owner_of(kind, id)` → `str | None`。**None = 未归属**,不是"属于创始人"。
-  调用方据此决定处置(通常是:不出现在任何人的列表里)。这条不能松:
-  一旦把未归属兜底成某个人，写入契约的错误就会被静默掩盖。
-- `claim` 幂等;`release` 用于资源被删时清账,不清也只是留一条孤儿记录(无害)。
+- `owner_of(kind, id)` -> `str | None`. **None means unowned**, not
+  "owned by the founder." Callers decide how to handle that (usually:
+  don't show it in anyone's list). This distinction must never be
+  loosened -- treating unowned as "belongs to someone" by default would
+  silently paper over a real bug in the write path.
+- `claim` is idempotent; `release` cleans up the record when a resource
+  is deleted, though failing to clean up just leaves a harmless orphan
+  record.
 """
 import json
 import os
@@ -46,7 +60,7 @@ except ImportError:  # pragma: no cover - standalone legacy CLI only.
 FILE = "ownership.json"
 SCHEMA_VERSION = 1
 
-# 已知的资源族。**闭集** —— 新增一族要显式加进来,免得拼写错造出一个谁也读不到的命名空间。
+# The known resource kinds. **A closed set** -- adding a new kind requires explicitly listing it here, so a typo can't silently create a namespace nobody ever reads from.
 KINDS = frozenset({"cron", "hand"})
 
 
@@ -103,18 +117,18 @@ def _key(kind, resource_id):
 
 
 def owner_of(kind, resource_id):
-    """归属者 id,**未归属返回 None**(不是创始人,见模块 docstring)。"""
+    """Owner id, or **None if unowned** (not the founder -- see the module docstring)."""
     return _load()["own"].get(_key(kind, resource_id)) or None
 
 
 def owned_by(kind, resource_id, owner):
-    """这个资源是不是 `owner` 的。未归属 → False(谁都不是)。"""
+    """Whether this resource belongs to `owner`. Unowned -> False (belongs to no one)."""
     who = owner_of(kind, resource_id)
     return bool(who) and who == str(owner or "")
 
 
 def claim(kind, resource_id, owner):
-    """记一条归属。幂等;同 id 重复 claim 会**覆盖**(资源被删后 id 复用的场景)。"""
+    """Records an ownership claim. Idempotent; claiming the same id again **overwrites** the previous owner (covers the case of an id being reused after its resource was deleted)."""
     key = _key(kind, resource_id)
     who = str(owner or "").strip()
     if not who:
@@ -127,7 +141,7 @@ def claim(kind, resource_id, owner):
 
 
 def release(kind, resource_id):
-    """资源没了就清账。清不掉只是留一条孤儿记录,无害 —— 故失败静默。"""
+    """Clears the ownership record once its resource is gone. Failing to clear just leaves a harmless orphan record, so failures here are silent."""
     key = _key(kind, resource_id)
     try:
         with oc_filelock.exclusive(_lock_path()):
@@ -142,7 +156,7 @@ def release(kind, resource_id):
 
 
 def list_for(kind, owner):
-    """某个用户在某一族里拥有的全部 id。"""
+    """All ids a given user owns within one resource kind."""
     prefix = _check_kind(kind) + ":"
     who = str(owner or "")
     return sorted(key[len(prefix):] for key, value in _load()["own"].items()
@@ -150,7 +164,7 @@ def list_for(kind, owner):
 
 
 def filter_mine(kind, records, owner, id_key="id"):
-    """把一批上游记录滤成"我的"。未归属的一律滤掉(不猜)。"""
+    """Filters a batch of upstream records down to "mine." Anything unowned is filtered out entirely (never guessed at)."""
     who = str(owner or "")
     if not who:
         return []
