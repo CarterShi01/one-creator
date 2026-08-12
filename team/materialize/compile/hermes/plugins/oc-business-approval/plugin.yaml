@@ -1,0 +1,6 @@
+name: oc-business-approval
+version: 0.1.0
+description: Require Hermes Gateway native HITL before oc-cockpit invokes a Brain MCP business mutation.
+author: one-creator
+hooks:
+  - pre_tool_call

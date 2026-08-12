@@ -62,9 +62,9 @@ def register(mcp, *, io, persona=None, tools=None):
                               ctx: Optional[Context] = None) -> dict:
         """Start one Hermes agent run through the Gateway and return its run_id.
 
-        The agent has the full backend toolset (shell, files, MCP, subagents). This is the
-        only surface that can actually DO things — the cockpit itself only navigates and explains.
-        Poll agent_run_observe with the returned cursor to stream events.
+        The fixed backend profile decides its tool ceiling. oc-cockpit receives native
+        clarification plus an exact Brain MCP allow-list; business mutations are guarded by
+        its native approval plugin. Poll agent_run_observe with the returned cursor.
         """
         denied = guard("agent_run_start")
         if denied:
@@ -78,11 +78,10 @@ def register(mcp, *, io, persona=None, tools=None):
     @expose("agent_run_observe")
     async def agent_run_observe(run_id: str, cursor: Optional[str] = None,
                                 ctx: Optional[Context] = None) -> dict:
-        """Fetch the next batch of run events after `cursor`. Poll this; it is not a stream.
+        """Fetch the next batch of run events after `cursor` from the Brain relay journal.
 
-        The Gateway itself exposes events as a cursor-paged JSON GET, not SSE — so this tool
-        mirrors that shape honestly. The cursor is an opaque upstream handle: pass back what
-        you got, never construct one. Events replay at-least-once; dedupe on run_id+seq.
+        Gateway exposes a one-consumer SSE queue. Brain owns that stream and assigns a
+        monotonic replay cursor so reconnecting Cockpit clients never compete for it.
         """
         denied = guard("agent_run_observe")
         if denied:
@@ -115,10 +114,10 @@ def register(mcp, *, io, persona=None, tools=None):
     @expose("agent_run_approve")
     async def agent_run_approve(run_id: str, approval_id: str, choice: str,
                                 ctx: Optional[Context] = None) -> dict:
-        """Answer a pending approval. choice is once | session | deny.
+        """Answer a pending approval using a choice offered by that Gateway event.
 
-        `always` is deliberately NOT accepted: it writes a cross-session persistent allowlist,
-        i.e. one click permanently widens a shell-capable agent. Same reason there is no YOLO.
+        This relay validates only the safe token shape. The Gateway owns the pending approval
+        and is the final authority that rejects choices not offered for this specific request.
         """
         denied = guard("agent_run_approve")
         if denied:

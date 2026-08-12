@@ -6,8 +6,7 @@ Gateway 那台机**这里够不到**(8643 只在 hermes-net 内网,开发机物�
 一条都不许漏测:
 
   1. **URL 构造与转义** —— run_id 进路径,松一格就是路径注入面;
-  2. **闭集** —— `choice` 不含 `always`(座舱刻意不放行)、`mode ∈ steer|queue`、
-     run status 闭集;
+  2. **控制边界** —— approval choice 是安全 token、`mode ∈ steer|queue`、run status 闭集;
   3. **错误分档** —— 没配 / 401 / 不可达 / 404 必须是**四种不同的 code**,
      糊成一个是这条链路最贵的错;
   4. **事件封套** —— 坏事件丢弃、未知 type 标记而非丢弃、payload 封顶可见;
@@ -98,18 +97,32 @@ class _CaptureOpener:
 
 
 _real_opener = GC.urllib.request.build_opener
+_real_ensure_pump = GC._ensure_pump
 try:
     GC.urllib.request.build_opener = lambda *_a, **_k: _CaptureOpener()
+    GC._ensure_pump = lambda _run_id: None
     GC.start_run("hi", session_id="s1")
     GC.cancel_run("run_1")
+    GC._append_event("run_1", {
+        "event": "approval.request", "approval_id": "ap_1",
+        "choices": ["once", "session", "always", "deny"],
+    })
+    GC.respond_approval("run_1", "ap_1", "always")
     check("start_run 对上游发送 input 字段,不发送旧 message 字段",
-          _captured[0]["body"].get("input") == "hi" and "message" not in _captured[0]["body"],
+          _captured[0]["body"].get("input") == "hi"
+          and "message" not in _captured[0]["body"]
+          and "toolsets" not in _captured[0]["body"],
           str(_captured[0]["body"]))
     check("cancel_run 走上游 /stop 路径",
           _captured[1]["method"] == "POST" and _captured[1]["url"].endswith("/v1/runs/run_1/stop"),
           _captured[1]["url"])
+    check("approval choice=always 保真交给持有 pending 的 Gateway",
+          _captured[2]["body"] == {"choice": "always"}
+          and _captured[2]["url"].endswith("/v1/runs/run_1/approval"),
+          str(_captured[2]))
 finally:
     GC.urllib.request.build_opener = _real_opener
+    GC._ensure_pump = _real_ensure_pump
 
 # ── 2. id 形状闸 ─────────────────────────────────────────────────────────────
 BAD = ["", "  ", "../x", "a/b", "a?b", "a#b", "a b", "x" * 129, None, "%2e%2e"]
@@ -119,18 +132,22 @@ check("run_id 拒绝空/穿越/查询串/超长",
 check("run_id 接受正常形状",
       all(GC.check_id(v) == v for v in ["run_123", "run-1.2:3", "A9_x"]))
 
-# ── 3. 闭集 ─────────────────────────────────────────────────────────────────
-check("approval choice 闭集恰好 once/session/deny", GC.APPROVAL_CHOICES == {"once", "session", "deny"})
-# ★ 这条是安全断言,不是整洁断言:`always` 写的是跨会话持久 allowlist,
-#   一次点击永久放宽一台**有 shell 的 agent**。座舱刻意不放行。
-check("`always` 被拒(它是上游合法值,但座舱不放行 —— 同理不做 YOLO)",
-      "always" not in GC.APPROVAL_CHOICES)
+# ── 3. 控制边界 ─────────────────────────────────────────────────────────────
+check("approval choice 接受当前 WebUI 的 once/session/always/deny",
+      all(GC._APPROVAL_CHOICE.match(value)
+          for value in ("once", "session", "always", "deny")))
+check("approval choice 拒绝空白/路径/查询串/超长",
+      all(not GC._APPROVAL_CHOICE.match(value)
+          for value in ("", "../always", "once?x", "x" * 65)))
 check("message mode 闭集恰好 steer/queue", GC.MESSAGE_MODES == {"steer", "queue"})
+check("审批句柄只接受当前 pending，且同一按钮不可提交两次",
+      raises(GatewayInvalid, GC.respond_approval, "run_1", "stale_approval", "once")
+      and raises(GatewayInvalid, GC.respond_approval, "run_1", "ap_1", "once"))
 
-# 闭集校验必须发生在**发请求之前**(否则等于把非法值送到后台)
+# 形状校验必须发生在**发请求之前**(否则等于把注入值送到后台)
 os.environ["OC_HERMES_GATEWAY_URL"] = "http://127.0.0.1:1"   # 必然连不上
-check("choice=always 在发请求前就被拒(不是等 gateway 报错)",
-      raises(GatewayInvalid, GC.respond_approval, "run_1", "ap_1", "always"))
+check("choice 路径注入在发请求前就被拒",
+      raises(GatewayInvalid, GC.respond_approval, "run_1", "ap_1", "../always"))
 check("mode 非法在发请求前就被拒",
       raises(GatewayInvalid, GC.queue_message, "run_1", "hi", "yolo"))
 check("空 message 在发请求前就被拒", raises(GatewayInvalid, GC.start_run, "   "))
@@ -154,6 +171,35 @@ check("真实 Gateway SSE 被转成 events envelope",
 check("SSE token 正文留在 payload.delta", parsed["events"][0]["payload"].get("delta") == "收")
 check("SSE completed → status=completed 且 terminal", parsed["status"] == "completed"
       and parsed["events"][-1].get("terminal") is True)
+approval_sse = """
+data: {"event":"approval.request","run_id":"run_a","choices":["once","deny"]}
+
+data: {"event":"approval.responded","run_id":"run_a","choice":"once"}
+
+"""
+approval_parsed = GC._events_from_sse(approval_sse, run_id="run_a")
+check("真实 approval.request/responded 被规范成稳定事件名",
+      [e["type"] for e in approval_parsed["events"]]
+      == ["approval.requested", "approval.resolved"])
+check("Gateway 不给 approval_id 时由 journal 生成稳定句柄",
+      approval_parsed["events"][0]["payload"]["approval_id"] == "approval_1")
+
+# 一次性 SSE queue 只能有一个消费者：observe 必须读 Brain journal，而不是再发 HTTP。
+with GC._JOURNAL_LOCK:
+    GC._JOURNALS["run_journal"] = GC._new_journal()
+    GC._JOURNALS["run_journal"]["started"] = True
+GC._append_event("run_journal", {"event": "message.delta", "delta": "A"})
+GC._append_event("run_journal", {"event": "run.completed", "output": "A"})
+first = GC.observe_run("run_journal")
+second = GC.observe_run("run_journal", first["cursor"])
+check("observe 从 journal 返回单调 cursor 与终态",
+      first["cursor"] == "2" and first["status"] == "completed"
+      and [e["seq"] for e in first["events"]] == [1, 2]
+      and [e["event_id"] for e in first["events"]]
+      == ["run_journal:1", "run_journal:2"], str(first))
+check("同 cursor 重连不重复事件", second["events"] == [] and second["cursor"] == "2")
+check("非法 cursor 在发请求前被拒",
+      raises(GatewayInvalid, GC.observe_run, "run_journal", "not-an-int"))
 
 # ── 4. 不可达 ────────────────────────────────────────────────────────────────
 check("连不上 → GatewayUnreachable(不是泛 Exception)",
@@ -228,7 +274,7 @@ obs = GE.shape_observe({"events": [{"type": "token.delta", "seq": 1}, "garbage",
                                    {"type": "done", "seq": 2, "terminal": True}],
                         "cursor": "c-42", "status": "completed"})
 check("shape_observe 过滤坏事件、保留好事件", [e["seq"] for e in obs["events"]] == [1, 2])
-check("cursor 原样透传(上游不透明句柄,座舱不解析不构造)", obs["cursor"] == "c-42")
+check("cursor 由 relay 形状层原样透传(座舱不解析不构造)", obs["cursor"] == "c-42")
 check("status 走闭集", obs["status"] == "completed")
 check("认不出的 status → unknown(不猜、不填 running)", GE.run_status("weird") == "unknown")
 check("空 status → 不编造", GE.shape_observe({"events": []})["status"] is None)
@@ -313,7 +359,7 @@ check("agent_run_approve 调 Gateway 时带 mutation approval context",
 #   合仓(`1f2ee09`)之前两套词汇在两个仓,这道闸物理上建不起来。
 ROOT = os.path.dirname(BRAIN)
 _CONTRACT = os.path.join(ROOT, "cockpit", "contract", "agent.ts")
-_REDUCER = os.path.join(ROOT, "cockpit", "web", "src", "agent", "useAgentRun.ts")
+_REDUCER = os.path.join(ROOT, "cockpit", "web", "src", "agent", "runState.ts")
 
 
 def _strip_comments(text):
@@ -334,11 +380,7 @@ def _ts_cases(path):
 
 # 闭集里**故意**不接的 type,必须逐条写明理由 —— 让"不接"是一次署名的决定,
 # 而不是 switch 漏写后由 `default` 默默兜掉。
-_INTENTIONALLY_UNHANDLED = {
-    "title.updated": "座舱不显示 run 标题",
-    "usage.updated": "用量不进这条对话面(成本观测归阶段 3,见 docs/TODO.md)",
-    "usage.final": "同上",
-}
+_INTENTIONALLY_UNHANDLED = {}
 
 if not os.path.isdir(os.path.join(ROOT, "cockpit")):
     # 缺依赖 = 跳过并**说出来**,不算通过(纪律同 tools/verify_goal_layer.py)。
@@ -371,4 +413,4 @@ _ok, _n = sum(results), len(results)
 print(f"\n== {_ok}/{_n} checks passed ==")
 if _ok != _n:
     sys.exit(1)
-print("✅ Gateway 中继:id 闸 · 闭集(无 always/无 YOLO)· 错误四分档 · 事件封套 · 面归属 · 跨语言闭集对齐。")
+print("✅ Gateway 中继:id 闸 · approval 安全 token · 错误四分档 · 事件封套 · 面归属 · 跨语言闭集对齐。")

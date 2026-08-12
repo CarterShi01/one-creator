@@ -85,9 +85,28 @@ if 'model' in ov: cfg.setdefault('model',{}).update(ov['model'])      # 只覆�
 if 'toolsets' in ov: cfg['toolsets'] = ov['toolsets']
 if 'mcp_servers' in ov: cfg['mcp_servers'] = ov['mcp_servers']
 if 'agent' in ov: cfg.setdefault('agent',{}).update(ov['agent'])      # disabled_toolsets
+if 'plugins' in ov:
+    current = cfg.setdefault('plugins',{}).get('enabled', []) or []
+    wanted = (ov.get('plugins') or {}).get('enabled', []) or []
+    cfg.setdefault('plugins',{})['enabled'] = sorted(set(current) | set(wanted))
+if 'platform_toolsets' in ov:
+    cfg.setdefault('platform_toolsets',{}).update(ov['platform_toolsets'])
 yaml.safe_dump(cfg, open(cfg_p,'w'), allow_unicode=True, sort_keys=False)
 PY
-    echo "   ✓ config.overrides 合并(toolsets/mcp/disabled/model)"
+    echo "   ✓ config.overrides 合并(toolsets/mcp/disabled/model/plugins/platform_toolsets)"
+  fi
+
+  # 3b) Hermes adapter 私有运行时插件。只同步生成物列出的 profile-local 插件，
+  # 不碰该 profile 里用户自行安装的其他插件目录。
+  if [ -d "$dist/plugins" ]; then
+    mkdir -p "$pdir/plugins"
+    for plugin_src in "$dist"/plugins/*; do
+      [ -d "$plugin_src" ] || continue
+      plugin_name="$(basename "$plugin_src")"
+      rm -rf "$pdir/plugins/$plugin_name"
+      cp -a "$plugin_src" "$pdir/plugins/$plugin_name"
+      echo "   ✓ runtime plugin $plugin_name"
+    done
   fi
 
   # 4) 裁剪 skills:只保留 resources.json 解析出的 skill(ADR 0034 v2:selector 压平后,含组级继承);本地策展按需补

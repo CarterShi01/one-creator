@@ -85,7 +85,7 @@ export function ActionDomain({
    * 或者由人显式点左栏的 +。
    */
   const [sessionId, setSessionId] = useState<string | null>(null);
-  const sessionReload = 0;   // 会话列表刷新令牌:本地编排器删除后没有"刚记了一轮"的回调源了(ADR 0088)
+  const [sessionReload, setSessionReload] = useState(0);
 
   useEffect(() => {
     let alive = true;
@@ -231,7 +231,11 @@ export function ActionDomain({
                 下面直接接的是**后台那个 agent**,它有全部数据与工具。
                 座舱本身只做导航与讲解,不在这里假装干活。
               </span>
-              <AgentChat />
+              <AgentChat
+                sessionId={sessionId}
+                onSessionChange={setSessionId}
+                onSessionUpdated={() => setSessionReload((value) => value + 1)}
+              />
             </div>
           )}
 
@@ -294,7 +298,13 @@ export function ActionDomain({
               <span className="text-xs" style={{ color: "var(--muted)" }}>
                 {active.when}
               </span>
-              <AgentChat flow={active} context={{ view, selection }} />
+              <AgentChat
+                flow={active}
+                context={{ view, selection }}
+                sessionId={sessionId}
+                onSessionChange={setSessionId}
+                onSessionUpdated={() => setSessionReload((value) => value + 1)}
+              />
               <span className="text-[11px]" style={{ color: "var(--muted)" }}>
                 出口:{active.commits.join(" / ")}(落盘仍回确认门)
               </span>

@@ -49,8 +49,8 @@ argument-hint: "[自然语言问题]"
 
 | 事件 | CLI 行为 |
 |---|---|
-| `approval.requested` | 展示 action、reason、effect,只允许用户选 `once` / `session` / `deny`,然后调 `agent_run_approve`。不要提供 `always` / YOLO。 |
-| `clarify.requested` | 展示问题、选项、推荐项与原因,收用户答复后调 `agent_run_clarify`。 |
+| `approval.requested` | 展示 action、reason、effect 和本次事件实际提供的**全部 choices**，收用户选择后调 `agent_run_approve`；CLI 不自行增加或删减 `always` 等选项。 |
+| `clarify.requested` | 展示问题、任意数量选项、推荐项与原因；允许选择既有项或按 input mode 输入“其他”答案，再调 `agent_run_clarify`。 |
 | 用户插话 | 如果是在纠偏当前 run,调 `agent_run_message(mode="steer")`;如果是追加要求,调 `agent_run_message(mode="queue")`。 |
 
 这些 HITL 是后台 run 的即时交互。runner L3 上浮到 board 的长期 pending 仍走 `/next` / cockpit 的

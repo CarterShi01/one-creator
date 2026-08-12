@@ -4,7 +4,7 @@
     "brain_tools": 123,
     "cockpit_nav_keys": 13,
     "commands": 10,
-    "current_design": 65,
+    "current_design": 67,
     "panel_routes": 18,
     "semantic_cards": 29
   },
@@ -162,6 +162,7 @@
       "work"
     ],
     "current_design": [
+      "agent-relay.md",
       "ask-command.md",
       "automation-runner.md",
       "brain-home.md",
@@ -172,6 +173,7 @@
       "citizen-object-model.md",
       "cockpit-bot.md",
       "cockpit-layout.md",
+      "cockpit-operations-hermes-backend.md",
       "command-surface.md",
       "concept-hierarchy.md",
       "content-intel.md",
@@ -304,5 +306,5 @@
     ]
   },
   "schema_version": 1,
-  "source_revision": "sha256:5e197c8f2811effa9cbac90d1341d79eb4e977c3c5c6bfd94d2ab3acabc2dcbc"
+  "source_revision": "sha256:beab789f86f809180dd442a89dd554dd4f10532881d49319985fe049fa73b79a"
 }

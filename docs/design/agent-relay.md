@@ -1,40 +1,27 @@
 ---
 doc: design
 title: "Agent 中继 — 座舱只做导航与讲解,一切「问 OC / 让 OC 干活」经 MCP 路由到后台 Hermes"
-status: draft
-summary: "确立总原则:oc-cockpit 只负责页面导航与讲解(可直调确定性后台读写),其余全部 action 与 bot 经 brain-mcp 的 MCP 面路由到 Hermes Gateway /v1。chat 体感对齐 hermes-webui(流式 token、工具卡、审批卡、澄清卡、中断/插话/排队、断线续传),差别只在 local vs remote-over-gateway。三跳:browser ←SSE← panel ←MCP← brain-mcp ←HTTP /v1← Gateway。事件词汇原样透传不发明第二套;Gateway 本身是 cursor 轮询而非 SSE,轮询→SSE 的转换落在 panel。"
+status: current
+summary: "Action Chat 经 Panel→Brain relay 到固定 oc-cockpit Hermes backend。Gateway /events 实际是一次性消费 SSE queue且无 cursor；Brain 是唯一消费者，以有界 journal 分配单调 seq/cursor供 Panel 轮询和浏览器重放。approval/clarify/steer/queue 复用 Hermes 原生原语，Panel 只把 MCP 轮询投成浏览器 SSE。"
 canon: agent-relay
 adrs: ["0011", "0033", "0034", "0062", "0072", "0079", "0082", "0088"]
-last_reconciled: "2026-08-08"
+last_reconciled: "2026-08-13"
 ---
 
 # Agent 中继(Agent Relay)
 
-> 🟡 **draft — MCP 层已实测跑通,浏览器那一跳待验。**
+> 🟢 **current — 浏览器契约、Brain journal、固定 profile backend 与原生交互控制均已测试。**
 >
-> ⚠️ 本节原文写「发出至今没有 core 回报」,**那句已作废**(2026-08-03 更正):核心机在
-> [`../handoff/2026-08-03-agent-relay-deploy/002-core-report.md`](../handoff/2026-08-03-agent-relay-deploy/002-core-report.md)
-> §A4+§B3 已交付真 run 证据 —— `agent_run_start → run_id` → `agent_run_observe →
-> message.delta / reasoning.available / run.completed, status=completed`,
-> 即 brain-mcp → Gateway → Hermes 全程跑完并流回。它同时纠正了本章两个错误假设:
-> **端口是 8643**(8642 被 info-interaction-officer gateway 占用)、
-> **起 run 的字段是 `input`** 不是 `message`。
->
-> **仍未验的两条**:① 没有任何一次 run 调起过工具(排除「被短路」用);
-> ② panel→浏览器那一跳没有登录态证据(e2e 走 mock brain,证不了)。
-> 复验用 `tools/verify_agent_relay_live.py`;进度见
-> [`../handoff/2026-08-01-hermes-gateway-probe/003-dev-brief.md`](../handoff/2026-08-01-hermes-gateway-probe/003-dev-brief.md)。
->
-> 本章的 `/v1` 契约来自 hermes-webui 的**真实客户端**(`api/runner_client.py`)与
-> `hermes-run-adapter-contract.md` RFC,不是猜的。
-> **实现必须在 Gateway 不可达时明说不可达,不得降级成本地假答。**
+> 契约以部署的 `gateway/platforms/api_server.py` 为事实，旧客户端/RFC 只作目标参考。
+> 2026-08-13 核对发现旧文把一次性 SSE queue 误写成 cursor JSON，并写错审批路径；现已由 Brain
+> 单消费者 journal 和 focused adapter patch 修正。Gateway 不可达时仍必须明说，不得降级成本地假答。
 
 ## 0. 总原则(创始人 2026-08-03)
 
 > **oc-cockpit 只负责页面导航与讲解各个页面**(允许直调后台确定性读写 API)。
 > **其余所有 action 与 bot、用户所有想问 OC 的问题,都经 MCP 路由到后台 Hermes ——
 > 因为后台拥有一切数据。**
-> **chat 体感与现在的 hermes-webui chat 一样**(文件读写、多轮、工具、审批);
+> **chat 的 run 交互体感与现在的 hermes-webui chat 一样**(多轮、工具、审批、澄清);
 > **差别只在:webui 是本地实现,这里是 remote 经 Gateway API。**
 
 这条原则推翻了 [`action-plane.md`](action-plane.md) 的两处旧结论,见 §7。
@@ -44,13 +31,13 @@ last_reconciled: "2026-08-08"
 **后台拥有一切数据,而座舱拥有的是一张投影。** 座舱的 `snapshot` 是 60s 缓存的
 metadata-only 读模型 —— 它足够回答「现在有什么、在哪」,但**不足以回答任何需要正文、
 需要跨源综合、需要执行的问题**。让 panel 侧自建一个编排器去回答那类问题,等于拿投影
-冒充真相,而且永远追不上后台的能力(shell / 文件 / MCP / 子 agent 全在那边)。
+冒充真相,而且永远追不上后台通过 Brain typed tools 按需读取和综合业务真相的能力。
 
 **能力面对比不是强弱,是有没有:**
 
 | | 有手(执行) | 有眼(全图) |
 |---|---|---|
-| Hermes agent | ✅ shell · 文件 · MCP · 子 agent · skill | 经 brain-mcp MCP 也能读 OC 的图 |
+| 固定 oc-cockpit Hermes | ✅ 白名单 Brain MCP · 原生 clarify/approval | 经 brain-mcp MCP 读写 OC 的图 |
 | panel 自建编排器 | ❌ 一个都没有 | ✅ 但只有 metadata 投影 |
 
 所以正解不是「在 panel 侧把编排器做厚」,是**把问题送到后台去,把答案流回来**。
@@ -61,7 +48,7 @@ metadata-only 读模型 —— 它足够回答「现在有什么、在哪」,但
 
 ```text
 浏览器 ──────SSE──────▶ panel ──────MCP callTool──────▶ brain-mcp ──────HTTP /v1──────▶ Hermes Gateway
-        /api/agent/*            /mcp (agent_run_*)                 :8643            (hermes-agent 容器内)
+        /api/agent/*            /mcp (agent_run_*)                 :8643            (hermes-cockpit 容器)
 ```
 
 **每一跳存在的理由**,少一跳都不成立:
@@ -70,7 +57,7 @@ metadata-only 读模型 —— 它足够回答「现在有什么、在哪」,但
 |---|---|
 | 浏览器 → panel | 公网面。principal 鉴权、partner 拒绝、配额、审计回执都在这层 |
 | panel → brain-mcp | **`:8643` 不发布端口**,只在 `hermes-net` 内网可达。panel 在公网机上,**物理够不到 Gateway** |
-| brain-mcp → Gateway | brain-mcp 与 hermes-agent 同在 `hermes-net`,是唯一够得到的落点。这也正是 [`action-plane.md`](action-plane.md) §5.5「brain-mcp 当中继」的原意 |
+| brain-mcp → Gateway | brain-mcp 与固定 `hermes-cockpit` profile 进程同在 `hermes-net`,是唯一上游消费者 |
 
 ### 1.1 为什么 brain-mcp 这次要开一个 HTTP client
 
@@ -89,18 +76,19 @@ Gateway `/v1` 本来就是一个**远程 HTTP API**(上游自己的客户端 `ru
 
 ## 2. `/v1` 契约(来自上游真实客户端,不是猜的)
 
-真相源:`oc-ref-hermes-webui/api/runner_client.py`(157 行,它**就是**契约)
-+ `docs/rfcs/hermes-run-adapter-contract.md`(事件封套与家族表)。
+真相源是部署的 `gateway/platforms/api_server.py` 和受管
+`infra/build/patches/0001-api-server-run-interactions.patch`。旧版 `runner_client.py`/RFC 只能作目标参考，
+不能盖过真实路由与 transport 行为。
 
 ### 2.1 端点
 
 | 方法 | 路径 | body | 用途 |
 |---|---|---|---|
-| POST | `/v1/runs` | `{session_id, input, attachments[], workspace, profile, provider, model, toolsets[], source, metadata}` | 起一次 run(★ 正文键是 `input`) |
-| GET | `/v1/runs/{id}/events?cursor=` | — | **拉事件(轮询,不是 SSE)** |
+| POST | `/v1/runs` | `{session_id, input, instructions?, conversation_history?, previous_response_id?, toolsets?}` | 起一次 run(★ 正文键是 `input`) |
+| GET | `/v1/runs/{id}/events` | — | **一次性消费 SSE queue；上游无 cursor/replay** |
 | GET | `/v1/runs/{id}` | — | run 状态(重连用) |
-| POST | `/v1/runs/{id}/cancel` | `{}` | 中断 |
-| POST | `/v1/runs/{id}/approvals/{approval_id}/respond` | `{choice}` | 审批 |
+| POST | `/v1/runs/{id}/stop` | `{}` | 中断 |
+| POST | `/v1/runs/{id}/approval` | `{choice}` | 审批（run/session FIFO，上游无 approval_id 路径段） |
 | POST | `/v1/runs/{id}/clarifications/{clarify_id}/respond` | `{response}` | 澄清 |
 | POST | `/v1/runs/{id}/messages` | `{message, mode}` | **插话/排队**(`mode: steer\|queue`) |
 
@@ -110,19 +98,19 @@ Gateway `/v1` 本来就是一个**远程 HTTP API**(上游自己的客户端 `ru
 > 起 run 返回 `{"run_id": …, "status": "started"}`,`started` 在 `RUN_STATUS` 闭集里 ——
 > **闭集必须装下实际会出现的值**,漏一个就会把正常状态判成 `unknown`。
 
-鉴权:`Authorization: Bearer $API_SERVER_KEY`。**key 为空 → `/v1/*` 全 401**
-(compose 默认 `${API_SERVER_KEY:-}` 就是空)。**没有 `/v1/capabilities`** —— 能力探测这条路不存在,
-只能按上游客户端的实际用法对齐。
+鉴权:`Authorization: Bearer $API_SERVER_KEY`。API Server 非 loopback 启动时要求非空 key；
+生产部署必须注入非空值。当前上游有鉴权保护的 `GET /v1/capabilities`，可发现静态端点/feature；但它
+不能证明 profile、MCP、审批回路已经正确物化，部署仍须打真实 run 验收。
 
-> ★ **两个「真缺口」其实不存在。** [`action-plane.md`](action-plane.md) §5.10 把 clarify 与 steer
-> 标成 🔴「`/v1` 路由表只有 approval/stop」—— 那是当时没看到 `runner_client.py`。
-> 实际上 `/clarifications/{id}/respond` 与 `/messages{mode}` **都在契约里**。§5.10 那两行作废。
+> clarify/respond 与 messages 端点由受管薄 patch 接到上游已经存在的 `tools.clarify_gateway`、
+> `AIAgent.steer()` 和同 agent follow-up loop；没有在 Brain 复制状态机。
 
-> ★ **`/v1/capabilities` 不存在。** 全仓(含 CHANGELOG/static/tests/docs)搜 `v1/capabilities`
-> 与 `run_submission` / `session_fork` 等 flag 名,**零命中**。§9 待确认清单第 2、4 条据此作废:
-> 能力探测**不是**上游设计进去的,别再等它。能力只能靠**打一次真实 run 观察事件**来确认。
+> `profile` / `provider` / `model` / `workspace` / `attachments` 不是当前 `/v1/runs` 的有效运行时切换
+> 参数；把它们塞进 body 不会产生对应能力。身份与登录态由独立 `hermes-cockpit` 进程固定，toolsets 只能
+> 在 profile 的 `platform_toolsets.api_server` ceiling 内收窄。附件/多模态应走专门 upload/content-part
+> 契约，不能用被忽略字段假装支持。
 
-### 2.2 事件封套(原样透传,不发明第二套)
+### 2.2 事件封套（上游内容保真，Brain 补 transport 元数据）
 
 ```json
 { "event_id": "run_123:42", "seq": 42, "run_id": "run_123",
@@ -130,7 +118,8 @@ Gateway `/v1` 本来就是一个**远程 HTTP API**(上游自己的客户端 `ru
   "created_at": 1778750000.0, "terminal": false, "payload": {} }
 ```
 
-- `seq` per-run 单调;`event_id` 可直接当 SSE `id:` 或 cursor
+- Gateway 事件内容与 type 保真；Brain journal 分配 per-run 单调 `seq` 和稳定
+  `event_id = run_id:seq`，cursor 是最后已见 `seq`
 - 重放**至少一次** → 消费方按 `run_id+seq` 去重(**panel 与 web 各去一次重**)
 - 终态 run 可重放它的 `done` / `error`
 
@@ -160,22 +149,25 @@ Gateway `/v1` 本来就是一个**远程 HTTP API**(上游自己的客户端 `ru
 
 ---
 
-## 3. 轮询 → SSE 的转换落在 panel
+## 3. 一次性 Gateway SSE → Brain journal → Browser SSE
 
-**Gateway 侧是 `GET …/events?cursor=` 的 JSON 轮询,不是 SSE。** 上游 webui 自己也是这么做的:
-`api/routes.py:9696` 轮询 `adapter.observe_run(run_id, cursor=…)`,再把结果重发成它自己的
-`/api/chat/stream` SSE。**我们照抄这个分层。**
+**真实 Gateway 是一次性消费的 SSE queue。**它没有 cursor，连接关闭后还会删除 stream；如果 Panel 每
+250ms 重新 GET，不但 `urllib.read()` 会阻塞到整轮结束，多客户端还会争抢同一个 queue。Brain 因此在
+`start_run` 后立即启动每 run 一个后台 reader，成为唯一 SSE 消费者，并写入有界进程内 journal。
 
 | 段 | 形态 | 理由 |
 |---|---|---|
-| Gateway → brain-mcp | cursor 轮询(HTTP) | 上游就这形状,没得选 |
-| brain-mcp → panel | cursor 轮询(**MCP tool**) | 符合「一切经 MCP 路由」;MCP 是请求/响应,天然适配轮询 |
+| Gateway → brain-mcp | 单连接 SSE | 只有 Brain reader 消费一次性 queue |
+| Brain journal | `seq` 单调、有界、终态 TTL | 给页面刷新/多浏览器重放；cursor=最后已见 seq |
+| brain-mcp → panel | cursor 轮询(**MCP tool**) | MCP 请求/响应，立即读 journal |
 | panel → 浏览器 | **SSE** | 体感要对齐 webui;浏览器这一跳必须是推 |
 
-轮询只发生在 **panel ↔ brain-mcp**,同 tailnet 内、毫秒级。间隔取 **250ms**(体感接近流式,
+轮询只发生在 **panel ↔ Brain journal**,同 tailnet 内、毫秒级。间隔取 **250ms**(体感接近流式,
 且远低于 Gateway 自身的 token 产出速率)。
 
-> ⚠️ **不要**把 `agent_run_observe` 做成 MCP 的长连接或流式返回 —— FastMCP 的 tool 是
+> journal 当前是 Brain 进程级 replay（终态保留一小时），不是业务 authority。Brain 重启时可对尚未被
+> 消费的上游 stream 重新订阅，但已经消费的历史不会伪装成持久真相。不要把 `agent_run_observe` 做成 MCP
+> 长连接 —— FastMCP 的 tool 是
 > 请求/响应语义,硬做会得到一个「看起来像流、实际会超时」的东西。轮询是**诚实**的选择。
 
 ---
@@ -184,11 +176,11 @@ Gateway `/v1` 本来就是一个**远程 HTTP API**(上游自己的客户端 `ru
 
 | 工具 | 参数 | 说明 |
 |---|---|---|
-| `agent_run_start` | `message, session_id?, workspace?, profile?, model?, provider?, toolsets[]?, metadata?` | 起 run |
+| `agent_run_start` | `message, session_id?, workspace?` | 起 run；身份固定在独立 profile backend |
 | `agent_run_observe` | `run_id, cursor?` | 拉事件(cursor 透传) |
 | `agent_run_status` | `run_id` | 重连用 |
 | `agent_run_cancel` | `run_id` | 中断 |
-| `agent_run_approve` | `run_id, approval_id, choice` | `choice ∈ once\|session\|deny` |
+| `agent_run_approve` | `run_id, approval_id, choice` | choice 必须属于该次 `approval.requested` 提供的集合 |
 | `agent_run_clarify` | `run_id, clarify_id, response` | |
 | `agent_run_message` | `run_id, message, mode` | `mode ∈ steer\|queue` |
 
@@ -202,16 +194,18 @@ Gateway `/v1` 本来就是一个**远程 HTTP API**(上游自己的客户端 `ru
 这条变化不改变 `/next`:runner 上浮的 pending HITL 仍先落 Kanban,再由 `/next` / cockpit 读
 `work_pending` 并写 `work_respond`。`/brain` 只处理自己刚起的临时 run,不扫 board、不自建 pending 协议。
 
-安全边界仍是:这个面只给人;审批只允许 `once|session|deny`;Gateway 不可达时明说不可达,
+安全边界仍是:这个面只给人;Gateway 不可达时明说不可达,
 不得降级成本地假答。
 
-### 4.2 审批选项收窄
+### 4.2 审批与澄清选项保真
 
-上游支持 `once | session | always | deny`。**座舱只放行 `once | session | deny`。**
+上游 `approval.requested` 提供 `choices`，`clarify.requested` 可以提供 N 个业务候选项、input mode 和
+自由文本。**Action Tab 与 WebUI 同构：上游给什么就显示并回传什么。** Panel/Brain 校验 token/ID
+形状与 principal 边界，不另做 Cockpit 私有收窄；Gateway 持有 pending prompt 并最终验证选择语义。
 
-`always` 写的是跨会话持久 allowlist —— 一次点击永久放宽一台有 shell 的 agent,
-在公网面上不可接受([`action-plane.md`](action-plane.md) §5.10 三条安全约束之二)。
-**同理不做 YOLO / skip-all。** 收窄在 **panel 与 brain-mcp 各做一次**(纵深)。
+当前实现完整显示 Gateway 提供的 `once | session | always | deny`，并保留 clarify 的 N 个 choices、Other、
+自由文本和 input mode。Panel/Brain 做安全 token 与所有权句柄校验，Gateway 持有 pending queue 并作最终
+语义校验。
 
 ---
 
@@ -222,8 +216,9 @@ Gateway `/v1` 本来就是一个**远程 HTTP API**(上游自己的客户端 `ru
 | 页面导航(`ui.navigate` / `select-object` / `apply-filter` / `reveal-evidence`) | **留 panel** | 根本不出浏览器,送去后台是纯延迟 |
 | 讲解各个页面(语义目录 25 概念卡 + 14 面卡) | **留 panel** | 静态知识,秒级,不需要后台 |
 | 确定性读(snapshot / card detail / cron 列表) | **留 panel 直连 brain-mcp** | 已有,60s 缓存,不动 |
-| 确定性写(board 四动作 / intent upsert / workitem.create / cron 七动作) | **留 panel 直连 brain-mcp** | 人已经做完判断,不该再过一遍概率模型;且 partner scope 只有 panel 知道 |
-| **其余一切**(问 OC、要正文、要综合、要干活) | **→ Gateway** | 后台拥有一切数据与全部工具 |
+| A 原生确定性写 | **留 panel 直连 brain-mcp** | 人已经做完判断，不强迫增加模型延迟 |
+| B 对话读/写 | **→ 固定 oc-cockpit Gateway** | 只调 Brain MCP allow-list；写前原生 approval |
+| 治理/部署/外发 | **显式专职 profile** | 不在 oc-cockpit allow-list |
 
 **判据一句话:「这次点击,人是否已经做完判断?」** 做完了 → 直连 authority;没做完 → 送后台。
 
@@ -245,30 +240,30 @@ Gateway 这条路有四种失败,**每种都要能被区分**,不能都糊成「
 
 ---
 
-## 7. 修正 `action-plane.md` 的三处
+## 7. 对旧事实的修正
 
 | 位置 | 原文 | 现状 |
 |---|---|---|
-| §5.10 clarify / steer 两行 🔴 | 「`/v1` 路由表只有 approval/stop」 | **作废** —— 两个端点都在契约里(§2.1) |
-| §5.10「唯一差别是后台链路」 | 暗示能力面也要对齐 | **保留但要限定**:对齐的是**交互体感**;工具能力天然对齐(就是同一个 agent),而 YOLO/always 刻意不对齐 |
-| §9 待确认第 2、4 条 | 「curl `/v1/capabilities`」 | **作废** —— 该端点不存在(§2.1) |
-| §6 分工表「运行时 panel / Hermes」 | 两个面不同运行时 | **改**:两个面同一个运行时(Gateway);差别只剩**空间**与**写权限** |
+| 旧 §3 | 「Gateway events 是 cursor JSON 轮询」 | **作废** —— 真实实现是一次性 SSE queue；cursor 由 Brain journal 提供 |
+| 旧审批路径 | `/approvals/{approval_id}/respond` | **作废** —— 真实端点是 `/approval`，按 run/session FIFO |
+| §5.10 clarify / steer 两行 🔴 | 「`/v1` 路由表只有 approval/stop」 | 已由受管薄 patch 接上原生 clarify/steer/queue |
+| §5.10「唯一差别是后台链路」 | 暗示能力面也要对齐 | run 交互按 Gateway/WebUI 同构，A/B authority 边界见专门设计 |
+| §6 分工表「运行时 panel / Hermes」 | 两个面不同运行时 | **再修正(2026-08-13)**:A 原生控制与 B Action Chat 是独立入口；B 也可在逐次 HITL 后调用开放闭集中的 Brain typed mutation，见 `cockpit-operations-hermes-backend.md` |
 
-§9 剩下的第 1、3、5、6 条仍然有效,**且第 1、3 条是本设计能否上线的硬前置**:
-key 空不空、brain-mcp 够不够得到 Gateway。**第 3 条已答**(2026-08-03 核心机实测:
-`oc-brain-mcp-cockpit-bot` 够得到 `hermes-agent:8643`,真 run 全程跑完并流回)。
+`/v1/capabilities` 在当前上游实际存在，但能力声明不等于端到端可用；部署验收仍以真实 run、真实工具、
+真实审批/clarify 往返为准。
 
 ---
 
 ## 8. 落地顺序
 
-1. **brain-mcp 中继** —— `brain-mcp/domains/agent/`(`gateway_client` + `gateway_errors` + `gateway_events` + `agent_api`) + 闸门 + selftests(**可用假 gateway 全测**)
-2. **panel 中继** —— `/api/agent/*` + 轮询→SSE + principal 闸
-3. **AgentChat 前端** —— 流式/工具卡/审批卡/澄清卡/composer 状态机/断线续传
-4. **收口** —— 浮窗保持零写只做导航讲解;需要「问 OC」的走 agent
+1. **固定 backend** —— `hermes-cockpit` 以 `-p oc-cockpit gateway run` 常驻
+2. **brain-mcp 中继** —— 单消费者 SSE journal + 控制端点反腐层 + selftests
+3. **panel 中继** —— `/api/agent/*` + journal 轮询→浏览器 SSE + principal 闸
+4. **AgentChat 前端** —— 流式/工具卡/审批卡/N 选项 clarify/composer/session/断线续传
+5. **业务能力** —— roster 精确 allow-list + profile-local 原生写审批插件
 
-1–3 全部**不依赖 Gateway 真的通**:契约是确定的,可用假 gateway 端到端测。
-Gateway 一通,前端不用改一行。
+离线契约测试守形状，真实部署用 live run 守 transport/profile/MCP/approval 的组合事实。
 
 ---
 
@@ -276,5 +271,5 @@ Gateway 一通,前端不用改一行。
 
 - [`action-plane.md`](action-plane.md) — 行动面(本章修正它的 §5.10 / §6 / §9)
 - [`opc-cockpit.md`](opc-cockpit.md) — 座舱被动面
-- `oc-ref-hermes-webui/api/runner_client.py` — `/v1` 契约的真相源
-- `oc-ref-hermes-webui/docs/rfcs/hermes-run-adapter-contract.md` — 事件封套与家族表
+- `infra/build/patches/0001-api-server-run-interactions.patch` — 缺失 API 适配的受管上游 patch
+- `cockpit/docs/AGENT-CHAT-PARITY.md` — WebUI/Action Chat 能力账本

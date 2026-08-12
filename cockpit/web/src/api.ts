@@ -372,7 +372,7 @@ export function captureNote(request: NoteCaptureRequest): Promise<
 }
 
 /**
- * L2 会话 —— **只拿索引与每轮的问题原文**,答案正文仍在 BotRun 里(有 TTL,过期就没了)。
+ * L2 会话 —— **只拿索引与每轮的问题原文**,答案正文由 Gateway run event journal 重放。
  *
  * 列表按 anchor 聚合:长周期对话总是围绕某个对象,挂上去才找得回来。
  * 未挂靠的落进最后一组 —— 那才是 ChatGPT 那条扁平列表,它是兜底不是主视图

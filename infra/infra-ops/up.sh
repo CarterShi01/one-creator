@@ -18,12 +18,13 @@ cd "$(dirname "${BASH_SOURCE[0]}")/../.."
 echo "[up] 0/3 applying tracked hermes patches to vendor/ ..."
 for p in infra/build/patches/*.patch; do
   [ -e "$p" ] || continue
-  if git apply --reverse --check "$p" 2>/dev/null; then
+  if git apply --directory=vendor/hermes-agent --reverse --check "$p" 2>/dev/null; then
     echo "  already applied: $p"
-  elif git apply "$p" 2>/dev/null; then
+  elif git apply --directory=vendor/hermes-agent "$p" 2>/dev/null; then
     echo "  applied: $p"
   else
-    echo "  ⚠ $p neither applies nor is already applied (vendor drift?) — skipping" >&2
+    echo "  ERROR: $p neither applies nor is already applied (vendor drift?)" >&2
+    exit 1
   fi
 done
 

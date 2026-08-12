@@ -254,16 +254,61 @@ roles:
   # ★ 座舱面的 Hermes 常驻投影(ADR 0088)。模式是「一个交互面 ↔ 一个 profile」
   #   (/team consult↔team-consult · /team discuss↔team-discuss);座舱是第四个交互面,
   #   此前唯独它没有对齐 profile —— 本条补的是那个空位,不是新发明一顶帽子。
-  # ⚠️ **刻意不 bind 任何写工具 MCP**(对比 team-builder 的 team-ops.apply / workflow-builder 的 wf_run
-  #   / info-interaction-officer 的 lark+notion)。它是**唯一被公网座舱直接驱动**的 profile,
-  #   输入不全可信;把那几套写面绑上来 = 拆掉 ADR 0075 铁律④那道能力闸,而同步直调**没有卡那道
-  #   HITL 缓冲**。要改系统的活由它经 `profile_ask` 转交(A 类)或人显式切下拉(B 类),见 ADR 0088 §3。
-  # ⚠️ 业务声明写(新增项目/WorkItem/角色/目标)**一律不走它** —— 回座舱的确定性写路 + 确认门
-  #   (ADR 0088 规则②;理由见 action-plane.md §5.9 四条:partner scope / 延迟 / 确定性 / 审计分叉)。
+  # A/B 双路但不互相转译：A=页面/表单直接调 Brain；B=Action Chat 调固定 oc-cockpit profile。
+  # B 只拿下面这组 typed Brain 工具；其中写工具在真正调用前由 profile 本地
+  # oc-business-approval 插件触发 Gateway 原生 approval.request，用户可选
+  # once/session/always/deny。模型不能绕过，也不靠文字承诺确认。
 - name: oc-cockpit
   labels: {hand: hermes, project: "*", division: meta}                                             # Resident Provider 上的座舱对话入口
   model: brain-model                      # ★默认走 Anthropic(要稳的工具调用与转交判断);webui 下拉框选了别的则以下拉为准
-  description: "座舱主理(公网座舱唯一对话入口,创始人视角的 OC 全景):答『OC 整体现在什么状态/为什么这么设计/下一步该干什么』,经 Brain 按需读一级公民;能请求 run、提交经确认的 DAG、经 profile_ask 转交治理 profile,但不拥有任何业务 authority;【交付物】全景回答 / 诊断 / 转交结果 / 后台 run;【不做】绕过 Brain 改业务声明/Backlog/oc.db / 改团队与基建声明 / 对外发送 / merge"
+  description: "座舱主理(Action Tab 的常驻 Hermes backend):答 OC 全景问题并仅经 Brain typed 工具读取或写入业务数据；业务写先走当前 run 的原生 HITL 选项卡，A 页面操作仍直接走确定性 API；【交付物】全景回答 / 诊断 / 经确认的业务写回；【不做】shell/file 绕 Brain 写数据 / 改团队基建与 workflow 治理声明 / 部署 / 对外发送 / merge"
+  bind:
+  - mcp: brain-mcp
+    allow:
+    - architecture_impact
+    - architecture_locate
+    - architecture_map
+    - context_read
+    - cron_create
+    - cron_delete
+    - cron_get
+    - cron_pause
+    - cron_resume
+    - cron_run_now
+    - cron_run_output
+    - cron_runs
+    - cron_status
+    - cron_update
+    - goal_upsert
+    - infra_query
+    - kanban_block
+    - kanban_cancel
+    - kanban_card
+    - kanban_complete
+    - kanban_reassign
+    - kanban_subgraph
+    - kanban_unblock
+    - project_intent_ask_context
+    - project_intent_get
+    - project_intent_query
+    - project_intent_validate
+    - project_upsert
+    - recall_board
+    - recall_memory
+    - recall_notebook
+    - team_resources
+    - team_roster
+    - team_surface
+    - work_pending
+    - work_respond
+    - workitem_abandon
+    - workitem_accept
+    - workitem_cancel
+    - workitem_create
+    - workitem_get
+    - workitem_ledger
+    - workitem_list
+    - workitem_update
 - name: oc-revolution
   labels: {hand: hermes, project: "*", division: meta}                                             # Resident Provider 上的治理角色投影
   description: "OC 自我进化架构师:持有 OC 的 mission/架构原理/升级手册(真相源 CLAUDE.md · docs/adr/ · README · docs/*runbook*),据外部情报判断市场新理念能否融入 OC、怎么融、风险,产出 ADR 草案级优化决策报告。作用于本仓 one-creator(自己优化自己)。【交付物】可执行的 OC 演进建议报告。【不做】不自行改系统,只提案、人决策门。"
