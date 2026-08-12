@@ -15,14 +15,18 @@ import { SLUG_RE } from "../../contract/intent.js";
 import { NAV_KEYS } from "../../contract/surface.js";
 
 /**
- * profile 分发请求的**早失败**闸(ADR 0075)—— 照 `intents.ts::accept()` 的风格。
+ * A fail-fast gate on profile dispatch requests, in the same style as the
+ * intent acceptance gate.
  *
- * ⚠️ **这一层不是安全边界。** 安全边界在私域(`profile_ask.py` 会把同样的校验
- * 原样再跑一遍)。这里存在的理由只有一个:**省一次隧道往返**,顺带给出人读得懂的理由。
- * 两侧都做的原因是 —— **不信任公网**:面板自己就可能被攻陷。
+ * This layer is not a security boundary — the real boundary is on the
+ * private side, which runs the same validation again independently. This
+ * exists for exactly one reason: to save a tunnel round trip, with a
+ * human-readable reason attached along the way. Both sides validate for
+ * the same reason everywhere else in this codebase: the public side is not trusted.
  *
- * 校验顺序即优先级:profile → task → scope → verbatim。
- * 先判 profile 是因为它是**权限**维度,其余是参数维度;权限错要第一时间说清。
+ * Validation order is priority order: profile, task, scope, verbatim.
+ * Profile comes first because it is a permission dimension while the rest
+ * are parameter dimensions — a permission error should be surfaced immediately.
  */
 
 export type ConsultCheck =
@@ -31,14 +35,17 @@ export type ConsultCheck =
 
 const DATE_RE = /^\d{4}-\d{2}-\d{2}$/;
 
-/** 与私域 `_validate_scope` 同构:**构造式**白名单,只 pick 四个键。 */
+/** Isomorphic to the private-side scope validator: a constructive
+ allowlist picking exactly four keys. */
 function acceptScope(raw: unknown): { ok: true; scope: ConsultScope } | { ok: false; reason: string } {
   if (raw == null) return { ok: true, scope: {} };
   if (typeof raw !== "object" || Array.isArray(raw)) return { ok: false, reason: "scope 必须是对象" };
   const src = raw as Record<string, unknown>;
 
-  // 多余键**显式报错**而不是静默丢弃 —— 与私域的"不 pick 就不存在"不同,是刻意的:
-  // 公网这一层要给人看得见的反馈,否则调用方会以为自己传的参数生效了。
+  // an extra key is explicitly rejected rather than silently dropped —
+  // deliberately different from the private side's constructive allowlist,
+  // where an unpicked field simply does not exist: this public layer must
+  // give visible feedback, or a caller would assume the extra parameter took effect
   const extra = Object.keys(src).filter((k) => !["goal", "project", "infra", "since"].includes(k));
   if (extra.length) return { ok: false, reason: `scope 只允许 goal|project|infra|since,多了:${extra.join(",")}` };
 
@@ -65,19 +72,26 @@ function acceptScope(raw: unknown): { ok: true; scope: ConsultScope } | { ok: fa
 }
 
 /**
- * 面板视图键闭集 —— 与 `web/src/nav.ts::NAV_KEYS` 同一套值域。
- * 那边是权威(它决定左栏渲染什么),这里是**受理侧的镜像**;两处同时改。
+ * The panel's view-key closed set, sharing the same domain as the
+ * frontend's own nav keys — that side is the authority, deciding what the
+ * left column renders; this is the acceptance-side mirror, and both must
+ * change together.
  */
 /**
- * 「我现在在看什么」的受理 —— **不合法就整个丢掉,不报错**。
+ * Accepts "what am I currently looking at" — an invalid value is dropped
+ * entirely, never rejected with an error.
  *
- * 与 `accept()` 的多余键显式报错是**相反**的待遇,理由是两者性质不同:
- * · consult 请求是调用方**主动指定的参数**,判错了要告诉他,否则他以为生效了;
- * · ask context 是 UI **自动附带的线索**,人根本没打这几个字。
- *   为它回一个 400 会让"我就想问句话"变成"面板报错了" —— 那是把便利做成了障碍。
+ * The opposite treatment from the extra-key rejection above, deliberately,
+ * because the two are different in kind: a consult request's fields are
+ * parameters a caller actively specified, and a mistake there must be
+ * surfaced or the caller assumes it took effect; this context is a clue the
+ * UI attaches automatically, which a person never typed at all — returning
+ * an error for it would turn "I just want to ask a question" into "the
+ * panel is broken," turning a convenience into an obstacle.
  *
- * 但它**参与控制**(会影响分诊出的 scope),所以必须是闭集 + SLUG_RE,
- * 不能像 `verbatim` 那样放任意文本。这条对偶是刻意的。
+ * But it does participate in control, affecting the scope auto-triage
+ * derives, so it must still be a closed set plus a slug pattern, never
+ * free text like verbatim. This duality is deliberate.
  */
 export function acceptBotContext(raw: unknown): BotContext | undefined {
   if (raw == null || typeof raw !== "object" || Array.isArray(raw)) return undefined;
@@ -87,7 +101,9 @@ export function acceptBotContext(raw: unknown): BotContext | undefined {
   if (!(NAV_KEYS as readonly string[]).includes(view)) return undefined;
 
   const sel = src.selection;
-  // 选中项非法 → 只丢选中项,保留频道。降级要**逐级降**,不该因为一个坏字段丢掉整条线索。
+  // an invalid selection drops only the selection, keeping the channel —
+  // degradation should happen one level at a time, never discarding the
+  // whole clue over one bad field
   const parsed = typeof sel === "string" ? parseBotSelection(sel) : null;
   const allowedKinds: Partial<Record<string, readonly string[]>> = {
     goals: ["area", "goal"],
@@ -111,7 +127,8 @@ export function accept(raw: unknown): ConsultCheck {
     return {
       ok: false,
       code: "profile_not_allowed",
-      // 把闭集列出来 —— 它是常量,泄漏它没有风险,而不列出来会让人反复试
+      // the closed set is listed out in full — it's a constant, no risk in
+      // exposing it, and omitting it would leave someone guessing
       reason: `profile 只允许 ${PROFILE_PROFILES.join(" | ")},收到:${profile || "空"}`,
     };
   }
@@ -140,8 +157,10 @@ export function accept(raw: unknown): ConsultCheck {
     if (typeof req.verbatim !== "string") {
       return { ok: false, code: "bad_request", reason: "verbatim 必须是字符串" };
     }
-    // ★ 按**字节**量,不是 .length —— 中文一个字 3 字节,按字符量会让 2000 字中文过闸,
-    //   到私域再被截断,用户只看到答案莫名其妙短了一截。
+    // measured in bytes, not character length — a CJK character is 3
+    // bytes, so counting characters would let 2000 CJK characters through
+    // this gate only to be truncated on the private side, leaving a user
+    // staring at an answer that's mysteriously cut short
     const bytes = Buffer.byteLength(req.verbatim, "utf8");
     if (bytes > VERBATIM_MAX_BYTES) {
       return {
@@ -164,7 +183,8 @@ export function accept(raw: unknown): ConsultCheck {
   };
 }
 
-/** 冒烟:闭集 / 构造式 scope / 路径穿越 / 字节长度。 */
+/** Smoke coverage: the closed set, the constructive scope, path
+ traversal, and byte length. */
 export function selftest(): boolean {
   const out: boolean[] = [];
   const chk = (d: string, c: boolean, got?: unknown) => {
@@ -210,8 +230,9 @@ export function selftest(): boolean {
   const okCn = accept({ profile: "project-learner", task: "review", verbatim: "中".repeat(600) });
   chk("600 中文(1800 字节)放行", okCn.ok, okCn);
 
-  // ── acceptBotContext:当前视野的受理(常驻对话栏)────────────────────────────
-  // 它**参与控制**(影响分诊 scope),所以必须闭集 + SLUG_RE —— 与 verbatim 相反待遇。
+  // acceptBotContext: accepting the current view — it participates in
+  // control (affects the auto-triage scope), so it must be a closed set
+  // plus a slug pattern, the opposite treatment from verbatim
   const ctxGood = acceptBotContext({ view: "goals", selection: "venture" });
   chk("合法视野带选中项被收下", ctxGood?.view === "goals" && ctxGood?.selection === "venture", ctxGood);
   const typed = acceptBotContext({ view: "team", selection: "role:team-consult" });
