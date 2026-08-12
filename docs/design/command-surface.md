@@ -3,7 +3,7 @@ doc: design
 title: "命令面 — 编译列(/ask · /result)× 收敛列(/do · /next)· Kanban/ACP 薄胶水"
 status: current
 adrs: ["0005", "0007", "0008", "0009", "0010", "0081", "0083", "0084", "0089", "0093", "0094", "0095", "0099"]
-last_reconciled: "2026-08-08"
+last_reconciled: "2026-08-13"
 ---
 
 # 命令面
@@ -80,13 +80,21 @@ ADR 0095 补齐编译列。
 注意力来源按优先级聚合:
 
 1. ACP/Hermes live run 投影到 Kanban 的 pending approval/clarify。
-2. 等验收、打回、撤销、接手。
-3. runner 离线、超预算、driver 不可用等健康异常。
-4. 必须人亲自执行的 ready 卡。
+2. WorkItem 台账中未 ack 的 `broken` 判断(继续做会扩大返工)。
+3. 等验收、打回、撤销、接手。
+4. apply 失败或待批准的 `team_resource_draft`。
+5. runner 离线、超预算、driver 不可用等健康异常。
+6. 必须人亲自执行的 ready 卡。
 
-人工执行卡展示前必须走只读 inbox:先 `work_changes` / `recall_board(view=mine)` 压缩候选,
+人工执行卡展示前必须走只读 inbox:先 `work_changes` / `board://{project}/mine` 压缩候选,
 用户确认后才进入 worker 闭环:`work_next → work_context → 执行 → work_signal → work_alive`。
 这只是 `/next` 的一种 item,不是命令的全部语义。
+
+Team draft 同样先只读:`team_draft_list(pending)` + `team_draft_list(failed)` 只返回有界摘要,
+聚焦一条时再 `team_draft_get`。用户明确批准后,`/next` 先以 `source=command:/next`
+调用 `approval_prepare`,再把回执三元组交给 `team_draft_decide(approve)`;要求修改/驳回也只写
+同一条 draft 状态。它**不转 WorkItem/Card、不交 runner、不直接调 apply/team_upsert**。
+Cockpit 与 `/next` 因此只是同一 draft ledger 的两个触发面,不是两套审批系统。
 
 ## 2.5 `/ask` 与 `/result`
 
@@ -110,6 +118,7 @@ ADR 0095 补齐编译列。
 | 人的注意力队列 | CLI `/next` 与 cockpit 对等 |
 | 人工执行一张卡 | CLI `/next` |
 | approval / clarification / design choice | ACP live run → Kanban pending item;`/next` 与 cockpit 都可答 |
+| team resource draft 批准/返修/驳回 | team draft ledger → `/next` 与 cockpit 共用 `team_draft_decide` |
 | 验收 / 打回 / 撤销 / 接手 | `/next` 与 cockpit 对等 |
 | 全局视野、goal、area、项目声明 | cockpit |
 
@@ -154,4 +163,6 @@ runner 只做 glue:
 9. `verbatim` 永不参与控制 —— 只作为文本进定界块,不参与路由/权限/拼路径。
 10. 台账条目必须锚定意图里既有的条目;`verdict=new` 是唯一允许无锚的一档,孤儿即红。
 11. `ledger` 只能经 `workitem_ledger` 追加,**不进 `workitem_update` 的业务 patch 面** ——
-    一次 patch 覆盖整段历史等于抹掉理解的来源。
+   一次 patch 覆盖整段历史等于抹掉理解的来源。
+12. Team draft 只能经 `team_draft_list/get/decide` 进入 `/next`;批准前必须有针对该 draft 的
+    `approval_prepare` 回执,且不得为它另建 WorkItem/Card 或复制审批状态。

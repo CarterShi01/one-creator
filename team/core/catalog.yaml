@@ -929,7 +929,7 @@ resources:
   metadata: {nature: capability}
 - name: next
   labels: {kind: command, hand: '*', project: '*', tier: 0}
-  description: "把当前轮到人的事压缩成可决项:先对账,再给出现在该你处理的卡/升级/验收"
+  description: "把当前轮到人的事压缩成可决项:先对账,再给出人工卡/HITL/team resource draft/验收"
   command: {argument-hint: "(通常直接回车即可)"}
   metadata: {nature: capability}
 - name: learn

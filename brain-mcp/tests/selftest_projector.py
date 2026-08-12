@@ -103,8 +103,11 @@ def main():
     # commands: six primary entries + four explicit domain entries
     check("/do 命令已装", "一次摊开" in read(os.path.join(home, "commands", "do.md"))
           and "没有 `new` / `plan` / `items` 子命令" in read(os.path.join(home, "commands", "do.md")))
-    check("/next 命令已装", "现在轮到你什么" in read(os.path.join(home, "commands", "next.md"))
-          and "没有 `enable` / `disable` / `discuss`" in read(os.path.join(home, "commands", "next.md")))
+    check("/next 命令已装(含 team draft 收件/审批)",
+          "现在轮到你什么" in read(os.path.join(home, "commands", "next.md"))
+          and "没有 `enable` / `disable` / `discuss`" in read(os.path.join(home, "commands", "next.md"))
+          and "team_draft_list(status=pending" in read(os.path.join(home, "commands", "next.md"))
+          and "approval_prepare(source=\"command:/next\"" in read(os.path.join(home, "commands", "next.md")))
     check("/team 命令已装(显式团队域入口)", "显式域命令" in read(os.path.join(home, "commands", "team.md"))
           and "team://surface/{project}" in read(os.path.join(home, "commands", "team.md")))
     check("/work 命令已装(显式工作域入口)", "显式域命令" in read(os.path.join(home, "commands", "work.md"))
