@@ -28,25 +28,35 @@ R_ASSIGNEE_ROLE="${OC_R_ASSIGNEE_ROLE:-dev}"
 
 # producer_workitem <project> <title> <objective> <autonomy mode-a|mode-b>
 #                   [request_id] [allowed_hand_refs_csv] [preferred_hand_refs_csv]
+#                   [labels_json]
 # 回显 workitem id(裸 id,不带 workitem:// 前缀)。
 producer_workitem() {
   local project="$1" title="$2" objective="$3" autonomy="$4"
   local reqid="${5:-$(python3 -c 'import uuid;print(uuid.uuid4())')}"
   local allowed="${6:-$R_HAND_REF}" preferred="${7:-}"
-  python3 - "$project" "$title" "$objective" "$autonomy" "$reqid" "$allowed" "$preferred" <<'PY'
+  local labels_json="${8:-{}}"
+  python3 - "$project" "$title" "$objective" "$autonomy" "$reqid" "$allowed" "$preferred" "$labels_json" <<'PY'
 import json, subprocess, sys
-project, title, objective, autonomy, reqid, allowed_csv, preferred_csv = sys.argv[1:8]
+project, title, objective, autonomy, reqid, allowed_csv, preferred_csv, labels_json = sys.argv[1:9]
 allowed = [item.strip() for item in allowed_csv.split(",") if item.strip()]
 preferred = [item.strip() for item in preferred_csv.split(",") if item.strip()]
+try:
+    label_overrides = json.loads(labels_json)
+except (TypeError, ValueError):
+    label_overrides = {}
+if not isinstance(label_overrides, dict):
+    label_overrides = {}
+labels = {"kind": "automation", "intent": "build", "source": "founder",
+          "impact": "low", "urgency": "normal", "risk": "low",
+          "horizon": "this-cycle", "tags": ["e2e-runner-axis"]}
+labels.update(label_overrides)
 args = {
     "request_id": reqid,
     "project_ref": "project://%s" % project,
     "title": title,
     "objective": objective,
     "success_criteria": ["e2e Runner 轴探针完成且可被观测到终态"],
-    "labels": {"kind": "automation", "intent": "build", "source": "founder",
-               "impact": "low", "urgency": "normal", "risk": "low",
-               "horizon": "this-cycle", "tags": ["e2e-runner-axis"]},
+    "labels": labels,
 }
 if autonomy:
     args["autonomy"] = autonomy

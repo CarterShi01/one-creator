@@ -8,6 +8,7 @@
 #   ./run.sh audit               assert CASES.md catalog ↔ runnable cases are in sync
 #   ./run.sh record <id> <pass|fail|skip> <detail...>   record an operator-driven (browser) case
 #   ./run.sh report [results.jsonl]                     render a markdown report
+#   ./run.sh runner <zone0|online|full|endurance|list>   run unattended Runner axis
 #
 # Filters:  --surface <name>   --only <ID[,ID...]>   --tag <tag>
 #
@@ -207,5 +208,6 @@ case "$SUB" in
   audit)  cmd_audit;;
   record) cmd_record "${ARGS[@]}";;
   report) cmd_report "${ARGS[@]}";;
-  *) echo "usage: run.sh {dry|live|llm|list|audit|record|report} [--surface S][--only IDs][--tag T]"; exit 64;;
+  runner) exec bash "$HERE/runner/run.sh" "${ARGS[@]}";;
+  *) echo "usage: run.sh {dry|live|llm|list|audit|record|report|runner} [--surface S][--only IDs][--tag T]"; exit 64;;
 esac

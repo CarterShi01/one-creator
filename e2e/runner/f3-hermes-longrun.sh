@@ -83,7 +83,7 @@ for n in d.get('nodes',[]):
 
   CARD_STATUS="$(observe_card_status "$BOARD" "$CHILD")"
   echo "  card 终态 = $CARD_STATUS"
-  rec F3HERMES "$([ "$TERM_STATE" = terminal ] && echo pass || echo fail)" \
+  rec F3HERMES "$([ "$FAILED" -eq 0 ] && [ "$TERM_STATE" = terminal ] && echo pass || echo fail)" \
     "execution_id=$EXEC_ID card_status=$CARD_STATUS cursor_last=$CURSOR_SEEN"
 else
   rec F3HERMES fail "Hermes Node 未在窗口内领取"
