@@ -38,6 +38,56 @@ def configured():
     return _API is not None
 
 
+def wire_storage_custody(memory_space):
+    """Select the complete Storage graph when a root is configured, and bind
+    this port plus ``memory_space``'s location ports to it in one step.
+
+    Lives here rather than in `app/wiring.py` (the full-server composition
+    root) because standalone host-cron diagnostics that run outside the app
+    process — `domains/memory/bm_engine.py`, `offline/housekeeping/
+    records_sweep.py` — need this exact wiring too. Those live under
+    `domains/`/`offline/`, which the architecture selftest forbids from
+    importing `app/`; `kernel/` has no such restriction, so the wiring lives
+    where every caller can legally reach it instead of being copied.
+    ``app/wiring.py::wire()`` calls this same function for the production
+    server path.
+    """
+    import _repo
+    storage = _repo.storage_api()
+    if not storage.configured():
+        return False
+    # Production must never silently land in the repository fallback once the
+    # cutover variable was requested.
+    storage.root(required=True)
+    storage.require_activation(storage.MEMORY_WORK_SCOPE)
+    storage.require_activation(storage.OC_CORE_SCOPE)
+    from storage.adapters.filesystem import UnsafePath
+    configure(
+        storage,
+        desk_factory=lambda principal, audit=None: storage.Desk(
+            storage.location("desk.files", principal=principal).path,
+            principal, audit=audit),
+        desk_errors={
+            "audit_failed": (storage.DeskAuditError,),
+            "not_found": (storage.DeskNotFound,),
+            "conflict": (storage.DeskConflict,),
+            "quota_exceeded": (storage.DeskQuotaExceeded,),
+            "invalid_request": (storage.DeskTypeError, storage.StorageLocationError,
+                                UnsafePath, ValueError, TypeError),
+        })
+    memory_space.register_storage_locations(
+        projects_root=lambda: storage.collection_path("project.memory"),
+        project_memory=lambda project: storage.location(
+            "project.memory", project=project).path,
+        global_memory=lambda: storage.location("memory.global").path,
+        work_units=lambda project: storage.collection_path(
+            "work.unit", project=project),
+        work_unit=lambda project, unit: storage.location(
+            "work.unit", project=project, unit=unit).path,
+    )
+    return True
+
+
 def principal(value=None):
     """Resolve the current storage tenant without consulting provider Home."""
     if value:

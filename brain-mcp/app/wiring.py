@@ -1,48 +1,21 @@
 """Composition root for brain-mcp kernel ports."""
 
-def _wire_storage_custody(memory_space):
+def wire_storage_custody(memory_space):
     """Select the complete Storage graph when a root is configured.
 
     Presence is an all-or-nothing startup decision: no fallback reads and no
     per-store switches are installed here. ``wire(required_storage=True)`` is
     the production server gate; the optional path exists only for isolated
     library tests that inject temporary stores directly.
+
+    Thin forward to `kernel/storage_port.py::wire_storage_custody` — the
+    implementation lives there so standalone diagnostics under `domains/`/
+    `offline/` can call it without importing `app/` (selftest_architecture.py
+    §不变量2b). Kept here too since this is still the name the production
+    server path and existing storage-ops seam tests call.
     """
-    import _repo
-    storage = _repo.storage_api()
-    if not storage.configured():
-        return False
-    # Production must never silently land in the repository fallback once the
-    # cutover variable was requested.
-    storage.root(required=True)
-    storage.require_activation(storage.MEMORY_WORK_SCOPE)
-    storage.require_activation(storage.OC_CORE_SCOPE)
     import storage_port
-    from storage.adapters.filesystem import UnsafePath
-    storage_port.configure(
-        storage,
-        desk_factory=lambda principal, audit=None: storage.Desk(
-            storage.location("desk.files", principal=principal).path,
-            principal, audit=audit),
-        desk_errors={
-            "audit_failed": (storage.DeskAuditError,),
-            "not_found": (storage.DeskNotFound,),
-            "conflict": (storage.DeskConflict,),
-            "quota_exceeded": (storage.DeskQuotaExceeded,),
-            "invalid_request": (storage.DeskTypeError, storage.StorageLocationError,
-                                UnsafePath, ValueError, TypeError),
-        })
-    memory_space.register_storage_locations(
-        projects_root=lambda: storage.collection_path("project.memory"),
-        project_memory=lambda project: storage.location(
-            "project.memory", project=project).path,
-        global_memory=lambda: storage.location("memory.global").path,
-        work_units=lambda project: storage.collection_path(
-            "work.unit", project=project),
-        work_unit=lambda project, unit: storage.location(
-            "work.unit", project=project, unit=unit).path,
-    )
-    return True
+    return storage_port.wire_storage_custody(memory_space)
 
 
 def wire(*, required_storage=False):
@@ -67,7 +40,7 @@ def wire(*, required_storage=False):
     import workitem_dispatch
     import workitem_service
 
-    storage_selected = _wire_storage_custody(memory_space)
+    storage_selected = wire_storage_custody(memory_space)
     if required_storage and not storage_selected:
         raise RuntimeError(
             "OC_STORAGE_ROOT is required; Brain MCP has no legacy business-data fallback")

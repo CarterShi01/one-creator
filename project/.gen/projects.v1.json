@@ -3,6 +3,17 @@
   "source": "project/core/<slug>.yaml",
   "projects": [
     {
+      "slug": "algorithm_practice",
+      "board": "algorithm_practice",
+      "title": "算法练习",
+      "category": "lab",
+      "area": "growth",
+      "description": "C++ 算法刷题练习仓库 —— 按数据结构分类(array/string/link 等)存放 LeetCode 题目实现,每题含多解法对比与 main() 里的简单测试断言,统一走 CMake 构建。技能训练/认知成长向,不对外。",
+      "exposure": "private",
+      "goals": [],
+      "members": []
+    },
+    {
       "slug": "idea-factory",
       "board": "idea-factory",
       "title": "Idea Factory",

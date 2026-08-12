@@ -49,7 +49,8 @@ CASE LN02 learn auto "Line B-lite:显式 learn_deposit 仍写 project-memory + p
 tc_LN02() {
   local T; T="$(mktemp -d)"
   local out
-  out="$(HERMES_HOME="$T/hh" OC_MEMORY_ROOT="$T/memory" OC_RESOURCE_ROOT="$T/resources" OC_REFLUX_SLUG=one-creator python3 - <<'PY' 2>&1
+  out="$(HERMES_HOME="$T/hh" OC_MEMORY_ROOT="$T/memory" OC_CURATED_MEMORY_ROOT="$T/curated" \
+      OC_REFLUX_DIR="$T/reflux" OC_RESOURCE_ROOT="$T/resources" OC_REFLUX_SLUG=one-creator python3 - <<'PY' 2>&1
 import os, sys
 sys.path.insert(0, "brain-mcp")
 import _paths  # noqa: F401
@@ -198,7 +199,8 @@ EOF
 echo '{"fake":"hermes-ok"}'
 SH
   chmod +x "$T/bin/hermes"
-  HERMES_HOME="$HH" OC_HERMES_HOME="$HH" OC_MEMORY_ROOT="$HH/memory" OC_REFLUX_SLUG=one-creator python3 - <<'PY'
+  HERMES_HOME="$HH" OC_HERMES_HOME="$HH" OC_MEMORY_ROOT="$HH/memory" OC_REFLUX_DIR="$HH/memory/.reflux" \
+      OC_CURATED_MEMORY_ROOT="$HH/curated" OC_REFLUX_SLUG=one-creator python3 - <<'PY'
 import sys
 sys.path.insert(0, "brain-mcp")
 import _paths  # noqa: F401
@@ -208,7 +210,8 @@ reflux.deposit("Line-B e2e: procedural lesson should become a reviewed draft", r
 PY
   local out
   out="$(PATH="$T/bin:$PATH" HERMES_HOME="$HH" OC_HERMES_HOME="$HH" OC_BRAIN_MCP_DIR="$REPO_DIR/brain-mcp" \
-      OC_MEMORY_ROOT="$HH/memory" OC_REFLUX_TIMEOUT=30 OC_REFLUX_MAX_TURNS=3 \
+      OC_MEMORY_ROOT="$HH/memory" OC_REFLUX_DIR="$HH/memory/.reflux" OC_CURATED_MEMORY_ROOT="$HH/curated" \
+      OC_REFLUX_TIMEOUT=30 OC_REFLUX_MAX_TURNS=3 \
       python3 "$REPO_DIR/brain-mcp/offline/sourcing/oc-reflux-reflect.py" 2>&1)"
   local draft="$HH/projects/one-creator/.oc-team-drafts.json"
   local cand="$HH/projects/one-creator/.oc-candidates.json"

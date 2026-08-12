@@ -57,7 +57,7 @@ def main():
         with tempfile.TemporaryDirectory(prefix="oc-storage-backlog-seam-") as tmp:
             os.environ["OC_STORAGE_ROOT"] = tmp
             try:
-                wiring._wire_storage_custody(memory_space)
+                wiring.wire_storage_custody(memory_space)
             except StorageActivationError:
                 check("空卷即使显式设置也 fail-closed", True)
             else:
@@ -66,7 +66,7 @@ def main():
                                    source_digest="sha256:selftest")
             storage.activate_scope(storage.OC_CORE_SCOPE, mode="fresh",
                                    source_digest="sha256:selftest")
-            check("组装层接受显式 Storage cutover", wiring._wire_storage_custody(memory_space))
+            check("组装层接受显式 Storage cutover", wiring.wire_storage_custody(memory_space))
             check("Memory 空间报告由 Storage 托管", memory_space.storage_managed())
 
             backlog_backend.register_memory_space(

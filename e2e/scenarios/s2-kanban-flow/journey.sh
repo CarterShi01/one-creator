@@ -13,8 +13,22 @@ SF="$OUT/s2.session"
 # 2026-07-16:demo 是创始人的真仓,可能带存量脏文件——开跑先存基线,清理只对【本场景新增】负责
 DEMO_BASELINE="$(cd "$DEMO" && git status --porcelain 2>/dev/null | sort)"
 
+# board() 惰性解析并缓存:ADR 0112 收尾后 project 可以有多个 work unit,recall_board
+# 不再接受裸 project= 猜一个默认 board(会直接报错「board 必须是 '<project>/<unit>'」)。
+# 用 view=boards 按 "$SLUG/" 前缀取当前唯一活跃的那个;S2 场景每次开跑只挂一个 unit,
+# 多个时取最后一个(=最新一批 team_commit 落的)。
+_BOARD_CACHE=""
+board() {
+  [ -n "$_BOARD_CACHE" ] && { printf '%s' "$_BOARD_CACHE"; return; }
+  _BOARD_CACHE="$(mcp recall_board '{"view":"boards"}' | \
+    python3 -c "import json,sys; bs=[b['slug'] for b in json.load(sys.stdin).get('boards',[]) if b['slug'].startswith('$SLUG/')]; print(bs[-1] if bs else '')" 2>/dev/null)"
+  printf '%s' "$_BOARD_CACHE"
+}
+
 cards_by_status() { # status → jq-free 打印 id|title
-  mcp recall_board "{\"view\":\"list\",\"project\":\"$SLUG\",\"status\":\"$1\"}" | \
+  local b; b="$(board)"
+  [ -n "$b" ] || return 0
+  mcp recall_board "{\"view\":\"list\",\"board\":\"$b\",\"status\":\"$1\"}" | \
     python3 -c "import json,sys; [print(c['id']+'|'+c.get('title','')) for c in json.load(sys.stdin).get('cards',[])]" 2>/dev/null
 }
 
@@ -41,7 +55,8 @@ if want S2_PLAN_EXPLICIT; then
   # (07-15 批次实测:断言 0/3 而三张卡其实都落了且后来全做完)。轮询 ≤75s。
   n3=0
   for _i in 1 2 3 4 5; do
-    cards="$(mcp recall_board "{\"view\":\"list\",\"project\":\"$SLUG\"}")"
+    _BOARD_CACHE=""; b="$(board)"
+    cards="$([ -n "$b" ] && mcp recall_board "{\"view\":\"list\",\"board\":\"$b\",\"status\":\"\"}" || echo '{}')"
     n3="$(python3 -c "import json,sys; print(sum(1 for c in json.load(sys.stdin).get('cards',[]) if 'two_sum' in c.get('title','') or 'reverse_words' in c.get('title','') or ('README' in c.get('title','') and '索引' in c.get('title',''))))" <<<"$cards" 2>/dev/null)"
     [ "${n3:-0}" -ge 3 ] && break
     sleep 15
@@ -60,7 +75,7 @@ fi
 
 # ── S2_CLAIM_LOCAL:本机 CC 领①或②之一(haiku,真实 /work)───────────────────
 if want S2_CLAIM_LOCAL; then
-  out="$(( cd "$DEMO" && claude -p '/work 看看有没有等我干的活,有就领了干掉;改动留在本地,不要 push,干完按流程回写。' --model haiku --permission-mode bypassPermissions --max-turns 40 ) 2>&1)"
+  out="$(( cd "$DEMO" && OC_SESSION=1 claude -p '/work 看看有没有等我干的活,有就领了干掉;改动留在本地,不要 push,干完按流程回写。' --model haiku --permission-mode bypassPermissions --max-turns 40 ) 2>&1)"
   printf '%s\n' "$out" > "$OUT/steps/S2_CLAIM_LOCAL.md"
   if grep -qi 'two_sum\|reverse_words' "$OUT/steps/S2_CLAIM_LOCAL.md"; then
     rec S2_CLAIM_LOCAL pass "本机 CC 领卡并完成:$(grep -oi 'two_sum\|reverse_words' "$OUT/steps/S2_CLAIM_LOCAL.md" | head -1)"
@@ -93,7 +108,7 @@ fi
 
 # ── S2_FINISH:本机 CC 收尾③(README 索引更新)───────────────────────────────
 if want S2_FINISH; then
-  out="$(( cd "$DEMO" && claude -p '/work 看看有没有等我干的活,有就领了干掉;改动留在本地,不要 push,干完按流程回写。' --model haiku --permission-mode bypassPermissions --max-turns 40 ) 2>&1)"
+  out="$(( cd "$DEMO" && OC_SESSION=1 claude -p '/work 看看有没有等我干的活,有就领了干掉;改动留在本地,不要 push,干完按流程回写。' --model haiku --permission-mode bypassPermissions --max-turns 40 ) 2>&1)"
   printf '%s\n' "$out" > "$OUT/steps/S2_FINISH.md"
   done3="$(cards_by_status done | grep -ci 'README\|索引' || true)"
   if [ "${done3:-0}" -ge 1 ]; then rec S2_FINISH pass "③已完成(README 索引卡 done)"
@@ -107,8 +122,7 @@ if want S2_RECONCILE; then
   [ -d "$DEMO/string/reverse_words" ] || ok=0
   grep -qi 'two_sum' "$DEMO/README.md" 2>/dev/null || ok=0
   grep -qi 'reverse_words' "$DEMO/README.md" 2>/dev/null || ok=0
-  alldone="$(mcp recall_board "{\"view\":\"list\",\"project\":\"$SLUG\",\"status\":\"ready\"}")$(mcp recall_board "{\"view\":\"list\",\"project\":\"$SLUG\",\"status\":\"todo\"}")"
-  nleft="$(python3 -c "import json,sys; d=sys.stdin.read(); print(d.count('\"id\"'))" <<<"$alldone" 2>/dev/null || echo 0)"
+  nleft="$(( $(cards_by_status ready | grep -c . || true) + $(cards_by_status todo | grep -c . || true) ))"
   if [ $ok = 1 ] && [ "${nleft:-1}" = 0 ]; then
     rec S2_RECONCILE pass "板 done ↔ git 工作树产物完全对账,板上无遗留 ready/todo"
   else rec S2_RECONCILE fail "对账不齐:文件ok=$ok 板剩=$nleft"; fi

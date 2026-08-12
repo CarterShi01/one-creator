@@ -232,6 +232,14 @@ def reset():
 
 
 if __name__ == "__main__":
+    # 独立诊断入口(doctor.py `cmd:` 直调),不经 server.py 的 app 组装 —— 补同一条
+    # Storage 接线(ADR 0113 后 memory_space.root() 不再有 HERMES_HOME 兜底)。
+    _BRAIN_ROOT = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
+    if _BRAIN_ROOT not in sys.path:
+        sys.path.insert(0, _BRAIN_ROOT)
+    import _paths  # noqa: F401,E402
+    import storage_port  # noqa: E402
+    storage_port.wire_storage_custody(SPACE)
     picked = engine()
     print("engine:", picked.name)
     print("health:", picked.health())

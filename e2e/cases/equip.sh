@@ -256,7 +256,8 @@ for f in ("AGENTS.md","ruler.toml"):
     if not os.path.isfile(os.path.join(rd,f)): ok=False; msg.append(f"缺 .ruler/{f}")
 if ns and not os.path.isdir(os.path.join(rd,"skills")): ok=False; msg.append("缺 skills/")
 # self 后端 hermes → project 返回 0;codex ruler 后端 → 0(在场)/2(降级)
-if P.project(mf.manifest_for_scope(project="notebook-manager",hand="none"),"hermes")!=0: ok=False; msg.append("hermes self 应0")
+# hand 必须显式声明(ADR 0113 收尾:engine_for_hand 不再把 none 隐式映射到 hermes)
+if P.project(mf.manifest_for_scope(project="notebook-manager",hand="hermes"),"hermes")!=0: ok=False; msg.append("hermes self 应0")
 if P.project(m,"codex") not in (0,2): ok=False; msg.append("codex 应0/2")
 print("OK" if ok else "FAIL: "+"; ".join(msg))
 PY

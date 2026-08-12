@@ -57,7 +57,7 @@ def main():
                                    source_digest="sha256:core-seam")
             storage.activate_scope(storage.OC_CORE_SCOPE, mode="fresh",
                                    source_digest="sha256:core-seam")
-            wiring._wire_storage_custody(memory_space)
+            wiring.wire_storage_custody(memory_space)
 
             expected = {
                 "db": root / "state/tenants/carter/oc.db",

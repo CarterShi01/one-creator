@@ -113,6 +113,13 @@ def _selftest():
 
 if __name__ == "__main__":
     arg = (sys.argv[1] if len(sys.argv) > 1 else "--sweep")
+    if arg in ("--drift", "--sweep"):
+        # 独立诊断入口(doctor.py `cmd:` 直调),不经 server.py 的 app 组装 —— 补同一条
+        # Storage 接线(ADR 0113 后 projects_registry.root() 不再有 HERMES_HOME 兜底)。
+        # --selftest 走自己的隔离 OC_PROJECTS_ROOT,不接线(接了反而会盖过隔离根)。
+        import memory_space  # noqa: E402  (wire_storage_custody 的必选参数,本脚本不用它)
+        import storage_port  # noqa: E402
+        storage_port.wire_storage_custody(memory_space)
     if arg == "--drift":
         sys.exit(drift())
     if arg == "--sweep":
