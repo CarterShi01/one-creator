@@ -1,11 +1,14 @@
 #!/usr/bin/env python3
-"""brain-mcp · app/fixtures/make_fixture — 生成"满数据"样本快照,供前端离线开发与设计评估。
+"""brain-mcp - app/fixtures/make_fixture: generates a "fully populated" sample
+snapshot for frontend offline development and design review.
 
-**关键:它不是手写的 JSON。** 合成数据喂进**真实的** `egress` / `snapshot` 构造路径,
-所以样本永远不会和契约漂移——契约改了,重跑一次样本就跟着改;
-手写 JSON 则会悄悄过期,变成"照着假契约做出来的前端"。
+**Key point: this is not hand-written JSON.** The synthetic data is fed through
+the **real** `egress` / `snapshot` construction path, so the sample can never
+drift from the contract -- when the contract changes, re-running this once
+updates the sample with it. Hand-written JSON would silently go stale instead,
+producing a frontend built against a fake contract.
 
-用法:
+Usage:
     python3 brain-mcp/app/fixtures/make_fixture.py > brain-mcp/app/fixtures/populated.json
 """
 import datetime
@@ -22,7 +25,7 @@ def _now():
     return datetime.datetime.now().astimezone().replace(microsecond=0).isoformat()
 
 
-# ── 合成的 board_digest 产出(形状照 kanban_tools.board_digest 的真实返回)──────
+# -- Synthetic board_digest output (shaped after kanban_tools.board_digest's real return) --
 DIGEST = {
     "board": "one-creator",
     "cursor": 4821,
@@ -44,7 +47,8 @@ DIGEST = {
          "payload": {"need": "gateway 探头是死件,成本只能靠 hermes 那路"}},
         {"id": 4820, "card": 300, "kind": "completed", "created_at": "2026-07-25T02:01:00+08:00", "payload": None},
     ],
-    # 故意塞脏字段,验证白名单是【构造】而非过滤 —— 这些都不该出现在样本里
+    # Deliberately inject junk fields to verify the whitelist is *constructive*
+    # rather than a filter -- none of these should appear in the sample
     "text": "预渲染的中文大段,不该进快照",
 }
 
@@ -198,8 +202,10 @@ HEALTH = [
     ("notebook", "runtime", "knowledge", False, "ok", ""),
 ]
 
-# 只出项目维度(线 B 简报 §2 更正):profile 级策展快照 MEMORY.md/USER.md 不在本线范围,
-# 样本也不该带它们——否则样本和真实构造路径(adapters/memory.py)就漂移了。
+# Only emit the project dimension (correction from the Track B brief sec 2):
+# profile-level curated snapshots MEMORY.md/USER.md are out of scope for this
+# track, so the sample shouldn't carry them either -- otherwise it would drift
+# from the real construction path (adapters/memory.py).
 MEMORY = [{"slug": "one-creator", "bytes": 20481, "remote": False},
           {"slug": "monge-ai", "bytes": 3092, "remote": True}]
 NOTEBOOK = [{"name": "leverage-loop.md"}, {"name": "hermes-team-research.md"},
@@ -303,7 +309,7 @@ def build():
         "learning": {"memory": W.index(MEMORY), "notebook": W.index(NOTEBOOK)},
         "team": {"roster": W.index(ROSTER), "portal": W.team_portal(TEAM_PORTAL)},
         "records": W.records(RECORDS),
-        "opportunity": [],          # 裁决 A:样本里也必须是空的
+        "opportunity": [],          # Per decision A: must also be empty in the sample
     }
 
 
