@@ -1,17 +1,28 @@
-"""brain-mcp · projection/adapters/memory — 记忆只读适配器(FIELD-MAP §1.8)。
+"""brain-mcp - projection/adapters/memory: the read-only memory adapter
+(FIELD-MAP sec 1.8).
 
-真相源:**项目**记忆,经 `brain-mcp/domains/memory/memory_tools.py` 读。
+Source of truth: **project** memory, read through
+`brain-mcp/domains/memory/memory_tools.py`.
 
-⚠ **只调 `list_()`,绝不调 `read()`/`search()`。** 快照是 metadata-only(ADR 0062):
-**记忆正文永不进快照**。这里只出索引(名字/路径/时间)。
+Warning: **only ever call `list_()`, never `read()`/`search()`.** The
+snapshot is metadata-only: **memory body text never enters the
+snapshot.** This only emits an index (name/path/timestamp).
 
-⚠ **只出项目维度,不出 profile 维度**(线 B 简报 §2 更正):`memory_tools.list_()` 还会返回
-`global`(`MEMORY.md`/`USER.md`/`global-notes.md` 的文件名+字节数)——那是策展快照,不在本线范围,
-本模块**不取用它**,只投影 `projects`。
+Warning: **project dimension only, never the profile dimension**
+(correction from the Track B brief sec 2): `memory_tools.list_()` also
+returns `global` entries (filenames + byte counts for `MEMORY.md`/
+`USER.md`/`global-notes.md`) -- that's a curated snapshot, out of scope
+for this line of work, so this module deliberately **does not consume
+it** and projects only `projects`.
 
-这解掉一个表面上的矛盾:ADR 0063 说面板可以改 memory,而 0062 说快照不许带记忆正文——
-两者并存的方式是「**快照给索引,编辑走意图**」:你在面板上提交的是一条写意图(含新内容),
-私域校验后经既有写入路径应用;面板从不需要先把旧正文拉到公网。
+This resolves an apparent contradiction: one ADR says the panel can edit
+memory, while another says the snapshot must never carry memory body
+text -- the way both hold at once is "**the snapshot gives you the
+index, editing goes through intent**": what you submit from the panel
+is a write intent (containing the new content), which is validated in
+the private domain and applied through the existing write path; the
+panel never needs to first pull the old body text out to the public
+network.
 """
 import os
 
@@ -26,11 +37,14 @@ def _tools():
 
 
 def index(slug=None):
-    """记忆索引——**只有名字与大小,没有正文**。
+    """Memory index -- **names and sizes only, no body text**.
 
-    ⚠ **源不在 ≠ 源为空**:Storage Memory 根不存在时**抛错**,
-    让 probe 标 `ok:false`,而不是安静地返回空列表。
-    安静的空 = "以为在感知、其实探头死了"(ADR 0059 `gateway_scrape` 死件的同型)。
+    Warning: **source missing != source empty**: when the Storage
+    Memory root doesn't exist, this **raises**, so the probe reports
+    `ok:false` instead of silently returning an empty list.
+    A quiet empty list means "you think you're observing, but the probe
+    is actually dead" -- the same failure shape as the `gateway_scrape`
+    dead-probe incident.
     """
     M = _tools()
     res = M.list_(slug=slug) or {}
