@@ -1,22 +1,26 @@
 #!/usr/bin/env python3
-"""projector.py — 统一投影器(ADR 0036:Manifest → 各平台原生位)。
+"""The unified projector: Manifest → each platform's native slots.
 
-team 编译器的【后端/codegen 层】。唯一入口:project(manifest, engine)——只认 Manifest IR,
-不认它来自哪条线(profile / scope)。按 hands.yaml 的 projection.projector 分流:
-  · self  → OC 自投(Hermes=gen-profiles;CC 现行=project.sh/cc-adapter)。本器对 self 不重复投。
-  · ruler → 外部工具扇出(subagent+rules+skill+mcp)。在场则 ruler apply;缺则诚实 guard 降级(.ruler 草案)。
-            ruler 投不了的(plugin 装 / 权限收窄 / hook)→ self_supplement(bridge/<adapter>/apply.sh)。
+The team compiler's backend/codegen layer. One entry point, `project(manifest,
+engine)`, which knows only the Manifest IR and not which line produced it. It
+dispatches on hands.yaml's projection.projector:
+  · self  → OC projects it itself; this projector does not project self again
+  · ruler → fan out through the external tool (subagent + rules + skill + mcp).
+            Present → apply; absent → an honest guard degradation emitting a draft.
+            What ruler cannot project (plugin installs, permission narrowing, hooks)
+            goes to self_supplement.
 
-平台原生位 = hands.yaml 的 projection.content(单一真相源;加平台只填这一块)。
+The native slots are hands.yaml's projection.content, the single source of truth:
+adding a platform means filling in that block only.
 
 CLI:
-  python3 projector.py --plan <project> [role]        # 多引擎 dry-run 视图(每平台该有什么)
-  python3 projector.py --emit-ruler <project> [role]  # 生成 .ruler/ 草案到 .gen/ruler/<scope>/
-  python3 projector.py --apply <project> [role]       # 各 ruler 后端引擎:在场 apply,缺则 guard 降级
+  python3 projector.py --plan <project> [role]        # multi-engine dry-run view
+  python3 projector.py --emit-ruler <project> [role]  # emit a .ruler/ draft
+  python3 projector.py --apply <project> [role]       # apply where present, guard where not
   python3 projector.py --selftest
 
-⚠️ ruler 的 .ruler/ 精确 schema 属【前置核实清单】项,本适配标 DRAFT,真 apply 需先装 ruler 并对齐其文档。
-   Manifest 是权威可测产物;ruler 适配是 best-effort 草案(Phase 3 对齐后转真 apply)。
+The Manifest is the authoritative, testable artifact; the ruler adaptation is a
+best-effort draft until its schema is confirmed against ruler's own documentation.
 """
 import os
 import subprocess
@@ -25,15 +29,15 @@ import sys
 import yaml
 
 HERE = os.path.dirname(os.path.abspath(__file__))
-TEAM = HERE                                            # 向上找 team/(深度无关)
+TEAM = HERE                                            # walk up to team/, depth-independent
 while os.path.basename(TEAM) != "team" and TEAM != os.path.dirname(TEAM):
     TEAM = os.path.dirname(TEAM)
-for _s in ("model", "compile", "state"):           # materialize 各阶段供兄弟 import
+for _s in ("model", "compile", "state"):           # each materialize stage, for sibling imports
     sys.path.insert(0, os.path.join(TEAM, "materialize", _s))
-import roster_resolver as rres     # substrate(资源真相源)
-import manifest as mf       # 统一 Manifest IR
+import roster_resolver as rres     # the resource truth source
+import manifest as mf       # the unified Manifest IR
 
-ENGINES_F = os.path.join(TEAM, "core", "hands.yaml")     # ADR 0055:hands.yaml 迁 core/(声明层)
+ENGINES_F = os.path.join(TEAM, "core", "hands.yaml")     # hands.yaml lives in core/, the declaration layer
 GEN_RULER = os.path.join(TEAM, ".gen", "ruler")
 BRIDGE = HERE                                            # per-hand adapter = render/<adapter>/apply.sh
 
@@ -46,7 +50,7 @@ def _load(p, d=None):
     return yaml.safe_load(open(p, encoding="utf-8")) or (d if d is not None else {})
 
 
-# ─────────────────────── 引擎描述符(hands.yaml 单一真相源)───────────────────────
+# ─────────── Engine descriptors; hands.yaml is the single source ────────────
 def _engines_cfg():
     return _load(ENGINES_F, {}).get("hands", {}) or {}
 
@@ -56,27 +60,28 @@ def _projection(eng):
 
 
 def platform_targets(eng):
-    """该平台内容各格原生位 = hands.yaml projection.content;缺则 '?' 哨兵。"""
+    """This platform's native slot per content kind, from hands.yaml's
+    projection.content; a missing one yields a '?' sentinel."""
     content = _projection(eng).get("content")
     return dict(content) if isinstance(content, dict) and content else dict(_MISSING_TARGETS)
 
 
 def platform_backend(eng):
-    """投影后端(§4.5 可插拔):ruler(外部扇出)| self(OC 自投);缺省 self。"""
+    """The projection backend, pluggable: ruler (external fan-out) or self. Defaults to self."""
     return _projection(eng).get("projector") or "self"
 
 
 def platform_adapter(eng):
-    """该引擎的派发器平台简名(= bridge/<adapter>/apply.sh)。缺则用引擎键。"""
+    """This engine's dispatcher short name; falls back to the engine key."""
     return _projection(eng).get("adapter") or eng
 
 
 def platform_ruler_agent(eng):
-    """该引擎对应的 ruler agent id(claude/codex/cline/...);无 = 不能经 ruler 投。"""
+    """This engine's ruler agent id; absent means it cannot be projected through ruler."""
     return _projection(eng).get("ruler_agent")
 
 
-SKILLS_SRC = os.path.join(TEAM, "core", "skills")   # 本地自建 SKILL.md 源(ruler 可投;plugin skill 走 self_supplement)
+SKILLS_SRC = os.path.join(TEAM, "core", "skills")   # locally authored SKILL.md sources, projectable by ruler
 
 
 def active_engines(include_planned=False):
@@ -91,15 +96,16 @@ def ruler_available():
     try:
         r = subprocess.run(["npx", "--no-install", "ruler", "--version"],
                            capture_output=True, timeout=8)
-        return r.returncode == 0   # npx 非零退出(未装)不抛异常,必须查 returncode
+        return r.returncode == 0   # a non-zero exit does not raise, so check returncode
     except Exception:  # noqa: BLE001
         return False
 
 
-# ─────────────────────── 多引擎 dry-run 视图(--plan)───────────────────────
+# ─────────────────── Multi-engine dry-run view (--plan) ─────────────────────
 def plan(project, role=None, include_planned=True):
-    """生成多引擎 dry-run 视图:该 scope 下每个平台该有哪些 skill/tool + 原生目标 + 后端。
-    资源解析经 Manifest IR(scope 线);平台落点 = hands.yaml projection.content。"""
+    """A multi-engine dry-run view: which skills and tools each platform should have
+    under this scope, plus its native target and backend. Resources resolve through
+    the Manifest IR; the platform target comes from hands.yaml."""
     roster = rres.load_roster(os.path.join(TEAM, "core", "roster.yaml"))
     m = mf.manifest_for_scope(project=project, role=role, roster=roster)
     skills = mf.manifest_skills(m)
@@ -119,17 +125,19 @@ def plan(project, role=None, include_planned=True):
     return out
 
 
-# ─────────────────────── ruler 后端:Manifest → .ruler/ ───────────────────────
+# ────────────────── The ruler backend: Manifest → .ruler/ ───────────────────
 def _toml_str(s):
     return '"' + str(s).replace("\\", "\\\\").replace('"', '\\"') + '"'
 
 
 def emit_ruler(manifest, label=None):
-    """★Manifest → 真 .ruler/ 目录★(.gen/ruler/<label>/.ruler/,对齐 ruler 0.3 schema)。
-      · AGENTS.md            ← rules(profile 线带 SOUL 指针 + 路由串;scope 线带 scope 头)→ ruler 拼成 CLAUDE.md/AGENTS.md
-      · ruler.toml           ← [mcp_servers.<name>](http→url / stdio→command+args)→ ruler 投 .mcp.json
-      · skills/<n>/SKILL.md  ← 本地自建 skill(team/core/skills/<n>.md;plugin skill 不在此,走 self_supplement 装)
-    返回 (staging_dir, n_skills_projected, n_mcp)。staging_dir 含 .ruler/,供 `ruler apply --project-root`。"""
+    """Manifest → a real .ruler/ directory, aligned with ruler's schema:
+      · AGENTS.md            ← rules, which ruler assembles into CLAUDE.md/AGENTS.md
+      · ruler.toml           ← [mcp_servers.<name>], which ruler projects into .mcp.json
+      · skills/<n>/SKILL.md  ← locally authored skills; plugin skills go through
+                               self_supplement instead
+    Returns (staging_dir, n_skills_projected, n_mcp); staging_dir contains .ruler/
+    for `ruler apply --project-root`."""
     import shutil
     label = label or (manifest.get("target", {}).get("project") or "_global")
     stage = os.path.join(GEN_RULER, label)
@@ -140,7 +148,7 @@ def emit_ruler(manifest, label=None):
     mcp = manifest["resources"]["mcp"]
     ident = manifest.get("identity")
 
-    # AGENTS.md = rules(ruler 拼接 → 各平台 CLAUDE.md/AGENTS.md)
+    # AGENTS.md holds the rules; ruler assembles them per platform
     body = ["# OC capability projection", "",
             "<!-- generated by projector.py — OC team substrate. Do not edit by hand. -->", ""]
     if ident:
@@ -157,7 +165,7 @@ def emit_ruler(manifest, label=None):
         lines.append(f"[mcp_servers.{e['name']}]")
         if tr == "http":
             lines.append(f"url = {_toml_str(ep)}")
-        else:  # stdio / cli:命令式
+        else:  # stdio / cli: command form
             parts = ep.split()
             cmd = parts[0] if parts else ep
             args = parts[1:]
@@ -167,7 +175,8 @@ def emit_ruler(manifest, label=None):
         lines.append("")
     open(os.path.join(rdir, "ruler.toml"), "w", encoding="utf-8").write("\n".join(lines) + "\n")
 
-    # skills/<n>/SKILL.md — 本地自建 skill(已带 SKILL.md frontmatter);plugin skill 跳过(self_supplement 装)
+    # skills/<n>/SKILL.md: locally authored skills, which already carry frontmatter.
+    # Plugin skills are skipped; self_supplement installs them.
     projected = 0
     for s in skills:
         src = os.path.join(SKILLS_SRC, f"{s}.md")
@@ -180,32 +189,35 @@ def emit_ruler(manifest, label=None):
 
 
 def self_supplement(manifest, engine):
-    """ruler 投不了的【个性化 kind】真物化计划(ADR 0045 P4):经 materialize.py 按 (kind×hand) 派发。
-    今天 cc-plugin × claude-code 一格(claude plugin marketplace add + install,纯 CLI 零计费);
-    cc-workflow / codex-* 待真资源各加一格。返回 {kind: plan} 或 {}(无个性化资源 / 该手无物化器)。
-    执行 = `materialize.py --apply`(per-enable)或 bridge/<adapter>/apply.sh(批量)。"""
+    """The real materialization plan for hand-specific kinds ruler cannot project,
+    dispatched by (kind × hand). Returns {kind: plan}, or {} when there are no
+    hand-specific resources or that hand has no materializer."""
     try:
-        import plugins as mz   # (kind×hand) 物化器(原名 materialize.py;wave7 改名 plugins.py 后此处漏改)
-    except Exception:  # noqa: BLE001 — 物化器不可用 → 退化成空(不报错,纯 MCP 平台靠 ruler 即可当手)
+        import plugins as mz   # the (kind × hand) materializer
+    except Exception:  # noqa: BLE001  no materializer: degrade to empty rather than
+    # erroring — an MCP-only platform can be a hand through ruler alone
         return {}
     res = manifest.get("resources", {}) or {}
-    resources = {"cc-plugin": res.get("plugins", []) or []}   # manifest 复数键 plugins(P3 保留)→ cc-plugin 名单
+    resources = {"cc-plugin": res.get("plugins", []) or []}   # the manifest's plural key maps to the cc-plugin list
     return mz.materialize_plan(resources, engine, mz.load_marketplaces())
 
 
-# ─────────────────────── ★统一入口:project(manifest, engine)★ ───────────────────────
+# ────────────── The unified entry point: project(manifest, engine) ───────────
 def project(manifest, engine, dest=None):
-    """物化一个 Manifest 到一个引擎的原生位。后端 = hands.yaml projection.projector。
-    self → 本器不重复投(profile/worker 经 gen-profiles / cc-apply)。
-    ruler → emit 真 .ruler/;ruler apply --agents <id> --skills(dest 给=真投到 dest;无 dest=dry-run 预览);
-            缺 ruler / 无 ruler_agent → guard 降级 exit 2。plugin/权限/hook → self_supplement。"""
+    """Materialize one Manifest into one engine's native slots. The backend comes from
+    hands.yaml's projection.projector.
+    self  → this projector does not project again.
+    ruler → emit a real .ruler/ and apply it (with `dest` it really lands there;
+            without, it is a dry-run preview). Missing ruler or no ruler agent
+            degrades to a guard exit. Plugins, permissions and hooks go to
+            self_supplement."""
     import shutil
     backend = platform_backend(engine)
     label = manifest.get("target", {}).get("project") or "_global"
     if backend == "self":
         print(f"# {engine}: self 后端 → profile/worker 随 gen-profiles / cc-apply 物化(projector 不重复投)。")
         return 0
-    # ruler 后端
+    # ruler backend
     stage, ns, nt = emit_ruler(manifest, f"{label}.{engine}")
     agent = platform_ruler_agent(engine)
     supp = self_supplement(manifest, engine)
@@ -216,9 +228,9 @@ def project(manifest, engine, dest=None):
         for kind, plan in (supp or {}).items():
             print(f"  self_supplement[{kind}]: marketplace+{len(plan.get('marketplace_add', []))} "
                   f"install+{len(plan.get('install', []))}(materialize.py --apply 真装)")
-        return 2  # guard exit(非失败:未装外部工具的诚实降级)
+        return 2  # guard exit: not a failure, an honest degradation when the tool is absent
     root = dest or stage
-    if dest:                                   # 真投影:把 .ruler 放到目标根再 apply
+    if dest:                                   # real projection: place .ruler at the target root, then apply
         dst_ruler = os.path.join(dest, ".ruler")
         shutil.rmtree(dst_ruler, ignore_errors=True)
         shutil.copytree(os.path.join(stage, ".ruler"), dst_ruler)
@@ -237,8 +249,9 @@ def project(manifest, engine, dest=None):
 
 
 def apply(project_name, role=None, dest=None):
-    """装备线便捷入口:对每个 ruler 后端引擎,build manifest_for_scope → project()。
-    dest 给=真投到该目标根(项目工作目录);无 dest=dry-run 预览。self 后端引擎只标注。"""
+    """Convenience entry for the equipment line: for each ruler-backed engine, build the
+    scope manifest and project it. With `dest` it lands in that target root;
+    without, it is a dry-run preview. self-backed engines are only annotated."""
     engs = active_engines(include_planned=True)
     self_engs = [e for e in engs if platform_backend(e) == "self"]
     ruler_engs = [e for e in engs if platform_backend(e) == "ruler"]
@@ -257,8 +270,9 @@ def apply(project_name, role=None, dest=None):
 
 
 def conformance(dest=None):
-    """★Phase 3 conformance★:真把一个 scope manifest 经 ruler 投到临时 dest,断言到达
-    (CLAUDE.md 规则 + .mcp.json + .claude/skills 出现)。证"ruler 真能当投影后端"。"""
+    """Conformance: really project a scope manifest through ruler into a temp dest and
+    assert it arrived (the rules file, .mcp.json and the skills directory appear) —
+    proving ruler can serve as a projection backend."""
     import shutil
     import tempfile
     if not ruler_available():
@@ -296,7 +310,7 @@ def selftest():
         errs.append("plan(idea-factory) 不应含 notebook-gardening skill")
     if not cc1.get("tools"):
         errs.append("plan 应解析出 tools(全局 tool)")
-    if cc1.get("backend") != "ruler":   # ADR 0036:CC equip 线已 flip 到 ruler 后端
+    if cc1.get("backend") != "ruler":   # the CC equip line runs on the ruler backend
         errs.append(f"claude-code 后端应为 ruler,实为 {cc1.get('backend')!r}")
     if m1["platforms"].get("codex", {}).get("backend") != "ruler":
         errs.append("codex 后端应为 ruler")
@@ -307,7 +321,7 @@ def selftest():
         if not (((_engines_cfg().get(e) or {}).get("projection") or {}).get("content")):
             errs.append(f"hands.yaml {e} 缺 projection.content(加平台必填)")
 
-    # ★统一入口:project(manifest, engine)★ + 真 .ruler/ 产出
+    # the unified entry point plus a real .ruler/ output
     roster = rres.load_roster(os.path.join(TEAM, "core", "roster.yaml"))
     mprof = mf.manifest_for_profile(rres.role_by_name(roster, "dev"), roster)
     stage, ns, nt = emit_ruler(mprof, "selftest-dev")
@@ -318,14 +332,16 @@ def selftest():
         errs.append("emit_ruler 未产出 .ruler/AGENTS.md")
     if ns and not os.path.isdir(os.path.join(rdir, "skills")):
         errs.append("emit_ruler 未产出 .ruler/skills/")
-    # ruler/codex 后端:ruler 在场→dry-run rc=0;缺→guard rc=2(都不崩)
+    # ruler present → dry-run rc=0; absent → guard rc=2. Neither crashes.
     mc_cx = mf.manifest_for_scope(project="notebook-manager", hand="codex")
     rc = project(mc_cx, "codex")
     if rc not in (0, 2):
         errs.append(f"project(codex ruler 后端) 应 0(在场)/2(降级),实 {rc}")
 
-    # ★失明结构不变式★:equip/ruler 线只能投 capability catalog 里的资源;注册表绝不含 brain-mcp
-    # 板/特权工具(team_*/plan_commit/recall_board/board)→ ruler 投不出板权限。worker 失明面归 cc-apply(self)。
+    # Blindness structural invariant: the equip/ruler line can only project
+    # resources in the capability catalog, and the catalog never contains brain-mcp's
+    # board or privileged tools — so ruler cannot project board permissions. The
+    # worker's blind surface belongs to the self backend.
     _priv = [r["name"] for r in rres.load_resources().get("resources", [])
              if any(k in r["name"].lower() for k in ("team_", "plan_commit", "recall_board", "brain-mcp"))]
     if _priv:

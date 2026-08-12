@@ -1,18 +1,16 @@
 #!/usr/bin/env python3
-"""runner/oc_runner.py — `oc run` 的主体(ADR 0094 / docs/briefs/ocgo-runner-spec-and-plan.md)。
+"""The body of `oc run`.
 
-手侧 pull runner:循环 `work_next → work_context → ACP 执行 → work_signal`,让 runner
-消费 `/do` 落下的 ready DAG。`/next` 永远是人的注意力队列,runner 只是抢先消费
-不需要人的卡。**一卡一进程/会话,干完即退**;HITL 优先复用 ACP/Hermes approval/clarify,
-并持久投影到 Kanban card event。
+A hand-side pull runner: loop over work_next → work_context → execute → work_signal,
+consuming the ready DAG that planning laid down. The human queue stays the person's
+attention queue; the runner only consumes ahead of it the cards that need no person.
+One card, one process and session, exiting when done. HITL reuses the executor's own
+approval/clarify and is projected durably onto card events.
 
-只被 `oc run <verb>`(见 `team/materialize/client/oc` 的 `cmd_run`)以
-`exec python3 ~/.oc/runner/oc_runner.py "$@"` 调用——所有解析/HTTP/进程管理都在这一侧,
-shell 层只做薄转发。`OC_BRAIN` / `OC_TOKEN` 复用 `oc` 既有的解析优先级,由 `cmd_run`
-以 env 传入,这里不再另写一份。
-
-W0 范围:骨架 + 配置 + 只通知不起会话的循环 + `install`/`status`。
-W1 起补 Hermes ACP driver 与 Kanban HITL 投影;CLI 仅保留为 legacy/debug 插槽。
+Invoked only by `oc run <verb>`, so all parsing, HTTP and process management live
+here and the shell layer is a thin forwarder. `OC_BRAIN` / `OC_TOKEN` reuse `oc`'s
+existing resolution order and arrive through the environment rather than being
+re-resolved here.
 """
 from __future__ import annotations
 
@@ -24,7 +22,7 @@ import sys
 import time
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-import yaml  # noqa: E402 — `oc` 的 `_check_pydeps` 已经硬要求 pyyaml,不新增依赖
+import yaml  # noqa: E402  `oc` already requires pyyaml, so this adds no dependency
 
 from mcp_client import McpClient, McpError  # noqa: E402
 from drivers import hermes_acp  # noqa: E402
@@ -40,30 +38,33 @@ SELF_PATH = os.path.abspath(__file__)
 
 DEFAULT_CONFIG = {
     "enabled": False,
-    # 项目 → **这台机器上的工作目录**。
+    # project → the working directory *on this machine*.
     #
-    # ★ 2026-08-06:从 `[]`(只是项目名列表)改成 map。它同时表达两件事:
-    #   **我服务这些项目** + **它们在这台机器上的哪个目录**。
+    # A map rather than a list, because it states two things at once: which projects
+    # this hand serves, and where they are on this machine.
     #
-    # 为什么工作目录必须住在这里、不能从大脑查:registry 里确实有 `local_workdir`
-    # （Storage `project.registry`），但那份 registry 在**核心机**上，
-    # `one-creator` 的值是 `/one-creator`(容器路径)—— 对另一台机器上的手毫无用处。
-    # **项目→目录的映射天生是每台机器本地的。**
+    # The working directory has to live here rather than being queried from the
+    # brain: the registry does carry a workdir, but it is the core machine's — a
+    # container path, useless to a hand on another machine. A project → directory
+    # mapping is inherently per-machine.
     #
-    # 兼容:仍接受旧的 list 形态(见 `normalize_projects`),那时 workdir 未知 →
-    # 领得到卡但**执行时 blocked**,而不是在错的目录里干。
+    # The old list form is still accepted; the workdir is then unknown, so a card
+    # can be claimed but execution is blocked rather than running in the wrong
+    # directory.
     "projects": {},
     "engine": "hermes",
     "driver": "hermes-acp",
     "poll": {"idle_seconds": 30, "max_backoff_seconds": 300},
-    # `execute` = 领到就干;`notify` = 只提醒不执行(讨论稿的 W0 档,零风险试运行)。
-    # ★ 2026-08-06:`notify` 分支本来就在代码里,但**不在默认配置里、`status` 也不显示** ——
-    #   于是它对用户不可发现。配置面不许有隐藏键。
+    # `execute` runs what it claims; `notify` only announces (a zero-risk trial).
+    # The notify branch existed in the code but was in neither the default config nor
+    #   `status`, making it undiscoverable. A configuration surface may not have
+    #   hidden keys.
     "mode": "execute",
-    # 一次轮询最多领几张。**执行是串行的** —— 这个值限的是"一趟从共享队列里拿多少",
-    # 不是并行度。同一个人两只手同时在跑时,它决定一只手一次能吃掉多少。
-    # ★ 2026-08-06:此前叫 `concurrency`,而它**全仓没有任何一处引用** ——
-    #   声明了却没实现的配置比没有更糟:用户改它不会有任何效果,却以为改了。
+    # How many cards one poll may claim. Execution is serial, so this bounds how much
+    # a hand takes from the shared queue per pass, not how much it runs at once.
+    # It must not be named for a behaviour it does not have: a configuration key that
+    #   is declared but unimplemented is worse than none, because changing it does
+    #   nothing while the user believes it did.
     "max_cards_per_poll": 1,
     "limits": {"weekly_session_minutes": 600},
     "runlog": {"dir": "~/.oc/runlogs", "keep_days": 30, "push": False},
@@ -89,14 +90,15 @@ SUPPORTED_DRIVERS = {"hermes-acp"}
 FUTURE_DRIVERS = {"claude-code-acp", "codex-acp"}
 
 
-# ── 配置 ─────────────────────────────────────────────────────────────────────
+# ── Configuration ───────────────────────────────────────────────────────────
 
 def normalize_projects(raw):
-    """`projects` 归一成 `{slug: workdir|None}`。
+    """Normalize `projects` into `{slug: workdir|None}`.
 
-    接受三种写法(旧配置不许因为升级而静默失效):
-        {"a": "/path", "b": "/path"}   → 原样
-        ["a", "b"]                     → {"a": None, "b": None}(领得到,执行时 blocked)
+    Three spellings are accepted, so an older config never fails silently on upgrade:
+        {"a": "/path", "b": "/path"}   → unchanged
+        ["a", "b"]                     → {"a": None, "b": None}: claimable, blocked
+                                          at execution
         "a"                            → {"a": None}
     """
     if isinstance(raw, dict):
@@ -109,19 +111,21 @@ def normalize_projects(raw):
 
 
 def workdir_for(cfg, project):
-    """这张卡该在哪个目录里干。**查不到就是 None,绝不回落。**
+    """Which directory this card is worked in. Unknown returns None and never falls back.
 
-    回落到"配置里的第一个项目"或"当前目录"= **在错的项目里改代码**,
-    比不干活坏得多。所以调用方拿到 None 一律 blocked 并说清楚。
+    Falling back to the first configured project or the current directory means
+    editing code in the wrong project, which is far worse than not working at all. A
+    caller receiving None blocks and says why.
     """
     got = (cfg.get("projects") or {}).get(str(project or ""))
     return os.path.abspath(os.path.expanduser(got)) if got else None
 
 
 def load_config(path=CONFIG_PATH):
-    """读 `~/.oc/runner.yaml`;缺文件按全默认(`enabled: false`)算——不在这里代写,
-    落盘默认值是装机(`apply.sh`)的职责,读配置的函数不该有写盘副作用。"""
-    cfg = json.loads(json.dumps(DEFAULT_CONFIG))  # 深拷贝,不共享嵌套 dict
+    """Read `~/.oc/runner.yaml`; a missing file means all defaults (`enabled: false`).
+    Nothing is written here — persisting defaults is the installer's job, and a
+    config reader must have no write side effects."""
+    cfg = json.loads(json.dumps(DEFAULT_CONFIG))  # deep copy: never share the nested dicts
     if os.path.isfile(path):
         with open(path, encoding="utf-8") as f:
             loaded = yaml.safe_load(f) or {}
@@ -134,10 +138,10 @@ def load_config(path=CONFIG_PATH):
     return cfg
 
 
-# ── legacy CLI driver 计费闸 ─────────────────────────────────────────────────
+# ── Billing gate for the legacy CLI driver ──────────────────────────────────
 
 def assert_legacy_cli_env(cfg):
-    """ADR 0094 后默认 driver 是 hermes-acp;ANTHROPIC_API_KEY 只对 legacy CLI 路径有意义。"""
+    """The default driver is the ACP one; an API key matters only on the legacy CLI path."""
     if cfg.get("driver") == "cli" and os.environ.get("ANTHROPIC_API_KEY"):
         sys.exit(
             "✗ 检测到 ANTHROPIC_API_KEY —— legacy CLI driver 可能触发非预期计费。"
@@ -145,11 +149,12 @@ def assert_legacy_cli_env(cfg):
         )
 
 
-# ── MCP 客户端 / 本地状态 ────────────────────────────────────────────────────
+# ── MCP client and local state ──────────────────────────────────────────────
 
 def _load_env_file():
-    """`oc run install` 落的 `~/.oc/runner.env`(0600,KEY=VALUE)——systemd/计划任务
-    不继承交互 shell 的 env,得有个持久点。当前进程 env 已经有的值优先(不覆盖)。"""
+    """The `~/.oc/runner.env` the installer writes (0600, KEY=VALUE). A service or
+    scheduled task does not inherit an interactive shell's environment, so there has
+    to be a persistent point. Values already in this process's environment win."""
     if not os.path.isfile(ENV_PATH):
         return
     with open(ENV_PATH, encoding="utf-8") as f:
@@ -188,11 +193,11 @@ def _write_state(state):
     os.replace(tmp, STATE_PATH)
 
 
-# ── 通知(W0:只通知,不起会话)──────────────────────────────────────────────
+# ── Notification ────────────────────────────────────────────────────────────
 
 def _desktop_notify(title, body):
-    """尽力而为的桌面通知;拿不到通知后端就静默跳过——runlog/stdout 才是保底
-    (`oc run status` 与终端输出永远够用,桌面弹窗只是锦上添花)。"""
+    """Best-effort desktop notification, silently skipped when no backend is available:
+    the run log and stdout are the floor, and a popup is a bonus."""
     system = platform.system()
     try:
         if system == "Linux" and _has("notify-send"):
@@ -205,7 +210,7 @@ def _desktop_notify(title, body):
                 "[Windows.UI.Notifications.ToastNotificationManager, Windows.UI.Notifications, "
                 "ContentType = WindowsRuntime] | Out-Null"
             )
-            # 尽力而为:多数精简 Windows 环境没装 BurntToast 模块,失败就静默降级到 stdout。
+            # best effort: most minimal environments lack the toast module, so fall back to stdout
             subprocess.run(
                 ["powershell", "-NoProfile", "-Command",
                  f'{ps}; Write-Output "{title}: {body}"'],
@@ -227,7 +232,7 @@ def notify(card, prefix="有一张卡在等你"):
     print(f"[oc run] {title} — {body}")
 
 
-# ── 循环 ─────────────────────────────────────────────────────────────────────
+# ── Loop ────────────────────────────────────────────────────────────────────
 
 class Backoff:
     def __init__(self, idle_seconds, max_seconds):
@@ -236,8 +241,9 @@ class Backoff:
         self._current = idle_seconds
 
     def next(self, had_work):
-        """有活干过 → 退避重置到基础间隔(活多的时候贴身跟);连续空转 → 指数退避到上限,
-        别在空队列上一直打 30s 一次的高频 poll。"""
+        """Work done resets the backoff to the base interval, so a busy queue is followed
+        closely; consecutive empty passes back off exponentially to a cap rather than
+        polling an empty queue at high frequency."""
         if had_work:
             self._current = self.idle_seconds
         else:
@@ -246,8 +252,8 @@ class Backoff:
 
 
 def _log_response_notes(resp, project):
-    """brief §11 的坑:`truncated`/`failed_boards`/`unattributed` 静默出现时会表现成
-    "没活了"——一律写出来,别吞。"""
+    """`truncated` / `failed_boards` / `unattributed` appearing silently look exactly like
+    "no work left", so always print them and never swallow them."""
     if resp.get("failed_boards"):
         print(f"[oc run] {project or '(默认项目)'}: 坏板 {resp['failed_boards']}")
     if resp.get("truncated"):
@@ -349,10 +355,10 @@ def _run_card(cfg, mcp, card, project):
     if driver not in SUPPORTED_DRIVERS:
         reason = "runner.driver_unsupported:%s" % (driver or "(missing)")
         return _signal_runner_blocked(mcp, card, reason)
-    # ★ 执行落点由**卡**决定,不由执行体决定(2026-08-06)。
-    #   卡自带 `project`(brain 侧从 board → WorkItem → project_ref 接上),
-    #   这里查它在**这台机器**上的目录。查不到就 blocked ——
-    #   **在错的项目目录里改代码,比不干活坏得多。**
+    # The card decides where execution lands, not the executor. The card carries its
+    #   project, and this looks up that project's directory on this machine. Unknown
+    #   means blocked: editing code in the wrong project directory is far worse than
+    #   not working.
     workdir = workdir_for(cfg, card.get("project"))
     if not workdir:
         return _signal_runner_blocked(
@@ -400,8 +406,9 @@ def loop(cfg, mcp, *, once=False):
             _log_response_notes(resp, project)
             if resp.get("principal"):
                 state["principal"] = resp["principal"]
-            # ★ 预算限的是**执行**,不是通知 —— 通知本来就该把在等的全说出来
-            #   (只报一张会让人以为只有一张,那是漏报)。
+            # The budget bounds execution, not notification: a notification should
+            #   name everything waiting, since reporting one makes a person believe
+            #   there is one.
             budget = max(1, int(cfg.get("max_cards_per_poll") or 1))
             executed = 0
             for card in resp.get("awaiting") or []:
@@ -411,11 +418,11 @@ def loop(cfg, mcp, *, once=False):
                 seen.add(key)
                 had_work = True
                 if cfg.get("mode") == "notify" or not cfg.get("driver"):
-                    # W0 档:只提醒,不起任何执行。零风险试运行用。
+                    # notify mode: announce only, start nothing. A zero-risk trial.
                     notify(card)
                     continue
                 if executed >= budget:
-                    continue          # 这一趟的执行额度用完了,下一轮再领
+                    continue          # this pass's execution budget is spent; claim again next round
                 executed += 1
                 if _budget_exceeded(cfg, state):
                     reason = "runner.budget_exceeded:weekly_session_minutes=%s" % (
@@ -439,7 +446,7 @@ def loop(cfg, mcp, *, once=False):
         time.sleep(backoff.next(had_work))
 
 
-# ── 动词 ─────────────────────────────────────────────────────────────────────
+# ── Verbs ───────────────────────────────────────────────────────────────────
 
 def cmd_start(_args):
     cfg = load_config()
@@ -449,7 +456,7 @@ def cmd_start(_args):
     assert_legacy_cli_env(cfg)
     mcp = build_mcp_client()
     loop(cfg, mcp)
-    return 0  # pragma: no cover — loop() 是无限循环,正常不会走到这
+    return 0  # pragma: no cover  loop() runs forever, so this is unreachable
 
 
 def cmd_once(_args):
@@ -489,8 +496,8 @@ def _install_systemd():
 
 
 def _install_windows():
-    """Windows 计划任务——用一个小 launcher 脚本包一层(Task Scheduler 没有
-    `EnvironmentFile=` 这种一等公民,得靠 launcher 自己 source env 文件)。"""
+    """The Windows scheduled task, wrapped in a small launcher script: Task Scheduler has
+    no first-class `EnvironmentFile=`, so the launcher sources the env file itself."""
     launcher_path = os.path.join(RUNNER_DIR, "run.ps1")
     launcher = (
         "# oc run 的 Windows launcher —— 由 `oc run install` 生成,source runner.env 后拉起 python。\n"
@@ -521,8 +528,10 @@ def _install_windows():
 
 
 def _persist_env():
-    """把当前 shell 已解析好的 OC_BRAIN/OC_TOKEN/OC_HAND 快照进 `~/.oc/runner.env`——
-    systemd/计划任务没有交互 shell 的 env,得有个持久点供以后每次开机读。0600:装的是准入 token。"""
+    """Snapshot the already-resolved OC_BRAIN/OC_TOKEN/OC_HAND into `~/.oc/runner.env`: a
+    service or scheduled task has no interactive shell environment and needs a
+    persistent point to read at boot. Mode 0600, because it holds an admission
+    token."""
     os.makedirs(OC_DIR, exist_ok=True)
     lines = []
     for key in ("OC_BRAIN", "OC_TOKEN", "OC_HAND"):

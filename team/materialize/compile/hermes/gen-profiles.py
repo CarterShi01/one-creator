@@ -1,21 +1,25 @@
 #!/usr/bin/env python3
-"""gen-profiles.py — 从 roster v2 物化 NATIVE Hermes profile 分发样板(ADR 0034 元模型 v2)。
+"""Materialize the native profile distribution templates from the roster.
 
-v2 起:roster 是中立顶点,资源经 selector 绑定+编译期压平(roster_resolver.resolve_resources);
-role 能力面是 A2A-native descriptor,这里渲染成两份投影:
-  · profile.yaml.description  = render_hermes_description(descriptor)  ← Hermes Role 发现/启动面
-  · .gen/agent-cards/<role>.json = render_agent_card(...)             ← A2A 对外名片(导出=恒等)
+The roster is the neutral vertex; resources bind through selectors and are
+flattened at compile time. A role's capability surface is an A2A-native descriptor
+rendered into two projections: the profile's `description` (the discovery and
+startup surface) and the agent card (the outward-facing card; export is identity).
 
-每个角色产出 .gen/profiles/<role>/:
-  · SOUL.md             ← roles/<role>.md
-  · profile.yaml        ← name + description(渲染串)+ external_bridge marker
-  · config.overrides.yaml ← model + toolsets(resolved)+ agent.disabled_toolsets + mcp_servers(resolved→capability catalog 端点)
-  · distribution.yaml   ← native manifest
-  · resources.json      ← 压平后的 {skills,mcp,plugins,toolsets}(install-team / cc-adapter 消费,不再 re-parse roster)
-另:.gen/roles.tsv(name|hand,install-team 角色清单)· .gen/agent-cards/<role>.json
+Per role, into .gen/profiles/<role>/:
+  · SOUL.md               ← roles/<role>.md
+  · profile.yaml          ← name + description + the external-bridge marker
+  · config.overrides.yaml ← model, resolved toolsets, disabled toolsets, and
+                            mcp_servers resolved to capability-catalog endpoints
+  · distribution.yaml     ← the native manifest
+  · resources.json        ← the flattened resources, so consumers never re-parse the
+                            roster
+Plus .gen/roles.tsv and .gen/agent-cards/<role>.json.
 
-`hand: hermes` 是 resident-capable profile；其他 Hand 的 profile 是跨 Hand 投影描述。可重跑(从头重建 .gen/)。
-用法:python3 gen-profiles.py [<roster.yaml>]   # 默认 team/roster.yaml
+A `hand: hermes` profile is resident-capable; other hands' profiles are
+cross-hand projection descriptions. Re-runnable: .gen/ is rebuilt from scratch.
+
+Usage: python3 gen-profiles.py [<roster.yaml>]
 """
 import json
 import os
@@ -24,13 +28,13 @@ import sys
 
 import yaml
 
-TEAM = os.path.dirname(os.path.abspath(__file__))      # 向上找 team/(深度无关:render/hermes/ 下)
+TEAM = os.path.dirname(os.path.abspath(__file__))      # walk up to team/, depth-independent
 while os.path.basename(TEAM) != "team" and TEAM != os.path.dirname(TEAM):
     TEAM = os.path.dirname(TEAM)
 for _s in ("model", "compile", "state"):
     sys.path.insert(0, os.path.join(TEAM, "materialize", _s))
 import roster_resolver as rres
-import manifest as mf   # ADR 0036:统一 Manifest IR(profile 线生产者)
+import manifest as mf   # the unified Manifest IR; this file is the profile line's producer
 
 GEN_ROOT = os.environ.get("OC_TEAM_GEN_DIR") or os.path.join(TEAM, ".gen")
 GEN = os.path.join(GEN_ROOT, "profiles")
@@ -45,19 +49,22 @@ DIST_TMPL = {
 }
 
 
-# ADR 0060:gateway 可聚合的 http leaf MCP,手侧 URL 改写成 per-profile 网关路由
-# (手经 agentgateway 收窄+聚合视图消费,不再直连 upstream;凭证集中网关、进 ADR 0059
-# 用量账本)。名单/host/port 单一真相源 = roster_resolver(CC 侧 install-team 5d 同源消费)。
+# For an http leaf MCP the gateway can aggregate, the hand-side URL is rewritten to
+# a per-profile gateway route: the hand consumes a narrowed, aggregated view instead
+# of the upstream directly, credentials stay at the gateway, and usage lands in the
+# ledger. The list, host and port have one source in roster_resolver.
 def _mcp_cfg(t, name=None, role=None, n_http=1):
-    """capability catalog 端点 → Hermes profile config.yaml 的 mcp_servers 条目。
-    Hermes 按 transport 分:stdio = command + args(端点是命令串,空格切分);
-    http/streamable = url;sse = url + transport: sse(见 vendor mcp_tool.py / native-mcp.md)。
-    旧实现无脑写 url,stdio 会当 URL 解析失败 → 这里按 transport 正确投影。"""
+    """A capability-catalog endpoint → an mcp_servers entry in the profile config.
+
+    The runtime splits by transport: stdio takes command + args (the endpoint is a
+    command string, split on spaces), http/streamable takes a url, and sse takes a
+    url plus `transport: sse`. Writing a url unconditionally makes a stdio entry fail
+    to parse as a URL, so this projects per transport."""
     ep = (t.get("endpoint") or "").strip()
     if t.get("transport") == "stdio":
         parts = ep.split()
         return {"command": parts[0], "args": parts[1:]} if len(parts) > 1 else {"command": ep}
-    # ADR 0060 灰度:改道的 http leaf → 手连网关路由(单/多 leaf 路径规则见 rres.gateway_route_path),不写 upstream。
+    # a rerouted http leaf points the hand at the gateway route, never the upstream
     if role and name in rres.GATEWAY_ROUTED and t.get("transport") == "http":
         return {"url": rres.gateway_url(role, name, n_http)}
     cfg = {"url": ep}
@@ -67,8 +74,9 @@ def _mcp_cfg(t, name=None, role=None, n_http=1):
 
 
 def tier0_shelf(resources, hand):
-    """tier-0 共享货架(ADR 0051):labels.tier==0 且 hand∈{'*',该手} 的资源,按 kind 分组排序。
-    纯函数(可 selftest)。语义:装手全局作用域、供 profile-less 裸用、★不进任何 per-role profile。"""
+    """The tier-0 shared shelf: resources with tier 0 whose hand label is '*' or this
+    hand, grouped by kind. A pure function. Semantics: installed at the hand's global
+    scope for profile-less use, and never part of any per-role profile."""
     KIND2KEY = {"skill": "skills", "mcp": "mcp", "cc-plugin": "plugins"}
     shelf = {"skills": [], "mcp": [], "plugins": []}
     for x in resources:
@@ -84,10 +92,11 @@ def tier0_shelf(resources, hand):
 def main(roster_path=None):
     roster = rres.load_roster(roster_path or os.path.join(TEAM, "core", "roster.yaml"))
     defaults = roster.get("defaults", {}) or {}
-    tools = rres.tools_view()   # ADR 0036:派生自 capability catalog(取代 tools.yaml 端点表)
+    tools = rres.tools_view()   # derived from the capability catalog
     reg = rres.load_resources()
-    # Hermes Hand 角色 toolset 收窄:源 = compile/hermes/toolset-policy.yaml(镜像 CC tool-policy;hand-specific
-    #   收窄归 adapter,不进中立 roster —— flat-artifact-kinds)。role → 禁用 toolset 列表;未列 = 不禁用。
+    # Toolset narrowing for this hand's roles comes from the hand's own policy file:
+    #   hand-specific narrowing belongs to the adapter and never enters the neutral
+    #   roster. role → disabled toolsets; unlisted means nothing disabled.
     _tp = os.path.join(TEAM, "materialize", "compile", "hermes", "toolset-policy.yaml")
     toolset_policy = ((yaml.safe_load(open(_tp, encoding="utf-8")) or {}).get("roles", {})
                       if os.path.isfile(_tp) else {})
@@ -98,17 +107,17 @@ def main(roster_path=None):
     os.makedirs(CARDS, exist_ok=True)
 
     n = ext = 0
-    rows = []  # name|hand —— install-team 角色清单真相源
+    rows = []  # name|hand: the installer's role list truth source
     for r in roster.get("roles", []):
         role = r.get("name")
         soul_src = os.path.join(TEAM, "core", "roles", f"{role}.md")
         if not role or not os.path.isfile(soul_src):
             continue
 
-        # ADR 0036:经 Manifest IR 物化(gen-profiles = profile 线的 self/Hermes 渲染器)。
+        # materialized through the Manifest IR; this file is the profile line's self renderer
         m = mf.manifest_for_profile(r, roster, reg)
         ident = m["identity"]
-        labels = rres.effective_labels(r, defaults)    # tier 给 roles.tsv
+        labels = rres.effective_labels(r, defaults)    # tier goes into roles.tsv
         hand = m["target"]["hand"]
         is_external = ident["external_bridge"]
         res = {"skill": m["resources"]["skills"], "mcp": mf.manifest_mcp_names(m),
@@ -122,7 +131,7 @@ def main(roster_path=None):
         soul = open(soul_src, encoding="utf-8").read().rstrip() + "\n"
         open(os.path.join(d, "SOUL.md"), "w", encoding="utf-8").write(soul)
 
-        # profile.yaml — ★路由面(render_hermes_description 的投影)
+        # profile.yaml: the routing surface, a projection of the rendered description
         prof = {
             "name": role,
             "description": desc,
@@ -132,28 +141,30 @@ def main(roster_path=None):
         with open(os.path.join(d, "profile.yaml"), "w", encoding="utf-8") as f:
             yaml.safe_dump(prof, f, allow_unicode=True, sort_keys=False)
 
-        # config overrides(install-team merge 进 native config.yaml)
-        # disabled_toolsets 源 = toolset-policy.yaml(按角色名;未列=不禁用),非 roster 字段(已移出中立 roster)。
+        # Config overrides, merged into the native config by the installer.
+        # disabled_toolsets comes from the hand's policy file by role name (unlisted
+        # means nothing disabled) and is not a roster field.
         _disabled = list(toolset_policy.get(role) or [])
-        # Hermes Provider 可以保留上游原生能力，但 OC Role 不得获得第二份
-        # Card/DAG authority。统一在投影器禁用，避免新增 Role 忘记单独配置。
+        # The provider may keep its upstream native capabilities, but an OC Role must
+        # not gain a second Card/DAG authority. Disabled here in the projector so
+        # adding a Role cannot forget to configure it.
         if hand == "hermes":
             _disabled = sorted(set(_disabled + ["kanban"]))
-        # ADR 0060:该 profile bound 的 http leaf 总数(决定网关路径形状:1→/<role>,≥2→/<role>/<leaf>)
+        # this profile's bound http leaf count, which decides the gateway path shape
         _nhttp = sum(1 for _m in res["mcp"] if _m in tools and tools[_m].get("transport") == "http")
         _mcp = {name: _mcp_cfg(tools[name], name, role, _nhttp) for name in res["mcp"] if name in tools}
         cfg = {"model": {"default": ident["model"]}}
-        # ★mcp_servers 非空才写(同下面 toolsets 的「零工具陷阱」)。install-team 合并这个键用的是
-        #   **整体替换**(`cfg['mcp_servers'] = ov['mcp_servers']`),不是 merge —— 写出空映射会把
-        #   profile 原生 config.yaml 里的 mcp_servers **整个抹掉**。未绑 mcp 的角色(project-learner /
-        #   cto / 各 notebook-* 等)要的就是一个**普通 hermes profile**,外部经 `hermes -p <role> chat`
-        #   命令行驱动,不需要也不该由本器去动它的 mcp 面。
+        # Write mcp_servers only when non-empty. The installer merges this key by
+        #   whole replacement, not by merge, so emitting an empty mapping erases the
+        #   profile's native mcp_servers entirely. A role that binds no mcp wants an
+        #   ordinary profile driven from the command line, and this generator should
+        #   not touch its mcp surface at all.
         if _mcp:
             cfg["mcp_servers"] = _mcp
-        if _disabled:                       # 非空才写(未列角色省略 agent.disabled_toolsets)
+        if _disabled:                       # write only when non-empty
             cfg["agent"] = {"disabled_toolsets": _disabled}
-        # ★toolsets 非空才写(规则#3 全开)；空列表 = 规则#1「只给列的」= 零工具陷阱 → 省略 key。
-        # kind 收敛后 res["toolset"] 恒空(toolset 已非资源 kind),此处天然不写。
+        # Write toolsets only when non-empty. An empty list means "only what is
+        # listed", which is a zero-tool trap, so the key is omitted instead.
         if res.get("toolset"):
             cfg["toolsets"] = res["toolset"]
         with open(os.path.join(d, "config.overrides.yaml"), "w", encoding="utf-8") as f:
@@ -164,12 +175,12 @@ def main(roster_path=None):
         with open(os.path.join(d, "distribution.yaml"), "w", encoding="utf-8") as f:
             yaml.safe_dump(dist, f, allow_unicode=True, sort_keys=False)
 
-        # resources.json — 压平资源(install-team/cc-adapter 消费,不再 re-parse roster)
+        # resources.json: the flattened resources, so consumers never re-parse the roster
         with open(os.path.join(d, "resources.json"), "w", encoding="utf-8") as f:
             json.dump({"skills": res["skill"], "plugins": res["cc-plugin"], "mcp": res["mcp"], "toolsets": res["toolset"]},
                       f, ensure_ascii=False, indent=2)
 
-        # A2A Agent Card(对外名片,导出=恒等;= manifest.identity.agent_card)
+        # the A2A agent card: the outward-facing card, export is identity
         card = ident["agent_card"]
         with open(os.path.join(CARDS, f"{role}.json"), "w", encoding="utf-8") as f:
             json.dump(card, f, ensure_ascii=False, indent=2)
@@ -181,9 +192,10 @@ def main(roster_path=None):
     with open(os.path.join(os.path.dirname(GEN), "roles.tsv"), "w", encoding="utf-8") as f:
         f.write("\n".join(rows) + ("\n" if rows else ""))
 
-    # tier-0 共享货架(ADR 0051):per-hand 的全局默认资源,装【手全局作用域】(CC ~/.claude/ 等),
-    # 供手【裸用(无 profile)】时有默认 skill/mcp/plugin。★不进任何 per-role profile(那是 tier>0 经 bind);
-    # 这里只算"每只手的货架"清单 → install-team/apply 据此装到手全局 dir。命中 = labels.tier==0 且 hand∈{'*',该手}。
+    # The tier-0 shared shelf: per-hand global defaults installed at the hand's
+    # global scope, so a hand used bare (with no profile) still has default
+    # skills/mcp/plugins. Never part of a per-role profile — those come from binds at
+    # tier > 0. This only computes each hand's shelf list for the installer.
     HANDS_GEN = os.path.join(os.path.dirname(GEN), "hands")
     if os.path.isdir(HANDS_GEN):
         shutil.rmtree(HANDS_GEN)
@@ -208,20 +220,21 @@ def _selftest():
     R = [
         {"name": "all-skill", "labels": {"kind": "skill", "hand": "*", "tier": 0}},
         {"name": "cc-mcp", "labels": {"kind": "mcp", "hand": "claude-code", "tier": 0}},
-        {"name": "bound-skill", "labels": {"kind": "skill", "hand": "*"}},  # tier 未设 → 不进货架(经 bind)
+        {"name": "bound-skill", "labels": {"kind": "skill", "hand": "*"}},  # no tier: not on the shelf, it comes through a bind
     ]
     assert tier0_shelf(R, "claude-code") == {"skills": ["all-skill"], "mcp": ["cc-mcp"], "plugins": []}
     assert tier0_shelf(R, "codex") == {"skills": ["all-skill"], "mcp": [], "plugins": []}
     assert tier0_shelf(R, "hermes") == {"skills": ["all-skill"], "mcp": [], "plugins": []}
     print("✓ tier0_shelf:hand=* 进所有手 · hand=cc 只进 cc · 非 tier:0 不进货架(ADR 0051)")
 
-    # ── ADR 0060:gateway 路由改写 + 两生成器同源(名单/host/port/路径规则 真相源=roster_resolver)──
+    # ── Gateway route rewriting, with both generators sharing one source ──
     LARK = {"transport": "http", "endpoint": "http://lark-mcp:3000/mcp"}
-    # 单 http leaf 的 profile → /<profile>/mcp(兼容既有消费者)
+    # one http leaf → /<profile>/mcp, keeping existing consumers working
     assert _mcp_cfg(LARK, "lark", "info-interaction-officer", 1) == \
         {"url": rres.gateway_url("info-interaction-officer")}
     assert rres.gateway_url("info-interaction-officer").endswith("/info-interaction-officer/mcp")
-    # ≥2 个 http leaf → /<profile>/<leaf>/mcp(per-leaf 单 target;多 target=工具名强制前缀=键漂移,实证 47 工具全带前缀)
+    # two or more → /<profile>/<leaf>/mcp, each route single-target; several targets
+    # force a tool-name prefix and drift every key
     assert _mcp_cfg(LARK, "lark", "frontend", 2) == \
         {"url": f"http://{rres.GATEWAY_HOST}:{rres.GATEWAY_PORT}/frontend/lark/mcp"}
     # 名单外 → 保持直连 upstream(灰度不外溢到没验证过的 http leaf)

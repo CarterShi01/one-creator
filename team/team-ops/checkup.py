@@ -1,35 +1,39 @@
 #!/usr/bin/env python3
-"""checkup.py — team-ops 的机械脊柱:一键团队体检(STEWARDSHIP.md 的 Phase-0 + 传感器)。
+"""The mechanical spine of team-ops: a one-command team checkup.
 
-把"上次还债时手动跑的那套"固化成随时能跑的接口。它**只做机械、确定性的部分**(审计 + 测量);
-判断(该不该合并/怎么改)留给你 / STEWARDSHIP.md。
+It does the mechanical, deterministic part only — auditing and measuring. The
+judgement (whether to merge, how to change) stays with a person and STEWARDSHIP.md.
 
-跑什么:
-  1. 审计(零 LLM,秒级):regen profiles → 列空/薄描述的执行型角色(Phase 0)。
-  2. 路由健康(LLM,经 cli-proxy-api):score_native --repeat N → 均值±std(噪声带)
-     + **稳定混淆对**(出现于【全部】N 轮 = 真信号,非噪声 = 合并/sharpen 候选)。
-  3. 出一份"该治理什么"的报告,每条带 STEWARDSHIP.md 的动作指针。
+What it runs:
+  1. audit (no LLM, seconds): regenerate profiles, then list execution roles with an
+     empty or thin description
+  2. routing health (LLM): repeated scoring → mean ± std (the noise band) plus the
+     *stable* confusion pairs — those appearing in every round are real signal rather
+     than noise, and are merge or sharpen candidates
+  3. a report of what needs governing, each item pointing at its action
 
-用法:
-    python3 team/team-ops/checkup.py                 # 默认只审计,零 LLM
-    python3 team/team-ops/checkup.py --routing       # 快测:probe-team × 1 = 26 次 LLM
-    python3 team/team-ops/checkup.py --full-routing  # 全测:probe-200(实为 208)×3 = 624 次 LLM
-    python3 team/team-ops/checkup.py --repeat 5      # 兼容旧显式用法:probe-200 × 5
-    python3 team/team-ops/checkup.py --usage         # 审计 + 资源治理 + 运行用量(零 LLM)
-退出码:0 = 体检完成(有发现也算完成);1 = 跑不通(regen 失败 / proxy 不可达且要测)。
+Usage:
+    python3 team/team-ops/checkup.py                 # audit only, no LLM
+    python3 team/team-ops/checkup.py --routing       # quick routing probe
+    python3 team/team-ops/checkup.py --full-routing  # full routing probe
+    python3 team/team-ops/checkup.py --repeat 5      # explicit repeat count
+    python3 team/team-ops/checkup.py --usage         # audit + resource governance + usage
+
+Exit codes: 0 = the checkup completed (findings still count as completion);
+1 = it could not run.
 """
 import argparse, json, os, subprocess, sys
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 TEAM = os.path.dirname(HERE)
-sys.path.insert(0, TEAM)   # ADR 0055:走 materialize 公共门,不深捅内部(消除下方 ×4 重复 insert)
+sys.path.insert(0, TEAM)   # go through materialize's public gate, never its internals
 from materialize import api  # noqa: E402
 from materialize.model import validate_roster as _V  # noqa: E402
 ROUTING = os.path.join(HERE, "routing")
 GEN_ROOT = os.environ.get("OC_TEAM_GEN_DIR") or os.path.join(TEAM, ".gen")
 GEN = os.path.join(GEN_ROOT, "profiles")
 RESULT = os.path.join(ROUTING, "score_native_result.json")
-THIN = 28  # 执行型 leaf 角色 description 短于此 = 薄(启发式,Phase-0 补充信号)
+THIN = 28  # an execution leaf role's description shorter than this counts as thin (a heuristic)
 
 import yaml
 
@@ -68,8 +72,9 @@ def parse_cli(argv=None):
 
 
 def audit():
-    """零-LLM Phase-0:regen 对齐 + 列空/薄描述的执行型角色。"""
-    rc, out = api.render_profiles()   # ADR 0055:经门,不自拼 materialize 脚本路径
+    """Phase 0, no LLM: regenerate for alignment, then list execution roles with an empty
+    or thin description."""
+    rc, out = api.render_profiles()   # through the gate; never assemble a script path
     if rc != 0:
         print("❌ gen-profiles 失败:\n" + out[-500:]); sys.exit(1)
     rres = api.resolver
@@ -78,7 +83,7 @@ def audit():
     for x in roster.get("roles", []):
         v = rres.role_view(x, roster)
         n = v["name"]
-        exec_leaf = v["hand"] != "hermes"   # ADR 0034:spawn 删,hand!=none 即外部执行 leaf(需被路由认出)
+        exec_leaf = v["hand"] != "hermes"   # an external execution leaf must be recognizable to routing
         desc = v["description"]
         if not os.path.isfile(os.path.join(GEN, n, "profile.yaml")):
             missing.append(n)
@@ -90,9 +95,9 @@ def audit():
 
 
 def resource_health():
-    """★资源注册表治理(零 LLM;ADR 0036 底座对称:治理对象从 profile 扩到 resource)★。
-    孤儿(注册但无 profile 绑的 citizen=skill/mcp/cc-plugin;toolset/cli 已非资源 kind,ADR 0047/0048)/
-    缺描述 / 重复描述(潜在 merge)/ project-scope 膨胀。orphan 口径对齐 validate_roster 4d(E5)。"""
+    """Resource-registry governance, no LLM: orphans (a registered resource no binding
+    gives out), missing descriptions, duplicate descriptions (a merge candidate), and
+    project-scope bloat. The orphan criterion matches validate_roster's."""
     rres = api.resolver
     from collections import defaultdict
     roster = rres.load_roster(os.path.join(TEAM, "core", "roster.yaml"))
@@ -102,7 +107,7 @@ def resource_health():
     for x in roster.get("roles", []):
         for _kind, names in rres.resolve_resources(x, roster).items():
             used.update(names)
-    for b in roster.get("bindings", []) or []:          # 声明即绑(=E5 口径):give 引用即归属,哪怕 selector 匹配 0 角色
+    for b in roster.get("bindings", []) or []:          # declaring is binding, even when the selector matches zero roles
         used.update(n for _k, n in rres._as_refs(b["give"]))
     for x in roster.get("roles", []):
         for it in (x.get("bind") or []):
@@ -111,12 +116,12 @@ def resource_health():
     by_desc = defaultdict(list)
     for r in resources:
         nm, kind = r["name"], r.get("kind")
-        # 孤儿 = citizen(skill/mcp/cc-plugin)无任何 binding give(=E5 口径;toolset/cli 已非资源 kind)
-        # ★ tier-0 共享货架**不算孤儿**(ADR 0051)——判据从 `validate_roster` 借,不在这里重写。
-        #   2026-08-11:此前这里少了这一格,于是七个规规矩矩的 tier-0 资源
-        #   (四个 oc-* 渐进式暴露 skill · records-protocol · finding-unknowns ·
-        #   idea-factory-top3)被天天报成孤儿,而**权威校验器一直是绿的**。
-        #   假告警比没有告警更糟:它训练人忽略这一行。
+        # An orphan is a resource no binding gives out. A tier-0 shared shelf is not
+        #   an orphan — the criterion is borrowed from `validate_roster` rather than
+        #   rewritten here. Without that case, perfectly ordinary shelf resources are
+        #   reported as orphans every day while the authoritative validator stays
+        #   green, and a false alert is worse than none: it trains people to ignore
+        #   this line.
         if (kind in ("skill", "mcp", "cc-plugin") and nm not in used
                 and not _V.is_shared_shelf(r)):
             f["orphan"].append(f"{kind}:{nm}")
@@ -126,7 +131,7 @@ def resource_health():
         if d:
             by_desc[d].append(nm)
     f["dup_desc"] = [v for v in by_desc.values() if len(v) > 1]
-    # project-scope 膨胀:单项目独占(labels.project==<slug>)资源数 > 软上限(全局 project:* 不计)
+    # project-scope bloat: a single project's exclusive resources exceed the soft cap
     CAP = 20
     proj_count = defaultdict(int)
     for r in resources:
@@ -138,25 +143,29 @@ def resource_health():
 
 
 def usage(days=None):
-    """★STEWARDSHIP 动态信号:per-role 真实派工用量 = `api.usage.of('role')`(ADR 0059 联邦读面)。
-    role 的使用 = 派卡 = 交易；of 内部经 Brain Execution 扫 Storage-backed
-    WorkItem/Backlog 并按 assignee 计数。board 不可达 → (None, 原因)。(此前本函数自己 import kanban_tools 且迭代 list_cards dict 键 =
-    静默 None,ADR 0059 实测修正并正名成 of('role')。)"""
-    board = api.usage.of("role")   # {role: 派卡数} 或 None
+    """The dynamic stewardship signal: real per-role assignment usage through the
+    federated read surface. A role's usage is card assignment, which is a
+    transaction, so `of` counts by assignee over the backing store. Board unreachable
+    → (None, reason)."""
+    board = api.usage.of("role")   # {role: card count}, or None
     if board is None:
         return None, "board 不可达——检查 Brain MCP 与 Storage `work.unit` 激活状态"
     return {"total": board}, None
 
 
 def prune_report():
-    """休眠修剪信号(ADR 0059 §2):每角色 派卡数 × 绑定资源数 × 激活资源数 → 零活动 = 下线候选。
-    ★只举手不开火:候选写进 .oc-suggestions.json(HITL,webui 浮现),绝不自动合/降。
-    零数据诚实输出「机制就绪,全员零活动」。返回 (rows, dormant, note)。"""
+    """The dormancy pruning signal: per role, card count × bound resources × activated
+    resources; zero activity makes it a retirement candidate.
+
+    It raises a hand and never fires: candidates go into the suggestions ledger for a
+    human to decide, and nothing is merged or demoted automatically. With no data it
+    says so honestly rather than implying everyone is dormant. Returns
+    (rows, dormant, note)."""
     rres = api.resolver
     roster = rres.load_roster(os.path.join(TEAM, "core", "roster.yaml"))
     roles = [rres.role_view(x, roster) for x in roster.get("roles", [])]
-    board = api.usage.of("role")                    # 派卡(看板);None=board 不可达
-    res_counts = api.usage.usage_counts()           # skill/mcp 激活(账本)
+    board = api.usage.of("role")                    # card counts from the board; None if unreachable
+    res_counts = api.usage.usage_counts()           # skill/mcp activations from the ledger
     rows = []
     for rv in roles:
         name = rv["name"]
@@ -168,7 +177,7 @@ def prune_report():
         rows.append({"role": name,
                      "dispatched": (None if board is None else board.get(name, 0)),
                      "bound": len(bound), "activated": activated})
-    # 休眠规则(声明式):board 可读且零派卡 → 下线候选(建议降 tier:optional,人裁)
+    # dormancy rule: board readable and zero cards assigned makes it a candidate, for a person to decide
     dormant = ([r for r in rows if r["dispatched"] == 0] if board is not None else [])
     if board is None:
         note = "board 不可达 → 无派卡维度;机制就绪,待 deploy 环境有 board 再判休眠"
@@ -180,9 +189,10 @@ def prune_report():
 
 
 def write_prune_suggestions(dormant):
-    """把休眠候选写进 .oc-suggestions.json(HITL 通道,gen-portal _suggestions 浮现)。
-    ★合并不吞并:保留他源(team-builder LLM)建议,只替换本源 source=prune-report 的旧条目。
-    经 oc_paths.oc_ledger 解析路径(绝不自拼,防写错层的历史 bug)。"""
+    """Write the dormancy candidates into the suggestions ledger, the human-in-the-loop
+    channel. Merge without annexing: other sources' suggestions are preserved and only
+    this source's previous entries are replaced. The path is resolved through
+    oc_paths, never assembled by hand."""
     led = api.paths.oc_ledger(".oc-suggestions.json", ensure_dir=True)
     existing = []
     if os.path.isfile(led):
@@ -190,7 +200,7 @@ def write_prune_suggestions(dormant):
             existing = [e for e in json.load(open(led, encoding="utf-8")) if isinstance(e, dict)]
         except Exception:  # noqa: BLE001
             existing = []
-    kept = [e for e in existing if e.get("source") != "prune-report"]   # 清本源旧条,留他源
+    kept = [e for e in existing if e.get("source") != "prune-report"]   # drop this source's old entries, keep others'
     fresh = [{"id": f"prune-{r['role']}", "source": "prune-report", "kind": "role-dormant",
               "role": r["role"], "title": f"角色 {r['role']} 零派卡 —— 下线候选(降 tier:optional 或删)",
               "signal": f"派卡 0 · 绑定资源 {r['bound']} · 激活 {r['activated']}"} for r in dormant]
@@ -202,7 +212,7 @@ def write_prune_suggestions(dormant):
 
 
 def measure(probe, repeat):
-    """跑 score_native --repeat → 解析稳定混淆。需 proxy。"""
+    """Run the scorer repeatedly and parse out the stable confusions. Requires the proxy."""
     scorer = os.path.join(ROUTING, "score_native.py")
     pp = probe if os.path.isabs(probe) else os.path.join(HERE, probe)
     if not os.path.isfile(pp):
@@ -223,7 +233,7 @@ def main():
     print("  team-ops 体检(checkup) —— Phase-0 审计 + 路由传感器")
     print("=" * 66)
 
-    # ── 1. 审计 ──
+    # ── 1. Audit ──
     empty, thin, missing = audit()
     print("\n【审计 Phase-0】(零 LLM)")
     if missing:
@@ -239,7 +249,7 @@ def main():
     if not (missing or empty or thin):
         print("  ✓ 所有执行型角色都有像样的 description")
 
-    # ── 1b. 资源注册表治理(ADR 0036 底座对称:resource 与 role 同族治理)──
+    # ── 1b. Resource-registry governance: resources are governed like roles ──
     rf, n_res, n_used = resource_health()
     print(f"\n【资源治理】(零 LLM)注册 {n_res} 资源 · 角色实际用到 {n_used}")
     if rf["orphan"]:
@@ -254,7 +264,7 @@ def main():
     if not any(rf.values()):
         print("  ✓ 资源注册表健康(无孤儿/缺描述/重复/膨胀)")
 
-    # ── 1c. 运行用量(STEWARDSHIP 动态信号;--usage 才跑,零 LLM)──
+    # ── 1c. Runtime usage, the dynamic stewardship signal; only under --usage ──
     if args.usage:
         u, err = usage()
         print("\n【运行用量】(零 LLM,读 board)")
@@ -279,7 +289,7 @@ def main():
             if extra:
                 print(f"  ⚠ board 上有 roster 外的 assignee(漂移?):{extra}")
 
-        # 资源级用量(ADR 0051/E11:popcon 台账;裸 host 即可读,不需 board —— 补 role 级的缺)
+        # resource-level usage from the ledger: readable on a bare host with no board
         oc_usage = api.usage
         rc = oc_usage.usage_counts()
         print(f"\n  资源用量(实测 popcon · {os.path.basename(oc_usage.LEDGER_NAME)}):")
@@ -290,7 +300,7 @@ def main():
                 print(f"      {n:24} {c:5}  {'█' * min(c, 30)}")
             print("    → 低用量+高 tier(声明非基础)= 下线候选;高用量 = promote/加固优先(撮合在 resource_pk)")
 
-    # ── 1d. 休眠修剪(ADR 0059;--prune 才跑,零 LLM,只举手写 suggestions)──
+    # ── 1d. Dormancy pruning; only under --prune, and it only writes suggestions ──
     if args.prune:
         rows, dormant, note = prune_report()
         print("\n【休眠修剪】(ADR 0059,零 LLM · 只举手不开火)")
@@ -304,7 +314,7 @@ def main():
             print(f"  ✍ 写 {n} 条下线候选 → {os.path.basename(led) if led else '(写失败)'}"
                   f"(webui Health 浮现;合/降永远人裁)")
 
-    # ── 2. 路由健康 + 稳定混淆 ──
+    # ── 2. Routing health and stable confusions ──
     if not run:
         print("\n【路由健康】未请求(默认零 LLM;快测用 --routing,全测用 --full-routing)。")
         print("\n体检完成(仅审计)。"); return 0
@@ -323,7 +333,7 @@ def main():
     mean, std = res["acc_mean"], res["acc_std"]
     print(f"  准确率 {mean:.1%} ± {std:.1%}(N={res['n']}, repeat={repeat}) · 噪声带 ±{std:.1%}")
 
-    # 稳定混淆 = 出现于【全部】N 轮(runs==of);只出现 1 轮 = 噪声,丢弃
+    # a stable confusion appears in every round; one appearing once is noise and is discarded
     stable = [c for c in res["confusions"] if c["runs"] == c["of"] and c["of"] > 1]
     noisy = [c for c in res["confusions"] if c["runs"] < c["of"]]
     print(f"\n【稳定混淆对】(全 {repeat} 轮都误判 = 真团队设计债,非噪声):")
@@ -331,7 +341,7 @@ def main():
         print("  ✓ 无稳定混淆(repeat=1 时无法分辨噪声,建议 --repeat≥3)" if repeat == 1
               else "  ✓ 无稳定混淆——团队边界清晰")
     else:
-        # 聚类:谁是"磁铁"(被很多角色误投向它)
+        # cluster: which role is the magnet many others are misrouted to
         from collections import Counter
         magnet = Counter(c["pred"] for c in stable)
         for c in sorted(stable, key=lambda c: -c["runs"]):

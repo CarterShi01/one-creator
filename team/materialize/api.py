@@ -1,21 +1,23 @@
-"""team/materialize/api.py — materialize 引擎的唯一公共门(ADR 0055 / docs/design/install-architecture.md §4)。
+"""The single public gate of the materialize engine.
 
-外部消费者(team-ops / brain-mcp / e2e / gateway / workflows)一律经此门用 materialize:
+Every external consumer goes through it:
 
-    from materialize import api          # 需 team/ 在 sys.path(包边界,稳定)
-    roster = api.roster()                # 解析后的 roster
-    v      = api.role_view(role, roster) # 单角色派生视图(hand/project/skills/mcp/description)
-    tools  = api.tools_view()            # 资源→端点视图(mcp/cli)
-    engines = api.hands()                # 引擎注册表(hands.yaml;位置由门屏蔽)
-    api.usage.record(...)                # 运行态用量台账
-    api.paths.resolve_hermes_home()      # 运行态路径解析
-    api.validate()                       # 一致性闸 → (rc, output)
-    api.compile()                        # 声明 → .gen 制品(profiles + views)
+    from materialize import api          # needs team/ on sys.path (a stable package boundary)
+    roster = api.roster()                # the resolved roster
+    v      = api.role_view(role, roster) # one role's derived view
+    tools  = api.tools_view()            # resource → endpoint view
+    engines = api.hands()                # the engine registry; its location is hidden here
+    api.usage.record(...)                # the runtime usage ledger
+    api.paths.resolve_hermes_home()      # runtime path resolution
+    api.validate()                       # the consistency gate → (rc, output)
+    api.compile()                        # declarations → .gen artifacts
 
-设计契约(§3):
-- 本门是全仓**唯一**一处操作 materialize 内部 sys.path 的地方。消费者不再 sys.path.insert
-  `.../materialize/model`;内部模块一移,只改本文件,消费者零感知。
-- compile/deploy 有副作用(写 .gen / 落手);model/roster/hands/role_view/tools_view 纯读。
+Design contract:
+- This is the only place in the repo that touches materialize's internal sys.path.
+  Consumers never insert internal paths, so moving an internal module changes only
+  this file.
+- compile/deploy have side effects (writing .gen, landing on hands);
+  model/roster/hands/role_view/tools_view are pure reads.
 """
 import os
 import sys
@@ -24,45 +26,47 @@ _HERE = os.path.dirname(os.path.abspath(__file__))   # team/materialize/
 _TEAM = os.path.dirname(_HERE)                        # team/
 _REPO = os.path.dirname(_TEAM)                        # repo root
 
-# ── 内部 path 自举(全仓唯一一处 materialize 内部 sys.path 操作)──────────────────
-# 把内部子目录加进 sys.path,让内部模块的裸 import(import roster_resolver / oc_paths / emit …)
-# 继续工作。子目录若在阶段2重排,只改这一处清单。
+# ── Internal path bootstrap: the only sys.path manipulation for materialize ──
+# Adds the internal subdirectories so internal modules' bare imports keep working.
+# Rearranging those subdirectories changes only this list.
 for _sub in ("model", "compile", "state"):
     _p = os.path.join(_HERE, _sub)
     if os.path.isdir(_p) and _p not in sys.path:
         sys.path.insert(0, _p)
 
-# 重导内部模块(消费者可 api.resolver / api.emit / api.usage / api.paths;优先用下方便捷函数)
+# Re-exports of the internal modules; prefer the convenience functions below.
 import roster_resolver as resolver   # noqa: E402
 import emit                          # noqa: E402
 import oc_usage as usage             # noqa: E402
 import oc_paths as paths             # noqa: E402
-import projector                     # noqa: E402  (render 后端;消费者可 api.projector)
-import plugins                       # noqa: E402  (cc-plugin 物化命令出处)
+import projector                     # noqa: E402  the render backend
+import plugins                       # noqa: E402  where cc-plugin materialization commands come from
 
 import yaml as _yaml                 # noqa: E402
 
 
-# 真相源路径(门屏蔽内部约定):真 roster/resources 在 core/。
-# ⚠️ resolver.load_roster() 无参默认加载 roster.example.yaml(3 角色 fixture,仅 selftest 用);
-# 生产真相是 core/roster.yaml(33 角色)。本门默认加载**真** roster,消费者不必自拼路径。
+# Truth-source paths; the gate hides the internal convention.
+# `resolver.load_roster()` with no argument loads the example fixture, which is for
+# selftests only. This gate loads the real roster by default so consumers never
+# assemble a path themselves.
 CORE_ROSTER = os.path.join(_TEAM, "core", "roster.yaml")
 
 
-# ── 读侧:模型 / 角色 / 资源 / 引擎(纯函数,无副作用)────────────────────────────
+# ── Read side: model / roles / resources / engines. Pure, no side effects ───
 def roster(path=None):
-    """解析后的**真** roster(core/roster.yaml,含 defaults + 全量 roles)。
-    传 path 可覆盖(如 selftest fixture)。"""
+    """The resolved real roster (core/roster.yaml, defaults plus every role). Pass `path`
+    to override, e.g. with a selftest fixture."""
     return resolver.load_roster(path or CORE_ROSTER)
 
 
 def resources(path=None, normalize=True):
-    """解析后的资源注册表。"""
+    """The resolved resource registry."""
     return resolver.load_resources(path, normalize)
 
 
 def role_view(role, roster_data):
-    """单角色派生视图(name/hand/project/skills/mcp/description),selector 已压平。"""
+    """One role's derived view (name/hand/project/skills/mcp/description), selectors
+    already flattened."""
     return resolver.role_view(role, roster_data)
 
 
@@ -71,18 +75,18 @@ def role_by_name(roster_data, name):
 
 
 def tools_view(registry=None):
-    """资源→端点视图({name: {transport, endpoint, targets, kind, ...}}),派生自 capability catalog。"""
+    """The resource → endpoint view, derived from the capability catalog."""
     return resolver.tools_view(registry)
 
 
 def model():
-    """完整团队模型:roster + resources(均解析后)。"""
+    """The full team model: roster plus resources, both resolved."""
     return {"roster": resolver.load_roster(), "resources": resolver.load_resources()}
 
 
 def hands():
-    """引擎注册表(hands.yaml)。ADR 0055 后 hands.yaml 迁 core/;本门优先读 core/,回落 render/,
-    位置变化对消费者透明。"""
+    """The engine registry (hands.yaml). The gate prefers core/ and falls back to
+    render/, so its location is transparent to consumers."""
     for cand in (os.path.join(_TEAM, "core", "hands.yaml"),
                  os.path.join(_HERE, "compile", "hands.yaml")):
         if os.path.isfile(cand):
@@ -108,9 +112,9 @@ def agents():
     return out
 
 
-# ── 写侧:校验 / 编译(有副作用,子进程隔离,返回结果供消费者判断)──────────────────
+# ── Write side: validate / compile. Side effects, isolated in a subprocess ──
 def validate(regen=False):
-    """一致性闸(validate_roster)。返回 (rc, combined_output)。regen=True 顺带重生成 .gen。"""
+    """The consistency gate. Returns (rc, combined_output); regen=True regenerates .gen first."""
     import subprocess
     cmd = [sys.executable, os.path.join(_HERE, "model", "validate_roster.py")]
     if regen:
@@ -120,7 +124,7 @@ def validate(regen=False):
 
 
 def render_profiles():
-    """gen-profiles(声明 → .gen/profiles + roles.tsv);返回 (rc, combined_output)。"""
+    """gen-profiles: declarations → .gen/profiles + roles.tsv. Returns (rc, combined_output)."""
     import subprocess
     r = subprocess.run([sys.executable, os.path.join(_HERE, "compile", "hermes", "gen-profiles.py")],
                        capture_output=True, text=True)
@@ -128,7 +132,8 @@ def render_profiles():
 
 
 def render_portal(timeout=60):
-    """gen-portal-view(→ .gen/portal.json,webui 门户数据);best-effort,返回 rc(异常→None)。"""
+    """gen-portal-view → .gen/portal.json, the portal's data. Best effort; returns rc, or
+    None on exception."""
     import subprocess
     try:
         r = subprocess.run([sys.executable, os.path.join(_HERE, "compile", "views", "gen-portal-view.py")],
@@ -138,15 +143,15 @@ def render_portal(timeout=60):
         return None
 
 
-def compile(hands=None):  # noqa: A001 —— 门上的动词名,故意与 builtin 同名(api.compile)
-    """声明 → .gen 制品(gen-profiles + 视图)。hands 预留(当前全量)。
-    返回 [(script, rc, output), ...]。"""
+def compile(hands=None):  # noqa: A001  the verb on the gate, deliberately shadowing the builtin
+    """Declarations → .gen artifacts (gen-profiles plus the views). `hands` is reserved;
+    everything is compiled today. Returns [(script, rc, output), ...]."""
     import subprocess
     scripts = [
         os.path.join(_HERE, "compile", "hermes", "gen-profiles.py"),
         os.path.join(_HERE, "compile", "views", "gen-roster-view.py"),
         os.path.join(_HERE, "compile", "views", "gen-portal-view.py"),
-        os.path.join(_HERE, "serve", "build_bundle.py"),   # ADR 0055:bundle 与制品原子刷新
+        os.path.join(_HERE, "serve", "build_bundle.py"),   # bundle and artifacts refresh atomically
     ]
     outs = []
     for s in scripts:
@@ -155,11 +160,13 @@ def compile(hands=None):  # noqa: A001 —— 门上的动词名,故意与 built
     return outs
 
 
-def deploy(all=True, board=None):  # noqa: A002 —— 门动词
-    """让声明**生效落到手**（materialize profiles 进受管 Hermes Provider Home）。
-    这正是 team-ops"最后一步落手"的正名(ADR 0055 §4.2:耦合在契约不在路径)。
-    过渡期 = 薄封装 install-team.sh(§7 步4 溶解留 shim);须在 hermes-agent 容器内跑(需 hermes CLI)。
-    ⚠️ 写 live Provider Home + 可能 restart hermes-agent —— 需部署机权限,由创始人在部署机执行。返回 (rc, output)。"""
+def deploy(all=True, board=None):  # noqa: A002  a gate verb
+    """Make declarations take effect on the hands: materialized profiles into the managed
+    provider home. The coupling is in the contract, not the path.
+
+    Must run inside the agent container (it needs the hermes CLI). It writes the live
+    provider home and may restart the agent, so it needs deployment-machine
+    privileges. Returns (rc, output)."""
     import subprocess
     cmd = ["bash", os.path.join(_HERE, "install", "install-team.sh")]
     if all:
@@ -170,7 +177,7 @@ def deploy(all=True, board=None):  # noqa: A002 —— 门动词
     return r.returncode, (r.stdout or "") + (r.stderr or "")
 
 
-# 常用路径常量(供消费者定位,不必自拼)
+# Common path constants, so consumers never assemble one themselves
 TEAM_DIR = _TEAM
 REPO_DIR = _REPO
 MATERIALIZE_DIR = _HERE
