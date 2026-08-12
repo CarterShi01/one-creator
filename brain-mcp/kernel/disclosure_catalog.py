@@ -44,19 +44,27 @@ def implemented_resource_templates(catalog=None):
 
 def mutation_tools(*, domains=None, command_exposure=None, catalog=None,
                    include_internal=False):
-    """本域**工具面上**的写动词。
+    """Write verbs on this domain's **tool surface**.
 
-    ★ 2026-08-11:排除 `exposure == "internal"`。它们**压根没注册成 MCP 工具** ——
-    是门面底下的 typed 写(`ledger_append`/`ledger_ack` 之于 `workitem_ledger`,
-    `role_upsert`/`resource_upsert` 之于 `team_upsert`)。
+    Excludes anything with `exposure == "internal"`: those verbs **were
+    never registered as MCP tools** in the first place -- they're typed
+    writes living underneath a facade (`ledger_append`/`ledger_ack`
+    behind `workitem_ledger`, `role_upsert`/`resource_upsert` behind
+    `team_upsert`).
 
-    此前 manifest 根本不落 `exposure`,这里也就无从过滤,于是这个函数派生出的
-    "工具面"多出四个名字。而它的下游是 `persona.WORKITEM_MUTATIONS` 与 `DECLARE`
-    —— **意图闭集**。闭集多了四个没注册的工具,`selftest_platform` 的总闸就对不上;
-    真正的风险是反过来:哪天有人照着这个闭集去发权限,就发出了四个不存在的面。
+    The manifest used to not record `exposure` at all, so there was
+    nothing to filter on, and this function's derived "tool surface"
+    ended up with four extra names that were never actually registered.
+    The downstream consumer of that surface is
+    `persona.WORKITEM_MUTATIONS` and `DECLARE` -- the **intent closed
+    set**. Four unregistered tools leaking into that closed set broke
+    `selftest_platform`'s master gate; the real risk runs the other way:
+    someone could one day grant permissions by reading this closed set
+    and end up granting four surfaces that don't exist.
 
-    `include_internal=True` 给确实要看"全部 typed 写"的调用方(审计/清单),
-    默认不给 —— 默认值该是那个不会出事的。
+    `include_internal=True` is for callers that genuinely need to see
+    "every typed write" (audits, inventories); the default leaves it out
+    -- the default should be the option that can't cause harm.
     """
     catalog = catalog or load()
     wanted_domains = set(domains or [])
