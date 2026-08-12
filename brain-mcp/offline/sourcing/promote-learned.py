@@ -1,16 +1,21 @@
 #!/usr/bin/env python3
-"""promote-learned.py — 搬运:把【候选区】某条 skill 搬进【资源中心】(人工门)。
+"""promote-learned.py -- moves one skill from the candidate area into the resource
+center (a human-gated action).
 
-候选区 = 角色 profile 里 Hermes 每周自学攒下的 skill(profiles/<role>/skills/)。它们先蹲在那,
-你看顺眼的才搬进资源中心(team 唯一真相源),搬进去之后跟普通声明 skill 一样被 install-team 发下去。
+The candidate area holds skills Hermes accumulates through weekly self-learning inside a
+role's profile (profiles/<role>/skills/). They sit there until someone decides one is
+worth keeping and moves it into the resource center (team's single source of truth),
+after which it gets distributed by install-team just like any other declared skill.
 
-做法:找到 profiles/<role>/skills 下名为 <skill> 的 SKILL.md → 复用 learn-skill.py 写进资源中心
-(team/core/skills/ + team/core/catalog.yaml,带 labels 绑定)→ 删掉原候选副本。已在资源中心则报错。
+How it works: find the SKILL.md named <skill> under profiles/<role>/skills, reuse
+learn-skill.py to write it into the resource center (team/core/skills/ plus
+team/core/catalog.yaml, with labels bound), then delete the original candidate copy.
+Errors if it already exists in the resource center.
 
-用法:
+Usage:
   promote-learned.py --role dev --skill <name>
      [--division engineering] [--hand '*'] [--project '*'] [--force] [--dry-run]
-     [--hermes-home <dir>]  # 显式 Provider admin pin；默认用受管 Provider Home
+     [--hermes-home <dir>]  # explicit Provider admin pin; defaults to the managed Provider Home
 """
 import argparse
 import json
@@ -26,19 +31,19 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 
 
 def _repo_root(start):
-    # restructure: sourcing 迁入 brain-mcp/offline/sourcing/;向上找含 team/+brain-mcp/ 的 repo 根(深度无关)
+    # restructure: sourcing moved into brain-mcp/offline/sourcing/; walk up to find the repo root containing both team/ and brain-mcp/ (depth-independent)
     d = start
     while d != os.path.dirname(d):
         if os.path.isdir(os.path.join(d, "team")) and os.path.isdir(os.path.join(d, "brain-mcp")):
             return d
         d = os.path.dirname(d)
-    return os.path.dirname(os.path.dirname(os.path.dirname(start)))  # 兜底:sourcing→bridge→brain-mcp→repo
+    return os.path.dirname(os.path.dirname(os.path.dirname(start)))  # fallback: sourcing -> bridge -> brain-mcp -> repo
 
 
 REPO = _repo_root(HERE)
-sys.path.insert(0, os.path.join(REPO, "team"))   # ADR 0055:走 materialize 公共门
+sys.path.insert(0, os.path.join(REPO, "team"))   # goes through the materialize public gate
 from materialize import api  # noqa: E402
-oc_paths = api.paths  # OC 母项目台账规范路径(单一真相源)
+oc_paths = api.paths  # OC parent project's canonical ledger paths (single source of truth)
 
 
 def _role_division(role):
@@ -61,7 +66,7 @@ def _resolve_home(arg):
 
 
 def _find_candidate(home, role, skill):
-    """在 profiles/<role>/skills 下找名为 <skill> 的目录(含 SKILL.md)。返回 SKILL.md 路径或 None。"""
+    """Find the directory named <skill> under profiles/<role>/skills (containing a SKILL.md). Returns the SKILL.md path, or None."""
     base = os.path.join(home, "profiles", role, "skills")
     for root, dirs, files in os.walk(base):
         if os.path.basename(root) == skill and "SKILL.md" in files:
@@ -89,17 +94,19 @@ def main(argv):
                          ensure_ascii=False)); sys.exit(1)
     content = open(src, encoding="utf-8").read()
 
-    # E10 确定性安全底线(ADR 0052/0053):LLM 5 维评估(skill-eval-gate)在 team-builder agent 侧,
-    # 这里只兜【安全一票否决】—— 命中 secret/破坏性命令即硬 block,--force 方可越过。
+    # A deterministic safety floor: the LLM's five-dimension evaluation
+    # (skill-eval-gate) lives on the team-builder agent side; this only catches a
+    # security veto -- hitting a secret or a destructive command hard-blocks, and
+    # only --force can override it.
     import re as _re
     _DANGER = [r'-----BEGIN [A-Z ]*PRIVATE KEY', r'AKIA[0-9A-Z]{16}', r'sk-[A-Za-z0-9-]{20,}',
-               r'rm\s+-rf\s+/', r'curl[^\n]*\|\s*(sh|bash)']   # sk- 含连字符覆盖 sk-ant-/sk-proj-;不含 eval( (markdown 常见误伤)
+               r'rm\s+-rf\s+/', r'curl[^\n]*\|\s*(sh|bash)']   # sk- with a hyphen covers sk-ant-/sk-proj-; deliberately excludes eval( (a common false positive in markdown)
     _hit = [p for p in _DANGER if _re.search(p, content)]
     if _hit and not a.force:
         print(json.dumps({"error": f"eval-gate 安全底线 block:命中危险模式 {_hit};人工核实后 --force 方可越过",
                           "verdict": "block"}, ensure_ascii=False)); sys.exit(2)
 
-    # desc 从 frontmatter 取
+    # desc comes from frontmatter
     desc = a.skill
     if content.startswith("---"):
         try:
@@ -111,7 +118,9 @@ def main(argv):
 
     with tempfile.NamedTemporaryFile("w", suffix=".md", delete=False, encoding="utf-8") as tf:
         tf.write(content); draft = tf.name
-    # 搬运 = 人在 webui/命令行逐条点的 promote,per-item 人审已在触发侧发生 → 代传 ack(P6 硬闸)。
+    # Promoting means a human clicked promote on this one item in the webui/CLI --
+    # per-item human review has already happened on the triggering side, so this
+    # passes ack through on their behalf (a hard gate).
     cmd = [sys.executable, os.path.join(HERE, "learn-skill.py"),
            "--name", a.skill, "--content-file", draft, "--desc", str(desc),
            "--hand", a.hand, "--project", a.project, "--division", div, "--from", "candidate",
@@ -126,7 +135,9 @@ def main(argv):
         res = json.loads(r.stdout)
     except Exception:  # noqa: BLE001
         res = {"error": (r.stderr or r.stdout)[-300:]}
-    # 写进资源中心成功 → 删候选副本(内容已进 as-code,可溯)+ 从候选台账删该条(红点减一)
+    # Written into the resource center successfully -> delete the candidate copy
+    # (the content is now in as-code form and traceable) and remove this entry from
+    # the candidate ledger (one fewer pending-review badge).
     if res.get("ok") and not a.dry_run:
         shutil.rmtree(os.path.dirname(src), ignore_errors=True)
         res["removed_candidate"] = os.path.relpath(os.path.dirname(src), a.hermes_home)
@@ -139,7 +150,8 @@ def main(argv):
                 res["ledger_updated"] = True
             except Exception:  # noqa: BLE001
                 pass
-        # 刷新 portal.json(webui 红点减一)— best-effort;ADR 0055:经门,不自拼路径
+        # Refresh portal.json (one fewer badge in the webui) -- best-effort, and
+        # goes through the proper gate rather than assembling the path by hand.
         try:
             api.render_portal()
         except Exception:  # noqa: BLE001
