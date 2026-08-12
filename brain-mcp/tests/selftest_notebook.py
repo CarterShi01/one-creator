@@ -6,8 +6,8 @@ import shutil
 import tempfile
 
 HERE = os.path.dirname(os.path.abspath(__file__))
-sys.path.insert(0, os.path.dirname(HERE))  # restructure: tests/ → brain-mcp 根(import _paths 解析)
-import _paths  # noqa: F401,E402  (restructure: 子目录入 sys.path)
+sys.path.insert(0, os.path.dirname(HERE))  # restructure: tests/ -> brain-mcp root (resolves import _paths)
+import _paths  # noqa: F401,E402  (restructure: subdirectory added to sys.path)
 import notebook_tools as NB  # noqa: E402
 
 results = []
@@ -38,10 +38,13 @@ def main():
     check("notebook list 含 2 md", lst.get("count") == 2, str(lst.get("count")))
     check("notebook search 空 query → error", "error" in NB.search(""))
 
-    # ── capture:座舱 → 收件箱(行动面 §4.1)────────────────────────────────
-    # 这一组全是**安全断言**,不是功能断言。写面是新开的攻击面,每一条都对应一次真实教训:
-    # slug 流进 os.path.join 不 sanitize(intent 那边踩过)、自动化覆盖人的笔记、
-    # 无源"结论"三周后无从追溯。
+    # -- capture: cockpit -> inbox (action plane sec 4.1) -----------------
+    # This whole group is *security* assertions, not functional ones. The
+    # write surface is a newly opened attack surface, and each assertion
+    # maps to a real lesson learned: an un-sanitized slug flowing into
+    # os.path.join (bit us once in intent), automation overwriting a
+    # human's notes, and an unsourced "conclusion" being untraceable
+    # three weeks later.
     cap = NB.capture(body="root cause was X", context_view="workitem", context_selection="wi-0142")
     check("capture 落 inbox/ 且返回 relpath",
           cap.get("ok") and cap["relpath"].startswith("inbox/"), str(cap.get("relpath")))
@@ -60,7 +63,8 @@ def main():
     check("deposit 带 source_ref 则放行",
           NB.capture(note_kind="deposit", body="x", source_ref="records://r1").get("ok"))
 
-    # append-only:同一秒内连写两条也必须是两个文件,永不覆写
+    # append-only: even two writes within the same second must land as two
+    # separate files -- never overwrite
     a = NB.capture(body="one")
     b = NB.capture(body="two")
     check("capture 撞名不覆写(append-only)",
