@@ -1,21 +1,33 @@
-"""brain-mcp/app/http/cockpit_routes.py — 人面数据端点(ADR 0072 落地阶段 1)。
+"""brain-mcp/app/http/cockpit_routes.py: the human-facing data endpoint.
 
-跨域主路从 bus 邮筒换成 tailnet 隧道之后,公网面板不再读 bus 快照文件,而是**穿隧道
-直接向私域要**。本模块把那份数据挂成一条只读 HTTP 路由:
+Once the cross-domain primary path switched from a bus mailbox to a
+private-network tunnel, the public-facing panel stopped reading a bus
+snapshot file and started asking the private side directly through the
+tunnel instead. This module exposes that data as a read-only HTTP
+route:
 
-  GET /cockpit/snapshot        → app/snapshot.py::build() 的 JSON
-  GET /cockpit/snapshot?board= → 指定看板
+  GET /cockpit/snapshot        -> the JSON a snapshot builder produces
+  GET /cockpit/snapshot?board= -> a specific board
 
-为什么是 HTTP 路由而不是 MCP 工具:受众是**人面(api/ → web)**,它要的是一份 JSON,
-套 MCP 协议纯属绕路。手面走 `/mcp`,人面走这里 —— 两个受众、两种最自然的协议,
-同一条隧道。形制照抄同目录的 `bundle_routes.py`(ADR 0055 已开的先例)。
+Why an HTTP route rather than an MCP tool: the audience is the human-
+facing side (an API layer feeding a web frontend), which wants plain
+JSON — wrapping that in the MCP protocol would be a pure detour. The
+hand surface goes through the MCP endpoint; the human-facing side goes
+through this one instead — two audiences, each on its own most natural
+protocol, sharing the same tunnel. The shape is copied from an existing
+sibling route module, an established precedent.
 
-★ 投影层在 ADR 0072 里**不是被废弃,是换了入口**(2026-07-28 从 dumper/ 并入 brain-mcp):
-  `snapshot.py` + 9 个 adapter + `whitelist.py` 继续工作,只是从"cron 推 bus"
-  变成"按请求返回"。退役的只有 `dump.py` / `apply.py` / `dump_bundle.py` 那层传输。
+The projection layer wasn't retired by this change, only given a new
+entry point, having earlier moved into brain-mcp from its old location:
+the snapshot builder, its nine adapters, and the whitelist module all
+keep working, only switching from "a cron pushes to the bus" to
+"returned per request." What actually retired was only the transport
+layer underneath it.
 
-白名单(`whitelist.py`)照旧生效 —— 隧道内本可不消毒,但保留它成本为零,
-是一层纵深防御(ADR 0072 §四代价 2)。
+The whitelist still applies as before — content inside the tunnel could
+in principle skip sanitization, but keeping it costs nothing and adds a
+layer of defense in depth.
+
 """
 import asyncio
 import json
@@ -23,49 +35,68 @@ import os
 import sys
 import time
 
-# 注:starlette 在 `register()` 里才 import —— 自检只验**构建器**,不验 HTTP 层,
-# 这样开发机没装 fastmcp/starlette 也能跑 `python cockpit_routes.py` 拿到真反馈。
+# note: a web framework dependency is imported only inside the
+# registration function — a selftest verifies only the builder, never
+# the HTTP layer, so running this file directly on a dev machine with
+# neither dependency installed still gives real feedback
 
 _HERE = os.path.dirname(os.path.abspath(__file__))
 
-# 本文件可被**直接执行**(自检),那时只有 app/http/ 在 sys.path,`import snapshot` 会失败
-# → 上溯找 brain-mcp 根 + import _paths。写法与 `offline/dispatch/oc-discuss.py` 同款(原参照的 bridge.py 已删)。
-# 由 server.py 正常导入时,_paths 早已被引导过,这里是幂等的。
+# this file can be run directly, as a selftest — in that case only its
+# own directory is on the import path, so importing the snapshot module
+# would fail, and this walks upward to find the brain-mcp root and
+# import the paths module instead, the same pattern used by an existing
+# offline dispatch script (its own original reference module has since
+# been removed). When imported normally by the server entry point, the
+# paths module has already been bootstrapped, making this idempotent
 _R = os.path.dirname(_HERE)
 while _R != os.path.dirname(_R) and not os.path.isfile(os.path.join(_R, "_paths.py")):
     _R = os.path.dirname(_R)
 if _R not in sys.path:
     sys.path.insert(0, _R)
-import _paths  # noqa: F401,E402 — brain-mcp 全子目录入 path(app/kernel/domains 在其中)
+import _paths  # noqa: F401,E402 — adds every brain-mcp subdirectory
+# to the import path, including app/kernel/domains
 _REPO = os.path.dirname(_R)
 
 _CACHE = {"at": 0.0, "key": None, "doc": None}
 _BUILD_LOCK = asyncio.Lock()
 
-# ★ 2026-07-27:默认**不缓存**(原为 20 秒)。
+# defaults to no caching now, having previously defaulted to a 20-
+# second TTL.
 #
-# 为什么去掉:快照的 A 类源(看板/声明层/记忆/焦点)都是**原地更新**的 ——
-# 真相就存在文件或 sqlite 里,读它是毫秒级。给它加缓存**换不来任何性能**,
-# 只换来一个一致性窗口:"你刚 block 了一张卡,面板 20 秒内还显示 ready"。
-# 而且面板轮询间隔是 120s > TTL 20s → 这个缓存实际上**一次都命中不了**。
-# 零收益,纯风险。
+# why it was removed: every category-A snapshot source (board,
+# declaration layer, memory, focus) updates in place — the ground truth
+# already lives in a file or a database, and reading it is millisecond-
+# scale. Caching it buys zero performance and only buys a consistency
+# window instead: "you just blocked a card, and the panel still shows
+# it as ready for up to 20 seconds." And the panel's own polling
+# interval is longer than that TTL anyway, so this cache would never
+# actually be hit even once. Zero benefit, pure risk.
 #
-# 真正该缓存的判据从来不是"变得慢",而是"**读得贵**" —— 而读得贵的根因只有一个:
-# 要探测。那一类(health / infra / usage)已经各自落盘由 cron 刷,不在本层解决。
+# the real criterion for whether something deserves caching was never
+# "did it get slow," it's "is reading it expensive" — and the only root
+# cause of expensive reads is having to probe something external. That
+# category (health, infra, usage) is already refreshed on disk by its
+# own cron job, solved at a different layer, not here.
 #
-# 保留这个环变量作为**逃生阀**:万一日后出现读放大,运维可以不改代码临时开缓存。
-# `_BUILD_LOCK` **不能跟着删** —— 它防的是并发重建打爆,与 TTL 是两回事。
-_TTL = float(os.environ.get("OC_COCKPIT_SNAPSHOT_TTL", "0"))   # 秒;0=不缓存(默认)
+# this environment variable is kept as an escape hatch: if read
+# amplification ever shows up later, an operator can turn caching back
+# on temporarily without a code change. The build lock must never be
+# removed alongside it — it guards against a concurrent rebuild storm,
+# a completely separate concern from the TTL
+_TTL = float(os.environ.get("OC_COCKPIT_SNAPSHOT_TTL", "0"))   # seconds; 0 = no caching (default)
 
 
 def health_selftest():
-    """给 infra doctor 用的轻量探针。绝不构建 snapshot,避免 health 源自递归。"""
+    """A lightweight probe for the infra doctor. Never builds a snapshot,
+avoiding a health check that recurses into itself."""
     print("ok")
     return True
 
 
 def _assert_doctor_not_recursive():
-    """防止 Infra core 把本脚本的完整 selftest 再挂回 snapshot health 链路。"""
+    """Prevents infra core from wiring this script's own full selftest back
+into the snapshot health chain."""
     if _REPO not in sys.path:
         sys.path.insert(0, _REPO)
     from infra import api as infra_api
@@ -80,10 +111,11 @@ def _assert_doctor_not_recursive():
 
 
 def _build(board=None, principal=None):
-    """调快照构建器。
+    """Calls the snapshot builder.
 
-    ★ 2026-07-28:构建器已从 `dumper/snapshot.py` 搬到 `brain-mcp/app/snapshot.py`,
-    原先那段把 dumper 手工塞进 sys.path 的 hack 随之消失。
+    The builder moved out of its old location into brain-mcp itself,
+    and the manual path-insertion hack that used to point at the old
+    location disappeared along with the move.
     """
     import snapshot
     return snapshot.build(board=board, generator="brain-mcp/cockpit_routes",
@@ -91,14 +123,18 @@ def _build(board=None, principal=None):
 
 
 def _principal_of(request):
-    """这次快照请求代表谁(实施计划 W5)。
+    """Who this snapshot request is on behalf of.
 
-    ★ **不读 contextvar**,直接从请求头取。理由:`/cockpit/snapshot` 是
-      `mcp.custom_route`,`kernel/boundary/audit.py` 的中间件包在 FastMCP 的 http app 外层、
-      确实覆盖它 —— 但这里显式读一次成本为零,而且让"快照按谁构建"这件事在本文件里
-      **看得见**,不必去另一个文件里追一条隐式的上下文。
+    Deliberately doesn't read from a context variable, reading directly
+    from the request header instead. The reason: this route is a
+    framework custom route, and an existing audit middleware does wrap
+    the outer HTTP app and would genuinely cover it — but reading it
+    explicitly here costs nothing, and keeps "who this snapshot is being
+    built for" visible right in this file, rather than making a reader
+    chase an implicit context value through a different one.
 
-    形状闸复用 `principal_ctx.normalize`(非法一律匿名),不另写一份。
+    Shape validation reuses an existing normalization function
+    (anything malformed becomes anonymous), never reimplemented here.
     """
     try:
         import principal_ctx
@@ -108,21 +144,29 @@ def _principal_of(request):
 
 
 def register(mcp):
-    """挂人面只读路由。所有面都发 —— 它不占 MCP 工具面,不影响失明三道。"""
+    """Registers the human-facing read-only route. Registered on every
+surface unconditionally — it doesn't occupy the MCP tool surface, so it
+has no effect on any of the three blindness gates."""
     from starlette.responses import JSONResponse, PlainTextResponse
 
     @mcp.custom_route("/cockpit/snapshot", methods=["GET"])
     async def _snapshot(request):  # noqa: ANN001
         board = request.query_params.get("board") or None
         fresh = request.query_params.get("refresh") in ("1", "true", "yes")
-        # 🔴 缓存键必须**带上 principal**(实施计划 W5)。
+        # the cache key must include the principal.
         #
-        # 原先是 `_CACHE["key"] == board` —— 只按 board 分键。单用户时那没问题;
-        # 多用户下这是一条静默的串台路径:A 先请求把快照灌进缓存,B 在 TTL 内再请求,
-        # 拿到的是 **A 的快照**。不报错,只是把别人的东西给了他。
+        # it used to be keyed by board alone. That was fine under a
+        # single user; under multiple users it's a silent cross-user
+        # leak path — user A's request fills the cache, and user B's
+        # request within the TTL window gets A's snapshot back. No
+        # error at all, just handing someone else's data to the wrong
+        # person.
         #
-        # (默认 `_TTL=0` 即不缓存,所以这条 bug 在默认配置下不发作 —— 但那个环境变量
-        #  就是留给运维开的逃生阀,开了就中招。键必须一开始就是对的。)
+        # this bug doesn't fire under the default no-caching
+        # configuration, but the whole point of that environment
+        # variable is to be an operator-facing escape hatch — the moment
+        # it's turned on, this would have hit immediately. The key had
+        # to be correct from the start, not patched later
         principal = _principal_of(request)
         key = (principal, board)
         now = time.time()
@@ -136,8 +180,11 @@ def register(mcp):
                 return JSONResponse(_CACHE["doc"], headers={"X-OC-Cache": "hit"})
             try:
                 doc = await asyncio.to_thread(_build, board, principal)
-            except Exception as e:                      # 单点失败不该把面板打成 500 白屏
-                # 不回栈、不回路径:错误串出境前的抹路径规则同 whitelist.error_text 的立场。
+            except Exception as e:                      # a single point of
+            # failure shouldn't turn the whole panel into a blank 500 page
+                # never returns a stack trace or a filesystem path — the
+                # same path-scrubbing stance an existing error-text
+                # function in the whitelist module already takes
                 return JSONResponse({"error": f"snapshot build failed: {type(e).__name__}"},
                                     status_code=503)
             _CACHE.update(at=now, key=key, doc=doc)
@@ -145,12 +192,15 @@ def register(mcp):
 
     @mcp.custom_route("/cockpit/health", methods=["GET"])
     async def _health(request):  # noqa: ANN001
-        """隧道活性探针 —— 网关/doctor 用。免鉴权、不碰数据源、恒定极轻。"""
+        """A tunnel liveness probe, used by the gateway and the doctor. No
+authentication required, never touches a real data source, and stays
+constant and extremely lightweight."""
         return PlainTextResponse("ok\n")
 
 
 def selftest():
-    """离线自检:构建器可调 + 形状合法 + 缓存键区分 board。不起 HTTP。"""
+    """Offline selftest: the builder is callable, the shape is valid, and
+the cache key distinguishes boards. Never starts an actual HTTP server."""
     ok = []
 
     def chk(desc, cond, got=None):
