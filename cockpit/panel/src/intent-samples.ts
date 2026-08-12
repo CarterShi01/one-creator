@@ -1,22 +1,26 @@
 import { accept, type IntentRequest } from "./intents.js";
 
 /**
- * 意图样本发生器 —— **跨语言契约测试的公网侧一半**。
+ * The intent sample generator, the public-side half of a cross-language
+ * contract test.
  *
- * 背景(2026-07-26 踩过):公网侧自己发明了 `op:append` + `path` + `payload`,私域只认
- * `op:upsert` + `slug`/`scope` + `content`。两侧各测各的 → 公网自测全通、私域一条也应用不了。
- * **各测各的等于没测。**
+ * Background: the public side once invented its own shape while the
+ * private side expected a different one — each side tested only itself,
+ * so the public side's self-test passed while the private side applied
+ * nothing at all. Testing each side in isolation is the same as testing neither.
  *
- * 所以本脚本把公网受理器**真实产出**的意图打到 stdout,由私域侧喂进
- * `dumper/intents.py::partition()` 跑一遍。全过才算两侧对齐;任何一条被私域拒,
- * 就是契约漂移,当场暴露。
+ * So this script prints the intents the public-side acceptor actually
+ * produces to stdout, and the private side feeds them into its own
+ * partition function. Every intent passing is the only proof the two
+ * sides agree; any single one rejected is a contract drift, exposed on
+ * the spot.
  *
- * 用法:
+ * Usage:
  *   node dist/panel/src/intent-samples.js > samples.json
- *   python3 - <<'PY'   # 在 one-creator 里
+ *   python3 - <<'PY'   # in one-creator
  *   import json,sys; sys.path.insert(0,'dumper'); import intents
  *   ok, bad = intents.partition(json.load(open('samples.json')))
- *   print(len(ok), '过 ·', len(bad), '拒'); [print(' ✗', b) for b in bad]
+ *   print(len(ok), 'passed ·', len(bad), 'rejected'); [print(' ✗', b) for b in bad]
  *   PY
  */
 
