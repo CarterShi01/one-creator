@@ -7,14 +7,21 @@ import type { TrendPoint } from "../trend";
 import type { CockpitSnapshot } from "../types";
 
 /**
- * 顶栏两节奏:左侧焦点=战略慢变量,稳定不闪;右侧新鲜度/主题=运营快变量,muted、更小。
- * 高度与内边距收在 CSS 的 `.oc-topbar` 里,不在这散落 utility class。
+ * The top bar carries two different paces: the left side's focus is a
+ * strategic, slow-changing variable, stable and never flickering; the
+ * right side's freshness/theme are operational, fast-changing, muted and
+ * smaller. Height and padding stay in the stylesheet, not scattered
+ * across utility classes here.
  *
- * 身份(user / 免登录 / 退出)已下沉到左栏底部 —— 顶栏右上角原来把
- * "数据新不新"和"我是谁"混成一排,这是两种完全不同的变量。
- * 创建入口同理下沉到各自的页面(运行页建工作项、项目页建项目)。
- * 全局 `+新建` 看上去是"一个入口就能建所有东西",实际上只是把"建哪类对象"
- * 这个已经被页面回答过的问题,又在弹窗里问了人一遍。
+ * Identity (user, whether login is required, sign out) has moved down to
+ * the bottom of the left column — the top bar's corner used to mix "is
+ * the data fresh" with "who am I" into one row, two entirely different
+ * variables. Creation entry points moved the same way, down into their
+ * own pages (a work item is created on the run page, a project on the
+ * project page). A global "new" button looks like one entry point for
+ * creating anything, but it's actually asking a person to answer "what
+ * kind of object" a second time in a dialog, after the page they're
+ * already on has answered that question.
  */
 export function TopBar({
   snapshot,
