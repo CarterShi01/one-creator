@@ -1,20 +1,33 @@
-"""brain-mcp · _repo — 伸到 **brain-mcp 之外**的仓库目录取东西。
+"""brain-mcp · _repo -- reaches **outside brain-mcp** into the
+surrounding repository to fetch things.
 
-与 `_paths.py` 的分工(别混):
-  `_paths.py`  管**包内**扁平导入(app / domains / kernel / usecases / …)——无条件、启动即挂。
-  `_repo.py`   管**包外**依赖(infra/ · team/ · project/ · goal/)——**惰性、允许失败**。
+Division of labor with `_paths.py` (don't conflate them):
+  `_paths.py`  handles **in-package** flat imports (app / domains /
+               kernel / usecases / ...) -- unconditional, wired up at
+               startup.
+  `_repo.py`   handles **out-of-package** dependencies (infra/, team/,
+               project/, goal/) -- **lazy, and allowed to fail**.
 
-为什么必须惰性且允许失败:裸 host(无 hermes / docker / infra)上这些目录可能压根不在,
-而 `app/snapshot` 的设计不变式是「可用性不做乘法」——某个源接不上只该把它自己标 `ok:false`,
-不能在 import 期就把整个进程炸掉。故 `ensure_*()` 抛 RuntimeError,由 `snapshot.probe()` 兜住。
+Why this must be lazy and allowed to fail: on a bare host (no
+hermes/docker/infra), these directories might simply not exist, and
+`app/snapshot`'s design invariant is that availability is never a
+product of multiple sources -- a source that can't be reached should
+only mark itself `ok:false`, never crash the whole process at import
+time. That's why `ensure_*()` raises RuntimeError, which
+`snapshot.probe()` catches.
 
-来历:2026-07-28 由 `dumper/_bootstrap.py` 迁入(ADR 0072 收尾:dumper 并入 brain-mcp)。
-原文件同时干两件事——①挂 dumper 自己的扁平路径、②伸到包外——搬进来后①由 `_paths.py` 接管,
-只剩②。
+History: migrated in from `dumper/_bootstrap.py` when dumper was
+folded into brain-mcp. The original file did two things at once -- (1)
+wiring up dumper's own flat paths, and (2) reaching outside the
+package -- and after the move, (1) is now handled by `_paths.py`,
+leaving only (2) here.
 
-⚠️ 已知的重复:brain-mcp 里另有约 8 个文件各自算各自的 `_REPO`/`REPO`/`_repo_root()`。
-把它们统一到本模块是**另一个 ticket**——搬家不夹带重构,否则 rename detection 失效、
-diff 变成不可读的一大坨。本模块目前只服务从 dumper 迁入的那批代码。
+Known duplication: brain-mcp has roughly 8 other files that each
+compute their own `_REPO`/`REPO`/`_repo_root()`. Consolidating them
+into this module is **a separate piece of work** -- a move shouldn't
+bundle in a refactor, or rename detection breaks down and the diff
+turns into an unreadable mess. This module currently only serves the
+code that was migrated in from dumper.
 """
 import os
 import sys
@@ -22,7 +35,7 @@ import importlib
 import importlib.util
 
 HERE = os.path.dirname(os.path.abspath(__file__))
-REPO = os.path.dirname(HERE)          # brain-mcp/ → 仓库根
+REPO = os.path.dirname(HERE)          # brain-mcp/ -> repo root
 _PUBLIC_APIS = {}
 
 
@@ -34,7 +47,7 @@ def _add(*parts):
 
 
 def ensure_brain_mcp():
-    """挂 brain-mcp 包内扁平路径,供 app adapters 惰性 import domains/kernel/usecases。"""
+    """Wires up brain-mcp's in-package flat paths, so app adapters can lazily import domains/kernel/usecases."""
     if HERE not in sys.path:
         sys.path.insert(0, HERE)
     try:
@@ -49,8 +62,9 @@ def ensure_usage():
 
 
 def ensure_materialize_state():
-    """挂 team/materialize/state 到 sys.path,供 appliers 读 `oc_paths`(纯函数,只读路径解析,
-    不碰 materialize 引擎的 model/compile 内部)。"""
+    """Wires team/materialize/state onto sys.path, so appliers can read
+    `oc_paths` (a pure function, path resolution only -- doesn't touch
+    the materialize engine's model/compile internals)."""
     if not _add(REPO, "team", "materialize", "state"):
         raise RuntimeError("team/materialize/state 不存在")
 
@@ -82,32 +96,37 @@ def _public_api(alias, *parts):
 
 
 def project_api():
-    """Project 域的读门 —— **就是类本身**(ADR 0103 A2:`materialize/api.py` 已删)。
+    """The read gate for the Project domain -- **is the class itself** now
+    (`materialize/api.py` has been removed).
 
-    不走 `_public_api` 的按路径加载:`project/model.py` 要 `from domain import …`,
-    按路径加载不会把仓根挂进 sys.path。同 `goal_api()`。
+    Doesn't use `_public_api`'s load-by-path approach: `project/model.py`
+    needs `from domain import ...`, and load-by-path never puts the
+    repo root on sys.path. Same reasoning as `goal_api()`.
     """
     if REPO not in sys.path:
-        sys.path.append(REPO)          # append —— 理由见 kernel/atomic_file.py
+        sys.path.append(REPO)          # append -- see kernel/atomic_file.py for the reasoning
     import project.model
     return project.model
 
 
 def goal_api():
-    """Goal 域的读门 —— **就是类本身**(ADR 0103:`goal/api.py` 已删)。
+    """The read gate for the Goal domain -- **is the class itself** now
+    (`goal/api.py` has been removed).
 
-    不走 `_public_api` 的按路径加载:那套别名是为了躲开 brain-mcp 里
-    `project`/`team` 的同名扁平模块,`goal` 没有这个问题;而 `goal/model.py`
-    要 `from domain import …`,按路径加载不会把仓根挂进 sys.path。
+    Doesn't use `_public_api`'s load-by-path approach: that aliasing
+    scheme exists to dodge brain-mcp's own flat modules named
+    `project`/`team`, which `goal` doesn't have a naming collision
+    with; and `goal/model.py` needs `from domain import ...`, which
+    load-by-path would never put on sys.path.
     """
     if REPO not in sys.path:
-        sys.path.append(REPO)          # append —— 理由见 kernel/atomic_file.py
+        sys.path.append(REPO)          # append -- see kernel/atomic_file.py for the reasoning
     import goal.model
     return goal.model
 
 
 def context_api():
-    """Load the Context plane declaration API (carrier registry read gate, ADR 0080).
+    """Load the Context plane declaration API (the carrier registry read gate).
 
     Aliased like the other domain APIs because Brain already has a flat
     ``native/context`` package on sys.path — importing ``context`` by its real
@@ -130,7 +149,7 @@ def infra_api():
 
 
 def architecture_api():
-    """系统全景模型的读门(只读;ADR:architecture 作为一级公民)。"""
+    """The read gate for the system-wide architecture model (read-only; architecture is a first-class citizen)."""
     return _public_api("oc_architecture_api", "architecture", "api.py")
 
 
@@ -148,9 +167,12 @@ def storage_api():
 
 
 def capability_api():
-    """Team 的能力目录读写门(ADR 0101:从 capability/ 并回 team/)。
+    """The Team domain's capability-catalog read/write gate (capability/
+    was merged back into team/).
 
-    函数名保持 `capability_api` 不变 —— 它描述的是**读什么**(能力目录),
-    不是**住哪**;改名会波及十几处调用点却零语义收益。
+    The function name stays `capability_api` -- it describes **what it
+    reads** (the capability catalog), not **where that lives**;
+    renaming it would touch a dozen-plus call sites for zero semantic
+    gain.
     """
     return _public_api("oc_capability_api", "team/materialize/model", "catalog_api.py")
