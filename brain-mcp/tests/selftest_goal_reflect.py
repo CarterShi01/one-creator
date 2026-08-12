@@ -1,15 +1,22 @@
 #!/usr/bin/env python3
-"""goal 公民对象化 —— **对等性证明 #1 与 #3**(ADR 0103 打样)。
+"""The goal citizen's objectification — equivalence proofs one and three,
+a pilot for the object-model migration.
 
     python3 brain-mcp/tests/selftest_goal_reflect.py
 
-证明什么:反射出的 MCP 面与今天手写的那份**逐条相同**。
-证明不齐就不许翻开关(G5),更不许开始第二个公民。
+What this proves: the reflected MCP surface matches the hand-written one
+it replaces, point for point. Without this proof complete, the switch
+can't be flipped, let alone a second citizen migrated.
 
-    #1 工具面零漂移 —— 名字 · inputSchema 键集 · 无 budget/status · area 是 enum
-    #3 读面零漂移   —— templates 集合 · list 有序 · 5 个 URI 的 read() 输出
+    proof one: zero tool-surface drift — names, input-schema key sets,
+    the absence of budget/status, area as a closed enum
+    proof three: zero read-surface drift — the template set, listing
+    order, and the read() output of five specific URIs
 
-⚠️ 比的是**解析后的对象**不是字符串:JSON 键序与 indent 差异不该算失败。
+Comparison is always on the parsed object, never the raw string — a
+difference in JSON key order or indentation should never count as a
+failure.
+
 """
 import hashlib
 import inspect
@@ -39,7 +46,8 @@ def chk(label, cond, got=None):
 
 
 def _diff(label, expected, actual, limit=3):
-    """结构化 diff —— 报第一处不同,不是甩一整坨。"""
+    """A structured diff — reports the first difference found, not a wall
+of unstructured output."""
     if expected == actual:
         return True
     if isinstance(expected, dict) and isinstance(actual, dict):
@@ -64,23 +72,35 @@ def _diff(label, expected, actual, limit=3):
 
 
 def _schema_coverage():
-    """原 `goal/core/*.schema.json` 的每条约束,类都必须接住。
+    """Every constraint the original JSON schema files declared, the class
+    must now catch itself.
 
-    ★ 2026-08-10(G8-2):两份 schema 文件**已删**,约束的唯一真相源是 `goal/model.py`。
-    本组断言的角色随之变了 —— 它原是"删之前证明覆盖"的前置门,现在是
-    **约束本身的回归**:每条曾经写在 schema 里的规则,这里都有一个违例守着,
-    改坏任何一条当场红。所以它不随 schema 一起删,反而更要紧了。
+    The two schema files were deleted, with the class module becoming
+    the sole source of truth for these constraints. This group of
+    assertions changed role along with that: it used to be a
+    precondition gate proving coverage before deletion; now it's a
+    regression suite for the constraints themselves — every rule that
+    used to live in a schema has its own violation case guarded here,
+    and breaking any one of them fails immediately. So it wasn't
+    deleted along with the schema — if anything, it matters more now.
 
-    删除时的证据(一次性,记在这里而不是靠记忆):在装了 `jsonschema` 的机器上,
-    两份 schema 对当时的 `core/*.yaml` **0 错误**;`⑨ schema↔类逐关键字同步闸` 26 条
-    与本组 46 条构造式反证**全绿** —— 即「类 ⊇ schema」被机械证过。
-    ⑨ 随 schema 文件一并摘除(它的比对对象没了),证据落在 ADR 0103 与本注释。
+    The evidence gathered at deletion time, recorded here once rather
+    than relied on from memory: on a machine with the schema-validation
+    library installed, both schema files produced zero errors against
+    the declaration files as they existed at that point; a separate
+    keyword-sync gate covering 26 checks plus this group's 46
+    constructive counter-examples were all green — mechanically proving
+    "the class is a superset of the schema." That sync gate was removed
+    along with the schema files, since it had nothing left to compare
+    against; the evidence lives here and in the relevant ADR instead.
 
-    形式:对每条约束造一个违例,断言 `check()` 抓得到。抓不到 = 约束丢了。
+    Form: for each constraint, a violating value is constructed, and the
+    check function is asserted to catch it. Not catching it means the
+    constraint was lost.
     """
     from goal.model import Area, Goal
 
-    # (类, 字段, 违例值, 这条对应 schema 里的哪一句)
+    # (class, field, violating value, which schema rule this corresponds to)
     cases = [
         (Area, "title", "x" * 31, "areas.title maxLength 30"),
         (Area, "title", "", "areas.title minLength 1"),
@@ -107,33 +127,41 @@ def _schema_coverage():
         chk("④%s 被接住(%s)" % ("" if cls is Area else "g", label),
             bool(spec.violations(bad)), (name, bad))
 
-    # slug 形状:schema 是 pattern,类是 KEY_RE(在 check() 里)
+    # slug shape: the schema used a pattern, the class uses a key
+    # pattern instead, inside its own check function
     probe = Area(**{"slug": "Bad Slug", "title": "t", "why": "十个字以上的理由在这里",
                     "standard": "健康判据五字", "status": "paused", "budget": 0,
                     "objects": ["Note"]})
     chk("④ slug 形状被接住(areas.slug pattern)",
-        # ⚠️ 断言盯【行为】不盯【话术】(2026-08-10 修):原来写的是
-        #    `any("形状非法" in e ...)`,`93f78aa2` 把这句文案改成"形状不合"之后
-        #    这条就红了 —— 闸一直是好的,红的是断言。文案不是契约,别拿它当判据。
+        # this assertion watches behavior, never exact wording — it used
+        # to match a specific Chinese phrase, and a later commit that
+        # only reworded the error message broke it even though the gate
+        # itself was still correct. Wording is never the contract; don't
+        # judge by it
         any("slug" in e for e in probe.check()), probe.check())
 
-    # 反向:schema 里**没有**但类**更强**的那条 —— area 必须是 active 领域
+    # the reverse direction: a rule the class enforces that the schema
+    # never had — area must be an active area
     chk("④ area 活引用比 schema 更强(schema 只查 slug 形状)",
         Goal.__fields__["area"].ref_to is Area)
 
 
 
 def main():
-    # 反射器要拿 egress 裁剪器 —— 出境是 brain-mcp 的横切边界,声明层不自带第二份
+    # the reflector obtains its egress trimmer from here — outbound
+    # trimming is a cross-cutting brain-mcp boundary, and the
+    # declaration layer never carries a second implementation of its own
     configure_ports(area_record=W.area_record, goal_record=W.goal_record)
 
     print("── #0 地址模板:单占位符与多占位符 ─────────────────────────")
     #
-    # `read_uri`/`_fill`/`_template_params` 曾**三处共同假设恰好一个占位符**。
-    # goal(`area://{area}`)与 project(`project://{project}`)都只有一个,所以打样期
-    # 没压到;team 的 `team://surface/{project}/{scope}` 与
-    # `team://resources/{project}/{hand}` 各有两个 —— 实测 134 个读点里 36 个
-    # `ResourceNotFound`(2026-08-10 · handoff 014)。这几条断言守着它别退回去。
+    # three functions once shared the same assumption of exactly one
+    # placeholder per template. Both goal's and project's own template
+    # URIs have exactly one, so the pilot never triggered it; two of
+    # team's own template URIs have two placeholders each — in practice,
+    # 36 of 134 read points failed with a resource-not-found error as a
+    # result. These assertions guard against regressing back into that
+    # assumption
     chk("⓪ 单占位符仍只有一个参数",
         reflect._template_params("area://{area}") == ["area"])
     chk("⓪ 双占位符两个都取到",
@@ -153,23 +181,25 @@ def main():
 
     print("── #0b mimeType:缺省 JSON,可声明成别的 ─────────────────────")
     #
-    # `resource_templates` / `resource_list` / `_contents` 三处曾**硬编码**
-    # `application/json`。goal/project/team 恰好全是它,所以三次迁移都没压到;
-    # context 的 6 个模板是 markdown 与 artifact+json —— 而 MCP 客户端是**按 mimeType
-    # 决定怎么解析载荷**的,硬编码不是装饰性差异(2026-08-10 · lane-b 023)。
+    # three functions once hardcoded a JSON MIME type. goal, project,
+    # and team all happen to be JSON, so three separate migrations never
+    # triggered this; a different domain's six templates are markdown
+    # and mixed artifact-plus-JSON — and an MCP client decides how to
+    # parse a payload based on its MIME type, so this was never a
+    # cosmetic difference
     from domain import Manager as _M, read as _read                  # noqa: PLC0415
 
     class _Mime(_M, profile="p", domain="mimeprobe"):
-        """探针。"""
+        """A probe."""
 
         @_read(address="probe://json", name="j", title="J")
         def as_json(self):
-            """缺省。"""
+            """A default."""
             return {"a": 1}
 
         @_read(address="probe://md", name="m", title="M", mime="text/markdown")
         def as_markdown(self):
-            """声明成 markdown。"""
+            """Declared as markdown."""
             return "# 标题\n"
 
     chk("⓪b 缺省仍是 application/json",
@@ -187,22 +217,25 @@ def main():
 
     print("── #0c audience:缺省 assistant,可声明成给人也看 ────────────")
     #
-    # `annotations.audience` = **这份内容给谁看**;与 `visibility`(调用方**有权**看什么)
-    # 是两回事。三处曾硬编码 `["assistant"]`,而 context 的 `repo://`/`work://`/
-    # `artifact://` 是 `["user","assistant"]` —— 硬编码会把它们从用户可见面上
-    # 悄悄摘掉(2026-08-10 · lane-b 025 §3)。
+    # an annotation's audience field means who this content is meant
+    # for — a different question from visibility, which is what a
+    # caller is permitted to see. Three call sites once hardcoded a
+    # single-audience value, while a different domain's repo, work, and
+    # artifact templates are meant for both a user and the assistant —
+    # hardcoding would have silently stripped them off the user-visible
+    # surface
     class _Aud(_M, profile="p", domain="audprobe"):
-        """探针。"""
+        """A probe."""
 
         @_read(address="aud://bot", name="b", title="B")
         def bot_only(self):
-            """缺省。"""
+            """A default."""
             return {"a": 1}
 
         @_read(address="aud://both", name="h", title="H",
                audience=("user", "assistant"))
         def both(self):
-            """人也读。"""
+            """Read by a person too."""
             return {"a": 2}
 
     _by_uri = {t["uriTemplate"]: t for t in reflect.resource_templates(_Aud)}
@@ -222,8 +255,10 @@ def main():
     chk("① 写工具名集合 == {goal_upsert, area_upsert}",
         writes == {"goal_upsert", "area_upsert"}, sorted(writes))
 
-    # 基准是 **G0 冻结的结构快照**,不是活的旧函数 —— 旧函数 G6 会被删,
-    # 而这条断言必须在旧实现消失之后仍然守得住"面没漂"。
+    # the baseline is a structural snapshot frozen early on, not the
+    # live old function — the old function is scheduled for removal
+    # later, and this assertion must still guard "the surface hasn't
+    # drifted" after the old implementation is gone
     with open(os.path.join(_HERE, "fixtures", "goal-surface-baseline.v1.json"),
               encoding="utf-8") as stream:
         BASELINE = json.load(stream)
@@ -268,9 +303,11 @@ def main():
 
     fake = FakeMCP()
     reflect.register_tools(fake, GoalManager, io=fake_io)
-    # ★ 2026-08-10:从两个变三个 —— `focus_update` 是**有意**加的面(欠账 #1,
-    #   出处 `domain-resource-protocol.md` §4.3)。这条断言守的是"面没漂",
-    #   所以补齐一个操作时它**必须**跟着改,且只能在补齐那个 commit 里改。
+    # grew from two to three deliberately — a focus-update operation was
+    # a known, intentionally deferred gap, documented in a design
+    # protocol. This assertion guards "the surface hasn't drifted," so
+    # filling in an operation must update it too, and only within the
+    # same commit that fills the gap
     chk("② 真实 registrar 只注册三个 implemented 工具",
         set(fake.registered) == {"goal_upsert", "area_upsert", "focus_update"},
         sorted(fake.registered))
@@ -365,9 +402,11 @@ def main():
 
     print("── #3 读面零漂移 ────────────────────────────────────────────")
 
-    # 基准是 G0 录下的**旧手写实现的真实输出**(fixture 里的 `legacy_surface`)。
-    # G8 之后 `goal_resources.py` 已退化为对反射的委派,拿它当基准是自证,
-    # 所以基准必须是冻结的那一份。
+    # the baseline is the old hand-written implementation's real
+    # recorded output, frozen early on into a fixture. Once the old
+    # module became a thin delegate to the reflector itself, using it as
+    # the baseline would be circular — the baseline must be the frozen
+    # recording, not the module as it exists now
     legacy = BASELINE["legacy_surface"]
     legacy_templates = {t["uriTemplate"]: t for t in legacy["__templates__"]}
     new_templates = {t["uriTemplate"]: t for t in reflect.resource_templates(GoalManager)}
@@ -380,9 +419,11 @@ def main():
             _diff("templates[%s]" % u, legacy_templates[u], new_templates.get(u))
     chk("⑤b 每条 template 的元数据(name/title/mimeType/annotations)相同", same)
 
-    # ── 内容断言:只在声明源自 G0 未变时跑 ──────────────────────────────
-    # 创始人改 goal/core/*.yaml 是正常操作,不该让这条假红;
-    # 但只要没改,它就是一条**逐字节**的真证明。
+    # content assertions: run only while the declaration source is
+    # unchanged from its frozen baseline
+    # the founder editing the goal declaration files is normal and
+    # shouldn't cause a false failure here; but as long as nothing has
+    # changed, this is a genuine byte-for-byte proof
     fresh = all(
         hashlib.sha256(open(os.path.join(_REPO, "goal", "core", "%s.yaml" % name),
                             "rb").read()).hexdigest() == digest
@@ -421,7 +462,8 @@ def main():
         chk("⑦b read() 的 text 逐字节相同(indent/ensure_ascii 一致)",
             not text_mismatch, text_mismatch)
 
-    # founder-only 闸:partner 读 goal://focus 必须 not-found
+    # founder-only gate: a non-founder reading the focus resource must
+    # get a not-found response
     try:
         reflect.read_uri(GoalManager, "goal://focus", visibility="partner")
         chk("⑧ partner 读 goal://focus 应 not-found", False)
