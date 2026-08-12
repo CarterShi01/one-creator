@@ -1,17 +1,27 @@
-"""brain-mcp · appliers.py 并发写互斥闸的红绿例(ADR 0097 W6)。
+"""brain-mcp - red/green cases for appliers.py's concurrent-write mutex
+gate.
 
-`selftest_appliers()`(模块自带,`--selftest` 跑)测的是**功能正确性**(校验/回滚/派生视图),
-不测**并发**——单线程跑不出竞态。本文件补那一块,且刻意不依赖 `validate_roster.py`/
-`validate_goals.py`(它们在这台机器上有已知的、与本次改动无关的物化漂移,见
-docs/TODO.md「team/.gen/ 比声明源落后」),只测 `_target_lock` 本身与它保护的
-读-改-写窗口。
+`selftest_appliers()` (bundled in the module, run via `--selftest`)
+tests **functional correctness** (validation/rollback/derived views),
+not **concurrency** -- a single thread can never produce a race. This
+file fills that gap, and deliberately avoids depending on
+`validate_roster.py` / `validate_goals.py` (which have a known
+materialization drift on this machine, unrelated to this change; see
+docs/TODO.md, "team/.gen/ lags behind its declared source"). It tests
+only `_target_lock` itself and the read-modify-write window it protects.
 
-守两件事:
-  ① `_target_lock` 是真锁,不是摆设 —— 两个线程同时进临界区,后进的必须等前一个出来
-     (用一段人为拉长的临界区 + 时间戳验证,不是"没抛异常"这么弱的断言);
-  ② 有锁 vs 无锁的对照:同一段"读旧文件→睡一下→按读到的值写回"逻辑,
-     无锁跑 N 次并发会**丢更新**(可复现),加锁跑 N 次并发**不丢**——
-     直接证明这把锁解决的正是它声称要解决的问题,不是"看起来应该有效"。
+Guards two things:
+  1. `_target_lock` is a real lock, not decoration -- when two threads
+     enter the critical section at the same time, the later one must
+     wait for the earlier one to leave (verified with an artificially
+     widened critical section plus timestamps, not the weak assertion
+     "no exception was raised");
+  2. A locked-vs-unlocked comparison: the same "read old file -> sleep
+     -> write back based on what was read" logic **loses updates**
+     (reproducibly) when run unlocked across N concurrent runs, and
+     **doesn't lose any** when locked -- direct proof that this lock
+     solves exactly the problem it claims to, not just "looks like it
+     should work."
 """
 import os
 import shutil
@@ -36,7 +46,7 @@ def check(desc, cond, got=None):
 _TMP = tempfile.mkdtemp(prefix="oc-appliers-lock-selftest-")
 
 try:
-    # ── ① 锁是真锁:两线程必须串行进临界区 ─────────────────────────────────
+    # -- 1. the lock is real: two threads must serialize through the critical section --------------------------
     lock_path = os.path.join(_TMP, "target.yaml.lock")
     events = []
     events_guard = threading.Lock()
@@ -52,12 +62,12 @@ try:
     t1 = threading.Thread(target=critical_section, args=("A", 80))
     t2 = threading.Thread(target=critical_section, args=("B", 80))
     t1.start()
-    time.sleep(0.02)   # 让 A 先进
+    time.sleep(0.02)   # let A enter first
     t2.start()
     t1.join()
     t2.join()
 
-    # 串行的判据:A 的 exit 必须早于（或等于）B 的 enter，反之亦然 —— 不能交叠。
+    # The serialization criterion: A's exit must be no later than B's enter, or vice versa -- they must never overlap.
     by_tag = {tag: {} for tag in ("A", "B")}
     for tag, kind, ts in events:
         by_tag[tag][kind] = ts
@@ -65,7 +75,7 @@ try:
                  or by_tag["B"]["exit"] <= by_tag["A"]["enter"])
     check("① 两线程严格串行进出临界区(不交叠)", serialized, events)
 
-    # ── ② 对照实验:无锁丢更新,加锁不丢 ────────────────────────────────────
+    # -- 2. controlled experiment: unlocked loses updates, locked doesn't --------------------------
     def race(protected, n=12):
         target = os.path.join(_TMP, "counter-%s.txt" % ("locked" if protected else "unlocked"))
         atomic_file.write_text(target, "0")
@@ -74,7 +84,7 @@ try:
             if protected:
                 with atomic_file.file_lock(target + ".lock"):
                     current = int(open(target, encoding="utf-8").read())
-                    time.sleep(0.005)   # 拉宽窗口,让竞态**必然**在无锁场景下显形
+                    time.sleep(0.005)   # widen the window so the race **reliably** shows up when unlocked
                     atomic_file.write_text(target, str(current + 1))
             else:
                 current = int(open(target, encoding="utf-8").read())
@@ -95,14 +105,16 @@ try:
     check("② 加锁场景一次都不丢(12 次并发 bump → 恰好 12)",
           locked_result == 12, locked_result)
 
-    # ── ③ appliers.py 的 _target_lock 就是同一个原语 ───────────────────────
+    # -- 3. appliers.py's _target_lock is the same primitive --------------------------
     import appliers as A
     check("③ appliers._target_lock 是 atomic_file.file_lock 的薄封装",
           A._target_lock(os.path.join(_TMP, "x")).__class__
           == atomic_file.file_lock(os.path.join(_TMP, "x")).__class__)
 
-    # ── ④ _apply_project 在真实并发下不产生半截文件(atomic_file.write_text 的
-    #     原子替换 + _target_lock 的互斥,双重保证 —— 不依赖 validate_roster)───
+    # -- 4. _apply_project produces no half-written files under real
+    #     concurrency (double-guaranteed by atomic_file.write_text's
+    #     atomic replace plus _target_lock's mutual exclusion -- no
+    #     dependency on validate_roster) --------
     import ingress
     import yaml as _yaml
 
@@ -110,11 +122,13 @@ try:
     slug = "oc-w6-lock-selftest-proj"
     path = os.path.join(core, f"{slug}.yaml")
     if os.path.isfile(path):
-        os.unlink(path)   # 上次跑挂了留下的,清干净重来
+        os.unlink(path)   # leftover from a previous run that died mid-way; clean it and start fresh
 
-    # ⚠️ _apply_project 成功路径末尾会调 `projects_registry.ensure(slug)`。
-    # 此测试不启动生产 Storage 组装根，因此必须显式用
-    # `OC_PROJECTS_ROOT` 钉在临时目录，避免任何真实数据污染。
+    # Warning: `_apply_project`'s success path calls
+    # `projects_registry.ensure(slug)` at the end. This test doesn't
+    # start the production Storage assembly root, so it must
+    # explicitly pin `OC_PROJECTS_ROOT` to a temp directory, to avoid
+    # contaminating any real data.
     _saved_projects_root = os.environ.get("OC_PROJECTS_ROOT")
     _saved_project_core = os.environ.get("OC_PROJECT_CORE")
     _saved_project_core_allow = os.environ.get("OC_ALLOW_DECL_OVERRIDE")
@@ -146,9 +160,12 @@ try:
             except Exception as e:  # noqa: BLE001
                 errors.append(e)
 
-        # 8 个线程同时对**同一个 slug**发起 upsert —— 无锁时旧实现会产生
-        # 半截 YAML(裸 truncate write 被并发写打断)或读到彼此覆盖导致的
-        # 字段丢失;加了 _target_lock + atomic_file 之后两者都不该发生。
+        # 8 threads issue an upsert against the **same slug**
+        # simultaneously -- without the lock, the old implementation
+        # could produce half-written YAML (a bare truncating write
+        # interrupted by a concurrent write) or lose fields from
+        # threads reading and overwriting each other; with
+        # _target_lock + atomic_file, neither should happen.
         threads = [threading.Thread(target=submit, args=(i,)) for i in range(8)]
         for t in threads:
             t.start()
