@@ -96,13 +96,18 @@ export interface WorkItemProjection {
   workflow: Ref | null;
   root_card: Ref | null;
   /**
-   * 这个活的看板地址去掉 scheme 后的 `<project>/<unit>`。
+   * This work's board address, the project/unit path with the scheme
+   * stripped.
    *
-   * 为什么单列而不是从 `root_card.href` 里抠:binding 未完成时 `root_card` 是 `null`,
-   * 那时**只有它**能定位板;partner 的可见板集合也要靠它重建
-   * (`root_card` 在 partner 侧被服务端置空)。
+   * Kept as its own field rather than extracted from root_card's own
+   * href: root_card is null while binding isn't complete, and this is the
+   * only thing that can locate the board at that point; a non-founder's
+   * visible board set must also be rebuilt from it, since root_card is
+   * nulled server-side on that side.
    *
-   * `null` = 源缺失或不符合 fresh-cutover 两段板地址；不做旧板兼容。
+   * null means the source is missing or doesn't match the current
+   * two-segment board address shape — no compatibility with older board
+   * addressing.
    */
   board: string | null;
   execution_surface: Ref | null;
