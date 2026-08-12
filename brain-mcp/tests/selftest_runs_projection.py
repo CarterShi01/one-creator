@@ -1,28 +1,36 @@
 #!/usr/bin/env python3
-"""座舱 Runs **只读投影**的红绿例 —— `active_runs` / `closed_runs` 的形状与筛法。
+"""Pass/fail cases for the cockpit's read-only Runs projection -- the shape and filtering of
+`active_runs` / `closed_runs`.
 
-守的六件(与 Hermes 时代逐字相同的业务判据):
-  · 只投**活跃三态**(running/ready/blocked),done 的卡不该出现在"在飞"面板上;
-  · `depends_on` / `unlocks` 两个方向都对(座舱靠它画依赖,画反了比不画更坏);
-  · `last_event` 是**每张卡各自最新的一条**,不是全板最新那条;
-  · `holder` 三分类只按**结构事实**判(blocked→human · 外部手→external · 其余→system),
-    不解释正文;
-  · `closed_runs` 取**最新窗口**并按旧到新返回;
-  · `closed_runs` **只出 metadata** —— summary/error 一律不出境(它们可能含正文)。
+Six things guarded here (business rules identical, word for word, to the Hermes era):
+  - Only the three active states (running/ready/blocked) get projected; a done card should never
+    appear on the "in flight" panel.
+  - Both `depends_on` and `unlocks` point the right direction (the cockpit draws dependencies off
+    these, and drawing them backwards is worse than not drawing them at all).
+  - `last_event` is each card's own most recent event, not the most recent event on the whole board.
+  - The `holder` three-way classification (blocked -> human, external hand -> external, everything
+    else -> system) is judged purely on structural facts, never by interpreting card content.
+  - `closed_runs` takes the most recent window and returns it oldest-to-newest.
+  - `closed_runs` only ever emits metadata -- summary/error never cross the boundary, since they may
+    contain body content.
 
-## 2026-08-11:夹具从假 Hermes 库迁到真的新执行面(ADR 0112)
+## The fixture moved from a fake Hermes database to the real new execution surface
 
-改造前这个文件手搓一个 SQLite(`tasks`/`task_links`/`task_events`/`task_runs` 四张表)
-+ 一个 `FakeKB`,再 monkeypatch `K._open`。新执行面上这四张表都不存在:卡在 Backlog
-markdown、run 与事件在 `oc.db`。**继续喂假 Hermes 库等于测一个已经不在的实现。**
+Before this rewrite, this file hand-rolled a SQLite database (four tables: `tasks`/`task_links`/
+`task_events`/`task_runs`) plus a `FakeKB`, and monkeypatched `K._open`. None of those four tables
+exist on the new execution surface: cards live in Backlog markdown, and runs/events live in `oc.db`.
+Continuing to feed it the fake Hermes database would mean testing an implementation that no longer
+exists.
 
-★ 与 `selftest_kanban_run` ⑨ 不重复:那边测的是「在飞判据是租约不是 status」这一条;
-  上面六件里除 holder 的 external 那一档外,其余在别处**都没有覆盖**。
+This does not duplicate `selftest_kanban_run` case 9: that one tests specifically that "in flight" is
+judged by lease, not by status. Of the six things listed above, everything except the `external`
+branch of the holder classification is covered nowhere else.
 
-⚠️ 一处**必然的语义差别**,不是 bug:Hermes 卡上有 `skills` 列,所以 `external` 判据
-   是「带 `external-bridge` skill **或** assignee 是外部手角色」。**Backlog 卡没有
-   skills 这个概念**(`backlog_backend.parse_card` 不产出它),所以新面上只有后半条
-   在起作用。这里按新面的事实断言,不假装前半条还活着。
+One deliberate semantic difference here, not a bug: Hermes cards carried a `skills` column, so the
+`external` check used to be "has the `external-bridge` skill, or the assignee is an external-hand
+role." Backlog cards have no concept of skills at all (`backlog_backend.parse_card` never produces
+one), so only the second half of that check does anything on the new surface. This test asserts
+against the new surface's actual behavior rather than pretending the first half is still alive.
 """
 import os
 import shutil
@@ -62,21 +70,24 @@ def main():
     import memory_space  # noqa: PLC0415
     B.register_memory_space(projects=memory_space.projects, units=memory_space.units,
                             unit_dir=memory_space.unit_dir)
-    # `dev` 是外部手角色,`cto` / `architect` 不是 —— holder 三分类靠它。
+    # `dev` is an external-hand role, `cto` / `architect` are not -- the holder three-way
+    # classification depends on this.
     R.register_run_plane(lease=LEASE, outbox=run_outbox,
                          external_executor=lambda role: "claude-code" if role == "dev" else None)
     B.init_unit(P, U)
 
-    # 图:t7 → t10 → t11(t10 依赖 t7,t11 依赖 t10),外加两张独立卡。
+    # Graph: t7 -> t10 -> t11 (t10 depends on t7, t11 depends on t10), plus two independent cards.
     #
-    # ⚠️ t11 **不能**只靠依赖 t10 就出现在投影里:t10 没进终态 ⇒ t11 是 `todo` 而不是
-    #    `ready` ⇒ 被活跃三态筛掉。这正是 DAG 在起作用,不是投影漏了它。
-    #    而 `unlocks` 那条边照样测得到 —— 它是从**全部**卡算出来的,不只从活的那几张,
-    #    两件事别混。所以 `system` 那一档另用一张独立的 ready 卡(`t_sys`)来验。
+    # t11 can't just show up in the projection because it depends on t10: t10 hasn't reached a
+    #    terminal state, so t11 is `todo` rather than `ready`, and gets filtered out by the
+    #    active-three-states rule. That's the DAG doing its job, not the projection missing it.
+    #    The `unlocks` edge still gets tested regardless -- it's computed from every card, not just
+    #    the active ones, so don't conflate the two. That's why the `system` bucket is verified with
+    #    a separate, independent ready card (`t_sys`).
     graph = B.create_graph(P, U, [
-        {"title": "上游", "assignee": "dev"},                        # 0 → t7
-        {"title": "外部运行", "assignee": "dev", "depends_on": [0]},   # 1 → t10
-        {"title": "下游", "assignee": "dev", "depends_on": [1]},      # 2 → t11
+        {"title": "上游", "assignee": "dev"},                        # 0 -> t7
+        {"title": "外部运行", "assignee": "dev", "depends_on": [0]},   # 1 -> t10
+        {"title": "下游", "assignee": "dev", "depends_on": [1]},      # 2 -> t11
     ])
     check("[准备] 三卡链建成", graph.get("ok"), graph.get("error"))
     t7, t10, t11 = graph["ids"]
@@ -84,11 +95,11 @@ def main():
     t12 = F.create("等待人输入", assignee="architect", board=BOARD)["id"]
     t13 = F.create("已完成不应出现", assignee="dev", board=BOARD)["id"]
 
-    # 状态:t7 done(于是 t10 变 ready)· t12 blocked · t13 done
+    # States: t7 done (which makes t10 ready), t12 blocked, t13 done
     F.set_status(t7, "done", board=BOARD)
     F.set_status(t12, "blocked", board=BOARD)
     F.set_status(t13, "done", board=BOARD)
-    # t10 在飞 = **有一条租约**(不是把卡写成 running)。
+    # t10 is in flight because it has a lease (not because the card is written as running).
     LEASE.acquire(BOARD, t10, HOLDER, 101)
     run_outbox.emit(BOARD, t10, "status", payload={"secret": "private"}, run_id=101)
     run_outbox.emit(BOARD, t12, "blocked", payload={"reason": "等人"})
@@ -98,7 +109,8 @@ def main():
 
     check("只投活跃三态(done 的两张不出现,依赖未满足的 t11 也不出现)",
           set(indexed) == {t10, t_sys, t12}, str(sorted(indexed)))
-    # run_id 对租约是**不透明句柄**(`verify` 按 `str()` 比),不保证类型往返 —— 按串比。
+    # run_id is an opaque handle as far as the lease is concerned (`verify` compares it via `str()`);
+# it makes no type-round-trip guarantee, so compare as strings.
     check("run_id 来自租约", str(indexed[t10]["run_id"]) == "101", str(indexed[t10]["run_id"]))
     check("依赖方向:t10 依赖 t7", indexed[t10]["depends_on"] == [t7], str(indexed[t10]["depends_on"]))
     check("下游方向:t10 解锁 t11(从全部卡算,不只从活的那几张)",
@@ -112,7 +124,7 @@ def main():
     check("★ 在飞不写进卡(t10 状态仍是 ready,不是 running)",
           indexed[t10]["status"] == "ready", indexed[t10]["status"])
 
-    # ── closed_runs:从 OUTBOX 的终态事件派生 ────────────────────────────────
+    # -- closed_runs: derived from OUTBOX's terminal-state events ------------------
     run_outbox.emit(BOARD, t7, "done", payload={"by": "oc-workitem:wi_10"}, run_id=1)
     run_outbox.emit(BOARD, t13, "fail", payload={"error": "PRIVATE"}, run_id=2)
     run_outbox.emit(BOARD, t12, "done", payload={"summary": "PRIVATE"}, run_id=3)
