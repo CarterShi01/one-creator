@@ -1,19 +1,33 @@
 #!/usr/bin/env python3
-"""selftest_mcp_contract — 协议层契约门(MCP SDK)。ADR 0033 纪律的另一半。
+"""selftest_mcp_contract -- a contract gate on the protocol layer (the
+MCP SDK). The other half of the anti-corruption-layer discipline applied
+elsewhere to the Hermes coupling.
 
-**为什么存在**:ADR 0033 给 Hermes 耦合焊了契约门(selftest_hermes_contract),但 brain-mcp
-还有**第二条不受控的上游** —— MCP SDK 本身。它和 Hermes **共用** /opt/hermes/.venv,由 Hermes
-base 镜像带入,全仓从不安装它(infra/build/hermes-agent/Dockerfile 只装 lark-oapi/trafilatura/
-yt-dlp)。即:**brain-mcp 的协议层版本此前完全不可见、不受控**。
+**Why this exists**: there's already a contract gate welded onto the
+Hermes coupling (selftest_hermes_contract), but brain-mcp has a
+**second, uncontrolled upstream dependency** -- the MCP SDK itself. It
+**shares** /opt/hermes/.venv with Hermes, pulled in by the Hermes base
+image; this repo never installs it directly
+(infra/build/hermes-agent/Dockerfile only installs
+lark-oapi/trafilatura/yt-dlp). In other words: **brain-mcp's
+protocol-layer version has historically been completely invisible and
+uncontrolled.**
 
-风险不是假想的:`mcp` 2.0.0 于 2026-07-28 发布(与 MCP 规范 2026-07-28 同日),官方称
-"a major rework of the SDK",而 brain-mcp 全仓用 1.x 的 `mcp.server.fastmcp`。裸
-`pip install mcp` 现在直接拿 2.x → Hermes 一重建 base 镜像就可能把 2.x 带进共用 venv,
-brain-mcp 的 `from mcp.server.fastmcp import FastMCP` 当场碎。
+The risk isn't hypothetical: `mcp` 2.0.0 was released the same day as
+the corresponding MCP spec revision, described officially as "a major
+rework of the SDK," while brain-mcp's entire codebase depends on 1.x's
+`mcp.server.fastmcp`. A bare `pip install mcp` now pulls 2.x directly --
+so the next time Hermes rebuilds its base image, 2.x could land in the
+shared venv, and brain-mcp's `from mcp.server.fastmcp import FastMCP`
+would break on the spot.
 
-**不硬装、只断言**:范围声明在 ../requirements.txt(唯一真相源,本测从那里读),
-在真实运行环境断言。跑不到 = 没装 mcp = 裸 CI,优雅跳过(exit 0)——
-**载荷最重的一次运行是在容器里**,那才是风险所在地。
+**Doesn't force-install, only asserts**: the version range is declared
+in ../requirements.txt (the single source of truth, which this test
+reads from), and asserted against whatever's actually installed in the
+running environment. Can't run = mcp isn't installed = a bare CI host,
+which gracefully skips (exit 0) -- **the run that carries the real
+weight is the one inside the container**, since that's where the risk
+actually lives.
 
 Run:  python3 brain-mcp/tests/selftest_mcp_contract.py
 """
@@ -34,7 +48,7 @@ def check(name, cond, detail=""):
 
 
 def _vtuple(s):
-    """'1.28.1' → (1,28,1);'2.0.0a1' → (2,0,0)。只取前导数字段,预发布后缀丢弃。"""
+    """'1.28.1' -> (1,28,1); '2.0.0a1' -> (2,0,0). Only the leading numeric segments are kept; pre-release suffixes are dropped."""
     parts = []
     for chunk in str(s).split("."):
         m = re.match(r"\d+", chunk)
@@ -45,7 +59,7 @@ def _vtuple(s):
 
 
 def _parse_spec(line):
-    """'mcp>=1.28,<2' → {'>=': (1,28), '<': (2,)}(只认 >= 与 <,够用且不引入 packaging 依赖)。"""
+    """'mcp>=1.28,<2' -> {'>=': (1,28), '<': (2,)} (only understands >= and <, which is enough here and avoids pulling in the packaging dependency)."""
     out = {}
     for part in line.split(","):
         m = re.search(r"(>=|<=|<|>|==)\s*([\d.]+)", part.strip())
@@ -55,7 +69,7 @@ def _parse_spec(line):
 
 
 def main():
-    # ── 1. 声明存在且可解析(pin 的唯一真相源)────────────────────────────────────
+    # -- 1. the declaration exists and parses (the single source of truth for the pin) --
     check("brain-mcp/requirements.txt 存在(协议层依赖有声明,不再是隐式继承)",
           os.path.isfile(REQ), REQ)
     if not os.path.isfile(REQ):
@@ -73,11 +87,11 @@ def main():
     if not (">=" in spec and "<" in spec):
         print("\n== 有失败 =="); sys.exit(1)
 
-    # ── 2. 装了才断言;没装 = 裸 CI → 跳过(容器里那次运行才是载荷)───────────────
+    # -- 2. only asserts if it's actually installed; not installed = a bare CI host -> skip (the run inside the container is the one that carries weight) --
     try:
         import importlib.metadata as md
         installed = md.version("mcp")
-    except Exception as e:  # noqa: BLE001 — 没装 mcp
+    except Exception as e:  # noqa: BLE001 -- mcp isn't installed
         print(f"\n⏭  跳过运行档:本环境没装 mcp({e.__class__.__name__})。")
         print("   这是裸 CI 的预期状态;**载荷最重的一次运行在 hermes-agent 容器里**。")
         ok, n = sum(results), len(results)
@@ -93,7 +107,7 @@ def main():
           f"brain-mcp 的 mcp.server.fastmcp 面临 API 断裂,先读 requirements.txt 顶部说明"
           if not iv < spec["<"] else f"installed={installed}")
 
-    # ── 3. brain-mcp 真正依赖的 FastMCP API 面还在(版本号之外的第二道)────────────
+    # -- 3. the FastMCP API surface brain-mcp actually depends on is still there (a second check beyond the version number) --
     try:
         from mcp.server.fastmcp import Context, FastMCP  # noqa: F401
         imported = True
@@ -106,7 +120,7 @@ def main():
     if imported:
         from mcp.server.fastmcp import FastMCP
         try:
-            m = FastMCP("contract-probe", host="127.0.0.1", port=0)   # 同 server.py:81 的构造形状
+            m = FastMCP("contract-probe", host="127.0.0.1", port=0)   # same construction shape as server.py:81
             built = True
         except Exception as e:  # noqa: BLE001
             m = None
