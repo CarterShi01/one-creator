@@ -1,15 +1,25 @@
-"""brain-mcp · 逐请求身份的红绿例(实施计划 W1)。
+"""brain-mcp - red/green cases for per-request identity (implementation
+plan W1).
 
-**本文件是整个用户维度里最重要的一条测试。** 它守的不是"函数能跑",是那个
-「不报错、只是安静地把 A 的数据发给 B」的失败模式:
+**This is the single most important test in the entire user-dimension
+surface.** It doesn't just check "the function runs" -- it guards
+against the specific failure mode of silently sending A's data to B
+without raising any error:
 
-  ① 并发不串号 —— 100 个并发请求各自读到自己的 principal
-  ② 穿得过 `asyncio.to_thread` —— server.py 的 `_io` 把阻塞调用甩进工作线程,
-     身份丢在那里的话,**所有落盘操作都会按错误的身份执行**
-  ③ fail-closed —— 没身份时 `current()` 抛,不静默当 owner
-  ④ 形状闸 —— 伪造的头(大写/点/超长/空)一律当匿名
-  ⑤ 中间件 finally reset —— 上游抛异常也不把身份泄给后续
-  ⑥ 与 `users_store.USER_ID` 形状一致(两处正则不许漂移)
+  1. Concurrency doesn't cross wires -- 100 concurrent requests each
+     read back their own principal
+  2. Survives `asyncio.to_thread` -- server.py's `_io` shoves blocking
+     calls into a worker thread, and if identity got lost crossing that
+     boundary, **every disk write would execute under the wrong
+     identity**
+  3. Fail-closed -- `current()` raises when there's no identity, rather
+     than silently defaulting to owner
+  4. Shape gate -- forged headers (uppercase / dots / overlong / empty)
+     are all treated as anonymous
+  5. Middleware resets in `finally` -- an upstream exception still can't
+     leak identity into whatever runs next
+  6. Stays shape-compatible with `users_store.USER_ID` (the two regexes
+     must never drift apart)
 """
 import asyncio
 import os
@@ -30,24 +40,28 @@ def check(desc, cond, got=None):
     print(("PASS " if cond else "FAIL ") + desc + ("" if cond or got is None else f" — {got!r}"))
 
 
-# ── ④ 形状闸 ────────────────────────────────────────────────────────────────
+# -- 4. shape gate --------------------------------------------------------
 #
-# 真正非法的形状 → 匿名。注意 `.`/`_`/数字开头 都在这里 —— 前两个是目录名的坑。
+# A genuinely illegal shape -> anonymous. Note that `.`/`_`/starting with
+# a digit are all covered here -- the first two are directory-name traps.
 for bad in ["a.b", "1abc", "a", "x" * 33, "", None, "with_underscore",
             "carter; drop", "../etc", "  ", "-lead", "trail-", "a..b", "car/ter"]:
     check(f"形状闸拒绝 {bad!r} → 匿名", PC.normalize(bad) is None)
 check("形状闸接受 carter", PC.normalize("carter") == "carter")
 check("形状闸接受 li-hua", PC.normalize("li-hua") == "li-hua")
 
-# 折叠是**刻意的**(见 principal_ctx.normalize docstring):id 在创建期已限死小写,
-# 故 `Carter` 不可能是真实身份;折叠把"同一个人的另一种写法"收敛掉,
-# 同时防住大小写不敏感文件系统上 `Carter/` 与 `carter/` 写进同一个家。
+# The case-folding is **deliberate** (see the principal_ctx.normalize
+# docstring): ids are constrained to lowercase at creation time, so
+# `Carter` can never be a real identity; folding collapses "another
+# spelling of the same person" together, and it also guards against
+# `Carter/` and `carter/` landing in the same home directory on a
+# case-insensitive filesystem.
 for variant in ["Carter", "CARTER", "carter\n", "  carter  ", "CaRtEr"]:
     check(f"折叠 {variant!r} → carter(收窄身份空间,不是放宽)",
           PC.normalize(variant) == "carter", PC.normalize(variant))
 check("折叠是幂等的", PC.normalize(PC.normalize("CARTER")) == "carter")
 
-# ── ⑥ 两处正则不许漂移 ──────────────────────────────────────────────────────
+# -- 6. the two regexes must never drift apart --------------------------------
 check("⑥ principal_ctx 与 users_store 的 id 形状一致",
       PC.PRINCIPAL_ID.pattern == U.USER_ID.pattern,
       (PC.PRINCIPAL_ID.pattern, U.USER_ID.pattern))
@@ -76,15 +90,15 @@ check("折叠后的值以规范形存下(carter,不是 Carter)", PC.current() ==
 PC.reset(token)
 
 
-# ── ① 并发不串号(本文件的核心)────────────────────────────────────────────
+# -- 1. concurrency doesn't cross wires (the heart of this file) --------------
 async def _one(name, results):
     tok = PC.set_current(name)
     try:
-        # 强制让出,制造交错 —— 不让出的话单个 task 一路跑完,测不到串号
+        # Force a yield to create interleaving -- without it, a single task would run start-to-finish and the cross-wiring bug would never be exercised
         await asyncio.sleep(0)
         first = PC.current()
         await asyncio.sleep(0)
-        # ② 穿 to_thread:server.py 的 _io 就是这么跑阻塞调用的
+        # 2. crossing to_thread: this is exactly how server.py's _io runs blocking calls
         in_thread = await asyncio.to_thread(PC.current)
         await asyncio.sleep(0)
         last = PC.current()
@@ -112,7 +126,7 @@ check("② principal 穿得过 asyncio.to_thread(= server.py 的 _io)",
 check("① 并发结束后主上下文仍是无身份", not PC.has_current())
 
 
-# ── ⑤ 中间件:设 + finally reset ────────────────────────────────────────────
+# -- 5. middleware: set + reset in finally --------------------------------
 def _scope(principal=None, path="/mcp"):
     headers = [(b"content-type", b"application/json")]
     if principal is not None:
@@ -162,7 +176,7 @@ except RuntimeError:
     pass
 check("⑤ 上游抛异常时身份仍被 reset(finally 生效)", not PC.has_current())
 
-# ── 审计行记的是过闸后的值 ────────────────────────────────────────────────
+# -- the audit line records the post-gate value --------------------------------
 row = AUDIT.record("/mcp", "POST",
                    headers={"X-OC-Face": "public", "X-OC-Principal": "carter"},
                    client="100.64.0.9")
