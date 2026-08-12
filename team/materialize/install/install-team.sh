@@ -30,9 +30,17 @@ python3 "$TEAM_DIR/materialize/compile/hermes/gen-profiles.py"
 # 让 vendor webui 后端直接发给前端、team.js 零解析 v2 结构(避免在 JS 复刻 selector 绑定)。
 python3 "$TEAM_DIR/materialize/compile/views/gen-roster-view.py"
 # resource-centric 门户数据依赖 OC Storage ledgers。Hermes Provider 容器刻意不挂
-# business Storage，因此 profile 安装不能把该附带视图当成前置条件；在拥有 Storage
-# 代码和显式根的控制面运行时才顺带刷新。Portal 自己的发布流程仍可严格生成。
-if [ -f "$REPO_DIR/storage/__init__.py" ] && [ -n "${OC_STORAGE_ROOT:-}" ]; then
+# business Storage，因此 profile 安装不能把该附带视图当成前置条件。是否具备已配置
+# 的业务 Storage 只能问 Storage API，不能由这个 Provider adapter 自己读取或拼地址。
+# Portal 自己的发布流程仍可严格生成。
+if PYTHONPATH="$REPO_DIR${PYTHONPATH:+:$PYTHONPATH}" python3 - <<'PY'
+try:
+    from storage.api import is_configured
+except ImportError:
+    raise SystemExit(1)
+raise SystemExit(0 if is_configured() else 1)
+PY
+then
   python3 "$TEAM_DIR/materialize/compile/views/gen-portal-view.py" \
     || echo "⚠️ portal view 刷新失败(非致命,不阻断 Hermes profile 安装)"
 else
