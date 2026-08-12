@@ -1,11 +1,18 @@
-"""brain-mcp · recall_api — RECALL 横切只读(L2 意图层,docs/design/interaction-alignment.md §9)。
+"""brain-mcp - recall_api: cross-cutting, read-only recall.
 
-只读召回:记忆(recall_memory)/ 笔记本(recall_notebook)/ 看板(recall_board)。按总原则
-**只读 recall 可直调**(无副作用,hook 也靠它注入)。薄包装 L3 适配层(memory_tools/notebook_tools/
-kanban_tools),**不碰 hermes_cli**。hand + cockpit 两面都注册。
+Read-only recall across three surfaces: memory, notebook, and board.
+Under the standing principle that a read-only recall with no side
+effects can be called directly, and a hook also relies on this to
+inject context. A thin L3 adapter wrapper around existing tools, never
+touching the underlying CLI directly. Registered on both the hand
+surface and the cockpit.
 
-⚠️ recall_board 必须 **persona-aware**(守 ADR 0011 手失明):手上只回**本人卡**(view='mine',= 旧 my_work);
-整板视图(view≠mine:list/boards/digest)非 orchestrator 即 denied —— 全板可见性不给打工手。
+recall_board must be persona-aware, guarding worker-hand blindness: on
+the hand surface, only a caller's own cards come back (the mine view,
+the old my-work behavior); a whole-board view (any view other than
+mine — listing, boards, or digest) is denied to anything but the
+orchestrator — full-board visibility isn't given to a worker hand.
+
 """
 import kanban_tools as K
 import memory_tools as M
@@ -20,20 +27,30 @@ from mcp.server.fastmcp import Context
 
 
 def _project_live_boards(project_board):
-    """该项目下**该被扫的板**:本项目活 WorkItem 的板 + 项目板本身。
+    """The boards this project should have scanned: its active WorkItems'
+    boards plus the project board itself.
 
-    算不出(WorkItem store 不可达)就退回只扫项目板 —— 少给活也好过报错,
-    但**不能**静默扩大到全量 `known_boards()`:那会把别的项目的卡混进来。
+    Falls back to scanning only the project board when this can't be
+    computed (the WorkItem store is unreachable) — under-reporting work
+    is better than raising an error, but it must never silently widen to
+    an unbounded listing instead, which would mix in another project's
+    cards.
 
-    ## 2026-08-11:换成 `pickup_boards`,顺带修掉一处既存越界(ADR 0112)
+    ## Switched to a properly project-scoped function, fixing a real, pre-existing correctness gap along the way
 
-    改造前这里调 `live_boards(project_boards=[project_board])`。而 `live_boards`
-    **根本不按项目过滤** —— `project_boards` 只是被塞进结果集合,函数体接着把
-    **全部** status=active 的 WorkItem 的板无差别加进来。也就是说上面那句
-    「不能把别的项目的卡混进来」,在改造前是**自己违反着自己**的。
+    This used to call the old live-boards function with a project list
+    passed in. But that function never actually filtered by project at
+    all — the project list was only ever stuffed into the result set,
+    while the function body went on to add every active-status
+    WorkItem's board in unconditionally. In other words, the very
+    comment above stating "must never mix in another project's cards"
+    was, before this fix, being violated by the code sitting right
+    beneath it.
 
-    `pickup_boards` 是同一份数据上按项目收窄的那个(`want_project` 那一格),
-    `owner=None` 时不再收窄第二层 —— 正好是这里要的语义,而且它是现成的。
+    The replacement function is the one that actually narrows by
+    project on the same underlying data, and passing no owner skips the
+    second layer of narrowing — exactly the semantics needed here, and
+    it already existed.
     """
     boards = [project_board]
     try:
@@ -45,10 +62,12 @@ def _project_live_boards(project_board):
 
 
 def _mine_across_boards(roles, status, project_board, limit=50):
-    """逐活板取"派给我的卡"后合并。
+    """Fetches "cards assigned to me" per active board, then merges.
 
-    每块板单独 `list_for_roles`,再按板名去重合并。`truncated` 如实上报 ——
-    手看到的清单不完整却不吭声,等于让人以为自己没活了。
+    Each board is queried separately for role-filtered cards, then
+    merged and deduplicated by board name. truncated is reported
+    honestly — showing a hand an incomplete list without saying so would
+    let them believe they simply have no work left.
     """
     cards = []
     scanned = _project_live_boards(project_board)
@@ -60,7 +79,8 @@ def _mine_across_boards(roles, status, project_board, limit=50):
                 truncated = True
                 break
             entry = dict(card)
-            entry["board"] = slug          # 卡现在跨板,不带板名就定位不到它
+            entry["board"] = slug          # a card now spans boards;
+            # without its board name attached, it can't be located again
             cards.append(entry)
         if truncated:
             break
@@ -69,23 +89,30 @@ def _mine_across_boards(roles, status, project_board, limit=50):
 
 
 def _not_visible(board):
-    """看不见与不存在的同一个回答 —— 形状由 `kernel/boundary/scope.py` 单点定义。
+    """Returns the same response for "invisible" as for "doesn't exist" —
+    its shape defined in exactly one place.
 
-    这里**只做转发**:闸只有一处实现(0091 用一条横切规则换掉 32 份清单,
-    既然是一条就不能在这里再拼一份)。`selftest_scope_exhaustive` 有一条断言
-    专门守着"没有第二处自己拼 board-not-found 的地方"。
+    This function only forwards; the gate has exactly one
+    implementation. An earlier redesign replaced 32 separate checklists
+    with a single cross-cutting rule, and since it's meant to be a
+    single rule, it can't be reassembled a second time here. A dedicated
+    selftest assertion specifically guards against a second place
+    independently constructing a board-not-found response.
     """
     return SCOPE.not_visible(board)
 
 
 def _boards_for(viewer):
-    """板清单按可见性过滤。
+    """Filters a board listing by visibility.
 
-    `wi_*` 活板是**运行期**资源,一活一板 → 按归属过滤;
-    项目板是**声明期**容器 → 未声明 `members` 即不分区,照出
-    (判据全在 `workitem_dispatch.visible`,这里不重写一份)。
+    A live wi_* board is a runtime resource, one per work item — filtered
+    by ownership; a project board is a declaration-time container —
+    shown whenever members is undeclared, meaning unpartitioned (the
+    full criterion lives in an existing visibility check; not
+    reimplemented here).
 
-    `current` 也要跟着过:指向一块你看不见的板等于告诉你它存在。
+    current is filtered the same way: pointing at a board you can't see
+    would itself reveal that it exists.
     """
     raw = K.boards() or {}
     resolver = DISPATCH.OwnerResolver()
@@ -102,10 +129,18 @@ def register(mcp, *, io, persona=None):
     async def recall_memory(query: str | None = None, scope: str = "auto", list: bool = False,
                             project: str | None = None, board: str | None = None,
                             ctx: Context | None = None) -> dict:
-        """RECALL 个人记忆(只读):global(你是谁/偏好/跨项目约定)+ 本项目累积笔记。
-        `query` 给 → 搜;`list=True` → 列有哪些(global 文件 + 各项目命名空间 + 当前项目);都不给 → 读全文。
-        scope: auto(都看)/ global / project。project 显式传(主路径);不传则回落工作目录探测(roots,已废弃)。决策/动手前先调它。
-        (写记忆不在手面:手回流走 learn_deposit;直写记忆是创始人座舱动作。)"""
+        """RECALL personal memory, read-only: global (who you are, preferences,
+        cross-project conventions) plus accumulated notes for this
+        project. Passing query searches; list=True lists what's
+        available (global files, each project's own namespace, and the
+        current project); passing neither reads the full text. scope is
+        auto (sees both), global, or project. project is passed
+        explicitly on the main path; if omitted, this falls back to
+        working-directory detection, a deprecated path. Call this before
+        deciding or acting.
+        (Writing memory isn't on the hand surface: a hand's own learning
+        flows back through a separate deposit path; writing memory
+        directly is a founder-console action.)"""
         if list:
             sc = await P.resolve(ctx, project=project, board=board)
             return await io(M.list_, slug=sc.get("board"))
@@ -121,8 +156,11 @@ def register(mcp, *, io, persona=None):
 
     @mcp.tool()
     async def recall_notebook(query: str | None = None, path: str | None = None) -> dict:
-        """RECALL OC 知识 notebook(plain-md 知识库,只读)。`query` 给 → 搜跨项目沉淀的知识/教训;
-        `path` 给 → 读某一篇(从 query 命中的相对路径)。两者都不给 → 提示先 query。"""
+        """RECALL the OC knowledge notebook, a plain-markdown knowledge base,
+        read-only. Passing query searches cross-project accumulated
+        knowledge and lessons; passing path reads one article, using a
+        relative path from a query hit. Passing neither prompts to query
+        first."""
         if path:
             return await io(NB.read, path)
         if query:
@@ -133,52 +171,84 @@ def register(mcp, *, io, persona=None):
     async def recall_board(view: str = "mine", executor: str = "claude-code", status: str = "ready",
                            since_event_id: int = 0, project: str | None = None,
                            board: str | None = None, ctx: Context | None = None) -> dict:
-        """RECALL 看板状态(只读,persona-aware,守 ADR 0011 失明)。
-        - view='mine'(默认,**手/座舱都可**):列**派给你**的卡(assignee 角色 hand==executor)——人挑卡的
-          只读查询;认领/执行走 work_next + bridge(ADR 0009/0010),不是自治拉取。
-        - view='list'(**仅座舱**):整板按 status(ready/blocked/running/done/triage;空=全)列。
-        - view='boards'(**仅座舱**):列所有看板(=项目)+ 当前。
-        - view='digest'(**仅座舱**):每轮 board 刷新——当前态 + 自 since_event_id 的变化 + 可注入 text(ADR 0009 拉式)。
-        整板视图(list/boards/digest)在手面被调 → denied(全板视野不给打工手)。
+        """RECALL board state, read-only, persona-aware, guarding worker-hand
+        blindness.
+        - view='mine' (default, available to both hand and cockpit):
+          lists cards assigned to you (assignee's hand equals the
+          executor) — a read-only query for a person picking a card;
+          claiming and executing go through the dispatch loop and bridge
+          instead, never an autonomous pull.
+        - view='list' (cockpit only): lists the whole board by status
+          (ready/blocked/running/done/triage; empty means all).
+        - view='boards' (cockpit only): lists every board (= project)
+          plus the current one.
+        - view='digest' (cockpit only): a per-turn board refresh —
+          current state plus changes since a given event id plus
+          optional injectable text, a pull-based model.
+        A whole-board view (list/boards/digest) called on the hand
+        surface is denied — full-board visibility isn't given to a
+        worker hand.
 
-        ★ **归属行级过滤(ADR 0091)** —— 与上面那道 persona 闸是**纵深不是替代**:
-          persona 管"这个**面**有没有整板视图",归属管"这些**行**是不是你的"。
-          0091 之后 persona 那道会拆掉,而这一道就是接它班的那条唯一规则,
-          所以先加、后拆(顺序反了会有一段两道都不在的真空期)。"""
+        Row-level ownership filtering runs as defense in depth alongside
+        the persona gate above, not as a substitute for it: the persona
+        gate decides whether this surface has a whole-board view at all;
+        ownership filtering decides whether these particular rows are
+        yours. The persona gate is planned to eventually be removed, at
+        which point ownership filtering becomes the sole remaining rule
+        — so it's added first and removed second, since the reverse
+        order would leave a gap where neither gate is in effect."""
         if view != "mine" and not PERSONA.is_orchestrator():
             return PERSONA.denied("recall_board")
-        # 认不出身份 → 运行期资源一律不给。**不回落到进程级/创始人**(公网面的匿名请求会走到这)。
+        # an unresolvable identity gets no runtime resource at all —
+        # never falls back to a process-level or founder identity, since
+        # an anonymous public-facing request can reach this path
         who = VIEWER.resolve()
         if not who:
             return VIEWER.deny("recall_board")
-        # view=boards 是【全局】操作(列所有板,= 旧 kanban_boards)——不绑 project,故在 P.resolve 之前返回;
-        # 否则裸客户端(无 roots、无 project 参数)会被 resolve 拦成 error,拿不到 boards(KB01 根因)。
+        # view=boards is a global operation (lists every board, matching
+        # an older listing behavior) — not project-bound, so it returns
+        # before project resolution runs; otherwise a bare client with
+        # no roots and no project parameter would be blocked by
+        # resolution with an error, unable to get a board list at all —
+        # the root cause of a real, previously tracked bug
         if view == "boards":
             return await io(_boards_for, who)
         sc = await P.resolve(ctx, project=project, board=board)
         if "error" in sc:
             return sc
-        # 单板视图(list/digest)在**板粒度**判可见性就够 —— 一块板只有一个归属。
-        # 这么切还顺手堵住一个泄漏:`board_digest` 会把卡拼进一段可注入的 `text`,
-        # 事后过滤卡列表拦不住那段文本;在进去之前就判,text 根本不会被生成。
+        # a single-board view (list/digest) only needs visibility judged
+        # at board granularity — one board has exactly one owner. This
+        # also happens to close a real leak: a board digest assembles
+        # cards into an injectable text blob, and filtering the card
+        # list afterward couldn't scrub that text — judging visibility
+        # before entering means the text is never even generated
         if view in ("list", "digest") and not await io(DISPATCH.can_see, sc["board"], who):
             return _not_visible(sc["board"])
         if view == "mine":
             roles = TEAM.roles_for_hand(executor)
-            # ★ 跨板合并(ADR 0087 修订)。板粒度从"一个项目一块"变成"一个 WorkItem 一块"
-            #   之后,只查 `sc["board"]` 这一块的话,打工手**一张卡都拿不到** ——
-            #   活都在各自的 `wi_*` 板上。这是本次改动里最严重的功能性断点,所以这里
-            #   对该项目的**活板**逐块查后合并。
-            #   Backlog 只有 `<project>/<unit>` board，不存在单段 Project fallback。
+            # cross-board merging. Once board granularity changed from
+            # one board per project to one board per work item, querying
+            # only the project's own single board would leave a worker
+            # hand able to claim zero cards, since all the actual work
+            # lives on its own wi_* boards — the single most severe
+            # functional break in that migration, fixed here by querying
+            # every one of the project's active boards and merging the
+            # results. Backlog only has two-segment project/unit boards;
+            # there's no single-segment project fallback
             out = {"project": sc["board"], "executor": executor,
                    **(await io(_mine_across_boards, roles, status, sc["board"]))}
-            # `mine` 跨多块板合并,所以要**逐卡**判(板粒度判不了)。
-            # 复用派发闸那套 `split`:别人的卡两个列表都不进 —— 不出现即不存在。
+            # the mine view merges across multiple boards, so ownership
+            # has to be judged card by card — board granularity can't
+            # express it. Reuses the same split logic the dispatch gate
+            # uses: someone else's card joins neither list — not
+            # appearing is how it's excluded
             kept, orphan = await io(DISPATCH.resolve, out.get("cards") or [], who)
             out["cards"] = kept
             out["count"] = len(kept)
             if orphan:
-                # 沿用 work_next 的体例:刺眼地说出当前 owner 不变式违例。
+                # follows the same convention as the dispatch loop:
+                # states an ownership-invariant violation plainly, made
+                # to stand out rather than passing quietly
                 out["unattributed"] = len(orphan)
                 out["unattributed_note"] = (
                     f"{len(orphan)} 张卡判不出归属,故不出现在任何人的清单里。"
