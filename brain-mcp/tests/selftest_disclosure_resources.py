@@ -170,10 +170,12 @@ def test_project_goal_resources():
     try:
         view = os.path.join(root, "projects.v1.json")
         focus = os.path.join(root, "focus.yaml")
-        # ★ ADR 0103:goal 的读面已改由 GoalManager 反射,它读**自己的声明源**
-        #   (goal/core/*.yaml)而不是 project 的派生视图。所以 goal 这半边要有
-        #   自己的 fixture;`OC_ALLOW_DECL_OVERRIDE=1` 是 fail-closed 开关
-        #   —— 声明源重定向必须是一次刻意动作(同 appliers 的 OC_PROJECT_CORE)。
+        # The goal read surface is now produced by reflection over GoalManager,
+        #   which reads its own declaration source (goal/core/*.yaml) rather than
+        #   project's derived view. So the goal half needs its own fixture;
+        #   `OC_ALLOW_DECL_OVERRIDE=1` is a fail-closed switch -- redirecting the
+        #   declaration source must always be a deliberate action (same pattern as
+        #   appliers' OC_PROJECT_CORE).
         areas_yaml = os.path.join(root, "areas.yaml")
         goals_yaml = os.path.join(root, "goals.yaml")
         with open(areas_yaml, "w", encoding="utf-8") as f:
@@ -184,8 +186,10 @@ def test_project_goal_resources():
             f.write("version: 1\ngoals:\n"
                     "- slug: ship\n  area: venture\n  title: Ship\n  why: why\n"
                     "  horizon: 2026-Q4\n  success:\n  - works\n  status: active\n")
-        # ★ ADR 0103 A2:project 的读面同样已改由 ProjectManager 反射,读**自己的**
-        #   声明源(project/core/<slug>.yaml)而不是派生视图。所以它也要自己的 fixture。
+        # The project read surface has likewise been switched to reflection over
+        #   ProjectManager, which reads its own declaration source
+        #   (project/core/<slug>.yaml) rather than the derived view. So it also needs
+        #   its own fixture.
         project_core = os.path.join(root, "project-core")
         os.makedirs(project_core)
         for slug, exposure, body in (
@@ -259,7 +263,9 @@ def test_project_goal_resources():
                 os.environ.pop(key, None)
             else:
                 os.environ[key] = value
-        # 声明源换回真文件后要清缓存 —— store 按 mtime 缓存,换路径不换 mtime
+        # After switching the declaration source back to the real file, the cache
+        # must be cleared -- the store caches by mtime, and swapping paths doesn't
+        # change mtime
         from goal.model import Area, Goal, Focus
         from project.model import Project
         for cls in (Area, Goal, Focus, Project):
