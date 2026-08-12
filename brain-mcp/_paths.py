@@ -1,29 +1,40 @@
-"""brain-mcp · _paths — 导入引导:把所有子目录加进 sys.path,使扁平 `import X` 在重构后仍解析。
-沿用 team/materialize 的 sys.path-flat 模式(零 import 重写)。server.py + 每个 selftest 先 `import _paths`。
+"""brain-mcp · _paths -- import bootstrap: adds every subdirectory to sys.path so that
+flat `import X` statements still resolve after a directory reshuffle. Follows the same
+sys.path-flat pattern as team/materialize (zero import rewrites). server.py and every
+selftest do `import _paths` first.
 
-只管**包内**;伸到 brain-mcp 之外(infra/ · team/)的惰性挂载在 `_repo.py`。
+This only handles what's inside the package; lazy mounting for anything reaching outside
+brain-mcp (infra/, team/) lives in `_repo.py`.
 
-## ★ 2026-08-08:从**硬编码清单**改成**自动遍历**
+## Switched from a hardcoded list to automatic traversal
 
-改造前这里是一份手写的目录列表(`"gate", "intent/serve", "native/kanban", …`)。
-那让本模块的核心承诺变成假的:
+Before this change, the directory list here was hand-written
+(`"gate", "intent/serve", "native/kanban", ...`). That made this module's core promise a
+lie in practice:
 
-> "目录结构可以随架构演进重排,而不产生一次 import 大改"
+> "The directory structure can be reshuffled as the architecture evolves, without
+> triggering a mass import rewrite"
 
-—— 只有在**有人记得同步改这份清单**时才成立。而清单在文件里、纪律在注释里,
-这正是本仓反复吃过亏的形状(见 `verification-plane.md` §2 那条被自己违反的纪律)。
+-- which only held true as long as someone remembered to keep that list in sync. Having
+the list live in the file while the discipline for maintaining it lived only in a
+comment is exactly the shape of mistake this repo has been burned by repeatedly (see the
+rule in `verification-plane.md` that this module itself used to violate).
 
-自动遍历之后,**移动目录真的不需要改任何东西**,承诺第一次成为结构性质。
+After switching to automatic traversal, **moving a directory genuinely requires changing
+nothing here**, and the promise becomes a structural property for the first time.
 
-## 两条边界
+## Two boundaries
 
-- **排除 `tests/`**:测试不该被生产代码 import;它进 path 只会让模块名空间无谓变大。
-- **排除以 `_`/`.` 开头的目录**(`__pycache__` · `.venv` 等)。
-- 遍历顺序**排序后固定**:`sys.path` 的先后决定同名模块谁赢,不排序会让
-  "在我机器上是好的"变成真的(不同文件系统的 `os.walk` 顺序不同)。
+- **`tests/` is excluded**: tests shouldn't be importable by production code; adding it
+  to the path would only bloat the module namespace pointlessly.
+- **Directories starting with `_` or `.` are excluded** (`__pycache__`, `.venv`, etc.).
+- **Traversal order is sorted and fixed**: the order of `sys.path` decides which module
+  wins when two share a name; without sorting, "works on my machine" would become
+  literally true, since `os.walk`'s order varies across filesystems.
 
-⚠️ **文件名仍须全局唯一** —— 这是扁平导入的代价,没有变。新建文件请带域前缀
-(`work_store.py` 而不是 `store.py`),见 `docs/design/brain-mcp-architecture.md` §3。
+Filenames still have to be globally unique -- that's the cost of flat imports, and it
+hasn't changed. New files should carry a domain prefix (`work_store.py` rather than
+`store.py`); see `docs/design/brain-mcp-architecture.md` section 3.
 """
 import os
 import sys
@@ -33,7 +44,7 @@ _SKIP = {"tests"}
 
 
 def _subdirs(root):
-    """root 及其全部子目录(排序、去掉不该进 path 的)。"""
+    """root and all of its subdirectories (sorted, with the ones that shouldn't go on the path filtered out)."""
     found = [root]
     for dirpath, dirnames, _ in os.walk(root):
         dirnames[:] = sorted(d for d in dirnames
