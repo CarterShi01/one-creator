@@ -1,8 +1,9 @@
-"""brain-mcp · notebook tools — OC's knowledge base (notebook/), exposed to CC.
+"""brain-mcp · notebook tools -- OC's knowledge base (notebook/), exposed to CC.
 
-The notebook (plain-md + git, its own repo;摄入→蒸馏→写回) is OC's compounding
-knowledge. Exposing it = OC's "吸收多源经验" becomes recall-able from ANY tool
-(ADR 0005).承重墙 = plain-md + git,工具无关。
+The notebook (plain-md + git, its own repo; ingest -> distill -> write back) is OC's
+compounding knowledge. Exposing it means OC's ability to absorb experience from many
+sources becomes recallable from any tool. The load-bearing wall is plain-md + git,
+independent of any particular tool.
 
 Zone 0: grep / read the mounted notebook md. NO model call. Read is path-contained
 to the notebook dir (no escaping).
@@ -17,7 +18,7 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 def _nb_dir():
     base = os.environ.get("OC_NOTEBOOK_DIR")
     if not base:
-        # restructure: HERE 现为 brain-mcp/domains/notebook/ → repo 根上溯三级(host 兜底;容器用 /notebook)
+        # restructure: HERE is now brain-mcp/domains/notebook/ -> walk up three levels to the repo root (host fallback; the container uses /notebook)
         base = "/notebook" if os.path.isdir("/notebook") else os.path.join(HERE, "..", "..", "..", "notebook")
     return os.path.abspath(os.path.expanduser(base))
 
@@ -71,20 +72,29 @@ def list_(limit=300):
     return {"root": d, "count": len(files), "files": files[:limit]}
 
 
-# ── capture:座舱 → 笔记收件箱(唯一写入面)────────────────────────────────
+# -- capture: cockpit -> notebook inbox (the only write surface) ---------------
 #
-# 设计见 docs/design/action-plane.md §4.1 / §8.2。三条安全约束,每条都对应下面一段代码:
+# Design: docs/design/action-plane.md sections 4.1 / 8.2. Three safety constraints,
+# each mapped to a block of code below:
 #
-# ① **文件名由这里生成,绝不接受调用方输入。** 公网侧的 capture 请求**没有** slug/path/filename
-#    字段(见 oc-cockpit/contract/notebook.ts 的注释)。这一条直接消灭 `../../` 那一类穿越 ——
-#    intent 那边真踩过:slug 一路流到 os.path.join 且不 sanitize,而那类文件正是要被注入进
-#    大脑提示词的东西。
-# ② **append-only:只新建,永不覆写。** 撞名就加序号。笔记是人的资产,自动化没有覆盖它的权力。
-# ③ **落 inbox/,不在任何 agent 的自动读取面里。** 只由 approvals=manual 的 notebook-manager
-#    profile 归档 → prompt injection 的回路在这里物理断开。
+# 1. The filename is generated here and never accepts caller input. The public-side
+#    capture request has no slug/path/filename field at all (see the comments in
+#    oc-cockpit/contract/notebook.ts). This alone eliminates the entire class of
+#    `../../`-style traversal -- this was a real incident on the intent side: a slug
+#    flowed all the way to os.path.join unsanitized, and files like that are exactly
+#    what gets injected into the brain's prompts.
+# 2. Append-only: only ever creates, never overwrites. A name collision gets a
+#    numeric suffix. Notes are a human asset; automation has no authority to
+#    overwrite them.
+# 3. Everything lands in inbox/, outside any agent's automatic read surface.
+#    Archiving only happens through the notebook-manager profile, which requires
+#    manual approval -- that physically breaks the prompt-injection loop at this
+#    point.
 #
-# 注:这里刻意不做"智能归档"(猜该进 knowledge/ 还是 growth/)。cockpit 只负责**接住**,
-# 提炼交给 notebook-manager(claude-obsidian 自带 fleeting→permanent 的 Zettelkasten 流程)。
+# Note: this deliberately does no "smart filing" (guessing whether something
+# belongs in knowledge/ or growth/). The cockpit's only job is to catch the note;
+# refinement is notebook-manager's job (claude-obsidian's own
+# fleeting-to-permanent Zettelkasten flow).
 
 INBOX = "inbox"
 NOTE_KINDS = ("fleeting", "deposit", "idea")
@@ -92,15 +102,16 @@ MAX_BODY = 20000
 
 
 def _safe_segment(value):
-    """把一段外来标识收成单层安全目录名。返回 '' 表示不可用(调用方据此落根)。"""
+    """Collapse an externally-supplied identifier into a single-level safe directory name. Returns '' when unusable (the caller falls back to root based on this)."""
     cleaned = "".join(ch for ch in (value or "") if ch.isalnum() or ch in "._-")
     cleaned = cleaned.strip("._-")[:40]
-    # '.' / '..' 在过滤后仍可能残留成空或点串 —— 一律判废,不试图"修好"它
+    # After filtering, '.' / '..' could still leave behind an empty string or a
+    # run of dots -- these are always rejected outright, never "fixed up"
     return "" if not cleaned or set(cleaned) <= {"."} else cleaned
 
 
 def _yaml_scalar(value):
-    """frontmatter 标量。笔记正文进不了 frontmatter,这里只处理短字段。"""
+    """A frontmatter scalar. Note body text never goes into frontmatter; this only handles short fields."""
     text = str(value).replace("\\", "\\\\").replace('"', '\\"').replace("\n", " ")
     return '"' + text[:300] + '"'
 
@@ -108,7 +119,7 @@ def _yaml_scalar(value):
 def capture(note_kind="fleeting", body="", title=None, source_ref=None,
             author=None, inbox_scope="", origin="cockpit",
             context_view=None, context_selection=None):
-    """把一条杂思/结论/idea 追加到笔记收件箱。只新建文件,从不修改既有笔记。"""
+    """Append one fleeting thought / conclusion / idea to the notebook inbox. Only ever creates a new file, never modifies an existing note."""
     if note_kind not in NOTE_KINDS:
         return {"error": f"unknown note_kind: {note_kind}"}
     text = (body or "").strip()
@@ -116,12 +127,12 @@ def capture(note_kind="fleeting", body="", title=None, source_ref=None,
         return {"error": "empty body"}
     if len(text) > MAX_BODY:
         return {"error": f"body exceeds {MAX_BODY} chars"}
-    # deposit = 上浮进长期记忆的那道门,没有出处的"结论"三周后就是又一条无源杂思
+    # deposit is the gate into long-term memory; a "conclusion" with no source is just another untraceable passing thought three weeks from now
     if note_kind == "deposit" and not (source_ref or "").strip():
         return {"error": "deposit requires source_ref"}
 
     root = _nb_dir()
-    # inbox_scope 只允许 'partner/<id>' 这一种形状,且逐段消毒 —— 不接受任意深度路径
+    # inbox_scope only accepts the single shape 'partner/<id>', with each segment sanitized -- arbitrary-depth paths are never accepted
     segments = [INBOX]
     for raw in (inbox_scope or "").split("/"):
         if not raw:
@@ -133,14 +144,16 @@ def capture(note_kind="fleeting", body="", title=None, source_ref=None,
         if len(segments) > 3:
             return {"error": "inbox_scope too deep"}
     target_dir = os.path.abspath(os.path.join(root, *segments))
-    # 消毒之后仍然复查一次:纵深防御,不靠单一环节的正确性
+    # re-checked once more even after sanitizing -- defense in depth, not relying on any single step being correct
     if target_dir != root and not target_dir.startswith(root + os.sep):
         return {"error": "path escapes notebook"}
 
     stamp = _dt.datetime.now(_dt.timezone.utc).strftime("%Y%m%dT%H%M%SZ")
     try:
         os.makedirs(target_dir, exist_ok=True)
-        # ② 撞名加序号,永不覆写。'x' 模式 = 存在即失败,把竞态交给文件系统而不是先 exists 再写。
+        # (2) a name collision gets a numeric suffix, never an overwrite. 'x' mode
+        # fails if the file already exists, handing the race condition to the
+        # filesystem rather than checking exists() and then writing.
         for attempt in range(100):
             name = f"{stamp}-{note_kind}.md" if attempt == 0 else f"{stamp}-{note_kind}-{attempt}.md"
             full = os.path.join(target_dir, name)
@@ -174,7 +187,7 @@ def _frontmatter(note_kind, title, source_ref, author, origin,
         lines.append(f"author: {_yaml_scalar(author)}")
     if source_ref:
         lines.append(f"source: {_yaml_scalar(source_ref)}")
-    # 白捡的 provenance:三周后翻到这条,你还知道当时在看什么
+    # free provenance: three weeks from now, finding this entry still tells you what you were looking at when you wrote it
     if context_view or context_selection:
         view = _yaml_scalar(context_view or "")
         selection = _yaml_scalar(context_selection or "")
