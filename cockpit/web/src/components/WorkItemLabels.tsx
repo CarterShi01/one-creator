@@ -12,12 +12,17 @@ const TONE_STYLE: Record<WorkItemLabelTone, { color: string; borderColor: string
 };
 
 /**
- * 工作项分类芯片。`only` 决定放行哪些维度 —— 列表只放决策维度,详情才分组放全量。
- * 维度名(影响/紧迫度…)在 `compact` 下退到 `title`:一行放得下三个值,放不下三对键值。
+ * A work item's classification chips. The `only` prop decides which
+ * dimensions surface — a list shows decision dimensions only, and detail
+ * groups the full set. Under compact mode, dimension names fall back into
+ * the title attribute: a row fits three values but not three key-value pairs.
  *
- * `noteworthyOnly` 只放行**值本身就在喊"看我"**的那些(关键/高/立即/尽快/今天)。
- * 常态值(中/正常/低)不该占列表行的对比度 —— 全表都有芯片 = 没有重点。
- * 信息不丢:详情页仍是全量,而行上的 `未分级` 标记仍然区分"没标"与"标了但都常态"。
+ * `noteworthyOnly` shows only values that genuinely warrant flagging
+ * (critical, high, immediate, soon, today). Normal-tier values shouldn't
+ * consume a list row's contrast — chips on every row means nothing stands
+ * out. No information is lost: detail still shows the full set, and an
+ * unscored marker on a row still distinguishes unlabeled from labeled-but-
+ * entirely-normal.
  */
 export function WorkItemLabels({
   labels,
