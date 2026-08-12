@@ -26,7 +26,83 @@ want() { [ -z "$ONLY" ] || [[ ",$ONLY," == *",$1,"* ]]; }
 
 mcp() { python3 "$E2E/lib/mcp_call.py" "${3:-$EP_COCKPIT}" "$1" "$2" 2>/dev/null; }
 act() { "$JC_LIB/actor.sh" "$@"; }
+codex_act() { "$JC_LIB/codex-actor.sh" "$@"; }
 has_tool() { python3 -c "import json,sys; s=json.load(sys.stdin); print(1 if any('$1' in t for t in s.get('tools',[])) else 0)" <<<"$2"; }
+
+# ── reset:project(严谨性前置,2026-08-12 收口)──────────────────────────────
+#
+# 「重置」这个词以前被用在两件不同的事上:`wipe.sh` 只动**手侧**安装痕迹
+# (绝不碰项目代码/脑侧数据);而**项目业务数据**(卡/squad)的清理,此前散在
+# 每条 journey 自己的 `*_CLEANUP` 步里各写一遍同一件事(P1/S1/S2/S3/S5/S7/S8
+# 实测全部各自重复"找残卡→逐张 kanban_cancel→验证清零"这同一段逻辑)。
+#
+# 要让「项目可以跨旅程持续演进」这条前提站得住,就必须先有**一个**具名、
+# 可复核的重置动作 —— 否则"数据是攒的"和"上一轮没清干净"分不出来,那不叫严谨。
+#
+# reset_project <board> [reason]
+#   取 board 上所有非终态卡(ready/todo/blocked/running,**不动 done** ——
+#   已完成的卡按设计保留,这是所有既有 journey 一致的做法),逐张 cancel。
+#   返回非零 = 有卡取消失败,调用方应视为该步 fail 而不是静默继续。
+reset_project() {
+  local board="$1" reason="${2:-e2e reset:project}"
+  local ids ok=0 failed=0 id
+  ids="$(mcp recall_board "{\"view\":\"list\",\"board\":\"$board\",\"status\":\"\"}" | \
+    python3 -c "
+import json, sys
+try: d = json.load(sys.stdin)
+except Exception: d = {}
+for c in d.get('cards', []):
+    if c.get('status') not in ('done', 'cancelled'):
+        print(c['id'])
+" 2>/dev/null)"
+  while IFS= read -r id; do
+    [ -z "$id" ] && continue
+    if mcp kanban_cancel "{\"task_id\":\"$id\",\"board\":\"$board\",\"reason\":\"$reason\"}" | grep -q '"ok": *true'; then
+      ok=$((ok + 1))
+    else
+      failed=$((failed + 1))
+    fi
+  done <<<"$ids"
+  echo "reset_project($board): cancelled=$ok failed=$failed" >&2
+  [ "$failed" = 0 ]
+}
+
+# ── 闸 C:双通道(Zone-0 + portal),2026-08-12 收口 ────────────────────────
+#
+# 每个 M 轴 step 要求 Zone-0 断言(上面的 mcp()/has_tool())与 portal 断言同时给出,
+# 缺一记 partial 不记 pass(见 e2e-persona-simulation-redesign.md §2.4)。
+# portal 侧复用已验证过的 `live-panel.sh`(真前端+真panel+真脑,自签登录,不碰生产口令)
+# 与 `browser-probe.mjs`(读渲染后的 DOM,不读接口——除 principal 外无例外)。
+#
+# 用法:一个 journey 开头调一次 `portal_up`(失败会返回非零,调用方应视为该 M0 fail
+# 而不是让后续 portal_probe 悄悄超时);之后随时 `portal_probe <mode> [...]`。
+# `live-panel.sh` 自己在 source 时装了 `trap live_panel_down EXIT INT TERM`,
+# 进程退出会自动收掉 panel/vite 子进程,不需要调用方显式 down。
+portal_up() {
+  # shellcheck disable=SC1091
+  source "$JC_LIB/live-panel.sh"
+  live_panel_up
+}
+portal_probe() { # portal_probe <probe-name> [browser-probe.mjs 额外参数...]
+  local probe="$1"; shift
+  node "$JC_LIB/browser-probe.mjs" --base "$LP_WEB_URL" --user "$LP_LOGIN_USER" \
+    --pass "$LP_LOGIN_PASS" --probe "$probe" "$@"
+}
+
+# reset_project_verify <board>
+#   验证 board 上真的没有非终态残卡了。给 rec() 当断言用,与 reset_project 分开调
+#   (「我做了清理」和「清理生效了」是两件事,合在一起会掩盖"cancel 报 ok 但没真生效"这类 bug)。
+reset_project_verify() {
+  local board="$1"
+  mcp recall_board "{\"view\":\"list\",\"board\":\"$board\",\"status\":\"\"}" | \
+    python3 -c "
+import json, sys
+try: d = json.load(sys.stdin)
+except Exception: d = {}
+left = [c['id'] for c in d.get('cards', []) if c.get('status') not in ('done', 'cancelled')]
+print(len(left))
+" 2>/dev/null
+}
 rec() { # rec <step> <pass|fail|skip> <evidence> [actor-summary-json]
   python3 - "$RESULTS" "$1" "$2" "$3" "${4:-{}}" <<'PY'
 import json,sys
@@ -34,7 +110,8 @@ p,step,st,ev,summ=sys.argv[1:6]
 try: s=json.loads(summ)
 except Exception: s={}
 row={"step":step,"status":st,"evidence":ev[:500],
-     "turns":s.get("turns"),"tools":s.get("tools"),"tool_errors":s.get("tool_errors")}
+     "turns":s.get("turns"),"tools":s.get("tools"),"tool_errors":s.get("tool_errors"),
+     "persona":s.get("persona")}
 # ⚠️ evidence 常来自页面文字/agent 输出,可能带**孤立代理项**(emoji 被截半等)。
 # 以前这里是 encoding="utf-8",遇到就 UnicodeEncodeError —— 整条 rec 炸掉,
 # 于是那一步**既不 pass 也不 fail,直接从报告里消失**(比断言红危险:红看得见,消失看不见)。

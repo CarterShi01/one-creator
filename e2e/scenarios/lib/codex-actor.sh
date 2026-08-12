@@ -36,6 +36,7 @@ TS_IP="${OC_TS_IP:-100.80.85.62}"
 LABEL="step"; MSG=""; CWD="$PWD"; MODEL="${E2E_CODEX_MODEL:-}"
 SANDBOX="${E2E_CODEX_SANDBOX:-workspace-write}"
 ENDPOINT="${E2E_CODEX_MCP:-http://$TS_IP:8932/mcp}"
+PERSONA_ID=""
 while [ $# -gt 0 ]; do
   case "$1" in
     --label) LABEL="$2"; shift 2;;
@@ -44,9 +45,22 @@ while [ $# -gt 0 ]; do
     --model) MODEL="$2"; shift 2;;
     --sandbox) SANDBOX="$2"; shift 2;;
     --endpoint) ENDPOINT="$2"; shift 2;;   # 验"连错地方会怎样"时可指到别处
+    --persona-id) PERSONA_ID="$2"; shift 2;;
     *) echo "codex-actor: unknown arg $1" >&2; exit 64;;
   esac
 done
+
+# `codex exec` 没有 `--append-system-prompt` 这类通道,只有一个 prompt 位置参数 ——
+# 与 actor.sh(system 追加)效果对齐但走的是 user 通道,如实记在这里,别假装两者等价。
+if [ -n "$PERSONA_ID" ]; then
+  _persona_text="$(python3 "$E2E_DIR/persona/render.py" "$PERSONA_ID" actor)" \
+    || { echo "codex-actor: persona 渲染失败:$PERSONA_ID" >&2; exit 1; }
+  MSG="$_persona_text
+
+---
+
+$MSG"
+fi
 
 # ── 三重成本门(与 actor.sh / cc-mock.sh 逐条同款)──────────────────────────────
 refuse() { echo "⛔ codex-actor REFUSED ($1) — zero spend." >&2; exit 3; }
@@ -94,9 +108,9 @@ CODEX_HOME="$CH" codex "${ARGS[@]}" > "$TRANSCRIPT" 2>>"$TRANSCRIPT.err"
 rc=$?
 
 # 摘要形状与 actor.sh 保持一致 —— 上层 rec() 与 judge 不必分辨这是哪只手。
-python3 - "$TRANSCRIPT" "$OUT_DIR/steps/${LABEL}.md" "$rc" <<'PY'
+python3 - "$TRANSCRIPT" "$OUT_DIR/steps/${LABEL}.md" "$rc" "$PERSONA_ID" <<'PY'
 import json, sys
-tp, md, rc = sys.argv[1], sys.argv[2], int(sys.argv[3])
+tp, md, rc, persona = sys.argv[1], sys.argv[2], int(sys.argv[3]), sys.argv[4]
 turns = 0; tools = []; lines = []; result = ""
 for raw in open(tp, encoding="utf-8", errors="replace"):
     raw = raw.strip()
@@ -134,5 +148,6 @@ for raw in open(tp, encoding="utf-8", errors="replace"):
                 lines.append(f"`tool: {name}` {json.dumps(payload, ensure_ascii=False)[:200]}")
 open(md, "w", encoding="utf-8").write("\n\n".join(lines) or "(empty)")
 print(json.dumps({"ok": rc == 0, "rc": rc, "engine": "codex", "turns": turns,
-                  "tools": tools, "tool_errors": 0, "result": result}, ensure_ascii=False))
+                  "tools": tools, "tool_errors": 0, "result": result,
+                  "persona": persona or None}, ensure_ascii=False))
 PY
