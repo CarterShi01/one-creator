@@ -1,30 +1,35 @@
-"""brain-mcp · kernel/boundary/egress — 显式字段白名单。**快照只能由本模块构造。**
+"""brain-mcp · kernel/boundary/egress — an explicit field allowlist. The
+snapshot can only be constructed by this module.
 
-不变式(PLAN §4.3):不允许"把对象序列化出去再删几个字段"——本模块 pick 什么,快照里就只有什么。
-多出来的字段进不去,是**构造**上的保证,不是过滤上的保证。
+Invariant: never "serialize the object then delete a few fields" — what
+this module picks is all the snapshot ever has. An extra field cannot get
+in; that is a constructive guarantee, not a filtering one.
 
-两条内容红线:
-  · **只记计数,不记内容** —— 成本类一律只留数值叶子,字符串全丢(`numbers_only`)。
-    · **声明可出,运行正文不出** —— memory / notebook 只出索引;Team 可出职责、资源声明与
-        resolve 后的绑定关系,但 prompt / note / candidate / suggestion / 对话 / 凭据绝不出境。
+Two content boundaries: counts only, never content — cost data keeps
+numeric leaves only, every string is dropped; and declarations may leave,
+runtime bodies never do — memory/notebook expose only their index, team may
+expose responsibilities, resource declarations, and resolved bindings, but
+a prompt/note/candidate/suggestion/conversation/credential never leaves.
 """
 import datetime
 import re
 
-# ── 看板 ────────────────────────────────────────────────────────────────────
+# board
 CARD_KEYS = ("id", "title", "assignee", "status")
 EVENT_KEYS = ("id", "card", "kind", "created_at")
 
-# ⛔ 卡级 priority 退役后(ADR 0112),`severity` 失去了原来的输入轴,恒给 `medium`
-# 过了一段。2026-08-12 接上真正那根轴:WorkItem 的 `impact`/`urgency` 标签 ——
-# 与座舱 `workItemPriority(labels) = impact*4 + urgency` 同一套权重(cockpit/web/src/
-# work-item-labels.ts),只是从原始分数压成 high/medium/low 三档(`severity` 的字段
-# 类型是这三档枚举,不是分数)。
+# after card-level priority was removed, severity lost its original input
+# axis and defaulted to medium for a while. Now wired to the real axis: a
+# WorkItem's impact/urgency labels, the same weighting the cockpit uses,
+# compressed from a raw score into a three-tier enum (high/medium/low, not
+# a score).
 #
-# `decision_queue` 本身**不查 WorkItem** —— 那会撞"看板投影是构造式白名单、不该有
-# 跨域端口"这条设计(见模块头部文档字符串)。改成调用方(`snapshot.py`)传入一个
-# `severity_of(board) -> str` 回调,查不到就落 `_DEFAULT_SEVERITY`——
-# 缺省行为与「本次改动前」逐字一致,不传就是原样。
+# decision_queue itself never queries WorkItem — that would violate the
+# rule that the board projection is a constructive allowlist with no
+# cross-domain reach (see the module docstring). Instead the caller
+# (snapshot.py) passes in a severity_of(board) -> str callback; when it
+# can't resolve one, this falls back to the default severity — identical
+# to the behavior before this change when no callback is passed.
 _DEFAULT_SEVERITY = "medium"
 
 
@@ -34,7 +39,8 @@ def card(c):
 
 def event(e):
     out = {k: e.get(k) for k in EVENT_KEYS}
-    # payload 整体不出;只放行 discovery/gate 的 need 一个键(digest 自己也只用它)
+    # the payload as a whole never leaves; only the discovery/gate need key
+    # is allowed through (the digest itself only uses that one)
     need = (e.get("payload") or {}).get("need") if isinstance(e.get("payload"), dict) else None
     if need:
         out["need"] = str(need)[:200]
@@ -42,7 +48,8 @@ def event(e):
 
 
 def pipeline(digest):
-    """`board_digest()` → work_pipeline。注意:digest 的 `text` 字段是预渲染中文大段,**不出**。"""
+    """board_digest() to work_pipeline. Note: digest's text field is a
+pre-rendered prose block and never leaves."""
     d = digest or {}
     return {
         "board": d.get("board"),
@@ -59,31 +66,42 @@ def _sev(board, severity_of):
         return _DEFAULT_SEVERITY
     try:
         value = severity_of(board)
-    except Exception:  # noqa: BLE001 —— 查不出就退默认档,不该让一次查询失败拖垮整条队列
+    except Exception:  # noqa: BLE001 — a lookup failure falls back to the
+    # default tier; one failed query should never take down the whole queue
         return _DEFAULT_SEVERITY
     return value if value in ("high", "medium", "low") else _DEFAULT_SEVERITY
 
 
 def decision_queue(digest, severity_of=None):
-    """派生「等你 YES」(FIELD-MAP §1.2)。
+    """Derives "waiting on your yes."
 
-    底层没有专门的 status,但语义是现成的:`board_digest` 里 blocked 那栏的标签
-    直接就是"⚠ 等审批"。故 blocked 卡 **就是** 待裁决队列,派生是确定性的。
-    blocked 的含义 = “手干不下去了,需要你给个东西/定个方向”,**不是风险审批**。
+    No dedicated status exists downstream, but the meaning is already
+    there: the blocked column's own label in the board digest is literally
+    "waiting for approval." So a blocked card is the pending-decision
+    queue; the derivation is deterministic. Blocked means a hand can't
+    proceed and needs something from you or a direction, not a risk
+    approval.
 
-    成本异常暂不进队列——阈值未定,拍脑袋的阈值会天天误报,反噬带宽第一(ADR 0062 裁决 B)。
+    Cost anomalies don't enter this queue yet — no threshold is settled,
+    and a guessed one would false-positive daily, the worst possible cost
+    to attention.
 
-    ★ `action_ref` 从 `hermes-webui://kanban` 改成座舱自己的放行动作(2026-08-03)。
-      旧值是一条**死路**:hermes-webui 绑 `127.0.0.1:8787`、tailnet-only
-      (`docs/remote-access.md` §19「不再走公网」),而这条队列恰恰是公网座舱
-      exception-first 的核心面 —— 它把「这件事等你」推到你面前,再给一个公网终端
-      打不开的地址,而当时座舱自己也没有解阻动作(ADR 0083 P3 未做)。
-      现在 `kanban_unblock` 在放行闭集里了,指回自己。
+    action_ref points to the cockpit's own release action rather than an
+    external tool address, since the external one was a dead end — bound
+    to a loopback address and tailnet-only, while this queue is exactly the
+    public cockpit's exception-first surface, pushing "this is waiting on
+    you" in front of a person and then giving them an address a public
+    terminal can't reach, at a time when the cockpit had no unblock action
+    of its own either. The unblock action is now in the release closed set
+    and points back to itself.
 
-    ★ 该 ref **必须自带 board**(2026-08-03 追补)。首版只带 `card=`,座舱要放行时
-      还得回头去 `evidence_ref` 里把 board 抠出来 —— 那等于让消费端重新拼一次
-      本可以在这里说清的事,而两处拼法一旦不一致就是又一处静默漂移。
-      动作引用是**自足**的:看着它就知道要对哪块板的哪张卡做什么。
+    This reference must also carry its own board. The first version
+    carried only a card id, forcing the cockpit to dig the board back out
+    of the evidence reference when releasing — reconstructing something
+    that could have been stated here directly, and two independent
+    reconstructions that ever disagree is another source of silent drift.
+    An action reference is self-contained: looking at it alone tells you
+    which board's which card to act on.
     """
     out = []
     for c in _blocked_rows(digest):
@@ -104,11 +122,13 @@ def decision_queue(digest, severity_of=None):
 
 
 def _blocked_rows(source):
-    """兼容两种入参:**全板 blocked 列表**(新)与单板 `board_digest`(旧)。
+    """Accepts two input shapes: an all-boards blocked list (current) or a
+single board's digest (legacy).
 
-    ★ 2026-08-06:调用方已改成传全板列表(`adapters/kanban.blocked()`)。
-      旧形状**保留识别**而不是删掉 —— 这个函数在 selftest 里被直接喂过 digest,
-      而且"能吃两种形状"在这里不产生歧义(一个是 list,一个是 dict)。
+    The caller now passes the all-boards list. The legacy shape is still
+    recognized rather than removed — this function is fed a digest
+    directly in a selftest, and accepting both shapes is unambiguous here
+    since one is a list and the other a dict.
     """
     if isinstance(source, list):
         return source
@@ -117,14 +137,16 @@ def _blocked_rows(source):
     return [{**c, "board": board} for c in (d.get("blocked") or [])]
 
 
-# 待人项出境白名单(构造式)。**正文不出**:`question` 是人要读的问题(必须出),
-# 但卡的 body/result/评论原文一律不出 —— 座舱恒 metadata-only(ADR 0062)。
+# the pending-item constructive allowlist. The body never leaves: question
+# is what a person needs to read and must go out, but a card's own
+# body/result/comment text never does — the cockpit stays metadata-only always
 PENDING_KEYS = ("request_id", "kind", "source", "question", "options", "tool_call",
                 "card", "card_title", "board", "run_id", "asked_at", "assignee")
 
 
 def pending(raw, limit=100):
-    """待人项。源不可达 → `None`(snapshot 省略键),不拿 `[]` 冒充"没有要你处理的"。"""
+    """Pending items. Source unreachable returns None (the snapshot omits the
+key), never faked as [] standing in for "nothing needs you." """
     if raw is None:
         return None
     out = []
@@ -143,7 +165,8 @@ def pending(raw, limit=100):
             "source": str(item.get("source") or "")[:32],
             "question": str(item.get("question") or "")[:2000],
             "options": options,
-            # ACP ToolCall 摘要 = 「它想干什么」,是人做判断的依据。只放行三个字段。
+            # the ACP tool-call summary is "what it wants to do," the basis for
+            # a person's judgment call — only three fields are allowed through
             "tool_call": {"title": str(tool.get("title") or "")[:200],
                           "kind": str(tool.get("kind") or "")[:32]} if tool else {},
             "card": str(item.get("card") or "")[:64],
@@ -156,12 +179,15 @@ def pending(raw, limit=100):
     return out
 
 
-# ── 成本:只留数值,丢弃一切字符串 ────────────────────────────────────────────
+# cost: numeric values only, every string discarded
 def numbers_only(obj, _depth=0):
-    """递归只保留数值叶子(int/float/bool),字符串与其他类型一律丢弃。
+    """Recursively keeps only numeric leaves (int/float/bool); strings and every
+other type are discarded.
 
-    这条规则让「只记计数,不记内容」成为**构造性**保证:无论底层 usage 探头的形状怎么变、
-    将来多出什么字段,字符串都出不去。深度上限防病态结构。
+    This makes "counts only, never content" a constructive guarantee: no
+    matter how the underlying usage probe's shape changes or what fields
+    it grows later, a string can never leave. The depth cap guards against
+    a pathological structure.
     """
     if _depth > 6:
         return None
@@ -170,7 +196,8 @@ def numbers_only(obj, _depth=0):
     if isinstance(obj, dict):
         out = {}
         for k, v in obj.items():
-            if k == "__error__":          # 探头失败标记:保留布尔化的事实,不带原文
+            if k == "__error__":          # probe-failure marker: keeps the fact
+                # as a boolean, never the raw text
                 out["__failed__"] = True
                 continue
             got = numbers_only(v, _depth + 1)
@@ -178,7 +205,7 @@ def numbers_only(obj, _depth=0):
                 out[str(k)[:64]] = got
         return out
     if isinstance(obj, (list, tuple)):
-        # 列表只保留"有多少个",不保留内容
+        # a list keeps only its length, never its contents
         return {"count": len(obj)}
     return None
 
@@ -187,16 +214,18 @@ def cost(sweep_out):
     return numbers_only(sweep_out or {})
 
 
-# ── 每板状态(ADR 0065 裁决 A · brief B5)────────────────────────────────────
-# 只出**卡 id 与时间戳**,不出标题/正文/assignee —— 项目频道要的是"有几张、多久没动",
-# 不是"谁在干什么"(那是看板自己的面)。构造式:pick 什么才有什么。
+# per-board state — only card id and timestamp leave, never title/body/
+# assignee. The project channel needs "how many, how long untouched," not
+# "who's doing what" (that's the board's own surface). Constructive: only
+# what's picked exists
 _ISO = re.compile(r"^\d{4}-\d{2}-\d{2}[T ]?[\d:.+-]*Z?$")
 
 
 def _ts(v):
-    """时间戳出境统一成 ISO 字符串;认不出就是 None(**不猜、不填今天**)。"""
+    """Timestamps leave normalized as an ISO string; unrecognized means None,
+never guessed, never filled with today."""
     if isinstance(v, (int, float)) and not isinstance(v, bool):
-        # 运行事件可以是 Unix 秒/毫秒；出境统一成 ISO。
+        # a run event may be Unix seconds or milliseconds; normalized to ISO on the way out
         ts = float(v)/1000 if float(v) > 100000000000 else float(v)
         try:
             return datetime.datetime.fromtimestamp(
@@ -209,7 +238,8 @@ def _ts(v):
 
 
 def board_state(bs):
-    """一块板 → 快照条目。计数用 id 列表(下游只 len(),但保留 id 便于回链)。"""
+    """One board to a snapshot entry. Counted via an id list — downstream only
+calls len() on it, but the ids are kept to allow linking back."""
     b = bs or {}
     out = {}
     for k in ("running", "blocked", "ready"):
@@ -220,13 +250,14 @@ def board_state(bs):
 
 
 def boards(raw):
-    """`{board: state}` 整体过白名单。`None`(看板不可达)原样传 —— 它与 `{}` 语义不同。"""
+    """The whole board-to-state map passes through the allowlist. None (board
+unreachable) passes through unchanged — a different meaning from {}."""
     if raw is None:
         return None
     return {str(k)[:255]: board_state(v) for k, v in (raw or {}).items()}
 
 
-# ── 活跃 Runs（执行域只读投影）─────────────────────────────────────────────
+# active runs — a read-only projection of the execution domain
 RUN_STATUS = frozenset(("running", "ready", "blocked"))
 RUN_HOLDER = frozenset(("human", "system", "external", "unknown"))
 
@@ -239,7 +270,8 @@ def _run_ref(value):
 
 
 def run_item(raw):
-    """一条 native run → metadata-only 快照。正文/result/event payload 一律不出。"""
+    """One native run to a metadata-only snapshot entry. Body/result/event
+payload never leaves."""
     r = raw or {}
     status = str(r.get("status") or "")
     holder = str(r.get("holder") or "unknown")
@@ -267,56 +299,67 @@ def run_item(raw):
 
 
 def runs(raw):
-    """Runs 源不可达由 snapshot 省略该键;已知为空才输出 `[]`。"""
+    """Runs source unreachable makes the snapshot omit the key; [] is emitted
+only when confirmed empty."""
     return [run_item(item) for item in (raw or [])][:500]
 
 
-# ── 看板图(Card 层执行子图,ADR 0083)──────────────────────────────────────────
-# `kanban_tools.subgraph(root)` = 根卡 + 它**依赖的**全部祖先卡(边 parent→child = child 依赖 parent)。
-# 出境只留 metadata:id/title/assignee/status/depth + 边。**正文(body/comments/result)一律不出**
-# —— 那是按需端点的事(ADR 0062 metadata-only 一个字不放松)。
+# the card execution subgraph — a root card plus every ancestor it depends
+# on. Only metadata leaves: id/title/assignee/status/depth plus edges.
+# Bodies (body/comments/result) never leave, that's an on-demand
+# endpoint's job.
 #
-# ★ 2026-08-01 修订(ADR 0083 §3.3 原定 5 态归并,现改为**保留 6 个生产态**):
-#   看板要在 Cockpit 里原生呈现,列就必须与 Backlog 契约一致:
-#   `triage/todo/ready/running/blocked/done` 六列。把 triage/todo 归并进 ready 会让
-#   「待分诊」和「已就绪」在同一列里,人分不出哪些还没被看过。归并是我为简化做的,不是需求。
-#   `archived` 不成列(它是退场态),但保留为状态色,供图上的节点着色。
+# revision: the board renders natively in the cockpit, so its columns must
+# match the backlog contract exactly — six columns: triage/todo/ready/
+# running/blocked/done. Folding triage/todo into ready would put
+# "untriaged" and "ready" in the same column, and a person couldn't tell
+# which items had never been looked at — that fold was a simplification I
+# made, not a real requirement. archived is not a column (it's an exit
+# state) but stays as a status color for coloring graph nodes
 BOARD_CARD_STATUS = frozenset((
     "triage", "todo", "ready", "running", "blocked", "done", "archived", "unknown",
 ))
 
-# 看板列序 = Backlog 业务契约原序。`archived` 与 `unknown` 刻意不成列:
-# 前者是退场态(按需查归档),后者是"我们没认出来"——给它一列等于把故障做成常态。
+# column order matches the backlog's own contract order. archived and
+# unknown are deliberately not columns: the former is an exit state
+# (archives are queried on demand), the latter means "we didn't recognize
+# it" — giving it a column would normalize a failure as routine
 BOARD_COLUMNS = ("triage", "todo", "ready", "running", "blocked", "done")
 
-# 只映射**真实存在**的 legacy 值(`scheduled`/`review` 在旧板上出现过)。
-# 六个生产态一律恒等映射 —— 归并只用于消灭历史遗留,不用于压缩语义。
+# only maps legacy values that genuinely occurred on older boards. The six
+# production states all map identically to themselves — folding exists
+# only to erase legacy leftovers, never to compress meaning
 _BOARD_STATUS_ALIAS = {
     "triage": "triage",
     "todo": "todo",
-    "scheduled": "todo",     # legacy:排期中 ≈ 待办(还没进 ready 队列)
+    "scheduled": "todo",     # legacy: scheduled is roughly todo (not yet in the ready queue)
     "ready": "ready",
     "running": "running",
     "blocked": "blocked",
-    "review": "blocked",     # legacy:待评审 = 等人,与 blocked 同义(都是"等你")
+    "review": "blocked",     # legacy: awaiting review means waiting on a
+    # person, synonymous with blocked (both mean "waiting on you")
     "done": "done",
     "archived": "archived",
 }
 
 
 def board_status(raw):
-    """Backlog/legacy status → 契约闭集。**认不出就是 `unknown`,绝不猜**。
+    """Backlog/legacy status to the contract's closed set. Unrecognized means
+unknown, never guessed.
 
-    刻意不把未知值兜进 `ready`:把一张 done 卡显示成待办,比显示成 unknown 危险得多。
+    Deliberately does not fall back to ready for an unrecognized value:
+    showing a done card as todo is far more dangerous than showing it as unknown.
     """
     return _BOARD_STATUS_ALIAS.get(str(raw or "").strip().lower(), "unknown")
 
 
 def board_card(raw):
-    """看板列里的一张卡(metadata-only)。构造式白名单:不 pick 就不存在。
+    """A card in a board column, metadata-only. Constructive allowlist: nothing
+exists unless picked.
 
-    `run_id` 必须原样出境 —— 写动作靠它做 run-id 守卫(ADR 0010)。拿不到是 `None`,
-    **不是 0**:0 是一个合法的 run id 形状,会让守卫误判成"有 run"。
+    run_id must leave unchanged — write actions use it as a run-id guard.
+    Missing means None, never 0 — 0 is a legitimate run id shape and would
+    make the guard misjudge that a run exists.
     """
     c = raw or {}
     run_id = c.get("run_id", c.get("current_run_id"))
@@ -331,18 +374,22 @@ def board_card(raw):
 
 
 def _lease(raw):
-    """租约投影(S4f,2026-08-11):`{holder, expires_in_s}`,没有则 `None`。
+    """A lease projection: {holder, expires_in_s}, or None if there is none.
 
-    **这一列只能由 OC 出** —— Backlog 没有 lease 概念，
-    holder 来自 principal `work.runtime-db`。
-    座舱上"这张卡现在谁占着、还有多久过期"是人判断"要不要插手"的第一信息。
+    This column can only be produced by OC — the backlog has no lease
+    concept, and holder comes from the runtime-database principal. "Who
+    holds this card right now, and how long until it expires" is the first
+    thing a person needs to judge whether to step in.
 
-    ⚠️ 本函数**只做投影,不查库**(构造式白名单纪律):调用方先用
-    `work_lease.held_map(board)` 一次拿全板租约再喂进来。逐卡查会是 N+1,
-    而看板每次刷新都要全量 —— `adapters/kanban.py:26` 那条注释已经为扫描成本吃过一次亏。
+    This function only projects, it never queries — the caller fetches
+    every board's leases once via a single held-map call and feeds them
+    in. A per-card query would be N+1, and the board is fetched in full on
+    every refresh — a scan-cost lesson already learned the hard way once.
 
-    `run_id` 刻意**不**出境:卡上已经有 `run_id`(run-id 守卫用),租约里再出一个
-    会让消费者分不清该信哪个。租约的 run_id 是**内部定序**用的,不是给人看的。
+    run_id is deliberately excluded here: the card already carries its own
+    run_id for the run-id guard, and a second one from the lease would
+    leave a consumer unsure which to trust. The lease's own run_id is for
+    internal ordering only, never meant to be shown to a person.
     """
     if not isinstance(raw, dict):
         return None
@@ -355,10 +402,13 @@ def _lease(raw):
 
 
 def board(raw, per_column=200):
-    """一块板 → 六列投影。`None`(取不到)原样传,与"查过了这块板是空的"是两回事。
+    """One board to a six-column projection. None (unavailable) passes through
+unchanged, a different thing from "checked, this board is empty."
 
-    每列各自截断并**如实报 `truncated`**:看板最容易骗人的方式就是"只显示前 N 张却
-    让人以为是全部",然后照着一个不完整的板做决定。
+    Each column truncates independently and honestly reports truncated —
+    the easiest way for a board to lie is showing only the first N cards
+    while implying the whole set, letting someone decide from an
+    incomplete board.
     """
     if raw is None:
         return None
@@ -374,13 +424,16 @@ def board(raw, per_column=200):
         "cursor": int(b.get("cursor") or 0),
         "columns": columns,
         "truncated": truncated,
-        # 事件复用既有 event() 白名单(payload 整体不出,只放行 discovery/gate 的 need)
+        # events reuse the existing event allowlist (the payload never leaves
+        # as a whole; only discovery/gate's need field is allowed through)
         "recent_events": [event(e) for e in (b.get("recent_events") or [])][:50],
     }
 
 
 def boards_detail(raw, per_column=200):
-    """多块板。源不可达 → `None`(snapshot 省略键);逐块取不到的跳过,不填占位。"""
+    """Multiple boards. Source unreachable returns None (the snapshot omits the
+key); a board that individually fails to fetch is skipped, never
+placeholder-filled."""
     if raw is None:
         return None
     out = []
@@ -393,7 +446,8 @@ def boards_detail(raw, per_column=200):
 
 
 def graph_node(raw):
-    """子图里的一个卡节点。构造式白名单:不 pick 就不存在。"""
+    """A card node in the subgraph. Constructive allowlist: nothing exists
+unless picked."""
     n = raw or {}
     run_id = n.get("run_id")
     try:
@@ -405,7 +459,7 @@ def graph_node(raw):
         "title": str(n.get("title") or "")[:160],
         "assignee": str(n.get("assignee") or "")[:80] or None,
         "status": board_status(n.get("status")),
-        # 写动作要原样回传它做 run-id 守卫(ADR 0010 / 0083 C2);拿不到就是 None,不是 0。
+        # write actions echo it back as a run-id guard; missing means None, never 0
         "run_id": int(run_id) if isinstance(run_id, int) and not isinstance(run_id, bool) else None,
         "lease": _lease(n.get("lease")),
         "depth": max(0, depth),
@@ -413,22 +467,25 @@ def graph_node(raw):
 
 
 def card_graph(raw, limit=500):
-    """`subgraph()` → 快照条目。`None`(取不到)原样传,与"查过了没有图"是两回事。
+    """subgraph() to a snapshot entry. None (unavailable) passes through
+unchanged, a different thing from "checked, there is no graph."
 
-    `truncated` **必须原样出境**:图被截断时前端要显式呈现,
-    装作完整 = 让人照着不完整的图做决定(ADR 0083 C3)。
+    truncated must leave unchanged: when a graph is truncated, the
+    frontend must show that explicitly — pretending it's complete lets
+    someone decide from an incomplete graph.
     """
     if raw is None:
         return None
     g = raw or {}
-    if g.get("error"):                      # 未知 root:不是"空图",是"没有这张卡"
+    if g.get("error"):                      # unknown root: not "empty graph," but "no such card"
         return None
     nodes = [graph_node(c) for c in (g.get("cards") or [])][:limit]
     known = {n["id"] for n in nodes}
     links = []
     for e in (g.get("links") or []):
         parent, child = str(e.get("parent_id"))[:64], str(e.get("child_id"))[:64]
-        # 只出两端都在本图里的边 —— 悬空边会让前端画出指向虚空的线
+        # only edges whose both ends are in this graph leave — a dangling edge
+        # would make the frontend draw a line to nowhere
         if parent in known and child in known:
             links.append({"parent": parent, "child": child})
     return {
@@ -441,7 +498,9 @@ def card_graph(raw, limit=500):
 
 
 def card_graphs(raw, limit=500):
-    """一组子图。源不可达 → `None`(由 snapshot 省略键);逐图取不到的那张跳过,不填占位。"""
+    """A set of subgraphs. Source unreachable returns None (the snapshot omits
+the key); a graph that individually fails to fetch is skipped, never
+placeholder-filled."""
     if raw is None:
         return None
     out = []
@@ -452,18 +511,23 @@ def card_graphs(raw, limit=500):
     return out
 
 
-# ── 定时任务(cron):只读投影 ─────────────────────────────────────────────────
-# 回答的是「系统在我不看的时候自己在干什么」—— 属于创始人必须看见的产能事实。
+# scheduled jobs: a read-only projection, answering "what is the system
+# doing on its own while I'm not watching" — a production fact the founder
+# must see.
 #
-# ★★ 构造式白名单在这里承的是**安全**职责,不只是整洁:
-#   cron job 的 `prompt` / `script` 是**自由文本**,而它们**定时、无人在环地**成为
-#   agent 的指令。快照是**常驻的**、每个 cockpit 消费者都拿得到 —— 把正文投进来
-#   等于让一份 agent 指令长驻在公网面板的内存里,既泄漏意图也给了 injection 的靶子。
-#   所以这里只出**存在性**(`has_prompt` / `has_script`)与调度事实,正文一个字不出。
-#   想看正文 → 走按需详情(`cron_get`,founder 座舱专属),那是正文的唯一出口,
-#   与 ADR 0083 的 `kanban_card` 同一条纪律。
+# the constructive allowlist here carries a security responsibility, not
+# just tidiness: a job's prompt/script is free text that becomes an
+# agent's instruction on a timer with no human in the loop. The snapshot
+# is standing and reachable by every cockpit consumer — projecting the
+# body in would mean an agent instruction sitting persistently in a public
+# panel's memory, leaking intent and offering an injection target. So only
+# existence (has_prompt/has_script) and scheduling facts leave, never a
+# single character of the body. Seeing the body goes through an on-demand
+# detail endpoint, founder-cockpit-only, the sole exit for the body, the
+# same discipline applied to a board card's own body.
 #
-# 同理不出:`workdir`(私域绝对路径)· `toast_notifications`(webui 的 UI 偏好,与座舱无关)。
+# for the same reason, never leaving: workdir (a private-side absolute
+# path), toast_notifications (a UI preference irrelevant to the cockpit)
 CRON_STATE = frozenset(("idle", "running", "disabled", "error", "unknown"))
 _CRON_STATE_ALIAS = {
     "idle": "idle", "ok": "idle", "scheduled": "idle", "waiting": "idle",
@@ -474,10 +538,12 @@ _CRON_STATE_ALIAS = {
 
 
 def cron_state(raw, enabled=True):
-    """job 运行态 → 契约闭集。认不出就是 `unknown`。
+    """A job's run state to the contract's closed set. Unrecognized means
+unknown.
 
-    `enabled=False` **压过**一切:一个被关掉的 job 不管上次跑成什么样,现在都是 disabled
-    —— 显示成 idle 会让人以为它今晚还会跑。
+    enabled=False overrides everything: a disabled job is disabled right
+    now regardless of how it last ran — showing it as idle would suggest
+    it will still run tonight.
     """
     if not enabled:
         return "disabled"
@@ -485,7 +551,7 @@ def cron_state(raw, enabled=True):
 
 
 def cron_job(raw):
-    """一个 cron job → metadata-only 投影。"""
+    """One cron job to a metadata-only projection."""
     j = raw or {}
     enabled = bool(j.get("enabled", True))
     prompt = j.get("prompt")
@@ -494,7 +560,7 @@ def cron_job(raw):
     return {
         "id": str(j.get("id") or "")[:64],
         "name": str(j.get("name") or "")[:160],
-        # schedule 是 cron 表达式(`0 */4 * * *`)—— 结构化调度事实,不是正文。
+        # schedule is a cron expression — a structured scheduling fact, not the body
         "schedule": str(j.get("schedule") or "")[:120],
         "schedule_display": str(j.get("schedule_display") or "")[:160] or None,
         "enabled": enabled,
@@ -502,7 +568,8 @@ def cron_job(raw):
         "next_run_at": _ts(j.get("next_run_at")),
         "last_run_at": _ts(j.get("last_run_at")),
         "last_status": str(j.get("last_status") or "")[:40] or None,
-        # 错误文本经 error_text() 剥掉绝对路径后才出(它可能带私域目录)。
+        # error text leaves only after its absolute paths are stripped, since
+        # it may carry a private-side directory
         "last_error": error_text(j.get("last_error"), limit=200) if j.get("last_error") else None,
         "profile": str(j.get("profile") or "")[:64] or None,
         "model": str(j.get("model") or "")[:64] or None,
@@ -510,32 +577,38 @@ def cron_job(raw):
         "skills": skills,
         "deliver": str(j.get("deliver") or "")[:64] or None,
         "repeat": bool(j.get("repeat")) if j.get("repeat") is not None else None,
-        # `no_agent=True` = 纯脚本、不喂大脑 → 它是**可控**的那一档,值得在 UI 上区分。
+        # no_agent=True means a plain script never fed to the model — a
+        # controlled tier worth distinguishing in the UI
         "no_agent": bool(j.get("no_agent")),
-        # ★ 只出存在性,不出正文(见本节顶部)。
+        # only existence leaves, never the body — see the top of this section
         "has_prompt": bool(str(prompt or "").strip()),
         "has_script": bool(str(script or "").strip()),
     }
 
 
 def cron_jobs(raw, limit=200):
-    """全部 job。源不可达 → `None`(snapshot 省略键);`[]` = 查过了、一个都没有。"""
+    """All jobs. Source unreachable returns None (the snapshot omits the key);
+[] means checked, genuinely none."""
     if raw is None:
         return None
     return [cron_job(j) for j in (raw or [])][:limit]
 
-# ── WorkItem refs────────────────────────────────────────────────────────────
-# ⚠️ 加 scheme 必须**同时**改五处,否则静默失效:注册表 templates / `context/api.py::parse_ref` /
-#    `native/context/context_reader.py` handler 表 / 本白名单 / `context_resources_api.py`。
-#    `work` 就踩过这个坑:schema 生效了、这里没加 → `_workitem_ref` 返回 None →
-#    **座舱里每个新 WorkItem 的 `context_ref` 恒为 null**,而且不报错。
-#    完备性现由 `tests/selftest_ref_schemes.py` 穷举守住(storage-convergence 三道闸之一)。
+# WorkItem refs — adding a scheme requires updating five places at once, or
+# it fails silently: the registry templates, the ref parser, the context
+# reader's handler table, this allowlist, and the resources API. The
+# "work" scheme fell into exactly this trap once — the schema took effect
+# but this allowlist wasn't updated, so the ref builder returned None and
+# every new WorkItem's context ref was permanently null in the cockpit,
+# with no error raised. Completeness is now guarded exhaustively by a
+# dedicated selftest
 WORKITEM_REF_SCHEMES = frozenset((
     "agent", "artifact", "brain-mcp", "external", "goal", "hand", "hermes-webui",
     "https", "infra", "kanban", "memory", "principal", "project", "records", "repo",
-    # `runlog` 是被同一道闸抓出来的**第二例**:它是注册表里的合法 read scheme,
-    # 却从来不在本白名单里 —— 与 `work` 同一类静默失效,只是还没有人把 runlog ref
-    # 放进 WorkItem 字段所以没炸。补齐,不留第二个待爆的坑。
+    # runlog is a second case caught by that same guard: a legal read scheme
+    # in the registry that was never in this allowlist — the same class of
+    # silent failure as work, just not yet triggered since nobody had put
+    # a runlog ref into a WorkItem field. Fixed, so it isn't a second bug
+    # waiting to happen
     "desk", "runlog", "work", "workitem", "workflow",
 ))
 
@@ -555,7 +628,7 @@ def _workitem_refs(values, limit=100):
     return refs[:limit]
 
 
-# ── WorkItems(业务/Context/整体验收边界)────────────────────────────────────
+# WorkItems — business/context, the overall acceptance boundary
 WORKITEM_BUSINESS_STATUS = frozenset(("active", "accepted", "canceled"))
 WORKITEM_EXECUTION_STATE = frozenset((
     "pending", "ready", "running", "blocked", "awaiting-acceptance",
@@ -669,10 +742,13 @@ def workitem_item(raw):
         "allowed_hand_refs": _workitem_refs(policy.get("allowed_hand_refs"), 64),
         "workflow_ref": _workitem_ref(policy.get("workflow_ref")),
         "root_card_ref": _workitem_ref(runtime.get("root_card_ref")),
-        # 板名必须出境(ADR 0087 修订)。在此之前它被丢弃,座舱只能从
-        # `root_card_ref` 里抠板名 —— 而 binding 未完成时那个字段是 null,
-        # 于是刚建的活**没有任何板句柄**。板一分之后这个洞立刻显形:
-        # 座舱要靠它把板与活对上,partner 的可见板集合也要靠它重建。
+        # the board name must leave. It used to be dropped, forcing the
+        # cockpit to dig it out of the root-card reference — which is null
+        # while binding is incomplete, leaving freshly created work with no
+        # board handle at all. The gap shows immediately once boards are
+        # split per work item: the cockpit needs this to match a board to
+        # its work, and a non-founder's visible board set is rebuilt from
+        # it too
         "board_ref": _workitem_ref(runtime.get("board_ref")),
         "execution_surface_ref": "cockpit://workitems/board",
         "created_by_ref": _workitem_ref(item.get("created_by_ref")),
@@ -686,16 +762,19 @@ def workitems(raw):
     return [workitem_item(item) for item in (raw or [])][:1000]
 
 
-# ── Records(metadata-only 权威回执索引)──────────────────────────────────────
+# records — the authoritative, metadata-only receipt index
 RECORD_TYPE = frozenset(("answer", "change", "run", "workitem"))
 RECORD_OUTCOME = frozenset(("answered", "degraded", "applied", "staged", "completed",
                             "accepted", "failed", "canceled", "rejected"))
 RECORD_REF_SCHEMES = frozenset(("cockpit", "area", "goal", "project", "team", "memory",
                                 "infra", "message", "snapshot", "profile", "intent", "kanban",
                                 "repo", "work", "brain-mcp", "records", "workitem",
-                                # cron 写动作的回执指向 `cron://<job_id>`。少这一项,
-                                # `_record_ref` 会**静默丢掉**那个 ref —— 回执照样落库,
-                                # 只是 targets 空了,而空 targets 的审计条目没人会去查。
+                                # a cron write action's receipt points to a
+                                # cron reference. Miss this entry and the
+                                # ref-builder silently drops it — the
+                                # receipt still gets written, just with
+                                # empty targets, and an audit entry with
+                                # empty targets is one nobody thinks to check
                                 "cron",
                                 "artifact", "https"))
 
@@ -730,11 +809,12 @@ def record_item(raw):
 
 
 def records(raw):
-    """Records 源不可达由 snapshot 省略该键;已知为空才输出 `[]`."""
+    """Records source unreachable makes the snapshot omit the key; [] is
+emitted only when confirmed empty."""
     return [record_item(item) for item in (raw or [])][:500]
 
 
-# ── 健康 ────────────────────────────────────────────────────────────────────
+# health
 def health_component(name, comp, state, detail):
     return {
         "name": name,
@@ -746,21 +826,24 @@ def health_component(name, comp, state, detail):
     }
 
 
-# ── 能力注册表(ADR 0068 产能视角)────────────────────────────────────────────
-# 两组同构字段(brief §9):说明书(静态)+ 管理指标(存量)。
+# the capability registry, a capacity view — two isomorphic field groups:
+# static description plus management-inventory metrics
 INFRA_KEYS = ("name", "ref", "title", "description", "category", "domain", "layer",
               "platform", "engine", "machine_ref", "status", "modes", "declared_in",
               "recover_how", "presence", "health", "health_detail", "critical",
               "freshness_hours",
-              # 关系派生的两格(2026-08-11,`docs/design/infra-ontology.md` §三/§四)
+              # two relation-derived fields
               "expectations", "impacted_capabilities")
 
 
 def infra_capability(atom):
-    """一个能力原子 → 快照条目。**构造式**:pick 什么才有什么。
+    """One capability atom to a snapshot entry. Constructive: only what's picked
+exists.
 
-    `presence` 在 core 声明里是人写的备注串,这里**只出布尔**
-    ——备注可能含未定信息,且面板只需要"在不在手上"。原串不出私域。
+    presence is a human-written free-text note in the declaration; only a
+    boolean leaves here — the note may carry undecided information, and
+    the panel only needs "is it in hand." The raw string never leaves the
+    private side.
     """
     a = atom or {}
     out = {}
@@ -781,9 +864,10 @@ def infra_capability(atom):
     fh = a.get("freshness_hours")
     if isinstance(fh, (int, float)):
         out["freshness_hours"] = round(float(fh), 2)
-    # ── 每条断言的明细 ───────────────────────────────────────────────────
-    # `health_detail` 是**聚合后的一句话**;一个对象挂两条断言时它会被拼成长串,
-    # 人看不出**哪一条红了** —— 而那正是决定去修什么的信息。仍是构造式:pick 才有。
+    # per-expectation detail — the aggregated one-line summary gets stitched
+    # into a long string once an object carries two expectations, and a
+    # person can't tell which one is red, exactly the information that
+    # decides what to fix. Still constructive: only picked fields exist
     out["expectations"] = [
         {"name": str(e.get("name") or "")[:80],
          "severity": e.get("severity") if e.get("severity") in ("critical", "warn") else "warn",
@@ -792,16 +876,18 @@ def infra_capability(atom):
          "source": e.get("source") if e.get("source") in ("declared", "derived") else "derived"}
         for e in (a.get("expectations") or [])[:12] if isinstance(e, dict)
     ]
-    # ── 波及面 ───────────────────────────────────────────────────────────
-    # 这条红**会让哪些能力失能**。用能力数而不是可达节点数:所有组件都 runs_on
-    # 唯一那台 host 机,节点数没有区分度;能力才是人真正损失的东西。
+    # blast radius — which capabilities this red disables. Counted by
+    # capability, not reachable node count: all components run on the same
+    # single host, so node count has no discriminating power, while
+    # capability is what a person actually loses
     out["impacted_capabilities"] = [str(x)[:80] for x
                                     in (a.get("impacted_capabilities") or [])[:32]]
     return out
 
 
 def _presence(v):
-    """缺省视为在手上(既有条目未写 presence = 已在跑);写了 TODO/planned 视为未落实。"""
+    """Absent defaults to present (an existing entry with no presence field
+means already running); TODO/planned means not yet realized."""
     if v is None:
         return True
     s = str(v).strip().lower()
@@ -809,23 +895,29 @@ def _presence(v):
                 or s in ("", "no", "false", "offline", "retired"))
 
 
-# ── 项目身份索引(ADR 0004/0005 + 0066 exposure)──────────────────────────────
-# 刻意**不含** local_workdir / git_remote / remote_host —— 私域路径与仓库地址不出境。
-# 也不含 note —— 那是物化层的私域自由备注(ADR 0069),永不出境。
+# the project identity index — deliberately excludes the local workdir,
+# git remote, and remote host, since private-side paths and repo addresses
+# never leave. Also excludes note, a private-side free-text annotation
+# that never leaves either
 PROJECT_KEYS = ("slug", "board", "title", "category", "area", "description",
                 "substrate", "remote", "exposure")
 
 
 def project_record(rec):
-    """一条项目记录 → 快照条目。**构造式**:pick 什么才有什么。
+    """One project record to a snapshot entry. Constructive: only what's picked
+exists.
 
-    `exposure` 缺省 private(ADR 0066:默认不出去,出去要显式)——漏配的后果是保守而非泄漏。
+    exposure defaults to private — the default never leaves, leaving must
+    be explicit, so a missing configuration errs conservative rather than leaky.
 
-    `description`(ADR 0069 的唯一路由面)**按 exposure 分级出**:只有 exposure=public
-    的项目才带它出境。与 title 不同待遇是刻意的 —— title 是识别用的短标签,description
-    是创始人手写的一段话,常含阶段/风险/合规等判断(公网机被攻陷 = 现成侦察材料)。
-    这是 ADR 0066「默认不出去,出去要显式」的直接应用:**放宽容易、收回不能**
-    (exposure 是单向门),故默认取保守那一边。
+    description (the sole routing surface) is exposure-tiered: it leaves
+    only for exposure=public projects. Different treatment from title is
+    deliberate — title is a short identifying label, description is a
+    hand-written paragraph often carrying stage/risk/compliance judgments,
+    ready-made reconnaissance if a public machine is compromised. This is
+    the direct application of the rule that leaving must be explicit:
+    loosening is easy, recalling is not (exposure is a one-way door), so
+    the default takes the conservative side.
     """
     r = rec or {}
     out = {"slug": str(r.get("slug") or "")[:200]}
@@ -841,20 +933,24 @@ def project_record(rec):
     if out["exposure"] == "public":
         d = r.get("description")
         if d:
-            out["description"] = " ".join(str(d).split())[:400]   # 块标量折行 → 单行
+            out["description"] = " ".join(str(d).split())[:400]   # folds a
+            # block scalar's line wraps into a single line
     return out
 
 
-# ── 领域声明(ADR 0076 —— 注意力配额的分母)───────────────────
-# `why` / `standard` / `objects` 都是领域对象的定义信息,由创始人明确裁决可披露
-# (2026-07-28)。仍走构造式白名单并限长:放行这三项不等于序列化整条私域声明。
+# area declarations, the denominator of attention quota — why/standard/
+# objects are all defining information for an area, explicitly ruled
+# disclosable by the founder. Still goes through a constructive allowlist
+# with length limits: allowing these three fields is not the same as
+# serializing the whole private-side declaration
 AREA_KEYS = ("slug", "title", "why", "standard", "budget", "status", "objects")
 
 _AREA_STATUS = ("active", "paused", "archived")
 
 
 def area_record(rec):
-    """一条领域声明 → 快照条目。**构造式**:pick 什么才有什么。"""
+    """One area declaration to a snapshot entry. Constructive: only what's
+picked exists."""
     r = rec or {}
     out = {"slug": str(r.get("slug") or "")[:64],
            "title": str(r.get("title") or "")[:60]}
@@ -869,26 +965,30 @@ def area_record(rec):
     except (TypeError, ValueError):
         out["budget"] = 0
     st = str(r.get("status") or "").strip()
-    out["status"] = st if st in _AREA_STATUS else "paused"   # 认不出就取最保守的
+    out["status"] = st if st in _AREA_STATUS else "paused"   # unrecognized
+    # falls back to the most conservative value
     objs = r.get("objects")
     if isinstance(objs, (list, tuple)):
         out["objects"] = [str(o)[:32] for o in objs][:12]
     return out
 
 
-# ── 目标声明(ADR 0073 建,ADR 0076 改)───────────────────────────────────────
-# `why` / `success` 是目标对象不可缺的定义信息,由创始人明确裁决可披露(2026-07-28)。
-# 构造式白名单只放行这两个已知字段,并按 intent 边界限制 success 的条数与长度。
+# goal declarations — why/success are indispensable defining information
+# for a goal, explicitly ruled disclosable by the founder. The
+# constructive allowlist allows only these two known fields, capping
+# success's count and length at the same boundary the intent layer uses.
 #
-# ★ ADR 0076:`budget` **从这里搬走了**(配额住领域)。目标只回答"这一季要拿下什么",
-#   分母不在它身上。多出 `area` —— 目标必属一个领域(单值)。
+# budget moved away from here entirely, since quota now lives on the area.
+# A goal only answers "what to land this season" — the denominator isn't
+# on it. area was added instead — a goal always belongs to exactly one area
 GOAL_KEYS = ("slug", "title", "why", "area", "horizon", "success", "status")
 
 _GOAL_STATUS = ("active", "done", "dropped")
 
 
 def goal_record(rec):
-    """一条目标声明 → 快照条目。**构造式**:pick 什么才有什么。"""
+    """One goal declaration to a snapshot entry. Constructive: only what's
+picked exists."""
     r = rec or {}
     out = {"slug": str(r.get("slug") or "")[:64],
            "title": str(r.get("title") or "")[:60]}
@@ -903,8 +1003,10 @@ def goal_record(rec):
     if h:
         out["horizon"] = h[:12]
     st = str(r.get("status") or "").strip()
-    # 认不出 → `dropped`:既不冒充在跑(会污染份额与派生顶条),也不冒充达成。
-    # 旧值取 `paused`,但 0076 之后 goal 没有 paused 这一档了(那是领域才有的档)。
+    # unrecognized falls back to dropped: never faked as active (which
+    # would pollute share and derived top-line numbers), never faked as
+    # achieved either. It used to fall back to paused, but a goal no
+    # longer has that tier — that one now belongs only to an area
     out["status"] = st if st in _GOAL_STATUS else "dropped"
     success = r.get("success")
     if not isinstance(success, (list, tuple)):
@@ -916,18 +1018,21 @@ def goal_record(rec):
     return out
 
 
-# ── 错误串:出境前抹掉宿主绝对路径 ──────────────────────────────────────────
+# error strings: host absolute paths are stripped before they leave
 _ABS_PATH = re.compile(r"(?:[A-Za-z]:\\|/)(?:[\w .~@+-]+[\\/]){1,}[\w .~@+-]*")
 
 
 def error_text(msg, limit=300):
-    """探头失败的错误串 → 可出境的版本。
+    """A probe-failure error string, converted to an exportable version.
 
-    快照是 metadata-only:状态、时间、计数、引用。**宿主的绝对路径不是状态,是拓扑**——
-    它泄漏私域机器的目录布局、用户名、部署结构,对攻击者是现成的侦察材料,对面板则毫无用处
-    (创始人要的是"哪个源挂了",不是"挂在哪个绝对路径")。
+    The snapshot is metadata-only: status, time, counts, references. A
+    host's absolute path isn't status, it's topology — it leaks the
+    private-side machine's directory layout, username, and deployment
+    structure, ready-made reconnaissance for an attacker and useless to
+    the panel (the founder needs "which source is down," not "at which
+    absolute path").
 
-    只保留末两段做诊断:`/home/alice/oc/hermes-home/memories` → `…/hermes-home/memories`。
+    Only the last two path segments are kept for diagnosis.
     """
     def _shorten(m):
         parts = [p for p in re.split(r"[\\/]", m.group(0)) if p]
@@ -936,7 +1041,7 @@ def error_text(msg, limit=300):
     return _ABS_PATH.sub(_shorten, str(msg or ""))[:limit]
 
 
-# ── Team 资源门户:只出四个已声明镜头 ───────────────────────────────────────
+# team resource portal: only the four declared lenses leave
 TEAM_PORTAL_KEYS = ("stats", "roles", "resources", "health")
 
 
@@ -950,10 +1055,13 @@ def _portal_names(values, limit=200):
 
 
 def team_portal(doc):
-    """`team/.gen/portal.json` → Cockpit 四镜头的构造式白名单。
+    """The generated portal file to the cockpit's four-lens constructive
+allowlist.
 
-    只放行 stats / roles / resources / health。原文件里的 marketplaces 明细、planes、
-    lifecycle、candidates、suggestions 均不 pick,因此不可能随快照出境。
+    Only stats/roles/resources/health are allowed through. The source
+    file's marketplace detail, planes, lifecycle, candidates, and
+    suggestions are all never picked, so none of them can ever leave with
+    the snapshot.
     """
     raw = doc or {}
     raw_stats = raw.get("stats") if isinstance(raw.get("stats"), dict) else {}
@@ -1045,12 +1153,12 @@ def team_portal(doc):
     return {"stats": stats, "roles": roles, "resources": resources, "health": health}
 
 
-# ── 索引类:只出名字与时间,绝不出正文 ────────────────────────────────────────
+# index-only entries: name and time leave, the body never does
 def index_entry(e):
-    """memory / notebook / team 的条目——**只带索引**。
+    """Entries for memory/notebook/team — index only.
 
-    正文永不进快照(ADR 0062 metadata-only)。面板要改 memory 是靠写【意图】,
-    不是靠先把正文显示出来。
+    The body never enters the snapshot. The panel changes memory by
+    writing an intent, never by first displaying the body.
     """
     if isinstance(e, str):
         return {"name": e[:200]}
