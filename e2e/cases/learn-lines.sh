@@ -1,18 +1,36 @@
 # learn-lines.sh — 学习这条线(简化版)e2e。适配 docs/design/learning-lines.md:
 #   Line A(/learn → team_resource_draft)· Line B-lite(显式 learn_deposit + platform native memory)· 搬运(候选→资源中心)。
 # 全 host 侧 auto:无 LLM、无 docker、用临时目录,不碰真 repo —— 可在 worktree 直接跑。
+#
+# storage_fixture:oc_paths.oc_ledger(.oc-team-drafts.json/.oc-candidates.json/.oc-suggestions.json
+# 等)全经 Storage authority(ADR 0113),而 Storage 是 fail-closed 的 —— 光设 OC_STORAGE_ROOT
+# 不够,必须有已验证的 activation 证据(见 storage/activation.py,同 storage-ops/selftest_backlog_seam.py
+# 已验证的最小写法)。这里给需要落 team-drafts/候选台账的用例(LN01/LN03/LN07/LN09)一个临时的
+# "新装"Storage 根,不碰真 repo、也不绕过 fail-closed 校验本身。
+storage_fixture() {  # storage_fixture <root_dir> <scope...>
+  local root="$1"; shift
+  mkdir -p "$root"
+  OC_STORAGE_ROOT="$root" python3 - "$REPO_DIR" "$@" <<'PY'
+import sys
+sys.path.insert(0, sys.argv[1])
+import storage
+for scope in sys.argv[2:]:
+    storage.activate_scope(scope, mode="fresh", source_digest="sha256:e2e-learn-lines")
+PY
+}
 
 CASE LN01 learn auto "Line A:/learn 先产 team_resource_draft;底层 learn-skill 仍需逐条 ack 才写资源中心"
 tc_LN01() {
   local T; T="$(mktemp -d)"; local TD="$T/team"; mkdir -p "$TD/core/skills" "$T/hh"
+  storage_fixture "$T/storage" oc-core
   printf 'resources:\n- name: existing\n  labels:\n    kind: skill\n    hand: "*"\n    project: "*"\n    division: engineering\n  description: x\n' > "$TD/core/catalog.yaml"
   printf '# body\n\n做 X 前先做 Y\n' > "$T/draft.md"
-  local out; out="$(OC_USAGE_LEDGER="$T/usage.jsonl" python3 "$REPO_DIR/brain-mcp/offline/sourcing/learn-skill.py" --name ln01-skill \
+  local out; out="$(OC_STORAGE_ROOT="$T/storage" OC_USAGE_LEDGER="$T/usage.jsonl" python3 "$REPO_DIR/brain-mcp/offline/sourcing/learn-skill.py" --name ln01-skill \
       --content-file "$T/draft.md" --desc "测试约定" --division engineering --from session --team-dir "$TD" \
       --ack ln01-skill --ack-quote "确认升级 ln01-skill" 2>&1)"
-  local draft; draft="$(OC_HERMES_HOME="$T/hh" python3 - <<'PY' 2>&1
+  local draft; draft="$(OC_STORAGE_ROOT="$T/storage" OC_HERMES_HOME="$T/hh" python3 - "$REPO_DIR" <<'PY' 2>&1
 import json, sys
-sys.path.insert(0, "brain-mcp")
+sys.path.insert(0, sys.argv[1] + "/brain-mcp")
 import _paths  # noqa: F401
 import team_drafts
 created = team_drafts.create_draft(
@@ -50,9 +68,9 @@ tc_LN02() {
   local T; T="$(mktemp -d)"
   local out
   out="$(HERMES_HOME="$T/hh" OC_MEMORY_ROOT="$T/memory" OC_CURATED_MEMORY_ROOT="$T/curated" \
-      OC_REFLUX_DIR="$T/reflux" OC_RESOURCE_ROOT="$T/resources" OC_REFLUX_SLUG=one-creator python3 - <<'PY' 2>&1
+      OC_REFLUX_DIR="$T/reflux" OC_RESOURCE_ROOT="$T/resources" OC_REFLUX_SLUG=one-creator python3 - "$REPO_DIR" <<'PY' 2>&1
 import os, sys
-sys.path.insert(0, "brain-mcp")
+sys.path.insert(0, sys.argv[1] + "/brain-mcp")
 import _paths  # noqa: F401
 import memory_space, principal_ctx, reflux, resource_tools
 principal_ctx.set_current("founder")
@@ -75,11 +93,12 @@ PY
 CASE LN03 learn auto "搬运:promote-learned 把候选区 skill 搬进资源中心 + 删候选副本"
 tc_LN03() {
   local T; T="$(mktemp -d)"; local HH="$T/hh" TD="$T/team"
+  storage_fixture "$T/storage" oc-core
   mkdir -p "$HH/profiles/dev/skills/sd/cand-x" "$TD/core/skills"
   printf -- '---\nname: cand-x\ndescription: 候选一条\n---\n# b\nz\n' > "$HH/profiles/dev/skills/sd/cand-x/SKILL.md"
   printf 'resources:\n- name: existing\n  labels:\n    kind: skill\n    hand: "*"\n    project: "*"\n    division: engineering\n  description: x\n' > "$TD/core/catalog.yaml"
   printf 'roles:\n- name: dev\n  labels:\n    division: engineering\n' > "$TD/core/roster.yaml"
-  local out; out="$(OC_USAGE_LEDGER="$T/usage.jsonl" python3 "$REPO_DIR/brain-mcp/offline/sourcing/promote-learned.py" --role dev --skill cand-x \
+  local out; out="$(OC_STORAGE_ROOT="$T/storage" OC_USAGE_LEDGER="$T/usage.jsonl" python3 "$REPO_DIR/brain-mcp/offline/sourcing/promote-learned.py" --role dev --skill cand-x \
       --hermes-home "$HH" --team-dir "$TD" 2>&1)"
   local ok=0
   if printf '%s' "$out" | grep -qE '"ok": *true' && [ -f "$TD/core/skills/cand-x.md" ] \
@@ -142,21 +161,34 @@ tc_LN06() {
 CASE LN07 learn auto "webui promote:候选台账 → gen-portal-view 出 pending_promote + 全文 + promote 命令"
 tc_LN07() {
   local H; H="$(mktemp -d)"
-  local sk="$H/profiles/dev/skills/sd/ln07-cand"; mkdir -p "$sk"
-  printf -- '---\nname: ln07-cand\ndescription: 测试候选\n---\n# 全文\nXYZ-marker\n' > "$sk/SKILL.md"
-  mkdir -p "$H/projects/one-creator"
-  printf '[{"role":"dev","skill":"ln07-cand","path":"profiles/dev/skills/sd/ln07-cand","learned_at":"2026-06-22","note":"测试来源"}]' \
-    > "$H/projects/one-creator/.oc-candidates.json"
-  # 直测 _candidates()(不跑 build/不写真 portal.json → 零副作用)
-  local out; out="$(OC_HERMES_HOME="$H" python3 - "$REPO_DIR" <<'PY' 2>&1
-import sys, importlib.util as u
-repo=sys.argv[1]; sys.path.insert(0, repo+"/team/materialize/model")
-s=u.spec_from_file_location("g", repo+"/team/materialize/compile/views/gen-portal-view.py"); g=u.module_from_spec(s); s.loader.exec_module(g)
-c=g._candidates(set())
-ok = bool(c) and c[0]["skill"]=="ln07-cand" and "XYZ-marker" in (c[0].get("content") or "") \
+  storage_fixture "$H/storage" oc-core
+  # resolve_hermes_home()/oc_ledger() 现在只经 Storage 解析(OC_HERMES_HOME 已是死参数,
+  # ADR 0113 后 Provider Home 本身也是 OC_STORAGE_ROOT 下一段),先问 Storage 真实路径在哪,
+  # 治具就写去哪 —— 不在 bash 里手搓一份平行的路径猜测。
+  local out; out="$(OC_STORAGE_ROOT="$H/storage" python3 - "$REPO_DIR" <<'PY' 2>&1
+import json, os, sys, importlib.util as u
+repo = sys.argv[1]
+sys.path.insert(0, repo + "/team/materialize/state")
+sys.path.insert(0, repo + "/team/materialize/model")
+import oc_paths
+home = oc_paths.resolve_hermes_home()
+sk = os.path.join(home, "profiles/dev/skills/sd/ln07-cand")
+os.makedirs(sk, exist_ok=True)
+with open(os.path.join(sk, "SKILL.md"), "w", encoding="utf-8") as f:
+    f.write("---\nname: ln07-cand\ndescription: 测试候选\n---\n# 全文\nXYZ-marker\n")
+led = oc_paths.oc_ledger(".oc-candidates.json", ensure_dir=True)
+with open(led, "w", encoding="utf-8") as f:
+    json.dump([{"role": "dev", "skill": "ln07-cand", "path": "profiles/dev/skills/sd/ln07-cand",
+                "learned_at": "2026-06-22", "note": "测试来源"}], f)
+
+# 直测 _candidates()(不跑 build/不写真 portal.json → 零副作用)
+s = u.spec_from_file_location("g", repo + "/team/materialize/compile/views/gen-portal-view.py")
+g = u.module_from_spec(s); s.loader.exec_module(g)
+c = g._candidates(set())
+ok = bool(c) and c[0]["skill"] == "ln07-cand" and "XYZ-marker" in (c[0].get("content") or "") \
      and "promote-learned.py --role dev --skill ln07-cand" in (c[0].get("promote_cmd") or "") \
-     and c[0].get("note")=="测试来源"
-print("OK" if ok else "FAIL "+str(c)[:120])
+     and c[0].get("note") == "测试来源"
+print("OK" if ok else "FAIL " + str(c)[:120])
 PY
 )"
   rm -rf "$H"
@@ -182,6 +214,7 @@ tc_LN08() {
 CASE LN09 learn auto "Line B-lite reflect:pending → 假 hermes 真跑脚本 → legacy candidate + team_resource_draft"
 tc_LN09() {
   local T; T="$(mktemp -d)"; local HH="$T/hh"
+  storage_fixture "$T/storage" oc-core
   mkdir -p "$T/bin" "$HH/profiles/dev" "$HH/projects/one-creator"
   cat > "$T/bin/hermes" <<'SH'
 #!/usr/bin/env sh
@@ -200,9 +233,9 @@ echo '{"fake":"hermes-ok"}'
 SH
   chmod +x "$T/bin/hermes"
   HERMES_HOME="$HH" OC_HERMES_HOME="$HH" OC_MEMORY_ROOT="$HH/memory" OC_REFLUX_DIR="$HH/memory/.reflux" \
-      OC_CURATED_MEMORY_ROOT="$HH/curated" OC_REFLUX_SLUG=one-creator python3 - <<'PY'
+      OC_CURATED_MEMORY_ROOT="$HH/curated" OC_REFLUX_SLUG=one-creator python3 - "$REPO_DIR" <<'PY'
 import sys
-sys.path.insert(0, "brain-mcp")
+sys.path.insert(0, sys.argv[1] + "/brain-mcp")
 import _paths  # noqa: F401
 import principal_ctx, reflux
 principal_ctx.set_current("founder")
@@ -210,11 +243,22 @@ reflux.deposit("Line-B e2e: procedural lesson should become a reviewed draft", r
 PY
   local out
   out="$(PATH="$T/bin:$PATH" HERMES_HOME="$HH" OC_HERMES_HOME="$HH" OC_BRAIN_MCP_DIR="$REPO_DIR/brain-mcp" \
+      OC_STORAGE_ROOT="$T/storage" \
       OC_MEMORY_ROOT="$HH/memory" OC_REFLUX_DIR="$HH/memory/.reflux" OC_CURATED_MEMORY_ROOT="$HH/curated" \
       OC_REFLUX_TIMEOUT=30 OC_REFLUX_MAX_TURNS=3 \
       python3 "$REPO_DIR/brain-mcp/offline/sourcing/oc-reflux-reflect.py" 2>&1)"
-  local draft="$HH/projects/one-creator/.oc-team-drafts.json"
-  local cand="$HH/projects/one-creator/.oc-candidates.json"
+  # drafts/candidates 现经 Storage 解析(ADR 0113),不再落 $HH/projects/one-creator/* ——
+  # 问 Storage 真实路径在哪,断言就查那里,不手搓一份平行猜测。
+  local ledgers; ledgers="$(OC_STORAGE_ROOT="$T/storage" python3 - "$REPO_DIR" <<'PY'
+import sys
+sys.path.insert(0, sys.argv[1] + "/team/materialize/state")
+import oc_paths
+print(oc_paths.oc_ledger(".oc-team-drafts.json"))
+print(oc_paths.oc_ledger(".oc-candidates.json"))
+PY
+)"
+  local draft; draft="$(sed -n '1p' <<<"$ledgers")"
+  local cand;  cand="$(sed -n '2p' <<<"$ledgers")"
   local ok=0
   if printf '%s' "$out" | grep -q '"drafts"' \
      && [ -f "$draft" ] && grep -q '"source": "reflux_reflect"' "$draft" \
