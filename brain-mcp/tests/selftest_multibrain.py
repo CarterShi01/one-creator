@@ -1,16 +1,23 @@
 #!/usr/bin/env python3
-"""手 → 卡的按-hand 路由(原以 ADR 0007「多脑」提出,ADR 0014 重构为:人驱动的手自己挑卡,
-**不是自治同侪**)。
+"""Hand -> card by-hand routing (originally proposed as the "multi-brain"
+idea, later reworked into: human-driven hands pick their own cards,
+**they are not autonomous peers**).
 
-用真 roster 做 executor 映射 + 临时板跑 create→按 hand 挑卡→collect;再用一份临时 roster
-证明 codex-hand 的角色路由到 codex 而不是 cc —— 即每只人驱动的手只列出
-`assignee 角色.hand == 该执行体`的卡(经 `my_work` / `list_for_roles`)。
+Uses a real roster to build the executor mapping, then runs
+create -> pick-by-hand -> collect against a scratch board; a second
+scratch roster then proves the codex-hand role routes to codex and not
+cc -- i.e. each human-driven hand only lists cards where
+`assignee role.hand == that executor` (via `my_work` / `list_for_roles`).
 
-## 2026-08-11:夹具迁到新执行面(ADR 0112)
+## Fixtures migrated to the new execution surface
 
-被测的是**跨 Hand 路由语义**(`roles_for_hand` × `list_for_roles`),它与卡存在哪儿无关;
-Hermes 只是当初的夹具。换成 `B.init_unit` + `K.create`,断言一字未动。
-`K.claim` 那一步换成租约 —— 领卡在新执行面上是拿租约,不是把卡写成 running。
+What's under test is **cross-Hand routing semantics**
+(`roles_for_hand` x `list_for_roles`), which has nothing to do with
+where cards are stored; Hermes was only ever the original fixture. The
+fixture was swapped to `B.init_unit` + `K.create` without changing a
+single assertion. The `K.claim` step was swapped for a lease -- claiming
+a card on the new execution surface means taking a lease, not writing
+the card to running.
 """
 import os
 import shutil
@@ -18,8 +25,8 @@ import sys
 import tempfile
 
 HERE = os.path.dirname(os.path.abspath(__file__))
-sys.path.insert(0, os.path.dirname(HERE))  # restructure: tests/ → brain-mcp 根(import _paths 解析)
-import _paths  # noqa: F401,E402  (restructure: 子目录入 sys.path)
+sys.path.insert(0, os.path.dirname(HERE))  # restructure: tests/ -> brain-mcp root (resolves import _paths)
+import _paths  # noqa: F401,E402  (restructure: subdirectory added to sys.path)
 
 import backlog_backend as B  # noqa: E402
 import kanban_backlog_run as R  # noqa: E402
@@ -37,7 +44,7 @@ def check(name, cond, detail=""):
 
 
 def _fixture(project, unit):
-    """一块空的单元板;返回 board slug。"""
+    """An empty unit board; returns the board slug."""
     B.init_unit(project, unit)
     return "%s/%s" % (project, unit)
 
@@ -55,7 +62,7 @@ def main():
                             unit_dir=memory_space.unit_dir)
     R.register_run_plane(lease=LEASE, outbox=run_outbox)
 
-    # ---- create → 按执行体收窄取活 → collect(临时板 + **真** roster)----
+    # ---- create -> narrow pickup by executor -> collect (scratch board + **real** roster) ----
     board = _fixture("multibrain", "wi_a")
     c1 = K.create("实现登录接口", assignee="dev", board=board)
     c2 = K.create("审这个 PR", assignee="qa", board=board)
@@ -73,18 +80,18 @@ def main():
     ids2 = [c["id"] for c in K.list_for_roles(cc_roles, board=board)["cards"]]
     check("完成后 dev 卡不再在 my_work(闭环回流)", c1["id"] not in ids2, str(ids2))
 
-    # ---- 第二个脑:临时 roster 带 codex-hand 角色 → 各拉各的(CC/Codex 同级)----
+    # ---- second brain: scratch roster with a codex-hand role -> each pulls its own (CC/Codex are peers) ----
     t = tempfile.mkdtemp()
-    os.makedirs(os.path.join(t, "core"), exist_ok=True)   # roster 已归位 core/(team Step1-4)
+    os.makedirs(os.path.join(t, "core"), exist_ok=True)   # roster now lives under core/ (team Step1-4)
     with open(os.path.join(t, "core", "roster.yaml"), "w", encoding="utf-8") as f:
-        # v2 schema(ADR 0034;v1 顶层 hand 已下线)—— hand 落 labels,_load_roster 经 role_view 派生。
+        # v2 schema (the v1 top-level hand field has been retired) -- hand now lives under labels, and _load_roster derives it via role_view.
         f.write("axes: [hand, project]\n"
                 "defaults: {labels: {hand: claude-code, project: \"*\"}}\n"
                 "roles:\n"
                 "  - {name: dev, labels: {hand: claude-code}}\n"
                 "  - {name: codex-fixer, labels: {hand: codex}}\n"
                 "  - {name: cto, labels: {hand: hermes}}\n")
-    os.makedirs(os.path.join(t, "materialize", "compile"), exist_ok=True)   # ADR 0016:engines 移到 bridge/
+    os.makedirs(os.path.join(t, "materialize", "compile"), exist_ok=True)   # engines moved to bridge/
     with open(os.path.join(t, "core", "hands.yaml"), "w", encoding="utf-8") as f:
         f.write("engines:\n  claude-code: {status: active}\n  codex: {status: planned}\n")
     os.environ["OC_TEAM_DIR"] = t
