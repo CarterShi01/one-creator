@@ -1,34 +1,51 @@
-"""run_outbox — run 语义的事件面,落 `oc.db`(ADR 0008 表 A · ADR 0110 阶段 D)。
+"""run_outbox: the event surface for run semantics, written into the
+shared database.
 
-## 为什么这个模块必须存在
+## Why this module has to exist
 
-换看板之前,`kanban_tools` 那句注释是成立的:
+Before switching backends, a comment on the old kanban module held
+true: task events were already an append-only event log, so it could
+be used directly as an outbox. That was borrowing an existing table
+from the old backend to serve as the event stream. Once cards moved to
+the new backend, that borrowing stopped working — the new backend has
+no concept of an event at all (its CLI only offers create, list, edit,
+view, archive, complete, demote, and its markdown cards have no event
+section). Without a new home for the event stream, a card living on the
+new backend would have zero events in the old system entirely, so a
+board digest's recent-events field would always read empty and a card
+observation's cursor would always read None — no error, just silent
+distortion, and a board digest's whole purpose is refreshing from the
+board every round rather than trusting a stale board cached in
+conversation memory. That would make it refresh into a blank slate
+every round while looking completely normal.
 
-    「task_events 本就是 append-only 事件日志,**直接当 outbox**」
+So the event stream moved into the shared database alongside ordering:
+a card's content lives in the new backend, while ordering and events —
+the truth — live in the shared database.
 
-那是**借** Hermes 的表当事件流。卡搬到 Backlog 之后借不成了 —— **Backlog 没有事件概念**
-(它的 CLI 只有 create/list/edit/view/archive/complete/demote,markdown 卡里也没有事件段)。
-如果不给事件流一个新落点,新落在 Backlog 的卡在 Hermes 里**一条事件都没有**,于是
-`board_digest` 的 `recent_events` 恒为空、`card_observation` 的 `cursor` 恒为 `None` ——
-**不报错,但静默失真**,而 `board_digest` 的用途恰恰是「每轮从 board 刷新,不信对话记忆里的
-旧看板」(ADR 0009)。那会让它每轮刷出一片空白还显得一切正常。
+## Three structural differences from the old backend, the easiest to trip on during migration
 
-所以事件流跟着定序一起搬进 `oc.db`:**卡在 Backlog(内容),定序与事件在 `oc.db`(真相)。**
+1. Every query always carries a board. The old backend was one SQLite
+   file per board, so a board-wide read meant reading the whole file
+   with no board predicate needed in the SQL at all; the shared database
+   is one global store, so omitting a board filter would leak events
+   from a different board, even a different project, to the caller.
+2. id is a globally incrementing sequence, not per-board. A cursor is
+   only comparable within the same board — comparing across boards is
+   meaningless (the old backend's per-file sequences each started at 1
+   too, so cross-board comparison was equally meaningless there — same
+   semantics, different origin).
+3. A run's authority is the lease, not a current-run-id field on the
+   card. A Backlog card has no such field and shouldn't — that's a
+   runtime fact, and writing it into markdown would conflict with the
+   shared database. So run checking asks the lease mechanism instead.
 
-## 与 Hermes 版的三处结构差别(移植时最容易踩的)
+## Boundary: this module only handles events and runs, never touching a card
 
-1. **一律带 `board`。** Hermes 是一块板一个 SQLite 文件,「board-wide 读」= 整个文件,
-   SQL 里没有 board 谓词;`oc.db` 是全局一个库,不带 board 过滤就会把别的板、
-   乃至**别的项目**的事件串给调用方。
-2. **`id` 是全局序号,不是每板序号。** 游标只在**同一块板内**可比,跨板比较无意义。
-   (Hermes 那边每个文件各自从 1 开始,跨板比较同样无意义 —— 语义一致,来源不同。)
-3. **run 的权威是租约,不是卡上的 `current_run_id`。** Backlog 卡上没有这个字段,
-   也**不应该**有:那是运行期事实,写进 markdown 就会与 `oc.db` 打架(法则 2)。
-   故 `check_run` 改问 `work_lease`。
+Writing a card is the backend module's job. Ordering between the two is
+always the same direction: here first, then the card — acquire the
+lease before writing the file.
 
-## 边界:本模块只管**事件与 run**,一个字都不碰卡
-
-写卡是 `backlog_backend` 的活。两边的顺序永远是**先这里、后卡**(法则 2:先拿租约再写文件)。
 """
 import json
 import os
@@ -45,7 +62,8 @@ import _paths  # noqa: F401,E402
 
 import oc_store  # noqa: E402
 
-# 与 `kanban_tools` 逐字相同的两个闭集 —— 换后端不是改词汇表的时机。
+# two closed sets kept identical to the facade module byte for byte —
+# switching backends is not the moment to also change vocabulary
 OUTBOX_KINDS = {"status", "done", "fail", "blocked", "discovery", "note"}
 SIGNAL_KINDS = {"done", "blocked", "failed"}
 
@@ -57,15 +75,19 @@ def _conn():
 
 
 def _now():
-    """ISO-8601 UTC,秒精度 —— 与 `record` 表的 `at` 同形状,便于两张表按时间对齐。"""
+    """ISO-8601 UTC, second precision — matching the shape of the record
+table's own timestamp column, so the two tables align by time easily."""
     return time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime())
 
 
 def _board(board):
-    """board 一律规整成字符串。**空 board 直接抛,不兜底成 ''。**
+    """Normalizes board to a string, always. An empty board raises directly,
+    never falling back to an empty string.
 
-    兜底成 `''` 会把「忘了传 board」变成「写进一块名叫空字符串的板」,
-    而那块板的事件永远读不回来(读的时候总会带真 board)—— 静默丢事件。
+    Falling back to an empty string would turn "forgot to pass a board"
+    into "wrote into a board literally named empty string," and that
+    board's events would never be read back, since a read always carries
+    a real board — silently losing events.
     """
     text = str(board or "").strip()
     if not text:
@@ -76,20 +98,26 @@ def _board(board):
 def _row(r):
     try:
         payload = json.loads(r["payload"]) if r["payload"] else None
-    except Exception:  # noqa: BLE001 — 一条坏 payload 不该让整次读崩掉
+    except Exception:  # noqa: BLE001 — one malformed payload
+    # shouldn't crash the whole read
         payload = None
     return {"id": r["id"], "card": r["card_id"], "kind": r["kind"],
             "payload": payload, "created_at": r["created_at"]}
 
 
-# ── 写 ───────────────────────────────────────────────────────────────────────
+# writes
 
 def append(board, card_id, kind, payload=None, run_id=None):
-    """追加一条事件,返回其 `id`。**append-only,不改不删。**
+    """Appends one event, returning its id. Append-only — never edited, never
+    deleted.
 
-    存在性检查**不在这里做** —— 卡在 Backlog,查它要起进程/读文件,放进本函数就等于
-    每条事件多一次 IO,且仍然挡不住 TOCTOU(检查完到写入之间卡可能被归档)。
-    调用方(`kanban_tools`)在它那一层判存在性,与 Hermes 版的分工一致。
+    Existence checking doesn't happen here — the card lives on the new
+    backend, and checking it means spawning a process or reading a file;
+    doing that inside this function would add an extra IO cost to every
+    single event, and it still wouldn't close the time-of-check-to-time-
+    of-use gap, since the card could be archived between the check and
+    the write. The caller judges existence at its own layer instead, the
+    same division of labor used by the old backend.
     """
     board = _board(board)
     with _conn() as conn:
@@ -104,11 +132,16 @@ def append(board, card_id, kind, payload=None, run_id=None):
 
 def emit(board, card_id, kind, payload=None, by=None, crosses=None, suggest_role=None,
          target_project=None, idempotency_key=None, run_id=None):
-    """内环 OUTBOX 上报。语义与 `kanban_tools.emit_event` 逐字对齐,含幂等。
+    """Inner-loop outbox reporting. Semantics match the facade module's own
+    event-emission function byte for byte, including idempotency.
 
-    幂等的判据与旧实现相同:**同一张卡上**出现过同 `idempotency_key` 就 no-op。
-    ⚠️ 幂等查询与插入放在**同一个连接、同一个隐式事务**里 —— 分两次开连接会留一个
-    TOCTOU 窗口,两次并发重发就都判"没发过"、各写一条。
+    The idempotency criterion matches the old implementation: the same
+    idempotency key appearing on the same card is a no-op. The
+    idempotency check and the insert happen inside the same connection,
+    the same implicit transaction — splitting them across two separate
+    connections would leave a time-of-check-to-time-of-use window, where
+    two concurrent retries could each see "never sent" and each write
+    their own duplicate.
     """
     if kind not in OUTBOX_KINDS:
         return {"error": "kind must be one of %s" % sorted(OUTBOX_KINDS)}
@@ -141,10 +174,14 @@ def emit(board, card_id, kind, payload=None, by=None, crosses=None, suggest_role
 
 def signal(board, card_id, run_id, sig, result=None, summary=None, reason=None,
            by="claude-code"):
-    """外部手 → bridge 的信号。语义与 `kanban_tools.signal` 逐字对齐。
+    """A signal from an external hand to the bridge. Semantics match the
+    facade module's own signal function byte for byte.
 
-    `result` vs `summary` 的分工原样保留(别混):`result` 是这张卡的交付物/结论,
-    `summary` 是**给下游子卡的交接**。旧实现的那段注释解释了为什么两个通道都要有。
+    The result-versus-summary split is preserved unchanged, and the two
+    shouldn't be conflated: result is this card's own deliverable or
+    conclusion; summary is the handoff meant for downstream child cards.
+    An explanatory comment in the old implementation covers why both
+    channels are needed.
     """
     if sig not in SIGNAL_KINDS:
         return {"error": "sig must be one of %s" % sorted(SIGNAL_KINDS)}
@@ -157,7 +194,8 @@ def signal(board, card_id, run_id, sig, result=None, summary=None, reason=None,
 
 
 def read_signal(board, card_id, run_id):
-    """取 `(card, run_id)` 最新的一条 signal,没有则 None。**run-scoped**:只认本 run 的。"""
+    """Fetches the latest signal for a given card and run_id pair; None if
+absent. Run-scoped — only recognizes this run's own signal."""
     board = _board(board)
     with _conn() as conn:
         rows = conn.execute(
@@ -173,14 +211,19 @@ def read_signal(board, card_id, run_id):
     return None
 
 
-# ── 读 ───────────────────────────────────────────────────────────────────────
+# reads
 
 def events_since(board, since_id=0, limit=500, kinds=None):
-    """id > `since_id`,oldest-first。外环 reconcile 的消费游标。
+    """Events with id greater than since_id, oldest first — the outer-loop
+    reconciliation's own consumer cursor.
 
-    ⚠️ `kinds` 过滤放在 **SQL 之后**(与旧实现一致):`limit` 先切窗口、再按 kind 筛,
-    所以传了 `kinds` 时返回条数可能少于 `limit`。**这不是 bug,是游标语义** ——
-    游标要能单调推进,不能因为过滤而跳过中间那些不匹配的 id。
+    A kinds filter is applied after the SQL query, matching the old
+    implementation: limit slices the window first, then filtering by
+    kind happens on top of it, so passing kinds can return fewer rows
+    than limit. This is not a bug, it's cursor semantics — a cursor must
+    advance monotonically, and it can't be allowed to skip over the
+    non-matching ids sitting in between just because they were filtered
+    out.
     """
     board = _board(board)
     with _conn() as conn:
@@ -192,7 +235,7 @@ def events_since(board, since_id=0, limit=500, kinds=None):
 
 
 def events_after(board, since, limit=500, kinds=None):
-    """按墙钟读:`created_at` 严格晚于 `since`。"""
+    """Reads by wall clock: created_at strictly later than since."""
     board = _board(board)
     with _conn() as conn:
         rows = conn.execute(
@@ -203,7 +246,8 @@ def events_after(board, since, limit=500, kinds=None):
 
 
 def latest_event(board, card_id):
-    """一张卡最新的一条事件(`card_observation` 的游标),没有则 None。"""
+    """The latest event on one card — the cursor a card observation reads;
+None if absent."""
     board = _board(board)
     with _conn() as conn:
         r = conn.execute(
@@ -218,10 +262,12 @@ def latest_event(board, card_id):
 
 
 def latest_events(board, card_ids):
-    """一次拿多张卡各自最新的事件 → `{card_id: event}`。
+    """Fetches multiple cards' latest events in one call, keyed by card id.
 
-    给 `active_runs` 用。逐卡查是 N+1,板一大就是几百次往返 —— 与
-    `egress.py` 对 `work_lease.held_map` 的判断同一条理由。
+    Used by an active-runs listing. Querying card by card is an N+1
+    pattern that turns into hundreds of round trips on a large board —
+    the exact same reasoning already applied to a held-map lookup
+    elsewhere in the boundary.
     """
     board = _board(board)
     ids = [str(c) for c in (card_ids or [])]
@@ -238,15 +284,21 @@ def latest_events(board, card_ids):
 
 
 def board_activity(board):
-    """一块板的时间维度摘要:`{last_move_at, oldest_blocked_at, event_count}`。
+    """A board's own time-dimension summary: last-move time, oldest-blocked
+    time, and event count.
 
-    空板 → 时间字段为 None(**不是 0、不是今天**:没有事件 ≠ 刚刚动过)。
+    An empty board returns None for every time field — never 0, never
+    today, since no events means the board's state is unknown, not that
+    it was just touched.
 
-    ⚠️ 与 Hermes 版有一处**必然**差别:那边的 `oldest_blocked_at` 用
-    `JOIN tasks t ON t.id=e.task_id WHERE t.status='blocked'` 关联**当前状态**,
-    好把「历史上被 block 过、后来放行了」的卡排除掉。这里没有 `tasks` 表可 join
-    (卡在 Backlog),所以只能给出"最老的一条 blocked 事件"。调用方要精确值就得
-    自己拿当前 blocked 卡集合来筛 —— 见 `kanban_tools.board_activity` 的做法。
+    One necessary difference from the old backend: there, the oldest-
+    blocked timestamp joined against current card status to exclude
+    cards that were blocked historically and later released. There's no
+    table to join against here, since cards live on the new backend, so
+    this can only ever return "the oldest blocked event on record." A
+    caller wanting the precise value has to filter using the current set
+    of blocked cards itself — see the pattern an existing board-activity
+    function already follows.
     """
     board = _board(board)
     with _conn() as conn:
@@ -263,10 +315,13 @@ def board_activity(board):
 
 
 def blocked_since(board, card_ids):
-    """给定卡集合各自**最老的一条 blocked 事件**时间 → `{card_id: created_at}`。
+    """The earliest blocked-event timestamp for each card in a given set,
+    keyed by card id.
 
-    这是上面那处差别的补丁:调用方把"当前仍 blocked 的卡"喂进来,就能算出与
-    Hermes 版等价的 `oldest_blocked_at`,而不必把 tasks 表也搬过来。
+    This patches the gap noted above: a caller feeding in the current
+    set of still-blocked cards can compute an oldest-blocked value
+    equivalent to the old backend's own, without needing a tasks table
+    ported over too.
     """
     board = _board(board)
     ids = [str(c) for c in (card_ids or [])]
@@ -282,15 +337,22 @@ def blocked_since(board, card_ids):
 
 
 def closed_runs(board, limit=2000):
-    """已关闭的执行 attempt —— Records 投影的确定性来源。
+    """Closed execution attempts — the deterministic source for the Records
+    projection.
 
-    ⚠️ **这一条与 Hermes 版不是同构的,读之前先知道差在哪。** Hermes 有一张
-    `task_runs` 表按 attempt 记 `profile/outcome/ended_at`;`oc.db` 没有那张表,
-    我们**不为它新造一张** —— attempt 的开始已经由租约记着,结束由终态事件记着,
-    再开一张就是第三套 run 真相(交接单 §8 最忌讳的形状)。
+    This deliberately isn't a like-for-like port of the old backend's
+    own structure; know the difference before reading further. The old
+    backend had a dedicated table recording each attempt's profile,
+    outcome, and end time; the shared database has no such table, and
+    deliberately doesn't get one — an attempt's start is already recorded
+    by the lease, and its end by a terminal event, so adding a third
+    table would create a third source of run truth, exactly the shape a
+    cross-machine handoff document warns against most strongly.
 
-    所以这里从 OUTBOX 的**终态事件**(`done`/`fail`)派生:一条终态事件 = 一次
-    已结束的 attempt。`profile` 给 None —— 它是 Hermes worker 的概念,新执行面没有。
+    So this is derived from the outbox's own terminal events (done/fail)
+    instead: one terminal event equals one closed attempt. profile is
+    always None here — it was a concept belonging to the old backend's
+    own worker model, and the new execution surface has no equivalent.
     """
     board = _board(board)
     maximum = max(1, min(int(limit), 5000))
