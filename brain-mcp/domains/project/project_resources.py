@@ -1,21 +1,28 @@
-"""`project://` 的 resource 面 —— **已退化为对反射的委派**(ADR 0103 A2 · G8)。
+"""The resource surface for `project://` -- **collapsed into a delegation
+to reflection.**
 
-原本是 ~130 行手写实现(`templates()` / `list_()` / `read()` 各一份 URI 分支 +
-`_project_record` 出境裁剪)。现在**只剩出境裁剪那一份**是真实现,
-其余全部转调 `citizen_reflect` + `ProjectManager`,真相在 `project/manager.py` 的
-`@read` 装饰器上。
+This used to be roughly 130 lines of hand-written implementation
+(`templates()` / `list_()` / `read()`, each with its own URI branch, plus
+`_project_record` for egress redaction). Now **only the egress redaction
+is a real implementation**; everything else forwards to `citizen_reflect`
++ `ProjectManager`, with the actual source of truth living on
+`project/manager.py`'s `@read` decorator.
 
-## 为什么 `_project_record` 留在这里
+## Why `_project_record` still lives here
 
-它是**出境裁剪**(构造式白名单 + 按 visibility 抹 `description`/`members`)——
-brain-mcp 的横切安全边界(ADR 0091 一族),不属任何单一公民。
-`ProjectManager` 经端口拿它,不自带第二份。
+It performs **egress redaction** (a constructive allowlist, plus
+stripping `description`/`members` based on visibility) -- a cross-cutting
+security boundary owned by brain-mcp, not any single citizen.
+`ProjectManager` consumes it through a port rather than carrying a second
+copy of its own.
 
-## 为什么整个模块不删
+## Why the whole module isn't deleted
 
-四个消费者还按模块接口用它:`server.py:163` 的 `context://index` 聚合 ·
-两个 selftest · 注册入口。同 goal 那次 —— 留一个零业务逻辑的适配器,
-比为了删它而顺手改四个消费者安全。
+Four consumers still use it through the module interface: the
+`context://index` aggregation at `server.py:163`, two selftests, and the
+registration entrypoint. As with the equivalent goal-resources migration,
+keeping a zero-business-logic adapter around is safer than touching all
+four consumers just to delete it.
 """
 from __future__ import annotations
 
@@ -29,7 +36,7 @@ _FIELDS = ("slug", "board", "title", "category", "area", "description",
 
 
 def _manager():
-    """取 ProjectManager,并顺手保证 egress 端口已注入(同 goal_resources)。"""
+    """Fetches ProjectManager, and as a side effect makes sure the egress port has been injected (same pattern as goal_resources)."""
     from project.manager import ProjectManager, configure_ports
     configure_ports(project_record=_project_record)
     return ProjectManager
@@ -48,9 +55,11 @@ def read(uri: str, *, visibility="founder"):
 
 
 def _project_record(project, *, visibility):
-    """出境裁剪 —— **本模块唯一的真实现**,见模块 docstring。
+    """Egress redaction -- **the only real implementation in this module**,
+    see the module docstring.
 
-    构造式:pick 什么才有什么。非 founder 看不到私有项目的正文,也看不到成员名单。
+    Constructive: only what's explicitly picked survives. Non-founders
+    never see a private project's description, nor its member list.
     """
     raw = {k: project.get(k) for k in _FIELDS if k in project}
     raw.setdefault("board", raw.get("slug"))
@@ -63,6 +72,6 @@ def _project_record(project, *, visibility):
 
 
 def _load_projects():
-    """归一后的项目行(测试与聚合仍在用)。"""
+    """Normalized project row (still used by tests and aggregation)."""
     from project.manager import _rows
     return _rows()
