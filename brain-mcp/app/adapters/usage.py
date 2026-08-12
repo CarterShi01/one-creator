@@ -1,53 +1,69 @@
-"""brain-mcp · projection/adapters/usage — 成本/用量只读适配器(FIELD-MAP §1.4)。
+"""brain-mcp · projection/adapters/usage -- a read-only adapter over cost/usage data.
 
-真相源:usage 探头合流(`team/team-ops/usage/sweep.py`)**落的盘**,不是探头本身。
+Source of truth: what the usage-probe aggregation (`team/team-ops/usage/sweep.py`) has
+written to disk, not the probes themselves.
 
-## ★ 2026-07-27:本模块不再跑 sweep,改成读 cron 落的盘
+## This module no longer runs sweep; it reads what cron has already written
 
-原来是每次快照直接调 `sweep.sweep()`。问题不在慢,在**它不是只读** ——
-每个 pull-adapter 会推进自己的 last-seen 游标(`sweep.py` 开头的"幂等:连跑两次
-第二次 delta 空")。把它放在 HTTP 请求路径上,后果有三层:
+This used to call `sweep.sweep()` directly on every snapshot. The problem wasn't speed --
+it was that **it isn't read-only**: every pull-adapter advances its own last-seen cursor
+(as `sweep.py`'s own header notes: "idempotent -- running it twice in a row gives an
+empty delta the second time"). Putting that on an HTTP request path had three
+consequences:
 
-1. **声明↔现实漂移**:一个自称"只读适配器"的模块在写盘。
-2. **口径没有意义**:面板显示的是"自上一次快照构建以来"的增量 —— 随轮询周期漂移的数,
-   不是任何人想看的口径。
-3. **和记账 cron 抢增量**:谁先跑谁消费掉,另一方看到空。
-   **用量账本可能因为有人打开了面板而少记。** 这是数据正确性问题,不是性能问题。
+1. **A gap between declared and actual behavior**: a module that calls itself a
+   "read-only adapter" was writing to disk.
+2. **A meaningless measurement window**: the panel showed "the delta since the last
+   snapshot was built" -- a number that drifts with the polling interval, and not a
+   window anyone actually wants to look at.
+3. **A race with the accounting cron job over the same delta**: whichever ran first
+   consumed it, and the other side saw nothing. **The usage ledger could under-record
+   simply because someone happened to have the panel open.** That's a data-correctness
+   bug, not a performance one.
 
-现在:采集只由 cron 跑(`infra/core/components.yaml` 的 `usage-sweep`)，结果落在 Storage
-`ledger.usage`；本模块只**读**。游标只被推进一次，面板显示的是"上一次采集周期"的口径。
+Now: collection only happens via cron (the `usage-sweep` component in
+`infra/core/components.yaml`), with results landing in Storage's `ledger.usage`; this
+module only reads. The cursor advances exactly once, and the panel shows "the last
+collection cycle" as its measurement window.
 
-⚠ **代价要说清**:数字的新鲜度 = 上次采集时间,故一并输出 `at`/`stale`,
-**不假装是实时的**。读不到就抛 → `sources.usage.ok=false`,面板显示"拿不到",
-而不是给一堆 0 让人误以为"这周期没有消耗"。同 `adapters/health` 的立场:陈数据比报错危险。
+The cost of this needs to be stated plainly: the freshness of these numbers equals the
+time of the last collection, so `at`/`stale` are always emitted alongside the data --
+**never pretending this is real-time.** If nothing can be read, this raises ->
+`sources.usage.ok=false`, and the panel shows "unavailable" rather than a wall of zeros
+that would be misread as "nothing was spent this cycle." Same stance as
+`adapters/health`: stale data is more dangerous than an outright error.
 
-⚠ `gateway_scrape` 正是 ADR 0059 记载的死件,不能假设它有数据。
+`gateway_scrape` is a probe known to be dead; its data should never be assumed to exist.
 """
 import os
 import time
 
 import _repo
 
-# 多久算陈。默认 2 天 = usage-sweep cron(每日 09:45)的两倍 —— 允许漏一拍不报陈。
-# 调这个值前先确认 cron 频率(`infra/core/components.yaml` 的 usage-sweep 组件):
-# 阈值比 cron 间隔短 = 永远显示过期,跟没有一样没用。
+# How long before data counts as stale. Defaults to 2 days, twice the usage-sweep
+# cron's interval (it runs daily at 09:45), so that missing one run doesn't
+# immediately flag it stale. Before changing this value, confirm the cron
+# frequency first (the usage-sweep component in `infra/core/components.yaml`): a
+# threshold shorter than the cron interval would make the data show as stale
+# permanently, which is as useless as having no threshold at all.
 STALE_S = float(os.environ.get("OC_USAGE_STALE_S", "172800"))
 
 
 def _sweep_mod():
-    """只为拿它的 `read_state`。**永不调用它的 `sweep()`** —— 那会推进游标(见模块 docstring)。"""
+    """Only used to reach its `read_state`. Never calls its `sweep()` -- that would advance the cursor (see the module docstring)."""
     _repo.ensure_usage()
     import sweep as S
     return S
 
 
 def read():
-    """读最近一次采集结果。**不跑任何探头,不推进任何游标。**
+    """Read the most recent collection result. Runs no probes and advances no cursor.
 
-    → `{"at": epoch, "results": {...}, "age_s": …, "stale": bool}`
+    -> `{"at": epoch, "results": {...}, "age_s": ..., "stale": bool}`
 
-    没落过盘时抛 —— `snapshot.build()` 的 `probe()` 会把它变成
-    `sources.usage = {ok: false, error: ...}`,面板据此显示"用量还没采集过"。
+    Raises if nothing has ever been written to disk -- `snapshot.build()`'s
+    `probe()` turns that into `sources.usage = {ok: false, error: ...}`, and the
+    panel shows "usage hasn't been collected yet" accordingly.
     """
     S = _sweep_mod()
     results, at = S.read_state()
@@ -60,7 +76,7 @@ def read():
 
 
 def probe_status(results):
-    """把逐探头成败翻成 sources 风格的小结:`{探头名: bool}`。"""
+    """Translate per-probe success/failure into a sources-style summary: `{probe name: bool}`."""
     out = {}
     for name, res in (results or {}).items():
         out[name] = not (isinstance(res, dict) and "__error__" in res)
@@ -68,7 +84,7 @@ def probe_status(results):
 
 
 def selftest():
-    """契约测试:盯住 `sweep` 的**落盘读面**。上游变了这里先红。"""
+    """Contract test watching `sweep`'s on-disk read surface. If upstream changes shape, this test goes red first."""
     S = _sweep_mod()
     for fn in ("read_state", "write_state", "state_path"):
         assert hasattr(S, fn), f"sweep.{fn} 不存在:上游落盘读面变了,usage 适配器需跟进"
