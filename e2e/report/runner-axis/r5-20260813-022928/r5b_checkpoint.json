@@ -1,0 +1,20 @@
+{
+  "ok": true,
+  "execution": {
+    "execution_id": "exec-e2e-r5b-382213",
+    "board": "oc-e2e-demo/wi_948b401df53557f091a244e7f58e2488-r5b-lease-supersede-probe",
+    "card_id": "TASK-2",
+    "runner_id": "e2e-r5b-old-382213",
+    "driver": "e2e-probe",
+    "executor": "claude-code",
+    "claim_run_id": "2128483522640804719",
+    "state": "running",
+    "external_handle": {},
+    "cursor": null,
+    "pending_request_id": null,
+    "pending_answer": null,
+    "attempt_no": 1,
+    "started_at": "2026-08-12T18:29:32Z",
+    "updated_at": "2026-08-12T18:29:32Z"
+  }
+}
