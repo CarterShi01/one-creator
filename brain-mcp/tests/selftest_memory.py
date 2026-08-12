@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Offline selftest for brain-mcp memory tools (ADR 0005) — isolated temp memory root,
+"""Offline selftest for brain-mcp memory tools — isolated temp memory root,
 no real hermes-home touched."""
 import os
 import sys
@@ -7,8 +7,8 @@ import shutil
 import tempfile
 
 HERE = os.path.dirname(os.path.abspath(__file__))
-sys.path.insert(0, os.path.dirname(HERE))  # restructure: tests/ → brain-mcp 根(import _paths 解析)
-import _paths  # noqa: F401,E402  (restructure: 子目录入 sys.path)
+sys.path.insert(0, os.path.dirname(HERE))  # restructure: tests/ -> brain-mcp root (resolves the _paths import)
+import _paths  # noqa: F401,E402  (restructure: puts subdirectories on sys.path)
 import memory_tools as M  # noqa: E402  (_root() reads env per-call, so set it in main)
 
 results = []
@@ -22,13 +22,13 @@ def check(name, cond, detail=""):
 def main():
     d = tempfile.mkdtemp()
     cr = tempfile.mkdtemp()
-    pr = tempfile.mkdtemp()                       # project registry 根,与中心 memory 根隔离
+    pr = tempfile.mkdtemp()                       # project registry root, isolated from the central memory root
     os.environ["OC_MEMORY_ROOT"] = d
     os.environ["OC_CURATED_MEMORY_ROOT"] = cr
     os.environ["OC_PROJECTS_ROOT"] = pr
     os.environ.pop("HERMES_HOME", None)
 
-    # seed global (curated) + one project namespace(项目记忆在 memory/<slug>/memory.md)
+    # seed global (curated) + one project namespace (project memory lives at memory/<slug>/memory.md)
     with open(os.path.join(cr, "MEMORY.md"), "w", encoding="utf-8") as f:
         f.write("# Memory\n- 用户偏好 TypeScript 严格模式\n")
     with open(os.path.join(cr, "USER.md"), "w", encoding="utf-8") as f:
