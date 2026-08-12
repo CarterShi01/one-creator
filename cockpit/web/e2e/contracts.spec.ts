@@ -552,6 +552,62 @@ test("基建有缺口镜头,且分段按缺口种类而不是按桶", async ({ p
   ).toBeVisible();
 });
 
+/**
+ * 第四镜头「能用什么」—— 前三个镜头都用组件回答"我有什么",这个用**能力**回答
+ * "我现在实际能调动什么"。桥是 `backed_by` 边:roster/catalog 只说 bind 了什么,
+ * 不说能不能用;这里才是"能不能用"唯一的读口。
+ */
+test("第四镜头按能力列出撑着它的组件,后端故障时徽标带数", async ({ page }) => {
+  await page.goto("/?v=infra&axis=backing");
+  await expect(page.getByRole("tab", { name: "能用什么" })).toHaveAttribute("aria-selected", "true");
+  await expect(page.getByRole("columnheader", { name: "能力" })).toBeVisible();
+  await expect(page.getByRole("columnheader", { name: "撑着它的组件" })).toBeVisible();
+  await expect(page.getByRole("columnheader", { name: "后端状态" })).toBeVisible();
+
+  // fixture 里 bridge-socat-browser 是唯一 health:red 且带 impacted_capabilities 的组件,
+  // 撑着能力 a-browser —— 它必须在表里、且状态列点出"用不了"。
+  const row = page.locator(".oc-table tbody tr").filter({ hasText: "a-browser" });
+  await expect(row).toBeVisible();
+  await expect(row).toContainText("bridge-socat-browser");
+  await expect(row).toContainText("这个能力现在用不了");
+
+  // 镜头徽标上的数是"故障中的后端"条数,不是能力总数;导航栏上就该看到这条红提前预警。
+  await expect(page.getByRole("tab", { name: "能用什么" })).toContainText("1");
+});
+
+/**
+ * 异常带「波及面排序」—— severity 同档时,单靠红/黄分不出先修哪个。
+ * `bridge-socat-browser` 挂了会让 `a-browser` 静默失能,这条数必须显式露出来,
+ * 不能压进一句"故障"里让人自己猜严重程度。
+ */
+test("异常带展开后按波及面标出会失能的能力", async ({ page }) => {
+  await page.goto("/?v=infra");
+  await page.getByRole("button", { name: "需要你处理" }).click();
+  const alert = page.locator(".oc-surface").filter({ hasText: "bridge-socat-browser" });
+  await expect(alert).toBeVisible();
+  await expect(alert, "波及面数不参与截断,得是这一行里能看到的东西").toContainText("失能 1");
+});
+
+/**
+ * 声明带(FindingsBand)与异常带刻意分开:声明对不上是**去改 YAML**,
+ * 不是**去重启**——两类问题混在一条带里,人得先分辨才能行动,那道分辨本该由界面替他做完。
+ * 默认折叠(慢变量,不该跟 doctor 的红抢注意力),点开才看得到逐条内容。
+ */
+test("声明对不上单独成带,默认折叠,展开显示逐条声明层问题", async ({ page }) => {
+  await page.goto("/?v=infra");
+  const band = page.getByRole("button", { name: "声明对不上" });
+  await expect(band).toBeVisible();
+  await expect(band, "fixture 的 infraFindings 有 3 条").toContainText("3");
+  await expect(band).toHaveAttribute("aria-expanded", "false");
+
+  await band.click();
+  await expect(band).toHaveAttribute("aria-expanded", "true");
+  await expect(
+    page.getByText(/declared_by 指向仓内不存在.*notebook/),
+    "逐条原文照抄 graph_findings() 的输出,不是摘要",
+  ).toBeVisible();
+});
+
 test("主题持久化:切换后刷新仍是那个主题", async ({ page }) => {
   await page.goto("/");
   const before = await page.evaluate(() => document.documentElement.getAttribute("data-theme"));
