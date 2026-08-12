@@ -1,22 +1,32 @@
-"""brain-mcp · tenancy/password — 密码派生与校验(scrypt,纯 stdlib)。
+"""brain-mcp - tenancy/password: password derivation and verification
+(scrypt, pure stdlib).
 
-## 为什么不能沿用 `cockpit/panel/src/session.ts` 的那把
+## Why we can't reuse the one in `cockpit/panel/src/session.ts`
 
-那边的 `sameSecret()` 是 **sha256 定长比较**,给"校验一个已在 env 里的明文"用的 ——
-单用户时密码根本没有存储,所以不存在存储强度问题。
+That module's `sameSecret()` is a **fixed-length sha256 comparison**,
+meant for "verify a plaintext already sitting in env" -- in the
+single-user case there's no stored password at all, so storage strength
+was never a concern.
 
-有了用户表之后就存在了:落盘的东西必须假设有一天会被读走。sha256 是**为速度设计**的,
-对着一份 hash 爆破口令是 GPU 上的日常;而 scrypt 带**内存硬度**,同样的硬件慢好几个数量级。
+Once there's a user table, it is one: anything written to disk must be
+assumed to leak eventually. sha256 is **designed for speed**, and
+brute-forcing a password against a leaked hash is routine work on a
+GPU; scrypt has **memory hardness**, so the same hardware is orders of
+magnitude slower against it.
 
-## 参数
+## Parameters
 
-`n=16384, r=8, p=1, dklen=32` —— RFC 7914 的交互式登录档位。
-参数**逐条落进记录里**,不写死在代码里:以后调高成本时,老记录仍能按自己的参数校验,
-不需要一次性强制所有人改密码(那是最容易把人锁在门外的迁移)。
+`n=16384, r=8, p=1, dklen=32` -- the interactive-login tier from RFC
+7914. The parameters are **stored with each record**, not hardcoded:
+when the cost is raised later, old records can still verify against
+their own parameters, without forcing everyone to reset their password
+at once (exactly the kind of migration most likely to lock people out).
 
-⚠️ CPython 的 `hashlib.scrypt` 需要 OpenSSL 1.1+;缺失时 `hashlib` 不导出该符号。
-本模块**不做静默降级到 sha256** —— 那等于在不知情的情况下把强度降回去。
-缺失就抛,由部署方去补 OpenSSL。
+Warning: CPython's `hashlib.scrypt` requires OpenSSL 1.1+; when it's
+missing, `hashlib` doesn't export that symbol. This module **does not
+silently fall back to sha256** -- that would quietly weaken the
+strength without anyone knowing. It raises instead, and it's on the
+deployer to provide OpenSSL.
 """
 import hashlib
 import hmac
@@ -31,7 +41,7 @@ SALT_BYTES = 16
 
 
 class ScryptUnavailable(RuntimeError):
-    """运行环境的 hashlib 没有 scrypt。**不降级**,见模块 docstring。"""
+    """The runtime's hashlib has no scrypt. **No fallback** -- see the module docstring."""
 
 
 def _derive(plain, salt, n, r, p, dklen):
@@ -41,7 +51,7 @@ def _derive(plain, salt, n, r, p, dklen):
 
 
 def hash_password(plain):
-    """明文 → 可落盘的记录(含盐与参数)。明文本身**永不返回、永不落盘**。"""
+    """Plaintext -> a record safe to persist (includes salt and parameters). The plaintext itself is **never returned, never persisted**."""
     text = str(plain or "")
     if not text:
         raise ValueError("密码不能为空")
@@ -56,11 +66,15 @@ def hash_password(plain):
 
 
 def verify_password(plain, record):
-    """校验。**恒定长比较**(`hmac.compare_digest`)—— 按字节早退会把"前几位对了"
-    从耗时上泄漏出去,那等于给爆破一个逐位的进度条。
+    """Verify. **Constant-time comparison** (`hmac.compare_digest`) -- an
+    early-exit byte comparison would leak, through timing, that "the
+    first few bytes were right," which is effectively a byte-by-byte
+    progress bar for brute-forcing.
 
-    记录残缺 / 算法不认识 → 一律 False,**不抛**:登录路径上抛异常会把
-    "这个用户的记录坏了"变成 500,而 500 与 401 的区别本身就是一个可枚举的 oracle。
+    A malformed record / unrecognized algorithm both resolve to False,
+    **never raise**: raising on the login path would turn "this user's
+    record is corrupt" into a 500, and the difference between a 500 and
+    a 401 is itself an enumerable oracle.
     """
     if not isinstance(record, dict) or record.get("algo") != ALGO:
         return False
@@ -72,7 +86,7 @@ def verify_password(plain, record):
                          int(record.get("p", P)), int(record.get("dklen", DKLEN)))
     except ScryptUnavailable:
         raise
-    except Exception:  # noqa: BLE001  记录坏了 = 校验不通过,不是崩溃
+    except Exception:  # noqa: BLE001  a corrupt record means verification fails, not a crash
         return False
     return hmac.compare_digest(digest, expected)
 
