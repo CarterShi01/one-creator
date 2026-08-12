@@ -1,53 +1,71 @@
-"""brain-mcp · plan tools — validate and write a plan into a WorkItem Backlog graph.
+"""brain-mcp - plan tools: validate and write a plan into a WorkItem
+Backlog graph.
 
-THIN GLUE, not a new engine (CLAUDE.md glue-only). It composes existing parts:
-
-  reuse  backlog_graph_writer.write_graph             → the real board card graph
+Thin glue, not a new engine. It composes existing parts, reusing a
+shared graph-writer for the real board card graph.
 
 What this adds:
-  - Scopes the produced cards to THIS goal only (by child id), never the whole board.
-  - assignee profile-landing,判据源是 **OC 自己的 roster** —— 经 `register_roster_port`
-    注入的端口拿(不 import team:结构不变量 2「跨域只经 ref」),见 `_apply_profile_landing`。
+  - Scopes the produced cards to THIS goal only (by child id), never the
+    whole board.
+  - Assignee profile-landing, whose source of truth is OC's own roster,
+    obtained through an injected port rather than a direct import (see
+    the profile-landing function below).
 
-★ 2026-08-11(S2 拆卡脱钩):
-  · **aux-LLM 拆卡路径已废** —— 终态只保留「手读 team://surface 自己规划 → team_commit 落地」
-    (`do.md:42-47`);OC 只做校验 + 写图,手是主语。
-  · **Engine-① guard 已删** —— 它守的是 aux model 必须跑在①(ADR 0002)。没有 aux model 了,
-    留着只会报假警。成本纪律的变更由创始人显式接受。
-  · **不再 import `hermes_cli.kanban_decompose`** —— 那三个下划线私有函数是条独立接缝,
-    Hermes 一降级就崩,且整段裹在 `except: pass` 里(校验静默不发生)。已切到 roster 端口。
+As of the most recent decoupling:
+  - The auxiliary-LLM decomposition path is retired — the only surviving
+    flow is a hand reading the team surface, planning itself, and
+    committing the result; OC only validates and writes the graph, and a
+    hand is the one doing the planning.
+  - An engine-tier guard was removed, since it existed to enforce that
+    an auxiliary model ran on a specific engine tier — with no auxiliary
+    model left, keeping it would only raise false alarms. This cost-
+    discipline change was explicitly accepted by the founder.
+  - No longer imports a Hermes-specific decomposition helper — those
+    three underscore-private functions were an independent seam that
+    broke the moment Hermes degraded, wrapped in a bare exception
+    handler that let validation silently not happen at all. Switched to
+    the roster port instead.
 
-NOTE (2026-06-15): the retired governance overlay and the
-dispatcher "prepare-only" guard were REMOVED as premature for a 1.0 not yet run through
-(see docs/design/system-model.md). The real gate is the human in
-interactive CC + CC's native permission at execution time — uniform across all card
-sources. Re-introduce a deterministic gate only when an autonomous-① executor is added.
+NOTE: an earlier governance overlay and a dispatcher "prepare-only" guard
+were removed as premature for a 1.0 that hadn't been run through yet. The
+real gate is the human in an interactive coding session plus that
+session's own native permission system at execution time — uniform
+across every card source. A deterministic gate should be reintroduced
+only once an autonomous execution tier is added.
 
-It NEVER executes/spawns (不具体执行). Hands submit a validated plan and later
-claim ready Cards through the Execution lease surface; persisted Cards remain tool-neutral.
+This never executes or spawns anything itself. Hands submit a validated
+plan and later claim ready cards through the execution lease surface;
+persisted cards remain tool-neutral.
 """
 import os
 import sys
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))  # sibling imports
 
-# ── 规划者身份(ADR 0089 ③)────────────────────────────────────────────────────
+# planner identity
 #
-# 规划者身份是落图溯源:它记录哪只 Hand 提交了这张图,不表示 OC 会调用
-# 第二个隐式 planner。卡的数量和边必须与 Hand 提交的结构逐字一致。
+# planner identity is provenance for a written graph — it records which
+# hand submitted this graph, and doesn't imply OC calls out to some
+# second, implicit planner. The number of cards and edges must match the
+# structure a hand submitted exactly.
 #
-STRUCTURAL_PLANNER_REF = "agent://cc-opus"    # ② `_structural` → 在场的强模型自己拆好的图,不调 LLM
+STRUCTURAL_PLANNER_REF = "agent://cc-opus"    # marks a graph the
+# present, capable model decomposed itself, with no LLM call involved
 _WORKITEM_SERVICE_FACTORY = None
-# assignee 判据源 —— **端口,不是 import**。
+# assignee source of truth — a port, not a direct import
 #
-# ★ 2026-08-11:S2 把判据源换成 OC 自己的 roster 时,这里直接 `import team_tools`,
-#   撞了结构不变量 2「域之间不互相 import,跨域只经 ref」
-#   (`selftest_architecture`;那条闸的 `KNOWN_VIOLATIONS` 明确要求恒为空 ——
-#   四条结构不变量是防线,不是债务账本)。
+# switching the source of truth to OC's own roster once imported a
+# domain module directly, violating a structural invariant that domains
+# never import each other and only cross domain boundaries through a
+# ref — a selftest gate requires that invariant's known-violations list
+# to stay permanently empty, since the four structural invariants are a
+# line of defense, not a debt ledger.
 #
-#   判据源换对了,接法错了:**execution 需要的不是 team 这个模块,是"合法角色名闭集"
-#   这一件事**。写成端口,execution 就不必知道它从 roster 来、还是从别处来 ——
-#   与 workitem 的 `configure_ports`、project_scope 的 `register_board_ports` 同一形状。
+#   the new source was right, the wiring was wrong: what execution needs
+#   isn't the team module itself, it's the answer to "what's the closed
+#   set of legal role names." Writing it as a port lets execution stay
+#   ignorant of whether that answer comes from the roster or somewhere
+#   else — the same shape used by ports elsewhere in the codebase
 _ROSTER_ROLE_NAMES = None
 
 
@@ -57,14 +75,17 @@ def register_workitem_service_factory(fn):
 
 
 def register_roster_port(role_names):
-    """注入「合法角色名闭集」的来源(组装层在 `app/wiring.py` 里接 team)。"""
+    """Injects the source for the closed set of legal role names; the
+composition layer wires this to the team domain."""
     global _ROSTER_ROLE_NAMES
     _ROSTER_ROLE_NAMES = role_names
 
 
 def _load_cfg(cfg=None):
-    # ADR 0033 步③:直读 $HERMES_HOME/config.yaml,不 import hermes_cli.config.load_config
-    # (去一个内部符号;直读 yaml 足够,与 oc-reflux-reflect 同范式)。今天唯一的读者是 `_default_assignee`。
+    # reads the config file directly rather than importing an internal
+    # config-loading symbol — reading yaml directly is enough, matching
+    # the pattern used elsewhere. The only reader today is the default-
+    # assignee function below
     if cfg is not None:
         return cfg
     import yaml
@@ -72,18 +93,23 @@ def _load_cfg(cfg=None):
     try:
         with open(os.path.join(home, "config.yaml"), encoding="utf-8") as f:
             return yaml.safe_load(f) or {}
-    except Exception:  # noqa: BLE001 — 读不到/无效 → 空,调用方走兜底,绝不崩
+    except Exception:  # noqa: BLE001 — unreadable or invalid becomes
+    # empty; the caller falls back, and this never crashes
         return {}
 
 
 def _record_planner(board, planner_ref):
-    """把规划者写进这块板对应的 WorkItem(ADR 0089 ③)。返回一句**可读的结果**,不静默。
+    """Writes the planner into the WorkItem that owns this board. Returns a
+    readable result, never silently.
 
-    板→活按完整二段式身份精确匹配:`kanban://<project>/<unit>`。不能从标题或
-    unit 前缀猜 WorkItem id；猜错比少一条溯源更坏。
+    Board-to-work-item matching uses the exact two-segment identity, not
+    a guess from a title or unit prefix — guessing wrong is worse than a
+    missing provenance entry.
 
-    **绝不阻断落卡。** 走到这里时卡已经进 Backlog 图了,溯源是元数据:
-    写不进去就如实说写不进去,不能反过来让一次成功的落卡看起来失败。
+    Never blocks card creation. By the time this runs the cards are
+    already in the Backlog graph; provenance is metadata. A failed write
+    here is reported honestly as a failure, never inverted into making a
+    successful card creation look like it failed.
     """
     if not board or not planner_ref:
         return None
@@ -101,18 +127,21 @@ def _record_planner(board, planner_ref):
                     "reason": "board 精确匹配到 %d 件 WorkItem(要求 1)" % len(candidates)}
         manifest = candidates[0]
         ref = service.contract.workitem_ref(manifest["project_ref"], manifest["id"])
-        # ★ 2026-08-11(ADR 0103 · G8):`workitem_service.record_planner` 已删,
-        #   继任者 `workitem.manager.record_planner`(@write · exposure=internal)。
-        #   **不在这里接端口** —— 那是组装层的活(不变量 2c);本函数外面那层
-        #   `except Exception` 照旧兜住:溯源写不进去只是如实说写不进去,
-        #   绝不反过来让一次已经成功的落卡看起来失败。
+        # a service-layer function was replaced by a manager method
+        # marked internal-exposure; a port isn't wired in here, since
+        # that's the composition layer's job, and the outer exception
+        # handler in this function still catches any failure the same
+        # way: a failed provenance write is reported honestly, never
+        # inverted into making an already-successful card creation look
+        # like it failed
         import citizen_reflect as reflect                      # noqa: PLC0415
         from workitem.manager import WorkItemManager            # noqa: PLC0415
         saved = reflect.call_write(WorkItemManager, "record_planner",
                                    {"workitem_ref": ref, "planner_ref": planner_ref})
         return {"recorded": True, "workitem_ref": ref,
                 "revision": (saved.get("entry") or {}).get("revision")}
-    except Exception as error:  # noqa: BLE001 — 溯源写失败不得回滚已落的卡
+    except Exception as error:  # noqa: BLE001 — a failed provenance
+    # write must never roll back cards that already landed
         return {"recorded": False,
                 "reason": "%s: %s" % (type(error).__name__, str(error)[:180])}
 
@@ -132,7 +161,8 @@ def prepare_goal(goal, *, board=None, context=None, assignee=None,
 
 
 class SubtaskContractError(ValueError):
-    """拆卡契约被违反(ADR 0089 ④)。`problems` 是逐条带 index 的结构化清单。"""
+    """Raised when the decomposition contract is violated. problems is a
+structured list, each entry carrying its own index."""
 
     def __init__(self, problems):
         self.problems = list(problems)
@@ -142,16 +172,23 @@ class SubtaskContractError(ValueError):
 
 
 def _normalize_subtasks(subtasks):
-    """CC-provided plan → shared Backlog graph-writer child shape.
-    Each item: {title, body?, assignee?, depends_on?(0-based indices into this list)}.
+    """Converts a caller-provided plan into the shared graph-writer's own
+    child shape. Each item: title, optional body, optional assignee,
+    optional zero-based dependency indices into this same list.
 
-    ⚠️ **显式报错,不静默丢弃**(ADR 0089 ④)。这里原先对非 dict、空 title、越界
-    `depends_on` 一律 `continue` 掉。单规划者时那叫「宽容」;多规划者时它叫
-    **不可诊断** —— 落完卡发现少了两张,分不清是 planner 本来就只拆了三张,
-    还是拆了五张被这里悄悄吃掉两张。可插拔规划器把这个区别变成了必须能回答的问题。
+    Raises explicitly rather than silently dropping malformed entries.
+    An earlier version skipped any non-dict item, empty title, or out-of-
+    range dependency index. With a single planner that read as
+    tolerance; with multiple possible planners it becomes
+    undiagnosable — finding two cards missing after creation leaves no
+    way to tell whether the planner only ever decomposed three, or
+    decomposed five and had two silently dropped here. A pluggable
+    planner turns that ambiguity into a question that must have an
+    answer.
 
-    一次把**所有**问题收齐再抛,不是撞见第一个就返回:规划者拿一次往返就能全改完,
-    否则一张十件的图要来回十次。
+    All problems are collected and raised together, not on the first
+    one found — a planner gets to fix everything in one round trip
+    rather than a ten-item graph taking ten round trips.
     """
     items = list(subtasks or [])
     n = len(items)
@@ -201,14 +238,18 @@ def _normalize_subtasks(subtasks):
 
 
 def _reject_cycles(children):
-    """`depends_on` 里有环 → 显式报错(ADR 0089 ④ 的同一条纪律)。
+    """Raises explicitly when dependencies form a cycle, the same discipline
+    used for the raise-not-drop rule above.
 
-    `_normalize_subtasks` 只拦得住**自环**(`depends_on` 指向自己)。A→B→A 这种两步环
-    它看不见,而一个有环的"DAG"落到板上就是一组**永远不会 ready** 的卡 ——
-    没有任何报错,只是静静地不动。这正是"静默失败"的另一种形态。
+    Normalization only catches a self-loop, a dependency pointing at
+    itself. A two-step cycle like A depends on B depends on A is
+    invisible to it, and a cyclic "graph" landed on the board is just a
+    set of cards that never becomes ready — no error at all, just
+    quietly never moving. This is another shape the same silent-failure
+    problem can take.
     """
     n = len(children)
-    color = [0] * n                        # 0=未访问 1=在栈上 2=完成
+    color = [0] * n                        # 0=unvisited 1=on the stack 2=done
 
     def visit(node, stack):
         color[node] = 1
@@ -231,10 +272,14 @@ def _reject_cycles(children):
 
 
 def _default_assignee(cfg=None):
-    """默认 assignee —— 只从实例 `config.yaml` 读,**不硬编码角色名**。
+    """The default assignee — read only from the instance's own config, never
+    a hardcoded role name.
 
-    ADR 0038 ⑦ 已把 `cto` 的"唯一编排器"硬编码从 roster 拆掉;在这里写死任何角色名
-    等于把它从后门装回来。读不到就返回 None,由调用方决定怎么办(见 `_apply_profile_landing`)。
+    An earlier decision already removed a hardcoded "sole orchestrator"
+    role from the roster; hardcoding any role name here would put it
+    back in through a side door. Returns None when unreadable, leaving
+    the caller to decide what to do — see the profile-landing function
+    below.
     """
     cfg = _load_cfg(cfg)
     v = cfg.get("default_assignee") if isinstance(cfg, dict) else None
@@ -242,34 +287,45 @@ def _default_assignee(cfg=None):
 
 
 def _apply_profile_landing(children, cfg=None):
-    """把 assignee 校验/改写到真 profile —— 判据源换成 **OC 自己的 roster**。
+    """Validates and rewrites assignees against real profiles — the source of
+    truth is OC's own roster.
 
-    不做的话,CC 拼错或还没安装的角色会落成无法被任何 Hand
-    合法领取的**僵尸卡**:它在板上、永远不会被执行、也不报错。
+    Skipping this lets a misspelled or not-yet-installed role land as a
+    zombie card no hand can legitimately claim: it sits on the board,
+    never gets executed, and never raises an error.
 
-    ## 2026-08-11:从 Hermes 私有 API 切到 OC 自己的 roster(经端口)
+    ## Switched from a Hermes-private API to OC's own roster, through a port
 
-    此前这里 `from hermes_cli import kanban_decompose as _kd`,调它的**三个下划线私有函数**
-    (`_build_roster` / `_resolve_default_assignee` / `_normalize_assignee_choice`)。两个问题:
+    This previously called three underscore-private functions belonging
+    to a Hermes decomposition helper. Two problems:
 
-    1. **Hermes 一降级就崩** —— 而这处不在 `kanban_tools` 那 41 个函数里,是条独立接缝,
-       盘点时漏掉过。
-    2. **整段裹在 `except Exception: pass` 里** —— Hermes 不可导入(离线/降级/裸 host)时
-       校验**完全不发生且完全静默**,僵尸卡照落。号称的 best-effort 实际是 best-silence。
+    1. it broke the moment Hermes degraded — and since this call site
+       wasn't among the well-inventoried set of card-semantics functions,
+       it was an independent seam that got missed during an earlier audit.
+    2. the whole thing was wrapped in a bare exception handler that
+       swallowed everything — when Hermes couldn't be imported (offline,
+       degraded, or a bare host), validation didn't happen at all, and
+       silently: zombie cards landed anyway. What was billed as best-
+       effort was actually best-silence.
 
-    现在判据源是 `register_roster_port()` 注入的闭集(实现是 `team_tools.roster_role_names`,
-    读 OC 自己的 `team/core/roster.yaml`)。execution 不认识 team,只认识
-    「合法角色名闭集」这一件事 —— 换个来源不用改这里,
-    不依赖 Hermes,所以**总是会跑**。这也让"拆卡靠对 team 的运用"名副其实:
-    用的是 OC 的 team,不是借 Hermes 的 roster。
+    The source of truth is now a closed set injected through the roster
+    port, backed by a function reading OC's own roster file directly.
+    Execution knows nothing about the team domain, only about "the closed
+    set of legal role names" — swapping the source doesn't require
+    touching this code, and since it has no dependency on Hermes, it
+    always runs. This also makes "decomposition relies on team data"
+    literally true: it's OC's own team data, not borrowed from Hermes.
 
-    ## 无默认值时不静默
+    ## No silent guessing when there's no default
 
-    `default_assignee` 只从实例 config 读(见 `_default_assignee`)。取不到时**不猜**:
-    原样保留 assignee 并记一条 `unresolved`,由 `_reassign_note` 明告用户。
-    宁可让人看见"这张卡的 assignee 可能落不了地",也不要它悄悄变成僵尸卡。
+    default_assignee is read only from the instance's own config. When
+    unavailable, nothing is guessed: the assignee is left as-is and
+    marked unresolved, explicitly surfaced to the user. Better to let a
+    person see "this card's assignee might not land" than to let it
+    quietly become a zombie card.
 
-    返回 `(reassigned, unresolved)` 两张清单(供响应明告用户,不静默)。
+    Returns two lists, reassigned and unresolved, so the response can
+    tell the user explicitly rather than silently.
     """
     reassigned, unresolved = [], []
     if _ROSTER_ROLE_NAMES is None:
@@ -277,7 +333,9 @@ def _apply_profile_landing(children, cfg=None):
                              "reason": "roster 端口未注入,本次未做 assignee 校验"}]
     try:
         valid = {n for n in (_ROSTER_ROLE_NAMES() or []) if n}
-    except Exception as exc:  # noqa: BLE001 — roster 读不到 = 判据源缺失,记下来但不阻断落卡
+    except Exception as exc:  # noqa: BLE001 — an unreadable roster
+    # means the source of truth is missing; recorded, but never blocks
+    # card creation
         return reassigned, [{"title": "*", "assignee": "*",
                              "reason": "roster 不可读(%s),本次未做 assignee 校验" % type(exc).__name__}]
     if not valid:
@@ -302,7 +360,8 @@ def _apply_profile_landing(children, cfg=None):
 
 
 def _reassign_note(res, landing):
-    """把 `_apply_profile_landing` 的两张清单挂进响应。`landing` = (reassigned, unresolved)。"""
+    """Attaches the profile-landing function's two lists to the response;
+landing is the reassigned/unresolved pair."""
     reassigned, unresolved = landing if isinstance(landing, tuple) else (landing, [])
     if not isinstance(res, dict):
         return res
@@ -312,7 +371,9 @@ def _reassign_note(res, landing):
             "下列 assignee 不在 roster 里,已改派到 default_assignee(否则没有 Hand 能合法领取):"
             + "; ".join(f"{r['from']}→{r['to']}" for r in reassigned))
     if unresolved:
-        # 没有 default_assignee 可回落时**不猜**:明告,别让它悄悄变成僵尸卡(见 `_apply_profile_landing`)。
+        # nothing is guessed when there's no default assignee to fall
+        # back on: surfaced explicitly rather than letting it quietly
+        # become a zombie card, per the profile-landing function above
         res["unresolved_assignee"] = unresolved
         res.setdefault("warnings", []).append(
             "下列卡的 assignee 落不了地且**无 default_assignee 可回落**,它们可能无法被 Hand 领取 "
@@ -321,7 +382,8 @@ def _reassign_note(res, landing):
     return res
 
 
-# root 卡处于这些状态时可以追加；Triage 是首次拆卡。
+# a root card in any of these states can be extended; triage means a
+# first-time decomposition
 APPENDABLE_ROOT = frozenset({"todo", "ready", "running", "blocked"})
 TERMINAL_ROOT = frozenset({"done", "archived", "canceled"})
 
@@ -360,17 +422,21 @@ def extend_plan(subtasks, *, board, root_id, planner_ref=None, cfg=None, db_path
 
 def plan_for_root(subtasks, *, board, root_id, root_assignee=None, planner_ref=None,
                   cfg=None, db_path=None):
-    """**声明式** plan:让这件活的执行图存在(使用分层 W1 + W2)。
+    """A declarative plan: makes this work's execution graph exist.
 
-    `kubectl apply` 的 create-or-extend 语义 —— 调用方不需要知道这次是"建"还是"追加":
+    Create-or-extend semantics similar to a declarative apply — the
+    caller doesn't need to know whether this call is creating or
+    extending:
 
-        root 卡是 triage(还没拆过)   → 走共享 Backlog graph writer
-        root 卡已拆过、还没终态        → 走 `extend_plan` 追加
-        root 卡终态(done/archived)   → **明确报错**(不是静默无操作)
+        a triage root (never decomposed)     → the shared Backlog graph writer
+        a decomposed, non-terminal root       → the extend path, appended
+        a terminal root (done/archived)       → an explicit error, never a silent no-op
 
-    这层路由必须在这里而不是在提示词里:第一次拆之后 root 从 `triage → todo`,
-    而 `decompose_task` 硬拒非 triage —— 靠"记得换一条路"来避免这件事,
-    等于把一个**静默失败**留给每一个未来的调用方。
+    This routing has to live here rather than in a prompt: a root moves
+    from triage to a working state after its first decomposition, and the
+    plain decomposition function hard-rejects anything not in triage —
+    relying on "remember to switch paths" would leave a silent failure
+    waiting for every future caller.
     """
     try:
         children = _normalize_subtasks(subtasks)
@@ -395,7 +461,9 @@ def plan_for_root(subtasks, *, board, root_id, root_assignee=None, planner_ref=N
         return extend_plan(subtasks, board=board, root_id=root_id,
                            planner_ref=planner_ref, cfg=cfg, db_path=db_path)
 
-    # 首次拆:root 已由 WorkItem 的 create_with_root 建好,不再发明独立 root。
+    # first-time decomposition: the root was already created by the
+    # work item's own create-with-root path, so a separate root is never
+    # invented here
     landing = _apply_profile_landing(children, cfg)
     from backlog_graph_writer import write_graph
     written = write_graph(
@@ -421,8 +489,11 @@ def stage_plan(subtasks, *, goal=None, board=None, root_assignee=None,
     try:
         children = _normalize_subtasks(subtasks)
     except SubtaskContractError as error:
-        # 显式回错,**不落任何卡**(ADR 0089 ④)。整批拒绝而不是「能落几张是几张」:
-        # 半张图比没有图更难收拾 —— 依赖下标是相对本列表的,丢掉一项会让后面所有边错位。
+        # errors explicitly and creates no cards at all. The whole batch
+        # is rejected rather than creating whatever partially validates:
+        # half a graph is harder to clean up than no graph — dependency
+        # indices are relative to this same list, so dropping one item
+        # would misalign every edge that follows
         return {"error": "invalid subtasks: %s" % error,
                 "invalid_subtasks": error.problems,
                 "expected": "[{title, body?, assignee?, depends_on?(本列表内 0-based 下标)}]"}
