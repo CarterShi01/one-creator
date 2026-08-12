@@ -1,15 +1,19 @@
 import { useCallback, useEffect, useState } from "react";
 
 /**
- * 密度切换 —— 舒适 / 紧凑。
+ * Density toggle: comfortable versus compact.
  *
- * 为什么是产品能力而不是偏好玩具:同一个座舱要在两种场景下被看
- * ——13" 笔记本上半屏开着、和 27" 外接屏上全屏铺开。固定一套尺寸必然在一端是错的:
- * 紧凑档在大屏上显得局促,舒适档在小屏上一屏放不下三条。
- * 专业控制台(Linear / GitHub / Jira)都给这个开关,不是因为炫技,是因为**屏幕尺寸不是常量**。
+ * Why this is a real product capability rather than a preference toy: the
+ * same cockpit gets viewed under two very different conditions — half a
+ * screen on a small laptop, and full screen on a large external monitor. A
+ * single fixed size is guaranteed to be wrong at one end: compact feels
+ * cramped on a large screen, comfortable can't fit three rows on a small
+ * one. Professional consoles all offer this switch, not for polish but
+ * because screen size is not a constant.
  *
- * 实现上只动 4px 网格的那三个 token 与水槽,不碰字号 —— 字号是可读性的地板,
- * 密度不该从可读性里借空间。
+ * Implementation touches only the spacing tokens on the 4px grid, never
+ * font size — font size is the floor for readability, and density should
+ * never borrow space from it.
  */
 const KEY = "oc-cockpit:density:v1";
 
@@ -33,7 +37,7 @@ export function useDensity(): { density: Density; toggle: () => void } {
     try {
       localStorage.setItem(KEY, density);
     } catch {
-      /* 无痕模式:降级为本次会话有效 */
+      /* private browsing: degrades to session-only persistence */
     }
   }, [density]);
 
