@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Offline selftest for ADR 0100 ContextRefResolver attribution."""
+"""Offline selftest for ContextRefResolver attribution: verifies each context-ref scheme resolves to the correct subject (workitem/project/principal) and root/branch position."""
 from __future__ import annotations
 
 import os
