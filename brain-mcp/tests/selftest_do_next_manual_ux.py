@@ -35,9 +35,11 @@ check("/do 点头后当前 session 立即推进是主路径",
       "当前 session 能做 → 直接推进" in do
       and "当前 session 立即推进" in readme
       and "当前 session 先推" in design)
-check("/do 不把 runner 当当前默认承诺",
-      "当前阶段人工优先" in do
-      and "runner 是未来低成本 ACP 执行底座" in do
+check("/do 只在健康覆盖时承诺 runner，并用 Brain kick 而非本机命令",
+      "有覆盖才承诺自动化" in do
+      and "work_runner_nodes" in do
+      and "work_runner_kick" in do
+      and "oc run once" not in do
       and "不作为主路径承诺" in design)
 # 2026-08-06:只读预览这条**意图不变**,但取数换了 —— 待人项从"自己扫评论"改成
 # `work_pending`(执行体无关的权威读端点)。断言跟着契约走,不是放宽:

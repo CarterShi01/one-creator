@@ -3,7 +3,7 @@
 
 **为什么单独一个文件:** 改造前这套东西有两个致命性质,本测试逐条钉死它们不再回来:
 
-1. 格式住在 **runner 私有模块**(`team/materialize/client/runner/hitl.py`),
+1. 格式曾住在 **runner 私有模块**(现源码在`runner/oc_runner/hitl.py`),
    座舱侧零实现 —— 破了「真相源一个、触发点两个(手 / 座舱)」这条不变式;
 2. `pending → resolved` 的状态判定**根本没有代码**,只写在 `/next` 的提示词里
    ——「回答成功后用 kanban_comment 写 hitl.resolved 摘要」。

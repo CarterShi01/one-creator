@@ -3,6 +3,7 @@ import type { RecordProjection } from "./receipt.js";
 import type { WorkItemProjection } from "./work-item.js";
 import type { BoardProjection, CardGraph, CronJobProjection } from "./board.js";
 import type { IndexEntry } from "./snapshot.js";
+import type { BrainRunnerNode } from "./snapshot.js";
 
 /**
  * Read-model 契约(脊柱)—— 逐字落自
@@ -22,6 +23,8 @@ export interface CockpitSnapshot {
   messages: MessageItem[]; // 注意力甲板;后端已按 severity desc 预排
   /** null = Runs 源未知/不可达;[] = 确认没有活跃运行。只读投影,状态权威仍在 Hermes。 */
   runs: RunProjection[] | null;
+  /** Principal 自己的 Runner 节点/槽位/续租健康；缺省表示私域尚未升级。 */
+  runners?: BrainRunnerNode[] | null;
   /** null = WorkItem Store 不可达;[] = 权威确认没有 WorkItem。 */
   workitems: WorkItemProjection[] | null;
   /** null = Records 源未知/不可达;[] = 权威索引确认为空。正文永不在此。 */

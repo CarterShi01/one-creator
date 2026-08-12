@@ -103,6 +103,18 @@ def main():
           not L.verify("b4", "card-4", H1, 1).get("ok"))
     check("[续租] 新 run 可写", L.verify("b4", "card-4", H1, 2).get("ok"))
 
+    # ── 显式 heartbeat:只有同 holder + 同 run 才能延长 ─────────────────────
+    before_renew = L.held_by("b4", "card-4")
+    renewed = L.renew("b4", "card-4", H1, 2)
+    check("[续租] work_renew 同 holder + 同 run 成功",
+          renewed.get("ok") and renewed.get("reason") == "renewed", renewed)
+    check("[续租] 别的 holder 不能续", not L.renew("b4", "card-4", H2, 2).get("ok"))
+    check("[续租] 旧 run 不能续", not L.renew("b4", "card-4", H1, 1).get("ok"))
+    after_renew = L.held_by("b4", "card-4")
+    check("[续租] heartbeat 保持/延长倒计时",
+          before_renew and after_renew
+          and after_renew["expires_in_s"] >= before_renew["expires_in_s"])
+
     # ── verify 只读、不续租 ─────────────────────────────────────────────────
     # 否则一只挂死的手靠反复 verify 就能把租约永久续下去,别的手永远接不了管。
     before = L.held_by("b4", "card-4")
@@ -147,6 +159,16 @@ def main():
           not fresh and len(leased) == 1, "fresh=%s leased=%s" % (len(fresh), len(leased)))
     fresh_self, _ = L.split_and_acquire("b6", [{"id": "card-6"}], holder=H1)
     check("[8] 自己的卡在呈现层仍是 fresh(续租语义一致)", len(fresh_self) == 1)
+    prioritized = L.prioritize_owned_multi(
+        [{"id": "new-card", "board": "b6"}, {"id": "card-6", "board": "b6"}],
+        holder=H1)
+    check("[恢复] 容量截断前自有鲜活租约排在新卡前",
+          [card["id"] for card in prioritized] == ["card-6", "new-card"], prioritized)
+    other_order = L.prioritize_owned_multi(
+        [{"id": "new-card", "board": "b6"}, {"id": "card-6", "board": "b6"}],
+        holder=H2)
+    check("[恢复] 别的 Runner 不能借此改变队列顺序",
+          [card["id"] for card in other_order] == ["new-card", "card-6"], other_order)
 
     ok, n = sum(results), len(results)
     print(f"\n== {ok}/{n} checks passed ==")

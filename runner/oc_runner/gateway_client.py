@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""runner/gateway_client.py — Hermes Gateway `/v1` client for `oc run`.
+"""oc_runner/gateway_client.py — Hermes Gateway `/v1` client for `oc run`.
 
 Runner bundles must stay standalone, so this duplicates the small stdlib-only HTTP
 contract from brain-mcp instead of importing private brain files.
@@ -71,6 +71,7 @@ def base_url(cfg=None):
 
 def _key(cfg=None):
     return str(_cfg_get(cfg or {}, "gateway", "key")
+               or os.environ.get("OC_RUNNER_GATEWAY_KEY")
                or os.environ.get("OC_HERMES_GATEWAY_KEY")
                or os.environ.get("API_SERVER_KEY") or "").strip()
 
@@ -168,6 +169,11 @@ def _events_from_sse(raw, run_id=None):
             item["terminal"] = True
         events.append(item)
     return {"events": events, "cursor": None, "status": status}
+
+
+def health(cfg=None):
+    """Probe the configured Gateway before Runner acquires any lease."""
+    return _request("GET", "/health", timeout=5, cfg=cfg)
 
 
 def start_run(message, *, session_id=None, workspace=None, profile=None, model=None,

@@ -2,10 +2,10 @@
 doc: design
 title: "系统拓扑 — 五层异构模型 + Infra core/API/ops + doctor 体检 + 裸机恢复"
 status: current
-summary: "系统由五层异构生命周期组成：宿主、常驻栈、容器内动态、跨机节点、Storage/外部数据。Infra core/API/ops 管期望态与 doctor；Storage Doctor 接管 activation、durable Git、Desk/provider snapshot 恢复门。Hermes 是常驻 provider/Hand，不再承载 OC Kanban 或业务数据根。"
+summary: "系统由五层异构生命周期组成：宿主、常驻栈、容器内动态、跨机节点、Storage/外部数据。L1 现包含默认关闭、与 Hermes Resident 独立生命周期的 oc-runner-hermes；Hermes 仍只是常驻 provider/Hand。"
 canon: system-topology
 adrs: ["0113", "0112", "0110", "0058", "0055", "0056", "0057", "0068", "0081", "0082", "0097", "0098"]
-last_reconciled: "2026-08-11"
+last_reconciled: "2026-08-12"
 ---
 
 # 系统拓扑(system-topology)
@@ -26,7 +26,7 @@ OC 是**异构胶水**:同一系统混五种生命周期完全不同的东西,�
 | 层 | 里面是什么 | 期望态权威 | 原生管理机制 |
 |---|---|---|---|
 | **L0 宿主** | Machine · docker daemon · tailscale · host crontab(心跳/notebook 备份/watchdog)· socat systemd · nginx | `infra/core/{machines,components}.yaml` + crontab | 宿主 systemd/cron |
-| **L1 常驻栈** | Brain MCP/Cockpit · Hermes Agent/WebUI · router · MCP 叶子 · otel 等 compose 服务 | `docker-compose.yml`(主栈)+ external 各功能区 compose(副栈,自持网络) | docker compose |
+| **L1 常驻栈** | Brain MCP/Cockpit · Hermes Agent/WebUI · `oc-runner-hermes` · router · MCP 叶子 · otel 等 compose 服务 | `docker-compose.yml`(主栈)+ external 各功能区 compose(副栈,自持网络) | docker compose |
 | **L2 容器内动态** | Hermes per-profile gateway(s6)· Provider Home 内原生 cron/jobs · Brain offline jobs | `gateway_state.json` + Provider `cron/jobs.json` + 各 offline 声明 | s6-overlay / Hermes cron / Brain offline |
 | **L3 跨机节点** | L3 承载机 · 北京暴露机 · Windows 开发机/VPS · 各机上的具体 Hand | `infra/core/{machines,hands}.yaml` + 各 runbook + tailnet ACL(gitignored `.local`) | tailscale ACL / 各机 |
 | **L4 数据/状态** | `OC_STORAGE_ROOT`(durable Git · principal DB · Desk · Hermes Provider Home)· Storage 根外 snapshot · notebook 独立仓 · router config · creds | `storage/core/layout.yaml` + `infra/core/components.yaml` + 独立 secret 声明 | Catalog / Git / SQLite / snapshot / 各自 |

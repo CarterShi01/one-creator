@@ -20,16 +20,14 @@ import tarfile
 _HERE = os.path.dirname(os.path.abspath(__file__))          # team/materialize/serve
 _MZ = os.path.dirname(_HERE)                                # team/materialize
 _TEAM = os.path.dirname(_MZ)                                # team
+_REPO = os.path.dirname(_TEAM)                              # repository root
+_RUNNER = os.path.join(_REPO, "runner")                    # first-party runtime source
 
 # bundle 收哪些(apply 所需的声明 + materialize 源;排除 reference/.gen/serve/client/tests = bundle 不需)。
 _TEAM_INCLUDE = ["core"]                                    # 声明层(roster/resources/commands/skills/labels/roles/hands)
 _MZ_INCLUDE = ["__init__.py", "api.py",                     # 门
                "model", "state",                            # model(resolve/assemble/check 合并)+ 运行态
-               "compile",                                   # compile 侧(含 views + 各手 applier + hooks + _shared)
-               os.path.join("client", "runner")]             # ADR 0094:runner glue——client/ 整体被排除
-                                                              # (见 _MZ_EXCLUDE_DIRS),单独把这一个子目录捞回来,
-                                                              # 否则 apply.sh 的 runner_bootstrap.deploy() 在
-                                                              # 远端 bundle 路上会找不到源文件、静默跳过铺装。
+               "compile"]                                   # compile 侧(含 views + 各手 applier + hooks + _shared)
 _MZ_EXCLUDE_DIRS = {"serve", "client", "tests", "install", "__pycache__"}
 # 真凭证/本地敏感文件的精确模式(非名字含 "secret" 的声明文档 —— secret-scan.md 是 skill,不是密)。
 _SECRET_RE = re.compile(
@@ -59,6 +57,11 @@ def _collect():
         elif os.path.isdir(ap):
             for p in _iter_files(ap):
                 items.append((os.path.join("team", os.path.relpath(p, _TEAM)), p))
+    # Runner 是顶层一等运行时，不属于 Team compiler；bundle 仍负责运输它。
+    # arcname 保持顶层 runner/，apply wrapper 用 OC_RUNNER_SOURCE 显式交给 bootstrap。
+    if os.path.isdir(_RUNNER):
+        for p in _iter_files(_RUNNER):
+            items.append((os.path.join("runner", os.path.relpath(p, _RUNNER)), p))
     return sorted(set(items))
 
 
@@ -78,6 +81,7 @@ export TEAM_DIR="$HERE/team"
 export OC_CC_HOME="${OC_CC_HOME:-$HOME/.claude}"
 export OC_CODEX_HOME="${OC_CODEX_HOME:-${CODEX_HOME:-$HOME/.codex}}"
 export OC_HARNESS_VERSION="__VERSION__"   # 版本戳 = bundle 内容哈希(session-start 漂移检测据此)
+export OC_RUNNER_SOURCE="$HERE/runner"     # 顶层 Runner 制品；Team materialize 只运输
 bash "$HERE/team/materialize/compile/__HAND__/apply.sh"
 """
 

@@ -289,6 +289,7 @@ finally:
 
 # ── 板集合解析:项目收窄 · owner 收窄 · 截断不静默 ────────────────────────────
 import workitem_boards as BOARDS  # noqa: E402
+import runner_policy as RUNNER_POLICY  # noqa: E402
 
 
 class BoardStore:
@@ -341,6 +342,46 @@ check("★ WorkItem 读不到 → 回空,不伪造不存在的项目级 Backlog 
       == ([], False, 0))
 
 
+# ── 无人值守 Runner 的服务端 policy gate ───────────────────────────────────
+class AutomationStore:
+    def list(self, project_ref=None):
+        def wi(wid, autonomy, status="active", allowed=None):
+            return {"id": wid, "status": status, "autonomy": autonomy,
+                    "runtime": {"board_ref": "kanban://one-creator/%s-work" % wid},
+                    "execution_policy": {"allowed_hand_refs": allowed or []}}
+        return {"items": [
+            wi("wi_auto", "mode-a"),
+            wi("wi_human", "mode-b"),
+            wi("wi_unset", None),
+            wi("wi_closed", "mode-a", status="done"),
+            wi("wi_pinned", "mode-a", allowed=["hand://cc-core"]),
+        ]}
+
+
+_automation_cards = [
+    {"id": "a", "board": "one-creator/wi_auto-work"},
+    {"id": "b", "board": "one-creator/wi_human-work"},
+    {"id": "u", "board": "one-creator/wi_unset-work"},
+    {"id": "c", "board": "one-creator/wi_closed-work"},
+    {"id": "p", "board": "one-creator/wi_pinned-work"},
+    {"id": "x", "board": "one-creator/wi_unknown-work"},
+]
+_eligible, _policy_stats = RUNNER_POLICY.filter_automated(
+    _automation_cards, hand_ref="hand://other", store=AutomationStore())
+check("★ automated 只放 active + mode-a,mode-b/未标注/未知板都不放",
+      [c["id"] for c in _eligible] == ["a"], (_eligible, _policy_stats))
+check("★ execution_policy.allowed_hand_refs 是硬闸",
+      _policy_stats["hand_not_allowed"] == 1, _policy_stats)
+_eligible2, _ = RUNNER_POLICY.filter_automated(
+    _automation_cards, hand_ref="hand://cc-core", store=AutomationStore())
+check("允许的 hand_ref 可以消费绑定的 mode-a WorkItem",
+      [c["id"] for c in _eligible2] == ["a", "p"], _eligible2)
+_eligible3, _stats3 = RUNNER_POLICY.filter_automated(
+    _automation_cards, store=DeadStore())
+check("★ policy authority 不可读 → automated 一张都不派(fail-closed)",
+      _eligible3 == [] and _stats3["policy_unavailable"], (_eligible3, _stats3))
+
+
 # ── work_next 的**信封**契约(2026-08-06)────────────────────────────────────────
 #
 # 为什么值得一条:`oc run` 的 status 一直在读 `resp["principal"]` 来显示"我在替谁干活",
@@ -378,6 +419,7 @@ if "hermes_cli" not in sys.modules:
     _hc.kanban_db = _kdb
     sys.modules.update({"hermes_cli": _hc, "hermes_cli.kanban_db": _kdb})
 import work_api                                   # noqa: E402
+import pull_next                                  # noqa: E402
 
 
 class _FakeMCP:
@@ -426,6 +468,95 @@ check("★ work_next 恒回 `principal`(oc run status 靠它显示替谁干活;�
 check("work_next 信封的必有键齐全",
       {"project", "via", "board", "boards", "principal", "count", "awaiting"} <= _keys,
       sorted(_keys))
+
+
+async def _capacity_before_lease():
+    """Prove limit is applied to candidates, not to already-acquired leases."""
+    leased_inputs = []
+    leased_holders = []
+
+    class Scope:
+        @staticmethod
+        async def resolve(ctx, project=None, board=None):
+            return {"board": "demo", "via": "test"}
+
+    class Reach:
+        gate = staticmethod(lambda *a, **kw: None)
+
+    class Viewer:
+        is_anonymous = staticmethod(lambda: False)
+        resolve = staticmethod(lambda: "carter")
+
+    class Kanban:
+        awaiting_hand_multi = staticmethod(lambda boards: {
+            "awaiting": [{"id": str(i), "board": "demo/wi_auto-work"} for i in range(3)],
+            "boards": boards,
+        })
+
+    class Dispatch:
+        resolve = staticmethod(lambda cards, viewer: (cards, []))
+        filter_by_executor = staticmethod(lambda cards, executor: (cards, 0))
+
+    class Policy:
+        filter_automated = staticmethod(lambda cards, hand_ref=None: (cards, {}))
+
+    class Lease:
+        TTL = 2700
+
+        @staticmethod
+        def split_and_acquire_multi(cards, holder=None, default_board=None):
+            leased_inputs.extend(cards)
+            leased_holders.append(holder)
+            return cards, []
+
+    class Boards:
+        PICKUP_BOARD_LIMIT = 50
+        board_projects = staticmethod(lambda: {"demo/wi_auto-work": "demo"})
+
+    async def aio(fn, *a, **kw):
+        return fn(*a, **kw)
+
+    out = await pull_next.run(
+        aio, lambda *a: (["demo/wi_auto-work"], False, 0), project="demo",
+        automated=True, runner_id="runner-a", limit=1,
+        K_mod=Kanban, P_mod=Scope, REACH_mod=Reach,
+        VIEWER_mod=Viewer, LEASE_mod=Lease, BOARDS_mod=Boards,
+        DISPATCH_mod=Dispatch, POLICY_mod=Policy)
+    return out, leased_inputs, leased_holders
+
+
+_limited, _lease_candidates, _lease_holders = asyncio.run(_capacity_before_lease())
+check("★ claim limit 在租约前生效(容量 1 就只占 1 张,不偷占其余卡)",
+      _limited["count"] == 1 and len(_lease_candidates) == 1,
+      (_limited, _lease_candidates))
+check("★ automated 租约 holder 精确到 principal/runner_id(多机不被当成同一只手)",
+      _lease_holders == [{"user": "carter", "hand": "runner-a"}], _lease_holders)
+
+
+async def _missing_runner_id_denied():
+    class Scope:
+        @staticmethod
+        async def resolve(ctx, project=None, board=None):
+            return {"board": "demo", "via": "test"}
+
+    class Reach:
+        gate = staticmethod(lambda *a, **kw: None)
+
+    class Viewer:
+        is_anonymous = staticmethod(lambda: False)
+        resolve = staticmethod(lambda: "carter")
+
+    async def aio(fn, *a, **kw):
+        return fn(*a, **kw)
+
+    return await pull_next.run(
+        aio, lambda *_a: (_ for _ in ()).throw(AssertionError("must fail before scan")),
+        project="demo", automated=True, P_mod=Scope, REACH_mod=Reach, VIEWER_mod=Viewer)
+
+
+_missing_runner = asyncio.run(_missing_runner_id_denied())
+check("automated 不带 runner_id 在扫板/领租约前 fail-closed",
+      _missing_runner.get("error") == "runner-id-required", _missing_runner)
 
 shutil.rmtree(_TMP, ignore_errors=True)
 print(f"\nwork dispatch selftest: {sum(_ok)} 过 · {len(_ok) - sum(_ok)} 败")

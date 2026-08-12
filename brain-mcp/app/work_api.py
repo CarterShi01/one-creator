@@ -19,6 +19,9 @@ import viewer as VIEWER
 import work_lease as LEASE
 import workitem_boards as BOARDS
 import workitem_dispatch as DISPATCH
+import runner_policy as RUNNER_POLICY
+import runner_execution as RUNNER_EXECUTION
+import runner_node as RUNNER_NODE
 from mcp.server.fastmcp import Context
 
 
@@ -219,6 +222,9 @@ def register(mcp, *, io, persona=None):
     @mcp.tool()
     async def work_next(project: str | None = None, board: str | None = None,
                         executor: str | None = None,
+                        automated: bool = False, limit: int | None = None,
+                        runner_id: str | None = None, hand_ref: str | None = None,
+                        claim: bool = True,
                         ctx: Context | None = None) -> dict:
         """领活:列出正等外部手干的 ready 卡，并在同一次调用里领取权威租约、返回 run_id。
         新执行面没有 bridge；“谁在飞”只由 `oc.db` 的租约表达，不把卡另写成 running。
@@ -231,10 +237,12 @@ def register(mcp, *, io, persona=None):
         不传 board 就会去项目板找,查无此卡。"""
         import pull_next
         return await pull_next.run(io, _pickup_boards, project=project, board=board,
-                                   executor=executor, ctx=ctx, K_mod=K, PC_mod=PC,
+                                   executor=executor, automated=automated, limit=limit,
+                                   runner_id=runner_id, hand_ref=hand_ref, claim=claim,
+                                   ctx=ctx, K_mod=K, PC_mod=PC,
                                    P_mod=P, REACH_mod=REACH, VIEWER_mod=VIEWER,
                                    LEASE_mod=LEASE, BOARDS_mod=BOARDS,
-                                   DISPATCH_mod=DISPATCH)
+                                   DISPATCH_mod=DISPATCH, POLICY_mod=RUNNER_POLICY)
 
 
     @mcp.tool()
@@ -258,6 +266,7 @@ def register(mcp, *, io, persona=None):
                           kind: str | None = None, source: str | None = None,
                           request_id: str | None = None, resume: dict | None = None,
                           tool_call: dict | None = None,
+                          runner_id: str | None = None,
                           project: str | None = None,
                           board: str | None = None, ctx: Context | None = None) -> dict:
         """作为外部手，报告你做完了**这个 run**:
@@ -291,7 +300,7 @@ def register(mcp, *, io, persona=None):
             io, scope_visible, task_id, run_id, sig, result=result, summary=summary,
             reason=reason, question=question, options=options, kind=kind, source=source,
             request_id=request_id, resume=resume, tool_call=tool_call,
-            project=project, board=board, ctx=ctx)
+            project=project, board=board, runner_id=runner_id, ctx=ctx)
 
     @mcp.tool()
     async def work_pending(project: str | None = None, board: str | None = None,
@@ -378,6 +387,117 @@ def register(mcp, *, io, persona=None):
         if err:
             return err
         return await io(K.check_run, task_id, run_id, board=sc["board"])
+
+    @mcp.tool()
+    async def work_renew(task_id: str, run_id: int, runner_id: str | None = None,
+                         project: str | None = None,
+                         board: str | None = None, ctx: Context | None = None) -> dict:
+        """续租一个仍在执行的自动 run。
+
+        与 ``work_alive`` 分离：alive 只检查取消/替代，不延长租约；本工具同时校验
+        当前 principal、hand 与 run_id 后显式延长 TTL。返回 ok=false 时 Runner 必须
+        停止把本次执行当成权威执行，迟到的终态写仍会被 work_signal 拒绝。"""
+        sc, err = await scope_visible(io, ctx, project, board, "work_renew")
+        if err:
+            return err
+        if VIEWER.is_anonymous():
+            return VIEWER.deny("work_renew")
+        stable_runner_id = str(runner_id or "").strip()
+        if not stable_runner_id:
+            return {"ok": False, "error": "runner-id-required",
+                    "reason": "work_renew 必须带领租约时的 runner_id"}
+        holder = {"user": VIEWER.resolve(),
+                  "hand": stable_runner_id}
+        return await io(LEASE.renew, sc["board"], task_id, holder, run_id)
+
+    @mcp.tool()
+    async def work_execution_checkpoint(
+            execution_id: str, task_id: str, run_id: int, runner_id: str,
+            driver: str, executor: str, state: str,
+            external_handle: dict | None = None, cursor: str | None = None,
+            pending_request_id: str | None = None,
+            project: str | None = None, board: str | None = None,
+            ctx: Context | None = None) -> dict:
+        """持久化外部 Agent attempt 的恢复检查点。
+
+        这不是第二套任务状态：Card 终态仍在 Backlog，写资格仍由 lease/run_id 决定。
+        本工具只保存可恢复句柄、事件游标和 waiting-human 位置；每次写都先验证当前租约。"""
+        sc, err = await scope_visible(io, ctx, project, board, "work_execution_checkpoint")
+        if err:
+            return err
+        if VIEWER.is_anonymous():
+            return VIEWER.deny("work_execution_checkpoint")
+        owner = VIEWER.resolve()
+        stable_runner_id = str(runner_id or "").strip()
+        if not stable_runner_id:
+            return {"ok": False, "error": "runner-id-required",
+                    "reason": "checkpoint 必须带领租约时的 runner_id"}
+        holder = {"user": owner,
+                  "hand": stable_runner_id}
+        lease = await io(LEASE.verify, sc["board"], task_id, holder, run_id)
+        if not lease.get("ok"):
+            return {"ok": False, "error": "lease-denied", "reason": lease.get("reason")}
+        return await io(
+            RUNNER_EXECUTION.checkpoint, execution_id=execution_id, board=sc["board"],
+            card_id=task_id, owner=owner, runner_id=stable_runner_id, driver=driver,
+            executor=executor, claim_run_id=run_id, state=state,
+            external_handle=external_handle, cursor=cursor,
+            pending_request_id=pending_request_id)
+
+    @mcp.tool()
+    async def work_execution_get(task_id: str, project: str | None = None,
+                                 board: str | None = None,
+                                 ctx: Context | None = None) -> dict:
+        """读取本 principal 在这张 Card 上最近的外部 execution checkpoint。"""
+        sc, err = await scope_visible(io, ctx, project, board, "work_execution_get")
+        if err:
+            return err
+        if VIEWER.is_anonymous():
+            return VIEWER.deny("work_execution_get")
+        item = await io(RUNNER_EXECUTION.latest, sc["board"], task_id, VIEWER.resolve())
+        return {"ok": True, "execution": item}
+
+    @mcp.tool()
+    async def work_executions(runner_id: str | None = None, limit: int = 100,
+                              ctx: Context | None = None) -> dict:
+        """Runner 启动对账：列出当前 principal 尚未终结的 execution checkpoints。"""
+        if VIEWER.is_anonymous():
+            return VIEWER.deny("work_executions")
+        items = await io(RUNNER_EXECUTION.list_active, VIEWER.resolve(),
+                         runner_id=runner_id, limit=limit)
+        return {"ok": True, "runner_id": runner_id, "count": len(items),
+                "executions": items}
+
+    @mcp.tool()
+    async def work_runner_heartbeat(runner_id: str, driver: str = "", executor: str = "",
+                                    hand_ref: str = "", projects: list | None = None,
+                                    capacity: int = 0, active: int = 0,
+                                    health: str = "ok", renew_errors: int = 0,
+                                    last_error: str = "",
+                                    ctx: Context | None = None) -> dict:
+        """Runner 节点心跳；只写当前 principal 的短租约式投影并返回 kick 水位。"""
+        if VIEWER.is_anonymous():
+            return VIEWER.deny("work_runner_heartbeat")
+        return await io(
+            RUNNER_NODE.heartbeat, owner=VIEWER.resolve(), runner_id=runner_id,
+            driver=driver, executor=executor, hand_ref=hand_ref, projects=projects,
+            capacity=capacity, active=active, health=health,
+            renew_errors=renew_errors, last_error=last_error)
+
+    @mcp.tool()
+    async def work_runner_nodes(limit: int = 100, ctx: Context | None = None) -> dict:
+        """列出当前 principal 的 Runner 节点；online 由心跳新鲜度派生。"""
+        if VIEWER.is_anonymous():
+            return VIEWER.deny("work_runner_nodes")
+        nodes = await io(RUNNER_NODE.list_nodes, VIEWER.resolve(), limit=limit)
+        return {"ok": True, "count": len(nodes), "nodes": nodes}
+
+    @mcp.tool()
+    async def work_runner_kick(project: str, ctx: Context | None = None) -> dict:
+        """给项目 Runner 发 best-effort 唤醒提示；不创建卡、不领取租约。"""
+        if VIEWER.is_anonymous():
+            return VIEWER.deny("work_runner_kick")
+        return await io(RUNNER_NODE.kick, VIEWER.resolve(), project)
 
     @mcp.tool()
     async def work_changes(since: str, limit: int = 100, project: str | None = None,

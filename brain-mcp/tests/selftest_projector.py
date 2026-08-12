@@ -117,6 +117,7 @@ def main():
     runner_home = os.path.join(env["OC_HOME"], "runner")
     check("runner 目录已铺", os.path.isdir(runner_home))
     check("runner 主体已铺", os.path.isfile(os.path.join(runner_home, "oc_runner.py")))
+    check("runner package 已铺", os.path.isfile(os.path.join(runner_home, "oc_runner", "cli.py")))
     runner_cfg = read(os.path.join(env["OC_HOME"], "runner.yaml"))
     check("runner 默认配置已写且 enabled:false", "enabled: false" in runner_cfg)
     check("runner 默认配置 ACP-first", "engine: hermes" in runner_cfg and "driver: hermes-acp" in runner_cfg)

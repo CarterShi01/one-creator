@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""runner/hitl.py — 把 ACP 的待人请求**交给大脑**投影,不在这里拼格式。
+"""oc_runner/hitl.py — 把 ACP 的待人请求**交给大脑**投影,不在这里拼格式。
 
 ## 为什么这个文件比改造前薄得多
 
@@ -89,4 +89,5 @@ def project(mcp, card, request):
         "source": request.get("source"),
         "request_id": request.get("request_id"),
         "resume": request.get("resume"),
+        "runner_id": card.get("_runner_id"),
     })

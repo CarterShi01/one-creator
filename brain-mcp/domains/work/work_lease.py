@@ -201,6 +201,46 @@ def split_and_acquire_multi(cards, holder=None, default_board=None):
     return fresh_all, leased_all
 
 
+def prioritize_owned_multi(cards, holder=None, default_board=None):
+    """Put this holder's still-live leases first without acquiring anything.
+
+    Capacity slicing happens before ``split_and_acquire_multi``.  After a Runner
+    restart, an already-running external execution must therefore be moved ahead
+    of new candidates *before* that slice, or a busy queue can starve recovery
+    while the Runner keeps claiming unrelated new Cards.
+
+    This helper is only ordering, never authority.  A later acquire/verify still
+    performs the real fenced decision.  On read failure we preserve input order;
+    the acquiring call remains fail-closed independently.
+    """
+    ordered = list(cards or [])
+    try:
+        me = holder_key(holder)
+        if me == "?" or not ordered:
+            return ordered
+        now = time.time()
+        owned = set()
+        with _conn() as conn:
+            for card in ordered:
+                board = str((card or {}).get("board") or default_board or "")
+                card_id = str((card or {}).get("id") or "")
+                if not card_id:
+                    continue
+                row = conn.execute(
+                    "SELECT 1 FROM work_lease WHERE board=? AND card_id=?"
+                    " AND holder=? AND expires_at>=?",
+                    (board, card_id, me, now)).fetchone()
+                if row is not None:
+                    owned.add((board, card_id))
+        return sorted(
+            ordered,
+            key=lambda card: 0 if (
+                str((card or {}).get("board") or default_board or ""),
+                str((card or {}).get("id") or "")) in owned else 1)
+    except Exception:  # noqa: BLE001 -- ordering hint only; acquire remains fail-closed
+        return ordered
+
+
 # ── 权威 claim(S3-2,2026-08-11)────────────────────────────────────────────────
 #
 # 上面的 `split_and_acquire` 是**呈现层**原语:它回答"work_next 该把哪些卡端给这只手",
@@ -294,6 +334,42 @@ def verify(board, card_id, holder, run_id):
                     "reason": "run 已被取代(租约上是 %s,你带的是 %s)" % (row["run_id"], run_id)}
         return {"ok": True, "reason": "held"}
     except Exception as exc:  # noqa: BLE001 — fail-closed:租约层不可用 → 不许写
+        return {"ok": False, "reason": "租约不可用(%s)" % type(exc).__name__}
+
+
+def renew(board, card_id, holder, run_id):
+    """Explicit heartbeat for a running execution.
+
+    Renewal is intentionally separate from :func:`verify`: only an active
+    Runner heartbeat may extend TTL.  Holder and run_id must both match, so a
+    stale process cannot keep a reclaimed Card alive.
+    """
+    try:
+        now = time.time()
+        me = holder_key(holder)
+        board_key = str(board or "")
+        with _conn() as conn:
+            with oc_store.txn(conn):
+                row = conn.execute(
+                    "SELECT holder, run_id, expires_at FROM work_lease"
+                    " WHERE board=? AND card_id=?", (board_key, card_id)).fetchone()
+                if row is None:
+                    return {"ok": False, "reason": "无租约(未领取或已过期)"}
+                if float(row["expires_at"] or 0) < now:
+                    return {"ok": False, "reason": "租约已过期"}
+                if me == "?" or row["holder"] != me:
+                    return {"ok": False, "reason": "租约由 %s 持有" % row["holder"]}
+                if str(row["run_id"]) != str(run_id):
+                    return {"ok": False,
+                            "reason": "run 已被取代(租约上是 %s,你带的是 %s)" %
+                                      (row["run_id"], run_id)}
+                expires_at = now + TTL
+                conn.execute(
+                    "UPDATE work_lease SET acquired_at=?, expires_at=?"
+                    " WHERE board=? AND card_id=?", (now, expires_at, board_key, card_id))
+        return {"ok": True, "reason": "renewed", "expires_in_s": TTL,
+                "expires_at": expires_at}
+    except Exception as exc:  # noqa: BLE001 -- heartbeat failure must not grant a lease
         return {"ok": False, "reason": "租约不可用(%s)" % type(exc).__name__}
 
 

@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""runner/mcp_client.py — 手侧最小 MCP over HTTP 客户端(stdlib only,ADR 0094 / brief §3)。
+"""oc_runner/mcp_client.py — 手侧最小 MCP over HTTP 客户端(stdlib only,ADR 0094 / brief §3)。
 
 不引入 `mcp` 包:runner 只需要 initialize → tools/call 这一小段协议,拖一整个 SDK 换一次
 握手不值得(还得给远端手多装一个依赖)。JSON-RPC 2.0 over streamable HTTP ——
@@ -32,6 +32,7 @@ class McpClient:
     SESSION_HEADER = "mcp-session-id"
 
     def __init__(self, base_url, token=None, *, timeout=30, client_name="oc-runner"):
+        self.base_url = base_url.rstrip("/")
         self.endpoint = base_url.rstrip("/") + "/mcp"
         self.token = token
         self.timeout = timeout
@@ -39,6 +40,11 @@ class McpClient:
         self._session_id = None
         self._initialized = False
         self._next_id = 1
+
+    def clone(self, suffix="worker"):
+        """Create an independent MCP session for another worker thread."""
+        return type(self)(self.base_url, self.token, timeout=self.timeout,
+                          client_name="%s-%s" % (self.client_name, suffix))
 
     def _headers(self):
         h = {

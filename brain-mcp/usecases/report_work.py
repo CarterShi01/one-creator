@@ -19,6 +19,7 @@ import os
 import kanban_tools as K
 import pending as PENDING
 import principal_ctx as PC
+import runner_execution as RUNNER_EXECUTION
 import viewer as VIEWER
 
 # 手报了 done 却没回传任何交接时,写进卡 result 的占位符(→ 成为下游子卡的 parent-handoff)。
@@ -32,13 +33,14 @@ MISSING_HANDOFF = (
 TERMINAL = {"done", "blocked", "failed"}
 
 
-def _holder(viewer):
+def _holder(viewer, hand=None):
     """本次调用者的 holder。**形状必须与 `pull_next` 那边逐字相同** ——
     `work_lease.holder_key()` 拿 `user/hand` 两段算 key,两处对不上就会把同一个人
     判成两个持有者,于是手自己领的卡自己写不进去。"""
     if not viewer:
         return None
-    return {"user": viewer, "hand": os.environ.get("OC_HAND_LABEL") or "?"}
+    return {"user": viewer, "hand": str(hand or "").strip()
+            or os.environ.get("OC_HAND_LABEL") or "?"}
 
 
 async def _flag_missing_handoff(io, task_id, run_id, board):
@@ -60,7 +62,7 @@ async def _flag_missing_handoff(io, task_id, run_id, board):
 async def signal(io, scope_visible, task_id, run_id, sig, result=None, summary=None,
                  reason=None, question=None, options=None, kind=None, source=None,
                  request_id=None, resume=None, tool_call=None, project=None, board=None,
-                 ctx=None):
+                 runner_id=None, ctx=None):
     sc, err = await scope_visible(io, ctx, project, board, "work_signal")
     if err:
         return err
@@ -88,7 +90,7 @@ async def signal(io, scope_visible, task_id, run_id, sig, result=None, summary=N
     if sig in TERMINAL and isinstance(r, dict) and not r.get("error"):
         # 与 pull_next 同走 viewer 三档规则：本地/tailnet 无请求头时使用部署 principal，
         # 公网匿名仍为 None 并在前置 scope 闸拒绝。两侧 holder 必须逐字相同。
-        holder = _holder(VIEWER.resolve())
+        holder = _holder(VIEWER.resolve(), runner_id)
         if sig == "done":
             handoff, summary_out = result, summary
             if not str(result or "").strip() and not str(summary or "").strip():
@@ -113,6 +115,19 @@ async def signal(io, scope_visible, task_id, run_id, sig, result=None, summary=N
                 r["ok"] = False
                 r["stale"] = term.get("stale", True)
                 r["reason"] = term.get("reason") or term.get("error")
+            elif runner_id:
+                # Runner wrote terminal_outcome before calling us so a transport
+                # failure can retry delivery without repeating external side
+                # effects.  The Card terminal is now accepted; clear only that
+                # retry marker (exact owner/Runner/run fenced) so a future manual
+                # reopen cannot replay an old result.  Card completion already
+                # succeeded, therefore cleanup is deliberately best-effort.
+                try:
+                    await io(RUNNER_EXECUTION.acknowledge_terminal,
+                             sc["board"], task_id, VIEWER.resolve(),
+                             str(runner_id), run_id)
+                except Exception:  # noqa: BLE001
+                    pass
 
     if asked and isinstance(r, dict):
         r = dict(r)

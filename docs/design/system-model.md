@@ -2,10 +2,10 @@
 doc: design
 title: "OC 系统模型 — 四层依赖 · 六根功能轴 · 两根工作轴 · 四根执行轴"
 status: current
-summary: "OC 同时用四层依赖（接入体验→Brain 控制→领域公民→Storage 托管）、六根功能轴（声明/上下文/控制/命令/存储/治理）、两根工作轴（业务/执行）和四根执行轴（Role/Engine/Hand/A2A）描述系统；这些模型正交。Hermes 是常驻 Hand，Backlog+oc.db 是本地执行 authority，Storage 统一地址与恢复而不成为业务公民。"
+summary: "OC 同时用四层依赖、六根功能轴、两根工作轴和四根执行轴描述系统。Hermes 是常驻 Hand，顶层 Runner 是 hand-neutral 的自动执行 Supervisor，Backlog+oc.db 仍是本地执行 authority，Storage 只统一 custody。"
 canon: system-axes
 adrs: ["0113", "0112", "0110", "0102", "0009", "0010", "0021", "0033", "0034", "0079", "0080", "0081", "0083", "0097", "0098", "0099", "0100", "0101", "0035"]
-last_reconciled: "2026-08-11"
+last_reconciled: "2026-08-12"
 ---
 
 # OC 系统模型
@@ -137,7 +137,7 @@ Storage 的治理者是 system/infra 运维角色，工具在 `storage/storage-o
 
 ```text
 业务轴：Area → Goal → Project → WorkItem → Artifact / Record
-执行轴：WorkItem.root_card_ref → Backlog Card DAG → Lease/Run Event → Worker Lane
+执行轴：WorkItem.root_card_ref → Backlog Card DAG → Lease/Run Event → Runner/Worker Lane
 ```
 
 | 对象 | Authority | 回答 |
@@ -148,6 +148,7 @@ Storage 的治理者是 system/infra 运维角色，工具在 `storage/storage-o
 | Work Unit | Storage `work.unit` | 该 WorkItem 的 Context、Backlog、报告与产出 |
 | Card/DAG | Backlog markdown | 哪个 Role 做哪一步、依赖如何解锁 |
 | Lease/Run Event | `oc.db.work_lease/run_event` | 谁在飞、一次尝试发生了什么 |
+| Runner Execution | `oc.db.runner_execution` | 外部 live run 的恢复句柄/cursor；不是第二套 Task 状态 |
 | Artifact | Work Unit Artifact Index | 被正式接受的逻辑交付物 |
 | Record | `oc.db.record` | 发生了什么、证据在哪里 |
 
@@ -165,12 +166,17 @@ Storage 的治理者是 system/infra 运维角色，工具在 `storage/storage-o
 跨 Role、跨 Engine 都不自动等于 A2A。本地 Backlog/lease 持 authority 时，Hermes/CC/Codex 都只是
 worker lane；只有远端真正拥有独立 Task authority 才经 agentgateway 映射 A2A。
 
+顶层 `runner/` 不是第五根执行轴：它是在已有 Role/Engine/Hand 三轴上执行确定性
+领取、续租、并发、取消和恢复的 Supervisor。Driver 把 Hermes/Claude Code/Codex 的程序化接口
+编译成同一 outcome，但不拥有 Card 终态。
+
 ## 5. Brain MCP 的位置
 
 Brain MCP 负责：
 
 - principal/role 认证、能力面、owner/visibility 数据闸；
 - WorkItem、Context、Memory、Desk、Card/lease 等领域用例；
+- 自动 Runner 的`mode-a`/归属/租约 fencing 与 durable execution checkpoint；
 - 跨域 mutation 次序、审计与补偿；
 - Cockpit read model 与有限动作闭集；
 - Provider cron/gateway 的声明式 adapter；
@@ -205,6 +211,7 @@ python3 architecture/architecture-ops/validate_model.py
 5. Storage 根统一位置，不统一介质/scope，也不成为业务母域。
 6. Ref 稳定且不含物理位置；所有地址经 Catalog。
 7. Provider 删除后 OC 业务 authority 仍应可用。
+8. Runner 崩溃或 Driver 替换不能改变 Card/lease authority；恢复只依赖 Brain checkpoint 与当前 run-id。
 
 ## 8. 相邻章节
 
@@ -217,6 +224,7 @@ python3 architecture/architecture-ops/validate_model.py
 | WorkItem/Execution | [`workitem-execution.md`](workitem-execution.md) · [`execution-model.md`](execution-model.md) |
 | Team/Hand | [`team-meta-model.md`](team-meta-model.md) |
 | Infra | [`system-topology.md`](system-topology.md) |
+| Runner | [`automation-runner.md`](automation-runner.md) |
 
 ---
 *维护：顶层层次、轴、authority 或公民集合变化时就地更新本章并刷新 `last_reconciled`。*

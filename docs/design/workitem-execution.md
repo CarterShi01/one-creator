@@ -150,6 +150,11 @@ WorkItem 内的通信边闭集为：
 Agent 只是执行 leaf，结果经同一 signal/lease guard 回写。只有外部系统真正拥有独立 Task authority 时，
 才在 agentgateway 边界按需映射 A2A。
 
+Worker Lane的源码归属、分发位置与凭证位置是三件事：通用Runner Core已归顶层`runner/`，仍由
+`oc run`/Team bundle分发到用户选择的机器，并只复用该机自己的Hermes/CC/Codex登录态。移动源码不得
+改变Brain的Card/lease协议，也不得把手侧凭证带入Brain或bundle；详见
+[`automation-runner.md`](automation-runner.md) §1.3。
+
 ## 8. Workflow 与规划
 
 Workflow Definition 只生成 Card DAG，不持有第二套 runtime 状态。规划者产出结构化 children/dependency，
@@ -193,6 +198,7 @@ Backlog browser。Hermes WebUI 可继续作为 Hermes 原生交互面，但不�
 | 想知道 | 去哪 |
 |---|---|
 | Card 领取、signal 与各 Hand lane | [`execution-model.md`](execution-model.md) |
+| Resident 产活、通用 Runner Core、ACP Driver 与多任务恢复 | [`automation-runner.md`](automation-runner.md) |
 | Card 的输入源 | [`card-sources.md`](card-sources.md) |
 | Storage Work Unit、备份与 activation | [`storage-plane.md`](storage-plane.md) |
 | SQLite schema/lease/export | [`runtime-storage-plane.md`](runtime-storage-plane.md) |
