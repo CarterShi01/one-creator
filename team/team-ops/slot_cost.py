@@ -1,22 +1,24 @@
 #!/usr/bin/env python3
-"""C0 三个槽的常驻成本(ADR 0100 ③ · context-layers.md §2.1 · brief §5)。
+"""The resident cost of the three C0 slots.
 
-**「OC 在每只手上的常驻成本」= 三个槽的字节和。这个数在槽被声明之前算不出来。**
-槽声明住 `context/core/context-slots.yaml`(ADR 0101 自 execution/ 迁入;
-2026-08-10 ADR 0105 · B-3 自 `context/domain.yaml` 搬来 —— 它原本住在会被生成器
-覆盖的那个文件里)。本脚本只负责把它量出来。
+OC's resident cost on each hand is the byte sum of the three slots, a number
+uncomputable until the slots are declared. Slot declarations live in
+`context/core/context-slots.yaml`. This script only measures it.
 
-★ **不设 CI 门**(创始人裁决 2026-08-08):可读出、可审计,但不拦每一次改 `CLAUDE.md`。
-  故本脚本**恒返回 0**,除非声明本身缺失(那是声明缺陷,不是成本超标)。
+No CI gate: readable and auditable, but it does not block every CLAUDE.md edit.
+So this script always exits 0, unless a declaration itself is missing — a
+declaration defect, not a cost overrun.
 
-★ 量不到的一律打 `N/A(原因)`,**不打 0**。0 和「没量到」在成本表里是两件相反的事,
-  混在一起会让常驻成本看起来凭空变小 —— 这正是本仓反复吃过亏的静默默认。
+Whatever cannot be measured is marked `N/A(reason)`, never 0. Those are opposite
+things in a cost table, and conflating them makes resident cost look smaller than
+it is — a silent default this repo has been burned by before.
 
-用法:
-  python3 context/context-ops/slot_cost.py            # 量本机这只手
-  python3 context/context-ops/slot_cost.py --json     # 机读
+Usage:
+  python3 context/context-ops/slot_cost.py
+  python3 context/context-ops/slot_cost.py --json
 
-⚠️ brief §0.3:开发机只能测**本机这只手**;每只手各测一次要在核心机跑(§9 交接 A)。
+A dev machine can only measure the hand running on it; measuring every hand needs
+the core machine.
 """
 
 import fnmatch
@@ -35,8 +37,9 @@ import yaml  # noqa: E402
 
 _MANIFEST = os.path.join(REPO_ROOT, "context", "core", "context-slots.yaml")
 
-# brief §5.3 的纪律:harness 已经在 payload 的 System Prompt 里投 gitStatus,
-# slot.resident 再投一遍 = 白烧常驻预算,而今天没有任何东西在看这件事。
+# The harness already injects gitStatus into the system prompt; slot.resident
+# injecting it again wastes resident budget for no reason, and nothing currently
+# checks for that duplication.
 _REPO_STATE_MARKERS = ("git status", "gitStatus", "当前分支", "Current branch",
                        "最近 commit", "Recent commits", "git log")
 
@@ -48,9 +51,10 @@ def _slots():
 
 
 def _expand(spec):
-    """`measure` 里一条声明 → 实际文件列表。支持 `$HOME` / `$HERMES_HOME` 与通配。"""
+    """One declaration in `measure` → the actual list of files. Supports `$HOME` /
+    `$HERMES_HOME` and globs."""
     text = os.path.expandvars(os.path.expanduser(spec))
-    if "$" in text:                       # 环境变量没设 —— 不是 0,是量不到
+    if "$" in text:                       # an unset environment variable is unmeasurable, not zero
         return None, "%s 未设" % spec.split("/")[0]
     if not os.path.isabs(text):
         text = os.path.join(REPO_ROOT, text)
@@ -60,10 +64,11 @@ def _expand(spec):
 
 
 def _skill_catalog_bytes(paths):
-    """Skill 只算 `name` + `description`,**正文不加载** —— harness 对 Skill 就是这么做的。
+    """Only `name` + `description` count for a Skill, never the body — that is exactly
+    how the harness treats a Skill.
 
-    这不是估算取巧:它就是 C0 里真实占的那部分(context-layers.md §2.1 的槽 1),
-    整篇算进去会把常驻成本报高一个数量级。
+    Not a shortcut estimate: this really is what occupies the resident slot, and
+    counting the full body would report cost an order of magnitude too high.
     """
     total, counted, unreadable = 0, 0, []
     for path in paths:
@@ -84,12 +89,11 @@ def _skill_catalog_bytes(paths):
 
 
 def _tool_catalog_bytes(paths):
-    """MCP 工具只算**名字 + description**,不算源码。
+    """Only name plus description count for an MCP tool, never source code.
 
-    与 Skill 那半同理:进 payload 的是名录,不是正文。此前这里按文件大小算,
-    把 `*_api.py` 的源码字节全算进了常驻成本 —— 报高一个数量级,而且方向是错的
-    (改一行实现会让「常驻成本」跳,可它一个字节都没进 payload)。
-    FastMCP 的 description 取自函数 docstring(`@mcp.tool()` 无 description= 参数)。
+    The same reasoning as Skill: what enters the payload is the directory listing,
+    not the body. Counting by file size once made a one-line implementation change
+    move "resident cost" while contributing zero bytes to the actual payload.
     """
     import ast                                     # noqa: PLC0415
 
@@ -125,7 +129,7 @@ def _plain_bytes(paths):
 
 
 def _resident_discipline(paths):
-    """§5.3:slot.resident 不得重复投 repo 状态。**warning 不阻塞。**"""
+    """`slot.resident` must not duplicate repo status injection. A warning, not a block."""
     hits = []
     for path in paths:
         try:
@@ -163,10 +167,9 @@ def measure():
         if not paths:
             out.append(row)
             continue
-        # 三种量法,按「进 payload 的到底是什么」分,不按文件类型分:
-        #   SKILL.md   → 只算 name + description(正文不加载)
-        #   *_api.py   → 只算 @mcp.tool 的名字 + docstring(源码不进 payload)
-        #   其余       → 全文进 payload,按文件大小算
+        # Three measurement rules, split by what actually enters the payload, not by
+        #   file type: SKILL.md counts only name + description, *_api.py counts only
+        #   each @mcp.tool's name + docstring, everything else counts full file size.
         skills = [p for p in paths if fnmatch.fnmatch(os.path.basename(p), "SKILL.md")]
         tools = [p for p in paths if p not in skills and p.endswith("_api.py")]
         others = [p for p in paths if p not in skills and p not in tools]

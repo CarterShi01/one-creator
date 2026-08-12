@@ -1,17 +1,19 @@
 #!/usr/bin/env python3
-"""materialize.py — (kind×hand) 物化器(ADR 0045 P4 / capability-materialization §5)。
+"""The (kind × hand) materializer.
 
-分工:ruler 投【标准件】内容原子(skill/mcp/rules);**本器管 ruler 投不了的【个性化 kind】真物化**——
-  · cc-plugin → `claude plugin marketplace add` + `claude plugin install`(纯 CLI,无 LLM,**不走成本门**)
-  · cc-workflow → 待真资源出现再加一格(不预建空 kind;ADR 0045/团队精简范式)
+Division of labour: ruler projects standard content atoms (skill/mcp/rules); this
+materializer handles real materialization for the hand-specific kinds ruler
+cannot project — cc-plugin through `claude plugin marketplace add` plus
+`claude plugin install`, pure CLI, no LLM, no cost gate.
 
-**单一真相**:install-team(批量)、self_supplement(projector)、未来 per-enable 三处共用 `plan_cc_plugins`,
-不再各自内联重复(取代原 install-team.sh 内联 python)。计划(plan)与执行(apply)分离:plan 纯函数可单测、
-apply 真跑 CLI(零计费)。
+Single source: the batch installer, the projector's self_supplement, and any
+future per-enable path all share `plan_cc_plugins` instead of each inlining the
+same logic. Plan and apply are separate: plan is a pure, unit-testable function,
+apply really runs the CLI.
 
 CLI:
-  python3 materialize.py --emit-install-team <resources.json> <capability catalog>  # 印 MARKETPLACE/INSTALL/SKILLKIT 行(install-team.sh 消费)
-  python3 materialize.py --apply <resources.json> <capability catalog> <config_dir> # 真跑 claude plugin ... 到 config_dir
+  python3 materialize.py --emit-install-team <resources.json> <catalog>   # print bash lines
+  python3 materialize.py --apply <resources.json> <catalog> <config_dir>  # really run claude plugin ...
   python3 materialize.py --selftest
 """
 import json
@@ -22,7 +24,7 @@ import sys
 import yaml
 
 HERE = os.path.dirname(os.path.abspath(__file__))
-TEAM = HERE                                            # 向上找 team/(深度无关)
+TEAM = HERE                                            # walk up to team/, depth-independent
 while os.path.basename(TEAM) != "team" and TEAM != os.path.dirname(TEAM):
     TEAM = os.path.dirname(TEAM)
 REPO = os.path.dirname(TEAM)
@@ -30,21 +32,24 @@ RESOURCES = os.path.join(REPO, "capability", "core", "catalog.yaml")
 
 
 def load_marketplaces(resources_yaml=None):
-    """cc-plugin 装源目录(OC 别名 → {type, repo, name?})。ADR 0047:marketplace 是 Claude Code 专属机制,
-    住 hands.yaml 的 claude-code 条目(不在通用 capability catalog 顶层)。"""
-    p = os.path.join(TEAM, "core", "hands.yaml")   # ADR 0055:hands.yaml 迁 core/(声明层)
+    """cc-plugin install sources (OC alias → {type, repo, name?}). A marketplace is a
+    Claude Code-specific mechanism and lives in hands.yaml's claude-code entry, not
+    in the general capability catalog."""
+    p = os.path.join(TEAM, "core", "hands.yaml")   # hands.yaml lives in core/, the declaration layer
     d = yaml.safe_load(open(p, encoding="utf-8")) or {}
     return ((d.get("hands") or {}).get("claude-code") or {}).get("marketplaces", {}) or {}
 
 
 def plan_cc_plugins(plugin_names, marketplaces):
-    """cc-plugin 名单 + marketplace 目录 → {marketplace_add:[repo], install:[spec], skillkit:[repo]}。
-    = 原 install-team.sh 内联逻辑的单一真相提取(行为逐字一致)。纯函数,不碰网络/磁盘。"""
+    """A cc-plugin list plus the marketplace directory →
+    {marketplace_add:[repo], install:[spec], skillkit:[repo]}. A pure function
+    that touches neither network nor disk."""
     adds, installs, skillkit, seen = [], [], [], set()
     for entry in plugin_names or []:
         mkt, plugin = (entry.split("/", 1) + [None])[:2] if "/" in entry else (entry, None)
         if mkt == "official":
-            # 官方源理论上"自动可用",但实测部分 CC 版本不自动注册 → 显式 add anthropics/claude-plugins-official
+            # the official source is supposed to be automatically available, but some
+            # versions do not register it, so add it explicitly
             if "official" not in seen:
                 adds.append("anthropics/claude-plugins-official"); seen.add("official")
             if plugin:
@@ -52,7 +57,7 @@ def plan_cc_plugins(plugin_names, marketplaces):
             continue
         spec = marketplaces.get(mkt, {})
         if spec.get("type") == "github":
-            market = spec.get("name", mkt)   # 实际注册名(claude plugin add 后的名),非 OC 别名
+            market = spec.get("name", mkt)   # the name it actually registers under, not the OC alias
             if mkt not in seen:
                 adds.append(spec["repo"]); seen.add(mkt)
             if plugin:
@@ -62,25 +67,27 @@ def plan_cc_plugins(plugin_names, marketplaces):
     return {"marketplace_add": adds, "install": installs, "skillkit": skillkit}
 
 
-# ── (kind × hand) 派发表(ADR 0045 §4 根因:物化缺这一层按 kind 派发)──
-# 今天只 cc-plugin × claude-code 一格落地;cc-workflow / codex-* 出现真资源时各加一行。
+# ── The (kind × hand) dispatch table ──────────────────────────────────────
+# Only cc-plugin × claude-code has a real entry today; others are added when a
+# real resource for them appears.
 def materialize_plan(resources, engine, marketplaces):
-    """ruler 投不了的个性化 kind 的物化计划,按 (kind × hand) 派发。
-    resources = 压平资源 {cc-plugin:[...], ...};engine = 执行手键(claude-code/codex)。
-    返回 {kind: plan};空 = 无个性化资源 / 该手无对应物化器。"""
+    """The materialization plan for hand-specific kinds ruler cannot project,
+    dispatched by (kind × hand). Returns {kind: plan}; empty means no such
+    resources, or that hand has no materializer for them."""
     plan = {}
     if engine == "claude-code":
         cc = resources.get("cc-plugin") or []
         if cc:
             plan["cc-plugin"] = plan_cc_plugins(cc, marketplaces)
-    # codex / cc-workflow:待真资源 + 该手的物化器(不预建)
+    # other kinds get an entry only once a real resource and a materializer for
+    # that hand both exist
     return plan
 
 
 def apply_cc_plugins(plan, config_dir):
-    """真跑 cc-plugin 物化到 config_dir(CLAUDE_CONFIG_DIR):marketplace add + plugin install。
-    纯 CLI(git clone + 写 config),**无 LLM、不走 cc-headless-guard 成本门、零计费**。
-    返回 {marketplace_add:[{repo,rc}], install:[{spec,rc,err}], skillkit:[repo]}。"""
+    """Really materialize cc-plugins into config_dir: marketplace add plus plugin
+    install. Pure CLI (git clone plus writing config), no LLM, no cost gate.
+    Returns {marketplace_add:[{repo,rc}], install:[{spec,rc,err}], skillkit:[repo]}."""
     env = {**os.environ, "CLAUDE_CONFIG_DIR": config_dir}
     out = {"marketplace_add": [], "install": [], "skillkit": list(plan.get("skillkit", []))}
     for repo in plan.get("marketplace_add", []):
@@ -96,8 +103,7 @@ def apply_cc_plugins(plan, config_dir):
 
 
 def _emit_install_team(res_json, res_yaml):
-    """印 install-team.sh bash 消费的命令行(MARKETPLACE/INSTALL/SKILLKIT)——
-    复数键 'plugins'(P3 保留的集合键)持 cc-plugin 名单。"""
+    """Print the command lines the installer's bash consumes."""
     plugs = (json.load(open(res_json, encoding="utf-8")) or {}).get("plugins", []) or []
     plan = plan_cc_plugins(plugs, load_marketplaces(res_yaml))
     for repo in plan["marketplace_add"]:
@@ -112,7 +118,7 @@ def _selftest():
     mkts = {"superpowers": {"type": "github", "repo": "obra/superpowers", "name": "superpowers"},
             "anthropics-skills": {"type": "github", "repo": "anthropics/skills", "name": "anthropics-skills"},
             "marketingskills": {"type": "skillkit", "repo": "coreyhaines31/marketingskills"}}
-    # official(自动注册名)+ github(别名→实际注册名)+ skillkit
+    # the official source's registered name, plus github alias→real name, plus skillkit
     p = plan_cc_plugins(["official/commit-commands", "superpowers/superpowers",
                          "anthropics-skills/document-skills", "marketingskills"], mkts)
     ok = True
@@ -127,7 +133,7 @@ def _selftest():
     chk("github install spec=plugin@注册名(不带 mkt 前缀)", "superpowers@superpowers" in p["install"])
     chk("marketplace 去重(seen)", p["marketplace_add"].count("anthropics/claude-plugins-official") == 1)
     chk("skillkit 分流", "coreyhaines31/marketingskills" in p["skillkit"])
-    # (kind×hand) 派发:非 cc 手 / 无 cc-plugin → 空
+    # (kind×hand) dispatch: a non-CC hand or no cc-plugin resources yields empty
     chk("materialize_plan codex 手 → 空(无 cc-plugin 物化器)", materialize_plan({"cc-plugin": ["x"]}, "codex", mkts) == {})
     chk("materialize_plan cc 手无 cc-plugin → 空", materialize_plan({"cc-plugin": []}, "claude-code", mkts) == {})
     chk("materialize_plan cc 手有 cc-plugin → 出 cc-plugin 计划",

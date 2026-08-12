@@ -1,27 +1,27 @@
 #!/usr/bin/env python3
-"""learning_report.py — 学习周报(ADR 0056:漏斗 + 复利榜 + curator 代谢 + 健康)。
+"""The weekly learning report.
 
-学习环(reflux v2,ADR 0021)的转速表:引擎在跑没跑、跑出了什么、promote 出去的 skill 有没有
-真被用 —— 一份 md 回答。数据全部来自既有账本/文件,零 LLM:
-  漏斗   oc_usage 账本的 FUNNEL_KINDS 事件(learn_deposit/reflect_run/skill_candidate/skill_promoted)
-  复利榜 team/core/skills/ 里 metadata.oc.from 标记的"学来的 skill" × 账本 kind=skill 激活数
-         (CC 侧 otel skill_activated + 脑侧 hermes_usage_scrape 同 kind 汇流)
-  代谢   原生 skills/.usage.json 的 state/pinned(curator 治理的落点,复用 hermes_usage_scrape)
-  健康   reflect_run 最近成功年龄 · pending 队列最老条目年龄
+A tachometer for the learning loop: whether the engine ran, what it produced, and
+whether promoted skills are actually used, all in one document. Every number
+comes from existing ledgers and files; no LLM.
 
-Storage 异机 Git/snapshot 备份由 Storage Doctor 独立负责；真实接线已按创始人决定延期，
-见 docs/TODO.md。学习周报不再拿已退役的 Provider Home Git commit 冒充备份健康。
+  funnel      the ledger's funnel events
+  leaderboard "learned" skills (marked in metadata) times ledger activation counts
+  metabolism  the native usage.json state/pinned, the curator's governance surface
+  health      the age of reflect_run's last success and the oldest pending entry
 
-北极星:近 30 天被激活的已 promote skill / 全部已 promote skill。
+Off-machine Git/snapshot backup is owned separately by Storage Doctor; real wiring
+is deferred per the founder's decision. This report no longer treats a retired
+provider-home git commit as backup health.
 
-用法:
-  learning_report.py                    # 打印本周报告(stdout)
-  learning_report.py --deliver          # 另写 notebook(<notebook>/reports/)+ 飞书通知(lark_notify)
-  learning_report.py --days 14          # 窗口天数(默认 7)
+North star: promoted skills activated in the last 30 days over all promoted
+skills.
+
+Usage:
+  learning_report.py                    # print this week's report
+  learning_report.py --deliver          # also write to notebook and notify
+  learning_report.py --days 14          # window size, default 7
   learning_report.py --selftest
-周 cron(agent 容器,先扫脑侧激活再出报):
-  python3 /one-creator/team/team-ops/usage/hermes_usage_scrape.py && \
-  python3 /one-creator/team/team-ops/learning_report.py --deliver
 """
 import json
 import os
@@ -33,7 +33,7 @@ import time
 HERE = os.path.dirname(os.path.abspath(__file__))
 _TEAM = os.path.dirname(HERE)
 _REPO = os.path.dirname(_TEAM)
-sys.path.insert(0, _TEAM)   # ADR 0055:走 materialize 公共门
+sys.path.insert(0, _TEAM)   # through materialize's public gate
 sys.path.insert(0, os.path.join(HERE, "usage"))
 from materialize import api  # noqa: E402
 import hermes_usage_scrape as HUS  # noqa: E402
@@ -43,11 +43,11 @@ oc_paths = api.paths
 DAY = 86400
 
 
-# ── 数据采集(每段 fail-soft:拿不到就标 n/a,报告永不因某段缺数而挂)───────────────────
+# ── Data collection: fail-soft per section, marking n/a rather than crashing ──
 
 
 def funnel(now, days, ledger=None, home=None):
-    """账本漏斗事件 → 本窗口计数 + reflect 健康。"""
+    """Ledger funnel events → counts for this window plus reflect health."""
     evs = oc_usage.read_events(path=ledger, kinds=oc_usage.FUNNEL_KINDS)
     win = [e for e in evs if e.get("ts", 0) >= now - days * DAY]
     deposits = [e for e in win if e["kind"] == "learn_deposit"]
@@ -70,7 +70,7 @@ def funnel(now, days, ledger=None, home=None):
 
 
 def learned_skills(team_dir=None):
-    """资源中心里"学来的" skill(metadata.oc.from ∈ session/candidate/reverse-import)→ {name: from}。"""
+    """"Learned" skills in the resource center → {name: from}."""
     d = os.path.join(team_dir or os.path.join(_REPO, "team"), "core", "skills")
     out = {}
     if not os.path.isdir(d):
@@ -90,8 +90,9 @@ def learned_skills(team_dir=None):
 
 
 def compounding(now, promoted, ledger=None, home=None):
-    """复利榜:每个学来的 skill 的激活数(总/窗口)+ 北极星(30 天激活率)。
-    激活 = 账本 kind=skill 事件(CC otel + hermes adapter 汇流),失败 outcome 不计。"""
+    """The leaderboard: each learned skill's activation count (total and windowed) plus
+    the 30-day north star. Activation is a ledger kind=skill event; a failed
+    outcome does not count."""
     evs = [e for e in oc_usage.read_events(path=ledger, kinds={"skill"})
            if e.get("outcome") not in oc_usage.FAIL_OUTCOMES]
     rows = []
@@ -107,7 +108,8 @@ def compounding(now, promoted, ledger=None, home=None):
 
 
 def curator_metabolism(home):
-    """原生 .usage.json 的 state/pinned 聚合(curator 治理的可见面)。"""
+    """The aggregated state/pinned from the native usage.json, the curator's governed
+    surface."""
     states, pinned = {}, 0
     for skills in HUS.usage_entries(home).values():
         for entry in skills.values():
@@ -121,7 +123,7 @@ _STAMP = re.compile(r"^- \((\d{4}-\d{2}-\d{2} \d{2}:\d{2})\)")
 
 
 def pending_oldest_ts(path=None):
-    """pending 队列最老条目的 ts；``path`` 仅供隔离测试注入。"""
+    """The oldest pending entry's timestamp; `path` is for isolated test injection only."""
     p = path or oc_paths.reflux_pending()
     if not os.path.isfile(p):
         return None
@@ -135,7 +137,7 @@ def pending_oldest_ts(path=None):
     return None
 
 
-# ── 报告 ─────────────────────────────────────────────────────────────────────
+# ── Report ──────────────────────────────────────────────────────────────────
 
 
 def _age(now, ts):
@@ -189,7 +191,7 @@ def build_report(now=None, days=7, home=None, ledger=None, team_dir=None, pendin
 
 
 def deliver(text, home=None):
-    """写 notebook(<notebook>/reports/)+ 飞书摘要。两路各自 best-effort。"""
+    """Write to notebook plus a chat summary; each path is best effort."""
     out = {}
     nb = os.environ.get("OC_NOTEBOOK_DIR") or (
         "/notebook" if os.path.isdir("/notebook") else os.path.join(_REPO, "notebook"))
@@ -226,7 +228,7 @@ def _selftest():
     home = tempfile.mkdtemp()
     team = tempfile.mkdtemp()
     led = os.path.join(tempfile.mkdtemp(), "u.jsonl")
-    # 账本:漏斗事件 + 激活事件
+    # ledger: funnel events plus activation events
     oc_usage.record("one-creator", kind="learn_deposit", hand="dev", ts=now - DAY, path=led)
     oc_usage.record("one-creator", kind="learn_deposit", hand="qa", ts=now - 2 * DAY, path=led)
     oc_usage.record("weekly-reflect", kind="reflect_run", outcome="ok", ts=now - 3 * DAY, path=led)
@@ -234,14 +236,14 @@ def _selftest():
     oc_usage.record("my-skill", kind="skill_promoted", outcome="candidate", ts=now - 2 * DAY, path=led)
     oc_usage.record("my-skill", kind="skill", hand="hermes", count=3, ts=now - DAY, path=led)
     oc_usage.record("dead-skill", kind="skill_promoted", outcome="session", ts=now - 40 * DAY, path=led)
-    # 资源中心:两个学来的 skill
+    # resource center: two learned skills
     os.makedirs(os.path.join(team, "core", "skills"))
     for n, src in (("my-skill", "candidate"), ("dead-skill", "session")):
         open(os.path.join(team, "core", "skills", f"{n}.md"), "w").write(
             f"---\nname: {n}\nmetadata:\n  oc:\n    from: {src}\n---\nbody\n")
     open(os.path.join(team, "core", "skills", "hand-written.md"), "w").write(
-        "---\nname: hand-written\n---\nbody\n")   # 无 oc.from → 非学来的,不进复利榜
-    # 原生 .usage.json(代谢)+ pending(健康)
+        "---\nname: hand-written\n---\nbody\n")   # no oc.from: not learned, excluded from the leaderboard
+    # the native usage.json (metabolism) plus pending (health)
     os.makedirs(os.path.join(home, "skills"))
     json.dump({"a": {"state": "active", "pinned": True}, "b": {"state": "stale"}},
               open(os.path.join(home, "skills", ".usage.json"), "w"))
