@@ -16,17 +16,22 @@ export interface UiActionEnvironment {
 }
 
 /*
- * ADR 0091:`PARTNER_VIEWS` **已删** —— 已认证用户之间不再有能力差,
- * 频道不按身份收窄。
+ * The restricted-view list has been removed — authenticated users no
+ * longer carry a capability difference between them, so channels are
+ * never narrowed by identity.
  *
- * ★ 它的消失顺带修掉一个洞:同一份真相(partner 能进哪些频道)此前活在**四处** ——
- *   这份闭集、`LeftRail` 的 EDGE 区、`Shell` 的重定向表、`palette.ts` 的频道集 ——
- *   其中两处漂了,于是 partner 左栏摆着一个点进去必然 403 的「行动」入口,
- *   而**没有任何东西会因此报错**。四处塌成零处之后,那个洞在结构上不再可能出现。
+ * Its removal fixed a real gap along the way: the same truth (which
+ * channels a non-founder could enter) used to live in four separate
+ * places, and two of them had drifted out of sync, leaving a non-founder's
+ * left column showing an action entry that was guaranteed to 403 when
+ * clicked, with nothing erroring to catch it. Four copies collapsing to
+ * zero makes that gap structurally impossible now.
  */
-// ★ 闭集已收进 `contract/page-filters.ts`(S2-c)。此前这份表只活在浏览器里,
-//   而 `ui.apply-filter` 的 schema 是自由串 —— 模型能生成任意 key/value,
-//   一路穿过 panel 到这里才被拒:白烧一轮,且失败发生在离原因最远的地方。
+// this closed set now lives in the shared contract. It used to live only
+// in the browser, while the apply-filter action's schema accepted free
+// strings — a model could generate any key/value pair, passing all the way
+// through the panel and only getting rejected here, burning a model call
+// for nothing with the failure surfacing as far from its cause as possible
 const FILTERS: Record<string, Record<string, RegExp>> = Object.fromEntries(
   Object.entries(PAGE_FILTERS).map(([view, byKey]) => [
     view,
