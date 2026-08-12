@@ -1,32 +1,50 @@
-"""WorkItem 业务清单的真相源 —— `oc.db` 事务 + 写时导出(ADR 0081 存契约 · ADR 0097 换存储)。
+"""Source of truth for the WorkItem manifest -- `oc.db` transactions
+plus write-time export.
 
-## 这个文件换了什么、没换什么
+## What this file changed, and what it didn't
 
-**换了**:存储从"一件一 YAML + flock"变成 `oc.db` 的一张表 + `BEGIN IMMEDIATE` 事务。
-**没换**:公开面(`create/get/get_by_id/replace/list`)与错误类型
-(`WorkItemConflict/NotFound/Corrupt/ValidationError`)**一个字不改** ——
-六个调用方(`workitem_service` · `workitem_dispatch` · `workitem_boards` ·
-`adapters/workitems` · `context_reader` · `recall_api`)零改动。
-**若这些文件因本次改动而需要修改,说明契约被破坏了** —— 那是 review 红线,不是可接受的连带。
+**Changed**: storage moved from "one YAML file per item plus flock" to
+a single `oc.db` table backed by `BEGIN IMMEDIATE` transactions.
+**Unchanged**: the public surface (`create/get/get_by_id/replace/list`)
+and the error types (`WorkItemConflict/NotFound/Corrupt/ValidationError`)
+are **untouched, byte-for-byte** -- all six callers (`workitem_service`,
+`workitem_dispatch`, `workitem_boards`, `adapters/workitems`,
+`context_reader`, `recall_api`) required zero changes. **If any of
+those files ever need to change because of an edit here, the contract
+has been broken** -- that's a review red flag, not an acceptable side
+effect.
 
-## 为什么读路径不再逐条校验
+## Why the read path no longer validates every record
 
-校验是**写时**义务:`create()` / `replace()` 各跑一次完整 `validation_errors()`。
-为了渲染一个列表把 500 条 manifest 重新校验一遍,是把写时保证按 N 付了 N 遍 ——
-实测每条 3.93 ms,其中 3.38 ms 是**每条都重新 yaml 解析一次 `labels.yaml`**。
-`get()` 保留的身份一致性检查(ref ↔ doc 的 id/project)极便宜,且它防的是串档,不是格式。
+Validation is a **write-time** obligation: `create()` / `replace()` each
+run a full `validation_errors()` pass. Re-validating 500 manifests just
+to render a list would mean paying the write-time guarantee N times
+over -- measured at 3.93 ms per record, of which 3.38 ms was
+**re-parsing `labels.yaml` from scratch on every single record**. The
+identity consistency check `get()` still performs (matching ref against
+the document's id/project) is cheap and guards against cross-wiring,
+not against malformed content.
 
-⚠️ 由此,原先"磁盘上的旧 manifest 一改 schema 就整体读不出来"的脆性消失了。
-`selftest_workitem_store` 里关于 `planner_ref` 不进 `required` 的那段推理仍然成立,
-但它的**理由变了**:不再是"读时会 Corrupt",而是"缺席 = 从没被拆过,与显式 null 可区分"。
+As a result, the old fragility -- where a single schema change to an
+old on-disk manifest could make the whole thing unreadable -- is gone.
+The reasoning in `selftest_workitem_store` about why `planner_ref` isn't
+in `required` still holds, but **the reason behind it changed**: it's
+no longer "reading it would raise Corrupt," it's "absence means it was
+never decomposed, and that has to stay distinguishable from an explicit
+null."
 
-## 一处**刻意保留**的旧行为(别顺手"修好")
+## One piece of old behavior kept **deliberately** (don't "fix" it in passing)
 
-`id` 上是**非唯一**索引。契约说 WorkItem id 全局唯一,而本 store 今天允许把同一个 id
-建在两个 project 下、到 `get_by_id()` 才 fail-closed 成 `WorkItemCorrupt`。
-加 UNIQUE 约束会把这个错误**提前到 create()**,那更安全 —— 但那是**语义变更**,
-而 W2 的全部安全论证押在"契约没变"上:同时改存储引擎和不变式,出了问题就归因不了。
-留作独立的后续改动,见 `docs/TODO.md`。
+The index on `id` is **non-unique**. The contract says WorkItem ids are
+globally unique, yet this store currently allows the same id to be
+created under two different projects, and only fails closed with
+`WorkItemCorrupt` when `get_by_id()` is called. Adding a UNIQUE
+constraint would surface that error earlier, at `create()` time, which
+would be safer -- but that's a **semantic change**, and the entire
+safety argument behind this storage migration rests on "the contract
+didn't change." Changing the storage engine and an invariant at the
+same time makes it impossible to attribute a future problem to either
+one. This is left as an independent follow-up; see `docs/TODO.md`.
 """
 
 import json
@@ -77,14 +95,19 @@ class WorkItemStore:
         if db:
             self._db = os.path.abspath(os.path.expanduser(db))
         elif explicit_root and not os.environ.get("OC_DB_PATH"):
-            # 显式给了 root(测试 / 隔离场景)→ 库跟着它走,自成一体。
-            # 生产不走这条:`root` 来自 `default_root()`,库归 `oc_store.db_path()`,
-            # 于是多家模式下它会跟着 principal 换家(逐请求解析,不能在这里定死)。
+            # An explicit root was given (test / isolation scenario)
+            # -> the database follows it, fully self-contained.
+            # Production doesn't take this path: `root` comes from
+            # `default_root()`, and the database is owned by
+            # `oc_store.db_path()`, which means under multi-tenancy it
+            # follows whichever principal is making the request (resolved
+            # per-request, and deliberately not something this code can
+            # pin down statically).
             self._db = os.path.join(self.root, ".oc.db")
         else:
             self._db = None
 
-    # ── 内部 ────────────────────────────────────────────────────────────────
+    # -- internal --
 
     def _conn(self):
         return oc_store.connect_closing(self._db)
@@ -102,7 +125,7 @@ class WorkItemStore:
             raise WorkItemValidationError("; ".join(errors))
 
     def _decode(self, row):
-        """行 → manifest。坏 JSON / 身份不符 一律 `WorkItemCorrupt`(与旧实现同语义)。"""
+        """Row -> manifest. Malformed JSON or an identity mismatch both raise `WorkItemCorrupt` (same semantics as the old implementation)."""
         try:
             document = json.loads(row["doc"])
         except ValueError as error:
@@ -118,11 +141,15 @@ class WorkItemStore:
         return document
 
     def _export(self, ref):
-        """写后导出。**导出失败不回滚业务写** —— 权威已经 COMMIT 了。
+        """Export after write. **An export failure never rolls back the
+        business write** -- the authoritative write has already
+        committed.
 
-        失败只意味着"这一行现在是脏的",由 `oc_export.dirty_refs()` 查得出、
-        `sweep()` 补得回(设计 §7.2)。为了备份的问题把已经成功的业务写打回去,
-        才是真正的数据丢失。
+        A failure here only means "this row is now dirty," something
+        `oc_export.dirty_refs()` can detect and `sweep()` can catch up
+        on later (design §7.2). Rolling back an already-successful
+        business write because of a backup-side problem would be the
+        real data loss.
         """
         try:
             with self._conn() as conn:
@@ -131,12 +158,12 @@ class WorkItemStore:
         except Exception:  # noqa: BLE001
             pass
 
-    # ── 公开面 ──────────────────────────────────────────────────────────────
+    # -- public surface --
 
     def create(self, document):
         self._validate(document)
         ref = self.contract.workitem_ref(document["project_ref"], document["id"])
-        self._parts(ref)                      # ref 形状闸(与旧实现同顺序)
+        self._parts(ref)                      # ref shape gate (same ordering as the old implementation)
         columns = oc_export.columns_from(document)
         with self._conn() as conn:
             with oc_store.txn(conn):
@@ -161,7 +188,7 @@ class WorkItemStore:
         return self._decode(row)
 
     def get_by_id(self, workitem_id):
-        """按全局唯一 id 解析,不猜 Project。多于一条 → fail-closed(见模块 docstring)。"""
+        """Resolves by globally unique id, without guessing the project. More than one match -> fail-closed (see the module docstring)."""
         try:
             self.contract.parse_workitem_ref("workitem://lookup/%s" % workitem_id)
         except ValueError as error:
@@ -179,8 +206,11 @@ class WorkItemStore:
         self._parts(workitem_ref)
         with self._conn() as conn:
             with oc_store.txn(conn):
-                # BEGIN IMMEDIATE 已经拿到写锁 → 这段"读-判断-写"是原子的,
-                # 旧实现靠项目级 flock 达到同一效果,粒度粗一整个项目。
+                # BEGIN IMMEDIATE has already taken the write lock,
+                # so this read-check-write sequence is atomic; the old
+                # implementation achieved the same guarantee with a
+                # project-level flock, at a coarser granularity (an
+                # entire project at a time).
                 row = conn.execute(
                     "SELECT ref, revision, doc FROM workitem WHERE ref=?",
                     (workitem_ref,)).fetchone()
@@ -205,16 +235,19 @@ class WorkItemStore:
                     % ",".join("%s=:%s" % (name, name) for name in _COLUMNS if name != "ref"),
                     dict(columns, expected_revision=expected_revision)).rowcount
                 if updated != 1:
-                    # 拿着写锁还能撞上 = 有人绕过本 store 直改了库。宁可报冲突也不静默覆盖。
+                    # A collision even while holding the write lock means someone bypassed this store and edited the database directly. Reporting a conflict beats silently overwriting.
                     raise WorkItemConflict("WorkItem revision changed")
         self._export(workitem_ref)
         return dict(document)
 
     def list(self, project_ref=None, status=None, owner=None, limit=None):
-        """列清单。`status`/`owner`/`limit` 是**新增的可选**收窄(不破坏既有调用)。
+        """Lists items. `status`/`owner`/`limit` are **new, optional**
+        narrowing parameters (existing callers are unaffected).
 
-        ★ `status="active"` 这一条正是 `live_boards()` 要的:改造前它只能"列全量再过滤",
-          于是成本跟**历史总量**走而不是跟活的数量走。
+        `status="active"` in particular is exactly what `live_boards()`
+        needs: before this, it could only list everything and filter
+        afterward, so its cost tracked the **total historical count**
+        instead of the count of what's actually active.
         """
         where, params = [], {}
         if project_ref is not None:
