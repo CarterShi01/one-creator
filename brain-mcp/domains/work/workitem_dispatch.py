@@ -1,32 +1,42 @@
-"""brain-mcp · domains/work/workitem_dispatch — 卡 → owner 的归属解析(实施计划 W3)。
+"""brain-mcp - domains/work/workitem_dispatch: resolving a card's owner.
 
-## 这个模块解决什么
+## What this module solves
 
-`work_next` 要按 owner 派卡,但**Backlog Card 本身没有 owner 字段**。
-Card 的执行真相在 Storage `work.unit`，归属来自 principal `work.runtime-db`
-中的 WorkItem。所以需要一条从「一张卡」回溯到「谁的活」的链。
+The dispatch loop needs to dispatch cards by owner, but a Backlog card
+carries no owner field of its own. A card's execution truth lives in
+the work storage unit; ownership comes from the WorkItem in the
+runtime-db principal instead. So a chain is needed to trace back from
+"a card" to "whose work this is."
 
-## 解析链(逐级回落,每一级都写明理由)
+## Resolution chain, falling back level by level, each with its own justification
 
-    ① 卡所在的 board → 该 board 是某个 WorkItem 的活板(`wi_*`)
-       → 读那件 WorkItem 的 `created_by_ref` → owner            ← 主路径
-    ② board 是**项目板**(存量卡 / 不属于任何活的临时卡)
-       → 该项目只有一个成员 → 归他                              ← 无歧义时才用
-    ③ 都判不出 → **无主**(返回 None)
+    1. the card's board -> that board is a WorkItem's own execution
+       board -> read that WorkItem's creator reference -> owner   (the main path)
+    2. the board is a project board (legacy cards, or a temporary card
+       not tied to any work item) -> the project has exactly one member
+       -> attributed to them                                       (only when unambiguous)
+    3. neither resolves -> unowned (returns None)
 
-## 为什么 ③ 是"无主"而不是"归创始人"
+## Why case 3 is "unowned" rather than "attributed to the founder"
 
-派错人**不会报错**,只会安静地让 A 做了 B 的活;而漏派会有人喊。
-所以判不出时一张都不派,并让响应里带一条 `unattributed` 提示 —— 让它**刺眼**,
-而不是让它悄悄落到某个人头上。
+Attributing to the wrong person never raises an error — it just quietly
+lets A do B's work; failing to dispatch at all gets noticed and
+reported. So when ownership can't be resolved, nothing is dispatched,
+and the response carries an explicit unattributed hint — made visible,
+rather than quietly landing on someone.
 
-这与 `work_lease` 的 fail-closed 是同一条判据,见那个文件的 §③。
+This is the same criterion as the lease mechanism's own fail-closed
+reversal described elsewhere.
 
-## 缓存
+## Caching
 
-board → owner 的映射在一次 `work_next` 里会被查多次(每张卡一次)。
-这里做**逐次调用内**的记忆化,不做跨请求缓存 —— 跨请求缓存要考虑失效,
-而归属会变(回填、项目成员变更),陈的归属比慢一点危险得多。
+The board-to-owner mapping gets queried many times within one dispatch
+call, once per card. This memoizes within a single call only, never
+across requests — a cross-request cache would need to handle
+invalidation, and ownership does change (backfilled, project membership
+changes) — stale ownership is far more dangerous than being a little
+slower.
+
 """
 import os
 import re
@@ -42,17 +52,25 @@ if _BRAIN not in sys.path:
     sys.path.insert(0, _BRAIN)
 import _paths  # noqa: F401,E402
 
-# 活板的形状:`<project>/wi_<id>-<slug>`(ADR 0087 的一活一板;新后端两段,ADR 0110 §4-3)。
-# 单段 slug 只是 Project scope,不是 Card board。
+# a live board's shape: project/wi_<id>-<slug>, one board per work item,
+# a two-segment form on the new backend. A bare single-segment slug is a
+# project scope, never a card board.
 #
-# ⚠️ 2026-08-11 订正(ADR 0112 收尾复查发现):这条原来是 `^wi_[a-z0-9]...$`(单段) ——
-# 那是 Hermes 板名的形状。新后端的板恒是 `<project>/<unit>` 两段,单段正则**永远不匹配**,
-# 于是下面两个函数(`owner_of_board` / `visible`)的 `_WI_BOARD.match(key)` 恒 False,
-# WorkItem 执行板会整体落进"项目板"分支,而那条分支对"未声明 members"的默认是**放行**——
-# 一活一板本该 fail-closed(判不出归属就不可见),却被静默降级成对任何人可见。
-# 这不是本次改动引入的:它是 ADR 0110 阶段 D 翻默认后端时就存在的可见性回归,
-# 直到本次收尾复查才被发现。
-# fresh cutover 不保留 legacy 混合板；必须同时满足 Project slug 和 WorkItem unit 形状。
+# a real correctness gap found during a closeout review: this pattern
+# used to match only a single segment, matching the old backend's own
+# board-naming shape. A board on the new backend is always the two-
+# segment form, so the single-segment pattern never matches anything at
+# all — the two functions below that depend on it always evaluate false,
+# so every work-item execution board falls through into the project-
+# board branch instead, and that branch defaults to visible whenever no
+# members are declared. One-board-per-work-item was supposed to fail
+# closed (invisible when ownership can't be resolved), but silently
+# degraded into visible to everyone instead. This wasn't introduced by
+# this change — it's a visibility regression that existed since the
+# default backend was switched, only found now during this closeout
+# review. A fresh cutover keeps no legacy mixed-shape boards; a board
+# must satisfy either the project-slug shape or the work-item-unit shape
+# exactly
 _WI_BOARD = re.compile(
     r"^[a-z0-9](?:[a-z0-9._-]{0,62}[a-z0-9])?/"
     r"wi_[a-z0-9][a-z0-9._-]*-[a-z0-9][a-z0-9-]*$", re.I)
@@ -76,21 +94,29 @@ def _ref_owner(ref):
 
 
 class OwnerResolver:
-    """一次 `work_next` 调用内的归属解析器(自带记忆化)。"""
+    """An ownership resolver scoped to one dispatch call, with its own
+memoization."""
 
     def __init__(self, store=None, members_of=None):
         self._store = store
         self._members_of_raw = members_of or _project_members
         self._cache = {}
-        # 成员名单的**逐次调用内**记忆化。与 `_cache`(board → owner)同一条判据:
-        # 一次调用里会被问很多次,而跨请求缓存要考虑失效,陈的归属比慢一点危险得多。
+        # memoizes the member list within a single call, the same
+        # criterion used for the board-to-owner cache above: queried many
+        # times within one call, while a cross-request cache would need
+        # invalidation handling, and stale ownership is far more
+        # dangerous than being a little slower.
         #
-        # ⚠️ 这不是可选优化,是**功能性的**:`_boards_for` 会对每一块板问一次
-        #   `visible()`,而项目板那条路每次都要 `projects_registry.declarations()`
-        #   (读+解析全部项目声明)。实测 51 块板 → `recall_board{view:"boards"}`
-        #   从毫秒级涨到 **~13 秒**,直接超过 preflight 的 12s 探活超时,
-        #   表现成"端点不可达"、进而让依赖它的 e2e 场景被整片 skip。
-        #   —— 一次全量 e2e 抓到的,单测抓不到(假 members_of 是纯函数,不慢)。
+        # this isn't an optional optimization, it's functional: a board-
+        # listing function queries visibility once per board, and the
+        # project-board path re-reads and re-parses every project
+        # declaration on each call. Measured against 51 boards, a board-
+        # listing view went from millisecond-scale to roughly 13 seconds
+        # — past a preflight health-check's own 12-second timeout,
+        # presenting as an unreachable endpoint and skipping every e2e
+        # scenario depending on it wholesale. Caught only by a full e2e
+        # run, invisible to unit tests, where the member-lookup stub is a
+        # pure function and never slow
         self._members_cache = {}
         self._owner_index = None
 
@@ -107,15 +133,21 @@ class OwnerResolver:
         return self._store
 
     def _board_owner_index(self):
-        """`board_ref → owner` 的索引,**一次调用里只列一次 WorkItem**。
+        """An index from board ref to owner, listing every WorkItem exactly once
+        per call.
 
-        ⚠️ 这里原本是"每问一块板就 `store.list()` 一次全量" —— 单块板时没人看得出来,
-        而 `recall_board{view:"boards"}` 要对**每一块板**问一次归属:实测 51 块板
-        → 51 次全量列举 → 单次调用 **~13 秒**,直接超过 preflight 的 12s 探活超时,
-        表现成"端点不可达",再让依赖它的 e2e 场景被整片 skip。
+        This used to do a full store listing on every single board
+        query — invisible with one board, but a board-listing view
+        queries ownership once per board: measured against 51 boards,
+        that's 51 full listings, roughly 13 seconds for a single call —
+        past a preflight health check's own 12-second timeout, presenting
+        as an unreachable endpoint and skipping every e2e scenario
+        depending on it wholesale.
 
-        **这是一次全量 e2e 才抓得到的回归**:单测里 store 是个返回两条记录的假对象,
-        列 51 次也是毫秒级 —— 复杂度问题在小夹具上不显形。
+        This is a regression only a full e2e run could ever catch: a
+        unit test's store stub returns two records, so listing it 51
+        times is still millisecond-scale — a complexity problem that
+        never shows up on a small fixture.
         """
         if self._owner_index is None:
             index = {}
@@ -125,17 +157,18 @@ class OwnerResolver:
                     ref = str(((manifest.get("runtime") or {}).get("board_ref")) or "")
                     if ref:
                         index[ref] = _ref_owner(manifest.get("created_by_ref"))
-            except Exception:  # noqa: BLE001  取不到 = 判不出,不是崩溃
+            except Exception:  # noqa: BLE001  unreadable means unresolvable, not a crash
                 index = {}
             self._owner_index = index
         return self._owner_index
 
     def _owner_via_workitem(self, board):
-        """活板 → 那件 WorkItem 的 owner。找不到 → ""。"""
+        """Maps a live board to its WorkItem's owner. Returns an empty string
+when not found."""
         return self._board_owner_index().get("kanban://%s" % board, "")
 
     def owner_of_board(self, board):
-        """board → owner id,判不出返回 `""`。"""
+        """Maps a board to an owner id; returns an empty string when unresolvable."""
         key = str(board or "")
         if key in self._cache:
             return self._cache[key]
@@ -144,8 +177,11 @@ class OwnerResolver:
         if _WI_BOARD.match(key):
             owner = self._owner_via_workitem(key)
         else:
-            # ② 项目板:成员唯一时才归他。**两个及以上成员时刻意不猜** ——
-            #    猜错的代价是串台,而不猜的代价只是"这张卡没人领,去看一眼"。
+            # case two: a project board — attributed only when the
+            # project has exactly one member. Deliberately never guesses
+            # with two or more members: guessing wrong crosses wires
+            # between people; not guessing only costs "nobody's claimed
+            # this card, go take a look"
             members = self._members_of(key)
             if len(members) == 1:
                 owner = members[0]
@@ -153,30 +189,42 @@ class OwnerResolver:
         return owner
 
     def visible(self, board, viewer):
-        """`viewer` 能不能**看见**这块板上的东西(ADR 0091 的读侧规则)。
+        """Whether a viewer can see whatever is on this board.
 
-        ⚠️ 与 `owner_of_board` 不是同一个问题。0091 §2 把两件事分开:
-        **owner(排他)决定谁能改/撤/领;visibility(可共享)决定谁能看。**
-        所以读路径用这个,写路径才用 owner。
+        A different question from resolving an owner. An earlier
+        decision explicitly separated the two: owner (exclusive) decides
+        who can edit, cancel, or claim; visibility (shareable) decides
+        who can see. So the read path uses this function; the write path
+        uses owner resolution instead.
 
-        三档:
+        Three tiers:
 
-            ① `wi_*` 活板 —— **运行期**资源,一活一板。归属判得出且等于 viewer 才可见;
-               判不出 → 不可见(fail-closed,与 work_next 的"无主一张都不派"同向)。
-            ② 项目板 —— **声明期**容器。
-               · 声明了 `members` → `viewer ∈ members` 才可见(这就是"显式共享的可见性");
-               · **没声明 `members` → 可见**。
-            ③ 匿名(viewer 为空)→ 一律不可见。
+            1. a live wi_* board — a runtime resource, one board per
+               work item. Visible only when ownership resolves and
+               matches the viewer; unresolvable means invisible
+               (fail-closed, the same direction as dispatching nothing
+               on an unresolvable case).
+            2. a project board — a declaration-time container.
+               If members is declared, visible only when the viewer is
+               among them (explicit shared visibility). If members is
+               not declared, visible.
+            3. an anonymous viewer (empty) is never visible, in either case.
 
-        ### ② 那条"没声明就可见"是**刻意的**,不是漏判
+        ### Case two's "visible when undeclared" is deliberate, not an oversight
 
-        0091 §2 的原则是「**声明期的不分区**,运行期的归人」——`members` 没写,
-        就是这个项目**没有被分区**,不是"分区了但成员是空集"。把未声明读成空集
-        会让每一块存量项目板对所有人消失(实测:今天 5 个声明项目里
-        **0 个**写了 `members`),那是把一条声明层的留白当成了拒绝。
+        The underlying principle is that declaration-time defaults to
+        unpartitioned, while runtime belongs to a person. An unset
+        members field means this project was never partitioned at all —
+        not "partitioned with an empty member set." Reading an unset
+        field as an empty set would make every legacy project board
+        disappear for everyone (measured today: zero out of five
+        declared projects had members set) — mistaking a gap in the
+        declaration layer for a rejection.
 
-        想要项目板隔离,就去项目声明里写 `members` —— 一处声明,立刻生效。
-        这条"声明即分区"的可逆性,正是它敢默认放行的理由。
+        Anyone wanting project-board isolation writes members into that
+        project's declaration — one declaration, effective immediately.
+        That reversibility, "declaring is what partitions it," is
+        exactly why defaulting to visible is safe here.
         """
         who = str(viewer or "").strip()
         if not who:
@@ -190,7 +238,8 @@ class OwnerResolver:
         return (not members) or (who in members)
 
     def split(self, cards, viewer):
-        """cards → (mine, unattributed)。别人的卡**两个列表都不进** —— 不出现即不存在。"""
+        """Splits cards into mine and unattributed. Someone else's card goes
+into neither list — not appearing is how it's excluded."""
         mine, orphan = [], []
         for card in cards or []:
             board = (card or {}).get("board") or (card or {}).get("project") or ""
@@ -199,16 +248,22 @@ class OwnerResolver:
                 orphan.append(card)
             elif owner == viewer:
                 mine.append(card)
-            # else: 别人的 —— 静默丢弃,不进任何列表
+            # else: belongs to someone else — silently dropped, joins
+            # neither list
         return mine, orphan
 
 
 def _project_members(slug):
-    """项目声明层的 `members`。声明层读不到 → 空列表(判不出,不猜)。
+    """A project's declared members. Returns an empty list when the
+    declaration layer is unreadable — unresolvable, never guessed.
 
-    ★ 走 `projects_registry.members_of()` 而**不是** `read()`:后者在项目
-      "本手未物化"时返回 None,而成员资格是声明层的事实,与物化无关。
-      用 read() 会让一台没物化该项目的机器判出"零成员",进而把卡判成无主。
+    Reads through the registry's own members lookup rather than its
+    general read function, since that function returns None whenever a
+    project isn't materialized on this hand, while membership is a
+    declaration-layer fact independent of materialization. Using the
+    general read function would make a machine that hasn't materialized
+    a project judge it as having zero members, misattributing its cards
+    as unowned.
     """
     try:
         return (_PORTS.get("project_members") or (lambda _slug: []))(str(slug or "")) or []
@@ -227,15 +282,17 @@ def _role_hand(role):
 
 
 def resolve(cards, viewer, store=None, members_of=None):
-    """便捷入口:一次性建解析器并切分。"""
+    """A convenience entry point: builds a resolver and splits in one call."""
     return OwnerResolver(store=store, members_of=members_of).split(cards, viewer)
 
 
 def filter_by_executor(cards, executor):
-    """按 assignee 的执行器过滤卡。
+    """Filters cards by their assignee's executor.
 
-    runner 用它避免抢走别的执行底座(CC/Codex/人工)的卡。普通 `/next` 不传 executor,
-    保持既有派发行为。
+    Used by a runner to avoid grabbing cards belonging to a different
+    execution substrate (another coding agent, or a human). A plain
+    dispatch call passes no executor, preserving existing dispatch
+    behavior unchanged.
     """
     value = str(executor or "").strip()
     if not value:
@@ -252,5 +309,6 @@ def filter_by_executor(cards, executor):
 
 
 def can_see(board, viewer, store=None, members_of=None):
-    """便捷入口:`viewer` 能不能看见这块板(读侧,见 `OwnerResolver.visible`)。"""
+    """A convenience entry point: whether a viewer can see this board — the
+read side; see the resolver's own visibility check."""
     return OwnerResolver(store=store, members_of=members_of).visible(board, viewer)
