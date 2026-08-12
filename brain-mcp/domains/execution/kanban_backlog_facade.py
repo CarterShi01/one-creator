@@ -41,6 +41,14 @@ if _HERE not in sys.path:
 
 import backlog_backend as B  # noqa: E402
 
+_OUTBOX_SIGNALS = None
+
+
+def register_outbox_signals(latest_signals):
+    """Inject the direct-dependency signal reader without importing work."""
+    global _OUTBOX_SIGNALS
+    _OUTBOX_SIGNALS = latest_signals
+
 # Backlog 存的状态 → OC 词汇。`ready` 不在表里:它是算的(见 `_status_of`)。
 _STATUS = {
     "triage": "triage",
@@ -117,6 +125,32 @@ def _worker_context(body, sections):
         if value:
             parts.append("## %s\n%s" % (label, value))
     return "\n\n".join(parts)
+
+
+def _dependency_handoffs(card, board):
+    """Project direct dependency ``done`` payloads into the downstream brief.
+
+    Card content lives in Backlog while external-hand outcomes live in the
+    durable oc.db outbox.  A completion sink must see both without copying
+    runtime facts back into the Card markdown authority.
+    """
+    deps = [str(value) for value in (card.get("dependencies") or []) if value]
+    if not deps or not callable(_OUTBOX_SIGNALS):
+        return ""
+    try:
+        latest = _OUTBOX_SIGNALS(board, deps)
+    except Exception:  # noqa: BLE001 -- context read remains available if outbox is degraded
+        return ""
+    lines = []
+    for dep in deps:
+        row = (latest or {}).get(dep) or {}
+        payload = row.get("payload") if isinstance(row.get("payload"), dict) else {}
+        if payload.get("sig") != "done":
+            continue
+        text = str(payload.get("summary") or payload.get("result") or "").strip()
+        if text:
+            lines.append("### %s\n%s" % (dep, text))
+    return "\n\n".join(lines)
 
 
 def _all(board, include_archive=False):
@@ -259,6 +293,9 @@ def get(task_id, board=None, db_path=None):
     # consequently received ``Context: None``.  Rebuild the projection from
     # the same Card file, while retaining the raw fields for structured users.
     out["context"] = _worker_context(out["body"], out["sections"])
+    handoffs = _dependency_handoffs(card, board)
+    if handoffs:
+        out["context"] += "\n\n## Dependency handoffs\n" + handoffs
     return out
 
 

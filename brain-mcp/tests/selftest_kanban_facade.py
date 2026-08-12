@@ -159,6 +159,20 @@ def main():
     check("[②] ★ worker context 不泄入 human-only FINDING/ACCEPTANCE",
           "human finding" not in synthetic and "human acceptance" not in synthetic,
           synthetic)
+    old_signals = F._OUTBOX_SIGNALS
+    F.register_outbox_signals(lambda board, card_ids: {
+        "UP-1": {"card": "UP-1", "kind": "signal", "payload": {
+            "sig": "done", "result": "one line", "summary": "durable child handoff"}},
+        "OTHER": {"card": "OTHER", "kind": "signal", "payload": {
+            "sig": "done", "summary": "must stay out"}},
+    })
+    try:
+        handoffs = F._dependency_handoffs({"dependencies": ["UP-1"]}, "p/u")
+    finally:
+        F._OUTBOX_SIGNALS = old_signals
+    check("[②] ★ 直接依赖的 durable done summary 进入下游 context",
+          "durable child handoff" in handoffs and "must stay out" not in handoffs,
+          handoffs)
 
     if not B.binary():
         print("⏭  跳过落盘段 — 无 backlog 二进制")

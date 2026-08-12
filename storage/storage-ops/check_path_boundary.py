@@ -53,6 +53,7 @@ PROVIDER_PATHS = {
     "external/notebook/notebook-fold-now.sh",
     "external/notebook/notion-import.py",
     "team/core/hands.yaml",
+    "team/materialize/install/install-runner-brain-mcp.py",
     "team/materialize/install/install-team.sh",
     "team/team-ops/pipeline/apply/apply.sh",
     "tools/verify_goal_layer.py",

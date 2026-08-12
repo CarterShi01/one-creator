@@ -96,6 +96,11 @@ def main():
     check("[⑤] 事件流有 done 事件", [e for e in evs if e["kind"] == "done"], evs)
     check("[⑤] ★ 别的板读不到本板的事件(全局一个库,必须按 board 隔离)",
           R.events_since(0, board=OTHER) == [], R.events_since(0, board=OTHER))
+    latest_signals = run_outbox.latest_signals(BOARD, [a, "missing"])
+    check("[⑤] ★ direct handoff 批量读取只返各依赖最新 signal",
+          set(latest_signals) == {a}
+          and latest_signals[a]["payload"].get("summary") == "给下游的交接",
+          latest_signals)
 
     obs = R.card_observation(a, board=BOARD)
     check("[⑤] card_observation 给出事件游标", obs["cursor"] is not None)

@@ -237,6 +237,31 @@ def latest_events(board, card_ids):
     return {r["card_id"]: _row(r) for r in rows}
 
 
+def latest_signals(board, card_ids):
+    """一次拿多张卡各自最新的一条 signal → ``{card_id: event}``。
+
+    下游 completion sink 只需要它的直接依赖交接。不能用
+    ``events_since(..., limit=N)`` 从事件流头部扫：大板超过 N 条事件后，最新交接会
+    被窗口截掉。这里在 SQL 内按 card 收窄，再从 newest-first 结果中各取第一条。
+    """
+    board = _board(board)
+    ids = [str(c) for c in (card_ids or [])]
+    if not ids:
+        return {}
+    marks = ",".join("?" for _ in ids)
+    with _conn() as conn:
+        rows = conn.execute(
+            "SELECT id, card_id, kind, payload, created_at FROM run_event "
+            "WHERE board=? AND kind='signal' AND card_id IN (%s) ORDER BY id DESC" % marks,
+            (board, *ids)).fetchall()
+    out = {}
+    for row in rows:
+        card_id = str(row["card_id"])
+        if card_id not in out:
+            out[card_id] = _row(row)
+    return out
+
+
 def board_activity(board):
     """一块板的时间维度摘要:`{last_move_at, oldest_blocked_at, event_count}`。
 

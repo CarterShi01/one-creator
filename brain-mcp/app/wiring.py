@@ -90,6 +90,8 @@ def wire(*, required_storage=False):
     # 已经明确不实现的 `comments_since`(卡上的话被四条边取代之后,那条游标就没有意义了)。
     import run_outbox
     card_mailbox.register_outbox(run_outbox.emit)
+    import kanban_backlog_facade
+    kanban_backlog_facade.register_outbox_signals(run_outbox.latest_signals)
     # execution 的 run 面(ADR 0110 阶段 D)只要「一个定序点」+「一条事件流」这两件事,
     # 不该 import work 域 —— 同上,接成端口。
     # ⚠️ 无条件接线。(改造前这里注释写「不看 `OC_CARD_BACKEND`,走不走这条路是
