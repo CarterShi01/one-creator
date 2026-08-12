@@ -1,26 +1,33 @@
-"""brain-mcp · native/cron/cron_tools — 定时任务读写面(纯函数,无 MCP 框架)。
+"""brain-mcp - native/cron/cron_tools: the scheduled-task read/write
+surface — pure functions, no MCP framework involved.
 
-真相源:**hermes-agent 的 `cron.jobs`**(webui 的 `/api/crons` 读写的是同一份)。
-OC 与 webui 是两个**平级消费者**,互不依赖 —— 座舱不经 webui,直接经反腐层
-(`hermes_native`,ADR 0033)进程内调用同一个模块。
+Source of truth: the same underlying cron jobs store the webui's own
+cron API reads and writes. OC and the webui are two peer-level
+consumers, with no dependency on each other — the cockpit never goes
+through the webui, calling the same module in-process instead, through
+an anti-corruption layer.
 
-## 与 `app/adapters/cron_adapter.py` 的分工(别弄混)
+## Division of labor with the cron adapter (don't conflate the two)
 
-| | `app/adapters/cron_adapter.py` | 本模块 |
+| | the cron adapter | this module |
 |---|---|---|
-| 方向 | 只读 | 读 + 写 |
-| 出口 | 进快照(常驻、给所有 cockpit 消费者) | 按需(点开某个 job 才调) |
-| 正文 | **永不出**(egress 只出 `has_prompt`) | **出**(改 job 得先能看见 job) |
-| 闸门 | 无(快照本就是投影) | `CRON_INTENTS`,founder 座舱专属 |
+| direction | read-only | read and write |
+| exit point | goes into the snapshot (resident, feeding every cockpit consumer) | on demand (called only when a specific job is opened) |
+| body/prompt | never exposed (egress exposes only whether a prompt exists) | exposed (editing a job requires seeing it first) |
+| gate | none (the snapshot is already a projection) | founder-console exclusive |
 
-正文只在**按需**路径上出,不进快照 —— 与 ADR 0083 的 `kanban_card`
-(「卡正文的唯一出口」)同一条纪律。快照恒 metadata-only(ADR 0062)。
+A job's body is only ever exposed on the on-demand path, never entering
+the snapshot — the same discipline used elsewhere for a card's own body
+being its single exit point. A snapshot is always metadata-only.
 
-## 成本纪律(ADR 0002)
+## Cost discipline
 
-本模块全部是 **Zone 0 数据操作**:读写 `jobs.json`、读 `cron/output/*.md`,**从不调模型**。
-唯一会触发模型的是 `cron_runner.py`(「立即运行」),它刻意单独成文件,好让这条规矩
-在本模块里保持为真。
+This whole module is Zone 0 data operations only: reading and writing
+the jobs file, reading run-output markdown files, never calling a
+model. The only thing that ever triggers a model is a separate
+"run now" module, deliberately kept in its own file so this rule stays
+true for everything in this one.
+
 """
 import os
 import re
@@ -35,10 +42,13 @@ _PORTS = PortSet()
 def register_cron_jobs(fn):
     _PORTS.configure(cron_jobs=fn)
 
-# 与 webui 逐字一致(`api/routes.py::_handle_cron_history`)。job_id 是 12 位 hex,
-# 但按上游可能变的假设放宽到这个形状 —— **重点不是宽窄,是它挡住了 `..`**。
+# matches the webui's own pattern exactly. A job id is normally 12 hex
+# characters, but this is deliberately loosened slightly in case
+# upstream's format ever changes — the point isn't how strict this is,
+# it's that it blocks a parent-directory traversal sequence
 _JOB_ID = re.compile(r"^[A-Za-z0-9_-][A-Za-z0-9_.-]{0,63}$")
-# 运行输出文件名:`<timestamp>.md`。同样只信白名单,不做黑名单。
+# a run-output filename: <timestamp>.md. Same principle — trusts only
+# an allowlist, never a blocklist
 _FILENAME = re.compile(r"^[A-Za-z0-9_][A-Za-z0-9_.-]{0,127}\.md$")
 
 
@@ -48,10 +58,14 @@ def _jobs():
 
 
 def check_job_id(job_id):
-    """job_id 守卫。**fail-closed**:形状不对就抛,绝不"尽力而为"地继续。
+    """Guards a job id. Fails closed: raises on a malformed shape, never
+    proceeding on a best-effort basis.
 
-    没有这道闸,`job_id="../<别的目录>"` 能让调用方枚举 `OUTPUT_DIR` 隔壁目录的文件名。
-    regex 允许 `.` 开头之外的一切,所以 `.` / `..` 还得显式排除。
+    Without this gate, a job id like a parent-directory traversal
+    sequence would let a caller enumerate filenames in directories
+    adjacent to the output directory. The pattern allows anything except
+    a leading dot, so a single or double dot still needs to be excluded
+    explicitly.
     """
     value = str(job_id or "").strip()
     if not value or value in (".", "..") or not _JOB_ID.match(value):
@@ -60,12 +74,16 @@ def check_job_id(job_id):
 
 
 def output_dir():
-    """运行输出根目录。
+    """The run-output root directory.
 
-    ★ 从 `cron.jobs.OUTPUT_DIR` 取,**不自己拼** `$HERMES_HOME/cron/output` ——
-    自算等于造第二份"输出在哪"的真相,上游哪天改了 profile 钉法就会静默分叉
-    (webui 读到新目录、座舱还在读旧的,而两边都不报错)。
-    只有上游根本没有这个属性时才回退,且回退是**显式**的。
+    Read from the upstream jobs module's own constant, never assembled
+    by concatenating a home-directory path here — computing it
+    independently would create a second, competing source of truth for
+    "where output lives," and the moment upstream ever changed how it
+    pins that path, the two would silently diverge — the webui reading
+    the new location while the cockpit kept reading the old one, with
+    neither side raising an error. Falls back only when upstream truly
+    has no such attribute at all, and that fallback is explicit.
     """
     cron_jobs = _PORTS.get("cron_jobs")
     root = getattr(cron_jobs(), "OUTPUT_DIR", None) if cron_jobs is not None else None
@@ -77,10 +95,14 @@ def output_dir():
 
 
 def _run_path(job_id, filename):
-    """`(job_id, filename)` → 绝对路径。双重 fail-closed:形状白名单 + 真实路径包含检查。
+    """Converts a (job_id, filename) pair into an absolute path. Doubly
+    fail-closed: a shape allowlist plus a real-path containment check.
 
-    两道都要:regex 挡掉大部分,`realpath` 之后的包含检查挡掉符号链接那一类
-    ——「校验的字符串」和「实际打开的路径」不是同一个东西,这是经典的 TOCTOU 形状。
+    Both are needed: the pattern blocks most attempts, and a
+    containment check performed after resolving the real path blocks the
+    remaining class involving symbolic links — the string that gets
+    validated and the path that actually gets opened aren't guaranteed
+    to be the same thing, a classic check-then-use gap.
     """
     job = check_job_id(job_id)
     name = str(filename or "").strip()
@@ -93,15 +115,21 @@ def _run_path(job_id, filename):
     return path
 
 
-# ── 运行输出解析(移植自 webui `api/routes.py`,行为逐条对齐)─────────────────────
-# 移植而不是调用:那两个函数是 webui 的模块私有(`_` 开头),按 ADR 0033 不耦合上游私有面。
-# 它们是纯 `str → dict/str`,移植成本低、可离线测,值得这份重复。
+# run-output parsing, ported from the webui's own route module,
+# behavior matched line for line
+# ported rather than called directly, since those two functions are
+# private to the webui's own module — the standing rule against coupling
+# to an upstream private surface. Both are pure string-to-dict/string
+# functions, cheap to port and testable offline, worth the duplication
 
 def usage_metadata(text):
-    """从 cron 输出 .md 的 front-matter 解析 token/成本元数据。
+    """Parses token and cost metadata out of a cron output markdown file's
+    front matter.
 
-    对齐 webui `_cron_output_usage_metadata`。字段全部可选 —— **解析不出就不出这个键**,
-    绝不填 0:成本显示成 `$0.00` 与「这次没记成本」是两回事。
+    Matches the webui's own usage-metadata parser. Every field is
+    optional — a field that can't be parsed simply doesn't appear in the
+    result, never filled with zero: a cost displayed as $0.00 and "cost
+    wasn't recorded this run" are two different facts.
     """
     head = str(text or "").split("## Response", 1)[0].split("# Response", 1)[0]
     usage = {}
@@ -157,7 +185,8 @@ def usage_metadata(text):
 
 
 def snippet(text, limit=600):
-    """取 `## Response` 之后的正文做预览。对齐 webui `_cron_output_snippet`。"""
+    """Takes the body after a Response heading as a preview. Matches the
+webui's own snippet function."""
     lines = str(text or "").split("\n")
     index = -1
     for i, line in enumerate(lines):
@@ -168,7 +197,7 @@ def snippet(text, limit=600):
     return body[:limit] or "(empty)"
 
 
-# ── 读 ────────────────────────────────────────────────────────────────────────
+# reads
 
 def _as_dict(job):
     if isinstance(job, dict):
@@ -177,11 +206,14 @@ def _as_dict(job):
 
 
 def detail(job_id):
-    """一个 job 的**按需**详情,含正文(prompt / script)。
+    """One job's on-demand detail, including its body — prompt or script.
 
-    ★ 这是 cron 正文的唯一出口。构造式白名单 —— 不 pick 就不存在:
-      · `workdir` 不出:私域宿主的绝对路径,是拓扑不是状态(同 `egress.error_text` 的判据);
-      · `toast_notifications` 不出:webui 的 UI 偏好,与座舱无关。
+    This is the single exit point for a cron job's own body. A
+    constructive allowlist — whatever isn't picked doesn't exist:
+    workdir is never exposed, since it's a private host's absolute
+    path, topology rather than state, the same criterion applied
+    elsewhere to error text; toast_notifications is never exposed,
+    since it's a webui UI preference irrelevant to the cockpit.
     """
     value = check_job_id(job_id)
     raw = _as_dict(_jobs().get_job(value))
@@ -191,7 +223,9 @@ def detail(job_id):
 
 
 def shape_detail(raw):
-    """`dict → 详情投影`。单独成函数,好让 selftest 不装 hermes 也能喂脏 dict 验白名单。"""
+    """Converts a raw dict into the detail projection. Kept as its own
+function so a selftest can feed it a malformed dict directly to verify
+the allowlist, with no dependency installed."""
     j = raw or {}
     enabled = bool(j.get("enabled", True))
     skills = [str(s)[:64] for s in (j.get("skills") or []) if str(s or "").strip()][:32]
@@ -212,17 +246,20 @@ def shape_detail(raw):
         "deliver": str(j.get("deliver") or "")[:64] or None,
         "skills": skills,
         "no_agent": bool(j.get("no_agent")),
-        # ★ 正文。只在本按需路径上出,**永不进快照**。
+        # the body — exposed only on this on-demand path, never
+        # entering the snapshot
         "prompt": str(j.get("prompt") or "") or None,
         "script": str(j.get("script") or "") or None,
     }
 
 
 def runs(job_id, offset=0, limit=50):
-    """一个 job 的运行历史(文件清单 + usage,**不含正文**)。
+    """A job's run history: file listing plus usage, never including the body.
 
-    正文另走 `run_output()` —— 列表页一次要渲染几十条,把每条正文都带上等于
-    把一整个目录的 agent 输出塞进一次响应。
+    The body has its own dedicated function instead — a list view
+    renders dozens of runs at once, and attaching every entry's body
+    would mean stuffing an entire directory's worth of agent output into
+    a single response.
     """
     value = check_job_id(job_id)
     try:
@@ -233,7 +270,8 @@ def runs(job_id, offset=0, limit=50):
 
     folder = os.path.join(output_dir(), value)
     if not os.path.isdir(folder):
-        # 目录不存在 = 这个 job 还没跑过 —— 是**权威的空**,不是查不到。
+        # a missing directory means this job has never run — an
+        # authoritative empty result, not a lookup failure
         return {"job_id": value, "runs": [], "total": 0, "offset": offset}
 
     names = [n for n in os.listdir(folder) if n.endswith(".md")]
@@ -243,7 +281,8 @@ def runs(job_id, offset=0, limit=50):
         try:
             entries.append((os.stat(path).st_mtime, name, path))
         except OSError:
-            continue  # 列目录与 stat 之间被删掉了,跳过而不是炸掉整页
+            continue  # deleted between listing and stat; skipped
+            # rather than crashing the whole page
     entries.sort(key=lambda item: item[0], reverse=True)
 
     page = []
@@ -259,7 +298,7 @@ def runs(job_id, offset=0, limit=50):
 
 
 def run_output(job_id, filename):
-    """单次运行的输出正文 + 预览 + usage。"""
+    """One run's output: full body, preview, and usage."""
     path = _run_path(job_id, filename)
     if not os.path.isfile(path):
         raise CronNotFound("run not found")
@@ -274,14 +313,18 @@ def run_output(job_id, filename):
     }
 
 
-# ── 写 ────────────────────────────────────────────────────────────────────────
+# writes
 
 def create(prompt, schedule, name=None, deliver=None, skills=None, model=None, provider=None):
-    """新建 job。参数集与 webui `_handle_cron_create` 对齐(上游 `create_job` 只收这七个)。
+    """Creates a new job. The parameter set matches the webui's own create
+    handler, since the upstream create function only accepts these seven.
 
-    ⚠️ `prompt` 是自由文本,且会**定时、无人在环地**成为 agent 指令。
-    这条路径因此只对 founder 座舱开放(`CRON_INTENTS` ⊂ `COCKPIT_ONLY`),
-    **永不进 `PANEL_SURFACE`** —— 让 LLM 能创建定时 prompt,是把注入面变成自复制的。
+    prompt is free text, and it becomes an agent instruction on a
+    schedule, with nobody in the loop to review it. This path is
+    therefore reachable only from the founder console, and never enters
+    the broader panel surface — letting an LLM create scheduled prompts
+    of its own would turn the injection surface into something that can
+    self-replicate.
     """
     if not str(prompt or "").strip():
         raise CronInvalid("prompt is required")
@@ -299,8 +342,10 @@ def create(prompt, schedule, name=None, deliver=None, skills=None, model=None, p
     return shape_detail(_as_dict(job) or {})
 
 
-# 可改字段闭集。**不是**"把 body 原样转发":上游 `update_job` 会收下任何键,
-# 而座舱不该有能力改 `id` / `last_run_at` / `repeat.completed` 这类由调度器拥有的字段。
+# a closed set of editable fields — deliberately not "forward the body
+# unchanged": the upstream update function accepts any key at all, while
+# the cockpit shouldn't be able to touch fields owned by the scheduler
+# itself, such as id, last-run time, or repeat-completion state
 UPDATABLE = frozenset({
     "name", "prompt", "schedule", "deliver", "skills",
     "model", "provider", "enabled", "script", "workdir",
@@ -308,11 +353,14 @@ UPDATABLE = frozenset({
 
 
 def update(job_id, updates):
-    """改 job。归一化对齐 webui `_handle_cron_update`:
+    """Edits a job. Normalization matches the webui's own update handler:
 
-    · `model` / `provider` 传空串 → `None`(**这是"清除覆盖"的唯一表达**);
-    · 其余键传 `None` → 直接丢掉,语义是"这个字段别动",不是"清空它"。
-      区分这两者很要紧:前端表单没填的字段和显式清空的字段,不能落到同一个行为上。
+    model and provider passed as an empty string become None — the only
+    way to express "clear this override."
+    Any other key passed as None is dropped entirely, meaning "leave
+    this field alone," not "clear it." Distinguishing the two matters: a
+    field a frontend form simply left blank and a field explicitly
+    cleared can't be allowed to collapse into the same behavior.
     """
     value = check_job_id(job_id)
     payload = {}
