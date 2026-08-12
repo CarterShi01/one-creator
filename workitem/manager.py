@@ -1,46 +1,35 @@
-"""WorkItem 域的**操作接口**(ADR 0103 · A3)—— 六条 mutation 的类型化契约。
+"""WorkItem operations: the typed contract for this domain's mutations.
 
-取代 `workitem/domain.yaml` 的 `resources[]`/`mutations[]`/`manager`/`disclosure`,
-以及 `brain-mcp/domains/work/workitem_api.py` 里那六个手写的 `@expose` 函数。
+Unlike goal and project, this domain has a real runtime. Their write paths are
+pure declaration-layer actions — read, merge, persist, validate — so the whole
+implementation fits in a manager. WorkItem's does not:
 
-## 与 goal / project 的**根本不同**:这个域有真正的运行期
+    workitem_accept   asks Backlog whether the root Card is done, reads the
+                      Artifact Index, runs the orphan gate, writes a receipt,
+                      and computes a harvest summary
+    workitem_cancel   makes Backlog void an entire subgraph
+    workitem_create   creates a Context unit and binds a root Card
 
-前两个样本的写路径是纯声明层动作(读旧值 · 合并 · 落盘 · 跑校验脚本),
-所以整条实现搬进 `manager.py` 就完了。**workitem 不是**:
+Those are runtime actions, not domain rules: they need the network, SQLite, and
+the filesystem, none of which the declaration layer (stdlib + PyYAML) can reach.
+So this module splits along that line:
 
-    workitem_accept   要问 Backlog「root Card 是不是 done」· 读 Artifact Index ·
-                      跑孤儿闸 · 写回执 · 算收割摘要
-    workitem_cancel   要让 Backlog 作废整棵子图
-    workitem_create   要建 Context 单元 · 绑 root Card
+    domain rules (state machine, field merge, invariants, idempotency, CAS)
+        live here and run on the base
+    runtime actions (kanban, receipts, artifacts, harvest)
+        are ports, injected by brain-mcp
 
-这些**不是域规则**,是运行期动作 —— 它们要网络、要 SQLite、要文件系统。
-声明层的依赖面是 stdlib + PyYAML,不可能自己做。所以本模块的形状是:
+Ports never get a default implementation. An uninjected port fails loudly rather
+than degrading silently.
 
-    域规则(状态机 · 字段合并 · 不变量 · 幂等 · CAS)  →  在这里,由基座跑
-    运行期动作(kanban · 回执 · artifact · 收割)      →  **端口**,brain-mcp 注入
+`workitem_abandon` is deliberately absent. It voids descendant Cards and
+collapses the root Card to done, while the WorkItem itself stays active and
+acceptable — that is a write to the Card graph, not to the WorkItem declaration.
+It appears in the tool surface only because it is exposed through this domain,
+and forcing a write kind onto it would make the manifest lie. It stays in
+brain-mcp.
 
-`configure_ports()` 比 project 那次大得多(那次只有一个出境裁剪器),
-但纪律一样:**端口不给默认实现**。没注入就响亮失败,不静默降级 ——
-静默降级正是 `workitem/api.py::SchemaValidatorMissing` 那段 docstring 记的教训。
-
-## 六条与写族 kind 的对应(A1a 纸上映射的落点)
-
-| mutation | kind | 为什么 |
-|---|---|---|
-| `workitem_create` | `@write(mode="create")` | 只建不改 + `request_id` 幂等 |
-| `workitem_update` | `@write` + CAS | 业务可编辑字段的 patch |
-| `workitem_accept` | `@transition(sets=)` | 状态 + **那次迁移的证据**同一次落 |
-| `workitem_cancel` | `@transition` | 纯状态迁移 |
-| `workitem_ledger` | `@append` | 只增不改 + identity 去重 |
-| `workitem_abandon` | —— | **它不写 WorkItem 的任何字段**,见下 |
-
-**`workitem_abandon` 不在这里。** 摸排(§3.2.1 发现①)读到实现才看清:
-它作废后代 Card、把 root Card 收敛成 done,**WorkItem 自己仍 `active`、仍可验收**。
-那是 Backlog Card 图的写,不是 WorkItem 声明的写 —— 它出现在 `mutations[]` 里,
-只是因为它经 workitem 的工具面暴露。硬塞一个 kind 会让 manifest 说谎。
-它留在 brain-mcp 侧,由 `workitem_operations.abandon_plan` 实现。
-
-依赖面:stdlib。**不许 import brain-mcp。**
+Dependencies: stdlib. Never import brain-mcp.
 """
 import uuid
 
@@ -48,55 +37,62 @@ from domain import (ConflictError, HumanConfirmation, InvariantError, Manager,
                     ValidatorSpec, amend, append, cas, read, transition, write)
 from workitem.model import LEDGER_IDENTITY, WorkItem, board_ref_for_context, workitem_ref
 
-# 写后校验(规则 8)。与既有 manifest 的 `validate_after` 逐字相同。
+# Post-write validation, matching the manifest's validate_after exactly.
 _VALIDATORS = (ValidatorSpec("workitem", ("workitem/workitem-ops/validate_workitems.py",)),)
 
-# 领域声明只记录稳定 Store 身份，不泄漏当前 provider Home 或物理文件名。
+# The declaration records a stable Store identity only, never the current
+# provider home or a physical filename.
 _WRITES = ("storage://work.runtime-db#workitem",)
 
 
 class WriterHasWorkItemScope:
-    """台账的审批政策:**有本 WorkItem 作用域的写者**即可,不要人逐条点头。
+    """Ledger approval policy: any writer scoped to this WorkItem, with no per-entry
+    human confirmation.
 
-    与 `HumanConfirmation` 的分工是硬的:台账是**卡做完之后 agent 自动记的**,
-    逐条要人确认等于把它变成手工活,那条链路当场断掉。
-    真正需要人点头的是「这件事做完了」(accept)与「这件事不做了」(cancel)。
+    The split from HumanConfirmation is hard. Ledger entries are recorded
+    automatically by an agent after a card finishes; asking a person to confirm
+    each one turns it into manual work and breaks that path outright. The two
+    things that do need a person are "this is done" (accept) and "this is not
+    happening" (cancel).
 
-    闭集在 `brain-mcp/kernel/mutation_contract.py::APPROVAL_POLICIES` ——
-    政策是运行期的事,声明层只引用名字。
+    The closed set lives in brain-mcp's mutation contract, because policy is a
+    runtime concern; the declaration layer only names it.
     """
 
     name = "writer-has-workitem-scope"
 
-# ── 端口 ────────────────────────────────────────────────────────────────────
+# ── Ports ───────────────────────────────────────────────────────────────────
 #
-# 每一个都是**运行期动作**:要网络 / SQLite / 文件系统。声明层给不了实现,
-# 也**不给默认实现** —— 没注入就响亮失败。
+# Each is a runtime action needing the network, SQLite, or the filesystem. The
+# declaration layer cannot implement them and deliberately provides no default:
+# an uninjected port fails loudly.
 _PORTS = {
-    "clock": None,              # () -> ISO8601 服务端时钟
-    "authorities": None,        # () -> {project_refs, goal_refs, role_refs, …} 闭集
-    "context_unit": None,       # (manifest, created_by_ref) -> None,建共享 Context 单元
-    "bind_root": None,          # (ref) -> manifest,建/绑 Backlog root Card
-    "card_done": None,          # (manifest) -> bool,root Card 是不是 done
-    "cancel_subgraph": None,    # (manifest) -> {...},作废整棵子图
-    "artifact_index": None,     # (ref, artifact_index_ref) -> 校验过的 index
-    "orphan_gate": None,        # () -> [问题],C1 主体终结前的孤儿闸
-    "receipt": None,            # (manifest, outcome, actor, evidence_refs) -> 回执
-    "harvest": None,            # (manifest) -> 收割摘要
-    "board_view": None,         # (project) -> 我的板视图(Backlog + lease 投影)
-    # 关单退役:把这件活的 Context 单元整体归档(ADR 0110 ①「板会真的消失」)。
-    # 声明层只知道"这件活结束了该退役",**不知道单元住在哪** —— 那是运行期布局,归端口。
+    "clock": None,              # () -> ISO8601 server clock
+    "authorities": None,        # () -> closed sets of valid refs
+    "context_unit": None,       # (manifest, created_by_ref) -> None; create the Context unit
+    "bind_root": None,          # (ref) -> manifest; create and bind the root Card
+    "card_done": None,          # (manifest) -> bool; is the root Card done
+    "cancel_subgraph": None,    # (manifest) -> {...}; void the whole subgraph
+    "artifact_index": None,     # (ref, artifact_index_ref) -> validated index
+    "orphan_gate": None,        # () -> [problems]; run before a subject terminates
+    "receipt": None,            # (manifest, outcome, actor, evidence_refs) -> receipt
+    "harvest": None,            # (manifest) -> harvest summary
+    "board_view": None,         # (project) -> my board view, projected from Backlog and leases
+    # Archive this work's Context unit on close. The declaration layer knows the
+    # work ended and should retire, never where the unit lives — that is runtime
+    # layout, so it belongs to a port.
     "retire_context": None,     # (manifest) -> {ok, path?} | {ok: False, error}
 }
 
 
 def _retire_context(saved):
-    """关单退役:归档这件活的 Context 单元。**失败不回滚关单,但必须可见。**
+    """Archive this work's Context unit on close. Failure never rolls the close back,
+    but must stay visible.
 
-    判据与本文件 accept 那两半的失败处置同源(ADR 0100 ⑤):
-    活**确实**关掉了,归档只是卫生动作 —— 让它把一次成功的关单弹回去是惩罚错对象。
-    但也**不能静默吞掉**:归档没做成 = 那块板还留在所有热路径里,
-    而这正是 ADR 0110 要治的那个伤。所以吞成 warning 并原样端回给调用方。
+    Same criterion as accept's two halves below: the work really did close, and
+    archiving is hygiene, so bouncing a successful close would punish the wrong
+    thing. Swallowing it silently is equally wrong — an unarchived board stays in
+    every hot path. So it degrades to a warning that is returned to the caller.
     """
     port = _PORTS.get("retire_context")
     if port is None:
@@ -108,8 +104,10 @@ def _retire_context(saved):
 
 
 def configure_ports(**kw):
-    """brain-mcp 在注册期注入运行期动作。**未知端口名当场拒** —— 打错一个字
-    而被静默忽略,后果是那条闸在生产里悄悄不生效。"""
+    """brain-mcp injects the runtime actions at registration.
+
+    An unknown port name is rejected immediately: a typo silently ignored means
+    that gate quietly stops working in production."""
     unknown = sorted(set(kw) - set(_PORTS))
     if unknown:
         raise KeyError("未知端口:%s(可用:%s)" % (unknown, sorted(_PORTS)))
@@ -130,10 +128,12 @@ def _now():
 
 
 def _foreign_key_errors(row):
-    """跨域外键闭集。**不在 model.py 里** —— 那要查别的域的活数据,
-    而声明层的依赖方向是 brain-mcp → domain → citizen,反过来引就成环。
+    """Cross-domain foreign-key closed sets. Deliberately not in model.py, which
+    would have to read another domain's live data — the dependency direction is
+    brain-mcp to domain to citizen, and reversing it creates a cycle.
 
-    与 `Project.area` 的处理同构:形状归字段修饰,存在性归写路径。
+    Same shape as Project.area: fields own the shape, the write path owns
+    existence.
     """
     known = _port("authorities")()
     errors = []
@@ -167,8 +167,9 @@ def _foreign_key_errors(row):
 
 
 def _derive_id(created_by_ref, request_id):
-    """`wi_<hex>`。给了 `request_id` 就**确定性派生** —— 重放算出同一个 id,
-    于是撞上同一条既有记录,`mode="create"` 的幂等分支才有的判。
+    """`wi_<hex>`. With a `request_id` the id is derived deterministically, so a
+    replay computes the same id, collides with the existing record, and lets
+    `mode="create"` take its idempotent branch.
     """
     if request_id is None:
         return "wi_%s" % uuid.uuid4().hex
@@ -193,8 +194,9 @@ class WorkItemManager(Manager, owns=[WorkItem], profile="workitem-manager",
                           "summary": "业务工作项、验收、关注点台账与执行图绑定的运行态资源域。",
                           "truth_kind": "sqlite-store",
                           "truth_paths": list(_WRITES),
-                          # ⚠️ 两份 schema.json **仍在 truth 里** —— G8 还没删它们,
-                          #    manifest 少列一个就是说假话。删掉那天这两行跟着删。
+                          # Both schema.json files are still truth. Omitting
+                          # one here would make the manifest lie; delete these
+                          # lines only when the files themselves go.
                           "truth_extra_paths": ["workitem/core/workitem.schema.json",
                                                 "workitem/core/artifact-index.schema.json",
                                                 "workitem/core/labels.yaml"],
@@ -202,16 +204,16 @@ class WorkItemManager(Manager, owns=[WorkItem], profile="workitem-manager",
                           "providers": ["brain-mcp/app/board_resources.py"],
                           "api_bindings": ["brain-mcp/app/board_resources_api.py"],
                           "mutation_api_binding": "brain-mcp/domains/work/workitem_api.py",
-                          # 治理面(⑥),类说不出来的那几项 —— 逐字来自迁移前的手写 manifest
+                          # Governance facts the class cannot express
                           "hand": "hermes",
                           "skills": ["workitem-governance"],
-                          # ★ 2026-08-11:把守着本次公民迁移的三个闸**声明进来**。
-                          #   它们此前只在有人手动想起来时才跑 —— 既不在 CI、
-                          #   也不在任何域的 `ops.validate` 里,而它们守的是:
-                          #     selftest_model        117 条:类是 schema 的超集(ADR 0108 的依据)
-                          #     selftest_manager       35 条:五种写 kind 的语义
-                          #     selftest_citizen_path       :**直写路径恒为零**(回归闸)
-                          #   `ops.validate` 会与 `revalidate=` 派生的那条**合并**,不是替换。
+                          # Three gates guarding this domain, declared so they
+                          # actually run rather than waiting to be remembered:
+                          #   selftest_model     the class is a superset of the schema
+                          #   selftest_manager   semantics of the five write kinds
+                          #   selftest_citizen_path  direct-write paths stay at zero
+                          # `ops.validate` merges with what `revalidate=` derives;
+                          # it does not replace it.
                           "ops": {"validate": [
                               "python3 workitem/workitem-ops/selftest_model.py",
                               "python3 workitem/workitem-ops/selftest_manager.py",
@@ -223,29 +225,31 @@ class WorkItemManager(Manager, owns=[WorkItem], profile="workitem-manager",
                                                    "accept", "abandon"],
                                         "status": "implemented"}],
                           "disclosure_l2": ["workitem://{project}/{workitem}"],
-                          # 读面 façade:在手面上(ADR 0084 intake 三件),但不改 truth
+                          # Read facade: on the hand surface, but changes no truth
                           "extra_l3_tools": ["workitem_get", "workitem_list"],
-                          # ── 手写注册的门面工具(lane-b B4 G7 加的 `extra_mutations` 格)──
+                          # ── Hand-registered facade tools ──
                           #
-                          # `workitem_ledger` 是**一个工具、两件事**:给 `entries` 是追加、
-                          # 给 `ack` 是盖回执。裁决 A 的同一个形状 —— façade 留在
-                          # `workitem_api.py`,底下 `ledger_append`(@append)与
-                          # `ledger_ack`(@amend)都是 `exposure="internal"`。
+                          # `workitem_ledger` is one tool doing two things:
+                          # `entries` appends, `ack` stamps. The facade stays in
+                          # brain-mcp while `ledger_append` and `ledger_ack` are
+                          # both internal. Exposing both would give a model two
+                          # verbs for one action; omitting this entry would stop
+                          # the manifest saying that the hand-surface verb can
+                          # change the ledger.
                           #
-                          # 两个都上工具面就等于给手的 LLM 同一件事两个动词;
-                          # 而不登记这一条,manifest 就不再说「手面上那个动词能改台账」。
-                          #
-                          # `workitem_abandon` 也在这里 —— 它**不写 WorkItem 的任何字段**
-                          # (作废后代 Card、root 收敛成 done,WorkItem 自己仍 active),
-                          # 所以它不是任何一种写 kind;但它确实经 workitem 的工具面暴露,
-                          # manifest 得如实说它在。
+                          # `workitem_abandon` is here too. It writes no WorkItem
+                          # field — it voids descendant Cards and collapses the
+                          # root, leaving the WorkItem active — so it is not any
+                          # write kind, but it is genuinely exposed and the
+                          # manifest must say so.
                           "extra_mutations": [{
                               "name": "workitem_ledger",
                               "kind": "append-audit",
                               "writes": list(_WRITES),
                               "forbidden_fields": [],
-                              # ⚠️ **不是人工确认**:台账是卡做完之后 agent 自动记的,
-                              #    逐条要人点头等于把它变成手工活,那条链路当场断掉。
+                              # Not human confirmation: an agent records these
+                              # automatically after a card finishes, and per-entry
+                              # approval would turn it into manual work.
                               "approval": "writer-has-workitem-scope",
                               "tool": "workitem_ledger",
                               "api_binding": "brain-mcp/domains/work/workitem_api.py",
@@ -262,8 +266,9 @@ class WorkItemManager(Manager, owns=[WorkItem], profile="workitem-manager",
                               "approval": "explicit-human-confirmation",
                               "tool": "workitem_abandon",
                               "api_binding": "brain-mcp/domains/work/workitem_api.py",
-                              # 指工具**定义**处而不是它转调的 `workitem_operations.abandon_plan`
-                              # —— 可追溯闸按名字在文件里找,而那边的函数叫 `abandon_plan`。
+                              # Points at the tool definition, not the
+                              # `abandon_plan` it delegates to: the traceability
+                              # gate searches files by this name.
                               "implemented_by": "brain-mcp/domains/work/workitem_api.py",
                               "command_exposure": "l3",
                               "validate_after": [
@@ -271,34 +276,36 @@ class WorkItemManager(Manager, owns=[WorkItem], profile="workitem-manager",
                               "status": "implemented",
                           }],
                       }):
-    """业务工作项 —— 一件活的范围、验收判据、关注点台账与执行图绑定。"""
+    """A unit of business work: its scope, acceptance criteria, concern ledger, and
+    binding to an execution graph."""
 
-    # ── 读 ───────────────────────────────────────────────────────────────
+    # ── Reads ────────────────────────────────────────────────────────────
     @read(address="workitem://{project}/{workitem}", visibility="scoped",
           title="WorkItem", status="planned")
     def workitem(self, project, workitem):
-        """一件 WorkItem 的完整声明 + 有界的执行摘要。
+        """One WorkItem's full declaration plus a bounded execution summary.
 
-        **状态是 planned** —— 今天的读面仍是 `workitem_get`/`workitem_list` 两个 tool,
-        resource 化待下一阶段(与既有 manifest 逐字一致,这次迁移不动读面)。
+        Status is planned: the live read surface is still the `workitem_get` and
+        `workitem_list` tools, and turning it into a resource comes later.
         """
         return WorkItem.get(workitem_ref("project://%s" % project, workitem)).to_dict()
 
     @read(address="board://{project}/mine", visibility="scoped",
           name="board-mine", title="我的板")
     def board_mine(self, project):
-        """当前调用者在某项目下的活板视图。
+        """The caller's live board view within a project.
 
-        ★ 板是 WorkItem 的**执行绑定**(`runtime.board_ref`),所以 `board://` 归本域
-        (ADR 0101 自 `execution/domain.yaml` 迁入:那个域只有一份 manifest、没有 core/,
-        truth 在 Storage Backlog 与 Brain lease，不在 WorkItem 声明 —— 它是控制面的 adapter）。
+        A board is a WorkItem's execution binding (`runtime.board_ref`), so
+        `board://` belongs to this domain. Its truth lives in Storage Backlog and
+        Brain leases, not in the WorkItem declaration.
 
-        实现留在 `brain-mcp/app/board_resources.py`:它读 Backlog/lease 的**运行态**,
-        声明层不该知道 kanban 存在。这里只声明地址与可见度。
+        The implementation stays in brain-mcp because it reads runtime Backlog
+        and lease state, and the declaration layer must not know kanban exists.
+        Only the address and visibility are declared here.
         """
         return _port("board_view")(project)
 
-    # ── 写:建 ────────────────────────────────────────────────────────────
+    # ── Write: create ────────────────────────────────────────────────────
     @write(target=WorkItem,
            fields=("project_ref", "title", "objective", "goal_refs", "success_criteria",
                    "constraints", "labels", "execution_policy", "autonomy", "ask"),
@@ -312,14 +319,17 @@ class WorkItemManager(Manager, owns=[WorkItem], profile="workitem-manager",
                         goal_refs=None, success_criteria=None, constraints=None,
                         labels=None, execution_policy=None, autonomy=None, ask=None,
                         request_id=None, created_by_ref="principal://founder"):
-        """建一件 WorkItem 并幂等地绑上它的 Backlog root Card。
+        """Create a WorkItem and idempotently bind its Backlog root Card.
 
-        `ask`(ADR 0095)= `/ask` 的产物:人的**原话**(一字不改)、这件事成立所依赖的
-        **前提**、以及验收的**反例**。**可省** —— 没跑 `/ask` 直接 `/do` 是合法路径,
-        与 goal 缺失同一条纪律:不阻塞,只是这件活少一份锚。
+        `ask` carries the output of the ask step: the person's words verbatim,
+        the premises this work depends on, and counter-examples for acceptance.
+        It is optional — going straight to do without ask is a legal path, and
+        like a missing goal it does not block, it just leaves the work with one
+        fewer anchor.
 
-        归属**恒来自调用者**,不接受参数指定 —— 能指定别人 = 能替别人建活,
-        而 owner 是后面所有过滤的根。
+        Ownership always comes from the caller and can never be passed in.
+        Specifying someone else would mean creating work on their behalf, and
+        owner is the root of every later filter.
         """
         workitem_id = _derive_id(created_by_ref, request_id)
         ref = workitem_ref(project_ref, workitem_id)
@@ -335,17 +345,19 @@ class WorkItemManager(Manager, owns=[WorkItem], profile="workitem-manager",
         server = {
             "schema_version": 1,
             "id": workitem_id,
-            # WorkItem / Context unit / Backlog project 共用同一 `(project, unit)` 身份。
-            # Backlog 不需要显式建板；`bind_root` 第一次写 root 时按这个地址 provision。
+            # WorkItem, Context unit, and Backlog project share one
+            # (project, unit) identity. Backlog needs no explicit board
+            # creation: bind_root provisions at this address on first write.
             "context": {"root_ref": context_ref,
                         "revision": None},
             "runtime": {"board_ref": board_ref_for_context(context_ref),
                         "root_card_ref": None, "binding_state": "pending",
                         "last_error": None},
-            # ⚠️ `status` 与 `artifact_index_ref` **不在这里** —— 它们是 `transition_only`,
-            #    新建时由字段自己的默认值落("active" / None)。`server=` 只收
-            #    `server_managed`,基座在 `_merge` 里挡着:能被"建"设的状态字段
-            #    等于状态机有第二个入口。
+            # `status` and `artifact_index_ref` are deliberately absent: they
+            # are transition_only and take their field defaults at creation.
+            # `server=` accepts only server_managed fields, enforced in _merge —
+            # a state field settable at create is a second entrance into the
+            # state machine.
             "created_by_ref": created_by_ref,
             "planner_ref": None,
             "created_at": now,
@@ -358,10 +370,11 @@ class WorkItemManager(Manager, owns=[WorkItem], profile="workitem-manager",
                    "constraints": list(constraints or []),
                    "labels": labels, "execution_policy": policy,
                    "autonomy": autonomy, "ask": ask or None}
-        # 台账恒从空开始:它记的是**卡做完之后**发生的事,建的时候一条都不该有。
-        # 不用显式给 —— `ledger` 声明了 `factory=list`,`_merge` 在新建时落它的默认值。
-        # 显式塞进 `changes` 会被拒(它不在 `@write` 的 fields 里,而那是对的:
-        # 台账只能经 `@append` 长)。
+        # The ledger always starts empty: it records what happens after a card
+        # finishes, so nothing belongs there at creation. It needs no explicit
+        # value — `ledger` declares factory=list and _merge applies the default.
+        # Passing it through `changes` is rejected, correctly: a ledger grows
+        # only through @append.
         self._reject_unknown_refs({**server, **changes, "ledger": []})
         result = WorkItem.create(ref, changes, server=server)
         if result["deduped"]:
@@ -369,7 +382,7 @@ class WorkItemManager(Manager, owns=[WorkItem], profile="workitem-manager",
         _port("context_unit")(result["entry"], created_by_ref)
         return {**result, "workitem": _port("bind_root")(ref)}
 
-    # ── 写:改 ────────────────────────────────────────────────────────────
+    # ── Write: update ────────────────────────────────────────────────────
     @write(target=WorkItem,
            fields=("title", "objective", "goal_refs", "success_criteria", "constraints",
                    "labels", "execution_policy", "autonomy", "ask"),
@@ -379,10 +392,12 @@ class WorkItemManager(Manager, owns=[WorkItem], profile="workitem-manager",
                         success_criteria=None, constraints=None, labels=None,
                         execution_policy=None, autonomy=None, ask=None,
                         expected_revision=None):
-        """CAS 改**业务可编辑**字段。执行绑定(`runtime`)不对客户端开放。
+        """CAS-update the business-editable fields. The execution binding (`runtime`)
+        is never exposed to clients.
 
-        终态的 WorkItem 不可改 —— 那是 `status` 的 `transition_only` 与本方法
-        前置共同保证的:改一件已经关掉的活,改的是历史。
+        A terminal WorkItem cannot be updated — guaranteed jointly by `status`
+        being transition_only and this method's precondition. Editing closed work
+        is editing history.
         """
         self._require_active(workitem_ref, expected_revision)
         changes = {"title": title, "objective": objective, "goal_refs": goal_refs,
@@ -395,31 +410,39 @@ class WorkItemManager(Manager, owns=[WorkItem], profile="workitem-manager",
                                server={"updated_at": _now(),
                                        "revision": expected_revision + 1})
 
-    # ── 写:台账 ──────────────────────────────────────────────────────────
+    # ── Write: ledger ────────────────────────────────────────────────────
     @append(target=WorkItem, into="ledger", identity=LEDGER_IDENTITY, entries="entries",
             exposure="internal", precondition=cas("revision", "expected_revision"),
             approval=WriterHasWorkItemScope, revalidate=_VALIDATORS, writes=_WRITES)
     def ledger_append(self, workitem_ref, entries=None, expected_revision=None, card_ref=None):
-        """关注点台账(ADR 0095)—— **用人当初写下的话**记录每条关注点怎样了。
+        """Concern ledger: record what became of each concern, in the words the person
+        originally wrote.
 
-        这是链路上**唯一一份写给人的摘要**。所以纪律是**词汇约束而不是"讲简单点"**:
-        `one_line` 的主语必须是用户原词,实现层名词只许出现在 `evidence_ref`。
+        This is the only summary on the whole path written for a human, so the
+        discipline is a vocabulary constraint rather than "keep it simple": the
+        subject of `one_line` must be the user's own words, and implementation
+        nouns may appear only in `evidence_ref`.
 
-        **四态闭集**:`met` 这条成立了 · `shifted` 还成立但代价/形状变了 ·
-        `broken` 被现实推翻了(→ `/next`)· `new` 干活中冒出来、当初没想到的。
+        Four states: `met` holds; `shifted` still holds but the cost or shape
+        changed; `broken` was overturned by reality; `new` came up during the
+        work and was not foreseen.
 
-        `workitem_ref` 必须锚定意图里已有的条目,**孤儿条目会被拒** —— 那正是本台账要消灭的:
-        一段讲 agent 干了什么、而不是讲人在意什么的摘要。
+        `workitem_ref` must anchor to an entry that already exists in the intent.
+        Orphan entries are rejected, because they are exactly what this ledger
+        exists to eliminate: a summary about what an agent did rather than what a
+        person cares about.
 
-        只增不改:同一条关注点可以先 `shifted` 后 `broken`,两条都留着,因为
-        "它是怎么一步步变坏的"正是人补上理解的那部分。同一条重放是幂等的。
-        `at` 由**服务端时钟**填、`acked` 恒从 False 起 —— 一条判定不能自称人已经看过。
+        Append-only. One concern may go `shifted` then `broken` and both entries
+        remain, because how it degraded is the part a person needs to understand.
+        Replaying the same entry is idempotent. `at` comes from the server clock
+        and `acked` always starts False — a judgement cannot claim to have been
+        seen already.
         """
         self._require_active(workitem_ref, expected_revision)
-        # ⚠️ 未知字段**拒**,不是悄悄丢。下面这个投影只取五个键 —— 光靠它,
-        #    调用方多写的 `severity` 会被静默扔掉,而它以为自己记上了。
-        #    旧 service 这条是拒的(schema `additionalProperties: false`),
-        #    搬实现不能把"拒"降级成"丢"。
+        # Unknown fields are rejected, never dropped. The projection below
+        # keeps five keys, so on its own an extra `severity` would vanish while
+        # the caller believed it was recorded. Rejecting must not weaken into
+        # discarding.
         allowed = {"ref", "verdict", "one_line", "evidence_ref", "card_ref"}
         for entry in (entries or []):
             if not isinstance(entry, dict):
@@ -432,9 +455,10 @@ class WorkItemManager(Manager, owns=[WorkItem], profile="workitem-manager",
                  "one_line": e.get("one_line"), "evidence_ref": e.get("evidence_ref"),
                  "card_ref": e.get("card_ref") or card_ref}
                 for e in (entries or []) if isinstance(e, dict)]
-        # ⚠️ `bump=` 不能省:追加也是一次整行替换,`WorkItemStore.replace()` 要求
-        #    revision 恰好 +1。缺了它,真 store 上每一次追加都会被拒
-        #    (内存假件不校验,所以选测一直是绿的 —— 2026-08-10 接门面时才炸出来)。
+        # `bump=` is required: an append is still a whole-row replace, and
+        # WorkItemStore.replace() demands revision exactly +1. Without it every
+        # append is rejected against the real store. In-memory fakes do not
+        # check, so tests stay green while production fails.
         return WorkItem.append(workitem_ref, rows, expected_revision,
                                server_fields={"acked": False, "at": _now()},
                                bump={"updated_at": _now(),
@@ -444,15 +468,16 @@ class WorkItemManager(Manager, owns=[WorkItem], profile="workitem-manager",
            exposure="internal", precondition=cas("revision", "expected_revision"),
            approval=WriterHasWorkItemScope, revalidate=_VALIDATORS, writes=_WRITES)
     def ledger_ack(self, workitem_ref, indexes=None, expected_revision=None):
-        """把若干 `broken` 条目标记为人已处理(`/next` 第 5 类的收尾动作)。
+        """Mark `broken` entries as handled by a person.
 
-        **`exposure="internal"`** —— 手面上的动词仍是 `workitem_ledger` 那一个
-        (给 `entries` 是追加、给 `ack` 是标记)。裁决 A 的同一个形状:
-        façade 留在 brain-mcp,底下是两个 typed 写。两个都上工具面就等于给手的 LLM
-        同一件事两个动词,而那正是要压的边界熵。
+        Internal: the hand-surface verb stays `workitem_ledger`, where `entries`
+        appends and `ack` marks. The facade lives in brain-mcp over two typed
+        writes; exposing both would give a model two verbs for one action.
 
-        **只允许 `broken`**:其余三档本来就不打断人,ack 它们没有意义 ——
-        而**静默跳过比报错更糟**(人会以为自己 ack 掉了一条 broken,实际那条还在队列里)。
+        Only `broken` is allowed. The other three states never interrupt anyone,
+        so acking them is meaningless — and skipping silently is worse than
+        erroring, since a person would believe they cleared a broken entry that
+        is still in the queue.
         """
         self._require_active(workitem_ref, expected_revision)
 
@@ -462,37 +487,42 @@ class WorkItemManager(Manager, owns=[WorkItem], profile="workitem-manager",
 
         return WorkItem.amend(workitem_ref, indexes, {"acked": True}, expected_revision,
                               guard=only_broken,
-                              bump={"updated_at": _now(),         # 同 `ledger_append`
+                              bump={"updated_at": _now(),         # as in ledger_append
                                     "revision": expected_revision + 1})
 
-    # ── 写:溯源 ──────────────────────────────────────────────────────────
+    # ── Write: provenance ────────────────────────────────────────────────
     @write(target=WorkItem, fields=(), injected=("planner_ref",), exposure="internal",
-           # `approval` **不能省**:`mutation_contract.require()` 只认闭集里的政策名,
-           # 缺了它经 `call_write` 一调就抛 —— 而 `plan_tools` 外面那层 `except Exception`
-           # 会把它吞成 `{"recorded": False}`,溯源**静默不写**。
-           # 政策同台账:机器在落卡路径上自动记的,逐条要人点头等于把链路掐断。
+           # `approval` is required: mutation_contract.require() accepts only
+           # policy names from the closed set, so omitting it raises through
+           # call_write — and the caller's broad except swallows that into
+           # {"recorded": False}, silently losing provenance. The policy matches
+           # the ledger's: recorded automatically on the planning path.
            approval=WriterHasWorkItemScope,
            revalidate=_VALIDATORS, writes=_WRITES)
     def record_planner(self, workitem_ref, planner_ref=None):
-        """记下**谁把这件活拆成了 Card DAG**(ADR 0089 ③)。
+        """Record who decomposed this work into a Card DAG.
 
-        `fields=()` + `injected=("planner_ref",)` 不是绕路,是这个写的真实形状:
-        `planner_ref` 是 **server_managed + write_locked**,经 `server=` 落,
-        **没有任何业务字段可改**。类创建期的闸也是这么判的 —— 把它写进 `fields=`
-        会被当场拒(「暴露 write-locked 字段」),而那条拒得对。
-        `injected=` 的语义正好:**由宿主(落卡路径)给、永不上工具面**。它与 `workitem_update` 是两回事 ——
-        后者收的是业务可编辑字段(范围/验收/策略),而规划者是**溯源**,
-        由落卡路径写、不由人 patch。放进 `fields=` 就等于谁都能把「谁拆的」改成任何人。
+        `fields=()` with `injected=("planner_ref",)` is this write's real shape,
+        not a workaround: `planner_ref` is server_managed and write_locked, set
+        through `server=`, with no business field editable. Listing it in
+        `fields=` is rejected at class creation for exposing a write-locked
+        field, and that rejection is correct. `injected=` means supplied by the
+        host planning path and never on the tool surface. That differs from
+        update, which takes business-editable fields — the planner is
+        provenance, written by the planning path, not patched by a person.
+        In `fields=` anyone could rewrite who decomposed the work.
 
-        为什么不是 identity:`IDENTITY_FIELDS` 是冻结集,进去就永不可改;
-        而规划者**可变**(重拆就换人),必须留在外面。
-        同理它不复用 `created_by_ref`:owner 是租户不变式(恰好一个、永不共享),
-        planner 是能力绑定;合并了就无法表达「A 帮 B 拆 B 的活」。
+        Not identity, because identity fields are frozen forever while the
+        planner can change when work is re-decomposed. Not reusing
+        `created_by_ref` either: owner is a tenancy invariant (exactly one, never
+        shared) while planner is a capability binding, and merging them could not
+        express one person decomposing another's work.
 
-        幂等:已经是这个规划者就直接返回,**不白涨一个 revision**
-        (重试/重复落卡是常态)。终态不再接受任何写 —— 与其余写同一条纪律。
+        Idempotent: an unchanged planner returns without burning a revision,
+        since retries and repeated planning are normal. Terminal WorkItems accept
+        no writes, as everywhere else.
 
-        `exposure="internal"`:它没有工具面,调用方是 `plan_tools` 的落卡路径。
+        Internal: no tool surface; the caller is the planning path.
         """
         row = WorkItem.get(workitem_ref).to_dict()
         if row.get("planner_ref") == planner_ref:
@@ -503,26 +533,29 @@ class WorkItemManager(Manager, owns=[WorkItem], profile="workitem-manager",
                                        "updated_at": _now(),
                                        "revision": row["revision"] + 1})
 
-    # ── 写:执行绑定 ──────────────────────────────────────────────────────
+    # ── Write: execution binding ─────────────────────────────────────────
     @write(target=WorkItem, fields=(),
            injected=("binding_state", "root_card_ref", "last_error"),
            exposure="internal", precondition=cas("revision", "expected_revision"),
-           approval=WriterHasWorkItemScope,     # 同上:saga 的持久化不该等人点头
+           approval=WriterHasWorkItemScope,     # persisting a saga step must not wait on a person
            revalidate=_VALIDATORS, writes=_WRITES)
     def bind_runtime(self, workitem_ref, binding_state=None, root_card_ref=None,
                      last_error=None, expected_revision=None):
-        """落**执行绑定**的结果(saga 的持久化那一步)。
+        """Persist the result of execution binding — the saga's durable step.
 
-        `runtime` 是 server_managed + write_locked —— 工具面永远碰不到它,
-        写它的只该是绑定过程本身。故与 `record_planner` 同型:
-        `fields=()` + `injected=`,值经 `server=` 落。
+        `runtime` is server_managed and write_locked, so the tool surface can
+        never touch it and only the binding process writes it. Same shape as
+        record_planner: `fields=()` with `injected=`, values set through
+        `server=`.
 
-        ⚠️ **失败态也要落**,而且要落得durable:`binding_state="failed"` + `last_error`
-        正是这个 saga 的恢复点 —— 下一次 `bind_root` 靠它知道上回走到哪、
-        marker 卡是不是已经落了。所以这个写既服务成功路径也服务失败路径。
+        Failure states must be persisted too, and durably:
+        `binding_state="failed"` plus `last_error` is this saga's recovery point,
+        telling the next bind_root how far the last attempt got and whether the
+        marker card already landed. So this write serves both paths.
 
-        幂等:CAS 撞车时,若并发方已经写成**同一个绑定结果**,那不是冲突 ——
-        重试/重复落卡是常态,同一个结果写两遍不该炸(旧实现同款语义)。
+        Idempotent: on a CAS collision, a concurrent writer that produced the
+        same binding result is not a conflict. Retries are normal and writing an
+        identical result twice must not fail.
         """
         row = WorkItem.get(workitem_ref).to_dict()
         runtime = {**(row.get("runtime") or {}),
@@ -542,30 +575,34 @@ class WorkItemManager(Manager, owns=[WorkItem], profile="workitem-manager",
                         "entry": WorkItem.get(workitem_ref).to_dict()}
             raise
 
-    # ── 迁移:验收 ────────────────────────────────────────────────────────
+    # ── Transition: accept ───────────────────────────────────────────────
     @transition(target=WorkItem, state_field="status", to="accepted", from_=("active",),
                 sets=("artifact_index_ref",),
                 precondition=cas("revision", "expected_revision"),
                 approval=HumanConfirmation, revalidate=_VALIDATORS, writes=_WRITES)
     def workitem_accept(self, workitem_ref, artifact_index_ref=None, expected_revision=None):
-        """盖章 —— 这件活做完了,证据是这份 Artifact Index。
+        """Stamp the work as done, with this Artifact Index as evidence.
 
-        `artifact_index_ref` 走 `sets=` 而不是拆成第二次写:拆开会留下一个
-        「已 accepted 但还没有 index」的中间态,而那个状态被
-        `WorkItem.accepted_requires_evidence` 判为非法 —— **拆了根本落不下去**。
+        `artifact_index_ref` goes through `sets=` rather than a second write: a
+        second write would leave an accepted-but-index-less intermediate state,
+        which `accepted_requires_evidence` rejects, so splitting it could never
+        persist at all.
 
-        四道运行期前置(全部经端口,顺序即既有实现):
-        ① root Card 必须 done  ② 孤儿闸  ③ index 位于本 Work Unit  ④ index 指回本 WorkItem
+        Four runtime preconditions, all through ports, in this order: the root
+        Card must be done; the orphan gate must pass; the index must live in this
+        Work Unit; and the index must point back at this WorkItem.
         """
         row = WorkItem.get(workitem_ref).to_dict()
         if not _port("card_done")(row):
-            # 旧 `workitem_operations.accept` 这条是 `WorkItemConflict` —— 它说的是
-            # 「执行态还没到」,不是「你传错了」,所以是 conflict 不是 validation。
+            # Conflict, not validation: this says the execution state has not
+            # arrived yet, not that the caller passed something wrong.
             raise ConflictError("root Card must be done before WorkItem acceptance")
-        # ★ 孤儿闸(ADR 0100 ⑤):WorkItem 是 C1 主体,accept = 主体终结。终结时该主体下
-        #   每条 carrier 必须命中 promote_to 或 evict,否则它的结论会**静默消失**。
-        #   放在状态迁移**之前** —— 拦住的是「还没落盘」,不是「已经落了再回滚」。
-        #   ⚠️ 它拦的是**声明缺陷**不是人的判断(ADR 0062:关单是汇总不是门,判断权在人)。
+        # Orphan gate. A WorkItem is a subject and accept terminates it, so
+        # every carrier under it must hit promote_to or evict, or its conclusion
+        # vanishes silently. It runs before the transition, blocking something
+        # unpersisted rather than rolling back something persisted. It catches a
+        # declaration defect, never a person's judgement — closing is a summary,
+        # not a gate, and the judgement stays with the person.
         for problem in _port("orphan_gate")():
             raise InvariantError(problem)
         expected_index_ref = "%s/artifact-index.yaml" % row["context"]["root_ref"]
@@ -582,9 +619,11 @@ class WorkItemManager(Manager, owns=[WorkItem], profile="workitem-manager",
         receipt = _port("receipt")(saved, "accepted", "workitem-runtime",
                                   [(saved.get("runtime") or {}).get("root_card_ref"),
                                    artifact_index_ref])
-        # ★ 两个动作的失败处置**必须不同**(ADR 0100 ⑤),否则拆了等于没拆:
-        #   compact 那半失败 = 根变胖,**可见可回滚** → 吞成 warning,关单继续。
-        #   promote 那半失败 = 结论**静默丢失**,不可见 → 由上面的孤儿闸在迁移前阻断。
+        # The two halves must fail differently, or splitting them achieved
+        # nothing: a failed compact only makes the root fatter, which is visible
+        # and reversible, so it degrades to a warning and the close proceeds; a
+        # failed promote loses a conclusion invisibly, which is why the orphan
+        # gate above blocks before the transition.
         try:
             harvest = _port("harvest")(saved)
         except Exception as error:                              # noqa: BLE001
@@ -592,25 +631,28 @@ class WorkItemManager(Manager, owns=[WorkItem], profile="workitem-manager",
         return {**result, "workitem": saved, "receipt": receipt, "harvest": harvest,
                 "retired": _retire_context(saved)}
 
-    # ── 迁移:取消 ────────────────────────────────────────────────────────
+    # ── Transition: cancel ───────────────────────────────────────────────
     @transition(target=WorkItem, state_field="status", to="canceled", from_=("active",),
-                # 座舱专属(ADR 0084):工具在,但不进 L3 阶段档 —— 手不该在
-                # 「这一步能做什么」里看见「把这件事取消掉」。
+                # Cockpit-only: the tool exists but never enters the hand's
+                # stage list, so "cancel this work" is not one of the options a
+                # hand sees for the current step.
                 exposure="hidden",
                 precondition=cas("revision", "expected_revision"),
                 approval=HumanConfirmation, revalidate=_VALIDATORS, writes=_WRITES)
     def workitem_cancel(self, workitem_ref, expected_revision=None):
-        """取消 —— 连同 Backlog 中整棵 Card 子图一起作废。
+        """Cancel, voiding the entire Card subgraph in Backlog along with it.
 
-        子图作废在状态迁移**之前**:归档失败就整件不迁,不留「WorkItem 已 canceled
-        但卡还在跑」的错配。
+        The subgraph is voided before the state transition: if archiving fails
+        nothing transitions, so there is never a canceled WorkItem whose cards
+        are still running.
         """
         row = WorkItem.get(workitem_ref).to_dict()
         execution = _port("cancel_subgraph")(row)
         if execution.get("error") or execution.get("failed"):
-            # 子图没作废掉 → 整件不迁(不留「WorkItem 已 canceled 但卡还在跑」的错配)。
-            # 用 ConflictError:它是**执行态与本次迁移不一致**,不是服务挂了 ——
-            # 报成 runtime-unavailable 会让调用方去盲重试。
+            # Subgraph not voided, so nothing transitions. ConflictError, not
+            # a runtime error: the execution state disagrees with this
+            # transition, and reporting it as unavailable would send the caller
+            # into blind retries.
             raise ConflictError(execution.get("error")
                                 or "failed to archive Cards: %s" % execution["failed"])
         result = WorkItem.transition(
@@ -622,15 +664,16 @@ class WorkItemManager(Manager, owns=[WorkItem], profile="workitem-manager",
         return {**result, "workitem": saved, "execution": execution, "receipt": receipt,
                 "retired": _retire_context(saved)}
 
-    # ── 内部 ─────────────────────────────────────────────────────────────
+    # ── Internal ─────────────────────────────────────────────────────────
     def _require_active(self, workitem_ref, expected_revision):
-        """终态不可改。**在写路径的最前面** —— 让「改一件已关掉的活」在读到旧值时就弹回。"""
+        """Terminal WorkItems are immutable. Checked at the very front of the write
+        path, so editing closed work is rejected as soon as the old value loads."""
         row = WorkItem.get(workitem_ref).to_dict()
         if row.get("status") != "active":
-            # ⚠️ 用 `ConflictError` 不用裸 `RuntimeError`:边界按**异常族**翻错误码,
-            #    裸 RuntimeError 会被当成"运行期挂了",于是「改一件已关掉的活」
-            #    对外报成 `workitem-runtime-unavailable` 而不是 `conflict`
-            #    —— 旧 service 这条一直是 `WorkItemConflict`,不能在搬实现时丢掉。
+            # ConflictError, never a bare RuntimeError: the boundary maps
+            # error codes by exception family, so a bare RuntimeError would
+            # report editing closed work as runtime-unavailable instead of a
+            # conflict.
             raise ConflictError("terminal WorkItem is immutable")
         return row
 

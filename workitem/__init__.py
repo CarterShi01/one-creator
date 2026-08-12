@@ -1,1 +1,1 @@
-"""One-Creator WorkItem business contract (ADR 0081)."""
+"""One-Creator WorkItem business contract."""

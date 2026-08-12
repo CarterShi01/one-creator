@@ -34,29 +34,27 @@ class WorkItemContractError(ValueError):
 
 
 class SchemaValidatorMissing(RuntimeError):
-    """`jsonschema` 缺席 —— 这是**环境故障**,不是文档非法。
+    """Missing `jsonschema` is an environment failure, not an invalid document.
 
-    刻意 raise 而不是当成一条校验错误返回:两者混在一起时,读路径会把
-    「校验器没装」读成「文档非法」而**静默降级**。实测(2026-08-09)
-    `app/context_reader.py` 的 artifact 分支正是如此 —— 缺包时它走
-    `_not_found(ref)`,内容凭空消失、不报任何错;而写路径同一个缺包却
-    大声失败。同一个环境故障两种表现,读那种更坏,因为没人会发现。
-
-    ⚠️ `jsonschema` 是本模块的**硬依赖**,不是可选增强。见 `brain-mcp/requirements.txt`。
+    Raised rather than returned as one more validation error: conflated, a read
+    path reads "validator not installed" as "document invalid" and degrades
+    silently, so content vanishes with no error at all, while the write path
+    fails loudly on the very same missing package. jsonschema is a hard
+    dependency of this module, not an optional extra.
     """
 
 
-# ── 契约件缓存(ADR 0097 W2)────────────────────────────────────────────────
+# ── Contract-artifact cache ─────────────────────────────────────────────────
 #
-# 为什么必须缓存:`validation_errors()` 每调一次就
-#   · `manifest_schema()` 两次(自己一次 + `_registry_errors()` 一次)
-#   · `labels()` 一次(经 `label_dimensions()`)
-# 而它是**按 manifest 逐条**调的。实测单条校验 3.93 ms,其中 **3.38 ms(86%)**
-# 是重新 yaml 解析 `labels.yaml` —— 而这三份文件对 500 条 manifest 的结果**完全相同**。
+# validation_errors() is called once per manifest, and each call would otherwise
+# build the manifest schema twice and re-parse labels.yaml once. Measured, that
+# re-parse was 86% of a single validation, for a result identical across every
+# manifest.
 #
-# 失效判据是 **mtime + size**,不是"进程活着就一直用":声明层是人写的、会在运行期被
-# `appliers` 改,缓存住不失效就会出现"改了 labels.yaml 但校验还按旧的走"——
-# 那种漂移不报错,只是悄悄用错标准。
+# Invalidation is by mtime and size, not "valid while the process lives": the
+# declaration layer is hand-written and appliers change it at runtime, so a cache
+# that never invalidates would validate against a stale labels.yaml — drift that
+# raises no error and silently applies the wrong standard.
 _FILE_CACHE = {}
 
 
@@ -80,7 +78,7 @@ def _load_cached(path, parse):
 
 
 def clear_contract_cache():
-    """清缓存 —— 给测试与"改完声明层立刻生效"的场景用。"""
+    """Clear the cache, for tests and for taking declaration edits into effect at once."""
     _FILE_CACHE.clear()
     _VALIDATORS.clear()
 
@@ -124,15 +122,15 @@ def parse_workitem_ref(value):
     return "project://%s" % match.group(1), match.group(2)
 
 
-# validator 缓存。键 = (label, schema 文件的 mtime/size) —— 文件一改就自然换键,
-# 不会用陈的;`clear_contract_cache()` 一并清掉。
+# Validator cache, keyed by label plus the schema file's mtime and size, so
+# editing the file changes the key and no stale validator is reused.
 _VALIDATORS = {}
 
 
 def _schema_errors(document, schema, label, core_dir=None, filename=None):
     try:
         import jsonschema
-    except ImportError as exc:  # 环境故障 → 硬红,不伪装成一条校验错误(见类 docstring)
+    except ImportError as exc:  # environment failure: raise, never disguise as a validation error
         raise SchemaValidatorMissing(
             "jsonschema is required for WorkItem validation "
             "(hard dependency; `pip install jsonschema`)") from exc
@@ -185,12 +183,12 @@ def _concern_list(document, target):
 
 
 def _ledger_errors(document):
-    """Cross-field rules for the concern ledger (ADR 0095 §5.1).
+    """Cross-field rules for the concern ledger.
 
-    The schema already pins each row's shape; what it cannot express is that a row must be
-    **anchored to something the human actually wrote**. An unanchored row is the failure mode
-    this ledger exists to prevent: a summary that talks about what the agent did instead of
-    what the person cared about.
+    The schema pins each row's shape; what it cannot express is that a row must
+    be anchored to something the person actually wrote. An unanchored row is the
+    failure this ledger exists to prevent: a summary about what the agent did
+    instead of what the person cared about.
     """
     errors = []
     ask = document.get("ask")

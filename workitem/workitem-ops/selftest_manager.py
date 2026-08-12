@@ -1,24 +1,21 @@
 #!/usr/bin/env python3
-"""WorkItem 操作接口的**全链路冒烟**(ADR 0103 · A3 · G6)。
+"""End-to-end smoke test of the WorkItem operation interface.
 
     python3 workitem/workitem-ops/selftest_manager.py
 
-## 它压什么
+Drives all six write paths of `WorkItemManager` from invoke down to store:
+idempotent create, CAS update, deduped ledger append, ack, accept (state and
+evidence in one write), cancel.
 
-`WorkItemManager` 的六条写路径,**从 invoke 一路走到 store**:
-幂等建 · CAS 改 · 台账追加去重 · ack 回执 · 验收(状态+证据同一次落)· 取消。
+`InjectedStore` is an injected implementation, so this file injects an in-memory
+one plus fake runtime ports (fixed clock, fixed closed sets, counting kanban and
+receipt). What it exercises is therefore the declaration layer's own half: state
+machine, field merge, invariants, idempotency, CAS, write-family contract. The
+real `oc.db` half is held by selftest_workitem_store / _service, which need
+`jsonschema`; both sides share one contract (`rows`/`get_row`/`put_row`), so
+swapping the implementation here does not weaken that side.
 
-## 它为什么能在没有 oc.db 的机器上跑
-
-`InjectedStore` 的实现是注入的 —— 这里注入一个**内存版**,端口注入**假的运行期**
-(固定时钟、固定闭集、记账式的 kanban/回执)。于是这个文件压的恰好是
-**声明层自己那一半**:状态机、字段合并、不变量、幂等、CAS、写族契约。
-
-真 `oc.db` 那一半由 `selftest_workitem_store` / `_service`(需要 `jsonschema`)守着,
-两边不重叠 —— 这里换掉实现不会把那边的保证也换掉,因为**契约是同一个**
-(`rows`/`get_row`/`put_row`),换的只是它背后是 SQLite 还是 dict。
-
-依赖面:stdlib。
+stdlib only.
 """
 import copy
 import os
@@ -56,7 +53,7 @@ def expect(label, exc, fn):
 
 
 class MemoryRows:
-    """内存版的 `InjectedStore` 实现。CAS **在 put_row 里比**,不是 check-then-act。"""
+    """In-memory `InjectedStore`. CAS is compared inside put_row, not check-then-act."""
 
     label = "memory://workitem"
 
@@ -92,7 +89,8 @@ class MemoryRows:
 
 
 class FakeRuntime:
-    """假的运行期:记下每个动作被调了几次,好断言"顺序与失败处置"。"""
+    """Fake runtime counting each action, so ordering and failure handling can be
+    asserted."""
 
     def __init__(self):
         self.calls = []
@@ -215,9 +213,10 @@ def main():
     chk("⑩ 历史键一个没改",
         (ledger[1]["ref"], ledger[1]["verdict"], ledger[1]["one_line"])
         == ("success:0", "broken", "又不通了"), ledger[1])
-    # ★ 2026-08-10:从 `ValueError` 改成 `InvariantError`。裸 ValueError **不在**
-    #   公民异常族里,边界(`workitem_api._citizen_code`)翻不出来,会把这条
-    #   契约拒绝报成 `workitem-runtime-unavailable`(= 服务挂了,调用方会重试)。
+    # `InvariantError`, not a bare `ValueError`: ValueError is outside the citizen
+    #   exception family, so the boundary (`workitem_api._citizen_code`) cannot
+    #   map it and reports this contract refusal as `workitem-runtime-unavailable`
+    #   — a transient failure, which callers retry.
     expect("⑪ ack 一条非 broken 要抛(不许静默跳过)", InvariantError,
            lambda: manager.invoke("ledger_ack", ref, [0], WorkItem.get(ref).revision))
     out = manager.invoke("ledger_ack", ref, [1], WorkItem.get(ref).revision)
@@ -306,11 +305,10 @@ def main():
 
     print("── 注册期的注入契约(不需要 pydantic,所以处处跑得动)────────")
     #
-    # ⚠️ 这一条是**补上一次看不见的红**:G5 那次 `inject={"created_by_ref": …}`
-    # 一张表喂给四个工具,而只有 `workitem_create` 声明了 `injected=`,
-    # 于是另外三个在注册时 TypeError。本机没有 pydantic,`_bind_tool` 走到
-    # `_runtime_annotation` 先炸在别处 —— **我看不见自己的红**,lane-b 才抓到。
-    # 契约判断与运行时依赖分开之后,它在任何机器上都能当场现形。
+    # Every tool fed an `inject=` table must itself declare `injected=`, or it
+    # TypeErrors at registration. Without pydantic installed `_bind_tool` fails
+    # earlier inside `_runtime_annotation` and hides that, so the contract check
+    # is kept separate from the runtime dependency and surfaces on any machine.
     import sys as _sys, os as _os                                 # noqa: PLC0415
     _sys.path.insert(0, _os.path.join(REPO, "brain-mcp"))
     import _paths                                                 # noqa: F401,PLC0415

@@ -26,11 +26,12 @@ from workitem import api  # noqa: E402
 
 
 def citizen_module(dotted):
-    """已迁到对象模型的公民:直接按包导入(ADR 0103)。
+    """Citizens already on the object model are imported as packages.
 
-    不再走 `public_api` 的按路径加载 —— 那套别名机制是为了躲开 brain-mcp 里
-    `project`/`team` 的同名扁平模块,`goal` 没有这个问题;而 `goal/model.py`
-    要 `from domain import …`,按路径加载不会把仓根挂进 sys.path。
+    Not through `public_api`'s load-by-path: that aliasing exists to dodge the
+    flat `project`/`team` modules inside brain-mcp, which `goal` does not have,
+    and `goal/model.py` does `from domain import …`, which load-by-path cannot
+    resolve because it never puts the repo root on sys.path.
     """
     if REPO_DIR not in sys.path:
         sys.path.insert(0, REPO_DIR)
@@ -48,8 +49,8 @@ def public_api(alias, *parts):
 
 
 def authorities():
-    project_model = citizen_module("project.model")   # ADR 0103:读门就是类
-    goal_model = citizen_module("goal.model")      # ADR 0103:goal 的读门就是类
+    project_model = citizen_module("project.model")   # the read gate is the class
+    goal_model = citizen_module("goal.model")      # the read gate is the class
     team_api = public_api("wi_team_api", "team", "materialize", "api.py")
     infra_api = public_api("wi_infra_api", "infra", "api.py")
     return {
@@ -157,8 +158,9 @@ def selftest():
     check("Artifact Index must stay in the Work Unit", any(
         "same Work Unit" in e for e in api.validation_errors(bad, **refs)))
 
-    # ── 关注点台账(ADR 0095)。★第一条是**向后兼容的机器证明**:上面那个 `good` fixture
-    #    一个新字段都不带,仍然 0 错 —— `ask`/`ledger` 是可选的,存量 WorkItem 不会因此变红。
+    # ── Concern ledger. The first case is the machine proof of backward
+    #    compatibility: the `good` fixture above carries none of the new fields
+    #    and still reports zero errors, because `ask`/`ledger` are optional.
     compiled = copy.deepcopy(good)
     compiled["ask"] = {
         "verbatim": "把登录接口重构成 OAuth",
@@ -196,11 +198,12 @@ def selftest():
     check("ledger verdict is a closed set", any(
         "ledger" in e for e in api.validation_errors(bad, **refs)))
 
-    # ── 中心 Memory 空间的 Context 单元(storage-convergence M3)────────────────
-    # ⚠️ 位置状态四字段(`origin_hand_ref`/`locations`/`shared_at`/`shared_revision`)
-    #   已随 ADR 0096 的跨机那半一起删除:Memory 中心化之后**位置是常量**,
-    #   而那四个字段存在的唯一理由是"位置是状态"。对应的四条负例一并退役 ——
-    #   **不是放宽校验,是那些状态不再可能存在**。
+    # ── Context units in the central Memory space ────────────────────────────
+    # The four location-state fields (`origin_hand_ref`/`locations`/`shared_at`/
+    #   `shared_revision`) are gone: once Memory is centralized location is a
+    #   constant, and those fields existed only because location was state. The
+    #   four matching negative cases retired with them — those states are no
+    #   longer possible, the validation was not relaxed.
     moved = copy.deepcopy(good)
     moved["context"] = {
         "root_ref": "work://one-creator/wi_fixture01-contract",
@@ -217,12 +220,14 @@ def selftest():
     bad = copy.deepcopy(moved); bad["context"]["root_ref"] = "work://one-creator/wi_other-contract"
     check("work:// unit must be owned by this WorkItem id", any(
         "owned by this WorkItem id" in e for e in api.validation_errors(bad, **refs)))
-    # 位置状态删干净了 —— 塞进去应被 additionalProperties:false 挡下,而不是被静默接受。
+    # Location state is fully removed: injecting it must be rejected by
+    # additionalProperties:false, not silently accepted.
     bad = copy.deepcopy(moved); bad["context"]["locations"] = ["hand://cc-core"]
     check("退役的位置字段不得复活(additionalProperties:false 挡)",
           api.validation_errors(bad, **refs) != [])
 
-    # fresh cutover 后 Artifact Index 只住当前 Storage Work Unit。
+    # After the fresh cutover the Artifact Index lives only in the current
+    # Storage Work Unit.
     idx = copy.deepcopy(moved)
     idx["artifact_index_ref"] = "work://one-creator/wi_fixture01-contract/artifact-index.yaml"
     check("artifact_index_ref 只收当前 Work Unit 的 work:// 地址",

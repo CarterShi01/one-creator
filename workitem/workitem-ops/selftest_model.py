@@ -1,20 +1,16 @@
 #!/usr/bin/env python3
-"""WorkItem 数据接口的**构造式反证**(ADR 0103 · A3 · 清单 §3)。
+"""Constructive disproof of the WorkItem data interface.
 
     python3 workitem/workitem-ops/selftest_model.py
 
-## 它证明什么
+For every schema constraint, construct a violation and assert `WorkItem.check()`
+catches it. Running existing data through proves only that current data is legal,
+never that a violation is rejected — a constraint lost in a migration stays green
+until the first bad row is written.
 
-删 `workitem/core/workitem.schema.json` 之前必须过的那道门:**对每条 schema 约束
-造一个违例,断言 `WorkItem.check()` 抓得到**。
-
-这比"拿现有数据跑一遍"强得多 —— 后者只证明**现状合法**,不证明**违例会被拒**。
-一条被漏搬的约束在现有数据上永远是绿的,直到有人写进第一条坏数据。
-
-## 依赖面
-
-stdlib only。它不碰 `oc.db`、不需要 `jsonschema`、不 bind store —— 全部在内存里
-构造实例再 `check()`。这正是把契约挪进声明层换来的:**校验不再需要运行期**。
+stdlib only: instances are built and checked in memory, with no `oc.db`, no
+`jsonschema` and no bound store, because the contract lives in the declaration
+layer.
 """
 import json
 import os
@@ -36,7 +32,7 @@ def chk(label, cond, got=None):
 
 
 def base():
-    """一条**合法**的 manifest —— 每个反证都从它出发改一处。"""
+    """A legal manifest; every disproof starts here and changes exactly one thing."""
     return {
         "ref": REF,
         "schema_version": 1,
@@ -72,7 +68,7 @@ def base():
 
 
 def errors(**changes):
-    """改一处之后的错误列表。嵌套键用 `a__b` 写(如 `labels__kind`)。"""
+    """Errors after one change. Nested keys are written `a__b` (e.g. `labels__kind`)."""
     row = base()
     for key, value in changes.items():
         if "__" in key:
@@ -108,20 +104,22 @@ def accepts(label, **changes):
     chk(label, not found, found)
 
 
-# ── 反射出的 schema vs 手写的那份 ─────────────────────────────────────────────
+# ── Reflected schema vs the hand-written one ─────────────────────────────────
 #
-# 反证证明的是「约束都在」;这一道证明的是「**没有多出来的约束**」。两个方向都要,
-# 否则一次手滑加严会静默拒掉一批合法的存量 manifest —— 而那种错只在生产里现形。
+# The disproofs prove every constraint is present; this proves none was added.
+# Both directions are needed: one slip toward stricter silently rejects a batch
+# of legal existing manifests, and that only surfaces in production.
 
 _SCHEMA_KEYS = ("type", "enum", "pattern", "minLength", "maxLength", "minItems",
                 "maxItems", "uniqueItems", "minimum", "maximum", "required",
                 "additionalProperties")
 
-# 反射比手写**严格一档**的地方。每条都要有理由 —— 这张表就是那个理由的落点。
+# Where reflection is strictly stricter than the hand-written schema. Each entry
+# needs a reason, and this table is where that reason lives.
 KNOWN_TIGHTER = {
-    # 手写是 `format: date-time`,而 jsonschema 默认不启用 format 检查 —— 那条实际上
-    # 不拦任何东西。两个字段都是 server_managed(工具设不了),加 minLength 只多抓
-    # 一种情况:服务端时钟返回空串。
+    # The hand-written schema says `format: date-time`, which jsonschema does not
+    # check by default, so it blocks nothing. Both fields are server_managed, so
+    # minLength catches exactly one more case: the server clock returning "".
     ("created_at", "minLength"), ("updated_at", "minLength"),
 }
 
@@ -134,8 +132,9 @@ def _resolve(frag, defs):
                 if b.get("type") != "null"]
         if len(live) == 1:
             return live[0]
-        # 多个非 null 分支 = 一个择一式 pattern。声明层用一条正则表达同一件事,
-        # 收成同一种写法再比 —— 比的是**接受的字符串集合**,不是 JSON 的长相。
+        # Several non-null branches are one alternation. The declaration layer
+        # says the same thing with a single regex; normalize both to one form so
+        # the comparison is over accepted strings, not over JSON shape.
         return {"type": "string",
                 "pattern": "^(?:%s)$" % "|".join("(?:%s)" % b["pattern"][1:-1] for b in live)}
     out = dict(frag)
@@ -152,7 +151,7 @@ def _norm(frag, defs):
     if "const" in frag:
         out["enum"] = [frag["const"]]
     if "enum" in out:
-        out.pop("type", None)                     # enum 蕴含 type,不算差异
+        out.pop("type", None)                     # enum implies type; no diff
     if "items" in frag:
         out["items"] = _norm(frag["items"], defs)
     if "properties" in frag:
