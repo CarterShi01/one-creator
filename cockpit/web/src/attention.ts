@@ -2,9 +2,11 @@ import type { CockpitSnapshot, Severity } from "./types";
 import type { DomainKey } from "./nav";
 
 /**
- * §7 恒定尺寸法则的推导层 —— 把"只给异常、永不给库存"这条法则落成唯一一处代码。
+ * The derivation layer for the fixed-size rule: "only exceptions, never
+ * inventory" lands in exactly one place in code here.
  *
- * 域徽标只回答"有几条需要你",不回答"我有多少"。任何组件想显示库存计数,都不该从这里拿。
+ * A domain badge answers only "how many need you," never "how many exist."
+ * Any component wanting an inventory count should never source it from here.
  */
 
 const RANK: Record<Severity, number> = { critical: 3, high: 2, info: 1, ok: 0 };
@@ -13,30 +15,36 @@ export function maxSeverity(list: Severity[]): Severity {
   return list.reduce<Severity>((acc, s) => (RANK[s] > RANK[acc] ? s : acc), "ok");
 }
 
-/** 按 severity desc 排序(同级保持后端给的原序 —— 后端已预排,前端不重排口径)。 */
+/** Sorts by severity descending, preserving the backend's own order within
+ a tie — the backend already pre-sorts, and the frontend never re-sorts
+ that criterion. */
 export function bySeverityDesc<T extends { severity: Severity }>(items: T[]): T[] {
   return [...items].sort((a, b) => RANK[b.severity] - RANK[a.severity]);
 }
 
 /**
- * 可行动性(actionability)—— 消息甲板的**主切分**。
+ * Actionability: the message deck's primary split.
  *
- * ## 为什么换掉 group 当主切分
- * `group`(决策/早报/工作流/基建/成本)回答的是"这条**来自哪**",
- * 而创始人打开甲板时问的第一句永远是"**这条要不要我动**"。
- * 按来源切,五个 chip 每个都得点进去看一眼才知道里面有没有卡住我的事 ——
- * 那就是五次盲点。PARA 的核心原则也正是这一刀:**actionable vs not**。
+ * Why this replaced origin group as the primary split: group (decision,
+ * briefing, workflow, infra, cost) answers "where did this come from,"
+ * while the first question on opening the deck is always "does this need
+ * me to act." Splitting by origin means clicking into all five chips just
+ * to find out whether anything in them is blocking on you — five blind
+ * clicks. This is exactly PARA's own core cut: actionable versus not.
  *
- * group 不删,降为**次级镜**(还想只看基建时它仍在)。
+ * Group is not removed, only demoted to a secondary lens, still available
+ * for someone who wants to see only infra.
  *
- * ## 三档的判据都取自消息自己的字段,不猜
- * · `decide` 等我拍板 —— 面板上就有能按的按钮(`actions` 含 approve/reject/unblock),
- *   或 severity=critical(定义上就是"现在拦着你"),或 decision 组的 high。
- *   **这一格是阻塞在我身上的。**
- * · `know` 该我知道 —— 系统在告诉我状态,现在不需要我动(其余 high / info)。
- * · `noise` 可忽略 —— severity=ok。
+ * All three tiers are read from the message's own fields, never guessed:
+ * decide means waiting on your call — an actionable button is present
+ * (approve/reject/unblock), or severity is critical (by definition
+ * something blocking you right now), or it's a high-severity decision.
+ * This tier is blocked on you specifically. Know means the system is
+ * telling you its state and does not need you to act right now (the
+ * remaining high/info). Noise means safely ignorable (severity ok).
  *
- * ⚠️ 只有三档是刻意的(ADR 0062 恒定尺寸):四档起就需要人先学一遍分类法才会用。
+ * Exactly three tiers, deliberately: a fourth would require learning a
+ * classification scheme before the deck becomes usable.
  */
 export type Actionability = "decide" | "know" | "noise";
 
@@ -59,18 +67,29 @@ export interface DomainAttention {
 }
 
 /**
- * 每个域"需要你处理"的条数与最高严重度;无异常返回 null(= 不挂徽标)。
+ * The count and highest severity of items needing attention per domain;
+ * returns null (no badge) when there is nothing.
  *
- * · 目标:`attention != null` 的卡。★ **两个海拔合并计**(ADR 0076)——
- *   频道只有一个,徽标就只能有一个;分开计会让“徽标说 1 条、点进去看见 3 条”。
- *   **budget / actual_share 是库存,绝不进这里**。
- *   来源两处:消息反推 + 本地推导的结构性缺口(目标过期 / 领域空转)——
- *   后者是刻意的,即使 messages 通路还没接上,这些缺口也必须能浮出来。
- * · 项目:`attention != null` 的卡(running/blocked/ready 是库存,绝不进这里)
- * · 基建:`health === "red"` 的能力原子;critical 的红算 critical,否则 high
- * · 团队:资源门户的体检项(孤儿资源 / 描述过薄的角色)。全是 info ——
- *   它们是该收拾的存量,不是现在拦着你的事;标高了会长年亮着,把真 critical 稀释掉。
- *   门户未接(无 portal)时团队恒无徽标,与旧行为一致。
+ * Goals: cards with a non-null attention field. Both altitudes (area and
+ * goal) are counted together, since there is only one channel and
+ * therefore only one badge — counting them separately would let the badge
+ * say one while clicking in shows three. Budget/actual_share are inventory
+ * and never enter this count. Sourced from two places: messages, plus
+ * locally derived structural gaps (an expired goal, an idle area) — the
+ * latter deliberate, so these gaps surface even before the messages
+ * pipeline for them exists.
+ *
+ * Projects: cards with a non-null attention field (running/blocked/ready
+ * are inventory and never enter this count).
+ *
+ * Infra: capability atoms with red health; a red on a load-bearing atom
+ * counts as critical, otherwise high.
+ *
+ * Team: the resource portal's health findings (orphaned resources,
+ * under-described roles), all at info severity — they are backlog to clean
+ * up, not something blocking right now; marking them higher would leave
+ * them permanently lit and dilute genuine critical signals. With no portal
+ * connected, team always shows no badge, matching prior behavior.
  */
 export function deriveDomainAttention(
   snapshot: CockpitSnapshot,
@@ -87,8 +106,10 @@ export function deriveDomainAttention(
   const infraAlerts = snapshot.infra
     .flatMap((g) => g.items)
     .map((i): Severity | null => {
-      // 与基建域顶部"需要你处理"带同一条口径(components/infra/model.ts::rowSeverity),
-      // 否则徽标说 1 条、点进去看见 3 条 —— 徽标一旦对不上,人就不再信它。
+      // matches the same criterion used at the top of the infra domain's own
+      // "needs attention" band — otherwise the badge would say one while
+      // clicking in shows three, and a badge that stops matching is a badge
+      // nobody trusts
       if (i.health === "red") return i.critical ? "critical" : "high";
       if (i.critical && !i.presence) return "high";
       return null;
@@ -111,7 +132,7 @@ export function deriveDomainAttention(
   };
 }
 
-/** 快照新鲜度:> 30 分钟视为可能过期(§6 FreshnessBadge)。 */
+/** Snapshot freshness: over 30 minutes is treated as possibly stale. */
 export const STALE_AFTER_MS = 30 * 60 * 1000;
 
 export function freshness(generatedAt: string, now: number = Date.now()) {
@@ -123,7 +144,7 @@ export function freshness(generatedAt: string, now: number = Date.now()) {
   return { stale: now - ts > STALE_AFTER_MS, label };
 }
 
-/** 失联源(sources 里 ok:false 的)—— 只报数,不铺清单。 */
+/** Unreachable sources (any entry with ok:false) — reports a count only, never the full list. */
 export function deadSources(snapshot: CockpitSnapshot): string[] {
   return Object.entries(snapshot.sources)
     .filter(([, s]) => !s.ok)
