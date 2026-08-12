@@ -4,15 +4,20 @@ import type { CronJobProjection } from "../types";
 import { EmptyState } from "./States";
 
 /**
- * 定时任务列表 —— 回答「**系统在我不看的时候自己在干什么**」。
+ * The scheduled-jobs list, answering "what is the system doing on its own
+ * while I'm not watching."
  *
- * ★ 本组件只画**快照里的那一层**(metadata:名称/节奏/状态/下次/上次)。
- * 正文(prompt / script)、运行历史与写动作全部**不在这里** —— 它们是按需的,
- * 住在 `CronJobDrawer`,点某一行才拉。正文永不进快照的理由见 `contract/cron.ts`。
+ * This component draws only the snapshot's own layer: metadata such as
+ * name, cadence, status, next/last run. The body (prompt/script), run
+ * history, and write actions are all absent here — they're on-demand,
+ * living in a separate detail drawer, fetched only when a row is opened.
  *
- * 归属变更(此前挂在「基础设施」频道):cron 现在是**一级频道**「定时」。
- * 判据是问题不同 —— 基础设施回答"我有没有 cron 这项能力",这一面回答
- * "今天这几个 job 跑成了什么样"。后者是每天要扫的产能事实,不是能力清单里的一行。
+ * This used to be attached to the infrastructure channel; scheduled jobs
+ * are now their own top-level channel. The criterion is a different
+ * question: infrastructure answers "do I have the cron capability at
+ * all," this surface answers "how did today's jobs actually run." The
+ * latter is a daily production fact to scan, not one line in a capability
+ * list.
  */
 
 const STATE_LABEL: Record<CronJobProjection["state"], string> = {
@@ -25,16 +30,19 @@ const STATE_LABEL: Record<CronJobProjection["state"], string> = {
 
 function when(value: string | null): string {
   if (!value) return "—";
-  // 只做显示层的短化,不改语义;拿不到就是 "—",**不猜**。
+  // display-layer abbreviation only, never changing meaning; unavailable
+  // renders as a dash, never guessed
   return value.replace("T", " ").replace(/([+-]\d{2}:\d{2}|Z)$/, "").slice(0, 16);
 }
 
 /**
- * 定时任务表格。
+ * The scheduled-jobs table.
  *
- * ★ 只出 `aria-label`,**不出可见标题** —— 页面标题由「定时」频道的 `DomainHeading` 提供。
- * 组件内再来一个 h3 会让 `getByRole("heading", { name: "定时" })` 命中两个元素,
- * 屏阅读者也会听到两遍。地标语义留在 `aria-label` 上就够了。
+ * Carries only an aria-label, no visible heading — the page title already
+ * comes from the channel's own heading component. A second heading inside
+ * this component would make a heading-role query match two elements, and a
+ * screen reader would announce it twice. Landmark semantics on the
+ * aria-label alone are sufficient.
  */
 function CronSection({ children }: { children: ReactNode }) {
   return (
@@ -46,7 +54,9 @@ function CronSection({ children }: { children: ReactNode }) {
 
 export function CronPanel({ jobs, onSelect }: {
   jobs: CronJobProjection[] | null;
-  /** 给了才可点开详情。不给 = 纯只读表格(不再有调用方这么用,但保留这个形状不亏)。 */
+  /** Only clickable to open detail when provided. Omitted means a purely
+  read-only table — no caller does this anymore, but keeping this shape
+  costs nothing. */
   onSelect?: (jobId: string) => void;
 }) {
   if (jobs === null) {
@@ -73,7 +83,8 @@ export function CronPanel({ jobs, onSelect }: {
     );
   }
 
-  // 停用的排在最后 —— 但**不隐藏**:「我以为它还在跑」是最贵的那类误解。
+  // disabled jobs sort last but are never hidden — "I thought it was
+  // still running" is the most expensive kind of misunderstanding
   const ordered = [...jobs].sort((a, b) => Number(a.enabled === false) - Number(b.enabled === false));
 
   return (
@@ -116,7 +127,8 @@ export function CronPanel({ jobs, onSelect }: {
               <td className="mono">{job.enabled ? when(job.next_run_at) : "—"}</td>
               <td className="mono">{when(job.last_run_at)}</td>
               <td>
-                {/* no_agent = 纯脚本、不喂大脑 → 属于可控那一档,值得让人一眼分出来 */}
+                {/* no_agent means a plain script never fed to the backend —
+                    a controlled tier worth distinguishing at a glance */}
                 <span className="oc-cron-kind">{job.no_agent ? "脚本" : "大脑"}</span>
                 {job.profile && <span className="oc-cron-profile">@{job.profile}</span>}
                 {job.model && <span className="mono oc-cron-model">{job.model}</span>}
