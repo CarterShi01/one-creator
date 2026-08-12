@@ -48,7 +48,7 @@ DIST_TMPL = {
 # ADR 0060:gateway 可聚合的 http leaf MCP,手侧 URL 改写成 per-profile 网关路由
 # (手经 agentgateway 收窄+聚合视图消费,不再直连 upstream;凭证集中网关、进 ADR 0059
 # 用量账本)。名单/host/port 单一真相源 = roster_resolver(CC 侧 install-team 5d 同源消费)。
-def _mcp_cfg(t, name=None, role=None, n_http=1):
+def _mcp_cfg(t, name=None, role=None, n_http=1, allow=None):
     """capability catalog 端点 → Hermes profile config.yaml 的 mcp_servers 条目。
     Hermes 按 transport 分:stdio = command + args(端点是命令串,空格切分);
     http/streamable = url;sse = url + transport: sse(见 vendor mcp_tool.py / native-mcp.md)。
@@ -56,13 +56,21 @@ def _mcp_cfg(t, name=None, role=None, n_http=1):
     ep = (t.get("endpoint") or "").strip()
     if t.get("transport") == "stdio":
         parts = ep.split()
-        return {"command": parts[0], "args": parts[1:]} if len(parts) > 1 else {"command": ep}
+        cfg = {"command": parts[0], "args": parts[1:]} if len(parts) > 1 else {"command": ep}
+        if allow is not None:
+            cfg["tools"] = {"include": sorted(allow)}
+        return cfg
     # ADR 0060 灰度:改道的 http leaf → 手连网关路由(单/多 leaf 路径规则见 rres.gateway_route_path),不写 upstream。
     if role and name in rres.GATEWAY_ROUTED and t.get("transport") == "http":
-        return {"url": rres.gateway_url(role, name, n_http)}
+        cfg = {"url": rres.gateway_url(role, name, n_http)}
+        if allow is not None:
+            cfg["tools"] = {"include": sorted(allow)}
+        return cfg
     cfg = {"url": ep}
     if t.get("transport") == "sse":
         cfg["transport"] = "sse"
+    if allow is not None:
+        cfg["tools"] = {"include": sorted(allow)}
     return cfg
 
 
@@ -91,6 +99,9 @@ def main(roster_path=None):
     _tp = os.path.join(TEAM, "materialize", "compile", "hermes", "toolset-policy.yaml")
     toolset_policy = ((yaml.safe_load(open(_tp, encoding="utf-8")) or {}).get("roles", {})
                       if os.path.isfile(_tp) else {})
+    _rp = os.path.join(TEAM, "materialize", "compile", "hermes", "runtime-policy.yaml")
+    runtime_policy = ((yaml.safe_load(open(_rp, encoding="utf-8")) or {}).get("roles", {})
+                      if os.path.isfile(_rp) else {})
 
     for d in (GEN, CARDS):
         if os.path.isdir(d):
@@ -141,7 +152,13 @@ def main(roster_path=None):
             _disabled = sorted(set(_disabled + ["kanban"]))
         # ADR 0060:该 profile bound 的 http leaf 总数(决定网关路径形状:1→/<role>,≥2→/<role>/<leaf>)
         _nhttp = sum(1 for _m in res["mcp"] if _m in tools and tools[_m].get("transport") == "http")
-        _mcp = {name: _mcp_cfg(tools[name], name, role, _nhttp) for name in res["mcp"] if name in tools}
+        _allow = rres.resolve_mcp_allow(r, roster)
+        # allow=[] 必须 fail closed：Hermes 的 include=[] 语义是“不启用过滤”，不能写成空列表。
+        _mcp = {
+            name: _mcp_cfg(tools[name], name, role, _nhttp, _allow.get(name))
+            for name in res["mcp"]
+            if name in tools and _allow.get(name, None) != []
+        }
         cfg = {"model": {"default": ident["model"]}}
         # ★mcp_servers 非空才写(同下面 toolsets 的「零工具陷阱」)。install-team 合并这个键用的是
         #   **整体替换**(`cfg['mcp_servers'] = ov['mcp_servers']`),不是 merge —— 写出空映射会把
@@ -156,8 +173,32 @@ def main(roster_path=None):
         # kind 收敛后 res["toolset"] 恒空(toolset 已非资源 kind),此处天然不写。
         if res.get("toolset"):
             cfg["toolsets"] = res["toolset"]
+        _role_runtime = runtime_policy.get(role) or {}
+        _plugins = sorted(set(_role_runtime.get("plugins") or []))
+        if _plugins:
+            cfg["plugins"] = {"enabled": _plugins}
+        _api_toolsets = list(_role_runtime.get("api_server_toolsets") or [])
+        if _api_toolsets:
+            cfg["platform_toolsets"] = {"api_server": _api_toolsets}
         with open(os.path.join(d, "config.overrides.yaml"), "w", encoding="utf-8") as f:
             yaml.safe_dump(cfg, f, allow_unicode=True, sort_keys=False)
+
+        # Profile-local trusted plugins are declared by the Hermes adapter policy, not as
+        # portable Team resources. Copy their source into the distribution so install-team
+        # can install them only for this profile.
+        if _plugins:
+            plugin_root = os.path.join(TEAM, "materialize", "compile", "hermes", "plugins")
+            out_plugins = os.path.join(d, "plugins")
+            os.makedirs(out_plugins, exist_ok=True)
+            for plugin in _plugins:
+                src = os.path.join(plugin_root, plugin)
+                if not os.path.isdir(src):
+                    raise ValueError("Hermes runtime plugin 不存在:%s" % plugin)
+                shutil.copytree(
+                    src,
+                    os.path.join(out_plugins, plugin),
+                    ignore=shutil.ignore_patterns("__pycache__", "*.pyc"),
+                )
 
         # distribution.yaml
         dist = dict(name=role, description=desc, **DIST_TMPL)
@@ -239,6 +280,15 @@ def _selftest():
     for _n in rres.GATEWAY_ROUTED:
         assert _tv.get(_n, {}).get("transport") == "http", f"GATEWAY_ROUTED 含非 http leaf:{_n}"
     print("✓ ADR 0060:单 leaf=/<p> · 多 leaf=/<p>/<leaf>(单 target 零前缀)· 名单外直连 · 端口/路径规则同源 · 名单皆 http")
+
+    # oc-cockpit 的业务写门只有在 shell/file 不可用时才是不可绕过的结构事实。
+    _runtime = yaml.safe_load(open(os.path.join(
+        TEAM, "materialize", "compile", "hermes", "runtime-policy.yaml"), encoding="utf-8")) or {}
+    _cockpit = ((_runtime.get("roles") or {}).get("oc-cockpit") or {})
+    assert _cockpit.get("api_server_toolsets") == ["clarify"], \
+        "oc-cockpit API Server 只能启用 clarify；MCP server 由平台默认附加"
+    assert _cockpit.get("plugins") == ["oc-business-approval"]
+    print("✓ oc-cockpit ceiling:clarify + Brain MCP；无 shell/file 旁路；原生业务审批插件已启用")
     print("== gen-profiles selftest PASS ==")
 
 

@@ -2,8 +2,8 @@
  * Agent 中继契约 —— 座舱与后台 Hermes agent 之间的事件与控制面。
  *
  * 总原则(`one-creator/docs/design/agent-relay.md` §0):**座舱只做页面导航与讲解;
- * 其余一切「问 OC / 让 OC 干活」经 MCP 路由到后台 Hermes** —— 后台拥有一切数据与
- * 全部工具(shell / 文件 / MCP / 子 agent),座舱只有一张 60s 缓存的 metadata 投影。
+ * 其余一切「问 OC / 让 OC 干活」经 MCP 路由到后台 Hermes** —— 固定 oc-cockpit
+ * profile 只经白名单 Brain MCP 访问业务真相，座舱自身只有 metadata 投影。
  *
  * 链路:浏览器 ←SSE← panel ←MCP← brain-mcp ←HTTP /v1← Gateway:8643
  *
@@ -57,7 +57,8 @@ export type AgentRunStatus = (typeof AGENT_RUN_STATUS)[number];
 /**
  * 一条 run 事件。
  *
- * `seq` per-run 单调,`event_id` 可当 cursor。**重放至少一次** ——
+ * `seq` per-run 单调，`event_id = run_id:seq` 是稳定审计/去重键；cursor 是 Brain
+ * journal 返回的最后已见 seq。**重放至少一次** ——
  * 消费方按 `run_id + seq` 去重(panel 与 web 各去一次)。
  */
 export interface AgentEvent {
@@ -87,12 +88,13 @@ export interface AgentRun {
 }
 
 /**
- * 审批选项。**刻意不含 `always`** —— 上游支持它,但它写的是跨会话持久 allowlist,
- * 一次点击永久放宽一台**有 shell 的 agent**。公网面上不可接受;同理不做 YOLO / skip-all。
- * 收窄在 panel 与 brain-mcp 各做一次(纵深)。
+ * 当前 Hermes WebUI 的已知审批选项，只用于标签与兼容默认值。
+ *
+ * 它**不是** Cockpit 自己的权限闭集：真正可用值来自本次
+ * `approval.requested.payload.choices`，Gateway 持有 pending approval 并最终校验语义。
  */
-export const AGENT_APPROVAL_CHOICES = ["once", "session", "deny"] as const;
-export type AgentApprovalChoice = (typeof AGENT_APPROVAL_CHOICES)[number];
+export const AGENT_APPROVAL_CHOICES = ["once", "session", "always", "deny"] as const;
+export type AgentApprovalChoice = string;
 
 /** `steer` = 不打断,下一个工具边界注入;`queue` = 排到本轮之后。 */
 export const AGENT_MESSAGE_MODES = ["steer", "queue"] as const;
@@ -109,8 +111,6 @@ export type AgentMessageMode = (typeof AGENT_MESSAGE_MODES)[number];
 export interface AgentRunStartRequest {
   message: string;
   session_id?: string;
-  /** 在哪个项目目录里干活 —— 这是**位置**,不是身份,故保留。 */
-  workspace?: string;
 }
 
 /** SSE 帧。`kind` 让前端一眼分流,不必猜。 */

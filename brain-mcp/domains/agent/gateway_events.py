@@ -100,9 +100,9 @@ def shape_event(raw):
 
 
 def shape_observe(raw):
-    """`GET /v1/runs/{id}/events` 的响应 → 出境形状。
+    """Brain journal 的一次 observe 响应 → 出境形状。
 
-    cursor 原样透传 —— 它是上游的不透明句柄,座舱**不解析、不构造**。
+    cursor 由 journal 按 seq 生成；本层只透传，不解析也不重构。
     """
     body = raw if isinstance(raw, dict) else {}
     items = body.get("events")

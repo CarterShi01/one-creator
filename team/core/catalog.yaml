@@ -312,6 +312,18 @@ resources:
   mcp: {transport: http, endpoint: 'http://${OC_WIN_TS_IP}:8931/mcp', identity: tailnet}
   metadata:
     source: docs/windows-vps-build-runbook.md
+- name: brain-mcp
+  labels:
+    kind: mcp
+    hand: hermes
+    project: '*'
+    division: meta
+    tags: [system]
+  description: OC 业务数据与声明的统一 typed 入口；oc-cockpit 只消费 roster 显式白名单，写调用由 profile 本地原生审批插件逐次门控。
+  mcp: {transport: http, endpoint: http://brain-mcp-orchestrator:8932/mcp, identity: none}
+  metadata:
+    source: brain-mcp/server.py
+    note: 控制面不经 agentgateway；运行时工具白名单由 Hermes mcp_servers.<name>.tools.include 强制。
 - name: a-cu
   labels:
     kind: mcp

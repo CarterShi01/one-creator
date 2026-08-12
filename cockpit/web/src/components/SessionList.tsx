@@ -34,7 +34,7 @@ function whenLabel(iso: string): string {
  *
  * ## 诚实边界
  *
- * 这里只有索引与每轮的**问题原文**。答案正文在 `BotRun` 里、有 TTL(终态 24h);
+ * 这里只有索引与每轮的**问题原文**。答案正文由 Gateway run event journal 重放;
  * 过期之后你仍能看到"我当时问了什么",但答案不会被从别处伪造一份补上。
  */
 export function SessionList({

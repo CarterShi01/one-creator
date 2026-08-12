@@ -1,0 +1,543 @@
+diff --git a/gateway/platforms/api_server.py b/gateway/platforms/api_server.py
+index 42ff0b5817..91adf43faf 100644
+--- a/gateway/platforms/api_server.py
++++ b/gateway/platforms/api_server.py
+@@ -18,6 +18,8 @@ Exposes an HTTP server with endpoints:
+ - GET  /v1/runs/{run_id}           — retrieve current run status
+ - GET  /v1/runs/{run_id}/events    — SSE stream of structured lifecycle events
+ - POST /v1/runs/{run_id}/approval — resolve a pending run approval
++- POST /v1/runs/{run_id}/clarifications/{clarify_id}/respond — answer native clarify
++- POST /v1/runs/{run_id}/messages — steer now or queue a follow-up turn
+ - POST /v1/runs/{run_id}/stop       — interrupt a running agent
+ - GET  /health                     — health check
+ - GET  /health/detailed            — rich status for cross-container dashboard probing
+@@ -40,6 +42,7 @@ import os
+ import socket as _socket
+ import re
+ import sqlite3
++import threading
+ import time
+ import uuid
+ from pathlib import Path
+@@ -729,6 +732,11 @@ class APIServerAdapter(BasePlatformAdapter):
+         # resolves requests by session key, while API clients address the
+         # in-flight run by run_id.
+         self._run_approval_sessions: Dict[str, str] = {}
++        # Interactive run controls. Clarify IDs are ownership-scoped to a run;
++        # queued messages are consumed by the same agent thread after the current turn.
++        self._run_control_lock = threading.RLock()
++        self._run_clarify_ids: Dict[str, set[str]] = {}
++        self._run_queued_messages: Dict[str, List[str]] = {}
+         self._session_db: Optional[Any] = None  # Lazy-init SessionDB for session continuity
+
+     @staticmethod
+@@ -974,6 +982,8 @@ class APIServerAdapter(BasePlatformAdapter):
+         tool_start_callback=None,
+         tool_complete_callback=None,
+         gateway_session_key: Optional[str] = None,
++        enabled_toolsets_override: Optional[List[str]] = None,
++        clarify_callback=None,
+     ) -> Any:
+         """
+         Create an AIAgent instance using the gateway's runtime config.
+@@ -999,7 +1009,10 @@ class APIServerAdapter(BasePlatformAdapter):
+         model = _resolve_gateway_model()
+
+         user_config = _load_gateway_config()
+-        enabled_toolsets = sorted(_get_platform_tools(user_config, "api_server"))
++        configured_toolsets = sorted(_get_platform_tools(user_config, "api_server"))
++        enabled_toolsets = (sorted(set(enabled_toolsets_override))
++                            if enabled_toolsets_override is not None
++                            else configured_toolsets)
+
+         max_iterations = int(os.getenv("HERMES_MAX_ITERATIONS", "90"))
+
+@@ -1025,6 +1038,7 @@ class APIServerAdapter(BasePlatformAdapter):
+             fallback_model=fallback_model,
+             reasoning_config=reasoning_config,
+             gateway_session_key=gateway_session_key,
++            clarify_callback=clarify_callback,
+         )
+         return agent
+
+@@ -1117,6 +1131,9 @@ class APIServerAdapter(BasePlatformAdapter):
+                 "run_events_sse": True,
+                 "run_stop": True,
+                 "run_approval_response": True,
++                "run_clarification_response": True,
++                "run_messages": True,
++                "run_message_modes": ["steer", "queue"],
+                 "tool_progress_events": True,
+                 "approval_events": True,
+                 "session_resources": True,
+@@ -1143,6 +1160,11 @@ class APIServerAdapter(BasePlatformAdapter):
+                 "run_status": {"method": "GET", "path": "/v1/runs/{run_id}"},
+                 "run_events": {"method": "GET", "path": "/v1/runs/{run_id}/events"},
+                 "run_approval": {"method": "POST", "path": "/v1/runs/{run_id}/approval"},
++                "run_clarification": {
++                    "method": "POST",
++                    "path": "/v1/runs/{run_id}/clarifications/{clarify_id}/respond",
++                },
++                "run_messages": {"method": "POST", "path": "/v1/runs/{run_id}/messages"},
+                 "run_stop": {"method": "POST", "path": "/v1/runs/{run_id}/stop"},
+                 "skills": {"method": "GET", "path": "/v1/skills"},
+                 "toolsets": {"method": "GET", "path": "/v1/toolsets"},
+@@ -3594,6 +3616,34 @@ class APIServerAdapter(BasePlatformAdapter):
+         if not user_message:
+             return web.json_response(_openai_error("No user message found in input"), status=400)
+
++        # Per-run toolsets are a narrowing request under the configured
++        # api_server platform ceiling.  Previously /v1/runs accepted the field
++        # but silently ignored it, so Runner receipts claimed a policy that the
++        # Agent never received.  Missing keeps the platform default; an explicit
++        # empty list means a tool-free run.
++        requested_toolsets = None
++        if "toolsets" in body:
++            raw_toolsets = body.get("toolsets")
++            if not isinstance(raw_toolsets, list) or len(raw_toolsets) > 128 \
++                    or any(not isinstance(item, str) or not item.strip()
++                           or len(item) > 128 for item in raw_toolsets):
++                return web.json_response(
++                    _openai_error("'toolsets' must be an array of 0-128 non-empty strings"),
++                    status=400,
++                )
++            from gateway.run import _load_gateway_config
++            from hermes_cli.tools_config import _get_platform_tools
++            configured = set(_get_platform_tools(_load_gateway_config(), "api_server"))
++            requested_toolsets = sorted(set(item.strip() for item in raw_toolsets))
++            widening = sorted(set(requested_toolsets) - configured)
++            if widening:
++                return web.json_response(
++                    _openai_error(
++                        "Requested toolsets exceed api_server ceiling: %s" % ", ".join(widening),
++                        code="tool_policy_exceeds_ceiling"),
++                    status=403,
++                )
++
+         instructions = body.get("instructions")
+         previous_response_id = body.get("previous_response_id")
+
+@@ -3651,6 +3701,9 @@ class APIServerAdapter(BasePlatformAdapter):
+         self._run_streams[run_id] = q
+         self._run_streams_created[run_id] = created_at
+         self._run_approval_sessions[run_id] = approval_session_key
++        with self._run_control_lock:
++            self._run_clarify_ids[run_id] = set()
++            self._run_queued_messages[run_id] = []
+
+         event_cb = self._make_run_event_callback(run_id, loop)
+
+@@ -3674,32 +3727,101 @@ class APIServerAdapter(BasePlatformAdapter):
+             created_at=created_at,
+             session_id=session_id,
+             model=body.get("model", self._model_name),
++            toolsets=requested_toolsets,
+         )
+
+         async def _run_and_close():
+             try:
+                 self._set_run_status(run_id, "running")
++
++                def _clarify_callback(question: str, choices) -> str:
++                    """Reuse Hermes' native blocking clarify primitive for /v1/runs."""
++                    from tools import clarify_gateway
++
++                    clarify_id = "clarify_%s" % uuid.uuid4().hex[:16]
++                    normalized_choices = list(choices) if choices else None
++                    clarify_gateway.register(
++                        clarify_id=clarify_id,
++                        session_key=approval_session_key,
++                        question=question,
++                        choices=normalized_choices,
++                    )
++                    with self._run_control_lock:
++                        self._run_clarify_ids.setdefault(run_id, set()).add(clarify_id)
++                    self._set_run_status(
++                        run_id,
++                        "awaiting_clarify",
++                        last_event="clarify.requested",
++                        pending_clarify_id=clarify_id,
++                        question=question,
++                    )
++                    try:
++                        loop.call_soon_threadsafe(q.put_nowait, {
++                            "event": "clarify.requested",
++                            "run_id": run_id,
++                            "timestamp": time.time(),
++                            "clarify_id": clarify_id,
++                            "question": question,
++                            "choices": normalized_choices,
++                            "choices_offered": normalized_choices,
++                            "input_mode": "choice-or-text" if normalized_choices else "text",
++                        })
++                    except Exception:
++                        pass
++                    timeout = clarify_gateway.get_clarify_timeout()
++                    response = clarify_gateway.wait_for_response(clarify_id, float(timeout))
++                    with self._run_control_lock:
++                        self._run_clarify_ids.get(run_id, set()).discard(clarify_id)
++                    if response is None or response == "":
++                        return "[user did not respond to clarification]"
++                    self._set_run_status(run_id, "running", last_event="clarify.resolved",
++                                         pending_clarify_id=None)
++                    try:
++                        loop.call_soon_threadsafe(q.put_nowait, {
++                            "event": "clarify.resolved",
++                            "run_id": run_id,
++                            "timestamp": time.time(),
++                            "clarify_id": clarify_id,
++                            "response": response,
++                        })
++                    except Exception:
++                        pass
++                    return response
++
+                 agent = self._create_agent(
+                     ephemeral_system_prompt=ephemeral_system_prompt,
+                     session_id=session_id,
+                     stream_delta_callback=_text_cb,
+                     tool_progress_callback=event_cb,
+                     gateway_session_key=gateway_session_key,
++                    enabled_toolsets_override=requested_toolsets,
++                    clarify_callback=_clarify_callback,
+                 )
+                 self._active_run_agents[run_id] = agent
+
+                 def _approval_notify(approval_data: Dict[str, Any]) -> None:
+                     event = dict(approval_data or {})
++                    approval_id = str(
++                        event.get("approval_id") or event.get("request_id") or run_id
++                    )
++                    question = str(
++                        event.get("question") or event.get("summary")
++                        or event.get("command") or "Hermes is awaiting approval"
++                    )
+                     event.update({
+                         "event": "approval.request",
+                         "run_id": run_id,
+                         "timestamp": time.time(),
++                        "approval_id": approval_id,
++                        "question": question,
+                         "choices": ["once", "session", "always", "deny"],
+                     })
+                     self._set_run_status(
+                         run_id,
+-                        "waiting_for_approval",
++                        "awaiting_approval",
+                         last_event="approval.request",
++                        pending_approval_id=approval_id,
++                        question=question,
+                     )
+                     try:
+                         loop.call_soon_threadsafe(q.put_nowait, event)
+@@ -3728,11 +3850,36 @@ class APIServerAdapter(BasePlatformAdapter):
+                             session_key=approval_session_key,
+                         )
+                         register_gateway_notify(approval_session_key, _approval_notify)
+-                        r = agent.run_conversation(
+-                            user_message=user_message,
+-                            conversation_history=conversation_history,
+-                            task_id=effective_task_id,
+-                        )
++                        next_message = user_message
++                        turn_history = list(conversation_history)
++                        while True:
++                            r = agent.run_conversation(
++                                user_message=next_message,
++                                conversation_history=turn_history,
++                                task_id=effective_task_id,
++                            )
++                            with self._run_control_lock:
++                                queued = list(self._run_queued_messages.get(run_id) or [])
++                                if queued:
++                                    self._run_queued_messages[run_id].clear()
++                                else:
++                                    # Atomic close: a later queue request gets 409 instead of
++                                    # being accepted after the agent has already chosen to finish.
++                                    self._run_queued_messages.pop(run_id, None)
++                            if not queued:
++                                break
++                            final = r.get("final_response", "") if isinstance(r, dict) else ""
++                            turn_history.extend([
++                                {"role": "user", "content": next_message},
++                                {"role": "assistant", "content": final},
++                            ])
++                            next_message = "\n\n".join(queued)
++                            loop.call_soon_threadsafe(q.put_nowait, {
++                                "event": "message.queued.started",
++                                "run_id": run_id,
++                                "timestamp": time.time(),
++                                "message_count": len(queued),
++                            })
+                     finally:
+                         try:
+                             unregister_gateway_notify(approval_session_key)
+@@ -3832,6 +3979,14 @@ class APIServerAdapter(BasePlatformAdapter):
+                     unregister_gateway_notify(approval_session_key)
+                 except Exception:
+                     pass
++                try:
++                    from tools.clarify_gateway import clear_session as clear_clarify_session
++                    clear_clarify_session(approval_session_key)
++                except Exception:
++                    pass
++                with self._run_control_lock:
++                    self._run_clarify_ids.pop(run_id, None)
++                    self._run_queued_messages.pop(run_id, None)
+                 # Sentinel: signal SSE stream to close
+                 try:
+                     q.put_nowait(None)
+@@ -4012,6 +4167,90 @@ class APIServerAdapter(BasePlatformAdapter):
+             "resolved": resolved,
+         })
+
++    async def _handle_run_clarify(self, request: "web.Request") -> "web.Response":
++        """Resolve one native clarify request owned by this run."""
++        auth_err = self._check_auth(request)
++        if auth_err:
++            return auth_err
++        run_id = request.match_info["run_id"]
++        clarify_id = request.match_info["clarify_id"]
++        with self._run_control_lock:
++            owned = clarify_id in self._run_clarify_ids.get(run_id, set())
++        if not owned:
++            return web.json_response(
++                _openai_error("Run has no pending clarification", code="clarification_not_pending"),
++                status=409,
++            )
++        try:
++            body = await request.json()
++        except Exception:
++            return web.json_response(_openai_error("Invalid JSON"), status=400)
++        response = body.get("response")
++        if not isinstance(response, str) or not response.strip() or len(response) > 4000:
++            return web.json_response(
++                _openai_error("'response' must be a non-empty string (max 4000 chars)"),
++                status=400,
++            )
++        from tools.clarify_gateway import resolve_gateway_clarify
++        if not resolve_gateway_clarify(clarify_id, response.strip()):
++            return web.json_response(
++                _openai_error("Clarification already resolved", code="clarification_not_pending"),
++                status=409,
++            )
++        return web.json_response({
++            "object": "hermes.run.clarification_response",
++            "run_id": run_id,
++            "clarify_id": clarify_id,
++            "resolved": True,
++        })
++
++    async def _handle_run_message(self, request: "web.Request") -> "web.Response":
++        """Steer the active agent or queue a follow-up turn on the same run stream."""
++        auth_err = self._check_auth(request)
++        if auth_err:
++            return auth_err
++        run_id = request.match_info["run_id"]
++        try:
++            body = await request.json()
++        except Exception:
++            return web.json_response(_openai_error("Invalid JSON"), status=400)
++        message = body.get("message")
++        mode = str(body.get("mode", "steer")).strip().lower()
++        if not isinstance(message, str) or not message.strip() or len(message) > MAX_NORMALIZED_TEXT_LENGTH:
++            return web.json_response(
++                _openai_error("'message' must be a non-empty bounded string"), status=400,
++            )
++        if mode not in {"steer", "queue"}:
++            return web.json_response(
++                _openai_error("'mode' must be steer or queue"), status=400,
++            )
++        if mode == "steer":
++            agent = self._active_run_agents.get(run_id)
++            if agent is None or not agent.steer(message):
++                return web.json_response(
++                    _openai_error("Run is not accepting messages", code="run_not_active"),
++                    status=409,
++                )
++        else:
++            with self._run_control_lock:
++                queue = self._run_queued_messages.get(run_id)
++                if queue is None:
++                    return web.json_response(
++                        _openai_error("Run is not accepting queued messages", code="run_not_active"),
++                        status=409,
++                    )
++                if len(queue) >= 32:
++                    return web.json_response(
++                        _openai_error("Run message queue is full", code="queue_full"), status=429,
++                    )
++                queue.append(message.strip())
++        return web.json_response({
++            "object": "hermes.run.message",
++            "run_id": run_id,
++            "mode": mode,
++            "accepted": True,
++        }, status=202)
++
+     async def _handle_stop_run(self, request: "web.Request") -> "web.Response":
+         """POST /v1/runs/{run_id}/stop — interrupt a running agent."""
+         auth_err = self._check_auth(request)
+@@ -4072,11 +4311,22 @@ class APIServerAdapter(BasePlatformAdapter):
+                         unregister_gateway_notify(approval_session_key)
+                 except Exception:
+                     pass
++                try:
++                    from tools.clarify_gateway import clear_session as clear_clarify_session
++
++                    approval_session_key = self._run_approval_sessions.get(run_id)
++                    if approval_session_key:
++                        clear_clarify_session(approval_session_key)
++                except Exception:
++                    pass
+                 self._run_streams.pop(run_id, None)
+                 self._run_streams_created.pop(run_id, None)
+                 self._active_run_agents.pop(run_id, None)
+                 self._active_run_tasks.pop(run_id, None)
+                 self._run_approval_sessions.pop(run_id, None)
++                with self._run_control_lock:
++                    self._run_clarify_ids.pop(run_id, None)
++                    self._run_queued_messages.pop(run_id, None)
+
+             stale_statuses = [
+                 run_id
+@@ -4136,6 +4386,11 @@ class APIServerAdapter(BasePlatformAdapter):
+             self._app.router.add_get("/v1/runs/{run_id}", self._handle_get_run)
+             self._app.router.add_get("/v1/runs/{run_id}/events", self._handle_run_events)
+             self._app.router.add_post("/v1/runs/{run_id}/approval", self._handle_run_approval)
++            self._app.router.add_post(
++                "/v1/runs/{run_id}/clarifications/{clarify_id}/respond",
++                self._handle_run_clarify,
++            )
++            self._app.router.add_post("/v1/runs/{run_id}/messages", self._handle_run_message)
+             self._app.router.add_post("/v1/runs/{run_id}/stop", self._handle_stop_run)
+             # Store the adapter after native routes are registered. Local Hermes-Relay
+             # bootstrap shims use this key as a feature-detection hook; registering
+diff --git a/tests/gateway/test_api_server_runs.py b/tests/gateway/test_api_server_runs.py
+index d6e1e58850..46c7eaefe2 100644
+--- a/tests/gateway/test_api_server_runs.py
++++ b/tests/gateway/test_api_server_runs.py
+@@ -44,10 +44,16 @@ def _create_runs_app(adapter: APIServerAdapter) -> web.Application:
+     mws = [mw for mw in (cors_middleware, security_headers_middleware) if mw is not None]
+     app = web.Application(middlewares=mws)
+     app["api_server_adapter"] = adapter
++    app.router.add_get("/v1/capabilities", adapter._handle_capabilities)
+     app.router.add_post("/v1/runs", adapter._handle_runs)
+     app.router.add_get("/v1/runs/{run_id}", adapter._handle_get_run)
+     app.router.add_get("/v1/runs/{run_id}/events", adapter._handle_run_events)
+     app.router.add_post("/v1/runs/{run_id}/approval", adapter._handle_run_approval)
++    app.router.add_post(
++        "/v1/runs/{run_id}/clarifications/{clarify_id}/respond",
++        adapter._handle_run_clarify,
++    )
++    app.router.add_post("/v1/runs/{run_id}/messages", adapter._handle_run_message)
+     app.router.add_post("/v1/runs/{run_id}/stop", adapter._handle_stop_run)
+     return app
+
+@@ -370,6 +376,74 @@ class TestRunEvents:
+         assert resp.status == 401
+
+
++class TestRunInteractionControls:
++    @pytest.mark.asyncio
++    async def test_capabilities_advertise_interaction_endpoints(self, adapter):
++        app = _create_runs_app(adapter)
++        async with TestClient(TestServer(app)) as cli:
++            response = await cli.get("/v1/capabilities")
++            body = await response.json()
++        assert response.status == 200
++        assert body["features"]["run_clarification_response"] is True
++        assert body["features"]["run_message_modes"] == ["steer", "queue"]
++        assert body["endpoints"]["run_clarification"]["method"] == "POST"
++        assert body["endpoints"]["run_messages"]["path"].endswith("/messages")
++
++    @pytest.mark.asyncio
++    async def test_clarify_response_is_run_scoped(self, adapter):
++        app = _create_runs_app(adapter)
++        run_id = "run_clarify"
++        clarify_id = "clarify_1"
++        adapter._run_statuses[run_id] = {"run_id": run_id, "status": "awaiting_clarify"}
++        adapter._run_clarify_ids[run_id] = {clarify_id}
++        with patch("tools.clarify_gateway.resolve_gateway_clarify", return_value=True) as resolve:
++            async with TestClient(TestServer(app)) as cli:
++                wrong = await cli.post(
++                    f"/v1/runs/other/clarifications/{clarify_id}/respond",
++                    json={"response": "A"},
++                )
++                good = await cli.post(
++                    f"/v1/runs/{run_id}/clarifications/{clarify_id}/respond",
++                    json={"response": "A"},
++                )
++        assert wrong.status == 409
++        assert good.status == 200
++        resolve.assert_called_once_with(clarify_id, "A")
++
++    @pytest.mark.asyncio
++    async def test_steer_uses_active_agent_native_primitive(self, adapter):
++        app = _create_runs_app(adapter)
++        run_id = "run_steer"
++        agent = MagicMock()
++        agent.steer.return_value = True
++        adapter._active_run_agents[run_id] = agent
++        async with TestClient(TestServer(app)) as cli:
++            response = await cli.post(
++                f"/v1/runs/{run_id}/messages",
++                json={"message": "focus here", "mode": "steer"},
++            )
++        assert response.status == 202
++        agent.steer.assert_called_once_with("focus here")
++
++    @pytest.mark.asyncio
++    async def test_queue_is_bounded_and_rejects_closed_run(self, adapter):
++        app = _create_runs_app(adapter)
++        run_id = "run_queue"
++        adapter._run_queued_messages[run_id] = []
++        async with TestClient(TestServer(app)) as cli:
++            accepted = await cli.post(
++                f"/v1/runs/{run_id}/messages",
++                json={"message": "next", "mode": "queue"},
++            )
++            adapter._run_queued_messages.pop(run_id)
++            closed = await cli.post(
++                f"/v1/runs/{run_id}/messages",
++                json={"message": "too late", "mode": "queue"},
++            )
++        assert accepted.status == 202
++        assert closed.status == 409
++
++
+ # ---------------------------------------------------------------------------
+ # POST /v1/runs/{run_id}/stop — interrupt a running agent
+ # ---------------------------------------------------------------------------
+diff --git a/tests/gateway/test_api_server_toolset.py b/tests/gateway/test_api_server_toolset.py
+index add2ce2734..786f5c471e 100644
+--- a/tests/gateway/test_api_server_toolset.py
++++ b/tests/gateway/test_api_server_toolset.py
+@@ -65,6 +65,27 @@ class TestApiServerPlatformConfig:
+
+
+ class TestApiServerAdapterToolset:
++    @patch("gateway.platforms.api_server.AIOHTTP_AVAILABLE", True)
++    def test_create_agent_accepts_per_run_narrowing_override(self):
++        """Runner's durable per-Card receipt reaches AIAgent exactly."""
++        from gateway.platforms.api_server import APIServerAdapter
++        from gateway.config import PlatformConfig
++
++        adapter = APIServerAdapter(PlatformConfig())
++        with patch("gateway.run._resolve_runtime_agent_kwargs") as mock_kwargs, \
++             patch("gateway.run._resolve_gateway_model") as mock_model, \
++             patch("gateway.run._load_gateway_config", return_value={}), \
++             patch("run_agent.AIAgent") as mock_agent_cls:
++            mock_kwargs.return_value = {"api_key": "test-key", "base_url": None,
++                                        "provider": None, "api_mode": None,
++                                        "command": None, "args": []}
++            mock_model.return_value = "test/model"
++            mock_agent_cls.return_value = MagicMock()
++
++            adapter._create_agent(enabled_toolsets_override=["search"])
++
++            assert mock_agent_cls.call_args.kwargs["enabled_toolsets"] == ["search"]
++
+     @patch("gateway.platforms.api_server.AIOHTTP_AVAILABLE", True)
+     def test_create_agent_reads_config_toolsets(self):
+         """API server resolves toolsets from config like all other platforms."""

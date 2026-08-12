@@ -1,6 +1,8 @@
 import { expect, test } from "@playwright/test";
 import { holderOf, lifecycleLensOf } from "../src/work-item-lifecycle.js";
 import { parseUiActionCall } from "../../contract/ui-action.js";
+import type { AgentEvent } from "../../contract/agent.js";
+import { emptyAgentTurn, reduceEvent } from "../src/agent/runState.js";
 /*
  * ── Panel 本地 bot 的 e2e 已随 ADR 0088 整体退役 ──────────────────────────────
  *
@@ -22,6 +24,67 @@ test("WorkItem 生命周期只由业务执行状态派生", () => {
   expect(lifecycleLensOf({ execution_state: "running" } as never)).toBe("working");
   expect(holderOf({ execution_state: "running" } as never)).toBe("system");
   expect(lifecycleLensOf({ execution_state: "unknown" } as never)).toBe("unknown");
+});
+
+function agentEvent(seq: number, type: string, payload: Record<string, unknown>): AgentEvent {
+  return {
+    event_id: `ev_${seq}`,
+    seq,
+    run_id: "run_1",
+    session_id: "sess_1",
+    type,
+    created_at: 1,
+    terminal: false,
+    payload,
+  };
+}
+
+test("Agent reducer 保真投影 approval 与 clarify 的动态选项", () => {
+  const approval = reduceEvent(emptyAgentTurn("run_1"), agentEvent(1, "approval.requested", {
+    approval_id: "ap_1",
+    description: "Run command",
+    command: "oc cron create daily-report",
+    pattern_keys: ["oc cron *"],
+    risk_level: "business-write",
+    choices: ["once", "session", "always", "deny"],
+  }));
+  expect(approval.approval).toMatchObject({
+    id: "ap_1",
+    command: "oc cron create daily-report",
+    patternKeys: ["oc cron *"],
+    risk: "business-write",
+    choices: ["once", "session", "always", "deny"],
+  });
+
+  const clarify = reduceEvent(approval, agentEvent(2, "clarify.requested", {
+    clarify_id: "cq_1",
+    question: "使用哪个时区？",
+    choices_offered: ["Asia/Shanghai", "UTC"],
+    input_mode: "single",
+  }));
+  expect(clarify.clarify).toEqual({
+    id: "cq_1",
+    question: "使用哪个时区？",
+    choices: ["Asia/Shanghai", "UTC"],
+    inputMode: "single",
+  });
+});
+
+test("Agent reducer 保留结构化工具参数、标题和 usage", () => {
+  let state = reduceEvent(emptyAgentTurn("run_1"), agentEvent(1, "tool.started", {
+    tool_call_id: "tool_1",
+    name: "cron_create",
+    arguments: { schedule: "0 9 * * *", timezone: "Asia/Shanghai" },
+  }));
+  state = reduceEvent(state, agentEvent(2, "title.updated", { title: "创建日报 Cron" }));
+  state = reduceEvent(state, agentEvent(3, "usage.final", {
+    input_tokens: 120,
+    output_tokens: 45,
+    total_tokens: 165,
+  }));
+  expect(state.tools[0]?.args).toContain("Asia/Shanghai");
+  expect(state.title).toBe("创建日报 Cron");
+  expect(state.usage).toMatchObject({ totalTokens: 165, final: true });
 });
 
 test("UI Action 运行时协议对未知 ID 和畸形参数 fail-closed", () => {

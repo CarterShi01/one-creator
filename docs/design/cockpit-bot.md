@@ -2,10 +2,10 @@
 doc: design
 title: "座舱 Bot — 一条中继、一个会话面、一个常量 profile"
 status: current
-summary: "座舱的 bot 终态:两条规则(分流=这次操作需不需要判断;写权限=bot 永不执行业务声明写)推导出全部结构。Panel 本地 Function Calling 编排器整体退役(净删 3920 行),座舱侧零 LLM 代码;唯一入口是行动面那个经 brain-mcp 中继到后台 Hermes 的 chat,固定对齐 `oc-cockpit` profile;L0 能力表退化为纯声明(供 L1 出口契约与语义卡),L1 行动自带 prompt;`BOT_SURFACE` 重定义为 `PANEL_SURFACE`(= 被攻陷的 panel 进程的爆炸半径),顺带修好中继与会话工具从未注册的结构性 bug。"
+summary: "座舱当前态:Panel 本地 Function Calling 编排器已退役；A 原生确定性操作直接进 Brain，B Action Chat 经 relay 到固定 oc-cockpit Hermes backend。B 只消费 roster 精确白名单中的 Brain typed tools，业务写在同一 Chat 内通过 WebUI 同构的 clarify/approval HITL 后执行，没有 B→A。"
 canon: cockpit-bot
 adrs: ["0011", "0037", "0072", "0075", "0079", "0082", "0083", "0088"]
-last_reconciled: "2026-08-08"
+last_reconciled: "2026-08-13"
 ---
 
 # 座舱 Bot(Cockpit Bot)
@@ -13,25 +13,29 @@ last_reconciled: "2026-08-08"
 > **这是现状文档。** 决策档案在 [ADR 0088](../adr/0088-cockpit-bot-single-relay-surface-oc-cockpit-profile-retire-panel-orchestrator.md);
 > 中继的链路细节在 [`agent-relay.md`](agent-relay.md);行动面(L1/L0)的设计在 [`action-plane.md`](action-plane.md)。
 > 本章回答一个问题:**「座舱的 bot 现在到底是什么」**。
+>
+> **目标修正（2026-08-13）：**现状中的「bot 永不业务写、只预填原生门」不再是终态。下一阶段采用
+> A 原生操作 / B Hermes Chat 两条独立入口；B 的写在同一 run 内经 WebUI 同构 HITL 后执行。完整设计见
+> [`cockpit-operations-hermes-backend.md`](cockpit-operations-hermes-backend.md)。
 
 ## 0. 一句话
 
 **座舱只做两件事:确定性页面导航(零模型)+ 一个 bot 入口(全部经中继交给后台 Hermes)。**
 座舱侧不再有任何一行 LLM 代码。
 
-## 1. 两条规则(全部结构由此推出)
+## 1. 两条现行规则
 
 > **规则①(分流)** 这次操作**需不需要判断**?
 > 不需要(人已判断完,只差执行)→ **确定性写路,零模型**。
 > 需要(开放式 / 要综合 / 要多轮 / 要执行)→ **整句原样**送后台 Hermes。
 >
-> **规则②(写权限)** **bot 永不执行业务声明写。**
-> 它只能把人**送到**既有确认门并**预填**。
+> **规则②(A/B 不互转)** **用户选择 A，就在 A 原生确认并提交；用户选择 B，就在 B 的 Chat 内通过
+> `clarify.requested`（可带 N 个选项 + 其他/自由文本）和逐工具 `approval.requested` 完成，确认后直接调用
+> Brain typed mutation。没有 B→A。**
 
-判据不是「深浅」,是「需不需要判断」—— 这条来自 `action-plane.md` §5.9:
-panel 的三类职责里**只有第三类(推理编排)被替换**,前两类不变且**必须不变**。四条理由:
-partner scope 会失效(Hermes 不知道 partner 是谁,是安全回归不是取舍)· 延迟差**一个数量级** ·
-确定性动作不该过概率模型 · 双写路径让审计回执分叉。
+旧设计把「需不需要判断」同时当作写权限判据；现在只保留它解释 A 为什么必须存在：明确点击不该被迫
+增加一整轮模型延迟。它**不能再推出 B 禁写**。B 的前提改为 principal 沿 relay 贯穿、只调 Brain typed
+authority、approval/clarify 与 WebUI 同构；详见 `action-plane.md` §5.9。
 
 ## 2. 现在长什么样
 
@@ -66,15 +70,17 @@ panel→brain-mcp 是因为 **:8643 不发布端口**,公网机物理够不到;b
 
 ⌘K 从"聚焦对话栏"退化成"跳到行动面"——一次确定性导航。
 
-## 3. 三种「干」,只有一种回确认门
+## 3. 三种「干」
 
 | 类型 | 例子 | 谁执行 |
 |---|---|---|
 | ① 问 / 理解 | 「infra 现在什么状态」「这条 ADR 为什么这么定」 | `oc-cockpit` 直接答 |
-| ② 让 OC 去执行 | 「跑一次项目体检」「拆个卡派给 architect」 | `oc-cockpit` 直接干(原生 shell/文件/子 agent) |
-| ③ **改 OC 的声明** | **新增项目 · 新增 WorkItem** · 加角色 · 改目标 | **确定性表单 + 确认门** |
+| ② 让 OC 去执行 | 「查项目影响」「解释并响应待人项」 | `oc-cockpit` 经白名单 Brain typed tools 执行 |
+| ③ **改业务数据/声明** | **新增项目 · 新增 WorkItem** · 改目标 · 建 Cron | A 走表单；B 走 Brain 白名单工具 + Chat HITL |
 
-③ 不路由给 profile。bot 不是不管它们,是把你送到那个门并预填。
+③ 如果从 A 发起仍走原生表单；如果从 B 发起则留在 Action Chat，通过 Hermes tool approval 确认后由
+Brain typed mutation 执行。Team/Infra/Workflow 治理、部署和外发不在此白名单。完整边界见
+[`cockpit-operations-hermes-backend.md`](cockpit-operations-hermes-backend.md)。
 
 ## 4. `oc-cockpit` profile
 
@@ -88,26 +94,20 @@ SOUL:[`team/core/roles/oc-cockpit.md`](../../team/core/roles/oc-cockpit.md)。
 什么时候读哪个的判据;实体内容按需拉。全量塞进上下文 = 每轮烧几万 token 且必然过期,
 更要命的是核心意图被淹没 —— 那正是 OC 要解决的问题本身。
 
-**刻意不 bind 任何写工具 MCP。** 它是唯一被公网座舱直接驱动的 profile,输入不全可信;
-把 `team-ops.apply` / `wf_run` / `lark`+`notion` 绑上来 = 拆掉 ADR 0075 铁律④那道能力闸,
-而同步直调**没有卡那道 HITL 缓冲**。
+**当前只 bind 一个 `brain-mcp`，并编译精确 `tools.include`。**具备 typed schema/validator/receipt 的
+首批 Cron/WorkItem/Board-HITL/Project/Goal business mutation 已开放；profile-local
+`oc-business-approval` 在执行前复用 Gateway 原生审批。`team-ops.apply`、`wf_run`、Infra 治理、
+`lark/notion` 外发、部署和 merge 仍不绑定。
 
-### 4.1 转交是默认,切换是逃生舱
+### 4.1 当前不动态转交或切 profile
 
-`oc-cockpit` 不无所不能,它**知道该找谁,并且自己去找**(`profile_ask`)。
+Action Tab 当前只有固定 `oc-cockpit` backend；它不调用 `profile_ask`，浏览器也不能提交自由 profile。
+超出 Brain allow-list 的 Team/Infra/Workflow 治理、部署、外发和 merge 会明确报出能力边界，不由模型
+自动换成更高权限身份。
 
-| 类 | 谁 | 怎么接触 |
-|---|---|---|
-| **A · 零写工具** | `project-learner` · `oc-revolution` · `ambient-officer` · `team-consult` | **自动转交**,人不用选 |
-| **B · 带写工具** | `team-builder` · `workflow-builder` · `infra-manager` · `info-interaction-officer` | **显式下拉切换** |
-
-B 类必须显式:让模型决定把公网文本送进有写权限的身份,是提示注入的直接放大器。
-而**人手动切 ≠ 模型选** —— 这个区分 `contract/consult.ts` 早已存在
-(`CONSULT_PROFILES` 自动分诊可选 vs `MANAGEMENT_PROFILES` founder 显式)。
-
-下拉三条纪律:**闭集构建期上架** · **默认永远 `oc-cockpit`** · **只有 B 类进菜单**
-(第三条让菜单天然有界 —— A 类怎么长都不进去,这就是防菜单地狱的那道闸)。
-切 profile = **换会话**,不假装上下文连续(profile 是资源包,memory/session 本就分开)。
+未来若确实要在 Cockpit 暴露管理 profile，应把候选做成构建期闭集，并为所选身份启动独立固定 backend
+和新会话；AgentChat 的 approval/clarify UI 可以复用，但这不是把当前 B 对话转成 A 表单，也不允许当前
+run 运行时提权。
 
 ## 5. L0 / L1 现在是什么
 
@@ -162,10 +162,9 @@ B 类必须显式:让模型决定把公网文本送进有写权限的身份,是�
 **工具根本没注册**。后果:会话功能与整条中继的 panel→brain 那一跳**结构上就跑不通**。
 这是中继迟迟交不出 panel 侧证据的原因之一(另一个是 web reducer 静默丢正文,已于同日修复)。
 
-安全前提也随之改变:旧注释「永不进 BOT_SURFACE —— 给 LLM 起一个有 shell 的 run
-等于把注入面接到执行面上」,**主语是 LLM**,而 panel 里已经没有 LLM 可被注入。
-剩下的风险(panel 进程被攻陷)由三道既有闸兜:founder-only(partner 连 GET 都 403)·
-登录会话签名 · 隧道/tailnet。**这是一次有署名的权衡。**
+安全前提也随之改变：panel 里已经没有 LLM；固定 `oc-cockpit` backend 又只启用 `clarify` 与
+白名单 Brain MCP，不启用 shell/file。这样即使提示内容恶意，也不能用直接 HTTP 绕过 MCP allow-list
+与业务写审批插件。panel 进程本身仍由 founder-only、登录会话签名与隧道/tailnet 收窄。
 
 守它的断言现在是**正向**的:`AGENT_INTENTS ⊆ PANEL_SURFACE`、`SESSIONS ⊆ PANEL_SURFACE`
 (`selftest_persona` / `selftest_layering` / `selftest_agent_relay` 三处)。
@@ -188,12 +187,10 @@ B 类必须显式:让模型决定把公网文本送进有写权限的身份,是�
 
 ## 8. 已知缺口(写在这里,不假装没有)
 
-1. **中继的生产证据还差两条**:没有任何一次 run 调起过工具;panel→浏览器那一跳没有登录态证据。
-   复验用 `tools/verify_agent_relay_live.py`。**本次退役是在证据补齐前做的**(创始人裁定)。
-2. **e2e 覆盖缺口**:「预览→确认→零写」这条写路此前只有 bot 驱动的 e2e,现在入口改成确定性表单,
-   需要补一组新用例;中继那条路的 e2e 需要 `/api/agent/*` mock,尚未写。
-3. **`records_sweep` 按来源识别未做** —— ADR 0075 §6.2 三层缓解的第③层。
+1. **媒体 parity**:附件/多模态、model/toolset options 和浏览器语音尚缺正式 adapter contract；
+   workspace、session/history、Markdown/copy/retry/notification 已接。
+2. **`records_sweep` 按来源识别未做** —— ADR 0075 §6.2 三层缓解的第③层。
    自动转交与下拉会放大座舱→profile 的调用量,这条已从「待做」升为前置。
-4. **`ACTION_RUNTIMES` 改名待迁移**(见 §5.2 的 📌)。
-5. **`index.css` 里 `[data-chat]` 的多处 grid/drawer 规则**仍在,`data-chat` 现恒为 `collapsed`。
+3. **`ACTION_RUNTIMES` 改名待迁移**(见 §5.2 的 📌)。
+4. **`index.css` 里 `[data-chat]` 的多处 grid/drawer 规则**仍在,`data-chat` 现恒为 `collapsed`。
    属样式重构,未夹带进本次退役。
