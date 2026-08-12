@@ -9,15 +9,20 @@ import type { TrendPoint } from "../trend";
 import type { CockpitSnapshot } from "../types";
 
 /**
- * 系统状态 —— **一枚可点的芯片**,不是一排不可交互的裸文本。
+ * System status: one clickable chip, not a row of non-interactive bare text.
  *
- * 原来这里并排摆四项:`19 小时前` `离线` `1 源失联` `意图 1/2`。问题不在拥挤,在**失职**:
- * 这是全屏最该被信任的"系统可信度"区,而它报出了异常(1 源失联)却**不给任何路径** ——
- * 哪个源、什么原因、怎么重试,全躺在一个 `title` 里。
- * exception-first 的规矩是"报异常必须同时报出路";只报不给路,人第二次就不再看它。
+ * This used to be four items laid side by side. The problem wasn't
+ * crowding, it was a failure of duty: this is the single most-trusted
+ * "is the system trustworthy" area on the whole screen, and it reported an
+ * anomaly with no path forward at all — which source, why, how to retry,
+ * all buried in a tooltip. Exception-first's own rule is that reporting an
+ * exception must come with a way out; reporting without a way out means a
+ * person stops looking at it after the second time.
  *
- * 现在收成一枚芯片:点开 = 逐源健康 + 绝对时间 + 立即重取。
- * 身份(谁登录的 / 免登录 / 退出)已挪去左栏底部 —— 那是慢变量,不该跟新鲜度混排。
+ * Now it's one chip: opening it reveals per-source health, an absolute
+ * timestamp, and an immediate refetch. Identity (who's logged in, whether
+ * login is required, sign out) has moved to the bottom of the left column
+ * — a slow variable that shouldn't be mixed in with freshness.
  */
 export function SystemStatus({
   snapshot,
@@ -45,13 +50,15 @@ export function SystemStatus({
   const [open, setOpen] = useState(false);
   const wrapRef = useRef<HTMLDivElement>(null);
 
-  // 自己走的时钟:否则"19 小时前"会一直停在页面打开那一刻(见 clock.ts)
+  // runs its own clock, or a relative timestamp would freeze at the
+  // moment the page was opened
   const now = useNow();
   const { stale, label } = freshness(snapshot.generated_at, now);
   const dead = deadSources(snapshot);
   const submitted = snapshot.intents.filter((i) => i.state === "submitted").length;
   const applied = snapshot.intents.filter((i) => i.state === "applied").length;
-  // 拉取失败但手里还有旧快照:显示的是陈数据,必须说清楚,不能让它冒充现状
+  // a failed fetch with an old snapshot still in hand must state plainly
+  // that what's shown is stale, never letting it pass as current
   const degraded = stale || staleError != null || dead.length > 0;
 
   useEffect(() => {
@@ -70,7 +77,9 @@ export function SystemStatus({
     };
   }, [open]);
 
-  // 芯片上只留**一句最坏消息**;其余细节在展开层里。常驻区的每个字都在跟主内容抢带宽。
+  // the chip itself carries only the single worst message; every other
+  // detail lives in the expanded layer — every character in a standing
+  // area competes with the main content for attention
   const snapshotSummary = dead.length > 0 ? `${dead.length} 源失联` : staleError ? "拉取失败" : label;
   const summary = liveDebug ? `线上 · ${snapshotSummary}` : snapshotSummary;
   const highlighted = degraded || liveDebug;
@@ -156,8 +165,10 @@ export function SystemStatus({
             <div className="oc-popover-sep" />
 
             {/*
-              趋势区。写清楚"本机观测" —— 它不是服务端指标,不能让它冒充系统历史。
-              位置放在数据源之上:先回答"在变好还是变坏",再回答"哪个源坏了"。
+              the trend section states plainly that this is a local
+              observation, never letting it pass as a server-side metric or
+              system history. Placed above the data sources: answer "is it
+              getting better or worse" before "which source is broken."
             */}
             <div className="flex items-center justify-between gap-2">
               <span className="oc-eyebrow">趋势</span>
