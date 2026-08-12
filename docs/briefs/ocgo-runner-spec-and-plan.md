@@ -1,7 +1,9 @@
 # `oc run` —— ACP-first 手侧 pull runner:规格与实施计划
 
-> **状态:** 通用Runner M0-M5与原W0-W2/W5/W6主体已实现；原W3/W4中的`/do`就绪kick和
-> Cockpit Runner health投影仍是产品接线，不影响poll正确性；生产在线故障演练/具体CC-Codex端点待做(权威决策见
+> **状态:** 通用Runner M0-M5与原W0-W6已实现，`/do` kick、Cockpit Runner health、
+> 核心机Hermes/Claude Code/Codex三个Node均已接线。2026-08-12已完成Codex自动Card/WorkItem正式验收、
+> Runner进程重启续跑与Claude Code官方JSON Driver真实回执；长时续租和HITL live/dead故障矩阵继续按
+> `automation-runner.md` §19执行。(权威决策见
 > [ADR 0094](../adr/0094-runner-acp-first-kanban-glue.md),取代
 > [ADR 0092](../adr/0092-ocgo-pull-runner-first-party-cli-declarative-escalation.md))
 > **2026-08-12 续接:** 通用Runner方案已落地：实现authority已从历史
@@ -344,7 +346,8 @@ ready 人工卡和 runner 上浮没有两套心智;都是“现在需要我处�
 - `git diff --no-index`只允许包布局所需差异，不允许配置、服务和运行行为漂移。
 
 W6之后的Driver Registry、自动化门禁、容量感知领取、续租、Worker Pool、durable resume与新Driver
-也已按[`automation-runner.md`](../design/automation-runner.md) §18 M0b-M5落地；在线演练状态只在该文§17/§19维护。
+也已按[`automation-runner.md`](../design/automation-runner.md) §18 M0b-M5落地；2026-08-12首轮线上
+验收已通过，后续长时/故障演练状态只在该文§17/§19维护。
 
 ---
 

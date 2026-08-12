@@ -91,19 +91,22 @@ auto-company 那批提案已有出处(见「目标层/组合层治理」节的�
 
 ## `oc run` runner 的生产启用与在线故障演练
 
-- **状态**:通用Runner M0-M5实现完成；进入核心机在线验收 · **归属**:execution/runner
+- **状态**:✅ 核心机首轮生产启用与正式WorkItem验收完成；仅剩长时/故障矩阵 · **归属**:execution/runner
 - **当前事实**:顶层`runner/`已是唯一实现authority；Brain已在lease前执行`active + mode-a +
   execution_policy`门禁和容量截断；Supervisor提供跨项目有界并发、`work_alive/work_renew`、取消与pending背压；
   `oc.db.runner_execution`持久保存handle/cursor/attempt/HITL答复，支持热attach与404冷启动；代码任务默认
   每Card worktree。自动租约按`principal/runner_id/run_id`定序，重启时自有lease在容量截断前优先；
   Gateway已终结但Brain收卡瞬断时只重交持久终态，不重跑Driver。Brain/Cockpit已接Runner node/slot/
   renew error投影，`/do`经Brain best-effort kick。Hermes可用；CC/Codex同时有Gateway-v1与官方非交互
-  JSON Driver，未启用/不可达时领卡前fail-closed。Codex真实登录态Driver已冒烟完成；Claude登录态/
-  JSON协议健康，但本轮被官方session额度冷却挡住，不是代码或认证故障。
-- **剩余缺口**:仍需用真实自动Card跑长任务、进程kill/restart、lease被取代、HITL live/dead与>45分钟
-  续租演练；Claude额度恢复后补完成回执。更高风险流程仍需在worktree外叠加容器sandbox。
-- **下一步**:按`automation-runner.md` §19逐条跑在线矩阵并留回执 → 稳定一周后再把核心机
-  `enabled:true`常驻；CC/Codex只在官方CLI旁的程序化adapter验证通过后逐机启用，不搬运登录凭证。
+  JSON Driver，未启用/不可达时领卡前fail-closed。核心机`oc-runner-hermes`、`oc-run@claude`、
+  `oc-run@codex`已显式启用并上报在线。Codex真实mode-a WorkItem的子卡/root均形成独立execution/session、
+  进程重启后同卡续跑、worktree保持clean，最终WorkItem带Artifact Index正式`accepted`；Claude登录态Driver
+  已真实精确回显并捕获session。该演练还修复了`work_context`迁移后只返`body`导致Runner收到
+  `Context: None`的问题，Brain现编译DESCRIPTION+INHERITED+NOTES，Runner保留滚动升级回退。
+- **剩余缺口**:仍需跑>默认lease时长续租、lease被取代、HITL live/dead、Hermes Gateway长跑与真实高并发负载；
+  更高风险流程仍需在worktree外叠加容器sandbox。
+- **下一步**:按`automation-runner.md` §19逐条补长时/故障矩阵并留回执；持续观察三个已启用Node，
+  不搬运任何机器的登录凭证。
 - **引用**:[ADR 0094](adr/0094-runner-acp-first-kanban-glue.md) ·
   [`automation-runner.md`](design/automation-runner.md) · `runner/oc_runner/` ·
   `brain-mcp/domains/work/runner_{policy,execution,node}.py`

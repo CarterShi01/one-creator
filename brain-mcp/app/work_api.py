@@ -248,8 +248,9 @@ def register(mcp, *, io, persona=None):
     @mcp.tool()
     async def work_context(task_id: str, fetch: str | None = None, project: str | None = None,
                            board: str | None = None, ctx: Context | None = None) -> dict:
-        """读一张卡的**完整原生 worker 上下文**(``context`` 字段 = 标题/正文/历次尝试/父卡交接/
-        角色历史/评论 —— 与原生 LLM worker 拿到的一致)+ 结构化字段 + 附件清单。动手前先读。
+        """读一张卡的 worker 上下文。``context`` 是从同一 Backlog Card 编译出的 agent 投影：
+        DESCRIPTION + INHERITED + NOTES；FINDING/ACCEPTANCE 属人侧投影，不进入 worker prompt。
+        返回值同时保留 ``body``/``sections`` 等结构化原生字段。动手前先读。
         要取某个附件的**内容**(text→utf-8,binary→base64):传 ``fetch=<filename>``(远程手读不到
         脑主机 stored_path,brain-mcp 代读再经 MCP 流过来,2MB 上限)。project 自动探测,或显式传。"""
         sc, err = await scope_visible(io, ctx, project, board, "work_context")

@@ -23,7 +23,7 @@ import subprocess
 import threading
 import time
 
-from ..driver import DriverUnavailable
+from ..driver import DriverUnavailable, worker_context_text
 from ..models import DriverDescriptor, DriverHealth
 from ..runlog import RunLog
 
@@ -38,7 +38,7 @@ def _cfg_get(cfg, *path, default=None):
 
 
 def _prompt(card, context, executor, recovery_answer=None):
-    ctx_text = context.get("context") if isinstance(context, dict) else ""
+    ctx_text = worker_context_text(context)
     title = (card.get("title") or
              (context.get("title") if isinstance(context, dict) else "") or
              card.get("id"))

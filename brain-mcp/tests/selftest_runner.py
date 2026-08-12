@@ -26,6 +26,7 @@ from oc_runner.drivers import hermes_acp  # noqa: E402
 from oc_runner.drivers import process_json as PROCESS  # noqa: E402
 from oc_runner import gateway_client as GW  # noqa: E402
 from oc_runner import registry as REGISTRY  # noqa: E402
+from oc_runner.driver import worker_context_text  # noqa: E402
 
 _results = []
 
@@ -56,6 +57,30 @@ def main():
     base = R.load_config(cfg_path)
     check("load_config 缺文件 → enabled:false", base["enabled"] is False)
     check("load_config 默认 ACP-first", base["engine"] == "hermes" and base["driver"] == "hermes-acp", base)
+    legacy_context = {
+        "body": "RETURN RUNNER_CONTEXT_OK",
+        "sections": {
+            "INHERITED": "upstream handoff",
+            "NOTES": "resume here",
+            "FINDING": "human-only finding",
+            "ACCEPTANCE": "human-only acceptance",
+        },
+    }
+    rendered = worker_context_text(legacy_context)
+    check("Driver 兼容 Backlog raw context:body + agent edges 进入 prompt",
+          all(x in rendered for x in ("RUNNER_CONTEXT_OK", "upstream handoff", "resume here")),
+          rendered)
+    check("Driver context 不混入 human-only FINDING/ACCEPTANCE",
+          "human-only finding" not in rendered and "human-only acceptance" not in rendered,
+          rendered)
+    check("Brain 已编译 context 时优先使用,不重复拼接 raw fields",
+          worker_context_text({"context": "compiled once", "body": "raw duplicate"}) == "compiled once")
+    check("两类 Driver prompt 都不会再生成 Context: None",
+          "Context:\nNone" not in PROCESS._prompt({"id": "t-context"}, legacy_context, "codex")
+          and "Context:\nNone" not in hermes_acp._build_prompt(
+              {"id": "t-context"}, legacy_context),
+          (PROCESS._prompt({"id": "t-context"}, legacy_context, "codex"),
+           hermes_acp._build_prompt({"id": "t-context"}, legacy_context)))
     with open(cfg_path, "w", encoding="utf-8") as f:
         f.write(
             "enabled: true\n"
