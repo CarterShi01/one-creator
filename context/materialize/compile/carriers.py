@@ -1,17 +1,14 @@
 #!/usr/bin/env python3
-"""carriers[] 编译器 —— 各 `domain.yaml` 的声明 → `context/.gen/carrier-catalog.yaml`(M5)。
+"""carriers[] compiler: each domain's declarations → `context/.gen/carrier-catalog.yaml`.
 
-    各 domain.yaml 的 carriers[]  ──编译──▶  context/.gen/carrier-catalog.yaml(派生物)
+A derived artifact must have a `--check` and must stay out of backups
+(storage-plane.md §1 rule 1): in a backup it would be a second copy of the same
+fact, and a restore would not know which to trust. Hence `context/.gen/` is
+gitignored.
 
-★ **派生物必须有 `--check`,且不进备份**(storage-plane.md §1 规则 1):进了备份 =
-  备份里有两份同一事实,恢复时不知道信哪份。故 `context/.gen/` 入 .gitignore。
-
-M6 后旧 registry 文件已退役;`entries()` 兼容视图由 `context/api.py` 从 carriers[] 派生,
-读模板与 harvest_specials 住 `context/domain.yaml`。
-
-用法:
-  python3 context/materialize/compile/carriers.py           # 重新生成
-  python3 context/materialize/compile/carriers.py --check   # 只比对,漂了即红(CI 用)
+Usage:
+  python3 context/materialize/compile/carriers.py           # regenerate
+  python3 context/materialize/compile/carriers.py --check   # compare only; drift is red
 """
 
 import argparse
@@ -50,8 +47,8 @@ def build():
         "schema_version": 1,
         "generated_from": sorted({i["domain"] + "/domain.yaml" for i in items}),
         "count": len(items),
-        # ★ 全局透视:每样东西**怎么到 LLM 手里**。
-        #   取代了旧的 `roots`(索引树的入口一览)—— 树已随 2026-08-08 简化退役。
+        # The global view: how each thing reaches the LLM. Replaces the old
+        #   index-tree entry-point listing, which retired with the tree.
         "by_exposure": {k: sorted(v) for k, v in sorted(by_exposure.items())},
         "carriers": sorted(items, key=lambda i: (i.get("tier"), i.get("domain"), i.get("id"))),
     }

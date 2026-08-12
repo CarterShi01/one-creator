@@ -1,30 +1,32 @@
 #!/usr/bin/env python3
 """Create the Storage Work Unit Context for one existing WorkItem.
 
-## 谁跑它
+The normal creation path calls the same materialization logic through Brain's
+`context_unit` port, with the target resolved by the Storage Catalog. This CLI is
+for administrator repair and standalone testing only; production accepts no
+repo/Hermes-Home fallback.
 
-正常创建链由 Brain 的 `context_unit` 端口调用同一物化逻辑，目标由 Storage Catalog
-解析。这个 CLI 只用于管理员修复与独立测试；生产不接受 repo/Hermes Home 回退。
+The unit is created when the WorkItem is created, not when context overflows:
+`spec` / `plan` / `acceptance` hold the work's own basic definition — what to do,
+how, and what counts as done — all of which is already known at creation time.
+Only `reports/` is overflow-driven.
 
-## 为什么建 WorkItem 时就该建(不是等溢出)
+So this script lays down no empty templates. Anything derivable from the manifest
+is generated into an `OC:GEN` block, and a person writes only the sections that
+cannot be derived. Filling the file with placeholders would make
+`context_state()` report "materialized" over empty content, trading a visible gap
+for an invisible lie.
 
-`spec` / `plan` / `acceptance` 装的是**这件活自身的基本定义** —— 要做什么、怎么做、什么算做完。
-这三样在建 WorkItem 的那一刻**已经是已知信息**(`/do` 手上已有 title/objective/success_criteria/
-constraints/ask/DAG 草案)。真正由溢出驱动的只有 `reports/`(跑起来撞到边界才有)。
-
-★ 所以本脚本**不铺空模板**:能从 manifest 推出来的段落一律**生成**(`OC:GEN` 块),
-  人只写推不出来的那几节。铺一堆 `[占位符]` 会让 `context_state()` 报「已物化」而内容是空的 ——
-  把一个**可见的缺口**换成一个**不可见的谎**,比不建更糟。
-
-## 生成块契约
+Generated-block contract:
 
     <!-- OC:GEN <id> … -->
-    …由 manifest 生成的正文…
+    …body generated from the manifest…
     <!-- OC:END <id> -->
 
-块**内**是派生的,真相源是 WorkItem manifest:要改判据/反例/前提 → `workitem_update`,
-再重跑本脚本。`--check` 会重新渲染并比对,漂了即红(验证面第①档:生成 + 构建期比对)。
-块**外**的一切是人写的,本脚本永不覆盖。
+Inside a block is derived, with the WorkItem manifest as its source: change the
+criteria through `workitem_update` and re-run. `--check` re-renders and compares,
+so drift is red. Everything outside a block is human-written and never
+overwritten.
 """
 
 import argparse
@@ -44,11 +46,14 @@ WORKITEM_REF = re.compile(
 SLUG = re.compile(r"^[a-z0-9](?:[a-z0-9-]{0,62}[a-z0-9])?$")
 UNIT_DIR = re.compile(r"^(?P<id>wi_[a-z0-9][a-z0-9._-]*?)-(?P<slug>[a-z0-9][a-z0-9-]*)$")
 
-# 生成块。id 是**闭集** —— 模板里出现未知 id 即报错,防止「写了个块但没人生成它」这种静默空洞。
+# Generated blocks. The ids are a closed set: an unknown id in a template is an
+# error, so a block nobody generates cannot become a silent hole.
 BLOCK = re.compile(
-    # ⚠️ 开注释**可以跨多行**(说明写长了很自然)。这里曾经用 `[^\n]*` 钉在一行内,
-    #    后果是多行注释的块**静默匹配不上、不被替换,而脚本照样报成功** ——
-    #    正是本文件要消灭的那类失败。`.*?` 非贪婪到第一个 `-->` 即止,注释内不可能再有 `-->`。
+    # The opening comment may span several lines. Pinning it to one line with
+    #    `[^\n]*` makes a multi-line block silently fail to match and go
+    #    unreplaced while the script still reports success — exactly the failure
+    #    mode this file exists to remove. `.*?` stops at the first `-->`, and a
+    #    comment cannot contain another one.
     r"(?P<open><!-- OC:GEN (?P<id>[a-z0-9-]+).*?-->\n)"
     r"(?P<body>.*?)"
     r"(?P<close><!-- OC:END (?P=id) -->)",
@@ -84,7 +89,7 @@ def _storage_manifest_root(storage):
         "recovery.workitem-export", principal=_principal(), purpose="recovery").path))
 
 
-# ── 生成 ──────────────────────────────────────────────────────────────────────
+# ── Generation ──────────────────────────────────────────────────────────────
 
 def _bullets(values, empty):
     values = [str(v).strip() for v in (values or []) if str(v).strip()]
@@ -92,14 +97,16 @@ def _bullets(values, empty):
 
 
 def generated_blocks(manifest):
-    """manifest → {block_id: 正文}。**纯函数**,不碰磁盘 —— 生成与比对共用它,故不可能对不上。"""
+    """manifest → {block_id: body}. A pure function that never touches disk, shared by
+    generation and comparison, so the two cannot disagree."""
     manifest = manifest or {}
     ask = manifest.get("ask") or {}
     criteria = [str(v).strip() for v in (manifest.get("success_criteria") or []) if str(v).strip()]
 
     verbatim = str(ask.get("verbatim") or "").strip()
     if verbatim:
-        # 原话逐字进来,只做 blockquote 缩进 —— 一个字都不许改写、总结、"顺一下"。
+        # The original words come through verbatim, blockquote-indented only —
+        # never reworded, summarized or "tidied".
         quoted = "\n".join("> %s" % line if line.strip() else ">"
                            for line in verbatim.splitlines())
         verbatim_block = "> **原话**(`ask.verbatim`,一字不改):\n>\n%s" % quoted
@@ -132,14 +139,15 @@ def generated_blocks(manifest):
 
 
 def apply_blocks(text, blocks, *, source):
-    """把生成正文填进 `OC:GEN` 块。块外一律不动。"""
+    """Fill generated bodies into the `OC:GEN` blocks. Nothing outside is touched."""
     paired = [match.group("id") for match in BLOCK.finditer(text)]
     unknown = set(paired) - KNOWN_BLOCKS
     if unknown:
         raise ContextError("%s 含未知生成块 %s(闭集:%s)"
                            % (source, sorted(unknown), sorted(KNOWN_BLOCKS)))
-    # ★ fail-loud:开标记数 ≠ 配对块数 = 有块没被解析(多半是 GEN/END 不配对,或正则跨不过
-    #   它的注释)。此前这种情况是**静默跳过 + 报成功**,一个字都不会写进去。
+    # fail-loud: open markers not matching paired blocks means a block went
+    #   unparsed — usually an unbalanced GEN/END, or a regex that cannot span its
+    #   comment. Silently skipping and reporting success writes nothing at all.
     declared = GEN_MARKER.findall(text)
     if len(declared) != len(paired):
         raise ContextError(
@@ -157,15 +165,17 @@ def apply_blocks(text, blocks, *, source):
 
 
 def _frontmatter(text, manifest, workitem_ref):
-    """只改三个派生字段;其余 frontmatter 是人写的,不动。"""
+    """Change only the three derived fields; the rest of the frontmatter is
+    human-written and left alone."""
     text = text.replace('workitem_ref: ""', "workitem_ref: %s" % workitem_ref, 1)
     if not manifest:
         return text
     title = str(manifest.get("title") or "").strip()
     objective = str(manifest.get("objective") or "").strip().splitlines()
     summary = objective[0][:200] if objective else ""
-    # ⚠️ 这两行在模板里**可能带尾注释**(`summary: ""   # 一句话,供 gen-work-index`),
-    #    所以不能把 `$` 钉在引号后面 —— 那会静默不替换,而静默不替换正是最难发现的一类失败。
+    # These two lines may carry a trailing comment in the template, so `$` must
+    #    not be pinned right after the quote — that would silently fail to replace,
+    #    which is the hardest kind of failure to notice.
     if title:
         text = re.sub(r'^title: ".*?"(?P<tail>\s*#.*)?$',
                       lambda m: 'title: "%s"%s' % (title.replace('"', "'"), m.group("tail") or ""),
@@ -189,12 +199,12 @@ def render(template_dir, name, workitem_ref, manifest=None):
     return content
 
 
-# ── 物化 ──────────────────────────────────────────────────────────────────────
+# ── Materialization ─────────────────────────────────────────────────────────
 
 def _templates():
-    # 源布局与安装布局是两个名字,刻意的:
-    #   源侧 materialize/templates/single/  = tier 1 单期档(ADR 0086 三档模型)
-    #   项目侧 <ADR>/templates/work/        = runtime,不改名(ADR 0049 D1)
+    # Source layout and installed layout use different names, deliberately:
+    #   source  materialize/templates/single/  = the tier-1 single-period docs
+    #   project <ADR>/templates/work/          = runtime, never renamed
     candidates = [
         os.environ.get("OC_CONTEXT_TEMPLATES"),
         os.path.join(HERE, "..", "materialize", "templates", "single"),
@@ -216,7 +226,8 @@ def _write_new(path, content):
 
 
 def _refresh_blocks(path, manifest):
-    """已存在的文件:只重刷生成块,人写的部分一个字不动。"""
+    """An existing file: refresh the generated blocks only, leaving human-written parts
+    untouched."""
     with open(path, encoding="utf-8") as stream:
         before = stream.read()
     after = apply_blocks(before, generated_blocks(manifest), source=path)
@@ -228,14 +239,16 @@ def _refresh_blocks(path, manifest):
 
 
 def work_root(explicit=None):
-    """Storage Work Unit collection；显式 root 只用于隔离测试/管理员修复。
+    """The Storage Work Unit collection; an explicit root is only for isolated tests
+    and administrator repair.
 
-    ★ 这里曾经是**手侧**之家(`~/.oc/work`)+ `oc-work-bus` 的 clone。Memory 中心化之后
-    位置是常量,那套(index.yaml / .gitignore / 陈旧比对)整体退役 —— 它们存在的唯一理由
-    是"同一份上下文可能在 N 台机上、且可能是旧的",而现在只有一份。
+    Location is a constant now that Memory is centralized, so the old index,
+    .gitignore and staleness machinery is gone: its only reason to exist was that
+    one context might live on N machines and be out of date, and there is one copy.
 
-    手侧留下的是**可丢弃 cache**(`~/.oc/cache`),不由本脚本管:cache 不是真相,
-    不需要索引、不需要陈旧检测、删了重拉即可。
+    What remains on the hand side is a disposable cache, which this script does not
+    manage: a cache is not truth, needs no index and no staleness detection, and
+    can be deleted and re-fetched.
     """
     if explicit:
         return os.path.abspath(os.path.expanduser(explicit))
@@ -248,11 +261,12 @@ def work_root(explicit=None):
 
 
 def unit_path(root, project, unit_name):
-    """`<center>/memory/<project>/<unit>` —— **路径里没有 user**。
+    """`<center>/memory/<project>/<unit>` — there is no user segment in the path.
 
-    按 owner 切目录会让同项目两个成员的结论互相看不见,把"复利"直接减半。
-    归属记在每篇 frontmatter 的 `owner`,可见性走 `project.members`
-    (docs/design/memory-plane.md §3)。
+    Splitting directories by owner would hide two project members' conclusions from
+    each other, halving the compounding. Ownership is recorded in each file's
+    frontmatter `owner`, and visibility goes through `project.members`. See
+    docs/design/memory-plane.md §3.
     """
     storage = _storage()
     if storage is not None and os.path.abspath(root) == _storage_work_root(storage):
@@ -262,9 +276,10 @@ def unit_path(root, project, unit_name):
 
 
 def create(root, workitem_ref, slug, manifest=None, user=DEFAULT_USER):
-    """物化一个 Context 单元:`<center>/memory/<project>/<wi_id>-<slug>/`。
+    """Materialize one Context unit at `<center>/memory/<project>/<wi_id>-<slug>/`.
 
-    `user` 参数保留但**只写进 frontmatter 的 owner**,不进路径(见 `unit_path`)。
+    `user` is kept but only written into the frontmatter `owner`, never the path;
+    see `unit_path`.
     """
     match = WORKITEM_REF.fullmatch(str(workitem_ref or ""))
     if not match:
@@ -280,8 +295,8 @@ def create(root, workitem_ref, slug, manifest=None, user=DEFAULT_USER):
     context_dir = os.path.join(unit, "context")
     os.makedirs(context_dir, exist_ok=True)
     os.makedirs(os.path.join(unit, "outputs"), exist_ok=True)
-    # `reports/` 是唯一由**溢出**驱动的那一格(跑起来撞到 context-plane §2.2 四条边界才有内容),
-    # 故只建空目录、不铺任何模板。
+    # `reports/` is the only overflow-driven slot: it gets content when a run hits
+    # one of the four boundaries. So create the directory and lay down no template.
     os.makedirs(os.path.join(unit, "reports"), exist_ok=True)
 
     template_dir = _templates()
@@ -297,27 +312,29 @@ def create(root, workitem_ref, slug, manifest=None, user=DEFAULT_USER):
             "generated": bool(manifest)}
 
 
-# ── 生成块漂移 ────────────────────────────────────────────────────────────────
+# ── Generated-block drift ───────────────────────────────────────────────────
 #
-# ★ storage-convergence M3:本段原为「索引 · 陈旧 · 漂移」三道检查,前两道已退役。
+# This used to be three checks (index, staleness, drift); the first two are gone.
+# Their only reason to exist was that one context might live on N machines and be
+# out of date. With Memory centralized that failure mode is structurally
+# impossible — removing them is not relaxing a check, the checked state no longer
+# exists.
 #
-#   `index.yaml` / `.gitignore` / 陈旧比对存在的唯一理由是**同一份上下文可能在 N 台机上、
-#   且可能是旧的**。Memory 中心化之后只有一份,那个失败模式在结构上不可能发生 ——
-#   删掉它们不是放宽检查,是那个被检查的状态不再存在。
+# What remains is drift: an `OC:GEN` block must equal a fresh render from the
+# manifest. It is location-independent and still load-bears — it is the check that
+# a person's own words were not rewritten by the system.
 #
-#   还留着的是第 3 道:**生成块不漂**(`OC:GEN` 块 == 从 manifest 重新渲染,ADR 0095)。
-#   它与位置无关,是"人写的原话有没有被系统改写"这条,仍然承重。
-#
-# ⚠️ 顺带修掉一处 I-3 违反:旧的陈旧检测读的是 `<home>/projects/*/workitems/*.yaml`,
-#   而 ADR 0097 已把它降级为**写时导出的备份格式**。用备份当正确性基准,在导出脏窗口里
-#   会静默判错。生成块比对只需要 manifest 的内容,读哪一份都一样 —— 但**没有逻辑再读它**
-#   来做正确性判定了。
+# The old staleness check also read the write-time export as its correctness
+# baseline, which misjudges silently inside an export's dirty window. Nothing
+# reads it for correctness any more.
 
 def manifest_root(explicit=None):
-    """WorkItem manifest 的来源目录。
+    """Where WorkItem manifests come from.
 
-    ⚠️ `explicit` 给了就**只认它** —— 给了一个不存在的路径却悄悄回落到默认源,
-    是"你以为在查 A、其实在查 B"的静默错答案。不存在就返回 None(= 够不到,可见)。
+    When `explicit` is given it is the only source. Falling back to the default
+    after being handed a path that does not exist is a silent wrong answer: you
+    believe you are checking A while checking B. A missing path returns None, which
+    is visible.
     """
     if explicit:
         return os.path.abspath(explicit) if os.path.isdir(explicit) else None
@@ -344,10 +361,10 @@ def load_manifest(root, workitem_id):
 
 
 def iter_units(root):
-    """遍历 `<center>/memory/<project>/<wi_id>-<slug>/`。
+    """Walk `<center>/memory/<project>/<wi_id>-<slug>/`.
 
-    ★ 两层,不是三层 —— storage-convergence M3 把 `<user>/` 段从路径里去掉了
-    (owner 进 frontmatter,不进路径;理由见 `unit_path`)。
+    Two levels, not three: there is no `<user>/` segment. Owner goes in the
+    frontmatter, not the path; see `unit_path`.
     """
     storage = _storage()
     storage_shape = storage is not None and os.path.abspath(root) == _storage_work_root(storage)
@@ -375,13 +392,12 @@ def _unit_docs(unit):
 
 
 def check(root, manifests=None):
-    """一道检查:**生成块不漂**(`OC:GEN` 块 == 从 manifest 重新渲染,ADR 0095)。
+    """One check: generated blocks must not drift — an `OC:GEN` block equals a fresh
+    render from the manifest.
 
-    ★ 原本是三道;索引 in-sync 与陈旧比对随 storage-convergence M3 退役 ——
-    它们检查的状态(同一份上下文散在 N 台机、且可能是旧的)在中心化之后不再存在。
-
-    够不到 manifest 时降级为**形检**,并**明说降级**(`shape_only` 计数):
-    `hermes-home` 不进 git,CI 上读不到 manifest 属正常;静默通过才是错的。
+    When the manifest is unreachable it degrades to a shape check and says so, via
+    the `shape_only` count. Not reading a manifest in CI is normal; passing
+    silently would not be.
     """
     root = os.path.abspath(root)
     manifest_dir = manifest_root(manifests)
@@ -419,7 +435,7 @@ def check(root, manifests=None):
                         "改判据走 workitem_update 后重跑 scaffolder" % (unit["rel"], doc))
             except ContextError as error:
                 problems.append(str(error))
-        # ★ 第 3 道:陈旧
+        # check 3: staleness
         context = (manifest or {}).get("context") or {}
         pinned, current = context.get("shared_revision"), (manifest or {}).get("revision")
         if pinned and current and current > pinned:
@@ -431,7 +447,8 @@ def check(root, manifests=None):
 
 
 def backfill(root, manifests=None, statuses=("active",)):
-    """给存量 WorkItem 补物化。**显式动作,不在任何自动路径上。**"""
+    """Backfill materialization for existing WorkItems. An explicit action, on no
+    automatic path."""
     import yaml
     manifest_dir = manifest_root(manifests)
     if not manifest_dir:
@@ -453,7 +470,7 @@ def backfill(root, manifests=None, statuses=("active",)):
             continue
         project = str(manifest.get("project_ref") or "").replace("project://", "", 1)
         owner = str(manifest.get("created_by_ref") or "").split("://")[-1] or DEFAULT_USER
-        # owner 只进 frontmatter,不进路径(storage-convergence M3 · memory-plane.md §3)
+        # owner goes in the frontmatter only, never the path (memory-plane.md §3)
         done.append(create(root, "workitem://%s/%s" % (project, manifest["id"]),
                            parsed.group("slug"), manifest,
                            user=owner if SLUG.fullmatch(owner) else DEFAULT_USER))
@@ -515,7 +532,7 @@ def main(argv=None):
             parser.error("workitem_ref 与 slug 必填(除非用 --check / --backfill)")
         manifest = _read_json(args.from_json) if args.from_json else None
         if isinstance(manifest, dict) and "workitem" in manifest:
-            manifest = manifest["workitem"]        # 直接吞 `workitem_get` 的整个返回体
+            manifest = manifest["workitem"]        # accept `workitem_get`'s whole response body
         result = create(root, args.workitem_ref, args.slug, manifest, user=args.user)
     except (OSError, ContextError, ValueError) as error:
         print("ERROR: %s" % error, file=sys.stderr)

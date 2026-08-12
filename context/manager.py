@@ -1,69 +1,54 @@
-"""Context 域的**操作接口**(ADR 0103 · ADR 0105)—— 同时是 `context-manager` profile 的定义。
+"""Operation interface for the Context domain, and the `context-manager` profile
+definition.
 
-## 为什么读面与写面**都是显式声明**,不是反射出来的
+Both the read and write surfaces are declared explicitly rather than reflected,
+because the base cannot express either one — this is the correct shape for this
+domain, not a transitional state.
 
-其余六个公民的 manifest 由 `@read` / `@write` 反射派生。context 两样都不行,
-而且**不是"还没做",是两处基座今天表达不了**:
+Reads must not be reflected: this is a different kind of read, not a missing
+knob. A real `repo://` read produces a content block of
 
-### ① 读面:它**不该被反射** —— 不是缺一个旋钮,是另一种读
+    uri · mimeType · text · annotations{audience, priority, lastModified}
+                          · _meta{one-creator/truncated, bytes}
 
-> ⚠️ **更正我自己在交接槽 025 §3 的判断。** 那次我说「只差一个 `@read(audience=)`
-> 就能退回 `@read`」—— 那是**只比了模板元数据、没比内容形状**得出的结论。
-> lane-a 照着把 `audience=` 建好了(`10c96de8`),而真正的阻塞不在那儿。
+while the reflector's `_contents` has only uri/mimeType/text/annotations. All
+three missing pieces load-bear:
 
-把一次真实的 `repo://` 读拿出来看,provider 产出的 content block 是:
+  · `_meta` truncation disclosure — reads really are truncated, and a silent
+    truncation makes the receiver believe it read everything
+  · `annotations.lastModified` — MCP's own freshness field across time gaps
+  · a per-file `mimeType`, computed from the file extension rather than one
+    constant per template, which a static `@read(mime=)` cannot express
 
-    uri · mimeType · text · annotations{audience, priority, **lastModified**}
-                                       · **_meta{one-creator/truncated, bytes}**
+`read()` also takes `byte_budget` and `allowed_project_refs`. So the read here is
+parameterized, budgeted, per-file typed, and carries freshness and truncation
+disclosure — not the "one address, one JSON" of the other citizens. Adding knobs
+one at a time (mime → audience → lastModified → _meta → budget) ends with the
+whole provider moved into the reflector.
 
-反射器的 `_contents` 只有 **`[uri, mimeType, text, annotations]`** 四格。差的三样都承重:
+Writes: the Memory and Desk mutations write bodies outside the repo, with no
+corresponding Citizen. `@write` requires a `target` this Manager owns, and memory
+or desk body text has no declaration-layer Citizen and should not have one. They
+are registered honestly through `extra_mutations` — the same mechanism as a
+hand-written façade: what reflection cannot see gets declared, rather than letting
+the manifest say one thing less.
 
-| 差什么 | 为什么承重 |
-|---|---|
-| **`_meta` 截断披露** | 实测那次读**本身就被截断了**(7375 / 11999 字节)。provider 里那行注释写着「**静默截断会让接收方以为自己读全了**」—— 丢掉它就是制造那个后果 |
-| `annotations.lastModified` | 跨时间断判新鲜度的 MCP 原生字段 |
-| **每份文件动态算的 `mimeType`** | `_mime()` 按**文件后缀**算(`.md`/`.json`/… 默认 `text/plain`),**不是每模板一个常量**。`@read(mime=)` 是静态的,表达不了 |
-
-再加上 `read()` 还收 `byte_budget` 与 `allowed_project_refs` 两个参数 ——
-**context 的读是一种参数化、带预算、按文件定类型、带新鲜度与截断披露的读**,
-与 goal/project/team 那种「一个地址一份 JSON」不是同一种东西。
-
-⇒ **结论:不迁。** 继续用 `resources_read` 把 7 个模板**如实声明**在 manifest 里,
-provider 留在 `brain-mcp/app/context_resources.py`。
-这**不是过渡态**,是这个域的正确形状 —— 别再为它一个个加旋钮
-(`mime` → `audience` → `lastModified` → `_meta` → `budget` …),
-那条路的终点是把 provider 整个搬进反射器。
-
-### ② 写面:Memory 5 条 + Desk 5 条 mutation 写的是**仓外正文**,没有对应的 Citizen
-
-`memory_unit_open` / `memory_doc_write` / `learn_deposit` / `memory_write` /
-`memory_ingest_adr` 全部写 Storage Catalog 管理的中心 Memory/Work Unit Store,
-实现全在 `brain-mcp/domains/memory/` 与 `app/` —— 那是**运行期域**。
-
-`@write` 要求 `target` 是本 Manager 拥有的 `Citizen`,而"记忆/Desk 正文"没有、也不该有
-一个声明层的 Citizen(ADR 0101 删 `memory/` 顶层的理由就是它没有 as-code 声明源)。
-⇒ 用 `extra_mutations` 如实登记 —— 与 team 的 `team_upsert` 门面同一个机制:
-**反射看不见的东西,显式登记,而不是让 manifest 少说一条。**
-
-> `memory-body-write-surface` 的归属(留 context 还是归运行期域)是 ADR 0105 §五
-> 留下的那一格,**不在本次范围**:本次只把现状如实搬进类,不改归属。
-
-## 所以本类没有任何 `@read` / `@write`
-
-它的职责与 `InfraManager` 相同 —— **拥有三个词表公民**(结构闸③),
-让 manifest 能从类反射出 `truth.paths`;其余照实声明。
+So this class carries no `@read` / `@write`. Its job is to own the three
+vocabulary citizens, so the manifest can reflect `truth.paths` from the class;
+everything else is declared as it is.
 """
 from domain import Manager
 from context.model import Carrier, ContextSlot, HarvestSpecial
 
-# 7 个读模板。Desk 与其余六条一样由 Context 持有 ref 语法,正文归 Storage。
+# Seven read templates. As with the others, Context holds Desk's ref syntax while
+# the body belongs to Storage.
 _READ_TEMPLATES = [
     {"name": "project-document", "uriTemplate": "repo://{project}/{path}",
      "title": "项目文档(tier 1 与 tier 2 的全部 form:doc 条目)",
      "mimeType": "text/markdown",
      "annotations": {"audience": ["user", "assistant"], "priority": 0.8},
-     # ⚠️ 行尾那个空格是**承重的**:原文用 YAML 折叠标量 `>-`,它在换行处插一个空格。
-     #    漏掉就是一处静默的描述漂移(对等性证明 #4 会抓到)。
+     # The trailing space load-bears: the original uses a YAML folded scalar `>-`,
+     #    which inserts a space at the fold. Dropping it is a silent description drift.
      "description": ("项目 repo 内的记录:docs/{product,design,adr,research,work}/ 与顶层 docs/*.md。 "
                      "手在本地已 checkout 的项目应直接读文件;本模板是给座舱/Bot/跨项目的手用的。"),
      "visibility": "scoped", "status": "implemented"},
@@ -122,7 +107,8 @@ _PROVIDER_MEMORY = (
     "storage://provider.hermes.home/memories/USER.md",
 )
 
-# 5 条写**仓外正文**的 mutation —— 反射表达不了(理由见模块 docstring ②),原样登记。
+# Mutations writing bodies outside the repo. Reflection cannot express them (see
+# the module docstring), so they are registered as they are.
 _MEMORY_MUTATIONS = [
     {"name": "memory_unit_open", "kind": "create-unit", "writes": [_WORK_UNIT],
      "forbidden_fields": [], "approval": "writer-has-workitem-scope",
@@ -202,7 +188,8 @@ class ContextManager(Manager, owns=[Carrier, ContextSlot, HarvestSpecial],
                          "truth_extra_paths": [
                              "context/domain.yaml",
                              "context/core/*.schema.json",
-                             # 正文的物理位置只由 Storage Catalog 解释；这里登记稳定身份。
+                             # Only the Storage Catalog interprets a body's physical
+                             # location; this registers the stable identity.
                              _PROJECT_MEMORY,
                              _GLOBAL_MEMORY,
                              _WORK_UNIT,
@@ -216,8 +203,10 @@ class ContextManager(Manager, owns=[Carrier, ContextSlot, HarvestSpecial],
                                   "desk-file-access-surface"],
                          "does_not_own": ["repo document bodies", "artifact bodies",
                                           "user profile", "hand session transcripts"],
-                         # ★ scheme 的声明源是 core/vocabulary.yaml,不是 citizen.scheme()
-                         #   —— 这七个是**读模板的地址空间**,与三个词表公民不是 1:1。
+                         # Schemes are declared in core/vocabulary.yaml, not derived
+                         #   from citizen.scheme(): these seven are the read
+                         #   templates' address space and are not 1:1 with the three
+                         #   vocabulary citizens.
                          "refs_schemes": ["repo", "work", "memory", "runlog",
                                           "artifact", "desk", "context"],
                          "providers": ["brain-mcp/app/context_resources.py",
@@ -249,8 +238,10 @@ class ContextManager(Manager, owns=[Carrier, ContextSlot, HarvestSpecial],
                              ],
                          },
                      }):
-    """OC 的横切上下文协议域:载体登记、ref 语法、收割去向与常驻预算槽。
+    """OC's cross-cutting context protocol domain: carrier registry, ref syntax,
+    harvest destinations and resident budget slots.
 
-    【交付物】carrier/slot 声明变更 + `validate_carriers.py` 的校验报告
-    【不做】改 repo/work/memory/artifact 的**正文** —— 那些归各自的所有者
+    Delivers: carrier/slot declaration changes plus the `validate_carriers.py`
+    report. Does not touch the *bodies* behind repo/work/memory/artifact — those
+    belong to their own owners.
     """

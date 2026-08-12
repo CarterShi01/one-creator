@@ -1,30 +1,21 @@
 #!/usr/bin/env python3
-"""Context 声明的形检 —— `carriers[]` 结构闸 + ref scheme 登记闸。
+"""Shape checks over the Context declarations: the `carriers[]` structural gate and
+the ref-scheme registration gate.
 
-规则住 `context/api.py`(`validation_errors()` / `carrier_rule_errors()`,同 goal/infra 的分工);
-本脚本只是 CLI 外壳 + 红绿例自测。
+The rules live in `context/api.py` (`validation_errors()` /
+`carrier_rule_errors()`); this script is a CLI shell plus positive/negative
+self-tests.
 
-## 2026-08-08 简化时删掉了什么(原名 `validate_registry.py`)
+Both gates can genuinely go red:
 
-旧名里的「registry」指 `context/core/context-registry.yaml`,它已随 ADR 0100 M6 删除,
-名字从此是误导。同批退役两道闸:
+  --carriers             structural gate (unique ids, exposure visibility,
+                         truth_owner alignment, promotion direction, traceable
+                         reads_via)
+  --scheme-registration  every ref scheme must be registered in all three places
 
-  --tier-parity      派生 tier 必须逐条等于存量注册表的 13 条
-  --registry-parity  carriers[] 必须逐字段覆盖那 13 条
-
-两道都是「新旧模型同时为真」的**迁移脚手架**。旧注册表删掉之后,它们比对的是
-`carriers[]` 跟一个由 `carriers[]` 自己派生出来的视图 —— **自己跟自己对账,永远绿**。
-门的形状还在,但它不再能红,这比没有门更糟(假信心)。故一并删。
-
-留下的两道都还能真的红:
-
-  --carriers             结构闸(id 唯一 / exposure 可见性 / truth_owner 对齐 /
-                         上浮方向 / reads_via 可追溯)
-  --scheme-registration  每个 ref scheme 必须同时登记在三处,缺一即红
-
-用法:
-  python3 context/context-ops/validate_carriers.py                  # 校验声明
-  python3 context/context-ops/validate_carriers.py --carriers --scheme-registration --selftest
+Usage:
+  python3 context/ops/validate_carriers.py
+  python3 context/ops/validate_carriers.py --carriers --scheme-registration --selftest
 """
 
 import os
@@ -69,9 +60,9 @@ def _real():
     return 0
 
 
-# ── 闸 ①:carriers[] 的结构闸 ─────────────────────────────────────────────────
-# 规则住 `context/api.py::carrier_rule_errors()`;这里只打印。
-# 声明住**各 domain 的 domain.yaml**,不住 context/ —— ADR 0100 ⑨。
+# ── Gate 1: the carriers[] structural gate ──────────────────────────────────
+# The rules live in `context/api.py::carrier_rule_errors()`; this only prints.
+# The declarations live in each domain's own file, not in context/.
 
 def _carriers():
     try:
@@ -96,25 +87,30 @@ def _carriers():
     return 0
 
 
-# ── 闸 ②:ref scheme 必须三处齐备 ─────────────────────────────────────────────
-# 加 scheme 这个动作曾经**没有任何闸**,而少登记一处的后果是 `context_read` 一律
-# not_found、且**静默**(与「对象不存在」同貌)。`work://` 是第一例,`runlog` 是
-# 同一道闸抓出来的第二例 —— 说明这不是个人疏忽,是这个动作缺一道门。
+# ── Gate 2: a ref scheme must be registered in all three places ─────────────
+# Adding a scheme used to have no gate at all, and missing one registration makes
+# `context_read` return not_found for everything, silently — indistinguishable
+# from "the object does not exist". It happened twice, so this is a missing gate,
+# not carelessness.
 #
-# 判据方向别写反:
-#   · 声明是**源**,其余两处是**消费点**。缺任一消费点即红;
-#     多出一个 reader handler 也红(那是「实现了但没声明」,同样会漂)。
-#   · 对 egress 白名单是**单向包含**,不是相等 —— 它还含 agent/goal/kanban/principal/…
-#     那些不是可读正文承载的 ref 族,它们本来就不该有 reader handler。
+# Do not invert the direction:
+#   · the declaration is the source, the other two are consumers. A missing
+#     consumer is red; an extra reader handler is also red (implemented but never
+#     declared, which drifts just as badly).
+#   · against the egress allowlist the relation is one-way containment, not
+#     equality: that list also holds ref families which carry no readable body and
+#     should have no reader handler.
 
-_READER_REL = "brain-mcp/app/context_reader.py"          # handler 表
+_READER_REL = "brain-mcp/app/context_reader.py"          # the handler table
 _EGRESS_REL = "brain-mcp/kernel/boundary/egress.py"      # WORKITEM_REF_SCHEMES
 
 
 def _extract(rel, pattern, what):
-    """从源文件里抠出一段并返回其中的裸 scheme 名。读不到 / 抠不出都必须红。
+    """Extract a section from a source file and return the bare scheme names in it.
+    Unreadable or unextractable must both be red.
 
-    读不到就跳过 = 闸静默缺席,正是本门要防的那件事;所以这里不降级。
+    Skipping on failure would make the gate silently absent, which is the very
+    thing it guards against, so there is no degraded path.
     """
     path = os.path.join(REPO_ROOT, rel)
     try:
@@ -125,12 +121,13 @@ def _extract(rel, pattern, what):
     block = re.search(pattern, source, re.S)
     if not block:
         return None, "%s 里找不到 %s —— 形状变了就等于闸失效,请同步本脚本的抓取式" % (rel, what)
-    body = re.sub(r"#[^\n]*", "", block.group(1))        # 注释里也有 scheme 字样,先剥掉
+    body = re.sub(r"#[^\n]*", "", block.group(1))        # comments mention schemes too; strip them first
     return set(re.findall(r'"([a-z][a-z0-9+.-]*)"', body)), None
 
 
 def _scheme_errors(declared, handled, whitelisted):
-    """三处登记的比对规则(纯函数,便于红绿例定点破坏)。"""
+    """The comparison rule across the three registrations. A pure function, so
+    negative cases can break one input precisely."""
     errors = []
     gap = sorted(declared - handled)
     if gap:
@@ -167,8 +164,9 @@ def _scheme_registration():
     return 0
 
 
-# ── 红绿例 ────────────────────────────────────────────────────────────────────
-# 每条不变量一红一绿:**没有红例的门是假门**。红例直接定点破坏输入。
+# ── Positive and negative cases ─────────────────────────────────────────────
+# One of each per invariant: a gate with no negative case is not a gate. The
+# negative case breaks one input precisely.
 
 _ok = []
 
@@ -179,7 +177,8 @@ def _check(desc, cond, got=None):
 
 
 def _rules(items, owners=None, templates=None, repo_root=None):
-    """跑纯函数规则;默认 owners/templates 取真值,方便只破坏一处。"""
+    """Run the pure rules; owners/templates default to the real values so a test can
+    break exactly one thing."""
     if owners is None:
         owners = {"context": "context", "memory": "memory",
                   "workitem": "workitem", "execution": "execution"}
@@ -212,7 +211,7 @@ def _selftest():
     _check("红:reads_via 指向未登记模板",
            any("未登记的模板" in e for e in _rules(unknown_tpl)))
 
-    # ★ exposure 闸:documented 必须在 CLAUDE.md 里被提到
+    # exposure gate: `documented` must be mentioned in CLAUDE.md
     ghost = [{"id": "z", "domain": "context", "subject": "project", "medium": "git-repo",
               "exposure": "documented", "dir": ["docs/no-such-dir-xyz"]}]
     _check("红:documented 的 dir 没在 CLAUDE.md 里出现过",
@@ -236,7 +235,7 @@ def _selftest():
     return 0 if all(_ok) else 1
 
 
-# 裸 sys.argv,不引 argparse —— 与本脚本既有风格一致。
+# Bare sys.argv rather than argparse, matching this script's existing style.
 _CHECKS = (("--carriers", _carriers),
            ("--scheme-registration", _scheme_registration),
            ("--selftest", _selftest))

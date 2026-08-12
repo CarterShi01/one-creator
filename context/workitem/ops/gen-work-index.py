@@ -1,17 +1,19 @@
 #!/usr/bin/env python3
-"""Generate the work-plane index (docs/work/README.md) from unit-dir frontmatter — ADR 0061 ②.
+"""Generate the work-plane index (docs/work/README.md) from unit-dir frontmatter.
 
 The index is a PROJECTION of each work unit's docs (doc/status/owner/summary), regenerated
 between AUTO markers; hand-written intro outside the markers is preserved. CI diffs the output
 (same discipline as gen-design-index / gen-adr-index).
 
 Local flags this generator can see (Hermes-independent):
-  - 缺 spec.md 的单元(工作单元必须有"要做什么")
-  - 含 status:integrated 的文档(validator 同时会红;索引里再标一次可见)
-    - workitem_ref ↔ 目录名前缀不符
-Hermes Card/DAG 状态不是工作文档 authority,本脚本只做项目内可判定的部分。
+  - a unit with no spec.md (a work unit must say what is to be done)
+  - a document with status:integrated (the validator also goes red; flagged here
+    for visibility)
+  - workitem_ref not matching the directory-name prefix
+Hermes Card/DAG state is not the authority for work documents, so this script
+covers only what is decidable inside the project.
 
-Usage:  gen-work-index.py [WORK_DIR]     # default docs/work;目录不存在 = no-op(不预铺)
+Usage:  gen-work-index.py [WORK_DIR]     # default docs/work; a missing dir is a no-op
 Deps: PyYAML.
 """
 import os, re, sys, glob
@@ -46,7 +48,7 @@ def _fm(path):
         return {}
     try:
         return yaml.safe_load(m.group(1)) or {}
-    except Exception:   # 坏 frontmatter 不该让生成器崩(validator 会另行报它)
+    except Exception:   # bad frontmatter must not crash the generator; the validator reports it
         return {}
 
 
@@ -63,7 +65,7 @@ def gen(work_dir):
         if not docs:
             rows.append(f"| [`{unit}/`]({unit}/) | *(空目录)* | | ⚠️ 无任何文档 |")
             continue
-        # 单元标题/摘要:优先 spec 的 summary/title
+        # unit title/summary: prefer the spec's summary/title
         spec = docs.get("context/spec.md") or docs.get("spec.md", {})
         title = spec.get("summary") or spec.get("title") or \
             next((fm.get("summary") or fm.get("title") for fm in docs.values()

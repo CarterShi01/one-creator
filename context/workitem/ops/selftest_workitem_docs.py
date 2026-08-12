@@ -83,14 +83,16 @@ def _nested_index():
 
 
 def _scaffold_context():
-    """storage-convergence M3:落点是中心 Memory 空间 `<root>/<project>/<wi>-<slug>/`。
+    """The target is the central Memory space, `<root>/<project>/<wi>-<slug>/`.
 
-    ★ **路径里没有 `<user>` 段了**:按 owner 切目录会让同项目两个成员的结论互相看不见。
-      owner 只进 frontmatter,可见性走 `project.members`(memory-plane.md §3)。
-      `--user` 仍校验 slug 合法性 —— 它现在守的是 frontmatter 的值,不是路径穿越,
-      但校验保留(一个会进文件内容的值同样不该是 `../escape`)。
+    There is no `<user>` segment in the path: splitting directories by owner would
+    hide two project members' conclusions from each other. Owner goes in the
+    frontmatter and visibility goes through `project.members`. `--user` still
+    validates the slug — it now guards a frontmatter value rather than path
+    traversal, but a value that ends up in file content should not be `../escape`
+    either.
 
-    **幂等 + 不覆盖人写的正文**这两条不变。
+    Idempotency and never overwriting human-written bodies are unchanged.
     """
     root = tempfile.mkdtemp(prefix="oc-workitem-scaffold-")
     try:
@@ -144,11 +146,13 @@ MANIFEST = {
 
 
 def _generated_blocks():
-    """生成块的红绿例(ADR 0095 后续):**内容真的落进去了** + 漂了会红 + 人写的部分不被覆盖。
+    """Positive and negative cases for generated blocks: the content really landed,
+    drift is red, and human-written parts are not overwritten.
 
-    ★ 最后一条是本组最要紧的:曾经因为 `OC:GEN` 的开注释跨了两行、正则钉在一行内,
-      四个块里有两个**静默没被替换,而脚本照样报成功**。所以这里不验"跑通了没",
-      验的是"**每一个块的正文真的换成了 manifest 的内容**"。
+    The first is what matters most here. A regex pinned to one line once left two
+    of four blocks silently unreplaced while the script reported success, so this
+    does not check "did it run" but "did each block's body really become the
+    manifest's content".
     """
     import json
 
@@ -177,7 +181,8 @@ def _generated_blocks():
             return done.returncode, done.stdout + done.stderr
 
         def bump(**changes):
-            """改 manifest 并回写 —— 模拟 workitem_update 之后的世界。"""
+            """Change the manifest and write it back, simulating the world after a
+    workitem_update."""
             with open(manifest_path, encoding="utf-8") as stream:
                 current = yaml.safe_load(stream)
             current.update(changes)
@@ -194,7 +199,7 @@ def _generated_blocks():
         out.append(("scaffold with manifest succeeds", code == 0, output))
 
         text = open(spec, encoding="utf-8").read()
-        # 每个块**逐一**验证正文真的换了 —— 不是验"没报错"。
+        # Verify each block's body really changed, one by one — not just "no error".
         out.append(("verbatim block carries the human's own words",
                     "> 把登录接口重构成 OAuth" in text, text[:200]))
         out.append(("success block generated from success_criteria",
@@ -221,14 +226,14 @@ def _generated_blocks():
         code, output = run("--check")
         out.append(("check passes on freshly generated units", code == 0, output))
 
-        # 红:手改生成块 = 漂移
+        # red: hand-editing a generated block is drift
         with open(spec, "w", encoding="utf-8") as stream:
             stream.write(text.replace("- **SC-001**:登录不能变慢", "- **SC-001**:随便多慢都行"))
         code, output = run("--check")
         out.append(("hand-editing a generated block is drift",
                     code != 0 and "漂移" in output, output))
 
-        # 重跑即自愈,且只碰生成块
+        # re-running heals it, and touches generated blocks only
         code, output = run("workitem://one-creator/wi_gen01", "oauth",
                            "--user", "carter", "--from-json", payload)
         healed = open(spec, encoding="utf-8").read()
@@ -236,22 +241,23 @@ def _generated_blocks():
                     "- **SC-001**:登录不能变慢" in healed
                     and "### 故事 1 - [短标题](P1)" in healed, output))
 
-        # 够不到 manifest → 降级为形检,但**必须说出来**,不许静默通过
+        # unreachable manifest degrades to a shape check, and must say so rather than pass silently
         code, output = run("--check", "--manifests", os.path.join(root, "nope"))
         out.append(("unreachable manifests degrade to shape-only and say so",
                     code == 0 and "只做了形检" in output, output))
 
-        # 红:GEN 没有配对的 END —— 曾经是静默跳过
+        # red: a GEN with no matching END, which used to be skipped silently
         with open(spec, "w", encoding="utf-8") as stream:
             stream.write(healed.replace("<!-- OC:END success -->", ""))
         code, output = run("--check")
         out.append(("an unpaired OC:GEN marker is loud, not silent",
                     code != 0 and "配对" in output, output))
 
-        # ── 索引与陈旧那一整段已退役(storage-convergence M3)──────────────
-        # 它们守的是「同一份上下文散在 N 台机、且可能是旧的」。Memory 中心化之后
-        # 位置是常量,那个失败模式在结构上不可能发生 —— 删掉断言不是放宽,
-        # 是被断言的状态不再存在。生成块漂移那道(上面几条)**保留且仍是重心**。
+        # The index and staleness assertions are retired. They guarded against one
+        # context living on N machines and being out of date; with Memory
+        # centralized, location is a constant and that failure mode is structurally
+        # impossible. Removing them is not relaxing anything — the asserted state no
+        # longer exists. Generated-block drift above stays, and stays the focus.
         with open(spec, "w", encoding="utf-8") as stream:
             stream.write(healed)
         code, output = run("--check")

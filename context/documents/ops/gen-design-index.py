@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """Generate the design-chapter index (docs/design/README.md) or the top-level ops index
-(docs/README.md) from frontmatter — ADR 0057 §10.4.
+(docs/README.md) from frontmatter.
 
 The index is a PROJECTION of frontmatter (title/summary/status/canon/canon_ref), regenerated
 between AUTO markers; hand-written intro outside the markers is preserved. CI diffs the output,
@@ -8,8 +8,8 @@ so "not in the index" becomes physically impossible (the index can't lag reality
 orphaned canonical can't happen.
 
 Usage:
-  gen-design-index.py [DESIGN_DIR]        # default docs/design → its README.md 章节表
-  gen-design-index.py --ops [DOCS_DIR]    # default docs → top-level README.md runbook/reference 表
+  gen-design-index.py [DESIGN_DIR]        # default docs/design → its README.md chapter table
+  gen-design-index.py --ops [DOCS_DIR]    # default docs → top-level README.md runbook/reference table
 Deps: PyYAML.
 """
 import os, re, sys, glob
@@ -33,7 +33,7 @@ def _fm(path):
         return {}
     try:
         return yaml.safe_load(m.group(1)) or {}
-    except Exception:   # 坏 frontmatter 不该让生成器崩(validator 会另行报它)
+    except Exception:   # bad frontmatter must not crash the generator; the validator reports it
         return {}
 
 
@@ -52,7 +52,8 @@ def gen_design(design_dir):
         if b.lower() == "readme.md" or "template" in b.lower():
             continue
         files[b] = _fm(p)
-    # 分组:canonical(持 canon)为主行,其 canon_ref 附属缩进挂其下;无 canon 归属者单列
+    # grouping: a canonical holder is the main row with its canon_ref attachments
+    # indented beneath; docs with no canon affiliation are listed on their own
     canon_by_domain = {fm["canon"]: b for b, fm in files.items() if fm.get("canon")}
     attendants = {}   # domain -> [base]
     unfiled = []
@@ -67,9 +68,9 @@ def gen_design(design_dir):
     lines = ["| 文件 | 摘要 | ADR |", "|---|---|---|"]
     for dom in sorted(canon_by_domain):
         cb = canon_by_domain[dom]
-        lines.append(_row(cb, files[cb]))                      # canonical 主行
+        lines.append(_row(cb, files[cb]))                      # canonical main row
         for att in sorted(attendants.get(dom, [])):
-            lines.append(_row(att, files[att], indent=True))   # 附属缩进
+            lines.append(_row(att, files[att], indent=True))   # indented attachment
     for b in sorted(unfiled):
         lines.append(_row(b, files[b]))
     n = len(files)
@@ -88,7 +89,8 @@ def gen_ops(docs_dir):
             runbooks.append((b, fm))
         elif kind == "reference":
             refs.append((b, fm))
-        # 无 ops frontmatter 的顶层文档:P3.2 前还没纳管,不入索引(validator 已 warn 它们)
+        # top-level docs with no ops frontmatter are not yet governed and stay out
+        # of the index; the validator already warns about them
     out = []
     if runbooks:
         out += ["### Runbook(会再执行的操作程序)", "", "| 文件 | 摘要 |", "|---|---|"]

@@ -2,15 +2,16 @@
 """Validate ADR frontmatter against the one-creator ADR schema.
 
 Usage:  validate-adr.py [ADR_DIR]   (default: docs/adr)
-CI/pre-commit friendly: exits non-zero on any violation, prints每条错误.
-Deps: PyYAML(必需). jsonschema(可选,有则做完整 schema 校验;无则退回内置必填/枚举检查)。
+CI/pre-commit friendly: exits non-zero on any violation, printing each error.
+Deps: PyYAML (required). jsonschema (optional; with it, full schema validation,
+without it, a built-in required/enum fallback).
 The canonical schema is adr/schema/adr.schema.json (resolved relative to this script,
 or via $ADR_SCHEMA). Drop a copy beside the project's ADRs when installed.
 """
 import os, re, sys, glob, datetime
 
 def _stringify_dates(o):
-    """PyYAML eagerly parses `date: 2026-06-11` into datetime.date; frontmatter dates are
+    """PyYAML eagerly parses an ISO `date:` value into datetime.date; frontmatter dates are
     strings on disk, and the schema says type:string. Normalize back so schema validation
     (and date comparisons) see the on-disk string. Recurses dicts/lists."""
     if isinstance(o, (datetime.date, datetime.datetime)):
@@ -30,8 +31,9 @@ def _load_yaml():
 
 FM_RE = re.compile(r"^---\n(.*?)\n---\n", re.DOTALL)
 STATUSES = {"proposed", "accepted", "rejected", "superseded", "deprecated"}
-# 内置回退必填 = 与 adr.schema.json 的 required 严格一致(ADR-0023 轻量化:只剩这四个;
-# 别在这里偷偷加 deciders —— 否则无 jsonschema 的环境会拒掉 schema 允许的轻量 ADR=声明↔现实漂移)。
+# The fallback required set must match adr.schema.json's `required` exactly. Do
+# not quietly add fields here: an environment without jsonschema would then reject
+# ADRs the schema allows, which is declaration-vs-reality drift.
 REQUIRED = ["id", "title", "status", "date"]
 
 def _find(*names_env):
@@ -42,13 +44,15 @@ def _find(*names_env):
     return None
 
 def _candidates(env_value, filename):
-    """Schema lookup order (ADR 0080 C2:源布局搬进 context/,安装布局一字不改)。
+    """Schema lookup order. The source layout moved into `context/`; the installed
+    layout is unchanged.
 
-    1. 环境变量显式指定
-    2. `../core/<file>`   —— **源布局**:脚本在 context/context-ops/,声明在 context/core/
-    3. `../schema/<file>` —— 旧源布局(idp-standards/records/scripts+schema),留着不删=迁移期兼容
-    4. `../<file>`        —— **安装布局** <ADR>/scripts/ + <ADR>/<file>(项目侧不改名,别动这条)
-    5. 同目录 / 裸文件名
+    1. explicit environment variable
+    2. `../core/<file>`   —— source layout: script in ops/, declaration in core/
+    3. `../schema/<file>` —— older source layout, kept for compatibility
+    4. `../<file>`        —— installed layout <ADR>/scripts/ + <ADR>/<file>;
+                              projects do not rename, so do not touch this one
+    5. same directory / bare filename
     """
     here = os.path.dirname(__file__)
     return (env_value,
@@ -77,10 +81,11 @@ def find_work_schema():
     return _find(*_candidates(os.environ.get("OC_WORK_SCHEMA"), "work-doc.schema.json"))
 
 def load_context_declarations():
-    """work 文种 + harvest 闭集。
+    """Work document kinds plus the harvest closed set.
 
-    源仓从 `context.api` 的 derived view 派生;安装到外部项目后没有 one-creator 源树,
-    就退回到当前协议稳定闭集。这里不再读旧 registry 文件。
+    In the source repo this derives from `context.api`'s derived view. Installed
+    into another project there is no one-creator source tree, so it falls back to
+    the protocol's current stable closed set.
     """
     roots = []
     here = os.path.dirname(__file__)
@@ -114,9 +119,9 @@ def main():
     adr_dir = sys.argv[1] if len(sys.argv) > 1 else "docs/adr"
     def _skip(f):
         b = os.path.basename(f).lower()
-        return b.startswith("readme") or "template" in b   # 索引/模板不是 ADR
+        return b.startswith("readme") or "template" in b   # indexes and templates are not ADRs
     files = sorted(f for f in glob.glob(os.path.join(adr_dir, "*.md")) if not _skip(f))
-    # present-only 工件(product/design/research)即使没有 ADR 也要校验 → 只在四类全空时才早退
+    # present-only artifacts still validate without any ADR, so exit early only when all four are empty
     _base = os.path.dirname(os.path.normpath(adr_dir)) or "."
     _sibs = [os.environ.get("OC_PRODUCT_DIR") or os.path.join(_base, "product"),
              os.environ.get("OC_DESIGN_DIR")  or os.path.join(_base, "design"),
@@ -142,20 +147,20 @@ def main():
         fm, err = parse_frontmatter(open(f, encoding="utf-8").read(), yaml)
         if err:
             errors.append(f"{f}: {err}"); continue
-        # 完整 schema 校验(有 jsonschema 时)
+        # full schema validation, when jsonschema is present
         if validator:
             for e in sorted(validator.iter_errors(fm), key=str):
                 errors.append(f"{f}: schema: {e.message}")
-        else:  # 内置回退
+        else:  # built-in fallback
             for k in REQUIRED:
                 if k not in fm or fm[k] in (None, "", []):
                     errors.append(f"{f}: 缺必填字段 '{k}'")
             if fm.get("status") not in STATUSES:
                 errors.append(f"{f}: status '{fm.get('status')}' 非法(应 {sorted(STATUSES)})")
-            # 与 schema 的 anyOf 一致:superseded 配 superseded_by 或 superseded_note(ADR-0023 退役廉价化)
+            # matches the schema's anyOf: superseded needs superseded_by or superseded_note
             if fm.get("status") == "superseded" and not (fm.get("superseded_by") or fm.get("superseded_note")):
                 errors.append(f"{f}: superseded 必须配 superseded_by 或 superseded_note")
-        # id 与文件名前缀一致
+        # id matches the filename prefix
         base = os.path.basename(f)
         m = re.match(r"^(\d{4})[-_.]", base)
         fid = str(fm.get("id", "")).zfill(4) if str(fm.get("id", "")).isdigit() else fm.get("id", "")
@@ -163,13 +168,14 @@ def main():
             errors.append(f"{f}: 文件名编号 {m.group(1)} 与 frontmatter id '{fm.get('id')}' 不符")
         if fid:
             ids.setdefault(fid, []).append(base)
-    # 编号唯一
+    # ids are unique
     for fid, fs in ids.items():
         if len(fs) > 1:
             errors.append(f"重复编号 {fid}: {fs}")
-    # ── supersede:轻量(ADR-0023)。只查"指向存在 + 状态自洽",**不再要求双向回指**
-    # (半链总误报已去掉=你说的'总出错'的根)。退役改廉价:status: superseded +
-    # superseded_by(指向 ADR)或 superseded_note(一行去向,见 schema anyOf)。
+    # ── supersede: checks only that the target exists and the status is
+    # self-consistent. No back-reference is required, because a half-linked pair
+    # produced constant false positives. Retiring is cheap: status: superseded plus
+    # superseded_by (pointing at an ADR) or superseded_note (a one-line destination).
     def _as_list(v):
         if v in (None, "", "null"): return []
         return [v] if isinstance(v, str) else list(v)
@@ -184,24 +190,29 @@ def main():
     for fid, (f, fm) in metas.items():
         sb_raw = fm.get("superseded_by")
         sb = _z(sb_raw) if sb_raw not in (None, "", "null") else None
-        # 设了 superseded_by 却没翻状态 = 会被当 live(便宜且防带偏,留)
+        # superseded_by set without flipping the status would read as live
         if sb and fm.get("status") not in ("superseded", "deprecated"):
             errors.append(f"{f}: superseded_by={sb_raw} 但 status='{fm.get('status')}'(应改 status: superseded)")
-        # 指向必须存在(便宜),但不再要求对方回指
+        # the target must exist; no back-reference required
         if sb and sb not in metas:
             errors.append(f"{f}: superseded_by 指向不存在的 ADR {sb_raw}")
         for x in [_z(y) for y in _as_list(fm.get("supersedes"))]:
             if x not in metas:
                 errors.append(f"{f}: supersedes 指向不存在的 ADR {x}")
 
-    # ── design_refs ↔ 设计文档 provenance(ADR-0022;CI 只守形,不守义 —— idp-standards-layer §4.2/D4)──
-    # 设计文档 = 当前状态唯一真相源(docs/design/);ADR.design_refs ⟷ 章节 frontmatter.adrs。
-    # 形检(error,保留):指针存在性(design_refs 指向的章节在;章节 adrs 引的是真 ADR)。
-    # 语义耦合(降为 warning):"章节是否已回指本 ADR" = 判断,不做阻塞硬门(语义门必假阳性、劝退写文档)。
+    # ── design_refs ↔ design-doc provenance. CI enforces shape, not meaning.
+    # Design docs are the single source of current state; ADR.design_refs pairs
+    # with a chapter's frontmatter.adrs.
+    # Shape (error): the pointers exist — the chapter design_refs names is there,
+    # and the ids in a chapter's adrs are real ADRs.
+    # Meaning (warning): whether the chapter already points back. That is a
+    # judgement, and a blocking semantic gate produces false positives and
+    # discourages writing docs at all.
     design_dir = os.environ.get("OC_DESIGN_DIR") or os.path.join(
         os.path.dirname(os.path.normpath(adr_dir)) or ".", "design")
     def _design_adrs(stem):
-        """读 docs/design/<stem>.md frontmatter 的 adrs(规范化 4 位);文件不存在→None。"""
+        """Read `adrs` from docs/design/<stem>.md frontmatter, normalized to 4 digits;
+    None when the file is absent."""
         p = os.path.join(design_dir, f"{stem}.md")
         if not os.path.isfile(p):
             return None
@@ -209,7 +220,8 @@ def main():
         if derr or not isinstance(dfm, dict):
             return []
         return [_z(x) for x in _as_list(dfm.get("adrs"))]
-    # 正向:design_refs 章节必存在(形,error);章节是否回指本 ADR(义,warning)
+    # forward: the design_refs chapter must exist (shape, error); whether it
+    # points back is meaning (warning)
     for fid, (f, fm) in metas.items():
         if fm.get("status") != "accepted":
             continue
@@ -220,10 +232,11 @@ def main():
             elif fid not in dadrs:
                 warnings.append(f"{f}: design_refs 含 '{stem}',但 {stem}.md 的 adrs 未回指 {fid} "
                                 f"——建议 accept 同 PR 更新该章节并登记 provenance(非阻塞;CI 只守形)")
-    # 反向:每个设计章节 frontmatter 合 design-doc schema + adrs 里的 id 必须是真 ADR(防 provenance 笔误)
-    # 设计文档 = integral(当前状态真相源),与 ADR(diff)成对、同一标准管(ADR-0026)。
-    canon_holders = {}   # domain -> [(file, status)]  收集 canon 声明,循环后查唯一性(ADR 0057)
-    canon_refs = []      # [(file, domain)]  canon_ref 声明,循环后查存在性
+    # reverse: each design chapter's frontmatter matches the design-doc schema and
+    # every id in its adrs is a real ADR, catching provenance typos. A design doc is
+    # the integral (current state), an ADR the diff; one standard governs both.
+    canon_holders = {}   # domain -> [(file, status)]  canon claims, checked for uniqueness after the loop
+    canon_refs = []      # [(file, domain)]  canon_ref claims, checked for existence after the loop
     if os.path.isdir(design_dir):
         d_schema_path = find_design_schema()
         d_validator = None
@@ -234,9 +247,9 @@ def main():
                 import jsonschema  # type: ignore
                 d_validator = jsonschema.Draft202012Validator(d_schema)
             except ImportError:
-                pass  # 退回下方内置 doc/title 必填检查
+                pass  # fall through to the built-in doc/title required check below
         for p in sorted(glob.glob(os.path.join(design_dir, "*.md"))):
-            if "template" in os.path.basename(p).lower():   # 章节模板不是真章节
+            if "template" in os.path.basename(p).lower():   # a chapter template is not a chapter
                 continue
             dtext = open(p, encoding="utf-8").read()
             dfm, derr = parse_frontmatter(dtext, yaml)
@@ -248,7 +261,7 @@ def main():
             if d_validator:
                 for e in sorted(d_validator.iter_errors(dfm), key=str):
                     errors.append(f"{p}: design schema: {e.message}")
-            else:  # 内置回退(无 jsonschema)
+            else:  # built-in fallback, no jsonschema
                 if dfm.get("doc") not in ("design", "design-index"):
                     errors.append(f"{p}: 缺/非法 doc(应 design | design-index)")
                 if not str(dfm.get("title", "")).strip():
@@ -256,13 +269,13 @@ def main():
             for a in _as_list(dfm.get("adrs")):
                 if _z(a) not in metas:
                     errors.append(f"{p}: adrs 引用了不存在的 ADR {a}(provenance 笔误?)")
-            # ── 生命周期(ADR 0057 §10.2)──────────────────────────────────────
+            # ── Lifecycle ───────────────────────────────────────────────────
             st = dfm.get("status")
-            # 目录×status 矩阵:design/ 只许 draft|current;done/superseded 应退役(删或搬 research/)
+            # directory × status: design/ allows only draft|current; done/superseded must retire
             if st in ("done", "superseded"):
                 errors.append(f"{p}: status='{st}' 不该滞留 docs/design/(ADR 0057:计划完成/被取代即退役"
                               f"——同 PR 删除[历史在 git]或搬 docs/research/ 打归档 banner)")
-            # ── canon 收集(ADR 0057 §10.3)────────────────────────────────────
+            # ── Collect canon claims ────────────────────────────────────────
             c, cref = dfm.get("canon"), dfm.get("canon_ref")
             if c and cref:
                 errors.append(f"{p}: 不能同时持 canon='{c}' 和 canon_ref='{cref}'(canonical 与附属互斥)")
@@ -270,14 +283,19 @@ def main():
                 canon_holders.setdefault(c, []).append((p, st))
             if cref:
                 canon_refs.append((p, cref))
-            # "单一真相源"字样承重转注册表:含此字样但无 canon 字段 → warn(引导迁移)
+            # load-bearing "single source of truth" prose moves to the registry:
+            # such prose without a canon field warns
             if c is None and re.search(r"(单一|唯一)真相源", dtext):
                 warnings.append(f"{p}: 正文含'单一/唯一真相源'字样但 frontmatter 无 canon 声明"
                                 f"——真相源应经 canon 注册机检,而非 prose 自称(ADR 0057;非阻塞)")
-            # ── 路径锚点存在性(2026-07-04 全量审计机制化;warn 起步)────────────
-            # 治的病:目录重构后 design 正文的 file 锚点成批失效但没人发现(check_doc_drift 只查
-            # "引用死人",不查"锚点搬家")。抽正文 repo 相对路径(带扩展名的文件),校验存在。
-            # 跳过:占位符(<>{}*)、删除线(~~)、明示已退役/已删/原名的行(历史叙述不是锚点)。
+            # ── Path-anchor existence (warn) ────────────────────────────────
+            # After a directory refactor, file anchors in design prose go stale in
+            # batches and nobody notices — a drift check that only looks for dead
+            # references misses anchors that moved. Extract repo-relative paths
+            # (files with an extension) from the body and check they exist.
+            # Skipped: placeholders (<>{}*), strikethrough (~~), and lines that
+            # explicitly narrate something retired, deleted or formerly named —
+            # historical narration is not an anchor.
             _repo = os.path.dirname(os.path.dirname(os.path.normpath(adr_dir))) or "."
             _ANCHOR_RE = re.compile(
                 r"(?:^|[\s(（`|,、:=])"
@@ -300,19 +318,20 @@ def main():
                 warnings.append(f"{p}: {len(set(_dead))} 个路径锚点指向不存在的文件(锚点搬家/失效?):"
                                 f"{' · '.join(uniq)}{' …' if len(set(_dead)) > 6 else ''}"
                                 f"(现场核对后刷新;非阻塞,warn 起步)")
-    # canon 唯一性:每个域恰好一篇 status:current 持有者
+    # canon uniqueness: exactly one status:current holder per domain
     for domain, holders in canon_holders.items():
         current = [f for f, s in holders if s == "current"]
         if len(current) > 1:
             errors.append(f"canon 域 '{domain}' 有 {len(current)} 篇 status:current 争夺 canonical:{current}"
                           f"(ADR 0057:每域恰好一篇;其余降 canon_ref 附属)")
-    # canon_ref 存在性:指向的域必须有 canonical 持有者
+    # canon_ref existence: the referenced domain must have a canonical holder
     for f, domain in canon_refs:
         if domain not in canon_holders:
             errors.append(f"{f}: canon_ref='{domain}' 指向的域无任何 canonical(该域没有一篇持 canon:{domain})")
 
-    # ── 产品记录(PRD,docs/product/)= 产品真相的根(idp-standards-layer §3.1)──
-    # present 时才校验(install 不预铺空目录,同 research);建 prod_ids 供 ADR.prd_ref 形检。
+    # ── Product records (PRDs) — the root of product truth ──────────────────
+    # Validated only when present (install does not pre-create empty directories).
+    # Builds prod_ids for the ADR.prd_ref shape check.
     prod_ids = set()
     product_dir = os.environ.get("OC_PRODUCT_DIR") or os.path.join(
         os.path.dirname(os.path.normpath(adr_dir)) or ".", "product")
@@ -326,10 +345,10 @@ def main():
                 import jsonschema  # type: ignore
                 p_validator = jsonschema.Draft202012Validator(p_schema)
             except ImportError:
-                pass  # 无 jsonschema:跳过 schema,仍建 id 表 + 形检
+                pass  # no jsonschema: skip schema validation, still build the id table and shape-check
         for p in sorted(glob.glob(os.path.join(product_dir, "*.md"))):
             base = os.path.basename(p).lower()
-            if "template" in base or base == "readme.md":   # 模板/索引不是真记录
+            if "template" in base or base == "readme.md":   # templates and indexes are not records
                 continue
             pfm, perr = parse_frontmatter(open(p, encoding="utf-8").read(), yaml)
             if perr:
@@ -343,20 +362,23 @@ def main():
             pid = pfm.get("id")
             if pid:
                 prod_ids.add(pid)
-            for a in _as_list(pfm.get("adrs")):   # PRD.adrs 反向 provenance:必是真 ADR
+            for a in _as_list(pfm.get("adrs")):   # PRD.adrs reverse provenance: must be real ADRs
                 if _z(a) not in metas:
                     errors.append(f"{p}: adrs 引用了不存在的 ADR {a}(provenance 笔误?)")
 
-    # prd_ref 形检:ADR 声明的产品锚点必须存在(指针存在性,不校验语义;idp-standards-layer §4.2/§3.1)
+    # prd_ref shape check: the product anchor an ADR names must exist. Pointer
+    # existence only, no semantics.
     for fid, (f, fm) in metas.items():
         for pref in _as_list(fm.get("prd_ref")):
             if pref not in prod_ids:
                 errors.append(f"{f}: prd_ref 指向不存在的产品记录 {pref}"
                               f"(docs/product/ 里没有 id={pref} 的 PRD;'为什么'的产品锚点必须落地)")
 
-    # ── 调研档(de-anchored archive)= 第三个被校验的工件类型(ADR-0028,present 时才校验)──
-    # 治和 ADR-0023 同款锚定病:调研快照冒充现状。teeth = ① 带 frontmatter 则合 research schema
-    # ② 每篇正文首部必带去锚定 banner(⚠️ 历史调研档 / 📐 设计深挖)。调研档可不带 frontmatter(冻结历史)。
+    # ── Research archives (de-anchored), validated only when present ────────
+    # Cures the same anchoring disease: a research snapshot posing as current
+    # state. Teeth: (1) with frontmatter, it matches the research schema;
+    # (2) every body starts with a de-anchoring banner. Frozen history may carry no
+    # frontmatter at all.
     research_dir = os.environ.get("OC_RESEARCH_DIR") or os.path.join(
         os.path.dirname(os.path.normpath(adr_dir)) or ".", "research")
     if os.path.isdir(research_dir):
@@ -369,32 +391,33 @@ def main():
                 import jsonschema  # type: ignore
                 r_validator = jsonschema.Draft202012Validator(r_schema)
             except ImportError:
-                pass  # 无 jsonschema:跳过 schema,仍跑 banner-lint
-        BANNERS = ("历史调研档", "设计深挖")   # 两种去锚定 banner(ADR-0027)
+                pass  # no jsonschema: skip schema validation, still run the banner lint
+        BANNERS = ("历史调研档", "设计深挖")   # the two de-anchoring banners
         for p in sorted(glob.glob(os.path.join(research_dir, "**", "*.md"), recursive=True)):
             if "template" in os.path.basename(p).lower():
                 continue
             text = open(p, encoding="utf-8").read()
             rfm, rerr = parse_frontmatter(text, yaml)
             is_index = isinstance(rfm, dict) and rfm.get("doc") == "research-index"
-            if not rerr and isinstance(rfm, dict) and rfm:   # 有 frontmatter 才按 schema 校验
+            if not rerr and isinstance(rfm, dict) and rfm:   # schema-validate only when frontmatter exists
                 if r_validator:
                     for e in sorted(r_validator.iter_errors(rfm), key=str):
                         errors.append(f"{p}: research schema: {e.message}")
                 for a in _as_list(rfm.get("adrs")):
                     if _z(a) not in metas:
                         errors.append(f"{p}: adrs 引用了不存在的 ADR {a}(provenance 笔误?)")
-            if not is_index and not any(b in text[:800] for b in BANNERS):   # 索引豁免;其余必带 banner
+            if not is_index and not any(b in text[:800] for b in BANNERS):   # indexes exempt; all others need a banner
                 errors.append(f"{p}: 调研档缺去锚定 banner(正文首部需 ⚠️ 历史调研档 或 📐 设计深挖,ADR-0027/0028)")
-            # 活 TODO 收割补丁(ADR 0057 §10.5):归档里埋着的待办永不会被执行 → 该搬 docs/TODO.md
+            # a live TODO buried in an archive will never be executed; it belongs in docs/TODO.md
             if not is_index and re.search(r"\bTODO\b|待办|待落地", text):
                 warnings.append(f"{p}: 调研归档含活 TODO 标记(TODO/待办/待落地)——应收割进 docs/TODO.md"
                                 f"(归档无权威,埋在这里的待办不会被执行;ADR 0057,非阻塞)")
 
-    # ── 顶层 docs/*.md 运维面(runbook / reference,ADR 0057 §10.1)──────────────
-    # 顶层散着 runbook(会再执行的操作程序)+ reference(活参考)+ 历史遗留一次性产物。
-    # P1:有 ops frontmatter 则合 schema;无 frontmatter → warn(P3.2 补齐后,P3.5 经
-    # OC_DOC_LIFECYCLE_STRICT=1 转 error)。README/顶层索引豁免。
+    # ── Top-level docs/*.md ops surface (runbook / reference) ───────────────
+    # The top level mixes runbooks (procedures that will be executed again), live
+    # references, and one-off historical artifacts. With ops frontmatter it must
+    # match the schema; without frontmatter it warns, and turns into an error under
+    # OC_DOC_LIFECYCLE_STRICT=1. README and top-level indexes are exempt.
     docs_dir = os.path.dirname(os.path.normpath(adr_dir)) or "."
     _strict = os.environ.get("OC_DOC_LIFECYCLE_STRICT", "").lower() in ("1", "true", "yes")
     if os.path.isdir(docs_dir):
@@ -408,13 +431,14 @@ def main():
                 o_validator = jsonschema.Draft202012Validator(o_schema)
             except ImportError:
                 pass
-        for p in sorted(glob.glob(os.path.join(docs_dir, "*.md"))):   # 非递归=只顶层,不碰 design/adr/…
+        for p in sorted(glob.glob(os.path.join(docs_dir, "*.md"))):   # non-recursive: top level only
             base = os.path.basename(p).lower()
-            if base in ("readme.md", "todo.md") or "template" in base:  # 索引/开放事项台账豁免
+            if base in ("readme.md", "todo.md") or "template" in base:  # indexes and the open-items ledger are exempt
                 continue
             ofm, oerr = parse_frontmatter(open(p, encoding="utf-8").read(), yaml)
-            # 缺 frontmatter 或缺 doc 字段(含 ad-hoc frontmatter 但没规范化)→ 纳管缺口:
-            # P1 warn / P3.5 strict error。P3.2 补齐后清零。
+            # Missing frontmatter or a missing doc field (including ad-hoc
+            # frontmatter that was never normalized) is a governance gap: warn, or
+            # an error under strict mode.
             if oerr or not isinstance(ofm, dict) or not ofm or ofm.get("doc") is None:
                 msg = (f"{p}: 顶层文档缺 ops frontmatter(doc: runbook|reference + title)"
                        f"——ADR 0057 顶层纳管:runbook=会再执行的程序,一次性记录/调查/评估归 research/")
@@ -430,20 +454,25 @@ def main():
             if ofm.get("status") == "superseded":
                 errors.append(f"{p}: status=superseded 不该滞留顶层(ADR 0057:删或搬 research/)")
 
-    # ── 工作面(docs/work/,ADR 0061 ②④)—— present 时才校验 ─────────────
-    # 两面一协议:同一台生命周期机器的第二个刀头(知识面 6 文种与 0057 规则零改动,0061 硬边界)。
-    # 规则:①frontmatter 合 work-doc schema ②doc 必须在 Context derived view 注册且 tier1+form:doc(出生控制)
-    # ③integrated 滞留即红(退役必经积分边:归档 research/ 或删,历史在 git)
-    # ④done/integrated 必带 harvest 收割清单(schema 条件必填;无 jsonschema 时内置回退)
-    # ⑤spec 的 prd_ref:空 → warn 引导(product/ 出生前不硬门,D4 只守形);非空 → 条目必须存在
-    # ⑥workitem_ref ↔ 单元目录必须严格一致；fresh cutover 不接受旧 card 身份。
-    # docs/work/README.md = gen-work-index 生成物,豁免。
+    # ── Work surface (docs/work/), validated only when present ──────────────
+    # Two planes, one protocol: the second head of the same lifecycle machine.
+    #  1. frontmatter matches the work-doc schema
+    #  2. the doc must be registered in the Context derived view at tier 1 with
+    #     form: doc — birth control
+    #  3. an `integrated` doc lingering in work/ is red: retiring goes through the
+    #     integral edge (archive to research/ or delete; history is in git)
+    #  4. done/integrated must carry a harvest list (conditionally required by the
+    #     schema, with a built-in fallback when jsonschema is absent)
+    #  5. a spec's prd_ref: empty warns, non-empty must exist
+    #  6. workitem_ref and the unit directory must agree exactly; a fresh cutover
+    #     does not accept an old card identity
+    # docs/work/README.md is generated by gen-work-index and is exempt.
     work_dir = os.environ.get("OC_WORK_DIR") or os.path.join(docs_dir, "work")
     if os.path.isdir(work_dir):
         w_schema_path = find_work_schema()
         w_validator = None
         W_STATUSES = {"draft", "approved", "in-progress", "done", "integrated"}
-        # ★ADR 0100/M6:harvest 去向闭集从 Context derived view 派生,不再读 registry 文件。
+        # the harvest closed set derives from the Context derived view, not a registry file
         W_REPORT_KINDS = {"qa", "review", "handoff", "acceptance"}
         if w_schema_path:
             import json as _json
@@ -458,7 +487,7 @@ def main():
         for p in sorted(glob.glob(os.path.join(work_dir, "**", "*.md"), recursive=True)):
             base = os.path.basename(p).lower()
             rel_parent = os.path.relpath(os.path.dirname(p), work_dir)
-            if base == "readme.md" and rel_parent == ".":   # 生成索引豁免
+            if base == "readme.md" and rel_parent == ".":   # the generated index is exempt
                 continue
             if "template" in base:
                 continue
@@ -469,7 +498,7 @@ def main():
             if w_validator:
                 for e in sorted(w_validator.iter_errors(wfm), key=str):
                     errors.append(f"{p}: work schema: {e.message}")
-            else:  # 内置回退(与 work-doc.schema.json 的 required/枚举/条件必填严格一致)
+            else:  # built-in fallback, matching work-doc.schema.json exactly
                 for k in ("doc", "title", "status", "owner", "workitem_ref"):
                     if not str(wfm.get(k) or "").strip():
                         errors.append(f"{p}: 缺必填字段 '{k}'")
@@ -479,10 +508,11 @@ def main():
                     errors.append(f"{p}: status={wfm.get('status')} 必带 harvest(积分边收割清单:残余去向)")
                 if wfm.get("doc") == "spec" and "prd_ref" not in wfm:
                     errors.append(f"{p}: spec 必带 prd_ref 字段(产品锚,ADR 0061)")
-            # ★ADR 0086:harvest 去向闭集与 report_kind **无条件执法**,不在 else 分支里。
-            #   此前这两段只在「jsonschema 缺席」时跑,而 CI 装了 jsonschema —— 真正执法的
-            #   是 schema 的 pattern。一旦放宽 pattern(闭集改为从注册表查册)而这里还留在
-            #   else 里,闭集执法会**静默消失且 CI 全绿**。故提出来,与 schema 双保险。
+            # The harvest closed set and report_kind are enforced unconditionally,
+            # outside the else branch. Inside it they would run only when jsonschema
+            # is absent — and CI has jsonschema, so the schema pattern would be the
+            # only real enforcement. Relaxing that pattern would then make closed-set
+            # enforcement vanish silently with CI fully green.
             for h in _as_list(wfm.get("harvest")):
                 if not W_HARVEST_RE.match(str(h)):
                     errors.append(f"{p}: harvest 条目 {h!r} 去向非法"
@@ -490,16 +520,16 @@ def main():
             if wfm.get("doc") == "report" and wfm.get("report_kind") not in W_REPORT_KINDS:
                 errors.append(f"{p}: report 必带合法 report_kind"
                               f"(应 {sorted(W_REPORT_KINDS)},得到 {wfm.get('report_kind')!r};ADR 0085 ⑨)")
-            # 出生控制:doc 必须在册(tier 1 + form doc)
+            # birth control: the doc must be registered (tier 1 + form doc)
             if wfm.get("doc") and wfm["doc"] not in work_genres:
                 errors.append(f"{p}: doc='{wfm['doc']}' 未在 {context_source} 注册为"
                               f"单期文种(tier 1 + form doc)"
                               f"(在册:{sorted(work_genres)};新文种先注册,ADR 0061 出生控制)")
-            # 退役死门:integrated 不许滞留 work/
+            # retirement gate: `integrated` may not linger in work/
             if wfm.get("status") == "integrated":
                 errors.append(f"{p}: status=integrated 不该滞留 docs/work/(ADR 0061 积分边:"
                               f"残余已收割 → 同 PR 归档 docs/research/ 或删除[历史在 git])")
-            # spec 产品锚:空 → warn 引导;非空 → 指针存在性(error)
+            # a spec's product anchor: empty warns, non-empty must exist (error)
             if wfm.get("doc") == "spec":
                 prefs = _as_list(wfm.get("prd_ref"))
                 if not prefs:
@@ -509,7 +539,8 @@ def main():
                     if pref not in prod_ids:
                         errors.append(f"{p}: prd_ref 指向不存在的产品记录 {pref}"
                                       f"(docs/product/ 里没有 id={pref} 的 PRD)")
-            # 单元键一致性:目录名 = <workitem-id>-<slug>。不一致直接拒绝,不猜归属。
+            # unit key consistency: the directory is <workitem-id>-<slug>. A
+            # mismatch is rejected outright; ownership is never guessed.
             unit = rel_parent.split(os.sep)[0] if rel_parent != "." else ""
             workitem_ref = str(wfm.get("workitem_ref") or "")
             if "card" in wfm:
@@ -520,10 +551,12 @@ def main():
                     errors.append(f"{p}: workitem_ref='{workitem_ref}' 与单元目录 '{unit}' 不符"
                                   f"(必须 = <workitem-id>-<slug>)")
 
-    # ── README ↔ 设计文档 指针完整性(ADR-0030,opt-in)──
-    # 治"README 复述架构真相 → 双源漂移":子系统 README 不复述、改持指针。带机读标记
-    # `<!-- design-ref: <stem> -->` 的 README,其指向的设计章节必须存在(指针不悬空)。
-    # opt-in(只查带标记的 README,不强制每个 README 都有)+ scope-guard(排除 vendor/.gen 等)。
+    # ── README ↔ design-doc pointer integrity (opt-in) ──────────────────────
+    # Cures READMEs restating architectural truth and drifting from it: a subsystem
+    # README holds a pointer instead. A README carrying the machine-readable marker
+    # `<!-- design-ref: <stem> -->` must point at a design chapter that exists.
+    # Opt-in (only marked READMEs are checked) and scope-guarded (vendor/.gen and
+    # similar are excluded).
     repo_root = os.path.dirname(docs_dir) if os.path.basename(docs_dir) == "docs" else docs_dir
     repo_root = repo_root or "."
     if os.path.isdir(repo_root):
@@ -534,7 +567,7 @@ def main():
                 continue
             m = DREF_RE.search(open(rp, encoding="utf-8").read())
             if not m:
-                continue   # 无标记的 README 不在本检查范围(opt-in)
+                continue   # unmarked READMEs are out of scope (opt-in)
             stem = m.group(1)
             if not os.path.isfile(os.path.join(design_dir, f"{stem}.md")):
                 errors.append(f"{rp}: README design-ref 指向不存在的设计章节 "
