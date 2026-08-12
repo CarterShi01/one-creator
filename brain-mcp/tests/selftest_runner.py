@@ -1,11 +1,13 @@
 #!/usr/bin/env python3
 """Offline selftest for `oc run` W0 skeleton.
 
-离线、不连脑、不起真实 systemd/CLI。先把当前 runner 骨架钉住:
-  1. 配置读取/覆盖仍是 YAML + nested merge
-  2. `enabled:false` 与 legacy CLI driver 的 `ANTHROPIC_API_KEY` 硬闸有效
-  3. W0 循环只通知一次、记录 principal/last_poll_at,不为同一卡+run_id 重复响
-  4. MCP 工具结果解包兼容 structuredContent / text JSON / isError
+Runs offline, without connecting to the brain or starting a real systemd/CLI process.
+Pins down the current runner skeleton's behavior:
+  1. Config reading/overriding is still YAML plus a nested merge.
+  2. `enabled:false` and the legacy CLI driver's `ANTHROPIC_API_KEY` hard gate both work.
+  3. The W0 loop only notifies once, records principal/last_poll_at, and never re-notifies
+     for the same card+run_id.
+  4. MCP tool result unwrapping handles structuredContent / text JSON / isError alike.
 """
 import contextlib
 import io
@@ -50,7 +52,7 @@ def main():
     R.ENV_PATH = env_path
     R.OC_DIR = tmp
 
-    # 1) 配置默认与 nested merge
+    # 1) config defaults and nested merge
     base = R.load_config(cfg_path)
     check("load_config 缺文件 → enabled:false", base["enabled"] is False)
     check("load_config 默认 ACP-first", base["engine"] == "hermes" and base["driver"] == "hermes-acp", base)
@@ -64,9 +66,11 @@ def main():
             "  push: true\n"
         )
     merged = R.load_config(cfg_path)
-    # 2026-08-06:`projects` 从列表变成 `{slug: workdir}` map —— 它要同时表达
-    # "服务哪些项目"与"它们在**这台机器**上的哪个目录"。旧的 list 写法仍接受
-    # (workdir=None → 领得到但执行时 blocked,而不是在错的目录里干)。
+    # `projects` moved from a list to a `{slug: workdir}` map, since it needs to
+    # express both "which projects are served" and "which directory each one lives
+    # in on this particular machine." The old list-style config is still accepted
+    # (workdir=None -> the card can still be claimed, but execution blocks rather
+    # than running in the wrong directory).
     check("配置覆盖标量字段", merged["enabled"] is True)
     check("旧 list 形态仍认,workdir 未知记成 None(不猜一个目录)",
           merged["projects"] == {"one-creator": None}, merged["projects"])
@@ -80,7 +84,7 @@ def main():
           and merged["runlog"]["push"] is True
           and merged["runlog"]["keep_days"] == 30)
 
-    # 2) enabled:false 明确报未启用并 0 退出
+    # 2) enabled:false explicitly reports "not enabled" and exits 0
     with open(cfg_path, "w", encoding="utf-8") as f:
         f.write("enabled: false\nprojects: []\n")
     buf = io.StringIO()
@@ -90,7 +94,7 @@ def main():
     check("enabled:false 时 cmd_start 返回 0", rc == 0)
     check("enabled:false 时有明确提示", R.NOT_ENABLED_MSG in out, out.strip())
 
-    # 3) API key 断言只对 legacy CLI driver 生效
+    # 3) the API key assertion only applies to the legacy CLI driver
     old_key = os.environ.get("ANTHROPIC_API_KEY")
     os.environ["ANTHROPIC_API_KEY"] = "test-key"
     try:
@@ -115,7 +119,7 @@ def main():
     check("ANTHROPIC_API_KEY 存在且 legacy cli → runner 拒起",
           api_guard and "ANTHROPIC_API_KEY" in api_msg, api_msg)
 
-    # 4) 持久化 env
+    # 4) persisted env
     for k in ("OC_BRAIN", "OC_TOKEN", "OC_HAND"):
         os.environ.pop(k, None)
     os.environ["OC_BRAIN"] = "http://brain.example"
@@ -128,7 +132,7 @@ def main():
           and "OC_TOKEN=tok" in persisted and "OC_HAND=cc" in persisted)
     check("runner.env 权限 0600", mode == 0o600, oct(mode))
 
-    # 5) MCP 结果解包
+    # 5) MCP result unwrapping
     check("structuredContent 优先返回",
           MC._unwrap_tool_result({"structuredContent": {"ok": True}, "content": []}) == {"ok": True})
     check("text content JSON 可回退解析",
@@ -142,7 +146,7 @@ def main():
         err_detail = str(e)
     check("isError 转成 McpError", err_ok, err_detail)
 
-    # 6) W0 loop:只通知新卡,同一卡+run_id 不重复;principal/last_poll_at 会落状态
+    # 6) W0 loop: only notifies about new cards, never repeats for the same card+run_id; principal/last_poll_at gets persisted to state
     class FakeMcp:
         def __init__(self):
             self.calls = 0
@@ -191,14 +195,15 @@ def main():
         R.time.sleep = old_sleep
     state = json.load(open(state_path, encoding="utf-8"))
     check("W0 loop 只通知新 card+run_id", seen == [("t1", "r1"), ("t2", "r2"), ("t2", "r3")], seen)
-    # 2026-08-06:`max_cards_per_poll` 限的是**执行**不是通知 —— 通知漏报会让人
-    # 以为"只有一张在等",那是比不通知更坏的失真。上面那条正好钉住这件事:
-    # 默认预算=1,但三张都被通知到了。
+    # `max_cards_per_poll` limits execution, not notification -- under-notifying
+    # would make it look like only one card is waiting, which is a worse distortion
+    # than not notifying at all. The assertion right above this pins exactly that
+    # down: the default budget is 1, yet all three cards still get notified.
     check("W0 loop 记录 principal", state.get("principal") == "principal://carter", state)
     check("W0 loop 记录 last_poll_at", isinstance(state.get("last_poll_at"), str) and state["last_poll_at"].endswith("Z"),
           state.get("last_poll_at"))
 
-    # 7) W3/W4/W5:executor 映射、预算闸、未来 driver 插槽显式降级
+    # 7) W3/W4/W5: executor mapping, the budget gate, and explicit degradation for future driver slots
     check("W3 work_next args 按 driver 带 executor=hermes",
           R._work_next_args({"driver": "hermes-acp"}, "one-creator") == {
               "project": "one-creator", "executor": "hermes"})
@@ -310,10 +315,13 @@ def main():
         hermes_acp.configured = old_configured
     comments = [c for c in hitl_mcp.calls if c[0] == "kanban_comment"]
     blocks = [c for c in hitl_mcp.calls if c[0] == "work_signal"]
-    # ★ 2026-08-06 断言换契约(不是删):runner **不再自己拼 marker 评论** ——
-    #   格式与状态机收进大脑侧 `domains/execution/pending.py`(那边由 selftest_pending 守)。
-    #   这里改为断言 runner **送出去的是什么**:一次 work_signal,带 ACP 形状的结构化字段。
-    #   旧断言验的是"评论正文里有 marker",而那正是"格式住在 runner 私有模块"这个缺陷本身。
+    # The assertion here changed contract, it wasn't deleted: the runner no longer
+    #   assembles a marker comment itself -- that format and state machine moved into
+    #   the brain side's `domains/execution/pending.py` (guarded there by
+    #   selftest_pending). This now asserts what the runner actually sends instead:
+    #   a single work_signal call, carrying ACP-shaped structured fields. The old
+    #   assertion checked for a marker inside comment body text, and that was exactly
+    #   the defect -- the format living in the runner's own private module.
     check("W2 approval → runner 不再自己写 HITL 评论(格式归大脑)", not comments, comments)
     ask = blocks[-1][1] if blocks else {}
     check("W2 approval → work_signal 带 ACP 形状的待人项",
@@ -322,7 +330,7 @@ def main():
           and ask.get("question") and isinstance(ask.get("options"), list)
           and (ask.get("resume") or {}).get("gateway_run_id"), ask)
 
-    # 9b) W2:只返回 awaiting_approval 状态、无 events → 仍投影 HITL,不无限等待
+    # 9b) W2: a response with only an awaiting_approval status and no events still projects HITL, rather than waiting forever
     old_start, old_observe = hermes_acp.GW.start_run, hermes_acp.GW.observe_run
     old_configured = hermes_acp.configured
     hermes_acp.configured = lambda cfg: True
@@ -358,7 +366,7 @@ def main():
         always_rejected = True
     check("Gateway approval 不放行 always", always_rejected)
 
-    # 收尾
+    # wrap-up
     R.CONFIG_PATH = old["CONFIG_PATH"]
     R.STATE_PATH = old["STATE_PATH"]
     R.ENV_PATH = old["ENV_PATH"]
