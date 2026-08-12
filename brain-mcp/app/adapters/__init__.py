@@ -1,6 +1,9 @@
-"""brain-mcp · projection/adapters — 各真相源的【只读】适配器。
+"""brain-mcp · projection/adapters — read-only adapters over each source of truth.
 
-每个模块只做一件事:把既有公开读面的产出取回来。**一律不写、不 patch、不改被调方**。
-所有 import 都是**懒加载**且允许抛错——裸 host(无 hermes/docker)上抛错是预期,
-由 `snapshot.probe()` 兜成该源 `ok:false`,其余源照常产出(可用性不做乘法)。
+Each module does exactly one thing: fetch what the existing public read surface
+already produces. **Never writes, never patches, never mutates the callee.** All
+imports are **lazy** and allowed to raise — raising on a bare host (no hermes/docker)
+is expected; `snapshot.probe()` catches it and marks that source `ok:false` while the
+other sources keep producing normally (availability of one source doesn't gate the
+rest).
 """
