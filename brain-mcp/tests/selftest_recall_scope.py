@@ -1,18 +1,23 @@
-"""brain-mcp · recall 读侧归属过滤的红绿例(ADR 0091 W1-a)。
+"""brain-mcp · pass/fail cases for ownership filtering on the recall read side.
 
-守两件事:
+Guards two things:
 
-  ① **板清单按可见性过滤** —— `wi_*` 活板按归属,项目板按"声明期不分区";
-     `current` 也要跟着过 —— 指向一块你看不见的板,等于告诉你它存在。
-  ② **看不见与不存在给同一个回答** —— 能区分"没有这块板"和"有但不给你看",
-     本身就是一条信息泄漏(同 `workitem_api` 的 workitem-not-found 纪律)。
+  1. **The board list is filtered by visibility** -- `wi_*` work boards by ownership,
+     project boards by "no partitioning while still in declaration"; `current` has to be
+     filtered the same way -- pointing at a board you can't see would itself reveal that
+     it exists.
+  2. **"Can't see it" and "doesn't exist" get the same answer** -- being able to tell
+     "there's no such board" apart from "it exists but you're not shown it" is itself an
+     information leak (the same discipline as `workitem_api`'s workitem-not-found rule).
 
-## 为什么要打桩 `mcp`
+## Why `mcp` gets stubbed out
 
-`recall_api` 顶部 `from mcp.server.fastmcp import Context`,而开发机与 CI 上
-都可能没装 `mcp`(`selftest_layering` 的运行档就是因此跳过的)。
-这里塞一个最小假包**只为让 import 过去** —— 被测的两个函数一行都不碰它。
-不打桩的话这条断言只能在容器里跑,而"只能在别处跑的测试"约等于不跑。
+`recall_api` has `from mcp.server.fastmcp import Context` at the top, and `mcp` may not
+be installed on either the dev machine or CI (that's exactly why `selftest_layering`
+skips this file's run profile). A minimal fake package is dropped in here purely to let
+the import succeed -- neither function under test touches it at all. Without the stub,
+this assertion could only run inside a container, and a test that can only run somewhere
+else is effectively a test that never runs.
 """
 import os
 import sys
@@ -21,7 +26,7 @@ import types
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 import _paths  # noqa: F401,E402
 
-# ── 最小 mcp 假包(只为过 import)────────────────────────────────────────────
+# -- minimal fake mcp package (purely to get past the import) ------------------
 if "mcp" not in sys.modules:
     _mcp = types.ModuleType("mcp")
     _server = types.ModuleType("mcp.server")
@@ -31,11 +36,13 @@ if "mcp" not in sys.modules:
     _mcp.server = _server
     sys.modules.update({"mcp": _mcp, "mcp.server": _server, "mcp.server.fastmcp": _fast})
 
-# (历史注释:`kanban_tools` 曾在 import 期就 `hermes_native.kb()`。ADR 0112 之后它退成
-#  Backlog + `oc.db` 的纯门面,不再碰 hermes_cli —— 这个桩现在是**冗余但无害**的。)
-# `hermes_cli` 只在容器里有
-# (ADR 0033:全 OC 只有 `hermes_native` 认识 Hermes 的包 —— 所以这里也只用打它一处的桩)。
-# 同上:被测的两个函数一行都不碰它。
+# (Historical note: `kanban_tools` used to call `hermes_native.kb()` at import time.
+#  It has since become a pure facade over Backlog + `oc.db` and no longer touches
+#  hermes_cli -- this stub is now redundant but harmless.)
+# `hermes_cli` is only available inside the container.
+# (Only `hermes_native` anywhere in OC knows about the Hermes package, so stubbing
+#  it in this one place is enough.)
+# Same as above: neither function under test touches it.
 if "hermes_cli" not in sys.modules:
     _hc = types.ModuleType("hermes_cli")
     _kdb = types.ModuleType("hermes_cli.kanban_db")
@@ -57,11 +64,12 @@ def check(desc, cond, got=None):
     print(("PASS " if cond else "FAIL ") + desc + ("" if cond or got is None else f" — {got!r}"))
 
 
-# ── 夹具:两件活各归一人 + 三种项目板 ────────────────────────────────────────
+# -- fixtures: two work items each owned by a different person, plus three kinds of project board --
 class FakeStore:
-    # 板是 `<project>/<unit>` 两段(ADR 0110 §4-3),不再是裸 `wi_<id>`
-    # (2026-08-11 订正,ADR 0112 收尾复查发现:旧夹具用的单段形状让
-    # `workitem_dispatch._WI_BOARD` 的判据测不出真实的可见性回归)。
+    # A board is the two-segment `<project>/<unit>`, no longer the bare `wi_<id>`
+    # (corrected after a follow-up review found that the old fixture's single-segment
+    # shape kept `workitem_dispatch._WI_BOARD`'s check from ever catching a real
+    # visibility regression).
     def list(self, project_ref=None):
         return {"items": [
             {"id": "wi_alpha", "created_by_ref": "principal://carter",
@@ -75,11 +83,11 @@ MEMBERS = {"solo-proj": ["carter"], "shared-proj": ["carter", "tseme"]}
 BOARDS = {
     "current": BETA,
     "boards": [
-        {"slug": ALPHA, "current": False},     # carter 的活
-        {"slug": BETA, "current": True},       # tseme 的活
-        {"slug": "solo-proj", "current": False},    # 只声明了 carter
-        {"slug": "shared-proj", "current": False},  # 两人共享
-        {"slug": "open-proj", "current": False},    # 未声明 members
+        {"slug": ALPHA, "current": False},     # carter's work item
+        {"slug": BETA, "current": True},       # tseme's work item
+        {"slug": "solo-proj", "current": False},    # only carter is declared
+        {"slug": "shared-proj", "current": False},  # shared by both
+        {"slug": "open-proj", "current": False},    # no members declared
     ],
 }
 
@@ -120,18 +128,20 @@ finally:
     R.K.boards = _real_boards
     DISPATCH.OwnerResolver = _real_resolver
 
-# ── ② 看不见与不存在同一个回答 ──────────────────────────────────────────────
+# -- 2. "can't see it" and "doesn't exist" get the same answer -----------------
 miss = R._not_visible(ALPHA)
 check("② 拒绝形状是 board-not-found(与「不存在」同一个 error code)",
       miss.get("error") == "board-not-found", miss)
 check("★ ② 回答里不含任何「它存在但不给你」的线索",
       not any(k in str(miss).lower() for k in ("denied", "forbidden", "owner", "permission")), miss)
 
-# ── ③ work_* 的按卡直取闸(W1-b)────────────────────────────────────────────
+# -- 3. the work_* gate on direct by-card lookup --------------------------------
 #
-# `work_context` / `work_signal` / `work_alive` / `work_report` 全是**按 task_id 直取**,
-# 不经整板视图 —— 所以 persona 的失明从来挡不住它们:**知道卡号就能读别人的卡正文、
-# 给别人的卡发信号**。这是独立于 persona 的存量洞,`scope_visible` 就是补它的那道闸。
+# `work_context` / `work_signal` / `work_alive` / `work_report` all do a **direct lookup
+# by task_id**, bypassing the whole-board view -- so persona-based blindness never
+# covered them at all: knowing a card's number was enough to read someone else's card
+# body or send a signal to their card. This is a pre-existing hole independent of
+# persona, and `scope_visible` is the gate that closes it.
 import asyncio  # noqa: E402
 
 import principal_ctx as PC  # noqa: E402
@@ -146,7 +156,7 @@ async def _io(fn, *a, **kw):
 
 
 def _scope(board, principal=None, public=False):
-    """跑一次 scope_visible,返回 (sc, err)。project 直接给 board,绕开 roots 探测。"""
+    """Run scope_visible once and return (sc, err). Passes project straight through as board, bypassing roots detection."""
     async def go():
         return await W.scope_visible(_io, None, board, board, "work_context")
 
