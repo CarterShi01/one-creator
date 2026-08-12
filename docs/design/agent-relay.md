@@ -257,7 +257,7 @@ Gateway 这条路有四种失败,**每种都要能被区分**,不能都糊成「
 
 ## 8. 落地顺序
 
-1. **固定 backend** —— `hermes-cockpit` 以 `-p oc-cockpit gateway run` 常驻
+1. **固定 backend** —— `hermes-cockpit` 以进程级 `HERMES_HOME=.../profiles/oc-cockpit` + `gateway run` 常驻
 2. **brain-mcp 中继** —— 单消费者 SSE journal + 控制端点反腐层 + selftests
 3. **panel 中继** —— `/api/agent/*` + journal 轮询→浏览器 SSE + principal 闸
 4. **AgentChat 前端** —— 流式/工具卡/审批卡/N 选项 clarify/composer/session/断线续传
