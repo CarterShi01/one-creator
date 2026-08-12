@@ -99,7 +99,7 @@ def js_blocks(src):
     i, n = 0, len(lines)
     while i < n:
         s = lines[i].strip()
-        if s.startswith("/*"):
+        if s.startswith("/*") or s.startswith("{/*"):
             start = i
             while i < n and "*/" not in lines[i]:
                 i += 1

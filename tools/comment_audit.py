@@ -84,7 +84,7 @@ def js_comment_text(src):
             yield i, line
             if "*/" in stripped:
                 in_block = False
-        elif stripped.startswith("/*"):
+        elif stripped.startswith("/*") or stripped.startswith("{/*"):
             yield i, line
             in_block = "*/" not in stripped
         elif JS_CMT.match(line):

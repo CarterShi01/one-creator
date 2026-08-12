@@ -73,7 +73,13 @@ def normalize_js(src):
                 j += 1
             out.append(src[i:j + 1])
             prev, i = "`", j + 1
-        elif c == "/" and prev not in ")]}" and not (prev.isalnum() or prev in "_$"):
+        elif (c == "/" and prev not in ")]}" and prev != "<" and nxt != ">"
+              and not (prev.isalnum() or prev in "_$")):
+            # prev == "<" (closing tag `</x>`) or nxt == ">" (self-closing
+            # `/>`) rule out JSX slashes, which otherwise get misread as a
+            # regex literal opening and swallow real code up to the next
+            # unrelated "/", hiding comments inside that span from every
+            # other check in this module.
             j, klass = i + 1, False  # regex literal
             while j < n:
                 if src[j] == "\\":
