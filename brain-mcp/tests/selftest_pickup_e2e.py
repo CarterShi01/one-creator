@@ -1,21 +1,35 @@
 #!/usr/bin/env python3
-"""selftest_pickup_e2e — 取活→干活→收卡 的**整条 usecase 链**(ADR 0110 收尾验收)。
+"""selftest_pickup_e2e: the **entire usecase chain** of picking up work,
+working it, and collecting it (final acceptance for the bridge
+retirement).
 
-## 为什么要这一个(前面那些不够)
+## Why this file exists (the earlier ones aren't enough)
 
-`selftest_kanban_run` / `selftest_work_claim` / `selftest_card_mailbox` 测的都是**原语**。
-但 bridge 退役之后,「一张卡怎么从 ready 走到 done」这条路第一次**完全由 usecase 层拼起来**:
+`selftest_kanban_run` / `selftest_work_claim` / `selftest_card_mailbox`
+each test **primitives**. But after the bridge was retired, "how a card
+travels from ready to done" is, for the first time, **entirely
+assembled by the usecase layer**:
 
-    pull_next.run      → awaiting_hand_multi 取候选 → split_and_acquire 领租约
-    report_work.signal → 投信号事件 → **手自己收卡**(两段式:verify 再写卡)
+    pull_next.run      -> awaiting_hand_multi pulls candidates -> split_and_acquire takes the lease
+    report_work.signal -> emits a signal event -> **the hand collects
+                           its own card** (two-phase: verify, then write
+                           the card)
 
-原语各自绿 ≠ 拼起来是通的。历史上正是这个接缝出过两次静默失效:
-① `awaiting_hand` 照抄 Hermes 的 `status="running"` 判据 → 新面上取活**恒空**;
-② `report_work.signal` 收卡前先 `LEASE.release` → 中间一段窗口别的手能把卡领走。
-两个都不报错。所以这一条测的是**接缝**,不是原语。
+Each primitive being green does not mean the assembly works. Historically
+this exact seam has failed silently twice:
+1. `awaiting_hand` copied Hermes's `status="running"` criterion
+   verbatim -> pickup on the new surface returned **always empty**;
+2. `report_work.signal` called `LEASE.release` before collecting the
+   card -> during the resulting window, another hand could grab the
+   card.
+Neither failure raised an error. So this file tests the **seam**, not
+the primitives.
 
-⚠️ 不经 MCP 传输层(本沙箱无 `mcp` 包)。`pull_next.run` 的模块依赖全部可注入,
-   这里注入的是**真模块**(只 stub 掉 io/scope/身份三样),所以走的是真代码路径。
+Warning: this doesn't go through the MCP transport layer (this sandbox
+has no `mcp` package). All of `pull_next.run`'s module dependencies are
+injectable, and what's injected here is the **real modules** (only
+io / scope / identity are stubbed), so this exercises the real code
+path.
 
 Run:  OC_BACKLOG_BIN=<backlog> PYTHONPATH=brain-mcp python3 brain-mcp/tests/selftest_pickup_e2e.py
 """
@@ -49,7 +63,7 @@ def check(name, cond, detail=""):
 
 
 async def _io(fn, *a, **kw):
-    """MCP 侧是 `asyncio.to_thread`;这里直调,语义相同(同步函数)。"""
+    """On the MCP side this runs via `asyncio.to_thread`; here it's called directly, with identical semantics (a synchronous function)."""
     return fn(*a, **kw)
 
 
@@ -69,12 +83,16 @@ class _Viewer:
         return {"error": "denied"}
 
 
-# ★ 身份用**真的** `principal_ctx`,不用替身。
+# * Identity uses the **real** `principal_ctx`, not a stand-in.
 #
-# 判据(这一条本身就是被测对象):`pull_next` 的 `PC_mod` 是可注入的,而 `report_work`
-# 在模块级 `import principal_ctx` —— **两处必须解析到同一个身份**,否则
-# `work_lease.holder_key()` 会算出两个持有者,于是"手自己领的卡自己写不进去"。
-# 用替身喂前者、真 contextvar 喂后者,恰好会**掩盖**这个接缝;所以两边都走真的。
+# The reasoning (this is itself part of what's under test):
+# `pull_next`'s `PC_mod` is injectable, while `report_work` does a
+# module-level `import principal_ctx` -- **both must resolve to the
+# same identity**, or `work_lease.holder_key()` would compute two
+# different holders, meaning a hand couldn't write into the very card
+# it just picked up. Feeding a stand-in to the first and the real
+# contextvar to the second would happen to **mask** exactly this seam;
+# so both sides use the real thing.
 import principal_ctx as _PC  # noqa: E402
 
 
@@ -108,7 +126,7 @@ async def main():
     os.environ["OC_MEMORY_ROOT"] = tmp
     os.environ["OC_LEASE_DB"] = os.path.join(tmp, "oc.db")
     os.environ["OC_HAND_LABEL"] = "cc-a"
-    _PC.set_current("u1")          # 真身份进 contextvar —— 两条 usecase 都从这里取
+    _PC.set_current("u1")          # a real identity goes into the contextvar -- both usecases read it from here
 
     import memory_space  # noqa: PLC0415
     B.register_memory_space(projects=memory_space.projects, units=memory_space.units,
@@ -137,19 +155,19 @@ async def main():
             REACH_mod=_Reach, VIEWER_mod=_Viewer, LEASE_mod=LEASE,
             BOARDS_mod=_Boards, DISPATCH_mod=_Dispatch)
 
-    # ── ① 取活:只有 ready 的父卡进队列(子卡依赖未满足)────────────────────
+    # -- 1. pickup: only ready parent cards enter the queue (child cards have unmet dependencies) --------------------------
     out_a = await pull("cc-a")
     ids_a = [c["id"] for c in out_a.get("awaiting") or []]
     check("[①] ★ 手 A 取到 ready 的父卡", parent in ids_a, ids_a)
     check("[①] ★ 依赖未满足的子卡**不进**队列(DAG 真的在挡)", child not in ids_a, ids_a)
 
-    # ── ② 并发:手 B 同时取,同一张卡不会被派两次 ──────────────────────────
+    # -- 2. concurrency: hand B picks up at the same time, the same card is never dispatched twice --------------------------
     out_b = await pull("cc-b")
     ids_b = [c["id"] for c in out_b.get("awaiting") or []]
     check("[②] ★ 手 B 拿不到同一张卡(租约排他,不是靠 .locks/)", parent not in ids_b, ids_b)
 
-    # ── ③ 崩溃 → 租约过期 → 手 B 接管 ─────────────────────────────────────
-    with LEASE._conn() as conn:                      # 模拟 A 崩了:把租约提前过期
+    # -- 3. crash -> lease expires -> hand B takes over --------------------------
+    with LEASE._conn() as conn:                      # simulate A crashing: force the lease to expire early
         conn.execute("UPDATE work_lease SET expires_at=0 WHERE board=? AND card_id=?",
                      (BOARD, parent))
     out_b2 = await pull("cc-b")
@@ -159,7 +177,7 @@ async def main():
     held = LEASE.held_by(BOARD, parent)
     check("[③] 租约现在归 B", (held or {}).get("holder") == "u1/cc-b", held)
 
-    # ── ④ 迟到的 complete:A 带着旧 run 回来收卡 → 必须被拒且不写卡 ────────
+    # -- 4. a late complete: A comes back with a stale run to collect the card -> must be rejected and must not write the card --------------------------
 
     os.environ["OC_HAND_LABEL"] = "cc-a"
     late = await RW.signal(_io, _scope(BOARD), parent, "run-A-old", "done",
@@ -169,7 +187,7 @@ async def main():
     check("[④] ★★ 且卡**没有**被写成 done", F.get(parent, board=BOARD)["status"] != "done",
           F.get(parent, board=BOARD)["status"])
 
-    # ── ⑤ B 正常收卡 → DAG 推进,子卡变 ready ─────────────────────────────
+    # -- 5. B collects the card normally -> the DAG advances, the child card becomes ready --------------------------
     os.environ["OC_HAND_LABEL"] = "cc-b"
     rid = (LEASE.held_by(BOARD, parent) or {}).get("run_id")
     ok = await RW.signal(_io, _scope(BOARD), parent, rid, "done",
@@ -180,21 +198,21 @@ async def main():
     check("[⑤] ★ DAG 推进:子卡变 ready",
           [c["id"] for c in F.list_ready(board=BOARD)["ready"]] == [child])
 
-    # ── ⑥ 事件流完整(收卡留下 done 事件,游标能推进)──────────────────────
+    # -- 6. the event stream is complete (collecting the card leaves a done event, the cursor can advance) --------------------------
     evs = R.events_since(0, board=BOARD)
     check("[⑥] OUTBOX 里有 signal + done 两类事件",
           {"signal", "done"} <= {e["kind"] for e in evs}, sorted({e["kind"] for e in evs}))
 
-    # ── ⑦ 交接保真:summary 优先进下游 ────────────────────────────────────
+    # -- 7. handoff fidelity: summary flows downstream first --------------------------
     done_ev = [e for e in evs if e["kind"] == "done"][-1]
     check("[⑦] ★ done 事件里带着给下游的 summary(交接不丢)",
           "snake_case" in str((done_ev.get("payload") or {}).get("summary")), done_ev.get("payload"))
 
-    # ── ⑧ 没带交接时:自描述占位符 + 可审计事件 ───────────────────────────
+    # -- 8. when no handoff is provided: a self-describing placeholder + an auditable event --------------------------
     out_c = await pull("cc-b")
     check("[⑧] 子卡现在可被领取", child in [c["id"] for c in out_c.get("awaiting") or []])
     rid2 = (LEASE.held_by(BOARD, child) or {}).get("run_id")
-    await RW.signal(_io, _scope(BOARD), child, rid2, "done")     # 什么都不带
+    await RW.signal(_io, _scope(BOARD), child, rid2, "done")     # carries nothing
     body = F.get(child, board=BOARD)
     missing = [e for e in R.events_since(0, board=BOARD)
                if (e["payload"] or {}).get("handoff") == "missing"]
