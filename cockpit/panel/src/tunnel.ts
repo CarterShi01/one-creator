@@ -1,37 +1,49 @@
 import type { BrainSnapshot } from "../../contract/snapshot.js";
 
 /**
- * 隧道数据源(ADR 0072)—— 面板数据的**唯一**路径。
+ * The tunnel data source, the panel's sole data path.
  *
- * 此前 `bus.ts` 走的是「私域 cron 推快照到 bus → 公网 git pull → 读文件」。
- * ADR 0072 把主路换成隧道直连:面板要什么就穿隧道向私域现取,**公网不再持有
- * 任何私域数据副本**。攻陷公网机只能拿到当时穿过去的那些,而不是一份完整的持久副本。
+ * An earlier design pushed snapshots from the private side to a bus on a
+ * cron, pulled and read as a file on the public side. That was replaced
+ * with a direct tunnel: whatever the panel needs, it fetches live through
+ * the tunnel from the private side, and the public side no longer holds any
+ * copy of private-side data at all. Compromising the public machine yields
+ * only whatever happened to pass through at that moment, not a complete
+ * persistent copy.
  *
- * ★ 终态(2026-07-26):bus 兜底已移除,`bus.ts` 已删。
- * 兜底看上去是善意 —— "隧道断时仍能看到上一次快照" —— 但它让面板在隐蔽故障下
- * 默默展示陈数据:你看到一个看上去正常的面板,却不知道它已经不是现实。
- * 对一台用来做决策的面板而言,陈数据比报错危险。宁可报错。
+ * The bus fallback has since been removed entirely. It looked benevolent —
+ * "still show the last snapshot when the tunnel is down" — but it let the
+ * panel silently display stale data during a hidden failure: a panel that
+ * looks fine while quietly no longer reflecting reality. For a panel used
+ * to make decisions, stale data is more dangerous than an error. Better to
+ * fail loudly.
  *
- * 本模块只做取数,不做投影 —— 投影仍归 `project.ts`(那份逻辑一行不改)。
+ * This module only fetches; projection still belongs to a separate module,
+ * unchanged.
  */
 
 export interface TunnelOptions {
-  /** 私域 brain-mcp 根,或公网网关根(两者路由同构)。 */
+  /** The private-side root, or the public gateway root — the two route identically. */
   brainUrl: string;
   /**
-   * 仅当 `brainUrl` 指向公网 Gateway 时需要的 admission token。
-   * 直连 tailnet 的生产 Panel 不配;值只从进程环境读取,不进浏览器或快照。
+   * The admission token, needed only when brainUrl points at the public
+   * gateway. A production panel on a direct tailnet connection has none
+   * configured; the value is read only from the process environment, never
+   * reaching the browser or a snapshot.
    */
   token: string;
   timeoutMs: number;
   /**
-   * 这次调用代表**谁**(实施计划 W1)。私域按它决定读写谁的数据。
+   * Who this call is acting as; the private side decides whose data to
+   * read or write based on it.
    *
-   * ★ 它是**每次调用传**的,不进 `tunnelOptions()` 产出的那个模块级常量 ——
-   *   panel 是并发服务器,把身份放进共享对象就是串号。调用方用
-   *   `{ ...TUNNEL, principal: p.id }` 现拼一个。
+   * Passed per call, never baked into the module-level constant options —
+   * the panel is a concurrent server, and putting identity into a shared
+   * object would cross-wire callers. A caller spreads the base options and
+   * overrides principal fresh each time.
    *
-   * 留空 = 不声明身份(私域按匿名处理)。**不会**被兜底成任何默认用户。
+   * Empty means no identity declared, treated as anonymous on the private
+   * side — never defaulted to any particular user.
    */
   principal?: string;
 }
@@ -57,14 +69,17 @@ function headers(opts: TunnelOptions, contentType = false): Record<string, strin
     accept: contentType ? "application/json, text/event-stream" : "application/json",
     ...(contentType ? { "content-type": "application/json" } : {}),
     ...(opts.token ? { authorization: `Bearer ${opts.token}` } : {}),
-    // 只在真有身份时才发 —— 发一个空的 `x-oc-principal` 与不发是两回事(审计要能对账)。
-    // 本函数**从零构造** Headers,不透传客户端的任何头,所以这里不需要像
-    // `gateway/src/proxy.ts` 那样先剥一道:根本没有可被伪造的入口。
+    // sent only when an identity genuinely exists — an empty principal
+    // header and no header at all are different for audit reconciliation.
+    // this function builds headers from scratch and never passes through
+    // any client header, so unlike the gateway proxy, there is no stripping
+    // step needed here — there is no forgeable input to begin with
     ...(opts.principal ? { "x-oc-principal": opts.principal } : {}),
   };
 }
 
-/** 隧道不可达时抛这个 —— 调用方据此决定要不要落 bus 兜底。 */
+/** Thrown when the tunnel is unreachable, letting a caller decide whether
+ to fall back. */
 export class TunnelUnreachable extends Error {
   constructor(readonly detail: string) {
     super(`brain unreachable: ${detail}`);
@@ -194,15 +209,20 @@ export async function fetchSnapshot(opts: TunnelOptions): Promise<BrainSnapshot>
 }
 
 /**
- * 人在面板上点的写动作 → 直接调私域的 MCP 工具(不再写 bus 意图队列)。
+ * A write action clicked in the panel calls the private-side tool
+ * directly, never a queued intent.
  *
- * 这是 ADR 0072 §一说的那件事:**写不该异步**。真相只有一份、在私域,
- * 用邮筒模拟双向只是凭空造了一个同步问题。
+ * Writes should not be asynchronous — truth lives in exactly one place, on
+ * the private side, and simulating a round trip through a mailbox only
+ * invents a synchronization problem that did not need to exist.
  *
- * `timeoutMs` 可按调用覆盖(ADR 0075):`profile_ask` 是**同步等一个 profile 想完**,
- * 私域预算 60~180s,而 `opts.timeoutMs` 默认才 15s —— 不覆盖的话隧道先断,
- * 用户看到的是网络错误而不是"profile 还在想",排查方向会完全跑偏。
- * ★ 刻意做成**按调用传**而不是改默认值:改默认会让所有只读调用也变成"卡很久才失败"。
+ * The timeout can be overridden per call: a synchronous profile-thinking
+ * call has its own private-side budget far larger than this module's
+ * default, and without overriding it the tunnel would time out first,
+ * showing a user a network error instead of "still thinking" and sending
+ * debugging in the wrong direction entirely. This is deliberately per-call
+ * rather than a changed default — raising the default would make every
+ * read-only call also hang far longer before failing.
  */
 export async function callTool(
   name: string,
@@ -217,8 +237,9 @@ export async function callTool(
       result?: { content?: Array<{ text?: string }> };
       error?: { message?: string };
     };
-    // 私域侧的闸(值域校验 / validate_roster 回滚 / exposure 单向门)拒绝时,
-    // 如实把理由回给面板 —— 不吞、不改写成"成功"。
+    // when a private-side gate (domain validation, a roster-validation
+    // rollback, the exposure one-way door) rejects, the reason is passed
+    // back to the panel honestly — never swallowed, never rewritten as success
     if (doc.error) throw new Error(doc.error.message ?? "tool call failed");
     const text = doc.result?.content?.[0]?.text;
     return text ? JSON.parse(text) : doc.result;
@@ -231,7 +252,8 @@ export async function callTool(
   }
 }
 
-/** 仅供冒烟:看这套配置实际会往私域发哪些头。 */
+/** For smoke tests only: inspect which headers a given config would
+ actually send to the private side. */
 export function _headersFor(opts: TunnelOptions, contentType = false): Record<string, string> {
   return headers(opts, contentType);
 }
