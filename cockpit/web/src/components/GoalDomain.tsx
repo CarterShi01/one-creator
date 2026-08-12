@@ -5,27 +5,33 @@ import { useParam } from "../url";
 import type { ResourceObjectRef } from "../resource-object";
 
 /**
- * 目标频道(ADR 0073 第五频道 · ADR 0076 拆成两个海拔)—— **注意力的分母**。
+ * The goal channel — the denominator of attention.
  *
- * ## 为什么是两层而不是一层
+ * Why two layers rather than one: an earlier version put a venture and a
+ * quarterly acquisition target in the same table, so the venture itself
+ * ended up carrying an expiration horizon — literally implying the venture
+ * expires, when what actually expires is the goal, not the venture. As PARA
+ * puts it: as long as you view your work through the lens of areas, you'll
+ * never quite know just how much is on your plate. So the model here is an
+ * area (never-ending, has a budget, has a health standard) containing goals
+ * (deadlined, has success criteria, completable).
  *
- * 0073 那版把「创业」和「2026-Q4 拿到 3 个用户」压在同一张表里,于是 `venture`
- * 背着 `horizon: 2026-Q4` —— 字面意思是"创业 2026-Q4 到期"。**到期的是那个目标,
- * 不是创业。** PARA 说得更直白:
+ * Four disciplines, each landing in the code:
  *
- * > as long as you view your work through the lens of areas, you'll never quite know
- * > just how much is on your plate
+ * Projection only, never truth: budget/status are read-only display, with
+ * no editing control allowed at all — a metric must not be changeable by
+ * the party being measured. Changing a budget means the founder editing the
+ * areas declaration directly.
  *
- * 所以这里是 **领域(永不结束 · 有配额 · 有健康标准)→ 目标(有期限 · 有验收 · 可完成)**。
+ * Attention compression stays unbroken: budget/actual_share are inventory
+ * and never enter a navigation badge — only the attention signal does.
  *
- * ## 四条纪律,逐条落在代码里
- * 1. **只投影,不持真相。** `budget` / `status` 是**只读展示**,连编辑控件都不许有
- *    (Goodhart:指标不能被被测者修改)。要改配额 → 创始人改 `goal/core/areas.yaml`。
- * 2. **注意力压缩不破。** budget / actual_share 是**库存**,绝不进导航徽标;
- *    只有 `attention` 进(见 `attention.ts`)。
- * 3. **拿不到就是 `—`,不是 0。** `actual_share: null` = 算不出来,`0` = 确实一点没花。
- * 4. **卡片形态是 gap,不是分类。** 每张领域卡回答的是「说好的 vs 实际的差在哪」,
- *    不是「这里有几个东西」。分类再准也只是摆整齐。
+ * Unavailable renders as a dash, never zero: a null actual share means
+ * uncomputable, while zero means genuinely nothing spent.
+ *
+ * The card's shape is a gap, not a category. Every area card answers "where
+ * does declared differ from actual," not "how many things are here" — a
+ * tidy classification is still just tidiness.
  */
 
 const SEVERITY_TONE: Record<Severity, string> = {
@@ -62,15 +68,17 @@ export function GoalDomain({
   goals: GoalCard[];
   onOpenObject: (ref: ResourceObjectRef) => void;
 }) {
-  // 展开哪个领域进 URL —— "我在看创业这块"这种视图才能被收藏、被发出去。
-  // `replace: false`:展开领域 = 开抽屉那一档(后退应该收回去),不是改筛选词
-  // (`url.ts` 的判据:这一步值不值得占一格后退历史)。
+  // which area is expanded lives in the URL, so a view like "I'm looking
+  // at this area" can be bookmarked and shared. Pushes a new history entry
+  // rather than replacing: expanding an area is opening a drawer, which
+  // back should close, not adjusting a filter term
   const [open, setOpen] = useParam("area", { replace: false });
 
   const live = useMemo(() => areas.filter((a) => a.status === "active"), [areas]);
   const parked = useMemo(() => areas.filter((a) => a.status !== "active"), [areas]);
   const known = useMemo(() => new Set(areas.map((a) => a.slug)), [areas]);
-  // 领域闭集之外的目标 —— 不硬塞进某个域,单独列出来(它本身就是一处缺口)
+  // a goal outside the area closed set is not forced into one — listed
+  // separately, since that mismatch is itself a gap
   const orphans = useMemo(
     () => goals.filter((g) => !g.area || !known.has(g.area)),
     [goals, known],
@@ -108,7 +116,8 @@ export function GoalDomain({
         <Stat label="需要你" value={needsYou} tone={needsYou > 0} />
       </div>
 
-      {/* 配额分布:一条横向堆叠条。看"我说要怎么分" vs "实际怎么分了" */}
+      {/* budget distribution: a horizontal stacked bar, declared allocation
+          versus actual */}
       <div
         className="grid gap-1.5 rounded-[10px] border p-3"
         style={{ borderColor: "var(--line)", background: "var(--panel2)" }}
@@ -220,10 +229,12 @@ function Bar({
 }
 
 /**
- * 一张**领域卡** = 一张 gap 卡。
+ * One area card is one gap card.
  *
- * 恒定尺寸(ADR 0062 第一约束):7 个域就是 7 张卡,底下的目标再长也不改变这个数。
- * 展开才看得到目标与一等对象 —— 折叠态只回答"这块健不健康"。
+ * Fixed size: seven areas means seven cards, no matter how long the goal
+ * list under any one of them grows. Goals and first-class objects are only
+ * visible when expanded — the collapsed state answers only "is this area
+ * healthy."
  */
 function AreaTile({
   area,
@@ -239,7 +250,8 @@ function AreaTile({
   onOpenObject: (ref: ResourceObjectRef) => void;
 }) {
   const tone = area.attention ? SEVERITY_TONE[area.attention.severity] : null;
-  // ★ null = 算不出来(显示 —),0 = 确实没花。两者必须分开渲染。
+  // null means uncomputable, rendered as a dash; 0 means genuinely
+  // nothing spent. The two must render distinctly
   const share = area.actual_share == null ? "—" : String(area.actual_share);
   const mismatch = area.mismatch == null ? "—" : `${area.mismatch}pt`;
   const liveGoals = goals.filter((g) => g.status === "active");
@@ -285,7 +297,8 @@ function AreaTile({
         className="flex flex-wrap items-center gap-x-4 gap-y-1 text-[12px]"
         style={{ color: "var(--ink-dim)" }}
       >
-        {/* budget 是**只读展示** —— 这里不许出现任何输入框 / 滑块 / +- 按钮 */}
+        {/* budget is read-only display — no input, slider, or +/- control
+            may appear here */}
         <span className="mono">配额 {area.budget}</span>
         <span className="mono">实际 {share}</span>
         <span
@@ -302,15 +315,20 @@ function AreaTile({
       </div>
 
       {/*
-        一等对象(ADR 0076 裁决 C)—— **折叠态就要看得见**。
+        first-class objects must be visible while collapsed.
 
-        opc-cockpit §7 在 2026-06 写下过一句预言:"代码里要先有这些名字,
-        否则前端会退化成系统监控面板" —— 它在 2026-07 的四频道重构里应验过一次
-        (机会/学习两块消失、一等对象降级成项目内部语汇、从此没在任何 UI 出现)。
-        所以它们**不能藏在展开态里**:要点开才看得见的名字,等于没有名字。
+        A design note once warned that without these names appearing in code
+        first, the frontend would degrade into a plain system-monitoring
+        panel — and that came true once already, during an earlier
+        refactor, when two whole areas disappeared and first-class objects
+        were demoted to internal project vocabulary, never surfacing in any
+        UI again. So they cannot hide behind an expanded state: a name that
+        needs a click to see is no name at all.
 
-        折叠态放得下是因为它们本来就短(3-6 个大写英文名词),而且恒定尺寸不破 ——
-        一张卡就是一行 chip,不随底下的目标/项目数量变。
+        They fit in the collapsed state because they are inherently short
+        (3-6 capitalized English nouns), and fixed size stays unbroken — one
+        card is one row of chips, never growing with the goal or project
+        count underneath.
       */}
       {area.objects.length > 0 && (
         <div className="flex flex-wrap items-center gap-1.5">
@@ -339,7 +357,8 @@ function AreaTile({
         </div>
       )}
 
-      {/* gap 一句话 —— 卡片的主语。没有缺口就不占这行 */}
+      {/* the one-line gap statement, the card's subject — if there is no
+          gap, this line is simply absent */}
       {area.attention && (
         <p className="m-0 text-[12px]" style={{ color: SEVERITY_TONE[area.attention.severity] }}>
           {area.attention.note}
@@ -381,7 +400,8 @@ function AreaTile({
   );
 }
 
-/** 一个**目标** —— 领域下的一行。比领域卡轻:它没有配额,只有期限与落点。 */
+/** One goal, a row under an area — lighter than an area card, with no
+ budget, only a deadline and a landing target. */
 function GoalRow({ goal, onOpen }: { goal: GoalCard; onOpen: () => void }) {
   const tone = goal.attention ? SEVERITY_TONE[goal.attention.severity] : null;
   return (
