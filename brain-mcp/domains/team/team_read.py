@@ -1,23 +1,38 @@
-"""brain-mcp · domains/team/team_read — 模式 A「资源中心」的 team 只读面(原 team_api.register_read)。
+"""brain-mcp - domains/team/team_read: the Pattern-A "resource center"
+read-only team surface (formerly team_api.register_read).
 
-team 本身是一种资源:**只读团队咨询**(team_surface / team_roster / team_resources)= **任何手可读**(ADR 0041)——
-读 roster / 资源候选不在执行路径上,不违反失明(ADR 0011 护的是干卡时的收窄,不是禁读团队真相)。
-薄包装 L3 适配层(team_tools / routing),**不碰 hermes_cli**。
-写 / 编排面已拆到 app/dispatch.py(cockpit-only 单写者,ADR 0009)。
+Team itself is a kind of resource: **read-only team consultation**
+(team_surface / team_roster / team_resources) = **readable by any
+hand** -- reading the roster / resource candidates is not on the
+execution path, so it doesn't violate blindness (that rule protects the
+narrowing that happens while working a card, not a ban on reading team
+truth).
+This is a thin wrapper over the L3 adapter layer (team_tools / routing);
+it **never touches hermes_cli**.
+The write / orchestration surface has been split out to app/dispatch.py
+(a cockpit-only single writer).
 """
 import routing as ROUTING
 import team_tools as TEAM
 
 
 def register(mcp, *, io, persona=None):
-    """只读团队咨询 —— **任何手可读**(ADR 0041):路由契约 / 查团队 / 资源候选。不在执行路径,不违反失明。"""
+    """Read-only team consultation -- **readable by any hand**: routing contract / team lookup / resource candidates. Not on the execution path, so it doesn't violate blindness."""
     @mcp.tool()
     def team_surface(project: str | None = None, scope: str | None = None) -> dict:
-        """路由契约只读面(Zone-0,**不跑 LLM**):返回**本项目 roster(角色名+描述)**,供 CC `/team` 用自己的
-        模型读描述对任务做 dry-run 路由；确认后只能经 Brain `team_commit` 写 WorkItem/Card。
-        不返回、也不依赖 Hermes `kanban_decompose` 私有 prompt；路由面 = Role 描述本身。
-        `project` 给则按项目作用域过滤;`scope` 给则按组织树子树再收窄(roster v2 selector)。
-        **只读、任何手可读**(ADR 0041);**裸客户端可直接调,不需 roots。**"""
+        """Read-only routing-contract surface (Zone-0, **runs no LLM**):
+        returns the **this-project roster (role names + descriptions)**
+        so CC's `/team` can read the descriptions with its own model to
+        dry-run route a task; once confirmed, writing a WorkItem/Card
+        can only go through Brain's `team_commit`.
+        Doesn't return or depend on Hermes's private `kanban_decompose`
+        prompt; the routing surface *is* the Role descriptions
+        themselves.
+        If `project` is given, filters by project scope; if `scope` is
+        given, narrows further by organization-tree subtree (roster v2
+        selector).
+        **Read-only, readable by any hand**; **a bare client can call
+        it directly, no roots needed.**"""
         if scope and hasattr(TEAM, "scoped_roster"):
             roster = TEAM.scoped_roster(project, scope)
         elif hasattr(TEAM, "project_roster"):
@@ -30,11 +45,19 @@ def register(mcp, *, io, persona=None):
     def team_roster(role: str | None = None, capability: str | None = None,
                     division: str | None = None, tier: str | None = None,
                     question: str | None = None, manifest: bool = False) -> dict:
-        """查团队(只读,**任何手可读**,ADR 0041)。三合一:
-        - 默认 / role / capability / division / tier → **roster 查询**(角色×部门;role=精确名→全记录;
-          否则按 capability(关键词)/ division / tier 过滤;空=全列)。挑活该归谁。
-        - `manifest=True` → **整 team 发现面投影**(ADR 0007):roles + executors(座位)+ tools(invoke:tool)。
-        - `question='一句意图'` → **(降级=离线兜底)** 关键词/bigram 候选角色 + 能力缺口提示。只读不落卡。"""
+        """Query the team (read-only, **readable by any hand**). Three modes
+        in one:
+        - default / role / capability / division / tier -> **roster
+          query** (role x division; role=exact name -> the full
+          record; otherwise filters by capability (keyword) / division
+          / tier; empty = list everything). Answers "whose job is
+          this."
+        - `manifest=True` -> **the full team discovery-surface
+          projection**: roles + executors (seats) + tools
+          (invoke:tool).
+        - `question='a one-line intent'` -> **(degraded / offline
+          fallback)** keyword/bigram candidate roles plus a
+          capability-gap hint. Read-only, never creates a card."""
         if manifest:
             return TEAM.team_manifest()
         if question:
@@ -43,8 +66,16 @@ def register(mcp, *, io, persona=None):
 
     @mcp.tool()
     def team_resources(project: str | None = None, hand: str = "cc") -> dict:
-        """本项目可装的**资源候选**(skill/mcp/plugin,带描述),供 `/team` 咨询面挑装备 —— 经 brain 返回,
-        **任何项目手都能查**(不依赖本地 `team/`;这才让"装备咨询"在项目手里成立)。候选 = `team/core/catalog.yaml`
-        按 labels.project/hand scope 过滤(单一真相源,ADR 0036);手侧 Opus 据描述挑最小子集(只读,不 enable;
-        真开走 `/team enable`)。cli/toolset 不收(ADR 0038)。**只读、任何手可读**(ADR 0041)。"""
+        """The **resource candidates** installable in this project
+        (skill/mcp/plugin, with descriptions), for `/team`'s
+        consultation surface to pick equipment from -- returned through
+        brain, so **any project hand can query it** (no dependency on a
+        local `team/`; that's what makes "equipment consultation" work
+        from inside a project hand). Candidates come from
+        `team/core/catalog.yaml`, filtered by `labels.project`/`hand`
+        scope (a single source of truth); the hand-side model picks the
+        minimal subset based on the descriptions (read-only, this
+        doesn't enable anything; actually enabling goes through
+        `/team enable`). cli/toolset entries are excluded. **Read-only,
+        readable by any hand.**"""
         return TEAM.project_resource_candidates(project, hand)
