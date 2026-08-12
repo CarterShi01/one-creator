@@ -6,10 +6,11 @@ import type { CronActionRequest, CronJobDetail, CronRunSummary } from "../../../
 import { ApiError, applyCronAction, fetchCronJob, fetchCronRunOutput, fetchCronRuns } from "../api";
 
 /**
- * 一个定时任务的按需详情:正文 + 运行历史 + 四个写动作。
+ * On-demand detail for a scheduled job: body, run history, and four write
+ * actions.
  *
- * ★ 正文(prompt / script)**不在快照里** —— 挂载时才拉,与 `BoardCardDrawer` 同形
- * (ADR 0083「正文的唯一出口」)。理由见 `contract/cron.ts`。
+ * The body (prompt/script) is never in the snapshot, fetched only on
+ * mount, the same shape used for a board card's own drawer.
  */
 
 function when(value: string | null): string {
@@ -21,7 +22,8 @@ function sizeText(bytes: number): string {
   return bytes >= 1024 ? `${(bytes / 1024).toFixed(1)}KB` : `${bytes}B`;
 }
 
-/** 运行时刻从文件名反推(`2026-08-02_09-00-00.md`),拿不到就用 mtime。 */
+/** The run time is inferred from the filename's own timestamp, falling
+ back to the file's modified time when it can't be parsed. */
 function runLabel(run: CronRunSummary): string {
   const stem = run.filename.replace(/\.md$/, "").replace("_", " ");
   if (/^\d{4}-\d{2}-\d{2}/.test(stem)) return stem;
@@ -31,7 +33,8 @@ function runLabel(run: CronRunSummary): string {
 function usageStrip(run: CronRunSummary): string {
   const u = run.usage;
   const parts: string[] = [];
-  // 只显示**真的解析到**的字段。缺就不显示,不落 0 —— `$0.00` 与"没记成本"是两回事。
+  // shows only fields that genuinely parsed. Missing means omitted,
+  // never a zero — a real zero cost and no cost recorded are different things
   if (u.input_tokens != null) parts.push(`${Math.round(u.input_tokens / 1000)}k in`);
   if (u.output_tokens != null) parts.push(`${Math.round(u.output_tokens / 1000)}k out`);
   if (u.estimated_cost_usd != null) parts.push(`$${u.estimated_cost_usd.toFixed(4)}`);
@@ -80,7 +83,8 @@ export function CronJobDrawer({ jobId, canWrite, onClose, onChanged, onEdit }: {
 
   useEffect(() => load(), [load]);
 
-  // 「立即运行」是 fire-and-forget:起完就轮询,跑完刷新一次历史。
+  // "run now" is fire-and-forget: starts, then polls, and refreshes
+  // history once it finishes
   useEffect(() => () => {
     if (pollRef.current != null) window.clearInterval(pollRef.current);
   }, []);
@@ -109,7 +113,8 @@ export function CronJobDrawer({ jobId, canWrite, onClose, onChanged, onEdit }: {
       }
       if (result.status === "running") {
         setNoticeTone("ok");
-        // 这句必须说出来:座舱触发的运行**不投递**,只落输出与 last_run。
+        // this must be stated plainly: a run triggered from the cockpit is
+        // never delivered anywhere, it only writes output and last_run
         setNotice("已触发。座舱手动运行不会投递到飞书/Telegram —— 结果看下面的运行历史。");
       } else {
         setNoticeTone("ok");
@@ -176,7 +181,8 @@ export function CronJobDrawer({ jobId, canWrite, onClose, onChanged, onEdit }: {
                 <p className="m-0 text-xs" style={{ color: "var(--warn)" }}>{detail.last_error}</p>
               )}
 
-              {/* 正文。折叠是因为它可能很长,而这一屏首先要回答的是"它在按什么节奏跑"。 */}
+              {/* the body — collapsed since it can be long, and this screen's
+                  first job is answering what cadence it runs on. */}
               {(detail.prompt || detail.script) && (
                 <section className="grid gap-1.5">
                   <button type="button" className="oc-btn justify-self-start"
@@ -245,7 +251,8 @@ export function CronJobDrawer({ jobId, canWrite, onClose, onChanged, onEdit }: {
           )}
         </div>
 
-        {/* 两步确认:预览 → 确认。与看板抽屉同形 —— 写动作不给"点一下就发生"。 */}
+        {/* a two-step confirm: preview then confirm, the same shape as the
+            board drawer — a write action never happens from a single click. */}
         {pending && (
           <footer className="oc-boarddrawer-preview" role="region" aria-label="动作预览">
             <span className="text-xs">
