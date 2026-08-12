@@ -1,21 +1,30 @@
 /**
- * 「接入」的内容 —— 给**创始人以外的人**看的上手路径。
+ * Onboarding content: a getting-started path for anyone other than the founder.
  *
- * 为什么它单独成一个 tab,而不是塞进项目/团队/基建:
- * 那三个是**真相域**(投影穿隧道现取的快照、异常优先、有徽标);这一页是**路径**,
- * 它不随快照变、也没有"需要你处理 N 条"。混进去会污染域徽标的语义
- * (`attention.ts` 说得很死:徽标只回答"有几条需要你")。
+ * Why this is a standalone tab rather than folded into project/team/infra:
+ * those three are truth domains — a live projection fetched through the
+ * tunnel, exception-first, badged — while this page is a path, unchanged
+ * by the snapshot and never carrying a "N need your attention" count.
+ * Mixing it in would corrupt what a domain badge means, which answers only
+ * "how many need you."
  *
- * ⚠️ **静态,不是投影**。它违反了"只投影不持真相"——自觉的临时妥协:上手路径的真相源是
- * one-creator 的 `docs/` 与 `team/materialize/`,`/cockpit/*` 目前不出这条流。
- * 所以每一段都尽量写**为什么**而不只是**怎么做** —— 命令会过期,理由不会。
- * 等大脑把它作为一条只读路由吐出来,删掉本文件即可。
+ * This is static content, not a projection — a deliberate, acknowledged,
+ * temporary compromise against the projection-only rule: the source of
+ * truth for this onboarding path is the repo's own docs, and there is no
+ * live route serving it yet. So every section is written to explain why
+ * rather than only how — commands go stale, reasons don't. Once the
+ * backend exposes this as a read-only route, this file can simply be deleted.
  *
- * 现状基线:ADR-0072(跨域主路 = tailnet 隧道,手不进 tailnet)· ADR-0041(手面 12 工具)
- * · ADR-0069(project 声明层)· ADR-0055(`oc` 客户端 + `/bundle` 分发)。
+ * Current baseline this reflects: cross-domain traffic routes through a
+ * tailnet tunnel, with hands never joining the tailnet directly; the
+ * hand-facing tool surface; the project declaration layer; and the client
+ * plus bundle distribution mechanism.
  *
- * 写作纪律(与面板同一条):**不做假按钮**。做不了的事、还没做好的事,
- * 明写在"边界"里,不假装它可用 —— 让人照着一条走不通的路试半天,比直说更贵。
+ * Writing discipline, the same one applied to the panel: no fake buttons.
+ * Anything not yet possible or not yet finished is stated plainly under
+ * its own boundaries section, never presented as if it works — letting
+ * someone spend half an hour on a dead-end path costs far more than
+ * saying so upfront.
  */
 
 export type GuideBlock =
@@ -26,10 +35,11 @@ export type GuideBlock =
 
 export interface GuideSection {
   id: string;
-  /** 左侧的步骤号。`—` 表示它不是一步,是边界说明。 */
+  /** The step number shown on the left; a dash means this isn't a step,
+  it's a boundaries note. */
   step: string;
   title: string;
-  /** 一句话:这一步**为什么**存在。不是"做什么"。 */
+  /** One line explaining why this step exists, not what to do. */
   why: string;
   blocks: GuideBlock[];
 }
