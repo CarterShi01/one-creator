@@ -1,24 +1,35 @@
-"""brain-mcp · projects registry — Project 名册的 Storage-backed 读写点。
+"""brain-mcp - project registry: the storage-backed read/write point for
+the project roster.
 
-本模块合并两个明确边界:
+This module merges two clearly separated layers:
 
-1. 声明层 `project/.gen/projects.v1.json`：慢变的 title/category/description/
-   division/exposure/members，只读且优先。
-2. Storage Catalog `project.registry`：每项目的 `project.yaml`，记录
-   local_workdir/substrate/remote/git 等运行物化信息。
+1. The declaration layer, a generated JSON file holding slow-changing
+   fields — title, category, description, division, exposure, members —
+   read-only and always given priority.
+2. The storage catalog's own project registry, one YAML file per
+   project, recording runtime materialization facts: local workdir,
+   substrate tier, remote, git state.
 
-`read()` 只在 Storage record 存在时返回合并结果；`list_all()` 返回
-Storage records 与声明全集。声明字段绝不回灌 `project.yaml`，避免两份真相。
-物理路径只由 Storage port 解析；Hermes Provider Home 不是 Project root。
+read() only returns a merged result when a storage record exists;
+list_all() returns the full union of storage records and declared
+projects. Declared fields are never written back into a project's own
+YAML — that would create two sources of truth. Physical paths are
+resolved only through the storage port; a provider's home directory is
+never the project root.
 
-实现保持 stdlib-only，因此 Storage record 使用扁平 YAML 子集。
+The implementation stays stdlib-only, so a storage record uses a flat
+YAML subset rather than a full YAML parser.
+
 """
 import os
 import sys
 
-# ADR 0097 W6:原子写 + 跨进程锁。`atomic_file` 与本模块同样只依赖 stdlib,
-# 不破"依赖极薄"的纪律。防御性加载 `_paths`——本模块历来靠调用方先 import _paths,
-# 这里补一道不依赖调用方纪律的保险(同 workitem_store.py 的写法)。
+# atomic writes plus a cross-process lock. The atomic-file helper is
+# stdlib-only too, keeping the thin-dependency discipline intact.
+# Defensively loads the paths module — this module has historically
+# relied on a caller importing it first; this adds a safety net that
+# doesn't depend on caller discipline, matching the same pattern used
+# elsewhere
 _BRAIN = os.path.dirname(os.path.abspath(__file__))
 while _BRAIN != os.path.dirname(_BRAIN) and not os.path.isfile(os.path.join(_BRAIN, "_paths.py")):
     _BRAIN = os.path.dirname(_BRAIN)
@@ -28,25 +39,40 @@ import _paths  # noqa: F401,E402
 import atomic_file  # noqa: E402
 import storage_port  # noqa: E402
 
-# project.yaml 的字段(扁平 k:v,顺序即写出顺序)—— 物化层字段,只有这些落盘。
+# project.yaml's own fields, flat key-value pairs written in this
+# order — materialization-layer fields; only these are ever written to disk
 _FIELDS = ("slug", "board", "local_workdir", "substrate", "remote", "git_remote", "remote_host", "note")
 
-# 声明层提供的字段(ADR 0069)。board 两层都有 —— 读时声明胜,但它仍得落盘(在 _FIELDS 里)。
+# fields the declaration layer provides. board exists in both layers —
+# the declared value wins on read, but it's still written to disk
+# through the fields tuple above.
 #
-# ★ `members`(实施计划 W5):谁参与这个项目。它是「谁能看见这个项目下别人的活」的判据。
-#   忘了把它加进这个元组 = schema 里声明了、CI 也过、但**运行期永远读不出来** ——
-#   表现为"members 写了没用",且没有任何报错指向根因。2026-08-04 实测踩过这一条。
+# members: who participates in this project. It's the criterion for who
+# can see other people's work under this project. Forgetting to add a
+# field to this tuple means it's declared in the schema, passes CI, and
+# is still never readable at runtime — surfacing only as "members was
+# set but has no effect," with no error pointing at the root cause. This
+# actually happened once in practice
 _DECL_FIELDS = ("title", "category", "description", "division", "exposure", "board", "members")
-# 只属声明层的字段:**绝不写进** project.yaml(否则 _dump_yaml 的"保留自定义键"会把
-# 合并进来的声明回灌物化层,两层各採一份 = 漂移又回来了)。
+# fields that belong to the declaration layer only, and must never be
+# written into a project's own YAML — the dump function's own
+# preserve-unknown-keys behavior would otherwise write a merged-in
+# declared value back into the materialization layer, recreating the
+# two-sources-of-truth drift this split exists to prevent
 _DECL_ONLY = tuple(k for k in _DECL_FIELDS if k not in _FIELDS)
 
 
 def derive_substrate(workdir):
-    """从事实推导项目底座档位(ADR 0061 ⑨,声明=推导结果,漂移由 doctor 抓):
-      t0 = 裸目录(无 .git;文档退役/回滚无保障) · t1 = 本地 git · t2 = git + remote(跨机可达)。
-    workdir 缺/本机不可达 → None(未知;远程项目本机无句柄,按 remote/git_remote 字段另判)。
-    优先 git CLI(准确,含 worktree);无 git 二进制时 stdlib 回退。"""
+    """Derives a project's substrate tier from observed fact — the declared
+value is really this derivation's cached result, and drift between them
+is caught by a doctor check: t0 is a bare directory with no git (no
+guaranteed history or rollback), t1 is local git, t2 is git with a
+remote (reachable across machines).
+    Returns None when the workdir is missing or unreachable on this
+    machine — unknown, since a remote project has no local handle here;
+    judged separately by its remote/git_remote fields instead.
+    Prefers the git CLI for accuracy, including worktree awareness;
+    falls back to a stdlib-only approach when no git binary is available."""
     import subprocess
     wd = _norm(workdir)
     if not wd or not os.path.isdir(wd):
@@ -60,7 +86,9 @@ def derive_substrate(workdir):
                             capture_output=True, text=True, timeout=10)
         return "t2" if (r2.returncode == 0 and r2.stdout.strip()) else "t1"
     except (OSError, subprocess.TimeoutExpired):
-        # stdlib 回退:.git 目录读 config 找 [remote;.git 文件(linked worktree)保守 t1
+        # stdlib fallback: a .git directory reads its config looking for
+        # a remote section; a .git file (a linked worktree) conservatively
+        # reads as t1
         g = os.path.join(wd, ".git")
         if not os.path.exists(g):
             return "t0"
@@ -97,14 +125,16 @@ def yaml_path(slug):
 
 
 def squad_path(slug):
-    """本项目手上开了哪些资源 = projects/<slug>/squad.yaml(ADR 0039,运行态,按 slug,
-    脑侧权威;手经 brain-mcp 读、物化到平台可见位)。与 project.yaml 同处。"""
+    """Which resources this project's hands have opened — a runtime file
+    keyed by slug, authoritative on the brain side; a hand reads it
+    through brain-mcp and it's materialized to a platform-visible
+    location. Lives alongside project.yaml."""
     if storage_port.configured():
         return storage_port.location("project.squad", project=slug)
     return os.path.join(project_dir(slug), "squad.yaml")
 
 
-# ── 扁平 yaml(k: v)读写,无 pyyaml 依赖 ─────────────────────────────────────
+# flat key-value yaml read/write, with no pyyaml dependency
 
 def _coerce(v):
     s = v.strip().strip('"').strip("'")
@@ -149,45 +179,61 @@ def _dump_yaml(data):
         else:
             sv = str(v)
         lines.append(f"{k}: {sv}")
-    # 保留 _FIELDS 之外的自定义键(向前兼容)
+    # preserves custom keys outside the known fields tuple, for
+    # forward compatibility
     for k, v in data.items():
         if k not in _FIELDS:
             lines.append(f"{k}: {'' if v is None else v}")
     return "\n".join(lines) + "\n"
 
 
-# ── 声明层读入(ADR 0069)──────────────────────────────────────────────────────
+# reading the declaration layer
 
 def decl_path():
-    """声明层派生视图 = one-creator repo 的 project/.gen/projects.v1.json。
+    """The declaration layer's own derived view — a generated JSON file in
+    the repo.
 
-    读 `.gen` 而非 `core/<slug>.yaml`:那是 JSON、stdlib 可读(core 里有 `description: >`
-    块标量,本模块的扁平 yaml 解析器读不了,而引 pyyaml 会破掉本模块的零依赖纪律)。
-    这也与 team 侧同构 —— webui 读 `team/.gen/roster.v1.json`,不各自解析 core。
-    OC_PROJECT_DECL 可覆盖(测试隔离 / 容器内挂载点不同)。
+    Reads the generated JSON rather than each project's own source YAML,
+    since JSON is stdlib-readable; the source YAML uses a block-scalar
+    form this module's flat parser can't handle, and pulling in a real
+    YAML library would break this module's zero-dependency discipline.
+    This also mirrors an identical pattern on the team side, where the
+    web UI reads a generated roster JSON rather than parsing each
+    source file itself. An environment variable can override the path,
+    for test isolation or a differently-mounted container path.
     """
     p = os.environ.get("OC_PROJECT_DECL")
     if p:
         return os.path.abspath(os.path.expanduser(p))
-    # ⚠️ 2026-08-10 修:这里原是**三层** dirname。W1 重构(`7c6d1b9b`)把本模块从
-    #    `brain-mcp/` 挪进 `brain-mcp/domains/project/`,深了一层,于是 repo 算成了
-    #    `brain-mcp/`,拼出 `brain-mcp/project/.gen/projects.v1.json` —— **那个文件不存在**。
+    # this used to walk a hardcoded number of directory levels up. An
+    # earlier reorganization moved this module one directory deeper,
+    # so the hardcoded walk landed one level short of the real repo
+    # root, producing a path to a file that doesn't exist.
     #
-    #    后果被 `declarations()` 的「静默降级」吃掉了:读不到就返回 `{}`,不抛不喊。
-    #    于是 `list_all()` 的**「声明了但本手没物化」那一半自 W1 起从未生效** ——
-    #    ADR 0069「按需物化」的前提是坏的,而没有任何一条闸会红。
-    #    (`appliers.py --selftest` 会红,但它不在回归脚本里。)
+    # the consequence was masked entirely by this function's own
+    # silent-degradation behavior: an unreadable path just returns an
+    # empty dict, never raising or warning. So the half of list_all
+    # covering "declared but not yet materialized on this hand" silently
+    # stopped working from that reorganization onward — the underlying
+    # assumption behind on-demand materialization was broken, with no
+    # gate ever turning red to catch it (a dedicated selftest would
+    # catch it, but it isn't part of the regression suite).
     #
-    #    不再自己数层数:模块顶部已经有一条**按 `_paths.py` 上溯**找 brain-mcp 根的走法,
-    #    repo 就是它的父目录。目录再挪一层也不会错。
+    # no longer counts directory levels by hand: the module already
+    # walks upward using the paths module to find the brain-mcp root,
+    # and the repo is simply that root's parent directory. The module
+    # can move another level deeper without breaking this again
     return os.path.join(os.path.dirname(_BRAIN), "project", ".gen", "projects.v1.json")
 
 
 def declarations():
-    """slug → 声明字段 dict。读不到(裸 checkout / 未生成 / 坏 JSON)→ {}。
+    """Maps a slug to its declared-field dict. Returns an empty dict when
+    unreadable — a bare checkout, not yet generated, or malformed JSON.
 
-    **静默降级**是刻意的:声明层是增量,缺了只是拿不到 title/description,
-    不该让"目录→slug 反查"这条核心路径挂掉。
+    Silent degradation here is deliberate: the declaration layer is
+    additive, and its absence only means missing title/description —
+    it shouldn't be able to take down the core directory-to-slug lookup
+    path.
     """
     import json
     try:
@@ -203,14 +249,18 @@ def declarations():
     return out
 
 
-# ── 注册表 API ───────────────────────────────────────────────────────────────
+# registry API
 
 def members_of(slug, _decls=None):
-    """某个项目的成员名单(实施计划 W5)。声明层直读。
+    """A project's member list, read directly from the declaration layer.
 
-    ★ **不经 `read()`** —— 那个函数在项目"本手未物化"时返回 None,而成员资格是
-      **声明层**的事实,与这只手物化没物化无关。走 read() 会让一台没物化该项目的机器
-      判出"零成员",进而把归属判成无主。
+    Deliberately doesn't go through the general read function above,
+    since that function returns None whenever a project isn't
+    materialized on this hand, while membership is a fact of the
+    declaration layer entirely independent of whether this hand has
+    materialized the project. Going through it would make a machine
+    that hasn't materialized a project judge it as having zero members,
+    misjudging ownership as unowned.
     """
     decl = (declarations() if _decls is None else _decls).get(str(slug or "")) or {}
     members = decl.get("members")
@@ -218,11 +268,14 @@ def members_of(slug, _decls=None):
 
 
 def projects_for_member(user):
-    """某个用户能看见的项目 slug(members 的反向索引,**读时算**)。
+    """The project slugs a given user can see — a reverse index over
+    members, computed on read.
 
-    不落第二份真相:它完全由各项目的 `members` 推出,没有独立存储。
-    这替掉了公网 panel 的 env `OC_PARTNER_USERS[].projects` —— 那份既要重启才能改,
-    又与声明层各採一份。
+    Stores no second source of truth: it's derived entirely from each
+    project's own members field, with no independent storage. This
+    replaces an older public-panel environment variable listing, which
+    required a restart to change and duplicated the declaration layer's
+    own data.
     """
     who = str(user or "")
     if not who:
@@ -232,9 +285,11 @@ def projects_for_member(user):
 
 
 def read(slug, _decls=None):
-    """读 Storage `project.registry` record；未物化则返回 None。
+    """Reads a project's storage registry record; returns None when not yet
+    materialized.
 
-    存在 record 时叠加声明层，且声明字段优先。
+    When a record exists, the declaration layer is merged on top, with
+    declared fields taking priority.
     """
     if not slug:
         return None
@@ -244,7 +299,8 @@ def read(slug, _decls=None):
     decl = (declarations() if _decls is None else _decls).get(slug)
     if decl:
         rec = dict(rec)
-        rec.update(decl)          # 声明层优先(ADR 0069:声明是权威,物化是缓存)
+        rec.update(decl)          # the declaration layer wins — it's
+        # authoritative; materialization is a cache
     return rec
 
 
@@ -253,8 +309,10 @@ def _lock_path(slug):
 
 
 def _write_locked(slug, data):
-    """`write()` 的内部实现,**假定调用方已持有 `_lock_path(slug)` 的锁**。
-    不单独导出 —— 独立调用会绕开互斥,详见 `write()`/`ensure()` 的锁语义。"""
+    """The internal implementation write() delegates to, assuming the caller
+    already holds the per-slug lock. Not exported separately — calling it
+    directly would bypass mutual exclusion; see the write/ensure lock
+    semantics."""
     d = {k: v for k, v in data.items() if k not in _DECL_ONLY}
     d.setdefault("slug", slug)
     d.setdefault("board", d["slug"])
@@ -265,27 +323,38 @@ def _write_locked(slug, data):
 
 
 def write(slug, data):
-    """写 <slug>/project.yaml(创建目录)。data 至少含 slug;board 默认=slug。
+    """Writes a project's own YAML, creating the directory if needed. data
+    must at least contain slug; board defaults to slug.
 
-    写前剥掉只属声明层的字段(ADR 0069 单向下行):read() 会把它们合并进来,
-    若原样写回就等于把声明复制进物化层,两层各揣一份 = 漂移复发。
+    Strips fields that belong only to the declaration layer before
+    writing — since read() merges them back in, writing them through
+    unchanged would copy the declaration into the materialization layer,
+    reintroducing the two-sources-of-truth drift this split exists to
+    prevent.
 
-    ADR 0097 W6:原子写(temp+fsync+rename)+ 跨进程锁 —— 此前是裸 `open(path,"w")`
-    截断写,并发写入或崩在中途都会留下半截/空文件,下次 `read()` 直接读出损坏数据
-    且不报错(`_load_yaml` 对损坏内容静默降级)。
+    Uses an atomic write (temp file, fsync, rename) plus a cross-process
+    lock. The old approach was a bare truncating write, where a
+    concurrent write or a mid-write crash could leave a half-written or
+    empty file behind, and the next read would silently return the
+    corrupted content with no error raised at all.
     """
     with atomic_file.file_lock(_lock_path(slug)):
         return _write_locked(slug, data)
 
 
 def ensure(slug, **fields):
-    """幂等 upsert:已存在则只补缺失键(不覆盖既有),不存在则建。返回最终 record。
+    """An idempotent upsert: fills in only missing keys on an existing
+    record, without overwriting what's already there; creates one if it
+    doesn't exist. Returns the final record.
 
-    ADR 0097 W6:`read()`→合并→`write()` 这段窗口锁起来,而不是只锁 `write()`
-    自己那一下 —— 否则两个并发 `ensure()` 各自读到同一份旧值、算出不重叠的补全,
-    后写的会拿着过期的 `cur` 整份覆盖回去,先写的那次补全**静默丢失**(不报错,
-    表现为"明明 ensure 过却看起来没生效")。锁必须包住"读"到"写"的整段,
-    只锁 `write()` 内部堵不住这个窗口。
+    Locks the whole read-then-merge-then-write window, not just the
+    write call by itself — otherwise two concurrent calls could each
+    read the same stale value, compute non-overlapping fill-ins, and the
+    later writer would overwrite the whole record using its own now-
+    stale snapshot, silently losing the earlier writer's fill-in with no
+    error raised — surfacing only as "ensure ran but appears to have had
+    no effect." The lock must span the entire read-to-write window;
+    locking only inside write() leaves this exact gap open.
     """
     with atomic_file.file_lock(_lock_path(slug)):
         cur = read(slug) or {}
@@ -296,19 +365,25 @@ def ensure(slug, **fields):
         merged.setdefault("slug", slug)
         merged.setdefault("board", slug)
         merged.setdefault("remote", bool(cur.get("remote", fields.get("remote", False))))
-        # substrate = 派生缓存(从事实推导,ADR 0061 ⑨):可推导就刷新(不同于其他字段的"只补缺失")
+        # substrate is a derived cache, computed from observed fact:
+        # refreshed whenever it can be derived, unlike every other field
+        # here which only ever fills a gap, never overwrites
         sub = derive_substrate(merged.get("local_workdir"))
         if sub:
             merged["substrate"] = sub
         elif merged.get("remote") and merged.get("git_remote"):
-            merged.setdefault("substrate", "t2")   # 远程项目:本机无句柄,有 git_remote 即跨机可达
+            merged.setdefault("substrate", "t2")   # a remote project: no
+            # local handle, but reachable across machines given a git remote
         return _write_locked(slug, merged)
 
 
 def list_all():
-    """**名册全集** = Storage 已物化 records ∪ 声明层项目。
+    """The full roster: the union of materialized storage records and
+    declared projects.
 
-    只声明、未物化的项目没有 local_workdir/substrate；下游对此显式跳过。
+    A project that's only declared, never materialized, has no local
+    workdir or substrate; downstream code explicitly skips over that
+    gap rather than assuming the fields exist.
     """
     decls = declarations()
     out, seen = [], set()
@@ -318,13 +393,15 @@ def list_all():
             if not os.path.isdir(os.path.join(r, slug)):
                 continue
             rec = read(slug, _decls=decls)
-            if rec is None:                       # 目录在但没 project.yaml
+            if rec is None:                       # the directory exists
+            # but has no project.yaml of its own
                 rec = {"slug": slug, "board": slug, "remote": False}
                 rec.update(decls.get(slug) or {})
             rec.setdefault("slug", slug)
             seen.add(slug)
             out.append(rec)
-    for slug in sorted(set(decls) - seen):        # 声明了、本手未物化
+    for slug in sorted(set(decls) - seen):        # declared, but not
+    # yet materialized on this hand
         rec = {"slug": slug, "board": slug, "remote": False}
         rec.update(decls[slug])
         out.append(rec)
@@ -338,9 +415,14 @@ def _norm(p):
 
 
 def slug_for_workdir(workdir):
-    """反查(本地权威):某 local_workdir == workdir 的项目 → 其 slug,否则 None。
-    这是【目录→board】反向映射的中心化实现:本地项目身份不再靠读 repo 内 marker,
-    改由注册表显式映射。远程项目本机没这条路径,反查不到 → 调用方回退显式 project=。"""
+    """Reverse lookup, authoritative locally: finds the project whose local
+    workdir matches the given path, returning its slug, or None. This is
+    the centralized implementation of the directory-to-board reverse
+    mapping — local project identity no longer relies on a marker file
+    read from inside a repo, and is instead an explicit registry
+    mapping. A remote project has no local path to match against, so an
+    unmatched lookup falls back to the caller passing an explicit
+    project."""
     target = _norm(workdir)
     if not target:
         return None
@@ -350,7 +432,8 @@ def slug_for_workdir(workdir):
     return None
 
 
-# ── CLI(oc-init onboard 用:幂等确保某项目的 Storage registry 记录)──
+# CLI, used by the onboarding init flow to idempotently ensure a
+# project's storage registry record exists
 if __name__ == "__main__":
     import sys as _sys
     if len(_sys.argv) >= 3 and _sys.argv[1] == "ensure":
