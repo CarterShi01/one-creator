@@ -3,14 +3,22 @@ import type { TeamPortal } from "../../types";
 import type { Selection } from "./TeamPortalView";
 
 /**
- * L2 复用矩阵 —— 行=资源 · 列=角色,单元格三态:**直接持有 / 就近继承 / 无**。
+ * The reuse matrix lens: rows are resources, columns are roles, each cell
+ * a three-state value — directly held, inherited from the nearest
+ * override, or none.
  *
- * 为什么是矩阵不是关系图(team-portal-ui.md §6):110×37 的稠密二部关系用 node-link
- * 必然糊成毛球;矩阵在这个规模的"共邻/成组"任务上有实证优势,而**排序是命门** ——
- * 行按复用数降序、列按部门聚在一起,对角块自己就浮出来:哪几样本事是全队公用的、
- * 哪个部门自成一体、谁是孤岛。不排序的矩阵等于噪声。
+ * Why a matrix rather than a relationship graph: a dense bipartite
+ * relationship at this scale would turn a node-link diagram into an
+ * unreadable tangle; a matrix has a real advantage for spotting shared
+ * neighbors and clusters at this size, and sort order is everything —
+ * rows ranked by reuse count descending, columns grouped by division,
+ * and the diagonal blocks surface on their own: which capabilities are
+ * shared across the whole team, which division stands alone, who's an
+ * island. An unsorted matrix is just noise.
  *
- * 三态里的"继承"是 v2 selector 独有的信号(组级 binding 就近覆盖),旧 UI 没有。
+ * The inherited state is a signal unique to the newer selector logic
+ * (a group-level binding overriding by nearest scope), absent from the
+ * older UI.
  */
 export function MatrixLens({
   portal,
@@ -41,7 +49,8 @@ export function MatrixLens({
   const TOP = 24;
   const rows = showAll ? ranked : ranked.slice(0, TOP);
 
-  // 部门换档处画一条竖分隔:让"资源簇 ↔ 部门簇"的对角块看得出来
+  // a vertical divider is drawn at each division boundary, making the
+  // resource-cluster-to-division-cluster diagonal blocks visible
   const divisionEdge = useMemo(() => {
     const set = new Set<string>();
     cols.forEach((c, i) => {
