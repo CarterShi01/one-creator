@@ -1,30 +1,42 @@
-"""brain-mcp · **声明字段 orphan 闸**(storage-convergence 配套三道闸之二)。
+"""brain-mcp: the orphan declared-field gate, the second of a companion
+trio of storage-convergence gates.
 
-## 它挡的是什么
+## What this guards against
 
-一个反复出现的模式:**声明层跑在实现层前面一到两步,而没有任何机制标记这个距离。**
+A recurring pattern: the declaration layer runs one or two steps ahead
+of the implementation layer, with no mechanism at all marking that gap.
 
-实测(2026-08-07 全仓扫描)抓到的样本:
+Real samples caught by a full-repo scan:
 
-| 死字段 | 本该承的重 | 实际 |
+| dead field | what it should have carried | what actually happened |
 |---|---|---|
-| `infra hands.capacity.max_active` | 基建频道的 gap 卡「产能够不够」 | 4 条全填,**零消费者** → 那张卡无源 |
-| `infra machines.trust_zone` | ADR 0082 的三档穿透分级 | 5 台全填,**零消费者** → 只能靠人读 runbook |
-| `project.members` | 项目授权 | 有 schema、有消费者、**没有写路径** → 5 个项目 0 个写 |
-| `tier` 1/2/3 | 资源治理优先级 | 只有 `tier:0` 被读 |
-| `objects_backed` | 「代码里要先有这些名字」 | 判据退化成"该域有没有项目" |
+| an infra hand-capacity field | the infra channel's own "is capacity enough" gap card | four entries filled in, zero consumers — that card had nothing feeding it |
+| an infra machine trust-zone field | a three-tier permeability classification | five machines filled in, zero consumers — a person had to read a runbook instead |
+| a project members field | project authorization | had a schema, had a real consumer, had no write path at all — five projects, zero writes |
+| a tier field with three values | resource-governance priority | only one tier value was ever read |
+| an objects-backed field | "these names must exist in code first" | the criterion degraded into just "does this domain have any projects" |
 
-`validate_projects` 会为 `description: TODO(...)` 报 warning,却**不会为"这个字段全仓没人读"
-报任何东西**。于是声明与实现之间的距离只能靠人记得,而人记不住。
+An existing validator warns about a literal TODO left in a description,
+but raises nothing at all for "nobody in this entire repo ever reads
+this field." So the gap between declaration and implementation could
+only ever be tracked by someone remembering it — and people don't.
 
-## 判据与它的诚实边界
+## The criterion, and its honest limits
 
-- **正例**:字段名在**声明目录之外**出现过 ≥1 次(代码 / 生成器 / 投影 / 契约)。
-- **豁免必须写理由** —— 同 `selftest_scope_exhaustive` 的立场:
-  **豁免不是白名单,是举证**。读的时候能判断这条豁免是否还成立。
-- ⚠️ **这是文本匹配,不是数据流分析**:它能抓住"完全没人提过",抓不住"提了但没真用"。
-  这条边界是刻意的 —— 一个便宜且不会误报的闸,比一个精确但没人维护的闸有用。
-  精确性靠 `EXEMPT` 里的理由补:写不出理由,通常就说明它真的是死的。
+- Passing: the field name appears at least once outside the declaration
+  directory itself — in code, a generator, a projection, or a contract.
+- An exemption must carry a written reason, the same stance taken by an
+  exhaustive ownership-scope selftest elsewhere: an exemption is not an
+  allowlist, it's a burden of proof. A reader can judge, later, whether
+  that reason still holds.
+- This is text matching, not data-flow analysis: it catches "nobody has
+  ever mentioned this at all," never "mentioned but never actually
+  used." That boundary is deliberate — a cheap gate with no false
+  positives is more useful than a precise one nobody maintains.
+  Precision is supplied instead by the reasons written in the exemption
+  list: an entry with no defensible reason is usually a sign that it
+  really is dead.
+
 """
 import os
 import re
@@ -45,32 +57,43 @@ def check(desc, cond, got=None):
 BRAIN = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 REPO = os.path.dirname(BRAIN)
 
-# 扫哪些声明 schema 的字段。只取 A 块(声明期)—— 运行期的归属由别的闸管。
+# which declaration schemas' fields get scanned. Only declaration-
+# time schemas — runtime ownership is governed by a different gate
 SCHEMAS = [
     ("infra/core/hands.schema.json", "infra/core"),
     ("infra/core/machines.schema.json", "infra/core"),
     ("infra/core/components.schema.json", "infra/core"),
-    # ★ 2026-08-10(ADR 0107):七份 manifest **共用**的中心 schema。
-    #   它此前不在扫描范围里 —— 也就是说本仓最容易长出孤儿字段的地方
-    #   (被七个域共同填写、由生成器无条件转录进 `.gen`、再流进
-    #   disclosure/persona),恰恰是唯一没被这道闸覆盖的地方。
-    #   `manager.tasks` 就是这么长出来的:七处声明、零处消费。
+    # a central schema shared by seven separate manifests. It used to
+    # be outside this gate's scan range at all — meaning the single
+    # place in this repo most prone to growing orphan fields (filled in
+    # by seven domains at once, unconditionally transcribed by a
+    # generator into a derived output, flowing onward into disclosure
+    # and persona logic) was precisely the one place this gate never
+    # covered. A real orphan field grew exactly this way: declared in
+    # seven places, consumed in zero
     ("domain/core/domain-manifest.schema.json", "domain/core"),
 ]
 
-# 已迁到对象模型的公民:字段面从**类**反射,不再有 `.schema.json` 文件可读。
-# 闸的意图一个字没变(声明了字段却没人消费 = 孤儿),换的只是字段面从哪来。
-# ★ 2026-08-10(ADR 0103 · A-3):project 的 schema 已删,它的字段真相在
-#   `project/model.py`。infra 三份仍是手写 schema(ADR 0104 裁定它刻意无写契约)。
+# citizens already migrated to the object model have their fields
+# reflected out of a class instead, with no schema file left to read.
+# This gate's intent hasn't changed at all — a declared field nobody
+# consumes is still an orphan — only where the field list comes from
+# has changed. project's schema was removed once its field truth moved
+# into its own model module; the three infra schemas are still hand-
+# written, since an earlier decision deliberately left infra without a
+# write contract
 REFLECTED = [
     ("project/model.py", "project.model:Project", "project/core"),
 ]
 
-# 搜消费者时**排除**声明自己的家(否则 schema 提到自己就算有消费者了)。
+# excludes the declaration's own home directory when searching for
+# consumers, otherwise a schema mentioning its own field would count as
+# its own consumer
 EXCLUDE_DIRS = (".git", "node_modules", "__pycache__", ".gen", "dist", "e2e/report",
                 "team/.gen", "docs/research", "docs/adr")
 
-# ── 豁免:每条写明为什么它没有代码消费者也没问题 ─────────────────────────────
+# exemptions: each entry states explicitly why having no code
+# consumer is fine
 EXEMPT = {
     "description": "人读字段,遍地都是,搜出来全是噪声;它的消费者是人。",
     "title": "人读的展示名,消费者是人与生成的全景表,不是判定逻辑。",
@@ -81,12 +104,14 @@ EXEMPT = {
     "declared_in": "指针字段,指向声明它的那个文件,给人追溯用。",
 }
 
-# ── ① 收集声明字段 ──────────────────────────────────────────────────────────
+# step one: collecting declared fields
 import json  # noqa: E402
 
 
 def field_names(node, out):
-    """递归取 `properties` 的键。只取键名,不管类型 —— 我们问的是"有没有人提过它"。"""
+    """Recursively collects the keys under properties. Only key names
+matter, never types — the question being asked is only whether anyone
+has ever mentioned it."""
     if isinstance(node, dict):
         for key, value in node.items():
             if key == "properties" and isinstance(value, dict):
@@ -107,8 +132,10 @@ for rel, home in SCHEMAS:
     for name in names:
         declared.setdefault(name, home)
 
-# 已迁公民:字段面从类反射(`domain.schema.of_citizen_document` 产出的形状
-# 与手写 schema 同构,所以下面 `field_names()` 原样能用)。
+# a migrated citizen's field list is reflected from its class — the
+# shape a schema-derivation helper produces is structurally identical
+# to a hand-written schema, so the field-name extraction below works on
+# it unchanged
 for _rel, target, home in REFLECTED:
     if REPO not in sys.path:
         sys.path.insert(0, REPO)
@@ -122,35 +149,44 @@ for _rel, target, home in REFLECTED:
 
 check("扫到了声明字段(schema 读得到)", len(declared) > 10, len(declared))
 
-# ── ② 找消费者 ──────────────────────────────────────────────────────────────
+# step two: finding consumers
 def has_consumer(name):
-    """字段名在声明目录之外出现过吗。用 git grep —— 它自带 .gitignore 语义,比自己走目录准。
+    """Whether a field name appears anywhere outside the declaration
+    directory. Uses a git-aware grep, which respects gitignore semantics
+    automatically and is more accurate than walking directories by hand.
 
-    ⚠️ **已知限制:它看不穿同名。** 判据是「这个 token 在别处出现过」,
-    所以一个与别的概念共用名字的孤儿字段会被判成"有消费者"。
-    实例:`manager.tasks`(ADR 0107)零消费者,但 `tasks` 这个词同时是
-    workflow 的步骤表与 Hermes 卡片,`git grep` 判不出哪一处在读哪一个。
-    **闸绿 ≠ 没有孤儿** —— 名字够独特的那些它守得住,同名的守不住。
+    A known limitation: it can't see through a name collision. The
+    criterion is simply "this token appeared somewhere else," so an
+    orphan field sharing a name with an unrelated concept gets judged as
+    having a consumer. A real example: a field with zero real consumers
+    shares its name with both a workflow step table and an unrelated
+    card concept, and a text-based grep can't tell which use is which.
+    A green gate does not mean no orphans — it holds for names distinct
+    enough to be unambiguous, and doesn't hold for a name collision.
     """
     done = subprocess.run(
         ["git", "grep", "-l", "--fixed-strings", name, "--",
          "*.py", "*.ts", "*.sh", "*.yml", "*.yaml"],
         capture_output=True, text=True, cwd=REPO)
     if done.returncode not in (0, 1):
-        return None                                   # git 不可用 = 判不出,不假装判得出
+        return None                                   # git unavailable
+        # means unresolvable, and this never pretends otherwise
     hits = [line for line in (done.stdout or "").splitlines() if line.strip()]
     for hit in hits:
         normalized = hit.replace("\\", "/")
         if any(part in normalized for part in EXCLUDE_DIRS):
             continue
         if normalized.startswith(("infra/core/", "project/core/", "goal/core/")):
-            continue                                   # 声明自己的家不算消费者
-        # ★ 2026-08-10(ADR 0107):manifest 的**填写侧**同样不算消费者。
-        #   七份 `*/domain.yaml` 与六份 `*/manager.py` 的 `manifest={}` 残留槽
-        #   都是在**填**这份 schema,不是在**读**它。
-        #   不排除的话,一个七处声明、零处消费的字段会被判成"有消费者"——
-        #   而这道闸问的恰恰是"有没有人读",不是"这个词出现过没有"。
-        #   `manager.tasks` 就是这么躲过去的。
+            continue                                   # the declaration's
+            # own home directory never counts as a consumer
+        # the manifest's own filling side is excluded as a consumer too:
+        # seven domain declaration files and six manager modules' leftover
+        # manifest slots are all filling this schema, never reading it.
+        # Without this exclusion, a field declared in seven places and
+        # consumed in zero would still count as having a consumer —
+        # while the question this gate asks is precisely "does anyone
+        # read this," not "does this word appear somewhere." This is
+        # exactly how a real orphan field slipped through undetected
         if normalized.endswith("/domain.yaml") or normalized.endswith("/manager.py"):
             continue
         return True
@@ -169,10 +205,12 @@ for name, home in sorted(declared.items()):
 
 check("git grep 可用(判不出时不假装判得出)", not unknown, unknown)
 
-# ── ③ ★ 主断言 ─────────────────────────────────────────────────────────────
+# step three: the main assertion
 #
-# **已知的两个 orphan 单列**:它们不是"忘了接",是**接哪儿还没决定**。
-# 列在这里 = 让这个决定有一个到期日,而不是无限期地看起来正常。
+# two known orphans are listed separately: they aren't "forgotten to
+# wire up," they're "where to wire them hasn't been decided yet." Listing
+# them here gives that decision a due date, rather than letting it look
+# permanently fine by default
 KNOWN_ORPHANS = {
     "capacity": "infra hands 的 `capacity.max_active`:该接基建频道 gap 卡「产能够不够」"
                 "(concept-hierarchy §5)。**接消费点或删,别留着**。",
@@ -180,7 +218,8 @@ KNOWN_ORPHANS = {
     "trust_zone": "machines 的信任域:该接 ADR 0082 三档穿透分级。**接消费点或删**。",
     "presence": "运行期事实住在声明期文件里(A/B 边界唯一一处越界)。"
                 "要么升为运行期数据,要么明确降为人读注解。",
-    # ★ 本闸自己抓出来的第三个,我事先不知道 —— 这正是它存在的理由。
+    # a third one this gate caught on its own, unknown in advance —
+    # exactly the reason it exists
     "machine_type": "machines 的 physical/virtual/container/external。**schema 里是必填**、"
                     "5 台机全填,却零消费者。它本该喂恢复策略(容器重建 vs 物理机换件"
                     "不是一回事)或产能视角。**接消费点或从 required 里拿掉**。",
@@ -195,7 +234,7 @@ for name in known_hit:
 if not known_hit:
     print("  (无 —— 已知 orphan 都接上了,可以从 KNOWN_ORPHANS 里删掉)")
 
-# ── ④ 豁免要写理由 ─────────────────────────────────────────────────────────
+# step four: an exemption must carry a written reason
 check("每条豁免都写了理由,且不是空话",
       all(len(v) > 15 for v in EXEMPT.values()),
       [k for k, v in EXEMPT.items() if len(v) <= 15])
