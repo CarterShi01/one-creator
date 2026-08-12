@@ -1,25 +1,38 @@
-"""brain-mcp · declare_api — 声明层写工具(ADR 0072 补 0071 在隧道路径上的缺口)。
+"""brain-mcp - declare_api: declaration-layer write tools, filling a gap
+an earlier functional-parity decision left open on the tunnel path.
 
-**为什么需要它**:ADR 0071 裁定功能对等、让公网能建 project / 改 team 声明,但那条链路是
-「公网 → bus 意图 → usecases/appliers.py」。ADR 0072 把主路换成隧道直调 brain-mcp 之后,
-这两个能力**在 MCP 工具面上并不存在** —— brain-mcp 有 memory_write / squad_set / team_commit,
-唯独没有"建项目"和"改 team 声明"。不补,0071 的对等在新主路上就落空了。
+Why this is needed: an earlier decision granted functional parity,
+letting the public side create projects and edit team declarations, but
+that chain went through the bus as an intent, consumed by the apply-use-
+case module. Once the tunnel became the primary path calling brain-mcp
+directly, those two capabilities simply didn't exist on the MCP tool
+surface — brain-mcp had memory writes, squad management, and plan
+commits, but nothing for "create a project" or "edit a team
+declaration." Without filling that gap, the earlier parity decision
+would have quietly failed to hold on the new primary path.
 
-**不重写实现**:两个工具直接调 `usecases/appliers.py` 的 `_apply_project` / `_apply_team` ——
-那里已经有全部该有的东西(声明层落盘 · category/division 值域对账 · exposure 单向门保护 ·
-team 改动过 validate_roster 否则整文件回滚 · 保留注释的文本手术 · 派生视图重生)。
-bus 路径与隧道路径**共用同一份 applier**,两条路不可能漂移。
+The implementation isn't rewritten: both tools call the same apply-use-
+case functions directly — everything that should already be there is
+already there (writing the declaration layer to disk, checking category
+and division against their value ranges, protecting the one-way
+exposure gate, running roster validation on a team change with a full-
+file rollback on failure, comment-preserving text surgery, regenerating
+derived views). The bus path and the tunnel path share the exact same
+applier, so the two paths can never drift apart.
 
-座舱面工具(改的是团队与项目名册,属治理动作,不进手面失明集)。
+A cockpit-surface tool — editing the team and project rosters is a
+governance action, and doesn't enter the hand-surface blindness set.
+
 """
-from __future__ import annotations   # 注解延迟求值 → 无 mcp 的 selftest 也能 import
+from __future__ import annotations   # deferred annotation evaluation
+# lets a selftest with no MCP package installed still import this module
 
 import os
 import sys
 
 try:
     from mcp.server.fastmcp import Context
-except ModuleNotFoundError:          # selftest 环境无 mcp
+except ModuleNotFoundError:          # the selftest environment has no MCP package
     Context = object
 
 _HERE = os.path.dirname(os.path.abspath(__file__))
@@ -32,12 +45,15 @@ import mutation_contract as MUTATION  # noqa: E402
 
 
 def _appliers():
-    """惰性接 applier 与入境校验。返回 (appliers 模块, ingress 模块)。
+    """Lazily wires the applier and ingress-validation modules. Returns the
+    appliers module and the ingress module.
 
-    ★ 2026-07-28:两者已从 `dumper/` 搬进 brain-mcp
-    (`apply.py` → `usecases/appliers.py`、`intents.py` → `kernel/boundary/ingress.py`),
-    原先那段 `sys.path.insert(_REPO/"dumper")` 的手工 hack 随之消失 ——
-    `_paths.py` 的扁平导入直接解析得到。惰性导入保留:selftest 环境可能没装齐依赖。
+    Both modules were moved out of an older location into brain-mcp
+    itself — the applier and the intent-validation logic — and the
+    manual path-insertion hack that used to point at their old location
+    disappeared along with the move, since the standard flat import
+    resolves them directly now. The lazy import is kept: a selftest
+    environment may not have every dependency installed.
     """
     import declare
     return declare._appliers()
@@ -46,15 +62,19 @@ def _appliers():
 
 def team_upsert(scope, name, body, intent_id=None,
                 approval_ref=None, approval_choice=None, approval_source=None):
-    """建/改一条 team/capability 声明。
+    """Creates or edits one team or capability declaration.
 
-    `scope=role` 写 `team/core/roster.yaml`;`scope=resource` 是兼容 façade,
-    写 `team/core/catalog.yaml`。在 Capability 拥有独立 domain contract 之前,
-    不新增裸 `capability_upsert` 工具,避免出现"有 mutation、无 domain"的第二套事实源。
+    scope=role writes the roster file; scope=resource is a compatibility
+    facade writing the capability catalog file. Until capability has its
+    own independent domain contract, no bare capability-upsert tool is
+    added — that would create a second source of truth with a mutation
+    but no backing domain.
 
-    `body` = 该条目的 YAML 映射体(**不含 name**,name 从参数来)。
-    写入后跑 `validate_roster.py`,**红则整文件回滚并报错** —— 安全不靠"不让写",
-    靠既有的 as-code 闸(ADR 0071 §五二)。
+    body is that entry's own YAML mapping body, excluding name, since
+    name comes from a separate parameter. After writing, roster
+    validation runs, and a failure rolls back the whole file and raises
+    — safety here doesn't come from refusing the write, it comes from
+    the existing as-code validation gate.
     """
     import declare
     with MUTATION.optional_approval_context(approval_ref, approval_choice, approval_source):
@@ -70,34 +90,44 @@ def register(mcp, *, io, persona=None):
                                approval_choice: str | None = None,
                                approval_source: str | None = None,
                                ctx: Context | None = None) -> dict:
-        """建/改 team/capability 声明。scope=role 写 roster;scope=resource 写 capability catalog。"""
+        """Creates or edits a team or capability declaration. scope=role writes
+the roster; scope=resource writes the capability catalog."""
         return await io(team_upsert, scope, name, body, None, approval_ref,
                         approval_choice, approval_source)
 
-    # FastMCP 在 decoration 时读取函数名；必须先改名再注册。
+    # the framework reads the function name at decoration time; it
+    # must be renamed before registration
     team_upsert_tool.__name__ = "team_upsert"
     mcp.tool()(team_upsert_tool)
 
-    # ── goal / area:改由 GoalManager 反射注册(ADR 0103 G5)──────────────────
+    # goal and area are now registered through the GoalManager
+    # reflector instead of by hand
     #
-    # 工具名、schema、行为**逐字节不变** —— 对等性证明 #1 在
-    # `tests/selftest_goal_reflect.py` 里逐条盯着(参数集 · 无 budget/status ·
-    # area 是 active 领域 enum · approval 三元组)。
+    # tool names, schemas, and behavior are unchanged byte for byte — an
+    # equivalence proof watches every detail in a dedicated selftest:
+    # the parameter set, the absence of budget/status, area as a closed
+    # enum of active areas, the approval triplet.
     #
-    # **team 仍走上面的手写注册**:它的公民还没迁(A2 只碰 project)。
-    # team 迁完后,这整个 register() 退化成一句 reflect.register_tools。
+    # team still goes through the hand-written registration above, since
+    # its citizen hasn't migrated yet — this migration touched project
+    # only. Once team migrates too, this entire registration function
+    # collapses into a single reflector call
     import citizen_reflect as reflect
     from goal.manager import GoalManager
     from project.manager import ProjectManager
     reflect.register_tools(mcp, GoalManager, io=io,
                            only={"goal_upsert", "area_upsert", "focus_update"})
     reflect.register_tools(mcp, ProjectManager, io=io, only={"project_upsert"})
-    # team 刻意**不在这里反射注册**:两个 typed 写是 exposure="internal"(不上工具面),
-    # 手面上唯一的动词是下面那个手写的 `team_upsert` 门面(ADR 0103 B4 裁决 A)。
+    # team is deliberately not registered through the reflector here:
+    # its two typed writes are marked internal exposure, never reaching
+    # the tool surface — the only verb exposed on the hand surface is
+    # the hand-written facade below
 
 
 def selftest():
-    """离线自检:team 仍走 applier、三个 bus 适配器只转调公民、反射出的形状对。"""
+    """Offline selftest: team still goes through the applier, the three bus
+adapters only forward to the citizen layer, and the reflected shape is
+correct."""
     ok = []
 
     def chk(d, c, got=None):
@@ -105,46 +135,64 @@ def selftest():
         ok.append(bool(c))
 
     A, I = _appliers()
-    # 盯住"不是第二份实现" —— 这条断言的**意图**没变,只是随迁移换了盯的地方。
+    # watches for "not a second implementation" — this assertion's
+    # intent hasn't changed, only where it looks has moved along with
+    # the migration.
     #
-    # 2026-07-28:模块名从 `apply` 改为 `appliers`,它如实报红了,是好事。
-    # ADR 0103 G6:goal/area 的 applier 搬进了 `goal/manager.py`,所以这里
-    # ①仍盯 project/team 在同一个 appliers 模块;
-    # ②改盯 goal/area 的 bus 适配器**转调公民**而不是自带第二份实现
-    #   —— 判据是那两个适配器不许出现 `_upsert_yaml_entry`(落盘动作)。
+    # a module rename from apply to appliers once made this assertion
+    # fail honestly, which was the correct outcome. Once goal/area's
+    # applier moved into the manager module, this assertion split into
+    # two parts: it still watches project and team living in the same
+    # appliers module; and it now watches goal/area's bus adapters
+    # forwarding to the citizen layer rather than carrying their own
+    # second implementation — judged by those two adapters never
+    # containing the disk-writing helper directly
     chk("team 仍复用同一份 applier(不是第二份实现)",
         A._apply_team.__module__ == "appliers", A._apply_team.__module__)
 
     import inspect as _inspect
-    # B4 G6:team 的适配器也转调公民了,一并纳入这道闸。
+    # team's adapter forwards to the citizen layer too now, folded
+    # into this same gate.
     #
-    # ⚠️ 2026-08-10:判据从「数 `.invoke(` 出现四次」改成「四个适配器都经
-    #    `_as_rejected` 转调 `.invoke`」—— 四份内联的异常翻译收成了一个共用函数之后,
-    #    调用形状变成 `_as_rejected(<Manager>().invoke, …)`,`.invoke` 后面不再紧跟括号。
-    #    **数字面量的断言会随重构漂**,盯的该是性质:不自带落盘 + 四个都转调公民。
+    # the criterion changed from counting four literal invoke() calls to
+    # checking that all four adapters route through a shared rejection-
+    # translation helper before calling invoke — once four inline
+    # exception-translation blocks were consolidated into one shared
+    # function, the call shape changed so invoke no longer appears
+    # immediately followed by parentheses. A count-based assertion drifts
+    # with every refactor; what should be watched is the property itself:
+    # no adapter carries its own disk-writing logic, and all four forward
+    # to the citizen layer
     _bus = "".join(_inspect.getsource(fn) for fn in
                    (A._apply_goal_intent, A._apply_area_intent, A._apply_project_intent,
-                    A._apply_team, A._team_scopes))    # scope→操作名的表在 _team_scopes 里
+                    A._apply_team, A._team_scopes))    # the scope-to-
+                    # operation-name table lives in _team_scopes
     chk("goal/area/project/team 的 bus 适配器只转调公民,不自带落盘实现",
         "_upsert_yaml_entry" not in _bus
         and _bus.count("_as_rejected(") == 4 and _bus.count(".invoke") == 4
         and all(n in _bus for n in ("goal_upsert", "area_upsert", "project_upsert",
                                     "role_upsert", "resource_upsert")))
 
-    # ★ ADR 0103 A2:project 的落地测试随实现搬走了。
-    #   旧块直调 `project_upsert(...)` 写真声明层再回滚 —— 那个函数已经不在这里。
-    #   落地行为由**对等性证明 #2** 守过(8 份声明文件字节对等),形状由下面的反射断言守。
-    #   `team` 的那条落地测试**保留**:它的公民还没迁,那条闸还在这里。
+    # project's end-to-end landing test moved along with its
+    # implementation. An older block called an upsert function directly,
+    # writing to the real declaration layer and rolling back — that
+    # function no longer lives here. Landing behavior is now covered by
+    # a separate equivalence proof (byte-for-byte parity across eight
+    # declaration files), with shape covered by the reflection assertion
+    # below. team's own landing test is kept, since its citizen hasn't
+    # migrated yet and that gate still belongs here
     try:
         team_upsert("resource", "selftest-declare-skill", "description: 缺 labels 的条目\n")
         chk("team 改动过不了 validate_roster 时应拒", False)
     except I.Rejected:
         chk("team 改动过不了 validate_roster 时应拒", True)
 
-    # ── 签名即闸(ADR 0073/0076/0103)──────────────────────────────────────
-    # 守的是**接口形状**不是行为:一个不可写字段若哪天被加进签名,那道防线当场破掉。
-    # ADR 0103 后这些形状由字段修饰(`founder_only`)结构性保证,断言随之
-    # 从「函数签名」搬到「反射出的 schema」。
+    # signature-as-gate
+    # guards interface shape, not behavior: if a non-writable field were
+    # ever added to a signature, this line of defense would break
+    # immediately. These shapes are now structurally guaranteed by a
+    # field decorator instead, so the assertion moved from checking a
+    # function's own signature to checking the reflected schema
     reflect_gate = os.path.join(_BRAIN, "tests", "selftest_goal_reflect.py")
     chk("形状闸已移交 selftest_goal_reflect(文件在,不许被顺手删)",
         os.path.isfile(reflect_gate), reflect_gate)
