@@ -8,8 +8,9 @@ export interface IntentToolCall {
 }
 
 /**
- * Intent wire contract → 既有 brain-mcp 工具签名。
- * 这里只翻译参数,不执行、不持久化;私域工具与 applier 仍是权威。
+ * Translates the intent wire contract into an existing brain MCP tool
+ * signature. This layer only translates parameters, never executes or
+ * persists anything — the private-side tool and applier remain the authority.
  */
 export function intentToolCall(intent: Intent, approval?: ApprovalArgs): IntentToolCall {
   switch (intent.target) {

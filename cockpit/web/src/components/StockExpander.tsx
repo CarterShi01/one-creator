@@ -1,8 +1,9 @@
 import { useState, type ReactNode } from "react";
 
 /**
- * 存量折叠(§7)——默认只显示需要你关注的,库存一律藏在**一次交互之外**。
- * 计数只出现在这个展开按钮的标签里(§7 明示的写法:"全部项目(N)→"),不铺在首屏。
+ * Inventory collapse: by default only what needs attention shows,
+ * inventory is always one interaction away. The count appears only in
+ * this expand button's own label, never spread across the first screen.
  */
 export function StockExpander({
   label,
