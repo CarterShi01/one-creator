@@ -1,10 +1,15 @@
-"""brain-mcp · oc_store 底座的红绿例(ADR 0097 · W0)。
+"""brain-mcp · pass/fail cases for the oc_store foundation.
 
-守四件事:
-  ① 建库/建表幂等,重连不重复建;
-  ② PRAGMA 真的生效(WAL / foreign_keys / busy_timeout)—— 设了没生效是最静默的一种失败;
-  ③ `BEGIN IMMEDIATE` 事务出异常时**回滚**,不留半截数据;
-  ④ 生产路径必须来自 Storage，`OC_DB_PATH` 只作为显式隔离测试 pin。
+Guards four things:
+  1. creating the database/tables is idempotent -- reconnecting never
+     re-creates them;
+  2. PRAGMAs actually take effect (WAL / foreign_keys / busy_timeout) --
+     setting one that silently doesn't apply is the quietest possible
+     failure;
+  3. a `BEGIN IMMEDIATE` transaction **rolls back** on exception, leaving no
+     half-written data behind;
+  4. the production path must come from Storage; `OC_DB_PATH` exists only as
+     an explicit pin for isolated tests.
 """
 import os
 import shutil
@@ -30,7 +35,7 @@ _TMP = tempfile.mkdtemp(prefix="oc-store-selftest-")
 _saved = {k: os.environ.get(k) for k in ("OC_DB_PATH",)}
 
 try:
-    # ── ① 建库 / 幂等 ────────────────────────────────────────────────────
+    # -- 1. create database / idempotency --
     db = os.path.join(_TMP, "a", "oc.db")
     os.environ["OC_DB_PATH"] = db
     S.reset_init_cache()
@@ -44,14 +49,14 @@ try:
         check("五张表都在", set(S.TABLES) <= names, sorted(names))
         check("空库计数全 0", set(S.table_counts(conn).values()) == {0}, S.table_counts(conn))
 
-    # 重连:migrate 不该再跑一遍(幂等 + 缓存);再次 migrate 也不能炸
+    # reconnect: migrate shouldn't run again (idempotent + cached); calling migrate again must not blow up either
     with S.connect_closing() as conn:
         check("重连仍是同一版本", S.schema_version(conn) == S.SCHEMA_VERSION)
         S.migrate(conn)
         S.migrate(conn)
         check("migrate 幂等(连跑两次不炸、计数不变)", set(S.table_counts(conn).values()) == {0})
 
-    # ── ② PRAGMA 真的生效 ───────────────────────────────────────────────
+    # -- 2. PRAGMAs actually take effect --
     with S.connect_closing() as conn:
         mode = conn.execute("PRAGMA journal_mode").fetchone()[0]
         check("journal_mode = wal", str(mode).lower() == "wal", mode)
@@ -62,7 +67,7 @@ try:
         sync = conn.execute("PRAGMA synchronous").fetchone()[0]
         check("synchronous = FULL(=2)", int(sync) == 2, sync)
 
-    # ── ③ 事务语义 ──────────────────────────────────────────────────────
+    # -- 3. transaction semantics --
     with S.connect_closing() as conn:
         with S.txn(conn):
             conn.execute("INSERT INTO session(id, updated_at, doc) VALUES (?,?,?)",
@@ -83,7 +88,7 @@ try:
               conn.execute("SELECT count(*) FROM session").fetchone()[0] == 1,
               conn.execute("SELECT count(*) FROM session").fetchone()[0])
 
-        # 唯一约束照常抛(不是被 txn 吞掉)
+        # the unique constraint still raises normally (not swallowed by the txn)
         raised = False
         try:
             with S.txn(conn):
@@ -93,7 +98,7 @@ try:
             raised = True
         check("唯一约束冲突照常抛", raised)
 
-    # ── ③b 跨线程:连接不共享,各开各的(brain-mcp 是多线程宿主)────────────
+    # -- 3b. cross-thread: connections aren't shared, each thread opens its own (brain-mcp is a multi-threaded host) --
     errors = []
 
     def worker(n):
@@ -115,7 +120,7 @@ try:
         check("并发 8 条全部落库",
               conn.execute("SELECT count(*) FROM session WHERE id LIKE 't%'").fetchone()[0] == 8)
 
-    # ── ④ 路径解析 ──────────────────────────────────────────────────────
+    # -- 4. path resolution --
     check("OC_DB_PATH 钉死路径", S.db_path() == os.path.abspath(db), S.db_path())
 
     del os.environ["OC_DB_PATH"]
@@ -126,7 +131,7 @@ try:
         raised = True
     check("未接 Storage 且无测试 pin → 响亮失败", raised)
 
-    # ── ⑤ 版本倒挂必须炸(回滚代码但没回滚库)────────────────────────────
+    # -- 5. a version rollback must blow up (code rolled back but database wasn't) --
     future = os.path.join(_TMP, "future.db")
     conn = sqlite3.connect(future)
     conn.execute("PRAGMA user_version=%d" % (S.SCHEMA_VERSION + 5))
