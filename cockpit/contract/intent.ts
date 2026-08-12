@@ -1,29 +1,30 @@
 /**
- * 意图契约 —— **权威在私域** `one-creator/dumper/intents.py`,本文件是它的 TS 镜像。
+ * The intent contract. The private side is the authority; this file is its TS
+ * mirror.
  *
- * ⚠️ 这里的每一条允许集都必须与 `intents.py` 逐字对齐。**不许在公网侧发明字段**:
- * 公网写的是提案,私域 `validate()` 是最后一道**构造式**校验 —— 它只把显式列出的字段
- * 构造进干净副本,公网多带的一律进不去、对不上的一律被拒。
+ * Every allowed set here must match the private side exactly. No field is
+ * ever invented on the public side: the public side writes a proposal, and
+ * the private side's constructive validator is the last check, building only
+ * explicitly listed fields into a clean copy — anything extra never gets in,
+ * anything that does not match is rejected.
  *
- * 曾经踩过(2026-07-26):公网侧自作主张用了 `op: append` + `path` + `payload`,
- * 而私域只认 `op: upsert` + `slug`/`scope` + `content`。结果是公网自测"全通"、
- * 私域一条也应用不了 —— **两侧各测各的,等于没测**。故本文件末尾附跨语言契约测试。
+ * This has broken once: the public side used its own shape while the private
+ * side expected a different one, so the public side's self-test passed while
+ * the private side applied nothing at all — each side tested only itself,
+ * which is the same as testing neither. A cross-language contract test is
+ * appended at the end of this file for that reason.
  *
- * 对应关系(intents.py,经 ADR 0071 扩面 · 0073 加 goal · 0076 加 area):
- *   TARGETS = ("memory", "team", "project", "goal", "area")   OPS = ("upsert",)   MAX_CONTENT = 20000
- *   REQUIRED = ("id", "target", "op")
- *   返回字段 = id · target · op · title · scope · slug · category · division · area · content · submitted_at
- *              (target=goal 时额外 horizon · success；target=area 时额外 standard · objects；
- *               target=project 时额外 goals)
+ * `exposure` is deliberately absent from this contract: it is a controller on
+ * data scope and a one-way door — what left cannot be recalled — changed only
+ * by the founder on the private side. A project created from the public side
+ * always lands private. The private side's constructive allowlist blocks it
+ * naturally; leaving it out here just avoids the illusion that it is settable.
  *
- * ★ `exposure` **刻意不在契约里**(ADR 0071 §4):它是数据 scope 的控制器且是单向门
- *   (已出境收不回),只能创始人在私域改。公网建的项目一律落 private。
- *   私域侧的构造式白名单天然挡住它 —— 这里不写只是不给错觉。
- *
- * ★ `budget` / `status` 同理且**更硬**(ADR 0073 裁决 D → 0076 搬到 area 身上):
- *   它们是 project-learner 被考核的分母 —— 指标不能被被测者修改(Goodhart)。
- *   不同的是:这两个字段在公网侧要**显式拒绝**而不是静默忽略 ——
- *   静默忽略会让用户以为改成功了。
+ * `budget`/`status` are the same, and stricter: they are the denominator the
+ * learner is measured against, and a metric must not be changeable by the
+ * party being measured. The difference is that these two must be rejected
+ * explicitly on the public side rather than silently ignored — a silent
+ * ignore would make a user believe the change succeeded.
  */
 
 export const INTENT_TARGETS = ["memory", "team", "project", "goal", "area"] as const;
@@ -36,66 +37,70 @@ export type IntentOp = (typeof INTENT_OPS)[number];
 export const MAX_CONTENT = 20000;
 
 /**
- * intents.py:SLUG_RE —— 首尾字母数字,中间只许 [a-z0-9._-],长度 ≤64。
+ * The slug pattern: alphanumeric at both ends, only [a-z0-9._-] in between,
+ * at most 64 characters.
  *
- * 这不是洁癖:slug 一路流到 `memory_tools.write(scope="project", slug=…)` →
- * Storage `project.memory` container。若边界不校验，`../../…` 会尝试逃逸项目空间，
- * 并写入会被后续注入提示词的攻击者可控内容。
+ * Not fastidiousness: a slug flows all the way to a memory write into a
+ * project's container. Without this boundary check, a path-traversal slug
+ * could escape the project's space and write attacker-controlled content that
+ * later gets injected into a prompt.
  */
 export const SLUG_RE = /^[a-z0-9](?:[a-z0-9._-]{0,62}[a-z0-9])?$/;
 
-/** 私域 `validate()` 产出的干净副本形状 = bus `cockpit/pending.json` 里每条的形状。 */
+/** The shape of the clean copy the private-side validator produces, matching
+ each entry in the pending queue. */
 export interface Intent {
   id: string;
   target: IntentTarget;
   op: IntentOp;
   title?: string | null;
   /**
-   * intents.py:
-   * · memory  → 只允许 "project"(公网回流不许写 global memory)
-   * · team    → 必须是 "resource" | "role"(ADR 0071 §五二:两个声明源)
-   * · project → 不看 scope
+   * memory allows only "project" (a public-side write may not target global
+   * memory); team must be "resource" | "role" (two declaration sources);
+   * project ignores scope.
    */
   scope: "project" | "resource" | "role";
   slug?: string | null;
-  /** project 专用:值域对账 project/core/labels.yaml,不合法即拒。 */
+  /** project only: domain checked against project's labels; illegal is rejected. */
   category?: string | null;
-  /** project 专用:值域对账 team/core/labels.yaml(组织树只有一棵)。 */
+  /** project only: domain checked against team's labels, since there is only
+  one org tree. */
   division?: string | null;
   /**
-   * project / goal 共用(ADR 0076):归属领域。**单值**,值域在 apply 侧对账
-   * `goal/core/areas.yaml` 的 active 闭集。新建项目/目标必填 —— 无主 = 注意力黑洞。
+   * Shared by project/goal: the owning area, single-valued, checked at apply
+   * time against the active areas closed set. Required on create — an
+   * unowned project or goal is an attention black hole.
    */
   area?: string | null;
   /**
-   * 语义随 target 变:
-   * · memory  → 记忆正文
-   * · project → description(唯一路由面,必填)
-   * · team    → 该条目的 YAML 映射体(不含 name;name 从 slug 来)
-   * · goal    → why(为什么值得占注意力,必填)
-   * · area    → why(这个域为什么值得占注意力 —— **永久理由**,不是这一季的)
+   * Meaning depends on target: memory's body; project's description (the
+   * sole routing surface, required); team's YAML mapping body (no name — that
+   * comes from the slug); goal's why (required); area's why (a permanent
+   * reason, not this season's).
    */
   content: string;
-  /** goal 专用:YYYY-Qn 或 YYYY-MM-DD。 */
+  /** goal only: YYYY-Qn or YYYY-MM-DD. */
   horizon?: string | null;
-  /** goal 专用:成功判据。 */
+  /** goal only: success criteria. */
   success?: string[] | null;
   /**
-   * area 专用:**什么算健康**。领域永不结束,所以它没有 success,只有维护标准
-   * (GTD/PARA 的 maintenance standard)。
+   * area only: what counts as healthy. An area never ends, so it has no
+   * success criteria, only a maintenance standard.
    */
   standard?: string | null;
-  /** area 专用:该域的一等对象名词。须大写开头的英文名词(`^[A-Z][A-Za-z]{1,30}$`)。 */
+  /** area only: this domain's first-class object nouns, capitalized English
+  words. */
   objects?: string[] | null;
-  /** project 专用:服务哪些目标(多对多、**可选**)。空 = 维护型项目,只挂领域。 */
+  /** project only: which goals it serves, many-to-many and optional; empty
+  means a maintenance project attached only to an area. */
   goals?: string[] | null;
   submitted_at?: string | null;
 }
 
 /**
- * 任何工具都不可写的字段 —— 公网侧收到它们要**显式 400**,不静默丢弃。
- * 它们都是**控制器,不是数据**:
- *   exposure —— 单向门(已出境收不回)
- *   budget / status —— Goodhart(指标不能被被测者修改)
+ * Fields no tool may write; the public side must reject them with an explicit
+ * 400, never silently drop them. Both are controllers, not data:
+ * `exposure` is a one-way door, `budget`/`status` are metrics that must not
+ * be changeable by the party being measured.
  */
 export const INTENT_READONLY_FIELDS = ["exposure", "budget", "status"] as const;
