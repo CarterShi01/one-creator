@@ -1,21 +1,34 @@
 #!/usr/bin/env python3
-"""brain-mcp · projects_sync — Storage Project registry → Hermes WebUI handles.
+"""brain-mcp · projects_sync -- Storage Project registry -> Hermes WebUI handles.
 
-把 Storage `project.registry` 物化成 WebUI 可选择的 workspace 句柄：
-  · 本地项目(remote=false):句柄 = local_workdir = 真 clone。存在→登记;缺失→响亮 warn(不自动 clone)。
-  · 远程项目(remote=true):句柄 = local_workdir = 【薄壳】。建空目录 + 写 .oc/project.yaml 指针(slug),
-    让它在 webui workspace 下拉里可选、可作为 chat 的项目 scope;真执行在远端(board 那条线)。
-句柄视图属于 Hermes Provider 原生 UI 状态，写入 Storage 纳管的
-`provider.hermes.home/webui`；Project record 与 squad 始终留在各自业务 store。
+Materializes Storage's `project.registry` into workspace handles the
+WebUI can select from:
+  - Local projects (remote=false): handle = local_workdir = the real
+    clone. If it exists, register it; if missing, warn loudly (never
+    auto-clone).
+  - Remote projects (remote=true): handle = local_workdir = a **thin
+    shell**. Creates an empty directory plus a `.oc/project.yaml`
+    pointer (the slug), so it's selectable in the webui workspace
+    dropdown and usable as a chat project scope; real execution happens
+    remotely (the board path).
+The handle view is Hermes Provider-native UI state, written into the
+Storage-managed `provider.hermes.home/webui`; Project records and squad
+data always stay in their own business stores.
 
-为什么要壳:webui chat 的项目上下文来自选中 workspace;远程项目本机没 repo,给个壳(指向中心记录)
-→ 远程项目也能在 chat 里被选中并经 Brain 解析 scope。壳是 handle，不是 repo 或真相源。
+Why a shell is needed: webui chat's project context comes from the
+selected workspace; a remote project has no local repo, so giving it a
+shell (pointing at the central record) lets it be selected in chat too
+and have its scope resolved through Brain. The shell is a handle, not a
+repo and not a source of truth.
 
-本适配器必须在同时可见 OC Storage root 与 Provider Home 的 Brain/admin 进程运行；
-Hermes Agent 容器只拿 Provider 子树，不负责跨 store 物化。
+This adapter must run inside a Brain/admin process that can see both
+the OC Storage root and the Provider Home; the Hermes Agent container
+only receives the Provider subtree and doesn't perform cross-store
+materialization.
   python3 brain-mcp/domains/project/projects_sync.py [--dry-run]
 
-依赖:projects_registry(同目录,stdlib-only)。无 pyyaml 依赖。
+Dependencies: projects_registry (same directory, stdlib-only). No
+pyyaml dependency.
 """
 import argparse
 import json
@@ -61,19 +74,19 @@ def _load_json(p, default):
         return default
 
 
-# ── sync:注册表 → 句柄(建壳)+ 全局 workspaces.json ─────────────────────────
+# -- sync: registry -> handles (creating shells) + the global workspaces.json --
 
 def _ensure_stub(handle, slug, dry=False):
-    """远程项目的薄壳:建目录 + .oc/project slug 锚(统一锚,ADR 0039)。返回 (action)。"""
+    """A thin shell for a remote project: creates the directory plus the .oc/project slug anchor (the unified anchor format). Returns (action)."""
     if dry:
         return "would-stub" if not os.path.isdir(handle) else "stub-exists"
     os.makedirs(os.path.join(handle, ".oc"), exist_ok=True)
-    # 统一 slug 锚 = .oc/project(一行 slug,project.py:_marker_slug 读这个);免 git、本地/远程同款。
+    # the unified slug anchor is .oc/project (one line, just the slug; project.py:_marker_slug reads this); no git needed, identical for local and remote.
     ptr = os.path.join(handle, ".oc", "project")
     if not os.path.isfile(ptr):
         with open(ptr, "w", encoding="utf-8") as f:
             f.write(f"# OC remote-project stub → Brain project.registry:{slug}\n{slug}\n")
-    # 一个可见的占位说明,免得有人以为是空 repo
+    # a visible placeholder note, so nobody mistakes this for an empty repo
     rm = os.path.join(handle, "REMOTE-PROJECT.md")
     if not os.path.isfile(rm):
         with open(rm, "w", encoding="utf-8") as f:
@@ -96,7 +109,7 @@ def sync(dry=False):
         is_remote = bool(rec.get("remote"))
         handle = rec.get("local_workdir") or os.path.join(ws_root, slug)
         handle = os.path.abspath(os.path.expanduser(handle))
-        # 把推导出的 handle 回写注册表(若原来没填)
+        # write the derived handle back into the registry (if it wasn't already set)
         if not rec.get("local_workdir") and not dry:
             reg.ensure(slug, local_workdir=handle)
 
@@ -108,16 +121,16 @@ def sync(dry=False):
                 report["local_ok"].append((slug, handle))
             else:
                 report["local_missing"].append((slug, handle))
-                continue  # 本地缺真 clone:不建壳、不登记(响亮但不阻塞)
+                continue  # local project missing its real clone: no shell, no registration (loud, but non-blocking)
         report["handles"].append({"path": handle, "name": slug})
 
-    # 合并进全局 workspaces.json:保留非项目入口(如 Home),项目句柄以注册表为准(按 path 去重)
+    # merges into the global workspaces.json: keeps non-project entries (like Home), project handles come from the registry (deduped by path)
     existing = _load_json(gw, [])
     handle_paths = {h["path"] for h in report["handles"]}
     merged = [w for w in existing
               if (w.get("path") or "").rstrip("/") not in
               {p.rstrip("/") for p in handle_paths}]
-    # 把 Home/workspace 根保留在最前(若原来有)
+    # keeps the Home/workspace root entry first (if it already existed)
     merged_paths = {(w.get("path") or "").rstrip("/") for w in merged}
     for h in report["handles"]:
         if h["path"].rstrip("/") not in merged_paths:
@@ -131,16 +144,22 @@ def sync(dry=False):
     return report
 
 
-# ── 统一物化器(ADR 0040 续):registry × squad → 全局 + per-profile scoped 视图 ──────
-# 取代旧 sync(只全局)+ 旧全员软链方案(无 scope、绝对软链跨容器断)。
-# 写 Provider 原生实文件，经受管 Provider Home bind 共享；条目中的 `/workspace/*` 由 WebUI 容器解析，
-# 故运行位置无关(host / brain-mcp 容器都行)。从 registry 重建(不 merge)→ 自动清非注册表残留。
+# -- the unified materializer: registry x squad -> a global view plus
+# per-profile scoped views --
+# Replaces the old sync (global only) plus the old all-members-symlink
+# scheme (no scoping, and absolute symlinks break across containers).
+# Writes real files native to the Provider, shared through the managed
+# Provider Home bind mount; the `/workspace/*` entries are resolved by
+# the WebUI container itself, so where this runs doesn't matter (host or
+# brain-mcp container both work). Rebuilt from the registry each time
+# (never merged) -> anything no longer in the registry is automatically
+# cleaned up.
 
-_NONPROJECT_NAMES = {"home"}   # 保留的非项目入口(Home = /workspace 根),给每个视图都带上
+_NONPROJECT_NAMES = {"home"}   # preserved non-project entry (Home = the /workspace root), included in every view
 
 
 def _enabled_profiles(slug):
-    """读 squad.yaml 的 enabled.profiles(stdlib-only mini 解析;缺文件/缺段 → [])。"""
+    """Reads squad.yaml's enabled.profiles (a minimal stdlib-only parser; missing file or missing section -> [])."""
     try:
         lines = open(reg.squad_path(slug), encoding="utf-8").read().splitlines()
     except OSError:
@@ -150,18 +169,18 @@ def _enabled_profiles(slug):
         s = ln.strip()
         if not s or s.startswith("#"):
             continue
-        if s.endswith(":"):                 # 裸 key(如 enabled: / profiles:)
+        if s.endswith(":"):                 # a bare key (e.g. enabled: / profiles:)
             in_profiles = (s[:-1].strip() == "profiles")
             continue
         if in_profiles and s.startswith("- "):
             out.append(s[2:].strip())
-        else:                               # 任何非列表项 → 退出 profiles 段
+        else:                               # anything that isn't a list item -> exits the profiles section
             in_profiles = False
     return out
 
 
 def _project_entries(dry=False):
-    """所有 registry 项目 → [{path,name,slug}](远程项目顺带建薄壳;不做存在性过滤 —— webui 容器自己过滤)。"""
+    """All registry projects -> [{path,name,slug}] (remote projects get their thin shell created along the way; no existence filtering here -- the webui container filters that itself)."""
     out = []
     for rec in reg.list_all():
         slug = rec.get("slug")
@@ -176,7 +195,7 @@ def _project_entries(dry=False):
 
 
 def _home_entries(projects):
-    """从现有全局文件里捞出要保留的非项目入口(Home),路径不与项目重叠。"""
+    """Pulls the non-project entries (Home) worth keeping out of the existing global file, filtering out any path that overlaps a project."""
     pset = {p["path"].rstrip("/") for p in projects}
     existing = _load_json(_global_workspaces_file(), [])
     return [w for w in existing
@@ -188,30 +207,33 @@ def _write_views(path, entries, dry):
     if dry:
         return
     os.makedirs(os.path.dirname(path), exist_ok=True)
-    if os.path.islink(path):                # 旧绝对软链 → 换实文件(根治跨容器 dangling)
+    if os.path.islink(path):                # an old absolute symlink -> replaced with a real file (fixes dangling links across containers for good)
         os.unlink(path)
     with open(path, "w", encoding="utf-8") as f:
         json.dump(entries, f, ensure_ascii=False, indent=2)
 
 
 def materialize_views(dry=False):
-    """统一物化:全局(default,全部项目)+ 每个 named profile 的 scoped 视图(= 它在 squad 里的项目)。
-    profile 看哪些项目 = 它被 enable 进哪些项目的 squad(项目粒度 scope 天然落出);Home 给每个视图兜底。"""
+    """Unified materialization: a global view (default, all projects) plus
+    a scoped view for each named profile (= the projects it appears in
+    via squad). Which projects a profile sees falls out naturally from
+    which project squads it's enabled in (project-granularity scoping
+    for free); Home is included as a fallback in every view."""
     projects = _project_entries(dry=dry)
     home = _home_entries(projects)
     report = {"global": len(home) + len(projects), "profiles": []}
 
-    # 1) 全局(default profile 读它)= Home + 全部项目(从 registry 重建)
+    # 1) global view (read by the default profile) = Home + every project (rebuilt from the registry)
     _write_views(_global_workspaces_file(),
                  home + [{"path": p["path"], "name": p["name"]} for p in projects], dry)
 
-    # 2) project→enabled profiles 反转 → profile→[projects]
+    # 2) invert project->enabled profiles into profile->[projects]
     prof2projs = {}
     for p in projects:
         for prof in _enabled_profiles(p["slug"]):
             prof2projs.setdefault(prof, []).append(p)
 
-    # 3) 每个 named profile 写自己的 scoped 视图(实文件,替换旧软链)
+    # 3) each named profile writes its own scoped view (real files, replacing the old symlinks)
     profiles_dir = os.path.join(_provider_home(), "profiles")
     try:
         names = sorted(d for d in os.listdir(profiles_dir)
