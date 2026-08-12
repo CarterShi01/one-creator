@@ -34,7 +34,13 @@ producer_workitem() {
   local project="$1" title="$2" objective="$3" autonomy="$4"
   local reqid="${5:-$(python3 -c 'import uuid;print(uuid.uuid4())')}"
   local allowed="${6:-$R_HAND_REF}" preferred="${7:-}"
-  local labels_json="${8:-{}}"
+  # `${8:-{}}` looks tempting but Bash parses the closing braces as
+  # "parameter expansion + one literal }" when $8 is set.  That turned every
+  # caller-supplied JSON object into invalid JSON and silently kept the low-risk
+  # defaults.  Keep the fallback outside parameter expansion so labels survive
+  # byte-for-byte.
+  local labels_json="${8-}"
+  [ -n "$labels_json" ] || labels_json='{}'
   python3 - "$project" "$title" "$objective" "$autonomy" "$reqid" "$allowed" "$preferred" "$labels_json" <<'PY'
 import json, subprocess, sys
 project, title, objective, autonomy, reqid, allowed_csv, preferred_csv, labels_json = sys.argv[1:9]

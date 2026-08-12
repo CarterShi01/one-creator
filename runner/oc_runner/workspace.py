@@ -73,6 +73,15 @@ class WorkspaceManager:
                 raise DriverUnavailable("source worktree is dirty; commit/stash or explicitly allow it")
         return top
 
+    def target_for(self, card):
+        """Return the deterministic managed path for one execution/Card."""
+        execution_id = _SAFE_ID.sub("_", str(card.get("execution_id") or "execution"))[:96]
+        card_id = _SAFE_ID.sub("_", str(card.get("id") or "card"))[:64]
+        target = os.path.join(self.root, "%s-%s" % (execution_id, card_id))
+        if not _within(target, self.root):
+            raise DriverUnavailable("workspace target escaped managed root")
+        return target
+
     def prepare(self, card, base_workdir):
         base = os.path.abspath(os.path.expanduser(base_workdir))
         top = self.preflight(base)
@@ -85,11 +94,7 @@ class WorkspaceManager:
         if prior_path and _within(prior_path, self.root) and os.path.isdir(prior_path):
             return Workspace(os.path.realpath(prior_path), top, "worktree", False)
 
-        execution_id = _SAFE_ID.sub("_", str(card.get("execution_id") or "execution"))[:96]
-        card_id = _SAFE_ID.sub("_", str(card.get("id") or "card"))[:64]
-        target = os.path.join(self.root, "%s-%s" % (execution_id, card_id))
-        if not _within(target, self.root):
-            raise DriverUnavailable("workspace target escaped managed root")
+        target = self.target_for(card)
         os.makedirs(self.root, mode=0o700, exist_ok=True)
         if os.path.exists(target):
             raise DriverUnavailable("workspace path exists but is not a recoverable checkpoint:%s" % target)

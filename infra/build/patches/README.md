@@ -44,10 +44,14 @@ Hermes dispatcher 代持外部 Hand run；后者曾向 Hermes profile 下发
 `kanban.routing_scope`。两者都依赖 Hermes 的 Card/DAG authority，与当前
 Brain Execution + Backlog 单一 authority 冲突。
 
-当前保留一枚窄 patch：`0001-api-server-run-interactions.patch`。它只补 Hermes
-API Server `/v1/runs` 已有原语的 HTTP 适配：per-run toolset 收窄、原生 approval
-字段、原生 clarify queue、`AIAgent.steer()` 与同 agent 的 follow-up queue；不新增
-业务 authority，也不自造 HITL 状态机。Cockpit/Runner 仍只能经 Brain 业务面。
+当前 Runner 使用两个小型 Hermes Agent overlay，按文件名顺序应用：
 
-任何后续 overlay 都必须与 Hermes 的两个身份（平级 Hand + Resident Agent Provider）
-相容，且不得重开 Kanban/dispatcher/bridge 或者绕过 Brain 业务写入门。
+- `0001-api-server-run-interactions.patch`：让 `/v1/runs` 的工具集请求只能在
+  `api_server` 平台上限内缩窄，并补齐原生 approval/clarify、steer 与同 agent
+  follow-up queue 的 HTTP 适配。
+- `0002-api-server-per-run-workspaces.patch`：拒绝 Gateway 不可见的 workspace，
+  并把每次执行的受管 worktree 同时绑定给 terminal、file tools 与路径提示器。
+
+两者只扩展 Hermes 的 Resident Agent Provider 身份，不重开 Kanban/dispatcher/
+bridge，也不绕过 Brain 业务写入门。补丁基于 `0001` → `0002` 的顺序生成；
+`infra/infra-ops/up.sh` 会按 glob 的词法顺序幂等应用。

@@ -51,3 +51,21 @@ for c in d.get('cards',[]):
     observe_cancel "$id" "$board" "$reason" >/dev/null 2>&1 || true
   done <<<"$ids"
 }
+
+# host_workspace_path <execution receipt path> — Gateway runs in a container,
+# so its `/home/hermes/.oc/...` receipt must be mapped back through the exact
+# live Runner mount before host-side evidence checks.  Other Drivers already
+# return host paths unchanged.
+host_workspace_path() {
+  local path="$1"
+  case "$path" in
+    /home/hermes/.oc/*)
+      local source
+      source="$(docker inspect oc-runner-hermes --format \
+        '{{range .Mounts}}{{if eq .Destination "/home/hermes/.oc"}}{{.Source}}{{end}}{{end}}' \
+        2>/dev/null)"
+      [ -n "$source" ] && { printf '%s/%s\n' "$source" "${path#/home/hermes/.oc/}"; return; }
+      ;;
+  esac
+  printf '%s\n' "$path"
+}

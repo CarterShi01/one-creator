@@ -117,6 +117,7 @@ import json,sys
 h=(json.load(sys.stdin).get('execution') or {}).get('external_handle') or {}
 print(h.get('workspace',''))
 " 2>/dev/null)"
+  WORKSPACES[$i]="$(host_workspace_path "${WORKSPACES[$i]}")"
 done
 
 CLAUDE_MARKER=0; HERMES_MARKER=0; CODEX_MARKER=0

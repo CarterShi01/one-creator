@@ -45,19 +45,17 @@ COUNT1="$(echo "$CLAIM1" | python3 -c "import json,sys; print(json.load(sys.stdi
 a "★ limit=1 时同项目两张 ready 卡只给 1 张(串行记账的 Brain 端半边)" bash -c "[ '$COUNT1' = '1' ]"
 
 echo "▶ R7b —— 结构性验证:workspace 路径互相独立、按 execution_id 派生"
-# 直接问一次真实生产的 execution 记录,取任意一条历史 terminal execution 的 workspace 路径
-# 结构,确认路径确实按 execution_id 派生(不是固定共享路径)。
-WS_SAMPLE="$(mcp_orch work_executions '{"runner_id":"core-codex-login-01","limit":5}' 2>/dev/null \
-  | python3 -c "
-import json,sys
-d=json.load(sys.stdin)
-for e in d.get('executions',[]):
-    ws=(e.get('external_handle') or {}).get('workspace','')
-    eid=e.get('execution_id','')
-    if ws and eid:
-        print(1 if eid in ws else 0, ws)
-        break
-" 2>/dev/null)"
+# `work_executions` 有意只列 active/recoverable execution；拿历史 terminal 当样本会
+# 合法返回空。直接调用同一份 WorkspaceManager 路径编译器，钉住两个 execution id
+# 不会落到同一目录；F3.2 再用三个真实 Driver 验证运行态确实产生三条不同路径。
+WS_SAMPLE="$(PYTHONPATH="$REPO_DIR/runner" python3 - <<'PY'
+from oc_runner.workspace import WorkspaceManager
+m = WorkspaceManager({'workspace': {'root': '/tmp/oc-e2e-workspaces'}})
+a = m.target_for({'execution_id': 'exec_r7_a', 'id': 'TASK-2'})
+b = m.target_for({'execution_id': 'exec_r7_b', 'id': 'TASK-2'})
+print(1 if a != b and 'exec_r7_a' in a and 'exec_r7_b' in b else 0, a, b)
+PY
+)"
 WS_OK="$(echo "$WS_SAMPLE" | awk '{print $1}')"
 echo "  样本:$WS_SAMPLE"
 a "★★ workspace 路径确实按 execution_id 派生(隔离机制结构性成立,不是共享目录)" \

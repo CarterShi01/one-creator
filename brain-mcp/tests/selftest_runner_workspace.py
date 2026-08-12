@@ -45,6 +45,11 @@ def main():
         cfg = {"workspace": {"isolation": "worktree", "root": managed}}
         manager = WorkspaceManager(cfg)
         card = {"id": "t/unsafe", "execution_id": "exec_1"}
+        target_1 = manager.target_for(card)
+        target_2 = manager.target_for({"id": "t/unsafe", "execution_id": "exec_2"})
+        check("execution_id 派生不同 workspace 路径",
+              target_1 != target_2 and "exec_1" in target_1 and "exec_2" in target_2,
+              (target_1, target_2))
         ws = manager.prepare(card, repo)
         check("每卡创建受管 detached worktree", ws.created and ws.path.startswith(managed)
               and os.path.isfile(os.path.join(ws.path, "README")), ws)

@@ -294,7 +294,8 @@ def main():
           "--approve-for-me" in codex_review_command
           and "--sandbox" not in codex_review_command)
     check("Claude lane只调用print stream-json接口且不操作TUI",
-          claude_command[:4] == ["claude", "-p", "--output-format", "stream-json"]
+          claude_command[:5] == ["claude", "-p", "do it", "--output-format", "stream-json"]
+          and claude_command.index("do it") < claude_command.index("--allowedTools")
           and "--permission-mode" in claude_command)
     read_policy = {"version": 1, "filesystem": "read-only", "shell": False,
                    "network": False, "derived_from": {
@@ -359,6 +360,7 @@ def main():
           and PROCESS._event_text("codex", {"type": "item.completed", "item": {
               "type": "agent_message", "text": "done"}}) == "done"
           and PROCESS._terminal("codex", {"type": "turn.completed"}) == "done"
+          and PROCESS._terminal("codex", {}, returncode=0) is None
           and PROCESS._terminal("claude-code", {"type": "result",
                                                  "permission_denials": [{}]}) == "blocked")
     old_anthropic, old_openai = os.environ.get("ANTHROPIC_API_KEY"), os.environ.get("OPENAI_API_KEY")

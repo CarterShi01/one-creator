@@ -1,0 +1,190 @@
+diff --git a/gateway/platforms/api_server.py b/gateway/platforms/api_server.py
+index 91adf43faf..f419073e7a 100644
+--- a/gateway/platforms/api_server.py
++++ b/gateway/platforms/api_server.py
+@@ -983,6 +983,7 @@ class APIServerAdapter(BasePlatformAdapter):
+         tool_complete_callback=None,
+         gateway_session_key: Optional[str] = None,
+         enabled_toolsets_override: Optional[List[str]] = None,
++        working_dir_override: Optional[str] = None,
+         clarify_callback=None,
+     ) -> Any:
+         """
+@@ -1040,6 +1041,10 @@ class APIServerAdapter(BasePlatformAdapter):
+             gateway_session_key=gateway_session_key,
+             clarify_callback=clarify_callback,
+         )
++        if working_dir_override:
++            from agent.subdirectory_hints import SubdirectoryHintTracker
++            agent._subdirectory_hints = SubdirectoryHintTracker(
++                working_dir=working_dir_override)
+         return agent
+ 
+     # ------------------------------------------------------------------
+@@ -3616,6 +3621,27 @@ class APIServerAdapter(BasePlatformAdapter):
+         if not user_message:
+             return web.json_response(_openai_error("No user message found in input"), status=400)
+ 
++        # A server-side run must not acknowledge a workspace it cannot use.
++        # Silently falling back to the Gateway process cwd defeats per-Card
++        # worktree isolation while leaving a misleading durable receipt.
++        run_workspace = None
++        if "workspace" in body and body.get("workspace") is not None:
++            raw_workspace = body.get("workspace")
++            if not isinstance(raw_workspace, str) or not raw_workspace.strip():
++                return web.json_response(
++                    _openai_error("'workspace' must be a non-empty absolute directory"),
++                    status=400,
++                )
++            candidate = Path(raw_workspace).expanduser()
++            if not candidate.is_absolute() or not candidate.is_dir():
++                return web.json_response(
++                    _openai_error(
++                        "Run workspace is unavailable on the Gateway host",
++                        code="workspace_unavailable"),
++                    status=400,
++                )
++            run_workspace = str(candidate.resolve())
++
+         # Per-run toolsets are a narrowing request under the configured
+         # api_server platform ceiling.  Previously /v1/runs accepted the field
+         # but silently ignored it, so Runner receipts claimed a policy that the
+@@ -3728,6 +3754,7 @@ class APIServerAdapter(BasePlatformAdapter):
+             session_id=session_id,
+             model=body.get("model", self._model_name),
+             toolsets=requested_toolsets,
++            workspace=run_workspace,
+         )
+ 
+         async def _run_and_close():
+@@ -3795,6 +3822,7 @@ class APIServerAdapter(BasePlatformAdapter):
+                     tool_progress_callback=event_cb,
+                     gateway_session_key=gateway_session_key,
+                     enabled_toolsets_override=requested_toolsets,
++                    working_dir_override=run_workspace,
+                     clarify_callback=_clarify_callback,
+                 )
+                 self._active_run_agents[run_id] = agent
+@@ -3836,11 +3864,18 @@ class APIServerAdapter(BasePlatformAdapter):
+                         set_current_session_key,
+                         unregister_gateway_notify,
+                     )
++                    from tools.terminal_tool import (
++                        clear_task_env_overrides,
++                        register_task_env_overrides,
++                    )
+ 
+                     effective_task_id = session_id or run_id
+                     approval_token = None
+                     session_tokens = []
+                     try:
++                        if run_workspace:
++                            register_task_env_overrides(
++                                effective_task_id, {"cwd": run_workspace})
+                         # Bind approval/session identity for this API run via
+                         # contextvars so concurrent runs do not share process
+                         # environment state.
+@@ -3894,6 +3929,8 @@ class APIServerAdapter(BasePlatformAdapter):
+                                     clear_session_vars(session_tokens)
+                                 except Exception:
+                                     pass
++                            if run_workspace:
++                                clear_task_env_overrides(effective_task_id)
+                     u = {
+                         "input_tokens": getattr(agent, "session_prompt_tokens", 0) or 0,
+                         "output_tokens": getattr(agent, "session_completion_tokens", 0) or 0,
+diff --git a/tests/gateway/test_api_server_runs.py b/tests/gateway/test_api_server_runs.py
+index 46c7eaefe2..1340ed169e 100644
+--- a/tests/gateway/test_api_server_runs.py
++++ b/tests/gateway/test_api_server_runs.py
+@@ -157,6 +157,19 @@ class TestStartRun:
+             resp = await cli.post("/v1/runs", json={"input": ""})
+         assert resp.status == 400
+ 
++    @pytest.mark.asyncio
++    async def test_start_rejects_unavailable_workspace_before_allocating(self, adapter, tmp_path):
++        app = _create_runs_app(adapter)
++        missing = tmp_path / "missing-worktree"
++        async with TestClient(TestServer(app)) as cli:
++            resp = await cli.post(
++                "/v1/runs", json={"input": "hello", "workspace": str(missing)})
++            data = await resp.json()
++        assert resp.status == 400
++        assert data["error"]["code"] == "workspace_unavailable"
++        assert adapter._run_streams == {}
++        assert adapter._run_statuses == {}
++
+     @pytest.mark.asyncio
+     async def test_start_invalid_history_does_not_allocate_run(self, adapter):
+         app = _create_runs_app(adapter)
+diff --git a/tests/gateway/test_api_server_toolset.py b/tests/gateway/test_api_server_toolset.py
+index 786f5c471e..1bad910e1a 100644
+--- a/tests/gateway/test_api_server_toolset.py
++++ b/tests/gateway/test_api_server_toolset.py
+@@ -82,9 +82,11 @@ class TestApiServerAdapterToolset:
+             mock_model.return_value = "test/model"
+             mock_agent_cls.return_value = MagicMock()
+ 
+-            adapter._create_agent(enabled_toolsets_override=["search"])
++            adapter._create_agent(enabled_toolsets_override=["search"],
++                                  working_dir_override="/tmp/worktree")
+ 
+             assert mock_agent_cls.call_args.kwargs["enabled_toolsets"] == ["search"]
++            assert str(mock_agent_cls.return_value._subdirectory_hints.working_dir) == "/tmp/worktree"
+ 
+     @patch("gateway.platforms.api_server.AIOHTTP_AVAILABLE", True)
+     def test_create_agent_reads_config_toolsets(self):
+diff --git a/tests/tools/test_file_tools_cwd_resolution.py b/tests/tools/test_file_tools_cwd_resolution.py
+index 6bb7c1bf37..c5eabdcf04 100644
+--- a/tests/tools/test_file_tools_cwd_resolution.py
++++ b/tests/tools/test_file_tools_cwd_resolution.py
+@@ -78,6 +78,20 @@ def test_live_tracking_cwd_wins_over_relative_terminal_cwd(_isolated_cwd, monkey
+     assert resolved == (workspace / "target.py")
+ 
+ 
++def test_registered_task_cwd_is_visible_before_terminal_env_exists(tmp_path, monkeypatch):
++    """Gateway workspace binding must cover file tools before terminal is used."""
++    from tools import terminal_tool
++
++    task_id = "api-run-workspace"
++    monkeypatch.setattr(terminal_tool, "_active_environments", {})
++    monkeypatch.setattr(terminal_tool, "_task_env_overrides", {})
++
++    terminal_tool.register_task_env_overrides(task_id, {"cwd": str(tmp_path)})
++
++    assert ft._get_live_tracking_cwd(task_id) == str(tmp_path)
++    assert ft._resolve_path_for_task("artifact.txt", task_id) == tmp_path / "artifact.txt"
++
++
+ def test_absolute_terminal_cwd_used_verbatim(_isolated_cwd, monkeypatch):
+     """An absolute TERMINAL_CWD is the resolution base (no live tracking)."""
+     workspace, decoy = _isolated_cwd
+@@ -194,4 +208,3 @@ def test_patch_reports_resolved_absolute_path(_isolated_cwd, monkeypatch):
+     assert "WORKSPACE_PATCHED" in (workspace / "target.py").read_text()
+     # And the decoy copy is untouched.
+     assert (decoy / "target.py").read_text() == "DECOY_ORIGINAL\n"
+-
+diff --git a/tools/file_tools.py b/tools/file_tools.py
+index 45186ae6cf..feeac572ac 100644
+--- a/tools/file_tools.py
++++ b/tools/file_tools.py
+@@ -103,13 +103,18 @@ def _get_live_tracking_cwd(task_id: str = "default") -> str | None:
+             return live_cwd
+ 
+     try:
+-        from tools.terminal_tool import _active_environments, _env_lock
++        from tools.terminal_tool import (
++            _active_environments, _env_lock, _task_env_overrides)
+ 
+         with _env_lock:
+             env = _active_environments.get(container_key) or _active_environments.get(task_id)
+             live_cwd = getattr(env, "cwd", None) if env is not None else None
+         if live_cwd:
+             return live_cwd
++        overrides = _task_env_overrides.get(container_key) or _task_env_overrides.get(task_id)
++        override_cwd = overrides.get("cwd") if isinstance(overrides, dict) else None
++        if override_cwd:
++            return str(override_cwd)
+     except Exception:
+         pass
+ 

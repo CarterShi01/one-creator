@@ -97,6 +97,10 @@ services:
       # HANDS' working medium (code repos, temp files) — a sibling OUTSIDE the
       # project, so notebook autocommit can never sweep provider/workspace state into OC Memory.
       - ${HANDS_WORKSPACE:-../../oc-hands-workspace}:/workspace
+      # Gateway executes Hermes Runner Cards server-side.  Share the exact
+      # per-execution worktree root so the accepted `workspace` receipt is a
+      # real path in both containers, never a silent fallback to /workspace.
+      - ${OC_RUNNER_HOME:-./oc-runner-home}/workspaces:/home/hermes/.oc/workspaces
       # one-creator 自身的 glue 源码,供 WebUI resident Agent/CC 开发(挂在顶层 /one-creator,
       # 不嵌套进 /workspace,避免在宿主 oc-hands-workspace 里造挂载点空目录)。
       # 只挂安全部分;★绝不挂 external/router(真实 key)、hermes-home(PAT+已另挂)、

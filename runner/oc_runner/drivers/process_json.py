@@ -113,7 +113,7 @@ def _terminal(vendor, event, returncode=None):
         if typ in {"turn.failed", "error"}:
             return "failed"
     if returncode is not None:
-        return "done" if returncode == 0 else "failed"
+        return None if returncode == 0 else "failed"
     return None
 
 
@@ -229,7 +229,12 @@ class ProcessJsonDriver:
         effective = receipt.get("effective") if isinstance(receipt, dict) else {}
         effective = effective if isinstance(effective, dict) else {}
         if self.vendor == "claude-code":
-            command = [binary, "-p", "--output-format", "stream-json", "--verbose",
+            # Claude's allowed/disallowedTools options are variadic.  A prompt
+            # appended after them is consumed as another tool name, leaving
+            # print mode with no input.  Bind the positional prompt immediately
+            # after ``-p`` before any variadic options.
+            command = [binary, "-p", prompt,
+                       "--output-format", "stream-json", "--verbose",
                        "--permission-mode", str(lane.get("permission_mode") or "dontAsk"),
                        "--no-chrome"]
             if lane.get("model"):
@@ -244,7 +249,6 @@ class ProcessJsonDriver:
                 command.extend(["--disallowedTools", ",".join(str(item) for item in disallowed)])
             if session_id:
                 command.extend(["--resume", session_id])
-            command.append(prompt)
             return command
 
         if session_id:
@@ -430,15 +434,22 @@ class ProcessJsonDriver:
                 self._stop(process)
 
         returncode = process.wait()
-        terminal = terminal or _terminal(self.vendor, {}, returncode=returncode)
+        # Both protocols promise a structured terminal event.  A wrapper can
+        # exit 0 after receiving SIGTERM even though the underlying turn never
+        # completed (observed with Codex's Node launcher).  Clean EOF without
+        # ``turn.completed``/Claude ``result`` is therefore a protocol failure,
+        # never evidence of successful work.
+        if terminal is None and returncode != 0:
+            terminal = "failed"
         text = "\n".join(item for item in final_text if item).strip()
         if terminal == "done":
             result = text.splitlines()[-1][:500] if text else "%s completed" % self.descriptor.name
             return {"sig": "done", "result": result, "summary": text[-4000:] or result,
                     "process_session_id": session_id, "runlog": log.path}
         return {"sig": "failed",
-                "reason": terminal_reason or "%s exited %s" % (
-                    self.descriptor.name, returncode),
+                "reason": terminal_reason or (
+                    "%s protocol EOF without terminal event (exit %s)" %
+                    (self.descriptor.name, returncode)),
                 "process_session_id": session_id, "runlog": log.path}
 
 
