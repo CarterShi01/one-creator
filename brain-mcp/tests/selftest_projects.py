@@ -1,16 +1,18 @@
 #!/usr/bin/env python3
-"""selftest:projects 注册表 + 中心项目记忆 + project.py 反查 + projects_sync 建壳。
+"""selftest: the projects registry + centralized project memory +
+project.py reverse lookup + projects_sync shell creation.
 
-全程使用显式隔离测试 pin，不碰真实 Storage 或 provider Home。
-本机独立可跑:python3 brain-mcp/tests/selftest_projects.py
+Uses explicit isolated test pins throughout; never touches real
+Storage or a provider Home. Runs standalone on this machine:
+python3 brain-mcp/tests/selftest_projects.py
 """
 import json
 import os
 import sys
 import tempfile
 
-sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))  # restructure: tests/ → brain-mcp 根(import _paths 解析)
-import _paths  # noqa: F401,E402  (restructure: 子目录入 sys.path)
+sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))  # restructure: tests/ -> brain-mcp root (resolves import _paths)
+import _paths  # noqa: F401,E402  (restructure: subdirectory added to sys.path)
 
 _fails = []
 
@@ -28,8 +30,8 @@ def main():
     os.environ["OC_CURATED_MEMORY_ROOT"] = os.path.join(tmp, "provider-memory")
     os.environ["HERMES_WEBUI_STATE_DIR"] = os.path.join(tmp, "webui")
     os.environ["OC_WORKSPACE_ROOT"] = os.path.join(tmp, "workspace")
-    os.environ["HERMES_HOME"] = tmp   # 显式 provider test pin(materialize 写 profiles)
-    # ADR 0069:声明层也得隔离 —— 否则 list_all() 会把真 repo 的 project/.gen 并进来。
+    os.environ["HERMES_HOME"] = tmp   # explicit provider test pin (materialize writes profiles here)
+    # The declaration layer also needs isolation -- otherwise list_all() would merge in the real repo's project/.gen.
     os.environ["OC_PROJECT_DECL"] = os.path.join(tmp, "projects.v1.json")
     os.makedirs(os.environ["OC_WORKSPACE_ROOT"], exist_ok=True)
 
@@ -39,7 +41,7 @@ def main():
     import projects_sync as sync
     mem.register_projects(root=reg.root, list_all=reg.list_all)
 
-    # ── 1. 注册表 write/read/ensure/list/反查 ──────────────────────────────
+    # -- 1. registry write/read/ensure/list/reverse-lookup --------------------------
     missing_monge = os.path.join(tmp, "missing-workspace", "monge-ai")
     reg.write("monge-ai", {"slug": "monge-ai", "local_workdir": missing_monge,
                            "remote": False})
@@ -54,7 +56,7 @@ def main():
     rr = reg.read("mogo-remote")
     check("registry remote=true 解析为布尔", rr.get("remote") is True, rr.get("remote"))
 
-    # ensure 幂等:不覆盖既有 board,补缺失 note
+    # ensure is idempotent: never overwrites an existing board, only fills in a missing note
     reg.ensure("monge-ai", board="SHOULD-NOT-OVERWRITE", note="added")
     r2 = reg.read("monge-ai")
     check("ensure 不覆盖既有键(board)", r2.get("board") == "monge-ai", r2.get("board"))
@@ -68,7 +70,7 @@ def main():
     check("slug_for_workdir 未注册 → None", reg.slug_for_workdir("/nope/x") is None,
           reg.slug_for_workdir("/nope/x"))
 
-    # ── 1b. 声明层合并读(ADR 0069)───────────────────────────────
+    # -- 1b. declaration-layer merged read --------------------------
     check("无声明文件 → declarations() 静默降级为 {}", reg.declarations() == {}, reg.declarations())
 
     json.dump({"schema_version": 1, "projects": [
@@ -95,14 +97,14 @@ def main():
     check("声明-only 条目带声明字段、无本地句柄",
           donly.get("exposure") == "public" and not donly.get("local_workdir"), donly)
 
-    # ★ 单向下行:声明字段绝不回灌 project.yaml(否则两层各採一份 = 漂移复发)
+    # * One-way downstream flow: declared fields never flow back into project.yaml (otherwise both layers would each end up with their own copy, and drift would recur)
     reg.ensure("monge-ai", note="roundtrip")
     raw = open(reg.yaml_path("monge-ai"), encoding="utf-8").read()
     check("ensure 后 project.yaml 不含声明字段(title/category/description/exposure)",
           all(k not in raw for k in ("title:", "category:", "description:", "exposure:")), raw)
     check("剥离后物化字段完好", ("local_workdir: %s" % missing_monge) in raw, raw)
 
-    # ── 2. 项目记忆落到中心 memory/<slug>/memory.md(不在 projects/)──────────
+    # -- 2. project memory lands under the central memory/<slug>/memory.md (not under projects/) --------------------------
     mp = mem._project_file("monge-ai")
     check("项目记忆路径 = memory/<slug>/memory.md", mp.endswith("/memory/monge-ai/memory.md"), mp)
     check("项目记忆不在 projects/ 下", "/projects/" not in mp, mp)
@@ -118,21 +120,21 @@ def main():
     check("list_ 经 registry 列项目(含 remote 标志)",
           any(p["slug"] == "mogo-remote" and p["remote"] for p in lst["projects"]), lst["projects"])
 
-    # ── 3. project.slug_from_path 注册表反查优先(胜过 basename)────────────
-    # 一个真实临时目录,basename 与注册表 slug 故意不同 → 反查应胜出
+    # -- 3. project.slug_from_path prefers the registry reverse-lookup (over basename) --------------------------
+    # A real temp directory whose basename deliberately differs from the registry slug -> the reverse lookup should win
     weird = os.path.join(tmp, "weird-dir-name")
     os.makedirs(weird, exist_ok=True)
     reg.write("canonical-proj", {"slug": "canonical-proj", "local_workdir": weird, "remote": False})
     got = P.slug_from_path(weird)
     check("slug_from_path 注册表反查胜过 basename", got == "canonical-proj", got)
-    # 未注册目录 → 回退 basename
+    # Unregistered directory -> falls back to basename
     plain = os.path.join(tmp, "plain-proj")
     os.makedirs(plain, exist_ok=True)
     check("slug_from_path 未注册 → basename 兜底", P.slug_from_path(plain) == "plain-proj",
           P.slug_from_path(plain))
 
-    # ── 4. projects_sync:建壳 + 写 Provider 原生 workspaces.json ────────────
-    # 造一个现有 workspaces.json，验证非项目 Home 入口被保留。
+    # -- 4. projects_sync: create shells + write the Provider's native workspaces.json --------------------------
+    # Construct a pre-existing workspaces.json to verify non-project Home entries are preserved.
     gw = sync._global_workspaces_file()
     os.makedirs(os.path.dirname(gw), exist_ok=True)
     local_real = os.path.join(os.environ["OC_WORKSPACE_ROOT"], "idea-evl")
@@ -144,39 +146,42 @@ def main():
                            "remote": False})
 
     rep = sync.sync(dry=False)
-    # 远程项目 mogo-remote 应建出壳 + .oc 指针
+    # The remote project mogo-remote should get a shell + .oc pointer built for it
     stub = reg.read("mogo-remote")["local_workdir"]
     check("远程项目建出壳目录", os.path.isdir(stub), stub)
-    # ADR 0039:统一锚 = .oc/project(一行 slug),非旧 .oc/project.yaml
+    # The unified anchor is .oc/project (a single-line slug), not the old .oc/project.yaml
     anchor = os.path.join(stub, ".oc", "project")
     check("壳内有 .oc/project 锚", os.path.isfile(anchor), anchor)
     import project_scope as proj
     check("壳锚 slug 正确(project._marker_slug)", proj._marker_slug(stub) == "mogo-remote", proj._marker_slug(stub))
     check("壳内有 REMOTE-PROJECT.md 说明", os.path.isfile(os.path.join(stub, "REMOTE-PROJECT.md")), stub)
 
-    # 全局 workspaces.json:含 idea-evl(本地真目录)+ mogo-remote(壳),不含缺 clone 的
+    # The global workspaces.json includes idea-evl (a real local directory) + mogo-remote (a shell), but excludes anything missing its clone
     final = json.load(open(gw))
     paths = {w["path"]: w["name"] for w in final}
     check("workspaces 含本地真项目 idea-evl", local_real in paths, list(paths))
     check("workspaces 含远程壳 mogo-remote", stub in paths, list(paths))
-    # monge-ai 的 local_workdir 在临时环境不存在 → 应被 warn、不登记。
-    # 不能用 /workspace/monge-ai:核心容器里 /workspace 可能挂着真实项目,会让测试碰外部状态。
+    # monge-ai's local_workdir doesn't exist in the temp environment ->
+    # it should be warned about and not registered.
+    # Can't use /workspace/monge-ai: the core container's /workspace may
+    # have a real project mounted, which would let the test touch
+    # external state.
     check("本地缺 clone 的项目不登记(monge-ai)",
           missing_monge not in paths and ("monge-ai", missing_monge) in
           [(s, p) for s, p in rep["local_missing"]], rep["local_missing"])
 
-    # ── 5. materialize_views:registry × squad → 全局(全部)+ per-profile scoped(实文件)─────
+    # -- 5. materialize_views: registry x squad -> global (everything) + per-profile scoped (real files) --------------------------
     for pslug in ("one-creator", "idea-factory"):
         wd = os.path.join(os.environ["OC_WORKSPACE_ROOT"], pslug)
         os.makedirs(wd, exist_ok=True)
         reg.write(pslug, {"slug": pslug, "local_workdir": wd, "remote": False})
 
-    def _wsq(slug, profiles):   # 写 squad.yaml(enabled.profiles)
+    def _wsq(slug, profiles):   # write squad.yaml (enabled.profiles)
         p = reg.squad_path(slug)
         os.makedirs(os.path.dirname(p), exist_ok=True)
         open(p, "w").write("enabled:\n  profiles:\n" + "".join(f"  - {x}\n" for x in profiles))
-    _wsq("one-creator", ["team-builder"])         # 元角色进 one-creator
-    _wsq("idea-factory", ["ruthless-vc"])       # 项目级角色进 idea-factory
+    _wsq("one-creator", ["team-builder"])         # meta-role goes into one-creator
+    _wsq("idea-factory", ["ruthless-vc"])       # project-level role goes into idea-factory
 
     prof_dir = os.path.join(tmp, "profiles")
     for r in ("team-builder", "ruthless-vc", "security"):
