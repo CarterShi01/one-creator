@@ -1,21 +1,29 @@
 /**
- * Agent 中继契约 —— 座舱与后台 Hermes agent 之间的事件与控制面。
+ * The agent relay contract: the event and control plane between the cockpit
+ * and a backend Hermes agent.
  *
- * 总原则(`one-creator/docs/design/agent-relay.md` §0):**座舱只做页面导航与讲解;
- * 其余一切「问 OC / 让 OC 干活」经 MCP 路由到后台 Hermes** —— 后台拥有一切数据与
- * 全部工具(shell / 文件 / MCP / 子 agent),座舱只有一张 60s 缓存的 metadata 投影。
+ * The overarching principle: the cockpit only navigates pages and explains;
+ * everything else — asking or directing the system to act — routes through
+ * MCP to the backend, which holds all data and every tool (shell, files,
+ * MCP, sub-agents), while the cockpit only ever holds a 60-second-cached
+ * metadata projection.
  *
- * 链路:浏览器 ←SSE← panel ←MCP← brain-mcp ←HTTP /v1← Gateway:8643
+ * The path: browser via SSE to the panel, via MCP to the private side, via
+ * HTTP to the gateway.
  *
- * ★ **事件词汇原样透传,不发明第二套。** 下面的类型是上游 RFC
- * (`hermes-run-adapter-contract.md`)封套的 TypeScript 镜像,不是重新设计。
- * 上游加事件 → 这里 `unknown: true`,座舱看得见"有我不认识的东西",而不是静默变瞎。
+ * Event vocabulary is passed through unchanged, never a second invented
+ * set — the types below are a TypeScript mirror of the upstream RFC's own
+ * envelope, not a redesign. When upstream adds an event, it is marked
+ * unknown here, so the cockpit can see "there is something I don't
+ * recognize" rather than going silently blind.
  *
- * ⚠️ 契约字段不许在本仓单方面改。要改先回私域对齐 ——
- * 那边 `brain-mcp/domains/agent/gateway_events.py` 是构造式白名单,不 pick 就不存在。
+ * Contract fields must never be changed unilaterally in this repo — any
+ * change requires aligning with the private side first, where the
+ * corresponding module is a constructive allowlist: nothing exists there
+ * unless explicitly picked.
  */
 
-/** 上游 RFC §Event Families 的闭集。 */
+/** The closed set of event families from the upstream RFC. */
 export const AGENT_EVENT_TYPES = [
   "run.started", "status",
   "token.delta",
@@ -27,54 +35,60 @@ export const AGENT_EVENT_TYPES = [
   "title.updated",
   "usage.updated", "usage.final",
   "error", "done",
-  // ★ 实际部署的 Hermes Gateway 发的是**另一套名字**(核心机 2026-08-03 实测,见
-  //   `docs/handoff/2026-08-03-agent-relay-deploy/002-core-report.md` §A4)。
-  //   私域 `gateway_events.py::KNOWN_TYPES` 当时收了,**这边漏了** —— 后果是一条
-  //   完整的静默失明链:brain-mcp 认得它们(不打 `unknown`)→ panel 原样透传
-  //   → web 的 switch 没有对应 case → 正文落进 `default` 被**丢掉**,
-  //   而专门用来暴露"座舱变瞎"的 `unknownEvents` 因为没打标记恒为 0。
-  //   净效果:后台真跑完了,浏览器里答案区是空的。
-  //   闭集↔消费方的对齐现由 `selftest_agent_relay.py` §8 常驻守。
+  // the deployed gateway actually emits a different set of names than
+  // documented, observed in live testing. The private side's known-types
+  // set was updated at the time; this file's mirror was not — producing a
+  // complete silent-blindness chain: the private side recognized them and
+  // never marked them unknown, the panel passed them through unchanged, the
+  // frontend's switch had no matching case, the body fell into the default
+  // branch and was dropped, and the counter meant to expose "the cockpit
+  // went blind" stayed at zero because nothing was ever marked unknown. Net
+  // effect: the backend genuinely finished, and the browser's answer area
+  // stayed empty. The alignment between this closed set and its consumers
+  // is now guarded continuously by a selftest
   "message.delta", "reasoning.available",
   "run.completed", "run.failed", "run.cancelled", "run.canceled",
   "message.raw",
-  // 核心机 2026-08-04 T1 live probe 实测:Gateway 用这个名字表示工具完成。
+  // observed in a live probe: the gateway uses this name for tool completion
   "tool.completed",
 ] as const;
 
 export type AgentEventType = (typeof AGENT_EVENT_TYPES)[number];
 
-/** 上游 RFC §Reconnect Metadata 的闭集。`unknown` = 认不出,**不猜**。 */
+/** The closed set from the upstream RFC's reconnect metadata. unknown
+ means unrecognized, never guessed. */
 export const AGENT_RUN_STATUS = [
   "queued", "running", "awaiting_approval", "awaiting_clarify", "paused",
   "cancelling", "cancelled", "failed", "completed", "expired", "unknown",
-  // 部署的 Gateway 起 run 时回 `status: "started"`(同 §A4 实测)。
+  // the deployed gateway returns a started status when a run begins,
+  // per the same live testing
   "started",
 ] as const;
 
 export type AgentRunStatus = (typeof AGENT_RUN_STATUS)[number];
 
 /**
- * 一条 run 事件。
- *
- * `seq` per-run 单调,`event_id` 可当 cursor。**重放至少一次** ——
- * 消费方按 `run_id + seq` 去重(panel 与 web 各去一次)。
+ * One run event. `seq` is monotonic per run, and `event_id` can serve as a
+ * cursor. Delivery is at-least-once — consumers deduplicate by run_id plus
+ * seq, once in the panel and once in the frontend.
  */
 export interface AgentEvent {
   event_id: string | null;
   seq: number;
   run_id: string | null;
   session_id: string | null;
-  /** 已知 type 走闭集;未知 type 原样带回并置 `unknown`。 */
+  /** A known type uses the closed set; an unknown type is carried back
+  unchanged and marked unknown. */
   type: AgentEventType | string;
   created_at: number | null;
   terminal: boolean;
   payload: Record<string, unknown>;
-  /** 上游新增了座舱还不认识的事件 —— 标记而非丢弃。 */
+  /** Upstream added an event the cockpit does not yet recognize — marked, never dropped. */
   unknown?: true;
 }
 
-/** 重连元数据。断线后先拉它,再从 `last_event_id` 续。 */
+/** Reconnect metadata, fetched first after a disconnect, then resumed
+ from last_event_id. */
 export interface AgentRun {
   run_id: string | null;
   session_id: string | null;
@@ -87,43 +101,52 @@ export interface AgentRun {
 }
 
 /**
- * 审批选项。**刻意不含 `always`** —— 上游支持它,但它写的是跨会话持久 allowlist,
- * 一次点击永久放宽一台**有 shell 的 agent**。公网面上不可接受;同理不做 YOLO / skip-all。
- * 收窄在 panel 与 brain-mcp 各做一次(纵深)。
+ * Approval options, deliberately excluding an "always" choice: upstream
+ * supports it, but it writes a persistent cross-session allowlist,
+ * permanently loosening a shell-capable agent from a single click —
+ * unacceptable on the public side. The same reasoning excludes a
+ * blanket-approve option. The restriction is enforced twice, once on the
+ * panel and once on the private side, in depth.
  */
 export const AGENT_APPROVAL_CHOICES = ["once", "session", "deny"] as const;
 export type AgentApprovalChoice = (typeof AGENT_APPROVAL_CHOICES)[number];
 
-/** `steer` = 不打断,下一个工具边界注入;`queue` = 排到本轮之后。 */
+/** steer injects at the next tool boundary without interrupting; queue
+ waits until this turn finishes. */
 export const AGENT_MESSAGE_MODES = ["steer", "queue"] as const;
 export type AgentMessageMode = (typeof AGENT_MESSAGE_MODES)[number];
 
 /**
- * 起一次后台 run。
+ * Starts a backend run.
  *
- * ⚠️ ADR 0088 删掉了 `profile` / `model` / `provider` / `toolsets` ——
- * 它们曾是浏览器可自由指定的字符串,而 `consult.ts` 的铁律是
- * 「白名单是**常量**不是参数,绝不让人/模型自由指定 profile」。
- * 座舱永远只发一个常量 profile(`oc-cockpit`),换身份走构建期闭集的下拉。
+ * `profile`/`model`/`provider`/`toolsets` were removed — they used to be
+ * browser-supplied free strings, violating the rule elsewhere that an
+ * allowlist is a constant, never a parameter a person or a model can freely
+ * set. The cockpit always sends one constant profile; switching identity
+ * goes through a build-time closed-set dropdown instead.
  */
 export interface AgentRunStartRequest {
   message: string;
   session_id?: string;
-  /** 在哪个项目目录里干活 —— 这是**位置**,不是身份,故保留。 */
+  /** Which project directory to work in — a location, not an identity,
+  so this one stays. */
   workspace?: string;
 }
 
-/** SSE 帧。`kind` 让前端一眼分流,不必猜。 */
+/** An SSE frame; `kind` lets the frontend dispatch at a glance, never guessing. */
 export type AgentStreamFrame =
   | { kind: "events"; events: AgentEvent[]; cursor: string | null; status: AgentRunStatus | null }
   | { kind: "run"; run: AgentRun }
   /**
-   * 中继自身的失败(**不是** run 失败)。四种必须可区分 —— 糊成一个"出错了"
-   * 是这条链路最贵的错:没配 / key 空 / 网络不通 / run 失败,要的是四种不同动作。
+   * A failure of the relay itself, not a run failure. The four cases must
+   * stay distinguishable — collapsing them into one generic "error" is the
+   * most expensive mistake on this path: unconfigured, missing key,
+   * unreachable, and run failed each call for a different action.
    */
   | { kind: "relay-error"; code: string; message: string };
 
-/** 终态判定:任一 `terminal` 事件,或 status 落在终态闭集。 */
+/** Terminal detection: any terminal event, or a status landing in the
+ terminal closed set. */
 export const AGENT_TERMINAL_STATUS: readonly AgentRunStatus[] = [
   "cancelled", "failed", "completed", "expired",
 ];
