@@ -1,14 +1,18 @@
 #!/usr/bin/env python3
-"""gen-portal-view.py — 生成 webui Team 资源门户用的 portal.json(design/team-portal-ui.md)。
+"""Generate portal.json for the webui's Team resource portal.
 
-门户是 resource-centric:中心=资源,角色=消费者。前端**零绑定逻辑**——所有 selector/继承
-解析在 gen 期(Python 才有 roster_resolver 绑定引擎)跑完,产出扁平 portal.json 给前端只渲染。
-同 gen-roster-view.py 原则(避免声明↔现实漂移):webui 永不在 JS 复刻 v2 绑定。
+The portal is resource-centric: resources are the center, roles are consumers.
+The frontend has zero binding logic — every selector and inheritance resolution
+runs at generation time in Python, and the frontend only renders the flattened
+result. As with gen-roster-view: the webui never reimplements binding resolution
+in JS, avoiding declaration-vs-reality drift.
 
-P1 范围(资源库存):resources[](含反向依赖 consumers + health 徽章)· roles[] · marketplaces · stats。
-P2/P3 再加 matrix(资源×角色三态)· pipeline(真相源→手血缘)· planes。
+Resource inventory: resources[] (with reverse dependencies and health badges),
+roles[], marketplaces, stats. A later stage adds the resource×role matrix, the
+truth-source-to-hand pipeline lineage, and planes.
 
-跟 brain-mcp/team_tools 与 gen-roster-view 同源:都经 roster_resolver,座舱/webui/门户看同一份解析。
+Shares its source with brain-mcp's team tools and gen-roster-view: all three go
+through roster_resolver, so the cockpit, webui and portal see one resolution.
 """
 import json
 import os
@@ -18,7 +22,7 @@ import sys
 import yaml
 
 HERE = os.path.dirname(os.path.abspath(__file__))
-TEAM = HERE                                            # 向上找 team/(深度无关)
+TEAM = HERE                                            # walk up to team/, depth-independent
 while os.path.basename(TEAM) != "team" and TEAM != os.path.dirname(TEAM):
     TEAM = os.path.dirname(TEAM)
 for _s in ("model", "compile", "state"):
@@ -27,12 +31,13 @@ _REPO = os.path.dirname(TEAM)
 _DRAFTS = os.path.join(_REPO, "brain-mcp", "bridge", "sourcing")
 if os.path.isdir(_DRAFTS):
     sys.path.insert(0, _DRAFTS)
-import oc_paths  # noqa: E402  OC 母项目台账规范路径(单一真相源;ADR 0055:归 state/)
+import oc_paths  # noqa: E402  the single source for the ledger's canonical paths
 import roster_resolver as rres  # noqa: E402
 
 
 def _existing_runtime_field(name):
-    """运行态源不可达时保留上次投影。不可达不是已知为空。"""
+    """Keep the previous projection when a runtime source is unreachable. Unreachable is
+    not the same as known-empty."""
     path = os.path.join(TEAM, ".gen", "portal.json")
     try:
         data = json.load(open(path, encoding="utf-8"))
@@ -47,8 +52,10 @@ def _toks(s):
 
 
 def _usage_evidence(home, rel, skill):
-    """候选的使用证据(ADR 0056):读它所在 skills 树的原生 .usage.json → use+view 计数。
-    被自己角色用过 N 次的候选和从没被碰过的候选,评审权重完全不同。拿不到 → None(不显示)。"""
+    """A candidate's usage evidence: read its skill tree's native .usage.json for
+    use/view counts. A candidate used N times by its own role and one never touched
+    carry completely different review weight. Unavailable returns None, so it is
+    not shown."""
     if "/skills/" not in "/" + rel + "/":
         return None
     try:
@@ -63,8 +70,10 @@ def _usage_evidence(home, rel, skill):
 
 
 def _candidates(res_names):
-    """读候选台账(reflect 记的 Hermes 自学 skill)→ webui promote 评审用:描述/来源/近似已有/promote 命令。
-    门户只读;真正 promote 仍人工跑命令。台账 = projects/one-creator/.oc-candidates.json(见 oc_paths)。"""
+    """Read the candidate ledger — Hermes's self-learned skills — for the webui's
+    promote review: description, source, near-duplicate existing resources, and
+    the promote command. The portal is read-only; a real promote still runs the
+    command by hand."""
     home = oc_paths.resolve_hermes_home(TEAM)
     led = oc_paths.oc_ledger(".oc-candidates.json")
     if not os.path.isfile(led):
@@ -83,28 +92,29 @@ def _candidates(res_names):
         if os.path.isfile(smd):
             try:
                 txt = open(smd, encoding="utf-8").read()
-                content = txt[:4000]                      # 全文(点开看;门户读不到 hermes-home 故 gen 期嵌入)
+                content = txt[:4000]                      # embedded at generation time, since the portal cannot reach the source directly
                 if txt.startswith("---"):
                     fm = yaml.safe_load(txt.split("---", 2)[1]) or {}
                     desc = (fm.get("description") or "").strip()
             except Exception:  # noqa: BLE001
                 pass
-        # 近似已有(防重复 promote):资源中心有没有名字共享有意义 token 的
+        # near-duplicate existing resources, to prevent a redundant promote
         similar = sorted(n for n in res_names if n != skill and (_toks(skill) & _toks(n)))
         out.append({
             "role": role, "skill": skill, "path": rel, "desc": desc, "content": content,
             "learned_at": e.get("learned_at"), "note": e.get("note") or "",
             "exists": os.path.isfile(smd), "similar_declared": similar[:3],
-            "usage": _usage_evidence(home, rel, skill),   # 使用证据(ADR 0056;None=无数据)
+            "usage": _usage_evidence(home, rel, skill),   # usage evidence; None means no data
             "promote_cmd": f"python3 brain-mcp/offline/sourcing/promote-learned.py --role {role} --skill {skill}",
         })
     return out
 
 
 def _suggestions():
-    """读团队优化建议台账 → webui Health 视图浮现(候选 skill 的对偶;前端配套)。
-    ★台账由 team-builder 自己写★(它用 LLM 判断产建议,非机械生成器)—— 见 docs/design/team-suggestions.md。
-    台账 = projects/one-creator/.oc-suggestions.json(见 oc_paths,与 _candidates 同源解析)。门户只读。"""
+    """Read the team-optimization suggestions ledger for the webui's health view — the
+    counterpart to candidate skills. The ledger is written by team-builder itself,
+    using an LLM judgement to produce suggestions rather than a mechanical
+    generator. The portal is read-only."""
     led = oc_paths.oc_ledger(".oc-suggestions.json")
     if not os.path.isfile(led):
         return _existing_runtime_field("suggestions")
@@ -118,8 +128,8 @@ def _suggestions():
 
 
 def _drafts():
-    """统一 team resource draft 队列(/learn · reflux · team-builder · cockpit)。
-    读失败保留旧运行态字段;portal 是 review 投影,不是写入口。"""
+    """The unified team-resource draft queue. A read failure keeps the previous runtime
+    fields; the portal is a review projection, not a write entry point."""
     try:
         import team_drafts
         data = team_drafts.list_drafts(status="pending", include_legacy=True)
@@ -132,16 +142,17 @@ def build():
     roster = rres.load_roster(os.path.join(TEAM, "core", "roster.yaml"))
     reg = rres.load_resources()
     resources = reg.get("resources", []) or []
-    marketplaces = rres.plugin_marketplaces()   # ADR 0047:住 hands.yaml.claude-code(CC 专属)
+    marketplaces = rres.plugin_marketplaces()   # lives under hands.yaml, CC-specific
     roles = [r for r in roster.get("roles", []) or [] if isinstance(r, dict) and r.get("name")]
 
-    # ── 角色视图 + 每角色解析出的资源(经 selector/继承引擎)──
-    # 三态来源:direct=角色自己的 bind(name 级);inherited=组级 bindings 就近覆盖得到。
+    # ── Role view plus each role's resolved resources ───────────────────────
+    # Two sources: direct is the role's own bind; inherited comes from group
+    # bindings via nearest-wins.
     role_views, consumers, c_direct, c_inherit = [], {}, {}, {}
     for r in roles:
         rv = rres.role_view(r, roster)
         res = rres.resolve_resources(r, roster, reg)
-        direct = set()                                   # (kind,name) 来自角色 bind
+        direct = set()                                   # (kind,name) from the role's own bind
         for item in (r.get("bind") or []):
             for kind, nm in rres._as_refs(item, reg):
                 direct.add((kind, nm))
@@ -157,14 +168,14 @@ def build():
                 consumers.setdefault((kind, n), []).append(rv["name"])
                 (c_direct if (kind, n) in direct else c_inherit).setdefault((kind, n), []).append(rv["name"])
 
-    # ── 资源视图 + 反向依赖(consumers)+ health 徽章 ──
+    # ── Resource view, reverse dependencies (consumers), and health badges ───
     res_views = []
     for x in resources:
         name, kind = x.get("name"), x.get("kind")
         cons = sorted(consumers.get((kind, name), []))
-        does = (x.get("description") or "").strip()   # 读源字段(已改名 description);下游输出键 does 保留(webui 契约)
+        does = (x.get("description") or "").strip()   # the output key `does` is a legacy webui contract
         health = []
-        # 孤儿:可绑定类(skill/cc-plugin)无任何角色消费(toolset/cli 已非资源 kind)
+        # orphan: a bindable kind consumed by no role
         if kind in ("skill", "cc-plugin") and not cons:
             health.append("orphan")
         if not does:
@@ -175,11 +186,11 @@ def build():
             "license": x.get("license"), "source": meta.get("source"), "note": meta.get("note"),
             "category": x.get("category"), "endpoint": x.get("endpoint"),
             "consumers": cons, "consumer_count": len(cons), "health": health,
-            "consumers_direct": sorted(c_direct.get((kind, name), [])),       # L2 三态:role.bind
-            "consumers_inherited": sorted(c_inherit.get((kind, name), [])),   # L2 三态:组级 binding 继承
+            "consumers_direct": sorted(c_direct.get((kind, name), [])),       # from a role's direct bind
+            "consumers_inherited": sorted(c_inherit.get((kind, name), [])),   # inherited from group bindings
         })
 
-    # 描述完全相同(潜在重复)→ 标 dup
+    # identical descriptions flag a potential duplicate
     by_desc = {}
     for rv in res_views:
         if rv["does"]:
@@ -192,7 +203,7 @@ def build():
     from collections import Counter
     kinds = Counter(rv["kind"] for rv in res_views)
 
-    # ── L6 体检/治理:静态信号聚合(动态用量=0派工 需 live board,见 checkup --usage)──
+    # ── Checkup/governance: static signals only; usage needs a live board ────
     THIN = 28
     role_names = {rv["name"] for rv in role_views}
     res_names = {rv["name"] for rv in res_views}
@@ -205,7 +216,7 @@ def build():
         "thin_roles": thin_roles,
     }
 
-    # ── L5 面 & 生命周期(OC 策展结构;带存在性校验=诚实)──
+    # ── Curated planes and lifecycle, with an existence check ────────────────
     PLANES = [
         ("咨询 consult", "team-consult", "直接说话 / /do", "推荐 profile/架构/缺口(只读,必要时并进 /do)"),
         ("议事 discuss", "team-discuss", "/do <一句话>", "把议题当成一种活来表达,召集多角色辩论并收敛 memo"),
@@ -221,11 +232,11 @@ def build():
     lifecycle = [{"station": s, "tool": t, "tool_exists": (t in res_names) if t else None}
                  for (s, t) in LIFECYCLE]
 
-    # ── 候选 skill(Line B 自学的,待人工 promote;门户红点 + L6 评审)──
+    # ── Candidate skills, self-learned and awaiting promote ──────────────────
     candidates = _candidates(res_names)
-    # ── 团队优化建议(team-builder 定期体检自己写的台账,待创始人处理;候选 skill 的对偶)──
+    # ── Team-optimization suggestions, the counterpart to candidate skills ───
     suggestions = _suggestions()
-    # ── 统一资源 draft(/learn/cockpit/next 的共同 HITL 队列;兼容旧候选/建议)──
+    # ── The unified resource draft queue ──────────────────────────────────
     drafts = _drafts()
 
     stats = {
