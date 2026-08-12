@@ -1,22 +1,21 @@
 #!/usr/bin/env python3
-"""brain-mcp · usecases/appliers — M1b:pull bus 的 `cockpit` 分支 → 白名单校验 → 经既有写入路径应用 → 记 ack。
+"""brain-mcp - usecases/appliers: pulls the cockpit branch of the bus,
+validates against the allowlist, applies through the existing write
+paths, and records an acknowledgment.
 
-用法:
-    python3 brain-mcp/usecases/appliers.py --dry-run          # 只看会应用什么,不写
+Usage:
+    python3 brain-mcp/usecases/appliers.py --dry-run          # preview only, never writes
     python3 brain-mcp/usecases/appliers.py --selftest
-    python3 brain-mcp/usecases/appliers.py --bus <path>       # 真应用
+    python3 brain-mcp/usecases/appliers.py --bus <path>       # applies for real
 
-流向(ADR 0063):
+Flow: the public panel writes an intent to the bus; this script pulls it;
+it's validated against the allowlist; then applied through the existing
+write path; then recorded, so the next dump fills in the applied-intents
+field and the panel can show it as applied.
 
-    公网面板 ──写意图──▶ bus:cockpit/pending.json
-                            │ 本脚本 pull
-                            ▼
-                  白名单校验(ingress.py)──▶ 经【既有】写入路径应用
-                            │
-                            ▼
-                  记进 .state/applied.json ──▶ 下一轮 dump 填 applied_intents ──▶ 面板翻"已应用"
-
-**公网绝不直投真相源**:这里是唯一的落地点,而且只走既有写入路径,不自建第二条写通道。
+The public side never writes directly to the source of truth - this is
+the sole landing point, and it only ever goes through the existing write
+path, never a second write channel of its own.
 """
 import argparse
 import json
@@ -24,18 +23,21 @@ import os
 import subprocess
 import sys
 
-# 本文件可被**直接执行**(`--selftest`),那时只有自己所在目录在 sys.path
-# → 上溯找 brain-mcp 根 + import _paths。写法与 `offline/dispatch/oc-discuss.py` 同款(与目录深度无关;原参照的 bridge.py 已删)。
+# this file can be run directly, at which point only its own directory is
+# on sys.path, so it walks upward to find the brain-mcp root before
+# importing _paths - the same pattern used elsewhere, independent of
+# directory depth
 _R = os.path.dirname(os.path.abspath(__file__))
 while _R != os.path.dirname(_R) and not os.path.isfile(os.path.join(_R, "_paths.py")):
     _R = os.path.dirname(_R)
 if _R not in sys.path:
     sys.path.insert(0, _R)
-import _paths  # noqa: F401,E402 — brain-mcp 全子目录入 path
+import _paths  # noqa: F401,E402 — adds every brain-mcp subdirectory to the path
 
 import _repo  # noqa: E402
 import ingress  # noqa: E402
-import atomic_file  # noqa: E402 — ADR 0097 W6:原子写 + 跨进程锁,与 workitem_store 同一把工具
+import atomic_file  # noqa: E402 — atomic write plus a cross-process lock,
+# the same tool used elsewhere for store writes
 
 BRANCH = "cockpit"
 RELPATH = os.path.join("cockpit", "pending.json")
@@ -44,22 +46,30 @@ DEFAULT_BUS = os.path.join(os.path.dirname(_repo.REPO), "oc-work-bus")
 
 
 def _target_lock(path):
-    """公网并发写同一份声明文件时的互斥闸(ADR 0097 W6)。
+    """A mutual-exclusion gate for concurrent public writes to the same
+declaration file.
 
-    `_apply_project`/`_apply_team`/`_apply_goal`/`_apply_area` 都是"读旧值→算新值→
-    (可能还要跑校验脚本→回滚)才落盘",这段窗口暴露给并发请求:两个人几乎同时改
-    同一个 slug(或同一份共享声明文件),后写的会拿着一份已经过期的 `old`/`original`
-    覆盖前一个人刚落的字段 —— 不报错,只是静默丢更新。
+    Each applier reads the old value, computes the new one, possibly runs
+    a validation script and rolls back, then writes to disk - and that
+    window is exposed to concurrent requests: two people editing the same
+    slug (or the same shared declaration file) almost simultaneously means
+    the later write could hold a stale old/original value and overwrite
+    the fields the earlier one just landed, with no error, just a silent
+    lost update.
 
-    按**目标文件路径**分闸,不是全局一把锁:`_apply_project` 是逐 slug 各一个文件,
-    互不阻塞;`_apply_team`/`_apply_goal`/`_apply_area` 各自的声明文件是全 scope 共享的
-    一份,天然需要整体互斥。锁文件本身(`<path>.lock`)不进版本控制。
+    Gated per target file path, not one global lock: project writes are
+    one file per slug, never blocking each other; team/goal/area each
+    share one declaration file across the whole scope and naturally need
+    whole-file mutual exclusion. The lock file itself is never checked
+    into version control.
     """
     return atomic_file.file_lock(path + ".lock")
 
 
 def _git(bus, *args, check=True):
-    # 同 dump.py:bus 上的文件必须字节稳定,行尾转换不能随宿主 git 配置漂移。
+    # matches the same discipline used elsewhere: files on the bus must be
+    # byte-stable, and line-ending conversion must never drift with the
+    # host's own git configuration
     r = subprocess.run(["git", "-C", bus, "-c", "core.autocrlf=false", *args],
                        capture_output=True, text=True)
     if check and r.returncode != 0:
@@ -68,7 +78,8 @@ def _git(bus, *args, check=True):
 
 
 def fetch_pending(bus):
-    """从 bus 取回全量未确认意图。覆盖式分支 → 直接 reset 到远端,不留本地分叉。"""
+    """Fetches every unacknowledged intent from the bus. An overwrite branch —
+resets directly to the remote, never leaving a local fork."""
     _git(bus, "fetch", "-q", "origin", BRANCH)
     blob = _git(bus, "show", f"origin/{BRANCH}:{RELPATH.replace(os.sep, '/')}")
     doc = json.loads(blob or "{}")
@@ -83,23 +94,34 @@ def load_state():
 
 
 def save_state(st):
-    # ADR 0097 W6:原子写(temp+fsync+rename)。这个文件此前是裸截断写 ——
-    # 崩在 dump 中途会留下半截 JSON,下次 load_state() 直接 JSONDecodeError,
-    # 而它记的是「哪些意图已应用过」,读不出来的后果是重复应用或漏应用,不是空数据。
+    # atomic write (temp file, fsync, rename). This file used to be written
+    # with a bare truncating write - crashing mid-dump would leave half a
+    # JSON document, and the next load would hit a decode error outright.
+    # What this file records is which intents have already been applied,
+    # and failing to read it means reapplying or skipping intents, not
+    # just losing empty data
     atomic_file.write_text(STATE, json.dumps(st, ensure_ascii=False, indent=2) + "\n")
 
 
-# ── 应用:只走【既有】写入路径 ────────────────────────────────────────────────
+# apply: only through the existing write path
 def _require_known_slug(it):
-    """第二道:memory 写入时 slug 必须是**已存在**的项目。
+    """A second gate: a memory write's slug must name a project that already
+exists.
 
-    第一道在 `ingress.SLUG_RE`(挡路径穿越)—— 那是**安全边界**,永不放。
+    The first gate blocks path traversal - a security boundary, never
+    loosened.
 
-    ★ ADR 0071 重定义本道门的性质:它曾被写作「公网不许凭空建项目」—— 那是**功能限制**,
-    已被推翻(公网现在能经 `target=project` 意图建项目)。保留它的真正理由变成**顺序要求**:
-    先有项目再写记忆 —— 与私域完全一致(私域也是先 oc-init 再写 memory)。
-    不拿掉它是因为:memory 意图带一个不存在的 slug,绝大多数是**笔误**;默许它自动建项目
-    会种出一堆名字相近的垃圾项目(而建项目本身已经有显式意图了)。
+    This gate's own nature has been redefined: it used to be framed as
+    "the public side may not create a project out of thin air," a
+    functional limitation, since reversed - the public side can now
+    create a project through its own intent. What keeps this gate in
+    place now is an ordering requirement: a project must exist before
+    memory can be written to it, matching the private side exactly, where
+    a project is also initialized before memory is written. It stays
+    because a memory intent naming a nonexistent slug is almost always a
+    typo; silently auto-creating a project for it would seed a pile of
+    similarly-named junk projects, when project creation already has its
+    own explicit intent path.
     """
     slug = it.get("slug")
     if not slug:
@@ -112,16 +134,20 @@ def _require_known_slug(it):
             f"(同私域:先 oc-init 再写 memory)")
 
 
-# ── 公民层异常 → bus 契约 ────────────────────────────────────────────────────
+# citizen-layer exceptions to the bus contract.
 #
-# ★ 2026-08-10:四个 bus 适配器**都**需要这一步,所以它只写一次。
+# all four bus adapters need this step, so it's written once.
 #
-# G6 把实现搬进公民之后,拒绝从 `ingress.Rejected` 变成了 `CitizenError` /
-# `InvariantError` / `StoreError`。bus 的 apply 循环虽然 `except Exception` 兜得住
-# (不会崩),但 **`rejected` 台账里的理由会从"契约拒绝"退化成一个不透明的异常名** ——
-# 而那份台账正是给人看「这条意图为什么没应用」的。选测也按 `Rejected` 断言。
+# once the implementation moved into the citizen layer, a rejection
+# changed from a contract-level type to a citizen/invariant/store-level
+# one. The bus apply loop's broad exception catch still won't crash, but
+# the reason recorded in the rejected ledger would degrade from "contract
+# rejected" to an opaque exception name - and that ledger is exactly what
+# tells a person why an intent wasn't applied. The selftest asserts
+# against the contract-level type too.
 #
-# 谁漏了这一步就静默降级,所以**收成一个函数**,四个适配器一律经它。
+# missing this step degrades silently, so it's consolidated into one
+# function that all four adapters go through
 _CITIZEN_REJECTS = ("CitizenError", "InvariantError", "StoreError", "ConflictError")
 
 
@@ -134,24 +160,28 @@ def _as_rejected(call, *args, **kwargs):
         raise
 
 
-# ── project:公网建/改项目声明(ADR 0071)────────────────────────────
+# project: creating/editing a project declaration from the public side
 def _project_core_dir():
-    """Project 声明层目录 —— **转调公民的 store**,不自持第二份路径解析。
+    """The project declaration layer's directory - delegates to the citizen's
+own store rather than keeping a second path resolution.
 
-    ADR 0103 A2 之后 project 的 truth 归 `Project.__store__`,重定向与 fail-closed
-    开关都在那里(`OC_PROJECT_CORE` + `OC_ALLOW_DECL_OVERRIDE`)。
-    这里原本有一份同名环境变量、**不同放行开关**(`OC_ALLOW_PROJECT_CORE_OVERRIDE`)
-    的实现 —— 两套开关管同一个变量,是迁移期留下的错。收成一套。
+    Project's truth now belongs to its own store, with redirection and
+    fail-closed switches living there. This file used to keep its own
+    implementation with a similarly named environment variable but a
+    different override switch - two switches governing the same value, a
+    leftover mistake from the migration. Consolidated into one.
     """
     from project.model import Project
     return Project.__store__.path
 
 
 def _apply_project_intent(it):
-    """bus 意图 → `ProjectManager.project_upsert`。**不是第二份实现**,只是参数换形。
+    """Converts a bus intent into a project-upsert call. Not a second
+implementation, only a reshaping of parameters.
 
-    provenance 头经 contextvar 传 —— bus 路径有真实意图 id 与提交时间,
-    这一路要把它们带进文件头(MCP 路径没有,落缺省)。
+    Provenance headers travel through a context variable - the bus path
+    carries a real intent id and commit time, which need to reach the
+    file header; the MCP path has neither and falls back to defaults.
     """
     from project.model import PROVENANCE
     from project.manager import ProjectManager
@@ -167,56 +197,72 @@ def _apply_project_intent(it):
 
 
 def _apply_memory(it):
-    """经 `memory_tools.write()` —— 手回流学习用的同一条既有路径(ADR 0021 / learn_deposit 底层)。"""
+    """Goes through the same existing memory write path a hand uses to sync
+learnings back."""
     import memory_tools as M
     _require_known_slug(it)
     return M.write(it["content"], scope=it["scope"], slug=it.get("slug"), title=it.get("title"))
 
 
-# ── team:公网直接改团队声明(ADR 0071 §二,推翻 0064「只收推荐」)──────────────
-# 落点 = team/core/ 的两个声明源。与 project 同型:写 git 内的声明层,过既有 CI 闸,可 revert。
+# team: editing the team declaration directly from the public side,
+# reversing an earlier recommendation-only-intake decision.
+# lands in team's own two declaration sources. Same shape as project:
+# writes the declaration layer inside git, passes the existing CI gate,
+# and is revertible
 def _team_scopes():
-    """`scope` → (typed 写的操作名, 公民类)。
+    """Maps scope to a typed write's operation name and citizen class.
 
-    ★ ADR 0103 B4 · G6:这里原本是 `_TEAM_FILES`(scope → 文件路径 + 列表键),
-    因为旧实现要自己开文件做文本手术。现在落盘归 `Citizen.upsert`,
-    门面只需要知道**分派到哪个公民**,不该再自持一份路径解析
-    —— 那正是 lane-a 013 §2 说的「凡自己解析声明路径的地方,迁完都该转调
-    `<Citizen>.__store__.path`,别留第二份,它必然和 store 的重定向语义静默漂开」。
+    This used to be a table from scope to file path plus a list key,
+    since the old implementation opened the file itself and did textual
+    surgery. Persistence now belongs to the citizen's own upsert; this
+    facade only needs to know which citizen to dispatch to, and shouldn't
+    keep its own path resolution - anywhere that parses a declaration
+    path itself should be migrated to delegate to the citizen's own store
+    path, never keeping a second copy, since a second copy inevitably
+    drifts silently from the store's own redirection semantics.
     """
     from team.model import Resource, Role
     return {"role": ("role_upsert", Role), "resource": ("resource_upsert", Resource)}
 
 
-# ★ ADR 0103 B4 · G6:`_render_team_entry` / `_upsert_yaml_entry` 两个别名已删 ——
-# 本模块最后一个用它们的是 `_apply_team`,而它现在转调公民。
-# **落盘动作自此完全不在 appliers 里**,`declare_api` 的结构闸盯着这一点。
+# two helper aliases were removed once this module's last caller of them
+# switched to delegating to the citizen layer instead. Persistence no
+# longer happens in this module at all, a fact a separate structural gate
+# now guards
 
 
 
 
 
 def _apply_team(it):
-    """bus/MCP 意图 → `TeamManager` 的两个 typed 写。**不是第二份实现,只是参数换形。**
+    """Converts a bus/MCP intent into one of two typed writes on TeamManager.
+Not a second implementation, only a reshaping of parameters.
 
-    ★ ADR 0103 B4 · G6:通用五步(锁 · 读旧值 · 文本手术落盘 · revalidate ·
-    红则整文件回滚)已由 `Citizen.upsert` 承担,域规则住 `TeamManager` 的两个
-    `@write` 方法体。这里只剩**传输层**该做的三件事:
+    The generic five steps - lock, read the old value, write via textual
+    surgery, revalidate, and roll back the whole file on a red result -
+    are now handled by the citizen's own upsert; domain rules live inside
+    TeamManager's two write methods. What's left here is purely the
+    transport layer's job: mapping scope to which citizen to dispatch to
+    (the same one-mutation-two-targets dispatch, now explicit at the
+    facade layer rather than disguised as a typed parameter); converting
+    content's free-form YAML text into structured fields, since a typed
+    write doesn't accept raw text; and preserving every one of the old
+    path's entry validations (see below).
 
-      ① `scope` → 选哪个公民(这正是 008 §2 那个"一个 mutation 两个 target"
-         的分派,现在它明确地留在门面层,而不是假装成一个 typed 参数);
-      ② `content` 那段**自由 YAML 文本** → 结构化字段(typed 写不收文本);
-      ③ 把旧路的入口校验逐条保住(见下)。
+    The bus path and the MCP path still share this one implementation -
+    the original discipline is unchanged.
 
-    **bus 路径与 MCP 路径仍共用这一份** —— ADR 0071/0072 的原始纪律没变。
-
-    ⚠️ **一处有意的语义变化(不是漂移,记账在此)**:旧实现是**整条替换**
-    (`entry = yaml.safe_load(content)` 直接落盘),于是**局部更新会静默丢字段**
-    —— 改一句 description 就会把该角色的 `bind` 整列抹掉,那个角色随即失去全部能力。
-    新路走 `Citizen.upsert` 的**合并**语义("没给 = 保留旧值")。
-    同 lane-a 在 `_apply_project` 上的判定(checklist §4 坑 7):
-    **旧路的数据丢失不照抄。** 对等性证明 #2 因此在"body 含全部字段"的用例上逐字节相同,
-    在"局部 body"的用例上有意不同 —— 差异只会是"新路多保住了一个字段"。
+    One deliberate semantic change, recorded here rather than left as
+    silent drift: the old implementation replaced the entry wholesale,
+    parsing and writing the content directly, so a partial update would
+    silently drop fields - editing one description line would wipe out
+    that role's entire binding list, and the role would instantly lose
+    every capability. The new path uses the citizen's own merge semantics
+    (omitted means keep the existing value). Matching the same judgment
+    made for project: the old path's data loss is not something to
+    replicate. An equivalence test is therefore byte-identical for a
+    full-body case and deliberately different for a partial-body case -
+    the only difference being that the new path preserves one more field.
     """
     import yaml
     scope = it.get("scope")
@@ -240,32 +286,37 @@ def _apply_team(it):
     operation, cls = scopes[scope]
     unknown = sorted(set(entry) - set(cls.__fields__))
     if unknown:
-        # 旧路靠 validate_roster 的 additionalProperties:false 事后拦;这里提前说清楚是哪个键。
+        # the old path relied on a schema's additionalProperties:false
+        # catching this after the fact; this states which key is wrong up front
         raise ingress.Rejected(f"team {scope} 条目含未声明字段:{unknown}")
     result = _as_rejected(TeamManager().invoke, operation, name, **entry)
     return {"ok": True, "file": result["file"], "name": name, "scope": scope,
             "created": result["created"]}
 
 
-# ── goal / area:实现已迁至 `goal/manager.py`(ADR 0103 G6)───────────────────
+# goal/area: the implementation has moved to the domain's own manager.
 #
-# `_apply_goal`(96 行)与 `_apply_area`(82 行)整段删除:通用五步(锁 · 读旧值 ·
-# 文本手术落盘 · revalidate · 红则整文件回滚)现在由 `domain/citizen.py::Citizen.upsert`
-# 承担,域特有规则住 `GoalManager` 的两个 `@write` 方法体。
+# the old goal and area appliers, nearly 180 lines combined, were removed
+# entirely: the generic five steps are now handled by the citizen's own
+# upsert, and domain-specific rules live inside two write methods on the
+# goal manager.
 #
-# **bus 路径与 MCP 路径仍共用同一份实现** —— 那是 ADR 0071/0072 的原始纪律,
-# 这次只是把"同一份"从这里换到了公民自己身上。落盘字节由对等性证明 #2 守住
-# (六条用例 · goals.yaml/areas.yaml 逐字节相同)。
+# the bus path and the MCP path still share one implementation - the
+# original discipline, just relocated from here onto the citizen itself.
+# Byte-level output is guarded by an equivalence test across six cases,
+# byte-identical on both declaration files
 _GOAL_REL = os.path.join("goal", "core", "goals.yaml")
-_AREA_REL = os.path.join("goal", "core", "areas.yaml")   # 领域表(0076;两表并排住同一目录)
+_AREA_REL = os.path.join("goal", "core", "areas.yaml")   # the area table, sitting alongside the goal table in the same directory
 
 
 def _valid_areas():
-    """active 领域的 slug 闭集(ADR 0076)。领域层不在 → None,调用方降级为跳过。
+    """The closed set of active area slugs. Returns None when the area layer
+is unreachable, letting the caller degrade to skipping the check.
 
-    ⚠️ 留在这里是因为 **`_apply_project` 还要用它**(项目也归属领域)。
-    goal 自己的那份闭集现在是 `Area.keys(status="active")`。
-    project 迁到对象模型之后,这个函数随之消失。
+    Kept here because the project applier still needs it too, since a
+    project also belongs to an area. Goal's own closed set is now sourced
+    directly from the area citizen. This function disappears once project
+    migrates to the object model too.
     """
     import yaml
     p = os.path.join(_repo.REPO, _AREA_REL)
@@ -277,13 +328,15 @@ def _valid_areas():
 
 
 def _goal_manager():
-    """bus 路径的 goal 适配器。惰性 import —— 裸 host 上可能没有仓根在 path 里。"""
+    """The bus path's goal adapter. A lazy import, since a bare host may not
+have the repo root on its path."""
     from goal.manager import GoalManager
     return GoalManager()
 
 
 def _apply_goal_intent(it):
-    """bus 意图 → `GoalManager.goal_upsert`。**不是第二份实现**,只是参数换形。"""
+    """Converts a bus intent into a call to the goal manager's own upsert.
+Not a second implementation, only a reshaping of parameters."""
     from goal.model import Area
     area = it.get("area")
     resolved = Area.get(area) if area in Area.keys() else area
@@ -294,7 +347,7 @@ def _apply_goal_intent(it):
 
 
 def _apply_area_intent(it):
-    """bus 意图 → `GoalManager.area_upsert`。"""
+    """Converts a bus intent into a call to the goal manager's own area upsert."""
     return _as_rejected(
         _goal_manager().invoke,
         "area_upsert", slug=it["slug"], why=it["content"], title=it.get("title"),
@@ -314,10 +367,12 @@ def _area_rows():
 
 
 class _Rejected(tuple):
-    """自检里"该被拒"的异常集合。
+    """The set of exceptions a selftest treats as "correctly rejected."
 
-    bus 侧仍是 `ingress.Rejected`(入境安全边界),公民侧是 `CitizenError`
-    (领域规则)。两者都算"合法地拒绝了一次非法写入",自检不该在意是哪一个。
+    The bus side still raises its own ingress-rejection type, a security
+    boundary; the citizen side raises its own domain-rule type. Both
+    count as legitimately rejecting an invalid write, and a selftest
+    shouldn't care which one fired.
     """
 
     def __new__(cls):
@@ -336,11 +391,14 @@ APPLIERS = {"memory": _apply_memory, "team": _apply_team,
 def run(bus, dry_run=False):
     pending = fetch_pending(bus)
     passed, rejected = ingress.partition(pending)
-    # ADR 0097 W6:load→(应用)→save 整体互斥。本函数是批处理入口,正常只有一个
-    # cron 实例在跑,但调度器偶发重叠触发(同类事故 docs/TODO.md 里已经记过一次
-    # "cron 停摆又重叠"的教训)时,两个并发的 run() 会各自基于同一份 `already`
-    # 判断"要不要应用",都应用一遍不是灾难(APPLIERS 本身幂等),但**谁的 save_state
-    # 后写谁赢**会丢掉另一个的 rejected 记录 —— 那是静默的审计缺失,锁住即可避免。
+    # load-apply-save as a whole is mutually exclusive. This function is the
+    # batch entry point, normally with one cron instance running, but the
+    # scheduler has occasionally triggered overlapping runs before, a
+    # lesson already recorded once elsewhere. Two concurrent runs would
+    # each judge "should I apply this" from the same already-applied set;
+    # both applying is not a disaster since the appliers themselves are
+    # idempotent, but whichever save wins last would drop the other run's
+    # rejected records - a silent audit gap, avoided simply by locking
     with _target_lock(STATE):
         st = load_state()
         already = set(st.get("applied") or [])
@@ -360,7 +418,7 @@ def run(bus, dry_run=False):
 
         if not dry_run and (applied or failed):
             st["applied"] = sorted(already | set(applied))
-            st["rejected"] = (st.get("rejected") or [])[-200:] + failed   # 拒绝要留痕
+            st["rejected"] = (st.get("rejected") or [])[-200:] + failed   # rejections are always recorded
             save_state(st)
 
     return {"pending": len(pending), "passed": len(passed), "skipped_already": len(passed) - len(todo),
@@ -368,8 +426,10 @@ def run(bus, dry_run=False):
 
 
 def selftest_appliers():
-    """离线验证 APPLIERS **实际落地行为**(`ingress.selftest()` 只测校验,不测执行)。
-    用显式隔离测试 roots，不碰真实 Storage/Provider Home，测完还原环境变量。"""
+    """Offline verification of the appliers' actual landing behavior (a
+separate ingress selftest covers validation only, never execution).
+    Uses explicit, isolated test roots, never touching the real storage or
+    provider home, and restores environment variables when done."""
     import tempfile
     ok, fail = 0, []
 
@@ -396,20 +456,23 @@ def selftest_appliers():
             it_mem = {"id": "m-1", "target": "memory", "op": "upsert", "content": "selftest 内容",
                       "scope": "project", "slug": "selftest-proj", "title": None, "submitted_at": None}
             res_mem = _apply_memory(it_mem)
-            # 项目 Memory 使用显式测试根；生产由 Storage project.memory 定址。
+            # project memory uses an explicit test root; production is
+            # addressed by the storage layer's own project-memory location
             mem_path = os.path.join(tmp, "memory", res_mem["file"])
             chk("memory 落地写入(中心 Memory 空间)", os.path.isfile(mem_path)
                 and "selftest 内容" in open(mem_path, encoding="utf-8").read())
 
-            # ── ADR 0071:team 直接改声明源(替代旧的推荐台账)────────────────────
+            # team writes the declaration source directly, replacing an
+            # earlier recommendation-ledger design
             from team.model import Resource as _Res
             res_path = _Res.__store__.path
             res_before = open(res_path, encoding="utf-8").read()
             new_name = "selftest-pub-skill"
             it_team = {"id": "t-1", "target": "team", "op": "upsert", "scope": "resource",
                        "slug": new_name, "title": None,
-                       # tier:0 = 基础共享货架,validate_roster 的 E5 孤儿检查豁免它
-                       # (否则“无任何 binding give 它”即红 —— 那正是本闸要拦的一类)
+                       # tier 0 is the base shared shelf, exempt from the
+                       # orphan check, or having no binding at all would fail —
+                       # exactly the class of case this gate exists to catch
                        "content": ("labels: {kind: skill, hand: '*', project: '*', "
                                    "division: engineering, tier: 0}\n"
                                    "description: 自检用技能条目(公网提交)\n"),
@@ -431,7 +494,8 @@ def selftest_appliers():
                     open(res_path, encoding="utf-8").read().count(f"- name: {new_name}\n") == 1)
                 chk("描述被更新", "改过的描述" in open(res_path, encoding="utf-8").read())
 
-                # ★ 最要紧的一条:过不了 validate_roster 就整文件回滚,不留半成品
+                # the single most important case: a failed validation rolls
+                # back the whole file, never leaving a half-applied result
                 snapshot_txt = open(res_path, encoding="utf-8").read()
                 try:
                     _apply_team({**it_team, "id": "t-3", "slug": "selftest-bad-kind",
@@ -456,14 +520,14 @@ def selftest_appliers():
                         chk(why, True)
             finally:
                 with open(res_path, "w", encoding="utf-8") as f:
-                    f.write(res_before)              # 自检绝不留痕
+                    f.write(res_before)              # the selftest never leaves a trace
                 g = os.path.join(_repo.REPO, "team", "materialize",
                                  "compile", "views", "gen-roster-view.py")
                 if os.path.isfile(g):
                     subprocess.run([sys.executable, g], capture_output=True,
                                    text=True, timeout=120)
 
-            # ── ADR 0071:公网建项目(功能面对等)───────────────────────
+            # the public side can create a project, matching functional parity
             core = _project_core_dir()
             new_slug = "selftest-new-proj"
             new_path = os.path.join(core, f"{new_slug}.yaml")
@@ -472,7 +536,8 @@ def selftest_appliers():
             it_proj = {"id": "p-1", "target": "project", "op": "upsert", "slug": new_slug,
                        "title": "Selftest New", "category": "lab", "division": "engineering",
                        "scope": "project", "content": "公网提交的路由面",
-                       # ADR 0076 不变式 9:新建项目必须归属一个 active 领域(无主项目 = 注意力黑洞)
+                       # invariant: a new project must belong to an active
+                       # area — an unowned project is an attention black hole
                        "area": "amplifier",
                        "submitted_at": "2026-07-26T00:00:00"}
             try:
@@ -485,7 +550,8 @@ def selftest_appliers():
                     and doc["description"] == "公网提交的路由面")
                 chk("新建一律 private(公网不得自己出境)", doc["exposure"] == "private")
 
-                # ★ 单向门:私域翻 public 后,公网再改不得把它打回 private
+                # a one-way door: once the private side flips exposure to
+                # public, the public side must never be able to flip it back
                 doc["exposure"] = "public"
                 with open(new_path, "w", encoding="utf-8") as f:
                     _y.safe_dump(doc, f, allow_unicode=True, sort_keys=False)
@@ -508,7 +574,8 @@ def selftest_appliers():
                 except ingress.Rejected:
                     chk("非法 category 应拒", True)
 
-                # ADR 0076 不变式 9:无主项目在**入口**就被挡,不留到 CI 才红
+                # an unowned project is blocked right at the entry point,
+                # never left for CI to catch later
                 try:
                     _apply_project_intent({**it_proj, "id": "p-4", "slug": "selftest-orphan",
                                     "area": None})
@@ -540,10 +607,11 @@ def selftest_appliers():
                                              "compile", "views", "gen-projects-view.py")],
                                capture_output=True, text=True, timeout=60)
 
-            # ── ADR 0073:goal 是第三张声明表 ──────────────────────────────────
-            # 本组用例守两件**安全性质**,不是功能:
-            #   ① budget/status 任何工具不可写(Goodhart:指标不能被被测者修改)
-            #   ② 校验红 → 整文件**字节级**回滚,不留半成品
+            # goal is a third declaration table. This group of cases guards
+            # two security properties, not functionality: no tool may write
+            # budget/status (a metric must not be changeable by the party
+            # being measured), and a failed validation rolls back the
+            # whole file at the byte level, never leaving a half-applied result
             goals_path = os.path.join(_repo.REPO, _GOAL_REL)
             if os.path.isfile(goals_path):
                 goals_before = open(goals_path, encoding="utf-8").read()
@@ -554,26 +622,36 @@ def selftest_appliers():
                                                "title": "自检目标", "horizon": None,
                                                "success": None, "submitted_at": None})
                     chk("goal 新建落地", g_ok.get("ok") and g_ok.get("created"))
-                    # 0076:归属唯一 —— 没归属的目标算不进任何领域的份额,等于隐形
+                    # ownership must be singular — a goal with no area
+                    # counts toward no area's share at all, effectively invisible
                     chk("goal 归属领域落地(0076)", g_ok.get("area") == "amplifier")
                     try:
                         _apply_goal_intent({"id": "g-1b", "target": "goal", "op": "upsert",
                                             "slug": "selftest-goal-2",
-                                            # ⚠️ 这条理由必须**本身合格**(≥10 字),
-                                            #    否则这条断言会因为 why 太短而"通过",
-                                            #    而它声称验的是 area 不在闭集 —— 那是假绿。
+                                            # this reason string must itself
+                                            # be valid (long enough), or the
+                                            # assertion could pass simply
+                                            # because the why field was too
+                                            # short, while it claims to be
+                                            # testing an unrecognized area —
+                                            # a false green
                                             "content": "十个字以上的理由,用于让本条只因 area 被拒。",
                                             "area": "no-such-area"})
                         chk("goal 的 area 不在闭集应拒", False)
                     except _REJECTED:
                         chk("goal 的 area 不在闭集应拒", True)
 
-                    # ★ ADR 0103 改了这条断言的**形状**,没改它守的性质。
-                    #   旧模型:多带一个 budget/status 键 → applier 纵深防御 `raise`。
-                    #   新模型:`founder_only` 让这两个字段**在方法签名里根本不存在**,
-                    #   多带的键连接不上参数,写入时既有值原样保留。
-                    #   所以正确的断言从「应该抛」变成「值没被改动」—— 后者更强:
-                    #   它直接盯住我们真正在乎的东西(值),而不是抛不抛这个中间现象。
+                    # this assertion's shape changed without changing what
+                    # it guards. The old model raised in the applier as
+                    # defense in depth against an extra budget/status key;
+                    # the new model excludes those two fields from the
+                    # method signature entirely, so an extra key simply
+                    # has nowhere to bind, and the existing value is left
+                    # untouched on write. So the correct assertion changed
+                    # from "should raise" to "the value wasn't changed" —
+                    # the latter is stronger, since it targets what we
+                    # actually care about (the value) rather than an
+                    # intermediate symptom (whether it raised)
                     for k, bad in (("budget", 99), ("status", "done")):
                         _apply_goal_intent({"id": "g-2", "target": "goal", "op": "upsert",
                                             "slug": "selftest-goal",
@@ -582,8 +660,9 @@ def selftest_appliers():
                                    {})
                         chk(f"goal 的 {k} 任何工具不可写(值未被改动)", row.get(k) != bad)
 
-                    # 校验红 → 字节级回滚(horizon 格式非法,由 goal/model.py 的字段修饰拦下;
-                    #  原 goals.schema.json 已于 G8-2 删除)
+                    # a failed validation rolls back at the byte level (an
+                    # illegal horizon format is caught by the model's own
+                    # field decorator; the old schema file has since been removed)
                     pre = open(goals_path, encoding="utf-8").read()
                     try:
                         _apply_goal_intent({"id": "g-3", "target": "goal", "op": "upsert",
@@ -597,7 +676,7 @@ def selftest_appliers():
                             open(goals_path, encoding="utf-8").read() == pre)
                 finally:
                     with open(goals_path, "w", encoding="utf-8") as f:
-                        f.write(goals_before)          # 自检不留痕
+                        f.write(goals_before)          # the selftest leaves no trace
                     subprocess.run([sys.executable,
                                     os.path.join(_repo.REPO, "project", "materialize",
                                                  "compile", "views", "gen-projects-view.py")],
@@ -605,7 +684,8 @@ def selftest_appliers():
                 chk("goal 自检后 goals.yaml 字节级还原",
                     open(goals_path, encoding="utf-8").read() == goals_before)
 
-            # ── ADR 0076:area 是配额的真相源 —— Goodhart 防御从 goal 搬到这里 ──────
+            # area is the source of truth for quota — the Goodhart defense
+            # moved here from goal
             areas_path = os.path.join(_repo.REPO, _AREA_REL)
             if os.path.isfile(areas_path):
                 areas_before = open(areas_path, encoding="utf-8").read()
@@ -616,13 +696,16 @@ def selftest_appliers():
                                                "title": "自检领域", "standard": None,
                                                "objects": None, "submitted_at": None})
                     chk("area 新建落地", a_ok.get("ok") and a_ok.get("created"))
-                    # 新建一律空壳:不占配额、不参与错配度、也接不了项目
+                    # a newly created area is always an empty shell — no
+                    # quota, no mismatch contribution, and can't yet take a project
                     chk("area 新建 budget=0(空壳,不占配额)", a_ok.get("budget") == 0)
                     chk("area 新建 status=paused(接不了项目)", a_ok.get("status") == "paused")
 
-                    # ★ 同 goal:断言形状随 `founder_only` 改成「值未被改动」(见上)。
-                    #   这是 Goodhart 防线最要紧的一条 —— budget 是 project-learner
-                    #   被考核的分母。
+                    # same as goal: the assertion shape follows the same
+                    # founder-only change to "value unchanged" (see above).
+                    # This is the single most important line in the
+                    # Goodhart defense — budget is the denominator the
+                    # learner is measured against
                     for k, bad in (("budget", 99), ("status", "active")):
                         _apply_area_intent({"id": "a-2", "target": "area", "op": "upsert",
                                             "slug": "selftest-area",
@@ -632,8 +715,9 @@ def selftest_appliers():
                         chk(f"area 的 {k} 任何工具不可写(Goodhart · 值未被改动)",
                             row.get(k) != bad)
 
-                    # 校验红 → 字节级回滚(objects 名非法,由 goal/model.py 的字段修饰拦下;
-                    #  原 areas.schema.json 已于 G8-2 删除)
+                    # a failed validation rolls back at the byte level (an
+                    # illegal object name is caught by the model's own
+                    # field decorator; the old schema file has since been removed)
                     pre_a = open(areas_path, encoding="utf-8").read()
                     try:
                         _apply_area_intent({"id": "a-3", "target": "area", "op": "upsert",
@@ -647,7 +731,7 @@ def selftest_appliers():
                             open(areas_path, encoding="utf-8").read() == pre_a)
                 finally:
                     with open(areas_path, "w", encoding="utf-8") as f:
-                        f.write(areas_before)          # 自检不留痕
+                        f.write(areas_before)          # the selftest leaves no trace
                     subprocess.run([sys.executable,
                                     os.path.join(_repo.REPO, "project", "materialize",
                                                  "compile", "views", "gen-projects-view.py")],
