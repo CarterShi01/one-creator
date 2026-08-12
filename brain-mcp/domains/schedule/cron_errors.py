@@ -1,15 +1,16 @@
-"""brain-mcp · native/cron/cron_errors — cron 域的类型化错误。
+"""brain-mcp · native/cron/cron_errors -- typed errors for the cron domain.
 
-与 `domains/work/workitem_errors.py` 同一形状:每个错误带一个稳定的 `.code`,
-由 `intent/cockpit/cron_api.py` 映射成 `{"ok": false, "error": {"code", "message"}}`。
+Same shape as `domains/work/workitem_errors.py`: every error carries a stable `.code`,
+mapped by `intent/cockpit/cron_api.py` into `{"ok": false, "error": {"code", "message"}}`.
 
-★ 为什么要 code 而不是只有 message:message 是给人读的、随时会改;code 是给前端分支用的。
-把前端的 `if` 挂在中文文案上,改一个字就是一次静默回归。
+Why a code and not just a message: the message is for humans to read and can change at
+any time; the code is what the frontend branches on. Hanging a frontend `if` off the
+human-readable text would turn any single wording change into a silent regression.
 """
 
 
 class CronError(Exception):
-    """cron 域错误基类。`code` 是契约的一部分,改它等于改契约。"""
+    """The base class for cron domain errors. `code` is part of the contract; changing it means changing the contract."""
 
     code = "cron-error"
 
@@ -19,15 +20,16 @@ class CronNotFound(CronError):
 
 
 class CronInvalid(CronError):
-    """入参不合法(job_id / filename / schedule 形状不对)。"""
+    """Invalid arguments (job_id / filename / schedule has the wrong shape)."""
 
     code = "cron-invalid"
 
 
 class CronAlreadyRunning(CronError):
-    """本进程已经在跑这个 job。
+    """This process is already running this job.
 
-    ⚠️ 只代表**本进程**:Hermes scheduler 或 webui 起的 run 本模块看不见。
+    This only reflects the current process: a run started by the Hermes scheduler
+    or the webui is invisible to this module.
     """
 
     code = "cron-already-running"
