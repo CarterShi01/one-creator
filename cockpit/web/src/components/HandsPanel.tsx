@@ -2,27 +2,28 @@ import { useEffect, useState } from "react";
 import { fetchHands, issueHand, revokeHand, type HandRecord } from "../api";
 
 /**
- * 「我的手」—— 把一台机器接进 OC 的完整入口(实施计划 W4)。
+ * "My hands" — the complete entry point for connecting a machine to OC.
  *
- * ## 它替掉了什么
+ * What this replaces: connecting a machine used to require the founder to
+ * ssh into the core machine and run an admission-generation command
+ * directly, then send the token out of band — a token belonging to no one
+ * in particular, so nothing it did could be attributed to anyone either.
  *
- * 原来接一台机器要创始人 ssh 进核心机跑
- * `python brain-mcp/gate/admission.py generate <label>`,再把 token 带外发过去 ——
- * 而那把 token **不属于任何人**,做的事也就归不到任何人。
+ * Handling of the one-time plaintext: the token embedded in the install
+ * command exists only in that one issuance response and cannot be
+ * recovered afterward, even by the private side, the same discipline
+ * applied to the underlying admission generator. So here: the command
+ * stays on screen after issuance and is never auto-collapsed, since
+ * collapsing it could mean it's gone before the user copies it; the UI
+ * states plainly that closing loses it, so nobody assumes they can come
+ * back later; and the list view never displays a token, since the API
+ * never returns one to begin with.
  *
- * ## 一次性明文的处理
- *
- * `install_command` 里内嵌的 token **只在签发那一次的响应里存在**,私域也复现不出来
- * (同 `admission.py::generate()` 的纪律)。所以这里:
- *  · 签发后把命令**留在屏幕上**,不自动收起 —— 收起 = 用户还没复制就没了;
- *  · 明确写"关掉就没了",不让人以为待会儿还能回来看;
- *  · 列表里**永不**显示 token(接口本来也不返回)。
- *
- * ## 为什么撤销要说"最多 60 秒"
- *
- * 公网网关缓存准入清单 60s(`cockpit/shared/admission.ts` 的 CACHE_MS)。
- * 不说的话,人会在点完撤销后立刻去试、发现还能用,进而怀疑撤销没生效 ——
- * 一个如实的数字比一句"已撤销"有用。
+ * Why revocation states "up to 60 seconds": the public gateway caches its
+ * admission list for that long. Without saying so, a person would click
+ * revoke, immediately test the old key, find it still works, and suspect
+ * the revocation failed — an honest number is more useful than a bare
+ * "revoked" message.
  */
 export function HandsPanel() {
   const [hands, setHands] = useState<HandRecord[] | null>(null);
@@ -30,7 +31,8 @@ export function HandsPanel() {
   const [label, setLabel] = useState("");
   const [engine, setEngine] = useState("cc");
   const [busy, setBusy] = useState(false);
-  /** 刚签发出来的装机命令。**不自动清** —— 见文件头。 */
+  /** The freshly issued install command; never auto-cleared — see the
+  module docstring. */
   const [minted, setMinted] = useState<{ label: string; command: string } | null>(null);
   const [copied, setCopied] = useState(false);
 
@@ -65,7 +67,8 @@ export function HandsPanel() {
   }
 
   async function drop(name: string) {
-    // 撤销是不可逆的(要回来只能重新签一把),所以要一次确认。
+    // revocation is irreversible (getting back means issuing a new key),
+    // so it requires confirmation
     if (!window.confirm(`撤销「${name}」?这台机器将无法再连 OC,且旧 token 不可恢复。`)) return;
     setBusy(true);
     try {
@@ -183,7 +186,9 @@ export function HandsPanel() {
                 <td className="py-1">{h.label}</td>
                 <td className="py-1" style={{ color: "var(--muted)" }}>{h.engine || "—"}</td>
                 <td className="py-1" style={{ color: "var(--muted)" }}>
-                  {/* 从没连过 ≠ 很久没连:前者多半是装机命令没跑成,后者只是闲着。 */}
+                  {/* never connected is not the same as long idle — the former
+                      usually means the install command never ran
+                      successfully, the latter just means it's been quiet. */}
                   {h.last_seen ?? "从未连接"}
                 </td>
                 <td className="py-1 text-right">
