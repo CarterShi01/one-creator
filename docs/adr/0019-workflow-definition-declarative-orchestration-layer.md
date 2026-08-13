@@ -1,7 +1,7 @@
 ---
 id: "0019"
 title: "工作流定义:OC 的声明式可复用编排模板层(workflow.yaml + 原生 swarm 泛化)"
-status: accepted
+status: superseded
 date: 2026-06-13
 design_refs: ["card-sources"]
 deciders: [founder, architect]
@@ -14,11 +14,15 @@ model: claude-opus-4-8
 session: "2026-06-13 10 路 subagent 调研工作流定义抽象与面板"
 trigger: "founder 发现系统缺『工作流定义』抽象+面板,要求 10 路 subagent glue-only 调研"
 supersedes: null
-superseded_by: null
+superseded_by: "0116"
 depends_on: ["0009", "0016"]
 related_to: ["0013"]
 kanban: ""
 ---
+
+<!-- ADR-STATUS-BANNER:START (auto, gen-adr-index.py) -->
+> ⚠️ **历史决策,已被取代([0116](0116-workflow-retired-into-team-skill-sedimentation.md))——不代表现行设计。** **现状真相在 `docs/design/`,别把本文当 live 约束**(ADR-0023:ADR 是按需查的档案,不是推理上下文;当时对、今天未必)。
+<!-- ADR-STATUS-BANNER:END -->
 
 # 0019. 工作流定义:OC 的声明式可复用编排模板层
 

@@ -22,7 +22,7 @@
 | [0016](0016-radical-realignment-to-native-hermes.md) | 彻底对齐原生 Hermes:删自造 team/eval 抽象,角色=原生 profile,路由/评测/优化全交原生,唯一 OC 增量=external_bridge work | ✅ accepted | 2026-06-11 | founder, architect | 取代 ['0007', '0012', '0014'] |
 | [0017](0017-team-ops-design-time-roster-governance.md) | team-ops = 设计时 roster 治理元层(测行为 vs 改设计:与 eval 正交,消费不重算) | ✅ accepted | 2026-06-12 | founder, architect |  |
 | [0018](0018-mobile-cc-feishu-notify-vs-interactive-remote-drive.md) | 移动端操作 CC:飞书做免费通知+审批,交互式远程做编码驱动 | ✅ accepted | 2026-06-13 | founder, architect |  |
-| [0019](0019-workflow-definition-declarative-orchestration-layer.md) | 工作流定义:OC 的声明式可复用编排模板层(workflow.yaml + 原生 swarm 泛化) | ✅ accepted | 2026-06-13 | founder, architect |  |
+| [0019](0019-workflow-definition-declarative-orchestration-layer.md) | 工作流定义:OC 的声明式可复用编排模板层(workflow.yaml + 原生 swarm 泛化) | ↩️ superseded | 2026-06-13 | founder, architect | → 0116 |
 | [0020](0020-interaction-plane-on-hand-control-plane-on-brain.md) | 交互面落手 / 控制面落脑:手(CC)升为主座舱、大脑 webui 降为仪表盘+审批;新增 plan_request/plan_commit 意图通道 + consult 咨询面 | ↩️ superseded | 2026-06-13 | founder, architect |  |
 | [0021](0021-learning-plane-reflux-to-brain.md) | 学习面回流回脑:嘴在手上时,把记忆/skill/用户模型的喂养闭合回大脑(可移植),不让思维资产锁进 CC | ✅ accepted | 2026-06-13 | founder, architect |  |
 | [0022](0022-design-doc-as-living-single-source-of-truth.md) | 设计文档作为当前状态单一真相源 + ADR↔章节双向 provenance(docs/design/) | ✅ accepted | 2026-06-15 | founder, architect |  |
@@ -57,7 +57,7 @@
 | [0051](0051-resource-governance-two-fields-tier-priority-usage-popcon.md) | 资源治理双字段:声明 tier(Priority)+ 实测 usage(popcon);tier-0 = profile-less 共享货架 | ✅ accepted | 2026-06-30 | founder, architect |  |
 | [0052](0052-external-learning-source-provenance-registry-and-subagent-eval-gate.md) | 外部学习源溯源(provenance)+ 学习源注册表 + 入册前 subagent 评估门(扩 0046) | ✅ accepted | 2026-06-30 | founder, architect |  |
 | [0053](0053-usage-telemetry-three-tier-convergence-otel-neutral-event.md) | 用量遥测:三层收敛(leaf-mcp→gateway / role→board / skill→per-hand OTel adapter)+ OTel 对齐 + 中立 event | ✅ accepted | 2026-07-01 | founder, architect |  |
-| [0054](0054-workflow-v2-two-layer-orchestration-over-kanban-agent-runner.md) | workflow v2 二层架构:业务编排层(v2 图)骑执行层(kanban)+ agent runner 委派,不造第二异步引擎 | ✅ accepted | 2026-07-01 | founder, architect |  |
+| [0054](0054-workflow-v2-two-layer-orchestration-over-kanban-agent-runner.md) | workflow v2 二层架构:业务编排层(v2 图)骑执行层(kanban)+ agent runner 委派,不造第二异步引擎 | ↩️ superseded | 2026-07-01 | founder, architect | → 0116 |
 | [0055](0055-install-plane-client-server-distribution-and-materialize-engine-api.md) | 安装/分发平面:脑=编译器+分发服务器(bundle over HTTP,git 退役运输队)+ materialize 引擎库化(api 唯一门)+ oc 客户端动词 | ✅ accepted | 2026-07-02 | founder, architect |  |
 | [0056](0056-learning-loop-observability-funnel-report-heartbeat.md) | 学习环可观测性:漏斗账本(经 api 门骑 oc_usage)+ 学习周报 + 宿主独立心跳 + 借原生 usage/curator | ✅ accepted | 2026-07-02 | founder, architect |  |
 | [0057](0057-doc-lifecycle-status-canon-generated-index-toplevel-docs.md) | 文档生命周期:status 受控字段 + canon 唯一仲裁 + 索引生成化 + 顶层 docs 纳管(runbook 升一等 kind;ADR 子系统零改动) | ✅ accepted | 2026-07-03 | founder, architect |  |
@@ -117,3 +117,4 @@
 | [0112](0112-hermes-kanban-retired-and-card-priority-dropped.md) | Hermes kanban 彻底退役(cron/gateway 两件保留),卡级 priority 一并退掉 | ✅ accepted | 2026-08-11 | founder, architect |  |
 | [0113](0113-storage-custody-root-central-desk-and-managed-hermes-home.md) | Storage 独立成一级托管模块：统一根、Central Desk 与受管 Hermes Home | ✅ accepted | 2026-08-11 | founder |  |
 | [0114](0114-reflection-mode-per-domain.md) | 反射模式按域选:有写口的域反射成 typed 工具,零写口 + 图结构 + 类型多的域反射成一个 query + 可查询的 ontology 元数据 | 🟡 proposed | 2026-08-11 | founder, architect |  |
+| [0116](0116-workflow-retired-into-team-skill-sedimentation.md) | workflow 从一级目录退役,降为 /learn 的一种沉淀 method;编排是角色能力不是系统能力 | ✅ accepted | 2026-08-14 | founder | 取代 ['0019', '0054'] |

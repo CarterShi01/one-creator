@@ -1,7 +1,7 @@
 ---
 id: "0054"
 title: "workflow v2 二层架构:业务编排层(v2 图)骑执行层(kanban)+ agent runner 委派,不造第二异步引擎"
-status: accepted
+status: superseded
 date: 2026-07-01
 decision: "v2 workflow = 上层业务编排 spec(LangGraph 式,与同步/异步无关);kanban = 下层执行/分解运行时。补一个 agent runner:把 v2 节点派成一张 kanban 卡、挂起图、卡子树完成再恢复——委派原生 kanban 跑异步,绝不自造第二个 DAG 引擎。v2 ⊇ v1。"
 why: "现 v2 只建了'同步半边'(llm/tool/code 进程内 runner),故'不见卡'——这违背'v2 当统一标准'的初衷。抽象本身与同步/异步无关(挂起/恢复机制 human_approval 已在用);缺的只是一个委派 kanban 的派卡 runner。"
@@ -16,11 +16,15 @@ model: claude-opus-4-8
 session: "2026-07-01 idea-factory top-3 → cto 拆卡:审查 v1/v2 冗余疑虑,定 v2 二层架构"
 trigger: "founder 质疑 v2'不见卡'违背初衷、担心 v1/v2 两套并行冗余,要求逐行审查 v2 设计再判"
 supersedes: null
-superseded_by: null
+superseded_by: "0116"
 depends_on: ["0009", "0019"]
 related_to: ["0008"]
 kanban: ""
 ---
+
+<!-- ADR-STATUS-BANNER:START (auto, gen-adr-index.py) -->
+> ⚠️ **历史决策,已被取代([0116](0116-workflow-retired-into-team-skill-sedimentation.md))——不代表现行设计。** **现状真相在 `docs/design/`,别把本文当 live 约束**(ADR-0023:ADR 是按需查的档案,不是推理上下文;当时对、今天未必)。
+<!-- ADR-STATUS-BANNER:END -->
 
 # 0054. workflow v2 二层架构:业务编排层骑 kanban 执行层 + agent runner 委派
 

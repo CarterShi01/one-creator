@@ -4,7 +4,7 @@
 > 规矩:一项一行块,写清 **状态 · 归属 · 堵点 · 下一步 · 引用**;做完就删(不留已完成噪音,历史在 git)。
 > 详情各归其位(ADR / runbook / design),这里只放指针 + 当前卡在哪。**不写真 IP/凭证**(见 [[dont-commit-ips-acl-to-git]])。
 
-最近更新:2026-08-13
+最近更新:2026-08-14
 
 ---
 
@@ -43,6 +43,27 @@ auto-company 那批提案已有出处(见「目标层/组合层治理」节的�
   使 `S3-attribution-poor`(专门喊"归属不可信"的告警)恒不触发 —— 即**归属最差的档位里,
   查归属的告警关着**。屏上 `basis_note` 会说明是卡动估算;别把那个百分比当 token 份额读。
   引用:`project/project-ops/sensors.py:281-345` · `project/project-ops/thresholds.yaml`(0.7/0.3)。
+
+---
+
+## cron 触发链修复(workflow 退役后的已知断点)
+
+- **状态**:🔴 已断,主动接受 · **归属**:brain-mcp/execution ·
+  **决定**:2026-08-14 创始人裁定「cron 可以先断掉」,不阻塞 workflow 退役
+- **堵点/why**:[ADR 0116](adr/0116-workflow-retired-into-team-skill-sedimentation.md) 删除顶层
+  `workflows/` 后,`work_workflow_start → workflow_trigger.py → workflow.py` 这条链消失,
+  **8 个 cron 流(notebook-gardener/synthesizer、oc-reflux-reflect、github-trending、
+  oc-self-evolution、project-learner-review、team-builder-checkup、weekly-competitor-research)失效**。
+- **修的时候别重建 workflow**:那条链里真正扛事的三样与 DAG 编排无关 ——
+  ① as-code 白名单(cron 是无人值守触发源,只能触发仓库声明过的,给不了任意 prompt);
+  ② `run_id` 幂等(重试不能建出两套活儿);③ WorkItem + root 创建(否则周期性的活儿
+  没有收口锚、没有验收、没有审计)。**丢掉任一样都会让 cron 变成不可审计的黑盒。**
+- **下一步**:`work_workflow_start(template, run_id, inputs)` 改形为
+  `work_scheduled_start(role, skill, run_id, inputs)` —— `workflow_adapter.py` 后半段
+  (WorkItem 创建 + Runner kick)可直接留用,只把"校验模板"换成"校验 role/skill 在 roster 里"。
+  然后逐个把 `hermes cron` 的 `--script` 指向新入口。
+- **引用**:`brain-mcp/app/workflow_adapter.py` · `brain-mcp/app/work_api.py:241` ·
+  `docs/briefs/workflow-retirement-into-team-spec-and-plan.md` §3
 
 ---
 
