@@ -1,15 +1,5 @@
 #!/usr/bin/env python3
-"""Offline selftest for the ADR 0020 intent channel(借用 CC 大脑拆卡版,2026-06-15)—
-consult(只读决策信息)+ plan_commit(你+Opus 拆好定稿→原生结构落卡)。
-
-三段:
-  A. 纯离线(无 hermes_cli):consult 的 roster 相关度 / 缺口 / 只读。
-  B. WorkItem-bound Backlog 落图入口 + assignee 校验对齐(非法→default)。
-
-NOTE(2026-06-15):① 旧治理层已整体移除;② plan_request/think_tools(便宜①草拆预览)
-已删——②的拆解直接交给 CC 的 Opus,见 docs/oc-system-model §2.6。本测试只验 consult + 落卡。
-Run:  python3 brain-mcp/selftest_planreq.py
-"""
+"""Test intent channel: consult (read-only decision info) + plan commit (human + Opus decomposition)."""
 import os
 import sys
 
@@ -35,7 +25,7 @@ def section_a_offline():
           any(n in names for n in ("dev", "devops", "architect")), str(names))
     check("consult 不再返回 gate_risk(已移除)", "gate_risk" not in r)
     r2 = TEAM.consult("市场调研和竞品分析")
-    # market-researcher 已并入 researcher(2026-06-18 角色重构 29→27)。
+    # market-researcher 已并入 researcher( 角色重构 29→27)。
     check("consult 调研意图→researcher 居前",
           r2.get("recommended_roles") and r2["recommended_roles"][0]["name"] == "researcher",
           str([x["name"] for x in r2.get("recommended_roles", [])][:3]))
@@ -48,7 +38,7 @@ def section_a_offline():
 
 
 def section_a2_subtask_contract():
-    """拆卡契约:显式校验报错,**不静默丢弃**(ADR 0089 ④)。
+    """拆卡契约:显式校验报错,**不静默丢弃**。
 
     纯离线 —— `_normalize_subtasks` 不碰 hermes_cli,故这一段永远跑,不 SKIP。
     它守的是一条只在**多规划者**下才显形的性质:落完卡少了两张时,必须分得清
@@ -196,7 +186,7 @@ def section_c_contract_sync():
     reassigned, _ = PLAN._apply_profile_landing(kids, cfg={"default_assignee": names[0] if names else ""})
     check("有 default_assignee 时改派并记账(不静默改写)",
           bool(names) and kids[0]["assignee"] == names[0] and len(reassigned) == 1)
-    # ⚠️ 2026-08-11 更正:这条原来写成
+    # ⚠️  更正:这条原来写成
     #     `find_spec("hermes_cli") is None and len(unresolved) == 1`
     #   —— 它**要求本机没装 hermes_cli** 才算过。于是同一份代码在裸机上绿、
     #   在带 vendor 的跑测脚本里红,而红的原因与被测性质毫无关系。
@@ -211,7 +201,7 @@ def section_c_contract_sync():
 
 
 def main():
-    # ★ 2026-08-11:**接线在最前面接一次** —— 与生产里组装层的位置一致。
+    # ★ :**接线在最前面接一次** —— 与生产里组装层的位置一致。
     #   `plan_tools` 不再 import `team_tools`(结构不变量 2:域之间不互相 import,
     #   跨域只经 ref),assignee 判据源改成注入的端口。本文件不经 `app/wiring.py`
     #   (那会拉起整个组装层),所以自己接一份 —— 接的实现与线上逐字相同。
@@ -229,8 +219,8 @@ def main():
     print(f"\n== {ok}/{n} checks passed ==")
     if ok != n:
         sys.exit(1)
-    print("✅ brain-mcp 意图通道(ADR 0020,借 CC 大脑版):consult 只读 + 拆卡契约显式报错"
-          "(ADR 0089 ④)+ plan_commit 落卡(assignee 校验对齐①)功能正确"
+    print("✅ brain-mcp 意图通道:consult 只读 + 拆卡契约显式报错"
+          "+ plan_commit 落卡(assignee 校验对齐①)功能正确"
           "(旧治理层 + plan_request/think_tools 已删)。")
 
 

@@ -1,35 +1,5 @@
 #!/usr/bin/env python3
-"""selftest_mounts — 容器挂载 ⊇ 代码跨目录引用(部署拓扑不变量)。
-
-## 为什么存在
-
-2026-07-27 核心机部署实跑:`GET /admission` 返 503 `ModuleNotFoundError`。
-宿主上 `python3 brain-mcp/app/http/admission_routes.py` 自检 6 过 0 败 —— 因为宿主是**完整 checkout**;
-容器里只挂了部分目录,被引用的那个根本不存在。
-
-根因不是那一行 import,是:**容器的挂载清单是代码跨目录 import 图的一份隐式镜像,
-而没有任何东西保证两者一致。** 于是漂移只能等运行时 HTTP 才暴露,而且暴露得很晚 ——
-`/cockpit/health` 照样 200(它不碰数据源),`/cockpit/snapshot` 才炸。
-"半绿"比全红更费诊断:验收挑了那条绿的,就会误判成部署成功。
-
-本门把这条一致性变成静态可判。跨目录引用是**刻意的设计**(复用唯一真相源、不做第二套实现),
-所以要治的不是引用本身,是"引用了却没挂"。
-
-## 判据
-
-对 `brain-mcp` / `brain-mcp-orchestrator` / `brain-mcp-cockpit-bot` 三个服务:
-  1. 代码里每一处 `os.path.join(<repo根>, "X")` 的 X,都必须有挂到 `/one-creator/X` 的卷 —— 或在 EXEMPT 里写明为什么不用挂。
-  2. 声明层这类**写**目标不能挂成 `:ro`(只读挂载会让写在运行时才炸)。
-  3. EXEMPT 里已经没人引用的条目要清掉 —— 豁免清单必须保持诚实,否则它会慢慢变成垃圾场。
-
-## 范围
-
-只扫**跑在这两个容器里**的代码(`brain-mcp/`;2026-07-28 起 dumper/ 已并入其中)。
-其余容器(otel-ingest 等)有各自的挂载,不在本门内。
-
-纯静态:不 import 任何 brain-mcp 模块、不起服务、不碰 hermes-home。
-本机独立可跑:python3 brain-mcp/tests/selftest_mounts.py
-"""
+"""Test container mount inventory matches code cross-directory imports."""
 import os
 import re
 import sys
@@ -45,7 +15,7 @@ PREFIX = "/one-creator/"
 SERVICES = ("brain-mcp-orchestrator", "brain-mcp-cockpit-bot")
 
 # 扫这些顶层目录下的 .py —— 即"会跑在那两个容器里的代码"。
-# 2026-07-28:`dumper/` 已并入 `brain-mcp/`;后续重构落到 app/ · domains/ · kernel/ · usecases/。
+# :`dumper/` 已并入 `brain-mcp/`;后续重构落到 app/ · domains/ · kernel/ · usecases/。
 SCAN = ("brain-mcp",)
 
 # 引用了 <repo根>/X 但**故意不挂 X** 的,连同理由。
@@ -61,11 +31,11 @@ STORAGE_SOURCE = "${OC_STORAGE_ROOT:-./oc-storage}"
 #
 # 谁该能写由 persona 定:`kernel/boundary/persona.py` 里 `DECLARE ⊆ COCKPIT_ONLY`,
 # 所以 `server.py` 只在座舱面 `declare_api.register()`。打工面挂 `:ro` ——
-# 把单写者(ADR 0009)从 persona 门**再往下钉一层到容器拓扑**:
+# 把单写者从 persona 门**再往下钉一层到容器拓扑**:
 # persona 判定万一被绕过,内核也不让它写。两面都要能**读**(两面都发 /cockpit/snapshot)。
 DECLARATION_DIRS = {
-    "project": "usecases/appliers.py::_apply_project_intent → ProjectManager 写 project/core/<slug>.yaml(ADR 0071 声明层)",
-    "goal": "usecases/appliers.py 写 goal/core/goals.yaml(ADR 0073 注意力配额真相源)",
+    "project": "usecases/appliers.py::_apply_project_intent → ProjectManager 写 project/core/<slug>.yaml",
+    "goal": "usecases/appliers.py 写 goal/core/goals.yaml",
     "team": "usecases/appliers.py::_apply_team 写 team/core 声明层",
     "capability": "usecases/appliers.py::_apply_team(scope=resource) 写 team/core/catalog.yaml",
     "infra": "infra-manager profile 写 Infra as-code",
@@ -215,7 +185,7 @@ def main():
                 check(f"[{svc}] {d}/ 可写(座舱面持 DECLARE)", bool(m) and not m["ro"],
                       (f"{m['raw']} —— 只读会让写在运行时才炸;{why}" if m else f"未挂载;{why}"))
             else:
-                check(f"[{svc}] {d}/ 只读(打工面不持 DECLARE,ADR 0009 单写者)",
+                check(f"[{svc}] {d}/ 只读(打工面不持 DECLARE, 单写者)",
                       bool(m) and m["ro"],
                       (f"{m['raw']} —— 打工面不该能写声明层" if m else "未挂载(快照要读它)"))
 

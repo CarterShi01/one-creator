@@ -1,16 +1,5 @@
 #!/usr/bin/env python3
-"""selftest_platform — per-L2-platform onboarding conformance (Phase 4).
-
-判一个平台"能不能当 OC 的手 + 加它有没有污染 L2 核心",对 hands.yaml 里每个引擎查:
-  1. ★红线:brain-mcp 意图层【无 if-platform 分支】(不按平台身份改行为)——加平台不准污染 L2 核心。
-    2. MCP 总闸(l2-platforms §6):persona 意图面由各领域集合无漏项、无幽灵项地组成。
-  3. 可投影:hands.yaml 有该平台 projection.content(rules/skill/mcp 原生位)。
-  4. 物化路径:声明 ambient.supported=true 的平台必须有 adapter(bridge/<platform>/apply.sh)且语法通过;
-     无 adapter = MCP-only 降级(允许,不阻塞接入——命令/hook 是延后的机会性 UX)。
-
-无网、可离线(brain 不必在跑)。可选 live 探测留给 selftest_layering #8(已做 wire 注册==surface)。
-Run:  python3 brain-mcp/selftest_platform.py [platform...]   # 缺省=hands.yaml 全部引擎
-"""
+"""Test per-platform onboarding: verifies intent layer has no platform-specific branches, adapters validated."""
 import os
 import re
 import subprocess
@@ -20,7 +9,7 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 BRAIN = os.path.dirname(HERE)   # restructure: selftests 住 brain-mcp/tests/ → 源码/引导在 brain-mcp/
 REPO = os.path.dirname(BRAIN)   # → repo 根(brain-mcp 上一级)
 BRIDGE = os.path.join(REPO, "team", "materialize", "compile")
-ENGINES_F = os.path.join(REPO, "team", "core", "hands.yaml")   # ADR 0055:hands.yaml 迁 core/
+ENGINES_F = os.path.join(REPO, "team", "core", "hands.yaml")   # :hands.yaml 迁 core/
 sys.path.insert(0, BRAIN)
 import _paths  # noqa: F401,E402  (restructure: brain-mcp 全子目录入 sys.path)
 import persona as P  # noqa: E402
@@ -74,14 +63,14 @@ expected_intents = (P.WORK_INTENTS | P.LEARN_INTENTS | P.RECALL_INTENTS | P.READ
 check("MCP 总闸:INTENTS == 各领域意图集合并集",
     P.INTENTS == expected_intents,
     f"actual={len(P.INTENTS)} expected={len(expected_intents)}")
-# 2026-08-07(storage-convergence M1c):非意图集 +`MEMORY_SPACE`。
+# (storage-convergence M1c):非意图集 +`MEMORY_SPACE`。
 # 与前三组同性质、判据同样是"判过的例外":手侧无状态之后,这五件是产物回中心的唯一通道
 # (docs/design/memory-plane.md §6)。
 # ⚠️ **这条断言一共有三份拷贝**,改一处必须三处一起改,否则一边绿一边红:
 #      `selftest_persona.py` 的 ⓐ · `selftest_layering.py` · 本文件。
-#    (原注释写的是"两处",漏了 layering —— 2026-08-11 ADR 0111 那次正是被这个漏字绊到:
+#    (原注释写的是"两处",漏了 layering ——   那次正是被这个漏字绊到:
 #     前两处改了、这处没改,而当时的回归脚本又靠 grep 文本判红,把它藏了一轮。)
-# 2026-08-11(ADR 0111):非意图集 +`CONSULT`(profile_ask)——同性质的"判过的例外"。
+# :非意图集 +`CONSULT`(profile_ask)——同性质的"判过的例外"。
 check("MCP 总闸:hand surface well-defined;非意图部分恰好是作废/留痕 + HITL 回复/解阻 + `/brain` 问脑 + 中心 Memory + approval_prepare + architecture 三件 + 咨询",
       P.surface_for("hand") == P.HAND_SURFACE
       and (P.HAND_SURFACE - P.INTENTS) == (set(P.UNDO_INTENTS) | set(P.HAND_HITL_INTENTS)

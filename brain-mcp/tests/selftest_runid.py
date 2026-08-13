@@ -1,31 +1,5 @@
 #!/usr/bin/env python3
-"""run-id 一致性接缝(ADR 0010)—— 领→run_id→collect/check + cancel 通道,隔离临时板。
-
-守的接缝:
-  · 领卡拿到 run 句柄(`run_id`);
-  · 带**正确** run_id 收卡 → done;
-  · 带**过期** run_id 收卡 → 原子拒绝,**且不写卡**;
-  · cancel(=archive)一张在飞的卡 → run 关闭;`check_run` → alive=False;
-    在飞的手带旧 run 晚到完成 → 弹回,板保持一致;
-  · `check_run` 带活的 run_id → alive=True;
-  · `emit_event` 带 run_id(事件是 run 作用域的)。
-
-## 2026-08-11:判据换了源,守的东西一字没换(ADR 0112)
-
-Hermes 版把 run 存在卡上的 `current_run_id` 列,守卫是 `complete_task WHERE
-current_run_id=?` 这条 SQL。新执行面上**卡上没有也不该有 run 字段** ——
-运行期事实写进 markdown 会与 `oc.db` 打架。权威换成 `work_lease` 的租约:
-
-| 问题 | Hermes 版怎么答 | 现在怎么答 |
-|---|---|---|
-| 谁在飞 | 卡 `status == "running"` | 板上有一条**未过期的租约** |
-| run 句柄从哪来 | `claim()` 的返回 | `LEASE.acquire()` 的返回 |
-| 迟到的写怎么拒 | run-id 列比对(SQL 原子) | `LEASE.verify()`(事务内)|
-
-⚠️ 有一处**语义差别**要看清,不是 bug:Hermes 的 `run_id` 是自增整数,所以
-`rid + 999` 天然是个"过期的 run"。租约的 `run_id` 是**不透明句柄**
-(`verify` 按 `str()` 比),没有"下一个"可言 —— 这里改用一个显式的异串。
-"""
+"""Test run-id consistency: verifies atomic rejection of expired run_ids, cancel closes run, late complete rejected."""
 import os
 import shutil
 import sys
@@ -55,7 +29,7 @@ def check(name, cond, detail=""):
 def _status(tid):
     """卡的当前状态,`archived` 单列一档。
 
-    ⚠️ **`archived` 不是状态,是位置**(ADR 0110 §4-3:它是"在归档目录里"),OC 的状态
+    ⚠️ **`archived` 不是状态,是位置**,OC 的状态
     闭集里根本没有它 —— 所以不能问 `get()["status"]`:`B.get_card` 是 `include_archive=True`
     的,归档卡照样查得到,而它 frontmatter 里存的仍是归档前那个状态(`To Do`)。
     正确的问法是"它还在不在活目录里"。
@@ -85,7 +59,7 @@ def main():
     cl = LEASE.acquire(BOARD, c, HOLDER, "run-1")
     rid = cl.get("run_id")
     check("领卡回传 run_id", cl["ok"] and rid == "run-1", str(cl))
-    check("★ 领卡**不把卡写成 running** —— 在飞是租约的事(ADR 0110 §⑨)",
+    check("★ 领卡**不把卡写成 running** —— 在飞是租约的事",
           _status(c) == "ready", _status(c))
 
     # ---- 2) check_run ----
@@ -133,7 +107,7 @@ def main():
     print(f"\n== {ok}/{n} checks passed ==")
     if ok != n:
         return 1
-    print("✅ run-id 一致性接缝(ADR 0010,判据换成租约):领→run_id→collect/check + cancel 通道 sound.")
+    print("✅ run-id 一致性接缝:领→run_id→collect/check + cancel 通道 sound.")
     return 0
 
 
