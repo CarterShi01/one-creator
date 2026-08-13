@@ -1,31 +1,10 @@
-"""brain-mcp · project — resolve the canonical project (scope) for each request.
+"""Resolve the canonical project slug for each request.
 
-ADR 0004: "project" is the single scope axis. Each client expresses it differently
-— CC = the launch DIRECTORY (via MCP roots/list); Codex/desktop = a SELECTED name;
-any client may pass it explicitly. This module maps all of them to ONE canonical
-slug, which by convention IS the kanban board (and later the memory namespace).
+Single scope axis: explicit parameter > MCP roots (dir CC launched from) > error.
+A directory IS a project; resolution is not walked upward. Slug priority at project root:
+  registry (cross-machine explicit) > .oc/project marker > git remote name > dir basename.
 
-Resolution priority (per request):
-  1. explicit `project` (or `board`) param — override / name-based clients (Codex).
-  2. MCP roots/list (the dir CC was launched from) → git repo root → slug — auto, CC.
-  3. no info → {"error": …}; NEVER silently fall back to a global board (that串项目).
-
-A DIRECTORY *is* a project (Codex-desktop style): the dir you open / launch CC in IS
-the project — no git required, no marker required, never walked up to a parent. The
-project root is the git repo root when inside a repo (so all of a repo's worktrees /
-clones are ONE project), otherwise the directory itself. At that project root, slug is:
-  a. `.oc/project` (one non-comment line) — explicit override; host-, clone-name- and
-     git-independent. Use it to pin a custom slug or align across machines.
-  b. git `remote.origin.url` repo name — identity-derived; every clone/worktree of one
-     repo shares it regardless of local dir name. THIS is what makes cross-machine work.
-  c. the directory's own basename — the zero-config default: any plain dir = a project
-     named after its folder.
-So a Mac `/Users/x/dev/one-creator` and Ubuntu `/home/.../one-creator` map to one board
-(via remote/marker), and a bare `~/notes` is simply project `notes`. We do NOT walk
-upward hunting for a marker — the opened directory is the project, full stop.
-
-roots/list is per-MCP-session, so one shared HTTP brain-mcp serving N parallel CC
-sessions scopes each to its own project automatically.
+See docs/design/project-scope.md.
 """
 import asyncio
 import os
@@ -48,8 +27,7 @@ def register_board_ports(*, exists=None, known=None):
 
 
 def _registry_slug(path):
-    """注册表反查(中心化权威):某 local_workdir == path 的项目 → slug,否则 None。
-    .oc/project marker 已迁入 registry,所以本地身份优先走注册表显式映射。"""
+    """Look up registered slug for this path; centralized authority for cross-machine keys."""
     if _registry is None or not path:
         return None
     try:
@@ -80,9 +58,10 @@ def _git_root(path):
 
 
 def _marker_slug(root):
-    """Project-side slug anchor, first non-comment line → slug. Host- & clone-dir-name-
-    independent, **git not required** (a plain file in any dir) — the robust cross-machine
-    key for non-git projects (ADR 0039). Unified, single anchor `.oc/project`."""
+    """Read .oc/project marker file (first non-comment line) for explicit slug.
+
+    Host-independent, no git required: cross-machine key for non-git projects.
+    """
     try:
         p = os.path.join(root, ".oc", "project")
         if os.path.isfile(p):
@@ -116,19 +95,16 @@ def _git_remote_slug(path):
 
 
 def slug_from_path(path):
-    """A DIRECTORY is a project (Codex-desktop style): the dir you open/launch in IS the
-    project, identified by itself — no marker required, git not required, never walked up.
-    Resolution at the project root (= git repo root if inside a repo, else the dir itself):
-      projects registry (centralized, .oc/project 迁入此) > .oc/project marker (统一唯一锚) >
-      git remote name (unifies clones/worktrees) > dir name.
-    Any plain dir is a project = its folder name; a git repo is one project across all its
-    worktrees/clones; the registry pins a custom / cross-machine slug (ADR 0004)."""
+    """Resolve slug from directory. A directory IS a project; never walked upward.
+
+    Priority at project root: registry > .oc/project marker > git remote name > dir name.
+    """
     if not path:
         return None
     p = os.path.abspath(os.path.expanduser(path))
     root = _git_root(p)
     proj_root = root or (p if os.path.isdir(p) else os.path.dirname(p) or p)
-    # 中心化注册表反查优先(launch 路径或 git root 命中);marker(.oc/project)留作兜底。
+    # Priority: registry > marker > git remote > basename.
     return (_registry_slug(p) or _registry_slug(proj_root)
             or _marker_slug(proj_root)
             or (_git_remote_slug(root) if root else None)
@@ -145,26 +121,16 @@ def _uri_to_path(uri):
     return None
 
 
-# roots 探测的超时(秒)。为什么必须有:`sess.list_roots()` 是**等客户端回话**的往返;
-# 裸客户端(不报 roots capability 的 MCP 客户端)可能**永不应答**,而 `except Exception`
-# 捕不到"不返回"——它只捕异常,不捕挂起。这就是实测过的 e2e hang(signal 调用漏带 board →
-# 服务端 P.resolve 在这里死等)。加超时把"不应答"变成"探测失败→走兜底",不再拖死整个请求。
+# Timeout for list_roots: bare clients may hang indefinitely without it.
+# Prevents e2e hangs when client fails to report roots capability.
 _ROOTS_TIMEOUT_SECONDS = float(os.environ.get("OC_ROOTS_TIMEOUT_SECONDS", "3"))
 
 
 async def _roots_slug(ctx):
-    """【DEPRECATED · 兜底路径】向客户端要 roots/list → 取第一个可用 root 的 slug。
+    """DEPRECATED: Query client roots/list as fallback for project resolution.
 
-    ⚠️ **roots 已于 MCP 规范 2026-07-28 正式废弃**(SEP-2577)。规范原文:新实现
-    **SHOULD NOT** 采用;现有实现 **SHOULD** 迁移到「工具参数 / resource URI / 服务端配置」。
-    按 feature-lifecycle,它在该版发布后至少保留 12 个月才可能被移除。
-
-    OC 的迁移路径**早就在手上**:每个意图工具都有 `project=` 形参,`resolve()` 的 explicit
-    分支永远优先。所以本函数保留为**兜底**(老客户端仍能自动识别),但:
-      ① 加了超时——见 `_ROOTS_TIMEOUT_SECONDS`,这同时修掉那个 e2e hang;
-      ② 不再出现在面向手的错误提示里(错误只教 `project=`,不再教"让你的客户端报 roots");
-      ③ 新代码请勿新增对它的依赖。
-    Defensive: 任何失败(无 roots capability / 传输抖动 / 超时)→ None。
+    MCP spec deprecated roots (SEP-2577); explicit project parameter is the forward path.
+    This remains as backward-compatibility fallback with timeout to prevent hangs.
     """
     if ctx is None:
         return None
@@ -172,13 +138,13 @@ async def _roots_slug(ctx):
         sess = getattr(ctx, "session", None)
         if sess is None or not hasattr(sess, "list_roots"):
             return None
-        # 超时是这里的要害:裸客户端不应答时,没有超时就是永久挂起(见常量注释)。
+        # Timeout is critical: bare clients may hang indefinitely without it.
         result = await asyncio.wait_for(sess.list_roots(), timeout=_ROOTS_TIMEOUT_SECONDS)
         for r in (getattr(result, "roots", None) or []):
             slug = slug_from_path(_uri_to_path(getattr(r, "uri", None)))
             if slug:
                 return slug
-    except Exception:   # 含 asyncio.TimeoutError:超时与其余失败同等对待——降级走兜底,不拖死请求
+    except Exception:   # Including TimeoutError: any failure degrades gracefully.
         return None
     return None
 
@@ -209,9 +175,10 @@ def _known_boards():
 
 
 async def slug_only(ctx=None, *, project=None):
-    """Resolve just the project slug — **no board-exists guard** (unlike resolve()).
-    For per-project assets (squad/memory, ADR 0039) that exist independent of whether a
-    kanban board was created yet: explicit project > roots(launch dir) > None."""
+    """Resolve project slug only (no board-existence guard).
+
+    For per-project assets (squad/memory) that exist independent of board creation.
+    """
     if project:
         s = normalize(project)
         if s:
@@ -220,36 +187,28 @@ async def slug_only(ctx=None, *, project=None):
 
 
 async def resolve(ctx=None, *, project=None, board=None, exists_check=None):
-    """Return the explicit unit board or resolved Project scope.
+    """Return canonical project/board scope.
 
-    explicit project/board > roots(**DEPRECATED 兜底**) > error。
-    Project 是单段 slug；Backlog board 是更细的 `<project>/<unit>`。两者不再假装同物。
+    Explicit board > explicit project > roots (deprecated fallback) > error.
+    board is `<project>/<unit>` (fine-grained); project is single slug (coarse-grained).
 
-    ⚠️ **roots 已于 MCP 规范 2026-07-28 废弃**(SEP-2577);官方迁移方向 = 工具参数。
-    OC 的工具参数**早就有**:每个意图都带 `project=`,走的就是下面第一个分支。所以
-    **显式 `project=` 是主路径,roots 只是给老客户端的兜底**(带超时,见 `_roots_slug`)。
-    新代码/新客户端一律显式传 `project=`。
-
-    roots 只解析 Project,不再拿单段 project slug 去问两段 board 是否存在。`exists_check`
-    留作调用兼容参数,不再参与 Project resolution。"""
-    # `board` 是比 `project` 更细的落点(例如一活一板后的 `wi_*`)。
-    # 当两者同时传入时必须优先吃 `board`,否则 `work_next` 回传了卡自己的
-    # board 之后,调用方再把 `project=<项目板>` 一并带回 `work_context/work_signal`
-    # 会被这里静默改回项目板,最终在错板上查卡→ `unknown task`。
+    See docs/design/project-scope.md.
+    """
+    # When both board and project are passed, board takes precedence (finer-grained scope).
     if board:
         parts = str(board).strip().split("/", 1)
         if len(parts) == 2:
             project_slug, unit_slug = normalize(parts[0]), normalize(parts[1])
             if project_slug and unit_slug:
                 return {"board": "%s/%s" % (project_slug, unit_slug), "via": "explicit"}
-        return {"error": "board 必须是 <project>/<unit>,实得 %r" % board}
+        return {"error": "board must be <project>/<unit>; got %r" % board}
     if project:
         s = normalize(project)
         if s:
             return {"board": s, "via": "explicit"}
-    s = await _roots_slug(ctx)                       # DEPRECATED 兜底(SEP-2577),带超时
+    s = await _roots_slug(ctx)                       # DEPRECATED fallback (SEP-2577)
     if s:
         return {"board": s, "via": "roots"}
-    # 提示只教 `project=`:roots 已废弃(SEP-2577),不该再引导调用方去满足一个将被移除的特性。
-    return {"error": "无法确定 project:请显式传 project=<名字>(推荐,且是 MCP 废弃 roots 后的官方方向)。"
-                     "不静默退回全局看板,以免串项目。"}
+    # Error message teaches explicit project parameter (MCP-standard forward path, not deprecated roots).
+    return {"error": "Cannot determine project: pass explicit project=<name> parameter.
+Implicit fallback to global board would risk cross-project data leak."}
