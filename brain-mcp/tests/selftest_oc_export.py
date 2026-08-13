@@ -27,6 +27,7 @@ import _paths  # noqa: F401,E402
 import oc_store as S  # noqa: E402
 import oc_export as X  # noqa: E402
 import yaml  # noqa: E402
+from workitem.model import workitem_context_config  # noqa: E402
 
 _ok = []
 
@@ -57,7 +58,7 @@ def manifest(n, project="one-creator", status="active"):
             "required_role_refs": ["agent://dev"],
             "allowed_hand_refs": [],
         },
-        "context": {"root_ref": "work://%s/%s" % (project, unit), "notes": None},
+        "context": workitem_context_config("work://%s/%s" % (project, unit)),
         "runtime": {
             "board_ref": "kanban://%s/%s" % (project, unit),
             "root_card_ref": "kanban://%s/%s/card-1" % (project, unit),

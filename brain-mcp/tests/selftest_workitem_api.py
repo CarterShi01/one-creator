@@ -229,7 +229,8 @@ def main():
                    and r.get("approval_choice") == "once"
                    and r.get("approval_source") == "cockpit:workitem"
                    for r in rows), rows
-        artifact_ref = "%s/artifact-index.yaml" % entry["context"]["root_ref"]
+        from workitem.model import artifact_index_ref_for_work_unit, work_unit_ref
+        artifact_ref = artifact_index_ref_for_work_unit(work_unit_ref(entry["context"]))
         accepted = await cockpit.tools["workitem_accept"](
             workitem_ref=ref, artifact_index_ref=artifact_ref,
             expected_revision=rev + 1)

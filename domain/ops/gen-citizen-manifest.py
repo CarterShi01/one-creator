@@ -225,6 +225,21 @@ def build(manager_cls):
                             + list(extra.get("extra_l3_tools") or [])},
         },
     }
+    protocol = getattr(manager_cls, "__context_protocol__", None)
+    if protocol is not None:
+        from domain.context import CONTEXT_CONFIG_VERSION
+
+        def ids(name):
+            return sorted({item.id for item in getattr(protocol, name, ())})
+
+        document["context_protocol"] = {
+            "target": protocol.target.scheme(),
+            "resource": protocol.resource_template,
+            "config_version": CONTEXT_CONFIG_VERSION,
+            "sources": ids("default_sources"),
+            "sinks": ids("default_sinks"),
+            "channels": ids("default_channels"),
+        }
     return document
 
 def _manager_block(manager_cls, extra):

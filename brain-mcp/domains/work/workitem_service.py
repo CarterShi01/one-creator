@@ -301,11 +301,13 @@ this work and converges the root to done.
         return runtime["board_ref"][len("kanban://"):], root_ref.rsplit("/", 1)[1]
 
     def _root_body(self, manifest):
+        from workitem.model import work_unit_ref
+
         policy = manifest.get("execution_policy") or {}
         lines = [
             "WorkItem: %s" % self.contract.workitem_ref(manifest["project_ref"], manifest["id"]),
             "Objective: %s" % manifest["objective"],
-            "Context: %s" % manifest["context"]["root_ref"],
+            "Work Unit: %s" % work_unit_ref(manifest["context"]),
         ]
         criteria = manifest.get("success_criteria") or []
         constraints = manifest.get("constraints") or []
@@ -442,15 +444,18 @@ centralized, this is the brain's own job.
         rebuildable directory skeleton would be wildly disproportionate.
         The gap stays visible: a state check reports materialized: false.
         """
-        root_ref = str((manifest.get("context") or {}).get("root_ref") or "")
-        if not root_ref.startswith("work://"):
+        from workitem.model import work_unit_ref
+
+        try:
+            unit_ref = work_unit_ref(manifest.get("context"))
+        except (TypeError, ValueError):
             return None
         try:
             parse_work_ref = _PORTS.get("memory_parse_work_ref")
             create_unit = _PORTS.get("memory_create_unit")
             if parse_work_ref is None or create_unit is None:
                 return None
-            parsed = parse_work_ref(root_ref)
+            parsed = parse_work_ref(unit_ref)
             if parsed is None:
                 return None
             project, unit, _ = parsed
@@ -505,8 +510,15 @@ materialized.
         after an earlier fix - before that it had zero readers and every
         one of the three work-surface checks was off by a level.
         """
-        ref = ((manifest.get("context") or {}).get("root_ref") or "")
-        state = {"root_ref": ref, "materialized": False, "present": [], "missing": []}
+        from workitem.model import work_unit_ref
+
+        try:
+            ref = work_unit_ref(manifest.get("context"))
+        except (TypeError, ValueError) as error:
+            return {"work_unit_ref": None, "materialized": False, "present": [],
+                    "missing": [], "reason": str(error)}
+        state = {"work_unit_ref": ref, "materialized": False,
+                 "present": [], "missing": []}
         unit = None
         if ref.startswith("work://"):
             # the central memory space: location is now a constant - there is
@@ -520,10 +532,10 @@ materialized.
                 return state
             unit = resolve(ref)
             if unit is None:
-                state["reason"] = "context.root_ref 不是合法的 work:// 单元引用"
+                state["reason"] = "work-unit source is not resolvable"
                 return state
         else:
-            state["reason"] = "context.root_ref 不是合法的 work:// 单元引用"
+            state["reason"] = "work-unit source is not a work:// reference"
             return state
         # the resolved unit path is computed once and handed back to the
         # caller, reused rather than resolved a second time - two

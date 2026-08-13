@@ -1,10 +1,10 @@
 {
   "cockpit_revision": "sha256:e53ddc1a07b012900890e3c8bc41dd2b9114a830aaa8085b0c59b34f1bc8c53b",
   "counts": {
-    "brain_tools": 124,
+    "brain_tools": 126,
     "cockpit_nav_keys": 13,
     "commands": 10,
-    "current_design": 68,
+    "current_design": 67,
     "panel_routes": 18,
     "semantic_cards": 29
   },
@@ -42,6 +42,7 @@
       "desk_trash",
       "desk_write",
       "focus_update",
+      "goal_context_update",
       "goal_upsert",
       "hand_issue",
       "hand_list",
@@ -65,6 +66,7 @@
       "memory_write",
       "notebook_capture",
       "profile_ask",
+      "project_context_update",
       "project_intent_accept",
       "project_intent_archive",
       "project_intent_ask_context",
@@ -229,7 +231,6 @@
       "tenancy.md",
       "usage-telemetry.md",
       "verification-plane.md",
-      "workflow.md",
       "workitem-execution.md"
     ],
     "panel_routes": [
@@ -308,5 +309,5 @@
     ]
   },
   "schema_version": 1,
-  "source_revision": "sha256:88c2c93da4f065f316b4ccc507aa8aacbd1d70af7124493f5788ec1b21c11463"
+  "source_revision": "sha256:4deeef7dcc9fbdd3d3c39631c1a0cc86182554ad26a2476c34820ba9909f6b8d"
 }

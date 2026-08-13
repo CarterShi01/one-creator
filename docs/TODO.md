@@ -318,6 +318,35 @@ root 派给 team-builder,带 source_role + digest"。解耦后 `workflow.py` 与
 
 ---
 
+## 三套 domain 名称空间不对齐(Memory/Desk/Notebook/Execution 声明面悬空)
+
+- **状态**:⏸ 等 Context 重构收口后由创始人重看 · **归属**:architect + 创始人 ·
+  **决定**:2026-08-14 只记录,本轮(storage 专场)不动
+- **当前事实**:仓内并存三套互不对齐的域名称空间 ——
+  ① `storage/core/layout.yaml` 的 `authority` 13 个(oc·resources·recovery·project·memory·team·
+  storage·provider-hermes·project-intent·principal·execution·derived·cache);
+  ② 顶层一级公民 `*/domain.yaml` 8 个(architecture·context·goal·infra·project-intent·project·
+  team·workitem);③ `brain-mcp/domains/` 14 个子域目录(agent·execution·goal·identity·infra·
+  memory·notebook·project·project_intent·record·schedule·team·usage·work)。
+  ①∩② 只有 project·project-intent·team;②③ 之间连命名都不一致(`workitem` vs `work`),
+  且 ③ 有 9 个子域在顶层没有对应一级目录。
+- **堵点/why**:Storage 已认账 `memory`、`execution`、`principal`(Desk) 三个 authority,它们却没有
+  domain manifest。今天靠 `context/manager.py:222` 的 `extra_mutations` 把 10 条 Memory/Desk mutation
+  挂在 Context 上 —— `context/manager.py:29-34` 的 docstring 写明这是**有意的诚实妥协**(正文没有
+  declaration Citizen 也不该有,宁可 manifest 多说不少说);Notebook 则从来没有声明面。
+  **Context 重构 P14 要删掉 ContextManager**,而它的完成门只检查六个符号全仓搜索为零,没有一条要求
+  Memory/Desk 的声明已落到新载体 —— 届时这 10 条 mutation 的 approval/writes/validate_after/audit
+  会一起消失,Capability Catalog 净少 10 条,是治理面倒退(Notebook 方向相反:它本来就没声明,
+  不会更差,所以「不因 Notebook 拖延主链」那条只对 Notebook 成立)。
+- **下一步**(等 Context 重构收口再动):① 给 P14 前置补一条门 —— Memory/Desk 声明先落到新载体,
+  才允许删 ContextManager;② 裁「无 declaration Citizen 的 body authority」用什么 manifest 载体
+  (各自最小 Manager,还是 `domain` 提供一类 body-authority manifest);③ 立
+  `layout.authority ⊆ 已声明 domain ∪ 显式豁免表` 的 `--check` 闸,让缺口自动亮红而不靠人记得;
+  ④ 一并裁 `brain-mcp/domains/` 是否要与顶层一级公民目录对齐。
+- **引用**:`storage/core/layout.yaml` · `context/manager.py:222` ·
+  `docs/briefs/context-protocol-object-db-spec-and-plan.md` P14 ·
+  `docs/design/context-interface.md` §12
+
 ## Memory 人侧正文读面与 Provider profile 记忆清理
 
 - **人侧正文读面尚未建**:Memory 已不是“整体未建”。当前已经有 Storage 中心路径、

@@ -23,6 +23,7 @@ def list_(*, visibility="founder"):
     payload = NB.list_()
     resources = []
     for path in payload.get("files") or []:
+        path = path.replace("\\", "/")
         resources.append({
             "uri": "notebook://%s" % path,
             "name": "notebook-%s" % path.replace("/", "-"),

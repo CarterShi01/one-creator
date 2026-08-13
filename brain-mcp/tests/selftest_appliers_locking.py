@@ -111,91 +111,9 @@ try:
           A._target_lock(os.path.join(_TMP, "x")).__class__
           == atomic_file.file_lock(os.path.join(_TMP, "x")).__class__)
 
-    # -- 4. _apply_project produces no half-written files under real
-    #     concurrency (double-guaranteed by atomic_file.write_text's
-    #     atomic replace plus _target_lock's mutual exclusion -- no
-    #     dependency on validate_roster) --------
-    import ingress
-    import yaml as _yaml
-
-    core = A._project_core_dir()
-    slug = "oc-w6-lock-selftest-proj"
-    path = os.path.join(core, f"{slug}.yaml")
-    if os.path.isfile(path):
-        os.unlink(path)   # leftover from a previous run that died mid-way; clean it and start fresh
-
-    # Warning: `_apply_project`'s success path calls
-    # `projects_registry.ensure(slug)` at the end. This test doesn't
-    # start the production Storage assembly root, so it must
-    # explicitly pin `OC_PROJECTS_ROOT` to a temp directory, to avoid
-    # contaminating any real data.
-    _saved_projects_root = os.environ.get("OC_PROJECTS_ROOT")
-    _saved_project_core = os.environ.get("OC_PROJECT_CORE")
-    _saved_project_core_allow = os.environ.get("OC_ALLOW_DECL_OVERRIDE")
-    os.environ["OC_PROJECTS_ROOT"] = os.path.join(_TMP, "hermes-home-projects")
-    temp_core = os.path.join(_TMP, "project-core")
-    os.makedirs(temp_core, exist_ok=True)
-    shutil.copy2(os.path.join(core, "labels.yaml"), os.path.join(temp_core, "labels.yaml"))
-    os.environ["OC_PROJECT_CORE"] = temp_core
-    os.environ.pop("OC_ALLOW_DECL_OVERRIDE", None)
-    try:
-        A._project_core_dir()
-        check("④ OC_PROJECT_CORE 没有显式 allow 时 fail-closed", False)
-    except RuntimeError:
-        check("④ OC_PROJECT_CORE 没有显式 allow 时 fail-closed", True)
-    os.environ["OC_ALLOW_DECL_OVERRIDE"] = "1"
-    path = os.path.join(temp_core, f"{slug}.yaml")
-
-    try:
-        results = []
-        errors = []
-
-        def submit(n):
-            try:
-                it = ingress.validate({
-                    "id": "w6-lock-%d" % n, "target": "project", "op": "upsert",
-                    "slug": slug, "title": "并发锁自检", "category": "lab",
-                    "division": None, "area": "amplifier", "content": "并发写测试"})
-                results.append(A._apply_project_intent(it))
-            except Exception as e:  # noqa: BLE001
-                errors.append(e)
-
-        # 8 threads issue an upsert against the **same slug**
-        # simultaneously -- without the lock, the old implementation
-        # could produce half-written YAML (a bare truncating write
-        # interrupted by a concurrent write) or lose fields from
-        # threads reading and overwriting each other; with
-        # _target_lock + atomic_file, neither should happen.
-        threads = [threading.Thread(target=submit, args=(i,)) for i in range(8)]
-        for t in threads:
-            t.start()
-        for t in threads:
-            t.join()
-
-        check("④ 8 个并发 upsert 全部成功返回(无异常/无锁竞争死锁)",
-              len(errors) == 0 and len(results) == 8, errors)
-        with open(path, encoding="utf-8") as stream:
-            final = _yaml.safe_load(stream)
-        check("④ 落盘文件是合法 YAML(不是半截内容)",
-              isinstance(final, dict) and final.get("slug") == slug, final)
-    finally:
-        if os.path.isfile(path):
-            os.unlink(path)
-        lock_leftover = path + ".lock"
-        if os.path.isfile(lock_leftover):
-            os.unlink(lock_leftover)
-        if _saved_projects_root is None:
-            os.environ.pop("OC_PROJECTS_ROOT", None)
-        else:
-            os.environ["OC_PROJECTS_ROOT"] = _saved_projects_root
-        if _saved_project_core is None:
-            os.environ.pop("OC_PROJECT_CORE", None)
-        else:
-            os.environ["OC_PROJECT_CORE"] = _saved_project_core
-        if _saved_project_core_allow is None:
-            os.environ.pop("OC_ALLOW_DECL_OVERRIDE", None)
-        else:
-            os.environ["OC_ALLOW_DECL_OVERRIDE"] = _saved_project_core_allow
+    # Project writes now use the Object DB transaction boundary. Its
+    # concurrency guarantees are covered by the Object DB selftests; this
+    # test remains scoped to the file-lock primitive used by file appliers.
 
 finally:
     shutil.rmtree(_TMP, ignore_errors=True)

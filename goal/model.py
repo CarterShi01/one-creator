@@ -1,34 +1,27 @@
-"""Data interface for the Goal domain.
+"""Declare Goal-domain objects stored by an injected center repository.
 
-`goal/core/*.yaml` is untouched: it is the founder's hand-written declaration
-data, still in git and still diffable.
-
-Field declaration order is persistence order. `Citizen.upsert()` assembles in
-`__fields__` order and `store.render_entry` uses `sort_keys=False`:
-
-    Area:  title · why · budget · standard · status · objects
-    Goal:  area · title · why · horizon · success · status
-
-Reordering these changes the persisted bytes.
+The domain owns field semantics while the composition root supplies custody.
 """
 from domain import (
     Citizen,
     Document,
-    YamlDoc,
-    YamlList,
+    InjectedDocumentStore,
+    InjectedStore,
+    context_config_field,
     derived,
     field,
     founder_only,
     invariant,
     item,
     nonempty,
+    server_managed,
     truncate,
 )
 
 _SLUG_PATTERN = r"^[a-z0-9](?:[a-z0-9._-]{0,30}[a-z0-9])?$"
 
 
-class Area(Citizen, store=YamlList("goal/core/areas.yaml", "areas", env="OC_GOAL_AREAS"),
+class Area(Citizen, store=InjectedStore("area", key="slug"),
             key="slug", key_field=field(pattern=_SLUG_PATTERN)):
     """An attention area that never ends: holds a quota (budget) and a maintenance
     standard, never an end date.
@@ -48,6 +41,10 @@ class Area(Citizen, store=YamlList("goal/core/areas.yaml", "areas", env="OC_GOAL
     status: str = founder_only("paused", choices=("active", "paused", "archived"))
     objects: list[str] = nonempty(["Note"], maxitems=12,
                                   item=item(pattern=r"^[A-Z][A-Za-z]{1,30}$"))
+    owner_ref: str = server_managed("principal://founder", pattern=r"^principal://[a-z][a-z0-9-]*$")
+    revision: int = server_managed(1, minimum=1)
+    created_at: str = server_managed()
+    updated_at: str = server_managed()
 
     @derived
     def goals(self):
@@ -61,7 +58,7 @@ class Area(Citizen, store=YamlList("goal/core/areas.yaml", "areas", env="OC_GOAL
         assert total == 100, "active 领域 budget 合计 %s ≠ 100" % total
 
 
-class Goal(Citizen, store=YamlList("goal/core/goals.yaml", "goals", env="OC_GOAL_GOALS"),
+class Goal(Citizen, store=InjectedStore("goal", key="slug"),
             key="slug", key_field=field(pattern=_SLUG_PATTERN)):
     """A goal with an end: holds a horizon (a forced review at expiry) and success
     criteria.
@@ -80,8 +77,24 @@ class Goal(Citizen, store=YamlList("goal/core/goals.yaml", "goals", env="OC_GOAL
     success: list[str] = nonempty(["TODO(创始人):这个目标怎样算成功"],
                                   item=item(minlen=5, maxlen=200))
     status: str = founder_only("active", choices=("active", "done", "dropped"))
+    context: dict = context_config_field(factory=lambda: __import__(
+        "domain").default_context_config(memory_scopes=("project",),
+                                           inheritance=("project",)))
+    owner_ref: str = server_managed("principal://founder", pattern=r"^principal://[a-z][a-z0-9-]*$")
+    revision: int = server_managed(1, minimum=1)
+    created_at: str = server_managed()
+    updated_at: str = server_managed()
 
-class Focus(Document, store=YamlDoc("goal/core/focus.yaml", env="OC_GOAL_FOCUS")):
+    @invariant
+    def context_is_valid(self):
+        """Reject configurations that pass shape checks but violate host policy."""
+        from domain import ContextConfig, ContextContractError
+        try:
+            ContextConfig.from_mapping(self.context, host_kind="goal")
+        except ContextContractError as error:
+            assert False, str(error)
+
+class Focus(Document, store=InjectedDocumentStore("focus")):
     """The current main thread and not-doing list: the founder's attention declaration,
     founder-only.
 

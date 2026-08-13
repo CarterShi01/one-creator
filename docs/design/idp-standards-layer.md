@@ -4,7 +4,7 @@ title: "IDP 标准层 + records 标准 — 装 vs 跑分层、记录六类+工�
 status: current
 canon: doc-standard
 adrs: ["0101", "0049", "0057", "0061", "0086"]
-last_reconciled: "2026-08-08"
+last_reconciled: "2026-08-14"
 ---
 
 # IDP 标准层 + records 标准
@@ -22,7 +22,7 @@ last_reconciled: "2026-08-08"
 >
 > **0080 原来的分法是「文种规则归本章 / 承载归 context」,ADR 0101 改了这一半**:
 > 六文种是**标准的上下文工程** —— 工作过程中产生、持续累积、被喂进每一次推理,
-> 故它们的 schema / validator / 模板 / 索引生成器整体归 `context/documents/`。
+> 故它们的 schema / validator / 模板 / 索引生成器整体归 `project/documents/`；Context 只编译引用。
 > 本章保留的是**另一件真的不同的事**:这套标准怎么进到一个新项目里。
 >
 > 新线的一句话:**「这份文档作为上下文怎么活」归 context;「这套标准怎么装进来」归本章。**

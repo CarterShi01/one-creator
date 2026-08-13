@@ -111,6 +111,8 @@ export type AgentMessageMode = (typeof AGENT_MESSAGE_MODES)[number];
 export interface AgentRunStartRequest {
   message: string;
   session_id?: string;
+  /** Optional Context-enabled object selected by the current Cockpit Action. */
+  action_target_ref?: string;
 }
 
 /** SSE 帧。`kind` 让前端一眼分流,不必猜。 */

@@ -17,6 +17,41 @@ def worker_context_text(context: Any) -> str:
     """
     if not isinstance(context, Mapping):
         return str(context or "").strip()
+    pack = context.get("context")
+    subject = context.get("subject")
+    if isinstance(pack, Mapping) and isinstance(subject, Mapping):
+        parts = []
+        subject_ref = str(pack.get("subject_ref") or subject.get("workitem_ref") or "").strip()
+        if subject_ref:
+            parts.append("## Subject\n%s" % subject_ref)
+        guide = pack.get("guide") if isinstance(pack.get("guide"), Mapping) else {}
+        guide_text = "\n".join(str(guide.get(key) or "").strip()
+                               for key in ("title", "text") if guide.get(key))
+        if guide_text:
+            parts.append("## Guide\n%s" % guide_text)
+        instructions = pack.get("instructions") if isinstance(pack.get("instructions"), Mapping) else {}
+        items = [str(item).strip() for item in instructions.get("items") or [] if str(item).strip()]
+        if items:
+            parts.append("## Instructions\n" + "\n".join("- " + item for item in items))
+        inventory = pack.get("inventory") if isinstance(pack.get("inventory"), Mapping) else {}
+        lines = []
+        for kind in ("sources", "sinks", "channels"):
+            for item in inventory.get(kind) or []:
+                if isinstance(item, Mapping):
+                    target = item.get("ref") or item.get("target_ref") or item.get("operation") or item.get("protocol")
+                    lines.append("- %s/%s: %s" % (kind[:-1], item.get("id") or "unknown",
+                                                   target or "indexed"))
+        if lines:
+            parts.append("## Inventory index\n" + "\n".join(lines))
+        omitted = [str(item) for item in pack.get("omitted") or []]
+        if pack.get("truncated") or omitted:
+            parts.append("## Omitted\ntruncated=%s; %s" %
+                         (str(bool(pack.get("truncated"))).lower(), ", ".join(omitted) or "none"))
+        card = subject.get("card")
+        card_text = worker_context_text(card) if isinstance(card, Mapping) else ""
+        if card_text:
+            parts.append(card_text)
+        return "\n\n".join(parts)
     compiled = context.get("context")
     if isinstance(compiled, str) and compiled.strip():
         return compiled.strip()

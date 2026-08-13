@@ -4,7 +4,7 @@ title: "Context Protocol — 业务对象必备的上下文成员 · 中心 Obje
 status: draft
 summary: "Context 不再是独立一级公民或第二套运行对象，而是 domain 元协议的第三个接口：每个 ContextEnabledCitizen 在中心 Object DB 中持有 required ContextConfig，只保存实例差异元信息；静态 guide、查询/沉淀/协作规范与编译逻辑留在代码；运行时结合 ContextEnvironment 生成 ContextPack，进入 Hand/LLM Session。"
 canon: context-interface
-adrs: []
+adrs: ["0115"]
 last_reconciled: "2026-08-14"
 ---
 

@@ -25,8 +25,10 @@ refs:
 resources:
   providers:
   - brain-mcp/app/board_resources.py
+  - brain-mcp/domains/work/workitem_resources.py
   api_bindings:
   - brain-mcp/app/board_resources_api.py
+  - brain-mcp/app/workitem_resources_api.py
   read:
   - uriTemplate: board://{project}/mine
     visibility: scoped
@@ -34,6 +36,9 @@ resources:
   - uriTemplate: workitem://{project}/{workitem}
     visibility: scoped
     status: planned
+  - uriTemplate: workitem://{project}/{workitem}/context
+    visibility: scoped
+    status: implemented
 mutations:
 - name: workitem_create
   kind: create
@@ -293,6 +298,7 @@ disclosure:
   l2:
     resources:
     - workitem://{project}/{workitem}
+    - workitem://{project}/{workitem}/context
   l3:
     tools:
     - workitem_create
@@ -301,3 +307,18 @@ disclosure:
     - workitem_abandon
     - workitem_get
     - workitem_list
+context_protocol:
+  target: workitem
+  resource: workitem://{project}/{workitem}/context
+  config_version: 1
+  sources:
+  - cards
+  - goals
+  - project
+  - work-unit
+  - workitem
+  sinks:
+  - ledger
+  - workitem-update
+  channels:
+  - execution

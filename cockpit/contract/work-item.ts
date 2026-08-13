@@ -85,8 +85,7 @@ export interface WorkItemProjection {
   /** null = Hermes cannot identify the concrete Hand; [] = no Hand currently holds work. */
   current_hands: Ref[] | null;
   exceptions: WorkItemException[];
-  context: Ref | null;
-  context_revision: string | null;
+  work_unit: Ref | null;
   artifact_index: Ref | null;
   coordinator_role: Ref | null;
   required_roles: Ref[] | null;

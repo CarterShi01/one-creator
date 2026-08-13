@@ -26,9 +26,12 @@ if REPO not in sys.path:
     sys.path.insert(0, REPO)
 
 from domain import ConflictError, InvariantError                      # noqa: E402
+from domain import ContextEnvironment                                # noqa: E402
 from domain.citizen import CitizenError                               # noqa: E402
 from workitem.manager import WorkItemManager, configure_ports         # noqa: E402
-from workitem.model import WorkItem, workitem_ref                     # noqa: E402
+from workitem.model import (WorkItem, artifact_index_ref_for_work_unit,
+                            board_ref_for_work_unit, work_unit_ref,
+                            workitem_ref)                             # noqa: E402
 
 OK = []
 CLOCK = "2026-08-10T00:00:00.000Z"
@@ -116,7 +119,15 @@ class FakeRuntime:
             receipt=lambda m, outcome, actor, evidence: self.calls.append(
                 "receipt:%s" % outcome) or {"outcome": outcome},
             harvest=self._harvest,
+            context_pack=self._context_pack,
         )
+
+    def _context_pack(self, protocol, subject, visibility):
+        self.calls.append("context_pack:%s" % visibility)
+        environment = ContextEnvironment(
+            principal_ref="principal://founder", receiver="assistant",
+            visibility=visibility, budget=3)
+        return protocol.compile(subject, environment).to_dict()
 
     def _bind_root(self, ref):
         self.calls.append("bind_root")
@@ -156,12 +167,20 @@ def main():
     chk("① 建成功,主键是 typed ref", out["created"] and ref.startswith("workitem://oc/wi_"), out)
     chk("① 服务端字段由基座填(时钟 · id · 板 · context 身份)",
         (lambda r: r["created_at"] == CLOCK and r["revision"] == 1
-         and r["runtime"]["board_ref"] == (
-             r["context"]["root_ref"].replace("work://", "kanban://", 1))
-         and r["context"]["root_ref"].startswith("work://oc/%s-" % r["id"]))(
+         and r["runtime"]["board_ref"] == board_ref_for_work_unit(
+             work_unit_ref(r["context"]))
+         and work_unit_ref(r["context"]).startswith("work://oc/%s-" % r["id"]))(
             WorkItem.get(ref).to_dict()))
     chk("① 建完绑了 root Card、建了 Context 单元",
         runtime.calls == ["context_unit", "bind_root"], runtime.calls)
+    pack = manager.invoke("workitem_context", project="oc", workitem=WorkItem.get(ref).id,
+                          visibility="scoped")
+    required = [source for source in pack["inventory"]["sources"]
+                if source.get("required")]
+    chk("① Context Resource 转发 visibility 并保留必需的 WorkItem 与 Work Unit",
+        runtime.calls[-1] == "context_pack:scoped"
+        and {source["id"] for source in required} == {"workitem", "work-unit"}
+        and pack["truncated"] is True, pack)
     created_policy = WorkItem.get(ref).to_dict()["execution_policy"]["tool_policy"]
     chk("① autonomy + labels 在 WorkItem authority 内编译为 tool_policy",
         created_policy["filesystem"] == "read-only"
@@ -229,7 +248,7 @@ def main():
     chk("⑫ 重放没有真改动 → 不落盘、不 bump revision", out["changed"] == 0, out)
 
     print("── @transition(sets=):验收 ────────────────────────────────")
-    index_ref = "%s/artifact-index.yaml" % WorkItem.get(ref).context["root_ref"]
+    index_ref = artifact_index_ref_for_work_unit(work_unit_ref(WorkItem.get(ref).context))
     runtime.calls.clear()
     rev = WorkItem.get(ref).revision
     out = manager.invoke("workitem_accept", ref, index_ref, rev)
@@ -262,7 +281,8 @@ def main():
            lambda: manager.invoke("workitem_accept", second, other_unit_ref,
                                   WorkItem.get(second).revision))
     runtime.index = {"workitem_ref": "workitem://oc/wi_deadbeef"}
-    canonical_index_ref = "%s/artifact-index.yaml" % WorkItem.get(second).context["root_ref"]
+    canonical_index_ref = artifact_index_ref_for_work_unit(
+        work_unit_ref(WorkItem.get(second).context))
     expect("⑱ Artifact Index 内容指向别的 WorkItem 要拒", InvariantError,
            lambda: manager.invoke("workitem_accept", second,
                                   canonical_index_ref,
@@ -303,7 +323,8 @@ def main():
     print("── 收割失败只吞成 warning(与孤儿闸的失败处置刻意不同)──────")
     runtime.harvest_raises = True
     runtime.calls.clear()
-    third_index_ref = "%s/artifact-index.yaml" % WorkItem.get(third_ref).context["root_ref"]
+    third_index_ref = artifact_index_ref_for_work_unit(
+        work_unit_ref(WorkItem.get(third_ref).context))
     out = manager.invoke("workitem_accept", third_ref, third_index_ref,
                          WorkItem.get(third_ref).revision)
     chk("㉓ 收割算不出来不该把已经 done 的单卡住",

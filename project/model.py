@@ -1,68 +1,29 @@
-"""Data interface for the Project domain.
+"""Declare Project objects stored by an injected center repository.
 
-`project/core/*.yaml` is untouched.
-
-Field declaration order is persistence order:
-
-    title · category · area · division · exposure · goals · members · description
-
-`board` comes last because nothing writes it today, so its position is free — but
-it must still be declared, or `check()` rejects it as an undeclared field.
-
-Two differences from the other declaration domains:
-
-1. The store is a `YamlDir` — one `<slug>.yaml` per project, so the entry boundary
-   is the file boundary. The cost is that hand-written comments are eaten, which is
-   a debt rather than a design.
-2. `Citizen.upsert` copies the old row and merges, rather than rebuilding the
-   record from scratch. Rebuilding silently drops any schema-legal field not on the
-   writer's list, so the object model is strictly safer here. Outputs match today;
-   once such a field is used, this path keeps it.
+Git documents remain separate resources and are not fields on this object.
 """
 import contextvars as _contextvars
-import os as _os
 
 from domain import (
     Citizen,
-    YamlDir,
+    InjectedStore,
+    context_config_field,
     field,
     founder_only,
     invariant,
     item,
     maxlen,
     nonempty,
+    server_managed,
     transition_only,
 )
 
 _SLUG = r"^[a-z0-9](?:[a-z0-9._-]{0,30}[a-z0-9])?$"
 
-# ── Provenance header ───────────────────────────────────────────────────────
-#
-# Three lines at the top of each declaration file saying who wrote this entry and
-# when. They are part of the persisted bytes, so not one character may change.
-#
-# A contextvar rather than a method parameter: the intent id is not a Project
-# field, and putting it in `@write`'s signature would put it in the MCP schema,
-# exposing internal provenance to the model. The bus adapter sets it before
-# writing; the MCP path does not and falls back to the same defaults as before.
-#
-# The three lines are themselves a debt: provenance belongs in the
-# `mutation_contract` audit, not a file header — on the MCP path it is a constant
-# and therefore noise.
 PROVENANCE = _contextvars.ContextVar("project_provenance", default=None)
 
-
-def _header(slug, entry):
-    intent = PROVENANCE.get() or {}
-    return ("# project/core/%s.yaml — 声明层。本条由**公网意图**落地\n"
-            "# (ADR 0071 功能面对等;意图 id=%s 提交于 %s)。\n"
-            "# 它在 git 里 —— 有 diff、过 CI、可 revert;exposure 仍只能在私域改。\n"
-            % (slug, intent.get("id") or "mcp-project", intent.get("submitted_at") or "?"))
-
-
 class Project(Citizen,
-              store=YamlDir("project/core", key="slug", exclude=("labels",),
-                            header=_header, env="OC_PROJECT_CORE"),
+              store=InjectedStore("project", key="slug"),
               key="slug"):
     """One project: identity, owning Area/Goal, member visibility and materialization
     target.
@@ -110,28 +71,37 @@ class Project(Citizen,
     # three transitions can.
     status: str = transition_only("active", choices=("active", "paused", "archived"))
     board: str | None = field(pattern=r"^[a-z0-9](?:[a-z0-9._-]{0,62}[a-z0-9])?$")
+    context: dict = context_config_field(factory=lambda: __import__(
+        "domain").default_context_config(memory_scopes=("project",),
+                                           desk_policy="explicit-refs",
+                                           notebook_policy="explicit-refs",
+                                           inheritance=("goals",)))
+    owner_ref: str = server_managed("principal://founder", pattern=r"^principal://[a-z][a-z0-9-]*$")
+    revision: int = server_managed(1, minimum=1)
+    created_at: str = server_managed()
+    updated_at: str = server_managed()
+
+    @invariant
+    def context_is_valid(self):
+        """Reject configurations that pass shape checks but violate host policy."""
+        from domain import ContextConfig, ContextContractError
+        try:
+            ContextConfig.from_mapping(self.context, host_kind="project")
+        except ContextContractError as error:
+            assert False, str(error)
 
     @classmethod
     def normalized(cls):
-        """Normalized rows in slug order.
-
-        A read projection, not field defaults. The three things normalization adds
-        (`board` defaulting to the slug, `description` stripped, `goals`/`members`
-        defaulting to `[]`) exist only on the read surface; the write surface keeps
-        the original. As field defaults, `to_dict()` would write `members: []` back
-        into the declaration file and change the persisted bytes.
-
-        Reuses `project_resolver.project_view()` rather than copying its
-        normalization rules. The store-resolved path is passed down so the
-        `OC_PROJECT_CORE` redirect reaches all the way.
-        """
-        import sys as _sys
-        from domain.store import REPO as _REPO
-        model_dir = _os.path.join(_REPO, "project", "materialize", "model")
-        if model_dir not in _sys.path:
-            _sys.path.insert(0, model_dir)
-        import project_resolver
-        return project_resolver.load_projects(core=cls.__store__.path)
+        """Return the stable read projection without consulting an archive."""
+        out = []
+        for raw in sorted(cls.rows(), key=lambda row: row.get("slug") or ""):
+            row = dict(raw)
+            row["board"] = row.get("board") or row.get("slug")
+            row["description"] = (row.get("description") or "").strip()
+            row["goals"] = list(row.get("goals") or [])
+            row["members"] = list(row.get("members") or [])
+            out.append(row)
+        return out
 
     @classmethod
     def refs(cls, *, include_retired=False):

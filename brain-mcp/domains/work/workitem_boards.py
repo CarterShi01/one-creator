@@ -128,6 +128,20 @@ def board_projects(store=None, limit=2000):
     return out
 
 
+def workitem_for_board(board, store=None, limit=2000):
+    """Return the one WorkItem whose persisted runtime owns this board."""
+    wanted = str(board or "").removeprefix("kanban://")
+    if not wanted:
+        return None
+    try:
+        listing = (store or _open_store()).list(limit=max(1, int(limit)))
+    except Exception:  # noqa: BLE001 -- callers must fail closed, never guess identity.
+        return None
+    matches = [manifest for manifest in listing.get("items") or []
+               if _board_slug(manifest) == wanted]
+    return dict(matches[0]) if len(matches) == 1 else None
+
+
 def _ref_owner(ref):
     text = str(ref or "")
     for scheme in ("principal://", "agent://"):

@@ -320,8 +320,7 @@
           "summary": "1 Card is blocked"
         }
       ],
-      "context_ref": "work://one-creator/wi_fixture_projection-cockpit",
-      "context_revision": "78cd194",
+      "work_unit_ref": "work://one-creator/wi_fixture_projection-cockpit",
       "artifact_index_ref": "work://one-creator/wi_fixture_projection-cockpit/artifact-index.yaml",
       "coordinator_role_ref": "agent://cto",
       "required_role_refs": [
@@ -391,8 +390,7 @@
         "hand://codex-windows-dev"
       ],
       "exceptions": [],
-      "context_ref": "work://one-creator/wi_fixture_running-context",
-      "context_revision": null,
+      "work_unit_ref": "work://one-creator/wi_fixture_running-context",
       "artifact_index_ref": null,
       "coordinator_role_ref": "agent://cto",
       "required_role_refs": [
@@ -453,8 +451,7 @@
       "current_role_refs": [],
       "current_hand_refs": [],
       "exceptions": [],
-      "context_ref": "work://one-creator/wi_fixture_accepted-workflow",
-      "context_revision": "78cd194",
+      "work_unit_ref": "work://one-creator/wi_fixture_accepted-workflow",
       "artifact_index_ref": "work://one-creator/wi_fixture_accepted-workflow/artifact-index.yaml",
       "coordinator_role_ref": "agent://cto",
       "required_role_refs": [],

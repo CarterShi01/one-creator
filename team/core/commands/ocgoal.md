@@ -62,7 +62,10 @@ Area 是注意力预算的分母;Goal 是一个周期内要拿下的结果;Focus
 
 ## D. 单项查看
 
-`/ocgoal goal <slug>` 读 `goal://{slug}`;`/ocgoal area <slug>` 读 `area://{slug}`。
+`/ocgoal goal <slug>` 先读 `goal://{slug}`;确认 subject 存在后再读 `goal://{slug}/session`,
+将返回的 `SessionEnvelope` 作为本命令余下流程的 active session context。按 inventory 按需读取,
+不要在命令侧复制或重拼 guide/instructions/inventory。`/ocgoal area <slug>` 只读 `area://{slug}`:
+Area 不是 Context-enabled host,不得创建假 Context。
 找不到时先读 index 给候选,不要自动新建。
 
 ## E. `/ocgoal new <描述>` — 起草并写 Goal

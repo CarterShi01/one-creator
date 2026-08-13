@@ -63,6 +63,7 @@ import { toSemanticBundle } from "./semantic/to-prompt.js";
 import { L0_CAPABILITIES, capabilitiesForAudience } from "./capabilities.js";
 import { ACTION_FLOWS, actionFlowById, actionFlowsFor } from "./actions/registry.js";
 import { approvalArgs } from "./approval.js";
+import { acceptAgentStart } from "./agent.js";
 
 /**
  * 投影层 + bot 层冒烟测试 —— 不需要 bus、不需要私域、**不需要真 LLM key**,
@@ -108,6 +109,19 @@ if (!file) {
 
 const raw = JSON.parse(readFileSync(file, "utf8")) as BrainSnapshot;
 const snap: CockpitSnapshot = project(raw, []);
+
+const targetedAgentStart = acceptAgentStart({
+  message: "inspect",
+  session_id: "session-1",
+  action_target_ref: "project://one-creator",
+}, 2000);
+check("Agent ingress accepts one controlled Action target ref",
+  targetedAgentStart.ok && targetedAgentStart.value.action_target_ref === "project://one-creator");
+check("Agent ingress keeps target authority fields server-owned",
+  !acceptAgentStart({ message: "inspect", action_target_ref: "project://one-creator", budget: 99 }, 2000).ok
+  && !acceptAgentStart({ message: "inspect", metadata: {} }, 2000).ok);
+check("Agent ingress remains compatible without an Action target",
+  acceptAgentStart({ message: "plain chat" }, 2000).ok);
 
 // 本地 Semantic Catalog:运行时零网络;Partner 目录必须在构建时就没有 private 卡。
 const founderSemantic = loadSemanticCatalog("founder");
@@ -349,7 +363,7 @@ check(`L0 能力表:看板写闭集 == BOARD_ACTIONS(${BOARD_ACTIONS.length} 个
         current_roles: [{ label: "dev", href: "agent://dev" }],
         current_hands: [{ label: "cc-core", href: "hand://cc-core" }],
         exceptions: [{ kind: "graph-truncated", count: 1, summary: "founder-secret-guide" }],
-        context: { label: "context", href: "work://shared-public/wi_shared-work" }, context_revision: "secret-revision",
+        work_unit: { label: "work unit", href: "work://shared-public/wi_shared-work" },
         artifact_index: { label: "artifact", href: "work://shared-public/wi_shared-work/artifact-index.yaml" },
         coordinator_role: { label: "hermes", href: "agent://hermes" },
         required_roles: [{ label: "dev", href: "agent://dev" }],
@@ -365,7 +379,7 @@ check(`L0 能力表:看板写闭集 == BOARD_ACTIONS(${BOARD_ACTIONS.length} 个
         project: { label: "other-public", href: "project://other-public" }, goals: null,
         success: null, constraints: null, business_status: "active", execution_state: "pending",
         execution_summary: { total: null, done: null, running: null, blocked: null, ready: null, complete: false },
-        current_roles: null, current_hands: null, exceptions: [], context: null, context_revision: null,
+        current_roles: null, current_hands: null, exceptions: [], work_unit: null,
         artifact_index: null, coordinator_role: null, required_roles: [], allowed_roles: [],
         preferred_hands: [], allowed_hands: [], workflow: null, root_card: null,
         board: "other-public/wi_other-work",

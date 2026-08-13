@@ -27,6 +27,8 @@ import project_resources_api  # noqa: E402
 import project_intent_resources  # noqa: E402
 import team_resources  # noqa: E402
 import team_resources_api  # noqa: E402
+import workitem_resources  # noqa: E402
+import workitem_resources_api  # noqa: E402
 
 
 class FakeMCP:
@@ -51,7 +53,8 @@ async def direct_io(function, *args, **kwargs):
 results = []
 
 EXTRA_RESOURCE_MODULES = (team_resources, project_resources, goal_resources,
-                          board_resources, notebook_resources, project_intent_resources)
+                          workitem_resources, board_resources, notebook_resources,
+                          project_intent_resources)
 
 
 def check(name, cond, detail=""):
@@ -269,6 +272,79 @@ def test_project_goal_resources():
             cls.__store__.invalidate()
 
 
+def test_object_project_goal_resources():
+    """Exercise disclosure reads against the center authority, never YAML overrides."""
+    from domain import default_context_config
+    import egress
+    import object_scope
+    from object_repository import ObjectRows
+    from goal.manager import configure_ports as configure_goal
+    from goal.model import Area, Focus, Goal
+    from project.manager import configure_ports as configure_project
+    from project.model import Project
+
+    with tempfile.TemporaryDirectory() as root:
+        database = os.path.join(root, "oc.db")
+        timestamp = "2026-08-14T00:00:00Z"
+        common = {"owner_ref": "principal://founder", "revision": 1,
+                  "created_at": timestamp, "updated_at": timestamp}
+        stores = {name: ObjectRows(name, path=database)
+                  for name in ("area", "goal", "focus", "project")}
+        stores["area"].put_row("venture", {
+            **common, "title": "Venture", "why": "why", "budget": 100,
+            "standard": "std", "status": "active", "objects": ["Project"]})
+        stores["goal"].put_row("ship", {
+            **common, "area": "venture", "title": "Ship", "why": "why",
+            "horizon": "2026-Q4", "success": ["works"], "status": "active",
+            "context": default_context_config(memory_scopes=("project",),
+                                              inheritance=("project",))})
+        stores["focus"].put_row("current", {
+            **common, "main_thread": "ship", "week_top": ["finish"],
+            "not_doing": ["drift"]})
+        for slug, exposure, body in (("public", "public", "public body"),
+                                     ("private", "private", "private body")):
+            stores["project"].put_row(slug, {
+                **common, "title": slug.capitalize(), "category": "lab",
+                "area": "venture", "division": None, "exposure": exposure,
+                "goals": ["ship"], "members": ["alice"], "description": body,
+                "status": "active", "board": slug,
+                "context": default_context_config(memory_scopes=("project",),
+                                                  inheritance=("goals",))})
+
+        Area.__store__.bind(stores["area"])
+        Goal.__store__.bind(stores["goal"])
+        Focus.__store__.bind(stores["focus"])
+        Project.__store__.bind(stores["project"])
+        configure_goal(area_record=egress.area_record, goal_record=egress.goal_record)
+        configure_project(project_record=project_resources._project_record,
+                          visible_projects=lambda: object_scope.visible_projects(
+                              "founder", path=database))
+
+        projects = _json_text(project_resources.read("project://index", visibility="founder"))
+        check("project://index lists center-backed projects", projects["count"] == 2, projects)
+        configure_project(visible_projects=lambda: object_scope.visible_projects(
+            "partner", path=database))
+        public = _json_text(project_resources.read("project://public", visibility="partner"))
+        check("project://{project} trims public project members",
+              public["slug"] == "public" and public["description"] == "public body"
+              and "members" not in public, public)
+        denied = False
+        try:
+            project_resources.read("project://private", visibility="partner")
+        except context_resources.ResourceNotFound:
+            denied = True
+        check("private Project denial matches absence", denied)
+
+        areas = _json_text(goal_resources.read("area://index", visibility="founder"))
+        check("area://index lists center-backed Areas",
+              areas["count"] == 1 and areas["active_budget_sum"] == 100, areas)
+        goal = _json_text(goal_resources.read("goal://ship", visibility="founder"))
+        check("goal://{goal} returns center-backed Goal",
+              goal["slug"] == "ship" and goal["success"] == ["works"], goal)
+        focus_doc = _json_text(goal_resources.read("goal://focus", visibility="founder"))
+        check("goal://focus returns center-backed Focus", focus_doc["main_thread"] == "ship")
+
+
 def test_bindings_and_index():
     team_mcp = FakeMCP()
     team_resources_api.register(team_mcp, io=direct_io, principal="founder", role="cockpit",
@@ -290,12 +366,22 @@ def test_bindings_and_index():
     goal_mcp = FakeMCP()
     goal_resources_api.register(goal_mcp, io=direct_io, principal="founder", role="cockpit",
                                 resources=goal_resources, cockpit_principals={"founder"})
-    check("board/notebook/project/goal resource APIs register their URI templates",
+    workitem_mcp = FakeMCP()
+    workitem_resources_api.register(
+      workitem_mcp, io=direct_io, principal="founder", role="cockpit",
+      resources=workitem_resources, cockpit_principals={"founder"})
+    check("board/notebook/project/goal/workitem APIs register their URI templates",
           "board://{project}/mine" in board_mcp.resources
           and "notebook://{path}" in notebook_mcp.resources
-          and {"project://index", "project://{project}"} <= set(project_mcp.resources)
+        and {"project://index", "project://{project}",
+               "project://{project}/context"} <= set(project_mcp.resources)
           and {"area://index", "area://{area}", "goal://index", "goal://{goal}", "goal://focus"}
-          <= set(goal_mcp.resources))
+        <= set(goal_mcp.resources)
+        and "workitem://{project}/{workitem}/context" in workitem_mcp.resources)
+    workitem_handler = workitem_mcp.resources["workitem://{project}/{workitem}/context"]
+    check("WorkItem context handler preserves both URI template parameters",
+        list(__import__("inspect").signature(workitem_handler).parameters)
+        == ["project", "workitem"])
 
     try:
         team_resources_api.register(NoResourceMCP(), io=direct_io, principal="founder",
@@ -305,12 +391,23 @@ def test_bindings_and_index():
     else:
         loud = False
     check("resource API loudly fails when FastMCP has no resource primitive", loud)
+    try:
+        workitem_resources_api.register(
+            NoResourceMCP(), io=direct_io, principal="founder", role="cockpit",
+            cockpit_principals={"founder"})
+    except workitem_resources_api.ResourceSurfaceUnavailable:
+        workitem_loud = True
+    else:
+        workitem_loud = False
+    check("WorkItem resource API loudly fails without FastMCP resource support",
+          workitem_loud)
 
     templates = {t["uriTemplate"]
                  for t in context_resources_api._resource_templates(EXTRA_RESOURCE_MODULES)}
     check("context://index template source includes disclosure resources",
           {"team://surface/{project}", "project://{project}", "area://{area}",
-           "goal://{goal}", "board://{project}/mine", "notebook://{path}"}
+             "goal://{goal}", "workitem://{project}/{workitem}/context",
+             "board://{project}/mine", "notebook://{path}"}
           <= templates, sorted(templates))
     manifest_templates = set(disclosure_catalog.implemented_resource_templates())
     check("implemented domain manifest resources project into disclosure templates",
@@ -326,7 +423,7 @@ def main():
     test_team_resources()
     test_board_resources()
     test_notebook_resources()
-    test_project_goal_resources()
+    test_object_project_goal_resources()
     test_bindings_and_index()
     ok, n = sum(results), len(results)
     print(f"\n== {ok}/{n} checks passed ==")

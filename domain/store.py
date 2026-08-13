@@ -512,12 +512,66 @@ class InjectedStore:
         return self.impl.get_row(key)
 
     def restore(self, value, key=None):
+        restore = getattr(self.impl, "restore_row", None)
+        if restore:
+            return restore(key, value)
         self.impl.put_row(key, value, expected=None)
 
     def write_entry(self, name, entry, expected=None):
         """Returns whether it inserted. `expected` is the CAS expectation, compared by
         the implementation in one statement."""
         return self.impl.put_row(name, entry, expected=expected)
+
+
+class InjectedDocumentStore:
+    """Adapt one fixed repository row to the singleton Document store contract."""
+
+    def __init__(self, name, key="current"):
+        self.name = name
+        self.key = key
+        self._rows = InjectedStore(name, key="id")
+
+    def bind(self, impl):
+        self._rows.bind(impl)
+        return self
+
+    @property
+    def path(self):
+        return self._rows.path
+
+    def read(self):
+        row = self._rows.impl.get_row(self.key)
+        if row is None:
+            raise StoreError("%s singleton is missing" % self.name)
+        return {key: value for key, value in row.items()
+                if key not in ("id", "owner_ref", "revision", "created_at", "updated_at")}
+
+    def document_errors(self):
+        return []
+
+    def invalidate(self):
+        self._rows.invalidate()
+
+    def lock(self, key=None):
+        return self._rows.lock(self.key)
+
+    def snapshot(self, key=None):
+        return self._rows.impl.get_row(self.key)
+
+    def restore(self, value, key=None):
+        return self._rows.impl.restore_row(self.key, value)
+
+    def patch(self, changes, order=()):
+        old = self._rows.impl.get_row(self.key)
+        if old is None:
+            raise StoreError("%s singleton is missing" % self.name)
+        document = dict(old)
+        document.update({key: value for key, value in changes.items() if value is not None})
+        document["revision"] = int(old["revision"]) + 1
+        from datetime import datetime, timezone
+        document["updated_at"] = datetime.now(timezone.utc).isoformat().replace("+00:00", "Z")
+        self._rows.impl.put_row(self.key, document, expected=int(old["revision"]))
+        return self.read()
 
 
 class BodyFile:

@@ -132,7 +132,7 @@ function optionalText(raw: unknown, field: string, max: number): Accepted<string
  * 终态:座舱**永远只发一个常量 profile** `oc-cockpit`,由私域 `gateway_client`
  * 那侧决定;要换身份走构建期闭集的下拉,不走这个自由字段。
  */
-const START_KEYS = new Set(["message", "session_id"]);
+const START_KEYS = new Set(["message", "session_id", "action_target_ref"]);
 
 export function acceptAgentStart(raw: unknown, maxMessageChars: number): Accepted<AgentRunStartRequest> {
   const source = object(raw);
@@ -144,7 +144,7 @@ export function acceptAgentStart(raw: unknown, maxMessageChars: number): Accepte
   if (!message.ok) return message;
   const value: AgentRunStartRequest = { message: message.value };
 
-  for (const key of ["session_id"] as const) {
+  for (const key of ["session_id", "action_target_ref"] as const) {
     const got = optionalText(source[key], key, 200);
     if (!got.ok) return got;
     if (got.value !== undefined) value[key] = got.value;

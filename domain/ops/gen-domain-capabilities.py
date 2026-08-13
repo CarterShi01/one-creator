@@ -70,6 +70,8 @@ def _compact_domain(doc: dict) -> dict:
         },
         "commands": list(doc.get("commands") or []),
         "disclosure": dict(doc.get("disclosure") or {}),
+        "context_protocol": (dict(doc.get("context_protocol") or {})
+                     if doc.get("context_protocol") else None),
     }
 
 
@@ -95,6 +97,7 @@ def compile_catalog() -> dict:
     mutations = {}
     commands = {}
     managers = {}
+    contexts = {}
     for domain in domains:
         name = domain["domain"]
         for scheme in domain["refs"]:
@@ -145,6 +148,9 @@ def compile_catalog() -> dict:
                 "skills": manager.get("skills") or [],
                 "profile_ask": manager.get("profile_ask") or {},
             }
+        context_protocol = domain.get("context_protocol")
+        if context_protocol:
+            contexts[name] = dict(context_protocol)
 
     return {
         "schema_version": 1,
@@ -158,6 +164,7 @@ def compile_catalog() -> dict:
             "mutations_by_name": dict(sorted(mutations.items())),
             "commands_by_name": dict(sorted(commands.items())),
             "managers_by_profile": dict(sorted(managers.items())),
+            "contexts_by_domain": dict(sorted(contexts.items())),
         },
     }
 

@@ -169,13 +169,14 @@ def main():
     # 这是**有意**加的面,不是漂移 —— `focus.yaml` 此前只能手改,而它是 `/ocgoal` 的第一落点。
     # ⚠️ 它是在**重生 `.gen` 之后**才现形的:本断言经 `disclosure_catalog` 读派生名录,
     #    名录不刷就看不见新 mutation。加面的人跑不到这条闸,只有跑全局生成器的人跑得到。
-    # 原 60 + Central Desk 八件 - 退役的 priority/comment 两件 + infra_query 一件 = 67。
-    check("PANEL_SURFACE 恰好 67(既有 58 + Central Desk 八件 + infra_query)",
-            len(BOT) == 67 and DESK <= BOT
+    # Host ContextConfig updates are explicit L3 mutations, so both remain visible here.
+    check("PANEL_SURFACE 恰好 69(含两个 ContextConfig CAS mutation)",
+          len(BOT) == 69 and DESK <= BOT
             and "recall_notebook" in BOT
             and TEAM_DRAFTS <= BOT
             and {"memory_write", "record_append",
                   "approval_prepare",
+                  "goal_context_update", "project_context_update",
                   "team_draft_create", "team_draft_list", "team_draft_get",
                   "team_draft_decide", "team_draft_apply",
                   "workitem_create", "workitem_get", "workitem_list", "workitem_accept",

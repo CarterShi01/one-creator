@@ -97,11 +97,12 @@ def main():
         wiring.wire_workitem_citizen(service=service)
         result = service.create_with_root(draft(), request_id=REQUEST_ID)
         item = result["workitem"]
-        context_ref = item["context"]["root_ref"]
+        from workitem.model import board_ref_for_work_unit, work_unit_ref
+        unit_ref = work_unit_ref(item["context"])
         board_ref = item["runtime"]["board_ref"]
         project, unit = board_ref[len("kanban://"):].split("/", 1)
 
-        assert board_ref == context_ref.replace("work://", "kanban://", 1)
+        assert board_ref == board_ref_for_work_unit(unit_ref)
         assert item["runtime"]["binding_state"] == "bound"
         assert item["runtime"]["root_card_ref"] == board_ref + "/TASK-1"
         assert calls[0][0:3] == ("create", project, unit), calls

@@ -46,6 +46,8 @@ def wire(*, required_storage=False):
         raise RuntimeError(
             "OC_STORAGE_ROOT is required; Brain MCP has no legacy business-data fallback")
 
+    wire_object_citizens()
+
     scope.register("can_see", workitem_dispatch.can_see)
     surface.register_active_ids(users_store.active_ids)
     project_scope.register_board_ports(
@@ -154,6 +156,8 @@ def _wire_workitem_citizen(service=None, store=None):
     import workitem_citizen_store
     import workitem_operations
     import workitem_service
+    import context_compiler
+    import storage_port
 
     from workitem.manager import configure_ports
     from workitem.model import WorkItem
@@ -222,6 +226,10 @@ def _wire_workitem_citizen(service=None, store=None):
         harvest=lambda manifest: workitem_operations.harvest_summary(_service(), manifest),
         board_view=_board_view,
         retire_context=_retire_context,
+        context_pack=lambda protocol, subject, visibility:
+        context_compiler.compile_host(protocol, subject,
+                          principal=storage_port.principal(),
+                          visibility=visibility),
     )
 
 
@@ -256,26 +264,21 @@ def _wire_project_intent_citizen(store=None, id_allocator=None, ordinal_allocato
 
 
 def _retire_context(manifest):
-    """关单退役:把这件活的 Context 单元整体归档(ADR 0110 ①)。
+    """Archive the Work Unit when its WorkItem reaches a terminal state.
 
-    ★ **这才是「板会真的消失」的兑现点。** 在此之前 ADR 0110 只写了设计意图,
-    实现里没有 —— 于是关单之后 unit 目录仍在原处,`known_boards()` 照样扫得到,
-    **新后端继承了它本该治好的那个伤**(Hermes 没有删板原语 ⇒ 死板永不回落)。
-
-    取 ref 的路径与 `workitem_service._ensure_context_unit`(建它的那一半)**逐字对称**:
-    `manifest["context"]["root_ref"]`,且**只认 `work://`**。
-
-    没有单元的活**不是错误**,返回 `skipped`:一件从没建过 Context 单元的活
-    照样可以正常关掉。
+    Missing units are valid because a WorkItem may close before materialization.
     """
     import memory_space
 
-    root_ref = str(((manifest or {}).get("context") or {}).get("root_ref") or "")
-    if not root_ref.startswith("work://"):
-        return {"ok": True, "skipped": "not a work:// unit: %s" % (root_ref or "(空)")}
-    parsed = memory_space.parse_work_ref(root_ref)
+    from workitem.model import work_unit_ref
+
+    try:
+        unit_ref = work_unit_ref((manifest or {}).get("context"))
+    except (TypeError, ValueError) as error:
+        return {"ok": False, "error": str(error)}
+    parsed = memory_space.parse_work_ref(unit_ref)
     if parsed is None:
-        return {"ok": False, "error": "bad context root_ref: %s" % root_ref}
+        return {"ok": False, "error": "bad Work Unit ref: %s" % unit_ref}
     project, unit, _ = parsed
     return memory_space.archive_unit(project, unit)
 
@@ -313,11 +316,21 @@ def _wire_goal_citizen():
 
     (G3–G5 那组 legacy 端口已随实现搬进 `goal/manager.py` 而删除。)
     """
+    import context_compiler
     import egress
+    import storage_port
 
     from goal.manager import configure_ports
 
-    configure_ports(area_record=egress.area_record, goal_record=egress.goal_record)
+    configure_ports(area_record=egress.area_record, goal_record=egress.goal_record,
+                    context_pack=lambda protocol, subject, visibility:
+                    context_compiler.compile_host(protocol, subject,
+                                                  principal=storage_port.principal(),
+                                                  visibility=visibility),
+                    session_envelope=lambda protocol, subject, visibility, projection:
+                    context_compiler.compile_session(
+                        protocol, subject, principal=storage_port.principal(),
+                        visibility=visibility, subject_projection=projection))
 
 
 def _wire_project_citizen():
@@ -326,11 +339,36 @@ def _wire_project_citizen():
     只有 egress —— 出境裁剪(`_project_record` 的构造式白名单 + 按 visibility 抹字段)
     是 brain-mcp 的横切安全边界,不属任何单一公民。同 goal 那次。
     """
+    import context_compiler
+    import object_scope
     import project_resources
+    import storage_port
 
     from project.manager import configure_ports
 
-    configure_ports(project_record=project_resources._project_record)
+    configure_ports(project_record=project_resources._project_record,
+                    visible_projects=lambda: object_scope.visible_projects(
+                        storage_port.principal()),
+                    context_pack=lambda protocol, subject, visibility:
+                    context_compiler.compile_host(protocol, subject,
+                                                  principal=storage_port.principal(),
+                                                  visibility=visibility),
+                    session_envelope=lambda protocol, subject, visibility, projection:
+                    context_compiler.compile_session(
+                        protocol, subject, principal=storage_port.principal(),
+                        visibility=visibility, subject_projection=projection))
+
+
+def wire_object_citizens(path=None):
+    """Bind center-backed citizens explicitly; absence never selects YAML authority."""
+    from object_repository import ObjectRows
+    from goal.model import Area, Focus, Goal
+    from project.model import Project
+
+    Area.__store__.bind(ObjectRows("area", path=path))
+    Goal.__store__.bind(ObjectRows("goal", path=path))
+    Focus.__store__.bind(ObjectRows("focus", path=path))
+    Project.__store__.bind(ObjectRows("project", path=path))
 
 
 def _wire_team_citizen():

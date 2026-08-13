@@ -46,7 +46,10 @@ import uuid
 
 from domain import (ConflictError, HumanConfirmation, InvariantError, Manager,
                     ValidatorSpec, amend, append, cas, read, transition, write)
-from workitem.model import LEDGER_IDENTITY, WorkItem, board_ref_for_context, workitem_ref
+from workitem.context import WorkItemContext
+from workitem.model import (LEDGER_IDENTITY, WorkItem, artifact_index_ref_for_work_unit,
+                            board_ref_for_work_unit, work_unit_ref,
+                            workitem_context_config, workitem_ref)
 from workitem.tool_policy import compile_policy
 
 # 写后校验(规则 8)。与既有 manifest 的 `validate_after` 逐字相同。
@@ -85,6 +88,7 @@ _PORTS = {
     "receipt": None,            # (manifest, outcome, actor, evidence_refs) -> 回执
     "harvest": None,            # (manifest) -> 收割摘要
     "board_view": None,         # (project) -> 我的板视图(Backlog + lease 投影)
+    "context_pack": None,       # (protocol, subject, visibility) -> ContextPack dict
     # 关单退役:把这件活的 Context 单元整体归档(ADR 0110 ①「板会真的消失」)。
     # 声明层只知道"这件活结束了该退役",**不知道单元住在哪** —— 那是运行期布局,归端口。
     "retire_context": None,     # (manifest) -> {ok, path?} | {ok: False, error}
@@ -187,7 +191,8 @@ def _title_slug(value):
     return slug[:48].strip("-") or "workitem"
 
 
-class WorkItemManager(Manager, owns=[WorkItem], profile="workitem-manager",
+class WorkItemManager(Manager, owns=[WorkItem], context=WorkItemContext(),
+                      profile="workitem-manager",
                       domain="workitem",
                       manifest={
                           "title": "WorkItem",
@@ -200,8 +205,10 @@ class WorkItemManager(Manager, owns=[WorkItem], profile="workitem-manager",
                                                 "workitem/core/artifact-index.schema.json",
                                                 "workitem/core/labels.yaml"],
                           "public_read_boundary": "workitem/model.py",
-                          "providers": ["brain-mcp/app/board_resources.py"],
-                          "api_bindings": ["brain-mcp/app/board_resources_api.py"],
+                          "providers": ["brain-mcp/app/board_resources.py",
+                                        "brain-mcp/domains/work/workitem_resources.py"],
+                          "api_bindings": ["brain-mcp/app/board_resources_api.py",
+                                           "brain-mcp/app/workitem_resources_api.py"],
                           "mutation_api_binding": "brain-mcp/domains/work/workitem_api.py",
                           # 治理面(⑥),类说不出来的那几项 —— 逐字来自迁移前的手写 manifest
                           "hand": "hermes",
@@ -223,7 +230,8 @@ class WorkItemManager(Manager, owns=[WorkItem], profile="workitem-manager",
                                         "phases": ["inspect", "intake", "plan",
                                                    "accept", "abandon"],
                                         "status": "implemented"}],
-                          "disclosure_l2": ["workitem://{project}/{workitem}"],
+                          "disclosure_l2": ["workitem://{project}/{workitem}",
+                                            "workitem://{project}/{workitem}/context"],
                           # 读面 façade:在手面上(ADR 0084 intake 三件),但不改 truth
                           "extra_l3_tools": ["workitem_get", "workitem_list"],
                           # ── 手写注册的门面工具(lane-b B4 G7 加的 `extra_mutations` 格)──
@@ -285,6 +293,13 @@ class WorkItemManager(Manager, owns=[WorkItem], profile="workitem-manager",
         """
         return WorkItem.get(workitem_ref("project://%s" % project, workitem)).to_dict()
 
+    @read(address="workitem://{project}/{workitem}/context", visibility="scoped",
+          title="Compiled WorkItem context")
+    def workitem_context(self, project, workitem, visibility="scoped"):
+        """Compile one WorkItem ContextPack after host visibility has passed."""
+        subject = WorkItem.get(workitem_ref("project://%s" % project, workitem))
+        return _port("context_pack")(WorkItemContext(), subject, visibility)
+
     @read(address="board://{project}/mine", visibility="scoped",
           name="board-mine", title="我的板")
     def board_mine(self, project):
@@ -335,15 +350,14 @@ class WorkItemManager(Manager, owns=[WorkItem], profile="workitem-manager",
         policy["tool_policy"] = compile_policy(labels, autonomy)
         slug = str(project_ref or "").replace("project://", "", 1)
         unit = "%s-%s" % (workitem_id, _title_slug(title))
-        context_ref = "work://%s/%s" % (slug, unit)
+        unit_ref = "work://%s/%s" % (slug, unit)
         server = {
             "schema_version": 1,
             "id": workitem_id,
             # WorkItem / Context unit / Backlog project 共用同一 `(project, unit)` 身份。
             # Backlog 不需要显式建板；`bind_root` 第一次写 root 时按这个地址 provision。
-            "context": {"root_ref": context_ref,
-                        "revision": None},
-            "runtime": {"board_ref": board_ref_for_context(context_ref),
+            "context": workitem_context_config(unit_ref),
+            "runtime": {"board_ref": board_ref_for_work_unit(unit_ref),
                         "root_card_ref": None, "binding_state": "pending",
                         "last_error": None},
             # ⚠️ `status` 与 `artifact_index_ref` **不在这里** —— 它们是 `transition_only`,
@@ -580,7 +594,7 @@ class WorkItemManager(Manager, owns=[WorkItem], profile="workitem-manager",
         #   ⚠️ 它拦的是**声明缺陷**不是人的判断(ADR 0062:关单是汇总不是门,判断权在人)。
         for problem in _port("orphan_gate")():
             raise InvariantError(problem)
-        expected_index_ref = "%s/artifact-index.yaml" % row["context"]["root_ref"]
+        expected_index_ref = artifact_index_ref_for_work_unit(work_unit_ref(row["context"]))
         if artifact_index_ref != expected_index_ref:
             raise InvariantError("Artifact Index must be artifact-index.yaml in the WorkItem Work Unit")
         index = _port("artifact_index")(workitem_ref, artifact_index_ref)

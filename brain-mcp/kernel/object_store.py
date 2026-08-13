@@ -1,0 +1,316 @@
+"""Open and migrate the central structured-object SQLite authority.
+
+Business repositories own row semantics. This module owns only location,
+connections, transactions, schema, and versioning.
+
+See docs/design/context-interface.md §5.
+"""
+
+from __future__ import annotations
+
+import contextlib
+import os
+import sqlite3
+import threading
+
+import storage_port
+
+
+SCHEMA_VERSION = 1
+_BUSY_TIMEOUT_MS = 10000
+_INITIALIZED = set()
+_INIT_LOCK = threading.Lock()
+
+
+SCHEMA_SQL = """
+CREATE TABLE IF NOT EXISTS area (
+  slug        TEXT PRIMARY KEY,
+  owner_ref   TEXT NOT NULL,
+  status      TEXT NOT NULL,
+  revision    INTEGER NOT NULL,
+  created_at  TEXT NOT NULL,
+  updated_at  TEXT NOT NULL,
+  doc         TEXT NOT NULL
+);
+CREATE INDEX IF NOT EXISTS ix_object_area_owner ON area(owner_ref, status);
+
+CREATE TABLE IF NOT EXISTS goal (
+  slug         TEXT PRIMARY KEY,
+  owner_ref    TEXT NOT NULL,
+  area         TEXT NOT NULL,
+  status       TEXT NOT NULL,
+  revision     INTEGER NOT NULL,
+  created_at   TEXT NOT NULL,
+  updated_at   TEXT NOT NULL,
+  context_json TEXT NOT NULL CHECK(json_valid(context_json)),
+  doc          TEXT NOT NULL,
+  FOREIGN KEY(area) REFERENCES area(slug)
+);
+CREATE INDEX IF NOT EXISTS ix_object_goal_owner ON goal(owner_ref, status);
+CREATE INDEX IF NOT EXISTS ix_object_goal_area ON goal(area, status);
+
+CREATE TABLE IF NOT EXISTS focus (
+  id          TEXT PRIMARY KEY CHECK(id = 'current'),
+  owner_ref   TEXT NOT NULL,
+  revision    INTEGER NOT NULL,
+  created_at  TEXT NOT NULL,
+  updated_at  TEXT NOT NULL,
+  doc         TEXT NOT NULL
+);
+
+CREATE TABLE IF NOT EXISTS project (
+  slug         TEXT PRIMARY KEY,
+  owner_ref    TEXT NOT NULL,
+  status       TEXT NOT NULL,
+  exposure     TEXT NOT NULL,
+  revision     INTEGER NOT NULL,
+  created_at   TEXT NOT NULL,
+  updated_at   TEXT NOT NULL,
+  context_json TEXT NOT NULL CHECK(json_valid(context_json)),
+  doc          TEXT NOT NULL
+);
+CREATE INDEX IF NOT EXISTS ix_object_project_owner ON project(owner_ref, status);
+CREATE INDEX IF NOT EXISTS ix_object_project_exposure ON project(exposure, status);
+
+CREATE TABLE IF NOT EXISTS project_member (
+  project       TEXT NOT NULL,
+  principal_ref TEXT NOT NULL,
+  PRIMARY KEY(project, principal_ref),
+  FOREIGN KEY(project) REFERENCES project(slug) ON DELETE CASCADE
+);
+CREATE INDEX IF NOT EXISTS ix_object_member_principal
+  ON project_member(principal_ref, project);
+
+CREATE TABLE IF NOT EXISTS project_intent_node (
+  project     TEXT NOT NULL,
+  id          TEXT NOT NULL,
+  kind        TEXT NOT NULL,
+  revision    INTEGER NOT NULL,
+  doc         TEXT NOT NULL,
+  PRIMARY KEY(project, id),
+  FOREIGN KEY(project) REFERENCES project(slug) ON DELETE CASCADE
+);
+CREATE INDEX IF NOT EXISTS ix_object_intent_node_kind
+  ON project_intent_node(project, kind);
+
+CREATE TABLE IF NOT EXISTS project_intent_link (
+  project     TEXT NOT NULL,
+  id          TEXT NOT NULL,
+  source_ref  TEXT NOT NULL,
+  target_ref  TEXT NOT NULL,
+  kind        TEXT NOT NULL,
+  revision    INTEGER NOT NULL,
+  doc         TEXT NOT NULL,
+  PRIMARY KEY(project, id),
+  FOREIGN KEY(project) REFERENCES project(slug) ON DELETE CASCADE
+);
+CREATE INDEX IF NOT EXISTS ix_object_intent_link_source
+  ON project_intent_link(project, source_ref);
+CREATE INDEX IF NOT EXISTS ix_object_intent_link_target
+  ON project_intent_link(project, target_ref);
+
+CREATE TABLE IF NOT EXISTS workitem (
+  ref          TEXT PRIMARY KEY,
+  id           TEXT NOT NULL UNIQUE,
+  project      TEXT NOT NULL,
+  owner_ref    TEXT NOT NULL,
+  status       TEXT NOT NULL,
+  board_ref    TEXT,
+  root_card_ref TEXT,
+  binding_state TEXT,
+  revision     INTEGER NOT NULL,
+  created_at   TEXT NOT NULL,
+  updated_at   TEXT NOT NULL,
+  context_json TEXT NOT NULL CHECK(json_valid(context_json)),
+  doc          TEXT NOT NULL,
+  FOREIGN KEY(project) REFERENCES project(slug)
+);
+CREATE INDEX IF NOT EXISTS ix_object_workitem_project ON workitem(project, status);
+CREATE INDEX IF NOT EXISTS ix_object_workitem_owner ON workitem(owner_ref, status);
+CREATE INDEX IF NOT EXISTS ix_object_workitem_board ON workitem(board_ref);
+
+CREATE TABLE IF NOT EXISTS record (
+  seq         INTEGER PRIMARY KEY AUTOINCREMENT,
+  id          TEXT NOT NULL UNIQUE,
+  owner_ref   TEXT NOT NULL,
+  at          TEXT NOT NULL,
+  kind        TEXT,
+  target_ref  TEXT,
+  outcome     TEXT,
+  doc         TEXT NOT NULL
+);
+CREATE INDEX IF NOT EXISTS ix_object_record_owner ON record(owner_ref, seq DESC);
+
+CREATE TABLE IF NOT EXISTS work_lease (
+  owner_ref   TEXT NOT NULL,
+  board       TEXT NOT NULL,
+  card_id     TEXT NOT NULL,
+  holder      TEXT,
+  run_id      TEXT,
+  acquired_at REAL,
+  expires_at  REAL,
+  PRIMARY KEY(board, card_id)
+);
+CREATE INDEX IF NOT EXISTS ix_object_lease_owner ON work_lease(owner_ref, expires_at);
+
+CREATE TABLE IF NOT EXISTS session (
+  id          TEXT PRIMARY KEY,
+  owner_ref   TEXT NOT NULL,
+  created_at  TEXT NOT NULL,
+  updated_at  TEXT NOT NULL,
+  doc         TEXT NOT NULL
+);
+CREATE INDEX IF NOT EXISTS ix_object_session_owner ON session(owner_ref, updated_at DESC);
+
+CREATE TABLE IF NOT EXISTS run_event (
+  id          INTEGER PRIMARY KEY AUTOINCREMENT,
+  owner_ref   TEXT NOT NULL,
+  board       TEXT NOT NULL,
+  card_id     TEXT NOT NULL,
+  kind        TEXT NOT NULL,
+  payload     TEXT,
+  run_id      TEXT,
+  created_at  TEXT NOT NULL
+);
+CREATE INDEX IF NOT EXISTS ix_object_run_cursor ON run_event(owner_ref, board, id);
+
+CREATE TABLE IF NOT EXISTS runner_execution (
+  execution_id       TEXT PRIMARY KEY,
+  owner_ref          TEXT NOT NULL,
+  board              TEXT NOT NULL,
+  card_id            TEXT NOT NULL,
+  runner_id          TEXT NOT NULL,
+  state              TEXT NOT NULL,
+  doc                TEXT NOT NULL,
+  updated_at         TEXT NOT NULL
+);
+CREATE INDEX IF NOT EXISTS ix_object_runner_execution
+  ON runner_execution(owner_ref, runner_id, state, updated_at DESC);
+
+CREATE TABLE IF NOT EXISTS runner_node (
+  owner_ref   TEXT NOT NULL,
+  runner_id   TEXT NOT NULL,
+  doc         TEXT NOT NULL,
+  last_seen   REAL NOT NULL,
+  updated_at  TEXT NOT NULL,
+  PRIMARY KEY(owner_ref, runner_id)
+);
+
+CREATE TABLE IF NOT EXISTS runner_kick (
+  owner_ref   TEXT NOT NULL,
+  project     TEXT NOT NULL,
+  seq         INTEGER NOT NULL DEFAULT 0,
+  updated_at  TEXT NOT NULL,
+  PRIMARY KEY(owner_ref, project)
+);
+
+CREATE TABLE IF NOT EXISTS export_state (
+  entity       TEXT NOT NULL,
+  ref          TEXT NOT NULL,
+  exported_rev INTEGER NOT NULL,
+  exported_at  TEXT NOT NULL,
+  path         TEXT NOT NULL,
+  PRIMARY KEY(entity, ref)
+);
+"""
+
+
+TABLES = (
+    "area", "goal", "focus", "project", "project_member",
+    "project_intent_node", "project_intent_link", "workitem", "record",
+    "work_lease", "session", "run_event", "runner_execution", "runner_node",
+    "runner_kick", "export_state",
+)
+
+
+def db_path():
+    """Resolve the central authority; ``OC_OBJECT_DB_PATH`` is test-only."""
+    pinned = os.environ.get("OC_OBJECT_DB_PATH")
+    if pinned:
+        return os.path.abspath(os.path.expanduser(pinned))
+    if storage_port.configured():
+        return storage_port.location("oc.object-db")
+
+    import _repo
+    storage = _repo.storage_api()
+    if not storage.configured():
+        raise RuntimeError(
+            "Storage is not configured; OC_OBJECT_DB_PATH is only for isolated tests")
+    storage.root(required=True)
+    storage.require_activation(storage.OBJECT_DB_SCOPE)
+    return os.fspath(storage.location("oc.object-db").path)
+
+
+def _apply_pragmas(connection):
+    connection.execute("PRAGMA busy_timeout=%d" % _BUSY_TIMEOUT_MS)
+    connection.execute("PRAGMA journal_mode=WAL")
+    connection.execute("PRAGMA synchronous=FULL")
+    connection.execute("PRAGMA foreign_keys=ON")
+
+
+def connect(path=None):
+    """Open the center database and migrate it once per process path."""
+    target = os.path.abspath(os.path.expanduser(path or db_path()))
+    os.makedirs(os.path.dirname(target), exist_ok=True)
+    connection = sqlite3.connect(target, timeout=_BUSY_TIMEOUT_MS / 1000.0)
+    try:
+        connection.row_factory = sqlite3.Row
+        connection.isolation_level = None
+        _apply_pragmas(connection)
+        resolved = os.path.realpath(target)
+        if resolved not in _INITIALIZED:
+            with _INIT_LOCK:
+                if resolved not in _INITIALIZED:
+                    migrate(connection)
+                    _INITIALIZED.add(resolved)
+    except Exception:
+        connection.close()
+        raise
+    return connection
+
+
+@contextlib.contextmanager
+def connect_closing(path=None):
+    """Close every per-call connection explicitly."""
+    connection = connect(path)
+    try:
+        yield connection
+    finally:
+        connection.close()
+
+
+@contextlib.contextmanager
+def txn(connection):
+    """Serialize read-check-write sequences with an immediate transaction."""
+    connection.execute("BEGIN IMMEDIATE")
+    try:
+        yield connection
+    except Exception:
+        connection.rollback()
+        raise
+    connection.commit()
+
+
+def migrate(connection):
+    """Create the additive center schema and advance its user version."""
+    current = int(connection.execute("PRAGMA user_version").fetchone()[0])
+    if current > SCHEMA_VERSION:
+        raise RuntimeError("object DB schema %d exceeds supported version %d" %
+                           (current, SCHEMA_VERSION))
+    connection.executescript(SCHEMA_SQL)
+    if current < SCHEMA_VERSION:
+        connection.execute("PRAGMA user_version=%d" % SCHEMA_VERSION)
+    connection.commit()
+    return SCHEMA_VERSION
+
+
+def table_counts(connection):
+    """Return row counts for migration and restore reconciliation."""
+    return {name: int(connection.execute("SELECT count(*) FROM %s" % name).fetchone()[0])
+            for name in TABLES}
+
+
+def reset_init_cache():
+    """Clear process-local migration state for isolated tests."""
+    with _INIT_LOCK:
+        _INITIALIZED.clear()

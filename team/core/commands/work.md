@@ -35,7 +35,9 @@ argument-hint: "[new <目标> | items | plan [<orchestrator>] <目标> | <卡号
    > **如实转达一句**,别当成"没活了"。
 
 2. **逐卡按角色起 subagent(≤3 并行)**:对每张卡
-   - `work_context(id, board=<这张卡的 board>)` 取完整上下文(body + 父卡 handoff summary;附件传 `fetch=<filename>`);
+   - `work_context(id, board=<这张卡的 board>, session=true)` 取得统一 `SessionEnvelope`。将其中
+     `subject`、`context` 和 `runtime_policy` 作为该 subagent 的 active session context;按 inventory
+     按需读引用,不要在命令侧重拼 guide/instructions/inventory。Card 附件仍用 `fetch=<filename>` 另取;
    - **确保 assignee 在本项目 squad**:所有 OC 角色都已加载(全加载),但 **PreToolUse 门**会 deny 不在本项目
      squad 的角色。若 `@<assignee>` 被门挡(`permissionDecision:deny`)→ 先 `python3 ~/.claude/hooks/lib/squad-sync.py enable <assignee>`(写脑 squad + 缓存,**门 live 读 → 同会话即时放行,无需重启**),再 spawn。拆卡时 orchestrator 也应只派给会留在 squad 的角色。
    - **spawn `@<assignee>` subagent** 干**这一张卡**,spawn 时**临场注入 card 收窄壳**:
@@ -48,7 +50,7 @@ argument-hint: "[new <目标> | items | plan [<orchestrator>] <目标> | <卡号
 
 5. **收尾**:汇总"X 完成 / Y 阻塞待你裁决 / Z 失败",一句话报我。
 
-> `/work <卡号>` = 同 A,但只领并干那张指定卡(work_context(卡号) → 确保 assignee 在 squad(门挡则 enable,即时)→ spawn → work_signal)。
+> `/work <卡号>` = 同 A,但只领并干那张指定卡(work_context(卡号, session=true) → 确保 assignee 在 squad(门挡则 enable,即时)→ spawn → work_signal)。
 > ⚠️ 直接给卡号时**你没有 board**(没经 work_next)。先 `work_next` 拿到那张卡的 board 再用;
 > 拿不到就明说找不到这张卡,**别去猜板名** —— 猜错会连到一个空库(`connect()` 对未知 board 会静默新建)。
 > 跨界发现、以及 subagent 结果里的 `Deviations:`(计划偏离),都由 driver 用 `work_report kind='discovery'` 逐条记录,不自己建卡——留痕供事后审,不打断执行。

@@ -11,10 +11,11 @@ domain: project
 title: Project
 summary: 项目身份、归属 Area/Goal、成员可见性与物化落点的声明域。
 truth:
-  kind: declaration-yaml
+  kind: sqlite-store
   owner: project
   paths:
-  - project/core/*.yaml
+  - storage://oc.object-db#project
+  - storage://oc.object-db#project_member
   public_read_boundary: project/model.py
 refs:
   schemes:
@@ -31,14 +32,24 @@ resources:
   - uriTemplate: project://{project}
     visibility: scoped
     status: implemented
+  - uriTemplate: project://{project}/context
+    visibility: scoped
+    status: implemented
+  - uriTemplate: project://{project}/session
+    visibility: scoped
+    status: implemented
 mutations:
 - name: project_upsert
-  kind: upsert
+  kind: cas-update
   writes:
-  - project/core
+  - storage://oc.object-db#project
   forbidden_fields:
+  - created_at
   - exposure
+  - owner_ref
+  - revision
   - status
+  - updated_at
   approval: explicit-human-confirmation
   tool: project_upsert
   api_binding: brain-mcp/app/declare_api.py
@@ -46,15 +57,39 @@ mutations:
   exposure: tool
   command_exposure: l3
   validate_after:
-  - python3 project/materialize/model/validate_projects.py
+  - python3 project/project-ops/validate_project_objects.py
+  status: implemented
+- name: project_context_update
+  kind: cas-update
+  writes:
+  - storage://oc.object-db#project
+  forbidden_fields:
+  - created_at
+  - exposure
+  - owner_ref
+  - revision
+  - status
+  - updated_at
+  approval: explicit-human-confirmation
+  tool: project_context_update
+  api_binding: brain-mcp/app/declare_api.py
+  implemented_by: project/manager.py
+  exposure: tool
+  command_exposure: l3
+  validate_after:
+  - python3 project/project-ops/validate_project_objects.py
   status: implemented
 - name: project_archive
   kind: terminal-archived
   writes:
-  - project/core
+  - storage://oc.object-db#project
   forbidden_fields:
+  - created_at
   - exposure
+  - owner_ref
+  - revision
   - status
+  - updated_at
   approval: explicit-human-confirmation
   tool: project_archive
   api_binding: brain-mcp/app/declare_api.py
@@ -62,15 +97,19 @@ mutations:
   exposure: hidden
   command_exposure: hidden
   validate_after:
-  - python3 project/materialize/model/validate_projects.py
+  - python3 project/project-ops/validate_project_objects.py
   status: implemented
 - name: project_pause
   kind: terminal-paused
   writes:
-  - project/core
+  - storage://oc.object-db#project
   forbidden_fields:
+  - created_at
   - exposure
+  - owner_ref
+  - revision
   - status
+  - updated_at
   approval: explicit-human-confirmation
   tool: project_pause
   api_binding: brain-mcp/app/declare_api.py
@@ -78,15 +117,19 @@ mutations:
   exposure: hidden
   command_exposure: hidden
   validate_after:
-  - python3 project/materialize/model/validate_projects.py
+  - python3 project/project-ops/validate_project_objects.py
   status: implemented
 - name: project_resume
   kind: terminal-active
   writes:
-  - project/core
+  - storage://oc.object-db#project
   forbidden_fields:
+  - created_at
   - exposure
+  - owner_ref
+  - revision
   - status
+  - updated_at
   approval: explicit-human-confirmation
   tool: project_resume
   api_binding: brain-mcp/app/declare_api.py
@@ -94,10 +137,11 @@ mutations:
   exposure: hidden
   command_exposure: hidden
   validate_after:
-  - python3 project/materialize/model/validate_projects.py
+  - python3 project/project-ops/validate_project_objects.py
   status: implemented
 ops:
   validate:
+  - python3 project/project-ops/validate_project_objects.py
   - python3 project/materialize/model/validate_projects.py
   - python3 project/project-ops/selftest_schema_coverage.py
   - python3 project/project-ops/selftest_lifecycle.py
@@ -131,6 +175,23 @@ disclosure:
     resources:
     - project://index
     - project://{project}
+    - project://{project}/context
+    - project://{project}/session
   l3:
     tools:
     - project_upsert
+    - project_context_update
+context_protocol:
+  target: project
+  resource: project://{project}/context
+  config_version: 1
+  sources:
+  - documents
+  - goals
+  - intent
+  - memory
+  - project
+  - workitems
+  sinks:
+  - project-update
+  channels: []

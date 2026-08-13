@@ -16,7 +16,7 @@ import sys
 SUFFIXES = ("*.py", "*.ts", "*.tsx", "*.js", "*.jsx")
 
 # ADR tooling legitimately spells ADR ids in code (parsers, error messages).
-ALLOW_PREFIXES = ("docs/adr/scripts/", "context/documents/ops/",
+ALLOW_PREFIXES = ("docs/adr/scripts/", "project/documents/ops/",
                   "tools/check_comment_hygiene.py")
 
 ADR_REF = re.compile(r"\bADR[\s\-_]*\d{3,4}\b", re.I)

@@ -39,7 +39,9 @@ Project 管的是“这件长期对象是谁、归哪个 area/goal、用哪块 b
 
 ## B. `/project <slug>`
 
-读 `project://{slug}` 并渲染:
+读 `project://{slug}`;确认 subject 存在后再读 `project://{slug}/session`,将返回的
+`SessionEnvelope` 作为本命令余下流程的 active session context。按 inventory 按需读取,不要在命令侧
+复制或重拼 guide/instructions/inventory。然后渲染:
 
 - 身份:`title` / `category` / `division` / `board` / `exposure`
 - 注意力链:`area` + `goals`
@@ -48,6 +50,7 @@ Project 管的是“这件长期对象是谁、归哪个 area/goal、用哪块 b
 - 可行动建议:缺字段、goal/area 断链、是否需要物化到当前手
 
 如果找不到,先读 `project://index` 给最接近的 2-3 个候选;不要自动新建。
+`list`、无 slug 的查看和新建草案阶段没有已选 Project subject,不得创建假 Context。
 
 ## C. `new` / `upsert` — 起草并写 Project 声明
 

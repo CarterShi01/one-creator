@@ -237,12 +237,28 @@
       "items": {
         "$ref": "#/$defs/context_slot"
       }
+    },
+    "context_protocol": {
+      "$ref": "#/$defs/context_protocol"
     }
   },
   "$defs": {
     "token": {
       "type": "string",
       "pattern": "^[a-z][a-z0-9_-]*$"
+    },
+    "context_protocol": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["target", "resource", "config_version", "sources", "sinks", "channels"],
+      "properties": {
+        "target": {"$ref": "#/$defs/token"},
+        "resource": {"type": "string", "minLength": 1},
+        "config_version": {"type": "integer", "minimum": 1},
+        "sources": {"type": "array", "items": {"$ref": "#/$defs/token"}, "uniqueItems": true},
+        "sinks": {"type": "array", "items": {"$ref": "#/$defs/token"}, "uniqueItems": true},
+        "channels": {"type": "array", "items": {"$ref": "#/$defs/token"}, "uniqueItems": true}
+      }
     },
     "read_resource": {
       "type": "object",

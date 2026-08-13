@@ -8,12 +8,14 @@ import sys
 HERE = os.path.dirname(os.path.abspath(__file__))
 BRAIN = os.path.dirname(HERE)
 sys.path.insert(0, BRAIN)
+sys.path.insert(0, os.path.dirname(BRAIN))
 import _paths  # noqa: F401,E402
 import egress  # noqa: E402
 import workitems as source  # noqa: E402
 
 
 def manifest(workitem_id="wi_projection", status="active", binding="bound"):
+    from workitem.model import workitem_context_config
     unit = "%s-work" % workitem_id
     board_ref = "kanban://one-creator/%s" % unit
     return {
@@ -30,8 +32,7 @@ def manifest(workitem_id="wi_projection", status="active", binding="bound"):
             "impact": "high", "urgency": "soon", "risk": "medium",
             "horizon": "this-cycle", "tags": ["workitem"],
         },
-        "context": {"root_ref": "work://one-creator/%s" % unit,
-                    "revision": "abc123"},
+        "context": workitem_context_config("work://one-creator/%s" % unit),
         "execution_policy": {
             "coordinator_role_ref": "agent://cto",
             "required_role_refs": ["agent://dev"],
@@ -102,7 +103,7 @@ def main():
     item = projected[0]
     assert item["business_status"] == "active" and item["execution_state"] == "blocked"
     assert item["execution_summary"]["blocked"] == 1
-    assert item["context_ref"] == "work://one-creator/wi_projection-work"
+    assert item["work_unit_ref"] == "work://one-creator/wi_projection-work"
     assert item["root_card_ref"] == "kanban://one-creator/wi_projection-work/41"
     assert item["execution_surface_ref"] == "cockpit://workitems/board"
     assert "SHOULD-NOT-LEAK" not in str(projected)

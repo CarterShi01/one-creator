@@ -76,6 +76,24 @@
       "type": "string",
       "pattern": "^workflow://[a-z0-9](?:[a-z0-9._-]{0,126}[a-z0-9])?$"
     },
+    "contextBinding": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["id", "kind"],
+      "properties": {
+        "id": {"type": "string", "pattern": "^[a-z][a-z0-9_-]*$"},
+        "kind": {"type": "string", "pattern": "^[a-z][a-z0-9_-]*$"},
+        "ref": {"type": "string", "minLength": 1},
+        "operation": {"type": "string", "pattern": "^[a-z][a-z0-9_]*$"},
+        "required": {"type": "boolean"},
+        "disabled": {"type": "boolean"},
+        "audience": {
+          "type": "array", "uniqueItems": true,
+          "items": {"enum": ["user", "assistant"]}
+        },
+        "budget": {"type": "integer", "minimum": 0}
+      }
+    },
     "timestamp": {
       "type": "string",
       "format": "date-time"
@@ -201,18 +219,25 @@
     "context": {
       "type": "object",
       "additionalProperties": false,
-      "required": ["root_ref", "revision"],
+      "required": ["version", "environment", "sources", "sinks", "channels"],
       "properties": {
-        "root_ref": {
-          "description": "Identity of the Context unit in Storage. Fresh cutover accepts only work://<project>/<unit>; no legacy repo:// authority remains.",
-          "$ref": "#/$defs/workRef"
+        "version": {"const": 1},
+        "environment": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["session_policy", "memory_scopes", "desk_policy", "notebook_policy", "inheritance", "explicit_refs"],
+          "properties": {
+            "session_policy": {"enum": ["current", "none"]},
+            "memory_scopes": {"type": "array", "uniqueItems": true, "items": {"enum": ["principal", "project"]}},
+            "desk_policy": {"enum": ["explicit-refs", "none"]},
+            "notebook_policy": {"enum": ["explicit-refs", "none"]},
+            "inheritance": {"type": "array", "uniqueItems": true, "items": {"enum": ["goals", "project", "workitem"]}},
+            "explicit_refs": {"type": "array", "uniqueItems": true, "items": {"type": "string", "minLength": 1}}
+          }
         },
-        "revision": {
-          "oneOf": [
-            {"type": "null"},
-            {"type": "string", "minLength": 1, "maxLength": 160}
-          ]
-        }
+        "sources": {"type": "array", "items": {"$ref": "#/$defs/contextBinding"}},
+        "sinks": {"type": "array", "items": {"$ref": "#/$defs/contextBinding"}},
+        "channels": {"type": "array", "items": {"$ref": "#/$defs/contextBinding"}}
       }
     },
     "execution_policy": {

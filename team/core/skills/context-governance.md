@@ -18,7 +18,7 @@ Context domain 管的是 ref、载体注册、文档 schema 与生命周期规�
 1. 先读 `context/domain.yaml` 的 `carriers[]` 与 `context/core/carrier.schema.json`(字段闭集)。
 2. 新增文种或 ref scheme 时,先写 registry/schema,再补 reader/template。
 3. 跑 `python3 context/ops/validate_carriers.py`。
-4. 涉及设计/ADR 文档时跑 `python3 context/documents/ops/validate-adr.py`。
+4. 涉及设计/ADR 文档时跑 `python3 project/documents/ops/validate-adr.py`。
 5. 需要刷新索引时跑对应 `gen-*index.py`。
 
 ## 红线

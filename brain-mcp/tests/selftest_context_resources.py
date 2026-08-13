@@ -174,6 +174,8 @@ def main():
         print("PASS resources/list 随授权收窄(partner 不见 global / 非座舱 role 不见 global)")
 
         # -- 5. registration shell --
+        project_resources.list_ = lambda **_kwargs: {"resources": []}
+        goal_resources.list_ = lambda **_kwargs: {"resources": []}
         fake = FakeMCP()
         info = api_shim.register(fake, io=direct_io, principal="founder", role="cockpit",
                                  resources=founder, cockpit_principals={"founder"},
@@ -220,18 +222,15 @@ def main():
         assert "re.compile" not in source, "适配器不得自持 ref 正则(语法单一真相源在 context/api.py)"
         print("PASS ref 语法单一真相源:适配器零正则 · 解析是运行侧的超集")
 
-        # -- 7. materialization detection for a WorkItem's shared
-        # Context --
-        # `context.root_ref` was previously never dereferenced by any
-        # code -- the system had no way to know whether a shared
-        # Context actually existed. Creation happens in the WorkItem
-        # creation write path; this guards that the pure read path only
-        # reports materialization status.
+        # -- 7. Work Unit materialization detection --
+        # Creation remains in the WorkItem write path; this read path only
+        # reports whether the required documents exist.
         import memory_space  # noqa: PLC0415
         from workitem_service import WorkItemService, configure_ports  # noqa: PLC0415
         configure_ports(memory_resolve=memory_space.resolve)
         service = WorkItemService.__new__(WorkItemService)
-        manifest = {"context": {"root_ref": "work://public/wi_x-change", "revision": None}}
+        from workitem.model import workitem_context_config
+        manifest = {"context": workitem_context_config("work://public/wi_x-change")}
         state = service.context_state(manifest)
         assert state["materialized"] is False and "尚未物化" in state["reason"], state
         unit = os.path.join(memory_root, "public", "wi_x-change", "context")
@@ -247,7 +246,7 @@ def main():
         # the expected document comes from the Context derived view's dir, not a hardcoded value -- this only holds after P1's dir fix
         assert "acceptance.md" in dict(WorkItemService._expected_documents(unit)), \
             "acceptance 必须能被定位(report_kind 闭集 + dir 修正的意义所在)"
-        print("PASS WorkItem 共享 Context:root_ref 真被解引用 · 缺口可见 · 只检测不创建")
+        print("PASS WorkItem Work Unit source is resolved · gaps visible · read path creates nothing")
 
         # -- 8. close-out summary -- a summary, not a gate --
         with open(os.path.join(unit, "spec.md"), "w", encoding="utf-8") as s:

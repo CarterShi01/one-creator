@@ -49,8 +49,8 @@ jobs:
         run: python3 context/materialize/compile/carriers.py --check
       - name: records 承载的 validator 与生命周期红绿例(源布局)
         run: |
-          python3 context/documents/ops/validate-adr.py docs/adr
-          python3 context/documents/ops/selftest_doc_lifecycle.py
+          python3 project/documents/ops/validate-adr.py docs/adr
+          python3 project/documents/ops/selftest_doc_lifecycle.py
           python3 context/workitem/ops/selftest_workitem_docs.py
       - name: WorkItem Context:索引 in-sync · 生成块不漂 · 总线那份不陈旧(ADR 0095/0096;CI 上够不到 manifest → 降级成员比对+形检,会明说)
         run: python3 context/workitem/materialize/create-context.py --check

@@ -20,7 +20,7 @@ REPO = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__)
 if REPO not in sys.path:
     sys.path.insert(0, REPO)
 
-from workitem.model import WorkItem                                   # noqa: E402
+from workitem.model import WorkItem, workitem_context_config          # noqa: E402
 
 OK = []
 REF = "workitem://oc/wi_000000000000000000000000000000aa"
@@ -48,8 +48,8 @@ def base():
         "labels": {"kind": "feature", "intent": "build", "source": "founder",
                    "impact": "medium", "urgency": "normal", "risk": "low",
                    "horizon": "this-week", "tags": ["oc"]},
-        "context": {"root_ref": "work://oc/wi_000000000000000000000000000000aa-daying",
-                    "revision": None},
+        "context": workitem_context_config(
+            "work://oc/wi_000000000000000000000000000000aa-daying"),
         "execution_policy": {"coordinator_role_ref": None, "required_role_refs": [],
                              "allowed_role_refs": [], "preferred_hand_refs": [],
                              "allowed_hand_refs": [], "workflow_ref": None},
@@ -228,11 +228,10 @@ def main():
     rejects("㉕ labels.tags 元素不合 slug 要拒", labels__tags=["Not A Slug"])
 
     print("── 嵌套对象:context / execution_policy / runtime / ask ────")
-    rejects("㉖ context 缺 revision 键要拒", context__revision=_DELETE)
-    rejects("㉗ context.root_ref 形状非法要拒", context__root_ref="work://oc/nope")
-    rejects("㉗ context.root_ref 拒绝 fresh cutover 前的 repo:// 形态",
-            context__root_ref=("repo://oc/docs/work/"
-                               "wi_000000000000000000000000000000aa-daying"))
+    rejects("㉖ context 缺 sources 键要拒", context__sources=_DELETE)
+    rejects("㉗ context 拒绝旧 root_ref 形态",
+            context={"root_ref": "work://oc/wi_000000000000000000000000000000aa-daying",
+                 "revision": None})
     rejects("㉘ context 多一个键要拒", context__where="laptop")
     rejects("㉙ execution_policy 缺必填键要拒", execution_policy__workflow_ref=_DELETE)
     rejects("㉚ coordinator_role_ref 不合 agent:// 要拒",
@@ -300,8 +299,9 @@ def main():
                               "preferred_hand_refs": ["hand://a"],
                               "allowed_hand_refs": ["hand://b"]})
 
-    rejects("⑤ context.root_ref 不属于本项目要拒",
-            context__root_ref="work://other/wi_000000000000000000000000000000aa-daying")
+    rejects("⑤ work-unit source 不属于本项目要拒",
+            context=workitem_context_config(
+                "work://other/wi_000000000000000000000000000000aa-daying"))
     rejects("⑥ artifact_index_ref 不属于本项目要拒",
             artifact_index_ref="repo://other/index.yaml")
     rejects("⑦ artifact_index_ref 路径穿越要拒",
@@ -326,7 +326,7 @@ def main():
                                        "wi_000000000000000000000000000000aa-other/c1")})
 
     rejects("⑫ Context unit 不属于本 WorkItem id 要拒",
-            context={"root_ref": "work://oc/wi_other-daying", "revision": None},
+            context=workitem_context_config("work://oc/wi_other-daying"),
             runtime={**base()["runtime"], "board_ref": "kanban://oc/wi_other-daying"})
     rejects("⑫ Artifact Index 不在同一 Work Unit 要拒",
             artifact_index_ref="work://oc/wi_other-daying/artifact-index.yaml")

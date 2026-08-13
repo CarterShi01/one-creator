@@ -17,8 +17,11 @@ import os
 import sys
 
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
+sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.dirname(
+    os.path.dirname(os.path.abspath(__file__))))))
 import snapshot  # noqa: E402
 import egress as W  # noqa: E402
+from workitem.model import workitem_context_config  # noqa: E402
 
 
 def _now():
@@ -78,8 +81,8 @@ WORKITEMS = [
         "labels": {"kind": "migration", "intent": "simplify", "source": "founder",
                    "impact": "high", "urgency": "soon", "risk": "medium",
                    "horizon": "this-cycle", "tags": ["workitem", "cockpit"]},
-        "context": {"root_ref": "work://one-creator/wi_fixture_projection-cockpit",
-                    "revision": "78cd194"},
+        "context": workitem_context_config(
+            "work://one-creator/wi_fixture_projection-cockpit"),
         "execution_policy": {
             "coordinator_role_ref": "agent://cto",
             "required_role_refs": ["agent://dev", "agent://qa"],
@@ -115,8 +118,8 @@ WORKITEMS = [
         "labels": {"kind": "feature", "intent": "build", "source": "workflow",
                    "impact": "medium", "urgency": "normal", "risk": "low",
                    "horizon": "this-cycle", "tags": ["context"]},
-        "context": {"root_ref": "work://one-creator/wi_fixture_running-context",
-                    "revision": None},
+        "context": workitem_context_config(
+            "work://one-creator/wi_fixture_running-context"),
         "execution_policy": {
             "coordinator_role_ref": "agent://cto", "required_role_refs": ["agent://dev"],
             "allowed_role_refs": ["agent://cto", "agent://dev"],
@@ -149,8 +152,8 @@ WORKITEMS = [
         "labels": {"kind": "deprecation", "intent": "simplify", "source": "founder",
                    "impact": "medium", "urgency": "normal", "risk": "low",
                    "horizon": "this-cycle", "tags": ["workflow"]},
-        "context": {"root_ref": "work://one-creator/wi_fixture_accepted-workflow",
-                    "revision": "78cd194"},
+        "context": workitem_context_config(
+            "work://one-creator/wi_fixture_accepted-workflow"),
         "execution_policy": {
             "coordinator_role_ref": "agent://cto", "required_role_refs": [],
             "allowed_role_refs": ["agent://cto"], "preferred_hand_refs": [],

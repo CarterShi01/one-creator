@@ -62,17 +62,43 @@ from .manager import (
     write,
 )
 from .operation import OperationSpec, ValidatorSpec, current_operation
-from .store import BodyFile, InjectedStore, StoreError, YamlDir, YamlDoc, YamlList
+from .context import (
+    CONTEXT_CONFIG_VERSION,
+    ContextChannel,
+    ContextConfig,
+    ContextContractError,
+    ContextEnvironment,
+    ContextEnvironmentConfig,
+    ContextGuide,
+    ContextInstructions,
+    ContextInventory,
+    ContextPack,
+    ContextProtocol,
+    ContextSink,
+    ContextSource,
+    SessionEnvelope,
+    compile_context,
+    context_config_field,
+    default_context_config,
+    validate_protocol,
+)
+from .store import (BodyFile, InjectedDocumentStore, InjectedStore, StoreError,
+                    YamlDir, YamlDoc, YamlList)
 
 __all__ = [
     "BrokenRef", "Citizen", "CitizenError", "CitizenNotFound", "ConflictError",
     "Document", "document", "document_registry",
     "InvariantError",
+    "CONTEXT_CONFIG_VERSION", "ContextChannel", "ContextConfig",
+    "ContextContractError", "ContextEnvironment", "ContextEnvironmentConfig",
+    "ContextGuide", "ContextInstructions", "ContextInventory", "ContextPack",
+    "ContextProtocol", "ContextSink", "ContextSource", "SessionEnvelope",
     "Field", "HumanConfirmation", "KEY_RE", "Manager", "MISSING", "OperationSpec",
     "StoreError", "ValidatorSpec",
-    "BodyFile", "InjectedStore", "YamlDir", "YamlDoc", "YamlList",
-    "citizen_registry", "compile", "derived", "field", "founder_only", "invariant",
+    "BodyFile", "InjectedDocumentStore", "InjectedStore", "YamlDir", "YamlDoc", "YamlList",
+    "citizen_registry", "compile", "compile_context", "context_config_field",
+    "default_context_config", "derived", "field", "founder_only", "invariant",
     "current_operation", "item", "manager_registry", "maxlen", "nonempty", "read",
     "amend", "append", "cas", "run_script", "schema", "server_managed", "transition",
-    "transition_only", "truncate", "write",
+    "transition_only", "truncate", "validate_protocol", "write",
 ]

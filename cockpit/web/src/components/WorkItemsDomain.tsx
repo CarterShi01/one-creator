@@ -656,7 +656,7 @@ function WorkItemRow({ item, onOpen, messageCount, onOpenMessages }: {
   const progress = item.execution_summary.total == null
     ? "Card 数未知"
     : `${item.execution_summary.done ?? 0}/${item.execution_summary.total} Card 完成`;
-  const anchor = item.context ?? item.artifact_index ?? item.root_card;
+  const anchor = item.work_unit ?? item.artifact_index ?? item.root_card;
   return (
     <article className="oc-run-row">
       <div className="min-w-0">

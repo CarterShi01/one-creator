@@ -286,7 +286,9 @@ def register(mcp, *, io, persona=None):
 
     @mcp.tool()
     async def work_context(task_id: str, fetch: str | None = None, project: str | None = None,
-                           board: str | None = None, ctx: Context | None = None) -> dict:
+                           board: str | None = None, session: bool = False,
+                           receiver: str = "assistant", budget: int = 12,
+                           ctx: Context | None = None) -> dict:
         """读一张卡的 worker 上下文。``context`` 是从同一 Backlog Card 编译出的 agent 投影：
         DESCRIPTION + INHERITED + NOTES；FINDING/ACCEPTANCE 属人侧投影，不进入 worker prompt。
         返回值同时保留 ``body``/``sections`` 等结构化原生字段。动手前先读。
@@ -297,7 +299,17 @@ def register(mcp, *, io, persona=None):
             return err
         if fetch:
             return await io(K.attachment_get, task_id, fetch, board=sc["board"])
-        return await io(K.get, task_id, board=sc["board"])
+        card = await io(K.get, task_id, board=sc["board"])
+        if not session:
+            return card
+        try:
+            import context_compiler
+            return context_compiler.compile_workitem_session(
+                card, sc["board"], principal=VIEWER.resolve(),
+                receiver=receiver, budget=budget)
+        except Exception as error:  # noqa: BLE001 -- session internals stay behind one boundary.
+            return {"ok": False, "error": "session-envelope-unavailable",
+                "detail": type(error).__name__}
 
     @mcp.tool()
     async def work_signal(task_id: str, run_id: int, sig: str, result: str | None = None,

@@ -28,11 +28,13 @@ import asyncio
 HERE = os.path.dirname(os.path.abspath(__file__))
 BRAIN = os.path.dirname(HERE)
 sys.path.insert(0, BRAIN)
+sys.path.insert(0, os.path.dirname(BRAIN))
 import _paths  # noqa: F401,E402
 
 import gateway_client as GC  # noqa: E402
 import gateway_events as GE  # noqa: E402
 import agent_api as AGENT_API  # noqa: E402
+import action_session as ACTION_SESSION  # noqa: E402
 import mutation_contract as MUTATION  # noqa: E402
 import persona as P  # noqa: E402
 from gateway_errors import (  # noqa: E402
@@ -350,6 +352,45 @@ check("agent_run_approve 调 Gateway 时带 mutation approval context",
       and _approval_seen[0].get("approval_source") == "agent-run"
       and _approval_after == {},
       {"out": _approval_out, "seen": _approval_seen, "after": _approval_after})
+
+
+async def _action_session_probe(target="project://one-creator", metadata=None):
+    calls = []
+    envelope = {"subject": {"ref": target},
+                "context": {"subject_ref": target, "schema_version": 1},
+                "runtime_policy": {}}
+
+    async def _io(fn, *args, **kwargs):
+        calls.append((fn, args, kwargs))
+        return {"run_id": "run_context", "status": "running"}
+
+    mcp = _FakeMCP()
+    old_orchestrator = P.is_orchestrator
+    old_compile = ACTION_SESSION.compile_target
+    P.is_orchestrator = lambda: True
+    ACTION_SESSION.compile_target = lambda ref: envelope
+    try:
+        AGENT_API.register(mcp, io=_io, tools={"agent_run_start"},
+                   session_compiler=ACTION_SESSION.compile_target)
+        out = await mcp.tools["agent_run_start"](
+            "inspect", action_target_ref=target, metadata=metadata)
+    finally:
+        P.is_orchestrator = old_orchestrator
+        ACTION_SESSION.compile_target = old_compile
+    return out, calls, envelope
+
+
+_action_out, _action_calls, _action_envelope = asyncio.run(_action_session_probe())
+_start_args = _action_calls[0][1] if _action_calls else ()
+check("Action target SessionEnvelope 在创建 run 前进入 Gateway metadata",
+      _action_out.get("ok") is True and len(_start_args) >= 8
+      and _start_args[7].get("session_envelope") == _action_envelope,
+      {"out": _action_out, "calls": _action_calls})
+_reserved_out, _reserved_calls, _ = asyncio.run(_action_session_probe(
+    metadata={"session_envelope": {"forged": True}}))
+check("调用方不能覆盖服务端 SessionEnvelope 保留字段",
+      _reserved_out.get("error", {}).get("code") == "invalid-action-target"
+      and not _reserved_calls, _reserved_out)
 
 # ── 8. 跨语言闭集对齐(合仓后才可能守的那道)────────────────────────────────────
 #

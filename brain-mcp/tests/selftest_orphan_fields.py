@@ -212,6 +212,8 @@ check("git grep 可用(判不出时不假装判得出)", not unknown, unknown)
 # them here gives that decision a due date, rather than letting it look
 # permanently fine by default
 KNOWN_ORPHANS = {
+    "explicit_refs": "Context compiler validates and expands this dynamic URI list; static grep cannot infer the read.",
+    "session_policy": "Reserved Context environment policy validated at compile time; provider adapters cannot override it.",
     "capacity": "infra hands 的 `capacity.max_active`:该接基建频道 gap 卡「产能够不够」"
                 "(concept-hierarchy §5)。**接消费点或删,别留着**。",
     "max_active": "同 capacity。",

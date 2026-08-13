@@ -11,12 +11,12 @@ domain: goal
 title: Goal
 summary: OC Area、Goal 与 Focus 的注意力声明域。
 truth:
-  kind: declaration-yaml
+  kind: sqlite-store
   owner: goal
   paths:
-  - goal/core/areas.yaml
-  - goal/core/goals.yaml
-  - goal/core/focus.yaml
+  - storage://oc.object-db#area
+  - storage://oc.object-db#goal
+  - storage://oc.object-db#focus
   public_read_boundary: goal/model.py
 refs:
   schemes:
@@ -43,13 +43,23 @@ resources:
   - uriTemplate: goal://{goal}
     visibility: scoped
     status: implemented
+  - uriTemplate: goal://{goal}/context
+    visibility: scoped
+    status: implemented
+  - uriTemplate: goal://{goal}/session
+    visibility: scoped
+    status: implemented
 mutations:
 - name: goal_upsert
-  kind: upsert
+  kind: cas-update
   writes:
-  - goal/core/goals.yaml
+  - storage://oc.object-db#goal
   forbidden_fields:
+  - created_at
+  - owner_ref
+  - revision
   - status
+  - updated_at
   approval: explicit-human-confirmation
   tool: goal_upsert
   api_binding: brain-mcp/app/declare_api.py
@@ -57,16 +67,20 @@ mutations:
   exposure: tool
   command_exposure: l3
   validate_after:
-  - python3 goal/goal-ops/validate_goals.py
-  - python3 project/materialize/model/validate_projects.py
+  - python3 goal/goal-ops/validate_goal_objects.py
+  - python3 project/project-ops/validate_project_objects.py
   status: implemented
 - name: area_upsert
-  kind: upsert
+  kind: cas-update
   writes:
-  - goal/core/areas.yaml
+  - storage://oc.object-db#area
   forbidden_fields:
   - budget
+  - created_at
+  - owner_ref
+  - revision
   - status
+  - updated_at
   approval: explicit-human-confirmation
   tool: area_upsert
   api_binding: brain-mcp/app/declare_api.py
@@ -74,13 +88,33 @@ mutations:
   exposure: tool
   command_exposure: l3
   validate_after:
-  - python3 goal/goal-ops/validate_goals.py
-  - python3 project/materialize/model/validate_projects.py
+  - python3 goal/goal-ops/validate_goal_objects.py
+  - python3 project/project-ops/validate_project_objects.py
+  status: implemented
+- name: goal_context_update
+  kind: cas-update
+  writes:
+  - storage://oc.object-db#goal
+  forbidden_fields:
+  - created_at
+  - owner_ref
+  - revision
+  - status
+  - updated_at
+  approval: explicit-human-confirmation
+  tool: goal_context_update
+  api_binding: brain-mcp/app/declare_api.py
+  implemented_by: goal/manager.py
+  exposure: tool
+  command_exposure: l3
+  validate_after:
+  - python3 goal/goal-ops/validate_goal_objects.py
+  - python3 project/project-ops/validate_project_objects.py
   status: implemented
 - name: focus_update
   kind: patch
   writes:
-  - goal/core/focus.yaml
+  - storage://oc.object-db#focus
   forbidden_fields: []
   approval: explicit-human-confirmation
   tool: focus_update
@@ -89,13 +123,13 @@ mutations:
   exposure: tool
   command_exposure: l3
   validate_after:
-  - python3 goal/goal-ops/validate_goals.py
-  - python3 project/materialize/model/validate_projects.py
+  - python3 goal/goal-ops/validate_goal_objects.py
+  - python3 project/project-ops/validate_project_objects.py
   status: implemented
 ops:
   validate:
-  - python3 goal/goal-ops/validate_goals.py
-  - python3 project/materialize/model/validate_projects.py
+  - python3 goal/goal-ops/validate_goal_objects.py
+  - python3 project/project-ops/validate_project_objects.py
   checkup:
   - python3 project/project-ops/checkup.py
 manager:
@@ -124,8 +158,24 @@ disclosure:
     - goal://focus
     - area://index
     - goal://index
+    - goal://{goal}/context
+    - goal://{goal}/session
   l3:
     tools:
     - goal_upsert
     - area_upsert
+    - goal_context_update
     - focus_update
+context_protocol:
+  target: goal
+  resource: goal://{goal}/context
+  config_version: 1
+  sources:
+  - area
+  - goal
+  - memory
+  - projects
+  - workitems
+  sinks:
+  - goal-update
+  channels: []

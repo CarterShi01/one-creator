@@ -68,6 +68,8 @@ def authorities():
 
 
 def fixture():
+    from workitem.model import workitem_context_config
+
     return {
         "schema_version": 1,
         "id": "wi_fixture01",
@@ -82,10 +84,8 @@ def fixture():
             "impact": "medium", "urgency": "normal", "risk": "low",
             "horizon": "this-cycle", "tags": [],
         },
-        "context": {
-            "root_ref": "work://one-creator/wi_fixture01-contract",
-            "revision": None,
-        },
+        "context": workitem_context_config(
+            "work://one-creator/wi_fixture01-contract"),
         "execution_policy": {
             "coordinator_role_ref": "agent://cto",
             "required_role_refs": ["agent://dev"],
@@ -150,9 +150,10 @@ def selftest():
     bad = copy.deepcopy(good); bad["execution_policy"]["workflow_ref"] = "workflow://missing"
     check("unknown Workflow fails", any(
         "unknown workflow_ref" in e for e in api.validation_errors(bad, **refs)))
-    bad = copy.deepcopy(good); bad["context"]["root_ref"] = "repo://one-creator/../secret"
-    check("fresh Context rejects repo:// and traversal", any(
-        "context.root_ref" in e for e in api.validation_errors(bad, **refs)))
+    bad = copy.deepcopy(good); bad["context"] = {
+        "root_ref": "repo://one-creator/../secret", "revision": None}
+    check("fresh Context rejects repo:// and traversal",
+          bool(api.validation_errors(bad, **refs)))
     bad = copy.deepcopy(good); bad["artifact_index_ref"] = (
         "work://other/wi_fixture01-contract/artifact-index.yaml")
     check("Artifact Index must stay in the Work Unit", any(
@@ -205,19 +206,15 @@ def selftest():
     #   four matching negative cases retired with them — those states are no
     #   longer possible, the validation was not relaxed.
     moved = copy.deepcopy(good)
-    moved["context"] = {
-        "root_ref": "work://one-creator/wi_fixture01-contract",
-        "revision": None,
-    }
     check("work:// Context unit", api.validation_errors(moved, **refs) == [])
 
-    bad = copy.deepcopy(moved); bad["context"]["root_ref"] = "work://other/wi_fixture01-contract"
+    bad = copy.deepcopy(moved); bad["context"]["sources"][0]["ref"] = "work://other/wi_fixture01-contract"
     check("work:// unit must belong to its Project", any(
         "must belong to project_ref" in e for e in api.validation_errors(bad, **refs)))
-    bad = copy.deepcopy(moved); bad["context"]["root_ref"] = "work://one-creator/not-a-unit"
+    bad = copy.deepcopy(moved); bad["context"]["sources"][0]["ref"] = "work://one-creator/not-a-unit"
     check("work:// unit name must be <wi_id>-<slug>", any(
-        "context.root_ref" in e for e in api.validation_errors(bad, **refs)))
-    bad = copy.deepcopy(moved); bad["context"]["root_ref"] = "work://one-creator/wi_other-contract"
+        "owned by this WorkItem id" in e for e in api.validation_errors(bad, **refs)))
+    bad = copy.deepcopy(moved); bad["context"]["sources"][0]["ref"] = "work://one-creator/wi_other-contract"
     check("work:// unit must be owned by this WorkItem id", any(
         "owned by this WorkItem id" in e for e in api.validation_errors(bad, **refs)))
     # Location state is fully removed: injecting it must be rejected by

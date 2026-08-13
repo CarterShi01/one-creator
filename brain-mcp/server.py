@@ -44,6 +44,7 @@ import context_resources_api  # noqa: E402 (ADR 0085:同一批上下文的 MCP R
 import team_resources_api  # noqa: E402 (disclosure-plane ①:team:// stable read resources)
 import project_resources_api  # noqa: E402 (disclosure-plane:project:// stable read resources)
 import goal_resources_api  # noqa: E402 (disclosure-plane:area:// + goal:// stable read resources)
+import workitem_resources_api  # noqa: E402 (WorkItem /context stable resource)
 import board_resources_api  # noqa: E402 (disclosure-plane ①:board:// stable read resources)
 import notebook_resources_api  # noqa: E402 (disclosure-plane ①:notebook:// stable read resources)
 import team_read  # noqa: E402  (模式 A 资源中心:team 只读咨询,任何手可读 ADR 0041)
@@ -173,6 +174,7 @@ if PERSONA.CONTEXT <= _surface:
         extra_resource_modules=(team_resources_api.team_resources,
                                 project_resources_api.project_resources,
                                 goal_resources_api.goal_resources,
+                                workitem_api.workitem_resources,
                                 board_resources_api.board_resources,
                                 notebook_resources_api.notebook_resources,
                                 project_intent_api.project_intent_resources))
@@ -184,6 +186,7 @@ if PERSONA.READ_TEAM <= _surface:
 if PERSONA.DECLARE <= _surface:
     _register_mcp_resources(project_resources_api, "Project")
     _register_mcp_resources(goal_resources_api, "Goal")
+    _register_mcp_resources(workitem_resources_api, "WorkItem")
 # WorkItem 是业务改变的唯一座舱对象。Bot 只获 create;手面获 intake 三件(ADR 0084);Founder 座舱获完整业务面。
 # 闸键用 WORKITEM_INTENTS 而非 BOT_WORKITEM_INTENTS:后者只含 create,面一旦含 get/list 而不含 create
 # 就会漏注册(注册集 != surface,selftest_layering 会红)。真正的收窄由下面的 tools= 交集完成。
@@ -255,7 +258,9 @@ if PERSONA.CRON_INTENTS & _surface:
 # Agent 中继(docs/design/agent-relay.md):Action bot 与 `/brain` 的问 OC 通天窗都经后台 Hermes。
 # 闸键用 `&`(同 WorkItem/cron 那条教训);不同 surface 用 tools= 交集收窄。
 if PERSONA.AGENT_INTENTS & _surface:
-    agent_api.register(mcp, io=_io, persona=_per, tools=PERSONA.AGENT_INTENTS & _surface)
+    import action_session
+    agent_api.register(mcp, io=_io, persona=_per, tools=PERSONA.AGENT_INTENTS & _surface,
+                       session_compiler=action_session.compile_target)
 # 平台账号(实施计划 W0):开户 / 停用 / 踢人。闸键用 `&`(同上三条教训)。
 # ⚠️ `USER_ADMIN` 不在 `PANEL_SURFACE` 里 —— 公网 panel 进程被攻陷时,爆炸半径里不该有
 #   "开账号"。而 `user_activate` 在 `USER_PUBLIC` 里、刻意不要求身份(拿邀请码来设密码的人

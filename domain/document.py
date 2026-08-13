@@ -26,7 +26,6 @@ from .citizen import (CitizenError, InvariantError, _assign, _collect_fields,
                       _collect_invariants, _field_errors, _ordered_dict, _resolve_row,
                       _run_validators)
 from .operation import current_operation
-from .store import YamlDoc
 
 # A registry separate from `Citizen`'s: the structural gate requiring a store
 # and a key does not hold for singletons. One shared registry would put
@@ -132,7 +131,8 @@ class Document:
             raise CitizenError("%s.patch 收到 OperationSpec 之外的字段:%s"
                                % (cls.__name__, sorted(unknown)))
         store = cls.__store__
-        if not isinstance(store, YamlDoc):
+        required = ("lock", "snapshot", "restore", "read", "patch")
+        if any(not hasattr(store, name) for name in required):
             raise CitizenError("%s 的 store 不支持 patch" % cls.__name__)
 
         coerced = {name: cls.__fields__[name].coerce(value)

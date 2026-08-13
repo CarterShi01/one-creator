@@ -76,6 +76,31 @@ def main():
           rendered)
     check("Brain 已编译 context 时优先使用,不重复拼接 raw fields",
           worker_context_text({"context": "compiled once", "body": "raw duplicate"}) == "compiled once")
+    envelope = {
+        "subject": {"workitem_ref": "workitem://one-creator/wi_context", "card": legacy_context},
+        "context": {
+            "subject_ref": "workitem://one-creator/wi_context",
+            "guide": {"title": "WorkItem context", "text": "Keep Card scope prominent."},
+            "instructions": {"items": ["Read required sources before acting."]},
+            "inventory": {
+                "sources": [{"id": "work-unit", "ref": "work://one-creator/wi_context-run"}],
+                "sinks": [{"id": "ledger", "operation": "workitem_ledger"}],
+                "channels": [{"id": "execution", "protocol": "backlog"}],
+            },
+            "omitted": ["project", "goal-growth"], "truncated": True,
+        },
+        "runtime_policy": {},
+    }
+    envelope_text = worker_context_text(envelope)
+    check("SessionEnvelope 投影包含 Subject/Guide/Instructions/Inventory/Card",
+          all(value in envelope_text for value in (
+              "## Subject", "Keep Card scope prominent.", "## Instructions",
+              "source/work-unit", "RUNNER_CONTEXT_OK", "upstream handoff")),
+          envelope_text)
+    check("SessionEnvelope 明示 omitted/truncated 且不注入 FINDING/ACCEPTANCE",
+          "truncated=true" in envelope_text and "goal-growth" in envelope_text
+          and "human-only finding" not in envelope_text
+          and "human-only acceptance" not in envelope_text, envelope_text)
     check("两类 Driver prompt 都不会再生成 Context: None",
           "Context:\nNone" not in PROCESS._prompt({"id": "t-context"}, legacy_context, "codex")
           and "Context:\nNone" not in hermes_acp._build_prompt(
@@ -575,7 +600,53 @@ def main():
     check("Runner 异常收卡前精确停止 durable handle 对应 Gateway run",
           cancelled_runs == ["run_orphan"], cancelled_runs)
 
-    # 11) Gateway 已终结、Brain 收卡那一跳瞬断时，只重交终态，不重跑 Agent。
+    # 11) Runner 主链把 Brain 编译的 SessionEnvelope 原样交给 Driver。
+    session_cfg = {"projects": {"one-creator": tmp}, "driver": "hermes-acp",
+                   "workspace": {"isolation": "shared", "allow_shared": True}}
+
+    class SessionMcp:
+        def __init__(self):
+            self.calls = []
+
+        def call(self, tool, arguments=None):
+            arguments = arguments or {}
+            self.calls.append((tool, arguments))
+            if tool == "work_context":
+                assert arguments.get("session") is True
+                return envelope
+            if tool == "work_execution_get":
+                return {"ok": True, "execution": None}
+            if tool == "work_execution_checkpoint":
+                return {"ok": True, "execution": {
+                    "execution_id": arguments["execution_id"],
+                    "state": arguments["state"], "driver": arguments["driver"],
+                    "runner_id": arguments["runner_id"],
+                    "external_handle": arguments.get("external_handle") or {},
+                    "cursor": arguments.get("cursor"),
+                    "pending_request_id": arguments.get("pending_request_id")}}
+            if tool == "work_signal":
+                return {"ok": True, "sig": arguments["sig"]}
+            raise AssertionError(tool)
+
+    session_mcp = SessionMcp()
+    received_sessions = []
+    old_driver_run = hermes_acp.run
+    hermes_acp.run = lambda card, context, cfg, mcp: (
+        received_sessions.append(context) or
+        {"sig": "done", "result": "session consumed", "summary": "handoff"})
+    try:
+        session_outcome = R._run_card(
+            session_cfg, session_mcp,
+            {"id": "t-session", "title": "session", "board": "wi_context",
+             "run_id": "r-session"}, "one-creator")
+    finally:
+        hermes_acp.run = old_driver_run
+    check("Runner driver.run 实际消费 SessionEnvelope 并完成 Card",
+          received_sessions == [envelope] and session_outcome.get("sig") == "done"
+          and any(tool == "work_signal" for tool, _args in session_mcp.calls),
+          (received_sessions, session_mcp.calls))
+
+    # 12) Gateway 已终结、Brain 收卡那一跳瞬断时，只重交终态，不重跑 Agent。
     replay_cfg = {"projects": {"one-creator": tmp}, "driver": "hermes-acp",
                   "workspace": {"isolation": "shared", "allow_shared": True}}
     replay_runner_id = R.runner_identity(replay_cfg)
@@ -634,7 +705,7 @@ def main():
           and replay_checkpoints[-1]["external_handle"]["terminal_outcome"]["result"] == "already done",
           (replay_checkpoints, replay_signals))
 
-    # 12) HITL 投影那一跳失败/重启时，只重交同一个 pending，不重跑外部 Agent。
+    # 13) HITL 投影那一跳失败/重启时，只重交同一个 pending，不重跑外部 Agent。
     pending_previous = {
         "execution_id": "exec_pending", "state": "waiting_human", "driver": "hermes-acp",
         "runner_id": replay_runner_id, "cursor": "4", "pending_request_id": "ap_pending",

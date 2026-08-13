@@ -46,6 +46,6 @@ done → integrated 前,残余必须收割:**决策→ADR(write-adr-from-decisio
 ## 6. 自检命令(写完/改完就地跑,别等 CI)
 
 ```bash
-python3 context/documents/ops/validate-adr.py         # 产品仓长期文档标准
+python3 project/documents/ops/validate-adr.py         # 产品仓长期文档标准
 python3 context/workitem/ops/selftest_workitem_docs.py # Work Unit 文档形状与生命周期
 ```

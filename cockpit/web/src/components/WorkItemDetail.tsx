@@ -113,9 +113,9 @@ export function WorkItemDetail({ item, graphs, onBack, canWrite, onChanged, onOp
       <section className="grid gap-2" aria-label="Context 与正式产物">
         <h3 className="m-0 text-[12px] font-semibold" style={{ color: "var(--ink-dim)" }}>Context 与正式产物</h3>
         <div className="flex flex-wrap gap-2">
-          {item.context && <RefLink refItem={item.context} />}
+          {item.work_unit && <RefLink refItem={item.work_unit} />}
           {item.artifact_index && <RefLink refItem={item.artifact_index} />}
-          {!item.context && !item.artifact_index && <span className="text-xs" style={{ color: "var(--muted)" }}>暂无</span>}
+          {!item.work_unit && !item.artifact_index && <span className="text-xs" style={{ color: "var(--muted)" }}>暂无</span>}
         </div>
       </section>
 

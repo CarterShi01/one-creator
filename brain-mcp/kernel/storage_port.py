@@ -61,6 +61,7 @@ def wire_storage_custody(memory_space):
     storage.root(required=True)
     storage.require_activation(storage.MEMORY_WORK_SCOPE)
     storage.require_activation(storage.OC_CORE_SCOPE)
+    storage.require_activation(storage.OBJECT_DB_SCOPE)
     from storage.adapters.filesystem import UnsafePath
     configure(
         storage,

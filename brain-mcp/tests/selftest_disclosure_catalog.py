@@ -77,17 +77,12 @@ ok.append(check("L1 /ocgoal 带 command 元数据",
 # design; when it goes stale, the right move is to confirm the new verb
 # really belongs on the command surface, then update this line.
 #
-# `focus_update` was added to the closed set: it has
-# `command_exposure="l3"` and does have a real command surface --
-# `/ocgoal focus` (`team/core/commands/ocgoal.md`'s argument-hint and
-# section A). This assertion had been failing for a while because it
-# was written before `focus_update` existed and wasn't updated
-# alongside it.
+# Every L3 mutation must remain discoverable through its domain command.
 ok.append(check("命令可见的 declare mutation 闭集",
                 set(disclosure_catalog.mutation_tools(
                     domains={"team", "project", "goal"}, command_exposure="l3"))
                 == {"team_upsert", "project_upsert", "goal_upsert", "area_upsert",
-                    "focus_update"}))
+                    "focus_update", "project_context_update", "goal_context_update"}))
 ok.append(check("WorkItem mutation 全集",
                 set(disclosure_catalog.mutation_tools(domains={"workitem"}))
                 == {"workitem_create", "workitem_update", "workitem_accept",

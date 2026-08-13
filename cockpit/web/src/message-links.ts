@@ -11,7 +11,7 @@ export interface MessageWorkItemLinks {
 const EMPTY: MessageWorkItemLinks = { byMessage: new Map(), countByWorkItem: new Map() };
 
 function workItemRefs(item: WorkItemProjection, graphs: CardGraph[] | null): string[] {
-  const refs = [item.context, item.artifact_index, item.root_card]
+  const refs = [item.work_unit, item.artifact_index, item.root_card]
     .filter((ref): ref is NonNullable<typeof ref> => ref != null)
     .map((ref) => ref.href);
   // reference parsing and matching lives in exactly one place — this used

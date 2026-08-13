@@ -95,25 +95,32 @@ def main():
         assert first["deduped"] is False
         item = first["workitem"]
         ref = "workitem://one-creator/%s" % item["id"]
-        context_ref = item["context"]["root_ref"]
-        board_ref = context_ref.replace("work://", "kanban://", 1)
+        from workitem.model import board_ref_for_work_unit, work_unit_ref
+        unit_ref = work_unit_ref(item["context"])
+        board_ref = board_ref_for_work_unit(unit_ref)
         # One WorkItem, one board; the board and the Storage Work Unit share the same project/unit.
         assert item["runtime"] == {
             "board_ref": board_ref, "root_card_ref": None,
             "binding_state": "pending", "last_error": None}
         # A newly created item lands only under `work://` (the central Storage Memory space).
-        assert item["context"]["root_ref"].startswith(
-            "work://one-creator/%s-" % item["id"]), item["context"]["root_ref"]
-        # * storage-convergence M3: context now holds only **identity
-        #   + revision**. The four location fields
-        #   (origin_hand_ref/locations/shared_at/shared_revision) have
-        #   been removed entirely -- once Memory is centralized,
-        #   location is a **constant**, and the only reason those four
-        #   fields existed was the premise that "location is state."
-        #   This assertion changed from "they're empty" to "they don't
-        #   exist," and those two mean different things: the former
-        #   allows them to come back, the latter doesn't.
-        assert set(item["context"]) == {"root_ref", "revision"}, item["context"]
+        assert unit_ref.startswith("work://one-creator/%s-" % item["id"]), unit_ref
+        assert set(item["context"]) == {
+            "version", "environment", "sources", "sinks", "channels"}, item["context"]
+        required_units = [source for source in item["context"]["sources"]
+                          if source["kind"] == "work-unit" and source.get("required")]
+        assert len(required_units) == 1 and required_units[0]["ref"] == unit_ref
+        import context_compiler
+        card = {"id": "TASK-1", "context": "Card worker projection",
+            "tool_policy": {"filesystem": "read-only"}}
+        envelope = context_compiler.compile_workitem_session(
+            card, board_ref, principal="founder", budget=3, store=service.store)
+        assert envelope["subject"]["workitem_ref"] == ref
+        assert envelope["subject"]["card"] == card
+        assert envelope["context"]["subject_ref"] == ref
+        assert envelope["runtime_policy"]["tool_policy"] == card["tool_policy"]
+        required = [source for source in envelope["context"]["inventory"]["sources"]
+                if source.get("required")]
+        assert {source["id"] for source in required} == {"workitem", "work-unit"}
         again = create(draft(), request_id=REQUEST_ID)
         assert again["deduped"] is True and again["workitem"]["id"] == item["id"]
         changed = draft(); changed["title"] = "Different request body"

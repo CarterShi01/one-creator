@@ -268,8 +268,9 @@ class Manager:
     __profile__ = None
     __domain__ = None
     __manifest__ = {}
+    __context_protocol__ = None
 
-    def __init_subclass__(cls, *, owns=(), profile=None, domain=None,
+    def __init_subclass__(cls, *, owns=(), profile=None, domain=None, context=None,
                           manifest=None, **kw):
         """`manifest=` carries only what the class cannot state about itself.
 
@@ -295,6 +296,12 @@ class Manager:
         cls.__profile__ = profile
         cls.__domain__ = domain or cls.__name__.replace("Manager", "").lower()
         cls.__manifest__ = dict(manifest or {})
+        if context is not None:
+            from .context import validate_protocol
+            validate_protocol(context)
+            if context.target not in cls.__owns__:
+                raise TypeError("%s context target is not owned" % cls.__name__)
+        cls.__context_protocol__ = context
         cls._validate_operations()
         _REGISTRY[cls.__name__] = cls
 

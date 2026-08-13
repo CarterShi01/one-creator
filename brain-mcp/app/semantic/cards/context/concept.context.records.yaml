@@ -21,8 +21,8 @@ source_refs:
   - workitem/domain.yaml
   - docs/design/idp-standards-layer.md
 deployment_evidence:
-  - context/documents/ops/validate-adr.py
-  - context/documents/ops/selftest_doc_lifecycle.py
+  - project/documents/ops/validate-adr.py
+  - project/documents/ops/selftest_doc_lifecycle.py
 relations:
   part_of: [concept.context.carrier]
   indexed_by: [concept.task.record]

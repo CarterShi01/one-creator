@@ -482,8 +482,8 @@ P14 → P15 Canon/restore/release closeout
 ### 验证
 
 ```text
-PYTHONUTF8=1 python context/documents/ops/validate-adr.py
-python context/documents/ops/gen-design-index.py docs/design --check
+PYTHONUTF8=1 python project/documents/ops/validate-adr.py
+python project/documents/ops/gen-design-index.py docs/design
 ```
 
 ### 完成门

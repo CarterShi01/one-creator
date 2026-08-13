@@ -14,6 +14,7 @@
           "status": "implemented"
         }
       ],
+      "context_protocol": null,
       "disclosure": {
         "l0": {
           "route": "domain-summary"
@@ -189,6 +190,23 @@
           "status": "implemented"
         }
       ],
+      "context_protocol": {
+        "channels": [],
+        "config_version": 1,
+        "resource": "project://{project}/context",
+        "sinks": [
+          "project-update"
+        ],
+        "sources": [
+          "documents",
+          "goals",
+          "intent",
+          "memory",
+          "project",
+          "workitems"
+        ],
+        "target": "project"
+      },
       "disclosure": {
         "l0": {
           "route": "domain-summary"
@@ -199,12 +217,15 @@
         "l2": {
           "resources": [
             "project://index",
-            "project://{project}"
+            "project://{project}",
+            "project://{project}/context",
+            "project://{project}/session"
           ]
         },
         "l3": {
           "tools": [
-            "project_upsert"
+            "project_upsert",
+            "project_context_update"
           ]
         }
       },
@@ -226,19 +247,48 @@
           "command_exposure": "l3",
           "exposure": "tool",
           "forbidden_fields": [
+            "created_at",
             "exposure",
-            "status"
+            "owner_ref",
+            "revision",
+            "status",
+            "updated_at"
           ],
           "implemented_by": "project/manager.py",
-          "kind": "upsert",
+          "kind": "cas-update",
           "name": "project_upsert",
           "status": "implemented",
           "tool": "project_upsert",
           "validate_after": [
-            "python3 project/materialize/model/validate_projects.py"
+            "python3 project/project-ops/validate_project_objects.py"
           ],
           "writes": [
-            "project/core"
+            "storage://oc.object-db#project"
+          ]
+        },
+        {
+          "api_binding": "brain-mcp/app/declare_api.py",
+          "approval": "explicit-human-confirmation",
+          "command_exposure": "l3",
+          "exposure": "tool",
+          "forbidden_fields": [
+            "created_at",
+            "exposure",
+            "owner_ref",
+            "revision",
+            "status",
+            "updated_at"
+          ],
+          "implemented_by": "project/manager.py",
+          "kind": "cas-update",
+          "name": "project_context_update",
+          "status": "implemented",
+          "tool": "project_context_update",
+          "validate_after": [
+            "python3 project/project-ops/validate_project_objects.py"
+          ],
+          "writes": [
+            "storage://oc.object-db#project"
           ]
         },
         {
@@ -247,8 +297,12 @@
           "command_exposure": "hidden",
           "exposure": "hidden",
           "forbidden_fields": [
+            "created_at",
             "exposure",
-            "status"
+            "owner_ref",
+            "revision",
+            "status",
+            "updated_at"
           ],
           "implemented_by": "project/manager.py",
           "kind": "terminal-archived",
@@ -256,10 +310,10 @@
           "status": "implemented",
           "tool": "project_archive",
           "validate_after": [
-            "python3 project/materialize/model/validate_projects.py"
+            "python3 project/project-ops/validate_project_objects.py"
           ],
           "writes": [
-            "project/core"
+            "storage://oc.object-db#project"
           ]
         },
         {
@@ -268,8 +322,12 @@
           "command_exposure": "hidden",
           "exposure": "hidden",
           "forbidden_fields": [
+            "created_at",
             "exposure",
-            "status"
+            "owner_ref",
+            "revision",
+            "status",
+            "updated_at"
           ],
           "implemented_by": "project/manager.py",
           "kind": "terminal-paused",
@@ -277,10 +335,10 @@
           "status": "implemented",
           "tool": "project_pause",
           "validate_after": [
-            "python3 project/materialize/model/validate_projects.py"
+            "python3 project/project-ops/validate_project_objects.py"
           ],
           "writes": [
-            "project/core"
+            "storage://oc.object-db#project"
           ]
         },
         {
@@ -289,8 +347,12 @@
           "command_exposure": "hidden",
           "exposure": "hidden",
           "forbidden_fields": [
+            "created_at",
             "exposure",
-            "status"
+            "owner_ref",
+            "revision",
+            "status",
+            "updated_at"
           ],
           "implemented_by": "project/manager.py",
           "kind": "terminal-active",
@@ -298,10 +360,10 @@
           "status": "implemented",
           "tool": "project_resume",
           "validate_after": [
-            "python3 project/materialize/model/validate_projects.py"
+            "python3 project/project-ops/validate_project_objects.py"
           ],
           "writes": [
-            "project/core"
+            "storage://oc.object-db#project"
           ]
         }
       ],
@@ -313,6 +375,7 @@
           "python3 project/materialize/compile/apply.py"
         ],
         "validate": [
+          "python3 project/project-ops/validate_project_objects.py",
           "python3 project/materialize/model/validate_projects.py",
           "python3 project/project-ops/selftest_schema_coverage.py",
           "python3 project/project-ops/selftest_lifecycle.py"
@@ -338,16 +401,27 @@
             "status": "implemented",
             "uriTemplate": "project://{project}",
             "visibility": "scoped"
+          },
+          {
+            "status": "implemented",
+            "uriTemplate": "project://{project}/context",
+            "visibility": "scoped"
+          },
+          {
+            "status": "implemented",
+            "uriTemplate": "project://{project}/session",
+            "visibility": "scoped"
           }
         ]
       },
       "summary": "项目身份、归属 Area/Goal、成员可见性与物化落点的声明域。",
       "title": "Project",
       "truth": {
-        "kind": "declaration-yaml",
+        "kind": "sqlite-store",
         "owner": "project",
         "paths": [
-          "project/core/*.yaml"
+          "storage://oc.object-db#project",
+          "storage://oc.object-db#project_member"
         ],
         "public_read_boundary": "project/model.py"
       }
@@ -367,6 +441,22 @@
           "status": "implemented"
         }
       ],
+      "context_protocol": {
+        "channels": [],
+        "config_version": 1,
+        "resource": "goal://{goal}/context",
+        "sinks": [
+          "goal-update"
+        ],
+        "sources": [
+          "area",
+          "goal",
+          "memory",
+          "projects",
+          "workitems"
+        ],
+        "target": "goal"
+      },
       "disclosure": {
         "l0": {
           "route": "domain-summary"
@@ -378,13 +468,16 @@
           "resources": [
             "goal://focus",
             "area://index",
-            "goal://index"
+            "goal://index",
+            "goal://{goal}/context",
+            "goal://{goal}/session"
           ]
         },
         "l3": {
           "tools": [
             "goal_upsert",
             "area_upsert",
+            "goal_context_update",
             "focus_update"
           ]
         }
@@ -407,19 +500,23 @@
           "command_exposure": "l3",
           "exposure": "tool",
           "forbidden_fields": [
-            "status"
+            "created_at",
+            "owner_ref",
+            "revision",
+            "status",
+            "updated_at"
           ],
           "implemented_by": "goal/manager.py",
-          "kind": "upsert",
+          "kind": "cas-update",
           "name": "goal_upsert",
           "status": "implemented",
           "tool": "goal_upsert",
           "validate_after": [
-            "python3 goal/goal-ops/validate_goals.py",
-            "python3 project/materialize/model/validate_projects.py"
+            "python3 goal/goal-ops/validate_goal_objects.py",
+            "python3 project/project-ops/validate_project_objects.py"
           ],
           "writes": [
-            "goal/core/goals.yaml"
+            "storage://oc.object-db#goal"
           ]
         },
         {
@@ -429,19 +526,48 @@
           "exposure": "tool",
           "forbidden_fields": [
             "budget",
-            "status"
+            "created_at",
+            "owner_ref",
+            "revision",
+            "status",
+            "updated_at"
           ],
           "implemented_by": "goal/manager.py",
-          "kind": "upsert",
+          "kind": "cas-update",
           "name": "area_upsert",
           "status": "implemented",
           "tool": "area_upsert",
           "validate_after": [
-            "python3 goal/goal-ops/validate_goals.py",
-            "python3 project/materialize/model/validate_projects.py"
+            "python3 goal/goal-ops/validate_goal_objects.py",
+            "python3 project/project-ops/validate_project_objects.py"
           ],
           "writes": [
-            "goal/core/areas.yaml"
+            "storage://oc.object-db#area"
+          ]
+        },
+        {
+          "api_binding": "brain-mcp/app/declare_api.py",
+          "approval": "explicit-human-confirmation",
+          "command_exposure": "l3",
+          "exposure": "tool",
+          "forbidden_fields": [
+            "created_at",
+            "owner_ref",
+            "revision",
+            "status",
+            "updated_at"
+          ],
+          "implemented_by": "goal/manager.py",
+          "kind": "cas-update",
+          "name": "goal_context_update",
+          "status": "implemented",
+          "tool": "goal_context_update",
+          "validate_after": [
+            "python3 goal/goal-ops/validate_goal_objects.py",
+            "python3 project/project-ops/validate_project_objects.py"
+          ],
+          "writes": [
+            "storage://oc.object-db#goal"
           ]
         },
         {
@@ -456,11 +582,11 @@
           "status": "implemented",
           "tool": "focus_update",
           "validate_after": [
-            "python3 goal/goal-ops/validate_goals.py",
-            "python3 project/materialize/model/validate_projects.py"
+            "python3 goal/goal-ops/validate_goal_objects.py",
+            "python3 project/project-ops/validate_project_objects.py"
           ],
           "writes": [
-            "goal/core/focus.yaml"
+            "storage://oc.object-db#focus"
           ]
         }
       ],
@@ -469,8 +595,8 @@
           "python3 project/project-ops/checkup.py"
         ],
         "validate": [
-          "python3 goal/goal-ops/validate_goals.py",
-          "python3 project/materialize/model/validate_projects.py"
+          "python3 goal/goal-ops/validate_goal_objects.py",
+          "python3 project/project-ops/validate_project_objects.py"
         ]
       },
       "refs": [
@@ -509,24 +635,35 @@
             "status": "implemented",
             "uriTemplate": "goal://{goal}",
             "visibility": "scoped"
+          },
+          {
+            "status": "implemented",
+            "uriTemplate": "goal://{goal}/context",
+            "visibility": "scoped"
+          },
+          {
+            "status": "implemented",
+            "uriTemplate": "goal://{goal}/session",
+            "visibility": "scoped"
           }
         ]
       },
       "summary": "OC Area、Goal 与 Focus 的注意力声明域。",
       "title": "Goal",
       "truth": {
-        "kind": "declaration-yaml",
+        "kind": "sqlite-store",
         "owner": "goal",
         "paths": [
-          "goal/core/areas.yaml",
-          "goal/core/goals.yaml",
-          "goal/core/focus.yaml"
+          "storage://oc.object-db#area",
+          "storage://oc.object-db#goal",
+          "storage://oc.object-db#focus"
         ],
         "public_read_boundary": "goal/model.py"
       }
     },
     {
       "commands": [],
+      "context_protocol": null,
       "disclosure": {
         "l0": {
           "route": "domain-summary"
@@ -603,6 +740,7 @@
     },
     {
       "commands": [],
+      "context_protocol": null,
       "disclosure": {
         "l0": {
           "route": "domain-summary"
@@ -848,8 +986,8 @@
       ],
       "ops": {
         "materialize": [
-          "python3 context/documents/ops/gen-design-index.py docs/design",
-          "python3 context/documents/ops/gen-adr-index.py docs/adr",
+          "python3 project/documents/ops/gen-design-index.py docs/design",
+          "python3 project/documents/ops/gen-adr-index.py docs/adr",
           "python3 context/materialize/compile/carriers.py"
         ],
         "validate": [
@@ -859,7 +997,7 @@
           "PYTHONPATH=brain-mcp python3 brain-mcp/tests/selftest_desk_api.py",
           "python3 context/ops/validate_carriers.py",
           "python3 context/ops/validate_carriers.py --carriers --scheme-registration",
-          "python3 context/documents/ops/validate-adr.py",
+          "python3 project/documents/ops/validate-adr.py",
           "python3 context/materialize/compile/carriers.py --check"
         ]
       },
@@ -1029,6 +1167,25 @@
           "status": "implemented"
         }
       ],
+      "context_protocol": {
+        "channels": [
+          "execution"
+        ],
+        "config_version": 1,
+        "resource": "workitem://{project}/{workitem}/context",
+        "sinks": [
+          "ledger",
+          "workitem-update"
+        ],
+        "sources": [
+          "cards",
+          "goals",
+          "project",
+          "work-unit",
+          "workitem"
+        ],
+        "target": "workitem"
+      },
       "disclosure": {
         "l0": {
           "route": "domain-summary"
@@ -1038,7 +1195,8 @@
         },
         "l2": {
           "resources": [
-            "workitem://{project}/{workitem}"
+            "workitem://{project}/{workitem}",
+            "workitem://{project}/{workitem}/context"
           ]
         },
         "l3": {
@@ -1354,10 +1512,12 @@
       ],
       "resources": {
         "api_bindings": [
-          "brain-mcp/app/board_resources_api.py"
+          "brain-mcp/app/board_resources_api.py",
+          "brain-mcp/app/workitem_resources_api.py"
         ],
         "providers": [
-          "brain-mcp/app/board_resources.py"
+          "brain-mcp/app/board_resources.py",
+          "brain-mcp/domains/work/workitem_resources.py"
         ],
         "read": [
           {
@@ -1368,6 +1528,11 @@
           {
             "status": "planned",
             "uriTemplate": "workitem://{project}/{workitem}",
+            "visibility": "scoped"
+          },
+          {
+            "status": "implemented",
+            "uriTemplate": "workitem://{project}/{workitem}/context",
             "visibility": "scoped"
           }
         ]
@@ -1388,6 +1553,7 @@
     },
     {
       "commands": [],
+      "context_protocol": null,
       "disclosure": {
         "l0": {
           "route": "domain-summary"
@@ -1451,6 +1617,7 @@
     },
     {
       "commands": [],
+      "context_protocol": null,
       "disclosure": {
         "l0": {
           "route": "domain-summary"
@@ -1815,6 +1982,60 @@
         "status": "implemented"
       }
     },
+    "contexts_by_domain": {
+      "goal": {
+        "channels": [],
+        "config_version": 1,
+        "resource": "goal://{goal}/context",
+        "sinks": [
+          "goal-update"
+        ],
+        "sources": [
+          "area",
+          "goal",
+          "memory",
+          "projects",
+          "workitems"
+        ],
+        "target": "goal"
+      },
+      "project": {
+        "channels": [],
+        "config_version": 1,
+        "resource": "project://{project}/context",
+        "sinks": [
+          "project-update"
+        ],
+        "sources": [
+          "documents",
+          "goals",
+          "intent",
+          "memory",
+          "project",
+          "workitems"
+        ],
+        "target": "project"
+      },
+      "workitem": {
+        "channels": [
+          "execution"
+        ],
+        "config_version": 1,
+        "resource": "workitem://{project}/{workitem}/context",
+        "sinks": [
+          "ledger",
+          "workitem-update"
+        ],
+        "sources": [
+          "cards",
+          "goals",
+          "project",
+          "work-unit",
+          "workitem"
+        ],
+        "target": "workitem"
+      }
+    },
     "managers_by_profile": {
       "context-manager": {
         "domain": "context",
@@ -1901,7 +2122,7 @@
         "command_exposure": "l3",
         "domain": "goal",
         "exposure": "tool",
-        "kind": "upsert",
+        "kind": "cas-update",
         "status": "implemented",
         "tool": "area_upsert"
       },
@@ -1975,13 +2196,23 @@
         "status": "implemented",
         "tool": "focus_update"
       },
+      "goal_context_update": {
+        "api_binding": "brain-mcp/app/declare_api.py",
+        "approval": "explicit-human-confirmation",
+        "command_exposure": "l3",
+        "domain": "goal",
+        "exposure": "tool",
+        "kind": "cas-update",
+        "status": "implemented",
+        "tool": "goal_context_update"
+      },
       "goal_upsert": {
         "api_binding": "brain-mcp/app/declare_api.py",
         "approval": "explicit-human-confirmation",
         "command_exposure": "l3",
         "domain": "goal",
         "exposure": "tool",
-        "kind": "upsert",
+        "kind": "cas-update",
         "status": "implemented",
         "tool": "goal_upsert"
       },
@@ -2064,6 +2295,16 @@
         "kind": "terminal-archived",
         "status": "implemented",
         "tool": "project_archive"
+      },
+      "project_context_update": {
+        "api_binding": "brain-mcp/app/declare_api.py",
+        "approval": "explicit-human-confirmation",
+        "command_exposure": "l3",
+        "domain": "project",
+        "exposure": "tool",
+        "kind": "cas-update",
+        "status": "implemented",
+        "tool": "project_context_update"
       },
       "project_intent_accept": {
         "api_binding": "brain-mcp/app/project_intent_api.py",
@@ -2171,7 +2412,7 @@
         "command_exposure": "l3",
         "domain": "project",
         "exposure": "tool",
-        "kind": "upsert",
+        "kind": "cas-update",
         "status": "implemented",
         "tool": "project_upsert"
       },
@@ -2336,6 +2577,16 @@
         "status": "implemented",
         "visibility": "scoped"
       },
+      "goal://{goal}/context": {
+        "domain": "goal",
+        "status": "implemented",
+        "visibility": "scoped"
+      },
+      "goal://{goal}/session": {
+        "domain": "goal",
+        "status": "implemented",
+        "visibility": "scoped"
+      },
       "memory://global/{name}": {
         "domain": "context",
         "status": "implemented",
@@ -2362,6 +2613,16 @@
         "visibility": "scoped"
       },
       "project://{project}": {
+        "domain": "project",
+        "status": "implemented",
+        "visibility": "scoped"
+      },
+      "project://{project}/context": {
+        "domain": "project",
+        "status": "implemented",
+        "visibility": "scoped"
+      },
+      "project://{project}/session": {
         "domain": "project",
         "status": "implemented",
         "visibility": "scoped"
@@ -2410,11 +2671,16 @@
         "domain": "workitem",
         "status": "planned",
         "visibility": "scoped"
+      },
+      "workitem://{project}/{workitem}/context": {
+        "domain": "workitem",
+        "status": "implemented",
+        "visibility": "scoped"
       }
     }
   },
   "schema_version": 1,
-  "source_sha256": "d8b4ad4e1206be5eaa53df08a91f8fe531bf7262a96d6417c393dc1021e441d3",
+  "source_sha256": "7e18f0a4dd67cd36ed639e6a05c826936a7cf81203024b74d82ab6a1f7a9b18b",
   "sources": [
     "team/domain.yaml",
     "project/domain.yaml",

@@ -44,20 +44,10 @@ def _find(*names_env):
     return None
 
 def _candidates(env_value, filename):
-    """Schema lookup order. The source layout moved into `context/`; the installed
-    layout is unchanged.
-
-    1. explicit environment variable
-    2. `../core/<file>`   —— source layout: script in ops/, declaration in core/
-    3. `../schema/<file>` —— older source layout, kept for compatibility
-    4. `../<file>`        —— installed layout <ADR>/scripts/ + <ADR>/<file>;
-                              projects do not rename, so do not touch this one
-    5. same directory / bare filename
-    """
+    """Resolve source and installed schema layouts from one validator."""
     here = os.path.dirname(__file__)
     return (env_value,
-            os.path.join(here, "..", "core", filename),
-            os.path.join(here, "..", "schema", filename),
+            os.path.join(here, "..", "schemas", filename),
             os.path.join(here, "..", filename),
             os.path.join(here, filename),
             filename)

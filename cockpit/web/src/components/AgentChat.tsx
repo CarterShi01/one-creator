@@ -73,6 +73,13 @@ function draftStorageKey(sessionId: string | null): string {
   return `oc-agent-draft:${sessionId ?? "new"}`;
 }
 
+function actionTargetRef(selection?: string): string | undefined {
+  const target = selection?.trim();
+  return target && /^(?:project|goal|workitem):\/\/[^\s?#]+$/.test(target)
+    ? target
+    : undefined;
+}
+
 /** Action Tab 的常驻 Hermes 对话面；run 交互语义与 WebUI 同构，业务写仍由工具 approval 把关。 */
 export function AgentChat({
   flow,
@@ -203,6 +210,9 @@ export function AgentChat({
     const run = await start({
       message: question,
       session_id: sid,
+      ...(actionTargetRef(context?.selection)
+        ? { action_target_ref: actionTargetRef(context?.selection) }
+        : {}),
     });
     if (!run?.run_id) return false;
     try {

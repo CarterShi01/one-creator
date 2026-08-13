@@ -11,6 +11,7 @@ except ModuleNotFoundError:
 import persona as PERSONA
 import principal_ctx as PC
 import mutation_contract as MUTATION
+import workitem_resources
 import workitem_service
 from workitem_errors import WorkItemError, WorkItemNotFound
 

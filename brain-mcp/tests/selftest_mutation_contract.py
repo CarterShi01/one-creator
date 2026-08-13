@@ -21,7 +21,7 @@ def check(name, cond, detail=""):
 ok = []
 project = MUTATION.require("project_upsert")
 ok.append(check("project_upsert contract carries writes/approval",
-                "project/core" in project.get("writes", [])
+                "storage://oc.object-db#project" in project.get("writes", [])
                 and project.get("approval") == "explicit-human-confirmation", project))
 
 ledger = MUTATION.require("workitem_ledger")

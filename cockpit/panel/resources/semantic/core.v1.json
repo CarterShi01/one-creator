@@ -154,8 +154,8 @@
         "founder"
       ],
       "deployment_evidence": [
-        "context/documents/ops/validate-adr.py",
-        "context/documents/ops/selftest_doc_lifecycle.py"
+        "project/documents/ops/validate-adr.py",
+        "project/documents/ops/selftest_doc_lifecycle.py"
       ],
       "deployment_status": "partial",
       "domain": "context",
@@ -1313,9 +1313,9 @@
       "title": "动态正文上下文读取"
     }
   ],
-  "content_sha256": "1bc346e2fe91af8b1df81360f3916f7e5670be013a2f0a508d9e199dd6a9b32d",
+  "content_sha256": "95984d1c1afb8e4ec84249c73884fcd26b4dcdeb17e5bb8d9d5755468f31f7d5",
   "package": "one-creator-core",
   "schema_version": 1,
   "source_repo": "one-creator",
-  "source_revision": "sha256:1bc346e2fe91af8b1df81360f3916f7e5670be013a2f0a508d9e199dd6a9b32d"
+  "source_revision": "sha256:95984d1c1afb8e4ec84249c73884fcd26b4dcdeb17e5bb8d9d5755468f31f7d5"
 }

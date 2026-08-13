@@ -23,7 +23,8 @@ from .model import StorageError
 MEMORY_WORK_SCOPE = "memory-work"
 OC_CORE_SCOPE = "oc-core"
 PROVIDER_HERMES_SCOPE = "provider-hermes"
-_SCOPES = {MEMORY_WORK_SCOPE, OC_CORE_SCOPE, PROVIDER_HERMES_SCOPE}
+OBJECT_DB_SCOPE = "object-db"
+_SCOPES = {MEMORY_WORK_SCOPE, OC_CORE_SCOPE, PROVIDER_HERMES_SCOPE, OBJECT_DB_SCOPE}
 _MODES = {"migrated", "fresh"}
 
 

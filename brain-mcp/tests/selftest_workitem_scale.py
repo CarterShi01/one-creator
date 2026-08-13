@@ -73,11 +73,12 @@ try:
 
     t0 = time.perf_counter()
     for i in range(N):
+        from workitem.model import workitem_context_config
         doc = copy.deepcopy(template)
         wid = "wi_scale%026d" % i
         doc["id"] = wid
         doc["status"] = "active" if i % 4 else "canceled"
-        doc["context"]["root_ref"] = "work://one-creator/%s-scale" % wid
+        doc["context"] = workitem_context_config("work://one-creator/%s-scale" % wid)
         doc["runtime"] = {"board_ref": "kanban://one-creator/%s-scale" % wid,
                           "root_card_ref": None,
                           "binding_state": "pending", "last_error": None}

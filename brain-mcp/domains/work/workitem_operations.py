@@ -175,7 +175,7 @@ def harvest_summary(service, manifest):
     summary = {"documents": [], "harvest": {}, "pending": [],
                "long_term_count": 0, "blocking": False}
     state = service.context_state(manifest)
-    summary["root_ref"] = state["root_ref"]
+    summary["work_unit_ref"] = state["work_unit_ref"]
     unit = state.get("unit")
     if not unit or not os.path.isdir(unit):
         summary["reason"] = state.get("reason")

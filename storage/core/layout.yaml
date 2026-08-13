@@ -46,6 +46,15 @@ stores:
     backup: sqlite-export
     normal_read: authority-only
     secret_policy: none
+  - id: oc.object-db
+    authority: oc
+    medium: sqlite
+    scope: global
+    path: state/oc.db
+    durability: authoritative
+    backup: sqlite-export
+    normal_read: authority-only
+    secret_policy: none
   - id: project.registry
     authority: project
     medium: git-file

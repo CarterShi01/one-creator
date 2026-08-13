@@ -138,7 +138,8 @@ def _wire(service):
 
 
 def _artifact_ref(item):
-    return "%s/artifact-index.yaml" % item["context"]["root_ref"]
+    from workitem.model import artifact_index_ref_for_work_unit, work_unit_ref
+    return artifact_index_ref_for_work_unit(work_unit_ref(item["context"]))
 
 
 def _unbind(service, item):
@@ -161,8 +162,9 @@ def main():
         ref = "workitem://one-creator/%s" % item["id"]
         assert item["runtime"]["binding_state"] == "bound"
         # The Board and the Context/Storage Work Unit share the same project/unit.
-        assert item["runtime"]["board_ref"] == item["context"]["root_ref"].replace(
-            "work://", "kanban://", 1)
+        from workitem.model import board_ref_for_work_unit, work_unit_ref
+        assert item["runtime"]["board_ref"] == board_ref_for_work_unit(
+            work_unit_ref(item["context"]))
         assert item["runtime"]["root_card_ref"] == "%s/41" % item["runtime"]["board_ref"]
         assert kanban.create_calls == 1
         again = _wire(runtime).create_with_root(draft(), request_id=REQUEST_ID)

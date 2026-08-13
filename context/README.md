@@ -78,8 +78,8 @@ python3 context/ops/validate_carriers.py --carriers --scheme-registration
 python3 context/ops/validate_carriers.py --selftest            # 红绿例(没有红例的门是假门)
 python3 context/materialize/compile/carriers.py --check        # 派生物漂移门
 
-python3 context/documents/ops/validate-adr.py                  # 文档标准
-python3 context/documents/ops/selftest_doc_lifecycle.py
+python3 project/documents/ops/validate-adr.py                  # 文档标准
+python3 project/documents/ops/selftest_doc_lifecycle.py
 python3 context/workitem/ops/selftest_workitem_docs.py
 ```
 

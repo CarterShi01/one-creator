@@ -116,8 +116,10 @@ the roster; scope=resource writes the capability catalog."""
     from goal.manager import GoalManager
     from project.manager import ProjectManager
     reflect.register_tools(mcp, GoalManager, io=io,
-                           only={"goal_upsert", "area_upsert", "focus_update"})
-    reflect.register_tools(mcp, ProjectManager, io=io, only={"project_upsert"})
+                           only={"goal_upsert", "area_upsert", "focus_update",
+                                 "goal_context_update"})
+    reflect.register_tools(mcp, ProjectManager, io=io,
+                           only={"project_upsert", "project_context_update"})
     # team is deliberately not registered through the reflector here:
     # its two typed writes are marked internal exposure, never reaching
     # the tool surface — the only verb exposed on the hand surface is

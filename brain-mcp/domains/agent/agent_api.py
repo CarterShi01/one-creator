@@ -36,7 +36,7 @@ def _error(error):
     return {"ok": False, "error": {"code": error.code, "message": str(error)}}
 
 
-def register(mcp, *, io, persona=None, tools=None):
+def register(mcp, *, io, persona=None, tools=None, session_compiler=None):
     allowed = set(tools or PERSONA.AGENT_INTENTS)
 
     def expose(name):
@@ -63,6 +63,7 @@ def register(mcp, *, io, persona=None, tools=None):
 
     @expose("agent_run_start")
     async def agent_run_start(message: str, session_id: Optional[str] = None,
+                              action_target_ref: Optional[str] = None,
                               workspace: Optional[str] = None, profile: Optional[str] = None,
                               model: Optional[str] = None, provider: Optional[str] = None,
                               toolsets: Optional[List[str]] = None,
@@ -77,8 +78,27 @@ def register(mcp, *, io, persona=None, tools=None):
         denied = guard("agent_run_start")
         if denied:
             return denied
+        run_metadata = dict(metadata or {})
+        if "session_envelope" in run_metadata:
+            return {"ok": False, "error": {
+                "code": "invalid-action-target",
+                "message": "session_envelope 是服务端保留字段",
+            }}
+        if action_target_ref:
+            if session_compiler is None:
+                return {"ok": False, "error": {
+                    "code": "action-target-not-found",
+                    "message": "Action target 不存在或不可访问",
+                }}
+            try:
+                run_metadata["session_envelope"] = session_compiler(action_target_ref)
+            except Exception:  # noqa: BLE001 -- denial and absence share one outward shape.
+                return {"ok": False, "error": {
+                    "code": "action-target-not-found",
+                    "message": "Action target 不存在或不可访问",
+                }}
         result = await invoke(gateway_client.start_run, message, session_id, workspace,
-                              profile, model, provider, toolsets, metadata)
+                              profile, model, provider, toolsets, run_metadata)
         if isinstance(result, dict) and result.get("ok") is False:
             return result
         return {"ok": True, "run": gateway_events.shape_run(result)}

@@ -6,13 +6,13 @@ Builds a minimal docs/ layout (adr + design + research + top level), creates one
 violation at a time, and asserts validate-adr.py reports the matching
 error/warning.
 
-    python3 context/documents/ops/selftest_doc_lifecycle.py
+       python3 project/documents/ops/selftest_doc_lifecycle.py
 """
 import os, sys, subprocess, tempfile, shutil
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 VALIDATOR = os.path.join(HERE, "validate-adr.py")
-SCHEMA_DIR = os.path.join(HERE, "..")   # *.schema.json lives one level up
+SCHEMA_DIR = os.path.join(HERE, "..", "schemas")
 
 
 def _write(p, s):
@@ -46,9 +46,11 @@ def _scaffold():
 def main():
     ok = True
 
-    def chk(name, cond):
+    def chk(name, cond, detail=None):
         nonlocal ok
         print(("✓" if cond else "✗"), name)
+        if not cond and detail:
+            print(detail)
         ok = ok and cond
 
     # green: a legal current design plus a top-level runbook, non-strict → pass
@@ -141,44 +143,46 @@ def main():
     # ══ Work surface ═══════════════════════════════════════════════════════
 
     def _spec(status="draft", extra=""):
-        return (f"---\ndoc: spec\ntitle: s\nstatus: {status}\nowner: pm\ncard: \"042\"\n"
+       return (f"---\ndoc: spec\ntitle: s\nstatus: {status}\nowner: pm\n"
+              "workitem_ref: \"workitem://demo/wi_042\"\n"
                 f"prd_ref: []\n{extra}---\n# s\n")
 
     # green: a legal work unit (spec+plan; an empty prd_ref only warns) → rc=0
     d = _scaffold()
-    _write(os.path.join(d, "work", "042-x", "spec.md"), _spec("approved"))
-    _write(os.path.join(d, "work", "042-x", "plan.md"),
-           "---\ndoc: plan\ntitle: p\nstatus: draft\nowner: architect\ncard: \"042\"\n---\n# p\n")
+    _write(os.path.join(d, "work", "wi_042-x", "spec.md"), _spec("approved"))
+    _write(os.path.join(d, "work", "wi_042-x", "plan.md"),
+           "---\ndoc: plan\ntitle: p\nstatus: draft\nowner: architect\n"
+           "workitem_ref: \"workitem://demo/wi_042\"\n---\n# p\n")
     rc, out = _run(d)
-    chk("绿:合法工作单元(spec+plan)→ rc=0", rc == 0)
+    chk("绿:合法工作单元(spec+plan)→ rc=0", rc == 0, out)
     chk("warn:spec 空 prd_ref → 有引导建议", "prd_ref 为空" in out)
     shutil.rmtree(d)
 
     # red: a work document with no frontmatter
     d = _scaffold()
-    _write(os.path.join(d, "work", "042-x", "spec.md"), "# 裸文档没有 frontmatter\n")
+    _write(os.path.join(d, "work", "wi_042-x", "spec.md"), "# 裸文档没有 frontmatter\n")
     rc, out = _run(d)
     chk("红:work 文档缺 frontmatter → rc!=0", rc != 0 and "缺 frontmatter" in out)
     shutil.rmtree(d)
 
     # red: illegal status
     d = _scaffold()
-    _write(os.path.join(d, "work", "042-x", "spec.md"), _spec("finished"))
+    _write(os.path.join(d, "work", "wi_042-x", "spec.md"), _spec("finished"))
     rc, out = _run(d)
     chk("红:work status 非法值 → rc!=0", rc != 0 and "spec.md" in out)
     shutil.rmtree(d)
 
     # red: the doc kind is not registered in the Context derived view (birth control)
     d = _scaffold()
-    _write(os.path.join(d, "work", "042-x", "banana.md"),
-           "---\ndoc: banana\ntitle: b\nstatus: draft\nowner: pm\ncard: \"042\"\n---\n# b\n")
+    _write(os.path.join(d, "work", "wi_042-x", "banana.md"),
+           "---\ndoc: banana\ntitle: b\nstatus: draft\nowner: pm\nworkitem_ref: \"workitem://demo/wi_042\"\n---\n# b\n")
     rc, out = _run(d)
     chk("红:work 文种未注册 → rc!=0 + 出生控制提示", rc != 0 and "出生控制" in out)
     shutil.rmtree(d)
 
     # red: `integrated` lingering in docs/work/ (the retirement gate)
     d = _scaffold()
-    _write(os.path.join(d, "work", "042-x", "spec.md"),
+    _write(os.path.join(d, "work", "wi_042-x", "spec.md"),
            _spec("integrated", "harvest: [\"design: 已并入章节\"]\n"))
     rc, out = _run(d)
     chk("红:integrated 滞留 work/ → rc!=0 + 积分边提示", rc != 0 and "不该滞留 docs/work/" in out)
@@ -186,26 +190,26 @@ def main():
 
     # red: `done` with no harvest list
     d = _scaffold()
-    _write(os.path.join(d, "work", "042-x", "spec.md"), _spec("done"))
+    _write(os.path.join(d, "work", "wi_042-x", "spec.md"), _spec("done"))
     rc, out = _run(d)
     chk("红:done 无 harvest → rc!=0", rc != 0 and "harvest" in out)
     shutil.rmtree(d)
 
     # red: a spec's prd_ref points at a missing PRD
     d = _scaffold()
-    _write(os.path.join(d, "work", "042-x", "spec.md"),
-           "---\ndoc: spec\ntitle: s\nstatus: draft\nowner: pm\ncard: \"042\"\n"
+    _write(os.path.join(d, "work", "wi_042-x", "spec.md"),
+           "---\ndoc: spec\ntitle: s\nstatus: draft\nowner: pm\nworkitem_ref: \"workitem://demo/wi_042\"\n"
            "prd_ref: [\"P-9999\"]\n---\n# s\n")
     rc, out = _run(d)
     chk("红:prd_ref 指向不存在 PRD → rc!=0", rc != 0 and "P-9999" in out)
     shutil.rmtree(d)
 
-    # warn: the card does not match the unit directory name (non-blocking)
+       # red: the WorkItem identity does not match the unit directory name
     d = _scaffold()
-    _write(os.path.join(d, "work", "042-x", "spec.md"),
-           "---\ndoc: spec\ntitle: s\nstatus: draft\nowner: pm\ncard: \"099\"\nprd_ref: []\n---\n# s\n")
+    _write(os.path.join(d, "work", "wi_042-x", "spec.md"),
+           "---\ndoc: spec\ntitle: s\nstatus: draft\nowner: pm\nworkitem_ref: \"workitem://demo/wi_099\"\nprd_ref: []\n---\n# s\n")
     rc, out = _run(d)
-    chk("warn:card↔目录名不符 → rc=0 但有建议", rc == 0 and "不符" in out)
+    chk("红:workitem_ref↔目录名不符 → rc!=0", rc != 0 and "不符" in out, out)
     shutil.rmtree(d)
 
     # ══ Closed sets for harvest destinations and report kinds ══════════════
@@ -215,7 +219,7 @@ def main():
 
     # red: a harvest destination outside the closed set
     d = _scaffold()
-    _write(os.path.join(d, "work", "042-x", "spec.md"),
+    _write(os.path.join(d, "work", "wi_042-x", "spec.md"),
            _spec("done", "harvest: [\"banana: 随手写的去向\"]\n"))
     rc, out = _run(d)
     chk("红:harvest 去向非闭集 → rc!=0", rc != 0 and "banana" in out)
@@ -223,7 +227,7 @@ def main():
 
     # red: a harvest entry with a destination but no content
     d = _scaffold()
-    _write(os.path.join(d, "work", "042-x", "spec.md"),
+    _write(os.path.join(d, "work", "wi_042-x", "spec.md"),
            _spec("done", "harvest: [\"design:\"]\n"))
     rc, out = _run(d)
     chk("红:harvest 去向后无内容 → rc!=0", rc != 0)
@@ -231,24 +235,24 @@ def main():
 
     # green: legal destinations, including `none` with a reason
     d = _scaffold()
-    _write(os.path.join(d, "work", "042-x", "spec.md"),
+    _write(os.path.join(d, "work", "wi_042-x", "spec.md"),
            _spec("done", "harvest: [\"design: 已并入章节 x\", \"none: 全是单期实现细节\"]\n"))
     rc, out = _run(d)
-    chk("绿:harvest 去向合法 → rc=0", rc == 0)
+    chk("绿:harvest 去向合法 → rc=0", rc == 0, out)
     shutil.rmtree(d)
 
     # red: a report with no report_kind
     d = _scaffold()
-    _write(os.path.join(d, "work", "042-x", "report.md"),
-           "---\ndoc: report\ntitle: r\nstatus: draft\nowner: qa\ncard: \"042\"\n---\n# r\n")
+    _write(os.path.join(d, "work", "wi_042-x", "report.md"),
+           "---\ndoc: report\ntitle: r\nstatus: draft\nowner: qa\nworkitem_ref: \"workitem://demo/wi_042\"\n---\n# r\n")
     rc, out = _run(d)
     chk("红:report 缺 report_kind → rc!=0", rc != 0 and "report_kind" in out)
     shutil.rmtree(d)
 
     # red: report_kind outside the closed set
     d = _scaffold()
-    _write(os.path.join(d, "work", "042-x", "report.md"),
-           "---\ndoc: report\ntitle: r\nstatus: draft\nowner: qa\ncard: \"042\"\n"
+    _write(os.path.join(d, "work", "wi_042-x", "report.md"),
+           "---\ndoc: report\ntitle: r\nstatus: draft\nowner: qa\nworkitem_ref: \"workitem://demo/wi_042\"\n"
            "report_kind: banana\n---\n# r\n")
     rc, out = _run(d)
     chk("红:report_kind 非闭集 → rc!=0", rc != 0 and "banana" in out)
@@ -256,11 +260,11 @@ def main():
 
     # green: acceptance is a first-class report_kind — the thing that must be pointed at
     d = _scaffold()
-    _write(os.path.join(d, "work", "042-x", "acceptance.md"),
-           "---\ndoc: report\ntitle: 整体验收结论\nstatus: draft\nowner: qa\ncard: \"042\"\n"
+    _write(os.path.join(d, "work", "wi_042-x", "acceptance.md"),
+           "---\ndoc: report\ntitle: 整体验收结论\nstatus: draft\nowner: qa\nworkitem_ref: \"workitem://demo/wi_042\"\n"
            "report_kind: acceptance\n---\n# a\n")
     rc, out = _run(d)
-    chk("绿:report_kind=acceptance 合法且可辨 → rc=0", rc == 0)
+    chk("绿:report_kind=acceptance 合法且可辨 → rc=0", rc == 0, out)
     shutil.rmtree(d)
 
     print("\n" + ("== selftest_doc_lifecycle PASS ==" if ok else "== selftest_doc_lifecycle FAIL =="))

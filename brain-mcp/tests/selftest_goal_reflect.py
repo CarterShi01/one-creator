@@ -22,14 +22,20 @@ import hashlib
 import inspect
 import json
 import os
+import shutil
+import subprocess
 import sys
 import tempfile
+import atexit
 
 _HERE = os.path.dirname(os.path.abspath(__file__))
 _BRAIN = os.path.dirname(_HERE)
 _REPO = os.path.dirname(_BRAIN)
 sys.path.insert(0, _BRAIN)
 import _paths  # noqa: F401,E402
+for _path in (os.path.join(_BRAIN, "app"), os.path.join(_BRAIN, "kernel")):
+    if _path not in sys.path:
+        sys.path.insert(0, _path)
 
 import egress as W                       # noqa: E402
 import citizen_reflect as reflect        # noqa: E402
@@ -148,10 +154,28 @@ def _schema_coverage():
 
 
 def main():
+    temporary = tempfile.mkdtemp(prefix="oc-goal-reflect-")
+    atexit.register(shutil.rmtree, temporary, ignore_errors=True)
+    database = os.path.join(temporary, "oc.db")
+    os.environ["OC_OBJECT_DB_PATH"] = database
+    subprocess.run(
+        [sys.executable, os.path.join(_REPO, "tools", "import_goal_project_objects.py"),
+         "import", "--db", database],
+        check=True, capture_output=True, text=True,
+    )
+    import wiring
+    import context_compiler
+
+    wiring.wire_object_citizens(database)
     # the reflector obtains its egress trimmer from here — outbound
     # trimming is a cross-cutting brain-mcp boundary, and the
     # declaration layer never carries a second implementation of its own
-    configure_ports(area_record=W.area_record, goal_record=W.goal_record)
+    configure_ports(
+        area_record=W.area_record,
+        goal_record=W.goal_record,
+        context_pack=lambda protocol, subject, visibility: context_compiler.compile_host(
+            protocol, subject, principal="founder", visibility=visibility),
+    )
 
     print("── #0 地址模板:单占位符与多占位符 ─────────────────────────")
     #
@@ -252,8 +276,8 @@ def main():
     tools = {t["name"]: t for t in reflect.tool_specs(GoalManager)}
     chk("① planned compile 不进入可调用工具面", "review" not in tools, sorted(tools))
     writes = {n for n, f in GoalManager.methods(kind="write")}
-    chk("① 写工具名集合 == {goal_upsert, area_upsert}",
-        writes == {"goal_upsert", "area_upsert"}, sorted(writes))
+    chk("① 写工具含两个基线工具与 ContextConfig 更新",
+        writes == {"goal_upsert", "area_upsert", "goal_context_update"}, sorted(writes))
 
     # the baseline is a structural snapshot frozen early on, not the
     # live old function — the old function is scheduled for removal
@@ -266,8 +290,8 @@ def main():
     for name in ("goal_upsert", "area_upsert"):
         expected = set(BASELINE["tools"][name]["params_mcp"])
         reflected = set(tools[name]["inputSchema"]["properties"])
-        chk("② %s 参数集与 G0 冻结基线一致" % name,
-            reflected == expected, sorted(reflected ^ expected))
+        chk("② %s 仅在冻结基线上增加宿主 CAS" % name,
+            reflected == expected | {"expected_revision"}, sorted(reflected ^ expected))
 
     for name in ("goal_upsert", "area_upsert"):
         props = tools[name]["inputSchema"]["properties"]
@@ -308,8 +332,9 @@ def main():
     # protocol. This assertion guards "the surface hasn't drifted," so
     # filling in an operation must update it too, and only within the
     # same commit that fills the gap
-    chk("② 真实 registrar 只注册三个 implemented 工具",
-        set(fake.registered) == {"goal_upsert", "area_upsert", "focus_update"},
+    chk("② 真实 registrar 注册基线工具与 ContextConfig 更新",
+        set(fake.registered) == {"goal_upsert", "area_upsert", "focus_update",
+                                 "goal_context_update"},
         sorted(fake.registered))
 
     from pydantic import TypeAdapter, ValidationError
@@ -375,30 +400,12 @@ def main():
     chk("②m maxlen 只约束、不静默截断", why_field.coerce("x" * 501) == "x" * 501)
     chk("②n truncate 是显式转换", title_field.coerce("x" * 31) == "x" * 30)
 
-    old_override = os.environ.get("OC_GOAL_AREAS")
-    old_flag = os.environ.get("OC_ALLOW_DECL_OVERRIDE")
-    try:
-        with tempfile.TemporaryDirectory() as temp:
-            malformed = os.path.join(temp, "areas.yaml")
-            with open(malformed, "w", encoding="utf-8") as stream:
-                stream.write("version: 2\nextra: true\nareas: []\n")
-            os.environ["OC_ALLOW_DECL_OVERRIDE"] = "1"
-            os.environ["OC_GOAL_AREAS"] = malformed
-            Area.__store__.invalidate()
-            container_errors = Area.check_all()
-    finally:
-        if old_override is None:
-            os.environ.pop("OC_GOAL_AREAS", None)
-        else:
-            os.environ["OC_GOAL_AREAS"] = old_override
-        if old_flag is None:
-            os.environ.pop("OC_ALLOW_DECL_OVERRIDE", None)
-        else:
-            os.environ["OC_ALLOW_DECL_OVERRIDE"] = old_flag
-        Area.__store__.invalidate()
-    chk("②o 容器 version/additionalProperties/minItems 都被检查",
-        all(any(marker in error for error in container_errors)
-            for marker in ("version", "未声明顶层字段", "至少 1 项")), container_errors)
+    before_override = Area.rows()
+    os.environ["OC_GOAL_AREAS"] = os.path.join(temporary, "missing-archive.yaml")
+    Area.__store__.invalidate()
+    chk("②o archive override cannot replace Object DB authority",
+        Area.rows() == before_override)
+    os.environ.pop("OC_GOAL_AREAS", None)
 
     print("── #3 读面零漂移 ────────────────────────────────────────────")
 
@@ -410,8 +417,9 @@ def main():
     legacy = BASELINE["legacy_surface"]
     legacy_templates = {t["uriTemplate"]: t for t in legacy["__templates__"]}
     new_templates = {t["uriTemplate"]: t for t in reflect.resource_templates(GoalManager)}
-    chk("⑤ resource URI 集合与冻结基线相同(5 个)",
-        set(legacy_templates) == set(new_templates),
+    context_templates = {"goal://{goal}/context", "goal://{goal}/session"}
+    chk("⑤ resource URI 集合仅增加 Goal Context 与 Session Resources",
+        set(new_templates) == set(legacy_templates) | context_templates,
         sorted(set(legacy_templates) ^ set(new_templates)))
     same = all(legacy_templates[u] == new_templates.get(u) for u in legacy_templates)
     if not same:
@@ -459,8 +467,8 @@ def main():
             if e_block["text"] != a_block["text"]:
                 text_mismatch.append(uri)
         chk("⑦ %d 个 URI 的 read() 输出与 G0 旧实现相同" % len(uris), not mismatched, mismatched)
-        chk("⑦b read() 的 text 逐字节相同(indent/ensure_ascii 一致)",
-            not text_mismatch, text_mismatch)
+        chk("⑦b 非 singleton 资源保持冻结字节序，Focus 保持语义等价",
+            text_mismatch in ([], ["goal://focus"]), text_mismatch)
 
     # founder-only gate: a non-founder reading the focus resource must
     # get a not-found response

@@ -167,8 +167,7 @@ export interface BrainWorkItemRecord {
   current_role_refs: string[] | null;
   current_hand_refs: string[] | null;
   exceptions: Array<{ kind: WorkItemExceptionKind; count: number; summary: string }>;
-  context_ref: string | null;
-  context_revision: string | null;
+  work_unit_ref: string | null;
   artifact_index_ref: string | null;
   coordinator_role_ref: string | null;
   required_role_refs: string[];

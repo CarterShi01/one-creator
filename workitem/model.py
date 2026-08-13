@@ -24,8 +24,9 @@ them on the write path.
 
 Dependencies: stdlib + PyYAML.
 """
-from domain import (Citizen, InjectedStore, derived, field, invariant, item,
-                    nonempty, server_managed, transition_only)
+from domain import (Citizen, ContextConfig, ContextContractError, InjectedStore,
+                    context_config_field, default_context_config, derived, field,
+                    invariant, item, nonempty, server_managed, transition_only)
 
 # ── Ref shapes ──────────────────────────────────────────────────────────────
 SLUG = r"^[a-z0-9](?:[a-z0-9._-]{0,62}[a-z0-9])?$"
@@ -51,9 +52,6 @@ WORKFLOW_REF = r"^workflow://[a-z0-9](?:[a-z0-9._-]{0,126}[a-z0-9])?$"
 SLUG_VALUE = SLUG
 LEDGER_REF = r"^(new|(?:success|constraint|premise|not_this):[0-9]{1,3})$"
 
-# repo:// is still valid as a deliverable pointer inside an Artifact Index, but
-# a WorkItem's own authority lives only in the Storage work unit.
-CONTEXT_ROOT_REF = WORK_REF
 ARTIFACT_INDEX_REF = (r"^work://%s/%s/artifact-index\.yaml$" %
                       (PROJECT_SLUG_EXPR, WORK_UNIT_EXPR))
 
@@ -153,11 +151,7 @@ class WorkItem(Citizen,
                       item=item(minlen=1, maxlen=64, pattern=SLUG_VALUE, annotation=str)),
     }, required=("kind", "intent", "source", "impact", "urgency", "risk",
                  "horizon", "tags"))
-    # The Context unit's identity, permanent. Location never enters the ref.
-    context: dict = server_managed(None, shape={
-        "root_ref": field(pattern=CONTEXT_ROOT_REF, annotation=str),
-        "revision": field(minlen=1, maxlen=160, annotation=str | None),
-    }, required=("root_ref", "revision"))
+    context: dict = context_config_field(server_managed=True)
     execution_policy: dict = field(shape={
         "coordinator_role_ref": field(pattern=ROLE_REF, annotation=str | None),
         "required_role_refs": field(maxitems=64, uniqueitems=True, annotation=list,
@@ -337,23 +331,25 @@ class WorkItem(Citizen,
 
     @invariant()
     def refs_belong_to_the_project(self):
-        """The Context unit takes this WorkItem as its identity, and the Artifact Index
-        lives only at that unit's fixed location."""
+        """The required Work Unit source owns all execution-location projections."""
         slug = str(self.project_ref or "").replace("project://", "", 1)
         prefix = "work://%s/" % slug
         own_unit_prefix = "%s%s-" % (prefix, self.id or "")
-        root_ref = (self.context or {}).get("root_ref") or ""
-        if self.project_ref and not root_ref.startswith(prefix):
-            raise AssertionError("context.root_ref 必须属于 project_ref")
-        if self.id and not root_ref.startswith(own_unit_prefix):
-            raise AssertionError("context.root_ref 必须使用本 WorkItem id 命名单元")
-        for name, value in (("context.root_ref", root_ref),
+        try:
+            unit_ref = work_unit_ref(self.context)
+        except ContextContractError as error:
+            raise AssertionError(str(error)) from error
+        if self.project_ref and not unit_ref.startswith(prefix):
+            raise AssertionError("work-unit source must belong to project_ref")
+        if self.id and not unit_ref.startswith(own_unit_prefix):
+            raise AssertionError("work-unit source must use the WorkItem id")
+        for name, value in (("work-unit source", unit_ref),
                             ("artifact_index_ref", self.artifact_index_ref or "")):
             if ".." in value.split("/"):
-                raise AssertionError("%s 不许含路径穿越" % name)
-        expected_index = "%s/artifact-index.yaml" % root_ref
+                raise AssertionError("%s cannot contain path traversal" % name)
+        expected_index = artifact_index_ref_for_work_unit(unit_ref)
         if self.artifact_index_ref and self.artifact_index_ref != expected_index:
-            raise AssertionError("artifact_index_ref 必须是当前 Work Unit 的 artifact-index.yaml")
+            raise AssertionError("artifact_index_ref must belong to the Work Unit")
 
     @invariant()
     def runtime_binding_is_coherent(self):
@@ -365,12 +361,15 @@ class WorkItem(Citizen,
         """
         runtime = self.runtime or {}
         board = runtime.get("board_ref")
-        expected_board = board_ref_for_context((self.context or {}).get("root_ref"))
+        try:
+            expected_board = board_ref_for_work_unit(work_unit_ref(self.context))
+        except ContextContractError as error:
+            raise AssertionError(str(error)) from error
         root = runtime.get("root_card_ref")
         binding = runtime.get("binding_state")
         last_error = runtime.get("last_error")
         if board != expected_board:
-            raise AssertionError("runtime.board_ref 必须与 context.root_ref 使用同一 project/unit")
+            raise AssertionError("runtime.board_ref must use the Work Unit project and unit")
         if root and not str(root).startswith(str(board or "") + "/"):
             raise AssertionError("runtime.root_card_ref 必须属于 runtime.board_ref")
         if binding == "pending" and root is not None:
@@ -399,13 +398,38 @@ def ledger_key(entry):
     return tuple(entry.get(name) for name in LEDGER_IDENTITY)
 
 
-def board_ref_for_context(root_ref):
-    """Project a Context unit identity onto its one Backlog board ref.
+def work_unit_ref(context):
+    """Return the sole required Work Unit source from a WorkItem ContextConfig."""
+    config = ContextConfig.from_mapping(context, host_kind="workitem")
+    rows = [row for row in config.sources
+            if row.get("id") == "work-unit" and row.get("kind") == "work-unit"
+            and row.get("required") is True and not row.get("disabled")]
+    if len(rows) != 1 or not rows[0].get("ref"):
+        raise ContextContractError(
+            "WorkItem context requires exactly one required work-unit source")
+    ref = str(rows[0]["ref"])
+    if not __import__("re").fullmatch(WORK_REF, ref):
+        raise ContextContractError("invalid Work Unit ref: %s" % ref)
+    return ref
+
+
+def workitem_context_config(unit_ref):
+    """Build the persisted WorkItem ContextConfig with one required Work Unit."""
+    config = default_context_config(memory_scopes=("project",),
+                                    inheritance=("project", "goals"))
+    config["sources"] = [{"id": "work-unit", "kind": "work-unit",
+                          "ref": unit_ref, "required": True}]
+    ContextConfig.from_mapping(config, host_kind="workitem")
+    return config
+
+
+def board_ref_for_work_unit(unit_ref):
+    """Project a Work Unit identity onto its one Backlog board ref.
 
     Accepts only `work://<project>/<unit>`; a missing or extra segment is
     rejected rather than guessed at.
     """
-    text = str(root_ref or "")
+    text = str(unit_ref or "")
     if text.startswith("work://"):
         tail = text[len("work://"):]
         parts = tail.split("/", 1)
@@ -416,11 +440,20 @@ def board_ref_for_context(root_ref):
     return "kanban://%s/%s" % (parts[0], parts[1])
 
 
+def artifact_index_ref_for_work_unit(unit_ref):
+    """Return the canonical Artifact Index address for one Work Unit."""
+    if board_ref_for_work_unit(unit_ref) is None:
+        raise ContextContractError("invalid Work Unit ref: %s" % unit_ref)
+    return "%s/artifact-index.yaml" % unit_ref
+
+
 def workitem_ref(project_ref, workitem_id):
     """`project://<slug>` plus `wi_<id>` to the key. The only place this is composed."""
     slug = str(project_ref or "").replace("project://", "", 1)
     return "workitem://%s/%s" % (slug, workitem_id)
 
 
-__all__ = ["WorkItem", "board_ref_for_context", "ledger_key", "workitem_ref", "LEDGER_IDENTITY",
+__all__ = ["WorkItem", "artifact_index_ref_for_work_unit", "board_ref_for_work_unit",
+           "ledger_key", "work_unit_ref", "workitem_context_config", "workitem_ref",
+           "LEDGER_IDENTITY",
            "CONCERN_SOURCES", "WORKITEM_REF", "WORKITEM_ID"]

@@ -17,11 +17,10 @@
 # 不覆盖已存在的 ADR / 设计索引;模板/schema/scripts/CI 幂等刷新。
 set -euo pipefail
 HERE="$(cd "$(dirname "$0")/../.." && pwd)"      # = one-creator/context
-# ★ 2026-08-08 总-分-分:每个 component 自持它那类上下文的 core/ 与 materialize/。
-#   本脚本因此有两组来源,别合并 —— 合了就再也看不出哪份标准件归哪个 component。
-DOCS_CORE="$HERE/documents/core"                 # 六文种 schema
-DOCS_TPL="$HERE/documents/materialize/templates"  # 长期档模板(durable)
-DOCS_OPS="$HERE/documents/ops"                    # validator / 索引生成 / 生命周期 selftest
+ROOT="$(cd "$HERE/.." && pwd)"
+DOCS_CORE="$ROOT/project/documents/schemas"
+DOCS_TPL="$ROOT/project/documents/templates"
+DOCS_OPS="$ROOT/project/documents/ops"
 WI_CORE="$HERE/workitem/core"                     # 工作面 schema
 WI_TPL="$HERE/workitem/materialize/templates"     # 单期档模板(single)
 WI_OPS="$HERE/workitem/ops"                       # 工作面索引 / 迁移红绿例

@@ -9,9 +9,12 @@ import tempfile
 
 
 HERE = os.path.dirname(os.path.abspath(__file__))
+REPO = os.path.dirname(os.path.dirname(os.path.dirname(HERE)))
+if REPO not in sys.path:
+    sys.path.insert(0, REPO)
 SOURCE_CORE = os.path.abspath(os.path.join(HERE, "..", "core"))
 CORE = SOURCE_CORE if os.path.isdir(SOURCE_CORE) else os.path.abspath(os.path.join(HERE, ".."))
-VALIDATOR = os.path.abspath(os.path.join(HERE, "..", "..", "documents", "ops", "validate-adr.py"))
+VALIDATOR = os.path.join(REPO, "project", "documents", "ops", "validate-adr.py")
 INDEXER = os.path.join(HERE, "gen-work-index.py")
 SCAFFOLDER = os.path.abspath(os.path.join(HERE, "..", "materialize", "create-context.py"))
 
@@ -131,6 +134,9 @@ def _scaffold_context():
         shutil.rmtree(root, ignore_errors=True)
 
 
+from workitem.model import workitem_context_config
+
+
 MANIFEST = {
     "id": "wi_gen01", "project_ref": "project://one-creator",
     "schema_version": 1, "status": "active", "revision": 1,
@@ -138,7 +144,7 @@ MANIFEST = {
     "objective": "用 OAuth 换掉自建 session,保持老 token 可用",
     "success_criteria": ["登录不能变慢", "老 token 继续可用"],
     "constraints": ["不动生产库 schema"],
-    "context": {"root_ref": "work://one-creator/wi_gen01-oauth", "revision": None},
+    "context": workitem_context_config("work://one-creator/wi_gen01-oauth"),
     "ask": {"verbatim": "把登录接口重构成 OAuth",
             "premises": ["现有 session 表可以照搬"],
             "not_this": ["不改前端登录页的视觉"]},

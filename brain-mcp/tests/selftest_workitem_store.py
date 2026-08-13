@@ -155,7 +155,9 @@ def main():
 
         duplicate = copy.deepcopy(item)
         duplicate["project_ref"] = "project://other"
-        duplicate["context"]["root_ref"] = "work://other/%s-test" % item["id"]
+        from workitem.model import workitem_context_config
+        duplicate["context"] = workitem_context_config(
+            "work://other/%s-test" % item["id"])
         duplicate["runtime"]["board_ref"] = "kanban://other/%s-test" % item["id"]
         store.create(duplicate)
         try:

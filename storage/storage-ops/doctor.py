@@ -17,7 +17,7 @@ REPO = Path(__file__).resolve().parents[2]
 if str(REPO) not in sys.path:
     sys.path.insert(0, str(REPO))
 
-from storage.activation import (MEMORY_WORK_SCOPE, OC_CORE_SCOPE,
+from storage.activation import (MEMORY_WORK_SCOPE, OBJECT_DB_SCOPE, OC_CORE_SCOPE,
                                 PROVIDER_HERMES_SCOPE, read_activation)  # noqa: E402
 from storage.api import StorageCatalog  # noqa: E402
 from storage.model import validate_scope_value  # noqa: E402
@@ -108,6 +108,29 @@ def _database_health(catalog: StorageCatalog) -> dict:
     if not rows:
         errors.append("no tenant database found")
     return {"ok": not errors, "principals": rows, "errors": errors}
+
+
+def _object_database_health(catalog: StorageCatalog, required=False) -> dict:
+    path = catalog.location("oc.object-db", purpose="admin").path
+    if not path.exists():
+        return {"ok": not required, "present": False, "path": str(path),
+                "errors": (["object database is activated but missing"] if required else [])}
+    if path.is_symlink() or not path.is_file():
+        return {"ok": False, "present": True, "path": str(path),
+                "errors": ["object database is unsafe"]}
+    try:
+        with sqlite3.connect("file:%s?mode=ro" % path, uri=True) as connection:
+            integrity = str(connection.execute("PRAGMA integrity_check").fetchone()[0])
+            version = int(connection.execute("PRAGMA user_version").fetchone()[0])
+            tables = sorted(row[0] for row in connection.execute(
+                "SELECT name FROM sqlite_master WHERE type='table' AND name NOT LIKE 'sqlite_%'"))
+    except sqlite3.DatabaseError as error:
+        return {"ok": False, "present": True, "path": str(path),
+                "errors": ["object database cannot be opened: %s" % error]}
+    errors = [] if integrity == "ok" else ["object database integrity failed: %s" % integrity]
+    return {"ok": not errors, "present": True, "path": str(path),
+            "integrity": integrity, "user_version": version, "tables": tables,
+            "bytes": path.stat().st_size, "errors": errors}
 
 
 def _desk_health(catalog: StorageCatalog) -> dict:
@@ -206,6 +229,14 @@ def main(argv=None):
         if missing:
             target = report["errors"] if args.require_activation else report["warnings"]
             target.append("unactivated Storage scopes: %s" % ", ".join(missing))
+
+        object_evidence = scopes.get(OBJECT_DB_SCOPE)
+        object_active = bool(isinstance(object_evidence, dict)
+                             and object_evidence.get("status") == "verified")
+        report["checks"]["object_database"] = _object_database_health(
+            catalog, required=object_active)
+        if not report["checks"]["object_database"]["ok"]:
+            report["errors"].extend(report["checks"]["object_database"]["errors"])
 
         report["checks"]["databases"] = _database_health(catalog)
         report["checks"]["desks"] = _desk_health(catalog)

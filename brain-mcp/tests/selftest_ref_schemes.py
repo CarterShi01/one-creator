@@ -10,7 +10,7 @@ three consumer surfaces were actually wired up:
 |---|---|
 | Context derived view `resources.read` | `read_schemes()` has no `work` -> `parse_ref()` returns None |
 | `native/context/context_reader.py` handler table | `context_read("work://...")` always returns `not_found` |
-| `kernel/boundary/egress.py::WORKITEM_REF_SCHEMES` | every new WorkItem's `context_ref` in the cockpit is permanently null |
+| `kernel/boundary/egress.py::WORKITEM_REF_SCHEMES` | every new WorkItem's `work_unit_ref` in the cockpit is permanently null |
 
 All three failures are silent. `egress.py` itself even carries a warning, written 160 lines further
 down when `RECORD_REF_SCHEMES` was patched for `cron`: missing that one entry silently drops the ref,

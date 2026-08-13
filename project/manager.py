@@ -8,29 +8,38 @@ The read surface reads this domain's own truth rather than a derived view. The
 sort rule reproduces the previous implementation (filename order, which is
 `YamlDir.read()`'s order), so the read output is byte-identical.
 """
-import os as _os
+from datetime import datetime, timezone
 
 from domain import (
-    HumanConfirmation, Manager, ValidatorSpec, compile, read, run_script,
+    CitizenError, CitizenNotFound, HumanConfirmation, Manager, ValidatorSpec, cas, compile, read,
     transition, write,
 )
 from project.model import Project
+from project.context import ProjectContext
 
 # Post-write validation: project's own cross-table check.
 _WRITE_VALIDATORS = (
-    ValidatorSpec("project", ("project/materialize/model/validate_projects.py",)),
+    ValidatorSpec("project", ("project/project-ops/validate_project_objects.py",)),
 )
 
 # Refresh the derived view after a successful write: it is the only read point
 # downstream, and CI's in-sync gate goes red if it is stale.
-_VIEW = "project/materialize/compile/views/gen-projects-view.py"
+def _now():
+    return datetime.now(timezone.utc).isoformat().replace("+00:00", "Z")
 
 
-def _refresh_view():
-    run_script(_VIEW)
+def _server(existing, expected_revision):
+    if existing is not None and expected_revision is None:
+        raise CitizenError("expected_revision is required for an existing object")
+    now = _now()
+    return {"owner_ref": (existing or {}).get("owner_ref") or "principal://founder",
+            "revision": 1 if existing is None else expected_revision + 1,
+            "created_at": (existing or {}).get("created_at") or now,
+            "updated_at": now}
 
 
-_PORTS = {"project_record": None}
+_PORTS = {"project_record": None, "context_pack": None, "session_envelope": None,
+          "visible_projects": None}
 
 
 def configure_ports(**kw):
@@ -41,9 +50,7 @@ def configure_ports(**kw):
 def _shape(row, visibility):
     port = _PORTS.get("project_record")
     if port is None:
-        raise RuntimeError(
-            "project_record 端口未注入 —— 出境裁剪属 brain-mcp 的横切边界,"
-            "声明层不自带第二份实现(ADR 0103)")
+        raise CitizenError("project_record port is not configured")
     return port(row, visibility=visibility)
 
 
@@ -60,17 +67,21 @@ def _visible(visibility):
     brain-mcp passes in, but they act at different granularities.
     """
     rows = _rows()
-    if visibility == "founder":
-        return rows
-    return [row for row in rows if row.get("exposure") == "public"]
+    visible = _PORTS.get("visible_projects")
+    if visible is None:
+        raise CitizenError("Project scope is not configured")
+    allowed = set(visible())
+    return [row for row in rows if row.get("slug") in allowed]
 
 
-class ProjectManager(Manager, owns=[Project], profile="project-manager", domain="project",
+class ProjectManager(Manager, owns=[Project], context=ProjectContext(),
+                     profile="project-manager", domain="project",
                      manifest={
                          "title": "Project",
                          "summary": "项目身份、归属 Area/Goal、成员可见性与物化落点的声明域。",
-                         "truth_kind": "declaration-yaml",
-                         "truth_paths": ["project/core/*.yaml"],
+                         "truth_kind": "sqlite-store",
+                         "truth_paths": ["storage://oc.object-db#project",
+                                         "storage://oc.object-db#project_member"],
                          "public_read_boundary": "project/model.py",
                          "providers": ["brain-mcp/domains/project/project_resources.py"],
                          "api_bindings": ["brain-mcp/app/project_resources_api.py"],
@@ -88,7 +99,9 @@ class ProjectManager(Manager, owns=[Project], profile="project-manager", domain=
                                        "phases": ["inspect", "propose", "mutate",
                                                   "validate", "materialize"],
                                        "status": "implemented"}],
-                         "disclosure_l2": ["project://index", "project://{project}"],
+                         "disclosure_l2": ["project://index", "project://{project}",
+                                           "project://{project}/context",
+                                           "project://{project}/session"],
                      }):
     """OC's project declaration domain: identity, owning Area/Goal, member visibility
     and materialization target.
@@ -119,15 +132,41 @@ class ProjectManager(Manager, owns=[Project], profile="project-manager", domain=
                 return _shape(row, visibility)
         raise KeyError("project://%s" % project)
 
+    @read(address="project://{project}/context", name="project-context",
+          title="Compiled Project context")
+    def project_context(self, project: str, visibility="founder"):
+        """One deterministic Project ContextPack after row-level visibility checks."""
+        if not any(row.get("slug") == project for row in _visible(visibility)):
+            raise KeyError("project://%s/context" % project)
+        port = _PORTS.get("context_pack")
+        if port is None:
+            raise CitizenError("Project context compiler is not configured")
+        return port(ProjectContext(), Project.get(project), visibility)
+
+    @read(address="project://{project}/session", name="project-session",
+          title="Compiled Project session")
+    def project_session(self, project: str, visibility="founder"):
+        """Compile the selected Project through the shared SessionEnvelope boundary."""
+        rows = [row for row in _visible(visibility) if row.get("slug") == project]
+        if not rows:
+            raise KeyError("project://%s/session" % project)
+        port = _PORTS.get("session_envelope")
+        if port is None:
+            raise CitizenError("Project session compiler is not configured")
+        return port(ProjectContext(), Project.get(project), visibility,
+                    _shape(rows[0], visibility))
+
     # ── @write ───────────────────────────────────────────────────────────
     @write(target=Project,
            fields=("title", "category", "area", "division", "goals", "members", "description"),
+            precondition=cas(),
            approval=HumanConfirmation, revalidate=_WRITE_VALIDATORS,
-           writes=("project/core",))
+            writes=("storage://oc.object-db#project",))
     def project_upsert(self, slug: str, description: str = None, title: str = None,
                        category: str = None, division: str = None, area: str = None,
-                       goals: list = None, members: list = None):
-        """Create or change a project declaration → `project/core/<slug>.yaml`, in git.
+                       goals: list = None, members: list = None,
+                       expected_revision: int | None = None):
+        """Create or change a project declaration in the central Object DB.
 
         Idempotent upsert. `exposure` cannot be set here: it is a one-way door on
         data scope, changed only by the founder, and an existing project's exposure
@@ -149,7 +188,7 @@ class ProjectManager(Manager, owns=[Project], profile="project-manager", domain=
             "goals": list(goals) if goals else None,
             "members": list(members) if members is not None else None,
             "description": description,
-        }, after_write=_refresh_view)
+        }, expected=expected_revision, server=_server(existing, expected_revision))
         entry = result["entry"]
         return {"ok": True, "file": result["file"], "slug": slug,
                 "created": result["created"], "exposure": entry["exposure"]}
@@ -163,9 +202,10 @@ class ProjectManager(Manager, owns=[Project], profile="project-manager", domain=
 
     @transition(target=Project, state_field="status", to="archived",
                 from_=("active", "paused"), exposure="hidden",
+                precondition=cas(),
                 approval=HumanConfirmation, revalidate=_WRITE_VALIDATORS,
-                writes=("project/core",))
-    def project_archive(self, slug: str):
+                writes=("storage://oc.object-db#project",))
+    def project_archive(self, slug: str, expected_revision: int):
         """Archive a project: it is finished, or it is not being done.
 
         An exit state is not a deletion: the declaration stays in `project/core/`
@@ -175,32 +215,59 @@ class ProjectManager(Manager, owns=[Project], profile="project-manager", domain=
         There is no un-archive path. A reversible terminal state is not terminal.
         For "not for now", use `project_pause`, which is reversible.
         """
-        return Project.transition(slug, after_write=_refresh_view)
+        old = next((row for row in _rows() if row.get("slug") == slug), None)
+        if old is None:
+            raise CitizenNotFound("project://%s" % slug)
+        return Project.transition(slug, expected=expected_revision,
+                                  bump=_server(old, expected_revision))
 
     @transition(target=Project, state_field="status", to="paused",
                 from_=("active",), exposure="hidden",
+                precondition=cas(),
                 approval=HumanConfirmation, revalidate=_WRITE_VALIDATORS,
-                writes=("project/core",))
-    def project_pause(self, slug: str):
+                writes=("storage://oc.object-db#project",))
+    def project_pause(self, slug: str, expected_revision: int):
         """Pause a line: not for now, and reversible.
 
         A paused project stays out of the closed set — pausing means "don't put new
         things in for now". It differs from archiving in exactly one way, and that
         one way is everything: this one comes back.
         """
-        return Project.transition(slug, after_write=_refresh_view)
+        old = next((row for row in _rows() if row.get("slug") == slug), None)
+        if old is None:
+            raise CitizenNotFound("project://%s" % slug)
+        return Project.transition(slug, expected=expected_revision,
+                                  bump=_server(old, expected_revision))
 
     @transition(target=Project, state_field="status", to="active",
                 from_=("paused",), exposure="hidden",
+                precondition=cas(),
                 approval=HumanConfirmation, revalidate=_WRITE_VALIDATORS,
-                writes=("project/core",))
-    def project_resume(self, slug: str):
+                writes=("storage://oc.object-db#project",))
+    def project_resume(self, slug: str, expected_revision: int):
         """Resume a paused line.
 
         `from_=("paused",)` rather than any source: there is deliberately no way
         back from archived, held by the base's from_ gate rather than by memory.
         """
-        return Project.transition(slug, after_write=_refresh_view)
+        old = next((row for row in _rows() if row.get("slug") == slug), None)
+        if old is None:
+            raise CitizenNotFound("project://%s" % slug)
+        return Project.transition(slug, expected=expected_revision,
+                                  bump=_server(old, expected_revision))
+
+    @write(target=Project, fields=("context",), precondition=cas(),
+            approval=HumanConfirmation, revalidate=_WRITE_VALIDATORS,
+            writes=("storage://oc.object-db#project",))
+    def project_context_update(self, slug: str, context: dict,
+                               expected_revision: int):
+        """Narrow one Project context configuration under host-level CAS."""
+        existing = next((row for row in _rows() if row.get("slug") == slug), None)
+        if existing is None:
+            raise KeyError("project://%s" % slug)
+        result = Project.upsert(slug, {"context": context}, expected=expected_revision,
+                                server=_server(existing, expected_revision))
+        return {"ok": True, "slug": slug, "revision": result["entry"]["revision"]}
 
     # ── @compile ─────────────────────────────────────────────────────────
     @compile(gate=lambda mgr: bool(_rows()))

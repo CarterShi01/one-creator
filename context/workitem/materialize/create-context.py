@@ -39,6 +39,8 @@ import sys
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 REPO = os.path.dirname(os.path.dirname(os.path.dirname(HERE)))
+if REPO not in sys.path:
+    sys.path.insert(0, REPO)
 WORKITEM_REF = re.compile(
     r"^workitem://(?P<project>[a-z0-9](?:[a-z0-9._-]{0,62}[a-z0-9])?)/"
     r"(?P<id>wi_[a-z0-9](?:[a-z0-9._-]{0,126}[a-z0-9])?)$"
@@ -450,6 +452,7 @@ def backfill(root, manifests=None, statuses=("active",)):
     """Backfill materialization for existing WorkItems. An explicit action, on no
     automatic path."""
     import yaml
+    from workitem.model import work_unit_ref
     manifest_dir = manifest_root(manifests)
     if not manifest_dir:
         raise ContextError("找不到 WorkItem manifest 目录(给 --manifests 或配置存储根)")
@@ -464,8 +467,11 @@ def backfill(root, manifests=None, statuses=("active",)):
             manifest = yaml.safe_load(stream) or {}
         if manifest.get("status") not in statuses:
             continue
-        root_ref = str((manifest.get("context") or {}).get("root_ref") or "")
-        parsed = UNIT_DIR.fullmatch(os.path.basename(root_ref.rstrip("/")))
+        try:
+            unit_ref = work_unit_ref(manifest.get("context"))
+        except (TypeError, ValueError):
+            continue
+        parsed = UNIT_DIR.fullmatch(os.path.basename(unit_ref.rstrip("/")))
         if not parsed:
             continue
         project = str(manifest.get("project_ref") or "").replace("project://", "", 1)

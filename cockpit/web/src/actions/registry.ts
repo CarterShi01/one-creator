@@ -71,7 +71,7 @@ function knownRefs(snapshot: CockpitSnapshot): Set<string> {
   for (const group of snapshot.projects) for (const project of group.projects) add(project.memory_ref?.href);
   for (const item of snapshot.workitems ?? []) {
     add(item.project.href);
-    add(item.context?.href);
+    add(item.work_unit?.href);
     add(item.artifact_index?.href);
     add(item.root_card?.href);
   }

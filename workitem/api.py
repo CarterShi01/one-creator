@@ -14,7 +14,8 @@ import re
 
 import yaml
 
-from workitem.model import board_ref_for_context
+from workitem.model import (artifact_index_ref_for_work_unit, board_ref_for_work_unit,
+                            work_unit_ref)
 
 
 HERE = os.path.dirname(os.path.abspath(__file__))
@@ -259,18 +260,21 @@ def validation_errors(document, *, project_refs=None, goal_refs=None, role_refs=
         errors.append("preferred_hand_refs must be a subset of allowed_hand_refs when an allow-list exists")
 
     context = document.get("context") or {}
-    context_ref = context.get("root_ref") or ""
+    try:
+        unit_ref = work_unit_ref(context)
+    except (TypeError, ValueError) as error:
+        unit_ref = ""
+        errors.append("invalid WorkItem ContextConfig: %s" % error)
     project_slug = str(project_ref or "").replace("project://", "", 1)
     expected_work_prefix = "work://%s/" % project_slug
-    if project_ref and not context_ref.startswith(expected_work_prefix):
-        errors.append("context.root_ref must belong to project_ref")
+    if project_ref and not unit_ref.startswith(expected_work_prefix):
+        errors.append("work-unit source must belong to project_ref")
     expected_unit_prefix = "%s%s-" % (expected_work_prefix, document.get("id") or "")
-    if document.get("id") and not context_ref.startswith(expected_unit_prefix):
-        errors.append("context.root_ref must name a unit owned by this WorkItem id")
-    if ".." in context_ref.split("/"):
-        errors.append("context.root_ref must not contain path traversal")
+    if document.get("id") and not unit_ref.startswith(expected_unit_prefix):
+        errors.append("work-unit source must name a unit owned by this WorkItem id")
     artifact_index_ref = document.get("artifact_index_ref") or ""
-    if artifact_index_ref and artifact_index_ref != "%s/artifact-index.yaml" % context_ref:
+    expected_index = (artifact_index_ref_for_work_unit(unit_ref) if unit_ref else None)
+    if artifact_index_ref and artifact_index_ref != expected_index:
         errors.append("artifact_index_ref must be artifact-index.yaml in the same Work Unit")
     if ".." in artifact_index_ref.split("/"):
         errors.append("artifact_index_ref must not contain path traversal")
@@ -284,9 +288,9 @@ def validation_errors(document, *, project_refs=None, goal_refs=None, role_refs=
     root_ref = runtime.get("root_card_ref")
     binding = runtime.get("binding_state")
     last_error = runtime.get("last_error")
-    expected_board = board_ref_for_context(context_ref)
+    expected_board = board_ref_for_work_unit(unit_ref)
     if board_ref != expected_board:
-        errors.append("runtime.board_ref must use the same project/unit as context.root_ref")
+        errors.append("runtime.board_ref must use the same project/unit as the Work Unit")
     if root_ref and not root_ref.startswith(str(board_ref or "") + "/"):
         errors.append("runtime.root_card_ref must belong to runtime.board_ref")
     if binding == "pending" and root_ref is not None:

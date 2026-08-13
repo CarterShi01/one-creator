@@ -666,7 +666,13 @@ def _run_card(cfg, mcp, card, project):
         return _signal_runner_blocked(mcp, card, "runner.workdir_missing:%s" % workdir)
     card["workdir"] = workdir
     try:
-        context = mcp.call("work_context", {"task_id": card.get("id"), "board": card.get("board")})
+        context = mcp.call("work_context", {
+            "task_id": card.get("id"), "board": card.get("board"),
+            "session": True, "receiver": "assistant"})
+        if not isinstance(context, dict) or context.get("ok") is False:
+            return _signal_runner_blocked(
+                mcp, card, "runner.session_envelope_unavailable:%s" %
+                ((context or {}).get("error") if isinstance(context, dict) else "invalid-response"))
         card = _prepare_execution(cfg, mcp, card)
         effective_policy = ((card.get("_tool_policy") or {}).get("effective")
                             if isinstance(card.get("_tool_policy"), dict) else {})

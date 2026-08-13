@@ -111,11 +111,13 @@ def _path_exists(spec: str) -> bool:
                                 for part in suffix.split("/") if suffix)):
             return False
         try:
-            import storage  # noqa: PLC0415
-            storage.spec(store_id)
-        except Exception:  # noqa: BLE001 - a bad/missing Catalog entry is a red manifest.
+            catalog = yaml.safe_load(
+                (REPO / "storage" / "core" / "layout.yaml").read_text(encoding="utf-8")
+            ) or {}
+            known = {str(item.get("id")) for item in catalog.get("stores") or []}
+        except (OSError, UnicodeError, yaml.YAMLError):
             return False
-        return True
+        return store_id in known
     text = spec.split(":", 1)[0] if ":" in spec and "/" in spec.split(":", 1)[0] else spec
     path = REPO / text
     if "*" in text:
