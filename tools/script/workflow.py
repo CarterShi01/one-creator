@@ -60,6 +60,7 @@ try:
     import _paths  # noqa: F401
 except ImportError:
     pass
+import _repo
 
 PLACEHOLDER = re.compile(r"\{\{\s*([^}\s]+)\s*\}\}")  # any non-blank token, so typos get flagged too
 WORKFLOW_NAME = re.compile(r"^[a-z0-9](?:[a-z0-9._-]{0,126}[a-z0-9])?$")
@@ -366,6 +367,7 @@ def _wire_runtime():
 
 
 def _task_brief(manifest, workitem_ref, item):
+    unit_ref = _repo.workitem_api().work_unit_ref(manifest["context"])
     criteria = "\n".join("- " + value for value in manifest["success_criteria"])
     constraints = "\n".join("- " + value for value in manifest["constraints"])
     return (
@@ -373,7 +375,7 @@ def _task_brief(manifest, workitem_ref, item):
         "Relevant success criteria:\n%s\n\nConstraints:\n%s\n\n"
         "Context refs:\n- %s\n\nExpected output and validation:\n%s"
         % (workitem_ref, item["title"], item["role"], criteria, constraints,
-           manifest["context"]["root_ref"], item["body"])
+              unit_ref, item["body"])
     )
 
 

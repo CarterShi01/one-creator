@@ -8,10 +8,12 @@ import sys
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
+sys.path.insert(0, os.path.dirname(os.path.dirname(HERE)))
 import workflow as W  # noqa: E402
 import idea_top3_to_workitem as IDEA  # noqa: E402
 import workflow_trigger as TRIGGER  # noqa: E402
 from workitem_errors import WorkItemConflict  # noqa: E402
+from workitem.model import workitem_context_config  # noqa: E402
 
 
 class FakeWorkItems:
@@ -32,7 +34,8 @@ class FakeWorkItems:
                 "created_by_ref": created_by_ref,
                 "success_criteria": list(draft["success_criteria"]),
                 "constraints": list(draft["constraints"]),
-                "context": {"root_ref": "work://%s/wi_workflow-test" % slug},
+                "context": workitem_context_config(
+                    "work://%s/wi_workflow-test" % slug),
                 "execution_policy": dict(draft["execution_policy"]),
                 "runtime": {
                     "board_ref": "kanban://%s/wi_workflow-test" % slug,
@@ -56,7 +59,8 @@ class DriftWorkItems:
             "id": "wi_old_run", "project_ref": project_ref,
             "created_by_ref": created_by_ref,
             "success_criteria": ["old criterion"], "constraints": ["old constraint"],
-            "context": {"root_ref": "work://%s/wi_old_run-flow" % slug},
+            "context": workitem_context_config(
+                "work://%s/wi_old_run-flow" % slug),
             "execution_policy": {
                 "coordinator_role_ref": "agent://cto",
                 "workflow_ref": "workflow://contract-flow",

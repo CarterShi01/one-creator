@@ -27,13 +27,13 @@ OC 的持久文档是共享 Context，不是 Card 运行状态。**WorkItem 是�
 1. 读 Card body 中的 `WorkItem ref`、当前 Task 目标、Role、成功判据、硬约束、context refs、期望输出与验证标准；缺任一关键项就 blocked，不猜。
 2. Card brief 应自足；只有它明确给出 `work://<project>/<unit>/...` 时才读取相关 `context/spec.md`、`context/plan.md` 或上游角色产出，不把整个项目文档灌进上下文。
 3. Card 内容/结果写 Backlog，lease/run-event 写 principal `oc.db`；只有需跨 Card/时间/人审复用的正文，才按 owner 写 Work Unit 的 `outputs/<role>/` 或 `reports/<role>/`，并回传 `work://` refs。
-4. WorkItem 创建路径会物化 `context.root_ref`；若显式修复，使用 `context/workitem/materialize/create-context.py` 并指向已激活 Storage，不得按 Card 号另开目录。
+4. WorkItem 创建路径会物化 `context.sources` 中唯一 required `work-unit` ref；若显式修复，使用 `context/workitem/materialize/create-context.py` 并指向已激活 Storage，不得按 Card 号另开目录。
 
 ## 3. frontmatter 速查(读到就懂)
 
 - 工作面:`doc/title/status/owner/workitem_ref(+spec: prd_ref;done: harvest)`；地址由 Work Unit 决定，不接受 repo 目录或 Card 号充当身份；
 - 知识面 design:`status(draft|current)/canon(本域真相源)/canon_ref(附属)/adrs(provenance)/last_reconciled`;
-- 查户口:知识面看 `docs/design/README.md` 生成索引(=canon 注册表)；单期档从 WorkItem `context.root_ref` 寻址，文种闭集看 `context/api.py::doc_ids()`。
+- 查户口:知识面看 `docs/design/README.md` 生成索引(=canon 注册表)；单期档从 WorkItem `context.sources` 的 required `work-unit` ref 寻址，文种闭集看 `context/api.py::doc_ids()`。
 
 ## 4. 单写者纪律(硬)
 

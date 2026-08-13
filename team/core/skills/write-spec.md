@@ -12,11 +12,11 @@ metadata:
 # write-spec(工作单元的出生 + 要做什么)
 
 ## 何时用
-- WorkItem 需要跨 Task/时间/人审共享的业务 Context → 按 manifest 的 `context.root_ref` 物化目录并写 spec;
+- WorkItem 需要跨 Task/时间/人审共享的业务 Context → 按 manifest `context.sources` 中唯一 required `work-unit` ref 物化目录并写 spec;
 - 需求变更 → 回来改 spec(单写者 = pm),不在 plan 或 Backlog Card 里改业务需求。
 
 ## 步骤
-1. **查 WorkItem**:从 root Card brief/调用参数取得完整 `workitem://<project>/<id>` 与 manifest `context.root_ref`;没有 WorkItem 不得拿 Card 号临时造目录。
+1. **查 WorkItem**:从 root Card brief/调用参数取得完整 `workitem://<project>/<id>`，再从 manifest `context.sources` 读取唯一 required `work-unit` ref；没有 WorkItem 不得拿 Card 号临时造目录。
 2. **建 Context**:正常创建链已幂等物化 `work://<project>/<unit>`；显式修复时运行 `python3 context/workitem/materialize/create-context.py <workitem-ref> <slug>`（使用已激活 `OC_STORAGE_ROOT`），创建 Work Unit 的 `{context,outputs,reports}`，不覆盖已有正文，也不伪造空 Artifact Index。
 3. **先钉产品锚(`prd_ref`,0061 强制边)**:本次改变服务于 `docs/product/` 哪条?
    - 有 → 填 `prd_ref: ["P-NNNN"]`;

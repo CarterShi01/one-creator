@@ -8,7 +8,7 @@ import tempfile
 HERE = os.path.dirname(os.path.abspath(__file__))
 ROOT = os.path.dirname(os.path.dirname(HERE))
 BRAIN = os.path.join(ROOT, "brain-mcp")
-for path in (HERE, BRAIN):
+for path in (HERE, ROOT, BRAIN):
     if path not in sys.path:
         sys.path.insert(0, path)
 

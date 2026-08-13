@@ -128,8 +128,8 @@ memoization."""
 
     def _workitem_store(self):
         if self._store is None:
-            from workitem_store import WorkItemStore
-            self._store = WorkItemStore()
+            from workitem_object_store import WorkItemObjectStore
+            self._store = WorkItemObjectStore()
         return self._store
 
     def _board_owner_index(self):

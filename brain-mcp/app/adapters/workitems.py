@@ -17,8 +17,8 @@ _ROLE = re.compile(r"^[A-Za-z0-9][A-Za-z0-9._~/-]{0,254}$")
 
 def _open_store():
     _repo.ensure_brain_mcp()
-    from workitem_store import WorkItemStore
-    return WorkItemStore()
+    from workitem_object_store import WorkItemObjectStore
+    return WorkItemObjectStore()
 
 
 def _graph_reader():

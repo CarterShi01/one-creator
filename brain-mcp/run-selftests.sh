@@ -82,7 +82,8 @@ else
                 selftest_mutation_contract selftest_team_drafts selftest_disclosure_catalog)
   # Central Desk:principal 隔离、CAS/原子写、Resource 同貌失败。纯 stdlib,裸 CI 必跑。
   VENDOR_FREE+=(selftest_desk_api selftest_desk_resources)
-  VENDOR_FREE+=(selftest_object_store selftest_workitem_object_repository)
+  VENDOR_FREE+=(selftest_object_store selftest_workitem_object_repository
+                selftest_workitem_fresh_cut)
   VENDOR_FREE+=(selftest_workitem_store selftest_workitem_service selftest_workitem_root
                 selftest_workitem_backlog_integration selftest_workitem_api
                 selftest_workitems_projection selftest_ledger selftest_extend_plan)

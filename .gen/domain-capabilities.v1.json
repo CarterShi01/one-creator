@@ -758,18 +758,7 @@
           ]
         },
         "l3": {
-          "tools": [
-            "memory_unit_open",
-            "memory_doc_write",
-            "learn_deposit",
-            "memory_write",
-            "memory_ingest_adr",
-            "desk_write",
-            "desk_mkdir",
-            "desk_move",
-            "desk_trash",
-            "desk_restore"
-          ]
+          "tools": []
         }
       },
       "domain": "context",
@@ -783,207 +772,7 @@
         ],
         "status": "implemented"
       },
-      "mutations": [
-        {
-          "api_binding": "brain-mcp/domains/memory/memory_api.py",
-          "approval": "writer-has-workitem-scope",
-          "command_exposure": "l3",
-          "exposure": "tool",
-          "forbidden_fields": [],
-          "implemented_by": "brain-mcp/domains/memory/memory_api.py",
-          "kind": "create-unit",
-          "name": "memory_unit_open",
-          "status": "implemented",
-          "tool": "memory_unit_open",
-          "validate_after": [
-            "PYTHONPATH=brain-mcp python3 brain-mcp/tests/selftest_memory_center.py"
-          ],
-          "writes": [
-            "storage://work.unit"
-          ]
-        },
-        {
-          "api_binding": "brain-mcp/domains/memory/memory_api.py",
-          "approval": "writer-has-workitem-scope",
-          "command_exposure": "l3",
-          "exposure": "tool",
-          "forbidden_fields": [],
-          "implemented_by": "brain-mcp/domains/memory/memory_api.py",
-          "kind": "upsert-document",
-          "name": "memory_doc_write",
-          "status": "implemented",
-          "tool": "memory_doc_write",
-          "validate_after": [
-            "PYTHONPATH=brain-mcp python3 brain-mcp/tests/selftest_memory_center.py"
-          ],
-          "writes": [
-            "storage://work.unit"
-          ]
-        },
-        {
-          "api_binding": "brain-mcp/app/learn_api.py",
-          "approval": "writer-has-workitem-scope",
-          "command_exposure": "l3",
-          "exposure": "tool",
-          "forbidden_fields": [],
-          "implemented_by": "brain-mcp/app/learn_api.py",
-          "kind": "append-note",
-          "name": "learn_deposit",
-          "status": "implemented",
-          "tool": "learn_deposit",
-          "validate_after": [
-            "PYTHONPATH=brain-mcp python3 brain-mcp/tests/selftest_reflux.py",
-            "PYTHONPATH=brain-mcp python3 brain-mcp/tests/selftest_memory.py"
-          ],
-          "writes": [
-            "storage://project.memory",
-            "storage://ledger.reflux"
-          ]
-        },
-        {
-          "api_binding": "brain-mcp/app/cockpit_api.py",
-          "approval": "explicit-human-confirmation",
-          "command_exposure": "l3",
-          "exposure": "tool",
-          "forbidden_fields": [],
-          "implemented_by": "brain-mcp/app/cockpit_api.py",
-          "kind": "append-note",
-          "name": "memory_write",
-          "note": "座舱兼容面;项目与 global-notes 均已写入中心 Memory 根,不再写旧 projects/<slug>/memory.md。",
-          "status": "implemented",
-          "tool": "memory_write",
-          "validate_after": [
-            "PYTHONPATH=brain-mcp python3 brain-mcp/tests/selftest_memory.py"
-          ],
-          "writes": [
-            "storage://project.memory",
-            "storage://memory.global"
-          ]
-        },
-        {
-          "api_binding": "brain-mcp/app/cockpit_api.py",
-          "approval": "explicit-human-confirmation",
-          "command_exposure": "l3",
-          "exposure": "tool",
-          "forbidden_fields": [],
-          "implemented_by": "brain-mcp/app/cockpit_api.py",
-          "kind": "append-index",
-          "name": "memory_ingest_adr",
-          "status": "implemented",
-          "tool": "memory_ingest_adr",
-          "validate_after": [
-            "PYTHONPATH=brain-mcp python3 brain-mcp/tests/selftest_memory.py"
-          ],
-          "writes": [
-            "storage://project.memory"
-          ]
-        },
-        {
-          "api_binding": "brain-mcp/app/desk_api.py",
-          "approval": "authenticated-principal",
-          "command_exposure": "l3",
-          "exposure": "tool",
-          "forbidden_fields": [
-            "owner",
-            "principal"
-          ],
-          "implemented_by": "brain-mcp/app/desk_api.py",
-          "kind": "upsert-file",
-          "name": "desk_write",
-          "status": "implemented",
-          "tool": "desk_write",
-          "validate_after": [
-            "PYTHONPATH=brain-mcp python3 brain-mcp/tests/selftest_desk_api.py"
-          ],
-          "writes": [
-            "storage://desk.files"
-          ]
-        },
-        {
-          "api_binding": "brain-mcp/app/desk_api.py",
-          "approval": "authenticated-principal",
-          "command_exposure": "l3",
-          "exposure": "tool",
-          "forbidden_fields": [
-            "owner",
-            "principal"
-          ],
-          "implemented_by": "brain-mcp/app/desk_api.py",
-          "kind": "create-directory",
-          "name": "desk_mkdir",
-          "status": "implemented",
-          "tool": "desk_mkdir",
-          "validate_after": [
-            "PYTHONPATH=brain-mcp python3 brain-mcp/tests/selftest_desk_api.py"
-          ],
-          "writes": [
-            "storage://desk.files"
-          ]
-        },
-        {
-          "api_binding": "brain-mcp/app/desk_api.py",
-          "approval": "authenticated-principal",
-          "command_exposure": "l3",
-          "exposure": "tool",
-          "forbidden_fields": [
-            "owner",
-            "principal"
-          ],
-          "implemented_by": "brain-mcp/app/desk_api.py",
-          "kind": "move-entry",
-          "name": "desk_move",
-          "status": "implemented",
-          "tool": "desk_move",
-          "validate_after": [
-            "PYTHONPATH=brain-mcp python3 brain-mcp/tests/selftest_desk_api.py"
-          ],
-          "writes": [
-            "storage://desk.files"
-          ]
-        },
-        {
-          "api_binding": "brain-mcp/app/desk_api.py",
-          "approval": "authenticated-principal",
-          "command_exposure": "l3",
-          "exposure": "tool",
-          "forbidden_fields": [
-            "owner",
-            "principal"
-          ],
-          "implemented_by": "brain-mcp/app/desk_api.py",
-          "kind": "trash-entry",
-          "name": "desk_trash",
-          "status": "implemented",
-          "tool": "desk_trash",
-          "validate_after": [
-            "PYTHONPATH=brain-mcp python3 brain-mcp/tests/selftest_desk_api.py"
-          ],
-          "writes": [
-            "storage://desk.files"
-          ]
-        },
-        {
-          "api_binding": "brain-mcp/app/desk_api.py",
-          "approval": "authenticated-principal",
-          "command_exposure": "l3",
-          "exposure": "tool",
-          "forbidden_fields": [
-            "owner",
-            "principal"
-          ],
-          "implemented_by": "brain-mcp/app/desk_api.py",
-          "kind": "restore-entry",
-          "name": "desk_restore",
-          "status": "implemented",
-          "tool": "desk_restore",
-          "validate_after": [
-            "PYTHONPATH=brain-mcp python3 brain-mcp/tests/selftest_desk_api.py"
-          ],
-          "writes": [
-            "storage://desk.files"
-          ]
-        }
-      ],
+      "mutations": [],
       "ops": {
         "materialize": [
           "python3 project/documents/ops/gen-design-index.py docs/design",
@@ -991,10 +780,6 @@
           "python3 context/materialize/compile/carriers.py"
         ],
         "validate": [
-          "PYTHONPATH=brain-mcp python3 brain-mcp/tests/selftest_memory_center.py",
-          "PYTHONPATH=brain-mcp python3 brain-mcp/tests/selftest_reflux.py",
-          "PYTHONPATH=brain-mcp python3 brain-mcp/tests/selftest_memory.py",
-          "PYTHONPATH=brain-mcp python3 brain-mcp/tests/selftest_desk_api.py",
           "python3 context/ops/validate_carriers.py",
           "python3 context/ops/validate_carriers.py --carriers --scheme-registration",
           "python3 project/documents/ops/validate-adr.py",
@@ -1141,15 +926,326 @@
           "context/core/vocabulary.yaml",
           "context/domain.yaml",
           "context/core/*.schema.json",
-          "storage://project.memory",
-          "storage://memory.global",
-          "storage://work.unit",
-          "storage://ledger.reflux",
-          "storage://desk.files",
           "storage://provider.hermes.home/memories/MEMORY.md",
           "storage://provider.hermes.home/memories/USER.md"
         ],
         "public_read_boundary": "context/api.py"
+      }
+    },
+    {
+      "commands": [],
+      "context_protocol": null,
+      "disclosure": {
+        "l0": {
+          "route": "domain-summary"
+        },
+        "l1": {
+          "command_bundle": null
+        },
+        "l2": {
+          "resources": []
+        },
+        "l3": {
+          "tools": [
+            "memory_unit_open",
+            "memory_doc_write",
+            "learn_deposit",
+            "memory_write",
+            "memory_ingest_adr"
+          ]
+        }
+      },
+      "domain": "memory",
+      "manager": {
+        "hand": null,
+        "note": null,
+        "profile": null,
+        "profile_ask": {},
+        "skills": [],
+        "status": "none"
+      },
+      "mutations": [
+        {
+          "api_binding": "brain-mcp/domains/memory/memory_api.py",
+          "approval": "writer-has-workitem-scope",
+          "command_exposure": "l3",
+          "exposure": "tool",
+          "forbidden_fields": [],
+          "implemented_by": "brain-mcp/domains/memory/memory_api.py",
+          "kind": "create-unit",
+          "name": "memory_unit_open",
+          "status": "implemented",
+          "tool": "memory_unit_open",
+          "validate_after": [
+            "PYTHONPATH=brain-mcp python3 brain-mcp/tests/selftest_memory_center.py"
+          ],
+          "writes": [
+            "storage://work.unit"
+          ]
+        },
+        {
+          "api_binding": "brain-mcp/domains/memory/memory_api.py",
+          "approval": "writer-has-workitem-scope",
+          "command_exposure": "l3",
+          "exposure": "tool",
+          "forbidden_fields": [],
+          "implemented_by": "brain-mcp/domains/memory/memory_api.py",
+          "kind": "upsert-document",
+          "name": "memory_doc_write",
+          "status": "implemented",
+          "tool": "memory_doc_write",
+          "validate_after": [
+            "PYTHONPATH=brain-mcp python3 brain-mcp/tests/selftest_memory_center.py"
+          ],
+          "writes": [
+            "storage://work.unit"
+          ]
+        },
+        {
+          "api_binding": "brain-mcp/app/learn_api.py",
+          "approval": "writer-has-workitem-scope",
+          "command_exposure": "l3",
+          "exposure": "tool",
+          "forbidden_fields": [],
+          "implemented_by": "brain-mcp/app/learn_api.py",
+          "kind": "append-note",
+          "name": "learn_deposit",
+          "status": "implemented",
+          "tool": "learn_deposit",
+          "validate_after": [
+            "PYTHONPATH=brain-mcp python3 brain-mcp/tests/selftest_reflux.py",
+            "PYTHONPATH=brain-mcp python3 brain-mcp/tests/selftest_memory.py"
+          ],
+          "writes": [
+            "storage://project.memory",
+            "storage://ledger.reflux"
+          ]
+        },
+        {
+          "api_binding": "brain-mcp/app/cockpit_api.py",
+          "approval": "explicit-human-confirmation",
+          "command_exposure": "l3",
+          "exposure": "tool",
+          "forbidden_fields": [],
+          "implemented_by": "brain-mcp/app/cockpit_api.py",
+          "kind": "append-note",
+          "name": "memory_write",
+          "note": "座舱兼容面;项目与 global-notes 均写入中心 Memory 根。",
+          "status": "implemented",
+          "tool": "memory_write",
+          "validate_after": [
+            "PYTHONPATH=brain-mcp python3 brain-mcp/tests/selftest_memory.py"
+          ],
+          "writes": [
+            "storage://project.memory",
+            "storage://memory.global"
+          ]
+        },
+        {
+          "api_binding": "brain-mcp/app/cockpit_api.py",
+          "approval": "explicit-human-confirmation",
+          "command_exposure": "l3",
+          "exposure": "tool",
+          "forbidden_fields": [],
+          "implemented_by": "brain-mcp/app/cockpit_api.py",
+          "kind": "append-index",
+          "name": "memory_ingest_adr",
+          "status": "implemented",
+          "tool": "memory_ingest_adr",
+          "validate_after": [
+            "PYTHONPATH=brain-mcp python3 brain-mcp/tests/selftest_memory.py"
+          ],
+          "writes": [
+            "storage://project.memory"
+          ]
+        }
+      ],
+      "ops": {
+        "validate": [
+          "PYTHONPATH=brain-mcp python3 brain-mcp/tests/selftest_memory_center.py",
+          "PYTHONPATH=brain-mcp python3 brain-mcp/tests/selftest_reflux.py",
+          "PYTHONPATH=brain-mcp python3 brain-mcp/tests/selftest_memory.py"
+        ]
+      },
+      "refs": [],
+      "resources": {
+        "api_bindings": [],
+        "providers": [],
+        "read": []
+      },
+      "summary": "Project、global 与 Work Unit 的持久正文写入协议。",
+      "title": "Memory",
+      "truth": {
+        "kind": "file-tree",
+        "owner": "memory",
+        "paths": [
+          "storage://project.memory",
+          "storage://memory.global",
+          "storage://work.unit",
+          "storage://ledger.reflux"
+        ],
+        "public_read_boundary": "brain-mcp/domains/memory/memory_api.py"
+      }
+    },
+    {
+      "commands": [],
+      "context_protocol": null,
+      "disclosure": {
+        "l0": {
+          "route": "domain-summary"
+        },
+        "l1": {
+          "command_bundle": null
+        },
+        "l2": {
+          "resources": []
+        },
+        "l3": {
+          "tools": [
+            "desk_write",
+            "desk_mkdir",
+            "desk_move",
+            "desk_trash",
+            "desk_restore"
+          ]
+        }
+      },
+      "domain": "desk",
+      "manager": {
+        "hand": null,
+        "note": null,
+        "profile": null,
+        "profile_ask": {},
+        "skills": [],
+        "status": "none"
+      },
+      "mutations": [
+        {
+          "api_binding": "brain-mcp/app/desk_api.py",
+          "approval": "authenticated-principal",
+          "command_exposure": "l3",
+          "exposure": "tool",
+          "forbidden_fields": [
+            "owner",
+            "principal"
+          ],
+          "implemented_by": "brain-mcp/app/desk_api.py",
+          "kind": "upsert-file",
+          "name": "desk_write",
+          "status": "implemented",
+          "tool": "desk_write",
+          "validate_after": [
+            "PYTHONPATH=brain-mcp python3 brain-mcp/tests/selftest_desk_api.py"
+          ],
+          "writes": [
+            "storage://desk.files"
+          ]
+        },
+        {
+          "api_binding": "brain-mcp/app/desk_api.py",
+          "approval": "authenticated-principal",
+          "command_exposure": "l3",
+          "exposure": "tool",
+          "forbidden_fields": [
+            "owner",
+            "principal"
+          ],
+          "implemented_by": "brain-mcp/app/desk_api.py",
+          "kind": "create-directory",
+          "name": "desk_mkdir",
+          "status": "implemented",
+          "tool": "desk_mkdir",
+          "validate_after": [
+            "PYTHONPATH=brain-mcp python3 brain-mcp/tests/selftest_desk_api.py"
+          ],
+          "writes": [
+            "storage://desk.files"
+          ]
+        },
+        {
+          "api_binding": "brain-mcp/app/desk_api.py",
+          "approval": "authenticated-principal",
+          "command_exposure": "l3",
+          "exposure": "tool",
+          "forbidden_fields": [
+            "owner",
+            "principal"
+          ],
+          "implemented_by": "brain-mcp/app/desk_api.py",
+          "kind": "move-entry",
+          "name": "desk_move",
+          "status": "implemented",
+          "tool": "desk_move",
+          "validate_after": [
+            "PYTHONPATH=brain-mcp python3 brain-mcp/tests/selftest_desk_api.py"
+          ],
+          "writes": [
+            "storage://desk.files"
+          ]
+        },
+        {
+          "api_binding": "brain-mcp/app/desk_api.py",
+          "approval": "authenticated-principal",
+          "command_exposure": "l3",
+          "exposure": "tool",
+          "forbidden_fields": [
+            "owner",
+            "principal"
+          ],
+          "implemented_by": "brain-mcp/app/desk_api.py",
+          "kind": "trash-entry",
+          "name": "desk_trash",
+          "status": "implemented",
+          "tool": "desk_trash",
+          "validate_after": [
+            "PYTHONPATH=brain-mcp python3 brain-mcp/tests/selftest_desk_api.py"
+          ],
+          "writes": [
+            "storage://desk.files"
+          ]
+        },
+        {
+          "api_binding": "brain-mcp/app/desk_api.py",
+          "approval": "authenticated-principal",
+          "command_exposure": "l3",
+          "exposure": "tool",
+          "forbidden_fields": [
+            "owner",
+            "principal"
+          ],
+          "implemented_by": "brain-mcp/app/desk_api.py",
+          "kind": "restore-entry",
+          "name": "desk_restore",
+          "status": "implemented",
+          "tool": "desk_restore",
+          "validate_after": [
+            "PYTHONPATH=brain-mcp python3 brain-mcp/tests/selftest_desk_api.py"
+          ],
+          "writes": [
+            "storage://desk.files"
+          ]
+        }
+      ],
+      "ops": {
+        "validate": [
+          "PYTHONPATH=brain-mcp python3 brain-mcp/tests/selftest_desk_api.py"
+        ]
+      },
+      "refs": [],
+      "resources": {
+        "api_bindings": [],
+        "providers": [],
+        "read": []
+      },
+      "summary": "Principal-owned Central Desk 文件正文写入协议。",
+      "title": "Desk",
+      "truth": {
+        "kind": "file-tree",
+        "owner": "desk",
+        "paths": [
+          "storage://desk.files"
+        ],
+        "public_read_boundary": "brain-mcp/app/desk_api.py"
       }
     },
     {
@@ -1249,7 +1345,7 @@
             "python3 workitem/workitem-ops/validate_workitems.py"
           ],
           "writes": [
-            "storage://work.runtime-db#workitem"
+            "storage://oc.object-db#workitem"
           ]
         },
         {
@@ -1279,7 +1375,7 @@
             "python3 workitem/workitem-ops/validate_workitems.py"
           ],
           "writes": [
-            "storage://work.runtime-db#workitem"
+            "storage://oc.object-db#workitem"
           ]
         },
         {
@@ -1309,7 +1405,7 @@
             "python3 workitem/workitem-ops/validate_workitems.py"
           ],
           "writes": [
-            "storage://work.runtime-db#workitem"
+            "storage://oc.object-db#workitem"
           ]
         },
         {
@@ -1339,7 +1435,7 @@
             "python3 workitem/workitem-ops/validate_workitems.py"
           ],
           "writes": [
-            "storage://work.runtime-db#workitem"
+            "storage://oc.object-db#workitem"
           ]
         },
         {
@@ -1369,7 +1465,7 @@
             "python3 workitem/workitem-ops/validate_workitems.py"
           ],
           "writes": [
-            "storage://work.runtime-db#workitem"
+            "storage://oc.object-db#workitem"
           ]
         },
         {
@@ -1399,7 +1495,7 @@
             "python3 workitem/workitem-ops/validate_workitems.py"
           ],
           "writes": [
-            "storage://work.runtime-db#workitem"
+            "storage://oc.object-db#workitem"
           ]
         },
         {
@@ -1429,7 +1525,7 @@
             "python3 workitem/workitem-ops/validate_workitems.py"
           ],
           "writes": [
-            "storage://work.runtime-db#workitem"
+            "storage://oc.object-db#workitem"
           ]
         },
         {
@@ -1459,7 +1555,7 @@
             "python3 workitem/workitem-ops/validate_workitems.py"
           ],
           "writes": [
-            "storage://work.runtime-db#workitem"
+            "storage://oc.object-db#workitem"
           ]
         },
         {
@@ -1477,7 +1573,7 @@
             "python3 workitem/workitem-ops/validate_workitems.py"
           ],
           "writes": [
-            "storage://work.runtime-db#workitem"
+            "storage://oc.object-db#workitem"
           ]
         },
         {
@@ -1495,7 +1591,7 @@
             "python3 workitem/workitem-ops/validate_workitems.py"
           ],
           "writes": [
-            "storage://work.runtime-db#workitem"
+            "storage://oc.object-db#workitem"
           ]
         }
       ],
@@ -1543,7 +1639,7 @@
         "kind": "sqlite-store",
         "owner": "workitem",
         "paths": [
-          "storage://work.runtime-db#workitem",
+          "storage://oc.object-db#workitem",
           "workitem/core/workitem.schema.json",
           "workitem/core/artifact-index.schema.json",
           "workitem/core/labels.yaml"
@@ -2140,7 +2236,7 @@
         "api_binding": "brain-mcp/app/desk_api.py",
         "approval": "authenticated-principal",
         "command_exposure": "l3",
-        "domain": "context",
+        "domain": "desk",
         "exposure": "tool",
         "kind": "create-directory",
         "status": "implemented",
@@ -2150,7 +2246,7 @@
         "api_binding": "brain-mcp/app/desk_api.py",
         "approval": "authenticated-principal",
         "command_exposure": "l3",
-        "domain": "context",
+        "domain": "desk",
         "exposure": "tool",
         "kind": "move-entry",
         "status": "implemented",
@@ -2160,7 +2256,7 @@
         "api_binding": "brain-mcp/app/desk_api.py",
         "approval": "authenticated-principal",
         "command_exposure": "l3",
-        "domain": "context",
+        "domain": "desk",
         "exposure": "tool",
         "kind": "restore-entry",
         "status": "implemented",
@@ -2170,7 +2266,7 @@
         "api_binding": "brain-mcp/app/desk_api.py",
         "approval": "authenticated-principal",
         "command_exposure": "l3",
-        "domain": "context",
+        "domain": "desk",
         "exposure": "tool",
         "kind": "trash-entry",
         "status": "implemented",
@@ -2180,7 +2276,7 @@
         "api_binding": "brain-mcp/app/desk_api.py",
         "approval": "authenticated-principal",
         "command_exposure": "l3",
-        "domain": "context",
+        "domain": "desk",
         "exposure": "tool",
         "kind": "upsert-file",
         "status": "implemented",
@@ -2220,7 +2316,7 @@
         "api_binding": "brain-mcp/app/learn_api.py",
         "approval": "writer-has-workitem-scope",
         "command_exposure": "l3",
-        "domain": "context",
+        "domain": "memory",
         "exposure": "tool",
         "kind": "append-note",
         "status": "implemented",
@@ -2250,7 +2346,7 @@
         "api_binding": "brain-mcp/domains/memory/memory_api.py",
         "approval": "writer-has-workitem-scope",
         "command_exposure": "l3",
-        "domain": "context",
+        "domain": "memory",
         "exposure": "tool",
         "kind": "upsert-document",
         "status": "implemented",
@@ -2260,7 +2356,7 @@
         "api_binding": "brain-mcp/app/cockpit_api.py",
         "approval": "explicit-human-confirmation",
         "command_exposure": "l3",
-        "domain": "context",
+        "domain": "memory",
         "exposure": "tool",
         "kind": "append-index",
         "status": "implemented",
@@ -2270,7 +2366,7 @@
         "api_binding": "brain-mcp/domains/memory/memory_api.py",
         "approval": "writer-has-workitem-scope",
         "command_exposure": "l3",
-        "domain": "context",
+        "domain": "memory",
         "exposure": "tool",
         "kind": "create-unit",
         "status": "implemented",
@@ -2280,7 +2376,7 @@
         "api_binding": "brain-mcp/app/cockpit_api.py",
         "approval": "explicit-human-confirmation",
         "command_exposure": "l3",
-        "domain": "context",
+        "domain": "memory",
         "exposure": "tool",
         "kind": "append-note",
         "status": "implemented",
@@ -2680,13 +2776,15 @@
     }
   },
   "schema_version": 1,
-  "source_sha256": "7e18f0a4dd67cd36ed639e6a05c826936a7cf81203024b74d82ab6a1f7a9b18b",
+  "source_sha256": "96b427682e0aa88215f9e0b12a0620127fd565ec146b807b8f9d2e020c259f38",
   "sources": [
     "team/domain.yaml",
     "project/domain.yaml",
     "goal/domain.yaml",
     "infra/domain.yaml",
     "context/domain.yaml",
+    "memory/domain.yaml",
+    "desk/domain.yaml",
     "workitem/domain.yaml",
     "architecture/domain.yaml",
     "project-intent/domain.yaml",

@@ -12,7 +12,7 @@ from ports import PortSet
 import workitem_model as MODEL
 import workitem_operations as OPS
 from workitem_errors import WorkItemConflict, WorkItemError, WorkItemValidationError
-from workitem_store import WorkItemStore
+from workitem_object_store import WorkItemObjectStore
 
 
 # the re-exports of CREATE_FIELDS/UPDATE_FIELDS were removed: the former's
@@ -115,7 +115,7 @@ reasoning in bind_root).
 class WorkItemService:
     def __init__(self, store=None, authority_provider=None, clock=None, kanban=None,
                  artifact_loader=None, receipt_writer=None):
-        self.store = store or WorkItemStore()
+        self.store = store or WorkItemObjectStore()
         self.contract = self.store.contract
         self.authority_provider = authority_provider or live_authorities
         self.clock = clock or utc_now

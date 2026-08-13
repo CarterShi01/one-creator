@@ -66,7 +66,7 @@ argument-hint: "<一句话>"
      ```
 
      落点是**手侧** `~/.oc/work/<user>/<project>/<wi_id>-<slug>/`,**不在项目 repo 里**
-     (ADR 0096)。`<slug>` 用 `context.root_ref` 末段里 `wi_xxx-` 后面那截。
+    (ADR 0096)。`<slug>` 用 `context.sources` 中唯一 required `work-unit` ref 末段里 `wi_xxx-` 后面那截。
      它幂等:已存在就只重刷生成块,人写的正文一个字不动;`index.yaml` 与 `.gitignore`
      两个派生物自动跟着刷。
 

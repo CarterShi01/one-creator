@@ -242,7 +242,9 @@ def main():
                 s.write("x")
         full = service.context_state(manifest)
         assert full["materialized"] is True and not full["missing"], full
-        assert service.context_state({"context": {"root_ref": "kanban://a/1"}})["materialized"] is False
+        invalid = workitem_context_config("work://public/wi_x-change")
+        invalid["sources"] = []
+        assert service.context_state({"context": invalid})["materialized"] is False
         # the expected document comes from the Context derived view's dir, not a hardcoded value -- this only holds after P1's dir fix
         assert "acceptance.md" in dict(WorkItemService._expected_documents(unit)), \
             "acceptance 必须能被定位(report_kind 闭集 + dir 修正的意义所在)"

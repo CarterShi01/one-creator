@@ -56,7 +56,7 @@ from workitem.tool_policy import compile_policy
 _VALIDATORS = (ValidatorSpec("workitem", ("workitem/workitem-ops/validate_workitems.py",)),)
 
 # 领域声明只记录稳定 Store 身份，不泄漏当前 provider Home 或物理文件名。
-_WRITES = ("storage://work.runtime-db#workitem",)
+_WRITES = ("storage://oc.object-db#workitem",)
 
 
 class WriterHasWorkItemScope:

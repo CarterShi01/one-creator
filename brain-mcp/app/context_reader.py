@@ -23,7 +23,7 @@ import memory_tools as memory
 import projects_registry as projects
 import desk_resources as desk_surface
 from kernel import storage_port
-from workitem_store import WorkItemStore
+from workitem_object_store import WorkItemObjectStore
 
 
 MAX_REFS = 8
@@ -122,7 +122,7 @@ class ContextReader:
 
     def _workitems(self):
         if self.workitems is None:
-            self.workitems = WorkItemStore()
+            self.workitems = WorkItemObjectStore()
         return self.workitems
 
     def desk_resources(self):

@@ -153,19 +153,23 @@ def _wire_workitem_citizen(service=None, store=None):
     Brain Execution 与中心 Memory 是运行态,声明层永远不该知道它们的存储细节
     (同 lane-b 对 team 的 `routing_surface` 的判断,ADR 0051 同款判据)。
     """
-    import workitem_citizen_store
     import workitem_operations
     import workitem_service
     import context_compiler
+    import object_repository
     import storage_port
 
     from workitem.manager import configure_ports
     from workitem.model import WorkItem
 
-    # ① truth 的实现 —— 声明层只声明契约,这里绑上 `oc.db`
-    #   (选测传 store= 时绑它自己那份临时目录 store,接线不变)
-    WorkItem.__store__.bind(workitem_citizen_store.WorkItemRows(
-        store=store if store is not None else (service.store if service is not None else None)))
+    # Production has one WorkItem writer in the central Object DB. Isolated
+    # tests may still inject a complete store explicitly.
+    if store is not None or service is not None:
+        import workitem_citizen_store
+        WorkItem.__store__.bind(workitem_citizen_store.WorkItemRows(
+            store=store if store is not None else service.store))
+    else:
+        WorkItem.__store__.bind(object_repository.ObjectRows("workitem"))
 
     def _service():
         return service if service is not None else workitem_service.WorkItemService()

@@ -1,11 +1,9 @@
 """Public read and validation boundary for the WorkItem business contract.
 
 This module owns no WorkItem instances and has no runtime side effects. Instance
-storage is authoritative in
-``$OC_STORAGE_ROOT/state/tenants/<principal>/oc.db`` (``workitem`` table); recovery
-exports live in the Storage durable Git store and are never a normal read path.
-Card/DAG authority lives in the Work Unit's Backlog markdown; lease and run-event
-state live beside the WorkItem in principal ``oc.db``.
+storage is authoritative in the central Object DB. Card/DAG authority lives in
+the Work Unit's Backlog markdown; execution runtime remains separately scoped
+and never becomes WorkItem business truth.
 """
 
 import json

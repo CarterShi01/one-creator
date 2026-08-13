@@ -27,7 +27,7 @@ ok.append(check("project_upsert contract carries writes/approval",
 ledger = MUTATION.require("workitem_ledger")
 ok.append(check("workitem_ledger is declared as a mutation",
                 ledger.get("kind") == "append-audit"
-                and "storage://work.runtime-db#workitem" in ledger.get("writes", []), ledger))
+                and "storage://oc.object-db#workitem" in ledger.get("writes", []), ledger))
 desk = MUTATION.require("desk_write")
 ok.append(check("desk_write is principal-authenticated and writes only Desk",
                 desk.get("approval") == "authenticated-principal"

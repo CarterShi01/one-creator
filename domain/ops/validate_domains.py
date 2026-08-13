@@ -34,8 +34,8 @@ SCHEMA = REPO / "domain" / "core" / "domain-manifest.schema.json"
 # its own manager, and its own `*-ops/`. `memory` and `execution` are not on this
 # list: their truth lives elsewhere and their runtime implementations are in
 # brain-mcp/domains/, which is the control plane, not the declaration plane.
-DOMAIN_DIRS = ("team", "project", "goal", "infra", "context", "workitem", "architecture",
-               "project-intent")
+DOMAIN_DIRS = ("team", "project", "goal", "infra", "context", "memory", "desk",
+               "workitem", "architecture", "project-intent")
 HUMAN_CONFIRMATION_MARKERS = ("明确点头", "显式点头", "用户点头", "用户确认", "确认?")
 APPROVAL_CONTEXT_MARKERS = ("approval_prepare", "approval_ref", "approval_choice", "approval_source")
 KNOWN_WRITE_AUTHORITIES = {
@@ -860,12 +860,23 @@ def validate() -> list[str]:
                 errors.append("%s is not unique: %s" % (label, item))
             seen.add(item)
 
-    mutation_tool_domains = {
-        str(mutation.get("tool")): str(document.get("domain"))
-        for _, document in manifests
-        for mutation in document.get("mutations") or []
-        if mutation.get("tool")
-    }
+    mutation_tool_domains: dict[str, str] = {}
+    mutation_name_domains: dict[str, str] = {}
+    for _, document in manifests:
+        domain = str(document.get("domain"))
+        for mutation in document.get("mutations") or []:
+            for field, registry in (("name", mutation_name_domains),
+                                    ("tool", mutation_tool_domains)):
+                value = mutation.get(field)
+                if not value:
+                    continue
+                value = str(value)
+                previous = registry.get(value)
+                if previous is not None:
+                    errors.append("mutation %s is not globally unique: %s (%s, %s)"
+                                  % (field, value, previous, domain))
+                else:
+                    registry[value] = domain
 
     for path, document in manifests:
         errors.extend(_validate_one(path, document, roles, capability_names,
