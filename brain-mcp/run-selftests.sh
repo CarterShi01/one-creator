@@ -15,7 +15,7 @@
 #                       This is the set that covers the control-plane + learning modules where
 #                       drift actually happened, and runs anywhere with zero setup.
 #
-# Also runs workflows/scripts/selftest_*.py (2026-08-11, ADR 0112 收尾复查— see the
+# Also runs tools/script/selftest_*.py (2026-08-11, ADR 0112 收尾复查— see the
 # block below for why: that gap is exactly what let a serious kanban-migration bug
 # hide unnoticed).
 #
@@ -53,9 +53,9 @@ fi
 
 # Workflow shares the same WorkItem/Backlog graph writer.  Keep these outside the
 # test-directory mode switch: both are vendor-free and are part of the Storage seam.
-for wf_test in "$ROOT/workflows/scripts/selftest_workflow_workitem.py" \
-               "$ROOT/workflows/scripts/selftest_workflow_graph.py" \
-               "$ROOT/workflows/scripts/selftest_workflow_storage_e2e.py"; do
+for wf_test in "$ROOT/tools/script/selftest_workflow_workitem.py" \
+               "$ROOT/tools/script/selftest_workflow_graph.py" \
+               "$ROOT/tools/script/selftest_workflow_storage_e2e.py"; do
   if PYTHONPATH="$HERE" "$PYTHON_BIN" "$wf_test"; then
     echo "✅ $(basename "$wf_test")"
   else

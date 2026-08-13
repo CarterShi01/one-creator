@@ -318,9 +318,8 @@ roles:
   - {skill: write-adr-from-decision}
 - name: info-interaction-officer
   labels: {hand: hermes, project: "*", division: meta}                                             # Resident Provider 的外部交互角色(ADR-0044)
-  description: "信息交互官:Hermes Resident Provider 上专管外部交互(IM/RSS/webhook)的角色。甄别→闲聊直答或调用 workflow；开放任务只把规范化 intent/DAG 提交 Brain,由 WorkItem/Backlog/Execution 接管；对外回复经 adapter 与授权门回原线程并归档。【交付物】对外回复+可借鉴评估报告+归档决策。【不做】拥有内部编排/看板 authority / 替其他 Hand 执行 / 绕授权门发送。"
+  description: "信息交互官:Hermes Resident Provider 上专管外部交互(IM/RSS/webhook)的角色。甄别→闲聊直答或把规范化 intent 提交 Brain,由 WorkItem/Backlog/Execution 接管；对外回复经 adapter 与授权门回原线程并归档。【交付物】对外回复+可借鉴评估报告+归档决策。【不做】拥有内部编排/看板 authority / 替其他 Hand 执行 / 绕授权门发送。"
   bind:
-  - {mcp: oc-workflows}           # workflow as tool:run_workflow → 把内容素材路由到 oc-content-intel(替代 SOUL 硬编码 shell)
   - {mcp: lark}                  # 对外飞书 leaf(B 线出站)
   - {mcp: notion}                # 对外写 Notion leaf(B 线出站)
 - name: ambient-officer
@@ -349,12 +348,6 @@ roles:
       # 注:team-ops 流水线节点脚本(pipeline/{discover,evaluate,vet,apply}/ + checkup)经上面的 team-ops-mcp
       #     包成 typed 工具供 team-builder 调(描述路由);第三方扫描器(skill-scanner/mcp-scanner/gitleaks/promptfoo)
       #     仍登记 capability catalog(checkup 治理 + 可发现),装本身=deploy 后人工复核,vet 工具未装时降级提示。
-- name: workflow-builder
-  labels: {hand: hermes, project: "*", division: meta}
-  model: brain-model                      # ★默认走 Anthropic(tool-calling 强);webui 下拉框选了别的则以下拉为准
-  description: "workflow 管理者(workflow 全生命链路对话入口,对称 team-builder):盘点现有流 → 看结构 → 改/写 workflows/*.yaml → 对 roster 校验 → dry 试跑;【交付物】workflow 变更(增改流)+ 校验通过 + 流盘点;【不做】干业务活(交对应角色)/ 绕过人工评审 真跑对外流 / 改 team roster"
-  bind:
-  - {mcp: workflow-ops}           # 对称 team-ops:workflow-ops 工具层(typed:wf_list/wf_show/wf_validate/wf_run/wf_catalog_json,stdio),取代经 terminal 重构 workflow.py shell
 - name: infra-manager
   labels: {hand: hermes, project: "*", division: meta}
   model: brain-model

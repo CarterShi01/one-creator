@@ -1,6 +1,6 @@
 ---
 name: oc-execution-model
-description: OC 的 WorkItem × Storage Work Unit × Backlog 执行模型:WorkItem/Card/DAG/lease/Run、Role×Hand×A2A 三轴、Workflow、Brain MCP、Cockpit 与运行期 Storage authority。touch 到这些边界的活先读这个,别凭旧 Hermes Kanban 印象猜。
+description: OC 的 WorkItem × Storage Work Unit × Backlog 执行模型:WorkItem/Card/DAG/lease/Run、Role×Hand×A2A 三轴、Brain MCP、Cockpit 与运行期 Storage authority。touch 到这些边界的活先读这个,别凭旧 Hermes Kanban 印象猜。
 version: 1.0.0
 license: internal
 metadata:
@@ -15,8 +15,9 @@ metadata:
   principal **`oc.db`** 持 WorkItem/lease/run-event。
 - **Role/Profile**(职责)× **Hand/Engine**(执行席位)× **A2A boundary**(独立远端 authority)是三根正交轴;
   跨 Role/跨 Engine 不自动等于 A2A。
-- **Workflow** = 可复用的 Card DAG 模板;一次触发先产生 WorkItem/Work Unit,再实例化 root Card 子图;
-  不持第二套运行状态。
+- **Workflow 已退役(ADR 0116)**:不再有独立编排层、模板库或 workflow-builder 角色。
+  流程知识以带编排块的 SKILL.md 沉淀进 team,由 coordinator 运行时拆卡;卡源只剩三条
+  (WorkItem root / 手侧规划 / 显式写卡)。
 - **Context 最小持久粒度** = Project × WorkItem；`work://<project>/<unit>` 与
   `kanban://<project>/<unit>` 是同一身份，只有跨 Card/时间/需审阅复用的内容才落 Work Unit。
 - **Brain MCP** 是控制中心：校验、编排、寻址和单写边界；不复制 Card/DAG Store。

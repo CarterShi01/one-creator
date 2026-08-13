@@ -46,24 +46,43 @@ auto-company 那批提案已有出处(见「目标层/组合层治理」节的�
 
 ---
 
-## cron 触发链修复(workflow 退役后的已知断点)
+## workflow 退役留下的三笔欠账(ADR 0116 已执行)
 
-- **状态**:🔴 已断,主动接受 · **归属**:brain-mcp/execution ·
-  **决定**:2026-08-14 创始人裁定「cron 可以先断掉」,不阻塞 workflow 退役
-- **堵点/why**:[ADR 0116](adr/0116-workflow-retired-into-team-skill-sedimentation.md) 删除顶层
-  `workflows/` 后,`work_workflow_start → workflow_trigger.py → workflow.py` 这条链消失,
-  **8 个 cron 流(notebook-gardener/synthesizer、oc-reflux-reflect、github-trending、
-  oc-self-evolution、project-learner-review、team-builder-checkup、weekly-competitor-research)失效**。
-- **修的时候别重建 workflow**:那条链里真正扛事的三样与 DAG 编排无关 ——
-  ① as-code 白名单(cron 是无人值守触发源,只能触发仓库声明过的,给不了任意 prompt);
-  ② `run_id` 幂等(重试不能建出两套活儿);③ WorkItem + root 创建(否则周期性的活儿
-  没有收口锚、没有验收、没有审计)。**丢掉任一样都会让 cron 变成不可审计的黑盒。**
-- **下一步**:`work_workflow_start(template, run_id, inputs)` 改形为
-  `work_scheduled_start(role, skill, run_id, inputs)` —— `workflow_adapter.py` 后半段
-  (WorkItem 创建 + Runner kick)可直接留用,只把"校验模板"换成"校验 role/skill 在 roster 里"。
-  然后逐个把 `hermes cron` 的 `--script` 指向新入口。
-- **引用**:`brain-mcp/app/workflow_adapter.py` · `brain-mcp/app/work_api.py:241` ·
-  `docs/briefs/workflow-retirement-into-team-spec-and-plan.md` §3
+- **状态**:🔴 ①已断②未做③过渡态 · **归属**:brain-mcp/execution + team ·
+  **决定**:2026-08-14 创始人裁定「cron 可以先断掉」「不用把 10 个转为 skill,迁移留给 TODO」
+- **背景**:[ADR 0116](adr/0116-workflow-retired-into-team-skill-sedimentation.md) 已落地 ——
+  顶层 `workflows/`、两个 MCP 面(`oc-workflows`/`workflow-ops`)、`workflow-builder` 角色、
+  10 个模板里的 9 个全部删除;引擎与 reflux/idea-top3 两条链搬到 `tools/script/`。
+
+**① cron 触发链失效(已接受)**
+`work_workflow_start` 仍在,但它能找到的模板只剩 reflux 一份 ——
+**7 个 cron 流(notebook-gardener/synthesizer、github-trending、oc-self-evolution、
+project-learner-review、team-builder-checkup、weekly-competitor-research)已无模板可跑**。
+修的时候**别重建 workflow**:那条链真正扛事的三样与 DAG 编排无关 ——
+① as-code 白名单(cron 是无人值守触发源,给不了任意 prompt);② `run_id` 幂等(重试不建两套活儿);
+③ WorkItem + root 创建(否则周期性的活儿没有收口锚、没有验收、没有审计)。
+**丢掉任一样,cron 就变成不可审计的黑盒。**
+预期形态:`work_workflow_start(template,…)` → `work_scheduled_start(role, skill, run_id, inputs)`,
+`workflow_adapter.py` 后半段(WorkItem 创建 + Runner kick)直接留用,只把"校验模板"换成"校验 role/skill 在 roster"。
+
+**② 9 条流程知识未迁进 team**
+那 9 个模板的 prompt(含 team-builder-checkup 2595 字、oc-self-evolution 1562 字、
+oc-content-intel 1371 字、project-learner-review 1359 字)**只在 git 历史里**:
+`git show ce972e1b:workflows/` 或 `git log --all -- workflows/`。
+**别批量搬** —— 那违反 ADR 0116 自己的立场(系统只有"角色变强"这个动作,没有"新增流程")
+与 `learn.md` 的边界("已在代码/历史里的,别记")。正确姿势:真要跑那个活儿时走 `/learn workflow`
+按需沉淀。逐条判断与三类动作见 `docs/briefs/workflow-retirement-migration-worklist.md`,
+两份写好的草稿在 `docs/briefs/workflow-retirement-drafts/`(含 A1 `notebook-gardening` 的
+**过时路径修正**——那条是真 bug,与迁移无关,值得优先做)。
+
+**③ reflux 仍依赖 workflow 引擎(过渡态)**
+`reflux_adapter` 硬编码 `WORKFLOW = "oc-reflux-reflect-weekly"`,借道 `tools/script/workflow.py` 建图。
+这是 `tools/script/` 里那套引擎唯一的存在理由。它真正需要的只是"建一个 WorkItem,
+root 派给 team-builder,带 source_role + digest"。解耦后 `workflow.py` 与那份 yaml 一并删除。
+**在此之前:不给它加新模板、不加表达力、不让新调用方依赖它。**
+
+- **引用**:`tools/script/README.md`(退出条件)· `brain-mcp/app/reflux_adapter.py` ·
+  `brain-mcp/app/workflow_adapter.py` · `brain-mcp/app/work_api.py`
 
 ---
 

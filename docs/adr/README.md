@@ -34,7 +34,7 @@
 | [0028](0028-research-docs-machine-enforced-de-anchoring.md) | 调研档去锚定上机器牙:research-doc schema + banner-presence lint(L1→L3,补全 ADR-0027) | ✅ accepted | 2026-06-18 | founder, architect |  |
 | [0029](0029-brain-mcp-three-layer-intent-api-vertical-slicing.md) | brain-mcp 严格三层 + 纵切意图 API:30 铺平工具 → 12 意图工具,两 persona 条件注册焊死失明 | ✅ accepted | 2026-06-18 | founder, architect |  |
 | [0030](0030-readme-vs-design-doc-governance.md) | README ↔ 设计文档 治理:README=局部操作面(reference+how-to+指针)/ design=系统解释;单一真相 + 顶部指针约定 + 指针完整性校验 | ✅ accepted | 2026-06-18 | founder, architect |  |
-| [0031](0031-workflow-engine-build-vs-buy.md) | workflow 引擎 build-vs-buy:留薄声明层 workflow.py 编排 profile,不上 n8n/外部引擎(约束驱动) | ✅ accepted | 2026-06-18 | founder, architect |  |
+| [0031](0031-workflow-engine-build-vs-buy.md) | workflow 引擎 build-vs-buy:留薄声明层 workflow.py 编排 profile,不上 n8n/外部引擎(约束驱动) | ↩️ superseded | 2026-06-18 | founder, architect | → 0116 |
 | [0032](0032-deliberation-plane-thin-council-primitive-not-autogen.md) | 议事面缺口:新增薄 council/deliberate 原语(真 profile 经 brain-mcp 状态机轮流议事),偷 AutoGen 的 speaker-selection + termination,不接 AutoGen 框架 | 🟡 proposed | 2026-06-19 | founder, architect |  |
 | [0033](0033-narrow-hermes-internal-coupling-before-facade.md) | 先收窄对 Hermes 内部接口的强耦合(消私有面 + 转公开 CLI),避不开的再用 facade + 契约测试兜底 | ✅ accepted | 2026-06-19 | founder, architect |  |
 | [0034](0034-team-meta-model-v2-neutral-apex-axes-labels-selectors.md) | team 元模型 v2 —— 中立顶点 + 2 硬轴 + 标签 + selector 绑定 + A2A 名片 | ✅ accepted | 2026-06-20 |  |  |
@@ -117,4 +117,4 @@
 | [0112](0112-hermes-kanban-retired-and-card-priority-dropped.md) | Hermes kanban 彻底退役(cron/gateway 两件保留),卡级 priority 一并退掉 | ✅ accepted | 2026-08-11 | founder, architect |  |
 | [0113](0113-storage-custody-root-central-desk-and-managed-hermes-home.md) | Storage 独立成一级托管模块：统一根、Central Desk 与受管 Hermes Home | ✅ accepted | 2026-08-11 | founder |  |
 | [0114](0114-reflection-mode-per-domain.md) | 反射模式按域选:有写口的域反射成 typed 工具,零写口 + 图结构 + 类型多的域反射成一个 query + 可查询的 ontology 元数据 | 🟡 proposed | 2026-08-11 | founder, architect |  |
-| [0116](0116-workflow-retired-into-team-skill-sedimentation.md) | workflow 从一级目录退役,降为 /learn 的一种沉淀 method;编排是角色能力不是系统能力 | ✅ accepted | 2026-08-14 | founder | 取代 ['0019', '0054'] |
+| [0116](0116-workflow-retired-into-team-skill-sedimentation.md) | workflow 从一级目录退役,降为 /learn 的一种沉淀 method;编排是角色能力不是系统能力 | ✅ accepted | 2026-08-14 | founder | 取代 ['0019', '0031', '0054'] |

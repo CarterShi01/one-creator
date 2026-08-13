@@ -1,19 +1,24 @@
 ---
 id: "0031"
 title: "workflow 引擎 build-vs-buy:留薄声明层 workflow.py 编排 profile,不上 n8n/外部引擎(约束驱动)"
-status: accepted
+status: superseded
 date: 2026-06-18
 decision: "为'workflow 自动叫起 profile'保留自建薄声明层 workflow.py(ADR-0019:骑原生 kanban parents、FK 到 roster、cron 触发、webui 看板即其 UI),不把 n8n 或任何外部 workflow 引擎(Temporal/Prefect/Windmill…)提拔为 profile 编排器。n8n 仅可作【可选、headless、UI 不露面】的边缘 SaaS 集成适配器(webhook→建卡),非大脑。Temporal 这类 durable execution 引擎设为 tripwire:仅当出现长跑/有状态/跨小时-天 durable 重试+补偿(saga)需求时再评估。"
 why: "约束集决定结论:① 不新增用户交互 UI(已有 webui/CC/Codex/飞书/notebook 五处);② kanban 单底座 + board 单写者(ADR-0009/0010);③ glue-only。任何外部 workflow 引擎都强行带来三样违约:自己的 UI(n8n 编辑器嵌入=付费 Embed/OEM License + 自建租户治理;Temporal/Prefect 各自带控制台=第 6 个 UI)、自己的并行执行+调度+状态库(与 kanban 争底座)、要么旁路要么再桥回 kanban。而 workflow.py 的运行态【就是 kanban 卡】,webui 已经画(DAG fork 自 board.edges),已满足全部三条。n8n 还逆 grain:其 AI Agent 节点想自己当 agent runtime(LangChain),不是去 spawn 你的 Hermes profile。"
-design_refs: ["workflow"]
+design_refs: []
 deciders: [founder, architect]
 tags: [workflow, orchestration, build-vs-buy, glue-only, n8n, single-source-of-truth]
 depends_on: ["0019"]
 related_to: ["0009", "0010"]
+superseded_by: "0116"
 agent: architect
 model: claude-opus-4-8
 session: "2026-06-18 workflow 引擎选型(n8n vs 自建 vs 纯引擎)"
 ---
+
+<!-- ADR-STATUS-BANNER:START (auto, gen-adr-index.py) -->
+> ⚠️ **历史决策,已被取代([0116](0116-workflow-retired-into-team-skill-sedimentation.md))——不代表现行设计。** **现状真相在 `docs/design/`,别把本文当 live 约束**(ADR-0023:ADR 是按需查的档案,不是推理上下文;当时对、今天未必)。
+<!-- ADR-STATUS-BANNER:END -->
 
 # 0031. workflow 引擎 build-vs-buy(留薄声明层,不上外部引擎)
 

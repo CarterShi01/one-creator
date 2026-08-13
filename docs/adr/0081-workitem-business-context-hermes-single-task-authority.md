@@ -7,7 +7,7 @@ deciders: [founder, architect]
 tags: [workitem, context, hermes, kanban, task, workflow, mcp, a2a, agentgateway, cockpit]
 decision: "把 WorkItem 重定义为一次完整业务改变及其共享 Context/整体验收的权威对象；本地 Task、DAG、Run 全部回归 Hermes Kanban 单一 authority，Card 是本地 Task 的物理形态而非第三个业务层；Workflow 只保留为生成 Hermes Task DAG 的可复用模板；Role/Profile 与 Hand/Engine 的交接复用同一 Card worker context；删除一级 task/、Brain Task Store、HermesTaskBackend、Task receipts 与 8 个 task_* MCP 工具。当前远端执行默认经 agentgateway MCP，只有真实远端独立 Task authority 出现时才在 worker-lane adapter 内采用 agentgateway A2A，不恢复本地 A2A Task Plane。Cockpit 只展示业务 WorkItem 与压缩执行摘要，细粒度 Task 管理仍归 Hermes WebUI；公网 Cockpit 到私域 WebUI 的访问摩擦另题处理。"
 why: "ADR 0077 把 WorkItem 直接封装成 Brain-owned A2A Task，并为本地执行新增 tasks/task_dependencies/task_attempts/task_artifacts，再用 HermesTaskBackend 映射 Hermes 已有的 tasks/task_links/task_runs/attachments。代码因此为同一执行事实维护两套状态机、两套 DAG、两套 Attempt 与同步 saga；Workflow 又绕过 Brain 直接写 Hermes DAG，形成第三条运行表达。真实使用中，跨 Role 或跨 Engine 并不等于跨独立 Agent authority：Hermes 原生按 profile description 拆卡，dispatcher 通过 worker lane 把同一 Card 交给 Hermes、Claude Code 或 Codex，父卡 handoff 和 build_worker_context 已解决上下文交接。A2A 只有在远端系统自己持有长期 Task ID、状态、取消、订阅和 Artifact 时才有必要，而 agentgateway 已提供 A2A 代理、安全和观测。glue-only 要求删掉重复内核、复用 Hermes 与 agentgateway，而不是继续维护尚无真实 peer 的协议运行层。"
-design_refs: ["workitem-execution", "task-plane", "concept-hierarchy", "context-plane", "opc-cockpit", "workflow", "control-plane", "team-meta-model"]
+design_refs: ["workitem-execution", "task-plane", "concept-hierarchy", "context-plane", "opc-cockpit", "control-plane", "team-meta-model"]
 project: "one-creator"
 supersedes: "0077"
 superseded_by: null

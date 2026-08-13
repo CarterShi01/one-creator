@@ -1,13 +1,18 @@
 #!/usr/bin/env python3
-"""Declarative workflow definition layer.
+"""Fixed business procedure: template -> WorkItem + root Card DAG.
 
-One `workflows/*.yaml` is a reusable template of role x step order x dependency
-edges x trigger. This script creates the business WorkItem and root Card, then
-materializes the Card DAG through Brain's Backlog single writer; scheduling is
-the unified execution surface's job and a Workflow holds no run state.
+ADR 0116 retired workflow as a first-class concept.  What survives here is not a
+layer but a single internal helper: `reflux_adapter` needs "create one WorkItem
+whose root carries a role and a payload", and this is where that lives until the
+learning-reflux chain is decoupled from it (see docs/TODO.md).
+
+A template beside this file is a reusable description of role x step order x
+dependency edges.  This script creates the business WorkItem and root Card, then
+materializes the Card DAG through Brain's Backlog single writer; it owns no run
+state and no scheduler.
 
 There is no engine, no new table, and no scheduler: step order is just Backlog
-`dependencies`, root is the completion/acceptance anchor, workflow identity
+`dependencies`, root is the completion/acceptance anchor, template identity
 lives in persistent step markers and graph metadata, readiness is computed from
 the DAG on demand, and run ordering belongs to oc.db.
 
@@ -18,7 +23,7 @@ Subcommands (bare argv):
   workflow.py show <yaml> [--set k=v]     dry preview: rendered topology, each
                                           card's prompt, resulting state
   workflow.py instantiate <yaml> [opts]   create the WorkItem and root graph
-  workflow.py list                        list every template under workflows/
+  workflow.py list                        list every template beside this engine
 
 instantiate opts:
   --project-ref <ref>  owning Project (defaults to the template's project_ref)
@@ -41,9 +46,9 @@ except ImportError:
     sys.exit("需要 pyyaml:pip install pyyaml(或在带 yaml 的环境跑)")
 
 # ── Path anchors ────────────────────────────────────────────────────────────
-SCRIPTS = os.path.dirname(os.path.abspath(__file__))     # workflows/scripts
-WORKFLOWS_DIR = os.path.dirname(SCRIPTS)                 # domain root: templates + SCHEMA
-ROOT = os.path.dirname(WORKFLOWS_DIR)                    # repo root
+HERE = os.path.dirname(os.path.abspath(__file__))        # tools/script
+TEMPLATES_DIR = HERE                                     # the surviving template sits beside the engine
+ROOT = os.path.dirname(os.path.dirname(HERE))            # repo root
 ROSTER_YAML = os.path.join(ROOT, "team", "core", "roster.yaml")  # team domain's truth source
 
 # Brain's Storage/Backlog/WorkItem modules.
@@ -99,11 +104,11 @@ def load_project_refs():
 
 
 def list_workflows():
-    if not os.path.isdir(WORKFLOWS_DIR):
+    if not os.path.isdir(TEMPLATES_DIR):
         return []
     return sorted(
-        os.path.join(WORKFLOWS_DIR, f)
-        for f in os.listdir(WORKFLOWS_DIR)
+        os.path.join(TEMPLATES_DIR, f)
+        for f in os.listdir(TEMPLATES_DIR)
         if f.endswith((".yaml", ".yml"))
     )
 
@@ -547,7 +552,7 @@ def cmd_validate(argv):
     project_refs = load_project_refs()
     paths = list_workflows() if (opts["all"] or not rest) else [rest[0]]
     if not paths:
-        sys.exit("无 workflow 可校验(workflows/ 为空)")
+        sys.exit("无模板可校验")
     total_err = 0
     for path in paths:
         wf = _load_yaml(path)
@@ -607,7 +612,7 @@ def cmd_instantiate(argv):
 def cmd_list(argv):
     paths = list_workflows()
     if not paths:
-        print(f"(workflows/ 为空:{WORKFLOWS_DIR})")
+        print(f"(无模板:{TEMPLATES_DIR})")
         return
     roles, skills = load_roster()
     project_refs = load_project_refs()

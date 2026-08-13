@@ -8,7 +8,7 @@ why: "10 个模板里只有 2 个真用到 DAG、3 个是单节点、3 个是同
 design_refs: ["card-sources"]
 deciders: [founder]
 tags: [architecture, workflow, team, skill, orchestration, glue-only, retirement]
-supersedes: ["0019", "0054"]
+supersedes: ["0019", "0031", "0054"]
 ---
 
 # 0116. workflow 从一级目录退役,降为 `/learn` 的一种沉淀 method

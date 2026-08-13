@@ -30,7 +30,7 @@ def _engine():
     global _MODULE
     if _MODULE is not None:
         return _MODULE
-    path = os.path.join(_root(), "workflows", "scripts", "workflow.py")
+    path = os.path.join(_root(), "tools", "script", "workflow.py")
     if not os.path.isfile(path):
         raise WorkflowProducerError("workflow-engine-unavailable")
     spec = importlib.util.spec_from_file_location("oc_workflow_engine", path)

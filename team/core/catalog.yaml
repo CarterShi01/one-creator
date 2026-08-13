@@ -310,17 +310,7 @@ resources:
   mcp: {transport: http, endpoint: 'http://${OC_WIN_TS_IP}:8951/mcp', identity: tailnet}
   metadata:
     source: docs/windows-vps-build-runbook.md
-- name: oc-workflows
-  labels:
-    kind: mcp
-    hand: '*'
-    project: '*'
-    tags: [system]
-  description: workflow as tool —— 每个可路由 workflow 投成一个 typed 工具(名=workflow 名,desc=meta.description),信息交互官按描述一步选中(如 oc-content-intel);run_workflow=dispatch 原语/逃生口,list_workflows=自省。
-  mcp: {transport: stdio, endpoint: python3 /one-creator/workflows/mcp/server.py, identity: none}
-  metadata:
-    source: workflows/mcp/README.md
-    note: stdio MCP(内部,Hermes profile 拉起,同 team-ops;非 http、不进 agentgateway)。只 info-interaction-officer bind。
+
 - name: lark
   labels:
     kind: mcp
@@ -380,17 +370,7 @@ resources:
   mcp: {transport: stdio, endpoint: python3 /one-creator/team/team-ops/mcp/server.py, identity: none}
   metadata:
     note: stdio MCP,由 Hermes resident profile 拉起;只 team-builder bind(hand:hermes/meta)。glue-only=wrap 现有脚本。
-- name: workflow-ops
-  labels:
-    kind: mcp
-    hand: hermes
-    project: '*'
-    division: meta
-    tags: [system]
-  description: workflow-builder 的工具层(对称 team-ops:wrap workflows/scripts/workflow.py 的 typed 工具):wf_list(列流+校验态)/ wf_show(看结构)/ wf_validate(对 roster 校验=治理核心)/ wf_run(dry 试跑)/ wf_catalog_json(机读目录)。authoring 走直接编辑 workflows/*.yaml。glue-only=wrap 现有引擎不重造。
-  mcp: {transport: stdio, endpoint: python3 /one-creator/workflows/mcp/ops_server.py, identity: none}
-  metadata:
-    note: stdio MCP,由 Hermes profile 拉起;只 workflow-builder bind(hand:hermes/meta)。glue-only=wrap workflow.py。
+
 - name: anthropics-skills/document-skills
   labels:
     kind: cc-plugin

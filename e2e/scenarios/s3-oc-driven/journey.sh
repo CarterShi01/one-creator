@@ -1,12 +1,12 @@
 #!/usr/bin/env bash
 # S3 journey — OC 驱动产卡(workflow 手动/cron 两路径)+ L2 手 loop 消费 + 用量对账。
-# 真项目 algorithm_practice;probe 模板 workflows/e2e-s3-probe.yaml(测试专用,跑完删)。
+# 真项目 algorithm_practice;probe 模板 tools/script/e2e-s3-probe.yaml(测试专用,跑完删)。
 set -uo pipefail
 SCEN=s3
 source "$(dirname "${BASH_SOURCE[0]}")/../lib/journey-common.sh" "$@"
 
 SLUG="algorithm_practice"
-WF_DIR="$REPO/workflows"
+WF_DIR="$REPO/tools/script"
 CRON_SCRIPT_NAME="e2e-s3-cron-probe.sh"
 CRON_SCRIPT_PATH="$REPO/hermes-home/scripts/$CRON_SCRIPT_NAME"
 CRON_JOB_NAME="e2e-s3-probe-$(date +%s)"
@@ -16,7 +16,7 @@ cards_titled() { mcp recall_board "{\"view\":\"list\",\"project\":\"$SLUG\"}" | 
 
 # ── S3_SRC_MANUAL:手动 instantiate(真实姿势=agent 容器内跑;hermes_cli 容器 only)──
 if want S3_SRC_MANUAL; then
-  out="$(cd "$REPO" && docker compose exec -T hermes-agent python3 /one-creator/workflows/scripts/workflow.py instantiate /one-creator/workflows/e2e-s3-probe.yaml --board "$SLUG" --set note=manual --run-id "s3-manual-$(date +%s)" 2>&1)"
+  out="$(cd "$REPO" && docker compose exec -T hermes-agent python3 /one-creator/tools/script/workflow.py instantiate /one-creator/tools/script/e2e-s3-probe.yaml --board "$SLUG" --set note=manual --run-id "s3-manual-$(date +%s)" 2>&1)"
   printf '%s\n' "$out" > "$OUT/steps/S3_SRC_MANUAL.log"
   if grep -qi "manual" <<<"$(cards_titled)"; then rec S3_SRC_MANUAL pass "手动 instantiate 落卡:$(cards_titled | grep -i manual)"
   else rec S3_SRC_MANUAL fail "手动源未见落卡,见 S3_SRC_MANUAL.log"; fi
@@ -31,7 +31,7 @@ if want S3_SRC_CRON; then
 # F7 对策:stdout/stderr 自落盘到 hermes-home(宿主可读),不再依赖 cron 的 local 交付去向。
 {
   echo "== e2e-s3-cron run \$(date -Iseconds) =="
-  cd /one-creator/workflows && python3 scripts/workflow.py instantiate e2e-s3-probe.yaml --board $SLUG --set note=cron --run-id s3-cron-\$(date +%s)
+  cd /one-creator/tools/script && python3 workflow.py instantiate e2e-s3-probe.yaml --board $SLUG --set note=cron --run-id s3-cron-\$(date +%s)
   echo "exit=\$?"
 } >> /home/hermes/.hermes/scripts/e2e-s3-cron.out 2>&1
 cat /home/hermes/.hermes/scripts/e2e-s3-cron.out | tail -5
@@ -87,7 +87,7 @@ fi
 if want S3_CLEANUP; then
   rm -f "$WF_DIR/e2e-s3-probe.yaml" "$CRON_SCRIPT_PATH"
   # 只看本场景自己的产物(排除环境里预先存在的无关 untracked,如 idea_top3_to_lark.py)
-  leftover="$(cd "$REPO" && git status --porcelain workflows/ 2>/dev/null | grep -v idea_top3_to_lark || true)"
+  leftover="$(cd "$REPO" && git status --porcelain tools/script/ 2>/dev/null | grep -v idea_top3_to_lark || true)"
   crons_left="$(docker compose exec -T hermes-agent hermes cron list 2>&1 | grep -c "$CRON_JOB_NAME" || true)"
   if [ -z "$leftover" ] && [ "${crons_left:-0}" = 0 ]; then
     rec S3_CLEANUP pass "probe 模板/脚本已删,cron job 已清,git 零残留(板上 done 探针卡按设计保留)"

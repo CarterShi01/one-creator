@@ -1,11 +1,11 @@
 ---
 doc: design
-title: "Backlog Card 的输入源 — WorkItem 绑定 · 手侧规划 · Workflow · 显式写卡"
+title: "Backlog Card 的输入源 — WorkItem 绑定 · 手侧规划 · 显式写卡"
 status: current
-summary: "OC Card authority 只有 Storage work.unit 内 Backlog markdown；WorkItem root、手侧规划、Workflow 与显式写卡均经 Brain 的 Backlog 单写链，board_ref 与 work_ref 同构为 <project>/<unit>。"
+summary: "OC Card authority 只有 Storage work.unit 内 Backlog markdown；WorkItem root、手侧规划与显式写卡均经 Brain 的 Backlog 单写链，board_ref 与 work_ref 同构为 <project>/<unit>。Workflow 作为独立卡源已随 ADR 0116 退役。"
 canon: card-sources
-adrs: ["0113", "0112", "0110", "0020", "0019", "0004", "0081", "0089"]
-last_reconciled: "2026-08-12"
+adrs: ["0116", "0113", "0112", "0110", "0020", "0019", "0004", "0081", "0089"]
+last_reconciled: "2026-08-14"
 ---
 
 # Backlog Card 的输入源
@@ -23,7 +23,7 @@ WorkItem 与 Card 都不是每句对话的副作用：
 | 单人、当场、一气呵成 | 不建 WorkItem/Card，当前 Hand 直接完成 |
 | 跨时间、需共享 Context 或整体验收 | 建 WorkItem + Work Unit + root Card |
 | 跨 Role/Hand 或有依赖 | 在同一 Work Unit 写 Card DAG |
-| 周期/事件触发的可复用流程 | Workflow 先建 WorkItem，再写 Card DAG |
+| 周期/事件触发的可复用流程 | 与上同 —— 触发方式正交，不产生第四种卡源（ADR 0116） |
 
 Card 的协调成本换取异步、依赖、交接、租约与审计；同步小事上板是反模式。
 
@@ -50,10 +50,17 @@ Brain/Cockpit 当作 OC Card，也不构成回滚路径。
 |---|---|---|---|
 | WorkItem root saga | `WorkItemService.create_with_root` | 无需拆解,只建 root | ✅ 首写自动初始化 Backlog，marker 幂等绑定 |
 | 手侧结构化规划 | `/do` → `team_commit` → `plan_for_root` | 在场的 CC/Codex/Hermes Hand | ✅ 共享 Backlog graph writer |
-| Workflow/cron | `workflow.py instantiate` | 声明式 DAG template | ✅ 同一 writer + durable step marker |
 | 显式单卡/受控动作 | `kanban_create` 等 Brain facade | 人/调用用例 | ✅ Backlog |
 
-四条均只写 Backlog，不存在 Hermes fallback。
+三条均只写 Backlog，不存在 Hermes fallback。
+
+**曾有第四条「Workflow/cron | `workflow.py instantiate` | 声明式 DAG template」，已随
+[ADR 0116](../adr/0116-workflow-retired-into-team-skill-sedimentation.md) 退役** —— 它与手侧规划
+本就共享同一个 `create_graph()`，差别只在「规划者是谁」，本决策即取消「模板当规划者」这一物种。
+流程知识改以带编排块的 SKILL.md 形态沉淀进 team，由 coordinator 在运行时拆卡。
+
+> 唯一残留:`reflux_adapter` 仍借道 `tools/script/workflow.py` 建图(仅一份模板)。
+> 那是内部实现细节、不是第四种卡源;解耦挂在 [`docs/TODO.md`](../TODO.md)。
 
 ## 3. WorkItem root
 
@@ -80,20 +87,7 @@ WorkItem 编译从同一个 context unit 同时派生 `work://<project>/<unit>` 
 
 首次规划要求 root=Triage；追加规划保留 root 原有 dependencies，再加入全部新卡。终态 root 明确拒绝。
 
-## 5. Workflow 的目标形状
-
-Workflow Definition 是可复用 DAG 声明，不拥有运行状态。实例化应：
-
-1. 校验 inputs、Role/Skill、DAG 与 Project；
-2. 以稳定 request id 创建/复用 WorkItem + root；
-3. 把模板 step 编译成与手侧规划同一个 `create_graph()` 输入；
-4. 在 Card/WorkItem refs 记录 template/step provenance；
-5. 后续执行完全走相同 lease/run path。
-
-Workflow 已与手侧规划共享 Backlog writer。step marker 与 graph metadata 进入 Card body；全量 marker
-命中即幂等复用，部分命中则拒绝继续，避免重试制造第二张图。
-
-## 6. Assignee 与 Project 对齐
+## 5. Assignee 与 Project 对齐
 
 - assignee 的唯一判据源是 OC Team roster，经组装端口注入；不调用 Hermes 私有 roster 函数。
 - Project 从显式参数、MCP roots/`.oc/project` 解析为 project slug；Work Unit/board 是
@@ -101,17 +95,17 @@ Workflow 已与手侧规划共享 Backlog writer。step marker 与 graph metadat
 - 无效 Role、不可见 Project、终态 WorkItem、未绑定 root 一律在副作用前拒绝。
 - `planner_ref` 与 `created_by_ref` 分开：前者是谁拆图，后者是谁拥有这件活。
 
-## 7. 不变量
+## 6. 不变量
 
 1. OC Card 只有 Backlog markdown 一份 authority。
 2. 所有源头先建立 WorkItem/Project scope，再经 Brain 单写同一 graph writer。
 3. Hermes 原生卡不是 OC Card；不允许以兼容名义双写两套后端。
 4. 规划者可以替换，写图/校验/lease 机制不可分叉。
 5. Source 失败不得留下不可诊断的半图；失败位置和补偿结果必须可见。
-6. Storage 地址从 Catalog 注入，Hand/Workflow 不自拼 Work Unit。
-7. WorkItem root、planner、Workflow 与真实 Storage/Backlog CLI 接缝必须常驻测试。
+6. Storage 地址从 Catalog 注入，调用方不自拼 Work Unit。
+7. WorkItem root、planner 与真实 Storage/Backlog CLI 接缝必须常驻测试。
 
-## 8. 相邻章节
+## 7. 相邻章节
 
 | 主题 | Canon |
 |---|---|
