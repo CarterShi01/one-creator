@@ -1,16 +1,8 @@
-"""selftest_work_claim — S1:权威 claim 的并发/崩溃/迟到语义(2026-08-11)。
+"""Test work lease concurrent acquire, crash recovery, and late completion rejection.
 
-计划里 S1 写的是"scratchpad 窄 spike"。落成常驻选测而不是一次性脚本,理由:
-S3-2 之后 `acquire`/`verify` 是**真代码**,不是模拟 —— 一次性脚本验完就没了,
-而这几条正是 S4 换后端时最容易被无声改坏的语义。
-
-考的是 briefs §3.2 的 3/4/8 三条,考场从"供应商"换成 `oc.db`(选型档 §7.1):
-
-  3  两只手并发领同一张卡 → **只有一个**拿到
-  4  手崩溃后租约到期可被 reclaim;**原持有者迟到的 complete 被拒**
-  8  runner 走**同一** claim 契约,不是第二条路径
-
-不需要 hermes_cli,也不需要 backlog 二进制 —— 这一层只考定序,卡承载是 S4 的事。
+Verifies: (3) concurrent acquire yields exactly one winner;
+(4) expired lease can be reclaimed; late complete is rejected;
+(8) presentation and authority layers use same table (single source of truth).
 """
 import os
 import sys
@@ -32,16 +24,16 @@ def check(name, cond, detail=""):
 
 
 H1 = {"user": "u1", "hand": "cc-a"}
-H2 = {"user": "u1", "hand": "cc-b"}      # 同一个人的第二台机器
-H3 = {"user": "u2", "hand": "cc-a"}      # 另一个人,机器名故意与 H1 相同
+H2 = {"user": "u1", "hand": "cc-b"}      # Same user, different hand
+H3 = {"user": "u2", "hand": "cc-a"}      # Different user, same hand name
 
 
 def main():
     tmp = tempfile.mkdtemp(prefix="oc-claim-")
     os.environ["OC_LEASE_DB"] = os.path.join(tmp, "oc.db")
 
-    # ── 3:并发领取,只有一个拿到 ──────────────────────────────────────────────
-    # 真起线程 + barrier,不是顺序调两次 —— 顺序调用永远"通过",证明不了 BEGIN IMMEDIATE。
+    # Test 3: Concurrent acquire yields exactly one winner (not sequential).
+    # Use threads + barrier to verify BEGIN IMMEDIATE locking semantics.
     winners, lock, barrier = [], threading.Lock(), threading.Barrier(8)
 
     def race(i):
