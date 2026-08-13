@@ -62,6 +62,7 @@
 | B2 | `project-learner-review-weekly` | project-learner | `portfolio-sentinel-review` | 三段哨兵(传感→判断→只在 high 时出声)。**★静默是默认★** 这条设计理由必须原样保留 |
 | B3 | `team-builder-checkup-weekly` | team-builder | `team-formation-checkup` | prompt 最长(2595 字),真流程知识最多。盘现状→多维诊断→综合开方,只产建议不自改 |
 | B4 | `oc-content-intel` | researcher | `external-material-appraisal` | 读取→甄别→产出对 OC 的可借鉴评估。唯一 `event` 触发的流(飞书转发素材) |
+| B5 | `cross-validate` | qa | `cross-validation-review` | **原 C3 裁定下来的**:qa 起两个独立 subagent 分看正确性/安全性,自己汇总分歧 |
 
 **B2 的注意事项**:它大量引用 `project-learner` 的 SOUL(「按你 SOUL 里的诊断流程第二、三步做」)。
 迁移时保留这种引用关系,不要把 SOUL 内容复制进 skill —— 那会造成两处真相。
@@ -74,20 +75,22 @@
 |---|---|---|---|---|
 | C1 | `github-trending-weekly` | researcher ×2 + content-writer | `trending-scan-and-archive` | 前两步同角色**合并**,剩 researcher → content-writer 两步 |
 | C2 | `weekly-competitor-research` | researcher / content-writer / marketing-lead / social-media | `competitor-intel-cycle` | 4 角色线性链。原 `gate: human` **改写成 `work_ask`** |
-| C3 | `cross-validate` | code-reviewer / security / qa | `cross-validation-review` | 扇入。**见下方判断点** |
 | C4 | `oc-self-evolution-weekly` | researcher ×2 / dev / oc-revolution | `oc-self-evolution-scan` | 双路 scout 扇出 → deep_read → intel → evolve |
 
-### ⚠️ 判断点:C3 该用编排块还是 subagent?
+> **C3 `cross-validate` 已裁定走 subagent,移入 B 类(见 B5)。** 2026-08-14 创始人采纳。
 
-`cross-validate` 要的是**两个 reviewer 互不污染**。两条路:
+### 已裁:cross-validate 用卡内 subagent,不用编排块
 
-| | 编排块(两张兄弟卡) | 卡内 subagent |
+`cross-validate` 要的是**两个 reviewer 互不污染**。
+
+| | 编排块(两张兄弟卡) | **卡内 subagent(选)** |
 |---|---|---|
 | 独立性 | 靠不同 Hand 拉取;同 Role 顺序执行会被锚定 | **上下文硬隔离** |
 | 延迟 | 有卡调度延迟 | 无 |
 | 依据 | 现状照搬 | ADR 0019「卡=隔膜」:手内部可任意 fan-out |
 
-**倾向 subagent**(则 C3 降为 B 类,不写编排块)。**需要你定。**
+据此 `cross-validation-review` 写成**单角色 skill**:由 qa 起两个独立 subagent
+分别看正确性与安全性,自己汇总分歧。它不再需要跨 Role,也就不需要编排块。
 
 ---
 
