@@ -84,7 +84,8 @@
 **产物:**`team/team-ops/methodology/orchestration-schema.md`
 
 内容要求:
-1. 保留字段仅 `tasks[]`(`id` / `role` / `prompt` / `parents` / `skills` / `gate`)与 `inputs` / `defaults`。
+1. 保留字段仅 `tasks[]`(`id` / `role` / `prompt` / `parents` / `skills`)与 `inputs`。
+   `gate` 与 `defaults` 一并剥掉(实施期修正,见 ADR 0116 决策 ③ 的补注)。
 2. 显式说明**剥掉了什么以及为什么**:`project_ref` / `goal_refs` / `success_criteria` /
    `constraints` / `automation` / `trigger` / `coordinator_role` 分别属于触发上下文、WorkItem、组队结果。
 3. 与 [`patterns.md`](../../team/team-ops/methodology/patterns.md) 的 6 模式建立映射:

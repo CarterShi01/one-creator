@@ -98,10 +98,15 @@ supersedes: ["0019", "0054"]
 与 `learn.md` 已引用的"官方 skill-creator 最佳实践"并列。它补上 `patterns.md` 缺的那一半:
 后者说 6 个协作模式**是什么**,前者说**怎么写成可校验的结构**。
 
-保留字段仅 `tasks[]`(`id/role/prompt/parents/skills/gate`)与 `inputs/defaults`。
+保留字段仅 `tasks[]`(`id/role/prompt/parents/skills`)与 `inputs`。
 剥掉 `project_ref`/`goal_refs`/`success_criteria`/`constraints`/`automation`/`trigger`/`coordinator_role` ——
 这些分别属于触发上下文、WorkItem 与组队结果,**本就不是流程知识**,是 workflow 兼职做 WorkItem 创建
 留下的跨域污染。
+
+**`gate` 一并剥掉**(实施期修正:本 ADR 初稿把它列进保留字段,与上文"人闸是落后子集"自相矛盾)。
+需要人参与的步骤改在 `prompt` 里写明用 `work_ask` 提问 —— 它能带选项、能自由文本、
+能在 live run 死掉之后从另一个面回答,且守住 `pending.py` 的"待人项唯一格式与唯一状态机"。
+编排块自带人闸等于开第二套。`defaults` 随 `workspace` 一并退役(它原本只用来给 step 设默认 workspace)。
 
 **④ Card 输入源四条减为三条。** 删掉"Workflow/cron | `workflow.py instantiate` | 声明式 DAG template"
 那一行。第 2 源 `/do → team_commit → plan_for_root` 与第 1/4 源不动 —— 二三两源本来就共享

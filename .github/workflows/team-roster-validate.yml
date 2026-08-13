@@ -53,6 +53,10 @@ jobs:
         run: python3 team/team-ops/recommend/resource_pk.py --selftest
       - name: gateway 收窄 config selftest(per-profile leaf 子集路由,E3/ADR 0047)
         run: python3 external/gateway/agentgateway/gen-gateway-config.py --selftest
+      - name: 编排块 selftest(SKILL.md tasks[] 的规则红绿例,ADR 0116)
+        run: python3 team/team-ops/validate_orchestration.py --selftest
+      - name: 编排块引用闸(skill 里的 role/skills↔roster 漂移即红,ADR 0116)
+        run: python3 team/team-ops/validate_orchestration.py
       - name: as-code 一致性闸(--regen 全量比对 .gen)
         run: python3 team/materialize/model/validate_roster.py --regen
       - name: 设计文档↔现实一致闸(防已删件漂移,ADR 0036)
