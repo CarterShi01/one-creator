@@ -56,10 +56,12 @@ test("Card 动作先 preview；stale complete 单次提交且不自动重试", a
   await page.goto("/?v=run&run=one-creator%2Fwi_fixture_projection-cockpit%3A312");
   await page.getByRole("button", { name: "查看 Card 详情:dumper 接 usage 探头" }).click();
   const dialog = page.getByRole("dialog", { name: "dumper 接 usage 探头" });
-  await expect(dialog.getByRole("button", { name: "预览评论" })).toBeVisible();
+  await expect(dialog.getByRole("button", { name: "预览评论" })).toHaveCount(0);
   await expect(dialog.getByRole("button", { name: "预览完成" })).toBeVisible();
   await expect(dialog.getByRole("button", { name: "预览阻塞" })).toBeVisible();
-  await expect(dialog.getByRole("button", { name: "预览取消" })).toBeVisible();
+  await expect(dialog.getByRole("button", { name: "预览作废" })).toBeDisabled();
+  await dialog.getByLabel("阻塞 / 作废原因").fill("目标已撤销");
+  await expect(dialog.getByRole("button", { name: "预览作废" })).toBeEnabled();
 
   await dialog.getByLabel("完成结果").fill("完成并通过验收");
   await dialog.getByRole("button", { name: "预览完成" }).click();

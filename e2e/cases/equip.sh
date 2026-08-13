@@ -115,7 +115,7 @@ tc_EQ09() {
   local brain_cmd="$REPO_DIR/team/core/commands/brain.md"
   local team_cmd="$REPO_DIR/team/core/commands/team.md"
   local work_cmd="$REPO_DIR/team/core/commands/work.md"
-  local res="$REPO_DIR/team/core/resources.yaml"
+  local res="$REPO_DIR/team/core/catalog.yaml"
   [ -f "$do_cmd" ] || miss="$miss core/commands/do.md"
   [ -f "$brain_cmd" ] || miss="$miss core/commands/brain.md"
   [ -f "$team_cmd" ] || miss="$miss core/commands/team.md"
@@ -123,8 +123,8 @@ tc_EQ09() {
   grep -qiE '装备|能力' "$do_cmd" 2>/dev/null || miss="$miss do.md:equip-folded"
   grep -qiE '不要.*子命令|同一条流程|不再要求用户背子命令' "$brain_cmd" 2>/dev/null \
     || miss="$miss brain.md:equip-guidance"
-  grep -q "name: team" "$res" 2>/dev/null || miss="$miss resources.yaml:team(command)"
-  grep -q "name: work" "$res" 2>/dev/null || miss="$miss resources.yaml:work(command)"
+  grep -q "name: team" "$res" 2>/dev/null || miss="$miss catalog.yaml:team(command)"
+  grep -q "name: work" "$res" 2>/dev/null || miss="$miss catalog.yaml:work(command)"
   # 顶层 /equip 不应作为用户命令面继续存在;恢复的 /team 不能重新教学旧装备子命令。
   [ ! -f "$REPO_DIR/team/core/commands/equip.md" ] || miss="$miss core/commands/equip.md-未删"
   grep -q "/team equip" "$REPO_DIR/team/core/commands/team.md" 2>/dev/null && miss="$miss team.md:恢复了/team-equip"
@@ -189,7 +189,7 @@ PY
 
 # ════════ ADR 0036 team substrate 重构(resources registry / manifest IR / projector / ruler)════════
 
-CASE EQ12 equip auto "统一资源注册表:resources.yaml 单一真相源 + 派生访问器保真 + 3 legacy 文件已删"
+CASE EQ12 equip auto "统一能力目录:catalog.yaml 单一真相源 + 派生访问器保真 + 3 legacy 文件已删"
 tc_EQ12() {
   local out; out="$( cd "$REPO_DIR" && python3 - <<'PY' 2>&1
 import sys, os; sys.path.insert(0,"team/materialize/model");sys.path.insert(0,"team/materialize/compile");sys.path.insert(0,"team/materialize/model"); import roster_resolver as rres
@@ -206,7 +206,7 @@ for f in ("team/tools.yaml","team/capability-descriptions.yaml","team/bridge/plu
 print("OK" if ok else "FAIL: "+"; ".join(msg))
 PY
 )"
-  if printf '%s' "$out" | grep -q "^OK"; then case_pass "resources.yaml 真相源 + 访问器保真 + legacy 3 文件已删"
+  if printf '%s' "$out" | grep -q "^OK"; then case_pass "catalog.yaml 真相源 + 访问器保真 + legacy 3 文件已删"
   else case_fail "$out"; fi
 }
 
@@ -256,7 +256,8 @@ for f in ("AGENTS.md","ruler.toml"):
     if not os.path.isfile(os.path.join(rd,f)): ok=False; msg.append(f"缺 .ruler/{f}")
 if ns and not os.path.isdir(os.path.join(rd,"skills")): ok=False; msg.append("缺 skills/")
 # self 后端 hermes → project 返回 0;codex ruler 后端 → 0(在场)/2(降级)
-if P.project(mf.manifest_for_scope(project="notebook-manager",hand="none"),"hermes")!=0: ok=False; msg.append("hermes self 应0")
+# hand 必须显式声明(ADR 0113 收尾:engine_for_hand 不再把 none 隐式映射到 hermes)
+if P.project(mf.manifest_for_scope(project="notebook-manager",hand="hermes"),"hermes")!=0: ok=False; msg.append("hermes self 应0")
 if P.project(m,"codex") not in (0,2): ok=False; msg.append("codex 应0/2")
 print("OK" if ok else "FAIL: "+"; ".join(msg))
 PY

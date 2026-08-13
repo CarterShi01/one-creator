@@ -1,32 +1,28 @@
 import { defineConfig, devices } from "@playwright/test";
 
-const browser = process.env.CI
-  ? { ...devices["Desktop Chrome"] }
-  : { ...devices["Desktop Edge"], channel: "msedge" as const };
+const useSystemEdge = !process.env.CI && process.platform === "win32";
+const browser = useSystemEdge
+  ? { ...devices["Desktop Edge"], channel: "msedge" as const }
+  : { ...devices["Desktop Chrome"] };
 
 /**
- * The visual/layout regression gate.
+ * 视觉/布局回归门禁(P3)。
  *
- * This comes last but is not low priority: the severe "left rail covers
- * the whole deck" bug was never a CSS mistake, it was that nobody had ever
- * opened the page at that specific width. Every value in the stylesheet
- * carries a multi-line comment explaining why it's set that way — plenty
- * of reasoning, zero verification. Breakpoint regressions are exactly the
- * kind of bug that's invisible in daily use and catastrophic the one time
- * it's seen: nobody deliberately drags their window narrow every day, so a
- * machine has to do it for you, every time.
+ * ## 为什么这件事排在最后但优先级不低
+ * P0 那个"左栏盖住整个甲板"的 bug,不是写错了 CSS,是**没人在 979px 打开过页面**。
+ * index.css 里每个数值都配了三行注释解释为什么是这个值 —— 论证很足,验证是零。
+ * 断点降级这种东西恰恰是"平时看不见、一看见就是全坏"的:
+ * 谁都不会每天故意把窗口拖窄,所以它必须由机器每次替你拖一遍。
  *
- * Uses the system's installed browser rather than a downloaded one to skip
- * a large download on a local development machine where that browser is
- * guaranteed to already exist. If CI lacks it, switch back to a downloaded
- * browser there and add a download step — but there's no reason to pay
- * that cost locally just to satisfy a CI assumption.
+ * ## 为什么用系统 Edge 而不是 `playwright install`
+ * Windows 本地用系统 Edge，Linux/macOS 与 CI 用 Playwright Chromium。不能把
+ * “非 CI”当成“Windows”——那会在 Linux 开发机上硬找 `/opt/microsoft/msedge`，
+ * 让整套测试在 4ms 内假失败。
  *
- * Determinism: runs against the fixture rather than depending on whether
- * the bus or private side is alive; screenshots mask the status chip and
- * trend line, since both carry text that drifts with time like a relative
- * timestamp — without masking them, the gate would fail every single day,
- * and a gate that's always red is the same as no gate at all.
+ * ## 确定性
+ * · `VITE_OC_OFFLINE=1`:走 fixture,不依赖 bus / 私域是否活着;
+ * · 截图时 mask 掉状态芯片与趋势线 —— 它们含"19 小时前"这种随时间漂的文本,
+ *   不 mask 的话每天都会红,而每天都红的门禁等于没有门禁。
  */
 export default defineConfig({
   testDir: "./e2e",
@@ -42,33 +38,27 @@ export default defineConfig({
 
   use: {
     baseURL: "http://127.0.0.1:5199",
-    // trace only on failure — keeping it always on would pile up hundreds
-    // of MB from a single local run
+    // 失败才留痕:平时留 trace 会让本地跑一次就攒出几百 MB
     trace: "retain-on-failure",
     screenshot: "only-on-failure",
   },
 
   projects: [
     {
-      name: process.env.CI ? "chromium" : "edge",
+      name: useSystemEdge ? "edge" : "chromium",
       use: browser,
     },
   ],
 
   webServer: {
-    // a dedicated port avoids colliding with a developer's own dev server
-    // already running on a common port; the explicit host bind is
-    // required — the dev server defaults to binding "localhost", which on
-    // Windows often resolves to the IPv6 loopback first, so probing the
-    // IPv4 loopback would never see it come up, timing out after 60s with
-    // a "webServer failed to start" error that gives no hint it was
-    // actually a dual-stack mismatch
+    // ① 单独的端口,免得跟开发者手里正开着的 5201 撞车;
+    // ② `--host 127.0.0.1` 是必需的:Vite 默认绑 `localhost`,而 Windows 上
+    //    localhost 常先解成 ::1 —— Playwright 去探 127.0.0.1 就一直探不活,超时 60s 后才报错,
+    //    而报的是"webServer 启动超时",完全看不出是双栈问题。
     command: "npm run dev:vite -- --port 5199 --strictPort --host 127.0.0.1",
     url: "http://127.0.0.1:5199",
-    // this port is reserved for automation. Reusing a port already bound by
-    // another worktree's stale dev server would silently test the wrong
-    // tree — the most dangerous kind of false signal — so an occupied port
-    // fails explicitly instead
+    // 5199 是自动化专用端口。复用会把另一个 worktree 的旧 Vite 当成当前代码，
+    // 产生“测试通过/失败但测的不是本树”这种最危险的假反馈；占用就显式失败。
     reuseExistingServer: false,
     timeout: 60_000,
     env: { VITE_OC_OFFLINE: "1" },
@@ -76,11 +66,9 @@ export default defineConfig({
 
   expect: {
     toHaveScreenshot: {
-      // anti-aliasing and minor font differences guarantee some pixel
-      // variance across machines; too strict a threshold turns the gate
-      // into a noise source, too loose lets real regressions through. This
-      // value catches a whole panel being misaligned while tolerating a
-      // single character's anti-aliasing difference
+      // 抗锯齿与字体微差在不同机器上必然有几十个像素的出入;
+      // 阈值太严会让门禁变成噪声源,太松则漏掉真实回归。0.2% 是能抓住"一块面板错位"、
+      // 又容得下"一个字的抗锯齿不同"的位置。
       maxDiffPixelRatio: 0.002,
     },
   },

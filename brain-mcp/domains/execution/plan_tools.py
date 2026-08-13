@@ -81,6 +81,11 @@ composition layer wires this to the team domain."""
     _ROSTER_ROLE_NAMES = role_names
 
 
+def _listed_workitems(listed):
+    """Normalize WorkItemStore.list's envelope while tolerating legacy test adapters."""
+    return listed.get("items", []) if isinstance(listed, dict) else (listed or [])
+
+
 def _load_cfg(cfg=None):
     # reads the config file directly rather than importing an internal
     # config-loading symbol — reading yaml directly is enough, matching
@@ -120,7 +125,11 @@ def _record_planner(board, planner_ref):
         parts = str(board).split("/", 1)
         if len(parts) != 2 or not all(parts):
             return {"recorded": False, "reason": "board 不是 <project>/<unit>"}
-        candidates = [item for item in service.store.list("project://%s" % parts[0])
+        listed = service.store.list("project://%s" % parts[0])
+        # WorkItemStore.list() 自 ADR 0097 起返回 `{items, errors}` 包装；这里仍按旧的
+        # 裸 list 迭代，会依次拿到字符串键 `items` / `errors`，随后 `.get()` 崩掉。
+        # 接受旧 list 只为测试端口/老适配器兼容，生产以 envelope 为准。
+        candidates = [item for item in _listed_workitems(listed)
                       if (item.get("runtime") or {}).get("board_ref") == "kanban://%s" % board]
         if len(candidates) != 1:
             return {"recorded": False,

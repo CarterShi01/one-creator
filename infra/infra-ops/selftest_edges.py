@@ -104,8 +104,22 @@ def main():
         api._declared_paths("a.py + b.json") == ["a.py", "b.json"],
         api._declared_paths("a.py + b.json"))
     chk("空值给空列表", api._declared_paths(None) == [])
+    chk("typed authority URI 不伪装成 repo file",
+        api._declared_target("storage://provider.hermes.home/cron/jobs.json")
+        == "storage://provider.hermes.home/cron/jobs.json")
+    chk("缺席的 gitignored 目录仍识别为 gitignored",
+        api._is_gitignored("notebook"))
 
-    print("── ⑦ findings 只读且可解释 ───────────────────────────────")
+    print("── ⑦ bridge 端口解析 ─────────────────────────────────────")
+    component_names = _component_names()
+    chk("Dify 2280 落到 l3-bridge",
+        api._resolve_backing("http://172.18.0.1:2280/mcp", component_names)[0]
+        == "infra://l3-bridge")
+    chk("Top3 8100 落到 l3-bridge-top3",
+        api._resolve_backing("http://172.18.0.1:8100/mcp", component_names)[0]
+        == "infra://l3-bridge-top3")
+
+    print("── ⑧ findings 只读且可解释 ───────────────────────────────")
     findings = api.graph_findings()
     chk("graph_findings() 跑得出来(不需要 jsonschema)", isinstance(findings, list))
     for line in findings:

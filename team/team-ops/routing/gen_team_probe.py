@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Generate a LARGE casual-phrasing probe set labeled with OUR 23 roster roles (ADR: scale the
+"""Generate a LARGE casual-phrasing probe set labeled with the current roster roles (ADR: scale the
 team eval past hand-written 20). For each real role, the brain model writes N colloquial, jargon-free
 'founder just dumped a thought' tasks that should route to that role. Output: probe-200.csv.
 

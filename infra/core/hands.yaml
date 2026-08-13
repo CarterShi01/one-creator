@@ -30,6 +30,21 @@ hands:
     presence: active
     capacity: {max_active: 1}
 
+  - name: codex-core
+    title: Codex on Core Host
+    description: 核心 Ubuntu 节点上的 Codex 非交互执行席位；复用该宿主自己的官方登录态，由独立 Runner Node 消费自动卡。
+    engine: codex
+    machine_ref: machine://core-host
+    status: active
+    modes: [interactive, headless]
+    area: hands
+    declared_in: runner/service/oc-run@.service
+    critical: false
+    doctor: {check: "cmd:codex login status"}
+    recovery: {how: "在核心宿主重新执行官方 Codex 登录，再重启 oc-run@codex", data: "本机 CODEX_HOME 登录态"}
+    presence: active
+    capacity: {max_active: 1}
+
   - name: codex-windows-dev
     title: Codex on Local Windows Development Machine
     description: 本地非暴露 Windows 开发机上的 Codex 执行席位，拥有开发仓库写权限。

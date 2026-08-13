@@ -18,12 +18,17 @@ cd "$(dirname "${BASH_SOURCE[0]}")/../.."
 echo "[up] 0/3 applying tracked hermes patches to vendor/ ..."
 for p in infra/build/patches/*.patch; do
   [ -e "$p" ] || continue
-  if git apply --reverse --check "$p" 2>/dev/null; then
+  # `--unidiff-zero` also accepts patches whose only surrounding blank
+  # context was normalized to -/+ lines so the tracked .patch itself stays
+  # free of trailing whitespace.  Ordinary contextual patches retain their
+  # normal safety checks.
+  if git apply --unidiff-zero --directory=vendor/hermes-agent --reverse --check "$p" 2>/dev/null; then
     echo "  already applied: $p"
-  elif git apply "$p" 2>/dev/null; then
+  elif git apply --unidiff-zero --directory=vendor/hermes-agent "$p" 2>/dev/null; then
     echo "  applied: $p"
   else
-    echo "  ⚠ $p neither applies nor is already applied (vendor drift?) — skipping" >&2
+    echo "  ERROR: $p neither applies nor is already applied (vendor drift?)" >&2
+    exit 1
   fi
 done
 

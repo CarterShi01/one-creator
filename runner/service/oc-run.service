@@ -1,0 +1,27 @@
+# oc-run.service — `oc run` 的 systemd user unit(ADR 0094 / brief §7)。
+# 由 `oc run install` 落到 ~/.config/systemd/user/oc-run.service,不用手改。
+#
+# 装了不等于开了:两道合取(ADR 0094)——这条 unit 无条件装、无条件 enable,
+# 真正决定动不动的是 ~/.oc/runner.yaml 的 enabled(默认 false)。unit 跑起来但
+# enabled:false 时,`oc run start` 会打一行日志说明未启用,然后正常退出(exit 0),
+# systemd 按 Restart=on-failure 不会重跑一个正常退出的进程。
+
+[Unit]
+Description=OC run —— 手侧 pull runner(ADR 0094;Brain/Backlog 领卡 → ACP Driver 执行 → 回写)
+Documentation=https://github.com/oc/one-creator/blob/master/docs/adr/0094-runner-acp-first-kanban-glue.md
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=simple
+EnvironmentFile=-%h/.oc/runner.env
+ExecStart=/usr/bin/env python3 %h/.oc/runner/oc_runner.py start
+Restart=on-failure
+RestartSec=30
+TimeoutStopSec=45
+KillMode=control-group
+StandardOutput=journal
+StandardError=journal
+
+[Install]
+WantedBy=default.target

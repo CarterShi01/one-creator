@@ -1,346 +1,273 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import type {
   AgentApprovalChoice,
-  AgentEvent,
   AgentMessageMode,
-  AgentRunStatus,
+  AgentRun,
+  AgentRunStartRequest,
   AgentStreamFrame,
 } from "../../../contract/agent";
-import { AGENT_TERMINAL_STATUS } from "../../../contract/agent";
 import {
   agentEventsUrl,
   approveAgentRun,
   cancelAgentRun,
   clarifyAgentRun,
+  fetchAgentRun,
   messageAgentRun,
   startAgentRun,
 } from "../api";
+import {
+  emptyAgentTurn,
+  isTerminal,
+  reduceEvent,
+  type AgentTurnState,
+} from "./runState";
+
+export type AgentConnection = "idle" | "connecting" | "open" | "reconnecting" | "closed";
+export type AgentControl = "cancel" | "approval" | "clarify" | "message";
 
 /**
- * The frontend state machine for one agent run, folding an upstream event
- * stream into a renderable turn.
+ * 一次 Agent run 的浏览器控制器。
  *
- * Design stance: events are the truth and this only folds them — no
- * cached "what I think the state is," everything is derived from events;
- * delivery is at-least-once, deduplicated by seq (once in the panel,
- * again here); a disconnect resumes from a cursor rather than replaying
- * from scratch, which would double the body; and a relay failure is not
- * the same as a run failure — the four failure kinds are reported
- * separately, never collapsed into one generic error.
+ * 事件是真相；本地状态只由 replay 折叠。浏览器断线时以最后 cursor 重开，而不是把 transport
+ * error 当 run terminal。approval/clarify 只在服务端确认成功后才清卡，因此失败可以原地重试。
  */
-
-export interface ToolCard {
-  id: string;
-  name: string;
-  status: "running" | "done" | "failed";
-  args?: string;
-  output?: string;
-}
-
-export interface ApprovalAsk {
-  id: string;
-  summary: string;
-  choices: AgentApprovalChoice[];
-}
-
-export interface ClarifyAsk {
-  id: string;
-  question: string;
-}
-
-export interface AgentTurnState {
-  runId: string | null;
-  status: AgentRunStatus;
-  /** Accumulated token deltas. */
-  text: string;
-  reasoning: string;
-  progress: string | null;
-  tools: ToolCard[];
-  approval: ApprovalAsk | null;
-  clarify: ClarifyAsk | null;
-  /** The run itself failing, carrying the safe message from an upstream
-  error event. */
-  error: string | null;
-  /** A relay failure — unconfigured, missing key, or unreachable. A
-  different thing from a run error. */
-  relayError: { code: string; message: string } | null;
-  unknownEvents: number;
-}
-
-const EMPTY: AgentTurnState = {
-  runId: null, status: "queued", text: "", reasoning: "", progress: null,
-  tools: [], approval: null, clarify: null, error: null, relayError: null, unknownEvents: 0,
-};
-
-/**
- * Extracts a text delta from a payload.
- *
- * Deliberately accepts multiple key names: the upstream RFC specifies only
- * "delta text" without pinning down the exact field, and this path has
- * never yet run against a real gateway. Better to recognize a few extra
- * keys than to guess wrong on one field name and blank the whole stream —
- * that kind of failure is extremely hard to diagnose in production.
- */
-function textOf(payload: Record<string, unknown>): string {
-  for (const key of ["delta", "text", "content", "message", "output"]) {
-    const value = payload[key];
-    if (typeof value === "string") return value;
-  }
-  return "";
-}
-
-function idOf(payload: Record<string, unknown>, ...keys: string[]): string {
-  for (const key of keys) {
-    const value = payload[key];
-    if (typeof value === "string" && value) return value;
-  }
-  return "";
-}
-
-/** Folds one event into state. A pure function, easy to test and easy to
- rebuild during replay. */
-export function reduceEvent(state: AgentTurnState, event: AgentEvent): AgentTurnState {
-  const payload = event.payload ?? {};
-  if (event.unknown) return { ...state, unknownEvents: state.unknownEvents + 1 };
-
-  switch (event.type) {
-    // the deployed gateway's own name for a token delta, observed in
-    // testing. Both vocabularies are recognized, the same decision made on
-    // the private side's known-types set — no third vocabulary invented here
-    case "token.delta":
-    case "message.delta":
-      return { ...state, text: state.text + textOf(payload) };
-    case "reasoning.delta":
-      return { ...state, reasoning: state.reasoning + textOf(payload) };
-    // this event carries the whole segment, not a delta, so it's assigned
-    // rather than appended — appending would double the same reasoning on
-    // replay, since delivery is only guaranteed at-least-once
-    case "reasoning.done":
-    case "reasoning.available":
-      return { ...state, reasoning: textOf(payload) || state.reasoning };
-    case "progress":
-      return { ...state, progress: textOf(payload) || state.progress };
-    case "run.started":
-    case "status": {
-      const next = typeof payload.status === "string" ? payload.status as AgentRunStatus : state.status;
-      return { ...state, status: next };
-    }
-    case "tool.started": {
-      const id = idOf(payload, "tool_call_id", "id") || `tool-${state.tools.length}`;
-      const card: ToolCard = {
-        id,
-        name: idOf(payload, "name", "tool") || "tool",
-        status: "running",
-        args: typeof payload.arguments === "string" ? payload.arguments : undefined,
-      };
-      return { ...state, tools: [...state.tools, card] };
-    }
-    case "tool.updated":
-    case "tool.done":
-    case "tool.completed": {
-      const name = idOf(payload, "name", "tool") || "tool";
-      const rawId = idOf(payload, "tool_call_id", "id");
-      const id = rawId
-        || state.tools.find((card) => card.status === "running" && card.name === name)?.id
-        || name
-        || `tool-${state.tools.length}`;
-      const done = event.type === "tool.done" || event.type === "tool.completed";
-      const failed = done && (payload.error === true || payload.status === "error");
-      const existing = state.tools.some((card) => card.id === id);
-      if (!existing) {
-        return {
-          ...state,
-          tools: [...state.tools, {
-            id,
-            name,
-            status: done ? (failed ? "failed" : "done") : "running",
-            output: textOf(payload) || undefined,
-          }],
-        };
-      }
-      return {
-        ...state,
-        tools: state.tools.map((card) => card.id !== id ? card : {
-          ...card,
-          status: done ? (failed ? "failed" : "done") : "running",
-          output: (card.output ?? "") + textOf(payload),
-        }),
-      };
-    }
-    case "approval.requested": {
-      const choices = Array.isArray(payload.choices)
-        ? payload.choices.filter((c): c is AgentApprovalChoice =>
-            c === "once" || c === "session" || c === "deny")
-        : [];
-      return {
-        ...state,
-        status: "awaiting_approval",
-        approval: {
-          id: idOf(payload, "approval_id", "id"),
-          summary: idOf(payload, "summary", "command", "description") || "该动作需要你批准",
-          // upstream may send an always-approve option, already stripped on
-          // both the panel and the private side; this is a third layer of
-          // defense
-          choices: choices.length ? choices : ["once", "session", "deny"],
-        },
-      };
-    }
-    case "approval.resolved":
-      return { ...state, approval: null, status: "running" };
-    case "clarify.requested":
-      return {
-        ...state,
-        status: "awaiting_clarify",
-        clarify: {
-          id: idOf(payload, "clarify_id", "id"),
-          question: idOf(payload, "question", "prompt", "text") || "后台需要你补充一句",
-        },
-      };
-    case "clarify.resolved":
-      return { ...state, clarify: null, status: "running" };
-    case "error":
-    case "run.failed":
-      return {
-        ...state,
-        status: "failed",
-        error: idOf(payload, "safe_message", "message", "error") || "后台运行失败",
-      };
-    case "done":
-    case "run.completed":
-      return {
-        ...state,
-        // the completion event's output field carries the whole turn's text,
-        // used as a fallback only when the body is still empty — normally
-        // the text has already been assembled from deltas, and using this
-        // too would double it. This path exists for a gateway that only
-        // sends a final frame with no deltas at all, where skipping the
-        // fallback would blank the screen
-        text: state.text || textOf({ text: payload.output }),
-        status: typeof payload.status === "string" ? payload.status as AgentRunStatus : "completed",
-      };
-    case "run.cancelled":
-    case "run.canceled":
-      return { ...state, status: "cancelled" };
-    // this is the private side's fallback wrapper for a frame it could not
-    // parse. It is in the known-types set, so it is never marked unknown,
-    // and silently falling into a default branch here would recreate the
-    // same "looks fine but isn't" blindness — counted into a visible counter instead
-    case "message.raw":
-      return { ...state, unknownEvents: state.unknownEvents + 1 };
-    default:
-      return state;
-  }
-}
-
-export function isTerminal(status: AgentRunStatus): boolean {
-  return (AGENT_TERMINAL_STATUS as readonly string[]).includes(status);
-}
-
 export function useAgentRun() {
-  const [state, setState] = useState<AgentTurnState>(EMPTY);
+  const [state, setState] = useState<AgentTurnState>(() => emptyAgentTurn());
   const [busy, setBusy] = useState(false);
+  const [connection, setConnection] = useState<AgentConnection>("idle");
+  const [controlBusy, setControlBusy] = useState<AgentControl | null>(null);
+  const [controlError, setControlError] = useState<string | null>(null);
   const sourceRef = useRef<EventSource | null>(null);
+  const reconnectTimerRef = useRef<number | null>(null);
   const cursorRef = useRef<string | null>(null);
   const seenRef = useRef<Set<number>>(new Set());
+  const activeRunRef = useRef<string | null>(null);
+  const terminalRef = useRef(false);
+  const listenRef = useRef<(runId: string, reconnect?: boolean) => void>(() => undefined);
 
-  const close = useCallback(() => {
+  const closeSource = useCallback(() => {
     sourceRef.current?.close();
     sourceRef.current = null;
   }, []);
 
-  useEffect(() => close, [close]);
+  const stopListening = useCallback(() => {
+    closeSource();
+    if (reconnectTimerRef.current != null) {
+      window.clearTimeout(reconnectTimerRef.current);
+      reconnectTimerRef.current = null;
+    }
+  }, [closeSource]);
 
-  const listen = useCallback((runId: string) => {
-    close();
+  useEffect(() => stopListening, [stopListening]);
+
+  const listen = useCallback((runId: string, reconnect = false) => {
+    if (activeRunRef.current !== runId || terminalRef.current) return;
+    closeSource();
+    setConnection(reconnect ? "reconnecting" : "connecting");
     const source = new EventSource(agentEventsUrl(runId, cursorRef.current));
     sourceRef.current = source;
+
+    source.onopen = () => {
+      if (sourceRef.current !== source) return;
+      setConnection("open");
+      setState((previous) => ({ ...previous, relayError: null }));
+    };
+
     source.onmessage = (raw) => {
+      if (sourceRef.current !== source || activeRunRef.current !== runId) return;
       let frame: AgentStreamFrame;
       try {
         frame = JSON.parse(raw.data) as AgentStreamFrame;
       } catch {
-        return;   // a bad frame is discarded, never crashes the whole stream
-      }
-      if (frame.kind === "relay-error") {
-        setState((prev) => ({ ...prev, relayError: { code: frame.code, message: frame.message } }));
-        setBusy(false);
-        close();
         return;
       }
-      if (frame.kind !== "events") return;
+      if (frame.kind === "relay-error") {
+        setState((previous) => ({
+          ...previous,
+          relayError: { code: frame.code, message: frame.message },
+        }));
+        setBusy(false);
+        setConnection("closed");
+        stopListening();
+        return;
+      }
+      if (frame.kind === "run") return;
       if (frame.cursor) cursorRef.current = frame.cursor;
-      setState((prev) => {
-        let next = prev;
-        for (const event of frame.events) {
-          // delivery is at-least-once, deduplicated by seq — miss this and a
-          // reconnect doubles the body
-          if (seenRef.current.has(event.seq)) continue;
-          seenRef.current.add(event.seq);
-          next = reduceEvent(next, event);
-        }
+      // 严禁在 React state updater 内改 seenRef：StrictMode 会试跑 updater 两次，
+      // 第一次若已写 ref，第二次就会把所有事件误判成重复而丢掉。
+      const fresh = frame.events.filter((event) => {
+        if (seenRef.current.has(event.seq)) return false;
+        seenRef.current.add(event.seq);
+        return true;
+      });
+      let reachedTerminal = fresh.some((event) => event.terminal);
+      setState((previous) => {
+        let next = previous;
+        for (const event of fresh) next = reduceEvent(next, event);
         if (frame.status) next = { ...next, status: frame.status };
         return next;
       });
+      if (frame.status && isTerminal(frame.status)) reachedTerminal = true;
+      if (reachedTerminal) terminalRef.current = true;
     };
-    source.onerror = () => {
-      // the event source reconnects on its own; resumes with a cursor
-      // rather than replaying from scratch
-      close();
-      setBusy(false);
-    };
-  }, [close]);
 
-  const start = useCallback(async (message: string) => {
-    setBusy(true);
+    source.onerror = () => {
+      if (sourceRef.current !== source) return;
+      closeSource();
+      if (terminalRef.current || activeRunRef.current !== runId) {
+        setConnection("closed");
+        return;
+      }
+      // EventSource 的内建重连无法更新 URL 上的 cursor，故显式重开并携带最新 cursor。
+      setConnection("reconnecting");
+      reconnectTimerRef.current = window.setTimeout(() => {
+        reconnectTimerRef.current = null;
+        listenRef.current(runId, true);
+      }, 900);
+    };
+  }, [closeSource, stopListening]);
+
+  useEffect(() => {
+    listenRef.current = listen;
+  }, [listen]);
+
+  const prepare = useCallback((runId: string | null = null) => {
+    stopListening();
+    activeRunRef.current = runId;
     cursorRef.current = null;
     seenRef.current = new Set();
-    setState({ ...EMPTY, status: "queued" });
+    terminalRef.current = false;
+    setControlBusy(null);
+    setControlError(null);
+    setState(emptyAgentTurn(runId));
+  }, [stopListening]);
+
+  const start = useCallback(async (
+    request: AgentRunStartRequest | string,
+  ): Promise<AgentRun | null> => {
+    prepare();
+    setBusy(true);
     try {
-      const run = await startAgentRun({ message });
+      const run = await startAgentRun(typeof request === "string" ? { message: request } : request);
       if (!run.run_id) throw new Error("后台没有返回 run_id");
-      setState((prev) => ({ ...prev, runId: run.run_id, status: run.status }));
+      activeRunRef.current = run.run_id;
+      setState((previous) => ({ ...previous, runId: run.run_id, status: run.status }));
       listen(run.run_id);
+      return run;
     } catch (error) {
-      setState((prev) => ({
-        ...prev,
+      setState((previous) => ({
+        ...previous,
         relayError: {
           code: "start-failed",
           message: error instanceof Error ? error.message : String(error),
         },
       }));
       setBusy(false);
+      setConnection("closed");
+      return null;
     }
-  }, [listen]);
+  }, [listen, prepare]);
 
-  const stop = useCallback(async () => {
-    if (!state.runId) return;
-    await cancelAgentRun(state.runId).catch(() => undefined);
-    setState((prev) => ({ ...prev, status: "cancelling" }));
-  }, [state.runId]);
+  /** 从事件头重放一个既有 run，用于刷新或切回 session 后恢复 transcript/pending 卡。 */
+  const resume = useCallback(async (runId: string): Promise<boolean> => {
+    prepare(runId);
+    setBusy(true);
+    try {
+      const run = await fetchAgentRun(runId);
+      if (!run.run_id) throw new Error("后台找不到这个 run");
+      // 终态也从 cursor=null 重放；不能先置 terminal，否则 effect 会在正文到达前关流。
+      setState((previous) => ({
+        ...previous,
+        runId,
+        status: isTerminal(run.status) ? "queued" : run.status,
+      }));
+      listen(runId);
+      return true;
+    } catch (error) {
+      setState((previous) => ({
+        ...previous,
+        relayError: {
+          code: "resume-failed",
+          message: error instanceof Error ? error.message : String(error),
+        },
+      }));
+      setBusy(false);
+      setConnection("closed");
+      return false;
+    }
+  }, [listen, prepare]);
 
-  const approve = useCallback(async (choice: AgentApprovalChoice) => {
-    if (!state.runId || !state.approval) return;
-    await approveAgentRun(state.runId, state.approval.id, choice);
-    setState((prev) => ({ ...prev, approval: null, status: "running" }));
-  }, [state.runId, state.approval]);
+  const reset = useCallback(() => {
+    prepare();
+    setBusy(false);
+    setConnection("idle");
+  }, [prepare]);
 
-  const clarify = useCallback(async (response: string) => {
-    if (!state.runId || !state.clarify) return;
-    await clarifyAgentRun(state.runId, state.clarify.id, response);
-    setState((prev) => ({ ...prev, clarify: null, status: "running" }));
-  }, [state.runId, state.clarify]);
+  const runControl = useCallback(async <T,>(kind: AgentControl, operation: () => Promise<T>): Promise<boolean> => {
+    setControlBusy(kind);
+    setControlError(null);
+    try {
+      await operation();
+      return true;
+    } catch (error) {
+      setControlError(error instanceof Error ? error.message : String(error));
+      return false;
+    } finally {
+      setControlBusy(null);
+    }
+  }, []);
 
-  const say = useCallback(async (message: string, mode: AgentMessageMode) => {
-    if (!state.runId) return;
-    await messageAgentRun(state.runId, message, mode);
-  }, [state.runId]);
+  const stop = useCallback(async (): Promise<boolean> => {
+    if (!state.runId) return false;
+    const ok = await runControl("cancel", () => cancelAgentRun(state.runId as string));
+    if (ok) setState((previous) => ({ ...previous, status: "cancelling" }));
+    return ok;
+  }, [runControl, state.runId]);
+
+  const approve = useCallback(async (choice: AgentApprovalChoice): Promise<boolean> => {
+    if (!state.runId || !state.approval) return false;
+    const { runId, approval } = state;
+    const ok = await runControl("approval", () => approveAgentRun(runId, approval.id, choice));
+    if (ok) setState((previous) => ({ ...previous, approval: null, status: "running" }));
+    return ok;
+  }, [runControl, state]);
+
+  const clarify = useCallback(async (response: string): Promise<boolean> => {
+    if (!state.runId || !state.clarify) return false;
+    const { runId, clarify: ask } = state;
+    const ok = await runControl("clarify", () => clarifyAgentRun(runId, ask.id, response));
+    if (ok) setState((previous) => ({ ...previous, clarify: null, status: "running" }));
+    return ok;
+  }, [runControl, state]);
+
+  const say = useCallback(async (message: string, mode: AgentMessageMode): Promise<boolean> => {
+    if (!state.runId) return false;
+    return runControl("message", () => messageAgentRun(state.runId as string, message, mode));
+  }, [runControl, state.runId]);
 
   useEffect(() => {
-    if (isTerminal(state.status)) {
-      setBusy(false);
-      close();
-    }
-  }, [state.status, close]);
+    if (!isTerminal(state.status)) return;
+    terminalRef.current = true;
+    setBusy(false);
+    setConnection("closed");
+    stopListening();
+  }, [state.status, stopListening]);
 
-  return { state, busy, start, stop, approve, clarify, say };
+  return {
+    state,
+    busy,
+    connection,
+    controlBusy,
+    controlError,
+    start,
+    resume,
+    reset,
+    stop,
+    approve,
+    clarify,
+    say,
+  };
 }
+
+export { isTerminal, reduceEvent } from "./runState";
+export type { AgentTurnState, ToolCard } from "./runState";

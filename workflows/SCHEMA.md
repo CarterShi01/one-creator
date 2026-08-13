@@ -28,6 +28,7 @@ metadata only; they are not a second state machine.
 | `success_criteria` | | Business acceptance criteria. A generic whole-graph criterion is used when omitted. |
 | `constraints` | | Durable WorkItem constraints. A template/version and input digest are appended automatically. |
 | `trigger` | | Trigger metadata only: `cron`, `manual`, or `event`. Scheduling remains external. |
+| `automation` | cron/event | `{mode, preferred_hand_refs?, allowed_hand_refs?}` compiled into WorkItem autonomy/execution policy. Cron/event templates must explicitly use `mode-a`. |
 | `inputs` | | Default values used by `{{key}}` placeholders. `--set key=value` overrides them. |
 | `defaults` | | Step defaults such as `{workspace: scratch}`. |
 | `tasks` | yes | Non-empty relative Backlog Card DAG template. |
@@ -82,15 +83,30 @@ tasks:
 
 ## Triggering
 
-All triggers call the same command. Scheduling, webhooks, and MCP are adapters, not Workflow runtimes.
+All triggers use the same Workflow engine, but they cross the custody boundary differently. Scheduling,
+webhooks, and MCP are adapters, not Workflow runtimes.
+
+Local maintenance inside the Brain/Storage authority may instantiate directly:
 
 ```bash
 python3 workflows/scripts/workflow.py instantiate workflows/<name>.yaml \
   --project-ref project://<project> --run-id <stable-trigger-id>
+```
+
+An unattended Hermes no-agent wrapper has no Storage mount. It computes a stable period key and asks Brain:
+
+```bash
+python3 workflows/scripts/workflow_trigger.py <name> \
+  --run-id "<name>:$(date -u +%G-W%V)"
 
 hermes cron create --schedule "17 8 * * 1" --no-agent \
-  --script "python3 /one-creator/workflows/scripts/workflow.py instantiate /one-creator/workflows/<name>.yaml"
+  --script "<name>.sh"
 ```
+
+`workflow_trigger.py` calls Brain MCP `work_workflow_start`. Brain accepts only a repository-declared,
+validation-clean `mode-a` template, uses the authenticated principal as WorkItem owner, and emits a best-effort
+Runner kick after the WorkItem/root graph is durable. The trigger cannot provide a path, board or arbitrary prompt.
+A lost kick only delays work until the next normal poll.
 
 `idea_top3_to_workitem.py` is a trigger adapter, not a Workflow runtime: it calls `idea_factory_top3` through
 agentgateway, then creates one `project://idea-factory` WorkItem whose root is assigned to cto. cto plans that
@@ -106,5 +122,6 @@ python3 workflows/scripts/selftest_workflow_storage_e2e.py  # real CLI when back
 ```
 
 Hard failures include missing/invalid name or `project_ref`, unknown coordinator/Role/skill, dangling parents,
-cycles, and undeclared input placeholders. The CI gate also asserts that no `nodes:` templates or `workflow_v2.py`
-remain.
+cycles, undeclared input placeholders, cron/event templates without `automation.mode=mode-a`, malformed Hand refs,
+and preferred seats outside a non-empty allow-list. The CI gate also asserts that no `nodes:` templates or
+`workflow_v2.py` remain.

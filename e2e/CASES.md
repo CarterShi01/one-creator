@@ -39,7 +39,7 @@
 | **KB06** | auto | `recall_board(view=mine, claude-code)` 列出该执行器的卡（只读挑活）| 手能不能找到"自己的活" |
 | **KB07** | auto | `work_next` 返回 bridge 持有的等待队列（含 run_id）| 人机交接队列是否清楚 |
 | **KB08** | auto | `recall_board(view=digest)` 返回 running/ready/done 增量 | 看板刷新机制 |
-| **KB09** | auto | `kanban_comment`(座舱专属) 写审计留痕 → readback 可见 | 留痕闭环 |
+| **KB09** | auto | `kanban_comment` 已退役且不再出现在公开面 | 四条边唯一写路 |
 | **KB10** | auto | `work_context` 取不存在的卡 → 优雅报错不崩 | 错误处理健壮性 |
 | **KB11** | auto | claim 一张已 running（bridge 持有）的卡 → 被拒（原子性）| 并发安全 |
 | **KB12** | live | 全生命周期：已播种卡 → mock 干活 → `work_signal(done)` → bridge 原生 complete | 端到端闭环是否真跑通 |

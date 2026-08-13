@@ -1,30 +1,21 @@
 #!/usr/bin/env python3
-"""Format and state machine for human-in-the-loop (HITL) pending items --
-`domains/execution/pending.py`.
+"""待人项(HITL)的格式与状态机 —— `domains/execution/pending.py`。
 
-**Why this gets its own file:** before this rework, this system had two
-fatal properties, and this test pins down that neither comes back:
+**为什么单独一个文件:** 改造前这套东西有两个致命性质,本测试逐条钉死它们不再回来:
 
-1. The format lived in a **runner-private module**
-   (`team/materialize/client/runner/hitl.py`) with zero implementation on
-   the cockpit side -- breaking the invariant of "one source of truth,
-   two trigger points (hand / cockpit)."
-2. The `pending -> resolved` state transition **had no code behind it at
-   all** -- it only existed as prose in the `/next` prompt: "after
-   answering successfully, write an hitl.resolved summary via
-   kanban_comment." **A state machine written into a prompt can be
-   skipped; one written into code cannot.**
+1. 格式曾住在 **runner 私有模块**(现源码在`runner/oc_runner/hitl.py`),
+   座舱侧零实现 —— 破了「真相源一个、触发点两个(手 / 座舱)」这条不变式;
+2. `pending → resolved` 的状态判定**根本没有代码**,只写在 `/next` 的提示词里。
+   **写在提示词里的状态机会被省略,写在代码里的省不掉。**
 
-The shape is deliberately copied from ACP (a founder decision to lean on
-an industry standard instead of inventing a new one). This test also
-guards that copying itself: `OPTION_KINDS` must be **exactly** ACP's
-four values -- one more or one fewer and it fails.
+形状照抄 ACP(创始人 2026-08-06 定调:靠业界标准,减少自造)。本测试同时守住
+「照抄」这件事本身:`OPTION_KINDS` 必须**恰好**是 ACP 的四个,多一个少一个都红。
 
-Purely offline: never connects to the brain, never starts a CLI, never
-touches hermes-home.
+纯离线:不连脑、不起 CLI、不碰 hermes-home。
 Run:  PYTHONPATH=brain-mcp python3 brain-mcp/tests/selftest_pending.py
 """
 import os
+import re
 import sys
 
 HERE = os.path.dirname(os.path.abspath(__file__))
@@ -46,14 +37,14 @@ def _comment(cid, body, at):
 
 
 def main():
-    # -- 1. the fact of copying ACP itself must be guarded --
+    # ── ① 照抄 ACP 这件事本身要被守住 ─────────────────────────────────────────
     check("OPTION_KINDS 恰好是 ACP 的四个",
           P.OPTION_KINDS == ("allow_once", "allow_always", "reject_once", "reject_always"),
           str(P.OPTION_KINDS))
     check("kind 只有 permission / input 两类(ACP 没有独立 clarify RPC)",
           P.KINDS == ("permission", "input"), str(P.KINDS))
 
-    # -- 2. format and policy are kept separate --
+    # ── ② 格式与策略分开 ────────────────────────────────────────────────────
     req = P.build_request(request_id="r1", card="t_a", board="b1", kind="permission",
                           question="装依赖?", source="acp",
                           options=[{"optionId": "allow_always", "name": "永久", "kind": "allow_always"},
@@ -77,7 +68,7 @@ def main():
     check("input 类不带 options", text_req["kind"] == "input" and text_req["options"] == [])
     check("resume 原样存,本层不解释", req["resume"]["gateway_run_id"] == "g1")
 
-    # -- 3. state machine: pending = a REQUEST exists with no RESOLVED sharing its id --
+    # ── ③ 状态机:pending = 有 REQUEST 且无同 id 的 RESOLVED ──────────────────
     comments = [
         _comment(1, "普通评论,无 marker", "2026-08-06T01:00:00Z"),
         _comment(2, P.request_body(req), "2026-08-06T02:00:00Z"),
@@ -100,6 +91,16 @@ def main():
     check("答过之后重发同一个 request_id 不会复活",
           [p["request_id"] for p in pending] == ["r3"], [p["request_id"] for p in pending])
 
+    # 新四边模型把多条 request/resolution 连续 append 在同一个 NOTES section。
+    # 读整节时必须扫描所有 fenced block，不能只吃第一段 JSON。
+    notes = _comment(None, P.request_body(req) + "\n" +
+                     P.resolved_body({"request_id": "r1", "option_id": "allow_once"}) + "\n" +
+                     P.request_body(text_req), None)
+    pending, resolved = P.parse([notes])
+    check("同一 NOTES section 内可解析多条 request/resolution",
+          [p["request_id"] for p in pending] == ["r3"] and resolved == {"r1"},
+          (pending, resolved))
+
     dup = [_comment(1, P.request_body(text_req), "2026-08-06T01:00:00Z"),
            _comment(2, P.request_body(text_req), "2026-08-06T09:00:00Z")]
     pend_dup, _ = P.parse(dup)
@@ -111,7 +112,19 @@ def main():
               _comment(2, P.MARKER_REQUEST + "\n```json\n{\"no\":\"id\"}\n```", "2026-08-06T02:00:00Z")]
     check("形状不对的一律当不存在(不半截渲染)", P.parse(broken)[0] == [], P.parse(broken)[0])
 
-    # -- 4. response validation: never guess --
+    report_src = open(os.path.join(os.path.dirname(HERE), "usecases", "report_work.py"),
+                      encoding="utf-8").read()
+    respond_src = open(os.path.join(os.path.dirname(HERE), "usecases", "respond_pending.py"),
+                       encoding="utf-8").read()
+    check("HITL 新写只走 NOTES，不恢复已退役的自由 comment",
+          re.search(r"\bK\.comment\s*\(", report_src + respond_src) is None
+          and "append_runner_notes" in report_src
+          and "append_control_notes" in respond_src)
+    respond_run = respond_src[respond_src.index("async def run"):]
+    check("HITL 答复先持久 NOTES，再做 best-effort live relay",
+          respond_run.index("append_control_notes") < respond_run.index("relay = await resume"))
+
+    # ── ④ 答复校验:不猜 ─────────────────────────────────────────────────────
     check("permission 不给 option_id → 拒", P.validate_answer(req) is not None)
     check("permission 给了不在闭集里的 option → 拒",
           P.validate_answer(req, option_id="allow_always") is not None,
@@ -122,13 +135,10 @@ def main():
     check("pick_option 取不到就是 None(不兜底)",
           P.pick_option(req, "nope") is None and P.pick_option(req, "allow_once") is not None)
 
-    # -- 5. recovery layer: adapter registry + staleness filtering (two
-    #    pure functions in work_api) --
-    # `work_api` imports fastmcp's Context at module top level (used only
-    # for type annotations). This test needs to stay **purely offline**
-    # (must run on a bare host too), so that import is stubbed out -- the
-    # stub covers the missing-dependency issue only, not the logic under
-    # test.
+    # ── ⑤ 恢复层:适配器注册表 + 陈旧过滤(work_api 的两处纯逻辑)────────────────
+    # `work_api` 顶层 import 了 fastmcp 的 Context(只做类型注解用)。本测试要保持
+    # **纯离线**(裸 host 也能跑),所以把它打桩掉 —— 打的是"缺依赖"这一件事,
+    # 不是被测逻辑本身。
     import asyncio
     import types
     if "mcp" not in sys.modules:
@@ -183,10 +193,8 @@ def main():
          "resume": {"gateway_run_id": "run_1"}},
         {"kind": "allow_once"},
         None))
-    # At runtime, the source of truth for pending items is
-    # Gateway/Kanban, not a domain-mutation draft; this is why the native
-    # run/request refs are deliberately kept here rather than migrated to
-    # records://approval:*.
+    # 运行时 pending 的 truth source 是 Gateway/Kanban,不是 domain mutation 草案;
+    # 因此这里刻意保留 run/request 原生 ref,不迁到 records://approval:*。
     check("work_respond ACP 热恢复调 Gateway 时带 mutation approval context",
           acp["ok"] is True
           and seen

@@ -1,15 +1,12 @@
 #!/usr/bin/env python3
-"""Brain-side: package what one hand's apply needs into a self-contained bundle.
+"""serve/build_bundle.py — 脑侧:把某手 apply 所需打成自足 bundle(ADR 0055 §2/§3)。
 
-Bundle contract: self-contained (that hand's applier plus every declaration and
-materialize source it reads), no repo paths, secret-free. A repo-less remote hand
-pulls this bundle from the brain, unpacks it and runs apply.sh, producing output
-byte-identical to applying with a real repo checkout — same applier code, same
-input. `version` is a content hash decoupled from the repo's git SHA, so it
-changes only when the artifact changes and `oc sync` is a natural no-op otherwise.
+bundle 契约:自足(含该手 applier + 其读的全部声明/materialize 源)、不引用 repo 路径、secret-free。
+远端(repo-less)手 `oc join` 从脑拉此 bundle,解包后跑根 apply.sh,产出与"有 repo 直接 apply"**逐字节一致**
+(同一 applier 代码 + 同一输入)。version = 内容哈希(与 repo git SHA 解耦:制品变才变,`oc sync` 天然 no-op)。
 
-Usage: python3 serve/build_bundle.py [--hand cc|codex] [--out <dir>]
-Produces <out>/<hand>.tar.gz plus <out>/<hand>.manifest.json.
+用法:python3 serve/build_bundle.py [--hand cc|codex] [--out <dir>]
+产物:<out>/<hand>.tar.gz + <out>/<hand>.manifest.json(默认 out = team/.gen/bundles)
 """
 import argparse
 import hashlib
@@ -23,19 +20,16 @@ import tarfile
 _HERE = os.path.dirname(os.path.abspath(__file__))          # team/materialize/serve
 _MZ = os.path.dirname(_HERE)                                # team/materialize
 _TEAM = os.path.dirname(_MZ)                                # team
+_REPO = os.path.dirname(_TEAM)                              # repository root
+_RUNNER = os.path.join(_REPO, "runner")                    # first-party runtime source
 
-# What the bundle includes: the declarations and materialize sources apply needs.
-_TEAM_INCLUDE = ["core"]                                    # the declaration layer
-_MZ_INCLUDE = ["__init__.py", "api.py",                     # the gate
-               "model", "state",                            # model resolution plus runtime state
-               "compile",                                   # the compile side
-               os.path.join("client", "runner")]             # runner glue, pulled back in even though client/ as a whole is excluded
-                                                              # without it, apply.sh's runner_bootstrap.deploy()
-                                                              # would find no source file on the remote bundle path
-                                                              # and silently skip deployment.
+# bundle 收哪些(apply 所需的声明 + materialize 源;排除 reference/.gen/serve/client/tests = bundle 不需)。
+_TEAM_INCLUDE = ["core"]                                    # 声明层(roster/resources/commands/skills/labels/roles/hands)
+_MZ_INCLUDE = ["__init__.py", "api.py",                     # 门
+               "model", "state",                            # model(resolve/assemble/check 合并)+ 运行态
+               "compile"]                                   # compile 侧(含 views + 各手 applier + hooks + _shared)
 _MZ_EXCLUDE_DIRS = {"serve", "client", "tests", "install", "__pycache__"}
-# Exact patterns for real credentials and local sensitive files, not any file
-# whose name merely contains "secret"
+# 真凭证/本地敏感文件的精确模式(非名字含 "secret" 的声明文档 —— secret-scan.md 是 skill,不是密)。
 _SECRET_RE = re.compile(
     r'(\.credentials\.json$|(^|/)\.env$|\.env\.|(^|/)id_rsa|\.pem$|\.key$|\.local\.(ya?ml|md|json|sh|conf)$)')
 
@@ -50,8 +44,7 @@ def _iter_files(root):
 
 
 def _collect():
-    """→ [(arcname, abspath)], the bundle's file list, with arcname prefixed by team/
-    so a repo-less unpack resolves correctly."""
+    """→ [(arcname, abspath)] bundle 里的文件清单(arcname 以 team/ 打头,repo-less 可解)。"""
     items = []
     for sub in _TEAM_INCLUDE:
         base = os.path.join(_TEAM, sub)
@@ -64,12 +57,16 @@ def _collect():
         elif os.path.isdir(ap):
             for p in _iter_files(ap):
                 items.append((os.path.join("team", os.path.relpath(p, _TEAM)), p))
+    # Runner 是顶层一等运行时，不属于 Team compiler；bundle 仍负责运输它。
+    # arcname 保持顶层 runner/，apply wrapper 用 OC_RUNNER_SOURCE 显式交给 bootstrap。
+    if os.path.isdir(_RUNNER):
+        for p in _iter_files(_RUNNER):
+            items.append((os.path.join("runner", os.path.relpath(p, _RUNNER)), p))
     return sorted(set(items))
 
 
 def _secret_scan(items):
-    """The secret-free invariant: a bundle must carry no credential or local sensitive
-    file. Any match aborts — secrets are never shipped."""
+    """secret-free 不变式:bundle 里不得夹带凭证/本地敏感文件。命中即 abort(never ship secrets)。"""
     hits = [arc for arc, _ in items if _SECRET_RE.search(arc)]
     if hits:
         sys.exit(f"✗ bundle secret-scan 命中(拒绝打包):{hits[:5]}")
@@ -84,6 +81,7 @@ export TEAM_DIR="$HERE/team"
 export OC_CC_HOME="${OC_CC_HOME:-$HOME/.claude}"
 export OC_CODEX_HOME="${OC_CODEX_HOME:-${CODEX_HOME:-$HOME/.codex}}"
 export OC_HARNESS_VERSION="__VERSION__"   # 版本戳 = bundle 内容哈希(session-start 漂移检测据此)
+export OC_RUNNER_SOURCE="$HERE/runner"     # 顶层 Runner 制品；Team materialize 只运输
 bash "$HERE/team/materialize/compile/__HAND__/apply.sh"
 """
 
@@ -91,9 +89,8 @@ bash "$HERE/team/materialize/compile/__HAND__/apply.sh"
 def build(hand, out_dir):
     items = _collect()
     _secret_scan(items)
-    # content hash for version: sorted(arcname + sha256(bytes)), independent of tar
-    # timestamps, so it changes only when content changes. Excludes the wrapper
-    # itself, which embeds version — otherwise a circular dependency.
+    # 内容哈希(version):sorted(arcname + sha256(bytes)),tar 时间戳无关 → 制品变才变。
+    # version = 内容哈希(文件 + hand);不含 wrap(wrap 内嵌 version → 否则循环依赖)。
     h = hashlib.sha256()
     for arc, p in items:
         with open(p, "rb") as f:
@@ -105,8 +102,7 @@ def build(hand, out_dir):
 
     os.makedirs(out_dir, exist_ok=True)
     tar_path = os.path.join(out_dir, f"{hand}.tar.gz")
-    # deterministic tar: fixed mtime=0, sorted, no uid/gid, so identical content
-    # produces identical bytes
+    # 确定性 tar:固定 mtime=0、排序、去 uid/gid → 同内容同字节(便于缓存/幂等)。
     def _norm(ti):
         ti.mtime = 0; ti.uid = ti.gid = 0; ti.uname = ti.gname = ""
         return ti

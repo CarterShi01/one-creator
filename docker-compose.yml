@@ -1,9 +1,11 @@
 # One-Creator — P0 glue-shell stack
 #
-# Three services on one bridge network (hermes-net):
+# Core services share one bridge network (hermes-net), including:
 #   1. hermes-agent  ★常驻 provider/Hand★ — 外部交互与定时触发
 #   2. hermes-webui  ★Hermes 原生交互面★ — built from pinned vendor
 #   3. cli-proxy-api ★router★ — pinned-digest prebuilt image (eceasy/cli-proxy-api)
+#   4. hermes-cockpit ★Action Tab 固定 oc-cockpit profile backend★
+#   5. oc-runner-hermes ★默认关闭的自动化执行面★ — independent Supervisor
 #
 # Topology is adapted from vendor/hermes-webui/docker-compose.two-container.yml
 # (the upstream-supported agent+webui shape) with two changes:
@@ -62,6 +64,8 @@ services:
       - API_SERVER_HOST=0.0.0.0
       - API_SERVER_PORT=8643
       - API_SERVER_KEY=${API_SERVER_KEY:-}
+      # no-agent cron 只向 Brain 提交固定 Workflow + 稳定 run-id；Storage 写入留在 Brain。
+      - OC_BRAIN=http://brain-mcp-orchestrator:8932
     # 远程 Windows 手桥(docs/windows-vps-build-runbook.md §5/§6):传输=Tailscale。
     # 容器够不到宿主 tailnet → 经宿主 socat 中转,容器用 host.docker.internal 够到宿主。
     # Tailscale 私网即鉴权,mcp 无 token;故无需任何 secret env。
@@ -93,6 +97,10 @@ services:
       # HANDS' working medium (code repos, temp files) — a sibling OUTSIDE the
       # project, so notebook autocommit can never sweep provider/workspace state into OC Memory.
       - ${HANDS_WORKSPACE:-../../oc-hands-workspace}:/workspace
+      # Gateway executes Hermes Runner Cards server-side.  Share the exact
+      # per-execution worktree root so the accepted `workspace` receipt is a
+      # real path in both containers, never a silent fallback to /workspace.
+      - ${OC_RUNNER_HOME:-./oc-runner-home}/workspaces:/home/hermes/.oc/workspaces
       # one-creator 自身的 glue 源码,供 WebUI resident Agent/CC 开发(挂在顶层 /one-creator,
       # 不嵌套进 /workspace,避免在宿主 oc-hands-workspace 里造挂载点空目录)。
       # 只挂安全部分;★绝不挂 external/router(真实 key)、hermes-home(PAT+已另挂)、
@@ -103,10 +111,10 @@ services:
       # team-as-code:build.sh + souls/roster/skills/source(内容源)→ team/build.sh 在容器内可跑
       - ./team:/one-creator/team
       - ./context:/one-creator/context:ro         # WorkItem/Workflow runtime reads the Context public API
-      - ./workitem:/one-creator/workitem:ro       # Workflow cron 创建 WorkItem/root graph
+      - ./workitem:/one-creator/workitem:ro       # Resident/Profile 工具读 WorkItem 契约；cron 写入仍经 Brain
       - ./project-intent:/one-creator/project-intent:ro # Dream 协议/脚本；canonical store 尚未接入
       - ./domain:/one-creator/domain:ro           # 一级公民共享值对象/端口；Project Intent 模型运行时依赖
-      # workflows(ADR 0019):workflow.py 引擎 + *.yaml 模板 → cron(--no-agent)在本容器实例化 DAG 须可见
+      # workflows(ADR 0019):模板/校验/薄触发器；cron 通过 OC_BRAIN 请求实例化，不直写 Storage。
       - ./workflows:/one-creator/workflows:ro
       # external/mcp/inbound:内容抽取(extract.py VLM/文章/抖音文案/转写 + asr + skills)→ 信息交互官
       # 内容素材分支可调(ADR-0044)。★只挂 inbound,绝不挂 external/router(真实 key)。
@@ -129,6 +137,89 @@ services:
     restart: unless-stopped
     depends_on:
       - cli-proxy-api
+    networks:
+      - hermes-net
+
+  # ── Cockpit Action backend ───────────────────────────────────────────────
+  # 固定启动 oc-cockpit profile。Gateway /v1/runs 不支持 per-run profile，故不能把
+  # profile 字段发给默认 resident 后假装生效；独立进程才真正使用该 SOUL/MCP/plugin。
+  # 它与 resident 共享 Provider 根以复用登录态，但只挂只读 workspace，不拿仓库写面。
+  hermes-cockpit:
+    image: one-creator/hermes-agent:cc
+    container_name: oc-hermes-cockpit
+    working_dir: /workspace
+    # The image's default s6 entrypoint owns the resident multi-profile services. This
+    # backend is deliberately one direct foreground process, so it bypasses s6 (also
+    # avoids shared log-lock contention). HERMES_HOME is pinned to the profile directory:
+    # relying only on CLI `-p` leaves API Adapter module-level config on the default home.
+    entrypoint: ["/opt/hermes/.venv/bin/hermes"]
+    command: ["gateway", "run"]
+    user: "${UID:-1000}:${GID:-1000}"
+    environment:
+      - HERMES_HOME=/home/hermes/.hermes/profiles/oc-cockpit
+      - HERMES_PROFILE=oc-cockpit
+      - OC_COCKPIT_PRINCIPAL=${OC_COCKPIT_PRINCIPAL:-founder}
+      - OC_HERMES_SRC=/opt/hermes
+      - HERMES_UID=${UID:-1000}
+      - HERMES_GID=${GID:-1000}
+      - API_SERVER_ENABLED=true
+      - API_SERVER_HOST=0.0.0.0
+      - API_SERVER_PORT=8643
+      - API_SERVER_KEY=${API_SERVER_KEY:-}
+      - OC_BRAIN=http://brain-mcp-orchestrator:8932
+    volumes:
+      - type: bind
+        source: ${OC_STORAGE_ROOT:-./oc-storage}/providers/hermes/home
+        target: /home/hermes/.hermes
+      - hermes-agent-src:/opt/hermes
+      - ${HANDS_WORKSPACE:-../../oc-hands-workspace}:/workspace:ro
+    depends_on:
+      - cli-proxy-api
+      - brain-mcp-orchestrator
+    healthcheck:
+      test: ["CMD", "/opt/hermes/.venv/bin/python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8643/health', timeout=3).read()"]
+      interval: 15s
+      timeout: 5s
+      retries: 4
+      start_period: 30s
+    restart: unless-stopped
+    networks:
+      - hermes-net
+
+  # ── 自动化 Runner Supervisor ────────────────────────────────────────────
+  # 与 Resident Agent 同镜像/网络/Provider Gateway，但独立进程与生命周期。
+  # 它只消费 Brain mode-a Card，不把 resident session 当 worker，也不持有 Task truth。
+  # 默认 runner.yaml 不存在/disabled → 正常退出且不会反复重启；启用步骤见 runner/README.md。
+  oc-runner-hermes:
+    image: one-creator/hermes-agent:cc
+    container_name: oc-runner-hermes
+    hostname: oc-runner-hermes
+    entrypoint: ["/opt/hermes/.venv/bin/python"]
+    command: ["/one-creator/runner/oc_runner.py", "start"]
+    user: "${UID:-1000}:${GID:-1000}"
+    environment:
+      - PYTHONUNBUFFERED=1
+      - HOME=/home/hermes
+      - OC_BRAIN=http://brain-mcp-orchestrator:8932
+      - OC_TOKEN=${OC_RUNNER_TOKEN:-}
+      - OC_HAND=hermes-runner
+      - OC_RUNNER_ID=${OC_RUNNER_ID:-hermes-core-01}
+      - OC_HERMES_GATEWAY_URL=http://hermes-agent:8643
+      - OC_HERMES_GATEWAY_KEY=${API_SERVER_KEY:-}
+    volumes:
+      - ./runner:/one-creator/runner:ro
+      # Contains runner.yaml/state/runlogs/worktrees; may contain the Brain token,
+      # so it is gitignored and separate from Provider Home.
+      - ${OC_RUNNER_HOME:-./oc-runner-home}:/home/hermes/.oc
+      # Project clones live here. Per-Card worktrees are created under Runner Home.
+      - ${HANDS_WORKSPACE:-../../oc-hands-workspace}:/workspace
+      # Notebook workflows are a first-class Project with their own Git repo/worktree root.
+      - ./notebook:/notebook
+    depends_on:
+      - hermes-agent
+      - brain-mcp-orchestrator
+    restart: "on-failure:5"
+    stop_grace_period: 45s
     networks:
       - hermes-net
 
@@ -424,9 +515,11 @@ services:
       # reflux_replay 把每周摘要作为 memory-enabled turn 交给 Hermes resident Agent → 必须指向 Hermes 网关
       # (容器内是 hermes-agent:8643,非 localhost;否则 Connection refused — BUG-7)。
       - OC_REFLUX_BASE_URL=${OC_REFLUX_BASE_URL:-http://hermes-agent:8643}
-      # Agent relay: Hermes default gateway API server is on 8643 in this topology
-      # (8642 is reserved by the info-interaction-officer gateway).
-      - OC_HERMES_GATEWAY_URL=${OC_HERMES_GATEWAY_URL:-http://hermes-agent:8643}
+      # Agent relay: dedicated fixed-profile backend. /v1/runs 本身不支持 per-run profile；
+      # 指向默认 hermes-agent 会静默跑错身份。
+      # Use a dedicated host override name so legacy `.env` values that pointed
+      # OC_HERMES_GATEWAY_URL at the resident cannot silently bypass this backend.
+      - OC_HERMES_GATEWAY_URL=${OC_COCKPIT_HERMES_GATEWAY_URL:-http://hermes-cockpit:8643}
       - OC_HERMES_GATEWAY_KEY=${OC_HERMES_GATEWAY_KEY:-}
     volumes:
       - ./brain-mcp:/one-creator/brain-mcp:ro     # 2026-07-28:dumper/ 已并入(app/ · kernel/boundary/ · usecases/appliers.py)
@@ -446,6 +539,7 @@ services:
       - ./team:/one-creator/team                  # ★RW:team_upsert 写声明层
       - ./context:/one-creator/context:ro         # Context carrier registry + contract
       - ./workitem:/one-creator/workitem:ro       # WorkItem contract；业务实例经 Storage work.unit/DB
+      - ./workflows:/one-creator/workflows:ro     # 固定模板 + 引擎；实例化只在 Brain Storage authority 内发生
       - ./project-intent:/one-creator/project-intent:ro # 仅协议/推理代码；不挂未实现的 store
       - ./domain:/one-creator/domain:ro           # ProjectIntentManager 共享内核依赖
       - ./capability:/one-creator/capability

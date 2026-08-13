@@ -1,0 +1,18 @@
+# Hermes adapter-only runtime policy. This is not the neutral Team resource model:
+# it controls how one role is materialized into this particular Hand runtime.
+roles:
+  oc-cockpit:
+    plugins:
+      - oc-business-approval
+    # Only native clarify plus default MCP servers. Do not include hermes-api-server:
+    # its shell/file tools could call Brain HTTP directly and bypass the MCP allow-list
+    # and oc-business-approval gate.
+    api_server_toolsets:
+      - clarify
+    # This is the founder-only fixed Action backend. Identity is injected by
+    # deployment into the MCP transport, never chosen by model arguments.
+    mcp_headers:
+      brain-mcp:
+        X-OC-Principal: ${OC_COCKPIT_PRINCIPAL}
+        X-OC-Face: public
+        X-OC-Hand: hermes

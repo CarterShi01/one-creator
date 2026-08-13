@@ -28,38 +28,31 @@ import type { NoteCaptureRequest, NoteCaptureResult } from "../../contract/noteb
 import type { SessionAnchor, SessionDetail, SessionGroup } from "../../contract/session";
 
 /**
- * The `/api` client: the sole channel between the frontend and the public
- * panel service.
+ * `/api` 客户端 —— 前端与公网面板服务之间的唯一通道。
  *
- * The frontend never holds truth: writes go through private-side authoritative
- * tools, and Records retry must carry exact metadata the panel has already
- * signed.
+ * 法则 2(只投影不持真相):这里仅暴露显式契约端点。
+ * 前端不持真相;写动作走私域权威工具,Records 重试还必须带 panel 签过的精确 metadata。
  */
 
 const BASE = import.meta.env.VITE_OC_API_BASE ?? "";
 
 /**
- * Offline development. It belongs here rather than in any component: whether
- * to touch the backend is this module's job, and scattering the check would
- * produce a half-offline state where something still requests over the
- * network.
+ * 离线开发(PLAN M2:"前端可完全离线开发")。它归在这里而不是某个组件里:
+ * "要不要碰后端"是本模块的职责,散在多处就会出现"离线了但还在请求"这种半离线态。
  */
 export const OFFLINE = import.meta.env.VITE_OC_OFFLINE === "1";
-/** Manual debug of the real production mode. Controls only visible warnings,
- never data fetching or permission. */
+/** 人工调试的真实线上模式。只控制可见警示,不参与取数或权限。 */
 export const LIVE_DEBUG = import.meta.env.VITE_OC_LIVE === "1";
 
 /**
- * The broadcast for a dropped session. A session is a server-issued HttpOnly
- * cookie, and the frontend cannot see when it expires — only a 401 reveals
- * it. So no inference like "time remaining" that could drift from the truth;
- * a 401 is taken as fact and drives the login page directly.
+ * 会话掉了的广播。会话是服务端发的 HttpOnly cookie,前端**看不到它何时过期** ——
+ * 只能等一个 401 回来才知道。所以不推"剩余时长"这类会跟真相漂移的推断,
+ * 就拿 401 当事实,撑起登录页。
  */
 export const UNAUTHORIZED_EVENT = "oc:unauthorized";
 
 export class ApiError extends Error {
-  // explicit fields rather than constructor parameter properties: types must be
-  // purely erasable
+  // 显式字段而非构造器参数属性:tsconfig 开了 erasableSyntaxOnly(类型必须可纯擦除)
   status: number;
   detail?: unknown;
 
@@ -75,25 +68,21 @@ async function call<T>(path: string, init?: RequestInit): Promise<T> {
   try {
     res = await fetch(`${BASE}${path}`, {
       ...init,
-      // a session is an HttpOnly cookie; not sending credentials is the same as
-      // not being logged in. Written explicitly, not relying on a default.
+      // 会话是 HttpOnly cookie:不带凭据等于没登录。显式写出来,别靠默认值吃饭。
       credentials: "same-origin",
       headers: { "content-type": "application/json", ...init?.headers },
     });
   } catch (e) {
-    // offline or the service is down: give a readable reason rather than
-    // leaving the caller with just "Failed to fetch"
+    // 断网/服务没起来:给一个能读懂的因由,别让上层只看到 "Failed to fetch"
     throw new ApiError(0, "连不上面板服务", e instanceof Error ? e.message : String(e));
   }
 
   const body = await res.json().catch(() => ({}));
   if (!res.ok) {
-    // only a protected call being refused counts as a dropped session:
-    // login's own 401 means a wrong password, and broadcasting it would only
-    // reset the login page on itself; the probe endpoint's 401 can only mean
-    // this port is not the panel service at all, and treating it as an
-    // expired session would drop the user back onto a login page that logging
-    // in cannot fix
+    // 只有"受保护的调用被拒"才算会话掉了。
+    // · `/api/login` 的 401 = 密码不对,广播它只会让登录页把自己重置掉;
+    // · `/api/me` 是探针(免准入),它回 401 只能是这个端口后面压根不是面板服务 ——
+    //   拿它当"会话过期"会把人扔回一个登了也没用的登录页。
     if (res.status === 401 && path !== "/api/login" && path !== "/api/me") {
       window.dispatchEvent(new Event(UNAUTHORIZED_EVENT));
     }
@@ -103,14 +92,12 @@ async function call<T>(path: string, init?: RequestInit): Promise<T> {
   return body as T;
 }
 
-/** Current admission state. `login_required=false` means this machine has
- login off entirely — local dev, token-only admission, or bypass on. */
+/** 准入现状。`login_required=false` = 这台根本没开登录(本机开发、只用 token 守门、或 bypass 开着)。 */
 export interface Me {
   login_required: boolean;
   authed: boolean;
   user: string | null;
-  /** True means the top bar carries a badge; a no-login state must stay
-  visible on screen. */
+  /** `OC_LOGIN_BYPASS=1`。真则顶栏挂角标 —— 免登录必须在屏幕上看得见。 */
   bypass?: boolean;
   principal: PrincipalInfo | null;
 }
@@ -132,12 +119,11 @@ export function logout(): Promise<{ ok: true }> {
 }
 
 /**
- * Activate with an invite code and set a password.
+ * 用邀请码激活并自设密码(实施计划 W0)。
  *
- * Kept parallel to login rather than a branch of it: someone activating has
- * no identity yet, while someone logging in is proving an existing one. Their
- * failure modes differ too — a bad/expired/used code, versus a wrong username
- * or password.
+ * 与 `login` 并列而不是它的一个分支:激活的人**还没有身份**,
+ * 而登录的人是在证明一个已有身份。两件事失败模式也不同
+ * (前者是"码不对/过期/用过",后者是"用户名或密码不对")。
  */
 export function activate(
   code: string,
@@ -146,7 +132,7 @@ export function activate(
   return call("/api/activate", { method: "POST", body: JSON.stringify({ code, password }) });
 }
 
-/** One onboarded machine. Never carries token material. */
+/** 一台已接入的机器(实施计划 W4)。**永不含 token 材料。** */
 export interface HandRecord {
   label: string;
   engine: string;
@@ -160,12 +146,10 @@ export function fetchHands(): Promise<{ hands: HandRecord[] }> {
 }
 
 /**
- * Issue a new machine.
+ * 签发一台新机器。
  *
- * The returned `install_command` embeds a token shown exactly once, not even
- * reproducible by the private side afterward. The frontend must have the user
- * copy it now; closing the dialog means issuing a new one, which invalidates
- * the old.
+ * ★ 返回的 `install_command` 里内嵌**只显示一次**的 token —— 私域也复现不出来。
+ * 前端必须让人当场复制;关掉就只能重新签发一把(旧的会被自动作废)。
  */
 export function issueHand(
   label: string,
@@ -226,8 +210,8 @@ export function applyBoardAction(request: BoardActionRequest): Promise<BoardActi
   });
 }
 
-// ── Scheduled jobs: read on demand plus write actions ─────────────────────
-// The list is not here — it is in the snapshot. One data source, one exit.
+// ── 定时任务:按需读 + 写动作 ────────────────────────────────────────────────
+// 列表**不在这里** —— 它在快照里(`snapshot.cron`)。同一份数据不开第二个出口。
 
 export function fetchCronJob(jobId: string): Promise<CronJobDetail> {
   return call<CronJobDetail>(`/api/cron/job/${encodeURIComponent(jobId)}`);
@@ -247,7 +231,7 @@ export function fetchCronRunOutput(jobId: string, filename: string): Promise<Cro
 
 export interface CronActionResult {
   ok: true;
-  /** `"running"` appears only for `cron.run`; the frontend polls on it. */
+  /** `"running"` 只在 `cron.run` 时出现 —— 前端据此起轮询。 */
   status: string | null;
   job: unknown;
   audit?: AuditStatus;
@@ -260,9 +244,8 @@ export function applyCronAction(request: CronActionRequest): Promise<CronActionR
   });
 }
 
-// ── The agent relay ────────────────────────────────────────────────────────
-// The cockpit only navigates and explains; everything else routes through
-// here to background Hermes.
+// ── Agent 中继(docs/design/agent-relay.md)──────────────────────────────────
+// 座舱只做导航与讲解;一切「问 OC / 让 OC 干活」经这里路由到后台 Hermes。
 
 export function startAgentRun(request: AgentRunStartRequest): Promise<AgentRun> {
   return call<AgentRun>("/api/agent/runs", { method: "POST", body: JSON.stringify(request) });
@@ -304,17 +287,16 @@ export function messageAgentRun(
 }
 
 /**
- * The event stream URL, consumed via EventSource so the same-origin cookie is
- * sent automatically. `cursor` resumes a dropped connection with the last
- * received value rather than replaying from the start.
+ * 事件流地址。用 `EventSource` 消费 —— 同源 cookie 自动带上。
+ * `cursor` 用于**断线续传**:重连时带上最后收到的,不从头重放。
  */
 export function agentEventsUrl(runId: string, cursor: string | null): string {
   const query = cursor ? `?cursor=${encodeURIComponent(cursor)}` : "";
   return `${BASE}/api/agent/runs/${encodeURIComponent(runId)}/events${query}`;
 }
 
-// the five client functions for the retired bot-runs path are removed; only
-// the agent relay path remains between the cockpit and the background
+// `/api/bot/runs*` 的五个客户端函数随 ADR 0088 删除 —— 那条路整条不存在了。
+// 座舱与后台之间只剩 `/api/agent/*`(上面 `agentEventsUrl` 那一条链路)。
 
 export function createWorkItem(draft: WorkItemCreateRequest): Promise<WorkItemCreateResponse> {
   return call<WorkItemCreateResponse>("/api/work-items", {
@@ -338,19 +320,15 @@ export function retryRecord(audit: Extract<AuditStatus, { state: "pending" }>): 
 }
 
 /**
- * The action plane. The catalog is a closed set compiled on the private side;
- * the frontend only renders, never invents an entry. `view` only affects sort
- * order (affinity view pinned first), never visibility — that is filtered by
- * principal on the panel side.
+ * 行动面(action-plane §4)—— 目录是**私域编译出来的闭集**,前端只渲染,不发明条目。
+ * `view` 只影响排序(亲和视图置顶),不影响可见性;可见性由 principal 在 panel 侧过滤。
  */
 export function fetchActionFlows(view?: string): Promise<{
   flows: ActionFlowDescriptor[];
   hermes_runtime_available: boolean;
 }> {
-  // offline development reads the contract's closed set directly — the catalog
-  // is build-time static and needs no network. No audience filtering here on
-  // purpose: offline there is only a virtual founder, and filtering would hide
-  // actions that need verifying.
+  // 离线开发直接读契约里的闭集 —— 目录本来就是构建期静态的,不需要网络。
+  // 这里刻意**不做 audience 过滤**:离线只有一个虚拟 founder,过滤反而会藏掉待验的行动。
   if (OFFLINE) {
     return Promise.resolve({
       flows: [...ACTION_FLOW_CATALOG],
@@ -362,24 +340,23 @@ export function fetchActionFlows(view?: string): Promise<{
 }
 
 /**
- * Capture a thought or surface a conclusion.
+ * 记录杂思 / 上浮结论。
  *
- * No filename/path field in the request, deliberately: the destination is
- * always generated on the private side from a timestamp — path traversal here
- * has been a real incident before.
+ * ⚠️ **请求里没有文件名/路径字段,这是刻意的** —— 落点一律由私域从时间戳生成
+ * (见 `contract/notebook.ts` 的注释:那类 `../../` 穿越是真踩过的)。
  */
 /**
- * Read the raw text of one note.
+ * 读一篇笔记的**原文**(ADR 0090)。
  *
- * The body is never in the snapshot; the index comes from the snapshot, and
- * this endpoint is hit only when a person explicitly opens one entry.
+ * 正文**不在快照里**(ADR 0062:快照恒 metadata-only)—— 索引来自 `snapshot.learning.notebook`,
+ * 只有人显式点开某一篇时才经这条端点过一次。
  *
- * The server rejects a partner outright — the frontend not offering an entry
- * point is only cosmetic, the boundary is server-side.
+ * 服务端对 partner **硬拒**(`/api/notebook/read` 是 founder-only);前端不给入口只是体感,
+ * 边界在服务端。
  *
- * The return shape is `{file, content}`, the native shape of the underlying
- * tool, not `{text}`. Over `limit`, `content` carries a trailing truncation
- * marker, cut by the authority; the frontend never truncates a second time.
+ * ⚠️ 返回形状是 `{file, content}` —— 这是 `notebook_tools.read()` 的原生形状
+ * (`brain-mcp/domains/notebook/notebook_tools.py:66`),**不是 `{text}`**。
+ * 超过 `limit` 时 `content` 尾部会带 `…(truncated)`,由权威侧截断,前端不再二次截。
  */
 export function readNote(path: string): Promise<{ file?: string; content?: string }> {
   return call(`/api/notebook/read?path=${encodeURIComponent(path)}`);
@@ -395,18 +372,14 @@ export function captureNote(request: NoteCaptureRequest): Promise<
 }
 
 /**
- * L2 sessions. Only the index and each turn's question text; answer bodies
- * still live in the run, with a TTL.
+ * L2 会话 —— **只拿索引与每轮的问题原文**,答案正文由 Gateway run event journal 重放。
  *
- * The list groups by anchor: a long-lived conversation is always about some
- * object, and attaching it there is how it gets found again. Unattached
- * conversations fall into a final group — the familiar flat list, which is a
- * fallback, not the main view. Do not copy that flat list as the design;
- * it is a compromise, not a strength.
+ * 列表按 anchor 聚合:长周期对话总是围绕某个对象,挂上去才找得回来。
+ * 未挂靠的落进最后一组 —— 那才是 ChatGPT 那条扁平列表,它是兜底不是主视图
+ * (`contract/session.ts` 头部:别抄那条扁平列表,那是它的妥协不是它的优点)。
  */
 export function fetchSessionGroups(): Promise<{ groups: SessionGroup[] }> {
-  // offline development has no panel, where the session index lives; an empty
-  // group is returned rather than fabricating entries
+  // 离线开发没有 panel,会话索引住在那边 —— 空组而不是编几条假的。
   if (OFFLINE) return Promise.resolve({ groups: [] });
   return call("/api/sessions");
 }
@@ -437,44 +410,37 @@ export function deleteSession(id: string): Promise<{ ok: true }> {
 }
 
 /**
- * An intent draft, whose shape is decided by the private side, not the
- * frontend. Mirrored in the intent contract; align on the private side before
- * changing a field.
+ * 意图草案 —— 形状**由私域 `dumper/intents.py` 决定**,不是前端说了算。
+ * 契约镜像见 `contract/intent.ts`;改字段先回私域对齐。
  */
 export interface IntentDraft {
   target: "team" | "memory" | "project";
-  /** The proposal body (≤20000 chars). memory persists through memory_write;
-  project lands in description; team edits a declaration. */
+  /** 提案正文(≤20000)。memory 经 memory_write 落盘;project 落 description;team 改声明。 */
   content: string;
-  /** The project slug, required for memory/project; team fills a resource or
-  role name. */
+  /** memory/project 必填的项目 slug;team 填资源名或角色名。 */
   slug?: string;
   title?: string;
-  /** project only: category (os|venture|knowledge|growth|ops|lab). */
+  /** project 专用:类目(os|venture|knowledge|growth|ops|lab)。 */
   category?: string;
-  /** project/team optional: division, whose domain is defined by team's labels. */
+  /** project/team 可选:分工维度,值域由 team/core/labels.yaml 定。 */
   division?: string;
-  /** project only: the single owning area. */
+  /** project 专用:唯一归属领域。 */
   area?: string;
-  /** project only: the active goals it serves; an empty array means a
-  maintenance project. */
+  /** project 专用:服务的 active Goal;空数组表示维护型项目。 */
   goals?: string[];
-  /** team required: resource | role, deciding which declaration changes. */
+  /** team 必填:resource | role —— 决定改哪份声明。 */
   scope?: "resource" | "role";
   /** memory candidate provenance; panel only accepts a stable records:// receipt ref. */
   source_ref?: string;
 }
 
 /**
- * Writes are synchronous: a call goes through the tunnel to a private-side
- * tool directly, and the response means it has already persisted. Success
- * returns `state: "applied"` with the tool's own result; a private-side gate
- * rejection returns 422 with the private side's real reason; an unreachable
- * private side returns 503, never pretending to have accepted into a queue
- * nobody replays.
+ * ★ ADR 0072 终态:**写是同步的**。穿隧道直接调私域工具,返回时已经落盘。
+ * - 成功 → `state: "applied"`,`result` 是私域工具的原样返回(含写到哪个文件)
+ * - 私域闸拒绝 → HTTP 422,`detail` 是**私域给出的真实理由**(如 category 不在值域)
+ * - 私域不可达 → HTTP 503,不再假装"已受理"落进一个没人回放的队列
  *
- * `"submitted"` stays in the type only for compatibility with old intent
- * records in historical snapshots; the new path never produces it.
+ * `"submitted"` 保留在类型里只为兼容历史快照里的旧意图记录,新链路不会产生它。
  */
 export function submitIntent(
   draft: IntentDraft,

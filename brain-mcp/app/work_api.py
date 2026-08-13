@@ -1,13 +1,10 @@
-"""brain-mcp - work_api: the unified hand-intent surface for execution.
+"""brain-mcp · work_api — EXECUTE 纵切的统一 Hand 意图面。
 
-Claim a card, read its context, report your own status, then handle
-alive-checks/incremental changes/discoveries. Each intent is a thin
-wrapper over brain-side execution plus the storage-backed WorkItem,
-backlog, and lease layers, never touching a provider's own native
-kanban. CC/Codex typically enter through the work command; an
-explicitly-started role handling an OC card uses the same surface too.
-A hand never writes board control state directly - work_signal is
-verified against the lease and landed by the brain.
+领卡(work_next)→读上下文(work_context)→自陈(work_signal)→存活/增量/上报。
+各意图薄包装 Brain Execution 与 Storage-backed WorkItem/Backlog/lease，不碰
+Hermes 原生 Kanban。CC/Codex 通常从 `/work` 进入；被明确启动的 Hermes Role
+处理 OC Card 时也使用同一面。手不直写 board 控制态，`work_signal`
+经租约校验后由 Brain 落地。
 """
 import datetime as DT
 
@@ -22,29 +19,27 @@ import viewer as VIEWER
 import work_lease as LEASE
 import workitem_boards as BOARDS
 import workitem_dispatch as DISPATCH
+import runner_policy as RUNNER_POLICY
+import runner_execution as RUNNER_EXECUTION
+import runner_node as RUNNER_NODE
 from mcp.server.fastmcp import Context
 
 
-# a correction: three values that once appeared here were never actually
-# produced by any write point - that was leftover vocabulary from an
-# earlier era, and the outbox's actual write points always emitted a
-# different set of kinds from the start. The real closed set is the
-# outbox's own kind list plus signal (which goes through a different
-# call that isn't gated by that same check, but is still a real kind
-# that gets written and must not be omitted). note is newly added, see below
+# 2026-08-12 订正:原来的 `completed`/`failed`/`claimed` 三个值**从来没有任何写点产出过**——
+# 那是 Hermes 时代的事件词汇,OUTBOX 的写点(`kanban_backlog_run.complete/block/cancel`)
+# 从一开始就是投 `done`/`blocked`/`status`。真正的闭集是 `run_outbox.OUTBOX_KINDS`
+# 再加 `signal`(`run_outbox.signal()` 走的是 `append()` 不是 `emit()`,不受那个闸管,
+# 但确实是一个真实会被写出的 kind,别漏)。`note` 是新加的(见下)。
 _CHANGE_EVENT_KINDS = frozenset({
     "status", "done", "fail", "blocked", "discovery", "signal", "note",
 })
 
 
 def _pickup_boards(project_board, viewer):
-    """Derives this project/owner's backlog unit boards from the WorkItem
-authority.
+    """从 WorkItem authority 派生本 Project/owner 的 Backlog unit boards。
 
-    The backlog has no single project-level board; when the WorkItem or
-    runtime store is unreadable, this must fail closed and return empty,
-    never fabricating a fallback address. Kept as a thin helper, a seam
-    for use-case injection.
+    Backlog 不存在单段 Project board；WorkItem/runtime store 不可读时必须
+    fail-closed 回空，不伪造 fallback 地址。保留这个薄 helper 作为 usecase 注入接缝。
     """
     try:
         return BOARDS.pickup_boards(project_board, owner=viewer)
@@ -82,30 +77,23 @@ def _event_summary(item):
     return kind
 
 
-# the resumption layer, stitching a fact back into a running executor.
+# ── 恢复层(把「事实」缝回「执行体」)──────────────────────────────────────────
 #
-# resumption comes in two forms, and keeping them separate matters, or a
-# capability gets mistaken for a fact: warm resumption means a live
-# session still exists, so a response is sent back and the agent
-# continues from where it paused - best effort, and it fails often. Cold
-# resumption means the session is gone; the next time an executor claims
-# this card, the answer is already present as a comment in its own
-# context-building path (the most recent entries). This is free - a
-# side benefit of using the board as the carrier, not something
-# deliberately designed.
+# **恢复有两种,分开看才不会把能力当成事实:**
 #
-# so a warm-resumption failure is never an error - cold resumption always
-# backstops it. The return value only states honestly what happened;
-# silently degrading would make a person think the agent is still running.
+#   · 热恢复 —— live session 还在 → respond 回去,agent 从断点继续。**尽力而为,经常失败。**
+#   · 冷恢复 —— session 没了 → 下次执行体领这张卡时,答复已经作为 NOTES 边进入
+#     `build_worker_context`。它复用 Card mailbox，不建立 Runner 私有的答复存储。
 #
-# registered by source, never hardcoding a specific executor: adding a
-# new executor means adding one function plus one registration line, with
-# zero changes needed to the caller. This used to be named and structured
-# around one specific protocol - exactly the one thing that failed the
-# "can this be extended later" test
+# 所以热恢复失败**从来不是错误** —— 冷恢复恒定兜底。返回值只是把发生了什么如实说出来,
+# 静默降级会让人以为 agent 还在跑。
+#
+# ★ 按 `source` 注册,不写死任何一种执行体:**加一个新执行体 = 加一个函数 + 一行注册**,
+#   `work_respond` 一个字不用改。改造前这里叫 `_relay_to_acp`,名字和结构都写死了 ACP ——
+#   那正是「未来可扩展性」这条上唯一没过的检验。
 
 async def _resume_acp(io, req, option, text):
-    """A live run over the ACP protocol: responds back to the gateway."""
+    """Hermes/ACP live run:respond 回 Gateway。"""
     out = {"attempted": True, "ok": False, "reason": None}
     resume = req.get("resume") if isinstance(req.get("resume"), dict) else {}
     run_id = str(resume.get("gateway_run_id") or "")
@@ -114,19 +102,15 @@ async def _resume_acp(io, req, option, text):
         out["reason"] = "no-resume-handle"
         return out
     try:
-        import gateway_client                   # noqa: PLC0415 — lazy import,
-        # so this still runs with no gateway configured
+        import gateway_client                   # noqa: PLC0415 — 惰性:没配 Gateway 也要能跑
         run = await io(gateway_client.get_run, run_id)
         status = str((run or {}).get("status") or "").lower() if isinstance(run, dict) else ""
         if status in ("done", "failed", "canceled", "cancelled", "error", ""):
             out["reason"] = "live-run-gone:%s" % (status or "unknown")
             return out
         if req.get("kind") == "permission":
-            # the one and only place an ACP kind is translated into a gateway
-            # choice. An untranslatable value is stated plainly, never
-            # quietly downgraded — silently turning an always-allow into a
-            # one-time allow would make a person believe they granted
-            # permanent access when they actually granted a single use
+            # ACP kind → Gateway choice 的**唯一翻译点**。翻不动就明说,
+            # 不悄悄降级(`allow_always` 降成 `once` = 人以为永久放行、实际只放一次)。
             choice = PENDING.to_gateway_choice((option or {}).get("kind"))
             if not choice:
                 out["reason"] = "no-gateway-mapping:%s" % (option or {}).get("kind")
@@ -139,19 +123,16 @@ async def _resume_acp(io, req, option, text):
         else:
             await io(gateway_client.respond_clarify, run_id, target, text or "")
         out["ok"] = True
-    except Exception as error:  # noqa: BLE001 — see above: a warm-
-    # resumption failure is never an error
+    except Exception as error:  # noqa: BLE001 —— 见上:热恢复失败不是错误
         out["reason"] = "%s: %s" % (type(error).__name__, error)
     return out
 
 
 async def _resume_cold(io, req, option, text):
-    """An executor with no warm channel at all — a human-driven CC/Codex hand,
-or any unregistered source.
+    """没有热通道的执行体(人驱动的 CC/Codex 手,以及所有未注册的 source)。
 
-    Does nothing on purpose — the answer is already recorded as a
-    comment, and the next context read carries it naturally. Written out
-    explicitly so this path reads as deliberate, not like a missing branch.
+    **什么都不用做** —— 答复已经落进 NOTES,下一次 `work_context` 天然带上。
+    显式写出来是为了让"这条路径是有意为之"可见,而不是看起来像漏了一个分支。
     """
     return {"attempted": False, "ok": True, "reason": "cold-resume-via-card-context"}
 
@@ -165,24 +146,20 @@ async def _resume(io, req, option, text):
 
 
 def is_stale_request(item, live_run):
-    """Whether a pending item is stale — belonging to a run that has since
-been superseded.
+    """这条待人项是不是**陈旧**的(属于一次已被取代的 run)?
 
-    The gap this closes: someone unblocking a card directly through an
-    external tool, one that still carries an unanswered pending item,
-    leaves no resolved marker behind, so that question stays permanently
-    unanswered. Later, when the same card becomes blocked again for an
-    entirely different reason, the old question resurfaces from the dead,
-    and a person could read it and act on something long since irrelevant.
+    ## 它修的洞
 
-    The criterion uses run id, creating no new state at all: a different
-    run means the card has been reassigned, meaning the old interaction's
-    question is already meaningless. Run id is an existing kanban
-    primitive, so this filter is free.
+    有人在 hermes-webui 里直接 unblock 一张带未答待人项的卡时,**不会**留下 RESOLVED NOTES 块
+    —— 那条问题于是永远"未答"。等这张卡将来因为**别的原因**再 blocked,
+    它会**诈尸重现**,让人看到一个早就过时的问题然后照着它做判断。
 
-    Either side being unavailable means never judged stale — when it
-    can't be determined, showing one extra item is preferable to silently
-    swallowing one that's genuinely still waiting on a person.
+    ## 判据用 run_id,不新建任何状态
+
+    换了 run = 这张卡被重新派过了 = 旧那次交互的问题已经无意义。
+    `run_id` 是 Kanban 现成的原语(ADR 0010 的 run 作用域),所以这条过滤是**免费**的。
+
+    两边任一为 None 就**不判陈旧**(判不出来时宁可多显示一条,也不要静默吞掉一条真的在等人的)。
     """
     mine, live = item.get("run_id"), live_run
     if mine is None or live is None:
@@ -191,19 +168,15 @@ been superseded.
 
 
 async def _visible_boards(io, boards, viewer):
-    """Narrows a set of boards by visibility. No identity means no narrowing at all.
+    """按可见性收窄板集合。**无身份时不收窄。**
 
-    The same rule used for the claim gate and the snapshot's own
-    visibility check elsewhere: on the no-identity path (local private-
-    side stdio, or an unattributed token), there is no second user, and
-    filtering unconditionally would leave a single-user deployment seeing
-    nothing at all. This exact failure mode had already been documented
-    once, and two newly landed tools replayed it anyway — a visibility
-    check on a null identity always returning false meant an unauthenticated
-    call silently returned empty, appearing as "nothing needs you right
-    now" when the truth was "I don't know who you are, so you get nothing."
-    A journey-level end-to-end test caught this directly: the count was
-    always zero.
+    ★ 这条与 `work_next` 的派发闸、`app/snapshot._visibility` 是**同一条规则**:
+      无身份(私域本地 stdio / 未归属 token)那条路上没有第二个用户,贸然全滤
+      会让单用户部署**什么都看不到**。`work_next` 的注释早就写过这个失败模式,
+      而 `work_pending` / `work_changes` 刚落地时把它重演了一遍 ——
+      `can_see(wi_*, None)` 恒 False,于是无身份调用**静默返回空**,
+      表现成"现在没有要你处理的",而真相是"我不知道你是谁所以什么都不给你看"。
+      (这个洞是旅程 e2e `x1-hitl.sh` 抓出来的:count 恒为 0。)
     """
     if not viewer:
         return list(boards)
@@ -215,80 +188,110 @@ async def _visible_boards(io, boards, viewer):
 
 
 async def scope_visible(io, ctx, project, board, tool):
-    """Resolves a project and judges visibility. Returns a tuple of the scope
-and any error.
+    """解析 project 并**判可见性**(ADR 0091 W1-b)。返回 `(sc, error)`。
 
-    Why these four tools had no ownership gate at all until now: the
-    claim tool has always dispatched by owner, making it easy to assume
-    everything downstream was covered too - but reading context, signaling,
-    checking alive status, and reporting all fetch directly by task id.
-    Knowing a card's id alone was enough to read someone else's card body
-    or signal on their behalf. This path never goes through the whole-
-    board view, so persona blindness doesn't block it either - an
-    isolation gap entirely independent of that mechanism.
+    ## 为什么这四个工具此前一道归属闸都没有
 
-    Why this uses a general visibility check rather than a strict owner
-    check: the write path should by rights check owner exclusively, but a
-    project board today can't actually resolve an owner - a helper
-    deliberately refuses to guess when membership isn't exactly one
-    person, and in practice, none of the declared projects had a members
-    field set at all. Requiring owner directly would lock the entire
-    existing flow. There's also already a real gate on the write path:
-    signaling requires a run id, and a run id can only come from the
-    claim tool, which is already owner-filtered. So this unifies on
-    visibility for now, closing the "knowing the id is enough" gap; once
-    projects actually declare members, the write path can be tightened to
-    owner-only without breaking anyone.
+    `work_next` 早就按 owner 派卡了,于是很容易以为下游也被管住了 —— 但
+    `work_context` / `work_signal` / `work_alive` / `work_report` 全是**按 task_id 直取**:
+    **知道卡号就能读别人的卡正文、给别人的卡发信号**。这条路不经整板视图,
+    所以 persona 的失明也挡不住它 —— 它是一个独立于 persona 的存量隔离洞。
+
+    ## 为什么用 `visible()` 而不是直接判 owner
+
+    写路径按 0091 §2 本该判 owner(排他),但**今天项目板判不出 owner**
+    (`owner_of_board` 在成员数≠1 时刻意不猜,而实测 5 个声明项目里 0 个写了 `members`)。
+    直接上 owner 会把现有流程整个锁死。
+
+    而写路径其实还有一道**已经在的**闸:`work_signal` 要 `run_id`,而 run_id 只能从
+    **已按 owner 过滤过的** `work_next` 拿到。所以这里先统一到"可见性",
+    把"知道卡号就能碰"这个洞堵上;等项目声明里真写了 `members`,
+    再把写路径收紧到 owner-only —— 那时收紧不会误伤任何人。
     """
     sc = await P.resolve(ctx, project=project, board=board)
     if "error" in sc:
         return None, sc
-    # the gate has exactly one implementation elsewhere - a single cross-
-    # cutting rule replaced dozens of per-surface closed sets, and being
-    # singular means never copying it here. This only adapts the shape of
-    # the result
+    # 闸只有**一处实现**(`kernel/boundary/scope.py`)—— 0091 用一条横切规则换掉了
+    # 32 份面闭集,既然是一条就不能在这里再抄一份。这里只做 (sc, err) 的形状适配。
     err = await SCOPE.check(io, sc["board"], tool)
     return (None, err) if err else (sc, None)
 
 
 def register(mcp, *, io, persona=None):
     @mcp.tool()
+    async def work_reflux_start(run_id: str, ctx: Context | None = None) -> dict:
+        """幂等启动当前 Storage pending 的每周学习回流 Workflow。
+
+        调用者只提供稳定周期 run_id；Brain 自己读取并按 source role 分组，逐组创建固定
+        mode-a Workflow。所有 WorkItem/root graph 持久化后才把 pending 移入 shipped；
+        cron 进程不读 Storage、不携带自由 prompt，也不直接启动 Agent。
+        """
+        if VIEWER.is_anonymous():
+            return VIEWER.deny("work_reflux_start")
+        import reflux_adapter
+        try:
+            return await io(reflux_adapter.start, run_id, VIEWER.resolve())
+        except reflux_adapter.RefluxProducerError as error:
+            return {"ok": False, "error": str(error), "run_id": str(run_id or "")}
+        except Exception as error:  # noqa: BLE001 -- keep Storage/filesystem internals private
+            return {"ok": False, "error": "reflux-runtime-unavailable",
+                    "detail": type(error).__name__, "run_id": str(run_id or "")}
+
+    @mcp.tool()
+    async def work_workflow_start(name: str, run_id: str, inputs: dict | None = None,
+                                  ctx: Context | None = None) -> dict:
+        """幂等启动一个仓库已声明的 mode-a Workflow。
+
+        cron/webhook/Resident sensing 只提交 ``name + stable run_id + inputs``；Brain 在
+        Storage authority 内创建 WorkItem/root DAG 并 best-effort 唤醒 Runner。不能传路径、
+        任意 prompt 或 board，非 mode-a/校验失败的模板一律拒绝。周期任务的 run_id 必须稳定，
+        例如 ``github-trending-weekly:2026-W33``。
+        """
+        if VIEWER.is_anonymous():
+            return VIEWER.deny("work_workflow_start")
+        import workflow_adapter
+        try:
+            return await io(workflow_adapter.instantiate, name, run_id, inputs, VIEWER.resolve())
+        except workflow_adapter.WorkflowProducerError as error:
+            return {"ok": False, "error": str(error), "workflow": str(name or "")}
+        except Exception as error:  # noqa: BLE001 -- do not expose Storage/filesystem internals
+            return {"ok": False, "error": "workflow-runtime-unavailable",
+                    "detail": type(error).__name__, "workflow": str(name or "")}
+
+    @mcp.tool()
     async def work_next(project: str | None = None, board: str | None = None,
                         executor: str | None = None,
+                        automated: bool = False, limit: int | None = None,
+                        runner_id: str | None = None, hand_ref: str | None = None,
+                        claim: bool = True,
                         ctx: Context | None = None) -> dict:
-        """Claims work: lists cards currently waiting on an external hand, plus
-        their run id. These cards are already claimed by the bridge
-        (status=running), so they are not in the ready queue — pick one,
-        do it, poll work_alive(run_id) to check for cancellation, and
-        finish with work_signal(run_id, 'done', result). You do not claim
-        the card yourself (the bridge holds the run). The run id comes
-        from this tool and threads through work_signal/work_alive.
+        """领活:列出正等外部手干的 ready 卡，并在同一次调用里领取权威租约、返回 run_id。
+        新执行面没有 bridge；“谁在飞”只由 `oc.db` 的租约表达，不把卡另写成 running。
+        取一张、在交互 ② 里做，用 work_alive(run_id) 轮询是否被取消，做完
+        work_signal(run_id,'done',result)。run_id 从本工具拿，贯穿 work_signal/work_alive。
 
-        Every card carries a board, and it must be passed back unchanged
-        to the three calls that follow: work_context, work_signal, and
-        work_alive. A card may live on its own dedicated board, not the
-        project board — omitting board would look for it on the project
-        board and find nothing."""
+        ★★ **每张卡带 `board`,后续三件必须原样传回去**(ADR 0087 一活一板之后):
+        `work_context(task_id, board=<卡的 board>)` / `work_signal(..., board=…)` /
+        `work_alive(..., board=…)`。卡可能在这件活自己的 `wi_<id>` 板上,**不在项目板上**;
+        不传 board 就会去项目板找,查无此卡。"""
         import pull_next
         return await pull_next.run(io, _pickup_boards, project=project, board=board,
-                                   executor=executor, ctx=ctx, K_mod=K, PC_mod=PC,
+                                   executor=executor, automated=automated, limit=limit,
+                                   runner_id=runner_id, hand_ref=hand_ref, claim=claim,
+                                   ctx=ctx, K_mod=K, PC_mod=PC,
                                    P_mod=P, REACH_mod=REACH, VIEWER_mod=VIEWER,
                                    LEASE_mod=LEASE, BOARDS_mod=BOARDS,
-                                   DISPATCH_mod=DISPATCH)
+                                   DISPATCH_mod=DISPATCH, POLICY_mod=RUNNER_POLICY)
 
 
     @mcp.tool()
     async def work_context(task_id: str, fetch: str | None = None, project: str | None = None,
                            board: str | None = None, ctx: Context | None = None) -> dict:
-        """Reads a card's complete native worker context (the context field
-        holds title, body, past attempts, parent-card handoff, role
-        history, and comments - matching exactly what a native worker
-        receives) plus structured fields and an attachment list. Read
-        before acting. To fetch an attachment's actual content (text
-        decoded, binary base64-encoded), pass fetch=<filename> — a remote
-        hand can't read the brain host's stored path directly, so
-        brain-mcp reads it on the hand's behalf and streams it through
-        MCP, capped at 2MB. project is auto-detected or can be passed explicitly."""
+        """读一张卡的 worker 上下文。``context`` 是从同一 Backlog Card 编译出的 agent 投影：
+        DESCRIPTION + INHERITED + NOTES；FINDING/ACCEPTANCE 属人侧投影，不进入 worker prompt。
+        返回值同时保留 ``body``/``sections`` 等结构化原生字段。动手前先读。
+        要取某个附件的**内容**(text→utf-8,binary→base64):传 ``fetch=<filename>``(远程手读不到
+        脑主机 stored_path,brain-mcp 代读再经 MCP 流过来,2MB 上限)。project 自动探测,或显式传。"""
         sc, err = await scope_visible(io, ctx, project, board, "work_context")
         if err:
             return err
@@ -303,86 +306,63 @@ def register(mcp, *, io, persona=None):
                           kind: str | None = None, source: str | None = None,
                           request_id: str | None = None, resume: dict | None = None,
                           tool_call: dict | None = None,
+                          runner_id: str | None = None,
                           project: str | None = None,
                           board: str | None = None, ctx: Context | None = None) -> dict:
-        """As an external hand, signals that you are finished with this run:
-        sig='done' with result and summary, 'blocked' with a reason, or
-        'failed' with a reason. The bridge, which holds the card's own
-        native run, then performs native completion — you never write
-        card state yourself. run_id is the one work_next gave you; poll
-        work_alive(run_id) in the meantime to check for cancellation.
-        blocked means "I genuinely can't proceed" (missing information,
-        wrong environment, needing the founder to choose a direction),
-        never a risk approval.
+        """作为外部手，报告你做完了**这个 run**:
+        sig='done'(+result+summary) / 'blocked'(+reason) / 'failed'(+reason)。Brain 先校验
+        你在 work_next 领取的权威租约，再原子写入卡终态。run_id 用 work_next 给的；期间
+        work_alive(run_id) 轮询知道是否被取消。blocked = “我真干不下去了”(缺信息/环境不对/要创始人
+        选方向),**不是风险审批**。
 
-        When sig='done', both result and summary must be included - this
-        is the sole channel for information to travel between cards:
-        result is a one-line delivery conclusion (a PR link, an artifact,
-        an outcome) for a person scanning the board; summary is the
-        handoff written for a downstream child card, and it is the only
-        upstream information that child's own worker ever sees (chat
-        context is deliberately never carried over, a child card starts
-        with a fresh context). So never write something like "done" -
-        write what downstream genuinely needs: what changed, the key
-        decisions and their reasoning, any constraints or pitfalls left
-        behind, and where to pick up next. Skip it, and downstream can
-        only guess or re-read the code from scratch; an empty summary
-        raises no error, it only silently distorts things downstream.
-        Omitting summary falls back to using result as the handoff;
-        omitting both leaves downstream seeing only a placeholder saying
-        no handoff was returned, and logs a warning event.
+        ★★ `sig='done'` 时 **result 与 summary 都要带** —— 这是**卡间信息传递的唯一通道**:
+          · `result`  = 一行交付结论(PR 链接 / 产出物 / 结果),给人扫看板用。
+          · `summary` = **写给下游子卡的交接**。子卡 worker 读到的上游信息**只有这一段**
+            (Hermes 刻意不传聊天上下文,子卡是全新 context)。所以别写“做完了”——
+            写下游真正需要的:**改了什么、关键决策与理由、留下的约束/坑、下一步从哪接**。
+            你不写,下游只能靠猜或重新翻代码;写空了不会有任何报错,只在下游静默失真。
+        省略 summary → 回退拿 result 当交接(`handoff_summary = summary if summary is not None
+        else result`);两个都省 → 下游只看到一条“未回传交接”占位符,并记一条告警事件。
 
-        When sig='blocked', include a question if you want a person to
-        answer directly from their inbox: the brain turns it into a
-        structured pending item, answerable from either the CLI or the
-        cockpit (read via one tool, answered via another). Omitting
-        question falls back to the old behavior: a bare reason, leaving a
-        person to go unblock it manually.
+        ★★ **`sig='blocked'` 时想让人在收件箱里直接答,就带 `question`**:大脑会把它落成一条
+        **结构化待人项**,`/next` 与 oc-cockpit **两个面都能答**(`work_pending` 读、
+        `work_respond` 答)。不带 `question` 就是老行为:一句 reason,人只能去解阻。
 
-        The shape deliberately mirrors an existing protocol rather than
-        inventing a new one: kind='permission' carries an options list,
-        each with an optionId/name/kind, kind being one of four standard
-        values; omitting options falls back to a default closed set, and
-        an optional tool_call summary describes what it wants to do.
-        kind='input' (the default) asks for free text (including a hand
-        saying "I'm stuck, I need something from you"). source marks the
-        executor (hand by default, or acp); resume is opaque information
-        an executor uses to continue on its own. The format and state
-        machine have exactly one implementation on the brain side - a
-        hand should never hand-assemble its own marker."""
+        形状**照抄 ACP**(减少自造):
+        · `kind='permission'` → 带 `options=[{optionId,name,kind}]`,`kind` ∈
+          `allow_once|allow_always|reject_once|reject_always`(= ACP `PermissionOptionKind`);
+          不给 options 就用默认闭集。可选 `tool_call` 带 ACP ToolCall 摘要(它想干什么)。
+        · `kind='input'`(默认) → 要人给一段自由文本(含手侧「我干不下去了,需要你给个东西」)。
+        · `source` 标执行体(`hand` 默认 / `acp`);`resume` 是执行体自己续跑用的不透明信息。
+        **格式与状态机在大脑侧只有一份实现(`domains/execution/pending.py`),手不要自己拼 marker。**"""
         import report_work
         return await report_work.signal(
             io, scope_visible, task_id, run_id, sig, result=result, summary=summary,
             reason=reason, question=question, options=options, kind=kind, source=source,
             request_id=request_id, resume=resume, tool_call=tool_call,
-            project=project, board=board, ctx=ctx)
+            project=project, board=board, runner_id=runner_id, ctx=ctx)
 
     @mcp.tool()
     async def work_pending(project: str | None = None, board: str | None = None,
                            limit: int = 50, ctx: Context | None = None) -> dict:
-        """Lists pending items currently waiting on a person, across boards,
-        filtered to your own and excluding already-answered ones.
+        """列出**现在等人处理的待人项**(HITL),跨板、只回你自己的、已扣掉答过的。
 
-        This is the same read endpoint shared by the CLI and the cockpit
-        - one source of truth (a storage work unit's backlog card and
-        comments), with two interaction trigger points, hand and cockpit.
+        这是 `/next` 与 oc-cockpit **共用的同一个读端点** —— 真相源只有一个
+        (Storage Work Unit 的 Backlog Card NOTES；旧 comment 只读兼容),交互触发点有两个(手 / 座舱)。
 
-        Executor-agnostic: whether a pending item was raised by a live
-        run over the ACP protocol or by a human-driven hand, the shape is
-        identical; source only affects whether answering it also relays a
-        response back to a live run, never how you read or display it.
+        **执行体无关**:一条待人项是 Hermes ACP run 提的(`source=acp`)还是
+        CC/Codex 手提的(`source=hand`),形状完全一样;`source` 只影响答复时
+        要不要顺带 respond 回 live run,不影响你怎么读、怎么展示。
 
-        The shape mirrors ACP: each item carries a request id, a kind
-        (permission or input), the question, an options list, an
-        optional tool-call summary, the card, the board, and when it was
-        asked. Answered through a separate response tool (permission
-        answers with an option id, input answers with text)."""
+        形状**照抄 ACP**:每项带 `request_id` / `kind`(`permission` | `input`)/ `question` /
+        `options[{optionId,name,kind}]` / `tool_call` / `card` / `board` / `asked_at`。
+        回答走 `work_respond`(permission 回 `option_id`,input 回 `text`)。"""
         sc, err = await scope_visible(io, ctx, project, board, "work_pending")
         if err:
             return err
         if VIEWER.is_anonymous():
             return VIEWER.deny("work_pending")
-        viewer = PC.current_or(None)
+        viewer = VIEWER.resolve()
         boards, truncated, dropped = await io(_pickup_boards, sc["board"], viewer)
 
         visible = await _visible_boards(io, boards, viewer)
@@ -390,35 +370,32 @@ def register(mcp, *, io, persona=None):
         for board_name in visible:
             for card in await io(K.blocked_cards, board=board_name):
                 comments = await io(K.comments_of, card.get("id"), board=board_name)
-                found, _resolved = PENDING.parse(comments)
-                # this card's own current run id, used below to filter out stale pending items
+                import card_mailbox as MAILBOX
+                notes = await io(MAILBOX.pending_rows, board_name, card.get("id"))
+                found, _resolved = PENDING.parse(list(comments or []) + list(notes or []))
+                # 这张卡当前那次 run 的 id。用它把**陈旧待人项**滤掉,见下。
                 obs = await io(K.card_observation, card.get("id"), board=board_name)
-                # the key is run_id, not current_run_id — the latter is a raw
-                # column name, and both backends' card observation map it
-                # to run_id on the way out. Using the wrong key here reads
-                # None, and the staleness check fails open on None, so
-                # this filter would never actually take effect
+                # ⚠️ 键是 `run_id` 不是 `current_run_id`。`current_run_id` 是**列名**,
+                #    两个后端的 `card_observation` 都在返回时映射成 `run_id`
+                #    (Hermes 版:`"run_id": row["current_run_id"]`)。写错键取到 None,
+                #    而 `is_stale_request` 对 None 是 fail-open ⇒ 这条过滤从来没生效过。
                 live_run = (obs.get("card") or {}).get("run_id") if isinstance(obs, dict) else None
                 for item in found:
-                    if is_stale_request(item, live_run):   # see that
-                    # function's own docstring for the criterion and why
+                    if is_stale_request(item, live_run):   # 判据与理由见该函数 docstring
                         continue
                     item = dict(item)
-                    item["board"] = board_name          # trusts the board it was
-                    # actually found on, never the body text
+                    item["board"] = board_name          # 以实际所在板为准,不信正文里的
                     item["card"] = card.get("id")
                     item["card_title"] = card.get("title")
                     item["assignee"] = card.get("assignee")
                     items.append(item)
         items.sort(key=lambda x: (str(x.get("asked_at") or ""), str(x.get("card") or "")))
-        # boards reports what was actually scanned, never the candidate set
-        # — reporting candidates would imply everything had been checked
+        # `boards` 报的是**实际扫过的**那些,不是候选集 —— 报候选会让人以为都查过了。
         out = {"project": sc["board"], "board": sc["board"], "boards": visible,
                "count": len(items[:cap]), "pending": items[:cap],
                "truncated": bool(truncated or len(items) > cap)}
         if out["truncated"]:
-            # a silent truncation would look exactly like "nothing needs you,"
-            # the hardest kind of failure to trace back
+            # 静默截断会表现成"没有要我处理的",那是最难反查的一种失败。
             out["truncated_note"] = (
                 f"活板数超上限少扫 {dropped} 块" if truncated else
                 f"待人项超过 {cap} 条,只回了最早的那些")
@@ -428,21 +405,16 @@ def register(mcp, *, io, persona=None):
     async def work_respond(task_id: str, request_id: str, option_id: str | None = None,
                            text: str | None = None, project: str | None = None,
                            board: str | None = None, ctx: Context | None = None) -> dict:
-        """Answers a pending item — the one shared response entry point for both
-        a hand and the cockpit, its shape mirroring the same protocol.
+        """回答一条待人项 —— **手与座舱共用的同一个答复入口**(形状照抄 ACP)。
 
-        kind='permission' passes an option id, which must be one of the
-        options the request itself offered — never guessed, never
-        defaulted, since a wrong guess could amount to approving a
-        shell-capable agent to install something. kind='input' passes text.
+        · `kind='permission'` → 传 `option_id`(必须是那条请求 `options` 里给出的一个,
+          **不猜、不兜底**:猜错可能等于批准一个有 shell 的 agent 去装东西)。
+        · `kind='input'` → 传 `text`。
 
-        This tool dispatches internally by source, and a caller never
-        needs to know which executor is involved: an ACP source with a
-        still-live run relays the response back to the gateway so it can
-        continue (the option kind translated at that layer); otherwise,
-        only the answer is recorded, to be durably resumed by the runner
-        later or picked up by a person. Either way, the answer lands on
-        the board first — that's the single source of truth — before anything unblocks."""
+        本工具按 `source` 内部分派,**调用方不需要知道执行体是谁**:`acp` 且 live run 还在
+        → 顺带 respond 回 Gateway 让它接着跑(ACP option kind 在那一层翻成 Gateway choice);
+        否则只落答复留痕,由 runner 之后 durable resume 或人接手。
+        无论哪条路,答复都**先落 Kanban**(那是唯一真相),再解阻。"""
         import respond_pending
         return await respond_pending.run(io, scope_visible, _resume, _now_iso, task_id,
                                          request_id, option_id=option_id, text=text,
@@ -451,43 +423,155 @@ def register(mcp, *, io, persona=None):
     @mcp.tool()
     async def work_alive(task_id: str, run_id: int, project: str | None = None,
                          board: str | None = None, ctx: Context | None = None) -> dict:
-        """As a working hand, polls whether your run is still alive — the hand-
-        side half of the cancellation channel. Called at inner-loop
-        checkpoints; alive=False means your run has been superseded
-        (canceled or re-split), so stop — a further signal call would be
-        bounced anyway."""
+        """作为干活的手,轮询你的 run 是否还活着 —— cancel 通道的手侧半边(ADR 0010)。在内环
+        检查点调;alive=False ⇒ 你的 run 被取代(取消/重拆)⇒ 停手(再 work_signal 也会被弹回)。"""
         sc, err = await scope_visible(io, ctx, project, board, "work_alive")
         if err:
             return err
         return await io(K.check_run, task_id, run_id, board=sc["board"])
 
     @mcp.tool()
+    async def work_renew(task_id: str, run_id: int, runner_id: str | None = None,
+                         project: str | None = None,
+                         board: str | None = None, ctx: Context | None = None) -> dict:
+        """续租一个仍在执行的自动 run。
+
+        与 ``work_alive`` 分离：alive 只检查取消/替代，不延长租约；本工具同时校验
+        当前 principal、hand 与 run_id 后显式延长 TTL。返回 ok=false 时 Runner 必须
+        停止把本次执行当成权威执行，迟到的终态写仍会被 work_signal 拒绝。"""
+        sc, err = await scope_visible(io, ctx, project, board, "work_renew")
+        if err:
+            return err
+        if VIEWER.is_anonymous():
+            return VIEWER.deny("work_renew")
+        stable_runner_id = str(runner_id or "").strip()
+        if not stable_runner_id:
+            return {"ok": False, "error": "runner-id-required",
+                    "reason": "work_renew 必须带领租约时的 runner_id"}
+        holder = {"user": VIEWER.resolve(),
+                  "hand": stable_runner_id}
+        return await io(LEASE.renew, sc["board"], task_id, holder, run_id)
+
+    @mcp.tool()
+    async def work_execution_checkpoint(
+            execution_id: str, task_id: str, run_id: int, runner_id: str,
+            driver: str, executor: str, state: str,
+            external_handle: dict | None = None, cursor: str | None = None,
+            pending_request_id: str | None = None,
+            project: str | None = None, board: str | None = None,
+            ctx: Context | None = None) -> dict:
+        """持久化外部 Agent attempt 的恢复检查点。
+
+        这不是第二套任务状态：Card 终态仍在 Backlog，写资格仍由 lease/run_id 决定。
+        本工具只保存可恢复句柄、事件游标和 waiting-human 位置；每次写都先验证当前租约。"""
+        sc, err = await scope_visible(io, ctx, project, board, "work_execution_checkpoint")
+        if err:
+            return err
+        if VIEWER.is_anonymous():
+            return VIEWER.deny("work_execution_checkpoint")
+        owner = VIEWER.resolve()
+        stable_runner_id = str(runner_id or "").strip()
+        if not stable_runner_id:
+            return {"ok": False, "error": "runner-id-required",
+                    "reason": "checkpoint 必须带领租约时的 runner_id"}
+        holder = {"user": owner,
+                  "hand": stable_runner_id}
+        lease = await io(LEASE.verify, sc["board"], task_id, holder, run_id)
+        if not lease.get("ok"):
+            if state in {"cancelled", "lost"}:
+                # Cancellation is observed only after authority is gone.  A
+                # lease requirement here would leave stale ``running`` rows
+                # forever; the domain operation instead fences the complete
+                # immutable execution identity + old claim token and can only
+                # close, never mutate/revive the Card.
+                return await io(
+                    RUNNER_EXECUTION.abandon, execution_id=execution_id,
+                    board=sc["board"], card_id=task_id, owner=owner,
+                    runner_id=stable_runner_id, driver=driver, executor=executor,
+                    claim_run_id=run_id, state=state)
+            return {"ok": False, "error": "lease-denied", "reason": lease.get("reason")}
+        return await io(
+            RUNNER_EXECUTION.checkpoint, execution_id=execution_id, board=sc["board"],
+            card_id=task_id, owner=owner, runner_id=stable_runner_id, driver=driver,
+            executor=executor, claim_run_id=run_id, state=state,
+            external_handle=external_handle, cursor=cursor,
+            pending_request_id=pending_request_id)
+
+    @mcp.tool()
+    async def work_execution_get(task_id: str, project: str | None = None,
+                                 board: str | None = None,
+                                 ctx: Context | None = None) -> dict:
+        """读取本 principal 在这张 Card 上最近的外部 execution checkpoint。"""
+        sc, err = await scope_visible(io, ctx, project, board, "work_execution_get")
+        if err:
+            return err
+        if VIEWER.is_anonymous():
+            return VIEWER.deny("work_execution_get")
+        item = await io(RUNNER_EXECUTION.latest, sc["board"], task_id, VIEWER.resolve())
+        return {"ok": True, "execution": item}
+
+    @mcp.tool()
+    async def work_executions(runner_id: str | None = None, limit: int = 100,
+                              ctx: Context | None = None) -> dict:
+        """Runner 启动对账：列出当前 principal 尚未终结的 execution checkpoints。"""
+        if VIEWER.is_anonymous():
+            return VIEWER.deny("work_executions")
+        items = await io(RUNNER_EXECUTION.list_active, VIEWER.resolve(),
+                         runner_id=runner_id, limit=limit)
+        return {"ok": True, "runner_id": runner_id, "count": len(items),
+                "executions": items}
+
+    @mcp.tool()
+    async def work_runner_heartbeat(runner_id: str, driver: str = "", executor: str = "",
+                                    hand_ref: str = "", projects: list | None = None,
+                                    capacity: int = 0, active: int = 0,
+                                    health: str = "ok", renew_errors: int = 0,
+                                    last_error: str = "",
+                                    ctx: Context | None = None) -> dict:
+        """Runner 节点心跳；只写当前 principal 的短租约式投影并返回 kick 水位。"""
+        if VIEWER.is_anonymous():
+            return VIEWER.deny("work_runner_heartbeat")
+        return await io(
+            RUNNER_NODE.heartbeat, owner=VIEWER.resolve(), runner_id=runner_id,
+            driver=driver, executor=executor, hand_ref=hand_ref, projects=projects,
+            capacity=capacity, active=active, health=health,
+            renew_errors=renew_errors, last_error=last_error)
+
+    @mcp.tool()
+    async def work_runner_nodes(limit: int = 100, ctx: Context | None = None) -> dict:
+        """列出当前 principal 的 Runner 节点；online 由心跳新鲜度派生。"""
+        if VIEWER.is_anonymous():
+            return VIEWER.deny("work_runner_nodes")
+        nodes = await io(RUNNER_NODE.list_nodes, VIEWER.resolve(), limit=limit)
+        return {"ok": True, "count": len(nodes), "nodes": nodes}
+
+    @mcp.tool()
+    async def work_runner_kick(project: str, ctx: Context | None = None) -> dict:
+        """给项目 Runner 发 best-effort 唤醒提示；不创建卡、不领取租约。"""
+        if VIEWER.is_anonymous():
+            return VIEWER.deny("work_runner_kick")
+        return await io(RUNNER_NODE.kick, VIEWER.resolve(), project)
+
+    @mcp.tool()
     async def work_changes(since: str, limit: int = 100, project: str | None = None,
                            board: str | None = None, ctx: Context | None = None) -> dict:
-        """Reads changes since one ISO timestamp across the boards relevant to
-        this work scope.
+        """Read changes since one ISO timestamp across the boards relevant to this work scope.
 
-        Used for "you told me to wait last turn, I'm back to continue" -
-        seeing blocked/done/discovery plus new card content in one call,
-        without having to check every card by hand.
+        用在「上一轮你让我等等,现在回来继续」—— 一次看见 blocked/done/discovery 与卡上的
+        新内容(NOTES/FINDING),不用自己去翻每张卡。
 
-        A correction: "new content on a card" used to call a function
-        that had been deliberately left unimplemented in the card-
-        semantics backend (free-form comments have been replaced by
-        structured relationships, and calling it would only raise).
-        Replaced with reading the note event that writing notes or
-        appending a finding already emits, on the same event stream and
-        the same criterion used for every other change — not restoring an
-        old comment-reading capability, but wiring "a card has new
-        content" into the change-detection mechanism that already exists,
-        so it's no longer "some changes are visible, others aren't."
+        ★ 2026-08-12 订正:「卡上的新内容」此前调的是 `comments_since` —— 那个函数在卡语义
+        后端里**明确不实现**(自由评论已被四条边取代,继续在这里调它只会抛错)。改成读
+        `write_notes`/`append_finding` 写卡时顺手投的 `note` 事件,与其它变更**同一条事件流**、
+        同一套判据(见 `card_mailbox._emit_note`)——不是恢复旧的"读评论"能力,是把"卡上有
+        新内容"这件事也接进已经在用的变更检测机制,不再是"有些变化能看见、有些看不见"。
         """
         sc, err = await scope_visible(io, ctx, project, board, "work_changes")
         if err:
             return err
         if VIEWER.is_anonymous():
             return VIEWER.deny("work_changes")
-        viewer = PC.current_or(None)
+        viewer = VIEWER.resolve()
         boards, truncated, dropped = await io(_pickup_boards, sc["board"], viewer)
 
         visible = await _visible_boards(io, boards, viewer)
@@ -513,10 +597,8 @@ def register(mcp, *, io, persona=None):
                 kind = item.get("kind")
                 payload = item.get("payload") if isinstance(item.get("payload"), dict) else {}
                 if kind == "note":
-                    # the shape matches the old comment entry exactly — no
-                    # consumer needs to change, only where this content
-                    # comes from changed (the event stream, not
-                    # re-calling an already-unimplemented function)
+                    # 形状与旧的"comment"条目**逐字一致** —— 消费端(手/座舱)不用跟着改,
+                    # 变的只是这条内容从哪来(事件流,不是重新调一个已经不实现的函数)。
                     changes.append({
                         "kind": "comment",
                         "board": board_name,
@@ -562,17 +644,11 @@ def register(mcp, *, io, persona=None):
                           body: str | None = None, by: str = "claude-code", run_id: int | None = None,
                           project: str | None = None, board: str | None = None,
                           ctx: Context | None = None) -> dict:
-        """An inner-loop outbox report. While working a card in the inner loop,
-        write only facts about that card itself; the brain surfaces
-        these events for the cockpit and downstream roles to consume.
-        The rule: when scope stays within this card, stay in the inner
-        loop, never report, just do the work; when scope crosses a role
-        or project boundary, report with kind='discovery' and a
-        suggested role or target project for the brain to route; done,
-        fail, and blocked are self-reported events. run_id is the value
-        work_next gave you, scoped to that run. The inner loop never
-        changes board structure — it only emits events. kind is one of
-        status/done/fail/blocked/discovery."""
+        """内环 OUTBOX 上报(ADR 0008 表 A)。你在做一张卡(内环),只写"关于这张卡自己的事实";
+        Brain/Execution 将事件供座舱与后续 Role 消费。规则:crosses=none(本卡 scope 内)→留内环、别上报、直接做;
+        crosses≥role/project→work_report kind='discovery' 带 suggest_role/target_project(供 Brain 路由);
+        done/fail/blocked=自陈事件。run_id 传 work_next 拿到的值(run-scoped, ADR 0010)。
+        **内环永不改 board 结构**——只投事件。kind ∈ {status,done,fail,blocked,discovery}。"""
         import report_work
         return await report_work.report(
             io, scope_visible, card, kind, need=need, crosses=crosses,

@@ -149,11 +149,15 @@ def list_drafts(status: str | None = "pending", include_legacy: bool = True) -> 
         items += _legacy_candidates() + _legacy_suggestions()
     if status:
         items = [x for x in items if x.get("status", "pending") == status]
-    return {"ok": True, "drafts": items, "count": len(items), "ledger": _ledger_path()}
+    # `/next` 与 cockpit 的 inbox 只需要决策摘要。skill/body 正文可能很长，若 list
+    # 直接返回全文，一次收件就会把所有候选灌进 prompt；聚焦单条时再用 get_draft。
+    return {"ok": True, "drafts": [_list_view(x) for x in items],
+            "count": len(items), "ledger": _ledger_path()}
 
 
 def get_draft(draft_id: str) -> dict[str, Any]:
-    for d in list_drafts(status=None, include_legacy=True)["drafts"]:
+    # 详情/apply 必须拿到未裁剪的 body/skill_content，不能复用 list 的 inbox 摘要。
+    for d in _stored_items() + _legacy_candidates() + _legacy_suggestions():
         if d.get("draft_id") == draft_id:
             return {"ok": True, "draft": d}
     return {"error": f"team_resource_draft not found: {draft_id}"}
@@ -297,6 +301,20 @@ def _public(item: dict[str, Any]) -> dict[str, Any]:
     if out.get("skill_content"):
         out["skill_content_preview"] = str(out["skill_content"])[:1200]
         out.pop("skill_content", None)
+    return out
+
+
+def _list_view(item: dict[str, Any]) -> dict[str, Any]:
+    """Decision-inbox projection: metadata + bounded previews, never full draft bodies."""
+    out = _public(item)
+    if out.get("body"):
+        out["body_preview"] = str(out["body"])[:1200]
+        out.pop("body", None)
+    legacy = out.get("legacy")
+    if isinstance(legacy, dict) and legacy.get("suggestion") is not None:
+        # The top-level title/reason/effect/targets already form the inbox item. Keep only
+        # the legacy locator here; get_draft returns the full suggestion when focused.
+        out["legacy"] = {k: v for k, v in legacy.items() if k != "suggestion"}
     return out
 
 

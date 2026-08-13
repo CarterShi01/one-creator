@@ -58,10 +58,13 @@ Hermes 有**两套独立的"嵌套/委派"机制,别混**:
 4. ★ Structured handoff results of every done PARENT task ← 卡间信息传递就在这
      —— 优先 run.summary / run.metadata,回退 task.result
 5. Cross-task role history(该 assignee 最近 5 条完成的 run)
-6. Comment thread(最近 30 条评论)                        ← kanban_comment = 显式交接
+6. Comment thread(最近 30 条评论)                        ← 仅存量 Hermes 板的历史交接
 (+ Attachments:文件,绝对 stored_path 给 worker 自己读)
 ```
 全部**有界**(`_CTX_MAX_*`,kanban_db.py:181-184),防 context 爆。
+
+> 这段描述的是存量 Hermes 板。新 Backlog Card 的交接已经收敛为
+> `INHERITED / NOTES / FINDING / ACCEPTANCE` 四条边，自由 `kanban_comment` 不再公开。
 
 链路三块:① 边 = `task_links` 表(`SELECT parent_id FROM task_links WHERE child_id=?`,kanban_db.py:~6843);
 ② 完成写 handoff:`handoff_summary = summary if summary is not None else result`(kanban_db.py:3932)→ 落到 `task_runs`;

@@ -7,8 +7,12 @@ upstream-PR-ready** source of truth; re-apply after re-cloning hermes).
 Apply / re-apply (from repo root):
 
 ```bash
-git apply infra/build/patches/*.patch
+git apply --unidiff-zero --directory=vendor/hermes-agent infra/build/patches/*.patch
 ```
+
+`infra/infra-ops/up.sh` performs the same operation idempotently before building and
+fails closed when the pinned vendor has drifted. A skipped patch must never produce an
+apparently successful image.
 
 ---
 
@@ -40,6 +44,11 @@ Hermes dispatcher 代持外部 Hand run；后者曾向 Hermes profile 下发
 `kanban.routing_scope`。两者都依赖 Hermes 的 Card/DAG authority，与当前
 Brain Execution + Backlog 单一 authority 冲突。
 
-当前 `infra/build/patches/` 没有 Hermes Agent patch。如未来新增 overlay，必须与
-Hermes 的两个身份（平级 Hand + Resident Agent Provider）相容，且不得重开
-Kanban/dispatcher/bridge 或者绕过 Brain 业务写入门。
+当前 Runner 保留一枚 Hermes Agent overlay：
+`0001-api-server-run-interactions.patch`。它让 `/v1/runs` 的工具集请求只能在
+`api_server` 平台上限内缩窄，补齐原生 approval/clarify、steer 与同 agent
+follow-up queue 的 HTTP 适配，并拒绝 Gateway 不可见的 workspace，把每次执行的
+受管 worktree 同时绑定给 terminal、file tools 与路径提示器。
+
+它只扩展 Hermes 的 Resident Agent Provider 身份，不重开 Kanban/dispatcher/
+bridge，也不绕过 Brain 业务写入门。

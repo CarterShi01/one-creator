@@ -20,6 +20,7 @@
 | 对象 | 类型 | 域 | 关键 | 声明处 | 恢复 |
 |---|---|---|---|---|---|
 | `cc-core` | hand | hands | ★ | infra/build/hermes-agent/Dockerfile | infra/infra-ops/up.sh 重建带 Claude Code overlay 的 hermes-agent |
+| `codex-core` | hand | hands |  | runner/service/oc-run@.service | 在核心宿主重新执行官方 Codex 登录，再重启 oc-run@codex |
 | `core-host` | machine | brain | ★ | docker-compose.yml | 按核心机部署 runbook 重建宿主与 docker compose 栈 |
 | `docker-daemon` | mechanism | substrate | ★ | — | 宿主装 docker + 用户入 docker 组 |
 | `hermes-core` | hand | hands | ★ | docker-compose.yml | infra/infra-ops/up.sh 重建 Hermes provider |
@@ -39,15 +40,23 @@
 | 对象 | 类型 | 域 | 关键 | 声明处 | 恢复 |
 |---|---|---|---|---|---|
 | `agentgateway` | mechanism | info-gateway |  | external/gateway/agentgateway/docker-compose.agentgateway.yml | docker compose -f external/gateway/agentgateway/docker-compose.agentgateway.yml up -d(up.sh 编排) |
-| `brain-mcp` | mechanism | brain | ★ | docker-compose.yml | infra/infra-ops/up.sh |
+| `brain-mcp-cockpit-bot` | mechanism | brain | ★ | docker-compose.yml | infra/infra-ops/up.sh |
 | `brain-mcp-orchestrator` | mechanism | brain | ★ | docker-compose.yml | infra/infra-ops/up.sh |
+| `bridge-socat-browser` | mechanism | hands |  | docker-compose.yml | infra/infra-ops/up.sh;IP 变了先核 Windows 端 `tailscale ip -4` |
+| `bridge-socat-cu` | mechanism | hands |  | docker-compose.yml | infra/infra-ops/up.sh;IP 变了先核 Windows 端 `tailscale ip -4` |
+| `bridge-socat-win` | mechanism | hands |  | docker-compose.yml | infra/infra-ops/up.sh;IP 变了先核 Windows 端 `tailscale ip -4` |
 | `cli-proxy-api` | mechanism | router | ★ | docker-compose.yml | infra/infra-ops/up.sh |
 | `cockpit-data-endpoint` | mechanism | brain |  | brain-mcp/app/http/cockpit_routes.py | 看各 adapter 是否可用(python3 brain-mcp/app/snapshot.py --selftest);brain-mcp 重启 |
 | `derper` | mechanism | tailscale-relay |  | infra/compose/docker-compose.derper.yml | docker compose -f infra/compose/docker-compose.derper.yml up -d |
 | `happy-relay` | mechanism | mobile-relay |  | infra/compose/docker-compose.happy.yml | docker compose -f infra/compose/docker-compose.happy.yml up -d(勿 --remove-orphans) |
-| `hermes-agent` | mechanism | hands | ★ | docker-compose.yml | infra/infra-ops/up.sh |
-| `hermes-webui` | mechanism | hands | ★ | docker-compose.yml | infra/infra-ops/up.sh |
+| `hermes-agent` | mechanism | agent-provider | ★ | docker-compose.yml | infra/infra-ops/up.sh |
+| `hermes-studio` | mechanism | agent-provider |  | docker-compose.yml | docker compose --profile studio up -d;需 HERMES_STUDIO_PASSWORD |
+| `hermes-webui` | mechanism | agent-provider | ★ | docker-compose.yml | infra/infra-ops/up.sh |
+| `l3-bridge` | mechanism | info-gateway |  | external/gateway/agentgateway/docker-compose.agentgateway.yml | docker compose -f external/gateway/agentgateway/docker-compose.agentgateway.yml up -d l3-bridge |
+| `l3-bridge-top3` | mechanism | info-gateway |  | external/gateway/agentgateway/docker-compose.agentgateway.yml | docker compose -f external/gateway/agentgateway/docker-compose.agentgateway.yml up -d l3-bridge-top3 |
 | `lark-mcp` | mechanism | info-gateway |  | docker-compose.yml | infra/infra-ops/up.sh |
+| `n8n` | mechanism | info-gateway |  | docker-compose.yml | docker compose --profile n8n up -d;需 N8N_ENCRYPTION_KEY |
+| `oc-runner-hermes` | mechanism | execution |  | docker-compose.yml | 恢复 runner/ 与独立 Runner Home；配置 Brain token/Gateway/workdir 后再显式 enabled |
 | `otel-ingest` | mechanism | usage |  | docker-compose.yml | infra/infra-ops/up.sh |
 | `playwright-mcp` | mechanism | hands |  | docker-compose.yml | infra/infra-ops/up.sh |
 | `silverbullet` | mechanism | notebook |  | docker-compose.yml | infra/infra-ops/up.sh |
@@ -56,9 +65,9 @@
 
 | 对象 | 类型 | 域 | 关键 | 声明处 | 恢复 |
 |---|---|---|---|---|---|
-| `gateway-default` | mechanism | brain | ★ | — | hermes profile use default → s6 拉起(见 gateway 排障记忆) |
-| `hermes-native-cron` | mechanism | brain | ★ | storage://provider.hermes.home/cron/jobs.json | 恢复 Hermes provider 白名单 snapshot + restart hermes-agent |
-| `storage-catalog` | mechanism | storage |  | storage/core/layout.yaml | 从主仓恢复 storage/ 并运行 validate_layout.py |
+| `gateway-default` | mechanism | agent-provider | ★ | — | hermes profile use default → s6 拉起(见 gateway 排障记忆) |
+| `hermes-native-cron` | mechanism | agent-provider | ★ | storage://provider.hermes.home/cron/jobs.json | 恢复 Hermes provider 白名单 snapshot + restart hermes-agent |
+| `storage-catalog` | mechanism | storage | ★ | storage/core/layout.yaml | 从主仓恢复 storage/ 并运行 validate_layout.py |
 
 ### L3 跨机节点
 

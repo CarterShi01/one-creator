@@ -1,0 +1,11 @@
+# project/core/algorithm_practice.yaml — 声明层。本条由**公网意图**落地
+# (ADR 0071 功能面对等;意图 id=mcp-project 提交于 ?)。
+# 它在 git 里 —— 有 diff、过 CI、可 revert;exposure 仍只能在私域改。
+slug: algorithm_practice
+title: 算法练习
+category: lab
+area: growth
+exposure: private
+description: C++ 算法刷题练习仓库 —— 按数据结构分类(array/string/link 等)存放 LeetCode 题目实现,每题含多解法对比与
+  main() 里的简单测试断言,统一走 CMake 构建。技能训练/认知成长向,不对外。
+status: active

@@ -23,22 +23,19 @@ function whenLabel(iso: string): string {
 }
 
 /**
- * Session history, grouped by anchor rather than a flat timeline.
+ * 会话历史 —— **按 anchor 聚合,不是一条扁平时间线**。
  *
- * This is where it can beat a plain chat history: a long-lived
- * conversation is almost always about a specific object — a project, an
- * idea, a WorkItem — and once attached, every conversation about it can be
- * found again directly. A plain chat product can't do that, since it has
- * no object system — its flat list is a compromise, not a strength.
+ * 这是能超过 ChatGPT 的那一点(`contract/session.ts` 头部):长周期对话几乎总是围绕某个具体
+ * 对象(某个项目、某个 idea、某个 WorkItem),挂靠之后"关于它的历次对话"直接找得回来。
+ * ChatGPT 做不到,因为它没有对象体系 —— **它那条扁平列表是妥协不是优点**。
  *
- * An unattached session falls into the last group, sorted by recent
- * update — that group is the familiar flat-list usage, kept because
- * "just chatting" genuinely happens, but it's a fallback, not the main view.
+ * 未挂靠的会话落进最后一组,按最近更新倒序 —— 那一档才是 ChatGPT 那种用法,保留它是因为
+ * 确实有"随便聊聊"的场景,但它是**兜底不是主视图**。
  *
- * Honest boundaries: only the index and each turn's question text live
- * here. The answer body lives in the run store with a TTL; after it
- * expires, you can still see what was asked, but the answer is never
- * fabricated from elsewhere to fill the gap.
+ * ## 诚实边界
+ *
+ * 这里只有索引与每轮的**问题原文**。答案正文由 Gateway run event journal 重放;
+ * 过期之后你仍能看到"我当时问了什么",但答案不会被从别处伪造一份补上。
  */
 export function SessionList({
   activeId,
@@ -47,8 +44,7 @@ export function SessionList({
 }: {
   activeId: string | null;
   onOpen: (id: string | null) => void;
-  /** Refetches on any change — after a new turn, the list's preview and
-  timestamp need to keep up. */
+  /** 变一下就重拉 —— 新增一轮之后列表的 preview / 时间要跟上。 */
   reloadToken: number;
 }) {
   const [groups, setGroups] = useState<SessionGroup[] | null>(null);
@@ -61,8 +57,7 @@ export function SessionList({
         setFailed(false);
       })
       .catch(() => {
-        // a failed fetch means no history surface, not no history — never
-        // fake it with an empty array
+        // 拉不到 = **没有历史面**,不是"没有历史"。别用空数组冒充。
         setGroups(null);
         setFailed(true);
       });

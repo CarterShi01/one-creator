@@ -29,6 +29,10 @@ def section_a_offline():
     check("consult 调研意图→researcher 居前",
           r2.get("recommended_roles") and r2["recommended_roles"][0]["name"] == "researcher",
           str([x["name"] for x in r2.get("recommended_roles", [])][:3]))
+    wrapped = TEAM.consult("这个任务该派给团队里哪个角色(只回角色名):把乘法 bug 修好并补后端实现")
+    check("consult 不让路由提问包装词压过实际任务",
+          wrapped.get("recommended_roles") and wrapped["recommended_roles"][0]["name"] == "dev",
+          str([x["name"] for x in wrapped.get("recommended_roles", [])][:3]))
     check("consult 空问题→error", "error" in TEAM.consult(""))
     rg = TEAM.consult("zzzqqq xxyy wwjj kkpp")  # 纯 ascii 乱码:roster 里无任何重叠
     check("consult 无匹配→gap 提示(能力缺口)",
@@ -45,6 +49,14 @@ def section_a2_subtask_contract():
     「planner 本来就只拆了三张」和「拆了五张被规范化悄悄吃掉两张」。
     """
     import plan_tools as PLAN
+
+    # WorkItemStore.list() 的生产契约是 envelope。曾经这里按旧裸 list 迭代，实际
+    # 迭代到字符串键并把每次成功落图的 planner provenance 吞成 AttributeError。
+    listed = {"items": [{"runtime": {"board_ref": "kanban://demo/wi_demo"}}],
+              "errors": []}
+    rows = PLAN._listed_workitems(listed)
+    check("planner provenance 从 WorkItem list envelope 读取 items",
+          rows[0]["runtime"]["board_ref"] == "kanban://demo/wi_demo")
 
     good = PLAN._normalize_subtasks([
         {"title": "A"},

@@ -1,34 +1,27 @@
 import type { AuditStatus } from "./receipt.js";
 
 /**
- * The board contract (the Card layer).
+ * 看板面契约(Card 层)—— ADR 0083「看板切能力」。
  *
- * Kept parallel to work-item.ts (the coarse-grained business object), never
- * merged: the board is Card-layer execution detail, and the DAG is deliberately
- * not rolled up into the WorkItem layer — merging would contaminate both read
- * models.
+ * 与 `work-item.ts`(WorkItem 粗粒度业务对象)**并列,不合并**:看板是 Card 层的执行细节,
+ * DAG 刻意**不上卷到 WorkItem 层**(合并会污染两边的读模型)。
  *
- * Card/DAG truth lives in the Storage Work Unit's Backlog markdown; claim/run
- * ordering lives in Brain's database. Bodies (body/comments/result/worker
- * context) are not in this contract — they go through on-demand endpoints,
- * since the snapshot is metadata-only without exception.
+ * Card/DAG 真相源在 Storage Work Unit 的 Backlog markdown；claim/Run 定序在 Brain oc.db。
+ * 正文(body / comments / result / worker context)**不在本契约里** —— 它走按需端点,
+ * 因为快照恒 metadata-only(ADR 0062,一个字不放松)。
  */
 
 /**
- * The contract's closed set of statuses: the six production states plus
- * `archived` and `unknown`.
+ * 契约状态闭集 = Backlog adapter 的 **6 个生产态** + `archived`(退场态) + `unknown`。
  *
- * The board is rendered natively in the cockpit, so its columns must match
- * Hermes's own six. Merging triage and todo would stack "not yet triaged" and
- * "ready" in the same column, and a person could not tell which cards were never
- * looked at. Merging is only used to normalize legacy values that genuinely
- * still exist.
+ * ★ 2026-08-01 修订(原为 5 态,把 triage/todo 归并进了 ready):
+ * 看板要在 Cockpit 里**原生呈现**,列就必须与 Hermes 一致(上游 `BOARD_COLUMNS` 六列)。
+ * 归并 triage/todo 会让「还没被分诊」和「已就绪」堆在同一列,人分不出哪些没被看过。
+ * 归并现在只用于消灭**真实存在**的 legacy 值(`scheduled`→todo · `review`→blocked)。
  *
- * That normalization happens on the Brain projection side, never in the
- * frontend — otherwise every consumer would need its own mapping table that
- * could drift unnoticed. An unrecognized value is always `unknown`, never
- * folded into `ready`: showing a done card as todo is far more dangerous than
- * showing it as unknown.
+ * 归并发生在 **Brain 投影侧**(`brain-mcp/kernel/boundary/egress.py::board_status`),不在前端 ——
+ * 否则每个消费者都要自带一份映射表,漂了都不知道。认不出的值一律 `unknown`,
+ * **绝不兜进 `ready`**:把一张 done 卡显示成待办,比显示成 unknown 危险得多。
  */
 export const BOARD_CARD_STATUS = [
   "triage",
@@ -44,10 +37,10 @@ export const BOARD_CARD_STATUS = [
 export type BoardCardStatus = (typeof BOARD_CARD_STATUS)[number];
 
 /**
- * Board column order matches the backlog adapter's own column order.
- * `archived` and `unknown` deliberately have no column: the former is an exit
- * state, the latter means "we did not recognize this", and giving it a column
- * would normalize a failure.
+ * 看板列序 = OC Backlog adapter 的 `BOARD_COLUMNS` 原序。
+ *
+ * `archived` 与 `unknown` 刻意**不成列**:前者是退场态,
+ * 后者是「我们没认出来」—— 给它一列等于把故障做成常态。
  */
 export const BOARD_COLUMNS = [
   "triage",
@@ -60,31 +53,25 @@ export const BOARD_COLUMNS = [
 
 export type BoardColumn = (typeof BOARD_COLUMNS)[number];
 
-/** One card on the board (metadata-only). */
+/** 看板上的一张卡(metadata-only)。 */
 /**
- * The claim lease on a card.
+ * 一张卡上的**领取租约**(S4f,2026-08-11)。
  *
- * This column can only come from OC: Backlog has no lease concept and Hermes
- * has no holder identity. Who currently holds a card and how long until it
- * expires is the first piece of information a person needs to decide whether
- * to step in — before this, the cockpit could not tell whether a running card
- * meant someone was actively working it or a hand had crashed with the lease
- * not yet expired.
+ * ★ 这一列**只能由 OC 出**:Backlog 没有 lease 概念,Hermes 也没有 holder 身份。
+ *   座舱上"这张卡现在谁占着、还有多久过期"是人判断**要不要插手**的第一信息 ——
+ *   一张 running 卡究竟是"有人正在做"还是"某只手崩了、租约还没过期",
+ *   在此之前座舱是分不出来的。
  *
- * `expires_in_s` is computed server-side as remaining seconds, not an absolute
- * timestamp: the frontend must not subtract server time from its own clock,
- * since clock skew would produce negative values or a false "plenty of time
- * left".
+ * `expires_in_s` 是**服务端算好的剩余秒数**,不是绝对时间戳:前端不该拿本地时钟去减
+ * 服务端时间(两边时钟不同步时会算出负数或虚假的"还很久")。
  *
- * `run_id` is deliberately not repeated here: the card already carries one for
- * the run-id guard, and a second copy in the lease would leave consumers
- * unsure which to trust. The lease's own internal run id is for ordering only,
- * never shown to a person.
+ * 刻意**不出** run_id:卡上已经有一个 `run_id`(run-id 守卫用),租约里再出一个会让
+ * 消费者分不清该信哪个。租约的 run_id 是内部定序用的,不是给人看的。
  */
 export interface CardLease {
-  /** `user/hand`: who holds it. */
+  /** `user/hand` —— 谁占着。 */
   holder: string;
-  /** Remaining seconds; `null` when unavailable. */
+  /** 剩余秒数;拿不到是 `null`。 */
   expires_in_s: number | null;
 }
 
@@ -94,48 +81,48 @@ export interface BoardCardBrief {
   assignee: string | null;
   status: BoardCardStatus;
   /**
-   * Brain's current run id. A write action must echo it back unchanged for the
-   * run-id guard. `null` means this card has no active run, never 0.
+   * = Brain 当前 Run id。写动作必须**原样回传**它做 run-id 守卫(ADR 0010)。
+   * `null` = 这张卡当前没有活跃 run,**不是 0**。
    */
   run_id: number | null;
-  /** The claim lease; `null` means nobody currently holds it, or the lease
-  expired. See `CardLease`. */
+  /** 领取租约;`null` = 当前没有人占着(或租约已过期)。见 `CardLease`。 */
   lease: CardLease | null;
 }
 
 /**
- * A card on a board column.
+ * 看板列里的卡。
  *
- * Card-level `priority` has been retired entirely, since it was written but
- * never read (nothing sorted by it), the cockpit deliberately never rendered
- * it, and the real sorting axis is a level up, from
- * `workItemPriority(labels) = impact*4 + urgency` — the old 0–5 → High/Medium/
- * Low mapping had always been lossy.
+ * ⛔ 2026-08-11(ADR 0112):`priority` 字段删除,卡级 priority 整个退役。
  *
- * This interface is identical to `BoardCardBrief` today but is kept separate
- * rather than aliased: "the card on a board column" and "the card as a graph
- * node" are two independent egress allowlists, and looking the same today does
- * not mean they will tomorrow — merging them would force splitting the type
- * back apart the moment either side adds a field.
+ * 原注释解释的是「为什么刻意不把 priority 提到 `BoardCardBrief` 上」——
+ * 因为图节点那条白名单不出它,提上去会让消费者对图来源的卡一律渲染空白。
+ * 那个顾虑现在**从根上消失了**:Brain 侧的两条白名单都不再出 priority。
+ *
+ * 判据(见 `persona.py::BOARD_WRITES` 上方):写了没人读(新后端没有一处按它排序)、
+ * 座舱故意不渲染它、真正在排序的那根轴是上一层的
+ * `workItemPriority(labels) = impact*4 + urgency`,而且 0–5 → High/Medium/Low
+ * 的映射一直是有损的。
+ *
+ * 本接口暂时与 `BoardCardBrief` 完全一致,**刻意保留**而不是收成一个别名:
+ * 「看板列的卡」与「图节点的卡」是两条独立的出境白名单,今天恰好同形不等于
+ * 明天也同形 —— 合并了,下次任一侧加字段都要先把类型再拆回来。
  */
 export type BoardColumnCard = BoardCardBrief;
 
 /**
- * The six-column projection of one board.
+ * 一块板的六列投影。
  *
- * Kept parallel to the snapshot's `work_pipeline` (a single-board, three-column
- * summary feeding the learner), never merged: that is a summary, this is the
- * board a person operates.
+ * 与快照里的 `work_pipeline`(单板三栏摘要,喂大脑用)**并列不合并** ——
+ * 那个是摘要,这个是人要操作的板。
  */
 export interface BoardProjection {
   board: string;
-  /** The event cursor. */
+  /** 事件游标。 */
   cursor: number;
   columns: Record<BoardColumn, BoardColumnCard[]>;
   /**
-   * A per-column truncation flag. The frontend must present it explicitly — a
-   * board's easiest way to mislead is showing the first N cards while implying
-   * completeness, and a person deciding from an incomplete board.
+   * 逐列截断标志。**前端必须显式呈现** —— 看板最容易骗人的方式就是只显示前 N 张
+   * 却让人以为是全部,然后照着一个不完整的板做决定。
    */
   truncated: Record<BoardColumn, boolean>;
   recent_events: Array<{
@@ -147,35 +134,32 @@ export interface BoardProjection {
   }>;
 }
 
-/** A node in the subgraph: a card plus its layer number. */
+/** 子图里的一个节点:卡 + 它在图里的层号。 */
 export interface CardGraphNode extends BoardCardBrief {
-  /** The maximum hop count from the root card. Rendering layers directly by it,
-  so the frontend needs no layout algorithm. */
+  /** 距根卡的最大跳数。渲染直接按它分层 —— 所以前端不需要任何布局算法。 */
   depth: number;
 }
 
 /**
- * One Card execution subgraph: the root card plus every ancestor it depends on.
- * An edge `parent → child` means the child depends on the parent, which
- * completes first.
+ * 一张 Card 执行子图 = 根卡 + 它**依赖的**全部祖先卡。
+ * 边 `parent → child` 的语义是「child 依赖 parent」(parent 先完成)。
  */
 export interface CardGraph {
   board: string;
   root_id: string;
   cards: CardGraphNode[];
-  /** Only edges whose both ends appear in `cards` are present; a dangling edge is
-  already dropped on the Brain side. */
+  /** 两端都在 `cards` 里的边才会出现 —— 悬空边在 Brain 侧已被丢弃。 */
   links: Array<{ parent: string; child: string }>;
   /**
-   * The graph was truncated. The frontend must present it explicitly: appearing
-   * complete would let a person decide from an incomplete graph.
+   * 图被截断。**前端必须显式呈现**(ADR 0083 C3):装作完整
+   * = 让人照着不完整的图做决定。
    */
   truncated: boolean;
 }
 
 /**
- * Card detail, only from an on-demand endpoint, never in the snapshot — it
- * carries a body, and the snapshot is metadata-only without exception.
+ * 卡详情 —— **只从按需端点来,永远不在快照里**(ADR 0083 C1)。
+ * 它带正文,而快照恒 metadata-only。
  */
 export interface BoardCardDetail extends BoardCardBrief {
   body: string | null;
@@ -186,34 +170,28 @@ export interface BoardCardDetail extends BoardCardBrief {
 }
 
 /**
- * The board write action closed set: seven of them.
+ * 看板写动作闭集 —— **七个**(ADR 0083 原四动作 + 2026-08-03 放行三动作)。
  *
- * Deliberately excluded, each a judged safety decision, not a gap: `claim` is
- * an executor's action, and a person claiming would race the Hermes dispatcher
- * for the same run; `sweep` is a housekeeping primitive, not a work surface;
- * editing dependency edges changes the execution plan itself, a completely
- * different risk class.
+ * 不放行(逐条理由见 ADR 0083 §3,这三条是**逐条判过**的安全裁决,不是缺口):
+ * · `claim` —— 认领是执行手的动作,人去 claim 会与 Hermes dispatcher 抢同一个 run;
+ * · `sweep` —— 家务原语,不是工作面;
+ * · 改依赖边 —— 改图 = 改执行计划,风险等级完全不同。
  *
- * `unblock`/`reassign` are allowed (`priority` has since retired entirely).
- * They were once recorded as "the Brain side genuinely has no matching tool" —
- * a feature gap mistakenly recorded as a safety decision, since the underlying
- * capability always existed. Fixed per the rule that a mere feature limitation
- * gets removed. The source of truth is
- * `brain-mcp/kernel/boundary/persona.py::BOARD_WRITES`.
+ * ★ 2026-08-03:`unblock` / `reassign` / `priority` **已放行**。
+ *   (`priority` 已于 2026-08-11 整个退役 —— ADR 0112,不再是"放行"问题。)
+ *   0083 §3 曾把它们记作「Brain 侧当前确实没有对应工具」——那是**功能缺口被误记成安全裁决**
+ *   (`kb.unblock_task` 一直都在,`selftest_workflow.py` 也一直在用),按 ADR 0071
+ *   「属功能限制 → 删掉」补上。真相源是 `brain-mcp/kernel/boundary/persona.py::BOARD_WRITES`。
  *
- * Why it had to be fixed: the decision queue derives blocked cards into a
- * "waiting on your yes" queue, the core of the cockpit's exception-first
- * surface. Without unblock, the cockpit puts something in front of you with no
- * way to act on it, forcing a jump to a tool bound to localhost and
- * unreachable from a public terminal.
+ *   为什么非补不可:`egress.decision_queue` 把 blocked 卡派生成「等你 YES」队列,
+ *   那是座舱 exception-first 的核心面。没有 unblock,座舱把事推到你面前却给不了动作 ——
+ *   只能跳 hermes-webui,而它绑 127.0.0.1、公网终端够不到。
  *
- * This table is now a generated artifact. The `satisfies` below still
- * guarantees that a member added to the generated set without its shape being
- * filled in goes red in tsc immediately — generation solves member sync,
- * `satisfies` solves shape completeness.
+ * ✅ S2 已落地:本表是**生成物**(`board-actions.gen.ts`)。下面的 `satisfies` 继续保证
+ *   「生成物加了成员却忘了补形状」会在 tsc 当场红 —— 生成解决成员同步,`satisfies` 解决形状齐备。
  */
-// the closed set itself is generated from persona.py::BOARD_WRITES; this only
-// re-exports it, and hand-writing it was the cause of the drift this fixes
+// ★ 闭集本体由 `tools/gen-cockpit-artifacts.py` 从 `persona.py::BOARD_WRITES` 生成
+//   (S2)。这里只**转出**,不再手写 —— 手写那份正是 S0-2 修的那类漂移的成因。
 export { BOARD_ACTIONS } from "./board-actions.gen.js";
 import { BOARD_ACTIONS } from "./board-actions.gen.js";
 
@@ -225,7 +203,6 @@ interface BoardActionTarget {
 }
 
 export type BoardActionRequest =
-  | (BoardActionTarget & { action: "board.comment"; body: string })
   | (BoardActionTarget & {
       action: "board.complete";
       result: string;
@@ -237,13 +214,11 @@ export type BoardActionRequest =
       reason: string;
       expected_run_id: number;
     })
-  | (BoardActionTarget & { action: "board.cancel" })
-  // `expected_run_id` is optional for these three actions, matching Brain's own
-  // signature — not a relaxed guard. complete/block necessarily act on a running
-  // card, which always has a run; a blocked card may never have run at all
-  // (a human-gated one, for instance), and requiring it there would make such
-  // cards permanently unresolvable. When given it is checked; when omitted, the
-  // state guard covers it instead.
+  | (BoardActionTarget & { action: "board.cancel"; reason: string })
+  // ★ 放行三动作的 `expected_run_id` 是**可选**的,与 Brain 签名一致 —— 这不是放松守卫。
+  //   complete/block 必然作用在一张**在跑**的卡上,故必有 run;而 blocked 卡可能从未跑过
+  //   (`gate: human` 的人闸卡就是),要求它反而会让这类卡永远解不开。
+  //   传了就核对,没传由 Brain 的 `_guard_card` 用状态守卫兜(unblock 还额外要求「仍是 blocked」)。
   | (BoardActionTarget & {
       action: "board.unblock";
       reason?: string;
@@ -255,14 +230,12 @@ export type BoardActionRequest =
       expected_run_id?: number;
     })
   /**
-   * Answering a pending human-in-the-loop item. This is the only action in the
-   * closed set that does not map to a kanban_* primitive — it maps to
-   * work_respond, since dispatching the response (a live run vs. delivery
-   * through card context) is Brain's concern, not a board primitive.
+   * 待人项答复(2026-08-06)。**它是这个闭集里唯一不映到 `kanban_*` 的动作** ——
+   * 映的是 `work_respond`,因为答复要按 source 分派恢复(热:respond 回 live run /
+   * 冷:靠卡上下文送达),那是 brain 的事,不是看板原语。
    *
-   * `option_id` is ACP's optionId; `text` is an input-kind answer. Exactly one
-   * is given; neither given means nothing was answered — never a default,
-   * never a guess.
+   * `option_id` 是 ACP 的 `optionId`(permission 类);`text` 是 input 类的答复。
+   * 两者恰好给其一 —— 都不给就是什么都没答,**不兜底不猜**。
    */
   | (BoardActionTarget & {
       action: "board.respond";
@@ -272,13 +245,10 @@ export type BoardActionRequest =
     });
 
 /**
- * A build-time invariant: every member of the closed set must have a request
- * shape. A generated or hand-written entry added without a matching union
- * member goes red in tsc here, rather than being discovered after a user
- * clicks and nothing lands.
+ * 构建期不变式(A3):闭集里每个成员都必须有请求形状。
+ * 生成物/手写表加了成员却忘了补 union,`tsc` 在这里当场红,而不是等用户点完才发现没落盘。
  */
 const _BOARD_ACTION_SHAPES = {
-  "board.comment": {} as Extract<BoardActionRequest, { action: "board.comment" }>,
   "board.complete": {} as Extract<BoardActionRequest, { action: "board.complete" }>,
   "board.block": {} as Extract<BoardActionRequest, { action: "board.block" }>,
   "board.cancel": {} as Extract<BoardActionRequest, { action: "board.cancel" }>,
@@ -289,39 +259,35 @@ const _BOARD_ACTION_SHAPES = {
 void _BOARD_ACTION_SHAPES;
 
 /**
- * The write action result.
+ * 写动作结果。
  *
- * `stale: true` is a contract, not an implementation suggestion: no automatic
- * retry, no silent swallowing, no presenting as success — only refreshing the
- * card and telling the person it has moved on. The Hermes dispatcher and a
- * person write this table concurrently, and the run-id guard is the only
- * protection; swallowing this response would disable that protection.
+ * ★ `stale: true` 的处理是**契约,不是实现建议**(ADR 0083 C2):
+ * 禁止自动重试、禁止静默吞掉、禁止以成功呈现。只能刷新该卡并告知人
+ * 「这张卡已被推进」。Hermes dispatcher 与人**同时**在写这张表,
+ * run-id 守卫是唯一保护 —— 吞掉它等于把并发保护废掉。
  */
 export interface BoardActionResult {
   ok: boolean;
-  /** The run-id guard refused: the expected run is no longer the current one. */
+  /** run-id 守卫拒绝:期望的 run 已不是当前 run。 */
   stale?: boolean;
   note?: string | null;
   audit?: AuditStatus;
 }
 
 /**
- * Scheduled jobs (cron), a snapshot-layer projection.
+ * 定时任务(cron)—— **快照层**投影。
  *
- * The truth source is the agent's own cron jobs; the webui reads the same
- * data. It answers what the system does on its own unattended: which jobs are
- * scheduled, when they run next, how the last run went.
+ * 真相源在 hermes-agent 的 `cron.jobs`(webui 的 `/api/crons` 读的是同一份)。
+ * 它回答的是「**系统在我不看的时候自己在干什么**」:哪些 job 在排期、下次何时跑、
+ * 上次跑成什么样。
  *
- * `prompt`/`script`/`workdir` are deliberately absent: a job's prompt/script is
- * free text that becomes an agent instruction on a schedule with nobody in the
- * loop. The snapshot is resident and reaches every consumer, and a body should
- * not live there permanently. Brain's constructive allowlist emits only
- * presence (has_prompt/has_script); `workdir` is a private-side absolute path
- * and is likewise excluded.
+ * ★ 这里**没有** `prompt` / `script` / `workdir` 字段,是刻意的:
+ * job 的 prompt/script 是**自由文本**且**定时、无人在环**地成为 agent 指令。
+ * 快照是常驻的、每个消费者都拿得到 —— 正文不该长驻在那里。Brain 的构造式白名单
+ * 只出存在性(`has_prompt` / `has_script`);`workdir` 是私域绝对路径,同样不出。
  *
- * Bodies and write actions live in a separate on-demand contract, fetched and
- * sent only when a job is opened — the same discipline as elsewhere: a body
- * appears only on the on-demand path.
+ * 正文与写动作在 **`contract/cron.ts`** —— 它们是**按需**的(点开某个 job 才拉、才发),
+ * 与 ADR 0083 的 `kanban_card` 同一条「正文只在按需路径上出」的纪律。
  */
 export const CRON_STATE = ["idle", "running", "disabled", "error", "unknown"] as const;
 
@@ -330,17 +296,16 @@ export type CronState = (typeof CRON_STATE)[number];
 export interface CronJobProjection {
   id: string;
   name: string;
-  /** The cron expression: a structured scheduling fact, not a body. */
+  /** cron 表达式(`0 3 * * *`)—— 结构化调度事实,不是正文。 */
   schedule: string;
   schedule_display: string | null;
   enabled: boolean;
-  /** `enabled=false` overrides everything else: a disabled job showing as idle
-  would make a person believe it still runs tonight. */
+  /** `enabled=false` **压过**一切:关掉的 job 显示成 idle 会让人以为它今晚还会跑。 */
   state: CronState;
   next_run_at: string | null;
   last_run_at: string | null;
   last_status: string | null;
-  /** Already stripped of absolute paths. */
+  /** 已经过 `error_text()` 剥掉绝对路径。 */
   last_error: string | null;
   profile: string | null;
   model: string | null;
@@ -348,10 +313,9 @@ export interface CronJobProjection {
   skills: string[];
   deliver: string | null;
   repeat: boolean | null;
-  /** `true` means a pure script that never feeds the brain — a more controlled
-  category, worth distinguishing in the UI. */
+  /** `true` = 纯脚本、不喂大脑 → 属于**可控**的那一档,UI 上值得区分。 */
   no_agent: boolean;
-  /** Presence only, never the body. */
+  /** 只出存在性,不出正文。 */
   has_prompt: boolean;
   has_script: boolean;
 }

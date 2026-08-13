@@ -47,16 +47,12 @@ def run_id_for(payload):
     return "idea-top3:%s:%s" % (date, digest)
 
 
-def create(payload, *, workitems=None):
-    if workitems is None:
-        from workitem_service import WorkItemService
-        workitems = WorkItemService()
+def _draft(payload):
     trigger_id = run_id_for(payload)
-    request_id = str(uuid.uuid5(uuid.NAMESPACE_URL, trigger_id))
     bounded_payload = payload[:6500]
     if len(payload) > len(bounded_payload):
         bounded_payload += "\n[truncated by trigger adapter]"
-    draft = {
+    return trigger_id, {
         "title": "Idea Factory Top-3 triage",
         "objective": (
             "Evaluate the sanitized Idea Factory top-3 below. For ideas worth pursuing, "
@@ -83,14 +79,48 @@ def create(payload, *, workitems=None):
             "coordinator_role_ref": "agent://cto",
             "required_role_refs": ["agent://cto"],
             "allowed_role_refs": ["agent://cto"],
-            "preferred_hand_refs": [], "allowed_hand_refs": [],
+            "preferred_hand_refs": ["hand://hermes-core"],
+            "allowed_hand_refs": ["hand://hermes-core"],
             "workflow_ref": None,
         },
+        "autonomy": "mode-a",
     }
-    result = workitems.create_with_root(draft, "principal://workflow", request_id)
+
+
+def create(payload, *, workitems=None):
+    """In-process seam for Brain-side/offline tests; Hermes main uses ``create_remote``."""
+    managed = workitems is None
+    if workitems is None:
+        import wiring
+        wiring.wire(required_storage=True)
+        from workitem_service import WorkItemService
+        workitems = WorkItemService()
+    trigger_id, draft = _draft(payload)
+    request_id = str(uuid.uuid5(uuid.NAMESPACE_URL, trigger_id))
+    import workflow
+    result = workitems.create_with_root(draft, workflow._producer_actor(), request_id)
+    kick = workflow._wake_runners(result["workitem"]) if managed else None
     root = result["workitem"]["runtime"]["root_card_ref"].rsplit("/", 1)[1]
     return {"workitem": result["workitem"], "root": root, "deduped": result["deduped"],
-            "request_id": request_id}
+            "request_id": request_id, "kick": kick}
+
+
+async def create_remote(payload, url=None):
+    """Hermes trigger path: Brain remains the WorkItem/Storage writer."""
+    import workflow_trigger
+
+    trigger_id, draft = _draft(payload)
+    request_id = str(uuid.uuid5(uuid.NAMESPACE_URL, trigger_id))
+    result = await workflow_trigger.call_brain(
+        "workitem_create", {"request_id": request_id, **draft}, url)
+    if not result.get("ok"):
+        raise RuntimeError(str(result.get("error") or "workitem_create rejected"))
+    manifest = result.get("workitem") or result.get("entry") or {}
+    kick = await workflow_trigger.call_brain(
+        "work_runner_kick", {"project": "idea-factory"}, url)
+    root_ref = str((manifest.get("runtime") or {}).get("root_card_ref") or "")
+    return {"workitem": manifest, "root": root_ref.rsplit("/", 1)[-1],
+            "deduped": bool(result.get("deduped")), "request_id": request_id, "kick": kick}
 
 
 def main(argv=None):
@@ -99,7 +129,7 @@ def main(argv=None):
     if "--dry" in argv:
         print(payload)
         return 0
-    result = create(payload)
+    result = asyncio.run(create_remote(payload))
     print("created WorkItem %s root %s" % (result["workitem"]["id"], result["root"]))
     return 0
 

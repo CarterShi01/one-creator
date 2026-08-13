@@ -164,7 +164,7 @@ fi
 if want P1_CLEANUP; then
   killed=0
   if [ -n "$CARD" ]; then
-    mcp kanban_cancel "{\"task_id\":\"$CARD\",\"board\":\"$SLUG\"}" >/dev/null 2>&1 && killed=1
+    mcp kanban_cancel "{\"task_id\":\"$CARD\",\"board\":\"$SLUG\",\"reason\":\"P1 E2E cleanup\"}" >/dev/null 2>&1 && killed=1
   fi
   rm -f "$STAMP"
   rec P1_CLEANUP pass "残卡 cancel=$killed · 探针文件已删(测试不留痕)"

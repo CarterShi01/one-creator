@@ -34,7 +34,7 @@
 |---|---|---|---|---|
 | `/ask <一个想法>` | 人→agent(编译) | 过程 | 落地**之前**推敲:查主线冲突(配额/horizon/推进次序/撞车,带出处)、列被当成理所当然的前提、按返工代价排 1-3 个分歧点、给天花板;一次只问一个且自带推荐答案、能查的不问。产物 = 一份给 agent 的 prompt + 关注点三件,**零存储** | `team://surface/{project}` · `board://{project}/mine` · `workitem_list`(全只读) |
 | `/do <一句话>` | 人→系统 | 过程 | 把一句意图放大成结构:系统判断要不要上板、是否建/续 WorkItem、如何拆图、需要哪些角色/能力、哪些会交还给人;一次摊开、一次点头后落后台,当前 session 立即推进 | `workitem_create`/`get`/`list` · `team://surface/{project}` · `team_commit` · `work_changes` |
-| `/next` | 系统→人 | 过程 | 先对账,再用只读 inbox 把“现在需要我处理什么”压缩成几条可决项;用户确认后才领取执行;人工 ready 卡、HITL、验收、接手都在同一注意力队列 | `work_changes` · `board://{project}/mine` · `work_next`/`work_context`/`work_signal`/`work_alive` · `workitem_accept`/`abandon` |
+| `/next` | 系统→人 | 过程 | 先对账,再用只读 inbox 把“现在需要我处理什么”压缩成几条可决项;用户确认后才行动;人工 ready 卡、HITL、team resource draft、验收、接手都在同一注意力队列 | `work_changes` · `work_pending` · `workitem_list` · `team_draft_list`/`get` · `board://{project}/mine` · `approval_prepare` · `team_draft_decide` · `work_next`/`work_context`/`work_signal`/`work_alive` |
 | `/result <card>` | agent→人(编译) | 过程 | 按**人当初写下的关注点**逐条给四态判定(`met`/`shifted`/`broken`/`new`)+ 一句人话 + 证据指针,其余是黑盒;主语必须用用户原词,实现层名词只许进证据指针 | `workitem_get` · `work_context` · `kanban_card`/`kanban_subgraph` · `workitem_ledger` |
 | `/learn [提示]` | 回流 | 过程 | 把这次 session 的高价值经验先分流:项目 memory、项目 docs/notes/resources、共享 resource,或 team 资源变更 draft(skill/命令/role/binding 等);team draft 进 `/next`/cockpit 审批 | `learn_deposit` · `team_draft_create` · `team_draft_decide` |
 | `/brain <自然语言>` | 常驻 Agent/理解 | agent-relay | 默认把问题交给常驻 Hermes Provider;用户问“能做什么”时列 cockpit ActionFlow;用户问“OC 怎么用”时渲染本地 guide。临时 run 不保存聊天记录 | `agent_run_start`/`observe`/`cancel` · `agent_run_approve`/`clarify`/`message` |

@@ -30,7 +30,13 @@ import os
 import subprocess
 import sys
 
-sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+# 本脚本从 brain-mcp/ 根移进 offline/housekeeping 后，原来的同目录注入只会让
+# housekeeping 自己可导入，重构后的 domains/project/projects_registry.py 不再可见。
+# 所有其它离线入口与 selftest 都经根级 `_paths` 建立扁平导入面；这里必须走同一条。
+_BRAIN_ROOT = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
+if _BRAIN_ROOT not in sys.path:
+    sys.path.insert(0, _BRAIN_ROOT)
+import _paths  # noqa: F401,E402
 import projects_registry as R  # noqa: E402
 
 
@@ -120,6 +126,13 @@ def _selftest():
 
 if __name__ == "__main__":
     arg = (sys.argv[1] if len(sys.argv) > 1 else "--sweep")
+    if arg in ("--drift", "--sweep"):
+        # 独立诊断入口(doctor.py `cmd:` 直调),不经 server.py 的 app 组装 —— 补同一条
+        # Storage 接线(ADR 0113 后 projects_registry.root() 不再有 HERMES_HOME 兜底)。
+        # --selftest 走自己的隔离 OC_PROJECTS_ROOT,不接线(接了反而会盖过隔离根)。
+        import memory_space  # noqa: E402  (wire_storage_custody 的必选参数,本脚本不用它)
+        import storage_port  # noqa: E402
+        storage_port.wire_storage_custody(memory_space)
     if arg == "--drift":
         sys.exit(drift())
     if arg == "--sweep":

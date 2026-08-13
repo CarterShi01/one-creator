@@ -103,18 +103,18 @@ tc_RF02() {
 }
 
 # ── kanban housekeeping / attachment ───────────────────────────────────────────
-CASE KX01 kanban auto "kanban_sweep 确定性(reclaimed/promoted 计数,零 spawn)"
+CASE KX01 kanban auto "ADR 0112:kanban_sweep 随 Hermes kanban 退役，调用必须报未知工具"
 tc_KX01() {
-  # kanban_sweep 为座舱专属原语(只在 orchestrator :8932 注册)→ 走 mcp_orch。
   local out; out="$(mcp_orch kanban_sweep "{\"board\":\"$BOARD\"}" 2>&1)"
-  assert_json_ok "$out" || { case_fail "$CASE_ERR"; return; }
-  if printf '%s' "$out" | grep -q '"reclaimed"' && printf '%s' "$out" | grep -q '"promoted"'; then case_pass "sweep 确定性(reclaimed/promoted)"
-  else case_fail "sweep 输出异常"; fi
+  if printf '%s' "$out" | grep -qiE 'unknown tool|method not found|not found|no such tool|isError|TRANSPORT_ERROR.*-32601'; then
+    case_pass "kanban_sweep 已从公开工具面删除（ready/TTL 均由新执行面现算）"
+  else case_fail "kanban_sweep 仍可调用，Hermes kanban 退役不完整:$(printf '%s' "$out" | head -c 140)"; fi
 }
 
 CASE KX02 kanban auto "recall_board(view=digest) 含 running/ready/blocked/done 分桶"
 tc_KX02() {
-  local out; out="$(mcp_orch recall_board "{\"view\":\"digest\",\"board\":\"${OC_E2E_READ_BOARD:-demo}\"}" 2>&1)"
+  resolve_read_board || { case_skip "没有可读的 Backlog unit 板"; return; }
+  local out; out="$(mcp_orch recall_board "{\"view\":\"digest\",\"board\":\"$READ_BOARD\"}" 2>&1)"
   assert_json_ok "$out" || { case_fail "$CASE_ERR"; return; }
   local hit=0; for k in running ready blocked; do printf '%s' "$out" | grep -q "\"$k\"" && hit=$((hit+1)); done
   [ "$hit" -ge 2 ] && case_pass "digest 分桶齐($hit/3)" || case_fail "digest 缺分桶"
@@ -122,7 +122,8 @@ tc_KX02() {
 
 CASE KX03 kanban auto "work_context(fetch=) 对不存在附件优雅报错(attachment_get 已折入 work_context)"
 tc_KX03() {
-  local out; out="$(mcp_orch work_context "{\"task_id\":\"t_nope\",\"fetch\":\"nope.txt\",\"board\":\"${OC_E2E_READ_BOARD:-demo}\"}" 2>&1)"
+  resolve_read_board || { case_skip "没有可读的 Backlog unit 板"; return; }
+  local out; out="$(mcp_orch work_context "{\"task_id\":\"t_nope\",\"fetch\":\"nope.txt\",\"board\":\"$READ_BOARD\"}" 2>&1)"
   case "$out" in *TRANSPORT_ERROR*|*PROTOCOL_ERROR*) case_fail "work_context fetch 传输崩溃";; *) case_pass "缺附件优雅处理";; esac
 }
 

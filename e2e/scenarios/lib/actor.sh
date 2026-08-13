@@ -18,7 +18,7 @@ OUT_DIR="${MODEB_OUT:-$E2E_DIR/report/mode-b/$RUN_ID}"
 
 LABEL="step"; MSG=""; CWD="$PWD"; MODEL="${E2E_CC_MODEL:-claude-sonnet-4-6}"
 MAX_TURNS="${E2E_CC_MAX_TURNS:-25}"; PERM="${E2E_CC_PERM:-bypassPermissions}"
-SESSION_FILE=""; MCP_CONFIG=""; APPEND_SYSTEM=""
+SESSION_FILE=""; MCP_CONFIG=""; APPEND_SYSTEM=""; PERSONA_ID=""
 while [ $# -gt 0 ]; do
   case "$1" in
     --label) LABEL="$2"; shift 2;;
@@ -28,7 +28,8 @@ while [ $# -gt 0 ]; do
     --max-turns) MAX_TURNS="$2"; shift 2;;
     --session-file) SESSION_FILE="$2"; shift 2;;
     --mcp-config) MCP_CONFIG="$2"; shift 2;;
-    --persona) APPEND_SYSTEM="$2"; shift 2;;   # persona 进 system 追加,不进用户消息
+    --persona) APPEND_SYSTEM="$2"; shift 2;;   # 裸文本 persona 追加(旧用法,仍支持)
+    --persona-id) PERSONA_ID="$2"; shift 2;;   # e2e/persona/<id>.yaml → render.py actor 视图
     *) echo "actor: unknown arg $1" >&2; exit 64;;
   esac
 done
@@ -52,8 +53,19 @@ ARGS=( -p "$MSG" --model "$MODEL" --output-format stream-json --verbose
 # "自己在用 one-creator + 有这些斜杠入口";盲测 actor 零小抄到不知道自己在 OC,会把
 # "这活谁干"当普通编码任务干 → 一连串假失败。这里补上"你在哪 + 有哪些入口",但每个命令
 # 具体怎么用/背后哪些工具仍要 actor 自探(可发现性下限保住)。OC_E2E_NO_IDENTITY=1 可关(纯冷启动测)。
+#
+# ⚠️ `--persona-id` 与这条默认注入**互斥**:那段默认身份原话就是「常用 /team /work
+# /learn /brain」—— 对一个 persona 声明「除此之外什么都不知道」的冷启动角色(如
+# junior-dev),这四个命令名本身就是小抄,会让「他不知道该敲哪个命令」这条可发现性判据
+# 失真。给了 --persona-id 就自动等价于 OC_E2E_NO_IDENTITY=1,persona 渲染文本取而代之
+# (persona 的 knows/starts_from 就是这段默认注入該做的事,只是做得更精确)。
 OC_IDENTITY=""
-[ "${OC_E2E_NO_IDENTITY:-0}" != 1 ] && OC_IDENTITY="${OC_E2E_IDENTITY:-你正在使用 one-creator——你自己的一人公司 AI 操作系统。它给你配了:团队(找角色干活/配能力)、任务看板(领卡·拆卡干活)、经验沉淀与学习、系统速览,都通过 Claude Code 斜杠命令进入(输入 / 可见;常用 /team /work /learn /brain)。遇到超出\"我自己直接写代码\"的事——如\"这活谁干\"\"把任务安排到看板\"\"沉淀这条经验\"——优先走这套系统的对应入口,别当孤立任务自己单干。每个命令具体怎么用、背后哪些工具,你需要自己探索。}"
+if [ -n "$PERSONA_ID" ]; then
+  OC_IDENTITY="$(python3 "$E2E_DIR/persona/render.py" "$PERSONA_ID" actor)" \
+    || { echo "actor: persona 渲染失败:$PERSONA_ID" >&2; exit 1; }
+elif [ "${OC_E2E_NO_IDENTITY:-0}" != 1 ]; then
+  OC_IDENTITY="${OC_E2E_IDENTITY:-你正在使用 one-creator——你自己的一人公司 AI 操作系统。它给你配了:团队(找角色干活/配能力)、任务看板(领卡·拆卡干活)、经验沉淀与学习、系统速览,都通过 Claude Code 斜杠命令进入(输入 / 可见;常用 /team /work /learn /brain)。遇到超出\"我自己直接写代码\"的事——如\"这活谁干\"\"把任务安排到看板\"\"沉淀这条经验\"——优先走这套系统的对应入口,别当孤立任务自己单干。每个命令具体怎么用、背后哪些工具,你需要自己探索。}"
+fi
 FULL_SYS="$OC_IDENTITY"
 [ -n "$APPEND_SYSTEM" ] && FULL_SYS="${FULL_SYS:+$FULL_SYS
 
@@ -67,9 +79,9 @@ fi
 ( cd "$CWD" && OC_SESSION=1 claude "${ARGS[@]}" ) > "$TRANSCRIPT" 2>>"$TRANSCRIPT.err"
 rc=$?
 
-python3 - "$TRANSCRIPT" "$OUT_DIR/steps/${LABEL}.md" "${SESSION_FILE:-}" "$rc" <<'PY'
+python3 - "$TRANSCRIPT" "$OUT_DIR/steps/${LABEL}.md" "${SESSION_FILE:-}" "$rc" "$PERSONA_ID" <<'PY'
 import json, sys
-tp, md, sf, rc = sys.argv[1], sys.argv[2], sys.argv[3], int(sys.argv[4])
+tp, md, sf, rc, persona = sys.argv[1], sys.argv[2], sys.argv[3], int(sys.argv[4]), sys.argv[5]
 sid=""; turns=0; tools=[]; errs=0; result=""; lines=[]
 for raw in open(tp, encoding="utf-8", errors="replace"):
     try: ev=json.loads(raw)
@@ -92,5 +104,6 @@ for raw in open(tp, encoding="utf-8", errors="replace"):
 if sf and sid: open(sf,"w").write(sid)
 open(md,"w",encoding="utf-8").write("\n\n".join(lines) or "(empty)")
 print(json.dumps({"ok": rc==0, "rc": rc, "session": sid, "turns": turns,
-                  "tools": tools, "tool_errors": errs, "result": result}, ensure_ascii=False))
+                  "tools": tools, "tool_errors": errs, "result": result,
+                  "persona": persona or None}, ensure_ascii=False))
 PY

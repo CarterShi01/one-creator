@@ -239,6 +239,20 @@ def main():
             execution_policy__coordinator_role_ref="role://x")
     rejects("㉛ allowed_role_refs 超 128 条要拒",
             execution_policy__allowed_role_refs=["agent://r%d" % i for i in range(129)])
+    accepts("㉛′ 规范化 tool_policy 合法", execution_policy={
+        **base()["execution_policy"],
+        "tool_policy": {"version": 1, "filesystem": "read-only",
+                        "shell": False, "network": False,
+                        "derived_from": {"autonomy": "mode-a", "risk": "high",
+                                         "intent": "validate", "kind": "quality"}},
+    })
+    rejects("㉛″ tool_policy 越权到 danger-full-access 要拒", execution_policy={
+        **base()["execution_policy"],
+        "tool_policy": {"version": 1, "filesystem": "danger-full-access",
+                        "shell": True, "network": True,
+                        "derived_from": {"autonomy": "mode-a", "risk": "low",
+                                         "intent": "build", "kind": "feature"}},
+    })
     rejects("㉜ runtime.board_ref 形状非法要拒", runtime__board_ref="wi_abc")
     rejects("㉝ runtime.binding_state 越出三态要拒", runtime__binding_state="binding")
     rejects("㉞ runtime.last_error 超 500 要拒", runtime__last_error="x" * 501)

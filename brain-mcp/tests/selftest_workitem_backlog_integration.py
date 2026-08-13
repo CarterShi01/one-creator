@@ -71,6 +71,13 @@ def main():
             unit_dir=lambda project, unit: os.path.join(units, project, unit),
         )
 
+        # `create_with_root` provisions the unit before writing the root card.  Stub that
+        # transport seam as well as create/edit: this test deliberately proves the OC
+        # identity/saga wiring on a bare host, not the separately gated Backlog binary.
+        B.init_unit = lambda project, unit, name=None: {
+            "ok": True, "statuses": list(B.OC_STATUSES),
+        }
+
         def create_card(project, unit, title, **kwargs):
             calls.append(("create", project, unit, title, kwargs))
             return {"ok": True, "id": "TASK-1"}

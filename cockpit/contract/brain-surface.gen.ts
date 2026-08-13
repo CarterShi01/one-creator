@@ -44,7 +44,6 @@ export const BRAIN_PANEL_SURFACE = [
   "kanban_block",
   "kanban_cancel",
   "kanban_card",
-  "kanban_comment",
   "kanban_complete",
   "kanban_reassign",
   "kanban_subgraph",
@@ -81,4 +80,4 @@ export const BRAIN_PANEL_SURFACE = [
   "workitem_list",
 ] as const;
 
-export const BRAIN_SURFACE_REVISION = "sha256:497c44e7446677b463b6433531a9ef0f7d69a8b19680773ed760332fcde0c5e2";
+export const BRAIN_SURFACE_REVISION = "sha256:035c24813ee74a449a7bf142b44d71dfa89ba5477014ddea1658ffd4bdc08ab5";

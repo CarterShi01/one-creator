@@ -50,6 +50,8 @@ export interface BrainSnapshot {
   /** Pending human items. Absent means unreachable; `[]` confirms there is
   nothing waiting on you. See `BrainPendingItem`. */
   pending?: BrainPendingItem[];
+  /** Runner Node 心跳投影。缺省 = 源不可达；[] = 确认没有已登记节点。 */
+  runners?: BrainRunnerNode[];
   /** P5 metadata-only receipt index. Missing = source unavailable or private side not upgraded. */
   records?: BrainRecord[];
   /**
@@ -126,6 +128,21 @@ export interface BrainSnapshot {
     portal?: TeamPortalRaw;
   };
   opportunity: unknown[];
+}
+
+export interface BrainRunnerNode {
+  runner_id: string;
+  driver: string;
+  executor: string;
+  hand_ref: string;
+  projects: string[];
+  capacity: number;
+  active: number;
+  health: "ok" | "degraded" | "blocked" | "unknown";
+  renew_errors: number;
+  last_error: string;
+  last_seen: string | null;
+  online: boolean;
 }
 
 export interface BrainWorkItemRecord {

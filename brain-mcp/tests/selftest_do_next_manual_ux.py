@@ -35,42 +35,47 @@ check("/do 点头后当前 session 立即推进是主路径",
       "当前 session 能做 → 直接推进" in do
       and "当前 session 立即推进" in readme
       and "当前 session 先推" in design)
-check("/do 不把 runner 当当前默认承诺",
-      "当前阶段人工优先" in do
-      and "runner 是未来低成本 ACP 执行底座" in do
+check("/do 只在健康覆盖时承诺 runner，并用 Brain kick 而非本机命令",
+      "有覆盖才承诺自动化" in do
+      and "work_runner_nodes" in do
+      and "work_runner_kick" in do
+      and "oc run once" not in do
       and "不作为主路径承诺" in design)
-# The read-only-preview intent hasn't changed, but the data source behind it
-# has: pending items no longer come from scanning comments by hand, they come
-# from `work_pending` (an execution-substrate-agnostic authoritative read
-# endpoint). The assertions track the contract, not a relaxation of it -- they
-# still pin down the two real guardrails: "preview is read-only" and
-# "work_next only after confirmation."
-#
-# The inbox later grew a second read-only data path: unacknowledged `broken`
-# ledger entries surfaced by `workitem_list` (a prior verdict has been
-# overturned -- the fifth attention category). The assertions again track the
-# contract rather than pinning the exact wording of that line (which has
-# changed twice); they now pin three real guardrails instead: all three
-# read-only sources present, preview stays read-only, and `work_next` only
-# fires after confirmation.
-#
-# The manual-card preview entrypoint later collapsed from a tool name into
-# the `board://{project}/mine` resource, so the test pins the resource
-# entrypoint instead of the older `recall_board(view=mine)` call shape.
-check("/next 预览 inbox 必须只读(经 work_pending),确认后才 work_next",
-      all(tool in next_ for tool in ("work_pending", "workitem_list", "board://{project}/mine"))
+# 2026-08-06:只读预览这条**意图不变**,但取数换了 —— 待人项从"自己扫评论"改成
+# `work_pending`(执行体无关的权威读端点)。断言跟着契约走,不是放宽:
+# 仍然钉住「预览只读」+「work_next 在确认之后」这两条真正的护栏。
+# 2026-08-06(ADR 0095):inbox 又多一路只读取数 —— `workitem_list` 里未 ack 的 `broken`
+# 台账条目(「你当初的一条判断被推翻了」= 第 5 类注意力)。断言跟着契约走:
+# 不再钉死那一行的**逐字拼写**(它已经改过两次),改为钉住三条真护栏 ——
+# 只读收件面都在 · 预览只读 · `work_next` 在确认之后。
+# 2026-08-08(disclosure plane):人工卡预览入口从工具名收敛成 `board://{project}/mine`
+# resource,测试钉资源入口而不是旧 `recall_board(view=mine)` 拼法。
+check("/next 预览 inbox 必须只读(含 team draft),确认后才 work_next",
+      all(tool in next_ for tool in (
+          "work_pending", "workitem_list", "team_draft_list", "board://{project}/mine"))
       and "预览永远只读" in next_
       and "只有用户确认" in next_
       and next_.find("board://{project}/mine") < next_.find("`work_next` 取实际可执行卡"))
+check("/next team draft 接统一队列,确认后带回执走同一 decide",
+      all(tool in next_ for tool in (
+          "team_draft_list(status=pending", "team_draft_list(status=failed",
+          "team_draft_get", "approval_prepare(source=\"command:/next\"",
+          "team_draft_decide"))
+      and "Team draft 不转任务" in next_
+      and "team_suggestion" in next_
+      and "不要直接调用 `team_draft_apply`" in next_
+      and next_.find("team_draft_list(status=pending")
+          < next_.find("team_draft_decide(draft_id, decision=\"approve\""))
 check("/next 第 5 类:被推翻的判断必须上浮且只能由人裁决",
       "verdict==\"broken\"" in next_
       and "workitem_ledger" in next_
       and "它要你**改主意**" in next_
-      # ack only means "I've seen it" -- it must never be read as "problem solved," or the ledger would silently empty out
+      # ack 只是"我看过了" —— 不许被写成"问题解决了",否则台账会静默清空
       and "不是\"问题解决了\"" in next_)
-check("/next README 明确 board resource 是 inbox 预览入口",
-      "`work_changes` · `board://{project}/mine`" in readme
-      and "用户确认后才领取执行" in readme)
+check("/next README 明确 board resource 与 team draft 是 inbox 入口",
+      "`board://{project}/mine`" in readme and "`work_changes`" in readme
+      and "用户确认后才行动" in readme
+      and "team_draft_list" in readme and "team_draft_decide" in readme)
 check("长规格同步 manual-first / future runner",
       "manual-first UX polishing is current priority" in read(os.path.join(
           ROOT, "docs", "briefs", "command-surface-v2-do-next-spec-and-plan.md"))

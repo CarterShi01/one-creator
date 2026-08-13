@@ -191,6 +191,22 @@ def _bigrams(text):
             if any("一" <= c <= "鿿" for c in s[i:i + 2])}
 
 
+def _consult_intent(question):
+    """Remove the routing-question wrapper before matching role descriptions.
+
+    MCP callers commonly send ``这个任务该派给谁:实际任务``. Scoring the prefix makes
+    generic orchestrator/consult profiles outrank the role that owns the actual work.
+    Only strip when the left side clearly asks for routing, so ordinary colons inside a
+    task remain meaningful.
+    """
+    q = (question or "").strip()
+    match = re.match(r"^(.*?)([:：])(.*)$", q)
+    left, separator, right = match.groups() if match else (q, "", "")
+    if separator and right.strip() and re.search(r"派给|哪个角色|谁来|谁做|profile|角色名", left, re.I):
+        return right.strip()
+    return q
+
+
 def consult(question, max_roles=6):
     """Provides decision-support information, a Zone 0 read-only consult
     path: given one intent sentence, returns candidate roles ranked by
@@ -209,8 +225,9 @@ def consult(question, max_roles=6):
     roster = _load_roster()
     if not roster:
         return {"error": "roster 读不到(team/roster.yaml 未挂载?设 OC_TEAM_DIR)"}
-    qbi = _bigrams(q)
-    words = [w for w in re.split(r"[\s,，。、:：;；/()()]+", q.lower())
+    intent = _consult_intent(q)
+    qbi = _bigrams(intent)
+    words = [w for w in re.split(r"[\s,，。、:：;；/()()]+", intent.lower())
              if len(w) >= 2 and w not in _CONSULT_STOP]
     scored = []
     for x in roster:
@@ -351,6 +368,7 @@ def role_hand(role):
     return h
 
 
+<<<<<<< HEAD
 def external_executor(role):
     """Maps a role to the hand that needs external pulling, if any.
 
@@ -360,9 +378,40 @@ def external_executor(role):
     plane selector returns None for it. This reflects a lifecycle
     difference only, never a difference in identity or business
     authority.
+=======
+def role_placements(role):
+    """Role 的有序执行放置：原生 ``labels.hand`` + 显式 fallback。
+
+    原生层只从硬轴派生，避免在 ``execution`` 里复制第二份 truth。未知 Role、
+    陈旧 Hand 或非法重复由 Team validator 拦；运行期仍做去重并 fail closed。
+>>>>>>> origin/master
     """
-    hand = role_hand(role)
-    return None if hand in (None, "hermes") else hand
+    r = next((x for x in _load_roster() if x.get("name") == role), None)
+    if not r:
+        return []
+    native = role_hand(role)
+    if not native:
+        return []
+    execution = r.get("execution") if isinstance(r.get("execution"), dict) else {}
+    ordered = [native]
+    for hand in execution.get("fallback_hands") or []:
+        value = str(hand or "").strip()
+        if value and value not in ordered:
+            ordered.append(value)
+    return [
+        {"hand": hand, "kind": "native" if index == 0 else "fallback",
+         "priority": index}
+        for index, hand in enumerate(ordered)
+    ]
+
+
+def external_executor(role):
+    """Compatibility name for the Role's native Runner executor.
+
+    Hermes now consumes the same Brain pull/lease plane as CC/Codex.  Resident
+    lifecycle only produces work; it no longer excludes Hermes Roles here.
+    """
+    return role_hand(role)
 
 
 def roles_for_hand(hand):

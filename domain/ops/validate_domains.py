@@ -264,6 +264,19 @@ def _reflected_registrations(path_spec: str):
                     and call.args and isinstance(call.args[0], ast.Constant)
                     and isinstance(call.args[0].value, str)):
                 imported[node.targets[0].id] = call.args[0].value
+        # Brain's flat adapter namespace already owns ``infra``. The one canonical
+        # architecture binding therefore obtains InfraManager through the
+        # collision-safe repository loader. Teach the offline AST gate this exact
+        # constant form; it remains one manager and one registration entry point.
+        if (isinstance(node, ast.Assign) and len(node.targets) == 1
+                and isinstance(node.targets[0], ast.Name)
+                and isinstance(node.value, ast.Call)
+                and isinstance(node.value.func, ast.Attribute)
+                and isinstance(node.value.func.value, ast.Name)
+                and node.value.func.value.id == "_repo"
+                and node.value.func.attr == "infra_manager"
+                and not node.value.args and not node.value.keywords):
+            imported[node.targets[0].id] = "infra.manager"
     out = []
     for node in ast.walk(tree):
         if not isinstance(node, ast.Call):

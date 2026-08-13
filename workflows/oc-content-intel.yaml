@@ -13,6 +13,10 @@ trigger:
   type: event
   source: "langbot-feishu-inbound"
 
+automation:
+  mode: mode-a
+  allowed_hand_refs: [hand://cc-core, hand://hermes-core]
+
 inputs:
   source_url: ""                                                  # 转发素材的链接(--set source_url=...)
   source_text: ""                                                 # 抽取后的统一文本(截图→VLM/公众号→正文/链接→转写/文字原样,--set source_text=...)

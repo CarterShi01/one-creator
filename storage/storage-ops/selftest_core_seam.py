@@ -57,7 +57,7 @@ def main():
                                    source_digest="sha256:core-seam")
             storage.activate_scope(storage.OC_CORE_SCOPE, mode="fresh",
                                    source_digest="sha256:core-seam")
-            wiring._wire_storage_custody(memory_space)
+            wiring.wire_storage_custody(memory_space)
 
             expected = {
                 "db": root / "state/tenants/carter/oc.db",
@@ -120,7 +120,7 @@ def main():
             users_store.ensure_owner("carter", plain="storage-seam-password")
             ownership.claim("cron", "storage-seam-job", "carter")
             with oc_store.connect_closing() as connection:
-                db_ok = connection.execute("PRAGMA user_version").fetchone()[0] == 2
+                db_ok = connection.execute("PRAGMA user_version").fetchone()[0] == oc_store.SCHEMA_VERSION
             check("Project/platform/SQLite 实写只发生在最终地址",
                   expected["project"].is_file() and expected["users"].is_file()
                   and expected["ownership"].is_file() and expected["db"].is_file()

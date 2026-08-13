@@ -148,6 +148,28 @@ def infra_api():
     return _public_api("oc_infra_api", "infra", "api.py")
 
 
+def infra_manager():
+    """Load ``InfraManager`` without colliding with flat ``adapters/infra.py``.
+
+    Brain's legacy flat import path already owns the top-level name ``infra``.
+    The declaration domain is therefore loaded once under a private package name;
+    callers still receive the canonical class from ``infra/manager.py`` rather
+    than introducing a second adapter or registration surface.
+    """
+    package_name = "oc_infra_domain"
+    if package_name not in sys.modules:
+        directory = os.path.join(REPO, "infra")
+        init_path = os.path.join(directory, "__init__.py")
+        spec = importlib.util.spec_from_file_location(
+            package_name, init_path, submodule_search_locations=[directory])
+        if spec is None or spec.loader is None:
+            raise RuntimeError("Infra domain package cannot be loaded: %s" % init_path)
+        package = importlib.util.module_from_spec(spec)
+        sys.modules[package_name] = package
+        spec.loader.exec_module(package)
+    return importlib.import_module(package_name + ".manager").InfraManager
+
+
 def architecture_api():
     """The read gate for the system-wide architecture model (read-only; architecture is a first-class citizen)."""
     return _public_api("oc_architecture_api", "architecture", "api.py")

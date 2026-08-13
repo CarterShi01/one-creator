@@ -108,8 +108,11 @@ def main():
     # commands: six primary entries + four explicit domain entries
     check("/do 命令已装", "一次摊开" in read(os.path.join(home, "commands", "do.md"))
           and "没有 `new` / `plan` / `items` 子命令" in read(os.path.join(home, "commands", "do.md")))
-    check("/next 命令已装", "现在轮到你什么" in read(os.path.join(home, "commands", "next.md"))
-          and "没有 `enable` / `disable` / `discuss`" in read(os.path.join(home, "commands", "next.md")))
+    check("/next 命令已装(含 team draft 收件/审批)",
+          "现在轮到你什么" in read(os.path.join(home, "commands", "next.md"))
+          and "没有 `enable` / `disable` / `discuss`" in read(os.path.join(home, "commands", "next.md"))
+          and "team_draft_list(status=pending" in read(os.path.join(home, "commands", "next.md"))
+          and "approval_prepare(source=\"command:/next\"" in read(os.path.join(home, "commands", "next.md")))
     check("/team 命令已装(显式团队域入口)", "显式域命令" in read(os.path.join(home, "commands", "team.md"))
           and "team://surface/{project}" in read(os.path.join(home, "commands", "team.md")))
     check("/work 命令已装(显式工作域入口)", "显式域命令" in read(os.path.join(home, "commands", "work.md"))
@@ -122,6 +125,7 @@ def main():
     runner_home = os.path.join(env["OC_HOME"], "runner")
     check("runner 目录已铺", os.path.isdir(runner_home))
     check("runner 主体已铺", os.path.isfile(os.path.join(runner_home, "oc_runner.py")))
+    check("runner package 已铺", os.path.isfile(os.path.join(runner_home, "oc_runner", "cli.py")))
     runner_cfg = read(os.path.join(env["OC_HOME"], "runner.yaml"))
     check("runner 默认配置已写且 enabled:false", "enabled: false" in runner_cfg)
     check("runner 默认配置 ACP-first", "engine: hermes" in runner_cfg and "driver: hermes-acp" in runner_cfg)
@@ -224,8 +228,12 @@ def main():
     for nm, slug in proj_roles:
         h_in, h_out = tempfile.mkdtemp(), tempfile.mkdtemp()
         for h, pj in ((h_in, slug), (h_out, "__no_such_project__")):
+            # CLAUDE_CONFIG_DIR=h(同上文 home 那份隔离):没有它,`claude mcp add` 会绕过
+            # OC_CC_HOME 直接写真实 ~/.claude.json —— 曾用 OC_TS_IP="x" 实测把开发机的真
+            # brain-mcp 注册炸成 http://x:8932/mcp 死端点(2026-08-12 实测复现)。
             subprocess.run(["bash", SCRIPT, "cc", "--apply"],
-                           env=dict(os.environ, OC_CC_HOME=h, OC_PROJECT=pj, OC_TS_IP="x"),
+                           env=dict(os.environ, OC_CC_HOME=h, CLAUDE_CONFIG_DIR=h,
+                                    OC_PROJECT=pj, OC_TS_IP="x"),
                            capture_output=True, text=True)
         in_p = os.path.exists(os.path.join(h_in, "agents", f"{nm}.md"))
         out_p = os.path.exists(os.path.join(h_out, "agents", f"{nm}.md"))

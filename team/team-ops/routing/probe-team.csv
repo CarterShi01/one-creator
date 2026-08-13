@@ -1,5 +1,5 @@
 task,expected_role,level,rationale
-我想做一个AI写作工具，但不知道该找哪些人来搭这个团队，你帮我想想？,chief-consultant,gen-casual,
+我想做一个AI写作工具，但不知道该找哪些人来搭这个团队，你帮我想想？,team-consult,gen-casual,
 我们打算同时支持 Web 和小程序，你帮我想想底层接口怎么设计比较合理，别到时候两边各搞一套,architect,gen-casual,
 登录那块老是超时，帮我查查后端哪里卡住了，修一下,dev,gen-casual,
 把登录页改一下，现在在手机上看按钮太小了，点不准,frontend,gen-casual,

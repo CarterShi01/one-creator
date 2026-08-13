@@ -30,6 +30,9 @@ class FakeKanban:
         """Board initialization that `bind_root` needs before creating a card (a step added during final review). The fake board always reports as "already exists"."""
         return {"ok": True, "already": True}
 
+    def board_known(self, slug):
+        return True
+
     def find_by_created_by(self, marker, board=None, include_archived=True):
         return {"cards": [dict(card) for card in self.cards.values()
                           if card.get("created_by") == marker]}
@@ -173,6 +176,28 @@ def main():
             "workitem_cancel", ref, expected_revision=item["revision"])
         assert canceled["workitem"]["status"] == "canceled" and kanban.cancel_calls == 1
         assert canceled["receipt"]["ok"] is True and len(runtime.test_receipts) == 1
+
+        # 绑 root 的 saga 可能在“卡已落、binding 尚未持久化”之间失败。failed 是
+        # durable recovery state，不该反过来让 workitem_cancel 永远因 root_ref=None
+        # 被 validation 锁死；取消先按 marker 收掉半成品卡，再迁 WorkItem。
+        failed_root = tempfile.mkdtemp(prefix="oc-workitem-failed-bind-cancel-")
+        try:
+            failed_kanban = FakeKanban()
+            failed_runtime = make_service(failed_root, failed_kanban)
+            failed_item = _wire(failed_runtime).create_with_root(
+                draft(), request_id="1c156be6-8af4-4a7c-b849-8ed4dd80bb5f")["workitem"]
+            failed_ref = "workitem://one-creator/%s" % failed_item["id"]
+            row = copy.deepcopy(failed_runtime.store.get(failed_ref))
+            row["runtime"].update({"binding_state": "failed", "root_card_ref": None,
+                                   "last_error": "BacklogUnavailable"})
+            row["revision"] += 1
+            failed_runtime.store.replace(failed_ref, row, row["revision"] - 1)
+            recovered_cancel = _citizen(failed_runtime).invoke(
+                "workitem_cancel", failed_ref, expected_revision=row["revision"])
+            assert recovered_cancel["workitem"]["status"] == "canceled", recovered_cancel
+            assert failed_kanban.cancel_calls == 1, recovered_cancel
+        finally:
+            shutil.rmtree(failed_root, ignore_errors=True)
 
         # An indeterminate graph must leave business state active.
         cancel_root = tempfile.mkdtemp(prefix="oc-workitem-cancel-fail-")

@@ -1,0 +1,1 @@
+{"step": "R6", "status": "pass", "evidence": "静态:producer.sh 无 kick 调用;动态:零 kick 下 poll 等价调用仍发现卡(run_id=6497310861315204536)。"}

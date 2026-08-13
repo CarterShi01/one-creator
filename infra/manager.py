@@ -25,8 +25,8 @@ paths, where typed tools are right.
 all three tables plus team's engine closed set, which no single citizen can state.
 """
 from domain import CitizenError, Manager, compile
-from infra import api
-from infra.model import Component, Expectation, Hand, Machine, Procedure
+from . import api
+from .model import Component, Expectation, Hand, Machine, Procedure
 
 
 def _overview(edges):

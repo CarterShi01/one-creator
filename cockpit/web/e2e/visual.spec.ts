@@ -54,7 +54,7 @@ const VIEWS = [
   { name: "object-goal", url: "/?v=map&kind=goals&obj=goal%3Afirst-3-users", label: "目标对象页" },
   { name: "object-project", url: "/?v=map&kind=projects&obj=project%3Aone-creator", label: "项目对象页" },
   { name: "object-role", url: "/?v=map&kind=team&obj=role%3Ateam-consult", label: "角色对象页" },
-  { name: "object-infra", url: "/?v=map&kind=infra&obj=infra%3Al3-host", label: "基建原子对象页" },
+  { name: "object-infra", url: "/?v=map&kind=infra&obj=infra%3Abridge-socat-browser", label: "基建原子对象页" },
 ] as const;
 
 for (const view of VIEWS) {
@@ -127,46 +127,58 @@ test("紧凑密度下的表格", async ({ page }) => {
   });
 });
 
-test("意图栏展开与修改模式", async ({ page }) => {
+test("基建异常展开显示波及能力", async ({ page }) => {
   await page.setViewportSize({ width: 1440, height: 900 });
-  await page.addInitScript(() => {
-    localStorage.setItem("oc-cockpit:theme:v1", "light");
-    localStorage.setItem("oc-cockpit:chat-open:v1", "1");
-  });
-  await page.goto("/?v=goals");
-  await page.getByRole("radio", { name: "修改系统" }).click();
+  await page.addInitScript(() => localStorage.setItem("oc-cockpit:theme:v1", "light"));
+  await page.goto("/?v=map&kind=infra");
+  await page.getByRole("button", { name: /需要你处理/ }).click();
+  await expect(page.getByText("失能 1", { exact: true })).toBeVisible();
   await settle(page);
-  await expect(page).toHaveScreenshot("intent-rail-change-light.png", {
+  await expect(page).toHaveScreenshot("infra-alerts-open-light.png", {
     mask: volatile(page),
     maskColor: "#808080",
   });
 });
 
-test("意图栏派任务模式", async ({ page }) => {
+test("行动面直接问后台", async ({ page }) => {
   await page.setViewportSize({ width: 1440, height: 900 });
   await page.addInitScript(() => {
     localStorage.setItem("oc-cockpit:theme:v1", "light");
-    localStorage.setItem("oc-cockpit:chat-open:v1", "1");
   });
-  await page.goto("/?v=map&kind=projects");
-  await page.getByRole("radio", { name: "创建工作项" }).click();
+  await page.goto("/?v=act");
+  await expect(page.getByRole("region", { name: "后台 agent 对话" })).toBeVisible();
   await settle(page);
-  await expect(page).toHaveScreenshot("intent-rail-delegate-light.png", {
+  await expect(page).toHaveScreenshot("action-agent-light.png", {
     mask: volatile(page),
     maskColor: "#808080",
   });
 });
 
-test("意图栏直接管理基建模式", async ({ page }) => {
+test("行动面零模型新建项目", async ({ page }) => {
   await page.setViewportSize({ width: 1440, height: 900 });
   await page.addInitScript(() => {
     localStorage.setItem("oc-cockpit:theme:v1", "light");
-    localStorage.setItem("oc-cockpit:chat-open:v1", "1");
   });
-  await page.goto("/?v=map&kind=infra&obj=infra%3Acore-host");
-  await page.getByRole("radio", { name: "管理基建" }).click();
+  await page.goto("/?v=act");
+  await page.getByRole("button", { name: "新建项目" }).click();
+  await expect(page.getByRole("button", { name: "打开创建器" })).toBeVisible();
   await settle(page);
-  await expect(page).toHaveScreenshot("intent-rail-infra-manage-light.png", {
+  await expect(page).toHaveScreenshot("action-project-create-light.png", {
+    mask: volatile(page),
+    maskColor: "#808080",
+  });
+});
+
+test("行动面后台 idea 论证", async ({ page }) => {
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await page.addInitScript(() => {
+    localStorage.setItem("oc-cockpit:theme:v1", "light");
+  });
+  await page.goto("/?v=act");
+  await page.getByRole("button", { name: "idea 论证" }).click();
+  await expect(page.getByRole("region", { name: "后台 agent 对话" })).toBeVisible();
+  await settle(page);
+  await expect(page).toHaveScreenshot("action-idea-appraise-light.png", {
     mask: volatile(page),
     maskColor: "#808080",
   });
@@ -239,12 +251,12 @@ for (const viewport of [
   });
 }
 
-test("窄屏意图栏是覆盖层,不把主区压成窄条", async ({ page }) => {
+test("窄屏行动面不把主区挤成窄条", async ({ page }) => {
   await page.setViewportSize({ width: 480, height: 820 });
-  await page.addInitScript(() => localStorage.setItem("oc-cockpit:chat-open:v1", "1"));
-  await page.goto("/");
+  await page.goto("/?v=act");
+  await expect(page.getByRole("region", { name: "后台 agent 对话" })).toBeVisible();
   await settle(page);
-  await expect(page).toHaveScreenshot("intent-rail-narrow.png", {
+  await expect(page).toHaveScreenshot("action-narrow.png", {
     mask: volatile(page),
     maskColor: "#808080",
   });

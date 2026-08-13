@@ -4,6 +4,15 @@
 > 直捅 repo 内部脚本=作弊;**每场景独立跑、独立报告**;**每场景开跑前 wipe**(`mode-b/wipe.sh`,
 > 模拟"第一次用");盲测 actor + Zone-0 硬断言 + 独立 judge;7 硬门全程不破(不 push/不真花钱步先行/外发仅自通知)。
 > 三手矩阵:本机 CC(座舱 :8932)· L2 CC(vm-4-13,haiku,:8932)· Windows codex(thin :8930)。
+> ⚠️ **降级路径**:三台机器需要真实网络可达;某次沙箱环境实测 SSH 全部连不上远程机时,
+> 用本机 `codex` CLI 代跑"第二只手"的验证仍然有效(同一套命令语义、不同引擎),
+> 但报告必须如实标注「跨手是本机代跑,非真实分布式」——不要默默把它当成真的三机验证。
+
+> **与 `e2e/journeys/` 的关系**:本目录(`s0–s9`/`p0–p4`)按**功能面/穿插形态**组织,
+> `journeys/` 按**用户命令旅程**组织(`J/X` 轴深挖 `/do`+`/next`;`M` 轴广度覆盖十个命令,
+> 见 [`journey-e2e-spec-and-plan.md`](../../docs/briefs/journey-e2e-spec-and-plan.md) 与
+> [`e2e-persona-simulation-redesign.md`](../../docs/briefs/e2e-persona-simulation-redesign.md))。
+> 两者不重叠、不互相替代;本目录原地保留,不做迁移。
 
 ## 场景总表(优先级 = 排跑顺序)
 

@@ -248,6 +248,34 @@
         },
         "workflow_ref": {
           "oneOf": [{"type": "null"}, {"$ref": "#/$defs/workflowRef"}]
+        },
+        "tool_policy": {
+          "description": "Server-compiled minimum tool capability for unattended execution. Optional only for rolling compatibility with pre-v1 manifests.",
+          "oneOf": [
+            {"type": "null"},
+            {
+              "type": "object",
+              "additionalProperties": false,
+              "required": ["version", "filesystem", "shell", "network", "derived_from"],
+              "properties": {
+                "version": {"const": 1},
+                "filesystem": {"enum": ["read-only", "workspace-write"]},
+                "shell": {"type": "boolean"},
+                "network": {"type": "boolean"},
+                "derived_from": {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "required": ["autonomy", "risk", "intent", "kind"],
+                  "properties": {
+                    "autonomy": {"type": "string", "minLength": 1, "maxLength": 32},
+                    "risk": {"type": "string", "minLength": 1, "maxLength": 32},
+                    "intent": {"type": "string", "minLength": 1, "maxLength": 32},
+                    "kind": {"type": "string", "minLength": 1, "maxLength": 32}
+                  }
+                }
+              }
+            }
+          ]
         }
       }
     },

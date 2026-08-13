@@ -75,13 +75,12 @@ def _project_live_boards(project_board):
     fixed a pre-existing scope leak: `live_boards` did not filter by
     project, so it would pull in boards belonging to other projects too.
     """
-    boards = [project_board]
     try:
         from workitem_boards import pickup_boards
         scanned, _truncated, _dropped = pickup_boards(project_board)
     except Exception:  # noqa: BLE001
-        return boards
-    return sorted(set(scanned) | {project_board})
+        return []
+    return sorted(set(scanned))
 
 
 def _mine_across_boards(roles, status, project_board, limit=50):

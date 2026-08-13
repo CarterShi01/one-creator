@@ -2,10 +2,10 @@
 doc: design
 title: "行动面 — 双向上下文编译器的输入端:主动 Action × Hermes Gateway 运行时 × Notebook 四接点"
 status: draft
-summary: "Cockpit 此前只有输出端(把无界系统状态压缩成人能看的 exception-first 摘要),缺输入端;行动面补上放大端——把人的一句模糊话编译成 agent 能吃的保真上下文。三层模型 L0 工具/L1 行动/L2 会话;推理编排交给 Hermes Gateway 的 /v1/runs + SSE + approval 并经 brain-mcp 中继(Gateway :8643 只在内网),但确定性读写仍 panel 直连 brain-mcp(全迁会丢 partner scope 并慢一个数量级);chat 能力对齐 hermes-webui 但砍掉 YOLO/永久允许;Notebook 以读/写/觉/浏览四接点接入,前三个不新增频道、第四个是 ADR 0090 的只读页"
+summary: "Cockpit 此前只有输出端(把无界系统状态压缩成人能看的 exception-first 摘要),缺输入端;行动面补上放大端——把人的一句模糊话编译成 agent 能吃的保真上下文。三层模型 L0 工具/L1 行动/L2 会话;推理编排交给 Hermes Gateway 的 /v1/runs + SSE + approval 并经 brain-mcp 中继(Gateway :8643 只在内网);A 原生操作保留直连,B Action Chat 与 Hermes WebUI 的 run 交互同构,写操作在 Chat 内经 runtime HITL 后调用 Brain typed mutation;Notebook 以读/写/觉/浏览四接点接入。"
 canon: action-plane
 adrs: ["0005", "0033", "0071", "0072", "0079", "0081", "0082", "0088", "0090"]
-last_reconciled: "2026-08-08"
+last_reconciled: "2026-08-13"
 ---
 
 # 行动面(Action Plane)
@@ -454,14 +454,19 @@ cockpit 调用的 profile 配成**非交互 + 工具白名单**,把"要不要批
 | 30s 无事件发 `: heartbeat` 注释保活 | webui `ARCHITECTURE.md` §4.3 |
 | 每帧发 `id:`,断线靠 `Last-Event-ID` 续传 | `kanban_bridge.py` |
 
-### 5.9 「panel 降 relay」只针对一类职责 —— 什么迁、什么绝不迁
+### 5.9 「panel 降 relay」只针对推理所有权，不取消 A/B 双入口
+
+> **2026-08-13 修正：**下面的核心结论是「A 的确定性控制面必须保留」，不是「B 永远不能写」。
+> 用户主动在 Action Chat 里要求执行写操作时，Hermes 可以在同一 run 内经 WebUI 同构的
+> clarify（含 N 个选项 + 其他/自由文本）与逐次 tool approval，调用 Brain typed mutation。
+> 不做 B→A。完整边界见 [`cockpit-operations-hermes-backend.md`](cockpit-operations-hermes-backend.md)。
 
 **panel 有三类职责,只有第三类被 Gateway 替换:**
 
 | 类别 | 现有路径 | 之后 |
 |---|---|---|
 | ① **读模型投影** | `/api/cockpit` ← brain-mcp `/cockpit/snapshot`(60s 缓存) | **不变** |
-| ② **写路 / 控制面** | `/api/intent` · `/api/board/action` · `/api/work-items` · `/api/projects` | **不变,且必须不变** |
+| ② **A 写路 / 控制面** | `/api/intent` · `/api/board/action` · `/api/work-items` · `/api/projects` | **保留,且必须可独立工作** |
 | ③ **推理编排** | `/api/bot/runs*` + LLM 循环 + manifest 编译 | ← **只有这一类被替换** |
 
 **9 个 bot 工具里真正换路的只有 1 个:**
@@ -470,7 +475,7 @@ cockpit 调用的 profile 配成**非交互 + 工具白名单**,把"要不要批
 |---|---|---|---|
 | `ui.navigate` / `ui.select-object` / `ui.apply-filter` / `ui.reveal-evidence` | web | **留 panel** | 根本不出浏览器 |
 | `context.read` · `recall.notebook`(待注册) | brain-mcp | **两边都留** | panel 快答用;Hermes 推理时自己也能调 |
-| `declaration.upsert` · `workitem.create` · `board.*` · `infra.manage` | brain-mcp | **只留 panel** | 见下四条 |
+| typed business mutation | brain-mcp | **A 可直连；B 按开放闭集 + 每次 HITL 调用** | 同一 authority，两种交互入口 |
 | **`profile.ask`** | brain-mcp | **← 被 Gateway 取代** | 它现在走 `hermes chat -q`,正是 §5.2 那条无流、审批会挂死的路 |
 
 > **MCP 工具不需要「迁移」,它需要「多一个消费者」。** brain-mcp 的 `/mcp` 会同时被两个 client 用:
@@ -479,36 +484,37 @@ cockpit 调用的 profile 配成**非交互 + 工具白名单**,把"要不要批
 
 **为什么「全迁移」会更差** —— 四条,第 ② 条最反直觉:
 
-① **partner scope 会直接失效。** 现在写操作带的是 panel 的 principal(founder/partner + 项目授权)。
-交给 Hermes agent 去写,身份就变成"某个 profile 在写" —— **Hermes 不知道 partner 是谁**。这是安全
-回归,不是取舍。
+① **principal/partner scope 不能失效。** A 继续由 Panel 注入认证 principal；B 的 run 也必须把认证
+principal 沿 relay 传到 Brain，不能用 profile 名代替数据 owner。做不到身份贯穿的 mutation 不开放给 B。
 
-② **延迟不是变好,是变差一个数量级。**
+② **A 不能被强迫吃 B 的延迟。**
 
 ```text
 现在:     点「完成这张卡」 → tailnet → brain-mcp → 应用 → 返回          (一跳)
-全迁移后: 点「完成这张卡」 → gateway → 起 run → LLM 决定调哪个工具
+若用户选择 B: 对话要求「完成这张卡」 → gateway → 起 run → LLM 决定调哪个工具
           → agentgateway → brain-mcp → 回 agent → LLM 总结 → SSE 回传   (一整轮推理)
 ```
 
-③ **确定性动作不该过概率模型。** board 四动作、intent upsert 都是**用户已经做完判断**的操作,正确
-路径是直接调 authority,不是"请 agent 帮我调一下"。这正是「四动作闭集」的设计本意。
+③ **确定性按钮不该被迫过概率模型。** board 四动作、intent upsert 的 A 入口仍直接调 authority。
+但用户若主动用自然语言选择 B，就是明确选择让 Hermes 理解并执行；写前的具体参数仍必须逐次 HITL。
 
-④ **双写路径会让审计分叉。** 两条写路 = receipt 来源不一。**给 Hermes 侧的 MCP profile 只开读工具**,
-写一律回到 panel 的确认门 —— 这是 §5.6「审批留在 cockpit」那条边界的自然延伸。
+④ **两种入口不能变成两份 authority。** A 经 Panel typed adapter，B 经 Hermes 调 Brain typed tool；
+二者最终进入同一领域 manager/facade、validator、mutation audit 和 authority。B 禁止用 shell/文件直改
+底层。审批仍显示在 Cockpit，只是 B 的审批卡属于当前 Chat run，不需要回原生表单。
 
 **切分判据不是「深浅」,是「这次操作需不需要判断」:**
 
 | 类别 | 例 | 谁执行 |
 |---|---|---|
-| 确定性写 | intent upsert · board 四动作 · workitem.create | **panel → brain-mcp 直连** |
+| 用户从 A 发起的确定性写 | intent upsert · board 四动作 · workitem.create | **panel → brain-mcp 直连** |
 | 确定性读 | snapshot · card detail · 单次 recall | **panel → brain-mcp 直连** |
-| 需要判断的编排 | idea 论证 · 起草 deposit · “这事怎么落进 OC” | **panel → brain-mcp relay → Gateway** |
+| 用户从 B 发起的问/执行/写 | idea 论证 · 建 Cron · “把这事落进 OC” | **panel → brain-mcp relay → Gateway；写前 Chat HITL** |
 | UI 效果 | ui.navigate / select / filter | **web 本地** |
 
 ⚠️ snapshot 的 60s 缓存不要动 —— 每问一句就现拉一次是纯浪费。
 
-**混合模式的体验也更好**:快答(<2s)与深答(30s+)是两种体感;全迁 = 所有交互都吃深答的延迟。
+**混合模式的体验也更好**:A 是快而明确的原生控制，B 是有理解能力的对话控制；选择权在人，系统不把
+所有交互都强制成深答，也不把 B 的写强制赶回 A。
 
 ### 5.10 行动面 chat 能力必须对齐 hermes-webui
 
@@ -522,32 +528,27 @@ cockpit 调用的 profile 配成**非交互 + 工具白名单**,把"要不要批
 | token 流式 | `stream_delta_callback` → queue → SSE `token` | `/v1/runs/{id}/events` 文本增量 | ✅ 直接对齐 |
 | 思考流 | SSE `reasoning` | `reasoning.available` | ✅ |
 | 工具卡(起/止/错) | SSE `tool` / `tool_complete` | `tool.started` / `tool.completed` / `hermes.tool.progress` | ✅ |
-| 审批卡 | 共享 `_pending` + `/api/approval/respond` | `approval.request` 事件 + `POST /v1/runs/{id}/approval` | ✅ 但**选项要收窄**,见下 |
+| 审批卡 | 共享 `_pending` + `/api/approval/respond` | `approval.requested` + approval respond endpoint | ✅ **choices 原样投影** |
 | 中断 / 停止 | `/api/chat/cancel?stream_id=` | `POST /v1/runs/{id}/stop` | ✅ |
 | 会话历史 / 续接 | SessionDB | `/api/sessions/{sid}/chat/stream` | ✅ |
 | 会话 fork(`/branch`) | 复制历史开新 session | capability `session_fork` | ✅ |
 | 断线重连续传 | `Last-Event-ID` + run journal | SSE `id:` 帧 | ✅ |
 | token 用量 | `/usage` + `done.usage` | run status `usage` | ✅ |
-| **澄清卡(clarify)** | SSE `clarify` + 结构化选项 | ⚠️ `/v1/runs` 路由表**只有 approval/stop,没有 clarify** | 🔴 **待确认** |
-| **steer(不打断插话)** | `agent.steer()` 直调进程内对象 | `RuntimeAdapter.queue_message` 协议存在,**HTTP 端点未见** | 🔴 **待确认** |
-| 上下文压缩提示 | SSE `compressing` / `compressed` | 未在 gateway 事件里见到 | 🟡 待确认 |
-| 标题自动生成 | webui 应用层 `title_from()` | 非 gateway 能力 | 🟡 cockpit 自建,或用 `anchor` 代替 |
-| 附件 / 多模态 | `_build_native_multimodal_message` | `/v1/runs` 的 input 支持数组 | 🟡 v1 不做 |
-| 模型 / workspace chips | 自由表单 | `/v1/runs` 参数 + `/api/model/options` | 🟡 **收窄为闭集**,不给自由输入 |
-| 语音(STT/TTS) | 浏览器 API | — | 🟡 v1 不做 |
+| **澄清卡(clarify)** | SSE `clarify` + 结构化选项 | `clarify.requested/resolved` + respond endpoint | ✅ **N 个选项 + 其他/自由文本** |
+| **steer(不打断插话)** | `agent.steer()` 直调进程内对象 | `/messages` 的 `mode=steer\|queue` | ✅ |
+| 上下文压缩提示 | SSE `compressing` / `compressed` | Gateway/adapter 待补等价事件 | 🟡 parity 缺口，不是永久删减 |
+| 标题自动生成 | webui 应用层 `title_from()` | session/title subsystem | 🟡 parity 缺口 |
+| 附件 / 多模态 | `_build_native_multimodal_message` | `/v1/runs` input/attachments | 🟡 待接 UI 与 relay |
+| 模型 / workspace chips | WebUI 选择控件 | `/v1/runs` 参数 + options API | 🟡 待对齐同一选项集合 |
+| 语音(STT/TTS) | 浏览器 API | 浏览器能力，不依赖 runner | 🟡 待移植 |
 | markdown 渲染 · 后台完成通知 · 审批卡折叠/dismiss 持久 | 纯前端 | — | ✅ 抄 |
 | **跨 session 切回仍显示 pending 提示** | `_approvalPendingBySession` Map(#3668) | — | ✅ **必抄**,漏了就丢审批 |
-| **YOLO / Skip-all** | `/api/session/yolo` 一键关掉全部审批门 | — | 🔴 **不对齐** |
+| **YOLO / Skip-all** | WebUI session 配置 | Gateway/adapter 待补正式控制契约 | 🟡 parity 缺口，不由 Panel 私自模拟 |
 
-**三条必须偏离 webui 的安全约束:**
-
-1. **不做 YOLO / Skip-all** —— 公网面 + partner 可见,一键关掉全部审批门是安全回归
-2. **`always`(永久允许)不做,或仅 founder** —— 它写的是跨会话持久 allowlist
-3. **审批选项由「后端能力 × principal」双重决定** —— 上游 `_approval_event_choices()` 已是后端驱动,
-   cockpit 在其上再叠一层 principal 收窄
-
-**「clarify」和「steer」两条是真缺口**,决定行动面能不能真做到对齐:clarify 是引导流程「① 意图澄清」
-(§3.2)的原生载体,没有它就得用 cockpit 自己的问答轮次模拟。已列入 §9 待确认。
+**同构纪律只有一条：**WebUI Chat 有什么，Action Tab 的目标集合就有什么。Gateway 已提供的事件/控制
+保真显示和回传；Gateway 尚未提供的，补 runtime adapter 契约，不能靠 Panel 私造语义，也不能把缺端点
+解释成 Cockpit 永久删功能。`always` 与 clarify 候选项的三层裁剪已于 2026-08-13 修复，并由 reducer、
+browser E2E、Brain relay 和 Hermes adapter 测试共同守住。
 
 ---
 
@@ -700,25 +701,21 @@ cockpit 明确告诉你"正文在 Obsidian 里,这是钥匙",而不是假装能�
 
 ---
 
-## 9. 待确认清单(动代码前必须回答)
+## 9. 运行时核对结果（2026-08-13）
 
-本章 §5 的运行时选型建立在三条未验证前提上。本机(Windows 开发机)够不到 Hermes,须走
-[`../handoff/`](../handoff/README.md)。
-
-> `API_SERVER_ENABLED` 已由 compose 确认开启(§5.3),故不再是待确认项。剩下的是运行时事实。
+本章最初的待确认项已在核心机按部署代码重新核对。事实以当前 pin 和 live topology 为准：
 
 | # | 问题 | 怎么验 | 决定什么 |
 |---|---|---|---|
-| **1** | `API_SERVER_KEY` 在根 `.env` 里非空吗? | 容器内测 `-n "$API_SERVER_KEY"`(**只报布尔/长度,绝不贴值**) | compose 默认 `${API_SERVER_KEY:-}` = 空 → 空则 `/v1/*` 不可用 |
-| **2** | 当前 pin 报哪些能力? | `curl :8643/v1/capabilities` | `run_approval_response` / `session_chat_streaming` / `session_fork` → 决定审批与会话方案 |
-| **3** | ✅ **已答**:`oc-brain-mcp-cockpit-bot` 够得到 `hermes-agent:8643` | 验收器 `tools/verify_agent_relay_live.py` | §5.5 的 relay 落点成立,中继已上线 |
-| **4** | 有没有 clarify / steer 的 HTTP 端点? | 看 `/v1/capabilities` 的 endpoints 表 | §5.10 那两条真缺口 → 决定「意图澄清」怎么实现 |
-| **5** | 一次真实 run 的端到端耗时与事件序列? | 打点 `/v1/runs` → `run.completed`,抓前 60 行事件 | 中间态设计 + 超时值 + 事件名对账 |
+| **1** | API Server key | live 容器只验证非空，不输出值 | 非 loopback API server 可启动并鉴权 |
+| **2** | Gateway events transport | 直接读 `api_server.py` + adapter tests | 一次性 SSE queue，无 cursor；Brain 必须做单消费者 journal |
+| **3** | profile 选择 | `/v1/runs` 路由实现 | body 的 `profile` 不生效；新增独立 `hermes-cockpit`，进程级 `HERMES_HOME` 固定到 `profiles/oc-cockpit` |
+| **4** | clarify / steer / queue | 上游原生 `clarify_gateway` / `AIAgent.steer()` | 由 focused build patch 只补 HTTP adapter，不重造原语 |
+| **5** | approval | 真实路由和 queue 实现 | `/v1/runs/{id}/approval`，run/session FIFO；Brain 生成 UI ownership id |
 | **6** | ✅ **已答**:`runlog-export` **未实现** | [`../TODO.md`](../TODO.md)「记忆横切面」条 | compose 那段注释描述的是**意图不是现状**;`runlogs/` 这一档目前**没有落点**,§5.4 不能假定它在。见 [`brain-home.md`](brain-home.md) §2 |
 
-第 2、4 条一条 curl 就够 —— **能力探测是上游设计进去的**,不用猜。
-
-> 📮 已发出:[`../handoff/2026-08-01-hermes-gateway-probe/001-dev-brief.md`](../handoff/2026-08-01-hermes-gateway-probe/001-dev-brief.md)
+实现与验收账本见 [`agent-relay.md`](agent-relay.md) 和
+[`../cockpit/docs/AGENT-CHAT-PARITY.md`](../../cockpit/docs/AGENT-CHAT-PARITY.md)。
 
 ---
 

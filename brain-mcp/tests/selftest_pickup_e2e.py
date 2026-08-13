@@ -49,6 +49,7 @@ import kanban_backlog_run as R  # noqa: E402
 import kanban_tools as K  # noqa: E402
 import pull_next  # noqa: E402
 import report_work as RW  # noqa: E402
+import runner_execution as EXECUTION  # noqa: E402
 import run_outbox  # noqa: E402
 import work_lease as LEASE  # noqa: E402
 
@@ -74,6 +75,10 @@ def _scope(board):
 
 
 class _Viewer:
+    @staticmethod
+    def resolve():
+        return _PC.current_or(None)
+
     @staticmethod
     def is_anonymous():
         return False
@@ -159,6 +164,10 @@ async def main():
     out_a = await pull("cc-a")
     ids_a = [c["id"] for c in out_a.get("awaiting") or []]
     check("[①] ★ 手 A 取到 ready 的父卡", parent in ids_a, ids_a)
+    run_a = next((c.get("run_id") for c in out_a.get("awaiting") or []
+                  if c.get("id") == parent), None)
+    check("[①] ★ work_next 同次领取就返回可用于 work_signal 的非空整数 run_id",
+          isinstance(run_a, int) and run_a > 0, run_a)
     check("[①] ★ 依赖未满足的子卡**不进**队列(DAG 真的在挡)", child not in ids_a, ids_a)
 
     # -- 2. concurrency: hand B picks up at the same time, the same card is never dispatched twice --------------------------
@@ -176,6 +185,8 @@ async def main():
 
     held = LEASE.held_by(BOARD, parent)
     check("[③] 租约现在归 B", (held or {}).get("holder") == "u1/cc-b", held)
+    check("[③] 接管生成新 run_id(旧 run 立刻失效)",
+          str((held or {}).get("run_id")) != str(run_a), held)
 
     # -- 4. a late complete: A comes back with a stale run to collect the card -> must be rejected and must not write the card --------------------------
 
@@ -190,11 +201,24 @@ async def main():
     # -- 5. B collects the card normally -> the DAG advances, the child card becomes ready --------------------------
     os.environ["OC_HAND_LABEL"] = "cc-b"
     rid = (LEASE.held_by(BOARD, parent) or {}).get("run_id")
+    check("[⑤] 当前租约的 run_id 非空", rid is not None, rid)
+    EXECUTION.checkpoint(
+        execution_id="exec-parent", board=BOARD, card_id=parent, owner="u1",
+        runner_id="cc-b", driver="hermes-acp", executor="hermes",
+        claim_run_id=rid, state="terminal",
+        external_handle={"gateway_run_id": "gw-parent",
+                         "terminal_outcome": {"sig": "done", "result": "契约 v1"}})
     ok = await RW.signal(_io, _scope(BOARD), parent, rid, "done",
-                         result="契约 v1", summary="给子卡:字段用 snake_case")
+                         result="契约 v1", summary="给子卡:字段用 snake_case",
+                         runner_id="cc-b")
     check("[⑤] B 收卡成功", (ok.get("terminal") or {}).get("ok"), ok.get("terminal"))
     check("[⑤] 卡落 done", F.get(parent, board=BOARD)["status"] == "done")
     check("[⑤] ★ 终态即时释放租约", LEASE.held_by(BOARD, parent) is None)
+    evidence = EXECUTION.latest(BOARD, parent, "u1")
+    check("[⑤] ★ 收卡后清除待重交终态，但保留Gateway执行证据",
+          "terminal_outcome" not in evidence["external_handle"]
+          and evidence["external_handle"].get("gateway_run_id") == "gw-parent",
+          evidence)
     check("[⑤] ★ DAG 推进:子卡变 ready",
           [c["id"] for c in F.list_ready(board=BOARD)["ready"]] == [child])
 
@@ -219,6 +243,11 @@ async def main():
     check("[⑧] ★ 报 done 却没带交接 → 留下一条 handoff:missing 告警(不静默)",
           len(missing) == 1, "%d 条" % len(missing))
     check("[⑧] 卡仍然收掉了(不惩罚已干完的活)", body["status"] == "done", body["status"])
+
+    # ── ⑨ root 已被单卡归档/查不到时，WorkItem 级取消仍须幂等收敛 ──────────
+    canceled = R.cancel_subgraph("TASK-NOPE", board=BOARD)
+    check("[⑨] ★ root 缺席不把 WorkItem 永久锁死；整板无活卡时取消幂等成功",
+          canceled.get("ok") is True and not canceled.get("failed"), canceled)
 
     shutil.rmtree(tmp, ignore_errors=True)
     ok_n, n = sum(results), len(results)

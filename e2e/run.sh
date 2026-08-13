@@ -8,6 +8,7 @@
 #   ./run.sh audit               assert CASES.md catalog ↔ runnable cases are in sync
 #   ./run.sh record <id> <pass|fail|skip> <detail...>   record an operator-driven (browser) case
 #   ./run.sh report [results.jsonl]                     render a markdown report
+#   ./run.sh runner <zone0|online|full|endurance|list>   run unattended Runner axis
 #
 # Filters:  --surface <name>   --only <ID[,ID...]>   --tag <tag>
 #
@@ -117,6 +118,8 @@ cmd_audit() {  # consistency invariant: every CASES.md id ↔ a runnable tc_; an
   for id in $declared; do grep -q "\b$id\b" "$md" 2>/dev/null || { err "audit: $id runnable but NOT in CASES.md"; rc=1; }; done
   for id in $in_md;   do grep -qx "$id" <<<"$declared" || { err "audit: $id in CASES.md but NO tc_$id"; rc=1; }; done
   [ "$rc" = 0 ] && ok "audit: catalog ↔ harness in sync" || err "audit: DRIFT (fix before commit)"
+  info "audit: 闸 A —— M 轴命令覆盖(代码派生闭集 vs journeys/m*.sh 的 # uses: 声明)"
+  python3 "$HERE/journeys/gate_command_coverage.py" || rc=1
   return $rc
 }
 
@@ -130,7 +133,11 @@ cmd_record() {
 preflight() {
   info "preflight: endpoints"
   local c; c="$(webui_health "$WEBUI_LOCAL")"; log "webui(local) $WEBUI_LOCAL -> $c"
-  assert_json_ok "$(mcp_orch kanban_boards '{}' 2>&1)" && ok "brain-mcp orchestrator reachable" || warn "brain-mcp orchestrator UNREACHABLE ($EP_ORCH)"
+  # `kanban_boards` 已随原始看板面退役；继续拿未知工具做健康探针会把一个完全
+  # 可用的 Brain 谎报成 UNREACHABLE。用现役只读意图端点，既验传输也验注册面。
+  assert_json_ok "$(mcp_orch recall_board '{"view":"boards"}' 2>&1)" \
+    && ok "brain-mcp orchestrator reachable" \
+    || warn "brain-mcp orchestrator UNREACHABLE ($EP_ORCH)"
 }
 
 run_suite() {
@@ -201,5 +208,6 @@ case "$SUB" in
   audit)  cmd_audit;;
   record) cmd_record "${ARGS[@]}";;
   report) cmd_report "${ARGS[@]}";;
-  *) echo "usage: run.sh {dry|live|llm|list|audit|record|report} [--surface S][--only IDs][--tag T]"; exit 64;;
+  runner) exec bash "$HERE/runner/run.sh" "${ARGS[@]}";;
+  *) echo "usage: run.sh {dry|live|llm|list|audit|record|report|runner} [--surface S][--only IDs][--tag T]"; exit 64;;
 esac

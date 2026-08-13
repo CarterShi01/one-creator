@@ -21,7 +21,9 @@ services:
       DERP_HOSTNAME: derp.enjoyapier.cloud
     volumes:
       - /etc/letsencrypt:/etc/letsencrypt:ro                                   # 复用现有 LE 证书(需 --expand 含 derp.)
-      - /var/run/tailscale/tailscaled.sock:/var/run/tailscale/tailscaled.sock  # -verify-clients 校验本 tailnet 节点
+      # 挂目录而不是单个 socket 文件：tailscaled 重启会重建 socket inode；单文件 bind 会永远钉在
+      # 旧 inode 上，DERP 随后把所有客户端拒成 connection refused，跨 NAT 的 Cockpit 隧道即 503。
+      - /var/run/tailscale:/var/run/tailscale:ro                               # -verify-clients 校验本 tailnet 节点
     ports:
       - "8443:8443/tcp"     # DERP over HTTPS(derp-map DERPPort=8443)
       - "3478:3478/udp"     # STUN(NAT 打洞,直连优先)

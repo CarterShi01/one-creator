@@ -49,8 +49,11 @@ components:
     category: mechanism
     domain: knowledge-storage
     declared_in: storage/core/layout.yaml
-    critical: true
-    doctor: { check: "storage-custody" }
+    # 逻辑根没有独立运行态；健康与告警由 `storage-custody` 的唯一 cutover probe 承担。
+    critical: false
+    # 统一 Storage 健康由下面的 `storage-custody` 组件执行一次 `storage:cutover`。
+    # `storage-root` 只是 Catalog 中的逻辑根；重复挂同一探针会产生两份告警与两份状态。
+    doctor: { check: declared }
     recovery: { how: "ADR 0113 M4/M5：backup_git 单向 Git + Desk snapshot + provider policy 三通道恢复", data: "由统一 Storage root 定位；离机备份仍是 TODO" }
     presence: "active：memory-work、oc-core、provider-hermes 三个 scope 已激活；离机备份仍是已接受 TODO"
 
@@ -131,6 +134,17 @@ components:
       state_store: provider.hermes.home
       business_write_via: brain-mcp
       forbidden_authorities: [brain, business-orchestrator, workitem, backlog-card-dag, oc-memory, storage]
+  - name: oc-runner-hermes
+    layer: compose
+    area: execution
+    category: mechanism
+    domain: scheduling
+    declared_in: docker-compose.yml
+    critical: false
+    # Runner 随产品铺装但默认 disabled；用 container probe 会把未授权启用误报成故障。
+    doctor: { check: "path:runner/oc_runner.py" }
+    recovery: { how: "恢复 runner/ 与独立 Runner Home；配置 Brain token/Gateway/workdir 后再显式 enabled", data: "runner.yaml/state/runlog/worktree 在独立 Runner Home；业务真相在 Brain" }
+    presence: "installed，默认 disabled；启用后以独立 oc-runner-hermes 容器消费 mode-a Card"
   - name: hermes-webui
     layer: compose
     area: agent-provider
@@ -285,6 +299,28 @@ components:
     critical: false
     doctor: { check: "container:oc-bridge-socat-cu" }
     recovery: { how: "infra/infra-ops/up.sh;IP 变了先核 Windows 端 `tailscale ip -4`", data: none }
+
+  # ── L3 常驻 HTTP 能力桥(2026-08-12 core-host 实证)──────────────────────────
+  # catalog 的 Dify / Idea Factory 端点并不是无主的 172.18.0.1 端口；它们由
+  # agentgateway 副栈的两个 host-network socat sidecar 转到 L3 承载机。
+  - name: l3-bridge
+    layer: compose
+    area: info-gateway
+    category: mechanism
+    domain: io-access
+    declared_in: external/gateway/agentgateway/docker-compose.agentgateway.yml
+    critical: false
+    doctor: { check: "container:oc-l3-bridge" }
+    recovery: { how: "docker compose -f external/gateway/agentgateway/docker-compose.agentgateway.yml up -d l3-bridge", data: ".env 的 L3_HOST_IP" }
+  - name: l3-bridge-top3
+    layer: compose
+    area: info-gateway
+    category: mechanism
+    domain: io-access
+    declared_in: external/gateway/agentgateway/docker-compose.agentgateway.yml
+    critical: false
+    doctor: { check: "container:oc-l3-bridge-top3" }
+    recovery: { how: "docker compose -f external/gateway/agentgateway/docker-compose.agentgateway.yml up -d l3-bridge-top3", data: ".env 的 L3_HOST_IP" }
 
   # ── compose profile 门控的选装服务(2026-08-11 补录)────────────────────────
   # 这两条带 `profiles:`,**`up.sh` 的裸 `docker compose up -d` 不会起它们** ——

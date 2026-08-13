@@ -29,11 +29,32 @@ python3 "$TEAM_DIR/materialize/compile/hermes/gen-profiles.py"
 # ADR 0034:产出 webui Team tab 用的 v1 扁平 roster 视图(.gen/roster.v1.json,经 role_view 解析),
 # 让 vendor webui 后端直接发给前端、team.js 零解析 v2 结构(避免在 JS 复刻 selector 绑定)。
 python3 "$TEAM_DIR/materialize/compile/views/gen-roster-view.py"
-# resource-centric 门户数据(.gen/portal.json;含 webui promote 红点的 candidates/pending_promote)
-python3 "$TEAM_DIR/materialize/compile/views/gen-portal-view.py"
+# resource-centric 门户数据依赖 OC Storage ledgers。Hermes Provider 容器刻意不挂
+# business Storage，因此 profile 安装不能把该附带视图当成前置条件。是否具备已配置
+# 的业务 Storage 只能问 Storage API，不能由这个 Provider adapter 自己读取或拼地址。
+# Portal 自己的发布流程仍可严格生成。
+if PYTHONPATH="$REPO_DIR${PYTHONPATH:+:$PYTHONPATH}" python3 - <<'PY'
+try:
+    from storage.api import is_configured
+except ImportError:
+    raise SystemExit(1)
+raise SystemExit(0 if is_configured() else 1)
+PY
+then
+  python3 "$TEAM_DIR/materialize/compile/views/gen-portal-view.py" \
+    || echo "⚠️ portal view 刷新失败(非致命,不阻断 Hermes profile 安装)"
+else
+  echo "   ↷ 跳过 portal view(Hermes Provider 不持有 OC business Storage)"
+fi
 # ADR 0055:分发 bundle 与部署原子刷新 —— bundle 永远 == **已部署声明状态**(不追 core/ HEAD,杜绝
 # bundle 比 live profiles 新的 skew)。纯 stdlib,容器裸 python3 可跑;brain-mcp GET 端点静态发它。
 python3 "$TEAM_DIR/materialize/serve/build_bundle.py" || echo "⚠️ build_bundle 失败(非致命,分发 bundle 未刷新)"
+
+# Hermes API server 常驻在 default profile；Runner 的 per-Card toolset 只能从 default
+# profile 已注册的 MCP server 中做减法。这里 additive upsert 一条只暴露
+# `team_draft_create` 的 Brain leaf，供受治理 automation Card 创建人审 draft；不替换
+# 其它 MCP、也不把完整 Brain 写面授给无人值守 Agent。
+python3 "$TEAM_DIR/materialize/install/install-runner-brain-mcp.py"
 
 # 角色清单【直接读 gen-profiles 写的 .gen/roles.tsv】(它用脚本文件解析 roster,结果可靠)——
 # 不再在这里自己 `python3 -c` 解析 roster:容器 bash 里那个多行 -c 会诡异地把首行输出成 "33"(已实测,raw=「33」)。
@@ -85,9 +106,28 @@ if 'model' in ov: cfg.setdefault('model',{}).update(ov['model'])      # 只覆�
 if 'toolsets' in ov: cfg['toolsets'] = ov['toolsets']
 if 'mcp_servers' in ov: cfg['mcp_servers'] = ov['mcp_servers']
 if 'agent' in ov: cfg.setdefault('agent',{}).update(ov['agent'])      # disabled_toolsets
+if 'plugins' in ov:
+    current = cfg.setdefault('plugins',{}).get('enabled', []) or []
+    wanted = (ov.get('plugins') or {}).get('enabled', []) or []
+    cfg.setdefault('plugins',{})['enabled'] = sorted(set(current) | set(wanted))
+if 'platform_toolsets' in ov:
+    cfg.setdefault('platform_toolsets',{}).update(ov['platform_toolsets'])
 yaml.safe_dump(cfg, open(cfg_p,'w'), allow_unicode=True, sort_keys=False)
 PY
-    echo "   ✓ config.overrides 合并(toolsets/mcp/disabled/model)"
+    echo "   ✓ config.overrides 合并(toolsets/mcp/disabled/model/plugins/platform_toolsets)"
+  fi
+
+  # 3b) Hermes adapter 私有运行时插件。只同步生成物列出的 profile-local 插件，
+  # 不碰该 profile 里用户自行安装的其他插件目录。
+  if [ -d "$dist/plugins" ]; then
+    mkdir -p "$pdir/plugins"
+    for plugin_src in "$dist"/plugins/*; do
+      [ -d "$plugin_src" ] || continue
+      plugin_name="$(basename "$plugin_src")"
+      rm -rf "$pdir/plugins/$plugin_name"
+      cp -a "$plugin_src" "$pdir/plugins/$plugin_name"
+      echo "   ✓ runtime plugin $plugin_name"
+    done
   fi
 
   # 4) 裁剪 skills:只保留 resources.json 解析出的 skill(ADR 0034 v2:selector 压平后,含组级继承);本地策展按需补
@@ -224,11 +264,11 @@ done
 # `project.registry` / `project.squad`。该跨 store 投影由 Brain/admin 侧
 # `brain-mcp/domains/project/projects_sync.py` 执行。
 
-# 学习环 cron 脚本单源部署(ADR 0056 §3.3):repo 是唯一真相,$HERMES_HOME/scripts/ 的副本每次
-# install 重刷 —— 杜绝"repo 改了、部署副本还是旧 import 路径"的漂移(2026-07-02 实测已漂过一次)。
+# 学习环 cron 脚本单源部署:Provider 只保留 no-agent 薄触发器；pending 的读取、分组、
+# WorkItem/DAG 持久化与 shipped 归档全部由 Brain 在 Storage authority 内完成。
 if [ -d "$HOME_DIR/scripts" ] || mkdir -p "$HOME_DIR/scripts" 2>/dev/null; then
-  cp -f "$TEAM_DIR/../brain-mcp/offline/sourcing/oc-reflux-reflect.py" "$HOME_DIR/scripts/oc-reflux-reflect.py" \
-    && echo "▶ 学习环脚本已单源刷新:scripts/oc-reflux-reflect.py(源=brain-mcp/offline/sourcing/)" \
+  cp -f "$TEAM_DIR/../workflows/scripts/oc-reflux-reflect.py" "$HOME_DIR/scripts/oc-reflux-reflect.py" \
+    && echo "▶ 学习环 producer 已刷新:scripts/oc-reflux-reflect.py(Brain Workflow trigger)" \
     || echo "⚠️ oc-reflux-reflect.py 部署失败(跳过)"
 fi
 

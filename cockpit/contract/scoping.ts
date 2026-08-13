@@ -95,6 +95,10 @@ export const SNAPSHOT_SCOPE: Record<keyof CockpitSnapshot, ScopeDecision> = {
     why: "一次完整业务改变,owner = created_by_ref。私域 workitem_api 已按 principal 过滤。",
   },
   runs: { rule: "per-user", why: "Run 挂在卡上,卡挂在活上,归属随活走。" },
+  runners: {
+    rule: "per-user",
+    why: "Runner Node 是 principal 的运行期执行容量与续租健康投影,不得跨用户显示。",
+  },
   board_graphs: { rule: "per-user", why: "Card 执行子图;板按活切(ADR 0087),归属随活走。" },
   boards_detail: { rule: "per-user", why: "同上 —— 六列看板是板的投影。" },
   cron: {

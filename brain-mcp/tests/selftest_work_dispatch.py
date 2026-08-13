@@ -1,25 +1,14 @@
-"""brain-mcp: red/green tests for the dispatch gate and the lease
-mechanism.
+"""brain-mcp · 派发闸与租约的红绿例(实施计划 W3)。
 
-Guards "you can never claim someone else's work," plus a real, once-
-measured case of duplicate work being done:
+守的是**你不能领到别人的活**,以及那条 2026-07-14 Mode B 实测过的重复劳动:
 
-  1. two users concurrently dispatching against the same board get a
-     result set with zero intersection between them
-  2. someone else's card isn't marked leased, it doesn't appear at all
-     — neither in awaiting nor in leased
-  3. a card whose ownership can't be resolved is dispatched to nobody,
-     and the response reports this plainly
-  4. two machines under the same user: the second one sees the first's
-     card as leased, preserving the original semantics
-  5. the same user reconnecting from the same machine no longer sees
-     its own card as leased — a documented, previously known limitation
-     of the lease mechanism, fixable only once hands gained stable
-     identity
-  6. an unavailable lease store dispatches nothing at all — the
-     deliberately reversed fail-closed direction; never revert this
-     back to dispatching everything
-
+  ① 两个用户并发 work_next 同一 board → **交集为空**
+  ② 别人的卡不是标成 leased,是**根本不出现**(不进 awaiting 也不进 leased)
+  ③ 判不出归属的卡 → 谁都领不到,且响应里刺眼地说出来
+  ④ 同一用户的两台机器 → 第二台看到 leased(原语义保留)
+  ⑤ ★ 同一用户**同一台机器**重连 → 自己的卡**不再**显示 leased
+     (原 work_lease 注释里那条已知缺陷,W1 给了手稳定身份之后才修得掉)
+  ⑥ ★ 租约文件不可用 → **一张都不派**(fail-closed 方向反转,别改回全派)
 """
 import os
 import shutil
@@ -47,18 +36,14 @@ def check(desc, cond, got=None):
     print(("PASS " if cond else "FAIL ") + desc + ("" if cond or got is None else f" — {got!r}"))
 
 
-# ownership resolution, using a fake store and fake members, never
-# touching real data
+# ── 归属解析(用假的 store / members,不碰真数据)────────────────────────────
 class FakeStore:
-    """Two pieces of work: one belonging to carter, one belonging to tseme.
+    """两件活:wi_alpha 归 carter,wi_beta 归 tseme。
 
-    A board is the two-segment project/unit form, no longer a bare
-    single-segment id — a fixture correction made after a closeout
-    review found that an old single-segment fixture shape kept the
-    board-matching pattern from ever catching a real visibility
-    regression: a single segment never matches a two-segment pattern, so
-    a WorkItem's live board would fall entirely into the "project board
-    with undeclared members defaults to visible" branch instead.
+    板是 `<project>/<unit>` 两段(ADR 0110 §4-3),不再是裸 `wi_<id>`
+    (2026-08-11 订正,ADR 0112 收尾复查发现:旧夹具用的单段形状让
+    `_WI_BOARD` 的判据测不出真实的可见性回归 —— 单段永远不匹配两段正则,
+    于是 WorkItem 活板会整体落进"项目板未声明 members → 可见"分支)。
     """
 
     def list(self, project_ref=None):
@@ -89,14 +74,11 @@ check("★ 项目板 + 多成员 → **不猜**(判不出比猜错好)",
 check("项目板 + 零成员 → 判不出", resolver().owner_of_board("empty-proj") == "")
 check("未知 board → 判不出", resolver().owner_of_board("no-such-board") == "")
 
-# read-side visibility — a different question from owner
+# ── 读侧可见性(ADR 0091)—— 与 owner 不是同一个问题 ──────────────────────────
 #
-# owner (exclusive) decides who can edit, cancel, or claim; visibility
-# (shareable) decides who can see. So in the assertions below, a shared
-# project is visible to both people (explicit sharing), while its own
-# owner-of-board resolution still comes back empty (the never-guess-
-# with-multiple-members rule above still holds) — the two coexist
-# without contradiction
+# 0091 §2:**owner(排他)决定谁能改/撤/领;visibility(可共享)决定谁能看。**
+# 所以下面这组断言里,`shared-proj` 对两个人都**可见**(显式共享),
+# 但它的 `owner_of_board` 仍然是 ""(上面那条"多成员不猜"照旧成立)——两者并行不悖。
 check("① 活板:自己的可见", resolver().visible(ALPHA, "carter") is True)
 check("① 活板:**别人的不可见**(硬边界)", resolver().visible(ALPHA, "tseme") is False)
 check("① 活板:归属判不出 → 不可见(fail-closed)",
@@ -122,20 +104,14 @@ check("模块级 can_see 与 resolver().visible 同义",
       DISPATCH.can_see(ALPHA, "carter", store=FakeStore(), members_of=members_of) is True
       and DISPATCH.can_see(ALPHA, "tseme", store=FakeStore(), members_of=members_of) is False)
 
-# complexity: the WorkItem store is listed exactly once per call
+# ── ★ 复杂度:一次调用里 WorkItem store 只列一次 ────────────────────────────────
 #
-# this isn't performance fastidiousness, it's functional. A board-
-# listing view queries ownership once per board; an earlier
-# implementation did a full store listing per board queried, and
-# measured against 51 real boards, a single call grew to roughly 13
-# seconds — past a preflight health check's own 12-second timeout,
-# presenting as an unreachable endpoint and skipping every dependent
-# e2e scenario wholesale.
+# 这条不是性能洁癖,是**功能性的**。`recall_board{view:"boards"}` 会对每一块板问一次
+# 归属;原实现每问一块就 `store.list()` 一次全量,实测 51 块板让单次调用涨到 **~13 秒**,
+# 直接超过 preflight 的 12s 探活超时 → 表现成"端点不可达" → 依赖它的 e2e 场景被整片 skip。
 #
-# only a full e2e run could ever catch this: the fake store above holds
-# two records, so listing it 51 times is still millisecond-scale — a
-# complexity problem invisible on a small fixture. So rather than timing
-# it, which would be flaky, this counts the number of calls made instead
+# 它**只有全量 e2e 抓得到**:上面那个 FakeStore 只有两条记录,列 51 次也是毫秒级 ——
+# 复杂度问题在小夹具上不显形。所以这里不测耗时(不稳),测**调用次数**。
 class CountingStore(FakeStore):
     def __init__(self):
         self.calls = 0
@@ -159,9 +135,7 @@ for _b in (ALPHA, BETA, ALPHA):
     _r2.owner_of_board(_b)
 check("owner_of_board 走同一份索引,不各列各的", _cs2.calls == 1, _cs2.calls)
 
-# member-list lookups follow the same reasoning: re-scanning the whole
-# declaration layer on every project-board query would mean 51 full
-# parses across 51 boards
+# 成员名单同理:项目板每问一次都重扫声明层的话,51 块板就是 51 次全盘解析。
 _mcalls = []
 
 
@@ -176,10 +150,10 @@ for _ in range(5):
 check("同一块项目板的成员名单只查一次(逐次调用内记忆化)", len(_mcalls) == 1, _mcalls)
 
 CARDS = [
-    {"id": "t1", "board": ALPHA},      # carter's
-    {"id": "t2", "board": BETA},       # tseme's
-    {"id": "t3", "board": "solo-proj"},     # carter's, sole member
-    {"id": "t4", "board": "shared-proj"},   # unresolvable
+    {"id": "t1", "board": ALPHA},      # carter 的
+    {"id": "t2", "board": BETA},       # tseme 的
+    {"id": "t3", "board": "solo-proj"},     # carter 的(唯一成员)
+    {"id": "t4", "board": "shared-proj"},   # 判不出
 ]
 
 mine_c, orphan_c = resolver().split(CARDS, "carter")
@@ -213,7 +187,7 @@ check("★ work_next(executor=hermes) 只保留 Hermes 角色,避免 runner 抢 
       [c["id"] for c in runner_cards] == ["h1"] and runner_dropped == 2,
       (runner_cards, runner_dropped))
 
-# lease: holder semantics
+# ── 租约:holder 语义 ────────────────────────────────────────────────────────
 BOARD = ALPHA
 mac = {"user": "carter", "hand": "mac"}
 win = {"user": "carter", "hand": "win"}
@@ -243,12 +217,9 @@ check("holder_key:不同人碰巧同机名也是不同 holder(只用 hand 会判
       != LEASE.holder_key({"user": "tseme", "hand": "cc-mac"}))
 check("holder_key:无身份 → '?'", LEASE.holder_key(None) == "?")
 
-# assertion six: fail-closed, the deliberately reversed direction
-# once storage moved to the shared database, the fault-injection point
-# changed from a file-lock helper to the lease module's own connection —
-# the property guarded is completely unchanged: an unavailable lease
-# storage layer must fail closed, never fall back to dispatching
-# everything
+# ── ⑥ fail-closed(方向反转的那条)──────────────────────────────────────────
+# ADR 0097 W3 后存储换成 oc.db,故障注入点从 `oc_filelock.exclusive` 换成 `LEASE._conn`
+# ——被守的性质完全没变:租约存储层不可用时必须 fail-closed,不是"退回全派"。
 def _boom(*_a, **_k):
     raise OSError("lease store unavailable")
 
@@ -264,29 +235,23 @@ finally:
 
 check("恢复后照常工作", LEASE.split_and_acquire(BOARD, cards, holder=mac)[0] != [])
 
-# no narrowing when identity is absent — a single-user or local stdio
-# path shouldn't be collateral damage
+# ── 无身份时不收窄(单用户 / 本地 stdio 路径不该被误伤)────────────────────
 fresh6, leased6 = LEASE.split_and_acquire("other-board", cards, holder=None)
 check("无身份仍能领卡(单用户部署不被误伤)", len(fresh6) == 2)
 
-# cross-board dispatch, a non-happy-path addition
+# ══ 跨板领卡(非顺利路径 W0)══════════════════════════════════════════════════
 #
-# this section guards a gap that once failed silently: cards emitted
-# upstream carried no board field at all, while ownership resolution
-# reads exactly that field — with identity present, every card would be
-# judged unowned and dispatched to nobody. The CARDS fixtures above all
-# carry a board field, so that gap stayed green the whole time — a
-# mismatch between test shape and production shape is exactly how this
-# class of bug survives. This assertion pins the real production shape
-# directly: a card with no board must be unresolvable, and verified as
-# such
+# ★ 这一段守的是一个**曾经静默失败**的洞:`awaiting_hand` 发的卡里**没有 board**,
+#   而 `OwnerResolver.split()` 读的正是 `card["board"]` → 有身份时每张卡都判成无主、
+#   谁都领不到。上面 CARDS 那组用例喂的是**带 board 的假卡**,所以它一直是绿的 ——
+#   测试形状与生产形状不一致,是这类 bug 能活下来的原因。
+#   下面这条直接钉住**生产形状**:没有 board 的卡必须判不出归属。
 no_board = [{"id": "t9"}]
 mine9, orphan9 = resolver().split(no_board, "carter")
 check("★ 卡不带 board → 判不出归属(所以 awaiting_hand **必须**发 board)",
       mine9 == [] and [c["id"] for c in orphan9] == ["t9"])
 
-# leases span boards: sharded by each card's own board, never stuffed
-# into one shared board
+# 租约跨板:按卡自己的 board 分片,不是全塞进一块板
 multi_cards = [{"id": "m1", "board": "wi_alpha"},
                {"id": "m2", "board": "wi_beta"},
                {"id": "m3", "board": "wi_alpha"}]
@@ -302,15 +267,13 @@ check("跨板租约保持输入顺序(分组只是实现细节)",
       [c["id"] for c in LEASE.split_and_acquire_multi(multi_cards, holder=mac)[0]]
       == ["m1", "m2", "m3"])
 
-# one board's broken lease affects only that board — it used to mean
-# the entire call dispatched nothing at all
+# 一块板的租约坏掉,**只影响那块板** —— 此前是整次调用一张都不派
 _saved2 = LEASE.split_and_acquire
 
 
 def _one_board_boom(board, cards_in, holder=None):
     if board == BETA:
-        return [], []                      # simulates this board
-        # failing closed
+        return [], []                      # 模拟该板 fail-closed
     return _saved2(board, cards_in, holder=holder)
 
 
@@ -324,9 +287,9 @@ try:
 finally:
     LEASE.split_and_acquire = _saved2
 
-# board-set resolution: project-scoped, owner-scoped, truncation
-# reported explicitly
+# ── 板集合解析:项目收窄 · owner 收窄 · 截断不静默 ────────────────────────────
 import workitem_boards as BOARDS  # noqa: E402
+import runner_policy as RUNNER_POLICY  # noqa: E402
 
 
 class BoardStore:
@@ -379,26 +342,64 @@ check("★ WorkItem 读不到 → 回空,不伪造不存在的项目级 Backlog 
       == ([], False, 0))
 
 
-# the dispatch loop's own response-envelope contract
+# ── 无人值守 Runner 的服务端 policy gate ───────────────────────────────────
+class AutomationStore:
+    def list(self, project_ref=None):
+        def wi(wid, autonomy, status="active", allowed=None):
+            return {"id": wid, "status": status, "autonomy": autonomy,
+                    "runtime": {"board_ref": "kanban://one-creator/%s-work" % wid},
+                    "execution_policy": {"allowed_hand_refs": allowed or []}}
+        return {"items": [
+            wi("wi_auto", "mode-a"),
+            wi("wi_human", "mode-b"),
+            wi("wi_unset", None),
+            wi("wi_closed", "mode-a", status="done"),
+            wi("wi_pinned", "mode-a", allowed=["hand://cc-core"]),
+        ]}
+
+
+_automation_cards = [
+    {"id": "a", "board": "one-creator/wi_auto-work"},
+    {"id": "b", "board": "one-creator/wi_human-work"},
+    {"id": "u", "board": "one-creator/wi_unset-work"},
+    {"id": "c", "board": "one-creator/wi_closed-work"},
+    {"id": "p", "board": "one-creator/wi_pinned-work"},
+    {"id": "x", "board": "one-creator/wi_unknown-work"},
+]
+_eligible, _policy_stats = RUNNER_POLICY.filter_automated(
+    _automation_cards, hand_ref="hand://other", store=AutomationStore())
+check("★ automated 只放 active + mode-a,mode-b/未标注/未知板都不放",
+      [c["id"] for c in _eligible] == ["a"], (_eligible, _policy_stats))
+check("★ Brain 给每张自动 Card 附上规范化 tool_policy",
+      _eligible[0]["tool_policy"]["version"] == 1
+      and _eligible[0]["tool_policy"]["filesystem"] == "read-only",
+      _eligible[0])
+check("★ execution_policy.allowed_hand_refs 是硬闸",
+      _policy_stats["hand_not_allowed"] == 1, _policy_stats)
+_eligible2, _ = RUNNER_POLICY.filter_automated(
+    _automation_cards, hand_ref="hand://cc-core", store=AutomationStore())
+check("允许的 hand_ref 可以消费绑定的 mode-a WorkItem",
+      [c["id"] for c in _eligible2] == ["a", "p"], _eligible2)
+_eligible3, _stats3 = RUNNER_POLICY.filter_automated(
+    _automation_cards, store=DeadStore())
+check("★ policy authority 不可读 → automated 一张都不派(fail-closed)",
+      _eligible3 == [] and _stats3["policy_unavailable"], (_eligible3, _stats3))
+
+
+# ── work_next 的**信封**契约(2026-08-06)────────────────────────────────────────
 #
-# why this deserves its own test: a status display had been reading a
-# principal key off the response to show "who am I working for," while
-# the dispatch loop never actually returned that key at all — dead code
-# on the reading side. A different selftest's own fake dispatch function
-# fabricated that field itself, so it stayed green the whole time. Test
-# shape diverging from production shape is exactly the same trap this
-# file's own cross-board gap fell into.
+# 为什么值得一条:`oc run` 的 status 一直在读 `resp["principal"]` 来显示"我在替谁干活",
+# 而 `work_next` **从来没返回过这个键** —— 那段是死代码;而 `selftest_runner` 的假
+# `work_next` 自己造了这个字段,所以一直绿。**测试形状 ≠ 生产形状**,与
+# `selftest_work_dispatch` 自己那次「每张卡都判无主却全绿」是同一个坑。
 #
-# so this assertion must hit the actual registered tool, never a hand-
-# written fake response
+# 所以这条断言必须打**真正注册出来的那个工具**,不是打一个手写的假响应。
 import asyncio                                    # noqa: E402
 import types                                      # noqa: E402
 import typing                                     # noqa: E402
 
-# the work API module imports a framework's Context type at the top
-# level, purely for type annotations. This test stays purely offline —
-# what gets stubbed out is only "the dependency is missing," never the
-# logic under test
+# `work_api` 顶层 import fastmcp 的 Context(只做类型注解)。本测试保持**纯离线**,
+# 打桩掉的是"缺依赖"这一件事,不是被测逻辑。
 if "mcp" not in sys.modules:
     _stub = types.ModuleType("mcp")
     _server = types.ModuleType("mcp.server")
@@ -409,12 +410,9 @@ if "mcp" not in sys.modules:
     _stub.server = _server
     sys.modules.update({"mcp": _stub, "mcp.server": _server, "mcp.server.fastmcp": _fast})
 
-# an import chain eagerly loads an external CLI dependency at import
-# time. This section only tests the dispatch loop's response-envelope
-# shape and monkeypatches every kanban call afterward; on a bare CI
-# environment with no vendored dependency, the import itself must be
-# stubbed so the test doesn't fail before ever reaching the logic under
-# test
+# `work_api -> kanban_tools` 在 import 期会经 hermes_native eager 加载 hermes_cli。
+# 本段只测 work_next 信封形状,随后会 monkeypatch 所有 kanban 调用;裸 CI 上没有 vendor
+# 时应打桩 import 依赖,不能让测试在到达被测逻辑前失败。
 if "hermes_cli" not in sys.modules:
     _hc = types.ModuleType("hermes_cli")
     _kdb = types.ModuleType("hermes_cli.kanban_db")
@@ -425,6 +423,7 @@ if "hermes_cli" not in sys.modules:
     _hc.kanban_db = _kdb
     sys.modules.update({"hermes_cli": _hc, "hermes_cli.kanban_db": _kdb})
 import work_api                                   # noqa: E402
+import pull_next                                  # noqa: E402
 
 
 class _FakeMCP:
@@ -447,7 +446,7 @@ def _envelope_keys():
 
     work_api.register(mcp, io=_io)
     saved = (work_api.P.resolve, work_api.REACH.gate, work_api.VIEWER.is_anonymous,
-             work_api.PC.current_or, work_api._pickup_boards, work_api.K.awaiting_hand_multi,
+             work_api.VIEWER.resolve, work_api._pickup_boards, work_api.K.awaiting_hand_multi,
              work_api.LEASE.split_and_acquire_multi)
 
     async def _resolve(ctx=None, **kw):
@@ -455,7 +454,7 @@ def _envelope_keys():
     work_api.P.resolve = _resolve
     work_api.REACH.gate = lambda *a, **kw: None
     work_api.VIEWER.is_anonymous = lambda: False
-    work_api.PC.current_or = lambda default=None: "carter"
+    work_api.VIEWER.resolve = lambda: "carter"
     work_api._pickup_boards = lambda b, v: ([b], False, 0)
     work_api.K.awaiting_hand_multi = lambda boards: {"awaiting": [], "boards": boards}
     work_api.LEASE.split_and_acquire_multi = lambda cards, holder=None, default_board=None: ([], [])
@@ -463,7 +462,7 @@ def _envelope_keys():
         return set(asyncio.run(mcp.tools["work_next"](project="demo")))
     finally:
         (work_api.P.resolve, work_api.REACH.gate, work_api.VIEWER.is_anonymous,
-         work_api.PC.current_or, work_api._pickup_boards, work_api.K.awaiting_hand_multi,
+         work_api.VIEWER.resolve, work_api._pickup_boards, work_api.K.awaiting_hand_multi,
          work_api.LEASE.split_and_acquire_multi) = saved
 
 
@@ -473,6 +472,107 @@ check("★ work_next 恒回 `principal`(oc run status 靠它显示替谁干活;�
 check("work_next 信封的必有键齐全",
       {"project", "via", "board", "boards", "principal", "count", "awaiting"} <= _keys,
       sorted(_keys))
+
+
+async def _capacity_before_lease():
+    """Prove limit is applied to candidates, not to already-acquired leases."""
+    leased_inputs = []
+    leased_holders = []
+    pickup_scopes = []
+
+    class Scope:
+        @staticmethod
+        async def resolve(ctx, project=None, board=None):
+            return {"board": board or project, "via": "test"}
+
+    class Reach:
+        gate = staticmethod(lambda *a, **kw: None)
+
+    class Viewer:
+        is_anonymous = staticmethod(lambda: False)
+        resolve = staticmethod(lambda: "carter")
+
+    class Kanban:
+        awaiting_hand_multi = staticmethod(lambda boards: {
+            "awaiting": [{"id": str(i), "board": "demo/wi_auto-work"} for i in range(3)],
+            "boards": boards,
+        })
+
+    class Dispatch:
+        resolve = staticmethod(lambda cards, viewer: (cards, []))
+        filter_by_executor = staticmethod(lambda cards, executor: (cards, 0))
+
+    class Policy:
+        filter_automated = staticmethod(lambda cards, hand_ref=None: (cards, {}))
+
+    class Routing:
+        filter_by_placement = staticmethod(lambda cards, **kwargs: (cards, {}))
+
+    class Lease:
+        TTL = 2700
+
+        @staticmethod
+        def split_and_acquire_multi(cards, holder=None, default_board=None):
+            leased_inputs.extend(cards)
+            leased_holders.append(holder)
+            return cards, []
+
+    class Boards:
+        PICKUP_BOARD_LIMIT = 50
+        board_projects = staticmethod(lambda: {"demo/wi_auto-work": "demo"})
+
+    async def aio(fn, *a, **kw):
+        return fn(*a, **kw)
+
+    def pickup(scope, _viewer):
+        pickup_scopes.append(scope)
+        return (["demo/wi_auto-work", "demo/wi_other-work"], False, 0)
+
+    out = await pull_next.run(
+        aio, pickup, project="demo", board="demo/wi_auto-work",
+        automated=True, runner_id="runner-a", limit=1,
+        K_mod=Kanban, P_mod=Scope, REACH_mod=Reach,
+        VIEWER_mod=Viewer, LEASE_mod=Lease, BOARDS_mod=Boards,
+        DISPATCH_mod=Dispatch, POLICY_mod=Policy, ROUTING_mod=Routing)
+    return out, leased_inputs, leased_holders, pickup_scopes
+
+
+_limited, _lease_candidates, _lease_holders, _pickup_scopes = asyncio.run(
+    _capacity_before_lease())
+check("★ claim limit 在租约前生效(容量 1 就只占 1 张,不偷占其余卡)",
+      _limited["count"] == 1 and len(_lease_candidates) == 1,
+      (_limited, _lease_candidates))
+check("★ automated 租约 holder 精确到 principal/runner_id(多机不被当成同一只手)",
+      _lease_holders == [{"user": "carter", "hand": "runner-a"}], _lease_holders)
+check("★ exact board 先按 Project 做 owner 过滤，再收窄为指定板",
+      _pickup_scopes == ["demo"] and _limited["boards"] == ["demo/wi_auto-work"],
+      (_pickup_scopes, _limited["boards"]))
+
+
+async def _missing_runner_id_denied():
+    class Scope:
+        @staticmethod
+        async def resolve(ctx, project=None, board=None):
+            return {"board": "demo", "via": "test"}
+
+    class Reach:
+        gate = staticmethod(lambda *a, **kw: None)
+
+    class Viewer:
+        is_anonymous = staticmethod(lambda: False)
+        resolve = staticmethod(lambda: "carter")
+
+    async def aio(fn, *a, **kw):
+        return fn(*a, **kw)
+
+    return await pull_next.run(
+        aio, lambda *_a: (_ for _ in ()).throw(AssertionError("must fail before scan")),
+        project="demo", automated=True, P_mod=Scope, REACH_mod=Reach, VIEWER_mod=Viewer)
+
+
+_missing_runner = asyncio.run(_missing_runner_id_denied())
+check("automated 不带 runner_id 在扫板/领租约前 fail-closed",
+      _missing_runner.get("error") == "runner-id-required", _missing_runner)
 
 shutil.rmtree(_TMP, ignore_errors=True)
 print(f"\nwork dispatch selftest: {sum(_ok)} 过 · {len(_ok) - sum(_ok)} 败")

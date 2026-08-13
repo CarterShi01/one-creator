@@ -14,14 +14,11 @@ import type { NoteCaptureResult } from "../../../contract/notebook";
 import type { NavKey } from "../nav";
 
 /**
- * Human-readable names for the nine domains, reusing the existing semantic
- * domain enum rather than inventing a second classification.
+ * 九域的人读名 —— **复用既有 `SemanticDomain`,不发明第二套分类**(action-plane §3.3)。
  *
- * The left column groups by domain instead of a flat list because actions
- * will keep growing in number, and a flat list grows linearly with the
- * count — exactly what a fixed founder-attention budget is meant to guard
- * against. Grouped, what grows is items within a group; the group count
- * stays fixed at nine.
+ * 左栏按域分组而不是拉一条扁平列表,是因为行动会持续变多(§3.4「防菜单地狱」),
+ * 而扁平列表随条数线性变长 —— 那正是 ADR 0062「tip 尺寸 = 创始人带宽,恒定」要防的。
+ * 分组之后长的是组内条数,组数恒为九。
  */
 const DOMAIN_LABEL: Record<SemanticDomain, string> = {
   goal: "目标",
@@ -36,72 +33,59 @@ const DOMAIN_LABEL: Record<SemanticDomain, string> = {
 };
 
 /**
- * The action plane: active, the opposite direction from the passive message
- * deck.
+ * 行动面(主动) —— 与消息甲板(被动)方向相反的那个编译面。
  *
- * The deck compresses unbounded system state into an exception a person can
- * decide on at a glance. This plane amplifies a vague sentence into
- * structured context with intent most salient, for an agent to consume.
+ * 甲板把无界系统状态**压缩**成一眼可决的异常(接收者=人);
+ * 这里把一句模糊话**放大**成意图最显著的结构化上下文(接收者=agent)。
+ * 权威设计:`one-creator/docs/design/action-plane.md`。
  *
- * Three invariants, each backed by a section of this file:
+ * ## 三条铁律,每条都对应本文件里一段代码
  *
- * An action with no landing effect must not exist — the contract layer
- * asserts this once at panel startup, so this file only renders, and a
- * button that does nothing when clicked can never appear.
+ * ① **没有落点的行动不许存在。** 契约层 `assertActionFlows` 在 panel 启动时就断言过一次;
+ *    这里只渲染,永远不会出现一个"点完什么都没发生"的按钮。
+ * ② **canvas 是「未落盘的提案」,不是编辑器。** 下面那块 textarea 没有文件树、不能命名、
+ *    没有历史;它的终点是 **commit**,不是「保存」。一旦提交,正文归属立刻转移到私域,
+ *    cockpit 不再持有 —— 所以提交后我们只留一个**不可导航**的 `notebook://` 引用。
+ * ③ **不因为多了入口就多一套写权限。** 提交打到既有写路(`/api/notebook/capture`),
+ *    不新增任何 authority。
  *
- * The canvas is an unsaved proposal, not an editor — the textarea below has
- * no file tree, no naming, no history; its endpoint is commit, not save.
- * Once committed, the body's ownership transfers to the private side
- * immediately and the cockpit no longer holds it, so after commit only a
- * non-navigable reference is kept.
+ * ## 为什么后台不可用时是"明说",不是"降级硬答"
  *
- * Adding an entry point never adds a write authority — commit hits the
- * existing write path, nothing new.
- *
- * Why an unreachable backend says so plainly instead of degrading into a
- * forced answer: an action needing multiple turns, memory, and skills routes
- * through a relay to an external gateway. If that link is down, say so — a
- * local small model faking an answer is worse than no answer. Same spirit as
- * the nil/empty/zero three-state discipline used in the snapshot.
+ * `runtime: "hermes"` 的行动需要多轮 + 记忆 + 技能,那条链路要经 brain-mcp 中继到
+ * Hermes Gateway。**它没通就说没通** —— 拿本地小模型硬编一个答案,比不回答更坏。
+ * 这是 snapshot 那套 `nil / empty / zero` 三态的同一条精神。
  */
 export function ActionDomain({
   view,
   selection,
   onLaunchProject,
 }: {
-  /** The current view — affects ordering only (affinity pinned to top), never visibility. */
+  /** 当前视野 —— 只影响排序(亲和视图置顶),不影响可见性。 */
   view: NavKey;
-  /** The currently selected object, carried into a note as free provenance —
-  three weeks later you still know what you were looking at. */
+  /** 当前选中对象;作为**白捡的 provenance** 一起落进笔记(三周后你还知道当时在看什么)。 */
   selection?: string;
-  /** "New project" reuses the existing creator — the write path already
-  exists, this action is just another entry point to it. */
+  /** 「新建项目」复用既有创建器 —— 写路已经存在,行动只是给它一个入口。 */
   onLaunchProject?: () => void;
-  // note: removed along with the local orchestrator — this plane no longer
-  // has a conversation spontaneously producing a ui.* action
+  // 注:`onUiAction` 随 `ActionConversation` 一并移除 —— 本地编排器没了,
+  // 这个面里不再有"对话里冒出一个 ui.* 动作"这回事(ADR 0088)。
 }) {
   const [flows, setFlows] = useState<ActionFlowDescriptor[] | null>(null);
   const [failed, setFailed] = useState(false);
   const [activeId, setActiveId] = useState<string | null>(null);
   /**
-   * A promotion seed: the floating panel's sentence carried over verbatim.
+   * 升舱种子(action-plane §6)—— 浮窗里那句话被原样带过来。
    *
-   * Kept in the URL, not component memory — shareable, back-navigable, and
-   * avoids a second source of truth for "what was just said." Cleared once
-   * consumed: a one-time handoff, not this plane's state — left alone it
-   * would resurrect on the next open.
+   * 放 URL 不放组件内存:可分享、可后退,且不制造第二处"人刚才说了什么"的真相。
+   * 用完即清 —— 它是**一次性交接**,不是这个面的状态;留着会在下次打开时诈尸。
    */
   const [seed, setSeed] = useParam("seed");
   /**
-   * The current session. Empty means not started yet — a session is never
-   * created just by clicking an action, or every click would leave behind
-   * another empty session and history would become a junkyard. A session is
-   * created only when the first turn is actually sent, or explicitly by
-   * clicking + in the left column.
+   * 当前会话(L2)。为空 = 还没开始 —— **不在点行动时建会话**,那样每点一下就多一条空会话,
+   * 历史立刻变垃圾场。会话在**第一轮真的发出去时**才创建(这也正是 ChatGPT 的行为),
+   * 或者由人显式点左栏的 +。
    */
   const [sessionId, setSessionId] = useState<string | null>(null);
-  const sessionReload = 0;   // a session-list refresh token: with the local orchestrator gone, there is
-// no callback source for "a turn was just recorded"
+  const [sessionReload, setSessionReload] = useState(0);
 
   useEffect(() => {
     let alive = true;
@@ -113,8 +97,7 @@ export function ActionDomain({
       })
       .catch(() => {
         if (!alive) return;
-        // a failed catalog fetch means this plane has no content, not an empty
-        // catalog — never fake it with an empty array
+        // 目录拉不到 = 这个面**没有内容**,不是"空目录"。别用空数组冒充。
         setFlows(null);
         setFailed(true);
       });
@@ -123,11 +106,8 @@ export function ActionDomain({
     };
   }, [view]);
 
-  // arriving with a seed lands directly on the zero-friction capture tab —
-  // intent is never guessed, since a captured thought is the only outcome
-  // that is never wrong (keeping it always beats losing it), while every
-  // other action has real side effects and cannot be chosen on someone's
-  // behalf
+  // 带着种子进来 → 直接落到零摩擦那一档。**不猜意图**:杂思是唯一"接住就不会错"的出口
+  // (存下来永远比丢掉好),其余行动都有真实副作用,不能替人选。
   useEffect(() => {
     if (seed && activeId === null) setActiveId("notebook.capture.fleeting");
   }, [seed, activeId]);
@@ -138,12 +118,10 @@ export function ActionDomain({
   );
 
   /**
-   * Grouped by domain, preserving the server's own within-group ordering
-   * (affinity pinned to top, then stable id order).
+   * 按域分组,组内保持服务端给的排序(亲和视图置顶 → id 稳定序)。
    *
-   * Group order follows the rank of that group's foremost entry, so the
-   * domain most relevant to the current view naturally floats to the top,
-   * rather than a fixed domain order overriding the affinity ranking.
+   * 组的出现顺序 = 该组里最靠前那条的次序 —— 这样「当前视野最相关的那个域」自然浮到最上面,
+   * 而不是拿一个写死的域顺序去覆盖亲和排序。
    */
   const grouped = useMemo(() => {
     if (!flows) return null;
@@ -178,7 +156,7 @@ export function ActionDomain({
       </p>
 
       <div className="oc-act-layout">
-        {/* ── action column ──────────────────────────────────────── */}
+        {/* ── Action 专栏 ───────────────────────────────────────────── */}
         <nav className="grid content-start gap-3" aria-label="行动专栏">
           {flows === null && (
             <span className="text-xs" style={{ color: "var(--muted)" }}>
@@ -194,14 +172,10 @@ export function ActionDomain({
                 {DOMAIN_LABEL[domain]}
               </span>
               {items.map((flow) => {
-                // note: this used to gray out the backend tab entirely based on a
-                // static availability flag. Reachability should not be
-                // pre-judged by a static flag — on relay failure the chat
-                // component states plainly which of four cases it is
-                // (unconfigured / missing key / unreachable / run failed),
-                // which carries far more information than a grayed button
-                // and never blocks a person out while the backend is
-                // actually alive
+                // 注:此前这里按 `hermes_runtime_available` 把后台档整个置灰。
+                // ADR 0088 之后不这么做了 —— **可达性不该由一个静态标志预判**:
+                // 中继失败时 AgentChat 会按四分档明说是哪一种(没配/key 空/不可达/run 失败),
+                // 那比一个灰按钮信息量大得多,也不会在后台其实活着时把人挡在外面。
                 return (
                   <button
                     key={flow.id}
@@ -235,10 +209,8 @@ export function ActionDomain({
           )}
 
           {/*
-            session history sits below the action column, not above it — this
-            plane's subject is "what do I do now," and history is looking
-            back. A chat product puts history on top because it has nothing
-            else to put there.
+            会话历史放在行动专栏**下面**,不是上面 —— 这个面的主语是「我现在要干什么」,
+            历史是回看。ChatGPT 把历史放最上是因为它没有别的东西可放。
           */}
           <div className="mt-1 border-t pt-3" style={{ borderColor: "var(--line)" }}>
             <SessionList
@@ -249,7 +221,7 @@ export function ActionDomain({
           </div>
         </nav>
 
-        {/* ── canvas: an unsaved proposal ───────────────────────────── */}
+        {/* ── canvas:未落盘的提案 ──────────────────────────────────── */}
         <div className="min-w-0">
           {active === null && (
             <div className="oc-act-card">
@@ -259,17 +231,18 @@ export function ActionDomain({
                 下面直接接的是**后台那个 agent**,它有全部数据与工具。
                 座舱本身只做导航与讲解,不在这里假装干活。
               </span>
-              <AgentChat />
+              <AgentChat
+                sessionId={sessionId}
+                onSessionChange={setSessionId}
+                onSessionUpdated={() => setSessionReload((value) => value + 1)}
+              />
             </div>
           )}
 
           {/*
-            dispatch keys off contract fields, never a hardcoded id — adding
-            an action should never require coming back to edit an if-chain
-            here. `direct_commit` is zero-friction direct submit (typing is
-            committing, skipping the three-stage flow); every other panel
-            action goes through multi-turn dialogue (clarify, draft, confirm
-            landing).
+            分派按**契约字段**,不按 id 硬编码 —— 加一个行动不该回来改这里的 if 链。
+            `direct_commit` = 零摩擦直提(输入即 commit,跳过三段引导);
+            其余 panel 行动走多轮对话(① 澄清 → ② 草稿 → ③ 落点确认)。
           */}
           {active?.direct_commit && (
             <CaptureCanvas
@@ -281,11 +254,10 @@ export function ActionDomain({
           )}
 
           {/*
-            the zero-model tab (deterministic runtime): no chat, a form
-            directly. area/category/related-goal should all be prefilled
-            dropdowns, not typing — the number of fields is this plane's
-            friction. This used to mount a local-orchestrator-driven
-            conversation component, removed along with that orchestrator.
+            零模型档(`runtime: "panel"`,ADR 0088 里叫 deterministic):
+            **不聊天,直接给表**。§3.2① 说得很清楚 —— area/category/关联 goal 都该是
+            预填下拉,不是让你打字;问题数量就是这个面的摩擦。
+            此前这里挂的是 `ActionConversation`(走 panel 本地编排器),随 ADR 0088 删除。
           */}
           {active && !active.direct_commit && active.runtime === "panel" && (
             <div className="oc-act-card">
@@ -315,12 +287,10 @@ export function ActionDomain({
           )}
 
           {/*
-            the backend tab (agent runtime): the action's own prompt is sent
-            as the opening line into the same chat component — no separate
-            session implementation for actions. When the gateway is
-            unreachable, the chat component itself states that plainly (a
-            four-way relay-error split); this no longer hardcodes an
-            "unconnected" placeholder.
+            后台档(`runtime: "hermes"`,ADR 0088 里叫 agent):行动自带的 `prompt`
+            当开场白送进**同一个** AgentChat —— 不为行动另开一套会话实现。
+            Gateway 不可达时由 AgentChat 自己明说不可达(relayError 四分档),
+            这里不再放一块写死的"未接入"占位。
           */}
           {active && active.runtime === "hermes" && (
             <div className="oc-act-card">
@@ -328,7 +298,13 @@ export function ActionDomain({
               <span className="text-xs" style={{ color: "var(--muted)" }}>
                 {active.when}
               </span>
-              <AgentChat flow={active} context={{ view, selection }} />
+              <AgentChat
+                flow={active}
+                context={{ view, selection }}
+                sessionId={sessionId}
+                onSessionChange={setSessionId}
+                onSessionUpdated={() => setSessionReload((value) => value + 1)}
+              />
               <span className="text-[11px]" style={{ color: "var(--muted)" }}>
                 出口:{active.commits.join(" / ")}(落盘仍回确认门)
               </span>
@@ -341,10 +317,10 @@ export function ActionDomain({
 }
 
 /**
- * Capturing a thought — zero friction is a hard requirement, or capture
- * dies. No title, no slug, no confirmation dialog, no category picker: hit
- * Cmd/Ctrl+Enter and walk away. The number of fields on this surface is its
- * friction, and friction decides whether it gets used.
+ * 记录杂思 —— **零摩擦是硬要求**,否则 capture 必死。
+ *
+ * 不要标题、不要 slug、不要确认弹窗、不要选分类。敲完 ⌘/Ctrl+Enter 就走人。
+ * 问题数量就是这个面的摩擦,摩擦决定它会不会被用。
  */
 function CaptureCanvas({
   view,
@@ -354,8 +330,7 @@ function CaptureCanvas({
 }: {
   view: NavKey;
   selection?: string;
-  /** The sentence carried over from promotion, used only to prefill — a
-  person can edit or delete it, since it is a draft, not a fact. */
+  /** 升舱带过来的原话。只用来**预填**,人可以改可以删 —— 它是草稿,不是既成事实。 */
   seed?: string;
   onSeedConsumed?: () => void;
 }) {
@@ -367,14 +342,12 @@ function CaptureCanvas({
 
   useEffect(() => {
     area.current?.focus();
-    // cursor lands at the end: prefill exists to save retyping, not to
-    // require a click before continuing to type
+    // 光标落到末尾:预填的目的是省一次重打,不是让人先去点一下才能续写。
     const end = area.current?.value.length ?? 0;
     area.current?.setSelectionRange(end, end);
   }, []);
 
-  // the seed is stripped from the URL as soon as it enters the input — a
-  // one-time handoff that would resurrect on the next open if left in place
+  // 种子一进输入框就从 URL 摘掉 —— 它是一次性交接,留着会在下次打开这个面时诈尸。
   useEffect(() => {
     if (seed) onSeedConsumed?.();
   }, [seed, onSeedConsumed]);
@@ -387,8 +360,7 @@ function CaptureCanvas({
       const result = await captureNote({
         note_kind: "fleeting",
         body: text,
-        // free provenance: the current view and selection — three weeks later
-        // you still know what you were looking at
+        // 白捡的 provenance:当前视野与选中项。三周后翻到这条,你还知道当时在看什么。
         context: { view, selection },
       });
       setDone(result);
@@ -397,8 +369,7 @@ function CaptureCanvas({
     } catch (error) {
       const detail =
         error instanceof ApiError ? (error.detail as string) || error.message : String(error);
-      // a hidden failure is the worst kind: if the write fails, say so —
-      // never pretend it was accepted
+      // 隐蔽失败是最坑人的:写不进去就说写不进去,不假装已受理。
       toast({ message: `没写进去:${detail}`, tone: "crit" });
     } finally {
       setBusy(false);
@@ -448,8 +419,7 @@ function CaptureCanvas({
       {done && (
         <div className="grid gap-1 text-[11px]" style={{ color: "var(--muted)" }}>
           <span>已落盘。正文归属已转移到私域 —— cockpit 只留一个引用:</span>
-          {/* notebook:// is judged non-navigable, offering copy instead —
-          honesty over pretending it can be opened. */}
+          {/* `notebook://` 判成不可导航 → 走复制。诚实优于假装能打开。 */}
           <RefLink refItem={{ label: done.relpath, href: done.ref }} />
         </div>
       )}

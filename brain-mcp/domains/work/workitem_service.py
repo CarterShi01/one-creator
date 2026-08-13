@@ -168,6 +168,19 @@ class WorkItemService:
     def get(self, workitem_ref):
         return self.store.get(workitem_ref)
 
+    def get_by_create_request(self, project_ref, created_by_ref, request_id):
+        """Resolve the deterministic identity of one create request without writing.
+
+        Workflow replay needs this only after the citizen create path has rejected a
+        changed payload for an existing ``request_id``.  The strict create conflict
+        remains intact; this read lets the producer verify and adopt its own already
+        durable run instead of weakening WorkItem-wide idempotency semantics.
+        """
+        from workitem.manager import _derive_id                 # noqa: PLC0415
+
+        workitem_id = _derive_id(created_by_ref, request_id)
+        return self.store.get(self.contract.workitem_ref(project_ref, workitem_id))
+
     def list(self, project_ref=None):
         if project_ref is not None and project_ref not in self.authority_provider()["project_refs"]:
             raise WorkItemValidationError("unknown project_ref")

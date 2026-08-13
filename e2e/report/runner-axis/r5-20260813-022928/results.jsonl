@@ -1,0 +1,2 @@
+{"step": "R5B", "status": "pass", "evidence": "lease supersede fencing 全链路"}
+{"step": "R5C", "status": "pass", "evidence": "execution_id 稳定=exec_efd622b855361564fbc2af23 card_status=done(重启:oc-run@codex 于领取后立即重启)"}

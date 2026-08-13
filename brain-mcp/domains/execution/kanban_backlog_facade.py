@@ -1,52 +1,36 @@
-"""The Backlog implementation of the 18 card-semantics functions a facade
-module re-exports.
+"""kanban_backlog_facade — `kanban_tools` **卡语义**那 18 个函数的 Backlog 实现(S4)。
 
-## Why a separate module instead of editing the facade directly
+## 为什么是一个独立模块,而不是直接改 `kanban_tools`
 
-The old facade used to fail to load on a bare host, since its import
-chain depended on a runtime that isn't always present there; this
-implementation is independently testable from the start. Two now-removed
-pieces of that old chain were deleted once the migration completed —
-editing dozens of functions on a machine that can't run the regression
-suite is a blind edit.
+旧 `kanban_tools` 在裸 host 上曾因 Hermes kanban import 无法加载；本实现从一开始即可
+独立测试。2026-08-12 最后的 `execution_adapter` 与 `hermes_native.kb()` 已删除。
+**在跑不了回归网的机器上改那 41 个函数是盲改。**
 
-So the migration splits into two steps: the implementation lives here,
-independently testable with no dependency on the old runtime, and the
-facade module keeps only a one-line selection. The cutover collapses into
-a single reviewable, revertible change instead of a thousand-line rewrite.
+所以拆成两步:实现放这里(**可独立测试,不需要 hermes_cli**),`kanban_tools` 那边只留
+一行选择。切换因此塌成一次可审可回滚的改动,而不是一次 1160 行的重写。
 
-The backend-selection switch has since been removed entirely — the old
-backend is fully retired, there's no second path to choose between
-anymore, and the facade unconditionally imports this module plus its
-run-semantics counterpart. Leaving a switch with only one legal value
-would just make people think a rollback path still exists. This module
-stays separate not for that switch, but for a division of labor that's
-still true: the facade only promises the public surface; how the backend
-is split up is an implementation detail that can be redrawn any time.
+★ 2026-08-11(ADR 0112):那个 `OC_CARD_BACKEND` 开关**已经拆掉** —— Hermes kanban
+彻底退役,不再有第二条路可选,`kanban_tools` 退成无条件 `import *` 本模块 +
+`kanban_backlog_run`。留一个只有一个合法值的开关,只会让人以为还有回滚路径。
+本模块保持独立**不是**为了那个开关,而是为了这条仍然成立的分工:
+门面(`kanban_tools`)只承诺公开面,后端分工是实现细节,可以随时重划。
 
-## The signature matches byte for byte; three semantic gaps are intentional (don't mistake these for bugs)
+## 签名逐字对齐,语义有三处必然的差别(读的时候别当 bug)
 
-1. A connection parameter is always ignored. It carried connection-reuse
-   semantics for the old backend. The new backend has no notion of a
-   connection: a read parses a file directly, a write spawns a process.
-   The parameter is kept only for signature compatibility — it's not an
-   unfinished implementation.
-2. A board's shape changed: the old backend used a bare slug; here it's
-   `"<project>/<unit>"` — one work item, one board, which on the new
-   backend means one unit maps to one Backlog project.
-3. Ready and archived are computed, never stored. Backlog's own config
-   only stores five raw statuses; ready is computed from the dependency
-   graph (all dependencies reaching a terminal to-do state), and archived
-   means "sitting in the archive directory." Storing a derived value as
-   stored state is exactly how "stored disagrees with computed" bugs that
-   can never be fully tracked down get created.
+1. **`db_path` / `conn` 一律忽略。** 它们是 Hermes 的**连接**语义(ADR 0097 W5 的连接
+   复用优化)。新后端没有"连接":读是直接解析文件、写是起进程。参数保留只为签名兼容,
+   **不是没实现**。
+2. **`board` 的形状变了**:Hermes 是一个 slug,这里是 `"<project>/<unit>"` ——
+   一活一板(ADR 0087)在新落点上就是"一个 unit 一个 Backlog project"。
+3. **`ready` / `archived` 是算出来的,不是存出来的**。Backlog 的 `config.yml` 里只存
+   `Triage/To Do/In Progress/Blocked/Done`(`backlog_backend.OC_STATUSES`);
+   `ready` 由 DAG 算(依赖全终态的 To Do),`archived` 是"在 archive 目录里"。
+   把派生量存成状态,就会有"存的和算的不一致"这种永远查不清的 bug。
 
-## Status vocabulary intentionally doesn't align with A2A
+## 状态词汇不对齐 A2A(ADR 0110 ⑧)
 
-OC's eight status values are kept as-is. Two of them have no A2A
-counterpart (A2A has no dependency graph), and unknown is OC's honest
-value for that gap. The alignment point is the egress boundary, not here.
-
+OC 的 8 个值原样保留。`ready`/`triage` 在 A2A 里没有对应物(A2A 无 DAG),`unknown`
+是 OC 的诚实值。对齐点在出境边界(`egress.board_status`),不在这里。
 """
 import os
 import sys
@@ -57,8 +41,15 @@ if _HERE not in sys.path:
 
 import backlog_backend as B  # noqa: E402
 
-# Backlog's own stored status mapped to OC vocabulary. ready is absent
-# from this table on purpose — it's computed, not stored
+_OUTBOX_SIGNALS = None
+
+
+def register_outbox_signals(latest_signals):
+    """Inject the direct-dependency signal reader without importing work."""
+    global _OUTBOX_SIGNALS
+    _OUTBOX_SIGNALS = latest_signals
+
+# Backlog 存的状态 → OC 词汇。`ready` 不在表里:它是算的(见 `_status_of`)。
 _STATUS = {
     "triage": "triage",
     "to do": "todo",
@@ -75,12 +66,9 @@ _OC_TO_BACKLOG = {
 
 
 def _split(board):
-    """Splits a board string into its project and unit halves. Raises if
-either half is missing — never guesses.
+    """`"<project>/<unit>"` → `(project, unit)`。缺一半就抛 —— 不猜。
 
-    Guessing a default project would turn "wrote the wrong board name"
-    into "silently wrote into a different project," one of the hardest
-    classes of bug to ever track down.
+    猜一个默认 project 会让"写错板名"变成"静默写到别的项目里",那是最难查的一类错。
     """
     parts = str(board or "").split("/", 1)
     if len(parts) != 2 or not all(parts):
@@ -92,20 +80,16 @@ def _status_of(card, ready_ids):
     raw = str(card.get("status") or "").strip().lower()
     if card.get("id") in ready_ids:
         return "ready"
-    return _STATUS.get(raw, "unknown")     # an unrecognized status
-    # becomes unknown, and is never folded into ready
+    return _STATUS.get(raw, "unknown")     # 认不出就 unknown,**绝不兜进 ready**
 
 
 def _assignee(card):
-    """Backlog's own assignee field is a list; OC's is a single string —
-reconciled right here.
+    """Backlog 的 `assignee` 是**列表**,Hermes/OC 的是**单个字符串** —— 在这里收口。
 
-    Takes the first entry, never joins them: downstream code looks the
-    result up against a role table, and a joined string like "a,b" would
-    match no role at all, silently presenting as "no external hand."
-    Multiple assignment isn't a legal OC state to begin with (one card,
-    one executor), so extra entries are a data problem that shouldn't be
-    quietly merged away here.
+    ⚠️ 取第一个,不是拼接:下游(`list_for_roles` / `awaiting_hand` / `external_executor`)
+    拿它去查角色表,拼接出来的 "a,b" 查不到任何角色,会静默变成"没有外部手"。
+    多指派在 OC 里本来就不是合法状态(一张卡一个执行者),多出来的是数据问题,
+    不该在这里被悄悄合并掉。
     """
     raw = card.get("assignee")
     if isinstance(raw, (list, tuple)):
@@ -122,6 +106,53 @@ def _brief(card, ready_ids):
             "milestone": card.get("milestone"), "ordinal": card.get("ordinal")}
 
 
+def _worker_context(body, sections):
+    """Compile the agent-facing Card context from the Backlog-native fields.
+
+    Backlog has no legacy ``build_worker_context`` column.  The durable inputs
+    are the Card DESCRIPTION plus the two agent-audience mailbox edges.  Keep
+    FINDING/ACCEPTANCE out: those are the human projection, not worker prompt
+    material.  The labels make the three sources explicit without inventing a
+    second authority.
+    """
+    parts = []
+    if str(body or "").strip():
+        parts.append("## Card instructions\n%s" % str(body).strip())
+    sections = sections if isinstance(sections, dict) else {}
+    for name, label in (("INHERITED", "Inherited context"),
+                        ("NOTES", "Execution notes")):
+        value = str(sections.get(name) or "").strip()
+        if value:
+            parts.append("## %s\n%s" % (label, value))
+    return "\n\n".join(parts)
+
+
+def _dependency_handoffs(card, board):
+    """Project direct dependency ``done`` payloads into the downstream brief.
+
+    Card content lives in Backlog while external-hand outcomes live in the
+    durable oc.db outbox.  A completion sink must see both without copying
+    runtime facts back into the Card markdown authority.
+    """
+    deps = [str(value) for value in (card.get("dependencies") or []) if value]
+    if not deps or not callable(_OUTBOX_SIGNALS):
+        return ""
+    try:
+        latest = _OUTBOX_SIGNALS(board, deps)
+    except Exception:  # noqa: BLE001 -- context read remains available if outbox is degraded
+        return ""
+    lines = []
+    for dep in deps:
+        row = (latest or {}).get(dep) or {}
+        payload = row.get("payload") if isinstance(row.get("payload"), dict) else {}
+        if payload.get("sig") != "done":
+            continue
+        text = str(payload.get("summary") or payload.get("result") or "").strip()
+        if text:
+            lines.append("### %s\n%s" % (dep, text))
+    return "\n\n".join(lines)
+
+
 def _all(board, include_archive=False):
     project, unit = _split(board)
     cards = B.list_cards(project, unit, include_archive=include_archive)
@@ -134,7 +165,7 @@ def _all(board, include_archive=False):
     return out
 
 
-# read-only
+# ── 只读 ─────────────────────────────────────────────────────────────────────
 
 def board_known(slug):
     try:
@@ -145,18 +176,13 @@ def board_known(slug):
 
 
 def known_boards():
-    """Scans every project/unit pair under the central memory root for one
-carrying a backlog tasks directory.
+    """扫中心 Memory 下所有 `<project>/<unit>` 里带 `backlog/tasks` 的。
 
-    Under the old backend this function grew linearly with history and
-    never shrank back down, since there was no primitive for deleting a
-    board — a separate live-boards compensation layer was written for
-    exactly that reason. On the new backend, closing a work item archives
-    the whole unit directory, so a board genuinely disappears — meaning
-    that compensation layer can now be removed.
+    ⚠️ Hermes 时代这个函数**随历史线性增长且永不回落**(没有删板原语),
+    `workitem_boards.live_boards()` 是为此写的补偿层。新落点下关单 = 整个 unit 目录
+    archive,**板会真的消失** —— 那层补偿因此可以拆(见 briefs 附录 A)。
     """
-    # obtained through the backend's own memory-space port, never by
-    # importing the memory domain directly
+    # 经 `backlog_backend` 的 memory 空间端口拿,不 import memory 域(结构不变量 2)。
     out = []
     for project in B.projects():
         for unit in B.units(project):
@@ -167,28 +193,20 @@ carrying a backlog tasks directory.
 
 def boards():
     known = known_boards()
-    # OC has no provider-global "current board" notion. The current
-    # project/work item is always given explicitly by the calling
-    # context; reading a provider-local environment variable here would
-    # leak a provider's private choice into brain business state
+    # OC 没有 Provider-global "current board"。当前 Project/WorkItem 由调用上下文
+    # 显式给出；读 HERMES_KANBAN_BOARD 会把 Provider 私有选择泄漏成 Brain 业务状态。
     return {"boards": known, "current": None}
 
 
 def ensure_board(slug):
-    """Ensures this board's Backlog project has been initialized. Idempotent.
+    """确保这块板的 Backlog project 已初始化,幂等。
 
-    Called explicitly when a work item binds its root card, so the saga's
-    failure point stays clear and recordable. Card creation also keeps a
-    lazy-initialization path, as a single-write boundary safeguard for
-    other legitimate card producers; both paths share the same
-    tasks-directory existence check, so no second board authority is
-    created.
+    WorkItem 绑 root 时显式调用,使 saga 的失败点清晰可记录。`create_card`
+    同时保留惰性初始化,作为其他合法 Card producer 的单写边界防线；两者共用
+    `tasks_dir` 存在性判据,不会产生第二份 board authority。
 
-    Already-initialized is let through immediately, based on whether the
-    tasks directory already exists — init is never called a second time,
-    since the underlying init command's behavior on an already-initialized
-    directory has never been verified, and this doesn't bet on it being
-    idempotent.
+    已初始化就直接放行(按 `tasks_dir` 是否已存在判断,不重复调 `init`——
+    `backlog init` 对已初始化的目录什么行为没验证过,不去赌它是幂等的)。
     """
     project, unit = _split(slug)
     if os.path.isdir(B.tasks_dir(project, unit)):
@@ -196,21 +214,15 @@ def ensure_board(slug):
     return B.init_unit(project, unit)
 
 
-# the return shape must match the facade byte for byte, not only the
-# parameter names
+# ── ⚠️ 返回形状必须与 `kanban_tools` 逐字一致,不只是参数名 ────────────────────
 #
-# the signature-alignment selftest gate only compares parameter names and
-# order — it's blind to the return value. This whole layer once drifted
-# silently as a result: a listing function on the facade side returned a
-# structured envelope, while this side returned a bare list, so every
-# call site indexing into the envelope crashed with a type error the
-# moment the backend was switched.
+# 签名对齐闸(`selftest_kanban_facade` ①-2)比的是**参数名与顺序**,它看不见返回值。
+# 于是这一层曾经整片漂掉:`list_cards` 那边返回 `{board,status,count,cards}`,
+# 这边返回一个**裸 list** —— 所有 `list_cards(...)["cards"]` 的调用点在切后端之后
+# 会当场 `TypeError: list indices must be integers`。
 #
-# this isn't pedantry: the entire migration strategy — keep the
-# signature, swap the implementation, sixteen call sites change zero
-# lines — is a bet that the return shape also matches. If the shape
-# drifts, that promise is false. A dedicated return-shape selftest gate
-# now covers this
+# 这不是洁癖:整个 S4 策略("保签名换实现 → 16 个调用方一行不改")押的就是返回形状也一致。
+# 形状漂了,那句承诺就是假的。已补一道**返回形状**闸(见 `selftest_kanban_facade` ①-4)。
 
 def _cards_envelope(board, cards, status=None):
     return {"board": board, "status": status or "all",
@@ -227,8 +239,7 @@ def list_cards(status=None, board=None, assignee=None, limit=50, db_path=None, c
 
 
 def list_ready(board=None, assignee=None, limit=20, db_path=None):
-    """The key is ready, not cards — matching the facade's own listing
-function exactly."""
+    """⚠️ 键是 `ready` 不是 `cards` —— 与 `kanban_tools.list_ready` 一致。"""
     cards = [c for c in _all(board) if c["status"] == "ready"]
     if assignee:
         cards = [c for c in cards if c.get("assignee") == assignee]
@@ -237,23 +248,20 @@ function exactly."""
 
 def list_cards_by_status(board=None, db_path=None, conn=None, per_status=200,
                          statuses=("triage", "todo", "ready", "running", "blocked", "done")):
-    """Buckets are wrapped inside a columns key, matching the facade's own
-envelope shape exactly."""
+    """⚠️ 分桶包在 `columns` 里 —— `kanban_tools` 那边是 `{board, columns:{...}}`。"""
     full = {s: [] for s in statuses}
     for card in _all(board):
         if card["status"] in full:
             full[card["status"]].append(card)
-    # truncated isn't optional decoration: the cockpit relies on it to
-    # know whether a column has more rows it isn't showing — omitting it
-    # would display a truncated column as though it were complete
+    # `truncated` 不是可选的装饰:座舱靠它判断"这一列还有没有没显示的",
+    # 缺了就会把"截断了"显示成"就这些"。
     return {"board": board,
             "columns": {s: rows[:per_status] for s, rows in full.items()},
             "truncated": {s: len(rows) > per_status for s, rows in full.items()}}
 
 
 def blocked_cards(board=None, db_path=None, limit=200):
-    """A bare list — this one genuinely is a list on the facade side too;
-don't wrap it."""
+    """裸 list —— 这个**本来就是** list(`kanban_tools` 那边 `return out`),别包。"""
     return [c for c in _all(board) if c["status"] == "blocked"][:limit]
 
 
@@ -269,29 +277,32 @@ def get(task_id, board=None, db_path=None):
     project, unit = _split(board)
     card = B.get_card(project, unit, task_id)
     if not card:
-        # returns a structured error envelope, never None — the facade's
-        # own get contract. Callers routinely index into the error key
-        # directly; returning None would make them crash with an
-        # attribute error instead of taking the normal "card doesn't
-        # exist" branch
+        # ⚠️ 是 `{"error": …}` 不是 `None` —— `kanban_tools.get` 的契约。调用方普遍写
+        #    `get(...)["error"]` / `.get("error")`;返 None 会让它们当场 AttributeError,
+        #    而不是走"卡不存在"那条正常分支。
         return {"error": "unknown task %s" % task_id}
     ready = {c.get("id") for c in B.ready_cards(project, unit)}
     out = _brief(card, ready)
     out["board"] = board
     out["sections"] = card.get("sections") or {}
-    # body is the free-text section; the old backend's get exposed it
-    # too, and callers such as card-observation code read it directly
+    # `body` 是正文那一段;Hermes 的 `get` 给 body,调用方(card_observation 等)读它。
     out["body"] = (card.get("sections") or {}).get("DESCRIPTION") or None
+    # Public ``work_context`` historically promises a ready-to-consume
+    # ``context`` string.  When Card authority moved to Backlog, only the raw
+    # body survived and this field silently disappeared; unattended Drivers
+    # consequently received ``Context: None``.  Rebuild the projection from
+    # the same Card file, while retaining the raw fields for structured users.
+    out["context"] = _worker_context(out["body"], out["sections"])
+    handoffs = _dependency_handoffs(card, board)
+    if handoffs:
+        out["context"] += "\n\n## Dependency handoffs\n" + handoffs
     return out
 
 
 def subgraph(root_id, board=None, db_path=None, limit=1000, conn=None):
-    """A root card's full dependency closure, following both its declared
-dependencies and parent-task links downward.
+    """root 的**依赖闭包**(沿 `dependencies[]` 与 `parent_task_id` 向下)。
 
-    Same meaning as the old backend: an execution card is a dependency of
-    its root, and task links eventually converge back onto the root along
-    the execution flow.
+    与 Hermes 同义:执行卡是 root 的依赖,`task_links` 沿执行流最终汇入 root。
     """
     cards = {c["id"]: c for c in _all(board)}
     if root_id not in cards:
@@ -304,8 +315,7 @@ dependencies and parent-task links downward.
         if cid in seen or cid not in cards:
             continue
         if len(out) >= limit:
-            truncated = True          # makes clear there's more left,
-            # rather than displaying a truncated result as complete
+            truncated = True          # 说清"还有没走完的",别把截断显示成"就这些"
             break
         seen.add(cid)
         card = dict(cards[cid])
@@ -324,93 +334,70 @@ dependencies and parent-task links downward.
 
 
 def graph_roots(board=None, db_path=None, limit=50, conn=None):
-    """A sink of the graph: depended on by no card and the parent of no
-card — the natural root of an execution graph."""
+    """图的 sink:没有被任何卡依赖、也不是任何卡的父 —— 执行图的自然根(ADR 0083)。"""
     cards = _all(board)
     depended = set()
     for c in cards:
         depended.update(c.get("dependencies") or [])
         if c.get("parent_task_id"):
             depended.add(c["parent_task_id"])
-    # roots is a list of ids, not a list of card objects, matching the
-    # facade's own comprehension exactly
+    # ⚠️ `roots` 是 **id 列表**,不是卡对象列表(`kanban_tools` 那边 `[row["id"] for …]`)。
     return {"board": board, "roots": [c["id"] for c in cards if c["id"] not in depended][:limit]}
 
 
-# board activity is not in this module — it was moved to the run-
-# semantics module.
+# ⚠️ `board_activity` **不在本模块** —— 它被移到 `kanban_backlog_run`(2026-08-11)。
 #
-# an early classification of the 18 card-semantics functions placed it
-# here by mistake: the old backend's version of this function read
-# purely from an events table and never touched the cards table at all —
-# it's an event function through and through, belonging to run
-# semantics, not card semantics.
+# 附录 B.1 把它归进"卡语义 18 个"是**分类错了**:Hermes 那版整个函数读的是
+# `task_events`(`SELECT MAX(created_at) … FROM task_events`),没有一行碰卡表 ——
+# 它是彻头彻尾的**事件**函数,属 run 语义。
 #
-# a version once lived here that computed activity from card mtime,
-# returning a float-timestamp field, while the two real consumers both
-# read a differently-named ISO-string field instead. Key name and type
-# both mismatched, so both consumers silently got None back, and the
-# cockpit column went silently blank. The correct implementation lives in
-# the run-semantics module's own board_activity, sourced from the
-# database outbox, with a contract that matches the old backend's byte
-# for byte
+# 曾经在这里放过一版按卡 mtime 算的,它返回 `{last_activity_at: <float mtime>}`,
+# 而两个真实消费者读的是 `last_move_at`(ISO 串):
+#     `app/adapters/kanban.py:90` → `act.get("last_move_at")`
+#     `kernel/boundary/egress.py:205` → `_ts(b.get("last_move_at"))`
+# 键名与类型双双对不上 ⇒ 取到 None ⇒ 座舱那一列**静默变空**。正确的那份在
+# `kanban_backlog_run.board_activity`,它从 `oc.db` 的 OUTBOX 出,契约与 Hermes 版逐字一致。
 
 
 def comments_of(task_id, board=None, db_path=None, limit=500, conn=None):
-    """Backlog comments live as one section inside the card. An empty list is
-    itself a valid answer, distinct from "this card doesn't exist" —
-    callers determine existence through get(), never by this function
-    returning empty.
-"""
+    """Backlog 的 comments 是卡内一节。**空表也是答案** —— 与"这张卡不存在"不同,
+    调用方靠 `get()` 判存在性,不靠这里返回空。"""
     project, unit = _split(board)
     card = B.get_card(project, unit, task_id)
     if not card:
         return []
     text = (card.get("sections") or {}).get("COMMENTS") or ""
-    # keys match the facade's own comments function exactly. id, author,
-    # and created_at are given as None, since markdown has none of the
-    # three — None is given rather than a fabricated value, since
-    # inventing an author would make a caller believe it genuinely knows
-    # who wrote it
+    # 键与 `kanban_tools.comments_of` 一致(id/card/author/body/created_at)。
+    # `id`/`author`/`created_at` 给 None —— markdown 里没有这三样,**给 None 不给假值**:
+    # 编一个 author="claude-code" 会让调用方以为它知道是谁写的。
     return [{"id": None, "card": task_id, "author": None,
              "body": ln.strip(), "created_at": None}
             for ln in text.splitlines() if ln.strip()][:limit]
 
 
 def comments_since(since, board=None, db_path=None, limit=500):
-    """Deliberately not implemented. It read board-wide comments by a wall-
-    clock cursor, which is really an outer-loop reconciliation consumer
-    cursor — run semantics (events and cursors belong in the database),
-    not card semantics. Implementing it here would create a second event
-    source. Callers should read the database outbox instead.
-"""
+    """⛔ **不实现。** 它按 wall-clock 游标读全板评论,是**外环 reconcile 的消费游标**
+    —— 那属于 run 语义(事件/游标 → `oc.db`),不属于卡语义。放在这里会造出第二套
+    事件源。调用方应改读 `oc.db` 的 OUTBOX。"""
     raise NotImplementedError(
         "comments_since 是 run 语义(reconcile 游标),归 oc.db 的 OUTBOX,不在卡语义后端")
 
 
-# writes
+# ── 写 ───────────────────────────────────────────────────────────────────────
 #
-# writes here carry no ordering guarantee of their own. Ordering is the
-# caller's responsibility: acquire or verify a lease first, then call
-# here (lease is the lock, the file is the content). The facade never
-# takes a lease itself — that would scatter "who's responsible for
-# ordering" across two places
+# ⚠️ 这里的写**不含定序**。定序是调用方的责任:先 `work_lease.acquire`/`verify`,
+#    再调这里(法则 2:租约是锁,文件是内容)。facade 不自己拿租约 —— 那会让
+#    "谁在定序"这件事散到两个地方。
 
-# the creator marker. It's the saga's idempotency anchor, not
-# decoration.
+# 建卡者标记。**它是 saga 的幂等锚,不是装饰。**
 #
-# binding a work item's root card is a saga with crash recovery: create
-# the root card, then write the manifest binding. If it crashes between
-# the two steps, a retry has to first ask "did I already create this?" —
-# answered by this exact marker. The old backend stored it in a dedicated
-# column; Backlog has no such column, and card creation doesn't accept
-# custom frontmatter either.
+# `workitem_service.bind_root` 是一个带崩溃恢复的 saga:建 root 卡 → 写 manifest 绑定。
+# 崩在两步之间时,重试要先问「我是不是已经建过了」—— 靠的就是这个标记
+# (`oc-workitem:<id>`)。Hermes 把它存在 `tasks.created_by` 列上;
+# **Backlog 没有这一列**,`task create` 也不接受自定义 frontmatter。
 #
-# so it's embedded in the body instead, since the body is something this
-# code writes itself and can always read back. Losing it isn't "one
-# fewer field" — it's a crash retry creating a second root card, and
-# silently: both cards are individually legal, the work item has just
-# forked
+# 所以落在**正文**里(正文是我们自己写的,一定回得来)。少了它的后果不是"少个字段",
+# 是**崩溃重试会建出第二张 root 卡** —— 而那是静默的:两张卡都合法,只是活分叉了。
 _MARKER = "<!-- oc:created_by="
 
 
@@ -422,9 +409,7 @@ def _marked_body(body, created_by):
 
 
 def created_by_of(card):
-    """Reads the creator marker back out of a card's body; None if absent.
-Paired with the function that writes it — don't reimplement either side
-independently."""
+    """从卡正文里取回建卡者标记;没有则 None。与 `_marked_body` 成对,别各写各的。"""
     text = (card.get("sections") or {}).get("DESCRIPTION") or ""
     if _MARKER not in text:
         return None
@@ -449,23 +434,17 @@ def create(title, assignee=None, body=None, board=None, db_path=None, skills=Non
 
 
 def comment(task_id, body, board=None, author="claude-code", db_path=None):
-    """Deliberately not implemented. Comments in the new model are replaced by
-    two dedicated append channels: progress goes to a notes channel, and
-    findings go to an append-only findings channel. Leaving a free-text
-    stream that's neither would reopen the exact question those two
-    channels were built to answer: where does a note on a card belong.
-"""
+    """⛔ **不实现。** 评论在新模型里被四条边取代:进展 → `NOTES`(原生 append)、
+    发现 → `FINDING`(append-only)。留一条既不是进展也不是发现的自由文本流,
+    等于把"卡上的话该放哪"这个刚被回答的问题重新打开。"""
     raise NotImplementedError(
         "comment 已被四条边取代:进展走 card_mailbox.write_notes,发现走 append_finding")
 
 
 def reassign(task_id, assignee, expected_run_id=None, board=None, db_path=None):
-    """A card in the running state rejects a reassignment — the same
-    criterion the facade's own reassign function uses: an in-flight
-    hand still holds that run, so changing the assignee label alone
-    wouldn't change actual ownership, producing a card that appears to
-    belong to one hand while another is actually running it. Reassigning
-    requires canceling or waiting for it to stop first.
+    """⚠️ **running 卡拒改** —— 与 `kanban_tools.reassign` 同一条判据:在飞的手仍持着那个
+    run,改 assignee 只改标签不改所有权,会造出一张「看起来归 A、实际 B 在跑」的卡。
+    要换人先 cancel 或等它停。
     """
     who = str(assignee or "").strip()
     if not who:
@@ -485,41 +464,29 @@ def reassign(task_id, assignee, expected_run_id=None, board=None, db_path=None):
             "status": before.get("status")}
 
 
-# card-level priority was retired: the setter, the range constant, the
-# two mapping tables, the int-coercion helper, and the field on the
-# brief were all deleted.
+# ⛔ 卡级 priority 退役于 2026-08-11(ADR 0112)——`set_priority` · `_PRIORITY_RANGE` ·
+#    `_PRIO_TO_BACKLOG` · `_PRIO_FROM_BACKLOG` · `_priority_int` 与 `_brief` 里那个字段全删。
 #
-# the reasoning, each point independently verified:
-#   1. none of this module's own listing/readiness functions sort by
-#      priority — the old backend's ORDER BY on priority was never
-#      carried forward. It was written but never read.
-#   2. the cockpit deliberately doesn't render it — an existing cockpit
-#      comment states the type was intentionally kept narrow so that
-#      whoever eventually renders a priority field would have it compile
-#      cleanly and then render blank for every card sourced from the
-#      graph, rather than silently doing the wrong thing.
-#   3. the axis that actually drives sorting lives one layer up: a
-#      computed work-item priority combining impact and urgency, which
-#      the cockpit sorts by. The card-level field was a duplicate concept.
-#   4. this also retires a standing inconsistency: Backlog has only three
-#      priority tiers while OC has six, making the mapping lossy in
-#      both directions. An old comment acknowledged the lossiness as "a
-#      fact of the upstream data model that should be recorded and
-#      reported" — and it was recorded, just onto a field nobody read.
-#      Retiring the field retires the inconsistency along with it.
+# 判据(逐条实测):
+#   ① 本模块的 `ready_cards` / `awaiting_hand` / `list_cards` **没有一处按 priority 排序**
+#      —— Hermes 版的 `ORDER BY priority DESC` 没有被继承。写了没人读。
+#   ② 座舱**故意不渲染它**(`cockpit/web/src/board-scope.ts` 原话:「刻意不引入一个带
+#      可选 `priority` 的宽类型……将来谁渲染 `card.priority` 会顺利通过编译、然后对图
+#      来源的卡一律渲染空白」)。
+#   ③ 真正在排序的那根轴在**上一层**:`workItemPriority(labels) = impact*4 + urgency`
+#      (`cockpit/web/src/work-item-labels.ts`),座舱按它排。卡这一层是重复概念。
+#   ④ 顺带消掉那笔烂账:Backlog 只有 High/Medium/Low **三档**,OC 是 0–5,映射**有损**
+#      (`2 → high → 读回 1`)。原注释自陈「有损是上游数据模型的事实,该被记录和上报」——
+#      **它确实被记录了,只是记在一个没人读的字段上**。退掉它,烂账随之消失。
 #
-# Backlog's own native priority frontmatter on a card is unaffected — a
-# person can still set it through the Backlog UI or CLI. OC simply no
-# longer parses, writes, or exposes it; the stable-fields list was
-# updated to match, since parsing a field with no consumer would only
-# make the next reader assume it's still in use
+# ⚠️ Backlog 卡上**原生的** `priority` frontmatter 不受影响(人在 Backlog UI/CLI 里
+#    照样能设),OC 只是不再解析、不再写、不再出境。`backlog_backend.STABLE_FIELDS`
+#    同步去掉它 —— 解析一个没有消费者的字段只会让下次有人以为它还在被用。
 
 
 def set_status(task_id, oc_status, board=None):
-    """Maps OC vocabulary back to Backlog vocabulary before writing. ready
-    maps to To Do — since ready is computed, storing a literal "Ready"
-    status would make stored and computed disagree.
-"""
+    """OC 词汇 → Backlog 词汇再落盘。`ready` 映到 `To Do` —— **ready 是算出来的**,
+    存一个 "Ready" 会让存的和算的打架。"""
     project, unit = _split(board)
     mapped = _OC_TO_BACKLOG.get(str(oc_status).lower())
     if not mapped:

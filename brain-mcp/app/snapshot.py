@@ -1,28 +1,23 @@
-"""brain-mcp - app/snapshot: the cockpit's human-facing projection, reading
-12 sources, aggregating them, and tolerating each one's failure
-independently.
+"""brain-mcp · app/snapshot — 座舱人面投影:读 12 个源 → 聚合 → 逐源容错。
 
-Two invariants land here: availability never multiplies - each source runs
-and is marked ok independently, so one source failing only affects its own
-piece, and every other field is still produced normally. Even a bare host
-with everything down still produces a structurally complete snapshot. And
-construction only happens through the allowlist - this module never places
-a raw underlying object into the snapshot directly, always through egress.
+契约见 `oc-cockpit/PLAN.md` §4.1。两条不变式在这里落地:
+
+1. **可用性不做乘法**:每个源单独跑、单独标 `ok`;任一源挂掉只影响它自己那一块,
+   其余字段照常产出。裸 host 上"全挂"依然产出结构完整的快照。
+2. **只能由白名单构造**:本模块不直接把任何底层对象放进快照,一律经 `egress`。
 """
 import datetime
 import os
 import sys
 
-# this file can be run directly, at which point only its own directory is
-# on sys.path, so it walks upward to find the brain-mcp root before
-# importing _paths - the same pattern used elsewhere, independent of
-# directory depth
+# 本文件可被**直接执行**(`--selftest` / `--dry-run`),那时只有自己所在目录在 sys.path
+# → 上溯找 brain-mcp 根 + import _paths。写法与 `offline/dispatch/oc-discuss.py` 同款(与目录深度无关;原参照的 bridge.py 已删)。
 _R = os.path.dirname(os.path.abspath(__file__))
 while _R != os.path.dirname(_R) and not os.path.isfile(os.path.join(_R, "_paths.py")):
     _R = os.path.dirname(_R)
 if _R not in sys.path:
     sys.path.insert(0, _R)
-import _paths  # noqa: F401,E402 — adds every brain-mcp subdirectory to the path
+import _paths  # noqa: F401,E402 — brain-mcp 全子目录入 path
 
 import _repo  # noqa: E402
 import egress as W  # noqa: E402
@@ -35,6 +30,7 @@ from adapters import memory as A_memory
 from adapters import notebook as A_notebook
 from adapters import projects as A_projects
 from adapters import records as A_records
+from adapters import runners as A_runners
 from adapters import resources as A_resources
 from adapters import team_projection as A_team
 from adapters import usage as A_usage
@@ -42,24 +38,19 @@ from adapters import workitems as A_workitems
 
 SCHEMA_VERSION = 1
 
-# cross-process reentry protection, added after a real fork bomb incident.
+# ★ 跨进程再入保险(2026-07-27 fork bomb 之后加)
 #
-# that incident's cycle was: snapshot to health to doctor to a subprocess
-# call to selftest and back to snapshot. Two links in that chain are
-# already broken (health no longer calls doctor, and doctor refuses to
-# self-invoke), but both of those guard specific known paths. This guard
-# doesn't look at paths at all: if you're a subprocess descended from a
-# build, you're never allowed to build again.
+# 那次的环是:snapshot → health → doctor → `python3 cockpit_routes.py` → selftest → snapshot。
+# 已经从两处断开(health 不再调 doctor、doctor 禁止自指 cmd),但那两道都是
+# **对已知路径**的。这一道不看路径:只要你是某次 build 派生出的子进程,就不让你再 build。
 #
-# uses a PID rather than a boolean, since a subprocess inherits environment
-# variables - comparing PIDs is the only way to distinguish "I inherited
-# this from an ancestor's build" (reject) from "I set this myself" (allow,
-# so multiple threads in the same process aren't falsely caught)
+# 用 PID 而不是布尔值:子进程会继承环境变量,比对 PID 才能分清
+# "我继承自祖先的 build"(→ 拒)和"这是我自己设的"(→ 放行,同进程多线程不误伤)。
 _REENTRY_ENV = "OC_SNAPSHOT_BUILD_PID"
 
 
 class SnapshotReentry(RuntimeError):
-    """Raised when a snapshot build's own subprocess tries to build a snapshot again."""
+    """在一次 snapshot 构建的子进程里又去构建 snapshot。"""
 
 
 def _now():
@@ -67,12 +58,10 @@ def _now():
 
 
 def probe(fn, *a, **kw):
-    """Runs a read-only probe, never raising. Returns (payload_or_None, meta).
+    """跑一个只读探头,**永不抛**。返回 `(payload_or_None, meta)`。
 
-    The shape deliberately matches the underlying per-probe fault
-    tolerance used elsewhere: a failure there fills in an error marker
-    rather than raising as a whole; a failure here fills in ok:false. The
-    same philosophy.
+    形状刻意与底层 `sweep()` 的逐探头容错一致——那边失败填 `__error__` 而不让整体抛,
+    这边失败填 `ok:false`。同一个哲学。
     """
     t = _now()
     try:
@@ -88,12 +77,9 @@ EMPTY_FOCUS = {"main_thread": "", "week_top": [], "not_doing": []}
 
 
 def _attn_of(table, slug):
-    """A project's ownership keys (a single area plus multiple goals). Adds no
-key at all when the declaration layer is unreachable.
+    """项目的归属键(area 单值 + goals 多值)。声明层拿不到就一个键都不加。
 
-    Never fills in an empty value: area being null and this source being
-    unreachable are two different things to the frontend, and must not be
-    conflated.
+    **不补空值**:`area: null` 与"这个源没接上"在前端是两件事,别混。
     """
     row = (table or {}).get(slug)
     if not row:
@@ -106,12 +92,10 @@ key at all when the declaration layer is unreachable.
 
 def build(board=None, since_event_id=0, generator="brain-projection", applied_intents=None,
           principal=None):
-    """Produces a complete snapshot. No single source failing ever makes this
-function raise.
+    """产出一份完整快照。**任何单源失败都不会让本函数抛。**
 
-    The one exception: detecting cross-process reentry raises
-    SnapshotReentry immediately - that isn't "a source went down," it's a
-    broken call topology, and it must fail loudly rather than degrade silently.
+    例外:检测到跨进程再入时立即抛 `SnapshotReentry` —— 那不是"某个源挂了",
+    是调用拓扑错了,必须大声报而不是静默降级。
     """
     owner, mine = os.environ.get(_REENTRY_ENV), str(os.getpid())
     if owner and owner != mine:
@@ -126,21 +110,20 @@ function raise.
             os.environ.pop(_REENTRY_ENV, None)
 
 
-# decision_queue's severity input axis, matching the same impact/urgency
-# weighting the cockpit uses, compressed into three tiers
+# decision_queue 的 severity 输入轴(2026-08-12,接续 ADR 0112 的已知缺口)。
+# 与座舱 `workItemPriority(labels) = impact*4 + urgency` 同一套权重
+# (cockpit/web/src/work-item-labels.ts 的 IMPACT_RANK/URGENCY_RANK),压成三档。
 _IMPACT_RANK = {"critical": 4, "high": 3, "medium": 2, "low": 1, "negligible": 0}
 _URGENCY_RANK = {"immediate": 3, "soon": 2, "normal": 1, "whenever": 0}
 
 
 def _severity_lookup(raw_workitems):
-    """Converts raw_workitems, already fetched once for this snapshot, into a
-severity_of(board) -> str callback.
+    """`raw_workitems`(已经在本次快照里取过一遍)→ `severity_of(board) -> str`。
 
-    Never opens a second WorkItem store scan - the same data already read
-    for the snapshot's own workitems section is simply read again from
-    memory here. The board projection layer keeps its constructive-
-    allowlist, zero-cross-domain-dependency rule intact; the lookup step
-    stays in this layer, where the data already lives.
+    ★ 不另开一趟 WorkItem store 扫描 —— `A_workitems.read()` 这一份数据本来就要进
+    快照的 `workitems` 段,这里只是多读它一遍内存里已有的结果。看板投影层
+    (`egress.decision_queue`)保持"构造式白名单、零跨域依赖"不变,查表这一步
+    留在有数据的这一层做。
     """
     table = {}
     for item in raw_workitems or []:
@@ -152,8 +135,7 @@ severity_of(board) -> str callback.
         impact = _IMPACT_RANK.get(labels.get("impact"))
         urgency = _URGENCY_RANK.get(labels.get("urgency"))
         if impact is None or urgency is None:
-            continue          # unlabeled work: unresolvable, decision_queue
-            # falls back to its own default tier
+            continue          # 没分级的活:查不出,decision_queue 落它自己的默认档
         score = impact * 4 + urgency
         severity = "high" if score >= 12 else "medium" if score >= 6 else "low"
         table[board_ref[len("kanban://"):]] = severity
@@ -164,8 +146,7 @@ severity_of(board) -> str callback.
 
 
 def _owner_of_ref(ref):
-    """Extracts x from a principal or agent reference; any other shape
-returns an empty string (unresolvable)."""
+    """`principal://x` / `agent://x` → `x`;别的形状 → `""`(判不出)。"""
     text = str(ref or "")
     for scheme in ("principal://", "agent://"):
         if text.startswith(scheme):
@@ -174,14 +155,11 @@ returns an empty string (unresolvable)."""
 
 
 def _visibility(principal):
-    """Returns a can_see(board) -> bool function, cached, since one snapshot
-asks about the same board dozens of times.
+    """返回 `can_see(board) -> bool`,并**带一层缓存**(一次快照要问几十次同样的板)。
 
-    Returns None when upstream is unreachable, meaning visibility is
-    unresolvable. The caller chooses not to filter in that case - better
-    to leave things uncut than let one import failure blank a person's
-    entire board, which would look like "all my work is gone," the
-    scariest and hardest kind of failure to trace back.
+    上游不可达时返回 `None` = **判不出可见性**。调用方据此选择不过滤 ——
+    宁可不裁,也不要因为一次 import 失败就把人的整块看板变空
+    (那会表现成"我的活全没了",是最吓人也最难反查的一种失败)。
     """
     if not principal:
         return None
@@ -197,39 +175,33 @@ asks about the same board dozens of times.
         if key not in cache:
             try:
                 cache[key] = bool(DISPATCH.can_see(key, principal))
-            except Exception:  # noqa: BLE001 — a board that can't be judged is
-            # treated as visible, never swallowing the whole set
+            except Exception:  # noqa: BLE001 —— 单块板判不了就当可见,别整片吞掉
                 cache[key] = True
         return cache[key]
     return can_see
 
 
 def _scope_to_principal(snap, principal):
-    """Scopes runtime resources down to this principal; declaration-period ones
-are never touched.
+    """把**运行期**资源裁到这个 principal 名下。声明期的一律不动。
 
-    The partitioning rule is copied verbatim from the standing project
-    convention: declaration-period data is unpartitioned (projects, areas,
-    goals, team, infra, health, notebook); runtime data belongs to a
-    person (WorkItem, Card, Run, pending items, cron).
+    分区规则一个字不改地照搬 CLAUDE.md / ADR 0091 §2:
 
-    The visibility criterion reuses the same function the dispatch layer
-    uses - the same rule a hand's own commands go through: a work-item
-    board scopes by owner, a project board scopes by its declared members
-    (undeclared means unpartitioned, so visible). Writing a second
-    criterion here would produce the hardest kind of inconsistency to
-    debug - a hand can claim it but the cockpit can't see it.
+        声明期的不分区(projects / areas / goals / team / infra / health / notebook)
+        运行期的归人(WorkItem / Card / Run / 待人项 / cron)
+
+    **可见性判据复用 `workitem_dispatch.can_see`** —— 与 `work_next` / `work_pending`
+    走的是同一条规则:`wi_*` 活板按 owner,项目板按声明的 `members`(没声明就是没分区 → 可见)。
+    在这里另写一份判据,就会出现「手领得到但座舱看不见」这种最难查的不一致。
     """
     can_see = _visibility(principal)
     if can_see is None:
-        return snap                      # no identity or unresolvable — no scoping applied
+        return snap                      # 无身份 / 判不出 → 不裁(见 `_visibility`)
 
     who = str(principal)
     if isinstance(snap.get("workitems"), list):
         snap["workitems"] = [w for w in snap["workitems"]
                              if _owner_of_ref(w.get("created_by_ref")) == who]
-    # the four board-dimension fields: an invisible board means the whole
-    # entry is excluded — all four carry a board, one shared criterion
+    # 板维度的四块:板不可见 → 整块不出。它们都带 board,判据统一。
     if isinstance(snap.get("boards"), dict):
         snap["boards"] = {k: v for k, v in snap["boards"].items() if can_see(k)}
     for key in ("boards_detail", "board_graphs", "runs", "pending"):
@@ -237,8 +209,7 @@ are never touched.
             snap[key] = [x for x in snap[key] if can_see(x.get("board"))]
     if isinstance(snap.get("decision_queue"), list):
         snap["decision_queue"] = [d for d in snap["decision_queue"] if can_see(d.get("board"))]
-    # work_pipeline is a single-board summary — an invisible board clears
-    # it entirely, never leaving a partial count
+    # `work_pipeline` 是单板摘要 —— 那块板看不见就整块清空(不留半截计数)。
     pipe = snap.get("work_pipeline")
     if isinstance(pipe, dict) and pipe.get("board") and not can_see(pipe["board"]):
         snap["work_pipeline"] = dict(EMPTY_PIPELINE)
@@ -247,40 +218,30 @@ are never touched.
 
 def _build(board=None, since_event_id=0, generator="brain-projection", applied_intents=None,
            principal=None):
-    """principal decides who this snapshot is for, and it now genuinely
-filters.
+    """`principal` = 这份快照给**谁**看。**它现在真的过滤**(见 `_scope_to_principal`)。
 
-    This used to be a real vulnerability, born from two layers each
-    blaming the other for filtering. Before the fix, this function's own
-    comment claimed filtering happened at the presentation layer, while
-    that presentation-layer function had already been collapsed into an
-    identity function on the argument that the snapshot itself was
-    already scoped by principal on this side.
+    ## 这里曾经有一个两层互相甩锅的洞(2026-08-06 修)
 
-    Both comments pointed at the other layer as the one doing the
-    filtering, and neither actually filtered. The result: the public
-    cockpit returned every WorkItem, card, and record to any
-    authenticated user - a non-founder could see all of the founder's own
-    work, a direct violation of the rule that a runtime resource always
-    has exactly one owner, and that ownership is never shared.
+    改造前本函数的注释写着「★ 它**不做过滤**……过滤放在呈现层」,而呈现层那一份
+    (`panel/src/principal.ts::scopeCockpit`)已被 ADR 0091 W3 删成恒等函数,
+    删它的论据恰恰是「**大脑侧快照本来就按 principal 裁**」(ADR 0091 §6.4.1)。
 
-    The fix follows that same rule's own spirit: one truth keeps one
-    implementation. Filtering was pulled back into this single layer, and
-    reuses the exact rule the execution surface already uses, rather than
-    writing a second criterion.
+    **两处注释互相指认对方在过滤,实际两处都不过滤。** 后果是公网座舱对任何已认证用户
+    返回全部 WorkItem / 卡 / 记录 —— partner 能看到创始人的全部活,
+    直接违反 0091 §2「运行期恒有唯一 owner」与 CLAUDE.md 的
+    「一个资源恰好一个 owner,所有权永不共享」。
 
-    principal=None (private-side local stdio, single user) applies no
-    filtering, unchanged from before.
+    修法按 0091 的主旨:**同一份真相不留第二份实现** —— 过滤收回取数层这一处,
+    并复用执行面已经在用的同一条规则(`workitem_dispatch.can_see`),不另写判据。
+
+    `principal=None`(私域本地 stdio / 单用户)→ 不过滤,一切照旧。
     """
     sources = {}
 
     digest, sources["kanban"] = probe(A_kanban.digest, board=board, since_event_id=since_event_id)
-    # the inbox must span every board. The digest is single-board, meant
-    # for per-turn model injection, and after each work item got its own
-    # board, deriving the decision queue from it alone meant only the
-    # project's own board was ever seen — a blocked card on any other
-    # board could never reach the inbox. Every other source in this same
-    # snapshot already scans across all boards
+    # ★ 收件箱必须**跨板**(2026-08-06)。`digest` 是单板的(给大脑每轮注入用),
+    #   ADR 0087 一活一板之后,拿它派生 decision_queue = 只看得见项目板 =
+    #   **手 blocked 的卡永远进不了收件箱**。同一份快照里其余源早就是全板扫的。
     blocked_all, sources["blocked"] = probe(A_kanban.blocked)
     pending_all, sources["pending"] = probe(A_kanban.pending)
     all_boards, sources["boards"] = probe(A_kanban.boards)
@@ -292,10 +253,8 @@ filters.
     usage_doc, sources["usage"] = probe(A_usage.read)
     comps, sources["health"] = probe(A_health.components)
     infra_buckets, sources["infra"] = probe(A_infra.buckets)
-    # structural findings are probed independently: they only read
-    # declarations and need no health-check run, so this still comes back
-    # even when buckets itself raises for lack of one — exactly when it
-    # most needs to be visible, not less
+    # 结构性问题**单独探**:它只看声明、不需要体检落盘,所以体检没跑过时
+    # `buckets` 会抛而它照样出得来 —— 那时候它更该被看见,不是更不该。
     infra_findings, _ = probe(A_infra.findings)
     projects, sources["projects"] = probe(A_projects.index)
     areas, sources["areas"] = probe(A_projects.areas)
@@ -307,6 +266,7 @@ filters.
     nb, sources["notebook"] = probe(A_notebook.index)
     resources, sources["resources"] = probe(A_resources.index)
     foc, sources["focus"] = probe(A_focus.read)
+    runner_nodes, sources["runners"] = probe(A_runners.nodes, principal=principal)
 
     snap = {
         "schema_version": SCHEMA_VERSION,
@@ -315,18 +275,14 @@ filters.
         "applied_intents": list(applied_intents or []),
         "sources": sources,
 
-        # the top line, the one field with no system source — unreadable
-        # means an empty state, and the frontend must never fake data to fill it
+        # 顶条:唯一无系统源的一块;读不到就是空态,前端不许拿假数据占位
         "focus": foc or EMPTY_FOCUS,
 
-        # the highest-value field: a deterministic derivation of blocked
-        # cards, spanning every board (see above). When the source is
-        # unreachable, this falls back to the single-board digest — a
-        # fallback, not the norm, but still better than blanking the whole
-        # field. Severity is wired to WorkItem impact/urgency; when
-        # raw_workitems can't be read, the lookup returns an empty table
-        # and decision_queue falls back to its own default tier — the
-        # fallback path is identical to before this change
+        # 最高价值块:blocked 卡确定性派生。**跨全部活板**(见上)。
+        # 源不可达时退回单板 digest —— 退回是兜底不是常态,总比整块空掉好。
+        # severity 接 WorkItem 的 impact/urgency(2026-08-12,见 `_severity_lookup`);
+        # `raw_workitems` 读不到时 `_severity_lookup(None)` 给一张空表,`decision_queue`
+        # 自己会退到 `_DEFAULT_SEVERITY` —— 兜底路径与本改动前逐字一致。
         "decision_queue": W.decision_queue(
             blocked_all if blocked_all is not None else digest,
             severity_of=_severity_lookup(raw_workitems),
@@ -334,97 +290,72 @@ filters.
 
         "work_pipeline": W.pipeline(digest) if digest else dict(EMPTY_PIPELINE),
 
-        # per-board state: work_pipeline is a single board's snapshot, so
-        # only the one project that happens to match pipeline.board got a
-        # real number, and every other project got zero — indistinguishable
-        # in type from "unknown." This gives every board, and the
-        # projection side reads whichever board matches its own project.
-        # Unreachable is None, never an empty dict — an empty dict means
-        # "checked, genuinely no boards," a different thing from "couldn't
-        # check." Downstream consumers rely on that distinction to decide
-        # between zero and null
+        # 每板状态(ADR 0065 裁决 A · brief B5):work_pipeline 是**单块板**的快照,
+        # 于是只有恰好等于 pipeline.board 的那个项目拿得到真数,其余全是 0 ——
+        # 而 0 与"不知道"在类型上分不开。boards 给出全部板,投影侧按项目自己的 board 取。
+        # ★ 不可达时是 **None 不是 {}**:空字典 = "查过了一块板都没有",与"查不了"是两回事;
+        #   下游(checkup 的 S3 / 面板的 toProjectCard)靠这个区别决定是给 0 还是给 null。
         "boards": W.boards(all_boards),
 
         "cost": W.cost(usage_doc["results"]) if usage_doc else {},
         "health": {"components": comps or [], "summary": A_health.summary(comps or [])},
 
-        # the capacity view: same underlying source as health, a different
-        # projection — that one organizes by layer for the health checker,
-        # this one by category and domain for the infra channel. Two
-        # organizations, never merged. findings means a declaration is
-        # sick (edit the YAML); buckets health means a service is sick
-        # (restart it) — the fix locations are entirely different, so they
-        # stay side by side rather than mixed together
+        # 产能视角(ADR 0068):与 health 同源不同投影 —— 那边按 layer 给 doctor,这边按
+        # category×domain 给 cockpit 基建频道。双组织,永不合并。
+        # `findings` = 声明有病(去改 YAML);`buckets[].health` = 服务有病(去重启)。
+        # 两类修的地方完全不同,故并列而不混。
         "infra": {"buckets": infra_buckets or {}, "findings": infra_findings or []},
 
-        # per-project dimension: only an identity index leaves, never a
-        # body or a private-side path. area (single-valued ownership) and
-        # goal references (many-to-many) are merged in from the
-        # declaration layer's own derived view — the registry is a
-        # materialization layer and should never know which area a
-        # project belongs to or which goals it serves; that's a
-        # declaration, kept in its own layer
+        # per-project 维度(PLAN §7 未决 5):只出身份索引,不出正文/私域路径
+        # area(单值归属,ADR 0076)与 goals 引用(多对多,ADR 0073)从声明层的派生视图
+        # 合进来 —— registry 是物化层,不该也不会知道"这个项目归哪个领域/服务哪些目标"
+        # (那是声明,ADR 0069 三层分离)。
         "projects": [{**p, **_attn_of(proj_attn, p.get("slug"))}
                      for p in (projects or [])],
         "learning": {"memory": mem or [], "notebook": nb or [], "resources": resources or []},
-        # team is an object domain: a complete source needs both the shallow
-        # roster and the resource portal. When the portal is missing, the
-        # source is marked down rather than faking a usable object view
-        # with a role count
+        # Team 是对象域:完整源必须同时有浅层 roster 与资源门户。portal 缺失时源标红,
+        # 不再用角色计数冒充一个可用的对象视图。
         "team": team_view or {"roster": []},
 
-        # a standing ruling: with no underlying source of truth, this stays a
-        # permanent empty placeholder until one exists. Not a bug, a constitution.
+        # 裁决 A:底层无真相源 → 恒为空占位,等底层长出来。这不是 bug,是宪法。
         "opportunity": [],
     }
-    # an active run is a read-only projection of a backlog card plus a
-    # runtime-database lease/event. A source failure omits the key,
-    # never faked with [] standing in for "no runs"
+    if runner_nodes is not None:
+        snap["runners"] = W.runner_nodes(runner_nodes)
+    # 活跃 Run 是 Backlog Card + `work.runtime-db` lease/event 的只读投影。
+    # 源失败时省略键,不拿 [] 冒充“没有运行”。
     if active_runs is not None:
         snap["runs"] = W.runs(active_runs)
-    # the card execution subgraph: metadata-only, body via an on-demand
-    # endpoint. Same rule on source failure — key omitted. [] means
-    # "checked, genuinely no graphs" (frontend renders an empty state);
-    # absent means "couldn't check" (frontend renders a source failure)
+    # Card 执行子图(ADR 0083):metadata-only,正文走按需端点。同样是源失败省略键 ——
+    # [] = “查过了一张图都没有”(前端渲染空态),缺席 = “查不了”(前端渲染源故障)。
     if board_graphs is not None:
         snap["board_graphs"] = W.card_graphs(board_graphs)
-    # the six-column board sits alongside work_pipeline (a single-board,
-    # three-column summary for model injection) rather than replacing it —
-    # that one is a summary, this is the board a person actually acts on;
-    # without the triage/todo columns, "untriaged" and "ready" become
-    # indistinguishable
+    # 六列看板(ADR 0083):与 `work_pipeline`(单板三栏摘要,给大脑注入用)**并列不合并** ——
+    # 那个是摘要,这个是人要操作的板;少了 triage/todo 两列就分不出「未分诊」与「已就绪」。
     if boards_detail is not None:
         snap["boards_detail"] = W.boards_detail(boards_detail)
-    # scheduled jobs: read-only. prompt/script bodies are constructively
-    # blocked at egress, an otherwise uncontrolled surface
+    # 定时任务:只读。prompt/script 正文在 egress 被构造式挡下(ADR 0082 §4 不可控面)。
     if cron_jobs is not None:
         snap["cron"] = W.cron_jobs(cron_jobs)
     if raw_workitems is not None:
         snap["workitems"] = W.workitems(raw_workitems)
-    # pending items (human-in-the-loop). A source failure omits the key,
-    # never faked with [] standing in for "nothing needs you" — the worst
-    # kind of lie this could tell
+    # 待人项(HITL)。源失败省略键,不拿 [] 冒充"没有要你处理的" —— 那是最坏的一种谎。
     if pending_all is not None:
         snap["pending"] = W.pending(pending_all)
-    # records is a metadata-only, authoritative index. A source failure
-    # omits the key, never faked with [] standing in for "confirmed no history"
+    # Records 是 metadata-only 权威索引。源失败时省略键,不拿 [] 冒充“确认没有历史”。
     if records is not None:
         snap["records"] = W.records(records)
-    # the area layer and the goal layer. Unreachable omits the key
-    # entirely, never []: absent means this layer isn't wired up yet (the
-    # cockpit degrades gracefully); an empty array means you genuinely set
-    # none, and that's worth reporting
+    # 领域层(ADR 0076)与目标层(ADR 0073)。★ 拿不到就**不出这个键**(不是 [])——
+    # 缺席 = 该层尚未落地(座舱降级);空数组 = 你一个都没设(那是要报的)。
     if areas is not None:
         snap["areas"] = areas
     if goals is not None:
         snap["goals"] = goals
     _scope_to_principal(snap, principal)
     if usage_doc:
-        # these three keys are added after the allowlist, the same treatment
-        # as the probe results — all numeric or boolean, no string ever
-        # leaves. Usage is collected by cron, not real time, so its
-        # freshness must travel with the data, or the panel would mistake
-        # last collection cycle's cost for right-now's cost
+        # 这三个键在白名单**之后**加,与 `_probes` 同法。都是数值/布尔,不带任何字符串出境。
+        # `_collected_at`/`_stale`:用量是 cron 采的,不是实时的 —— 新鲜度必须随数据一起走,
+        # 否则面板会把"上次采集周期的花费"当成"现在的花费"(见 adapters/usage 的立场)。
         snap["cost"]["_probes"] = A_usage.probe_status(usage_doc["results"])
         snap["cost"]["_collected_at"] = usage_doc["at"]
         snap["cost"]["_stale"] = usage_doc["stale"]
@@ -432,8 +363,7 @@ filters.
 
 
 def selftest():
-    """Even on a bare host with nothing running, this must pass entirely green
-— exactly the acceptance test for availability never multiplying."""
+    """裸 host 上也必须全绿——这正是"可用性不做乘法"的验收。"""
     ok, fail = 0, []
 
     def chk(name, cond):
@@ -446,30 +376,24 @@ def selftest():
     snap = build()
     chk("build 不抛", isinstance(snap, dict))
     chk("schema_version", snap["schema_version"] == SCHEMA_VERSION)
-    # the source list is hardcoded into this assertion specifically to make
-    # "added a source but never thought through its degraded semantics" a
-    # failing test. Adding a source requires updating this and confirming:
-    # on that source's failure, is the top-level key absent, None, or an
-    # empty container? The three mean different things — for boards, None
-    # means unreachable and {} means genuinely no boards; for areas/goals,
-    # absent means the layer isn't wired up (the cockpit degrades) and []
-    # means you set none (worth reporting). blocked and pending were added
-    # later: blocked failing falls decision_queue back to the single-board
-    # digest, a fallback not the norm; pending failing leaves the
-    # top-level key absent, never [], since [] would mean "checked,
-    # nothing needs you," the worst kind of lie
+    # 源清单写死在断言里,是为了让"加了一个源却忘了想清楚它的降级语义"这件事变红。
+    # 加源时**必须**同步改这里,并顺手确认:该源失败时顶层那个键是缺席、None、还是空容器?
+    # (三者语义不同 —— boards: None=查不了 / {}=一块板都没有;
+    #   areas/goals: 缺席=该层未落地(座舱降级)/ []=你一个都没设(那是要报的))
+    # 2026-08-06:+blocked(收件箱跨板的源)+pending(待人项)。
+    # 两者的降级语义:blocked 失败 → decision_queue 退回单板 digest(兜底,不是常态);
+    # pending 失败 → 顶层 `pending` **缺席**(不是 []),因为 [] = "查过了没有要你处理的",
+    # 而那是最坏的一种谎。
     expected = {"kanban", "blocked", "pending", "boards", "boards_detail", "runs",
                 "board_graphs", "workitems",
                 "records", "cron", "usage", "health", "infra", "projects", "areas", "goals",
-                "team", "memory", "notebook", "resources", "focus"}
-    # boards_detail and cron were added later, and this assertion wasn't
-    # updated at the time — exactly the failure the discipline above
-    # exists to catch. Fixed by thinking through degraded semantics for
-    # both, and both take absent: boards_detail failing leaves the
-    # top-level key absent, cron failing does the same. Both mean "this
-    # layer couldn't be checked" rather than "this layer is empty," the
-    # same meaning as boards:None — deliberately different from areas/
-    # goals's [] meaning "you set none," which is worth reporting while this isn't
+                "team", "memory", "notebook", "resources", "focus", "runners"}
+    # boards_detail 与 cron 是后加的源,当时漏了同步本断言(正是上面那条纪律要防的事)。
+    # 补上时按纪律逐个想过降级语义,两者都取**缺席**:
+    #   boards_detail 失败 → 顶层 `boards_detail` 缺席(:185 `is not None` 守着)
+    #   cron 失败          → 顶层 `cron` 缺席(:188 同款守卫)
+    # 都是「这一层查不了」而非「这一层是空的」,与 boards:None 同义;
+    # 与 areas/goals 的 `[]`=你一个都没设 刻意不同 —— 后者要报,前者不要。
     chk(f"{len(expected)} 个源都有 ok 标记", set(snap["sources"]) == expected
         and all("ok" in v for v in snap["sources"].values()))
     chk("deprecated tasks 兼容字段已删除", "tasks" not in snap and "tasks" not in snap["sources"])
@@ -478,8 +402,7 @@ def selftest():
         ("focus", "decision_queue", "work_pipeline", "cost", "health", "infra", "projects",
          "learning", "team")))
 
-    # the allowlist: a constructive guarantee — feed it dirty data and an
-    # extra field still can't get out
+    # 白名单:构造性保证——喂脏数据进去,多余字段出不来
     dirty = {"board": "b", "cursor": 1, "ready": [], "running": [], "blocked": [
         {"id": 1, "title": "t", "assignee": "a", "status": "blocked",
          "secret": "SHOULD-NOT-LEAK", "body": "正文不许出"}],
@@ -573,13 +496,10 @@ def selftest():
     chk("队列条目守四字段契约",
         all(k in dq[0] for k in ("summary", "evidence_ref", "action_ref", "guide")))
 
-    # ownership scoping — the fix for the double-blame filtering
-    # vulnerability described above.
+    # ── 归属裁剪(2026-08-06 修的那个「两层互相甩锅」的洞)────────────────────────
     #
-    # this must be a behavioral assertion: before the fix, each of two
-    # layers' comments claimed the other was filtering, and reading either
-    # comment alone would never reveal that — only feeding in a snapshot
-    # mixing two people's data would
+    # 必须是**行为断言**:改造前两处注释各自声称对方在过滤,而两处都没有 —— 只读注释
+    # 是看不出来的,只有喂一份混着两个人的快照进去才看得出来。
     def _scoped(principal, allow):
         snap_in = {
             "workitems": [{"id": "a", "created_by_ref": "principal://alice"},
@@ -593,7 +513,7 @@ def selftest():
             "boards_detail": [{"board": "wi_a"}, {"board": "wi_b"}],
             "board_graphs": [{"board": "wi_a"}, {"board": "wi_b"}],
             "work_pipeline": {"board": "wi_b", "ready": [1]},
-            # the three declaration-period fields: must never be scoped
+            # 声明期的三块:**绝不许被裁**
             "projects": [{"slug": "p"}], "goals": [{"slug": "g"}], "team": {"roster": [1]},
         }
         orig = globals()["_visibility"]
@@ -628,27 +548,23 @@ def selftest():
     chk("无 principal(私域本地)→ 不裁",
         _scope_to_principal({"workitems": [{"id": "a"}]}, None)["workitems"])
 
-    # error strings leave too: a host's absolute path is topology, not
-    # state, and must never leak through a source's error field
+    # 错误串也要出境:宿主绝对路径是拓扑不是状态,不能随 sources[].error 泄漏
     posix = W.error_text("FileNotFoundError: 记忆根不存在:/home/alice/oc/hermes-home/memories")
     win = W.error_text("FileNotFoundError: notebook 不存在:C:\\Users\\bob\\kexing_work\\one-creator\\notebook")
     chk("错误串抹掉 posix 绝对路径", "/home/alice" not in posix and "hermes-home/memories" in posix)
     chk("错误串抹掉 windows 绝对路径", "bob" not in win and "notebook" in win)
     chk("错误串保留诊断信息", "FileNotFoundError" in posix)
 
-    # request-path discipline — a behavioral assertion, not a code read.
+    # ── 请求路径纪律(2026-07-27)——**行为断言,不是读代码** ────────────────────────
     #
-    # two invariants, both verified by stubbing: building a snapshot must
-    # never probe the system (health-check runs like docker ps/exec or git
-    # log carry operational cost that, pressed onto a page request, is the
-    # same ground the fork bomb incident grew from); and building a
-    # snapshot must never have a side effect (a usage sweep advances a
-    # last-seen cursor, so opening the panel would race the accounting
-    # cron for the same increment and undercount it).
+    # 两条不变式,都用打桩验:
+    #   1. 构建快照**不许探测**(doctor.run_check = docker ps / docker exec / git log)。
+    #      那是运维探针的成本,压在页面请求上就是 2026-07-27 fork bomb 的同一片土壤。
+    #   2. 构建快照**不许有副作用**(usage 的 sweep 会推进 last-seen 游标 →
+    #      面板一开就跟记账 cron 抢增量,账本少记)。
     #
-    # stubbing is used rather than scanning source text for those calls,
-    # since an indirect call slips past a text scan but not a stub — and
-    # both of these are reached only through several layers of indirection
+    # 为什么打桩而不是扫代码里有没有那几个字符串:间接调用绕得过文本扫描,绕不过打桩。
+    # 而这两条恰恰都是**经好几层间接**才踩到的(snapshot → infra → infra_view → doctor)。
     probed, swept = [], []
     _repo.ensure_infra_ops()
     _repo.ensure_usage()
@@ -664,10 +580,10 @@ def selftest():
     chk(f"构建快照不跑 doctor 探测(实际 {len(probed)} 次)", not probed)
     chk(f"构建快照不推进 usage 游标(实际 {len(swept)} 次)", not swept)
 
-    # each adapter's own contract test — only runs once wired in here.
-    # One of these once called a function that had already been removed,
-    # undetected because nothing ever invoked it. A contract test that
-    # never runs is worse than none at all — it gives false confidence
+    # 各适配器的契约测试 —— 接进来才会跑。
+    # ★ 2026-07-27:此前 `adapters/health.selftest` 调的是一个**已经被删掉的函数**,
+    #   因为它从来没有被任何入口调用过,所以坏了也没人知道。
+    #   **不会跑的契约测试比没有更差:它给的是假信心。**
     for name, mod in (("health", A_health), ("infra", A_infra), ("usage", A_usage), ("team", A_team)):
         try:
             chk(f"adapters/{name} 契约测试", mod.selftest() is True)
@@ -680,21 +596,19 @@ def selftest():
     return not fail
 
 
-# CLI, folded in from a since-removed module.
+# ── CLI(2026-07-28:从已删的 `dumper/dump.py` 并进来)──────────────────────────
 #
-# that module was originally the entry point for "read the source of
-# truth, write it to a file, push it to the bus." The bus was fully
-# retired, leaving the push half dead code; only the selftest and dry-run
-# local diagnostic entry points were still alive, so they were folded into
-# the builder itself. The name was corrected too — this was never a dump,
-# it's a projection.
+# `dump.py` 原本是「读真相源 → 写 brain/latest.json → 覆盖式推 bus」的 M1a 入口。
+# bus 已于 2026-07-26 完全退出(ADR 0072 §7),推送那半边成了死码;
+# 活着的只有 `--selftest` 与 `--dry-run` 两个本机诊断入口,故并进构建器自身。
+# 名字也一起纠正:它从来不是 "dump",是**投影**。
 #
-#   python3 brain-mcp/app/snapshot.py --selftest    # self-check
-#   python3 brain-mcp/app/snapshot.py --dry-run     # print the snapshot (works on a bare host too)
+#   python3 brain-mcp/app/snapshot.py --selftest    # 自检
+#   python3 brain-mcp/app/snapshot.py --dry-run     # 打印快照(裸 host 也能跑)
 #
-# this module having a __main__ means running it bare builds a snapshot.
-# The fork-bomb entrypoint registry must include this file's path, or the
-# defense built after that incident has a blind spot on this path
+# ⚠️ 本模块有了 `__main__` = 「裸跑会建 snapshot」的入口。
+#    `infra/infra-ops/doctor.py::SNAPSHOT_ENTRYPOINTS` 必须收录本文件路径,
+#    否则 2026-07-27 那条 fork bomb 的防线对新路径失效。
 def main(argv=None):
     import argparse
     import json

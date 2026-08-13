@@ -1,10 +1,10 @@
 {
   "cockpit_revision": "sha256:e53ddc1a07b012900890e3c8bc41dd2b9114a830aaa8085b0c59b34f1bc8c53b",
   "counts": {
-    "brain_tools": 116,
+    "brain_tools": 124,
     "cockpit_nav_keys": 13,
     "commands": 10,
-    "current_design": 63,
+    "current_design": 67,
     "panel_routes": 18,
     "semantic_cards": 29
   },
@@ -50,7 +50,6 @@
       "kanban_block",
       "kanban_cancel",
       "kanban_card",
-      "kanban_comment",
       "kanban_complete",
       "kanban_reassign",
       "kanban_subgraph",
@@ -113,11 +112,20 @@
       "work_alive",
       "work_changes",
       "work_context",
+      "work_execution_checkpoint",
+      "work_execution_get",
+      "work_executions",
       "work_next",
       "work_pending",
+      "work_reflux_start",
+      "work_renew",
       "work_report",
       "work_respond",
+      "work_runner_heartbeat",
+      "work_runner_kick",
+      "work_runner_nodes",
       "work_signal",
+      "work_workflow_start",
       "workitem_abandon",
       "workitem_accept",
       "workitem_cancel",
@@ -155,7 +163,9 @@
       "work"
     ],
     "current_design": [
+      "agent-relay.md",
       "ask-command.md",
+      "automation-runner.md",
       "brain-home.md",
       "brain-mcp-architecture.md",
       "capability-map.md",
@@ -164,12 +174,14 @@
       "citizen-object-model.md",
       "cockpit-bot.md",
       "cockpit-layout.md",
+      "cockpit-operations-hermes-backend.md",
       "command-surface.md",
       "concept-hierarchy.md",
       "content-intel.md",
       "context-layers.md",
       "context-plane.md",
       "control-plane.md",
+      "cron-runner-placement.md",
       "declaration-modules.md",
       "dify-integration.md",
       "domain-resource-protocol.md",
@@ -295,5 +307,5 @@
     ]
   },
   "schema_version": 1,
-  "source_revision": "sha256:843d399b4223cca8c86210d65fe333435604765ab3ffe9942abc7f42673b879f"
+  "source_revision": "sha256:5ab0e0557d9f601700db023a85c9b01c16bb55c65661d7e9b1ac090af81122ac"
 }

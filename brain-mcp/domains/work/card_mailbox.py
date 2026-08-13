@@ -243,6 +243,32 @@ def append_finding(project, unit, card_id, holder, run_id, text):
     return {"ok": True}
 
 
+def append_override_finding(project, unit, card_id, actor, text):
+    """把控制面的作废理由追加到 `FINDING`，不冒充一只持 lease 的手。
+
+    这是 `kanban_cancel` 唯一的越权写口：cancel 本来就是创始人接管动作，成功后租约
+    已释放，若仍要求旧 holder/run_id，作废理由将永远无法落盘。它只允许 append、
+    只写人侧可见的 FINDING，并带明确 actor；不能改 NOTES/INHERITED/ACCEPTANCE。
+    """
+    card = B.get_card(project, unit, card_id)
+    if not card:
+        return {"ok": False, "error": "卡不存在:%s" % card_id}
+    if str(card.get("status") or "").strip().lower() != "blocked":
+        return {"ok": False, "error": "控制面只可在 blocked Card 追加 HITL 答复"}
+    reason = str(text or "").strip().replace("\n", " ")
+    if not reason:
+        return {"ok": False, "error": "作废理由不能为空"}
+    who = str(actor or "unknown").strip().replace("\n", " ")
+    line = "- 【作废 · %s】%s" % (who, reason)
+    with B._WRITE_LOCK:
+        with open(card["path"], encoding="utf-8") as fh:
+            body = fh.read()
+        body = _append_section(body, "FINDING", line, audience="human", append_only=True)
+        _atomic_write(card["path"], body)
+    _emit_note(project, unit, card_id, who, "FINDING", reason)
+    return {"ok": True}
+
+
 def write_notes(project, unit, card_id, holder, run_id, text, append=True):
     """The NOTES edge — goes through the upstream CLI's own append flag,
     never edits the file directly.
@@ -259,6 +285,60 @@ def write_notes(project, unit, card_id, holder, run_id, text, append=True):
     if proc.returncode != 0:
         return {"ok": False, "error": (proc.stderr or proc.stdout)[-300:]}
     _emit_note(project, unit, card_id, holder, "NOTES", text)
+    return {"ok": True}
+
+
+def _board_parts(board):
+    project, sep, unit = str(board or "").partition("/")
+    if not sep or not project.strip() or not unit.strip():
+        raise ValueError("board 必须是 project/unit")
+    return project.strip(), unit.strip()
+
+
+def pending_rows(board, card_id):
+    """Return the whole NOTES edge in the row shape consumed by pending.parse.
+
+    A NOTES section can contain multiple fenced HITL entries, so it must stay a
+    single body.  Splitting it into lines destroys the JSON fences.
+    """
+    project, unit = _board_parts(board)
+    found = edges(project, unit, card_id)
+    if found is None:
+        return []
+    body = str(found.get("NOTES") or "")
+    return [{"id": None, "card": card_id, "author": None,
+             "body": body, "created_at": None}] if body else []
+
+
+def append_runner_notes(board, card_id, holder, run_id, text):
+    """Board-shaped wrapper for a lease-fenced Runner NOTES append."""
+    project, unit = _board_parts(board)
+    return write_notes(project, unit, card_id, holder, run_id, text, append=True)
+
+
+def append_control_notes(board, card_id, actor, text):
+    """Append a validated control-plane answer to NOTES after a Card is blocked.
+
+    A blocked Card no longer has a live worker lease, so a human answer cannot
+    pass ``write_notes``.  This is the narrow counterpart of
+    ``append_override_finding``: callers must authenticate the actor and
+    validate the pending request before invoking it.  It is not exposed as a
+    generic MCP comment or note mutation.
+    """
+    project, unit = _board_parts(board)
+    card = B.get_card(project, unit, card_id)
+    if not card:
+        return {"ok": False, "error": "卡不存在:%s" % card_id}
+    body = str(text or "").strip()
+    who = str(actor or "").strip()
+    if not body or not who:
+        return {"ok": False, "error": "actor 与正文不能为空"}
+    with B._WRITE_LOCK:
+        proc = B._cli(project, unit, ["task", "edit", str(card_id),
+                                      "--append-notes", body])
+    if proc.returncode != 0:
+        return {"ok": False, "error": (proc.stderr or proc.stdout)[-300:]}
+    _emit_note(project, unit, card_id, who, "NOTES", body)
     return {"ok": True}
 
 

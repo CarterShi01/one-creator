@@ -1,0 +1,36 @@
+name: notebook-synthesizer-weekly
+version: 1
+project_ref: project://notebook-manager
+description: 每周综合近期与跨库笔记，提炼主题、连接、正在成形的想法与下一步，只新增复盘笔记。
+coordinator_role: notebook-synthesizer
+
+trigger:
+  type: cron
+  expr: "0 20 * * 0"
+
+automation:
+  mode: mode-a
+  preferred_hand_refs: [hand://hermes-core]
+  allowed_hand_refs: [hand://hermes-core]
+
+success_criteria:
+  - 在当前 Notebook 项目工作区的 daily/ 新增本周综合复盘
+  - 复盘包含主题、跨笔记连接、成形想法及下一步、未决线头
+  - 没有改写或删除任何既有笔记
+
+constraints:
+  - 只在 Runner 提供的当前 Notebook 项目 worktree 内行动
+  - 给方向但不替创始人拍板，不对外发送
+
+defaults:
+  workspace: scratch
+
+tasks:
+  - id: synthesize
+    role: notebook-synthesizer
+    skills: [notebook-synthesis]
+    prompt: |
+      按 notebook-synthesis 手艺读取当前 Notebook 项目 worktree 的近期 daily/ 与跨库 knowledge/、growth/ 内容，
+      提炼本周主题、该连未连的关系、正在成形的想法及下一步探索、悬而未决的线头。
+      只新增 `daily/weekly-review-<当天 YYYY-MM-DD>.md`；严禁使用绝对 `/notebook` 路径绕过
+      worktree，严禁改写或删除已有笔记，不替创始人拍板，不写项目外文件，不发送外部消息。

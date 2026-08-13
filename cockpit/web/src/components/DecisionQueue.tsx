@@ -1,4 +1,4 @@
-import { useEffect } from "react";
+import { useCallback, useEffect } from "react";
 import { ArrowRight, Check, Clock, ListChecks, PenLine, Terminal } from "lucide-react";
 import { RefLink } from "./RefLink";
 import { SeverityTag } from "./SeverityStripe";
@@ -199,9 +199,15 @@ function QueueActions({
    * preview-then-confirm, and staleness handling all live in one place, and
    * duplicating that logic in the queue would inevitably drift from it.
    */
-  const go = canAct && boardAction
-    ? () => onOpenBoardCard!(boardAction.board, boardAction.cardId)
-    : goRef;
+  const actionBoard = boardAction?.board;
+  const actionCardId = boardAction?.cardId;
+  const go = useCallback(() => {
+    if (canAct && actionBoard && actionCardId) {
+      onOpenBoardCard!(actionBoard, actionCardId);
+      return;
+    }
+    goRef();
+  }, [actionBoard, actionCardId, canAct, goRef, onOpenBoardCard]);
 
   /**
    * Enter is the primary action, and it must go through the exact same
