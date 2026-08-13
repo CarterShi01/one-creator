@@ -184,8 +184,8 @@ check("审计行记下 principal", row and row["principal"] == "carter", row)
 row2 = AUDIT.record("/mcp", "POST",
                     headers={"X-OC-Face": "public", "X-OC-Principal": "../etc/passwd"},
                     client="100.64.0.9")
-check("审计行对非法 principal 记 (未声明) 而非原样(否则像是被接受了)",
-      row2 and row2["principal"] == "(未声明)", row2)
+check("审计行对非法 principal 记 (unclaimed) 而非原样(否则像是被接受了)",
+      row2 and row2["principal"] == "(unclaimed)", row2)
 
 try:
     os.unlink(os.environ["OC_AUDIT_LOG"])

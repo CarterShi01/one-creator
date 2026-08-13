@@ -4,8 +4,8 @@ surface — pure functions, no MCP framework involved.
 Source of truth: the same underlying cron jobs store the webui's own
 cron API reads and writes. OC and the webui are two peer-level
 consumers, with no dependency on each other — the cockpit never goes
-through the webui, calling the same module in-process instead, through
-an anti-corruption layer.
+through the webui, calling the same `hermes_native` module in-process
+instead, through an anti-corruption layer.
 
 ## Division of labor with the cron adapter (don't conflate the two)
 

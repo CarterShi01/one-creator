@@ -90,7 +90,7 @@ def main():
               mcp.tools["sample_tool"].__annotations__.get("task_id") is str)
         check("名字与 docstring 保留",
               mcp.tools["sample_tool"].__name__ == "sample_tool"
-              and "样本意图" in (mcp.tools["sample_tool"].__doc__ or ""))
+              and "Sample intent" in (mcp.tools["sample_tool"].__doc__ or ""))
 
         # -- 1. off by default --------------------------------------------------
         out = asyncio.run(mcp.tools["sample_tool"]("t_1"))

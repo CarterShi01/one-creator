@@ -46,20 +46,20 @@ def areas():
 
 
 def goals():
-    “””Goal declarations. Missing key is error (layer not live), not empty array (zero goals).”””
+    """Goal declarations. Missing key is error (layer not live), not empty array (zero goals)."""
     d = _gen()
     if d is None:
-        raise RuntimeError(f”{_GEN} missing: run gen-projects-view.py first”)
-    if “goals” not in d:
-        raise RuntimeError(“goals key missing from view: goal layer not yet live”)
+        raise RuntimeError(f"{_GEN} missing: run gen-projects-view.py first")
+    if "goals" not in d:
+        raise RuntimeError("goals key missing from view: goal layer not yet live")
     return [W.goal_record(g) for g in (d.get("goals") or [])]
 
 
 def project_attention():
-    “””Projects' attention chain membership: {slug: {area, goals}}.
+    """Projects' attention chain membership: {slug: {area, goals}}.
 
     Reads declarative layer, distinct from registry (physical materialization).
-    “””
+    """
     d = _gen() or {}
     return {p["slug"]: {"area": p.get("area") or None,
                         "goals": list(p.get("goals") or [])}

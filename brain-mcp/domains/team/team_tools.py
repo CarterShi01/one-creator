@@ -368,23 +368,12 @@ def role_hand(role):
     return h
 
 
-<<<<<<< HEAD
-def external_executor(role):
-    """Maps a role to the hand that needs external pulling, if any.
-
-    That provider is explicitly started as a resident run by a gateway,
-    scheduler, or external event, never pulling a card through the work
-    surface itself — which is exactly why this particular execution-
-    plane selector returns None for it. This reflects a lifecycle
-    difference only, never a difference in identity or business
-    authority.
-=======
 def role_placements(role):
-    """Role 的有序执行放置：原生 ``labels.hand`` + 显式 fallback。
+    """Ordered execution placements for a Role: native ``labels.hand`` plus explicit fallbacks.
 
-    原生层只从硬轴派生，避免在 ``execution`` 里复制第二份 truth。未知 Role、
-    陈旧 Hand 或非法重复由 Team validator 拦；运行期仍做去重并 fail closed。
->>>>>>> origin/master
+    The native layer derives from the hard axis alone, so ``execution`` never carries a
+    second copy of that truth. Unknown Roles, stale Hands and illegal duplicates are
+    caught by the Team validator; at runtime placements are de-duplicated and fail closed.
     """
     r = next((x for x in _load_roster() if x.get("name") == role), None)
     if not r:

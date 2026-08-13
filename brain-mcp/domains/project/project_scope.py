@@ -210,5 +210,5 @@ async def resolve(ctx=None, *, project=None, board=None, exists_check=None):
     if s:
         return {"board": s, "via": "roots"}
     # Error message teaches explicit project parameter (MCP-standard forward path, not deprecated roots).
-    return {"error": "Cannot determine project: pass explicit project=<name> parameter.
-Implicit fallback to global board would risk cross-project data leak."}
+    return {"error": "Cannot determine project: pass explicit project=<name> parameter. "
+                     "Implicit fallback to global board would risk cross-project data leak."}
