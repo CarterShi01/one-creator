@@ -1,17 +1,9 @@
-"""brain-mcp/kernel/boundary/audit.py — 跨域调用审计(ADR 0072 落地阶段 2)。
+"""Cross-domain audit logging for incoming requests.
 
-隧道打通之后,私域 brain-mcp 会收到**来自公网网关的调用**。ADR 0072 §五缓解清单第 4 条
-要求:记录每次调用的「工具/路径 + 透传的手身份 + 来源 IP」。
+Records: method, path, caller identity (X-OC-Hand header), face (X-OC-Face header), source IP.
+Headers must originate from the authenticated gateway; this module records facts only, it does not gate access.
 
-身份怎么来:MCP 协议层没有标准的 principal 传递位,故约定 **HTTP header**
-  `X-OC-Hand: <name>`   由公网 `gw` 在转发时按 token→hand 映射填入
-  `X-OC-Face: public`   标记这条来自公网面(私域本地调用没有这个头)
-
-网关**不能**自称身份免责:头是网关填的,但网关自身要过 tailnet ACL 才连得上,
-且这里把「来源 IP + 声称的身份」一起记 —— 对不上就是可查的异常。
-
-只做记录,不做拒绝。拒绝仍归 `kernel/boundary/persona.py` 的 surface 门(那是能力边界),
-本模块是**可观测性**,不是第二道门 —— 两者别混。
+See docs/design/cross-domain-audit.md.
 """
 import json
 import os
@@ -30,8 +22,7 @@ while _BRAIN != os.path.dirname(_BRAIN) and not os.path.isfile(os.path.join(_BRA
 
 HAND_HEADER = "x-oc-hand"
 FACE_HEADER = "x-oc-face"
-# 实施计划 W1:调用者身份。与 `x-oc-hand` 同一条纪律 —— **公网侧先剥后注**
-# (`cockpit/gateway/src/proxy.ts` 的 STRIP 集合),请求方伪造不了。
+# Principal header is stripped/re-injected by gateway; callers cannot forge it.
 PRINCIPAL_HEADER = "x-oc-principal"
 
 
@@ -51,29 +42,27 @@ def _clip(v, n=200):
 
 
 def _principal_of(headers_lower):
-    """从**已小写化**的头字典里取 principal,过形状闸。非法/缺失一律 None(= 匿名)。
+    """Extract principal from lowercase headers; returns None if invalid or absent.
 
-    fail-closed 是刻意的:头是外部可控输入。松一格 —— 比如接受任意字符串 ——
-    就等于给了一个冒充面,而它最终会被拿去解析目录名(W6)。
+    Fail-closed: headers are external input; schema strictness prevents impersonation.
     """
     import principal_ctx
     return principal_ctx.normalize(headers_lower.get(PRINCIPAL_HEADER))
 
 
 def record(path, method, headers=None, client=None, extra=None):
-    """追加一条审计。**永不抛** —— 审计失败不该带停真实调用。"""
+    """Append audit record. Never raises; audit failures must not interrupt requests."""
     try:
         h = {k.lower(): v for k, v in dict(headers or {}).items()}
         face = h.get(FACE_HEADER)
         if not face and not os.environ.get("OC_AUDIT_ALL"):
-            return None            # 私域本地调用不记(量大且无跨域风险);OC_AUDIT_ALL=1 全记
+            return None            # Skip local (non-cross-domain) calls unless OC_AUDIT_ALL=1.
         row = {
             "ts": time.strftime("%Y-%m-%dT%H:%M:%S"),
             "face": _clip(face, 20),
-            "hand": _clip(h.get(HAND_HEADER), 60) or "(未声明)",
-            # 实施计划 W1:记的是**过了形状闸之后**的值,不是原始头 ——
-            # 审计行里出现一个非法 principal 会让人以为系统接受了它。
-            "principal": _principal_of(h) or "(未声明)",
+            "hand": _clip(h.get(HAND_HEADER), 60) or "(unclaimed)",
+            # Record validated principal, not raw header value.
+            "principal": _principal_of(h) or "(unclaimed)",
             "client": _clip(client, 60),
             "method": _clip(method, 10),
             "path": _clip(path, 200),
@@ -85,27 +74,17 @@ def record(path, method, headers=None, client=None, extra=None):
         with open(p, "a", encoding="utf-8") as f:
             f.write(json.dumps(row, ensure_ascii=False) + "\n")
         return row
-    except Exception:              # noqa: BLE001  审计是旁路,任何失败都吞掉
+    except Exception:              # noqa: BLE001  Audit is off-path; never fail the request.
         return None
 
 
 def middleware(app):
-    """ASGI 中间件:一处看全部请求,**不必碰任何一个工具实现**。
+    """ASGI middleware: single point to audit all requests and inject caller identity.
 
-    挂在 FastMCP 的 http app 外层,`/mcp` 与 `/cockpit/*` 全覆盖。
+    Single-point injection ensures no tool-by-tool changes. Uses contextvars (not os.environ)
+    to prevent concurrent request identity bleed. Must reset in finally block.
 
-    做两件事(实施计划 W1 之后):
-      ① 审计 —— 原有职责,只记不拒;
-      ② **把调用者身份放进 contextvar** —— 这是整个用户维度的注入点。
-         选这里而不是逐个工具:一处覆盖全部路由,且工具实现零改动。
-
-    ⚠️ 用 `contextvars`,**不碰 `os.environ`**。env 是进程全局的,并发请求下
-    A 的身份会被 B 覆盖且不报错 —— 只是安静地把 A 的数据发给 B。
-    见 `gate/principal_ctx.py` 的 docstring。
-
-    ⚠️ `reset` 必须在 `finally` 里:上游抛异常时不 reset 会把身份泄进
-    同一 task 的后续代码。ASGI 里每个请求是独立 task,但 `copy_context` 的
-    继承关系让"泄漏"在某些服务器实现下是真的可能。
+    See docs/design/cross-domain-audit.md.
     """
     async def _mw(scope, receive, send):
         if scope.get("type") != "http":
@@ -118,9 +97,7 @@ def middleware(app):
 
         import principal_ctx
         token = principal_ctx.set_current(_principal_of(hdrs))
-        # ★ 同时带上"从哪道门进来"(ADR 0091)。无身份时两道门的正解相反:
-        #   本地/tailnet 无身份 → 进程级 principal 是对的;公网面无身份 → 必须匿名。
-        #   判据在 `gate/viewer.py`,这里只把事实带进上下文,与 principal 同一条 finally 复位。
+        # Also inject whether this request came through the public face.
         face_token = principal_ctx.set_public_face(hdrs.get(FACE_HEADER) == "public")
         try:
             await app(scope, receive, send)
@@ -158,7 +135,7 @@ def selftest():
         chk("jsonl 每行可解析", all(json.loads(x) for x in lines), len(lines))
         chk("恰好 2 条(本地那条没进)", len(lines) == 2, len(lines))
 
-        # 旁路纪律:落点不可写时**返回 None 且不抛**。造一个真失败:拿已存在的文件当父目录。
+        # Off-path rule: return None without raising if destination is not writable.
         blocker = os.path.join(tmp, "blocker")
         open(blocker, "w").close()
         os.environ["OC_AUDIT_LOG"] = os.path.join(blocker, "a.jsonl")
