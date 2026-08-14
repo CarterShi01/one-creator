@@ -414,7 +414,7 @@ test("工作项详情使用 opaque 深链并展示业务目标、聚合与 root 
   await expect(page.getByRole("region", { name: "成功判据" })).toContainText("WorkItem 是业务主对象");
   await expect(page.getByRole("region", { name: "约束", exact: true })).toContainText("第二套本地执行 authority");
   await expect(page.getByRole("region", { name: "执行摘要" })).toContainText("全部 4");
-  await expect(page.getByRole("region", { name: "Context 与正式产物" })).toContainText("WorkItem Context");
+  await expect(page.getByRole("region", { name: "Context 与正式产物" })).toContainText("Work Unit");
   await expect(page.getByRole("region", { name: "Card 执行边界" })).toContainText("Backlog");
   await expect(page.getByRole("region", { name: "执行子图" }).locator(".oc-cardgraph-node")).toHaveCount(4);
   await expect(page.getByText(/A2A Task|Attempt|Backend 执行细节/)).toHaveCount(0);

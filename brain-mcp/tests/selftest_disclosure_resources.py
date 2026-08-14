@@ -24,7 +24,6 @@ import notebook_resources  # noqa: E402
 import notebook_resources_api  # noqa: E402
 import project_resources  # noqa: E402
 import project_resources_api  # noqa: E402
-import project_intent_resources  # noqa: E402
 import team_resources  # noqa: E402
 import team_resources_api  # noqa: E402
 import workitem_resources  # noqa: E402
@@ -51,11 +50,6 @@ async def direct_io(function, *args, **kwargs):
 
 
 results = []
-
-EXTRA_RESOURCE_MODULES = (team_resources, project_resources, goal_resources,
-                          workitem_resources, board_resources, notebook_resources,
-                          project_intent_resources)
-
 
 def check(name, cond, detail=""):
     results.append(bool(cond))
@@ -402,16 +396,19 @@ def test_bindings_and_index():
     check("WorkItem resource API loudly fails without FastMCP resource support",
           workitem_loud)
 
-    templates = {t["uriTemplate"]
-                 for t in context_resources_api._resource_templates(EXTRA_RESOURCE_MODULES)}
-    check("context://index template source includes disclosure resources",
+    context_templates = {t["uriTemplate"]
+                         for t in context_resources_api._resource_templates()}
+    check("Context compatibility index does not re-own disclosure resources",
+          context_templates == {"repo://{project}/{path}", "work://{project}/{path}",
+                                "runlog://{project}/{entry}",
+                                "artifact://{workitem}/{artifact}"},
+          sorted(context_templates))
+    manifest_templates = set(disclosure_catalog.implemented_resource_templates())
+    check("Capability Catalog is the global disclosure discovery surface",
           {"team://surface/{project}", "project://{project}", "area://{area}",
              "goal://{goal}", "workitem://{project}/{workitem}/context",
              "board://{project}/mine", "notebook://{path}"}
-          <= templates, sorted(templates))
-    manifest_templates = set(disclosure_catalog.implemented_resource_templates())
-    check("implemented domain manifest resources project into disclosure templates",
-          manifest_templates <= templates, sorted(manifest_templates - templates))
+          <= manifest_templates, sorted(manifest_templates))
     bundle = disclosure_catalog.command_bundle("project")
     check("command bundle comes from capability catalog",
           bundle and bundle["domain"] == "project"

@@ -22,7 +22,9 @@ import {
   type BrainUser,
   type Principal,
 } from "./principal.js";
-import { callTool, fetchSnapshot, tunnelEnabled, tunnelOptions, TunnelUnreachable } from "./tunnel.js";
+import { callTool, fetchSnapshot, readResource, tunnelEnabled, tunnelOptions, TunnelUnreachable } from "./tunnel.js";
+import { boundedText, deskMutationRequest, deskReadRequest, MAX_DESK_WRITE_BYTES,
+  memoryReadRequest } from "./authority.js";
 import {
   acceptAgentStart,
   acceptApproval,
@@ -971,6 +973,65 @@ async function handle(req: IncomingMessage, res: ServerResponse): Promise<void> 
         return send(res, 503, { error: "brain_unreachable", detail: error.detail });
       }
       throw error;
+    }
+  }
+
+  // ── Memory body, read on demand through the owner Resource ─────────────
+  if (path === "/api/memory/read") {
+    if (req.method !== "GET") return send(res, 405, { error: "method_not_allowed" });
+    const checked = memoryReadRequest(url, principal);
+    if ("error" in checked) {
+      return send(res, checked.error === "not_found" ? 404 : 400, { error: checked.error });
+    }
+    try {
+      const text = await readResource(checked.ref, tunnelAs(principal));
+      return send(res, 200, { ref: checked.ref, ...boundedText(text, checked.byteBudget) });
+    } catch (error) {
+      if (error instanceof TunnelUnreachable) {
+        return send(res, 503, { error: "brain_unreachable", detail: error.detail });
+      }
+      return send(res, 404, { error: "not_found" });
+    }
+  }
+
+  // ── Principal-scoped Central Desk ──────────────────────────────────────
+  const deskRoute = /^\/api\/desk\/(list|stat|read|write|mkdir|move|trash|restore)$/.exec(path);
+  if (deskRoute) {
+    const operation = deskRoute[1] as "list" | "stat" | "read" | "write" | "mkdir" | "move" | "trash" | "restore";
+    const reads = new Set(["list", "stat", "read"]);
+    if (reads.has(operation)) {
+      if (req.method !== "GET") return send(res, 405, { error: "method_not_allowed" });
+      const checked = deskReadRequest(url, operation as "list" | "stat" | "read");
+      if ("error" in checked) return send(res, 400, { error: checked.error });
+      try {
+        const raw = await callTool(`desk_${operation}`, checked, tunnelAs(principal));
+        return send(res, 200, raw);
+      } catch (error) {
+        if (error instanceof TunnelUnreachable) {
+          return send(res, 503, { error: "brain_unreachable", detail: error.detail });
+        }
+        return send(res, 502, { error: "desk_unavailable" });
+      }
+    }
+    if (req.method !== "POST") return send(res, 405, { error: "method_not_allowed" });
+    let body: unknown;
+    try {
+      body = await readBody(req, MAX_DESK_WRITE_BYTES + 4096);
+    } catch (error) {
+      return send(res, 413, { error: "body_too_large" });
+    }
+    const checked = deskMutationRequest(operation, body);
+    if ("error" in checked) return send(res, checked.error === "body_too_large" ? 413 : 400,
+      { error: checked.error });
+    try {
+      const raw = await callTool(`desk_${operation}`, checked.args, tunnelAs(principal));
+      invalidateSnapshot(principal.id);
+      return send(res, 200, raw);
+    } catch (error) {
+      if (error instanceof TunnelUnreachable) {
+        return send(res, 503, { error: "brain_unreachable", detail: error.detail });
+      }
+      return send(res, 502, { error: "desk_unavailable" });
     }
   }
 

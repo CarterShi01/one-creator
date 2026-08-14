@@ -11,7 +11,7 @@ implementation).
 
 `domains/project/project_resources.py` is still around during the
 transition: `server.py` still feeds it to `context://index` as an
-`extra_resource_modules` entry, and two selftests use it directly. As
+its own Authority registration, and two selftests use it directly. As
 with the equivalent goal-resources migration, this collapses
 hand-written registration into a delegation to reflection.
 """

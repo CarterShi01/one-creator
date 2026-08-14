@@ -10,7 +10,7 @@ forwards to `reflect` + `GoalManager`, and the actual source of truth lives on `
 The original plan was to delete it. In practice, four consumers still depend on it through the module
 interface:
 
-    server.py:164                      context://index's aggregation (extra_resource_modules)
+    goal_resources_api.py             owner MCP Resource registration
     tests/selftest_context_resources   same
     tests/selftest_disclosure_resources calls read() directly and runs it against a fixture
     app/goal_resources_api.py          the registration entry point

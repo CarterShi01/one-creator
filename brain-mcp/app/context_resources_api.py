@@ -48,22 +48,15 @@ def _visibility(principal, role, cockpit_principals):
     return RESOURCE.visibility(principal, role, cockpit_principals)
 
 
-def _resource_templates(extra_resource_modules=()):
-    templates = list(context_resources.templates())
-    for module in extra_resource_modules:
-        templates += module.templates()
-    return templates
+def _resource_templates():
+    return list(context_resources.templates())
 
 
-def _resource_list(surface, *, visibility, extra_resource_modules=()):
-    resources = list((surface.list_(visibility=visibility).get("resources") or []))
-    for module in extra_resource_modules:
-        resources += module.list_(visibility=visibility).get("resources") or []
-    return resources
+def _resource_list(surface, *, visibility):
+    return list((surface.list_(visibility=visibility).get("resources") or []))
 
 
-def register(mcp, *, io, principal, role, resources=None, cockpit_principals=None,
-             extra_resource_modules=()):
+def register(mcp, *, io, principal, role, resources=None, cockpit_principals=None):
     if not hasattr(mcp, "resource"):
         raise ResourceSurfaceUnavailable(
             "FastMCP 实例没有 .resource() —— 装的 mcp 版本不支持 Resources 原语。"
@@ -101,16 +94,6 @@ def register(mcp, *, io, principal, role, resources=None, cockpit_principals=Non
         """
         return await io(_read, "work://%s/%s" % (project, path))
 
-    @mcp.resource("memory://project/{project}")
-    async def project_memory(project: str) -> str:
-        """This project's memory."""
-        return await io(_read, "memory://project/%s" % project)
-
-    @mcp.resource("memory://global/{name}")
-    async def global_memory(name: str) -> str:
-        """Global memory (MEMORY.md / USER.md / global-notes.md); readable only from the founder's cockpit."""
-        return await io(_read, "memory://global/%s" % name)
-
     @mcp.resource("runlog://{project}/{entry}")
     async def runlog_entry(project: str, entry: str) -> str:
         """Runlog entries. The write side is not implemented yet (carrier runlog status=planned), so the read side currently has nothing to return."""
@@ -121,11 +104,6 @@ def register(mcp, *, io, principal, role, resources=None, cockpit_principals=Non
         """A WorkItem's formal deliverable (= an A2A Artifact); immutable once the WorkItem is accepted."""
         return await io(_read, "artifact://%s/%s" % (workitem, artifact))
 
-    @mcp.resource("desk://{principal}/{path}")
-    async def central_desk_file(principal: str, path: str) -> str:
-        """Authenticated principal's Central Desk file; foreign owner and absence are identical."""
-        return await io(_read, "desk://%s/%s" % (principal, path))
-
     # -- the enumerable surface -> a single index resource --
     # FastMCP builds resources from function signatures, which can't
     # express "a list whose length varies at runtime" -- and the memory
@@ -135,11 +113,14 @@ def register(mcp, *, io, principal, role, resources=None, cockpit_principals=Non
     # are added or removed).
     @mcp.resource("context://index")
     async def context_index() -> str:
-        """The enumerable context-resource listing under the current authorization (the memory surface) plus every Resource Template."""
-        listing = await io(_resource_list, surface, visibility=visibility,
-                           extra_resource_modules=extra_resource_modules)
+        """Context-owned compatibility templates and enumerable resources.
+
+        Global discovery belongs to Capability Catalog plus each Authority's
+        MCP Resources provider; this index deliberately does not aggregate them.
+        """
+        listing = await io(_resource_list, surface, visibility=visibility)
         return json.dumps({"resources": listing,
-                           "resourceTemplates": _resource_templates(extra_resource_modules)},
+                           "resourceTemplates": _resource_templates()},
                           ensure_ascii=False, indent=2)
 
-    return {"templates": 7, "index": "context://index", "visibility": visibility}
+    return {"templates": 4, "index": "context://index", "visibility": visibility}

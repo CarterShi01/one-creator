@@ -83,7 +83,7 @@ const SCHEME_HINT: Record<string, string> = {
   // editor is already the best tool for that, and rebuilding one here would
   // be redundant and break the no-editor-in-the-cockpit rule — so this
   // gives only the key, never pretending it can open the door
-  notebook: "笔记路径 —— 在 Obsidian 里打开,或粘给 notebook-manager",
+  notebook: "Notebook Authority 路径 —— 在 Obsidian 里打开，或交给 Notebook 园丁/编辑能力",
 };
 
 /** A one-line explanation of what this reference is for; an unknown scheme

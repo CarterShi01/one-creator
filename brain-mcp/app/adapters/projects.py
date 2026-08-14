@@ -62,7 +62,8 @@ def project_attention():
     """
     d = _gen() or {}
     return {p["slug"]: {"area": p.get("area") or None,
-                        "goals": list(p.get("goals") or [])}
+                        "goals": list(p.get("goals") or []),
+                        "status": p.get("status") or "active"}
             for p in (d.get("projects") or []) if p.get("slug")}
 
 

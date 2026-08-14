@@ -8,7 +8,7 @@ This used to be a hand-written module with its own URI branches for `templates()
 
 Four consumers still depend on it through the module interface:
 
-    server.py:162                       context://index's aggregation (extra_resource_modules)
+    team_resources_api.py               owner MCP Resource registration
     tests/selftest_context_resources     same
     tests/selftest_disclosure_resources  calls read() directly and runs it against a fixture
     app/team_resources_api.py            the registration entry point

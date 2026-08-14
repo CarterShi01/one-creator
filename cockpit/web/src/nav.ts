@@ -1,4 +1,4 @@
-import { Activity, AlarmClock, BookOpen, FileText, FolderKanban, Inbox, Server, Target, Users, Zap, type LucideIcon } from "lucide-react";
+import { Activity, AlarmClock, BookOpen, Database, FileText, FolderKanban, FolderOpen, Inbox, Library, Server, Target, Users, Zap, type LucideIcon } from "lucide-react";
 import {
   NAV_KEYS,
   type ActKey,
@@ -106,5 +106,8 @@ export const GUIDES: { key: GuideKey; label: string; Icon: LucideIcon }[] = [
  * entry for why mixing them in would corrupt the badge's meaning.
  */
 export const LORE: { key: LoreKey; label: string; Icon: LucideIcon }[] = [
+  { key: "desk", label: "文件", Icon: FolderOpen },
+  { key: "memory", label: "记忆", Icon: Library },
   { key: "notebook", label: "笔记", Icon: FileText },
+  { key: "storage", label: "存储健康", Icon: Database },
 ];

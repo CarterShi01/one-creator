@@ -102,7 +102,7 @@ export function NotebookDomain({ snapshot }: { snapshot: CockpitSnapshot }) {
         <p>{unreachable ? "读不到笔记索引。" : "还没有笔记。"}</p>
         <p className="oc-muted">
           {unreachable
-            ? "笔记源不可达(不是「没有笔记」)—— notebook 是独立 repo,物理在 ./notebook,先看快照里 sources.notebook 的探测结果。"
+            ? "笔记源不可达(不是「没有笔记」)—— 检查 Notebook Authority 的显式 Vault 配置与 sources.notebook 探测结果。"
             : "notebook 里确实还没有 .md 文件。"}
         </p>
       </div>

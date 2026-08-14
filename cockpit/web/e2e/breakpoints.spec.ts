@@ -82,14 +82,20 @@ for (const width of WIDTHS) {
 test("左栏在窄屏收成横条,而不是占掉一整屏高", async ({ page }) => {
   await page.setViewportSize({ width: 900, height: 860 });
   await page.goto("/");
-  const box = await page.locator(".oc-rail").boundingBox();
+  const rail = page.locator(".oc-rail");
+  await expect(rail).toBeVisible();
+  const box = await rail.boundingBox();
+  expect(box).not.toBeNull();
   expect(box!.height, "窄屏左栏应当是一条横向导航,不该顶到屏底").toBeLessThan(120);
 });
 
 test("宽屏左栏是竖栏并顶到底", async ({ page }) => {
   await page.setViewportSize({ width: 1440, height: 860 });
   await page.goto("/");
-  const box = await page.locator(".oc-rail").boundingBox();
+  const rail = page.locator(".oc-rail");
+  await expect(rail).toBeVisible();
+  const box = await rail.boundingBox();
+  expect(box).not.toBeNull();
   expect(box!.width, "宽屏左栏应当是 220px 的竖栏").toBeLessThan(280);
   expect(box!.height, "宽屏左栏应当顶到底").toBeGreaterThan(600);
 });
@@ -101,7 +107,10 @@ test("手机使用四项底栏,历史记录从任务页二级进入", async ({ p
   await expect(mobile).toBeVisible();
   await expect(mobile.getByRole("button")).toHaveCount(4);
   await expect(mobile.getByRole("button", { name: "收件箱" })).toHaveAttribute("aria-current", "page");
-  const box = await page.locator(".oc-rail").boundingBox();
+  const rail = page.locator(".oc-rail");
+  await expect(rail).toBeVisible();
+  const box = await rail.boundingBox();
+  expect(box).not.toBeNull();
   expect(box!.y + box!.height).toBeGreaterThanOrEqual(818);
 
   await mobile.getByRole("button", { name: "任务" }).click();

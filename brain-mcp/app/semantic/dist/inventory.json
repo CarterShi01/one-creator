@@ -1,8 +1,8 @@
 {
-  "cockpit_revision": "sha256:e53ddc1a07b012900890e3c8bc41dd2b9114a830aaa8085b0c59b34f1bc8c53b",
+  "cockpit_revision": "sha256:b20489d47d546c101df7630df83774558fd562af9db4c5c9ab68cdbaeb320d70",
   "counts": {
     "brain_tools": 126,
-    "cockpit_nav_keys": 13,
+    "cockpit_nav_keys": 16,
     "commands": 10,
     "current_design": 67,
     "panel_routes": 18,
@@ -140,15 +140,18 @@
     "cockpit_nav_keys": [
       "act",
       "cron",
+      "desk",
       "goals",
       "home",
       "infra",
       "map",
+      "memory",
       "notebook",
       "onboarding",
       "projects",
       "run",
       "runs",
+      "storage",
       "team",
       "workitem"
     ],

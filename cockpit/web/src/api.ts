@@ -362,6 +362,54 @@ export function readNote(path: string): Promise<{ file?: string; content?: strin
   return call(`/api/notebook/read?path=${encodeURIComponent(path)}`);
 }
 
+export interface MemoryBody {
+  ref: string;
+  content: string;
+  bytes: number;
+  size: number;
+  truncated: boolean;
+}
+
+export function readMemory(ref: string, byteBudget = 64 * 1024): Promise<MemoryBody> {
+  return call(`/api/memory/read?ref=${encodeURIComponent(ref)}&byte_budget=${byteBudget}`);
+}
+
+export interface DeskEntry {
+  ref?: string; path?: string; name?: string; kind?: "file" | "directory";
+  size?: number; mtime_ns?: number; mime_type?: string | null; etag?: string | null;
+}
+
+export function listDesk(path = "", limit = 200): Promise<{
+  ok: boolean; entries?: DeskEntry[]; count?: number; truncated?: boolean;
+}> {
+  return call(`/api/desk/list?path=${encodeURIComponent(path)}&limit=${limit}`);
+}
+
+export function statDesk(path: string): Promise<{ ok: boolean; entry?: DeskEntry }> {
+  return call(`/api/desk/stat?path=${encodeURIComponent(path)}`);
+}
+
+export function readDesk(path: string, byteBudget = 256 * 1024): Promise<{
+  ok: boolean; file?: DeskEntry & { content?: string; encoding?: "utf-8" | "base64"; truncated?: boolean };
+}> {
+  return call(`/api/desk/read?path=${encodeURIComponent(path)}&byte_budget=${byteBudget}`);
+}
+
+function deskMutation(operation: string, body: Record<string, unknown>): Promise<Record<string, unknown>> {
+  return call(`/api/desk/${operation}`, { method: "POST", body: JSON.stringify(body) });
+}
+
+export const writeDesk = (path: string, content: string, encoding: "utf-8" | "base64" = "utf-8",
+  expectedEtag?: string) => deskMutation("write", {
+    path, content, encoding, ...(expectedEtag ? { expected_etag: expectedEtag } : {}),
+  });
+export const mkdirDesk = (path: string) => deskMutation("mkdir", { path });
+export const moveDesk = (source: string, target: string, expectedEtag: string) =>
+  deskMutation("move", { source, target, expected_etag: expectedEtag });
+export const trashDesk = (path: string, expectedEtag: string) =>
+  deskMutation("trash", { path, expected_etag: expectedEtag });
+export const restoreDesk = (trashId: string) => deskMutation("restore", { trash_id: trashId });
+
 export function captureNote(request: NoteCaptureRequest): Promise<
   NoteCaptureResult & { audit?: AuditStatus }
 > {

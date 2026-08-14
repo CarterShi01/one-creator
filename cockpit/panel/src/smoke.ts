@@ -64,6 +64,8 @@ import { L0_CAPABILITIES, capabilitiesForAudience } from "./capabilities.js";
 import { ACTION_FLOWS, actionFlowById, actionFlowsFor } from "./actions/registry.js";
 import { approvalArgs } from "./approval.js";
 import { acceptAgentStart } from "./agent.js";
+import { boundedText, deskMutationRequest, deskPath, deskReadRequest,
+  memoryReadRequest } from "./authority.js";
 
 /**
  * 投影层 + bot 层冒烟测试 —— 不需要 bus、不需要私域、**不需要真 LLM key**,
@@ -136,6 +138,41 @@ check("语义检索:中英文问题召回 Area+Goal",
 const goalBundle = toSemanticBundle(goalSearch);
 check("语义 prompt:最多六卡且不超过 6000 字节",
   goalBundle.refs.length <= 6 && Buffer.byteLength(goalBundle.prompt, "utf8") <= 6000);
+
+// ── First-class Authority request boundaries ──────────────────────────────
+{
+  const founder = { kind: "founder", id: "founder" };
+  const partner = { kind: "partner", id: "alice", projects: ["public"] };
+  check("Memory read accepts scoped stable refs with a bounded body",
+    !('error' in memoryReadRequest(new URL(
+      "http://x/api/memory/read?ref=memory://project/public&byte_budget=4096"), partner)));
+  const deniedGlobal = memoryReadRequest(new URL(
+    "http://x/api/memory/read?ref=memory://global/MEMORY.md"), partner);
+  check("Memory global is founder-only and denial is not_found",
+    'error' in deniedGlobal && deniedGlobal.error === "not_found"
+    && !('error' in memoryReadRequest(new URL(
+      "http://x/api/memory/read?ref=memory://global/MEMORY.md"), founder)));
+  check("Memory rejects traversal and oversized budgets",
+    'error' in memoryReadRequest(new URL(
+      "http://x/api/memory/read?ref=memory://project/../private"), founder)
+    && 'error' in memoryReadRequest(new URL(
+      "http://x/api/memory/read?ref=memory://project/public&byte_budget=999999"), founder));
+  check("Desk rejects traversal, absolute paths, backslashes, and NUL",
+    ["../x", "/etc/passwd", "C:/secret", "a\\b", "a\0b"].every((value) => deskPath(value) === null));
+  const forgedPrincipal = deskMutationRequest("mkdir", { path: "inbox", principal: "founder" });
+  const forgedOwner = deskMutationRequest("write", { path: "x", content: "x", owner: "alice" });
+  check("Desk owner/principal are never caller-controlled",
+    'error' in forgedPrincipal && forgedPrincipal.error === "owner_is_authenticated"
+    && 'error' in forgedOwner && forgedOwner.error === "owner_is_authenticated");
+  const oversizedDesk = deskMutationRequest(
+    "write", { path: "x", content: "x".repeat(8 * 1024 * 1024 + 1) });
+  check("Desk write rejects unknown fields and oversize content",
+    'error' in deskMutationRequest("write", { path: "x", content: "x", surprise: true })
+    && 'error' in oversizedDesk && oversizedDesk.error === "body_too_large");
+  check("Desk list/read budgets are closed and text truncation is disclosed",
+    'error' in deskReadRequest(new URL("http://x/api/desk/list?limit=1001"), "list")
+    && boundedText("你好世界", 6).truncated);
+}
 // ── 座舱这一面的待人项与跨活板计数(2026-08-06)──────────────────────────────
 //
 // 这两条钉的是**评审时确认的两个存量缺陷**,它们都属于同一个结构性失衡:
@@ -759,14 +796,35 @@ check(
     && msg.severity === "info"
     && msg.group === "digest"
     && msg.summary.includes("5")
-    && msg.origin?.kind === "project"
-    && msg.origin.slug === "notebook-manager");
+    && msg.origin?.kind === "notebook"
+    && msg.origin.slug === "notebook");
   check("笔记积压消息可就地行动(action_ref 指回行动面)",
     msg?.action_ref?.href === "/?v=act" && msg.evidence_ref.href.startsWith("notebook://"));
 
   // 不可达 ≠ 空:拿"0 条积压"冒充"查过了没有积压"就是在编事实。
   const dark = project({ ...raw, learning: { ...raw.learning, notebook: null as never } }, []);
   check("笔记源不可达 → 不编造积压消息", inboxOf(dark) === undefined);
+
+  const archived = project({
+    ...raw,
+    projects: [
+      ...(raw.projects ?? []).filter((entry) => entry.slug !== "notebook-manager"),
+      {
+        slug: "notebook-manager", title: "Notebook Manager", category: "knowledge",
+        area: "learning", goals: ["weekly-intake"], exposure: "public", remote: false,
+        board: "notebook-manager", status: "archived",
+      },
+    ],
+    boards: { ...(raw.boards ?? {}), "notebook-manager": {
+      running: ["legacy"], blocked: [], ready: [],
+    } },
+  }, []);
+  const liveProjects = archived.projects.flatMap((group) => group.projects.map((entry) => entry.slug));
+  check("archived Notebook Manager 仅作 tombstone，不进项目导航/Board",
+    !liveProjects.includes("notebook-manager"));
+  check("archived Notebook Manager 不进 Area/Goal 活跃项目映射",
+    archived.areas.every((area) => !area.projects.includes("notebook-manager"))
+    && archived.goals.every((goal) => !goal.projects.includes("notebook-manager")));
 }
 
 check(
@@ -798,12 +856,17 @@ check(
       exposure: "private",
       description: "OC 本体",
     }],
+    memory: {
+      global: [],
+      projects: [{ slug: "one-creator", scope: "project", bytes: 10,
+                   ref: "memory://project/one-creator" }],
+      current: null,
+    },
+    desk: { root_ref: "desk://founder/", entries: [], truncated: false },
+    storage: { available: false, stale: false, generated_at: null, age_seconds: null,
+      ok: null, items: {}, summary: { total: 9, healthy: 0, unhealthy: 0, unavailable: 9 } },
     learning: {
       ...raw.learning,
-      memory: [
-        { slug: "one-creator", path: "projects/one-creator/memory.md", bytes: 10 },
-        { project: "one-creator", path: "projects/one-creator/docs/learn.md", bytes: 20 },
-      ],
       resources: [
         { scope: "common", path: "resources/tools/playwright.md", ref: "resource://common/tools/playwright.md" },
         { scope: "project", project: "one-creator", path: "projects/one-creator/resources/deploy.md", ref: "resource://project/one-creator/resources/deploy.md" },
@@ -812,9 +875,9 @@ check(
     },
   };
   const projected = project(resourceSnap, []).projects.flatMap((g) => g.projects)[0];
-  check("项目详情拿到 memory 目录索引",
+  check("项目详情从 Memory Authority 索引拿到稳定 ref",
     projected.memory_refs?.map((r) => r.href).join("|") ===
-      "memory://project/one-creator|project-memory://one-creator/docs/learn.md");
+      "memory://project/one-creator");
   check("项目详情拿到 resource 索引且不串项目",
     !!projected.resource_refs
     && projected.resource_refs.some((r) => r.href === "resource://common/tools/playwright.md")

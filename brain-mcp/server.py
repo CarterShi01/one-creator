@@ -39,6 +39,8 @@ import recall_api  # noqa: E402 (RECALL 横切只读)
 import notebook_api  # noqa: E402 (行动面 §8:笔记收件箱写入面,座舱/Bot only)
 import memory_api  # noqa: E402 (storage-convergence M1c:中心 Memory 空间 —— 手侧 cache 的写回口)
 import desk_api  # noqa: E402 (Central Desk:principal-scoped 中心文件空间)
+import memory_resources_api  # noqa: E402 (Memory Authority-owned MCP Resources)
+import desk_resources_api  # noqa: E402 (Desk Authority-owned MCP Resources)
 import context_read  # noqa: E402 (动态正文:Memory/runlog/Artifact 稳定 ref 只读)
 import context_resources_api  # noqa: E402 (ADR 0085:同一批上下文的 MCP Resources 原语)
 import team_resources_api  # noqa: E402 (disclosure-plane ①:team:// stable read resources)
@@ -159,9 +161,11 @@ if "recall_notebook" in _surface:
 if PERSONA.MEMORY_SPACE & _surface:
     memory_api.register(mcp, io=_io, persona=_per,
                         tools=PERSONA.MEMORY_SPACE & _surface)
+    _register_mcp_resources(memory_resources_api, "Memory")
 if PERSONA.DESK & _surface:
     desk_api.register(mcp, io=_io, principal=_principal, role=_role,
                       tools=PERSONA.DESK & _surface)
+    _register_mcp_resources(desk_resources_api, "Desk")
 if PERSONA.CONTEXT <= _surface:
     context_read.register(mcp, io=_io, principal=_principal, role=_role)
     # ADR 0085 ⑤:同一件事的**正确原语**。Tool 版(上一行)保留一个过渡期,因为它的签名
@@ -169,15 +173,7 @@ if PERSONA.CONTEXT <= _surface:
     # ⚠️ 缺 `.resource` 原语 = 部署故障,**响亮抛**,不静默少一个面(那会伪装成「什么都没有」)。
     #    留一个**显式** opt-out:老 mcp 版本上要先起服务再修时,得有人明确按下这个开关 ——
     #    缺席永远是一次刻意动作,不是一次沉默。
-    _register_mcp_resources(
-        context_resources_api, "Context",
-        extra_resource_modules=(team_resources_api.team_resources,
-                                project_resources_api.project_resources,
-                                goal_resources_api.goal_resources,
-                                workitem_api.workitem_resources,
-                                board_resources_api.board_resources,
-                                notebook_resources_api.notebook_resources,
-                                project_intent_api.project_intent_resources))
+    _register_mcp_resources(context_resources_api, "Context")
 # 只读团队咨询(team_surface/roster/resources)= 任何手可读(ADR 0041:读团队真相不在执行路径、不违反失明)。
 # 资源中心(模式 A):team 本身即资源 → domains/team/team_read。
 if PERSONA.READ_TEAM <= _surface:

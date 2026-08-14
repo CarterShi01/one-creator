@@ -11,6 +11,9 @@ export const NAV_KEYS = [
   "team",
   "infra",
   "notebook",
+  "memory",
+  "desk",
+  "storage",
   "onboarding",
 ] as const;
 
@@ -31,7 +34,7 @@ export type GuideKey = "onboarding";
  * editor" rule intact. Writes go through the existing capture path (bot
  * and the action plane).
  */
-export type LoreKey = "notebook";
+export type LoreKey = "notebook" | "memory" | "desk" | "storage";
 
 /**
  * The left column's first section: the human-agent boundary. Two

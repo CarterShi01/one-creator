@@ -89,23 +89,27 @@ def main():
         reader = ContextReader("founder", "cockpit", workitems=WorkItems(), declarations=declarations,
                                runlog_root=runlog_root, repo_root=repo_root)
         founder = reader.read([
-            "memory://project/public", "runlog://public/run-1", "artifact://wi_public_1/report",
+            "runlog://public/run-1", "artifact://wi_public_1/report",
         ], audience="founder", byte_budget=2000)
-        assert founder["ok"] and len(founder["items"]) == 3
-        assert founder["items"][0]["content"] == "public memory body"
-        assert founder["items"][1]["content"] == "runlog body"
-        artifact = founder["items"][2]
+        assert founder["ok"] and len(founder["items"]) == 2
+        assert founder["items"][0]["content"] == "runlog body"
+        artifact = founder["items"][1]
         assert "repo artifact body" in str(artifact["parts"])
         assert artifact["unresolved_ref_count"] == 1
         assert "https://example.invalid/external" in str(artifact)
         assert artifact["workitem_ref"] == "workitem://public/wi_public_1"
         assert artifact["content_type"] == "application/vnd.one-creator.artifact+json"
 
+        # Memory is now an owner Authority surface, not a Context public ref.
+        # Context keeps only the four compatibility schemes pinned below.
+        memory_owned = reader.read(["memory://project/public"], audience="founder",
+                                   byte_budget=2000)
+        assert memory_owned["items"][0]["error"] == "not_found"
         partner = reader.read([
-            "memory://project/public", "memory://project/private", "artifact://wi_public_1/report",
+            "runlog://public/run-1", "memory://project/private", "artifact://wi_public_1/report",
         ], audience="partner", allowed_project_refs=["project://public", "project://private"],
             byte_budget=2000)
-        assert partner["items"][0]["content"] == "public memory body"
+        assert partner["items"][0]["content"] == "runlog body"
         assert partner["items"][1]["error"] == "not_found"
         assert partner["items"][2]["project_ref"] == "project://public"
         legacy = reader.read(["artifact://task-1/report"], audience="founder", byte_budget=2000)
@@ -115,21 +119,21 @@ def main():
         cross = cross_reader.read(["artifact://wi_public_1/report"], audience="founder", byte_budget=2000)
         assert cross["items"][0]["error"] == "not_found"
 
-        hidden = reader.read(["memory://project/public"], audience="partner",
+        hidden = reader.read(["runlog://public/run-1"], audience="partner",
                              allowed_project_refs=[], byte_budget=100)
         assert hidden["items"][0]["error"] == "not_found"
         traversal = reader.read(["runlog://public/../private/run"], audience="founder", byte_budget=100)
         assert traversal["items"][0]["error"] == "not_found"
-        truncated = reader.read(["memory://project/public"], audience="founder", byte_budget=6)
+        truncated = reader.read(["runlog://public/run-1"], audience="founder", byte_budget=6)
         assert truncated["items"][0]["truncated"] is True and truncated["bytes"] <= 6
         source = open(context_reader.__file__, encoding="utf-8").read()
         assert "task_runtime" not in source and "EXTENSION_URI" not in source
-        print("PASS context_read memory/runlog/WorkItem Artifact scope and budgets")
+        print("PASS context_read owner boundary/runlog/WorkItem Artifact scope and budgets")
 
         # -- the scheme whitelist comes from the Context carrier registry, never from an if/elif
         #    in this file -------------------------------------------------------------
         live = context_reader.registry_schemes()
-        assert {"memory", "runlog", "artifact", "repo"} <= live, live
+        assert live == {"runlog", "artifact", "repo", "work"}, live
         assert "catalog" not in live, "read_scheme:null 的承载不该出现在白名单里"
         assert reader.carrier_schemes() == live, "默认构造应直接消费真实注册表"
 
@@ -153,11 +157,11 @@ def main():
         # -> also not_found, never a crash
         declared_only = ContextReader("founder", "cockpit", workitems=WorkItems(), declarations=declarations,
                                       runlog_root=runlog_root, repo_root=repo_root,
-                                      carrier_schemes={"memory", "someday"})
-        planned = declared_only.read(["someday://x", "memory://project/public"],
+                                      carrier_schemes={"runlog", "someday"})
+        planned = declared_only.read(["someday://x", "runlog://public/run-1"],
                                      audience="founder", byte_budget=500)
         assert planned["items"][0]["error"] == "not_found"
-        assert planned["items"][1]["content"] == "public memory body"
+        assert planned["items"][1]["content"] == "runlog body"
 
         # the declaration view itself being unreachable is a deployment fault and must raise
         # loudly, never silently degrade into "everything is not_found"
@@ -167,7 +171,7 @@ def main():
             broken = ContextReader("founder", "cockpit", workitems=WorkItems(), declarations=declarations,
                                    runlog_root=runlog_root, repo_root=repo_root)
             try:
-                broken.read(["memory://project/public"], audience="founder", byte_budget=500)
+                broken.read(["runlog://public/run-1"], audience="founder", byte_budget=500)
             except ContextReadError as error:
                 assert "carrier declarations unavailable" in str(error), error
             else:

@@ -33,8 +33,8 @@ everything else is declared as it is.
 from domain import Manager
 from context.model import Carrier, ContextSlot, HarvestSpecial
 
-# Seven read templates. As with the others, Context holds Desk's ref syntax while
-# the body belongs to Storage.
+# Four compatibility templates remain until the P14 consumer cutover. Memory,
+# Desk, and Notebook declare and serve their own stable Resources.
 _READ_TEMPLATES = [
     {"name": "project-document", "uriTemplate": "repo://{project}/{path}",
      "title": "项目文档(tier 1 与 tier 2 的全部 form:doc 条目)",
@@ -52,20 +52,6 @@ _READ_TEMPLATES = [
      "description": ("中心 Memory 空间里的单期 Context:`work://<project>/<wi_id>-<slug>/<file>`。 "
                      "真相在核心机 `<center>/memory/<project>/<unit>/`;手侧只有可丢弃 cache,不是真相。"),
      "visibility": "scoped", "status": "implemented"},
-    {"name": "global-memory", "uriTemplate": "memory://global/{name}",
-     "title": "全局记忆(有界精选)",
-     "mimeType": "text/markdown",
-     "annotations": {"audience": ["assistant"], "priority": 0.9},
-     "description": ("MEMORY.md / USER.md / global-notes.md。"
-                     "跨项目长期有效的高层事实与用户画像;仅 founder 座舱可读。"),
-     "visibility": "founder", "status": "implemented"},
-    {"name": "project-memory", "uriTemplate": "memory://project/{project}",
-     "title": "项目记忆",
-     "mimeType": "text/markdown",
-     "annotations": {"audience": ["assistant"], "priority": 0.7},
-     "description": ("该项目自己的记忆。`memory://{project}` 是等价简写"
-                     "(parser 里兜,不单列模板)。"),
-     "visibility": "scoped", "status": "implemented"},
     {"name": "runlog-entry", "uriTemplate": "runlog://{project}/{entry}",
      "title": "运行日志条目",
      "mimeType": "text/markdown",
@@ -79,19 +65,7 @@ _READ_TEMPLATES = [
      "description": ("A2A Artifact。经 WorkItem Artifact Index 定位;"
                      "WorkItem accepted 后不可变。"),
      "visibility": "scoped", "status": "implemented"},
-    {"name": "central-desk", "uriTemplate": "desk://{principal}/{path}",
-     "title": "Central Desk 文件",
-     "mimeType": "application/octet-stream",
-     "annotations": {"audience": ["user", "assistant"], "priority": 0.6},
-     "description": ("与 Project 无关的 principal 中心文件空间;owner 从认证上下文派生,"
-                     "跨 principal 与不存在对象同貌。二进制正文以 base64 envelope 返回。"),
-     "visibility": "scoped", "status": "implemented"},
 ]
-
-_PROVIDER_MEMORY = (
-    "storage://provider.hermes.home/memories/MEMORY.md",
-    "storage://provider.hermes.home/memories/USER.md",
-)
 
 class ContextManager(Manager, owns=[Carrier, ContextSlot, HarvestSpecial],
                      profile="context-manager", domain="context",
@@ -102,9 +76,6 @@ class ContextManager(Manager, owns=[Carrier, ContextSlot, HarvestSpecial],
                          "truth_extra_paths": [
                              "context/domain.yaml",
                              "context/core/*.schema.json",
-                             # Only the Storage Catalog interprets a body's physical
-                             # location; this registers the stable identity.
-                             *_PROVIDER_MEMORY,
                          ],
                          "public_read_boundary": "context/api.py",
                          "owns": ["ref-syntax", "carrier-lifecycle", "harvest-destinations",
@@ -115,17 +86,14 @@ class ContextManager(Manager, owns=[Carrier, ContextSlot, HarvestSpecial],
                          #   from citizen.scheme(): these seven are the read
                          #   templates' address space and are not 1:1 with the three
                          #   vocabulary citizens.
-                         "refs_schemes": ["repo", "work", "memory", "runlog",
-                                          "artifact", "desk", "context"],
-                         "providers": ["brain-mcp/app/context_resources.py",
-                                       "brain-mcp/app/desk_resources.py"],
+                         "refs_schemes": ["repo", "work", "runlog",
+                                          "artifact", "context"],
+                         "providers": ["brain-mcp/app/context_resources.py"],
                          "api_bindings": ["brain-mcp/app/context_resources_api.py"],
                          "mutation_api_binding": "brain-mcp/app/cockpit_api.py",
                          "resources_read": _READ_TEMPLATES,
                          "disclosure_l2": ["repo://{project}/{path}",
                                            "work://{project}/{path}",
-                                           "memory://project/{project}",
-                                           "desk://{principal}/{path}",
                                            "artifact://{workitem}/{artifact}"],
                          "hand": "hermes",
                          "skills": ["context-governance"],

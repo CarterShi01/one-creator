@@ -129,6 +129,11 @@ export function project(snap: BrainSnapshot, pending: Intent[] = []): CockpitSna
     // empty — the same discipline as notebookInbox(): reporting [] as "checked and
     // there is none" fabricates a fact, so anything not an array becomes null.
     notebook: Array.isArray(snap.learning?.notebook) ? snap.learning.notebook : null,
+    memory: snap.memory ?? (Array.isArray(snap.learning?.memory)
+      ? { global: [], projects: snap.learning.memory, current: null }
+      : null),
+    desk: snap.desk ?? null,
+    storage: snap.storage ?? null,
     cron: buildCronJobs(snap),
     areas,
     goals,
@@ -246,7 +251,7 @@ export function buildAreas(
     return [];
   }
 
-  const projects = snap.projects ?? [];
+  const projects = (snap.projects ?? []).filter((project) => project.status !== "archived");
 
   return recs.map((a) => {
     const mine = projects.filter((p) => p.area === a.slug).map((p) => p.slug);
@@ -346,7 +351,8 @@ export function buildGoals(snap: BrainSnapshot, messages: MessageItem[]): GoalCa
   }
 
   const projectsOf = (g: string) =>
-    (snap.projects ?? []).filter((p) => (p.goals ?? []).includes(g)).map((p) => p.slug);
+    (snap.projects ?? []).filter((p) => p.status !== "archived"
+      && (p.goals ?? []).includes(g)).map((p) => p.slug);
 
   return recs.map((g) => {
     const expired = horizonExpired(g.horizon);
@@ -566,9 +572,8 @@ function deadProbes(snap: BrainSnapshot): MessageItem[] {
  * So the trigger is a fact the system can already see: N thoughts were
  * captured, none organized yet — an objective residue, not a calendar.
  *
- * No contract changes were needed: notebook-manager is already its own
- * project, so `origin.kind: "project"` holds naturally, and `digest` was
- * already available. The right way to add notebook is to let its exceptions
+ * Notebook is a first-class Authority, so its origin points there rather than
+ * inventing a live Project. The right way to add notebook is to let its exceptions
  * enter the message stream, not to open it a dedicated channel — unbounded
  * content poured into bounded bandwidth is a positioning inversion.
  *
@@ -604,8 +609,8 @@ function notebookInbox(snap: BrainSnapshot): MessageItem[] {
     evidence_ref: { label: "notebook/inbox", href: "notebook://inbox" },
     // a reminder must be actionable on the spot, or its cost exceeds what it saves and it gets ignored
     action_ref: { label: "去行动面", href: "/?v=act" },
-    guide: "交给 notebook-manager 归档(fleeting → permanent),或在行动面继续接新的",
-    origin: { kind: "project", slug: "notebook-manager", label: "笔记" },
+    guide: "交给 Notebook Authority 的园丁/编辑能力归档(fleeting → permanent),或在行动面继续接新的",
+    origin: { kind: "notebook", slug: "notebook", label: "笔记" },
   }];
 }
 
@@ -622,7 +627,7 @@ function buildProjects(snap: BrainSnapshot, messages: MessageItem[]): ProjectGro
   const groups = new Map<string, ProjectCard[]>();
   const areaTitle = new Map((snap.areas ?? []).map((a) => [a.slug, a.title]));
 
-  for (const rec of snap.projects ?? []) {
+  for (const rec of (snap.projects ?? []).filter((project) => project.status !== "archived")) {
     const card = toProjectCard(rec, snap, messages);
     // no area means the declaration layer never attributed it; never guess or
     // place it under some area — it forms its own unattributed group, which is
@@ -700,7 +705,9 @@ function toProjectCard(
     null,
   );
 
-  const memoryRefs = projectMemoryRefs(snap.learning?.memory ?? [], rec.slug);
+  const memoryRefs = projectMemoryRefs(
+    snap.memory?.projects ?? snap.learning?.memory ?? [], rec.slug,
+  );
   const resourceRefs = projectResourceRefs(snap.learning?.resources ?? [], rec.slug);
 
   return {
@@ -746,12 +753,15 @@ function projectMemoryRefs(entries: IndexEntry[], slug: string): Ref[] {
   const seen = new Set<string>();
   for (const entry of entries) {
     const entrySlug = strField(entry, "slug") ?? strField(entry, "project");
+    const declaredRef = strField(entry, "ref");
     const path = strField(entry, "path") ?? strField(entry, "name") ?? "";
     const belongs = entrySlug === slug || path === `projects/${slug}/memory.md` || path.startsWith(`projects/${slug}/`);
     if (!belongs) continue;
 
     const rel = path.startsWith(`projects/${slug}/`) ? path.slice(`projects/${slug}/`.length) : "memory.md";
-    const href = rel === "memory.md" ? `memory://project/${slug}` : `project-memory://${slug}/${rel}`;
+    const href = declaredRef ?? (rel === "memory.md"
+      ? `memory://project/${slug}`
+      : `project-memory://${slug}/${rel}`);
     if (seen.has(href)) continue;
     seen.add(href);
     refs.push({ label: `projects/${slug}/${rel}`, href });

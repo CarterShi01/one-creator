@@ -1,8 +1,9 @@
 #!/usr/bin/env python3
-"""Checks ``desk://`` Context Resource isolation and bounded body shapes."""
+"""Checks Desk Authority Resource isolation and bounded body shapes."""
 from __future__ import annotations
 
 import json
+import asyncio
 import sys
 import tempfile
 from pathlib import Path
@@ -15,11 +16,25 @@ sys.path.insert(0, str(BRAIN))
 sys.path.insert(0, str(REPO))
 import _paths  # noqa: F401,E402
 import _repo  # noqa: E402
-import context_resources  # noqa: E402
 import desk_resources  # noqa: E402
+import desk_resources_api  # noqa: E402
 import principal_ctx as PC  # noqa: E402
-from context_reader import ContextReader  # noqa: E402
 from storage.desk import Desk, desk_ref  # noqa: E402
+
+
+class FakeMCP:
+    def __init__(self):
+        self.resources = {}
+
+    def resource(self, uri):
+        def decorate(function):
+            self.resources[uri] = function
+            return function
+        return decorate
+
+
+async def direct_io(function, *args, **kwargs):
+    return function(*args, **kwargs)
 
 
 def main():
@@ -86,19 +101,21 @@ def main():
               and denied["error"] == missing["error"] == "not_found", (denied, missing))
         check("跨 principal 对外只呈 ResourceNotFound", outward_denied)
 
-        # Full Context Resources path:declaration parser -> ContextReader handler -> Desk adapter.
+        # The Desk Authority owns registration and reads directly; Context is
+        # not a mother-route for this scheme.
         token = PC.set_current("carter")
         try:
-            reader = ContextReader("carter", "worker", declarations={}, desk=surface,
-                                   runlog_root=root / "runlogs")
-            combined = context_resources.ContextResources("carter", "worker", reader=reader)
-            through_context = combined.read(uri, byte_budget=4)
-            roots = combined.list_(visibility="partner")["resources"]
+            fake = FakeMCP()
+            registered = desk_resources_api.register(
+                fake, io=direct_io, principal="carter", role="worker",
+                resources=surface, cockpit_principals={"founder"})
+            through_owner = asyncio.run(
+                fake.resources["desk://{principal}/{path}"]("carter", "资料/说明.txt"))
         finally:
             PC.reset(token)
-        check("Context Resource 管线真实处理 desk scheme",
-              through_context["contents"][0]["text"] == "abcd"
-              and any(row["uri"] == "desk://carter/" for row in roots), through_context)
+        check("Desk Authority 自持 MCP 注册与读取",
+              through_owner == "abcdef" and registered["templates"] == 1,
+              (through_owner, registered))
         check("声明含唯一 desk 模板且 parser 拒绝 encoded slash",
               [row["uriTemplate"] for row in desk_resources.templates()] ==
               ["desk://{principal}/{path}"]

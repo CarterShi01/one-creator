@@ -252,6 +252,33 @@ export async function callTool(
   }
 }
 
+/** Read one MCP Resource body on demand. Resource bodies never enter the
+ * snapshot; this is used only after a person explicitly opens a stable ref. */
+export async function readResource(
+  uri: string,
+  opts: TunnelOptions,
+  timeoutMs?: number,
+): Promise<string> {
+  const ac = new AbortController();
+  const timer = setTimeout(() => ac.abort(), timeoutMs ?? opts.timeoutMs);
+  try {
+    const doc = (await mcpRequest("resources/read", { uri }, opts, ac.signal)) as {
+      result?: { contents?: Array<{ text?: unknown }> };
+      error?: { message?: string };
+    };
+    if (doc.error) throw new Error(doc.error.message ?? "resource read failed");
+    const text = doc.result?.contents?.[0]?.text;
+    if (typeof text !== "string") throw new Error("resource read returned no text body");
+    return text;
+  } catch (error) {
+    if (error instanceof TunnelUnreachable) throw error;
+    if ((error as Error)?.name === "AbortError") throw new TunnelUnreachable("timeout");
+    throw error;
+  } finally {
+    clearTimeout(timer);
+  }
+}
+
 /** For smoke tests only: inspect which headers a given config would
  actually send to the private side. */
 export function _headersFor(opts: TunnelOptions, contentType = false): Record<string, string> {

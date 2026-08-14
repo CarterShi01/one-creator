@@ -19,10 +19,9 @@ Three boundaries, stated up front so later readers don't trip on them:
    for; OC's `visibility` is one of {founder, partner} and describes what the caller is allowed to
    see (an older name for the same concept was also "audience"). This module always uses
    `visibility` for the latter.
-3. Only enumerable things go into `resources/list`: memory is a bounded, curated set and can be
-   enumerated; repo/runlog/artifact are parameterized families (a project can have thousands of
-   files), so they only ever get a Resource Template. This is exactly why MCP separates
-   `resources/list` from `resources/templates/list`.
+3. Context owns only its four compatibility families. Memory, Desk, and Notebook are enumerated
+   and read by their own Authority providers; routing them back through this adapter would recreate
+   the mother-route ownership that the first-class split removes.
 """
 from __future__ import annotations
 
@@ -41,11 +40,6 @@ _MIME_BY_SUFFIX = {".md": "text/markdown", ".jsonl": "application/x-ndjson",
                    ".yaml": "application/yaml", ".yml": "application/yaml",
                    ".json": "application/json", ".py": "text/x-python"}
 
-# The three named files of global memory -- a closed set, sharing its {name} shape check with
-# context_api.
-_GLOBAL_MEMORY = ("MEMORY.md", "USER.md", "global-notes.md")
-
-
 def _api():
     return _repo.context_api()
 
@@ -53,7 +47,7 @@ def _api():
 def templates():
     """`resources/templates/list`. The declaration source is `context/api.py`; this module never keeps its own copy of the syntax."""
     return [{k: v for k, v in item.items() if k not in ("carrier", "carrier_status", "visibility", "status")}
-            for item in _api().resource_templates()]
+            for item in _api().owned_templates("context")]
 
 
 class ContextResources:
@@ -75,28 +69,10 @@ class ContextResources:
         authorization presented on the request"*), so narrowing the list by visibility isn't a
         deviation -- it's exactly what the spec permits.
         """
-        reader = self.reader()
-        visible = reader._visible_projects(visibility, allowed_project_refs)
-        out = []
-        if visibility == "founder" and self.role == "cockpit":
-            for name in _GLOBAL_MEMORY:
-                out.append({
-                    "uri": "memory://global/%s" % name,
-                    "name": "global-memory-%s" % name[:-3].lower(),
-                    "title": "全局记忆 · %s" % name,
-                    "mimeType": "text/markdown",
-                    "annotations": {"audience": ["assistant"], "priority": 0.9},
-                })
-        for slug in sorted(visible):
-            out.append({
-                "uri": "memory://project/%s" % slug,
-                "name": "project-memory-%s" % slug,
-                "title": "项目记忆 · %s" % slug,
-                "mimeType": "text/markdown",
-                "annotations": {"audience": ["assistant"], "priority": 0.7},
-            })
-        out.extend(self.reader().desk_resources().list_(visibility=visibility)["resources"])
-        return {"resources": out}
+        del visibility, allowed_project_refs
+        # All Context-owned refs are parameterized families. Their discovery
+        # surface is resources/templates/list, not a fabricated enumerable list.
+        return {"resources": []}
 
     # ── resources/read ────────────────────────────────────────────────────
     def read(self, uri, *, visibility="founder", allowed_project_refs=None,
@@ -142,8 +118,9 @@ class ContextResources:
         for template in _api().resource_templates():
             if template["uriTemplate"] == parsed["template"]:
                 return dict(template.get("annotations") or {})
-        # The memory://<project> shorthand has no template of its own; it borrows the annotation from the
-        # project-memory entry.
+        # Defensive fallback for a reader-supported compatibility ref whose
+        # declaration metadata is temporarily unavailable. Owner Authority refs
+        # never enter this adapter.
         return {"audience": ["assistant"], "priority": 0.7}
 
     def _last_modified(self, item, parsed):

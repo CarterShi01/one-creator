@@ -114,7 +114,13 @@ export interface BrainSnapshot {
    * Absent means the source failed; `[]` confirms there are none.
    */
   goals?: GoalRecord[];
-  learning: { memory: IndexEntry[]; notebook: IndexEntry[]; resources?: IndexEntry[] };
+  /** First-class Authority metadata. null = source unavailable; bodies never enter this shape. */
+  memory?: MemoryProjection | null;
+  desk?: DeskProjection | null;
+  /** Receipt-only Storage administration health; Doctor is never run by snapshot requests. */
+  storage?: StorageHealthProjection | null;
+  /** `memory` remains optional for one compatibility release of old fixtures. */
+  learning: { memory?: IndexEntry[]; notebook: IndexEntry[]; resources?: IndexEntry[] };
   team: {
     roster: IndexEntry[];
     /**
@@ -128,6 +134,37 @@ export interface BrainSnapshot {
     portal?: TeamPortalRaw;
   };
   opportunity: unknown[];
+}
+
+export interface MemoryProjection {
+  global: IndexEntry[];
+  projects: IndexEntry[];
+  current: IndexEntry | null;
+}
+
+export interface DeskProjection {
+  root_ref: string;
+  entries: Array<{
+    ref?: string; name?: string; kind?: "file" | "directory";
+    size?: number; mtime?: number; mime?: string | null;
+  }>;
+  truncated: boolean;
+}
+
+export interface StorageHealthItem {
+  available: boolean;
+  ok: boolean | null;
+  metrics: Record<string, boolean | number>;
+}
+
+export interface StorageHealthProjection {
+  available: boolean;
+  stale: boolean;
+  generated_at: string | null;
+  age_seconds: number | null;
+  ok: boolean | null;
+  items: Record<string, StorageHealthItem>;
+  summary: { total: number; healthy: number; unhealthy: number; unavailable: number };
 }
 
 export interface BrainRunnerNode {
@@ -415,6 +452,8 @@ export interface InfraExpectation {
 /** The project identity index. */
 export interface ProjectRecord {
   slug: string;
+  /** Archived declarations remain resolvable tombstones but never enter live views. */
+  status?: "active" | "paused" | "archived";
   board?: string;
   title?: string;
   category?: string;

@@ -81,9 +81,29 @@ def doc_ids(tier=None, core_dir=None):
 # `lastModified` is a per-instance property filled at read time, not declared on
 # the template.
 
+def owned_templates(domain, repo_root=None):
+    """Resource Templates declared by one Authority.
+
+    Ownership is read from that domain's manifest.  Callers providing a domain
+    resource surface use this function instead of filtering a global registry,
+    so a compatibility aggregator cannot accidentally become the provider.
+    """
+    root = repo_root or REPO_ROOT
+    path = os.path.join(root, str(domain), "domain.yaml")
+    document = _load_yaml(path)
+    return [dict(item) for item in ((document.get("resources") or {}).get("read") or [])]
+
+
 def templates(core_dir=None):
-    """Access layer: the MCP Resource Template declarations, copied verbatim."""
-    return [dict(item) for item in ((_context_domain().get("resources") or {}).get("read") or [])]
+    """Global Resource Template discovery, aggregated from Authority manifests."""
+    del core_dir
+    out = []
+    for path in _manifest_paths():
+        document = _load_yaml(path)
+        out.extend(dict(item) for item in
+                   ((document.get("resources") or {}).get("read") or [])
+                   if isinstance(item, dict))
+    return out
 
 
 def _harvest_specials():
@@ -109,7 +129,8 @@ def read_schemes(core_dir=None):
     field, so there is one less surface to drift.
     """
     out = set()
-    for template in templates(core_dir):
+    del core_dir
+    for template in owned_templates("context"):
         uri = template.get("uriTemplate") or ""
         if "://" in uri:
             out.add(uri.split("://", 1)[0])
@@ -458,7 +479,12 @@ def parse_ref(uri, core_dir=None):
     scheme, rest = text.split("://", 1)
     if "?" in rest or "#" in rest:      # never accept a query or fragment, as the runtime does
         return None
-    if scheme not in read_schemes(core_dir):
+    registered_schemes = {
+        str(item.get("uriTemplate") or "").split("://", 1)[0]
+        for item in templates(core_dir)
+        if "://" in str(item.get("uriTemplate") or "")
+    }
+    if scheme not in registered_schemes:
         return None
     segments = rest.split("/")
     if any(seg == ".." for seg in segments):
@@ -507,6 +533,45 @@ def parse_ref(uri, core_dir=None):
     if scheme == "artifact" and len(segments) == 2:
         return _ok("artifact://{workitem}/{artifact}",
                    {"workitem": segments[0], "artifact": segments[1]})
+    # Remaining Authority templates use RFC 6570 level-1 placeholders.  Keep
+    # matching generic so global discovery can recognize newly declared stable
+    # refs without adding another scheme-specific branch here. Known parameter
+    # kinds retain their stricter validators; unknown kinds still reject empty,
+    # controls, encoded separators, and traversal segments.
+    for item in templates(core_dir):
+        template = str(item.get("uriTemplate") or "")
+        if not template.startswith(scheme + "://"):
+            continue
+        pattern_parts = []
+        names = []
+        cursor = 0
+        for match in re.finditer(r"\{([A-Za-z][A-Za-z0-9_]*)\}", template):
+            pattern_parts.append(re.escape(template[cursor:match.start()]))
+            name = match.group(1)
+            names.append(name)
+            pattern_parts.append("(?P<%s>.+?)" % name)
+            cursor = match.end()
+        pattern_parts.append(re.escape(template[cursor:]))
+        matched = re.fullmatch("".join(pattern_parts), text)
+        if not matched:
+            continue
+        params = matched.groupdict()
+        valid = True
+        for name, raw in params.items():
+            from urllib.parse import unquote
+            value = unquote(raw)
+            if (not value or any(ord(char) < 32 for char in value)
+                    or "?" in value or "#" in value
+                    or any(part in {"", ".", ".."} for part in value.split("/"))
+                    or (name != "path" and "/" in value)):
+                valid = False
+                break
+            if name in _PATTERNS and not _check(name, value):
+                valid = False
+                break
+            params[name] = value
+        if valid:
+            return {"scheme": scheme, "template": template, "params": params}
     return None
 
 
@@ -559,7 +624,8 @@ def validation_errors(core_dir=None, repo_root=None):
 
     try:
         items = [i for i in carriers(repo) if isinstance(i, dict)]
-        tmpls = [t for t in templates() if isinstance(t, dict)]
+        all_tmpls = [t for t in templates() if isinstance(t, dict)]
+        tmpls = [t for t in owned_templates("context", repo) if isinstance(t, dict)]
     except Exception as exc:      # noqa: BLE001
         return ["context 声明读取失败:%s" % exc]
 
@@ -576,6 +642,7 @@ def validation_errors(core_dir=None, repo_root=None):
             errors.append("uriTemplate %r 重复" % uri)
         seen_uris.add(uri)
 
+    all_template_names = {item.get("name") for item in all_tmpls if item.get("name")}
     seen_ids, seen_harvest = set(), {}
     for item in items:
         entry_id = item.get("id")
@@ -587,7 +654,7 @@ def validation_errors(core_dir=None, repo_root=None):
 
         # 3. a dangling reads_via is red
         for ref in (item.get("reads_via") or []):
-            if ref not in seen_names:
+            if ref not in all_template_names:
                 errors.append("carrier '%s' 的 reads_via 指向不存在的模板:'%s'(死指针)"
                               % (entry_id, ref))
 
@@ -603,14 +670,20 @@ def validation_errors(core_dir=None, repo_root=None):
         component = item.get("component")
         declared = item.get("schema")
         if declared and component:
-            if not os.path.isfile(os.path.join(HERE, component, "core", declared)):
+            schema_root = (os.path.join(REPO_ROOT, "project", "documents", "schemas")
+                           if component == "documents"
+                           else os.path.join(HERE, component, "core"))
+            if not os.path.isfile(os.path.join(schema_root, declared)):
                 errors.append("carrier '%s' 的 schema 指向不存在的文件:%s/core/%s"
                               % (entry_id, component, declared))
 
         # 7. template exists and its prefix matches the tier (directory structure must not drift)
         template_rel = item.get("template")
         if template_rel and component:
-            if not os.path.isfile(os.path.join(HERE, component, "materialize", template_rel)):
+            template_root = (os.path.join(REPO_ROOT, "project", "documents")
+                             if component == "documents"
+                             else os.path.join(HERE, component, "materialize"))
+            if not os.path.isfile(os.path.join(template_root, template_rel)):
                 errors.append("carrier '%s' 的 template 指向不存在的文件:%s/materialize/%s"
                               % (entry_id, component, template_rel))
             expected = _TIER_TEMPLATE_PREFIX.get(item.get("tier"))

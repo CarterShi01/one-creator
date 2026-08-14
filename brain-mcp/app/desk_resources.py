@@ -18,14 +18,14 @@ _TEXT_MIMES = ("application/json", "application/yaml", "application/x-ndjson")
 
 def templates():
     """Return the one declaration-owned Desk template, without copying syntax."""
-    return [item for item in _repo.context_api().resource_templates()
-            if item.get("uriTemplate") == "desk://{principal}/{path}"]
+    return _repo.desk_resources().templates()
 
 
 class DeskResources:
     def __init__(self, principal, *, desk_factory=None):
         self.principal = PC.normalize(principal)
-        self._factory = desk_factory or storage_port.desk
+        self._factory = desk_factory or (lambda owner, audit=None:
+                                         _repo.desk_api().manager(owner, audit=audit))
 
     def owner(self):
         owner = PC.normalize(PC.current_or(self.principal))
@@ -34,14 +34,14 @@ class DeskResources:
         return owner
 
     def _parsed(self, uri):
-        parsed = _repo.context_api().parse_ref(uri)
-        if not parsed or parsed.get("scheme") != "desk":
+        try:
+            principal, path = _repo.desk_api().parse_desk_ref(uri)
+        except (LookupError, ValueError):
             raise ResourceNotFound(uri)
-        params = parsed.get("params") or {}
-        if params.get("principal") != self.owner():
+        if principal != self.owner():
             # Deliberately indistinguishable from an absent file.
             raise ResourceNotFound(uri)
-        return params
+        return {"principal": principal, "path": path}
 
     def desk(self):
         return self._factory(self.owner(), audit=None)

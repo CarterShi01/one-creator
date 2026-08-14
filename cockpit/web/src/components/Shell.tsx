@@ -12,6 +12,9 @@ import { WorkItemDetail } from "./WorkItemDetail";
 import { BoardCardDrawer } from "./BoardCardDrawer";
 import { workItemKey } from "../workitem-key";
 import { NotebookDomain } from "./NotebookDomain";
+import { MemoryDomain } from "./MemoryDomain";
+import { DeskDomain } from "./DeskDomain";
+import { StorageHealthDomain } from "./StorageHealthDomain";
 import { OnboardingDomain } from "./OnboardingDomain";
 import { ShellError, ShellSkeleton } from "./ShellStates";
 import { CommandPalette } from "./CommandPalette";
@@ -386,6 +389,9 @@ export function Shell({
             />
           )}
           {active === "notebook" && <NotebookDomain snapshot={snapshot} />}
+          {active === "memory" && <MemoryDomain snapshot={snapshot} />}
+          {active === "desk" && <DeskDomain snapshot={snapshot} />}
+          {active === "storage" && <StorageHealthDomain snapshot={snapshot} />}
           {active === "onboarding" && <OnboardingDomain />}
         </main>
 

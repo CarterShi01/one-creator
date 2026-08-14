@@ -64,13 +64,21 @@ def _module_src(name):
     raise FileNotFoundError(filename)
 
 
-# -- 1. Source: Context read templates -----------------------------------------
+# -- 1. Context ownership vs global Authority discovery -----------------------
 api = _repo.context_api()
 declared = set(api.read_schemes())
-check("Context derived view 至少声明了 5 个 scheme", len(declared) >= 5, sorted(declared))
+check("Context compatibility provider 只声明四个 scheme",
+      declared == {"repo", "work", "runlog", "artifact"}, sorted(declared))
 check("★ `work` 已登记(storage-convergence M1a)", "work" in declared, sorted(declared))
 
-templates = {t["uriTemplate"] for t in api.templates() if t.get("uriTemplate")}
+owned_templates = {t["uriTemplate"] for t in api.owned_templates("context")}
+global_templates = {t["uriTemplate"] for t in api.templates() if t.get("uriTemplate")}
+global_schemes = {uri.split("://", 1)[0] for uri in global_templates}
+check("全局发现聚合 owner manifests，而非 Context 代管",
+      {"memory", "desk", "notebook"} <= global_schemes
+      and not {"memory://global/{name}", "desk://{principal}/{path}",
+               "notebook://{path}"} & owned_templates,
+      sorted(global_templates))
 
 # -- 2. parse_ref recognizes every one of them ----------------------------------
 # Each scheme gets one legitimate sample ref; if it doesn't parse, it isn't wired up. The samples
@@ -84,10 +92,13 @@ SAMPLES = {
     "artifact": "artifact://wi_abc123/release",
     "desk": "desk://founder/notes/a.md",
 }
-missing_sample = sorted(declared - set(SAMPLES))
-check("每个已声明 scheme 都有样例(加 scheme 要同步加样例)", not missing_sample, missing_sample)
-unparsed = [s for s in sorted(declared & set(SAMPLES)) if api.parse_ref(SAMPLES[s]) is None]
-check("★ `parse_ref` 认得每一个已声明 scheme", not unparsed, unparsed)
+SAMPLES["notebook"] = "notebook://notes/a.md"
+discovery_schemes = declared | {"memory", "desk", "notebook"}
+missing_sample = sorted(discovery_schemes - set(SAMPLES))
+check("Context 与新增 Authority scheme 都有手写样例", not missing_sample, missing_sample)
+unparsed = [s for s in sorted(discovery_schemes)
+            if api.parse_ref(SAMPLES[s]) is None]
+check("★ `parse_ref` 认得 Context 与新增 Authority scheme", not unparsed, unparsed)
 
 # -- 3. context_reader's handler table -------------------------------------------
 reader_src = _module_src("context_reader")
@@ -113,10 +124,17 @@ check("★ context read scheme ⊆ WORKITEM_REF_SCHEMES(单向,不是相等)",
 # scheme have at least one resource."
 resources_src = _module_src("context_resources_api")
 exposed = set(re.findall(r'@mcp\.resource\("([a-z][a-z0-9+.-]*)://', resources_src))
-check("★ 每个已声明 scheme 都有 @mcp.resource",
-      not (declared - exposed), sorted(declared - exposed))
-for uri in sorted(templates):
+check("★ Context decorator 与自己四个 scheme 精确一致",
+      exposed == declared | {"context"}, sorted(exposed))
+for uri in sorted(owned_templates):
     check("uriTemplate 逐字出现在 resources_api:%s" % uri, uri in resources_src)
+for owner_module, scheme in (("memory_resources_api", "memory"),
+                             ("desk_resources_api", "desk"),
+                             ("notebook_resources_api", "notebook")):
+    source = _module_src(owner_module)
+    decorator = '@mcp.resource("%s://' % scheme
+    check("%s scheme 只由自己的 Resource API 暴露" % scheme,
+          decorator in source and decorator not in resources_src)
 
 # -- 6. Negative syntax cases: traversal and malformed refs must all come back None (fail-closed
 #    looks the same either way) --------------------------------------------------

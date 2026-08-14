@@ -365,7 +365,7 @@ function CaptureCanvas({
       });
       setDone(result);
       setBody("");
-      toast({ message: "已接住 —— 归档交给 notebook-manager", tone: "ok" });
+      toast({ message: "已接住 —— 可交给 Notebook Authority 的园丁/编辑能力归档", tone: "ok" });
     } catch (error) {
       const detail =
         error instanceof ApiError ? (error.detail as string) || error.message : String(error);

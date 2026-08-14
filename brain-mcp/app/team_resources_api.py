@@ -16,7 +16,7 @@ selector still raises), and the remaining 18 differed **only** in the
 still around during the migration**, for the same reasons as the
 project-resources migration:
   1. `server.py` still feeds it to `context://index` as an
-     `extra_resource_modules` entry
+     its own Authority registration
   2. it's the **live baseline** for the parity proof -- removing it
      would leave only a frozen snapshot to compare against, a weaker
      guarantee

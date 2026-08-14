@@ -7,7 +7,7 @@ import { applyBoardAction } from "../api";
 import type { BoardActionRequest } from "../../../contract/board";
 import type { MessageItem } from "../types";
 
-const ORIGIN_KIND_LABEL = { project: "项目", team: "团队", infra: "基础设施" } as const;
+const ORIGIN_KIND_LABEL = { project: "项目", team: "团队", infra: "基础设施", notebook: "Notebook Authority" } as const;
 
 /**
  * A message card carries: summary (why look now), evidence_ref (where the

@@ -2,8 +2,8 @@ import type { RunProjection } from "./run.js";
 import type { RecordProjection } from "./receipt.js";
 import type { WorkItemProjection } from "./work-item.js";
 import type { BoardProjection, CardGraph, CronJobProjection } from "./board.js";
-import type { IndexEntry } from "./snapshot.js";
-import type { BrainRunnerNode } from "./snapshot.js";
+import type { BrainRunnerNode, DeskProjection, IndexEntry, MemoryProjection,
+  StorageHealthProjection } from "./snapshot.js";
 
 /**
  * Read-model 契约(脊柱)—— 逐字落自
@@ -47,6 +47,12 @@ export interface CockpitSnapshot {
    *   别为了"快"把正文塞进来:那会让每次刷快照都广播一遍全部笔记。
    */
   notebook: IndexEntry[] | null;
+  /** Memory Authority index only; bodies use `/api/memory/read`. */
+  memory: MemoryProjection | null;
+  /** Authenticated principal's bounded shallow Desk index. */
+  desk: DeskProjection | null;
+  /** Admin-only, content-free and freshness-aware Storage Health receipt. */
+  storage: StorageHealthProjection | null;
   /**
    * 定时任务(只读)。null = 源未知/不可达;[] = 确认一个 job 都没有。
    * 它回答「系统在我不看的时候自己在干什么」；正文永不在此。
@@ -178,7 +184,7 @@ export interface MessageItem {
   evidence_ref: Ref; // 四字段②:证据在哪(inspect)
   action_ref?: Ref; // 四字段③:操作在哪(route)
   guide?: string; // 四字段④:到了做什么、完成回写什么
-  origin?: { kind: "project" | "team" | "infra"; slug: string; label: string }; // 老家(指回)
+  origin?: { kind: "project" | "team" | "infra" | "notebook"; slug: string; label: string }; // 老家(指回)
   /**
    * ★ **2026-08-06 起真的被填充了** —— 唯一来源是**待人项**(HITL,`project.ts::fromPending`)。
    *

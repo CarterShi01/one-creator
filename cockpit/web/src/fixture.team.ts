@@ -873,7 +873,7 @@ export const teamPortalFixture: TeamPortal = {
       "division": "knowledge",
       "hand": "hermes",
       "is_orchestrator": false,
-      "does": "笔记库园丁(项目级:notebook-manager):巡检 /notebook 找孤儿/断链/重复/缺标签/该连未连,出园丁报告;【交付物】园丁报告(诊断+建议,只新增 .meta/gardener/);【不做】改删移已有笔记 / 写新知识 / 库外操作 / 对外发送",
+      "does": "Notebook Authority 园丁(全局能力):巡检配置的 Vault，找孤儿/断链/重复/缺标签/该连未连并出园丁报告;【交付物】园丁报告(诊断+建议,只新增 .meta/gardener/);【不做】改删移已有笔记 / 写新知识 / Vault 外操作 / 对外发送",
       "resources": [
         {
           "kind": "skill",
@@ -889,7 +889,7 @@ export const teamPortalFixture: TeamPortal = {
       "division": "knowledge",
       "hand": "hermes",
       "is_orchestrator": false,
-      "does": "知识综合者(项目级:notebook-manager):读近期+跨库笔记,提炼主题/连接/正在成形的想法+下一步/线头,写周复盘;【交付物】周复盘笔记(只新增 daily/);【不做】改删已有笔记 / 替创始人拍板 / 库外操作 / 对外发送",
+      "does": "Notebook Authority 知识综合者(全局能力):读近期+跨 Vault 笔记,提炼主题/连接/正在成形的想法+下一步/线头,写周复盘;【交付物】周复盘笔记(只新增 daily/);【不做】改删已有笔记 / 替创始人拍板 / Vault 外操作 / 对外发送",
       "resources": [
         {
           "kind": "skill",
@@ -905,7 +905,7 @@ export const teamPortalFixture: TeamPortal = {
       "division": "knowledge",
       "hand": "claude-code",
       "is_orchestrator": false,
-      "does": "笔记编辑助手(项目级:notebook-manager):在 CC 里交互帮你捕获/编辑/搜索/建链/整理 /notebook(Obsidian 主力);你驱动,它用 claude-obsidian 干活;【交付物】按你的指令对笔记的增改/整理;【不做】自主乱改(你在环中)/ 删大段内容不确认 / 库外操作 / 对外发送",
+      "does": "Notebook Authority 编辑助手(全局能力):在 CC 里交互帮你捕获/编辑/搜索/建链/整理配置的 Vault(Obsidian 主力);你驱动,它用 claude-obsidian 干活;【交付物】按你的指令对笔记的增改/整理;【不做】自主乱改(你在环中)/ 删大段内容不确认 / Vault 外操作 / 对外发送",
       "resources": [
         {
           "kind": "cc-plugin",
@@ -1049,7 +1049,7 @@ export const teamPortalFixture: TeamPortal = {
     {
       "name": "notebook-gardening",
       "kind": "skill",
-      "does": "笔记库园丁巡检:扫 /notebook 找孤儿/断链/重复/缺标签/该连未连,出园丁报告(只新增、不改原笔记)。notebook-gardener 用,Hermes 原生自动化。本地自建 skill。",
+      "does": "Notebook Authority 园丁巡检:扫配置的 Vault 找孤儿/断链/重复/缺标签/该连未连,出园丁报告(只新增、不改原笔记)。notebook-gardener 用,Hermes 原生自动化。本地自建 skill。",
       "division": "knowledge",
       "consumers": [
         "notebook-gardener"
@@ -1507,7 +1507,7 @@ export const teamPortalFixture: TeamPortal = {
     {
       "name": "claude-obsidian/claude-obsidian",
       "kind": "cc-plugin",
-      "does": "在 Claude Code 里交互操作 Obsidian 笔记库:建/搜/链/整理笔记、按 vault 约定组织。notebook-editor 角色用(配本仓 /notebook = Obsidian 主力 + SilverBullet 只读)。",
+      "does": "在 Claude Code 里交互操作显式配置的 Obsidian Vault:建/搜/链/整理笔记、按 Vault 约定组织。notebook-editor 角色用(Obsidian 主力 + SilverBullet 只读)。",
       "source": "https://github.com/AgriciDaniel/claude-obsidian",
       "division": "knowledge",
       "consumers": [

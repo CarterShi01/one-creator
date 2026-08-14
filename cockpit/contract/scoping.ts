@@ -68,6 +68,10 @@ export const SNAPSHOT_SCOPE: Record<keyof CockpitSnapshot, ScopeDecision> = {
     why: "逐源健康(ok/detail)。★ 只出布尔与错误串,**不出数据本身** —— "
       + "否则 detail 里可能带上别人的 board 名。egress 已负责抹路径。",
   },
+  storage: {
+    rule: "metadata",
+    why: "Storage Health 是脱敏运维收据:只含布尔、数字与新鲜度,不含任何人的正文或路径。",
+  },
 
   // shared: team and infra, declaration-period data written into the repo
   // and visible under review
@@ -112,10 +116,18 @@ export const SNAPSHOT_SCOPE: Record<keyof CockpitSnapshot, ScopeDecision> = {
     rule: "per-user",
     why: "笔记索引(ADR 0090)。notebook 是**创始人的个人知识资产**,典型的运行期资源"
       + "(无界增长、由人持续写),按判据『运行期的归人』落 per-user。"
-      + "★ 现状是单一 vault(物理 ./notebook,独立 repo),**尚未按用户物理分区** —— "
+      + "★ 现状是一个显式配置的 federated Vault，**尚未按用户物理分区** —— "
       + "所以这一档现在靠 panel 侧 `/api/notebook/read` 的 **founder-only 硬拒**兜底,"
       + "而不是靠数据分区。多用户真到来时,这里是必须先改的地方之一,别以为标了 per-user 就已经隔离了。"
       + "★ 索引里只有相对路径,**正文永不进快照**(ADR 0062)。",
+  },
+  memory: {
+    rule: "per-user",
+    why: "Memory 索引按当前 principal 的 global/project 可见范围裁剪;正文只按需读取。",
+  },
+  desk: {
+    rule: "per-user",
+    why: "Desk 是 authenticated principal 的文件空间;快照只给有界浅层元数据。",
   },
   messages: {
     rule: "per-user",

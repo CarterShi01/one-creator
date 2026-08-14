@@ -835,7 +835,7 @@ def _presence(v):
 # 刻意**不含** local_workdir / git_remote / remote_host —— 私域路径与仓库地址不出境。
 # 也不含 note —— 那是物化层的私域自由备注(ADR 0069),永不出境。
 PROJECT_KEYS = ("slug", "board", "title", "category", "area", "description",
-                "substrate", "remote", "exposure")
+                "substrate", "remote", "exposure", "status")
 
 
 def project_record(rec):
@@ -860,6 +860,8 @@ def project_record(rec):
         out["substrate"] = sub
     out["remote"] = bool(r.get("remote"))
     out["exposure"] = "public" if str(r.get("exposure") or "").strip() == "public" else "private"
+    status = str(r.get("status") or "active").strip()
+    out["status"] = status if status in ("active", "paused", "archived") else "paused"
     if out["exposure"] == "public":
         d = r.get("description")
         if d:
@@ -1089,3 +1091,63 @@ def index_entry(e):
 
 def index(items, limit=200):
     return [index_entry(e) for e in (items or [])[:limit]]
+
+
+# ── First-class Authority metadata projections ─────────────────────────────
+def memory_snapshot(raw):
+    """Memory metadata only. Bodies and physical paths have no output slot."""
+    source = raw or {}
+
+    def row(item):
+        item = item or {}
+        return {key: item.get(key) for key in
+                ("name", "slug", "scope", "bytes", "remote", "ref")
+                if item.get(key) is not None}
+
+    current = source.get("current")
+    return {"global": [row(item) for item in (source.get("global") or [])[:20]],
+            "projects": [row(item) for item in (source.get("projects") or [])[:500]],
+            "current": row(current) if isinstance(current, dict) else None}
+
+
+def desk_snapshot(raw):
+    """Bounded shallow Desk metadata; strong etags and file bodies stay private."""
+    source = raw or {}
+    entries = []
+    for item in (source.get("entries") or [])[:200]:
+        item = item or {}
+        entries.append({key: item.get(key) for key in
+                        ("ref", "name", "kind", "size", "mtime", "mime")
+                        if item.get(key) is not None})
+    return {"root_ref": str(source.get("root_ref") or "")[:2048],
+            "entries": entries, "truncated": bool(source.get("truncated"))}
+
+
+def storage_health(raw):
+    """Receipt-only Storage health egress.
+
+    Metrics are recursively restricted to numbers and booleans. This makes it
+    impossible for a Doctor path, principal, table name, Git identity, or error
+    body to cross even if a receipt is tampered with.
+    """
+    source = raw or {}
+    items = {}
+    for name, item in (source.get("items") or {}).items():
+        if not isinstance(item, dict) or len(items) >= 32:
+            continue
+        metrics = {str(key)[:80]: value for key, value in (item.get("metrics") or {}).items()
+                   if isinstance(value, (bool, int, float))}
+        items[str(name)[:80]] = {"available": bool(item.get("available")),
+                                 "ok": (bool(item.get("ok"))
+                                        if item.get("available") else None),
+                                 "metrics": metrics}
+    summary = source.get("summary") or {}
+    return {"available": bool(source.get("available")),
+            "stale": bool(source.get("stale")),
+            "generated_at": _ts(source.get("generated_at")),
+            "age_seconds": (max(0, int(source["age_seconds"]))
+                            if isinstance(source.get("age_seconds"), (int, float)) else None),
+            "ok": (bool(source.get("ok")) if source.get("available") else None),
+            "items": items,
+            "summary": {key: max(0, int(summary.get(key) or 0))
+                        for key in ("total", "healthy", "unhealthy", "unavailable")}}

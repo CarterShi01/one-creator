@@ -1,4 +1,9 @@
-"""Scoped body reader for Context carriers (Memory, runlog, Artifact, repo files).
+"""Scoped body reader for Context compatibility carriers (runlog, Artifact,
+repo files and work-cycle Context).
+
+Memory owns its public read surface.  The private Memory helper retained here is
+only for resolving a Memory ref nested inside an Artifact document; it is not a
+top-level Context scheme or Resource template.
 
 The set of legal ref schemes is not hardcoded here -- it comes from the Context derived view
 (`context/api.py`). Adding an entry is a declaration change plus a handler; it is never an `elif` in
@@ -21,7 +26,6 @@ from context_ref_resolver import ContextRefResolver, parse_any
 import memory_space
 import memory_tools as memory
 import projects_registry as projects
-import desk_resources as desk_surface
 from kernel import storage_port
 from workitem_object_store import WorkItemObjectStore
 
@@ -92,7 +96,7 @@ def _safe_file(root, relative):
 
 class ContextReader:
     def __init__(self, principal, role, *, workitems=None, declarations=None,
-                 runlog_root=None, repo_root=None, carrier_schemes=None, desk=None):
+                 runlog_root=None, repo_root=None, carrier_schemes=None):
         self.principal = str(principal or "").strip().lower()
         self.role = str(role or "").strip().lower()
         self.workitems = workitems
@@ -111,7 +115,6 @@ class ContextReader:
         self.runlog_root = os.path.abspath(os.path.expanduser(
             resolved_runlog_root))
         self.repo_root = os.path.abspath(repo_root or _repo.REPO)
-        self._desk_resources = desk
         # Injectable only so selftests can prove fail-closed behaviour; production passes None.
         self._carrier_schemes = None if carrier_schemes is None else set(carrier_schemes)
 
@@ -124,11 +127,6 @@ class ContextReader:
         if self.workitems is None:
             self.workitems = WorkItemObjectStore()
         return self.workitems
-
-    def desk_resources(self):
-        if self._desk_resources is None:
-            self._desk_resources = desk_surface.DeskResources(self.principal)
-        return self._desk_resources
 
     def _visible_projects(self, audience, allowed_project_refs):
         requested = {_project_slug(value) for value in (allowed_project_refs or [])}
@@ -286,16 +284,6 @@ class ContextReader:
                 "content_type": "text/plain", "content": text,
                 "truncated": truncated, "bytes": used}
 
-    def _desk_ref(self, ref, parsed, visible, budget, audience):
-        """Principal-scoped Central Desk body read.
-
-        Project visibility is intentionally irrelevant:Desk is project-independent.
-        Owner comparison and absence collapse happen inside ``DeskResources`` against
-        the authenticated request principal.
-        """
-        del parsed, visible, audience
-        return self.desk_resources().read_item(ref, byte_budget=budget)
-
     def _artifact(self, ref, parsed, visible, budget, audience):
         workitem_id = parsed.netloc
         artifact_id = parsed.path.lstrip("/")
@@ -393,7 +381,6 @@ class ContextReader:
         visible = self._visible_projects(audience, allowed_project_refs)
         schemes = self.carrier_schemes()
         handlers = {
-            "memory": self._memory,
             "runlog": lambda ref, parsed, vis, budget, aud: self._runlog(ref, parsed, vis, budget),
             "artifact": self._artifact,
             "repo": self._repo_ref,
@@ -402,7 +389,6 @@ class ContextReader:
             # `context_read("work://...")` always returned not_found, indistinguishable from the
             # object simply not existing.
             "work": self._work_ref,
-            "desk": self._desk_ref,
         }
         items = []
         remaining = byte_budget
