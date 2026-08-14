@@ -22,7 +22,7 @@ from pathlib import Path
 REPO = Path(__file__).resolve().parents[2]
 DEFAULT_ALLOWLIST = REPO / "storage" / "core" / "path-boundary-allowlist.json"
 SCAN_ENTRIES = (
-    "brain-mcp", "context", "domain", "external", "infra", "project", "team", "tools",
+    "brain-mcp", "domain", "external", "infra", "project", "team", "tools",
     "workflows", "workitem", "storage", "docker-compose.yml",
 )
 TEXT_SUFFIXES = {".sh", ".yaml", ".yml"}
@@ -49,7 +49,6 @@ PROVIDER_PATHS = {
     "brain-mcp/domains/schedule/cron_tools.py",
     "brain-mcp/offline/sourcing/oc-reflux-reflect.py",
     "brain-mcp/offline/sourcing/promote-learned.py",
-    "context/core/context-slots.yaml",
     "external/notebook/notebook-fold-now.sh",
     "external/notebook/notion-import.py",
     "team/core/hands.yaml",

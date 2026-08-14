@@ -262,7 +262,11 @@ PY
 # P1:幂等注册 brain-mcp(用户级常驻)→ 之后 plain `claude` 也自带 OC 工具,不必先走 oc-cc.sh。
 # 端口默认 8932(founder 座舱);远程/打工手设 OC_BRAIN_PORT=8930(失明)。端点 IP 同 oc-cc.sh:
 # 本机 127.0.0.1;漫游设 OC_TS_IP。(claude mcp 写 ~/.claude.json,可用 CLAUDE_CONFIG_DIR 隔离。)
-if command -v claude >/dev/null 2>&1; then
+if [ "${OC_SKIP_MCP_REGISTER:-0}" = "1" ]; then
+  _URL="${OC_BRAIN:+${OC_BRAIN%/}/mcp}"
+  _URL="${_URL:-http://${OC_TS_IP:-127.0.0.1}:${OC_BRAIN_PORT:-8932}/mcp}"
+  echo "# ⚠️ 已按 OC_SKIP_MCP_REGISTER 跳过 CLI 注册；目标 brain-mcp → ${_URL}"
+elif command -v claude >/dev/null 2>&1; then
   _CUR="$(claude mcp get brain-mcp 2>/dev/null | grep -oE 'https?://[^ ]+' | head -1 || true)"
   # 修 clobber bug(2026-07-09 实测):不带 OC_TS_IP 跑 --apply 曾把已注册的 tailnet 端点
   # 覆盖成 127.0.0.1 死端点还报 ✅。规则:显式 env 最高;否则【尊重既有注册】(只换端口时保 host);

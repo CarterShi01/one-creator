@@ -41,11 +41,11 @@ jobs:
           python3 domain/ops/selftest_domain_kernel.py
           python3 domain/ops/selftest_write_kinds.py
           python3 domain/ops/selftest_example_note.py
-      - name: 七个域声明的 ops.validate(唯一清单)
+      - name: 各域声明的 ops.validate(唯一清单)
         run: python3 domain/ops/run-domain-validate.py
       - name: manifest 与类一致(派生物不漂)
         run: |
-          for d in architecture context goal infra project team workitem; do
+          for d in architecture goal infra project project-intent team workitem; do
             python3 domain/ops/gen-citizen-manifest.py "$d" --check
           done
           python3 domain/ops/gen-domain-capabilities.py

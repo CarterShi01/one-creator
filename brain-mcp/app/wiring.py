@@ -153,9 +153,12 @@ def _wire_workitem_citizen(service=None, store=None):
     Brain Execution 与中心 Memory 是运行态,声明层永远不该知道它们的存储细节
     (同 lane-b 对 team 的 `routing_surface` 的判断,ADR 0051 同款判据)。
     """
+    import _repo
     import workitem_operations
+    import workitem_resources
     import workitem_service
     import context_compiler
+    import memory_space
     import object_repository
     import storage_port
 
@@ -214,6 +217,8 @@ def _wire_workitem_citizen(service=None, store=None):
             return {"error": "WorkItem marker Card has no id"}
         return service.kanban().cancel_subgraph(card_id, board=board)
 
+    workitem_resources.configure_resolver(memory_space.resolve)
+    resource_surface = workitem_resources.WorkItemBodyResources()
     configure_ports(
         clock=(service.clock if service is not None else workitem_service.utc_now),
         authorities=(service.authority_provider if service is not None
@@ -224,7 +229,7 @@ def _wire_workitem_citizen(service=None, store=None):
         card_done=_card_done,
         cancel_subgraph=_cancel_subgraph,
         artifact_index=lambda ref, index_ref: _validated_index(_service(), ref, index_ref),
-        orphan_gate=lambda: workitem_operations._orphan_errors("workitem"),
+        orphan_gate=lambda: _repo.workitem_api().closeout_contract_errors(),
         receipt=lambda manifest, outcome, actor, evidence: _service()._write_receipt(
             manifest, outcome, actor, evidence),
         harvest=lambda manifest: workitem_operations.harvest_summary(_service(), manifest),
@@ -234,6 +239,8 @@ def _wire_workitem_citizen(service=None, store=None):
         context_compiler.compile_host(protocol, subject,
                           principal=storage_port.principal(),
                           visibility=visibility),
+        work_unit_resource=resource_surface.work_unit,
+        artifact_resource=resource_surface.artifact,
     )
 
 
@@ -353,6 +360,7 @@ def _wire_project_citizen():
     configure_ports(project_record=project_resources._project_record,
                     visible_projects=lambda: object_scope.visible_projects(
                         storage_port.principal()),
+                    project_document=project_resources.ProjectDocumentResources().read_text,
                     context_pack=lambda protocol, subject, visibility:
                     context_compiler.compile_host(protocol, subject,
                                                   principal=storage_port.principal(),

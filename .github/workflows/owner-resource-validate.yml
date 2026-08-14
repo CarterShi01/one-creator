@@ -1,0 +1,53 @@
+# Authority-owned Resource and Project/WorkItem document contract gate.
+name: owner-resource-validate
+on:
+  pull_request:
+    paths:
+      - "project/**"
+      - "workitem/**"
+      - "brain-mcp/app/project_resources_api.py"
+      - "brain-mcp/app/workitem_resources_api.py"
+      - "brain-mcp/domains/project/project_resources.py"
+      - "brain-mcp/domains/work/workitem_resources.py"
+      - "brain-mcp/tests/selftest_owner_body_resources.py"
+      - "brain-mcp/tests/selftest_mounts.py"
+      - "brain-mcp/tests/selftest_workitem_store.py"
+      - ".github/workflows/owner-resource-validate.yml"
+  push:
+    paths:
+      - "project/**"
+      - "workitem/**"
+      - "brain-mcp/app/project_resources_api.py"
+      - "brain-mcp/app/workitem_resources_api.py"
+      - "brain-mcp/domains/project/project_resources.py"
+      - "brain-mcp/domains/work/workitem_resources.py"
+      - "brain-mcp/tests/selftest_owner_body_resources.py"
+      - "brain-mcp/tests/selftest_mounts.py"
+      - "brain-mcp/tests/selftest_workitem_store.py"
+      - ".github/workflows/owner-resource-validate.yml"
+jobs:
+  validate:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          submodules: false
+      - uses: actions/setup-python@v5
+        with: { python-version: "3.x" }
+      - run: pip install pyyaml jsonschema pydantic mcp
+      - name: Domain declarations and generated manifests
+        run: |
+          python3 domain/ops/validate_domains.py
+          python3 domain/ops/gen-citizen-manifest.py project --check
+          python3 domain/ops/gen-citizen-manifest.py workitem --check
+      - name: Project and WorkItem document contracts
+        run: |
+          python3 project/documents/ops/validate-adr.py docs/adr
+          python3 project/documents/ops/selftest_doc_lifecycle.py
+          python3 workitem/workitem-ops/selftest_workitem_docs.py
+          python3 workitem/materialize/create-context.py --check
+      - name: Owner Resource authorization and storage boundaries
+        run: |
+          PYTHONPATH=brain-mcp python3 brain-mcp/tests/selftest_owner_body_resources.py
+          PYTHONPATH=brain-mcp python3 brain-mcp/tests/selftest_workitem_store.py
+          python3 brain-mcp/tests/selftest_mounts.py

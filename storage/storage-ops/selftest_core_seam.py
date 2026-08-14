@@ -21,6 +21,7 @@ import _paths  # noqa: F401,E402
 import audit  # noqa: E402
 import memory_space  # noqa: E402
 import mutation_contract  # noqa: E402
+import object_store  # noqa: E402
 import oc_export  # noqa: E402
 import oc_store  # noqa: E402
 import ownership  # noqa: E402
@@ -62,7 +63,9 @@ def main():
             wiring.wire_storage_custody(memory_space)
 
             expected = {
-                "db": root / "state/tenants/carter/oc.db",
+                # P13 fresh cut:the central Object DB is one writer-owned store;
+                # principal isolation is rows/scope, not per-user SQLite files.
+                "db": root / "state/oc.db",
                 "project": root / "durable/git/projects/storage-seam/project.yaml",
                 "squad": root / "durable/git/projects/storage-seam/squad.yaml",
                 "users": root / "durable/git/platform/users.json",
@@ -107,7 +110,7 @@ def main():
                   "storage-seam/wi_123-demo.yaml"
                   and Path(oc_export.records_path()) ==
                   root / "durable/git/exports/tenants/carter/records/index.jsonl")
-            context_path = REPO / "context/workitem/materialize/create-context.py"
+            context_path = REPO / "workitem/materialize/create-context.py"
             context_spec = importlib.util.spec_from_file_location("oc_context_scaffolder", context_path)
             context_module = importlib.util.module_from_spec(context_spec)
             context_spec.loader.exec_module(context_module)
@@ -122,11 +125,16 @@ def main():
             users_store.ensure_owner("carter", plain="storage-seam-password")
             ownership.claim("cron", "storage-seam-job", "carter")
             with oc_store.connect_closing() as connection:
-                db_ok = connection.execute("PRAGMA user_version").fetchone()[0] == oc_store.SCHEMA_VERSION
+                db_version = connection.execute("PRAGMA user_version").fetchone()[0]
+                db_ok = db_version == object_store.SCHEMA_VERSION
             check("Project/platform/SQLite 实写只发生在最终地址",
                   expected["project"].is_file() and expected["users"].is_file()
                   and expected["ownership"].is_file() and expected["db"].is_file()
-                  and db_ok)
+                  and db_ok,
+                  {name: path.is_file() for name, path in expected.items()
+                   if name in {"project", "users", "ownership", "db"}}
+                  | {"db_schema": db_ok, "db_version": db_version,
+                     "object_schema": object_store.SCHEMA_VERSION})
     finally:
         for name, value in saved.items():
             if value is None:

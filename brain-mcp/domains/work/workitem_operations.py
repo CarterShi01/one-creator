@@ -149,28 +149,6 @@ def abandon_plan(service, workitem_ref, reason, actor="workitem-runtime"):
 # `cancel` has been removed -- its successor is `workitem.manager.workitem_cancel`.
 
 
-def _orphan_errors(subject):
-    """The orphan-gate rules live on the **declaration side**
-    (`context/api.py::orphan_errors`); this just forwards to it.
-
-    Returns `[]` when the declaration side is unreachable -- deliberately:
-    a missing gate shouldn't also block closing the card, and the
-    `--carriers` CI check already guards the same declarations before
-    merge (two layers, not fewer).
-    """
-    try:
-        import os                                             # noqa: PLC0415
-        import sys                                            # noqa: PLC0415
-        here = os.path.dirname(os.path.abspath(__file__))
-        repo = os.path.dirname(os.path.dirname(os.path.dirname(here)))
-        if repo not in sys.path:
-            sys.path.insert(0, repo)
-        from context import api                               # noqa: PLC0415
-        return api.orphan_errors(subject)
-    except Exception:                                         # noqa: BLE001
-        return []
-
-
 def harvest_summary(service, manifest):
     summary = {"documents": [], "harvest": {}, "pending": [],
                "long_term_count": 0, "blocking": False}

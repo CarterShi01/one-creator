@@ -46,12 +46,14 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
-        with: { python-version: "3.8" }
+        with: { python-version: "3.x" }
       - run: pip install pyyaml jsonschema
       - name: WorkItem contract red/green examples and generated contract
         run: |
           python workitem/workitem-ops/validate_workitems.py --selftest
           python workitem/materialize/compile/gen-contracts.py --check
+          python workitem/workitem-ops/selftest_workitem_docs.py
+          python workitem/materialize/create-context.py --check
       - name: WorkItem atomic Store and business Service
         run: |
           PYTHONPATH=brain-mcp python brain-mcp/tests/selftest_workitem_store.py
@@ -59,6 +61,7 @@ jobs:
           PYTHONPATH=brain-mcp python brain-mcp/tests/selftest_workitem_root.py
           PYTHONPATH=brain-mcp python brain-mcp/tests/selftest_workitem_api.py
           PYTHONPATH=brain-mcp python brain-mcp/tests/selftest_ledger.py
+          PYTHONPATH=brain-mcp python brain-mcp/tests/selftest_owner_body_resources.py
       - name: WorkItem surface, Hermes boundary, Records, and mounts
         run: |
           PYTHONPATH=brain-mcp python brain-mcp/tests/selftest_persona.py

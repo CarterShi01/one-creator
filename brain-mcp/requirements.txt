@@ -32,8 +32,8 @@ mcp>=1.28,<2
 # (「上游版本不受控 → 某天早上全炸」),只是这次连版本都谈不上:是有没有。
 #
 # 缺席时的行为已在同一天改成**硬红**(`SchemaValidatorMissing`)。此前它被当成
-# 一条普通校验错误返回,于是 `app/context_reader.py` 的 artifact 分支把「校验器没装」
-# 读成「文档非法」→ `_not_found` → **内容凭空消失且不报错**。
+# 一条普通校验错误返回,会让 Artifact Resource 把「校验器没装」误当
+# 「文档非法」，从而把环境故障伪装成 not-found。
 #
 # pyyaml 不列在这里:它是 Hermes base 镜像的既有件,且缺席会在 import 期直接炸,
 # 不存在「静默降级」那条路径。

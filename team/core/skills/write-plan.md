@@ -21,7 +21,7 @@ metadata:
 4. **红线核对(动手前的门,模板 §3)**:CLAUDE.md 总纲(glue-only:先找开源件)· 相关 design canon(不与现状真相冲突;要改现状=落地时同 PR 更新章节)· 相关 ADR 不变式逐条对照。**违背任何一条 → 必须在 §6 复杂度追踪表里论证**(为什么必须/更简替代为何不行),论证不了就改方案。
 5. **结构决策**:本单元产出物清单 + 代码结构用**真实路径**(交付的 plan 不留占位/Option 标签)。
 6. **关键取舍表**:选了什么/放弃什么/为什么;达到"改变未来跨任务决策"量级的 → 落地时立 ADR(write-adr-from-decision),这里留摘要+指针。
-7. **自检**:`python3 context/workitem/ops/selftest_workitem_docs.py`；批后 `status: approved` → coordinator 把 WorkItem Context 编译成 Backlog root/child Card briefs 与依赖边。
+7. **自检**:`python3 workitem/workitem-ops/selftest_workitem_docs.py`；批后 `status: approved` → coordinator 把 WorkItem Context 编译成 Backlog root/child Card briefs 与依赖边。
 
 ## 纪律
 - plan 写**解的路线**,不复述需求(spec)、不保存 Task/DAG/进度、不当 design 章节(现状真相落地时才进 design)。

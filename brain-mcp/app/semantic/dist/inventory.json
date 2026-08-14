@@ -1,12 +1,12 @@
 {
   "cockpit_revision": "sha256:b20489d47d546c101df7630df83774558fd562af9db4c5c9ab68cdbaeb320d70",
   "counts": {
-    "brain_tools": 126,
+    "brain_tools": 125,
     "cockpit_nav_keys": 16,
     "commands": 10,
     "current_design": 67,
     "panel_routes": 18,
-    "semantic_cards": 29
+    "semantic_cards": 25
   },
   "discovered": {
     "brain_tools": [
@@ -22,7 +22,6 @@
       "architecture_locate",
       "architecture_map",
       "area_upsert",
-      "context_read",
       "cron_create",
       "cron_delete",
       "cron_get",
@@ -312,5 +311,5 @@
     ]
   },
   "schema_version": 1,
-  "source_revision": "sha256:4deeef7dcc9fbdd3d3c39631c1a0cc86182554ad26a2476c34820ba9909f6b8d"
+  "source_revision": "sha256:e870bc191c56290f8d33925877b337b225c5054db8821c0a6f315454437f36bb"
 }

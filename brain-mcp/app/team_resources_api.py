@@ -12,24 +12,13 @@ selector still raises), and the remaining 18 differed **only** in the
 `write-design-doc` and `write-prd` skills (a declared-data change from
 `eeb0e76f` registering them into the catalog, not surface drift).
 
-`domains/team/team_resources.py` (the hand-written implementation) **is
-still around during the migration**, for the same reasons as the
-project-resources migration:
-  1. `server.py` still feeds it to `context://index` as an
-     its own Authority registration
-  2. it's the **live baseline** for the parity proof -- removing it
-     would leave only a frozen snapshot to compare against, a weaker
-     guarantee
-When it's eventually removed, step 1 should be repointed at reflection
-and the proof should become a structural assertion plus a frozen
-fixture.
+The owner Resource surface is registered directly; no global Resource aggregator
+or compatibility index participates in discovery.
 """
 from __future__ import annotations
 
 import citizen_reflect as reflect
 import resource_contract as RESOURCE
-
-import team_resources                     # noqa: F401 -- server.py still uses it for context aggregation
 
 ResourceSurfaceUnavailable = RESOURCE.ResourceSurfaceUnavailable
 

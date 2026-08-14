@@ -74,8 +74,8 @@ INTENTS = frozenset({
     "team_draft_create", "team_draft_list", "team_draft_get", "team_draft_decide", "team_draft_apply",
     # LEARN(learn):学习回流回脑
     "learn_deposit",
-    # RECALL(横切只读):记忆 / 笔记本 / 看板；正文聚合 context_read 只给 Cockpit Bot
-    "recall_memory", "recall_notebook", "recall_board", "context_read",
+    # RECALL(横切只读):记忆 / 笔记本 / 看板；正文由各 Authority Resource 按需读取。
+    "recall_memory", "recall_notebook", "recall_board",
     # WORKITEM(业务改变):intake 三件进 Hand(ADR 0084);变更三件 Founder 座舱专属;Panel Bot 仅 create。
     #   关注点台账(ADR 0095)也进手面 —— 它是**报告**不是变更,判据见 HAND_WORKITEM_INTENTS。
     "workitem_create", "workitem_get", "workitem_list", "workitem_update",
@@ -342,9 +342,6 @@ SESSIONS = frozenset({
     "session_append_turn", "session_delete",
 })
 
-# 动态正文聚合面：只供 Founder/Partner Cockpit Bot，经 Panel 鉴权后按 ref 委派读取。
-CONTEXT = frozenset({"context_read"})
-
 # Bot 只需项目记忆写原语 + 看板面闭集。
 # ★ ADR 0083 修订了 ADR 0079 的一条边界:原先「其它看板/housekeeping 原语不进入公网 Panel 的 MCP 面」
 # 是一刀切 —— 当时没有分档判据。现在有了(ADR 0082 写入可控性):看板写入有 schema、
@@ -547,9 +544,7 @@ HAND_INTENTS = frozenset({"hand_issue", "hand_list", "hand_revoke"})
 #
 # ## 与旧集合的三处差别,每条都有原因
 #
-# ① **去掉 `CONSULT`(profile_ask)与 `CONTEXT`(context_read)、`recall_notebook`。**
-#    它们当年进来只为喂 LLM 的 function manifest;panel 的确定性路由**一个都不调**
-#    (实测:panel 全部 callTool 目标里没有它们)。少给一个就少一分爆炸半径。
+# ① 按需正文只走各 Authority 的 MCP Resource，不占 Tool capability surface。
 #
 # ② **加上 `SESSIONS` 与 `AGENT_INTENTS` —— 这两组是修 bug,不是放宽。**
 #    panel 一直在调 `session_*` 与 `agent_run_*`,而它们**从来不在这个面里** →
@@ -577,7 +572,7 @@ PANEL_SURFACE = (DECLARE | TEAM_DRAFTS | BOT_RECORDS | APPROVAL | BOT_WORKITEM_I
 # 注:落卡(team_commit)已在手面(ADR 0089)、**议事与咨询已在手面(ADR 0111)**,
 #    座舱经 `HAND_SURFACE` 并集拿到它们,不重复列。
 COCKPIT_ONLY = (DEMOTED | SQUAD | DECLARE | TEAM_DRAFTS | RECORDS | APPROVAL
-                | CONTEXT | WORKITEM_INTENTS | NOTEBOOK_WRITE | SESSIONS | CRON_INTENTS
+                | WORKITEM_INTENTS | NOTEBOOK_WRITE | SESSIONS | CRON_INTENTS
                 | AGENT_INTENTS | USER_INTENTS | HAND_INTENTS
                 | PROJECT_INTENT_DREAM | PROJECT_INTENT_MUTATIONS)
 COCKPIT_SURFACE = HAND_SURFACE | COCKPIT_ONLY

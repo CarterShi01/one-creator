@@ -1,6 +1,0 @@
-{
-  "name": "office-docs-codex",
-  "description": "Office 文档产出(Codex 原生 $slides/$doc/$pdf/$spreadsheet system skills,零安装):把素材/大纲/数据变成排版好的 pptx/docx/pdf/xlsx 交付件(汇报 deck/报告/表格),带渲染自检;【交付物】排版好的 Office 文档文件;【不做】长文案创意(content-writer)/ 数据分析结论(data)/ 保真改存量复杂文档(Mac 真应用路,待建)/ 对外发送",
-  "version": "0.1.0",
-  "skills": []
-}

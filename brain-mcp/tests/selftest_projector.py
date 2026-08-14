@@ -5,6 +5,7 @@ real ~/.claude) and asserts what it generated. No network. Run:
 python3 brain-mcp/selftest_projector.py
 """
 import os
+import shutil
 import subprocess
 import sys
 import tempfile
@@ -70,6 +71,9 @@ def main():
     env = dict(os.environ, OC_CC_HOME=home, CLAUDE_CONFIG_DIR=home,
                OC_HOME=os.path.join(home, "oc-home"), OC_TS_IP="100.80.85.62",
                PYTHON=os.environ.get("PYTHON") or sys.executable)
+    # This is an offline materialization test.  Registration is an external
+    # side effect and must not make the hard gate depend on a host-installed CLI.
+    env["OC_SKIP_MCP_REGISTER"] = "1"
     if not head:
         # the core container mounts a source-code view and usually has no .git; still gives the version stamp a stable, non-empty value.
         env["OC_HARNESS_VERSION"] = "test-harness-version"
@@ -185,7 +189,6 @@ def main():
           and not os.path.exists(os.path.join(home, "hooks", "oc-equip-init.sh")))
     check("equip-gap disabled:hook 文件不落盘",
           not os.path.exists(os.path.join(home, "hooks", "oc-equip-gap.sh")))
-    import shutil
     if os.path.exists(vp) and head:
         vs = json.load(open(vp, encoding="utf-8")); vs["sha"] = "deadbeef" + (vs["sha"] or "")[8:]
         json.dump(vs, open(vp, "w"))
@@ -232,7 +235,7 @@ def main():
             # OC_CC_HOME 直接写真实 ~/.claude.json —— 曾用 OC_TS_IP="x" 实测把开发机的真
             # brain-mcp 注册炸成 http://x:8932/mcp 死端点(2026-08-12 实测复现)。
             subprocess.run(["bash", SCRIPT, "cc", "--apply"],
-                           env=dict(os.environ, OC_CC_HOME=h, CLAUDE_CONFIG_DIR=h,
+                           env=dict(os.environ, OC_SKIP_MCP_REGISTER="1", OC_CC_HOME=h, CLAUDE_CONFIG_DIR=h,
                                     OC_PROJECT=pj, OC_TS_IP="x"),
                            capture_output=True, text=True)
         in_p = os.path.exists(os.path.join(h_in, "agents", f"{nm}.md"))

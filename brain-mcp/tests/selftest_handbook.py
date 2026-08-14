@@ -27,7 +27,8 @@ def main() -> int:
     assert len(cards) >= 25, "core catalog must cover the principal concepts"
     assert sum(card["kind"] == "concept" for card in cards) >= 20
     assert any(card["kind"] == "surface" for card in cards)
-    assert any(card["kind"] == "trace" for card in cards)
+    # 动态 trace 不是静态语义真相；P14 删除最后一张兼容 trace 后，不要求为 kind 凑卡。
+    assert {card["kind"] for card in cards} <= {"concept", "surface", "trace"}
     assert not any(card["kind"] == "action" for card in cards), \
         "executable actions belong to ToolDescriptor/MCP schema, not authored semantic cards"
 

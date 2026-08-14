@@ -27,9 +27,8 @@ INDEX_END = "<!-- HANDBOOK-INDEX:END -->"
 # system without reaching the private plane. That copy self-verifies
 # `contentHash(cards) == content_sha256` at load time -- but that only proves
 # TRANSPORT INTEGRITY, never SOURCE SYNC: a stale copy passes every gate. It did once:
-# the shipped copy still pointed at `context/core/carriers.yaml` and
-# `context/core/genres.yaml`, both removed when the context registry was consolidated,
-# and disagreed with the source on one card's deployment_status. So the copy is
+# the shipped copy pointed at removed declaration files and disagreed with the source
+# on one card's deployment_status. So the copy is
 # declared a generated artifact here, which makes staleness a drift failure instead
 # of a silent lie to whoever asks the cockpit what this system is.
 COCKPIT_CORE_REL = Path("panel") / "resources" / "semantic" / "core.v1.json"

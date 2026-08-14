@@ -1,9 +1,0 @@
-name: finance
-description: 财务测算:成本/定价假设/runway/融资测算(草稿,创始人决策)
-version: 0.1.0
-hermes_requires: '>=0.13.0'
-author: one-creator
-license: MIT
-distribution_owned:
-- SOUL.md
-- skills/

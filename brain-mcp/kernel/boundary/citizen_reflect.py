@@ -97,9 +97,13 @@ unchanged.
     style address is one example that doesn't.
     """
     pattern, last = [], 0
-    for match in _PLACEHOLDER.finditer(address):
+    matches = list(_PLACEHOLDER.finditer(address))
+    for index, match in enumerate(matches):
         pattern.append(re.escape(address[last:match.start()]))
-        pattern.append(r"([^/]+)")
+        # Only a final placeholder named `path` may consume a slash-separated
+        # document tail. Identity placeholders remain exactly one segment.
+        pattern.append(r"(.+)" if match.group(1) == "path" and index == len(matches) - 1
+                       else r"([^/]+)")
         last = match.end()
     pattern.append(re.escape(address[last:]))
     return re.compile("^%s$" % "".join(pattern))

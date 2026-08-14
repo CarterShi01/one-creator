@@ -288,7 +288,7 @@ export const ACTION_FLOW_CATALOG: readonly ActionFlowDescriptor[] = [
     // zero model: area/category/related goal are all pre-filled dropdowns from
     // the snapshot, with no field needing the model to think
     runtime: "panel",
-    tools: ["context.read", "declaration.upsert"],
+    tools: ["resource.read", "declaration.upsert"],
     commits: ["declaration.upsert"],
     audiences: ["founder"],
   },
@@ -323,7 +323,7 @@ export const ACTION_FLOW_CATALOG: readonly ActionFlowDescriptor[] = [
       "落盘一律回座舱确认门,你只出结构化提案。",
     tools: [
       "recall.notebook",
-      "context.read",
+      "resource.read",
       "declaration.upsert",
       "workitem.create",
       "notebook.capture",
@@ -362,7 +362,7 @@ export const ACTION_FLOW_CATALOG: readonly ActionFlowDescriptor[] = [
       "先 recall.notebook 查有没有同类条目 —— 有就提议合并或修订,不要造重复。" +
       "★ 只起草,不落盘:上浮必须经人工门(这正是座舱存在的理由),你产出的是待人改与确认的草稿。" +
       "强制带 provenance(哪张卡/哪次回执),append-only,不改写既有条目。",
-    tools: ["context.read", "recall.notebook", "notebook.capture"],
+    tools: ["resource.read", "recall.notebook", "notebook.capture"],
     commits: ["notebook.capture"],
     audiences: ["founder"],
   },

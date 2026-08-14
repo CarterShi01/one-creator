@@ -2,7 +2,7 @@ import { createServer } from "node:http";
 
 const port = Number(process.env.OC_MOCK_BRAIN_PORT ?? 5312);
 const botTools = [
-  "area_upsert", "context_read", "goal_upsert", "memory_write", "profile_ask",
+  "area_upsert", "goal_upsert", "memory_write", "profile_ask",
   "project_upsert", "record_append", "workitem_create", "team_upsert", "kanban_card",
 ];
 

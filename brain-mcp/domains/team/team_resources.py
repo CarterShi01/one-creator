@@ -9,13 +9,10 @@ This used to be a hand-written module with its own URI branches for `templates()
 Four consumers still depend on it through the module interface:
 
     team_resources_api.py               owner MCP Resource registration
-    tests/selftest_context_resources     same
     tests/selftest_disclosure_resources  calls read() directly and runs it against a fixture
     app/team_resources_api.py            the registration entry point
 
-Changing those four call sites to consume `TeamManager` directly is a separate piece of work (the
-context aggregation's provider protocol needs to grow a "sourced from a Manager" shape first). The
-invariant that matters -- exactly one implementation -- is already satisfied by delegating.
+The invariant that matters -- exactly one implementation -- is satisfied by delegating.
 
 ## Why the port injection lives here, for reasons that parallel goal's but aren't identical
 
@@ -49,7 +46,7 @@ def _manager():
     (idempotent -- repeat calls cost nothing).
 
     Injecting here, rather than only in `wiring.wire()`: this module is the brain-mcp-side adapter,
-    with `team_tools`/`routing` right at hand, while its own callers (context aggregation, two
+    with `team_tools`/`routing` right at hand, while its own callers (MCP registration and
     selftests) aren't guaranteed to have gone through the composition root first.
 
     The direction is still correct: brain-mcp does the injecting, the declaration layer only

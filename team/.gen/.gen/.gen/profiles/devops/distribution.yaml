@@ -1,9 +1,0 @@
-name: devops
-description: 运维:部署/监控/通知/回滚;【交付物】部署 / 监控 / 回滚;【不做】写实现
-version: 0.1.0
-hermes_requires: '>=0.13.0'
-author: one-creator
-license: MIT
-distribution_owned:
-- SOUL.md
-- skills/

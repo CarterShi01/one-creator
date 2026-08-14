@@ -120,19 +120,8 @@ probe_errors = validate_domains._validate_mutation_entrypoint(
     {
         "name": "team_upsert",
         "tool": "team_upsert",
-        # This test needs a binding that does **not** go through reflection --
-        #    reflection-based bindings route their write audit through
-        #    `reflect.call_write`, which `_reflect_executes_contract` accepts, so
-        #    the negative case wouldn't hold. This used to point at
-        #    `team_resources_api.py`, but once that module was migrated to
-        #    reflection-based registration this negative case started passing for
-        #    the wrong reason (a false green). It now uses
-        #    `context_resources_api.py` instead: context resources are
-        #    deliberately not being migrated in this round and aren't expected to
-        #    become reflection-based for the foreseeable future.
-        #    **If the next migration touches this module, swap this reference to
-        #    another still-unmigrated binding.**
-        "api_binding": "brain-mcp/app/context_resources_api.py",
+        # A read-only hand-written binding cannot satisfy the mutation audit path.
+        "api_binding": "brain-mcp/app/recall_api.py",
         "status": "implemented",
     },
 )

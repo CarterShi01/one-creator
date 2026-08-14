@@ -116,10 +116,15 @@ def main():
         check("Desk Authority 自持 MCP 注册与读取",
               through_owner == "abcdef" and registered["templates"] == 1,
               (through_owner, registered))
-        check("声明含唯一 desk 模板且 parser 拒绝 encoded slash",
+        try:
+            _repo.desk_api().parse_desk_ref("desk://carter/a%2Fb")
+        except ValueError:
+            encoded_slash_rejected = True
+        else:
+            encoded_slash_rejected = False
+        check("声明含唯一 desk 模板且 owner parser 拒绝 encoded slash",
               [row["uriTemplate"] for row in desk_resources.templates()] ==
-              ["desk://{principal}/{path}"]
-              and _repo.context_api().parse_ref("desk://carter/a%2Fb") is None)
+              ["desk://{principal}/{path}"] and encoded_slash_rejected)
 
     print("\nDesk Resources selftest: %d 过 · %d 败" %
           (sum(checks), len(checks) - sum(checks)))

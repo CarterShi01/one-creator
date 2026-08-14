@@ -58,7 +58,6 @@ roles:
   - {skill: write-design-doc}
   - {skill: write-plan}                   # ADR 0061 工作面:plan.md owner
   - {skill: learn-from-spec-kit}          # records 面 miner:文档标准上游挖矿(ADR 0061 ⑥,标准维护者持有)
-  - {skill: learn-from-bmad}              # records 面 miner:story 契约/阶段门想法(ADR 0061 ⑥)
   - {skill: mcp-builder}                  # P1:MCP 契约设计方法论(OC 护城河)
   - {skill: architecture-review-rubric}  # P1-T3:架构评审 rubric(设计↔评审分离)
   - {cc-plugin: wshobson/backend-development}
@@ -268,7 +267,6 @@ roles:
     - architecture_impact
     - architecture_locate
     - architecture_map
-    - context_read
     - cron_create
     - cron_delete
     - cron_get
@@ -376,12 +374,6 @@ roles:
 #   architect        = 写代码那条线的系统架构师(选型 · 接口契约 · 技术路线 · 架构评审)
 #   system-architect = **meta role**,管的是「系统模型本身」(六轴 · 概念图 · 边界)
 #   前者产出一次具体设计,后者产出「系统怎么组织」的真相。
-- name: context-manager
-  labels: {hand: hermes, project: "*", division: meta}
-  model: brain-model
-  description: "Context 协议管理者:维护 context/core registry、schema、模板和文档生命周期规则;【交付物】Context registry/schema 变更 + validate_carriers/validate-adr 结果;【不做】拥有 repo/work/memory/artifact 正文 / 把下游正文复制进 registry / 改业务声明"
-  bind:
-  - {skill: context-governance}
 - name: workitem-manager
   labels: {hand: hermes, project: "*", division: meta}
   model: brain-model

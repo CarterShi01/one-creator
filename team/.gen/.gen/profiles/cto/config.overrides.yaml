@@ -1,9 +1,0 @@
-model:
-  default: tc-code
-agent:
-  disabled_toolsets:
-  - terminal
-  - file
-  - code_execution
-  - web
-  - browser

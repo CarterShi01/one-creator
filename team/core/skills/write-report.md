@@ -20,7 +20,7 @@ metadata:
 4. **§2 发现表**:按严重度排(阻塞/高/中/低),每条 = 位置(file:line 或文档锚)+ 一句话缺陷 + **证据**(复现步骤/输出摘录)。没证据的发现不上表。
 5. **§4 移交段**(handoff 必填):下一棒需要知道的状态/未完事项/坑;**值得上浮的教训标出来**——退役时经积分边收割(→ /learn 或 design)。
 6. **§5 附验证输出**:关键命令原样输出,**失败也照贴**(如实报,不粉饰)。
-7. **自检**:`python3 context/workitem/ops/selftest_workitem_docs.py`。
+7. **自检**:`python3 workitem/workitem-ops/selftest_workitem_docs.py`。
 
 ## 纪律
 - report 是**你 own 的声音**:对 spec/plan/Artifact 的意见写在这里,不直改对方文档(单写者,records-protocol §4)。

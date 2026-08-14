@@ -22,7 +22,9 @@ CORE = os.path.join(HERE, "core")
 _MANIFEST_SCHEMA = "workitem.schema.json"
 _ARTIFACT_SCHEMA = "artifact-index.schema.json"
 _LABELS = "labels.yaml"
+_DOCUMENTS = "documents.yaml"
 _WORKITEM_ID = re.compile(r"^wi_[a-z0-9](?:[a-z0-9._-]{0,126}[a-z0-9])?$")
+_ARTIFACT_ID = re.compile(r"^[a-z0-9](?:[a-z0-9._-]{0,126}[a-z0-9])?$")
 _WORKITEM_REF = re.compile(
     r"^workitem://([a-z0-9](?:[a-z0-9._-]{0,62}[a-z0-9])?)/"
     r"(wi_[a-z0-9](?:[a-z0-9._-]{0,126}[a-z0-9])?)$")
@@ -101,6 +103,83 @@ def artifact_index_schema(core_dir=None):
 
 def labels(core_dir=None):
     return _load_yaml(_LABELS, core_dir)
+
+
+def document_registry(core_dir=None):
+    """Return the WorkItem-owned Work Unit document declaration."""
+    return _load_yaml(_DOCUMENTS, core_dir)
+
+
+def documents(core_dir=None):
+    return tuple(dict(item) for item in document_registry(core_dir).get("documents") or ())
+
+
+def document_kinds(core_dir=None):
+    return tuple(sorted({item["id"] for item in documents(core_dir) if item.get("id")}))
+
+
+def required_document_paths(core_dir=None):
+    """Relative Work Unit paths required before work can be opened or accepted."""
+    return tuple(item["path"] for item in documents(core_dir)
+                 if item.get("required") and item.get("path"))
+
+
+def harvest_destinations(core_dir=None):
+    return tuple(sorted(item["token"] for item in
+                        document_registry(core_dir).get("harvest_destinations") or ()
+                        if item.get("token")))
+
+
+def long_term_destinations(core_dir=None):
+    return tuple(sorted(item["token"] for item in
+                        document_registry(core_dir).get("harvest_destinations") or ()
+                        if item.get("token") and item.get("long_term")))
+
+
+def closeout_contract_errors(core_dir=None):
+    """Validate the owner declarations needed to close and harvest a WorkItem.
+
+    This replaces the old carrier-wide orphan gate. WorkItem termination only
+    needs to prove that each required document has a concrete path/template and
+    that the harvest vocabulary has both durable and explicit no-op outcomes.
+    """
+    errors = []
+    rows = documents(core_dir)
+    seen = set()
+    base = os.path.abspath(core_dir or CORE)
+    workitem_root = os.path.dirname(base)
+    for index, item in enumerate(rows):
+        key = (item.get("id"), item.get("path"), tuple(item.get("report_kinds") or ()))
+        if key in seen:
+            errors.append("duplicate document declaration: %r" % (key,))
+        seen.add(key)
+        if item.get("required") and not item.get("path"):
+            errors.append("required document %r has no Work Unit path" % item.get("id"))
+        template = item.get("template")
+        if not template:
+            errors.append("document %r has no template" % item.get("id"))
+        elif not os.path.isfile(os.path.join(workitem_root, str(template))):
+            errors.append("document %r template does not exist: %s"
+                          % (item.get("id"), template))
+    destinations = set(harvest_destinations(core_dir))
+    if not destinations:
+        errors.append("harvest destination closed set is empty")
+    if "none" not in destinations:
+        errors.append("harvest destinations require explicit 'none'")
+    durable = set(long_term_destinations(core_dir))
+    if not durable or not durable <= destinations:
+        errors.append("long-term harvest destinations must be a non-empty subset")
+    return errors
+
+
+def workitem_id_pattern():
+    """The owner boundary for validating an unqualified WorkItem id."""
+    return _WORKITEM_ID
+
+
+def artifact_id_pattern():
+    """The owner boundary for validating an Artifact id."""
+    return _ARTIFACT_ID
 
 
 def label_dimensions(core_dir=None):

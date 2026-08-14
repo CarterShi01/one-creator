@@ -1,7 +1,0 @@
-model:
-  default: brain-model
-mcp_servers:
-  team-ops:
-    command: python3
-    args:
-    - /one-creator/team/team-ops/mcp/server.py

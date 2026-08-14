@@ -504,11 +504,8 @@ materialized.
         rather than quietly writing to fill it in on the read path.
 
         Derived, never stored, never written back to the manifest - the
-        same shape used elsewhere, since carrier data is never written
-        back across the five domains. Which documents should exist comes
-        from the context derived view's own directory field, usable only
-        after an earlier fix - before that it had zero readers and every
-        one of the three work-surface checks was off by a level.
+        same shape used elsewhere. Which documents should exist comes from
+        the WorkItem owner's document registry.
         """
         from workitem.model import work_unit_ref
 
@@ -552,44 +549,10 @@ materialized.
 
     @staticmethod
     def _expected_documents(unit):
-        """Maps a work-surface document type to its expected landing spot inside
-the unit.
-
-        The source of truth is each carrier's own directory field, not
-        hardcoded here - only possible once that field was fixed, since
-        before that it had zero readers and every one of the three
-        work-surface checks was off by a level. This now reads carriers
-        directly, no longer through a retired compatibility view. The
-        filter (tier one, with a schema) is exactly equivalent to the old
-        plane check - having a schema is itself the defining test for
-        "this is a document type," with no need for a separate derived field.
-        Only the three documents required to open and close work count as
-        missing: spec (what to do), plan (how), and acceptance (the
-        standard for done); qa/review/handoff reports are produced as
-        needed and never count as missing.
-        """
-        required = {"spec": "spec.md", "plan": "plan.md"}
-        try:
-            entries = _repo.context_api().carriers()
-        except Exception:      # noqa: BLE001 — an unreachable declaration
-        # view means undetectable, never faked as "nothing missing"
-            return ()
-        out = {}
-        for entry in entries:
-            if entry.get("tier") != 1 or not entry.get("schema"):
-                continue
-            for declared in entry.get("dir") or []:
-                _, _, tail = declared.partition("<unit>/")
-                if not tail:
-                    continue
-                filename = required.get(entry.get("id"))
-                if filename:
-                    out[filename] = os.path.join(unit, *tail.split("/"), filename)
-                elif entry.get("id") == "report" and tail.rstrip("/").endswith("context"):
-                    # acceptance is a report document with an acceptance kind,
-                    # living in the context directory
-                    out["acceptance.md"] = os.path.join(unit, *tail.split("/"), "acceptance.md")
-        return tuple(out.items())
+        """Resolve required Work Unit documents from the WorkItem owner registry."""
+        paths = _repo.workitem_api().required_document_paths()
+        return tuple((os.path.basename(path), os.path.join(unit, *path.split("/")))
+                     for path in paths)
 
     # the closed set of closing-summary destinations is now derived from
     # the context declaration view, no longer hardcoded. It used to be
@@ -597,10 +560,10 @@ the unit.
     # drift once. An unreachable declaration view now fails the brain's
     # own startup loudly, the same discipline used elsewhere, rather than
     # silently degrading to a stale copy
-    HARVEST_DESTINATIONS = _repo.context_api().harvest_destinations()
+    HARVEST_DESTINATIONS = _repo.workitem_api().harvest_destinations()
     # "kept long-term" means destinations that outlive this WorkItem;
     # todo is a live to-do, none means explicitly not kept
-    LONG_TERM = _repo.context_api().long_term_destinations()
+    LONG_TERM = _repo.workitem_api().long_term_destinations()
 
     def harvest_summary(self, manifest):
         """A closing summary: what this work produced, and what's kept long-term.

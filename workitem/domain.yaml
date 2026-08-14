@@ -18,6 +18,8 @@ truth:
   - workitem/core/workitem.schema.json
   - workitem/core/artifact-index.schema.json
   - workitem/core/labels.yaml
+  - workitem/core/documents.yaml
+  - workitem/core/work-doc.schema.json
   public_read_boundary: workitem/model.py
 refs:
   schemes:
@@ -30,7 +32,13 @@ resources:
   - brain-mcp/app/board_resources_api.py
   - brain-mcp/app/workitem_resources_api.py
   read:
+  - uriTemplate: artifact://{workitem}/{artifact}
+    visibility: scoped
+    status: implemented
   - uriTemplate: board://{project}/mine
+    visibility: scoped
+    status: implemented
+  - uriTemplate: work://{project}/{path}
     visibility: scoped
     status: implemented
   - uriTemplate: workitem://{project}/{workitem}
@@ -299,6 +307,8 @@ disclosure:
     resources:
     - workitem://{project}/{workitem}
     - workitem://{project}/{workitem}/context
+    - work://{project}/{path}
+    - artifact://{workitem}/{artifact}
   l3:
     tools:
     - workitem_create

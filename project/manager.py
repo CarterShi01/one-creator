@@ -39,7 +39,7 @@ def _server(existing, expected_revision):
 
 
 _PORTS = {"project_record": None, "context_pack": None, "session_envelope": None,
-          "visible_projects": None}
+          "visible_projects": None, "project_document": None}
 
 
 def configure_ports(**kw):
@@ -82,6 +82,8 @@ class ProjectManager(Manager, owns=[Project], context=ProjectContext(),
                          "truth_kind": "sqlite-store",
                          "truth_paths": ["storage://oc.object-db#project",
                                          "storage://oc.object-db#project_member"],
+                         "truth_extra_paths": ["project/documents/schemas/*.json",
+                                               "project/documents/templates/*/*.md"],
                          "public_read_boundary": "project/model.py",
                          "providers": ["brain-mcp/domains/project/project_resources.py"],
                          "api_bindings": ["brain-mcp/app/project_resources_api.py"],
@@ -101,7 +103,8 @@ class ProjectManager(Manager, owns=[Project], context=ProjectContext(),
                                        "status": "implemented"}],
                          "disclosure_l2": ["project://index", "project://{project}",
                                            "project://{project}/context",
-                                           "project://{project}/session"],
+                                           "project://{project}/session",
+                                           "repo://{project}/{path}"],
                      }):
     """OC's project declaration domain: identity, owning Area/Goal, member visibility
     and materialization target.
@@ -155,6 +158,18 @@ class ProjectManager(Manager, owns=[Project], context=ProjectContext(),
             raise CitizenError("Project session compiler is not configured")
         return port(ProjectContext(), Project.get(project), visibility,
                     _shape(rows[0], visibility))
+
+    @read(address="repo://{project}/{path}", name="project-document",
+          title="Project document", mime="text/plain",
+          audience=("user", "assistant"), priority=0.8)
+    def project_document(self, project: str, path: str, visibility="founder"):
+        """Read one authorized document from this Project's materialized repo."""
+        if not any(row.get("slug") == project for row in _visible(visibility)):
+            raise KeyError("repo://%s/%s" % (project, path))
+        port = _PORTS.get("project_document")
+        if port is None:
+            raise CitizenError("Project document Resource is not configured")
+        return port(project, path)
 
     # ── @write ───────────────────────────────────────────────────────────
     @write(target=Project,

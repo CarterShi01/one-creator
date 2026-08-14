@@ -77,8 +77,8 @@ else
                selftest_projector selftest_projects selftest_records selftest_reflux selftest_team
                selftest_layering selftest_platform selftest_mcp_contract
                selftest_reachability selftest_mounts)
-  VENDOR_FREE+=(selftest_context_read selftest_context_ref_resolver selftest_context_resources selftest_disclosure_resources
-                selftest_ref_schemes selftest_handbook selftest_domain_manifests
+  VENDOR_FREE+=(selftest_owner_body_resources selftest_disclosure_resources
+                selftest_handbook selftest_domain_manifests
                 selftest_mutation_contract selftest_team_drafts selftest_disclosure_catalog)
   # Central Desk:principal 隔离、CAS/原子写、Resource 同貌失败。纯 stdlib,裸 CI 必跑。
   VENDOR_FREE+=(selftest_desk_api selftest_desk_resources selftest_memory_resources)

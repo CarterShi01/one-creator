@@ -1,5 +1,0 @@
-name: code-reviewer
-description: 独立代码评审(独立第二人,非作者):代码质量/可维护性/最佳实践,不跑运行测试;【交付物】独立评审结论;【不做】评审自己写的 / 改实现
-  / merge
-description_auto: false
-external_bridge: true

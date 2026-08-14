@@ -52,7 +52,7 @@ def main():
     INT, HAND, COCK = set(P.INTENTS), set(P.HAND_SURFACE), set(P.COCKPIT_SURFACE)
     TEAM, DEM = set(P.TEAM_INTENTS), set(P.DEMOTED)
     SQUAD, DECLARE = set(P.SQUAD), set(P.DECLARE)
-    CONSULT, RECORDS, CONTEXT = set(P.CONSULT), set(P.RECORDS), set(P.CONTEXT)
+    CONSULT, RECORDS = set(P.CONSULT), set(P.RECORDS)
     APPROVAL = set(P.APPROVAL)
     NOTEBOOK_W = set(P.NOTEBOOK_WRITE)
     SESSIONS = set(P.SESSIONS)
@@ -83,8 +83,9 @@ def main():
     # 同日远端 `/brain` agent-relay 放开 BRAIN_ASK 三件,手面总数为 31。
     # 2026-08-06:30 → 31,+1 = `workitem_ledger`(ADR 0095 关注点台账)——
     # 它是**报告**不是变更(不改范围/验收/执行图),且 broken 只会提高人的介入,故进手面。
-    check("INTENTS = 60(含 Runner control 与两个固定 Workflow producer)",
-          len(INT) == 60 and PROJECT_INTENT <= INT and DESK <= INT, str(sorted(INT)))
+    # P14 owner-resource cutover:旧的顶层聚合读工具已退出命令面，60 → 59。
+    check("INTENTS = 59(含 Runner control 与两个固定 Workflow producer；owner Resource 直读)",
+          len(INT) == 59 and PROJECT_INTENT <= INT and DESK <= INT, str(sorted(INT)))
     check("DECLARE 从 capability catalog 的 command-visible mutation tools 派生",
           DECLARE == set(disclosure_catalog.mutation_tools(
               domains={"team", "project", "goal"}, command_exposure="l3")),
@@ -138,13 +139,11 @@ def main():
           and (PROJECT_DREAM | PROJECT_MUTATIONS).isdisjoint(HAND)
           and PROJECT_INTENT <= COCK and PROJECT_INTENT.isdisjoint(BOT),
           str(sorted(PROJECT_INTENT & HAND)))
-    check("context_read 只在 Cockpit surface", CONTEXT == {"context_read"} and CONTEXT.isdisjoint(HAND))
     # 2026-08-03(ADR 0088):27 → 36,且这个集合的**含义变了** ——
     # 从「panel 里那个 LLM 本轮最多能调什么」变成「一个被攻陷的 panel **进程**能调什么」。
     #   +7 AGENT_INTENTS · +5 SESSIONS —— panel 一直在调它们,却从来不在面里,
     #      于是 server.py 的 `& _surface` 恒不成立、工具**根本没注册**(会话与中继都是哑的)。
-    #   −3 `profile_ask` / `context_read` / `recall_notebook` —— 它们当年只为喂 LLM 的
-    #      function manifest;panel 的确定性路由一个都不调,留着白扩爆炸半径。
+    # 旧 function manifest 的跨 Authority 正文聚合口已整体移除。
     # 负例集仍是这条断言的重心 —— 它钉的是**没被放行的那些**,别只更新计数就算改完。
     # 2026-08-04(实施计划 W0/W1):36 → 39,+3 = `USER_AUTH`(authenticate / activate /
     #   session_check)。**只有这三件**:登录必须问大脑(用户表在私域,公网机读不到),
@@ -163,8 +162,7 @@ def main():
     # panel/cockpit 必须能看、批、应用;它写的是共享 team as-code 候选,不是运行期私数据。
     # 2026-08-07(storage-convergence M1c):49 → 54,+5 = `MEMORY_SPACE`。
     # 座舱要能读/搜中心 Memory 的正文(运行页的 Context 面),而 panel 是它的服务进程。
-    # ⚠️ 与 `context_read` 不同:那一件仍**不在**本面(:8932 专属),因为它是**跨承载聚合**;
-    #    这五件的作用域是单一 Memory 空间,且逐次过项目成员关系闸。
+    # 这五件的作用域是单一 Memory 空间,且逐次过项目成员关系闸。
     # 59 → 60:`focus_update`(欠账 #1,ADR 0103 · lane-b `c43deab7`)。
     # 这是**有意**加的面,不是漂移 —— `focus.yaml` 此前只能手改,而它是 `/ocgoal` 的第一落点。
     # ⚠️ 它是在**重生 `.gen` 之后**才现形的:本断言经 `disclosure_catalog` 读派生名录,
@@ -190,9 +188,7 @@ def main():
                                # ★ 这两个是 ADR 0088 划出去的:纯 LLM 时代的遗留。
                                #   原本是三个,`recall_notebook` 已被 **ADR 0090 划回来**
                                #   (座舱只读浏览页要读正文)—— 它现在在上面的正断言里。
-                               #   ⚠️ `context_read` 仍然禁:它是**跨源正文聚合**读,
-                               #   与"读指定的一篇笔记"不是一档暴露面,别顺手一起放开。
-                               "profile_ask", "context_read",
+                               "profile_ask",
                                "cron_create", "cron_update", "cron_delete",
                                "cron_pause", "cron_resume", "cron_run_now"},
             str(sorted(BOT)))
@@ -285,7 +281,7 @@ def main():
           NOTEBOOK_W == {"notebook_capture"} and NOTEBOOK_W.isdisjoint(HAND)
           and "recall_notebook" in HAND and NOTEBOOK_W <= BOT)
     check("COCKPIT_SURFACE = HAND + 全部 cockpit capability",
-          COCK == HAND | TEAM | DEM | SQUAD | DECLARE | CONSULT | RECORDS | CONTEXT | WORKITEM
+          COCK == HAND | TEAM | DEM | SQUAD | DECLARE | CONSULT | RECORDS | WORKITEM
                   | APPROVAL | NOTEBOOK_W | SESSIONS | CRON | AGENT | USER_ADMIN | USER_AUTH
                   | HANDS | TEAM_DRAFTS | PROJECT_DREAM | PROJECT_MUTATIONS)
     # ★ 账号面的两条边界(实施计划 W0)。判据与 cron 写面同款,而且更硬:
@@ -332,9 +328,9 @@ def main():
     # ⚠️ `TEAM`/`CONSULT` 2026-08-11 从泄漏集里移出 —— **这不是把闸放松**:
     #    它们各自被上面 ② / ②' 两条**正断言**接管了,收回座舱一样会红。
     #    泄漏集守的是"没人明确判过的东西漏进来",判过的走具名断言。
-    leaks = HAND & ((DEM - UNDO - {"kanban_unblock"}) | SQUAD | DECLARE | RECORDS | CONTEXT
+    leaks = HAND & ((DEM - UNDO - {"kanban_unblock"}) | SQUAD | DECLARE | RECORDS
                     | (WORKITEM - HAND_WI - HAND_ACCEPT) | NOTEBOOK_W)
-    check("手面零泄漏(无其余写原语、无声明/Records/Context/笔记写、无 WorkItem update/cancel)",
+    check("手面零泄漏(无其余写原语、无声明/Records/笔记写、无 WorkItem update/cancel)",
           not leaks, str(leaks))
 
     ok, n = sum(results), len(results)

@@ -37,9 +37,6 @@
 [submodule "team/reference/mattpocock-skills"]
 	path = team/reference/mattpocock-skills
 	url = https://github.com/mattpocock/skills
-[submodule "context/reference/spec-kit"]
-	path = context/reference/spec-kit
+[submodule "project/documents/reference/spec-kit"]
+	path = project/documents/reference/spec-kit
 	url = https://github.com/github/spec-kit
-[submodule "context/reference/bmad"]
-	path = context/reference/bmad
-	url = https://github.com/bmad-code-org/BMAD-METHOD

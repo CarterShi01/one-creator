@@ -8,8 +8,8 @@ a single `oc.db` table backed by `BEGIN IMMEDIATE` transactions.
 **Unchanged**: the public surface (`create/get/get_by_id/replace/list`)
 and the error types (`WorkItemConflict/NotFound/Corrupt/ValidationError`)
 are **untouched, byte-for-byte** -- all six callers (`workitem_service`,
-`workitem_dispatch`, `workitem_boards`, `adapters/workitems`,
-`context_reader`, `recall_api`) required zero changes. **If any of
+`workitem_dispatch`, `workitem_boards`, `adapters/workitems`, and
+`recall_api`) required zero changes. **If any of
 those files ever need to change because of an edit here, the contract
 has been broken** -- that's a review red flag, not an acceptable side
 effect.

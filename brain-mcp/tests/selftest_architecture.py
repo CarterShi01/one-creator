@@ -145,11 +145,9 @@ check("★ 不变量 2e:usecases 不调用 domain service 私有方法",
       not private_calls, private_calls)
 
 # -- Invariant 2f: Resources provider ownership --------------------------
-# Desk Resource composes Context ref lexical parsing, the request
-# principal, and the Storage Desk port together; it belongs alongside
-# context_resources as a boundary-layer composition, not a single
-# domain's store provider.
-allowed_app_resources = {"board_resources.py", "context_resources.py", "desk_resources.py"}
+# Board and Desk Resources compose a request principal with runtime ports; owner
+# body Resources remain under their domains.
+allowed_app_resources = {"board_resources.py", "desk_resources.py"}
 app_resource_providers = {
     os.path.basename(path) for path in py_files("app")
     if os.path.basename(path).endswith("_resources.py")
@@ -194,9 +192,7 @@ if os.path.isdir(usecase_dir):
     #    about write actions touching >= 2 domains needing a usecase
     #    file; these wrote nothing at all, so by definition they never
     #    belonged on this list. The half that actually carries weight
-    #    (the orphan gate) lives in `context/api.py::orphan_errors()`,
-    #    called by `workitem_operations` on the ticket-close path --
-    #    that one stays.
+    #    WorkItem closeout declarations are validated by its owner API.
     expected = {"open_work", "plan_work", "accept_work", "abandon_work", "pull_next",
                 "report_work", "respond_pending", "deposit_learning", "harvest_work",
                 "declare", "onboard_user"}

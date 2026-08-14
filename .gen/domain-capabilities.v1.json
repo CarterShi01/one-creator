@@ -219,7 +219,8 @@
             "project://index",
             "project://{project}",
             "project://{project}/context",
-            "project://{project}/session"
+            "project://{project}/session",
+            "repo://{project}/{path}"
           ]
         },
         "l3": {
@@ -411,6 +412,11 @@
             "status": "implemented",
             "uriTemplate": "project://{project}/session",
             "visibility": "scoped"
+          },
+          {
+            "status": "implemented",
+            "uriTemplate": "repo://{project}/{path}",
+            "visibility": "scoped"
           }
         ]
       },
@@ -421,7 +427,9 @@
         "owner": "project",
         "paths": [
           "storage://oc.object-db#project",
-          "storage://oc.object-db#project_member"
+          "storage://oc.object-db#project_member",
+          "project/documents/schemas/*.json",
+          "project/documents/templates/*/*.md"
         ],
         "public_read_boundary": "project/model.py"
       }
@@ -736,147 +744,6 @@
           "infra/core/procedures.yaml"
         ],
         "public_read_boundary": "infra/api.py"
-      }
-    },
-    {
-      "commands": [],
-      "context_protocol": null,
-      "disclosure": {
-        "l0": {
-          "route": "domain-summary"
-        },
-        "l1": {
-          "command_bundle": null
-        },
-        "l2": {
-          "resources": [
-            "repo://{project}/{path}",
-            "work://{project}/{path}",
-            "artifact://{workitem}/{artifact}"
-          ]
-        },
-        "l3": {
-          "tools": []
-        }
-      },
-      "domain": "context",
-      "manager": {
-        "hand": "hermes",
-        "note": "Context 管 ref/registry/lifecycle,不拥有 repo/work/memory/artifact 正文本身。",
-        "profile": "context-manager",
-        "profile_ask": {},
-        "skills": [
-          "context-governance"
-        ],
-        "status": "implemented"
-      },
-      "mutations": [],
-      "ops": {
-        "materialize": [
-          "python3 project/documents/ops/gen-design-index.py docs/design",
-          "python3 project/documents/ops/gen-adr-index.py docs/adr",
-          "python3 context/materialize/compile/carriers.py"
-        ],
-        "validate": [
-          "python3 context/ops/validate_carriers.py",
-          "python3 context/ops/validate_carriers.py --carriers --scheme-registration",
-          "python3 project/documents/ops/validate-adr.py",
-          "python3 context/materialize/compile/carriers.py --check"
-        ]
-      },
-      "refs": [
-        "repo",
-        "work",
-        "runlog",
-        "artifact",
-        "context"
-      ],
-      "resources": {
-        "api_bindings": [
-          "brain-mcp/app/context_resources_api.py"
-        ],
-        "providers": [
-          "brain-mcp/app/context_resources.py"
-        ],
-        "read": [
-          {
-            "annotations": {
-              "audience": [
-                "user",
-                "assistant"
-              ],
-              "priority": 0.8
-            },
-            "description": "项目 repo 内的记录:docs/{product,design,adr,research,work}/ 与顶层 docs/*.md。 手在本地已 checkout 的项目应直接读文件;本模板是给座舱/Bot/跨项目的手用的。",
-            "mimeType": "text/markdown",
-            "name": "project-document",
-            "status": "implemented",
-            "title": "项目文档(tier 1 与 tier 2 的全部 form:doc 条目)",
-            "uriTemplate": "repo://{project}/{path}",
-            "visibility": "scoped"
-          },
-          {
-            "annotations": {
-              "audience": [
-                "user",
-                "assistant"
-              ],
-              "priority": 0.85
-            },
-            "description": "中心 Memory 空间里的单期 Context:`work://<project>/<wi_id>-<slug>/<file>`。 真相在核心机 `<center>/memory/<project>/<unit>/`;手侧只有可丢弃 cache,不是真相。",
-            "mimeType": "text/markdown",
-            "name": "work-unit",
-            "status": "implemented",
-            "title": "中心化 Context 单元(tier 1 单期正文)",
-            "uriTemplate": "work://{project}/{path}",
-            "visibility": "scoped"
-          },
-          {
-            "annotations": {
-              "audience": [
-                "assistant"
-              ],
-              "priority": 0.3
-            },
-            "description": "对话/运行细节。写侧 runlog-export 未建,读侧可用但目前无内容。",
-            "mimeType": "text/markdown",
-            "name": "runlog-entry",
-            "status": "implemented",
-            "title": "运行日志条目",
-            "uriTemplate": "runlog://{project}/{entry}",
-            "visibility": "scoped"
-          },
-          {
-            "annotations": {
-              "audience": [
-                "user",
-                "assistant"
-              ],
-              "priority": 0.8
-            },
-            "description": "A2A Artifact。经 WorkItem Artifact Index 定位;WorkItem accepted 后不可变。",
-            "mimeType": "application/vnd.one-creator.artifact+json",
-            "name": "workitem-artifact",
-            "status": "implemented",
-            "title": "WorkItem 正式交付物",
-            "uriTemplate": "artifact://{workitem}/{artifact}",
-            "visibility": "scoped"
-          }
-        ]
-      },
-      "summary": "文档载体、ref scheme、读模板与生命周期规则的横切协议域。",
-      "title": "Context",
-      "truth": {
-        "kind": "declaration-yaml",
-        "owner": "context",
-        "paths": [
-          "context/core/carriers.yaml",
-          "context/core/context-slots.yaml",
-          "context/core/vocabulary.yaml",
-          "context/domain.yaml",
-          "context/core/*.schema.json"
-        ],
-        "public_read_boundary": "context/api.py"
       }
     },
     {
@@ -1405,7 +1272,9 @@
         "l2": {
           "resources": [
             "workitem://{project}/{workitem}",
-            "workitem://{project}/{workitem}/context"
+            "workitem://{project}/{workitem}/context",
+            "work://{project}/{path}",
+            "artifact://{workitem}/{artifact}"
           ]
         },
         "l3": {
@@ -1731,7 +1600,17 @@
         "read": [
           {
             "status": "implemented",
+            "uriTemplate": "artifact://{workitem}/{artifact}",
+            "visibility": "scoped"
+          },
+          {
+            "status": "implemented",
             "uriTemplate": "board://{project}/mine",
+            "visibility": "scoped"
+          },
+          {
+            "status": "implemented",
+            "uriTemplate": "work://{project}/{path}",
             "visibility": "scoped"
           },
           {
@@ -1755,7 +1634,9 @@
           "storage://oc.object-db#workitem",
           "workitem/core/workitem.schema.json",
           "workitem/core/artifact-index.schema.json",
-          "workitem/core/labels.yaml"
+          "workitem/core/labels.yaml",
+          "workitem/core/documents.yaml",
+          "workitem/core/work-doc.schema.json"
         ],
         "public_read_boundary": "workitem/model.py"
       }
@@ -2246,15 +2127,6 @@
       }
     },
     "managers_by_profile": {
-      "context-manager": {
-        "domain": "context",
-        "hand": "hermes",
-        "profile_ask": {},
-        "skills": [
-          "context-governance"
-        ],
-        "status": "implemented"
-      },
       "goal-manager": {
         "domain": "goal",
         "hand": "hermes",
@@ -2739,8 +2611,6 @@
     "refs_by_scheme": {
       "agent": "team",
       "area": "goal",
-      "artifact": "context",
-      "context": "context",
       "desk": "desk",
       "goal": "goal",
       "hand": "infra",
@@ -2750,10 +2620,7 @@
       "notebook": "notebook",
       "project": "project",
       "project-intent": "project-intent",
-      "repo": "context",
-      "runlog": "context",
       "team": "team",
-      "work": "context",
       "workitem": "workitem"
     },
     "resources_by_uriTemplate": {
@@ -2768,7 +2635,7 @@
         "visibility": "scoped"
       },
       "artifact://{workitem}/{artifact}": {
-        "domain": "context",
+        "domain": "workitem",
         "status": "implemented",
         "visibility": "scoped"
       },
@@ -2853,12 +2720,7 @@
         "visibility": "scoped"
       },
       "repo://{project}/{path}": {
-        "domain": "context",
-        "status": "implemented",
-        "visibility": "scoped"
-      },
-      "runlog://{project}/{entry}": {
-        "domain": "context",
+        "domain": "project",
         "status": "implemented",
         "visibility": "scoped"
       },
@@ -2888,7 +2750,7 @@
         "visibility": "scoped"
       },
       "work://{project}/{path}": {
-        "domain": "context",
+        "domain": "workitem",
         "status": "implemented",
         "visibility": "scoped"
       },
@@ -2905,13 +2767,12 @@
     }
   },
   "schema_version": 1,
-  "source_sha256": "2b8440cd69f88faccc1866f04c1007d7e03e6b71338a8f9d02f7ab52b4c00b40",
+  "source_sha256": "dd07dbd7a84afe855ffffcd90a17757ff7832a9d0ec7620ce9cd1e612f58eb0a",
   "sources": [
     "team/domain.yaml",
     "project/domain.yaml",
     "goal/domain.yaml",
     "infra/domain.yaml",
-    "context/domain.yaml",
     "memory/domain.yaml",
     "desk/domain.yaml",
     "notebook/domain.yaml",

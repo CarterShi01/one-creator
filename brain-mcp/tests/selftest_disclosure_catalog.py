@@ -49,7 +49,8 @@ ok = []
 
 domains = {item["domain"]: item for item in disclosure_catalog.domain_summaries()}
 ok.append(check("L0 覆盖全部一级公民",
-                {"team", "project", "goal", "infra", "context", "workitem"} <= set(domains),
+                set(domains) == {"team", "project", "goal", "infra", "memory", "desk",
+                                 "notebook", "workitem", "architecture", "project-intent"},
                 sorted(domains)))
 
 project = disclosure_catalog.command_bundle("project")

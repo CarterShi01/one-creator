@@ -80,7 +80,7 @@ Brain 再按 principal/role 做最终 authority 判定。
 ## 5. Context 与 Records
 
 - Snapshot 恒 metadata-only；Card body、Memory、Artifact 正文按需读取。
-- `context_read` 受 Project exposure、principal scope、carrier registry 与整轮 byte budget 约束。
+- Project/WorkItem owner Resources 受 Project exposure、principal scope 与整轮 byte budget 约束。
 - Records 只保存 actor/outcome/target/evidence refs，不复制回答、Card body、Memory 或 Artifact 正文。
 - WorkItem accepted receipt 是业务闭环，不等同于某一张 Card completed。
 

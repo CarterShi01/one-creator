@@ -11,7 +11,7 @@ metadata:
 # write-design-doc
 
 把"系统某一面的当前状态"写/更新进 `docs/design/`(integral,**唯一现状真相源**)。
-标准 = one-creator `records/`(schema:`docs/adr/design-doc.schema.json`;章节模板:`docs/design/design-chapter-template.md`,由 `context/materialize/install/install-context.sh` 装入项目)。
+标准 = one-creator Project documents(schema:`docs/adr/design-doc.schema.json`;章节模板:`docs/design/design-chapter-template.md`,由 `project/documents/materialize/install-project-documents.sh` 装入项目)。
 
 > **设计文档是积分(HEAD,现状),ADR 是微分(当时为什么)。** 一堆 ADR(含被 supersede 的)拼不出连贯现状,所以设计文档**人工精选维护**、永远最新;推理"系统现在怎样"从这里出发,不从 ADR 堆出发(去锚定,idp-standards-layer §4)。
 

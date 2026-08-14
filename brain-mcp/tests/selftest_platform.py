@@ -70,7 +70,7 @@ check("★红线:brain-mcp 意图层无 if-platform 分支(L2 核心平台无关
 # ── 2. MCP 总闸:意图控制面由领域集合构造,不重复钉一个会漂移的魔法数字 ────────────────
 expected_intents = (P.WORK_INTENTS | P.LEARN_INTENTS | P.RECALL_INTENTS | P.READ_TEAM
               | P.PLAN_INTENTS | P.TEAM_INTENTS | P.TEAM_DRAFTS | P.WORKITEM_INTENTS
-              | P.CONTEXT | P.PROJECT_INTENT_INTENTS | P.DESK)
+              | P.PROJECT_INTENT_INTENTS | P.DESK)
 check("MCP 总闸:INTENTS == 各领域意图集合并集",
     P.INTENTS == expected_intents,
     f"actual={len(P.INTENTS)} expected={len(expected_intents)}")

@@ -64,8 +64,6 @@ EXEMPT = {
     "team_draft_get": "声明期:读单条 team resource draft,它是团队共享治理队列,不按用户分区。",
     "team_draft_decide": "声明期:审批 team resource draft,审批的是共享 team as-code 变更,不按用户分区。",
     "team_draft_apply": "声明期:apply 已审批 team resource draft,最终写共享 team as-code,不按用户分区。",
-    "context_read": "座舱专用,且授权由**已认证的 Panel** 逐次委派 "
-                    "(`allowed_project_refs`),闸在调用方不在这里 —— 见其 docstring。",
     "recall_notebook": "笔记是创始人私产、单一挂载,不是多用户资源;公网面另有 "
                        "founder-only 硬拒(ADR 0090)。多用户化时要回来补这条。",
 }

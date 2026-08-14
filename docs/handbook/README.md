@@ -34,9 +34,6 @@ python brain-mcp/app/semantic/compiler/inventory.py --cockpit-root ../oc-cockpit
 | ID | 类型 | 摘要 | 实现 | 部署 |
 |---|---|---|---|---|
 | `concept.cockpit.snapshot` | concept | 多个私域 authority 经白名单与人分辨率投影后的实时 metadata read-model；null、空数组与零保留不同含义。 | verified | deployed |
-| `concept.context.carrier` | concept | 一条 carrier 是「真实存在、有地址的东西」，exposure 说它怎么到 LLM 手里(injected/documented/flowed/none)；domain.yaml 的 carriers[] 是出生控制，context/domain.yaml 的 resources.read 是 context_read 合法 scheme 的单一真相源。 | implemented | deployed |
-| `concept.context.context-plane` | concept | 上下文的横切面：五域回答“工作怎么分配”，Context 回答“每一层的上下文用什么承载、按什么规矩流动”；它与五域正交，不是第六个域。 | implemented | not_deployed |
-| `concept.context.records` | concept | 住 git、经 repo:// 读的文档条目；tier 2 长期档记“系统的状态”(6 文种)，tier 1 单期档记“一次改变的状态”(3 文种)，两档共用一台生命周期机器。 | implemented | partial |
 | `concept.goal.area` | concept | 永不结束的长期领域；持有注意力配额、健康标准和一等对象语汇，不会进入 done。 | verified | deployed |
 | `concept.goal.goal` | concept | 有 horizon 和可验证 success 的阶段性成果；属于一个 Area，可完成、放弃或到期复盘。 | verified | deployed |
 | `concept.infra.component` | concept | Infra 中非 Machine/Hand 的机制、硬件或账号能力原子；声明提供什么、依赖什么、健康和恢复方式。 | verified | deployed |
@@ -61,5 +58,4 @@ python brain-mcp/app/semantic/compiler/inventory.py --cockpit-root ../oc-cockpit
 | `concept.team.profile` | concept | Agent 身份在某平台上的配置包；组合 SOUL、模型、记忆、skills、工具和凭据，但不是文件系统安全沙箱。 | verified | deployed |
 | `concept.team.team` | concept | 管理 Agent 身份、角色路由和可分发能力资源的声明域；回答“谁能做、缺什么本事”。 | verified | deployed |
 | `surface.system.cockpit` | surface | 面向人的统一入口；读取生命周期页和对象页，并从右侧意图栏发起问、定、派、控、记。 | verified | deployed |
-| `trace.system.dynamic-context` | trace | Panel 认证终端用户并委派范围，Cockpit-only 核心读面再按 exposure、对象 authority 与预算收窄正文。 | verified | not_deployed |
 <!-- HANDBOOK-INDEX:END -->

@@ -1,0 +1,34 @@
+# WorkItem owns the single-period document contract used by its Work Unit.
+# This registry carries only WorkItem semantics: document birth control,
+# required close/open documents, and the harvest destination closed set.
+documents:
+  - id: spec
+    template: materialize/templates/single/spec.md
+    path: context/spec.md
+    required: true
+  - id: plan
+    template: materialize/templates/single/plan.md
+    path: context/plan.md
+    required: true
+  - id: report
+    template: materialize/templates/single/report.md
+    path: reports/report-{kind}.md
+    report_kinds: [qa, review, handoff]
+  - id: report
+    template: materialize/templates/single/acceptance.md
+    path: context/acceptance.md
+    report_kinds: [acceptance]
+    required: true
+harvest_destinations:
+  - token: adr
+    long_term: true
+  - token: design
+    long_term: true
+  - token: learn
+    long_term: true
+  - token: research
+    long_term: true
+  - token: todo
+    long_term: false
+  - token: none
+    long_term: false

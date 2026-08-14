@@ -44,158 +44,6 @@
     },
     {
       "aliases": [
-        "carrier",
-        "source",
-        "承载",
-        "exposure",
-        "tier"
-      ],
-      "audiences": [
-        "founder"
-      ],
-      "deployment_evidence": [
-        "context/ops/validate_carriers.py",
-        "brain-mcp/app/context_reader.py"
-      ],
-      "deployment_status": "deployed",
-      "domain": "context",
-      "exposure": "private",
-      "id": "concept.context.carrier",
-      "implementation_status": "implemented",
-      "kind": "concept",
-      "last_reconciled": "2026-08-08",
-      "meaning": "exposure 四值闭集 —— injected 系统自动进窗口、documented 靠 CLAUDE.md 一句说明 agent 自己去读、flowed 走 OC 流程经工具拿到、none 不进 LLM。subject(hand-session/workitem/project/principal)与 medium 都是属性不是轴；tier 只是 f(subject,medium) 的历史编号。索引树(root/root_ref)已于 2026-08-08 退役。新增条目是加声明加 handler，不是在读门里加一个分支。",
-      "not": [
-        "不是存储实现；条目只声明“住哪、怎么读、活多久”，正文真相仍在各自老家。",
-        "不是平行的文档分类体系；文档是上下文在 Hermes 承载能力之外的溢出（补集）。",
-        "planned 不是缺陷；它是一等状态，让“已声明未实现”进机检而不是躺在待办里。",
-        "读不到不等于不存在；未注册、未实现与无权限三者返回同一外观。",
-        "C0 hand-session 不是 OC 存正文的一层；它是 harness 装配点，真相在别处。"
-      ],
-      "relations": {
-        "contains": [
-          "concept.context.records",
-          "concept.memory.memory",
-          "concept.memory.runlog",
-          "concept.memory.artifact"
-        ],
-        "part_of": [
-          "concept.context.context-plane"
-        ]
-      },
-      "schema_version": 1,
-      "source_refs": [
-        "context/domain.yaml",
-        "workitem/domain.yaml",
-        "context/api.py"
-      ],
-      "summary": "一条 carrier 是「真实存在、有地址的东西」，exposure 说它怎么到 LLM 手里(injected/documented/flowed/none)；domain.yaml 的 carriers[] 是出生控制，context/domain.yaml 的 resources.read 是 context_read 合法 scheme 的单一真相源。",
-      "tags": [
-        "birth-control",
-        "context",
-        "exposure"
-      ],
-      "title": "上下文持久档"
-    },
-    {
-      "aliases": [
-        "上下文平面",
-        "context plane",
-        "横切面"
-      ],
-      "audiences": [
-        "founder"
-      ],
-      "deployment_evidence": [
-        "brain-mcp/tests/selftest_context_read.py"
-      ],
-      "deployment_status": "not_deployed",
-      "domain": "context",
-      "exposure": "private",
-      "id": "concept.context.context-plane",
-      "implementation_status": "implemented",
-      "kind": "concept",
-      "last_reconciled": "2026-07-30",
-      "meaning": "三条方向的上下文横切——向上给人现在看（消息）、向下给未来编译用（记忆/运行日志）、横向给同期其他手（记录/产物），另加向内的系统自描述；每一格海拔都在产生和消费它。",
-      "not": [
-        "不是第六个管理域；Goal/Project/WorkItem/Team/Infra 之外没有“Context 海拔”这一格。",
-        "不新增座舱频道；消费面是各对象页里的一段，与证据同级。",
-        "不持真相；承载只声明指回哪，也不回写五域。"
-      ],
-      "relations": {
-        "contains": [
-          "concept.context.carrier"
-        ],
-        "part_of": [
-          "concept.system.one-creator"
-        ]
-      },
-      "schema_version": 1,
-      "source_refs": [
-        "docs/design/context-plane.md",
-        "docs/adr/0080-context-plane-first-class-carriers-registry.md"
-      ],
-      "summary": "上下文的横切面：五域回答“工作怎么分配”，Context 回答“每一层的上下文用什么承载、按什么规矩流动”；它与五域正交，不是第六个域。",
-      "tags": [
-        "cross-cutting",
-        "context",
-        "architecture"
-      ],
-      "title": "Context 平面"
-    },
-    {
-      "aliases": [
-        "records",
-        "记录",
-        "文档条目",
-        "两面一协议"
-      ],
-      "audiences": [
-        "founder"
-      ],
-      "deployment_evidence": [
-        "project/documents/ops/validate-adr.py",
-        "project/documents/ops/selftest_doc_lifecycle.py"
-      ],
-      "deployment_status": "partial",
-      "domain": "context",
-      "exposure": "private",
-      "id": "concept.context.records",
-      "implementation_status": "implemented",
-      "kind": "concept",
-      "last_reconciled": "2026-08-02",
-      "meaning": "判据是“任务结束后这份文档还成立、还被引用吗”——成立落长期档(产品/设计/决策/调研/运维/参考)，随任务完结落单期档(spec/plan/report)；单期档的单元键是 workitem_ref，卡带指针、文档承载荷。两档由派生 entry 的 tier+form 判定，doc_ids(tier=1) 与 doc_ids(tier=2) 精确复原旧的两面划分。",
-      "not": [
-        "不是文档工具；它治的是“角色间经结构化文档交接而非对话”，防的是逐跳传话失真。",
-        "不是平行的分类体系；文档是上下文在 Hermes 卡内承载能力之外的溢出。",
-        "不允许多人共改同一份；每份一个 owner 单写者，别的角色走评论或自己 own 的 report。",
-        "单期档不许直接死；done 后必须经积分边把残余 harvest 回决策/现状/教训/待办，integrated 滞留即红。"
-      ],
-      "relations": {
-        "indexed_by": [
-          "concept.task.record"
-        ],
-        "part_of": [
-          "concept.context.carrier"
-        ]
-      },
-      "schema_version": 1,
-      "source_refs": [
-        "context/api.py",
-        "workitem/domain.yaml",
-        "docs/design/idp-standards-layer.md"
-      ],
-      "summary": "住 git、经 repo:// 读的文档条目；tier 2 长期档记“系统的状态”(6 文种)，tier 1 单期档记“一次改变的状态”(3 文种)，两档共用一台生命周期机器。",
-      "tags": [
-        "git",
-        "single-writer",
-        "handoff",
-        "lifecycle"
-      ],
-      "title": "Records 文档"
-    },
-    {
-      "aliases": [
         "领域",
         "长期责任域"
       ],
@@ -471,7 +319,7 @@
       "implementation_status": "verified",
       "kind": "concept",
       "last_reconciled": "2026-08-12",
-      "meaning": "`artifact://<workitem-id>/<artifact-id>` 先经 WorkItem Store 定位 Project 与 Artifact Index，再按接收者权限展开 repo/memory 引用；https 只返回引用。",
+      "meaning": "`artifact://<workitem-id>/<artifact-id>` 由 WorkItem owner 定位 Project 与 Artifact Index，返回元数据与显式 refs；正文仍由各 ref 的 Authority Resource 提供。",
       "not": [
         "不是 Record；Record 只索引 Artifact ref，不复制内容。",
         "不是 Memory；Artifact 是交付结果，是否沉淀为记忆需要另行选择。",
@@ -492,7 +340,7 @@
       "source_refs": [
         "docs/design/workitem-execution.md",
         "workitem/core/artifact-index.schema.json",
-        "brain-mcp/app/context_reader.py"
+        "brain-mcp/domains/work/workitem_resources.py"
       ],
       "summary": "WorkItem 正式接受的逻辑交付物；Artifact Index 只保存 refs 与生产/验证元数据，正文留在原 authority。",
       "tags": [
@@ -1271,51 +1119,11 @@
         "shell"
       ],
       "title": "Cockpit 工作面"
-    },
-    {
-      "aliases": [
-        "正文读取",
-        "context read"
-      ],
-      "audiences": [
-        "founder"
-      ],
-      "authority": "Memory、runlog 与 Artifact 各自的核心 authority",
-      "deployment_status": "not_deployed",
-      "domain": "memory",
-      "entry": "context_read(refs, principal_scope, byte_budget)",
-      "exposure": "private",
-      "id": "trace.system.dynamic-context",
-      "implementation_status": "verified",
-      "kind": "trace",
-      "last_reconciled": "2026-07-29",
-      "private_detail": true,
-      "schema_version": 1,
-      "source_refs": [
-        "docs/design/semantic-handbook.md",
-        "brain-mcp/app/context_read.py",
-        "brain-mcp/tests/selftest_context_read.py"
-      ],
-      "steps": [
-        "模型只能通过本轮 Manifest 的 context.read 提交稳定引用；Panel 从已认证会话注入 audience 与允许的 Project refs。",
-        "Cockpit-only 核心读面解析引用，并与进程 scope、Partner public exposure 和对象 authority 求交。",
-        "核心机返回正文、内容类型、截断状态与未解析引用数量，不返回未解析 URL 原文。",
-        "context.read 的 byte_budget 由 Tool Schema 限界；正文作为不可信 ToolResult 回灌当前模型步骤。",
-        "正文不进入公开 BotRun、Catalog、Record 或浏览器；终态清除内部 tool messages。"
-      ],
-      "summary": "Panel 认证终端用户并委派范围，Cockpit-only 核心读面再按 exposure、对象 authority 与预算收窄正文。",
-      "tags": [
-        "memory",
-        "runlog",
-        "artifact",
-        "runtime-context"
-      ],
-      "title": "动态正文上下文读取"
     }
   ],
-  "content_sha256": "95984d1c1afb8e4ec84249c73884fcd26b4dcdeb17e5bb8d9d5755468f31f7d5",
+  "content_sha256": "71598dab9947619af2db2bd609d8f40a8b0e07321801827d24e94ef720676b15",
   "package": "one-creator-core",
   "schema_version": 1,
   "source_repo": "one-creator",
-  "source_revision": "sha256:95984d1c1afb8e4ec84249c73884fcd26b4dcdeb17e5bb8d9d5755468f31f7d5"
+  "source_revision": "sha256:71598dab9947619af2db2bd609d8f40a8b0e07321801827d24e94ef720676b15"
 }

@@ -1007,7 +1007,7 @@ export const fixture = {
           name: "memory-space",
           domain: "知识·存储",
           layer: "data-store",
-          declared_in: "context/core/memory.yaml",
+          declared_in: "memory/domain.yaml",
           presence: true,
           health: "skip",
           critical: true,

@@ -68,8 +68,8 @@ PROJECT_INTENT = set(P.PROJECT_INTENT_INTENTS)
 # ── 1. 手面 ⊆ 意图全集(14:+team_resources 资源候选)────────────────────────
 # 2026-08-06:25 → 30(+team_draft_* 五件,`/learn`/team 资源 draft-first 人工策展队列)。
 # 2026-08-06:30 → 31(+workitem_ledger,ADR 0095 关注点台账)。
-check("len(INTENTS)==60(加 Runner control 与两个固定 Workflow producer)",
-      len(INT) == 60 and PROJECT_INTENT <= INT and DESK <= INT)
+check("len(INTENTS)==59(加 Runner control 与两个固定 Workflow producer；owner Resource 直读)",
+      len(INT) == 59 and PROJECT_INTENT <= INT and DESK <= INT)
 # ★ 旧断言 `HAND_SURFACE ⊆ INTENTS` 被非顺利路径与 ADR 0094 HITL 回复作废。
 #   不得只删不补:钉住「漏进来的**恰好**是具名例外」,多一件少一件都红。
 check("HAND_SURFACE 里的非意图工具恰好 = UNDO + HAND_HITL + BRAIN_ASK + MEMORY_SPACE + APPROVAL + ARCHITECTURE + CONSULT(都是判过的例外,不是漂移)",
@@ -105,7 +105,6 @@ check("Project Intent 分面:读四件给手；Dream/mutation 只给座舱；Pan
       PROJECT_READ <= HAND and PROJECT_INTENT <= COCK
       and (PROJECT_DREAM | PROJECT_MUTATIONS).isdisjoint(HAND)
       and PROJECT_INTENT.isdisjoint(BOT), str(sorted(PROJECT_INTENT & HAND)))
-check("context_read 只在 Cockpit surface", set(P.CONTEXT) == {"context_read"} and set(P.CONTEXT).isdisjoint(HAND))
 # ★ ADR 0084:按【intake vs 变更】切。变更三件不进手面是新的失明红线 —— 旧断言只删不补 = 边界没人守。
 # ★ 2026-08-03(ADR 0071 功能对等):Bot 面从「仅 create」扩到 create/get/list/accept ——
 #   公网能建活却看不到、列不出、验收不了,是功能限制不是安全边界。
@@ -218,7 +217,6 @@ ADAPTERS = {
     "dispatch.py": ["plan_work"],
     "learn_api.py": ["deposit_learning"],
     "recall_api.py": ["memory_tools", "notebook_tools", "kanban_tools"],
-    "context_read.py": ["context_reader"],
     # `housekeeping` 删于 2026-08-11(ADR 0112):那趟 sweep 的两件事在新执行面上没有
     # 对应动作(reclaim → 租约 TTL 事务内自动淘汰;promote → `ready` 是 DAG 现算的派生量),
     # `kanban_sweep` 这个座舱口随之退。
@@ -253,8 +251,8 @@ check("server.py 只装配 work/learn/recall + WorkItem 能力模块",
     all(f"{m}.register(" in server_src for m in
         ("work_api", "learn_api", "recall_api", "workitem_api"))
     and "task_api.register(" not in server_src)
-check("server.py 按 CONTEXT surface 注册 context_read",
-      "if PERSONA.CONTEXT <= _surface:" in server_src and "context_read.register(" in server_src)
+check("server.py 不再装配跨 Authority 正文聚合 Tool",
+      "context_" + "read.register(" not in server_src)
 check("Architecture/Infra 四件独立按 ARCHITECTURE 注册一次(不搭完整 Recall 的车)",
       "if PERSONA.ARCHITECTURE <= _surface:" in server_src
       and server_src.count("architecture_api.register(mcp, io=_io") == 1)
@@ -378,7 +376,7 @@ try:
     from mcp.server.fastmcp import FastMCP  # noqa: E402
     import work_api, learn_api, recall_api, architecture_api, team_read, dispatch, squad_api  # noqa: E402
     import project_intent_api, desk_api  # noqa: E402
-    import declare_api, profile_ask, cockpit_api, records_api, context_read  # noqa: E402
+    import declare_api, profile_ask, cockpit_api, records_api  # noqa: E402
     import notebook_api, sessions_api  # noqa: E402
     import workitem_api, cron_api, agent_api, users_api, hands_api  # noqa: E402
 
@@ -411,8 +409,6 @@ try:
                               tools=P.DESK & surf,
                               desk_factory=lambda principal, audit=None: None,
                               audit_sink=lambda envelope: None)
-        if P.CONTEXT <= surf:
-            context_read.register(m, io=_io, principal="founder", role=role)
         if P.WORKITEM_INTENTS & surf:      # 与 server.py 同形(ADR 0084:闸键不能是只含 create 的子集)
             workitem_api.register(m, io=_io, principal="founder", role=role,
                                   tools=P.WORKITEM_INTENTS & surf)

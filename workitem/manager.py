@@ -89,6 +89,8 @@ _PORTS = {
     "harvest": None,            # (manifest) -> 收割摘要
     "board_view": None,         # (project) -> 我的板视图(Backlog + lease 投影)
     "context_pack": None,       # (protocol, subject, visibility) -> ContextPack dict
+    "work_unit_resource": None, # (project, path, visibility) -> text
+    "artifact_resource": None,  # (workitem, artifact, visibility) -> dict
     # 关单退役:把这件活的 Context 单元整体归档(ADR 0110 ①「板会真的消失」)。
     # 声明层只知道"这件活结束了该退役",**不知道单元住在哪** —— 那是运行期布局,归端口。
     "retire_context": None,     # (manifest) -> {ok, path?} | {ok: False, error}
@@ -203,7 +205,9 @@ class WorkItemManager(Manager, owns=[WorkItem], context=WorkItemContext(),
                           #    manifest 少列一个就是说假话。删掉那天这两行跟着删。
                           "truth_extra_paths": ["workitem/core/workitem.schema.json",
                                                 "workitem/core/artifact-index.schema.json",
-                                                "workitem/core/labels.yaml"],
+                                                "workitem/core/labels.yaml",
+                                                "workitem/core/documents.yaml",
+                                                "workitem/core/work-doc.schema.json"],
                           "public_read_boundary": "workitem/model.py",
                           "providers": ["brain-mcp/app/board_resources.py",
                                         "brain-mcp/domains/work/workitem_resources.py"],
@@ -231,7 +235,9 @@ class WorkItemManager(Manager, owns=[WorkItem], context=WorkItemContext(),
                                                    "accept", "abandon"],
                                         "status": "implemented"}],
                           "disclosure_l2": ["workitem://{project}/{workitem}",
-                                            "workitem://{project}/{workitem}/context"],
+                                            "workitem://{project}/{workitem}/context",
+                                            "work://{project}/{path}",
+                                            "artifact://{workitem}/{artifact}"],
                           # 读面 façade:在手面上(ADR 0084 intake 三件),但不改 truth
                           "extra_l3_tools": ["workitem_get", "workitem_list"],
                           # ── 手写注册的门面工具(lane-b B4 G7 加的 `extra_mutations` 格)──
@@ -313,6 +319,20 @@ class WorkItemManager(Manager, owns=[WorkItem], context=WorkItemContext(),
         声明层不该知道 kanban 存在。这里只声明地址与可见度。
         """
         return _port("board_view")(project)
+
+    @read(address="work://{project}/{path}", visibility="scoped",
+          name="work-unit", title="Work Unit document", mime="text/plain",
+          audience=("user", "assistant"), priority=0.85)
+    def work_unit_resource(self, project, path, visibility="scoped"):
+        """Read a file or listing from the WorkItem's central Work Unit."""
+        return _port("work_unit_resource")(project, path, visibility)
+
+    @read(address="artifact://{workitem}/{artifact}", visibility="scoped",
+          name="workitem-artifact", title="WorkItem Artifact",
+          audience=("user", "assistant"), priority=0.8)
+    def artifact_resource(self, workitem, artifact, visibility="scoped"):
+        """Read immutable Artifact metadata and explicit owner refs."""
+        return _port("artifact_resource")(workitem, artifact, visibility)
 
     # ── 写:建 ────────────────────────────────────────────────────────────
     @write(target=WorkItem,
@@ -588,10 +608,8 @@ class WorkItemManager(Manager, owns=[WorkItem], context=WorkItemContext(),
             # 旧 `workitem_operations.accept` 这条是 `WorkItemConflict` —— 它说的是
             # 「执行态还没到」,不是「你传错了」,所以是 conflict 不是 validation。
             raise ConflictError("root Card must be done before WorkItem acceptance")
-        # ★ 孤儿闸(ADR 0100 ⑤):WorkItem 是 C1 主体,accept = 主体终结。终结时该主体下
-        #   每条 carrier 必须命中 promote_to 或 evict,否则它的结论会**静默消失**。
-        #   放在状态迁移**之前** —— 拦住的是「还没落盘」,不是「已经落了再回滚」。
-        #   ⚠️ 它拦的是**声明缺陷**不是人的判断(ADR 0062:关单是汇总不是门,判断权在人)。
+        # WorkItem owner 关单契约闸:必需文档必须可物化,收割去向必须是非空闭集。
+        # 放在状态迁移前,因为这拦的是声明缺陷,不是人的收割判断。
         for problem in _port("orphan_gate")():
             raise InvariantError(problem)
         expected_index_ref = artifact_index_ref_for_work_unit(work_unit_ref(row["context"]))

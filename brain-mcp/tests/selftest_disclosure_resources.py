@@ -15,8 +15,6 @@ import _paths  # noqa: F401,E402
 
 import board_resources  # noqa: E402
 import board_resources_api  # noqa: E402
-import context_resources  # noqa: E402
-import context_resources_api  # noqa: E402
 import disclosure_catalog  # noqa: E402
 import goal_resources  # noqa: E402
 import goal_resources_api  # noqa: E402
@@ -24,6 +22,7 @@ import notebook_resources  # noqa: E402
 import notebook_resources_api  # noqa: E402
 import project_resources  # noqa: E402
 import project_resources_api  # noqa: E402
+import resource_contract  # noqa: E402
 import team_resources  # noqa: E402
 import team_resources_api  # noqa: E402
 import workitem_resources  # noqa: E402
@@ -122,7 +121,7 @@ def test_board_resources():
         denied = False
         try:
             board_resources.read("board://one-creator/mine", visibility="founder")
-        except context_resources.ResourceNotFound:
+        except resource_contract.ResourceNotFound:
             denied = True
         check("board resource fails closed when viewer is anonymous", denied)
     finally:
@@ -146,7 +145,7 @@ def test_notebook_resources():
         escaped = False
         try:
             notebook_resources.read("notebook://../escape.md", visibility="founder")
-        except context_resources.ResourceNotFound:
+        except resource_contract.ResourceNotFound:
             escaped = True
         check("notebook resource path escape is not_found", escaped)
     finally:
@@ -233,7 +232,7 @@ def test_project_goal_resources():
         denied = False
         try:
             project_resources.read("project://private", visibility="partner")
-        except context_resources.ResourceNotFound:
+        except resource_contract.ResourceNotFound:
             denied = True
         check("project:// private project is not visible to partner", denied)
 
@@ -248,7 +247,7 @@ def test_project_goal_resources():
         denied_focus = False
         try:
             goal_resources.read("goal://focus", visibility="partner")
-        except context_resources.ResourceNotFound:
+        except resource_contract.ResourceNotFound:
             denied_focus = True
         check("goal://focus is founder-only", denied_focus)
     finally:
@@ -325,7 +324,7 @@ def test_object_project_goal_resources():
         denied = False
         try:
             project_resources.read("project://private", visibility="partner")
-        except context_resources.ResourceNotFound:
+        except resource_contract.ResourceNotFound:
             denied = True
         check("private Project denial matches absence", denied)
 
@@ -368,10 +367,12 @@ def test_bindings_and_index():
           "board://{project}/mine" in board_mcp.resources
           and "notebook://{path}" in notebook_mcp.resources
         and {"project://index", "project://{project}",
-               "project://{project}/context"} <= set(project_mcp.resources)
+             "project://{project}/context", "repo://{project}/{path}"}
+        <= set(project_mcp.resources)
           and {"area://index", "area://{area}", "goal://index", "goal://{goal}", "goal://focus"}
         <= set(goal_mcp.resources)
-        and "workitem://{project}/{workitem}/context" in workitem_mcp.resources)
+        and {"workitem://{project}/{workitem}/context", "work://{project}/{path}",
+             "artifact://{workitem}/{artifact}"} <= set(workitem_mcp.resources))
     workitem_handler = workitem_mcp.resources["workitem://{project}/{workitem}/context"]
     check("WorkItem context handler preserves both URI template parameters",
         list(__import__("inspect").signature(workitem_handler).parameters)
@@ -396,17 +397,12 @@ def test_bindings_and_index():
     check("WorkItem resource API loudly fails without FastMCP resource support",
           workitem_loud)
 
-    context_templates = {t["uriTemplate"]
-                         for t in context_resources_api._resource_templates()}
-    check("Context compatibility index does not re-own disclosure resources",
-          context_templates == {"repo://{project}/{path}", "work://{project}/{path}",
-                                "runlog://{project}/{entry}",
-                                "artifact://{workitem}/{artifact}"},
-          sorted(context_templates))
     manifest_templates = set(disclosure_catalog.implemented_resource_templates())
-    check("Capability Catalog is the global disclosure discovery surface",
+    check("Capability Catalog discovers Authority-owned Resource templates",
           {"team://surface/{project}", "project://{project}", "area://{area}",
              "goal://{goal}", "workitem://{project}/{workitem}/context",
+             "repo://{project}/{path}", "work://{project}/{path}",
+             "artifact://{workitem}/{artifact}",
              "board://{project}/mine", "notebook://{path}"}
           <= manifest_templates, sorted(manifest_templates))
     bundle = disclosure_catalog.command_bundle("project")

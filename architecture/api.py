@@ -14,7 +14,7 @@ declaring source: axes in `core/axes.yaml`, citizens in `<citizen>/domain.yaml`,
 concepts in semantic cards, canon in design chapters. A writable whole-system
 model instantly becomes a source of truth, which makes it a mother domain.
 
-Like `infra/api.py` and `context/api.py`: read-only, no side effects, never
+Like `infra/api.py`: read-only, no side effects, never
 touches runtime state.
 """
 

@@ -36,6 +36,7 @@ export const BRAIN_PANEL_SURFACE = [
   "desk_trash",
   "desk_write",
   "focus_update",
+  "goal_context_update",
   "goal_upsert",
   "hand_issue",
   "hand_list",
@@ -56,6 +57,7 @@ export const BRAIN_PANEL_SURFACE = [
   "memory_unit_open",
   "memory_write",
   "notebook_capture",
+  "project_context_update",
   "project_upsert",
   "recall_notebook",
   "record_append",
@@ -80,4 +82,4 @@ export const BRAIN_PANEL_SURFACE = [
   "workitem_list",
 ] as const;
 
-export const BRAIN_SURFACE_REVISION = "sha256:035c24813ee74a449a7bf142b44d71dfa89ba5477014ddea1658ffd4bdc08ab5";
+export const BRAIN_SURFACE_REVISION = "sha256:2c1bd3914eaf1639dc4a4a13b7b587917146c3bff276feb172001fca590114ba";

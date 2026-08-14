@@ -1,44 +1,77 @@
-"""The resource surface for `project://` -- **collapsed into a delegation
-to reflection.**
+"""Project Authority Resource provider.
 
-This used to be roughly 130 lines of hand-written implementation
-(`templates()` / `list_()` / `read()`, each with its own URI branch, plus
-`_project_record` for egress redaction). Now **only the egress redaction
-is a real implementation**; everything else forwards to `citizen_reflect`
-+ `ProjectManager`, with the actual source of truth living on
-`project/manager.py`'s `@read` decorator.
-
-## Why `_project_record` still lives here
-
-It performs **egress redaction** (a constructive allowlist, plus
-stripping `description`/`members` based on visibility) -- a cross-cutting
-security boundary owned by brain-mcp, not any single citizen.
-`ProjectManager` consumes it through a port rather than carrying a second
-copy of its own.
-
-## Why the whole module isn't deleted
-
-Four consumers still use it through the module interface: the
-`context://index` aggregation at `server.py:163`, two selftests, and the
-registration entrypoint. As with the equivalent goal-resources migration,
-keeping a zero-business-logic adapter around is safer than touching all
-four consumers just to delete it.
+Structured ``project://`` reads are reflected from ``ProjectManager``. Project
+document refs are parsed and resolved here, at the owner boundary; no global
+Context registry or cross-authority reader participates.
 """
 from __future__ import annotations
 
+from pathlib import Path
+from urllib.parse import urlsplit
+
+import _repo
 import citizen_reflect as reflect
+import disclosure_budget as BUDGET
+import projects_registry as projects
 import resource_contract as RESOURCE
 
 ResourceNotFound = RESOURCE.ResourceNotFound
 
 _FIELDS = ("slug", "board", "title", "category", "area", "description",
            "division", "exposure", "goals", "members")
+class ProjectDocumentResources:
+    def __init__(self, *, repo_root=None, project_reader=None):
+        self.repo_root = Path(repo_root or _repo.REPO).resolve()
+        self.project_reader = project_reader or projects.read
+
+    def _root(self, project):
+        if project == "one-creator":
+            return self.repo_root
+        row = self.project_reader(project) or {}
+        root = row.get("local_workdir")
+        if not root:
+            raise ResourceNotFound(project)
+        return Path(root).expanduser().resolve()
+
+    @staticmethod
+    def _path(root, relative):
+        value = str(relative or "")
+        if (not value or value.startswith("/") or ".." in value.split("/")
+                or "?" in value or "#" in value):
+            raise ResourceNotFound(value)
+        candidate = (root / value).resolve()
+        try:
+            candidate.relative_to(root)
+        except ValueError as error:
+            raise ResourceNotFound(value) from error
+        if not candidate.is_file():
+            raise ResourceNotFound(value)
+        return candidate
+
+    def read_text(self, project, path, *, byte_budget=BUDGET.DEFAULT_RESOURCE_BUDGET):
+        try:
+            body = self._path(self._root(str(project)), path).read_text(encoding="utf-8")
+        except ResourceNotFound:
+            raise
+        except (OSError, UnicodeError) as error:
+            raise ResourceNotFound(path) from error
+        return BUDGET.trim_text(body, byte_budget)[0]
+
+    def read(self, uri, *, byte_budget=BUDGET.DEFAULT_RESOURCE_BUDGET):
+        parsed = urlsplit(str(uri or ""))
+        if parsed.scheme != "repo" or not parsed.netloc or not parsed.path.lstrip("/"):
+            raise ResourceNotFound(uri)
+        text = self.read_text(parsed.netloc, parsed.path.lstrip("/"), byte_budget=byte_budget)
+        return {"contents": [{
+            "uri": uri, "mimeType": "text/plain", "text": text,
+            "annotations": {"audience": ["user", "assistant"], "priority": 0.8},
+        }]}
 
 
 def _manager():
-    """Fetches ProjectManager, and as a side effect makes sure the egress port has been injected (same pattern as goal_resources)."""
     from project.manager import ProjectManager, configure_ports
-    configure_ports(project_record=_project_record)
+    configure_ports(project_record=_project_record,
+                    project_document=ProjectDocumentResources().read_text)
     return ProjectManager
 
 
@@ -55,13 +88,8 @@ def read(uri: str, *, visibility="founder"):
 
 
 def _project_record(project, *, visibility):
-    """Egress redaction -- **the only real implementation in this module**,
-    see the module docstring.
-
-    Constructive: only what's explicitly picked survives. Non-founders
-    never see a private project's description, nor its member list.
-    """
-    raw = {k: project.get(k) for k in _FIELDS if k in project}
+    """Constructive Project egress allowlist."""
+    raw = {key: project.get(key) for key in _FIELDS if key in project}
     raw.setdefault("board", raw.get("slug"))
     raw["exposure"] = "public" if raw.get("exposure") == "public" else "private"
     if raw["exposure"] != "public" and visibility != "founder":
@@ -72,6 +100,8 @@ def _project_record(project, *, visibility):
 
 
 def _load_projects():
-    """Normalized project row (still used by tests and aggregation)."""
     from project.manager import _rows
     return _rows()
+
+
+__all__ = ["ProjectDocumentResources", "ResourceNotFound", "list_", "read", "templates"]

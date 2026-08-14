@@ -16,6 +16,8 @@ truth:
   paths:
   - storage://oc.object-db#project
   - storage://oc.object-db#project_member
+  - project/documents/schemas/*.json
+  - project/documents/templates/*/*.md
   public_read_boundary: project/model.py
 refs:
   schemes:
@@ -36,6 +38,9 @@ resources:
     visibility: scoped
     status: implemented
   - uriTemplate: project://{project}/session
+    visibility: scoped
+    status: implemented
+  - uriTemplate: repo://{project}/{path}
     visibility: scoped
     status: implemented
 mutations:
@@ -177,6 +182,7 @@ disclosure:
     - project://{project}
     - project://{project}/context
     - project://{project}/session
+    - repo://{project}/{path}
   l3:
     tools:
     - project_upsert

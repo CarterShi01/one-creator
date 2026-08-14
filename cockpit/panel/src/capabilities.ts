@@ -125,9 +125,9 @@ export const L0_CAPABILITIES: readonly CapabilityDescriptor[] = [
     },
   },
   {
-    id: "context.read",
-    title: "读取动态正文",
-    summary: "按稳定 Memory、runlog 或 Artifact 引用读取当前接收者有权看到的正文。",
+    id: "resource.read",
+    title: "读取 Authority 正文",
+    summary: "按稳定 ref 从所属 Authority Resource 读取当前接收者有权看到的正文。",
     effect: "read",
     audiences: ["founder", "partner"],
     implementation_status: "verified",
@@ -135,9 +135,9 @@ export const L0_CAPABILITIES: readonly CapabilityDescriptor[] = [
     semantic: {
       domain: "memory",
       aliases: ["正文读取", "展开上下文"],
-      tags: ["memory", "artifact", "runlog"],
+      tags: ["resource", "memory", "artifact", "workitem"],
       exposure: "scoped",
-      source_refs: ["panel/src/bot/tools/registry.ts", "brain-mcp/app/context_read.py"],
+      source_refs: ["brain-mcp/app/project_resources_api.py", "brain-mcp/app/workitem_resources_api.py"],
     },
   },
   {

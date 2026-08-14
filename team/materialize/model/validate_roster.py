@@ -290,7 +290,7 @@ def main():
     if os.path.isfile(_src_path):
         _src = yaml.safe_load(open(_src_path, encoding="utf-8")) or {}
         _src_ids = {s.get("id") for s in (_src.get("sources") or [])}
-    _src_path2 = os.path.join(os.path.dirname(TEAM), "context", "reference", "sources.yaml")
+    _src_path2 = os.path.join(os.path.dirname(TEAM), "project", "documents", "reference", "sources.yaml")
     if os.path.isfile(_src_path2):
         _src2 = yaml.safe_load(open(_src_path2, encoding="utf-8")) or {}
         _src_ids |= {s.get("id") for s in (_src2.get("sources") or [])}
@@ -299,7 +299,7 @@ def main():
         df = ((meta or {}).get("provenance") or {}).get("derived_from")
         if df and df not in _src_ids:
             errs.append(f"[provenance] {who}:derived_from={df!r} 不在任何学习源注册表 "
-                        f"(team/reference/sources.yaml · context/reference/sources.yaml)—— "
+                        f"(team/reference/sources.yaml · project/documents/reference/sources.yaml)—— "
                         f"先注册学习源(ADR 0052 规则 4e;records 面扩靶 ADR 0061/0080)")
 
     for x in rres.load_resources().get("resources", []):

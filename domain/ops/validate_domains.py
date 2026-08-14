@@ -34,7 +34,7 @@ SCHEMA = REPO / "domain" / "core" / "domain-manifest.schema.json"
 # its own manager, and its own `*-ops/`. `memory` and `execution` are not on this
 # list: their truth lives elsewhere and their runtime implementations are in
 # brain-mcp/domains/, which is the control plane, not the declaration plane.
-DOMAIN_DIRS = ("team", "project", "goal", "infra", "context", "memory", "desk",
+DOMAIN_DIRS = ("team", "project", "goal", "infra", "memory", "desk",
                "notebook", "workitem", "architecture", "project-intent")
 HUMAN_CONFIRMATION_MARKERS = ("明确点头", "显式点头", "用户点头", "用户确认", "确认?")
 APPROVAL_CONTEXT_MARKERS = ("approval_prepare", "approval_ref", "approval_choice", "approval_source")
@@ -57,16 +57,11 @@ def _load_json(path: Path):
 
 
 def _schema_registry():
-    """Register context/core/*.schema.json locally by `$id`, so the manifest's `$ref`
-    resolves.
-
-    Without this registry a `$ref` is fetched as a network address, which shows up
-    in CI as a timeout or a silent pass — both worse than red.
-    """
+    """Register local domain schemas by `$id`; never fetch validation refs."""
     from referencing import Registry, Resource            # noqa: PLC0415
 
     resources = []
-    schema_dirs = (SCHEMA.parent, REPO / "context" / "core")
+    schema_dirs = (SCHEMA.parent,)
     for path in sorted({path for root in schema_dirs for path in root.glob("*.schema.json")}):
         document = _load_json(path)
         identifier = document.get("$id")
@@ -689,15 +684,6 @@ def _provider_templates(provider: str) -> set[str]:
             if item.get("uriTemplate")}
 
 
-def _context_templates() -> set[str]:
-    root = str(REPO)
-    if root not in sys.path:
-        sys.path.insert(0, root)
-    from context import api  # noqa: PLC0415
-    return {str(item.get("uriTemplate")) for item in api.resource_templates()
-            if item.get("uriTemplate")}
-
-
 def _declared_function(path_spec: str, name: str) -> bool:
     if path_spec.startswith("$"):
         return True
@@ -711,7 +697,6 @@ def _declared_function(path_spec: str, name: str) -> bool:
 def _validate_one(path: Path, document: dict, roles: set[str], capability_names: set[str],
                   command_resources: dict[str, dict],
                   manager_skills_by_profile: dict[str, set[str]],
-                  context_templates: set[str],
                   mutation_tool_domains: dict[str, str]) -> list[str]:
     errors: list[str] = []
     domain = document.get("domain") or _rel(path)
@@ -732,9 +717,7 @@ def _validate_one(path: Path, document: dict, roles: set[str], capability_names:
         str(item)
         for item in ((document.get("ops") or {}).get("validate") or [])
     }
-    # Every Authority provider is checked only against its own manifest. Context
-    # exposes a global discovery registry through context.api, but that registry
-    # does not make Context the provider of every domain's Resource.
+    # Every Authority provider is checked only against its own manifest.
     provider_templates = set()
     binding_templates = set()
     for provider in resources.get("providers") or []:
@@ -841,7 +824,6 @@ def _validate_one(path: Path, document: dict, roles: set[str], capability_names:
 def validate() -> list[str]:
     errors: list[str] = []
     roles, capability_names, command_resources, manager_skills_by_profile = _load_team_catalogs()
-    context_templates = _context_templates()
     manifests = []
 
     for domain in DOMAIN_DIRS:
@@ -884,7 +866,7 @@ def validate() -> list[str]:
     for path, document in manifests:
         errors.extend(_validate_one(path, document, roles, capability_names,
                                     command_resources, manager_skills_by_profile,
-                                    context_templates, mutation_tool_domains))
+                                    mutation_tool_domains))
     declared_mutations = {
         str(mutation.get("name"))
         for _, document in manifests

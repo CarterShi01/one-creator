@@ -143,26 +143,12 @@ python ../one-creator/brain-mcp/app/semantic/compiler/build.py
 npm --prefix panel run semantic:eval
 ```
 
-### Context 平面契约(ADR 0080)
+### Authority Resource 契约
 
-上下文承载(records / memory / runlog / artifact / semantic)的**权威在私域**
-`one-creator/context/core/carriers.yaml`,生成物是 `one-creator/context/.gen/context-protocol.v1.json`。
-Cockpit 当前只把已 scope 的 ref 当 opaque URI 展示/回传,没有运行时 carrier consumer,因此不维护一份
-零消费者的手写 TS 镜像。出现真实消费方时必须从生成物引入受 hash 校验的 transport copy 或 codegen,
-不能再复制 carrier 数组。
-
-```bash
-python3 ../one-creator/context/materialize/compile/gen-contracts.py --check
-```
-
-**部署顺序恒为 core 先、Cockpit 后。** 新增承载会先出现在核心生成契约里；Cockpit 只把未知 scheme
-当普通引用平铺 —— **降级不报错**,不会阻断页面。
-`SEMANTIC_DOMAINS` 里的 `context` 同理:它只是 TS 类型,**无运行时校验**,核心先发不会炸线上。
-
-Memory/runlog/Artifact 正文不烘进静态目录。模型需要正文时显式调用 `context.read`；Panel 从认证会话构造
-audience/Project refs，核心再与 exposure、对象 authority 和预算求交。正文只作为活动 run 的 tool message，
-不进入公开 `BotRunView`、Records、Catalog 或 sessionStorage；终态立即清除内部 messages、Snapshot 与 Manifest。
-当前 Brain 身份是进程级，故 Panel 是终端用户认证边界；核心负责继续收窄委派范围，不独立重验登录会话。
+Memory、Project 文档、Work Unit、Artifact、Desk、Notebook 正文不烘进静态目录。
+Cockpit 只保存稳定 ref，需要正文时通过该 ref 所属 Authority 的 MCP Resource 读取；
+授权、寻址和 byte budget 均由 owner 边界执行。正文不进入公开 `BotRunView`、Records、
+Catalog 或 sessionStorage；终态立即清除内部 messages、Snapshot 与 Manifest。
 
 不再维护 Founder/Partner/runtime 三份 `.gen` 或独立 lock；可执行 Action 的 Schema/权限/executor 只在
 Tool Registry/MCP 契约中维护，不与语义卡双写。

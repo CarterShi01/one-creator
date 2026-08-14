@@ -2,7 +2,7 @@
 doc: design
 title: "Context Protocol — 业务对象必备的上下文成员 · 中心 Object DB · 按执行现场编译"
 status: draft
-summary: "Context 的对象成员、中心 Object DB、ContextEnvironment/Pack 与 Authority ownership separation 已落地；生产 P13 fresh cut 尚待 manifest digest 人工确认，因此顶层 Context 兼容公民与 context_read/index 仍保留，不能提前宣称 P14 终态。"
+summary: "Context 只保留域内协议、owner ContextConfig 与 application ContextPack 编译；P14 已删除顶层兼容公民和聚合读入口，Project/WorkItem Resources 各归其 owner。"
 canon: context-interface
 adrs: ["0115"]
 last_reconciled: "2026-08-14"

@@ -4,7 +4,7 @@ kind: concept
 title: Artifact
 summary: WorkItem 正式接受的逻辑交付物；Artifact Index 只保存 refs 与生产/验证元数据，正文留在原 authority。
 domain: memory
-meaning: "`artifact://<workitem-id>/<artifact-id>` 先经 WorkItem Store 定位 Project 与 Artifact Index，再按接收者权限展开 repo/memory 引用；https 只返回引用。"
+meaning: "`artifact://<workitem-id>/<artifact-id>` 由 WorkItem owner 定位 Project 与 Artifact Index，返回元数据与显式 refs；正文仍由各 ref 的 Authority Resource 提供。"
 not:
   - 不是 Record；Record 只索引 Artifact ref，不复制内容。
   - 不是 Memory；Artifact 是交付结果，是否沉淀为记忆需要另行选择。
@@ -18,7 +18,7 @@ exposure: scoped
 source_refs:
   - docs/design/workitem-execution.md
   - workitem/core/artifact-index.schema.json
-  - brain-mcp/app/context_reader.py
+  - brain-mcp/domains/work/workitem_resources.py
 relations:
   produced_by: [concept.task.card]
   accepted_by: [concept.task.work-item]

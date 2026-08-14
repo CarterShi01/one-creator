@@ -10,8 +10,7 @@ Guards the four load-bearing invariants from
    not a rejection**
 3. **fail-closed looks the same everywhere** -- invisible, nonexistent,
    and malformed all produce the same response
-4. **both gates block a bypass attempt** -- the syntax gate
-   (`context/api.py`) and the layout gate (`memory_space`)
+4. **the layout gate blocks a bypass attempt** (`memory_space`)
 
 All checks are **behavioral assertions**, never reading comments to
 decide pass/fail -- this matters especially for the owner invariant,

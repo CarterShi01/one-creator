@@ -134,13 +134,6 @@
         }
       }
     },
-    "harvest_specials": {
-      "type": "array",
-      "items": {
-        "$ref": "#/$defs/harvest_special"
-      },
-      "uniqueItems": true
-    },
     "mutations": {
       "type": "array",
       "items": {
@@ -220,22 +213,6 @@
       "additionalProperties": {
         "type": "object",
         "additionalProperties": true
-      }
-    },
-    "carriers": {
-      "$comment": "ADR 0100 ⑨ · brief §4.1 前置 A。可选:只有持有 context carrier 的 domain 才写。",
-      "description": "本 domain 拥有的上下文承载(carriers[])。条目 schema 不在这里复制 —— 单一真相源是 context/core/carrier.schema.json,经 $ref 引入(协议 §9 不变量 10:context 只拥有 schema 与规则,不拥有别人的正文)。",
-      "type": "array",
-      "items": {
-        "$ref": "https://one-creator.local/schema/carrier.schema.json"
-      }
-    },
-    "context_slots": {
-      "$comment": "ADR 0100 ③ · brief §5.1。只有 execution domain 写它(C0 是装配点,不是一层)。",
-      "description": "C0 的投影槽。C0 的 payload 由 harness 组装,OC 在里面一个字节都不存,故登记的是**槽**不是条目。",
-      "type": "array",
-      "items": {
-        "$ref": "#/$defs/context_slot"
       }
     },
     "context_protocol": {
@@ -332,23 +309,6 @@
         }
       }
     },
-    "harvest_special": {
-      "type": "object",
-      "additionalProperties": false,
-      "required": [
-        "token",
-        "note"
-      ],
-      "properties": {
-        "token": {
-          "$ref": "#/$defs/token"
-        },
-        "note": {
-          "type": "string",
-          "minLength": 1
-        }
-      }
-    },
     "mutation": {
       "type": "object",
       "additionalProperties": false,
@@ -442,59 +402,6 @@
         },
         "note": {
           "type": "string"
-        }
-      }
-    },
-    "context_slot": {
-      "type": "object",
-      "additionalProperties": false,
-      "required": [
-        "id",
-        "fills_from",
-        "filled_by"
-      ],
-      "properties": {
-        "id": {
-          "description": "slot.catalog(MCP 工具名 + Skill 名录)| slot.resident(CLAUDE.md + MEMORY.md 全文)| slot.recall(检索命中的 memory 正文)。闭集 —— C0 的三个槽是穷举出来的,不是可扩展列表。",
-          "enum": [
-            "slot.catalog",
-            "slot.resident",
-            "slot.recall"
-          ]
-        },
-        "fills_from": {
-          "description": "这个槽的内容来自哪些 subject 的根/枝。",
-          "type": "array",
-          "minItems": 1,
-          "uniqueItems": true,
-          "items": {
-            "enum": [
-              "hand-session",
-              "workitem",
-              "project",
-              "principal"
-            ]
-          }
-        },
-        "filled_by": {
-          "description": "谁把它填进 payload。OC 只有这三个杠杆(context-layers.md §2.1)。",
-          "enum": [
-            "disclosure-compiler",
-            "hand-materialization",
-            "context_read"
-          ]
-        },
-        "measure": {
-          "description": "字节数怎么量出来(slot_cost.py 的输入)。**不设 CI 门**(创始人裁决):可读出、可审计,不拦每一次改 CLAUDE.md。",
-          "type": "array",
-          "items": {
-            "type": "string",
-            "minLength": 1
-          }
-        },
-        "note": {
-          "type": "string",
-          "minLength": 1
         }
       }
     },

@@ -11,15 +11,10 @@ The original plan was to delete it. In practice, four consumers still depend on 
 interface:
 
     goal_resources_api.py             owner MCP Resource registration
-    tests/selftest_context_resources   same
     tests/selftest_disclosure_resources calls read() directly and runs it against a fixture
     app/goal_resources_api.py          the registration entry point
 
-Changing those four call sites to consume `GoalManager` directly is a separate piece of work (the
-context aggregation's provider protocol needs to grow a "sourced from a Manager" shape first). The
-invariant that actually matters -- exactly one implementation -- is already satisfied by delegating,
-whether or not this file gets deleted. Keeping one zero-logic adapter around is safer than touching
-four consumers just to remove it.
+The invariant that matters -- exactly one implementation -- is satisfied by delegating.
 
 ## The machine-enforced guarantee of a single implementation
 
@@ -38,8 +33,8 @@ def _manager():
     """Gets the GoalManager, and along the way makes sure the egress port is injected.
 
     Why the injection happens here rather than only in `wiring.wire()`: this module is the
-    brain-mcp-side adapter, with egress right at hand, while its own callers (context aggregation,
-    two selftests) aren't guaranteed to have gone through the composition root first. Port injection
+    brain-mcp-side adapter, with egress right at hand, while its own callers (MCP registration and
+    selftests) aren't guaranteed to have gone through the composition root first. Port injection
     is idempotent, so repeat calls cost nothing.
 
     The direction is still correct: brain-mcp does the injecting, the declaration layer only

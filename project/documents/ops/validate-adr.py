@@ -70,12 +70,12 @@ def find_ops_schema():
 def find_work_schema():
     return _find(*_candidates(os.environ.get("OC_WORK_SCHEMA"), "work-doc.schema.json"))
 
-def load_context_declarations():
-    """Work document kinds plus the harvest closed set.
+def load_workitem_declarations():
+    """Work document kinds plus the harvest closed set from their owner.
 
-    In the source repo this derives from `context.api`'s derived view. Installed
-    into another project there is no one-creator source tree, so it falls back to
-    the protocol's current stable closed set.
+    In the source repo this reads `workitem/api.py`. Installed into another
+    project there is no one-creator source tree, so it falls back to the owner
+    contract's current stable closed set.
     """
     roots = []
     here = os.path.dirname(__file__)
@@ -84,16 +84,20 @@ def load_context_declarations():
         roots.append(cursor)
         cursor = os.path.dirname(cursor)
     for root in roots:
-        if not os.path.isfile(os.path.join(root, "context", "api.py")):
+        if not os.path.isfile(os.path.join(root, "workitem", "api.py")):
             continue
         if root not in sys.path:
             sys.path.insert(0, root)
         try:
-            from context import api as context_api  # type: ignore
-            return set(context_api.doc_ids(tier=1)), set(context_api.harvest_destinations()), "Context derived view"
+            from workitem import api as workitem_api  # type: ignore
+            return (set(workitem_api.document_kinds()),
+                    set(workitem_api.harvest_destinations()),
+                    "WorkItem documents registry")
         except Exception:
             continue
-    return {"spec", "plan", "report"}, {"adr", "design", "learn", "todo", "research", "none"}, "embedded context defaults"
+    return ({"spec", "plan", "report"},
+            {"adr", "design", "learn", "todo", "research", "none"},
+            "embedded WorkItem defaults")
 
 def parse_frontmatter(text, yaml):
     m = FM_RE.match(text)
@@ -447,8 +451,7 @@ def main():
     # ── Work surface (docs/work/), validated only when present ──────────────
     # Two planes, one protocol: the second head of the same lifecycle machine.
     #  1. frontmatter matches the work-doc schema
-    #  2. the doc must be registered in the Context derived view at tier 1 with
-    #     form: doc — birth control
+    #  2. the doc must be registered in the WorkItem documents registry
     #  3. an `integrated` doc lingering in work/ is red: retiring goes through the
     #     integral edge (archive to research/ or delete; history is in git)
     #  4. done/integrated must carry a harvest list (conditionally required by the
@@ -462,7 +465,7 @@ def main():
         w_schema_path = find_work_schema()
         w_validator = None
         W_STATUSES = {"draft", "approved", "in-progress", "done", "integrated"}
-        # the harvest closed set derives from the Context derived view, not a registry file
+        # The harvest closed set comes from the WorkItem owner registry.
         W_REPORT_KINDS = {"qa", "review", "handoff", "acceptance"}
         if w_schema_path:
             import json as _json
@@ -472,7 +475,7 @@ def main():
                 w_validator = jsonschema.Draft202012Validator(w_schema)
             except ImportError:
                 pass
-        work_genres, W_HARVEST, context_source = load_context_declarations()
+        work_genres, W_HARVEST, context_source = load_workitem_declarations()
         W_HARVEST_RE = re.compile(r"^(%s): *\S" % "|".join(sorted(W_HARVEST)))
         for p in sorted(glob.glob(os.path.join(work_dir, "**", "*.md"), recursive=True)):
             base = os.path.basename(p).lower()
@@ -506,14 +509,14 @@ def main():
             for h in _as_list(wfm.get("harvest")):
                 if not W_HARVEST_RE.match(str(h)):
                     errors.append(f"{p}: harvest 条目 {h!r} 去向非法"
-                                  f"(应 '<去向>: <内容>',去向 ∈ {sorted(W_HARVEST)};Context derived view 查册)")
+                                  f"(应 '<去向>: <内容>',去向 ∈ {sorted(W_HARVEST)};WorkItem owner 查册)")
             if wfm.get("doc") == "report" and wfm.get("report_kind") not in W_REPORT_KINDS:
                 errors.append(f"{p}: report 必带合法 report_kind"
                               f"(应 {sorted(W_REPORT_KINDS)},得到 {wfm.get('report_kind')!r};ADR 0085 ⑨)")
             # birth control: the doc must be registered (tier 1 + form doc)
             if wfm.get("doc") and wfm["doc"] not in work_genres:
                 errors.append(f"{p}: doc='{wfm['doc']}' 未在 {context_source} 注册为"
-                              f"单期文种(tier 1 + form doc)"
+                              f"单期文种"
                               f"(在册:{sorted(work_genres)};新文种先注册,ADR 0061 出生控制)")
             # retirement gate: `integrated` may not linger in work/
             if wfm.get("status") == "integrated":

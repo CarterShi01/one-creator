@@ -146,13 +146,6 @@ resources:
     project: '*'
     division: meta
   description: 系统模型管理:六根功能轴的定义与边界、概念归属裁定、canon 仲裁;先查 architecture_locate 再答,不凭印象。system-architect 角色用。
-- name: context-governance
-  labels:
-    kind: skill
-    hand: '*'
-    project: '*'
-    division: meta
-  description: Context 管理协议:维护 context-registry 与文档 schema,只管理 ref/registry/lifecycle,不接管 repo/work/memory/artifact 正文本体。context-manager 角色用。
 - name: workitem-governance
   labels:
     kind: skill
@@ -239,16 +232,6 @@ resources:
   description: spec-kit 学习源的 per-source miner(records 面):挖 spec/plan/tasks 模板结构、融合规则、上游 diff 有门 re-promote;沉淀日志在 skill 内(ADR 0061 ⑥)。
   metadata:
     provenance: {derived_from: spec-kit, via: repo-learn}
-- name: learn-from-bmad
-  labels:
-    kind: skill
-    hand: '*'
-    project: '*'
-    division: meta
-    tags: [system]
-  description: BMAD 学习源的 per-source miner(records 面):挖 story 上下文内嵌契约/checklist 骨架(genre-template)+ 阶段门流程想法(lifecycle-method 只提案);不挖 persona/编排(ADR 0061 ⑥)。
-  metadata:
-    provenance: {derived_from: bmad, via: repo-learn}
 - name: writing-plans
   labels:
     kind: skill

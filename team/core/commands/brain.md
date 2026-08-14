@@ -122,7 +122,7 @@ team resource draft,或少量全局 memory。skill 只是资源类型之一。�
 
 ### `memory` / `notebook`
 
-memory 是热记忆:偏好、约定、近期教训;枚举面走 `context://index`,搜索仍用 `recall_memory`。
+memory 是热记忆:偏好、约定、近期教训;枚举面走 Memory owner Resources,搜索仍用 `recall_memory`。
 notebook 是冷知识库:跨项目沉淀的结论,已知正文读 `notebook://{path}`,搜索仍用
 `recall_notebook`;也可在 SilverBullet 编辑。正文地址、端口以 `docs/remote-access.md` 为准。
 

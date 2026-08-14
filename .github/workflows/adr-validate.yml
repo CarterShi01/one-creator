@@ -1,4 +1,4 @@
-# 记录校验(本仓实例;模板真相源 = context/materialize/ci/adr-validate.yml,install-context 装进项目)。
+# 记录校验(本仓实例;模板真相源 = project/documents/materialize/ci/adr-validate.yml)。
 # 改动任一记录类(docs/adr 决策 diff · docs/design 现状 integral · docs/research 去锚定归档 ·
 # docs/product PRD · 顶层 docs runbook/reference · docs/work 工作面)时跑。frontmatter 不合 schema /
 # 编号或状态链不对 / ADR↔设计章节 provenance 半链(warn) / research 缺 banner / 生命周期矩阵越界

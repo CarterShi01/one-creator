@@ -168,16 +168,6 @@ def notebook_resources():
     return _domain_module("oc_notebook_domain", "notebook", "resources")
 
 
-def context_api():
-    """Load the Context plane declaration API (the carrier registry read gate).
-
-    Aliased like the other domain APIs because Brain already has a flat
-    ``native/context`` package on sys.path — importing ``context`` by its real
-    name would race with it.
-    """
-    return _public_api("oc_context_api", "context", "api.py")
-
-
 def workitem_api():
     """Load the WorkItem business contract under a collision-free alias."""
     return _public_api("oc_workitem_api", "workitem", "api.py")

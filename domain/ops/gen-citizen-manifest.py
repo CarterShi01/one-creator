@@ -44,7 +44,6 @@ MANAGERS = {                                       # one line per migrated citiz
     "workitem": "workitem.manager:WorkItemManager",   # A3 · G7
     "architecture": "architecture.manager:ArchitectureManager",   # A-4 · G7
     "infra": "infra.manager:InfraManager",       # B-2 · G7
-    "context": "context.manager:ContextManager", # B-3 · G7
     "project-intent": "project-intent.manager:ProjectIntentManager"
 }
 
@@ -271,10 +270,10 @@ def render(document, domain):
 # ── Never silently erase a top-level key the generator does not know ─────────
 #
 # The generator only emits keys it knows about, while hand-written manifests carry
-# keys it has never heard of (carriers, context_slots). Any casual switch to a
+# keys it has never heard of. Any casual switch to a
 # derived manifest would erase those entire sections, and no gate would shout:
 # it is a missing slot, not an extra one, and consumers scanning every
-# `*/domain.yaml` would just silently see fewer carriers.
+# `*/domain.yaml` would just silently lose declarations.
 #
 # So the generator refuses to write when it would drop an existing top-level key,
 # and says which. Either teach it an extra so it can emit that key, or move the

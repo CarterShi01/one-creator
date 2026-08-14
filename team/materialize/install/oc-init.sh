@@ -127,10 +127,10 @@ else
 fi
 
 # 1c) records 文档标准(两面一协议,ADR 0061 ⑧:进接入关键路径;install 幂等,重跑无副作用)
-if bash "$REPO/context/materialize/install/install-context.sh" "$PROJ_DIR" "$SLUG" >/dev/null 2>&1; then
+if bash "$REPO/project/documents/materialize/install-project-documents.sh" "$PROJ_DIR" "$SLUG" >/dev/null 2>&1; then
   echo "  ✓ records 标准已装(schema/模板/validator/CI;docs/work 由 write-spec 按需建)"
 else
-  echo "  ⚠ records 标准安装失败 —— 手动:context/materialize/install/install-context.sh $PROJ_DIR $SLUG" >&2
+  echo "  ⚠ records 标准安装失败 —— 手动:project/documents/materialize/install-project-documents.sh $PROJ_DIR $SLUG" >&2
 fi
 
 # 2) 同机 admin 经 Storage 写 project.registry；跨机必须经 Brain MCP（board=slug）

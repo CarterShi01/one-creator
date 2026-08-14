@@ -49,8 +49,8 @@ brain-mcp/
 
 L2 = 按能力**纵切 4 类**,只暴露**意图**工具;写/家务**原语**下沉 cockpit。**全是 Zone-0 数据操作,零模型调用。**
 **条件注册**(`server.py` 按能力清单):
-- **thin 手 `:8930`(persona=hand)** = 注册 **20 个 scoped 意图**(work_* / learn_deposit /
-  recall_* / team 只读 / Task core+executor)。动态正文聚合 `context_read`、写原语、team 写/编排连出现都不出现 →
+- **thin 手 `:8930`(persona=hand)** = 注册 scoped 意图(work_* / learn_deposit /
+  recall_* / team 只读 / Task core+executor)。跨 Authority 正文聚合口不存在，写原语、team 写/编排连出现都不出现 →
   ADR 0011 失明在 wire 上成立。
 - **座舱 `:8932`(persona=orchestrator)** = 上面 + **team_*** 规划 + **cockpit_api** 原语/家务 +
   **records_api** 回执索引。
@@ -80,7 +80,8 @@ L2 = 按能力**纵切 4 类**,只暴露**意图**工具;写/家务**原语**下
 | `recall_memory` | 搜/读/列个人记忆(global + 本项目);`query=`搜 · `list=`列(= memory_search/read/list,只读) |
 | `recall_notebook` | 搜/读知识 notebook;`query=`搜 · `path=`读(= notebook_search/read) |
 | `recall_board` | **persona-aware**:手 `view=mine` 只本人卡(= my_work);座舱 `view=list/boards/digest` 全板(= kanban_list/boards/digest)。整板视图非 orchestrator 即 denied(守 ADR 0011 失明) |
-| `context_read` | **Cockpit-only**。按 `memory://` / `work://` / `runlog://` / `repo://` / `artifact://<workitem-id>/<artifact-id>` 读取授权正文；Artifact 经 WorkItem Store + Storage Work Unit 内的 Index 定位。Panel 委派接收者范围，核心与 Project exposure 求交并按整轮 byte budget 截断；无权与不存在统一 `not_found` |
+
+Memory、Project、WorkItem、Artifact、Desk、Notebook 正文由各自 Authority 的 MCP Resource 读取；授权、寻址和 byte budget 均在 owner 边界内完成。
 
 ### ORCHESTRATE — `team_*`(规划,**cockpit-only :8932**)
 | 意图 | 作用 |

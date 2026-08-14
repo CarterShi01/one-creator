@@ -15,7 +15,7 @@ on:
     # `tools/**`(ADR 0116 后引擎搬到 tools/script/):`run-selftests.sh` 现在也跑
     # `tools/script/selftest_*.py` —— 不带上这个前缀,改 workflow.py 本身
     # 连触发都不会触发,而那正是让 board_ref 结构不兼容那个 bug 藏了一段时间的缺口。
-    paths: &paths ["brain-mcp/**", "context/**", "goal/**", "domain/**", "docs/handbook/**",
+    paths: &paths ["brain-mcp/**", "goal/**", "domain/**", "docs/handbook/**",
                    "storage/**", "project/**", "team/**", "workflows/**", "tools/**", "infra/**",
                    "workitem/**", "docker-compose.yml", ".github/workflows/brain-mcp-selftest.yml"]
   push:

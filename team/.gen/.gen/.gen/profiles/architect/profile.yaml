@@ -1,5 +1,0 @@
-name: architect
-description: 系统架构师:选型、接口契约、技术路线、架构评审;【交付物】设计文档 / 接口契约 / 技术路线 / 架构评审;【不做】写实现 / 写测试
-  / merge
-description_auto: false
-external_bridge: true

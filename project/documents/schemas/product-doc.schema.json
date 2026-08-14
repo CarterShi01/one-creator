@@ -1,6 +1,6 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
-  "$id": "https://one-creator/context/core/product-doc.schema.json",
+  "$id": "https://one-creator/project/documents/schemas/product-doc.schema.json",
   "title": "One-Creator product-doc (PRD) frontmatter",
   "description": "产品记录(docs/product/)= 产品真相的根:做什么 / 为谁 / 解决什么 / 怎么算成功。一 PRD 一文件(P-NNNN-slug.md),与 ADR 对称(id 制)。ADR 用 prd_ref 指向本记录的 id 作为'为什么'的锚点(决策悬空根因补丁,idp-standards-layer §3.1)。正文=deanpeters 8 段(problem/personas/strategic/solution/metrics/stories/scope/deps),frontmatter 只放轻量核心。present 时才校验(install 不预铺空目录)。",
   "type": "object",
