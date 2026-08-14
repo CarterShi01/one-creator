@@ -182,6 +182,7 @@ def _path_metadata(path, *, role=None, ref=None):
     elif path.is_dir():
         digest = hashlib.sha256()
         total = files = 0
+        directory_paths = []
         for current, directories, filenames in os.walk(path):
             current_path = Path(current)
             directories.sort()
@@ -191,6 +192,7 @@ def _path_metadata(path, *, role=None, ref=None):
                 if candidate.is_symlink():
                     raise InventoryError("symlink inside deletion target is forbidden")
             relative_dir = current_path.relative_to(path).as_posix()
+            directory_paths.append(relative_dir)
             digest.update(("D\0%s\0" % relative_dir).encode())
             for name in filenames:
                 candidate = current_path / name
@@ -202,7 +204,8 @@ def _path_metadata(path, *, role=None, ref=None):
                 total += size
                 files += 1
         result = {"kind": "directory", "path": str(path), "bytes": total,
-                  "files": files, "sha256": digest.hexdigest()}
+                  "files": files, "directories": directory_paths,
+                  "sha256": digest.hexdigest()}
     else:
         raise InventoryError("deletion target must be a regular file or directory")
     if role:
@@ -262,6 +265,60 @@ def _artifact_refs(document):
 def _board_name(board_ref):
     value = str(board_ref or "")
     return value[len("kanban://"):] if value.startswith("kanban://") else ""
+
+
+def _legacy_unit_ref_from_board(workitem_ref, board_ref):
+    """Recover the pre-ContextProtocol Work Unit relation for cleanup only.
+
+    Older principal DB rows predate the required ``context.sources`` binding,
+    but their canonical Board identity was already exactly
+    ``kanban://<project>/<unit>``.  Accept that relation only when both sides
+    are canonical and the WorkItem project agrees; callers still require one
+    and only one live/archive filesystem match.  This is deliberately local to
+    P13 inventory and is never a business read fallback.
+    """
+    board = _board_name(board_ref)
+    parts = board.split("/")
+    item = str(workitem_ref or "").split("/")
+    if (len(parts) != 2 or len(item) != 4 or item[:2] != ["workitem:", ""]
+            or not _PROJECT.fullmatch(parts[0]) or not _UNIT.fullmatch(parts[1])
+            or item[2] != parts[0] or not _UNIT.fullmatch(item[3])):
+        return None
+    return "work://%s/%s" % (parts[0], parts[1])
+
+
+def _authority_aliases(authority_root, aliases):
+    authority = Path(authority_root).resolve()
+    result = []
+    for raw in aliases or ():
+        alias = _safe_resolve(raw, must_exist=False)
+        if (alias == Path("/") or alias == authority
+                or _is_within(alias, authority) or _is_within(authority, alias)):
+            raise InventoryError("authority alias is too broad or overlaps OC_STORAGE_ROOT")
+        if alias not in result:
+            result.append(alias)
+    return result
+
+
+def _authority_path(stored_path, authority_root, aliases):
+    """Map one explicitly declared container authority alias to the host root."""
+    raw = _safe_resolve(stored_path, must_exist=False)
+    authority = Path(authority_root).resolve()
+    if _is_within(raw, authority):
+        return raw
+    matches = []
+    for alias in aliases:
+        try:
+            relative = raw.relative_to(alias)
+        except ValueError:
+            continue
+        candidate = (authority / relative).resolve(strict=False)
+        if not _is_within(candidate, authority):
+            raise InventoryError("authority alias mapping escapes OC_STORAGE_ROOT")
+        matches.append(candidate)
+    if len(matches) > 1 and len(set(matches)) != 1:
+        raise InventoryError("stored path matches multiple authority aliases")
+    return matches[0] if matches else raw
 
 
 def _card_inventory(unit_path, root_card_ref):
@@ -364,7 +421,7 @@ def _row_dicts(connection, table, columns=None, where="", params=()):
     return [dict(row) for row in connection.execute(sql, params).fetchall()]
 
 
-def _legacy_inventory(database, authority_root, projects_root):
+def _legacy_inventory(database, authority_root, projects_root, authority_aliases=()):
     principal = _principal_from_database(database, authority_root)
     metadata = _database_metadata(database)
     uri = "file:%s?mode=ro" % Path(database).resolve().as_posix()
@@ -390,15 +447,19 @@ def _legacy_inventory(database, authority_root, projects_root):
             except (TypeError, json.JSONDecodeError):
                 unknown.append({"kind": "invalid-workitem-document", "ref": ref})
                 continue
+            runtime = document.get("runtime") or {}
+            board_ref = str(runtime.get("board_ref") or "") or None
             unit_ref = _work_unit_ref(document)
+            unit_ref_source = "required-context-binding"
+            if unit_ref is None:
+                unit_ref = _legacy_unit_ref_from_board(ref, board_ref)
+                unit_ref_source = "exact-legacy-board-ref" if unit_ref else None
             unit_paths = _unit_locations(projects_root, unit_ref)
             if unit_ref is None:
                 unresolved.append({"kind": "required-work-unit-ref", "ref": ref})
             elif len(unit_paths) != 1:
                 unresolved.append({"kind": "work-unit-path", "ref": ref,
                                    "work_unit_ref": unit_ref, "matches": len(unit_paths)})
-            runtime = document.get("runtime") or {}
-            board_ref = str(runtime.get("board_ref") or "") or None
             board = _board_name(board_ref)
             if board:
                 board_refs.add(board)
@@ -415,6 +476,7 @@ def _legacy_inventory(database, authority_root, projects_root):
                 "ref": ref,
                 "revision": int(row["revision"]),
                 "work_unit_ref": unit_ref,
+                "work_unit_ref_source": unit_ref_source,
                 "live_path": next((path for path in unit_paths
                                    if "/_archive/" not in path), None),
                 "archive_path": next((path for path in unit_paths
@@ -446,7 +508,8 @@ def _legacy_inventory(database, authority_root, projects_root):
                 deletion_rows["export_state"].append(
                     {"entity": item["entity"], "ref": item["ref"]})
                 if item.get("path"):
-                    export_paths.append(str(Path(item["path"]).expanduser().resolve()))
+                    export_paths.append(str(_authority_path(
+                        item["path"], authority_root, authority_aliases)))
             elif item["entity"] == "workitem":
                 unknown.append({"kind": "unassociated-workitem-export-state",
                                 "ref": item["ref"]})
@@ -556,7 +619,7 @@ def _add_target(targets, path, role, ref=None):
 
 
 def build_manifest(databases, storage_root=None, *, protected_db=None,
-                   authority_root=None, extra_paths=()):
+                   authority_root=None, extra_paths=(), authority_aliases=()):
     authority = authority_root or os.environ.get("OC_STORAGE_ROOT")
     if not authority:
         raise InventoryError("OC_STORAGE_ROOT/authority_root is required")
@@ -565,6 +628,7 @@ def build_manifest(databases, storage_root=None, *, protected_db=None,
                              must_exist=False)
     if not _is_within(projects, authority):
         raise InventoryError("projects root must be inside OC_STORAGE_ROOT")
+    aliases = _authority_aliases(authority, authority_aliases)
     central = _safe_resolve(protected_db or authority / "state/oc.db", must_exist=True)
     expected_central = (authority / "state/oc.db").resolve()
     if central != expected_central:
@@ -578,7 +642,8 @@ def build_manifest(databases, storage_root=None, *, protected_db=None,
         if path not in resolved_databases:
             resolved_databases.append(path)
     protected = _protected_inventory(central, projects)
-    legacy = [_legacy_inventory(path, authority, projects) for path in resolved_databases]
+    legacy = [_legacy_inventory(path, authority, projects, aliases)
+              for path in resolved_databases]
 
     unknown = []
     unresolved = list(protected.get("unresolved") or [])
@@ -668,6 +733,7 @@ def build_manifest(databases, storage_root=None, *, protected_db=None,
         "mode": "confirmation-required",
         "requires_human_confirmation": True,
         "authority_root": str(authority),
+        "authority_aliases": [str(path) for path in aliases],
         "projects_root": str(projects),
         "protected_inventory": [protected],
         "legacy_databases": legacy,
@@ -1017,6 +1083,9 @@ def create_restore_receipt(manifest_path, manifest_digest, backup_receipt,
                             capture_output=True, text=True, env=environment)
     if cloned.returncode or _git(git_target, "rev-parse", "HEAD") != expected_head:
         raise FreshCutError("empty-root durable Git restore did not match remote HEAD")
+    # A credential-bearing HTTPS URL may be required for the checkout, but it
+    # is not recovery evidence and must not remain in the drill directory.
+    _git(git_target, "remote", "remove", "origin")
     for target in manifest.get("deletion_targets") or []:
         original = Path(target["path"])
         try:
@@ -1024,6 +1093,14 @@ def create_restore_receipt(manifest_path, manifest_digest, backup_receipt,
         except ValueError:
             continue
         restored = git_target / relative
+        if target.get("kind") == "directory":
+            restored.mkdir(parents=True, mode=0o700, exist_ok=True)
+            for raw in target.get("directories") or []:
+                child = Path(raw)
+                if child.is_absolute() or any(part in ("", "..") for part in child.parts):
+                    raise FreshCutError("manifest contains an unsafe directory shape")
+                if raw != ".":
+                    (restored / child).mkdir(parents=True, mode=0o700, exist_ok=True)
         if not restored.exists() or not _metadata_matches(target, _path_metadata(restored)):
             raise FreshCutError("restored durable Git target does not match manifest")
 
@@ -1047,7 +1124,8 @@ def create_restore_receipt(manifest_path, manifest_digest, backup_receipt,
         "created_at": _utcnow(), "manifest_sha256": digest,
         "backup_receipt_sha256": _sha256(backup_receipt), "coverage_complete": True,
         "restore_root": str(root), "sqlite_restores": sqlite_restores,
-        "durable_git": {"head": expected_head, "empty_checkout_verified": True},
+        "durable_git": {"head": expected_head, "empty_checkout_verified": True,
+                        "remote_credentials_retained": False},
         "snapshot_restores": snapshot_restores,
     }
     return write_document(receipt, output)
@@ -1503,6 +1581,7 @@ def _selftest():
 
         legacy = []
         documents = []
+        container_alias = Path("/var/lib/one-creator/storage")
         for ordinal in (1, 2):
             principal = "p%s" % uuid.uuid4().hex[:8]
             project = "fixture-%d" % ordinal
@@ -1517,25 +1596,35 @@ def _selftest():
                             "root_card_ref": "kanban://%s/%s/task-1" % (project, unit_id)},
                 "artifact_index_ref": "%s/artifact-index.yaml" % unit_ref,
             }
+            if ordinal == 2:
+                # Production rows created before ContextProtocol have only the
+                # exact canonical Board relation, and export_state was written
+                # from the container namespace.
+                document["context"] = {"sources": []}
             database = authority / "state" / "tenants" / principal / "oc.db"
             database.parent.mkdir(parents=True)
             _create_fixture_database(database, document)
             unit = projects / project / "work" / unit_id
             _write_card(unit)
+            (unit / "context").mkdir()
+            (unit / "outputs" / "empty").mkdir(parents=True)
             export = (authority / "durable" / "git" / "exports" / "tenants" /
                       principal / "workitems" / project / (item_id + ".yaml"))
             export.parent.mkdir(parents=True)
             export.write_text("fixture: true\n", encoding="utf-8")
             ref = "workitem://%s/%s" % (project, item_id)
+            stored_export = (container_alias / export.relative_to(authority)
+                             if ordinal == 2 else export)
             with sqlite3.connect(database) as connection:
                 connection.execute("INSERT INTO export_state VALUES(?,?,?)",
-                                   ("workitem", ref, str(export)))
+                                   ("workitem", ref, str(stored_export)))
                 connection.commit()
             legacy.append(database)
             documents.append((document, unit, export))
 
         manifest_document = build_manifest(legacy, projects, protected_db=central,
-                                           authority_root=authority)
+                                           authority_root=authority,
+                                           authority_aliases=[container_alias])
         assert manifest_document["summary"]["legacy_databases"] == 2
         assert manifest_document["summary"]["unknown"] == 0
         assert manifest_document["summary"]["unresolved"] == 0
@@ -1545,11 +1634,15 @@ def _selftest():
         assert all(row["policy"] == "retain-historical-ref"
                    for source in manifest_document["legacy_databases"]
                    for row in source["preserved"]["record_refs"])
+        inferred = manifest_document["legacy_databases"][1]["workitems"][0]
+        assert inferred["work_unit_ref_source"] == "exact-legacy-board-ref"
+        assert inferred["work_unit_ref"].startswith("work://fixture-2/")
 
         unknown_unit = projects / "fixture-unknown" / "work" / "wi_unknown-cut"
         _write_card(unknown_unit)
         unknown_manifest = build_manifest(legacy, projects, protected_db=central,
-                                          authority_root=authority)
+                                          authority_root=authority,
+                                          authority_aliases=[container_alias])
         assert unknown_manifest["summary"]["unknown"] > 0
         shutil.rmtree(unknown_unit.parent.parent)
 
@@ -1557,7 +1650,8 @@ def _selftest():
         parked_unit = base / "parked-unit"
         os.replace(missing_unit, parked_unit)
         unresolved_manifest = build_manifest(legacy, projects, protected_db=central,
-                                             authority_root=authority)
+                                             authority_root=authority,
+                                             authority_aliases=[container_alias])
         assert unresolved_manifest["summary"]["unresolved"] > 0
         os.replace(parked_unit, missing_unit)
 
@@ -1754,6 +1848,8 @@ def main(argv=None):
     parser.add_argument("--db", action="append", default=[])
     parser.add_argument("--storage-root", help="durable Git projects root")
     parser.add_argument("--authority-root", help="absolute OC_STORAGE_ROOT")
+    parser.add_argument("--authority-alias", action="append", default=[],
+                        help="explicit container-visible alias for OC_STORAGE_ROOT")
     parser.add_argument("--protected-db", help="must be OC_STORAGE_ROOT/state/oc.db")
     parser.add_argument("--legacy-path", action="append", default=[])
     parser.add_argument("--output")
@@ -1846,7 +1942,8 @@ def main(argv=None):
                 parser.error("inventory requires --output")
             document = build_manifest(
                 args.db, args.storage_root, protected_db=args.protected_db,
-                authority_root=args.authority_root, extra_paths=args.legacy_path)
+                authority_root=args.authority_root, extra_paths=args.legacy_path,
+                authority_aliases=args.authority_alias)
             result = write_manifest(document, args.output)
         print(json.dumps(result, ensure_ascii=False, sort_keys=True))
         return 0

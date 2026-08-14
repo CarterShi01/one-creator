@@ -64,8 +64,14 @@ mapfile -d '' LEGACY_DBS < <(
 ARGS=()
 for database in "${LEGACY_DBS[@]}"; do ARGS+=(--db "$database"); done
 
+# If export_state was written from a container namespace, bind that one exact
+# deployment alias explicitly. Do not add parent directories or scan for aliases.
+AUTHORITY_ALIAS_ARGS=(--authority-alias /var/lib/one-creator/storage)
+
 python3 tools/workitem_fresh_cut.py \
   "${ARGS[@]}" \
+  "${AUTHORITY_ALIAS_ARGS[@]}" \
+  --authority-root "$OC_STORAGE_ROOT" \
   --storage-root "$OC_STORAGE_ROOT/durable/git/projects" \
   --output "$CUT_ROOT/deletion-manifest.json"
 MANIFEST_SHA256="$(sha256sum "$CUT_ROOT/deletion-manifest.json" | awk '{print $1}')"
@@ -75,7 +81,10 @@ printf '%s  deletion-manifest.json\n' "$MANIFEST_SHA256" \
 
 Zero legacy databases are valid input. The resulting manifest is green only if
 the central database is present and no unexplained old Work Unit, Backlog, or
-WorkItem recovery export exists.
+WorkItem recovery export exists. Pre-ContextProtocol rows may derive their
+cleanup-only Work Unit relation from an exact canonical
+`kanban://<project>/<unit>` Board ref, but only when the WorkItem project and one
+live/archive path agree. This does not create a runtime compatibility reader.
 
 Create the two-sample freeze receipt only after the service-state evidence is
 complete:
