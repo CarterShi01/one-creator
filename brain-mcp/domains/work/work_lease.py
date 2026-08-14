@@ -17,7 +17,8 @@ work_next 各自把同批卡完整重做一遍——数据层有 run-id 守卫�
   `run_id` 从此必须写(此前恒 NULL):权威 claim 必须把租约绑到一次具体的 run 上,
   否则"迟到的 complete"无从拒绝。
 - TTL 过期自动回到 awaiting(手挂了不永久卡死);work_signal 任何终态即时释放。
-- 存储(ADR 0097 W3):`oc.db` 的 `work_lease` 表,`(board, card_id)` 为键,**不导出**
+- 存储(ADR 0097 W3):中央 `oc.db` 的 `work_lease` 表,
+  `(owner_ref, board, card_id)` 为键,**不导出**
   (瞬时、带 TTL——恢复一个过期的租约比没有更糟,见 `docs/design/runtime-storage-plane.md` §4)。
 
 ## 2026-08-04(实施计划 W3)三处改动
@@ -81,6 +82,10 @@ def _conn():
     return oc_store.connect_closing(os.path.abspath(os.path.expanduser(override)) if override else None)
 
 
+def _owner_ref():
+    return oc_store.owner_ref()
+
+
 def holder_key(holder):
     """`{"user":…, "hand":…}` → 稳定字符串。无身份 → `"?"`(旧行为)。
 
@@ -120,16 +125,17 @@ def split_and_acquire(board, cards, holder=None):
                 #   **当前**的 TTL 去回算,于是改一次 `OC_WORK_LEASE_SECS` 会追溯性地改变
                 #   已存在租约的有效期。按写入时钉住的 `expires_at` 判才是那一列存在的理由。
                 conn.execute(
-                    "DELETE FROM work_lease WHERE board=? AND expires_at < ?",
-                    (board_key, now))
+                    "DELETE FROM work_lease WHERE owner_ref=? AND board=? AND expires_at < ?",
+                    (_owner_ref(), board_key, now))
                 for card in cards:
                     tid = card.get("id")
                     if not tid:
                         fresh.append(card)
                         continue
                     row = conn.execute(
-                        "SELECT holder, run_id, acquired_at FROM work_lease WHERE board=? AND card_id=?",
-                        (board_key, tid)).fetchone()
+                        "SELECT holder,run_id,acquired_at FROM work_lease "
+                        "WHERE owner_ref=? AND board=? AND card_id=?",
+                        (_owner_ref(), board_key, tid)).fetchone()
                     if row is None:
                         # bridge 退役后，work_next **就是**权威 claim 的入口。旧实现仍沿用
                         # “呈现层租约”写法把 run_id 存成 NULL，结果响应里也只能给 None；
@@ -138,9 +144,9 @@ def split_and_acquire(board, cards, holder=None):
                         # 整数范围内，也与公开 MCP schema 的 int 契约一致。
                         run_id = secrets.randbits(63) or 1
                         conn.execute(
-                            "INSERT INTO work_lease(board, card_id, holder, run_id, acquired_at, expires_at)"
-                            " VALUES (?,?,?,?,?,?)",
-                            (board_key, tid, me, run_id, now, now + TTL))
+                            "INSERT INTO work_lease(owner_ref,board,card_id,holder,run_id,"
+                            "acquired_at,expires_at) VALUES (?,?,?,?,?,?,?)",
+                            (_owner_ref(), board_key, tid, me, run_id, now, now + TTL))
                         card["run_id"] = run_id
                         fresh.append(card)
                     elif me != "?" and row["holder"] == me:
@@ -149,8 +155,8 @@ def split_and_acquire(board, cards, holder=None):
                         #   W1 给了手稳定身份之后才修得掉。
                         conn.execute(
                             "UPDATE work_lease SET acquired_at=?, expires_at=?"
-                            " WHERE board=? AND card_id=?",
-                            (now, now + TTL, board_key, tid))
+                            " WHERE owner_ref=? AND board=? AND card_id=?",
+                            (now, now + TTL, _owner_ref(), board_key, tid))
                         card["run_id"] = row["run_id"]
                         fresh.append(card)
                     else:
@@ -227,9 +233,9 @@ def prioritize_owned_multi(cards, holder=None, default_board=None):
                 if not card_id:
                     continue
                 row = conn.execute(
-                    "SELECT 1 FROM work_lease WHERE board=? AND card_id=?"
+                    "SELECT 1 FROM work_lease WHERE owner_ref=? AND board=? AND card_id=?"
                     " AND holder=? AND expires_at>=?",
-                    (board, card_id, me, now)).fetchone()
+                    (_owner_ref(), board, card_id, me, now)).fetchone()
                 if row is not None:
                     owned.add((board, card_id))
         return sorted(
@@ -259,9 +265,9 @@ def owned_keys_multi(cards, holder=None, default_board=None):
                 if not card_id:
                     continue
                 row = conn.execute(
-                    "SELECT 1 FROM work_lease WHERE board=? AND card_id=?"
+                    "SELECT 1 FROM work_lease WHERE owner_ref=? AND board=? AND card_id=?"
                     " AND holder=? AND expires_at>=?",
-                    (board, card_id, me, now)).fetchone()
+                    (_owner_ref(), board, card_id, me, now)).fetchone()
                 if row is not None:
                     owned.add((board, card_id))
         return owned
@@ -306,24 +312,26 @@ def acquire(board, card_id, holder, run_id):
             return {"ok": False, "reason": "card_id 缺失"}
         with _conn() as conn:
             with oc_store.txn(conn):
-                conn.execute("DELETE FROM work_lease WHERE board=? AND expires_at < ?",
-                             (board_key, now))
+                conn.execute(
+                    "DELETE FROM work_lease WHERE owner_ref=? AND board=? AND expires_at < ?",
+                    (_owner_ref(), board_key, now))
                 row = conn.execute(
-                    "SELECT holder, run_id, expires_at FROM work_lease WHERE board=? AND card_id=?",
-                    (board_key, card_id)).fetchone()
+                    "SELECT holder,run_id,expires_at FROM work_lease "
+                    "WHERE owner_ref=? AND board=? AND card_id=?",
+                    (_owner_ref(), board_key, card_id)).fetchone()
                 if row is not None and (me == "?" or row["holder"] != me):
                     return {"ok": False, "holder": row["holder"], "run_id": row["run_id"],
                             "reason": "租约由 %s 持有,尚未过期" % row["holder"]}
                 if row is None:
                     conn.execute(
-                        "INSERT INTO work_lease(board, card_id, holder, run_id, acquired_at, expires_at)"
-                        " VALUES (?,?,?,?,?,?)",
-                        (board_key, card_id, me, run_id, now, now + TTL))
+                        "INSERT INTO work_lease(owner_ref,board,card_id,holder,run_id,"
+                        "acquired_at,expires_at) VALUES (?,?,?,?,?,?,?)",
+                        (_owner_ref(), board_key, card_id, me, run_id, now, now + TTL))
                 else:
                     conn.execute(
                         "UPDATE work_lease SET run_id=?, acquired_at=?, expires_at=?"
-                        " WHERE board=? AND card_id=?",
-                        (run_id, now, now + TTL, board_key, card_id))
+                        " WHERE owner_ref=? AND board=? AND card_id=?",
+                        (run_id, now, now + TTL, _owner_ref(), board_key, card_id))
         return {"ok": True, "holder": me, "run_id": run_id,
                 "reason": "renewed" if row is not None else "acquired"}
     except Exception as exc:  # noqa: BLE001 — fail-closed,见模块 docstring §③
@@ -349,8 +357,9 @@ def verify(board, card_id, holder, run_id):
         me = holder_key(holder)
         with _conn() as conn:
             row = conn.execute(
-                "SELECT holder, run_id, expires_at FROM work_lease WHERE board=? AND card_id=?",
-                (str(board or ""), card_id)).fetchone()
+                "SELECT holder,run_id,expires_at FROM work_lease "
+                "WHERE owner_ref=? AND board=? AND card_id=?",
+                (_owner_ref(), str(board or ""), card_id)).fetchone()
         if row is None:
             return {"ok": False, "reason": "无租约(未领取或已过期)"}
         if float(row["expires_at"] or 0) < now:
@@ -380,7 +389,8 @@ def renew(board, card_id, holder, run_id):
             with oc_store.txn(conn):
                 row = conn.execute(
                     "SELECT holder, run_id, expires_at FROM work_lease"
-                    " WHERE board=? AND card_id=?", (board_key, card_id)).fetchone()
+                    " WHERE owner_ref=? AND board=? AND card_id=?",
+                    (_owner_ref(), board_key, card_id)).fetchone()
                 if row is None:
                     return {"ok": False, "reason": "无租约(未领取或已过期)"}
                 if float(row["expires_at"] or 0) < now:
@@ -394,7 +404,8 @@ def renew(board, card_id, holder, run_id):
                 expires_at = now + TTL
                 conn.execute(
                     "UPDATE work_lease SET acquired_at=?, expires_at=?"
-                    " WHERE board=? AND card_id=?", (now, expires_at, board_key, card_id))
+                    " WHERE owner_ref=? AND board=? AND card_id=?",
+                    (now, expires_at, _owner_ref(), board_key, card_id))
         return {"ok": True, "reason": "renewed", "expires_in_s": TTL,
                 "expires_at": expires_at}
     except Exception as exc:  # noqa: BLE001 -- heartbeat failure must not grant a lease
@@ -411,8 +422,9 @@ def held_by(board, card_id):
         now = time.time()
         with _conn() as conn:
             row = conn.execute(
-                "SELECT holder, run_id, expires_at FROM work_lease WHERE board=? AND card_id=?",
-                (str(board or ""), card_id)).fetchone()
+                "SELECT holder,run_id,expires_at FROM work_lease "
+                "WHERE owner_ref=? AND board=? AND card_id=?",
+                (_owner_ref(), str(board or ""), card_id)).fetchone()
         if row is None or float(row["expires_at"] or 0) < now:
             return None
         return {"holder": row["holder"], "run_id": row["run_id"],
@@ -433,7 +445,8 @@ def held_map(board):
         with _conn() as conn:
             rows = conn.execute(
                 "SELECT card_id, holder, run_id, expires_at FROM work_lease"
-                " WHERE board=? AND expires_at >= ?", (str(board or ""), now)).fetchall()
+                " WHERE owner_ref=? AND board=? AND expires_at >= ?",
+                (_owner_ref(), str(board or ""), now)).fetchall()
         return {r["card_id"]: {"holder": r["holder"], "run_id": r["run_id"],
                                "expires_in_s": int(float(r["expires_at"]) - now)}
                 for r in rows}
@@ -447,7 +460,7 @@ def release(board, task_id):
         with _conn() as conn:
             with oc_store.txn(conn):
                 conn.execute(
-                    "DELETE FROM work_lease WHERE board=? AND card_id=?",
-                    (str(board or ""), task_id))
+                    "DELETE FROM work_lease WHERE owner_ref=? AND board=? AND card_id=?",
+                    (_owner_ref(), str(board or ""), task_id))
     except Exception:  # noqa: BLE001
         pass

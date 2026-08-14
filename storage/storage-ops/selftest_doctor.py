@@ -54,7 +54,8 @@ def main():
         subprocess.run(["git", "-C", str(git_root), "remote", "add", "origin", str(remote)],
                        check=True)
 
-        db = catalog.location("work.runtime-db", principal="carter", purpose="admin").path
+        db = catalog.location("recovery.legacy-runtime-db", principal="carter",
+                              purpose="recovery").path
         db.parent.mkdir(parents=True)
         with sqlite3.connect(db) as connection:
             connection.execute("CREATE TABLE workitem(id TEXT PRIMARY KEY)")

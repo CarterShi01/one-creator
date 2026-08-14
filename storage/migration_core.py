@@ -214,8 +214,8 @@ def _add_database(plan: CorePlan, source: Path, principal: str,
     if not _regular(source, plan.errors):
         return
     try:
-        target = catalog.location("work.runtime-db", principal=principal,
-                                  purpose="admin").path
+        target = catalog.location("recovery.legacy-runtime-db", principal=principal,
+                                  purpose="recovery").path
     except StorageLocationError as exc:
         plan.errors.append("invalid database principal %r: %s" % (principal, exc))
         return

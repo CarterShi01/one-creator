@@ -16,7 +16,7 @@ import threading
 import storage_port
 
 
-SCHEMA_VERSION = 1
+SCHEMA_VERSION = 2
 _BUSY_TIMEOUT_MS = 10000
 _INITIALIZED = set()
 _INIT_LOCK = threading.Lock()
@@ -149,7 +149,7 @@ CREATE TABLE IF NOT EXISTS work_lease (
   run_id      TEXT,
   acquired_at REAL,
   expires_at  REAL,
-  PRIMARY KEY(board, card_id)
+  PRIMARY KEY(owner_ref, board, card_id)
 );
 CREATE INDEX IF NOT EXISTS ix_object_lease_owner ON work_lease(owner_ref, expires_at);
 
@@ -180,17 +180,37 @@ CREATE TABLE IF NOT EXISTS runner_execution (
   board              TEXT NOT NULL,
   card_id            TEXT NOT NULL,
   runner_id          TEXT NOT NULL,
+  driver             TEXT NOT NULL DEFAULT '',
+  executor           TEXT NOT NULL DEFAULT '',
+  claim_run_id       TEXT,
   state              TEXT NOT NULL,
-  doc                TEXT NOT NULL,
+  external_handle    TEXT,
+  cursor             TEXT,
+  pending_request_id TEXT,
+  pending_answer     TEXT,
+  attempt_no         INTEGER NOT NULL DEFAULT 1,
+  started_at         TEXT NOT NULL DEFAULT '',
+  doc                TEXT NOT NULL DEFAULT '{}',
   updated_at         TEXT NOT NULL
 );
+CREATE INDEX IF NOT EXISTS ix_object_runner_execution_card
+  ON runner_execution(owner_ref, board, card_id, updated_at DESC);
 CREATE INDEX IF NOT EXISTS ix_object_runner_execution
   ON runner_execution(owner_ref, runner_id, state, updated_at DESC);
 
 CREATE TABLE IF NOT EXISTS runner_node (
   owner_ref   TEXT NOT NULL,
   runner_id   TEXT NOT NULL,
-  doc         TEXT NOT NULL,
+  driver      TEXT NOT NULL DEFAULT '',
+  executor    TEXT NOT NULL DEFAULT '',
+  hand_ref    TEXT NOT NULL DEFAULT '',
+  projects    TEXT NOT NULL DEFAULT '[]',
+  capacity    INTEGER NOT NULL DEFAULT 0,
+  active      INTEGER NOT NULL DEFAULT 0,
+  health      TEXT NOT NULL DEFAULT 'unknown',
+  renew_errors INTEGER NOT NULL DEFAULT 0,
+  last_error  TEXT NOT NULL DEFAULT '',
+  doc         TEXT NOT NULL DEFAULT '{}',
   last_seen   REAL NOT NULL,
   updated_at  TEXT NOT NULL,
   PRIMARY KEY(owner_ref, runner_id)
@@ -298,6 +318,66 @@ def migrate(connection):
         raise RuntimeError("object DB schema %d exceeds supported version %d" %
                            (current, SCHEMA_VERSION))
     connection.executescript(SCHEMA_SQL)
+    if current < 2:
+        # v1 carried owner_ref but keyed leases globally by board/card. Rebuild
+        # the table so equal project names owned by different principals never
+        # share the same fencing row.
+        pk = [row[1] for row in connection.execute("PRAGMA table_info(work_lease)")
+              if int(row[5] or 0) > 0]
+        if pk == ["board", "card_id"]:
+            connection.executescript("""
+                ALTER TABLE work_lease RENAME TO work_lease_v1;
+                CREATE TABLE work_lease (
+                  owner_ref TEXT NOT NULL,
+                  board TEXT NOT NULL,
+                  card_id TEXT NOT NULL,
+                  holder TEXT,
+                  run_id TEXT,
+                  acquired_at REAL,
+                  expires_at REAL,
+                  PRIMARY KEY(owner_ref, board, card_id)
+                );
+                INSERT INTO work_lease(owner_ref,board,card_id,holder,run_id,acquired_at,expires_at)
+                  SELECT owner_ref,board,card_id,holder,run_id,acquired_at,expires_at
+                    FROM work_lease_v1;
+                DROP TABLE work_lease_v1;
+                CREATE INDEX IF NOT EXISTS ix_object_lease_owner
+                  ON work_lease(owner_ref, expires_at);
+            """)
+        additions = {
+            "runner_execution": (
+                ("driver", "TEXT NOT NULL DEFAULT ''"),
+                ("executor", "TEXT NOT NULL DEFAULT ''"),
+                ("claim_run_id", "TEXT"),
+                ("external_handle", "TEXT"),
+                ("cursor", "TEXT"),
+                ("pending_request_id", "TEXT"),
+                ("pending_answer", "TEXT"),
+                ("attempt_no", "INTEGER NOT NULL DEFAULT 1"),
+                ("started_at", "TEXT NOT NULL DEFAULT ''"),
+            ),
+            "runner_node": (
+                ("driver", "TEXT NOT NULL DEFAULT ''"),
+                ("executor", "TEXT NOT NULL DEFAULT ''"),
+                ("hand_ref", "TEXT NOT NULL DEFAULT ''"),
+                ("projects", "TEXT NOT NULL DEFAULT '[]'"),
+                ("capacity", "INTEGER NOT NULL DEFAULT 0"),
+                ("active", "INTEGER NOT NULL DEFAULT 0"),
+                ("health", "TEXT NOT NULL DEFAULT 'unknown'"),
+                ("renew_errors", "INTEGER NOT NULL DEFAULT 0"),
+                ("last_error", "TEXT NOT NULL DEFAULT ''"),
+            ),
+        }
+        for table, columns in additions.items():
+            present = {row[1] for row in connection.execute(
+                "PRAGMA table_info(%s)" % table)}
+            for name, declaration in columns:
+                if name not in present:
+                    connection.execute("ALTER TABLE %s ADD COLUMN %s %s" %
+                                       (table, name, declaration))
+        connection.execute(
+            "CREATE INDEX IF NOT EXISTS ix_object_runner_execution_card "
+            "ON runner_execution(owner_ref, board, card_id, updated_at DESC)")
     if current < SCHEMA_VERSION:
         connection.execute("PRAGMA user_version=%d" % SCHEMA_VERSION)
     connection.commit()

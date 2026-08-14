@@ -56,24 +56,25 @@ def checkpoint(*, execution_id, board, card_id, owner, runner_id, driver, execut
     if not all(str(value or "").strip() for value in required):
         return {"ok": False, "error": "missing-execution-identity"}
     now = _now()
+    owner_key = oc_store.owner_ref(owner)
     encoded_handle = json.dumps(external_handle or {}, ensure_ascii=False, sort_keys=True)
     with _conn() as conn:
         with oc_store.txn(conn):
             old = conn.execute(
-                "SELECT board,card_id,owner,runner_id,driver,executor,claim_run_id,state,attempt_no,"
-                "pending_request_id,pending_answer FROM runner_execution WHERE execution_id=?",
-                (execution_id,)).fetchone()
+                "SELECT board,card_id,owner_ref,runner_id,driver,executor,claim_run_id,state,"
+                "attempt_no,pending_request_id,pending_answer FROM runner_execution "
+                "WHERE execution_id=?", (execution_id,)).fetchone()
             if old is None:
                 conn.execute(
-                    "INSERT INTO runner_execution(execution_id,board,card_id,owner,runner_id,driver,"
+                    "INSERT INTO runner_execution(execution_id,board,card_id,owner_ref,runner_id,driver,"
                     "executor,claim_run_id,state,external_handle,cursor,pending_request_id,attempt_no,"
-                    "started_at,updated_at) VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)",
-                    (execution_id, board, card_id, owner, runner_id, driver, executor,
+                    "started_at,doc,updated_at) VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)",
+                    (execution_id, board, card_id, owner_key, runner_id, driver, executor,
                      str(claim_run_id or ""), state, encoded_handle,
-                     str(cursor) if cursor is not None else None, pending_request_id, 1, now, now))
+                     str(cursor) if cursor is not None else None, pending_request_id, 1, now, "{}", now))
             else:
-                immutable = ("board", "card_id", "owner", "runner_id", "driver", "executor")
-                expected = (board, card_id, owner, runner_id, driver, executor)
+                immutable = ("board", "card_id", "owner_ref", "runner_id", "driver", "executor")
+                expected = (board, card_id, owner_key, runner_id, driver, executor)
                 if any(str(old[key]) != str(value) for key, value in zip(immutable, expected)):
                     return {"ok": False, "error": "execution-identity-conflict"}
                 changed_run = str(old["claim_run_id"] or "") != str(claim_run_id or "")
@@ -86,27 +87,30 @@ def checkpoint(*, execution_id, board, card_id, owner, runner_id, driver, execut
                                    and old["pending_answer"] is not None)
                 conn.execute(
                     "UPDATE runner_execution SET claim_run_id=?,state=?,external_handle=?,cursor=?,"
-                    "pending_request_id=?,pending_answer=?,attempt_no=?,updated_at=? WHERE execution_id=?",
+                    "pending_request_id=?,pending_answer=?,attempt_no=?,updated_at=? "
+                    "WHERE execution_id=? AND owner_ref=?",
                     (str(claim_run_id or ""), state, encoded_handle,
                      str(cursor) if cursor is not None else None, pending_request_id,
                      None if (clear_answer or consumed_answer) else old["pending_answer"],
-                     attempt, now, execution_id))
-        row = conn.execute("SELECT * FROM runner_execution WHERE execution_id=?",
-                           (execution_id,)).fetchone()
+                     attempt, now, execution_id, owner_key))
+        row = conn.execute("SELECT * FROM runner_execution WHERE execution_id=? AND owner_ref=?",
+                           (execution_id, owner_key)).fetchone()
     return {"ok": True, "execution": _row(row)}
 
 
 def latest(board, card_id, owner):
+    owner_key = oc_store.owner_ref(owner)
     with _conn() as conn:
         row = conn.execute(
-            "SELECT * FROM runner_execution WHERE board=? AND card_id=? AND owner=?"
-            " ORDER BY updated_at DESC, rowid DESC LIMIT 1", (board, card_id, owner)).fetchone()
+            "SELECT * FROM runner_execution WHERE board=? AND card_id=? AND owner_ref=?"
+            " ORDER BY updated_at DESC,rowid DESC LIMIT 1",
+            (board, card_id, owner_key)).fetchone()
     return _row(row)
 
 
 def list_active(owner, runner_id=None, limit=100):
-    sql = ("SELECT * FROM runner_execution WHERE owner=? AND state IN (?,?,?,?)")
-    args = [owner, *sorted(ACTIVE_STATES)]
+    sql = ("SELECT * FROM runner_execution WHERE owner_ref=? AND state IN (?,?,?,?)")
+    args = [oc_store.owner_ref(owner), *sorted(ACTIVE_STATES)]
     if runner_id:
         sql += " AND runner_id=?"
         args.append(runner_id)
@@ -117,17 +121,18 @@ def list_active(owner, runner_id=None, limit=100):
     return [_row(row) for row in rows]
 
 
-def resolve_pending(board, card_id, request_id, answer):
+def resolve_pending(board, card_id, request_id, answer, owner=None):
     """Attach the durable human answer to the matching waiting checkpoint."""
     now = _now()
     encoded = json.dumps(answer or {}, ensure_ascii=False, sort_keys=True)
+    owner_key = oc_store.owner_ref(owner)
     with _conn() as conn:
         with oc_store.txn(conn):
             cur = conn.execute(
                 "UPDATE runner_execution SET pending_answer=?,updated_at=?"
                 " WHERE board=? AND card_id=? AND pending_request_id=?"
-                " AND state='waiting_human'",
-                (encoded, now, board, card_id, str(request_id)))
+                " AND state='waiting_human' AND owner_ref=?",
+                (encoded, now, board, card_id, str(request_id), owner_key))
     return int(cur.rowcount or 0)
 
 
@@ -145,16 +150,17 @@ def abandon(*, execution_id, board, card_id, owner, runner_id, driver, executor,
     if state not in {"cancelled", "lost"}:
         return {"ok": False, "error": "invalid-abandon-state"}
     now = _now()
+    owner_key = oc_store.owner_ref(owner)
     with _conn() as conn:
         with oc_store.txn(conn):
             row = conn.execute(
-                "SELECT * FROM runner_execution WHERE execution_id=?",
-                (str(execution_id or ""),)).fetchone()
+                "SELECT * FROM runner_execution WHERE execution_id=? AND owner_ref=?",
+                (str(execution_id or ""), owner_key)).fetchone()
             if row is None:
                 return {"ok": False, "error": "execution-not-found"}
-            expected = (board, card_id, owner, runner_id, driver, executor,
+            expected = (board, card_id, owner_key, runner_id, driver, executor,
                         str(claim_run_id or ""))
-            actual = (row["board"], row["card_id"], row["owner"], row["runner_id"],
+            actual = (row["board"], row["card_id"], row["owner_ref"], row["runner_id"],
                       row["driver"], row["executor"], str(row["claim_run_id"] or ""))
             if any(str(left) != str(right) for left, right in zip(actual, expected)):
                 return {"ok": False, "error": "execution-identity-conflict"}
@@ -162,10 +168,12 @@ def abandon(*, execution_id, board, card_id, owner, runner_id, driver, executor,
                 return {"ok": False, "error": "execution-not-active",
                         "state": str(row["state"] or "")}
             conn.execute(
-                "UPDATE runner_execution SET state=?,updated_at=? WHERE execution_id=?",
-                (state, now, str(execution_id)))
-        closed = conn.execute("SELECT * FROM runner_execution WHERE execution_id=?",
-                              (str(execution_id),)).fetchone()
+                "UPDATE runner_execution SET state=?,updated_at=? "
+                "WHERE execution_id=? AND owner_ref=?",
+                (state, now, str(execution_id), owner_key))
+        closed = conn.execute(
+            "SELECT * FROM runner_execution WHERE execution_id=? AND owner_ref=?",
+            (str(execution_id), owner_key)).fetchone()
     return {"ok": True, "execution": _row(closed)}
 
 
@@ -180,14 +188,15 @@ def acknowledge_terminal(board, card_id, owner, runner_id, claim_run_id):
     recovery evidence (Gateway handle and workspace).
     """
     now = _now()
+    owner_key = oc_store.owner_ref(owner)
     with _conn() as conn:
         with oc_store.txn(conn):
             row = conn.execute(
                 "SELECT execution_id,external_handle FROM runner_execution"
-                " WHERE board=? AND card_id=? AND owner=? AND runner_id=?"
+                " WHERE board=? AND card_id=? AND owner_ref=? AND runner_id=?"
                 " AND claim_run_id=? AND state='terminal'"
                 " ORDER BY updated_at DESC,rowid DESC LIMIT 1",
-                (board, card_id, owner, runner_id, str(claim_run_id or ""))).fetchone()
+                (board, card_id, owner_key, runner_id, str(claim_run_id or ""))).fetchone()
             if row is None:
                 return 0
             handle = _json(row["external_handle"], {})
@@ -196,9 +205,9 @@ def acknowledge_terminal(board, card_id, owner, runner_id, claim_run_id):
             handle.pop("terminal_outcome", None)
             cur = conn.execute(
                 "UPDATE runner_execution SET external_handle=?,updated_at=?"
-                " WHERE execution_id=?",
+                " WHERE execution_id=? AND owner_ref=?",
                 (json.dumps(handle, ensure_ascii=False, sort_keys=True), now,
-                 row["execution_id"]))
+                 row["execution_id"], owner_key))
     return int(cur.rowcount or 0)
 
 

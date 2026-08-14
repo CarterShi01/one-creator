@@ -12,7 +12,7 @@ import workitem_store
 class WorkItemRows:
     """Rows interface bridging oc.db:workitem table to InjectedStore contract."""
 
-    label = "storage://work.runtime-db#workitem"
+    label = "storage://oc.object-db#workitem"
 
     def __init__(self, store=None):
         self._store = store

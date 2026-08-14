@@ -74,6 +74,10 @@ def _conn():
         os.path.abspath(os.path.expanduser(override)) if override else None)
 
 
+def _owner_ref():
+    return oc_store.owner_ref()
+
+
 def _now():
     """ISO-8601 UTC, second precision — matching the shape of the record
 table's own timestamp column, so the two tables align by time easily."""
@@ -122,9 +126,9 @@ def append(board, card_id, kind, payload=None, run_id=None):
     board = _board(board)
     with _conn() as conn:
         cur = conn.execute(
-            "INSERT INTO run_event(board, card_id, kind, payload, run_id, created_at) "
-            "VALUES(?,?,?,?,?,?)",
-            (board, str(card_id), str(kind),
+            "INSERT INTO run_event(owner_ref,board,card_id,kind,payload,run_id,created_at) "
+            "VALUES(?,?,?,?,?,?,?)",
+            (_owner_ref(), board, str(card_id), str(kind),
              json.dumps(payload, ensure_ascii=False) if payload else None,
              (str(run_id) if run_id is not None else None), _now()))
         return int(cur.lastrowid)
@@ -155,8 +159,8 @@ def emit(board, card_id, kind, payload=None, by=None, crosses=None, suggest_role
     with _conn() as conn:
         if idempotency_key:
             for r in conn.execute(
-                    "SELECT id, payload FROM run_event WHERE board=? AND card_id=? "
-                    "ORDER BY id DESC", (board, str(card_id))).fetchall():
+                    "SELECT id,payload FROM run_event WHERE owner_ref=? AND board=? AND card_id=? "
+                    "ORDER BY id DESC", (_owner_ref(), board, str(card_id))).fetchall():
                 try:
                     old = json.loads(r["payload"]) if r["payload"] else {}
                 except Exception:  # noqa: BLE001
@@ -164,9 +168,10 @@ def emit(board, card_id, kind, payload=None, by=None, crosses=None, suggest_role
                 if (old or {}).get("idempotency_key") == idempotency_key:
                     return {"ok": True, "event_id": r["id"], "kind": kind, "dedup": True}
         cur = conn.execute(
-            "INSERT INTO run_event(board, card_id, kind, payload, run_id, created_at) "
-            "VALUES(?,?,?,?,?,?)",
-            (board, str(card_id), str(kind), json.dumps(pl, ensure_ascii=False) if pl else None,
+            "INSERT INTO run_event(owner_ref,board,card_id,kind,payload,run_id,created_at) "
+            "VALUES(?,?,?,?,?,?,?)",
+            (_owner_ref(), board, str(card_id), str(kind),
+             json.dumps(pl, ensure_ascii=False) if pl else None,
              (str(run_id) if run_id is not None else None), _now()))
         eid = int(cur.lastrowid)
     return {"ok": True, "event_id": eid, "kind": kind, "run_id": run_id}
@@ -199,8 +204,9 @@ absent. Run-scoped — only recognizes this run's own signal."""
     board = _board(board)
     with _conn() as conn:
         rows = conn.execute(
-            "SELECT payload FROM run_event WHERE board=? AND card_id=? AND kind='signal' "
-            "ORDER BY id DESC", (board, str(card_id))).fetchall()
+            "SELECT payload FROM run_event WHERE owner_ref=? AND board=? AND card_id=? "
+            "AND kind='signal' ORDER BY id DESC",
+            (_owner_ref(), board, str(card_id))).fetchall()
     for r in rows:
         try:
             pl = json.loads(r["payload"]) if r["payload"] else None
@@ -229,8 +235,8 @@ def events_since(board, since_id=0, limit=500, kinds=None):
     with _conn() as conn:
         rows = conn.execute(
             "SELECT id, card_id, kind, payload, created_at FROM run_event "
-            "WHERE board=? AND id > ? ORDER BY id ASC LIMIT ?",
-            (board, int(since_id), int(limit))).fetchall()
+            "WHERE owner_ref=? AND board=? AND id > ? ORDER BY id ASC LIMIT ?",
+            (_owner_ref(), board, int(since_id), int(limit))).fetchall()
     return [_row(r) for r in rows if not kinds or r["kind"] in kinds]
 
 
@@ -240,8 +246,9 @@ def events_after(board, since, limit=500, kinds=None):
     with _conn() as conn:
         rows = conn.execute(
             "SELECT id, card_id, kind, payload, created_at FROM run_event "
-            "WHERE board=? AND created_at > ? ORDER BY created_at ASC, id ASC LIMIT ?",
-            (board, str(since or ""), int(limit))).fetchall()
+            "WHERE owner_ref=? AND board=? AND created_at > ? "
+            "ORDER BY created_at ASC,id ASC LIMIT ?",
+            (_owner_ref(), board, str(since or ""), int(limit))).fetchall()
     return [_row(r) for r in rows if not kinds or r["kind"] in kinds]
 
 
@@ -252,8 +259,8 @@ None if absent."""
     with _conn() as conn:
         r = conn.execute(
             "SELECT id, card_id, kind, payload, created_at, run_id FROM run_event "
-            "WHERE board=? AND card_id=? ORDER BY id DESC LIMIT 1",
-            (board, str(card_id))).fetchone()
+            "WHERE owner_ref=? AND board=? AND card_id=? ORDER BY id DESC LIMIT 1",
+            (_owner_ref(), board, str(card_id))).fetchone()
     if r is None:
         return None
     out = _row(r)
@@ -278,8 +285,8 @@ def latest_events(board, card_ids):
         rows = conn.execute(
             "SELECT e.id, e.card_id, e.kind, e.payload, e.created_at FROM run_event e "
             "JOIN (SELECT card_id, MAX(id) AS id FROM run_event "
-            "      WHERE board=? AND card_id IN (%s) GROUP BY card_id) latest "
-            "ON latest.id = e.id" % marks, (board, *ids)).fetchall()
+            "      WHERE owner_ref=? AND board=? AND card_id IN (%s) GROUP BY card_id) latest "
+            "ON latest.id = e.id" % marks, (_owner_ref(), board, *ids)).fetchall()
     return {r["card_id"]: _row(r) for r in rows}
 
 
@@ -298,8 +305,8 @@ def latest_signals(board, card_ids):
     with _conn() as conn:
         rows = conn.execute(
             "SELECT id, card_id, kind, payload, created_at FROM run_event "
-            "WHERE board=? AND kind='signal' AND card_id IN (%s) ORDER BY id DESC" % marks,
-            (board, *ids)).fetchall()
+            "WHERE owner_ref=? AND board=? AND kind='signal' AND card_id IN (%s) "
+            "ORDER BY id DESC" % marks, (_owner_ref(), board, *ids)).fetchall()
     out = {}
     for row in rows:
         card_id = str(row["card_id"])
@@ -328,11 +335,12 @@ def board_activity(board):
     board = _board(board)
     with _conn() as conn:
         row = conn.execute(
-            "SELECT MAX(created_at) AS last_move, COUNT(*) AS n FROM run_event WHERE board=?",
-            (board,)).fetchone()
+            "SELECT MAX(created_at) AS last_move,COUNT(*) AS n FROM run_event "
+            "WHERE owner_ref=? AND board=?", (_owner_ref(), board)).fetchone()
         oldest = conn.execute(
             "SELECT MIN(created_at) AS oldest FROM run_event "
-            "WHERE board=? AND kind='blocked'", (board,)).fetchone()
+            "WHERE owner_ref=? AND board=? AND kind='blocked'",
+            (_owner_ref(), board)).fetchone()
     return {"board": board,
             "last_move_at": (row["last_move"] if row else None),
             "oldest_blocked_at": (oldest["oldest"] if oldest else None),
@@ -356,8 +364,8 @@ def blocked_since(board, card_ids):
     with _conn() as conn:
         rows = conn.execute(
             "SELECT card_id, MIN(created_at) AS at FROM run_event "
-            "WHERE board=? AND kind='blocked' AND card_id IN (%s) GROUP BY card_id" % marks,
-            (board, *ids)).fetchall()
+            "WHERE owner_ref=? AND board=? AND kind='blocked' AND card_id IN (%s) "
+            "GROUP BY card_id" % marks, (_owner_ref(), board, *ids)).fetchall()
     return {r["card_id"]: r["at"] for r in rows}
 
 
@@ -384,8 +392,8 @@ def closed_runs(board, limit=2000):
     with _conn() as conn:
         rows = conn.execute(
             "SELECT id, card_id, kind, run_id, created_at, payload FROM run_event "
-            "WHERE board=? AND kind IN ('done','fail') "
-            "ORDER BY id DESC LIMIT ?", (board, maximum)).fetchall()
+            "WHERE owner_ref=? AND board=? AND kind IN ('done','fail') "
+            "ORDER BY id DESC LIMIT ?", (_owner_ref(), board, maximum)).fetchall()
     out = []
     for r in reversed(rows):
         try:

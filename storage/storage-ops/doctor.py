@@ -77,17 +77,18 @@ def _git_health(root: Path, max_age_seconds: int) -> dict:
 
 
 def _database_health(catalog: StorageCatalog) -> dict:
-    root = catalog.collection_path("work.runtime-db", purpose="admin")
+    """Audit retired principal DBs as recovery evidence, never live authority."""
+    root = catalog.collection_path("recovery.legacy-runtime-db", purpose="recovery")
     rows = {}
     errors = []
     if not root.is_dir():
         return {"ok": False, "principals": rows,
-                "errors": ["tenant database collection is missing"]}
+                "errors": ["legacy runtime recovery collection is missing"]}
     for entry in sorted(root.iterdir(), key=lambda path: path.name):
         try:
             principal = validate_scope_value("principal", entry.name)
-            expected = catalog.location("work.runtime-db", principal=principal,
-                                        purpose="admin").path
+            expected = catalog.location("recovery.legacy-runtime-db", principal=principal,
+                                        purpose="recovery").path
         except Exception as exc:
             errors.append("invalid tenant database entry %s: %s" % (entry.name, exc))
             continue
@@ -106,7 +107,7 @@ def _database_health(catalog: StorageCatalog) -> dict:
         if integrity != "ok":
             errors.append("tenant database integrity failed for %s: %s" % (principal, integrity))
     if not rows:
-        errors.append("no tenant database found")
+        errors.append("no legacy runtime recovery database found")
     return {"ok": not errors, "principals": rows, "errors": errors}
 
 

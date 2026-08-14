@@ -38,9 +38,13 @@ def main():
 
     with tempfile.TemporaryDirectory(prefix="oc-storage-layout-") as tmp:
         catalog = StorageCatalog(storage_root=tmp)
-        a = catalog.location("work.runtime-db", principal="carter")
-        b = catalog.location("work.runtime-db", principal="tseme")
-        check("不同 principal 的 DB 地址不同", a.path != b.path)
+        rejects("普通运行逻辑不能读退役 principal DB",
+                lambda: catalog.location("recovery.legacy-runtime-db", principal="carter"))
+        a = catalog.location("recovery.legacy-runtime-db", principal="carter",
+                             purpose="recovery")
+        b = catalog.location("recovery.legacy-runtime-db", principal="tseme",
+                             purpose="recovery")
+        check("恢复工具仍可区分不同 principal 的旧 DB", a.path != b.path)
         da = catalog.location("desk.files", principal="carter")
         db = catalog.location("desk.files", principal="tseme")
         check("不同 principal 的 Desk 地址不同", da.path != db.path)

@@ -97,15 +97,10 @@ def _conn():
 
 
 def _root():
-    """Compatibility shim for `selftest_store_scope` (multi-tenancy
-    partition verification).
+    """Compatibility shim for isolated tests.
 
-    records no longer has its own dedicated subdirectory -- the source
-    of truth now lives in the same `oc.db` shared with
-    workitem/session/lease, and its "root" is that database file itself.
-    Switching roots per principal is handled entirely by
-    `oc_store.db_path()`; this function **no longer resolves the home
-    directory itself** (that responsibility was handed off earlier).
+    Production returns the single central database path; tenant isolation is
+    an `owner_ref` row predicate, never a caller-selected physical root.
     """
     return _db() or oc_store.db_path()
 
@@ -204,6 +199,10 @@ def _caller():
         return ""
 
 
+def _owner_ref():
+    return oc_store.owner_ref(_caller())
+
+
 def append(receipt_id, type, timestamp, actor, target_refs, outcome,
            evidence_refs, memory_ref=None):
     """Idempotently append one metadata-only receipt.
@@ -211,8 +210,8 @@ def append(receipt_id, type, timestamp, actor, target_refs, outcome,
     Reusing an id with identical data is a no-op. Reusing it with different data
     is rejected so retries cannot silently rewrite history.
 
-    This also writes an `owner` column, **determined by caller
-      identity, never by an argument**. `actor` and `owner` are not the
+    This also writes an `owner_ref` column, **determined by caller
+      identity, never by an argument**. `actor` and `owner_ref` are not the
       same thing: the former is "who did this" (which might be
       `agent://cto`), the latter is "who this record belongs to" (always
       a principal). Conflating them would leave a receipt for "an agent
@@ -225,18 +224,21 @@ def append(receipt_id, type, timestamp, actor, target_refs, outcome,
     with _conn() as conn:
         with oc_store.txn(conn):
             existing = conn.execute(
-                "SELECT doc FROM record WHERE id=?", (record["receipt_id"],)).fetchone()
+                "SELECT doc,owner_ref FROM record WHERE id=?",
+                (record["receipt_id"],)).fetchone()
             if existing is not None:
+                if str(existing["owner_ref"]) != _owner_ref():
+                    raise Rejected("receipt_id already exists for another owner")
                 current = json.loads(existing["doc"])
                 if current != record:
                     raise Rejected("receipt_id already exists with different data")
                 return {"ok": True, "deduped": True, "record": current,
                         "ref": f"records://{record['receipt_id']}"}
             conn.execute(
-                "INSERT INTO record(id, at, kind, actor, target_ref, outcome, owner, doc)"
-                " VALUES (?,?,?,?,?,?,?,?)",
-                (record["receipt_id"], record["timestamp"], record["type"], record["actor"],
-                 targets[0] if targets else None, record["outcome"], _caller(), encoded))
+                "INSERT INTO record(id,owner_ref,at,kind,target_ref,outcome,doc)"
+                " VALUES (?,?,?,?,?,?,?)",
+                (record["receipt_id"], _owner_ref(), record["timestamp"], record["type"],
+                 targets[0] if targets else None, record["outcome"], encoded))
     return {"ok": True, "deduped": False, "record": record,
             "ref": f"records://{record['receipt_id']}"}
 
@@ -307,14 +309,10 @@ def _source_receipt_segment(source):
 
 def _existing_record(receipt_id):
     with _conn() as conn:
-        row = conn.execute("SELECT id, doc, owner FROM record WHERE id=?",
-                           (receipt_id,)).fetchone()
+        row = conn.execute("SELECT id,doc FROM record WHERE id=? AND owner_ref=?",
+                           (receipt_id, _owner_ref())).fetchone()
     if row is None:
         return None
-    who = _caller()
-    owner = row["owner"] if "owner" in row.keys() else ""
-    if owner not in ("", who):
-        raise Rejected("confirmation_id already exists for another owner")
     return _decode_row(row)
 
 
@@ -404,17 +402,10 @@ def list_(limit=200):
     This function previously **did not filter at all**, while
     `records_api`'s gate was `is_orchestrator()` -- so with no ownership
     anywhere in the stack, any authenticated user could read every
-    user's receipts. It's now narrowed by `owner`:
-
-      - With an identity -> only that principal's own receipts **plus
-        the unowned legacy rows** (`owner=''`). Not hiding legacy rows
-        is deliberate: rows written before ownership existed genuinely
-        have no owner, and hiding them would be a **silent loss of
-        history** -- seeing one extra old receipt you happened to be
-        involved in is far less dangerous than an audit ledger suddenly
-        losing half its rows.
-      - **Anonymous (no resolvable principal) -> only unowned rows**,
-        never any row that has an owner.
+    user's receipts. P13 fresh-cut ended that compatibility behavior:
+    central rows always carry one canonical `owner_ref`, and every read
+    returns exactly that caller's rows. An anonymous caller is an explicit
+    `principal://anonymous` scope, never a wildcard or founder fallback.
     """
     try:
         maximum = int(limit)
@@ -422,9 +413,8 @@ def list_(limit=200):
         raise Rejected("limit must be an integer") from exc
     if maximum < 1 or maximum > 500:
         raise Rejected("limit must be between 1 and 500")
-    who = _caller()
-    where = "WHERE owner = '' OR owner = ?" if who else "WHERE owner = ''"
-    params = (who,) if who else ()
+    where = "WHERE owner_ref = ?"
+    params = (_owner_ref(),)
     with _conn() as conn:
         rows = conn.execute(
             "SELECT id, doc FROM record %s ORDER BY seq DESC LIMIT ?" % where,

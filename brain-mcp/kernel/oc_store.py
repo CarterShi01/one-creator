@@ -1,8 +1,8 @@
-"""brain-mcp · native/store/oc_store —— 运行期真相源的 SQLite 底座(ADR 0097)。
+"""brain-mcp · native/store/oc_store —— 中央运行态兼容门面。
 
-**全 OC 唯一一处打开 `oc.db` 的地方。** 其余模块一律 `import oc_store` → `oc_store.connect()`,
-不自己拼路径、不自己设 PRAGMA。物理位置由 Storage `work.runtime-db`
-解析，事务语义只在此收口。
+运行态模块一律 `import oc_store` → `oc_store.connect()`；生产连接委托
+`object_store` 打开 Storage `oc.object-db`，不自己拼路径、不形成第二套 migration。
+本文件内的旧 schema 只保留给显式隔离测试与历史导出工具。
 
 ## 边界(别混)
 
@@ -29,13 +29,14 @@ import sys
 import threading
 
 import storage_port
+import object_store
 
 _HERE = os.path.dirname(os.path.abspath(__file__))
 if _HERE not in sys.path:
     sys.path.insert(0, _HERE)
 
 DB_FILENAME = "oc.db"
-SCHEMA_VERSION = 4
+SCHEMA_VERSION = 5
 
 # 路径 → 已建表。与上游 `kanban_db._INITIALIZED_PATHS` 同款:建表是幂等的,
 # 但每次连接都跑一遍 `executescript` 要 ~6 ms,而它只在进程首次碰这个库时有意义。
@@ -88,23 +89,26 @@ CREATE TABLE IF NOT EXISTS record (
   target_ref TEXT,
   outcome    TEXT,
   owner      TEXT NOT NULL DEFAULT '',
+  owner_ref  TEXT NOT NULL DEFAULT 'principal://founder',
   doc        TEXT NOT NULL
 );
 CREATE INDEX IF NOT EXISTS ix_rec_at    ON record(at DESC);
 CREATE INDEX IF NOT EXISTS ix_rec_owner ON record(owner, seq DESC);
+CREATE INDEX IF NOT EXISTS ix_rec_owner_ref ON record(owner_ref, seq DESC);
 
 -- ⚠️ acquired_at/expires_at 是 **REAL**(epoch 秒),不是 TEXT —— 与旧 JSON 实现的
 --    `{"ts": time.time(), ...}` 同一个类型。曾经错声明成 TEXT,SQLite 的列类型亲和性
 --    会把插入的浮点数**静默转成字符串**,读回来再做算术直接抛 TypeError
 --    (被 `split_and_acquire` 的 fail-closed 兜底吞掉,表现成"莫名其妙一张都不派")。
 CREATE TABLE IF NOT EXISTS work_lease (
+  owner_ref   TEXT NOT NULL DEFAULT 'principal://founder',
   board       TEXT NOT NULL,
   card_id     TEXT NOT NULL,
   holder      TEXT,
   run_id      TEXT,
   acquired_at REAL,
   expires_at  REAL,
-  PRIMARY KEY (board, card_id)
+  PRIMARY KEY (owner_ref, board, card_id)
 );
 CREATE INDEX IF NOT EXISTS ix_lease_expiry ON work_lease(expires_at);
 
@@ -114,6 +118,7 @@ CREATE INDEX IF NOT EXISTS ix_lease_expiry ON work_lease(expires_at);
 CREATE TABLE IF NOT EXISTS session (
   id         TEXT PRIMARY KEY,
   owner      TEXT NOT NULL DEFAULT '',
+  owner_ref  TEXT NOT NULL DEFAULT 'principal://founder',
   created_at TEXT NOT NULL DEFAULT '',
   updated_at TEXT NOT NULL,
   doc        TEXT NOT NULL
@@ -138,6 +143,7 @@ CREATE INDEX IF NOT EXISTS ix_session_updated ON session(updated_at DESC);
 -- (本表 append-only、不删行,但游标契约不该押在"我们永远不删"这条纪律上。)
 CREATE TABLE IF NOT EXISTS run_event (
   id         INTEGER PRIMARY KEY AUTOINCREMENT,
+  owner_ref  TEXT NOT NULL DEFAULT 'principal://founder',
   board      TEXT NOT NULL,
   card_id    TEXT NOT NULL,
   kind       TEXT NOT NULL,
@@ -157,6 +163,7 @@ CREATE TABLE IF NOT EXISTS runner_execution (
   board             TEXT NOT NULL,
   card_id           TEXT NOT NULL,
   owner             TEXT NOT NULL DEFAULT '',
+  owner_ref         TEXT NOT NULL DEFAULT 'principal://founder',
   runner_id         TEXT NOT NULL,
   driver            TEXT NOT NULL,
   executor          TEXT NOT NULL,
@@ -168,6 +175,7 @@ CREATE TABLE IF NOT EXISTS runner_execution (
   pending_answer    TEXT,
   attempt_no        INTEGER NOT NULL DEFAULT 1,
   started_at        TEXT NOT NULL,
+  doc               TEXT NOT NULL DEFAULT '{}',
   updated_at        TEXT NOT NULL
 );
 CREATE INDEX IF NOT EXISTS ix_runner_exec_card
@@ -180,7 +188,8 @@ CREATE INDEX IF NOT EXISTS ix_runner_exec_node
 -- only execution authority.  The kick table is merely an invalidation sequence
 -- used to shorten idle polling and is intentionally safe to lose.
 CREATE TABLE IF NOT EXISTS runner_node (
-  owner          TEXT NOT NULL,
+  owner          TEXT NOT NULL DEFAULT '',
+  owner_ref      TEXT NOT NULL DEFAULT 'principal://founder',
   runner_id      TEXT NOT NULL,
   driver         TEXT NOT NULL DEFAULT '',
   executor       TEXT NOT NULL DEFAULT '',
@@ -191,19 +200,21 @@ CREATE TABLE IF NOT EXISTS runner_node (
   health         TEXT NOT NULL DEFAULT 'unknown',
   renew_errors   INTEGER NOT NULL DEFAULT 0,
   last_error     TEXT NOT NULL DEFAULT '',
+  doc            TEXT NOT NULL DEFAULT '{}',
   last_seen      REAL NOT NULL,
   updated_at     TEXT NOT NULL,
-  PRIMARY KEY (owner, runner_id)
+  PRIMARY KEY (owner_ref, runner_id)
 );
 CREATE INDEX IF NOT EXISTS ix_runner_node_seen
   ON runner_node(owner, last_seen DESC);
 
 CREATE TABLE IF NOT EXISTS runner_kick (
-  owner       TEXT NOT NULL,
+  owner       TEXT NOT NULL DEFAULT '',
+  owner_ref   TEXT NOT NULL DEFAULT 'principal://founder',
   project     TEXT NOT NULL,
   seq         INTEGER NOT NULL DEFAULT 0,
   updated_at  TEXT NOT NULL,
-  PRIMARY KEY (owner, project)
+  PRIMARY KEY (owner_ref, project)
 );
 
 -- 导出簿记:脏行识别的唯一依据(设计 §7.2)。
@@ -220,14 +231,18 @@ CREATE TABLE IF NOT EXISTS export_state (
 
 
 def db_path(principal=None):
-    """Resolve the sole runtime DB; ``OC_DB_PATH`` remains a test pin."""
+    """Resolve the central object DB; ``OC_DB_PATH`` remains a test pin."""
     pinned = os.environ.get("OC_DB_PATH")
     if pinned:
         return os.path.abspath(os.path.expanduser(pinned))
-    if not storage_port.configured():
-        raise RuntimeError(
-            "Storage port is not configured; set OC_DB_PATH only for an isolated test")
-    return storage_port.location("work.runtime-db", principal=storage_port.principal(principal))
+    return object_store.db_path()
+
+
+def owner_ref(value=None):
+    """Canonical owner key shared by every row in the central authority."""
+    raw = storage_port.principal() if value is None else value
+    text = str(raw or "anonymous").strip().lower()
+    return text if text.startswith("principal://") else "principal://%s" % text
 
 
 def _apply_pragmas(conn):
@@ -241,7 +256,13 @@ def _apply_pragmas(conn):
 
 def connect(path=None, principal=None):
     """打开(必要时建表)`oc.db`。调用方负责 close —— 一般用 `connect_closing()`。"""
-    target = path or db_path(principal)
+    pinned = os.environ.get("OC_DB_PATH")
+    # Production always shares object_store's one migration/connection path.
+    # An explicit path is a compatibility fixture for legacy store selftests
+    # and offline export tooling; it must never influence normal resolution.
+    if path is None and not pinned:
+        return object_store.connect()
+    target = path or os.path.abspath(os.path.expanduser(pinned))
     directory = os.path.dirname(target)
     if directory:
         os.makedirs(directory, exist_ok=True)
@@ -315,6 +336,30 @@ def migrate(conn):
         if "owner" not in columns:
             conn.execute("ALTER TABLE record ADD COLUMN owner TEXT NOT NULL DEFAULT ''")
         conn.execute("CREATE INDEX IF NOT EXISTS ix_rec_owner ON record(owner, seq DESC)")
+    if current < 5:
+        additions = {
+            "record": (("owner_ref", "TEXT NOT NULL DEFAULT 'principal://founder'"),),
+            "work_lease": (("owner_ref", "TEXT NOT NULL DEFAULT 'principal://founder'"),),
+            "session": (("owner_ref", "TEXT NOT NULL DEFAULT 'principal://founder'"),),
+            "run_event": (("owner_ref", "TEXT NOT NULL DEFAULT 'principal://founder'"),),
+            "runner_execution": (
+                ("owner_ref", "TEXT NOT NULL DEFAULT 'principal://founder'"),
+                ("doc", "TEXT NOT NULL DEFAULT '{}'"),
+            ),
+            "runner_node": (
+                ("owner_ref", "TEXT NOT NULL DEFAULT 'principal://founder'"),
+                ("doc", "TEXT NOT NULL DEFAULT '{}'"),
+            ),
+            "runner_kick": (("owner_ref", "TEXT NOT NULL DEFAULT 'principal://founder'"),),
+        }
+        for table, columns in additions.items():
+            present = {row[1] for row in conn.execute("PRAGMA table_info(%s)" % table)}
+            for name, declaration in columns:
+                if name not in present:
+                    conn.execute("ALTER TABLE %s ADD COLUMN %s %s" %
+                                 (table, name, declaration))
+        conn.execute("CREATE INDEX IF NOT EXISTS ix_rec_owner_ref "
+                     "ON record(owner_ref, seq DESC)")
     # v3/v4 are additive; SCHEMA_SQL creates runner_execution/runner_node/kick
     # for both fresh and existing databases before user_version advances.
     if current < SCHEMA_VERSION:

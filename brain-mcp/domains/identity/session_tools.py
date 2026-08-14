@@ -33,8 +33,8 @@ honestly marked expired -- **never faked from elsewhere**.
 
 ## Where it lives, and the backup boundary
 
-The session index is written per-principal into Storage's
-`work.runtime-db`, in the `session` table -- it never enters the
+The session index is written into the central Storage `oc.object-db`
+`session` table with an explicit `owner_ref` predicate -- it never enters the
 Hermes Provider Home, and never enters the OC Memory ingestion
 surface. Question text is unreviewed free-form input; only
 conclusions that pass through the promotion gate are allowed into
@@ -87,10 +87,8 @@ def _conn():
 
 
 def _root():
-    """Compatibility shim for `selftest_store_scope`: the session table is
-    partitioned by principal via `oc_store.db_path()`; this function no
-    longer resolves that itself -- the same discipline as
-    `records_tools._root()`."""
+    """Compatibility shim for isolated tests; production returns the one
+    central object DB and row ownership remains explicit in SQL."""
     return _db() or oc_store.db_path()
 
 
@@ -152,9 +150,10 @@ def create(owner, runtime="panel", anchor=None):
         session["anchor"] = checked
     with _conn() as conn:
         with oc_store.txn(conn):
+            owner_key = oc_store.owner_ref(owner)
             conn.execute(
-                "INSERT INTO session(id, owner, created_at, updated_at, doc) VALUES (?,?,?,?,?)",
-                (session["id"], str(owner or ""), at, at,
+                "INSERT INTO session(id,owner_ref,created_at,updated_at,doc) VALUES (?,?,?,?,?)",
+                (session["id"], owner_key, at, at,
                  json.dumps(session, ensure_ascii=False)))
             # Caps are enforced per owner: even the private domain
             # doesn't allow an unbounded store. Evicts the oldest
@@ -163,17 +162,17 @@ def create(owner, runtime="panel", anchor=None):
             # as the old implementation's "insert(0, ...) then trim the
             # tail."
             conn.execute(
-                "DELETE FROM session WHERE owner=? AND id NOT IN ("
-                "  SELECT id FROM session WHERE owner=? ORDER BY created_at DESC, id DESC LIMIT ?)",
-                (str(owner or ""), str(owner or ""), MAX_SESSIONS_PER_OWNER))
+                "DELETE FROM session WHERE owner_ref=? AND id NOT IN ("
+                "  SELECT id FROM session WHERE owner_ref=? ORDER BY created_at DESC,id DESC LIMIT ?)",
+                (owner_key, owner_key, MAX_SESSIONS_PER_OWNER))
     return {"ok": True, "session": _public(session)}
 
 
 def list_(owner):
     with _conn() as conn:
         rows = conn.execute(
-            "SELECT doc FROM session WHERE owner=? ORDER BY updated_at DESC",
-            (str(owner or ""),)).fetchall()
+            "SELECT doc FROM session WHERE owner_ref=? ORDER BY updated_at DESC",
+            (oc_store.owner_ref(owner),)).fetchall()
     return {"ok": True, "sessions": [_ref(json.loads(row["doc"])) for row in rows]}
 
 
@@ -199,8 +198,8 @@ def grouped(owner):
 def get(owner, session_id):
     with _conn() as conn:
         row = conn.execute(
-            "SELECT doc FROM session WHERE id=? AND owner=?",
-            (str(session_id or ""), str(owner or ""))).fetchone()
+            "SELECT doc FROM session WHERE id=? AND owner_ref=?",
+            (str(session_id or ""), oc_store.owner_ref(owner))).fetchone()
     if row is None:
         # a nonexistent session and one that isn't yours return the **exact same** not_found -- never leaking "this session exists but isn't yours."
         return {"ok": False, "error": "not_found"}
@@ -214,8 +213,8 @@ def append_turn(owner, session_id, question, run_id, flow_id=None):
     with _conn() as conn:
         with oc_store.txn(conn):
             row = conn.execute(
-                "SELECT doc FROM session WHERE id=? AND owner=?",
-                (str(session_id or ""), str(owner or ""))).fetchone()
+                "SELECT doc FROM session WHERE id=? AND owner_ref=?",
+                (str(session_id or ""), oc_store.owner_ref(owner))).fetchone()
             if row is None:
                 return {"ok": False, "error": "not_found"}
             item = json.loads(row["doc"])
@@ -235,8 +234,9 @@ def append_turn(owner, session_id, question, run_id, flow_id=None):
             if flow_id and flow_id not in item.get("flow_ids", []):
                 item["flow_ids"] = list(item.get("flow_ids") or []) + [str(flow_id)]
             conn.execute(
-                "UPDATE session SET updated_at=?, doc=? WHERE id=? AND owner=?",
-                (at, json.dumps(item, ensure_ascii=False), str(session_id or ""), str(owner or "")))
+                "UPDATE session SET updated_at=?,doc=? WHERE id=? AND owner_ref=?",
+                (at, json.dumps(item, ensure_ascii=False), str(session_id or ""),
+                 oc_store.owner_ref(owner)))
     return {"ok": True, "session": _public(item)}
 
 
@@ -244,8 +244,8 @@ def remove(owner, session_id):
     with _conn() as conn:
         with oc_store.txn(conn):
             removed = conn.execute(
-                "DELETE FROM session WHERE id=? AND owner=?",
-                (str(session_id or ""), str(owner or ""))).rowcount
+                "DELETE FROM session WHERE id=? AND owner_ref=?",
+                (str(session_id or ""), oc_store.owner_ref(owner))).rowcount
     if not removed:
         return {"ok": False, "error": "not_found"}
     return {"ok": True}

@@ -48,6 +48,8 @@ _REF = re.compile(
         ["']([^"'/]+)["']""",
     re.VERBOSE,
 )
+_DOMAIN_REF = re.compile(
+    r"_domain_module\(\s*[\"'][^\"']+[\"']\s*,\s*[\"']([^\"'/]+)[\"']")
 
 _results = []
 
@@ -70,6 +72,9 @@ def code_refs():
                 with open(p, encoding="utf-8") as f:
                     src = f.read()
                 for m in _REF.finditer(src):
+                    rel = os.path.relpath(p, REPO).replace(os.sep, "/")
+                    out.setdefault(m.group(1), set()).add(rel)
+                for m in _DOMAIN_REF.finditer(src):
                     rel = os.path.relpath(p, REPO).replace(os.sep, "/")
                     out.setdefault(m.group(1), set()).add(rel)
     return out

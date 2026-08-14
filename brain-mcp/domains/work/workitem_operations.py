@@ -41,7 +41,7 @@ def _takeover(board, card_id, actor):
     **Silently skipped** when the lease layer is unavailable: an
     administrative cancellation is a Brain-side closing action, and it
     shouldn't lose its cancellation semantics just because a
-    `work.runtime-db` lease helper call failed.
+    central `oc.object-db` lease helper call failed.
     """
     try:
         import work_lease as LEASE                              # noqa: PLC0415

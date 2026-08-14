@@ -166,9 +166,10 @@ def main():
     with S.connect_closing(os.environ["OC_RECORDS_DB"]) as conn:
         with S.txn(conn):
             conn.execute(
-                "INSERT INTO record(id, at, kind, actor, target_ref, outcome, doc)"
-                " VALUES (?,?,?,?,?,?,?)",
-                ("partial", "2026-07-28T10:05:00+08:00", "change", "cockpit",
+                "INSERT INTO record(id,owner_ref,at,kind,actor,target_ref,outcome,doc)"
+                " VALUES (?,?,?,?,?,?,?,?)",
+                ("partial", "principal://anonymous", "2026-07-28T10:05:00+08:00",
+                 "change", "cockpit",
                  "goal://north-star", "applied", json.dumps({"receipt_id": "partial"})))
     try:
         R.list_()
@@ -213,12 +214,12 @@ def main():
     check("count 也按可见范围算(不泄漏别人的条数)",
           as_("alice", R.list_)["count"] == len(alice_ids))
 
-    # Legacy rows (owner='') are visible to everyone -- intentional: hiding
-    # them would be equivalent to silently losing history.
+    # The P13 fresh cut deliberately ends legacy unowned reads. A stale
+    # compatibility owner column must never bypass the central owner_ref gate.
     with S.connect_closing(os.environ["OC_RECORDS_DB"]) as conn:
         with S.txn(conn):
             conn.execute(
-                "INSERT INTO record(id, at, kind, actor, target_ref, outcome, owner, doc)"
+                "INSERT INTO record(id,at,kind,actor,target_ref,outcome,owner,doc)"
                 " VALUES (?,?,?,?,?,?,?,?)",
                 ("legacy-1", "2026-08-07T09:00:00+08:00", "change", "cockpit",
                  "goal://legacy", "applied", "",
@@ -227,8 +228,8 @@ def main():
                              "target_refs": ["goal://legacy"], "outcome": "applied",
                              "evidence_refs": ["intent://legacy"]}, ensure_ascii=False,
                             separators=(",", ":"), sort_keys=True)))
-    check("未归属的存量对所有人可见(藏起来 = 静默丢历史)",
-          "legacy-1" in {r["receipt_id"] for r in as_("bob", R.list_)["records"]})
+    check("旧 owner 空值不能绕过中央 owner_ref 作用域",
+          "legacy-1" not in {r["receipt_id"] for r in as_("bob", R.list_)["records"]})
 
     passed = sum(checks)
     print(f"records selftest: {passed} 过 · {len(checks) - passed} 败")

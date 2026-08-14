@@ -47,7 +47,7 @@ def main():
               waiting)
         check("人工答复按 request_id 挂到 checkpoint",
               E.resolve_pending("p/wi", "t1", "ap_1", {
-                  "kind": "permission", "option_kind": "allow_once"}) == 1)
+                  "kind": "permission", "option_kind": "allow_once"}, owner="u1") == 1)
         answered = E.latest("p/wi", "t1", "u1")
         check("重启后可读取 durable pending answer",
               answered["pending_answer"]["option_kind"] == "allow_once", answered)

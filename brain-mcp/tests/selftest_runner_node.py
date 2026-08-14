@@ -42,10 +42,11 @@ check("节点投影保留槽位/续租健康且不串 owner",
       len(nodes) == 1 and nodes[0]["capacity"] == 2 and nodes[0]["active"] == 0
       and nodes[0]["renew_errors"] == 2 and R.list_nodes("bob") == [])
 with oc_store.connect_closing() as conn:
-    conn.execute("UPDATE runner_node SET last_seen=? WHERE owner='alice' AND runner_id='node-1'",
+    conn.execute("UPDATE runner_node SET last_seen=? "
+                 "WHERE owner_ref='principal://alice' AND runner_id='node-1'",
                  (time.time() - 1000,))
 check("陈旧心跳只投影 offline，不删除节点也不改任务", R.list_nodes("alice")[0]["online"] is False)
-check("schema v4 含 runner_node/kick", oc_store.SCHEMA_VERSION == 4)
+check("schema v5 含中央 owner_ref runner_node/kick", oc_store.SCHEMA_VERSION == 5)
 
 print("\n== %d/%d checks passed ==" % (sum(checks), len(checks)))
 raise SystemExit(0 if all(checks) else 1)

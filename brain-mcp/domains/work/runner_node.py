@@ -25,14 +25,14 @@ def _bounded_projects(projects):
     return sorted({str(item).strip() for item in (projects or []) if str(item).strip()})[:100]
 
 
-def _kick_map(conn, owner, projects):
+def _kick_map(conn, owner_ref, projects):
     names = _bounded_projects(projects)
     if not names:
         return {}
     marks = ",".join("?" for _ in names)
     rows = conn.execute(
-        "SELECT project,seq FROM runner_kick WHERE owner=? AND project IN (%s)" % marks,
-        [owner, *names]).fetchall()
+        "SELECT project,seq FROM runner_kick WHERE owner_ref=? AND project IN (%s)" % marks,
+        [owner_ref, *names]).fetchall()
     found = {str(row["project"]): int(row["seq"] or 0) for row in rows}
     return {name: found.get(name, 0) for name in names}
 
@@ -47,31 +47,33 @@ def heartbeat(*, owner, runner_id, driver="", executor="", hand_ref="", projects
     state = str(health or "unknown").strip().lower()
     if state not in {"ok", "degraded", "blocked", "unknown"}:
         state = "unknown"
+    owner_key = oc_store.owner_ref(owner)
     with oc_store.connect_closing(principal=owner) as conn:
         with oc_store.txn(conn):
             conn.execute(
-                "INSERT INTO runner_node(owner,runner_id,driver,executor,hand_ref,projects,"
-                "capacity,active,health,renew_errors,last_error,last_seen,updated_at)"
-                " VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?)"
-                " ON CONFLICT(owner,runner_id) DO UPDATE SET driver=excluded.driver,"
+                "INSERT INTO runner_node(owner_ref,runner_id,driver,executor,hand_ref,projects,"
+                "capacity,active,health,renew_errors,last_error,doc,last_seen,updated_at)"
+                " VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?)"
+                " ON CONFLICT(owner_ref,runner_id) DO UPDATE SET driver=excluded.driver,"
                 "executor=excluded.executor,hand_ref=excluded.hand_ref,projects=excluded.projects,"
                 "capacity=excluded.capacity,active=excluded.active,health=excluded.health,"
                 "renew_errors=excluded.renew_errors,last_error=excluded.last_error,"
                 "last_seen=excluded.last_seen,updated_at=excluded.updated_at",
-                (owner, runner_id, str(driver or ""), str(executor or ""), str(hand_ref or ""),
+                (owner_key, runner_id, str(driver or ""), str(executor or ""), str(hand_ref or ""),
                  json.dumps(names, ensure_ascii=False), max(0, int(capacity or 0)),
                  max(0, int(active or 0)), state, max(0, int(renew_errors or 0)),
-                 str(last_error or "")[:500], now, stamp))
-        kicks = _kick_map(conn, owner, names)
+                 str(last_error or "")[:500], "{}", now, stamp))
+        kicks = _kick_map(conn, owner_key, names)
     return {"ok": True, "runner_id": runner_id, "at": stamp, "kicks": kicks}
 
 
 def list_nodes(owner, *, online_seconds=ONLINE_SECONDS, limit=100):
     cutoff = time.time() - max(5, int(online_seconds or ONLINE_SECONDS))
+    owner_key = oc_store.owner_ref(owner)
     with oc_store.connect_closing(principal=owner) as conn:
         rows = conn.execute(
-            "SELECT * FROM runner_node WHERE owner=? ORDER BY last_seen DESC LIMIT ?",
-            (owner, max(1, min(500, int(limit or 100))))).fetchall()
+            "SELECT * FROM runner_node WHERE owner_ref=? ORDER BY last_seen DESC LIMIT ?",
+            (owner_key, max(1, min(500, int(limit or 100))))).fetchall()
     out = []
     for row in rows:
         try:
@@ -97,14 +99,16 @@ def kick(owner, project):
     if not owner or not project:
         return {"ok": False, "error": "owner-and-project-required"}
     stamp = _now_iso()
+    owner_key = oc_store.owner_ref(owner)
     with oc_store.connect_closing(principal=owner) as conn:
         with oc_store.txn(conn):
             conn.execute(
-                "INSERT INTO runner_kick(owner,project,seq,updated_at) VALUES(?,?,1,?)"
-                " ON CONFLICT(owner,project) DO UPDATE SET seq=runner_kick.seq+1,"
-                "updated_at=excluded.updated_at", (owner, project, stamp))
+                "INSERT INTO runner_kick(owner_ref,project,seq,updated_at) VALUES(?,?,1,?)"
+                " ON CONFLICT(owner_ref,project) DO UPDATE SET seq=runner_kick.seq+1,"
+                "updated_at=excluded.updated_at", (owner_key, project, stamp))
             row = conn.execute(
-                "SELECT seq FROM runner_kick WHERE owner=? AND project=?", (owner, project)).fetchone()
+                "SELECT seq FROM runner_kick WHERE owner_ref=? AND project=?",
+                (owner_key, project)).fetchone()
     return {"ok": True, "project": project, "seq": int(row["seq"]), "at": stamp}
 
 

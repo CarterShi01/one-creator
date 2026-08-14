@@ -361,8 +361,10 @@ def _read_workitems(connection):
     if not {"ref", "doc"}.issubset(columns):
         raise InventoryError("workitem table has an unsupported shape")
     revision = "revision" if "revision" in columns else "0 AS revision"
+    context = "context_json" if "context_json" in columns else "NULL AS context_json"
     return connection.execute(
-        "SELECT ref,%s,doc FROM workitem ORDER BY ref" % revision).fetchall()
+        "SELECT ref,%s,doc,%s FROM workitem ORDER BY ref" %
+        (revision, context)).fetchall()
 
 
 def _protected_inventory(database, projects_root):
@@ -377,6 +379,14 @@ def _protected_inventory(database, projects_root):
                 document = json.loads(row["doc"])
             except (TypeError, json.JSONDecodeError) as error:
                 raise InventoryError("central WorkItem document is invalid") from error
+            # The central typed table keeps ContextProtocol in context_json;
+            # legacy principal rows embedded it inside doc. Inventory must
+            # reconstruct the business document before resolving Work Units.
+            if document.get("context") is None and row["context_json"]:
+                try:
+                    document["context"] = json.loads(row["context_json"])
+                except (TypeError, json.JSONDecodeError) as error:
+                    raise InventoryError("central WorkItem context_json is invalid") from error
             unit_ref = _work_unit_ref(document)
             unit_paths = _unit_locations(projects_root, unit_ref)
             if unit_ref is None:

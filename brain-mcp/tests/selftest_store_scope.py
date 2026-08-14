@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Storage Catalog scope isolation: principal DBs split, project Memory does not."""
+"""Storage Catalog scope isolation: runtime rows share one central DB with owner_ref."""
 
 import os
 import shutil
@@ -40,14 +40,14 @@ def check(label, condition, got=None):
 try:
     alice_db = DB.db_path("alice")
     bob_db = DB.db_path("bob")
-    check("principal runtime DBs are structurally distinct", alice_db != bob_db,
+    check("all runtime objects resolve to the single central authority", alice_db == bob_db,
           (alice_db, bob_db))
-    check("alice DB is under state/tenants/alice", os.path.join("state", "tenants", "alice") in alice_db,
+    check("central DB is state/oc.db", alice_db.endswith(os.path.join("state", "oc.db")),
           alice_db)
-    check("bob DB is under state/tenants/bob", os.path.join("state", "tenants", "bob") in bob_db,
-          bob_db)
-    check("principal DB roots do not contain one another",
-          not alice_db.startswith(bob_db + os.sep) and not bob_db.startswith(alice_db + os.sep))
+    check("principal names do not appear in the physical authority path",
+          "alice" not in alice_db and "bob" not in bob_db, (alice_db, bob_db))
+    check("row owner keys remain structurally distinct",
+          DB.owner_ref("alice") != DB.owner_ref("bob"))
 
     project_a = MEM.project_dir("one-creator")
     project_b = MEM.project_dir("one-creator")

@@ -29,12 +29,12 @@ stores:
     backend: {kind: filesystem, format: json-document, versioning: git}
     custody: {role: authority, durability: authoritative, normal_read: true, secret_policy: none}
     recovery: {strategy: git-push}
-  - id: work.runtime-db
+  - id: recovery.legacy-runtime-db
     authority: oc
     scope: principal
     path: state/tenants/{principal}/oc.db
     backend: {kind: sqlite, format: relational, versioning: none}
-    custody: {role: authority, durability: authoritative, normal_read: true, secret_policy: none}
+    custody: {role: recovery, durability: recoverable, normal_read: false, secret_policy: none}
     recovery: {strategy: sqlite-export}
   - id: oc.object-db
     authority: oc

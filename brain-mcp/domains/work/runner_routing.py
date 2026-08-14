@@ -1,7 +1,7 @@
 """Server-side Runner execution placement.
 
 This is a claim pre-filter, not a scheduler and not a second queue.  It combines
-the declared Role placement order with the principal-scoped Runner Node
+the declared Role placement order with the owner-scoped Runner Node
 presence projection.  ``work_lease`` remains the authority and resolves races.
 """
 from __future__ import annotations
