@@ -60,6 +60,7 @@ PROVIDER_PATHS = {
 }
 STORAGE_INTEGRATION_PATHS = {
     "infra/infra-ops/doctor.py",
+    "tools/workitem_fresh_cut.py",
 }
 
 

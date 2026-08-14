@@ -1,5 +1,10 @@
 #!/usr/bin/env python3
-"""Run the read-only P13 deletion-manifest contract test."""
+"""Run the isolated P13 safety contract test.
+
+The tool's fixture lives only under temporary directories and exercises both
+the non-destructive gates and a fully receipt-bound destructive retry.  No
+configured Storage root or production principal is read.
+"""
 
 import os
 import subprocess
