@@ -503,6 +503,7 @@ test("验收 WorkItem 只生成记忆候选:人写结论后才落 project memory
 test("分诊有就地撤销:按 E 收起后弹出可撤销的 toast,并能撤回来", async ({ page }) => {
   await page.goto("/?mode=list");
   const cards = page.locator("article.oc-card");
+  await expect(cards.first()).toBeVisible();
   const before = await cards.count();
   expect(before).toBeGreaterThan(1);
 

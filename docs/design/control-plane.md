@@ -1,153 +1,117 @@
 ---
 doc: design
-title: "控制面 — Brain MCP 能力面 · 数据面 · Backlog/Lease 单写"
+title: "控制面 — Brain MCP 认证编排、owner Resources 与单写路径"
 status: current
-summary: "Brain MCP 按 principal×role 暴露 hand/cockpit/panel 三个嵌套能力面（56/115/67 工具），并在能力面后用 owner/visibility 数据面结构性隔离。WorkItem/Context/Memory/Desk/Records 归各业务域，Backlog markdown 持 Card/DAG，principal oc.db 持 lease/run event；Hermes 只保留 cron/gateway provider adapter。所有生产地址经 Storage port，调用方不自报 owner 或拼根路径。"
+summary: "Brain MCP 负责认证、persona 能力面、跨域用例次序与补偿；业务事实和正文归 owner，所有结构化运行态写中央 Object DB，Card/DAG 写 Backlog。Context 只经宿主 compiler/Resources 进入 Session。"
 canon: control-plane
-adrs: ["0113", "0112", "0111", "0110", "0100", "0099", "0098", "0011", "0008", "0009", "0034", "0041", "0079", "0080", "0081", "0083", "0088", "0089", "0090", "0091"]
-last_reconciled: "2026-08-11"
+adrs: ["0115", "0113", "0112", "0111", "0110", "0100", "0099", "0098", "0011", "0008", "0009", "0034", "0041", "0079", "0080", "0081", "0083", "0088", "0089", "0090", "0091"]
+last_reconciled: "2026-08-15"
 ---
 
 # 控制面
 
-Brain MCP 是认证、策略、用例次序、单写与投影入口。它不拥有通用 Agent 的判断能力，也不把各领域和
-Storage 的 authority 复制成“Brain 自己的一份”。
+## 0. 职责
+
+Brain MCP 是认证、策略、persona 最大能力集合、跨域用例次序、补偿与 transport 入口。它不拥有通用
+Agent 判断，也不复制领域或 Storage authority。
 
 ## 1. Authority 边界
 
 | Authority | 拥有 | 不拥有 |
 |---|---|---|
-| WorkItem | 业务状态、owner、执行约束、Context/Artifact/root Card refs | 成员 Card 内容、lease、Run Event |
-| Backlog | Card markdown、状态、assignee、DAG dependencies | WorkItem 整体验收、在飞 holder |
-| `oc.db` execution state | `work_lease`、`run_event` | Card 正文/DAG |
-| Memory | Project/Global 长期正文、Work Unit Context | Card claim、Provider private memory |
-| Central Desk | principal Project 外普通文件 | Project/WorkItem 状态、secret |
-| Hermes Provider | 原生 config/cron/gateway/session/private memory | OC Card/DB/Memory/Desk |
-| Team/Infra | Role/能力与 Machine/Hand/Component | 工作运行状态 |
-| Records | metadata/证据索引 | 正文与执行状态机 |
+| Goal/Project/WorkItem | 业务 row、owner、ContextConfig、revision/lifecycle | Resource 正文介质 |
+| WorkItem/Work Unit | Artifact metadata、单期文档边界 | Project Git、Memory |
+| Backlog | Card markdown 与 DAG | WorkItem 整体验收、lease |
+| 中央 Object DB runtime | Record/Session/lease/event/execution/node | Card body/DAG |
+| Memory/Desk/Notebook | 各自正文与 mutation | WorkItem/Card 状态 |
+| Hermes Provider | 原生 config/cron/session/private state | OC Card/DB/Memory/Desk |
+| Team/Infra/Architecture | 能力与部署声明 | 工作运行状态 |
 
-Storage 只提供上述 authority 的物理 custody；不因为 `storage://` 地址就接管业务语义。
+Storage 只提供 custody；Brain 只编排 owner operation。
 
-## 2. 三个能力面
+## 2. Persona 能力面
 
-真相源是 `brain-mcp/kernel/boundary/persona.py`：
-
-| 进程/受众 | 端口 | 常量 | 当前工具数 | 边界 |
-|---|---:|---|---:|---|
-| worker Hand | `:8930` | `HAND_SURFACE` | 56 | 项目内取活/回报、有限 WorkItem/Memory/Team/Desk/查询能力；无整板全局视野 |
-| founder Cockpit | `:8932` | `COCKPIT_SURFACE` | 115 | 全集：声明管理、WorkItem、Context、Records、cron、账号、Storage/Desk 等受控动作 |
-| public Panel bot | `:8933` | `PANEL_SURFACE` | 67 | Panel 进程最大爆炸半径；正文读面受限，动作仍逐次鉴权/审计 |
+`brain-mcp/kernel/boundary/persona.py` 定义 Hand、founder Cockpit、public Panel 三个最大注册集合。具体 Tool
+数由代码和测试计算，不在 Canon 手工冻结。
 
 ```text
 HAND_SURFACE  ⊂ COCKPIT_SURFACE
 PANEL_SURFACE ⊂ COCKPIT_SURFACE
 ```
 
-工具数是生成物断言，不在本文手工维护另一份名单。核验：
+persona surface 是进程爆炸半径，不替代每次 operation 的 principal、visibility、approval 与审计。
 
-```bash
-cd brain-mcp
-python3 -c 'import _paths, persona; print(len(persona.HAND_SURFACE), len(persona.COCKPIT_SURFACE), len(persona.PANEL_SURFACE))'
-```
+## 3. 数据面
 
-Desk 八个工具在三面均可注册，但 owner 从认证 principal 注入；“有工具”不等于“可访问别人的 Desk”。
+认证 transport 注入 principal；owner/visibility scope 在 repository/Resource boundary fail closed。调用方不能
+通过 Tool 参数、ContextConfig 或 Provider env 自报 owner。
 
-## 3. 能力面之后还有数据面
+中央 Object DB 的所有 WorkItem/runtime 查询携 owner_ref。Project shared visibility、Desk principal path 与
+Notebook policy 各自裁读。
 
-```text
-persona/surface：能不能调用这个动词
-              │
-              ▼
-principal-scoped store + domain visibility：这个动词能碰谁的数据
-```
-
-- WorkItem/Record/Session/Lease 读写按当前 principal；
-- Project Memory/Work Unit 按 `project.members` visibility；
-- Desk 工具固定到 `durable/desks/<current-principal>`；
-- 无权与不存在同貌，避免枚举；
-- snapshot/cache key 必须含 principal；
-- 普通请求不接受 owner 参数，跨 principal 管理是另一个显式受审计用例。
-
-能力面误放宽不应直接变成数据泄漏，数据面才是隔离承重墙。
-
-## 4. Card 与 Run 写路径
-
-所有 Card mutation 经过 Brain 单写：
+## 4. 单写路径
 
 ```text
-Hand/Cockpit
-  → persona + principal + Project scope
-  → lease guard（需要时）
-  → Backlog adapter 单写 markdown
-  → append oc.db run_event
-  → projection / audit
+业务 mutation
+  → owner Manager / application service
+  → schema + authorization + CAS/transition
+  → 中央 Object DB 或 owner file authority
+  → validator / audit / receipt
+
+Card mutation
+  → Execution facade
+  → Backlog CLI/markdown
+  → 中央 lease/event/checkpoint
 ```
 
-允许的人面 Board 写动作闭集当前为六件：comment、complete、block、cancel、unblock、reassign。
-`priority` 已退役；`claim` 改为 `work_lease.acquire`，不是 Board mutation；`sweep` 已由 lease TTL/现算 ready
-取代。闭集由 `BOARD_WRITES` 生成到 Cockpit 契约，不在 UI 重写第二份。
+Runner/Agent 不直改 Card 控制态；外部 run 取消先于 lease release。跨域 saga 失败必须产生显式 receipt，
+不吞错也不伪造原子成功。
 
-- `complete/block` 先验证 holder/run_id，stale 不自动重试。
-- cancel 是接管动作，可释放别人的挂死 lease，不要求先持有。
-- `ready` 由 DAG 现算，不需要 dispatcher promote。
-- 外部 Hand 不直写 Backlog，不拿 `.locks` 冒充 claim。
+## 5. Owner Resources
 
-Hermes Kanban、dispatcher、bridge、`kanban_claim/sweep/priority` 已退役，不是隐藏后端。
+Project、WorkItem、Goal、Memory、Desk、Notebook、Team 等 owner provider 直接注册 MCP Resources。
+`resources/list` 与 `resources/templates/list` 是发现入口；读取时仍经 owner authorization 与 byte budget。
 
-## 5. 业务写与跨域用例
+稳定 URI 用 Resource，搜索/诊断/mutation 用 Tool。Artifact Resource 只给 metadata 与 refs。
 
-| 类别 | 例 | 纪律 |
-|---|---|---|
-| WorkItem | create/update/accept/cancel/abandon/ledger | 只改 WorkItem authority；root graph 用 saga/补偿 |
-| Context/Memory | unit open、doc write、learn deposit、memory write | visibility 与 OCC 在领域层 |
-| Desk | list/stat/read/write/mkdir/move/trash/restore | principal 固定、CAS/quota/path/审计 |
-| 声明 | Area/Goal/Project/Team/Infra | 各自 API + validator，写后校验 |
-| Provider | cron/gateway | 经 Hermes adapter，不解析任意 Provider Home |
+## 6. Context 与 Session
 
-需确认的 mutation 先 `approval_prepare`，确认写带与 payload 绑定的 approval ref。跨域动作的次序与补偿在
-`brain-mcp/usecases/`，不散落到 adapter 或 UI。
+`brain-mcp/app/context_compiler.py` 是唯一 compiler。Goal/Project/WorkItem `/context` Resource 与 Runner、
+Command、Gateway/Cockpit Action 的 SessionEnvelope 共用它。
 
-## 6. Context 与正文
-
-Cockpit snapshot 恒是 read model，不携带大篇正文。正文按需下钻：
-
-- repo/Memory/Work Unit/Artifact 经 `context_read` 与 byte budget；
-- Card body 经单 Card 资源；
-- Central Desk 经 `desk://` 资源，binary 使用 envelope；
-- Hermes private MEMORY/USER 只经声明的 Provider Context handler；
-- Panel 不把读取结果长期缓存或落盘。
-
-所有 ref 先做 scheme/layout/path/visibility 校验；绝对路径永不出现在领域协议中。
+ContextPack 只列 owner refs；正文按需 Resources read。Unavailable external authority 明确失败，不能走旧
+reader、recovery DB/export 或 Provider private state 兜底。
 
 ## 7. Storage 组装
 
-当 `OC_STORAGE_ROOT` 存在时，composition root 一次性注入完整 Storage graph，并要求
-`memory-work` + `oc-core` activation。未配置时保留 legacy 测试/迁移分支；不允许按 store 单独 fallback，
-否则会出现 DB 在旧根、Backlog 在新根的半切。
-
-Hermes Agent/WebUI 不参与该组装，只挂 Provider Home 子树。Brain/Cockpit 可挂 Storage 根，但每个调用仍
-必须经过 Catalog/领域 store；拥有 mount 不是绕过业务边界的授权。
+生产地址全部经 Storage Catalog：中央 `oc.object-db`、durable Git、Desk、Provider Home。旧 principal DB 和
+exports 只有 recovery purpose；Brain normal runtime 无法解析。
 
 ## 8. 不变量
 
-1. 能力面决定有哪些动词，数据面决定能碰谁；两道都必须存在。
-2. Backlog 只持 Card/DAG，SQLite 只持 WorkItem/lease/event 等有界结构，不双写事实。
-3. Brain 单写 Card，Agent 负责判断/规划，Storage 只托管位置与恢复。
-4. Hermes 是 cron/gateway/worker provider，不是 Task runtime authority。
-5. 正文不进 metadata snapshot/Records；按需按 budget 读取。
-6. principal 从认证上下文来，物理地址从 Storage Catalog 来。
-7. 三个 surface 都是 Cockpit 全集的真子集关系；生成契约漂移即 CI 红。
-8. Storage scope 不半切，recovery export 不进入正常读路径。
+- Brain 编排但不拥有领域 truth；
+- principal 只从认证上下文注入；
+- capability surface 不等于数据授权；
+- WorkItem/runtime 单写中央 Object DB，Card/DAG 单写 Backlog；
+- owner Resource 直接注册，无 Context 聚合读面；
+- Context compiler 唯一，Session/Resource 不各写一份；
+- recovery store 不进入 normal runtime；
+- unavailable/denied/conflict 明确分型并安全 egress；
+- Provider/Runner 只执行，不拥有业务控制态。
 
-## 9. 相邻章节
+## 9. 验证锚点
 
-| 主题 | Canon |
-|---|---|
-| Brain 目录与结构闸 | [`brain-mcp-architecture.md`](brain-mcp-architecture.md) |
-| 执行机械 | [`execution-model.md`](execution-model.md) |
-| WorkItem/Card/Run 边界 | [`workitem-execution.md`](workitem-execution.md) |
-| Storage/tenant | [`storage-plane.md`](storage-plane.md) · [`tenancy.md`](tenancy.md) |
-| Cockpit 爆炸半径 | [`opc-cockpit.md`](opc-cockpit.md) |
+```text
+brain-mcp/kernel/boundary/persona.py
+brain-mcp/kernel/boundary/scope.py
+brain-mcp/app/wiring.py
+brain-mcp/app/context_compiler.py
+brain-mcp/tests/selftest_persona.py
+brain-mcp/tests/selftest_goal_project_object_context.py
+brain-mcp/tests/selftest_owner_body_resources.py
+brain-mcp/tests/selftest_work_dispatch.py
+```
 
 ---
-*维护：authority、surface、写闭集或 Storage 组装变化时就地更新本章并刷新 `last_reconciled`。*
+
+*维护：认证、persona、owner Resource 或单写路径变化时更新本章。*

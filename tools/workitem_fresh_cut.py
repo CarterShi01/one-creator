@@ -1091,11 +1091,31 @@ def create_restore_receipt(manifest_path, manifest_digest, backup_receipt,
     cloned = subprocess.run(["git", "clone", "--quiet", "--single-branch",
                              "--branch", branch, remote, str(git_target)],
                             capture_output=True, text=True, env=environment)
-    if cloned.returncode or _git(git_target, "rev-parse", "HEAD") != expected_head:
-        raise FreshCutError("empty-root durable Git restore did not match remote HEAD")
-    # A credential-bearing HTTPS URL may be required for the checkout, but it
-    # is not recovery evidence and must not remain in the drill directory.
-    _git(git_target, "remote", "remove", "origin")
+    if cloned.returncode:
+        raise FreshCutError("empty-root durable Git clone failed")
+    try:
+        # A backup receipt binds an immutable commit, not a branch tip forever.
+        # Later legitimate backups advance the remote branch; recovery must
+        # still reproduce the receipt's exact commit if it remains reachable.
+        present = subprocess.run(
+            ["git", "-C", str(git_target), "cat-file", "-e",
+             "%s^{commit}" % expected_head],
+            capture_output=True, text=True, env=environment)
+        checkout = subprocess.run(
+            ["git", "-C", str(git_target), "checkout", "--quiet", "--detach",
+             expected_head], capture_output=True, text=True, env=environment)
+        if (present.returncode or checkout.returncode
+                or _git(git_target, "rev-parse", "HEAD") != expected_head):
+            raise FreshCutError(
+                "empty-root durable Git restore cannot resolve receipt-bound HEAD")
+    finally:
+        # A credential-bearing HTTPS URL may be required for the checkout, but
+        # it is not recovery evidence and must not remain even after failure.
+        scrubbed = subprocess.run(
+            ["git", "-C", str(git_target), "remote", "remove", "origin"],
+            capture_output=True, text=True, env=environment)
+        if scrubbed.returncode:
+            raise FreshCutError("empty-root durable Git credentials were not scrubbed")
     for target in manifest.get("deletion_targets") or []:
         original = Path(target["path"])
         try:
@@ -1755,6 +1775,15 @@ def _selftest():
         backup_info = create_backup_receipt(
             manifest, digest, freeze, snapshots / "backup-artifacts",
             durable_git_receipt, [], provider_snapshot, backup_receipt)
+        # Advancing the branch after a verified backup must not invalidate that
+        # immutable recovery point.  The drill checks out the receipt-bound HEAD.
+        (repository / "after-backup.txt").write_text("later\n", encoding="utf-8")
+        subprocess.run(["git", "-C", str(repository), "add", "after-backup.txt"],
+                       check=True)
+        subprocess.run(["git", "-C", str(repository), "commit", "-q", "-m", "later"],
+                       check=True)
+        subprocess.run(["git", "-C", str(repository), "push", "-q", "origin", "master"],
+                       check=True)
         restore_receipt = snapshots / "restore.json"
         restore_info = create_restore_receipt(
             manifest, digest, backup_receipt, snapshots / "empty-restore", restore_receipt)

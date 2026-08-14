@@ -1,6 +1,8 @@
 #!/usr/bin/env python3
 """Exercise Context Protocol declarations without Brain or MCP dependencies."""
 
+import hashlib
+import json
 import os
 import sys
 
@@ -106,6 +108,14 @@ def main():
     check("pack keeps host identity", pack.subject_ref == "example://demo", pack.subject_ref)
     check("pack is JSON-compatible", pack.to_dict()["inventory"]["sources"][0]["id"] ==
           "project-memory")
+    first_hash = hashlib.sha256(json.dumps(
+        pack.to_dict(), ensure_ascii=False, sort_keys=True,
+        separators=(",", ":")).encode("utf-8")).hexdigest()
+    second_hash = hashlib.sha256(json.dumps(
+        ExampleContext().compile(subject, environment).to_dict(), ensure_ascii=False,
+        sort_keys=True, separators=(",", ":")).encode("utf-8")).hexdigest()
+    check("same subject/environment produces the same ContextPack hash",
+          first_hash == second_hash, (first_hash, second_hash))
 
     context_schema = schema.of_fields(Example, include_write_locked=True)["context"]
     check("context schema is strict", context_schema.get("additionalProperties") is False)
