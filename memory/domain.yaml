@@ -10,18 +10,34 @@ truth:
   - storage://memory.global
   - storage://work.unit
   - storage://ledger.reflux
-  public_read_boundary: brain-mcp/domains/memory/memory_api.py
+  public_read_boundary: memory/api.py
   owns:
   - memory-body-write-surface
   does_not_own:
   - context compilation
   - provider session memory
 refs:
-  schemes: []
+  schemes: [memory]
 resources:
-  providers: []
-  api_bindings: []
-  read: []
+  providers: [memory/resources.py]
+  api_bindings: [brain-mcp/app/memory_resources_api.py]
+  read:
+  - name: global-memory
+    uriTemplate: memory://global/{name}
+    title: Global Memory
+    mimeType: text/markdown
+    annotations: {audience: [assistant], priority: 0.9}
+    description: Authorized global Memory document, read on demand.
+    visibility: founder
+    status: implemented
+  - name: project-memory
+    uriTemplate: memory://project/{project}
+    title: Project Memory
+    mimeType: text/markdown
+    annotations: {audience: [assistant], priority: 0.7}
+    description: Authorized project Memory document, read on demand.
+    visibility: scoped
+    status: implemented
 mutations:
 - name: memory_unit_open
   kind: create-unit
@@ -97,6 +113,6 @@ commands: []
 disclosure:
   l0: {route: domain-summary}
   l1: {command_bundle: null}
-  l2: {resources: []}
+  l2: {resources: ['memory://global/{name}', 'memory://project/{project}']}
   l3:
     tools: [memory_unit_open, memory_doc_write, learn_deposit, memory_write, memory_ingest_adr]

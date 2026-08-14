@@ -34,12 +34,28 @@ class Scope(str, Enum):
     PROVIDER = "provider"
 
 
-class Medium(str, Enum):
+class BackendKind(str, Enum):
     SQLITE = "sqlite"
-    GIT_FILE = "git-file"
-    GIT_TREE = "git-tree"
     FILESYSTEM = "filesystem"
-    PROVIDER_HOME = "provider-home"
+
+
+class BackendFormat(str, Enum):
+    RELATIONAL = "relational"
+    JSON_DOCUMENT = "json-document"
+    MARKDOWN_TREE = "markdown-tree"
+    ARBITRARY_FILES = "arbitrary-files"
+    PROVIDER_NATIVE = "provider-native"
+
+
+class BackendVersioning(str, Enum):
+    NONE = "none"
+    GIT = "git"
+    PROVIDER = "provider"
+
+
+class CustodyRole(str, Enum):
+    AUTHORITY = "authority"
+    RECOVERY = "recovery"
     DERIVED = "derived"
     CACHE = "cache"
 
@@ -51,11 +67,12 @@ class Durability(str, Enum):
     EPHEMERAL = "ephemeral"
 
 
-class NormalRead(str, Enum):
-    ALLOWED = "allowed"
-    AUTHORITY_ONLY = "authority-only"
-    FORBIDDEN = "forbidden"
-    PROVIDER_ONLY = "provider-only"
+class RecoveryStrategy(str, Enum):
+    GIT_PUSH = "git-push"
+    SQLITE_EXPORT = "sqlite-export"
+    SNAPSHOT = "snapshot"
+    PROVIDER_POLICY = "provider-policy"
+    NONE = "none"
 
 
 _PRINCIPAL = re.compile(r"^[a-z][a-z0-9-]{0,30}[a-z0-9]$")
@@ -78,38 +95,86 @@ def validate_scope_value(name: str, value: Any) -> str:
 
 
 @dataclass(frozen=True)
+class Backend:
+    kind: BackendKind
+    format: BackendFormat
+    versioning: BackendVersioning
+
+    @classmethod
+    def from_mapping(cls, raw: Mapping[str, Any]) -> "Backend":
+        return cls(kind=BackendKind(raw["kind"]), format=BackendFormat(raw["format"]),
+                   versioning=BackendVersioning(raw["versioning"]))
+
+    def as_dict(self) -> dict[str, str]:
+        return {"kind": self.kind.value, "format": self.format.value,
+                "versioning": self.versioning.value}
+
+
+@dataclass(frozen=True)
+class Custody:
+    role: CustodyRole
+    durability: Durability
+    normal_read: bool
+    secret_policy: str
+
+    @classmethod
+    def from_mapping(cls, raw: Mapping[str, Any]) -> "Custody":
+        normal_read = raw["normal_read"]
+        if type(normal_read) is not bool:
+            raise TypeError("custody.normal_read must be a boolean")
+        return cls(role=CustodyRole(raw["role"]),
+                   durability=Durability(raw["durability"]),
+                   normal_read=normal_read,
+                   secret_policy=str(raw["secret_policy"]))
+
+    def as_dict(self) -> dict[str, Any]:
+        return {"role": self.role.value, "durability": self.durability.value,
+                "normal_read": self.normal_read, "secret_policy": self.secret_policy}
+
+
+@dataclass(frozen=True)
+class Recovery:
+    strategy: RecoveryStrategy
+
+    @classmethod
+    def from_mapping(cls, raw: Mapping[str, Any]) -> "Recovery":
+        return cls(strategy=RecoveryStrategy(raw["strategy"]))
+
+    def as_dict(self) -> dict[str, str]:
+        return {"strategy": self.strategy.value}
+
+
+@dataclass(frozen=True)
 class StoreSpec:
     id: str
     authority: str
-    medium: Medium
     scope: Scope
     path: str
-    durability: Durability
-    backup: str
-    normal_read: NormalRead
+    backend: Backend
+    custody: Custody
+    recovery: Recovery
     provider: str | None = None
-    secret_policy: str | None = None
 
     @classmethod
     def from_mapping(cls, raw: Mapping[str, Any]) -> "StoreSpec":
         try:
             return cls(
                 id=str(raw["id"]), authority=str(raw["authority"]),
-                medium=Medium(raw["medium"]), scope=Scope(raw["scope"]),
-                path=str(raw["path"]), durability=Durability(raw["durability"]),
-                backup=str(raw["backup"]), normal_read=NormalRead(raw["normal_read"]),
-                provider=raw.get("provider"), secret_policy=raw.get("secret_policy"),
+                scope=Scope(raw["scope"]), path=str(raw["path"]),
+                backend=Backend.from_mapping(raw["backend"]),
+                custody=Custody.from_mapping(raw["custody"]),
+                recovery=Recovery.from_mapping(raw["recovery"]),
+                provider=raw.get("provider"),
             )
         except (KeyError, TypeError, ValueError) as exc:
             raise StorageLocationError("invalid StoreSpec: %s" % exc) from exc
 
     def as_dict(self) -> dict[str, Any]:
         return {
-            "id": self.id, "authority": self.authority, "medium": self.medium.value,
-            "scope": self.scope.value, "path": self.path,
-            "durability": self.durability.value, "backup": self.backup,
-            "normal_read": self.normal_read.value, "provider": self.provider,
-            "secret_policy": self.secret_policy,
+            "id": self.id, "authority": self.authority, "scope": self.scope.value,
+            "path": self.path, "backend": self.backend.as_dict(),
+            "custody": self.custody.as_dict(), "recovery": self.recovery.as_dict(),
+            "provider": self.provider,
         }
 
 
@@ -120,18 +185,17 @@ class Location:
     path: Path
     relative_path: str
     authority: str
-    medium: Medium
     scope: Scope
-    durability: Durability
-    backup: str
-    normal_read: NormalRead
+    backend: Backend
+    custody: Custody
+    recovery: Recovery
     provider: str | None = None
 
     def as_dict(self) -> dict[str, Any]:
         return {
             "store_id": self.store_id, "root": str(self.root), "path": str(self.path),
             "relative_path": self.relative_path, "authority": self.authority,
-            "medium": self.medium.value, "scope": self.scope.value,
-            "durability": self.durability.value, "backup": self.backup,
-            "normal_read": self.normal_read.value, "provider": self.provider,
+            "scope": self.scope.value, "backend": self.backend.as_dict(),
+            "custody": self.custody.as_dict(), "recovery": self.recovery.as_dict(),
+            "provider": self.provider,
         }

@@ -247,6 +247,43 @@ class Desk:
             return [self._entry_locked((relative + "/" if relative else "") + name)
                     for name in names]
 
+    def _metadata_entry_locked(self, relative: str, parent_fd: int, name: str) -> dict:
+        """Return shallow metadata without opening file bodies or hashing descendants."""
+        info = self._fs.lstat(parent_fd, name)
+        self._fs.reject_symlink(info, relative)
+        if stat.S_ISREG(info.st_mode):
+            kind, size = "file", int(info.st_size)
+        elif stat.S_ISDIR(info.st_mode):
+            kind, size = "directory", 0
+        else:
+            raise DeskTypeError("unsupported filesystem entry: %s" % relative)
+        return self._info(relative, kind, size, info.st_mtime_ns, None)
+
+    def list_metadata(self, path: str = "", *, limit: int = 200) -> dict:
+        """List bounded, shallow metadata in O(directory entry count).
+
+        The limit is applied before per-entry stat calls. No file body is opened,
+        and directories are never recursively hashed, making this safe for a
+        request-path snapshot projection.
+        """
+        relative = normalize_relative_path(path, allow_root=True)
+        if type(limit) is not int or limit < 1:
+            raise ValueError("limit must be a positive integer")
+        parts = relative.split("/") if relative else ()
+        with self._locked(shared=True):
+            try:
+                with self._fs.open_dir(parts) as fd:
+                    names = sorted(name for name in os.listdir(fd)
+                                   if not name.startswith(RESERVED_PREFIX))
+                    selected = names[:limit]
+                    entries = [self._metadata_entry_locked(
+                        (relative + "/" if relative else "") + name, fd, name)
+                               for name in selected]
+            except (FileNotFoundError, NotADirectoryError) as exc:
+                raise DeskNotFound(relative) from exc
+        return {"ref": desk_ref(self.principal, relative), "entries": entries,
+                "count": len(entries), "truncated": len(names) > limit}
+
     def read(self, path: str, *, byte_budget: int = 1024 * 1024) -> dict:
         relative = normalize_relative_path(path)
         if not isinstance(byte_budget, int) or byte_budget < 0:

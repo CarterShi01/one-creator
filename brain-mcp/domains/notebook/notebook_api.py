@@ -28,12 +28,13 @@ collision.
    exact class of file is what later gets injected into the brain's prompts).
 2. Append-only: files are only ever created, never overwritten. Notes are a person's own asset, and
    automation has no authority to overwrite them.
-3. Everything lands in `inbox/`, which sits outside every agent's automatic read surface -- only the
-   approvals=manual notebook-manager archives it from there, which is where the prompt-injection loop
+3. Everything lands in `inbox/`, which sits outside every agent's automatic read surface -- only an
+   explicitly invoked Notebook Authority gardener/editor capability archives it, which is where the prompt-injection loop
    gets physically broken. Loosen this constraint and an offhand remark jotted down today becomes some
    hand's basis for action next week.
 """
 import notebook_tools as NB
+import mutation_contract as MUTATION
 
 
 def register(mcp, *, io, persona=None, tools=None):
@@ -53,7 +54,7 @@ def register(mcp, *, io, persona=None, tools=None):
 
             note_kind:
               - fleeting -- a fleeting thought. Zero-friction capture, no source required; refined
-                later by notebook-manager.
+                later by a Notebook Authority gardener/editor capability.
               - deposit  -- a surfaced conclusion. Must carry a source_ref (receipt:// / kanban:// /
                             workitem://) -- a "conclusion" with no source is just another
                             unattributed fleeting thought three weeks from now.
@@ -65,10 +66,12 @@ def register(mcp, *, io, persona=None, tools=None):
             no path input is ever accepted. Returns the relpath so the caller can build a
             `notebook://` reference.
             """
-            return await io(NB.capture, note_kind=note_kind, body=body, title=title,
-                            source_ref=source_ref, author=author, inbox_scope=inbox_scope,
-                            origin=origin, context_view=context_view,
-                            context_selection=context_selection)
+            return await MUTATION.execute_async(
+                "notebook_capture", io, NB.capture,
+                note_kind=note_kind, body=body, title=title,
+                source_ref=source_ref, author=author, inbox_scope=inbox_scope,
+                origin=origin, context_view=context_view,
+                context_selection=context_selection)
 
     if want("recall_notebook"):
         @mcp.tool()

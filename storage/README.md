@@ -15,6 +15,15 @@ work_root = collection_path("work.unit", project="one-creator")
 print(unit.path)
 ```
 
+Catalog layout v2 将三个正交问题分开声明：
+
+- `backend`: kind / format / versioning；
+- `custody`: authority 或 recovery/cache/derived 角色、durability、normal-read、secret policy；
+- `recovery`: strategy 与恢复策略。
+
+v2 保持 29 个 store id 和物理 path 不变。已有 v1 activation 必须由管理员显式运行
+`storage/storage-ops/upgrade_activation.py`，携带复核过的 v1 layout digest；runtime 不会静默升级证据。
+
 生产只配置一个根：`OC_STORAGE_ROOT`。未配置时，开发环境解析到仓内被忽略的 `oc-storage/`，但 API
 不会仅因解析地址就创建目录。需要强制显式配置时调用 `root(required=True)`。
 
@@ -26,6 +35,8 @@ print(unit.path)
 - recovery export 的 `normal_read=forbidden`，普通运行目的无法解析；
 - provider Home 只能经 `provider_home()` 解析；
 - Layout 的每条规则都有红例，`validate_layout.py --selftest` 是结构闸。
+- Cockpit 只读 `derived/indexes/storage-health.json` safe receipt；请求路径不得运行 Doctor、Git/SQLite probe
+  或递归 Desk hash。收据由 `refresh_health.py` 显式刷新，无可靠信号时标 `available: false`。
 
 验证：
 
@@ -62,6 +73,7 @@ Git push 只有在 `ls-remote` 确认远端 ref 等于本地 HEAD 后才更新 `
 python3 storage/storage-ops/backup_git.py --help
 python3 storage/storage-ops/backup_snapshot.py --help
 python3 storage/storage-ops/doctor.py --help
+python3 storage/storage-ops/refresh_health.py --help
 ```
 
 严格 custody gate 使用 `doctor.py --require-activation --require-backups`。它只证明地址、迁移证据、

@@ -82,6 +82,43 @@ def read_activation(value: StorageCatalog | None = None) -> dict[str, Any]:
     return loaded
 
 
+def upgrade_v1_activation(*, source_layout_digest: str,
+                          value: StorageCatalog | None = None) -> dict[str, Any]:
+    """Explicitly acknowledge the v1 -> v2 classification-only change.
+
+    Store ids and addresses are unchanged by layout v2, so the verified scope
+    evidence remains valid.  Runtime paths still reject a v1 manifest until an
+    operator invokes this function with the reviewed v1 layout digest.
+    """
+
+    selected = _catalog(value)
+    if selected.layout_version != 2:
+        raise StorageActivationError(
+            "v1 activation upgrade requires a layout version 2 catalog")
+    digest = str(source_layout_digest or "").strip()
+    if not digest:
+        raise StorageActivationError("source_layout_digest is required")
+    loaded = read_activation(selected)
+    if loaded.get("schema") != 1 or loaded.get("layout_version") != 1:
+        raise StorageActivationError("activation manifest is not layout version 1")
+    scopes = loaded.get("scopes")
+    if not isinstance(scopes, dict):
+        raise StorageActivationError("layout v1 activation scopes are invalid")
+    document = dict(loaded)
+    document.update({
+        "layout_version": 2,
+        "classification_upgrade": {
+            "from_layout_version": 1,
+            "source_layout_digest": digest,
+            "classification_only": True,
+            "upgraded_at": datetime.now(timezone.utc).isoformat().replace("+00:00", "Z"),
+        },
+    })
+    document["scopes"] = dict(scopes)
+    _write_manifest(document, selected)
+    return document
+
+
 def require_activation(scope: str, value: StorageCatalog | None = None) -> dict[str, Any]:
     if scope not in _SCOPES:
         raise StorageActivationError("unknown activation scope: %s" % scope)

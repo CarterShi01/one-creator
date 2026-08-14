@@ -57,6 +57,8 @@ def main():
                                    source_digest="sha256:core-seam")
             storage.activate_scope(storage.OC_CORE_SCOPE, mode="fresh",
                                    source_digest="sha256:core-seam")
+            storage.activate_scope(storage.OBJECT_DB_SCOPE, mode="fresh",
+                                   source_digest="sha256:core-seam")
             wiring.wire_storage_custody(memory_space)
 
             expected = {

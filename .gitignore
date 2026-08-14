@@ -20,8 +20,9 @@
 /oc-runner-home/*
 !/oc-runner-home/.gitkeep
 
-# notebook/ is the personal knowledge project + its OWN git repo (CarterShi01/oc-notebook-bus). Managed by the notebook-manager profile; exposed to hands at container /notebook.
-/notebook/
+# The federated Notebook Vault is external (`OC_NOTEBOOK_DIR`, mounted at
+# `/notebook` in containers). The repository's `/notebook` directory is now the
+# first-class Authority implementation and is intentionally tracked.
 
 # founder-ambient: both ambient.md (template) AND ambient.local.md (real record) are tracked —
 # 创始人决定把 ambient 跟项目一起维护在 repo（2026-06-25）。⚠️ ambient.local.md 含人设/人脉/财务，

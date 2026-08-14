@@ -6,15 +6,23 @@ truth:
   kind: file-tree
   owner: desk
   paths: [storage://desk.files]
-  public_read_boundary: brain-mcp/app/desk_api.py
+  public_read_boundary: desk/api.py
   owns: [desk-file-access-surface]
   does_not_own: [principal identity, context compilation]
 refs:
-  schemes: []
+  schemes: [desk]
 resources:
-  providers: []
-  api_bindings: []
-  read: []
+  providers: [desk/resources.py]
+  api_bindings: [brain-mcp/app/desk_resources_api.py]
+  read:
+  - name: central-desk
+    uriTemplate: desk://{principal}/{path}
+    title: Central Desk file
+    mimeType: application/octet-stream
+    annotations: {audience: [user, assistant], priority: 0.6}
+    description: Authenticated principal-owned file, read on demand with byte budgets.
+    visibility: scoped
+    status: implemented
 mutations:
 - name: desk_write
   kind: upsert-file
@@ -84,6 +92,6 @@ commands: []
 disclosure:
   l0: {route: domain-summary}
   l1: {command_bundle: null}
-  l2: {resources: []}
+  l2: {resources: ['desk://{principal}/{path}']}
   l3:
     tools: [desk_write, desk_mkdir, desk_move, desk_trash, desk_restore]

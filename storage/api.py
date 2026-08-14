@@ -7,7 +7,7 @@ import string
 from pathlib import Path
 from typing import Any
 
-from .model import (Location, Medium, NormalRead, Scope, StorageLocationError,
+from .model import (BackendKind, Location, Scope, StorageLocationError,
                     StorageRootMissing, StoreSpec, validate_scope_value)
 from .validation import DEFAULT_LAYOUT, validated_document
 
@@ -70,10 +70,8 @@ class StorageCatalog:
         if purpose not in _PURPOSES:
             raise StorageLocationError("unknown storage purpose: %s" % purpose)
         item = self.spec(store_id)
-        if purpose == "runtime" and item.normal_read == NormalRead.FORBIDDEN:
+        if purpose == "runtime" and not item.custody.normal_read:
             raise StorageLocationError("%s is forbidden for normal runtime reads" % store_id)
-        if item.normal_read == NormalRead.PROVIDER_ONLY and purpose not in ("provider", "admin"):
-            raise StorageLocationError("%s is only available to provider/admin purposes" % store_id)
 
         values: dict[str, str] = {}
         if item.scope == Scope.PRINCIPAL:
@@ -96,9 +94,8 @@ class StorageCatalog:
             raise StorageLocationError("expanded path escapes OC_STORAGE_ROOT: %s" % relative) from exc
         return Location(
             store_id=item.id, root=base, path=candidate, relative_path=relative,
-            authority=item.authority, medium=item.medium, scope=item.scope,
-            durability=item.durability, backup=item.backup,
-            normal_read=item.normal_read, provider=item.provider,
+            authority=item.authority, scope=item.scope, backend=item.backend,
+            custody=item.custody, recovery=item.recovery, provider=item.provider,
         )
 
     def collection_path(self, store_id: str, *, principal: str | None = None,
@@ -120,10 +117,8 @@ class StorageCatalog:
         if purpose not in _PURPOSES:
             raise StorageLocationError("unknown storage purpose: %s" % purpose)
         item = self.spec(store_id)
-        if purpose == "runtime" and item.normal_read == NormalRead.FORBIDDEN:
+        if purpose == "runtime" and not item.custody.normal_read:
             raise StorageLocationError("%s is forbidden for normal runtime reads" % store_id)
-        if item.normal_read == NormalRead.PROVIDER_ONLY and purpose not in ("provider", "admin"):
-            raise StorageLocationError("%s is only available to provider/admin purposes" % store_id)
 
         supplied = {"principal": principal, "project": project, "unit": unit}
         values: dict[str, str] = {}
@@ -173,7 +168,8 @@ class StorageCatalog:
 
         location = self.location(store_id, principal=principal, project=project,
                                  unit=unit, purpose=purpose)
-        if location.medium in (Medium.GIT_FILE, Medium.SQLITE):
+        if (location.backend.kind == BackendKind.SQLITE
+                or bool(location.path.suffix)):
             return location.path.parent
         return location.path
 

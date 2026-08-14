@@ -43,20 +43,28 @@ def _selftest(document):
         "conversions and format specs")
     red("非 provider 不得落 providers", lambda p: store(p, "cache.local").update(path="providers/cache"),
         "non-provider store")
-    red("cache 不得搭备份车", lambda p: store(p, "cache.local").update(backup="git"),
+    red("cache 不得搭备份车",
+        lambda p: store(p, "cache.local")["recovery"].update(strategy="git-push"),
         "must not ride backup")
     red("recovery export 不得成为正常读面",
-        lambda p: store(p, "recovery.record-export").update(normal_read="allowed"),
-        "normal_read=forbidden")
+        lambda p: store(p, "recovery.record-export")["custody"].update(normal_read=True),
+        "custody.normal_read=false")
     red("两个 store 不得写同一路径",
         lambda p: store(p, "ledger.usage").update(path="durable/git/ledgers/audit"),
         "physical path collides")
     red("Desk 必须是 principal/filesystem/snapshot",
-        lambda p: store(p, "desk.files").update(backup="git"),
+        lambda p: store(p, "desk.files")["recovery"].update(strategy="git-push"),
         "desk.files must be")
     red("普通 Git 不接含 secret 的 store",
-        lambda p: store(p, "platform.users").update(secret_policy="contains-secrets"),
+        lambda p: store(p, "platform.users")["custody"].update(
+            secret_policy="contains-secrets"),
         "must not use ordinary Git")
+    red("SQLite 不能声明 Git versioning",
+        lambda p: store(p, "oc.object-db")["backend"].update(versioning="git"),
+        "sqlite backend must be relational and unversioned")
+    red("provider-native 必须由 provider 管版本",
+        lambda p: store(p, "provider.hermes.home")["backend"].update(versioning="none"),
+        "provider-native format requires provider versioning")
 
     print("\nlayout validator selftest: %d 过 · %d 败" % (
         sum(checks), len(checks) - sum(checks)))

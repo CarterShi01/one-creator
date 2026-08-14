@@ -1,0 +1,48 @@
+schema_version: 1
+domain: notebook
+title: Notebook
+summary: Federated Markdown knowledge authority with explicit Vault configuration.
+truth:
+  kind: external-system
+  owner: notebook
+  paths: [$OC_NOTEBOOK_DIR]
+  public_read_boundary: notebook/api.py
+  owns: [notebook-body, notebook-federation, notebook-capture]
+  does_not_own: [context compilation, editor session state, storage custody]
+refs:
+  schemes: [notebook]
+resources:
+  providers: [notebook/resources.py]
+  api_bindings: [brain-mcp/app/notebook_resources_api.py]
+  read:
+  - name: notebook-document
+    uriTemplate: notebook://{path}
+    title: Notebook Markdown document
+    mimeType: text/markdown
+    annotations: {audience: [assistant], priority: 0.6}
+    description: Explicitly configured federated Vault document; bodies are read on demand.
+    visibility: scoped
+    status: implemented
+mutations:
+- name: notebook_capture
+  kind: append-note
+  writes: [$OC_NOTEBOOK_DIR/inbox]
+  write_authorities: {$OC_NOTEBOOK_DIR/inbox: external-runtime}
+  forbidden_fields: [path, owner, principal]
+  approval: authenticated-principal
+  tool: notebook_capture
+  api_binding: brain-mcp/domains/notebook/notebook_api.py
+  implemented_by: notebook/manager.py
+  command_exposure: l3
+  exposure: tool
+  validate_after: [PYTHONPATH=brain-mcp python3 brain-mcp/tests/selftest_notebook.py]
+  status: implemented
+ops:
+  validate: [PYTHONPATH=brain-mcp python3 brain-mcp/tests/selftest_notebook.py]
+manager: {status: none}
+commands: []
+disclosure:
+  l0: {route: domain-summary}
+  l1: {command_bundle: null}
+  l2: {resources: ['notebook://{path}']}
+  l3: {tools: [notebook_capture]}

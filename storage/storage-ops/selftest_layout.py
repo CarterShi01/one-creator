@@ -14,7 +14,8 @@ if str(REPO) not in sys.path:
     sys.path.insert(0, str(REPO))
 
 from storage.api import StorageCatalog  # noqa: E402
-from storage.model import StorageLocationError  # noqa: E402
+from storage.model import (BackendFormat, BackendKind, RecoveryStrategy,
+                           StorageLocationError)  # noqa: E402
 
 
 def main():
@@ -51,6 +52,12 @@ def main():
         check("Global Memory 有独立显式地址、不拿空 project 冒充",
               catalog.location("memory.global").relative_path ==
               "durable/git/global/memory")
+        check("Catalog v2 将 backend/format/versioning 与 custody 正交分类",
+              catalog.layout_version == 2
+              and m1.backend.kind == BackendKind.FILESYSTEM
+              and m1.backend.format == BackendFormat.MARKDOWN_TREE
+              and m1.recovery.strategy == RecoveryStrategy.GIT_PUSH
+              and m1.custody.normal_read)
         platform = catalog.location("platform.users")
         check("平台表在所有 principal 之外", "tenants" not in platform.relative_path,
               platform.relative_path)
@@ -96,7 +103,8 @@ def main():
         quarantine = catalog.location("recovery.legacy-provider", purpose="recovery")
         check("legacy provider 隔离区由 Catalog 寻址且不搭普通备份",
               quarantine.relative_path == "recovery/legacy/providers/hermes"
-              and quarantine.backup == "provider-policy")
+              and quarantine.recovery.strategy == RecoveryStrategy.PROVIDER_POLICY
+              and not quarantine.custody.normal_read)
         rejects("普通逻辑不能读取 legacy provider 隔离区",
                 lambda: catalog.location("recovery.legacy-provider"))
         rejects("普通逻辑不能直接解析 provider Home",

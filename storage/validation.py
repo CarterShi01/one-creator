@@ -100,7 +100,10 @@ def semantic_errors(document: Mapping[str, Any]) -> list[str]:
                 scope, sorted(expected), sorted(variables)))
 
         provider = raw.get("provider")
-        if scope == "provider" or raw.get("medium") == "provider-home":
+        backend = raw.get("backend") or {}
+        custody = raw.get("custody") or {}
+        recovery = raw.get("recovery") or {}
+        if scope == "provider":
             if not provider:
                 errors.append(prefix + "provider store requires provider")
             if not path.startswith("providers/"):
@@ -110,22 +113,36 @@ def semantic_errors(document: Mapping[str, Any]) -> list[str]:
         elif path.startswith("providers/"):
             errors.append(prefix + "non-provider store must not live under providers/")
 
-        durability = raw.get("durability")
-        backup = raw.get("backup")
-        if durability in ("authoritative", "recoverable") and backup == "none":
+        durability = custody.get("durability")
+        strategy = recovery.get("strategy")
+        role = custody.get("role")
+        if durability in ("authoritative", "recoverable") and strategy == "none":
             errors.append(prefix + "durable authority requires a backup route")
-        if durability in ("rebuildable", "ephemeral") and backup != "none":
+        if durability in ("rebuildable", "ephemeral") and strategy != "none":
             errors.append(prefix + "rebuildable/ephemeral stores must not ride backup")
-        if raw.get("authority") == "recovery" and raw.get("normal_read") != "forbidden":
-            errors.append(prefix + "recovery stores must set normal_read=forbidden")
-        if raw.get("secret_policy") == "contains-secrets" and backup == "git":
+        if role == "recovery" and custody.get("normal_read") is not False:
+            errors.append(prefix + "recovery stores must set custody.normal_read=false")
+        if custody.get("secret_policy") == "contains-secrets" and strategy == "git-push":
             errors.append(prefix + "secret-bearing stores must not use ordinary Git backup")
 
+        kind = backend.get("kind")
+        fmt = backend.get("format")
+        versioning = backend.get("versioning")
+        if kind == "sqlite" and (fmt != "relational" or versioning != "none"):
+            errors.append(prefix + "sqlite backend must be relational and unversioned")
+        if versioning == "git" and kind != "filesystem":
+            errors.append(prefix + "Git versioning requires a filesystem backend")
+        if fmt == "provider-native" and versioning != "provider":
+            errors.append(prefix + "provider-native format requires provider versioning")
+        if role in ("derived", "cache") and durability not in ("rebuildable", "ephemeral"):
+            errors.append(prefix + "derived/cache custody must be rebuildable or ephemeral")
+
         if sid == "desk.files":
-            wanted = (scope == "principal" and raw.get("medium") == "filesystem"
-                      and backup == "snapshot" and variables == {"principal"})
+            wanted = (scope == "principal" and kind == "filesystem"
+                      and fmt == "arbitrary-files" and strategy == "snapshot"
+                      and variables == {"principal"})
             if not wanted:
-                errors.append(prefix + "desk.files must be principal/filesystem/snapshot")
+                errors.append(prefix + "desk.files must be principal/filesystem/arbitrary-files/snapshot")
 
         normalized = str(PurePosixPath(path))
         if normalized in paths:

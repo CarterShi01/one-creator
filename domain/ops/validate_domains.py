@@ -35,7 +35,7 @@ SCHEMA = REPO / "domain" / "core" / "domain-manifest.schema.json"
 # list: their truth lives elsewhere and their runtime implementations are in
 # brain-mcp/domains/, which is the control plane, not the declaration plane.
 DOMAIN_DIRS = ("team", "project", "goal", "infra", "context", "memory", "desk",
-               "workitem", "architecture", "project-intent")
+               "notebook", "workitem", "architecture", "project-intent")
 HUMAN_CONFIRMATION_MARKERS = ("明确点头", "显式点头", "用户点头", "用户确认", "确认?")
 APPROVAL_CONTEXT_MARKERS = ("approval_prepare", "approval_ref", "approval_choice", "approval_source")
 KNOWN_WRITE_AUTHORITIES = {
@@ -732,7 +732,10 @@ def _validate_one(path: Path, document: dict, roles: set[str], capability_names:
         str(item)
         for item in ((document.get("ops") or {}).get("validate") or [])
     }
-    provider_templates = set(context_templates if domain == "context" else ())
+    # Every Authority provider is checked only against its own manifest. Context
+    # exposes a global discovery registry through context.api, but that registry
+    # does not make Context the provider of every domain's Resource.
+    provider_templates = set()
     binding_templates = set()
     for provider in resources.get("providers") or []:
         if not _path_exists(str(provider)):

@@ -95,6 +95,25 @@ def _public_api(alias, *parts):
     return module
 
 
+def _domain_module(alias, directory, module):
+    """Load a top-level authority package without colliding with Brain flat names."""
+    if REPO not in sys.path:
+        sys.path.append(REPO)
+    if alias not in sys.modules:
+        root = os.path.join(REPO, directory)
+        init_path = os.path.join(root, "__init__.py")
+        if not os.path.isfile(init_path):
+            raise RuntimeError("public domain package is missing: %s" % init_path)
+        spec = importlib.util.spec_from_file_location(
+            alias, init_path, submodule_search_locations=[root])
+        if spec is None or spec.loader is None:
+            raise RuntimeError("public domain package cannot be loaded: %s" % init_path)
+        package = importlib.util.module_from_spec(spec)
+        sys.modules[alias] = package
+        spec.loader.exec_module(package)
+    return importlib.import_module(alias + "." + module)
+
+
 def project_api():
     """The read gate for the Project domain -- **is the class itself** now
     (`materialize/api.py` has been removed).
@@ -123,6 +142,30 @@ def goal_api():
         sys.path.append(REPO)          # append -- see kernel/atomic_file.py for the reasoning
     import goal.model
     return goal.model
+
+
+def memory_api():
+    return _domain_module("oc_memory_domain", "memory", "api")
+
+
+def memory_resources():
+    return _domain_module("oc_memory_domain", "memory", "resources")
+
+
+def desk_api():
+    return _domain_module("oc_desk_domain", "desk", "api")
+
+
+def desk_resources():
+    return _domain_module("oc_desk_domain", "desk", "resources")
+
+
+def notebook_api():
+    return _domain_module("oc_notebook_domain", "notebook", "api")
+
+
+def notebook_resources():
+    return _domain_module("oc_notebook_domain", "notebook", "resources")
 
 
 def context_api():

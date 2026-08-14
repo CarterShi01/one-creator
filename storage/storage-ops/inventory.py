@@ -38,7 +38,7 @@ def main(argv=None):
         )
         if can_expand:
             purpose = "provider" if scope == Scope.PROVIDER else (
-                "recovery" if row["normal_read"] == "forbidden" else "admin")
+                "recovery" if not row["custody"]["normal_read"] else "admin")
             try:
                 found = catalog.location(row["id"], principal=args.principal,
                                          project=args.project, unit=args.unit,
@@ -53,8 +53,9 @@ def main(argv=None):
     else:
         for row in rows:
             location = row.get("resolved_path", row["path"])
-            print("%-28s %-10s %-14s %s" % (
-                row["id"], row["scope"], row["medium"], location))
+            backend = "%s/%s" % (row["backend"]["kind"], row["backend"]["format"])
+            print("%-28s %-10s %-28s %s" % (
+                row["id"], row["scope"], backend, location))
     return 0
 
 

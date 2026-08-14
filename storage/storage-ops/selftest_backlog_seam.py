@@ -66,6 +66,8 @@ def main():
                                    source_digest="sha256:selftest")
             storage.activate_scope(storage.OC_CORE_SCOPE, mode="fresh",
                                    source_digest="sha256:selftest")
+            storage.activate_scope(storage.OBJECT_DB_SCOPE, mode="fresh",
+                                   source_digest="sha256:selftest")
             check("组装层接受显式 Storage cutover", wiring.wire_storage_custody(memory_space))
             check("Memory 空间报告由 Storage 托管", memory_space.storage_managed())
 

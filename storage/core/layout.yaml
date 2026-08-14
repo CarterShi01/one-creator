@@ -1,265 +1,207 @@
 # storage/core/layout.yaml — physical custody catalog, not business truth.
-layout_version: 1
+layout_version: 2
 stores:
   - id: storage.repository
     authority: storage
-    medium: git-tree
     scope: global
     path: durable/git
-    durability: recoverable
-    backup: git
-    normal_read: authority-only
-    secret_policy: scan
+    backend: {kind: filesystem, format: arbitrary-files, versioning: git}
+    custody: {role: authority, durability: recoverable, normal_read: true, secret_policy: scan}
+    recovery: {strategy: git-push}
   - id: storage.activation
     authority: storage
-    medium: git-file
     scope: global
     path: durable/git/_storage/activation.json
-    durability: authoritative
-    backup: git
-    normal_read: authority-only
-    secret_policy: none
+    backend: {kind: filesystem, format: json-document, versioning: git}
+    custody: {role: authority, durability: authoritative, normal_read: true, secret_policy: none}
+    recovery: {strategy: git-push}
   - id: platform.users
     authority: oc
-    medium: git-file
     scope: platform
     path: durable/git/platform/users.json
-    durability: authoritative
-    backup: git
-    normal_read: authority-only
-    secret_policy: none
+    backend: {kind: filesystem, format: json-document, versioning: git}
+    custody: {role: authority, durability: authoritative, normal_read: true, secret_policy: none}
+    recovery: {strategy: git-push}
   - id: platform.ownership
     authority: oc
-    medium: git-file
     scope: platform
     path: durable/git/platform/ownership.json
-    durability: authoritative
-    backup: git
-    normal_read: authority-only
-    secret_policy: none
+    backend: {kind: filesystem, format: json-document, versioning: git}
+    custody: {role: authority, durability: authoritative, normal_read: true, secret_policy: none}
+    recovery: {strategy: git-push}
   - id: work.runtime-db
     authority: oc
-    medium: sqlite
     scope: principal
     path: state/tenants/{principal}/oc.db
-    durability: authoritative
-    backup: sqlite-export
-    normal_read: authority-only
-    secret_policy: none
+    backend: {kind: sqlite, format: relational, versioning: none}
+    custody: {role: authority, durability: authoritative, normal_read: true, secret_policy: none}
+    recovery: {strategy: sqlite-export}
   - id: oc.object-db
     authority: oc
-    medium: sqlite
     scope: global
     path: state/oc.db
-    durability: authoritative
-    backup: sqlite-export
-    normal_read: authority-only
-    secret_policy: none
+    backend: {kind: sqlite, format: relational, versioning: none}
+    custody: {role: authority, durability: authoritative, normal_read: true, secret_policy: none}
+    recovery: {strategy: sqlite-export}
   - id: project.registry
     authority: project
-    medium: git-file
     scope: project
     path: durable/git/projects/{project}/project.yaml
-    durability: authoritative
-    backup: git
-    normal_read: authority-only
-    secret_policy: none
+    backend: {kind: filesystem, format: json-document, versioning: git}
+    custody: {role: authority, durability: authoritative, normal_read: true, secret_policy: none}
+    recovery: {strategy: git-push}
   - id: project.squad
     authority: team
-    medium: git-file
     scope: project
     path: durable/git/projects/{project}/squad.yaml
-    durability: authoritative
-    backup: git
-    normal_read: authority-only
-    secret_policy: none
+    backend: {kind: filesystem, format: json-document, versioning: git}
+    custody: {role: authority, durability: authoritative, normal_read: true, secret_policy: none}
+    recovery: {strategy: git-push}
   - id: project.about
     authority: project
-    medium: git-file
     scope: project
     path: durable/git/projects/{project}/about.yaml
-    durability: authoritative
-    backup: git
-    normal_read: authority-only
-    secret_policy: scan
+    backend: {kind: filesystem, format: json-document, versioning: git}
+    custody: {role: authority, durability: authoritative, normal_read: true, secret_policy: scan}
+    recovery: {strategy: git-push}
   - id: project.suggestions
     authority: project
-    medium: git-file
     scope: project
     path: durable/git/projects/{project}/suggestions.json
-    durability: authoritative
-    backup: git
-    normal_read: authority-only
-    secret_policy: scan
+    backend: {kind: filesystem, format: json-document, versioning: git}
+    custody: {role: authority, durability: authoritative, normal_read: true, secret_policy: scan}
+    recovery: {strategy: git-push}
   - id: project.memory
     authority: memory
-    medium: git-tree
     scope: project
     path: durable/git/projects/{project}/memory
-    durability: authoritative
-    backup: git
-    normal_read: authority-only
-    secret_policy: scan
+    backend: {kind: filesystem, format: markdown-tree, versioning: git}
+    custody: {role: authority, durability: authoritative, normal_read: true, secret_policy: scan}
+    recovery: {strategy: git-push}
   - id: project.intent
     authority: project-intent
-    medium: git-tree
     scope: project
     path: durable/git/projects/{project}/intent
-    durability: authoritative
-    backup: git
-    normal_read: authority-only
-    secret_policy: scan
+    backend: {kind: filesystem, format: json-document, versioning: git}
+    custody: {role: authority, durability: authoritative, normal_read: true, secret_policy: scan}
+    recovery: {strategy: git-push}
   - id: project.docs
     authority: resources
-    medium: git-tree
     scope: project
     path: durable/git/projects/{project}/docs
-    durability: authoritative
-    backup: git
-    normal_read: authority-only
-    secret_policy: scan
+    backend: {kind: filesystem, format: markdown-tree, versioning: git}
+    custody: {role: authority, durability: authoritative, normal_read: true, secret_policy: scan}
+    recovery: {strategy: git-push}
   - id: project.notes
     authority: resources
-    medium: git-tree
     scope: project
     path: durable/git/projects/{project}/notes
-    durability: authoritative
-    backup: git
-    normal_read: authority-only
-    secret_policy: scan
+    backend: {kind: filesystem, format: markdown-tree, versioning: git}
+    custody: {role: authority, durability: authoritative, normal_read: true, secret_policy: scan}
+    recovery: {strategy: git-push}
   - id: project.resources
     authority: resources
-    medium: git-tree
     scope: project
     path: durable/git/projects/{project}/resources
-    durability: authoritative
-    backup: git
-    normal_read: authority-only
-    secret_policy: scan
+    backend: {kind: filesystem, format: arbitrary-files, versioning: git}
+    custody: {role: authority, durability: authoritative, normal_read: true, secret_policy: scan}
+    recovery: {strategy: git-push}
   - id: memory.global
     authority: memory
-    medium: git-tree
     scope: global
     path: durable/git/global/memory
-    durability: authoritative
-    backup: git
-    normal_read: authority-only
-    secret_policy: scan
+    backend: {kind: filesystem, format: markdown-tree, versioning: git}
+    custody: {role: authority, durability: authoritative, normal_read: true, secret_policy: scan}
+    recovery: {strategy: git-push}
   - id: resource.common
     authority: resources
-    medium: git-tree
     scope: global
     path: durable/git/global/resources
-    durability: authoritative
-    backup: git
-    normal_read: authority-only
-    secret_policy: scan
+    backend: {kind: filesystem, format: arbitrary-files, versioning: git}
+    custody: {role: authority, durability: authoritative, normal_read: true, secret_policy: scan}
+    recovery: {strategy: git-push}
   - id: work.unit
     authority: execution
-    medium: git-tree
     scope: workitem
     path: durable/git/projects/{project}/work/{unit}
-    durability: authoritative
-    backup: git
-    normal_read: authority-only
-    secret_policy: scan
+    backend: {kind: filesystem, format: arbitrary-files, versioning: git}
+    custody: {role: authority, durability: authoritative, normal_read: true, secret_policy: scan}
+    recovery: {strategy: git-push}
   - id: ledger.audit
     authority: oc
-    medium: git-tree
     scope: global
     path: durable/git/ledgers/audit
-    durability: authoritative
-    backup: git
-    normal_read: authority-only
-    secret_policy: scan
+    backend: {kind: filesystem, format: json-document, versioning: git}
+    custody: {role: authority, durability: authoritative, normal_read: true, secret_policy: scan}
+    recovery: {strategy: git-push}
   - id: ledger.usage
     authority: oc
-    medium: git-tree
     scope: global
     path: durable/git/ledgers/usage
-    durability: authoritative
-    backup: git
-    normal_read: authority-only
-    secret_policy: scan
+    backend: {kind: filesystem, format: json-document, versioning: git}
+    custody: {role: authority, durability: authoritative, normal_read: true, secret_policy: scan}
+    recovery: {strategy: git-push}
   - id: ledger.reflux
     authority: memory
-    medium: git-tree
     scope: global
     path: durable/git/ledgers/reflux
-    durability: authoritative
-    backup: git
-    normal_read: authority-only
-    secret_policy: scan
+    backend: {kind: filesystem, format: json-document, versioning: git}
+    custody: {role: authority, durability: authoritative, normal_read: true, secret_policy: scan}
+    recovery: {strategy: git-push}
   - id: team.operations
     authority: team
-    medium: git-tree
     scope: global
     path: durable/git/global/team
-    durability: authoritative
-    backup: git
-    normal_read: authority-only
-    secret_policy: scan
+    backend: {kind: filesystem, format: json-document, versioning: git}
+    custody: {role: authority, durability: authoritative, normal_read: true, secret_policy: scan}
+    recovery: {strategy: git-push}
   - id: recovery.workitem-export
     authority: recovery
-    medium: git-tree
     scope: principal
     path: durable/git/exports/tenants/{principal}/workitems
-    durability: recoverable
-    backup: git
-    normal_read: forbidden
-    secret_policy: scan
+    backend: {kind: filesystem, format: json-document, versioning: git}
+    custody: {role: recovery, durability: recoverable, normal_read: false, secret_policy: scan}
+    recovery: {strategy: git-push}
   - id: recovery.record-export
     authority: recovery
-    medium: git-tree
     scope: principal
     path: durable/git/exports/tenants/{principal}/records
-    durability: recoverable
-    backup: git
-    normal_read: forbidden
-    secret_policy: scan
+    backend: {kind: filesystem, format: json-document, versioning: git}
+    custody: {role: recovery, durability: recoverable, normal_read: false, secret_policy: scan}
+    recovery: {strategy: git-push}
   - id: recovery.legacy-provider
     authority: recovery
-    medium: filesystem
     scope: global
     path: recovery/legacy/providers/hermes
-    durability: recoverable
-    backup: provider-policy
-    normal_read: forbidden
-    secret_policy: exclude
+    backend: {kind: filesystem, format: provider-native, versioning: provider}
+    custody: {role: recovery, durability: recoverable, normal_read: false, secret_policy: exclude}
+    recovery: {strategy: provider-policy}
   - id: desk.files
-    authority: principal
-    medium: filesystem
+    authority: desk
     scope: principal
     path: durable/desks/{principal}
-    durability: authoritative
-    backup: snapshot
-    normal_read: authority-only
-    secret_policy: scan
+    backend: {kind: filesystem, format: arbitrary-files, versioning: none}
+    custody: {role: authority, durability: authoritative, normal_read: true, secret_policy: scan}
+    recovery: {strategy: snapshot}
   - id: provider.hermes.home
     authority: provider-hermes
-    medium: provider-home
     scope: provider
     path: providers/hermes/home
-    durability: recoverable
-    backup: provider-policy
-    normal_read: provider-only
+    backend: {kind: filesystem, format: provider-native, versioning: provider}
+    custody: {role: authority, durability: recoverable, normal_read: false, secret_policy: exclude}
+    recovery: {strategy: provider-policy}
     provider: hermes
-    secret_policy: exclude
   - id: cache.local
     authority: cache
-    medium: cache
     scope: global
     path: cache
-    durability: ephemeral
-    backup: none
-    normal_read: allowed
-    secret_policy: none
+    backend: {kind: filesystem, format: arbitrary-files, versioning: none}
+    custody: {role: cache, durability: ephemeral, normal_read: true, secret_policy: none}
+    recovery: {strategy: none}
   - id: derived.indexes
     authority: derived
-    medium: derived
     scope: global
     path: derived/indexes
-    durability: rebuildable
-    backup: none
-    normal_read: allowed
-    secret_policy: none
+    backend: {kind: filesystem, format: arbitrary-files, versioning: none}
+    custody: {role: derived, durability: rebuildable, normal_read: true, secret_policy: none}
+    recovery: {strategy: none}

@@ -1,8 +1,8 @@
 {
   "version": 1,
   "entries": [
-    {"path":"brain-mcp/app/context_reader.py","line":102,"rule":"direct-legacy-child-override","fingerprint":"sha256:d75019fb1c040a68","owner":"brain-app","reason":"Explicit runlog root is an isolated-test/admin pin; production resolves provider.hermes.home first."},
-    {"path":"brain-mcp/app/context_reader.py","line":104,"rule":"direct-legacy-child-override","fingerprint":"sha256:fc4592662902123c","owner":"brain-app","reason":"Companion read for the explicit runlog test/admin pin."},
+    {"path":"brain-mcp/app/context_reader.py","line":106,"rule":"direct-legacy-child-override","fingerprint":"sha256:d75019fb1c040a68","owner":"brain-app","reason":"Explicit runlog root is an isolated-test/admin pin; production resolves provider.hermes.home first."},
+    {"path":"brain-mcp/app/context_reader.py","line":108,"rule":"direct-legacy-child-override","fingerprint":"sha256:fc4592662902123c","owner":"brain-app","reason":"Companion read for the explicit runlog test/admin pin."},
     {"path":"brain-mcp/domains/identity/users_store.py","line":116,"rule":"direct-legacy-child-override","fingerprint":"sha256:a58370499e946196","owner":"identity","reason":"Explicit isolated-test/admin pin; production requires platform.users from Storage."},
     {"path":"brain-mcp/domains/identity/users_store.py","line":510,"rule":"direct-legacy-child-override","fingerprint":"sha256:eaa6c46a93fac31b","owner":"identity","reason":"The private user-admin CLI exposes an explicit --path repair/test option; it is never an automatic fallback."},
     {"path":"brain-mcp/domains/memory/memory_space.py","line":117,"rule":"direct-legacy-child-override","fingerprint":"sha256:c9308516fdce5261","owner":"memory","reason":"Explicit Memory fixture pin; production injects the complete Storage graph."},

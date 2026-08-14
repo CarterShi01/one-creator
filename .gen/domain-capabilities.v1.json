@@ -752,8 +752,6 @@
           "resources": [
             "repo://{project}/{path}",
             "work://{project}/{path}",
-            "memory://project/{project}",
-            "desk://{principal}/{path}",
             "artifact://{workitem}/{artifact}"
           ]
         },
@@ -789,10 +787,8 @@
       "refs": [
         "repo",
         "work",
-        "memory",
         "runlog",
         "artifact",
-        "desk",
         "context"
       ],
       "resources": {
@@ -800,8 +796,7 @@
           "brain-mcp/app/context_resources_api.py"
         ],
         "providers": [
-          "brain-mcp/app/context_resources.py",
-          "brain-mcp/app/desk_resources.py"
+          "brain-mcp/app/context_resources.py"
         ],
         "read": [
           {
@@ -841,36 +836,6 @@
               "audience": [
                 "assistant"
               ],
-              "priority": 0.9
-            },
-            "description": "MEMORY.md / USER.md / global-notes.md。跨项目长期有效的高层事实与用户画像;仅 founder 座舱可读。",
-            "mimeType": "text/markdown",
-            "name": "global-memory",
-            "status": "implemented",
-            "title": "全局记忆(有界精选)",
-            "uriTemplate": "memory://global/{name}",
-            "visibility": "founder"
-          },
-          {
-            "annotations": {
-              "audience": [
-                "assistant"
-              ],
-              "priority": 0.7
-            },
-            "description": "该项目自己的记忆。`memory://{project}` 是等价简写(parser 里兜,不单列模板)。",
-            "mimeType": "text/markdown",
-            "name": "project-memory",
-            "status": "implemented",
-            "title": "项目记忆",
-            "uriTemplate": "memory://project/{project}",
-            "visibility": "scoped"
-          },
-          {
-            "annotations": {
-              "audience": [
-                "assistant"
-              ],
               "priority": 0.3
             },
             "description": "对话/运行细节。写侧 runlog-export 未建,读侧可用但目前无内容。",
@@ -896,22 +861,6 @@
             "title": "WorkItem 正式交付物",
             "uriTemplate": "artifact://{workitem}/{artifact}",
             "visibility": "scoped"
-          },
-          {
-            "annotations": {
-              "audience": [
-                "user",
-                "assistant"
-              ],
-              "priority": 0.6
-            },
-            "description": "与 Project 无关的 principal 中心文件空间;owner 从认证上下文派生,跨 principal 与不存在对象同貌。二进制正文以 base64 envelope 返回。",
-            "mimeType": "application/octet-stream",
-            "name": "central-desk",
-            "status": "implemented",
-            "title": "Central Desk 文件",
-            "uriTemplate": "desk://{principal}/{path}",
-            "visibility": "scoped"
           }
         ]
       },
@@ -925,9 +874,7 @@
           "context/core/context-slots.yaml",
           "context/core/vocabulary.yaml",
           "context/domain.yaml",
-          "context/core/*.schema.json",
-          "storage://provider.hermes.home/memories/MEMORY.md",
-          "storage://provider.hermes.home/memories/USER.md"
+          "context/core/*.schema.json"
         ],
         "public_read_boundary": "context/api.py"
       }
@@ -943,7 +890,10 @@
           "command_bundle": null
         },
         "l2": {
-          "resources": []
+          "resources": [
+            "memory://global/{name}",
+            "memory://project/{project}"
+          ]
         },
         "l3": {
           "tools": [
@@ -1067,11 +1017,48 @@
           "PYTHONPATH=brain-mcp python3 brain-mcp/tests/selftest_memory.py"
         ]
       },
-      "refs": [],
+      "refs": [
+        "memory"
+      ],
       "resources": {
-        "api_bindings": [],
-        "providers": [],
-        "read": []
+        "api_bindings": [
+          "brain-mcp/app/memory_resources_api.py"
+        ],
+        "providers": [
+          "memory/resources.py"
+        ],
+        "read": [
+          {
+            "annotations": {
+              "audience": [
+                "assistant"
+              ],
+              "priority": 0.9
+            },
+            "description": "Authorized global Memory document, read on demand.",
+            "mimeType": "text/markdown",
+            "name": "global-memory",
+            "status": "implemented",
+            "title": "Global Memory",
+            "uriTemplate": "memory://global/{name}",
+            "visibility": "founder"
+          },
+          {
+            "annotations": {
+              "audience": [
+                "assistant"
+              ],
+              "priority": 0.7
+            },
+            "description": "Authorized project Memory document, read on demand.",
+            "mimeType": "text/markdown",
+            "name": "project-memory",
+            "status": "implemented",
+            "title": "Project Memory",
+            "uriTemplate": "memory://project/{project}",
+            "visibility": "scoped"
+          }
+        ]
       },
       "summary": "Project、global 与 Work Unit 的持久正文写入协议。",
       "title": "Memory",
@@ -1084,7 +1071,7 @@
           "storage://work.unit",
           "storage://ledger.reflux"
         ],
-        "public_read_boundary": "brain-mcp/domains/memory/memory_api.py"
+        "public_read_boundary": "memory/api.py"
       }
     },
     {
@@ -1098,7 +1085,9 @@
           "command_bundle": null
         },
         "l2": {
-          "resources": []
+          "resources": [
+            "desk://{principal}/{path}"
+          ]
         },
         "l3": {
           "tools": [
@@ -1231,11 +1220,34 @@
           "PYTHONPATH=brain-mcp python3 brain-mcp/tests/selftest_desk_api.py"
         ]
       },
-      "refs": [],
+      "refs": [
+        "desk"
+      ],
       "resources": {
-        "api_bindings": [],
-        "providers": [],
-        "read": []
+        "api_bindings": [
+          "brain-mcp/app/desk_resources_api.py"
+        ],
+        "providers": [
+          "desk/resources.py"
+        ],
+        "read": [
+          {
+            "annotations": {
+              "audience": [
+                "user",
+                "assistant"
+              ],
+              "priority": 0.6
+            },
+            "description": "Authenticated principal-owned file, read on demand with byte budgets.",
+            "mimeType": "application/octet-stream",
+            "name": "central-desk",
+            "status": "implemented",
+            "title": "Central Desk file",
+            "uriTemplate": "desk://{principal}/{path}",
+            "visibility": "scoped"
+          }
+        ]
       },
       "summary": "Principal-owned Central Desk 文件正文写入协议。",
       "title": "Desk",
@@ -1245,7 +1257,108 @@
         "paths": [
           "storage://desk.files"
         ],
-        "public_read_boundary": "brain-mcp/app/desk_api.py"
+        "public_read_boundary": "desk/api.py"
+      }
+    },
+    {
+      "commands": [],
+      "context_protocol": null,
+      "disclosure": {
+        "l0": {
+          "route": "domain-summary"
+        },
+        "l1": {
+          "command_bundle": null
+        },
+        "l2": {
+          "resources": [
+            "notebook://{path}"
+          ]
+        },
+        "l3": {
+          "tools": [
+            "notebook_capture"
+          ]
+        }
+      },
+      "domain": "notebook",
+      "manager": {
+        "hand": null,
+        "note": null,
+        "profile": null,
+        "profile_ask": {},
+        "skills": [],
+        "status": "none"
+      },
+      "mutations": [
+        {
+          "api_binding": "brain-mcp/domains/notebook/notebook_api.py",
+          "approval": "authenticated-principal",
+          "command_exposure": "l3",
+          "exposure": "tool",
+          "forbidden_fields": [
+            "path",
+            "owner",
+            "principal"
+          ],
+          "implemented_by": "notebook/manager.py",
+          "kind": "append-note",
+          "name": "notebook_capture",
+          "status": "implemented",
+          "tool": "notebook_capture",
+          "validate_after": [
+            "PYTHONPATH=brain-mcp python3 brain-mcp/tests/selftest_notebook.py"
+          ],
+          "write_authorities": {
+            "$OC_NOTEBOOK_DIR/inbox": "external-runtime"
+          },
+          "writes": [
+            "$OC_NOTEBOOK_DIR/inbox"
+          ]
+        }
+      ],
+      "ops": {
+        "validate": [
+          "PYTHONPATH=brain-mcp python3 brain-mcp/tests/selftest_notebook.py"
+        ]
+      },
+      "refs": [
+        "notebook"
+      ],
+      "resources": {
+        "api_bindings": [
+          "brain-mcp/app/notebook_resources_api.py"
+        ],
+        "providers": [
+          "notebook/resources.py"
+        ],
+        "read": [
+          {
+            "annotations": {
+              "audience": [
+                "assistant"
+              ],
+              "priority": 0.6
+            },
+            "description": "Explicitly configured federated Vault document; bodies are read on demand.",
+            "mimeType": "text/markdown",
+            "name": "notebook-document",
+            "status": "implemented",
+            "title": "Notebook Markdown document",
+            "uriTemplate": "notebook://{path}",
+            "visibility": "scoped"
+          }
+        ]
+      },
+      "summary": "Federated Markdown knowledge authority with explicit Vault configuration.",
+      "title": "Notebook",
+      "truth": {
+        "kind": "external-system",
+        "owner": "notebook",
+        "paths": [
+          "$OC_NOTEBOOK_DIR"
+        ],
+        "public_read_boundary": "notebook/api.py"
       }
     },
     {
@@ -2382,6 +2495,16 @@
         "status": "implemented",
         "tool": "memory_write"
       },
+      "notebook_capture": {
+        "api_binding": "brain-mcp/domains/notebook/notebook_api.py",
+        "approval": "authenticated-principal",
+        "command_exposure": "l3",
+        "domain": "notebook",
+        "exposure": "tool",
+        "kind": "append-note",
+        "status": "implemented",
+        "tool": "notebook_capture"
+      },
       "project_archive": {
         "api_binding": "brain-mcp/app/declare_api.py",
         "approval": "explicit-human-confirmation",
@@ -2618,12 +2741,13 @@
       "area": "goal",
       "artifact": "context",
       "context": "context",
-      "desk": "context",
+      "desk": "desk",
       "goal": "goal",
       "hand": "infra",
       "infra": "infra",
       "machine": "infra",
-      "memory": "context",
+      "memory": "memory",
+      "notebook": "notebook",
       "project": "project",
       "project-intent": "project-intent",
       "repo": "context",
@@ -2654,7 +2778,7 @@
         "visibility": "scoped"
       },
       "desk://{principal}/{path}": {
-        "domain": "context",
+        "domain": "desk",
         "status": "implemented",
         "visibility": "scoped"
       },
@@ -2684,12 +2808,17 @@
         "visibility": "scoped"
       },
       "memory://global/{name}": {
-        "domain": "context",
+        "domain": "memory",
         "status": "implemented",
         "visibility": "founder"
       },
       "memory://project/{project}": {
-        "domain": "context",
+        "domain": "memory",
+        "status": "implemented",
+        "visibility": "scoped"
+      },
+      "notebook://{path}": {
+        "domain": "notebook",
         "status": "implemented",
         "visibility": "scoped"
       },
@@ -2776,7 +2905,7 @@
     }
   },
   "schema_version": 1,
-  "source_sha256": "96b427682e0aa88215f9e0b12a0620127fd565ec146b807b8f9d2e020c259f38",
+  "source_sha256": "2b8440cd69f88faccc1866f04c1007d7e03e6b71338a8f9d02f7ab52b4c00b40",
   "sources": [
     "team/domain.yaml",
     "project/domain.yaml",
@@ -2785,6 +2914,7 @@
     "context/domain.yaml",
     "memory/domain.yaml",
     "desk/domain.yaml",
+    "notebook/domain.yaml",
     "workitem/domain.yaml",
     "architecture/domain.yaml",
     "project-intent/domain.yaml",

@@ -10,17 +10,14 @@ ResourceNotFound = RESOURCE.ResourceNotFound
 
 
 def templates():
-    return [{
-        "uriTemplate": "notebook://{path}",
-        "name": "notebook-document",
-        "title": "Notebook markdown document",
-        "mimeType": "text/markdown",
-        "annotations": {"audience": ["assistant"], "priority": 0.6},
-    }]
+    import _repo
+    return _repo.notebook_resources().templates()
 
 
 def list_(*, visibility="founder"):
     payload = NB.list_()
+    if payload.get("error"):
+        raise RuntimeError(payload["error"])
     resources = []
     for path in payload.get("files") or []:
         path = path.replace("\\", "/")

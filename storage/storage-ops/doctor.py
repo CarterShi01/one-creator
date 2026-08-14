@@ -197,19 +197,19 @@ def _snapshot_health(root: Path, max_age_seconds: int) -> dict:
     return {"ok": not errors, "channels": rendered, "errors": errors}
 
 
-def main(argv=None):
-    parser = argparse.ArgumentParser()
-    parser.add_argument("--storage-root")
-    parser.add_argument("--snapshot-root")
-    parser.add_argument("--max-backup-age-hours", type=float, default=48.0)
-    parser.add_argument("--require-activation", action="store_true")
-    parser.add_argument("--require-backups", action="store_true")
-    parser.add_argument("--json", action="store_true")
-    args = parser.parse_args(argv)
-    selected = args.storage_root or os.environ.get("OC_STORAGE_ROOT")
+def build_report(storage_root=None, snapshot_root=None, max_backup_age_hours=48.0,
+                 require_activation=False, require_backups=False):
+    """Collect the canonical private Storage diagnostic report.
+
+    This function is intentionally reusable by an explicit ops refresh. Cockpit
+    request paths must read the safe receipt produced from it, never call it.
+    """
+    selected = storage_root or os.environ.get("OC_STORAGE_ROOT")
     report = {"checks": {}, "errors": [], "warnings": []}
     if not selected or not Path(selected).expanduser().is_absolute():
-        parser.error("--storage-root/OC_STORAGE_ROOT must be absolute")
+        report["errors"].append("--storage-root/OC_STORAGE_ROOT must be absolute")
+        report["ok"] = False
+        return report
     try:
         catalog = StorageCatalog(storage_root=selected)
         root = catalog.instance_root
@@ -227,7 +227,7 @@ def main(argv=None):
         report["checks"]["activation"] = {"ok": all(active.values()), "scopes": active}
         missing = [scope for scope, ok in active.items() if not ok]
         if missing:
-            target = report["errors"] if args.require_activation else report["warnings"]
+            target = report["errors"] if require_activation else report["warnings"]
             target.append("unactivated Storage scopes: %s" % ", ".join(missing))
 
         object_evidence = scopes.get(OBJECT_DB_SCOPE)
@@ -246,17 +246,17 @@ def main(argv=None):
             if not report["checks"][key]["ok"]:
                 report["errors"].extend(report["checks"][key]["errors"])
 
-        max_age_seconds = int(args.max_backup_age_hours * 3600)
+        max_age_seconds = int(float(max_backup_age_hours) * 3600)
         git = _git_health(catalog.location("storage.repository", purpose="admin").path,
                           max_age_seconds)
         report["checks"]["git_backup"] = git
         if not git["ok"]:
-            target = report["errors"] if args.require_backups else report["warnings"]
+            target = report["errors"] if require_backups else report["warnings"]
             target.extend(git["errors"])
 
-        snapshot_root = args.snapshot_root or os.environ.get("OC_STORAGE_SNAPSHOT_ROOT")
-        if snapshot_root:
-            selected_snapshots = Path(snapshot_root).expanduser().resolve()
+        selected_snapshot_root = snapshot_root or os.environ.get("OC_STORAGE_SNAPSHOT_ROOT")
+        if selected_snapshot_root:
+            selected_snapshots = Path(selected_snapshot_root).expanduser().resolve()
             try:
                 selected_snapshots.relative_to(root)
             except ValueError:
@@ -266,13 +266,29 @@ def main(argv=None):
             snapshots = _snapshot_health(selected_snapshots, max_age_seconds)
             report["checks"]["snapshots"] = snapshots
             if not snapshots["ok"]:
-                target = report["errors"] if args.require_backups else report["warnings"]
+                target = report["errors"] if require_backups else report["warnings"]
                 target.extend(snapshots["errors"])
-        elif args.require_backups:
+        elif require_backups:
             report["errors"].append("snapshot backup root is required")
     except (OSError, SnapshotError, ValueError) as exc:
         report["errors"].append(str(exc))
     report["ok"] = not report["errors"]
+    return report
+
+
+def main(argv=None):
+    parser = argparse.ArgumentParser()
+    parser.add_argument("--storage-root")
+    parser.add_argument("--snapshot-root")
+    parser.add_argument("--max-backup-age-hours", type=float, default=48.0)
+    parser.add_argument("--require-activation", action="store_true")
+    parser.add_argument("--require-backups", action="store_true")
+    parser.add_argument("--json", action="store_true")
+    args = parser.parse_args(argv)
+    report = build_report(
+        storage_root=args.storage_root, snapshot_root=args.snapshot_root,
+        max_backup_age_hours=args.max_backup_age_hours,
+        require_activation=args.require_activation, require_backups=args.require_backups)
     if args.json:
         print(json.dumps(report, ensure_ascii=False, indent=2, sort_keys=True))
     else:
