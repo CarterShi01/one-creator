@@ -112,6 +112,24 @@ def _project_cls():
     return Project
 
 
+def _declaration_shape_row(rec):
+    """Adapt a slow-changing repo declaration to the central Project contract.
+
+    ``project/core`` deliberately does not persist central-store custody fields or
+    the default ContextConfig.  They are supplied by the object-store composition
+    root on import/create.  Shape validation still uses the Project class as its
+    single source; this adapter fills only those boundary-owned values.
+    """
+    project = _project_cls()
+    row = dict(rec or {})
+    row.setdefault("context", project.__fields__["context"].get_default())
+    row.setdefault("owner_ref", project.__fields__["owner_ref"].get_default())
+    row.setdefault("revision", project.__fields__["revision"].get_default())
+    row.setdefault("created_at", "1970-01-01T00:00:00Z")
+    row.setdefault("updated_at", "1970-01-01T00:00:00Z")
+    return row
+
+
 def _f(code, level, detail, slug=None):
     """One finding. `code` is a stable identifier that downstream consumers reference
     instead of parsing the message. Give a new check a new code; never reuse one."""
@@ -145,7 +163,11 @@ def check():
     # `project/project-ops/selftest_schema_coverage.py`.
     for stem, rec in raw:
         try:
-            problems = _project_cls()._from_row(rec).check()
+            # This phase proves the declaration shape only. Cross-object
+            # Area/Goal checks are invariants 9-12 below, derived from the repo
+            # declarations; asking Project.check() here would incorrectly require
+            # brain-mcp's injected runtime stores in a standalone CI validator.
+            problems = _project_cls()._from_row(_declaration_shape_row(rec)).check_shape()
         except Exception as e:                                    # noqa: BLE001
             out.append(_f("S1-schema", "error",
                           f"{stem}.yaml 读不成一条 Project:{e}", stem))
@@ -188,7 +210,11 @@ def check():
     # 4. unique board
     seen = {}
     for v in views:
+        if v.get("status") == "archived":
+            continue
         b = v.get("board")
+        if not b:
+            continue
         if b in seen:
             out.append(_f("S1-board-conflict", "error",
                           f"board '{b}' 被 {seen[b]} 与 {v['slug']} 共用 —— 两个项目会串看板",
@@ -197,7 +223,7 @@ def check():
 
     # 5. cross-consistency: team's project axis is a subset of what is declared here
     axis = pres.team_project_axis()
-    declared = pres.slugs()
+    declared = pres.active_slugs()
     if axis is None:
         out.append(_f("S1-cross-skipped", "warn", "team/core/labels.yaml 不可达,跳过 project 轴对账"))
     else:

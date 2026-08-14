@@ -4,18 +4,18 @@
   "projects": [
     {
       "slug": "algorithm_practice",
-      "board": "algorithm_practice",
       "title": "算法练习",
       "category": "lab",
       "area": "growth",
       "description": "C++ 算法刷题练习仓库 —— 按数据结构分类(array/string/link 等)存放 LeetCode 题目实现,每题含多解法对比与 main() 里的简单测试断言,统一走 CMake 构建。技能训练/认知成长向,不对外。",
       "exposure": "private",
       "goals": [],
-      "members": []
+      "members": [],
+      "status": "active",
+      "board": "algorithm_practice"
     },
     {
       "slug": "idea-factory",
-      "board": "idea-factory",
       "title": "Idea Factory",
       "category": "lab",
       "area": "venture",
@@ -25,11 +25,12 @@
         "first-3-users"
       ],
       "members": [],
+      "status": "active",
+      "board": "idea-factory",
       "division": "strategy"
     },
     {
       "slug": "monge-ai",
-      "board": "monge-ai",
       "title": "Monge AI",
       "category": "venture",
       "area": "venture",
@@ -39,25 +40,26 @@
         "first-3-users"
       ],
       "members": [],
+      "status": "active",
+      "board": "monge-ai",
       "division": "product"
     },
     {
       "slug": "notebook-manager",
-      "board": "notebook-manager",
       "title": "Notebook Manager",
       "category": "knowledge",
       "area": "learning",
-      "description": "个人知识库本体及其管理机制 —— 独立 repo(CarterShi01/oc-notebook-bus),物理住 one-creator/notebook、容器内挂 /notebook,SilverBullet 承载,host cron notebook-backup.sh 双向同步。**与 OC Memory 的分工**:Storage `memory.global` / `project.memory` 是有界精选事实与索引，这里是**无界的知识正文**——Memory 只放指针,详情在这。 没有 PR/CI/协作,故不用 gh;版本控制由 auto-backup 在手之下自动完成。 知识沉淀、笔记结构、导入(Notion 等)、备份恢复的活派到这里。",
+      "description": "历史 tombstone：Notebook 曾被建模为独立 Project。其活职责已经迁入一等 Notebook Authority（代码与契约见 notebook/，Vault 由 OC_NOTEBOOK_DIR 显式配置）； Storage、Team、Schedule 与 External 各自保留正交职责。此声明仅供历史引用解析， 不再进入活跃项目闭集、Board、导航或 WorkItem 路由。",
       "exposure": "public",
       "goals": [
         "weekly-intake"
       ],
       "members": [],
+      "status": "archived",
       "division": "knowledge"
     },
     {
       "slug": "oc-e2e-demo",
-      "board": "oc-e2e-demo",
       "title": "OC E2E Demo",
       "category": "lab",
       "area": "amplifier",
@@ -65,11 +67,12 @@
       "exposure": "private",
       "goals": [],
       "members": [],
+      "status": "active",
+      "board": "oc-e2e-demo",
       "division": "engineering"
     },
     {
       "slug": "one-creator",
-      "board": "one-creator",
       "title": "One-Creator",
       "category": "os",
       "area": "amplifier",
@@ -80,6 +83,8 @@
         "explain-every-layer"
       ],
       "members": [],
+      "status": "active",
+      "board": "one-creator",
       "division": "engineering"
     }
   ],

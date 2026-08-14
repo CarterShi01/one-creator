@@ -2,7 +2,7 @@
 doc: design
 title: "Storage Authority 重构 — Authority · Port · Adapter · Medium 四层与 Custody 控制面"
 status: draft
-summary: "目标 Storage 架构按 Authority、数据访问 Port、具体 Adapter、物理介质四层组织；Storage Catalog 退到侧面的 custody 控制面，只声明位置、隔离、持久度与恢复策略。Memory、Desk、Notebook 升为一级 Authority，Context 作为业务对象的第三元协议按稳定 ref 编译它们，不成为新存储层。"
+summary: "Authority/Port/Adapter/Medium 拆分、Storage Catalog v2、Memory/Desk/Notebook 一级 Authority、Cockpit 管理面与 Notebook Project 退役已经落地；旧 Context 一级公民的最终删除仍受生产 P13 人工门约束。"
 canon_ref: storage-plane
 adrs: []
 last_reconciled: "2026-08-14"
@@ -11,10 +11,21 @@ last_reconciled: "2026-08-14"
 <!-- markdownlint-disable-next-line MD025 -->
 # Storage Authority 重构
 
-> **状态：目标设计，尚未实施。** 当前生产 Storage Custody、Catalog、Central Desk、Memory 和 Notebook
-> 的真实行为仍以 [`storage-plane.md`](storage-plane.md)、[`memory-plane.md`](memory-plane.md)、
-> [`repo-topology.md`](repo-topology.md) 与代码为准。本章只定义下一轮重构的终态边界、目录归位和迁移门；
-> 实施完成并验证前，不得把这里描述的接口和目录当成已经存在。
+> **状态：主体已实施，Context 最终退役仍有门。** Memory、Desk、Notebook 已有一级目录、manifest、
+> public API/manager/port/adapter 与 owner MCP Resources；Catalog v2、safe Storage Health receipt、
+> Cockpit 的 Memory/Desk/Storage 面及 archived Notebook Project tombstone 已落地。顶层 `context/`、
+> `ContextManager`、`context_read` 与 `context://index` 仍是受保护兼容面：生产 P13 fresh cut 和绑定
+> deletion-manifest digest 的人工确认完成前，不得删除或宣称 P14 完成。现状细节仍以
+> [`storage-plane.md`](storage-plane.md) 与代码为准。
+
+### 0.1 已落地代码锚点
+
+- Authority：`memory/`、`desk/`、`notebook/`；
+- Catalog v2：`storage/model.py`、`storage/core/layout.yaml`、`storage/activation.py`；
+- owner Resources：`brain-mcp/app/{memory,desk,notebook}_resources_api.py`；
+- safe health receipt：`storage/health.py`、`brain-mcp/app/adapters/storage_health.py`；
+- Panel/UI：`cockpit/panel/src/authority.ts`、`cockpit/web/src/components/{Memory,Desk,StorageHealth}Domain.tsx`；
+- Notebook Project tombstone：`project/core/notebook-manager.yaml`（`status: archived`，无 live Board）。
 
 ## 0. 一句话
 
@@ -587,9 +598,9 @@ Ops 可以调用 Notebook Port 和 federation adapter，但不得绕过 Notebook
 
 ### 7.4 Team scope 迁移
 
-现有角色从 `project=notebook-manager` 改为 Notebook capability/domain scope。目标不是复制一套 Notebook
-角色，而是让 Team 声明“谁能执行 Notebook 的哪些 operation”。在 Team 的通用 scope 模型支持 domain
-或 capability 前，不得先删除旧 Project label；迁移期通过生成器做单向兼容，禁止永久双写。
+三个 Notebook 角色与对应 skill/plugin 已从历史 Project scope 改成 `project: "*"` 的全局 Authority
+能力。Team 当前没有独立 domain label 轴，因此通配 Project 表示“可服务任何业务 Project”，而不是
+Notebook 自己重新成为 Project。历史 slug 已从 Team project 闭集删除，不保留双写兼容。
 
 ## 8. Cockpit 投影
 
@@ -659,6 +670,9 @@ Physical Authority
 7. Context compiler 只依赖 Authority 公开 ref/operation，不 import 介质实现。
 
 ## 10. 迁移计划
+
+当前进度：Phase 0–5 已实现并由 Storage/Brain/Panel/Web 测试守住；Phase 6 中重复业务实现与 owner
+Resources 迁移已完成，但删除旧 Context 一级公民的部分严格暂停在生产 P13 人工门之前。
 
 ### Phase 0：立名与结构闸
 

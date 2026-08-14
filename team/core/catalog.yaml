@@ -74,14 +74,14 @@ resources:
   labels:
     kind: skill
     hand: '*'
-    project: notebook-manager
+    project: '*'
     division: knowledge
-  description: 笔记库园丁巡检:扫 /notebook 找孤儿/断链/重复/缺标签/该连未连,出园丁报告(只新增、不改原笔记)。notebook-gardener 用,Hermes 原生自动化。本地自建 skill。
+  description: Notebook Authority 园丁巡检:扫配置的 Vault 找孤儿/断链/重复/缺标签/该连未连,出园丁报告(只新增、不改原笔记)。notebook-gardener 用,Hermes 原生自动化。本地自建 skill。
 - name: notebook-synthesis
   labels:
     kind: skill
     hand: '*'
-    project: notebook-manager
+    project: '*'
     division: knowledge
   description: 笔记库知识综合/周复盘:读近期+跨库,提炼主题/连接/正在成形的想法+下一步/线头,写周复盘笔记(只新增)。notebook-synthesizer 用,Hermes 原生自动化。本地自建 skill。
 - name: productivity
@@ -394,9 +394,9 @@ resources:
   labels:
     kind: cc-plugin
     hand: claude-code
-    project: notebook-manager
+    project: '*'
     division: knowledge
-  description: 在 Claude Code 里交互操作 Obsidian 笔记库:建/搜/链/整理笔记、按 vault 约定组织。notebook-editor 角色用(配本仓 /notebook = Obsidian 主力 + SilverBullet 只读)。
+  description: 在 Claude Code 里交互操作显式配置的 Obsidian Vault:建/搜/链/整理笔记、按 Vault 约定组织。notebook-editor 角色用(Obsidian 主力 + SilverBullet 只读)。
   license: (开源,见 repo)
   metadata:
     source: https://github.com/AgriciDaniel/claude-obsidian

@@ -128,6 +128,18 @@ def manifest_for_scope(project=None, hand=None, role=None, scope_select=None, su
     else:
         r = rres.project_resources(roster, project, role)
         skills, mcp_names, plugins = r["skills"], r["tools"], []
+    # The role union above answers "what does this project/org scope use?".  A
+    # projection target answers the narrower question "what may this hand
+    # receive?".  Intersect with the resource declarations' hand/project labels
+    # so a Hermes-only control-plane MCP can never enter a Codex/Claude ruler
+    # manifest merely because a global Hermes role belongs to the same project.
+    if hand:
+        reg = registry if registry is not None else rres.load_resources()
+        permitted = {item["name"] for item in
+                     rres.resources_in_scope(project=project, hand=hand, registry=reg)}
+        skills = [name for name in skills if name in permitted]
+        mcp_names = [name for name in mcp_names if name in permitted]
+        plugins = [name for name in plugins if name in permitted]
     if subset:
         if subset.get("skills") is not None:
             skills = [s for s in skills if s in subset["skills"]]
@@ -197,17 +209,17 @@ def selftest():
         errs.append("cto external_bridge 应=False(resident Hermes Hand)")
 
     # scope line
-    m1 = manifest_for_scope(project="notebook-manager")
+    m1 = manifest_for_scope(project="one-creator")
     m2 = manifest_for_scope(project="idea-factory")
     if "notebook-gardening" not in manifest_skills(m1):
-        errs.append("scope(notebook-manager) 应含 notebook-gardening")
-    if "notebook-gardening" in manifest_skills(m2):
-        errs.append("scope(idea-factory) 不应含 notebook-gardening")
+        errs.append("scope(one-creator) 应含全局 notebook-gardening")
+    if "notebook-gardening" not in manifest_skills(m2):
+        errs.append("scope(idea-factory) 也应含全局 notebook-gardening")
     if m1["identity"] is not None:
         errs.append("scope 线 identity 应为 None")
 
     # subset narrowing
-    m3 = manifest_for_scope(project="notebook-manager", subset={"skills": ["notebook-gardening"], "tools": []})
+    m3 = manifest_for_scope(project="one-creator", subset={"skills": ["notebook-gardening"], "tools": []})
     if manifest_skills(m3) != ["notebook-gardening"]:
         errs.append(f"subset 收窄失败:{manifest_skills(m3)}")
 

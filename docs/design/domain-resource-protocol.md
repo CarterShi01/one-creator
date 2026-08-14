@@ -2,10 +2,10 @@
 doc: design
 title: "Domain Resource Protocol — 一级资源管理协议"
 status: current
-summary: "一级业务资源由 Domain Manifest 定义 truth / ops / facade / manager / disclosure;Storage Catalog 只统一其物理托管地址,不取代 truth owner;Progressive Disclosure 消费派生目录。"
+summary: "一级业务资源由 Domain Manifest 定义 truth / ops / facade / manager / disclosure；Memory、Desk、Notebook 已成为 owner Resources provider，Context 仅保留四族兼容资源；Storage Catalog 只统一物理 custody，不取代 truth owner；Progressive Disclosure 消费 Capability Catalog。"
 canon: domain-resource-protocol
 adrs: ["0113", "0112", "0110", "0104", "0101", "0034", "0036", "0055", "0069", "0076", "0080", "0081", "0091", "0095", "0097", "0099"]
-last_reconciled: "2026-08-11"
+last_reconciled: "2026-08-14"
 ---
 
 # Domain Resource Protocol
@@ -27,12 +27,13 @@ manager / command”的事实；这些必须从 Domain Manifest 生成或校验�
 
 ---
 
-## 0.5 落地实况(2026-08-08)
+## 0.5 落地实况(2026-08-14)
 
-协议已从设计变成入库的编译链,**8 份 manifest 全部存在**:
+协议已从设计变成入库的编译链，当前 validator 闭集中的 **11 份 manifest 全部存在**，其中
+Memory、Desk、Notebook 的 template/read/mutation 由各自 owner provider 暴露：
 
 ```
-<domain>/domain.yaml  ×8         声明源(schema: domain/core/domain-manifest.schema.json)
+<domain>/domain.yaml  ×11        声明源(schema: domain/core/domain-manifest.schema.json)
         + team/core/catalog.yaml (122 条能力)
         + team/core/commands/*.md      (4 份 command 文档)
    │ domain/ops/gen-domain-capabilities.py
@@ -74,15 +75,16 @@ manifest 必填 12 项:`schema_version` `domain` `title` `summary` `truth` `refs
 | `project` | `project/core/*.yaml` | `project/project-ops/` + `project/materialize/` | `project/materialize/api.py` | `project://*` + `project_upsert` | `project-learner` 已有但只产组合建议，不是 project declaration manager |
 | `goal` | `goal/core/{areas,goals,focus}.yaml` | `goal/goal-ops/` | `goal/api.py` | `area://*` + `goal://*` + `area_upsert` + `goal_upsert` | ✅ `goal-manager` 已补齐(`implemented`) |
 | `infra` | `infra/core/{machines,hands,components}.yaml` | `infra/infra-ops/` | `infra/api.py` | snapshot/adapters 已读；写主要经管理 profile | `infra-manager` 已有，显式 manage 允许改 as-code |
-| `context` | 各域 `domain.yaml` 的 `carriers[]`(旧 `context-registry.yaml` 已随 M6 删除) | `context/ops/` | `context/api.py` | `context://index` + `repo://`/`work://`/`memory://`/`artifact://` templates | ✅ `context-manager` 已补齐(`implemented`);但 Context 仍是横切协议,不是普通业务 domain |
+| `context` | 各域 `domain.yaml` 的 `carriers[]` | `context/ops/` | `context/api.py` | 兼容面仅 `context://index` + `repo://`/`work://`/`runlog://`/`artifact://` | `context-manager` 暂留；Memory/Desk/Notebook template 不再由 Context 重复提供，最终删除受 P13→P14 人工门约束 |
 | `workitem` | Storage `work.runtime-db` + `workitem/core/*.schema.json` | `workitem/workitem-ops/` | `workitem/api.py` | `workitem_*` tools + `workitem://` resources | ✅ `workitem-manager` 已补齐(`implemented`),仍与 `/do`、`/next`、`oc-cockpit` 协作;6 个 mutation 是全域最多 |
 
 ### 1.2 仍主要住在 Brain MCP domain 内的资源
 
 | resource family | current authority | current facade | 终态归属 |
 |---|---|---|---|
-| `memory` | 中心 Memory 空间 + global/project markdown | `memory://*` resources + `memory_*` tools + `learn_deposit` | Memory domain；需要自己的 manifest，但不要搬正文进 registry |
-| `notebook` | `/notebook` 文件库 | `notebook://{path}` resource + notebook tools | Notebook domain；可作为 Project=`notebook-manager` 的项目级资源，也可升一级 |
+| `memory` | `memory/` Authority + Catalog 定位的 global/project markdown | owner `memory://*` Resources + Memory mutation | 已升一级；正文不进 registry/快照 |
+| `notebook` | `notebook/` Authority + `OC_NOTEBOOK_DIR` federated Vault | owner `notebook://{path}` Resource + `notebook_capture` | 已升一级；历史 Notebook Project 只保留 archived tombstone |
+| `desk` | `desk/` Authority + principal-scoped Catalog store | owner `desk://{principal}/{path}` Resource + `desk_*` tools | 已升一级；owner 只来自认证 principal |
 | `task/card/run` | Storage `work.unit` 中的 Backlog Card/DAG + `work.runtime-db` 中的 lease/run event | `board://{project}/mine` + execution tools | Execution domain;Brain 保有业务语义,写 Card 复用 Backlog CLI |
 | `record` | append-only metadata index | records tools / snapshot | Record domain；正文仍在原 authority，只存 metadata refs |
 | `usage` | usage sweep 结果 | snapshot/adapters | Usage domain；派生观测，不是业务事实 |
@@ -397,49 +399,30 @@ manager:
 
 ### 4.6 Context
 
-Context 是横切协议，**但今天它确实持有 Memory 正文的写面** —— 这一节曾经写反,
-2026-08-10 按现状重写。
-
-> ⚠️ **本节此前是全仓最久的一处「设计文档与代码互相矛盾」。**
-> 旧文写着 `does_not_own: [memory bodies]`,而 `context/domain.yaml` 的 `mutations[]`
-> 有 5 条全在写 `$OC_MEMORY_ROOT`。核提交顺序才定的性:**陈的是本节,不是 manifest。**
-> ADR 0101(`f1543fed`)删 `memory/` 顶层时**有意**把正文写面交给 context,
-> 同一个提交改了本文档却没碰这一节。
-> 教训与 ADR 0104 是同一条:**空着的 `owns`/`does_not_own` 不是「还没写」,是一处沉默的矛盾。**
-
-现状(以 `context/domain.yaml` 为准,那里已如实填上):
+Context 是横切协议。Memory/Desk mutation 与 Resource template ownership 已迁出；当前兼容 manifest
+只声明 Context 自己的 ref syntax、carrier lifecycle、harvest/budget 规则和四族 compatibility Resources：
 
 ```yaml
 domain: context
 truth:
   kind: declaration-yaml
   owner: context
-  paths:
-    - context/domain.yaml
-    - context/core/*.schema.json
-    - storage://memory.global              # ← OC 全局 Memory 正文
-    - storage://project.memory/{project}   # ← 项目 Memory 正文
   owns:
     - ref-syntax
     - carrier-lifecycle
     - harvest-destinations
     - context-budget-slots
-    - memory-body-write-surface            # ⚠️ 现状,非终态 —— 见下
   does_not_own:
+    - memory bodies
+    - desk files
+    - notebook bodies
     - repo document bodies
     - artifact bodies
-    - user profile                         # ADR 0021 红线:federated
-    - hand session transcripts
 ```
 
-`context-manager` 管的是 registry / ref 语法 / carrier lifecycle;
-它**另外**还挂着 5 条写 Memory 正文的 mutation,而那 5 条的 `implemented_by`
-全在 `brain-mcp/domains/memory/`(运行期域)—— context 只是它们的**声明落点**。
-
-> **未决**:`memory-body-write-surface` 该不该留在这里,取决于一个更前置的问题 ——
-> **context 到底该不该是一级公民?** 它的 `core/` 里声明数据为 **0**(七个公民里唯一
-> 填不满 ADR 0103 五段骨架第一段的),形态更像 `domain/` 那样的**非公民元规范模块**。
-> 该问题单独裁决,不由迁移顺手带过。裁成非公民,这一条随之移走。
+`context://index`、`context_read` 与 `ContextManager` 仍作为受保护兼容面存在；这不代表 Context 继续
+拥有其它 Authority。只有生产 P13 fresh cut、backup/restore/dry-run receipts 与 manifest digest 人工确认
+完成后，才进入 P14 删除，不能用代码侧 ownership separation 冒充最终退役。
 
 ### 4.7 Memory
 
@@ -454,20 +437,15 @@ Memory 的 truth 是正文空间，不是 semantic catalog，也不是 context r
 
 ### 4.8 Notebook
 
-Notebook 当前有项目级 manager 形态：`notebook-gardener`、`notebook-synthesizer`、`notebook-editor`。
-
-终态可二选一：
-
-1. 保持它是 `Project=notebook-manager` 下的 project-scoped resource family。
-2. 升为顶层 `notebook` domain。
-
-如果升一级，则：
+Notebook 已升为顶层 Authority，Vault 只能由 `OC_NOTEBOOK_DIR` 显式配置；仓内 `notebook/` 是源码，
+永不作为正文 fallback：
 
 - `notebook-gardener`：observe/checkup/propose，只新增报告。
 - `notebook-synthesizer`：promote/summarize，只新增周复盘。
 - `notebook-editor`：human-driven mutate，需要强确认。
 
-三者不能合成一个万能 manager。
+三者都是 `project: "*"` 的全局 capability，不能合成一个万能 manager。旧
+`project://notebook-manager` 是 archived historical tombstone，不进入 Board、导航或新 WorkItem 路由。
 
 ### 4.9 Execution / Task / Card / Run
 

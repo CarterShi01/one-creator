@@ -17,7 +17,7 @@ last_reconciled: "2026-07-03"
 |---|---|---|---|
 | **`./.env`**(仓库根) | **docker-compose**(部署栈层) | 栈级配置 + 栈密码 | `UID`/`GID`、`HERMES_WEBUI_PASSWORD`、`HERMES_STUDIO_PASSWORD`、`API_SERVER_KEY`、`SB_USER`、`HANDS_WORKSPACE` |
 | **`./hermes-home/.env`** | **Hermes 大脑**(容器内,`config.yaml` 的 `${}` 展开) | 大脑 app / MCP 密钥 | `LARK_APP_ID`/`LARK_APP_SECRET`、**`NOTION_TOKEN`** |
-| **`./hermes-home/profiles/<p>/.env`** | **该 profile** | per-profile 专属配置 | notebook-manager: `OBSIDIAN_VAULT_PATH`(dev/cto/qa 等为空占位) |
+| **Provider Home `profiles/<p>/.env`** | **该 profile** | per-profile 专属配置 | 特定角色所需的非共享配置；Notebook Vault 统一由部署级 `OC_NOTEBOOK_DIR` 显式选择 |
 | `./external/router/oauth-haiku-shim/.shim.env` | oauth-haiku-shim 服务(**已停用**) | 订阅 token | 见 `oauth-haiku-shim-caused-account-ban`,别启用 |
 
 > 注:`hermes-home/` 整个目录被根 `.gitignore` 排除,且是独立 git repo(随 `backup.sh` 进 oc-brain-bus)。

@@ -410,18 +410,18 @@ roles:
   labels: {hand: claude-code, project: idea-factory, division: leadership}
   description: "毒辣早期投资人(项目级:idea-factory):对一条创业 idea 做 founder-fit 优先的极限拷打,默认拒投,挑致命毛病;【交付物】裁决(投/试/毙)+ objections + killer_objection + doomed_assumption;【不做】执行 / 改实现 / 建卡 / merge"
 - name: notebook-gardener
-  labels: {hand: hermes, project: notebook-manager, division: knowledge}
-  description: "笔记库园丁(项目级:notebook-manager):巡检 /notebook 找孤儿/断链/重复/缺标签/该连未连,出园丁报告;【交付物】园丁报告(诊断+建议,只新增 .meta/gardener/);【不做】改删移已有笔记 / 写新知识 / 库外操作 / 对外发送"
+  labels: {hand: hermes, project: "*", division: knowledge}
+  description: "Notebook Authority 园丁(全局能力):巡检配置的 Vault，找孤儿/断链/重复/缺标签/该连未连并出园丁报告;【交付物】园丁报告(诊断+建议,只新增 .meta/gardener/);【不做】改删移已有笔记 / 写新知识 / Vault 外操作 / 对外发送"
   bind:
   - {skill: notebook-gardening}
 - name: notebook-synthesizer
-  labels: {hand: hermes, project: notebook-manager, division: knowledge}
-  description: "知识综合者(项目级:notebook-manager):读近期+跨库笔记,提炼主题/连接/正在成形的想法+下一步/线头,写周复盘;【交付物】周复盘笔记(只新增 daily/);【不做】改删已有笔记 / 替创始人拍板 / 库外操作 / 对外发送"
+  labels: {hand: hermes, project: "*", division: knowledge}
+  description: "Notebook Authority 知识综合者(全局能力):读近期+跨 Vault 笔记,提炼主题/连接/正在成形的想法+下一步/线头,写周复盘;【交付物】周复盘笔记(只新增 daily/);【不做】改删已有笔记 / 替创始人拍板 / Vault 外操作 / 对外发送"
   bind:
   - {skill: notebook-synthesis}
 - name: notebook-editor
-  labels: {hand: claude-code, project: notebook-manager, division: knowledge}
-  description: "笔记编辑助手(项目级:notebook-manager):在 CC 里交互帮你捕获/编辑/搜索/建链/整理 /notebook(Obsidian 主力);你驱动,它用 claude-obsidian 干活;【交付物】按你的指令对笔记的增改/整理;【不做】自主乱改(你在环中)/ 删大段内容不确认 / 库外操作 / 对外发送"
+  labels: {hand: claude-code, project: "*", division: knowledge}
+  description: "Notebook Authority 编辑助手(全局能力):在 CC 里交互帮你捕获/编辑/搜索/建链/整理配置的 Vault(Obsidian 主力);你驱动,它用 claude-obsidian 干活;【交付物】按你的指令对笔记的增改/整理;【不做】自主乱改(你在环中)/ 删大段内容不确认 / Vault 外操作 / 对外发送"
   bind:
   - {cc-plugin: claude-obsidian/claude-obsidian}
 

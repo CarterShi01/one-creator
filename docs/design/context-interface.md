@@ -2,20 +2,20 @@
 doc: design
 title: "Context Protocol — 业务对象必备的上下文成员 · 中心 Object DB · 按执行现场编译"
 status: draft
-summary: "Context 不再是独立一级公民或第二套运行对象，而是 domain 元协议的第三个接口：每个 ContextEnabledCitizen 在中心 Object DB 中持有 required ContextConfig，只保存实例差异元信息；静态 guide、查询/沉淀/协作规范与编译逻辑留在代码；运行时结合 ContextEnvironment 生成 ContextPack，进入 Hand/LLM Session。"
+summary: "Context 的对象成员、中心 Object DB、ContextEnvironment/Pack 与 Authority ownership separation 已落地；生产 P13 fresh cut 尚待 manifest digest 人工确认，因此顶层 Context 兼容公民与 context_read/index 仍保留，不能提前宣称 P14 终态。"
 canon: context-interface
 adrs: ["0115"]
 last_reconciled: "2026-08-14"
 ---
 
-> **状态：目标设计，尚未实施。** 本章固化 2026-08-13 对 Context 定位、对象模型、中心
-> SQLite authority、反射、Hand Session 暴露、Project 多文种、跨 Agent 协作及 fresh cut 的完整裁决，
-> 作为后续 ADR 与实施计划的设计输入。
+> **状态：P0–P12 主体已实施，P13–P15 尚未完成。** WorkItem 生产读写已切到中央 Object DB，
+> ContextConfig/ContextEnvironment/ContextPack、Project documents 和 Runner/Gateway Session 接线已经存在；
+> Memory/Desk/Notebook 的 mutation 与 Resources ownership 也已归各自 Authority。
 >
-> current 代码仍以顶层 `context/` 公民、carrier registry、`context.root_ref` 和分散的 Goal/Project
-> YAML authority 运行；本章不得被误读成这些迁移已经完成。当前事实仍以代码及
-> [`context-plane.md`](context-plane.md)、[`context-layers.md`](context-layers.md)、
-> [`storage-plane.md`](storage-plane.md) 为准，直到本设计实施、验证并接替对应 Canon。
+> 但生产 legacy runtime 的 P13 fresh cut 尚未获得绑定 deletion-manifest SHA-256 的人工确认。
+> 因此顶层 `context/`、`ContextManager`、`context_read`、`context://index` 与 carrier validator 仍是受保护
+> 兼容面；当前 ownership separation 不等于 P14 完成，更不得提前删除。完成事实以代码、P13 core report
+> 及 [`storage-plane.md`](storage-plane.md) 为准。
 
 ## 0. 一句话
 

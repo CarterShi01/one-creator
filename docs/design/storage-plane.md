@@ -2,10 +2,10 @@
 doc: design
 title: "存储面 — 统一 Storage Custody · Central Desk · 受管 Provider Home"
 status: current
-summary: "OC 以顶层 storage/ 和唯一 OC_STORAGE_ROOT 统一托管位置、介质、原子性、备份与恢复；Catalog 是物理地址唯一入口，业务语义仍归领域一级公民。生产 fresh cutover 已完成，根内并存 durable Git、principal SQLite、Central Desk、Hermes 原生 Provider Home、recovery、cache 与 derived；离机备份仍是显式 TODO。"
+summary: "OC 以顶层 storage/ 和唯一 OC_STORAGE_ROOT 统一托管位置、介质、原子性、备份与恢复；Catalog v2 显式拆开 backend/format/versioning、custody role 与 recovery strategy，业务语义归领域 Authority。Memory/Desk/Notebook 一级 Authority 与 safe Storage Health receipt 已接入；离机备份仍是显式 TODO。"
 canon: storage-plane
 adrs: ["0113", "0112", "0110", "0102", "0101", "0100", "0099", "0098", "0097", "0091", "0086", "0081", "0066", "0062", "0049", "0033", "0021", "0005"]
-last_reconciled: "2026-08-12"
+last_reconciled: "2026-08-14"
 ---
 
 # 存储面（Storage Custody）
@@ -15,11 +15,15 @@ last_reconciled: "2026-08-12"
 > [`storage/README.md`](../../storage/README.md)；生产迁移证据和剩余门见
 > [`storage-custody-convergence-spec-and-plan.md`](../briefs/storage-custody-convergence-spec-and-plan.md)。
 >
-> **当前状态（2026-08-12）：** 生产 fresh cutover 已完成。旧 OC 业务数据未迁移；`memory-work`、
+> **生产状态基线（2026-08-12）：** 生产 fresh cutover 已完成。旧 OC 业务数据未迁移；`memory-work`、
 > `oc-core`、`provider-hermes` 三个 scope 均有 verified activation，Hermes 原生 Home 已以同盘 rename
 > 零复制接管到 `providers/hermes/home`，Brain、WebUI、遥测和真实 Workflow→WorkItem→Backlog 写链均在
 > 新根通过在线 smoke。异机 durable Git 与 Desk/provider snapshot 仍按创始人决定延期；因此非 backup
 > Doctor 绿不等于灾备完成，严格 `--require-backups` 仍应保持红色。
+>
+> **代码状态（2026-08-14）：** Catalog schema/layout 已升级到 v2，但 store id 与物理路径逐字保持不变。
+> 已有 layout-v1 activation 不会被静默接受，管理员必须通过 `upgrade_activation.py` 提供被复核的 v1
+> layout digest，留下 classification-only upgrade evidence。此文档不把代码升级冒充生产 activation 已执行。
 
 ## 0. 一句话
 
@@ -123,7 +127,8 @@ desk://<principal>/<relative-path>
 - owner 由 Brain 认证 principal 注入，请求不得自报 owner；不同 principal 的根结构性分开。
 - 支持 list/stat/read/write/mkdir/move/trash/restore；写入带 CAS、quota、原子替换、路径穿越与
   symlink 防护，删除默认进回收站。
-- 外部 Hand 通过 Brain 工具/Context Resource 访问，不获得 Storage 全根挂载。
+- 外部 Hand 通过 Brain 工具或 Desk Authority 自持的 MCP Resource 访问，不获得 Storage 全根挂载；
+  Context 兼容 provider 不再重复拥有 `desk://` template。
 - Desk 适合暂未归 Project 的材料、收件与通用文件；不适合 secret、数据库、运行日志、项目状态机
   或可重建 cache。
 - Desk 使用独立 snapshot，不强迫任意二进制进入 Git。若内容需要代码 review，应主动归入相应项目仓。
@@ -171,6 +176,16 @@ HERMES_HOME=$OC_STORAGE_ROOT/providers/hermes/home
 
 Snapshot 根必须在 `$OC_STORAGE_ROOT` 之外。Git remote 与 snapshot 目标是两种故障域，不能拿“本机有
 第二个目录”冒充离机恢复。
+
+### 6.1 Storage Health 是异步安全收据
+
+Cockpit 快照读取 `$OC_STORAGE_ROOT/derived/indexes/storage-health.json` 的 content-free safe receipt，
+绝不在请求路径同步运行 Doctor、Git subprocess、SQLite probe 或递归 Desk hash。收据只能由管理员/cron
+显式运行 `storage/storage-ops/refresh_health.py` 刷新，并标注 generated-at/age/stale。
+
+允许出境的项目只有 Object/runtime DB、activation、Git backup、Desk/provider snapshot、restore drill、
+derived index 与 Notebook federation 的有限布尔/数字指标。没有可靠信号时必须 `available: false`，不得
+猜测；physical path、principal、table name、Git id 与 error body 一律不进入收据。
 
 ## 7. 迁移、激活与回滚
 

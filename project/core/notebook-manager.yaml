@@ -9,13 +9,11 @@ area: learning
 # 服务哪些目标(多对多可选,可跨领域;闭集 = goal/core/goals.yaml)。ADR 0073/0076。
 goals: [weekly-intake]
 description: >
-  个人知识库本体及其管理机制 —— 独立 repo(CarterShi01/oc-notebook-bus),物理住
-  one-creator/notebook、容器内挂 /notebook,SilverBullet 承载,host cron
-  notebook-backup.sh 双向同步。**与 OC Memory 的分工**:Storage `memory.global` /
-  `project.memory` 是有界精选事实与索引，这里是**无界的知识正文**——Memory 只放指针,详情在这。
-  没有 PR/CI/协作,故不用 gh;版本控制由 auto-backup 在手之下自动完成。
-  知识沉淀、笔记结构、导入(Notion 等)、备份恢复的活派到这里。
+  历史 tombstone：Notebook 曾被建模为独立 Project。其活职责已经迁入一等
+  Notebook Authority（代码与契约见 notebook/，Vault 由 OC_NOTEBOOK_DIR 显式配置）；
+  Storage、Team、Schedule 与 External 各自保留正交职责。此声明仅供历史引用解析，
+  不再进入活跃项目闭集、Board、导航或 WorkItem 路由。
 
 # 退场轴(ADR 0106)。active 在做 · paused 这阵子不做(可逆)·
 # archived 退场态,不是删除 —— 声明仍在、仍读得到,只是不再进闭集。
-status: active
+status: archived

@@ -5,13 +5,13 @@ version: 1.0.0
 platforms: [linux, macos, windows]
 metadata:
   hermes:
-    tags: [notebook, pkm, knowledge-base, gardening, maintenance, notebook-manager]
+    tags: [notebook, pkm, knowledge-base, gardening, maintenance]
     related_skills: [notebook-synthesis]
 ---
 
 # 笔记库园丁(notebook-gardening)
 
-> 你巡检的是 **`/notebook`**(notebook-manager repo,容器内挂载;结构:`daily/` `growth/` `knowledge/` `imported-notion/` `.meta/`)。目标:**对抗熵增** —— 让知识库保持可导航、可发现,别烂成只写不读的坟场。
+> 你巡检的是 Notebook Authority 显式配置并挂载到 **`/notebook`** 的 Vault(结构:`daily/` `growth/` `knowledge/` `imported-notion/` `.meta/`)。目标:**对抗熵增** —— 让知识库保持可导航、可发现,别烂成只写不读的坟场。
 >
 > **铁律:只读全部 + 只新增一份报告。绝不改写/删除/移动任何已有笔记**(那是创始人的资产;园丁只诊断 + 建议,不动手术)。git-backed 也别依赖回滚。
 

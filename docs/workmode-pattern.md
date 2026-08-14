@@ -102,8 +102,9 @@ RUN set -eux; REAL="$(command -v claude)"; \
 - `.claude.json`(从共享 seed 拷,各自演化:plugin/skill/MCP)— **进 git 备份**
 - `.credentials.json` → symlink 共享 Max OAuth — **不备份**
 
-**效果**:`hermes -p architect` 跑的手用 architect 的 CC 配置;`hermes -p notebook-manager` 的手
-用 notebook-manager 的(装了 claude-obsidian)。同一个二进制、一份订阅,配置按 role 分叉。
+**效果**:`hermes -p architect` 跑的手用 architect 的 CC 配置；`hermes -p researcher` 的手用
+researcher 的。Notebook 编辑现由全局 `notebook-editor` capability + 显式 Vault 配置提供，不再靠一个
+Notebook Project profile。相同二进制与订阅仍可按 role 分叉配置。
 
 ---
 

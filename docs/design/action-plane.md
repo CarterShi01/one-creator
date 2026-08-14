@@ -212,12 +212,12 @@ context: { view: workitem, selection: wi-0142 }   # 白捡的 provenance
 - 落 `notebook/inbox/`,**append-only 新文件,永不覆写**
 - **文件名由服务端从时间戳生成,绝不接受用户输入** —— 这一条直接消灭 `contract/intent.ts` 注释里
   记录的那整类 `../../` 路径穿越(`slug` 一路流到 `os.path.join` 且不做 sanitize)
-- `inbox/` **不在任何 agent 的自动读取面里**,只由 `approvals=manual` 的 `notebook-manager`
-  profile 归档 → 注入回路在这里物理断开
+- `inbox/` **不在任何 agent 的自动读取面里**，只由显式调用的 Notebook Authority 园丁/编辑能力
+  归档 → 注入回路在这里物理断开
 - 复用 `MAX_CONTENT = 20000` + 限流
 
-后续整理交给 `notebook-manager` —— claude-obsidian 自带 Zettelkasten mode,
-**fleeting note → permanent note 本来就是它的标准流程**。分工:**cockpit 接住,notebook-manager 提炼。**
+后续整理交给 Notebook Authority 的园丁/编辑能力 —— claude-obsidian 自带 Zettelkasten mode，
+**fleeting note → permanent note 本来就是它的标准流程**。分工：**cockpit 接住，Notebook 能力提炼。**
 
 ### 4.2 新建项目
 
@@ -675,15 +675,15 @@ cockpit 明确告诉你"正文在 Obsidian 里,这是钥匙",而不是假装能�
 | 判断无痕 | receipt 有人类 comment/放行,后续无 deposit | `info` | "这次想明白的东西丢了" |
 | **重复踩坑** | 同一 failure signature 在 receipts 出现 ≥2 次 | `high` | **杀手锏** |
 
-`MessageItem` 契约**一个字都不用改** —— `notebook-manager` 本来就是独立 project,
-`origin.kind: "project"` 天然成立,`MessageGroup` 里 `digest` 也现成:
+`MessageItem.origin.kind` 已增加 `notebook`，让消息指回真正的 Authority，而不是伪造一个活 Project；
+`MessageGroup` 继续复用 `digest`：
 
 ```ts
 { severity: "high", group: "digest",
   summary: "同一类失败本月第 3 次,笔记里查无结论",
   evidence_ref: { label: "3 条 receipt", href: "…" },
   action_ref:   { label: "写下结论", href: "…" },   // 直接开草稿
-  origin: { kind: "project", slug: "notebook-manager", label: "笔记" } }
+  origin: { kind: "notebook", slug: "notebook", label: "笔记" } }
 ```
 
 三条铁律:

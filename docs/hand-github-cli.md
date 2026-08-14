@@ -21,7 +21,7 @@ last_reconciled: "2026-07-03"
 - **二进制**:容器级,装一次 → 大脑 terminal + 所有 profile 的 CC + 以后的 aider 都能调。不属于任何 WorkMode。
 - **per-change repo-ops**(给刚做完的改动开 PR、回应该 PR 的 CI)→ **CC** 顺手收尾,上下文就在它手里。
 - **跨 repo 编排**(全项目 CI/发版/triage)→ **大脑**,但仅当你真跑多项目并发;否则大脑不需要驱动它。
-- **notebook-manager 不用**:个人笔记库没有 PR/CI/协作。笔记的版本控制是 hermes-home auto-backup 在做(`git` ≠ `gh`),在手之下、自动的。
+- **Notebook Authority 的园丁/综合/编辑能力不用**:个人 Vault 没有 PR/CI/协作。版本控制与备份是独立 Ops (`git` ≠ `gh`)，不由知识角色驱动。
 
 ## 接入机制
 

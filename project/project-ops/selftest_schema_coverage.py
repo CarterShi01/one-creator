@@ -113,12 +113,19 @@ def base():
     return {"slug": "parity-probe", "title": "探针", "category": "lab",
             "area": "amplifier", "description": "一条合法的项目声明。",
             "division": None, "exposure": "private", "members": [],
-            "status": "active", "board": None, "goals": None}
+            "status": "active", "board": None, "goals": None,
+            # Central-store fields added after the hand-schema snapshot. Repo
+            # declarations omit these and validate_projects' boundary adapter
+            # supplies them; the Citizen contract itself still requires them.
+            "context": Project.__fields__["context"].get_default(),
+            "owner_ref": "principal://founder", "revision": 1,
+            "created_at": "1970-01-01T00:00:00Z",
+            "updated_at": "1970-01-01T00:00:00Z"}
 
 
 def errors(**changes):
     row = {k: v for k, v in {**base(), **changes}.items() if v is not _DELETE}
-    return Project._from_row(row).check()
+    return Project._from_row(row).check_shape()
 
 
 class _Delete:
@@ -200,9 +207,11 @@ def main():
 
     fields = dict(Project.__fields__)
     fields[Project.__key__] = Project.__key_field__
+    added_after_snapshot = {"status", "context", "owner_ref", "revision",
+                            "created_at", "updated_at"}
     for name, spec in sorted(fields.items()):
-        if name == "status":
-            continue                                  # added after the snapshot; see above
+        if name in added_after_snapshot:
+            continue                                  # added after the snapshot; see below
         if name not in hand["properties"]:
             chk("⑯ %s 在手写 schema 里没有(类多出来的?)" % name, False)
             continue
@@ -218,9 +227,11 @@ def main():
         chk("⑯ %s 只在已知加严处不同" % name, not extra,
             {k: (mine.get(k), theirs.get(k)) for k in extra})
 
-    # `status` is in the class but not the snapshot: a deliberately added axis, not drift.
-    chk("⑰ 字段集合只多出 ADR 0106 的 status",
-        set(fields) - set(hand["properties"]) == {"status"}
+    # Lifecycle plus central-store custody/context fields were deliberately added
+    # after the deleted hand-written schema snapshot. Exact-set equality keeps a
+    # future addition from disappearing into this exception.
+    chk("⑰ 字段集合只多出已登记的 lifecycle/context/custody 字段",
+        set(fields) - set(hand["properties"]) == added_after_snapshot
         and not set(hand["properties"]) - set(fields),
         sorted(set(fields) ^ set(hand["properties"])))
     chk("⑱ 手写的 required 全是类的必填字段",

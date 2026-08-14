@@ -15,25 +15,25 @@ tc_EQ01() {
   else case_fail "roster_resolver selftest rc=$rc: $(printf '%s' "$out" | tail -c 160)"; fi
 }
 
-CASE EQ02 equip auto "项目作用域过滤正确:notebook-manager 含 notebook-gardening,idea-factory 不含(roster v2)"
+CASE EQ02 equip auto "Notebook Authority 能力为全局 scope:one-creator 与 idea-factory 均含 notebook-gardening"
 tc_EQ02() {
   local out
   out="$( cd "$REPO_DIR" && python3 - <<'PY' 2>&1
 import sys; sys.path.insert(0,'team/materialize/model');sys.path.insert(0,'team/materialize/compile');sys.path.insert(0,'team/materialize/model')
 import roster_resolver as rres
 r = rres.load_roster('team/core/roster.yaml')
-nm = rres.project_resources(r, 'notebook-manager')
+nm = rres.project_resources(r, 'one-creator')
 idf = rres.project_resources(r, 'idea-factory')
 a = 1 if 'notebook-gardening' in nm['skills'] else 0
 b = 1 if 'notebook-gardening' in idf['skills'] else 0
-print(f"notebook-manager={a} idea-factory={b}")
+print(f"one-creator={a} idea-factory={b}")
 PY
   )"
   local a b
-  a="$( printf '%s' "$out" | sed -n 's/.*notebook-manager=\([01]\).*/\1/p' )"
+  a="$( printf '%s' "$out" | sed -n 's/.*one-creator=\([01]\).*/\1/p' )"
   b="$( printf '%s' "$out" | sed -n 's/.*idea-factory=\([01]\).*/\1/p' )"
-  if [ "${a:-0}" = 1 ] && [ "${b:-0}" = 0 ]; then case_pass "scope 过滤正确(in=$a out=$b · rres selector)"
-  else case_fail "scope 过滤错:notebook-manager=$a(应 1) idea-factory=$b(应 0) · $out"; fi
+  if [ "${a:-0}" = 1 ] && [ "${b:-0}" = 1 ]; then case_pass "全局 scope 正确(one-creator=$a idea-factory=$b)"
+  else case_fail "全局 scope 错:one-creator=$a(应 1) idea-factory=$b(应 1) · $out"; fi
 }
 
 CASE EQ03 equip auto "projector --selftest 通过(manifest + ruler 适配 + guard;走 rres.project_resources)"
@@ -48,7 +48,7 @@ CASE EQ04 equip auto "projector --plan 产 manifest:CC→.claude/skills,Codex→
 tc_EQ04() {
   # 原生目标 = hands.yaml projection.content(Phase 0 起单一真相源)。Codex skills 实测落
   # CODEX_HOME/skills/<name>/SKILL.md(codex-cli 0.138),非旧假设的 .agents/skills。
-  local out; out="$( cd "$REPO_DIR" && python3 team/materialize/compile/projector.py --plan notebook-manager 2>&1 )"
+  local out; out="$( cd "$REPO_DIR" && python3 team/materialize/compile/projector.py --plan one-creator 2>&1 )"
   assert_json_ok "$out" || { case_fail "$CASE_ERR"; return; }
   if printf '%s' "$out" | grep -q ".claude/skills" && printf '%s' "$out" | grep -qE "CODEX_HOME/skills|skills/"; then
     case_pass "manifest 含 CC/.claude/skills + Codex/CODEX_HOME/skills 原生目标"
@@ -57,7 +57,7 @@ tc_EQ04() {
 
 CASE EQ05 equip auto "projector --apply 在 ruler 缺位时 guard 降级(不崩、生成草案、提示)"
 tc_EQ05() {
-  local out; out="$( cd "$REPO_DIR" && python3 team/materialize/compile/projector.py --apply notebook-manager 2>&1 )"
+  local out; out="$( cd "$REPO_DIR" && python3 team/materialize/compile/projector.py --apply one-creator 2>&1 )"
   local rc=$?
   # ruler 缺 → exit 2 + 降级提示;ruler 在 → exit 0(也算过)。绝不能崩(rc=1/异常)。
   if printf '%s' "$out" | grep -qE "guard 降级|ruler 不可用|apply"; then case_pass "guard 降级正常(rc=$rc)"
@@ -67,7 +67,7 @@ tc_EQ05() {
 
 CASE EQ06 equip brain1 "equip.py 为任务从本项目作用域(rres)推最小 skill/tool 子集(LLM 推荐)"
 tc_EQ06() {
-  local out; out="$( cd "$REPO_DIR" && python3 team/team-ops/recommend/equip.py notebook-manager - "整理笔记库,找孤儿和断链" 2>&1 )"
+  local out; out="$( cd "$REPO_DIR" && python3 team/team-ops/recommend/equip.py one-creator - "整理笔记库,找孤儿和断链" 2>&1 )"
   if printf '%s' "$out" | grep -qiE "notebook-gardening|skills=|推荐"; then case_pass "equip 推荐返回(scope 内子集)"
   else case_skip "equip 不可用(proxy?): $(printf '%s' "$out" | head -c 140)"; fi
 }
@@ -249,7 +249,7 @@ tc_EQ15() {
 import sys,os; sys.path.insert(0,"team/materialize/model");sys.path.insert(0,"team/materialize/compile");sys.path.insert(0,"team/materialize/model")
 import roster_resolver as rres, manifest as mf, projector as P
 roster=rres.load_roster("team/core/roster.yaml")
-m=mf.manifest_for_scope(project="notebook-manager", hand="claude-code")
+m=mf.manifest_for_scope(project="one-creator", hand="claude-code")
 stage,ns,nt=P.emit_ruler(m,"e2e-test")
 rd=os.path.join(stage,".ruler"); ok=True; msg=[]
 for f in ("AGENTS.md","ruler.toml"):
@@ -257,7 +257,7 @@ for f in ("AGENTS.md","ruler.toml"):
 if ns and not os.path.isdir(os.path.join(rd,"skills")): ok=False; msg.append("缺 skills/")
 # self 后端 hermes → project 返回 0;codex ruler 后端 → 0(在场)/2(降级)
 # hand 必须显式声明(ADR 0113 收尾:engine_for_hand 不再把 none 隐式映射到 hermes)
-if P.project(mf.manifest_for_scope(project="notebook-manager",hand="hermes"),"hermes")!=0: ok=False; msg.append("hermes self 应0")
+if P.project(mf.manifest_for_scope(project="one-creator",hand="hermes"),"hermes")!=0: ok=False; msg.append("hermes self 应0")
 if P.project(m,"codex") not in (0,2): ok=False; msg.append("codex 应0/2")
 print("OK" if ok else "FAIL: "+"; ".join(msg))
 PY

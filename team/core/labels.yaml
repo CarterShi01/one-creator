@@ -23,7 +23,7 @@ dimensions:
 
   project:                                 # 项目轴 = 看板 slug;接入新项目 = 加一行
     closed: true
-    values: ["*", one-creator, monge-ai, idea-factory, notebook-manager]
+    values: ["*", one-creator, monge-ai, idea-factory]
 
   division:                                # 组织树(支持 selector `~` 子树匹配;gtm = gtm-marketing/gtm-sales 的父)
     closed: true

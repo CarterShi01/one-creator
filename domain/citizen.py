@@ -190,9 +190,16 @@ def _resolve_row(cls, row, key_name=None):
     return resolved, missing
 
 
-def _field_errors(obj, cls, label):
-    """Field contract plus instance invariants. No primary-key check: that is
-    `Citizen`-only."""
+def _field_errors(obj, cls, label, *, include_invariants=True):
+    """Field contract and, by default, instance invariants.
+
+    ``include_invariants=False`` is the declaration-shape boundary: it validates
+    the reflected field contract without consulting injected runtime stores.  A
+    repo declaration validator can therefore stay deterministic and dependency
+    free while the normal post-write ``check()`` path remains strict.
+
+    No primary-key check: that is `Citizen`-only.
+    """
     errors = []
     if obj._extra:
         errors.append("%s 有未声明字段:%s" % (label, sorted(obj._extra)))
@@ -206,13 +213,14 @@ def _field_errors(obj, cls, label):
             continue
         # Shape constraints (minlen/maxlen/pattern/choices/range/array), one-to-one with JSON Schema
         errors.extend("%s.%s" % (label, error) for error in spec.violations(value))
-    for name, _member, scope in cls.__invariants__:
-        if scope != "instance":
-            continue
-        try:
-            getattr(obj, name)()
-        except AssertionError as error:
-            errors.append("%s: %s" % (label, error or name))
+    if include_invariants:
+        for name, _member, scope in cls.__invariants__:
+            if scope != "instance":
+                continue
+            try:
+                getattr(obj, name)()
+            except AssertionError as error:
+                errors.append("%s: %s" % (label, error or name))
     return errors
 
 
@@ -396,6 +404,21 @@ class Citizen:
                       for error in self.__class__.__key_field__.violations(self.key))
         errors.extend(_field_errors(self, self.__class__,
                                     self.__class__.ref_of(self.key)))
+        return errors
+
+    def check_shape(self):
+        """Validate only the stored declaration shape, not runtime invariants.
+
+        Runtime-backed citizens use this at repo/CI declaration boundaries.  The
+        regular ``check()`` method is still the post-write contract and continues
+        to run every instance invariant.
+        """
+        errors = []
+        errors.extend("%s.%s" % (self.__class__.__name__, error)
+                      for error in self.__class__.__key_field__.violations(self.key))
+        errors.extend(_field_errors(self, self.__class__,
+                                    self.__class__.ref_of(self.key),
+                                    include_invariants=False))
         return errors
 
     @classmethod

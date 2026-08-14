@@ -5,13 +5,13 @@ version: 1.0.0
 platforms: [linux, macos, windows]
 metadata:
   hermes:
-    tags: [notebook, pkm, knowledge-base, synthesis, review, ideation, notebook-manager]
+    tags: [notebook, pkm, knowledge-base, synthesis, review, ideation]
     related_skills: [notebook-gardening]
 ---
 
 # 知识综合 / 周复盘(notebook-synthesis)
 
-> 你读的是 **`/notebook`**(notebook-manager repo,挂载在容器内)。目标:**让积累的笔记产出洞见** —— 把分散的捕获连成思考,而不是只躺在库里。园丁管"健康",你管"生发"。
+> 你读的是 Notebook Authority 显式配置并挂载到 **`/notebook`** 的 Vault。目标:**让积累的笔记产出洞见** —— 把分散的捕获连成思考,而不是只躺在库里。园丁管"健康",你管"生发"。
 >
 > **铁律:读全部 + 只新增一篇复盘笔记。绝不改写/删除已有笔记。**
 

@@ -104,7 +104,7 @@ OC 不给资源/角色发明专用字段来表达"给谁/在哪用",**统一用 
 |---|---|---|---|
 | **kind** | ✅ | 资源类型判别 | `skill, mcp, cc-plugin, command, hook`(flat-artifact-kinds 后 5 个)|
 | **hand** | ✅ | **执行器轴(硬轴)** | `*, hermes, claude-code, codex`(须对齐 `hands.yaml`)|
-| **project** | ✅ | 项目轴 = 看板 slug | `*, one-creator, monge-ai, idea-factory, notebook-manager` |
+| **project** | ✅ | 活跃项目轴 = 看板 slug | `*, one-creator, monge-ai, idea-factory`；archived tombstone 不进闭集 |
 | **division** | ✅ | 组织树(支持 `~` 子树匹配)| `leadership/engineering/product/.../meta/knowledge` |
 | **tier** | ✅ | 本质层级(= Debian Priority)| `0/1/2/3`;**0 = 基础共享货架**(装手全局、豁免孤儿检查,ADR 0051)|
 | **tags** | ❌(开集)| 自由分类 | 不登记 |

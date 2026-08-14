@@ -93,7 +93,7 @@ last_reconciled: "2026-08-12"
 
 **【现状·已验真】** 物化是 kind 特定的过程,且**双线并存、都在跑**:
 
-- **ruler(已装 0.3.43 · Phase 3 已点亮 commit `fc535e5`)= equip/scope 线**:`emit_ruler` 产 `.ruler/`(`AGENTS.md`=rules+SOUL指针+路由串 · `ruler.toml`=mcp · skills)→ 真 `ruler apply` 落各手原生位。证据:`team/.gen/ruler/notebook-manager/` 有实物。
+- **ruler(已装 0.3.43 · Phase 3 已点亮 commit `fc535e5`)= equip/scope 线**:`emit_ruler` 产 `.ruler/`(`AGENTS.md`=rules+SOUL指针+路由串 · `ruler.toml`=mcp · skills)→ 真 `ruler apply` 落各手原生位。当前 conformance 用活跃 `one-creator` scope；Notebook capabilities 以 `project: "*"` 进入各活跃项目。
 - **self = worker/profile 线 + 个性化补充**:`gen-profiles.py` 物化 Hermes profile;`cc/apply.sh` 出收窄 subagent;**plugin/hook/permission 经 `self_supplement`**。
 
 **三种物化机制(由资源性质决定),配后端:**

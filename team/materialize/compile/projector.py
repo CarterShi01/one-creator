@@ -107,12 +107,12 @@ def plan(project, role=None, include_planned=True):
     under this scope, plus its native target and backend. Resources resolve through
     the Manifest IR; the platform target comes from hands.yaml."""
     roster = rres.load_roster(os.path.join(TEAM, "core", "roster.yaml"))
-    m = mf.manifest_for_scope(project=project, role=role, roster=roster)
-    skills = mf.manifest_skills(m)
-    mcp = m["resources"]["mcp"]
     engines = active_engines(include_planned)
     out = {"project": project, "role": role, "engines": engines, "platforms": {}}
     for eng in engines:
+        m = mf.manifest_for_scope(project=project, role=role, hand=eng, roster=roster)
+        skills = mf.manifest_skills(m)
+        mcp = m["resources"]["mcp"]
         tools = [{"name": e["name"], "expose": "direct",
                   "transport": e.get("transport"), "endpoint": e.get("endpoint"),
                   "kind": rres.tools_view().get(e["name"], {}).get("kind")} for e in mcp]
@@ -278,7 +278,7 @@ def conformance(dest=None):
     if not ruler_available():
         return None, "ruler 不可用(跳过 conformance)"
     tmp = dest or tempfile.mkdtemp(prefix="oc-ruler-conf-")
-    m = mf.manifest_for_scope(project="notebook-manager", hand="claude-code")
+    m = mf.manifest_for_scope(project="one-creator", hand="claude-code")
     rc = project(m, "claude-code", dest=tmp)
     claude_md = os.path.join(tmp, "CLAUDE.md")
     mcp_json = os.path.join(tmp, ".mcp.json")
@@ -300,14 +300,14 @@ def selftest():
     eng = active_engines(include_planned=True)
     if "claude-code" not in eng:
         errs.append("hands.yaml 未含 claude-code")
-    m1 = plan("notebook-manager")
+    m1 = plan("one-creator")
     m2 = plan("idea-factory")
     cc1 = m1["platforms"].get("claude-code", {})
     cc2 = m2["platforms"].get("claude-code", {})
     if "notebook-gardening" not in cc1.get("skills", []):
-        errs.append("plan(notebook-manager) 应含 notebook-gardening skill")
-    if "notebook-gardening" in cc2.get("skills", []):
-        errs.append("plan(idea-factory) 不应含 notebook-gardening skill")
+        errs.append("plan(one-creator) 应含全局 notebook-gardening skill")
+    if "notebook-gardening" not in cc2.get("skills", []):
+        errs.append("plan(idea-factory) 也应含全局 notebook-gardening skill")
     if not cc1.get("tools"):
         errs.append("plan 应解析出 tools(全局 tool)")
     if cc1.get("backend") != "ruler":   # the CC equip line runs on the ruler backend
@@ -333,19 +333,24 @@ def selftest():
     if ns and not os.path.isdir(os.path.join(rdir, "skills")):
         errs.append("emit_ruler 未产出 .ruler/skills/")
     # ruler present → dry-run rc=0; absent → guard rc=2. Neither crashes.
-    mc_cx = mf.manifest_for_scope(project="notebook-manager", hand="codex")
+    mc_cx = mf.manifest_for_scope(project="one-creator", hand="codex")
     rc = project(mc_cx, "codex")
     if rc not in (0, 2):
         errs.append(f"project(codex ruler 后端) 应 0(在场)/2(降级),实 {rc}")
 
-    # Blindness structural invariant: the equip/ruler line can only project
-    # resources in the capability catalog, and the catalog never contains brain-mcp's
-    # board or privileged tools — so ruler cannot project board permissions. The
-    # worker's blind surface belongs to the self backend.
-    _priv = [r["name"] for r in rres.load_resources().get("resources", [])
-             if any(k in r["name"].lower() for k in ("team_", "plan_commit", "recall_board", "brain-mcp"))]
+    # Blindness structural invariant: actual Codex equip output, not the global
+    # catalog, must exclude the Hermes control-plane MCP and privileged board
+    # resources.  The global catalog legitimately declares brain-mcp for Hermes;
+    # hand containment at the Manifest boundary is what keeps it out of ruler.
+    _priv = []
+    for kind, entries in mc_cx["resources"].items():
+        for entry in entries:
+            name = entry.get("name") if isinstance(entry, dict) else str(entry)
+            if any(k in name.lower() for k in
+                   ("team_", "plan_commit", "recall_board", "brain-mcp")):
+                _priv.append(f"{kind}:{name}")
     if _priv:
-        errs.append(f"失明不变式破:capability catalog 含特权/板工具 {_priv}(equip/ruler 不该能投板权限)")
+        errs.append(f"失明不变式破:Codex equip 含特权/板资源 {_priv}(ruler 不该能投板权限)")
 
     # conformance: if ruler is present, really project into a temp dest and assert it arrived
     avail = ruler_available()
@@ -361,7 +366,7 @@ def selftest():
             errs.append("conformance: 未投出 .claude/skills(本地 skill 未到达)")
 
     print("=== projector selftest ===")
-    print(f"engines(含 planned)={eng} · plan(notebook-manager).cc skills={len(cc1.get('skills', []))} "
+    print(f"engines(含 planned)={eng} · plan(one-creator).cc skills={len(cc1.get('skills', []))} "
           f"tools={len(cc1.get('tools', []))} · ruler_available={avail}")
     if conf:
         print(f"conformance(ruler→临时dest): {conf}")

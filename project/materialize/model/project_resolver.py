@@ -69,9 +69,9 @@ def project_view(rec):
     declaration-layer fields are emitted, so runtime state cannot leak in."""
     r = rec or {}
     slug = r.get("slug")
+    status = r.get("status") or "active"
     out = {
         "slug": slug,
-        "board": r.get("board") or slug,              # defaults to the slug
         "title": r.get("title"),
         "category": r.get("category"),
         "area": r.get("area"),                        # owning area; a None here is reported by invariant 9
@@ -83,7 +83,12 @@ def project_view(rec):
         #   work under this project and create your own under it. Others' work is
         #   read-only to you, and no action is dispatched.
         "members": [str(m) for m in (r.get("members") or []) if str(m or "").strip()],
+        "status": status,
     }
+    # An archived declaration is a resolvable tombstone, not a live Board
+    # target. Active/paused projects keep the historical slug default.
+    if status != "archived":
+        out["board"] = r.get("board") or slug
     if r.get("division"):
         out["division"] = r["division"]
     return out
@@ -139,6 +144,12 @@ def load_projects(core=None):
 
 def slugs(core=None):
     return set(p["slug"] for p in load_projects(core) if p.get("slug"))
+
+
+def active_slugs(core=None):
+    """Projects eligible for live selection/routing; archived tombstones stay out."""
+    return set(p["slug"] for p in load_projects(core)
+               if p.get("slug") and p.get("status") != "archived")
 
 
 def public_slugs(core=None):

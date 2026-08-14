@@ -2,10 +2,10 @@
 doc: design
 title: "运行期存储面 — principal SQLite · Backlog 文件 · Recovery Export"
 status: current
-summary: "运行期有界结构真相住在 OC_STORAGE_ROOT/state/tenants/<principal>/oc.db(SQLite WAL)，Card/DAG 真相住在 work.unit 内 Backlog markdown；DB 不进 Git，WorkItem/Record 写时导出到 Catalog 标记为 recovery 的 durable Git store，正常逻辑禁止回读。路径与 activation 由 Storage Custody 接管，运行期没有 legacy Home fallback。"
+summary: "运行期有界结构真相住在中央 Object DB 与 principal runtime SQLite，Card/DAG 真相住在 work.unit 内 Backlog markdown；Catalog v2 将 authority、recovery-only、cache/derived custody 明确分类，正常逻辑禁止回读 recovery。路径与 activation 由 Storage Custody 接管，运行期没有 legacy Home fallback。"
 canon: runtime-storage-plane
 adrs: ["0113", "0112", "0110", "0098", "0097", "0081", "0091", "0033", "0087"]
-last_reconciled: "2026-08-12"
+last_reconciled: "2026-08-14"
 ---
 
 # 运行期存储面
@@ -39,6 +39,11 @@ projects/<project>/work/<unit>/backlog/{config.yml, markdown cards}
 
 `oc.db`、WAL/SHM、lock、cache、derived 永不进 Git。Backlog markdown 本身就是 Card authority，不再有
 Hermes Kanban DB 或额外 Card export。
+
+Catalog v2 不改变上述地址，只把过去混在 `medium`/读约定里的事实拆为 `backend`、`custody` 与
+`recovery`。`normal_read: false` 的 recovery store 只能以显式 admin/recovery purpose 解析；runtime
+调用无法因为知道 store id 就绕过该闸。中央 Object DB 的 activation evidence 使用独立 `object-db`
+scope，与 legacy principal runtime DB 的 P13 cleanup 目标严格区分。
 
 ## 1. 地址与 tenant
 

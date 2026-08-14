@@ -96,7 +96,7 @@ a "相同 run_id 两次返回同一 WorkItem，第二次 deduped=true" \
   bash -c "[ '$IDEMPOTENT_OK' = 1 ]"
 
 WID="$(python3 -c "import json;print(json.load(open('$OUT/r10_idempotency.json')).get('workitem_id',''))" 2>/dev/null)"
-mcp_orch workitem_get "$(python3 -c "import json,sys;print(json.dumps({'workitem_ref':'workitem://notebook-manager/'+sys.argv[1]}))" "$WID")" \
+mcp_orch workitem_get "$(python3 -c "import json,sys;print(json.dumps({'workitem_ref':'workitem://one-creator/'+sys.argv[1]}))" "$WID")" \
   >"$OUT/r10_workitem.json"
 POLICY_OK="$(python3 -c "import json;d=json.load(open('$OUT/r10_workitem.json'));w=d.get('workitem') or {};print(1 if w.get('autonomy')=='mode-a' and (w.get('execution_policy') or {}).get('workflow_ref') else 0)" 2>/dev/null)"
 a "产物是 mode-a 且带 workflow_ref 的可审计 WorkItem" bash -c "[ '$POLICY_OK' = 1 ]"

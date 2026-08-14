@@ -77,10 +77,8 @@ services:
       - type: bind
         source: ${OC_STORAGE_ROOT:-./oc-storage}/providers/hermes/home
         target: /home/hermes/.hermes
-      # 知识中枢 notebook:独立项目 repo(CarterShi01/oc-notebook-bus),物理住 ./notebook(已从 hermes-home 迁出,
-      # 自有 sync,见 docs/notebook-migration.md)。仍以顶层 /notebook 暴露给手(CC)—— 手经 /notebook 干净读写,
-      # 无需翻进 Hermes Provider Home(.env/凭证/sessions)。挂顶层避免在宿主 oc-hands-workspace 造空挂载点。
-      - ./notebook:/notebook
+      # Notebook Authority 的 federated Vault 必须显式选择；仓内 ./notebook 是 Python 源码，绝不是正文 fallback。
+      - ${OC_NOTEBOOK_DIR:-../oc-notebook-vault}:/notebook
       # Expose agent source so the WebUI can install its Python deps from it.
       - hermes-agent-src:/opt/hermes
       # config / identity / env 仍原生住 Provider Home(config.yaml / SOUL.md / .env)，
@@ -213,8 +211,8 @@ services:
       - ${OC_RUNNER_HOME:-./oc-runner-home}:/home/hermes/.oc
       # Project clones live here. Per-Card worktrees are created under Runner Home.
       - ${HANDS_WORKSPACE:-../../oc-hands-workspace}:/workspace
-      # Notebook workflows are a first-class Project with their own Git repo/worktree root.
-      - ./notebook:/notebook
+      # Notebook Authority federated Vault；WorkItem 仍落所属业务 Project，不创建 Notebook Manager Board。
+      - ${OC_NOTEBOOK_DIR:-../oc-notebook-vault}:/notebook
     depends_on:
       - hermes-agent
       - brain-mcp-orchestrator
@@ -263,8 +261,8 @@ services:
       - type: bind
         source: ${OC_STORAGE_ROOT:-./oc-storage}/providers/hermes/home
         target: /home/hermeswebui/.hermes
-      # 知识中枢 notebook(同 agent 服务):顶层 /notebook 暴露给手,物理在 ./notebook(独立 repo notebook-manager)。
-      - ./notebook:/notebook
+      # 同一显式配置的 Notebook Vault；仓内 notebook/ 仅为 Authority 源码。
+      - ${OC_NOTEBOOK_DIR:-../oc-notebook-vault}:/notebook
       # Agent source (read-only) — WebUI installs the agent's Python deps from it.
       - hermes-agent-src:/home/hermeswebui/.hermes/hermes-agent:ro
       # config/identity/env 原生住在 Provider Home，随 provider bind 加载。
@@ -335,7 +333,7 @@ services:
     # 第三方·预构建服务(只配置、不 build)。钉多架构 index digest,不漂移 :latest/:v2(见 README)。
     image: ghcr.io/silverbulletmd/silverbullet@sha256:c5f99879153d9e89025b2a9d6b76a0927935bd71c06d66f3a7ad60fc77621c6d  # 2.8.1
     container_name: oc-silverbullet
-    # 以宿主 notebook 属主(UID:GID)身份运行,保证能读写顶层 ./notebook
+    # 以宿主 Vault 属主(UID:GID)身份运行,保证能读取显式配置的 Vault
     # (其余服务靠各自 init 对齐 UID;SB 镜像无此 init,用 compose 的 user: 对齐)。
     user: "${UID:-1000}:${GID:-1000}"
     ports:
@@ -349,10 +347,8 @@ services:
       # 禁用全部编辑/命令,杜绝 SB 成为第三个写入者跟 Obsidian/手 抢同一份文件。
       - SB_READ_ONLY=1
     volumes:
-      # space = notebook 知识库(单源)。★2026-06-13 修挂载漂移:notebook 已于 2026-06-08 迁出
-      # hermes-home → 顶层 ./notebook(独立 repo notebook-manager,见 docs/notebook-migration.md),
-      # 但本挂载漏改、SB 一直 serve 已删除的旧路径(/space 空)→ 改指顶层 notebook。
-      - ./notebook:/space
+      # space = Notebook Authority 的同一个显式 Vault；SilverBullet 是只读观察面。
+      - ${OC_NOTEBOOK_DIR:-../oc-notebook-vault}:/space
     restart: unless-stopped
     networks:
       - hermes-net
@@ -494,6 +490,7 @@ services:
       - PYTHONUNBUFFERED=1
       - OC_HERMES_SRC=/opt/hermes
       - OC_STORAGE_ROOT=/var/lib/one-creator/storage
+      - OC_NOTEBOOK_DIR=/notebook
       - HERMES_HOME=/var/lib/one-creator/storage/providers/hermes/home
       - OC_MCP_TRANSPORT=http
       - OC_MCP_HOST=0.0.0.0
@@ -526,6 +523,7 @@ services:
       - ./.gen:/one-creator/.gen:ro              # disclosure_catalog.py 启动期必读
       - ./architecture:/one-creator/architecture:ro # architecture_api 启动期注册
       - ./storage:/one-creator/storage:ro         # ADR 0113:Storage Catalog 代码；数据根已独立挂载
+      - ./notebook:/one-creator/notebook:ro       # Notebook Authority 源码（不是 Vault）
       - ./tools:/one-creator/tools:ro
       - ./CLAUDE.md:/one-creator/CLAUDE.md:ro
       - ./README.md:/one-creator/README.md:ro
@@ -545,7 +543,7 @@ services:
       - ./capability:/one-creator/capability
       - ./docs:/one-creator/docs:ro               # 本仓 repo://one-creator/docs/** 只读
       - ${HANDS_WORKSPACE:-../../oc-hands-workspace}:/workspace:ro # ContextReader 只读项目正文
-      - ./notebook:/notebook:ro
+      - ${OC_NOTEBOOK_DIR:-../oc-notebook-vault}:/notebook
       - hermes-agent-src:/opt/hermes
     ports:
       # ★ 只发布在 Ubuntu Tailscale IP(零公网面);未设 OC_TS_IP → 退回 127.0.0.1(不外露)。
@@ -568,6 +566,7 @@ services:
       - PYTHONUNBUFFERED=1
       - OC_HERMES_SRC=/opt/hermes
       - OC_STORAGE_ROOT=/var/lib/one-creator/storage
+      - OC_NOTEBOOK_DIR=/notebook
       - HERMES_HOME=/var/lib/one-creator/storage/providers/hermes/home
       - OC_MCP_TRANSPORT=http
       - OC_MCP_HOST=0.0.0.0
@@ -587,6 +586,7 @@ services:
       - ./.gen:/one-creator/.gen:ro              # disclosure_catalog.py 启动期必读
       - ./architecture:/one-creator/architecture:ro # architecture_api 启动期注册
       - ./storage:/one-creator/storage:ro         # ADR 0113:同一组装代码；server 强制已激活 OC_STORAGE_ROOT
+      - ./notebook:/one-creator/notebook:ro       # Notebook Authority 源码（不是 Vault）
       - ./tools:/one-creator/tools:ro
       - ./CLAUDE.md:/one-creator/CLAUDE.md:ro
       - ./README.md:/one-creator/README.md:ro
@@ -605,7 +605,7 @@ services:
       - ./capability:/one-creator/capability
       - ./docs:/one-creator/docs:ro
       - ${HANDS_WORKSPACE:-../../oc-hands-workspace}:/workspace:ro # 公网 Bot 无项目写权
-      - ./notebook:/notebook:ro
+      - ${OC_NOTEBOOK_DIR:-../oc-notebook-vault}:/notebook
       - hermes-agent-src:/opt/hermes
     ports:
       - "${OC_TS_IP:-127.0.0.1}:8933:8933"
