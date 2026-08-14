@@ -10,8 +10,9 @@ ResourceSurfaceUnavailable = RESOURCE.ResourceSurfaceUnavailable
 
 
 def _default_surface(*, principal, role, visibility):
+    del principal, role
     declarations = projects.declarations()
-    founder = visibility == "founder" and str(role or "").strip().lower() == "cockpit"
+    founder = visibility == "founder"
     # Membership is not part of the MCP registration context. Until that scope
     # is carried by the connection, non-founder discovery stays empty rather
     # than guessing from project exposure.
