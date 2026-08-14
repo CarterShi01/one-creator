@@ -127,30 +127,42 @@ tc_KX03() {
   case "$out" in *TRANSPORT_ERROR*|*PROTOCOL_ERROR*) case_fail "work_context fetch 传输崩溃";; *) case_pass "缺附件优雅处理";; esac
 }
 
-# ── workflow 定义层 ─────────────────────────────────────────────────────────────
-CASE WF01 workflow auto "workflow.py list 列出已注册工作流"
+# ── Workflow 退役边界 ──────────────────────────────────────────────────────────
+CASE WF01 workflow auto "顶层 Workflow 定义层已退役，只保留 reflux 内部实现"
 tc_WF01() {
-  local out; out="$( cd "$REPO_DIR" && timeout 25 python3 workflows/scripts/workflow.py list 2>&1 )"
-  local n; n="$(printf '%s' "$out" | grep -c '✅')"
-  [ "${n:-0}" -ge 1 ] && case_pass "workflow list = $n 个" || case_skip "workflow list 不可用:$(printf '%s' "$out" | head -c 80)"
+  local tracked
+  tracked="$(git -C "$REPO_DIR" ls-files 'workflows/**')"
+  if [ -z "$tracked" ] \
+     && [ -f "$REPO_DIR/tools/script/workflow.py" ] \
+     && [ -f "$REPO_DIR/tools/script/oc-reflux-reflect-weekly.yaml" ]; then
+    case_pass "顶层 workflows 无 tracked 文件，reflux 过渡实现归 tools/script"
+  else
+    case_fail "Workflow 退役边界漂移"
+  fi
 }
 
-CASE WF02 workflow auto "workflow.py validate 全部 yaml 校验通过"
+CASE WF02 workflow auto "reflux 的过渡 WorkItem/Backlog 图自检通过"
 tc_WF02() {
-  local out; out="$( cd "$REPO_DIR" && timeout 25 python3 workflows/scripts/workflow.py validate 2>&1 )"
-  if printf '%s' "$out" | grep -q '❌'; then case_fail "有 workflow 校验失败:$(printf '%s' "$out" | grep '❌' | head -1)"
-  elif printf '%s' "$out" | grep -q '✅'; then case_pass "全部 workflow 校验通过"
-  else case_skip "validate 无输出:$(printf '%s' "$out" | head -c 80)"; fi
+  local out
+  out="$(cd "$REPO_DIR" && timeout 25 env PYTHONPATH=brain-mcp \
+    python3 tools/script/selftest_workflow_workitem.py 2>&1)"
+  if printf '%s' "$out" | grep -q '17 passed, 0 failed'; then
+    case_pass "reflux 过渡图的 WorkItem seam 17/17"
+  else
+    case_fail "reflux 过渡图自检失败:$(printf '%s' "$out" | tail -1 | head -c 100)"
+  fi
 }
 
-CASE WF03 workflow auto "workflow.py show <file> 返回步骤(干跑预览:拓扑 + parents/skills)"
+CASE WF03 workflow auto "旧业务 Workflow 名在 Brain 入口稳定 fail closed"
 tc_WF03() {
-  # show 取 workflows/ 下的相对路径(非裸文件名,非工作流名)——见 workflow.py 用法。
-  local out; out="$( cd "$REPO_DIR" && timeout 25 python3 workflows/scripts/workflow.py show workflows/github-trending-weekly.yaml 2>&1 )"
-  if printf '%s' "$out" | grep -qE 'parents=' && printf '%s' "$out" | grep -qE 'workflow.github-trending-weekly'; then
-    local nsteps; nsteps="$(printf '%s' "$out" | grep -cE 'parents=')"
-    case_pass "show 返回 $nsteps 个步骤(含拓扑 + parents/skills)"
-  else case_fail "show 未返回步骤:$(printf '%s' "$out" | head -c 100)"; fi
+  local out
+  out="$(mcp_orch work_workflow_start \
+    '{"name":"notebook-gardener-weekly","run_id":"e2e-retired-workflow-probe","inputs":{}}' 2>&1)"
+  if printf '%s' "$out" | grep -q 'unknown-workflow'; then
+    case_pass "旧 Workflow 入口返回 unknown-workflow"
+  else
+    case_fail "旧 Workflow 未 fail closed:$(printf '%s' "$out" | head -c 100)"
+  fi
 }
 
 # ── 更多路由 / 治理 ─────────────────────────────────────────────────────────────

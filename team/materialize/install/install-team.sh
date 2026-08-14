@@ -267,8 +267,9 @@ done
 # 学习环 cron 脚本单源部署:Provider 只保留 no-agent 薄触发器；pending 的读取、分组、
 # WorkItem/DAG 持久化与 shipped 归档全部由 Brain 在 Storage authority 内完成。
 if [ -d "$HOME_DIR/scripts" ] || mkdir -p "$HOME_DIR/scripts" 2>/dev/null; then
-  cp -f "$TEAM_DIR/../workflows/scripts/oc-reflux-reflect.py" "$HOME_DIR/scripts/oc-reflux-reflect.py" \
-    && echo "▶ 学习环 producer 已刷新:scripts/oc-reflux-reflect.py(Brain Workflow trigger)" \
+  cp -f "$TEAM_DIR/../tools/script/oc-reflux-reflect.py" \
+        "$TEAM_DIR/../tools/script/workflow_trigger.py" "$HOME_DIR/scripts/" \
+    && echo "▶ 学习环 producer 已刷新:scripts/{oc-reflux-reflect,workflow_trigger}.py" \
     || echo "⚠️ oc-reflux-reflect.py 部署失败(跳过)"
 fi
 
