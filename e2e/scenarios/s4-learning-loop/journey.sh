@@ -31,16 +31,15 @@ fi
 
 # ── S4_PROMOTE_ISOLATED:候选→资源中心 搬运链(--team-dir 隔离沙箱,全真代码)──
 if want S4_PROMOTE_ISOLATED; then
-  T="$(mktemp -d)"; mkdir -p "$T/core/skills"
-  printf 'resources:\n' > "$T/core/resources.yaml"
-  printf -- '---\nname: s4-proof\ndescription: t\n---\n\n周报里蒸馏出的技能正文\n' > "$T/draft.md"
-  noack="$(python3 "$SRC/learn-skill.py" --name s4-proof --content-file "$T/draft.md" --division engineering --from candidate --team-dir "$T" 2>&1)"
-  witack="$(OC_USAGE_LEDGER="$T/usage.jsonl" python3 "$SRC/learn-skill.py" --name s4-proof --content-file "$T/draft.md" --division engineering --from candidate --team-dir "$T" --ack s4-proof 2>&1)"
+  jc_source_snapshot S4_ROOT s4-source || exit 2
+  T="$S4_ROOT/team"; DRAFT="$JC_SANDBOX_ROOT/s4-proof.md"
+  printf -- '---\nname: s4-proof\ndescription: t\n---\n\n周报里蒸馏出的技能正文\n' > "$DRAFT"
+  noack="$(python3 "$SRC/learn-skill.py" --name s4-proof --content-file "$DRAFT" --division engineering --from candidate --team-dir "$T" 2>&1)"
+  witack="$(OC_USAGE_LEDGER="$JC_SANDBOX_ROOT/usage.jsonl" python3 "$SRC/learn-skill.py" --name s4-proof --content-file "$DRAFT" --division engineering --from candidate --team-dir "$T" --ack s4-proof 2>&1)"
   if grep -q "缺 per-item 确认" <<<"$noack" && [ -f "$T/core/skills/s4-proof.md" ] && \
-     grep -q "skill_promoted" "$T/usage.jsonl" 2>/dev/null; then
+     grep -q "skill_promoted" "$JC_SANDBOX_ROOT/usage.jsonl" 2>/dev/null; then
     rec S4_PROMOTE_ISOLATED pass "候选搬运链全真:无 ack 拒 → ack 落盘 → 漏斗事件入账(隔离沙箱)"
   else rec S4_PROMOTE_ISOLATED fail "noack=$(head -c 80 <<<"$noack") file=$([ -f "$T/core/skills/s4-proof.md" ] && echo y || echo n)"; fi
-  rm -rf "$T"
 fi
 
 # ── S4_PROPAGATE:AgentProfile Release 中 skill requirement/content 引用闭合──

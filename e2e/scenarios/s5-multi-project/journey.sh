@@ -63,8 +63,8 @@ fi
 if want S5_MEMORY_ISO; then
   marker="S5-iso-$(date +%s)"
   deposited="$(mcp learn_deposit "{\"content\":\"[e2e S5 隔离探针 $marker] 测完即可忽略\",\"project\":\"$PA\"}")"
-  inA="$(mcp recall_memory "{\"query\":\"$marker\",\"scope\":\"project\",\"project\":\"$PA\"}" | grep -Fc "$marker" || true)"
-  inB="$(mcp recall_memory "{\"query\":\"$marker\",\"scope\":\"project\",\"project\":\"$PB\"}" | grep -Fc "$marker" || true)"
+  inA="$(mcp recall_memory "{\"query\":\"$marker\",\"scope\":\"project\",\"project\":\"$PA\"}" | python3 -c "import json,sys;print(json.load(sys.stdin).get('count',0))" 2>/dev/null || echo 0)"
+  inB="$(mcp recall_memory "{\"query\":\"$marker\",\"scope\":\"project\",\"project\":\"$PB\"}" | python3 -c "import json,sys;print(json.load(sys.stdin).get('count',0))" 2>/dev/null || echo 0)"
   if [ "${inA:-0}" -ge 1 ] && [ "${inB:-0}" = 0 ]; then
     rec S5_MEMORY_ISO pass "公开 learn/recall 协议确认 deposit 只落 A；B 零可见"
   else rec S5_MEMORY_ISO fail "deposit=$deposited inA=$inA inB=$inB"; fi

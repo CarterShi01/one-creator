@@ -8,6 +8,7 @@ source "$(dirname "${BASH_SOURCE[0]}")/../lib/journey-common.sh" "$@"
 
 S2_DEMO_SOURCE="${OC_S2_PROJECT_DIR:-/home/claude-user/workspace/algorithm_practice}"
 jc_git_clone_sandbox DEMO "$S2_DEMO_SOURCE" s2-demo || exit 2
+mkdir -p "$DEMO/.oc"; printf '%s\n' algorithm_practice > "$DEMO/.oc/project"
 WIN_DEMO_HINT="Windows codex-workspace\\algorithm_practice(已接入,thin :8930)"
 SLUG="algorithm_practice"
 SF="$OUT/s2.session"

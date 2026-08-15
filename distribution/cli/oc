@@ -16,7 +16,7 @@
 #   ② 无 repo(暴露/外部 partner):从脑拉 bundle(HTTP,tailnet 私域)→ 解包 → 本地 applier。
 #
 # env:OC_REPO 显式指仓库根;OC_BRAIN 脑分发端点(无 repo 时必需);OC_TS_IP 脑 tailnet IP;
-#     OC_BRAIN_PORT(座舱 8932 / 打工 8930,默认按 §2 打工手);OC_HAND(cc|codex,默认自动检测);
+#     OC_BRAIN_PORT(统一 MCP 端点端口,默认 8932);OC_HAND(cc|codex,默认自动检测);
 #     OC_TOKEN 准入 token(经**公网网关**进时必需;tailnet 直连可省)。
 #
 # ★ 公网路径(ADR 0072):手不进 tailnet,统一连北京公网网关。网关认 `Authorization: Bearer $OC_TOKEN`,
@@ -194,7 +194,7 @@ _brain_base() {  # 端点基址;优先级:OC_BRAIN > 烙印(装机时脑侧写�
   if [ -n "${OC_BRAIN:-}" ]; then printf '%s\n' "${OC_BRAIN%/}"; return; fi
   local stamped="__OC_SRC_URL__"   # 脑侧 /oc 路由烙印 → 装完零 env 即可 join/sync/doctor
   case "$stamped" in http://*|https://*) printf '%s\n' "${stamped%/oc}"; return;; esac
-  local ip="${OC_TS_IP:-127.0.0.1}" port="${OC_BRAIN_PORT:-8930}"
+  local ip="${OC_TS_IP:-127.0.0.1}" port="${OC_BRAIN_PORT:-8932}"
   printf 'http://%s:%s\n' "$ip" "$port"
 }
 
@@ -206,7 +206,7 @@ _remote_apply() {
   # apply.sh 注册 brain-mcp 用这俩,曾默认 127.0.0.1 → 远程机注册出死端点还报 ✅。
   #
   # ★ 2026-07-26:公网路径下**不要再拼装端点**。`https://mcp.example.cloud` 没有端口,
-  #   拼出来会是 `http://mcp.example.cloud:8930` —— 协议错、端口错,又是一个死端点。
+  #   拼出来会是带人工端口的 HTTP URL —— 协议错、端口错,又是一个死端点。
   #   所以把**完整基址**经 OC_BRAIN 传给 applier,由它优先直接用(见 compile/*/apply.sh)。
   export OC_BRAIN="$base"
   host="${base#*://}"; host="${host%%/*}"; port="${host##*:}"; host="${host%%:*}"

@@ -18,6 +18,7 @@ source "$(dirname "${BASH_SOURCE[0]}")/../lib/live-panel.sh"
 SLUG="${P1_BOARD:-oc-e2e-demo}"
 P1_DEMO_SOURCE="${P1_DEMO:-/home/claude-user/workspace/oc-e2e-demo}"
 jc_git_clone_sandbox DEMO "$P1_DEMO_SOURCE" p1-demo || exit 2
+mkdir -p "$DEMO/.oc"; printf '%s\n' "$SLUG" > "$DEMO/.oc/project"
 MARK="P1-$(date +%H%M%S)"
 STAMP="$DEMO/p1-panorama.txt"
 PROBE="$JC_LIB/browser-probe.mjs"

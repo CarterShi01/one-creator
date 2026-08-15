@@ -22,11 +22,12 @@ CTX=""
 # 能力分级信息。见 docs/design/hand-oc-contact-surface.md §2 与 docs/adr/0091-*.md。
 
 # 项目身份注入(ADR 0069 落地阶段 ④ 接线)——「我在哪个项目、它是什么」。
-# 源 = `<cwd>/.oc/project.json`,由 project/materialize/compile/apply.py 从声明层
-# (project/core/<slug>.yaml)物化下来的**可弃缓存**(ADR 0041 已把 `.oc/` 定为此用途)。
+# `<cwd>/.oc/project` 是 `oc join` 写入的最小、权威本地身份；可选的
+# `<cwd>/.oc/project.json` 只补充标题/归类等可弃元数据。新接入项目不能因为尚未
+# 拉到元数据缓存就丢掉 slug，否则 agent 会把系统名误判成当前项目名。
 # CC 有 hook(hands.yaml ambient.supported=true)→ 走 native 策略:项目身份从这里读,
 # **不必**把它写进 repo 内 CLAUDE.md 随 git travel。无 hook 的手(codex)才走 rules_file 降级。
-# 缓存缺失 = 该项目还没物化到本手 → 静默跳过,绝不阻断(物化是按需的)。
+# 元数据缓存缺失 = 仍注入锚中的 slug；绝不阻断会话。
 PROJ="$(python3 - "$SCRIPT_ROOT/lib" <<'PY' 2>/dev/null
 import json, os, sys
 sys.path.insert(0, sys.argv[1])
@@ -35,22 +36,25 @@ try:
 except Exception:
     raise SystemExit(0)
 # oc_dir 仅当 cwd 的锚 == slug 才给目录 —— 防 OC_PROJECT env 覆盖时读到别的项目的缓存。
-d = oc_project.oc_dir(oc_project.oc_slug())
-if not d:
+slug = oc_project.oc_slug()
+d = oc_project.oc_dir(slug)
+if not d or not slug:
     raise SystemExit(0)
 try:
     p = json.load(open(os.path.join(d, "project.json"), encoding="utf-8"))
 except Exception:
-    raise SystemExit(0)
-slug = p.get("slug") or ""
-if not slug:
-    raise SystemExit(0)
+    p = {}
+if not isinstance(p, dict):
+    p = {}
+slug = p.get("slug") or slug
 meta = [f"归类 {p['category']}"] if p.get("category") else []
 if p.get("division"):
     meta.append(f"职能 {p['division']}")
-meta.append(f"出境 {p.get('exposure') or 'private'}")
+if p.get("exposure"):
+    meta.append(f"出境 {p['exposure']}")
 desc = " ".join(str(p.get("description") or "").split())
-print(f"【项目】{p.get('title') or slug}(`{slug}`;{' · '.join(meta)})"
+inside = f"`{slug}`" + (f";{' · '.join(meta)}" if meta else "")
+print(f"【项目】{p.get('title') or slug}({inside})"
       + (f" {desc}" if desc else ""))
 PY
 )"

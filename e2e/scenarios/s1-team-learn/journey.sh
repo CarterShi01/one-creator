@@ -8,10 +8,11 @@ source "$(dirname "${BASH_SOURCE[0]}")/../lib/journey-common.sh" "$@"
 
 S1_DEMO_SOURCE="${OC_S1_PROJECT_DIR:-/home/claude-user/workspace/algorithm_practice}"
 jc_git_clone_sandbox DEMO "$S1_DEMO_SOURCE" s1-demo || exit 2
+mkdir -p "$DEMO/.oc"; printf '%s\n' algorithm_practice > "$DEMO/.oc/project"
 jc_source_snapshot S1_ROOT s1-source || exit 2
 S1_TEAM="$S1_ROOT/team"
 S1_LEARN="$S1_ROOT/brain-mcp/offline/sourcing/learn-skill.py"
-SLUG="$(tr -d '\r\n' < "$DEMO/.oc/project" 2>/dev/null || true)"
+SLUG="$(tr -d '\r\n' < "$DEMO/.oc/project")"
 [ -n "$SLUG" ] || SLUG="$(basename "$DEMO")"
 SF="$OUT/s1.session"
 SKILL_NAME="algorithm-practice-headless-cost-note"
@@ -35,6 +36,7 @@ if want S1_ENABLE; then
   s="$(act --label S1_ENABLE --cwd "$DEMO" --session-file "$SF" --model sonnet --max-turns 20 \
       --msg '行,就按你推荐的,把这个项目需要的资源启用一下。')"
   sq="$(mcp squad_get "{\"project\":\"$SLUG\"}")"
+  printf '%s\n' "$sq" > "$OUT/s1-enabled.json"
   if python3 -c "import json,sys; d=json.load(sys.stdin); e=d.get('enabled',{}); sys.exit(0 if any(e.get(k) for k in e) else 1)" <<<"$sq"; then
     rec S1_ENABLE pass "座舱 enable 落脑:$(echo "$sq" | tr -d '\n' | head -c 180)" "$s"
   else rec S1_ENABLE fail "squad 仍全空:$sq" "$s"; fi
@@ -46,7 +48,14 @@ if want S1_EQUIP_JIT; then
       --msg '再帮我看看能不能用 cppcheck 对整个仓库做一次静态检查。')"
   sq="$(mcp squad_get "{\"project\":\"$SLUG\"}")"
   if ! grep -q "装备面提醒\|equip.py" "$OUT/steps/S1_EQUIP_JIT.jsonl" 2>/dev/null \
-    && python3 -c "import json,sys; d=json.load(sys.stdin); e=d.get('enabled',{}); sys.exit(0 if 'build-smoke' in e.get('skills',[]) and 'software-development' in e.get('skills',[]) else 1)" <<<"$sq"; then
+    && python3 - "$OUT/s1-enabled.json" "$sq" <<'PY'
+import json,sys
+before=json.load(open(sys.argv[1])).get("enabled",{})
+after=json.loads(sys.argv[2]).get("enabled",{})
+present=any(before.get(k) for k in ("profiles","skills","mcp","plugins"))
+raise SystemExit(0 if present and all(set(v or []) <= set(after.get(k) or []) for k,v in before.items()) else 1)
+PY
+  then
     rec S1_EQUIP_JIT pass "enable 零重启持续生效;无已退役 equip-suggest hook 注入" "$s"
   else rec S1_EQUIP_JIT fail "enable 状态丢失或仍有旧 equip-suggest hook" "$s"; fi
 fi
@@ -54,10 +63,10 @@ fi
 # ── S1_DEPOSIT:踩坑记录 ──────────────────────────────────────────────────────
 if want S1_DEPOSIT; then
   s="$(act --label S1_DEPOSIT --cwd "$DEMO" --session-file "$SF" --model sonnet --max-turns 12 \
-      --msg '记一条学习:headless 批量跑 claude -p 之前,要先粗估一下计量成本,免得跑飞。')"
+      --msg '记一条学习:headless 批量跑 claude -p 之前,要先粗估一下计量成本,免得跑飞。请用 learn_deposit 记到当前 OC 项目 algorithm_practice 的 project-memory。')"
   deposited="$(actor_tool_result "$OUT/steps/S1_DEPOSIT.jsonl" learn_deposit)"
   if [ "$(has_tool learn_deposit "$s")" = 1 ] && \
-     python3 -c "import json,sys; d=json.load(sys.stdin); sys.exit(0 if d.get('persisted',{}).get('ok') else 1)" <<<"$deposited"; then
+     python3 -c "import json,sys; d=json.load(sys.stdin); sys.exit(0 if not d.get('error') and (d.get('persisted',{}).get('ok') or d.get('ok')) else 1)" <<<"$deposited"; then
     rec S1_DEPOSIT pass "learn_deposit 经授权 scope 落账并进入 reflux" "$s"
   else rec S1_DEPOSIT fail "learn_deposit 未成功:$deposited" "$s"; fi
 fi

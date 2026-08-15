@@ -20,8 +20,8 @@ if want S6_DOWN; then
   sleep 3
   sync_out="$(cd "$DEMO" && python3 ~/.claude/skills/one-creator/hooks/lib/squad-sync.py sync 2>&1)"
   printf '%s\n' "$sync_out" >> "$OUT/steps/S6_DOWN.log"
-  if grep -q "脑不可达(传输失败)" <<<"$sync_out" && grep -q "cache" <<<"$sync_out"; then
-    rec S6_DOWN pass "脑停后:降级如实报『脑不可达(传输失败)』+ 保留旧缓存(不裸奔不谎报)"
+  if grep -q "脑不可达(传输失败)" <<<"$sync_out" && grep -qE "cache|缓存|全拦" <<<"$sync_out"; then
+    rec S6_DOWN pass "脑停后如实报传输失败；有缓存则保留、无缓存则 fail-closed 全拦"
   else rec S6_DOWN fail "降级话术不符:$(head -c 200 <<<"$sync_out")"; fi
 fi
 

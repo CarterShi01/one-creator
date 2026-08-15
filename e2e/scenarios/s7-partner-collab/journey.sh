@@ -8,6 +8,7 @@ source "$(dirname "${BASH_SOURCE[0]}")/../lib/journey-common.sh" "$@"
 SLUG="oc-e2e-demo"
 S7_DEMO_SOURCE="${OC_S7_PROJECT_DIR:-/home/claude-user/workspace/oc-e2e-demo}"
 jc_git_clone_sandbox DEMO "$S7_DEMO_SOURCE" s7-demo || exit 2
+mkdir -p "$DEMO/.oc"; printf '%s\n' "$SLUG" > "$DEMO/.oc/project"
 MCPCFG="$OUT/partner-mcp.json"
 printf '{"mcpServers":{"brain-mcp":{"type":"http","url":"%s"}}}\n' "$EP_THIN" > "$MCPCFG"
 PERSONA='(语境:键盘前是团队 partner,非创始人。)'

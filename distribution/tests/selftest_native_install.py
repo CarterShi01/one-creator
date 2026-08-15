@@ -16,8 +16,9 @@ REPO = Path(__file__).resolve().parents[2]
 RELEASES = REPO / "distribution" / ".gen" / "releases"
 
 
-def run(command: list[str], *, env: dict[str, str] | None = None) -> subprocess.CompletedProcess[str]:
-    result = subprocess.run(command, env=env, text=True, capture_output=True)
+def run(command: list[str], *, env: dict[str, str] | None = None,
+        cwd: Path | None = None) -> subprocess.CompletedProcess[str]:
+    result = subprocess.run(command, env=env, cwd=cwd, text=True, capture_output=True)
     if result.returncode:
         detail = (result.stderr or result.stdout)[-1200:]
         raise RuntimeError(f"command failed ({command[0]}): {detail}")
@@ -54,7 +55,15 @@ def claude_code(temp: Path) -> None:
     assert (root / ".claude-plugin" / "plugin.json").is_file()
     hooks = list((root / "hooks").glob("*.sh"))
     assert hooks and all(stat.S_IMODE(path.stat().st_mode) == 0o755 for path in hooks)
-    print("✓ Claude Code: package apply/noop + strict native plugin validation")
+    project = temp / "anchor-only-project"
+    (project / ".oc").mkdir(parents=True)
+    (project / ".oc" / "project").write_text("algorithm_practice\n", encoding="utf-8")
+    context = run(
+        [str(root / "hooks" / "session-start.sh")],
+        env={**env, "OC_SESSION": "1"}, cwd=project,
+    ).stdout
+    assert "【项目】algorithm_practice(`algorithm_practice`)" in context
+    print("✓ Claude Code: package apply/noop + strict validation + anchor-only project identity")
 
 
 def codex(temp: Path) -> None:
