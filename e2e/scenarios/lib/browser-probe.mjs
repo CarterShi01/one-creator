@@ -81,7 +81,13 @@ async function probeBoards(page) {
   const cards = await page
     .locator(".oc-board-card")
     .evaluateAll((nodes) => nodes.map((n) => (n.textContent || "").trim()).filter(Boolean));
-  const ids = [...new Set(cards.map((t) => (t.match(/#(t_[0-9a-f]+)/) || [])[1]).filter(Boolean))];
+  // Card ids are protocol handles, not one storage engine's old `t_<hex>`
+  // primary key.  The current authority emits values such as `TASK-2`; keep
+  // the same closed character set as the card-detail HTTP boundary and use
+  // the rendered `@assignee`/whitespace boundary to avoid swallowing prose.
+  const ids = [...new Set(cards
+    .map((t) => (t.match(/#([A-Za-z0-9._~-]{1,128})(?=@|\s|$)/) || [])[1])
+    .filter(Boolean))];
   return { boards, card_count: cards.length, card_ids: ids, cards: cards.slice(0, 20) };
 }
 
@@ -141,7 +147,12 @@ async function probeMessageCards(page) {
   const ids = await page.locator("article.oc-card").evaluateAll((nodes) => {
     const out = [];
     for (const n of nodes) {
-      const m = (n.textContent || "").match(/kanban:\/\/([A-Za-z0-9._-]+)\/(t_[0-9a-f]+)/);
+      // Exact WorkItem boards contain `/`, and Card ids are opaque handles.
+      // Greedy board matching intentionally leaves the final path segment as
+      // the card id (`kanban://<board>/<card>`).
+      const m = (n.textContent || "").match(
+        /kanban:\/\/([A-Za-z0-9._~/-]{1,255})\/([A-Za-z0-9._~-]{1,128})/,
+      );
       if (m) out.push({ board: m[1], card: m[2] });
     }
     return out;
