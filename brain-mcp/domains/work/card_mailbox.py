@@ -258,7 +258,10 @@ def append_override_finding(project, unit, card_id, actor, text):
     # 后者正是 cockpit_api._override_trace 的调用顺序。只允许这些非执行态，避免
     # 控制面借旁路给 ready/running Card 写 worker FINDING。
     status = str(card.get("status") or "").strip().lower()
-    if status not in {"blocked", "archived", "cancelled", "canceled"}:
+    # Backlog 的 archived 是目录位置，不是 status；归档文件仍保留原来的 To Do/Done。
+    # 因此必须看 parse_card 保留的权威 path，不能发明一个永远不存在的 archived 状态。
+    archived = (os.sep + "archive" + os.sep + "tasks" + os.sep) in str(card.get("path") or "")
+    if status != "blocked" and not archived:
         return {"ok": False, "error": "控制面只可给 blocked/archived Card 追加 HITL/作废理由"}
     reason = str(text or "").strip().replace("\n", " ")
     if not reason:
