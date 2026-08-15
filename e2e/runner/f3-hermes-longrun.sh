@@ -84,6 +84,25 @@ for n in d.get('nodes',[]):
   CARD_STATUS="$(observe_card_status "$BOARD" "$CHILD")"
   echo "  card 终态 = $CARD_STATUS"
   FINAL_EXECUTION="$(observe_execution "one-creator" "$BOARD" "$CHILD")"
+  # 保存 Runner authority 的最终事实；Hermes provider/auth 失败时，不能只留下
+  # `card_status=blocked` 这种二手结论。Gateway run id（以及尚未被成功 signal
+  # acknowledge 清除的 terminal_outcome）来自 durable execution receipt；随后再用
+  # 公开 agent_run_observe 留下当时可见的服务端状态/事件。
+  printf '%s\n' "$FINAL_EXECUTION" > "$OUT/final-execution.json"
+  read -r GATEWAY_RUN_ID TERMINAL_SIG <<EOF
+$(echo "$FINAL_EXECUTION" | python3 -c "
+import json,sys
+e=json.load(sys.stdin).get('execution') or {}
+h=e.get('external_handle') or {}
+t=h.get('terminal_outcome') or {}
+print(h.get('gateway_run_id') or '', t.get('sig') or '')
+" 2>/dev/null)
+EOF
+  if [ -n "$GATEWAY_RUN_ID" ]; then
+    mcp_orch agent_run_observe "$(python3 -c \
+      "import json,sys;print(json.dumps({'run_id':sys.argv[1]}))" \
+      "$GATEWAY_RUN_ID")" > "$OUT/gateway-observe.json" 2> "$OUT/gateway-observe.log" || true
+  fi
   WORKSPACE="$(echo "$FINAL_EXECUTION" | python3 -c "
 import json,sys
 h=(json.load(sys.stdin).get('execution') or {}).get('external_handle') or {}
@@ -101,7 +120,7 @@ print(h.get('workspace') or '')
     bash -c "[ '$FILE_HAS_MARKER' = 1 ]"
   rec F3HERMES "$([ "$FAILED" -eq 0 ] && [ "$TERM_STATE" = terminal ] \
     && [ "$CARD_STATUS" = done ] && [ "$FILE_HAS_MARKER" = 1 ] && echo pass || echo fail)" \
-    "execution_id=$EXEC_ID card_status=$CARD_STATUS cursor_last=$CURSOR_SEEN marker=$FILE_HAS_MARKER workspace=$WORKSPACE"
+    "execution_id=$EXEC_ID gateway_run_id=$GATEWAY_RUN_ID terminal_sig=$TERMINAL_SIG card_status=$CARD_STATUS cursor_last=$CURSOR_SEEN marker=$FILE_HAS_MARKER workspace=$WORKSPACE"
 else
   rec F3HERMES fail "Hermes Node 未在窗口内领取"
 fi
