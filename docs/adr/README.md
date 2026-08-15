@@ -119,3 +119,4 @@
 | [0114](0114-reflection-mode-per-domain.md) | 反射模式按域选:有写口的域反射成 typed 工具,零写口 + 图结构 + 类型多的域反射成一个 query + 可查询的 ontology 元数据 | 🟡 proposed | 2026-08-11 | founder, architect |  |
 | [0115](0115-context-protocol-and-central-object-db.md) | Context 降为 Domain Protocol，结构化业务对象统一进入中心 Object DB | ✅ accepted | 2026-08-14 | founder |  |
 | [0116](0116-workflow-retired-into-team-skill-sedimentation.md) | workflow 从一级目录退役,降为 /learn 的一种沉淀 method;编排是角色能力不是系统能力 | ✅ accepted | 2026-08-14 | founder | 取代 ['0019', '0031', '0054'] |
+| [0117](0117-domain-brain-agent-profile-distribution-compilation-boundaries.md) | Agent 接口采用双投影编译链：Brain MCP 与 Agent Profile 平级，Distribution 只消费两份发布物 | ✅ accepted | 2026-08-15 | founder, architect |  |

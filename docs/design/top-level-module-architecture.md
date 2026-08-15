@@ -2,9 +2,9 @@
 doc: design
 title: "OC 顶层模块架构 — Domain 真相 · Brain MCP/Agent Profile 双投影 · Distribution 交付"
 status: current
-summary: "OC 顶层代码按三层组织：各 Domain 持有事实与操作语义；brain-mcp 与 agent-profile 平级地把 Domain 投影为机器可调用面和 Agent 身份面；distribution 只消费两者的公开制品并适配 Claude Code、Codex、Cursor、Hermes 等 Hand。Team 只持业务角色与业务技能，System Profile 不再绕经 Team。"
+summary: "OC 顶层代码按三层组织：各 Domain 持有事实与操作语义；brain-mcp 与 agent-profile 平级地投影机器可调用面和 Agent 身份面；distribution 只消费两者的公开制品并适配 Claude Code、Codex、Cursor、Hermes 等 Hand。Team 保持 Role/Skill/Resource/selector/binding/hand 核心抽象，System Profile 不再绕经 Team。"
 canon: top-level-module-architecture
-adrs: ["0115", "0113", "0112", "0110", "0103", "0101", "0099", "0055", "0036", "0034"]
+adrs: ["0117", "0115", "0113", "0112", "0110", "0103", "0101", "0099", "0055", "0036", "0034"]
 last_reconciled: "2026-08-15"
 ---
 
@@ -12,13 +12,14 @@ last_reconciled: "2026-08-15"
 
 ## 0. 本章裁定什么
 
-本章是 OC **顶层目录、核心概念、所有权和依赖方向**的架构总图。它先固定模块之间的关系，暂不裁定
-每个模块内部的最终文件、字段和迁移批次；这些细节在后续模块设计与实施计划中展开。
+本章是 OC **顶层目录、核心概念、所有权和依赖方向**的架构总图。它先固定模块之间的关系，不重复
+每个模块内部的字段、协议和迁移批次；联合详细设计见
+[`agent-interface-compilation.md`](agent-interface-compilation.md)。
 
 本轮确定的主结构是：
 
-> **各 Domain 持有真相与业务语义；`brain-mcp/` 和新增的 `agent-profile/` 位于同一层，分别把
-> Domain 投影成机器可调用面与 Agent 身份面；`distribution/` 只消费这两个模块发布的目标无关制品，
+> **各 Domain 持有真相与业务语义；`brain-mcp/` 和新增的 `agent-profile/` 位于同一层，分别投影
+> 机器可调用面与 Agent 身份面；`distribution/` 只消费这两个模块发布的目标无关制品，
 > 再生成可安装到具体 Hand 的产物。**
 
 `agent-profile/` 是本结构新增的一级目录。本章提交时该目录尚未创建；这是有意的：先固定边界和公共
@@ -32,16 +33,17 @@ L0 · Domain 真相与语义层
 domain/ 元协议
 goal/ · project/ · workitem/ · project-intent/ · team/ · infra/
 architecture/ · memory/ · desk/ · notebook/ · …
-       │ Domain Model / Manager / OperatorSpec       │ Team BusinessRole
-       │                                              │
-       ├──────────────────┐                           │
-       ▼                  ▼                           ▼
+
+编译边：
+Domain Model / Manager / OperatorSpec ──→ Brain MCP + System Profile
+Team public MCP Resource view ──────────→ Brain connector surface
+Team Role/Skill/Resource + Hand scope ──→ Business Profile
 
 L1 · Agent 接口投影层
 ──────────────────────────────────────────────────────────────────────
 brain-mcp/                                agent-profile/
 机器可调用面                              Agent 身份与认知面
-Tool · Resource · Auth · Audit            System Profile · Business Profile
+Tool · Resource · Connector · Auth        System Profile · Business Profile
        │                                  │
        │ McpClientManifest                │ AgentProfileCatalog
        └──────────────────┬───────────────┘
@@ -71,7 +73,7 @@ Domain、Team 与投影层之间是**单向编译**，不是互相注册。
 
 历史上 Team 同时承担了四种角色：
 
-1. 业务组织真相：有哪些业务 Role、Skill、division 和绑定；
+1. 业务组织真相：有哪些业务 Role、Skill、Resource、division、绑定和 Hand 适用范围；
 2. System Role 容器：`goal-manager`、`project-manager`、`team-builder` 等；
 3. 跨 Hand 编译器：把 Role/Skill/MCP/Command/Hook 渲染到不同 Agent Runtime；
 4. 分发器：`oc` 客户端、bundle、下载、安装和同步。
@@ -80,7 +82,7 @@ Domain、Team 与投影层之间是**单向编译**，不是互相注册。
 
 | 事情 | 真相/输入 | 变化原因 | 正确所有者 |
 |---|---|---|---|
-| 业务角色与业务经验 | Team as-code | 组织和业务能力变化 | `team/` |
+| 业务角色、经验、资源与适用范围 | Team as-code | 组织、业务能力或支持的 Hand 变化 | `team/` |
 | 管理某个 Domain 的系统身份 | Domain Manager + Agent 管理政策 | Domain 操作面或治理方式变化 | `agent-profile/system` |
 | 机器可调用 API | Domain operation + 运行时安全边界 | 操作、认证、授权变化 | `brain-mcp/` |
 | 针对 Hand 的文件与安装动作 | 两份目标无关制品 + target policy | Agent 生态或目标机器变化 | `distribution/` |
@@ -99,8 +101,13 @@ Domain；System Profile 与 MCP surface 是同一个 Domain 的两份平级投�
 - `Manager`：读、写、状态迁移、append/amend、compile 等操作语义；
 - `OperationSpec`：approval、validators、writes、exposure 和状态；
 - `ContextProtocol`：宿主对象怎样声明 Context source/sink/channel；
-- `DomainDefinition` / `DomainSurface`：后续要正式收口的静态定义与目标无关公共面；
+- `DomainDefinition` / `DomainSurface`：后续要正式收口的 typed metadata 与目标无关公共面；
 - 反射生成、manifest/catalog 编译和结构校验。
+
+当前真正类似“虚基类”的是 `Citizen / Manager / OperationSpec / schema` 这套 Python 元协议；目标态在此
+增加 typed `DomainDefinition`，但不替换现有继承关系。各 `<domain>/domain.yaml` 不是基类，而是
+`Manager + Model + typed metadata/ResourceProvider` 的具体派生 Manifest。它们继续由生成器产生，并保留现有
+路径与 concrete-domain identity；Architecture、Catalog 与 validator 等现有消费者不会突然失去输入。
 
 它不拥有任何业务实例，不部署 MCP，不选择 Hand，也不安装文件。依赖方向始终是：
 
@@ -110,7 +117,31 @@ brain-mcp / agent-profile / build tools → domain protocol → concrete Domain
 
 具体 Domain 永远不反向 import `brain-mcp/`、`agent-profile/` 或 `distribution/`。
 
-### 3.2 业务与协议 Domain
+### 3.2 `domain.yaml` 的兼容演进
+
+当前派生链保持不变：
+
+```text
+domain/ 元协议
+  → <domain>/model.py + manager.py
+  → domain/ops/gen-citizen-manifest.py
+  → <domain>/domain.yaml（生成的具体 Manifest）
+  → Architecture / Catalog / validator / Brain 等消费者
+```
+
+目标态允许在 `domain/` 增加 typed `DomainDefinition`，把目前散落在 `Manager(manifest={...})` 中、又无法从
+类型和 decorator 推导的 metadata 收口；每个 concrete Domain 仍在现有 `manager.py` 中声明它，避免新增
+第二份声明源。生成器合并 Definition、Manager、Model 与 ResourceProvider，仍然写回同一路径的
+`<domain>/domain.yaml`。以下三条是兼容红线：
+
+1. `GoalManager(Manager)`、`ProjectManager(Manager)` 等现有派生方式不变；
+2. operation/resource 的名称、schema、调用行为和反射结果不因换 Manifest schema 而变化；
+3. 先 shadow 生成 v2 并证明 v1↔v2 语义等价，随后才允许所有消费者在一个原子变更中切换。
+
+因此可以“一步到位”切消费者，但不能跳过 shadow/equivalence gate，也不能把生成的 `domain.yaml` 反过来
+变成手写真相。
+
+### 3.3 业务与协议 Domain
 
 当前 Domain Manifest 闭集包含十个 owner：
 
@@ -120,7 +151,7 @@ brain-mcp / agent-profile / build tools → domain protocol → concrete Domain
 | `project/` | 项目声明与生命周期域 | Project、成员、状态、项目 Context |
 | `workitem/` | 一次业务改变与整体验收域 | WorkItem、关注点台账、执行绑定 |
 | `project-intent/` | Project 内规范意图图 | typed node/link、Ask/Dream material |
-| `team/` | **业务组织与业务能力域** | BusinessRole、BusinessSkill、组织与选择关系 |
+| `team/` | **业务组织与业务能力域** | BusinessRole、BusinessSkill、BusinessResource、组织/选择关系与 Hand 适用范围 |
 | `infra/` | OC 内部运行拓扑声明域 | Machine、Hand、Component、Expectation、Procedure |
 | `architecture/` | 系统模型与概念归属域 | 功能轴、节点词表、边与 canon 定位 |
 | `memory/` | 长期正文域 | Project/global/work-unit memory surface |
@@ -131,29 +162,39 @@ brain-mcp / agent-profile / build tools → domain protocol → concrete Domain
 但没有独立治理对话入口的 Domain，可以只发布 DomainSurface。不要为了形式对齐，把存储 service façade
 硬包装成 System Profile。
 
-### 3.3 Team 不再是其他 Domain 的注册中心
+### 3.4 Team 不再是其他 Domain 的注册中心
 
-Team 只拥有业务侧事实：
+Team 保持现有业务侧核心抽象：
 
 - Business Role：dev、qa、researcher、product-manager 等；
 - Business Skill：软件开发、研究、产品分析等可积累经验；
-- 业务组织标签、division、项目/范围选择关系；
-- 业务角色之间的组合与资源需求。
+- Business Resource：skill、业务 MCP、cc-plugin 等可供 Role 选择的资源；
+- 业务组织标签、division、Role/Resource selector、binding 和组合；
+- `hand` 轴与 Hand descriptor，以及 Role/Resource 对 Hand 的适用范围。
+
+Team 的 Hand 表达静态的 Agent 生态类型与业务适用性；Infra 中的 Hand/seat 表达某台机器上真实存在的运行
+实例。Distribution 用前者检查 Business Profile 是否适用，用后者决定本次把制品装到哪里，两者不能合成
+一个字段。
 
 Team 不再拥有：
 
 - `goal-manager`、`project-manager`、`workitem-manager` 等 System Profile；
 - 其他 Domain 的 operation/tool schema；
-- Brain MCP endpoint、认证和 server-side allowlist；
+- OC 自有 Brain MCP endpoint、认证和 server-side allowlist；
 - Claude Code/Codex/Cursor/Hermes 的落盘格式；
 - command/hook 的目标 Runtime 适配；
 - bundle、下载、apply 和 sync。
+
+这里收窄的是 Team Resource 的 `command/hook` kind 以及安装实现，不是重写 Team Core。业务 MCP 的
+connector 描述、cc-plugin 和 `hands.yaml` 仍由 Team 持有；Brain/Agent Profile 从 Team public view 做
+只读投影，Distribution 只负责对应 Runtime adapter 与安装副作用。
 
 Team 自身仍是普通 Domain，所以有两条独立投影：
 
 ```text
 TeamManager ───────────────→ System Profile: team-builder
-Team BusinessRole/Skill ───→ Business Profile: dev / qa / researcher / …
+Team BusinessRole/Skill/Resource/Hand applicability
+                    ───────→ Business Profile: dev / qa / researcher / …
 ```
 
 这不是 Team 特例或循环；任何 Domain 的 Manager 都走第一条，只有 Team 恰好拥有第二条所需的业务角色
@@ -174,6 +215,9 @@ Brain MCP 是 Domain 操作语义的运行时承载和控制边界。它把 Doma
 - 跨 Domain usecase 的次序和补偿；
 - application 操作面以及 MCP server 组装。
 
+对 Team 声明的业务 MCP Resource，Brain 还从 Team public Resource view 生成受控的 connector binding 和
+Client Manifest；Team 拥有业务资源定义，Brain 拥有机器协议规范化与运行安全边界，双方不互相回写。
+
 Brain MCP 是运行服务，但不是业务 truth owner，也不是 Agent Profile 仓库。
 
 ### 4.2 输入与输出
@@ -181,7 +225,7 @@ Brain MCP 是运行服务，但不是业务 truth owner，也不是 Agent Profil
 输入：
 
 ```text
-DomainSurface + DomainRuntimeBinding + application surface policy
+DomainSurface + TeamMcpResourceView + DomainRuntimeBinding + application surface policy
 ```
 
 目标输出是模块内 `.gen/` 下的 `client-manifest.v1.json`，其协议名为 `McpClientManifest`。
@@ -219,7 +263,7 @@ Distribution 处 join。
 Domain Manager + OperatorSpec + system policy
         └──→ AgentProfile(kind=system)
 
-Team BusinessRole + BusinessSkill
+Team BusinessRole + BusinessSkill + BusinessResource + Hand applicability
         └──→ AgentProfile(kind=business)
 ```
 
@@ -247,7 +291,7 @@ Business Profile 是 Team 业务事实的 Agent 形态。逻辑上 Team 多出�
 
 ```text
 agent-profile/business/team_projector.py
-        → 只读 team 的公共 Role/Skill view
+        → 只读 team 的公共 Role/Skill/Resource/Hand view
         → 产出 AgentProfileSpec(kind=business)
 ```
 
@@ -264,6 +308,8 @@ AgentProfileSpec
 ├── id
 ├── kind                  system | business
 ├── source                domain-manager | team-role
+├── applicability
+│   └── hands[]            Business Role 的稳定适用范围；不是本次安装目标
 ├── identity
 │   ├── routing_description
 │   └── instructions[]
@@ -308,6 +354,9 @@ kind: business
 source:
   kind: team-role
   ref: team://role/dev
+applicability:
+  hands:
+  - hand://claude-code
 identity:
   routing_description: 实现、修复与重构软件
   instructions:
@@ -318,11 +367,14 @@ requirements:
   operations:
   - application://work/next
   - application://work/report
+  resources:
+  - team://resource/github
 ```
 
 ### 5.5 Agent Profile 不包含目标 Runtime 细节
 
-Agent Profile 靠近 Hand，但仍是目标无关协议。它不包含：
+Agent Profile 靠近 Hand，但仍是与具体安装实例无关的协议。Business Profile 可以携带 Team 声明的
+`applicability.hands`，用于约束它适用于哪些 Agent 生态；它不等于选择某台机器上的某个 Hand，也不包含：
 
 - `.claude/agents`、Codex/Cursor/Hermes 的物理路径；
 - MCP 实际 URL、token 或本机 secret；
@@ -587,7 +639,8 @@ one-creator/
 3. Business Profile 从 Team 公共 view 生成，先与当前 Team Manifest IR 做逐字段对比；
 4. Brain 发布 ClientManifest，保持 MCP tool/resource 名与行为不变；
 5. Distribution 改为只消费两份制品，完成 repo apply 与 bundle apply 等价证明；
-6. 消费者切换后，才从 Team 删除 System Role、target adapter、command/hook 安装和 bundle 残留；
+6. 消费者切换后，才从 Team 删除 System Role 数据、target adapter、command/hook kind 与安装/bundle 残留；
+   Role/Skill/Resource/labels/selector/binding/hand 核心抽象不变；
 7. 最后收紧依赖闸，禁止 Distribution 深读 Team/Domain。
 
 任何阶段都不允许同时保留两条可写真相；生成物可以双跑对比，写入口不能双写。
@@ -596,12 +649,13 @@ one-creator/
 
 1. `brain-mcp/` 与 `agent-profile/` 是同一层的两个平级 Agent 接口投影。
 2. Distribution 的业务输入只有 McpClientManifest 与 AgentProfileCatalog。
-3. Team 只拥有 Business Role/Skill；System Profile 不登记回 Team。
+3. Team 拥有 Business Role/Skill/Resource、选择绑定和 Hand applicability；System Profile 不登记回 Team。
 4. TeamManager 与其他 Domain Manager 完全同构地生成 System Profile。
 5. System/Business Profile 使用同一 AgentProfileSpec，来源和验证规则不同。
 6. Agent Profile 只引用稳定逻辑 OperationRef，不绑定 Brain 内部模块或 endpoint。
 7. Brain 是运行授权边界，Profile 的 allowlist/提示词不能替代 server-side authorization。
-8. Agent Profile 是目标无关制品；Hand-specific command/hook/path/settings 归 Distribution。
+8. Agent Profile 不绑定安装实例；Business Profile 可携带 Hand applicability，Hand-specific
+   command/hook/path/settings 和 adapter 实现归 Distribution。
 9. Infra install/up 管 OC 内部服务；Distribution install/apply 管 Hand 本地制品，二者不混。
 10. 所有编译单向、确定、可重建；下游不得回写上游真相。
 
@@ -616,6 +670,7 @@ one-creator/
 | Brain 内部结构 | [`brain-mcp-architecture.md`](brain-mcp-architecture.md) |
 | Team 当前目录与迁移基线 | [`team-layout.md`](team-layout.md) |
 | 安装/分发动词现状 | [`install-architecture.md`](install-architecture.md) |
+| 全局实施、逐 Wave 测试与最终 E2E | [`../briefs/agent-interface-compilation-implementation-plan.md`](../briefs/agent-interface-compilation-implementation-plan.md) |
 | Storage custody | [`storage-plane.md`](storage-plane.md) |
 
 ---
