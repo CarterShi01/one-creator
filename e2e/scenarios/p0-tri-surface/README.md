@@ -3,17 +3,17 @@
 | | |
 |---|---|
 | **层** | L5 全景(多入口穿插) |
-| **臂** | ① 浏览器(真前端 + 真 panel + 真脑)· ④ Zone-0 裁判(`:8932` / `:8930`) |
+| **臂** | ① 浏览器(真前端 + 真 panel + 真脑)· ④ Zone-0 裁判(统一 MCP `:8932`) |
 | **花费** | **零**(不调任何模型) |
-| **依赖** | `CAP_COCKPIT` · `CAP_THIN` · `CAP_BROWSER` · `CAP_PUBLIC` |
+| **依赖** | `CAP_COCKPIT` · `CAP_BROWSER` · `CAP_PUBLIC` |
 | **状态** | ✅ 首份基线 2026-08-05:**5 pass / 1 fail**,红的那条是产品缺陷非 harness 问题 |
 
 ## 目标(顺序不能反)
 
-1. **证明 harness 自己通** —— 浏览器臂、两个 MCP 面、Zone-0 裁判能在一条时间线上合作。
+1. **证明 harness 自己通** —— 浏览器臂、统一 MCP 面、Zone-0 裁判能在一条时间线上合作。
    P0 是后面 P1–P4 的地基,它不绿就别往上盖。
-2. **顺带抓投影漂移** —— 同一批卡,人在屏幕上看到的 / 座舱面返回的 / thin 面返回的,
-   必须讲同一个故事,且 thin 那一份必须**更少**。
+2. **顺带抓投影漂移** —— 同一批卡,人在屏幕上看到的与统一 MCP 返回的,
+   必须讲同一个故事；身份差异由 principal/scope 行级边界表达。
 
 ## 为什么不打公网座舱的登录态
 
@@ -30,7 +30,7 @@
 |---|---|---|
 | `P0_PANEL_LIVE` | deterministic | 面板连的是**真脑**不是 fixture:快照 <900s 前生成 + `sources` 含 kanban 等真实源。**这是后面所有断言的地基** —— 若面板在读 fixture,"三面一致"只证明了两份假数据长得一样 |
 | `P0_CARDS_AGREE` | deterministic | 屏幕上每张卡都在权威面**存在**(抽查 12 张)。方向是**单向包含**:屏幕那版经过投影裁剪,要求相等会把正常投影当漂移;真正的漂移只有一种形状 —— **凭空卡** |
-| `P0_THIN_BLIND` | deterministic | thin `:8930` 对整板视图拒绝,或严格更少(ADR 0011 手失明) |
+| `P0_THIN_BLIND` | deterministic | 历史兼容步，已随统一 wire 退役并默认 skip |
 | `P0_ANON_NOT_FOUNDER` | deterministic | **真公网**未登录 = 匿名。CLAUDE.md:「认不出身份 = 匿名,不是创始人」 |
 | `P0_NO_STALE` | deterministic | 断链后**不端出陈快照**(热形态:断链前已成功取过一份) |
 | `P0_UNREACHABLE_SHAPE` | deterministic | 断链错误形状应为 `503 / brain_unreachable` |

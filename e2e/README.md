@@ -27,7 +27,7 @@ e2e/
 ## 前置条件
 
 - 在能连 tailnet 的机器上跑(brain-mcp 鉴权 = tailnet 成员资格,无 token)。
-  默认端点 `100.80.85.62:8932`(orchestrator)/ `:8930`(thin);可经
+  默认统一 MCP 端点 `100.80.85.62:8932`;可经
   `OC_TS_IP` / `OC_E2E_EP_*` 覆盖。
 - 线上栈在跑(webui、brain-mcp)。
 - `python3`、`bash`、`curl`;`jq` 可选(断言器无 jq 也能降级跑)。

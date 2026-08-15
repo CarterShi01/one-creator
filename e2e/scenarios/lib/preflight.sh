@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # preflight.sh — 探活库(source 进 run-all.sh)。探真实环境能力,导出 CAP_* 供编排器决定 run/skip。
 # 绝不 mock:每一项都真打端点/真 ssh。探不到 = 该能力标 0,依赖它的场景 skip(不 fail)。
-# 用法:source preflight.sh; preflight_probe; echo "$CAP_COCKPIT $CAP_BRAIN $CAP_THIN $CAP_L2 $CAP_JUDGE"
+# 用法:source preflight.sh; preflight_probe; echo "$CAP_COCKPIT $CAP_BRAIN $CAP_L2 $CAP_JUDGE"
 
 PF_LIB="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 PF_E2E="$(cd "$PF_LIB/../.." && pwd)"
@@ -13,7 +13,7 @@ PF_JUDGE_KEY="${OC_BRAIN_LLM_API_KEY:-local-router-key}"
 
 PF_PUBLIC_URL="${OC_PUBLIC_COCKPIT:-https://oc.enjoyapier.cloud}"
 
-CAP_COCKPIT=0; CAP_BRAIN=0; CAP_THIN=0; CAP_L2=0; CAP_JUDGE=0; CAP_PUBLIC=0; CAP_BROWSER=0
+CAP_COCKPIT=0; CAP_BRAIN=0; CAP_L2=0; CAP_JUDGE=0; CAP_PUBLIC=0; CAP_BROWSER=0
 CAP_FRESH=0
 declare -A CAP_NOTE=()
 
@@ -35,13 +35,6 @@ preflight_probe() {
   if grep -q '"boards"' <<<"$out"; then
     CAP_COCKPIT=1; CAP_BRAIN=1; CAP_NOTE[cockpit]="座舱+脑 :8932 可达(列板正常)"
   else CAP_NOTE[cockpit]="座舱 :8932 不可达"; fi
-
-  # ⚠️ ADR 0091:`:8930` 已退役,thin 面不再存在 —— 这一档保留只为兼容既有场景的
-  #    `CAP_THIN` 依赖声明,实际探的就是主端点。等场景卡里的 THIN 依赖清干净再删。
-  out="$(_pf_mcp "http://$PF_TS_IP:8932/mcp" recall_board '{"view":"boards"}')"
-  if [ -n "$out" ] && grep -qiE 'boards|orchestrator-only|report-only|失明' <<<"$out"; then
-    CAP_THIN=1; CAP_NOTE[thin]="(0091 后 = 主端点;:8930 已退役)"
-  else CAP_NOTE[thin]="主端点不可达"; fi
 
   # L2 远程手(ssh)—— s0/s3/s9 远端步骤要它
   if timeout 10 ssh -o BatchMode=yes -o ConnectTimeout=6 "$PF_L2_HOST" 'echo ok' 2>/dev/null | grep -q ok; then
@@ -169,7 +162,6 @@ PY
 preflight_print() {
   echo "── 环境探活(真实,非 mock)─────────────────────────────"
   printf "  座舱/脑 :8932  %s  %s\n" "$([ $CAP_COCKPIT = 1 ] && echo ✅ || echo ❌)" "${CAP_NOTE[cockpit]}"
-  printf "  (thin 兼容档) %s  %s\n" "$([ $CAP_THIN = 1 ] && echo ✅ || echo ❌)" "${CAP_NOTE[thin]}"
   printf "  L2 远程  ssh   %s  %s\n" "$([ $CAP_L2 = 1 ] && echo ✅ || echo ❌)" "${CAP_NOTE[l2]}"
   printf "  公网座舱 https %s  %s\n" "$([ $CAP_PUBLIC = 1 ] && echo ✅ || echo ❌)" "${CAP_NOTE[public]}"
   printf "  浏览器  pw     %s  %s\n" "$([ $CAP_BROWSER = 1 ] && echo ✅ || echo ❌)" "${CAP_NOTE[browser]}"

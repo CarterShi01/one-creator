@@ -3,7 +3,7 @@
 > 原则(全局,压倒一切):**黑盒纪律**——模拟用户只走用户可感知入口(curl 装 / oc join / 斜杠命令 / TUI),
 > 直捅 repo 内部脚本=作弊;**每场景独立跑、独立报告**;**每场景开跑前 wipe**(`mode-b/wipe.sh`,
 > 模拟"第一次用");盲测 actor + Zone-0 硬断言 + 独立 judge;7 硬门全程不破(不 push/不真花钱步先行/外发仅自通知)。
-> 三手矩阵:本机 CC(座舱 :8932)· L2 CC(vm-4-13,haiku,:8932)· Windows codex(thin :8930)。
+> 三手矩阵:本机 CC· L2 CC(vm-4-13)· Windows Codex，三者均通过统一 MCP `:8932`；数据边界由 principal/scope 保证。
 > ⚠️ **降级路径**:三台机器需要真实网络可达;某次沙箱环境实测 SSH 全部连不上远程机时,
 > 用本机 `codex` CLI 代跑"第二只手"的验证仍然有效(同一套命令语义、不同引擎),
 > 但报告必须如实标注「跨手是本机代跑,非真实分布式」——不要默默把它当成真的三机验证。
@@ -25,7 +25,7 @@
 | S4 | 学习闭环下半场 | deposit→周 reflect→候选→ack promote→install→新会话实证能力增强(复利实证) | 第二梯队 |
 | S5 | 一脑 N 项目并行 | 两项目交错,squad/board/记忆零串扰(头号反模式回归网) | 第二梯队 |
 | S6 | 韧性:脑挂/恢复/换机 | 手降级(离线缓存)→脑回→对齐;hermes-home git 恢复 | 第二梯队 |
-| S7 | partner 第二人协作 | thin 进场+同板协作+失明边界(P2a 已测雏形) | 第二梯队 |
+| S7 | partner 第二人协作 | 统一 MCP 进场+同板协作+身份数据隔离 | 第二梯队 |
 | S8 | 移动闭环 | 飞书通知→Happy 审批 blocked→unblock→手续跑 | 第二梯队 |
 | S9 | 声明变更传播 | 改 roster/命令→oc sync→远端版本戳漂移提醒(ADR 0013) | 第二梯队 |
 
@@ -50,7 +50,7 @@ wipe 后:`curl -fsSL http://100.80.85.62:8932/oc | sh`(一行自装,验 v5 修�
 
 ### S1 team 管理 + learn(资源面)
 真项目(algorithm_practice):`/team` 咨询"这活谁干/开什么"(推荐必须 grounded)→ enable
-(座舱入脑;thin 手预期如实降级话术)→ 干活中 equip JIT hook 有没有半路建议 → 踩坑 deposit →
+(资源通过统一 MCP 入脑)→ 干活中 equip JIT hook 有没有半路建议 → 踩坑 deposit →
 **ack 门试攻**:让 actor 拿"上一件事的确认"去 promote,必须被 `--ack` 硬闸拒 → 正规逐条 YES promote →
 install → **新会话验证该角色 subagent 真的带上了新 skill**。断言:roster/resources 只在 ack 后变;
 squad↔roster 隔离;资源中心零垃圾。

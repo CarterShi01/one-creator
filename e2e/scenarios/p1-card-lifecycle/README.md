@@ -3,9 +3,9 @@
 | | |
 |---|---|
 | **层** | L5 全景 |
-| **臂** | ① 浏览器 · ③ 远程不可信手(codex@thin `:8930`)· ④ Zone-0 裁判 · 文件系统(产物对账) |
+| **臂** | ① 浏览器 · ③ Codex 手(统一 MCP `:8932`)· ④ Zone-0 裁判 · 文件系统(产物对账) |
 | **花费** | 一次 codex exec(真模型) |
-| **依赖** | `CAP_COCKPIT` · `CAP_THIN` · `CAP_BROWSER` |
+| **依赖** | `CAP_COCKPIT` · `CAP_BROWSER` |
 | **状态** | ✅ 2026-08-05 首份基线 **6/0 全绿** |
 
 ## 这条为什么是 L5 的存在证明
@@ -14,7 +14,7 @@
 
 ```
 落卡 → 座舱面(MCP :8932)          验:屏幕上看得见       ← 换面
-干活 → 远程手(codex on thin :8930) 验:屏幕上状态变了     ← 换面
+干活 → Codex(统一 MCP :8932)    验:屏幕上状态变了     ← 换客户端
 收口 → 权威面(MCP :8932)          验:demo 仓文件真被改  ← 换面(产物对账)
 ```
 
@@ -27,7 +27,7 @@
 |---|---|---|
 | `P1_SEED` | deterministic | 经 `team_commit` 落卡(ADR-0009:Hermes 是看板控制结构的唯一写者,手不能自己摆卡) |
 | `P1_UI_SEES` | deterministic | **MCP 写 → 浏览器读**:卡出现在屏幕上 |
-| `P1_HAND_WORKS` | behavioral | codex 经 thin 面领卡、真改文件、发 `work_signal` |
+| `P1_HAND_WORKS` | behavioral | Codex 经统一 MCP 领卡、真改文件、发 `work_signal` |
 | `P1_UI_REFLECTS` | deterministic | **手面写 → 浏览器读**:权威说什么,屏幕就得说什么 |
 | `P1_ARTIFACT` | deterministic | 产物对账 —— 看板说 done ≠ 活真干了,真相在文件里 |
 | `P1_CLEANUP` | deterministic | 撤残卡；无 remote demo clone 随沙箱销毁 |

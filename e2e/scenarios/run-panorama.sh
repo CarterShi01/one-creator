@@ -53,7 +53,7 @@ selected() { local s; for s in "${ORDER[@]}"; do
     [ -n "$SKIP" ] && in_csv "$SKIP" "$s" && continue
     echo "$s"; done; }
 cap_val() { case "$1" in COCKPIT) echo $CAP_COCKPIT;; BRAIN) echo $CAP_BRAIN;;
-    THIN) echo $CAP_THIN;; L2) echo $CAP_L2;; BROWSER) echo $CAP_BROWSER;;
+    L2) echo $CAP_L2;; BROWSER) echo $CAP_BROWSER;;
     PUBLIC) echo $CAP_PUBLIC;; *) echo 0;; esac; }
 missing_deps() { local s="$1" cap miss=""
   for cap in ${DEPS[$s]}; do [ "$(cap_val "$cap")" = 1 ] || miss="$miss $cap"; done

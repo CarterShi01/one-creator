@@ -3,7 +3,7 @@ routes).
 
 A production endpoint, decided on deliberately: it reuses the existing hand<->brain trust line with
 zero new components, stays inside the tailnet private domain, and every bundle is secret-free (scanned
-at build time). Hands pull their equipment from here via `oc` (worker surface, :8930 by default); a
+at build time). Hands pull their equipment from the unified MCP service via `oc`; a
 founder on the same machine takes a fast path that skips HTTP entirely.
 
   GET /oc                     -> the oc client script (`curl http://<brain>/oc | sh` is step one of

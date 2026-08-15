@@ -66,22 +66,18 @@ python3 brain-mcp/ops/compile-client-manifest.py --check
 `surface.FULL_SURFACE` 有任何集合差异都会阻止服务启动；request-time 的 auth、scope、
 approval 与 audit 仍由既有 Brain boundary 执行，Manifest 不是授权边界。
 
-## 现状:三层纵切 = 23 个公共意图 + cockpit 原语(docs/design/interaction-alignment.md §9)
+## 现状:统一 MCP wire + 请求时身份边界
 
-L2 = 按能力**纵切 4 类**,只暴露**意图**工具;写/家务**原语**下沉 cockpit。**全是 Zone-0 数据操作,零模型调用。**
-**条件注册**(`server.py` 按能力清单):
-- **thin 手 `:8930`(persona=hand)** = 注册 scoped 意图(work_* / learn_deposit /
-  recall_* / team 只读 / Task core+executor)。跨 Authority 正文聚合口不存在，写原语、team 写/编排连出现都不出现 →
-  ADR 0011 失明在 wire 上成立。
-- **座舱 `:8932`(persona=orchestrator)** = 上面 + **team_*** 规划 + **cockpit_api** 原语/家务 +
-  **records_api** 回执索引。
+CC、Codex、Hermes 与座舱都消费 `:8932/mcp` 上同一份
+`McpClientManifest`；用户不再选择“手面/座舱面”。工具是 Zone-0 数据操作，Brain 不调模型。
 
-> **ADR 0034 Phase 3**:注册真相源从 `persona.is_orchestrator()` env 二分**升级为 `surface.surface_for(principal, role)` 能力清单**(`brain-mcp/kernel/boundary/surface.py`,principal scope + fail-closed)。**向后兼容**:只设旧 `OC_MCP_PERSONA` 时派生 role(orchestrator→cockpit / hand→worker),现有 :8930/:8932 两实例部署一行不用改。完整 role-in-URL(单进程按连接发不同面)待 FastMCP 多挂载。
+能否读写某个对象，由 request-time principal、project scope、approval 与 audit 边界判定；
+Manifest 只是可发现的协议投影，不是授权清单。历史 `:8930`/persona 二分不是新安装契约。
 
 > 原则:**写/动作经 L1 命令(`/work`/`/team`);只读 `recall_*` 可直调**。执行意图经统一
 > adapter 读写 Backlog 与 `oc.db`，业务 API 不直接依赖物理存储实现。
 
-### EXECUTE — `work_*`(领卡→执行→回写,hand+座舱)
+### EXECUTE — `work_*`(领卡→执行→回写)
 | 意图 | 作用(= 旧工具) |
 |---|---|
 | `work_next` | 领活:列 running 的 bridge 代持卡 + run_id(供人接)(= awaiting_hand) |
@@ -90,21 +86,21 @@ L2 = 按能力**纵切 4 类**,只暴露**意图**工具;写/家务**原语**下
 | `work_alive` | 取消通道·手侧:按 run_id 轮询活性,被取消则自停(= kanban_check) |
 | `work_report` | 跨界自陈(discovery/need 等)投 outbox,不自建卡(= report,ADR 0010 内外环) |
 
-### LEARN — `learn_deposit`(hand+座舱)
+### LEARN — `learn_deposit`
 | 意图 | 作用 |
 |---|---|
 | `learn_deposit` | 默认把高价值学习回流进**可移植**项目记忆 + 排周回放;显式 destination 可写 project-doc/resource 等资料层 |
 
-### RECALL — `recall_*`(只读,可直调,hand+座舱)
+### RECALL — `recall_*`(只读,可直调)
 | 意图 | 作用 |
 |---|---|
 | `recall_memory` | 搜/读/列个人记忆(global + 本项目);`query=`搜 · `list=`列(= memory_search/read/list,只读) |
 | `recall_notebook` | 搜/读知识 notebook;`query=`搜 · `path=`读(= notebook_search/read) |
-| `recall_board` | **persona-aware**:手 `view=mine` 只本人卡(= my_work);座舱 `view=list/boards/digest` 全板(= kanban_list/boards/digest)。整板视图非 orchestrator 即 denied(守 ADR 0011 失明) |
+| `recall_board` | 按显式 project/board 读取 list/boards/digest；对象可见性由 principal/scope 行级边界判定 |
 
 Memory、Project、WorkItem、Artifact、Desk、Notebook 正文由各自 Authority 的 MCP Resource 读取；授权、寻址和 byte budget 均在 owner 边界内完成。
 
-### ORCHESTRATE — `team_*`(规划,**cockpit-only :8932**)
+### ORCHESTRATE — `team_*`(规划)
 | 意图 | 作用 |
 |---|---|
 | `team_surface` | Brain 路由契约只读面 = 项目 Role 描述 + selector + plan contract；供规划 Role dry-run，不依赖 Hermes native decompose(= routing_surface) |
@@ -112,7 +108,7 @@ Memory、Project、WorkItem、Artifact、Desk、Notebook 正文由各自 Authori
 | `team_roster` | 查团队三合一:默认/role/capability/division/tier 查 roster · `manifest=true` 整 team 投影 · `question=` 离线兜底候选角色(= roster_query + team_manifest + consult) |
 | `workitem_create/get/list/update/accept/cancel` | 业务 WorkItem 面：create 幂等创建 Storage Work Unit 并绑定 Backlog root Card；其余 Founder-only；Hand 不暴露 |
 
-### cockpit_api 原语 / 家务(**cockpit-only :8932**,保留旧名 = founder 控制台手动兜底)
+### cockpit_api 原语 / 家务(founder 控制台手动兜底)
 `kanban_complete` · `kanban_block` · `kanban_cancel` ·
 `kanban_unblock` · `kanban_reassign` · `kanban_subgraph` · `kanban_card` ·
 `memory_write` · `memory_ingest_adr`。

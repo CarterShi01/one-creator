@@ -1,8 +1,8 @@
 #!/usr/bin/env python3
 """mcp_call.py — minimal brain-mcp HTTP (Streamable-HTTP / JSON-RPC) client.
 
-The e2e harness uses this to ACT and ASSERT over the SAME wire a real Claude Code
-hand uses (brain-mcp at :8930 thin / :8932 orchestrator) — no in-process import of
+The e2e harness uses this to ACT and ASSERT over the SAME unified `:8932` wire a
+real Claude Code, Codex, or Hermes client uses — no in-process import of
 vendor hermes_cli (vendor/ is container-only on the host). Zone-0 data ops only;
 this never invokes a model, so calling it is FREE.
 

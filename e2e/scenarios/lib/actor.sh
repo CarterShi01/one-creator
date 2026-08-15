@@ -4,8 +4,8 @@
 # 与 lib/cc-mock.sh 的三点不同(那边是功能 mock,这边是体验盲测):
 #   1. 【零小抄】不注入任何工具须知/命令列表 —— 可发现性是被测项。
 #   2. 【多轮】--session-file 持久化 session id,同一旅程各步 --resume 续同一会话。
-#   3. 【可换 MCP 面】--mcp-config 可把 brain-mcp 钉到 thin :8930(partner 视角),
-#      不动用户级注册(founder 视角用真实环境,一动就不真了)。
+#   3. 【可换 MCP 配置】--mcp-config 可给 partner 会话注入隔离配置,
+#      但仍指向统一 :8932；不动用户级注册。
 #
 # 成本门与 cc-mock 完全同款(三重门,拒了零花费)。
 # 产物:stream-json 原始 transcript + condensed .md(给 judge)+ 单行 JSON 摘要(stdout)。

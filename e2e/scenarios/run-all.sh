@@ -39,11 +39,11 @@ while [ $# -gt 0 ]; do
   esac
 done
 
-# 场景执行顺序:纯本机 → thin → 远程 L2 → 停脑(末位)。每项依赖 = 需满足的 CAP。
+# 场景执行顺序:纯本机 → 统一 MCP 面 → 远程 L2 → 停脑(末位)。每项依赖 = 需满足的 CAP。
 ORDER=(s1 s4 s5 s8 s2 s7 s3 s9 s0 s6)
 declare -A DEPS=(
-  [s0]="L2" [s1]="COCKPIT" [s2]="COCKPIT THIN" [s3]="COCKPIT THIN"
-  [s4]="COCKPIT" [s5]="COCKPIT" [s6]="COCKPIT" [s7]="COCKPIT THIN"
+  [s0]="L2" [s1]="COCKPIT" [s2]="COCKPIT" [s3]="COCKPIT"
+  [s4]="COCKPIT" [s5]="COCKPIT" [s6]="COCKPIT" [s7]="COCKPIT"
   [s8]="COCKPIT" [s9]=""
 )
 declare -A NOTE=(
@@ -59,7 +59,7 @@ selected() { local s; for s in "${ORDER[@]}"; do
     echo "$s"; done; }
 
 cap_val() { case "$1" in COCKPIT) echo $CAP_COCKPIT;; BRAIN) echo $CAP_BRAIN;;
-    THIN) echo $CAP_THIN;; L2) echo $CAP_L2;; *) echo 0;; esac; }
+    L2) echo $CAP_L2;; *) echo 0;; esac; }
 
 # 依赖满足? echo missing caps(空=满足)
 missing_deps() { local s="$1" cap miss=""

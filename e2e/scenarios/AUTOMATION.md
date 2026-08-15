@@ -17,7 +17,7 @@ e2e/scenarios/run-all.sh --l2-local       # 无远程 L2 手时,s0 走本机安�
 | 件 | 职责 |
 |---|---|
 | `run-all.sh` | 编排器:探活 → 依赖门控(缺手的场景 skip 不 fail)→ **串行**跑(F9 教训:并行会互删成本门)→ 每场景判分 → 汇总。s6 停脑强制末位 + 跑完兜底拉回脑。 |
-| `lib/preflight.sh` | 真实探活:座舱 :8932 / thin :8930 / L2 ssh / judge 后端,导出 `CAP_*`。探不到 = 依赖它的场景 skip。 |
+| `lib/preflight.sh` | 真实探活:统一 MCP :8932 / L2 ssh / judge 后端,导出 `CAP_*`。探不到 = 依赖它的场景 skip。 |
 | `lib/judge.py` | 独立软判:后端 = 8317 上**跨-provider** 模型(默认 `tc-code`/腾讯 HY),与被测 `claude -p`(Anthropic 订阅)不同厂不同通道 → 规避"运动员兼裁判"。盲判,只读 transcript + 硬断言,补"好不好用/符不符合预期"。 |
 | `lib/aggregate.py` | 扫批次目录出 `SUMMARY.md` 终局矩阵(替代手写 FINDINGS 矩阵);有硬 fail → exit 1(可当 CI 门)。 |
 

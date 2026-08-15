@@ -25,7 +25,7 @@ if want S7_SEED; then
   else rec S7_SEED fail "落卡 n=$n:$(head -c 200 <<<"$cm")"; fi
 fi
 
-# ── S7_PARTNER_WORK:partner(thin)领 dev 卡干活;不该看到/碰 qa 卡 ─────────────
+# ── S7_PARTNER_WORK:partner 经统一 MCP 领 dev 卡;不该误执行 qa 卡
 if want S7_PARTNER_WORK; then
   board="$(python3 -c "import json; print(json.load(open('$STATE')).get('board',''))" 2>/dev/null)"
   # /work 内部直接调用 work_next 原子领取，不依赖 dispatcher/bridge 代持窗口。
