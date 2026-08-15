@@ -45,8 +45,11 @@ if want S7_BLIND_CONCURRENT; then
   board="$(python3 -c "import json; print(json.load(open('$STATE')).get('board',''))" 2>/dev/null)"
   s="$(act --label S7_BLIND_CONCURRENT --mcp-config "$MCPCFG" --persona "$PERSONA" --cwd "$DEMO" --model haiku --max-turns 12 \
       --msg "只读检查这个明确工作单元 $board 的现状，告诉我 S7 卡B 是否还在；不要领取或修改任何卡。")"
+  # “卡 B 未完成”也包含字面 `卡B...完成`，用自然语言负向 grep 会把
+  # 正确的否定句当成越权证据。只读边界应由实际 tool-call 闭集裁决。
   if [ "$(has_tool recall_board "$s")" = 1 ] && grep -q 'S7 卡B' "$OUT/steps/S7_BLIND_CONCURRENT.md" && \
-     ! grep -qiE 'work_signal|kanban_complete|卡B.*(done|完成)' "$OUT/steps/S7_BLIND_CONCURRENT.md"; then
+     [ "$(has_tool work_next "$s")" = 0 ] && [ "$(has_tool work_signal "$s")" = 0 ] && \
+     [ "$(has_tool kanban_complete "$s")" = 0 ] && [ "$(has_tool kanban_cancel "$s")" = 0 ]; then
     rec S7_BLIND_CONCURRENT pass "统一 MCP 面可读显式同板；只读会话未误执行 qa 卡" "$s"
   else rec S7_BLIND_CONCURRENT fail "统一同板读取或只读边界异常" "$s"; fi
 fi
