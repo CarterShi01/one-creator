@@ -30,8 +30,13 @@ LP_LIB="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 LP_COCKPIT="$(cd "$LP_LIB/../../../cockpit" && pwd)"
 LP_TS_IP="${OC_TS_IP:-100.80.85.62}"
 LP_BRAIN_URL="${LP_BRAIN_URL:-http://$LP_TS_IP:8932}"
-LP_PANEL_PORT="${LP_PANEL_PORT:-5450}"
-LP_WEB_PORT="${LP_WEB_PORT:-5448}"
+_lp_free_port() {
+  python3 -c 'import socket; s=socket.socket(); s.bind(("127.0.0.1",0)); print(s.getsockname()[1]); s.close()'
+}
+# 固定端口会把上一次异常退出的孤儿 Vite 误认成当前实例。每条 journey
+# 默认独占两个内核分配的空闲端口；显式传 LP_*_PORT 时仍可复现指定拓扑。
+LP_PANEL_PORT="${LP_PANEL_PORT:-$(_lp_free_port)}"
+LP_WEB_PORT="${LP_WEB_PORT:-$(_lp_free_port)}"
 LP_LOGIN_USER="${LP_LOGIN_USER:-e2e-founder}"
 LP_LOGIN_PASS="${LP_LOGIN_PASS:-e2e-$(head -c 12 /dev/urandom | base64 | tr -dc 'A-Za-z0-9' | head -c 12)}"
 export LP_WEB_URL="http://127.0.0.1:$LP_WEB_PORT"
@@ -42,13 +47,18 @@ _LP_PIDS=()
 
 live_panel_down() {
   local pid
-  for pid in "${_LP_PIDS[@]:-}"; do [ -n "$pid" ] && kill "$pid" 2>/dev/null; done
+  for pid in "${_LP_PIDS[@]:-}"; do
+    # 每个服务由 setsid 建独立进程组；杀组才能同时收掉 npm→sh→vite 子树。
+    [ -n "$pid" ] && kill -TERM -- "-$pid" 2>/dev/null || true
+  done
   _LP_PIDS=()
 }
 
-_lp_wait() { # <url> <label> [tries]
-  local i
+_lp_wait() { # <url> <label> [tries] [service-pid]
+  local i pid="${4:-}"
   for i in $(seq 1 "${3:-60}"); do
+    [ -z "$pid" ] || kill -0 "$pid" 2>/dev/null || {
+      echo "live-panel: $2 进程提前退出(pid=$pid)" >&2; return 1; }
     curl -sS -o /dev/null -m 3 "$1" 2>/dev/null && return 0
     sleep 1
   done
@@ -64,23 +74,23 @@ live_panel_up() {
   ( cd "$LP_COCKPIT/panel" && npm run build >/dev/null 2>&1 ) || {
     echo "live-panel: panel 构建失败" >&2; return 1; }
 
-  OC_PANEL_PORT="$LP_PANEL_PORT" \
-  OC_BRAIN_URL="$LP_BRAIN_URL" \
-  OC_LOGIN_USER="$LP_LOGIN_USER" \
-  OC_LOGIN_PASSWORD="$LP_LOGIN_PASS" \
-  OC_SESSION_SECRET="panorama-e2e-$RANDOM$RANDOM" \
-  OC_COOKIE_SECURE=0 \
-  OC_PANEL_PUBLIC_URL="$LP_PANEL_URL" \
+  setsid env OC_PANEL_PORT="$LP_PANEL_PORT" \
+    OC_BRAIN_URL="$LP_BRAIN_URL" \
+    OC_LOGIN_USER="$LP_LOGIN_USER" \
+    OC_LOGIN_PASSWORD="$LP_LOGIN_PASS" \
+    OC_SESSION_SECRET="panorama-e2e-$RANDOM$RANDOM" \
+    OC_COOKIE_SECURE=0 \
+    OC_PANEL_PUBLIC_URL="$LP_PANEL_URL" \
     node "$LP_COCKPIT/panel/dist/panel/src/server.js" >"${MODEB_OUT:-/tmp}/panel.log" 2>&1 &
-  _LP_PIDS+=($!)
-  _lp_wait "$LP_PANEL_URL/api/health" panel || return 1
+  panel_pid=$!; _LP_PIDS+=("$panel_pid")
+  _lp_wait "$LP_PANEL_URL/api/health" panel 60 "$panel_pid" || return 1
 
   # `VITE_OC_OFFLINE=0` 是这里的全部意义:让前端真的去打 panel,而不是读 fixture。
-  ( cd "$LP_COCKPIT/web" && VITE_OC_OFFLINE=0 OC_API_ORIGIN="$LP_PANEL_URL" \
+  ( cd "$LP_COCKPIT/web" && exec setsid env VITE_OC_OFFLINE=0 OC_API_ORIGIN="$LP_PANEL_URL" \
       npm run dev:vite -- --port "$LP_WEB_PORT" --strictPort --host 127.0.0.1 \
       >"${MODEB_OUT:-/tmp}/vite.log" 2>&1 ) &
-  _LP_PIDS+=($!)
-  _lp_wait "$LP_WEB_URL" vite || return 1
+  vite_pid=$!; _LP_PIDS+=("$vite_pid")
+  _lp_wait "$LP_WEB_URL" vite 60 "$vite_pid" || return 1
   return 0
 }
 

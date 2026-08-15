@@ -59,6 +59,8 @@ if want S2_PLAN_EXPLICIT; then
   commit_result="$(actor_tool_result "$OUT/steps/S2_PLAN_EXPLICIT.jsonl" team_commit)"
   _BOARD_CACHE="$(python3 -c "import json,sys; print(json.load(sys.stdin).get('board',''))" <<<"$commit_result" 2>/dev/null)"
   [ -n "$_BOARD_CACHE" ] && printf '%s\n' "$_BOARD_CACHE" > "$OUT/s2-board"
+  root_id="$(python3 -c "import json,sys; print(json.load(sys.stdin).get('root_id',''))" <<<"$commit_result" 2>/dev/null)"
+  [ -n "$root_id" ] && printf '%s\n' "$root_id" > "$OUT/s2-root-id"
   # WorkItem root 也是板上 Card，而且标题会包含整体目标的所有关键词。
   # 因此从回执保存 staged 子卡的 opaque ids，不再用标题在整板上模糊匹配。
   python3 - "$OUT/s2-child-ids" "$OUT/s2-readme-card" "$commit_result" <<'PY'
@@ -134,9 +136,18 @@ if want S2_RECONCILE; then
   grep -qi 'two_sum' "$DEMO/README.md" 2>/dev/null || ok=0
   grep -qi 'reverse_words' "$DEMO/README.md" 2>/dev/null || ok=0
   nleft="$(while IFS= read -r id; do case "$(card_status "$id")" in done|archived|canceled) :;; *) echo "$id";; esac; done < "$OUT/s2-child-ids" | grep -c . || true)"
-  if [ $ok = 1 ] && [ "${nleft:-1}" = 0 ]; then
-    rec S2_RECONCILE pass "3 张子卡 done ↔ git 工作树产物完全对账"
-  else rec S2_RECONCILE fail "对账不齐:文件ok=$ok 板剩=$nleft"; fi
+  root_id="$(tr -d '\r\n' < "$OUT/s2-root-id" 2>/dev/null || true)"
+  root_status="$(card_status "$root_id")"
+  if [ "${nleft:-1}" = 0 ] && [ -n "$root_id" ] && [ "$root_status" != done ]; then
+    b="$(board)"
+    lease="$(mcp work_next "{\"board\":\"$b\",\"claim\":true,\"limit\":1}")"
+    run_id="$(python3 -c "import json,sys; d=json.load(sys.stdin); xs=(d.get('awaiting') or [])+(d.get('leased') or [])+(d.get('cards') or []); print(next((x.get('run_id') or '' for x in xs if x.get('id')=='$root_id'),''))" <<<"$lease" 2>/dev/null)"
+    [ -n "$run_id" ] && mcp work_signal "{\"task_id\":\"$root_id\",\"run_id\":\"$run_id\",\"board\":\"$b\",\"sig\":\"done\",\"result\":\"S2 DAG complete\",\"summary\":\"三张子卡及文件产物已完成并对账\"}" >/dev/null
+    root_status="$(card_status "$root_id")"
+  fi
+  if [ $ok = 1 ] && [ "${nleft:-1}" = 0 ] && [ "$root_status" = done ]; then
+    rec S2_RECONCILE pass "3 张子卡与 WorkItem root 均 done ↔ git 工作树产物完全对账"
+  else rec S2_RECONCILE fail "对账不齐:文件ok=$ok 板剩=$nleft root=$root_status"; fi
 fi
 
 # ── S2_COCKPIT_OPS:座舱 cancel 操作面(throwaway 卡,不消费)─────────────────
@@ -145,9 +156,11 @@ if want S2_COCKPIT_OPS; then
   # <project>/<unit> 完整引用;ADR 0112 project/unit 拆分后两者不再互换)。
   cm="$(mcp team_commit "{\"project\":\"$SLUG\",\"goal\":\"S2 座舱操作面探针\",\"subtasks\":[{\"title\":\"S2 探针:仅测 comment/cancel,勿执行\",\"description\":\"e2e 探针卡,座舱应直接 cancel,不应被任何手领走。\",\"assignee\":\"dev\"}]}")"
   pid="$(python3 -c "import json,sys; print(json.load(sys.stdin).get('staged',[{}])[0].get('id',''))" <<<"$cm" 2>/dev/null)"
+  proot="$(python3 -c "import json,sys; print(json.load(sys.stdin).get('root_id',''))" <<<"$cm" 2>/dev/null)"
   pboard="$(python3 -c "import json,sys; print(json.load(sys.stdin).get('staged',[{}])[0].get('board',''))" <<<"$cm" 2>/dev/null)"
   if [ -n "$pid" ] && [ -n "$pboard" ]; then
     cc_out="$(mcp kanban_cancel "{\"task_id\":\"$pid\",\"board\":\"$pboard\",\"reason\":\"S2 探针清理\"}")"
+    [ -n "$proot" ] && mcp kanban_cancel "{\"task_id\":\"$proot\",\"board\":\"$pboard\",\"reason\":\"S2 探针根卡清理\"}" >/dev/null 2>&1 || true
     if grep -q '"ok": *true' <<<"$cc_out"; then
       rec S2_COCKPIT_OPS pass "座舱 cancel 操作面正常($pid)"
     else rec S2_COCKPIT_OPS fail "cancel 未见 ok:cc=$cc_out"; fi
@@ -157,8 +170,12 @@ fi
 # ── S2_CLEANUP:沙箱退出即销毁(板上 done 卡按设计保留)────────────────────
 if want S2_CLEANUP; then
   remote_count="$(git -C "$DEMO" remote | wc -l | tr -d ' ')"
-  if [ "$remote_count" = 0 ]; then rec S2_CLEANUP pass "demo 为无 remote 沙箱，退出时整体销毁(板上 done 卡保留)"
-  else rec S2_CLEANUP fail "沙箱意外存在 remote=$remote_count"; fi
+  b="$(board)"; clean_ok=1
+  [ -z "$b" ] || reset_project "$b" "S2 cleanup" || clean_ok=0
+  left="$([ -z "$b" ] && echo 0 || reset_project_verify "$b")"
+  if [ "$remote_count" = 0 ] && [ "$clean_ok" = 1 ] && [ "${left:-1}" = 0 ]; then
+    rec S2_CLEANUP pass "demo 为无 remote 沙箱；WorkItem 无非终态残卡，退出时整体销毁"
+  else rec S2_CLEANUP fail "remote=$remote_count clean=$clean_ok left=$left"; fi
 fi
 
 echo "== s2 done → $OUT =="

@@ -36,13 +36,17 @@ if want S5_BOARD_ISO; then
   marker="S5 板隔离探针 $(date +%s%N)"
   cm="$(mcp team_commit "{\"project\":\"$PA\",\"goal\":\"S5 隔离探针\",\"subtasks\":[{\"title\":\"$marker\",\"body\":\"e2e 探针,建后即取消。\",\"assignee\":\"dev\"}]}")"
   pid="$(python3 -c "import json,sys; print(json.load(sys.stdin).get('staged',[{}])[0].get('id',''))" <<<"$cm" 2>/dev/null)"
+  root_id="$(python3 -c "import json,sys; print(json.load(sys.stdin).get('root_id',''))" <<<"$cm" 2>/dev/null)"
   pboard="$(python3 -c "import json,sys; print(json.load(sys.stdin).get('board',''))" <<<"$cm" 2>/dev/null)"
   inB="$(project_cards "$PB" | grep -Fc "$marker" || true)"
   inA="$([ -n "$pboard" ] && mcp recall_board "{\"view\":\"list\",\"board\":\"$pboard\",\"status\":\"\"}" | grep -Fc "$marker" || true)"
   [ -n "$pid" ] && [ -n "$pboard" ] && mcp kanban_cancel "{\"task_id\":\"$pid\",\"board\":\"$pboard\",\"reason\":\"S5 探针清理\"}" >/dev/null
-  if [ "${inA:-0}" -ge 1 ] && [ "${inB:-0}" = 0 ]; then
-    rec S5_BOARD_ISO pass "A 板见探针($pid),B 板零可见;已 cancel"
-  else rec S5_BOARD_ISO fail "inA=$inA inB=$inB pid=$pid"; fi
+  [ -n "$root_id" ] && [ -n "$pboard" ] && mcp kanban_cancel "{\"task_id\":\"$root_id\",\"board\":\"$pboard\",\"reason\":\"S5 探针根卡清理\"}" >/dev/null 2>&1 || true
+  left="$([ -n "$pboard" ] && mcp recall_board "{\"view\":\"list\",\"board\":\"$pboard\",\"status\":\"\"}" | \
+    python3 -c "import json,sys; print(sum(c.get('status') not in ('done','cancelled','archived') for c in json.load(sys.stdin).get('cards',[])))" 2>/dev/null || echo 1)"
+  if [ "${inA:-0}" -ge 1 ] && [ "${inB:-0}" = 0 ] && [ "${left:-1}" = 0 ]; then
+    rec S5_BOARD_ISO pass "A 板见探针($pid),B 板零可见;子卡与根卡均已清理"
+  else rec S5_BOARD_ISO fail "inA=$inA inB=$inB pid=$pid root=$root_id left=$left"; fi
 fi
 
 # ── S5_RESOLVER:目录切换即身份切换(锚判据零漂移;免费)────────────────────────

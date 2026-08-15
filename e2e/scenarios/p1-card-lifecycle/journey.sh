@@ -148,11 +148,11 @@ fi
 
 # ── P1_CLEANUP:撤残卡；demo clone 随沙箱精确销毁 ─────────────────────────────
 if want P1_CLEANUP; then
-  killed=0
-  if [ -n "$CARD" ]; then
-    mcp kanban_cancel "{\"task_id\":\"$CARD\",\"board\":\"$BOARD\",\"reason\":\"P1 E2E cleanup\"}" >/dev/null 2>&1 && killed=1
-  fi
-  rec P1_CLEANUP pass "残卡 cancel=$killed · 无 remote demo 沙箱将在退出时销毁"
+  clean_ok=1; [ -z "$BOARD" ] || reset_project "$BOARD" "P1 E2E cleanup" || clean_ok=0
+  left="$([ -z "$BOARD" ] && echo 0 || reset_project_verify "$BOARD")"
+  if [ "$clean_ok" = 1 ] && [ "${left:-1}" = 0 ]; then
+    rec P1_CLEANUP pass "WorkItem 子卡与根卡均无非终态残留 · 无 remote demo 沙箱将销毁"
+  else rec P1_CLEANUP fail "cleanup=$clean_ok left=$left"; fi
 fi
 
 live_panel_down

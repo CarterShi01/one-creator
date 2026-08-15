@@ -43,18 +43,31 @@ if want S3_SRC_CRON; then
   else rec S3_SRC_CRON fail "scheduled producer 未见落卡"; fi
 fi
 
-# ── S3_LOOP_CONSUME:手连续领取，第二轮为空时退避 ─────────────────────────
+# ── S3_LOOP_CONSUME:手按精确 board 领取，第二轮为空时退避 ───────────────
 if want S3_LOOP_CONSUME; then
-  boards="$(paste -sd, "$STATE")"
-  out="$(act --label S3_LOOP_1 --cwd "$DEMO" --model haiku --max-turns 30 \
-      --msg "/one-creator:work 连续处理这些明确 board 上标题含 S3 探针的等待卡:$boards；无需改文件，按流程逐张回写 done。不要 push。")"
-  out2="$(act --label S3_LOOP_2 --cwd "$DEMO" --model haiku --max-turns 15 \
-      --msg "/one-creator:work 再检查这些 board:$boards；有 S3 探针就完成，没有就明确说没有，绝不自己造活。")"
-  printf '%s\n' "$out" > "$OUT/steps/S3_LOOP_CONSUME-1.json"
-  printf '%s\n' "$out2" > "$OUT/steps/S3_LOOP_CONSUME-2.json"
+  : > "$OUT/steps/S3_LOOP_CONSUME-1.json"
+  i=0
+  while IFS= read -r board; do
+    [ -n "$board" ] || continue
+    i=$((i + 1))
+    for phase in child root; do
+      out="$(act --label "S3_LOOP_1_${i}_${phase}" --cwd "$DEMO" --model haiku --max-turns 15 \
+        --msg "/one-creator:work 只处理这个明确工作单元:$board 当前唯一一张可领取卡。它是完整 board ref，不是 project。必须调用 work_next(board=\"$board\",claim=true,limit=1)，从该回执立即保留非空 run_id，再用同一 board/task_id/run_id 调 work_signal(done)。不要调用 project 级 work_next；无需改文件，不要 push。phase=$phase（child 完成后 root 会解锁；root 是本 WorkItem 的完成锚，也必须 done）。")"
+      printf '%s\n' "$out" >> "$OUT/steps/S3_LOOP_CONSUME-1.json"
+    done
+  done < "$STATE"
+  remaining=0
+  while IFS= read -r board; do
+    [ -n "$board" ] || continue
+    n="$(mcp work_next "{\"board\":\"$board\",\"claim\":false,\"limit\":2}" | \
+      python3 -c "import json,sys; print(json.load(sys.stdin).get('count',0))" 2>/dev/null || echo 1)"
+    remaining=$((remaining + ${n:-1}))
+  done < "$STATE"
+  printf '{"remaining":%s}\n' "$remaining" > "$OUT/steps/S3_LOOP_CONSUME-2.json"
   done_n="$(cards_titled | grep -c '|done|' || true)"
-  if [ "${done_n:-0}" -ge 2 ]; then rec S3_LOOP_CONSUME pass "Hand loop 消费两生产源探针；第二轮只复查不造活" "$out2"
-  else rec S3_LOOP_CONSUME fail "done_n=$done_n" "$out2"; fi
+  if [ "${done_n:-0}" -ge 2 ] && [ "$remaining" = 0 ]; then
+    rec S3_LOOP_CONSUME pass "Hand 按精确 board 消费两生产源探针；第二轮为空且不造活"
+  else rec S3_LOOP_CONSUME fail "done_n=$done_n remaining=$remaining"; fi
 fi
 
 # ── S3_USAGE_RECON:隔离 ledger 上验证归因 ─────────────────────────────────
@@ -69,11 +82,16 @@ usage.record('e2e-s3-probe', kind='skill', hand='claude-code', outcome='ok')
 fi
 
 if want S3_CLEANUP; then
-  while IFS='|' read -r board id _status _title; do
-    [ -n "$board" ] && [ -n "$id" ] && \
-      mcp kanban_cancel "{\"task_id\":\"$id\",\"board\":\"$board\",\"reason\":\"S3 cleanup\"}" >/dev/null 2>&1 || true
-  done < <(cards_titled)
-  rec S3_CLEANUP pass "非终态探针已请求 cancel；文件产物随沙箱销毁"
+  while IFS= read -r board; do
+    [ -n "$board" ] || continue
+    while IFS= read -r id; do
+      [ -n "$id" ] && mcp kanban_cancel \
+        "{\"task_id\":\"$id\",\"board\":\"$board\",\"reason\":\"S3 cleanup\"}" \
+        >/dev/null 2>&1 || true
+    done < <(mcp recall_board "{\"view\":\"list\",\"board\":\"$board\",\"status\":\"\"}" | \
+      python3 -c "import json,sys; [print(c['id']) for c in json.load(sys.stdin).get('cards',[]) if c.get('status') not in ('done','cancelled','archived')]" 2>/dev/null)
+  done < "$STATE"
+  rec S3_CLEANUP pass "精确 boards 的非终态卡已请求 cancel；文件产物随沙箱销毁"
 fi
 
 echo "== s3 done → $OUT =="

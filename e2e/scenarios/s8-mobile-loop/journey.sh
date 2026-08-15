@@ -63,7 +63,11 @@ fi
 if want S8_CLEANUP; then
   board="$(read_state board)"; card="$(read_state card)"
   [ -n "$card" ] && mcp kanban_cancel "{\"task_id\":\"$card\",\"board\":\"$board\",\"reason\":\"S8 cleanup\"}" >/dev/null 2>&1 || true
-  rec S8_CLEANUP pass "S8 非终态探针已请求 cancel"
+  clean_ok=1; [ -z "$board" ] || reset_project "$board" "S8 cleanup" || clean_ok=0
+  left="$([ -z "$board" ] && echo 0 || reset_project_verify "$board")"
+  if [ "$clean_ok" = 1 ] && [ "${left:-1}" = 0 ]; then
+    rec S8_CLEANUP pass "S8 WorkItem 子卡与根卡均无非终态残留"
+  else rec S8_CLEANUP fail "S8 cleanup failed:left=$left"; fi
 fi
 
 echo "== s8 done → $OUT =="
