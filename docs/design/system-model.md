@@ -10,6 +10,11 @@ last_reconciled: "2026-08-12"
 
 # OC 系统模型
 
+> 顶层代码模块的目标层级、`brain-mcp/` 与 `agent-profile/` 的平级关系，以及
+> `distribution/` 的两制品输入边界，统一见
+> [`top-level-module-architecture.md`](top-level-module-architecture.md)。本章的“四层”继续描述系统运行
+> 职责，不再用来推导源码目录归属。
+
 OC 是超级个体的上下文操作系统：在 MCP / AG-UI / 按需 A2A 边界上，把人的意图编译成业务对象与
 恰好保真的 Context，再把多只 Hand 的结果压成人可决信息。它组合通用 Agent，不自造第二套执行平台。
 

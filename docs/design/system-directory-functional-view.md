@@ -10,6 +10,10 @@ last_reconciled: "2026-08-12"
 
 # 系统目录功能视图
 
+> 本章记录当前物理目录和生产数据树；目标顶层所有权与新增 `agent-profile/` 的层级以
+> [`top-level-module-architecture.md`](top-level-module-architecture.md) 为准。迁移期间“当前物理位置”
+> 与“目标所有者”可以不同，兼容层只能单向转发。
+
 > 本章是导航图，不重新定义各域语义。目录与 authority 发生冲突时，以对应 Canon、`domain.yaml`、
 > Storage layout 和代码为准。
 
