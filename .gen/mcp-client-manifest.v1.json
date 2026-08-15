@@ -110,7 +110,7 @@
       "server": "mcp-server://team/trivy"
     }
   ],
-  "content_digest": "sha256:98e7e173e5b8113b2ca2efa940e333be71d7a22efe31fc38a35bfc52e2e6d759",
+  "content_digest": "sha256:3def93b0e3feebe76714f6b246b9160ef2ef3d928c8690a4b53fb4467753355c",
   "operations": [
     {
       "approval": "runtime-policy",
@@ -1506,7 +1506,15 @@
           "area": {
             "anyOf": [
               {
-                "pattern": "^[a-z0-9](?:[a-z0-9._-]{0,30}[a-z0-9])?$",
+                "enum": [
+                  "amplifier",
+                  "growth",
+                  "health",
+                  "learning",
+                  "network",
+                  "runway",
+                  "venture"
+                ],
                 "type": "string"
               },
               {
@@ -1592,7 +1600,7 @@
         "title": "goal_upsertArguments",
         "type": "object"
       },
-      "input_schema_digest": "sha256:ab724993a2d56f635e8fa072b95f9913a6a08ee2e52aa285eef9aabdaff26bcb",
+      "input_schema_digest": "sha256:fc826fde0784aa8a4332603a99470c6c8868b06dda6ad572470a6acbd74a0441",
       "primitive": "tool",
       "ref": "domain://goal/operation/upsert",
       "result_schema": {},
