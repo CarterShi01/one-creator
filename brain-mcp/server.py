@@ -68,6 +68,8 @@ import bundle_routes  # noqa: E402  (ADR 0055: 分发端点 —— 只读 GET /o
 import cockpit_routes  # noqa: E402  (ADR 0072: 人面数据端点 —— 只读 GET /cockpit/snapshot,公网面板穿隧道取)
 import admission_routes  # noqa: E402  (ADR 0072 终态: 准入清单 —— 只读 GET /admission,网关自用,**不进网关白名单**)
 import audit as AUDIT  # noqa: E402  (ADR 0072: 跨域调用审计 —— ASGI 中间件,不碰任何工具实现)
+import surface_registry as SURFACE_REGISTRY  # noqa: E402 (注册图与 Client Manifest 同源)
+import surface_manifest_routes as SURFACE_MANIFEST_ROUTES  # noqa: E402
 
 from mcp.server.fastmcp import FastMCP  # noqa: E402
 
@@ -119,6 +121,17 @@ _surface = SURFACE.surface_for(_principal, _role)
 _is_cockpit = SURFACE.is_cockpit(_principal, _role)
 _per = "orchestrator" if _is_cockpit else "hand"   # 能力模块内部仍按此分支(如 recall_board persona-aware)
 
+# Additive compatibility seam: every existing register(mcp) declaration records
+# one typed registry entry and projects it to the same FastMCP instance. Legacy
+# is the emergency rollback; primary turns any registry/wire drift into a startup
+# failure instead of serving an undocumented API.
+_registry_mode = os.environ.get("OC_BRAIN_REGISTRY_MODE", "shadow").strip().lower()
+if _registry_mode not in {"legacy", "shadow", "primary"}:
+    raise RuntimeError("OC_BRAIN_REGISTRY_MODE must be legacy|shadow|primary")
+_surface_registry = SURFACE_REGISTRY.SurfaceRegistry(principal=_principal, role=_role)
+if _registry_mode != "legacy":
+    mcp = SURFACE_REGISTRY.RegistryMCP(mcp, _surface_registry)
+
 
 def _register_mcp_resources(api_module, label, **kwargs):
     try:
@@ -151,8 +164,10 @@ if PERSONA.RECALL_INTENTS <= _surface:
     _notebook_tools -= {"recall_notebook"}
 if _notebook_tools:
     notebook_api.register(mcp, io=_io, persona=_per, tools=frozenset(_notebook_tools))
-if "recall_board" in _surface:
-    _register_mcp_resources(board_resources_api, "Board")
+# ``board://{project}/mine`` is declared by WorkItemManager and registered with
+# the other WorkItem Resources below.  The old standalone adapter remains for
+# compatibility tests, but registering both made FastMCP silently let the later
+# handler overwrite the former and gave the new Registry two owners for one URI.
 if "recall_notebook" in _surface:
     _register_mcp_resources(notebook_resources_api, "Notebook")
 # 中心 Memory 空间(storage-convergence M1c)。闸键用 `&` + `tools=` 交集 —— 同 WorkItem/cron/agent
@@ -258,6 +273,16 @@ if PERSONA.USER_INTENTS & _surface:
 # 判据见 persona.HAND_INTENTS 上方那段。
 if PERSONA.HAND_INTENTS & _surface:
     hands_api.register(mcp, io=_io, persona=_per, tools=PERSONA.HAND_INTENTS & _surface)
+
+if _registry_mode != "legacy":
+    try:
+        _surface_registry.validate(expected_tools=_surface)
+    except ValueError as error:
+        if _registry_mode == "primary":
+            raise
+        print("[brain-mcp] ⚠ SurfaceRegistry shadow mismatch: %s" % error,
+              file=sys.stderr, flush=True)
+    SURFACE_MANIFEST_ROUTES.register(mcp, _surface_registry)
 
 
 if __name__ == "__main__":

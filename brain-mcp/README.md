@@ -19,6 +19,9 @@
 ```
 brain-mcp/
 ├── server.py            MCP 装配器:按 principal×role 能力面注册工具
+├── surface_registry/    Tool/Resource 统一注册图与 McpClientManifest 投影
+├── schema/              对外发布协议 schema
+├── ops/                 registry/manifest 编译入口
 ├── _paths.py            导入引导:把所有子目录加进 sys.path(包内扁平导入)
 ├── _repo.py             伸到 brain-mcp **之外**取东西(infra/ · team/ · project/ · goal/),惰性且允许失败
 ├── app/                 组装与聚合:server wiring · HTTP routes · snapshot · semantic 编译
@@ -44,6 +47,23 @@ brain-mcp/
 > MCP 工具给 agent,persona-aware、失明、一次一类、私域全量字段;
 > `app/snapshot.py` 给人,多源聚合、经 `kernel/boundary/egress.py` 裁剪、一屏可决。
 > `app/http/` 只是传输入口,零业务逻辑。
+
+## SurfaceRegistry 与 Client Manifest
+
+`server.py` 的能力模块仍使用兼容的 `register(mcp)` 接口，但传入的是
+`surface_registry/RegistryMCP`：一次声明同时投影到真实 FastMCP wire 与
+`oc.mcp-client-manifest/1`。运行实例在 `/mcp-client-manifest` 发布它实际注册的完整
+Tool/Resource binding，Distribution 不再从 `server.py` 或 Team profile 猜 MCP 配置。
+
+```bash
+# 在 Brain 构建/容器环境运行；schema 直接取 FastMCP 的真实注册对象
+python3 brain-mcp/ops/compile-client-manifest.py
+python3 brain-mcp/ops/compile-client-manifest.py --check
+```
+
+`OC_BRAIN_REGISTRY_MODE=legacy|shadow|primary` 是迁移期开关。`primary` 下 registry 与
+`surface.FULL_SURFACE` 有任何集合差异都会阻止服务启动；request-time 的 auth、scope、
+approval 与 audit 仍由既有 Brain boundary 执行，Manifest 不是授权边界。
 
 ## 现状:三层纵切 = 23 个公共意图 + cockpit 原语(docs/design/interaction-alignment.md §9)
 
