@@ -48,7 +48,7 @@ else
 fi
 # ADR 0055:分发 bundle 与部署原子刷新 —— bundle 永远 == **已部署声明状态**(不追 core/ HEAD,杜绝
 # bundle 比 live profiles 新的 skew)。纯 stdlib,容器裸 python3 可跑;brain-mcp GET 端点静态发它。
-python3 "$TEAM_DIR/materialize/serve/build_bundle.py" || echo "⚠️ build_bundle 失败(非致命,分发 bundle 未刷新)"
+python3 "$TEAM_DIR/../distribution/bundle/build_bundle.py" || echo "⚠️ build_bundle 失败(非致命,分发 bundle 未刷新)"
 
 # Hermes API server 常驻在 default profile；Runner 的 per-Card toolset 只能从 default
 # profile 已注册的 MCP server 中做减法。这里 additive upsert 一条只暴露

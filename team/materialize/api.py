@@ -151,7 +151,9 @@ def compile(hands=None):  # noqa: A001  the verb on the gate, deliberately shado
         os.path.join(_HERE, "compile", "hermes", "gen-profiles.py"),
         os.path.join(_HERE, "compile", "views", "gen-roster-view.py"),
         os.path.join(_HERE, "compile", "views", "gen-portal-view.py"),
-        os.path.join(_HERE, "serve", "build_bundle.py"),   # bundle and artifacts refresh atomically
+        os.path.join(_REPO, "distribution", "bundle", "build_bundle.py"),
+        # Distribution owns transport artifacts; Team still supplies the
+        # declarations/compiler consumed by the bundle builder during this stage.
     ]
     outs = []
     for s in scripts:

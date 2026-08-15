@@ -11,7 +11,7 @@ last_reconciled: "2026-07-03"
 > **2026-07-03 落点变更**:Codex 从 Windows VPS 改到**创始人 Mac**(核心 tailnet 成员,信任等同核心机)。
 > 席位已建:**dev-codex**(targeted 修复/原型)+ **code-reviewer-codex**(第二意见交叉评审),派发链路已通
 > (dispatcher→bridge 等待+飞书提醒,Mac 端领卡经 brain-mcp :8930)。
-> 真相源:`team/core/hands.yaml` codex 描述符 · `team/materialize/compile/codex/apply.sh` · `team/materialize/client/oc`。
+> 真相源:`team/core/hands.yaml` codex 描述符 · `team/materialize/compile/codex/apply.sh` · `distribution/cli/oc`。
 > Windows 时代的 wire 实证(9 意图/work-loop)仍有效——协议层与机器无关,见附录 A。
 
 ## 0. 事实基线(实测 codex-cli 0.138.0;协议事实与 OS 无关)

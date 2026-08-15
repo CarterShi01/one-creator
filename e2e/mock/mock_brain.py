@@ -160,7 +160,7 @@ class Handler(BaseHTTPRequestHandler):
         # address stamped; a direct request gets this request's URL.
             # Stamping it wrong hands the installed agent an address it cannot reach,
         # so this must be verifiable locally.
-            src = os.path.join(REPO, "team", "materialize", "client", "oc")
+            src = os.path.join(REPO, "distribution", "cli", "oc")
             if not os.path.isfile(src):
                 return self._send(404, {"error": "oc client not found"})
             with open(src, "rb") as f:

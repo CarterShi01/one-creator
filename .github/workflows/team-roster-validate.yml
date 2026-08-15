@@ -64,4 +64,4 @@ jobs:
       - name: api 边界闸(门④:产品代码零裸捅 materialize 内部,唯一门=api,ADR 0055)
         run: python3 team/materialize/model/check_api_boundary.py
       - name: 分发层逐字节门(bundle-apply == repo-apply 手侧终态一致,ADR 0055)
-        run: python3 team/materialize/tests/selftest_bundle.py
+        run: python3 distribution/tests/selftest_bundle.py

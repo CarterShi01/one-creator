@@ -9,8 +9,9 @@
 
 ## 组织公理(新文件先问它属于哪一层)
 
-> **team/ = 一份声明源(core),被确定性编译器物化到多手(materialize),被 team-builder 治理(team-ops),被验证(eval)。**
-> 声明 → `core/` · 机械物化 → `materialize/` · team-builder 治理动作 → `team-ops/` · 交付物验证 → `eval/`。
+> **team/ = 一份声明源(core),被确定性编译器投影(materialize),被 team-builder 治理(team-ops),被验证(eval)。**
+> 声明 → `core/` · Team 专属编译 → `materialize/` · team-builder 治理动作 → `team-ops/` · 交付物验证 → `eval/`。
+> OC 客户端与 bundle 运输已归顶层 [`distribution/`](../distribution/README.md)；Team 只提供声明和编译输入。
 > **答不出 = 不属于 team**:运行时(意图/squad/bridge worker/reflux 闭环)→ `brain-mcp/`;底座 → infra;外部件 → `reference/`。
 > **永远不再有名叫 `scripts` 的筐。**
 
@@ -29,7 +30,7 @@ team/
 │   ├── assemble/    组装平台无关 IR:manifest(+schema)
 │   ├── render/      per-hand 后端(加手=加子目录):dispatch.sh + projector + hands.yaml + hooks.yaml +
 │   │                  cc/ codex/ hermes/(gen-profiles)+ commands/(命令 spec)+ plugins.py
-│   ├── install/     部署到运行实例:install-team.sh + oc-init.sh
+│   ├── install/     过渡期 Team/Hermes apply 实现:install-team.sh + oc-init.sh
 │   └── views/       派生只读视图:gen-team / gen-portal-view / gen-roster-view / gen-handoff-roles
 ├── team-ops/        ③ 治理:team-builder agent 的 9 步生命链路 + 治理闭环(经 team-ops-mcp)
 │   ├── pipeline/    discover→evaluate→vet→ingest→apply(ingest = 反向摄取 promote/reverse-import)
@@ -87,3 +88,6 @@ bash team/materialize/views/gen-team.sh
 ## 迁移新机
 `git clone` → `git submodule update --init team/reference/*` → `materialize/install/install-team.sh` → 能力齐活;
 记忆/sessions 从 0 或从 oc-brain-bus 备份恢复。**能力(team/,可复现)与记忆(notebook,累积态)解耦、各自一个 git 仓。**
+
+面向用户的 `curl | sh`、`oc join/sync` 与 bundle 构建入口以顶层 `distribution/` 为准；上面的
+`install-team.sh` 是尚未抽离的 Team/Hermes apply 实现，不再承载产品入口所有权。

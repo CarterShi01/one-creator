@@ -48,7 +48,7 @@ docker compose up -d brain-mcp brain-mcp-orchestrator
 docker compose restart brain-mcp-orchestrator
 
 # ★ 生成手的装备(oc join 拉的就是它)—— 不能省
-python3 team/materialize/serve/build_bundle.py
+python3 distribution/bundle/build_bundle.py
 ls -la team/.gen/bundles/     # 必须看到 cc.tar.gz / codex.tar.gz + 各自的 .manifest.json
 
 # 自检(离线,不需要网络)

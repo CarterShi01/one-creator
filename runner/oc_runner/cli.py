@@ -6,7 +6,7 @@
 不需要人的卡。**一卡一进程/会话,干完即退**;HITL 优先复用 ACP/Hermes approval/clarify,
 并持久投影到 Kanban card event。
 
-只被 `oc run <verb>`(见 `team/materialize/client/oc` 的 `cmd_run`)以
+只被 `oc run <verb>`(见 `distribution/cli/oc` 的 `cmd_run`)以
 `exec python3 ~/.oc/runner/oc_runner.py "$@"` 调用——所有解析/HTTP/进程管理都在这一侧,
 shell 层只做薄转发。`OC_BRAIN` / `OC_TOKEN` 复用 `oc` 既有的解析优先级,由 `cmd_run`
 以 env 传入,这里不再另写一份。

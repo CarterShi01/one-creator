@@ -30,7 +30,7 @@ cd ~/workspace/one-creator && bash tools/release-cockpit.sh
 | `docker-compose.yml` / `.env.example` | 北京机 | `bash release-remote.sh`,**并对照新 `.env.example` 补 `.env`** |
 | one-creator 的 `brain-mcp/` 路由、`dumper/` | 核心机 | `git pull && docker compose up -d brain-mcp brain-mcp-orchestrator brain-mcp-cockpit-bot` |
 | one-creator 的 `brain-mcp/app/semantic/cards/` | 开发机→北京机 | 开发机先构建 core export，同步为 `panel/resources/semantic/core.v1.json`，两仓分别提交；运行时不从核心机拉静态语义 |
-| one-creator 的 `team/`(手的装备) | 核心机 | 上面那条 + `python3 team/materialize/serve/build_bundle.py && ls -la team/.gen/bundles/` |
+| one-creator 的 Team 制品 | 核心机 | 上面那条 + `python3 distribution/bundle/build_bundle.py && ls -la team/.gen/bundles/` |
 | one-creator 的 compose 挂载 | 核心机 | `python3 brain-mcp/tests/selftest_mounts.py` 必须 `0 败`,再 `docker compose up -d ...` |
 
 > ⚠️ **两台机都要动时,先核心机、后北京机。** 网关每次请求都向大脑要 `GET /admission` 拿准入清单;
@@ -69,7 +69,7 @@ ACL 从默认全通改成显式白名单**可能切断现有的手**。存下来
 ```bash
 cd ~/one-creator && git pull && \
   docker compose up -d brain-mcp brain-mcp-orchestrator brain-mcp-cockpit-bot && \
-  python3 team/materialize/serve/build_bundle.py && \
+  python3 distribution/bundle/build_bundle.py && \
   ls -la team/.gen/bundles/ && \
   python3 brain-mcp/app/http/cockpit_routes.py && \
   python3 brain-mcp/app/http/admission_routes.py && \
@@ -243,7 +243,7 @@ curl -s -o /dev/null -w '%{http_code}\n' -H "Authorization: Bearer $TOK" $B/admi
 > 判据说谎比没有判据更糟:它要么让人白查,要么被当成"已知误报"忽略,
 > 于是真出问题时也一起被忽略了。
 >
-> 真正的烙印点只有两处(`team/materialize/client/oc` 的 `_src=` 与 `local stamped=`),
+> 真正的烙印点只有两处(`distribution/cli/oc` 的 `_src=` 与 `local stamped=`),
 > 脑侧 `bundle_routes.py` 把 `__OC_SRC_URL__` 全量替换成公网基址。所以判据是:
 > 占位符已消失(=0)、那两行不含内网地址(=0)、且那两行都带公网域名(=2)。
 

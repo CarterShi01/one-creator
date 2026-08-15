@@ -3,9 +3,9 @@ doc: design
 title: "team/ 顶层目录设计 — 一源 + 确定性编译器(materialize)+ team-builder 治理工具箱(team-ops)+ 验证(现状)"
 status: current
 canon: team-layout
-summary: "team/ 的目录结构:一源 core/ + 确定性编译器 materialize/(api 门 → model → compile → install,外围 serve/state/client/tests)+ team-builder 的治理工具箱 team-ops/ + 验证闸 eval/ + 只挖不跑的 reference/;三者正交靠『答哪个问题』判,不靠目录名对齐;边界铁律 = team 是设计时、brain-mcp 是运行时"
+summary: "team/ 的目录结构:一源 core/ + Team 专属编译器 materialize/(api 门 → model → compile → install)+ team-builder 的治理工具箱 team-ops/ + 验证闸 eval/ + reference/；OC 客户端与 bundle 运输由顶层 distribution/ 所有"
 adrs: ["0016", "0034", "0036", "0047", "0048", "0021", "0039", "0055", "0099"]
-last_reconciled: "2026-08-12"
+last_reconciled: "2026-08-15"
 ---
 
 > 📌 **命名换算(ADR 0099,2026-08-08)**:本章旧称的统一资源注册表 `resources.yaml` 已从 team 搬出、升级为**全局能力目录** `team/core/catalog.yaml`(122 条);schema 同步为 `team/core/catalog.schema.json`。语义一字未改 —— Team 从此只留 role/profile/binding。
@@ -22,7 +22,7 @@ last_reconciled: "2026-08-12"
 
 - **顶层 = 一源 + 三类异质关注点(不强求对称)**:`core(源)`· `materialize(确定性编译器:core→手)`· `team-ops(team-builder agent 的治理工具箱)`· `eval(交付物验证)`。
   对应标准模式:**Ports & Adapters**(core=domain,每只手=输出适配器)叠 **Compiler pipeline**(source→IR→per-hand backend);`team-ops` 不是编译器阶段,是**一个 agent(team-builder)经 MCP 调的治理工具箱**,性质不同,故不并入 materialize、不强求动词对称。
-- **materialize 内部 = api 唯一公共门(ADR 0055)+ model(数据模型/校验)+ compile(渲染/派发)+ install/serve/state/client**。
+- **materialize 内部 = api 唯一公共门(ADR 0055)+ model(数据模型/校验)+ compile(渲染/派发)+ 过渡期 install/state**。产品 CLI、bundle 构建和分发服务已经归顶层 `distribution/`。
 - **team-ops 保持原身份**:治理角度 / 9 步生命链路 / 经 `team-ops-mcp` 绑 `team-builder` profile(现状详见 [`team-roster.md`](team-roster.md) §team-ops 现状)。`eval` 同样保留原名原构。
 - **边界**:`team/` = as-code 设计时;`brain-mcp/` = 运行时。学习闭环(reflux deposit→记忆→Hermes 炼 skill)/ squad / bridge worker **都不在 team**。
 - **组织铁律**:新文件先问"它属于源生命周期哪一段(声明/物化/验证),还是 team-builder 的治理动作";答不出 = **不属于 team**(运行时→brain-mcp;底座→infra;外部件→reference)。**永远不再有名叫 `scripts` 的筐。**
@@ -112,10 +112,10 @@ team/                    # team-as-code · 一源 + 确定性编译器 + agent �
 │   ├── model/           #   数据模型+校验:roster_resolver · manifest(+schema)· validate_roster · check_doc_drift · check_api_boundary
 │   ├── compile/         #   渲染+派发:projector · emit · plugins(kind×hand)· dispatch.sh · cc/ codex/ hermes/ views/ _shared/
 │   ├── install/         #   部署:install-team.sh · oc-init.sh
-│   ├── serve/           #   分发服务(ADR 0055):build_bundle · bundle_server
+│   ├── serve/           #   兼容 shim；canonical 实现在 distribution/bundle/
 │   ├── state/           #   运行态路径/账本:oc_paths · oc_usage
-│   ├── client/          #   oc 客户端薄前门（Runner源码已在顶层runner/）
-│   └── tests/           #   selftest_bundle 等
+│   ├── client/          #   兼容 shim；canonical OC 客户端在 distribution/cli/
+│   └── tests/           #   兼容 shim；分发回归在 distribution/tests/
 ├── team-ops/            # 治理 team-builder 的 9 步生命链路(pipeline/{discover,evaluate,vet,apply} · mcp/ · methodology/ · routing/ · recommend/)
 ├── eval/                # 验证 交付物独立真值核验(validators/)
 ├── reference/           # 外部 OSS(submodule,只挖不跑;sources.yaml + per-source miner)
@@ -135,16 +135,17 @@ team/                    # team-as-code · 一源 + 确定性编译器 + agent �
 > ✅ **遗留空壳已清干净**(2026-08-08 实测):`materialize/{resolve,assemble,views,render}/` 与
 > `team/{scripts,discuss,bridge}/` 全部不存在。读到旧文档里的这些路径,一律按 §4 的映射表换算。
 
-### 3.1 顶层`runner/`已抽离；materialize只运输
+### 3.1 顶层 `runner/` 已抽离；`distribution/` 只运输
 
 历史 `team/materialize/client/runner/` 曾存放`oc run`实现，因为Runner最初作为随CC/Codex bundle
-铺到手侧的轻量附件，直接复用了materialize分发链。该实现现已迁到顶层`runner/`并删除旧副本。
+铺到手侧的轻量附件，直接复用了旧 materialize 分发链。该实现现已迁到顶层 `runner/`，
+客户端和 bundle 运输也已迁到顶层 `distribution/`。
 
 Runner现已包含Supervisor、Worker Pool、lease续期、durable resume、worktree与多ACP Driver：
 
 ```text
 runner/                                      # 顶层Runner实现authority
-team/materialize/client/oc                   # `oc run`薄入口，保留
+distribution/cli/oc                         # `oc run`薄入口，canonical
 team/materialize/compile/_shared/
   runner_bootstrap.py                        # 打包/安装适配器，保留
 ~/.oc/runner/oc_runner.py                    # 手侧兼容launcher，保留
@@ -154,7 +155,7 @@ team/materialize/compile/_shared/
 用户仍可在拥有本机CC/Codex登录态、项目workdir与程序化ACP端点的机器上启用对应Driver。
 完整机制见[`automation-runner.md`](automation-runner.md) §1.3。
 
-所以本章铁律补一条：**materialize可以运输一等运行时制品，但运输关系不产生源码所有权。**
+所以本章铁律补一条：**distribution 可以运输一等运行时制品，但运输关系不产生源码所有权。**
 
 ---
 

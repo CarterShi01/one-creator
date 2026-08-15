@@ -1,4 +1,5 @@
-# team/materialize: the compile/distribute/install engine for team declarations.
+# team/materialize: Team declaration compiler and transitional apply engine.
+# Product CLI and bundle transport are owned by top-level distribution/.
 #
 # The only public gate is api. Every external consumer imports it rather than
 # reaching into internal paths, so how the internal subdirectories are arranged

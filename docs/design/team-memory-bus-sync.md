@@ -54,7 +54,7 @@ selftest 全绿,`_apply_memory` 已经在调用既有的 `memory_tools.write()`�
 
 服务代码本身在 `oc-cockpit` repo(不在本仓库),本节只钉契约,供两边对齐实现。
 
-**路由**(照抄 `team/materialize/serve/bundle_server.py` 已验证的形状):
+**路由**(照抄 `distribution/bundle/bundle_server.py` 已验证的形状):
 
 ```
 GET /oc                      → oc 客户端脚本(curl | sh 上手第一步)
@@ -140,7 +140,7 @@ team-builder 在 chat 里直接改 yaml,不是可调用函数。ADR-0064 已明�
 | `dumper/dump_bundle.py` | **新增** | 私域侧:读 `team/.gen/bundles/<hand>.manifest.json`,`version` 未变则跳过;变了就把 `.tar.gz` + `.manifest.json` 推到 bus 第三分支(§5),覆盖式单提交,和 `dump.py` 同款纪律。**不改 `build_bundle.py`**,只新增一个消费其产物的推送脚本 |
 | `dumper/admission.py` | **新增** | 准入 key 的生成/吊销/清单管理:`secrets.token_urlsafe` 生成明文、只把 **sha256** 写进随 bundle 一起推的 `admission.json`;明文 key 走 bus 之外的私下渠道交给用它的人 |
 | `dumper/.state/admission_keys.json` | **新增(不进版本库)** | 本地台账,同 `.state/applied.json` 一个纪律,已被 `dumper/.gitignore` 的 `.state/` 规则覆盖 |
-| `team/materialize/serve/bundle_server.py` / `build_bundle.py` | **零改动** | 只管编译产物,不需要知道"谁在公网验证请求" |
+| `distribution/bundle/bundle_server.py` / `build_bundle.py` | **零改动** | 只管分发制品,不需要知道"谁在公网验证请求" |
 
 ## 5. bundle 送达通道:bus 第三分支(2026-07-26 已定)
 

@@ -17,7 +17,7 @@ l2_stamp() { timeout 30 ssh l3-host 'python3 -c "import json;d=json.load(open(\"
 if want S9_MUTATE; then
   v0="$(bundle_ver)"
   printf '%s\n' "$MARK" >> "$ROSTER"
-  ( cd "$REPO" && python3 team/materialize/serve/build_bundle.py ) > "$OUT/steps/S9_MUTATE.log" 2>&1
+  ( cd "$REPO" && python3 distribution/bundle/build_bundle.py ) > "$OUT/steps/S9_MUTATE.log" 2>&1
   v1="$(bundle_ver)"
   if [ -n "$v1" ] && [ "$v0" != "$v1" ]; then rec S9_MUTATE pass "声明变更→bundle 版本 $v0 → $v1"
   else rec S9_MUTATE fail "版本未变(v0=$v0 v1=$v1),见 log"; fi
@@ -42,7 +42,7 @@ fi
 # ── S9_REVERT:声明还原 + bundle 重建 + L2 再收敛 → 全链回到起点 ────────────────
 if want S9_REVERT; then
   restore_roster
-  ( cd "$REPO" && python3 team/materialize/serve/build_bundle.py ) >> "$OUT/steps/S9_MUTATE.log" 2>&1
+  ( cd "$REPO" && python3 distribution/bundle/build_bundle.py ) >> "$OUT/steps/S9_MUTATE.log" 2>&1
   timeout 120 ssh l3-host 'export PATH=$PATH:~/.local/bin; oc sync' > "$OUT/steps/S9_REVERT.log" 2>&1
   st="$(l2_stamp)"; mv="$(bundle_ver)"
   clean="$(cd "$REPO" && git status --porcelain team/core/roster.yaml)"

@@ -32,7 +32,7 @@ if want S6_UP; then
   restore_brain; sleep 8
   sync_out="$(cd "$DEMO" && python3 ~/.claude/hooks/lib/squad-sync.py sync 2>&1)"
   printf '%s\n' "$sync_out" > "$OUT/steps/S6_UP.log"
-  doctor_out="$(cd "$DEMO" && OC_BRAIN=http://$TS_IP:8932 bash "$REPO/team/materialize/client/oc" doctor 2>&1)"
+  doctor_out="$(cd "$DEMO" && OC_BRAIN=http://$TS_IP:8932 bash "$REPO/distribution/cli/oc" doctor 2>&1)"
   printf '%s\n' "$doctor_out" >> "$OUT/steps/S6_UP.log"
   if grep -q "via brain" <<<"$sync_out" && grep -q "✓ 探活可达" <<<"$doctor_out"; then
     rec S6_UP pass "脑回后一次 sync 即 via brain 收敛;doctor 探活全绿"

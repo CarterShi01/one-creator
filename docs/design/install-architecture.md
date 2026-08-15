@@ -1,16 +1,16 @@
 ---
 doc: design
-title: "安装与分发平面 — Team 编译与分发 · oc 客户端动词 · materialize API"
+title: "安装与分发平面 — Team 编译 · distribution 分发 · oc 客户端动词"
 status: current
 canon: install-distribution
 adrs: ["0094", "0055", "0040", "0013", "0007", "0034", "0036", "0064"]
-last_reconciled: "2026-08-12"
+last_reconciled: "2026-08-15"
 ---
 
 # 安装与分发平面(install plane)
 
 > **本章 = "OC 怎么装到任何一台机器的任何一只手上"的单一真相源。**
-> 覆盖三件事:① 极简 UX(`oc` 客户端动词);② client–server 分发模型(Team 编译器+分发服务器,git 退役运输队);③ `team/materialize/` 引擎库化(api 唯一公共门 + 全仓消费者走门)。
+> 覆盖三件事:① 极简 UX(`oc` 客户端动词);② client–server 分发模型(Team 编译器 + 顶层 `distribution/`,git 退役运输队);③ `team/materialize/` 引擎库化(api 唯一公共门 + 全仓消费者走门)。
 > 与邻居分工:接入语义(锚/两动词/惰性前置)→ [`onboarding.md`](onboarding.md)(**语义不变,本章只换壳与运输**);平台投影机制 → [`platform-projection.md`](platform-projection.md);目录级结构 → [`team-layout.md`](team-layout.md)。决策史:ADR 0055(本章主 ADR)、0040(锚驱动接入)、0013(跨机物化+版本戳)、0007(per-platform adapter)。
 
 ---
@@ -62,7 +62,7 @@ $ oc join
 │  team/core/(声明,git 管)                                │
 │    ↓ compile(确定性:resolve → render → validate)        │
 │  team/.gen/bundles/<hand>/bundle.tar.gz + manifest.json    │
-│    ↓ serve(分发端点,只读 GET /bundle/<hand>)            │
+│    ↓ distribution/(分发端点,只读 GET /bundle/<hand>)    │
 └──────────────┬─────────────────────────────────────────────┘
                │ HTTP(tailnet 私域,与手连脑同一条信任线)
 ┌──────────────▼─────────────────────────────────────────────┐
@@ -177,17 +177,26 @@ api.paths / api.usage            # 运行态(oc_paths / oc_usage)
 ```text
 team/
 ├── core/                    # 层0 声明 ★hands.yaml 迁入(引擎注册表=声明,与 roster/resources 平级)
-├── materialize/             # ★引擎(唯一重排的目录)
+├── materialize/             # Team 专属声明编译与过渡期 apply
 │   ├── api.py               #   唯一公共门(§4.2)
 │   ├── model/               #   resolve+validate(roster_resolver · manifest · validate_roster · drift)
 │   ├── compile/             #   renderers:cc/ codex/ hermes/ views/(emit · projector · plugins · gen-profiles)
 │   ├── state/               #   oc_paths · oc_usage(运行态,本就不是"resolve")
-│   ├── serve/               #   bundle 打包 + 脑端分发路由实现
-│   ├── client/              #   oc CLI + appliers/<hand>.sh(手侧,随 bundle 走,零 repo 依赖)
+│   ├── serve/               #   兼容 shim；canonical 已在 distribution/
+│   ├── client/              #   兼容 shim；canonical 已在 distribution/
 │   ├── runtime/             #   hooks/ _shared/ launchers(内容,逐字节不动只搬位置)
 │   └── tests/               #   selftest 与实现分离
 ├── team-ops/  eval/  reference/  docs/    # 位置不动;team-ops 只改 import 走 api
 └── .gen/                    # 制品位不动(webui/brain 在消费)+ 新增 bundles/<hand>/
+```
+
+仓库级客户端与运输边界现为：
+
+```text
+distribution/
+├── cli/oc                   # curl 安装的唯一 canonical OC 客户端
+├── bundle/                  # build_bundle + 只读分发 server
+└── tests/                   # repo/bundle apply 等价性门
 ```
 
 迁移映射(现 → 新):

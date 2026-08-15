@@ -24,6 +24,9 @@ TEXT_GLOBS = (
     "brain-mcp/kernel/**/*.py",
     "brain-mcp/offline/**/*.py",
     "brain-mcp/tests/selftest_*.py",
+    "distribution/**/*.md",
+    "distribution/**/*.py",
+    "distribution/**/*.sh",
     "team/core/**/*.md",
     "team/core/**/*.yaml",
     "team/materialize/**/*.md",
@@ -76,6 +79,10 @@ FORBIDDEN_TEXT = (
     "serve/cockpit_routes.py",
     "serve/admission_routes.py",
     "team/core/resources.yaml",
+    "team/materialize/client/oc",
+    "team/materialize/serve/build_bundle.py",
+    "team/materialize/serve/bundle_server.py",
+    "team/materialize/tests/selftest_bundle.py",
 )
 FORBIDDEN_CODE = re.compile(
     r"""(?:os\.path\.join|Path)\([^\n]*(["'])(gate|native|projection|serve|registry)\1"""

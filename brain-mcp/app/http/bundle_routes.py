@@ -51,7 +51,10 @@ def register(mcp):
         # earlier bugs): the client's POSIX preamble reads __OC_SRC_URL__ to install itself into
         # ~/.local/bin, and derives its OC_BRAIN/OC_TS_IP defaults by working backward from that same
         # URL -- so `curl <brain>/oc | sh` installs everything in one line.
-        path = os.path.join(_team_dir(), "materialize", "client", "oc")
+        # The product CLI belongs to the repository-wide distribution boundary,
+        # not to Team's declaration compiler.  OC_TEAM_DIR remains relevant only
+        # for the generated bundles served below.
+        path = os.path.join(_REPO, "distribution", "cli", "oc")
         if not os.path.isfile(path):
             return PlainTextResponse("not found\n", status_code=404)
         with open(path, "rb") as f:

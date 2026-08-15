@@ -75,7 +75,7 @@ docker compose up -d brain-mcp-orchestrator brain-mcp-cockpit-bot
 docker compose restart brain-mcp-orchestrator brain-mcp-cockpit-bot
 
 log "refresh hand bundles"
-python3 team/materialize/serve/build_bundle.py
+python3 distribution/bundle/build_bundle.py
 test -f team/.gen/bundles/cc.tar.gz || die "missing team/.gen/bundles/cc.tar.gz"
 test -f team/.gen/bundles/codex.tar.gz || die "missing team/.gen/bundles/codex.tar.gz"
 ls -la team/.gen/bundles/

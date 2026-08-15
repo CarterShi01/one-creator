@@ -133,7 +133,7 @@ runner/
 └─ config/
 ```
 
-`team/materialize/client/oc` 继续只做薄转发；`team/materialize/compile/_shared/runner_bootstrap.py`
+`distribution/cli/oc` 继续只做薄转发；`team/materialize/compile/_shared/runner_bootstrap.py`
 继续把顶层 Runner 制品装进 `~/.oc/runner/`。materialize 可以**打包** Runner，但不能 import Runner
 内部业务模块或重新拥有一份副本。Brain 只依赖公开 MCP 契约，Runner 也不 import Brain 私有代码。
 现有`oc`执行的`~/.oc/runner/oc_runner.py`保留为兼容launcher，只负责进入新的Python package，避免源码
@@ -759,7 +759,7 @@ tool policy；2026-08-13 的 Brain selftest、roster校验及10份Workflow校验
 ### M0a：源码抽离（✅）
 
 - 把`team/materialize/client/runner/`实现移动到顶层`runner/oc_runner/`；
-- `team/materialize/client/oc`的`oc run`入口保持不变；
+- `distribution/cli/oc` 的 `oc run` 产品入口保持不变（旧 Team 路径保留兼容 shim）；
 - bundle与`runner_bootstrap`改从顶层Runner取制品，安装结果仍保留`~/.oc/runner/oc_runner.py`兼容launcher；
 - 保持`runner.yaml`、`runner.env`、systemd/Windows服务名和默认`enabled:false`；
 - 不改Runner行为、不改Brain协议、不在同一提交引入并发；
