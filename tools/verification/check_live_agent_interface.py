@@ -54,6 +54,9 @@ def main() -> int:
     assert b"__OC_SRC_URL__" not in get(base + "/oc")
 
     wire = normalized(base + "/mcp")
+    expected_wire = json.loads((REPO / "brain-mcp" / "tests" / "fixtures"
+                                / "mcp-wire-baseline.v1.json").read_text())
+    assert wire == expected_wire, "deployed MCP wire differs from committed baseline"
     tool_names = {item["name"] for item in wire["tools"]}
     assert {"workitem_create", "work_next", "team_surface"} <= tool_names
     result = {

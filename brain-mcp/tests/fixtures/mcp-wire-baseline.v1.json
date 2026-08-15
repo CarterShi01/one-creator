@@ -1586,7 +1586,7 @@
           "expected_run_id": {
             "anyOf": [
               {
-                "type": "integer"
+                "type": "string"
               },
               {
                 "type": "null"
@@ -1738,7 +1738,7 @@
           "expected_run_id": {
             "anyOf": [
               {
-                "type": "integer"
+                "type": "string"
               },
               {
                 "type": "null"
@@ -1812,7 +1812,7 @@
           "expected_run_id": {
             "anyOf": [
               {
-                "type": "integer"
+                "type": "string"
               },
               {
                 "type": "null"
@@ -1912,7 +1912,7 @@
           "expected_run_id": {
             "anyOf": [
               {
-                "type": "integer"
+                "type": "string"
               },
               {
                 "type": "null"
@@ -4821,7 +4821,7 @@
           },
           "run_id": {
             "title": "Run Id",
-            "type": "integer"
+            "type": "string"
           },
           "task_id": {
             "title": "Task Id",
@@ -5030,7 +5030,7 @@
           },
           "run_id": {
             "title": "Run Id",
-            "type": "integer"
+            "type": "string"
           },
           "runner_id": {
             "title": "Runner Id",
@@ -5305,7 +5305,7 @@
           },
           "run_id": {
             "title": "Run Id",
-            "type": "integer"
+            "type": "string"
           },
           "runner_id": {
             "anyOf": [
@@ -5413,7 +5413,7 @@
           "run_id": {
             "anyOf": [
               {
-                "type": "integer"
+                "type": "string"
               },
               {
                 "type": "null"
@@ -5744,7 +5744,7 @@
           },
           "run_id": {
             "title": "Run Id",
-            "type": "integer"
+            "type": "string"
           },
           "runner_id": {
             "anyOf": [
