@@ -22,9 +22,12 @@
 # ## 环境
 #   OC_TS_IP           默认 100.80.85.62
 #   LP_BRAIN_URL       默认 http://$OC_TS_IP:8932   ← 真脑(orchestrator 面)
-#   LP_PANEL_PORT      默认 5450
-#   LP_WEB_PORT        默认 5448
-#   LP_LOGIN_USER/PASS 默认 e2e-founder / 随机 —— **本机自签,不碰生产口令**
+#   LP_PANEL_PORT      默认由内核分配空闲端口
+#   LP_WEB_PORT        默认由内核分配空闲端口
+#   LP_LOGIN_USER/PASS 默认 founder / 随机 —— **本机自签,不碰生产口令**
+#   用 founder 不是绕过身份闸:本组 journey 中直连 MCP 亦以部署的
+#   OC_MCP_PRINCIPAL=founder 创建运行期资源。Panel 传 e2e-founder 会被正确地隔离为
+#   另一个 owner，使“跨面读回同一资源”测试变成了“跨租户应不可见”测试。
 
 LP_LIB="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 LP_COCKPIT="$(cd "$LP_LIB/../../../cockpit" && pwd)"
@@ -37,7 +40,7 @@ _lp_free_port() {
 # 默认独占两个内核分配的空闲端口；显式传 LP_*_PORT 时仍可复现指定拓扑。
 LP_PANEL_PORT="${LP_PANEL_PORT:-$(_lp_free_port)}"
 LP_WEB_PORT="${LP_WEB_PORT:-$(_lp_free_port)}"
-LP_LOGIN_USER="${LP_LOGIN_USER:-e2e-founder}"
+LP_LOGIN_USER="${LP_LOGIN_USER:-founder}"
 LP_LOGIN_PASS="${LP_LOGIN_PASS:-e2e-$(head -c 12 /dev/urandom | base64 | tr -dc 'A-Za-z0-9' | head -c 12)}"
 export LP_WEB_URL="http://127.0.0.1:$LP_WEB_PORT"
 export LP_PANEL_URL="http://127.0.0.1:$LP_PANEL_PORT"
