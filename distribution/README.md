@@ -34,6 +34,11 @@ tests/           package/install/upgrade/tamper/rollback 契约
 所有 target 都用 `~/.oc/installations/<target>/<scope>.json` 记录拥有的文件和 release。未知文件默认不动；
 prepare 后先做目标原生注册/校验，成功才 commit，失败按 pending receipt 精确 rollback。
 
+Claude Code 首次切换到 v2 时，`oc sync` 仅在检测到旧 Team projector 的
+`~/.claude/oc/harness-version` ownership stamp 后，归档旧 commands、agents、hooks 和
+对应 settings 字段。归档与迁移 receipt 保留在 Claude Code installation ledger 同目录；
+原生校验失败会恢复文件和原始 settings，用户自有 hook/配置不参与迁移。
+
 Runner 是 `runner/` 发布的独立 opaque component，只由 `oc runner install` 安装，不随基础 join 偷装。
 
 ```bash

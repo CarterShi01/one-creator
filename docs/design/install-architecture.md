@@ -85,6 +85,10 @@ apply 遵循：
 未知文件默认不覆盖、不删除；`--adopt` 只接管逐字节匹配的既有文件。Hermes config 使用字段级 merge，
 不得覆盖用户 provider、认证、session 或 memory。
 
+Claude Code 的 v1→v2 迁移也是这笔事务的一部分：只有旧 harness ownership stamp 存在时才归档
+Team projector 写入的 commands/agents/hooks，并从 `settings.json` 中逐项移除对应 OC hook/statusline；
+用户配置原样保留。迁移持久化 pending/committed receipt 与可恢复备份，目标原生校验失败时精确回滚。
+
 ## 5. `oc` 动词语义
 
 | 动词 | 语义 |

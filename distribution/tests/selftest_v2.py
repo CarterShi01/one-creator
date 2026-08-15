@@ -67,6 +67,34 @@ def main():
         run_applier(cc_unpack,repo_less,state)
         chk("repo-less package applies",state.is_file() and not (cc_unpack/"team").exists())
         text=(cc_unpack/"package.json").read_text();chk("package has no upstream source paths",all(x not in text for x in ("team/core","team/materialize","domain/","brain-mcp/")))
+        chk("Claude package carries recoverable v1 migration",(cc_unpack/"migrate-v1.py").is_file())
+
+        # Legacy Team projector files are archived only when its harness stamp
+        # proves ownership; rollback restores both files and settings exactly.
+        legacy_home=base/"legacy-home";legacy_config=legacy_home/".claude"
+        (legacy_config/"oc").mkdir(parents=True);(legacy_config/"commands").mkdir()
+        (legacy_config/"hooks").mkdir()
+        (legacy_config/"oc"/"harness-version").write_text(json.dumps({"agents": ["dev"]}))
+        (legacy_config/"oc"/"statusline.sh").write_text("old\n")
+        (legacy_config/"commands"/"do.md").write_text("old command\n")
+        (legacy_config/"hooks"/"oc-session-start.sh").write_text("old hook\n")
+        old_settings={"theme":"dark","statusLine":{"type":"command","command":str(legacy_config/"oc"/"statusline.sh")},
+                      "hooks":{"SessionStart":[{"matcher":"all","hooks":[
+                                   {"command":str(legacy_config/"hooks"/"oc-session-start.sh")},
+                                   {"command":"user-session-hook"}]}],
+                               "Stop":[{"hooks":[{"command":"user-hook"}]}]}}
+        (legacy_config/"settings.json").write_text(json.dumps(old_settings))
+        migration_state=legacy_home/".oc"/"installations"/"claude-code"/"user.json"
+        migrate=[sys.executable,str(cc_unpack/"migrate-v1.py"),"--config-root",str(legacy_config),"--state",str(migration_state)]
+        assert subprocess.run([*migrate,"--phase","prepare"],check=True,capture_output=True,text=True).stdout.strip()=="prepared"
+        cleaned=json.loads((legacy_config/"settings.json").read_text())
+        chk("v1 prepare archives only OC-owned files/settings",not (legacy_config/"commands"/"do.md").exists()
+            and cleaned["theme"]=="dark" and cleaned["hooks"]["Stop"]
+            and cleaned["hooks"]["SessionStart"][0]["hooks"]==[{"command":"user-session-hook"}]
+            and cleaned["hooks"]["SessionStart"][0]["matcher"]=="all")
+        subprocess.run([*migrate,"--phase","rollback"],check=True,capture_output=True,text=True)
+        chk("v1 migration rollback restores exact legacy state",(legacy_config/"commands"/"do.md").read_text()=="old command\n"
+            and json.loads((legacy_config/"settings.json").read_text())==old_settings)
 
         # The package applier is truly two phase: native failure can restore the
         # exact pre-install tree before an InstalledState is committed.

@@ -25,17 +25,19 @@ def build(target: str, out: Path, profile_release: Path, mcp_manifest: Path):
     applier = (DIST / "apply" / ("hermes_package_applier.py" if target == "hermes"
                                   else "package_applier.py"))
     applier_body = applier.read_bytes()
+    migration = (DIST / "apply" / "claude_code_v1_migration.py") if target == "claude-code" else None
+    migration_body = migration.read_bytes() if migration else b""
     package_release = _sha(json.dumps({
         "schema": "oc.distribution-release/2",
         "installation_plan": plan.release_digest,
-        "adapter_digest": _sha(applier_body),
+        "adapter_digest": _sha(applier_body + migration_body),
         "adapter_version": 2,
     }, sort_keys=True, separators=(",", ":")).encode())
     files = {f"payload/{item.path}": item.body for item in plan.files}
     package = {"schema": "oc.distribution-package/2", "target": target,
                "release_digest": package_release,
                "installation_plan_digest": plan.release_digest,
-               "adapter_digest": _sha(applier_body), "adapter_version": 2,
+               "adapter_digest": _sha(applier_body + migration_body), "adapter_version": 2,
                "profiles": list(plan.profiles),
                "files": [{"path": item.path, "digest": _sha(item.body), "owner": item.owner}
                          for item in plan.files],
@@ -43,13 +45,15 @@ def build(target: str, out: Path, profile_release: Path, mcp_manifest: Path):
                "degradations": list(plan.degradations)}
     files["package.json"] = (json.dumps(package, ensure_ascii=False, indent=2, sort_keys=True)+"\n").encode()
     files["apply.py"] = applier_body
+    if migration:
+        files["migrate-v1.py"] = migration_body
     out.mkdir(parents=True, exist_ok=True)
     tar_path = out / f"{target}.tar.gz"
     raw = io.BytesIO()
     with tarfile.open(fileobj=raw, mode="w") as tar:
         for name, body in sorted(files.items()):
             info=tarfile.TarInfo(name);info.size=len(body);info.mtime=0;info.uid=info.gid=0
-            info.uname=info.gname="";info.mode=0o755 if name=="apply.py" else 0o644
+            info.uname=info.gname="";info.mode=0o755 if name in {"apply.py", "migrate-v1.py"} else 0o644
             tar.addfile(info,io.BytesIO(body))
     with tar_path.open("wb") as fp:
         with gzip.GzipFile(fileobj=fp, mode="wb", filename="", mtime=0) as gz: gz.write(raw.getvalue())

@@ -137,11 +137,22 @@ _native_rollback() { # target root; files have already been restored
 }
 
 _apply_unpacked() { # target unpack root state
-  local target="$1" unpack="$2" root="$3" state="$4" phase
-  phase="$(python3 "$unpack/apply.py" --root "$root" --state "$state" --phase prepare)" || return 1
+  local target="$1" unpack="$2" root="$3" state="$4" phase migration_phase=noop cc_root
+  if [ "$target" = claude-code ] && [ -f "$unpack/migrate-v1.py" ]; then
+    cc_root="${CLAUDE_CONFIG_DIR:-$HOME/.claude}"
+    migration_phase="$(python3 "$unpack/migrate-v1.py" --config-root "$cc_root" --state "$state" --phase prepare)" || return 1
+  fi
+  phase="$(python3 "$unpack/apply.py" --root "$root" --state "$state" --phase prepare)" || {
+    [ "$migration_phase" != prepared ] || python3 "$unpack/migrate-v1.py" --config-root "$cc_root" --state "$state" --phase rollback >/dev/null
+    return 1
+  }
   case "$phase" in
     noop)
-      _native_reconcile "$target" "$root" || return 1
+      if ! _native_reconcile "$target" "$root"; then
+        [ "$migration_phase" != prepared ] || python3 "$unpack/migrate-v1.py" --config-root "$cc_root" --state "$state" --phase rollback >/dev/null 2>&1 || true
+        return 1
+      fi
+      [ "$migration_phase" != prepared ] || python3 "$unpack/migrate-v1.py" --config-root "$cc_root" --state "$state" --phase commit >/dev/null
       echo "noop"
       ;;
     prepared)
@@ -149,15 +160,21 @@ _apply_unpacked() { # target unpack root state
         if ! python3 "$unpack/apply.py" --root "$root" --state "$state" --phase commit; then
           python3 "$unpack/apply.py" --root "$root" --state "$state" --phase rollback >/dev/null 2>&1 || true
           _native_rollback "$target" "$root"
+          [ "$migration_phase" != prepared ] || python3 "$unpack/migrate-v1.py" --config-root "$cc_root" --state "$state" --phase rollback >/dev/null 2>&1 || true
           return 1
         fi
+        [ "$migration_phase" != prepared ] || python3 "$unpack/migrate-v1.py" --config-root "$cc_root" --state "$state" --phase commit >/dev/null
       else
         python3 "$unpack/apply.py" --root "$root" --state "$state" --phase rollback >/dev/null 2>&1 || true
         _native_rollback "$target" "$root"
+        [ "$migration_phase" != prepared ] || python3 "$unpack/migrate-v1.py" --config-root "$cc_root" --state "$state" --phase rollback >/dev/null 2>&1 || true
         return 1
       fi
       ;;
-    *) echo "✗ applier 返回未知 phase:$phase"; return 1 ;;
+    *)
+      [ "$migration_phase" != prepared ] || python3 "$unpack/migrate-v1.py" --config-root "$cc_root" --state "$state" --phase rollback >/dev/null 2>&1 || true
+      echo "✗ applier 返回未知 phase:$phase"; return 1
+      ;;
   esac
 }
 
