@@ -611,7 +611,7 @@ domain/
 ├── core/
 │   ├── domain-manifest.schema.json # v1 compatibility，消费者退役前保留
 │   └── domain-surface.schema.json  # v2
-├── compile/
+├── surface_compile/                 # 避免覆盖既有公开装饰器 domain.compile
 │   ├── discover.py
 │   ├── reflect.py
 │   ├── catalog.py
@@ -628,7 +628,9 @@ domain/
     └── domain-surfaces.v2.json
 ```
 
-新增的是 refs/definition/surface/provider 与 v2 compiler；`Citizen/Manager/OperationSpec/schema` 的现有
+新增的是 refs/definition/surface/provider 与 v2 compiler；编译器目录使用 `surface_compile/`，因为 Python
+加载 `domain.compile` 子包会覆盖同名公开装饰器，直接破坏 concrete Manager 的
+`from domain import compile`。`Citizen/Manager/OperationSpec/schema` 的现有
 模块路径、方法语义和 concrete Manager 继承方式都不是搬迁对象。
 
 ### 6.7 Domain 编译门

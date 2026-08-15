@@ -62,6 +62,12 @@ from .manager import (
     write,
 )
 from .operation import OperationSpec, ValidatorSpec, current_operation
+from .definition import DomainDefinition, OperatorSpec, TruthSpec
+from .provider import CompositeProvider, DomainSurfaceProvider
+from .refs import (LogicalRef, RefError, domain_ref, logical_id, object_ref,
+                   operation_ref, profile_ref, resource_ref)
+from .surface import (DomainSurface, DomainSurfaceCatalog, ObjectSurface,
+                      OperationSurface, ResourceSurface)
 from .context import (
     CONTEXT_CONFIG_VERSION,
     ContextChannel,
@@ -93,12 +99,16 @@ __all__ = [
     "ContextContractError", "ContextEnvironment", "ContextEnvironmentConfig",
     "ContextGuide", "ContextInstructions", "ContextInventory", "ContextPack",
     "ContextProtocol", "ContextSink", "ContextSource", "SessionEnvelope",
-    "Field", "HumanConfirmation", "KEY_RE", "Manager", "MISSING", "OperationSpec",
+    "DomainDefinition", "DomainSurface", "DomainSurfaceCatalog", "DomainSurfaceProvider",
+    "CompositeProvider", "Field", "HumanConfirmation", "KEY_RE", "LogicalRef", "Manager",
+    "MISSING", "ObjectSurface", "OperationSpec", "OperationSurface", "OperatorSpec",
+    "RefError", "ResourceSurface", "TruthSpec",
     "StoreError", "ValidatorSpec",
     "BodyFile", "InjectedDocumentStore", "InjectedStore", "YamlDir", "YamlDoc", "YamlList",
     "citizen_registry", "compile", "compile_context", "context_config_field",
     "default_context_config", "derived", "field", "founder_only", "invariant",
-    "current_operation", "item", "manager_registry", "maxlen", "nonempty", "read",
+    "current_operation", "domain_ref", "item", "logical_id", "manager_registry", "maxlen",
+    "nonempty", "object_ref", "operation_ref", "profile_ref", "read", "resource_ref",
     "amend", "append", "cas", "run_script", "schema", "server_managed", "transition",
     "transition_only", "truncate", "validate_protocol", "write",
 ]

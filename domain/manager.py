@@ -269,9 +269,10 @@ class Manager:
     __domain__ = None
     __manifest__ = {}
     __context_protocol__ = None
+    __definition__ = None
 
     def __init_subclass__(cls, *, owns=(), profile=None, domain=None, context=None,
-                          manifest=None, **kw):
+                          manifest=None, definition=None, **kw):
         """`manifest=` carries only what the class cannot state about itself.
 
         Nearly every manifest field comes from reflection (mutations ← `@write`,
@@ -296,6 +297,14 @@ class Manager:
         cls.__profile__ = profile
         cls.__domain__ = domain or cls.__name__.replace("Manager", "").lower()
         cls.__manifest__ = dict(manifest or {})
+        if definition is not None:
+            from .definition import DomainDefinition
+            if not isinstance(definition, DomainDefinition):
+                raise TypeError("definition 必须是 DomainDefinition")
+            declared_domain = definition.ref.parts[0]
+            if declared_domain != cls.__domain__:
+                raise TypeError("definition.ref 与 Manager domain 不一致")
+        cls.__definition__ = definition
         if context is not None:
             from .context import validate_protocol
             validate_protocol(context)
