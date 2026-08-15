@@ -131,7 +131,7 @@ observe_complete() {
   local task_id="$1" run_id="$2" runner_id="$3" board="$4" project="$5" sig="${6:-done}"
   mcp_orch work_signal "$(python3 -c "
 import json,sys
-print(json.dumps({'task_id':sys.argv[1],'run_id':int(sys.argv[2]),'sig':sys.argv[6],
+print(json.dumps({'task_id':sys.argv[1],'run_id':sys.argv[2],'sig':sys.argv[6],
                    'result':'e2e Runner 轴探针','summary':'纯探针,无需下游动作',
                    'runner_id':sys.argv[3],'board':sys.argv[4],'project':sys.argv[5]}))
 " "$task_id" "$run_id" "$runner_id" "$board" "$project" "$sig")" 2>/dev/null

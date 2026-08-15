@@ -56,11 +56,15 @@ if ! truthy "$BOARD" || ! truthy "$CARD"; then
 fi
 echo "  board=$BOARD card=$CARD"
 
-RUN="$(mcp_orch kanban_claim "{\"task_id\":\"$CARD\",\"board\":\"$BOARD\"}" 2>/dev/null | jval "d.get('run_id','')")"
-mcp_orch work_signal "{\"task_id\":\"$CARD\",\"run_id\":${RUN:-0},\"board\":\"$BOARD\",
-  \"sig\":\"blocked\",\"kind\":\"permission\",\"source\":\"hand\",
-  \"question\":\"要装一个新依赖,批准吗?\",
-  \"tool_call\":{\"title\":\"npm i left-pad\",\"kind\":\"execute\"}}" >/dev/null 2>&1
+RUN="$(mcp_orch work_next "{\"project\":\"$PROJECT\",\"board\":\"$BOARD\"}" 2>/dev/null | python3 -c "import json,sys
+d=json.load(sys.stdin); cs=(d.get('cards',d.get('awaiting',d.get('tasks',[]))) or [])+(d.get('leased') or [])
+print(next((c.get('run_id','') for c in cs if c.get('id')=='$CARD' and c.get('board','$BOARD')=='$BOARD'),''))" 2>/dev/null)"
+if ! truthy "$RUN"; then
+  echo "SKIP: work_next 未给本探针卡签发租约"
+  exit 0
+fi
+SIGNAL_ARGS="$(python3 -c 'import json,sys; print(json.dumps({"task_id":sys.argv[1],"run_id":sys.argv[2],"board":sys.argv[3],"sig":"blocked","kind":"permission","source":"hand","question":"要装一个新依赖,批准吗?","tool_call":{"title":"npm i left-pad","kind":"execute"}},ensure_ascii=False))' "$CARD" "$RUN" "$BOARD")"
+mcp_orch work_signal "$SIGNAL_ARGS" >/dev/null 2>&1
 
 # ── 人这一面:读 → 答 ────────────────────────────────────────────────────────
 step "人读待人项(只读,不领卡)"

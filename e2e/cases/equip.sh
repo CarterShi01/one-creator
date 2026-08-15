@@ -46,7 +46,11 @@ tc_EQ03() {
 CASE EQ04 equip auto "Distribution v2 package 产 CC/Codex 原生目标"
 tc_EQ04() {
   local out; out="$( cd "$REPO_DIR" && python3 distribution/package/build_release.py 2>&1 && tar -tzf distribution/.gen/releases/claude-code.tar.gz && tar -tzf distribution/.gen/releases/codex.tar.gz )"
-  if printf '%s' "$out" | grep -q 'payload/.claude-plugin/plugin.json' && printf '%s' "$out" | grep -q 'payload/.codex-plugin/plugin.json' && printf '%s' "$out" | grep -q 'payload/skills/'; then
+  if printf '%s' "$out" | grep -q 'payload/.claude-plugin/plugin.json' \
+    && printf '%s' "$out" | grep -q 'payload/skills/' \
+    && printf '%s' "$out" | grep -q 'payload/.agents/plugins/marketplace.json' \
+    && printf '%s' "$out" | grep -q 'payload/plugins/one-creator/.codex-plugin/plugin.json' \
+    && printf '%s' "$out" | grep -q 'payload/plugins/one-creator/skills/'; then
     case_pass "v2 packages 含 CC/Codex plugin manifest 与原生 skills"
   else case_fail "v2 package 缺平台原生目标"; fi
 }
@@ -232,13 +236,17 @@ tc_EQ16() {
 import tarfile
 checks={
  "claude-code": {"payload/.mcp.json","payload/.claude-plugin/plugin.json"},
- "codex": {"payload/.mcp.json","payload/.codex-plugin/plugin.json"},
- "hermes": {"payload/mcp.json"},
+ "codex": {"payload/.agents/plugins/marketplace.json","payload/plugins/one-creator/.mcp.json","payload/plugins/one-creator/.codex-plugin/plugin.json"},
+ "hermes": {"payload/profiles/dev/SOUL.md","payload/profiles/dev/config.overrides.yaml"},
 }
 bad=[]
 for target, required in checks.items():
     with tarfile.open(f"distribution/.gen/releases/{target}.tar.gz") as tar:
         names=set(tar.getnames())
+        if target == "hermes":
+            config=tar.extractfile("payload/profiles/dev/config.overrides.yaml").read().decode()
+            if "mcp_servers:" not in config or "${OC_BRAIN}/mcp" not in config:
+                bad.append((target,"profile config has no Brain MCP"))
     if not required <= names: bad.append((target,sorted(required-names)))
     if not any("/skills/" in name for name in names): bad.append((target,"no skills"))
 print("OK" if not bad else "FAIL "+repr(bad))

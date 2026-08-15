@@ -38,7 +38,7 @@ echo "  写一个 checkpoint(state=running),模拟这是一次真实在飞执行
 EXEC_ID="exec-e2e-r5b-$$"
 mcp_orch work_execution_checkpoint "$(python3 -c "
 import json,sys
-print(json.dumps({'execution_id':sys.argv[1],'task_id':sys.argv[2],'run_id':int(sys.argv[3]),
+print(json.dumps({'execution_id':sys.argv[1],'task_id':sys.argv[2],'run_id':sys.argv[3],
   'runner_id':sys.argv[4],'driver':'e2e-probe','executor':'claude-code','state':'running',
   'board':sys.argv[5],'project':sys.argv[6]}))
 " "$EXEC_ID" "$CHILD" "$RUN_ID_OLD" "$RUNNER_OLD" "$BOARD" "$R_PROJECT")" >"$OUT/r5b_checkpoint.json" 2>&1
@@ -50,7 +50,7 @@ a "取代动作成功" bash -c "grep -q '\"ok\": *true' '$OUT/r5b_cancel.json'"
 echo "  ★ 旧 run_id 的迟到 work_alive 必须说不再 alive"
 ALIVE="$(mcp_orch work_alive "$(python3 -c "
 import json,sys
-print(json.dumps({'task_id':sys.argv[1],'run_id':int(sys.argv[2]),'board':sys.argv[3],'project':sys.argv[4]}))
+print(json.dumps({'task_id':sys.argv[1],'run_id':sys.argv[2],'board':sys.argv[3],'project':sys.argv[4]}))
 " "$CHILD" "$RUN_ID_OLD" "$BOARD" "$R_PROJECT")" 2>/dev/null)"
 echo "$ALIVE" > "$OUT/r5b_alive.json"
 a "★ 取代之后旧 run_id 的 work_alive=false(Supervisor 据此该 cancel Driver)" \

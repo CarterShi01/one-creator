@@ -116,9 +116,10 @@ CASE LN04 learn auto "通用性:codex adapter 保留 /learn + learn_deposit 工�
 tc_LN04() {
   local H; H="$(mktemp -d)"; mkdir -p "$H/unpack"
   tar -xzf "$REPO_DIR/distribution/.gen/releases/codex.tar.gz" -C "$H/unpack"
-  local ok=0 had=no F="$H/unpack/payload/oc-commands/learn.md"
+  local ok=0 had=no F="$H/unpack/payload/plugins/one-creator/skills/oc-command-learn/SKILL.md"
   [ -f "$F" ] && had=yes
   if [ -f "$F" ] && grep -q "learn_deposit" "$F" && grep -q "项目记忆、项目资料、共享 resource 或 team 资源 draft" "$F" && grep -q "oc-memory-tiering" "$REPO_DIR/CLAUDE.md"; then ok=1; fi
+  rm -rf "$H"
   [ "$ok" = 1 ] \
 	    && case_pass "codex AGENTS.md + 项目 CLAUDE.md 均带 /learn vs 本地 memory 分流轻说明" \
 	    || case_fail "Codex v2 package 缺 /learn 或 memory 分流轻说明(spec=$had)"
@@ -142,8 +143,9 @@ tc_LN06() {
   tar -xzf "$REPO_DIR/distribution/.gen/releases/codex.tar.gz" -C "$H/unpack"
   python3 "$H/unpack/apply.py" --root "$H/root" --state "$H/state/install.json" >/dev/null 2>&1 || true
   local ok=0
-  grep -q '"brain"' "$H/root/.mcp.json" 2>/dev/null \
-    && grep -q '\${OC_BRAIN}/mcp' "$H/root/.mcp.json" 2>/dev/null && ok=1
+  local M="$H/root/plugins/one-creator/.mcp.json"
+  grep -q '"brain"' "$M" 2>/dev/null \
+    && grep -q '\${OC_BRAIN}/mcp' "$M" 2>/dev/null && ok=1
   rm -rf "$H"
   [ "$ok" = 1 ] && case_pass "Codex plugin 的 .mcp.json 声明 Brain endpoint template" \
     || case_fail "Codex package 缺 Brain MCP 配置"

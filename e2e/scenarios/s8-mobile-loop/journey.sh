@@ -30,10 +30,10 @@ if want S8_NOTIFY; then
   cm="$(mcp team_commit "{\"project\":\"$SLUG\",\"goal\":\"S8 HITL probe\",\"subtasks\":[{\"title\":\"S8 direct HITL probe\",\"description\":\"提出一次 permission 待人项后等待回答。\",\"assignee\":\"dev\"}]}")"
   board="$(python3 -c "import json,sys; d=json.load(sys.stdin); print(d.get('board') or (d.get('staged') or [{}])[0].get('board',''))" <<<"$cm" 2>/dev/null)"
   card="$(python3 -c "import json,sys; print((json.load(sys.stdin).get('staged') or [{}])[0].get('id',''))" <<<"$cm" 2>/dev/null)"
-  lease="$(mcp work_next "{\"project\":\"$SLUG\"}")"
-  run="$(python3 -c "import json,sys; d=json.load(sys.stdin); cs=(d.get('cards',d.get('awaiting',d.get('tasks',[]))) or [])+(d.get('leased') or []); print(next((c.get('run_id','') for c in cs if c.get('id')=='$card'),''))" <<<"$lease" 2>/dev/null)"
+  lease="$(mcp work_next "{\"project\":\"$SLUG\",\"board\":\"$board\"}")"
+  run="$(python3 -c "import json,sys; d=json.load(sys.stdin); cs=(d.get('cards',d.get('awaiting',d.get('tasks',[]))) or [])+(d.get('leased') or []); print(next((c.get('run_id','') for c in cs if c.get('id')=='$card' and c.get('board','$board')=='$board'),''))" <<<"$lease" 2>/dev/null)"
   if [ -n "$card" ] && [ -n "$board" ] && [ -n "$run" ]; then
-    blocked="$(mcp work_signal "{\"task_id\":\"$card\",\"run_id\":$run,\"board\":\"$board\",\"sig\":\"blocked\",\"kind\":\"permission\",\"source\":\"hand\",\"question\":\"允许 S8 继续完成吗?\",\"options\":[{\"optionId\":\"allow_once\",\"name\":\"允许本次\",\"kind\":\"allow_once\"},{\"optionId\":\"reject_once\",\"name\":\"拒绝本次\",\"kind\":\"reject_once\"}],\"reason\":\"e2e HITL\"}")"
+    blocked="$(mcp work_signal "$(python3 -c 'import json,sys; print(json.dumps({"task_id":sys.argv[1],"run_id":sys.argv[2],"board":sys.argv[3],"sig":"blocked","kind":"permission","source":"hand","question":"允许 S8 继续完成吗?","options":[{"optionId":"allow_once","name":"允许本次","kind":"allow_once"},{"optionId":"reject_once","name":"拒绝本次","kind":"reject_once"}],"reason":"e2e HITL"},ensure_ascii=False))' "$card" "$run" "$board")")"
     write_state "$board" "$card" "$run"
     if grep -q 'pending_request_id' <<<"$blocked"; then
       rec S8_NOTIFY pass "work_next(run_id=$run)→blocked→结构化 pending；无 bridge/tick"
@@ -48,10 +48,10 @@ if want S8_HAPPY; then
   rid="$(python3 -c "import json,sys; xs=json.load(sys.stdin).get('pending',[]); print(next((x.get('request_id','') for x in xs if x.get('card')=='$card'),''))" <<<"$pending" 2>/dev/null)"
   option="$(python3 -c "import json,sys; xs=json.load(sys.stdin).get('pending',[]); x=next((x for x in xs if x.get('card')=='$card'),{}); print((x.get('options') or [{}])[0].get('optionId',''))" <<<"$pending" 2>/dev/null)"
   response="$(mcp work_respond "{\"task_id\":\"$card\",\"board\":\"$board\",\"project\":\"$SLUG\",\"request_id\":\"$rid\",\"option_id\":\"$option\"}")"
-  lease2="$(mcp work_next "{\"project\":\"$SLUG\"}")"
-  run2="$(python3 -c "import json,sys; d=json.load(sys.stdin); cs=(d.get('cards',d.get('awaiting',d.get('tasks',[]))) or [])+(d.get('leased') or []); print(next((c.get('run_id','') for c in cs if c.get('id')=='$card'),''))" <<<"$lease2" 2>/dev/null)"
+  lease2="$(mcp work_next "{\"project\":\"$SLUG\",\"board\":\"$board\"}")"
+  run2="$(python3 -c "import json,sys; d=json.load(sys.stdin); cs=(d.get('cards',d.get('awaiting',d.get('tasks',[]))) or [])+(d.get('leased') or []); print(next((c.get('run_id','') for c in cs if c.get('id')=='$card' and c.get('board','$board')=='$board'),''))" <<<"$lease2" 2>/dev/null)"
   done_out=""
-  [ -n "$run2" ] && done_out="$(mcp work_signal "{\"task_id\":\"$card\",\"run_id\":$run2,\"board\":\"$board\",\"sig\":\"done\",\"result\":\"S8 resumed\",\"summary\":\"HITL response persisted and cold run resumed\"}")"
+  [ -n "$run2" ] && done_out="$(mcp work_signal "$(python3 -c 'import json,sys; print(json.dumps({"task_id":sys.argv[1],"run_id":sys.argv[2],"board":sys.argv[3],"sig":"done","result":"S8 resumed","summary":"HITL response persisted and cold run resumed"}))' "$card" "$run2" "$board")")"
   after="$(mcp work_pending "{\"project\":\"$SLUG\"}")"
   left="$(python3 -c "import json,sys; print(sum(1 for x in json.load(sys.stdin).get('pending',[]) if x.get('card')=='$card'))" <<<"$after" 2>/dev/null)"
   if grep -q '"ok": *true' <<<"$response" && grep -q 'terminal' <<<"$done_out" && [ "${left:-1}" = 0 ]; then

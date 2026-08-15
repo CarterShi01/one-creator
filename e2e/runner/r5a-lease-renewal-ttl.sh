@@ -44,7 +44,7 @@ while :; do
   NOW=$(date +%s)
   R="$(mcp_orch work_renew "$(python3 -c "
 import json,sys
-print(json.dumps({'task_id':sys.argv[1],'run_id':int(sys.argv[2]),'runner_id':sys.argv[3],'board':sys.argv[4],'project':sys.argv[5]}))
+print(json.dumps({'task_id':sys.argv[1],'run_id':sys.argv[2],'runner_id':sys.argv[3],'board':sys.argv[4],'project':sys.argv[5]}))
 " "$CHILD" "$RUN_ID" "$RUNNER_ID" "$BOARD" "$R_PROJECT")" 2>/dev/null)"
   RENEWALS=$((RENEWALS + 1))
   OK="$(echo "$R" | python3 -c "import json,sys; print(json.load(sys.stdin).get('ok'))" 2>/dev/null)"

@@ -120,19 +120,19 @@ tc_KB13() {
   [ -n "$bd" ] || bd="$BOARD"
   [ -n "$cid" ] || { case_fail "team_commit 未落卡"; return; }
   # 错的 run_id → alive=false(superseded,停手);真 run_id → alive=true。守卫在权威租约层。
-  local wn rid; wn="$(mcp_orch work_next "{\"project\":\"$PROJECT\"}" 2>&1)"
+  local wn rid; wn="$(mcp_orch work_next "{\"project\":\"$PROJECT\",\"board\":\"$bd\"}" 2>&1)"
   rid="$(printf '%s' "$wn" | python3 -c "import sys,json
 try:
  d=json.load(sys.stdin); cs=(d.get('cards',d.get('awaiting',d.get('tasks',[]))) or []) + (d.get('leased',[]) or [])
- print(next((str(c.get('run_id')) for c in cs if c.get('id')=='$cid'), ''))
+ print(next((str(c.get('run_id')) for c in cs if c.get('id')=='$cid' and c.get('board','$bd')=='$bd'), ''))
 except Exception: pass" 2>/dev/null)"
   [ -n "$rid" ] && [ "$rid" != "None" ] || {
     _cc_cleanup "$out"
     case_fail "work_next 未返回权威租约 run_id(卡状态:$(mcp_orch work_context "{\"task_id\":\"$cid\",\"board\":\"$bd\"}" | jval "d.get('status','?')"))"; return; }
-  local bad=$(( rid + 99999 ))
+  local bad="stale_${rid}"
   local sa ra
-  sa="$(mcp_orch work_alive "{\"task_id\":\"$cid\",\"run_id\":$bad,\"board\":\"$bd\"}" 2>&1 | jval "d.get('alive')")"
-  ra="$(mcp_orch work_alive "{\"task_id\":\"$cid\",\"run_id\":$rid,\"board\":\"$bd\"}" 2>&1 | jval "d.get('alive')")"
+  sa="$(mcp_orch work_alive "{\"task_id\":\"$cid\",\"run_id\":\"$bad\",\"board\":\"$bd\"}" 2>&1 | jval "d.get('alive')")"
+  ra="$(mcp_orch work_alive "{\"task_id\":\"$cid\",\"run_id\":\"$rid\",\"board\":\"$bd\"}" 2>&1 | jval "d.get('alive')")"
   _cc_cleanup "$out"
   if [ "$sa" = "False" ] && [ "$ra" = "True" ]; then
     case_pass "run-id 守卫:错 run_id($bad)→alive=false;真 run_id($rid)→alive=true (ADR-0010)"

@@ -50,15 +50,19 @@ tc_CC04() {
   else case_fail "discovery not recorded: $(printf '%s' "$out" | head -c 160)"; fi
 }
 
-CASE CC05 cc-collab auto "OC work-mode hooks are wired (session-start / report-back / reflux)"
+CASE CC05 cc-collab auto "OC v2 lifecycle hooks are wired from the CC plugin package"
 tc_CC05() {
-  local hd="$HOME/.claude/hooks" hits=0
-  for n in session-start report-back reflux; do
-    ls "$hd"/*"$n"* >/dev/null 2>&1 && hits=$((hits+1))
+  local pkg="$REPO_DIR/distribution/.gen/releases/claude-code.tar.gz" ok=1 n
+  for n in session-start project-gate squad-gate squad-restore; do
+    tar -tzf "$pkg" "payload/hooks/$n.sh" >/dev/null 2>&1 || ok=0
   done
-  grep -q "oc-session\|report-back\|reflux" "$HOME/.claude/settings.json" 2>/dev/null && hits=$((hits+1))
-  if [ "$hits" -ge 1 ]; then case_pass "OC hooks present ($hits markers in ~/.claude)"
-  else case_skip "no OC hooks found in ~/.claude (may live in live-home profile)"; fi
+  local hooks; hooks="$(tar -xOzf "$pkg" payload/hooks/hooks.json 2>/dev/null)"
+  printf '%s' "$hooks" | grep -q 'SessionStart' || ok=0
+  printf '%s' "$hooks" | grep -q 'PreToolUse' || ok=0
+  printf '%s' "$hooks" | grep -q 'project-gate.sh' || ok=0
+  printf '%s' "$hooks" | grep -q 'squad-gate.sh' || ok=0
+  if [ "$ok" = 1 ]; then case_pass "CC plugin 声明 SessionStart + project/squad PreToolUse 生命周期门"
+  else case_fail "CC v2 package lifecycle hooks 不完整"; fi
 }
 
 CASE CC06 cc-collab auto "CC discipline artifacts exist (inner/outer-loop contract + /do,/next commands)"
@@ -290,17 +294,17 @@ tc_CC18() {
   [ -n "$bd" ] || bd="$BOARD"
   [ -n "$cid" ] || { case_fail "team_commit 未落卡"; return; }
   # bridge/dispatcher 已退役。work_next 同次筛 ready + 原子领租约，必须立刻给 run_id。
-  local rid; rid="$(mcp_orch work_next "{\"project\":\"$PROJECT\"}" | python3 -c "import sys,json
+  local rid; rid="$(mcp_orch work_next "{\"project\":\"$PROJECT\",\"board\":\"$bd\"}" | python3 -c "import sys,json
 try:
  d=json.load(sys.stdin); cs=(d.get('cards',d.get('awaiting',d.get('tasks',[]))) or []) + (d.get('leased',[]) or [])
- print(next((str(c.get('run_id')) for c in cs if c.get('id')=='$cid'), ''))
+ print(next((str(c.get('run_id')) for c in cs if c.get('id')=='$cid' and c.get('board','$bd')=='$bd'), ''))
 except Exception: pass" 2>/dev/null)"
   if [ -z "$rid" ] || [ "$rid" = "None" ]; then _cc_cleanup "$out"; case_fail "work_next 领到租约却没返回 run_id(卡状态:$(mcp_orch work_context "{\"task_id\":\"$cid\",\"board\":\"$bd\"}" | jval "d.get('status','?')"))"; return; fi
   # 模拟手:work_signal 带 run_id，Brain 校验租约后自己收卡（不再等 bridge tick）。
   # ⚠️ 必须显式带 board:work_signal 是 project-scoped,不带 board/project 时 P.resolve 会去问
   # 客户端 roots,而 mcp_call.py 不报 roots → P.resolve 死等 roots/list = "signal hang" 的真根因
   # (真 CC 手报 roots 故不中招;见 report #7)。所有 CC18 调用都带 board,work_signal 也必须带。
-  local sig; sig="$(mcp_orch work_signal "{\"task_id\":\"$cid\",\"run_id\":$rid,\"sig\":\"done\",\"result\":\"e2e CC18 det\",\"summary\":\"deterministic e2e handoff\",\"board\":\"$bd\"}" 2>&1)"
+  local sig; sig="$(mcp_orch work_signal "{\"task_id\":\"$cid\",\"run_id\":\"$rid\",\"sig\":\"done\",\"result\":\"e2e CC18 det\",\"summary\":\"deterministic e2e handoff\",\"board\":\"$bd\"}" 2>&1)"
   local st; st="$(mcp_orch work_context "{\"task_id\":\"$cid\",\"board\":\"$bd\"}" | jval "d.get('status','?')")"
   _cc_cleanup "$out"
   if [ "$st" = "done" ] && printf '%s' "$sig" | grep -q '"terminal"'; then

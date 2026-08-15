@@ -40,8 +40,8 @@ for c in d.get('awaiting',[]):
 " 2>/dev/null)"
 a "拿到了合法 run_id" bash -c "[ -n '$RUN_ID' ]"
 
-echo "▶ R3b —— 用编造的错误 run_id(真 run_id + 1)提交终态,断言被拒"
-BAD_RUN_ID=$((RUN_ID + 1))
+echo "▶ R3b —— 用编造的错误不透明 run_id 提交终态,断言被拒"
+BAD_RUN_ID="stale_${RUN_ID}"
 BAD_RESULT="$(observe_complete "$CHILD" "$BAD_RUN_ID" "$WINNER_RUNNER" "$BOARD" "$R_PROJECT" done)"
 echo "$BAD_RESULT" > "$OUT/r3_bad_signal.json"
 a "★ 错误 run_id 被拒(ok!=true 或 stale=true)" \

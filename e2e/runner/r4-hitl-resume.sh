@@ -58,7 +58,7 @@ REQID="$CHILD:$RUN_ID"
 BLOCK_RESULT="$(mcp_orch work_signal "$(python3 -c "
 import json,sys
 print(json.dumps({
-  'task_id':sys.argv[1],'run_id':int(sys.argv[2]),'sig':'blocked','kind':'permission',
+  'task_id':sys.argv[1],'run_id':sys.argv[2],'sig':'blocked','kind':'permission',
   'question':'是否允许执行这次网络请求?','options':[
     {'optionId':'allow_once','name':'仅本次允许','kind':'allow_once'},
     {'optionId':'reject_once','name':'仅本次拒绝','kind':'reject_once'}],
