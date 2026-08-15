@@ -51,6 +51,29 @@ def render(target: str, release_root: Path, profiles, release_digest: str) -> In
                                  _json({"name": "one-creator", "version": release_digest[7:19],
                                         "description": "OC agent interface"}),
                                  "distribution://plugin"))
+        dist = Path(__file__).resolve().parents[1]
+        command_prefix = "commands" if target == "claude-code" else "oc-commands"
+        for source in sorted((dist / "entrypoints" / "specs").glob("*.md")):
+            files.append(PlannedFile(f"{command_prefix}/{source.name}", source.read_bytes(),
+                                     "distribution://entrypoint"))
+        if target == "claude-code":
+            hook_root = dist / "lifecycle" / "claude_code"
+            for source in sorted(hook_root.rglob("*")):
+                if source.is_file():
+                    rel = source.relative_to(hook_root).as_posix()
+                    files.append(PlannedFile(f"hooks/{rel}", source.read_bytes(),
+                                             "distribution://lifecycle",
+                                             0o755 if source.suffix in (".sh", ".py") else 0o644))
+            hooks = {"hooks": {
+                "SessionStart": [{"hooks": [
+                    {"type": "command", "command": "${CLAUDE_PLUGIN_ROOT}/hooks/session-start.sh"},
+                    {"type": "command", "command": "${CLAUDE_PLUGIN_ROOT}/hooks/squad-restore.sh"}]}],
+                "PreToolUse": [{"matcher": "Agent|Task|Skill|mcp__.*", "hooks": [
+                    {"type": "command", "command": "${CLAUDE_PLUGIN_ROOT}/hooks/squad-gate.sh"}]},
+                    {"matcher": "mcp__.*__work_(next|pending|changes)", "hooks": [
+                    {"type": "command", "command": "${CLAUDE_PLUGIN_ROOT}/hooks/project-gate.sh"}]}]}}
+            files.append(PlannedFile("hooks/hooks.json", _json(hooks),
+                                     "distribution://lifecycle"))
     else:
         files.append(PlannedFile("mcp.json", _json({"mcp_servers": mcp}), "distribution://mcp"))
     merged = {}
@@ -66,7 +89,12 @@ def render(target: str, release_root: Path, profiles, release_digest: str) -> In
     files = tuple(merged[path] for path in sorted(merged))
     degradations = () if target == "claude-code" else (
         {"feature": "commands", "strategy": "instructions"},)
-    return InstallationPlan(target, "user", release_digest,
+    effective_digest = "sha256:" + hashlib.sha256(json.dumps({
+        "input": release_digest, "target": target,
+        "files": [(item.path, hashlib.sha256(item.body).hexdigest()) for item in files],
+        "degradations": degradations,
+    }, sort_keys=True, separators=(",", ":")).encode()).hexdigest()
+    return InstallationPlan(target, "user", effective_digest,
                             tuple(p.ref for p in profiles), files,
                             tuple(server_map[k] for k in sorted(server_map)), degradations)
 

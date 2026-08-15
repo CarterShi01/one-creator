@@ -1,8 +1,8 @@
 {
-  "files": 8,
+  "files": 18,
   "schema": "oc.bundle/2",
   "tar": "codex.tar.gz",
-  "tar_digest": "sha256:b366bbf03945fdbf8ec404deda2fd398de03aa58b2a94d7f65171069c9837a3a",
+  "tar_digest": "sha256:db2f946f08cc68edd6f896f1cfd2c79e5e49d74319c91df9b10ddb5254d7780b",
   "target": "codex",
-  "version": "sha256:43a8870dbee6e641e9e34e157a5e07a518515da733fd54eac5de07b2c6effa3a"
+  "version": "sha256:fb7dc269418b07ec95faef63eeae89b4e57e6d7c49bd75e9c977d723c34b1c29"
 }

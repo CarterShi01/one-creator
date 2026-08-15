@@ -278,8 +278,9 @@ def main():
     #     body, and a hook needs a legal intent plus its CC implementation. A
     #     declaration disagreeing with its body is red.
     _HOOK_INTENTS = {"session-start", "periodic-nudge", "post-turn", "pre-tool"}
-    _cmd_dir = os.path.join(TEAM, "core", "commands")
-    _cc_hooks_dir = os.path.join(TEAM, "materialize", "compile", "cc", "hooks")
+    _repo = os.path.dirname(TEAM)
+    _cmd_dir = os.path.join(_repo, "distribution", "entrypoints", "specs")
+    _cc_hooks_dir = os.path.join(_repo, "distribution", "lifecycle", "claude_code")
     for x in rres.load_resources().get("resources", []):
         k, n = x.get("kind"), x.get("name")
         if k == "command":

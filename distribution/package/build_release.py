@@ -61,7 +61,7 @@ def build(target: str, out: Path, profile_release: Path, mcp_manifest: Path):
     plan = render(target, profile_release, profiles, digest)
     files = {f"payload/{item.path}": item.body for item in plan.files}
     package = {"schema": "oc.distribution-package/2", "target": target,
-               "release_digest": digest, "profiles": list(plan.profiles),
+               "release_digest": plan.release_digest, "profiles": list(plan.profiles),
                "files": [{"path": item.path, "digest": _sha(item.body), "owner": item.owner}
                          for item in plan.files],
                "mcp_servers": [s["ref"] for s in plan.mcp_servers],
@@ -78,7 +78,7 @@ def build(target: str, out: Path, profile_release: Path, mcp_manifest: Path):
             tar.addfile(info,io.BytesIO(body))
     with tar_path.open("wb") as fp:
         with gzip.GzipFile(fileobj=fp, mode="wb", filename="", mtime=0) as gz: gz.write(raw.getvalue())
-    manifest={"schema":"oc.bundle/2","target":target,"version":digest,"files":len(files),
+    manifest={"schema":"oc.bundle/2","target":target,"version":plan.release_digest,"files":len(files),
               "tar":tar_path.name,"tar_digest":_sha(tar_path.read_bytes())}
     (out/f"{target}.manifest.json").write_text(json.dumps(manifest,ensure_ascii=False,indent=2,sort_keys=True)+"\n")
     return manifest

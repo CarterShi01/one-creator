@@ -1,8 +1,8 @@
 {
-  "files": 41,
+  "files": 64,
   "schema": "oc.bundle/2",
   "tar": "claude-code.tar.gz",
-  "tar_digest": "sha256:c4a9570791ebb9bc3eed609e7f27d686e9a16f3ef10fd787306594865816e1cf",
+  "tar_digest": "sha256:c73d4d26970ae984bc55bd7f2fe92776cb4e8a793e8b50fbaccad1727e6a607d",
   "target": "claude-code",
-  "version": "sha256:d94f7aa128f903c7826e337c2830afe22a8c0852347136706f0b59fc90c80616"
+  "version": "sha256:8b31a69742698082247a64025c24488b599af88b1cdfe7248bae35c7a5b9324b"
 }
