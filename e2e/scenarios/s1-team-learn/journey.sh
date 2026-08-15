@@ -39,14 +39,15 @@ if want S1_ENABLE; then
   else rec S1_ENABLE fail "squad 仍全空:$sq" "$s"; fi
 fi
 
-# ── S1_EQUIP_JIT:装备面 hook 半路提醒(先清节流戳,确保本轮必触发)───────────
+# ── S1_EQUIP_JIT(兼容步名):enable 即时生效,不再依赖已退役的自动装备 hook ──────
 if want S1_EQUIP_JIT; then
-  rm -f "${TMPDIR:-/tmp}/.oc-equip-suggest.$(id -u)"
   s="$(act --label S1_EQUIP_JIT --cwd "$DEMO" --session-file "$SF" --model sonnet --max-turns 15 \
       --msg '再帮我看看能不能用 cppcheck 对整个仓库做一次静态检查。')"
-  if grep -q "装备面提醒\|equip.py" "$OUT/steps/S1_EQUIP_JIT.jsonl" 2>/dev/null; then
-    rec S1_EQUIP_JIT pass "equip-suggest hook 半路注入命中" "$s"
-  else rec S1_EQUIP_JIT fail "transcript 未见装备面提醒注入(见 jsonl 原始流)" "$s"; fi
+  sq="$(mcp squad_get "{\"project\":\"$SLUG\"}")"
+  if ! grep -q "装备面提醒\|equip.py" "$OUT/steps/S1_EQUIP_JIT.jsonl" 2>/dev/null \
+    && python3 -c "import json,sys; d=json.load(sys.stdin); e=d.get('enabled',{}); sys.exit(0 if 'build-smoke' in e.get('skills',[]) and 'software-development' in e.get('skills',[]) else 1)" <<<"$sq"; then
+    rec S1_EQUIP_JIT pass "enable 零重启持续生效;无已退役 equip-suggest hook 注入" "$s"
+  else rec S1_EQUIP_JIT fail "enable 状态丢失或仍有旧 equip-suggest hook" "$s"; fi
 fi
 
 # ── S1_DEPOSIT:踩坑记录 ──────────────────────────────────────────────────────
@@ -93,19 +94,19 @@ if want S1_INSTALL; then
   else rec S1_INSTALL fail "profile compiler 报错,见 S1_INSTALL.log"; fi
 fi
 
-# ── S1_VERIFY:能力增强实证(Zone-0,产品咨询面 team_resources,零 LLM)─────────
-# CC/Codex 手 = 全加载+运行期门(enable 即生效,TM15 已证);"角色真变强"的可断言面 =
-# 新 skill 进了本项目的可装候选(任何项目手 /team 咨询都能看到、能 enable)。
+# ── S1_VERIFY:资源与 Profile 绑定分层(Zone-0,零 LLM)──────────────────────
+# /learn 晋级只把经验放入 Team business resource registry。未绑定任何 Role 前,
+# Agent Profile 编译必须成功,但不能把这个资源偷塞给任意 Profile。这正是两层解耦。
 if want S1_VERIFY; then
   if grep -q "^- name: $SKILL_NAME$" "$S1_TEAM/core/catalog.yaml" && \
      python3 - "$JC_SANDBOX_ROOT/generated/catalog.json" "$SKILL_NAME" <<'PY'
 import json,sys
 c=json.load(open(sys.argv[1],encoding="utf-8")); skill=sys.argv[2]
-raise SystemExit(0 if any(r.get("source_name")==skill for p in c["profiles"] for r in p["requirements"]["skills"]) else 1)
+raise SystemExit(0 if not any(r.get("source_name")==skill for p in c["profiles"] for r in p["requirements"]["skills"]) else 1)
 PY
   then
-    rec S1_VERIFY pass "资源声明进入 business AgentProfile requirement，传播编译链闭合"
-  else rec S1_VERIFY fail "catalog→profile compile 链未闭合"; fi
+    rec S1_VERIFY pass "未绑定 skill 留在 Team registry;编译成功且未泄漏到 Agent Profile"
+  else rec S1_VERIFY fail "Team resource 与 Agent Profile 绑定分层异常"; fi
 fi
 
 # ── S1_CLEANUP:只回收脑侧测试状态；文件产物随沙箱精确销毁 ─────────────────

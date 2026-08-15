@@ -22,6 +22,7 @@ REPO="${OC_E2E_LIVE_HOME:-/home/claude-user/workspace/one-creator}"
 source "$HERE/lib/preflight.sh"
 
 ONLY=""; SKIP=""; DO_JUDGE=1; LIST=0; L2_LOCAL=0; HEAVY_SONNET=0; BATCH_ARG=""
+LIGHT_MODEL="${OC_LIGHT_MODEL:-${E2E_CC_MODEL:-haiku}}"
 # 需判断力/模拟人的场景:--heavy-sonnet 下这些用 sonnet(haiku 判断力不足会大面积假阳),其余保持 haiku 省钱。
 # s3/s8 的确定性 producer/HITL 段不依赖模型判断，不在此列。
 HEAVY="${OC_E2E_HEAVY:-s1,s2,s7}"
@@ -72,13 +73,13 @@ preflight_probe
 preflight_print
 [ "$L2_LOCAL" = 1 ] && echo "  (--l2-local:s0 走本机安装,不需远程 L2)"
 echo "  judge:$([ "$DO_JUDGE" = 1 ] && echo "开(独立 $PF_JUDGE_MODEL@8317)" || echo 关)"
-echo "  actor 模型:$([ "$HEAVY_SONNET" = 1 ] && echo "轻场景 haiku · 判断力场景($HEAVY)sonnet" || echo "haiku(全,最省)")"
+echo "  actor 模型:$([ "$HEAVY_SONNET" = 1 ] && echo "轻场景 $LIGHT_MODEL · 判断力场景($HEAVY)sonnet" || echo "$LIGHT_MODEL(全)")"
 echo
 
 echo "── 执行计划 ──"
 for s in $(selected); do
   miss="$(missing_deps "$s")"
-  mdl=haiku; { [ "$HEAVY_SONNET" = 1 ] && in_csv "$HEAVY" "$s"; } && mdl=sonnet
+  mdl="$LIGHT_MODEL"; { [ "$HEAVY_SONNET" = 1 ] && in_csv "$HEAVY" "$s"; } && mdl=sonnet
   printf "  %-3s %-32s %s\n" "$s" "${NOTE[$s]}" \
     "$([ -z "$miss" ] && echo "▶ 跑 [$mdl]" || echo "⏭ skip(缺:$miss)")"
 done
@@ -92,7 +93,7 @@ mkdir -p "$BATCH_DIR"
 [ -n "$BATCH_ARG" ] && echo "(复用已有批次 $BATCH:选中场景清旧结果重跑)"
 echo "批次:$BATCH  →  $BATCH_DIR"
 export OC_JUDGE_MODEL="$PF_JUDGE_MODEL"
-export E2E_CC_MODEL="${E2E_CC_MODEL:-haiku}"   # 直接 claude -p 步(消费类)默认 haiku;act 步模型由下方 per-scen 定
+export E2E_CC_MODEL="${E2E_CC_MODEL:-$LIGHT_MODEL}" # 直接 claude -p 步与 act 共用已验证的轻量模型
 [ "$L2_LOCAL" = 1 ] && export OC_S0_HOST=local
 
 write_meta() { # <scen> <status> <reason>
@@ -115,7 +116,7 @@ for s in $(selected); do
   # 模型:--heavy-sonnet 下判断力场景用 sonnet,其余 haiku(用户决策 2026-07-15)
   if [ "$HEAVY_SONNET" = 1 ] && in_csv "$HEAVY" "$s"; then
     export OC_E2E_FORCE_MODEL="${OC_HEAVY_MODEL:-claude-sonnet-4-6}"; mdl="sonnet(重判断)"
-  else export OC_E2E_FORCE_MODEL=haiku; mdl=haiku; fi
+  else export OC_E2E_FORCE_MODEL="$LIGHT_MODEL"; mdl="$LIGHT_MODEL"; fi
   echo "▶  $s ${NOTE[$s]} … [$mdl]"
   rm -rf "$BATCH_DIR/$s"   # 清旧结果,避免 rec 追加污染(复跑/重跑安全)
   write_meta "$s" ran ""
