@@ -5,10 +5,25 @@ status: approved
 owner: architect
 summary: "按清洁基线、DomainSurface、Brain SurfaceRegistry、Agent Profile、Distribution、双 Hand 切换和兼容层退役八个 Wave 实施顶层重构，并为每一步规定离线、契约、安装、部署、CC/Hermes E2E 与回滚门。"
 design_refs: ["top-level-module-architecture", "agent-interface-compilation", "verification-plane", "install-architecture"]
-last_reconciled: "2026-08-15"
+last_reconciled: "2026-08-16"
 ---
 
 # OC Agent 接口编译架构全局实施计划
+
+## 执行状态（2026-08-16）
+
+Wave 0–7 的代码迁移、兼容层删除、核心机部署、三目标原生安装、事务回滚与无模型 live gate 已执行。
+当前唯一未满足的是 §14.4 第 1/7 条中的真实模型调用门，因此本计划尚不能标为 fully closed：
+
+- 最新 deployed/source/master SHA 在每轮部署收据中保持一致；
+- `agent-interface-gate live` 21/21 通过，线上 Manifest 为 125 tools / 22 resource templates；
+- Claude Code package、Codex local marketplace、Hermes native profile 的 install/no-op/rollback 通过；
+- Mode B、Panorama、Runner 的确定性与 Codex 真 Agent 路径已通过；
+- Claude 官方 OAuth 已过期且无法 refresh；本机 router 的 Tencent provider 返回 `403004`（欠费且服务隔离），
+  Anthropic provider 返回余额不足，OpenAI provider key 无效；严格 CC/Hermes 门保持失败，未降级为 skip/pass。
+
+真实 provider 恢复后只需按 §14.2 重跑 hand/release、Mode B S0、Hermes F3 与 Runner full；在这些 required
+case 0 fail、0 skip 之前，不得把外部阻塞写成架构发布完成。
 
 ## 0. 结论：现在能开始什么，不能开始什么
 

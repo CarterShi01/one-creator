@@ -5,7 +5,7 @@ status: current
 summary: "已实施的 Agent 接口编译架构：Domain 语义面、Brain MCP 机器面、Agent Profile 身份面与 Distribution 安装面，以及安装事务、验证门和迁移证据。"
 canon: agent-interface-compilation
 adrs: ["0117", "0115", "0113", "0112", "0110", "0103", "0101", "0099", "0055", "0036", "0034"]
-last_reconciled: "2026-08-15"
+last_reconciled: "2026-08-16"
 ---
 
 # OC Agent 接口编译架构
@@ -45,7 +45,7 @@ Distribution: resolve → validate → render → package → publish → apply/
 禁止再出现第三次“隐式合并”：Domain 不登记到 Team 才能成为 MCP，Brain 不读取 Team profile 来决定
 注册什么，Distribution 不深读 Team/Domain/Brain 源码来临时补齐事实。
 
-本章拥有这四个模块之间的**现行边界与公共协议**。Wave 0–6 已于 2026-08-15 实施；第 2 节保留的是
+本章拥有这四个模块之间的**现行边界与公共协议**。Wave 0–7 的代码迁移已于 2026-08-16 实施；第 2 节保留的是
 迁移前 master `ae8d8965` 的审计快照，第 12–13 节保留迁移计划和映射用于追溯，不代表当前路径。
 其他章节若仍描述 Team materialize、Domain capability v1、命令属于 Team 或 Distribution 深读源码，
 均是迁移前历史，以本章和 `top-level-module-architecture.md` 为准。

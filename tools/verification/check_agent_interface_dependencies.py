@@ -67,6 +67,11 @@ def main() -> int:
             [REPO / "distribution" / "lifecycle"], {
                 "runtime invokes source compiler": re.compile(
                     r"(?:agent-profile|domain|brain-mcp|distribution)/(?:ops|package|surface_compile)/")}),
+        "Temporary rollout flags are retired": text_refs(
+            [REPO / "domain", REPO / "brain-mcp", REPO / "agent-profile",
+             REPO / "distribution", REPO / "team"], {
+                "retired rollout flag": re.compile(
+                    r"OC_(?:DOMAIN_SURFACE_MODE|BRAIN_REGISTRY_MODE|DISTRIBUTION_ENGINE)\b")}),
     }
     failed = False
     for label, leaks in rules.items():

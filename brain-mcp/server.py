@@ -121,16 +121,12 @@ _surface = SURFACE.surface_for(_principal, _role)
 _is_cockpit = SURFACE.is_cockpit(_principal, _role)
 _per = "orchestrator" if _is_cockpit else "hand"   # 能力模块内部仍按此分支(如 recall_board persona-aware)
 
-# Additive compatibility seam: every existing register(mcp) declaration records
-# one typed registry entry and projects it to the same FastMCP instance. Legacy
-# is the emergency rollback; primary turns any registry/wire drift into a startup
-# failure instead of serving an undocumented API.
-_registry_mode = os.environ.get("OC_BRAIN_REGISTRY_MODE", "primary").strip().lower()
-if _registry_mode not in {"legacy", "shadow", "primary"}:
-    raise RuntimeError("OC_BRAIN_REGISTRY_MODE must be legacy|shadow|primary")
+# Every register(mcp) declaration records one typed registry entry and projects it
+# to the same FastMCP instance.  Wave 7 retired the legacy/shadow rollout paths:
+# Registry is now the only runtime composition route, and any registry/wire drift
+# blocks startup instead of serving an undocumented API.
 _surface_registry = SURFACE_REGISTRY.SurfaceRegistry(principal=_principal, role=_role)
-if _registry_mode != "legacy":
-    mcp = SURFACE_REGISTRY.RegistryMCP(mcp, _surface_registry)
+mcp = SURFACE_REGISTRY.RegistryMCP(mcp, _surface_registry)
 
 
 def _register_mcp_resources(api_module, label, **kwargs):
@@ -274,15 +270,8 @@ if PERSONA.USER_INTENTS & _surface:
 if PERSONA.HAND_INTENTS & _surface:
     hands_api.register(mcp, io=_io, persona=_per, tools=PERSONA.HAND_INTENTS & _surface)
 
-if _registry_mode != "legacy":
-    try:
-        _surface_registry.validate(expected_tools=_surface)
-    except ValueError as error:
-        if _registry_mode == "primary":
-            raise
-        print("[brain-mcp] ⚠ SurfaceRegistry shadow mismatch: %s" % error,
-              file=sys.stderr, flush=True)
-    SURFACE_MANIFEST_ROUTES.register(mcp, _surface_registry)
+_surface_registry.validate(expected_tools=_surface)
+SURFACE_MANIFEST_ROUTES.register(mcp, _surface_registry)
 
 
 if __name__ == "__main__":

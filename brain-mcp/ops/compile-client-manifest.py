@@ -21,7 +21,6 @@ import _paths  # noqa: E402,F401
 
 
 def render() -> str:
-    os.environ["OC_BRAIN_REGISTRY_MODE"] = "primary"
     os.environ.setdefault("OC_MCP_TRANSPORT", "stdio")
     import server  # noqa: E402
     from surface_client_manifest import build_client_manifest  # noqa: E402
