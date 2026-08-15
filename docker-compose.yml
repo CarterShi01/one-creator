@@ -537,6 +537,7 @@ services:
       - ./project-intent:/one-creator/project-intent:ro # 仅协议/推理代码；不挂未实现的 store
       - ./domain:/one-creator/domain:ro           # ProjectIntentManager 共享内核依赖
       - ./capability:/one-creator/capability
+      - ./distribution:/one-creator/distribution:ro # HTTP bundle route 只读发布物/客户端
       - ./docs:/one-creator/docs:ro               # 本仓 repo://one-creator/docs/** 只读
       - ${HANDS_WORKSPACE:-../../oc-hands-workspace}:/workspace:ro # ContextReader 只读项目正文
       - ${OC_NOTEBOOK_DIR:-../oc-notebook-vault}:/notebook
@@ -600,6 +601,7 @@ services:
       - ./project-intent:/one-creator/project-intent:ro
       - ./domain:/one-creator/domain:ro
       - ./capability:/one-creator/capability
+      - ./distribution:/one-creator/distribution:ro # 与 orchestrator 共用 bundle route 契约
       - ./docs:/one-creator/docs:ro
       - ${HANDS_WORKSPACE:-../../oc-hands-workspace}:/workspace:ro # 公网 Bot 无项目写权
       - ${OC_NOTEBOOK_DIR:-../oc-notebook-vault}:/notebook

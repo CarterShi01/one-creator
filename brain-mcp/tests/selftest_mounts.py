@@ -196,7 +196,10 @@ def main():
 
     for svc in SERVICES + ("hermes-agent",):
         mounts = service_mounts(svc, doc)
-        required = (("context", "workitem", "project-intent", "domain", "docs")
+        # Top-level context/ retired in ADR 0115.  Host context protocols now
+        # live with their owning domains, so keeping it here would turn a
+        # deleted compatibility directory into a required runtime contract.
+        required = (("workitem", "project-intent", "domain", "docs")
                     if svc in SERVICES else ("workitem", "project-intent", "domain"))
         check(f"[{svc}] required contracts 只读挂载",
               all(name in mounts and mounts[name]["ro"] for name in required),

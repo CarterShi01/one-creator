@@ -3,6 +3,7 @@
 
     python3 domain/ops/run-domain-validate.py            # every domain
     python3 domain/ops/run-domain-validate.py workitem   # just one
+    python3 domain/ops/run-domain-validate.py --live     # validate configured authority
     python3 domain/ops/run-domain-validate.py --list     # list, don't run
 
 `ops.validate` in `*/domain.yaml` had no executor: it fed the agent-facing
@@ -47,19 +48,19 @@ def domains():
 def main(argv):
     only = [a for a in argv if not a.startswith("-")]
     listing = "--list" in argv
+    live = "--live" in argv
     failures = []
     total = 0
 
     with ExitStack() as stack:
         child_env = os.environ.copy()
-        if (not listing and not child_env.get("OC_STORAGE_ROOT") and
-                not child_env.get("OC_OBJECT_DB_PATH")):
+        if not listing and not live and not child_env.get("OC_OBJECT_DB_PATH"):
             isolated = stack.enter_context(
                 tempfile.TemporaryDirectory(prefix="oc-domain-validate-"))
             child_env["OC_OBJECT_DB_PATH"] = os.path.join(isolated, "oc.db")
             child_env["OC_DOMAIN_VALIDATION_ISOLATED"] = "1"
             print("validation storage: isolated ephemeral Object DB "
-                  "(set OC_STORAGE_ROOT to validate a live authority)\n")
+                  "(pass --live to validate the configured authority)\n")
 
         for name, commands in domains():
             if only and name not in only:
