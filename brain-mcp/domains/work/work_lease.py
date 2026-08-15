@@ -139,10 +139,11 @@ def split_and_acquire(board, cards, holder=None):
                     if row is None:
                         # bridge 退役后，work_next **就是**权威 claim 的入口。旧实现仍沿用
                         # “呈现层租约”写法把 run_id 存成 NULL，结果响应里也只能给 None；
-                        # MCP 的 work_signal(run_id:int) 因而根本无法被合法调用。
-                        # run token 只需在同一卡的相邻租约间不同；63 bit 保持在常见有符号
-                        # 整数范围内，也与公开 MCP schema 的 int 契约一致。
-                        run_id = secrets.randbits(63) or 1
+                        # MCP 的 work_signal 因而根本无法被合法调用。
+                        # run token 是不透明标识，不是可计算的数。SQLite 本来就用
+                        # TEXT 存它，Hand/MCP wire 也一律用带前缀的字符串，避免
+                        # JSON/JavaScript 把过去的 63-bit number 舍入后回传成另一次 run。
+                        run_id = "run_" + secrets.token_hex(16)
                         conn.execute(
                             "INSERT INTO work_lease(owner_ref,board,card_id,holder,run_id,"
                             "acquired_at,expires_at) VALUES (?,?,?,?,?,?,?)",
@@ -157,7 +158,7 @@ def split_and_acquire(board, cards, holder=None):
                             "UPDATE work_lease SET acquired_at=?, expires_at=?"
                             " WHERE owner_ref=? AND board=? AND card_id=?",
                             (now, now + TTL, _owner_ref(), board_key, tid))
-                        card["run_id"] = row["run_id"]
+                        card["run_id"] = str(row["run_id"])
                         fresh.append(card)
                     else:
                         leased.append({**card, "leased_ago_s": int(now - row["acquired_at"])})

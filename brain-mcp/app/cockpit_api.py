@@ -95,7 +95,7 @@ def register(mcp, *, io, persona=None, tools=None):
 
     @expose("kanban_complete")
     async def kanban_complete(task_id: str, result: str, summary: str | None = None,
-                              expected_run_id: int | None = None,
+                              expected_run_id: str | None = None,
                               project: str | None = None, board: str | None = None,
                               ctx: Context | None = None) -> dict:
         """(座舱手动)Finish a card (->done) and record the result. Pass expected_run_id so a superseded
@@ -109,7 +109,7 @@ def register(mcp, *, io, persona=None, tools=None):
                         expected_run_id=expected_run_id, board=sc["board"])
 
     @expose("kanban_block")
-    async def kanban_block(task_id: str, reason: str, expected_run_id: int | None = None,
+    async def kanban_block(task_id: str, reason: str, expected_run_id: str | None = None,
                            project: str | None = None,
                            board: str | None = None, ctx: Context | None = None) -> dict:
         """(座舱手动)Block a card (->blocked) at a 人工评审 / 不可逆动作 / 不确定。Pass expected_run_id so a
@@ -168,7 +168,7 @@ def register(mcp, *, io, persona=None, tools=None):
     # 与 claim/sweep/改依赖边的区别很清楚:那三件 0083 是**逐条判过不放行**的,这三件不是。
     @expose("kanban_unblock")
     async def kanban_unblock(task_id: str, reason: str | None = None,
-                             expected_run_id: int | None = None,
+                             expected_run_id: str | None = None,
                              project: str | None = None, board: str | None = None,
                              ctx: Context | None = None) -> dict:
         """(座舱/Bot)Release a blocked card so its DAG can move again。
@@ -185,7 +185,7 @@ def register(mcp, *, io, persona=None, tools=None):
 
     @expose("kanban_reassign")
     async def kanban_reassign(task_id: str, assignee: str,
-                              expected_run_id: int | None = None,
+                              expected_run_id: str | None = None,
                               project: str | None = None, board: str | None = None,
                               ctx: Context | None = None) -> dict:
         """(座舱/Bot)Hand a card to a different role/hand。

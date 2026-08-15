@@ -546,7 +546,9 @@ services:
       - ./docs:/one-creator/docs:ro               # 本仓 repo://one-creator/docs/** 只读
       - ${HANDS_WORKSPACE:-../../oc-hands-workspace}:/workspace:ro # ContextReader 只读项目正文
       - ${OC_NOTEBOOK_DIR:-../oc-notebook-vault}:/notebook
-      - hermes-agent-src:/opt/hermes
+      # 不挂 hermes-agent-src:/opt/hermes：Brain 使用镜像内经测试的 venv/
+      # Hermes adapter。named volume 只供 Provider/WebUI 共享源码，且不会随
+      # image rebuild 刷新；挂进 Brain 会把 Dockerfile 的 MCP pin 覆盖回旧版。
     ports:
       # ★ 只发布在 Ubuntu Tailscale IP(零公网面);未设 OC_TS_IP → 退回 127.0.0.1(不外露)。
       - "${OC_TS_IP:-127.0.0.1}:8932:8932"
@@ -611,7 +613,8 @@ services:
       - ./docs:/one-creator/docs:ro
       - ${HANDS_WORKSPACE:-../../oc-hands-workspace}:/workspace:ro # 公网 Bot 无项目写权
       - ${OC_NOTEBOOK_DIR:-../oc-notebook-vault}:/notebook
-      - hermes-agent-src:/opt/hermes
+      # 与 orchestrator 同一运行时边界：使用 image 内 venv，不被陈旧
+      # hermes-agent-src named volume 覆盖。
     ports:
       - "${OC_TS_IP:-127.0.0.1}:8933:8933"
     depends_on:

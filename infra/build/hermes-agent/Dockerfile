@@ -75,4 +75,14 @@ RUN uv pip install --python /opt/hermes/.venv/bin/python --no-cache lark-oapi
 #   云 ASR(stage②)的 key 走运行时 OC_TRANSCRIBE_CMD/transcribe.sh(创始人配),不入镜像。
 RUN uv pip install --python /opt/hermes/.venv/bin/python --no-cache trafilatura yt-dlp
 
+# Brain MCP shares Hermes' Python environment, but its protocol and validation
+# dependencies are our direct runtime contract (brain-mcp/requirements.txt).
+# The upstream base currently carries an older MCP 1.x; pin the tested 1.x
+# window in the OC overlay so a rebuild cannot silently run below our declared
+# schema behavior or jump to the incompatible 2.x API.
+RUN uv pip install --python /opt/hermes/.venv/bin/python --no-cache \
+    'mcp>=1.28,<2' 'jsonschema>=4' \
+    && /opt/hermes/.venv/bin/python -c \
+       'import importlib.metadata as m; print("mcp=" + m.version("mcp"))'
+
 # ENTRYPOINT/CMD (s6 /init) inherited from base — do not override.

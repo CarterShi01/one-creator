@@ -312,7 +312,7 @@ def register(mcp, *, io, persona=None):
                 "detail": type(error).__name__}
 
     @mcp.tool()
-    async def work_signal(task_id: str, run_id: int, sig: str, result: str | None = None,
+    async def work_signal(task_id: str, run_id: str, sig: str, result: str | None = None,
                           summary: str | None = None, reason: str | None = None,
                           question: str | None = None, options: list | None = None,
                           kind: str | None = None, source: str | None = None,
@@ -433,7 +433,7 @@ def register(mcp, *, io, persona=None):
                                          project=project, board=board, ctx=ctx)
 
     @mcp.tool()
-    async def work_alive(task_id: str, run_id: int, project: str | None = None,
+    async def work_alive(task_id: str, run_id: str, project: str | None = None,
                          board: str | None = None, ctx: Context | None = None) -> dict:
         """作为干活的手,轮询你的 run 是否还活着 —— cancel 通道的手侧半边(ADR 0010)。在内环
         检查点调;alive=False ⇒ 你的 run 被取代(取消/重拆)⇒ 停手(再 work_signal 也会被弹回)。"""
@@ -443,7 +443,7 @@ def register(mcp, *, io, persona=None):
         return await io(K.check_run, task_id, run_id, board=sc["board"])
 
     @mcp.tool()
-    async def work_renew(task_id: str, run_id: int, runner_id: str | None = None,
+    async def work_renew(task_id: str, run_id: str, runner_id: str | None = None,
                          project: str | None = None,
                          board: str | None = None, ctx: Context | None = None) -> dict:
         """续租一个仍在执行的自动 run。
@@ -466,7 +466,7 @@ def register(mcp, *, io, persona=None):
 
     @mcp.tool()
     async def work_execution_checkpoint(
-            execution_id: str, task_id: str, run_id: int, runner_id: str,
+            execution_id: str, task_id: str, run_id: str, runner_id: str,
             driver: str, executor: str, state: str,
             external_handle: dict | None = None, cursor: str | None = None,
             pending_request_id: str | None = None,
@@ -653,7 +653,7 @@ def register(mcp, *, io, persona=None):
     @mcp.tool()
     async def work_report(card: str, kind: str, need: str | None = None, crosses: str | None = None,
                           suggest_role: str | None = None, target_project: str | None = None,
-                          body: str | None = None, by: str = "claude-code", run_id: int | None = None,
+                          body: str | None = None, by: str = "claude-code", run_id: str | None = None,
                           project: str | None = None, board: str | None = None,
                           ctx: Context | None = None) -> dict:
         """内环 OUTBOX 上报(ADR 0008 表 A)。你在做一张卡(内环),只写"关于这张卡自己的事实";

@@ -110,7 +110,7 @@
       "server": "mcp-server://team/trivy"
     }
   ],
-  "content_digest": "sha256:3def93b0e3feebe76714f6b246b9160ef2ef3d928c8690a4b53fb4467753355c",
+  "content_digest": "sha256:27b08c5735793deb621b88dea2c673e67296a292307f7fbcb4b63e19f531f8e7",
   "operations": [
     {
       "approval": "runtime-policy",
@@ -1790,7 +1790,7 @@
           "expected_run_id": {
             "anyOf": [
               {
-                "type": "integer"
+                "type": "string"
               },
               {
                 "type": "null"
@@ -1827,7 +1827,7 @@
         "title": "kanban_blockArguments",
         "type": "object"
       },
-      "input_schema_digest": "sha256:4e05f840ca1813a7d4c3618fb9d4f755e298961399442d1617e9c426ed4b8e80",
+      "input_schema_digest": "sha256:932b6fdf6d44cc1c902407a5c413d59e6a35a52917bd6a94bfb958cca54d709f",
       "primitive": "tool",
       "ref": "application://cockpit/operation/kanban-block",
       "result_schema": {},
@@ -1963,7 +1963,7 @@
           "expected_run_id": {
             "anyOf": [
               {
-                "type": "integer"
+                "type": "string"
               },
               {
                 "type": "null"
@@ -2012,7 +2012,7 @@
         "title": "kanban_completeArguments",
         "type": "object"
       },
-      "input_schema_digest": "sha256:dca137827b42f971f2f11afbda2a892f4f6cedda39afd978f4c5b11192bd2778",
+      "input_schema_digest": "sha256:3b2f1093afe5a4f42c27e00eaa437d2a930b5d4c023996987977c746d4384af9",
       "primitive": "tool",
       "ref": "application://cockpit/operation/kanban-complete",
       "result_schema": {},
@@ -2044,7 +2044,7 @@
           "expected_run_id": {
             "anyOf": [
               {
-                "type": "integer"
+                "type": "string"
               },
               {
                 "type": "null"
@@ -2077,7 +2077,7 @@
         "title": "kanban_reassignArguments",
         "type": "object"
       },
-      "input_schema_digest": "sha256:aad05dedae5883e4188c7f8c57ae21a612ef94f45bbcda400ba8d98e8ba83b37",
+      "input_schema_digest": "sha256:99fbbb7480acc629be5083b23f605dc9a043d7e8efbd838e1577b2b805685170",
       "primitive": "tool",
       "ref": "application://cockpit/operation/kanban-reassign",
       "result_schema": {},
@@ -2158,7 +2158,7 @@
           "expected_run_id": {
             "anyOf": [
               {
-                "type": "integer"
+                "type": "string"
               },
               {
                 "type": "null"
@@ -2202,7 +2202,7 @@
         "title": "kanban_unblockArguments",
         "type": "object"
       },
-      "input_schema_digest": "sha256:f5c00494dd8965b3bc20bb37ce2382af2fb2c5d271de3f5042787b393c1a52c7",
+      "input_schema_digest": "sha256:5f7db0ac36cc1bb60ad0bd57a19e7f8c4ae815d6d250afbbede06b4fa15c3c6b",
       "primitive": "tool",
       "ref": "application://cockpit/operation/kanban-unblock",
       "result_schema": {},
@@ -5466,7 +5466,7 @@
           },
           "run_id": {
             "title": "Run Id",
-            "type": "integer"
+            "type": "string"
           },
           "task_id": {
             "title": "Task Id",
@@ -5480,7 +5480,7 @@
         "title": "work_aliveArguments",
         "type": "object"
       },
-      "input_schema_digest": "sha256:c2c4526ea78088a3b06b968aa7e5861db5d9193e28c750141764ee2a8540da94",
+      "input_schema_digest": "sha256:ccefdf3acaf98d644bfc6cb6ce85325e37657612dce5770ce3004460a7eec3a8",
       "primitive": "tool",
       "ref": "application://work/operation/work-alive",
       "result_schema": {},
@@ -5696,7 +5696,7 @@
           },
           "run_id": {
             "title": "Run Id",
-            "type": "integer"
+            "type": "string"
           },
           "runner_id": {
             "title": "Runner Id",
@@ -5723,7 +5723,7 @@
         "title": "work_execution_checkpointArguments",
         "type": "object"
       },
-      "input_schema_digest": "sha256:7575ad12b4533e48531a3b32cbca5957294ed3e2f125c3c3a8db056d5d2af6d3",
+      "input_schema_digest": "sha256:100d7633ed7d5879533ea6ad67739ce1a6c684959d402fa4fb40f94b1c104a8d",
       "primitive": "tool",
       "ref": "application://work/operation/work-execution-checkpoint",
       "result_schema": {},
@@ -6013,7 +6013,7 @@
           },
           "run_id": {
             "title": "Run Id",
-            "type": "integer"
+            "type": "string"
           },
           "runner_id": {
             "anyOf": [
@@ -6039,7 +6039,7 @@
         "title": "work_renewArguments",
         "type": "object"
       },
-      "input_schema_digest": "sha256:a6a32753e7df5c2b9bcdad268df59ca4187aa628c216533167f6d643d8ef21cb",
+      "input_schema_digest": "sha256:6493680713c671db6341c681b4f36eae732a036ee521e77efeee69210e81807b",
       "primitive": "tool",
       "ref": "application://work/operation/work-renew",
       "result_schema": {},
@@ -6128,7 +6128,7 @@
           "run_id": {
             "anyOf": [
               {
-                "type": "integer"
+                "type": "string"
               },
               {
                 "type": "null"
@@ -6169,7 +6169,7 @@
         "title": "work_reportArguments",
         "type": "object"
       },
-      "input_schema_digest": "sha256:73eca0bc80c74f6dccf1cd8ef8de0cda2a1ef7804427eae1be5c67085e77b9ba",
+      "input_schema_digest": "sha256:005125c7d5cd0cc01e7527e160fcb2fd8563342f6c9de0c0d6b263d1230a812f",
       "primitive": "tool",
       "ref": "application://work/operation/work-report",
       "result_schema": {},
@@ -6494,7 +6494,7 @@
           },
           "run_id": {
             "title": "Run Id",
-            "type": "integer"
+            "type": "string"
           },
           "runner_id": {
             "anyOf": [
@@ -6562,7 +6562,7 @@
         "title": "work_signalArguments",
         "type": "object"
       },
-      "input_schema_digest": "sha256:dac02b1278e1d940e1506e3a8002abd519106e971c40a6dbaf736133f9d3d3a6",
+      "input_schema_digest": "sha256:8c0cb340d76f8594b5b3f353a57adac9408872137b4ccba16cade21cdd3eaeb6",
       "primitive": "tool",
       "ref": "application://work/operation/work-signal",
       "result_schema": {},

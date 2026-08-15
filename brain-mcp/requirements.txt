@@ -1,11 +1,10 @@
 # brain-mcp 协议层依赖契约(MCP SDK)
 #
-# ⚠️ 这是【声明】,不是【安装清单】。
-# brain-mcp 跑在 hermes-agent 容器里,和 Hermes **共用** /opt/hermes/.venv,`mcp` 由 Hermes
-# base 镜像带入(infra/build/hermes-agent/Dockerfile 从不装它)。在这里硬装一个版本会顶掉
-# Hermes 自己的依赖解析、可能反过来搞坏 Hermes —— 那违背 glue-only。所以本文件只声明
-# 「我们测过的范围」,由 tests/selftest_mcp_contract.py 在**真实运行环境**里断言,漂了即硬红。
-# 这与 ADR 0033 对 Hermes 的做法同构:不控制上游版本,但让漂移当场可见,而不是留到运行时。
+# 这是 Brain 运行时的直接依赖契约。brain-mcp 与 Hermes 共用
+# `/opt/hermes/.venv`；`infra/build/hermes-agent/Dockerfile` 在 OC overlay 里安装这个
+# 经测试的版本窗口，`tests/selftest_mcp_contract.py` 再对真实容器做运行时
+# 断言。这样既不依赖上游镜像“碰巧带了什么”，也不允许单独升到
+# 不兼容的 MCP 2.x。
 #
 # 为什么必须钉 <2(2026-08-02 查证):
 #   · mcp 2.0.0 于 **2026-07-28** 发布 —— 与 MCP 规范 2026-07-28 同日,官方描述为

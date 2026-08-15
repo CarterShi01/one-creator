@@ -166,8 +166,9 @@ async def main():
     check("[①] ★ 手 A 取到 ready 的父卡", parent in ids_a, ids_a)
     run_a = next((c.get("run_id") for c in out_a.get("awaiting") or []
                   if c.get("id") == parent), None)
-    check("[①] ★ work_next 同次领取就返回可用于 work_signal 的非空整数 run_id",
-          isinstance(run_a, int) and run_a > 0, run_a)
+    check("[①] ★ work_next 同次领取就返回可无损回传的字符串 run_id",
+          isinstance(run_a, str) and run_a.startswith("run_") and len(run_a) == 36,
+          run_a)
     check("[①] ★ 依赖未满足的子卡**不进**队列(DAG 真的在挡)", child not in ids_a, ids_a)
 
     # -- 2. concurrency: hand B picks up at the same time, the same card is never dispatched twice --------------------------
