@@ -1,7 +1,7 @@
 {
   "counts": {
     "axis": 6,
-    "canon": 43,
+    "canon": 45,
     "citizen": 10,
     "concept": 24,
     "meta-role": 7,
@@ -743,6 +743,14 @@
       "title": "行动面 — 双向上下文编译器的输入端:主动 Action × Hermes Gateway 运行时 × Notebook 四接点"
     },
     {
+      "id": "canon.agent-interface-compilation",
+      "kind": "canon",
+      "source_ref": "docs/design/agent-interface-compilation.md",
+      "status": "current",
+      "summary": "以稳定逻辑引用和两份发布制品为中心，联合设计 Domain 语义面、Brain MCP 机器面、Agent Profile 身份面与 Distribution 安装面；给出现状审计、协议、目录、阶段、校验、迁移顺序和端到端例子。",
+      "title": "OC Agent 接口编译架构 — Domain / Brain MCP / Agent Profile / Distribution 联合详细设计"
+    },
+    {
       "id": "canon.agent-relay",
       "kind": "canon",
       "source_ref": "docs/design/agent-relay.md",
@@ -795,8 +803,8 @@
       "kind": "canon",
       "source_ref": "docs/design/citizen-object-model.md",
       "status": "current",
-      "summary": "一级公民从『YAML manifest 描述散在别处的实现』收成『一个类同时承载数据形状与操作面』:core/ 只剩人手写声明数据、model.py 是数据接口(取代 api.py 与 core/*.schema.json)、manager.py 是操作接口(取代 domain.yaml 与 brain-mcp 里的 tool/resource 定义);三种方法 kind(@read/@write/@compile)反射成 MCP 面,四层披露是同一个类的四种投影深度;类型注解 area: Area 直接变成 schema enum,founder_only 字段根本不生成参数;声明层零新依赖(stdlib+PyYAML),写路径机械件一律复用。goal 为打样样本;2026-08-11 七个公民全部迁完(G0-G8),workitem 的直写路径清零",
-      "title": "一级公民对象模型 — model.py 数据接口 · manager.py 操作接口 · MCP 面全反射派生"
+      "summary": "一级公民以 model.py 定义事实、manager.py 定义操作、可选 context.py 定义宿主上下文协议；MCP Tool/Resource/schema 与 Capability Catalog 从这些 owner 声明反射。Context 自身不再是一级公民。",
+      "title": "一级公民对象模型 — Model、Manager、Context 与反射"
     },
     {
       "id": "canon.cockpit-bot",
@@ -827,32 +835,32 @@
       "kind": "canon",
       "source_ref": "docs/design/context-plane.md",
       "status": "current",
-      "summary": "Context 的本体是 WorkItem 从开到关的生命周期;A2A 管 agent 间传递,MCP 管跨边界读,Execution 管 Backlog Card/DAG 与 run,Storage 托管单期 work.unit 与长期 Memory。",
-      "title": "Context — 一个 WorkItem 的生命周期 · 溢出即写下来 · 关单即汇总留长期;传归 A2A、读归 MCP"
+      "summary": "Context Plane 由宿主 ContextProtocol、按需 owner Resources 和 application SessionEnvelope 组成；WorkItem 生命周期负责单期沉淀，Memory 等 owner 负责长期沉淀，A2A 负责协作传递。",
+      "title": "Context Plane — 宿主协议、按需 Resources 与 SessionEnvelope"
     },
     {
       "id": "canon.context-interface",
       "kind": "canon",
       "source_ref": "docs/design/context-interface.md",
-      "status": "draft",
-      "summary": "Context 只保留域内协议、owner ContextConfig 与 application ContextPack 编译；P14 已删除顶层兼容公民和聚合读入口，Project/WorkItem Resources 各归其 owner。",
-      "title": "Context Protocol — 业务对象必备的上下文成员 · 中心 Object DB · 按执行现场编译"
+      "status": "current",
+      "summary": "Context 是 Goal、Project、WorkItem 的 required member；实例只持久化 ContextConfig，运行句柄只进入 ContextEnvironment，ContextPack 由各 owner Context Protocol 经唯一 application compiler 确定性生成。顶层 Context 公民、聚合读面与 carrier catalog 已退役。",
+      "title": "Context Protocol — 宿主成员、运行环境与可重建 ContextPack"
     },
     {
       "id": "canon.context-layers",
       "kind": "canon",
       "source_ref": "docs/design/context-layers.md",
       "status": "current",
-      "summary": "Context 的模型收成两个概念:一条 Source 是『真实存在、有地址的东西』(20 条),exposure 说它怎么到 LLM 手里(injected 系统自动注入 / documented 靠一句说明 agent 自己去读 / flowed 走 OC 流程经工具拿到 / none 不进 LLM)。subject 与 medium 降为属性;tier 是派生的历史编号。唯一守真实机制的闸:documented 的目录必须真的在 CLAUDE.md 里被提过",
-      "title": "上下文 — 有哪些东西 · 各自怎么到 LLM 手里"
+      "summary": "Context 不再维护全局 carrier 表；每个宿主 ContextProtocol 声明 typed Source/Sink/Channel，ContextEnvironment 提供认证现场，Disclosure 决定能力和内容如何进入接收方。",
+      "title": "Context Layers — Subject、Source、Environment 与 Disclosure"
     },
     {
       "id": "canon.control-plane",
       "kind": "canon",
       "source_ref": "docs/design/control-plane.md",
       "status": "current",
-      "summary": "Brain MCP 按 principal×role 暴露 hand/cockpit/panel 三个嵌套能力面（56/115/67 工具），并在能力面后用 owner/visibility 数据面结构性隔离。WorkItem/Context/Memory/Desk/Records 归各业务域，Backlog markdown 持 Card/DAG，principal oc.db 持 lease/run event；Hermes 只保留 cron/gateway provider adapter。所有生产地址经 Storage port，调用方不自报 owner 或拼根路径。",
-      "title": "控制面 — Brain MCP 能力面 · 数据面 · Backlog/Lease 单写"
+      "summary": "Brain MCP 负责认证、persona 能力面、跨域用例次序与补偿；业务事实和正文归 owner，所有结构化运行态写中央 Object DB，Card/DAG 写 Backlog。Context 只经宿主 compiler/Resources 进入 Session。",
+      "title": "控制面 — Brain MCP 认证编排、owner Resources 与单写路径"
     },
     {
       "id": "canon.cross-domain-data-plane",
@@ -874,9 +882,9 @@
       "id": "canon.disclosure-plane",
       "kind": "canon",
       "source_ref": "docs/design/disclosure-plane.md",
-      "status": "draft",
-      "summary": "把「上下文该列什么」立成第三样东西(与权限、数据隔离并列);四层披露 + 统一能力名录取代手写白名单;判据从「有没有副作用」换成「有没有地址」,顺带解掉工具+参数的粒度问题;常驻成本从 O(能力数) 降为 O(域数),故 53→数百工具、40→数百角色都不涨常驻;跨手三级降级(CLI 兜底 → resources → 手侧检索器)保证不锁死",
-      "title": "暴露面 — 能力名录的渐进式披露"
+      "status": "current",
+      "summary": "能力披露从十个 Domain Manifest 编译为唯一 Capability Catalog；内容披露由 ContextPack 小索引、SessionEnvelope 与 owner Resources 完成。权限、数据隔离和默认可见性保持正交。",
+      "title": "Disclosure Plane — Domain Capability Catalog 与按需内容披露"
     },
     {
       "id": "canon.doc-standard",
@@ -891,8 +899,8 @@
       "kind": "canon",
       "source_ref": "docs/design/domain-resource-protocol.md",
       "status": "current",
-      "summary": "一级业务资源由 Domain Manifest 定义 truth / ops / facade / manager / disclosure；Memory、Desk、Notebook 已成为 owner Resources provider，Context 仅保留四族兼容资源；Storage Catalog 只统一物理 custody，不取代 truth owner；Progressive Disclosure 消费 Capability Catalog。",
-      "title": "Domain Resource Protocol — 一级资源管理协议"
+      "summary": "十个 Domain Manifest 定义各自 truth、refs、Resources、mutations、ops、manager 与 disclosure；owner provider 直接注册 Resource，Capability Catalog 负责全局发现，Storage Catalog 只负责物理 custody。",
+      "title": "Domain Resource Protocol — owner 声明、操作与 MCP Resource"
     },
     {
       "id": "canon.external-layout",
@@ -932,7 +940,7 @@
       "source_ref": "docs/design/install-architecture.md",
       "status": "current",
       "summary": "",
-      "title": "安装与分发平面 — Team 编译与分发 · oc 客户端动词 · materialize API"
+      "title": "安装与分发平面 — Team 编译 · distribution 分发 · oc 客户端动词"
     },
     {
       "id": "canon.learning-loop",
@@ -987,8 +995,8 @@
       "kind": "canon",
       "source_ref": "docs/design/runtime-storage-plane.md",
       "status": "current",
-      "summary": "运行期有界结构真相住在中央 Object DB 与 principal runtime SQLite，Card/DAG 真相住在 work.unit 内 Backlog markdown；Catalog v2 将 authority、recovery-only、cache/derived custody 明确分类，正常逻辑禁止回读 recovery。路径与 activation 由 Storage Custody 接管，运行期没有 legacy Home fallback。",
-      "title": "运行期存储面 — principal SQLite · Backlog 文件 · Recovery Export"
+      "summary": "所有生产 WorkItem/Record/Session/lease/event/execution/node 状态统一位于中央 Object DB；Card/DAG 正文位于 durable Work Unit Backlog。旧 principal DB/export 只作 recovery evidence，normal runtime 不能解析。",
+      "title": "运行期存储面 — 中央 Object DB、Backlog 文件与 Recovery 隔离"
     },
     {
       "id": "canon.semantic-handbook",
@@ -1003,8 +1011,8 @@
       "kind": "canon",
       "source_ref": "docs/design/storage-plane.md",
       "status": "current",
-      "summary": "OC 以顶层 storage/ 和唯一 OC_STORAGE_ROOT 统一托管位置、介质、原子性、备份与恢复；Catalog v2 显式拆开 backend/format/versioning、custody role 与 recovery strategy，业务语义归领域 Authority。Memory/Desk/Notebook 一级 Authority 与 safe Storage Health receipt 已接入；离机备份仍是显式 TODO。",
-      "title": "存储面 — 统一 Storage Custody · Central Desk · 受管 Provider Home"
+      "summary": "Storage Catalog v2 统一物理地址、backend、custody 与 recovery；中央 Object DB 是结构化业务/运行 authority，durable Git、Desk、Notebook 与 Provider Home 各按 owner 恢复，legacy principal DB 与 exports 永不成为正常读面。",
+      "title": "Storage Plane — 唯一实例根、中央 Object DB 与可恢复 Authority"
     },
     {
       "id": "canon.system-axes",
@@ -1043,7 +1051,7 @@
       "kind": "canon",
       "source_ref": "docs/design/team-layout.md",
       "status": "current",
-      "summary": "team/ 的目录结构:一源 core/ + 确定性编译器 materialize/(api 门 → model → compile → install,外围 serve/state/client/tests)+ team-builder 的治理工具箱 team-ops/ + 验证闸 eval/ + 只挖不跑的 reference/;三者正交靠『答哪个问题』判,不靠目录名对齐;边界铁律 = team 是设计时、brain-mcp 是运行时",
+      "summary": "team/ 的目录结构:一源 core/ + Team 专属编译器 materialize/(api 门 → model → compile → install)+ team-builder 的治理工具箱 team-ops/ + 验证闸 eval/ + reference/；OC 客户端与 bundle 运输由顶层 distribution/ 所有",
       "title": "team/ 顶层目录设计 — 一源 + 确定性编译器(materialize)+ team-builder 治理工具箱(team-ops)+ 验证(现状)"
     },
     {
@@ -1051,8 +1059,16 @@
       "kind": "canon",
       "source_ref": "docs/design/tenancy.md",
       "status": "current",
-      "summary": "OC 的 principal 轴与 Role、Hand、Project、Hermes profile 正交：运行期对象恒有 owner，Project members 决定共享 visibility；work.runtime-db 与 Central Desk 按 principal 物理分区，Project Memory/Work Unit 按 project 布局并在业务层裁可见性，platform 表位于所有 principal 之外。隔离靠认证上下文注入与数据面结构，不靠调用方自报 owner 或切 HERMES_HOME。",
-      "title": "Principal 与租户边界 — 归属、可见性、物理分区与 Provider 正交"
+      "summary": "Principal、Role、Hand/Provider、Project 四轴正交；结构化运行态集中在中央 Object DB 并以 owner_ref 行级隔离，Desk 按 principal 物理分区，Project Memory/Work Unit 按 project 布局。旧 principal DB 仅为 recovery evidence。",
+      "title": "Principal 与租户边界 — 中央行级 owner、共享 visibility 与 Provider 正交"
+    },
+    {
+      "id": "canon.top-level-module-architecture",
+      "kind": "canon",
+      "source_ref": "docs/design/top-level-module-architecture.md",
+      "status": "current",
+      "summary": "OC 顶层代码按三层组织：各 Domain 持有事实与操作语义；brain-mcp 与 agent-profile 平级地投影机器可调用面和 Agent 身份面；distribution 只消费两者的公开制品并适配 Claude Code、Codex、Cursor、Hermes 等 Hand。Team 保持 Role/Skill/Resource/selector/binding/hand 核心抽象，System Profile 不再绕经 Team。",
+      "title": "OC 顶层模块架构 — Domain 真相 · Brain MCP/Agent Profile 双投影 · Distribution 交付"
     },
     {
       "id": "canon.usage-telemetry",
@@ -1075,8 +1091,8 @@
       "kind": "canon",
       "source_ref": "docs/design/workitem-execution.md",
       "status": "current",
-      "summary": "WorkItem 管完整业务改变与整体验收；Storage work.unit 托管 Context/Backlog Card DAG，principal oc.db 托管 WorkItem/lease/run-event。WorkItem、Context 与 board 共享 <project>/<unit> 身份，Hermes Kanban 已彻底退出。",
-      "title": "WorkItem 与执行模型 — Storage Work Unit · Backlog DAG · SQLite 定序"
+      "summary": "WorkItem 管完整业务改变和整体验收；中央 Object DB 持 WorkItem/Record/lease/event/execution，Storage Work Unit 持 Context/Artifact/Backlog Card DAG。Runner/Provider 只执行，不拥有业务状态。",
+      "title": "WorkItem 与执行模型 — 中央业务对象、Work Unit、Backlog DAG 与 Runner"
     },
     {
       "id": "citizen.architecture",

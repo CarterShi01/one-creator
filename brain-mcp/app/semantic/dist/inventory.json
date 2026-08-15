@@ -4,7 +4,7 @@
     "brain_tools": 125,
     "cockpit_nav_keys": 16,
     "commands": 10,
-    "current_design": 69,
+    "current_design": 71,
     "panel_routes": 18,
     "semantic_cards": 25
   },
@@ -167,6 +167,7 @@
       "work"
     ],
     "current_design": [
+      "agent-interface-compilation.md",
       "agent-relay.md",
       "ask-command.md",
       "automation-runner.md",
@@ -233,6 +234,7 @@
       "team-roster.md",
       "team-suggestions.md",
       "tenancy.md",
+      "top-level-module-architecture.md",
       "usage-telemetry.md",
       "verification-plane.md",
       "workitem-execution.md"
@@ -313,5 +315,5 @@
     ]
   },
   "schema_version": 1,
-  "source_revision": "sha256:90066223cef5303ac6110136ce7a8eff0fb457e015f3fa1514130f63702c4211"
+  "source_revision": "sha256:0287f16827e812326936cb89b96747e8064e93392f7ce25c2e24a152ac71bdba"
 }
