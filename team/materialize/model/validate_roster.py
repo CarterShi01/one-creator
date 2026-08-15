@@ -83,6 +83,16 @@ def is_shared_shelf(resource):
     return (resource.get("labels") or {}).get("tier") == 0
 
 
+# Compatibility-only catalog rows while old Team materializers still read the
+# unified v1 catalog. Their owners moved to Agent Profile System in Wave 5.
+_MIGRATED_SYSTEM_RESOURCES = {
+    "goal-governance", "infra-ops-lifecycle", "project-intent-governance",
+    "project-governance", "system-architecture", "workitem-governance",
+    "learn-from-agency-agents", "learn-from-yao", "skill-eval-gate",
+    "team-ops-lifecycle", "skill-creator", "team-ops",
+}
+
+
 def main():
     roster = rres.load_roster(os.path.join(TEAM, "core", "roster.yaml"))
     roles = roster.get("roles", [])
@@ -258,6 +268,8 @@ def main():
         if (k, n) in bound_res or k in SUBSTRATE_KINDS:
             continue
         if is_shared_shelf(x):                          # tier-0 shared shelf: exempt from the orphan check
+            continue
+        if n in _MIGRATED_SYSTEM_RESOURCES:
             continue
         errs.append(f"[孤儿] resource {n}({k}):无任何 binding give 它 —— citizen 不得 profile-less"
                     f"(给某 profile,或宽 selector 给某手,或标 tier:0 共享货架;ADR 0048/0051)")

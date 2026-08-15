@@ -3,7 +3,7 @@
     "max_reader": 1,
     "min_reader": 1
   },
-  "content_digest": "sha256:eae247999ac9b9e7c15dc928833259c6f235032b3e4fb107e903a1ed69ba3305",
+  "content_digest": "sha256:8bad3feb7cf788c737b7c988049c1d40d18c8f600983e21963bd92a21ce36048",
   "contents": [
     {
       "digest": "sha256:86790832ff864c46f6bae545c1517621b032b5d224188c4b1c02fb734d177d42",
@@ -2678,7 +2678,7 @@
         "instructions": [
           "content://agent-profile/policy/goal-manager"
         ],
-        "routing_description": "Goal/Area 声明管理者:读 area:// 与 goal://,起草/更新 OC 注意力 Area/Goal/Focus 协议;【交付物】Goal/Area 声明变更草案或 goal_upsert/area_upsert 后的校验报告;【不做】改 budget/status 这类人工判断字段 / 把当前 Codex thread goal 当 OC Goal / 改 Project 执行态"
+        "routing_description": "OC Area、Goal 与 Focus 的注意力声明域。"
       },
       "kind": "system",
       "ref": "profile://system/goal-manager",
@@ -2764,7 +2764,7 @@
         "instructions": [
           "content://agent-profile/policy/infra-manager"
         ],
-        "routing_description": "基础设施管理者(Infra 全生命链路唯一对话入口):盘点 Machine/Hand/Component → 改 infra/core 声明 → 校验 schema/跨引用 → 更新全景 → doctor/恢复建议;【交付物】Infra as-code 变更 + 校验/体检报告 + 恢复路径;【不做】管理 Team Agent/Engine(team-builder 的活)/ 干业务任务 / 未经明确要求执行 up·deploy·恢复·push / 写入凭证与私有地址"
+        "routing_description": "Machine、Hand 与 Component 的基础设施 as-code 声明域。"
       },
       "kind": "system",
       "ref": "profile://system/infra-manager",
@@ -2804,7 +2804,7 @@
         "instructions": [
           "content://agent-profile/policy/project-intent-manager"
         ],
-        "routing_description": "Project Intent 图治理者:读取单个 Project 的规范意图图，结合 repo/Memory/WorkItem 做 Ask 对主线检查与夜间 Dream；【交付物】带 node refs、graph fingerprint、理由和置信度的变更提案;【不做】把业务 Goal 当项目 Intent / 直接写 canonical graph / 自动接受自己的提案 / 管 WorkItem 或 Backlog Card"
+        "routing_description": "Project 内部可演进的规范意图图；Goal 是业务上游，WorkItem 是执行下游。"
       },
       "kind": "system",
       "ref": "profile://system/project-intent-manager",
@@ -2882,7 +2882,7 @@
         "instructions": [
           "content://agent-profile/policy/project-manager"
         ],
-        "routing_description": "Project 声明管理者:读 project://index 与 goal/area 资源,起草/更新 project/core 项目身份、归属、成员可见性和物化建议;【交付物】Project 声明变更草案或 project_upsert 后的校验报告;【不做】改 exposure 单向门 / 改 Goal budget/status / 代替 project-learner 做组合诊断 / 直接改项目 repo 运行态"
+        "routing_description": "项目身份、归属 Area/Goal、成员可见性与物化落点的声明域。"
       },
       "kind": "system",
       "ref": "profile://system/project-manager",
@@ -2952,7 +2952,7 @@
         "instructions": [
           "content://agent-profile/policy/system-architect"
         ],
-        "routing_description": "系统模型管理者(meta):维护六根功能轴的定义、概念图与模块边界;回答『这属于哪根轴、canon 在哪、谁管、改它要动哪些地方』;【交付物】architecture/core/axes.yaml 变更 + 概念边界裁定 + canon 归属仲裁 + validate_model 结果;【不做】写实现 / 拥有任何一根轴的实例事实 / 改别的域的声明源"
+        "routing_description": "系统全景模型:六根功能轴的定义、概念图与模块边界;把散在各处的声明 join 成一张可查询的图。"
       },
       "kind": "system",
       "ref": "profile://system/system-architect",
@@ -2992,7 +2992,7 @@
         "instructions": [
           "content://agent-profile/policy/team-builder"
         ],
-        "routing_description": "团队管理者(team-ops 全生命链路唯一对话入口):搜能力(内/外)→ 评估复用业界vs自写 → 写/装/部署 角色与skill → 体检 → 合并下线,全落 team-as-code;【交付物】团队变更(角色/skill 增改合下线)+ 部署 + 团队体检报告 + 能力推荐;【不做】干业务活(交给对应角色)/ 绕过人工评审 自行 install·push·装第三方 / 手塞项目 repo"
+        "routing_description": "Agent 身份、角色路由、能力绑定与 team-owned 内容件的声明域。"
       },
       "kind": "system",
       "ref": "profile://system/team-builder",
@@ -3096,7 +3096,7 @@
         "instructions": [
           "content://agent-profile/policy/workitem-manager"
         ],
-        "routing_description": "WorkItem 协议管理者:维护 WorkItem schema、labels、mutation contract 与验收/关注点台账规则;【交付物】WorkItem 协议变更、校验报告、迁移建议;【不做】绕过 WorkItem service 直接改 oc.db / 直接写 Backlog Card 运行事实 / 替用户验收业务结果"
+        "routing_description": "业务工作项、验收、关注点台账与执行图绑定的运行态资源域。"
       },
       "kind": "system",
       "ref": "profile://system/workitem-manager",
@@ -3949,5 +3949,5 @@
     }
   ],
   "schema": "oc.agent-profile-catalog/1",
-  "source_revision": "sha256:11981347e11c54c5730fcc5652548c53b1ab32dddd7022cc5fdaf2e8642b5c56"
+  "source_revision": "sha256:e3858c3ff9f9c82857fc20f45c25006b624c555f0fc29aa778244edf7ea7790e"
 }

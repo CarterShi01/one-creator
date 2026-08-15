@@ -1,8 +1,22 @@
 """DomainSurface OperatorSpec → System AgentProfile."""
 from __future__ import annotations
 
+from pathlib import Path
+
 from profile_model import AgentProfile, Requirement
 from profile_refs import content_ref, profile_ref, skill_ref, team_resource_ref
+
+SYSTEM_BINDINGS = {
+    "goal-manager": {"skills": ["goal-governance"]},
+    "infra-manager": {"skills": ["infra-ops-lifecycle"]},
+    "project-intent-manager": {"skills": ["project-intent-governance"]},
+    "project-manager": {"skills": ["project-governance"]},
+    "system-architect": {"skills": ["system-architecture"]},
+    "team-builder": {"skills": ["github", "learn-from-agency-agents", "learn-from-yao",
+                                "research", "skill-creator", "skill-eval-gate",
+                                "team-ops-lifecycle"], "mcp": ["team-ops"]},
+    "workitem-manager": {"skills": ["workitem-governance"]},
+}
 
 
 def project(domain: dict[str, object], team_api, store) -> AgentProfile | None:
@@ -10,12 +24,13 @@ def project(domain: dict[str, object], team_api, store) -> AgentProfile | None:
     if not operator:
         return None
     name = str(operator["id"])
-    try:
-        legacy = team_api.role_view(name)
-    except KeyError:
-        legacy = {"name": name, "hand": "hermes", "description": operator["summary"],
-                  "skills": [], "mcp": [], "plugins": [], "execution": {}}
-    body = team_api.role_body(name)
+    binding = SYSTEM_BINDINGS.get(name, {})
+    legacy = {"name": name, "hand": "hermes", "description": operator["summary"],
+              "skills": binding.get("skills", []), "mcp": binding.get("mcp", []),
+              "plugins": [], "execution": {}}
+    system_root = Path(__file__).resolve().parent
+    policy = system_root / "policies" / f"{name}.md"
+    body = policy.read_bytes() if policy.is_file() else None
     if body is None:
         refs = "\n".join(f"- `{ref}`" for ref in operator.get("operations") or ())
         body = (f"# {name}\n\n{operator['summary']}\n\n## Logical operations\n{refs}\n").encode()
@@ -24,7 +39,8 @@ def project(domain: dict[str, object], team_api, store) -> AgentProfile | None:
 
     skills = []
     for skill in legacy.get("skills") or ():
-        content = team_api.skill_body(skill)
+        local_skill = system_root / "skills" / f"{skill}.md"
+        content = local_skill.read_bytes() if local_skill.is_file() else team_api.skill_body(skill)
         cref = None
         if content is not None:
             cref = content_ref("agent-profile", "skill", skill)
