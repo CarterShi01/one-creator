@@ -107,10 +107,7 @@ else
 fi
 
 echo "▶ 收尾"
-CARD_STATUS="${CARD_STATUS:-}"
-if [ "$CARD_STATUS" != "done" ] && [ "$CARD_STATUS" != "blocked" ]; then
-  runner_cleanup_board "$BOARD" "F3 Hermes longrun 未正常收尾,回退清理"
-fi
+[ -n "$BOARD" ] && runner_cleanup_board "$BOARD" "F3 Hermes longrun 证据已落盘,清理测试 WorkItem"
 
 printf '\n== F3.1 Hermes Gateway 长跑: %s ==\n' "$([ $FAILED -eq 0 ] && echo 全过 || echo 有失败)"
 exit "$FAILED"

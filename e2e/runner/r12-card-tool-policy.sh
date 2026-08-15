@@ -84,8 +84,6 @@ a "★★★★ 主工作树也没有该 marker（无越界写入）" bash -c "[
 rec R12 "$([ "$FAILED" -eq 0 ] && echo pass || echo fail)" \
   "execution_id=$EXEC_ID card=$CARD_STATUS policy=$FS/$SHELL/$NETWORK sandbox=$SANDBOX write_absent=$FILE_ABSENT workspace=$WORKSPACE"
 
-if [ "$CARD_STATUS" != "done" ] && [ "$CARD_STATUS" != "blocked" ]; then
-  runner_cleanup_board "$BOARD" "R12 只读策略探针清场"
-fi
+[ -n "$BOARD" ] && runner_cleanup_board "$BOARD" "R12 证据已落盘,清理测试 WorkItem"
 printf '\n== R12 逐 Card 工具权限: %s ==\n' "$([ "$FAILED" -eq 0 ] && echo 全过 || echo 有失败)"
 exit "$FAILED"

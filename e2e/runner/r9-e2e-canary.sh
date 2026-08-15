@@ -87,13 +87,15 @@ WI_STATUS="$(mcp_orch workitem_get "$(python3 -c "import json,sys;print(json.dum
   | python3 -c "import json,sys; d=json.load(sys.stdin); print((d.get('workitem') or {}).get('status',''))" 2>/dev/null)"
 echo "  WorkItem status = $WI_STATUS"
 
-rec R9_TERMINAL "$([ "$FAILED" -eq 0 ] && echo pass || echo fail)" \
-  "terminal=$TERMINAL_STATUS execution=$EXEC_STATE executor=$EXECUTOR file_marker_seen=$FILE_HAS_MARKER workitem_status=$WI_STATUS"
+echo "▶ 证据落盘后终结测试 WorkItem，不能把解锁的 root Card 留给生产 Runner"
+[ -n "$BOARD" ] && runner_cleanup_board "$BOARD" "R9 金丝雀证据已落盘,清理测试 WorkItem"
+WI_STATUS_AFTER="$(mcp_orch workitem_get "$(python3 -c "import json,sys;print(json.dumps({'workitem_ref':'workitem://one-creator/'+sys.argv[1]}))" "$WID")" 2>/dev/null \
+  | python3 -c "import json,sys; d=json.load(sys.stdin); print((d.get('workitem') or {}).get('status',''))" 2>/dev/null)"
+a "★★★★★★ 测试 WorkItem 已终结，不残留 active root" \
+  bash -c "echo '$WI_STATUS_AFTER' | grep -qE 'accepted|canceled'"
 
-echo "▶ R9 不做常规清场(终态是这条金丝雀的证据,保留;若 blocked 才需要人工介入清)"
-if [ "$TERMINAL_STATUS" != "done" ] && [ "$TERMINAL_STATUS" != "blocked" ]; then
-  [ -n "$BOARD" ] && runner_cleanup_board "$BOARD" "R9 金丝雀未正常收尾,回退清理"
-fi
+rec R9_TERMINAL "$([ "$FAILED" -eq 0 ] && echo pass || echo fail)" \
+  "terminal=$TERMINAL_STATUS execution=$EXEC_STATE executor=$EXECUTOR file_marker_seen=$FILE_HAS_MARKER workitem_before=$WI_STATUS workitem_after=$WI_STATUS_AFTER"
 
 printf '\n== R9 端到端金丝雀: %s (terminal=%s) ==\n' "$([ $FAILED -eq 0 ] && echo 全过 || echo 有失败)" "$TERMINAL_STATUS"
 exit "$FAILED"

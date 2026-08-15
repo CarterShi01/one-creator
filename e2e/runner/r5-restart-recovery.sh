@@ -132,9 +132,7 @@ else
   rec R5C fail "Codex Node 未在窗口内领取,跳过重启环节"
 fi
 
-if [ "$CARD_STATUS" != "done" ] && [ "$CARD_STATUS" != "blocked" ]; then
-  runner_cleanup_board "$BOARD2" "R5c 未正常收尾,回退清理"
-fi
+[ -n "$BOARD2" ] && runner_cleanup_board "$BOARD2" "R5c 证据已落盘,清理测试 WorkItem"
 
 printf '\n== R5 lease 取代/重启: %s ==\n' "$([ $FAILED -eq 0 ] && echo 全过 || echo 有失败)"
 exit "$FAILED"

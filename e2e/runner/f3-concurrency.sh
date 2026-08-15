@@ -154,7 +154,7 @@ rec F3_CONCURRENCY "$([ "$FAILED" -eq 0 ] && echo pass || echo fail)" \
   "simultaneous=$SIMULTANEOUS statuses=${STATUSES[*]} workspaces=$UNIQUE_WS markers=$CLAUDE_MARKER/$CODEX_MARKER/$HERMES_MARKER killed_pid=$CODEX_PID idle=$IDLE_OK"
 
 for i in 0 1 2; do
-  case "${STATUSES[$i]}" in done|blocked) :;; *) runner_cleanup_board "${BOARDS[$i]}" "F3 并发探针清场";; esac
+  runner_cleanup_board "${BOARDS[$i]}" "F3 并发探针证据已落盘,清理测试 WorkItem"
 done
 printf '\n== F3.2 三 Node 真并发/故障隔离: %s ==\n' "$([ "$FAILED" -eq 0 ] && echo 全过 || echo 有失败)"
 exit "$FAILED"

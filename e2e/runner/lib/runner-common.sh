@@ -32,9 +32,40 @@ print(json.dumps({'step':sys.argv[1],'status':sys.argv[2],'evidence':sys.argv[3]
 " "$step" "$status" "$evidence" >> "$OUT/results.jsonl"
 }
 
-# runner_cleanup_board <board> [reason] — 取消该板所有非终态卡,不阻断(失败只记录)。
+# runner_cleanup_workitem <project> <workitem-id> — 优先按 WorkItem authority
+# 终结整个测试 unit。只逐卡 cancel 会把 active WorkItem/空板永久留在生产 registry，
+# 既污染后续扫描，也可能让刚解锁的 root Card 被正式 Runner 再次领取。
+runner_cleanup_workitem() {
+  local project="$1" wid="$2" got revision status canceled
+  got="$(mcp_orch workitem_get "$(python3 -c \
+    "import json,sys;print(json.dumps({'workitem_ref':'workitem://'+sys.argv[1]+'/'+sys.argv[2]}))" \
+    "$project" "$wid")" 2>/dev/null)" || return 1
+  read -r revision status <<EOF
+$(echo "$got" | python3 -c "
+import json,sys
+try: item=json.load(sys.stdin).get('workitem') or {}
+except Exception: item={}
+print(item.get('revision',''), item.get('status',''))
+" 2>/dev/null)
+EOF
+  case "$status" in accepted|canceled) return 0;; esac
+  [ -n "$revision" ] || return 1
+  canceled="$(mcp_orch workitem_cancel "$(python3 -c \
+    "import json,sys;print(json.dumps({'workitem_ref':'workitem://'+sys.argv[1]+'/'+sys.argv[2],'expected_revision':int(sys.argv[3])}))" \
+    "$project" "$wid" "$revision")" 2>/dev/null)" || return 1
+  echo "$canceled" | python3 -c "import json,sys;sys.exit(0 if json.load(sys.stdin).get('ok') else 1)" \
+    2>/dev/null
+}
+
+# runner_cleanup_board <board> [reason] — 先终结 WorkItem；老/异常板才逐卡兜底。
 runner_cleanup_board() {
   local board="$1" reason="${2:-e2e Runner 轴清场}"
+  local project="${board%%/*}" unit="${board#*/}" wid
+  wid="${unit%%-*}"
+  if [ "$project" != "$board" ] && [[ "$wid" =~ ^wi_[0-9a-f]{32}$ ]] \
+     && runner_cleanup_workitem "$project" "$wid"; then
+    return 0
+  fi
   local ids
   ids="$(mcp_orch recall_board "$(python3 -c "import json,sys;print(json.dumps({'view':'list','board':sys.argv[1],'status':''}))" "$board")" 2>/dev/null \
     | python3 -c "
@@ -50,6 +81,7 @@ for c in d.get('cards',[]):
     [ -z "$id" ] && continue
     observe_cancel "$id" "$board" "$reason" >/dev/null 2>&1 || true
   done <<<"$ids"
+  return 0
 }
 
 # host_workspace_path <execution receipt path> — Gateway runs in a container,
