@@ -49,7 +49,8 @@ except ImportError:
 HERE = os.path.dirname(os.path.abspath(__file__))        # tools/script
 TEMPLATES_DIR = HERE                                     # the surviving template sits beside the engine
 ROOT = os.path.dirname(os.path.dirname(HERE))            # repo root
-ROSTER_YAML = os.path.join(ROOT, "team", "core", "roster.yaml")  # team domain's truth source
+ROSTER_YAML = os.path.join(ROOT, "team", "core", "roster.yaml")  # Team business-role truth
+DOMAIN_SURFACES_JSON = os.path.join(ROOT, ".gen", "domain-surfaces.v2.json")
 
 # Brain's Storage/Backlog/WorkItem modules.
 _BRAIN = os.path.join(ROOT, "brain-mcp")
@@ -78,10 +79,14 @@ def _load_yaml(path):
 
 
 def load_roster():
-    """Return (roles, skills): every capability declared across the roster.
+    """Return every executable identity and Team-owned skill.
 
-    Derived through roster_resolver.role_view, so selectors are flattened and
-    group-level inheritance is included."""
+    Business roles come from Team and are flattened through ``role_view``.
+    System operators deliberately do *not* live in Team after the Agent Profile
+    split; their shared source is DomainSurface v2.  Runtime validation must join
+    those two sibling declarations instead of pulling system roles back into
+    Team just to make an unattended Workflow executable.
+    """
     sys.path.insert(0, os.path.join(ROOT, "team"))
     import resolver as rres  # noqa: E402
     d = _load_yaml(ROSTER_YAML)
@@ -90,17 +95,45 @@ def load_roster():
         v = rres.role_view(r, d)
         roles.add(v["name"])
         skills.update(v["skills"])
+
+    with open(DOMAIN_SURFACES_JSON, encoding="utf-8") as f:
+        surfaces = json.load(f)
+    if surfaces.get("schema") != "oc.domain-surface-catalog/2":
+        raise ValueError("unsupported DomainSurface catalog")
+    for surface in surfaces.get("domains") or []:
+        operator = surface.get("operator") or {}
+        operator_id = str(operator.get("id") or "").strip()
+        if operator_id:
+            roles.add(operator_id)
     return roles, skills
 
 
 def load_project_refs():
     """Return the active Project enum through the citizen-model API.
 
-    The live closed set comes from ``Project.refs()`` and deliberately excludes
-    paused and archived projects.
+    In Brain, the injected Store is authoritative.  Standalone source validation
+    has no runtime Store by design, so it falls back to the same reviewed
+    ``project/core`` declarations that are being validated.  Only the explicit
+    unbound-store error selects that path; a malformed or failing live Store
+    remains loud.
     """
     import _repo
-    return set(_repo.project_api().Project.refs())
+    project_model = _repo.project_api()
+    try:
+        return set(project_model.Project.refs())
+    except Exception as error:  # narrowed after the lazy domain import above
+        from domain.store import StoreError
+        if not isinstance(error, StoreError) or "store 实现未注入" not in str(error):
+            raise
+    core = os.path.join(ROOT, "project", "core")
+    refs = set()
+    for filename in sorted(os.listdir(core)):
+        if not filename.endswith(".yaml") or filename == "labels.yaml":
+            continue
+        row = _load_yaml(os.path.join(core, filename))
+        if (row.get("status") or "active") == "active" and row.get("slug"):
+            refs.add("project://" + str(row["slug"]))
+    return refs
 
 
 def list_workflows():

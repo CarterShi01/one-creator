@@ -5,6 +5,7 @@ from __future__ import annotations
 import os
 import sys
 import types
+import importlib.util
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 BRAIN = os.path.dirname(HERE)
@@ -65,6 +66,15 @@ old_node = sys.modules.get("runner_node")
 sys.modules["workitem_service"] = fake_service
 sys.modules["runner_node"] = fake_node
 try:
+    engine_path = os.path.join(os.path.dirname(BRAIN), "tools", "script", "workflow.py")
+    spec = importlib.util.spec_from_file_location("oc_real_workflow_engine", engine_path)
+    assert spec is not None and spec.loader is not None
+    real_engine = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(real_engine)
+    real_roles, _real_skills = real_engine.load_roster()
+    check("runtime role closure joins Team business roles and Domain system operators",
+          {"dev", "team-builder"} <= real_roles, sorted(real_roles))
+
     engine = Engine()
     WA._MODULE = engine
     out = WA.instantiate("sample", "sample:2026-W33", {"topic": "x"}, "founder")
