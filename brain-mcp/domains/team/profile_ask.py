@@ -315,20 +315,37 @@ def _assert_capability_gate(strict=True):
         return False, problems
 
     by_name = {x.get("name"): x for x in (roster.get("roles") or [])}
+    try:
+        import json
+        profile_catalog = json.load(open(os.path.join(
+            _REPO, "agent-profile", ".gen", "release", "catalog.json"), encoding="utf-8"))
+        system_by_name = {x["ref"].rsplit("/", 1)[-1]: x
+                          for x in profile_catalog.get("profiles", [])
+                          if x.get("kind") == "system"}
+    except (OSError, ValueError, KeyError) as e:
+        problems.append(f"AgentProfileRelease 不可读:{type(e).__name__}")
+        system_by_name = {}
     for name in sorted(ALLOWED_PROFILES):
         row = by_name.get(name)
-        if row is None:
-            problems.append(f"白名单里的 '{name}' 不在 roster 里")
+        system_profile = system_by_name.get(name)
+        if row is None and system_profile is None:
+            problems.append(f"白名单里的 '{name}' 不在 Business roster 或 System Profile 里")
             continue
-        if (row.get("labels") or {}).get("hand") != "hermes":
+        hand_is_hermes = ((row.get("labels") or {}).get("hand") == "hermes") if row else (
+            "hand://hermes" in system_profile["applicability"]["hands"])
+        if not hand_is_hermes:
             problems.append(f"'{name}' 的 hand != hermes —— 不满足入选条件①(同步调用会超时)")
         try:
-            view = team_api.role_view(row, roster)
-            resolved = {
-                "skill": view.get("skills") or [],
-                "mcp": view.get("mcp") or [],
-                "cc-plugin": view.get("plugins") or [],
-            }
+            if row:
+                view = team_api.role_view(row, roster)
+                resolved = {"skill": view.get("skills") or [], "mcp": view.get("mcp") or [],
+                            "cc-plugin": view.get("plugins") or []}
+            else:
+                req = system_profile["requirements"]
+                resolved = {"skill": [x.get("source_name") for x in req["skills"]],
+                            "mcp": [x.get("source_name") for x in req["resources"]
+                                    if x.get("source_name")],
+                            "cc-plugin": [x.get("source_name") for x in req["plugins"]]}
         except Exception as e:                              # noqa: BLE001
             problems.append(f"'{name}' 的 role_view 抛了:{type(e).__name__}")
             continue
