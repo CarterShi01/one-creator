@@ -16,7 +16,8 @@ source "$(dirname "${BASH_SOURCE[0]}")/../lib/journey-common.sh" "$@"
 source "$(dirname "${BASH_SOURCE[0]}")/../lib/live-panel.sh"
 
 SLUG="${P1_BOARD:-oc-e2e-demo}"
-DEMO="${P1_DEMO:-/home/claude-user/workspace/oc-e2e-demo}"
+P1_DEMO_SOURCE="${P1_DEMO:-/home/claude-user/workspace/oc-e2e-demo}"
+jc_git_clone_sandbox DEMO "$P1_DEMO_SOURCE" p1-demo || exit 2
 MARK="P1-$(date +%H%M%S)"
 STAMP="$DEMO/p1-panorama.txt"
 PROBE="$JC_LIB/browser-probe.mjs"
@@ -81,20 +82,12 @@ if want P1_HAND_WORKS; then
   if [ -z "$CARD" ]; then
     rec P1_HAND_WORKS skip "没有卡号"
   else
-    # dispatcher 每 60s 扫板促 ready 再起 bridge 占位持卡 —— 等不够,手会看到"没有你的活"。
-    # 70s 是 e2e/cases 的 CC18 实证过的窗口,照抄不自创。
-    sleep 90
-    # ⚠️ 手看到的卡是**被 bridge 代持(leased)**的,不是"空闲待领"的 —— 这是设计如此:
-    #    bridge 是那个"假 spawn、在等人"的占位,它持着 run_id 心跳等手的终端信号
-    #    (e2e/DESIGN.md §3.2)。第一轮没交代这一点,codex 老老实实报告
-    #    「只有其他会话已租约中的卡」就收工了 —— **手没错,是简报没说清**。
-    #    真人手走 /work 时由命令替他处理这一层,盲测 actor 得把这层语义给到。
+    # work_next 自己原子选择并签发 lease/run_id；不再等待 resident bridge 代持。
     s="$("$JC_LIB/codex-actor.sh" --label P1_HAND_WORKS --cwd "$DEMO" \
         --msg "你是一只远程手,现在要把看板上属于你的一张卡做完。用 brain-mcp 这个 MCP 服务:
 
-1. 调 work_next(参数 project=\"$SLUG\")。返回里可能把卡列在 leased/租约中 —— **那正是给你的**:
-   系统的 bridge 进程先占住了这张卡、持着 run_id 在等你干完,不是别人在做。别因为它显示已租约就跳过。
-2. 找到标题里含 \"$MARK\" 的那张卡,记下它的 id 和 run_id。
+1. 调 work_next(参数 project=\"$SLUG\"),由它原子领取一张卡并返回本次 run_id。
+2. 确认标题含 \"$MARK\",记下它的 id、board 和 run_id。
 3. 按卡里的描述,在当前目录的仓库里把活干掉(只改它指定的那个文件)。
 4. 调 work_signal 回写完成,参数必须齐:task_id=<卡id>、run_id=<第2步记的>、sig=\"done\"、
    result=\"P1 done\"、board=\"$SLUG\"(**board 不能省**,省了会挂住)。
@@ -160,14 +153,13 @@ if want P1_ARTIFACT; then
   fi
 fi
 
-# ── P1_CLEANUP:撤残卡 + 还原 demo ────────────────────────────────────────────
+# ── P1_CLEANUP:撤残卡；demo clone 随沙箱精确销毁 ─────────────────────────────
 if want P1_CLEANUP; then
   killed=0
   if [ -n "$CARD" ]; then
     mcp kanban_cancel "{\"task_id\":\"$CARD\",\"board\":\"$SLUG\",\"reason\":\"P1 E2E cleanup\"}" >/dev/null 2>&1 && killed=1
   fi
-  rm -f "$STAMP"
-  rec P1_CLEANUP pass "残卡 cancel=$killed · 探针文件已删(测试不留痕)"
+  rec P1_CLEANUP pass "残卡 cancel=$killed · 无 remote demo 沙箱将在退出时销毁"
 fi
 
 live_panel_down

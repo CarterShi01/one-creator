@@ -127,9 +127,10 @@ def main():
           set(agent) == {"INHERITED", "NOTES"} and set(human) == {"FINDING", "ACCEPTANCE"})
     check("[S5] ACCEPTANCE 读的是原生 AC 块", "判据一" in human["ACCEPTANCE"], human["ACCEPTANCE"])
 
-    # cancel 是控制面接管动作：它先释放 lease 再留理由，不能冒充旧 holder。唯一允许的
-    # 旁路仍只 append 人侧 FINDING，并把 actor 写明。
-    check("[S5] 控制面作废理由可在无 lease 时追加 FINDING",
+    # cancel 是控制面接管动作：它先归档/释放 lease 再留理由，不能冒充旧 holder。
+    # 必须按生产顺序测 archived，而不是只在 blocked 上误绿。
+    B._cli(P, U, ["task", "edit", str(a), "--status", "Archived"])
+    check("[S5] archived 后控制面作废理由仍可在无 lease 时追加 FINDING",
           M.append_override_finding(P, U, a, "principal://founder", "主动停止探针").get("ok"))
     override = M.edges(P, U, a)["FINDING"]
     check("[S5] 作废理由带 actor 且不覆盖既有 FINDING",

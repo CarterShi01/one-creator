@@ -84,4 +84,6 @@ live_panel_up() {
   return 0
 }
 
-trap 'live_panel_down' EXIT INT TERM
+# journey-common 统一拥有 EXIT trap，避免后 source 本文件时覆盖沙箱清理。
+# 独立使用本 helper 时仍保留原来的自动收尾行为。
+declare -F jc_cleanup >/dev/null 2>&1 || trap 'live_panel_down' EXIT INT TERM

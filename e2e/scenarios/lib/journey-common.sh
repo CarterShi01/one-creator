@@ -5,6 +5,7 @@
 
 JC_LIB="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 E2E="$(cd "$JC_LIB/../.." && pwd)"
+SOURCE_REPO="$(cd "$E2E/.." && pwd)"
 REPO="${OC_E2E_LIVE_HOME:-/home/claude-user/workspace/one-creator}"
 TS_IP="${OC_TS_IP:-100.80.85.62}"
 EP_COCKPIT="http://$TS_IP:8932/mcp"; EP_THIN="http://$TS_IP:8930/mcp"
@@ -15,11 +16,39 @@ export E2E_RUN_ID="${E2E_RUN_ID:-${SCEN:?source 前先设 SCEN}-$(date +%Y%m%d-%
 OUT="$E2E/report/${JC_BUCKET:-mode-b}/$E2E_RUN_ID"; export MODEB_OUT="$OUT"
 mkdir -p "$OUT/steps"; RESULTS="$OUT/results.jsonl"
 
-# 成本门(同 run.sh live;wipe/纯 shell 场景不触发 actor 则零花费)
+# ── 隔离根:所有会写文件的手都只能在这里工作 ────────────────────────────
+# 旧旅程直接把真实 demo、真实 Team 源码和真实 HOME 当 fixture，再靠 git checkout
+# 收尾。中断、actor 越界或并发运行都会击穿恢复逻辑。现在每条 journey 拥有一个
+# 精确可删除的临时根；clone 一律去掉 remote，模型即使尝试 push 也没有目标。
+JC_SANDBOX_ROOT="$(mktemp -d "${TMPDIR:-/tmp}/oc-e2e-${SCEN}-XXXXXX")"
+export JC_SANDBOX_ROOT OC_E2E_SANDBOX_ROOT="$JC_SANDBOX_ROOT" OC_E2E_ISOLATED_HOME=1
+
+jc_cleanup() {
+  declare -F live_panel_down >/dev/null 2>&1 && live_panel_down || true
+  case "$JC_SANDBOX_ROOT" in
+    "${TMPDIR:-/tmp}"/oc-e2e-${SCEN}-*) rm -rf -- "$JC_SANDBOX_ROOT" ;;
+    *) echo "journey-common: refuse unsafe cleanup: $JC_SANDBOX_ROOT" >&2 ;;
+  esac
+}
+trap 'jc_cleanup' EXIT INT TERM
+
+jc_git_clone_sandbox() { # jc_git_clone_sandbox <output-var> <source-repo> [name]
+  local __out="$1" src="$2" name="${3:-$(basename "$2")}" dest
+  [ -e "$src/.git" ] || { echo "journey-common: not a git repo: $src" >&2; return 2; }
+  dest="$JC_SANDBOX_ROOT/$name"
+  git clone --quiet --no-hardlinks "$src" "$dest" || return
+  git -C "$dest" remote remove origin 2>/dev/null || true
+  printf -v "$__out" '%s' "$dest"
+}
+
+jc_source_snapshot() { # jc_source_snapshot <output-var> [name]
+  jc_git_clone_sandbox "$1" "$SOURCE_REPO" "${2:-source}"
+}
+
+# 成本门本身也放在隔离根。actor 只检查此路径，不再触碰 live repo。
 export E2E_MODE=live OC_E2E_ALLOW_CC=1
-_TOGGLE="$REPO/team/.cc-allow-headless"; _TG_CREATED=0
-[ -f "$_TOGGLE" ] || { touch "$_TOGGLE"; _TG_CREATED=1; }
-trap '[ "$_TG_CREATED" = 1 ] && rm -f "$_TOGGLE"' EXIT INT TERM
+export OC_E2E_HEADLESS_GATE="$JC_SANDBOX_ROOT/.cc-allow-headless"
+: > "$OC_E2E_HEADLESS_GATE"
 
 ONLY=""; [ "${1:-}" = "--only" ] && ONLY="${2:-}"
 want() { [ -z "$ONLY" ] || [[ ",$ONLY," == *",$1,"* ]]; }

@@ -133,7 +133,7 @@ if os.path.isdir(hd):
 
 add(os.path.join(CC, ".oc-squad"), "squad 缓存")
 add(os.path.join(CC, "oc"), "版本戳/statusline")
-add(os.path.join(os.path.expanduser("~"), ".local", "bin", "oc"), "oc 客户端")
+add(os.path.join(os.environ["HOME"], ".local", "bin", "oc"), "oc 客户端")
 
 # ── Codex 侧(原版只打印提示不动手 → 补上)───────────────────────────────────────
 if not KEEP_CODEX:
@@ -194,6 +194,37 @@ echo "  settings.json:摘掉 OC hook 接线 + 指向 oc/statusline.sh 的 status
 if [ $DRY = 1 ]; then echo "→ 真删加 --yes"; exit 0; fi
 
 # ── 执行 ─────────────────────────────────────────────────────────────────────
+# E2E 的真删必须被一个显式临时根包住。只有人工明确设置
+# OC_E2E_ALLOW_REAL_WIPE=1 才能卸载真实用户环境；自动化永远不走该逃生口。
+if [ "${OC_E2E_ALLOW_REAL_WIPE:-0}" != 1 ]; then
+  [ "${OC_E2E_ISOLATED_HOME:-0}" = 1 ] || {
+    echo "wipe: REFUSED: --yes requires OC_E2E_ISOLATED_HOME=1 (or explicit OC_E2E_ALLOW_REAL_WIPE=1)" >&2
+    exit 3
+  }
+  [ -n "${OC_E2E_SANDBOX_ROOT:-}" ] || {
+    echo "wipe: REFUSED: OC_E2E_SANDBOX_ROOT is required" >&2
+    exit 3
+  }
+  SANDBOX_ROOT="$OC_E2E_SANDBOX_ROOT" CC="$CC" CODEX="$CODEX" RUNNER="$RUNNER" \
+    PROJ="$PROJ" WIPE_HOME="$HOME" python3 - <<'PY'
+import os, sys
+
+root = os.path.realpath(os.environ["SANDBOX_ROOT"])
+paths = [(k, os.environ[k]) for k in ("CC", "CODEX", "RUNNER", "WIPE_HOME")]
+if os.environ.get("PROJ"):
+    paths.append(("PROJ", os.environ["PROJ"]))
+for name, raw in paths:
+    path = os.path.realpath(raw)
+    try:
+        inside = os.path.commonpath([root, path]) == root
+    except ValueError:
+        inside = False
+    if not inside or (name != "WIPE_HOME" and path == root):
+        print(f"wipe: REFUSED: target escapes sandbox: {raw} -> {path}", file=sys.stderr)
+        raise SystemExit(3)
+PY
+fi
+
 python3 - "$PLAN" <<'PY'
 import json, os, shutil, sys
 for t, _ in json.loads(sys.argv[1])["targets"]:

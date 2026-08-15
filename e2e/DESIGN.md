@@ -23,7 +23,7 @@
 - **走真线(same wire)**:ACT 与 ASSERT 都走真实 hand 用的同一根线
   —— brain-mcp 的 Streamable-HTTP/JSON-RPC。不在进程内 `import` vendor 的
   `hermes_cli`(vendor/ 在宿主上只属容器),也不私开后门。
-- **大脑逻辑零改动**:验证 CC 闭环不需要动 brain / bridge / dispatcher 一行。
+- **大脑逻辑零改动**:验证 CC 闭环不需要改 Brain 的执行逻辑。
   整个自动化只替人按下「人在 Claude Code 前把卡做完」这一步(见 §3)。
 - **默认不花钱**:除了被显式打开的 `claude -p` mock,所有动作都是 Zone-0
   数据操作(不调模型),因此 `dry` 跑全程免费(见 §4)。
@@ -46,8 +46,8 @@ harness 活在 repo 里(`one-creator-work` worktree),通过 HTTP 跟**线上活�
   (`text/event-stream`),`mcp_call.py` 负责解析。
 - IP / 端点全部可经环境变量覆盖(见 `lib/common.sh` 顶部:`OC_TS_IP`、
   `OC_E2E_EP_ORCH`、`OC_E2E_EP_THIN`、`OC_E2E_WEBUI_*`)。
-- **线上部署目录** = `/home/claude-user/workspace/one-creator`(含 `hermes-home/`、
-  `team/scripts/cc.sh`、`.env`),即 `LIVE_HOME`。`cc.sh` 开关与凭证都在这里。
+- **线上部署目录** = `/home/claude-user/workspace/one-creator`。harness 只读它的运行
+  配置；所有会写的 HOME、Team 源和 demo 都复制进本轮临时根。
 
 ---
 
@@ -56,64 +56,41 @@ harness 活在 repo 里(`one-creator-work` worktree),通过 HTTP 跟**线上活�
 ### 3.1 它在替谁按按钮
 
 正常的 OC+CC 回路里,流程到了「外部手(claude-code)卡」时,需要一个**人**:
-坐在 Claude Code 前,收到飞书的「卡到了」提醒,跑 `/work`,把卡做完。
+坐在 Claude Code 前跑 `/work`,把卡做完。
 **我们只自动化这最后一步「人把卡做完」**,用 headless 的 `claude -p` 顶上。
 
-关键:**这不需要改大脑/桥/调度器的任何逻辑。** 机制完全骑在现有原生行为上。
+关键:**这不需要改大脑执行逻辑。** 机制完全骑在现有公开 MCP 行为上。
 
 ### 3.2 机制(逐步)
 
-保持自动派发**开着**(`kanban.dispatch_in_gateway=true`)—— 与生产一致。
-dispatcher 每 60s 扫所有看板,把 ready 卡提升,遇到 external-bridge(claude-code)
-卡时 spawn `brain-mcp/bridge.py`:这是一个**非 LLM 的 holder 进程**,它
+mock = 一个 `claude -p`,扮演「把等待中的卡做完」的人，走四步公开协议:
 
-- **CLAIM** 这张卡(持住它的 `run_id`),
-- 每 120s 心跳一次把 run 保持打开,
-- **阻塞等待**手的终端信号,
-- 同时发一条**零 token** 的飞书提醒。
+1. `work_next(project)` 原子筛选、claim 并签发 `lease/run_id`；
+2. `work_context(task_id, board)` 读取卡与上游交接；
+3. 在无 remote 的 demo clone 里真干活；
+4. `work_signal(task_id, run_id, sig='done', result, summary, board)`。
 
-这个常驻、心跳着的 bridge holder,**本身就是那个「假 spawn、在等人」的占位**。
-
-mock = 一个 `claude -p`,扮演那个「把等待中的卡做完」的创始人。它的流程
-(无新逻辑):
-
-1. `awaiting_hand(project)` —— 拿到被 bridge 持住的卡 + 它的 `run_id`;
-2. `kanban_get` 这张卡;
-3. 在 demo repo 里**真干活**;
-4. `signal(task_id, run_id, sig='done', result=...)`。
-
-bridge 下一个 tick 通过 `read_signal` 读到这个信号,**原生地** `complete()` 掉这张卡
-(run-id 守卫),然后退出。若干活时撞上 7 类硬门之一,mock 改调
-`signal(..., sig='blocked', reason=...)`。(手也可以直接带 `run_id` 调
-`kanban_complete`;两条路都受 run-id 守卫。)
+Brain 在同一次 `work_signal` 中校验 lease、写终态并解锁 DAG，不依赖常驻 holder 或
+周期 tick。做不下去时发 `work_signal(sig='blocked', question/options)`，形成统一
+`work_pending`；人通过 `work_respond` 回答后，新执行轮次重新 `work_next`。
 
 ### 3.3 时序图
 
 ```
-founder           webui            Hermes(cto)        dispatcher          bridge.py            claude -p mock
-  │                 │                  │                  │                  (holder)               │
-  │ post GOAL ─────►│                  │                  │                     │                   │
-  │ (board chat)    │── chat ─────────►│                  │                     │                   │
-  │                 │                  │ decompose        │                     │                   │
-  │                 │                  │ → 建卡(原生唯一写者)                  │                   │
-  │                 │                  │                  │ 每60s 扫板          │                   │
-  │                 │                  │                  │ promote ready       │                   │
-  │                 │                  │                  │ spawn ─────────────►│ CLAIM(run_id)     │
-  │                 │                  │                  │                     │ feishu notify(0tok)│
-  │                 │                  │                  │                     │ heartbeat 每120s   │
-  │                 │                  │                  │                     │ BLOCK 等信号       │
-  │                 │                  │                  │                     │                   │ awaiting_hand
-  │                 │                  │                  │                     │◄── (拿到卡+run_id)─┤
-  │                 │                  │                  │                     │                   │ kanban_get
-  │                 │                  │                  │                     │                   │ 在 demo repo 干活
-  │                 │                  │                  │                     │◄── signal(done) ──┤
-  │                 │                  │                  │                     │ read_signal        │
-  │                 │                  │                  │                     │ complete()(run守卫)│
-  │                 │                  │                  │                     │ exit               │
-  │                 │◄── 卡 done ──────┼──────────────────┼─────────────────────┘                   │
+founder           webui/Team             Brain MCP                         CC/Codex mock
+  │                   │                      │                                  │
+  │ goal/confirm ────►│── team_commit ─────►│ 建 WorkItem + cards              │
+  │                   │                      │◄──── work_next(project) ─────────┤
+  │                   │                      │ claim + lease(run_id) ──────────►│
+  │                   │                      │◄──── work_context ───────────────┤
+  │                   │                      │                                  │ 在 sandbox 干活
+  │                   │                      │◄──── work_signal(done,run_id) ───┤
+  │                   │                      │ verify lease + terminal + unlock │
+  │                   │◄── snapshot done ───│                                  │
 ```
 
-撞硬门时:mock 发 `signal(blocked, reason=...)`,bridge 据此把卡置 blocked 而非 done。
+需要人判断时:mock 发结构化 `work_signal(blocked, question/options)`；回答经
+`work_pending/work_respond` 共用真相完成，不绑定通知渠道。
 
 ### 3.4 为什么是「投种 = 真实路径」,不是 plan_commit
 
@@ -136,14 +113,11 @@ Agent-SDK 额度池**;交互式订阅不再覆盖程序化调用。所以它**�
 
 1. **`OC_E2E_ALLOW_CC=1`** —— 只由 `run.sh live` 模式设置,且包在一个无论
    exit/INT/TERM 都会恢复 OFF 的 trap 里。
-2. **`team/.cc-allow-headless` 存在于 `LIVE_HOME`** —— 即现有
-   `team/scripts/cc.sh` 用的那个开关文件(创始人手动的 one-creator↔CC 切换)。
+2. **`OC_E2E_HEADLESS_GATE` 指向的本轮临时门存在** —— 不复用 live repo 开关。
 3. **`E2E_MODE=live`** —— dry 模式永远不可能调起 `claude -p`。
 
-`run.sh live` 的动作序列:**只创建/删除 `team/.cc-allow-headless` 开关文件**(不调
-`cc.sh on`,因为 `cc.sh on` 会顺手解锁创始人 stash 的 dispatcher 凭证;mock 跑的是
-claude-user 自己的 `claude -p` Max 凭证,用不到那套,所以**绝不动凭证 lock 态**) → 设
-`OC_E2E_ALLOW_CC=1` → 跑 suite → trap 删除开关文件复位(若文件本就存在则保留)。
+`run.sh live` 创建本轮临时根和成本门，克隆并移除 demo remote，设置
+`OC_E2E_ALLOW_CC=1`，最后由 trap 精确删除临时根。它不写 live Team、真实 HOME 或 demo。
 
 纵深防御:`common.sh` 的 `cc_mock()` 默认把 `OC_E2E_ALLOW_CC` 兜底为 `0`;
 真正翻开它的只有 `run.sh live`。
@@ -163,7 +137,7 @@ claude-user 自己的 `claude -p` Max 凭证,用不到那套,所以**绝不动�
 | 层 | 工具 | 计费 | 说明 |
 |---|---|---|---|
 | ACT + ASSERT 走真线 | `lib/mcp_call.py`(经 `common.sh` 的 `mcp_orch`/`mcp_thin`) | **免费(Zone-0)** | 极简 Streamable-HTTP/JSON-RPC MCP 客户端:initialize 握手 → `mcp-session-id` → `tools/call`,解析 SSE。从不调模型。 |
-| 确定性状态断言 | brain-mcp 工具(`kanban_list`/`kanban_get`/`roster_query` 等) | 免费 | 读看板/roster 状态,与 UI 渲染的是同一份数据。 |
+| 确定性状态断言 | brain-mcp 工具(`recall_board`/`work_context`/`team_roster` 等) | 免费 | 读看板/roster 状态,与 UI 渲染的是同一份数据。 |
 | webui UI 用例 | a-browser 对**公网** URL,operator 驱动 | 免费 | pure-chat 渲染、看板 UI、team 面板、DAG;用 `run.sh record <id> pass\|fail "<note>"` 回写。 |
 | 团队层 CLI 用例 | `team/scripts/gen-profiles.py`、`team/scripts/equip.py`、`team/team-ops/checkup.py`、`team/team-ops/routing/{gate.py,score_native.py}` | **可在 dry 跑** | 这些**可能**调便宜的 brain-①(LKEAP,经 `cli-proxy-api:8317`),**不是**计量的 Anthropic 池,所以 dry 模式允许。 |
 
@@ -225,6 +199,6 @@ ID 命名前缀对应五个面:`PC`(pure-chat)、`KB`(kanban)、`CC`(CC 协作)�
 
 2. **`plan_commit` 直接落卡**(2026-06-15 起):HITL 治理门 + dispatcher "prepare-only"
    硬门 + `allow_live_dispatcher` 参数**已整体移除**(1.0 未跑通前过早,见
-   docs/design/system-model.md)。落卡后 dispatcher 促 ready 卡 →
-   hand!=none 路由到人驱动 bridge;真闸=执行时人在 CC + CC permission。
+   docs/design/system-model.md)。落卡后 hand 通过 `work_next` 原子提升并领取；
+   真闸=执行时人在 CC + CC permission。
    → 原 KB04(测拒绝)/KB05(测 allow_live_dispatcher 透传)已退役,合并为新 KB04(测直接落卡)。

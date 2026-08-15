@@ -59,6 +59,10 @@ llm_available() {
 # 而这里是本机测试进程自己的输出,可以看全。
 llm_run() {
   local cwd="$1" tools="$2" prompt="$3"
+  if [ -d "$cwd/.git" ] && [ -n "$(git -C "$cwd" remote 2>/dev/null)" ]; then
+    echo "llm_run: REFUSED: cwd has a git remote: $cwd" >&2
+    LLM_RC=3; export LLM_RC; return 0
+  fi
   LLM_OUT="$(mktemp)"
   ( cd "$cwd" && timeout "${OC_E2E_LLM_TIMEOUT:-600}" claude -p "$prompt" \
       --output-format stream-json --verbose \

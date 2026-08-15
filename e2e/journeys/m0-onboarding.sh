@@ -43,6 +43,13 @@ SCEN=m0; JC_BUCKET=mode-b
 source "$ROOT/scenarios/lib/journey-common.sh" "$@"
 source "$ROOT/lib/budget.sh"
 
+# 冷启动发生在隔离 HOME + 无 remote 项目 clone 中，绝不卸载当前用户的 OC。
+M0_HOME="$JC_SANDBOX_ROOT/hand"
+mkdir -p "$M0_HOME"
+export HOME="$M0_HOME" OC_CC_HOME="$M0_HOME/.claude" CODEX_HOME="$M0_HOME/.codex"
+export OC_RUNNER_HOME="$M0_HOME/.oc"
+export PATH="$M0_HOME/.local/bin:/usr/local/bin:/usr/bin:/bin"
+
 JOURNEY="M0 冷启动接入"
 PERSONA=junior-dev
 budget_begin "$JOURNEY" 3   # 装(1)+ join(1)+ 看接入页确认(1)
@@ -91,7 +98,8 @@ curl -fsSL "http://$TS_IP:8932/oc" 2>"$OUT/steps/M0_INSTALL.err" | sh > "$OUT/st
 a "oc 二进制装上" bash -c 'command -v oc >/dev/null 2>&1'
 
 echo "▶ join 一个真实项目目录"
-WORKDIR="${OC_E2E_ALGO_DIR:-/home/claude-user/workspace/algorithm_practice}"
+M0_PROJECT_SOURCE="${OC_E2E_ALGO_DIR:-/home/claude-user/workspace/algorithm_practice}"
+jc_git_clone_sandbox WORKDIR "$M0_PROJECT_SOURCE" m0-project || exit 2
 ( cd "$WORKDIR" && export PATH="$PATH:$HOME/.local/bin" && oc join > "$OUT/steps/M0_JOIN.log" 2>&1 )
 a "join 后有 .oc/project 锚" bash -c "[ -f '$WORKDIR/.oc/project' ]"
 budget_turn "把命令粘进终端敲回车(算一次决定,不算逐字打字)"

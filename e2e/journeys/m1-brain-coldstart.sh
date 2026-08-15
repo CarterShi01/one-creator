@@ -60,7 +60,9 @@ source "$ROOT/lib/budget.sh"
 
 JOURNEY="M1 /brain 冷启动"
 PERSONA=junior-dev
-WORKDIR="${OC_E2E_ALGO_DIR:-/home/claude-user/workspace/algorithm_practice}"
+M1_SOURCE="${OC_E2E_ALGO_DIR:-/home/claude-user/workspace/algorithm_practice}"
+jc_git_clone_sandbox WORKDIR "$M1_SOURCE" m1-project || exit 2
+mkdir -p "$WORKDIR/.oc"; printf '%s\n' algorithm_practice > "$WORKDIR/.oc/project"
 SF="$OUT/m1.session"
 
 FAILED=0

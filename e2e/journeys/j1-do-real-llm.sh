@@ -26,7 +26,14 @@ source "$HERE/../lib/budget.sh"
 
 JOURNEY="J1 /do 一句话 → 预演"
 PROJECT="algorithm_practice"
-WORKDIR="${OC_E2E_ALGO_DIR:-/home/claude-user/workspace/algorithm_practice}"
+J1_SOURCE="${OC_E2E_ALGO_DIR:-/home/claude-user/workspace/algorithm_practice}"
+J1_SANDBOX="$(mktemp -d "${TMPDIR:-/tmp}/oc-e2e-j1-XXXXXX")"
+j1_cleanup() { case "$J1_SANDBOX" in "${TMPDIR:-/tmp}"/oc-e2e-j1-*) rm -rf -- "$J1_SANDBOX";; esac; }
+trap j1_cleanup EXIT INT TERM
+git clone --quiet --no-hardlinks "$J1_SOURCE" "$J1_SANDBOX/project" || exit 2
+git -C "$J1_SANDBOX/project" remote remove origin 2>/dev/null || true
+WORKDIR="$J1_SANDBOX/project"
+mkdir -p "$WORKDIR/.oc"; printf '%s\n' "$PROJECT" > "$WORKDIR/.oc/project"
 COST_CAP="${OC_E2E_J1_COST_CAP:-0.60}"
 
 FAILED=0

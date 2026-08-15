@@ -59,12 +59,14 @@ tc_MEM05() {
 }
 
 # ── notebook（SilverBullet）─────────────────────────────────────────────────────
-CASE NB01 notebook auto "recall_notebook(query) 返回命中"
+CASE NB01 notebook auto "recall_notebook(query) 返回稳定搜索形状(空 vault 允许零命中)"
 tc_NB01() {
   local out; out="$(mcp_orch recall_notebook '{"query":"hermes"}' 2>&1)"
   assert_json_ok "$out" || { case_fail "$CASE_ERR"; return; }
-  local n; n="$(printf '%s' "$out" | jval "d.get('count',0)")"
-  [ "${n:-0}" -gt 0 ] && case_pass "notebook 命中 $n 条" || case_fail "recall_notebook(query) 零命中"
+  if printf '%s' "$out" | python3 -c 'import json,sys; d=json.load(sys.stdin); assert isinstance(d.get("count"),int) and isinstance(d.get("hits"),list)' 2>/dev/null; then
+    local n; n="$(printf '%s' "$out" | jval "d.get('count',0)")"
+    case_pass "notebook 搜索契约正常(count=$n；空个人 vault 合法)"
+  else case_fail "recall_notebook 搜索形状异常:$(printf '%s' "$out" | head -c 160)"; fi
 }
 
 CASE NB02 notebook auto "recall_notebook(path) 读到内容(参数契约)"

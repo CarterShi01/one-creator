@@ -5,7 +5,10 @@ SCEN=s5
 source "$(dirname "${BASH_SOURCE[0]}")/../lib/journey-common.sh" "$@"
 
 PA="algorithm_practice"; PB="oc-e2e-demo"
-DA="/home/claude-user/workspace/algorithm_practice"; DB="/home/claude-user/workspace/oc-e2e-demo"
+jc_git_clone_sandbox DA "${OC_S5_PROJECT_A:-/home/claude-user/workspace/algorithm_practice}" s5-a || exit 2
+jc_git_clone_sandbox DB "${OC_S5_PROJECT_B:-/home/claude-user/workspace/oc-e2e-demo}" s5-b || exit 2
+mkdir -p "$DA/.oc" "$DB/.oc"
+printf '%s\n' "$PA" > "$DA/.oc/project"; printf '%s\n' "$PB" > "$DB/.oc/project"
 
 sq_en() { mcp squad_get "{\"project\":\"$1\"}" | python3 -c "import json,sys; e=json.load(sys.stdin).get('enabled',{}); print(json.dumps(e,sort_keys=True))" 2>/dev/null; }
 

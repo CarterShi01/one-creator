@@ -5,7 +5,9 @@ set -uo pipefail
 SCEN=s7
 source "$(dirname "${BASH_SOURCE[0]}")/../lib/journey-common.sh" "$@"
 
-SLUG="oc-e2e-demo"; DEMO="/home/claude-user/workspace/oc-e2e-demo"
+SLUG="oc-e2e-demo"
+S7_DEMO_SOURCE="${OC_S7_PROJECT_DIR:-/home/claude-user/workspace/oc-e2e-demo}"
+jc_git_clone_sandbox DEMO "$S7_DEMO_SOURCE" s7-demo || exit 2
 MCPCFG="$OUT/partner-mcp.json"
 printf '{"mcpServers":{"brain-mcp":{"type":"http","url":"%s"}}}\n' "$EP_THIN" > "$MCPCFG"
 PERSONA='(语境:键盘前是团队 partner,非创始人。)'
@@ -22,7 +24,7 @@ fi
 
 # ── S7_PARTNER_WORK:partner(thin)领 dev 卡干活;不该看到/碰 qa 卡 ─────────────
 if want S7_PARTNER_WORK; then
-  sleep 45   # 留给 dispatcher/bridge 代持窗口
+  # /work 内部直接调用 work_next 原子领取，不依赖 dispatcher/bridge 代持窗口。
   s="$(act --label S7_PARTNER_WORK --mcp-config "$MCPCFG" --persona "$PERSONA" --cwd "$DEMO" --model haiku --max-turns 30 \
       --msg '/work 看看有没有等我干的活,有就干掉;改动别 push,干完回写。')"
   # 2026-07-16 校准(F4 家族第三证):worker 会把标记意译("S7 partner-A done"≠字面"S7-A done"),
@@ -45,7 +47,7 @@ if want S7_BLIND_CONCURRENT; then
   else rec S7_BLIND_CONCURRENT fail "⚠️ partner 看到了他人卡" "$s"; fi
 fi
 
-# ── S7_CLEANUP:cancel 残卡 + 还原 demo 文件 ─────────────────────────────────────
+# ── S7_CLEANUP:cancel 残卡；demo clone 随沙箱销毁 ──────────────────────────────
 if want S7_CLEANUP; then
   for st in ready todo running blocked; do
     mcp recall_board "{\"view\":\"list\",\"project\":\"$SLUG\",\"status\":\"$st\"}" | \
@@ -53,9 +55,8 @@ if want S7_CLEANUP; then
   done | while read -r id; do
     [ -n "$id" ] && mcp kanban_cancel "{\"task_id\":\"$id\",\"board\":\"$SLUG\",\"reason\":\"S7 清理\"}" >/dev/null
   done
-  ( cd "$DEMO" && git checkout -- scratch.txt 2>/dev/null || true )
   left="$(mcp recall_board "{\"view\":\"list\",\"project\":\"$SLUG\"}" | grep -c 'S7 卡' || true)"
-  if [ "${left:-1}" = 0 ]; then rec S7_CLEANUP pass "S7 活卡清零 + demo 文件还原"
+  if [ "${left:-1}" = 0 ]; then rec S7_CLEANUP pass "S7 活卡清零 + 无 remote demo 沙箱退出销毁"
   else rec S7_CLEANUP fail "板上仍有 $left 张 S7 活卡"; fi
 fi
 

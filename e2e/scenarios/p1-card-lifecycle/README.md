@@ -30,16 +30,14 @@
 | `P1_HAND_WORKS` | behavioral | codex 经 thin 面领卡、真改文件、发 `work_signal` |
 | `P1_UI_REFLECTS` | deterministic | **手面写 → 浏览器读**:权威说什么,屏幕就得说什么 |
 | `P1_ARTIFACT` | deterministic | 产物对账 —— 看板说 done ≠ 活真干了,真相在文件里 |
-| `P1_CLEANUP` | deterministic | 撤残卡 + 删探针文件(测试不留痕) |
+| `P1_CLEANUP` | deterministic | 撤残卡；无 remote demo clone 随沙箱销毁 |
 
 `P1_UI_REFLECTS` 刻意**不写死某个状态**:卡最终是 done 还是 blocked 取决于手怎么判,
 那不归本步管;本步只管**两面是否一致**。
 
-## 两个必须交代给盲测 actor 的语义(第一轮就栽在这)
+## 两个必须交代给盲测 actor 的语义
 
-1. **卡是被 bridge 代持(`leased`)的,不是"空闲待领"。** bridge 是那个「假 spawn、在等人」
-   的占位,持着 `run_id` 心跳等手的终端信号(`e2e/DESIGN.md` §3.2)。第一轮简报没说,
-   codex 老老实实报告「只有其他会话已租约中的卡」就收工 —— **手没错,是简报没说清**。
+1. **`work_next` 是领取动作，不只是查询。** 它原子签发本次 `run_id`；后续写必须回传。
 2. **`work_signal` 必须显式带 `board`。** 不带时 `P.resolve` 会去问客户端 roots,
    而脚本客户端不报 roots → 死等 = CC18 记过的 "signal hang" 真根因。
 

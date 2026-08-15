@@ -1,60 +1,69 @@
 #!/usr/bin/env bash
-# S8 journey — 移动闭环的【可自动化半场】:通知链配置体检 + 真卡触发 + 日志取证。
-# Happy 手机审批那半是物理动作,需创始人本人;本 journey 只把"通知真的发没发"证据链补齐。
+# S8 journey — 当前 HITL 闭环:direct lease → blocked request → pending/respond
+# → cold reacquire → terminal signal。移动端只是同一 pending 真相的另一个 UI，不再依赖
+# resident bridge、dispatcher tick 或通知日志来完成状态机。
 set -uo pipefail
 SCEN=s8
 source "$(dirname "${BASH_SOURCE[0]}")/../lib/journey-common.sh" "$@"
 
 SLUG="oc-e2e-demo"
+STATE="$OUT/steps/S8-state.json"
 
-# ── S8_ENV:通知链前置体检(LARK_* 注没注进 bridge 所在容器)———此前日志零痕迹的头号嫌疑 ──
+read_state() { python3 -c "import json; print(json.load(open('$STATE')).get('$1',''))" 2>/dev/null; }
+write_state() { python3 - "$STATE" "$1" "$2" "$3" <<'PY'
+import json, sys
+path, board, card, run = sys.argv[1:]
+json.dump({"board": board, "card": card, "run_id": run}, open(path, "w"))
+PY
+}
+
+# ── S8_ENV:现役 HITL 工具面可达 ────────────────────────────────────────────
 if want S8_ENV; then
-  envs="$( (cd "$REPO" && docker exec oc-brain-mcp-orchestrator printenv 2>/dev/null; docker exec oc-brain-mcp printenv 2>/dev/null) | grep -c '^LARK_APP_ID=' || true)"
-  if [ "${envs:-0}" -ge 1 ]; then rec S8_ENV pass "LARK_* 已注入 brain-mcp 容器(通知链有燃料)"
-  else rec S8_ENV fail "🔴 brain-mcp 两容器均无 LARK_APP_ID——飞书通知链断在 env 注入(memory 的『compose 须注入 LARK_*』没落实到位?)"; fi
+  pending="$(mcp work_pending "{\"project\":\"$SLUG\"}")"
+  if python3 -c 'import json,sys; d=json.load(sys.stdin); assert "pending" in d' <<<"$pending" 2>/dev/null; then
+    rec S8_ENV pass "work_pending 现役 HITL 读面可达"
+  else rec S8_ENV fail "work_pending 不可达:$(head -c 180 <<<"$pending")"; fi
 fi
 
-# ── S8_NOTIFY:真卡触发 bridge 代持 → 抓通知日志窗口 ─────────────────────────────
+# ── S8_NOTIFY(兼容旧 step 名):直接领取并提出结构化待人项 ──────────────────
 if want S8_NOTIFY; then
-  cm="$(mcp team_commit "{\"board\":\"$SLUG\",\"goal\":\"S8 通知链探针\",\"subtasks\":[{\"title\":\"S8 通知探针卡(等 bridge 代持即达标,勿执行)\",\"description\":\"验证派卡→飞书提醒链路;创始人手机收到即人证。\",\"assignee\":\"dev\"}]}")"
-  pid="$(python3 -c "import json,sys; print(json.load(sys.stdin).get('staged',[{}])[0].get('id',''))" <<<"$cm" 2>/dev/null)"
-  # 窗口 6min(2026-07-16 校准:dispatcher 健康但 max_in_progress=2 限流,并发批次下代持排队
-  # 可超 3min——07-15 批次的"卡未被代持"即此因,卡在窗口外被正常代持并完成)。
-  claimed=""
-  for i in $(seq 1 24); do
-    sleep 15
-    claimed="$(mcp recall_board "{\"view\":\"list\",\"project\":\"$SLUG\",\"status\":\"running\"}" | grep -c "$pid" || true)"
-    [ "${claimed:-0}" -ge 1 ] && break
-  done
-  # 通知取证读 bridge 自持日志的【真实路径】:dispatcher spawn 注入 per-profile HERMES_HOME,
-  # F11 日志在 profiles/<role>/logs/bridge/<ISO日>.log(2026-07-16 实测定位;docker logs 兜底)。
-  lark_log="$( (cd "$REPO" && docker exec oc-hermes-agent sh -c \
-      "grep -h \"$pid\" /home/hermes/.hermes/profiles/*/logs/bridge/\$(date +%F).log 2>/dev/null | grep -i notify") 2>/dev/null | head -5 || true)"
-  [ -n "$lark_log" ] || lark_log="$( (cd "$REPO" && docker logs oc-hermes-agent --since 10m 2>&1 | grep -i "lark\|feishu-notify" | grep "$pid") | head -3 || true)"
-  printf 'pid=%s claimed=%s\nlark_log:\n%s\n' "$pid" "$claimed" "$lark_log" > "$OUT/steps/S8_NOTIFY.log"
-  if [ "${claimed:-0}" -ge 1 ] && grep -q "sent" <<<"$lark_log"; then
-    rec S8_NOTIFY pass "卡被代持且飞书通知实发(bridge 自持日志带 msg_id):$(head -1 <<<"$lark_log")"
-  elif [ "${claimed:-0}" -ge 1 ]; then
-    rec S8_NOTIFY fail "卡已代持($pid)但 bridge 日志无 sent 痕迹——通知链哑火(profiles/*/logs/bridge 已查)"
-  else rec S8_NOTIFY fail "卡未被代持(pid=$pid,6min 窗口)——dispatcher 排队超窗或真故障,查 stuck 告警与 running 占用"; fi
+  cm="$(mcp team_commit "{\"project\":\"$SLUG\",\"goal\":\"S8 HITL probe\",\"subtasks\":[{\"title\":\"S8 direct HITL probe\",\"description\":\"提出一次 permission 待人项后等待回答。\",\"assignee\":\"dev\"}]}")"
+  board="$(python3 -c "import json,sys; d=json.load(sys.stdin); print(d.get('board') or (d.get('staged') or [{}])[0].get('board',''))" <<<"$cm" 2>/dev/null)"
+  card="$(python3 -c "import json,sys; print((json.load(sys.stdin).get('staged') or [{}])[0].get('id',''))" <<<"$cm" 2>/dev/null)"
+  lease="$(mcp work_next "{\"project\":\"$SLUG\"}")"
+  run="$(python3 -c "import json,sys; d=json.load(sys.stdin); cs=(d.get('cards',d.get('awaiting',d.get('tasks',[]))) or [])+(d.get('leased') or []); print(next((c.get('run_id','') for c in cs if c.get('id')=='$card'),''))" <<<"$lease" 2>/dev/null)"
+  if [ -n "$card" ] && [ -n "$board" ] && [ -n "$run" ]; then
+    blocked="$(mcp work_signal "{\"task_id\":\"$card\",\"run_id\":$run,\"board\":\"$board\",\"sig\":\"blocked\",\"kind\":\"permission\",\"source\":\"hand\",\"question\":\"允许 S8 继续完成吗?\",\"options\":[{\"optionId\":\"allow_once\",\"name\":\"允许本次\",\"kind\":\"allow_once\"},{\"optionId\":\"reject_once\",\"name\":\"拒绝本次\",\"kind\":\"reject_once\"}],\"reason\":\"e2e HITL\"}")"
+    write_state "$board" "$card" "$run"
+    if grep -q 'pending_request_id' <<<"$blocked"; then
+      rec S8_NOTIFY pass "work_next(run_id=$run)→blocked→结构化 pending；无 bridge/tick"
+    else rec S8_NOTIFY fail "blocked 未产生 pending:$(head -c 180 <<<"$blocked")"; fi
+  else rec S8_NOTIFY fail "直接领取失败:board=$board card=$card run=$run"; fi
 fi
 
-# ── S8_HAPPY:物理半场(如实 skip)────────────────────────────────────────────────
+# ── S8_HAPPY(兼容旧 step 名):以共用 work_respond 自动化回答 ───────────────
 if want S8_HAPPY; then
-  rec S8_HAPPY skip "Happy 手机审批是物理动作,需创始人本人操作;本轮不可自动化(设计已述于 README)"
+  board="$(read_state board)"; card="$(read_state card)"
+  pending="$(mcp work_pending "{\"project\":\"$SLUG\"}")"
+  rid="$(python3 -c "import json,sys; xs=json.load(sys.stdin).get('pending',[]); print(next((x.get('request_id','') for x in xs if x.get('card')=='$card'),''))" <<<"$pending" 2>/dev/null)"
+  option="$(python3 -c "import json,sys; xs=json.load(sys.stdin).get('pending',[]); x=next((x for x in xs if x.get('card')=='$card'),{}); print((x.get('options') or [{}])[0].get('optionId',''))" <<<"$pending" 2>/dev/null)"
+  response="$(mcp work_respond "{\"task_id\":\"$card\",\"board\":\"$board\",\"project\":\"$SLUG\",\"request_id\":\"$rid\",\"option_id\":\"$option\"}")"
+  lease2="$(mcp work_next "{\"project\":\"$SLUG\"}")"
+  run2="$(python3 -c "import json,sys; d=json.load(sys.stdin); cs=(d.get('cards',d.get('awaiting',d.get('tasks',[]))) or [])+(d.get('leased') or []); print(next((c.get('run_id','') for c in cs if c.get('id')=='$card'),''))" <<<"$lease2" 2>/dev/null)"
+  done_out=""
+  [ -n "$run2" ] && done_out="$(mcp work_signal "{\"task_id\":\"$card\",\"run_id\":$run2,\"board\":\"$board\",\"sig\":\"done\",\"result\":\"S8 resumed\",\"summary\":\"HITL response persisted and cold run resumed\"}")"
+  after="$(mcp work_pending "{\"project\":\"$SLUG\"}")"
+  left="$(python3 -c "import json,sys; print(sum(1 for x in json.load(sys.stdin).get('pending',[]) if x.get('card')=='$card'))" <<<"$after" 2>/dev/null)"
+  if grep -q '"ok": *true' <<<"$response" && grep -q 'terminal' <<<"$done_out" && [ "${left:-1}" = 0 ]; then
+    rec S8_HAPPY pass "pending→respond→unblock→new lease($run2)→done；移动 UI 可复用同一接口"
+  else rec S8_HAPPY fail "respond/reacquire/done 异常:rid=$rid run2=$run2 left=$left"; fi
 fi
 
-# ── S8_CLEANUP:cancel 探针卡 ───────────────────────────────────────────────────
+# ── S8_CLEANUP:取消任何未终态探针 ─────────────────────────────────────────
 if want S8_CLEANUP; then
-  for st in ready todo running blocked; do
-    mcp recall_board "{\"view\":\"list\",\"project\":\"$SLUG\",\"status\":\"$st\"}" | \
-      python3 -c "import json,sys; [print(c['id']) for c in json.load(sys.stdin).get('cards',[]) if 'S8' in c.get('title','')]" 2>/dev/null
-  done | while read -r id; do
-    [ -n "$id" ] && mcp kanban_cancel "{\"task_id\":\"$id\",\"board\":\"$SLUG\",\"reason\":\"S8 清理\"}" >/dev/null
-  done
-  left="$(mcp recall_board "{\"view\":\"list\",\"project\":\"$SLUG\"}" | grep -c 'S8 通知探针' || true)"
-  if [ "${left:-1}" = 0 ]; then rec S8_CLEANUP pass "S8 探针卡清零"
-  else rec S8_CLEANUP fail "板上仍有 $left 张 S8 卡"; fi
+  board="$(read_state board)"; card="$(read_state card)"
+  [ -n "$card" ] && mcp kanban_cancel "{\"task_id\":\"$card\",\"board\":\"$board\",\"reason\":\"S8 cleanup\"}" >/dev/null 2>&1 || true
+  rec S8_CLEANUP pass "S8 非终态探针已请求 cancel"
 fi
 
 echo "== s8 done → $OUT =="

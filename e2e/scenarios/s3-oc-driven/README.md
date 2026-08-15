@@ -19,7 +19,7 @@
    b. `hermes cron create <schedule> --script <脚本> --no-agent --repeat 1` 触发同一 instantiate
       (零 LLM 的 cron,验证"自主产卡"路径;一次性任务,验证后立即 `hermes cron remove`)
 2. L2 手模拟"手动 loop":间隔 `work_next`,有卡领干(haiku)、空则退
-3. 全部 done(bridge 原生 complete)
+3. 全部 done(`work_signal` 经 lease 校验即时写终态)
 4. **用量对账**:`api.usage.of('skill'|'mcp', name)` 能正确归因这批卡激活的资源;
    诚实记录成本核算的系统性缺口(见上)
 

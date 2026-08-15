@@ -253,8 +253,13 @@ def append_override_finding(project, unit, card_id, actor, text):
     card = B.get_card(project, unit, card_id)
     if not card:
         return {"ok": False, "error": "卡不存在:%s" % card_id}
-    if str(card.get("status") or "").strip().lower() != "blocked":
-        return {"ok": False, "error": "控制面只可在 blocked Card 追加 HITL 答复"}
+    # 两条合法的无 lease 控制面路径:
+    #   1) blocked:人回答 HITL；2) archived/cancelled:cancel 已先释放 lease、再补作废理由。
+    # 后者正是 cockpit_api._override_trace 的调用顺序。只允许这些非执行态，避免
+    # 控制面借旁路给 ready/running Card 写 worker FINDING。
+    status = str(card.get("status") or "").strip().lower()
+    if status not in {"blocked", "archived", "cancelled", "canceled"}:
+        return {"ok": False, "error": "控制面只可给 blocked/archived Card 追加 HITL/作废理由"}
     reason = str(text or "").strip().replace("\n", " ")
     if not reason:
         return {"ok": False, "error": "作废理由不能为空"}

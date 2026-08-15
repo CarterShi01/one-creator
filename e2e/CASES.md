@@ -37,12 +37,12 @@
 | **KB03** | auto | `work_context` 取真实卡 → 完整 worker 上下文 | 手接卡时上下文够不够 |
 | **KB04** | auto | `team_commit` **直接落卡**(2026-06-15:HITL/dispatcher 硬门已移除,无需 flag）| 落卡本身是否正常 |
 | **KB06** | auto | `recall_board(view=mine, claude-code)` 列出该执行器的卡（只读挑活）| 手能不能找到"自己的活" |
-| **KB07** | auto | `work_next` 返回 bridge 持有的等待队列（含 run_id）| 人机交接队列是否清楚 |
+| **KB07** | auto | `work_next` 原子选择并签发 lease（含 run_id）| 人机交接队列是否清楚 |
 | **KB08** | auto | `recall_board(view=digest)` 返回 running/ready/done 增量 | 看板刷新机制 |
 | **KB09** | auto | `kanban_comment` 已退役且不再出现在公开面 | 四条边唯一写路 |
 | **KB10** | auto | `work_context` 取不存在的卡 → 优雅报错不崩 | 错误处理健壮性 |
-| **KB11** | auto | claim 一张已 running（bridge 持有）的卡 → 被拒（原子性）| 并发安全 |
-| **KB12** | live | 全生命周期：已播种卡 → mock 干活 → `work_signal(done)` → bridge 原生 complete | 端到端闭环是否真跑通 |
+| **KB11** | auto | 第二个 holder claim 一张已有有效 lease 的卡 → 被拒（原子性）| 并发安全 |
+| **KB12** | live | 全生命周期：已播种卡 → mock 直接领取 → `work_signal(done)` 即时终态 | 端到端闭环是否真跑通 |
 | **KB13** | live | run-id 守卫：用过期 run_id 完成被弹回（ADR-0010）| 一致性守卫 |
 | **KB14** | live | 撤销通道：`kanban_cancel`(座舱专属) 在飞卡 → `work_alive` alive=false | 撤销是否可靠 |
 | **KB15** | browser | 看板 UI 渲染卡 + 状态列（a-browser）| UI 直观性 |
@@ -58,7 +58,7 @@
 | **CC04** | auto | `work_report(discovery, crosses=role)` 落 outbox 事件，手**不自己建卡** | 编排归脑的纪律 |
 | **CC05** | auto | OC work-mode hooks 已挂（session-start/report-back/reflux）| 会话纪律自动注入 |
 | **CC06** | auto | CC 纪律物件齐全（内外环契约 doc + `/do`/`/next` 命令）| 上手文档是否到位 |
-| **CC07** | live | **头号用例**：claude -p mock 扮演"收到飞书来完成等待卡的人"（work_next→干活→work_signal done）| 人机 mock 是否真能替代手工 CC |
+| **CC07** | live | **头号用例**：claude-p mock 扮演领取并完成等待卡的人（work_next→干活→work_signal done）| 人机 mock 是否真能替代手工 CC |
 | ~~CC08~~ | — | 退役 2026-06-15：测 7 硬门执行端拦截，HITL 治理已整体移除（§9.2） | — |
 | **CC10** | brain1 | `team_roster(question=...)` 回答"谁来做"（只读决策情报，7 硬门已移除）| 不开 webui 也能问脑 |
 | **CC11** | auto | 源头②正路：founder `team_commit` 直接落卡（无 refused、assignee 正确）| 座舱侧对照 |
@@ -66,9 +66,9 @@
 | **CC13** | auto | **W2 后翻转**：project 作用域仍解析正确，但卡落在**这件活自己的 `wi_` 板**上，且必绑定 WorkItem（不再有游离卡）| 板解析 + 收口生效 |
 | **CC14** | auto | 源头②DAG：子卡依赖父卡 → 父未完成时子卡不 ready（todo）| 依赖图正确 |
 | **CC15** | auto | 源头②=借 CC 大脑：`plan_request` 已删（调用报未知工具）| 自造拆解器已退役 |
-| **CC16** | live | **贯通②**：`team_commit`→bridge→mock 干活→`work_signal done`→完成（源头②端到端，闭 card-sources 的"无贯通 e2e"缺口）| ②全链是否真通 |
+| **CC16** | live | **贯通②**：`team_commit`→`work_next` direct lease→mock 干活→`work_signal done`→完成 | ②全链是否真通 |
 | **CC17** | auto | **ADR 0091 翻转**：整板视图在 `:8930` 上放开；而**看不见的板拿不到**（与不存在同一个回答）| 归属闸接管了失明 |
-| **CC18** | auto | **贯通②(确定性·无 mock)**：team_commit→bridge→自己 `work_signal(done,run_id)`→轮询卡 done（慢 ~200s）| ②全链可靠回归 + bridge 120s tick 延迟可见 |
+| **CC18** | auto | **贯通②(确定性·无 mock)**：team_commit→`work_next`→`work_signal(done,run_id)`→立即 done | direct lease + 即时终态回归 |
 
 ## 4. Team 管理 — 10 条
 
@@ -115,7 +115,7 @@
 | **MEM03** | auto | recall_memory(query) 20s 内返回(回归无界扫描挂起) | 性能 |
 | **MEM04** | auto | recall_memory(global) 20s 内返回 | 性能 |
 | **MEM05** | auto | 项目记忆写入不污染 global(分层隔离) | 分层正确性 |
-| **NB01** | auto | recall_notebook(query) 返回命中 | 笔记检索 |
+| **NB01** | auto | recall_notebook(query) 返回稳定搜索形状(空 vault 允许零命中) | 笔记检索 |
 | **NB02** | auto | recall_notebook(path) 读到内容(参数契约) | 笔记读取 |
 | **RF01** | auto | learn_deposit 写可移植项目记忆(ADR 0021) | 学习回流 |
 | **RF02** | auto | reflux v2:reflux_replay 工具已删(不再绕 :8642)| off-track 修复回归门 |

@@ -55,25 +55,3 @@ for c in d.get('cards',[]):
 board_card_count() {
   mcp_orch recall_board "{\"view\":\"list\",\"board\":\"$1\",\"status\":\"\"}" 2>/dev/null | jval "d.get('count',0)"
 }
-
-# snap_paths "<repo-relative paths, space-sep>" -> echoes a tmp dir holding a backup.
-# Pair with unsnap_paths to make a mutating CLI test NON-mutating (restore after asserting).
-snap_paths() {
-  local bak; bak="$(mktemp -d)"
-  local p; for p in $1; do
-    if [ -e "$REPO_DIR/$p" ]; then mkdir -p "$bak/$(dirname "$p")"; cp -a "$REPO_DIR/$p" "$bak/$p" 2>/dev/null; fi
-  done
-  printf '%s' "$bak"
-}
-# unsnap_paths <bakdir> "<paths>"  — restore the snapshot, then drop the backup.
-unsnap_paths() {
-  local bak="$1"; local p
-  for p in $2; do
-    if ! rm -rf "$REPO_DIR/$p" 2>/dev/null; then
-      warn "snapshot restore skipped for $p: cannot remove current path"
-      continue
-    fi
-    [ -e "$bak/$p" ] && { mkdir -p "$(dirname "$REPO_DIR/$p")"; cp -a "$bak/$p" "$REPO_DIR/$p" 2>/dev/null; }
-  done
-  rm -rf "$bak"
-}

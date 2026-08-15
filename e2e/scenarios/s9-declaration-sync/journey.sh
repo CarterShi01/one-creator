@@ -1,53 +1,73 @@
 #!/usr/bin/env bash
-# S9 journey — 声明变更传播:roster 加注释行(内容变→bundle 版本变;零语义,免 commit)
-# → rebuild bundle → L2 手感知漂移 → oc sync 收敛 → revert + 再收敛。trap 兜底必还原。
+# S9 journey — declaration → bundle → isolated hand apply → reconcile。
+# 全链使用无 remote source clone 与临时 HOME，不再改 live roster 或远程 L2。
 set -uo pipefail
 SCEN=s9
 source "$(dirname "${BASH_SOURCE[0]}")/../lib/journey-common.sh" "$@"
 
-ROSTER="$REPO/team/core/roster.yaml"
-MARK="# e2e-s9-drift-probe $(date +%s)(测试注释,journey 结束自动删)"
-restore_roster() { ( cd "$REPO" && git checkout -- team/core/roster.yaml 2>/dev/null ) || true; }
-trap 'restore_roster' EXIT INT TERM
+jc_source_snapshot S9_ROOT s9-source || exit 2
+ROSTER="$S9_ROOT/team/core/roster.yaml"
+OUT0="$JC_SANDBOX_ROOT/bundle-v0"
+OUT1="$JC_SANDBOX_ROOT/bundle-v1"
+HAND_HOME="$JC_SANDBOX_ROOT/hand-home"
+MARK="# e2e-s9-drift-probe $(date +%s)"
 
-bundle_ver() { python3 -c "import json;print(json.load(open('$REPO/team/.gen/bundles/cc.manifest.json')).get('version') or json.load(open('$REPO/team/.gen/bundles/cc.manifest.json')).get('sha','?'))" 2>/dev/null; }
-l2_stamp() { timeout 30 ssh l3-host 'python3 -c "import json;d=json.load(open(\"/home/ubuntu/.claude/oc/harness-version\"));print(d.get(\"version\") or d.get(\"sha\",\"?\"))" 2>/dev/null'; }
+bundle_ver() { python3 -c "import json; print(json.load(open('$1/cc.manifest.json'))['version'])"; }
+hand_ver() { python3 -c "import json; d=json.load(open('$HAND_HOME/.claude/oc/harness-version')); print(d.get('version') or d.get('sha',''))" 2>/dev/null; }
+build_at() { ( cd "$S9_ROOT" && python3 distribution/bundle/build_bundle.py --hand cc --out "$1" ); }
+apply_at() { # apply_at <bundle-dir> <extract-name>
+  local bundle="$1" extract="$JC_SANDBOX_ROOT/$2"
+  mkdir -p "$extract" "$HAND_HOME"
+  tar -xzf "$bundle/cc.tar.gz" -C "$extract"
+  HOME="$HAND_HOME" OC_CC_HOME="$HAND_HOME/.claude" OC_RUNNER_HOME="$HAND_HOME/.oc" \
+    bash "$extract/apply.sh"
+}
 
-# ── S9_MUTATE:声明变更 + 重建 bundle,版本必须变 ─────────────────────────────
+# ── S9_MUTATE:同一 compiler 对声明 diff 必须产生新内容地址版本 ─────────────
 if want S9_MUTATE; then
-  v0="$(bundle_ver)"
+  build_at "$OUT0" > "$OUT/steps/S9_MUTATE.log" 2>&1
+  v0="$(bundle_ver "$OUT0")"
   printf '%s\n' "$MARK" >> "$ROSTER"
-  ( cd "$REPO" && python3 distribution/bundle/build_bundle.py ) > "$OUT/steps/S9_MUTATE.log" 2>&1
-  v1="$(bundle_ver)"
-  if [ -n "$v1" ] && [ "$v0" != "$v1" ]; then rec S9_MUTATE pass "声明变更→bundle 版本 $v0 → $v1"
-  else rec S9_MUTATE fail "版本未变(v0=$v0 v1=$v1),见 log"; fi
+  build_at "$OUT1" >> "$OUT/steps/S9_MUTATE.log" 2>&1
+  v1="$(bundle_ver "$OUT1")"
+  if [ -n "$v1" ] && [ "$v0" != "$v1" ]; then
+    printf '%s\n%s\n' "$v0" "$v1" > "$OUT/steps/S9-versions.txt"
+    rec S9_MUTATE pass "声明变更→bundle 内容版本 $v0 → $v1"
+  else rec S9_MUTATE fail "版本未变(v0=$v0 v1=$v1)"; fi
 fi
 
-# ── S9_DRIFT:L2 本地戳 ≠ 脑端新 manifest(漂移可检)──────────────────────────
+# ── S9_DRIFT:已装基线与新 desired manifest 不同 ───────────────────────────
 if want S9_DRIFT; then
-  st="$(l2_stamp)"; mv="$(bundle_ver)"
-  if [ -n "$st" ] && [ -n "$mv" ] && [ "$st" != "$mv" ]; then
-    rec S9_DRIFT pass "漂移可检:L2 戳=$st ≠ 脑端 manifest=$mv"
-  else rec S9_DRIFT fail "st=$st mv=$mv(相同或取不到)"; fi
+  [ -f "$OUT0/cc.manifest.json" ] || build_at "$OUT0" > "$OUT/steps/S9_DRIFT.log" 2>&1
+  if ! grep -qF "$MARK" "$ROSTER"; then printf '%s\n' "$MARK" >> "$ROSTER"; fi
+  [ -f "$OUT1/cc.manifest.json" ] || build_at "$OUT1" >> "$OUT/steps/S9_DRIFT.log" 2>&1
+  apply_at "$OUT0" apply-v0 >> "$OUT/steps/S9_DRIFT.log" 2>&1
+  st="$(hand_ver)"; desired="$(bundle_ver "$OUT1")"
+  if [ -n "$st" ] && [ "$st" != "$desired" ]; then rec S9_DRIFT pass "漂移可检:installed=$st desired=$desired"
+  else rec S9_DRIFT fail "st=$st desired=$desired"; fi
 fi
 
-# ── S9_SYNC:L2 oc sync 收敛到新版本 ─────────────────────────────────────────
+# ── S9_SYNC:apply desired bundle 后版本戳收敛 ──────────────────────────────
 if want S9_SYNC; then
-  timeout 120 ssh l3-host 'export PATH=$PATH:~/.local/bin; oc sync' > "$OUT/steps/S9_SYNC.log" 2>&1
-  st="$(l2_stamp)"; mv="$(bundle_ver)"
-  if [ -n "$st" ] && [ "$st" = "$mv" ]; then rec S9_SYNC pass "sync 后 L2 戳=$st == 脑端 manifest(收敛)"
-  else rec S9_SYNC fail "sync 后仍漂移:st=$st mv=$mv,见 log"; fi
+  [ -f "$OUT1/cc.manifest.json" ] || {
+    grep -qF "$MARK" "$ROSTER" || printf '%s\n' "$MARK" >> "$ROSTER"
+    build_at "$OUT1" > "$OUT/steps/S9_SYNC.log" 2>&1
+  }
+  apply_at "$OUT1" apply-v1 >> "$OUT/steps/S9_SYNC.log" 2>&1
+  st="$(hand_ver)"; desired="$(bundle_ver "$OUT1")"
+  if [ "$st" = "$desired" ]; then rec S9_SYNC pass "apply 后 installed=$st == desired"
+  else rec S9_SYNC fail "apply 后仍漂移:st=$st desired=$desired"; fi
 fi
 
-# ── S9_REVERT:声明还原 + bundle 重建 + L2 再收敛 → 全链回到起点 ────────────────
+# ── S9_REVERT:重新应用基线产物，证明声明回退同样可收敛 ───────────────────
 if want S9_REVERT; then
-  restore_roster
-  ( cd "$REPO" && python3 distribution/bundle/build_bundle.py ) >> "$OUT/steps/S9_MUTATE.log" 2>&1
-  timeout 120 ssh l3-host 'export PATH=$PATH:~/.local/bin; oc sync' > "$OUT/steps/S9_REVERT.log" 2>&1
-  st="$(l2_stamp)"; mv="$(bundle_ver)"
-  clean="$(cd "$REPO" && git status --porcelain team/core/roster.yaml)"
-  if [ -z "$clean" ] && [ "$st" = "$mv" ]; then rec S9_REVERT pass "roster 零残留 + L2 已随 revert 后版本收敛($st)"
-  else rec S9_REVERT fail "clean=[$clean] st=$st mv=$mv"; fi
+  [ -f "$OUT0/cc.manifest.json" ] || build_at "$OUT0" > "$OUT/steps/S9_REVERT.log" 2>&1
+  apply_at "$OUT0" apply-revert >> "$OUT/steps/S9_REVERT.log" 2>&1
+  st="$(hand_ver)"; baseline="$(bundle_ver "$OUT0")"
+  remotes="$(git -C "$S9_ROOT" remote | wc -l | tr -d ' ')"
+  if [ "$st" = "$baseline" ] && [ "$remotes" = 0 ]; then
+    rec S9_REVERT pass "回退 bundle 后重新收敛到 $baseline；source clone 无 remote"
+  else rec S9_REVERT fail "st=$st baseline=$baseline remotes=$remotes"; fi
 fi
 
 echo "== s9 done → $OUT =="

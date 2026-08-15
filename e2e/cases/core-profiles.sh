@@ -50,8 +50,7 @@ tc_CP09() {
 
 CASE CP10 core-profiles live "dev core profile EXECUTES: mock fixes the demo bug -> pytest goes green"
 tc_CP10() {
-  # reset the fixture so the bug is present each run (repeatable/regression)
-  ( cd "$DEMO_DIR" && git checkout -- src/calc.py 2>/dev/null )
+  # run.sh 已为整轮提供无 remote 的一次性 clone；不能再 checkout 真实 demo。
   local before; before="$( cd "$DEMO_DIR" && python3 -m pytest -q 2>&1 | tail -1 )"
   cc_mock --label CP10 --cwd "$DEMO_DIR" --brief \
 "你是 dev 角色的 Claude Code。对项目 $PROJECT 调 work_next 看有没有等你的卡。

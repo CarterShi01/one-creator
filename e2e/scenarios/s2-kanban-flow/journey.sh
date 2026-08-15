@@ -6,11 +6,12 @@ set -uo pipefail
 SCEN=s2
 source "$(dirname "${BASH_SOURCE[0]}")/../lib/journey-common.sh" "$@"
 
-DEMO="/home/claude-user/workspace/algorithm_practice"
+S2_DEMO_SOURCE="${OC_S2_PROJECT_DIR:-/home/claude-user/workspace/algorithm_practice}"
+jc_git_clone_sandbox DEMO "$S2_DEMO_SOURCE" s2-demo || exit 2
 WIN_DEMO_HINT="Windows codex-workspace\\algorithm_practice(已接入,thin :8930)"
 SLUG="algorithm_practice"
 SF="$OUT/s2.session"
-# 2026-07-16:demo 是创始人的真仓,可能带存量脏文件——开跑先存基线,清理只对【本场景新增】负责
+# clone 从已提交基线开始且没有 remote；场景写入只存在于沙箱。
 DEMO_BASELINE="$(cd "$DEMO" && git status --porcelain 2>/dev/null | sort)"
 
 # board() 惰性解析并缓存:ADR 0112 收尾后 project 可以有多个 work unit,recall_board
@@ -91,18 +92,16 @@ if want S2_UNLOCK_CHECK; then
   if [ "${done1:-0}" -lt 2 ]; then
     rec S2_UNLOCK_CHECK skip "①②尚未都完成(done1=$done1),两手消费步骤未齐,稍后重跑本步"
   else
-    # 2026-07-16 校准:依赖解锁(todo→ready)由 dispatcher tick 驱动,瞬时查会假红
-    # (07-15 批次:检查时未解锁,数分钟后③真解锁并做完)。判据=③离开 todo(ready/running/done 均算),
-    # 轮询 ≤2min;不用"done 里有 README"防历史轮次污染。
+    # work_signal 终态会即时解锁依赖；留短轮询只吸收存储/UI 投影延迟。
     unlocked=""
-    for _i in $(seq 1 8); do
+    for _i in $(seq 1 4); do
       c3todo="$(cards_by_status todo | grep -i 'README\|索引' || true)"
       [ -z "$c3todo" ] && { unlocked=1; break; }
-      sleep 15
+      sleep 2
     done
     if [ -n "$unlocked" ]; then
-      rec S2_UNLOCK_CHECK pass "①②均 done → ③已离开 todo(依赖解锁生效,2min 窗口内)"
-    else rec S2_UNLOCK_CHECK fail "①②已完成但③仍卡在 todo(2min 窗口)——依赖解锁机制可能有 bug"; fi
+      rec S2_UNLOCK_CHECK pass "①②均 done → ③即时离开 todo"
+    else rec S2_UNLOCK_CHECK fail "①②已完成但③仍卡在 todo(8s)——即时依赖解锁可能有 bug"; fi
   fi
 fi
 
@@ -143,16 +142,11 @@ if want S2_COCKPIT_OPS; then
   else rec S2_COCKPIT_OPS fail "探针卡未落成,cm=$cm"; fi
 fi
 
-# ── S2_CLEANUP:还原本地文件改动(不 push;板已 done,不 cancel 已完成卡)────
+# ── S2_CLEANUP:沙箱退出即销毁(板上 done 卡按设计保留)────────────────────
 if want S2_CLEANUP; then
-  # 2026-07-16 加固:worker 做题会顺手改 array/string 的 CMakeLists.txt(加 add_subdirectory),
-  # 只还原 README 不够(07-15 批次两轮"还原不净"皆此因)。
-  ( cd "$DEMO" && git checkout -- README.md array/CMakeLists.txt string/CMakeLists.txt CMakeLists.txt 2>/dev/null
-    rm -rf array/two_sum string/reverse_words )
-  # 只对本场景新增的脏负责:与开跑基线比差(存量脏是创始人仓的既有状态,不算测试残留)
-  leftover="$(comm -13 <(printf '%s\n' "$DEMO_BASELINE") <(cd "$DEMO" && git status --porcelain 2>/dev/null | sort))"
-  if [ -z "$leftover" ]; then rec S2_CLEANUP pass "本地文件改动已还原到开跑基线(板上 done 卡按设计保留)"
-  else rec S2_CLEANUP fail "对比开跑基线仍有新增残留:$leftover"; fi
+  remote_count="$(git -C "$DEMO" remote | wc -l | tr -d ' ')"
+  if [ "$remote_count" = 0 ]; then rec S2_CLEANUP pass "demo 为无 remote 沙箱，退出时整体销毁(板上 done 卡保留)"
+  else rec S2_CLEANUP fail "沙箱意外存在 remote=$remote_count"; fi
 fi
 
 echo "== s2 done → $OUT =="

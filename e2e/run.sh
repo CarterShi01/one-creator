@@ -34,6 +34,31 @@ while [ $# -gt 0 ]; do
 done
 
 declare -A CASE_SCRIPT_OF=()
+E2E_SUITE_SANDBOX=""
+
+cleanup_suite_sandbox() {
+  [ -z "$E2E_SUITE_SANDBOX" ] && return 0
+  case "$E2E_SUITE_SANDBOX" in
+    "${TMPDIR:-/tmp}"/oc-e2e-suite-*) rm -rf -- "$E2E_SUITE_SANDBOX" ;;
+    *) err "refuse unsafe suite cleanup: $E2E_SUITE_SANDBOX" ;;
+  esac
+}
+
+prepare_suite_sandbox() {
+  [ -n "$E2E_SUITE_SANDBOX" ] && return 0
+  E2E_SUITE_SANDBOX="$(mktemp -d "${TMPDIR:-/tmp}/oc-e2e-suite-XXXXXX")"
+  export OC_E2E_SANDBOX_ROOT="$E2E_SUITE_SANDBOX" OC_E2E_ISOLATED_HOME=1
+  if [ -d "$DEMO_DIR/.git" ]; then
+    local sandbox_demo="$E2E_SUITE_SANDBOX/demo"
+    git clone --quiet --no-hardlinks "$DEMO_DIR" "$sandbox_demo" || return
+    git -C "$sandbox_demo" remote remove origin 2>/dev/null || true
+    DEMO_DIR="$sandbox_demo"
+    export DEMO_DIR OC_E2E_DEMO_DIR="$DEMO_DIR"
+  fi
+  export OC_E2E_HEADLESS_GATE="$E2E_SUITE_SANDBOX/.cc-allow-headless"
+  [ "$E2E_MODE" = live ] && : > "$OC_E2E_HEADLESS_GATE"
+  trap cleanup_suite_sandbox EXIT INT TERM
+}
 
 register_journey() {
   local id="$1" tags="$2" desc="$3" script="$4"
@@ -120,6 +145,8 @@ cmd_audit() {  # consistency invariant: every CASES.md id ↔ a runnable tc_; an
   [ "$rc" = 0 ] && ok "audit: catalog ↔ harness in sync" || err "audit: DRIFT (fix before commit)"
   info "audit: 闸 A —— M 轴命令覆盖(代码派生闭集 vs journeys/m*.sh 的 # uses: 声明)"
   python3 "$HERE/journeys/gate_command_coverage.py" || rc=1
+  info "audit: 闸 B —— 工作区安全(真实 repo/HOME 不可写，模型 cwd 无 remote)"
+  python3 "$HERE/journeys/gate_workspace_safety.py" || rc=1
   return $rc
 }
 
@@ -141,6 +168,7 @@ preflight() {
 }
 
 run_suite() {
+  prepare_suite_sandbox || { err "failed to prepare isolated E2E sandbox"; return 1; }
   load_cases
   : > "$RESULTS"
   info "mode=$E2E_MODE  board=$BOARD  results=$RESULTS"
@@ -189,18 +217,10 @@ case "$SUB" in
   dry)    E2E_MODE=dry;  export E2E_MODE; run_suite;;
   live)
     E2E_MODE=live; export E2E_MODE
-    [ -d "$LIVE_HOME/team" ] || { err "LIVE_HOME has no team/ ($LIVE_HOME)"; exit 1; }
-    # The mock runs claude-user's OWN claude -p (Max creds in ~/.claude), NOT the
-    # dispatcher's per-profile headless creds — so we flip ONLY the guard toggle file
-    # for this batch and never touch the founder's credential lock posture (cc.sh on
-    # would unlock stashed creds; we deliberately don't). Always removed on exit.
-    TOGGLE="$LIVE_HOME/team/.cc-allow-headless"
-    PREEXIST=0; [ -f "$TOGGLE" ] && PREEXIST=1
-    info "LIVE: enabling the claude -p mock for this batch only (toggle file; cred lock untouched)"
-    [ "$PREEXIST" = 1 ] || : > "$TOGGLE"
+    # 成本门与被测 demo 都在一次性沙箱；凭证仍由当前用户 CLI 自己读取，但测试
+    # 不再创建 live repo 文件，也没有可 push 的 remote。
+    info "LIVE: enabling the model mock inside an isolated, no-remote sandbox"
     export OC_E2E_ALLOW_CC=1
-    restore() { warn "LIVE: restoring mock OFF"; [ "$PREEXIST" = 1 ] || rm -f "$TOGGLE"; }
-    trap restore EXIT INT TERM
     run_suite
     ;;
   llm)    E2E_MODE=llm; export E2E_MODE; run_suite;;

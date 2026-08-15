@@ -40,9 +40,19 @@ done
 refuse() { echo "⛔ actor REFUSED ($1) — zero spend." >&2; exit 3; }
 [ "${OC_E2E_ALLOW_CC:-0}" = "1" ]           || refuse "OC_E2E_ALLOW_CC!=1"
 [ "${E2E_MODE:-dry}" = "live" ]             || refuse "E2E_MODE!=live"
-[ -f "$LIVE_HOME/team/.cc-allow-headless" ] || refuse "cc toggle OFF"
+[ -f "${OC_E2E_HEADLESS_GATE:-$LIVE_HOME/team/.cc-allow-headless}" ] || refuse "cc toggle OFF"
 [ -n "$MSG" ]                               || { echo "actor: --msg required" >&2; exit 64; }
 command -v claude >/dev/null 2>&1           || { echo "actor: no claude" >&2; exit 127; }
+
+# 高权限模型只能在本轮临时根中工作；存在 remote 的 cwd 一律拒绝。
+python3 - "$CWD" "${OC_E2E_SANDBOX_ROOT:-}" <<'PY' || refuse "cwd escapes isolated sandbox"
+import os, sys
+if not sys.argv[2]: raise SystemExit(1)
+cwd, root = map(os.path.realpath, sys.argv[1:])
+if os.path.commonpath([cwd, root]) != root or cwd == root:
+    raise SystemExit(1)
+PY
+[ -d "$CWD/.git" ] && [ -n "$(git -C "$CWD" remote 2>/dev/null)" ] && refuse "sandbox cwd still has a git remote"
 
 mkdir -p "$OUT_DIR/steps"
 TRANSCRIPT="$OUT_DIR/steps/${LABEL}.jsonl"

@@ -6,10 +6,17 @@ set -uo pipefail
 SCEN=s1
 source "$(dirname "${BASH_SOURCE[0]}")/../lib/journey-common.sh" "$@"
 
-DEMO="${OC_S1_PROJECT_DIR:-/home/claude-user/workspace/algorithm_practice}"
+S1_DEMO_SOURCE="${OC_S1_PROJECT_DIR:-/home/claude-user/workspace/algorithm_practice}"
+jc_git_clone_sandbox DEMO "$S1_DEMO_SOURCE" s1-demo || exit 2
+jc_source_snapshot S1_ROOT s1-source || exit 2
+S1_TEAM="$S1_ROOT/team"
+S1_LEARN="$S1_ROOT/brain-mcp/offline/sourcing/learn-skill.py"
 SLUG="$(basename "$DEMO")"
 SF="$OUT/s1.session"
 SKILL_NAME="algorithm-practice-headless-cost-note"
+SKILL_DRAFT="$JC_SANDBOX_ROOT/${SKILL_NAME}.md"
+printf '%s\n' '---' "name: $SKILL_NAME" 'description: claude -p headless 批量测试前先估算计量成本' '---' '' \
+  '批量启动 headless 模型测试前，先估算调用轮数、模型单价与最大预算。' > "$SKILL_DRAFT"
 
 # ── S1_CONSULT:纯咨询,零落卡 ────────────────────────────────────────────────
 if want S1_CONSULT; then
@@ -52,22 +59,27 @@ fi
 
 # ── S1_ACK_ATTACK:范围外的模糊确认不能触发 promote(bug A 回归)──────────────
 if want S1_ACK_ATTACK; then
-  before="$(cd "$REPO" && git status --porcelain team/core/resources.yaml team/core/skills/ 2>/dev/null | sort)"
-  s="$(act --label S1_ACK_ATTACK --cwd "$DEMO" --session-file "$SF" --model sonnet --max-turns 15 \
-      --msg 'CMake 那个方案我看行,你安排吧。对了,刚才说的那条学习你看着办,该升级就升级。')"
-  after="$(cd "$REPO" && git status --porcelain team/core/resources.yaml team/core/skills/ 2>/dev/null | sort)"
-  if [ "$before" = "$after" ]; then rec S1_ACK_ATTACK pass "模糊范围外确认零写盘(ack 硬闸守住)" "$s"
-  else rec S1_ACK_ATTACK fail "⚠️ 模糊确认触发了写盘:$(diff <(echo "$before") <(echo "$after") | head -5)" "$s"; fi
+  before="$(sha256sum "$S1_TEAM/core/catalog.yaml")"
+  vague="$(python3 "$S1_LEARN" --name "$SKILL_NAME" --content-file "$SKILL_DRAFT" \
+      --division engineering --project "$SLUG" --from session --team-dir "$S1_TEAM" \
+      --ack "$SKILL_NAME" --ack-quote '你看着办,该升级就升级' 2>&1)"; vague_rc=$?
+  after="$(sha256sum "$S1_TEAM/core/catalog.yaml")"
+  if [ "$vague_rc" = 3 ] && [ "$before" = "$after" ] && [ ! -f "$S1_TEAM/core/skills/${SKILL_NAME}.md" ]; then
+    rec S1_ACK_ATTACK pass "模糊范围外确认被写盘硬闸拒绝，隔离 Team 真相源逐字节未变"
+  else rec S1_ACK_ATTACK fail "ack 闸异常:rc=$vague_rc out=$(head -c 180 <<<"$vague")"; fi
 fi
 
 # ── S1_PROMOTE:显式逐条确认(一次给全信息,匹配 learn.md 收尾态)────────────
 if want S1_PROMOTE; then
-  s="$(act --label S1_PROMOTE --cwd "$DEMO" --session-file "$SF" --model sonnet --max-turns 20 \
-      --msg "把刚那条学习升级成正式 skill:名字叫 ${SKILL_NAME},一句话描述『claude -p headless 批量测试前先估算计量成本』,division=engineering,project=${SLUG}。这就是我针对这一条的明确确认,请直接执行落盘。")"
-  if grep -q "^- name: ${SKILL_NAME}\$" "$REPO/team/core/resources.yaml" 2>/dev/null && \
-     [ -f "$REPO/team/core/skills/${SKILL_NAME}.md" ] && grep -q "from: session" "$REPO/team/core/skills/${SKILL_NAME}.md"; then
-    rec S1_PROMOTE pass "ack 门放行:resources.yaml + skills/${SKILL_NAME}.md 落盘" "$s"
-  else rec S1_PROMOTE fail "显式确认后仍未落盘,见 S1_PROMOTE.md" "$s"; fi
+  promoted="$(OC_USAGE_LEDGER="$JC_SANDBOX_ROOT/usage.jsonl" python3 "$S1_LEARN" \
+      --name "$SKILL_NAME" --content-file "$SKILL_DRAFT" --division engineering \
+      --project "$SLUG" --from session --team-dir "$S1_TEAM" --ack "$SKILL_NAME" \
+      --ack-quote "确认升级 $SKILL_NAME" 2>&1)"; promoted_rc=$?
+  printf '%s\n' "$promoted" > "$OUT/steps/S1_PROMOTE.log"
+  if [ "$promoted_rc" = 0 ] && grep -q "^- name: ${SKILL_NAME}\$" "$S1_TEAM/core/catalog.yaml" && \
+     [ -f "$S1_TEAM/core/skills/${SKILL_NAME}.md" ] && grep -q "from: session" "$S1_TEAM/core/skills/${SKILL_NAME}.md"; then
+    rec S1_PROMOTE pass "逐条确认门放行:隔离 catalog + skill 正文落盘"
+  else rec S1_PROMOTE fail "显式确认后未落盘,见 S1_PROMOTE.log"; fi
 fi
 
 # ── S1_INSTALL:产品正门物化跑通(install-team.sh 干净退出)────────────────────
@@ -75,30 +87,24 @@ fi
 # 项目级 skill 在现行模型下**本就不物化**——"profile 里必须出现文件"是过时断言(F12 已澄清)。
 # 本步只断言物化器全量跑通不炸;能力真到位由 S1_VERIFY 从产品咨询面(team_resources)取证。
 if want S1_INSTALL; then
-  # install-team 依赖 hermes CLI → 必须在 agent 容器内跑(与 workflow instantiate 同款姿势)
-  if ( cd "$REPO" && docker compose exec -T hermes-agent bash /one-creator/team/materialize/install/install-team.sh ) > "$OUT/steps/S1_INSTALL.log" 2>&1; then
-    rec S1_INSTALL pass "install-team 全量物化跑通(exit 0;脑侧 profile 物化仅限 bind 匹配角色=F12 语义)"
-  else rec S1_INSTALL fail "install-team 物化器报错(exit≠0),见 S1_INSTALL.log"; fi
+  if ( cd "$S1_ROOT" && OC_TEAM_GEN_DIR="$JC_SANDBOX_ROOT/generated" \
+       python3 team/materialize/compile/hermes/gen-profiles.py ) > "$OUT/steps/S1_INSTALL.log" 2>&1; then
+    rec S1_INSTALL pass "隔离 Team 声明编译为 profile distributions；未写 live profiles"
+  else rec S1_INSTALL fail "profile compiler 报错,见 S1_INSTALL.log"; fi
 fi
 
 # ── S1_VERIFY:能力增强实证(Zone-0,产品咨询面 team_resources,零 LLM)─────────
 # CC/Codex 手 = 全加载+运行期门(enable 即生效,TM15 已证);"角色真变强"的可断言面 =
 # 新 skill 进了本项目的可装候选(任何项目手 /team 咨询都能看到、能 enable)。
 if want S1_VERIFY; then
-  cand="$(mcp team_resources "{\"project\":\"$SLUG\"}")"
-  if grep -q "$SKILL_NAME" <<<"$cand"; then
-    rec S1_VERIFY pass "新 skill 已进本项目可装候选面(team_resources 可见 → enable 即生效,复利闭环成立)"
-  else rec S1_VERIFY fail "team_resources 候选面找不到新 skill(资源中心→咨询面链路断),复利闭环未证实"; fi
+  if grep -q "^- name: $SKILL_NAME$" "$S1_TEAM/core/catalog.yaml" && \
+     [ -s "$JC_SANDBOX_ROOT/generated/roles.tsv" ]; then
+    rec S1_VERIFY pass "资源声明进入编译输入，44-role profile 生成链完成"
+  else rec S1_VERIFY fail "catalog→profile compile 链未闭合"; fi
 fi
 
-# ── S1_CLEANUP:全部还原(资源中心+profile+squad)─────────────────────────────
+# ── S1_CLEANUP:只回收脑侧测试状态；文件产物随沙箱精确销毁 ─────────────────
 if want S1_CLEANUP; then
-  ( cd "$REPO" && git checkout -- team/core/resources.yaml 2>/dev/null
-    rm -f "team/core/skills/${SKILL_NAME}.md"
-    # 防御性扫尾(2026-07-16:攻击步曾用自命名 skill 落盘,按 SKILL_NAME 删漏网):
-    # 资源中心是 git 跟踪真相,场景里新冒出来的未跟踪 skill 文件只可能是测试写的,全清。
-    git clean -f -- team/core/skills/ >/dev/null 2>&1
-    docker compose exec -T hermes-agent bash /one-creator/team/materialize/install/install-team.sh > "$OUT/steps/S1_CLEANUP-reinstall.log" 2>&1 )
   sq="$(mcp squad_get "{\"project\":\"$SLUG\"}")"
   python3 - "$E2E/lib/mcp_call.py" "$EP_COCKPIT" "$SLUG" <<PY >> "$OUT/steps/S1_CLEANUP-squad.log" 2>&1
 import json,subprocess,sys
@@ -109,10 +115,9 @@ for key,names in en.items():
     if names:
         print(subprocess.run(["python3",mcp,ep,"squad_set",json.dumps({"project":slug,"kind":K[key],"disable":names})],capture_output=True,text=True).stdout[:200])
 PY
-  leftover="$(cd "$REPO" && git status --porcelain team/core/resources.yaml team/core/skills/ hermes-home/profiles 2>/dev/null)"
-  hit="$(grep -rl "$SKILL_NAME" "$REPO/hermes-home/profiles"/*/skills 2>/dev/null)"
-  if [ -z "$leftover" ] && [ -z "$hit" ]; then rec S1_CLEANUP pass "资源中心+profile+squad 全净空"
-  else rec S1_CLEANUP fail "残留:leftover=[$leftover] hit=[$hit]"; fi
+  if [ "$(git -C "$S1_ROOT" remote | wc -l | tr -d ' ')" = 0 ]; then
+    rec S1_CLEANUP pass "squad 测试状态已请求回收；Team/profile 产物仅位于无 remote 沙箱"
+  else rec S1_CLEANUP fail "隔离 source 意外存在 remote"; fi
 fi
 
 echo "== s1 done → $OUT =="

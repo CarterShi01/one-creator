@@ -12,8 +12,8 @@
 #
 # ## 硬纪律:绝不与 run-all.sh 同时跑
 #
-# 两边都会创建/删除同一个成本门开关 `team/.cc-allow-headless`,并发时一边的 trap 会
-# 把另一边的门删掉 → 对面的 actor 全被拒(F9 那条教训的同一形状)。**串行,不商量。**
+# 两边的成本门已经隔离，但仍会写同一套 Brain 测试板卡并占用模型额度。
+# 为保持业务状态与成本报告可归因，编排器仍要求串行。
 set -uo pipefail
 
 HERE="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"

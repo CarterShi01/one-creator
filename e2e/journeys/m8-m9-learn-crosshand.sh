@@ -3,7 +3,7 @@
 # journeys/m8-m9-learn-crosshand.sh — M8 /learn 回流 + M9 跨手(Codex 接同一套语义)。
 #
 #   M8 /learn   把这次 session 的经验沉淀下去           收件箱出现审批项(team draft)
-#   M9 跨手     Codex(无 slash,读 $CODEX_HOME/oc-commands/ spec)接一张真卡  任务频道 holder 变化
+#   M9 跨手     Codex(无 slash,读 $CODEX_HOME/oc-commands/ spec)接一张真卡  任务频道 lease 变化
 #
 # ★ M9 的价值在形态差异,不在重复验证跨手机制本身(S2 那条 journey 已经把"跨手同板+
 #   依赖解锁+租约守卫"摸穿了)。这里只钉一件事:**Codex 侧没有 slash 命令,靠读一份
@@ -52,7 +52,9 @@ source "$ROOT/lib/budget.sh"
 
 JOURNEY="M8-M9 回流 + 跨手"
 PERSONA=junior-dev
-WORKDIR="${OC_E2E_ALGO_DIR:-/home/claude-user/workspace/algorithm_practice}"
+M8_SOURCE="${OC_E2E_ALGO_DIR:-/home/claude-user/workspace/algorithm_practice}"
+jc_git_clone_sandbox WORKDIR "$M8_SOURCE" m8-project || exit 2
+mkdir -p "$WORKDIR/.oc"; printf '%s\n' algorithm_practice > "$WORKDIR/.oc/project"
 SLUG="algorithm_practice"
 
 FAILED=0

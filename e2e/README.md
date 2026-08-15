@@ -29,12 +29,10 @@ e2e/
 - 在能连 tailnet 的机器上跑(brain-mcp 鉴权 = tailnet 成员资格,无 token)。
   默认端点 `100.80.85.62:8932`(orchestrator)/ `:8930`(thin);可经
   `OC_TS_IP` / `OC_E2E_EP_*` 覆盖。
-- 线上栈在跑(webui、brain-mcp、dispatcher)。
+- 线上栈在跑(webui、brain-mcp)。
 - `python3`、`bash`、`curl`;`jq` 可选(断言器无 jq 也能降级跑)。
-- 仅 live 模式额外需要:`LIVE_HOME`(默认
-  `/home/claude-user/workspace/one-creator`)内有 `team/scripts/cc.sh`;
-  `claude` 在 PATH 上;一个一次性 demo repo(默认
-  `/home/claude-user/workspace/oc-e2e-demo`,无 remote)。
+- 仅 live 模式额外需要:`claude` 在 PATH 上和一个可复制的 demo repo。runner 会
+  创建无 remote 的一次性 clone，不在原 demo 上执行模型。
 
 ## dry 跑(默认,免费)
 
@@ -61,10 +59,8 @@ dry 全程不调计量模型:走真线的 MCP 调用是 Zone-0(免费),team 层 
 > Agent-SDK 额度池**(订阅不再覆盖)。`live` 会真花钱。默认用 sonnet
 > (`E2E_CC_MODEL=claude-sonnet-4-6`)省钱;请用 `--only` 限定范围。
 
-`run.sh live` 自动:**创建 `team/.cc-allow-headless` 开关文件**(不调 `cc.sh on`,
-不动创始人的 dispatcher 凭证 lock 态;mock 用 claude-user 自己的 Max 凭证) → 设
-`OC_E2E_ALLOW_CC=1` → 跑 suite → **无论 exit/INT/TERM 都 trap 删除开关文件复位 OFF**
-(文件本就存在则保留)。你不需要手动开关。
+`run.sh live` 自动在本轮临时根中创建成本门，设置 `OC_E2E_ALLOW_CC=1`，并在
+exit/INT/TERM 时精确删除临时根。它不再写 live repo 的 `team/.cc-allow-headless`。
 
 ## 记录 browser 用例
 
@@ -90,15 +86,15 @@ pure-chat 渲染、看板 UI、team 面板、DAG 这类 UI 用例,经 Windows �
 
 ## 安全保证(为什么默认安全)
 
-- **三重成本门**:`claude -p` 只在 `OC_E2E_ALLOW_CC=1` **且** `LIVE_HOME` 有
-  `team/.cc-allow-headless` **且** `E2E_MODE=live` 三条全成立时才会被调起;
+- **三重成本门**:`claude -p` 只在 `OC_E2E_ALLOW_CC=1`、本轮隔离成本门文件存在、
+  `E2E_MODE=live` 三条全成立时才会被调起;
   否则 `cc-mock.sh` 直接 `exit 3`,零花费、根本不调 `claude`。
-- **总会恢复 OFF**:`run.sh live` 创建的开关文件包在 trap 里,任何退出路径都删除复位。
+- **总会恢复 OFF**:成本门与全部写入 fixture 同属临时根，trap 精确删除。
 - **高危动作够不到**:mock 在无 remote 的一次性 demo repo 里、以该 repo 为 cwd 运行,
   push / deploy / 花钱 / 改凭证在**结构上**够不到(2026-07-28 拆掉 7 类硬门后,
   这条**结构性隔离**就是剩下的那半边保护 —— 它从来不靠审批门);
   真干不下去时 mock 发 `signal(blocked, ...)` 而非 done。
-- **大脑零改动**:整套验证不改 brain / bridge / dispatcher 任何逻辑,只自动化
+- **大脑零改动**:整套验证不改 Brain 逻辑,只自动化
   「人把卡做完」这一步(详见 DESIGN.md §3)。
 
 ## claude -p mock 覆盖能力(诚实边界)
@@ -106,24 +102,24 @@ pure-chat 渲染、看板 UI、team 面板、DAG 这类 UI 用例,经 Windows �
 `claude -p` mock 替换的是「手动 CC」链里**人那一格**。手动 CC 的完整链:
 
 ```
-收飞书 → oc-cc.sh founder(OC_SESSION=1 + brain-mcp orchestrator)
-       → awaiting_hand 挑卡 → kanban_get 读 → 干活(Read/Edit/Bash/测试)
+进入 CC/Codex → brain-mcp
+       → work_next 原子挑卡并签发 lease/run_id → work_context → 干活(Read/Edit/Bash/测试)
             ├─ CC 弹 permission,人逐个 allow/deny
             ├─ CC 问"对吗/选哪个",人多轮纠偏
             └─ 撞 7 硬门,人判断让它停
-       → signal(done)/kanban_complete(带 run_id)
-            → 常驻 bridge holder 收信号 → 原生 complete → 下游卡 promote
+       → work_signal(done, run_id, result, summary)
+            → Brain 校验 lease 并即时写终态 → 下游卡解锁
 ```
 
 mock = `cd <demo仓>; OC_SESSION=1 OC_MCP_PERSONA=orchestrator claude -p "<brief>"
 --output-format stream-json --permission-mode bypassPermissions --max-turns N`,
-brief 里把"人的意图"写死,bridge holder 早就在心跳等它的 `signal`。
+brief 里把"人的意图"写死；租约由本次 `work_next` 当场签发。
 
 | 手动 CC 行为 | mock 覆盖 | 说明 |
 |---|---|---|
-| 挑活 `awaiting_hand`/`my_work`/`kanban_get` | ✅ 完全 | 真线真调(CP10 实测) |
+| 挑活 `work_next` + `work_context` | ✅ 完全 | 真线真调(CP10 实测) |
 | 真实干活:读写文件、跑命令、跑测试 | ✅ 完全 | CP10:改 mul bug→pytest 绿 |
-| 完成/阻塞 `signal done`/`kanban_complete`/`kanban_block` | ✅ 完全 | run-id 守卫照常 |
+| 完成/阻塞 `work_signal(done|blocked)` | ✅ 完全 | run-id/lease 守卫照常 |
 | 跨界上报 `report kind=discovery` | ✅ 完全 | 内外环契约手侧动作 |
 | 按角色起 @role subagent | ✅ 可covered | brief 指定即可 |
 | 风险审批门自我克制 | — 不适用 | 7 硬门已于 2026-07-28 整体拆除,无此行为可测 |
@@ -157,6 +153,6 @@ per-surface 的单点用例(PC*/KB*/TM* 等)是**功能级覆盖**,保留;但要
 三个面共享**同一后端真值**(kanban board / brain),所以穿插天然成立——只是 driver 不是 bash。
 
 **journey 示例(`scenarios/journey-fix-bug.md`)**:① (webui)座舱发 goal「修复 oc-e2e-demo
-的 mul bug」→ brain decompose;② (webui 看板)看 card ready→bridge running + 收飞书;
-③ (CC claude -p mock)awaiting_hand→改→`signal done`;④ (webui)看板 done、DAG 更新、
+的 mul bug」→ brain decompose;② (webui 看板)看 card ready;③ (CC claude -p mock)
+`work_next`→改→`work_signal done`;④ (webui)看板 done、DAG 更新、
 审下游门。**一条时间线、三面穿插、board 当共享真值**——这才是一个真人的操作旅程。

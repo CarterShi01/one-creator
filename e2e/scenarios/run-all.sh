@@ -2,7 +2,7 @@
 # run-all.sh — Mode B 十场景无人值守编排器(真实环境,非 mock)。
 #
 # 把散落的 sN/journey.sh 串成一条命令:探活 → 依赖门控(缺手的场景 skip 不 fail)→
-# 串行跑(F9 教训:并行会互删成本门,必须串行)→ 每场景独立 judge(跨-provider 盲判)→
+# 串行跑(共享 Brain 业务状态，避免场景互相抢卡)→ 每场景独立 judge(跨-provider 盲判)→
 # 汇总终局矩阵。s6(停脑韧性)强制末位并跑完兜底拉回脑。
 #
 # 用法:
@@ -13,8 +13,8 @@
 #   ./run-all.sh --no-judge              不调 LLM 判分(省钱,仍出硬断言矩阵)
 #   ./run-all.sh --l2-local              把 s0 的 L2 依赖转本机(无远程手时)
 #
-# 硬门纪律:actor 是真 claude -p;沙箱内动作(测试板卡/自通知)放行,全局 7 硬门由 actor 自觉守。
-# 这个编排器本身绝不 push/不真花钱步先行/不外发。
+# 硬门纪律:actor 是真 claude-p；每场景自带临时成本门、无 remote clone 与隔离 HOME。
+# 这个编排器本身绝不 push、不写 live Team/项目、不外发。
 set -uo pipefail
 
 HERE="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
@@ -23,7 +23,7 @@ source "$HERE/lib/preflight.sh"
 
 ONLY=""; SKIP=""; DO_JUDGE=1; LIST=0; L2_LOCAL=0; HEAVY_SONNET=0; BATCH_ARG=""
 # 需判断力/模拟人的场景:--heavy-sonnet 下这些用 sonnet(haiku 判断力不足会大面积假阳),其余保持 haiku 省钱。
-# s3/s8 的失败是产卡链/通知代持(非 actor 判断),不在此列 —— 用 sonnet 也不会变,单独诊断。
+# s3/s8 的确定性 producer/HITL 段不依赖模型判断，不在此列。
 HEAVY="${OC_E2E_HEAVY:-s1,s2,s7}"
 while [ $# -gt 0 ]; do
   case "$1" in
@@ -41,14 +41,14 @@ done
 # 场景执行顺序:纯本机 → thin → 远程 L2 → 停脑(末位)。每项依赖 = 需满足的 CAP。
 ORDER=(s1 s4 s5 s8 s2 s7 s3 s9 s0 s6)
 declare -A DEPS=(
-  [s0]="L2" [s1]="COCKPIT" [s2]="COCKPIT THIN" [s3]="COCKPIT THIN L2"
+  [s0]="L2" [s1]="COCKPIT" [s2]="COCKPIT THIN" [s3]="COCKPIT THIN"
   [s4]="COCKPIT" [s5]="COCKPIT" [s6]="COCKPIT" [s7]="COCKPIT THIN"
-  [s8]="COCKPIT" [s9]="COCKPIT L2"
+  [s8]="COCKPIT" [s9]=""
 )
 declare -A NOTE=(
   [s0]="全新接入(安装面)" [s1]="team+learn(资源面)" [s2]="拆卡看板(流程面)"
   [s3]="OC驱动+成本账(自主面)" [s4]="学习闭环" [s5]="多项目隔离" [s6]="韧性·停脑(末位)"
-  [s7]="partner协作" [s8]="移动闭环(含手机物理步→部分skip)" [s9]="声明传播"
+  [s7]="partner协作" [s8]="统一 HITL 闭环" [s9]="声明→bundle→apply→回退"
 )
 
 in_csv() { case ",$1," in *",$2,"*) return 0;; esac; return 1; }

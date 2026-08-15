@@ -65,7 +65,9 @@ source "$ROOT/lib/budget.sh"
 
 JOURNEY="M2-M7 核心主干"
 PERSONA=junior-dev
-WORKDIR="${OC_E2E_ALGO_DIR:-/home/claude-user/workspace/algorithm_practice}"
+M2_SOURCE="${OC_E2E_ALGO_DIR:-/home/claude-user/workspace/algorithm_practice}"
+jc_git_clone_sandbox WORKDIR "$M2_SOURCE" m2-project || exit 2
+mkdir -p "$WORKDIR/.oc"; printf '%s\n' algorithm_practice > "$WORKDIR/.oc/project"
 SLUG="algorithm_practice"
 SF="$OUT/m2m7.session"
 

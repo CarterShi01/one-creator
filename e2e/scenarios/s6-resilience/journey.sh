@@ -5,9 +5,14 @@ set -uo pipefail
 SCEN=s6
 source "$(dirname "${BASH_SOURCE[0]}")/../lib/journey-common.sh" "$@"
 
-DEMO="/home/claude-user/workspace/oc-e2e-demo"
+S6_SOURCE="${OC_S6_PROJECT_DIR:-/home/claude-user/workspace/oc-e2e-demo}"
+jc_git_clone_sandbox DEMO "$S6_SOURCE" s6-demo || exit 2
+mkdir -p "$DEMO/.oc"
+[ -f "$S6_SOURCE/.oc/project" ] && cp "$S6_SOURCE/.oc/project" "$DEMO/.oc/project" || printf '%s\n' oc-e2e-demo > "$DEMO/.oc/project"
+[ -f "$S6_SOURCE/.oc/team.json" ] && cp "$S6_SOURCE/.oc/team.json" "$DEMO/.oc/team.json" || true
 restore_brain() { ( cd "$REPO" && docker start oc-brain-mcp oc-brain-mcp-orchestrator >/dev/null 2>&1 ) || true; }
-trap restore_brain EXIT INT TERM
+s6_cleanup() { restore_brain; jc_cleanup; }
+trap s6_cleanup EXIT INT TERM
 
 # ── S6_DOWN:停脑(授权动作)+ 手侧 squad-sync 降级如实报因 ─────────────────────
 if want S6_DOWN; then

@@ -4,21 +4,32 @@ set -uo pipefail
 SCEN=s0
 source "$(dirname "${BASH_SOURCE[0]}")/../lib/journey-common.sh" "$@"
 
-HOST="${OC_S0_HOST:-l3-host}"
+HOST="${OC_S0_HOST:-local}"
 PROJ="${OC_S0_PROJECT:-oc-s0-demo}"          # 一次性 demo 目录(远端 ~ 下)
 BRAIN="http://$TS_IP:8932"
+HAND_HOME="$JC_SANDBOX_ROOT/hand"
+REMOTE_HOME="/tmp/oc-e2e-s0-${E2E_RUN_ID//[^A-Za-z0-9_.-]/-}"
+mkdir -p "$HAND_HOME"
 
 _r() {  # 在目标机跑(local 直跑;远程走 ssh)
-  if [ "$HOST" = local ]; then bash -c "$1"; else timeout "${2:-60}" ssh "$HOST" "$1"; fi
+  if [ "$HOST" = local ]; then
+    HOME="$HAND_HOME" OC_CC_HOME="$HAND_HOME/.claude" CODEX_HOME="$HAND_HOME/.codex" \
+      OC_RUNNER_HOME="$HAND_HOME/.oc" PATH="$HAND_HOME/.local/bin:/usr/local/bin:/usr/bin:/bin" bash -c "$1"
+  else
+    printf '%s\n' "$1" | timeout "${2:-60}" ssh "$HOST" \
+      "HOME='$REMOTE_HOME' OC_CC_HOME='$REMOTE_HOME/.claude' CODEX_HOME='$REMOTE_HOME/.codex' OC_RUNNER_HOME='$REMOTE_HOME/.oc' OC_E2E_SANDBOX_ROOT='$REMOTE_HOME' OC_E2E_ISOLATED_HOME=1 PATH='$REMOTE_HOME/.local/bin:/usr/local/bin:/usr/bin:/bin' bash -s"
+  fi
 }
 
 # ── S0_WIPE:抹盘(先把 wipe.sh 送过去;它只删 OC 物化,不碰登录态)─────────────
 if want S0_WIPE; then
   if [ "$HOST" = local ]; then
-    bash "$JC_LIB/wipe.sh" --yes --project "$HOME/$PROJ" > "$OUT/steps/S0_WIPE.log" 2>&1
+    HOME="$HAND_HOME" OC_CC_HOME="$HAND_HOME/.claude" CODEX_HOME="$HAND_HOME/.codex" \
+      OC_RUNNER_HOME="$HAND_HOME/.oc" bash "$JC_LIB/wipe.sh" --yes --project "$HAND_HOME/$PROJ" > "$OUT/steps/S0_WIPE.log" 2>&1
   else
-    scp -q "$JC_LIB/wipe.sh" "$HOST:/tmp/oc-wipe.sh"
-    _r "bash /tmp/oc-wipe.sh --yes --project ~/$PROJ" 60 > "$OUT/steps/S0_WIPE.log" 2>&1
+    ssh "$HOST" "mkdir -p '$REMOTE_HOME'"
+    scp -q "$JC_LIB/wipe.sh" "$HOST:$REMOTE_HOME/oc-wipe.sh"
+    _r "bash '$REMOTE_HOME/oc-wipe.sh' --yes --project '$REMOTE_HOME/$PROJ'" 60 > "$OUT/steps/S0_WIPE.log" 2>&1
   fi
   left="$(_r 'ls ~/.local/bin/oc ~/.claude/commands/work.md 2>/dev/null | wc -l' 30)"
   if [ "${left:-9}" = 0 ]; then rec S0_WIPE pass "手侧 OC 痕迹已净(oc/命令均无)"

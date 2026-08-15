@@ -230,26 +230,21 @@ tc_CC15() {
     case_fail "plan_request 行为不明:$(printf '%s' "$out" | head -c 160)"; fi
 }
 
-CASE CC16 cc-collab live "贯通②:team_commit 落卡 → bridge → mock 干活 → signal done → 完成(源头②端到端)"
+CASE CC16 cc-collab live "贯通②:team_commit → direct lease → mock 干活 → signal done(源头②端到端)"
 tc_CC16() {
-  # 前置:max_in_progress=2 全局,板上已有 running 卡占满槽则 ready 卡被饿死(非贯通设计问题)→ skip 提示
-  local running; running="$(mcp_orch recall_board "{\"view\":\"list\",\"project\":\"$PROJECT\",\"status\":\"running\"}" 2>&1 | jval "len(d.get('cards', d.get('tasks', [])))")"
-  if [ "${running:-0}" -ge 2 ] 2>/dev/null; then
-    case_skip "板上 $running 张 running 卡占满 max_in_progress=2 槽 → ready 卡会被饿死,先清陈年 running 卡再测"; return; fi
   local out; out="$(mcp_orch team_commit "{\"project\":\"$PROJECT\",\"goal\":\"e2e CC16 vanjing\",\"subtasks\":[{\"title\":\"CC16 e2e: 在 demo 仓 scratch 写一行\",\"assignee\":\"dev\"}]}" 2>&1)"
   if printf '%s' "$out" | grep -q '"refused"'; then case_fail "refused(部署落后 master),贯通无法测"; return; fi
   local cid; cid="$(printf '%s' "$out" | jval "(d.get('staged') or [{}])[0].get('id','')")"
   [ -n "$cid" ] || { case_fail "team_commit 未落卡"; return; }
-  sleep 65   # dispatcher(60s)促 ready + 起 bridge 持卡
   local r; r="$(cc_mock --label CC16 --cwd "$DEMO_DIR" --expect-tool work_next --brief \
 "你是创始人的 Claude Code(座舱手)。对项目 $PROJECT,有卡在等你(id=$cid)。
 1) 调 work_next 找 id=$cid 那张卡(**只处理它**,别碰别的卡);找不到就回 'NO_WORK' 并停。
 2) work_context 读它;**在当前目录($DEMO_DIR,demo 仓)** 新建/追加一个 scratch 文件写一行,**绝不改其它目录的文件**。
 3) work_signal(task_id='$cid', run_id=<work_next 给的那个>, sig='done', result='e2e CC16 done')。" 2>&1)"
   if printf '%s' "$r" | grep -q '"ok": *true' && printf '%s' "$r" | grep -q '"expect_met": *true'; then
-    case_pass "源头②贯通:team_commit→bridge→mock→signal→done"
+    case_pass "源头②贯通:team_commit→work_next direct lease→mock→signal→done"
   elif printf '%s' "$r" | grep -q "NO_WORK"; then
-    _cc_cleanup "$out"; case_skip "65s 后卡未进 work_next 队列(bridge 未起/槽满?)— 卡已清理"
+    _cc_cleanup "$out"; case_fail "work_next 未直接领到刚落的卡— 卡已清理"
   else _cc_cleanup "$out"; case_fail "贯通失败:$(printf '%s' "$r" | head -c 200)"; fi
 }
 
