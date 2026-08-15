@@ -113,6 +113,12 @@ def main():
           str(TEAM.role_placements("cto")))
     check("external_executor(cto)=hermes(统一 Runner 候选面)",
           TEAM.external_executor("cto") == "hermes", str(TEAM.external_executor("cto")))
+    check("Domain system operator 不进 Team roster，但运行时落 Hermes",
+          "team-builder" not in names
+          and TEAM.role_hand("team-builder") == "hermes"
+          and TEAM.role_placements("team-builder") == [
+              {"hand": "hermes", "kind": "native", "priority": 0}],
+          str(TEAM.role_placements("team-builder")))
     rfe = TEAM.roles_for_hand("claude-code")
     check("roles_for_hand(claude-code) 含 dev 不含 cto", "dev" in rfe and "cto" not in rfe,
           f"{len(rfe)} roles")
@@ -121,8 +127,8 @@ def main():
     rfx = TEAM.roles_for_hand("codex")
     check("roles_for_hand(codex) 含 dev-codex 不含 cto", "dev-codex" in rfx and "cto" not in rfx,
           f"{len(rfx)} roles")
-    check("roles_for_hand(hermes) 含 cto",
-          "cto" in TEAM.roles_for_hand("hermes"))
+    check("roles_for_hand(hermes) 含 business cto + system team-builder",
+          {"cto", "team-builder"} <= set(TEAM.roles_for_hand("hermes")))
 
     # consult(ADR 0020 决策信息只读面):推荐角色 + 缺口(2026-06-15:gate_risk 已移除)
     c = TEAM.consult("市场调研和竞品分析")

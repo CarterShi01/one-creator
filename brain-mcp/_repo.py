@@ -33,6 +33,7 @@ import os
 import sys
 import importlib
 import importlib.util
+import json
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 REPO = os.path.dirname(HERE)          # brain-mcp/ -> repo root
@@ -204,6 +205,27 @@ def infra_manager():
 def architecture_api():
     """The read gate for the system-wide architecture model (read-only; architecture is a first-class citizen)."""
     return _public_api("oc_architecture_api", "architecture", "api.py")
+
+
+def system_operator_ids():
+    """Read Domain system identities without importing Agent Profile.
+
+    Team owns business roles; DomainSurface owns system operators.  Brain needs
+    the union only at cross-domain runtime seams such as WorkItem foreign keys
+    and Runner placement.  Keeping this read beside the other repository gates
+    prevents those seams from inventing a second system-role registry.
+    """
+    path = os.path.join(REPO, ".gen", "domain-surfaces.v2.json")
+    with open(path, encoding="utf-8") as stream:
+        document = json.load(stream)
+    if document.get("schema") != "oc.domain-surface-catalog/2":
+        raise RuntimeError("unsupported DomainSurface catalog")
+    return frozenset(
+        str(operator.get("id"))
+        for surface in document.get("domains") or ()
+        for operator in [surface.get("operator") or {}]
+        if operator.get("id")
+    )
 
 
 def storage_api():

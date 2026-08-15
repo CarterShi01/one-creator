@@ -69,17 +69,30 @@ def title_slug(value):
     return MODEL.title_slug(value)
 
 
+def _declared_role_refs(roster):
+    business = {"agent://%s" % role["name"] for role in roster.get("roles", [])
+                if role.get("name")}
+    system = {"agent://%s" % role for role in _repo.system_operator_ids()}
+    return business | system
+
+
+def _internal_workflow_refs():
+    """The surviving internal procedure templates, not the retired Workflow domain."""
+    refs = set()
+    for path in glob.glob(os.path.join(_repo.REPO, "tools", "script", "*.yaml")):
+        document = yaml.safe_load(open(path, encoding="utf-8")) or {}
+        name = document.get("name")
+        if name and isinstance(document.get("tasks"), list):
+            refs.add("workflow://%s" % name)
+    return refs
+
+
 def live_authorities():
     project_model = _repo.project_api()
     goal_model = _repo.goal_api()
     team_api = _repo.team_api()
     infra_api = _repo.infra_api()
     roster = team_api.roster()
-    workflow_refs = set()
-    for path in glob.glob(os.path.join(_repo.REPO, "workflows", "*.yaml")):
-        document = yaml.safe_load(open(path, encoding="utf-8")) or {}
-        name = document.get("name") or os.path.splitext(os.path.basename(path))[0]
-        workflow_refs.add("workflow://%s" % name)
     return {
         "project_refs": project_model.Project.refs(),
         # only active goals are accepted. This used to read every goal
@@ -88,10 +101,9 @@ def live_authorities():
         # to prevent. Area's own key lookup has always filtered to active;
         # goal and project now match it
         "goal_refs": {"goal://%s" % slug for slug in goal_model.Goal.keys(status="active")},
-        "role_refs": {"agent://%s" % role["name"] for role in roster.get("roles", [])
-                      if role.get("name")},
+        "role_refs": _declared_role_refs(roster),
         "hand_refs": infra_api.hand_refs(),
-        "workflow_refs": workflow_refs,
+        "workflow_refs": _internal_workflow_refs(),
     }
 
 

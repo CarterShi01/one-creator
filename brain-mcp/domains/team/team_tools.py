@@ -351,7 +351,11 @@ def role_hand(role):
     """
     r = next((x for x in _load_roster() if x.get("name") == role), None)
     if not r:
-        return None
+        # System operators are not Team roles and must stay absent from every
+        # Team query/roster surface.  They are nevertheless executable Agent
+        # identities: Agent Profile projects them to Hermes, and Brain mirrors
+        # that provider policy only at this runtime placement seam.
+        return "hermes" if role in _repo.system_operator_ids() else None
     h = r.get("hand")
     if not h or h == "none":
         return None
@@ -366,12 +370,11 @@ def role_placements(role):
     caught by the Team validator; at runtime placements are de-duplicated and fail closed.
     """
     r = next((x for x in _load_roster() if x.get("name") == role), None)
-    if not r:
-        return []
     native = role_hand(role)
     if not native:
         return []
-    execution = r.get("execution") if isinstance(r.get("execution"), dict) else {}
+    execution = (r.get("execution") if r and isinstance(r.get("execution"), dict)
+                 else {})
     ordered = [native]
     for hand in execution.get("fallback_hands") or []:
         value = str(hand or "").strip()
@@ -399,8 +402,11 @@ def roles_for_hand(hand):
     A pure ownership query; whether external pulling is needed is
     answered separately by the external-executor function above.
     """
-    return [x.get("name") for x in _load_roster()
-            if x.get("name") and role_hand(x.get("name")) == hand]
+    roles = [x.get("name") for x in _load_roster()
+             if x.get("name") and role_hand(x.get("name")) == hand]
+    if hand == "hermes":
+        roles.extend(sorted(_repo.system_operator_ids()))
+    return list(dict.fromkeys(roles))
 
 
 def team_manifest():

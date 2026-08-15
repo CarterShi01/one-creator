@@ -13,7 +13,11 @@ sys.path.insert(0, os.path.dirname(HERE))
 import _paths  # noqa: F401,E402
 sys.path.insert(0, os.path.dirname(os.path.dirname(HERE)))   # repo root
 from domain import ConflictError, InvariantError  # noqa: E402
-from workitem_service import WorkItemService  # noqa: E402
+from workitem_service import (  # noqa: E402
+    WorkItemService,
+    _declared_role_refs,
+    _internal_workflow_refs,
+)
 from workitem_store import WorkItemStore  # noqa: E402
 
 
@@ -87,6 +91,11 @@ def _citizen_create(service):
 def main():
     root = tempfile.mkdtemp(prefix="oc-workitem-service-")
     try:
+        assert "agent://team-builder" in _declared_role_refs(
+            {"roles": [{"name": "dev"}]})
+        workflow_refs = _internal_workflow_refs()
+        assert "workflow://oc-reflux-reflect-weekly" in workflow_refs
+        assert "workflow://notebook-gardener-weekly" not in workflow_refs
         service = WorkItemService(
             WorkItemStore(root=root), authority_provider=authority,
             clock=lambda: "2026-07-30T00:00:00Z")
