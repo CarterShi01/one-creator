@@ -1,0 +1,8 @@
+{
+  "files": 41,
+  "schema": "oc.bundle/2",
+  "tar": "claude-code.tar.gz",
+  "tar_digest": "sha256:9c5d5263e4b0f057c8d7a597a1869f4d17bcd8cb9b13c4a76287bb2fa366e87e",
+  "target": "claude-code",
+  "version": "sha256:4f4bde7e64baab275c21fd2b2ce459ceaefee9e9f178125b1a5602e7e10cc9c0"
+}

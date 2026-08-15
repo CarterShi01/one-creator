@@ -1,0 +1,8 @@
+{
+  "files": 60,
+  "schema": "oc.bundle/2",
+  "tar": "hermes.tar.gz",
+  "tar_digest": "sha256:547d9690689fee8b9951fae149dd9c0c4775ce39681574e99737c09cece0735f",
+  "target": "hermes",
+  "version": "sha256:1194fcc8ab2f9820e44b38e0f5bbaa1a344ba9771bd9c628e6712a0d02c2556e"
+}

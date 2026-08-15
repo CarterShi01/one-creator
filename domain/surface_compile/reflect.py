@@ -48,7 +48,7 @@ def _risk(approval: str, effects: tuple[str, ...]) -> str:
 
 
 def _publication(exposure: object) -> str:
-    return "internal" if exposure == "internal" else "public"
+    return "public" if exposure in ("tool", "public") else "internal"
 
 
 def _manager_methods(manager_cls) -> dict[str, object]:
@@ -145,7 +145,9 @@ def compile_surface(repo: Path, path: Path, document: Mapping[str, object],
             ref=operation_ref(domain, operation_id(domain, source_name)),
             source_name=source_name,
             kind="query" if kind == "read" else "compile",
-            publication="public",
+            # Compile/query helpers are not automatically agent-callable.  A
+            # public MCP binding must be explicit in the concrete manifest.
+            publication="internal",
             input_schema=input_schema,
             result_schema=result_schema,
             input_schema_digest=content_digest(input_schema),

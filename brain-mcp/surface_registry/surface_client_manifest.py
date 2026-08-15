@@ -4,6 +4,37 @@ from __future__ import annotations
 from surface_registry import SurfaceRegistry, _digest
 
 
+def _connector_projection() -> tuple[list[dict[str, object]], list[dict[str, object]]]:
+    """Project Team MCP resources into deployable bindings, never secret values."""
+    try:
+        import _repo
+        team_api = _repo.team_public_api()
+    except Exception:
+        return [], []
+    servers = []
+    connectors = []
+    for item in team_api.resources():
+        labels = item.get("labels") or {}
+        if (labels.get("kind") or item.get("kind")) != "mcp":
+            continue
+        name = str(item["name"])
+        logical_ref = f"team://resource/{name.replace('/', '-')}"
+        server_ref = f"mcp-server://team/{name.replace('/', '-')}"
+        mcp = item.get("mcp") or item
+        transport = str(mcp.get("transport") or "stdio")
+        endpoint = str(mcp.get("endpoint") or "")
+        identity = str(mcp.get("identity") or "none")
+        secret_refs = [] if identity in ("", "none", "tailnet") else [f"identity://{identity}"]
+        server = {"ref": server_ref, "protocol": "mcp", "transports": [transport],
+                  "endpoint_template": endpoint,
+                  "auth": {"methods": [identity], "secret_refs": secret_refs}}
+        servers.append(server)
+        connectors.append({"ref": logical_ref, "server": server_ref,
+                           "description": str(item.get("description") or "")})
+    return (sorted(servers, key=lambda item: item["ref"]),
+            sorted(connectors, key=lambda item: item["ref"]))
+
+
 def build_client_manifest(registry: SurfaceRegistry) -> dict[str, object]:
     operations = []
     resources = []
@@ -32,6 +63,7 @@ def build_client_manifest(registry: SurfaceRegistry) -> dict[str, object]:
                 "input_schema_digest": _digest(entry.input_schema),
                 "media_type": entry.media_type,
             })
+    connector_servers, connectors = _connector_projection()
     body = {
         "schema": "oc.mcp-client-manifest/1",
         "source_revision": registry.resolver.source_revision or "runtime",
@@ -44,7 +76,8 @@ def build_client_manifest(registry: SurfaceRegistry) -> dict[str, object]:
             "endpoint_template": "${OC_BRAIN}/mcp",
             "auth": {"methods": ["bearer", "private-network"],
                      "secret_refs": ["env://OC_TOKEN"]},
-        }],
+        }, *connector_servers],
+        "connectors": connectors,
         "operations": operations,
         "resources": resources,
     }

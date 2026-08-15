@@ -53,6 +53,41 @@ def compile_catalog(repo: Path) -> tuple[dict[str, object], ContentStore]:
     if missing_system:
         raise ValueError(f"System Profile has missing Domain refs: {missing_system}")
 
+    # Business resources remain Team-owned, but a release must be self-contained.
+    # MCP endpoint/binding is intentionally absent here (Brain owns that projection);
+    # plugin acquisition metadata is target-neutral and travels with the Profile release.
+    referenced_resources = {requirement.ref for profile in profiles
+                            for requirement in (*profile.resources, *profile.plugins)
+                            if requirement.ref.startswith("team://resource/")}
+    team_resources = []
+    for item in team_api.resources():
+        name = str(item["name"])
+        ref = f"team://resource/{name.replace('/', '-')}"
+        if ref not in referenced_resources:
+            continue
+        labels = item.get("labels") or {}
+        kind = str(labels.get("kind") or item.get("kind") or "")
+        if kind == "mcp":
+            # Transport and endpoint are projected into McpClientManifest instead.
+            descriptor = {"ref": ref, "kind": kind, "source_name": name,
+                          "description": str(item.get("description") or ""),
+                          "applicability": {"hands": [str(labels.get("hand") or "*")]}}
+        elif kind == "cc-plugin":
+            descriptor = {"ref": ref, "kind": kind, "source_name": name,
+                          "description": str(item.get("description") or ""),
+                          "applicability": {"hands": [str(labels.get("hand") or "*")]},
+                          "acquisition": {
+                              "source": str((item.get("metadata") or {}).get("source") or ""),
+                              "license": str(item.get("license") or "unknown"),
+                          }}
+        else:
+            raise ValueError(f"unsupported referenced Team resource kind: {name}:{kind}")
+        team_resources.append(descriptor)
+    known_resource_refs = {item["ref"] for item in team_resources}
+    missing_resources = sorted(referenced_resources - known_resource_refs)
+    if missing_resources:
+        raise ValueError(f"Profile has missing Team resources: {missing_resources}")
+
     body = {
         "schema": "oc.agent-profile-catalog/1",
         "source_revision": digest({
@@ -62,6 +97,7 @@ def compile_catalog(repo: Path) -> tuple[dict[str, object], ContentStore]:
         }),
         "compatibility": {"min_reader": 1, "max_reader": 1},
         "profiles": [profile.to_dict() for profile in profiles],
+        "resources": sorted(team_resources, key=lambda item: item["ref"]),
         "contents": [record.to_dict() for record in
                      sorted(store.records.values(), key=lambda item: item.ref)],
     }

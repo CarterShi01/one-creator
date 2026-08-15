@@ -1,0 +1,8 @@
+{
+  "files": 8,
+  "schema": "oc.bundle/2",
+  "tar": "codex.tar.gz",
+  "tar_digest": "sha256:356723f42406fdf3f6c40a2a881ecb67a772798ffd0c530ce570d00c3f29932b",
+  "target": "codex",
+  "version": "sha256:0656c0e42d14be8642136d858bf5b184d4670f6bd8f5137040b2743738adf51a"
+}

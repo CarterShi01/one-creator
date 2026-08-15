@@ -68,5 +68,5 @@ def skill_body(name: str) -> bytes | None:
     return None
 
 
-__all__ = ["hand", "hands", "resource", "resources", "role_body", "role_view",
+__all__ = ["hands", "resource", "resources", "role_body", "role_view",
            "role_views", "skill_body"]

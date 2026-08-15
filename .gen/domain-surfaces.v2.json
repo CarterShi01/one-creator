@@ -3,7 +3,7 @@
     "max_reader": 2,
     "min_reader": 2
   },
-  "content_digest": "sha256:179659a78ac37002fb7e3a633871e850371246551702dcdc6a31a0bb006ccf1a",
+  "content_digest": "sha256:a7780ec64b48f34af03bcf02dd4e30563107b4411e461053051cf71ee56cb4e6",
   "domains": [
     {
       "objects": [
@@ -259,7 +259,7 @@
           },
           "input_schema_digest": "sha256:1dc63095e8672403bbe40fa26719d175e695c0167f6daad6b9655f6506491f01",
           "kind": "query",
-          "publication": "public",
+          "publication": "internal",
           "ref": "domain://architecture/operation/impact",
           "result_schema": {},
           "result_schema_digest": "sha256:44136fa355b3678a1146ad16f7e8649e94fb4fc21fe77e8310c060f61caaff8a",
@@ -286,7 +286,7 @@
           },
           "input_schema_digest": "sha256:1dc63095e8672403bbe40fa26719d175e695c0167f6daad6b9655f6506491f01",
           "kind": "query",
-          "publication": "public",
+          "publication": "internal",
           "ref": "domain://architecture/operation/locate",
           "result_schema": {},
           "result_schema_digest": "sha256:44136fa355b3678a1146ad16f7e8649e94fb4fc21fe77e8310c060f61caaff8a",
@@ -306,7 +306,7 @@
           },
           "input_schema_digest": "sha256:efddc7bd8bbcef73a14eb1ace1ffdaec81e518ef1e13c1e9271d0b8acb694a49",
           "kind": "query",
-          "publication": "public",
+          "publication": "internal",
           "ref": "domain://architecture/operation/map",
           "result_schema": {},
           "result_schema_digest": "sha256:44136fa355b3678a1146ad16f7e8649e94fb4fc21fe77e8310c060f61caaff8a",
@@ -326,7 +326,7 @@
           },
           "input_schema_digest": "sha256:efddc7bd8bbcef73a14eb1ace1ffdaec81e518ef1e13c1e9271d0b8acb694a49",
           "kind": "compile",
-          "publication": "public",
+          "publication": "internal",
           "ref": "domain://architecture/operation/review",
           "result_schema": {},
           "result_schema_digest": "sha256:44136fa355b3678a1146ad16f7e8649e94fb4fc21fe77e8310c060f61caaff8a",
@@ -339,11 +339,7 @@
       "operator": {
         "id": "system-architect",
         "invocation": "manage",
-        "operations": [
-          "domain://architecture/operation/map",
-          "domain://architecture/operation/locate",
-          "domain://architecture/operation/impact"
-        ],
+        "operations": [],
         "resources": [],
         "summary": "系统全景模型:六根功能轴的定义、概念图与模块边界;把散在各处的声明 join 成一张可查询的图。"
       },
@@ -1282,7 +1278,7 @@
           },
           "input_schema_digest": "sha256:efddc7bd8bbcef73a14eb1ace1ffdaec81e518ef1e13c1e9271d0b8acb694a49",
           "kind": "compile",
-          "publication": "public",
+          "publication": "internal",
           "ref": "domain://goal/operation/review",
           "result_schema": {},
           "result_schema_digest": "sha256:44136fa355b3678a1146ad16f7e8649e94fb4fc21fe77e8310c060f61caaff8a",
@@ -1935,7 +1931,7 @@
           },
           "input_schema_digest": "sha256:87be1082952b9be5e78e6a29524431caf2f776d81d32b2b6a8713d384a98227b",
           "kind": "compile",
-          "publication": "public",
+          "publication": "internal",
           "ref": "domain://infra/operation/query",
           "result_schema": {},
           "result_schema_digest": "sha256:44136fa355b3678a1146ad16f7e8649e94fb4fc21fe77e8310c060f61caaff8a",
@@ -1948,9 +1944,7 @@
       "operator": {
         "id": "infra-manager",
         "invocation": "manage",
-        "operations": [
-          "domain://infra/operation/query"
-        ],
+        "operations": [],
         "resources": [],
         "summary": "Machine、Hand 与 Component 的基础设施 as-code 声明域。"
       },
@@ -2511,7 +2505,7 @@
           },
           "input_schema_digest": "sha256:3e8254300b48af58eae8a0601062d8f9eed836c32128ec1d48c5e0590ff66c85",
           "kind": "mutation",
-          "publication": "public",
+          "publication": "internal",
           "ref": "domain://project/operation/archive",
           "result_schema": {},
           "result_schema_digest": "sha256:44136fa355b3678a1146ad16f7e8649e94fb4fc21fe77e8310c060f61caaff8a",
@@ -2811,7 +2805,7 @@
           },
           "input_schema_digest": "sha256:3e8254300b48af58eae8a0601062d8f9eed836c32128ec1d48c5e0590ff66c85",
           "kind": "mutation",
-          "publication": "public",
+          "publication": "internal",
           "ref": "domain://project/operation/pause",
           "result_schema": {},
           "result_schema_digest": "sha256:44136fa355b3678a1146ad16f7e8649e94fb4fc21fe77e8310c060f61caaff8a",
@@ -2842,7 +2836,7 @@
           },
           "input_schema_digest": "sha256:3e8254300b48af58eae8a0601062d8f9eed836c32128ec1d48c5e0590ff66c85",
           "kind": "mutation",
-          "publication": "public",
+          "publication": "internal",
           "ref": "domain://project/operation/resume",
           "result_schema": {},
           "result_schema_digest": "sha256:44136fa355b3678a1146ad16f7e8649e94fb4fc21fe77e8310c060f61caaff8a",
@@ -2862,7 +2856,7 @@
           },
           "input_schema_digest": "sha256:efddc7bd8bbcef73a14eb1ace1ffdaec81e518ef1e13c1e9271d0b8acb694a49",
           "kind": "compile",
-          "publication": "public",
+          "publication": "internal",
           "ref": "domain://project/operation/review",
           "result_schema": {},
           "result_schema_digest": "sha256:44136fa355b3678a1146ad16f7e8649e94fb4fc21fe77e8310c060f61caaff8a",
@@ -2947,11 +2941,7 @@
         "invocation": "manage",
         "operations": [
           "domain://project/operation/upsert",
-          "domain://project/operation/context-update",
-          "domain://project/operation/archive",
-          "domain://project/operation/pause",
-          "domain://project/operation/resume",
-          "domain://project/operation/review"
+          "domain://project/operation/context-update"
         ],
         "resources": [
           "domain://project/resource/project-index",
@@ -3262,7 +3252,7 @@
           },
           "input_schema_digest": "sha256:45dbba3dc46a8289bc0e24e80fb8ea3fa34d8106170c2fd78c0718a6f7b10404",
           "kind": "query",
-          "publication": "public",
+          "publication": "internal",
           "ref": "domain://project-intent/operation/ask-context",
           "result_schema": {},
           "result_schema_digest": "sha256:44136fa355b3678a1146ad16f7e8649e94fb4fc21fe77e8310c060f61caaff8a",
@@ -3357,7 +3347,7 @@
           },
           "input_schema_digest": "sha256:45dbba3dc46a8289bc0e24e80fb8ea3fa34d8106170c2fd78c0718a6f7b10404",
           "kind": "compile",
-          "publication": "public",
+          "publication": "internal",
           "ref": "domain://project-intent/operation/dream",
           "result_schema": {},
           "result_schema_digest": "sha256:44136fa355b3678a1146ad16f7e8649e94fb4fc21fe77e8310c060f61caaff8a",
@@ -3384,7 +3374,7 @@
           },
           "input_schema_digest": "sha256:e925262aca8a201da616052d05fca55942ccb6dca340d1e6b5849de13b8063ca",
           "kind": "query",
-          "publication": "public",
+          "publication": "internal",
           "ref": "domain://project-intent/operation/get",
           "result_schema": {},
           "result_schema_digest": "sha256:44136fa355b3678a1146ad16f7e8649e94fb4fc21fe77e8310c060f61caaff8a",
@@ -3502,7 +3492,7 @@
           },
           "input_schema_digest": "sha256:07c2ff0e4d08c04600408547ab107af9ce84b68899fbb19406b50bc9931e3633",
           "kind": "query",
-          "publication": "public",
+          "publication": "internal",
           "ref": "domain://project-intent/operation/query",
           "result_schema": {},
           "result_schema_digest": "sha256:44136fa355b3678a1146ad16f7e8649e94fb4fc21fe77e8310c060f61caaff8a",
@@ -3663,7 +3653,7 @@
           },
           "input_schema_digest": "sha256:45dbba3dc46a8289bc0e24e80fb8ea3fa34d8106170c2fd78c0718a6f7b10404",
           "kind": "query",
-          "publication": "public",
+          "publication": "internal",
           "ref": "domain://project-intent/operation/validate",
           "result_schema": {},
           "result_schema_digest": "sha256:44136fa355b3678a1146ad16f7e8649e94fb4fc21fe77e8310c060f61caaff8a",
@@ -3683,12 +3673,7 @@
           "domain://project-intent/operation/reject",
           "domain://project-intent/operation/archive",
           "domain://project-intent/operation/supersede",
-          "domain://project-intent/operation/link",
-          "domain://project-intent/operation/get",
-          "domain://project-intent/operation/query",
-          "domain://project-intent/operation/validate",
-          "domain://project-intent/operation/ask-context",
-          "domain://project-intent/operation/dream"
+          "domain://project-intent/operation/link"
         ],
         "resources": [
           "domain://project-intent/resource/project-intent-project",
@@ -5017,7 +5002,7 @@
           },
           "input_schema_digest": "sha256:04172cb5d3e8b3b827613d793b51bd45261302dbc8e2175afd6f952be100beca",
           "kind": "mutation",
-          "publication": "public",
+          "publication": "internal",
           "ref": "domain://workitem/operation/cancel",
           "result_schema": {},
           "result_schema_digest": "sha256:44136fa355b3678a1146ad16f7e8649e94fb4fc21fe77e8310c060f61caaff8a",
@@ -5849,7 +5834,6 @@
           "domain://workitem/operation/create",
           "domain://workitem/operation/update",
           "domain://workitem/operation/accept",
-          "domain://workitem/operation/cancel",
           "domain://workitem/operation/ledger",
           "domain://workitem/operation/abandon"
         ],

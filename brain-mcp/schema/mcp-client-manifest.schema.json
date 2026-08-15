@@ -4,7 +4,7 @@
   "title": "OC MCP Client Manifest v1",
   "type": "object",
   "additionalProperties": false,
-  "required": ["schema", "source_revision", "content_digest", "compatibility", "surface", "servers", "operations", "resources"],
+  "required": ["schema", "source_revision", "content_digest", "compatibility", "surface", "servers", "connectors", "operations", "resources"],
   "properties": {
     "schema": {"const": "oc.mcp-client-manifest/1"},
     "source_revision": {"type": "string"},
@@ -12,6 +12,7 @@
     "compatibility": {"type": "object"},
     "surface": {"type": "object"},
     "servers": {"type": "array", "minItems": 1},
+    "connectors": {"type": "array", "items": {"type": "object", "required": ["ref", "server"]}},
     "operations": {"type": "array", "items": {"type": "object", "required": ["ref", "server", "primitive", "wire_name", "input_schema_digest"]}},
     "resources": {"type": "array", "items": {"type": "object", "required": ["ref", "server", "primitive", "uri_template", "input_schema_digest"]}}
   }

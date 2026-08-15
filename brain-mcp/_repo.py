@@ -177,6 +177,11 @@ def team_api():
     return _public_api("oc_team_materialize_api", "team", "materialize", "api.py")
 
 
+def team_public_api():
+    """Read Team's stable, target-neutral business truth during release projection."""
+    return _public_api("oc_team_public_api", "team", "api.py")
+
+
 def infra_api():
     return _public_api("oc_infra_api", "infra", "api.py")
 

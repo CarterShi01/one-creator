@@ -122,10 +122,24 @@ _remote_apply() {
     return 1
   fi
   tar -xzf "$tmp/bundle.tar.gz" -C "$tmp"
-  [ -f "$tmp/apply.sh" ] || { echo "✗ bundle 缺 apply.sh(脑侧 serve/build-bundle 未产出?)"; return 1; }
   _check_pydeps || return 1
   echo "· 应用装备(bundle → 本机原生位)"
-  ( cd "$tmp" && OC_BUNDLE_DIR="$tmp" bash "$tmp/apply.sh" )
+  if [ -f "$tmp/apply.py" ]; then
+    local target root state
+    case "$hand" in
+      cc) target="claude-code"; root="${OC_CC_PLUGIN_ROOT:-$HOME/.claude/plugins/one-creator}" ;;
+      codex) target="codex"; root="${OC_CODEX_PLUGIN_ROOT:-${CODEX_HOME:-$HOME/.codex}/plugins/one-creator}" ;;
+      *) echo "✗ 未知 target:$hand"; return 1 ;;
+    esac
+    state="${OC_INSTALL_STATE:-$HOME/.oc/installations/$target/user.json}"
+    mkdir -p "$root" "$(dirname "$state")"
+    python3 "$tmp/apply.py" --root "$root" --state "$state"
+  elif [ -f "$tmp/apply.sh" ]; then
+    # v1 server compatibility during rolling deployment.
+    ( cd "$tmp" && OC_BUNDLE_DIR="$tmp" bash "$tmp/apply.sh" )
+  else
+    echo "✗ bundle 缺 apply.py/apply.sh"; return 1
+  fi
   echo "✅ 完成(远端 bundle)。打开 $hand:用 /do 提事,用 /next 看当前轮到你的事。"
 }
 

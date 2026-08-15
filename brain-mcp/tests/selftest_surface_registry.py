@@ -85,6 +85,9 @@ def main():
     chk("Domain resource resolves by URI",
         manifest["resources"][0]["ref"] == "domain://project/resource/project-project")
     chk("manifest contains no secret value", "token=" not in json.dumps(manifest).lower())
+    connector_refs = {item["ref"] for item in manifest["connectors"]}
+    chk("Team MCP connectors are projected", "team://resource/brain-mcp" in connector_refs,
+        sorted(connector_refs))
     chk("deterministic manifest",
         manifest["content_digest"] == build_client_manifest(registry)["content_digest"])
     try:

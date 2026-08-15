@@ -23,7 +23,7 @@ _BRAIN = _HERE
 while _BRAIN != os.path.dirname(_BRAIN) and not os.path.isfile(os.path.join(_BRAIN, "_paths.py")):
     _BRAIN = os.path.dirname(_BRAIN)
 _REPO = os.path.dirname(_BRAIN)
-_HANDS = {"cc", "codex"}                          # whitelist: only serves known hands, blocking ../ traversal
+_HANDS = {"cc": "claude-code", "codex": "codex", "hermes": "hermes"}
 
 
 def _team_dir():
@@ -32,7 +32,8 @@ def _team_dir():
 
 
 def _bundles_dir():
-    return os.path.join(_team_dir(), ".gen", "bundles")
+    return os.path.abspath(os.path.expanduser(os.environ.get(
+        "OC_DISTRIBUTION_RELEASES", os.path.join(_REPO, "distribution", ".gen", "releases"))))
 
 
 def _serve_file(path, media_type):
@@ -78,11 +79,11 @@ def register(mcp):
         hand = request.path_params.get("hand", "")
         if hand not in _HANDS:
             return PlainTextResponse("unknown hand\n", status_code=404)
-        return _serve_file(os.path.join(_bundles_dir(), f"{hand}.tar.gz"), "application/gzip")
+        return _serve_file(os.path.join(_bundles_dir(), f"{_HANDS[hand]}.tar.gz"), "application/gzip")
 
     @mcp.custom_route("/bundle/{hand}/manifest", methods=["GET"])
     async def _manifest(request):  # noqa: ANN001
         hand = request.path_params.get("hand", "")
         if hand not in _HANDS:
             return PlainTextResponse("unknown hand\n", status_code=404)
-        return _serve_file(os.path.join(_bundles_dir(), f"{hand}.manifest.json"), "application/json")
+        return _serve_file(os.path.join(_bundles_dir(), f"{_HANDS[hand]}.manifest.json"), "application/json")

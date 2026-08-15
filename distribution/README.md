@@ -12,12 +12,12 @@ distribution/
 └── tests/               # repo apply 与 bundle apply 的等价性门
 ```
 
-当前是无行为变化的第一阶段抽取：
+当前 v2 编译链已经落地：
 
-- `team/core` 与 `team/materialize/{model,compile,install}` 暂不移动；
-- bundle 内容、URL、命令和落盘位置保持不变；
-- `team/materialize/{client,serve,tests}` 的旧入口暂留兼容 shim；
-- 新代码和新文档必须使用 `distribution/` 下的 canonical 路径。
+- `resolve/` 只 join `McpClientManifest + AgentProfileRelease`；
+- `render/` 按 target capability 生成原生树，`package/` 产出 repo-less v2 bundle；
+- `apply/` 维护 owned-file ledger，支持原子应用、no-op、漂移诊断和失败回滚；
+- `team/materialize` 只剩迁移期兼容实现，不再进入 v2 bundle。
 
 术语：
 

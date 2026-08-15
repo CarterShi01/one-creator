@@ -52,11 +52,22 @@ def main() -> int:
     chk("release has no drift", not changed, changed[:10])
     catalog = json.loads((RELEASE / "catalog.json").read_text(encoding="utf-8"))
     profiles = catalog["profiles"]
+    release_resources = {item["ref"]: item for item in catalog["resources"]}
     system = [item for item in profiles if item["kind"] == "system"]
     business = [item for item in profiles if item["kind"] == "business"]
     chk("44 legacy identities are represented", len(profiles) == 44, len(profiles))
     chk("7 Domain operators compile directly to System Profile", len(system) == 7, len(system))
     chk("remaining roles compile to Business Profile", len(business) == 37, len(business))
+    required_team_resources = {item["ref"] for profile in profiles
+                               for group in ("resources", "plugins")
+                               for item in profile["requirements"][group]
+                               if item["ref"].startswith("team://resource/")}
+    chk("all Team requirements have release descriptors",
+        required_team_resources == set(release_resources),
+        sorted(required_team_resources ^ set(release_resources)))
+    chk("MCP descriptors contain no binding/endpoint",
+        all("acquisition" not in item for item in release_resources.values()
+            if item["kind"] == "mcp"))
 
     by_name = {item["ref"].rsplit("/", 1)[-1]: item for item in profiles}
     for role in team_api.role_views():
