@@ -6,18 +6,16 @@ _next_cmd="$REPO_DIR/distribution/entrypoints/specs/next.md"
 
 CASE BR01 brain-command auto "/brain 用户面只有自然语言入口,不暴露二级命令树"
 tc_BR01() {
-  local cmd
-  cmd="$(cat "$_br_cmd" 2>/dev/null)"
-  if ! printf '%s' "$cmd" | grep -q 'argument-hint: "\[自然语言问题\]"'; then
+  if ! grep -q 'argument-hint: "\[自然语言问题\]"' "$_br_cmd"; then
     case_fail "brain.md frontmatter 不是自然语言参数提示"; return
   fi
-  if printf '%s' "$cmd" | grep -q '\[equip|team|profiles'; then
+  if grep -q '\[equip|team|profiles' "$_br_cmd"; then
     case_fail "仍暴露旧 section 命令树([equip|team|profiles...])"; return
   fi
-  if ! printf '%s' "$cmd" | grep -q '/brain <你想问 OC 的话>'; then
+  if ! grep -q '/brain <你想问 OC 的话>' "$_br_cmd"; then
     case_fail "用户心智没有钉成 /brain <自然语言>"; return
   fi
-  if ! printf '%s' "$cmd" | grep -q '不要把 `actions` / `guide` / `model` / `flow` 设计成用户必须学习的二级命令'; then
+  if ! grep -q '不要把 `actions` / `guide` / `model` / `flow` 设计成用户必须学习的二级命令' "$_br_cmd"; then
     case_fail "未明确禁止 actions/guide/model/flow 变成用户要学的二级命令"; return
   fi
   case_pass "只保留 /brain <自然语言>;actions/guide 只是兼容意图"
@@ -25,12 +23,10 @@ tc_BR01() {
 
 CASE BR02 brain-command auto "/brain 默认经 agent_run_* 交给 Hermes,且不保存 chat session"
 tc_BR02() {
-  local cmd
-  cmd="$(cat "$_br_cmd" 2>/dev/null)"
   for must in 'agent_run_start' 'agent_run_observe' 'agent_run_cancel' 'Gateway 不可达' '不得用本地文档' '不保存聊天记录'; do
-    printf '%s' "$cmd" | grep -q "$must" || { case_fail "brain.md 缺少关键纪律:$must"; return; }
+    grep -q "$must" "$_br_cmd" || { case_fail "brain.md 缺少关键纪律:$must"; return; }
   done
-  if ! printf '%s' "$cmd" | grep -q '不调用 `session_create` / `session_append_turn`'; then
+  if ! grep -q '不调用 `session_create` / `session_append_turn`' "$_br_cmd"; then
     case_fail "未钉住 ephemeral run:不得写 L2 chat session"; return
   fi
   case_pass "默认问脑走 agent relay;session_create/append_turn 明确禁止"
