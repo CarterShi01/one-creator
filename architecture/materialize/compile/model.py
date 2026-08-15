@@ -2,7 +2,7 @@
 """Join existing declarations into one whole-system graph.
 
     architecture/core/axes.yaml       the only hand-written declaration added
-    <citizen>/domain.yaml             declared by each first-class citizen
+    .gen/domain-surfaces.v2.json      compiled public surface of each Domain
     brain-mcp/app/semantic/cards/*    declared by each concept
     docs/design/*.md frontmatter      declared by each canon chapter
                     | join
@@ -12,8 +12,8 @@ This compiler produces no new facts. Every non-`axis` node carries a
 `source_ref` back to its own declaring source, and every derived edge carries a
 `why` naming the declaration and field it came from.
 
-To change a citizen's manager, edit that citizen's `domain.yaml` and the graph
-follows. Never restate it here.
+To change a citizen, edit its typed DomainDefinition/Manager and compile the
+DomainSurface catalog. Never restate it here.
 
 Usage:
     python3 architecture/materialize/compile/model.py           # generate
@@ -98,31 +98,32 @@ def build():
                  meta={"role": module.get("role")})
             edge(mid, "serves", aid, "axes.yaml: axes[].modules[]")
 
-    # ── 2. Citizens, declared by their own domain.yaml ──────────────────────
+    # ── 2. Citizens, compiled from typed DomainDefinition/Manager source ────
     citizen_axis = {}
     for axis in axes:
         for citizen in axis.get("citizens") or []:
             citizen_axis[citizen] = axis["id"]
 
-    for path in sorted(glob.glob(os.path.join(REPO, "*", "domain.yaml"))):
-        doc = _yaml(path)
-        name = doc.get("domain") or os.path.basename(os.path.dirname(path))
+    surface_path = os.path.join(REPO, ".gen", "domain-surfaces.v2.json")
+    surface_catalog = json.load(open(surface_path, encoding="utf-8"))
+    sources.append(_rel(surface_path))
+    for doc in surface_catalog.get("domains") or []:
+        name = str(doc.get("ref") or "").removeprefix("domain://")
         cid = "citizen.%s" % name
         node(id=cid, kind="citizen", title=doc.get("title") or name,
-             summary=doc.get("summary", ""), source_ref=_rel(path),
+             summary=doc.get("summary", ""), source_ref=_rel(surface_path),
              meta={"truth_kind": (doc.get("truth") or {}).get("kind")})
-        sources.append(_rel(path))
         if name in citizen_axis:
             edge(cid, "belongs_to", "axis.%s" % citizen_axis[name],
                  "axes.yaml: axes[].citizens[]")
-        manager = (doc.get("manager") or {}).get("profile")
+        manager = (doc.get("operator") or {}).get("id")
         if manager:
             rid = "meta-role.%s" % manager
             if not any(n["id"] == rid for n in nodes):
                 node(id=rid, kind="meta-role", title=manager,
                      summary="管 %s 的 meta role" % name,
-                     source_ref="team/core/roster.yaml")
-            edge(rid, "manages", cid, "%s: manager.profile" % _rel(path))
+                     source_ref="agent-profile/system/policies/%s.md" % manager)
+            edge(rid, "manages", cid, "DomainSurface.operator")
 
     # ── 2b. Meta layer to citizens (`constrains` / `describes`) ─────────────
     #
@@ -204,7 +205,7 @@ def build():
 
 
 _HEADER = ("// ⚠️ 生成文件 —— 不要手改。\n"
-           "// 源:architecture/core/axes.yaml + 各 domain.yaml + 语义卡 + 设计章 frontmatter。\n"
+           "// 源:architecture/core/axes.yaml + DomainSurface v2 + 语义卡 + 设计章 frontmatter。\n"
            "// 重新生成:python3 architecture/materialize/compile/model.py\n"
            "// 漂移门:  python3 architecture/materialize/compile/model.py --check\n")
 

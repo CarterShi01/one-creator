@@ -37,7 +37,7 @@ last_reconciled: "2026-08-11"
 - `team-skill` / `team-resource`:可执行方法或能力装配 → 生成 `team_resource_draft`,经 `/next` 或 cockpit 审批。
 - `global-memory`:只给极少数跨项目硬约定/用户偏好;默认先建议,不让手把项目经验写进 `USER.md`。
 
-- 命令:`team/core/commands/learn.md`(CC);蒸馏在手侧做,**不烧大脑 token**。
+- 命令：`distribution/entrypoints/specs/learn.md`；蒸馏在手侧做，**不烧大脑 token**。
 - **蒸馏骑官方 skill-creator**(Anthropic / OpenAI Codex 都有原生的,`anthropics-skills` marketplace 已挂)+
   两家趋同的最佳实践(description=触发器写主动点 · 只补 agent 不知道的 · 祈使句+讲why 不堆 MUST · 渐进披露 ·
   name 小写连字符)——这套焊进 learn.md 的 prompt,**OC 不自维护蒸馏逻辑**(glue-only,价值全在 prompt)。
@@ -62,7 +62,8 @@ OC 只保留跨手/跨机的**显式落点**:
 ```
 python3 brain-mcp/offline/sourcing/promote-learned.py --role dev --skill <name>
 ```
-它复用 `learn-skill.py` 写进资源中心、删掉候选副本。搬进去后跟 Line A 的 skill 一样被 install-team 发下去。
+它复用 `learn-skill.py` 写进资源中心、删掉候选副本。进入 Team truth 后随下一次 Agent Profile 与
+Distribution release 发到目标 Hand。
 (给你点头用的前端 = 等 team webui 优化完再做;现在 CLI / 飞书回一句话即可。)
 
 ## 一张图
@@ -97,7 +98,7 @@ python3 brain-mcp/offline/sourcing/promote-learned.py --role dev --skill <name>
 
 | 件 | 文件 |
 |---|---|
-| Line A 命令 | `team/core/commands/learn.md` |
+| Line A 命令 | `distribution/entrypoints/specs/learn.md` |
 | 写资源中心(共用) | `brain-mcp/offline/sourcing/learn-skill.py` |
 | Line B 上报 | `brain-mcp/app/learn_api.py`(`learn_deposit`)· `brain-mcp/domains/memory/reflux.py` |
 | Line B 每周炼 | `brain-mcp/offline/sourcing/oc-reflux-reflect.py`(cron 注册在 Storage `provider.hermes.home` 的 `cron/jobs.json`,产出 team draft) |

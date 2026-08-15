@@ -80,7 +80,7 @@ import disclosure_catalog  # noqa: E402
 CONSULT_PROFILES = frozenset({"project-learner", "team-consult"})
 
 # the management-profile closed set can only ever be derived from the
-# domain manifest — there is no second source.
+# DomainSurface operator catalog — there is no second source.
 #
 # this is deliberately fail-closed, with no hardcoded fallback allowed
 # for when the manifest can't be read — an earlier version had exactly
@@ -163,7 +163,7 @@ _MANAGE_PROMPT = """创始人在 founder-only Cockpit 中显式选择了 {profil
 任务:manage
 作用域:{scope}
 
-【以下是创始人的管理要求。可据此修改该 domain manifest 声明允许的 truth paths,
+【以下是创始人的管理要求。可据此修改该 DomainSurface 声明允许的 truth paths,
 但仍须遵守 SOUL 中的凭证边界、验证门和高风险动作边界。】
 <<<VERBATIM
 {verbatim}
@@ -294,7 +294,7 @@ def _assert_capability_gate(strict=True):
     if _SPEC_SOURCE_ERROR:
         problems.append(
             "管理 profile 闭集读不出(%s)—— 授权闸的真相源不可达,不降级放行。"
-            "修法:重生 .gen/domain-capabilities.v1.json" % _SPEC_SOURCE_ERROR)
+            "修法:重生 .gen/domain-surfaces.v2.json" % _SPEC_SOURCE_ERROR)
         if strict:
             raise RuntimeError(problems[-1])
         return False, problems
@@ -315,24 +315,14 @@ def _assert_capability_gate(strict=True):
         return False, problems
 
     by_name = {x.get("name"): x for x in (roster.get("roles") or [])}
-    try:
-        import json
-        profile_catalog = json.load(open(os.path.join(
-            _REPO, "agent-profile", ".gen", "release", "catalog.json"), encoding="utf-8"))
-        system_by_name = {x["ref"].rsplit("/", 1)[-1]: x
-                          for x in profile_catalog.get("profiles", [])
-                          if x.get("kind") == "system"}
-    except (OSError, ValueError, KeyError) as e:
-        problems.append(f"AgentProfileRelease 不可读:{type(e).__name__}")
-        system_by_name = {}
     for name in sorted(ALLOWED_PROFILES):
         row = by_name.get(name)
-        system_profile = system_by_name.get(name)
-        if row is None and system_profile is None:
-            problems.append(f"白名单里的 '{name}' 不在 Business roster 或 System Profile 里")
+        management = MANAGEMENT_PROFILE_SPECS.get(name)
+        if row is None and management is None:
+            problems.append(f"白名单里的 '{name}' 不在 Business roster 或 Brain 管理调度策略里")
             continue
         hand_is_hermes = ((row.get("labels") or {}).get("hand") == "hermes") if row else (
-            "hand://hermes" in system_profile["applicability"]["hands"])
+            management.get("hand") == "hermes")
         if not hand_is_hermes:
             problems.append(f"'{name}' 的 hand != hermes —— 不满足入选条件①(同步调用会超时)")
         try:
@@ -341,11 +331,8 @@ def _assert_capability_gate(strict=True):
                 resolved = {"skill": view.get("skills") or [], "mcp": view.get("mcp") or [],
                             "cc-plugin": view.get("plugins") or []}
             else:
-                req = system_profile["requirements"]
-                resolved = {"skill": [x.get("source_name") for x in req["skills"]],
-                            "mcp": [x.get("source_name") for x in req["resources"]
-                                    if x.get("source_name")],
-                            "cc-plugin": [x.get("source_name") for x in req["plugins"]]}
+                resolved = {"skill": management.get("skills") or [], "mcp": [],
+                            "cc-plugin": []}
         except Exception as e:                              # noqa: BLE001
             problems.append(f"'{name}' 的 role_view 抛了:{type(e).__name__}")
             continue

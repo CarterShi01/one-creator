@@ -22,10 +22,9 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 _TEAM = HERE                                            # walk up to team/, depth-independent
 while os.path.basename(_TEAM) != "team" and _TEAM != os.path.dirname(_TEAM):
     _TEAM = os.path.dirname(_TEAM)
-sys.path.insert(0, _TEAM)   # through materialize's public gate, never its internals
-from materialize import api  # noqa: E402
-rres = api.resolver
-oc_usage = api.usage  # measured usage is the popcon evidence
+sys.path.insert(0, _TEAM)
+import resolver as rres  # noqa: E402
+import usage as oc_usage  # noqa: E402
 
 _STOP = frozenset("的 了 和 与 或 一个 帮 做 需要 想 要 谁 该 用 这 那 a an the to of for and or".split())
 

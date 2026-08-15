@@ -84,5 +84,22 @@ class DomainDefinition:
             ),
         )
 
+    @classmethod
+    def declare(cls, name: str, *, title: str, summary: str, truth_kind: str,
+                truth_paths: tuple[str, ...] = (), operator_id: str | None = None,
+                operator_summary: str | None = None) -> "DomainDefinition":
+        """Concise source declaration used by concrete Managers.
+
+        Runtime bindings, Hand targets, commands and install paths are excluded:
+        they belong to Brain, Agent Profile and Distribution respectively.
+        """
+        return cls(
+            ref=domain_ref(name), title=title, summary=summary,
+            truth=TruthSpec(kind=truth_kind, owner=name, paths=truth_paths),
+            operator=(OperatorSpec(id=operator_id,
+                                   summary=operator_summary or summary)
+                      if operator_id else None),
+        )
+
 
 __all__ = ["DomainDefinition", "OperatorSpec", "TruthSpec"]

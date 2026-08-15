@@ -72,7 +72,8 @@ last_reconciled: "2026-08-12"
 | 源定义 | — | 中心 DRY 源 `team/core/catalog.yaml`(定义一次、被引用,不每 profile 复制定义) |
 | 结果 | **自描述、自足、可移植**(= A2A AgentCard 本质):运行所需的"知识"完全在 profile 内 | 不重复源、不重复运行实例 |
 
-- **源 vs 分发别混**:`team/core/catalog.yaml`=源(DRY,superpowers 定义只一份);`gen-profiles/install-team`=分发(把 profile 的 **resolve 后声明**物化进它)。"profile 为分发单元" **≠** 取消注册表。
+- **源 vs 发布别混**:`team/core/catalog.yaml` 是业务经验源；Agent Profile 编译器把 resolve 后声明发布为
+  Business Profile，Distribution 再生成目标包。"profile 为发布单元" **≠** 取消 Team 注册表。
 - **业界一致**:A2A AgentCard / CrewAI Agent / Letta / OpenAI Assistant —— agent 都是自包含 tool/skill 声明的单元;**没有谁把"agent 的能力声明"独立于 agent 分发**。独立分发的是**底座**与**源**,不是能力声明。
 
 ## 4. gateway 的 per-profile 工具收窄(底座/资源 二分的必然)
@@ -84,11 +85,15 @@ last_reconciled: "2026-08-12"
 | **团队路由面**(profile 路由) | 角色 name+description | cto/Opus 拆卡 | ❌ profile 粒度,不暴露 MCP |
 | **工具面**(LLM tool-list) | 这只手连到的 MCP 工具+desc | LLM 选 tool | ✅ MCP desc 在此(给模型选工具,不给 cto 选角色) |
 
-**问题**:gateway 单端点 = 默认把背后所有 leaf 工具暴露给每个 client → 撞 l2-platforms 约束④「工具铺平即退化」。分离端点时代靠 `gen-profiles` 写 profile 的 `mcp_servers`(只它 bind 的)收窄;上 gateway 后这层收窄**若不补就丢**。
+**问题**:gateway 单端点 = 默认把背后所有 leaf 工具暴露给每个 client → 撞 l2-platforms 约束④
+「工具铺平即退化」。当前由 Agent Profile 的绑定引用与 Brain McpClientManifest 的 wire surface 在
+Distribution resolve 阶段做闭合和收窄，不能把全量工具无条件注入每个 target profile。
 
 **解(业界一致)**:gateway 按 **profile 的 bound leaf 子集** 给每个 profile/手一个**过滤视图**(virtual server / token scope / namespace)。聚合 + per-consumer 过滤,不是全暴露。= 把"靠 bind 收窄"从 client config 搬进 gateway policy。**gateway(底座)负责把 profile 持的 leaf 子集指针,兑现成一个收窄工具视图。**
 
-**落地(ADR 0060)**:此前只做到「设计闭合」——`gen-profiles` 把 http leaf 的**原始 upstream URL** 写进手 config,手绕过网关直连。ADR 0060 补上缺的物化步:`gen-profiles` 对 `GATEWAY_ROUTED` 名单内的 http leaf,把手侧 URL 改写成 per-profile 网关路由 `http://agentgateway:3000/<profile>/mcp`(N→1 聚合 + 收窄搬进 gateway policy + 凭证集中 + 进 ADR 0059 用量账本);stdio/底座 MCP 不受影响、仍直连。**已 live**:lark(24)+ playwright(frontend 经 authz=12=**声明 allow-list 首次运行期强制**/qa=23)+ context7(迁官方远程端点,2 工具,7 工程角色)。**CC 手供给层 = install-team 5d**(additive merge 管 `.claude.json` mcpServers,只动 bound http leaf、保手调项;此前 CC 侧 MCP 定义从未被物化管过)。**命名纪律(实证)**:多 target 一条路由=agentgateway 强制 `<target>_` 工具名前缀=键漂移 → 路由永远单 target;单 leaf → `/<profile>`,≥2 → `/<profile>/<leaf>`;规则真相源 `rres.gateway_route_path`,三生成器同源,CI 双门(selftest + config `--check` 漂移红)。非 profile 契约路由(如 workflow 消费的 `/cto`)= `static-routes.yaml` sidecar(手编 config 会被重生成冲掉,已踩)。余量:stdio 供给(--project 注入)独立决策;github/notion 待凭证(拍板不迁);codex 同构可复用,待真上线+网关 tailnet 暴露(ACL 门)。
+**落地边界**:Brain manifest 拥有 endpoint、tool/resource schema 与 runtime authorization；Agent Profile
+只引用稳定 MCP identity；Distribution renderer 才把 endpoint 写入各 Hand 的原生配置。HTTP gateway 可按
+profile/credential scope 提供过滤视图，但它不能从 Team 推断授权，stdio/底座 MCP 也不得被错误改写。
 
 ## 5. 两使用模式:严格度随"谁来闭环"
 
@@ -157,13 +162,13 @@ Mode B 运行态 = squad / 本地(per-project · 人 toggle · 松):ad-hoc enabl
 |---|---|---|---|
 | **内核** | `team/core/catalog.yaml`(+schema) | 元素:有哪些能力 | ✅ **core**(你手写)|
 | **内核** | `team/core/roster.yaml`(+schema) | 元素:有哪些角色 + 配装 | ✅ **core**(你手写)|
-| 编译态 | `team/materialize/model/manifest.schema.json` | **派生**:roster→编译 IR(机器算)| ❌ 非 core(管线)|
+| 编译态 | `agent-profile/.gen/release/manifest.json` | **派生**:Team 公共 API→Business Profile release | ❌ 非 core(发布层)|
 | 适配 | `team/core/hands.yaml`(原 engines)| **元素+投影矩阵**:有哪些手 + capability-matrix | ✅ **core**(落地裁决:hands 键是 hand 硬轴的对齐真相源,归 core;原设计判非 core,2026-07 迁移时修正)|
-| 横切 | ~~hooks.yaml~~ **已退役**:hook 声明升 `kind:hook` 进 `team/core/catalog.yaml`,impl 住 `materialize/compile/cc/hooks/` | **动作**:某时刻自动注入 | 声明 ✅ core(随 team/core/catalog.yaml)/ impl ❌ |
+| 横切 | `distribution/lifecycle/` | **动作**:某时刻执行的 vendor-neutral policy 与目标 adapter | ❌ Team core |
 | 运行态 | Storage `project.squad` | **状态**:项目现场启用子集 | ❌ 非 core(不在声明 repo)|
 
 - **第一性结论**:有 3 只手 + 多项目 + 横切纪律,上述 6 类概念一个都删不掉;能改进的是**命名 + "core 源码 vs 管线"的分层**,不是删结构。
-- **心智模型**:core = 源码;manifest = 编译器 IR;hands = 后端代码生成器;hooks = 全局 lint;squad = 运行期加载哪些模块。**创始人只需记"源码 = `team/core/` 一个目录(roster/resources/hands/labels 四件+roles/skills/commands)",其余是编译器。**
+- **心智模型**:Team core = 业务经验源码；Agent Profile release = 身份 IR；Distribution target package = 后端产物；lifecycle = 目标运行时适配；squad = 运行期启用哪些资源。**创始人只需记 Team 源码是 roster/catalog/hands/labels + roles/skills，command/hook 均不在 Team。**
 - 详见 [`team/core/README.md`](../../team/core/README.md)。
 
 ## 10. 资源 kind 收敛 + 拆卡是实例级能力(2026-06-25 定稿)

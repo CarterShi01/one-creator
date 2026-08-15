@@ -106,8 +106,8 @@ team-builder 在 chat 里直接改 yaml,不是可调用函数。ADR-0064 已明�
 | `title` | 可选,建议标题 |
 | `slug` / `scope` | 不使用(team 是独立 tab,不按项目切) |
 
-当前建议台账路径由 `team/materialize/state/oc_paths.py::oc_ledger` 直接解析到 Storage
-`team.operations`；Provider Home 不再是参数或 fallback。下列 JSON 只保留为当时的载荷形状说明：
+当前建议台账路径由 `storage.paths` 直接解析到 Storage `team.operations`；Provider Home 不再是参数
+或 fallback。下列 JSON 只保留为当时的载荷形状说明：
 
 ```json
 {

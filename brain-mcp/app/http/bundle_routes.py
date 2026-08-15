@@ -8,7 +8,7 @@ founder on the same machine takes a fast path that skips HTTP entirely.
 
   GET /oc                     -> the oc client script (`curl http://<brain>/oc | sh` is step one of
                                   onboarding)
-  GET /bundle/<hand>          -> <hand>.tar.gz (pulled by oc join/sync; pre-built by build_bundle.py)
+  GET /bundle/<hand>          -> target release tar (pulled by oc join/sync; pre-built by build_release.py)
   GET /bundle/<hand>/manifest -> <hand>.manifest.json (used by sync to decide it's a no-op)
 
 Read-only GET; a hand whitelist blocks path traversal; a missing file (bundle not yet built) returns
@@ -77,6 +77,9 @@ def register(mcp):
     @mcp.custom_route("/bundle/{hand}", methods=["GET"])
     async def _bundle(request):  # noqa: ANN001
         hand = request.path_params.get("hand", "")
+        if hand == "runner":
+            return _serve_file(os.path.join(_REPO, "runner", ".gen", "release",
+                                            "runner.tar.gz"), "application/gzip")
         if hand not in _HANDS:
             return PlainTextResponse("unknown hand\n", status_code=404)
         return _serve_file(os.path.join(_bundles_dir(), f"{_HANDS[hand]}.tar.gz"), "application/gzip")
@@ -84,6 +87,9 @@ def register(mcp):
     @mcp.custom_route("/bundle/{hand}/manifest", methods=["GET"])
     async def _manifest(request):  # noqa: ANN001
         hand = request.path_params.get("hand", "")
+        if hand == "runner":
+            return _serve_file(os.path.join(_REPO, "runner", ".gen", "release",
+                                            "runner.manifest.json"), "application/json")
         if hand not in _HANDS:
             return PlainTextResponse("unknown hand\n", status_code=404)
         return _serve_file(os.path.join(_bundles_dir(), f"{_HANDS[hand]}.manifest.json"), "application/json")

@@ -24,13 +24,19 @@ if REPO not in sys.path:
     sys.path.insert(0, REPO)
 
 from domain import (                                              # noqa: E402
-    Citizen, ConflictError, HumanConfirmation, Manager, YamlDir, YamlList,
+    Citizen, ConflictError, DomainDefinition, HumanConfirmation, Manager, YamlDir, YamlList,
     amend, append, cas, field, item, nonempty, server_managed, transition,
     transition_only, write,
 )
 from domain.citizen import CitizenError                            # noqa: E402
 
 OK = []
+
+
+def definition(name, operator):
+    return DomainDefinition.declare(
+        name, title=name.title(), summary=f"{name} selftest fixture",
+        truth_kind="test", operator_id=operator)
 
 
 def chk(label, cond, got=None):
@@ -72,7 +78,7 @@ def main():
         """Toy box, one file per instance."""
         title: str = nonempty()
 
-    class Toys(Manager, owns=[Ticket, Box], profile="toy-manager", domain="toy"):
+    class Toys(Manager, owns=[Ticket, Box], definition=definition("toy", "toy-manager")):
         """Toy domain."""
 
         @write(target=Ticket, fields=("title",))
@@ -125,7 +131,7 @@ def main():
 
     print("── @amend 原地修订数组元素的受限键 ─────────────────────────")
 
-    class Marks(Manager, owns=[Ticket], profile="mark-manager", domain="mark"):
+    class Marks(Manager, owns=[Ticket], definition=definition("mark", "mark-manager")):
         """Stamp a receipt on a ledger entry."""
 
         @amend(target=Ticket, into="ledger", select="indexes", sets=("acked",),
@@ -159,7 +165,7 @@ def main():
            if False else Ticket.amend("t1", [1], {"one_line": "改历史"}, 1))
 
     def amend_needs_sets():
-        class BadAmend(Manager, owns=[Ticket], profile="p", domain="d"):
+        class BadAmend(Manager, owns=[Ticket], definition=definition("d", "p")):
             """x。"""
             @amend(target=Ticket, into="ledger", select="indexes", sets=())
             def go(self, slug: str, indexes: list = None):
@@ -169,7 +175,7 @@ def main():
     print("── 契约闸(类创建期就该拒)──────────────────────────────────")
 
     def bad_transition_field():
-        class Bad(Manager, owns=[Ticket], profile="p", domain="d"):
+        class Bad(Manager, owns=[Ticket], definition=definition("d", "p")):
             """x。"""
             @transition(target=Ticket, state_field="title", to="accepted")
             def go(self, slug: str):
@@ -177,7 +183,7 @@ def main():
     expect("⑥ 迁移一个非 transition_only 字段应拒", TypeError, bad_transition_field)
 
     def bad_state_value():
-        class Bad2(Manager, owns=[Ticket], profile="p", domain="d"):
+        class Bad2(Manager, owns=[Ticket], definition=definition("d", "p")):
             """x。"""
             @transition(target=Ticket, state_field="status", to="bogus")
             def go(self, slug: str):
@@ -185,7 +191,7 @@ def main():
     expect("⑦ 迁到 choices 之外的状态应拒", TypeError, bad_state_value)
 
     def bad_write_locked():
-        class Bad3(Manager, owns=[Ticket], profile="p", domain="d"):
+        class Bad3(Manager, owns=[Ticket], definition=definition("d", "p")):
             """x。"""
             @write(target=Ticket, fields=("revision",))
             def go(self, slug: str, revision: int = None):
@@ -271,7 +277,7 @@ def main():
         week_top: list = field(factory=list, item=item())
         not_doing: list = field(factory=list, item=item())
 
-    class Solo(Manager, owns=[Toy], profile="solo-manager", domain="solo"):
+    class Solo(Manager, owns=[Toy], definition=definition("solo", "solo-manager")):
         """Singleton domain."""
 
         @document(target=Toy, fields=("main_thread", "week_top"),
@@ -293,7 +299,7 @@ def main():
            lambda: Toy.patch({"main_thread": "偷改"}))
 
     def document_needs_no_key():
-        class BadDoc(Manager, owns=[Toy], profile="p", domain="d"):
+        class BadDoc(Manager, owns=[Toy], definition=definition("d", "p")):
             """x。"""
             @document(target=Toy, fields=("main_thread",))
             def go(self, slug: str, main_thread: str = None):
@@ -312,7 +318,7 @@ def main():
         owner: str = nonempty()
         stamped_at: str = server_managed(None)
 
-    class Crates(Manager, owns=[Crate], profile="crate-manager", domain="crate"):
+    class Crates(Manager, owns=[Crate], definition=definition("crate", "crate-manager")):
         """Create a crate."""
 
         @write(target=Crate, fields=("title", "owner"), mode="create",
@@ -353,7 +359,7 @@ def main():
         revision: int = server_managed(1)
         ledger: list = field(factory=list, item=item())
 
-    class Seal(Manager, owns=[Sealed], profile="seal-manager", domain="seal"):
+    class Seal(Manager, owns=[Sealed], definition=definition("seal", "seal-manager")):
         """Transition carrying evidence."""
 
         @transition(target=Sealed, state_field="status", to="cancelled",
@@ -367,7 +373,7 @@ def main():
         (Sealed.get("t1").status, Sealed.get("t1").proof) == ("cancelled", "proof://x1"), out)
 
     def sets_must_be_transition_only():
-        class BadSets(Manager, owns=[Sealed], profile="p", domain="d"):
+        class BadSets(Manager, owns=[Sealed], definition=definition("d", "p")):
             """x。"""
             @transition(target=Sealed, state_field="status", to="accepted",
                         sets=("title",))
@@ -377,7 +383,7 @@ def main():
            TypeError, sets_must_be_transition_only)
 
     def sets_needs_signature():
-        class BadSig(Manager, owns=[Sealed], profile="p", domain="d"):
+        class BadSig(Manager, owns=[Sealed], definition=definition("d", "p")):
             """x。"""
             @transition(target=Sealed, state_field="status", to="accepted",
                         sets=("proof",))
@@ -387,7 +393,7 @@ def main():
 
     print("── exposure=internal(实现层的写,不上手面)──────────────────")
 
-    class Hidden(Manager, owns=[Ticket], profile="hidden-manager", domain="hid"):
+    class Hidden(Manager, owns=[Ticket], definition=definition("hid", "hidden-manager")):
         """Has one write that exists only in the implementation layer."""
 
         @write(target=Ticket, fields=("title",))

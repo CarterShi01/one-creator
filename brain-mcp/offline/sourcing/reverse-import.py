@@ -125,7 +125,7 @@ def import_skill(path, name, role, division, hand, project, team_dir, roster_pat
         reg = {"error": (r.stderr or r.stdout)[-300:]}
     bind = add_role_binding(roster_path, role, name, "skill", dry_run=not apply)
     return {"class": "skill(可投影原子)", "register": reg, "bind": bind,
-            "next": ("已写 as-code;跑 install-team + gen-profiles → 该 skill 进 "
+            "next": ("已写 as-code;编译 Agent Profile + Distribution release → 该 skill 进 "
                      f"{role} 的 A2A 卡(P5)。" if apply else "dry-run:加 --apply 落地。")}
 
 

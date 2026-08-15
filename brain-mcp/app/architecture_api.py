@@ -15,7 +15,7 @@ Infra 域另以同一入口注册一个 `infra_query`：它仍只读取 Infra �
 ## 只读,没有写口(刻意的)
 
 改系统要去改**对应的声明源**:轴 → `architecture/core/axes.yaml` ·
-公民 → `<citizen>/domain.yaml` · 概念 → 语义卡 · canon → 设计章。
+公民 → `DomainDefinition/Manager → DomainSurface v2` · 概念 → 语义卡 · canon → 设计章。
 **一个能写的全景模型会立刻变成真相源,那就是母域** —— 本仓已犯过三次同样的错
 (team 装全系统能力 · context 装 domain 协议 · capability 半套骨架)。
 

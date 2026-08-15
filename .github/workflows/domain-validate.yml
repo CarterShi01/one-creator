@@ -1,32 +1,27 @@
-# 公民层校验(ADR 0103)—— **跑每个域自己声明的 `ops.validate`**,而不是在这里再抄一份。
-#
-# 为什么是这个形状:`*/domain.yaml` 的 `ops.validate` 进了 agent 面的 catalog
-# (`.gen/domain-capabilities.v1.json` → 域管理者 profile 读得到「本域怎么验」),
-# 但在 2026-08-11 之前它**没有执行者** —— CI 各自硬编码一份近似命令。
-# 于是同一件事有两份清单:声明的那份没人跑(往里加闸=白加),CI 那份不在 manifest 里
-# (agent 读到的"怎么验本域"是不全的)。实测代价:守着整个公民迁移的三个闸
-# (selftest_model 117 条 / selftest_manager 35 条 / selftest_citizen_path 直写恒为零)
-# 一个都不在 CI 里。
-#
-# 本 workflow 调 `run-domain-validate.py`,让**声明成为唯一那份清单**。
-# 加一道新闸的正确做法从此是:写进对应域的 `ops.validate`,不用碰 CI。
+# DomainSurface v2 is the only public protocol for first-class Domain managers.
 name: domain-validate
 on:
   pull_request:
     paths:
       - "domain/**"
-      - "*/domain.yaml"
-      - "*/model.py"
-      - "*/manager.py"
-      - "*/*-ops/**"
+      - "architecture/**"
+      - "goal/**"
+      - "infra/**"
+      - "project/**"
+      - "project-intent/**"
+      - "team/**"
+      - "workitem/**"
       - ".github/workflows/domain-validate.yml"
   push:
     paths:
       - "domain/**"
-      - "*/domain.yaml"
-      - "*/model.py"
-      - "*/manager.py"
-      - "*/*-ops/**"
+      - "architecture/**"
+      - "goal/**"
+      - "infra/**"
+      - "project/**"
+      - "project-intent/**"
+      - "team/**"
+      - "workitem/**"
       - ".github/workflows/domain-validate.yml"
 jobs:
   validate:
@@ -36,18 +31,15 @@ jobs:
       - uses: actions/setup-python@v5
         with: { python-version: "3.x" }
       - run: pip install pyyaml jsonschema
-      - name: 基座自身的闸(domain/ 没有 domain.yaml,所以在这里列)
+      - name: Domain kernel and context protocol
         run: |
           python3 domain/ops/selftest_domain_kernel.py
           python3 domain/ops/selftest_write_kinds.py
           python3 domain/ops/selftest_example_note.py
-      - name: 各域声明的 ops.validate(唯一清单)
-        run: python3 domain/ops/run-domain-validate.py
-      - name: manifest 与类一致(派生物不漂)
+          python3 domain/ops/selftest_context_protocol.py
+      - name: DomainSurface v2 contract and drift
         run: |
-          for d in architecture goal infra project project-intent team workitem; do
-            python3 domain/ops/gen-citizen-manifest.py "$d" --check
-          done
-          python3 domain/ops/gen-domain-capabilities.py
-          git diff --exit-code .gen/domain-capabilities.v1.json \
-            || (echo "::error::domain-capabilities 过期,跑 gen-domain-capabilities.py 并提交"; exit 1)
+          python3 domain/tests/selftest_surface_v2.py
+          python3 domain/ops/compile-surfaces.py --check
+      - name: Top-level dependency direction
+        run: python3 tools/verification/check_agent_interface_dependencies.py

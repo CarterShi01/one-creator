@@ -521,8 +521,8 @@ separate ingress selftest covers validation only, never execution).
             finally:
                 with open(res_path, "w", encoding="utf-8") as f:
                     f.write(res_before)              # the selftest never leaves a trace
-                g = os.path.join(_repo.REPO, "team", "materialize",
-                                 "compile", "views", "gen-roster-view.py")
+                g = os.path.join(_repo.REPO, "team", "ops", "views",
+                                 "gen_roster.py")
                 if os.path.isfile(g):
                     subprocess.run([sys.executable, g], capture_output=True,
                                    text=True, timeout=120)

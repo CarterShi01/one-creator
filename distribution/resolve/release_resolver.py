@@ -23,6 +23,11 @@ def load(profile_release: Path, manifest_path: Path):
     if manifest.get("content_digest") != _digest({k: v for k, v in manifest.items()
                                                   if k != "content_digest"}):
         raise ValueError("McpClientManifest digest mismatch")
+    expected_surface = (catalog.get("inputs") or {}).get("domain_surface")
+    if not expected_surface or manifest.get("source_revision") != expected_surface:
+        raise ValueError(
+            "cross-release DomainSurface mismatch: AgentProfile and Brain were "
+            "compiled from different Domain releases")
     return catalog, manifest
 
 
@@ -40,16 +45,27 @@ def resolve(profile_release: Path, manifest_path: Path, target_hand: str):
             continue
         req = profile["requirements"]
         op = _unique(req["operations"], operations, "operation")
+        primary = profile["applicability"].get("primary_hand")
         resolved_resources = []
         for item in req["resources"]:
             table = connectors if item["ref"].startswith("team://") else resources
-            resolved_resources.append(_one(item, table, "resource"))
-        plugins = _unique(req["plugins"], descriptors, "plugin")
+            record = _one(item, table, "resource")
+            resolved_resources.append(_for_hand(item, record, target_hand, primary,
+                                                "resource"))
+        plugins = [_for_hand(item, _one(item, descriptors, "plugin"),
+                             target_hand, primary, "plugin")
+                   for item in req["plugins"]]
         content_refs = [*profile["identity"]["instructions"],
                         *(item.get("content_ref") for item in req["skills"]
                           if item.get("content_ref"))]
         resolved_contents = tuple(_one({"ref": ref}, contents, "content") for ref in content_refs)
-        server_refs = {item["server"] for item in (*op, *resolved_resources)}
+        # The OC base plugin always exposes Brain-backed entrypoints, even when a
+        # Business Profile itself only declares third-party Team resources.
+        # Therefore Brain is a Distribution base dependency, not an accidental
+        # consequence of selecting a System Profile.
+        server_refs = {"mcp-server://brain",
+                       *(item["server"] for item in (*op, *resolved_resources)
+                         if not item.get("omitted"))}
         resolved_servers = tuple(_one({"ref": ref}, servers, "server")
                                  for ref in sorted(server_refs))
         out.append(ResolvedProfile(profile, resolved_contents, tuple(op),
@@ -72,6 +88,18 @@ def _one(requirement, table, kind):
 
 def _unique(requirements, table, kind):
     return [_one(item, table, kind) for item in requirements]
+
+
+def _for_hand(requirement, record, target_hand, primary_hand, kind):
+    if record.get("omitted"):
+        return record
+    hands = (record.get("applicability") or {}).get("hands") or ["*"]
+    if "*" in hands or target_hand in hands or f"hand://{target_hand}" in hands:
+        return record
+    if primary_hand == f"hand://{target_hand}" and requirement.get("mode") != "optional":
+        raise ValueError(f"required {kind} {requirement['ref']} is not applicable to {target_hand}")
+    return {"ref": requirement["ref"], "omitted": True,
+            "reason": f"not-applicable-to-hand://{target_hand}"}
 
 
 __all__ = ["load", "resolve"]

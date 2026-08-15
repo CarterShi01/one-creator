@@ -1146,7 +1146,7 @@ export const teamPortalFixture: TeamPortal = {
     {
       "name": "team-ops-lifecycle",
       "kind": "skill",
-      "does": "团队能力全生命链路:搜内部(读实时 roster/咨询)→搜外部→评估复用业界vs自写→写/取→安装→部署(install-team/project.sh)→体检(checkup)→维护/合并/下线。串既有工具,不重写。team-builder 角色用。本地自建 skill。",
+      "does": "团队经验全生命链路:搜内部(读实时 roster/咨询)→搜外部→评估复用业界vs自写→写/取→校验→编译 Business Profile→体检(checkup)→维护/合并/下线。安装与部署由 Distribution 独立完成。team-builder 角色用。本地自建 skill。",
       "division": "meta",
       "consumers": [
         "team-builder"

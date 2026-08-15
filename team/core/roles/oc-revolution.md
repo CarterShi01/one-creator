@@ -31,7 +31,7 @@ version: 0.1.0
   顺设计章节 frontmatter 的 `adrs:` 摸到对应那篇即可(过期的已自动加"历史·不代表现行"banner)。
 - **升级手册 / 演进机制**:`README.md`「钉死的版本」+「两种改上游策略(patch vs fork 分支)」·
   `/one-creator/docs/upgrade-2026-06-runbook.md` · `infra/build/patches/`(改原生的最小侵入式补丁,可上游 PR)·
-  `team/`(roster as-code · gen-profiles · install-team)。
+  `team/`(business roster as-code)；Agent Profile 编译身份，Distribution 安装到各 Hand。
 
 ## Mandate(职责)
 1. **消费外部情报**:workflow `oc-self-evolution-weekly` 侦察来的开源项目(agent team 管理/构建、ADR 标准等)

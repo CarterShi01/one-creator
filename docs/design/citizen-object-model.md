@@ -1,10 +1,10 @@
 ---
 doc: design
-title: "一级公民对象模型 — Model、Manager、Context 与反射"
+title: "一级公民对象模型 — Model、Manager、DomainSurface 与双投影"
 status: current
-summary: "一级公民以 model.py 定义事实、manager.py 定义操作、可选 context.py 定义宿主上下文协议；MCP Tool/Resource/schema 与 Capability Catalog 从这些 owner 声明反射。Context 自身不再是一级公民。"
+summary: "一级公民以 typed model/definition 表达事实，以 Manager 表达操作，经 DomainSurface v2 同时投影到 Brain wire 与 Agent System Profile。"
 canon: citizen-object-model
-adrs: ["0115", "0108", "0107", "0106", "0105", "0104", "0103", "0102", "0101", "0099", "0091", "0073", "0076"]
+adrs: ["0115", "0108", "0107", "0106", "0105", "0104", "0103", "0102"]
 last_reconciled: "2026-08-15"
 ---
 
@@ -12,108 +12,90 @@ last_reconciled: "2026-08-15"
 
 ## 0. 一句话
 
-> 一个一级公民由 owner 的数据类和操作类定义；需要上下文的公民再登记一个 ContextProtocol。
+一个一级公民由 owner 的事实模型、`DomainDefinition` 和 Manager 操作面定义；`DomainSurface v2` 是它与
+上层系统唯一统一接触协议。Context 是可选宿主协议，不是独立万能公民。
 
-当前 Domain Manifest 闭集为 architecture、desk、goal、infra、memory、notebook、project、project-intent、
-team、workitem。Context 顶层 domain 已退役；`domain/context.py` 是共享协议，不是 Citizen。
-
-## 1. owner 骨架
+## 1. 典型骨架
 
 ```text
 <domain>/
-├── model.py          Citizen 字段、约束、identity、store port
-├── manager.py        @read / @write / @compile 操作
-├── context.py        可选：宿主 ContextProtocol
-├── domain.yaml       truth、refs、Resources、mutations、ops、manager、disclosure
-├── core/             人手写声明或 schema
-├── materialize/      派生/安装
-└── <domain>-ops/     validator 与 operator
+├── model.py          typed fact / document / invariant（需要时）
+├── manager.py        Manager + operation decorators
+├── context.py        optional ContextProtocol
+├── core/             owner 的人手写真相或严格 schema（需要时）
+├── <domain>-ops/     owner validator / governance（需要时）
+└── materialize/      仅该 Domain 自己的业务派生（需要时）
 ```
 
-`core/` 只放真相或严格契约，不放运行期副本。`.gen/` 是可重建输出，必须由 generator `--check` 守漂移。
+目录不要求机械对称。公共要求是 Manager/Definition 能发布完整 surface；没有 as-code 文件、materialize
+或独立 operator 的 Domain 不需要为了“长得一样”补空目录。
 
-## 2. Citizen
+Desk、Memory、Notebook 仍由 v1 小声明适配进同一 v2 catalog；它们不产生第二套公共协议。
 
-`domain/citizen.py` 与 `domain/field.py` 定义字段系统。类型注解、field modifier 和 invariant 是 schema 与
-运行校验的共同来源。
+## 2. Model 与 Definition
 
-关键规则：
+`Citizen` / `Document` 描述字段、identity、store port 与 invariant。`DomainDefinition` 只补充无法从类型
+可靠推导的 target-neutral metadata：
 
-- `key` 形成稳定 URI identity；
-- injected store 只通过 port 绑定，不在 Model 拼物理路径；
-- owner、revision、created/updated 等 server-managed 字段不由调用方写；
-- `founder_only` 字段不进入普通 mutation 参数；
-- transition-only 状态只经明确 transition 改变；
-- 跨域 ref 用稳定闭集或 repository port 校验，避免 import-time 数据耦合。
+```text
+domain ref · title · summary · TruthSpec · optional OperatorSpec
+```
 
-Goal、Project、WorkItem 的 `context` 字段 required，且由 `context_config_field()` 产生严格 schema。
+它不携带 MCP tool 名、persona 白名单、command、Hand 或安装目录。
 
 ## 3. Manager
 
-`domain/manager.py` 将 owner operation 限定为三个 kind：
+Manager 的 operation kind 是受控闭集：
 
-| kind | 用途 | MCP 投影 |
-|---|---|---|
-| `@read` | 稳定读地址 | Resource / read operation |
-| `@write` | CAS mutation 或 transition | Tool schema |
-| `@compile` | 纯派生、物化或 bundle | Tool/Resource adapter |
+| kind | 语义 |
+|---|---|
+| `read` | 稳定 URI Resource 或 query operation |
+| `write` | typed upsert/create，带 precondition、approval、validators |
+| `transition` | 显式状态机迁移 |
+| `append` / `amend` / `document` | 受限 ledger/document mutation |
+| `compile` | 组装判断材料，不让服务端替 Hand 的 LLM 下结论 |
 
-Manager 只表达领域语义和 authorization requirement，不复制 transport、persona 白名单或 Storage 地址。
-写路径必须运行 schema、invariant、CAS、审计和领域 validator。
+所有 runtime adapter 必须走 `Manager.invoke()`，不能直接调用方法体。Manager 表达领域语义；principal 注入、
+authorization、audit 和 transport 属于 Brain。
 
-## 4. ContextProtocol 是宿主扩展
-
-`Manager(..., context=GoalContext/ProjectContext/WorkItemContext)` 登记围绕宿主工作的 guide、inventory 和
-instructions。反射可生成 `.../context` 与 `.../session` Resource，但没有第四种 operation kind，也不创建
-Context manager。
-
-协议和运行产物见 [`context-interface.md`](context-interface.md)。
-
-## 5. 反射与生成
+## 4. DomainSurface v2
 
 ```text
-Model + Manager + optional ContextProtocol + domain.yaml
-                  │
-                  ├─ domain/schema.py
-                  ├─ brain-mcp/kernel/boundary/citizen_reflect.py
-                  └─ domain/ops/gen-domain-capabilities.py
-                  ▼
-Tool schema · Resources · templates · Capability Catalog · disclosure indexes
+DomainSurface
+├── DomainDefinition / TruthSpec
+├── ObjectSurface(schema + digest)
+├── OperationSurface(input/result schema + effects/risk/approval)
+├── ResourceSurface(uri template + media/visibility)
+├── optional OperatorSpec
+└── source_digest
 ```
 
-owner Resource 可以在 provider adapter 中实现物理读取，但 URI parsing、authorization 和 error shaping
-仍属于 owner boundary。Brain MCP 负责统一 transport 与认证，不成为第二 owner。
+所有一级公民汇入 `.gen/domain-surfaces.v2.json`。Catalog 带 schema compatibility、source revision、
+content digest，任何字段或实现锚变化都必须经过 `--check`。
 
-## 6. Object DB
-
-结构化 Goal、Area、Focus、Project、Project Intent、WorkItem、Record 与 execution runtime 位于中央 Object
-DB。repository port 将表行转成 Model projection；业务代码不再回读 principal legacy DB。
-
-表分域、字段显式、事务有界；不使用万能 JSON 母表替代 owner schema。JSON `doc` 用于完整对象编码，
-索引列仍单独声明并由 repository seam 验证。
-
-## 7. 不变量
-
-- 一件事实只在一个 owner 声明；
-- Model/Manager 是 schema 与 operation 的源，不维护手写等价清单；
-- transport 不吞并业务 authority；
-- 所有写入走 owner operation 与 CAS/transition；
-- Context 是宿主协议，不是一级公民；
-- Resource 的 denied 与 absent 对未授权调用方同形；
-- generated catalog 必须可重建且 `--check` 通过；
-- Domain Manifest、Model、Manager、Resource provider 的代码锚点必须存在。
-
-## 8. 验证锚点
+## 5. 双投影
 
 ```text
-domain/ops/validate_domains.py
-domain/ops/gen-domain-capabilities.py --check
-domain/ops/selftest_context_protocol.py
-brain-mcp/tests/selftest_goal_reflect.py
-brain-mcp/tests/selftest_goal_project_object_context.py
-brain-mcp/tests/selftest_owner_body_resources.py
+DomainSurfaceCatalog
+  ├─→ Brain SurfaceRegistry / McpClientManifest
+  └─→ Agent Profile System Profile
 ```
 
----
+前者是 Tool/Resource 的真实 wire，后者是 operator 的认知与治理说明。System Profile 不先经过 Team；
+Team 的 Business Role 另走 Team public API → Business Profile。
 
-*维护：对象或反射协议变化时就地更新；迁移统计留在 handoff，不写回 current Canon。*
+## 6. 不变式与验证
+
+- 业务事实只属于 owner；
+- concrete Domain 不导入 Brain、Agent Profile 或 Distribution；
+- Manager/Definition 不知道 target Runtime；
+- Context protocol 不聚合或复制 owner Resource；
+- denied 与 absent 对未授权方同形；
+- 生成物可从源确定性重建。
+
+```bash
+python3 domain/ops/selftest_domain_kernel.py
+python3 domain/ops/selftest_context_protocol.py
+python3 domain/tests/selftest_surface_v2.py
+python3 domain/ops/compile-surfaces.py --check
+```

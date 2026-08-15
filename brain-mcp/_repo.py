@@ -61,14 +61,6 @@ def ensure_usage():
         raise RuntimeError("team/team-ops/usage 不存在")
 
 
-def ensure_materialize_state():
-    """Wires team/materialize/state onto sys.path, so appliers can read
-    `oc_paths` (a pure function, path resolution only -- doesn't touch
-    the materialize engine's model/compile internals)."""
-    if not _add(REPO, "team", "materialize", "state"):
-        raise RuntimeError("team/materialize/state 不存在")
-
-
 def ensure_infra_ops():
     if not _add(REPO, "infra", "infra-ops"):
         raise RuntimeError("infra/infra-ops 不存在")
@@ -174,12 +166,13 @@ def workitem_api():
 
 
 def team_api():
-    return _public_api("oc_team_materialize_api", "team", "materialize", "api.py")
+    """Read Team through its stable business-domain boundary."""
+    return _public_api("oc_team_public_api", "team", "api.py")
 
 
 def team_public_api():
-    """Read Team's stable, target-neutral business truth during release projection."""
-    return _public_api("oc_team_public_api", "team", "api.py")
+    """Compatibility name for callers already explicit about the boundary."""
+    return team_api()
 
 
 def infra_api():
@@ -235,4 +228,4 @@ def capability_api():
     renaming it would touch a dozen-plus call sites for zero semantic
     gain.
     """
-    return _public_api("oc_capability_api", "team/materialize/model", "catalog_api.py")
+    return _public_api("oc_capability_api", "team", "catalog_api.py")

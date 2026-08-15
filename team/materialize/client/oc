@@ -1,5 +1,0 @@
-#!/usr/bin/env bash
-# Compatibility shim. Canonical OC client: distribution/cli/oc.
-set -euo pipefail
-REPO_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")/../../.." && pwd)"
-exec bash "$REPO_DIR/distribution/cli/oc" "$@"

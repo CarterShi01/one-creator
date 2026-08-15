@@ -1,7 +1,7 @@
 # team/team-ops — team-builder 的工具流水线 + 治理闭环
 
 > **一句话**:`roster.yaml` 是"这支队是谁",`team-ops/` 是 **team-builder 管这支队用的一柜子工具**——
-> 9 站生命链路(发现→评估→vet→写→装/部署)的节点工具,经 `team-ops-mcp` 暴露成 typed 工具给 team-builder 调;
+> 9 站生命链路(发现→评估→vet→写→发布)的节点工具,经 `team-ops-mcp` 暴露成 typed 工具给 team-builder 调;
 > 外加一套"养对这支队"的治理闭环(借开源 `harness` 方法论)。
 >
 > 现状与工具选型裁决见 [`docs/design/team-roster.md`](../../docs/design/team-roster.md) §team-ops 现状
@@ -16,7 +16,7 @@ team/team-ops/
 │   ├── discover/discover.py     ③ 搜外部:MCP Registry / OpenAgentSkill / plugin marketplace / awesome-list
 │   ├── evaluate/health.py       ④ 评估复用:deps.dev 健康信号(license/stars/forks/issues)
 │   ├── vet/vet.sh               ⑥ 第三方安全 vet:链式扫描器(未装→降级 checklist)
-│   └── apply/apply.sh           ⑦ 落地:path-scoped 提交 team/ + 脑侧 install-team(立即生效)
+│   └── apply/apply.sh           ⑦ 发布:校验 Team → Agent Profile → Distribution → Hermes reconcile
 ├── mcp/                     ← team-ops-mcp(stdio):把 pipeline/* 包成 typed 工具给 team-builder 调
 │   ├── server.py                工具装配器
 │   ├── tools/                   一文件一工具(discover/evaluate/vet/checkup/apply…)

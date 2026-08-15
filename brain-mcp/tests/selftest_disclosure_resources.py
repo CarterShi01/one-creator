@@ -406,10 +406,7 @@ def test_bindings_and_index():
              "board://{project}/mine", "notebook://{path}"}
           <= manifest_templates, sorted(manifest_templates))
     bundle = disclosure_catalog.command_bundle("project")
-    check("command bundle comes from capability catalog",
-          bundle and bundle["domain"] == "project"
-          and "project://index" in bundle["resources"]
-          and "project_upsert" in bundle["tools"], bundle)
+    check("Brain no longer owns a command bundle", bundle is None, bundle)
 
 
 def main():

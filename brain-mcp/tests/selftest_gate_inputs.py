@@ -12,7 +12,7 @@ That rule **was being violated**, and it was violated by the very
 workflow that states it: `semantic-handbook-validate.yml`'s `paths` only
 listed `brain-mcp/app/semantic/**` -- the "belongs to me" category --
 while `inventory.py`'s real inputs
-(`brain-mcp/kernel/boundary/persona.py`, `team/core/commands/`,
+(`brain-mcp/kernel/boundary/persona.py`, `distribution/entrypoints/specs/`,
 `docs/design/*.md`) weren't in there at all.
 
 Consequence: adding a tool, adding a command, or adding a new design

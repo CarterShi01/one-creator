@@ -44,7 +44,7 @@
 """
 import uuid
 
-from domain import (ConflictError, HumanConfirmation, InvariantError, Manager,
+from domain import (ConflictError, DomainDefinition, HumanConfirmation, InvariantError, Manager,
                     ValidatorSpec, amend, append, cas, read, transition, write)
 from workitem.context import WorkItemContext
 from workitem.model import (LEDGER_IDENTITY, WorkItem, artifact_index_ref_for_work_unit,
@@ -193,99 +193,19 @@ def _title_slug(value):
     return slug[:48].strip("-") or "workitem"
 
 
-class WorkItemManager(Manager, owns=[WorkItem], context=WorkItemContext(),
-                      profile="workitem-manager",
-                      domain="workitem",
-                      manifest={
-                          "title": "WorkItem",
-                          "summary": "业务工作项、验收、关注点台账与执行图绑定的运行态资源域。",
-                          "truth_kind": "sqlite-store",
-                          "truth_paths": list(_WRITES),
-                          # ⚠️ 两份 schema.json **仍在 truth 里** —— G8 还没删它们,
-                          #    manifest 少列一个就是说假话。删掉那天这两行跟着删。
-                          "truth_extra_paths": ["workitem/core/workitem.schema.json",
-                                                "workitem/core/artifact-index.schema.json",
-                                                "workitem/core/labels.yaml",
-                                                "workitem/core/documents.yaml",
-                                                "workitem/core/work-doc.schema.json"],
-                          "public_read_boundary": "workitem/model.py",
-                          "providers": ["brain-mcp/app/board_resources.py",
-                                        "brain-mcp/domains/work/workitem_resources.py"],
-                          "api_bindings": ["brain-mcp/app/board_resources_api.py",
-                                           "brain-mcp/app/workitem_resources_api.py"],
-                          "mutation_api_binding": "brain-mcp/domains/work/workitem_api.py",
-                          # 治理面(⑥),类说不出来的那几项 —— 逐字来自迁移前的手写 manifest
-                          "hand": "hermes",
-                          "skills": ["workitem-governance"],
-                          # ★ 2026-08-11:把守着本次公民迁移的三个闸**声明进来**。
-                          #   它们此前只在有人手动想起来时才跑 —— 既不在 CI、
-                          #   也不在任何域的 `ops.validate` 里,而它们守的是:
-                          #     selftest_model        117 条:类是 schema 的超集(ADR 0108 的依据)
-                          #     selftest_manager       35 条:五种写 kind 的语义
-                          #     selftest_citizen_path       :**直写路径恒为零**(回归闸)
-                          #   `ops.validate` 会与 `revalidate=` 派生的那条**合并**,不是替换。
-                          "ops": {"validate": [
-                              "python3 workitem/workitem-ops/selftest_model.py",
-                              "python3 workitem/workitem-ops/selftest_manager.py",
-                              "python3 workitem/workitem-ops/selftest_citizen_path.py",
-                          ]},
-                          "commands": [{"name": "work",
-                                        "purpose": "explicit-domain-entry",
-                                        "phases": ["inspect", "intake", "plan",
-                                                   "accept", "abandon"],
-                                        "status": "implemented"}],
-                          "disclosure_l2": ["workitem://{project}/{workitem}",
-                                            "workitem://{project}/{workitem}/context",
-                                            "work://{project}/{path}",
-                                            "artifact://{workitem}/{artifact}"],
-                          # 读面 façade:在手面上(ADR 0084 intake 三件),但不改 truth
-                          "extra_l3_tools": ["workitem_get", "workitem_list"],
-                          # ── 手写注册的门面工具(lane-b B4 G7 加的 `extra_mutations` 格)──
-                          #
-                          # `workitem_ledger` 是**一个工具、两件事**:给 `entries` 是追加、
-                          # 给 `ack` 是盖回执。裁决 A 的同一个形状 —— façade 留在
-                          # `workitem_api.py`,底下 `ledger_append`(@append)与
-                          # `ledger_ack`(@amend)都是 `exposure="internal"`。
-                          #
-                          # 两个都上工具面就等于给手的 LLM 同一件事两个动词;
-                          # 而不登记这一条,manifest 就不再说「手面上那个动词能改台账」。
-                          #
-                          # `workitem_abandon` 也在这里 —— 它**不写 WorkItem 的任何字段**
-                          # (作废后代 Card、root 收敛成 done,WorkItem 自己仍 active),
-                          # 所以它不是任何一种写 kind;但它确实经 workitem 的工具面暴露,
-                          # manifest 得如实说它在。
-                          "extra_mutations": [{
-                              "name": "workitem_ledger",
-                              "kind": "append-audit",
-                              "writes": list(_WRITES),
-                              "forbidden_fields": [],
-                              # ⚠️ **不是人工确认**:台账是卡做完之后 agent 自动记的,
-                              #    逐条要人点头等于把它变成手工活,那条链路当场断掉。
-                              "approval": "writer-has-workitem-scope",
-                              "tool": "workitem_ledger",
-                              "api_binding": "brain-mcp/domains/work/workitem_api.py",
-                              "implemented_by": "brain-mcp/domains/work/workitem_api.py",
-                              "command_exposure": "hidden",
-                              "validate_after": [
-                                  "python3 workitem/workitem-ops/validate_workitems.py"],
-                              "status": "implemented",
-                          }, {
-                              "name": "workitem_abandon",
-                              "kind": "converge-plan",
-                              "writes": list(_WRITES),
-                              "forbidden_fields": [],
-                              "approval": "explicit-human-confirmation",
-                              "tool": "workitem_abandon",
-                              "api_binding": "brain-mcp/domains/work/workitem_api.py",
-                              # 指工具**定义**处而不是它转调的 `workitem_operations.abandon_plan`
-                              # —— 可追溯闸按名字在文件里找,而那边的函数叫 `abandon_plan`。
-                              "implemented_by": "brain-mcp/domains/work/workitem_api.py",
-                              "command_exposure": "l3",
-                              "validate_after": [
-                                  "python3 workitem/workitem-ops/validate_workitems.py"],
-                              "status": "implemented",
-                          }],
-                      }):
+class WorkItemManager(
+        Manager, owns=[WorkItem], context=WorkItemContext(),
+        definition=DomainDefinition.declare(
+            "workitem", title="WorkItem",
+            summary="业务工作项、验收、关注点台账与执行图绑定的运行态资源域。",
+            truth_kind="sqlite-store",
+            truth_paths=("storage://oc.object-db#workitem",
+                         "workitem/core/workitem.schema.json",
+                         "workitem/core/artifact-index.schema.json",
+                         "workitem/core/labels.yaml",
+                         "workitem/core/documents.yaml",
+                         "workitem/core/work-doc.schema.json"),
+            operator_id="workitem-manager")):
     """业务工作项 —— 一件活的范围、验收判据、关注点台账与执行图绑定。"""
 
     # ── 读 ───────────────────────────────────────────────────────────────

@@ -3,7 +3,7 @@
     "max_reader": 1,
     "min_reader": 1
   },
-  "content_digest": "sha256:255f291e61c81a68127174a15fd833c1efa36053df29127c0d46e46c7cbfdf7d",
+  "content_digest": "sha256:f68a9a5e5f1753c0a2afedefb2fcf9e28e365a96d665e4b3864de519fa9de2ca",
   "contents": [
     {
       "digest": "sha256:86790832ff864c46f6bae545c1517621b032b5d224188c4b1c02fb734d177d42",
@@ -41,11 +41,11 @@
       "size": 689
     },
     {
-      "digest": "sha256:c23ca8b206833157ee92bc9a56c8c362026f75f57dbcbb1ccdf3633a7870f0d4",
+      "digest": "sha256:3e260e118f028d17c2763b00e3c123ed23577aea501e1385d38f8ad384fb392c",
       "media_type": "text/markdown",
       "provenance": "domain-operator+legacy-system-policy",
       "ref": "content://agent-profile/policy/team-builder",
-      "size": 10606
+      "size": 10485
     },
     {
       "digest": "sha256:58244c1842d186b7a03b33e640f2aacf6ac6b697300824ae13fb241481f299a6",
@@ -97,6 +97,13 @@
       "size": 2378
     },
     {
+      "digest": "sha256:17433f38526a604ca6cc62863263f6ffd0d77c60b97b6253bfc66746ecc19fe4",
+      "media_type": "text/markdown",
+      "provenance": "legacy-system-skill",
+      "ref": "content://agent-profile/skill/skill-creator",
+      "size": 670
+    },
+    {
       "digest": "sha256:c4ca7ff73e9d2e3442d5a1e2f189248d7415280e0706115672c6d655efdda79a",
       "media_type": "text/markdown",
       "provenance": "legacy-system-skill",
@@ -111,11 +118,11 @@
       "size": 3389
     },
     {
-      "digest": "sha256:7289807579ed40b2d959b46dbdfe87b3b19ad980a7a33563f5cecbbbb9abb351",
+      "digest": "sha256:98a0bf5b778f0932380174aa3c12d892a6e0b08d52acfa66bb85545e5f9017fb",
       "media_type": "text/markdown",
       "provenance": "legacy-system-skill",
       "ref": "content://agent-profile/skill/team-ops-lifecycle",
-      "size": 7288
+      "size": 7357
     },
     {
       "digest": "sha256:35c45966e349cfa99e60b8231b11ce8d0a678557ad8d5e6d832971aeaf6fd2ae",
@@ -223,11 +230,11 @@
       "size": 3983
     },
     {
-      "digest": "sha256:7f22a09ccef1cebee096c0d16d1dbc77cb8ba56723d3825a9fa49a3526304486",
+      "digest": "sha256:c0152b68128376d5b0375e63cbc06e01f3a3e502b6597880f56646d881c7f3a5",
       "media_type": "text/markdown",
       "provenance": "team-business-role",
       "ref": "content://team/role/info-interaction-officer",
-      "size": 4752
+      "size": 4755
     },
     {
       "digest": "sha256:f51b66cd03cb90e36d757d5fa46c5cf63256a0e6cbd2a36a93aa050c35b2a1d4",
@@ -279,11 +286,11 @@
       "size": 3016
     },
     {
-      "digest": "sha256:93e5662e3b366e4ef351b3fea4540d43441289cc79e86699410808d8dbf24b1b",
+      "digest": "sha256:dcb449e8abe0ed07bd0de83a5c4127439a782cec8181abab67a38c55fcc6752e",
       "media_type": "text/markdown",
       "provenance": "team-business-role",
       "ref": "content://team/role/oc-revolution",
-      "size": 4991
+      "size": 5030
     },
     {
       "digest": "sha256:33627a8270ae0d2307fccb0e0f07c4812bb6d1c74e62c26fb68e4e0ff356f152",
@@ -503,6 +510,9 @@
       "size": 2710
     }
   ],
+  "inputs": {
+    "domain_surface": "sha256:3d32b47924e8707ca007b6fb439cc024fc5242ba72527721fe7a886359319151"
+  },
   "profiles": [
     {
       "applicability": {
@@ -2694,42 +2704,42 @@
           },
           {
             "mode": "required",
-            "ref": "domain://goal/operation/context-update"
+            "ref": "domain://goal/operation/focus-update"
           },
           {
             "mode": "required",
-            "ref": "domain://goal/operation/focus-update"
+            "ref": "domain://goal/operation/context-update"
           }
         ],
         "plugins": [],
         "resources": [
           {
             "mode": "required",
-            "ref": "domain://goal/resource/area-index"
+            "ref": "domain://goal/resource/areas"
           },
           {
             "mode": "required",
-            "ref": "domain://goal/resource/area-area"
+            "ref": "domain://goal/resource/goals"
           },
           {
             "mode": "required",
-            "ref": "domain://goal/resource/goal-focus"
+            "ref": "domain://goal/resource/focus"
           },
           {
             "mode": "required",
-            "ref": "domain://goal/resource/goal-index"
+            "ref": "domain://goal/resource/area"
           },
           {
             "mode": "required",
-            "ref": "domain://goal/resource/goal-goal"
+            "ref": "domain://goal/resource/goal"
           },
           {
             "mode": "required",
-            "ref": "domain://goal/resource/goal-goal-context"
+            "ref": "domain://goal/resource/goal-context"
           },
           {
             "mode": "required",
-            "ref": "domain://goal/resource/goal-goal-session"
+            "ref": "domain://goal/resource/goal-session"
           }
         ],
         "skills": [
@@ -2769,7 +2779,12 @@
       "kind": "system",
       "ref": "profile://system/infra-manager",
       "requirements": {
-        "operations": [],
+        "operations": [
+          {
+            "mode": "required",
+            "ref": "domain://infra/operation/query"
+          }
+        ],
         "plugins": [],
         "resources": [],
         "skills": [
@@ -2836,18 +2851,34 @@
           },
           {
             "mode": "required",
-            "ref": "domain://project-intent/operation/link"
+            "ref": "domain://project-intent/operation/get"
+          },
+          {
+            "mode": "required",
+            "ref": "domain://project-intent/operation/query"
+          },
+          {
+            "mode": "required",
+            "ref": "domain://project-intent/operation/validate"
+          },
+          {
+            "mode": "required",
+            "ref": "domain://project-intent/operation/ask-context"
+          },
+          {
+            "mode": "required",
+            "ref": "domain://project-intent/operation/dream"
           }
         ],
         "plugins": [],
         "resources": [
           {
             "mode": "required",
-            "ref": "domain://project-intent/resource/project-intent-project"
+            "ref": "domain://project-intent/resource/project-intent-graph"
           },
           {
             "mode": "required",
-            "ref": "domain://project-intent/resource/project-intent-project-node"
+            "ref": "domain://project-intent/resource/project-intent-node"
           }
         ],
         "skills": [
@@ -2901,23 +2932,23 @@
         "resources": [
           {
             "mode": "required",
-            "ref": "domain://project/resource/project-index"
+            "ref": "domain://project/resource/index"
           },
           {
             "mode": "required",
-            "ref": "domain://project/resource/project-project"
+            "ref": "domain://project/resource/project"
           },
           {
             "mode": "required",
-            "ref": "domain://project/resource/project-project-context"
+            "ref": "domain://project/resource/project-context"
           },
           {
             "mode": "required",
-            "ref": "domain://project/resource/project-project-session"
+            "ref": "domain://project/resource/project-session"
           },
           {
             "mode": "required",
-            "ref": "domain://project/resource/repo-project-path"
+            "ref": "domain://project/resource/project-document"
           }
         ],
         "skills": [
@@ -2957,7 +2988,20 @@
       "kind": "system",
       "ref": "profile://system/system-architect",
       "requirements": {
-        "operations": [],
+        "operations": [
+          {
+            "mode": "required",
+            "ref": "domain://architecture/operation/map"
+          },
+          {
+            "mode": "required",
+            "ref": "domain://architecture/operation/locate"
+          },
+          {
+            "mode": "required",
+            "ref": "domain://architecture/operation/impact"
+          }
+        ],
         "plugins": [],
         "resources": [],
         "skills": [
@@ -2997,33 +3041,28 @@
       "kind": "system",
       "ref": "profile://system/team-builder",
       "requirements": {
-        "operations": [
-          {
-            "mode": "required",
-            "ref": "domain://team/operation/upsert"
-          }
-        ],
+        "operations": [],
         "plugins": [],
         "resources": [
           {
             "mode": "required",
-            "ref": "domain://team/resource/team-resources-project-hand"
+            "ref": "domain://team/resource/roster"
           },
           {
             "mode": "required",
-            "ref": "domain://team/resource/team-roster"
+            "ref": "domain://team/resource/surface"
           },
           {
             "mode": "required",
-            "ref": "domain://team/resource/team-roster-role"
+            "ref": "domain://team/resource/surface-scoped"
           },
           {
             "mode": "required",
-            "ref": "domain://team/resource/team-surface-project"
+            "ref": "domain://team/resource/role"
           },
           {
             "mode": "required",
-            "ref": "domain://team/resource/team-surface-project-scope"
+            "ref": "domain://team/resource/resources"
           },
           {
             "mode": "required",
@@ -3055,6 +3094,7 @@
             "source_name": "research"
           },
           {
+            "content_ref": "content://agent-profile/skill/skill-creator",
             "mode": "required",
             "ref": "skill://agent-profile/skill-creator",
             "source_name": "skill-creator"
@@ -3113,33 +3153,25 @@
           {
             "mode": "required",
             "ref": "domain://workitem/operation/accept"
-          },
-          {
-            "mode": "required",
-            "ref": "domain://workitem/operation/ledger"
-          },
-          {
-            "mode": "required",
-            "ref": "domain://workitem/operation/abandon"
           }
         ],
         "plugins": [],
         "resources": [
           {
             "mode": "required",
-            "ref": "domain://workitem/resource/artifact-workitem-artifact"
+            "ref": "domain://workitem/resource/workitem-context"
           },
           {
             "mode": "required",
-            "ref": "domain://workitem/resource/board-project-mine"
+            "ref": "domain://workitem/resource/board-mine"
           },
           {
             "mode": "required",
-            "ref": "domain://workitem/resource/work-project-path"
+            "ref": "domain://workitem/resource/work-unit-resource"
           },
           {
             "mode": "required",
-            "ref": "domain://workitem/resource/workitem-project-workitem-context"
+            "ref": "domain://workitem/resource/artifact-resource"
           }
         ],
         "skills": [
@@ -3949,5 +3981,5 @@
     }
   ],
   "schema": "oc.agent-profile-catalog/1",
-  "source_revision": "sha256:daffc49768427a1476c556167cdb6be74723001ee0b6b44b9f3e172d3a6ba774"
+  "source_revision": "sha256:7b9b161f993bdcfe51ba9ae53bbb81ad034677d10ae7fe9fbf34716052f5db2c"
 }

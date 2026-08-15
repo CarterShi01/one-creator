@@ -3,7 +3,7 @@
 # 与 profile 共用同一套 selector 语法可被选中 —— substrate.select_resources)。
 # 合并自 tools.yaml(mcp/cli 端点)+ capability-descriptions.yaml(描述)+ bridge/plugins.yaml(plugin 源)。
 # legacy 形状经 substrate.{tools_view,skill_descriptions,plugin_descriptions,plugin_marketplaces} 派生(零漂移,CI 校验)。
-# marketplaces:plugin 安装源目录(install-team 用);OC别名→repo+name。
+# marketplaces:Team 只声明业务依赖的逻辑来源；原生安装由 Distribution target adapter 消费。
 # 字段:name·labels{kind,hand,project,division?}·description;mcp 另带 transport/endpoint/identity;
 #       cc-plugin 另带 license;toolset=Hermes 原生(无端点);松散元数据进 metadata。(cli 已移出=底座二进制)
 resources:
@@ -111,85 +111,6 @@ resources:
     project: '*'
     division: engineering
   description: 软件开发工程方法:架构设计、实现、写测试、代码评审的全流程纪律。工程角色的底座手艺。
-- name: team-ops-lifecycle
-  labels:
-    kind: skill
-    hand: '*'
-    project: '*'
-    division: meta
-  description: 团队能力全生命链路:搜内部(读实时 roster/咨询)→搜外部→评估复用业界vs自写→写/取→安装→部署(install-team/project.sh)→体检(checkup)→维护/合并/下线。串既有工具,不重写。team-builder 角色用。本地自建 skill。
-- name: infra-ops-lifecycle
-  labels:
-    kind: skill
-    hand: '*'
-    project: '*'
-    division: meta
-  description: Infra 管理全生命链路:识别 Machine/Hand/Component → 经 infra.api 读现状 → 改 core 声明 → validate/gen-system-view → doctor/恢复建议。infra-manager 角色用,复用既有 infra-ops,不新造控制面。
-- name: project-governance
-  labels:
-    kind: skill
-    hand: '*'
-    project: '*'
-    division: meta
-  description: Project 管理协议:读 project:// 与 goal://,起草 Project 声明变更,只经 project_upsert 写,再跑 Project/Goal 校验与物化。project-manager 角色用。
-- name: goal-governance
-  labels:
-    kind: skill
-    hand: '*'
-    project: '*'
-    division: meta
-  description: Goal/Area 管理协议:读 goal:// 与 area://,起草注意力声明变更,只经 goal_upsert/area_upsert 写,保持 budget/status 人工边界。goal-manager 角色用。
-- name: system-architecture
-  labels:
-    kind: skill
-    hand: '*'
-    project: '*'
-    division: meta
-  description: 系统模型管理:六根功能轴的定义与边界、概念归属裁定、canon 仲裁;先查 architecture_locate 再答,不凭印象。system-architect 角色用。
-- name: workitem-governance
-  labels:
-    kind: skill
-    hand: '*'
-    project: '*'
-    division: meta
-  description: WorkItem 管理协议:按 workitem schema、mutation contract、验收与关注点台账管理业务工作项,不绕过 oc.db 与 WorkItem service。workitem-manager 角色用。
-- name: project-intent-governance
-  labels:
-    kind: skill
-    hand: '*'
-    project: '*'
-    division: meta
-  description: Project Intent 图治理协议:维护 Project 内部意图/约束/假设/决定/证据及 typed links；Ask 只读，Dream 只提案，canonical 写只经 Brain MCP。project-intent-manager 角色用。
-- name: learn-from-agency-agents
-  labels:
-    kind: skill
-    hand: '*'
-    project: '*'
-    division: meta
-    tags: [system]
-  description: 从 team/reference/agency-agents 挖 division/业务角色、融进 OC roster 的方法(per-source miner,沉淀此源的搜索/融合方法)。ADR 0052/E9;team-builder 用。
-  metadata:
-    provenance: {derived_from: agency-agents, via: repo-learn}
-- name: learn-from-yao
-  labels:
-    kind: skill
-    hand: '*'
-    project: '*'
-    division: meta
-    tags: [system]
-  description: 从 team/reference/yao-meta-skill 挖 skill 治理方法论(8 维 rubric/maturity/eval-lab)的方法(per-source miner)。产出落 E10 评估门。ADR 0052/E9;team-builder 用。
-  metadata:
-    provenance: {derived_from: yao-meta-skill, via: repo-learn}
-- name: skill-eval-gate
-  labels:
-    kind: skill
-    hand: '*'
-    project: '*'
-    division: meta
-    tags: [system]
-  description: 入册前给 skill candidate 当场打分(OC 消费侧 5 维 rubric,裁自 yao)→ keep/block/promotable,喂 0046 人工评审、不自动 promote。ADR 0052/E10;team-builder 用。
-  metadata:
-    provenance: {derived_from: yao-meta-skill, via: repo-learn}
 - name: write-adr-from-decision
   labels:
     kind: skill
@@ -348,11 +269,12 @@ resources:
     hand: hermes
     project: '*'
     division: meta
+    tier: 0
     tags: [system]
   description: team-builder 的工具层(team-ops 流水线 typed 工具):team_discover(搜外部)/ team_evaluate(deps.dev 健康)/ team_vet(第三方安全扫)/ team_checkup(团队体检)/ team_roster_read(读真相源)/ team_apply(提交+脑侧部署)。把 pipeline/* 脚本包成函数调用,team-builder 不再从 prose 重构 bash(R1,docs/design/team-builder-agent.md)。
   mcp: {transport: stdio, endpoint: python3 /one-creator/team/team-ops/mcp/server.py, identity: none}
   metadata:
-    note: stdio MCP,由 Hermes resident profile 拉起;只 team-builder bind(hand:hermes/meta)。glue-only=wrap 现有脚本。
+    note: stdio MCP descriptor retained by Team and consumed by Agent Profile System; tier-0 shared shelf.
 
 - name: anthropics-skills/document-skills
   labels:
@@ -630,18 +552,11 @@ resources:
 # 注:发现/评估/vet 的 CLI(oc-discover/oss-health/vet + 扫描器 skill-scanner/mcp-scanner/gitleaks/
 #     promptfoo)+ gh 不再登记为 cli 资源 —— 它们是底座/team-ops 内部二进制,由 team/team-ops/pipeline/*
 #     按名直接调(vet.sh `have <bin>` 未装即降级),不绑角色、不进 gateway,故移出资源注册表。
-- name: skill-creator
-  labels: {kind: skill, hand: '*', project: '*', division: meta}
-  description: 写 SKILL.md 的官方脚手架(anthropics/skills,Apache-2.0):7 阶段产 SKILL.md + 自带 with/without eval。team-builder 写/取站用。
-  license: Apache-2.0
-  metadata:
-    source: https://github.com/anthropics/skills/tree/main/skills/skill-creator
-
 # ════════════════════════════════════════════════════════════════════════════
 # 研发部门 Phase-1 增量(rnd-team-buildout-phase1;2026-06-27)。
 # 全部经 GitHub API 核验真实存在/活跃/许可证(见 docs/design/rnd-team-buildout-phase1.md §验证)。
 # mcp 多为 stdio(claude-code 手本地拉起,不进 agentgateway);endpoint 为部署时参考命令,
-# 真实安装/启动 = install-team 部署门(创始人 review 后跑)。
+# 真实安装/启动 = Distribution apply/reconcile 门(创始人 review 后跑)。
 # ════════════════════════════════════════════════════════════════════════════
 
 # ── 工程组力量倍增(skill / mcp;组级 binding 注入 engineering)──

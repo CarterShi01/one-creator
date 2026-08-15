@@ -15,6 +15,5 @@ python3 agent-profile/ops/validate.py
 python3 agent-profile/ops/check_drift.py
 ```
 
-迁移期 7 个 System Profile 的 policy/skill 正文只读旧 Team source，以便与现有 44 个 Runtime
-profile 精确对账；Release 已复制为 content-addressed blob，因此下游不再读取 Team。Wave 5 将这些
-system source 移入 `agent-profile/system/`，Profile ref 与 Release schema 不变。
+7 个 System Profile 的 policy/skill 正文由 `agent-profile/system/` 持有；Team public API 只提供
+Business Profile 输入。两路正文都复制为 content-addressed blob，下游只读 release，不读取源目录。

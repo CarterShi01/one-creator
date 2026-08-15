@@ -1,1 +1,15 @@
-{"schema":"oc.target/1","target":"hermes","hand":"hermes","features":{"profiles":"native","skills":"native","mcp":"native","commands":"emulated","hooks":"native"}}
+schema: oc.target/1
+target: hermes
+hand: hermes
+features:
+  profiles: native
+  skills: native
+  mcp: native
+  commands: emulated
+  hooks: native
+project_context: {strategy: registry, rules_file: SOUL.md}
+install:
+  root_env: HERMES_HOME
+  default_root: .hermes
+  native_validator: [hermes, profile, info]
+plugin: {discovery: provider-profile}

@@ -36,12 +36,13 @@ last_reconciled: "2026-08-12"
 - **Rule-of-Two**:不可信输入 + 写/外发 → 强制 HITL,不自治。
 - 访问控制(机器地板,前置):原生 `FEISHU_GROUP_POLICY=allowlist` + `FEISHU_ALLOWED_USERS`。
 
-## 4. 物化(roster as-code → 运行 profile)
+## 4. 发布(roster as-code → 运行 profile)
 
-源 = roster + 角色 md(SOUL)+ bind,经 `install-team.sh` 物化进 Storage `provider.hermes.home/profiles/<role>/`:
+源 = roster + 角色 md(SOUL)+ bind，经 Agent Profile 和 Distribution 发布到 Storage
+`provider.hermes.home/profiles/<role>/`：
 1. `team/core/roster.yaml` 加条目(`name` + `labels` + `description` + `bind: [{mcp: oc-workflows}, {mcp: lark}, {mcp: notion}]`)。
 2. `team/core/roles/info-interaction-officer.md` = charter(物化成 `SOUL.md`)。
-3. `validate_roster.py` 校验(PASS)→ `gen-profiles.py` 生成分发样板 → `install-team.sh` 物化。
+3. `team/ops/validate.py` 校验 → `agent-profile/ops/compile.py` → Distribution Hermes package/apply。
 
 ## 5. 上线 = 设为网关 active profile
 

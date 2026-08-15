@@ -2,7 +2,7 @@
 doc: design
 title: "OC Agent 接口编译架构 — Domain / Brain MCP / Agent Profile / Distribution 联合详细设计"
 status: current
-summary: "以稳定逻辑引用和两份发布制品为中心，联合设计 Domain 语义面、Brain MCP 机器面、Agent Profile 身份面与 Distribution 安装面；给出现状审计、协议、目录、阶段、校验、迁移顺序和端到端例子。"
+summary: "已实施的 Agent 接口编译架构：Domain 语义面、Brain MCP 机器面、Agent Profile 身份面与 Distribution 安装面，以及安装事务、验证门和迁移证据。"
 canon: agent-interface-compilation
 adrs: ["0117", "0115", "0113", "0112", "0110", "0103", "0101", "0099", "0055", "0036", "0034"]
 last_reconciled: "2026-08-15"
@@ -45,10 +45,10 @@ Distribution: resolve → validate → render → package → publish → apply/
 禁止再出现第三次“隐式合并”：Domain 不登记到 Team 才能成为 MCP，Brain 不读取 Team profile 来决定
 注册什么，Distribution 不深读 Team/Domain/Brain 源码来临时补齐事实。
 
-本章拥有这四个模块之间的**目标边界、公共协议和迁移终态**。`domain-resource-protocol.md`、
-`brain-mcp-architecture.md`、`team-layout.md`、`install-architecture.md` 等章节在迁移完成前仍可描述各自的
-当前实现；若它们关于 Team materialize、Profile/MCP 绑定或 Distribution 输入的说法与本章冲突，以本章
-的目标边界为准。每个 Wave 落地时同步收敛相应模块章节，避免在代码尚未切换时伪装“已经完成”。
+本章拥有这四个模块之间的**现行边界与公共协议**。Wave 0–6 已于 2026-08-15 实施；第 2 节保留的是
+迁移前 master `ae8d8965` 的审计快照，第 12–13 节保留迁移计划和映射用于追溯，不代表当前路径。
+其他章节若仍描述 Team materialize、Domain capability v1、命令属于 Team 或 Distribution 深读源码，
+均是迁移前历史，以本章和 `top-level-module-architecture.md` 为准。
 
 ## 1. 设计方法与顺序
 
@@ -77,9 +77,9 @@ Distribution: resolve → validate → render → package → publish → apply/
   从最终 Claude Code/Codex/Cursor/Hermes 安装树反推，每个字节是否都有唯一来源。
 ```
 
-### 1.2 实施顺序
+### 1.2 已执行的实施顺序
 
-设计顺序与搬代码顺序不同。搬代码必须先建立兼容制品，再删除旧耦合：
+设计顺序与搬代码顺序不同。本次迁移按以下次序完成：
 
 1. 建立稳定引用与 DomainSurface v2 的 shadow artifact；
 2. 建立 Brain `SurfaceRegistry`，让运行注册和 Client Manifest 同源；
@@ -1397,7 +1397,7 @@ command/hook kind；System Role 数据迁出；所有旧名有迁移映射。
 |---|---|
 | `domain.Manager` typed operation kernel | 保留在 `domain/`，移除 profile/Hand/MCP 字段 |
 | `domain.yaml` | 继续由 concrete Domain 的 Definition/Manager/Model 生成；兼容门后原子升级 schema v2 |
-| 各 `domain.yaml` 的全局汇总 | `domain/.gen/domain-surfaces.v2.json` |
+| 各 Domain Manager/Definition 的全局汇总 | `.gen/domain-surfaces.v2.json` |
 | `.gen/domain-capabilities.v1.json` | 被 DomainSurfaceCatalog + Brain/Profile 各自 release 替代 |
 | `citizen_reflect` 的 schema/invoke 能力 | 迁/适配进 Brain `surface.sources.domain` |
 | `persona.FULL_SURFACE` 与 server 注册分支 | Brain `SurfaceRegistry + SurfacePolicy` 派生 |
@@ -1405,7 +1405,7 @@ command/hook kind；System Role 数据迁出；所有旧名有迁移映射。
 | `team/core/roles/*-manager` | `agent-profile/system/policies` + Domain OperatorSpec |
 | `team/core/skills` 业务 skill | 留 Team |
 | `team/core/skills/*-governance` 等 system skill | `agent-profile/system/skills` |
-| Team catalog `mcp` | 留 Team；同时投影到 Business Profile requirement 与 Brain Client Manifest |
+| Team catalog `mcp` | 留 Team，投影到 Business Profile requirement；Brain 从真实 SurfaceRegistry 独立生成 Client Manifest |
 | Team catalog `cc-plugin` | 留 Team；经 Business Profile Release 交给 Distribution adapter |
 | Team catalog `command` / `core/commands` | Distribution EntrypointSpec；领域方法引用 Profile/Skill |
 | Team catalog `hook` | Distribution LifecyclePolicy |
@@ -1416,7 +1416,7 @@ command/hook kind；System Role 数据迁出；所有旧名有迁移映射。
 | `team/materialize/install` | Distribution apply/reconcile |
 | `distribution/bundle/build_bundle.py` | package 已渲染 release，不再收 Team compiler |
 | Brain `bundle_routes.py` | Distribution serve 实现，Brain 仅 mount |
-| Brain `profile_ask` profile discovery | Agent Profile catalog；调用仍经明确 runtime invoker |
+| Brain `profile_ask` management dispatch | Brain application policy + Domain operator 闭集；不读取 Agent Profile |
 
 ## 14. 最终验收清单
 

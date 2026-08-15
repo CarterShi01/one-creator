@@ -33,7 +33,7 @@ import storage_port  # noqa: E402
 import tool_audit  # noqa: E402
 import users_store  # noqa: E402
 import wiring  # noqa: E402
-from materialize.state import oc_paths  # noqa: E402
+from storage import paths as oc_paths  # noqa: E402
 
 
 def main():

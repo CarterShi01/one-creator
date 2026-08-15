@@ -14,7 +14,8 @@ if str(REPO) not in sys.path:
     sys.path.insert(0, str(REPO))
 
 from domain.surface_compile.catalog import compile_catalog  # noqa: E402
-from domain.surface_compile.discover import manifests  # noqa: E402
+from domain.surface_compile.discover import manager_class, manifests  # noqa: E402
+from domain.operation import WRITE_KINDS  # noqa: E402
 from domain.refs import RefError, operation_ref  # noqa: E402
 
 
@@ -38,17 +39,25 @@ def main() -> int:
     for surface in first.domains:
         name = surface.definition.ref.parts[0]
         old = v1[name]
-        old_mutations = {str(item["name"]) for item in old.get("mutations") or []}
+        manager = manager_class(name)
+        old_mutations = ({method for kind in WRITE_KINDS
+                          for method, _fn in manager.methods(kind=kind)}
+                         if manager else
+                         {str(item["name"]) for item in old.get("mutations") or []})
         new_mutations = {item.source_name for item in surface.operations
                          if item.kind == "mutation"}
-        check(f"{name}: every v1 mutation is represented", old_mutations == new_mutations,
+        check(f"{name}: every declared mutation is represented", old_mutations == new_mutations,
               (old_mutations - new_mutations, new_mutations - old_mutations))
-        old_resources = {str(item["uriTemplate"])
-                         for item in (old.get("resources") or {}).get("read") or []}
+        old_resources = ({str(getattr(fn, "__address__"))
+                          for _method, fn in manager.methods(kind="read")
+                          if getattr(fn, "__address__", None)}
+                         if manager else
+                         {str(item["uriTemplate"])
+                          for item in (old.get("resources") or {}).get("read") or []})
         new_resources = {item.uri_template for item in surface.resources}
-        check(f"{name}: every v1 resource is represented", old_resources == new_resources)
+        check(f"{name}: every declared resource is represented", old_resources == new_resources)
         check(f"{name}: truth owner is unchanged",
-              surface.definition.truth.owner == (old.get("truth") or {}).get("owner"))
+              surface.definition.truth.owner == name)
 
     try:
         operation_ref("project", "claude-code")

@@ -52,17 +52,16 @@ import storage_port
 
 
 def _emit_usage(**kw):
-    """Learning-funnel telemetry point -> the oc_usage ledger, through the
-    shared materialize gate.
+    """Learning-funnel telemetry point -> Team's public usage ledger API.
     fail-safe: telemetry never blocks the main deposit flow (gate
     unreachable / sandboxed with no team directory -> fails silently)."""
     try:
-        team = os.path.join(os.path.dirname(os.path.dirname(os.path.dirname(
-            os.path.dirname(os.path.abspath(__file__))))), "team")
-        if team not in sys.path:
-            sys.path.insert(0, team)
-        from materialize import api
-        api.usage.record(**kw)
+        repo = os.path.dirname(os.path.dirname(os.path.dirname(
+            os.path.dirname(os.path.abspath(__file__)))))
+        if repo not in sys.path:
+            sys.path.append(repo)
+        from team import usage
+        usage.record(**kw)
     except Exception:  # noqa: BLE001 — telemetry must never break the caller
         pass
 

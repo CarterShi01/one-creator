@@ -123,5 +123,5 @@ def register(mcp, *, io, persona=None):
                 import projects_sync
                 projects_sync.materialize_views()
             except Exception:
-                pass   # a materialization failure must never block the squad write (self-heals on the next sync / install-team run)
+                pass   # a local projection failure never blocks squad truth (next Distribution sync self-heals)
         return {"slug": slug, "kind": kind, "enabled": enabled}

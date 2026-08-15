@@ -192,10 +192,10 @@ def selftest():
          "division": "engineering", "exposure": "private",
          "description": "一句话\n  路由面"}
 
-    # the strategy is derived from hands.yaml's ambient.supported, not hardcoded
+    # the strategy is derived from Distribution's target descriptor, not hardcoded
     chk("cc 有 hook → native", PJ.strategy("claude-code") == "native", PJ.strategy("claude-code"))
     chk("codex 无 hook → degrade", PJ.strategy("codex") == "degrade", PJ.strategy("codex"))
-    chk("未在 hands.yaml 登记的手 → 无策略", PJ.strategy("github-copilot") is None,
+    chk("未在 Distribution 登记的手 → 无策略", PJ.strategy("github-copilot") is None,
         PJ.strategy("github-copilot"))
 
     wd = tempfile.mkdtemp(prefix="oc-mat-")
@@ -214,7 +214,7 @@ def selftest():
     # a degrade hand: only the rules_file makes it visible
     _, a3 = apply("t-proj", "codex", wd, write_rules=True, decl=d)
     agents = os.path.join(wd, "AGENTS.md")
-    chk("codex 走 AGENTS.md(rules_file 由 hands.yaml 声明)",
+    chk("codex 走 AGENTS.md(rules_file 由 target descriptor 声明)",
         os.path.isfile(agents), [x[1] for x in a3])
     body = open(agents, encoding="utf-8").read()
     chk("托管块含标记与描述(块标量归一为单行)",
@@ -270,7 +270,7 @@ def main():
     if pl.get("note"):
         print(f"  · {pl['note']}")
     if pl["strategy"] == "degrade" and "--rules" not in argv:
-        print("⚠ 这只手没有 hook(hands.yaml ambient.supported=false)——不加 --rules 的话它读不到"
+        print("⚠ 这只手的 target descriptor 仅支持 emulated context——不加 --rules 的话它读不到"
               "项目身份,等于白物化。", file=sys.stderr)
     return 0
 

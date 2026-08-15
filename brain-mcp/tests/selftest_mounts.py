@@ -37,7 +37,6 @@ DECLARATION_DIRS = {
     "project": "usecases/appliers.py::_apply_project_intent → ProjectManager 写 project/core/<slug>.yaml",
     "goal": "usecases/appliers.py 写 goal/core/goals.yaml",
     "team": "usecases/appliers.py::_apply_team 写 team/core 声明层",
-    "capability": "usecases/appliers.py::_apply_team(scope=resource) 写 team/core/catalog.yaml",
     "infra": "infra-manager profile 写 Infra as-code",
 }
 WRITER_SERVICES = ("brain-mcp-orchestrator", "brain-mcp-cockpit-bot")

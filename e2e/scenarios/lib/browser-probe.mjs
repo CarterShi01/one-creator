@@ -173,7 +173,7 @@ async function probeCard(page) {
  * 「接入」页的实际展示内容(M0 用:让 actor **读页面照做**,而不是脚本里硬编码装机命令)。
  *
  * ⚠️ `OnboardingDomain.tsx` 自己的注释写着「这一页是静态文案，不是从大脑投影来的真相——
- * 它会和 one-creator 的 docs/、team/materialize/ 漂移」。这正是 M0 要抓的东西:
+ * 它会和 one-creator 的 docs/、Distribution release 漂移」。这正是 M0 要抓的东西:
  * 把**这一刻页面上真实显示的文字**取出来,而不是从源码 `onboarding.ts` 里读 ——
  * 后者验证的是"文案写对了没",前者验证的是"人真的能照它走通"，两者不是一回事。
  */

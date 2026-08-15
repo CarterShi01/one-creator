@@ -211,9 +211,14 @@ def main():
     # and mixed artifact-plus-JSON — and an MCP client decides how to
     # parse a payload based on its MIME type, so this was never a
     # cosmetic difference
-    from domain import Manager as _M, read as _read                  # noqa: PLC0415
+    from domain import (DomainDefinition as _Definition, Manager as _M,
+                        read as _read)                               # noqa: PLC0415
 
-    class _Mime(_M, profile="p", domain="mimeprobe"):
+    class _Mime(
+            _M, owns=(),
+            definition=_Definition.declare(
+                "mimeprobe", title="MIME probe", summary="MIME reflection fixture.",
+                truth_kind="test-fixture")):
         """A probe."""
 
         @_read(address="probe://json", name="j", title="J")
@@ -248,7 +253,11 @@ def main():
     # artifact templates are meant for both a user and the assistant —
     # hardcoding would have silently stripped them off the user-visible
     # surface
-    class _Aud(_M, profile="p", domain="audprobe"):
+    class _Aud(
+            _M, owns=(),
+            definition=_Definition.declare(
+                "audprobe", title="Audience probe",
+                summary="Audience reflection fixture.", truth_kind="test-fixture")):
         """A probe."""
 
         @_read(address="aud://bot", name="b", title="B")

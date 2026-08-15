@@ -186,4 +186,4 @@ Intent proposal 建议；真正写入仍走 Brain MCP 的确认与 CAS。
 
 ---
 *维护:`/ask` 有新取舍就**就地更新本章 + 刷 `last_reconciled`**;命令 prompt 本体在
-`team/core/commands/ask.md`,本章是它的设计依据,两者不许各说各的。*
+`distribution/entrypoints/specs/ask.md`，本章是它的设计依据，两者不许各说各的。*

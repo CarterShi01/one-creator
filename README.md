@@ -194,7 +194,11 @@ python3 docs/adr/scripts/gen-design-index.py --ops
 | `storage/` | 数据托管：Catalog、Desk、迁移、备份、恢复与 Doctor |
 | `goal/` · `project/` · `workitem/` | 注意力链与业务契约 |
 | `context/` · `project-intent/` | 上下文协议与项目规范图 |
-| `team/` · `capability/` | Role、Hand、能力与物化 |
+| `domain/` | 一级公民的共同定义、Manager 协议与 DomainSurface 编译 |
+| `team/` | 用户积累的 Business Role、Skill、资源绑定与 Hand 适用范围 |
+| `agent-profile/` | 把 Domain System Operator 与 Team Business Role 编译成统一 AgentProfileRelease |
+| `distribution/` | 用户入口、target adapter、release 打包、安装 ledger 与事务协调 |
+| `runner/` | 独立、默认禁用的后台执行组件 |
 | `cockpit/` | 人的全局工作面源码 |
 | `infra/` | 构建、部署、机器/Hand/组件声明与运维 |
 | `external/` | 第三方预构建服务的配置与薄 glue |

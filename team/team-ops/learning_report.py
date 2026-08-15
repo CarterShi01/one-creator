@@ -33,12 +33,13 @@ import time
 HERE = os.path.dirname(os.path.abspath(__file__))
 _TEAM = os.path.dirname(HERE)
 _REPO = os.path.dirname(_TEAM)
-sys.path.insert(0, _TEAM)   # through materialize's public gate
+sys.path.insert(0, _TEAM)
 sys.path.insert(0, os.path.join(HERE, "usage"))
-from materialize import api  # noqa: E402
 import hermes_usage_scrape as HUS  # noqa: E402
-oc_usage = api.usage
-oc_paths = api.paths
+import usage as oc_usage  # noqa: E402
+if _REPO not in sys.path:
+    sys.path.append(_REPO)
+from storage import paths as oc_paths  # noqa: E402
 
 DAY = 86400
 

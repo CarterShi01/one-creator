@@ -22,8 +22,8 @@ role 使用则直接从派卡事实派生。两者统一在 `api.usage.of`,不�
 - 资源用量:`skill` / `mcp`;
 - 学习漏斗:`learn_deposit` / `reflect_run` / `skill_candidate` / `skill_promoted`。
 
-事件账本住 Storage `ledger.usage`,由 durable Git 备份。调用方必须经
-`team/materialize/state/oc_paths.py`/Storage Catalog 寻址,不拼旧 `hermes-home/projects/...` 路径。
+事件账本住 Storage `ledger.usage`,由 durable Git 备份。调用方必须经 `storage.paths` 与 Storage
+Catalog 寻址，不拼旧 `hermes-home/projects/...` 路径。
 
 ## 3. 交易面与遥测面
 

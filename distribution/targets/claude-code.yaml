@@ -1,1 +1,29 @@
-{"schema":"oc.target/1","target":"claude-code","hand":"claude-code","features":{"profiles":"native","skills":"native","mcp":"native","commands":"native","hooks":"native"}}
+schema: oc.target/1
+target: claude-code
+hand: claude-code
+features:
+  profiles: native
+  skills: native
+  mcp: native
+  commands: native
+  hooks: native
+project_context: {strategy: native, rules_file: CLAUDE.md}
+install:
+  root_env: OC_CC_PLUGIN_ROOT
+  default_root: .claude/skills/one-creator
+  native_validator: [claude, plugin, validate, --strict]
+plugin:
+  manifest: .claude-plugin/plugin.json
+  discovery: skills-dir
+marketplaces:
+  superpowers: {type: github, repo: obra/superpowers-marketplace, name: superpowers-marketplace}
+  wshobson: {type: github, repo: wshobson/agents, name: claude-code-workflows}
+  knowledge-work: {type: github, repo: anthropics/knowledge-work-plugins, name: knowledge-work-plugins}
+  anthropics-skills: {type: github, repo: anthropics/skills, name: anthropic-agent-skills}
+  seo-geo: {type: github, repo: aaron-he-zhu/seo-geo-claude-skills, name: aaron-seo-geo}
+  aso: {type: github, repo: eronred/aso-skills, name: aso}
+  semgrep: {type: github, repo: semgrep/mcp-marketplace, name: semgrep-marketplace}
+  marketingskills: {type: skillkit, repo: coreyhaines31/marketingskills}
+  claude-obsidian: {type: github, repo: AgriciDaniel/claude-obsidian, name: agricidaniel-claude-obsidian}
+  designer-skills: {type: github, repo: Owl-Listener/designer-skills, name: designer-skills}
+  product-on-purpose: {type: github, repo: product-on-purpose/pm-skills, name: pm-skills-marketplace}

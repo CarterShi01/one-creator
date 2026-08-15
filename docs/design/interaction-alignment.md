@@ -81,7 +81,8 @@ Brain 可将 Hermes `MEMORY.md`/`USER.md` 作为可选精选输入，但不得�
 
 - `infra/core/components.yaml` 的 `agent_provider_contract` 机械校验 Hermes 双身份、状态根、业务写入门与 forbidden authorities。
 - `validate_roster.py` 拒绝缺失/`none`/未知 Hand。
-- `gen-profiles.py` 为所有 Hermes Role 注入 `disabled_toolsets: [kanban, ...]`。
+- Agent Profile 编译器表达 Hermes Role policy，Distribution Hermes renderer 注入
+  `disabled_toolsets: [kanban, ...]`。
 - Storage path-boundary gate 拒绝 OC 业务层自行构造 Provider/Storage 物理路径。
 
 ## 相邻真相源

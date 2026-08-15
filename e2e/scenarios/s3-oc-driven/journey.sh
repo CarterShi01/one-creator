@@ -46,10 +46,9 @@ fi
 
 # ── S3_USAGE_RECON:隔离 ledger 上验证归因 ─────────────────────────────────
 if want S3_USAGE_RECON; then
-  OC_USAGE_LEDGER="$JC_SANDBOX_ROOT/usage.jsonl" python3 -c "
-import sys; sys.path.insert(0,'$SOURCE_REPO/team/materialize/state')
-import oc_usage
-oc_usage.record('e2e-s3-probe', kind='skill', hand='claude-code', outcome='ok')
+  OC_USAGE_LEDGER="$JC_SANDBOX_ROOT/usage.jsonl" PYTHONPATH="$SOURCE_REPO" python3 -c "
+from team import usage
+usage.record('e2e-s3-probe', kind='skill', hand='claude-code', outcome='ok')
 " > "$OUT/steps/S3_USAGE_RECON.log" 2>&1
   if grep -q 'e2e-s3-probe' "$JC_SANDBOX_ROOT/usage.jsonl" 2>/dev/null; then
     rec S3_USAGE_RECON pass "usage 归因写入隔离 ledger；生产账本未触碰"

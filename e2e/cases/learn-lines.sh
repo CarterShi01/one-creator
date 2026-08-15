@@ -124,31 +124,29 @@ tc_LN04() {
 	    || case_fail "Codex v2 package 缺 /learn 或 memory 分流轻说明(spec=$had)"
 }
 
-CASE LN05 learn auto "一键多平台:oc-init 自动检测在装平台、逐个 project.sh --apply;cc 旧入口委托统一入口"
+CASE LN05 learn auto "单一 oc CLI 自动检测 CC/Codex，并只应用预构建 Distribution package"
 tc_LN05() {
-  local U="$REPO_DIR/team/materialize/install/oc-init.sh" S="$REPO_DIR/team/materialize/compile/cc/oc-init.sh" ok=1
-  bash -n "$U" 2>/dev/null || ok=0                                  # 统一入口语法
-  bash -n "$S" 2>/dev/null || ok=0                                  # cc shim 语法
-  grep -q "command -v claude" "$U" && grep -q "command -v codex" "$U" || ok=0   # 检测 cc+codex
-  grep -q 'dispatch.sh "$p" --apply' "$U" || ok=0                    # 逐平台 apply
-  grep -q "OC_INIT_PLATFORMS=cc" "$S" && grep -q "oc-init.sh" "$S" || ok=0      # cc 旧入口委托(锁 cc)
+  local U="$REPO_DIR/distribution/cli/oc" ok=1
+  bash -n "$U" 2>/dev/null || ok=0
+  grep -q "command -v claude" "$U" && grep -q "command -v codex" "$U" || ok=0
+  grep -q 'distribution/.gen/releases' "$U" || ok=0
+  ! grep -q 'agent-profile/ops/compile\|domain/ops/compile-surfaces\|compile-client-manifest' "$U" || ok=0
   [ "$ok" = 1 ] \
-    && case_pass "统一 oc-init 检测 cc+codex 逐个 apply;cc 旧入口委托(锁 cc)= 一键多平台" \
-    || case_fail "oc-init 多平台入口结构不符"
+    && case_pass "oc 检测 CC/Codex 并应用 v2 package；运行时不执行源码编译器" \
+    || case_fail "oc Distribution 入口结构不符"
 }
 
-CASE LN06 learn auto "一键:同机有 codex 时 adapter 自动注册 brain-mcp 进 config.toml(无 codex→skip)"
+CASE LN06 learn auto "Codex package 自足携带 Brain MCP client config，无需调用本机 codex CLI 注册"
 tc_LN06() {
-  command -v codex >/dev/null 2>&1 || { case_skip "本机无 codex CLI,跳过自动注册测"; return; }
-  local H; H="$(mktemp -d)"   # CODEX_HOME 隔离 → 不碰真 ~/.codex
-  OC_TS_IP=100.80.85.62 CODEX_HOME="$H" TEAM_DIR="$REPO_DIR/team" \
-    bash "$REPO_DIR/team/materialize/compile/codex/apply.sh" >/dev/null 2>&1 || true
+  local H; H="$(mktemp -d)"; mkdir -p "$H/unpack" "$H/root" "$H/state"
+  tar -xzf "$REPO_DIR/distribution/.gen/releases/codex.tar.gz" -C "$H/unpack"
+  python3 "$H/unpack/apply.py" --root "$H/root" --state "$H/state/install.json" >/dev/null 2>&1 || true
   local ok=0
-  grep -q "mcp_servers.brain-mcp" "$H/config.toml" 2>/dev/null \
-    && grep -q "100.80.85.62" "$H/config.toml" 2>/dev/null && ok=1
+  grep -q '"brain"' "$H/root/.mcp.json" 2>/dev/null \
+    && grep -q '\${OC_BRAIN}/mcp' "$H/root/.mcp.json" 2>/dev/null && ok=1
   rm -rf "$H"
-  [ "$ok" = 1 ] && case_pass "同机 codex:自动注册 brain-mcp 进 CODEX_HOME/config.toml(无需人敲)" \
-    || case_fail "自动注册未写进 config.toml"
+  [ "$ok" = 1 ] && case_pass "Codex plugin 的 .mcp.json 声明 Brain endpoint template" \
+    || case_fail "Codex package 缺 Brain MCP 配置"
 }
 
 CASE LN07 learn auto "webui promote:候选台账 → gen-portal-view 出 pending_promote + 全文 + promote 命令"
@@ -161,9 +159,8 @@ tc_LN07() {
   local out; out="$(OC_STORAGE_ROOT="$H/storage" python3 - "$REPO_DIR" <<'PY' 2>&1
 import json, os, sys, importlib.util as u
 repo = sys.argv[1]
-sys.path.insert(0, repo + "/team/materialize/state")
-sys.path.insert(0, repo + "/team/materialize/model")
-import oc_paths
+sys.path.insert(0, repo)
+from storage import paths as oc_paths
 home = oc_paths.resolve_hermes_home()
 sk = os.path.join(home, "profiles/dev/skills/sd/ln07-cand")
 os.makedirs(sk, exist_ok=True)
@@ -175,7 +172,7 @@ with open(led, "w", encoding="utf-8") as f:
                 "learned_at": "2026-06-22", "note": "测试来源"}], f)
 
 # 直测 _candidates()(不跑 build/不写真 portal.json → 零副作用)
-s = u.spec_from_file_location("g", repo + "/team/materialize/compile/views/gen-portal-view.py")
+s = u.spec_from_file_location("g", repo + "/team/ops/views/gen_portal.py")
 g = u.module_from_spec(s); s.loader.exec_module(g)
 c = g._candidates(set())
 ok = bool(c) and c[0]["skill"] == "ln07-cand" and "XYZ-marker" in (c[0].get("content") or "") \
@@ -192,13 +189,9 @@ PY
 
 CASE LN08 learn auto "CC adapter 不再安装 reflux-deposit 自定义学习提醒 hook"
 tc_LN08() {
-  local H; H="$(mktemp -d)"
-  OC_CC_HOME="$H" TEAM_DIR="$REPO_DIR/team" bash "$REPO_DIR/team/materialize/compile/cc/apply.sh" >/dev/null 2>&1 || true
-  local ok=0
-  if [ -f "$H/settings.json" ] \
-     && ! grep -q "oc-reflux-deposit.sh" "$H/settings.json" \
-     && [ ! -f "$H/hooks/oc-reflux-deposit.sh" ]; then ok=1; fi
-  rm -rf "$H"
+  local ok=0 out
+  out="$(tar -tzf "$REPO_DIR/distribution/.gen/releases/claude-code.tar.gz")"
+  if ! printf '%s' "$out" | grep -q "oc-reflux-deposit"; then ok=1; fi
   [ "$ok" = 1 ] \
     && case_pass "CC apply 后 settings/hooks 均无 oc-reflux-deposit;学习提醒交给平台原生 memory 或显式 /learn" \
     || case_fail "reflux-deposit hook 仍被安装"
@@ -244,8 +237,8 @@ PY
   # 问 Storage 真实路径在哪,断言就查那里,不手搓一份平行猜测。
   local ledgers; ledgers="$(OC_STORAGE_ROOT="$T/storage" python3 - "$REPO_DIR" <<'PY'
 import sys
-sys.path.insert(0, sys.argv[1] + "/team/materialize/state")
-import oc_paths
+sys.path.insert(0, sys.argv[1])
+from storage import paths as oc_paths
 print(oc_paths.oc_ledger(".oc-team-drafts.json"))
 print(oc_paths.oc_ledger(".oc-candidates.json"))
 PY

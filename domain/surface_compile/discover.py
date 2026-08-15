@@ -25,6 +25,9 @@ MANAGERS = {
 def manifests(repo: Path) -> list[tuple[Path, dict[str, object]]]:
     out = []
     for name in DOMAIN_DIRS:
+        if name in MANAGERS:
+            out.append((repo / name / "manager.py", {"domain": name}))
+            continue
         path = repo / name / "domain.yaml"
         document = yaml.safe_load(path.read_text(encoding="utf-8")) or {}
         if document.get("domain") != name:

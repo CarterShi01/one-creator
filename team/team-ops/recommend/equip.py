@@ -34,9 +34,8 @@ except ImportError:
 TEAM = os.path.dirname(os.path.abspath(__file__))      # walk up to team/, depth-independent
 while os.path.basename(TEAM) != "team" and TEAM != os.path.dirname(TEAM):
     TEAM = os.path.dirname(TEAM)
-sys.path.insert(0, TEAM)   # through materialize's public gate
-from materialize import api  # noqa: E402
-rres = api.resolver   # the project-scope truth source
+sys.path.insert(0, TEAM)
+import resolver as rres  # noqa: E402
 
 
 def _load(*parts):
@@ -110,7 +109,7 @@ def cmd_equip(task, project=None, role=None, scope_select=None, any_select=None)
         print("\n".join(cands))
     if not scope_select:
         print(f"\n# 选定后装(默认建议、不静默装):"
-              f"python3 team/materialize/compile/projector.py --apply {project}"
+              "oc sync"
               + (f" {role}" if role else ""))
 
 

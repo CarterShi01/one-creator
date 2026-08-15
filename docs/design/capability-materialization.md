@@ -1,7 +1,7 @@
 ---
 doc: design
 title: "能力 kind 与物化 — 三类资源 · 手特化 kind(cc-plugin) · (kind×hand) 物化器(已落地)"
-status: current
+status: superseded
 canon_ref: team-abstraction
 adrs: ["0024", "0036", "0038", "0039", "0045", "0046"]
 last_reconciled: "2026-08-08"
@@ -10,6 +10,11 @@ last_reconciled: "2026-08-08"
 > 📌 **命名换算(ADR 0099,2026-08-08)**:本章旧称的统一资源注册表 `resources.yaml` 已从 team 搬出、升级为**全局能力目录** `team/core/catalog.yaml`(122 条);schema 同步为 `team/core/catalog.schema.json`。语义一字未改 —— Team 从此只留 role/profile/binding。
 
 # 能力 kind 与物化(三类资源 + (kind×hand) 物化器)
+
+> **历史文档，已由 Distribution v2 取代。** Team 只保留业务 Role/Skill/Resource/Hand 真相；
+> target renderer、plugin/profile 形态和安装事务统一位于 `distribution/`。现行设计见
+> [`team-core-protocol.md`](team-core-protocol.md) 与 [`install-architecture.md`](install-architecture.md)。
+> 下文保留旧 `(kind×hand)` 方案的演进背景，不可作为当前路径依据。
 
 > **本章状态:现状记录。** 原诊断+提议版所提的 (kind×hand) 物化器已全部落地
 > (`team/materialize/compile/plugins.py`);施工史在 git,本章只留现状与剩余缺口。

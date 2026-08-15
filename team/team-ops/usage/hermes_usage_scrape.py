@@ -26,10 +26,12 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 _TEAM = HERE
 while os.path.basename(_TEAM) != "team" and _TEAM != os.path.dirname(_TEAM):
     _TEAM = os.path.dirname(_TEAM)
-sys.path.insert(0, _TEAM)   # through materialize's public gate, never its internals
-from materialize import api  # noqa: E402
-oc_usage = api.usage
-oc_paths = api.paths
+sys.path.insert(0, _TEAM)
+_REPO = os.path.dirname(_TEAM)
+if _REPO not in sys.path:
+    sys.path.append(_REPO)
+import usage as oc_usage  # noqa: E402
+from storage import paths as oc_paths  # noqa: E402
 
 STATE_NAME = "hermes-usage-state.json"
 

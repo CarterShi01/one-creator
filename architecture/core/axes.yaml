@@ -2,7 +2,7 @@
 #
 # ★ 出生控制:本文件是 `architecture/` 里**唯一**手写的事实声明。
 #   其余节点(公民 / 概念 / canon / 模块)都从**它们自己的声明源** join 进来 ——
-#   citizen ← <citizen>/domain.yaml · concept ← 语义卡 · canon ← 设计章 frontmatter。
+#   citizen ← DomainSurface v2 · concept ← 语义卡 · canon ← 设计章 frontmatter。
 #   往这里抄任何一个节点的事实,就是让 architecture 变成母域(本仓已犯过三次:
 #   team 装过全系统能力、context 装过 domain 协议、capability 半套骨架)。
 #
@@ -20,17 +20,17 @@ axes:
     question: 系统里**有哪些**一级公民,各自是什么
     canon: system-axes
     # 一级公民的三条判据(缺一不是公民):as-code 声明源 + 自己的 manager + 自己的 *-ops/
-    citizens: [team, project, goal, infra, workitem, context, architecture, project-intent]
+    citizens: [architecture, desk, goal, infra, memory, notebook, project, project-intent, team, workitem]
     modules:
       - path: architecture
         role: model
         note: "系统全景模型自己 —— 它也是一级公民(三条判据齐),只是它描述的对象是这六根轴本身。"
       - path: domain
         role: meta-spec
-        note: "① 的**出生控制** —— 什么算一个一级公民。manifest 的 8 项必填横跨全部六轴,故不归任何单一公民。"
+        note: "① 的**出生控制** —— DomainDefinition/Manager/OperationSpec 定义一级公民公共协议；DomainSurface 是编译产物。"
     note: >-
       2026-08-11(ADR 0109)新增 project-intent:它有协议声明、manager 与 ops 三条完整判据；
-      capability 仍只占第一条，memory 与 execution 仍不是公民。
+      2026-08-15 后公民清单直接来自 DomainSurface；Memory/Notebook/Desk 的 Authority 面也进入统一目录。
 
   - id: context
     ordinal: 2
@@ -57,7 +57,7 @@ axes:
     modules:
       - path: brain-mcp
         role: owner
-        note: "13 个运行期域 + 11 用例 + kernel 边界 + app 组装。⚠️ 那 13 个域与 ① 的 6 个公民是**两份清单**,别混。"
+        note: "把 DomainSurface 绑定为真实 MCP tool/resource，并发布 McpClientManifest；不拥有 Agent 身份内容。"
     note: >-
       动作四类:CRUD · 状态机 · append · 正文写。domain-resource-protocol §2.2 原话
       「操作统一为 Mutation Contract,不统一为 CRUD」。
@@ -70,12 +70,15 @@ axes:
     canon: disclosure-plane
     citizens: []
     modules:
-      - path: team/core/commands
-        role: owner
-        note: "编译/收敛四条 + 四条域前门 + 两条横切。渐进披露不是一个模块,是命令怎么设计。"
-      - path: team/materialize/compile
-        role: materializer
-        note: "同一份 command spec 投到各手(cc / codex)。"
+      - path: agent-profile
+        role: identity-compiler
+        note: "System/Business Profile 的 vendor-neutral 身份、技能与 operation/resource requirement release。"
+      - path: distribution/entrypoints
+        role: interaction-source
+        note: "人触发的 OC workflow spec；不属于 Team 业务经验。"
+      - path: distribution
+        role: target-adapter
+        note: "消费 AgentProfileRelease + McpClientManifest，渲染/包装/事务安装到各 Agent 生态。"
     note: >-
       常驻只给路标、下钻按需;常驻成本 = O(域数) 不是 O(能力数)。
 
@@ -108,9 +111,12 @@ axes:
     canon: team-abstraction
     citizens: []
     modules:
-      - path: team/core/roster.yaml
-        role: meta-roles
-        note: "meta role 在这里声明;每个公民的 domain.yaml 用 manager 字段指过来。"
+      - path: agent-profile/system
+        role: system-profiles
+        note: "Domain operator 对应的 System Profile policy/skill；与 Team Business Role 分源后汇入同一 release。"
+      - path: team
+        role: business-experience
+        note: "Business Role/Skill/Resource/selector/binding/hand 的纯领域经验真相源。"
       - path: architecture/architecture-ops
         role: ops
         note: "系统模型自己的治理工具箱(system-architect 用)。"

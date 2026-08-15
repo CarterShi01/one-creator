@@ -23,7 +23,7 @@ narrowing, routing-surface rendering, candidate matching) currently lives in
 brain-mcp. Calling the existing implementation through a port proves the interface
 works with zero behavioural risk; moving the implementation comes later.
 """
-from domain import (BodyFile, CitizenError, HumanConfirmation, Manager, ValidatorSpec,
+from domain import (BodyFile, CitizenError, DomainDefinition, HumanConfirmation, Manager, ValidatorSpec,
                     read, run_script, write)
 from team.model import Resource, Role
 
@@ -31,7 +31,7 @@ from team.model import Resource, Role
 # validate_roster checks schema, selector keys, resource existence, explicit hard
 # axes, card ↔ string same-source, acyclic routing and more — stricter than any
 # hand-written field allowlist.
-ROSTER_VALIDATOR = ValidatorSpec("roster", ("team/materialize/model/validate_roster.py",))
+ROSTER_VALIDATOR = ValidatorSpec("roster", ("team/ops/validate.py",))
 _WRITE_VALIDATORS = (ROSTER_VALIDATOR,)
 
 # After a successful write, refresh only the roster view.
@@ -40,7 +40,7 @@ _WRITE_VALIDATORS = (ROSTER_VALIDATOR,)
 # state (each profile's pending skills, the suggestion ledger). Regenerating it on
 # a machine that cannot reach those sources zeroes out `candidates` and
 # `pending_*`. It is refreshed on the host by the installer, not on this path.
-_ROSTER_VIEW = "team/materialize/compile/views/gen-roster-view.py"
+_ROSTER_VIEW = "team/ops/views/gen_roster.py"
 
 
 def _refresh_view():
@@ -84,54 +84,16 @@ def _role_titles():
     return [(r["name"], "Team role · %s" % r["name"]) for r in rows if r.get("name")]
 
 
-class TeamManager(Manager, owns=[Role, Resource], profile="team-builder", domain="team",
-                  manifest={
-                      # Only what the class cannot state about itself; anything derivable stays out.
-                      "title": "Team",
-                      "summary": "Agent 身份、角色路由、能力绑定与 team-owned 内容件的声明域。",
-                      "truth_kind": "declaration-yaml",
-                      # Body sidecars are not stores and cannot be derived, so they
-                      # are registered explicitly; they really are part of the truth.
-                      "truth_extra_paths": ["team/core/hands.yaml",   # the engine registry: no citizen of its own
-                                            "team/core/roles/*.md",
-                                            "team/core/skills/*.md"],
-                      "public_read_boundary": "team/materialize/api.py",
-                      "providers": ["brain-mcp/domains/team/team_resources.py"],
-                      "api_bindings": ["brain-mcp/app/team_resources_api.py"],
-                      "mutation_api_binding": "brain-mcp/app/declare_api.py",
-                      "hand": "hermes",
-                      "skills": ["team-ops-lifecycle"],
-                      "ops": {"checkup": ["python3 team/team-ops/checkup.py"],
-                              "materialize": ["bash team/materialize/compile/dispatch.sh"],
-                              "validate": ["python3 team/materialize/model/check_api_boundary.py",
-                                           "python3 team/team-ops/selftest_schema_coverage.py"]},
-                      # The hand-registered façade. Reflection cannot see it (it
-                      #   carries a discriminator the class-creation gate cannot
-                      #   express) but it is the only verb on the hand surface.
-                      #   Leaving it out would stop the manifest from saying who can
-                      #   change team's truth.
-                      "extra_mutations": [{
-                          "name": "team_upsert",
-                          "kind": "scoped-upsert",
-                          "writes": ["team/core/roster.yaml", "team/core/catalog.yaml"],
-                          "write_authorities": {
-                              "team/core/catalog.yaml": "capability-catalog"},
-                          "forbidden_fields": [],
-                          "approval": "explicit-human-confirmation",
-                          "tool": "team_upsert",
-                          "api_binding": "brain-mcp/app/declare_api.py",
-                          "implemented_by": "brain-mcp/app/declare_api.py",   # where def team_upsert lives
-                          "command_exposure": "l3",
-                          "validate_after": [
-                              "python3 team/materialize/model/validate_roster.py"],
-                          "status": "implemented",
-                          "note": ("门面:按 scope 分派到 role_upsert / resource_upsert "
-                                   "两个 internal typed 写。scope=resource 仍是兼容面, "
-                                   "待 Capability 有自己的 domain contract 后拆(ADR 0103 B4)。"),
-                      }],
-                      "disclosure_l2": ["team://surface/{project}", "team://roster/{role}",
-                                        "team://resources/{project}/{hand}"],
-                  }):
+class TeamManager(
+        Manager, owns=[Role, Resource],
+        definition=DomainDefinition.declare(
+            "team", title="Team",
+            summary="Agent 身份、角色路由、能力绑定与 team-owned 内容件的声明域。",
+            truth_kind="declaration-yaml",
+            truth_paths=("team/core/roster.yaml", "team/core/catalog.yaml",
+                         "team/core/hands.yaml", "team/core/roles/*.md",
+                         "team/core/skills/*.md"),
+            operator_id="team-builder")):
     """OC's team declaration domain: role routing identities, the capability catalog, and
     their body sidecars.
 

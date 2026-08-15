@@ -1,32 +1,59 @@
-"""Read-only public API for Team's business truth.
+"""Stable, target-neutral public API for Team's business truth.
 
-Consumers use this module instead of importing ``team/materialize`` internals.
-During migration it delegates to the proven resolver; Wave 5 can replace that
-implementation without changing Agent Profile or Brain callers.
+Team owns business roles, skills, connector/plugin declarations and Hand
+applicability.  It does not compile or install an Agent runtime.  Agent Profile
+and Distribution consume this read-only boundary.
 """
 from __future__ import annotations
 
 import sys
 from pathlib import Path
 
+import yaml
+
 TEAM = Path(__file__).resolve().parent
 if str(TEAM) not in sys.path:
     sys.path.insert(0, str(TEAM))
-from materialize import api as _legacy  # noqa: E402
+
+import resolver  # noqa: E402
+
+CORE_ROSTER = TEAM / "core" / "roster.yaml"
+
+
+def roster(path=None) -> dict[str, object]:
+    """Return the resolved Team roster; ``path`` is only for test fixtures."""
+    return resolver.load_roster(str(path or CORE_ROSTER))
+
+
+def role_by_name(roster_data: dict[str, object], name: str) -> dict[str, object]:
+    return resolver.role_by_name(roster_data, name)
+
+
+def role_view(role_or_name, roster_data=None) -> dict[str, object]:
+    """Return one derived business-role view.
+
+    The row+roster form remains accepted while Brain callers move to the simpler
+    name form.  Both forms are pure reads of the same Team truth.
+    """
+    data = roster_data or roster()
+    role = (role_by_name(data, role_or_name)
+            if isinstance(role_or_name, str) else role_or_name)
+    return resolver.role_view(role, data)
 
 
 def role_views() -> list[dict[str, object]]:
-    roster = _legacy.roster()
-    return [_legacy.role_view(role, roster) for role in roster.get("roles") or ()]
+    data = roster()
+    return [resolver.role_view(role, data) for role in data.get("roles") or ()]
 
 
-def role_view(name: str) -> dict[str, object]:
-    roster = _legacy.roster()
-    return _legacy.role_view(_legacy.role_by_name(roster, name), roster)
+def resources_document(path=None, normalize=True) -> dict[str, object]:
+    """Return Team's resource registry document for compatibility readers."""
+    return resolver.load_resources(path, normalize)
 
 
-def resources() -> list[dict[str, object]]:
-    return list((_legacy.resolver.load_resources(normalize=True).get("resources") or ()))
+def resources(path=None, normalize=True) -> list[dict[str, object]]:
+    """Return the target-neutral business resource views."""
+    return list(resources_document(path, normalize).get("resources") or ())
 
 
 def resource(name: str) -> dict[str, object]:
@@ -36,14 +63,28 @@ def resource(name: str) -> dict[str, object]:
     raise KeyError(name)
 
 
-def hands() -> dict[str, object]:
-    """Target-neutral identity slice of the Hand registry.
+def tools_view(registry=None) -> dict[str, object]:
+    return resolver.tools_view(registry)
 
-    Adapter paths, invocation commands, credential locations and native file
-    slots belong to Distribution and are intentionally excluded.
-    """
-    out = {}
-    for name, item in (_legacy.hands().get("hands") or {}).items():
+
+def agents() -> dict[str, object]:
+    """Stable RoleRef directory used by WorkItem validation."""
+    data = roster()
+    return {
+        f"agent://{row['name']}": resolver.role_view(row, data)
+        for row in data.get("roles") or () if row.get("name")
+    }
+
+
+def hands_document() -> dict[str, object]:
+    with (TEAM / "core" / "hands.yaml").open(encoding="utf-8") as stream:
+        return yaml.safe_load(stream) or {}
+
+
+def hands() -> dict[str, object]:
+    """Return the target-neutral identity slice of the Hand registry."""
+    out: dict[str, object] = {}
+    for name, item in (hands_document().get("hands") or {}).items():
         card = item.get("card") or {}
         out[name] = {
             "status": item.get("status"),
@@ -68,5 +109,8 @@ def skill_body(name: str) -> bytes | None:
     return None
 
 
-__all__ = ["hands", "resource", "resources", "role_body", "role_view",
-           "role_views", "skill_body"]
+__all__ = [
+    "agents", "hands", "hands_document", "resource", "resources", "resources_document", "resolver",
+    "role_body", "role_by_name", "role_view", "role_views", "roster",
+    "skill_body", "tools_view",
+]

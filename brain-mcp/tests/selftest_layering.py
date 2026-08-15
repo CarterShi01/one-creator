@@ -287,7 +287,7 @@ check("Records/Approval 按 capability 子集注册",
     0 <= m_records_gate < m_records and "tools=_record_tools" in server_src)
 
 # ── 6. 命令 spec 无悬空工具引用(Phase B 起生效;命令未迁时跳过)──────────────────
-CMD = os.path.normpath(os.path.join(os.path.dirname(BRAIN), "team", "materialize", "compile", "commands"))
+CMD = os.path.normpath(os.path.join(os.path.dirname(BRAIN), "distribution", "entrypoints", "specs"))
 
 
 def _cmd_tools(fn):

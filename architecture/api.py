@@ -10,7 +10,7 @@
 if it recognises the query it answers and routes, otherwise the old path runs.
 
 Read-only with no write verbs, deliberately. To change the system, change the
-declaring source: axes in `core/axes.yaml`, citizens in `<citizen>/domain.yaml`,
+declaring source: axes in `core/axes.yaml`, citizens in DomainSurface v2,
 concepts in semantic cards, canon in design chapters. A writable whole-system
 model instantly becomes a source of truth, which makes it a mother domain.
 

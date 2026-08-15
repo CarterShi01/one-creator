@@ -79,10 +79,7 @@ FORBIDDEN_TEXT = (
     "serve/cockpit_routes.py",
     "serve/admission_routes.py",
     "team/core/resources.yaml",
-    "team/materialize/client/oc",
-    "team/materialize/serve/build_bundle.py",
-    "team/materialize/serve/bundle_server.py",
-    "team/materialize/tests/selftest_bundle.py",
+    "team/materialize/",
 )
 FORBIDDEN_CODE = re.compile(
     r"""(?:os\.path\.join|Path)\([^\n]*(["'])(gate|native|projection|serve|registry)\1"""
@@ -91,8 +88,6 @@ FORBIDDEN_CODE = re.compile(
 ALLOW = {
     Path("brain-mcp/_paths.py"),  # explicitly documents the pre-restructure hardcoded list
     Path("brain-mcp/tests/selftest_restructured_paths.py"),
-    Path("team/materialize/model/roster_resolver.py"),  # legacy fallback path for old checkouts
-    Path("team/materialize/install/install-team.sh"),  # legacy fallback path for old checkouts
     Path("team/team-ops/mcp/server.py"),  # legacy fallback path for old checkouts
     Path("team/team-ops/selftest_lifecycle.sh"),  # legacy fallback path for old checkouts
 }

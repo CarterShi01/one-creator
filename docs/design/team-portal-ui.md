@@ -38,8 +38,8 @@ last_reconciled: "2026-08-08"
 
 ```
 roster.yaml + team/core/catalog.yaml ──(gen 期跑 Python,持 selector 引擎)──▶ team/.gen/portal.json
-                                  team/materialize/compile/views/gen-portal-view.py
-                                  复用 roster_resolver.* + manifest.* + checkup.*
+                                  team/ops/views/gen_portal.py
+                                  复用 team.resolver + checkup
 team_routes.py  GET /api/team/portal  ──▶ portal.json(整包)
                 GET /api/kanban/board ──▶ 实时态(已有)
 前端 team.js 只渲染,不算绑定。
@@ -144,7 +144,8 @@ golden set task→role → 混淆矩阵 + per-role precision/recall。off-diagon
 ## 7. 实现路径(glue-only,建在现有 webui fork)
 
 - **底座不变**:vendor/hermes-webui fork(无构建 vanilla JS + cytoscape+dagre + js-yaml 已 vendored)。Team tab 的 rail/panel/切换 plumbing **已存在**(team-panel-design.md §6),本设计是**数据模型 + 视图的演进**,非新框架。
-- **数据 plumbing(关键改动)**:新增 `team/materialize/compile/views/gen-portal-view.py`(复用 roster_resolver/manifest/checkup 产 `portal.json`)+ team_routes 加 `GET /api/team/portal`。**前端零绑定逻辑**。CI 加 portal.json 重生成校验(同 roster.v1.json)。
+- **数据 plumbing**:`team/ops/views/gen_portal.py` 通过 Team 公共 resolver/checkup 生成 `portal.json`，
+  team_routes 提供 `GET /api/team/portal`。**前端零绑定逻辑**，CI 检查 portal/roster 生成漂移。
 - **真相源单向**:门户只读;改 team 仍改 repo 的 roster/resources(bindings)。
 - **代码 + commit 全英文**(社区可回流,同 kanban-graph)。
 

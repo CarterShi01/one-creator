@@ -1,113 +1,87 @@
 ---
 doc: design
-title: "团队 — team-as-code 与 Role×Hand 运行模型"
+title: "团队 — team-as-code 与 Business Role×Hand 模型"
 status: current
 canon_ref: team-abstraction
 adrs: ["0113", "0112", "0110", "0037", "0036", "0034", "0025", "0007"]
-last_reconciled: "2026-08-12"
+last_reconciled: "2026-08-15"
 ---
 
-# 团队(team-as-code)
+# 团队（team-as-code）
 
-Team 是一组 **as-code 声明、可投影到不同 Hand、可重建**的 Role 与能力绑定。`team/` 是蓝图，各 Hand 的原生 profile/subagent/config 是投影实例。坐标系的 canonical 见 [team-meta-model.md](team-meta-model.md)。
+Team 是用户积累的业务经验：Business Role、业务 Skill、逻辑资源绑定与 Hand 适用范围。它是可审查、
+可版本化的 Domain truth，不是某个平台安装目录的镜像。
 
-## 1. 三层概念
+## 1. 三个相互独立的问题
 
-| 层 | OC 概念 | 含义 |
-|---|---|---|
-| L3 | Team / Work graph | 规划、Role 协作、WorkItem/Card DAG |
-| L2 | Role / profile | 稳定身份 `agent://<role>`，包含 persona/描述/边界 |
-| L1 | skill / MCP / plugin / command / hook | Role 使用的能力与交互部件 |
+| 问题 | authority |
+|---|---|
+| 业务上“谁擅长什么、边界是什么” | Team Role/Skill/Binding |
+| Agent 看到的统一身份和要求 | Agent Profile |
+| 文件如何落进 CC/Codex/Hermes | Distribution |
 
-`profile ≠ skill/MCP`。Role 是节点，能力是挂在节点上的资源。
+System Role 不在 Team roster。Goal/Project/WorkItem/Infra/Team 等 Domain Manager 的系统操作身份由
+`OperatorSpec → Agent Profile system projector` 直接生成。
 
-## 2. Role 与 Hand 必须分开
+## 2. Role 与 Hand
 
-Role 回答“谁/做什么”，Hand 回答“用哪个 agentic runtime 执行”。每个 Role 必须显式声明:
+Role 回答“谁、做什么”；Hand 回答“在哪种 agent runtime 执行”。每个 Business Role 显式声明
+`hand` 与 `project`，Hermes/Claude Code/Codex 都走相同模型。Hermes 的 resident 生命周期不会把它
+变成 Brain 或业务单写者。
 
-```yaml
-labels:
-  hand: hermes | claude-code | codex
-  project: "*" | <slug>
-  division: <path>
-```
-
-`hand:none` 已退役。它曾同时暗示“Brain 原生”、“Hermes profile”和“无外部拉卡器”，把身份、权威和 lifecycle 混成一个值。现在:
-
-- `hand: hermes`: 真实归属 Hermes Hand。
-- `role_hand(role)`: 返回真实 Hand，Hermes Role 返回 `hermes`。
-- `external_executor(role)`: 兼容名，返回 Role 原生 Hand；Hermes/CC/Codex 都进入统一 Runner 拉卡面。
-
-## 3. Hermes 在 Team 中的精确位置
-
-Hermes 在 Team 中与 CC/Codex 平级，只是具有额外 resident lifecycle:
-
-- Gateway/外部事件长连接。
-- cron/background trigger。
-- provider-private profile/session/memory continuity。
-- 按明确 Role 启动 resident run。
-
-这些不使 Hermes 成为 Brain、业务 orchestrator、Card/DAG、OC Memory 或 Storage authority。Hermes Role 的业务写入与其他 Hand 一样只经 Brain MCP。
-
-## 4. 蓝图到实例
+## 3. 真相到安装态
 
 ```text
-team/core/roster.yaml + core/roles/<role>.md + core/catalog.yaml
-                ↓ resolver + Manifest IR
-team/.gen/profiles/<role>/ + agent cards + hand manifests
-                ↓ per-Hand adapter
-├─ Storage provider.hermes.home/profiles/<role>
-├─ Claude Code .claude/agents/<role>.md
-└─ Codex profile/AGENTS 投影
+team/core/roster.yaml + roles/*.md + catalog.yaml
+                    │ team.api public views
+                    ▼
+          AgentProfileRelease (business)
+                    │
+                    ├──────── McpClientManifest (Brain)
+                    ▼
+             Distribution packages
+       ┌────────────┼────────────┐
+       ▼            ▼            ▼
+ Claude plugin   Codex plugin   Hermes profiles
 ```
 
-- `roster.yaml`: Role、labels、能力 binding、边界的单一手写源。
-- `catalog.yaml`: skill/MCP/plugin/command/hook 能力目录。
-- `hands.yaml`: Hand descriptor 和投影 adapter 契约。
-- `.gen/`: 可重建产物，不是新 authority。
+Team 不生成 `.claude`、`.codex` 或 Provider Home 文件；也不持有 command/hook。安装态只记录在
+`~/.oc/installations/<target>/user.json`，并由 Distribution owner ledger 管理。
 
-Hermes adapter 会对所有 `hand: hermes` 的 OC Role 统一禁用原生 `kanban` toolset，确保 Card/DAG 只有 Brain Execution + Backlog 一份 authority。
+## 4. 业务角色
 
-## 5. 组织图不是指挥链
+- `team-consult`：只读咨询，不落卡。
+- `team-discuss`：主持业务议事并产 memo，不获得系统写 authority。
+- `cto` 等规划 Role：草拟 DAG，经确认后调用 Brain `team_commit`。
+- `oc-revolution`：业务层自我演进建议，落地仍走正常变更链。
 
-`division` 是分类/继承 selector，不会自动产生逐级派活。规划 Role(当前默认 CTO)将目标拆成 DAG，在创始人显式确认后调 Brain `team_commit`。Brain 创建 WorkItem/Backlog Card，再按 assignee 的 Role→Hand 归属交给执行面。
+`team-builder`、`infra-manager` 等是 System Profile，policy/skill 位于 `agent-profile/system/`，不是
+Team Business Role。
 
-CTO 是业务编排 **Role**，不是一个新的系统 authority；它不直写 Backlog/DB。`kanban-orchestrator` 仅是历史兼容 skill slug，不表示 Hermes Kanban 仍存在。
+## 5. 治理与发布
 
-## 6. 触发与 Role 正交
+修改 Team 后按以下链路：
 
-Role 只定义 who/what/where(`hand`)，不定义 when/how-often。
+```bash
+python3 team/ops/validate.py
+python3 agent-profile/ops/compile.py
+python3 agent-profile/ops/validate.py
+python3 distribution/package/build_release.py
+python3 distribution/tests/selftest_v2.py
+```
 
-- CC/Codex Role: 通常由人在 `/work` 领取。
-- Hermes Role: 由 chat/Gateway/cron/外部事件明确启动。
-- Workflow/cron: 只是 trigger source，不成为 WorkItem/Card 所有者。
+本机 Hermes 的高频管理可经 `team_apply` 调用同一条公共链；其他 Hand 运行 `oc sync`。删除/合并
+Role 时，Team 只表达业务变化，Distribution reconcile 负责精确收敛已认领安装文件。
 
-Resident 代表“无需临时启动 Provider”，不代表“扫到卡就自动跑”。旧 Hermes dispatcher/bridge 已退役。
+## 6. 不影响既有 Domain 派生关系
 
-## 7. `/team` 与治理 Role
+`TeamManager` 仍从 `domain.Manager` 派生，和 GoalManager、ProjectManager 等遵守同一 Definition/
+Operation/Resource 协议。新增 Agent Profile 没有改变 Domain kernel；它只消费 DomainSurface operator
+与 Team public business view。
 
-| 面 | Role/组件 | 边界 |
-|---|---|---|
-| 咨询 | `team-consult`(`hand: hermes`) | 读实时 roster 并推荐，不落卡 |
-| 议事 | `team-discuss`(`hand: hermes`) | 主持 panel 并产 memo，不落卡 |
-| 规划 | `cto` 或其他规划 Role | 草拟 DAG，确认后经 Brain `team_commit` |
-| 团队治理 | `team-builder`(`hand: hermes`) | 调 team-ops 工具改 as-code 并重新投影 |
-| 自我演进 | `oc-revolution`(`hand: hermes`) | 只提案，落地仍走正常变更链 |
+相关 Canon：
 
-Team MCP 只管 Team 真相与工具编排；项目进度不在它里直读 Backlog，需同时查 Brain `work_*`/`recall_board`。
-
-## 8. 验证与维护
-
-- `validate_roster.py`: schema、selector、资源引用、Role↔Hand、生成物漂移。
-- `gen-profiles.py`: 重生 Hermes/Agent Card 产物。
-- `team-ops/checkup.py`: 结构债、路由质量、使用情况。
-- `infra/infra-ops/validate.py`: Hermes 双身份与 forbidden authorities。
-
-新增 Role 时必须同时给定真实 Hand 与不做什么；新增 Hand 时只增 descriptor + adapter，不修改 Role 业务语义。
-
-## 相关
-
-- [Interaction Alignment](interaction-alignment.md)
-- [Control Plane](control-plane.md)
-- [Platform Projection](platform-projection.md)
-- [Storage Custody](storage-plane.md)
+- [Team 元模型](team-meta-model.md)
+- [Agent 接口编译架构](agent-interface-compilation.md)
+- [多 Hand 平台投影](platform-projection.md)
+- [顶层模块架构](top-level-module-architecture.md)

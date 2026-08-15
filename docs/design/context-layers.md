@@ -59,9 +59,9 @@ ContextPack 小索引 ── resources/read ── owner 正文
 
 ## 3. Disclosure 归属
 
-能力披露由 `.gen/domain-capabilities.v1.json` 与 `brain-mcp/kernel/disclosure_catalog.py` 提供域摘要、命令
-bundle、Resource templates 和 mutation metadata。内容披露由 ContextPack、SessionEnvelope 与 owner
-Resource 共同完成。
+能力披露由 `.gen/domain-surfaces.v2.json`、Brain SurfaceRegistry/McpClientManifest 和 Agent Profile
+共同提供域摘要、Resource templates、mutation metadata 与身份说明；目标命令 bundle 由 Distribution
+提供。内容披露由 ContextPack、SessionEnvelope 与 owner Resource 共同完成。
 
 不再从全局 carrier 表派生 tier、promote graph 或 read schemes。长期沉淀由目标 owner mutation 表达，
 例如 Memory append、Notebook capture、WorkItem accept；Context 只把 Sink 列进地图。

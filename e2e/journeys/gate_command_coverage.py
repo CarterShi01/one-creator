@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """gate_command_coverage.py — 闸 A:命令覆盖闸(M 轴,e2e-persona-simulation-redesign.md §2.5)。
 
-闭集从 `emit.commands_for_hand('claude-code')` **代码派生**(不是手写清单),
+闭集从 `distribution/entrypoints/specs/*.md` **代码派生**(不是手写清单),
 对照 `journeys/m*.sh` 脚本头部 `# uses: <cmd> <cmd> ...` 声明的并集,少一个就红。
 新加命令没有真手旅程覆盖 = 这道闸不过。
 
@@ -33,10 +33,11 @@ WAIVED = {
 
 
 def real_command_closet(hand="claude-code"):
-    sys.path.insert(0, os.path.join(ROOT, "team", "materialize", "compile"))
-    sys.path.insert(0, os.path.join(ROOT, "team", "materialize", "model"))
-    import emit  # noqa: E402
-    return sorted({r["name"] for r in emit.commands_for_hand(hand)})
+    if hand != "claude-code":
+        raise ValueError(f"unsupported command target: {hand}")
+    specs = os.path.join(ROOT, "distribution", "entrypoints", "specs")
+    return sorted(os.path.splitext(name)[0] for name in os.listdir(specs)
+                  if name.endswith(".md"))
 
 
 def declared_coverage():
@@ -72,7 +73,7 @@ def main(argv):
         }, ensure_ascii=False, indent=2))
         return 1 if hard_missing else 0
 
-    print(f"命令闭集(emit.commands_for_hand('claude-code')): {len(closet)} 个 —— {', '.join(closet)}")
+    print(f"命令闭集(distribution/entrypoints/specs): {len(closet)} 个 —— {', '.join(closet)}")
     print(f"M 轴真手覆盖: {len(covered & set(closet))} 个 —— {', '.join(sorted(covered & set(closet)))}")
     print()
     for name, cmds in per_file.items():

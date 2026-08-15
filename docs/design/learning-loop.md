@@ -73,8 +73,10 @@ learn_deposit → reflect_run → skill_candidate → skill_promoted → skill_a
 - **单位 = profile/角色**:项目专属能力 = **roster 里打 `project: <slug>` 标签的角色**(+ 共享的全局角色);skill/MCP 挂角色下、随它进项目。**联邦,非每项目克隆整队**;skill 内容住共享 registry(`team/core/skills/`),roster 按 slug **分配**给角色(零重复)。
 - **统一管理 + 部署(OC 全程不感知具体项目、不碰项目 repo)**:
   - 定义:`team/core/roster.yaml`(角色 + `project:` 标签)+ `team/core/roles/<role>.md`(SOUL),单一真相源。
-  - `gen-profiles` → `install-team` → Storage `provider.hermes.home/profiles/<role>` = 真 Hermes profile(**chat 可选**)。
-  - `team/materialize/compile/dispatch.sh cc --apply` **项目感知**:按活动 slug(`OC_PROJECT` 或 cwd 经 brain-mcp `slug_from_path`)部署 `{全局角色 ∪ project==活动slug 的角色}` 到**执行器** `~/.claude/agents/<role>.md`,**prune 掉别项目的角色**。远程 Codex 同套(`OC_CC_HOME` + git 契约)。
+  - Team truth → Agent Profile Business Profile → Distribution Hermes package → Provider Home native profile。
+  - Agent Profile 从 Team 公共 API 编译 Business Profile；Distribution `oc sync` 按活动 project context
+    解析 `{全局角色 ∪ project==活动slug 的角色}` 并投到目标 Hand 的原生 plugin/profile 位置，其他项目角色
+    不进入当前目标包。CC/Codex/Hermes 共用 release，差异由各自 adapter 吸收。
   - ✔ 首例:**ruthless-vc**(`project: idea-factory`,毒辣投资人)——进 idea-factory 才部署、别处自动 prune(`brain-mcp/tests/selftest_projector.py` 含此校验)。
 - **区分两类(别再混)**:**OC 团队角色**(如 ruthless-vc:可复用、跨执行器)→ 归 OC 团队、投影到执行器;**随仓走、仓主自管的 skill**(如 idea-factory 的 `run-llm-batch` build 工具)→ 才住项目 repo 的 `.claude`。
 - **不再做**:独立的"项目 scope skill/mcp"机制(原型 `oc-workspace-skills.py`/external_dirs **已删**);给 CC 另造脱离原生的管理器(违 glue-only)。

@@ -27,8 +27,8 @@ import sys
 import tempfile
 
 HERE = os.path.dirname(os.path.abspath(__file__))
-_HOOK_LIB = os.path.join(os.path.dirname(HERE), "..", "team", "materialize",
-                         "compile", "cc", "hooks", "lib")
+_HOOK_LIB = os.path.join(os.path.dirname(HERE), "..", "distribution", "lifecycle",
+                         "claude_code", "lib")
 sys.path.insert(0, os.path.abspath(_HOOK_LIB))
 
 import project_gate as G  # noqa: E402

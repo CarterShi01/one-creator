@@ -28,7 +28,9 @@ import squad_runtime as rt  # noqa: E402  hand-neutral runtime I/O, reading .oc/
 from oc_project import oc_slug, oc_dir  # noqa: E402  the anchor-driven slug criterion, shared with the other gates
 
 HOME = os.path.expanduser(os.environ.get("OC_CC_HOME", "~/.claude"))
-LIB = os.path.join(HOME, "agents-library")
+PLUGIN_ROOT = os.path.normpath(os.path.join(_HERE, "..", ".."))
+LIB = os.path.expanduser(os.environ.get("OC_CC_AGENT_LIBRARY")
+                         or os.path.join(PLUGIN_ROOT, "agents"))
 CACHE_DIR = os.path.join(HOME, ".oc-squad")
 
 

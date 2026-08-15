@@ -28,7 +28,7 @@ def main():
     print(f"gate: 跑原生路由评测 {os.path.basename(PROBE)}(floor={FLOOR:.0%})…")
     r = subprocess.run([sys.executable, SCORER, PROBE], cwd=HERE)
     if r.returncode != 0:
-        sys.exit("❌ score_native 没跑通(多半是 proxy 不可达或 .gen/profiles 没生成)——先 install-team + 起 proxy。")
+        sys.exit("❌ score_native 没跑通(多半是 proxy 不可达或 Agent Profile release 未编译)——先跑 agent-profile compile + 起 proxy。")
     res = json.load(open(RESULT)) or {}
     acc = res.get("acc_mean", res.get("acc", 0.0))   # acc_mean is the current schema; acc is the older key
     status = "✅ PASS" if acc >= FLOOR else "❌ FAIL"

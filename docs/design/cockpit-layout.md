@@ -94,7 +94,7 @@ payload 里是 agent 的真实输出,在这里裁等于替用户决定他能看�
 |---|---|---|
 | `brain-surface.gen.ts` | panel 的爆炸半径 | brain 的 `PANEL_SURFACE`(56 个工具) |
 | `board-actions.gen.ts` | 看板放行动作的成员 | `persona.py::BOARD_WRITES`(7 件) |
-| **`mutation-approvals.gen.ts`** ★ | 需要 durable approval 三元组的 mutation tool 闭集 | `.gen/domain-capabilities.v1.json::indexes.mutations_by_name[*].approval` |
+| **`mutation-approvals.gen.ts`** ★ | 需要 durable approval 三元组的 mutation tool 闭集 | Brain SurfaceRegistry mutation approval metadata |
 
 生成器是 `tools/gen-cockpit-artifacts.py`,构建期 `--check` 比对,漂了就红。
 

@@ -28,9 +28,9 @@ cd ~/workspace/one-creator && bash tools/release-cockpit.sh
 | `panel/resources/semantic/`(系统说明书运输副本/页面语义) | 北京机 | `docker compose up -d --build panel`(Panel 启动重验 core hash) |
 | 前后端都改了 | 北京机 | `bash release-remote.sh` |
 | `docker-compose.yml` / `.env.example` | 北京机 | `bash release-remote.sh`,**并对照新 `.env.example` 补 `.env`** |
-| one-creator 的 `brain-mcp/` 路由、`dumper/` | 核心机 | `git pull && docker compose up -d brain-mcp brain-mcp-orchestrator brain-mcp-cockpit-bot` |
+| one-creator 的 `brain-mcp/` 路由、`dumper/` | 核心机 | `git pull && docker compose up -d --force-recreate --no-deps brain-mcp-orchestrator brain-mcp-cockpit-bot` |
 | one-creator 的 `brain-mcp/app/semantic/cards/` | 开发机→北京机 | 开发机先构建 core export，同步为 `panel/resources/semantic/core.v1.json`，两仓分别提交；运行时不从核心机拉静态语义 |
-| one-creator 的 Team 制品 | 核心机 | 上面那条 + `python3 distribution/bundle/build_bundle.py && ls -la team/.gen/bundles/` |
+| one-creator 的 Agent 接口制品 | 核心机 | `bash tools/verification/agent-interface-gate.sh offline && ls -la distribution/.gen/releases/` |
 | one-creator 的 compose 挂载 | 核心机 | `python3 brain-mcp/tests/selftest_mounts.py` 必须 `0 败`,再 `docker compose up -d ...` |
 
 > ⚠️ **两台机都要动时,先核心机、后北京机。** 网关每次请求都向大脑要 `GET /admission` 拿准入清单;
@@ -68,9 +68,9 @@ ACL 从默认全通改成显式白名单**可能切断现有的手**。存下来
 
 ```bash
 cd ~/one-creator && git pull && \
-  docker compose up -d brain-mcp brain-mcp-orchestrator brain-mcp-cockpit-bot && \
-  python3 distribution/bundle/build_bundle.py && \
-  ls -la team/.gen/bundles/ && \
+  bash tools/verification/agent-interface-gate.sh offline && \
+  docker compose up -d --force-recreate --no-deps brain-mcp-orchestrator brain-mcp-cockpit-bot && \
+  ls -la distribution/.gen/releases/ && \
   python3 brain-mcp/app/http/cockpit_routes.py && \
   python3 brain-mcp/app/http/admission_routes.py && \
   python3 brain-mcp/kernel/boundary/audit.py && \
@@ -86,13 +86,9 @@ cd ~/one-creator && git pull && \
 > 实测过的现象(2026-07-27 核心机 R2):代码已拉到最新,但 `:8932/cockpit/health`
 > 还是 `Not Found`、`/admission` 还是 404,因为跑的是旧进程。
 
-> ⚠️ **`build_bundle.py` 这一步不能省,而且要亲眼看 `ls` 的输出。**
-> `team/.gen/bundles/` 在 `.gitignore` 里(第 50 行)—— **产物不入库,`git pull` 拉不来**。
-> 不生成的话 `/bundle/<hand>` 一直是 404,接入页第 2 步的 `oc join` 直接死在拉装备。
->
-> 更坑的是 `install-team.sh` 里这一步是 `|| echo "⚠️ …(非致命)"` —— **失败只打一行警告**,
-> 于是"看起来一切正常",直到第一个人 `oc join` 才炋。所以这里显式跑一次并 `ls` 确认。
-> 应该看到 `cc.tar.gz` / `codex.tar.gz` 以及各自的 `.manifest.json`。
+> ⚠️ **统一离线门不能省。** 它会验证 DomainSurface、Brain manifest、Agent Profile、
+> Distribution release、Team 生命周期和依赖方向，并以非零退出阻断发布。发布目录应包含
+> `claude-code` / `codex` / `hermes` 三份 tar 与 manifest；这些包均为 repo-less v2 制品。
 
 ### 核心机探活—— 用**实际绑定地址**,不是 127.0.0.1
 
@@ -225,7 +221,7 @@ curl -s -H "Authorization: Bearer $TOK" $B/oc |
 curl -s -H "Authorization: Bearer $TOK" $B/oc |
   grep -cE '(_src=|local stamped=).*mcp\.enjoyapier\.cloud'                             # → 2
 
-# ③ 装备可拉(404 = build_bundle 没跑,不是鉴权问题!)
+# ③ 装备可拉(404 = Distribution release 未发布,不是鉴权问题!)
 curl -s -o /dev/null -w '%{http_code}\n' -H "Authorization: Bearer $TOK" $B/bundle/cc   # → 200
 
 # ④ 无凭据一律挡住,且准入清单不外泄
@@ -498,7 +494,7 @@ OC_LOGIN_BYPASS=1         # 面板:登录全关
 | Gateway `/health` 200 但 `/cockpit/*` 全 503 | `public-gw → :8932` ACL 或 `OC_BRAIN_URL` 错 |
 | Panel 可读但 BotRun 502 | `cockpit-panel → :8933` ACL、`OC_PANEL_BRAIN_URL` 或 cockpit-bot 服务错 |
 | 全部 401 | 大脑 `GET /admission` 取不到(看网关日志),或 token 已被 `admission.py revoke`。这是正确的 fail-closed,不要用 DEV_OPEN "绕过去" |
-| `/bundle/<hand>` 返回 **404** | **不是鉴权问题**。核心机没跑 `build_bundle.py` —— `team/.gen/bundles/` 不入库,`git pull` 拉不来。回核心机跑一次并 `ls` 确认 |
+| `/bundle/<hand>` 返回 **404** | **不是鉴权问题**。核心机的 `distribution/.gen/releases/` 缺少对应 v2 release，回核心机运行统一 offline gate 并检查发布目录 |
 | `/cockpit/*` 与 `/admission` 404,但 `/bundle/*` 却 200 | **跑的是旧进程**。`:8932` 是 `brain-mcp-orchestrator`,只 `restart brain-mcp`(那是 `:8930`)没用。这种"一半好一半坏"最容易误判成路由配错 |
 | 核心机本机 `curl 127.0.0.1:8932` 连不上 | compose 绑的是 `${OC_TS_IP}:8932`,**不监听 127.0.0.1**。用 `tailscale ip -4` 拿到的地址探活 |
 | `oc` 装上了但连不到脑 | 烙印错了。核心机没配 `OC_GATEWAY_PUBLIC_URL` → 烙的是 tailnet 地址。改完**要重新 `curl .../oc | sh` 装一次**,旧脚本里的地址不会自己更新 |

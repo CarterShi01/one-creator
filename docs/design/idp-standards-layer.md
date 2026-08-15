@@ -159,7 +159,7 @@ architect(解的真相 owner) ── skill: write-adr(已有) · write-design-do
 **PRD 形态(待决点)已定:一 PRD 一文件** `docs/product/P-NNNN-slug.md`(与 ADR 对称、prd_ref 可精确引、合 deanpeters"一初始计划一文档")。
 5. ✅ `idp-standards/records/schema/product-doc.schema.json`(`id(P-NNNN)/title/status/date` 必填 + `need`/`outcome` 一句话核心 + personas/metrics/adrs 反向 provenance)+ 模板 `product-doc.md`(deanpeters 8 段);`install-records.sh` 装 schema+模板,**present 时才校验**(不预铺空目录,同 research);修了 seed-drop 启发式(排除 *template*)。
 6. ✅ `adr.schema.json` 加 `prd_ref`(`^P-[0-9]{4}$` 数组);validator 加**形检**:`prd_ref` 必须指向存在的产品记录 id(不校验语义);product 记录走 schema 校验 + `adrs` 反向 provenance。
-7. ✅ skill:`team/core/skills/write-prd.md`(PM,**蓝本 = deanpeters `prd-development` 8 阶段**)+ `team/core/skills/write-design-doc.md`(architect);均"提交前自跑 validator"。roster:pm 加 `skill: write-prd`(produces 记录标准 PRD,与官方 `cc-plugin: knowledge-work/product-management` 广义 PM 工具箱**互补并存**);architect + `skill: write-design-doc`;pm.md/architect.md charter 补"产品根拥有/ADR 必带 prd_ref"。gen-profiles 重生成 + `validate_roster` PASS。
+7. ✅ skill:`team/core/skills/write-prd.md`(PM,**蓝本 = deanpeters `prd-development` 8 阶段**)+ `team/core/skills/write-design-doc.md`(architect);均"提交前自跑 validator"。roster:pm 加 `skill: write-prd`(produces 记录标准 PRD,与官方 `cc-plugin: knowledge-work/product-management` 广义 PM 工具箱**互补并存**);architect + `skill: write-design-doc`;pm.md/architect.md charter 补"产品根拥有/ADR 必带 prd_ref"。Team 校验通过后重编 Agent Profile release。
 8. ✅ 测试:7/7 端到端(基线/合规PRD/prd_ref正例/prd_ref反例/非法id/多余字段/Phase1门降级回归)全过;OC 自身 43/43 green;install 端到端通。
 8. PM 角色补 PRD-ownership charter(`team/roles/…`),architect charter 加"ADR 必引 prd_ref"。
 

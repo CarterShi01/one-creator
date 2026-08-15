@@ -38,15 +38,22 @@ if want S4_PROMOTE_ISOLATED; then
   rm -rf "$T"
 fi
 
-# ── S4_PROPAGATE:传播机制(install-team 干跑级验证:读现有 profile 里已有 skill 均来自资源中心)──
+# ── S4_PROPAGATE:AgentProfile Release 中 skill requirement/content 引用闭合──
 if want S4_PROPAGATE; then
-  # 抽查:profiles/*/skills 里的任一 skill 在 resources.yaml 都有登记(声明↔物化一致,传播机制在职)
-  sample="$(ls "$REPO/hermes-home/profiles/dev/skills" 2>/dev/null | head -3 | tr '\n' ' ')"
-  miss=0
-  for s in $sample; do grep -q "name: $s" "$REPO/team/core/resources.yaml" 2>/dev/null || miss=$((miss+1)); done
-  if [ -n "$sample" ] && [ "$miss" -le 1 ]; then
-    rec S4_PROPAGATE pass "profile 物化与资源中心对齐(抽查 dev:$sample,miss=$miss)—— 传播链在职"
-  else rec S4_PROPAGATE fail "抽查失配:sample=[$sample] miss=$miss"; fi
+  out="$(cd "$REPO" && python3 - <<'PY'
+import json
+c=json.load(open("agent-profile/.gen/release/catalog.json",encoding="utf-8"))
+contents={x["ref"] for x in c["contents"]}; missing=[]; count=0
+for p in c["profiles"]:
+  for r in p["requirements"]["skills"]:
+    if r.get("content_ref"):
+      count+=1
+      if r["content_ref"] not in contents: missing.append((p["ref"],r["ref"]))
+print("OK count=%d"%count if count and not missing else "FAIL "+repr(missing[:5]))
+PY
+)"
+  if grep -q '^OK' <<<"$out"; then rec S4_PROPAGATE pass "skill requirement → release content 全闭合($out)"
+  else rec S4_PROPAGATE fail "$out"; fi
 fi
 
 echo "== s4 done → $OUT =="

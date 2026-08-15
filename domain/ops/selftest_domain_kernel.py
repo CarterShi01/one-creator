@@ -82,8 +82,10 @@ def main():
 
     # ── 6. Every Manager must declare profile and domain ─────────────────
     for mname, mcls in manager_registry().items():
-        chk("%s 声明了 profile" % mname, bool(mcls.__profile__))
         chk("%s 声明了 domain" % mname, bool(mcls.__domain__))
+        chk("%s 持有 typed DomainDefinition" % mname, bool(mcls.__definition__))
+        chk("%s 声明了 system operator" % mname,
+            bool(mcls.__definition__.operator))
         chk("%s 有 summary(L0 那一行)" % mname, bool(mcls.summary()))
 
     # ── 7. Every public method needs a docstring: the L1/L2 copy source ──

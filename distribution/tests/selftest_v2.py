@@ -1,7 +1,9 @@
 #!/usr/bin/env python3
 """Distribution v2 resolver/package/transaction contract tests."""
-import hashlib,json,subprocess,sys,tarfile,tempfile
+import hashlib,json,shutil,subprocess,sys,tarfile,tempfile
 from pathlib import Path
+
+import yaml
 
 DIST=Path(__file__).resolve().parents[1];REPO=DIST.parent
 for p in (DIST,DIST/"model",DIST/"resolve",DIST/"render",DIST/"apply",DIST/"package"):
@@ -13,6 +15,20 @@ from build_release import build
 
 def chk(label,cond,detail=None):
     print(("  ✓ " if cond else "  ✗ ")+label+("" if cond else f" | {detail!r}"));assert cond
+
+def run_applier(unpack,root,state,*args,ok=True):
+    done=subprocess.run([sys.executable,str(unpack/"apply.py"),"--root",str(root),
+                         "--state",str(state),*args],capture_output=True,text=True)
+    if ok and done.returncode:
+        raise AssertionError((done.stdout+done.stderr)[-1000:])
+    if not ok and not done.returncode:
+        raise AssertionError("applier failure expected")
+    return done
+
+def unpack(archive,destination):
+    destination.mkdir()
+    with tarfile.open(archive) as bundle:
+        bundle.extractall(destination,filter="data")
 
 def main():
     release=REPO/"agent-profile"/".gen"/"release";manifest=REPO/".gen"/"mcp-client-manifest.v1.json"
@@ -36,12 +52,71 @@ def main():
         try: apply(plan,rollback,base/"rollback.json",fail_after=2)
         except RuntimeError: chk("failure rolls back",not any(p.is_file() for p in rollback.rglob("*")))
         else: raise AssertionError("failure injection ignored")
+        # A mismatched Brain/Profile view must fail before rendering.
+        bad_manifest=base/"bad-manifest.json";bad=json.loads(manifest.read_text())
+        bad["domain_surface_digest"]="sha256:"+"0"*64
+        bad_manifest.write_text(json.dumps(bad))
+        try: resolve(release,bad_manifest,"claude-code")
+        except ValueError: chk("cross-release mismatch is rejected",True)
+        else: raise AssertionError("cross-release mismatch accepted")
+
         out=base/"packages";a=build("claude-code",out,release,manifest);first=(out/"claude-code.tar.gz").read_bytes();build("claude-code",out,release,manifest)
         chk("package is deterministic",first==(out/"claude-code.tar.gz").read_bytes())
-        unpack=base/"unpack";unpack.mkdir();tarfile.open(out/"claude-code.tar.gz").extractall(unpack)
+        cc_unpack=base/"unpack";unpack(out/"claude-code.tar.gz",cc_unpack)
         repo_less=base/"repo-less";repo_less.mkdir();state=base/"repo-less.json"
-        subprocess.run([sys.executable,str(unpack/"apply.py"),"--root",str(repo_less),"--state",str(state)],check=True,capture_output=True)
-        chk("repo-less package applies",state.is_file() and not (unpack/"team").exists())
-        text=(unpack/"package.json").read_text();chk("package has no upstream source paths",all(x not in text for x in ("team/core","team/materialize","domain/","brain-mcp/")))
+        run_applier(cc_unpack,repo_less,state)
+        chk("repo-less package applies",state.is_file() and not (cc_unpack/"team").exists())
+        text=(cc_unpack/"package.json").read_text();chk("package has no upstream source paths",all(x not in text for x in ("team/core","team/materialize","domain/","brain-mcp/")))
+
+        # The package applier is truly two phase: native failure can restore the
+        # exact pre-install tree before an InstalledState is committed.
+        phase_root=base/"two-phase";phase_root.mkdir();phase_state=base/"two-phase.json"
+        prepared=run_applier(cc_unpack,phase_root,phase_state,"--phase","prepare").stdout.strip()
+        chk("two-phase prepare is durable",prepared=="prepared" and not phase_state.exists()
+            and phase_state.with_name(phase_state.name+".pending.json").is_file())
+        run_applier(cc_unpack,phase_root,phase_state,"--phase","rollback")
+        chk("native failure rollback restores empty tree",not any(p.is_file() for p in phase_root.rglob("*"))
+            and not phase_state.exists())
+
+        # Payload tampering fails before target mutation.
+        tampered=base/"tampered";shutil.copytree(cc_unpack,tampered)
+        record=json.loads((tampered/"package.json").read_text())["files"][0]
+        (tampered/"payload"/record["path"]).write_bytes(b"tampered")
+        tamper_root=base/"tamper-root";tamper_root.mkdir()
+        run_applier(tampered,tamper_root,base/"tamper.json",ok=False)
+        chk("payload tamper leaves target untouched",not any(p.is_file() for p in tamper_root.rglob("*")))
+
+        # Upgrade removes only files named by the previous ledger.
+        upgrade=base/"upgrade";shutil.copytree(cc_unpack,upgrade)
+        package_path=upgrade/"package.json";doc=json.loads(package_path.read_text())
+        removed=doc["files"].pop();(upgrade/"payload"/removed["path"]).unlink()
+        doc["release_digest"]="sha256:"+hashlib.sha256(b"upgrade").hexdigest()
+        package_path.write_text(json.dumps(doc,ensure_ascii=False,indent=2,sort_keys=True)+"\n")
+        (repo_less/"user-owned.txt").write_text("keep\n")
+        run_applier(upgrade,repo_less,state)
+        chk("upgrade prunes stale owned file only",not (repo_less/removed["path"]).exists()
+            and (repo_less/"user-owned.txt").read_text()=="keep\n")
+
+        # Hermes' adapter preserves Provider user state and merges only declared
+        # config keys. It shares the same no-op and rollback semantics.
+        build("hermes",out,release,manifest);hermes_unpack=base/"hermes-unpack"
+        unpack(out/"hermes.tar.gz",hermes_unpack)
+        hermes_root=base/"hermes-home";profile=hermes_root/"profiles"/"infra-manager"
+        profile.mkdir(parents=True);(profile/"config.yaml").write_text(
+            "provider: preserved\ncustom:\n  local: true\n")
+        (profile/"local.txt").write_text("user-owned\n")
+        hermes_state=base/"hermes-state.json"
+        first=run_applier(hermes_unpack,hermes_root,hermes_state,"--native-mode","skip","--adopt").stdout.strip()
+        config=yaml.safe_load((profile/"config.yaml").read_text())
+        chk("Hermes apply preserves config and local state",first=="applied"
+            and config["provider"]=="preserved" and config["custom"]["local"] is True
+            and (profile/"local.txt").read_text()=="user-owned\n")
+        chk("Hermes package no-op",run_applier(hermes_unpack,hermes_root,hermes_state,
+            "--native-mode","skip","--adopt").stdout.strip()=="noop")
+        before=(profile/"SOUL.md").read_bytes();failed_state=base/"hermes-failed.json"
+        run_applier(hermes_unpack,hermes_root,failed_state,"--native-mode","skip",
+                    "--adopt","--fail-after","3",ok=False)
+        chk("Hermes failure rolls back exactly",(profile/"SOUL.md").read_bytes()==before
+            and not failed_state.with_name(failed_state.name+".pending.json").exists())
     print("Distribution v2 selftest: all green")
 if __name__=="__main__":main()

@@ -30,8 +30,9 @@ llm_available() {
   fi
   command -v claude >/dev/null 2>&1 || { echo "✗ 没有 claude CLI"; return 1; }
   [ -f "$HOME/.claude/.credentials.json" ] || { echo "✗ claude 未登录(订阅登录态不在)"; return 1; }
-  if [ ! -f "$root/team/.cc-allow-headless" ]; then
-    echo "✗ headless 闸是 OFF(创始人控制的预算闸)。开:bash team/materialize/compile/cc/cc.sh on"
+  local budget_gate="${OC_E2E_HEADLESS_GATE:-$HOME/.oc/allow-headless-e2e}"
+  if [ ! -f "$budget_gate" ]; then
+    echo "✗ headless E2E 预算闸是 OFF:$budget_gate"
     echo "  —— 这一层**不会自己打开它**,打开是人的显式动作。"
     return 1
   fi
@@ -39,9 +40,10 @@ llm_available() {
   #   没有这两个检查,旅程会跑出「成本 $0、序列为空、几条断言莫名其妙红」的结果,
   #   而真相是模型根本没拿到命令、也连不上脑。**看起来像功能坏了,其实是环境没装。**
   #   两者的处置完全不同,所以必须分开报。
-  if [ ! -f "$HOME/.claude/commands/do.md" ] && [ ! -f "$HOME/.claude/commands/next.md" ]; then
-    echo "✗ 这台机器没有装 OC 命令面(~/.claude/commands/do.md 不在)——它不是一只手。"
-    echo "  装:bash team/materialize/compile/dispatch.sh cc --apply"
+  local plugin_root="${OC_CC_PLUGIN_ROOT:-$HOME/.claude/plugins/one-creator}"
+  if [ ! -f "$plugin_root/commands/do.md" ] && [ ! -f "$plugin_root/commands/next.md" ]; then
+    echo "✗ 这台机器没有装 OC plugin 命令面($plugin_root/commands/do.md 不在)。"
+    echo "  装:oc sync"
     return 1
   fi
   if ! claude mcp list 2>/dev/null | grep -q brain-mcp; then

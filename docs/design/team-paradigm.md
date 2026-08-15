@@ -2,7 +2,7 @@
 doc: design
 title: "team 精简范式 — 正交轴 · 资源(标准件/个性化) · 物化↔反向投射 · labels/axes/kind 三轴系"
 canon_ref: team-abstraction
-status: current
+status: superseded
 adrs: ["0113", "0112", "0110", "0024", "0034", "0036", "0038", "0039", "0044", "0021", "0009", "0011", "0045", "0046", "0052"]
 last_reconciled: "2026-08-12"
 ---
@@ -10,6 +10,10 @@ last_reconciled: "2026-08-12"
 > 📌 **命名换算(ADR 0099,2026-08-08)**:本章旧称的统一资源注册表 `resources.yaml` 已从 team 搬出、升级为**全局能力目录** `team/core/catalog.yaml`(122 条);schema 同步为 `team/core/catalog.schema.json`。语义一字未改 —— Team 从此只留 role/profile/binding。
 
 # team 精简范式
+
+> **历史文档，已由纯 Business Team + Agent Profile + Distribution v2 架构取代。** 当前 Team
+> 范式见 [`team-meta-model.md`](team-meta-model.md)、[`team-core-protocol.md`](team-core-protocol.md)
+> 与 [`team-layout.md`](team-layout.md)。下文的 command/hook kind 与 `team/materialize` 只记录历史。
 
 > **本章状态:范式 + 现状校验 + 决议清单。** 三类内容分别标注:
 > **【现状·已验真】** = 读码/实地核实(带 `file:line` 或证据);**【决议】** = 本轮拍定、待落地;**【待办/提议】** = 方向已定、实现未做。

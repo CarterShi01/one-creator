@@ -4,7 +4,7 @@
     "brain_tools": 125,
     "cockpit_nav_keys": 16,
     "commands": 10,
-    "current_design": 71,
+    "current_design": 68,
     "panel_routes": 18,
     "semantic_cards": 25
   },
@@ -174,7 +174,6 @@
       "brain-home.md",
       "brain-mcp-architecture.md",
       "capability-map.md",
-      "capability-materialization.md",
       "card-sources.md",
       "citizen-object-model.md",
       "cockpit-bot.md",
@@ -195,7 +194,6 @@
       "domain-resource-protocol.md",
       "execution-model.md",
       "external-layout.md",
-      "flat-artifact-kinds.md",
       "founder-ambient.md",
       "goal-attention-layer.md",
       "hand-oc-contact-surface.md",
@@ -229,7 +227,6 @@
       "team-core-protocol.md",
       "team-layout.md",
       "team-meta-model.md",
-      "team-paradigm.md",
       "team-portal-ui.md",
       "team-roster.md",
       "team-suggestions.md",
@@ -315,5 +312,5 @@
     ]
   },
   "schema_version": 1,
-  "source_revision": "sha256:0287f16827e812326936cb89b96747e8064e93392f7ce25c2e24a152ac71bdba"
+  "source_revision": "sha256:a0b4703e47dc78d3d7c6efd9702ad77392079d8c9087eb1ff61dbf8fe6e59198"
 }

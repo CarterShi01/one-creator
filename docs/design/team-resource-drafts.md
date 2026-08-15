@@ -41,13 +41,15 @@ Team 不是只有 skill。draft 必须覆盖下列层级。
 
 | 层级 | 资源对象 | 真相源 | 典型变更 | 审批重点 |
 |---|---|---|---|---|
-| L0 资源注册 | `skill` / `mcp` / `cc-plugin` / `command` / `hook` | `team/core/catalog.yaml` | 新增、改描述、改 labels、下线 | 是否该成为团队能力;scope 是否过宽;kind payload 是否安全 |
-| L1 资源本体 | 自建 skill、命令 spec、hook 脚本 | `team/core/skills/*.md`、`team/core/commands/*.md`、`team/materialize/compile/*/hooks/*` | 新增/改正文 | 触发条件、边界、是否泄漏实现细节、是否可移植 |
+| L0 资源注册 | `skill` / `mcp` / `cc-plugin` | `team/core/catalog.yaml` | 新增、改描述、改 labels、下线 | 是否该成为业务经验;scope 是否过宽;kind payload 是否安全 |
+| L1 资源本体 | 自建 skill | `team/core/skills/*.md` | 新增/改正文 | 触发条件、边界、是否泄漏实现细节、是否可移植 |
 | L2 角色声明 | role metadata | `team/core/roster.yaml` | 新增角色、改 description/model/labels、下线角色 | 路由边界是否清楚;是否与既有角色重叠 |
 | L3 角色人格 | role SOUL | `team/core/roles/<role>.md` | 新增/改角色身份文件 | 是否与 roster description 同源;是否引入越权行为 |
 | L4 绑定关系 | `role.bind` / `roster.bindings` | `team/core/roster.yaml` | 给角色或 selector 绑定/移除资源 | 影响范围;是否需要 allow-list;是否污染错误 hand/project |
 | L5 外部来源 | reference/source/provenance | `team/reference/*`、`metadata.provenance` | 引入外部 skill/plugin/mcp 来源 | 许可、安全、维护性、是否只是学习源而非运行件 |
-| L6 派生视图 | portal/roster/profile/agent-card | `team/.gen/*` | 由编译器生成 | 不手写;只用于 review diff 和影响面 |
+| L6 派生视图 | portal/roster | `team/.gen/*` | 由 Team ops 生成 | 不手写;只用于 review diff 和影响面 |
+
+Command、hook 或 target lifecycle 的变更属于 Distribution，不伪装成 Team Resource draft。
 
 注意:
 

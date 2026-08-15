@@ -37,8 +37,8 @@ ADR 0095 补齐编译列。
 
 `/team`、`/work` 曾按"暴露的是系统内部分类(队伍/活、new/plan/items/enable)而非用户动作"
 被退役,**2026-08-08(commit `45b7b11d`)又恢复为显式域命令** —— 它们与 `/project`、`/ocgoal`
-一起,是四条登记在 Domain Manifest `commands[]` 里的**域前门**
-(`.gen/domain-capabilities.v1.json` 的 `commands_by_name` = `ocgoal` · `project` · `team` · `work`)。
+一起构成四条**域前门**。当前命令真相统一位于 `distribution/entrypoints/specs/`；DomainSurface 只声明
+领域 operation 与 operator，不携带厂商命令文件或 slash 格式。
 
 **恢复不推翻封顶法则,是把两类命令分开了:**
 
@@ -47,7 +47,7 @@ ADR 0095 补齐编译列。
 | 是什么 | **人机默认入口** —— 按方向×算子编译上下文 | 用户**明确要按某个域操作**时的显式入口 |
 | 谁 | `/ask` `/do` `/result` `/next` | `/team` `/work` `/project` `/ocgoal` |
 | 默认吗 | ✅ 用户说"做 X"一律走 `/do` 的预演流程 | ❌ 只在用户点名该域时用 |
-| 登记在 | 命令面本身 | 各域 `domain.yaml` 的 `commands[]` |
+| 登记在 | `distribution/entrypoints/specs/` | `distribution/entrypoints/specs/`，并引用对应 Domain operation |
 
 `/work` 自己的头注写着这条纪律:「`/do` / `/next` 仍是默认人机入口;若用户只是说"做 X",
 转入 `/do` 的预演流程」。**封顶法则守的是"命令要对应人的真实动作",不是命令的个数** ——

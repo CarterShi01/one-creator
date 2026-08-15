@@ -1,10 +1,9 @@
 """`Manager`: the operation surface of a first-class citizen.
 
-One class, two identities: the domain's outward method surface, which
-`brain-mcp/kernel/boundary/citizen_reflect.py` reflects into an MCP surface; and
-the domain's profile definition, which `roster.yaml` and `profile_ask`'s
-whitelist are projections of. The second identity is why there is no second copy
-to drift.
+One class carries the Domain's typed definition and outward method surface.
+DomainSurface compilation reflects it once; Brain binds the machine surface and
+Agent Profile compiles the operator identity independently from that shared release.
+No Team Role or runtime Hand configuration lives here.
 
 Method kinds are a closed set — do not add a fourth:
 
@@ -265,45 +264,18 @@ def compile(*, gate=None, status="implemented"):             # noqa: A001
 
 class Manager:
     __owns__ = ()
-    __profile__ = None
     __domain__ = None
-    __manifest__ = {}
     __context_protocol__ = None
     __definition__ = None
 
-    def __init_subclass__(cls, *, owns=(), profile=None, domain=None, context=None,
-                          manifest=None, definition=None, **kw):
-        """`manifest=` carries only what the class cannot state about itself.
-
-        Nearly every manifest field comes from reflection (mutations ← `@write`,
-        resources ← `@read`, refs ← owned citizens, manager ← this class). These
-        are not properties of the class and must be declared:
-
-            title / summary        —— human-facing domain name and one-liner. Not
-                                       the docstring's first line, which is the L0
-                                       signpost for an *agent*: different audience
-            truth_kind             —— storage medium semantics
-            providers/api_bindings —— brain-mcp-side landing paths (runtime, which
-                                       the class must not know)
-            hand / skills / tasks  —— the profile's governance attributes
-            commands               —— commands are team artifacts; a domain only
-                                       registers which one it references
-
-        Criterion: anything derivable from methods and fields never goes here. The
-        longer this dict, the more the class still fails to express.
-        """
+    def __init_subclass__(cls, *, owns=(), context=None, definition=None, **kw):
+        """Register one Domain operation surface from typed source metadata."""
         super().__init_subclass__(**kw)
         cls.__owns__ = tuple(owns)
-        cls.__profile__ = profile
-        cls.__domain__ = domain or cls.__name__.replace("Manager", "").lower()
-        cls.__manifest__ = dict(manifest or {})
-        if definition is not None:
-            from .definition import DomainDefinition
-            if not isinstance(definition, DomainDefinition):
-                raise TypeError("definition 必须是 DomainDefinition")
-            declared_domain = definition.ref.parts[0]
-            if declared_domain != cls.__domain__:
-                raise TypeError("definition.ref 与 Manager domain 不一致")
+        from .definition import DomainDefinition
+        if not isinstance(definition, DomainDefinition):
+            raise TypeError("Manager 必须声明 DomainDefinition")
+        cls.__domain__ = definition.ref.parts[0]
         cls.__definition__ = definition
         if context is not None:
             from .context import validate_protocol

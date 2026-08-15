@@ -57,7 +57,7 @@ version: 0.1.0
 gateway active profile 设为本 profile:
 
 ```bash
-# 1. 物化 profile（gen-profiles / install-team → Storage `provider.hermes.home/profiles/info-interaction-officer/`）
+# 1. 发布 profile（Agent Profile → Distribution Hermes adapter → Provider Home `profiles/info-interaction-officer/`）
 # 2. 设为 active(会改变 Gateway 的默认外部事件 Role；其他显式 profile run 不受影响)
 docker exec oc-hermes-agent sh -c 'cd /opt/hermes && hermes profile use info-interaction-officer'
 docker restart oc-hermes-agent

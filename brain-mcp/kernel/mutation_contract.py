@@ -26,18 +26,10 @@ _APPROVAL = ContextVar("oc_mutation_approval", default=None)
 
 
 def get(name, catalog=None):
-    catalog = catalog or disclosure_catalog.load()
-    item = ((catalog.get("indexes") or {}).get("mutations_by_name") or {}).get(name)
+    item = disclosure_catalog.mutations(catalog).get(name)
     if not item:
         return None
-    domain_name = item.get("domain")
-    domain = next((d for d in catalog.get("domains") or []
-                   if d.get("domain") == domain_name), None)
-    if not domain:
-        return None
-    mutation = next((m for m in domain.get("mutations") or []
-                     if m.get("name") == name), None)
-    return {**mutation, "domain": domain_name} if mutation else None
+    return {**item, "validate_after": list(item.get("validators") or [])}
 
 
 def require(name, catalog=None):

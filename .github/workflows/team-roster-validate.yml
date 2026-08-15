@@ -1,20 +1,21 @@
-# team roster v2 as-code 一致性闸(ADR 0034 Phase 4)——"声明↔现实一致即编译失败"。
-# 改 roster / schema / 生成器 / 资源注册表时跑。漂移即红:
-#   schema · selector 键合法 · 资源无悬空 · card↔string 同源 · selector↔profile(.gen)· handoff↔hand · A2A 必填。
-name: team-roster-validate
+# Domain → Brain/Profile → Distribution compilation and Team truth gate.
+name: agent-interface-validate
 on:
   pull_request:
     paths: &paths
-      - "team/core/roster.yaml"
-      - "team/core/catalog.yaml"
+      - "domain/**"
+      - "*/manager.py"
       - "team/core/**"
-      - "team/materialize/**"
+      - "team/ops/**"
       - "team/team-ops/**"
-      - "team/reference/sources.yaml"        # 4e provenance FK 真相源(review #6:validator 读它,改它须触发)
-      - "team/reference/sources.schema.json"
+      - "agent-profile/**"
+      - "brain-mcp/kernel/**"
+      - "brain-mcp/ops/**"
+      - "distribution/**"
+      - "runner/**"
+      - ".gen/domain-surfaces.v2.json"
+      - ".gen/mcp-client-manifest.v1.json"
       - "docs/design/**"
-      - "team/README.md"
-      - "team/docs/HANDS.md"
   push:
     paths: *paths
 jobs:
@@ -23,45 +24,34 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
-        with: { python-version: "3.x" }
-      - run: pip install pyyaml jsonschema
-      - name: substrate selftest(roster_resolver:selector/render/资源对称)
-        run: python3 team/materialize/model/roster_resolver.py --selftest
-      - name: Manifest IR selftest(两线汇流 + schema)
-        run: python3 team/materialize/model/manifest.py --selftest
-      - name: projector selftest(project(manifest,engine)+ 失明不变式)
-        run: python3 team/materialize/compile/projector.py --selftest
-      - name: gen-profiles tier-0 货架 selftest(tier:0→手全局货架路由,E7/ADR 0051)
-        run: python3 team/materialize/compile/hermes/gen-profiles.py --selftest
-      - name: gateway 路由生成 selftest(单 target 纪律 + 静态路由,ADR 0060)
-        run: python3 external/gateway/agentgateway/gen-gateway-config.py --selftest
-      - name: gateway config 漂移门(on-disk == roster 重生成,ADR 0060)
-        run: python3 external/gateway/agentgateway/gen-gateway-config.py --check
-      - name: materialize selftest((kind×hand) 物化器:cc-plugin plan + 派发)
-        run: python3 team/materialize/compile/plugins.py --selftest
-      - name: reverse-import selftest(反向投射:class 检测 + 绑定追加幂等)
-        run: python3 brain-mcp/offline/sourcing/reverse-import.py --selftest
-      - name: routing 守门 selftest(路由面 profile 粒度·不暴露资源,E1/ADR 0047)
-        run: python3 brain-mcp/domains/team/routing.py
-      - name: usage 台账 selftest(popcon spool:record/聚合/metadata-only/fail-safe,E11/ADR 0051)
-        run: python3 team/materialize/state/oc_usage.py --selftest   # ADR 0055:运行态归 state/
-      - name: gateway 用量 scraper selftest(agentgateway metric→oc_usage delta,E11①/ADR 0053)
-        run: python3 team/team-ops/usage/gateway_scrape.py --selftest
-      - name: OTel ingest selftest(CC skill_activated→oc_usage,E11③/ADR 0053)
-        run: python3 team/team-ops/usage/otel_ingest.py --selftest
-      - name: resource_pk selftest(资源 PK:相关度+采用度+popularity[usage 证据/tier 先验] 排序)
-        run: python3 team/team-ops/recommend/resource_pk.py --selftest
-      - name: gateway 收窄 config selftest(per-profile leaf 子集路由,E3/ADR 0047)
-        run: python3 external/gateway/agentgateway/gen-gateway-config.py --selftest
-      - name: 编排块 selftest(SKILL.md tasks[] 的规则红绿例,ADR 0116)
-        run: python3 team/team-ops/validate_orchestration.py --selftest
-      - name: 编排块引用闸(skill 里的 role/skills↔roster 漂移即红,ADR 0116)
-        run: python3 team/team-ops/validate_orchestration.py
-      - name: as-code 一致性闸(--regen 全量比对 .gen)
-        run: python3 team/materialize/model/validate_roster.py --regen
-      - name: 设计文档↔现实一致闸(防已删件漂移,ADR 0036)
-        run: python3 team/materialize/model/check_doc_drift.py
-      - name: api 边界闸(门④:产品代码零裸捅 materialize 内部,唯一门=api,ADR 0055)
-        run: python3 team/materialize/model/check_api_boundary.py
-      - name: 分发层逐字节门(bundle-apply == repo-apply 手侧终态一致,ADR 0055)
-        run: python3 distribution/tests/selftest_bundle.py
+        with: {python-version: "3.x"}
+      - run: pip install pyyaml jsonschema pydantic mcp
+      - name: Domain protocol and release
+        run: |
+          python3 domain/ops/selftest_domain_kernel.py
+          python3 domain/ops/selftest_write_kinds.py
+          python3 domain/ops/selftest_context_protocol.py
+          python3 domain/tests/selftest_surface_v2.py
+          python3 domain/ops/check-surface-drift.py
+      - name: Team business truth
+        run: |
+          python3 team/ops/validate.py
+          python3 team/ops/check_doc_drift.py
+          bash team/team-ops/selftest_lifecycle.sh
+      - name: Agent Profile and Brain client manifest
+        run: |
+          python3 agent-profile/ops/compile.py --check
+          python3 agent-profile/tests/selftest_profile.py
+          python3 brain-mcp/ops/compile-client-manifest.py --check
+          python3 brain-mcp/tests/selftest_surface_registry.py
+      - name: Distribution and Runner releases
+        run: |
+          python3 distribution/tests/selftest_v2.py
+          python3 distribution/tests/selftest_squad_policy.py
+          python3 runner/tests/selftest_release.py
+      - name: Downstream projections
+        run: |
+          python3 external/gateway/agentgateway/gen-gateway-config.py --selftest
+          python3 external/gateway/agentgateway/gen-gateway-config.py --check
+          python3 team/team-ops/validate_orchestration.py --selftest
+          python3 team/team-ops/validate_orchestration.py

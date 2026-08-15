@@ -19,7 +19,7 @@ node_kinds:
 
   - id: citizen
     what: 一级公民 —— 有 as-code 声明源 + 自己的 manager + 自己的 *-ops/
-    source: <citizen>/domain.yaml
+    source: .gen/domain-surfaces.v2.json(由 <citizen>/manager.py + DomainDefinition 编译)
     example: citizen.workitem
 
   - id: concept
@@ -38,8 +38,8 @@ node_kinds:
     example: module.brain-mcp
 
   - id: meta-role
-    what: 管一类资源的 team 角色(与写代码的 role 不同)
-    source: <citizen>/domain.yaml 的 manager 字段
+    what: 管一个 Domain 的 System Profile operator(与 Team Business Role 不同)
+    source: DomainSurface.operator + agent-profile/system/policies/
     example: meta-role.context-manager
 
   # ★ 下面两个是闸第一次跑就抓出来的 —— 语义卡的 kind 闭集有 4 个值,
@@ -71,7 +71,7 @@ edge_rels:
     what: 这个 meta role 管这个公民
     from: [meta-role]
     to: [citizen]
-    derived: true            # 来自 domain.yaml 的 manager 字段
+    derived: true            # 来自 DomainSurface.operator
 
   - id: part_of
     what: 概念的从属关系

@@ -5,12 +5,18 @@
     "citizen": 10,
     "concept": 24,
     "meta-role": 7,
-    "module": 11,
+    "module": 13,
     "surface": 1
   },
   "edges": [
     {
       "from": "citizen.architecture",
+      "rel": "belongs_to",
+      "to": "axis.declaration",
+      "why": "axes.yaml: axes[].citizens[]"
+    },
+    {
+      "from": "citizen.desk",
       "rel": "belongs_to",
       "to": "axis.declaration",
       "why": "axes.yaml: axes[].citizens[]"
@@ -23,6 +29,18 @@
     },
     {
       "from": "citizen.infra",
+      "rel": "belongs_to",
+      "to": "axis.declaration",
+      "why": "axes.yaml: axes[].citizens[]"
+    },
+    {
+      "from": "citizen.memory",
+      "rel": "belongs_to",
+      "to": "axis.declaration",
+      "why": "axes.yaml: axes[].citizens[]"
+    },
+    {
+      "from": "citizen.notebook",
       "rel": "belongs_to",
       "to": "axis.declaration",
       "why": "axes.yaml: axes[].citizens[]"
@@ -505,43 +523,43 @@
       "from": "meta-role.goal-manager",
       "rel": "manages",
       "to": "citizen.goal",
-      "why": "goal/domain.yaml: manager.profile"
+      "why": "DomainSurface.operator"
     },
     {
       "from": "meta-role.infra-manager",
       "rel": "manages",
       "to": "citizen.infra",
-      "why": "infra/domain.yaml: manager.profile"
+      "why": "DomainSurface.operator"
     },
     {
       "from": "meta-role.project-intent-manager",
       "rel": "manages",
       "to": "citizen.project-intent",
-      "why": "project-intent/domain.yaml: manager.profile"
+      "why": "DomainSurface.operator"
     },
     {
       "from": "meta-role.project-manager",
       "rel": "manages",
       "to": "citizen.project",
-      "why": "project/domain.yaml: manager.profile"
+      "why": "DomainSurface.operator"
     },
     {
       "from": "meta-role.system-architect",
       "rel": "manages",
       "to": "citizen.architecture",
-      "why": "architecture/domain.yaml: manager.profile"
+      "why": "DomainSurface.operator"
     },
     {
       "from": "meta-role.team-builder",
       "rel": "manages",
       "to": "citizen.team",
-      "why": "team/domain.yaml: manager.profile"
+      "why": "DomainSurface.operator"
     },
     {
       "from": "meta-role.workitem-manager",
       "rel": "manages",
       "to": "citizen.workitem",
-      "why": "workitem/domain.yaml: manager.profile"
+      "why": "DomainSurface.operator"
     },
     {
       "from": "concept.infra.component",
@@ -580,6 +598,18 @@
       "why": "brain-mcp/app/semantic/cards/system/concept.system.semantic-catalog.yaml: relations.part_of"
     },
     {
+      "from": "module.agent-profile",
+      "rel": "serves",
+      "to": "axis.command",
+      "why": "axes.yaml: axes[].modules[]"
+    },
+    {
+      "from": "module.agent-profile.system",
+      "rel": "serves",
+      "to": "axis.governance",
+      "why": "axes.yaml: axes[].modules[]"
+    },
+    {
       "from": "module.architecture",
       "rel": "serves",
       "to": "axis.declaration",
@@ -616,6 +646,18 @@
       "why": "axes.yaml: axes[].modules[]"
     },
     {
+      "from": "module.distribution",
+      "rel": "serves",
+      "to": "axis.command",
+      "why": "axes.yaml: axes[].modules[]"
+    },
+    {
+      "from": "module.distribution.entrypoints",
+      "rel": "serves",
+      "to": "axis.command",
+      "why": "axes.yaml: axes[].modules[]"
+    },
+    {
       "from": "module.domain",
       "rel": "serves",
       "to": "axis.declaration",
@@ -628,38 +670,17 @@
       "why": "axes.yaml: axes[].modules[]"
     },
     {
-      "from": "module.team.core.commands",
-      "rel": "serves",
-      "to": "axis.command",
-      "why": "axes.yaml: axes[].modules[]"
-    },
-    {
-      "from": "module.team.core.roster.yaml",
+      "from": "module.team",
       "rel": "serves",
       "to": "axis.governance",
-      "why": "axes.yaml: axes[].modules[]"
-    },
-    {
-      "from": "module.team.materialize.compile",
-      "rel": "serves",
-      "to": "axis.command",
       "why": "axes.yaml: axes[].modules[]"
     }
   ],
   "generated_from": [
+    ".gen/domain-surfaces.v2.json",
     "architecture/core/axes.yaml",
-    "architecture/domain.yaml",
     "brain-mcp/app/semantic/cards/",
-    "desk/domain.yaml",
-    "docs/design/*.md",
-    "goal/domain.yaml",
-    "infra/domain.yaml",
-    "memory/domain.yaml",
-    "notebook/domain.yaml",
-    "project-intent/domain.yaml",
-    "project/domain.yaml",
-    "team/domain.yaml",
-    "workitem/domain.yaml"
+    "docs/design/*.md"
   ],
   "nodes": [
     {
@@ -704,7 +725,7 @@
       "meta": {
         "canon": "system-axes",
         "name_en": "Declaration",
-        "note": "2026-08-11(ADR 0109)新增 project-intent:它有协议声明、manager 与 ops 三条完整判据； capability 仍只占第一条，memory 与 execution 仍不是公民。",
+        "note": "2026-08-11(ADR 0109)新增 project-intent:它有协议声明、manager 与 ops 三条完整判据； 2026-08-15 后公民清单直接来自 DomainSurface；Memory/Notebook/Desk 的 Authority 面也进入统一目录。",
         "ordinal": 1
       },
       "summary": "系统里**有哪些**一级公民,各自是什么",
@@ -747,7 +768,7 @@
       "kind": "canon",
       "source_ref": "docs/design/agent-interface-compilation.md",
       "status": "current",
-      "summary": "以稳定逻辑引用和两份发布制品为中心，联合设计 Domain 语义面、Brain MCP 机器面、Agent Profile 身份面与 Distribution 安装面；给出现状审计、协议、目录、阶段、校验、迁移顺序和端到端例子。",
+      "summary": "已实施的 Agent 接口编译架构：Domain 语义面、Brain MCP 机器面、Agent Profile 身份面与 Distribution 安装面，以及安装事务、验证门和迁移证据。",
       "title": "OC Agent 接口编译架构 — Domain / Brain MCP / Agent Profile / Distribution 联合详细设计"
     },
     {
@@ -803,8 +824,8 @@
       "kind": "canon",
       "source_ref": "docs/design/citizen-object-model.md",
       "status": "current",
-      "summary": "一级公民以 model.py 定义事实、manager.py 定义操作、可选 context.py 定义宿主上下文协议；MCP Tool/Resource/schema 与 Capability Catalog 从这些 owner 声明反射。Context 自身不再是一级公民。",
-      "title": "一级公民对象模型 — Model、Manager、Context 与反射"
+      "summary": "一级公民以 typed model/definition 表达事实，以 Manager 表达操作，经 DomainSurface v2 同时投影到 Brain wire 与 Agent System Profile。",
+      "title": "一级公民对象模型 — Model、Manager、DomainSurface 与双投影"
     },
     {
       "id": "canon.cockpit-bot",
@@ -875,16 +896,16 @@
       "kind": "canon",
       "source_ref": "docs/design/declaration-modules.md",
       "status": "current",
-      "summary": "六个一级公民(team/project/goal/workitem/context/infra)共用一套四段骨架:core/ 人手写的声明源、api 唯一公共读门、materialize/ 确定性编译器、<x>-ops/ 治理工具箱;读门唯一让声明格式可迁移,编译器与工具箱分开让编译保持确定性,派生视图入库让 CI 能用 diff 当 in-sync 闸;含各目录当前的对齐情况与两处有意偏离",
-      "title": "声明层模块骨架 — core 声明源 · api 唯一读门 · materialize 确定性编译器 · ops 治理工具箱"
+      "summary": "Domain 不再强制 core/api/materialize/ops 四段同构；统一的是 Manager、DomainDefinition、DomainSurface 与校验契约。",
+      "title": "Domain 模块骨架 — 公共协议统一，内部目录按生命周期选择"
     },
     {
       "id": "canon.disclosure-plane",
       "kind": "canon",
       "source_ref": "docs/design/disclosure-plane.md",
       "status": "current",
-      "summary": "能力披露从十个 Domain Manifest 编译为唯一 Capability Catalog；内容披露由 ContextPack 小索引、SessionEnvelope 与 owner Resources 完成。权限、数据隔离和默认可见性保持正交。",
-      "title": "Disclosure Plane — Domain Capability Catalog 与按需内容披露"
+      "summary": "语义发现、可调用线协议、Agent 身份说明和目标入口分四层披露；授权与数据可见性保持正交。",
+      "title": "Disclosure Plane — DomainSurface、MCP Wire 与 Agent Profile 的分层披露"
     },
     {
       "id": "canon.doc-standard",
@@ -899,8 +920,8 @@
       "kind": "canon",
       "source_ref": "docs/design/domain-resource-protocol.md",
       "status": "current",
-      "summary": "十个 Domain Manifest 定义各自 truth、refs、Resources、mutations、ops、manager 与 disclosure；owner provider 直接注册 Resource，Capability Catalog 负责全局发现，Storage Catalog 只负责物理 custody。",
-      "title": "Domain Resource Protocol — owner 声明、操作与 MCP Resource"
+      "summary": "一级公民通过公共 Manager 协议发布 DomainSurface；Brain 与 Agent Profile 分别反射 wire 和 System Profile。",
+      "title": "Domain Resource Protocol — DomainSurface v2、Owner 与 MCP Resource"
     },
     {
       "id": "canon.external-layout",
@@ -940,7 +961,7 @@
       "source_ref": "docs/design/install-architecture.md",
       "status": "current",
       "summary": "",
-      "title": "安装与分发平面 — Team 编译 · distribution 分发 · oc 客户端动词"
+      "title": "Agent 接口安装与分发架构 — Distribution v2 与 oc 动词"
     },
     {
       "id": "canon.learning-loop",
@@ -1027,8 +1048,8 @@
       "kind": "canon",
       "source_ref": "docs/design/system-directory-functional-view.md",
       "status": "current",
-      "summary": "仓库目录按功能与生命周期分组：七个领域/协议公民各自声明，brain-mcp 是控制与组装中心，runner 是 hand-neutral 自动执行面，storage 是非公民的一级 custody 底座，cockpit/CLI/Hands 是接触面，infra 是运行拓扑。生产数据在仓外 OC_STORAGE_ROOT。",
-      "title": "系统目录功能视图 — 领域公民 · 控制中心 · Storage · 接触面 · 外部能力"
+      "summary": "源码按 Domain 真相、Brain/Agent Profile 双投影、Distribution 交付和独立运行底座分组；生产数据始终位于仓外 Storage。",
+      "title": "系统目录功能视图 — Domain、双投影、Distribution 与运行底座"
     },
     {
       "id": "canon.system-topology",
@@ -1044,15 +1065,15 @@
       "source_ref": "docs/design/team-meta-model.md",
       "status": "current",
       "summary": "",
-      "title": "team 元模型 — 坐标系(节点·硬轴·标签·selector 绑定·Role 描述符·adapter)"
+      "title": "Team 元模型 — Business Role、资源绑定与 Hand 适用范围"
     },
     {
       "id": "canon.team-layout",
       "kind": "canon",
       "source_ref": "docs/design/team-layout.md",
       "status": "current",
-      "summary": "team/ 的目录结构:一源 core/ + Team 专属编译器 materialize/(api 门 → model → compile → install)+ team-builder 的治理工具箱 team-ops/ + 验证闸 eval/ + reference/；OC 客户端与 bundle 运输由顶层 distribution/ 所有",
-      "title": "team/ 顶层目录设计 — 一源 + 确定性编译器(materialize)+ team-builder 治理工具箱(team-ops)+ 验证(现状)"
+      "summary": "Team 保留 Business Role、Skill、Resource、Binding 与 Hand；System Profile、command、hook、安装和分发均由上层模块所有。",
+      "title": "team/ 顶层目录设计 — 纯业务经验 Domain"
     },
     {
       "id": "canon.tenancy",
@@ -1100,7 +1121,7 @@
       "meta": {
         "truth_kind": "declaration-yaml"
       },
-      "source_ref": "architecture/domain.yaml",
+      "source_ref": ".gen/domain-surfaces.v2.json",
       "summary": "系统全景模型:六根功能轴的定义、概念图与模块边界;把散在各处的声明 join 成一张可查询的图。",
       "title": "Architecture"
     },
@@ -1110,7 +1131,7 @@
       "meta": {
         "truth_kind": "file-tree"
       },
-      "source_ref": "desk/domain.yaml",
+      "source_ref": ".gen/domain-surfaces.v2.json",
       "summary": "Principal-owned Central Desk 文件正文写入协议。",
       "title": "Desk"
     },
@@ -1120,7 +1141,7 @@
       "meta": {
         "truth_kind": "sqlite-store"
       },
-      "source_ref": "goal/domain.yaml",
+      "source_ref": ".gen/domain-surfaces.v2.json",
       "summary": "OC Area、Goal 与 Focus 的注意力声明域。",
       "title": "Goal"
     },
@@ -1130,7 +1151,7 @@
       "meta": {
         "truth_kind": "declaration-yaml"
       },
-      "source_ref": "infra/domain.yaml",
+      "source_ref": ".gen/domain-surfaces.v2.json",
       "summary": "Machine、Hand 与 Component 的基础设施 as-code 声明域。",
       "title": "Infra"
     },
@@ -1140,7 +1161,7 @@
       "meta": {
         "truth_kind": "file-tree"
       },
-      "source_ref": "memory/domain.yaml",
+      "source_ref": ".gen/domain-surfaces.v2.json",
       "summary": "Project、global 与 Work Unit 的持久正文写入协议。",
       "title": "Memory"
     },
@@ -1150,7 +1171,7 @@
       "meta": {
         "truth_kind": "external-system"
       },
-      "source_ref": "notebook/domain.yaml",
+      "source_ref": ".gen/domain-surfaces.v2.json",
       "summary": "Federated Markdown knowledge authority with explicit Vault configuration.",
       "title": "Notebook"
     },
@@ -1160,7 +1181,7 @@
       "meta": {
         "truth_kind": "sqlite-store"
       },
-      "source_ref": "project/domain.yaml",
+      "source_ref": ".gen/domain-surfaces.v2.json",
       "summary": "项目身份、归属 Area/Goal、成员可见性与物化落点的声明域。",
       "title": "Project"
     },
@@ -1170,7 +1191,7 @@
       "meta": {
         "truth_kind": "adapter-external"
       },
-      "source_ref": "project-intent/domain.yaml",
+      "source_ref": ".gen/domain-surfaces.v2.json",
       "summary": "Project 内部可演进的规范意图图；Goal 是业务上游，WorkItem 是执行下游。",
       "title": "Project Intent"
     },
@@ -1180,7 +1201,7 @@
       "meta": {
         "truth_kind": "declaration-yaml"
       },
-      "source_ref": "team/domain.yaml",
+      "source_ref": ".gen/domain-surfaces.v2.json",
       "summary": "Agent 身份、角色路由、能力绑定与 team-owned 内容件的声明域。",
       "title": "Team"
     },
@@ -1190,7 +1211,7 @@
       "meta": {
         "truth_kind": "sqlite-store"
       },
-      "source_ref": "workitem/domain.yaml",
+      "source_ref": ".gen/domain-surfaces.v2.json",
       "summary": "业务工作项、验收、关注点台账与执行图绑定的运行态资源域。",
       "title": "WorkItem"
     },
@@ -1559,51 +1580,71 @@
     {
       "id": "meta-role.goal-manager",
       "kind": "meta-role",
-      "source_ref": "team/core/roster.yaml",
+      "source_ref": "agent-profile/system/policies/goal-manager.md",
       "summary": "管 goal 的 meta role",
       "title": "goal-manager"
     },
     {
       "id": "meta-role.infra-manager",
       "kind": "meta-role",
-      "source_ref": "team/core/roster.yaml",
+      "source_ref": "agent-profile/system/policies/infra-manager.md",
       "summary": "管 infra 的 meta role",
       "title": "infra-manager"
     },
     {
       "id": "meta-role.project-intent-manager",
       "kind": "meta-role",
-      "source_ref": "team/core/roster.yaml",
+      "source_ref": "agent-profile/system/policies/project-intent-manager.md",
       "summary": "管 project-intent 的 meta role",
       "title": "project-intent-manager"
     },
     {
       "id": "meta-role.project-manager",
       "kind": "meta-role",
-      "source_ref": "team/core/roster.yaml",
+      "source_ref": "agent-profile/system/policies/project-manager.md",
       "summary": "管 project 的 meta role",
       "title": "project-manager"
     },
     {
       "id": "meta-role.system-architect",
       "kind": "meta-role",
-      "source_ref": "team/core/roster.yaml",
+      "source_ref": "agent-profile/system/policies/system-architect.md",
       "summary": "管 architecture 的 meta role",
       "title": "system-architect"
     },
     {
       "id": "meta-role.team-builder",
       "kind": "meta-role",
-      "source_ref": "team/core/roster.yaml",
+      "source_ref": "agent-profile/system/policies/team-builder.md",
       "summary": "管 team 的 meta role",
       "title": "team-builder"
     },
     {
       "id": "meta-role.workitem-manager",
       "kind": "meta-role",
-      "source_ref": "team/core/roster.yaml",
+      "source_ref": "agent-profile/system/policies/workitem-manager.md",
       "summary": "管 workitem 的 meta role",
       "title": "workitem-manager"
+    },
+    {
+      "id": "module.agent-profile",
+      "kind": "module",
+      "meta": {
+        "role": "identity-compiler"
+      },
+      "source_ref": "agent-profile",
+      "summary": "System/Business Profile 的 vendor-neutral 身份、技能与 operation/resource requirement release。",
+      "title": "agent-profile"
+    },
+    {
+      "id": "module.agent-profile.system",
+      "kind": "module",
+      "meta": {
+        "role": "system-profiles"
+      },
+      "source_ref": "agent-profile/system",
+      "summary": "Domain operator 对应的 System Profile policy/skill；与 Team Business Role 分源后汇入同一 release。",
+      "title": "agent-profile/system"
     },
     {
       "id": "module.architecture",
@@ -1632,7 +1673,7 @@
         "role": "owner"
       },
       "source_ref": "brain-mcp",
-      "summary": "13 个运行期域 + 11 用例 + kernel 边界 + app 组装。⚠️ 那 13 个域与 ① 的 6 个公民是**两份清单**,别混。",
+      "summary": "把 DomainSurface 绑定为真实 MCP tool/resource，并发布 McpClientManifest；不拥有 Agent 身份内容。",
       "title": "brain-mcp"
     },
     {
@@ -1666,13 +1707,33 @@
       "title": "context"
     },
     {
+      "id": "module.distribution",
+      "kind": "module",
+      "meta": {
+        "role": "target-adapter"
+      },
+      "source_ref": "distribution",
+      "summary": "消费 AgentProfileRelease + McpClientManifest，渲染/包装/事务安装到各 Agent 生态。",
+      "title": "distribution"
+    },
+    {
+      "id": "module.distribution.entrypoints",
+      "kind": "module",
+      "meta": {
+        "role": "interaction-source"
+      },
+      "source_ref": "distribution/entrypoints",
+      "summary": "人触发的 OC workflow spec；不属于 Team 业务经验。",
+      "title": "distribution/entrypoints"
+    },
+    {
       "id": "module.domain",
       "kind": "module",
       "meta": {
         "role": "meta-spec"
       },
       "source_ref": "domain",
-      "summary": "① 的**出生控制** —— 什么算一个一级公民。manifest 的 8 项必填横跨全部六轴,故不归任何单一公民。",
+      "summary": "① 的**出生控制** —— DomainDefinition/Manager/OperationSpec 定义一级公民公共协议；DomainSurface 是编译产物。",
       "title": "domain"
     },
     {
@@ -1686,34 +1747,14 @@
       "title": "storage"
     },
     {
-      "id": "module.team.core.commands",
+      "id": "module.team",
       "kind": "module",
       "meta": {
-        "role": "owner"
+        "role": "business-experience"
       },
-      "source_ref": "team/core/commands",
-      "summary": "编译/收敛四条 + 四条域前门 + 两条横切。渐进披露不是一个模块,是命令怎么设计。",
-      "title": "team/core/commands"
-    },
-    {
-      "id": "module.team.core.roster.yaml",
-      "kind": "module",
-      "meta": {
-        "role": "meta-roles"
-      },
-      "source_ref": "team/core/roster.yaml",
-      "summary": "meta role 在这里声明;每个公民的 domain.yaml 用 manager 字段指过来。",
-      "title": "team/core/roster.yaml"
-    },
-    {
-      "id": "module.team.materialize.compile",
-      "kind": "module",
-      "meta": {
-        "role": "materializer"
-      },
-      "source_ref": "team/materialize/compile",
-      "summary": "同一份 command spec 投到各手(cc / codex)。",
-      "title": "team/materialize/compile"
+      "source_ref": "team",
+      "summary": "Business Role/Skill/Resource/selector/binding/hand 的纯领域经验真相源。",
+      "title": "team"
     },
     {
       "id": "surface.system.cockpit",

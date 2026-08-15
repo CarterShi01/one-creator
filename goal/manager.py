@@ -11,7 +11,7 @@ byte-identical.
 """
 from datetime import datetime, timezone
 
-from domain import (CitizenError, Manager, ValidatorSpec, cas, compile, document, read,
+from domain import (CitizenError, DomainDefinition, Manager, ValidatorSpec, cas, compile, document, read,
                     write)
 from domain import HumanConfirmation
 from goal.context import GoalContext
@@ -78,34 +78,15 @@ def _sorted_goals():
     return sorted(Goal.rows(), key=lambda g: (g.get("area") or "", g.get("slug") or ""))
 
 
-class GoalManager(Manager, owns=[Area, Goal, Focus], context=GoalContext(),
-                  profile="goal-manager", domain="goal",
-                  manifest={
-                      # Only what the class cannot state about itself; anything derivable stays out.
-                      "title": "Goal",
-                      "summary": "OC Area、Goal 与 Focus 的注意力声明域。",
-                      "truth_kind": "sqlite-store",
-                      "truth_paths": ["storage://oc.object-db#area",
-                                      "storage://oc.object-db#goal",
-                                      "storage://oc.object-db#focus"],
-                      # No `truth_extra_paths`: with `Focus` in `owns`, its path is
-                      # derived from `Focus.__store__`.
-                      "public_read_boundary": "goal/model.py",
-                      "providers": ["brain-mcp/domains/goal/goal_resources.py"],
-                      "api_bindings": ["brain-mcp/app/goal_resources_api.py"],
-                      "mutation_api_binding": "brain-mcp/app/declare_api.py",
-                      "hand": "hermes",
-                      "skills": ["goal-governance"],
-                      # validate derives from OperationSpec.validators; only the
-                      # non-write-path checkup stays here.
-                      "ops": {"checkup": ["python3 project/project-ops/checkup.py"]},
-                      "commands": [{"name": "ocgoal", "purpose": "explicit-domain-entry",
-                                    "phases": ["inspect", "review", "propose",
-                                               "mutate", "validate"],
-                                    "status": "implemented"}],
-                      "disclosure_l2": ["goal://focus", "area://index", "goal://index",
-                                        "goal://{goal}/context", "goal://{goal}/session"],
-                  }):
+class GoalManager(
+        Manager, owns=[Area, Goal, Focus], context=GoalContext(),
+        definition=DomainDefinition.declare(
+            "goal", title="Goal", summary="OC Area、Goal 与 Focus 的注意力声明域。",
+            truth_kind="sqlite-store",
+            truth_paths=("storage://oc.object-db#area",
+                         "storage://oc.object-db#goal",
+                         "storage://oc.object-db#focus"),
+            operator_id="goal-manager")):
     """OC's attention declaration domain: areas (never end, hold a quota) and goals
     (have an end, hold criteria).
 

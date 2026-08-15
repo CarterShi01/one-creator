@@ -34,13 +34,9 @@ def _repo_root(start: str) -> str:
 
 REPO = _repo_root(HERE)
 TEAM = os.path.join(REPO, "team")
-for p in (TEAM, os.path.join(TEAM, "materialize", "state")):
-    if p not in sys.path:
-        sys.path.insert(0, p)
-
-from materialize import api  # noqa: E402
-
-oc_paths = api.paths
+if REPO not in sys.path:
+    sys.path.append(REPO)
+from storage import paths as oc_paths  # noqa: E402
 
 _PORTS = PortSet()
 
@@ -402,6 +398,7 @@ def _json_result(r: subprocess.CompletedProcess[str]) -> dict[str, Any]:
 
 def _regen_portal() -> None:
     try:
-        api.render_portal()
+        subprocess.run([sys.executable, os.path.join(TEAM, "ops", "views", "gen_portal.py")],
+                       capture_output=True, timeout=60)
     except Exception:  # noqa: BLE001
         pass

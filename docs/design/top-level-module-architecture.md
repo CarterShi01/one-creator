@@ -22,8 +22,7 @@ last_reconciled: "2026-08-15"
 > 机器可调用面与 Agent 身份面；`distribution/` 只消费这两个模块发布的目标无关制品，
 > 再生成可安装到具体 Hand 的产物。**
 
-`agent-profile/` 是本结构新增的一级目录。本章提交时该目录尚未创建；这是有意的：先固定边界和公共
-协议，再设计各模块细节和实施顺序，避免用第一次搬文件反向决定架构。
+`agent-profile/` 已作为一级目录落地；本章描述的是当前 authority 与依赖方向，不再是待建提案。
 
 ## 1. 三层总图
 
@@ -101,13 +100,12 @@ Domain；System Profile 与 MCP surface 是同一个 Domain 的两份平级投�
 - `Manager`：读、写、状态迁移、append/amend、compile 等操作语义；
 - `OperationSpec`：approval、validators、writes、exposure 和状态；
 - `ContextProtocol`：宿主对象怎样声明 Context source/sink/channel；
-- `DomainDefinition` / `DomainSurface`：后续要正式收口的 typed metadata 与目标无关公共面；
+- `DomainDefinition` / `DomainSurface`：typed metadata 与目标无关公共面；
 - 反射生成、manifest/catalog 编译和结构校验。
 
-当前真正类似“虚基类”的是 `Citizen / Manager / OperationSpec / schema` 这套 Python 元协议；目标态在此
-增加 typed `DomainDefinition`，但不替换现有继承关系。各 `<domain>/domain.yaml` 不是基类，而是
-`Manager + Model + typed metadata/ResourceProvider` 的具体派生 Manifest。它们继续由生成器产生，并保留现有
-路径与 concrete-domain identity；Architecture、Catalog 与 validator 等现有消费者不会突然失去输入。
+真正类似“虚基类”的是 `Citizen / Manager / OperationSpec / schema` 这套 Python 元协议；
+`DomainDefinition` 已收口无法从类型/decorator 推导的 metadata。具体 Manager 的继承与 `invoke()` 语义未变，
+统一派生物是 `.gen/domain-surfaces.v2.json`。
 
 它不拥有任何业务实例，不部署 MCP，不选择 Hand，也不安装文件。依赖方向始终是：
 
@@ -117,29 +115,20 @@ brain-mcp / agent-profile / build tools → domain protocol → concrete Domain
 
 具体 Domain 永远不反向 import `brain-mcp/`、`agent-profile/` 或 `distribution/`。
 
-### 3.2 `domain.yaml` 的兼容演进
-
-当前派生链保持不变：
+### 3.2 DomainSurface 编译链
 
 ```text
 domain/ 元协议
-  → <domain>/model.py + manager.py
-  → domain/ops/gen-citizen-manifest.py
-  → <domain>/domain.yaml（生成的具体 Manifest）
-  → Architecture / Catalog / validator / Brain 等消费者
+  → <domain>/model.py + manager.py + DomainDefinition
+  → domain/ops/compile-surfaces.py
+  → .gen/domain-surfaces.v2.json
+  ├→ Brain SurfaceRegistry/McpClientManifest
+  ├→ Agent Profile System projector
+  └→ Architecture system model
 ```
 
-目标态允许在 `domain/` 增加 typed `DomainDefinition`，把目前散落在 `Manager(manifest={...})` 中、又无法从
-类型和 decorator 推导的 metadata 收口；每个 concrete Domain 仍在现有 `manager.py` 中声明它，避免新增
-第二份声明源。生成器合并 Definition、Manager、Model 与 ResourceProvider，仍然写回同一路径的
-`<domain>/domain.yaml`。以下三条是兼容红线：
-
-1. `GoalManager(Manager)`、`ProjectManager(Manager)` 等现有派生方式不变；
-2. operation/resource 的名称、schema、调用行为和反射结果不因换 Manifest schema 而变化；
-3. 先 shadow 生成 v2 并证明 v1↔v2 语义等价，随后才允许所有消费者在一个原子变更中切换。
-
-因此可以“一步到位”切消费者，但不能跳过 shadow/equivalence gate，也不能把生成的 `domain.yaml` 反过来
-变成手写真相。
+旧的全局 v1 capability catalog 与生成器已经退役。七个 object-model Domain 完全从 typed Manager 反射；
+Desk/Memory/Notebook 的小型声明适配仍只服务同一 v2 catalog，不再产生第二份全局目录。
 
 ### 3.3 业务与协议 Domain
 
@@ -228,7 +217,7 @@ Brain MCP 是运行服务，但不是业务 truth owner，也不是 Agent Profil
 DomainSurface + TeamMcpResourceView + DomainRuntimeBinding + application surface policy
 ```
 
-目标输出是模块内 `.gen/` 下的 `client-manifest.v1.json`，其协议名为 `McpClientManifest`。
+目标输出是仓库 release store 的 `.gen/mcp-client-manifest.v1.json`，其协议名为 `McpClientManifest`。
 
 `McpClientManifest` 至少描述：
 
@@ -391,23 +380,24 @@ Distribution adapter。
 agent-profile/
 ├── README.md
 ├── api.py                         # 只读公共门:catalog/profile/system/business
-├── model.py                       # AgentProfileSpec 与稳定 refs
-├── schema.py                      # 序列化/JSON Schema
+├── profile_model.py               # AgentProfileSpec
+├── profile_refs.py                # 稳定 refs
+├── profile_catalog.py             # 合并与索引
+├── profile_release.py             # deterministic release
+├── schema/                        # JSON Schema
 ├── system/
-│   ├── projector.py               # Domain Manager → System Profile
+│   ├── system_projector.py        # DomainSurface operator → System Profile
 │   ├── policies/                  # 系统角色的 Agent 工作方式与边界
 │   └── skills/                    # 仅系统治理使用的内容件
 ├── business/
 │   └── team_projector.py          # Team public view → Business Profile
-├── compile/
-│   ├── catalog.py                 # 合并、索引、digest
-│   └── resolver.py                # ref/operation/skill 解析
 ├── ops/
+│   ├── compile.py
 │   ├── validate.py
 │   └── check_drift.py
 ├── tests/
 └── .gen/
-    └── agent-profiles.v1.json
+    └── release/                    # catalog + manifest + content-addressed blobs
 ```
 
 这里刻意不设 `core/`：Agent Profile 不是业务 Domain Citizen。`system/policies` 是 Agent 接口层的人写
@@ -427,7 +417,7 @@ Distribution 的业务输入闭集是：
 它不得直接读取：
 
 - `team/core/roster.yaml`、roles 或 skills；
-- 任一 `<domain>/manager.py`、model.py 或 domain.yaml；
+- 任一 `<domain>/manager.py`、model.py 或旧 domain manifest；
 - Agent Profile 的未编译 policy 内部结构；
 - Brain MCP 的 Python 注册代码；
 - Infra 的机器/服务部署声明。
@@ -602,24 +592,23 @@ one-creator/
 ├── team/                           # 业务角色、业务技能和组织真相
 │   ├── core/
 │   ├── team-ops/
-│   └── materialize/                # 过渡期；目标相关编译逐步迁出
+│   ├── ops/ team-ops/ eval/
+│   └── api.py resolver.py          # Business public view
 │
 ├── brain-mcp/                      # Agent 机器可调用面
 │   ├── domains/ usecases/ kernel/ app/
-│   └── .gen/client-manifest.v1.json
+│   └── ops/compile-client-manifest.py → .gen/mcp-client-manifest.v1.json
 │
-├── agent-profile/                  # Agent 身份与认知面【新增】
-│   ├── model.py api.py schema.py
-│   ├── system/
-│   ├── business/
-│   ├── compile/ ops/ tests/
-│   └── .gen/agent-profiles.v1.json
+├── agent-profile/                  # Agent 身份与认知面
+│   ├── profile_{model,refs,catalog,release}.py api.py schema/
+│   ├── system/ business/ ops/ tests/
+│   └── .gen/release/
 │
 ├── distribution/                   # 两制品 join + target adapters + bundle/apply
 │   ├── model/
-│   ├── compile/
-│   ├── adapters/{claude-code,codex,cursor,hermes}/
-│   ├── bundle/ cli/ install/ state/ tests/
+│   ├── resolve/ render/ package/ apply/
+│   ├── targets/ entrypoints/ lifecycle/
+│   ├── bundle/ cli/ tests/
 │   └── README.md
 │
 ├── storage/ runner/ cockpit/       # custody、无人执行、人接触面
@@ -627,14 +616,13 @@ one-creator/
 └── docs/ tools/ e2e/               # 设计、开发工具、验收
 ```
 
-目录树表达的是所有权，不要求一次迁完。过渡期间可保留 Team materialize shim、旧 bundle path 和旧 profile
-生成器，但新增逻辑必须投向目标所有者，兼容层只能单向转发且有删除条件。
+Team materialize compiler、旧 bundle path 与旧 profile 生成器已删除；运行期只消费预编译 release。
 
 ## 12. 从当前代码到目标结构的边界
 
-本章只固定终态，实施计划另写；迁移必须遵守以下顺序约束：
+迁移已按以下顺序执行，实施和验收细节由全局计划记录：
 
-1. 先定义并 shadow 生成 `AgentProfileSpec/Catalog`，不移动运行消费者；
+1. 定义并 shadow 生成 `AgentProfileSpec/Catalog`；
 2. System Profile 从 Domain Manager/OperatorSpec 生成，先与 Team 中现有 meta roles 做等价性对比；
 3. Business Profile 从 Team 公共 view 生成，先与当前 Team Manifest IR 做逐字段对比；
 4. Brain 发布 ClientManifest，保持 MCP tool/resource 名与行为不变；

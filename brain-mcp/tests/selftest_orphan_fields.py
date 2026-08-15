@@ -63,15 +63,9 @@ SCHEMAS = [
     ("infra/core/hands.schema.json", "infra/core"),
     ("infra/core/machines.schema.json", "infra/core"),
     ("infra/core/components.schema.json", "infra/core"),
-    # a central schema shared by seven separate manifests. It used to
-    # be outside this gate's scan range at all — meaning the single
-    # place in this repo most prone to growing orphan fields (filled in
-    # by seven domains at once, unconditionally transcribed by a
-    # generator into a derived output, flowing onward into disclosure
-    # and persona logic) was precisely the one place this gate never
-    # covered. A real orphan field grew exactly this way: declared in
-    # seven places, consumed in zero
-    ("domain/core/domain-manifest.schema.json", "domain/core"),
+    # Domain metadata now comes from typed DomainDefinition/Manager source and
+    # is covered by DomainSurface schema, reflection parity and dependency gates.
+    # The retired v1 manifest schema must not remain a second field authority.
 ]
 
 # citizens already migrated to the object model have their fields

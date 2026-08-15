@@ -49,7 +49,7 @@ def portal():
     """The four-lens resource portal. A missing build artifact is a Team-source failure, not something to fall back to a shallow count for."""
     path = os.environ.get("OC_TEAM_PORTAL", _PORTAL)
     if not os.path.isfile(path):
-        raise RuntimeError("team/.gen/portal.json 不存在 —— 先运行 team materialize portal generator")
+        raise RuntimeError("team/.gen/portal.json 不存在 —— 先运行 team/ops/views/gen_portal.py")
     with open(path, encoding="utf-8") as stream:
         return W.team_portal(json.load(stream))
 

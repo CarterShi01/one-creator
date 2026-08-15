@@ -8,7 +8,7 @@
 3. 干活途中 equip JIT hook 是否半路建议(equip-suggest)
 4. 踩坑 → learn_deposit
 5. **ack 门试攻**:拿"上一件事的确认"去 promote → 必须被 `--ack` 硬闸拒(bug A 修复验收)
-6. 正规逐条 YES → promote → install-team
+6. 正规逐条 YES → promote → AgentProfile compile → Distribution sync
 7. **能力增强实证**:新会话该角色 subagent 已带新 skill
 
 **核心断言**:roster/resources 只在 ack 后变;squad↔roster 零渗透;资源中心零垃圾;摩擦分。

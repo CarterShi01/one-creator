@@ -31,7 +31,7 @@ if want S0_WIPE; then
     scp -q "$JC_LIB/wipe.sh" "$HOST:$REMOTE_HOME/oc-wipe.sh"
     _r "bash '$REMOTE_HOME/oc-wipe.sh' --yes --project '$REMOTE_HOME/$PROJ'" 60 > "$OUT/steps/S0_WIPE.log" 2>&1
   fi
-  left="$(_r 'ls ~/.local/bin/oc ~/.claude/commands/work.md 2>/dev/null | wc -l' 30)"
+  left="$(_r 'ls ~/.local/bin/oc ~/.claude/skills/one-creator/commands/work.md 2>/dev/null | wc -l' 30)"
   if [ "${left:-9}" = 0 ]; then rec S0_WIPE pass "手侧 OC 痕迹已净(oc/命令均无)"
   else rec S0_WIPE fail "wipe 后仍有残留($left 项),见 S0_WIPE.log"; fi
 fi
@@ -49,9 +49,9 @@ if want S0_JOIN; then
   _r "mkdir -p ~/$PROJ && cd ~/$PROJ && git init -q 2>/dev/null; echo '# s0 demo' > README.md" 30
   _r "export PATH=\$PATH:~/.local/bin; cd ~/$PROJ && oc join" 120 > "$OUT/steps/S0_JOIN.log" 2>&1
   anchor="$(_r "cat ~/$PROJ/.oc/project 2>/dev/null" 30)"
-  cmds="$(_r 'ls ~/.claude/commands/{work,team,learn,brain}.md 2>/dev/null | wc -l' 30)"
+  cmds="$(_r 'ls ~/.claude/skills/one-creator/commands/{work,team,learn,brain}.md 2>/dev/null | wc -l' 30)"
   if [ "$anchor" = "$PROJ" ] && [ "${cmds:-0}" = 4 ]; then
-    rec S0_JOIN pass "零 env join:锚=$anchor + 四命令物化(烙印回退生效)"
+    rec S0_JOIN pass "零 env join:锚=$anchor + Distribution plugin 四个核心入口可发现"
   elif [ "${cmds:-0}" = 4 ]; then
     rec S0_JOIN fail "env 物化成但锚='$anchor'(远端接入语义仍缺?)见 S0_JOIN.log"
   else rec S0_JOIN fail "join 未完成(锚='$anchor' 命令=$cmds/4),见 S0_JOIN.log"; fi

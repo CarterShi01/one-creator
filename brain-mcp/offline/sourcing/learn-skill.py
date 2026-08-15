@@ -13,7 +13,7 @@ Writes to two places:
   1. team/core/skills/<name>.md -- the finished SKILL.md (local source)
   2. team/core/catalog.yaml -- adds a kind:skill entry (with label
      bindings: which roles/projects it applies to)
-Then you run install-team, and it gets published to the relevant role
+Then Agent Profile compiles it and Distribution publishes it to the relevant role
 profiles.
 
 Usage:
@@ -41,13 +41,12 @@ def _repo_root(start):
 REPO = _repo_root(os.path.dirname(os.path.abspath(__file__)))
 if REPO not in sys.path:
     sys.path.insert(0, REPO)
-sys.path.insert(0, os.path.join(REPO, "team", "materialize", "model"))
+sys.path.insert(0, os.path.join(REPO, "team"))
 import catalog_api as capability_api  # noqa: E402
 
 
 def _emit_promoted(name, source):
-    """Emits a skill_promoted learning-funnel event, through the materialize
-    public gate. `outcome` is reused as a source tag
+    """Emit a skill_promoted event through Team's telemetry module. `outcome` is reused as a source tag
     (session/candidate/reverse-import -- none of these are failure
     words, they all count as normal). fail-safe: telemetry must never
     block the main flow that writes the source of truth."""
@@ -55,8 +54,8 @@ def _emit_promoted(name, source):
         team = os.path.join(REPO, "team")
         if team not in sys.path:
             sys.path.insert(0, team)
-        from materialize import api
-        api.usage.record(name, kind="skill_promoted", outcome=source)
+        import usage
+        usage.record(name, kind="skill_promoted", outcome=source)
     except Exception:  # noqa: BLE001
         pass
 
@@ -115,7 +114,7 @@ def write_skill(name, content, desc, labels, source, team_dir, force, dry_run):
     _emit_promoted(name, source)   # funnel stage 4: landing in the source of truth counts as promoted; both /learn and promotion go through here
     return {"ok": True, "name": name, "wrote": [f"team/core/skills/{name}.md", os.path.relpath(rp, REPO)],
             "labels": labels,
-            "next": "跑 `bash team/materialize/install/install-team.sh` 让它发到相关角色 profile。"}
+            "next": "发布 Agent Profile Release 后跑 `oc sync`。"}
 
 
 def main(argv):

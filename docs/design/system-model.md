@@ -98,7 +98,8 @@ offline/     不在请求主路的任务
 - 领域前门：`/team /work /project /ocgoal`；
 - 横切：`/learn /brain`。
 
-声明在 `team/core/commands/`，确定性物化到各 Hand。常驻只给路标，正文按需下钻。
+声明在 `distribution/entrypoints/specs/`，由 target renderer 确定性投影到各 Hand。常驻只给路标，
+正文按需下钻；Team 不拥有 command。
 
 ### 2.5 Storage：真相住哪、怎样恢复
 
@@ -117,8 +118,9 @@ Storage 由四问推导介质：谁写、增长是否有界、归谁、谁怎样
 
 ### 2.6 Governance：谁来管、用什么管
 
-每个公民由 Team 中的 meta role 管理，并拥有自己的 `*-ops/` 校验/生成/体检。`materialize/` 是确定性
-编译，`*-ops/` 是带判断的治理动作；二者分开，才能用生成 diff 作为漂移闸。
+每个 Domain 公民通过公共 Manager 协议声明 `DomainSurface.operator`。Agent Profile 将 operator
+直接编译为 System Profile；Brain 将 operation/resource 直接编译为 MCP wire。它们不再绕道 Team
+生成 meta role。各 Domain 仍可拥有自己的 `*-ops/` 校验/生成/体检，生成 diff 继续作为漂移闸。
 
 Storage 的治理者是 system/infra 运维角色，工具在 `storage/storage-ops/`；这不改变它“基础模块而非
 公民”的身份。

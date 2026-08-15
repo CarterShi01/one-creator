@@ -63,7 +63,7 @@ git pull --ff-only
 printf 'one-creator=%s\n' "$(git rev-parse --short HEAD)"
 
 log "core static gates"
-python3 brain-mcp/tests/selftest_mounts.py
+bash tools/verification/agent-interface-gate.sh offline
 
 log "refresh brain cockpit services"
 # ⚠️ 2026-08-06:此前这里是 `up -d brain-mcp brain-mcp-orchestrator` —— 而 `brain-mcp`
@@ -75,10 +75,11 @@ docker compose up -d brain-mcp-orchestrator brain-mcp-cockpit-bot
 docker compose restart brain-mcp-orchestrator brain-mcp-cockpit-bot
 
 log "refresh hand bundles"
-python3 distribution/bundle/build_bundle.py
-test -f team/.gen/bundles/cc.tar.gz || die "missing team/.gen/bundles/cc.tar.gz"
-test -f team/.gen/bundles/codex.tar.gz || die "missing team/.gen/bundles/codex.tar.gz"
-ls -la team/.gen/bundles/
+python3 distribution/package/build_release.py
+test -f distribution/.gen/releases/claude-code.tar.gz || die "missing claude-code release"
+test -f distribution/.gen/releases/codex.tar.gz || die "missing codex release"
+test -f distribution/.gen/releases/hermes.tar.gz || die "missing hermes release"
+ls -la distribution/.gen/releases/
 
 log "core health"
 TS_IP="$(tailscale ip -4 | head -n 1)"

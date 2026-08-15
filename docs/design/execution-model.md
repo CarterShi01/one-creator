@@ -121,8 +121,8 @@ WorkItem 管理与 notebook 类 Role。数量由 roster 机械验证，不再以
 
 ### 2.c — runner 消费(执行体 = 手侧 pull runner)✅ **离线实现完成，生产默认关闭**
 
-顶层`runner/`是实现authority；`team/materialize`只把它以既有`oc run`接口安装到
-`~/.oc/runner/`。Brain的`work_next(automated=true, limit=空闲slot)`在发lease前只放行
+顶层 `runner/` 是实现 authority，并发布独立 component；Distribution 的 `oc runner install` 将它安装到
+`~/.oc/runner/`，基础 `oc join` 不偷装。Brain 的 `work_next(automated=true, limit=空闲slot)` 在发 lease 前只放行
 active `mode-a`且满足execution policy的Card。Runner默认global=2、per-project=1，
 Supervisor统一`work_alive/work_renew`与取消，Core统一终态/HITL回写。
 

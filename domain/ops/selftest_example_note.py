@@ -34,7 +34,8 @@ REPO = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__)
 if REPO not in sys.path:
     sys.path.insert(0, REPO)
 
-from domain import Citizen, Manager, append, cas, field, read, write   # noqa: E402
+from domain import (Citizen, DomainDefinition, Manager, append, cas, field,
+                    read, write)                                      # noqa: E402
 from domain.store import InjectedStore                                 # noqa: E402
 
 OK = []
@@ -57,9 +58,11 @@ class Note(Citizen, store=InjectedStore("demo:notes"), key="slug"):
     revision: int = field(server_managed=True, default=1)
 
 
-class NoteManager(Manager, owns=[Note], profile="note-keeper", domain="note",
-                  manifest={"title": "Notes", "summary": "便签域(示例)",
-                            "truth_kind": "declaration-yaml"}):
+class NoteManager(
+        Manager, owns=[Note],
+        definition=DomainDefinition.declare(
+            "note", title="Notes", summary="便签域(示例)",
+            truth_kind="test", operator_id="note-keeper")):
     """The note domain: all the "business code" in this file."""
 
     @read(address="note://{slug}", name="note", title="One note")
@@ -119,28 +122,29 @@ class _Mem:
 
 _DECL_HEAD = """
 import sys; sys.path.insert(0, %r)
-from domain import Citizen, Manager, cas, field, write
+from domain import Citizen, DomainDefinition, Manager, cas, field, write
 from domain.store import InjectedStore
 class N(Citizen, store=InjectedStore("d"), key="slug"):
     slug: str
     title: str = field(minlen=1)
     revision: int = field(server_managed=True, default=1)
-_M = {"title": "T", "summary": "s", "truth_kind": "declaration-yaml"}
+_D = DomainDefinition.declare("d", title="T", summary="s",
+                              truth_kind="test", operator_id="p")
 """ % REPO
 
 _BAD_DECLARATIONS = [
     ("把服务端字段开成可写", """
-class M(Manager, owns=[N], profile="p", domain="d", manifest=_M):
+class M(Manager, owns=[N], definition=_D):
     @write(target=N, fields=("revision",))
     def bad(self, slug, revision=None): return None
 """, "write-locked"),
     ("签名与声明对不上", """
-class M(Manager, owns=[N], profile="p", domain="d", manifest=_M):
+class M(Manager, owns=[N], definition=_D):
     @write(target=N, fields=("title",))
     def bad(self, slug, title=None, sneaky=None): return None
 """, "签名与 OperationSpec 不一致"),
     ("CAS 指向不存在的字段", """
-class M(Manager, owns=[N], profile="p", domain="d", manifest=_M):
+class M(Manager, owns=[N], definition=_D):
     @write(target=N, fields=("title",), precondition=cas("nope", "expected_nope"))
     def bad(self, slug, title=None, expected_nope=None): return None
 """, "CAS 字段不存在"),

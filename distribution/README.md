@@ -1,35 +1,42 @@
-# distribution/ — OC 客户端与制品分发
+# `distribution/` — Agent 接口的交付、安装与收敛
 
-`distribution/` 回答一个问题：**已经由各领域生成的 OC 制品，怎样被打包、发布并送到目标 Agent Runtime。**
-
-它不是新的能力目录，也不拥有 Team、Runner 或 Domain 的源码。源码仍由各自领域拥有；
-`distribution/` 只拥有跨目标的运输协议和用户入口。
+Distribution 只消费两份目标无关 release：
 
 ```text
-distribution/
-├── cli/                 # 用户入口：curl 安装的 oc
-├── bundle/              # bundle 构建与只读分发端点
-└── tests/               # repo apply 与 bundle apply 的等价性门
+AgentProfileRelease + Brain McpClientManifest
+  → resolve → render → package → publish
+  → install/apply → reconcile/sync → doctor/rollback
 ```
 
-当前 v2 编译链已经落地：
+它不读取 Team、Domain 或 Brain 源码，不部署 Brain/Storage 等内部服务，也不拥有 Runner 源码。
 
-- `resolve/` 只 join `McpClientManifest + AgentProfileRelease`；
-- `render/` 按 target capability 生成原生树，`package/` 产出 repo-less v2 bundle；
-- `apply/` 维护 owned-file ledger，支持原子应用、no-op、漂移诊断和失败回滚；
-- `team/materialize` 只剩迁移期兼容实现，不再进入 v2 bundle。
+## 目录
 
-术语：
+```text
+cli/             curl 安装的 `oc`；join/sync/doctor/runner/run
+targets/         CC/Codex/Hermes feature、project-context 与安装描述符
+resolve/         跨 release join 与 applicability 校验
+render/          target-native plugin/profile 文件树
+package/         deterministic、repo-less bundle
+apply/           owned-file transaction、InstalledState、rollback
+entrypoints/     用户 workflow spec
+lifecycle/       vendor-neutral 策略与 CC hook 实现
+bundle/          只读 HTTP release route
+tests/           package/install/upgrade/tamper/rollback 契约
+```
 
-- `compile/render`：领域声明生成目标无关或目标相关制品；
-- `bundle`：可运输、无 secret、自足的制品；
-- `distribute`：发布或下载 bundle，不修改目标 Runtime；
-- `apply/install`：在目标 Runtime 上产生副作用；
-- `sync/reconcile`：令已安装状态与期望版本一致。
+## 三个目标形态
 
-边界约束：
+- Claude Code：`.claude-plugin/plugin.json` + agents/skills/commands/hooks + `.mcp.json`；
+- Codex：本地 marketplace + `.codex-plugin/plugin.json`，Profile/command 明确降级成 Skill；
+- Hermes：native Provider profiles，Distribution owned content 与用户 config/session/memory 分离。
 
-1. `distribution/` 可以消费 Team/Runner 的公开制品，不取得其源码所有权。
-2. Team 不再新增 CLI、HTTP 分发端点或 bundle 生命周期实现。
-3. Infra 的服务部署不属于这里。
-4. `curl | sh`、`oc join/sync/doctor/run` 是产品契约，迁移中保持兼容。
+所有 target 都用 `~/.oc/installations/<target>/<scope>.json` 记录拥有的文件和 release。未知文件默认不动；
+prepare 后先做目标原生注册/校验，成功才 commit，失败按 pending receipt 精确 rollback。
+
+Runner 是 `runner/` 发布的独立 opaque component，只由 `oc runner install` 安装，不随基础 join 偷装。
+
+```bash
+python3 distribution/package/build_release.py
+python3 distribution/tests/selftest_v2.py
+```

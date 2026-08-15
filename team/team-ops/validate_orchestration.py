@@ -59,19 +59,19 @@ REQUIRED_TASK = ("id", "role", "prompt")
 def load_roster():
     """Return (roles, skills) -- every capability declared across the roster.
 
-    Goes through materialize's public gate so selectors are flattened and group-level
+    Goes through Team's resolver so selectors are flattened and group-level
     inheritance is included (same derivation the retired workflow.py used).
     """
     team = os.path.join(ROOT, "team")
     if team not in sys.path:
         sys.path.insert(0, team)
-    from materialize import api  # noqa: E402
+    import resolver
 
     with open(ROSTER_YAML, encoding="utf-8") as f:
         d = yaml.safe_load(f) or {}
     roles, skills = set(), set()
     for r in d.get("roles", []) or []:
-        v = api.resolver.role_view(r, d)
+        v = resolver.role_view(r, d)
         roles.add(v["name"])
         skills.update(v["skills"])
     return roles, skills

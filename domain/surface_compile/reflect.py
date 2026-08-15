@@ -1,4 +1,4 @@
-"""Compile a v1 concrete manifest plus an optional Manager into DomainSurface v2."""
+"""Compile a concrete Manager (or an unmigrated v1 declaration) into DomainSurface v2."""
 from __future__ import annotations
 
 import re
@@ -48,7 +48,11 @@ def _risk(approval: str, effects: tuple[str, ...]) -> str:
 
 
 def _publication(exposure: object) -> str:
-    return "public" if exposure in ("tool", "public") else "internal"
+    if exposure in ("tool", "public"):
+        return "public"
+    if exposure == "hidden":
+        return "hidden"
+    return "internal"
 
 
 def _manager_methods(manager_cls) -> dict[str, object]:
@@ -58,7 +62,7 @@ def _manager_methods(manager_cls) -> dict[str, object]:
 def compile_surface(repo: Path, path: Path, document: Mapping[str, object],
                     manager_cls=None) -> DomainSurface:
     domain = str(document["domain"])
-    definition = (manager_cls.__definition__ if manager_cls and manager_cls.__definition__
+    definition = (manager_cls.__definition__ if manager_cls
                   else DomainDefinition.from_v1(document))
     methods = _manager_methods(manager_cls)
 
@@ -85,7 +89,21 @@ def compile_surface(repo: Path, path: Path, document: Mapping[str, object],
 
     resources = []
     resource_ids: set[str] = set()
-    for item in ((document.get("resources") or {}).get("read") or []):
+    declared_resources = []
+    if manager_cls:
+        for source_name, fn in manager_cls.methods(kind="read"):
+            address = getattr(fn, "__address__", None)
+            if address:
+                declared_resources.append({
+                    "name": source_name,
+                    "uriTemplate": address,
+                    "mimeType": getattr(fn, "__mime__", "application/json"),
+                    "visibility": getattr(fn, "__visibility__", "scoped"),
+                    "status": fn.__operation__.status,
+                })
+    else:
+        declared_resources = list(((document.get("resources") or {}).get("read") or []))
+    for item in declared_resources:
         rid = resource_id(item)
         if rid in resource_ids:
             raise ValueError(f"{domain}: duplicate resource id {rid}")
@@ -101,33 +119,61 @@ def compile_surface(repo: Path, path: Path, document: Mapping[str, object],
 
     operations = []
     operation_names: set[str] = set()
-    mutations = list(document.get("mutations") or [])
-    for item in mutations:
-        source_name = str(item["name"])
-        operation_names.add(source_name)
-        fn = methods.get(source_name)
-        input_schema = domain_schema.of(fn) if fn else {"type": "object"}
-        result_schema: dict[str, object] = {}
-        effects = ("writes-domain-truth",)
-        if any(str(target).startswith(("$", "http://", "https://"))
-               for target in item.get("writes") or ()):
-            effects = (*effects, "external-effect")
-        approval = _approval(item.get("approval"))
-        operations.append(OperationSurface(
-            ref=operation_ref(domain, operation_id(domain, source_name)),
-            source_name=source_name,
-            kind="mutation",
-            publication=_publication(item.get("exposure")),
-            input_schema=input_schema,
-            result_schema=result_schema,
-            input_schema_digest=content_digest(input_schema),
-            result_schema_digest=content_digest(result_schema),
-            effects=effects,
-            risk=_risk(approval, effects),
-            approval=approval,
-            status=str(item.get("status") or "implemented"),
-            schema_status="typed" if fn else "legacy-untyped",
-        ))
+    if manager_cls:
+        mutations = []
+        for source_name, fn in methods.items():
+            spec = fn.__operation__
+            if spec.writes_truth:
+                mutations.append((source_name, fn, spec))
+        for source_name, fn, spec in mutations:
+            operation_names.add(source_name)
+            input_schema = domain_schema.of(fn)
+            result_schema: dict[str, object] = {}
+            effects = ("writes-domain-truth",)
+            if any(str(target).startswith(("$", "http://", "https://"))
+                   for target in spec.writes):
+                effects = (*effects, "external-effect")
+            approval = spec.approval.name if spec.approval else "none"
+            operations.append(OperationSurface(
+                ref=operation_ref(domain, operation_id(domain, source_name)),
+                source_name=source_name, kind="mutation",
+                publication=_publication(spec.exposure),
+                input_schema=input_schema, result_schema=result_schema,
+                input_schema_digest=content_digest(input_schema),
+                result_schema_digest=content_digest(result_schema),
+                effects=effects, risk=_risk(approval, effects), approval=approval,
+                contract_kind=spec.manifest_kind,
+                writes=tuple(spec.writes),
+                validators=tuple(validator.command() for validator in spec.validators),
+                implemented_by=f"{domain}/manager.py",
+                status=spec.status, schema_status="typed",
+            ))
+    else:
+        for item in document.get("mutations") or ():
+            source_name = str(item["name"])
+            operation_names.add(source_name)
+            input_schema = {"type": "object"}
+            result_schema: dict[str, object] = {}
+            effects = ("writes-domain-truth",)
+            if any(str(target).startswith(("$", "http://", "https://"))
+                   for target in item.get("writes") or ()):
+                effects = (*effects, "external-effect")
+            approval = _approval(item.get("approval"))
+            operations.append(OperationSurface(
+                ref=operation_ref(domain, operation_id(domain, source_name)),
+                source_name=source_name, kind="mutation",
+                publication=_publication(item.get("exposure")),
+                input_schema=input_schema, result_schema=result_schema,
+                input_schema_digest=content_digest(input_schema),
+                result_schema_digest=content_digest(result_schema),
+                effects=effects, risk=_risk(approval, effects), approval=approval,
+                contract_kind=str(item.get("kind") or "mutation"),
+                writes=tuple(item.get("writes") or ()),
+                validators=tuple(item.get("validate_after") or ()),
+                implemented_by=str(item.get("implemented_by") or ""),
+                status=str(item.get("status") or "implemented"),
+                schema_status="legacy-untyped",
+            ))
 
     # Manager query tools and compile operations are not represented by v1's
     # ``mutations`` list.  Addressed reads are already resources above.
@@ -145,9 +191,7 @@ def compile_surface(repo: Path, path: Path, document: Mapping[str, object],
             ref=operation_ref(domain, operation_id(domain, source_name)),
             source_name=source_name,
             kind="query" if kind == "read" else "compile",
-            # Compile/query helpers are not automatically agent-callable.  A
-            # public MCP binding must be explicit in the concrete manifest.
-            publication="internal",
+            publication="public",
             input_schema=input_schema,
             result_schema=result_schema,
             input_schema_digest=content_digest(input_schema),
@@ -158,27 +202,31 @@ def compile_surface(repo: Path, path: Path, document: Mapping[str, object],
             status=fn.__operation__.status,
         ))
 
-    manager = dict(document.get("manager") or {})
     operator = None
-    if manager.get("status") == "implemented" and manager.get("profile"):
+    if definition.operator:
         public_operations = tuple(item.ref for item in operations
                                   if item.publication == "public"
                                   and item.status == "implemented")
         public_resources = tuple(item.ref for item in resources
                                  if item.status == "implemented")
         operator = OperatorSpec(
-            id=kebab(str(manager["profile"])),
-            summary=definition.summary,
+            id=definition.operator.id,
+            summary=definition.operator.summary,
             operations=public_operations,
             resources=public_resources,
             invocation="manage",
         )
 
-    source_paths = [path]
+    source_paths = [] if manager_cls else [path]
     for candidate in (repo / domain / "manager.py", repo / domain / "model.py",
                       repo / domain / "resources.py"):
         if candidate.is_file():
             source_paths.append(candidate)
+    for declared in definition.truth.paths:
+        if "://" in declared or declared.startswith("$"):
+            continue
+        source_paths.extend(candidate for candidate in repo.glob(declared)
+                            if candidate.is_file())
     return DomainSurface(
         definition=definition,
         objects=tuple(sorted(objects, key=lambda item: str(item.ref))),

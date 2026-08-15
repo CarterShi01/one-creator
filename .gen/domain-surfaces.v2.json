@@ -3,7 +3,7 @@
     "max_reader": 2,
     "min_reader": 2
   },
-  "content_digest": "sha256:675e90d7807bb998be76966fe8e9009d0c47c0ecf3b6d1e1d9f1a9a29dfbec13",
+  "content_digest": "sha256:3d32b47924e8707ca007b6fb439cc024fc5242ba72527721fe7a886359319151",
   "domains": [
     {
       "objects": [
@@ -243,9 +243,11 @@
       "operations": [
         {
           "approval": "none",
+          "contract_kind": "query",
           "effects": [
             "reads-domain-truth"
           ],
+          "implemented_by": "",
           "input_schema": {
             "properties": {
               "query": {
@@ -259,20 +261,24 @@
           },
           "input_schema_digest": "sha256:1dc63095e8672403bbe40fa26719d175e695c0167f6daad6b9655f6506491f01",
           "kind": "query",
-          "publication": "internal",
+          "publication": "public",
           "ref": "domain://architecture/operation/impact",
           "result_schema": {},
           "result_schema_digest": "sha256:44136fa355b3678a1146ad16f7e8649e94fb4fc21fe77e8310c060f61caaff8a",
           "risk": "read-only",
           "schema_status": "typed",
           "source_name": "architecture_impact",
-          "status": "implemented"
+          "status": "implemented",
+          "validators": [],
+          "writes": []
         },
         {
           "approval": "none",
+          "contract_kind": "query",
           "effects": [
             "reads-domain-truth"
           ],
+          "implemented_by": "",
           "input_schema": {
             "properties": {
               "query": {
@@ -286,66 +292,80 @@
           },
           "input_schema_digest": "sha256:1dc63095e8672403bbe40fa26719d175e695c0167f6daad6b9655f6506491f01",
           "kind": "query",
-          "publication": "internal",
+          "publication": "public",
           "ref": "domain://architecture/operation/locate",
           "result_schema": {},
           "result_schema_digest": "sha256:44136fa355b3678a1146ad16f7e8649e94fb4fc21fe77e8310c060f61caaff8a",
           "risk": "read-only",
           "schema_status": "typed",
           "source_name": "architecture_locate",
-          "status": "implemented"
+          "status": "implemented",
+          "validators": [],
+          "writes": []
         },
         {
           "approval": "none",
+          "contract_kind": "query",
           "effects": [
             "reads-domain-truth"
           ],
+          "implemented_by": "",
           "input_schema": {
             "properties": {},
             "type": "object"
           },
           "input_schema_digest": "sha256:efddc7bd8bbcef73a14eb1ace1ffdaec81e518ef1e13c1e9271d0b8acb694a49",
           "kind": "query",
-          "publication": "internal",
+          "publication": "public",
           "ref": "domain://architecture/operation/map",
           "result_schema": {},
           "result_schema_digest": "sha256:44136fa355b3678a1146ad16f7e8649e94fb4fc21fe77e8310c060f61caaff8a",
           "risk": "read-only",
           "schema_status": "typed",
           "source_name": "architecture_map",
-          "status": "implemented"
+          "status": "implemented",
+          "validators": [],
+          "writes": []
         },
         {
           "approval": "none",
+          "contract_kind": "query",
           "effects": [
             "reads-domain-truth"
           ],
+          "implemented_by": "",
           "input_schema": {
             "properties": {},
             "type": "object"
           },
           "input_schema_digest": "sha256:efddc7bd8bbcef73a14eb1ace1ffdaec81e518ef1e13c1e9271d0b8acb694a49",
           "kind": "compile",
-          "publication": "internal",
+          "publication": "public",
           "ref": "domain://architecture/operation/review",
           "result_schema": {},
           "result_schema_digest": "sha256:44136fa355b3678a1146ad16f7e8649e94fb4fc21fe77e8310c060f61caaff8a",
           "risk": "read-only",
           "schema_status": "typed",
           "source_name": "review",
-          "status": "planned"
+          "status": "planned",
+          "validators": [],
+          "writes": []
         }
       ],
       "operator": {
         "id": "system-architect",
         "invocation": "manage",
-        "operations": [],
+        "operations": [
+          "domain://architecture/operation/map",
+          "domain://architecture/operation/locate",
+          "domain://architecture/operation/impact"
+        ],
         "resources": [],
         "summary": "系统全景模型:六根功能轴的定义、概念图与模块边界;把散在各处的声明 join 成一张可查询的图。"
       },
       "ref": "domain://architecture",
       "resources": [],
-      "source_digest": "sha256:4d206479fe8eb6ab3cb18c0c08f27223f3978ec00c5617f940aa8da970932cf2",
+      "source_digest": "sha256:2df438e9d5d47496405dde881728d2ef62ccd12682d2b980250ee7872a929d1f",
       "summary": "系统全景模型:六根功能轴的定义、概念图与模块边界;把散在各处的声明 join 成一张可查询的图。",
       "title": "Architecture",
       "truth": {
@@ -363,9 +383,11 @@
       "operations": [
         {
           "approval": "authenticated-principal",
+          "contract_kind": "create-directory",
           "effects": [
             "writes-domain-truth"
           ],
+          "implemented_by": "brain-mcp/app/desk_api.py",
           "input_schema": {
             "type": "object"
           },
@@ -378,13 +400,21 @@
           "risk": "controlled-write",
           "schema_status": "legacy-untyped",
           "source_name": "desk_mkdir",
-          "status": "implemented"
+          "status": "implemented",
+          "validators": [
+            "PYTHONPATH=brain-mcp python3 brain-mcp/tests/selftest_desk_api.py"
+          ],
+          "writes": [
+            "storage://desk.files"
+          ]
         },
         {
           "approval": "authenticated-principal",
+          "contract_kind": "move-entry",
           "effects": [
             "writes-domain-truth"
           ],
+          "implemented_by": "brain-mcp/app/desk_api.py",
           "input_schema": {
             "type": "object"
           },
@@ -397,13 +427,21 @@
           "risk": "controlled-write",
           "schema_status": "legacy-untyped",
           "source_name": "desk_move",
-          "status": "implemented"
+          "status": "implemented",
+          "validators": [
+            "PYTHONPATH=brain-mcp python3 brain-mcp/tests/selftest_desk_api.py"
+          ],
+          "writes": [
+            "storage://desk.files"
+          ]
         },
         {
           "approval": "authenticated-principal",
+          "contract_kind": "restore-entry",
           "effects": [
             "writes-domain-truth"
           ],
+          "implemented_by": "brain-mcp/app/desk_api.py",
           "input_schema": {
             "type": "object"
           },
@@ -416,13 +454,21 @@
           "risk": "controlled-write",
           "schema_status": "legacy-untyped",
           "source_name": "desk_restore",
-          "status": "implemented"
+          "status": "implemented",
+          "validators": [
+            "PYTHONPATH=brain-mcp python3 brain-mcp/tests/selftest_desk_api.py"
+          ],
+          "writes": [
+            "storage://desk.files"
+          ]
         },
         {
           "approval": "authenticated-principal",
+          "contract_kind": "trash-entry",
           "effects": [
             "writes-domain-truth"
           ],
+          "implemented_by": "brain-mcp/app/desk_api.py",
           "input_schema": {
             "type": "object"
           },
@@ -435,13 +481,21 @@
           "risk": "controlled-write",
           "schema_status": "legacy-untyped",
           "source_name": "desk_trash",
-          "status": "implemented"
+          "status": "implemented",
+          "validators": [
+            "PYTHONPATH=brain-mcp python3 brain-mcp/tests/selftest_desk_api.py"
+          ],
+          "writes": [
+            "storage://desk.files"
+          ]
         },
         {
           "approval": "authenticated-principal",
+          "contract_kind": "upsert-file",
           "effects": [
             "writes-domain-truth"
           ],
+          "implemented_by": "brain-mcp/app/desk_api.py",
           "input_schema": {
             "type": "object"
           },
@@ -454,7 +508,13 @@
           "risk": "controlled-write",
           "schema_status": "legacy-untyped",
           "source_name": "desk_write",
-          "status": "implemented"
+          "status": "implemented",
+          "validators": [
+            "PYTHONPATH=brain-mcp python3 brain-mcp/tests/selftest_desk_api.py"
+          ],
+          "writes": [
+            "storage://desk.files"
+          ]
         }
       ],
       "ref": "domain://desk",
@@ -909,9 +969,11 @@
       "operations": [
         {
           "approval": "explicit-human-confirmation",
+          "contract_kind": "cas-update",
           "effects": [
             "writes-domain-truth"
           ],
+          "implemented_by": "goal/manager.py",
           "input_schema": {
             "properties": {
               "expected_revision": {
@@ -961,13 +1023,22 @@
           "risk": "controlled-write",
           "schema_status": "typed",
           "source_name": "area_upsert",
-          "status": "implemented"
+          "status": "implemented",
+          "validators": [
+            "python3 goal/goal-ops/validate_goal_objects.py",
+            "python3 project/project-ops/validate_project_objects.py"
+          ],
+          "writes": [
+            "storage://oc.object-db#area"
+          ]
         },
         {
           "approval": "explicit-human-confirmation",
+          "contract_kind": "cas-update",
           "effects": [
             "writes-domain-truth"
           ],
+          "implemented_by": "goal/manager.py",
           "input_schema": {
             "properties": {
               "context": {
@@ -1229,13 +1300,22 @@
           "risk": "controlled-write",
           "schema_status": "typed",
           "source_name": "goal_context_update",
-          "status": "implemented"
+          "status": "implemented",
+          "validators": [
+            "python3 goal/goal-ops/validate_goal_objects.py",
+            "python3 project/project-ops/validate_project_objects.py"
+          ],
+          "writes": [
+            "storage://oc.object-db#goal"
+          ]
         },
         {
           "approval": "explicit-human-confirmation",
+          "contract_kind": "patch",
           "effects": [
             "writes-domain-truth"
           ],
+          "implemented_by": "goal/manager.py",
           "input_schema": {
             "properties": {
               "main_thread": {
@@ -1265,33 +1345,46 @@
           "risk": "controlled-write",
           "schema_status": "typed",
           "source_name": "focus_update",
-          "status": "implemented"
+          "status": "implemented",
+          "validators": [
+            "python3 goal/goal-ops/validate_goal_objects.py",
+            "python3 project/project-ops/validate_project_objects.py"
+          ],
+          "writes": [
+            "storage://oc.object-db#focus"
+          ]
         },
         {
           "approval": "none",
+          "contract_kind": "query",
           "effects": [
             "reads-domain-truth"
           ],
+          "implemented_by": "",
           "input_schema": {
             "properties": {},
             "type": "object"
           },
           "input_schema_digest": "sha256:efddc7bd8bbcef73a14eb1ace1ffdaec81e518ef1e13c1e9271d0b8acb694a49",
           "kind": "compile",
-          "publication": "internal",
+          "publication": "public",
           "ref": "domain://goal/operation/review",
           "result_schema": {},
           "result_schema_digest": "sha256:44136fa355b3678a1146ad16f7e8649e94fb4fc21fe77e8310c060f61caaff8a",
           "risk": "read-only",
           "schema_status": "typed",
           "source_name": "review",
-          "status": "planned"
+          "status": "planned",
+          "validators": [],
+          "writes": []
         },
         {
           "approval": "explicit-human-confirmation",
+          "contract_kind": "cas-update",
           "effects": [
             "writes-domain-truth"
           ],
+          "implemented_by": "goal/manager.py",
           "input_schema": {
             "properties": {
               "area": {
@@ -1344,7 +1437,14 @@
           "risk": "controlled-write",
           "schema_status": "typed",
           "source_name": "goal_upsert",
-          "status": "implemented"
+          "status": "implemented",
+          "validators": [
+            "python3 goal/goal-ops/validate_goal_objects.py",
+            "python3 project/project-ops/validate_project_objects.py"
+          ],
+          "writes": [
+            "storage://oc.object-db#goal"
+          ]
         }
       ],
       "operator": {
@@ -1353,17 +1453,17 @@
         "operations": [
           "domain://goal/operation/upsert",
           "domain://goal/operation/area-upsert",
-          "domain://goal/operation/context-update",
-          "domain://goal/operation/focus-update"
+          "domain://goal/operation/focus-update",
+          "domain://goal/operation/context-update"
         ],
         "resources": [
-          "domain://goal/resource/area-index",
-          "domain://goal/resource/area-area",
-          "domain://goal/resource/goal-focus",
-          "domain://goal/resource/goal-index",
-          "domain://goal/resource/goal-goal",
-          "domain://goal/resource/goal-goal-context",
-          "domain://goal/resource/goal-goal-session"
+          "domain://goal/resource/areas",
+          "domain://goal/resource/goals",
+          "domain://goal/resource/focus",
+          "domain://goal/resource/area",
+          "domain://goal/resource/goal",
+          "domain://goal/resource/goal-context",
+          "domain://goal/resource/goal-session"
         ],
         "summary": "OC Area、Goal 与 Focus 的注意力声明域。"
       },
@@ -1371,62 +1471,62 @@
       "resources": [
         {
           "media_type": "application/json",
-          "ref": "domain://goal/resource/area-area",
-          "source_name": "area://{area}",
+          "ref": "domain://goal/resource/area",
+          "source_name": "area",
           "status": "implemented",
           "uri_template": "area://{area}",
           "visibility": "scoped"
         },
         {
           "media_type": "application/json",
-          "ref": "domain://goal/resource/area-index",
-          "source_name": "area://index",
+          "ref": "domain://goal/resource/areas",
+          "source_name": "areas",
           "status": "implemented",
           "uri_template": "area://index",
           "visibility": "scoped"
         },
         {
           "media_type": "application/json",
-          "ref": "domain://goal/resource/goal-focus",
-          "source_name": "goal://focus",
+          "ref": "domain://goal/resource/focus",
+          "source_name": "focus",
           "status": "implemented",
           "uri_template": "goal://focus",
           "visibility": "founder"
         },
         {
           "media_type": "application/json",
-          "ref": "domain://goal/resource/goal-goal",
-          "source_name": "goal://{goal}",
+          "ref": "domain://goal/resource/goal",
+          "source_name": "goal",
           "status": "implemented",
           "uri_template": "goal://{goal}",
           "visibility": "scoped"
         },
         {
           "media_type": "application/json",
-          "ref": "domain://goal/resource/goal-goal-context",
-          "source_name": "goal://{goal}/context",
+          "ref": "domain://goal/resource/goal-context",
+          "source_name": "goal_context",
           "status": "implemented",
           "uri_template": "goal://{goal}/context",
           "visibility": "scoped"
         },
         {
           "media_type": "application/json",
-          "ref": "domain://goal/resource/goal-goal-session",
-          "source_name": "goal://{goal}/session",
+          "ref": "domain://goal/resource/goal-session",
+          "source_name": "goal_session",
           "status": "implemented",
           "uri_template": "goal://{goal}/session",
           "visibility": "scoped"
         },
         {
           "media_type": "application/json",
-          "ref": "domain://goal/resource/goal-index",
-          "source_name": "goal://index",
+          "ref": "domain://goal/resource/goals",
+          "source_name": "goals",
           "status": "implemented",
           "uri_template": "goal://index",
           "visibility": "scoped"
         }
       ],
-      "source_digest": "sha256:341bc238bbc48ac448bac57475f29acaaa72ba4dd12fe1c4f1094d294022ff12",
+      "source_digest": "sha256:5774d2f49cc3d2a51a705f621b67f49d7b5240592bdb668073633ab1aef18dd5",
       "summary": "OC Area、Goal 与 Focus 的注意力声明域。",
       "title": "Goal",
       "truth": {
@@ -1900,9 +2000,11 @@
       "operations": [
         {
           "approval": "none",
+          "contract_kind": "query",
           "effects": [
             "reads-domain-truth"
           ],
+          "implemented_by": "",
           "input_schema": {
             "properties": {
               "depth": {
@@ -1931,26 +2033,30 @@
           },
           "input_schema_digest": "sha256:87be1082952b9be5e78e6a29524431caf2f776d81d32b2b6a8713d384a98227b",
           "kind": "compile",
-          "publication": "internal",
+          "publication": "public",
           "ref": "domain://infra/operation/query",
           "result_schema": {},
           "result_schema_digest": "sha256:44136fa355b3678a1146ad16f7e8649e94fb4fc21fe77e8310c060f61caaff8a",
           "risk": "read-only",
           "schema_status": "typed",
           "source_name": "infra_query",
-          "status": "implemented"
+          "status": "implemented",
+          "validators": [],
+          "writes": []
         }
       ],
       "operator": {
         "id": "infra-manager",
         "invocation": "manage",
-        "operations": [],
+        "operations": [
+          "domain://infra/operation/query"
+        ],
         "resources": [],
         "summary": "Machine、Hand 与 Component 的基础设施 as-code 声明域。"
       },
       "ref": "domain://infra",
       "resources": [],
-      "source_digest": "sha256:dfe09e8335b7b9d84ecc2e5d3b2d08506f8389eb1134e072eb512366490b1ffc",
+      "source_digest": "sha256:6cbd0a21ab99655ccf7008bf3035b5959e2e092893a94adfdfba373e1a92880a",
       "summary": "Machine、Hand 与 Component 的基础设施 as-code 声明域。",
       "title": "Infra",
       "truth": {
@@ -1970,9 +2076,11 @@
       "operations": [
         {
           "approval": "writer-has-workitem-scope",
+          "contract_kind": "upsert-document",
           "effects": [
             "writes-domain-truth"
           ],
+          "implemented_by": "brain-mcp/domains/memory/memory_api.py",
           "input_schema": {
             "type": "object"
           },
@@ -1985,13 +2093,21 @@
           "risk": "controlled-write",
           "schema_status": "legacy-untyped",
           "source_name": "memory_doc_write",
-          "status": "implemented"
+          "status": "implemented",
+          "validators": [
+            "PYTHONPATH=brain-mcp python3 brain-mcp/tests/selftest_memory_center.py"
+          ],
+          "writes": [
+            "storage://work.unit"
+          ]
         },
         {
           "approval": "explicit-human-confirmation",
+          "contract_kind": "append-index",
           "effects": [
             "writes-domain-truth"
           ],
+          "implemented_by": "brain-mcp/app/cockpit_api.py",
           "input_schema": {
             "type": "object"
           },
@@ -2004,13 +2120,21 @@
           "risk": "controlled-write",
           "schema_status": "legacy-untyped",
           "source_name": "memory_ingest_adr",
-          "status": "implemented"
+          "status": "implemented",
+          "validators": [
+            "PYTHONPATH=brain-mcp python3 brain-mcp/tests/selftest_memory.py"
+          ],
+          "writes": [
+            "storage://project.memory"
+          ]
         },
         {
           "approval": "writer-has-workitem-scope",
+          "contract_kind": "append-note",
           "effects": [
             "writes-domain-truth"
           ],
+          "implemented_by": "brain-mcp/app/learn_api.py",
           "input_schema": {
             "type": "object"
           },
@@ -2023,13 +2147,23 @@
           "risk": "controlled-write",
           "schema_status": "legacy-untyped",
           "source_name": "learn_deposit",
-          "status": "implemented"
+          "status": "implemented",
+          "validators": [
+            "PYTHONPATH=brain-mcp python3 brain-mcp/tests/selftest_reflux.py",
+            "PYTHONPATH=brain-mcp python3 brain-mcp/tests/selftest_memory.py"
+          ],
+          "writes": [
+            "storage://project.memory",
+            "storage://ledger.reflux"
+          ]
         },
         {
           "approval": "writer-has-workitem-scope",
+          "contract_kind": "create-unit",
           "effects": [
             "writes-domain-truth"
           ],
+          "implemented_by": "brain-mcp/domains/memory/memory_api.py",
           "input_schema": {
             "type": "object"
           },
@@ -2042,13 +2176,21 @@
           "risk": "controlled-write",
           "schema_status": "legacy-untyped",
           "source_name": "memory_unit_open",
-          "status": "implemented"
+          "status": "implemented",
+          "validators": [
+            "PYTHONPATH=brain-mcp python3 brain-mcp/tests/selftest_memory_center.py"
+          ],
+          "writes": [
+            "storage://work.unit"
+          ]
         },
         {
           "approval": "explicit-human-confirmation",
+          "contract_kind": "append-note",
           "effects": [
             "writes-domain-truth"
           ],
+          "implemented_by": "brain-mcp/app/cockpit_api.py",
           "input_schema": {
             "type": "object"
           },
@@ -2061,7 +2203,14 @@
           "risk": "controlled-write",
           "schema_status": "legacy-untyped",
           "source_name": "memory_write",
-          "status": "implemented"
+          "status": "implemented",
+          "validators": [
+            "PYTHONPATH=brain-mcp python3 brain-mcp/tests/selftest_memory.py"
+          ],
+          "writes": [
+            "storage://project.memory",
+            "storage://memory.global"
+          ]
         }
       ],
       "ref": "domain://memory",
@@ -2102,10 +2251,12 @@
       "operations": [
         {
           "approval": "authenticated-principal",
+          "contract_kind": "append-note",
           "effects": [
             "writes-domain-truth",
             "external-effect"
           ],
+          "implemented_by": "notebook/manager.py",
           "input_schema": {
             "type": "object"
           },
@@ -2118,7 +2269,13 @@
           "risk": "external-effect",
           "schema_status": "legacy-untyped",
           "source_name": "notebook_capture",
-          "status": "implemented"
+          "status": "implemented",
+          "validators": [
+            "PYTHONPATH=brain-mcp python3 brain-mcp/tests/selftest_notebook.py"
+          ],
+          "writes": [
+            "$OC_NOTEBOOK_DIR/inbox"
+          ]
         }
       ],
       "ref": "domain://notebook",
@@ -2485,9 +2642,11 @@
       "operations": [
         {
           "approval": "explicit-human-confirmation",
+          "contract_kind": "terminal-archived",
           "effects": [
             "writes-domain-truth"
           ],
+          "implemented_by": "project/manager.py",
           "input_schema": {
             "properties": {
               "expected_revision": {
@@ -2505,20 +2664,28 @@
           },
           "input_schema_digest": "sha256:3e8254300b48af58eae8a0601062d8f9eed836c32128ec1d48c5e0590ff66c85",
           "kind": "mutation",
-          "publication": "internal",
+          "publication": "hidden",
           "ref": "domain://project/operation/archive",
           "result_schema": {},
           "result_schema_digest": "sha256:44136fa355b3678a1146ad16f7e8649e94fb4fc21fe77e8310c060f61caaff8a",
           "risk": "controlled-write",
           "schema_status": "typed",
           "source_name": "project_archive",
-          "status": "implemented"
+          "status": "implemented",
+          "validators": [
+            "python3 project/project-ops/validate_project_objects.py"
+          ],
+          "writes": [
+            "storage://oc.object-db#project"
+          ]
         },
         {
           "approval": "explicit-human-confirmation",
+          "contract_kind": "cas-update",
           "effects": [
             "writes-domain-truth"
           ],
+          "implemented_by": "project/manager.py",
           "input_schema": {
             "properties": {
               "context": {
@@ -2781,13 +2948,21 @@
           "risk": "controlled-write",
           "schema_status": "typed",
           "source_name": "project_context_update",
-          "status": "implemented"
+          "status": "implemented",
+          "validators": [
+            "python3 project/project-ops/validate_project_objects.py"
+          ],
+          "writes": [
+            "storage://oc.object-db#project"
+          ]
         },
         {
           "approval": "explicit-human-confirmation",
+          "contract_kind": "terminal-paused",
           "effects": [
             "writes-domain-truth"
           ],
+          "implemented_by": "project/manager.py",
           "input_schema": {
             "properties": {
               "expected_revision": {
@@ -2805,20 +2980,28 @@
           },
           "input_schema_digest": "sha256:3e8254300b48af58eae8a0601062d8f9eed836c32128ec1d48c5e0590ff66c85",
           "kind": "mutation",
-          "publication": "internal",
+          "publication": "hidden",
           "ref": "domain://project/operation/pause",
           "result_schema": {},
           "result_schema_digest": "sha256:44136fa355b3678a1146ad16f7e8649e94fb4fc21fe77e8310c060f61caaff8a",
           "risk": "controlled-write",
           "schema_status": "typed",
           "source_name": "project_pause",
-          "status": "implemented"
+          "status": "implemented",
+          "validators": [
+            "python3 project/project-ops/validate_project_objects.py"
+          ],
+          "writes": [
+            "storage://oc.object-db#project"
+          ]
         },
         {
           "approval": "explicit-human-confirmation",
+          "contract_kind": "terminal-active",
           "effects": [
             "writes-domain-truth"
           ],
+          "implemented_by": "project/manager.py",
           "input_schema": {
             "properties": {
               "expected_revision": {
@@ -2836,40 +3019,52 @@
           },
           "input_schema_digest": "sha256:3e8254300b48af58eae8a0601062d8f9eed836c32128ec1d48c5e0590ff66c85",
           "kind": "mutation",
-          "publication": "internal",
+          "publication": "hidden",
           "ref": "domain://project/operation/resume",
           "result_schema": {},
           "result_schema_digest": "sha256:44136fa355b3678a1146ad16f7e8649e94fb4fc21fe77e8310c060f61caaff8a",
           "risk": "controlled-write",
           "schema_status": "typed",
           "source_name": "project_resume",
-          "status": "implemented"
+          "status": "implemented",
+          "validators": [
+            "python3 project/project-ops/validate_project_objects.py"
+          ],
+          "writes": [
+            "storage://oc.object-db#project"
+          ]
         },
         {
           "approval": "none",
+          "contract_kind": "query",
           "effects": [
             "reads-domain-truth"
           ],
+          "implemented_by": "",
           "input_schema": {
             "properties": {},
             "type": "object"
           },
           "input_schema_digest": "sha256:efddc7bd8bbcef73a14eb1ace1ffdaec81e518ef1e13c1e9271d0b8acb694a49",
           "kind": "compile",
-          "publication": "internal",
+          "publication": "public",
           "ref": "domain://project/operation/review",
           "result_schema": {},
           "result_schema_digest": "sha256:44136fa355b3678a1146ad16f7e8649e94fb4fc21fe77e8310c060f61caaff8a",
           "risk": "read-only",
           "schema_status": "typed",
           "source_name": "review",
-          "status": "implemented"
+          "status": "planned",
+          "validators": [],
+          "writes": []
         },
         {
           "approval": "explicit-human-confirmation",
+          "contract_kind": "cas-update",
           "effects": [
             "writes-domain-truth"
           ],
+          "implemented_by": "project/manager.py",
           "input_schema": {
             "properties": {
               "area": {
@@ -2933,7 +3128,13 @@
           "risk": "controlled-write",
           "schema_status": "typed",
           "source_name": "project_upsert",
-          "status": "implemented"
+          "status": "implemented",
+          "validators": [
+            "python3 project/project-ops/validate_project_objects.py"
+          ],
+          "writes": [
+            "storage://oc.object-db#project"
+          ]
         }
       ],
       "operator": {
@@ -2944,11 +3145,11 @@
           "domain://project/operation/context-update"
         ],
         "resources": [
-          "domain://project/resource/project-index",
-          "domain://project/resource/project-project",
-          "domain://project/resource/project-project-context",
-          "domain://project/resource/project-project-session",
-          "domain://project/resource/repo-project-path"
+          "domain://project/resource/index",
+          "domain://project/resource/project",
+          "domain://project/resource/project-context",
+          "domain://project/resource/project-session",
+          "domain://project/resource/project-document"
         ],
         "summary": "项目身份、归属 Area/Goal、成员可见性与物化落点的声明域。"
       },
@@ -2956,46 +3157,46 @@
       "resources": [
         {
           "media_type": "application/json",
-          "ref": "domain://project/resource/project-index",
-          "source_name": "project://index",
+          "ref": "domain://project/resource/index",
+          "source_name": "index",
           "status": "implemented",
           "uri_template": "project://index",
           "visibility": "scoped"
         },
         {
           "media_type": "application/json",
-          "ref": "domain://project/resource/project-project",
-          "source_name": "project://{project}",
+          "ref": "domain://project/resource/project",
+          "source_name": "project",
           "status": "implemented",
           "uri_template": "project://{project}",
           "visibility": "scoped"
         },
         {
           "media_type": "application/json",
-          "ref": "domain://project/resource/project-project-context",
-          "source_name": "project://{project}/context",
+          "ref": "domain://project/resource/project-context",
+          "source_name": "project_context",
           "status": "implemented",
           "uri_template": "project://{project}/context",
           "visibility": "scoped"
         },
         {
-          "media_type": "application/json",
-          "ref": "domain://project/resource/project-project-session",
-          "source_name": "project://{project}/session",
+          "media_type": "text/plain",
+          "ref": "domain://project/resource/project-document",
+          "source_name": "project_document",
           "status": "implemented",
-          "uri_template": "project://{project}/session",
+          "uri_template": "repo://{project}/{path}",
           "visibility": "scoped"
         },
         {
           "media_type": "application/json",
-          "ref": "domain://project/resource/repo-project-path",
-          "source_name": "repo://{project}/{path}",
+          "ref": "domain://project/resource/project-session",
+          "source_name": "project_session",
           "status": "implemented",
-          "uri_template": "repo://{project}/{path}",
+          "uri_template": "project://{project}/session",
           "visibility": "scoped"
         }
       ],
-      "source_digest": "sha256:721d4264eb9ec545e5340e379728338a020d8fd8d5b4b5b959f65ce828bb8c38",
+      "source_digest": "sha256:0b13a5d8edb57a209cd1f9d4000358f2c1c5a510499d534c5f4b17d8d2ff216f",
       "summary": "项目身份、归属 Area/Goal、成员可见性与物化落点的声明域。",
       "title": "Project",
       "truth": {
@@ -3180,10 +3381,12 @@
       "operations": [
         {
           "approval": "explicit-human-confirmation",
+          "contract_kind": "terminal-accepted",
           "effects": [
             "writes-domain-truth",
             "external-effect"
           ],
+          "implemented_by": "project-intent/manager.py",
           "input_schema": {
             "properties": {
               "expected_revision": {
@@ -3204,14 +3407,22 @@
           "risk": "external-effect",
           "schema_status": "typed",
           "source_name": "project_intent_accept",
-          "status": "implemented"
+          "status": "implemented",
+          "validators": [
+            "python3 project-intent/project-intent-ops/validate_project_intent.py --protocol-only"
+          ],
+          "writes": [
+            "$OC_PROJECT_INTENT_STORE"
+          ]
         },
         {
           "approval": "explicit-human-confirmation",
+          "contract_kind": "terminal-archived",
           "effects": [
             "writes-domain-truth",
             "external-effect"
           ],
+          "implemented_by": "project-intent/manager.py",
           "input_schema": {
             "properties": {
               "expected_revision": {
@@ -3232,13 +3443,21 @@
           "risk": "external-effect",
           "schema_status": "typed",
           "source_name": "project_intent_archive",
-          "status": "implemented"
+          "status": "implemented",
+          "validators": [
+            "python3 project-intent/project-intent-ops/validate_project_intent.py --protocol-only"
+          ],
+          "writes": [
+            "$OC_PROJECT_INTENT_STORE"
+          ]
         },
         {
           "approval": "none",
+          "contract_kind": "query",
           "effects": [
             "reads-domain-truth"
           ],
+          "implemented_by": "",
           "input_schema": {
             "properties": {
               "project": {
@@ -3252,21 +3471,25 @@
           },
           "input_schema_digest": "sha256:45dbba3dc46a8289bc0e24e80fb8ea3fa34d8106170c2fd78c0718a6f7b10404",
           "kind": "query",
-          "publication": "internal",
+          "publication": "public",
           "ref": "domain://project-intent/operation/ask-context",
           "result_schema": {},
           "result_schema_digest": "sha256:44136fa355b3678a1146ad16f7e8649e94fb4fc21fe77e8310c060f61caaff8a",
           "risk": "read-only",
           "schema_status": "typed",
           "source_name": "project_intent_ask_context",
-          "status": "implemented"
+          "status": "implemented",
+          "validators": [],
+          "writes": []
         },
         {
           "approval": "explicit-human-confirmation",
+          "contract_kind": "create",
           "effects": [
             "writes-domain-truth",
             "external-effect"
           ],
+          "implemented_by": "project-intent/manager.py",
           "input_schema": {
             "properties": {
               "body": {
@@ -3327,13 +3550,21 @@
           "risk": "external-effect",
           "schema_status": "typed",
           "source_name": "project_intent_create",
-          "status": "implemented"
+          "status": "implemented",
+          "validators": [
+            "python3 project-intent/project-intent-ops/validate_project_intent.py --protocol-only"
+          ],
+          "writes": [
+            "$OC_PROJECT_INTENT_STORE"
+          ]
         },
         {
           "approval": "none",
+          "contract_kind": "query",
           "effects": [
             "reads-domain-truth"
           ],
+          "implemented_by": "",
           "input_schema": {
             "properties": {
               "project": {
@@ -3347,20 +3578,24 @@
           },
           "input_schema_digest": "sha256:45dbba3dc46a8289bc0e24e80fb8ea3fa34d8106170c2fd78c0718a6f7b10404",
           "kind": "compile",
-          "publication": "internal",
+          "publication": "public",
           "ref": "domain://project-intent/operation/dream",
           "result_schema": {},
           "result_schema_digest": "sha256:44136fa355b3678a1146ad16f7e8649e94fb4fc21fe77e8310c060f61caaff8a",
           "risk": "read-only",
           "schema_status": "typed",
           "source_name": "project_intent_dream",
-          "status": "implemented"
+          "status": "implemented",
+          "validators": [],
+          "writes": []
         },
         {
           "approval": "none",
+          "contract_kind": "query",
           "effects": [
             "reads-domain-truth"
           ],
+          "implemented_by": "",
           "input_schema": {
             "properties": {
               "node_ref": {
@@ -3374,41 +3609,25 @@
           },
           "input_schema_digest": "sha256:e925262aca8a201da616052d05fca55942ccb6dca340d1e6b5849de13b8063ca",
           "kind": "query",
-          "publication": "internal",
+          "publication": "public",
           "ref": "domain://project-intent/operation/get",
           "result_schema": {},
           "result_schema_digest": "sha256:44136fa355b3678a1146ad16f7e8649e94fb4fc21fe77e8310c060f61caaff8a",
           "risk": "read-only",
           "schema_status": "typed",
           "source_name": "project_intent_get",
-          "status": "implemented"
+          "status": "implemented",
+          "validators": [],
+          "writes": []
         },
         {
           "approval": "explicit-human-confirmation",
+          "contract_kind": "cas-update",
           "effects": [
             "writes-domain-truth",
             "external-effect"
           ],
-          "input_schema": {
-            "type": "object"
-          },
-          "input_schema_digest": "sha256:a2c799262a3ce3c19ef5cdd983bf3d12b43ab3c426227091b909dcb7054738c0",
-          "kind": "mutation",
-          "publication": "public",
-          "ref": "domain://project-intent/operation/link",
-          "result_schema": {},
-          "result_schema_digest": "sha256:44136fa355b3678a1146ad16f7e8649e94fb4fc21fe77e8310c060f61caaff8a",
-          "risk": "external-effect",
-          "schema_status": "legacy-untyped",
-          "source_name": "project_intent_link",
-          "status": "implemented"
-        },
-        {
-          "approval": "explicit-human-confirmation",
-          "effects": [
-            "writes-domain-truth",
-            "external-effect"
-          ],
+          "implemented_by": "project-intent/manager.py",
           "input_schema": {
             "properties": {
               "body": {
@@ -3460,13 +3679,21 @@
           "risk": "external-effect",
           "schema_status": "typed",
           "source_name": "project_intent_patch",
-          "status": "implemented"
+          "status": "implemented",
+          "validators": [
+            "python3 project-intent/project-intent-ops/validate_project_intent.py --protocol-only"
+          ],
+          "writes": [
+            "$OC_PROJECT_INTENT_STORE"
+          ]
         },
         {
           "approval": "none",
+          "contract_kind": "query",
           "effects": [
             "reads-domain-truth"
           ],
+          "implemented_by": "",
           "input_schema": {
             "properties": {
               "depth": {
@@ -3492,21 +3719,25 @@
           },
           "input_schema_digest": "sha256:07c2ff0e4d08c04600408547ab107af9ce84b68899fbb19406b50bc9931e3633",
           "kind": "query",
-          "publication": "internal",
+          "publication": "public",
           "ref": "domain://project-intent/operation/query",
           "result_schema": {},
           "result_schema_digest": "sha256:44136fa355b3678a1146ad16f7e8649e94fb4fc21fe77e8310c060f61caaff8a",
           "risk": "read-only",
           "schema_status": "typed",
           "source_name": "project_intent_query",
-          "status": "implemented"
+          "status": "implemented",
+          "validators": [],
+          "writes": []
         },
         {
           "approval": "explicit-human-confirmation",
+          "contract_kind": "terminal-rejected",
           "effects": [
             "writes-domain-truth",
             "external-effect"
           ],
+          "implemented_by": "project-intent/manager.py",
           "input_schema": {
             "properties": {
               "expected_revision": {
@@ -3527,14 +3758,22 @@
           "risk": "external-effect",
           "schema_status": "typed",
           "source_name": "project_intent_reject",
-          "status": "implemented"
+          "status": "implemented",
+          "validators": [
+            "python3 project-intent/project-intent-ops/validate_project_intent.py --protocol-only"
+          ],
+          "writes": [
+            "$OC_PROJECT_INTENT_STORE"
+          ]
         },
         {
           "approval": "explicit-human-confirmation",
+          "contract_kind": "cas-update",
           "effects": [
             "writes-domain-truth",
             "external-effect"
           ],
+          "implemented_by": "project-intent/manager.py",
           "input_schema": {
             "properties": {
               "conflicts_with": {
@@ -3602,14 +3841,22 @@
           "risk": "external-effect",
           "schema_status": "typed",
           "source_name": "project_intent_set_links",
-          "status": "implemented"
+          "status": "implemented",
+          "validators": [
+            "python3 project-intent/project-intent-ops/validate_project_intent.py --protocol-only"
+          ],
+          "writes": [
+            "$OC_PROJECT_INTENT_STORE"
+          ]
         },
         {
           "approval": "explicit-human-confirmation",
+          "contract_kind": "terminal-superseded",
           "effects": [
             "writes-domain-truth",
             "external-effect"
           ],
+          "implemented_by": "project-intent/manager.py",
           "input_schema": {
             "properties": {
               "expected_revision": {
@@ -3633,13 +3880,21 @@
           "risk": "external-effect",
           "schema_status": "typed",
           "source_name": "project_intent_supersede",
-          "status": "implemented"
+          "status": "implemented",
+          "validators": [
+            "python3 project-intent/project-intent-ops/validate_project_intent.py --protocol-only"
+          ],
+          "writes": [
+            "$OC_PROJECT_INTENT_STORE"
+          ]
         },
         {
           "approval": "none",
+          "contract_kind": "query",
           "effects": [
             "reads-domain-truth"
           ],
+          "implemented_by": "",
           "input_schema": {
             "properties": {
               "project": {
@@ -3653,14 +3908,16 @@
           },
           "input_schema_digest": "sha256:45dbba3dc46a8289bc0e24e80fb8ea3fa34d8106170c2fd78c0718a6f7b10404",
           "kind": "query",
-          "publication": "internal",
+          "publication": "public",
           "ref": "domain://project-intent/operation/validate",
           "result_schema": {},
           "result_schema_digest": "sha256:44136fa355b3678a1146ad16f7e8649e94fb4fc21fe77e8310c060f61caaff8a",
           "risk": "read-only",
           "schema_status": "typed",
           "source_name": "project_intent_validate",
-          "status": "implemented"
+          "status": "implemented",
+          "validators": [],
+          "writes": []
         }
       ],
       "operator": {
@@ -3673,11 +3930,15 @@
           "domain://project-intent/operation/reject",
           "domain://project-intent/operation/archive",
           "domain://project-intent/operation/supersede",
-          "domain://project-intent/operation/link"
+          "domain://project-intent/operation/get",
+          "domain://project-intent/operation/query",
+          "domain://project-intent/operation/validate",
+          "domain://project-intent/operation/ask-context",
+          "domain://project-intent/operation/dream"
         ],
         "resources": [
-          "domain://project-intent/resource/project-intent-project",
-          "domain://project-intent/resource/project-intent-project-node"
+          "domain://project-intent/resource/project-intent-graph",
+          "domain://project-intent/resource/project-intent-node"
         ],
         "summary": "Project 内部可演进的规范意图图；Goal 是业务上游，WorkItem 是执行下游。"
       },
@@ -3685,22 +3946,22 @@
       "resources": [
         {
           "media_type": "application/json",
-          "ref": "domain://project-intent/resource/project-intent-project",
-          "source_name": "project-intent://{project}",
+          "ref": "domain://project-intent/resource/project-intent-graph",
+          "source_name": "project_intent_graph",
           "status": "implemented",
           "uri_template": "project-intent://{project}",
           "visibility": "founder"
         },
         {
           "media_type": "application/json",
-          "ref": "domain://project-intent/resource/project-intent-project-node",
-          "source_name": "project-intent://{project}/{node}",
+          "ref": "domain://project-intent/resource/project-intent-node",
+          "source_name": "project_intent_node",
           "status": "implemented",
           "uri_template": "project-intent://{project}/{node}",
           "visibility": "founder"
         }
       ],
-      "source_digest": "sha256:f49d958d3b9b3386dcd37b5e553b7d49ab537c2ce0545f62c4a72ddc5c07a349",
+      "source_digest": "sha256:0bc2f617663521f2fb409206e95c70cb55e38a7214c53122463464232657eac8",
       "summary": "Project 内部可演进的规范意图图；Goal 是业务上游，WorkItem 是执行下游。",
       "title": "Project Intent",
       "truth": {
@@ -3866,9 +4127,11 @@
       "operations": [
         {
           "approval": "explicit-human-confirmation",
+          "contract_kind": "upsert",
           "effects": [
             "writes-domain-truth"
           ],
+          "implemented_by": "team/manager.py",
           "input_schema": {
             "properties": {
               "description": {
@@ -3923,13 +4186,21 @@
           "risk": "controlled-write",
           "schema_status": "typed",
           "source_name": "resource_upsert",
-          "status": "implemented"
+          "status": "implemented",
+          "validators": [
+            "python3 team/ops/validate.py"
+          ],
+          "writes": [
+            "team/core/catalog.yaml"
+          ]
         },
         {
           "approval": "explicit-human-confirmation",
+          "contract_kind": "upsert",
           "effects": [
             "writes-domain-truth"
           ],
+          "implemented_by": "team/manager.py",
           "input_schema": {
             "properties": {
               "bind": {
@@ -3988,40 +4259,25 @@
           "risk": "controlled-write",
           "schema_status": "typed",
           "source_name": "role_upsert",
-          "status": "implemented"
-        },
-        {
-          "approval": "explicit-human-confirmation",
-          "effects": [
-            "writes-domain-truth"
+          "status": "implemented",
+          "validators": [
+            "python3 team/ops/validate.py"
           ],
-          "input_schema": {
-            "type": "object"
-          },
-          "input_schema_digest": "sha256:a2c799262a3ce3c19ef5cdd983bf3d12b43ab3c426227091b909dcb7054738c0",
-          "kind": "mutation",
-          "publication": "public",
-          "ref": "domain://team/operation/upsert",
-          "result_schema": {},
-          "result_schema_digest": "sha256:44136fa355b3678a1146ad16f7e8649e94fb4fc21fe77e8310c060f61caaff8a",
-          "risk": "controlled-write",
-          "schema_status": "legacy-untyped",
-          "source_name": "team_upsert",
-          "status": "implemented"
+          "writes": [
+            "team/core/roster.yaml"
+          ]
         }
       ],
       "operator": {
         "id": "team-builder",
         "invocation": "manage",
-        "operations": [
-          "domain://team/operation/upsert"
-        ],
+        "operations": [],
         "resources": [
-          "domain://team/resource/team-resources-project-hand",
-          "domain://team/resource/team-roster",
-          "domain://team/resource/team-roster-role",
-          "domain://team/resource/team-surface-project",
-          "domain://team/resource/team-surface-project-scope"
+          "domain://team/resource/roster",
+          "domain://team/resource/surface",
+          "domain://team/resource/surface-scoped",
+          "domain://team/resource/role",
+          "domain://team/resource/resources"
         ],
         "summary": "Agent 身份、角色路由、能力绑定与 team-owned 内容件的声明域。"
       },
@@ -4029,46 +4285,46 @@
       "resources": [
         {
           "media_type": "application/json",
-          "ref": "domain://team/resource/team-resources-project-hand",
-          "source_name": "team://resources/{project}/{hand}",
+          "ref": "domain://team/resource/resources",
+          "source_name": "resources",
           "status": "implemented",
           "uri_template": "team://resources/{project}/{hand}",
           "visibility": "scoped"
         },
         {
           "media_type": "application/json",
-          "ref": "domain://team/resource/team-roster",
-          "source_name": "team://roster",
-          "status": "implemented",
-          "uri_template": "team://roster",
-          "visibility": "scoped"
-        },
-        {
-          "media_type": "application/json",
-          "ref": "domain://team/resource/team-roster-role",
-          "source_name": "team://roster/{role}",
+          "ref": "domain://team/resource/role",
+          "source_name": "role",
           "status": "implemented",
           "uri_template": "team://roster/{role}",
           "visibility": "scoped"
         },
         {
           "media_type": "application/json",
-          "ref": "domain://team/resource/team-surface-project",
-          "source_name": "team://surface/{project}",
+          "ref": "domain://team/resource/roster",
+          "source_name": "roster",
+          "status": "implemented",
+          "uri_template": "team://roster",
+          "visibility": "scoped"
+        },
+        {
+          "media_type": "application/json",
+          "ref": "domain://team/resource/surface",
+          "source_name": "surface",
           "status": "implemented",
           "uri_template": "team://surface/{project}",
           "visibility": "scoped"
         },
         {
           "media_type": "application/json",
-          "ref": "domain://team/resource/team-surface-project-scope",
-          "source_name": "team://surface/{project}/{scope}",
+          "ref": "domain://team/resource/surface-scoped",
+          "source_name": "surface_scoped",
           "status": "implemented",
           "uri_template": "team://surface/{project}/{scope}",
           "visibility": "scoped"
         }
       ],
-      "source_digest": "sha256:063c74d8baf9442366499ae4947aa9f319b140b228fa3bfccfda4232ec14d01d",
+      "source_digest": "sha256:a774849fb9c816b08082490b93b0caa2064cdd3876c0e04c31782fa8bc4419f8",
       "summary": "Agent 身份、角色路由、能力绑定与 team-owned 内容件的声明域。",
       "title": "Team",
       "truth": {
@@ -4810,28 +5066,11 @@
       "operations": [
         {
           "approval": "explicit-human-confirmation",
+          "contract_kind": "terminal-accepted",
           "effects": [
             "writes-domain-truth"
           ],
-          "input_schema": {
-            "type": "object"
-          },
-          "input_schema_digest": "sha256:a2c799262a3ce3c19ef5cdd983bf3d12b43ab3c426227091b909dcb7054738c0",
-          "kind": "mutation",
-          "publication": "public",
-          "ref": "domain://workitem/operation/abandon",
-          "result_schema": {},
-          "result_schema_digest": "sha256:44136fa355b3678a1146ad16f7e8649e94fb4fc21fe77e8310c060f61caaff8a",
-          "risk": "controlled-write",
-          "schema_status": "legacy-untyped",
-          "source_name": "workitem_abandon",
-          "status": "implemented"
-        },
-        {
-          "approval": "explicit-human-confirmation",
-          "effects": [
-            "writes-domain-truth"
-          ],
+          "implemented_by": "workitem/manager.py",
           "input_schema": {
             "properties": {
               "artifact_index_ref": {
@@ -4858,13 +5097,21 @@
           "risk": "controlled-write",
           "schema_status": "typed",
           "source_name": "workitem_accept",
-          "status": "implemented"
+          "status": "implemented",
+          "validators": [
+            "python3 workitem/workitem-ops/validate_workitems.py"
+          ],
+          "writes": [
+            "storage://oc.object-db#workitem"
+          ]
         },
         {
           "approval": "writer-has-workitem-scope",
+          "contract_kind": "cas-update",
           "effects": [
             "writes-domain-truth"
           ],
+          "implemented_by": "workitem/manager.py",
           "input_schema": {
             "properties": {
               "expected_revision": {
@@ -4890,13 +5137,21 @@
           "risk": "controlled-write",
           "schema_status": "typed",
           "source_name": "bind_runtime",
-          "status": "implemented"
+          "status": "implemented",
+          "validators": [
+            "python3 workitem/workitem-ops/validate_workitems.py"
+          ],
+          "writes": [
+            "storage://oc.object-db#workitem"
+          ]
         },
         {
           "approval": "explicit-human-confirmation",
+          "contract_kind": "terminal-canceled",
           "effects": [
             "writes-domain-truth"
           ],
+          "implemented_by": "workitem/manager.py",
           "input_schema": {
             "properties": {
               "expected_revision": {
@@ -4913,20 +5168,28 @@
           },
           "input_schema_digest": "sha256:04172cb5d3e8b3b827613d793b51bd45261302dbc8e2175afd6f952be100beca",
           "kind": "mutation",
-          "publication": "internal",
+          "publication": "hidden",
           "ref": "domain://workitem/operation/cancel",
           "result_schema": {},
           "result_schema_digest": "sha256:44136fa355b3678a1146ad16f7e8649e94fb4fc21fe77e8310c060f61caaff8a",
           "risk": "controlled-write",
           "schema_status": "typed",
           "source_name": "workitem_cancel",
-          "status": "implemented"
+          "status": "implemented",
+          "validators": [
+            "python3 workitem/workitem-ops/validate_workitems.py"
+          ],
+          "writes": [
+            "storage://oc.object-db#workitem"
+          ]
         },
         {
           "approval": "explicit-human-confirmation",
+          "contract_kind": "create",
           "effects": [
             "writes-domain-truth"
           ],
+          "implemented_by": "workitem/manager.py",
           "input_schema": {
             "properties": {
               "ask": {
@@ -5267,32 +5530,21 @@
           "risk": "controlled-write",
           "schema_status": "typed",
           "source_name": "workitem_create",
-          "status": "implemented"
+          "status": "implemented",
+          "validators": [
+            "python3 workitem/workitem-ops/validate_workitems.py"
+          ],
+          "writes": [
+            "storage://oc.object-db#workitem"
+          ]
         },
         {
           "approval": "writer-has-workitem-scope",
+          "contract_kind": "amend-ledger",
           "effects": [
             "writes-domain-truth"
           ],
-          "input_schema": {
-            "type": "object"
-          },
-          "input_schema_digest": "sha256:a2c799262a3ce3c19ef5cdd983bf3d12b43ab3c426227091b909dcb7054738c0",
-          "kind": "mutation",
-          "publication": "public",
-          "ref": "domain://workitem/operation/ledger",
-          "result_schema": {},
-          "result_schema_digest": "sha256:44136fa355b3678a1146ad16f7e8649e94fb4fc21fe77e8310c060f61caaff8a",
-          "risk": "controlled-write",
-          "schema_status": "legacy-untyped",
-          "source_name": "workitem_ledger",
-          "status": "implemented"
-        },
-        {
-          "approval": "writer-has-workitem-scope",
-          "effects": [
-            "writes-domain-truth"
-          ],
+          "implemented_by": "workitem/manager.py",
           "input_schema": {
             "properties": {
               "expected_revision": {
@@ -5319,13 +5571,21 @@
           "risk": "controlled-write",
           "schema_status": "typed",
           "source_name": "ledger_ack",
-          "status": "implemented"
+          "status": "implemented",
+          "validators": [
+            "python3 workitem/workitem-ops/validate_workitems.py"
+          ],
+          "writes": [
+            "storage://oc.object-db#workitem"
+          ]
         },
         {
           "approval": "writer-has-workitem-scope",
+          "contract_kind": "append-ledger",
           "effects": [
             "writes-domain-truth"
           ],
+          "implemented_by": "workitem/manager.py",
           "input_schema": {
             "properties": {
               "card_ref": {
@@ -5355,13 +5615,21 @@
           "risk": "controlled-write",
           "schema_status": "typed",
           "source_name": "ledger_append",
-          "status": "implemented"
+          "status": "implemented",
+          "validators": [
+            "python3 workitem/workitem-ops/validate_workitems.py"
+          ],
+          "writes": [
+            "storage://oc.object-db#workitem"
+          ]
         },
         {
           "approval": "writer-has-workitem-scope",
+          "contract_kind": "upsert",
           "effects": [
             "writes-domain-truth"
           ],
+          "implemented_by": "workitem/manager.py",
           "input_schema": {
             "properties": {
               "workitem_ref": {
@@ -5384,13 +5652,21 @@
           "risk": "controlled-write",
           "schema_status": "typed",
           "source_name": "record_planner",
-          "status": "implemented"
+          "status": "implemented",
+          "validators": [
+            "python3 workitem/workitem-ops/validate_workitems.py"
+          ],
+          "writes": [
+            "storage://oc.object-db#workitem"
+          ]
         },
         {
           "approval": "explicit-human-confirmation",
+          "contract_kind": "cas-update",
           "effects": [
             "writes-domain-truth"
           ],
+          "implemented_by": "workitem/manager.py",
           "input_schema": {
             "properties": {
               "ask": {
@@ -5735,7 +6011,13 @@
           "risk": "controlled-write",
           "schema_status": "typed",
           "source_name": "workitem_update",
-          "status": "implemented"
+          "status": "implemented",
+          "validators": [
+            "python3 workitem/workitem-ops/validate_workitems.py"
+          ],
+          "writes": [
+            "storage://oc.object-db#workitem"
+          ]
         }
       ],
       "operator": {
@@ -5744,15 +6026,13 @@
         "operations": [
           "domain://workitem/operation/create",
           "domain://workitem/operation/update",
-          "domain://workitem/operation/accept",
-          "domain://workitem/operation/ledger",
-          "domain://workitem/operation/abandon"
+          "domain://workitem/operation/accept"
         ],
         "resources": [
-          "domain://workitem/resource/artifact-workitem-artifact",
-          "domain://workitem/resource/board-project-mine",
-          "domain://workitem/resource/work-project-path",
-          "domain://workitem/resource/workitem-project-workitem-context"
+          "domain://workitem/resource/workitem-context",
+          "domain://workitem/resource/board-mine",
+          "domain://workitem/resource/work-unit-resource",
+          "domain://workitem/resource/artifact-resource"
         ],
         "summary": "业务工作项、验收、关注点台账与执行图绑定的运行态资源域。"
       },
@@ -5760,46 +6040,46 @@
       "resources": [
         {
           "media_type": "application/json",
-          "ref": "domain://workitem/resource/artifact-workitem-artifact",
-          "source_name": "artifact://{workitem}/{artifact}",
+          "ref": "domain://workitem/resource/artifact-resource",
+          "source_name": "artifact_resource",
           "status": "implemented",
           "uri_template": "artifact://{workitem}/{artifact}",
           "visibility": "scoped"
         },
         {
           "media_type": "application/json",
-          "ref": "domain://workitem/resource/board-project-mine",
-          "source_name": "board://{project}/mine",
+          "ref": "domain://workitem/resource/board-mine",
+          "source_name": "board_mine",
           "status": "implemented",
           "uri_template": "board://{project}/mine",
           "visibility": "scoped"
         },
         {
-          "media_type": "application/json",
-          "ref": "domain://workitem/resource/work-project-path",
-          "source_name": "work://{project}/{path}",
+          "media_type": "text/plain",
+          "ref": "domain://workitem/resource/work-unit-resource",
+          "source_name": "work_unit_resource",
           "status": "implemented",
           "uri_template": "work://{project}/{path}",
           "visibility": "scoped"
         },
         {
           "media_type": "application/json",
-          "ref": "domain://workitem/resource/workitem-project-workitem",
-          "source_name": "workitem://{project}/{workitem}",
+          "ref": "domain://workitem/resource/workitem",
+          "source_name": "workitem",
           "status": "planned",
           "uri_template": "workitem://{project}/{workitem}",
           "visibility": "scoped"
         },
         {
           "media_type": "application/json",
-          "ref": "domain://workitem/resource/workitem-project-workitem-context",
-          "source_name": "workitem://{project}/{workitem}/context",
+          "ref": "domain://workitem/resource/workitem-context",
+          "source_name": "workitem_context",
           "status": "implemented",
           "uri_template": "workitem://{project}/{workitem}/context",
           "visibility": "scoped"
         }
       ],
-      "source_digest": "sha256:300c096429b61295cba3a655bf0c0efb287a63fabb3868c3495d9a5c20c47e91",
+      "source_digest": "sha256:624dcd6dbdb3e92de838b5ecd31a8991b967c9cad377bcf8f3d6df0fdbd5e36b",
       "summary": "业务工作项、验收、关注点台账与执行图绑定的运行态资源域。",
       "title": "WorkItem",
       "truth": {
@@ -5817,5 +6097,5 @@
     }
   ],
   "schema": "oc.domain-surface-catalog/2",
-  "source_revision": "sha256:bc1f904920bc3dc044d8cb2f527af7211689c47da63641947d6c6320efd7d5c8"
+  "source_revision": "sha256:1e13bc79efd16274e946ebbc9c12ce71048fd405a4e1f3d1728064e9b9067a9a"
 }

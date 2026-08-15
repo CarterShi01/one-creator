@@ -83,7 +83,7 @@ def main():
     chk("application operation receives a stable fallback ref",
         refs["work_next"].startswith("application://"), refs)
     chk("Domain resource resolves by URI",
-        manifest["resources"][0]["ref"] == "domain://project/resource/project-project")
+        manifest["resources"][0]["ref"] == "domain://project/resource/project")
     chk("manifest contains no secret value", "token=" not in json.dumps(manifest).lower())
     connector_refs = {item["ref"] for item in manifest["connectors"]}
     chk("Team MCP connectors are projected", "team://resource/brain-mcp" in connector_refs,

@@ -9,7 +9,7 @@
 
 CASE EQ01 equip auto "roster_resolver --selftest 通过(selector/绑定/A2A/role_view 基础不变量)"
 tc_EQ01() {
-  local out; out="$( cd "$REPO_DIR" && python3 team/materialize/model/roster_resolver.py --selftest 2>&1 )"
+  local out; out="$( cd "$REPO_DIR" && python3 team/resolver.py --selftest 2>&1 )"
   local rc=$?
   if [ "$rc" = 0 ] && printf '%s' "$out" | grep -q "PASS"; then case_pass "roster_resolver selftest PASS"
   else case_fail "roster_resolver selftest rc=$rc: $(printf '%s' "$out" | tail -c 160)"; fi
@@ -19,8 +19,7 @@ CASE EQ02 equip auto "Notebook Authority 能力为全局 scope:one-creator 与 i
 tc_EQ02() {
   local out
   out="$( cd "$REPO_DIR" && python3 - <<'PY' 2>&1
-import sys; sys.path.insert(0,'team/materialize/model');sys.path.insert(0,'team/materialize/compile');sys.path.insert(0,'team/materialize/model')
-import roster_resolver as rres
+from team import resolver as rres
 r = rres.load_roster('team/core/roster.yaml')
 nm = rres.project_resources(r, 'one-creator')
 idf = rres.project_resources(r, 'idea-factory')
@@ -36,12 +35,12 @@ PY
   else case_fail "全局 scope 错:one-creator=$a(应 1) idea-factory=$b(应 1) · $out"; fi
 }
 
-CASE EQ03 equip auto "projector --selftest 通过(manifest + ruler 适配 + guard;走 rres.project_resources)"
+CASE EQ03 equip auto "Distribution v2 resolver/package/transaction selftest"
 tc_EQ03() {
-  local out; out="$( cd "$REPO_DIR" && python3 team/materialize/compile/projector.py --selftest 2>&1 )"
+  local out; out="$( cd "$REPO_DIR" && python3 distribution/tests/selftest_v2.py 2>&1 )"
   local rc=$?
-  if [ "$rc" = 0 ] && printf '%s' "$out" | grep -q "PASS"; then case_pass "projector selftest PASS"
-  else case_fail "projector selftest rc=$rc: $(printf '%s' "$out" | tail -c 160)"; fi
+  if [ "$rc" = 0 ] && printf '%s' "$out" | grep -q "all green"; then case_pass "Distribution v2 selftest PASS"
+  else case_fail "Distribution v2 rc=$rc: $(printf '%s' "$out" | tail -c 160)"; fi
 }
 
 CASE EQ04 equip auto "Distribution v2 package 产 CC/Codex 原生目标"
@@ -52,14 +51,12 @@ tc_EQ04() {
   else case_fail "v2 package 缺平台原生目标"; fi
 }
 
-CASE EQ05 equip auto "projector --apply 在 ruler 缺位时 guard 降级(不崩、生成草案、提示)"
+CASE EQ05 equip auto "Distribution apply 失败事务回滚且不碰用户文件"
 tc_EQ05() {
-  local out; out="$( cd "$REPO_DIR" && python3 team/materialize/compile/projector.py --apply one-creator 2>&1 )"
+  local out; out="$( cd "$REPO_DIR" && python3 distribution/tests/selftest_v2.py 2>&1 )"
   local rc=$?
-  # ruler 缺 → exit 2 + 降级提示;ruler 在 → exit 0(也算过)。绝不能崩(rc=1/异常)。
-  if printf '%s' "$out" | grep -qE "guard 降级|ruler 不可用|apply"; then case_pass "guard 降级正常(rc=$rc)"
-  elif [ "$rc" = 0 ]; then case_pass "ruler 在场,真 apply(rc=0)"
-  else case_fail "apply 异常 rc=$rc: $(printf '%s' "$out" | tail -c 160)"; fi
+  if [ "$rc" = 0 ] && printf '%s' "$out" | grep -q "failure rolls back"; then case_pass "事务失败回滚门通过"
+  else case_fail "rollback 门异常 rc=$rc"; fi
 }
 
 CASE EQ06 equip brain1 "equip.py 为任务从本项目作用域(rres)推最小 skill/tool 子集(LLM 推荐)"
@@ -73,9 +70,7 @@ CASE EQ08 equip auto "装备自动 hooks 已下线:equip-init/equip-suggest 不�
 tc_EQ08() {
   local out
   out="$( cd "$REPO_DIR" && python3 - <<'PY' 2>&1
-import os, sys
-sys.path.insert(0, "team/materialize/compile")
-sys.path.insert(0, "team/materialize/model")
+import os
 errs = []
 hooks_dir = "distribution/lifecycle/claude_code"
 for stale in ("equip-init.sh", "equip-suggest.sh"):
@@ -120,8 +115,8 @@ tc_EQ09() {
 CASE EQ10 equip auto "组织树子树作用域:scope_resources(division ~ <node>) 选节点+子孙、跨树隔离、多层继承(ADR 0034 多层)"
 tc_EQ10() {
   local out; out="$( cd "$REPO_DIR" && python3 - <<'PY'
-import sys, copy; sys.path.insert(0,"team/materialize/model");sys.path.insert(0,"team/materialize/compile");sys.path.insert(0,"team/materialize/model")
-import roster_resolver as rres
+import copy
+from team import resolver as rres
 r=rres.load_roster("team/core/roster.yaml")
 ok=True; msg=[]
 # ① engineering 子树并集含工程组 skill;gtm 子树隔离(不含)
@@ -150,23 +145,17 @@ PY
 CASE EQ11 equip auto "Hermes Role 全量投影且统一禁用原生 kanban，无第二 Card/DAG 配置"
 tc_EQ11() {
   local out; out="$( cd "$REPO_DIR" && python3 - <<'PY'
-import os, subprocess, sys, yaml
-sys.path.insert(0,"team/materialize/model")
-import roster_resolver as rres
-r=rres.load_roster("team/core/roster.yaml")
-ok=True; msg=[]
-g=subprocess.run([sys.executable,"team/materialize/compile/hermes/gen-profiles.py"],capture_output=True,text=True)
-if g.returncode: ok=False; msg.append("gen-profiles 失败:"+(g.stderr or g.stdout).strip())
-gen=os.path.join("team",".gen","profiles")
-roles=[x for x in r["roles"] if (x.get("labels") or {}).get("hand")=="hermes"]
-for role in roles:
-    p=os.path.join(gen,role["name"],"config.overrides.yaml")
-    if not os.path.isfile(p): ok=False; msg.append(role["name"]+"缺 profile"); continue
-    cfg=yaml.safe_load(open(p,encoding="utf-8")) or {}
-    disabled=((cfg.get("agent") or {}).get("disabled_toolsets") or [])
-    if "kanban" not in disabled: ok=False; msg.append(role["name"]+"未禁用 kanban")
-    if "kanban" in cfg: ok=False; msg.append(role["name"]+"仍下发 kanban 配置")
-print("OK n=%d" % len(roles) if ok else "FAIL: "+"; ".join(msg))
+import json, tarfile
+catalog=json.load(open("agent-profile/.gen/release/catalog.json",encoding="utf-8"))
+profiles=[p for p in catalog["profiles"] if "hand://hermes" in p["applicability"]["hands"]]
+expected={"payload/profiles/%s/SOUL.md" % p["ref"].rsplit("/",1)[-1] for p in profiles}
+with tarfile.open("distribution/.gen/releases/hermes.tar.gz") as tar:
+    names=set(tar.getnames())
+    package=json.load(tar.extractfile("package.json"))
+missing=sorted(expected-names)
+second_authority=[name for name in names if "kanban" in name.lower()]
+ok=not missing and not second_authority and "mcp-server://brain" in package["mcp_servers"]
+print("OK n=%d" % len(profiles) if ok else "FAIL missing=%r authority=%r" % (missing,second_authority))
 PY
 )"
   if printf '%s' "$out" | grep -q "^OK"; then case_pass "Hermes profiles 全部禁用 native kanban，无第二 authority($(printf '%s' "$out" | grep -oE 'n=[0-9]+'))"
@@ -178,7 +167,8 @@ PY
 CASE EQ12 equip auto "统一能力目录:catalog.yaml 单一真相源 + 派生访问器保真 + 3 legacy 文件已删"
 tc_EQ12() {
   local out; out="$( cd "$REPO_DIR" && python3 - <<'PY' 2>&1
-import sys, os; sys.path.insert(0,"team/materialize/model");sys.path.insert(0,"team/materialize/compile");sys.path.insert(0,"team/materialize/model"); import roster_resolver as rres
+import os
+from team import resolver as rres
 reg=rres.load_resources(); res=reg.get("resources",[])
 ok=True; msg=[]
 if len(res)<50: ok=False; msg.append(f"资源数异常 {len(res)}")
@@ -199,7 +189,7 @@ PY
 CASE EQ13 equip auto "资源侧对称 selector:select_resources + give:{select} 对称绑定 gen 期展开"
 tc_EQ13() {
   local out; out="$( cd "$REPO_DIR" && python3 - <<'PY' 2>&1
-import sys; sys.path.insert(0,"team/materialize/model");sys.path.insert(0,"team/materialize/compile");sys.path.insert(0,"team/materialize/model"); import roster_resolver as rres
+from team import resolver as rres
 reg=rres.load_resources(); ok=True; msg=[]
 eng=[r["name"] for r in rres.select_resources("kind == skill and division == engineering", reg)]
 if "software-development" not in eng: ok=False; msg.append("select_resources 工程 skill 缺")
@@ -229,41 +219,32 @@ tc_EQ14() {
   else case_fail "Distribution v2 selftest rc=$rc: $(printf '%s' "$out" | tail -c 160)"; fi
 }
 
-CASE EQ15 equip auto "统一投影器:emit_ruler 产真 .ruler/(AGENTS.md+ruler.toml+skills);project(manifest,engine) 不崩"
+CASE EQ15 equip auto "Distribution v2 三目标 release 均为 repo-less 自足包"
 tc_EQ15() {
-  local out; out="$( cd "$REPO_DIR" && python3 - <<'PY' 2>&1
-import sys,os; sys.path.insert(0,"team/materialize/model");sys.path.insert(0,"team/materialize/compile");sys.path.insert(0,"team/materialize/model")
-import roster_resolver as rres, manifest as mf, projector as P
-roster=rres.load_roster("team/core/roster.yaml")
-m=mf.manifest_for_scope(project="one-creator", hand="claude-code")
-stage,ns,nt=P.emit_ruler(m,"e2e-test")
-rd=os.path.join(stage,".ruler"); ok=True; msg=[]
-for f in ("AGENTS.md","ruler.toml"):
-    if not os.path.isfile(os.path.join(rd,f)): ok=False; msg.append(f"缺 .ruler/{f}")
-if ns and not os.path.isdir(os.path.join(rd,"skills")): ok=False; msg.append("缺 skills/")
-# self 后端 hermes → project 返回 0;codex ruler 后端 → 0(在场)/2(降级)
-# hand 必须显式声明(ADR 0113 收尾:engine_for_hand 不再把 none 隐式映射到 hermes)
-if P.project(mf.manifest_for_scope(project="one-creator",hand="hermes"),"hermes")!=0: ok=False; msg.append("hermes self 应0")
-if P.project(m,"codex") not in (0,2): ok=False; msg.append("codex 应0/2")
-print("OK" if ok else "FAIL: "+"; ".join(msg))
-PY
-)"
-  if printf '%s' "$out" | grep -q "^OK"; then case_pass "emit_ruler 真 .ruler/ + project(manifest,engine) 健全"
-  else case_fail "$out"; fi
+  local ok=1 t
+  for t in claude-code codex hermes; do tar -tzf "$REPO_DIR/distribution/.gen/releases/$t.tar.gz" apply.py >/dev/null 2>&1 || ok=0; done
+  [ "$ok" = 1 ] && case_pass "CC/Codex/Hermes 三包均含 repo-less applier" || case_fail "三目标包不自足"
 }
 
-CASE EQ16 equip auto "ruler 真投影 conformance:在场→CLAUDE.md+.mcp.json+.claude/skills 到达;缺→guard(都不崩)"
+CASE EQ16 equip auto "Distribution 三目标原生投影 conformance:profile/MCP/skill 按 target 到达"
 tc_EQ16() {
   local out; out="$( cd "$REPO_DIR" && python3 - <<'PY' 2>&1
-import sys; sys.path.insert(0,"team/materialize/model");sys.path.insert(0,"team/materialize/compile");sys.path.insert(0,"team/materialize/model"); import projector as P
-if not P.ruler_available():
-    print("OK skip(ruler 不可用 → guard 路径,e2e 不强制装外部工具)"); raise SystemExit
-got,skip=P.conformance()
-ok = got and got["rc"]==0 and got["CLAUDE.md"] and got[".mcp.json"] and got[".claude/skills"]
-print("OK "+str(got) if ok else "FAIL "+str(got))
+import tarfile
+checks={
+ "claude-code": {"payload/.mcp.json","payload/.claude-plugin/plugin.json"},
+ "codex": {"payload/.mcp.json","payload/.codex-plugin/plugin.json"},
+ "hermes": {"payload/mcp.json"},
+}
+bad=[]
+for target, required in checks.items():
+    with tarfile.open(f"distribution/.gen/releases/{target}.tar.gz") as tar:
+        names=set(tar.getnames())
+    if not required <= names: bad.append((target,sorted(required-names)))
+    if not any("/skills/" in name for name in names): bad.append((target,"no skills"))
+print("OK" if not bad else "FAIL "+repr(bad))
 PY
 )"
-  if printf '%s' "$out" | grep -q "^OK"; then case_pass "ruler conformance($(printf '%s' "$out" | tail -c 90))"
+  if printf '%s' "$out" | grep -q "^OK"; then case_pass "三 target profile/MCP/skill 原生形态到达"
   else case_fail "$out"; fi
 }
 

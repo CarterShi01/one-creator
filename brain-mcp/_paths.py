@@ -1,6 +1,7 @@
 """brain-mcp · _paths — import bootstrap: adds every subdirectory to sys.path, so flat `import X`
 statements keep resolving across refactors. Follows the same sys.path-flat pattern as
-team/materialize (zero import rewrites). server.py and every selftest do `import _paths` first.
+the repository's historical flat-import convention (zero import rewrites). server.py and every
+selftest do `import _paths` first.
 
 This only handles what's inside the package; the lazy mounts that reach outside brain-mcp (infra/,
 team/) live in `_repo.py`.

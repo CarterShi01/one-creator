@@ -102,7 +102,7 @@ def mutation_approvals_ts() -> str:
         BANNER
         + "//\n"
         + "// The closed set of mutation tools requiring a durable approval triplet,\n"
-        + "// derived from the domain-capabilities catalog's own approval field.\n"
+        + "// derived from Brain SurfaceRegistry's own approval field.\n"
         + "// The panel only passes the triplet returned by approval_prepare through\n"
         + "// to these tools; whether a call is actually allowed is still decided by\n"
         + "// brain MCP's own persona/surface and mutation_contract.\n\n"

@@ -24,7 +24,7 @@ paths, where typed tools are right.
 `infra/api.py` is still the public read boundary: it composes and validates across
 all three tables plus team's engine closed set, which no single citizen can state.
 """
-from domain import CitizenError, Manager, compile
+from domain import CitizenError, DomainDefinition, Manager, compile
 from . import api
 from .model import Component, Expectation, Hand, Machine, Procedure
 
@@ -89,38 +89,16 @@ def _traverse(edges, start, follow, depth, direction):
             "reached": sorted(seen - {start}), "hops": hops}
 
 
-class InfraManager(Manager, owns=[Machine, Hand, Component, Expectation, Procedure],
-                   profile="infra-manager", domain="infra",
-                   manifest={
-                       "title": "Infra",
-                       "summary": ("Machine、Hand 与 Component 的基础设施 as-code 声明域。"),
-                       "truth_kind": "declaration-yaml",
-                       "public_read_boundary": "infra/api.py",
-                       "api_bindings": ["brain-mcp/app/architecture_api.py"],
-                       "hand": "hermes",
-                       "skills": ["infra-ops-lifecycle"],
-                       # No `mutate`: claiming a mutation with no contract was the
-                       #   repo's one place where the manifest lied.
-                       "manager_note": (
-                           "本域的写 = infra-manager profile 直编 as-code YAML,"
-                           "刻意无 typed mutation(ADR 0104)。审计边界是 git commit"
-                           "(带 author 与 diff),不是 mutation_contract;approval 边界是"
-                           " commit review + ops.validate + CI。故 mutations 恒为空、"
-                           "tasks 不含 mutate —— 这是被声明的选择,不是遗漏。"
-                           "重开此裁决的三条判据见 ADR 0104 末节。"),
-                       "ops": {
-                           "validate": ["python3 infra/infra-ops/validate.py"],
-                           "checkup": ["python3 infra/infra-ops/doctor.py"],
-                           "materialize": ["python3 infra/infra-ops/gen-system-view.py"],
-                           "activate": ["bash infra/infra-ops/up.sh"],
-                       },
-                       "profile_ask": {"enabled": True, "tasks": ["manage"]},
-                       # `@compile` does not change truth, so it never enters the
-                       # reflected `mutations[]` — but it really is on the hand
-                       # surface. Without this slot the manifest would claim infra
-                       # has zero tools, which is a lie.
-                       "extra_l3_tools": ["infra_query"],
-                   }):
+class InfraManager(
+        Manager, owns=[Machine, Hand, Component, Expectation, Procedure],
+        definition=DomainDefinition.declare(
+            "infra", title="Infra",
+            summary="Machine、Hand 与 Component 的基础设施 as-code 声明域。",
+            truth_kind="declaration-yaml",
+            truth_paths=("infra/core/machines.yaml", "infra/core/hands.yaml",
+                         "infra/core/components.yaml", "infra/core/expectations.yaml",
+                         "infra/core/procedures.yaml"),
+            operator_id="infra-manager")):
     """OC's infrastructure declaration domain: nodes, execution seats, mechanisms,
     hardware and accounts, and the edges between them.
 

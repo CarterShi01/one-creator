@@ -23,6 +23,7 @@ from domain import (  # noqa: E402
     ContextProtocol,
     ContextSink,
     ContextSource,
+    DomainDefinition,
     InjectedStore,
     Manager,
     compile_context,
@@ -78,8 +79,12 @@ class ExampleContext:
         return compile_context(self, subject, environment)
 
 
-class ExampleManager(Manager, owns=[Example], profile="context-example-manager",
-                     domain="example", context=ExampleContext):
+class ExampleManager(
+        Manager, owns=[Example],
+        definition=DomainDefinition.declare(
+            "example", title="Context example", summary="Context protocol fixture",
+            truth_kind="test", operator_id="context-example-manager"),
+        context=ExampleContext):
     """Manage the context protocol example."""
 
 
@@ -163,7 +168,9 @@ def main():
 
     expect_error("Manager rejects a target without required context",
                  lambda: type("InvalidManager", (Manager,), {}, owns=[NoContext],
-                              profile="invalid-manager", domain="invalid",
+                              definition=DomainDefinition.declare(
+                                  "invalid", title="Invalid", summary="Invalid fixture",
+                                  truth_kind="test", operator_id="invalid-manager"),
                               context=InvalidContext), TypeError)
 
     check("ContextProtocol remains structural", isinstance(ExampleContext(), ContextProtocol))

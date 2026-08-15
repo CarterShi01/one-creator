@@ -4,14 +4,15 @@
 # partner 全程只碰这一个命令。前提:已登录自己的 CC/Codex(oc 只检测,绝不搬运凭证 = 封号线)。
 #
 #   oc join [slug]   接入本项目(建锚 + registry + board + 惰性确保机器前置)。= 旧 oc-init 语义。
-#   oc sync          声明变了刷新 env(对比脑端 manifest 版本,已最新则 no-op)。= 旧 oc-init --fresh。
+#   oc sync          拉取并协调最新 Agent 接口 release(相同 release 则 no-op)。
 #   oc doctor        自检:手检测 / 脑连接 / 版本戳漂移 / MCP 注册。
 #   oc chat [...]    跟大脑对话(= 旧 scripts/oc,仅脑宿主;透传 hermes CLI)。
+#   oc runner install 安装独立 Runner component(默认 disabled,不随 join 偷装)。
 #   oc run <...>     手侧 pull runner(ADR 0094)。薄转发给 ~/.oc/runner/oc_runner.py,
 #                    本文件不写 runner 逻辑——JSON/HTTP/进程管理全在 Python 侧。
 #
 # 两条路(自动探测,partner 无感 —— §2 同机 fast-path vs 远端 bundle):
-#   ① 有 repo(创始人本机 / 核心区手):直读 repo,委派 team/materialize/install/oc-init.sh(证过的语义)。
+#   ① 有 repo(创始人本机 / 核心区手):直接应用预构建 Distribution v2 package。
 #   ② 无 repo(暴露/外部 partner):从脑拉 bundle(HTTP,tailnet 私域)→ 解包 → 本地 applier。
 #
 # env:OC_REPO 显式指仓库根;OC_BRAIN 脑分发端点(无 repo 时必需);OC_TS_IP 脑 tailnet IP;
@@ -50,23 +51,118 @@ set -euo pipefail
 
 # ── 定位 repo(fast-path 判据):OC_REPO > 从 cwd 上溯找 oc-init.sh > 无(远端 bundle 路)──
 _find_repo() {
-  if [ -n "${OC_REPO:-}" ] && [ -f "$OC_REPO/team/materialize/install/oc-init.sh" ]; then
+  if [ -n "${OC_REPO:-}" ] && [ -f "$OC_REPO/distribution/.gen/releases/claude-code.tar.gz" ]; then
     printf '%s\n' "$OC_REPO"; return 0
   fi
   local d; d="$(pwd)"
   while [ "$d" != "/" ]; do
-    [ -f "$d/team/materialize/install/oc-init.sh" ] && { printf '%s\n' "$d"; return 0; }
+    [ -f "$d/distribution/.gen/releases/claude-code.tar.gz" ] && { printf '%s\n' "$d"; return 0; }
     d="$(dirname "$d")"
   done
   # oc 自身在 repo 内(源码位)?(团队装到 ~/.local/bin 时不成立,交远端路)
   local self; self="$(cd "$(dirname "$(readlink -f "$0" 2>/dev/null || echo "$0")")/../.." 2>/dev/null && pwd || true)"
-  [ -n "$self" ] && [ -f "$self/team/materialize/install/oc-init.sh" ] && { printf '%s\n' "$self"; return 0; }
+  [ -n "$self" ] && [ -f "$self/distribution/.gen/releases/claude-code.tar.gz" ] && { printf '%s\n' "$self"; return 0; }
   return 1
 }
 
-_check_pydeps() {  # applier 需 python3 + pyyaml(声明解析);缺则清晰报错,不留 cryptic traceback
+_unpack_verified() { # archive manifest destination
+  python3 - "$1" "$2" "$3" <<'PY'
+import hashlib,json,pathlib,sys,tarfile
+archive,manifest,destination=map(pathlib.Path,sys.argv[1:])
+doc=json.loads(manifest.read_text(encoding="utf-8"))
+actual="sha256:"+hashlib.sha256(archive.read_bytes()).hexdigest()
+if actual!=doc.get("tar_digest"):
+    raise SystemExit("bundle digest mismatch")
+destination.mkdir(parents=True,exist_ok=True)
+with tarfile.open(archive) as bundle:
+    for member in bundle.getmembers():
+        path=pathlib.PurePosixPath(member.name)
+        if path.is_absolute() or ".." in path.parts or member.issym() or member.islnk():
+            raise SystemExit("unsafe bundle member: "+member.name)
+        if not (member.isfile() or member.isdir()):
+            raise SystemExit("unsupported bundle member: "+member.name)
+    bundle.extractall(destination,filter="data")
+PY
+}
+
+_local_apply() {
+  local repo="$1" hand="$2" target tmp root state
+  case "$hand" in
+    cc) target="claude-code"; root="${OC_CC_PLUGIN_ROOT:-${CLAUDE_CONFIG_DIR:-$HOME/.claude}/skills/one-creator}" ;;
+    codex) target="codex"; root="${OC_CODEX_MARKETPLACE_ROOT:-$HOME/.oc/marketplaces/one-creator}" ;;
+    *) echo "✗ 未知 target:$hand"; return 1 ;;
+  esac
+  tmp="$(mktemp -d)"; trap 'rm -rf "${tmp:-}"' RETURN
+  _unpack_verified "$repo/distribution/.gen/releases/$target.tar.gz" \
+    "$repo/distribution/.gen/releases/$target.manifest.json" "$tmp"
+  state="${OC_INSTALL_STATE:-$HOME/.oc/installations/$target/user.json}"
+  mkdir -p "$root" "$(dirname "$state")"
+  _apply_unpacked "$target" "$tmp" "$root" "$state"
+}
+
+_codex_market_present() {
+  CODEX_HOME="${CODEX_HOME:-$HOME/.codex}" codex plugin marketplace list --json 2>/dev/null \
+    | python3 -c 'import json,sys; d=json.load(sys.stdin); raise SystemExit(0 if any(x.get("name")=="one-creator-local" for x in d.get("marketplaces",[])) else 1)'
+}
+
+_native_reconcile() { # target root
+  local target="$1" root="$2"
+  case "$target" in
+    claude-code)
+      command -v claude >/dev/null 2>&1 || { echo "✗ Claude Code CLI 不可达"; return 1; }
+      claude plugin validate --strict "$root" >/dev/null
+      ;;
+    codex)
+      command -v codex >/dev/null 2>&1 || { echo "✗ Codex CLI 不可达"; return 1; }
+      mkdir -p "${CODEX_HOME:-$HOME/.codex}"
+      OC_NATIVE_MARKET_ADDED=0
+      if ! _codex_market_present; then OC_NATIVE_MARKET_ADDED=1; fi
+      CODEX_HOME="${CODEX_HOME:-$HOME/.codex}" codex plugin marketplace add "$root" --json >/dev/null
+      CODEX_HOME="${CODEX_HOME:-$HOME/.codex}" codex plugin add one-creator@one-creator-local --json >/dev/null
+      ;;
+    *) echo "✗ 无原生 reconcile adapter:$target"; return 1 ;;
+  esac
+}
+
+_native_rollback() { # target root; files have already been restored
+  local target="$1" root="$2"
+  if [ "$target" = codex ] && command -v codex >/dev/null 2>&1; then
+    if [ "${OC_NATIVE_MARKET_ADDED:-0}" = 1 ]; then
+      CODEX_HOME="${CODEX_HOME:-$HOME/.codex}" codex plugin remove one-creator@one-creator-local --json >/dev/null 2>&1 || true
+      CODEX_HOME="${CODEX_HOME:-$HOME/.codex}" codex plugin marketplace remove one-creator-local --json >/dev/null 2>&1 || true
+    elif [ -f "$root/.agents/plugins/marketplace.json" ]; then
+      CODEX_HOME="${CODEX_HOME:-$HOME/.codex}" codex plugin add one-creator@one-creator-local --json >/dev/null 2>&1 || true
+    fi
+  fi
+}
+
+_apply_unpacked() { # target unpack root state
+  local target="$1" unpack="$2" root="$3" state="$4" phase
+  phase="$(python3 "$unpack/apply.py" --root "$root" --state "$state" --phase prepare)" || return 1
+  case "$phase" in
+    noop)
+      _native_reconcile "$target" "$root" || return 1
+      echo "noop"
+      ;;
+    prepared)
+      if _native_reconcile "$target" "$root"; then
+        if ! python3 "$unpack/apply.py" --root "$root" --state "$state" --phase commit; then
+          python3 "$unpack/apply.py" --root "$root" --state "$state" --phase rollback >/dev/null 2>&1 || true
+          _native_rollback "$target" "$root"
+          return 1
+        fi
+      else
+        python3 "$unpack/apply.py" --root "$root" --state "$state" --phase rollback >/dev/null 2>&1 || true
+        _native_rollback "$target" "$root"
+        return 1
+      fi
+      ;;
+    *) echo "✗ applier 返回未知 phase:$phase"; return 1 ;;
+  esac
+}
+
+_check_pydeps() {
   command -v python3 >/dev/null 2>&1 || { echo "✗ 需要 python3(applier 解析声明用)"; return 1; }
-  python3 -c "import yaml" >/dev/null 2>&1 || { echo "✗ 缺 pyyaml —— 装:python3 -m pip install pyyaml"; return 1; }
   return 0
 }
 
@@ -121,19 +217,22 @@ _remote_apply() {
     echo "    · OC_BRAIN 不对 / 脑端点没起 / tailnet 未连"
     return 1
   fi
-  tar -xzf "$tmp/bundle.tar.gz" -C "$tmp"
+  curl -fsSL ${OC_TOKEN:+-H "Authorization: Bearer $OC_TOKEN"} \
+    "$bundle_url/manifest" -o "$tmp/bundle.manifest.json" || {
+      echo "✗ 拉 bundle manifest 失败"; return 1; }
+  _unpack_verified "$tmp/bundle.tar.gz" "$tmp/bundle.manifest.json" "$tmp"
   _check_pydeps || return 1
   echo "· 应用装备(bundle → 本机原生位)"
   if [ -f "$tmp/apply.py" ]; then
     local target root state
     case "$hand" in
-      cc) target="claude-code"; root="${OC_CC_PLUGIN_ROOT:-$HOME/.claude/plugins/one-creator}" ;;
-      codex) target="codex"; root="${OC_CODEX_PLUGIN_ROOT:-${CODEX_HOME:-$HOME/.codex}/plugins/one-creator}" ;;
+      cc) target="claude-code"; root="${OC_CC_PLUGIN_ROOT:-${CLAUDE_CONFIG_DIR:-$HOME/.claude}/skills/one-creator}" ;;
+      codex) target="codex"; root="${OC_CODEX_MARKETPLACE_ROOT:-$HOME/.oc/marketplaces/one-creator}" ;;
       *) echo "✗ 未知 target:$hand"; return 1 ;;
     esac
     state="${OC_INSTALL_STATE:-$HOME/.oc/installations/$target/user.json}"
     mkdir -p "$root" "$(dirname "$state")"
-    python3 "$tmp/apply.py" --root "$root" --state "$state"
+    _apply_unpacked "$target" "$tmp" "$root" "$state"
   elif [ -f "$tmp/apply.sh" ]; then
     # v1 server compatibility during rolling deployment.
     ( cd "$tmp" && OC_BUNDLE_DIR="$tmp" bash "$tmp/apply.sh" )
@@ -150,7 +249,8 @@ cmd_join() {
   [ -z "$hand" ] && { echo "✗ 未检测到 claude 或 codex —— 先登录你自己的 CC/Codex(oc 不搬运凭证)"; exit 1; }
   if repo="$(_find_repo)"; then
     echo "· 检测到 $hand(已登录)· repo fast-path"
-    OC_INIT_YES="${OC_INIT_YES:-0}" bash "$repo/team/materialize/install/oc-init.sh" ${slug:+"$slug"}
+    _local_apply "$repo" "$hand"
+    slug="${slug:-$(basename "$(pwd)")}"; mkdir -p .oc; printf '%s\n' "$slug" > .oc/project
   else
     echo "· 检测到 $hand(已登录)· 无 repo → 远端 bundle"
     _remote_apply "$hand" || return 1
@@ -166,8 +266,8 @@ cmd_join() {
 cmd_sync() {
   local repo hand; hand="$(_detect_hand)"
   if repo="$(_find_repo)"; then
-    echo "· sync(repo fast-path):按最新声明重物化"
-    bash "$repo/team/materialize/install/oc-init.sh" --fresh
+    echo "· sync(repo fast-path):协调最新 Distribution release"
+    _local_apply "$repo" "$hand"
   else
     echo "· sync(远端):重拉 bundle"
     _remote_apply "$hand"
@@ -178,38 +278,93 @@ cmd_doctor() {
   local hand base repo
   echo "== oc doctor =="
   hand="$(_detect_hand)"; echo "  手:${hand:-未检测到(装并登录 claude/codex)}"
-  if _check_pydeps >/dev/null 2>&1; then echo "  applier 依赖:✓ python3 + pyyaml"; else echo "  applier 依赖:✗ 缺 python3/pyyaml(python3 -m pip install pyyaml)"; fi
+  if _check_pydeps >/dev/null 2>&1; then echo "  applier 依赖:✓ python3"; else echo "  applier 依赖:✗ 缺 python3"; fi
   if repo="$(_find_repo)"; then echo "  repo:$repo(fast-path 可用)"; else echo "  repo:无 → 走远端 bundle"; fi
   base="$(_brain_base)"; echo "  脑端点:$base"
   if command -v curl >/dev/null 2>&1; then
     if curl -fsS -o /dev/null -m 4 "$base/bundle/${hand:-cc}" 2>/dev/null; then echo "  脑连接:✓ 可达"
     else echo "  脑连接:✗ 不可达(端点未起 / tailnet 未连 / OC_BRAIN 未设)"; fi
   fi
-  # 版本戳漂移(cc/apply 写 ~/.claude/oc/harness-version;codex 写 CODEX_HOME/oc/…)
-  local stamp="$HOME/.claude/oc/harness-version"
-  [ -f "$stamp" ] && echo "  装备版本戳:$(python3 -c "import json;print(json.load(open('$stamp')).get('sha') or json.load(open('$stamp')).get('version','?'))" 2>/dev/null || echo '?')" || echo "  装备版本戳:无(还没 oc join?)"
-  # 修 i6:不光打印注册端点,还要探活它(曾出现注册到 127.0.0.1 的死端点仍显示"已注册")
-  local reg
-  reg="$(claude mcp get brain-mcp 2>/dev/null | grep -oE 'https?://[^ ]+' | head -1 || true)"
-  if [ -z "$reg" ]; then
-    echo "  brain-mcp 注册:未注册(oc join 会补)"
-  elif command -v curl >/dev/null 2>&1 && curl -fsS -o /dev/null -m 4 "$reg" 2>/dev/null || \
-       curl -s -o /dev/null -m 4 -w '%{http_code}' "$reg" 2>/dev/null | grep -qE '^(2|3|4)'; then
-    echo "  brain-mcp 注册:$reg ✓ 探活可达"
+  local target state root
+  case "$hand" in
+    cc) target=claude-code; root="${OC_CC_PLUGIN_ROOT:-${CLAUDE_CONFIG_DIR:-$HOME/.claude}/skills/one-creator}" ;;
+    codex) target=codex; root="${OC_CODEX_MARKETPLACE_ROOT:-$HOME/.oc/marketplaces/one-creator}" ;;
+    *) target=unknown; root="" ;;
+  esac
+  state="${OC_INSTALL_STATE:-$HOME/.oc/installations/$target/user.json}"
+  [ -f "$state" ] && echo "  装备 release:$(python3 -c "import json;print(json.load(open('$state')).get('release_digest','?'))" 2>/dev/null || echo '?')" || echo "  装备 release:无(还没 oc join?)"
+  # MCP 声明属于插件/marketplace release，不再写用户全局注册表。这里同时验证
+  # 原生发现形态和实际 Brain 端点，避免“文件在但链路死”的假绿。
+  if [ -n "$root" ] && [ -f "$state" ]; then
+    case "$hand" in
+      cc) [ -f "$root/.claude-plugin/plugin.json" ] \
+            && claude plugin validate --strict "$root" >/dev/null 2>&1 \
+            && echo "  Agent 接口:✓ Claude plugin 可发现" \
+            || echo "  Agent 接口:✗ Claude plugin 校验失败" ;;
+      codex) [ -f "$root/.agents/plugins/marketplace.json" ] && _codex_market_present \
+            && echo "  Agent 接口:✓ Codex marketplace 可发现" \
+            || echo "  Agent 接口:✗ Codex marketplace 未注册" ;;
+    esac
   else
-    echo "  brain-mcp 注册:$reg ✗ 探活不可达(死端点!重跑:OC_BRAIN=http://<脑IP>:<端口> oc join)"
+    echo "  Agent 接口:✗ 未安装或 ledger 缺失(重跑 oc join)"
+  fi
+  if command -v curl >/dev/null 2>&1 && curl -fsS -o /dev/null -m 4 "$base/mcp-client-manifest" 2>/dev/null; then
+    echo "  brain-mcp:$base/mcp ✓ 探活可达"
+  else
+    echo "  brain-mcp:$base/mcp ✗ 探活不可达"
   fi
 }
 
-cmd_run() {
+_runner_exec() {
   # oc run —— 手侧 pull runner(ADR 0094)。只做一件事:把 OC_BRAIN 解析好(复用 _brain_base
   # 的既有优先级:OC_BRAIN > 烙印 > IP:PORT)、OC_TOKEN 原样透传,exec 给 Python 侧。
   # 不在这里解析子命令——`start`/`install`/`status`/`logs` 的分派、参数校验全在 oc_runner.py。
   local runner="$HOME/.oc/runner/oc_runner.py"
-  [ -f "$runner" ] || { echo "✗ 未装 runner(缺 $runner)—— 先 oc join / oc sync 铺装备"; exit 1; }
+  [ -f "$runner" ] || { echo "✗ 未装 runner(缺 $runner)—— 先 oc runner install"; exit 1; }
   command -v python3 >/dev/null 2>&1 || { echo "✗ 需要 python3"; exit 1; }
   export OC_BRAIN="$(_brain_base)"
   exec python3 "$runner" "$@"
+}
+
+cmd_runner_install() {
+  local repo base tmp archive manifest
+  _check_pydeps || return 1
+  tmp="$(mktemp -d)"; trap 'rm -rf "${tmp:-}"' RETURN
+  if repo="$(_find_repo)" && [ -f "$repo/runner/.gen/release/runner.tar.gz" ]; then
+    archive="$repo/runner/.gen/release/runner.tar.gz"
+    manifest="$repo/runner/.gen/release/runner.manifest.json"
+  else
+    base="$(_brain_base)"
+    archive="$tmp/runner.tar.gz"; manifest="$tmp/runner.manifest.json"
+    curl -fsSL ${OC_TOKEN:+-H "Authorization: Bearer $OC_TOKEN"} \
+      "$base/bundle/runner" -o "$archive" || { echo "✗ 拉 Runner component 失败"; return 1; }
+    curl -fsSL ${OC_TOKEN:+-H "Authorization: Bearer $OC_TOKEN"} \
+      "$base/bundle/runner/manifest" -o "$manifest" || { echo "✗ 拉 Runner manifest 失败"; return 1; }
+  fi
+  _unpack_verified "$archive" "$manifest" "$tmp/unpack"
+  python3 "$tmp/unpack/apply.py" \
+    --root "${OC_RUNNER_ROOT:-$HOME/.oc/runner}" \
+    --state "${OC_RUNNER_INSTALL_STATE:-$HOME/.oc/installations/runner/user.json}" \
+    --config "${OC_RUNNER_CONFIG:-$HOME/.oc/runner.yaml}"
+  echo "✅ Runner component 已安装；配置默认 enabled:false，授权后才会领卡。"
+}
+
+cmd_runner() {
+  case "${1:-}" in
+    install) shift; cmd_runner_install "$@" ;;
+    ""|-h|--help) echo "用法:oc runner install | oc runner <start|once|status|logs> ..." ;;
+    *) _runner_exec "$@" ;;
+  esac
+}
+
+cmd_run() {
+  if [ "${1:-}" = install ]; then
+    shift
+    echo "⚠ oc run install 已兼容转到 oc runner install"
+    cmd_runner_install "$@"
+  else
+    _runner_exec "$@"
+  fi
 }
 
 cmd_chat() {
@@ -229,8 +384,9 @@ case "${1:-}" in
   sync)   shift; cmd_sync "$@" ;;
   doctor) shift; cmd_doctor "$@" ;;
   chat)   shift; cmd_chat "$@" ;;
+  runner) shift; cmd_runner "$@" ;;
   run)    shift; cmd_run "$@" ;;
   ""|-h|--help)
     sed -n '2,22p' "$0" | sed 's/^# \{0,1\}//' ;;
-  *) echo "未知动词:$1(用 join / sync / doctor / chat / run)" >&2; exit 2 ;;
+  *) echo "未知动词:$1(用 join / sync / doctor / chat / runner / run)" >&2; exit 2 ;;
 esac

@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # S1 journey — team 管理 + learn(资源面;真项目 algorithm_practice;本机座舱 :8932,sonnet)。
-# 步骤见 README.md。铁律:不碰主代码,只经产品正门(咨询/enable/deposit/ack-promote/install-team)
+# 步骤见 README.md。铁律:不碰主代码,只经产品正门(咨询/enable/deposit/ack-promote/profile compile)
 # 写资源中心——这是被测功能本身,不是"改代码";S1_CLEANUP 全部还原。
 set -uo pipefail
 SCEN=s1
@@ -82,14 +82,14 @@ if want S1_PROMOTE; then
   else rec S1_PROMOTE fail "显式确认后未落盘,见 S1_PROMOTE.log"; fi
 fi
 
-# ── S1_INSTALL:产品正门物化跑通(install-team.sh 干净退出)────────────────────
+# ── S1_INSTALL:Team business truth → AgentProfileRelease 编译跑通────────────
 # F12 语义(2026-07-16 断言对齐):非 tier:0 skill 经 bind 才物化到脑侧 profile;全局角色收
 # 项目级 skill 在现行模型下**本就不物化**——"profile 里必须出现文件"是过时断言(F12 已澄清)。
 # 本步只断言物化器全量跑通不炸;能力真到位由 S1_VERIFY 从产品咨询面(team_resources)取证。
 if want S1_INSTALL; then
-  if ( cd "$S1_ROOT" && OC_TEAM_GEN_DIR="$JC_SANDBOX_ROOT/generated" \
-       python3 team/materialize/compile/hermes/gen-profiles.py ) > "$OUT/steps/S1_INSTALL.log" 2>&1; then
-    rec S1_INSTALL pass "隔离 Team 声明编译为 profile distributions；未写 live profiles"
+  if ( cd "$S1_ROOT" && \
+       python3 agent-profile/ops/compile.py --out "$JC_SANDBOX_ROOT/generated" ) > "$OUT/steps/S1_INSTALL.log" 2>&1; then
+    rec S1_INSTALL pass "隔离 Team 声明编译为 AgentProfileRelease；未写 live profiles"
   else rec S1_INSTALL fail "profile compiler 报错,见 S1_INSTALL.log"; fi
 fi
 
@@ -98,8 +98,13 @@ fi
 # 新 skill 进了本项目的可装候选(任何项目手 /team 咨询都能看到、能 enable)。
 if want S1_VERIFY; then
   if grep -q "^- name: $SKILL_NAME$" "$S1_TEAM/core/catalog.yaml" && \
-     [ -s "$JC_SANDBOX_ROOT/generated/roles.tsv" ]; then
-    rec S1_VERIFY pass "资源声明进入编译输入，44-role profile 生成链完成"
+     python3 - "$JC_SANDBOX_ROOT/generated/catalog.json" "$SKILL_NAME" <<'PY'
+import json,sys
+c=json.load(open(sys.argv[1],encoding="utf-8")); skill=sys.argv[2]
+raise SystemExit(0 if any(r.get("source_name")==skill for p in c["profiles"] for r in p["requirements"]["skills"]) else 1)
+PY
+  then
+    rec S1_VERIFY pass "资源声明进入 business AgentProfile requirement，传播编译链闭合"
   else rec S1_VERIFY fail "catalog→profile compile 链未闭合"; fi
 fi
 

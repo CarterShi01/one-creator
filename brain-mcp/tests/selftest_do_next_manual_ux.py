@@ -10,7 +10,8 @@ import os
 import sys
 
 ROOT = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
-CMD = os.path.join(ROOT, "team", "core", "commands")
+CMD = os.path.join(ROOT, "distribution", "entrypoints", "specs")
+CMD_README = os.path.join(ROOT, "distribution", "entrypoints", "README.md")
 DESIGN = os.path.join(ROOT, "docs", "design", "command-surface.md")
 
 results = []
@@ -28,7 +29,7 @@ def check(name, cond, detail=""):
 
 do = read(os.path.join(CMD, "do.md"))
 next_ = read(os.path.join(CMD, "next.md"))
-readme = read(os.path.join(CMD, "README.md"))
+readme = read(CMD_README)
 design = read(DESIGN)
 
 check("/do 点头后当前 session 立即推进是主路径",

@@ -1,1 +1,18 @@
-{"schema":"oc.target/1","target":"codex","hand":"codex","features":{"profiles":"native","skills":"native","mcp":"native","commands":"emulated","hooks":"emulated"}}
+schema: oc.target/1
+target: codex
+hand: codex
+features:
+  profiles: emulated
+  skills: native
+  mcp: native
+  commands: emulated
+  hooks: emulated
+project_context: {strategy: emulated, rules_file: AGENTS.md}
+install:
+  root_env: OC_CODEX_MARKETPLACE_ROOT
+  default_root: .oc/marketplaces/one-creator
+  native_validator: [codex-plugin-validator]
+plugin:
+  manifest: plugins/one-creator/.codex-plugin/plugin.json
+  discovery: local-marketplace
+  marketplace_name: one-creator-local

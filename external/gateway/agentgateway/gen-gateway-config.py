@@ -23,9 +23,8 @@ import yaml
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 REPO = os.path.dirname(os.path.dirname(os.path.dirname(HERE)))
-sys.path.insert(0, os.path.join(REPO, "team"))   # go through materialize's public gate
-from materialize import api  # noqa: E402
-rres = api.resolver
+sys.path.insert(0, os.path.join(REPO, "team"))
+import resolver as rres  # noqa: E402
 
 
 def leaf_mcp_endpoints(registry):
@@ -83,7 +82,7 @@ def build_config(roster, registry, admin_addr="0.0.0.0:15000", port=3000):
     profile with one http leaf gets `/<profile>`, keeping existing consumers
     working, and two or more get per-leaf `/<profile>/<leaf>` routes. The path
     rule has a single source of truth in rres.gateway_route_path, shared with
-    gen-profiles and install-team. Each leaf's allow-list rides its own route."""
+    Agent Profile and Distribution. Each leaf's allow-list rides its own route."""
     leaf = leaf_mcp_endpoints(registry)
     routes = []
     for role in roster.get("roles", []):

@@ -93,16 +93,16 @@ Resident / cron / webhook / 人  ───────▶  Brain
 
 ### 1.3 源码归属与分发边界
 
-Runner Core 是一等运行时子系统，源码 authority 已在仓库顶层 `runner/`；它不属于 Team 声明、
-Team 编译器、Brain 服务端、Hermes Provider 或 Infra。历史
-`team/materialize/client/runner/` 实现已移除，materialize 只保留运输与安装职责。
+Runner Core 是一等运行时子系统，源码 authority 在仓库顶层 `runner/`；它不属于 Team、Agent Profile、
+Brain 服务端、Hermes Provider 或 Infra。历史 `team/materialize/client/runner/` 已移除，Runner 自己发布
+opaque component，Distribution 只提供 `oc runner install` 用户入口。
 
 源码移动**不得改变用户与分发契约**：
 
 ```text
 repo source:       runner/                         # 新的实现 authority
-distribution:      team/materialize + bundle       # 继续负责跨 Hand 运输
-CLI:               oc run <verb>                  # 名字和入口不变
+component release: runner/.gen/releases/           # 独立、可校验的 Runner 制品
+CLI:               oc runner install / oc run      # 安装与运行入口
 installed runtime: ~/.oc/runner/oc_runner.py       # 兼容launcher不变
                    ~/.oc/runner/oc_runner/         # 新的内部package可并存
 config:            ~/.oc/runner.yaml              # 配置位置与旧格式兼容
@@ -133,14 +133,14 @@ runner/
 └─ config/
 ```
 
-`distribution/cli/oc` 继续只做薄转发；`team/materialize/compile/_shared/runner_bootstrap.py`
-继续把顶层 Runner 制品装进 `~/.oc/runner/`。materialize 可以**打包** Runner，但不能 import Runner
-内部业务模块或重新拥有一份副本。Brain 只依赖公开 MCP 契约，Runner 也不 import Brain 私有代码。
+`distribution/cli/oc` 只做薄转发；Runner package applier 把独立制品装进 `~/.oc/runner/`，但
+Distribution 不 import Runner 内部业务模块或重新拥有副本。Brain 只依赖公开 MCP 契约，Runner 也不
+import Brain 私有代码。
 现有`oc`执行的`~/.oc/runner/oc_runner.py`保留为兼容launcher，只负责进入新的Python package，避免源码
 重排迫使已安装客户端、systemd unit或用户脚本同步改路径。
 
 这条分离保留一个重要终态：用户在任意已经登录 Claude Code 或 Codex、拥有正确项目 workdir 的机器上
-执行 `oc join/sync` 与 `oc run install`，即可让该机作为对应 Driver 的 Runner Node，复用**该机器自己的**
+执行 `oc join/sync` 与 `oc runner install`，即可让该机作为对应 Driver 的 Runner Node，复用**该机器自己的**
 登录态和本地仓库；凭证不上传 Brain、不复制到别的 Runner，也不由核心 Hermes 容器冒充。
 
 ## 2. 概念与身份

@@ -10,7 +10,7 @@ from __future__ import annotations
 import re
 import uuid
 
-from domain import (CitizenError, HumanConfirmation, InvariantError, Manager,
+from domain import (CitizenError, DomainDefinition, HumanConfirmation, InvariantError, Manager,
                     ValidatorSpec, cas, compile, read, transition, write)
 from .model import (KIND_PREFIX, KINDS, NODE_REF_PATTERN, ProjectIntent, RELATIONS,
                     STORE, ask_context, dream_packet, graph_errors, graph_view,
@@ -113,53 +113,13 @@ def _reject_new_graph_errors(candidate):
 
 
 class ProjectIntentManager(
-        Manager, owns=[ProjectIntent], profile="project-intent-manager",
-        domain="project-intent",
-        manifest={
-            "title": "Project Intent",
-            "summary": "Project 内部可演进的规范意图图；Goal 是业务上游，WorkItem 是执行下游。",
-            "truth_kind": "adapter-external",
-            "truth_paths": ["$OC_PROJECT_INTENT_STORE"],
-            "public_read_boundary": "project-intent/model.py",
-            "providers": ["brain-mcp/domains/project_intent/project_intent_resources.py"],
-            "api_bindings": ["brain-mcp/app/project_intent_api.py"],
-            "mutation_api_binding": "brain-mcp/app/project_intent_api.py",
-            "hand": "hermes",
-            "skills": ["project-intent-governance"],
-            "commands": [],
-            "ops": {
-                "validate": [
-                    "python3 project-intent/project-intent-ops/validate_project_intent.py --protocol-only"
-                ],
-            },
-            "disclosure_l2": [
-                "project-intent://{project}",
-                "project-intent://{project}/{node}",
-            ],
-            "extra_l3_tools": [
-                "project_intent_get", "project_intent_query", "project_intent_validate",
-                "project_intent_ask_context", "project_intent_dream",
-            ],
-            "extra_mutations": [{
-                "name": "project_intent_link",
-                "kind": "typed-link-update",
-                "writes": ["$OC_PROJECT_INTENT_STORE"],
-                "forbidden_fields": [
-                    "schema_version", "protocol", "node_id", "project_ref", "kind", "state",
-                    "created_by_ref", "created_at", "updated_at", "revision",
-                ],
-                "approval": "explicit-human-confirmation",
-                "tool": "project_intent_link",
-                "api_binding": "brain-mcp/app/project_intent_api.py",
-                "implemented_by": "brain-mcp/app/project_intent_api.py",
-                "command_exposure": "l3",
-                "validate_after": [
-                    "python3 project-intent/project-intent-ops/validate_project_intent.py --protocol-only"
-                ],
-                "status": "implemented",
-            }],
-            "manager_note": "Hermes 夜间 Dream 只生成 proposal；任何 canonical 写仍逐条经过 Brain MCP。",
-        }):
+        Manager, owns=[ProjectIntent],
+        definition=DomainDefinition.declare(
+            "project-intent", title="Project Intent",
+            summary="Project 内部可演进的规范意图图；Goal 是业务上游，WorkItem 是执行下游。",
+            truth_kind="adapter-external",
+            truth_paths=("$OC_PROJECT_INTENT_STORE",),
+            operator_id="project-intent-manager")):
     """Govern a Project's intent graph and compile bounded Ask/Dream context."""
 
     # ── stable resources ────────────────────────────────────────────────

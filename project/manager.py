@@ -11,7 +11,7 @@ sort rule reproduces the previous implementation (filename order, which is
 from datetime import datetime, timezone
 
 from domain import (
-    CitizenError, CitizenNotFound, HumanConfirmation, Manager, ValidatorSpec, cas, compile, read,
+    CitizenError, CitizenNotFound, DomainDefinition, HumanConfirmation, Manager, ValidatorSpec, cas, compile, read,
     transition, write,
 )
 from project.model import Project
@@ -74,38 +74,17 @@ def _visible(visibility):
     return [row for row in rows if row.get("slug") in allowed]
 
 
-class ProjectManager(Manager, owns=[Project], context=ProjectContext(),
-                     profile="project-manager", domain="project",
-                     manifest={
-                         "title": "Project",
-                         "summary": "项目身份、归属 Area/Goal、成员可见性与物化落点的声明域。",
-                         "truth_kind": "sqlite-store",
-                         "truth_paths": ["storage://oc.object-db#project",
-                                         "storage://oc.object-db#project_member"],
-                         "truth_extra_paths": ["project/documents/schemas/*.json",
-                                               "project/documents/templates/*/*.md"],
-                         "public_read_boundary": "project/model.py",
-                         "providers": ["brain-mcp/domains/project/project_resources.py"],
-                         "api_bindings": ["brain-mcp/app/project_resources_api.py"],
-                         "mutation_api_binding": "brain-mcp/app/declare_api.py",
-                         "hand": "hermes",
-                         "skills": ["project-governance"],
-                         "manager_note": "project-learner 是只读组合诊断,不是 Project 写 manager。",
-                         # The schema-coverage and lifecycle gates previously had no scheduler.
-                         "ops": {"validate": ["python3 project/materialize/model/validate_projects.py",
-                                              "python3 project/project-ops/selftest_schema_coverage.py",
-                                              "python3 project/project-ops/selftest_lifecycle.py"],
-                                 "checkup": ["python3 project/project-ops/checkup.py"],
-                                 "materialize": ["python3 project/materialize/compile/apply.py"]},
-                         "commands": [{"name": "project", "purpose": "explicit-domain-entry",
-                                       "phases": ["inspect", "propose", "mutate",
-                                                  "validate", "materialize"],
-                                       "status": "implemented"}],
-                         "disclosure_l2": ["project://index", "project://{project}",
-                                           "project://{project}/context",
-                                           "project://{project}/session",
-                                           "repo://{project}/{path}"],
-                     }):
+class ProjectManager(
+        Manager, owns=[Project], context=ProjectContext(),
+        definition=DomainDefinition.declare(
+            "project", title="Project",
+            summary="项目身份、归属 Area/Goal、成员可见性与物化落点的声明域。",
+            truth_kind="sqlite-store",
+            truth_paths=("storage://oc.object-db#project",
+                         "storage://oc.object-db#project_member",
+                         "project/documents/schemas/*.json",
+                         "project/documents/templates/*/*.md"),
+            operator_id="project-manager")):
     """OC's project declaration domain: identity, owning Area/Goal, member visibility
     and materialization target.
 
@@ -285,7 +264,7 @@ class ProjectManager(Manager, owns=[Project], context=ProjectContext(),
         return {"ok": True, "slug": slug, "revision": result["entry"]["revision"]}
 
     # ── @compile ─────────────────────────────────────────────────────────
-    @compile(gate=lambda mgr: bool(_rows()))
+    @compile(gate=lambda mgr: bool(_rows()), status="planned")
     def review(self):
         """Material for reviewing the Project→Area→Goal chain: unowned projects, broken
         links, and live projects under an archived area."""

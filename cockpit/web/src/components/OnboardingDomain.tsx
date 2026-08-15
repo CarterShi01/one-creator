@@ -73,7 +73,7 @@ export function OnboardingDomain() {
 
       <p className="m-0 text-[11px] leading-relaxed" style={{ color: "var(--muted)" }}>
         这一页是<b>静态文案</b>,不是从大脑投影来的真相 —— 它会和 one-creator 的{" "}
-        <span className="mono">docs/</span>、<span className="mono">team/materialize/</span> 漂移。
+        <span className="mono">docs/</span>、<span className="mono">distribution/</span> 漂移。
         命令对不上时以 repo 为准,并回头修这一页。
       </p>
     </section>

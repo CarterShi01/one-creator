@@ -67,15 +67,13 @@ if BRAIN_MCP not in sys.path:
 import _paths  # noqa: F401,E402 — adds every brain-mcp subdirectory
 # to the import path, so importing reflux, memory_tools, and similar
 # modules resolves correctly
-# the OC parent project's canonical path module, the single source of
-# truth for standard paths, lives under team/materialize/model; the
-# repo root is brain-mcp's own parent directory
-_TEAM = os.path.join(os.path.dirname(BRAIN_MCP), "team")   # goes through
-# the shared materialize gate
-if _TEAM not in sys.path:
-    sys.path.insert(0, _TEAM)
-from materialize import api  # noqa: E402
-oc_paths = api.paths
+_REPO = os.path.dirname(BRAIN_MCP)
+_TEAM = os.path.join(_REPO, "team")
+for _path in (_REPO, _TEAM):
+    if _path not in sys.path:
+        sys.path.insert(0, _path)
+from storage import paths as oc_paths  # noqa: E402
+import usage as team_usage  # noqa: E402
 
 FRAMING = (
     "【每周 skill 自进化 · 角色:{role}】下面是本周你的操作员经 Claude Code 以 **{role}** 身份完成的"
@@ -236,7 +234,7 @@ def _record_candidates(base_home, role, changed_paths, note, owner):
                                    "path": os.path.relpath(skill_dir, base_home),
                                    "learned_at": learned_at, "note": (note or "")[:160]}
         recorded.append(skill)
-        api.usage.record(skill, kind="skill_candidate", hand=role)   # funnel stage
+        team_usage.record(skill, kind="skill_candidate", hand=role)   # funnel stage
         # three; the recording call itself is fail-safe
     try:
         with open(led, "w", encoding="utf-8") as f:
@@ -298,7 +296,8 @@ def _regen_portal():
 notification badge refreshes once candidates change. Goes through the
 shared gate, which resolves the materialize location itself."""
     try:
-        api.render_portal()
+        subprocess.run([sys.executable, os.path.join(_TEAM, "ops", "views", "gen_portal.py")],
+                       capture_output=True, timeout=60)
     except Exception:  # noqa: BLE001
         pass
 
@@ -311,7 +310,7 @@ def run_orchestrator(dry_run):
         # judges the loop alive or dead by how recent its own reflect-
         # run event is, and skipping is not the same as broken
         if not dry_run:
-            api.usage.record("weekly-reflect", kind="reflect_run", outcome="ok")
+            team_usage.record("weekly-reflect", kind="reflect_run", outcome="ok")
         print(json.dumps({"skipped": "no pending reflections — nothing to reflect"}, ensure_ascii=False))
         return
     pdir = _profiles_dir()
@@ -389,7 +388,7 @@ def run_orchestrator(dry_run):
     # counts as an error; a failure isn't folded into the aggregate but
     # stays visible to the heartbeat
     all_ok = all(e.get("rc") == 0 for e in ran)
-    api.usage.record("weekly-reflect", kind="reflect_run", outcome="ok" if all_ok else "error")
+    team_usage.record("weekly-reflect", kind="reflect_run", outcome="ok" if all_ok else "error")
     print(json.dumps({"ok": True, "ran": ran, "rotated_to": rotated}, ensure_ascii=False))
 
 

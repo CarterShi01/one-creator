@@ -26,7 +26,7 @@ FM_RE = re.compile(r"^---\s*\n(.*?)\n---\s*\n", re.DOTALL)
 # violated: `semantic-handbook-validate.yml`'s `paths` only listed
 # `brain-mcp/app/semantic/**` -- the "belongs to me" category -- while none
 # of the three real inputs below were in there. Adding a tool in
-# `persona.py`, adding a command under `team/core/commands/`, or adding a
+# `persona.py`, adding an entrypoint under `distribution/entrypoints/specs/`, or adding a
 # new design chapter would trigger none of them, so `inventory.json` would
 # silently drift out of date.
 #
@@ -42,7 +42,7 @@ FM_RE = re.compile(r"^---\s*\n(.*?)\n---\s*\n", re.DOTALL)
 INPUT_GLOBS = (
     "brain-mcp/app/semantic/**",             # the cards and the compiler itself
     "brain-mcp/**/persona.py",               # brain_tools
-    "team/core/commands/**",                 # commands
+    "distribution/entrypoints/specs/**",    # commands
     "docs/design/**",                        # current_design (reads frontmatter from every chapter)
     "cockpit/contract/surface.ts",           # nav_keys
     "cockpit/panel/src/server.ts",           # panel_routes
@@ -82,7 +82,7 @@ def brain_tools() -> List[str]:
 
 
 def commands() -> List[str]:
-    root = REPO_ROOT / "team" / "core" / "commands"
+    root = REPO_ROOT / "distribution" / "entrypoints" / "specs"
     return sorted(path.stem for path in root.glob("*.md") if path.name.lower() != "readme.md")
 
 

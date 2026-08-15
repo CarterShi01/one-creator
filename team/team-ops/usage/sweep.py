@@ -29,10 +29,11 @@ _TEAM = HERE
 while os.path.basename(_TEAM) != "team" and _TEAM != os.path.dirname(_TEAM):
     _TEAM = os.path.dirname(_TEAM)
 if _TEAM not in sys.path:
-    sys.path.insert(0, _TEAM)   # through materialize's public gate, never its internals
-from materialize import api    # noqa: E402
-
-oc_paths = api.paths
+    sys.path.insert(0, _TEAM)
+_REPO = os.path.dirname(_TEAM)
+if _REPO not in sys.path:
+    sys.path.append(_REPO)
+from storage import paths as oc_paths  # noqa: E402
 
 # Each pull adapter probes a confluence point. Adding a hand means one import and
 # one call here.

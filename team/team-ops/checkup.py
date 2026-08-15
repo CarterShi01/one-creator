@@ -26,12 +26,17 @@ import argparse, json, os, subprocess, sys
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 TEAM = os.path.dirname(HERE)
-sys.path.insert(0, TEAM)   # go through materialize's public gate, never its internals
-from materialize import api  # noqa: E402
-from materialize.model import validate_roster as _V  # noqa: E402
+REPO = os.path.dirname(TEAM)
+sys.path.insert(0, TEAM)
+sys.path.insert(0, os.path.join(TEAM, "ops"))
+import api  # noqa: E402
+import usage as team_usage  # noqa: E402
+import validate as _V  # noqa: E402
+if REPO not in sys.path:
+    sys.path.append(REPO)
+from storage import paths as storage_paths  # noqa: E402
 ROUTING = os.path.join(HERE, "routing")
-GEN_ROOT = os.environ.get("OC_TEAM_GEN_DIR") or os.path.join(TEAM, ".gen")
-GEN = os.path.join(GEN_ROOT, "profiles")
+PROFILE_RELEASE = os.path.join(REPO, "agent-profile", ".gen", "release", "catalog.json")
 RESULT = os.path.join(ROUTING, "score_native_result.json")
 THIN = 28  # an execution leaf role's description shorter than this counts as thin (a heuristic)
 
@@ -72,20 +77,26 @@ def parse_cli(argv=None):
 
 
 def audit():
-    """Phase 0, no LLM: regenerate for alignment, then list execution roles with an empty
+    """Phase 0, no LLM: compile Agent Profile, then list execution roles with an empty
     or thin description."""
-    rc, out = api.render_profiles()   # through the gate; never assemble a script path
-    if rc != 0:
-        print("❌ gen-profiles 失败:\n" + out[-500:]); sys.exit(1)
+    result = subprocess.run(
+        [sys.executable, os.path.join(REPO, "agent-profile", "ops", "compile.py")],
+        capture_output=True, text=True)
+    if result.returncode != 0:
+        out = (result.stdout or "") + (result.stderr or "")
+        print("❌ Agent Profile compile 失败:\n" + out[-500:]); sys.exit(1)
     rres = api.resolver
     roster = rres.load_roster(os.path.join(TEAM, "core", "roster.yaml"))
+    release = json.load(open(PROFILE_RELEASE, encoding="utf-8"))
+    published = {p["ref"].rsplit("/", 1)[-1] for p in release.get("profiles", [])
+                 if p.get("kind") == "business"}
     empty, thin, missing = [], [], []
     for x in roster.get("roles", []):
         v = rres.role_view(x, roster)
         n = v["name"]
         exec_leaf = v["hand"] != "hermes"   # an external execution leaf must be recognizable to routing
         desc = v["description"]
-        if not os.path.isfile(os.path.join(GEN, n, "profile.yaml")):
+        if n not in published:
             missing.append(n)
         if exec_leaf and not desc:
             empty.append(n)
@@ -147,7 +158,7 @@ def usage(days=None):
     federated read surface. A role's usage is card assignment, which is a
     transaction, so `of` counts by assignee over the backing store. Board unreachable
     → (None, reason)."""
-    board = api.usage.of("role")   # {role: card count}, or None
+    board = team_usage.of("role")   # {role: card count}, or None
     if board is None:
         return None, "board 不可达——检查 Brain MCP 与 Storage `work.unit` 激活状态"
     return {"total": board}, None
@@ -164,8 +175,8 @@ def prune_report():
     rres = api.resolver
     roster = rres.load_roster(os.path.join(TEAM, "core", "roster.yaml"))
     roles = [rres.role_view(x, roster) for x in roster.get("roles", [])]
-    board = api.usage.of("role")                    # card counts from the board; None if unreachable
-    res_counts = api.usage.usage_counts()           # skill/mcp activations from the ledger
+    board = team_usage.of("role")                    # card counts from the board; None if unreachable
+    res_counts = team_usage.usage_counts()           # skill/mcp activations from the ledger
     rows = []
     for rv in roles:
         name = rv["name"]
@@ -193,7 +204,7 @@ def write_prune_suggestions(dormant):
     channel. Merge without annexing: other sources' suggestions are preserved and only
     this source's previous entries are replaced. The path is resolved through
     oc_paths, never assembled by hand."""
-    led = api.paths.oc_ledger(".oc-suggestions.json", ensure_dir=True)
+    led = storage_paths.oc_ledger(".oc-suggestions.json", ensure_dir=True)
     existing = []
     if os.path.isfile(led):
         try:
@@ -237,7 +248,7 @@ def main():
     empty, thin, missing = audit()
     print("\n【审计 Phase-0】(零 LLM)")
     if missing:
-        print(f"  ⚠ roster 有角色未生成 profile:{missing} → 查 gen-profiles")
+        print(f"  ⚠ roster 有角色未进入 Business Profile release:{missing} → 查 agent-profile compile")
     if empty:
         print(f"  ❌ 执行型角色 description 为空(原生会标 ⚠undescribed,必路由失败):{empty}")
         print(f"     → STEWARDSHIP「改角色」:补写 description(skill-writing-guide 原则)")
@@ -284,13 +295,13 @@ def main():
             if zero:
                 print(f"  ◐ 0 派工角色(动态下线候选,结合静态'孤儿'判断):{zero}")
                 print(f"     → STEWARDSHIP「下线=disable或删」:软 disable=roster 改 tier:optional / 解 binding;")
-                print(f"       硬删=删 roster 条目(+roles/<role>.md)→ git diff 留痕 → install-team 自动 prune")
+                print(f"       硬删=删 roster 条目(+roles/<role>.md)→ 编译 release → Distribution ledger 自动 prune")
             extra = [a for a in tot if a not in names and a != "(未指派)"]
             if extra:
                 print(f"  ⚠ board 上有 roster 外的 assignee(漂移?):{extra}")
 
         # resource-level usage from the ledger: readable on a bare host with no board
-        oc_usage = api.usage
+        oc_usage = team_usage
         rc = oc_usage.usage_counts()
         print(f"\n  资源用量(实测 popcon · {os.path.basename(oc_usage.LEDGER_NAME)}):")
         if not rc:

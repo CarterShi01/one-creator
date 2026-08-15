@@ -54,7 +54,7 @@ STEWARDSHIP 时自动用上更好的判断,**因为你从不拷贝它,只引用�
 | 某执行型 leaf 角色 description 空/太薄 | 补写 description(用 `skill-writing-guide` 原则) |
 | 能力缺口(没人接某类任务) | 加角色(走 STEWARDSHIP 的"加角色"纪律,过 4 轴) |
 | 协作断(该交接没交接) | 改 `spawn` 或在描述里写明交接(producer 写"产出给谁",reviewer 写"独立审") |
-| 声明↔实际漂移(roster vs profile) | regen(`gen-profiles`)对齐;若反复 → 查 install 流程 |
+| 声明↔实际漂移(roster vs profile) | `agent-profile/ops/compile.py` 对齐;若反复 → 查 Distribution reconcile |
 
 ## 怎么"跑"这套方法论(给 LLM / 你自己的配方)
 
@@ -62,6 +62,6 @@ STEWARDSHIP 时自动用上更好的判断,**因为你从不拷贝它,只引用�
 1. 复用底座:按上表"原样复用/重定向"挑出相关的 harness reference(如加角色→读 `agent-design-patterns.md` 的 4 轴 + `skill-writing-guide.md`)。
 2. 本绑定:用上面两张表把 harness 的术语翻成 OC Role/Brain/Backlog。
 3. 原生数据:`roster.yaml` + `checkup.py` 最新报告。
-4. 判断步骤由 LLM/你做;机械步骤(regen、跑混淆)由 `checkup.py`/`gen-profiles` 做。
+4. 判断步骤由 LLM/你做;机械步骤(编译 release、跑混淆)由 `checkup.py`/Agent Profile compiler 做。
 
 > 维护提醒:这是"**引用而非吞并**"。别把 harness 的内容抄进本文件——抄了就发散、就不再零成本跟上游。本文件只放**映射与取舍**。

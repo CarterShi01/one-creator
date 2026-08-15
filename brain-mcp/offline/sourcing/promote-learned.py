@@ -5,7 +5,7 @@ human-gated action).
 The candidate area is where the skills Hermes self-learns weekly land, inside each role profile
 (profiles/<role>/skills/). They sit there until you decide one is worth keeping, at which point it
 gets moved into the resource center (team's single source of truth), after which it gets distributed
-by install-team just like any other declared skill.
+through Agent Profile and Distribution like any other declared skill.
 
 How it works: finds the SKILL.md named <skill> under profiles/<role>/skills, reuses learn-skill.py to
 write it into the resource center (team/core/skills/ + team/core/catalog.yaml, with label bindings),
@@ -41,9 +41,9 @@ def _repo_root(start):
 
 
 REPO = _repo_root(HERE)
-sys.path.insert(0, os.path.join(REPO, "team"))   # goes through materialize's public entry point
-from materialize import api  # noqa: E402
-oc_paths = api.paths  # the canonical OC-project path registry (single source of truth)
+if REPO not in sys.path:
+    sys.path.insert(0, REPO)
+from storage import paths as oc_paths  # noqa: E402
 
 
 def _role_division(role):
@@ -152,7 +152,8 @@ def main(argv):
         # Refresh portal.json (one fewer red dot in the webui) -- best-effort, and goes through
         # the proper entry point rather than assembling the path by hand.
         try:
-            api.render_portal()
+            subprocess.run([sys.executable, os.path.join(REPO, "team", "ops", "views", "gen_portal.py")],
+                           capture_output=True, timeout=60)
         except Exception:  # noqa: BLE001
             pass
     print(json.dumps(res, ensure_ascii=False, indent=2))

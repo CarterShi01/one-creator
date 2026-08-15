@@ -60,7 +60,7 @@ metadata:
 `team_vet(target, kind)` —— 链式扫注入/凭证外发/secret(扫描器未装→返回人工 checklist,非死路)。有 findings = 人工评审。**无 findings ≠ 绝对安全**,自己也读一眼源/权限。
 
 ## 7. 落地(提交 + 部署)
-`team_apply("<commit message>")` = ① path-scoped 提交 `team/`(本地)② 脑侧 `install-team`(Hermes profile 立即生效)。
+`team_apply("<commit message>")` = ① 校验/提交 Team business truth ② 编译 Agent Profile ③ 打包 Distribution target releases ④ 事务协调 Hermes Provider Home。
 - 只重新部署不提交:`team_apply` 传 `deploy_only=true`。
 - **`git push` 主干留宿主**(容器拿不到 push 凭证);CC 手 subagent 由各手 pull 后自刷新,不归你。
 
@@ -75,7 +75,7 @@ metadata:
 ## 9. 维护 / 合并 / 下线
 照 `team/team-ops/methodology/STEWARDSHIP.md`:用量低/重叠/过时 → 合并或退役。
 - `team_checkup("usage")` —— 对 board 聚合派工量 + 0 派工角色(动态下线候选)。
-- **下线 = disable 或 删**:软 disable = roster `tier: optional` / 解 binding;硬删 = 删 roster/resources 条目 → `team_apply` 后 install-team 自动 prune。
+- **下线 = disable 或删**:软 disable = roster `tier: optional` / 解 binding；硬删 = 删 roster/resources 条目 → `team_apply` 后 Distribution ledger 只 prune 已认领文件。
 
 ## 10. Promote 候选 skill(机器自学 → 资源中心)
 学习回流(`docs/design/learning-lines.md`)每周自学出**候选 skill**(蹲 `profiles/<role>/skills/`,webui 体检面红点列着)。创始人看顺眼某条 → promote 进资源中心(候选→declared,人工门):

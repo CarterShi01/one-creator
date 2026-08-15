@@ -1,10 +1,10 @@
 ---
 doc: design
-title: "Domain Resource Protocol — owner 声明、操作与 MCP Resource"
+title: "Domain Resource Protocol — DomainSurface v2、Owner 与 MCP Resource"
 status: current
-summary: "十个 Domain Manifest 定义各自 truth、refs、Resources、mutations、ops、manager 与 disclosure；owner provider 直接注册 Resource，Capability Catalog 负责全局发现，Storage Catalog 只负责物理 custody。"
+summary: "一级公民通过公共 Manager 协议发布 DomainSurface；Brain 与 Agent Profile 分别反射 wire 和 System Profile。"
 canon: domain-resource-protocol
-adrs: ["0115", "0113", "0112", "0110", "0107", "0106", "0105", "0104", "0101", "0034", "0036", "0055", "0069", "0076", "0080", "0081", "0091", "0095", "0097", "0099"]
+adrs: ["0115", "0113", "0112", "0110", "0107", "0106", "0105", "0104"]
 last_reconciled: "2026-08-15"
 ---
 
@@ -12,112 +12,70 @@ last_reconciled: "2026-08-15"
 
 ## 0. 结论
 
-> 业务资源的统一点是自己的 owner Domain；MCP 是访问协议，Storage 是物理 custody，Team 是管理能力，
-> 它们都不替代 truth owner。
+业务资源的统一点是自己的 Owner Domain。MCP 是访问协议，Storage 是物理 custody，Team 是独立的业务
+经验 Domain；三者都不替代 truth owner。当前公共协议是 `DomainSurface v2`，不再是散落的
+`domain.yaml` 和全局 capability catalog。
 
-当前 validator 闭集有十个 manifest：architecture、desk、goal、infra、memory、notebook、project、
-project-intent、team、workitem。Context 不在闭集中；宿主 Context Protocol 由 Goal/Project/WorkItem 自己登记。
+## 1. Manager 公共协议
 
-## 1. Domain Manifest
-
-每份 `<domain>/domain.yaml` 由 `domain/core/domain-manifest.schema.json` 约束，至少表达：
+每个一级公民导出一个薄 Manager。公共基类只要求它能稳定提供：
 
 ```text
-schema_version · domain · title · summary
-truth · refs · resources · mutations · ops
-manager · commands · disclosure
+identity · summary · entities · refs · reads · mutations · operator · validation
 ```
 
-Manifest 只声明 owner surface，不复制 Tool 参数、正文、Storage 路径或 persona 注册集。代码锚点必须存在；
-声明的 mutation、Resource template 与 manager 必须可由生成器/validator 追溯。
+`domain.manager.DomainManager` 负责归一化，`domain.surface.DomainSurface` 负责不可变值对象，
+`domain.surface_compile` 负责发现和反射。已有 Goal、Project、Project Intent、WorkItem、Team、Infra、
+Architecture Manager 保持原派生关系；Desk、Memory、Notebook 的小型声明通过同一适配入口进入目录。
 
-## 2. Truth Owner
+```bash
+python3 domain/ops/compile-surfaces.py
+python3 domain/ops/compile-surfaces.py --check
+```
 
-| Resource family | Truth owner | Resource 例 |
-|---|---|---|
-| Goal/Area/Focus | Goal | `goal://*`、`area://*` |
-| Project/Intent/Documents | Project / Project Intent | `project://*`、`project-intent://*`、`repo://*` |
-| WorkItem/Work Unit/Artifact | WorkItem | `workitem://*`、`work://*`、`artifact://*` |
-| Memory | Memory | `memory://*` |
-| Desk | Desk | `desk://*` |
-| Notebook | Notebook | `notebook://*` |
-| Team/Infra/Architecture | 各声明域 | `team://*`、`infra://*`、`architecture://*` |
-| Card/DAG/Run | Execution application boundary | `board://*` 与 execution tools |
+唯一发现产物是 `.gen/domain-surfaces.v2.json`。
 
-Artifact Resource 只返回 metadata 与 refs；正文继续由 `repo://`、`work://` 等 ref owner 提供。
+## 2. Resource 与 operation
 
-## 3. Resource 与 Tool
+- 有稳定 URI、可幂等读取的对象用 Resource；
+- 搜索、过滤、诊断、mutation 与运行控制用 Tool/operation；
+- mutation 使用业务动词，不退化成通用 CRUD；
+- 每个 provider 执行 owner visibility、byte budget、path traversal 与 error shaping；
+- unavailable、denied 与 absent 不互相泄漏。
 
-- 有稳定地址、可幂等读取的对象用 Resource；
-- 搜索、过滤、诊断、mutation 与运行控制用 Tool；
-- `resources/list` 与 `resources/templates/list` 由 owner provider 的反射/注册合成；
-- 不存在手写全局 Resource aggregator 或 Context 母路由；
-- Resource provider 必须执行 owner visibility、byte budget、path traversal 与 error-shaping 规则。
-
-Memory、Desk、Notebook、Project、WorkItem 都直接提供各自 Resource adapter。Brain MCP server 只注册这些
-provider，并在 transport boundary 注入认证 principal。
-
-## 4. Mutation Contract
-
-Mutation 不是通用 CRUD。每个 operation 必须声明业务动词、输入 schema、授权、approval、validate-after
-与审计语义。
-
-Domain declaration approval 与运行时 Agent approval 分开：前者决定能否改变长期 truth，后者只决定一次
-run 是否可继续。Provider 或 Hand 不能因自己支持 approval 就越过 owner mutation。
-
-## 5. Manager 与 Hand 平级
-
-Manager profile 表达“谁具备管理这类资源的能力”，不表达资源住在 Hermes。Claude Code、Codex、Hermes
-都通过同一 MCP owner surface 工作；Provider profile 是执行环境，不是 authority。
-
-认证 principal、role、hand 与 project 是四根正交轴。能力登记不能替代行级 owner/visibility 判断。
-
-## 6. Capability Catalog
+## 3. 两条平级反射
 
 ```text
-domain.yaml ×10 + team/core/catalog.yaml + commands
-        │ domain/ops/gen-domain-capabilities.py
-        ▼
-.gen/domain-capabilities.v1.json
-        │
-        ├─ domains / resources / refs / mutations / managers / commands indexes
-        └─ brain-mcp/kernel/disclosure_catalog.py
+DomainSurfaceCatalog
+  ├─→ Brain SurfaceRegistry / McpClientManifest
+  │     tools · resources · templates · schema · approval
+  └─→ Agent Profile System Profile
+        operator identity · policy · skill · management guidance
 ```
 
-Catalog 是派生名录，有 source hash 并受 `--check`。它负责全局发现和 progressive disclosure，不拥有
-正文，也不成为 authorization 白名单。
+System Profile 不先生成到 Team，也不由 Team 反射注册 MCP。Brain 和 Agent Profile 各自消费同一份
+DomainSurface；Distribution 最后才联合两份 release。
 
-## 7. Context 的位置
+## 4. Truth owner
 
-Context 只剩共享 typed protocol 与宿主实现：
+| Resource family | Owner |
+|---|---|
+| Goal / Area / Focus | Goal |
+| Project / Intent / Documents | Project / Project Intent |
+| WorkItem / Work Unit / Artifact | WorkItem |
+| Team business experience | Team |
+| Memory / Desk / Notebook | 对应 Domain |
+| Architecture / Infra declarations | 对应 Domain |
+| Card / DAG / Lease / Run | Execution application boundary |
 
-```text
-domain/context.py
-goal/context.py
-project/context.py
-workitem/context.py
-brain-mcp/app/context_compiler.py
-```
+Storage Catalog 只统一 address、backend、custody 与 recovery；它不解释领域状态。Provider Home 也只是运行介质。
 
-宿主 `/context` Resource 由其 Manager 反射；Source 正文仍由目标 owner Resource 提供。不存在 Context
-manifest、manager、Tool、index 或 carrier catalog。
+## 5. 不变式
 
-## 8. Storage 边界
-
-Storage Catalog 统一 address、backend、custody、recovery strategy。`custody.normal_read=false` 的 recovery
-store 对 runtime purpose fail closed。Storage 不解释 WorkItem 状态、Memory 内容或 Project visibility。
-
-## 9. 不变量
-
-- 每份正文和结构化事实只有一个 Truth Owner；
-- Resource URI parsing 与读取逻辑归 owner；
-- mutation 复用 owner contract，不退化为 CRUD；
-- Capability Catalog 只派生，不手写第二清单；
-- Context 不聚合 owner Resources；
-- Provider、Team、Brain、Storage 都不吞并业务 owner；
-- unavailable owner 明确失败，denied/absent 不泄露；
-- manifest closed set、代码锚点与生成物始终通过 validator。
-
----
-
-*维护：Domain surface 改变时同时更新 owner manifest、生成物与本章。*
+- 一个事实只有一个 Truth Owner；
+- Manager 只发布语义 surface，不携带 MCP tool name 或 target 安装路径；
+- Brain 拥有 wire schema 和运行时授权；
+- Agent Profile 拥有 System Profile 正文；
+- Team 不充当其他 Domain 的 meta-role 注册表；
+- Context 是共享 typed protocol，由 Goal/Project/WorkItem 宿主实现，不成为万能聚合域；
+- 生成物都带 source digest 并受 `--check` 漂移门约束。

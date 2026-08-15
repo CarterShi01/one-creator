@@ -11,10 +11,10 @@ import tempfile
 from pathlib import Path
 
 
-TEAM = Path(__file__).resolve().parents[1]
-if str(TEAM) not in sys.path:
-    sys.path.insert(0, str(TEAM))
-from materialize import api  # noqa: E402
+REPO = Path(__file__).resolve().parents[2]
+if str(REPO) not in sys.path:
+    sys.path.insert(0, str(REPO))
+from storage import paths as storage_paths  # noqa: E402
 
 
 TYPES = {"stalled", "focus", "debt", "attribution", "horizon", "other"}
@@ -46,7 +46,7 @@ def validate(document):
 
 
 def write(project, document):
-    target = Path(api.paths.project_suggestions(project, ensure_dir=True))
+    target = Path(storage_paths.project_suggestions(project, ensure_dir=True))
     payload = (json.dumps(validate(document), ensure_ascii=False, indent=2) + "\n").encode("utf-8")
     fd, temporary = tempfile.mkstemp(prefix=".project-suggestions-", dir=target.parent)
     try:

@@ -82,9 +82,8 @@ def load_roster():
 
     Derived through roster_resolver.role_view, so selectors are flattened and
     group-level inheritance is included."""
-    sys.path.insert(0, os.path.join(ROOT, "team"))   # go through materialize's public gate
-    from materialize import api  # noqa: E402
-    rres = api.resolver
+    sys.path.insert(0, os.path.join(ROOT, "team"))
+    import resolver as rres  # noqa: E402
     d = _load_yaml(ROSTER_YAML)
     roles, skills = set(), set()
     for r in d.get("roles", []) or []:

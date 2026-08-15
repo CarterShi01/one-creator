@@ -157,4 +157,4 @@ MCP `annotations.audience: ["user" | "assistant"]` 早已登记在 `context-plan
 
 ---
 *维护:`/result` 有新取舍就**就地更新本章 + 刷 `last_reconciled`**;命令 prompt 本体在
-`team/core/commands/result.md`,本章是它的设计依据,两者不许各说各的。*
+`distribution/entrypoints/specs/result.md`，本章是它的设计依据，两者不许各说各的。*

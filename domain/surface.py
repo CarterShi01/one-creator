@@ -33,6 +33,10 @@ class OperationSurface:
     effects: tuple[str, ...]
     risk: str
     approval: str
+    contract_kind: str = "query"
+    writes: tuple[str, ...] = ()
+    validators: tuple[str, ...] = ()
+    implemented_by: str = ""
     status: str = "implemented"
     schema_status: str = "typed"
 
@@ -104,7 +108,7 @@ class DomainSurface:
 def _surface_dict(item: object) -> dict[str, object]:
     out = asdict(item)
     out["ref"] = str(getattr(item, "ref"))
-    for key in ("effects",):
+    for key in ("effects", "writes", "validators"):
         if key in out:
             out[key] = list(out[key])
     return out

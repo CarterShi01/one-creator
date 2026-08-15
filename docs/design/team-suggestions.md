@@ -39,8 +39,7 @@ Python 规则可提供客观信号,但不代替 team-builder 的语义判断。C
 ## 3. 台账协议
 
 规范落点是 Storage `team.operations` 容器内 `.oc-suggestions.json`。写方与读方都经
-`team/materialize/state/oc_paths.py`,激活后由其要求 Storage activation 并调 Catalog;
-激活前 legacy Provider 路径只是可回滚 fallback。
+`storage.paths` 与 Storage Catalog 解析；Provider Home 不是 Team operations authority。
 
 ```json
 {

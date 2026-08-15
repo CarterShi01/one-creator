@@ -90,6 +90,9 @@ def compile_catalog(repo: Path) -> tuple[dict[str, object], ContentStore]:
 
     body = {
         "schema": "oc.agent-profile-catalog/1",
+        "inputs": {
+            "domain_surface": domain_document.get("content_digest"),
+        },
         "source_revision": digest({
             "domain": domain_document.get("content_digest"),
             "roles": team_api.role_views(),

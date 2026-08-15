@@ -45,16 +45,8 @@ def _team_dir():
 
 
 def _api():
-    """The shared materialize gate. Lazily loaded and cached; failure is
-    caught by each caller's own try/except, never crashing. Adding the
-    team directory to the path is enough to import the materialize API
-    directly, rather than reaching deep into its internal model module."""
-    import sys
-    td = _team_dir()
-    if td not in sys.path:
-        sys.path.insert(0, td)
-    from materialize import api
-    return api
+    """Team's stable business-domain boundary."""
+    return _repo.team_api()
 
 
 def _load_roster():
@@ -284,7 +276,7 @@ def project_resource_candidates(project=None, hand="cc"):
     A hand-side model picks the minimal subset based on the descriptions
     — read-only, never enabling anything itself."""
     try:
-        res = (_api().resources() or {}).get("resources") or []
+        res = _api().resources()
     except Exception:  # noqa: BLE001
         try:
             res = _repo.capability_api().resources(_repo_root())
@@ -323,12 +315,10 @@ def _load_tools():
 
 def _load_engines():
     try:
-        d = _api().hands()                                  # the hands
-        # file moved into core/, read through the gate so its location
-        # stays transparent to callers
+        d = _api().hands_document()
     except Exception:  # noqa: BLE001 — never crashes, the same
     # semantics used elsewhere for loading yaml
-        d = _load_yaml("core/hands.yaml") or _load_yaml("materialize/compile/hands.yaml")
+        d = _load_yaml("core/hands.yaml")
     return d.get("hands", {}) if isinstance(d, dict) else {}
 
 

@@ -49,17 +49,17 @@ tc_TM04() {
   [ -z "$bad" ] && case_pass "脑侧座 hand=hermes(脑原生执行,无外部手泄漏)" || case_fail "exec leak:$bad"
 }
 
-CASE TM05 team-mgmt auto "gen-profiles.py regenerates native profiles deterministically (.gen)"
+CASE TM05 team-mgmt auto "AgentProfileRelease 在隔离目录确定性编译且与已发布 catalog 一致"
 tc_TM05() {
-  # NON-mutating: generate into an isolated .gen root. The real team/.gen may be
-  # root-owned on deployed hosts, and e2e must not mutate it just to test the renderer.
   local G; G="$(mktemp -d)"
-  ( cd "$REPO_DIR" && OC_TEAM_GEN_DIR="$G" python3 team/materialize/compile/hermes/gen-profiles.py ) >/tmp/e2e_genp_$RUN_ID.log 2>&1
+  ( cd "$REPO_DIR" && python3 agent-profile/ops/compile.py --out "$G" ) >/tmp/e2e_profile_$RUN_ID.log 2>&1
   local rc=$?
-  local n; n="$(ls -d "$G"/profiles/*/ 2>/dev/null | wc -l | tr -d ' ')"
+  local same=no n=0
+  [ -f "$G/catalog.json" ] && n="$(python3 -c "import json;print(len(json.load(open('$G/catalog.json'))['profiles']))" 2>/dev/null || echo 0)"
+  cmp -s "$G/catalog.json" "$REPO_DIR/agent-profile/.gen/release/catalog.json" && same=yes
   rm -rf "$G"
-  if [ "$rc" = 0 ] && [ "${n:-0}" -ge 20 ]; then case_pass "gen-profiles ok ($n profiles; artifacts restored)"
-  else case_skip "gen-profiles rc=$rc profiles=$n (see /tmp/e2e_genp_$RUN_ID.log)"; fi
+  if [ "$rc" = 0 ] && [ "$same" = yes ] && [ "${n:-0}" -ge 40 ]; then case_pass "AgentProfileRelease deterministic ($n profiles)"
+  else case_fail "profile compile rc=$rc same=$same profiles=$n"; fi
 }
 
 # TM06/TM07 退役(ADR 0035):advisor build/advise 已删 —— 能力图谱重造原生发现面、且 advise
@@ -84,38 +84,27 @@ tc_TM09() {
   [ -z "$miss" ] && case_pass "core profiles installed in $pdir" || case_fail "missing profiles:$miss"
 }
 
-CASE TM11 team-mgmt auto "gen-profiles 双投影:每个 profile 一张 A2A Agent Card(.gen/agent-cards),A2A shape 合法(ADR 0034)"
+CASE TM11 team-mgmt auto "System/Business 双投影统一为 AgentProfile schema，identity 与 Hand 完整"
 tc_TM11() {
-  # NON-mutating:同 TM05,在隔离 gen root 里生成后校验。干净 worktree 不保证
-  # team/.gen 预存在;要求它存在会把 e2e 变成“测当前 checkout 状态”,不是测 renderer。
-  local G; G="$(mktemp -d)"
-  ( cd "$REPO_DIR" && OC_TEAM_GEN_DIR="$G" python3 team/materialize/compile/hermes/gen-profiles.py ) >/tmp/e2e_genp_cards_$RUN_ID.log 2>&1
-  local rc=$?
-  [ "$rc" = 0 ] || { rm -rf "$G"; case_fail "gen-profiles rc=$rc(see /tmp/e2e_genp_cards_$RUN_ID.log)"; return; }
-  local cd="$G/agent-cards" pd="$G/profiles"
-  [ -d "$cd" ] || { rm -rf "$G"; case_fail "no agent-cards dir at temp gen root"; return; }
-  local ncard nprof; ncard="$(ls "$cd"/*.json 2>/dev/null | wc -l | tr -d ' ')"; nprof="$(ls -d "$pd"/*/ 2>/dev/null | wc -l | tr -d ' ')"
-  local bad; bad="$( cd "$REPO_DIR" && python3 - "$G" <<'PY'
-import json,glob,os,sys
-root = os.path.join(sys.argv[1], "agent-cards")
-bad=[]
-for f in glob.glob(os.path.join(root, "*.json")):
-    try: c=json.load(open(f,encoding="utf-8"))
-    except Exception: bad.append(os.path.basename(f)+":unreadable"); continue
-    if not c.get("name") or not (c.get("description") or "").strip() or not c.get("version"): bad.append(os.path.basename(f)+":thin")
-print(",".join(bad))
+  local out; out="$( cd "$REPO_DIR" && python3 - <<'PY'
+import json
+c=json.load(open("agent-profile/.gen/release/catalog.json",encoding="utf-8"))
+profiles=c["profiles"]; kinds={p["kind"] for p in profiles}; bad=[]
+for p in profiles:
+    if not p["identity"].get("routing_description"): bad.append(p["ref"]+":description")
+    if not p["identity"].get("instructions"): bad.append(p["ref"]+":instructions")
+    if not p["applicability"].get("hands"): bad.append(p["ref"]+":hands")
+print("OK n=%d kinds=%s"%(len(profiles),sorted(kinds)) if kinds=={"system","business"} and not bad else "FAIL "+repr(bad))
 PY
 )"
-  rm -rf "$G"
-  if [ "$ncard" = "$nprof" ] && [ "${ncard:-0}" -ge 20 ] && [ -z "$bad" ]; then case_pass "$ncard A2A cards == $nprof profiles, all valid (name/description/version)"
-  else case_fail "cards=$ncard profiles=$nprof bad=[$bad]"; fi
+  if printf '%s' "$out" | grep -q '^OK'; then case_pass "$out"
+  else case_fail "$out"; fi
 }
 
 CASE TM12 team-mgmt auto "orchestrator = kanban-orchestrator 能力(取代已删 spawn):cto 是、dev/qa/team-consult/team-discuss 不是"
 tc_TM12() {
   local out; out="$( cd "$REPO_DIR" && python3 - <<'PY'
-import sys; sys.path.insert(0,"team/materialize/model");sys.path.insert(0,"team/materialize/compile");sys.path.insert(0,"team/materialize/model")
-import roster_resolver as rres
+from team import resolver as rres
 roster=rres.load_roster("team/core/roster.yaml")
 def orch(n):
     v=[rres.role_view(r,roster) for r in roster["roles"] if r.get("name")==n]
@@ -130,9 +119,9 @@ PY
 
 CASE TM13 team-mgmt auto "squad_policy 策略内核 selftest 通过(hand-neutral decide:profile/skill/mcp allow/deny/passthrough + 每 kind 强度)"
 tc_TM13() {
-  local out; out="$( cd "$REPO_DIR" && python3 team/materialize/compile/_shared/selftest_squad_policy.py 2>&1 )"
+  local out; out="$( cd "$REPO_DIR" && python3 distribution/tests/selftest_squad_policy.py 2>&1 )"
   local rc=$?
-  if [ "$rc" = 0 ] && printf '%s' "$out" | grep -q "checks passed"; then case_pass "squad_policy 内核 selftest PASS ($(printf '%s' "$out" | grep -oE '[0-9]+/[0-9]+ checks passed'))"
+  if [ "$rc" = 0 ] && printf '%s' "$out" | grep -q "all green"; then case_pass "Distribution squad policy selftest PASS"
   else case_fail "squad_policy selftest rc=$rc: $(printf '%s' "$out" | tail -c 160)"; fi
 }
 
@@ -146,15 +135,15 @@ tc_TM14() {
 
 CASE TM15 team-mgmt auto "部署态脚本回路(hook JSON 契约层,非 claude -p):~/.claude 物化的门+squad-sync 走 冷拦→enable→即时放行(零重启)→disable→又拦"
 tc_TM15() {
-  local GATE="$HOME/.claude/hooks/lib/squad_gate.py" SYNC="$HOME/.claude/hooks/lib/squad-sync.py"
-  { [ -f "$GATE" ] && [ -f "$SYNC" ]; } || { case_skip "门未物化到 ~/.claude(先 oc-init --fresh):$GATE"; return; }
-  # 隔离:临时 CC home(agents-library + 缓存)+ 临时项目 fixture(.oc 锚 + team.json 管辖候选)。
-  local home proj; home="$(mktemp -d)"; proj="$(mktemp -d)"
-  mkdir -p "$home/agents-library" "$proj/.oc"
-  : > "$home/agents-library/dev.md"                         # dev = OC 管辖角色(profile 管辖集)
+  local package home proj; package="$(mktemp -d)"; home="$(mktemp -d)"; proj="$(mktemp -d)"
+  tar -xzf "$REPO_DIR/distribution/.gen/releases/claude-code.tar.gz" -C "$package"
+  local GATE="$package/payload/hooks/lib/squad_gate.py" SYNC="$package/payload/hooks/lib/squad-sync.py"
+  { [ -f "$GATE" ] && [ -f "$SYNC" ]; } || { rm -rf "$package" "$home" "$proj"; case_fail "CC package 缺 squad lifecycle"; return; }
+  # 隔离:临时 CC home + package agent library + 临时项目 fixture。
+  mkdir -p "$proj/.oc"
   printf 'tm15proj\n' > "$proj/.oc/project"                 # 锚 = slug
   printf '%s\n' '{"resources":{"mcp":[{"name":"a-browser"}],"skill":[]}}' > "$proj/.oc/team.json"  # a-browser = OC 管辖 mcp 候选
-  local E="OC_CC_HOME=$home OC_PROJECT=tm15proj OC_BRAIN_URL=http://127.0.0.1:1/mcp OC_SQUAD_TIMEOUT=1"
+  local E="OC_CC_HOME=$home OC_CC_AGENT_LIBRARY=$package/payload/agents OC_PROJECT=tm15proj OC_BRAIN_URL=http://127.0.0.1:1/mcp OC_SQUAD_TIMEOUT=1"
   # 门裁决:空输出=放行,JSON=deny。
   _g() { ( cd "$proj" && printf '%s' "$1" | env $E python3 "$GATE" 2>/dev/null ); }
   _verdict() { [ -z "$1" ] && echo allow || echo deny; }
@@ -167,7 +156,7 @@ tc_TM15() {
   ( cd "$proj" && env $E python3 "$SYNC" disable --kind mcp a-browser >/dev/null 2>&1 )  # 用户 /team disable
   d2="$(_verdict "$(_g "$MCP")")"                                          # 又 deny
   pass_nonoc="$(_verdict "$(_g "$NONOC")")"                                # 非 OC(brain-mcp)恒放行
-  rm -rf "$home" "$proj"
+  rm -rf "$package" "$home" "$proj"
   if [ "$d1" = deny ] && [ "$a1" = allow ] && [ "$d2" = deny ] && [ "$pass_nonoc" = allow ]; then
     case_pass "部署态回路闭合:冷拦→enable即放行(零重启)→disable又拦;非OC恒放行 [d1=$d1 a1=$a1 d2=$d2 nonoc=$pass_nonoc]"
   else

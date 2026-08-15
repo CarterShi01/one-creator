@@ -78,12 +78,12 @@
 | **TM02** | auto | `team_roster(manifest=true)` 列出 divisions + default_executor=claude-code | 团队结构是否清楚 |
 | **TM03** | auto | 核心工程角色齐（dev/qa/architect/security）且 hand=claude-code | 核心队是否到位 |
 | **TM04** | auto | 脑侧 hand=none 角色（team-consult/team-discuss/cto）不执行 | 编排/执行边界 |
-| **TM05** | auto | `gen-profiles.py` 确定性重生成 native profiles（.gen）| as-code 重生成 |
+| **TM05** | auto | AgentProfileRelease 隔离确定性重生成 | Team → Profile 编译一致性 |
 | ~~TM06~~ | — | ~~`advisor.py build` 能力图谱~~ → **退役(ADR 0035**,重造原生发现面） | — |
 | ~~TM07~~ | — | ~~`advisor.py advise` 推荐角色~~ → **退役（ADR 0035**,reinvent 原生 decompose；改座舱 Opus 读 team_surface） | — |
 | **TM08** | auto | `checkup.py --no-run` 审计描述（团队体检，零 LLM）| 团队健康度自检 |
 | **TM09** | auto | 磁盘上已装 profiles 含核心 tier | 安装落地是否一致 |
-| **TM11** | auto | gen-profiles 双投影：每 profile 一张 A2A Agent Card（shape 合法）| roster v2 A2A 名片产物 |
+| **TM11** | auto | System/Business 双投影统一 AgentProfile identity/Hand 契约 | Profile 模型完整性 |
 | **TM12** | auto | orchestrator = `kanban-orchestrator` 能力（取代 spawn）：cto 是、leaf 不是 | spawn→能力 替换正确 |
 | **TM13** | auto | `selftest_squad_policy`（hand-neutral 策略内核：profile/skill/mcp allow/deny/passthrough + 每 kind 强度）| 阶段二门策略正确（ADR 0050） |
 | **TM14** | auto | squad 运行期门 + enable 端到端（squad-sync 四 kind 写 + 门放行/拦/fail-open）| enable 两阶段闭环（ADR 0050） |

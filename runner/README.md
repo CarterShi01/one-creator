@@ -5,8 +5,9 @@ This top-level component is the implementation authority for `oc run`.
 - `oc_runner/` owns the hand-neutral runner and ACP drivers.
 - `oc_runner.py` is the stable launcher installed at `~/.oc/runner/oc_runner.py`.
 - `service/` contains the systemd and Windows service templates.
-- `team/materialize/` packages and installs this component; it does not own a
-  second copy of the implementation.
+- `runner/package/build_release.py` publishes the self-contained component;
+  Distribution only transports it. Install with `oc runner install` (legacy
+  `oc run install` remains an alias).
 
 The runner is a pull consumer of Brain MCP. It owns no WorkItem/Card/DAG truth
 and remains disabled by default after installation.

@@ -109,6 +109,8 @@ services:
       - ./.oc:/one-creator/.oc:ro
       # team-as-code:build.sh + souls/roster/skills/source(内容源)→ team/build.sh 在容器内可跑
       - ./team:/one-creator/team
+      - ./agent-profile:/one-creator/agent-profile
+      - ./distribution:/one-creator/distribution
       - ./workitem:/one-creator/workitem:ro       # Resident/Profile 工具读 WorkItem 契约；cron 写入仍经 Brain
       - ./project-intent:/one-creator/project-intent:ro # Dream 协议/脚本；canonical store 尚未接入
       - ./domain:/one-creator/domain:ro           # 一级公民共享值对象/端口；Project Intent 模型运行时依赖
@@ -284,9 +286,11 @@ services:
       # 故 RW(不再 :ro);配合下面挂 .git 让它能 path-scoped 提交(oc-team-apply.sh)。
       # 仍不挂 external/router / .env / vendor → team-builder 拿不到密钥(管团队用不到)。容器无 push 凭证，push 天然只能在宿主做。
       - ./team:/one-creator/team
+      - ./agent-profile:/one-creator/agent-profile
+      - ./distribution:/one-creator/distribution
       # 仓库 .git:让 team-builder 在容器内提交 team/ 改动(path-scoped)。.git 不含密钥(.env/router key 均 gitignored)。
       - ./.git:/one-creator/.git
-      # brain-mcp(只读):install-team 末尾跑 brain-mcp/domains/project/projects_sync.py 物化 webui 项目视图;纯代码无密钥。
+      # brain-mcp(只读):System Profile/Team Ops 只经公共 MCP/compile contract 使用，不承载安装器。
       - ./brain-mcp:/one-creator/brain-mcp:ro
       - ./.gen:/one-creator/.gen:ro              # Brain disclosure catalog（进程内 Brain 启动期必读）
       - ./architecture:/one-creator/architecture:ro # Architecture 公民契约/manager
@@ -537,8 +541,8 @@ services:
       - ./workitem:/one-creator/workitem:ro       # WorkItem contract；业务实例经 Storage work.unit/DB
       - ./project-intent:/one-creator/project-intent:ro # 仅协议/推理代码；不挂未实现的 store
       - ./domain:/one-creator/domain:ro           # ProjectIntentManager 共享内核依赖
-      - ./capability:/one-creator/capability
       - ./distribution:/one-creator/distribution:ro # HTTP bundle route 只读发布物/客户端
+      - ./runner:/one-creator/runner:ro             # 独立 Runner component release route
       - ./docs:/one-creator/docs:ro               # 本仓 repo://one-creator/docs/** 只读
       - ${HANDS_WORKSPACE:-../../oc-hands-workspace}:/workspace:ro # ContextReader 只读项目正文
       - ${OC_NOTEBOOK_DIR:-../oc-notebook-vault}:/notebook
@@ -602,8 +606,8 @@ services:
       - ./workitem:/one-creator/workitem:ro
       - ./project-intent:/one-creator/project-intent:ro
       - ./domain:/one-creator/domain:ro
-      - ./capability:/one-creator/capability
       - ./distribution:/one-creator/distribution:ro # 与 orchestrator 共用 bundle route 契约
+      - ./runner:/one-creator/runner:ro             # 独立 Runner component release route
       - ./docs:/one-creator/docs:ro
       - ${HANDS_WORKSPACE:-../../oc-hands-workspace}:/workspace:ro # 公网 Bot 无项目写权
       - ${OC_NOTEBOOK_DIR:-../oc-notebook-vault}:/notebook
