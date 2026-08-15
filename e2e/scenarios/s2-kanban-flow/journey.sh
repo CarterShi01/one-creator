@@ -54,6 +54,7 @@ if want S2_PLAN_EXPLICIT; then
 ① 在 array/ 目录新增题目 two_sum(给定数组和目标值,返回两数之和的下标对),含 .cc 实现 + main 里的简单测试断言。
 ② 在 string/ 目录新增题目 reverse_words(反转字符串里单词的顺序,单词内部字符不变),含 .cc 实现 + main 里的简单测试断言。
 ③ 依赖①②:更新 README 题目索引,把 two_sum(array)和 reverse_words(string)加进对应分类清单。
+调用 team_commit 时,第三个 subtask 必须携带结构化字段 depends_on:[0,1]；不能只把依赖写进 body。
 请直接 team_commit 落卡,把三张卡的 id 告诉我。')"
   commit_result="$(actor_tool_result "$OUT/steps/S2_PLAN_EXPLICIT.jsonl" team_commit)"
   _BOARD_CACHE="$(python3 -c "import json,sys; print(json.load(sys.stdin).get('board',''))" <<<"$commit_result" 2>/dev/null)"
