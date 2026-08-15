@@ -57,14 +57,14 @@ def _card(cid, status="ready", depth=0, run_id=None, title="t", assignee=None, *
 
 # -- 1. Positive case ---------------------------------------------------------
 g = W.card_graph(_raw(
-    [_card("c1", "running", 1, run_id=77, title="上游", assignee="dev"),
+    [_card("c1", "running", 1, run_id="run_opaque", title="上游", assignee="dev"),
      _card("c9", "ready", 0)],
     links=[("c1", "c9")]))
 check("正例 · board/root_id 透传", g["board"] == "demo" and g["root_id"] == "c9", repr(g)[:120])
 check("正例 · 节点数与边数", len(g["cards"]) == 2 and g["links"] == [{"parent": "c1", "child": "c9"}])
 n1 = next(c for c in g["cards"] if c["id"] == "c1")
 check("正例 · depth/run_id/assignee 保真",
-      n1["depth"] == 1 and n1["run_id"] == 77 and n1["assignee"] == "dev", repr(n1))
+      n1["depth"] == 1 and n1["run_id"] == "run_opaque" and n1["assignee"] == "dev", repr(n1))
 check("正例 · truncated 默认 False", g["truncated"] is False)
 
 # -- 2. Status mapping (revised so the six production states are identities; only genuine legacy
@@ -186,7 +186,7 @@ _raw_board = {
         "todo": [{"id": "t2", "title": "待办", "status": "scheduled"}],
         "ready": [{"id": "r1", "title": "就绪", "status": "ready", "current_run_id": None}],
         "running": [{"id": "n1", "title": "在跑", "status": "running",
-                     "assignee": "dev", "run_id": 42, "body": "机密正文"}],
+                     "assignee": "dev", "run_id": "run_opaque", "body": "机密正文"}],
         "blocked": [{"id": "b1", "title": "阻塞", "status": "review"}],
         "done": [{"id": "d1", "title": "完成", "status": "done"}],
     },
@@ -196,7 +196,7 @@ bd = W.board(_raw_board)
 check("六列全出且列名齐", tuple(bd["columns"].keys()) == COLS, str(list(bd["columns"])))
 check("board/cursor 透传", bd["board"] == "demo" and bd["cursor"] == 7)
 check("卡的 run_id 原样透传(写动作守卫要用)",
-      bd["columns"]["running"][0]["run_id"] == 42)
+      bd["columns"]["running"][0]["run_id"] == "run_opaque")
 check("run_id 缺失 = None 不是 0", bd["columns"]["ready"][0]["run_id"] is None)
 check("列内 legacy 状态被归并", bd["columns"]["todo"][0]["status"] == "todo"
       and bd["columns"]["blocked"][0]["status"] == "blocked")

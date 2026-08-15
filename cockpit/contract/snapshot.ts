@@ -356,15 +356,15 @@ export interface WorkPipeline {
 
 export interface BrainRunRecord {
   board: string;
-  card_id: number;
-  run_id: number | null;
+  card_id: number | string;
+  run_id: number | string | null;
   title: string;
   assignee?: string | null;
   status: "running" | "ready" | "blocked" | "unknown";
   holder: "human" | "system" | "external" | "unknown";
-  depends_on: number[];
+  depends_on: Array<number | string>;
   /** Optional until the private P4D source is deployed; projector normalizes missing to []. */
-  unlocks?: number[];
+  unlocks?: Array<number | string>;
   last_event: { id: number; kind: string; created_at: string | null } | null;
 }
 

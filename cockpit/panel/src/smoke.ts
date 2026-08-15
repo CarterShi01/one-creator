@@ -301,7 +301,7 @@ check(`L0 能力表:看板写闭集 == BOARD_ACTIONS(${BOARD_ACTIONS.length} 个
       columns: {
         triage: [{ id: "t1", title: "待分诊", assignee: null, status: "triage", run_id: null, lease: null }],
         todo: [], ready: [],
-        running: [{ id: "n1", title: "在跑", assignee: "dev", status: "in-flight" as never, run_id: 42, lease: null }],
+        running: [{ id: "n1", title: "在跑", assignee: "dev", status: "in-flight" as never, run_id: "run_opaque", lease: null }],
         blocked: [], done: [],
       },
       truncated: { triage: false, todo: false, ready: false, running: false, blocked: false, done: true },
@@ -312,7 +312,7 @@ check(`L0 能力表:看板写闭集 == BOARD_ACTIONS(${BOARD_ACTIONS.length} 个
   check("六列全出(空列也保留 —— 板的形状不该随数据跳动)",
     board != null && COLS.every((col) => Array.isArray(board.columns[col])));
   check("看板卡 run_id 原样透传(写动作守卫要用)",
-    board?.columns.running[0]?.run_id === 42);
+    board?.columns.running[0]?.run_id === "run_opaque");
   check("越界状态兜成 unknown,不兜进 ready",
     board?.columns.running[0]?.status === "unknown");
   check("truncated 逐列透传", board?.truncated.done === true && board?.truncated.triage === false);
@@ -537,7 +537,7 @@ check("WorkItems 已知空 = []", buildWorkItems({ ...raw, workitems: [] })?.len
       root_id: "c9",
       cards: [
         { id: "c9", title: "根卡", assignee: null, status: "ready", run_id: null, lease: null, depth: 0 },
-        { id: "c1", title: "上游", assignee: "dev", status: "running", run_id: 77, lease: { holder: "dev/cc-core", expires_in_s: 90 }, depth: 1 },
+        { id: "c1", title: "上游", assignee: "dev", status: "running", run_id: "run_opaque", lease: { holder: "dev/cc-core", expires_in_s: 90 }, depth: 1 },
         // 越界状态:Brain 侧应已归并,这里是纵深 —— 不信上游,也不猜
         { id: "c2", title: "怪状态", assignee: null, status: "in-progress" as never, run_id: null, lease: null, depth: 1 },
       ],
@@ -552,7 +552,7 @@ check("WorkItems 已知空 = []", buildWorkItems({ ...raw, workitems: [] })?.len
   const graph = graphs?.[0];
   check("看板图:节点/根/板透传", graph?.root_id === "c9" && graph?.board === "demo" && graph?.cards.length === 3);
   check("看板图:run_id 原样透传(run-id 守卫要用)",
-    graph?.cards.find((c) => c.id === "c1")?.run_id === 77);
+    graph?.cards.find((c) => c.id === "c1")?.run_id === "run_opaque");
   check("看板图:run_id 缺失 = null 不是 0",
     graph?.cards.find((c) => c.id === "c9")?.run_id === null);
   check("看板图:depth 保真(前端靠它分层)",
@@ -573,7 +573,7 @@ check("WorkItems 已知空 = []", buildWorkItems({ ...raw, workitems: [] })?.len
     sanitizeBoardGraphs(null, new Set(["demo"])) === null);
 
   const detail = buildBoardCardDetail({
-    id: "c1", title: "上游", assignee: "dev", status: "running", run_id: 77,
+    id: "c1", title: "上游", assignee: "dev", status: "running", run_id: "run_opaque",
     lease: { holder: "dev/cc-core", expires_in_s: 90 },
     body: "只按需返回的正文", result: null,
     parents: [{ id: "p1", result: "完成" }],
@@ -581,7 +581,7 @@ check("WorkItems 已知空 = []", buildWorkItems({ ...raw, workitems: [] })?.len
     attachments: [{ filename: "report.txt", content_type: "text/plain", size: 12 }],
     context: "SHOULD-NOT-LEAK", created_by: "SHOULD-NOT-LEAK", skills: ["secret"],
   });
-  check("卡详情:正文与 run-id 从按需响应保真", detail?.body === "只按需返回的正文" && detail.run_id === 77);
+  check("卡详情:正文与 run-id 从按需响应保真", detail?.body === "只按需返回的正文" && detail.run_id === "run_opaque");
   check("卡详情:只出契约闭集,worker context/saga marker/skills 不出境",
     detail != null && !JSON.stringify(detail).includes("SHOULD-NOT-LEAK")
     && !Object.hasOwn(detail, "context") && !Object.hasOwn(detail, "created_by"));
@@ -596,11 +596,11 @@ check("WorkItems 已知空 = []", buildWorkItems({ ...raw, workitems: [] })?.len
 
   const complete = acceptBoardAction({
     action: "board.complete", board: "demo", task_id: "c1", result: "done",
-    expected_run_id: 77,
+    expected_run_id: "run_opaque",
   });
   check("看板直写:complete 严格校验后映射唯一 kanban 工具",
     complete.ok && boardActionToolCall(complete.value).tool === "kanban_complete"
-    && boardActionToolCall(complete.value).args.expected_run_id === 77);
+    && boardActionToolCall(complete.value).args.expected_run_id === "run_opaque");
   check("看板直写:退役的自由评论动作 fail-closed",
     !acceptBoardAction({
       action: "board.comment", board: "demo", task_id: "c1", body: "note",

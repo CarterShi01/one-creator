@@ -454,12 +454,13 @@ def selftest():
                      "holder", "depends_on", "unlocks", "last_event"}
         and set(run["last_event"]) == {"id", "kind", "created_at"})
     run_text_id = W.runs([{
-        "board": "b", "card_id": "t_7", "run_id": 12, "title": "t", "assignee": "dev",
+        "board": "b", "card_id": "t_7", "run_id": "run_opaque", "title": "t", "assignee": "dev",
         "status": "ready", "holder": "system", "depends_on": ["t_3"],
         "unlocks": ["t_8"],
     }])[0]
-    chk("Run 支持 Hermes 字符串 card id",
+    chk("Run 支持字符串 card id 与不透明 run handle",
         run_text_id["card_id"] == "t_7"
+        and run_text_id["run_id"] == "run_opaque"
         and run_text_id["depends_on"] == ["t_3"]
         and run_text_id["unlocks"] == ["t_8"])
 

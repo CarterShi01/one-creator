@@ -238,6 +238,22 @@ def _run_ref(value):
     return text[:64]
 
 
+def _opaque_run_id(value):
+    """Run ids are ordering handles, not arithmetic values.
+
+    Legacy stores used integers; the current runtime emits ``run_<hex>``.
+    Preserve either representation verbatim so every write guard can return
+    the exact handle it received.  Booleans are not ids despite being ints in
+    Python.
+    """
+    if value is None or isinstance(value, bool):
+        return None
+    if isinstance(value, int):
+        return value
+    text = str(value).strip()
+    return text[:128] or None
+
+
 def run_item(raw):
     """一条 native run → metadata-only 快照。正文/result/event payload 一律不出。"""
     r = raw or {}
@@ -255,7 +271,7 @@ def run_item(raw):
     return {
         "board": str(r.get("board") or "")[:255],
         "card_id": _run_ref(r.get("card_id")),
-        "run_id": int(run_id) if run_id is not None else None,
+        "run_id": _opaque_run_id(run_id),
         "title": str(r.get("title") or "")[:160],
         "assignee": str(r.get("assignee") or "")[:80] or None,
         "status": status if status in RUN_STATUS else "unknown",
@@ -347,7 +363,7 @@ def board_card(raw):
         "title": str(c.get("title") or "")[:160],
         "assignee": str(c.get("assignee") or "")[:80] or None,
         "status": board_status(c.get("status")),
-        "run_id": int(run_id) if isinstance(run_id, int) and not isinstance(run_id, bool) else None,
+        "run_id": _opaque_run_id(run_id),
         "lease": _lease(c.get("lease")),
     }
 
@@ -428,7 +444,7 @@ def graph_node(raw):
         "assignee": str(n.get("assignee") or "")[:80] or None,
         "status": board_status(n.get("status")),
         # 写动作要原样回传它做 run-id 守卫(ADR 0010 / 0083 C2);拿不到就是 None,不是 0。
-        "run_id": int(run_id) if isinstance(run_id, int) and not isinstance(run_id, bool) else None,
+        "run_id": _opaque_run_id(run_id),
         "lease": _lease(n.get("lease")),
         "depth": max(0, depth),
     }

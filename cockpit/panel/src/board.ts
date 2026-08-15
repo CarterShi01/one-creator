@@ -10,6 +10,7 @@ import type {
   CardGraphNode,
   BoardCardStatus,
   CronJobProjection,
+  RunId,
 } from "../../contract/board.js";
 import { BOARD_CARD_STATUS, BOARD_COLUMNS, CRON_STATE } from "../../contract/board.js";
 
@@ -34,6 +35,14 @@ function toStatus(raw: unknown): BoardCardStatus {
     : "unknown";
 }
 
+const OPAQUE_RUN_ID = /^[A-Za-z0-9._:-]{1,128}$/;
+
+function toRunId(raw: unknown): RunId | null {
+  if (typeof raw === "number" && Number.isInteger(raw) && raw >= 0) return raw;
+  if (typeof raw === "string" && OPAQUE_RUN_ID.test(raw)) return raw;
+  return null;
+}
+
 function toNode(raw: CardGraphNode): CardGraphNode {
   return {
     id: String(raw.id),
@@ -43,7 +52,7 @@ function toNode(raw: CardGraphNode): CardGraphNode {
     // run_id must pass through unchanged: write actions use it as a run-id
     // guard. Missing means null, never 0 — 0 is a legitimate run id shape,
     // and using it as a sentinel would make the guard misjudge
-    run_id: typeof raw.run_id === "number" ? raw.run_id : null,
+    run_id: toRunId(raw.run_id),
     lease: toLease(raw.lease),
     depth: Number.isFinite(raw.depth) ? Math.max(0, Math.trunc(raw.depth)) : 0,
   };
@@ -97,9 +106,7 @@ export function buildBoardCardDetail(raw: unknown): BoardCardDetail | null {
     title: String(source.title ?? ""),
     assignee: nullableText(source.assignee),
     status: toStatus(source.status),
-    run_id: typeof source.run_id === "number" && Number.isInteger(source.run_id)
-      ? source.run_id
-      : null,
+    run_id: toRunId(source.run_id),
     lease: toLease(source.lease),
     body: nullableText(source.body),
     result: nullableText(source.result),
@@ -155,12 +162,12 @@ function requiredText(raw: unknown, field: string, maxLength: number): Accepted<
  * garbage value as if it were absent would quietly turn the guard into
  * something bypassable.
  */
-function optionalRunId(raw: unknown): Accepted<number | undefined> {
+function optionalRunId(raw: unknown): Accepted<RunId | undefined> {
   if (raw === undefined) return { ok: true, value: undefined };
-  if (typeof raw !== "number" || !Number.isInteger(raw) || raw < 1) {
-    return { ok: false, reason: "expected_run_id 若提供则必须是正整数" };
-  }
-  return { ok: true, value: raw };
+  const value = toRunId(raw);
+  return value === null
+    ? { ok: false, reason: "expected_run_id 若提供则必须是非负整数或不透明句柄" }
+    : { ok: true, value };
 }
 
 /** Public direct-action boundary; unknown keys and missing run guards fail before Brain. */
@@ -236,10 +243,11 @@ export function acceptBoardAction(raw: unknown): Accepted<BoardActionRequest> {
       ? { ok: true, value: { action, board, task_id: taskId, assignee: assignee.value, ...guard } }
       : assignee;
   }
-  const expectedRunId = source.expected_run_id;
-  if (typeof expectedRunId !== "number" || !Number.isInteger(expectedRunId) || expectedRunId < 1) {
-    return { ok: false, reason: "expected_run_id 必须是正整数" };
+  const guardedRun = optionalRunId(source.expected_run_id);
+  if (!guardedRun.ok || guardedRun.value === undefined) {
+    return { ok: false, reason: "expected_run_id 必须是非负整数或不透明句柄" };
   }
+  const expectedRunId = guardedRun.value;
   if (action === "board.block") {
     const reason = requiredText(source.reason, "reason", 4000);
     return reason.ok
@@ -319,7 +327,7 @@ function toBoardCard(raw: BoardColumnCard): BoardColumnCard {
     // run_id passes through unchanged: write actions use it as a run-id
     // guard. Missing is null, never 0 — 0 is a legitimate run id shape and
     // would make the guard misjudge that a run exists
-    run_id: typeof raw.run_id === "number" ? raw.run_id : null,
+    run_id: toRunId(raw.run_id),
     lease: toLease(raw.lease),
   };
 }

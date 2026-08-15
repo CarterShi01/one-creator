@@ -157,9 +157,9 @@ function NeighborColumn({
   onOpenRun,
 }: {
   label: string;
-  ids: number[];
+  ids: Array<number | string>;
   board?: string;
-  byCard: Map<number, RunProjection>;
+  byCard: Map<number | string, RunProjection>;
   onOpenRun: (run: RunProjection) => void;
 }) {
   return (

@@ -53,6 +53,9 @@ export const BOARD_COLUMNS = [
 
 export type BoardColumn = (typeof BOARD_COLUMNS)[number];
 
+/** Runtime ordering handle. Legacy data may still carry an integer. */
+export type RunId = number | string;
+
 /** 看板上的一张卡(metadata-only)。 */
 /**
  * 一张卡上的**领取租约**(S4f,2026-08-11)。
@@ -84,7 +87,7 @@ export interface BoardCardBrief {
    * = Brain 当前 Run id。写动作必须**原样回传**它做 run-id 守卫(ADR 0010)。
    * `null` = 这张卡当前没有活跃 run,**不是 0**。
    */
-  run_id: number | null;
+  run_id: RunId | null;
   /** 领取租约;`null` = 当前没有人占着(或租约已过期)。见 `CardLease`。 */
   lease: CardLease | null;
 }
@@ -207,12 +210,12 @@ export type BoardActionRequest =
       action: "board.complete";
       result: string;
       summary?: string;
-      expected_run_id: number;
+      expected_run_id: RunId;
     })
   | (BoardActionTarget & {
       action: "board.block";
       reason: string;
-      expected_run_id: number;
+      expected_run_id: RunId;
     })
   | (BoardActionTarget & { action: "board.cancel"; reason: string })
   // ★ 放行三动作的 `expected_run_id` 是**可选**的,与 Brain 签名一致 —— 这不是放松守卫。
@@ -222,12 +225,12 @@ export type BoardActionRequest =
   | (BoardActionTarget & {
       action: "board.unblock";
       reason?: string;
-      expected_run_id?: number;
+      expected_run_id?: RunId;
     })
   | (BoardActionTarget & {
       action: "board.reassign";
       assignee: string;
-      expected_run_id?: number;
+      expected_run_id?: RunId;
     })
   /**
    * 待人项答复(2026-08-06)。**它是这个闭集里唯一不映到 `kanban_*` 的动作** ——

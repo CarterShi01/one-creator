@@ -1,4 +1,5 @@
 import type { Ref } from "./cockpit.js";
+import type { RunId } from "./board.js";
 
 export const RUN_STATES = [
   "needs_human",
@@ -21,8 +22,8 @@ export type BallHolder = "human" | "system" | "external" | "none" | "unknown";
  */
 export interface BacklogRunSource {
   authority: "backlog";
-  card_id: number;
-  run_id: number | null;
+  card_id: number | string;
+  run_id: RunId | null;
   board?: string;
 }
 
@@ -41,9 +42,9 @@ export interface RunProjection {
   holder: BallHolder;
   native_status: "running" | "ready" | "blocked" | "unknown";
   assignee?: string;
-  depends_on: number[];
+  depends_on: Array<number | string>;
   /** Child cards this one directly unlocks on completion; metadata-only. */
-  unlocks: number[];
+  unlocks: Array<number | string>;
   last_event: RunEventProjection | null;
   evidence: Ref[];
 }
