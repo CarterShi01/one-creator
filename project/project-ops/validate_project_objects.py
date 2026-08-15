@@ -6,7 +6,11 @@ import sys
 
 REPO = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 BRAIN = os.path.join(REPO, "brain-mcp")
-for path in (os.path.join(BRAIN, "kernel"), REPO):
+# Keep this entry point self-contained.  ``object_repository`` lives in the
+# kernel directory while the storage facade it imports lives at
+# ``brain-mcp/_repo.py``; both roots are part of the declared validator's
+# runtime contract and cannot be supplied by an accidental PYTHONPATH.
+for path in (BRAIN, os.path.join(BRAIN, "kernel"), REPO):
     if path not in sys.path:
         sys.path.insert(0, path)
 

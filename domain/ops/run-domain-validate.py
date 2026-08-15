@@ -20,6 +20,8 @@ stdlib + PyYAML.
 import os
 import subprocess
 import sys
+import tempfile
+from contextlib import ExitStack
 
 import yaml
 
@@ -48,24 +50,35 @@ def main(argv):
     failures = []
     total = 0
 
-    for name, commands in domains():
-        if only and name not in only:
-            continue
-        print("── %s ─────────────────────────────────────────" % name)
-        for command in commands:
-            total += 1
-            if listing:
-                print("   · %s" % command)
+    with ExitStack() as stack:
+        child_env = os.environ.copy()
+        if (not listing and not child_env.get("OC_STORAGE_ROOT") and
+                not child_env.get("OC_OBJECT_DB_PATH")):
+            isolated = stack.enter_context(
+                tempfile.TemporaryDirectory(prefix="oc-domain-validate-"))
+            child_env["OC_OBJECT_DB_PATH"] = os.path.join(isolated, "oc.db")
+            child_env["OC_DOMAIN_VALIDATION_ISOLATED"] = "1"
+            print("validation storage: isolated ephemeral Object DB "
+                  "(set OC_STORAGE_ROOT to validate a live authority)\n")
+
+        for name, commands in domains():
+            if only and name not in only:
                 continue
-            done = subprocess.run(command, shell=True, cwd=REPO,      # noqa: S602
-                                  capture_output=True, text=True)
-            ok = done.returncode == 0
-            print("   %s %s" % ("✓" if ok else "✗", command))
-            if not ok:
-                tail = (done.stdout or "") + (done.stderr or "")
-                for line in tail.strip().splitlines()[-6:]:
-                    print("       %s" % line)
-                failures.append((name, command))
+            print("── %s ─────────────────────────────────────────" % name)
+            for command in commands:
+                total += 1
+                if listing:
+                    print("   · %s" % command)
+                    continue
+                done = subprocess.run(command, shell=True, cwd=REPO,      # noqa: S602
+                                      capture_output=True, text=True, env=child_env)
+                ok = done.returncode == 0
+                print("   %s %s" % ("✓" if ok else "✗", command))
+                if not ok:
+                    tail = (done.stdout or "") + (done.stderr or "")
+                    for line in tail.strip().splitlines()[-6:]:
+                        print("       %s" % line)
+                    failures.append((name, command))
 
     if listing:
         print("\n共 %d 条声明的校验命令。" % total)
