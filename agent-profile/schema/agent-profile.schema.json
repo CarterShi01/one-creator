@@ -1,0 +1,15 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://one-creator.dev/schema/agent-profile-v1.json",
+  "type": "object",
+  "required": ["ref", "kind", "source", "identity", "applicability", "requirements", "constraints"],
+  "properties": {
+    "ref": {"type": "string", "pattern": "^profile://(system|business)/"},
+    "kind": {"enum": ["system", "business"]},
+    "source": {"type": "object"},
+    "identity": {"type": "object"},
+    "applicability": {"type": "object"},
+    "requirements": {"type": "object"},
+    "constraints": {"type": "object"}
+  }
+}

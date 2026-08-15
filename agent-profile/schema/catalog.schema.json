@@ -1,0 +1,14 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://one-creator.dev/schema/agent-profile-catalog-v1.json",
+  "type": "object",
+  "required": ["schema", "source_revision", "content_digest", "compatibility", "profiles", "contents"],
+  "properties": {
+    "schema": {"const": "oc.agent-profile-catalog/1"},
+    "source_revision": {"type": "string"},
+    "content_digest": {"type": "string", "pattern": "^sha256:[0-9a-f]{64}$"},
+    "compatibility": {"type": "object"},
+    "profiles": {"type": "array", "minItems": 1},
+    "contents": {"type": "array"}
+  }
+}
