@@ -61,7 +61,8 @@ python3 brain-mcp/ops/compile-client-manifest.py
 python3 brain-mcp/ops/compile-client-manifest.py --check
 ```
 
-`OC_BRAIN_REGISTRY_MODE=legacy|shadow|primary` 是迁移期开关。`primary` 下 registry 与
+`OC_BRAIN_REGISTRY_MODE=legacy|shadow|primary` 是迁移期开关，当前默认 `primary`。
+`primary` 下 registry 与
 `surface.FULL_SURFACE` 有任何集合差异都会阻止服务启动；request-time 的 auth、scope、
 approval 与 audit 仍由既有 Brain boundary 执行，Manifest 不是授权边界。
 

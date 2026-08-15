@@ -125,7 +125,7 @@ _per = "orchestrator" if _is_cockpit else "hand"   # 能力模块内部仍按此
 # one typed registry entry and projects it to the same FastMCP instance. Legacy
 # is the emergency rollback; primary turns any registry/wire drift into a startup
 # failure instead of serving an undocumented API.
-_registry_mode = os.environ.get("OC_BRAIN_REGISTRY_MODE", "shadow").strip().lower()
+_registry_mode = os.environ.get("OC_BRAIN_REGISTRY_MODE", "primary").strip().lower()
 if _registry_mode not in {"legacy", "shadow", "primary"}:
     raise RuntimeError("OC_BRAIN_REGISTRY_MODE must be legacy|shadow|primary")
 _surface_registry = SURFACE_REGISTRY.SurfaceRegistry(principal=_principal, role=_role)
