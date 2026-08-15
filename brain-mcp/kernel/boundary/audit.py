@@ -129,7 +129,9 @@ def selftest():
         chk("同时记来源 IP(声称身份 vs 来源可对账)", r and r["client"] == "100.64.0.9", r)
 
         r2 = record("/cockpit/snapshot", "GET", headers={"X-OC-Face": "public"})
-        chk("未声明身份记成 (未声明) 而非丢弃", r2 and r2["hand"] == "(未声明)", r2)
+        chk("未声明身份规范化为 (unclaimed) 而非丢弃",
+            r2 and r2["hand"] == "(unclaimed)"
+            and r2["principal"] == "(unclaimed)", r2)
 
         lines = open(os.environ["OC_AUDIT_LOG"], encoding="utf-8").read().strip().splitlines()
         chk("jsonl 每行可解析", all(json.loads(x) for x in lines), len(lines))

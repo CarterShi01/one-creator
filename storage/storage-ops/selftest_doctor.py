@@ -99,6 +99,20 @@ def main():
               and provider_payload.get("verify", {}).get("ok"),
               {"desk": desk_payload, "provider": provider_payload})
 
+        # The backup root may include a full repository/application snapshot.
+        # Files inside that payload are ordinary business data even if their
+        # basename is snapshot.json; they must not impersonate Storage metadata.
+        unrelated = backups / "application-git/e2e/report/snapshot.json"
+        unrelated.parent.mkdir(parents=True)
+        unrelated.write_text('{"schema_version": 7, "generated_at": "fixture"}\n',
+                             encoding="utf-8")
+        sibling = backups / "notebook/one"
+        (sibling / "payload").mkdir(parents=True)
+        (sibling / "snapshot.json").write_text(json.dumps({
+            "schema": 1, "channel": "notebook",
+            "created_at": "2026-08-14T00:00:00Z", "entries": [],
+        }) + "\n", encoding="utf-8")
+
         healthy, payload = run_json(
             DOCTOR, "--storage-root", root, "--snapshot-root", backups,
             "--require-activation", "--require-backups")

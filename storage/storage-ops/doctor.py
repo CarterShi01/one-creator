@@ -169,6 +169,24 @@ def _snapshot_health(root: Path, max_age_seconds: int) -> dict:
         snapshot = manifest.parent
         try:
             document = json.loads(manifest.read_text(encoding="utf-8"))
+            # The backup root can also contain a repository/application
+            # snapshot whose payload legitimately has files named
+            # ``snapshot.json``.  Only manifests carrying the Storage snapshot
+            # signature belong to this health channel.  A payload directory is
+            # also a signature: malformed metadata beside one must stay red.
+            if (not isinstance(document, dict)
+                    or not {"schema", "channel", "created_at", "entries"}.issubset(document)):
+                if (snapshot / "payload").is_dir():
+                    raise ValueError("incomplete Storage snapshot manifest")
+                continue
+            if document.get("schema") != 1:
+                raise ValueError("unknown Storage snapshot schema")
+            # Other authorities (for example Notebook) use the same generic
+            # snapshot format and may share the backup root.  This cutover gate
+            # owns only Desk and Provider freshness; valid sibling channels are
+            # outside its required set, not corruption.
+            if document.get("channel") not in ("desk", "provider"):
+                continue
             channel = str(document.get("channel") or "")
             created = datetime.fromisoformat(str(document.get("created_at")).replace("Z", "+00:00"))
         except (OSError, ValueError, TypeError, json.JSONDecodeError):
