@@ -110,7 +110,7 @@
       "server": "mcp-server://team/trivy"
     }
   ],
-  "content_digest": "sha256:73cd6c9a86c3cfe70b44f031466156d5965184e5f65cdff112462043a0060785",
+  "content_digest": "sha256:bd9b67fcef1d100e171c065031eedefc5d2a2877fb495c39e0e275b3b12ba242",
   "operations": [
     {
       "approval": "runtime-policy",
@@ -8336,6 +8336,6 @@
   "source_revision": "sha256:a7780ec64b48f34af03bcf02dd4e30563107b4411e461053051cf71ee56cb4e6",
   "surface": {
     "principal": "founder",
-    "role": "cockpit"
+    "role": "worker"
   }
 }

@@ -2,7 +2,7 @@
   "files": 18,
   "schema": "oc.bundle/2",
   "tar": "codex.tar.gz",
-  "tar_digest": "sha256:db2f946f08cc68edd6f896f1cfd2c79e5e49d74319c91df9b10ddb5254d7780b",
+  "tar_digest": "sha256:f0af894a3bb2ba210cecac61feacac5f522d312aacb28272dc213ac606e17365",
   "target": "codex",
-  "version": "sha256:fb7dc269418b07ec95faef63eeae89b4e57e6d7c49bd75e9c977d723c34b1c29"
+  "version": "sha256:43b6a195df0300189a84ccece1cbbfcf0dcbdd84e2f8abc2f7499a316d81d198"
 }

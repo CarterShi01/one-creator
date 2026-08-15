@@ -2,7 +2,7 @@
   "files": 64,
   "schema": "oc.bundle/2",
   "tar": "claude-code.tar.gz",
-  "tar_digest": "sha256:c73d4d26970ae984bc55bd7f2fe92776cb4e8a793e8b50fbaccad1727e6a607d",
+  "tar_digest": "sha256:b03b73864afa2ef939b85510f34f2d78fcde0b323fc211bf9932c966b96cb6f1",
   "target": "claude-code",
-  "version": "sha256:8b31a69742698082247a64025c24488b599af88b1cdfe7248bae35c7a5b9324b"
+  "version": "sha256:c6d38174474949d11316ab0b8b4ad67f096472b5b33876cc0e8fb652503ad542"
 }
