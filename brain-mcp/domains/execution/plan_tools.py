@@ -213,7 +213,12 @@ def _normalize_subtasks(subtasks):
             problems.append({"index": i, "field": ".title",
                              "message": "不能为空 —— 卡必须有标题"})
             continue
-        raw_deps = st.get("depends_on", st.get("parents"))
+        # ``depends_on`` is canonical. ``parents`` was the first public
+        # spelling and ``dependencies`` is what both the board projection and
+        # real MCP clients naturally call the field. Accept all three at this
+        # ingress, then normalize to one graph shape; silently dropping the
+        # third spelling produces a valid-looking but incorrectly ready DAG.
+        raw_deps = st.get("depends_on", st.get("parents", st.get("dependencies")))
         if raw_deps is None:
             raw_deps = []
         if not isinstance(raw_deps, (list, tuple)):
@@ -237,7 +242,7 @@ def _normalize_subtasks(subtasks):
             else:
                 parents.append(dep)
         children.append({"title": title[:200],
-                         "body": str(st.get("body", "") or "").strip(),
+                         "body": str(st.get("body", st.get("description", "")) or "").strip(),
                          "assignee": st.get("assignee"),
                          "parents": parents})
     if problems:

@@ -8,12 +8,24 @@ source "$(dirname "${BASH_SOURCE[0]}")/../lib/journey-common.sh" "$@"
 SLUG="algorithm_practice"
 jc_git_clone_sandbox DEMO "${OC_S3_PROJECT_DIR:-/home/claude-user/workspace/algorithm_practice}" s3-demo || exit 2
 mkdir -p "$DEMO/.oc"; printf '%s\n' "$SLUG" > "$DEMO/.oc/project"
+STATE="$OUT/s3-boards"
+: > "$STATE"
 
-cards_titled() { mcp recall_board "{\"view\":\"list\",\"project\":\"$SLUG\"}" | \
-  python3 -c "import json,sys; [print(c['id']+'|'+c.get('status','')+'|'+c.get('title','')) for c in json.load(sys.stdin).get('cards',[]) if 'S3 探针' in c.get('title','')]" 2>/dev/null; }
+cards_titled() {
+  local b
+  while IFS= read -r b; do
+    [ -n "$b" ] || continue
+    mcp recall_board "{\"view\":\"list\",\"board\":\"$b\",\"status\":\"\"}" | \
+      python3 -c "import json,sys; [print(c['board']+'|'+c['id']+'|'+c.get('status','')+'|'+c.get('title','')) for c in json.load(sys.stdin).get('cards',[]) if 'S3 探针' in c.get('title','')]" 2>/dev/null
+  done < "$STATE"
+}
 
 seed() { # seed <source-label>
-  mcp team_commit "{\"project\":\"$SLUG\",\"goal\":\"S3 $1 producer probe\",\"subtasks\":[{\"title\":\"S3 探针 $1\",\"description\":\"只验证 producer→lease→terminal；无需修改产品源码。\",\"assignee\":\"dev\"}]}"
+  local result board
+  result="$(mcp team_commit "{\"project\":\"$SLUG\",\"goal\":\"S3 $1 producer probe\",\"subtasks\":[{\"title\":\"S3 探针 $1\",\"body\":\"只验证 producer→lease→terminal；无需修改产品源码。\",\"assignee\":\"dev\"}]}")"
+  board="$(python3 -c "import json,sys; print(json.load(sys.stdin).get('board',''))" <<<"$result" 2>/dev/null)"
+  [ -n "$board" ] && printf '%s\n' "$board" >> "$STATE"
+  printf '%s\n' "$result"
 }
 
 # ── S3_SRC_MANUAL:交互生产源 ───────────────────────────────────────────────
@@ -33,10 +45,11 @@ fi
 
 # ── S3_LOOP_CONSUME:手连续领取，第二轮为空时退避 ─────────────────────────
 if want S3_LOOP_CONSUME; then
+  boards="$(paste -sd, "$STATE")"
   out="$(act --label S3_LOOP_1 --cwd "$DEMO" --model haiku --max-turns 30 \
-      --msg '/work 连续处理标题含 S3 探针的等待卡；无需改文件，按流程逐张回写 done。不要 push。')"
+      --msg "/one-creator:work 连续处理这些明确 board 上标题含 S3 探针的等待卡:$boards；无需改文件，按流程逐张回写 done。不要 push。")"
   out2="$(act --label S3_LOOP_2 --cwd "$DEMO" --model haiku --max-turns 15 \
-      --msg '/work 再检查一次；有 S3 探针就完成，没有就明确说没有，绝不自己造活。')"
+      --msg "/one-creator:work 再检查这些 board:$boards；有 S3 探针就完成，没有就明确说没有，绝不自己造活。")"
   printf '%s\n' "$out" > "$OUT/steps/S3_LOOP_CONSUME-1.json"
   printf '%s\n' "$out2" > "$OUT/steps/S3_LOOP_CONSUME-2.json"
   done_n="$(cards_titled | grep -c '|done|' || true)"
@@ -56,9 +69,10 @@ usage.record('e2e-s3-probe', kind='skill', hand='claude-code', outcome='ok')
 fi
 
 if want S3_CLEANUP; then
-  for row in $(cards_titled); do
-    id="${row%%|*}"; mcp kanban_cancel "{\"task_id\":\"$id\",\"project\":\"$SLUG\",\"reason\":\"S3 cleanup\"}" >/dev/null 2>&1 || true
-  done
+  while IFS='|' read -r board id _status _title; do
+    [ -n "$board" ] && [ -n "$id" ] && \
+      mcp kanban_cancel "{\"task_id\":\"$id\",\"board\":\"$board\",\"reason\":\"S3 cleanup\"}" >/dev/null 2>&1 || true
+  done < <(cards_titled)
   rec S3_CLEANUP pass "非终态探针已请求 cancel；文件产物随沙箱销毁"
 fi
 

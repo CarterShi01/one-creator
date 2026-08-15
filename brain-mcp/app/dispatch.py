@@ -90,9 +90,10 @@ def register(mcp, *, io, persona=None, tools=None):
         decomposed plan into board cards. Brain remains the board's sole
         writer.
 
-        subtasks is a list of items each carrying a title, optional
-        body, optional assignee, and optional zero-based dependency
-        indices; assignee is automatically validated and rewritten
+        subtasks is a list of items each carrying `title`, optional
+        `body`, optional `assignee`, and optional `depends_on` containing
+        zero-based indices into this same list (`dependencies` and
+        `parents` are accepted aliases); assignee is automatically validated and rewritten
         against a real profile. planner_ref declares which planner you
         are, written into this work's own provenance field.
 

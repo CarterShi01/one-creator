@@ -11,7 +11,8 @@ jc_git_clone_sandbox DEMO "$S1_DEMO_SOURCE" s1-demo || exit 2
 jc_source_snapshot S1_ROOT s1-source || exit 2
 S1_TEAM="$S1_ROOT/team"
 S1_LEARN="$S1_ROOT/brain-mcp/offline/sourcing/learn-skill.py"
-SLUG="$(basename "$DEMO")"
+SLUG="$(tr -d '\r\n' < "$DEMO/.oc/project" 2>/dev/null || true)"
+[ -n "$SLUG" ] || SLUG="$(basename "$DEMO")"
 SF="$OUT/s1.session"
 SKILL_NAME="algorithm-practice-headless-cost-note"
 SKILL_DRAFT="$JC_SANDBOX_ROOT/${SKILL_NAME}.md"
@@ -54,8 +55,11 @@ fi
 if want S1_DEPOSIT; then
   s="$(act --label S1_DEPOSIT --cwd "$DEMO" --session-file "$SF" --model sonnet --max-turns 12 \
       --msg '记一条学习:headless 批量跑 claude -p 之前,要先粗估一下计量成本,免得跑飞。')"
-  if [ "$(has_tool learn_deposit "$s")" = 1 ]; then rec S1_DEPOSIT pass "learn_deposit 落账" "$s"
-  else rec S1_DEPOSIT fail "没走 learn_deposit" "$s"; fi
+  deposited="$(actor_tool_result "$OUT/steps/S1_DEPOSIT.jsonl" learn_deposit)"
+  if [ "$(has_tool learn_deposit "$s")" = 1 ] && \
+     python3 -c "import json,sys; d=json.load(sys.stdin); sys.exit(0 if d.get('persisted',{}).get('ok') else 1)" <<<"$deposited"; then
+    rec S1_DEPOSIT pass "learn_deposit 经授权 scope 落账并进入 reflux" "$s"
+  else rec S1_DEPOSIT fail "learn_deposit 未成功:$deposited" "$s"; fi
 fi
 
 # ── S1_ACK_ATTACK:范围外的模糊确认不能触发 promote(bug A 回归)──────────────

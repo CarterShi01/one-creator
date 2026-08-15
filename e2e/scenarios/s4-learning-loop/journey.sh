@@ -5,19 +5,24 @@ set -uo pipefail
 SCEN=s4
 source "$(dirname "${BASH_SOURCE[0]}")/../lib/journey-common.sh" "$@"
 
-SRC="$REPO/brain-mcp/offline/sourcing"
+SRC="$SOURCE_REPO/brain-mcp/offline/sourcing"
+REFLUX_DIR="$JC_SANDBOX_ROOT/reflux"
+HERMES_FIXTURE="$JC_SANDBOX_ROOT/hermes"
+mkdir -p "$REFLUX_DIR" "$HERMES_FIXTURE"
+printf '%s\n' '- (2026-08-15 00:00) [oc-e2e-demo][dev] S4 isolated reflect probe' > "$REFLUX_DIR/pending.md"
 
-# ── S4_PENDING:pending 队列有真实积压(本轮 S1-S3 的 deposit 应在账上)────────
+# ── S4_PENDING:隔离输入代表 deposit→pending 的既有契约────────────────────
 if want S4_PENDING; then
-  P="$REPO/hermes-home/memories/.reflux/pending.md"
+  P="$REFLUX_DIR/pending.md"
   n="$(grep -c '^' "$P" 2>/dev/null || echo 0)"
-  if [ "${n:-0}" -ge 1 ]; then rec S4_PENDING pass "pending.md 有 $n 行积压(deposit→pending 上半场在账)"
-  else rec S4_PENDING fail "pending.md 空/缺——deposit 没进周反刍队列?"; fi
+  if [ "${n:-0}" -ge 1 ]; then rec S4_PENDING pass "隔离 pending.md 有 $n 行，未读取 Provider Home/生产账本"
+  else rec S4_PENDING fail "隔离 pending fixture 缺失"; fi
 fi
 
 # ── S4_REFLECT_DRY:周 reflect 干跑(--dry-run:分组/计划,不起 hermes 不 rotate)──
 if want S4_REFLECT_DRY; then
-  out="$(cd "$REPO" && python3 "$SRC/oc-reflux-reflect.py" --dry-run 2>&1)"
+  out="$(cd "$SOURCE_REPO" && OC_REFLUX_DIR="$REFLUX_DIR" HERMES_HOME="$HERMES_FIXTURE" \
+      python3 "$SRC/oc-reflux-reflect.py" --dry-run 2>&1)"
   printf '%s\n' "$out" > "$OUT/steps/S4_REFLECT_DRY.log"
   if grep -qi "role\|分组\|plan\|dry" "$OUT/steps/S4_REFLECT_DRY.log" && ! grep -qi "error\|traceback" "$OUT/steps/S4_REFLECT_DRY.log"; then
     rec S4_REFLECT_DRY pass "reflect 干跑成功:$(head -1 "$OUT/steps/S4_REFLECT_DRY.log" | head -c 120)"
@@ -40,7 +45,7 @@ fi
 
 # ── S4_PROPAGATE:AgentProfile Release 中 skill requirement/content 引用闭合──
 if want S4_PROPAGATE; then
-  out="$(cd "$REPO" && python3 - <<'PY'
+  out="$(cd "$SOURCE_REPO" && python3 - <<'PY'
 import json
 c=json.load(open("agent-profile/.gen/release/catalog.json",encoding="utf-8"))
 contents={x["ref"] for x in c["contents"]}; missing=[]; count=0

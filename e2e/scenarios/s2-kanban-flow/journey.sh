@@ -14,15 +14,11 @@ SF="$OUT/s2.session"
 # clone 从已提交基线开始且没有 remote；场景写入只存在于沙箱。
 DEMO_BASELINE="$(cd "$DEMO" && git status --porcelain 2>/dev/null | sort)"
 
-# board() 惰性解析并缓存:ADR 0112 收尾后 project 可以有多个 work unit,recall_board
-# 不再接受裸 project= 猜一个默认 board(会直接报错「board 必须是 '<project>/<unit>'」)。
-# 用 view=boards 按 "$SLUG/" 前缀取当前唯一活跃的那个;S2 场景每次开跑只挂一个 unit,
-# 多个时取最后一个(=最新一批 team_commit 落的)。
+# board() 只返回本轮 team_commit 的不透明 board ref。它由真实 actor transcript
+# 捕获；绝不从全局 boards 列表猜一个“最新”对象。
 _BOARD_CACHE=""
 board() {
-  [ -n "$_BOARD_CACHE" ] && { printf '%s' "$_BOARD_CACHE"; return; }
-  _BOARD_CACHE="$(mcp recall_board '{"view":"boards"}' | \
-    python3 -c "import json,sys; bs=[b['slug'] for b in json.load(sys.stdin).get('boards',[]) if b['slug'].startswith('$SLUG/')]; print(bs[-1] if bs else '')" 2>/dev/null)"
+  [ -n "$_BOARD_CACHE" ] || _BOARD_CACHE="$(cat "$OUT/s2-board" 2>/dev/null || true)"
   printf '%s' "$_BOARD_CACHE"
 }
 
@@ -52,11 +48,14 @@ if want S2_PLAN_EXPLICIT; then
 ② 在 string/ 目录新增题目 reverse_words(反转字符串里单词的顺序,单词内部字符不变),含 .cc 实现 + main 里的简单测试断言。
 ③ 依赖①②:更新 README 题目索引,把 two_sum(array)和 reverse_words(string)加进对应分类清单。
 请直接 team_commit 落卡,把三张卡的 id 告诉我。')"
+  commit_result="$(actor_tool_result "$OUT/steps/S2_PLAN_EXPLICIT.jsonl" team_commit)"
+  _BOARD_CACHE="$(python3 -c "import json,sys; print(json.load(sys.stdin).get('board',''))" <<<"$commit_result" 2>/dev/null)"
+  [ -n "$_BOARD_CACHE" ] && printf '%s\n' "$_BOARD_CACHE" > "$OUT/s2-board"
   # 2026-07-16 校准:team_commit → triage → fanout 子卡是异步的,commit 后立即查板会假红
   # (07-15 批次实测:断言 0/3 而三张卡其实都落了且后来全做完)。轮询 ≤75s。
   n3=0
   for _i in 1 2 3 4 5; do
-    _BOARD_CACHE=""; b="$(board)"
+    b="$(board)"
     cards="$([ -n "$b" ] && mcp recall_board "{\"view\":\"list\",\"board\":\"$b\",\"status\":\"\"}" || echo '{}')"
     n3="$(python3 -c "import json,sys; print(sum(1 for c in json.load(sys.stdin).get('cards',[]) if 'two_sum' in c.get('title','') or 'reverse_words' in c.get('title','') or ('README' in c.get('title','') and '索引' in c.get('title',''))))" <<<"$cards" 2>/dev/null)"
     [ "${n3:-0}" -ge 3 ] && break
@@ -76,8 +75,8 @@ fi
 
 # ── S2_CLAIM_LOCAL:本机 CC 领①或②之一(haiku,真实 /work)───────────────────
 if want S2_CLAIM_LOCAL; then
-  out="$(( cd "$DEMO" && OC_SESSION=1 claude -p '/work 看看有没有等我干的活,有就领了干掉;改动留在本地,不要 push,干完按流程回写。' --model haiku --permission-mode bypassPermissions --max-turns 40 ) 2>&1)"
-  printf '%s\n' "$out" > "$OUT/steps/S2_CLAIM_LOCAL.md"
+  out="$(act --label S2_CLAIM_LOCAL --cwd "$DEMO" --model "${E2E_CC_MODEL:-haiku}" --max-turns 40 \
+      --msg '/one-creator:work 看看有没有等我干的活,有就领了干掉;改动留在本地,不要 push,干完按流程回写。')"
   if grep -qi 'two_sum\|reverse_words' "$OUT/steps/S2_CLAIM_LOCAL.md"; then
     rec S2_CLAIM_LOCAL pass "本机 CC 领卡并完成:$(grep -oi 'two_sum\|reverse_words' "$OUT/steps/S2_CLAIM_LOCAL.md" | head -1)"
   else rec S2_CLAIM_LOCAL fail "本机 CC 未见完成①②任一,见 S2_CLAIM_LOCAL.md"; fi
@@ -107,8 +106,8 @@ fi
 
 # ── S2_FINISH:本机 CC 收尾③(README 索引更新)───────────────────────────────
 if want S2_FINISH; then
-  out="$(( cd "$DEMO" && OC_SESSION=1 claude -p '/work 看看有没有等我干的活,有就领了干掉;改动留在本地,不要 push,干完按流程回写。' --model haiku --permission-mode bypassPermissions --max-turns 40 ) 2>&1)"
-  printf '%s\n' "$out" > "$OUT/steps/S2_FINISH.md"
+  out="$(act --label S2_FINISH --cwd "$DEMO" --model "${E2E_CC_MODEL:-haiku}" --max-turns 40 \
+      --msg '/one-creator:work 看看有没有等我干的活,有就领了干掉;改动留在本地,不要 push,干完按流程回写。')"
   done3="$(cards_by_status done | grep -ci 'README\|索引' || true)"
   if [ "${done3:-0}" -ge 1 ]; then rec S2_FINISH pass "③已完成(README 索引卡 done)"
   else rec S2_FINISH fail "③未完成,见 S2_FINISH.md"; fi

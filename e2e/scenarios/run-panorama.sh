@@ -35,8 +35,8 @@ done
 # 顺序 = 由便宜到贵、由地基到上层。p0 必须第一 —— 它不绿,后面几条的"三面一致"没有意义。
 ORDER=(p0 p1 p2 p3 p4)
 declare -A DEPS=(
-  [p0]="COCKPIT THIN BROWSER PUBLIC"
-  [p1]="COCKPIT THIN BROWSER"
+  [p0]="COCKPIT BROWSER PUBLIC"
+  [p1]="COCKPIT BROWSER"
   [p2]="COCKPIT BROWSER"
   [p3]="COCKPIT"
   [p4]="COCKPIT BROWSER"

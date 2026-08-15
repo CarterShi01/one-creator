@@ -23,7 +23,8 @@ async def run(io, content, role=None, title=None, project=None, board=None,
     dest = (destination or "project-memory").strip().lower().replace("_", "-")
     slug = sc["board"]
     if dest in ("project-memory", "memory"):
-        result = await io(REFLUX.deposit, content, slug=slug, role=role, title=title)
+        result = await io(REFLUX.deposit, content, slug=slug, role=role, title=title,
+                          principal=SCOPE.viewer())
     elif dest in ("project-doc", "project-docs"):
         result = await io(RESOURCES.write_project, slug, content, kind="docs",
                           path=path, title=title, source="learn_deposit")

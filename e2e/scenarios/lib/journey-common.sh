@@ -8,7 +8,11 @@ E2E="$(cd "$JC_LIB/../.." && pwd)"
 SOURCE_REPO="$(cd "$E2E/.." && pwd)"
 REPO="${OC_E2E_LIVE_HOME:-/home/claude-user/workspace/one-creator}"
 TS_IP="${OC_TS_IP:-100.80.85.62}"
-EP_COCKPIT="http://$TS_IP:8932/mcp"; EP_THIN="http://$TS_IP:8930/mcp"
+EP_COCKPIT="http://$TS_IP:8932/mcp"
+# ADR 0091 retired the split thin runtime.  Keep this variable only as a
+# scenario-source compatibility alias; every hand now consumes the same MCP
+# protocol endpoint and data scope is enforced by identity, not by a second port.
+EP_THIN="$EP_COCKPIT"
 export E2E_RUN_ID="${E2E_RUN_ID:-${SCEN:?source 前先设 SCEN}-$(date +%Y%m%d-%H%M%S)}"
 # 报告桶:sN(L4 单面旅程)落 mode-b/,pN(L5 全景)落 panorama/。
 # 分桶不是洁癖 —— `scenarios/README.md` 已经为「两处 mode-b 含义不同」警告过一次,
@@ -57,6 +61,37 @@ mcp() { python3 "$E2E/lib/mcp_call.py" "${3:-$EP_COCKPIT}" "$1" "$2" 2>/dev/null
 act() { "$JC_LIB/actor.sh" "$@"; }
 codex_act() { "$JC_LIB/codex-actor.sh" "$@"; }
 has_tool() { python3 -c "import json,sys; s=json.load(sys.stdin); print(1 if any('$1' in t for t in s.get('tools',[])) else 0)" <<<"$2"; }
+
+# Read the last JSON result for one MCP tool from an actor stream transcript.
+# This is evidence emitted by the real client, not a second product path.  It
+# lets scenarios retain opaque board/run refs returned by the API instead of
+# guessing a "current" object from global state.
+actor_tool_result() { # actor_tool_result <transcript.jsonl> <tool-name-suffix>
+  python3 - "$1" "$2" <<'PY'
+import json, sys
+path, suffix = sys.argv[1:3]
+ids, results = set(), []
+for raw in open(path, encoding="utf-8", errors="replace"):
+    try: event = json.loads(raw)
+    except Exception: continue
+    message = event.get("message") or {}
+    content = message.get("content") if isinstance(message, dict) else []
+    if not isinstance(content, list): continue
+    for block in content:
+        if not isinstance(block, dict): continue
+        if block.get("type") == "tool_use" and str(block.get("name", "")).endswith(suffix):
+            ids.add(block.get("id"))
+        if block.get("type") == "tool_result" and block.get("tool_use_id") in ids:
+            value = block.get("content")
+            texts = ([x.get("text", "") for x in value if isinstance(x, dict)]
+                     if isinstance(value, list) else [value])
+            for text in texts:
+                try: results.append(json.loads(text))
+                except Exception: pass
+if results:
+    print(json.dumps(results[-1], ensure_ascii=False))
+PY
+}
 
 # ── reset:project(严谨性前置,2026-08-12 收口)──────────────────────────────
 #

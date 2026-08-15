@@ -13,6 +13,7 @@ import hashlib
 import json
 import os
 import shutil
+import stat
 import tempfile
 from datetime import datetime, timezone
 from pathlib import Path, PurePosixPath
@@ -43,6 +44,8 @@ def pending_path(state: Path) -> Path:
 def healthy(state: dict, root: Path) -> bool:
     return all((root / item["path"]).is_file()
                and sha((root / item["path"]).read_bytes()) == item["digest"]
+               and stat.S_IMODE((root / item["path"]).stat().st_mode)
+               == int(item.get("mode", 0o644))
                for item in state.get("owned_files", []))
 
 
@@ -89,6 +92,7 @@ def prepare(root: Path, state: Path, fail_after: int | None = None) -> str:
             destination = stage / item["path"]
             destination.parent.mkdir(parents=True, exist_ok=True)
             shutil.copy2(source, destination)
+            destination.chmod(int(item.get("mode", 0o644)))
         for rel in [*replaced, *stale]:
             source = root / rel
             if source.is_file():

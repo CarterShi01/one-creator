@@ -66,6 +66,13 @@ def section_a2_subtask_contract():
     check("合法计划原样通过(标题/依赖边不被改动)",
           [(c["title"], c["parents"]) for c in good] == [("A", []), ("B", [0]), ("C", [0, 1])],
           str(good))
+    aliases = PLAN._normalize_subtasks([
+        {"title": "A", "description": "legacy client body"},
+        {"title": "B", "dependencies": [0]},
+    ])
+    check("真实 MCP 客户端常用 aliases 不会静默丢正文/依赖",
+          aliases[0]["body"] == "legacy client body" and aliases[1]["parents"] == [0],
+          str(aliases))
 
     cases = (
         ("非 dict 项", ["not-a-dict"], ""),

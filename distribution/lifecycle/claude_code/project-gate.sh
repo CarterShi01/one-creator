@@ -8,7 +8,8 @@
 #
 # ⚠️ **防误伤的闸,不是安全边界** —— 判据与理由全在 project_gate.py 的 docstring。
 # fail-open:门自身出错绝不卡正常工具(同 squad-gate)。
-_GATE="${HOME}/.claude/hooks/lib/project_gate.py"
+SCRIPT_ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+_GATE="$SCRIPT_ROOT/lib/project_gate.py"
 if [ -f "$_GATE" ] && command -v python3 >/dev/null 2>&1; then
   exec python3 "$_GATE"
 fi

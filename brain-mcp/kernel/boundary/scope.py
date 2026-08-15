@@ -70,6 +70,16 @@ def not_visible(board):
             "reason": "没有这块板,或它不归你(两种情况刻意给同一个回答)。"}
 
 
+def viewer():
+    """Return the already-normalized caller for a use case that must pass
+    identity into a worker-thread domain operation after :func:`check`.
+
+    Context variables deliberately are not ambient authority inside those
+    domain workers; the authorized identity crosses that boundary explicitly.
+    """
+    return VIEWER.resolve()
+
+
 async def check(io, board, tool):
     """Can this board be touched? Yes -> `None`; no -> an error dict the caller can return directly."""
     who = VIEWER.resolve()

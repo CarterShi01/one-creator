@@ -128,7 +128,7 @@ for s in $(selected); do
   # s6 停脑 → 无条件兜底拉回脑(幂等),再探活确认,防影响后续/留脑停
   if [ "$s" = s6 ]; then
     echo "    [s6] 兜底:确保脑容器恢复…"
-    ( cd "$REPO" && docker start oc-brain-mcp oc-brain-mcp-orchestrator ) >/dev/null 2>&1 || true
+    docker start oc-brain-mcp-orchestrator oc-brain-mcp-cockpit-bot >/dev/null 2>&1 || true
     preflight_probe
     [ "$CAP_COCKPIT" = 1 ] && echo "    [s6] ✅ 脑已恢复" || echo "    [s6] ⚠ 脑未探到,请人工 checkup"
   fi

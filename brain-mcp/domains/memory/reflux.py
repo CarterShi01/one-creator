@@ -92,7 +92,7 @@ def _default_slug():
 # ── ① deterministic deposit ────────────────────────────────────────────────
 
 
-def deposit(content, slug=None, role=None, title=None, queue=True):
+def deposit(content, slug=None, role=None, title=None, queue=True, principal=None):
     """Persist a high-value learning to portable project memory AND queue it for weekly reflect.
 
     `role` = the role/seat this learning belongs to (= the card's assignee, e.g. 'dev'); it tags the
@@ -105,7 +105,11 @@ def deposit(content, slug=None, role=None, title=None, queue=True):
     if not content:
         return {"error": "empty content"}
     slug = slug or _default_slug()
-    principal = principal_ctx.current_or("") or ""
+    # Public use cases authorize at the scope boundary, then pass the caller
+    # explicitly across the IO worker boundary.  Reading only a ContextVar
+    # here made that second check lose an otherwise valid private/tailnet
+    # process principal and reject a write that SCOPE had already approved.
+    principal = principal or principal_ctx.current_or("") or ""
     if not MC.can_see(slug, principal):
         return {"error": "not_authorized"}
     role = (role or "general").strip() or "general"

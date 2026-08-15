@@ -66,7 +66,7 @@ argument-hint: "[<问题> | discuss <议题> | enable <资源…> | disable <资
    - **enable** → 匹配 `.oc/team.json` 的 `resources`(name + does;缺则 `team_resources`)。
    - **disable** → 匹配**当前已开的** squad 集(`.oc/squad.json` / `squad_get`)——只能关已开的。
    - 判定:**唯一高置信** → 回显"我理解你要开 **X**(does…),确认?"等点头;**多个/不确定** → 列 top 2–3(`name · kind · does`)让用户选(**可多轮澄清**);**零匹配** → 说明"注册表里没有对得上的",转 `/team <问题>`(B 咨询/推荐)或跟 `team-builder` 加新资源。**绝不把没解析出的模糊串当名字直接写**(=写废一条死 squad 条目)。
-2. **精确写**:解析出确切资源名后,优先走当前手已暴露的 `squad_set(project=…, kind=<profile|skill|mcp|cc-plugin>, enable=[…] / disable=[…])`;若当前手没有 `squad_set`,但本机是 Claude Code 且 `~/.claude/hooks/lib/squad-sync.py` 存在,再调用 `python3 ~/.claude/hooks/lib/squad-sync.py enable --kind <kind> <精确名…>`(disable 同理;`--kind` 缺省 = profile)。两条路都写脑 squad + 本地缓存;门 live 读 → 同会话即时放行、无需重启。
+2. **精确写**:解析出确切资源名后,优先走当前手已暴露的 `squad_set(project=…, kind=<profile|skill|mcp|cc-plugin>, enable=[…] / disable=[…])`;若当前手没有 `squad_set`,但本机是 Claude Code 且 `${CLAUDE_PLUGIN_ROOT}/hooks/lib/squad-sync.py` 存在,再调用 `python3 "${CLAUDE_PLUGIN_ROOT}/hooks/lib/squad-sync.py" enable --kind <kind> <精确名…>`(disable 同理;`--kind` 缺省 = profile)。两条路都写脑 squad + 本地缓存;门 live 读 → 同会话即时放行、无需重启。
 3. **没有写面就明说**:`squad_set` 和 `squad-sync.py` 都不可用时,不要伪装成功;告诉用户这只手只能咨询,需要在 cockpit/有写面的手上开关 squad。
 > **分层**:模糊→精确的解析是**你(LLM)**的活；写入层保持确定性。enable 只改变项目运行态放行，资源本体由 Distribution release 预先安装，二者不是同一个动作。故解析必须落到已发布的真实候选。cc-plugin 不另设运行期门，其 skill/profile 仍由 squad 收窄。
 

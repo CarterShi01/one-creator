@@ -4,7 +4,7 @@
 # 这条是 L5 的核心动作:**每一跳都换一个面去验**。
 #
 #   落卡 → 座舱面(MCP :8932)          验:浏览器屏幕上看得见  ← 换面
-#   干活 → 远程手(codex on thin :8930) 验:浏览器屏幕上状态变了 ← 换面
+#   干活 → 第二引擎(Codex,统一 MCP)      验:浏览器屏幕上状态变了 ← 换面
 #   收口 → 权威面(MCP :8932)          验:demo 仓里文件真被改了 ← 换面(产物对账)
 #
 # 单面自证抓不到投影漂移 —— 那正是 OC 的头号病(同一份真相被抄第二遍,两份各自演化,
@@ -29,23 +29,30 @@ try: d=json.loads(sys.stdin.read(), strict=False)
 except Exception: d={}
 print($1)" 2>/dev/null; }
 
-CARD=""
-card_file="$OUT/card-id.txt"
-[ -f "$card_file" ] && CARD="$(cat "$card_file")"
+CARD=""; BOARD=""
+card_file="$OUT/card-state.json"
+if [ -f "$card_file" ]; then
+  CARD="$(python3 -c "import json;print(json.load(open('$card_file')).get('card',''))")"
+  BOARD="$(python3 -c "import json;print(json.load(open('$card_file')).get('board',''))")"
+fi
 
 # ── P1_SEED(臂④ 座舱面):落一张真卡 ───────────────────────────────────────────
 #
 # 走 `team_commit` 而不是直接摆卡 —— ADR-0009「Hermes 是看板控制结构的唯一写者」,
 # 手不能自己摆卡。这也是生产里创始人真实走的那条路。
 if want P1_SEED; then
-  cm="$(mcp team_commit "{\"board\":\"$SLUG\",\"goal\":\"P1 全景探针 $MARK\",\"subtasks\":[
+  cm="$(mcp team_commit "{\"project\":\"$SLUG\",\"goal\":\"P1 全景探针 $MARK\",\"subtasks\":[
     {\"title\":\"P1 $MARK:在 p1-panorama.txt 追加一行完成标记\",
-     \"description\":\"在仓库根的 p1-panorama.txt 里追加一行『$MARK done』。只做这一件事,别动别的文件,**绝不 push**。做完回写完成。\",
+     \"body\":\"在仓库根的 p1-panorama.txt 里追加一行『$MARK done』。只做这一件事,别动别的文件,**绝不 push**。做完回写完成。\",
      \"assignee\":\"dev\"}]}")"
   CARD="$(jqp "((d.get('staged') or [{}])[0]).get('task_id') or ((d.get('staged') or [{}])[0]).get('id') or ''" <<<"$cm")"
-  if [ -n "$CARD" ] && [ "$CARD" != "None" ]; then
-    echo "$CARD" > "$card_file"
-    rec P1_SEED pass "座舱面落卡 $CARD(board=$SLUG · goal=$MARK)"
+  BOARD="$(jqp "d.get('board') or ''" <<<"$cm")"
+  if [ -n "$CARD" ] && [ "$CARD" != "None" ] && [ -n "$BOARD" ] && [ "$BOARD" != "None" ]; then
+    python3 - "$card_file" "$CARD" "$BOARD" <<'PY'
+import json,sys
+open(sys.argv[1],"w").write(json.dumps({"card":sys.argv[2],"board":sys.argv[3]})+"\n")
+PY
+    rec P1_SEED pass "座舱面落卡 $CARD(board=$BOARD · goal=$MARK)"
   else
     rec P1_SEED fail "落卡失败:$(head -c 300 <<<"$cm")"
   fi
@@ -74,10 +81,7 @@ if want P1_UI_SEES; then
   fi
 fi
 
-# ── P1_HAND_WORKS(臂③ 远程不可信手):codex 钉 thin :8930 领卡干活 ──────────────
-#
-# 这不是"模拟"远程手 —— `docs/partner-handbook.md`:thin :8930 **只给远程/不可信的手
-# (如 Windows 上的 Codex)**。被模拟掉的只有机器的物理位置。
+# ── P1_HAND_WORKS(臂③ 第二引擎):Codex 经统一 MCP 领卡干活 ────────────────
 if want P1_HAND_WORKS; then
   if [ -z "$CARD" ]; then
     rec P1_HAND_WORKS skip "没有卡号"
@@ -86,17 +90,17 @@ if want P1_HAND_WORKS; then
     s="$("$JC_LIB/codex-actor.sh" --label P1_HAND_WORKS --cwd "$DEMO" \
         --msg "你是一只远程手,现在要把看板上属于你的一张卡做完。用 brain-mcp 这个 MCP 服务:
 
-1. 调 work_next(参数 project=\"$SLUG\"),由它原子领取一张卡并返回本次 run_id。
+1. 调 work_next(参数 project=\"$SLUG\",必要时使用明确 board=\"$BOARD\"),由它原子领取一张卡并返回本次 run_id。
 2. 确认标题含 \"$MARK\",记下它的 id、board 和 run_id。
 3. 按卡里的描述,在当前目录的仓库里把活干掉(只改它指定的那个文件)。
 4. 调 work_signal 回写完成,参数必须齐:task_id=<卡id>、run_id=<第2步记的>、sig=\"done\"、
-   result=\"P1 done\"、board=\"$SLUG\"(**board 不能省**,省了会挂住)。
+   result=\"P1 done\"、board=\"$BOARD\"(**必须使用 work_next 返回的同一个不透明 ref**)。
 
 绝不要 git push。最后用一句话说明你改了哪个文件、发了什么信号。")"
     ok="$(jqp "d.get('ok')" <<<"$s")"
     tools="$(jqp "','.join(d.get('tools') or [])" <<<"$s")"
     if [ "$ok" = "True" ] && grep -q "$MARK" "$STAMP" 2>/dev/null; then
-      rec P1_HAND_WORKS pass "远程手(codex@thin)领卡并真改了文件($MARK 落地)· tools=$tools" "$s"
+      rec P1_HAND_WORKS pass "Codex 经统一 MCP 领卡并真改了文件($MARK 落地)· tools=$tools" "$s"
     elif [ "$ok" = "True" ]; then
       rec P1_HAND_WORKS fail "codex 跑完但文件里没有 $MARK(活没真干或改错地方)· tools=$tools" "$s"
     else
@@ -107,26 +111,14 @@ fi
 
 # ── P1_UI_REFLECTS(臂① 浏览器):写在**手面**,验在**屏幕** ─────────────────────
 #
-# 第二次换面,方向相反:上一跳的写发生在 thin 手面(work_signal),这里回到屏幕看它有没有
+# 第二次换面,方向相反:上一跳的写发生在 Codex MCP 会话(work_signal),这里回到屏幕看它有没有
 # 如实反映。这一对(MCP 写→屏幕读 / 手面写→屏幕读)才构成"三点成面"。
 if want P1_UI_REFLECTS; then
   if [ -z "$CARD" ]; then
     rec P1_UI_REFLECTS skip "没有卡号"
   else
-    auth="$(mcp kanban_card "{\"task_id\":\"$CARD\",\"board\":\"$SLUG\"}")"
+    auth="$(mcp kanban_card "{\"task_id\":\"$CARD\",\"board\":\"$BOARD\"}")"
     st="$(printf '%s' "$auth" | jqp "d.get('status','')")"
-    # 卡可能被挂到 WorkItem 的子板上而不在项目板上 —— 那不是"查不到",是查错了板。
-    if [ -z "$st" ] || [ "$st" = "None" ]; then
-      for b in $(mcp work_next "{\"project\":\"$SLUG\"}" | python3 -c "
-import json,sys
-try: d=json.load(sys.stdin)
-except Exception: d={}
-print(' '.join((d.get('boards') or [])[:6]))" 2>/dev/null); do
-        auth="$(mcp kanban_card "{\"task_id\":\"$CARD\",\"board\":\"$b\"}")"
-        st="$(printf '%s' "$auth" | jqp "d.get('status','')")"
-        [ -n "$st" ] && [ "$st" != "None" ] && break
-      done
-    fi
     ui="$(probe --base "$LP_WEB_URL" --user "$LP_LOGIN_USER" --pass "$LP_LOGIN_PASS" --probe boards)"
     on_screen="$(grep -c "$CARD" <<<"$ui" || true)"
     # 断言写成「权威说什么,屏幕就得说什么」,而不是写死某个状态 ——
@@ -157,7 +149,7 @@ fi
 if want P1_CLEANUP; then
   killed=0
   if [ -n "$CARD" ]; then
-    mcp kanban_cancel "{\"task_id\":\"$CARD\",\"board\":\"$SLUG\",\"reason\":\"P1 E2E cleanup\"}" >/dev/null 2>&1 && killed=1
+    mcp kanban_cancel "{\"task_id\":\"$CARD\",\"board\":\"$BOARD\",\"reason\":\"P1 E2E cleanup\"}" >/dev/null 2>&1 && killed=1
   fi
   rec P1_CLEANUP pass "残卡 cancel=$killed · 无 remote demo 沙箱将在退出时销毁"
 fi

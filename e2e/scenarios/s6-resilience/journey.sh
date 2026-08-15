@@ -10,15 +10,15 @@ jc_git_clone_sandbox DEMO "$S6_SOURCE" s6-demo || exit 2
 mkdir -p "$DEMO/.oc"
 [ -f "$S6_SOURCE/.oc/project" ] && cp "$S6_SOURCE/.oc/project" "$DEMO/.oc/project" || printf '%s\n' oc-e2e-demo > "$DEMO/.oc/project"
 [ -f "$S6_SOURCE/.oc/team.json" ] && cp "$S6_SOURCE/.oc/team.json" "$DEMO/.oc/team.json" || true
-restore_brain() { ( cd "$REPO" && docker start oc-brain-mcp oc-brain-mcp-orchestrator >/dev/null 2>&1 ) || true; }
+restore_brain() { docker start oc-brain-mcp-orchestrator oc-brain-mcp-cockpit-bot >/dev/null 2>&1 || true; }
 s6_cleanup() { restore_brain; jc_cleanup; }
 trap s6_cleanup EXIT INT TERM
 
 # ── S6_DOWN:停脑(授权动作)+ 手侧 squad-sync 降级如实报因 ─────────────────────
 if want S6_DOWN; then
-  ( cd "$REPO" && docker stop oc-brain-mcp oc-brain-mcp-orchestrator ) > "$OUT/steps/S6_DOWN.log" 2>&1
+  docker stop oc-brain-mcp-orchestrator oc-brain-mcp-cockpit-bot > "$OUT/steps/S6_DOWN.log" 2>&1
   sleep 3
-  sync_out="$(cd "$DEMO" && python3 ~/.claude/hooks/lib/squad-sync.py sync 2>&1)"
+  sync_out="$(cd "$DEMO" && python3 ~/.claude/skills/one-creator/hooks/lib/squad-sync.py sync 2>&1)"
   printf '%s\n' "$sync_out" >> "$OUT/steps/S6_DOWN.log"
   if grep -q "脑不可达(传输失败)" <<<"$sync_out" && grep -q "cache" <<<"$sync_out"; then
     rec S6_DOWN pass "脑停后:降级如实报『脑不可达(传输失败)』+ 保留旧缓存(不裸奔不谎报)"
@@ -35,9 +35,9 @@ fi
 # ── S6_UP:脑回 → sync 一次收敛(via brain)─────────────────────────────────────
 if want S6_UP; then
   restore_brain; sleep 8
-  sync_out="$(cd "$DEMO" && python3 ~/.claude/hooks/lib/squad-sync.py sync 2>&1)"
+  sync_out="$(cd "$DEMO" && python3 ~/.claude/skills/one-creator/hooks/lib/squad-sync.py sync 2>&1)"
   printf '%s\n' "$sync_out" > "$OUT/steps/S6_UP.log"
-  doctor_out="$(cd "$DEMO" && OC_BRAIN=http://$TS_IP:8932 bash "$REPO/distribution/cli/oc" doctor 2>&1)"
+  doctor_out="$(cd "$DEMO" && OC_BRAIN=http://$TS_IP:8932 bash "$SOURCE_REPO/distribution/cli/oc" doctor 2>&1)"
   printf '%s\n' "$doctor_out" >> "$OUT/steps/S6_UP.log"
   if grep -q "via brain" <<<"$sync_out" && grep -q "✓ 探活可达" <<<"$doctor_out"; then
     rec S6_UP pass "脑回后一次 sync 即 via brain 收敛;doctor 探活全绿"

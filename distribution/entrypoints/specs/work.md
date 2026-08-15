@@ -39,7 +39,7 @@ argument-hint: "[new <目标> | items | plan [<orchestrator>] <目标> | <卡号
      `subject`、`context` 和 `runtime_policy` 作为该 subagent 的 active session context;按 inventory
      按需读引用,不要在命令侧重拼 guide/instructions/inventory。Card 附件仍用 `fetch=<filename>` 另取;
    - **确保 assignee 在本项目 squad**:所有 OC 角色都已加载(全加载),但 **PreToolUse 门**会 deny 不在本项目
-     squad 的角色。若 `@<assignee>` 被门挡(`permissionDecision:deny`)→ 先 `python3 ~/.claude/hooks/lib/squad-sync.py enable <assignee>`(写脑 squad + 缓存,**门 live 读 → 同会话即时放行,无需重启**),再 spawn。拆卡时 orchestrator 也应只派给会留在 squad 的角色。
+     squad 的角色。若 `@<assignee>` 被门挡(`permissionDecision:deny`)→ 先 `python3 "${CLAUDE_PLUGIN_ROOT}/hooks/lib/squad-sync.py" enable <assignee>`(写脑 squad + 缓存,**门 live 读 → 同会话即时放行,无需重启**),再 spawn。拆卡时 orchestrator 也应只派给会留在 squad 的角色。
    - **spawn `@<assignee>` subagent** 干**这一张卡**,spawn 时**临场注入 card 收窄壳**:
      「只做这张卡(id/title/body + 父卡结果);**不碰 board/brain-mcp**(I/O 归 driver);发现别角色/跨项目的活只在结果里 suggest,**不自建卡、不自建 WorkItem、也不自己拆卡**(ADR 0084 把 `workitem_create`、ADR 0089 把 `team_commit` 都开进了手面 —— wire 上给了能力,纪律在这里挡:被 spawn 的手一律不许自己登记新业务项、更不许自己往板上落一整张子图,只 suggest。这条不是重复啰嗦 —— `team_commit` 一次能落**一整张 DAG**,递归 spawn 下去就是图爆炸);只在本卡 scope 内行动;执行中撞到边界情况**被迫偏离卡内计划 → 选保守方案、结果里列 `Deviations:` 一条、继续干**,不停下等人」。
      (profile 文件本身是纯 spec,收窄壳在这里加,不写死进文件——ADR 0038。)

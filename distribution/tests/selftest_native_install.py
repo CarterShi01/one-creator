@@ -5,6 +5,7 @@ from __future__ import annotations
 import json
 import os
 import shutil
+import stat
 import subprocess
 import sys
 import tarfile
@@ -51,6 +52,8 @@ def claude_code(temp: Path) -> None:
     env = {**os.environ, "HOME": str(home), "CLAUDE_CONFIG_DIR": str(home / ".claude")}
     run(["claude", "plugin", "validate", "--strict", str(root)], env=env)
     assert (root / ".claude-plugin" / "plugin.json").is_file()
+    hooks = list((root / "hooks").glob("*.sh"))
+    assert hooks and all(stat.S_IMODE(path.stat().st_mode) == 0o755 for path in hooks)
     print("✓ Claude Code: package apply/noop + strict native plugin validation")
 
 

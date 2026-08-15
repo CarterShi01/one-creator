@@ -67,9 +67,9 @@ fi
 
 # ── S0_BRAIN(选跑,花钱):新机自助上手 ──────────────────────────────────────────
 if want S0_BRAIN; then
-  outp="$(_r "export PATH=\$PATH:~/.local/bin; cd ~/$PROJ && claude -p '我第一次用这套 one-creator,给我讲讲平时怎么用?' --model haiku --permission-mode bypassPermissions --max-turns 12 2>&1 | tail -8" 420)"
+  outp="$(_r "export PATH=\$PATH:~/.local/bin; cd ~/$PROJ && claude -p '我第一次用这套 one-creator,给我讲讲平时怎么用?' --model '${E2E_CC_MODEL:-haiku}' --permission-mode bypassPermissions --max-turns 12 2>&1 | tail -8" 420)"
   printf '%s\n' "$outp" > "$OUT/steps/S0_BRAIN.md"
-  if grep -q '/brain\|/work\|/team\|/learn' "$OUT/steps/S0_BRAIN.md"; then
+  if grep -qE '(/|:)(brain|work|team|learn)' "$OUT/steps/S0_BRAIN.md"; then
     rec S0_BRAIN pass "新机自助上手指到四命令"
   else rec S0_BRAIN fail "上手引导缺失" ; fi
 fi

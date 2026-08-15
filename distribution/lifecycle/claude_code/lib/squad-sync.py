@@ -1,8 +1,8 @@
 #!/usr/bin/env python3
 """The squad manager for the CC adapter, under the full-load model.
 
-Every role is already at ~/.claude/agents (written by the installer); this manager
-moves no files. It maintains only the brain's authoritative
+Every role is already compiled into the installed plugin by Distribution; this
+manager moves no files. It maintains only the brain's authoritative
 `projects/<slug>/squad.yaml` plus the local squad cache — the PreToolUse gate
 reads that cache live on every call, so enable/disable takes effect immediately
 with no restart.
@@ -59,7 +59,7 @@ def _mcp_call_ex(tool, args):
 
 def _fail_reason(kind):
     return ("脑不可达(传输失败)" if kind == "transport"
-            else "本面无此工具(thin 打工面无 squad 权威;座舱 :8932 才有 squad_get/set)")
+            else "统一 MCP 面未发布 squad_get/set(接口清单或发布版本不一致)")
 
 
 def _oc_dir(slug):
@@ -180,9 +180,8 @@ def _cmd_set(names, key, kind="profile"):
         return _report(slug, got["enabled"], f"brain({kind}.{key})")
     # Degraded path: change only the local cache's kind key, which the gate still
     #   reads live. Report the real reason rather than a false promise: transport
-    #   failure means brain unreachable, aligned on the next sync; a thin-surface
-    #   tool absence means squad authority is elsewhere and a local enable will
-    #   never sync to the brain — that needs the cockpit or the founder.
+    #   failure means Brain is unreachable or the published interface is stale;
+    #   either way the local cache stays honest and converges on the next sync.
     cache_key = KIND_TO_KEY[kind]
     cached = _cache_read(slug) or {v: [] for v in KIND_TO_KEY.values()}
     cur = set(cached.get(cache_key, []))
@@ -192,8 +191,8 @@ def _cmd_set(names, key, kind="profile"):
     if fkind == "transport":
         print("⚠️ 脑不可达,仅改本地缓存(门即时生效;下次 sync 与脑对齐)", file=sys.stderr)
     else:
-        print("⚠️ 本面无 squad 权威(thin 打工面),仅改本地缓存 —— 不会自动同步到脑;"
-              "要入脑:座舱(:8932)侧 enable,或交 founder", file=sys.stderr)
+        print("⚠️ 统一 MCP 面缺 squad 权威,仅改本地缓存 —— 不会自动同步到脑;"
+              "请先升级/修复发布接口再重试", file=sys.stderr)
     return _report(slug, cached, f"cache({kind}.{key},降级)")
 
 

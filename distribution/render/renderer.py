@@ -158,7 +158,8 @@ def render(target: str, release_root: Path, profiles, release_digest: str) -> In
         degradations += ({"feature": "commands", "strategy": "brain-mcp"},)
     effective_digest = "sha256:" + hashlib.sha256(json.dumps({
         "input": release_digest, "target": target,
-        "files": [(item.path, hashlib.sha256(item.body).hexdigest()) for item in final_files],
+        "files": [(item.path, hashlib.sha256(item.body).hexdigest(), item.mode)
+                  for item in final_files],
         "degradations": degradations,
     }, sort_keys=True, separators=(",", ":")).encode()).hexdigest()
     return InstallationPlan(target, "user", effective_digest,

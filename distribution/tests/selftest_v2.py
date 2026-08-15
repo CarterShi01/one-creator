@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """Distribution v2 resolver/package/transaction contract tests."""
-import hashlib,json,shutil,subprocess,sys,tarfile,tempfile
+import hashlib,json,shutil,stat,subprocess,sys,tarfile,tempfile
 from pathlib import Path
 
 import yaml
@@ -66,6 +66,13 @@ def main():
         repo_less=base/"repo-less";repo_less.mkdir();state=base/"repo-less.json"
         run_applier(cc_unpack,repo_less,state)
         chk("repo-less package applies",state.is_file() and not (cc_unpack/"team").exists())
+        executable = next(item for item in json.loads((cc_unpack/"package.json").read_text())["files"]
+                          if item["path"].endswith(".sh") and item["mode"] == 0o755)
+        chk("package preserves executable payload modes",
+            stat.S_IMODE((repo_less/executable["path"]).stat().st_mode) == 0o755)
+        (repo_less/executable["path"]).chmod(0o644)
+        chk("mode drift is repaired",run_applier(cc_unpack,repo_less,state).stdout.strip()=="applied"
+            and stat.S_IMODE((repo_less/executable["path"]).stat().st_mode) == 0o755)
         text=(cc_unpack/"package.json").read_text();chk("package has no upstream source paths",all(x not in text for x in ("team/core","team/materialize","domain/","brain-mcp/")))
         chk("Claude package carries recoverable v1 migration",(cc_unpack/"migrate-v1.py").is_file())
 

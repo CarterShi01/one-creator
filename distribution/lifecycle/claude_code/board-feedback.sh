@@ -2,14 +2,15 @@
 # UserPromptSubmit hook — P4:在 OC 仓里把看板的【增量变化】(刚完成的卡 / 待你 YES 的 blocked 卡)
 # 顺手注入当前 CC 会话,让你不用只盯飞书。纯**只读**查 brain-mcp(Zone-0,免费、无 LLM),按 board
 # 维护 last-seen,只报"自上次以来新出现"的;默认 60s 限流(OC_BOARD_POLL_MIN_INTERVAL 改),所以多数
-# prompt 是一次文件读即返回、零延迟。冷启动只建 baseline 不把存量当"新"。projector 装到 ~/.claude/hooks/。
+# prompt 是一次文件读即返回、零延迟。冷启动只建 baseline 不把存量当"新"。
 #
 # 测试:设 OC_BOARD_POLL_FIXTURE=<json 文件>(内容同 recall_board 返回:{"cards":[{id,status,title}]})
 # 跳过真 MCP 查询,确定性验 diff/冷启动/限流。
 set -euo pipefail
 
 # gate-B(#1):board 有活卡才激活,否则静默(= 原生 CC)。helper 由 projector 装到 hooks/lib/oc-gate.py。
-_OC_GATE="${HOME}/.claude/hooks/lib/oc-gate.py"
+SCRIPT_ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+_OC_GATE="$SCRIPT_ROOT/lib/oc-gate.py"
 if command -v python3 >/dev/null 2>&1 && [ -f "$_OC_GATE" ]; then
   python3 "$_OC_GATE" || exit 0
 else
@@ -17,7 +18,7 @@ else
 fi
 command -v python3 >/dev/null 2>&1 || exit 0
 
-python3 - "${CLAUDE_CONFIG_DIR:-$HOME/.claude}/hooks/lib" 2>/dev/null <<'PY' || exit 0
+python3 - "$SCRIPT_ROOT/lib" 2>/dev/null <<'PY' || exit 0
 import json, os, sys, time, urllib.request
 
 # 1) board slug + 该项目 .oc/ 目录:复用 oc_project(与 oc-gate/squad_gate/session-start 同一份判据,

@@ -40,6 +40,10 @@ def main():
 
     check("deposit 无 principal → not_authorized",
           reflux.deposit("无身份不得写", slug="one-creator").get("error") == "not_authorized")
+    explicit = reflux.deposit("已授权身份跨 IO 边界", slug="one-creator", role="dev",
+                              principal="alice", queue=False)
+    check("显式授权 principal 可跨 worker 边界",
+          explicit.get("persisted", {}).get("ok") is True, str(explicit))
     token = PC.set_current("alice")
 
     # --- deposit with role: durable project write + queue tagged [slug][role] ---
