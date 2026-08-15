@@ -50,11 +50,15 @@ async function login(page) {
   // ⚠️ `domcontentloaded` 只等到 HTML,React 还没挂 —— 这时 `count()` 恒为 0,于是
   //    「没有登录框」被误判成「已经登录」,然后干等 nav 直到超时,报的却是"找不到导航"
   //    (离真因最远的那种报错)。所以先等**两者之一**出现,再决定走哪条路。
-  await Promise.race([
-    userField.waitFor({ state: "visible", timeout: TIMEOUT }).catch(() => {}),
-    nav.waitFor({ state: "visible", timeout: TIMEOUT }).catch(() => {}),
+  // Promise.race + per-branch catch used to turn the first rejected waiter
+  // into a false "ready" signal. Under a slow first Vite render that made us
+  // skip login and later blame the missing nav. Promise.any means readiness
+  // is established only by one locator actually becoming visible.
+  const ready = await Promise.any([
+    userField.waitFor({ state: "visible", timeout: TIMEOUT }).then(() => "login"),
+    nav.waitFor({ state: "visible", timeout: TIMEOUT }).then(() => "nav"),
   ]);
-  if (await userField.count()) {
+  if (ready === "login") {
     await userField.fill(USER);
     await page.getByLabel("密码").fill(PASS);
     await page.getByRole("button", { name: "进入" }).click();
@@ -120,9 +124,9 @@ async function probeFreshness(page) {
 async function probeAnonymous(page) {
   const res = await page.goto(BASE, { waitUntil: "domcontentloaded", timeout: TIMEOUT });
   // 同 login():等 React 挂上再判断,否则「登录框还没渲染」会被读成「没有登录框」。
-  await Promise.race([
-    page.getByRole("button", { name: "进入" }).waitFor({ state: "visible", timeout: TIMEOUT }).catch(() => {}),
-    page.getByRole("navigation", { name: "主导航" }).waitFor({ state: "visible", timeout: TIMEOUT }).catch(() => {}),
+  await Promise.any([
+    page.getByRole("button", { name: "进入" }).waitFor({ state: "visible", timeout: TIMEOUT }),
+    page.getByRole("navigation", { name: "主导航" }).waitFor({ state: "visible", timeout: TIMEOUT }),
   ]);
   const me = await page.evaluate(async () => {
     const r = await fetch("/api/me", { credentials: "same-origin" });

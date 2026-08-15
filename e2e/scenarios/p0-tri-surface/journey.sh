@@ -20,7 +20,9 @@ GATE_PORT="${P0_GATE_PORT:-5455}"
 GATE_FLAG="$OUT/brain-gate.cut"
 
 # `browser-probe.mjs` 要从 cockpit/web 里解析 playwright —— 在那儿跑,不复制第二份依赖。
-probe() { ( cd "$WEB" && node "$PROBE" "$@" 2>>"$OUT/browser-probe.err" ); }
+# 首次 Vite 编译与接近 1 MB 的生产快照会在磁盘紧张的核心机上偶发超过 30s；
+# 这里验的是最终 DOM/真脑一致性，不是首屏性能，因此给本地全景探针一个有界 90s 窗口。
+probe() { ( cd "$WEB" && node "$PROBE" --timeout "${P0_BROWSER_TIMEOUT:-90000}" "$@" 2>>"$OUT/browser-probe.err" ); }
 # 探针失败时吐的是带控制字符的错误串,`json.load` 会当场炸并把真因埋掉 —— 一律容错解析。
 jqp() { python3 -c "
 import json,sys
