@@ -11,7 +11,7 @@
 set -uo pipefail
 HERE="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 ROOT="$(cd "$HERE/../.." && pwd)"
-export PYTHONPATH="$ROOT/team/materialize/compile/cc/hooks/lib:${PYTHONPATH:-}"
+export PYTHONPATH="$ROOT/distribution/lifecycle/claude_code/lib:${PYTHONPATH:-}"
 
 FAILED=0
 step() { printf '\n▶ %s\n' "$1"; }
@@ -32,7 +32,7 @@ act, payload = G.decide(sys.argv[2], json.loads(sys.argv[3]), sys.argv[1])
 print(act + "|" + (payload if isinstance(payload,str) else json.dumps(payload or {}, ensure_ascii=False)))' \
     "$1" "$2" "$3"
 }
-export PG_LIB="$ROOT/team/materialize/compile/cc/hooks/lib"
+export PG_LIB="$ROOT/distribution/lifecycle/claude_code/lib"
 
 step "在 algorithm_practice 目录里"
 OUT="$(gate "$TMP/algorithm_practice" mcp__brain-mcp__work_next '{"project":"algorithm_practice"}')"

@@ -59,7 +59,7 @@ def render(target: str, release_root: Path, profiles, release_digest: str) -> In
         if target == "claude-code":
             hook_root = dist / "lifecycle" / "claude_code"
             for source in sorted(hook_root.rglob("*")):
-                if source.is_file():
+                if source.is_file() and "__pycache__" not in source.parts and source.suffix != ".pyc":
                     rel = source.relative_to(hook_root).as_posix()
                     files.append(PlannedFile(f"hooks/{rel}", source.read_bytes(),
                                              "distribution://lifecycle",

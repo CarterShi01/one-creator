@@ -114,21 +114,14 @@ tc_LN03() {
 
 CASE LN04 learn auto "通用性:codex adapter 保留 /learn + learn_deposit 工具面,不再投自定义回流 hook"
 tc_LN04() {
-  local H; H="$(mktemp -d)"
-  CODEX_HOME="$H" TEAM_DIR="$REPO_DIR/team" bash "$REPO_DIR/team/materialize/compile/codex/apply.sh" >/dev/null 2>&1 || true
-  local ok=0 had=no
-  [ -f "$H/AGENTS.md" ] && had=yes
-  if [ -f "$H/AGENTS.md" ] && grep -q "/learn" "$H/AGENTS.md" \
-     && grep -q "oc-commands/learn.md" "$H/AGENTS.md" \
-     && grep -q "learn_deposit" "$H/AGENTS.md" \
-     && grep -q "跨机器、跨手、跨会话" "$H/AGENTS.md" \
-     && grep -q "项目记忆、项目资料、共享 resource 或 team 资源 draft" "$H/AGENTS.md" \
-     && ! grep -q "蒸馏成一条 skill" "$H/AGENTS.md" \
-     && grep -q "oc-memory-tiering" "$REPO_DIR/CLAUDE.md"; then ok=1; fi
-  rm -rf "$H"
+  local H; H="$(mktemp -d)"; mkdir -p "$H/unpack"
+  tar -xzf "$REPO_DIR/distribution/.gen/releases/codex.tar.gz" -C "$H/unpack"
+  local ok=0 had=no F="$H/unpack/payload/oc-commands/learn.md"
+  [ -f "$F" ] && had=yes
+  if [ -f "$F" ] && grep -q "learn_deposit" "$F" && grep -q "项目记忆、项目资料、共享 resource 或 team 资源 draft" "$F" && grep -q "oc-memory-tiering" "$REPO_DIR/CLAUDE.md"; then ok=1; fi
   [ "$ok" = 1 ] \
 	    && case_pass "codex AGENTS.md + 项目 CLAUDE.md 均带 /learn vs 本地 memory 分流轻说明" \
-	    || case_fail "CLAUDE/AGENTS 缺 /learn 或 memory 分流轻说明(AGENTS.md=$had)= 平台通用性漂移"
+	    || case_fail "Codex v2 package 缺 /learn 或 memory 分流轻说明(spec=$had)"
 }
 
 CASE LN05 learn auto "一键多平台:oc-init 自动检测在装平台、逐个 project.sh --apply;cc 旧入口委托统一入口"

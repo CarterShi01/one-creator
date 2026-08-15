@@ -3,7 +3,7 @@
     "max_reader": 2,
     "min_reader": 2
   },
-  "content_digest": "sha256:a7780ec64b48f34af03bcf02dd4e30563107b4411e461053051cf71ee56cb4e6",
+  "content_digest": "sha256:675e90d7807bb998be76966fe8e9009d0c47c0ecf3b6d1e1d9f1a9a29dfbec13",
   "domains": [
     {
       "objects": [
@@ -3725,53 +3725,9 @@
                     "cc_plugin": {
                       "type": "object"
                     },
-                    "command": {
-                      "additionalProperties": false,
-                      "properties": {
-                        "argument-hint": {
-                          "type": "string"
-                        }
-                      },
-                      "type": "object"
-                    },
                     "description": {
                       "minLength": 1,
                       "type": "string"
-                    },
-                    "hook": {
-                      "additionalProperties": false,
-                      "properties": {
-                        "enabled": {
-                          "type": "boolean"
-                        },
-                        "file": {
-                          "type": "string"
-                        },
-                        "gate": {
-                          "type": "string"
-                        },
-                        "intent": {
-                          "enum": [
-                            "session-start",
-                            "periodic-nudge",
-                            "post-turn",
-                            "pre-tool"
-                          ],
-                          "type": "string"
-                        },
-                        "matcher": {
-                          "type": "string"
-                        },
-                        "scope": {
-                          "enum": [
-                            "global",
-                            "role",
-                            "project"
-                          ],
-                          "type": "string"
-                        }
-                      },
-                      "type": "object"
                     },
                     "labels": {
                       "type": "object"
@@ -3828,7 +3784,7 @@
             ],
             "type": "object"
           },
-          "schema_digest": "sha256:18976461f4795cf3eac51241daaaf4f87dfd9597764a051decdf7beecc46b9d5",
+          "schema_digest": "sha256:a8d54933eca5ccc4aef73f314d176147fe283be1c73b577b1744f97d96fa6795",
           "status": "implemented"
         },
         {
@@ -3915,53 +3871,9 @@
           ],
           "input_schema": {
             "properties": {
-              "command": {
-                "additionalProperties": false,
-                "properties": {
-                  "argument-hint": {
-                    "type": "string"
-                  }
-                },
-                "type": "object"
-              },
               "description": {
                 "minLength": 1,
                 "type": "string"
-              },
-              "hook": {
-                "additionalProperties": false,
-                "properties": {
-                  "enabled": {
-                    "type": "boolean"
-                  },
-                  "file": {
-                    "type": "string"
-                  },
-                  "gate": {
-                    "type": "string"
-                  },
-                  "intent": {
-                    "enum": [
-                      "session-start",
-                      "periodic-nudge",
-                      "post-turn",
-                      "pre-tool"
-                    ],
-                    "type": "string"
-                  },
-                  "matcher": {
-                    "type": "string"
-                  },
-                  "scope": {
-                    "enum": [
-                      "global",
-                      "role",
-                      "project"
-                    ],
-                    "type": "string"
-                  }
-                },
-                "type": "object"
               },
               "labels": {
                 "type": "object"
@@ -4002,7 +3914,7 @@
             ],
             "type": "object"
           },
-          "input_schema_digest": "sha256:c85105de6142dfc8b7178f975555a01e5ac12b32796fd9233b2e592ac44ac724",
+          "input_schema_digest": "sha256:3779196afc12d06d6e5326f2b097d26a2a24b9bc21693c9cd0c87fa38c562fcd",
           "kind": "mutation",
           "publication": "internal",
           "ref": "domain://team/operation/resource-upsert",
@@ -4156,7 +4068,7 @@
           "visibility": "scoped"
         }
       ],
-      "source_digest": "sha256:def7033dd1db4dd1a54c1c088b274a8187586523ffc903554f59cdec8cc26fec",
+      "source_digest": "sha256:063c74d8baf9442366499ae4947aa9f319b140b228fa3bfccfda4232ec14d01d",
       "summary": "Agent 身份、角色路由、能力绑定与 team-owned 内容件的声明域。",
       "title": "Team",
       "truth": {
@@ -4167,8 +4079,7 @@
           "team/core/catalog.yaml",
           "team/core/hands.yaml",
           "team/core/roles/*.md",
-          "team/core/skills/*.md",
-          "team/core/commands/*.md"
+          "team/core/skills/*.md"
         ]
       }
     },
@@ -5906,5 +5817,5 @@
     }
   ],
   "schema": "oc.domain-surface-catalog/2",
-  "source_revision": "sha256:4d4618f7e259b226389eef62349fa8b4efff5a0d409c560bb7523efa5b608475"
+  "source_revision": "sha256:bc1f904920bc3dc044d8cb2f527af7211689c47da63641947d6c6320efd7d5c8"
 }

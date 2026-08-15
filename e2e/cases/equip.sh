@@ -44,15 +44,12 @@ tc_EQ03() {
   else case_fail "projector selftest rc=$rc: $(printf '%s' "$out" | tail -c 160)"; fi
 }
 
-CASE EQ04 equip auto "projector --plan 产 manifest:CC→.claude/skills,Codex→CODEX_HOME/skills(原生目标,源 hands.yaml projection.content)"
+CASE EQ04 equip auto "Distribution v2 package 产 CC/Codex 原生目标"
 tc_EQ04() {
-  # 原生目标 = hands.yaml projection.content(Phase 0 起单一真相源)。Codex skills 实测落
-  # CODEX_HOME/skills/<name>/SKILL.md(codex-cli 0.138),非旧假设的 .agents/skills。
-  local out; out="$( cd "$REPO_DIR" && python3 team/materialize/compile/projector.py --plan one-creator 2>&1 )"
-  assert_json_ok "$out" || { case_fail "$CASE_ERR"; return; }
-  if printf '%s' "$out" | grep -q ".claude/skills" && printf '%s' "$out" | grep -qE "CODEX_HOME/skills|skills/"; then
-    case_pass "manifest 含 CC/.claude/skills + Codex/CODEX_HOME/skills 原生目标"
-  else case_fail "manifest 缺平台原生目标"; fi
+  local out; out="$( cd "$REPO_DIR" && python3 distribution/package/build_release.py 2>&1 && tar -tzf distribution/.gen/releases/claude-code.tar.gz && tar -tzf distribution/.gen/releases/codex.tar.gz )"
+  if printf '%s' "$out" | grep -q 'payload/.claude-plugin/plugin.json' && printf '%s' "$out" | grep -q 'payload/.codex-plugin/plugin.json' && printf '%s' "$out" | grep -q 'payload/skills/'; then
+    case_pass "v2 packages 含 CC/Codex plugin manifest 与原生 skills"
+  else case_fail "v2 package 缺平台原生目标"; fi
 }
 
 CASE EQ05 equip auto "projector --apply 在 ruler 缺位时 guard 降级(不崩、生成草案、提示)"
@@ -79,25 +76,17 @@ tc_EQ08() {
 import os, sys
 sys.path.insert(0, "team/materialize/compile")
 sys.path.insert(0, "team/materialize/model")
-import emit
-import roster_resolver as rres
-
 errs = []
-hooks_dir = "team/materialize/compile/cc/hooks"
+hooks_dir = "distribution/lifecycle/claude_code"
 for stale in ("equip-init.sh", "equip-suggest.sh"):
     if os.path.exists(os.path.join(hooks_dir, stale)):
         errs.append(f"stale hook file still exists:{stale}")
 
-registry = rres.load_resources()
-by_name = {r.get("name"): r for r in registry.get("resources", [])}
-for stale in ("equip-init", "equip-suggest"):
-    if stale in by_name:
-        errs.append(f"stale hook still registered:{stale}")
-gap = by_name.get("equip-gap") or {}
-if (gap.get("labels") or {}).get("kind") != "hook" or (gap.get("hook") or {}).get("enabled", True) is not False:
-    errs.append("equip-gap should remain a disabled hook placeholder")
-if "equip-gap" in [h["name"] for h in emit.hooks_for_hand("claude-code", registry)]:
-    errs.append("disabled equip-gap should not be emitted")
+if not os.path.isfile(os.path.join(hooks_dir, "equip-gap.sh")):
+    errs.append("equip-gap placeholder missing")
+package = open("distribution/render/renderer.py", encoding="utf-8").read()
+if "equip-gap.sh\"}" in package:
+    errs.append("disabled equip-gap should not be bound")
 
 print("OK" if not errs else "FAIL: " + "; ".join(errs))
 PY
@@ -111,11 +100,10 @@ tc_EQ09() {
   # command-surface v2 + restored domain command:用户不再背旧的 team/equip 子命令;
   # 装备推荐折进 /do 的同一条预演。/team 可作为显式团队域入口存在,但不恢复旧装备命令树。
   local miss=""
-  local do_cmd="$REPO_DIR/team/core/commands/do.md"
-  local brain_cmd="$REPO_DIR/team/core/commands/brain.md"
-  local team_cmd="$REPO_DIR/team/core/commands/team.md"
-  local work_cmd="$REPO_DIR/team/core/commands/work.md"
-  local res="$REPO_DIR/team/core/catalog.yaml"
+  local do_cmd="$REPO_DIR/distribution/entrypoints/specs/do.md"
+  local brain_cmd="$REPO_DIR/distribution/entrypoints/specs/brain.md"
+  local team_cmd="$REPO_DIR/distribution/entrypoints/specs/team.md"
+  local work_cmd="$REPO_DIR/distribution/entrypoints/specs/work.md"
   [ -f "$do_cmd" ] || miss="$miss core/commands/do.md"
   [ -f "$brain_cmd" ] || miss="$miss core/commands/brain.md"
   [ -f "$team_cmd" ] || miss="$miss core/commands/team.md"
@@ -123,11 +111,9 @@ tc_EQ09() {
   grep -qiE '装备|能力' "$do_cmd" 2>/dev/null || miss="$miss do.md:equip-folded"
   grep -qiE '不要.*子命令|同一条流程|不再要求用户背子命令' "$brain_cmd" 2>/dev/null \
     || miss="$miss brain.md:equip-guidance"
-  grep -q "name: team" "$res" 2>/dev/null || miss="$miss catalog.yaml:team(command)"
-  grep -q "name: work" "$res" 2>/dev/null || miss="$miss catalog.yaml:work(command)"
   # 顶层 /equip 不应作为用户命令面继续存在;恢复的 /team 不能重新教学旧装备子命令。
-  [ ! -f "$REPO_DIR/team/core/commands/equip.md" ] || miss="$miss core/commands/equip.md-未删"
-  grep -q "/team equip" "$REPO_DIR/team/core/commands/team.md" 2>/dev/null && miss="$miss team.md:恢复了/team-equip"
+  [ ! -f "$REPO_DIR/distribution/entrypoints/specs/equip.md" ] || miss="$miss entrypoints/equip.md-未删"
+  grep -q "/team equip" "$team_cmd" 2>/dev/null && miss="$miss team.md:恢复了/team-equip"
   [ -z "$miss" ] && case_pass "装备推荐折进 /do;/team /work 注册;/team 不恢复 equip 子命令树" || case_fail "缺/错:$miss"
 }
 
@@ -236,11 +222,11 @@ PY
   else case_fail "$out"; fi
 }
 
-CASE EQ14 equip auto "Manifest IR:manifest_for_profile/scope → 同一 schema(identity/resources)+ 同源 + selftest"
+CASE EQ14 equip auto "Distribution v2 IR:双 Release resolve/plan/package/transaction selftest"
 tc_EQ14() {
-  local out rc; out="$( cd "$REPO_DIR" && python3 team/materialize/model/manifest.py --selftest 2>&1 )"; rc=$?
-  if [ "$rc" = 0 ] && printf '%s' "$out" | grep -q "PASS"; then case_pass "manifest IR selftest PASS"
-  else case_fail "manifest selftest rc=$rc: $(printf '%s' "$out" | tail -c 160)"; fi
+  local out rc; out="$( cd "$REPO_DIR" && python3 distribution/tests/selftest_v2.py 2>&1 )"; rc=$?
+  if [ "$rc" = 0 ] && printf '%s' "$out" | grep -q "all green"; then case_pass "Distribution v2 IR/事务 selftest PASS"
+  else case_fail "Distribution v2 selftest rc=$rc: $(printf '%s' "$out" | tail -c 160)"; fi
 }
 
 CASE EQ15 equip auto "统一投影器:emit_ruler 产真 .ruler/(AGENTS.md+ruler.toml+skills);project(manifest,engine) 不崩"

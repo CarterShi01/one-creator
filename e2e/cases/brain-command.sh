@@ -1,22 +1,17 @@
 #!/usr/bin/env bash
 # Surface: brain-command — CLI `/brain` as the natural-language OC question window.
 
-_br_cmd="$REPO_DIR/team/core/commands/brain.md"
-_br_res="$REPO_DIR/team/core/catalog.yaml"
-_next_cmd="$REPO_DIR/team/core/commands/next.md"
+_br_cmd="$REPO_DIR/distribution/entrypoints/specs/brain.md"
+_next_cmd="$REPO_DIR/distribution/entrypoints/specs/next.md"
 
 CASE BR01 brain-command auto "/brain 用户面只有自然语言入口,不暴露二级命令树"
 tc_BR01() {
-  local cmd res
+  local cmd
   cmd="$(cat "$_br_cmd" 2>/dev/null)"
-  res="$(cat "$_br_res" 2>/dev/null)"
   if ! printf '%s' "$cmd" | grep -q 'argument-hint: "\[自然语言问题\]"'; then
     case_fail "brain.md frontmatter 不是自然语言参数提示"; return
   fi
-  if ! printf '%s' "$res" | grep -q 'command: {argument-hint: "\[自然语言问题\]"}'; then
-    case_fail "catalog.yaml 仍未物化自然语言参数提示"; return
-  fi
-  if printf '%s\n%s' "$cmd" "$res" | grep -q '\[equip|team|profiles'; then
+  if printf '%s' "$cmd" | grep -q '\[equip|team|profiles'; then
     case_fail "仍暴露旧 section 命令树([equip|team|profiles...])"; return
   fi
   if ! printf '%s' "$cmd" | grep -q '/brain <你想问 OC 的话>'; then

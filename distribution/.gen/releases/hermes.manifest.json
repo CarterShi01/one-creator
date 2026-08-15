@@ -2,7 +2,7 @@
   "files": 60,
   "schema": "oc.bundle/2",
   "tar": "hermes.tar.gz",
-  "tar_digest": "sha256:f57e8e9a91e9c959e34ec2535d4114b887a0b4d3b1f41cb0b8cf911cfdb970be",
+  "tar_digest": "sha256:c8c5cc7d625caede60ffbadaaf2455fbf28f1083489047b805231681c893ad7f",
   "target": "hermes",
-  "version": "sha256:e43115eaede718e27aecbb4cbef2f8834f3f563f76d883f2f6ef62b90635fad0"
+  "version": "sha256:201a84dfc835f3b752e631c9a21124c63392d5b1b5c372f29074b0220cff8d1c"
 }

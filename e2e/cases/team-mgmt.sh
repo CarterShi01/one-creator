@@ -138,10 +138,10 @@ tc_TM13() {
 
 CASE TM14 team-mgmt auto "squad 运行期门 + enable 端到端 selftest 通过(squad-sync 四 kind 写 + 门 profile/mcp/skill 放行/拦/fail-open;ADR 0050 两阶段)"
 tc_TM14() {
-  local out; out="$( cd "$REPO_DIR" && python3 team/materialize/compile/cc/selftest_squad_sync.py 2>&1 )"
+  local out; out="$( cd "$REPO_DIR" && python3 distribution/tests/selftest_v2.py 2>&1 )"
   local rc=$?
-  if [ "$rc" = 0 ] && printf '%s' "$out" | grep -q "checks passed"; then case_pass "squad gate+sync selftest PASS ($(printf '%s' "$out" | grep -oE '[0-9]+/[0-9]+ checks passed'))"
-  else case_fail "squad gate+sync selftest rc=$rc: $(printf '%s' "$out" | tail -c 160)"; fi
+  if [ "$rc" = 0 ] && printf '%s' "$out" | grep -q "all green"; then case_pass "v2 lifecycle package/apply selftest PASS"
+  else case_fail "v2 lifecycle selftest rc=$rc: $(printf '%s' "$out" | tail -c 160)"; fi
 }
 
 CASE TM15 team-mgmt auto "部署态脚本回路(hook JSON 契约层,非 claude -p):~/.claude 物化的门+squad-sync 走 冷拦→enable→即时放行(零重启)→disable→又拦"

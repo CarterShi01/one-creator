@@ -19,7 +19,6 @@ truth:
   - team/core/hands.yaml
   - team/core/roles/*.md
   - team/core/skills/*.md
-  - team/core/commands/*.md
   public_read_boundary: team/materialize/api.py
 refs:
   schemes:
@@ -109,20 +108,12 @@ manager:
   hand: hermes
   skills:
   - team-ops-lifecycle
-commands:
-- name: team
-  purpose: explicit-domain-entry
-  phases:
-  - inspect
-  - consult
-  - mutate
-  - discuss
-  status: implemented
+commands: []
 disclosure:
   l0:
     route: domain-summary
   l1:
-    command_bundle: team
+    command_bundle: null
   l2:
     resources:
     - team://surface/{project}

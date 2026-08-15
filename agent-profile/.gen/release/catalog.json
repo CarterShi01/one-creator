@@ -3,7 +3,7 @@
     "max_reader": 1,
     "min_reader": 1
   },
-  "content_digest": "sha256:8bad3feb7cf788c737b7c988049c1d40d18c8f600983e21963bd92a21ce36048",
+  "content_digest": "sha256:255f291e61c81a68127174a15fd833c1efa36053df29127c0d46e46c7cbfdf7d",
   "contents": [
     {
       "digest": "sha256:86790832ff864c46f6bae545c1517621b032b5d224188c4b1c02fb734d177d42",
@@ -3949,5 +3949,5 @@
     }
   ],
   "schema": "oc.agent-profile-catalog/1",
-  "source_revision": "sha256:e3858c3ff9f9c82857fc20f45c25006b624c555f0fc29aa778244edf7ea7790e"
+  "source_revision": "sha256:daffc49768427a1476c556167cdb6be74723001ee0b6b44b9f3e172d3a6ba774"
 }

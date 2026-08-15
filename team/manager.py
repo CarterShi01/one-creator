@@ -94,8 +94,7 @@ class TeamManager(Manager, owns=[Role, Resource], profile="team-builder", domain
                       # are registered explicitly; they really are part of the truth.
                       "truth_extra_paths": ["team/core/hands.yaml",   # the engine registry: no citizen of its own
                                             "team/core/roles/*.md",
-                                            "team/core/skills/*.md",
-                                            "team/core/commands/*.md"],
+                                            "team/core/skills/*.md"],
                       "public_read_boundary": "team/materialize/api.py",
                       "providers": ["brain-mcp/domains/team/team_resources.py"],
                       "api_bindings": ["brain-mcp/app/team_resources_api.py"],
@@ -130,9 +129,6 @@ class TeamManager(Manager, owns=[Role, Resource], profile="team-builder", domain
                                    "两个 internal typed 写。scope=resource 仍是兼容面, "
                                    "待 Capability 有自己的 domain contract 后拆(ADR 0103 B4)。"),
                       }],
-                      "commands": [{"name": "team", "purpose": "explicit-domain-entry",
-                                    "phases": ["inspect", "consult", "mutate", "discuss"],
-                                    "status": "implemented"}],
                       "disclosure_l2": ["team://surface/{project}", "team://roster/{role}",
                                         "team://resources/{project}/{hand}"],
                   }):
@@ -214,13 +210,12 @@ class TeamManager(Manager, owns=[Role, Resource], profile="team-builder", domain
                 "created": result["created"]}
 
     @write(target=Resource,
-           fields=("labels", "description", "license", "mcp", "command", "hook", "metadata"),
+           fields=("labels", "description", "license", "mcp", "metadata"),
            approval=HumanConfirmation, revalidate=_WRITE_VALIDATORS,
            writes=("team/core/catalog.yaml",), exposure="internal")
     def resource_upsert(self, name: str, labels: dict | None = None,
                         description: str | None = None, license: str | None = None,
-                        mcp: dict | None = None, command: dict | None = None,
-                        hook: dict | None = None, metadata: dict | None = None):
+                        mcp: dict | None = None, metadata: dict | None = None):
         """Create or change a capability registration (team/core/catalog.yaml).
 
         This writes capability-catalog authority, which is not the same thing as the
@@ -231,7 +226,7 @@ class TeamManager(Manager, owns=[Role, Resource], profile="team-builder", domain
             raise CitizenError("team 条目缺 description(唯一路由面,派发靠它,不允许空)")
         result = Resource.upsert(name, {
             "labels": labels, "description": description, "license": license,
-            "mcp": mcp, "command": command, "hook": hook, "metadata": metadata,
+            "mcp": mcp, "metadata": metadata,
         }, after_write=_refresh_view)
         return {"ok": True, "file": result["file"], "name": name,
                 "created": result["created"]}

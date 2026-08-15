@@ -118,24 +118,11 @@ class Resource(Citizen,
     # An attribute name cannot contain a hyphen while the storage key must; that is
     # what `source=` is for.
     cc_plugin: dict | None = field(source="cc-plugin")
-    command: dict | None = field(shape={
-        "argument-hint": field(annotation=str | None),
-    })
-    hook: dict | None = field(shape={
-        "intent":  field(choices=("session-start", "periodic-nudge", "post-turn", "pre-tool"),
-                         annotation=str | None),
-        "file":    field(annotation=str | None),
-        "gate":    field(annotation=str | None),
-        "matcher": field(annotation=str | None),
-        "scope":   field(choices=("global", "role", "project"), annotation=str | None),
-        "enabled": field(annotation=bool | None),
-    })
     metadata: dict | None = field()
 
     #: Bodies live in a different directory per kind, unlike Role's single sidecar.
     __bodies__ = {
         "skill": BodyFile("team/core/skills", exclude=("README",)),
-        "command": BodyFile("team/core/commands", exclude=("README",)),
     }
 
     @classmethod
