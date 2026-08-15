@@ -57,7 +57,7 @@ if [ -n "$EXEC_ID" ]; then
   for i in 1 2 3 4 5 6; do
     EXEC_NOW="$(observe_execution "one-creator" "$BOARD" "$CHILD")"
     ST="$(echo "$EXEC_NOW" | python3 -c "import json,sys; print((json.load(sys.stdin).get('execution') or {}).get('state',''))" 2>/dev/null)"
-    CUR="$(echo "$EXEC_NOW" | python3 -c "import json,sys; print((json.load(sys.stdin).get('execution') or {}).get('cursor',''))" 2>/dev/null)"
+    CUR="$(echo "$EXEC_NOW" | python3 -c "import json,sys; print((json.load(sys.stdin).get('execution') or {}).get('cursor') or '')" 2>/dev/null)"
     NODE_ACTIVE="$(mcp_orch work_runner_nodes '{}' 2>/dev/null | python3 -c "
 import json,sys
 d=json.load(sys.stdin)
@@ -83,8 +83,25 @@ for n in d.get('nodes',[]):
 
   CARD_STATUS="$(observe_card_status "$BOARD" "$CHILD")"
   echo "  card 终态 = $CARD_STATUS"
-  rec F3HERMES "$([ "$FAILED" -eq 0 ] && [ "$TERM_STATE" = terminal ] && echo pass || echo fail)" \
-    "execution_id=$EXEC_ID card_status=$CARD_STATUS cursor_last=$CURSOR_SEEN"
+  FINAL_EXECUTION="$(observe_execution "one-creator" "$BOARD" "$CHILD")"
+  WORKSPACE="$(echo "$FINAL_EXECUTION" | python3 -c "
+import json,sys
+h=(json.load(sys.stdin).get('execution') or {}).get('external_handle') or {}
+print(h.get('workspace') or '')
+" 2>/dev/null)"
+  WORKSPACE="$(host_workspace_path "$WORKSPACE")"
+  FILE_HAS_MARKER=0
+  if [ -n "$WORKSPACE" ] && [ -f "$WORKSPACE/e2e/runner/CANARY.md" ] \
+     && grep -qF "$MARKER" "$WORKSPACE/e2e/runner/CANARY.md" 2>/dev/null; then
+    FILE_HAS_MARKER=1
+  fi
+  a "★★★★★ Hermes 真实完成 Card，不把 provider/auth blocked 记成通过" \
+    bash -c "[ '$CARD_STATUS' = done ]"
+  a "★★★★★★ 隔离 worktree 中确有本轮 marker，不接受空手 done" \
+    bash -c "[ '$FILE_HAS_MARKER' = 1 ]"
+  rec F3HERMES "$([ "$FAILED" -eq 0 ] && [ "$TERM_STATE" = terminal ] \
+    && [ "$CARD_STATUS" = done ] && [ "$FILE_HAS_MARKER" = 1 ] && echo pass || echo fail)" \
+    "execution_id=$EXEC_ID card_status=$CARD_STATUS cursor_last=$CURSOR_SEEN marker=$FILE_HAS_MARKER workspace=$WORKSPACE"
 else
   rec F3HERMES fail "Hermes Node 未在窗口内领取"
 fi
