@@ -86,7 +86,10 @@ last_reconciled: "2026-08-16"
 
 ### 5-storage/ — 真相住在哪、由谁保管、怎么恢复
 
-> 待建。
+| 文件 | 摘要 |
+|---|---|
+| [`5-storage/storage.md`](5-storage/storage.md) | 一份 29 条的地址簿把每一份真相的物理位置、介质、托管角色与恢复策略统一声明出来。Storage 只管字节住哪，不懂任何业务语义；哪些位在正常运行时根本不该被读，也在同一份声明里。 |
+| &nbsp;&nbsp;↳ [`5-storage/repos-and-homes.md`](5-storage/repos-and-homes.md) | 同一个项目的东西散落在四个物理落点，分法不是随意的：按分发面、敏感度、写入模型与恢复故障域切。只有前两个是真相，后两个随时可丢。 |
 
 ### 6-infra/ — 系统跑在什么之上
 
@@ -96,7 +99,7 @@ last_reconciled: "2026-08-16"
 
 > 待建。
 
-### 未归枝(58 篇,待消化)
+### 未归枝(53 篇,待消化)
 
 > 这些章节还没有进入任何一根枝干。它们不是现状的一部分,只是尚未重写完。
 
@@ -107,7 +110,6 @@ last_reconciled: "2026-08-16"
 | [`agent-relay.md`](agent-relay.md) | Action Chat 经 Panel→Brain relay 到固定 oc-cockpit Hermes backend。Gateway /events 实际是一次性消费 SSE queue且无 cursor；Brain 是唯一消费者，以有界 journal 分配单调 seq/cursor供 Panel 轮询和浏览器重放。approval/clarify/steer/queue 复用 Hermes 原生原语，Panel 只把 MCP 轮询投成浏览器 SSE。 |
 | [`ask-command.md`](ask-command.md) | 落地之前推敲一个想法：先读 Project Intent 判断是否符合项目内部 larger picture，再以业务 Goal、WorkItem、Memory、repo 补证据；枚举隐含前提并按返工代价排分歧点。主产物是 agent prompt，只有会改变决策的内容才进入；Ask 零存储。视角维分自己换/召集两档，议事面 `/ask discuss` 同步跑、不落卡。 |
 | [`automation-runner.md`](automation-runner.md) | 目标形态是一套顶层、hand-neutral OC Runner Core：Resident Agent、cron 与 webhook 只向 Brain 产生标准 WorkItem/Card；Runner 按容量领取租约并以隔离 Worker 执行；Hermes、Claude Code、Codex 只作为可插拔 ACP Driver。源码从 Team 物化器抽离，但 oc run、bundle 分发与本机登录态复用契约保持不变。 |
-| [`brain-home.md`](brain-home.md) | Hermes 是 OC 的常驻 provider/Hand，不是 Brain 或业务数据之家；其原生 HERMES_HOME 物理纳入 OC_STORAGE_ROOT/providers/hermes/home，由 Storage 管位置、contract、备份与恢复，Hermes 继续拥有 config/cron/session/private-memory/profile 语义。OC DB、Memory、Backlog、Project 与 Desk 均在 sibling stores，Agent/WebUI 只挂 provider 子树。 |
 | [`brain-mcp-architecture.md`](brain-mcp-architecture.md) | brain-mcp 是按域组织的控制中心:domain 拥有业务不变量,usecase 编排跨域次序,kernel 提供身份/出境/Storage 端口,app 是组装根;Backlog + oc.db 是执行面,Hermes 只保留 Gateway/cron/Provider 适配。 |
 | [`capability-map.md`](capability-map.md) | OC 的主干是交互手与座舱、Brain 控制中心、业务域、Storage 托管底座四层;Provider、Context、Identity、Observability 是横切边界,不再把 Hermes 当成系统母体。 |
 | [`cockpit-bot.md`](cockpit-bot.md) | 座舱当前态:Panel 本地 Function Calling 编排器已退役；A 原生确定性操作直接进 Brain，B Action Chat 经 relay 到固定 oc-cockpit Hermes backend。B 只消费 roster 精确白名单中的 Brain typed tools，业务写在同一 Chat 内通过 WebUI 同构的 clarify/approval HITL 后执行，没有 B→A。 |
@@ -139,14 +141,10 @@ last_reconciled: "2026-08-16"
 | [`learning-loop.md`](learning-loop.md) | 学习回流 — reflux v2(记忆按项目共享 / skill 按职责私有)+ 学习漏斗观测(ADR 0056) |
 | [`memory-plane.md`](memory-plane.md) | OC 的中心正文层由 Storage Catalog 定址：project.memory 存项目长期记忆，work.unit 存单期 Context/Backlog/产出，memory.global 存跨项目精选事实。owner 记归属，project.members 判 visibility；手侧只有可丢弃 cache，写回经 Brain MCP。Hermes private memories 是独立 provider authority，不与 OC Memory 双写。 |
 | [`onboarding.md`](onboarding.md) | 接入与初始化 — oc join/sync 与项目锚 |
-| [`per-project-home.md`](per-project-home.md) | 项目声明、中心运行数据、项目代码与手侧缓存四者分层:声明住 one-creator repo,运行数据由 Storage 按 project 托管,工作交付住项目 repo,手侧 .oc 只是可弃物化。 |
 | [`platform-projection.md`](platform-projection.md) | 多 Hand 平台投影 — Distribution target adapter |
-| [`repo-topology.md`](repo-topology.md) | OC 的源码/声明、中心 durable authority、个人 Notebook 与任意文件快照有意分开：one-creator 是产品与声明仓，OC_STORAGE_ROOT/durable/git 是只向远端推送的中心数据仓，oc-notebook-bus 是独立双向个人知识库；Desk 与 Hermes Provider Home 不建 Git，分别走全量/白名单 snapshot。分仓判据仍是分发面、敏感度、写入模型与恢复故障域。 |
 | [`resource-model.md`](resource-model.md) | 资源模型 — 底座/资源/profile 三层 · profile 自包含分发 · 两使用模式(A严/B松) |
 | [`result-command.md`](result-command.md) | 链路上每一份摘要的接收者都是 agent,人是在偷听;/result 是唯一一份写给人的:以人当初写下的关注点为轴逐条给 met/shifted/broken/new 四态判定,其余黑盒;听得懂靠词汇约束(主语必须是用户原词)而非祈使;broken 上浮成 /next 第 5 类,是问错问题在执行期唯一的现形机会 |
-| [`runtime-storage-plane.md`](runtime-storage-plane.md) | 所有生产 WorkItem/Record/Session/lease/event/execution/node 状态统一位于中央 Object DB；Card/DAG 正文位于 durable Work Unit Backlog。旧 principal DB/export 只作 recovery evidence，normal runtime 不能解析。 |
 | [`semantic-handbook.md`](semantic-handbook.md) | Brain 持有 Bot MCP surface 与核心语义投影，Panel 按 principal/页面/意图编译 Function Manifest 并运行 tool loop，Web 只执行 UI Effect；读写均复用 authority，完成必须有 Observation/Receipt |
-| [`storage-plane.md`](storage-plane.md) | Storage Catalog v2 统一物理地址、backend、custody 与 recovery；中央 Object DB 是结构化业务/运行 authority，durable Git、Desk、Notebook 与 Provider Home 各按 owner 恢复，legacy principal DB 与 exports 永不成为正常读面。 |
 | [`system-directory-functional-view.md`](system-directory-functional-view.md) | 源码按 Domain 真相、Brain/Agent Profile 双投影、Distribution 交付和独立运行底座分组；生产数据始终位于仓外 Storage。 |
 | [`system-model.md`](system-model.md) | OC 同时用四层依赖、六根功能轴、两根工作轴和四根执行轴描述系统。Hermes 是常驻 Hand，顶层 Runner 是 hand-neutral 的自动执行 Supervisor，Backlog+oc.db 仍是本地执行 authority，Storage 只统一 custody。 |
 | [`system-topology.md`](system-topology.md) | 系统由五层异构生命周期组成：宿主、常驻栈、容器内动态、跨机节点、Storage/外部数据。L1 现包含默认关闭、与 Hermes Resident 独立生命周期的 oc-runner-hermes；Hermes 仍只是常驻 provider/Hand。 |

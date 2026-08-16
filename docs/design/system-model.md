@@ -114,7 +114,7 @@ Storage 由四问推导介质：谁写、增长是否有界、归谁、谁怎样
 | Provider Home | Hermes 原生 config/cron/session/private-memory/profile |
 | cache/derived | 非 authority，可丢弃/重建 |
 
-精确地址由 `storage/core/layout.yaml` 与 Catalog 产生。展开见 [`storage-plane.md`](storage-plane.md)。
+精确地址由 `storage/core/layout.yaml` 与 Catalog 产生。展开见 [`storage-plane.md`](../5-storage/storage.md)。
 
 ### 2.6 Governance：谁来管、用什么管
 
@@ -227,7 +227,7 @@ python3 architecture/architecture-ops/validate_model.py
 | 声明与公民 | [`declaration-modules.md`](1-citizens/citizens.md) · [`domain-resource-protocol.md`](1-citizens/citizens.md) |
 | Context | [`context-layers.md`](context-layers.md) · [`context-plane.md`](context-plane.md) |
 | Control/Command | [`control-plane.md`](control-plane.md) · [`command-surface.md`](command-surface.md) |
-| Storage | [`storage-plane.md`](storage-plane.md) · [`runtime-storage-plane.md`](runtime-storage-plane.md) |
+| Storage | [`storage-plane.md`](../5-storage/storage.md) · [`runtime-storage-plane.md`](../5-storage/storage.md) |
 | WorkItem/Execution | [`workitem-execution.md`](1-citizens/workitem.md) · [`execution-model.md`](1-citizens/workitem.md) |
 | Team/Hand | [`team-meta-model.md`](team-meta-model.md) |
 | Infra | [`system-topology.md`](system-topology.md) |

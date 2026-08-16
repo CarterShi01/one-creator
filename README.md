@@ -77,7 +77,7 @@ desk://<principal>/<path>
 Hermes Agent/WebUI 只挂 `providers/hermes/home` 子树，不获得 OC Storage 全根。外部 Hand 通过 Brain MCP
 工具和 Context Resource 访问 Memory、Work Unit 与 Desk。
 
-完整设计见 [`storage-plane.md`](docs/design/storage-plane.md)，实现/命令见
+完整设计见 [`storage-plane.md`](docs/design/5-storage/storage.md)，实现/命令见
 [`storage/README.md`](storage/README.md)。
 
 ## Authority 与恢复
@@ -217,11 +217,11 @@ python3 docs/adr/scripts/gen-design-index.py --ops
 - [控制面](docs/design/control-plane.md)
 - [执行模型](docs/design/1-citizens/workitem.md)
 - [WorkItem 与执行](docs/design/1-citizens/workitem.md)
-- [Storage Custody](docs/design/storage-plane.md)
-- [Hermes Provider Home](docs/design/brain-home.md)
+- [Storage Custody](docs/design/5-storage/storage.md)
+- [Hermes Provider Home](docs/design/5-storage/repos-and-homes.md)
 - [Memory 面](docs/design/memory-plane.md)
 - [租户边界](docs/design/tenancy.md)
-- [仓与恢复拓扑](docs/design/repo-topology.md)
+- [仓与恢复拓扑](docs/design/5-storage/repos-and-homes.md)
 
 升级钉版本见 [`docs/upgrading.md`](docs/upgrading.md)，完整 runbook/reference 索引见
 [`docs/README.md`](docs/README.md)。

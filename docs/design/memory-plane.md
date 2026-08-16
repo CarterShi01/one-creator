@@ -9,7 +9,7 @@ last_reconciled: "2026-08-12"
 
 # Memory 面(memory-plane)
 
-> **本章 = OC 正文层的单一真相源。** 它是 [`storage-plane.md`](storage-plane.md) 的第 ③ 格。
+> **本章 = OC 正文层的单一真相源。** 它是 [`storage-plane.md`](../5-storage/storage.md) 的第 ③ 格。
 > 上下文的**生命周期**(什么时候必须写下来、关单怎么收)仍归 [`context-plane.md`](context-plane.md);
 > 本章只管**它住哪、谁能看、怎么读写**。
 
@@ -271,7 +271,7 @@ uv tool install basic-memory        # 装出 basic-memory 与 bm 两个可执行
 
 ## 7. 与 ② oc.db 的分工
 
-见 [`storage-plane.md`](storage-plane.md) §4。一句话:**② 装有界的、要被查询或锚定的;③ 装无界的、
+见 [`storage-plane.md`](../5-storage/storage.md) §4。一句话:**② 装有界的、要被查询或锚定的;③ 装无界的、
 要被整篇读进上下文的。** 故 `ask{verbatim, premises, not_this}` 与 `ledger[]` 留在 ②
 (它们要被逐条锚定与校验孤儿),spec / plan / acceptance / reports 去 ③。
 
@@ -316,7 +316,7 @@ notebook 今天没事是因为**人写人读**;若拿它当 agent 主写的 Memo
 
 | 想知道 | 去哪 |
 |---|---|
-| 六种介质、三条不变量、字段终态归属 | [`storage-plane.md`](storage-plane.md) |
+| 六种介质、三条不变量、字段终态归属 | [`storage-plane.md`](../5-storage/storage.md) |
 | 上下文生命周期、溢出与收单、持久度四档 | [`context-plane.md`](context-plane.md) |
 | WorkItem / Card / Run 的执行语义 | [`workitem-execution.md`](1-citizens/workitem.md) |
 | 归属与隔离的判据 | [`tenancy.md`](tenancy.md) |

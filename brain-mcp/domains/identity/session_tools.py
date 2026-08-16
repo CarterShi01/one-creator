@@ -40,7 +40,7 @@ surface. Question text is unreviewed free-form input; only
 conclusions that pass through the promotion gate are allowed into
 long-term Memory. The `session` table currently isn't exported;
 off-machine backup is tracked as a Storage backup TODO (see
-`docs/design/runtime-storage-plane.md` §4 and `docs/TODO.md`).
+`docs/design/5-storage/storage.md` §4 and `docs/TODO.md`).
 
 ## What the storage migration didn't change
 

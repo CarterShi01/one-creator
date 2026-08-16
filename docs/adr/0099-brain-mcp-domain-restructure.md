@@ -7,7 +7,7 @@ deciders: [founder]
 tags: [brain-mcp, architecture, domains, usecases, kernel]
 decision: "将 brain-mcp 从 gate/intent/projection/native/serve/bridge/registry 等按机制分桶的布局,重组为 domains/app/kernel/usecases/offline/tests:域内承载不变量与 store/adapter,跨域写编排上提到 usecases,横切边界进入 kernel 并通过 app/wiring.py 端口注入,聚合和 HTTP 留在 app,离线任务进入 offline。"
 why: "母文档已经确认旧布局的问题不是文件太多,而是轴选错:同一业务域散落在多个机制桶,一个改动要横穿 intent/native/projection/registry,同时 native 混合自持 store 与外部 adapter。按域重组让『改一件事,动一个目录』成为默认路径,并让四条结构不变量可由 selftest_architecture.py 机检。"
-design_refs: ["brain-mcp-architecture", "control-plane", "storage-plane", "memory-plane"]
+design_refs: ["brain-mcp-architecture", "control-plane", "storage", "memory-plane"]
 depends_on: ["0098", "0097", "0091", "0081", "0034", "0033", "0011", "0009"]
 related_to: ["0096", "0089", "0086", "0062"]
 project: "one-creator"

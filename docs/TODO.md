@@ -145,7 +145,7 @@ root 派给 team-builder,带 source_role + digest"。解耦后 `workflow.py` 与
 - **下一步**:配置 `OC_STORAGE_SNAPSHOT_ROOT` 或对象存储 adapter → 定时 snapshot → 空根 restore drill →
   给 Doctor 写 verified receipt 并恢复严格 `--require-backups` 门。
 - **引用**:`storage/storage-ops/backup_snapshot.py` · `storage/storage-ops/doctor.py` ·
-  `docs/design/storage-plane.md` §6
+  `docs/design/5-storage/storage.md` §6
 
 ## `oc run` runner 的生产启用与在线故障演练
 

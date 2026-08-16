@@ -19,7 +19,7 @@ work_next 各自把同批卡完整重做一遍——数据层有 run-id 守卫�
 - TTL 过期自动回到 awaiting(手挂了不永久卡死);work_signal 任何终态即时释放。
 - 存储(ADR 0097 W3):中央 `oc.db` 的 `work_lease` 表,
   `(owner_ref, board, card_id)` 为键,**不导出**
-  (瞬时、带 TTL——恢复一个过期的租约比没有更糟,见 `docs/design/runtime-storage-plane.md` §4)。
+  (瞬时、带 TTL——恢复一个过期的租约比没有更糟,见 `docs/design/5-storage/storage.md` §4)。
 
 ## 2026-08-04(实施计划 W3)三处改动
 

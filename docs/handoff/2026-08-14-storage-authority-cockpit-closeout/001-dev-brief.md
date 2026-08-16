@@ -41,8 +41,8 @@ CLAUDE.md
 team/core/skills/oc-cross-machine.md
 docs/design/README.md
 docs/design/storage-authority-refactor.md
-docs/design/storage-plane.md
-docs/design/runtime-storage-plane.md
+docs/design/5-storage/storage.md
+docs/design/5-storage/storage.md
 docs/design/1-citizens/citizens.md
 docs/design/context-interface.md
 docs/design/context-plane.md
@@ -526,8 +526,8 @@ board_ref_for_context
 
 ```text
 docs/design/storage-authority-refactor.md
-docs/design/storage-plane.md
-docs/design/runtime-storage-plane.md
+docs/design/5-storage/storage.md
+docs/design/5-storage/storage.md
 docs/design/1-citizens/citizens.md
 docs/design/context-interface.md（只写已落地事实，不提前宣称 P14）
 docs/notebook-manager.md

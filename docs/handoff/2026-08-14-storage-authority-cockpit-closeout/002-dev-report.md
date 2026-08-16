@@ -107,8 +107,8 @@ git diff --check
 已回写并重生 design index：
 
 - `docs/design/storage-authority-refactor.md`
-- `docs/design/storage-plane.md`
-- `docs/design/runtime-storage-plane.md`
+- `docs/design/5-storage/storage.md`
+- `docs/design/5-storage/storage.md`
 - `docs/design/1-citizens/citizens.md`
 - `docs/design/context-interface.md`
 - `docs/notebook-manager.md`

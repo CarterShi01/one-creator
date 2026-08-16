@@ -630,11 +630,11 @@ manifest 本身还校验 canonical path、唯一/排序、聚合计数与父子 
 
 同一批更新：
 
-- `docs/design/storage-plane.md`：吸收 `storage-custody.md`，成为新 current；
+- `docs/design/5-storage/storage.md`：吸收 `storage-custody.md`，成为新 current；
 - `docs/design/storage-custody.md`：删除或搬 research，不与 canon 双活；
-- `docs/design/brain-home.md`：改成 managed Hermes provider home；
-- `docs/design/repo-topology.md`：重画 Git/Desk snapshot/provider backup 三通道；
-- `docs/design/runtime-storage-plane.md`：DB 根与恢复路径；
+- `docs/design/5-storage/repos-and-homes.md`：改成 managed Hermes provider home；
+- `docs/design/5-storage/repos-and-homes.md`：重画 Git/Desk snapshot/provider backup 三通道；
+- `docs/design/5-storage/storage.md`：DB 根与恢复路径；
 - `docs/design/memory-plane.md`、`tenancy.md`、`workitem-execution.md`：新路径/Backlog authority；
 - `README.md`、`docs/README.md`、Infra/Team runbook：删“大脑之家承载 OC 数据”的旧表述；
 - Semantic Catalog/Cockpit：Hermes 从 brain/kanban authority 改 resident provider/Hand，增加 Storage 与 Desk 概念。

@@ -106,7 +106,7 @@ ambient 本身不产生任何判断、推理、结论或建议。
 | 机器与组件的期望态声明、体检与恢复 | [`system-topology.md`](system-topology.md) |
 | 两个消费者角色的职责与绑定 | [`team-roster.md`](team-roster.md) |
 | 感知能力在能力地图上的位置 | [`capability-map.md`](capability-map.md) |
-| 大脑之家怎么组织、记忆分几层 | [`brain-home.md`](brain-home.md) |
+| 大脑之家怎么组织、记忆分几层 | [`brain-home.md`](../5-storage/repos-and-homes.md) |
 
 ---
 *维护:这一面有新取舍就**就地更新本章 + 刷新 `last_reconciled`**;别新开第二处讲同一面。*

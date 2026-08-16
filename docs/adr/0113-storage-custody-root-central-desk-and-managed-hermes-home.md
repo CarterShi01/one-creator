@@ -8,7 +8,7 @@ tags: [storage, custody, paths, desktop, hermes, backup, migration]
 project: "one-creator"
 decision: "新增顶层基础模块 storage/ 与唯一实例根 OC_STORAGE_ROOT；把 OC 自有运行数据迁出 HERMES_HOME；新增独立于 Project 的 Central Desk（desk://<principal>/<path>）作为远程中心文件空间；Hermes 原生 Home 物理纳入 providers/hermes/home，由 OC 托管位置与生命周期、由 Hermes 保持格式与语义 authority。"
 why: "Hermes 已退回常驻事件入口与平级 Hand，OC 的数据库、Memory、项目注册表、平台表和审计继续寄居 HERMES_HOME 会让物理所有权反向绑死 provider；同时创始人缺少一块不依附 Project、能让所有远程 Hand 看到同一份文件的中心目录。现有 home.py、oc_store.py、memory_space.py、oc_paths.py 只分别收口局部介质，系统级仍没有统一 Storage Catalog、统一根和可演练的恢复边界。"
-design_refs: [storage-plane]
+design_refs: ["storage"]
 superseded_by: null
 depends_on: ["0112", "0110", "0097", "0098", "0101", "0102"]
 related_to: ["0033", "0091", "0109"]
@@ -100,7 +100,7 @@ Storage 反向拥有 Card/DAG/Run 语义。
 - Project 外首次有稳定、跨 Hand、可寻址的中心文件空间；不再拿 Memory、Notebook 或临时项目冒充桌面。
 - 现有 `home.py`、`oc_paths.py` 与各类 `OC_*_ROOT` 要被统一 facade 吸收；迁移期允许短期兼容映射，终态不留永久软链或双写。
 - Desk 的任意文件要求独立于 Git 的版本化快照通道、容量/配额、原子写、回收站和路径穿越防护。
-- 当前设计以 `docs/design/storage-plane.md` 为准；执行与生产切换路径见
+- 当前设计以 `docs/design/5-storage/storage.md` 为准；执行与生产切换路径见
   `docs/briefs/storage-custody-convergence-spec-and-plan.md`。
 
 ## 关键边界

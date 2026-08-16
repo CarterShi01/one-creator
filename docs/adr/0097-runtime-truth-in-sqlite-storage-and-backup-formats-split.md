@@ -7,7 +7,7 @@ deciders: [founder]
 tags: [storage, sqlite, backup, workitem, concurrency, performance]
 decision: "把**运行期**结构化真相源(WorkItem manifest · records 回执 · work-lease · session)从散文件迁进每个家一个的 `<home>/oc.db`(SQLite,WAL);**声明期**(project/goal/team 的 core YAML 与 schema)原样留在 repo 文件里,一个字节不动。同时把**存储格式与备份格式分离**:DB 本身**永不进 git**,写入时同步导出成人类可读文本(可变实体一实体一文件 YAML;append-only 账本仍是 JSONL),由既有的 `hermes-home` git 备份携带。导出格式**与今天的文件布局逐字段同构**,因此它同时是**回滚路径**——这正是敢做一次性切换的依据。附带三条收口:① Hermes 的 Card/Run 历史(今天零备份)只读导出成文本纳入备份;② `cron/output`(备份仓 95% 的文件)移出备份;③ 备份 cron 从 10 分钟改 2 小时。"
 why: "实测坐实:一次座舱快照把全量 WorkItem 清单**完整反序列化 + 完整 JSON-Schema 校验 7 遍**(6 个 kanban 适配器各自 `scan_boards()→live_boards()→store.list()`,加 `workitems.read()`),进程内零缓存。N=106 时已耗 9.2 s,N=500 外推 43 s，而 preflight 探活超时是 12 s。同一形状已经炸过一次(`workitem_dispatch.py:86` 记录:51 块板 → 13 秒 → 端点不可达 → e2e 整片 skip),当时只加了个局部记忆修症状。根因不是『文件存不下』(500 件约 2 MB),是**没有索引 + 没有缓存 + 校验按 N 付了 N 遍**——照搬同一访问模式换任何数据库都一样慢。选 SQLite 而非 Postgres:它已是硬依赖(Hermes 的 kanban/state/response_store 全是它)、零运维、单文件、WAL 恰好匹配『一写多读』的实际流量,与 glue-only 总纲一致。选『DB 不进 git、导出文本进 git』:SQLite 是二进制,页会散着变,git 的 delta 压缩基本失效,若直接提交 .db,按今天的备份节奏就是每次全量重写——而 `.git` 已经 156 MB。"
-design_refs: ["runtime-storage-plane"]
+design_refs: ["storage"]
 depends_on: ["0081", "0091"]
 related_to: ["0056", "0069", "0083", "0087", "0053"]
 project: "one-creator"

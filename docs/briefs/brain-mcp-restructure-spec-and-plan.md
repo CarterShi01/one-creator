@@ -715,7 +715,7 @@ git add -A && git commit -m "refactor(brain-mcp): W6 —— kernel 端口注入,
 | `docs/design/brain-mcp-architecture.md` | `status: draft` → `current`;刷 `last_reconciled` |
 | `docs/design/brain-mcp-layout.md` | **删除**(它讲的是改造前的八桶;历史在 git) |
 | `docs/design/control-plane.md` | 路径引用更新 |
-| `docs/design/storage-plane.md` · `memory-plane.md` | 路径引用更新 |
+| `docs/design/5-storage/storage.md` · `memory-plane.md` | 路径引用更新 |
 | `brain-mcp/README.md` | 目录说明重写 |
 | 新 ADR | 记这次结构决策 |
 

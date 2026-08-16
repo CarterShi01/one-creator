@@ -1,7 +1,7 @@
 # 运行期存储面迁移 —— 执行路径
 
 > 决策 [ADR 0097](../adr/0097-runtime-truth-in-sqlite-storage-and-backup-formats-split.md) ·
-> 机制 [`docs/design/runtime-storage-plane.md`](../design/runtime-storage-plane.md)
+> 机制 [`docs/design/5-storage/storage.md`](../design/runtime-storage-plane.md)
 > 摸排数据 [`docs/briefs/storage-and-concurrency-recon-and-plan.md`](storage-and-concurrency-recon-and-plan.md)
 >
 > 创始人裁决(2026-08-06):收敛四实体 · 一实体一文件导出 · cron/output 移出备份 ·

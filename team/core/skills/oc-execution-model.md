@@ -33,5 +33,5 @@ Hand/provider 职责（外部交互、cron、worker）；它的 Provider Home �
 
 权威设计见 [`docs/design/1-citizens/workitem.md`](docs/design/1-citizens/workitem.md),实施计划见
 [`docs/briefs/workitem-hermes-execution-context-realignment-plan.md`](docs/briefs/workitem-hermes-execution-context-realignment-plan.md)。
-运行期存储面见 [`docs/design/runtime-storage-plane.md`](docs/design/runtime-storage-plane.md)
+运行期存储面见 [`docs/design/5-storage/storage.md`](docs/design/5-storage/storage.md)
 ([ADR 0097](docs/adr/0097-runtime-truth-in-sqlite-storage-and-backup-formats-split.md))。

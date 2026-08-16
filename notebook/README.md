@@ -26,7 +26,7 @@ PYTHONPATH=brain-mcp python3 brain-mcp/tests/selftest_notebook.py
 python3 domain/ops/validate_domains.py
 ```
 
-<!-- design-ref: storage-plane -->
+<!-- design-ref: storage -->
 
 Architecture and current-state boundaries are documented in
-[`docs/design/storage-plane.md`](../docs/design/storage-plane.md).
+[`docs/design/5-storage/storage.md`](../docs/design/5-storage/storage.md).

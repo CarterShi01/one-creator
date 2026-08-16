@@ -663,7 +663,7 @@ Team materialize compiler、旧 bundle path 与旧 profile 生成器已删除；
 | Team 当前目录与迁移基线 | [`team-layout.md`](team-layout.md) |
 | 安装/分发动词现状 | [`install-architecture.md`](install-architecture.md) |
 | 全局实施、逐 Wave 测试与最终 E2E | [`../briefs/agent-interface-compilation-implementation-plan.md`](../briefs/agent-interface-compilation-implementation-plan.md) |
-| Storage custody | [`storage-plane.md`](storage-plane.md) |
+| Storage custody | [`storage-plane.md`](../5-storage/storage.md) |
 
 ---
 

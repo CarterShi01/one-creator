@@ -12,7 +12,7 @@ last_reconciled: "2026-08-11"
 > **本章 = brain-mcp 模块骨架的单一真相源(终态)。**
 > 本章已吸收并取代改造前的八桶布局说明。
 > authority 边界与工具语义仍见 [`control-plane.md`](control-plane.md);
-> 存储介质见 [`storage-plane.md`](storage-plane.md);迁移路径见
+> 存储介质见 [`storage-plane.md`](../5-storage/storage.md);迁移路径见
 > [`../briefs/brain-mcp-restructure-spec-and-plan.md`](../briefs/brain-mcp-restructure-spec-and-plan.md)。
 
 ## 0. 一句话
@@ -367,7 +367,7 @@ app/
 | 想知道 | 去哪 |
 |---|---|
 | authority 边界、工具语义、写路径 | [`control-plane.md`](control-plane.md) |
-| 六种存储介质、三条存储不变量 | [`storage-plane.md`](storage-plane.md) |
+| 六种存储介质、三条存储不变量 | [`storage-plane.md`](../5-storage/storage.md) |
 | Memory 空间的完整设计 | [`memory-plane.md`](memory-plane.md) |
 | 归属与隔离的判据 | [`tenancy.md`](tenancy.md) |
 | brain-mcp 当前模块骨架 | 本章 |

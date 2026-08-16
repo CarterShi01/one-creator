@@ -22,7 +22,7 @@ Instance locations are deliberately outside this declaration module:
 - business index and Hermes binding — authoritative in `$HERMES_HOME/oc.db`
   (ADR 0097, `workitem` table); write-time exported to
   `$HERMES_HOME/projects/<project>/workitems/<id>.yaml` (backup format, not the
-  source of truth — see [`docs/design/runtime-storage-plane.md`](../docs/design/runtime-storage-plane.md));
+  source of truth — see [`docs/design/5-storage/storage.md`](../docs/design/5-storage/storage.md));
 - shared Context and deliverable bodies:
   `<project>/docs/work/<id>-<slug>/`;
 - local Task/DAG/Run truth: Hermes Kanban.

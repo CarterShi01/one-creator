@@ -573,8 +573,8 @@ storage/activation.py
 storage/migration_core.py
 storage/storage-ops/doctor.py
 storage/storage-ops/*backup* / *restore*
-docs/design/storage-plane.md
-docs/design/runtime-storage-plane.md
+docs/design/5-storage/storage.md
+docs/design/5-storage/storage.md
 ```
 
 ### 实现
@@ -1216,8 +1216,8 @@ docs/design/context-plane.md
 docs/design/context-layers.md
 docs/design/1-citizens/citizens.md
 docs/design/1-citizens/citizens.md
-docs/design/storage-plane.md
-docs/design/runtime-storage-plane.md
+docs/design/5-storage/storage.md
+docs/design/5-storage/storage.md
 docs/design/tenancy.md
 docs/design/1-citizens/project-goal-intent.md
 docs/design/1-citizens/workitem.md

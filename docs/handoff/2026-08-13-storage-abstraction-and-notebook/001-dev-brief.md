@@ -78,7 +78,7 @@ validator 与 `--check`。
 - `storage/core/layout.yaml`
 - `storage/model.py`
 - `storage/api.py`
-- `docs/design/storage-plane.md`
+- `docs/design/5-storage/storage.md`
 
 它已经统一：
 
@@ -332,7 +332,7 @@ git pull --ff-only origin master
 git rev-parse HEAD
 
 # 只读核对，不改代码、不迁数据
-sed -n '24,225p' docs/design/storage-plane.md
+sed -n '24,225p' docs/design/5-storage/storage.md
 sed -n '114,166p' docs/design/1-citizens/citizens.md
 sed -n '1,360p' context/domain.yaml
 sed -n '1,260p' workitem/domain.yaml
