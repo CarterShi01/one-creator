@@ -15,7 +15,7 @@
   - **`roster.yaml` = as-code 唯一真相**(角色 + 描述 + 绑定);**`team/core/catalog.yaml` = 装备登记**(skill/mcp/cc-plugin,ADR 0036;toolset/cli 已移出=引擎原生工具面/底座二进制,非可分发资源)。**改角色描述 = 改 Brain 路由面**：规划 Role 读 `team_surface` 匹配 assignee，所以描述要能与邻座区分；Hermes native decompose 已退役。
   - **squad(ADR 0038/0039)= 每项目"启用哪些角色/装备"的子集**:机制 = 全加载 + PreToolUse 门按 squad 收窄;**空 squad = 该项目就当没 team**;真相经 Storage Catalog 落在 `project.squad`，不得从 Hermes Home 猜路径。
 - **三层(你澄清需求时必须分清)**:**L1 装备**(skill/mcp/cc-plugin,登记 `team/core/catalog.yaml`)/ **L2 角色**(profile)/ **L3 编排**(Brain/Team/Execution 把 DAG 提交到 WorkItem + Backlog；不属于某只 Hand)。
-- **★资源模型(ADR 0047/0048 — 你建队的新底层规矩,详见 `docs/design/resource-model.md`)**:
+- **★资源模型(ADR 0047/0048 — 你建队的新底层规矩,详见 `docs/design/4-distribution/distribution.md`)**:
   - **底座 / 资源 / profile 三层**:**底座(substrate)**=普遍前提、**不进 roster、不绑、不分发**(brain-mcp · agentgateway · 引擎二进制 · db · 引擎原生 toolset · 远程手桥 a-browser/a-win)——**这些不是你管的资源**,起一次共享;你管的是**资源(citizen)**:**内容件**(skill/plugin/workflow → 拷进 profile)+ **服务件**(leaf mcp → profile 持指针)。**profile = 自包含分发单元**(内容件嵌入 + 服务件指针,引中心 DRY 源、依赖底座)。
   - **🔒 无飘铁律(E5=`validate_roster` 4d 硬门)**:加**任何 citizen(skill/mcp/cc-plugin)→ 必须当场绑给 ≥1 profile**(per-role `bind:` 或组级 `bindings:`,声明即绑)。kind 收敛后**无 kind 级豁免**(toolset/cli 已非资源);引擎原生工具面靠 profile `disabled_toolsets` 减法,不经资源登记。**绝不留 profile-less 资源**(孤儿=CI 红)。
   - **两使用模式(严格度随自治)**:**roster=你的真相(Mode A·严·自动化)**;创始人在 CC/Codex 手动 enable=**squad(Mode B·松·人手工增强)**;两者 squad↔roster 隔离,**P6/learn-promote=B→A 唯一有门上匝道**。**你只管 roster(A),别把 squad 的 ad-hoc 当持久真相。**

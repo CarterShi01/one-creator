@@ -1,7 +1,7 @@
 # oc-dmz-proxy —— 核心区 DMZ 消毒代理
 
 > 一个容器,挂 N 个"从暴露区(北京公网)拉运行期数据 → 结构化消毒 → MCP 工具"。
-> 设计依据:[`docs/design/dify-integration.md`](../../../docs/design/dify-integration.md) §4a。
+> 设计依据:[`docs/briefs/dify-integration-draft-design.md`](../../../docs/briefs/dify-integration-draft-design.md) §4a。
 
 ## 它是什么 / 不是什么
 

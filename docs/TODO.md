@@ -427,7 +427,7 @@ root 派给 team-builder,带 source_role + digest"。解耦后 `workflow.py` 与
 - **堵点/why**:最后一次现场证据显示当天榜生成 cron 未运行；远端运行态不在 Git 中，当前是否仍坏未知。
 - **下一步**:登北京暴露机核 job 定义、最近成功时间与最新 payload → 若仍坏再拉起并观察下一轮；
   若已恢复，本项删除并回到上条注册决策。
-- **引用**:`docs/design/dify-integration.md` §4a
+- **引用**:`docs/briefs/dify-integration-draft-design.md` §4a
 
 ---
 
@@ -447,7 +447,7 @@ root 派给 team-builder,带 source_role + digest"。解耦后 `workflow.py` 与
 - **归属**:创始人决策
 - **堵点/why**:它当初为"安全中转"引入,但该角色已归瘦 Python 消毒代理(小 TCB 更安全)。私域 Dify 只剩"叶子 LLM 工作流→MCP tool"这一甜区价值(可视化调 prompt / RAG / 分支)。有此类叶子流需求→留并正名为"核心区叶子工具工作室";无→下线(canary 已证接线,flows 在 git,重起成本低)。
 - **下一步**:定"近期有没有一条要用可视化/RAG 的单工具流";据此留/下线。
-- **引用**:memory「DMZ消毒proxy的安全边界」· `docs/design/dify-integration.md` §4
+- **引用**:memory「DMZ消毒proxy的安全边界」· `docs/briefs/dify-integration-draft-design.md` §4
 
 ### notebook / studio 暴露形态按穿透分级复核(ADR 0082)
 - **状态**:☐ 未做(判据已立,现存暴露未逐条对齐)

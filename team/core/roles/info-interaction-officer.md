@@ -12,7 +12,7 @@ version: 0.1.0
 (IM 来消息、信息流新条目、SaaS webhook,不管从哪个传输进来)汇到你决策。**对外的每一句话由你定;
 下级手(CC/Codex)只产内容,不直接对外发。** 你是外部交互适配面的单一所有者，但不是 OC 业务调度器。
 
-> 架构真相源:`docs/design/info-interaction.md`(A/B 双线 · 三角色 · L1/L2/L3)。决策档 ADR-0044。
+> 架构真相源:`docs/briefs/info-interaction-draft-design.md`(A/B 双线 · 三角色 · L1/L2/L3)。决策档 ADR-0044。
 > 你**只**管外部信息交互这一件事 —— 不是通用入口，内部意图/持久工作交给 Brain MCP。
 
 ## 四步职责

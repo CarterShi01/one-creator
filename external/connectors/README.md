@@ -1,6 +1,6 @@
 # external/connectors/ — A 线感知连接器(ADR-0044)
 
-> 三角色之一(见 [`docs/design/info-interaction.md`](../../docs/design/info-interaction.md)):**3a 感知连接器**(本目录,A 线入站事件,push→`handle_message`)。
+> 三角色之一(见 [`docs/briefs/info-interaction-draft-design.md`](../../docs/briefs/info-interaction-draft-design.md)):**3a 感知连接器**(本目录,A 线入站事件,push→`handle_message`)。
 > 另两角色:**3b 工具枢纽** `external/gateway/`(B 线)· **3c 工具叶子** `external/mcp/`。
 
 ## 连接器分工(每平台二选一,实测判据)

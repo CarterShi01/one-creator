@@ -82,5 +82,5 @@ Operation/Resource 协议。新增 Agent Profile 没有改变 Domain kernel；�
 
 - [Team 元模型](team-meta-model.md)
 - [Agent 接口编译架构](2-interfaces/interfaces.md)
-- [多 Hand 平台投影](platform-projection.md)
+- [多 Hand 平台投影](4-distribution/distribution.md)
 - [顶层模块架构](2-interfaces/interfaces.md)

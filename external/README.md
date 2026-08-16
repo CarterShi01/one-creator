@@ -1,7 +1,7 @@
 # `external/` — 预构建三方件 + 执行层功能区注册表
 
-> 🧭 架构/现状见 [`docs/design/external-layout.md`](../docs/design/external-layout.md)。**本文只讲怎么用。**
-<!-- design-ref: external-layout -->
+> 🧭 架构/现状见 [`docs/design/4-distribution/distribution.md`](../docs/design/4-distribution/distribution.md)。**本文只讲怎么用。**
+<!-- design-ref: distribution -->
 
 ## 定位
 
@@ -24,7 +24,7 @@
 | `notebook/` | **知识中枢的壳** | notebook 编辑器接入槽,当前实现 SilverBullet(壳可换,承重墙 md+git 在 `hermes-home/notebook`) | [notebook/README.md](notebook/README.md) |
 
 `gateway/`、`connectors/`、`mcp/` 三个合起来是 ADR-0044「外部交互三角色」(A 线入站 / B 线出站 / 叶子),
-详见 [`docs/design/info-interaction.md`](../docs/design/info-interaction.md)。
+详见 [`docs/briefs/info-interaction-draft-design.md`](../docs/briefs/info-interaction-draft-design.md)。
 
 ## 为什么里面有自研代码(不是纯"第三方")
 

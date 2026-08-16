@@ -30,7 +30,7 @@ MARKERS = ["ADR 0036", "0036", "ADR 0034", "0034", "旧", "合一", "合并", "�
 # Only these active-truth docs are scanned, relative to the repo root.
 ACTIVE_DOCS = [
     "docs/design/team-meta-model.md",
-    "docs/design/platform-projection.md",
+    "docs/design/4-distribution/distribution.md",
     "docs/design/2-interfaces/interfaces.md",
     "docs/design/team-roster.md",
     "team/README.md",

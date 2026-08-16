@@ -278,7 +278,7 @@ goal + subject      → 「我要做这件事,现在差什么」
 | 想知道 | 去哪 |
 |---|---|
 | infra **现在**由什么组成、怎么恢复 | [`system-topology.md`](system-topology.md) |
-| 底座/资源/profile 三层与 catalog 语义 | [`resource-model.md`](resource-model.md) |
+| 底座/资源/profile 三层与 catalog 语义 | [`resource-model.md`](4-distribution/distribution.md) |
 | 反射模式怎么按域选 | [ADR-0114](../adr/0114-reflection-mode-per-domain.md) |
 | infra 为什么零写口 | [ADR-0104](../adr/0104-infra-write-model-profile-direct-edit-without-contract.md) |
 | 一级公民的类/反射机制本身 | [`citizen-object-model.md`](1-citizens/citizens.md) |

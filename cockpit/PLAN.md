@@ -9,7 +9,7 @@ authority:
   - "one-creator: docs/adr/0062-opc-cockpit-boundary-truth-source-bandwidth-cross-domain-sensing.md"
   - "one-creator: docs/adr/0063-opc-cockpit-bidirectional-bus-public-llm-bot-bounded-bus-history.md"
   - "one-creator: docs/adr/0064-public-team-resource-service-materialization-out-governance-in-brain.md"
-  - "one-creator: docs/design/install-architecture.md §2.1"
+  - "one-creator: docs/design/4-distribution/distribution.md §2.1"
 ---
 
 # OC Cockpit 执行计划

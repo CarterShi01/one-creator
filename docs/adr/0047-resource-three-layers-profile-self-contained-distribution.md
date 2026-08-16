@@ -5,7 +5,7 @@ status: accepted
 date: 2026-06-24
 decision: "把 OC 的能力抽象钉成三层:① **底座(substrate)**=普遍前提(brain-mcp 控制面 · agentgateway 聚合点 · 引擎二进制 claude/codex/gh · db · 引擎原生 toolset),不进 roster、不 enable、不分发,起一次给所有手共享;② **资源(citizens)**=per-profile 可变,分两族——**内容件**(skill/plugin/workflow/rules,**拷进 profile**)+ **服务件**(leaf mcp 如 a-browser/lark,**profile 持指针**,运行实例独立部署);③ **profile**=携带资源的 agent。**profile = 路由+资源分发+原子供给的统一基本单元**:它**自包含其资源声明全集**(内容件嵌入 + 服务件指针),引用中心 DRY 源(resources.yaml,定义一次被引用、不每 profile 复制定义)、依赖共享底座——但运行所需的「知识」对 profile 完全自足(= A2A AgentCard 本质)。**1.5 公民从不 profile-less 持久存在,只随 profile 分发;独立存在的是底座与源注册表,二者都不是资源。** 配套:**agentgateway 必须按 profile 的 bound leaf 子集做 per-consumer 工具收窄**(virtual server/token scope),不把背后所有 leaf 工具全暴露给每个 client。"
 why: "梳理路由面治理时连续证伪了几个直觉,逼出这套分层:(1)'1.5 公民全被 profile 包含'有反例——MCP server/cli 二进制/gateway/db 是**共享运行实例**,N profile 连同一个,没人含它(profile 只持指针);但反例不是推翻包含,而是分解出'声明(profile 含)vs 运行实例(底座,不含)'两层。(2)'必须通用存在'的 brain-mcp/gateway/引擎/db/toolset **不是某级公民**——叫公民会误导(公民=被 bind/squad/分发管理),它们是**底座**(普遍前提,不被管理)。判据=一条二分'普遍前提 vs per-profile 可变',不是编号。(3)'profile 是否分发基本单元'=是:agent 自包含能力声明是业界一致(A2A AgentCard/CrewAI/Letta/OpenAI Assistant 无一把能力声明独立于 agent 分发);自包含=可移植(撞使命'不锁死')+原子供给(路由 profile=供给其整个声明环境,分发单元=路由单元=provision 单元,没有'路由了但环境另配'的缝)。(4)gateway 单端点会把所有 leaf 工具铺平喂 LLM(撞 l2-platforms 约束④退化);分离端点时代靠 gen-profiles 写 bound mcp_servers 收窄,上 gateway 必须把这层搬进 gateway policy(业界 MCP gateway 都是 aggregate+per-consumer filter,不是全暴露)。"
-design_refs: ["resource-model", "resource-model"]
+design_refs: ["distribution"]
 depends_on: ["0034", "0036", "0044", "0024"]
 related_to: ["0045", "0046", "0011", "0009"]
 deciders: [founder, architect]

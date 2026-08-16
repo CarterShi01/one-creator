@@ -1,12 +1,10 @@
----
-doc: design
-title: "A线入站 — 原生 adapter · 单写者总线 · 连接器(原生/LangBot/RSSHub)"
-canon_ref: info-interaction
-status: current
-last_reconciled: "2026-08-08"
----
+# A线入站 — 原生 adapter · 单写者总线 · 连接器(原生/LangBot/RSSHub)
 
-# A 线入站(触发型事件)
+> **状态:设计意图,实现基本不存在。** 校验器在本文里找不到足够的活代码锚点 ——
+> 它描述的形态尚未落地,所以不属于 `docs/design/`(那里的每一句都是现状)。
+> 要落地时按今天的架构重新推敲一遍,不要照着本文实现。
+
+---
 
 > 子章,母章见 [`info-interaction.md`](info-interaction.md)。
 > **A 线 = 外部推事件 → 脑被唤醒。** 机制 = Hermes 原生 `handle_message`;归**信息交互官**独占(总线单写者)。

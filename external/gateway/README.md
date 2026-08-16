@@ -1,6 +1,6 @@
 # external/gateway/ — B 线工具枢纽(ADR-0044)
 
-> OC 外部交互三角色之一。三角色见 [`docs/design/info-interaction.md`](../../docs/design/info-interaction.md):
+> OC 外部交互三角色之一。三角色见 [`docs/briefs/info-interaction-draft-design.md`](../../docs/briefs/info-interaction-draft-design.md):
 > **3a 感知连接器**(`external/connectors/`,A 线入站事件)· **3b 工具枢纽**(本目录,B 线出站工具)· **3c 工具叶子**(`external/mcp/`,枢纽背后的 MCP server)。
 
 ## 这是什么
@@ -10,7 +10,7 @@
 
 选型 = **agentgateway**(`ghcr.io/agentgateway/agentgateway`,Linux 基金会,Rust 单二进制 125MB,Apache-2.0)。
 分组 = **扁平 + target name 前缀**(`alpha_echo` / `beta_add`),与 roster v2 的"扁平 profile + 标签分部门"**同构**(一套组织哲学打通 team + tools)。
-选型与对打(vs IBM ContextForge)见 ADR-0044 / `docs/design/info-interaction.md` §8。
+选型与对打(vs IBM ContextForge)见 ADR-0044 / `docs/briefs/info-interaction-draft-design.md` §8。
 
 ## 已验证(2026-06-23 全链路冒烟 GREEN)
 

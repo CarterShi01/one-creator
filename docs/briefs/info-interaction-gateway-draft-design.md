@@ -1,12 +1,10 @@
----
-doc: design
-title: "B线工具枢纽 — 三客户端共指一端点 · L1/L2 · agentgateway · 扁平+前缀"
-canon_ref: info-interaction
-status: current
-last_reconciled: "2026-08-08"
----
+# B线工具枢纽 — 三客户端共指一端点 · L1/L2 · agentgateway · 扁平+前缀
 
-# B 线工具枢纽(调用型 / 出站工具)
+> **状态:设计意图,实现基本不存在。** 校验器在本文里找不到足够的活代码锚点 ——
+> 它描述的形态尚未落地,所以不属于 `docs/design/`(那里的每一句都是现状)。
+> 要落地时按今天的架构重新推敲一遍,不要照着本文实现。
+
+---
 
 > 子章,母章见 [`info-interaction.md`](info-interaction.md)。
 > **B 线 = 脑/手主动调工具**(发飞书、写 Notion、查 DB、搜网页),也承载 A2A/订阅的入站 push(双向)。

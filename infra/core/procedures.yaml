@@ -61,7 +61,7 @@ procedures:
       - 凭证走 gitignored .env,不入库
     refs:
       - external/mcp/README.md
-      - docs/design/resource-model.md
+      - docs/design/4-distribution/distribution.md
     # ⚠️ 刻意**不**写进 produces 的一步:agentgateway 的 per-profile 路由收窄
     #    (resource-model.md §4 的 GATEWAY_ROUTED)。它今天在图上没有可判真假的落点,
     #    写进去会让两个 exemplar 都报差。它归 refs,由人核对。

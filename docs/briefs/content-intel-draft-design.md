@@ -1,12 +1,10 @@
----
-doc: design
-title: "内容情报流水线 — 原始case · extract · oc-content-intel · 三入口 · 视频分析"
-canon_ref: info-interaction
-status: current
-last_reconciled: "2026-08-08"
----
+# 内容情报流水线 — 原始case · extract · oc-content-intel · 三入口 · 视频分析
 
-# 内容情报流水线(oc-content-intel)
+> **状态:设计意图,实现基本不存在。** 校验器在本文里找不到足够的活代码锚点 ——
+> 它描述的形态尚未落地,所以不属于 `docs/design/`(那里的每一句都是现状)。
+> 要落地时按今天的架构重新推敲一遍,不要照着本文实现。
+
+---
 
 > 子章,母章见 [`info-interaction.md`](info-interaction.md)。
 > **OC 的"第一要务" case**:刷到外部好内容 → 转发进飞书 → 大脑甄别 → 读/分析 → 产出「OC 可借鉴评估报告」→ 存 notebook + 回飞书。

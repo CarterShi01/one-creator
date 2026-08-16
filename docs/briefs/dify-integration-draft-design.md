@@ -1,11 +1,10 @@
----
-doc: design
-title: "Dify 集成 — 叶子引擎(workflow-as-MCP)· 信任区双实例隔离 · idea-factory 联动"
-status: current
-last_reconciled: "2026-08-08"
----
+# Dify 集成 — 叶子引擎(workflow-as-MCP)· 信任区双实例隔离 · idea-factory 联动
 
-# Dify 集成(叶子引擎 · 信任区双实例 · idea-factory 联动)
+> **状态:设计意图,实现基本不存在。** 校验器在本文里找不到足够的活代码锚点 ——
+> 它描述的形态尚未落地,所以不属于 `docs/design/`(那里的每一句都是现状)。
+> 要落地时按今天的架构重新推敲一遍,不要照着本文实现。
+
+---
 
 > **本章状态:已部署运行(创始人 2026-07-04 确认)。** 私域实例已建(vm-4-13,Dify 1.15 live,经 agentgateway;
 > §5 拓扑已实测);仓侧落点(`vendor/dify` fork submodule、`idea-factory/dify/flows/*.yml`、`--gen-backend dify`)

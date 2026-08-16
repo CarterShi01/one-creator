@@ -1,12 +1,10 @@
----
-doc: design
-title: "信息交互官 — charter · 四步职责 · 门 · 物化与 active profile 绑定"
-canon_ref: info-interaction
-status: current
-last_reconciled: "2026-08-12"
----
+# 信息交互官 — charter · 四步职责 · 门 · 物化与 active profile 绑定
 
-# 信息交互官(info-interaction-officer)
+> **状态:设计意图,实现基本不存在。** 校验器在本文里找不到足够的活代码锚点 ——
+> 它描述的形态尚未落地,所以不属于 `docs/design/`(那里的每一句都是现状)。
+> 要落地时按今天的架构重新推敲一遍,不要照着本文实现。
+
+---
 
 > 子章,母章见 [`info-interaction.md`](info-interaction.md)。
 > **大脑里专管"与外部世界信息交互"的 persona,A/B 两线交汇的决策者。** 对外的每一句话由它定;下级手只产内容,不直接对外发。
