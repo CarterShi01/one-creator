@@ -4,7 +4,7 @@ Single scope axis: explicit parameter > MCP roots (dir CC launched from) > error
 A directory IS a project; resolution is not walked upward. Slug priority at project root:
   registry (cross-machine explicit) > .oc/project marker > git remote name > dir basename.
 
-See docs/design/project-scope.md.
+See docs/design/2-interfaces/boundaries.md.
 """
 import asyncio
 import os
@@ -192,7 +192,7 @@ async def resolve(ctx=None, *, project=None, board=None, exists_check=None):
     Explicit board > explicit project > roots (deprecated fallback) > error.
     board is `<project>/<unit>` (fine-grained); project is single slug (coarse-grained).
 
-    See docs/design/project-scope.md.
+    See docs/design/2-interfaces/boundaries.md.
     """
     # When both board and project are passed, board takes precedence (finer-grained scope).
     if board:

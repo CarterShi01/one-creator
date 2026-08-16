@@ -28,7 +28,7 @@ superseded_by: "PRODUCT-DESIGN.md + one-creator docs/design/1-citizens/workitem.
 
 | 权威文档(one-creator) | 定了什么 |
 |---|---|
-| `docs/design/opc-cockpit.md` | 活的设计:tip 定位、四频道 IA、边界宪法 |
+| `docs/design/3-surfaces/surfaces.md` | 活的设计:tip 定位、四频道 IA、边界宪法 |
 | **ADR-0062** | 边界宪法:真相源 / 带宽第一 / 跨信任域单向 push |
 | **ADR-0063** | 双向 bus:team/memory 经中立 bus 双向 · bot 去 persona · 历史有界 |
 | **ADR-0064** | 公网 team 资源服务:物化产物出私域、治理留大脑 |

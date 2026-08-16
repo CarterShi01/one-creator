@@ -113,7 +113,7 @@
       "source_refs": [
         "web/src/components/ActionDomain.tsx",
         "contract/action-flow.ts",
-        "one-creator/docs/design/action-plane.md"
+        "one-creator/docs/design/3-surfaces/surfaces.md"
       ],
       "relations": {
         "part_of": [

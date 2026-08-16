@@ -50,6 +50,7 @@ cp "$DOCS_OPS/validate-adr.py"           "$ADR/scripts/validate-adr.py"
 cp "$DOCS_OPS/gen-adr-index.py"          "$ADR/scripts/gen-adr-index.py"
 cp "$DOCS_OPS/gen-design-index.py"       "$ADR/scripts/gen-design-index.py"       # CI 引用(0057;曾漏拷)
 cp "$DOCS_OPS/selftest_doc_lifecycle.py" "$ADR/scripts/selftest_doc_lifecycle.py" # CI 引用(0057;曾漏拷)
+cp "$DOCS_OPS/check_newcomer_acceptance.py" "$ADR/scripts/check_newcomer_acceptance.py" # G8 新人验收闸(CI 引用)
 cp "$WI_OPS/selftest_workitem_docs.py"   "$ADR/scripts/selftest_workitem_docs.py" # WorkItem 文档迁移红绿例
 cp "$WI_OPS/gen-work-index.py"           "$ADR/scripts/gen-work-index.py"         # 工作面索引(ADR 0061)
 cp "$WI_MAT/create-context.py"           "$ADR/scripts/create-workitem-context.py" # WorkItem Context scaffold

@@ -28,6 +28,11 @@ def _run(docs_root, strict=False):
     env["OC_PRODUCT_SCHEMA"] = os.path.join(SCHEMA_DIR, "product-doc.schema.json")
     env["OC_OPS_SCHEMA"] = os.path.join(SCHEMA_DIR, "ops-doc.schema.json")
     env["OC_WORK_SCHEMA"] = os.path.join(SCHEMA_DIR, "work-doc.schema.json")
+    env["OC_DESIGN_BUDGET"] = os.path.join(docs_root, "budget.json")
+    if not os.path.isfile(env["OC_DESIGN_BUDGET"]):
+        _write(env["OC_DESIGN_BUDGET"],
+               '{"max_files": 99, "max_lines": 9999, "max_lines_canon": 400,'
+               ' "max_lines_attached": 250, "strict_per_file": true}')
     if strict:
         env["OC_DOC_LIFECYCLE_STRICT"] = "1"
     r = subprocess.run([sys.executable, VALIDATOR, os.path.join(docs_root, "adr")],
@@ -35,12 +40,47 @@ def _run(docs_root, strict=False):
     return r.returncode, r.stdout + r.stderr
 
 
-def _scaffold():
+# A chapter that satisfies every structural gate, so a case can violate exactly one.
+# Three anchors point at this file, which exists by definition while the test runs.
+def _anchors(d):
+    """Three anchors that resolve, pointing at files the scaffold really created."""
+    b = os.path.basename(os.path.normpath(d))
+    return "".join(f"`{b}/anchors/f{i}.py:1`\n" for i in (1, 2, 3))
+_QUESTIONS = ("acceptance_questions:\n" + "".join(f'  - "问题 {i} 够长吗"\n' for i in range(1, 6)))
+
+
+def _chapter(d, title, *, canon=None, canon_ref=None, status="current", body="", anchors=True):
+    fm = [f"doc: design", f"title: {title}", f"status: {status}"]
+    if canon:
+        fm.append(f"canon: {canon}")
+        fm.append(_QUESTIONS.rstrip("\n"))
+    if canon_ref:
+        fm.append(f"canon_ref: {canon_ref}")
+    return "---\n" + "\n".join(fm) + "\n---\n# " + title + "\n" + (_anchors(d) if anchors else "") + body
+
+
+def _scaffold(tree=True):
     d = tempfile.mkdtemp()
     # one legal ADR, so the present-only checks have an anchor
     _write(os.path.join(d, "adr", "0001-x.md"),
            "---\nid: \"0001\"\ntitle: seed\nstatus: accepted\ndate: 2026-01-01\n---\n# seed\n")
+    for i in (1, 2, 3):
+        _write(os.path.join(d, "anchors", f"f{i}.py"), "# anchor target\n")
+    if tree:
+        # a valid canon in every branch; a case then adds exactly one violation
+        for br in _BRANCHES:
+            _write(os.path.join(d, "design", br["dir"], f"{br['id']}.md"),
+                   _chapter(d, br["id"], canon=br["id"]))
     return d
+
+
+def _branches():
+    import yaml
+    return yaml.safe_load(open(os.path.join(HERE, "..", "design-branches.yaml"),
+                               encoding="utf-8"))["branches"]
+
+
+_BRANCHES = _branches()
 
 
 def main():
@@ -53,66 +93,111 @@ def main():
             print(detail)
         ok = ok and cond
 
-    # green: a legal current design plus a top-level runbook, non-strict → pass
+    # green: a legal tree plus a top-level runbook, non-strict → pass
     d = _scaffold()
-    _write(os.path.join(d, "design", "a.md"),
-           "---\ndoc: design\ntitle: chapter A\nstatus: current\nsummary: hi\ncanon: dom-a\n---\n# A\n")
     _write(os.path.join(d, "a-runbook.md"),
            "---\ndoc: runbook\ntitle: run book\nstatus: current\nsummary: how\n---\n# rb\n")
     rc, out = _run(d)
-    chk("绿:合法 current design + runbook 顶层 → rc=0", rc == 0)
+    chk("绿:合法七枝 + runbook 顶层 → rc=0", rc == 0, out)
     shutil.rmtree(d)
 
-    # warn: a path anchor in design prose points at a missing file (non-blocking)
+    # red (G4): a dead path anchor. A chapter whose anchors do not resolve is
+    # describing something that is not there any more.
     d = _scaffold()
-    _write(os.path.join(d, "design", "anchored.md"),
-           "---\ndoc: design\ntitle: anchored\nstatus: current\n---\n# a\n"
-           "看 `team/materialize/ghost/nowhere.py` 这个锚点。\n"
-           "历史行不查:原 `team/old/gone.py` 已退役 → 搬家了。\n")
+    _write(os.path.join(d, "design", "1-citizens", "anchored.md"),
+           _chapter(d, "anchored", canon_ref="citizens",
+                    body="看 `" + os.path.basename(os.path.normpath(d)) + "/anchors/nowhere.py` 这个锚点。\n"))
     rc, out = _run(d)
-    chk("warn:design 死路径锚点 → rc=0 但有锚点建议", rc == 0 and "路径锚点" in out and "nowhere.py" in out)
-    chk("绿:历史叙述行(已退役/→)不误报", "gone.py" not in out)
+    chk("红:design 死路径锚点 → rc!=0", rc != 0 and "nowhere.py" in out, out)
     shutil.rmtree(d)
 
-    # red: a design with status=done must retire
+    # red (G4): fewer than three live anchors — no ground truth under the chapter
     d = _scaffold()
-    _write(os.path.join(d, "design", "b.md"),
-           "---\ndoc: design\ntitle: done plan\nstatus: done\n---\n# b\n")
+    _write(os.path.join(d, "design", "1-citizens", "bare.md"),
+           _chapter(d, "bare", canon_ref="citizens", anchors=False))
     rc, out = _run(d)
-    chk("红:design status=done → rc!=0 + 提示退役", rc != 0 and "不该滞留" in out)
+    chk("红:活代码锚点 < 3 → rc!=0", rc != 0 and "活代码锚点" in out, out)
     shutil.rmtree(d)
 
-    # red: two current docs in one domain competing for canonical
+    # red (G9): design docs state the end state; decision history lives elsewhere
     d = _scaffold()
-    for n in ("c1", "c2"):
-        _write(os.path.join(d, "design", f"{n}.md"),
-               f"---\ndoc: design\ntitle: {n}\nstatus: current\ncanon: dupe\n---\n# {n}\n")
+    _write(os.path.join(d, "design", "1-citizens", "hist.md"),
+           _chapter(d, "hist", canon_ref="citizens", body="这个部件已退役,见 ADR 0042。\n"))
     rc, out = _run(d)
-    chk("红:canon 域两篇 current → rc!=0 + 争夺提示", rc != 0 and "争夺 canonical" in out)
+    chk("红:正文含历史叙述/ADR 编号 → rc!=0", rc != 0 and "只写终态" in out, out)
     shutil.rmtree(d)
 
-    # red: canon_ref points at a domain with no canonical holder
+    # green (G9): the same words inside code spans are identifiers, not narration
     d = _scaffold()
-    _write(os.path.join(d, "design", "orphan.md"),
-           "---\ndoc: design\ntitle: orphan\nstatus: current\ncanon_ref: ghost\n---\n# o\n")
+    _write(os.path.join(d, "design", "1-citizens", "ident.md"),
+           _chapter(d, "ident", canon_ref="citizens", body="存储位 `recovery.legacy-provider` 的备份策略。\n"))
     rc, out = _run(d)
-    chk("红:canon_ref 指向无 canonical 域 → rc!=0", rc != 0 and "无任何 canonical" in out)
+    chk("绿:代码 span 里的 legacy 等词不误报 → rc=0", rc == 0, out)
     shutil.rmtree(d)
 
-    # red: holding both canon and canon_ref
+    # red: a done/superseded chapter must not linger in design/
     d = _scaffold()
-    _write(os.path.join(d, "design", "both.md"),
-           "---\ndoc: design\ntitle: both\nstatus: current\ncanon: x\ncanon_ref: y\n---\n# b\n")
+    _write(os.path.join(d, "design", "1-citizens", "b.md"),
+           _chapter(d, "done plan", canon_ref="citizens", status="done"))
     rc, out = _run(d)
-    chk("红:同持 canon 与 canon_ref → rc!=0", rc != 0 and "互斥" in out)
+    chk("红:design status != current → rc!=0", rc != 0 and "只放现状" in out, out)
     shutil.rmtree(d)
 
-    # green + warn: single-source-of-truth prose without a canon field warns
+    # red (G1): two chapters in one branch claiming canon
     d = _scaffold()
-    _write(os.path.join(d, "design", "prose.md"),
-           "---\ndoc: design\ntitle: prose\nstatus: current\n---\n# p\n本章 = 单一真相源。\n")
+    _write(os.path.join(d, "design", "1-citizens", "dupe.md"),
+           _chapter(d, "dupe", canon="citizens"))
     rc, out = _run(d)
-    chk("warn:真相源字样无 canon → rc=0 但有建议", rc == 0 and "真相源" in out)
+    chk("红:一枝两篇争夺 canon → rc!=0", rc != 0 and "争夺 canon" in out, out)
+    shutil.rmtree(d)
+
+    # red (G2): canon_ref pointing across branches
+    d = _scaffold()
+    _write(os.path.join(d, "design", "1-citizens", "cross.md"),
+           _chapter(d, "cross", canon_ref="storage"))
+    rc, out = _run(d)
+    chk("红:canon_ref 跨枝 → rc!=0", rc != 0 and "附属只能附属于自己所在的枝" in out, out)
+    shutil.rmtree(d)
+
+    # red (G2): a chapter sitting flat in the root belongs to no branch
+    d = _scaffold()
+    _write(os.path.join(d, "design", "loose.md"), _chapter(d, "loose", canon_ref="citizens"))
+    rc, out = _run(d)
+    chk("红:未归枝的平铺章节 → rc!=0", rc != 0 and "未归枝" in out, out)
+    shutil.rmtree(d)
+
+    # red: canon and canon_ref are mutually exclusive
+    d = _scaffold()
+    _write(os.path.join(d, "design", "1-citizens", "both.md"),
+           "---\ndoc: design\ntitle: both\nstatus: current\ncanon: citizens\ncanon_ref: citizens\n---\n# b\n")
+    rc, out = _run(d)
+    chk("红:同持 canon 与 canon_ref → rc!=0", rc != 0 and "互斥" in out, out)
+    shutil.rmtree(d)
+
+    # red: a canon chapter without its five acceptance questions has no G8 input
+    d = _scaffold()
+    _write(os.path.join(d, "design", "1-citizens", "citizens.md"),
+           "---\ndoc: design\ntitle: c\nstatus: current\ncanon: citizens\n---\n# c\n" + _anchors(d))
+    rc, out = _run(d)
+    chk("红:canon 篇缺 5 条 acceptance_questions → rc!=0", rc != 0 and "acceptance_questions" in out, out)
+    shutil.rmtree(d)
+
+    # red (G5): the budget only ever moves down
+    d = _scaffold()
+    _write(os.path.join(d, "budget.json"),
+           '{"max_files": 3, "max_lines": 9999, "max_lines_canon": 400,'
+           ' "max_lines_attached": 250, "strict_per_file": true}')
+    rc, out = _run(d)
+    chk("红:超出篇数预算 → rc!=0", rc != 0 and "超出预算" in out, out)
+    shutil.rmtree(d)
+
+    # red (G6): a term used but never linked to its one definition
+    d = _scaffold()
+    _write(os.path.join(d, "design", "glossary.md"), "# 术语表\n\n### 一级公民\n\n定义。\n")
+    _write(os.path.join(d, "design", "1-citizens", "term.md"),
+           _chapter(d, "term", canon_ref="citizens", body="这里提到一级公民但没链过去。\n"))
+    rc, out = _run(d)
+    chk("红:术语未链词表 → rc!=0", rc != 0 and "没链到词表" in out, out)
     shutil.rmtree(d)
 
     # warn, error under strict: a top-level doc with no ops frontmatter

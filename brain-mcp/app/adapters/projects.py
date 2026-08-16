@@ -1,7 +1,7 @@
 """Read-only adapter for project registry snapshots.
 
 Exposes project index, areas, and goals (metadata only, never content).
-See docs/design/project-catalog.md.
+See docs/design/5-storage/repos-and-homes.md.
 """
 import json
 import os

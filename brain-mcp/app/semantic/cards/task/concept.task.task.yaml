@@ -15,7 +15,7 @@ deployment_status: deployed
 audiences: [founder, partner]
 exposure: scoped
 source_refs:
-  - docs/design/workitem-execution.md
+  - docs/design/1-citizens/workitem.md
   - brain-mcp/domains/execution/kanban_backlog_facade.py
 deployment_evidence:
   - brain-mcp/tests/selftest_runs_projection.py

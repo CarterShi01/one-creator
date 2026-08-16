@@ -32,7 +32,7 @@
       "schema_version": 1,
       "source_refs": [
         "brain-mcp/app/snapshot.py",
-        "docs/design/opc-cockpit.md"
+        "docs/design/3-surfaces/surfaces.md"
       ],
       "summary": "多个私域 authority 经白名单与人分辨率投影后的实时 metadata read-model；null、空数组与零保留不同含义。",
       "tags": [
@@ -73,7 +73,7 @@
       },
       "schema_version": 1,
       "source_refs": [
-        "docs/design/concept-hierarchy.md",
+        "docs/design/1-citizens/citizens.md",
         "goal/model.py"
       ],
       "summary": "永不结束的长期领域；持有注意力配额、健康标准和一等对象语汇，不会进入 done。",
@@ -118,7 +118,7 @@
       },
       "schema_version": 1,
       "source_refs": [
-        "docs/design/concept-hierarchy.md",
+        "docs/design/1-citizens/citizens.md",
         "goal/model.py"
       ],
       "summary": "有 horizon 和可验证 success 的阶段性成果；属于一个 Area，可完成、放弃或到期复盘。",
@@ -249,7 +249,7 @@
       "schema_version": 1,
       "source_refs": [
         "infra/README.md",
-        "docs/design/system-topology.md"
+        "docs/design/6-infra/infra.md"
       ],
       "summary": "系统可调动的产能和运行资源声明域；回答“靠什么跑”，并提供 Machine、Hand、Component 的唯一读门。",
       "tags": [
@@ -338,7 +338,7 @@
       },
       "schema_version": 1,
       "source_refs": [
-        "docs/design/workitem-execution.md",
+        "docs/design/1-citizens/workitem.md",
         "workitem/core/artifact-index.schema.json",
         "brain-mcp/domains/work/workitem_resources.py"
       ],
@@ -470,7 +470,7 @@
       },
       "schema_version": 1,
       "source_refs": [
-        "docs/design/project-declaration-layer.md",
+        "docs/design/1-citizens/project-goal-intent.md",
         "project/model.py"
       ],
       "summary": "有终点的多步交付与唯一归属容器；单值属于 Area，可同时服务多个 Goal，但不保存快变 Card 列表。",
@@ -512,7 +512,7 @@
       },
       "schema_version": 1,
       "source_refs": [
-        "docs/design/system-model.md",
+        "docs/design/2-interfaces/interfaces.md",
         "brain-mcp/server.py"
       ],
       "summary": "OC 的中央协议、身份、权限、WorkItem、Context、Command、Event 与投影控制内核；它不是中央规划 Agent，也不持本地 Task runtime。",
@@ -555,8 +555,8 @@
       },
       "schema_version": 1,
       "source_refs": [
-        "docs/design/opc-cockpit.md",
-        "docs/design/semantic-handbook.md"
+        "docs/design/3-surfaces/surfaces.md",
+        "docs/design/3-surfaces/surfaces.md"
       ],
       "summary": "系统在人的吸收上限上的生命周期投影；把无界底层压成收件箱、运行、记录、地图和常驻意图入口。",
       "tags": [
@@ -599,7 +599,7 @@
       "schema_version": 1,
       "source_refs": [
         "CLAUDE.md",
-        "docs/design/system-model.md"
+        "docs/design/2-interfaces/interfaces.md"
       ],
       "summary": "超级个体的上下文操作系统；在人与 Agent 的边界上把上下文编译到接收者恰好能吸收、又不丢核心意图的分辨率。",
       "tags": [
@@ -638,7 +638,7 @@
       },
       "schema_version": 1,
       "source_refs": [
-        "docs/design/semantic-handbook.md",
+        "docs/design/3-surfaces/surfaces.md",
         "docs/adr/0079-cockpit-bot-scoped-function-orchestrator-and-semantic-projection.md",
         "brain-mcp/tests/selftest_handbook.py"
       ],
@@ -685,8 +685,8 @@
       },
       "schema_version": 1,
       "source_refs": [
-        "docs/design/workitem-execution.md",
-        "docs/design/execution-model.md"
+        "docs/design/1-citizens/workitem.md",
+        "docs/design/1-citizens/workitem.md"
       ],
       "summary": "Storage Work Unit 内的细粒度执行节点；Backlog markdown 持有状态、依赖边、评论与结果。",
       "tags": [
@@ -741,7 +741,7 @@
       "schema_version": 1,
       "source_refs": [
         "docs/briefs/cockpit-records-authority.md",
-        "docs/design/domain-resource-protocol.md",
+        "docs/design/1-citizens/citizens.md",
         "brain-mcp/domains/record/records_tools.py"
       ],
       "summary": "metadata-only 的持久回执索引；保存发生了什么、谁做、结果、证据引用和 domain mutation approval receipt，不复制源正文或草案 payload。",
@@ -784,7 +784,7 @@
       },
       "schema_version": 1,
       "source_refs": [
-        "docs/design/execution-model.md",
+        "docs/design/1-citizens/workitem.md",
         "brain-mcp/domains/execution/kanban_backlog_facade.py",
         "brain-mcp/domains/work/work_lease.py"
       ],
@@ -838,7 +838,7 @@
       },
       "schema_version": 1,
       "source_refs": [
-        "docs/design/workitem-execution.md",
+        "docs/design/1-citizens/workitem.md",
         "brain-mcp/domains/execution/kanban_backlog_facade.py"
       ],
       "summary": "OC 的本地执行单元；物理形态是 Storage Work Unit 内的 Backlog Card，依赖关系也落在 Backlog markdown。",
@@ -886,7 +886,7 @@
       "schema_version": 1,
       "source_refs": [
         "workitem/core/workitem.schema.json",
-        "docs/design/workitem-execution.md",
+        "docs/design/1-citizens/workitem.md",
         "brain-mcp/domains/work/workitem_store.py"
       ],
       "summary": "一次完整业务改变及其 Project 级共享 Context、执行约束、正式 Artifact 与整体验收对象。",
@@ -936,8 +936,8 @@
       },
       "schema_version": 1,
       "source_refs": [
-        "docs/design/system-model.md",
-        "docs/design/team-meta-model.md"
+        "docs/design/2-interfaces/interfaces.md",
+        "docs/design/1-citizens/team.md"
       ],
       "summary": "可被 Backlog Card 分配职责的逻辑身份；通过 Team Role/AgentCard 表达，与具体 Engine、Hand 和 Machine 解耦。",
       "tags": [
@@ -982,7 +982,7 @@
       },
       "schema_version": 1,
       "source_refs": [
-        "docs/design/system-model.md",
+        "docs/design/2-interfaces/interfaces.md",
         "team/core/hands.yaml"
       ],
       "summary": "执行 Agent 的软件类型，例如 Hermes、Claude Code 或 Codex；可替换，不等于逻辑 Agent 或具体运行席位。",
@@ -1026,7 +1026,7 @@
       },
       "schema_version": 1,
       "source_refs": [
-        "docs/design/system-model.md",
+        "docs/design/2-interfaces/interfaces.md",
         "docs/abstraction-layers-overview.md"
       ],
       "summary": "Agent 身份在某平台上的配置包；组合 SOUL、模型、记忆、skills、工具和凭据，但不是文件系统安全沙箱。",
@@ -1069,7 +1069,7 @@
       },
       "schema_version": 1,
       "source_refs": [
-        "docs/design/team-meta-model.md",
+        "docs/design/1-citizens/team.md",
         "team/core/roster.yaml"
       ],
       "summary": "管理 Agent 身份、角色路由和可分发能力资源的声明域；回答“谁能做、缺什么本事”。",
@@ -1111,7 +1111,7 @@
       "route": "/",
       "schema_version": 1,
       "source_refs": [
-        "docs/design/opc-cockpit.md"
+        "docs/design/3-surfaces/surfaces.md"
       ],
       "summary": "面向人的统一入口；读取生命周期页和对象页，并从右侧意图栏发起问、定、派、控、记。",
       "tags": [

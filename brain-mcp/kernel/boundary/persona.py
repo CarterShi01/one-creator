@@ -450,7 +450,7 @@ AGENT_INTENTS = frozenset({
     "agent_run_cancel", "agent_run_approve", "agent_run_clarify", "agent_run_message",
 })
 
-# ── Notebook 面(docs/design/action-plane.md §8)──────────────────────────────
+# ── Notebook 面(docs/design/3-surfaces/surfaces.md §8)──────────────────────────────
 #
 # notebook 不是第六个域,是**横切在五域上的一层先验**:cockpit 的其它面全是"当下与应然"
 # (在跑什么 / 该在乎什么 / 刚发生什么),唯独没有「我过去想明白了什么」。缺了它,

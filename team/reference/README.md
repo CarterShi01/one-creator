@@ -36,7 +36,7 @@
 
 - `voltagent-subagents`(VoltAgent,MIT)—— **SKIP**:154 个浅模板角色堆(role + 50-100 行 checklist,无战术指导),与 `agency-agents` 冗余、无方法论、角色膨胀违 OC「多≠好」。整堆是噪音。
 - `oh-my-codex`(Yeachan-Heo,MIT,多维护者活跃)—— **SKIP**:47 skill 全是 Codex 专属 orchestration prompt(`ask_codex`),provider 锁定违「不锁死」;唯 RALPLAN-DR 审议框架概念可**读不挖**。
-- `SkillClaw`(AMAP-ML / 阿里高德,arXiv 2604.08377)—— **REJECTED-STANDS**:原生 `skill_manage`+`curator`+memory 已覆盖「自底向上技能进化」,拒绝仍成立(专文 [`docs/design/skillclaw-vs-oc-learning-skills.md`](../../docs/design/skillclaw-vs-oc-learning-skills.md));唯 `v<N>_evidence` 历史审计结构可窄取。
+- `SkillClaw`(AMAP-ML / 阿里高德,arXiv 2604.08377)—— **REJECTED-STANDS**:原生 `skill_manage`+`curator`+memory 已覆盖「自底向上技能进化」,拒绝仍成立(专文 [`docs/design/README.md`](../../docs/design/README.md));唯 `v<N>_evidence` 历史审计结构可窄取。
 - `PAI` / Personal_AI_Infrastructure(danielmiessler,高星个人品牌)—— **SKIP**:剥掉个人品牌(DA/Telos)+ 属 brain 的记忆系统(out-of-scope,归 brain-mcp 非 team)+ OC 已有的 tier(ADR 0051)/安全分区后,team 面 gap 太薄;protect-list 发布卫生概念可读作参考,不进 sources.yaml。
 
 > 形态:vendored 快照(去 .git,便于挖+改)或 git submodule(钉 commit,只读)。当前 `oh-my-hermes` 是 vendored 快照,其余为 submodule。

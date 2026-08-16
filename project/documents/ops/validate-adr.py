@@ -134,7 +134,7 @@ def _load_branches(design_dir):
 def _load_budget(design_dir):
     """Chapter-count and line ceilings. Absent file = no ceiling."""
     import json as _json
-    for cand in (os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "design-budget.json"),
+    for cand in ((os.environ.get("OC_DESIGN_BUDGET"),) if os.environ.get("OC_DESIGN_BUDGET") else ()) + (os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "design-budget.json"),
                  os.path.join(_repo_docs_root(design_dir), "design-budget.json")):
         if os.path.isfile(cand):
             try:

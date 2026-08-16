@@ -26,7 +26,7 @@ while os.path.basename(PROJECT) != "project" and PROJECT != os.path.dirname(PROJ
 REPO = os.path.dirname(PROJECT)
 CORE = os.path.join(PROJECT, "core")
 
-# Same source as the SLUG_RE in docs/design/team-memory-bus-sync.md §4.
+# Same source as the SLUG_RE in docs/briefs/team-memory-bus-sync-draft-design.md §4.
 SLUG_RE = r"^[a-z0-9](?:[a-z0-9._-]{0,62}[a-z0-9])?$"
 
 

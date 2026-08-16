@@ -3,6 +3,8 @@
 # docs/product PRD · 顶层 docs runbook/reference · docs/work 工作面)时跑。frontmatter 不合 schema /
 # 编号或状态链不对 / ADR↔设计章节 provenance 半链(warn) / research 缺 banner / 生命周期矩阵越界
 # (ADR 0057)/ 工作面文种不在册·integrated 滞留·done 无 harvest(ADR 0061)→ 红。
+# 设计树另有五道闸:枝干归属(G1/G2)· 活代码锚点 ≥3(G4)· 术语链词表(G6)· 预算只降不升(G5)·
+# 只写终态/无 ADR 编号与历史叙述(G9);另有 G8 新人验收闸(零上下文 agent 只读一枝答 5 问)。
 # ADR-as-code 的 "CI 当门"(对齐 hitl-governance:merge 人工门 + 架构卡 DoD=ADR+更新对应设计章节)。
 # validate-adr.py 一次跑校验全部记录类;生成物(ADR 索引 · 设计/顶层索引 · 工作面索引)必须已提交(diff 门)。
 name: adr-validate
@@ -29,6 +31,13 @@ jobs:
         run: |
           python3 docs/adr/scripts/selftest_doc_lifecycle.py
           python3 docs/adr/scripts/selftest_workitem_docs.py
+      - name: 新人验收闸(G8;未配置 runner 时组装 prompt 后跳过,不阻塞)
+        env:
+          # 配成一条把 prompt 从 stdin 读入、答案打到 stdout 的命令即开启,例如 'claude -p'。
+          # 未配置时只校验七枝的 prompt 都能组装(canon 齐备 + 恰好 5 条问题)。
+          OC_ACCEPTANCE_CMD: ""
+        run: python3 docs/adr/scripts/check_newcomer_acceptance.py docs/design
+
       - name: 生成物 in sync(ADR 索引+横幅 · 设计索引 · 顶层索引 · 工作面索引;皆应已提交)
         run: |
           python3 docs/adr/scripts/gen-adr-index.py docs/adr

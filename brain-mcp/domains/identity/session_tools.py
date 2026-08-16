@@ -1,7 +1,7 @@
 """brain-mcp · Cockpit L2 session storage -- index plus each round's
 original question text, **never the answer text**.
 
-Authoritative design: `docs/design/action-plane.md` §3 (the
+Authoritative design: `docs/design/3-surfaces/surfaces.md` §3 (the
 three-layer model), §5.4 (where sessions are stored), §7.3 (the three
 boundaries). Storage layer: migrated from a single `index.json` file
 (read/written as a whole) to `oc.db`'s `session` table (one row per

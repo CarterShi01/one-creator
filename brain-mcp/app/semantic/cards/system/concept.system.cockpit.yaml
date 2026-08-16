@@ -15,7 +15,7 @@ deployment_status: deployed
 audiences: [founder, partner]
 exposure: public
 source_refs:
-  - docs/design/opc-cockpit.md
+  - docs/design/3-surfaces/surfaces.md
   - docs/design/3-surfaces/surfaces.md
 deployment_evidence:
   - docs/cockpit-one-command-release.md

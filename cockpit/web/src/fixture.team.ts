@@ -1386,7 +1386,7 @@ export const teamPortalFixture: TeamPortal = {
       "name": "idea-factory-top3",
       "kind": "mcp",
       "does": "idea-factory 当天 top-3 精选创业 idea（DMZ 消毒代理：L3 核心区拉北京暴露区 /api/top3、结构化消毒后暴露）",
-      "source": "docs/design/dify-integration.md",
+      "source": "docs/briefs/dify-integration-draft-design.md",
       "consumers": [],
       "inherited": [],
       "orphan": true

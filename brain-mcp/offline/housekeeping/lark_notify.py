@@ -12,7 +12,7 @@ external hands switched to a pull model -- there is no "spawn" moment
 in a pull model. **The functionality wasn't lost, only the trigger
 point moved**: it's now driven by
 `offline/housekeeping/notify_awaiting.py`'s periodic scan (see
-`docs/design/execution-model.md` sec 2.b-1). This function remains as a
+`docs/design/1-citizens/workitem.md` sec 2.b-1). This function remains as a
 generic single-card renderer; the new path uses its `send_text` call.
 
 Can also run standalone as a CLI (for manual testing / sending). Uses

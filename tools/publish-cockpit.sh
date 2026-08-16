@@ -38,7 +38,7 @@ set -euo pipefail
 #
 # 只停这一档,**其余一律不动**:oc-cockpit 远端仓保留、`cockpit/` 保留、
 # `cockpit-validate` 闸保留、`oc-brain-mcp-cockpit-bot` 容器照跑、34 篇 ADR 正文不改。
-# 退役范围见 `docs/design/repo-topology.md` §2.1.1。
+# 退役范围见 `docs/design/5-storage/repos-and-homes.md` §2.1.1。
 #
 # 为什么是脚本里的硬闸而不是一句注释:注释挡不住手滑。这是**唯一的控制点** ——
 # `cockpit-origin` remote 刻意保留(要恢复时不用重配),控制权全在这道闸上。
@@ -55,7 +55,7 @@ ERROR: 已停用 —— 不再 publish 到 oc-cockpit(创始人 2026-08-06 裁�
   确实要发(例如恢复投影或做归档):
       OC_COCKPIT_PUBLISH_ACK=1 tools/publish-cockpit.sh --dry-run
 
-  背景与完整退役清单:docs/design/repo-topology.md §2.1 / §2.1.1
+  背景与完整退役清单:docs/design/5-storage/repos-and-homes.md §2.1 / §2.1.1
 STOP
   exit 1
 fi

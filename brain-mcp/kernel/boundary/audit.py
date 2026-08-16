@@ -3,7 +3,7 @@
 Records: method, path, caller identity (X-OC-Hand header), face (X-OC-Face header), source IP.
 Headers must originate from the authenticated gateway; this module records facts only, it does not gate access.
 
-See docs/design/cross-domain-audit.md.
+See docs/design/2-interfaces/boundaries.md.
 """
 import json
 import os
@@ -84,7 +84,7 @@ def middleware(app):
     Single-point injection ensures no tool-by-tool changes. Uses contextvars (not os.environ)
     to prevent concurrent request identity bleed. Must reset in finally block.
 
-    See docs/design/cross-domain-audit.md.
+    See docs/design/2-interfaces/boundaries.md.
     """
     async def _mw(scope, receive, send):
         if scope.get("type") != "http":

@@ -16,7 +16,7 @@ audiences: [founder, partner]
 exposure: scoped
 source_refs:
   - workitem/core/workitem.schema.json
-  - docs/design/workitem-execution.md
+  - docs/design/1-citizens/workitem.md
   - brain-mcp/domains/work/workitem_store.py
 relations:
   belongs_to: [concept.project.project]

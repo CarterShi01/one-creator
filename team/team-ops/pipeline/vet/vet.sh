@@ -7,7 +7,7 @@
 #   ② 第三方专扫(装了才跑,更强):skill-scanner/mcp-scanner(cisco)· gitleaks · semgrep;
 #   ③ 没装第三方 → 输出人工 vet checklist(攻击者视角)+ 启发式结果,让创始人据此 HITL 判断。
 # 任一层有命中 → 非零退出 = HITL 门;干净 → exit 0(注:无命中 ≠ 绝对安全)。
-# 真相源/选型见 docs/design/team-ops-ecosystem-glue-plan.md。
+# 真相源/选型见 docs/design/README.md。
 #
 # 用法:  vet.sh <已下载的 skill/plugin/MCP 目录> [--kind skill|mcp]
 set -uo pipefail

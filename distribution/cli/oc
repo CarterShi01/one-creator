@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# distribution/cli/oc — OC 手侧哑客户端(ADR 0055 / docs/design/install-architecture.md §1)。
+# distribution/cli/oc — OC 手侧哑客户端(ADR 0055 / docs/design/4-distribution/distribution.md §1)。
 #
 # partner 全程只碰这一个命令。前提:已登录自己的 CC/Codex(oc 只检测,绝不搬运凭证 = 封号线)。
 #

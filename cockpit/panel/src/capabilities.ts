@@ -314,7 +314,7 @@ export const L0_CAPABILITIES: readonly CapabilityDescriptor[] = [
       aliases: ["查笔记", "我之前的结论", "以前想明白的"],
       tags: ["notebook", "recall", "memory"],
       exposure: "private",
-      source_refs: ["brain-mcp/app/recall_api.py", "one-creator/docs/design/action-plane.md"],
+      source_refs: ["brain-mcp/app/recall_api.py", "one-creator/docs/design/3-surfaces/surfaces.md"],
     },
   },
   {
@@ -330,7 +330,7 @@ export const L0_CAPABILITIES: readonly CapabilityDescriptor[] = [
       aliases: ["记一笔", "记录杂思", "存下来", "上浮结论"],
       tags: ["notebook", "capture", "inbox", "append-only"],
       exposure: "private",
-      source_refs: ["brain-mcp/domains/notebook/notebook_tools.py", "one-creator/docs/design/action-plane.md"],
+      source_refs: ["brain-mcp/domains/notebook/notebook_tools.py", "one-creator/docs/design/3-surfaces/surfaces.md"],
     },
   },
 ] as const;

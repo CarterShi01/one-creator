@@ -6,7 +6,7 @@ Run semantics (lease+event based) are in kanban_backlog_run.
 This module shields 16+ callsites from backend implementation details.
 Import order matters: kanban_backlog_run must come after facade (board_activity override).
 
-See docs/design/kanban-execution.md.
+See docs/design/1-citizens/workitem.md.
 """
 import os
 import sys

@@ -384,7 +384,7 @@ export interface InfraCapability {
   health: "ok" | "red" | "skip";
   critical: boolean;
   freshness?: string;
-  // 关系派生(docs/design/infra-ontology.md §三/§四)
+  // 关系派生(docs/design/6-infra/infra.md §三/§四)
   /** 每条断言的明细。空数组 = **没有任何断言看着它**,这就是 `unverified` 缺口的判据。 */
   expectations: InfraExpectation[];
   /** 这条红会让哪些能力失能 —— 异常带用它排序:先修波及面大的。 */

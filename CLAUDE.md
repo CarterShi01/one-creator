@@ -45,13 +45,34 @@ cockpit / gate / projection / 记忆分层都是它的部件。
 | 目录 | 装什么 | 什么时候读 |
 |---|---|---|
 | `docs/design/` | **系统现在怎么设计的**(当前状态唯一真相源) | 想知道某一面现在什么样 → 先读这里,别去翻 ADR |
-| `docs/adr/` | 一次决策的不可变增量(append-only) | 只在明确问"当年为什么这么定"时翻 |
+| `docs/adr/` | 一次决策的不可变增量(append-only);被取代的在 `archive/` | 只在明确问"当年为什么这么定"时翻 |
+| `docs/briefs/` | **提案与实施计划**(还没落地的形态住这里) | 想知道某件事打算怎么做 |
 | `docs/research/` | 调研快照与设计深挖(**无权威**,带去锚定 banner) | 想看怎么调研出来的 |
 | `docs/product/` | PRD(产品真相的根) | 想知道"为谁解决什么问题" |
-| `docs/briefs/` · `docs/handoff/` | 实施计划 · 跨机交接单 | 见 [`team/core/skills/oc-cross-machine.md`](team/core/skills/oc-cross-machine.md) |
+| `docs/handoff/` | 跨机交接单 | 见 [`team/core/skills/oc-cross-machine.md`](team/core/skills/oc-cross-machine.md) |
 
 **ADR 是 diff,设计文档是积分。** 推理现状从 `docs/design/` 出发,不从 ADR 堆出发——
-把几十篇 ADR 当 live 约束会锚定你去捍卫旧架构。入口:`docs/design/README.md`。
+把几十篇 ADR 当 live 约束会锚定你去捍卫旧架构。
+
+`docs/design/` 是一棵**七枝干的树**,按问题切、不按抽象名词切,读法是
+**[`README.md`](docs/design/README.md) → 认一根枝 → 读那一枝的 canon 篇 → 需要才下钻**;
+常驻成本 O(7) 而非 O(章节数)。不认识的词查 [`glossary.md`](docs/design/glossary.md)。
+
+| 枝干 | 回答什么 |
+|---|---|
+| `1-citizens/` | 有哪些一级公民,各自是什么、怎么活 |
+| `2-interfaces/` | 业务语义怎么编译成机器可调用面与 agent 身份 |
+| `3-surfaces/` | 人与 agent 怎么触达系统 |
+| `4-distribution/` | 这些面怎么装到各 agent 生态里 |
+| `5-storage/` | 真相住在哪、由谁保管、怎么恢复 |
+| `6-infra/` | 系统跑在什么之上 |
+| `7-selfcheck/` | 系统怎么知道自己没坏、谁来管它 |
+
+**写设计文档三条硬约束**(CI 守,`project/documents/ops/validate-adr.py`):
+① **只写终态** —— 不写决策史、不写某个部件什么时候被拿掉、不写日期与 ADR 编号;
+② **挂活代码锚点** —— 每篇 ≥3 个仓根相对 `path:line`,挂不住的章节没有地面真相,该删;
+③ **预算只降不升** —— 新增一篇必须合并或删除一篇。
+**不是现状的东西一律进 `docs/briefs/`。**
 
 ## 详情按需读(2026-08-11:退出 skill 机制,降为普通文档)
 
