@@ -1,6 +1,7 @@
 ---
 doc: design                       # 普通章节(体系索引 README.md 才用 design-index)
 title: "<章节标题> — 一句话说清这章讲系统的哪一面"
+adrs: []                          # 塑造本章的 ADR(4 位编号);被 accepted ADR 的 design_refs 指向时必回指
 last_reconciled: "YYYY-MM-DD"     # 本章上次与代码对齐的日期
 ---
 

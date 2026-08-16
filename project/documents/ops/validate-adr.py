@@ -108,6 +108,56 @@ def parse_frontmatter(text, yaml):
     except Exception as e:
         return None, f"frontmatter YAML 解析失败: {e}"
 
+def _repo_docs_root(design_dir):
+    """project/documents/ next to the repo that owns design_dir."""
+    root = os.path.dirname(os.path.dirname(os.path.normpath(os.path.abspath(design_dir)))) or "."
+    return os.path.join(root, "project", "documents")
+
+
+def _load_branches(design_dir):
+    """The seven design branches. Empty list when the declaration is absent, so a
+    project that has not adopted the tree still validates on the older rules."""
+    try:
+        import yaml as _y
+    except ImportError:
+        return []
+    for cand in (os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "design-branches.yaml"),
+                 os.path.join(_repo_docs_root(design_dir), "design-branches.yaml")):
+        if os.path.isfile(cand):
+            try:
+                return _y.safe_load(open(cand, encoding="utf-8"))["branches"]
+            except Exception:
+                return []
+    return []
+
+
+def _load_budget(design_dir):
+    """Chapter-count and line ceilings. Absent file = no ceiling."""
+    import json as _json
+    for cand in (os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "design-budget.json"),
+                 os.path.join(_repo_docs_root(design_dir), "design-budget.json")):
+        if os.path.isfile(cand):
+            try:
+                return _json.load(open(cand, encoding="utf-8"))
+            except Exception:
+                return None
+    return None
+
+
+def _glossary_terms(design_dir):
+    """Terms defined in docs/design/glossary.md, taken from its `### <term>` headings."""
+    gp = os.path.join(design_dir, "glossary.md")
+    if not os.path.isfile(gp):
+        return {}
+    out = {}
+    for ln in open(gp, encoding="utf-8").read().splitlines():
+        m = re.match(r"^###\s+(.+?)\s*$", ln)
+        if m:
+            term = m.group(1).strip().strip("`")
+            out[term] = re.sub(r"[^a-z0-9]+", "-", term.lower()).strip("-")
+    return out
+
+
 def main():
     yaml = _load_yaml()
     adr_dir = sys.argv[1] if len(sys.argv) > 1 else "docs/adr"
@@ -218,8 +268,9 @@ def main():
     def _design_adrs(stem):
         """Read `adrs` from docs/design/<stem>.md frontmatter, normalized to 4 digits;
     None when the file is absent."""
-        p = os.path.join(design_dir, f"{stem}.md")
-        if not os.path.isfile(p):
+        hits = glob.glob(os.path.join(design_dir, "**", f"{stem}.md"), recursive=True)
+        p = hits[0] if hits else None
+        if not p:
             return None
         dfm, derr = parse_frontmatter(open(p, encoding="utf-8").read(), yaml)
         if derr or not isinstance(dfm, dict):
@@ -242,6 +293,8 @@ def main():
     # the integral (current state), an ADR the diff; one standard governs both.
     canon_holders = {}   # domain -> [(file, status)]  canon claims, checked for uniqueness after the loop
     canon_refs = []      # [(file, domain)]  canon_ref claims, checked for existence after the loop
+    design_chapters = {}  # path -> frontmatter, for the tree/budget/glossary gates below
+    d_schema = None
     if os.path.isdir(design_dir):
         d_schema_path = find_design_schema()
         d_validator = None
@@ -253,8 +306,9 @@ def main():
                 d_validator = jsonschema.Draft202012Validator(d_schema)
             except ImportError:
                 pass  # fall through to the built-in doc/title required check below
-        for p in sorted(glob.glob(os.path.join(design_dir, "*.md"))):
-            if "template" in os.path.basename(p).lower():   # a chapter template is not a chapter
+        for p in sorted(glob.glob(os.path.join(design_dir, "**", "*.md"), recursive=True)):
+            if "template" in os.path.basename(p).lower() or os.path.basename(p).lower() == "readme.md" \
+                    or os.path.basename(p) == "glossary.md":   # a chapter template is not a chapter
                 continue
             dtext = open(p, encoding="utf-8").read()
             dfm, derr = parse_frontmatter(dtext, yaml)
@@ -263,6 +317,7 @@ def main():
                 continue
             if not isinstance(dfm, dict):
                 continue
+            design_chapters[p] = dfm
             if d_validator:
                 for e in sorted(d_validator.iter_errors(dfm), key=str):
                     errors.append(f"{p}: design schema: {e.message}")
@@ -271,6 +326,12 @@ def main():
                     errors.append(f"{p}: 缺/非法 doc(应 design | design-index)")
                 if not str(dfm.get("title", "")).strip():
                     errors.append(f"{p}: 缺必填字段 'title'")
+            # The schema is only enforced where jsonschema is installed, so the
+            # load-bearing enums are also checked natively — a gate that silently
+            # no-ops on a developer machine is not a gate.
+            if dfm.get("status") != "current":
+                errors.append(f"{p}: status='{dfm.get('status')}' —— docs/design/ 只放现状"
+                              f"(提案住 docs/briefs/,被取代的直接删,历史在 git)")
             # ── Lifecycle ───────────────────────────────────────────────────
             st = dfm.get("status")
             # directory × status: design/ allows only draft|current; done/superseded must retire
@@ -299,12 +360,13 @@ def main():
             # explicitly narrate something retired, deleted or formerly named —
             # historical narration is not an anchor.
             _repo = os.path.dirname(os.path.dirname(os.path.normpath(adr_dir))) or "."
+            _TOPDIRS = sorted(d for d in os.listdir(_repo)
+                              if os.path.isdir(os.path.join(_repo, d)) and not d.startswith("."))
             _ANCHOR_RE = re.compile(
                 r"(?:^|[\s(（`|,、:=])"
-                r"((?:team|brain-mcp|docs|infra|external|workflows|context|goal|project|task"
-                r"|idp-standards|e2e|founder-ambient)"
+                r"((?:" + "|".join(re.escape(d) for d in _TOPDIRS) + r")"
                 r"/[A-Za-z0-9_./-]+\.[a-z]{2,5})")
-            _SKIP_LINE = re.compile(r"已退役|已删|曾名|不存在|原 `|原名|→|~~|取代|NNNN")
+            _SKIP_LINE = re.compile(r"曾名|不存在|原 `|原名|→|~~|NNNN")
             _dead = []
             for ln in dtext.splitlines():
                 if _SKIP_LINE.search(ln):
@@ -320,16 +382,119 @@ def main():
                 warnings.append(f"{p}: {len(set(_dead))} 个路径锚点指向不存在的文件(锚点搬家/失效?):"
                                 f"{' · '.join(uniq)}{' …' if len(set(_dead)) > 6 else ''}"
                                 f"(现场核对后刷新;非阻塞,warn 起步)")
-    # canon uniqueness: exactly one status:current holder per domain
-    for domain, holders in canon_holders.items():
-        current = [f for f, s in holders if s == "current"]
-        if len(current) > 1:
-            errors.append(f"canon 域 '{domain}' 有 {len(current)} 篇 status:current 争夺 canonical:{current}"
-                          f"(ADR 0057:每域恰好一篇;其余降 canon_ref 附属)")
-    # canon_ref existence: the referenced domain must have a canonical holder
-    for f, domain in canon_refs:
-        if domain not in canon_holders:
-            errors.append(f"{f}: canon_ref='{domain}' 指向的域无任何 canonical(该域没有一篇持 canon:{domain})")
+            # G4 floor: a chapter that cannot hold three live anchors has no ground
+            # truth under it — that is the delete signal, not a formatting nit.
+            _live = {m.group(1).rstrip(".") for ln in dtext.splitlines()
+                     for m in _ANCHOR_RE.finditer(ln)
+                     if not any(ch in m.group(1) for ch in "<>{}*")
+                     and os.path.exists(os.path.join(_repo, m.group(1).rstrip(".")))}
+            if len(_live) < 3:
+                warnings.append(f"{p}: 只有 {len(_live)} 个活代码锚点(要求 ≥3 个仓根相对 path:line)"
+                                f"——挂不住锚点的章节没有地面真相")
+            # G9: only the end state. The same rule already governs code comments
+            # (code-comment-convention.md); design was the one artifact exempt, and
+            # it accumulated 281 ADR ids across 36 chapters plus dated migration
+            # notes, until a chapter had to warn readers that parts of its own body
+            # describe dead machinery.
+            _body = dtext[dtext.index("---", 3) + 3:] if dtext.startswith("---") else dtext
+            _hist = []
+            for _pat, _label in ((r"ADR[ \-]?\d{4}|\bADR-\d+", "ADR 编号"),
+                                 (r"\b20\d{2}-\d{2}-\d{2}\b", "日期戳"),
+                                 (r"已退役|已废弃|已删除|不再是|曾经是|此前是|原本是|遗留|legacy", "历史叙述")):
+                if re.search(_pat, _body):
+                    _hist.append(_label)
+            if _hist:
+                warnings.append(f"{p}: 正文含{' · '.join(_hist)}——设计文档只写终态"
+                                f"(决策史在 docs/adr/,变更史在 git blame;"
+                                f"同规则见 code-comment-convention.md)")
+    # ── The design tree ────────────────────────────────────────────────────
+    # docs/design/ is a tree of seven branches, each defined by a question rather
+    # than by an abstraction noun. Grouping comes from the directory a chapter
+    # lives in, so a chapter cannot claim membership somewhere it does not sit.
+    #
+    # The canon-uniqueness rule predates the tree and used to run against a free
+    # string, so every chapter filed its own filename as its domain: 45 domains
+    # of one member each, and "exactly one truth source per domain" passed by
+    # making the domain namespace infinite. Binding canon to the seven branch ids
+    # is what turns the existing rule into a real constraint.
+    _branches = _load_branches(design_dir)
+    _bid = {b["id"]: b for b in _branches}
+    _bdir = {b["dir"]: b for b in _branches}
+    if _branches:
+        _schema_enum = set((d_schema or {}).get("properties", {}).get("canon", {}).get("enum") or [])
+        if _schema_enum and _schema_enum != set(_bid):
+            errors.append(f"design-doc.schema.json 的 canon enum 与 design-branches.yaml 的枝干 id 不一致:"
+                          f"schema={sorted(_schema_enum)} vs 声明源={sorted(_bid)}")
+        # G1/G2: branch membership decided by location
+        by_branch = {}
+        for p2, dfm2 in design_chapters.items():
+            rel = os.path.relpath(p2, design_dir)
+            top = rel.split(os.sep)[0] if os.sep in rel else None
+            br = _bdir.get(top)
+            c, cref = dfm2.get("canon"), dfm2.get("canon_ref")
+            if br is None:
+                warnings.append(f"{p2}: 未归枝——章节必须住在七根枝干目录之一"
+                                f"({' · '.join(b['dir'] for b in _branches)});现状不由平铺文件描述")
+                continue
+            by_branch.setdefault(br["id"], []).append((p2, dfm2))
+            if c and c != br["id"]:
+                errors.append(f"{p2}: canon='{c}' 与所在枝干 '{br['id']}' 不符(canon 必须等于目录的枝干 id)")
+            if cref and cref != br["id"]:
+                errors.append(f"{p2}: canon_ref='{cref}' 指向别的枝干,但本篇住在 '{br['id']}'"
+                              f"(附属只能附属于自己所在的枝)")
+            if not c and not cref:
+                errors.append(f"{p2}: 枝内章节必须声明 canon 或 canon_ref='{br['id']}'")
+            if c and not _as_list(dfm2.get("acceptance_questions")):
+                errors.append(f"{p2}: canon 篇必须登记 5 条 acceptance_questions(G8 新人验收闸的输入)")
+        for bid, b in _bid.items():
+            holders = [f2 for f2, fm2 in by_branch.get(bid, []) if fm2.get("canon") == bid]
+            if len(holders) > 1:
+                errors.append(f"枝干 '{bid}' 有 {len(holders)} 篇争夺 canon:{holders}(每枝恰好一篇)")
+            elif not holders and by_branch.get(bid):
+                errors.append(f"枝干 '{bid}' 有章节但没有 canon 篇({b['dir']}/ 缺一篇持 canon:{bid})")
+    else:
+        for domain, holders in canon_holders.items():
+            current = [f for f, st2 in holders if st2 == "current"]
+            if len(current) > 1:
+                errors.append(f"canon 域 '{domain}' 有 {len(current)} 篇争夺 canonical:{current}")
+
+    # ── G5 budget ratchet ──────────────────────────────────────────────────
+    # docs/design went from nothing to 78 chapters in about ten weeks. A tree
+    # without a ceiling regrows into a flat pile; the ceiling only ever moves down.
+    _budget = _load_budget(design_dir)
+    if _budget and design_chapters:
+        _files = len(design_chapters)
+        _lines = sum(len(open(f2, encoding="utf-8").read().splitlines()) for f2 in design_chapters)
+        if _files > _budget["max_files"]:
+            errors.append(f"设计文档 {_files} 篇,超出预算 {_budget['max_files']} 篇"
+                          f"(新增一篇必须合并或删除一篇;上限只降不升)")
+        if _lines > _budget["max_lines"]:
+            errors.append(f"设计文档共 {_lines} 行,超出预算 {_budget['max_lines']} 行")
+        for f2 in sorted(design_chapters):
+            n2 = len(open(f2, encoding="utf-8").read().splitlines())
+            cap = _budget["max_lines_canon"] if design_chapters[f2].get("canon") else _budget["max_lines_attached"]
+            if n2 > cap:
+                (errors if _budget.get("strict_per_file") else warnings).append(
+                    f"{f2}: {n2} 行,超出单篇上限 {cap} 行"
+                    f"(单篇上限才是真正的读取成本;拆分或删减)")
+
+    # ── G6 glossary ────────────────────────────────────────────────────────
+    # The chapters assume their reader already knows 公民 / 手 / 座舱 / canon.
+    # A reader who does not cannot falsify anything in them, which is how a truth
+    # source drifts until a quarter of its anchors are dead and nobody notices.
+    # One definition site; every chapter that uses a term links to it once.
+    _terms = _glossary_terms(design_dir)
+    if _terms and design_chapters:
+        for f2 in sorted(design_chapters):
+            txt2 = open(f2, encoding="utf-8").read()
+            body2 = txt2[txt2.index("---", 3) + 3:] if txt2.startswith("---") else txt2
+            missing = [t for t, anchor in _terms.items()
+                       if t in body2 and f"glossary.md#{anchor}" not in body2]
+            if missing:
+                warnings.append(f"{f2}: 用了 {len(missing)} 个术语但没链到词表:"
+                                f"{' · '.join(sorted(missing)[:6])}"
+                                f"{' …' if len(missing) > 6 else ''}"
+                                f"(不懂 OC 的人读到这里就断了;首次出现应链 glossary.md#<anchor>)")
 
     # ── Product records (PRDs) — the root of product truth ──────────────────
     # Validated only when present (install does not pre-create empty directories).

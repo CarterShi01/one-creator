@@ -3,7 +3,7 @@
 
 Usage:  gen-adr-index.py [ADR_DIR]   (default: docs/adr)
 Two outputs (both committed; CI diffs the whole ADR dir to catch drift):
-  1) README.md decision-log table: id · title · status · date · deciders · supersede链.
+  1) README.md decision-log table: id, title, status, date, deciders, supersede chain.
   2) A top-of-body banner injected into every superseded/deprecated ADR, so a reader (human
      or agent) who reads the BODY — not just frontmatter — is stopped from using a dead ADR
      as a live principle. Idempotent: the banner lives between auto-markers and is re-derived
@@ -69,7 +69,7 @@ def main():
     rows = []
     for f in sorted(glob.glob(os.path.join(adr_dir, "*.md"))):
         b = os.path.basename(f).lower()
-        if b.startswith("readme") or "template" in b:   # 索引/模板不是 ADR
+        if b.startswith("readme") or "template" in b:   # indexes and templates are not ADRs
             continue
         m = FM_RE.match(open(f, encoding="utf-8").read())
         if not m:
@@ -79,15 +79,15 @@ def main():
     rows.sort(key=lambda r: r[0])
     base_by_id = {_z(fid): base for fid, fm, base, f in rows}
 
-    # 1) 注入/刷新死亡 ADR 的正文横幅(读者最先看见的拦截)
+    # 1) inject or refresh the body banner on dead ADRs — the first thing a reader sees
     banned = 0
     for fid, fm, base, f in rows:
         if inject_banner(f, fm, base_by_id):
             banned += 1
 
-    # 2) 写决策日志索引
+    # 2) write the decision-log index
     out = ["# 决策记录(ADR)索引", "",
-           "> ★自动生成★(`docs/adr/scripts/gen-adr-index.py`),勿手编。新决策从 `adr-template.md` 起。", "",
+           "> ★自动生成★(`project/documents/ops/gen-adr-index.py`),勿手编。新决策从 `adr-template.md` 起。", "",
            "| # | 决策 | 状态 | 日期 | Deciders | 演化 |",
            "|---|---|---|---|---|---|"]
     for fid, fm, base, f in rows:

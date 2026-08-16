@@ -39,6 +39,8 @@ cp "$DOCS_CORE/design-doc.schema.json"   "$ADR/design-doc.schema.json"   # 设�
 cp "$DOCS_CORE/research-doc.schema.json" "$ADR/research-doc.schema.json"  # 调研档 schema(docs/research/ present 时才校验)
 cp "$DOCS_CORE/product-doc.schema.json"  "$ADR/product-doc.schema.json"   # 产品记录(PRD)schema(docs/product/ present 时才校验,prd_ref 锚点)
 cp "$DOCS_CORE/ops-doc.schema.json"      "$ADR/ops-doc.schema.json"       # 顶层 runbook/reference schema(0057;曾漏拷)
+cp "$ROOT/project/documents/design-branches.yaml" "$ADR/design-branches.yaml"   # 设计树七枝干声明源(G1/G2 归属闸)
+cp "$ROOT/project/documents/design-budget.json"   "$ADR/design-budget.json"     # 设计文档预算棘轮(G5)
 cp "$WI_CORE/work-doc.schema.json"       "$ADR/work-doc.schema.json"      # 工作面 schema(ADR 0061;docs/work/ present 时才校验)
 OLD_CONTEXT_REGISTRY="context-""registry.yaml"
 rm -f "$ADR/$OLD_CONTEXT_REGISTRY" "$ADR/genres.yaml"                    # M6:旧 registry 文件退役,清掉安装残留

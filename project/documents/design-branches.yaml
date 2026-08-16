@@ -1,0 +1,57 @@
+# 设计文档的七根枝干 —— `docs/design/` 树结构的唯一声明源。
+#
+# 每根枝干由一个**问题**定义,不由一个抽象名词定义。抽象名词("plane"/"model"/"layer")
+# 让归属不可判定,一个事实可以合理地归进任意几篇,于是每次都新开一篇;问题让归属可判定。
+#
+# 判据:一个事实归哪一枝 = 它回答这七个问题里的哪一个。答两个 → 这个事实被切碎了,
+# 回去看代码归属,不要两边都写。
+#
+# 消费者:gen-design-index.py(生成嵌套索引)· validate-adr.py(G1/G2 归属闸)。
+# `design-doc.schema.json` 的 canon/canon_ref enum 必须与本表 id 逐字一致,
+# validate-adr.py 会核对这一条(JSON Schema 读不了 YAML,所以枚举有第二份副本,
+# 但不允许它自己漂)。
+
+schema_version: 1
+
+branches:
+  - id: citizens
+    dir: 1-citizens
+    name: 一级公民
+    question: 系统里有哪些一级公民,各自是什么、怎么活
+    modules: [domain, workitem, project, project-intent, goal, team, memory, notebook, desk]
+
+  - id: interfaces
+    dir: 2-interfaces
+    name: 接口编译
+    question: 业务语义怎么编译成机器可调用面与 Agent 身份
+    modules: [brain-mcp, agent-profile]
+
+  - id: surfaces
+    dir: 3-surfaces
+    name: 触达面
+    question: 人与 agent 怎么触达系统
+    modules: [cockpit, runner, distribution/entrypoints]
+
+  - id: distribution
+    dir: 4-distribution
+    name: 分发安装
+    question: 这些面怎么装到各个 Agent 生态里去
+    modules: [distribution, external]
+
+  - id: storage
+    dir: 5-storage
+    name: 存储托管
+    question: 真相住在哪、由谁保管、怎么恢复
+    modules: [storage]
+
+  - id: infra
+    dir: 6-infra
+    name: 基础设施
+    question: 系统跑在什么之上
+    modules: [infra, founder-ambient]
+
+  - id: selfcheck
+    dir: 7-selfcheck
+    name: 自省治理
+    question: 系统怎么知道自己没坏、谁来管它
+    modules: [e2e, tools]

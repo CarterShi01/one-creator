@@ -2,7 +2,7 @@
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "$id": "https://one-creator/adr/schema/design-doc.schema.json",
   "title": "One-Creator design-doc frontmatter",
-  "description": "设计文档(docs/design/)章节 frontmatter 标准:当前状态单一真相源(integral),与 ADR(diff)成对。ADR 喂设计文档、不生成它;设计文档人工精选、永远最新。机制见 ADR-0022/0023/0026/0057。",
+  "description": "设计文档(docs/design/)章节 frontmatter 标准:当前状态单一真相源(integral),与 ADR(diff)成对。章节住在七根枝干目录下,每根枝干恰好一篇 canon;枝干由问题定义,声明源 project/documents/design-branches.yaml。provenance 单向:ADR.design_refs → 章节,章节不回指 ADR。第一原则:一个完全不懂 OC 的人读 README + 任意一枝,应能说出这一枝解决什么问题、由哪些代码实现。",
   "type": "object",
   "additionalProperties": false,
   "required": [
@@ -24,13 +24,10 @@
       "minLength": 3
     },
     "status": {
-      "description": "生命周期(ADR 0057):draft=在写;current=现状真相;done=计划类已完成(应退役,design/ 出现即由 validator 报红→删或搬 research/);superseded=被取代(同上)。design-index 恒 current。required(P3 已 flip,2026-07-03)。",
+      "description": "生命周期:current=现状真相(design/ 里唯一合法值);draft/done/superseded 一律不得滞留 —— 不是现状的东西住 docs/briefs/,被取代的东西直接删(历史在 git)。",
       "type": "string",
       "enum": [
-        "draft",
-        "current",
-        "done",
-        "superseded"
+        "current"
       ]
     },
     "summary": {
@@ -38,27 +35,45 @@
       "type": "string"
     },
     "canon": {
-      "description": "本篇是该抽象域的 canonical(单一真相源);每个 domain-slug 恰好一篇 status:current 持有(ADR 0057 唯一性不变式)。域内其余文档用 canon_ref 指向本篇。",
+      "description": "本篇是该枝干的 canonical(单一真相源),每根枝干恰好一篇 status:current 持有,且值必须等于所在目录的枝干 id。枝内其余文档用 canon_ref 指向本枝。",
       "type": "string",
-      "pattern": "^[a-z0-9-]+$"
+      "enum": [
+        "citizens",
+        "interfaces",
+        "surfaces",
+        "distribution",
+        "storage",
+        "infra",
+        "selfcheck"
+      ]
     },
     "canon_ref": {
-      "description": "本篇附属于某 canonical(填其 domain-slug = 那篇的 canon 值)。持 canon_ref 者不得同时自持 canon。",
+      "description": "本篇附属于某枝干的 canonical(填枝干 id,必须等于本篇所在目录的枝干)。持 canon_ref 者不得同时自持 canon。",
       "type": "string",
-      "pattern": "^[a-z0-9-]+$"
-    },
-    "adrs": {
-      "description": "塑造本章的 ADR(4 位编号,图的边)。CI:每个 id 必是真 ADR;accepted 且 design_refs 指向本章的 ADR 应出现在此(半链=warning,ADR 0049 form-only)。",
-      "type": "array",
-      "items": {
-        "type": "string",
-        "pattern": "^[0-9]{4}$"
-      }
+      "enum": [
+        "citizens",
+        "interfaces",
+        "surfaces",
+        "distribution",
+        "storage",
+        "infra",
+        "selfcheck"
+      ]
     },
     "last_reconciled": {
       "description": "本章上次与代码对齐的日期(漂移防线;旧结论过时就地更新并标新日期——漂移的设计文档比没有更糟)。",
       "type": "string",
       "format": "date"
+    },
+    "acceptance_questions": {
+      "description": "新人验收闸(G8)的输入:5 个关于本枝的问题,一个零上下文 agent 只读 README + 本枝正文应当全部答得出。canon 篇必填。问题与章节同文件同 commit,所以不会与内容脱节。",
+      "type": "array",
+      "minItems": 5,
+      "maxItems": 5,
+      "items": {
+        "type": "string",
+        "minLength": 8
+      }
     }
   }
 }

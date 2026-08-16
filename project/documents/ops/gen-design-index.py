@@ -23,8 +23,6 @@ FM_RE = re.compile(r"^---\n(.*?)\n---\n", re.DOTALL)
 START = "<!-- DOC-INDEX:START (auto, gen-design-index.py) -->"
 END = "<!-- DOC-INDEX:END -->"
 BLOCK_RE = re.compile(re.escape(START) + r".*?" + re.escape(END), re.DOTALL)
-STATUS_TAG = {"draft": "🟡draft", "current": "", "done": "⚠️done(应退役)",
-              "superseded": "↩️superseded(应退役)"}
 
 
 def _fm(path):
@@ -37,43 +35,66 @@ def _fm(path):
         return {}
 
 
-def _row(base, fm, indent=False):
-    title = fm.get("summary") or fm.get("title") or base
-    st = STATUS_TAG.get(fm.get("status"), "")
+def _load_branches():
+    """The seven branches, declared once in project/documents/design-branches.yaml."""
+    here = os.path.dirname(os.path.abspath(__file__))
+    for cand in (os.path.join(here, "..", "design-branches.yaml"),
+                 os.path.join(here, "..", "..", "project", "documents", "design-branches.yaml")):
+        if os.path.isfile(cand):
+            return yaml.safe_load(open(cand, encoding="utf-8"))["branches"]
+    sys.exit("ERROR: 找不到 design-branches.yaml(枝干声明源)")
+
+
+def _row(rel, fm, indent=False):
+    title = fm.get("summary") or fm.get("title") or rel
     pad = "&nbsp;&nbsp;↳ " if indent else ""
-    return f"| {pad}[`{base}`]({base}) | {title}{(' — ' + st) if st else ''} |"
+    return f"| {pad}[`{rel}`]({rel}) | {title} |"
 
 
 def gen_design(design_dir):
-    files = {}
-    for p in sorted(glob.glob(os.path.join(design_dir, "*.md"))):
-        b = os.path.basename(p)
-        if b.lower() == "readme.md" or "template" in b.lower():
+    """Project the tree: one section per branch, canon first, attachments indented.
+
+    Grouping comes from the directory a chapter lives in, not from a field it
+    declares about itself — a chapter cannot claim to belong somewhere it is not.
+    """
+    branches = _load_branches()
+    lines, n = [], 0
+    for br in branches:
+        bdir = os.path.join(design_dir, br["dir"])
+        chapters = {}
+        for p in sorted(glob.glob(os.path.join(bdir, "*.md"))):
+            b = os.path.basename(p)
+            if b.lower() == "readme.md" or "template" in b.lower():
+                continue
+            chapters[b] = _fm(p)
+        lines.append(f"### {br['dir']}/ — {br['question']}")
+        lines.append("")
+        if not chapters:
+            lines += ["> 待建。", ""]
             continue
-        files[b] = _fm(p)
-    # grouping: a canonical holder is the main row with its canon_ref attachments
-    # indented beneath; docs with no canon affiliation are listed on their own
-    canon_by_domain = {fm["canon"]: b for b, fm in files.items() if fm.get("canon")}
-    attendants = {}   # domain -> [base]
-    unfiled = []
-    for b, fm in files.items():
-        if fm.get("canon"):
-            continue
-        dom = fm.get("canon_ref")
-        if dom and dom in canon_by_domain:
-            attendants.setdefault(dom, []).append(b)
-        else:
-            unfiled.append(b)
-    lines = ["| 文件 | 摘要 |", "|---|---|"]
-    for dom in sorted(canon_by_domain):
-        cb = canon_by_domain[dom]
-        lines.append(_row(cb, files[cb]))                      # canonical main row
-        for att in sorted(attendants.get(dom, [])):
-            lines.append(_row(att, files[att], indent=True))   # indented attachment
-    for b in sorted(unfiled):
-        lines.append(_row(b, files[b]))
-    n = len(files)
-    return "\n".join(lines), n
+        lines += ["| 文件 | 摘要 |", "|---|---|"]
+        canon = [b for b, fm in chapters.items() if fm.get("canon")]
+        rest = sorted(b for b in chapters if b not in canon)
+        for b in sorted(canon):
+            lines.append(_row(f"{br['dir']}/{b}", chapters[b]))
+        for b in rest:
+            lines.append(_row(f"{br['dir']}/{b}", chapters[b], indent=True))
+        lines.append("")
+        n += len(chapters)
+    # chapters still sitting flat in the root have not been filed into a branch yet
+    loose = [os.path.basename(p) for p in sorted(glob.glob(os.path.join(design_dir, "*.md")))
+             if os.path.basename(p).lower() != "readme.md"
+             and "template" not in os.path.basename(p).lower()
+             and os.path.basename(p) != "glossary.md"]
+    if loose:
+        lines += [f"### 未归枝({len(loose)} 篇,待消化)", "",
+                  "> 这些章节还没有进入任何一根枝干。它们不是现状的一部分,只是尚未重写完。", "",
+                  "| 文件 | 摘要 |", "|---|---|"]
+        for b in loose:
+            lines.append(_row(b, _fm(os.path.join(design_dir, b))))
+        lines.append("")
+        n += len(loose)
+    return "\n".join(lines).rstrip(), n
 
 
 def gen_ops(docs_dir):
@@ -129,7 +150,7 @@ def main():
         block, n = gen_design(design_dir)
         _splice(os.path.join(design_dir, "README.md"), block,
                 "## 章节(chapters,自动生成)")
-        print(f"✓ 写出 {os.path.join(design_dir,'README.md')} 章节表({n} 篇设计文档,按 canon 域分组)")
+        print(f"✓ 写出 {os.path.join(design_dir,'README.md')} 章节表({n} 篇,按枝干分组)")
 
 
 if __name__ == "__main__":
