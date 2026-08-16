@@ -1,6 +1,6 @@
 # infra/core/expectations.yaml — 关于系统的断言(不是系统里的东西)
 #
-# 设计见 docs/design/infra-ontology.md §四。一句话:
+# 设计见 docs/design/6-infra/infra.md §四。一句话:
 #   **`doctor` 曾是节点上的一个字段,于是一个节点只能有一条检查。**
 #   独立之后:一个节点挂 0..n 条断言;"没人看着"的表达是**没有断言**,
 #   而不是写一条 `doctor: {check: declared}` 的 null-object。

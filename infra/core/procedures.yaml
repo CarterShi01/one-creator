@@ -1,6 +1,6 @@
 # infra/core/procedures.yaml — 一类事的标准路径(写终态,不写步骤)
 #
-# 设计见 docs/design/infra-ontology.md §五。两句话:
+# 设计见 docs/design/6-infra/infra.md §五。两句话:
 #
 #   `produces`   跑完之后图上**该有什么** ⇒ `produces − 现状` = 你还差什么
 #   `exemplars`  这条路径的**已完成实例** ⇒ agent 直接展开它们的当前子图当模板

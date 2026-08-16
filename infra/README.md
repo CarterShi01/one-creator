@@ -1,7 +1,7 @@
 # infra/ — 系统拓扑(build · compose · deploy · operate)
 
-> 🧭 架构/现状见 [`docs/design/system-topology.md`](../docs/design/system-topology.md)。**本文只讲怎么用。**
-<!-- design-ref: system-topology -->
+> 🧭 架构/现状见 [`docs/design/6-infra/infra.md`](../docs/design/6-infra/infra.md)。**本文只讲怎么用。**
+<!-- design-ref: infra -->
 
 标准对象声明在 [`core/`](core/README.md):Machine 是计算节点,Hand 是某 Engine 在某 Machine 上的
 具体执行席位,Component 是 mechanism/hardware/account。逻辑 Agent 身份仍归 Team/A2A。
@@ -12,7 +12,7 @@
 `hermes -p infra-manager chat`。profile 读取/修改声明并调用确定性工具;`infra-ops/` 只作工具层与 break-glass。
 
 > ★下方全景自动生成★(`infra/infra-ops/gen-system-view.py`,勿手编)= `infra/api.py` 统一资源投影。
-> 模型见 [`../docs/design/system-topology.md`](../docs/design/system-topology.md);体检 `infra/infra-ops/doctor.py`。
+> 模型见 [`../docs/design/6-infra/infra.md`](../docs/design/6-infra/infra.md);体检 `infra/infra-ops/doctor.py`。
 
 <!-- SYSTEM-VIEW:START (auto, gen-system-view.py) -->
 ### L0 宿主

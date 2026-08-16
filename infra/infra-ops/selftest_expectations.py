@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """Behavioural gate over assertions as their own type. See
-docs/design/infra-ontology.md §4.
+docs/design/6-infra/infra.md §4.
 
     python3 infra/infra-ops/selftest_expectations.py
 

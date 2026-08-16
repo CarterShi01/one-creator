@@ -12,7 +12,7 @@ last_reconciled: "2026-07-31"
 
 > 🔒 **先读判据,再执行本文任何一步:** 每个面按 [ADR-0082](adr/0082-reach-tiering-open-controlled-uncontrolled-surfaces.md)
 > 的**穿透分级**判档(公网自治 / 私域可控 / 私域不可控),通道随档位定,现状表见
-> [`docs/design/system-topology.md` §7](design/system-topology.md)。
+> [`docs/design/6-infra/infra.md` §7](design/system-topology.md)。
 > **私域不可控面(写入即时无中介地成为 agent 指令)恒不开公网**;私域可控面上公网须满足
 > ADR-0082 §5 的五条硬条件。只设一个应用密码就反代出去,在本仓已是**明令禁止**的姿势。
 

@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """Behavioural gate over the Infra relation projection. See
-docs/design/infra-ontology.md §3.
+docs/design/6-infra/infra.md §3.
 
     python3 infra/infra-ops/selftest_edges.py
 

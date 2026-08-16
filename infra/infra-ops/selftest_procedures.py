@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Behavioural gate over procedures. See docs/design/infra-ontology.md §5.
+"""Behavioural gate over procedures. See docs/design/6-infra/infra.md §5.
 
     python3 infra/infra-ops/selftest_procedures.py
 

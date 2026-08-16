@@ -5,7 +5,7 @@ status: accepted
 date: 2026-07-03
 decision: "把 OC 异构运行拓扑的管理套进已验证两次的『声明→生成→校验』模式(team/docs 用过):①建一级目录 infra/(形态=让系统跑起来:build/compose/deploy/ops),是并桶不是加桶——同时解散根上的 scripts/(杂物抽屉,违 team 自立的『永不再有 scripts 筐』公理)、并入 docker/(→infra/build)、deploy/(→infra/deploy)、hermes-patches/(→infra/build/patches)、副 compose derper/happy(→infra/compose),删 .bak;②infra/system.yaml=五层组件清单(L0宿主/L1常驻栈/L2容器内动态/L3跨机节点/L4数据),每组件一条声明(layer/area/declared_in 指针/critical/doctor/recovery),联邦引用不吞并各层原生管理机制(compose/s6/crontab 照旧);③infra/ops/doctor.sh=对照清单查现实、漂移即红+lark 告警(Phase 0 调度器停 9 天=doctor 首日一行红),gen-system-view.py 生成系统全景一页;④scripts/oc(宿主透传聊天)并入 ADR 0055 的 oc 客户端当 chat 动词,消除两个同名 oc;⑤裸机恢复=清单投影(L0→L4 逐层,doctor 全绿=验收);⑥防复活:旧路径入 check_doc_drift deny。根一级目录 11→9;根留 docker-compose.yml(标准发现位,瘦成 include 入口)。新 canon 域 system-topology。"
 why: "OC 是异构胶水,同一系统混五种生命周期不同、期望态存五处的层级——但大部分层已有原生期望态声明(compose/cron jobs.json/gateway_state/tailnet ACL),缺的只是①跨层总清单②对照清单查现实的医生。2026-07-03 Phase 0 实证代价:gateway-default 停摆 9 天(备份/reflect/自进化全静默断供)无人知晓,正因无 doctor 对照 in-container 期望态。根目录同时积着 as-code 化最差的一块:scripts/=按『是脚本』攒的杂物抽屉(轴错——OC 桶轴是形态非文件类型),里面混着 infra ops 动词/notebook glue/lark glue/产品前门四种身份;docker/deploy/hermes-patches 各占一级目录却只 1-3 文件;两个同名 oc;一个 .bak 提交进 git。收拢是并桶(11→9)不是加桶。此模式(声明→生成→校验)在 team(roster→gen→validate_roster)和 docs(frontmatter→gen 索引→validate-adr,ADR 0057)已赢两次,infra 是最后一块未 as-code 化的地方,第三次用零学习成本。"
-design_refs: ["system-topology"]
+design_refs: ["infra"]
 deciders: [founder, architect]
 consulted: [dev, devops]
 informed: [pm, qa]
@@ -67,7 +67,7 @@ external 各功能区 compose **原地不动、自持网络**;各层保留原生
   (加组件时一行声明,与 roster/frontmatter 同性质)。不留 shim(初级阶段拍板)。
 - **不做**:kanban.db 备份(创始人 2026-07-03 定夺:留 TODO 台账,doctor 里声明其"无备份"状态即可);
   root `docker-compose.yml` 不搬(标准发现位,prefer-standard-names)。
-- 改的设计章节:`docs/design/system-topology.md`(canon: system-topology,新域);实施波次在其 §落地。
+- 改的设计章节:`docs/design/6-infra/infra.md`(canon: system-topology,新域);实施波次在其 §落地。
 
 ## Verification
 

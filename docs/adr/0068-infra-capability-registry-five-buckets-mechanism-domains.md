@@ -23,7 +23,7 @@ why: "ADR 0065 把 cockpit 顶层重组成四频道,其中『基础设施』频�
 `gen-system-view.py`,是因为拓扑读面(给 doctor/裸机恢复用)和产能读面(给 cockpit 一瞥用)的消费者、
 更新频率、展示形态都不同,硬塞进同一个生成器会让两条关注点纠缠,复用 `doctor.run_check` 而非拷贝
 检查逻辑,避免以后两处检查分叉。"
-design_refs: ["system-topology"]
+design_refs: ["infra"]
 deciders: [founder, architect]
 project: "one-creator"
 tags: [architecture, infra, capability-registry, cockpit, system-topology, glue-only]
@@ -87,7 +87,7 @@ kanban: ""
   判断,不是契约明文点名,后续如果发现分类别扭可以再调(additive,不破坏性)。
 - **后续动作**:创始人补全 4 条 TODO 占位条目的真实数据(北京公网机 runbook、TicNote 在手状态、lark 凭证
   有效期、model provider 额度清单);cockpit 侧接 `infra_view.py` 的 dumper 适配器不在本 ADR 范围
-  (归 oc-cockpit 线)。改的设计章节:`docs/design/system-topology.md` §6(新增,产能视角段落)。
+  (归 oc-cockpit 线)。改的设计章节:`docs/design/6-infra/infra.md` §6(新增,产能视角段落)。
 
 ## Verification
 

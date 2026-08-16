@@ -454,7 +454,7 @@ root 派给 team-builder,带 source_role + digest"。解耦后 `workflow.py` 与
 - **归属**:创始人 + architect
 - **堵点/why**:ADR 0082 按「写入内容可控性」判档。notebook 的笔记正文**无中介**地被大脑/手直接读取(= 向 agent 注入指令),且 Space Lua = 代码执行 → 当前落**私域不可控面**;studio 是大脑完全控制台,同档。`docs/remote-access.md` 现行程序给的是「应用密码 + IP 白名单/mTLS」的**补偿控制**。需核实 `notebook.enjoyapier.cloud` 当前是否仍启用,再决定:退回 tailnet-only、还是补齐前置(关 Lua / 只读暴露 + `approvals.mode: manual`)后降到可控面。
 - **下一步**:①在核心机核 `nginx -T` 实际启用的 site 清单 ②按判据逐面记档 ③不满足即下线站点(保留 conf 可回滚)。
-- **引用**:[ADR 0082](adr/0082-reach-tiering-open-controlled-uncontrolled-surfaces.md) · [`docs/design/system-topology.md`](design/system-topology.md) §7 · [`docs/remote-access.md`](remote-access.md)
+- **引用**:[ADR 0082](adr/0082-reach-tiering-open-controlled-uncontrolled-surfaces.md) · [`docs/design/6-infra/infra.md`](design/system-topology.md) §7 · [`docs/remote-access.md`](remote-access.md)
 
 ### Hermes cron 的 job payload 锁成模板闭集(ADR 0082 前置)
 - **状态**:🟡 业务自动化链已收口；通用 cron CRUD 自由 prompt 仍待封闭

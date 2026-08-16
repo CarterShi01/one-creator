@@ -16,7 +16,7 @@ audiences: [founder, partner]
 exposure: public
 source_refs:
   - infra/README.md
-  - docs/design/system-topology.md
+  - docs/design/6-infra/infra.md
 deployment_evidence:
   - infra/infra-ops/validate.py
 relations:

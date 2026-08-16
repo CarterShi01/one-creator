@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Behavioural gate over infra's agent surface. See docs/design/infra-ontology.md §6.
+"""Behavioural gate over infra's agent surface. See docs/design/6-infra/infra.md §6.
 
     python3 infra/infra-ops/selftest_infra_query.py
 

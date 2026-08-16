@@ -228,7 +228,7 @@ brain-mcp/offline/housekeeping/housekeeping_tick.py + hermes-home/cron/jobs.json
 
 ## 6. 背景(要不要读随你)
 
-- 设计:[`docs/design/infra-ontology.md`](../../design/infra-ontology.md) —— 目标状态,
+- 设计:[`docs/design/6-infra/infra.md`](../../design/infra-ontology.md) —— 目标状态,
   含**被否决的中途方案**(切九类实体 / 建 `edges.yaml`,都废了,§8 记着为什么)
 - 决策:[ADR-0114](../../adr/0114-reflection-mode-per-domain.md) —— 反射模式按域选
 - 调研:[`docs/research/palantir-ontology-and-oc-citizen-model.md`](../../research/palantir-ontology-and-oc-citizen-model.md)

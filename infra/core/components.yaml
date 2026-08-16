@@ -327,7 +327,7 @@ components:
   # 所以探针只能是 `declared`:写 `container:` 会让没开该 profile 的机器天天红(假红)。
   # 它们进本清单的理由是入选判据的后半句:**换机必重建**(镜像 + .env + profile 都要重配)。
   # 这一类「已声明、按需启用」今天在模型里没有位置,只能借 `declared` 表达 —— 缺口见
-  # `docs/design/infra-ontology.md` 的 Slot/Implementation/Instance 三段。
+  # `docs/design/6-infra/infra.md` 的 Slot/Implementation/Instance 三段。
   - name: hermes-studio
     layer: compose
     area: agent-provider

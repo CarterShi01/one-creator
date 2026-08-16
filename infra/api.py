@@ -248,7 +248,7 @@ def resources(core_dir=None, team_hands_path=None):
 
 
 # ══════════════════════════════════════════════════════════════════════════════
-# Assertions — see docs/design/infra-ontology.md §4
+# Assertions — see docs/design/6-infra/infra.md §4
 # ══════════════════════════════════════════════════════════════════════════════
 
 def parse_probe(check, timeout_s=None):
@@ -325,7 +325,7 @@ def expectations_by_target(core_dir=None):
 
 
 # ══════════════════════════════════════════════════════════════════════════════
-# Procedures — see docs/design/infra-ontology.md §5
+# Procedures — see docs/design/6-infra/infra.md §5
 # ══════════════════════════════════════════════════════════════════════════════
 
 def procedures(core_dir=None):
@@ -408,7 +408,7 @@ def procedure_diff(name, subject, core_dir=None, catalog_path=None):
 
 
 # ══════════════════════════════════════════════════════════════════════════════
-# Relation projection — see docs/design/infra-ontology.md §3
+# Relation projection — see docs/design/6-infra/infra.md §3
 # ══════════════════════════════════════════════════════════════════════════════
 
 def _edge(src, rel, dst, via):

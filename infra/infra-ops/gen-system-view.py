@@ -56,7 +56,7 @@ def main():
     readme = os.path.join(INFRA, "README.md")
     header = ("# infra/ — 系统拓扑(build · compose · deploy · operate)\n\n"
               "> ★全景自动生成★(`infra/infra-ops/gen-system-view.py`,勿手编)= `infra/core/` 投影。\n"
-              "> 模型见 [`../docs/design/system-topology.md`](../docs/design/system-topology.md);体检 `infra/infra-ops/doctor.py`。\n")
+              "> 模型见 [`../docs/design/6-infra/infra.md`](../docs/design/6-infra/infra.md);体检 `infra/infra-ops/doctor.py`。\n")
     if os.path.isfile(readme):
         text = open(readme, encoding="utf-8").read()
         new = BLOCK_RE.sub(lambda _: wrapped, text) if BLOCK_RE.search(text) \

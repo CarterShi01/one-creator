@@ -790,7 +790,7 @@ INFRA_KEYS = ("name", "ref", "title", "description", "category", "domain", "laye
               "platform", "engine", "machine_ref", "status", "modes", "declared_in",
               "recover_how", "presence", "health", "health_detail", "critical",
               "freshness_hours",
-              # 关系派生的两格(2026-08-11,`docs/design/infra-ontology.md` §三/§四)
+              # 关系派生的两格(2026-08-11,`docs/design/6-infra/infra.md` §三/§四)
               "expectations", "impacted_capabilities")
 
 
