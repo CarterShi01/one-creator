@@ -1,12 +1,8 @@
----
-doc: reference
-title: "Team 手层 — hand + config(逐域已验证的最佳实践套件,带出处)"
-status: current
-summary: "hand + config(逐域已验证的最佳实践套件,带出处)"
-last_reconciled: "2026-07-03"
----
+> ⚠️ **历史调研档（去锚定、无权威）。** 旧 Team installer 的 hand/config 调研；系统现状以 `docs/design/` 为准。
 
-> 📌 **活参考(非现状权威)。** 仍在用的菜单 / 仍成立的机制参考;系统**现状**以 [`design/`](design/) 为准,历史调研在 [`research/`](research/)。
+> ⚠️ **已退役参考。** 插件候选调研仍可查阅，但本文的 Team profile 路径与安装动作已经失效。
+> 当前 Hand 能力由 Agent Profile 编译为 release，再由 Distribution 的 target adapter 安装；参见
+> [`agent-interface-release-lifecycle.md`](../design/agent-interface-release-lifecycle.md)。
 
 # Team 手层 — hand + config(逐域已验证的最佳实践套件,带出处)
 

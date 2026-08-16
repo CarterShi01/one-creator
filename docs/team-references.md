@@ -12,7 +12,7 @@ last_reconciled: "2026-07-03"
 
 > 为"超级个体一人公司"团队打造收集的**可抄花名册 / 可学参考架构 / 方法论 skill 层**,带社区信号(stars / 维护 / 作者权威 / license)。
 > ⚠️ star 为调研当天近似值(GitHub API 限流回退);**相对排序 + 维护状态 + license + 作者**才是可靠信号。
-> 配套:[`hermes-team-research.md`](hermes-team-research.md)(Hermes findings)· [`hermes-team-playbook.md`](hermes-team-playbook.md)(落地)· [`role-capability-and-decision-records.md`](role-capability-and-decision-records.md)(决策)。
+> 配套:[`hermes-team-research.md`](research/hermes-team-research.md)(Hermes findings)· [`hermes-team-playbook.md`](hermes-team-playbook.md)(落地)· [`role-capability-and-decision-records.md`](research/role-capability-and-decision-records.md)(历史决策)。
 
 ## 0. 先读:doctrine(Anthropic 官方,权威)
 - **Building Effective Agents** — 模式目录(chaining/routing/parallel/**orchestrator-workers**/evaluator)+ 核心论点:**先简单,确有必要再上多 agent**。https://www.anthropic.com/research/building-effective-agents

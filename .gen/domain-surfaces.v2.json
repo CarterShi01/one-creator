@@ -3,7 +3,7 @@
     "max_reader": 2,
     "min_reader": 2
   },
-  "content_digest": "sha256:5fb53e04b708bd59e35747bd8b31c96cf750f5cbfca6abc159a177400a09ea43",
+  "content_digest": "sha256:4be1a41c77856052780640dd0e57e182eb9023205cfb53fca6c14dcf523a7999",
   "domains": [
     {
       "objects": [
@@ -4300,7 +4300,7 @@
           "visibility": "scoped"
         }
       ],
-      "source_digest": "sha256:0ef14a79656f86680c6a3a2714afb63ca5285a5dc967b7c71439919263f72a1f",
+      "source_digest": "sha256:ebff1bf44c33ef4ba978a3862cf6f8b7c67e91ebf96ce4c61c0fead48615b37b",
       "summary": "Agent 身份、角色路由、能力绑定与 team-owned 内容件的声明域。",
       "title": "Team",
       "truth": {

@@ -163,7 +163,7 @@ def main():
         check("Cockpit Action compiles authorized WorkItem through the shared boundary", action_workitem["context"]["subject_ref"] == workitem_ref and {source["id"] for source in required_sources} == {"workitem", "work-unit"}, action_workitem)
         check("WorkItem Action envelope remains transport-safe", envelope_is_transport_safe(action_workitem), action_workitem)
 
-        command_root = os.path.join(REPO, "team", "core", "commands")
+        command_root = os.path.join(REPO, "distribution", "entrypoints", "specs")
         commands = {name: open(os.path.join(command_root, name + ".md"), encoding="utf-8").read()
                 for name in ("work", "project", "ocgoal")}
         check("Three command fixtures consume SessionEnvelope",

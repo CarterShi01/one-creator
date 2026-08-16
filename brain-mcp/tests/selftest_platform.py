@@ -48,12 +48,19 @@ for path in target_files:
     document = yaml.safe_load(path.read_text(encoding="utf-8")) or {}
     target = document.get("target")
     declared[str(target)] = document
-    features = document.get("features") or {}
+    capabilities = document.get("capabilities") or {}
+    required_capabilities = {
+        "profile_discovery", "profile_body_load", "skill_body_load",
+        "entrypoint_discovery", "entrypoint_body_load", "mcp_registration",
+        "mcp_operation_filter", "mcp_schema_defer", "session_refresh",
+        "lifecycle_bindings", "human_status", "usage_receipt",
+    }
     check(f"{target}: target descriptor is complete",
-          document.get("schema") == "oc.target/1"
+          document.get("schema") == "oc.target/2"
           and bool(document.get("hand"))
-          and all(features.get(key) in {"native", "emulated", "unsupported"}
-                  for key in ("profiles", "skills", "mcp", "commands", "hooks")))
+          and set(capabilities) == required_capabilities
+          and all(value in {"native", "emulated", "unsupported"}
+                  for value in capabilities.values()))
 
 check("exactly the supported Hand targets are declared",
       set(declared) == {"claude-code", "codex", "hermes"}, str(sorted(declared)))

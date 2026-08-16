@@ -10,7 +10,9 @@ last_reconciled: "2026-07-03"
 
 # 角色团队落地手册 — 把 role-team 调研变成可跑的团队
 
-> ⚠️ **机制已升级(2026-06-08)**:`scripts/setup-role-team.sh` + `scripts/role-team/{roles.tsv,souls/}` **已退役**,被一级目录 **`team/`(team-as-code)** 取代,花名册也换成 oh-my-hermes 基线(7 角色)。**落地怎么做以 [`team/README.md`](../team/README.md) + [`team/build.sh`](../team/build.sh) 为准**;替换决策见 [`role-capability-and-decision-records.md §7`](role-capability-and-decision-records.md)。
+> ⚠️ **机制已再次升级。** 本文保留早期 role-team 调研，旧 setup/build 路径不得执行；当时的替换决策见
+> [`role-capability-and-decision-records.md §7`](research/role-capability-and-decision-records.md)。现行 Team 所有权以
+> [`design/team-layout.md`](design/team-layout.md) 为准，安装由 Agent Profile + Distribution release 完成。
 > 本文下方的**正交三轴原则**和**build-vs-buy 角色分类**仍然有效(设计依据),但**资产路径与命令以 `team/` 为准**。
 
 > 配套调研:[`docs/research/role-team.md`](research/role-team.md)(为什么这么设计、铁律、出处)·

@@ -4,7 +4,7 @@
 
 > 多轮 deep-research(每条带源)的合成:① 可抄的开源 profile/skill/tool 生态;② 已有的可照搬团队配置;③ 脑/手分配与多异构手编排;④ 真实从业者方案。
 > 维护:这是**findings 层**(结论 + 源);"怎么用/落地配方"见配套 `hermes-team-playbook.md`(深爬项目后产出)。
-> 配套心智模型:[`orthogonal-layers-and-orchestration.md`](../orthogonal-layers-and-orchestration.md) · [`nesting-subagent-vs-profile.md`](../nesting-subagent-vs-profile.md) · [`role-capability-and-decision-records.md`](../role-capability-and-decision-records.md)。
+> 配套心智模型:[`orthogonal-layers-and-orchestration.md`](../orthogonal-layers-and-orchestration.md) · [`nesting-subagent-vs-profile.md`](../nesting-subagent-vs-profile.md) · [`role-capability-and-decision-records.md`](role-capability-and-decision-records.md)。
 
 ---
 

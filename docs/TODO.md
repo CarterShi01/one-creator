@@ -195,8 +195,8 @@ root 派给 team-builder,带 source_role + digest"。解耦后 `workflow.py` 与
   与真实物化根可能不是同一个，或报告生成于物化之前；不能再把该 skip 解释成“声明在、现实没有”。
 - **下一步**:在核心机以 E2E 实际 actor HOME 重跑 CC05 → 报告应 pass；若仍 skip，输出其解析到的
   `OC_CC_HOME`/HOME 与 hook 根（只报路径，不读凭证），修测试环境定位。
-- **引用**:`e2e/cases/cc-collab.sh::tc_CC05` · `team/materialize/compile/cc/apply.sh` ·
-  `team/core/catalog.yaml`
+- **引用**:`e2e/cases/cc-collab.sh::tc_CC05` · `distribution/tests/selftest_native_install.py` ·
+  `distribution/apply/package_applier.py` · `team/core/catalog.yaml`
 
 ## board-view 已修复，但完整守卫仍未进 CI
 
@@ -321,7 +321,7 @@ root 派给 team-builder,带 source_role + digest"。解耦后 `workflow.py` 与
     `OTEL_RESOURCE_ATTRIBUTES` 会不会挂到 metrics 上。当前 `otel_ingest.py:101` 只收 `/v1/logs`,
     且全仓**没有任何地方设过 `OTEL_METRICS_EXPORTER`** —— metrics 管道两头都没接。
   - 之后约六处窄改动:`hands.yaml` 加 metrics 导出 + 注入 project 属性 → `otel_ingest` 加 `/v1/metrics` 分支
-    与 token fold → `team/materialize/state/oc_usage.py:72 record()` 加 project/token 字段 →
+    与 token fold → `team/usage.py::record()` 加 project/token 字段 →
     投影发 `cost.by_project`/`cost.unattributed` → `brain-mcp/kernel/boundary/egress.py` 白名单放行
     (construct 式,不列会静默丢)。
   ⚠️ 设计时一并考虑阶段 3 的另一个消费者(per-step / per-workflow),别建完 per-project 再返工 ·
@@ -554,7 +554,8 @@ root 派给 team-builder,带 source_role + digest"。解耦后 `workflow.py` 与
 - **堵点/why**:仅当"24×7 在线"约束改变、决定迁 Mac 时才激活;当前不适用。
 - **下一步**:若将来决定迁移,按该评估档 §八 清单执行。
 
-> 注(P3.4 triage):`docs/research/super-team-blueprint.md` 里的 seat-validator/gen-profiles.py 待办**已过时**(seat-validator 方案已废弃,见记忆 `routing-surface-is-description-owns-retired`;gen-profiles.py 现存于 `team/materialize/compile/hermes/`),不收割。
+> 注(P3.4 triage):`docs/research/super-team-blueprint.md` 里的 seat-validator/gen-profiles.py 待办**已过时**；
+> seat-validator 方案与旧 Team profile generator 均已退役，不收割。
 
 ---
 

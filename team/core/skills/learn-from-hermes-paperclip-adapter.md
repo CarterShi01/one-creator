@@ -1,6 +1,6 @@
 ---
 name: learn-from-hermes-paperclip-adapter
-description: 从 team/reference/hermes-paperclip-adapter 挖 profile 装配/解析的 4 个物化模式(双源解析/config schema/home 隔离/stdout 解析)的方法(每次学习沉淀于此)。当要设计 OC materialize 的 skill 合并、profile config、手 home 隔离、或输出解析时用。
+description: 从 team/reference/hermes-paperclip-adapter 挖 profile 装配/解析的 4 个模式(双源解析/config schema/home 隔离/stdout 解析)。当要设计 Agent Profile 编译、Distribution target adapter、手 home 隔离或输出解析时用。
 license: MIT
 metadata:
   provenance: {derived_from: hermes-paperclip-adapter, via: repo-learn}
@@ -23,10 +23,10 @@ metadata:
 - ④**stdout→结构化解析**:`src/ui/parse-stdout.ts` —— 正则抽取(去 kaomoji、verb→tool 映射、duration),吐 `TranscriptEntry` 对象供 UI 渲染。
 
 ## 🔗 融合方法(怎么映进 OC team 协议)
-### 面 materialize-method → team/materialize ADR   [**proposal-only**]
-- 4 模式各写成 OC materialize 的设计建议(**不是数据、不自改代码**):
+### 面 profile-compile-method → Agent Profile / Distribution ADR   [**proposal-only**]
+- 4 模式各写成 OC Profile 编译或 target adapter 的设计建议(**不是数据、不自改代码**):
   - 双源解析 → OC 若有「多来源 skill 合并」(如 core/skills + 手商店)时的 precedence 纪律。
-  - config schema → OC profile 装配的类型化 config 规范(materialize/assemble)。
+  - config schema → OC profile 装配的类型化 config 规范(Agent Profile compile)。
   - home 隔离 → 对齐 OC 已有的 per-profile 手隔离(CLAUDE_CONFIG_DIR 等,见 workmode-per-profile)。
   - stdout 解析 → 把非结构化手输出转结构化事件的策略(OC worker adapter/座舱可用)。
 - **SKIP**:Hermes 专属 tool verb 映射、Paperclip API webhook、8-provider model 路由(OC Anthropic-native)。**记住:模式可借、wrapper target 不借**。
@@ -37,5 +37,5 @@ metadata:
 ## 流程
 1. `team/reference/sync-source.sh hermes-paperclip-adapter` 刷镜像。
 2. 按【搜索方法】开那 4 个 src 文件看模式。
-3. 按【融合方法】→ 提 team/materialize ADR(不自改 pipeline),带 provenance。
+3. 按【融合方法】→ 向 Agent Profile 或 Distribution 提 ADR(不自改 pipeline),带 provenance。
 4. 把新映射/坑追加进【沉淀日志】。

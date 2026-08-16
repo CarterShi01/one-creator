@@ -1,12 +1,8 @@
----
-doc: reference
-title: "角色能力 与 决策记录 —— 落地约定(谁住哪)"
-status: current
-summary: "角色能力 与 决策记录 —— 落地约定(谁住哪)"
-last_reconciled: "2026-07-03"
----
+> ⚠️ **历史调研档（去锚定、无权威）。** 旧 Team profile-distribution 决策记录；系统现状以 `docs/design/` 为准。
 
-> 📌 **活参考(非现状权威)。** 仍在用的菜单 / 仍成立的机制参考;系统**现状**以 [`design/`](design/) 为准,历史调研在 [`research/`](research/)。
+> ⚠️ **已退役参考。** 本文保留 2026-06 的 Team profile-distribution 演进过程；其中安装命令与目录
+> 均不是现状。当前所有权见 [`team-layout.md`](../design/team-layout.md)，生成/安装链见
+> [`agent-interface-release-lifecycle.md`](../design/agent-interface-release-lifecycle.md)。
 
 # 角色能力 与 决策记录 —— 落地约定(谁住哪)
 

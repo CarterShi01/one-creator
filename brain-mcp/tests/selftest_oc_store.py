@@ -32,7 +32,7 @@ def check(desc, cond, got=None):
 
 
 _TMP = tempfile.mkdtemp(prefix="oc-store-selftest-")
-_saved = {k: os.environ.get(k) for k in ("OC_DB_PATH",)}
+_saved = {k: os.environ.get(k) for k in ("OC_DB_PATH", "OC_STORAGE_ROOT")}
 
 try:
     # -- 1. create database / idempotency --
@@ -124,6 +124,7 @@ try:
     check("OC_DB_PATH 钉死路径", S.db_path() == os.path.abspath(db), S.db_path())
 
     del os.environ["OC_DB_PATH"]
+    os.environ.pop("OC_STORAGE_ROOT", None)
     raised = False
     try:
         S.db_path(principal="alice")

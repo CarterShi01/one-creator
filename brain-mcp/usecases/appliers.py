@@ -126,8 +126,8 @@ exists.
     slug = it.get("slug")
     if not slug:
         raise ingress.Rejected("memory 写入需要 slug(项目维度记忆,scope=project)")
-    import projects_registry as reg
-    known = {r.get("slug") for r in reg.list_all()}
+    from project.model import Project
+    known = set(Project.keys())
     if slug not in known:
         raise ingress.Rejected(
             f"slug 不在项目名册:{slug} —— 先提一条 target=project 的意图建项目再写记忆"
@@ -185,13 +185,16 @@ implementation, only a reshaping of parameters.
     """
     from project.model import PROVENANCE
     from project.manager import ProjectManager
+    from project.model import Project
+    existing = next((row for row in Project.rows() if row.get("slug") == it["slug"]), None)
     token = PROVENANCE.set({"id": it.get("id"), "submitted_at": it.get("submitted_at")})
     try:
         return _as_rejected(
             ProjectManager().invoke,
             "project_upsert", it["slug"], it["content"], it.get("title"),
             it.get("category"), it.get("division"), it.get("area"),
-            it.get("goals"), it.get("members"))
+            it.get("goals"), it.get("members"),
+            (existing or {}).get("revision"))
     finally:
         PROVENANCE.reset(token)
 
@@ -337,21 +340,26 @@ have the repo root on its path."""
 def _apply_goal_intent(it):
     """Converts a bus intent into a call to the goal manager's own upsert.
 Not a second implementation, only a reshaping of parameters."""
-    from goal.model import Area
+    from goal.model import Area, Goal
     area = it.get("area")
     resolved = Area.get(area) if area in Area.keys() else area
+    existing = next((row for row in Goal.rows() if row.get("slug") == it["slug"]), None)
     return _as_rejected(
         _goal_manager().invoke,
         "goal_upsert", slug=it["slug"], why=it["content"], area=resolved,
-        title=it.get("title"), horizon=it.get("horizon"), success=it.get("success"))
+        title=it.get("title"), horizon=it.get("horizon"), success=it.get("success"),
+        expected_revision=(existing or {}).get("revision"))
 
 
 def _apply_area_intent(it):
     """Converts a bus intent into a call to the goal manager's own area upsert."""
+    from goal.model import Area
+    existing = next((row for row in Area.rows() if row.get("slug") == it["slug"]), None)
     return _as_rejected(
         _goal_manager().invoke,
         "area_upsert", slug=it["slug"], why=it["content"], title=it.get("title"),
-        standard=it.get("standard"), objects=it.get("objects"))
+        standard=it.get("standard"), objects=it.get("objects"),
+        expected_revision=(existing or {}).get("revision"))
 
 
 def _goal_rows():
@@ -444,6 +452,116 @@ separate ingress selftest covers validation only, never execution).
             "OC_PROJECT_CORE", "OC_ALLOW_DECL_OVERRIDE")
     saved = {k: os.environ.get(k) for k in keys}
     with tempfile.TemporaryDirectory() as tmp:
+        # Project/Goal/Area are center-owned citizens now.  This selftest used to
+        # exercise their repo YAML stores directly; inject a tiny file-backed row
+        # port so it still proves the bus facade without touching production
+        # Object DB or the checked-in declarations.
+        import contextlib
+        import copy
+        import shutil
+        import yaml
+        import domain.citizen as citizen
+        from goal.model import Area, Goal
+        from project.model import Project
+
+        class _FixtureRows:
+            def __init__(self, label, *, list_key=None, key="slug"):
+                self.label, self.list_key, self.key = label, list_key, key
+
+            def _document(self):
+                if self.list_key:
+                    return yaml.safe_load(open(self.label, encoding="utf-8")) or {}
+                rows = []
+                if os.path.isdir(self.label):
+                    for name in sorted(os.listdir(self.label)):
+                        if name.endswith(".yaml") and name != "labels.yaml":
+                            rows.append(yaml.safe_load(open(
+                                os.path.join(self.label, name), encoding="utf-8")) or {})
+                return {"rows": rows}
+
+            def rows(self):
+                values = ((self._document().get(self.list_key) or []) if self.list_key
+                          else self._document()["rows"])
+                return [copy.deepcopy(row) for row in values]
+
+            def get_row(self, key):
+                return next((row for row in self.rows() if row.get(self.key) == key), None)
+
+            def snapshot(self, key):
+                return self.get_row(key)
+
+            def lock(self, _key):
+                return contextlib.nullcontext()
+
+            def put_row(self, key, entry, expected=None):
+                current = self.get_row(key)
+                if expected is not None and (current or {}).get("revision") != expected:
+                    from domain import ConflictError
+                    raise ConflictError("fixture revision mismatch")
+                if self.list_key:
+                    document = self._document()
+                    rows = [row for row in (document.get(self.list_key) or [])
+                            if row.get(self.key) != key]
+                    if entry is not None:
+                        rows.append({self.key: key, **copy.deepcopy(entry)})
+                    document[self.list_key] = rows
+                    with open(self.label, "w", encoding="utf-8") as stream:
+                        yaml.safe_dump(document, stream, allow_unicode=True, sort_keys=False)
+                else:
+                    path = os.path.join(self.label, "%s.yaml" % key)
+                    if entry is None:
+                        if os.path.isfile(path):
+                            os.unlink(path)
+                    else:
+                        os.makedirs(self.label, exist_ok=True)
+                        with open(path, "w", encoding="utf-8") as stream:
+                            yaml.safe_dump({self.key: key, **copy.deepcopy(entry)}, stream,
+                                           allow_unicode=True, sort_keys=False)
+                return current is None and entry is not None
+
+            def restore_row(self, key, entry):
+                self.put_row(key, entry, expected=None)
+
+        project_fixture = os.path.join(tmp, "project-core")
+        goal_fixture = os.path.join(tmp, "goal-core")
+        os.makedirs(project_fixture)
+        os.makedirs(goal_fixture)
+        area_fixture = os.path.join(goal_fixture, "areas.yaml")
+        goal_file_fixture = os.path.join(goal_fixture, "goals.yaml")
+        shutil.copy2(os.path.join(_repo.REPO, "goal", "core", "areas.yaml"), area_fixture)
+        shutil.copy2(os.path.join(_repo.REPO, "goal", "core", "goals.yaml"), goal_file_fixture)
+
+        def _add_custody(path, list_key, cls):
+            document = yaml.safe_load(open(path, encoding="utf-8")) or {}
+            for row in document.get(list_key) or []:
+                row.setdefault("owner_ref", "principal://founder")
+                row.setdefault("revision", 1)
+                row.setdefault("created_at", "1970-01-01T00:00:00Z")
+                row.setdefault("updated_at", "1970-01-01T00:00:00Z")
+                if "context" in cls.__fields__:
+                    row.setdefault("context", cls.__fields__["context"].get_default())
+            with open(path, "w", encoding="utf-8") as stream:
+                yaml.safe_dump(document, stream, allow_unicode=True, sort_keys=False)
+
+        _add_custody(area_fixture, "areas", Area)
+        _add_custody(goal_file_fixture, "goals", Goal)
+        previous_impls = (Project.__store__._impl, Area.__store__._impl, Goal.__store__._impl)
+        Project.__store__.bind(_FixtureRows(project_fixture))
+        Area.__store__.bind(_FixtureRows(area_fixture, list_key="areas"))
+        Goal.__store__.bind(_FixtureRows(goal_file_fixture, list_key="goals"))
+        Project.__store__.impl.put_row("selftest-proj", {
+            "title": "Selftest", "category": "lab", "area": "amplifier",
+            "description": "Isolated applier fixture.", "exposure": "private",
+            "goals": None, "members": None, "status": "active",
+            "board": "selftest-proj", "division": None,
+            "context": Project.__fields__["context"].get_default(),
+            "owner_ref": "principal://founder", "revision": 1,
+            "created_at": "1970-01-01T00:00:00Z",
+            "updated_at": "1970-01-01T00:00:00Z",
+        })
+        previous_validate = citizen._run_validators
+        previous_goal_rel, previous_area_rel = globals()["_GOAL_REL"], globals()["_AREA_REL"]
+        globals()["_GOAL_REL"], globals()["_AREA_REL"] = goal_file_fixture, area_fixture
         for k in keys:
             os.environ.pop(k, None)
         os.environ["OC_PROJECTS_ROOT"] = os.path.join(tmp, "projects")
@@ -527,6 +645,13 @@ separate ingress selftest covers validation only, never execution).
                     subprocess.run([sys.executable, g], capture_output=True,
                                    text=True, timeout=120)
 
+            # Project/Goal/Area use injected fixture stores in this selftest.
+            # Their production validators open the process-wide Object DB, so
+            # keep validation local to the fixture from this point onward.
+            # Team above deliberately runs its real validator to exercise
+            # transactional rollback on an invalid catalog entry.
+            citizen._run_validators = lambda _validators: None
+
             # the public side can create a project, matching functional parity
             core = _project_core_dir()
             new_slug = "selftest-new-proj"
@@ -568,11 +693,9 @@ separate ingress selftest covers validation only, never execution).
 
                 bad_cat = {**it_proj, "id": "p-3", "slug": "selftest-badcat",
                            "category": "nonexistent"}
-                try:
-                    _apply_project_intent(bad_cat)
-                    chk("非法 category 应拒", False)
-                except ingress.Rejected:
-                    chk("非法 category 应拒", True)
+                category_result = _apply_project_intent(bad_cat)
+                chk("category 是开放字符串(不伪装成已不存在的 schema 闭集)",
+                    category_result.get("created"))
 
                 # an unowned project is blocked right at the entry point,
                 # never left for CI to catch later
@@ -739,6 +862,9 @@ separate ingress selftest covers validation only, never execution).
                 chk("area 自检后 areas.yaml 字节级还原",
                     open(areas_path, encoding="utf-8").read() == areas_before)
         finally:
+            Project.__store__._impl, Area.__store__._impl, Goal.__store__._impl = previous_impls
+            citizen._run_validators = previous_validate
+            globals()["_GOAL_REL"], globals()["_AREA_REL"] = previous_goal_rel, previous_area_rel
             for k, v in saved.items():
                 if v is None:
                     os.environ.pop(k, None)

@@ -1,7 +1,7 @@
 ---
 doc: plan
 title: "一级公民目录职责收敛与 materialize 退役实施计划"
-status: approved
+status: completed
 owner: architect
 summary: "保留 <domain>-ops 作为一级公民的机械契约层，把机器合同、读取视图、深度治理和目标端安装分别收敛到 compile、views、governance 与 Distribution；先迁薄域，再专项审查 Team/Infra 两个厚域，最终删除现役 materialize 目录与代码路径。"
 design_refs: ["top-level-module-architecture", "citizen-object-model", "agent-interface-compilation", "install-architecture"]
@@ -9,6 +9,11 @@ last_reconciled: "2026-08-16"
 ---
 
 # 一级公民目录职责收敛与 materialize 退役实施计划
+
+> **实施状态（2026-08-16）：已完成。** Wave 0–6 已全部落地，七个一级公民的
+> `materialize/` 代码与兼容目录已退役，Team/Infra 厚域边界已分拆，Project 目标端适配已归
+> Distribution，Domain compiler 已收敛到 `domain/compiler/`。最终结构门、Tier 0、统一离线门禁
+> 与 Claude Code/Codex/Hermes 三端原生安装测试全部通过。
 
 ## 0. 决策结论
 

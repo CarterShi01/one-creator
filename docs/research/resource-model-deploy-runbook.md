@@ -1,12 +1,12 @@
----
-doc: runbook
-title: "resource-model deploy runbook — tier/usage/eval 的 live 接线(ADR 0051/0052)"
-status: current
-summary: "tier/usage/eval 的 live 接线(ADR 0051/0052)"
-last_reconciled: "2026-07-03"
----
+> ⚠️ **历史调研档（去锚定、无权威）。** 旧 Team projector 时代的一次性部署清单；系统现状以 `docs/design/` 为准。
 
 # resource-model deploy runbook — tier/usage/eval 的 live 接线(ADR 0051/0052)
+
+> **已退役（2026-08-16）**：本文记录旧 Team projector / `install-team` 迁移基线，只用于追溯，
+> 不得照此部署。现行 Agent 接口由 Agent Profile 与 Brain release 编译，并由 Distribution
+> `resolve → plan → render → package → apply` 交付；参见
+> [`agent-interface-release-lifecycle.md`](../design/agent-interface-release-lifecycle.md) 与
+> [`distribution/README.md`](../../distribution/README.md)。
 
 > **范围**:把 `work/resource-model` 分支里**沙箱不可验、碰 live brain-mcp / agentgateway / 真实 ~/.claude** 的接线,在**部署机**照此接通。沙箱侧(schema/validator/skill/rubric/台账/货架算法)已全绿合入,API 就绪。
 > **前提**:本分支已 merge + `install-team` 跑过(team-builder 已带 `learn-from-*`/`skill-eval-gate`)。
