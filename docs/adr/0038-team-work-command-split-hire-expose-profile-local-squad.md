@@ -1,7 +1,7 @@
 ---
 id: "0038"
 title: "手侧两命令切分:/team(队伍)↔/work(看板/卡)· 拆卡迁入 /work plan(软分派/硬落卡)· 资源开关统一 enable/disable · 装全本地库 + 手侧本地开关"
-status: proposed
+status: accepted
 date: 2026-06-22
 deciders: [founder, architect]
 tags: [team, work, command-boundary, enable-disable, local-mode, no-card, profile-projection, platform-neutral, glue-only, naming]

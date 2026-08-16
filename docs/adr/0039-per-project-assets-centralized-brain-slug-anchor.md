@@ -1,7 +1,7 @@
 ---
 id: "0039"
 title: "每项目资产中心化:脑侧 projects/<slug>/ 权威 + 统一 .oc/ slug 锚 + 手侧物化(扛跨机 + 非 git)"
-status: proposed
+status: accepted
 date: 2026-06-22
 deciders: [founder, architect]
 tags: [per-project, centralization, slug-anchor, squad, lifecycle, cross-machine, non-git, brain-as-source-of-truth, materialization, glue-only]

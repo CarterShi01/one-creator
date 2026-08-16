@@ -1,7 +1,7 @@
 ---
 id: "0094"
 title: "Runner 改为 ACP-first —— Hermes 先行,Kanban 保持任务真相,/do 启动执行,/next 统一注意力队列"
-status: proposed
+status: accepted
 date: 2026-08-06
 deciders: [founder, architect]
 tags: [architecture, execution, runner, automation, acp, hitl, kanban, command-surface]

@@ -1,7 +1,7 @@
 ---
 id: "0069"
 title: "项目声明层:project/core/ as-code + 三层分离(声明 / 运行态 / 物化)—— hermes-home/projects 降级为 Hermes 这只手的物化落点"
-status: proposed
+status: accepted
 date: 2026-07-26
 deciders: [founder, architect]
 tags: [project, as-code, declaration, materialization, registry, routing-surface, exposure, glue-only]

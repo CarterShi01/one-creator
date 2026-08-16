@@ -1,7 +1,7 @@
 ---
 id: "0093"
 title: "命令面 v2 —— `/do` × `/next` 取代 `/team` × `/work`;按方向切而非按域切;CLI 与座舱是一套设计"
-status: proposed
+status: accepted
 date: 2026-08-05
 deciders: [founder, architect]
 tags: [architecture, command-surface, ux, cockpit, workitem, autonomy, simplification]
