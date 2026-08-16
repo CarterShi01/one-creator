@@ -44,7 +44,7 @@
 | 8 | `brain-mcp/registry/records_sweep.py:54` | 提示串「install-records 补装」 | 文案 | C4 |
 | 9 | `workflows/scripts/install-workflow.sh:3` | 注释「与 install-records.sh 同范式」 | 注释 | C4 |
 | 10 | `docs/design/idp-standards-layer.md` | §1 分层图 · §3 · §5 分发模型 ×9 处 | **canon,需重划边界** | C4 |
-| 11 | `docs/design/onboarding.md:51` · `team-layout.md:98` | 路径引用 | 设计章 | C4 |
+| 11 | `docs/design/3-surfaces/surfaces.md:51` · `team-layout.md:98` | 路径引用 | 设计章 | C4 |
 | 12 | `.github/workflows/adr-validate.yml:1` | 注释指模板真相源 | 注释 | C3 |
 | 13 | `idp-standards/records/**` 自引用 | schema `$id` · README · genres 注释 · sources.yaml 头 | 自身 | C2 |
 | 14 | `docs/adr/00{01,19,22,26,28,30,49,57,61}*.md` | 历史路径 | **append-only,不改** | — |

@@ -8,7 +8,7 @@ authority:
   - "one-creator: docs/design/1-citizens/citizens.md"
   - "one-creator: docs/design/opc-cockpit.md"
   - "one-creator: docs/design/1-citizens/workitem.md"
-  - "one-creator: docs/design/command-surface.md"
+  - "one-creator: docs/design/3-surfaces/surfaces.md"
   - "one-creator: docs/adr/0079-cockpit-bot-scoped-function-orchestrator-and-semantic-projection.md"
   - "one-creator: docs/adr/0081-workitem-business-context-hermes-single-task-authority.md"
   - "one-creator: docs/adr/0083-cockpit-hermes-kanban-native-board-surface.md"

@@ -70,8 +70,8 @@ c7d32290 feat(runner): add heartbeat placement and workflow producers
 
 权威设计与实施记录：
 
-- [`docs/design/automation-runner.md`](../../design/automation-runner.md) §17-§21；
-- [`docs/design/cron-runner-placement.md`](../../design/cron-runner-placement.md)；
+- [`docs/design/3-surfaces/surfaces.md`](../../design/automation-runner.md) §17-§21；
+- [`docs/design/3-surfaces/surfaces.md`](../../design/cron-runner-placement.md)；
 - [`docs/briefs/cron-runner-placement-implementation-plan.md`](../../briefs/cron-runner-placement-implementation-plan.md)；
 - [`docs/briefs/e2e-runner-automation-test-design.md`](../../briefs/e2e-runner-automation-test-design.md)；
 - [`docs/TODO.md`](../../TODO.md) 中 “`oc run` runner 的生产启用与在线故障演练”。

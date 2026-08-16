@@ -162,7 +162,7 @@ grep -ho '^tc_[A-Za-z0-9_]*' e2e/cases/*.sh | sort -u | wc -l
 | 文档四层真相与索引生成机制 | [`README.md`](README.md) |
 | 记录标准、生命周期、canon 仲裁 | [`idp-standards-layer.md`](idp-standards-layer.md) |
 | 系统体检与裸机恢复 | [`system-topology.md`](system-topology.md) |
-| 闭集生成在 cockpit 侧的形态 | [`cockpit-layout.md`](cockpit-layout.md) |
+| 闭集生成在 cockpit 侧的形态 | [`cockpit-layout.md`](3-surfaces/surfaces.md) |
 | 分层不变量在 brain-mcp 侧守什么 | [`brain-mcp-architecture.md`](2-interfaces/interfaces.md) |
 
 ---

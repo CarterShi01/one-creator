@@ -82,7 +82,10 @@ last_reconciled: "2026-08-16"
 
 ### 3-surfaces/ — 人与 agent 怎么触达系统
 
-> 待建。
+| 文件 | 摘要 |
+|---|---|
+| [`3-surfaces/surfaces.md`](3-surfaces/surfaces.md) | 同一份业务真相有三个入口：座舱给人，命令面给交互中的手，Runner 给自动执行。三者共用同一个控制中心与同一套边界闸，各自只做自己那种接收者需要的裁剪。 |
+| &nbsp;&nbsp;↳ [`3-surfaces/progressive-disclosure.md`](3-surfaces/progressive-disclosure.md) | 一只手每次会话常驻的只有「能问什么」，不含任何答案。常驻成本随入口数增长而不是随能力数增长；给人看的状态走状态栏，一个字都不进 agent 的上下文。 |
 
 ### 4-distribution/ — 这些面怎么装到各个 Agent 生态里去
 
@@ -103,26 +106,17 @@ last_reconciled: "2026-08-16"
 
 > 待建。
 
-### 未归枝(39 篇,待消化)
+### 未归枝(25 篇,待消化)
 
 > 这些章节还没有进入任何一根枝干。它们不是现状的一部分,只是尚未重写完。
 
 | 文件 | 摘要 |
 |---|---|
-| [`agent-relay.md`](agent-relay.md) | Action Chat 经 Panel→Brain relay 到固定 oc-cockpit Hermes backend。Gateway /events 实际是一次性消费 SSE queue且无 cursor；Brain 是唯一消费者，以有界 journal 分配单调 seq/cursor供 Panel 轮询和浏览器重放。approval/clarify/steer/queue 复用 Hermes 原生原语，Panel 只把 MCP 轮询投成浏览器 SSE。 |
-| [`ask-command.md`](ask-command.md) | 落地之前推敲一个想法：先读 Project Intent 判断是否符合项目内部 larger picture，再以业务 Goal、WorkItem、Memory、repo 补证据；枚举隐含前提并按返工代价排分歧点。主产物是 agent prompt，只有会改变决策的内容才进入；Ask 零存储。视角维分自己换/召集两档，议事面 `/ask discuss` 同步跑、不落卡。 |
-| [`automation-runner.md`](automation-runner.md) | 目标形态是一套顶层、hand-neutral OC Runner Core：Resident Agent、cron 与 webhook 只向 Brain 产生标准 WorkItem/Card；Runner 按容量领取租约并以隔离 Worker 执行；Hermes、Claude Code、Codex 只作为可插拔 ACP Driver。源码从 Team 物化器抽离，但 oc run、bundle 分发与本机登录态复用契约保持不变。 |
-| [`cockpit-bot.md`](cockpit-bot.md) | 座舱当前态:Panel 本地 Function Calling 编排器已退役；A 原生确定性操作直接进 Brain，B Action Chat 经 relay 到固定 oc-cockpit Hermes backend。B 只消费 roster 精确白名单中的 Brain typed tools，业务写在同一 Chat 内通过 WebUI 同构的 clarify/approval HITL 后执行，没有 B→A。 |
-| [`cockpit-layout.md`](cockpit-layout.md) | cockpit/ 的模块骨架:contract/shared 是公共契约(含由 brain 生成的三份闭集:面/看板动作/审批 mutation),panel 与 gateway 是两个独立进程按受众分(创始人浏览器 vs 任意机器上的手),web 是 oneshot 构建产物交 nginx 发;人只写 one-creator,机器把 cockpit/ 子树单向投影到公网仓,公网机 ff-only pull |
-| [`cockpit-operations-hermes-backend.md`](cockpit-operations-hermes-backend.md) | Cockpit 对同一份 OC 业务真相提供两种独立入口:A 是原生页面/表单经 Panel→Brain 直接确定性操作,B 是 Action Tab 经 Agent Relay 交给常驻 Hermes 理解和执行;B 若调用写工具,直接复用 Hermes WebUI 的 run 内 HITL approval 卡,确认后原 run 继续调用 Brain。没有 B→A、mutation draft 或第二套表单协议。 |
 | [`code-comment-convention.md`](code-comment-convention.md) | 代码注释只记终态,不记历史:ADR 号与日期戳不进源码(它们在 docs/adr/ 与 git blame 里已有家),约束改写成祈使句现在时,复述设计文档的压成一行指针,会漂移的事实改成断言。全仓统一英文,注释预算硬约束,增量由 CI 守。 |
-| [`command-surface.md`](command-surface.md) | 命令面 — 编译列(/ask · /result)× 收敛列(/do · /next)· Kanban/ACP 薄胶水 |
 | [`content-intel.md`](content-intel.md) | 内容情报流水线 — 原始case · extract · oc-content-intel · 三入口 · 视频分析 |
-| [`cron-runner-placement.md`](cron-runner-placement.md) | Hermes cron 只保留确定性触发与 Provider 本地维护；业务流程幂等地产生 mode-a WorkItem。Brain 复用 Team Role、WorkItem policy、runner_node 心跳和 work_lease，在服务端选择原生 Hand 或显式 fallback，心跳只影响新租约，不迁移在飞任务。 |
 | [`dify-integration.md`](dify-integration.md) | Dify 集成 — 叶子引擎(workflow-as-MCP)· 信任区双实例隔离 · idea-factory 联动 |
 | [`external-layout.md`](external-layout.md) | external/ 是『第三方·预构建/只配置』这个桶,内部按执行层功能角色切六个功能区(cli/mcp/router/gateway/connectors/notebook);分区判据是『跟谁同生共死』而非『谁写的』,所以自研薄 glue 也住功能区内;同一角色永远同一区、具体实现随时可换 |
 | [`founder-ambient.md`](founder-ambient.md) | founder-ambient 是两个孪生主体(创始人 / OC 系统)的事实底座:声明式 markdown,无 schema、无采集管线、无端点;数据层只记录,推理只允许在消费层(角色)发生,只读挂载让这条边界在文件系统上兑现 |
-| [`hand-oc-contact-surface.md`](hand-oc-contact-surface.md) | OC 对手的接触面按渐进式暴露组织:常驻只留入口,内容在需要时进入 context,给人看的状态走 statusline 而不塞进 agent context;MCP 薄面是清单收窄不是权限收窄 |
 | [`idp-standards-layer.md`](idp-standards-layer.md) | IDP 标准层 + records 标准 — 装 vs 跑分层、记录六类+工作面、生命周期与 canon 仲裁、skill/契约/review 三分、分发模型 |
 | [`info-interaction-gateway.md`](info-interaction-gateway.md) | B线工具枢纽 — 三客户端共指一端点 · L1/L2 · agentgateway · 扁平+前缀 |
 | [`info-interaction-inbound.md`](info-interaction-inbound.md) | A线入站 — 原生 adapter · 单写者总线 · 连接器(原生/LangBot/RSSHub) |
@@ -130,20 +124,15 @@ last_reconciled: "2026-08-16"
 | [`info-interaction.md`](info-interaction.md) | 外部信息交互 — 总览(A/B双线 · 种类×方向 · L1/L2/L3 · 三角色) |
 | [`infra-ontology.md`](infra-ontology.md) | infra 曾是三张平表,用 layer×area×category×domain 四根重叠分类轴替类型系统干活(实测 category 89% 取同一个值、19% 的组件没有真检查、9 份重复的恢复散文)。现落地的设计不是切更多类型——45 个对象上那是纯成本——而是把关系和断言从属性里拿出来:三张节点表一个字节不动,六种边由 api.edges() 全部派生(其中 backed_by 与 checked_via 此前完全不可见),断言升为 Expectation 公民(一个节点终于能挂多条检查),规程升为 Procedure 公民(produces − 现状 = 你还差什么,exemplar 差集恒为空是它的自校验),agent 面按 ADR 0114 只有一个 infra_query。零写口(ADR 0104)不变 |
 | [`install-architecture.md`](install-architecture.md) | Agent 接口安装与分发架构 — Distribution v2 与 oc 动词 |
-| [`interaction-alignment.md`](interaction-alignment.md) | Hermes/Claude Code/Codex 是平级 Hand；Hermes 另具 Resident Agent Provider lifecycle。所有持久业务读写统一经 Brain MCP，Provider Home 只保留原生运行态。 |
 | [`l2-platforms.md`](l2-platforms.md) | L2 通用平台 — 特性与约束(可投影/可移植性模型) |
 | [`learning-lines.md`](learning-lines.md) | 学习这条线(大白话版):统一入口,多落点,一个能力资源中心 |
 | [`learning-loop.md`](learning-loop.md) | 学习回流 — reflux v2(记忆按项目共享 / skill 按职责私有)+ 学习漏斗观测(ADR 0056) |
-| [`onboarding.md`](onboarding.md) | 接入与初始化 — oc join/sync 与项目锚 |
 | [`platform-projection.md`](platform-projection.md) | 多 Hand 平台投影 — Distribution target adapter |
 | [`resource-model.md`](resource-model.md) | 资源模型 — 底座/资源/profile 三层 · profile 自包含分发 · 两使用模式(A严/B松) |
-| [`result-command.md`](result-command.md) | 链路上每一份摘要的接收者都是 agent,人是在偷听;/result 是唯一一份写给人的:以人当初写下的关注点为轴逐条给 met/shifted/broken/new 四态判定,其余黑盒;听得懂靠词汇约束(主语必须是用户原词)而非祈使;broken 上浮成 /next 第 5 类,是问错问题在执行期唯一的现形机会 |
-| [`semantic-handbook.md`](semantic-handbook.md) | Brain 持有 Bot MCP surface 与核心语义投影，Panel 按 principal/页面/意图编译 Function Manifest 并运行 tool loop，Web 只执行 UI Effect；读写均复用 authority，完成必须有 Observation/Receipt |
 | [`system-topology.md`](system-topology.md) | 系统由五层异构生命周期组成：宿主、常驻栈、容器内动态、跨机节点、Storage/外部数据。L1 现包含默认关闭、与 Hermes Resident 独立生命周期的 oc-runner-hermes；Hermes 仍只是常驻 provider/Hand。 |
 | [`team-core-protocol.md`](team-core-protocol.md) | Team Core Protocol — Business Role、经验资源与 Hand 适用性 |
 | [`team-layout.md`](team-layout.md) | Team 保留 Business Role、Skill、Resource、Binding 与 Hand；System Profile、command、hook、安装和分发均由上层模块所有。 |
 | [`team-meta-model.md`](team-meta-model.md) | Team 元模型 — Business Role、资源绑定与 Hand 适用范围 |
-| [`team-portal-ui.md`](team-portal-ui.md) | Team 资源管理总门户 UI(从 0 重设计 · resource-centric · webui Team tab) |
 | [`team-roster.md`](team-roster.md) | 团队 — team-as-code 与 Business Role×Hand 模型 |
 | [`team-suggestions.md`](team-suggestions.md) | team-builder 定期检查 roster/边界/装备/scope/执行，建议写 Storage team.operations，座舱只读浮现；机器不自动改 Team truth，定时 Workflow 经统一 Backlog graph writer 执行。 |
 | [`usage-telemetry.md`](usage-telemetry.md) | Role 使用是派卡交易,从 Execution 联邦读;资源使用是遥测,用中性事件信封落 Storage ledger.usage;两者只统一读面,不复制真相。 |

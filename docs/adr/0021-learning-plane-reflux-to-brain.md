@@ -20,7 +20,7 @@ related_to: ["0005", "0007", "0016"]
 kanban: ""
 ---
 
-> 🔧 **工具名注(2026-06-18)**:本 ADR 的 `reflux_deposit` MCP 工具已重构为意图名 **`learn_deposit`**(三层纵切;`/learn` 命令底层、`learn_api.py`)。机制(reflux v2、reflect cron)不变。映射见 [`docs/design/interaction-alignment.md` §9](../design/interaction-alignment.md)。
+> 🔧 **工具名注(2026-06-18)**:本 ADR 的 `reflux_deposit` MCP 工具已重构为意图名 **`learn_deposit`**(三层纵切;`/learn` 命令底层、`learn_api.py`)。机制(reflux v2、reflect cron)不变。映射见 [`docs/design/3-surfaces/surfaces.md` §9](../design/interaction-alignment.md)。
 
 # 0021. 学习面回流回脑(ADR 0020 的对偶)
 

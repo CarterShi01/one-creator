@@ -54,7 +54,7 @@ oc:
 5. **goal 缺失不阻塞**:推不出 `goal_refs` 时,不要硬失败把人踢走。要如实说"这件活先落,但目标未挂靠,后续要补"。
 6. **拆图前先读路由面**:优先读 `team://surface/{project}` 取本项目 roster,按角色描述路由到合适的编排视角;需要 scope 查询时再用 `team_surface`。
    这是角色【交付物】/【不做】边界的**唯一权威来源**——安装包内 agent profile 的
-   frontmatter 只留极短名(渐进式暴露,`docs/design/hand-oc-contact-surface.md` §4),完整边界
+   frontmatter 只留极短名(渐进式暴露,`docs/design/3-surfaces/progressive-disclosure.md` §4),完整边界
    只在这里(`team://surface/{project}`,live 查 roster)和被选中角色**自己的正文**里(该 agent 被调用时才读),
    不需要也不应该在 `/do` 里再维护一份静态角色目录(会漂移;路由面 live 查 roster 已经零漂移)。
    需要拆卡时,可以经 `team_commit` 落地,但**落地前必须先给人看草案**。

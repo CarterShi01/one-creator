@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""selftest_layering — 三层纵切不变量门(docs/design/interaction-alignment.md §9)。
+"""selftest_layering — 三层纵切不变量门(docs/design/3-surfaces/surfaces.md §9)。
 
 漂了 = CI 红 = "声明分层 ↔ 现实漂移即编译失败"(对齐记忆 consistency-invariants-as-ci-rules)。
 两档:静态文本档(vendor-free,裸 CI 也跑)+ 运行档(有 mcp 包才跑)。

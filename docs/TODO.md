@@ -253,7 +253,7 @@ root 派给 team-builder,带 source_role + digest"。解耦后 `workflow.py` 与
   决定删除、改名或保留 `audiences/exposure`；同时清理已退役 Partner 能力分级的术语。
 - **引用**:[ADR 0091](adr/0091-authentication-as-the-only-authorization-boundary.md) ·
   [ADR 0078](adr/0078-cockpit-local-semantic-catalog-runtime-context-and-action-registry.md) ·
-  `cockpit/panel/src/semantic/catalog.ts` · [`docs/design/semantic-handbook.md`](design/semantic-handbook.md)
+  `cockpit/panel/src/semantic/catalog.ts` · [`docs/design/3-surfaces/surfaces.md`](design/semantic-handbook.md)
 
 ---
 

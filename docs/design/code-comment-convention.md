@@ -66,8 +66,8 @@ last_reconciled: "2026-08-12"
 ### 规则 2 — 复述设计文档 → 压成一行指针
 
 ```python
-# 前:三层纵切(docs/design/interaction-alignment.md §9):brain-mcp = L2 意图层……(接 8 行)
-# 后:See docs/design/interaction-alignment.md §9.
+# 前:三层纵切(docs/design/3-surfaces/surfaces.md §9):brain-mcp = L2 意图层……(接 8 行)
+# 后:See docs/design/3-surfaces/surfaces.md §9.
 ```
 
 ### 规则 3 — 记录「曾经」→ 直接删

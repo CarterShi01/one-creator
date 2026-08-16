@@ -5,7 +5,7 @@ status: accepted
 date: 2026-06-18
 decision: "brain-mcp 从 30 个横向铺平工具重构为按能力纵切的 12 个意图工具(work_*/team_*/learn_*/recall_*);写/家务原语下沉 cockpit;两 persona 条件注册让 thin 手只见 9 个执行意图(失明在 wire 上成立)。"
 why: "30 工具混了意图/原语/脑侧家务,~16 个裸工具被手直调、绕过 /work·/team·/learn 前门,调用链无纵深;且旧 persona split 漏(手仍有 complete/block/claim/comment)。纵切 + 条件注册把分层从纪律变机制。"
-design_refs: ["interaction-alignment"]
+design_refs: ["surfaces"]
 deciders: [founder, architect]
 consulted: [dev]
 informed: [qa, pm]
@@ -65,11 +65,11 @@ happy-path 这些不由手碰(complete/block 由 bridge 原生做、手只 work_
 - **代价**:一次性全量改名,爆炸半径 = brain-mcp 核心 + 17 selftest + L1 命令/hook + e2e 50 用例 + 活文档 + 5 ADR
   映射指针(分 4 Phase 落,每 Phase vendor-free CI 绿)。`/team` 成为**座舱命令**(team_* cockpit-only :8932),
   远程打工手 :8930 跑 `/team` 得"不在本面"。
-- **改了哪些设计章节(`design_refs`)**:`docs/design/interaction-alignment.md §9`(目标态→已落地)。活文档
+- **改了哪些设计章节(`design_refs`)**:`docs/design/3-surfaces/surfaces.md §9`(目标态→已落地)。活文档
   `inner-outer-loop-contract.md`/`hermes-orchestration-mechanics.md` + `brain-mcp/README.md` 同步;历史 ADR
   0006/0007/0011/0020/0021 加映射指针(不重写)。
 - **后续**:落地在分支 `refactor/brain-mcp-intent-layering`,待 review→merge→**部署时** `docker compose restart
   brain-mcp brain-mcp-orchestrator`(源码只读挂载,无需 rebuild)。e2e audit 既有 DRIFT(CC02/CC08/GV01/GV02
   有目录无实现)是 master 既存债,本次未处理。
 
-> 注:这是**决策档案**,不是现状参考。系统**现在**怎么样看 `docs/design/interaction-alignment.md §9`。
+> 注:这是**决策档案**,不是现状参考。系统**现在**怎么样看 `docs/design/3-surfaces/surfaces.md §9`。

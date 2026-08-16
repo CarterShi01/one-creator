@@ -16,7 +16,7 @@ one-creator@6313785f   暴露面设计章 + 执行计划(仅文档,无代码改�
 
 设计:[`docs/design/2-interfaces/interfaces.md`](../../design/disclosure-plane.md)
 计划:[`docs/briefs/disclosure-plane-spec-and-plan.md`](../../briefs/disclosure-plane-spec-and-plan.md)
-上一版:[`docs/design/hand-oc-contact-surface.md`](../../design/hand-oc-contact-surface.md)(本轮修订其 A2 / §4a)
+上一版:[`docs/design/3-surfaces/progressive-disclosure.md`](../../design/hand-oc-contact-surface.md)(本轮修订其 A2 / §4a)
 
 ## 一句话背景
 

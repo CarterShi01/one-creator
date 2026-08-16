@@ -305,7 +305,7 @@ profile 'mcp-canary' 不在本项目 squad(用什么开什么)。
 > 全装 + 运行期门(ADR 0050 两阶段)本身没有问题,§8 实测①(热重载)确认的"门仍必要"结论不变。
 >
 > **B7 漂移告警挂在 gate-B 后面这个结构缺陷判断依然成立**,已在 P4 通过 statusline 解耦
-> (`docs/design/hand-oc-contact-surface.md` §9.4 丙8)—— 这部分修复不受本次更正影响。
+> (`docs/design/3-surfaces/progressive-disclosure.md` §9.4 丙8)—— 这部分修复不受本次更正影响。
 >
 > **brain-mcp 注册端点本身(占位符 `x`)是本次复测中发现的一个真实、独立的 bug,已修复**
 > (重新注册为这台机自己的 tailnet IP `100.80.85.62`,MCP 握手 + `tools/list` 实测 87 个工具连通)。

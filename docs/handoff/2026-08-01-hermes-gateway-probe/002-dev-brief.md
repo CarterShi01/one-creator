@@ -33,7 +33,7 @@ side: dev
 **那是部署验证,不是功能验证。** 它证明了「请求打得进 panel」,没证明
 「一个 run 真的经 brain-mcp → Gateway :8642 → Hermes 跑完并把结果流回来」。
 
-`docs/design/agent-relay.md` 自己也标着:
+`docs/design/3-surfaces/surfaces.md` 自己也标着:
 
 > 🟡 draft — **设计已定,Gateway 侧未经运行时验证。**
 > 001 发出至今**没有 core 回报**。所以本章的 `/v1` 契约来自 hermes-webui 的真实客户端,不是猜的

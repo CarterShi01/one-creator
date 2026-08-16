@@ -58,7 +58,7 @@ cockpit / gate / projection / 记忆分层都是它的部件。
 本文件只留**每个会话都为真**的内容(使命/glue-only)。以下四段原是常驻段,2026-08-07 曾搬成
 tier:0 skill 自动注入每只手;因触发条件近乎恒为真(「按需」是幻觉,正文照样全量进上下文,
 还多付一次 tool call),**2026-08-11 从 `team/core/catalog.yaml` 摘除,不再注入任何手**。
-正文原样留在仓里,当普通文档按需 Read(设计见 [`docs/design/hand-oc-contact-surface.md`](docs/design/hand-oc-contact-surface.md)):
+正文原样留在仓里,当普通文档按需 Read(设计见 [`docs/design/3-surfaces/progressive-disclosure.md`](docs/design/3-surfaces/progressive-disclosure.md)):
 
 - 碰 WorkItem / Card / Hermes Task / Brain MCP / Cockpit / 执行层架构 → 读 [`team/core/skills/oc-execution-model.md`](team/core/skills/oc-execution-model.md)(原 §WorkItem × Hermes 执行,ADR 0081/0097)
 - 要往 memory 写东西、或 auto memory 提醒"要不要记住" → 读 [`team/core/skills/oc-memory-tiering.md`](team/core/skills/oc-memory-tiering.md)(原 §记忆分层)

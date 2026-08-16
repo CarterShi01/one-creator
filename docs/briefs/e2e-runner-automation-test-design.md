@@ -11,7 +11,7 @@
 
 ## 0. 为什么要和 M 轴分开
 
-OC 有两条根本不同的执行范式,`docs/design/hand-oc-contact-surface.md` 意义上是两个不同的"接触面":
+OC 有两条根本不同的执行范式,`docs/design/3-surfaces/progressive-disclosure.md` 意义上是两个不同的"接触面":
 
 | | M 轴(已完成,`e2e/journeys/m*.sh`) | Runner 轴(本文档,`e2e/runner/r*.sh`) |
 |---|---|---|

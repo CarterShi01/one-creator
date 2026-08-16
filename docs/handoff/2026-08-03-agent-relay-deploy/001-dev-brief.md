@@ -15,7 +15,7 @@ side: dev
 
 背景一句话:座舱新增了一条链路 —— 浏览器 ←SSE← panel ←MCP← brain-mcp ←HTTP `/v1`←
 Hermes Gateway(:8642)。此后**「问 OC / 让 OC 干活」全部路由到后台那个真 agent**,
-座舱自己只做导航与讲解。设计见 [`docs/design/agent-relay.md`](../../design/agent-relay.md)。
+座舱自己只做导航与讲解。设计见 [`docs/design/3-surfaces/surfaces.md`](../../design/agent-relay.md)。
 
 > 📮 **本单吸收了 [`2026-08-01-hermes-gateway-probe/001-dev-brief.md`](../2026-08-01-hermes-gateway-probe/001-dev-brief.md)
 > 里仍未回答的部分。** 那单发出至今无回报,而它问的三件事现在是**这条链路能不能通的硬前置**。

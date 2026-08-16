@@ -1,6 +1,6 @@
 # 手 ↔ OC 接触面 —— 执行计划
 
-> 设计见 [`docs/design/hand-oc-contact-surface.md`](../design/hand-oc-contact-surface.md)。
+> 设计见 [`docs/design/3-surfaces/progressive-disclosure.md`](../design/hand-oc-contact-surface.md)。
 > 审视证据见 [`docs/briefs/hand-materialization-surface-audit.md`](hand-materialization-surface-audit.md) §1–§8。
 > 原则:**渐进式暴露** —— 常驻只留入口,内容在被需要的那一刻才进 context。
 

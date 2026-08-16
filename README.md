@@ -48,7 +48,7 @@ OC 同时服务两个带宽有限的接收者：
 | Agent → 人 | `/result` 对齐验收与边界 | `/next` 压成当前可行动项 |
 
 `/learn` 负责把稳定结论回流，`/brain` 负责查询系统认知。命令面详见
-[`command-surface.md`](docs/design/command-surface.md)。
+[`command-surface.md`](docs/design/3-surfaces/surfaces.md)。
 
 ## Storage Custody
 

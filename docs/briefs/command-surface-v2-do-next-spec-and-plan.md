@@ -297,7 +297,7 @@ CLI 打印「更早的改动请去座舱看」。**静默截断会让人以为"�
 | `team/core/commands/README.md` | 四轴改为 `/do`=提事 · `/next`=轮到我 · `/learn`=回流 · `/brain`=理解 |
 | `capability/core/catalog.yaml` 的 `kind:command` 条目 | 改 name + argument_hint |
 | hooks 里对 `/work` `/team` 的引用 | 全仓 grep 换掉 |
-| `docs/design/command-surface.md` | 重写;`adrs` 加 `0093` |
+| `docs/design/3-surfaces/surfaces.md` | 重写;`adrs` 加 `0093` |
 | `docs/design/opc-cockpit.md` | 补 §双面分工与对账;`adrs` 加 `0093` |
 | `e2e/cases/*` 里引用旧命令的断言 | 见 journey-e2e brief(该套件同期重构) |
 | `docs/briefs/usage-depth-…md` | 顶部加指针:§2/§3.1 已被 ADR 0093 取代,二维网格与 L1c 保留 |

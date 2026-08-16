@@ -88,7 +88,7 @@ ambient 本身不产生任何判断、推理、结论或建议。
 **这只在仓库私有的前提下成立** —— 仓库若转为公开,必须先把它们移出;git 历史抹不掉,事后补救无效。
 
 这也是公网侧只 pull **投影仓**而不是本仓的一条旁证:整仓 clone 到公网机,
-等于把这些文件一起放上去。见 [`cockpit-layout.md`](cockpit-layout.md)。
+等于把这些文件一起放上去。见 [`cockpit-layout.md`](3-surfaces/surfaces.md)。
 
 ## 6. 关键不变量
 

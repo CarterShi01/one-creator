@@ -470,7 +470,7 @@ Agent E: Cockpit surfaces + Panel routes
 交付：
 
 1. 新增 ADR：Semantic Catalog 是现有真相源的接收者投影，不是第二真相源；
-2. 新增 `docs/design/semantic-handbook.md` current 章节，回指 ADR；
+2. 新增 `docs/design/3-surfaces/surfaces.md` current 章节，回指 ADR；
 3. 冻结 §3 schema、状态双轴、source precedence、Founder/Partner exposure；
 4. 保存基线：当前 Bot context 字符/token 估算、问答调用次数、公开 routes/tools/nav 数；
 5. 给现有 LLM client 增加 usage 采集设计，不在 P0 改运行路径。

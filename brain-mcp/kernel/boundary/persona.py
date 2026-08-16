@@ -5,7 +5,7 @@ Hermes 另具 Resident Agent Provider 生命周期，但不拥有业务 authorit
 ADR 0011 says the hand must be 失明 (can't see the whole board/team) +
 can't write control structure. Brain 是统一业务写入门，Backlog/oc.db 是执行状态 authority。
 
-三层纵切(docs/design/interaction-alignment.md §9):brain-mcp = L2 意图层；Project Intent
+三层纵切(docs/design/3-surfaces/surfaces.md §9):brain-mcp = L2 意图层；Project Intent
 增加一组 Project 内部规范图工具（读面供 Ask，Dream/写面由座舱治理），原生原语下沉为 cockpit-only。机制(最小、零 Hermes
 侵入):服务按 env `OC_MCP_PERSONA`(默认 `hand`)跑成 ONE persona,server.py **条件注册**——
 手 persona 只注册 `HAND_SURFACE` 声明的窄面；其中看板写原语仅保留按创建/作废对称
@@ -424,7 +424,7 @@ CRON_WRITE = frozenset({"cron_create", "cron_update", "cron_delete",
                         "cron_pause", "cron_resume", "cron_run_now"})
 CRON_INTENTS = CRON_READ | CRON_WRITE
 
-# ── Agent 中继面(docs/design/agent-relay.md)────────────────────────────────
+# ── Agent 中继面(docs/design/3-surfaces/surfaces.md)────────────────────────────────
 #
 # **总原则(创始人 2026-08-03):座舱只做页面导航与讲解;其余一切「问 OC / 让 OC 干活」
 # 都经这一面路由到后台 Hermes**。Hermes 具有推理/shell/MCP 执行能力，

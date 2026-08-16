@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Core-machine acceptance runner for the agent relay (docs/design/agent-relay.md).
+"""Core-machine acceptance runner for the agent relay (docs/design/3-surfaces/surfaces.md).
 
 The chain: browser <-SSE- panel <-MCP- brain-mcp <-HTTP /v1- Hermes Gateway <- the
 real Hermes. The Gateway is reachable only inside `hermes-net`, so anything needing
