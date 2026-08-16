@@ -66,13 +66,22 @@
       "format": "date"
     },
     "acceptance_questions": {
-      "description": "新人验收闸(G8)的输入:5 个关于本枝的问题,一个零上下文 agent 只读 README + 本枝正文应当全部答得出。canon 篇必填。问题与章节同文件同 commit,所以不会与内容脱节。",
+      "description": "新人抽查的输入：5 个关于本枝的问题，一个零上下文的人或 agent 只读 README + 本枝正文应当全部答得出。canon 篇必填——必填的是问题本身（结构，可机检），不是“答得出”这个判定（主观、不可复现，故不作闸）。",
       "type": "array",
       "minItems": 5,
       "maxItems": 5,
       "items": {
         "type": "string",
         "minLength": 8
+      }
+    },
+    "domains": {
+      "description": "本章讲哪个/哪些一级公民 Domain 的真相(取 .gen/domain-surfaces.v2.json 的 domain id)。各章自己声明,不集中维护映射表;CI 校验每个 id 是真 Domain。命令章、协议章与跨层章可不填。",
+      "type": "array",
+      "uniqueItems": true,
+      "items": {
+        "type": "string",
+        "pattern": "^[a-z0-9](?:[a-z0-9-]{0,62}[a-z0-9])?$"
       }
     }
   }

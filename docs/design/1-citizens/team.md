@@ -2,6 +2,7 @@
 doc: design
 title: "Team — 角色、装备，与「谁来做」怎么和「做什么」保持正交"
 status: current
+domains: [team]
 canon_ref: citizens
 summary: "Team 声明角色与它们的装备，用带优先级的 selector 把资源匹配给角色。它回答谁来做，不拥有任何工作事实，也不知道自己会被装到哪只手上。"
 last_reconciled: "2026-08-16"

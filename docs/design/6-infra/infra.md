@@ -2,6 +2,7 @@
 doc: design
 title: "基础设施 — 系统跑在什么之上，以及怎么知道它还好着"
 status: current
+domains: [infra]
 canon: infra
 summary: "机器、组件、手三张声明表描述系统跑在什么之上；断言与规程是独立的一级对象，所以一个东西可以挂多条检查，而「没人看着」的表达是没有断言。关系全部从声明派生，一处也不手抄。"
 acceptance_questions:

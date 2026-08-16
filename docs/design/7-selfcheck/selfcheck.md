@@ -127,6 +127,32 @@ python3 brain-mcp/ops/compile-client-manifest.py      # 可调用工具清单
 就会同时变长和变得不可证伪**——读者无法分辨哪句讲的是活的、哪句讲的是死的。
 所以代码注释和设计文档归同一条规矩，都由机器守。
 
+## 一件新事落在哪一枝
+
+上面回答"已有的事归谁管"，这里回答它的逆问题：**一个还不存在的诉求，该往哪一枝加、
+改什么声明、过哪道门。** `/brain` 回答"落位"类问题时以此为唯一判据，不另立第二份
+（见 [`../3-surfaces/brain-command.md`](../3-surfaces/brain-command.md)）。
+
+| 想加的东西 | 落在哪一枝 | 改什么声明 | 门 |
+|---|---|---|---|
+| 一类新的业务事实 | `1-citizens/` | 新 Domain 的 model + [Manager](../glossary.md#manager) | `domain/compiler/build_surfaces.py --check` |
+| 给已有公民加一个操作 | `1-citizens/` | 该 Manager 的 `OperationSpec` | 同上 + Brain wire fixture |
+| 一个新的数据落盘位置 | `5-storage/` | `storage/core/layout.yaml` 增一条 | `custody` 与 `recovery` 必填 |
+| 一个新的 agent 身份 | `2-interfaces/` | System Profile（公民派生）或 Business Profile（[Team](../glossary.md#team) 派生） | `agent-profile/ops/compile.py --check` |
+| 一个新的业务角色或外部工具 | `1-citizens/` | Team 的 Role / Skill / Resource | **先落 draft，经人工晋级** |
+| 一个新的用户命令 | `3-surfaces/` | 命令 spec + `oc.requirements` | 先证明它对应人的一个真实动作 |
+| 给已有命令加一项能力 | `3-surfaces/` | 该命令的 `oc.requirements` | `release_resolver` 闭包校验 |
+| 一只新的 [Hand](../glossary.md#hand) | `4-distribution/` | renderer + applier 各一 | install / no-op / upgrade / rollback 全绿 |
+| **只是想问或查一件事** | **不加东西** | — | 先确认既有面答不了 |
+
+最后一行是 glue-only 总纲的落地形态：**"能不能不加"永远是第一个要问的问题。**
+
+三条不变量约束这张表本身：
+
+1. 新增只能发生在**恰好一枝**。同一个诉求要在两枝各加一半，说明枝的划分错了，先改枝不改诉求。
+2. 每一行的"门"必须是**已存在的确定性校验**。没有对应的门，先补门。
+3. 本表只说"落在哪"，不说"值不值得做"——后者是 `/ask` 的事。
+
 ## 谁来管
 
 系统侧的职责由各公民的 [operator](../glossary.md#operator) 承担

@@ -3,7 +3,7 @@
     "max_reader": 1,
     "min_reader": 1
   },
-  "content_digest": "sha256:b78bd1bd69485653963e63a3f3a03d964a3e79fefe34846423f3dc01960038de",
+  "content_digest": "sha256:c73513402afbaebee063a9d4dcb0398fd0ee1e0856e424a76a8280029ee340bf",
   "contents": [
     {
       "digest": "sha256:86790832ff864c46f6bae545c1517621b032b5d224188c4b1c02fb734d177d42",
@@ -511,7 +511,7 @@
     }
   ],
   "inputs": {
-    "domain_surface": "sha256:098fab687ddebea5da57721f2e61cc1a57e2b9cb01ef6b6863214ed4372d3808"
+    "domain_surface": "sha256:36ee8aa6135751e07a58cd67b43e9f22ee90656bc5041973a0648cb3d217b78e"
   },
   "profiles": [
     {
@@ -4456,5 +4456,5 @@
     }
   ],
   "schema": "oc.agent-profile-catalog/1",
-  "source_revision": "sha256:4ab4967527065fca92966ce90ccca10044734fc10596f6205c6322586f5c35f7"
+  "source_revision": "sha256:03a4d3dd503549fc6ce4d79f90586dfbb1d2ad934c463e4678176a587cefaa88"
 }

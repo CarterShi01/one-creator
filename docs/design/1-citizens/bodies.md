@@ -2,6 +2,7 @@
 doc: design
 title: "Memory · Notebook · Desk — 三个正文所有者"
 status: current
+domains: [memory, notebook, desk]
 canon_ref: citizens
 summary: "三个公民拥有的是无界正文而非结构化字段，所以用 domain.yaml 声明而非 typed Manager。Memory 管系统的长期事实，Notebook 管个人知识库，Desk 管 principal 私有文件树。"
 last_reconciled: "2026-08-16"

@@ -2,6 +2,7 @@
 doc: design
 title: "一级公民 — 谁拥有业务事实，以及它怎么把事实公开出来"
 status: current
+domains: [architecture, desk, goal, infra, memory, notebook, project, project-intent, team, workitem]
 canon: citizens
 summary: "九个一级公民各自拥有一类业务事实。每个公民用两种方式之一声明自己：typed Manager 或 domain.yaml；两者都编译成同一份 DomainSurface，成为系统里唯一的对外面。"
 acceptance_questions:

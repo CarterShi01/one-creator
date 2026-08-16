@@ -298,6 +298,17 @@ def main():
     _gate = errors if _tree else warnings
     canon_holders = {}   # domain -> [(file, status)]  canon claims, checked for uniqueness after the loop
     canon_refs = []      # [(file, domain)]  canon_ref claims, checked for existence after the loop
+    # A chapter declares which citizen Domain's truth it carries, and the id must be
+    # a real one. Chapters and citizens had only prose in common before, so nothing
+    # machine-readable could join them; a hand-written mapping table would have been
+    # a second source of truth, so each chapter declares its own and this gate holds it.
+    known_domains = set()
+    _cat = os.path.join(os.path.dirname(os.path.dirname(os.path.normpath(adr_dir))) or ".",
+                        ".gen", "domain-surfaces.v2.json")
+    if os.path.isfile(_cat):
+        import json as _json2
+        known_domains = {str(d.get("truth", {}).get("owner"))
+                         for d in _json2.load(open(_cat, encoding="utf-8")).get("domains", [])}
     design_chapters = {}  # path -> frontmatter, for the tree/budget/glossary gates below
     d_schema = None
     if os.path.isdir(design_dir):
@@ -323,6 +334,11 @@ def main():
             if not isinstance(dfm, dict):
                 continue
             design_chapters[p] = dfm
+            if known_domains:
+                for dom in dfm.get("domains") or []:
+                    if dom not in known_domains:
+                        errors.append(f"{p}: domains 含 '{dom}',但它不是真 Domain"
+                                      f"(取值须是 .gen/domain-surfaces.v2.json 的 domain id)")
             if d_validator:
                 for e in sorted(d_validator.iter_errors(dfm), key=str):
                     errors.append(f"{p}: design schema: {e.message}")

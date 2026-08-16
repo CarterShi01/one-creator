@@ -3,7 +3,7 @@
     "max_reader": 2,
     "min_reader": 2
   },
-  "content_digest": "sha256:098fab687ddebea5da57721f2e61cc1a57e2b9cb01ef6b6863214ed4372d3808",
+  "content_digest": "sha256:36ee8aa6135751e07a58cd67b43e9f22ee90656bc5041973a0648cb3d217b78e",
   "domains": [
     {
       "objects": [
@@ -3172,7 +3172,7 @@
           "visibility": "scoped"
         }
       ],
-      "source_digest": "sha256:719072fc80f168fd93b6477aa1f9b704fe3d3d81b078e16c98eb77ee44b0d73c",
+      "source_digest": "sha256:4fe211c9b6a28efc04db1ff3032db4f34c1c22b6693fcf32c5af6c58ada9600b",
       "summary": "项目身份、归属 Area/Goal、成员可见性与物化落点的声明域。",
       "title": "Project",
       "truth": {

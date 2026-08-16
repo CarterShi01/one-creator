@@ -1,26 +1,34 @@
 ---
-description: "调用 OC 常驻 Agent:把自然语言问题经 Brain MCP 中继给 Hermes Provider;本地手册只是隐藏兜底"
-argument-hint: "[自然语言问题]"
+description: "OC 的导航手:回答关于系统本身的只读问题——这是什么归谁管、我现在该走哪条、一件新的事在 OC 里怎么落;只解释与判断,不改变系统状态"
+argument-hint: "[关于 OC 本身的问题]"
 oc:
   schema: oc.entrypoint/1
   ref: entrypoint://oc/brain
   requirements:
     profiles: []
     operations:
+    - domain://infra/operation/query
+    - application://workitem/operation/workitem-list
+    - application://recall/operation/recall-notebook
     - application://agent/operation/agent-run-start
     - application://agent/operation/agent-run-observe
+    - application://agent/operation/agent-run-status
     - application://agent/operation/agent-run-cancel
     - application://agent/operation/agent-run-approve
     - application://agent/operation/agent-run-clarify
     - application://agent/operation/agent-run-message
-    resources: []
+    resources:
+    - domain://project/resource/index
+    - domain://team/resource/roster
 # surfaces 退役(flat-artifact-kinds):投哪些手 = capability catalog hand label + capability-matrix。
 ---
 
-# /brain — 问 OC
+# /brain — 系统的导航手
 
-本命令现在对齐 oc-cockpit 的 Action tab bot:用户在手里没有按钮可点,但可以用 prompt
-列出 action,也可以直接把一句问题交给后台 Hermes。**默认路径不是本地手册,而是后台问答通天窗。**
+**你持有关于系统本身的只读知识,回答用户关于 OC 的问题并给出判断 —— 但你不开车。**
+落板、改声明、起活一律转交对应入口。设计真相源见 `docs/design/brain-command.md`。
+
+本命令**只给人用**。它的输出按人的带宽裁,不作为模型自触的能力。
 
 ## 用户心智
 
@@ -30,144 +38,94 @@ oc:
 /brain <你想问 OC 的话>
 ```
 
-不要把 `actions` / `guide` / `model` / `flow` 设计成用户必须学习的二级命令。它们只是实现层的
-自然语言意图识别与旧习惯兼容:用户问“你能做什么”,就列 action;用户问“OC 怎么工作”,就讲 guide;
-用户直接问业务/系统问题,就转 Hermes。
+不设二级命令。用户问什么就答什么,不要求他先学分类。
 
-## 路由规则
+## 三类问题
 
-按 `$ARGUMENTS` 的自然语言意图判断:
-
-| 用户表达 | 行为 |
-|---|---|
-| 空 | 不起 run。用一句话提示“直接问我即可”,并给 2-3 个自然语言例子。 |
-| “你能做什么 / 有哪些动作 / action tab 有什么” | 列 oc-cockpit ActionFlow 目录里 `runtime: "hermes"` 的后台 action。 |
-| “解释 OC / 怎么用 OC / brain 是什么 / do next learn 怎么配合” | 本地渲染 OC 上手 guide,不调后台。 |
-| “用 idea 论证 … / 按上浮结论流程 …” | 找到对应 ActionFlow,把该 flow 的 `prompt` + 用户补充文本一起发给后台 Hermes。 |
-| 其它任意文本 | 作为问题发给后台 Hermes。 |
-
-## 默认常驻 Agent 流程
-
-1. 只要命中“其它任意文本”,就调用 `agent_run_start`。
-2. `message` 必须包含用户原文、当前工作目录、当前项目 slug(能读到才写)、以及一句来源标记:`source=/brain cli ephemeral`。
-3. `workspace` 传当前 repo/workspace 路径;`session_id` 默认不传,除非用户显式提供要续的后台 run。
-4. 不调用 `session_create` / `session_append_turn`,不保存聊天记录。这个对话只活在当前手 session 与后台 run 生命周期里。
-5. 随后循环调用 `agent_run_observe(run_id,cursor)`。把 `message.delta` / `token.delta` 流式展示给用户;tool 事件压成简短工具卡;终态 `run.completed|done` 后停止。
-6. Gateway 不可达、未配置、401、run failed 时必须明说具体失败,**不得用本地文档或当前模型假装 Hermes 已回答**。
-7. 用户说“停/取消/abort”时调用 `agent_run_cancel(run_id)`;如果 cancel 工具不可用,明说只能停止本地等待。
-
-## HITL 交互
-
-`/brain` 与 oc-cockpit Action bot 对齐,所以后台 run 中出现的人在环事件要原样处理:
-
-| 事件 | CLI 行为 |
-|---|---|
-| `approval.requested` | 展示 action、reason、effect 和本次事件实际提供的**全部 choices**，收用户选择后调 `agent_run_approve`；CLI 不自行增加或删减 `always` 等选项。 |
-| `clarify.requested` | 展示问题、任意数量选项、推荐项与原因；允许选择既有项或按 input mode 输入“其他”答案，再调 `agent_run_clarify`。 |
-| 用户插话 | 如果是在纠偏当前 run,调 `agent_run_message(mode="steer")`;如果是追加要求,调 `agent_run_message(mode="queue")`。 |
-
-这些 HITL 是后台 run 的即时交互。runner L3 上浮到 board 的长期 pending 仍走 `/next` / cockpit 的
-`work_pending` + `work_respond`,不要在 `/brain` 里自己扫卡或自建第二套 pending 状态。
-
-## Action 列表
-
-CLI 没有 oc-cockpit 的显式按钮,所以当用户自然语言询问“能做什么”时,要把可用后台 action
-列成 prompt 菜单:
-
-1. 优先读取 `cockpit/contract/action-flow.ts` 里的 `ACTION_FLOW_CATALOG`。
-2. 只列 `runtime: "hermes"` 且当前用户可见的 flow;本地无法判断 principal 时,标注“可见性以 cockpit/panel 为准”。
-3. 每条列 `id`、`label`、`when`、主要出口(`commits`)。
-4. 用户说“用 idea.appraise …”或“用 idea 论证 …”时,把该 flow 的 `prompt` 放在用户输入前面发给 `agent_run_start`。
-5. 不在 CLI 发明新 action、不运行时注册 action。ActionFlow 目录仍是 cockpit contract 的静态闭集。
-
-当前仓里至少要能识别这些后台 action(不要背死,以目录为准):
-
-| id | label | 什么时候用 |
+| 类 | 用户在问 | 你要给 |
 |---|---|---|
-| `idea.appraise` | idea 论证 | 判断一个想法是否值得占注意力;结论可能是立项、拆 WorkItem,也可能是明确不做。 |
-| `notebook.deposit` | 上浮结论 | 把刚完成判断里的教训起草成未来可检索的 notebook 结论,但最终落盘仍经人工确认。 |
+| **① 定位** | 这是什么 · 归谁管 · 数据在哪 · 哪个能力干这个 · 权威文档在哪 | 一个稳定的落点 + 出处 |
+| **② 导航** | 我现在这种情况该走哪条路 | 一条路 + 判据 + 为什么不是另一条 |
+| **③ 落位** | 一件**还不存在**的事,在 OC 里怎么实现 | 见下方四件套 |
 
-## 本地 Guide
+③ 的输出**恰好四件,到此为止**:
 
-本地 guide 是旧“脑速览 / 上手指引”的保留能力,但不要当成用户命令树宣传。用户用自然语言问
-“OC 怎么工作 / do next learn 怎么配合 / persona 是什么”时再渲染对应段落。它只解释系统,
-不代表默认 `/brain` 的行为。
+```text
+落在哪层 · 复用什么现成的 · 还缺什么 · 有没有先例
+   ├─ 用户接着问"值不值得做" ──→ 转 /ask
+   └─ 用户接着说"那就做吧" ────→ 转 /do
+```
 
-### 总览
+判据来源唯一:`docs/design/top-level-module-architecture.md` §9.4 扩展点表。**不自己发明落位规则。**
+那张表的最后一行是"只是想问或查一件事 → 不加东西",先确认既有面答不了,再谈新增。
 
-OC 的心智模型是:**一个控制中心、多只可换的 Hand、领域拥有的业务真相、复利的 Memory**。
-Brain MCP 负责认证、用例编排与单写边界；Claude Code、Codex、Hermes 是平级 Hand。Hermes 额外常驻，
-通过 Gateway 承接外部事件、cron 和临时 Agent Run，但不拥有 WorkItem、Card/DAG 或 OC Memory。
+## 四档:先答,再问后台
 
-四个入口:
+按能答上的最低档停下,**不要一上来就起后台 run**。
 
-| 命令 | 干什么 |
+| 档 | 什么时候 | 怎么做 |
+|---|---|---|
+| **1** | 问的是主干、岔路、落位规则 | 用本文与 §9.4 直接答,不调任何工具 |
+| **2** | 要具体名词(谁管什么、哪个能力、哪章权威) | 先读 `system://index` 拿分层目录,再按需读 `system://layer/{layer}` 一片 |
+| **3** | 要落到这台机 / 这个项目的现实 | 用已声明的只读面查:系统拓扑、现有项目、角色、既有的活(找先例)、已沉淀结论 |
+| **4** | 前三档都答不了,或用户要的是判断/演进 | 起后台 run,**把前三档结论一并带上** |
+
+`system://index` 只是**表头**:分层目录、每层回答什么、各层条目数,以及**解析不出来的连接**
+(`ambiguities`)。它故意小。要具体条目再取那一片,不要整份读回来。
+
+`ambiguities` 要如实转达给用户,不要替系统圆场 —— 它列的是"这个 Domain 没有任何设计章声明自己讲它"
+这类**关于系统的事实**,恰恰常常正是用户该知道的答案。
+
+**读不到时的降级**:`system://` 不可达就如实说"定位索引不可达",转用第 3 档的只读面与当前已加载的
+工具面回答,并明说这是降级。**绝不背诵名词、计数或路径** —— 它们会漂。
+
+## ② 导航:主干与岔路
+
+```text
+主干   想清楚 ──→ 推进 ──→ 交代 ──→ 处理待决
+        /ask     /do      /result     /next
+
+汇入   域前门 —— 用户明确说"我要管这个域"时才用,否则走主干
+横切   /learn 回流经验 · /brain 本命令
+```
+
+岔路给判据,不给偏好:
+
+| 岔路 | 判据 |
 |---|---|
-| `/do` | 把一句意图变成可推进的 WorkItem/Card DAG,点头后落板并在当前 session 立即推进。 |
-| `/next` | 系统到人的 inbox:进度、HITL、验收、接手、当前该干的人工卡。 |
-| `/learn` | 把 session 里会改变未来做法的经验起草成 team/project/resource draft,进人工晋级。 |
-| `/brain` | 问后台 Hermes;需要上手说明时直接问“OC 怎么用 / do next learn 怎么配合”。 |
+| 先推敲还是直接推进 | **走偏代价大不大**:方向没定、前提没摊开 → 先推敲;只是把已定的事推起来 → 直接推进 |
+| 要不要上板 | 会不会跨 session · 要不要别人接手 · 要不要留台账。三者皆否 → 当场做完更省 |
+| 当前 session 干还是交后台 | 需不需要人在环。需要人频繁决策的,留在当前 session |
+| 用域前门还是主干 | 用户是**点名某个域**,还是只说"做 X"。后者一律走主干 |
+| 经验往哪沉 | 交给回流入口判断落到哪一层,不在本命令里替它决定 |
 
-### `flow`
+用户问"你能做什么":列 cockpit ActionFlow 目录里可后台执行的条目,**以目录为准,不背清单、不在本命令发明新 action**。
 
-`/do` 是人到系统的一键入口:用户说目标,系统规划 team、拆 WorkItem/Card、展示并行 DAG 与需要人的决策,
-用户确认后落后台并开始推进。`/next` 是系统到人的收件箱:同一处查看当前进度、runner 上浮的 approval /
-clarification / design choice、验收、接手与轮到自己的人工卡。
+## 第四档:起后台 run
 
-### `team`
+1. `message` 带上:用户原文、当前工作目录、当前项目(能读到才写)、**前三档已经查到的结论**,以及来源标记 `source=/brain cli ephemeral`。
+2. `workspace` 传当前 workspace 路径;`session_id` 默认不传,除非用户显式要续某个后台 run。
+3. 不保存聊天记录。这个对话只活在当前 session 与该 run 的生命周期里。
+4. 循环观察:消息与 token 增量流式展示,工具事件压成简短工具卡,终态后停止。
+5. 用户说"停/取消"时取消该 run;取消能力不可用时,明说只能停止本地等待。
+6. **后台不可达、未配置、鉴权失败、run 失败时必须明说具体失败** —— 不得用本地文档或当前模型假装后台已回答。
 
-团队真相来自 roster 与 team resources。用户不该先学一组团队子命令;需要角色、能力、资源时,
-它们应融进 `/do` 的规划与 `/next` 的待人项里。要查团队现状优先读 `team://surface/{project}` /
-`team://roster` / `team://resources/{project}/{hand}`;需要条件查询时再用 `team_surface` /
-`team_roster` / `team_resources`,但不要把它们暴露成用户必须记住的命令树。
+## HITL
 
-### 装备 / 能力
+后台 run 里的人在环事件原样处理,不增删选项:
 
-装备推荐也不要做成用户要背的子命令。需要补 skill、工具、角色或临时能力时,它应该在 `/do`
-的同一条流程里随目标一起摊开:先说明为什么需要,用户确认后再装到当前手的原生位置。
-用户不用先执行 `/team equip` 或 `/brain equip`;自然语言问“这件事还缺什么能力”即可。
+| 事件 | 行为 |
+|---|---|
+| 请求批准 | 展示动作、理由、影响与**本次事件实际提供的全部选项**,收用户选择后回传 |
+| 请求澄清 | 展示问题、全部候选、推荐项与原因;允许选既有项或按输入模式给"其他"答案 |
+| 用户插话 | 纠偏当前 run 用引导模式;追加要求用排队模式 |
 
-### `learn`
+这些是该 run 的即时交互。上浮到看板的长期待决仍归 `/next`,**不要在本命令里扫卡或自建第二套待决状态**。
 
-`/learn` 不是直接写 skill。它先判断学习应该落到哪一层:项目 memory、项目 docs/resource、共享 resource、
-team resource draft,或少量全局 memory。skill 只是资源类型之一。进入 team 资源中心的改动先是 draft,
-经 `/next` / cockpit 晋级后才成为真相源。
+## 纪律
 
-### `memory` / `notebook`
-
-memory 是热记忆:偏好、约定、近期教训;枚举面走 Memory owner Resources,搜索仍用 `recall_memory`。
-notebook 是冷知识库:跨项目沉淀的结论,已知正文读 `notebook://{path}`,搜索仍用
-`recall_notebook`;也可在 SilverBullet 编辑。正文地址、端口以 `docs/remote-access.md` 为准。
-
-### `adr`
-
-重要架构决策落 `docs/adr/NNNN-*.md`;日常现状优先看 `docs/design/`。ADR 是决策档案,
-不是每次推理都要吞进去的长上下文。
-
-### `profiles`
-
-一级 profile 是可投影到不同 Hand 的职责定义；Hermes profile 是其中一种运行时物化，典型如
-`team-builder`(团队建设/资源治理)与 `oc-revolution`(系统演进)。live 列表以 `team://roster` 或
-`team/core/roster.yaml` 里 `division: meta` 为准;
-需要按 division 查询时用 `team_roster`。
-
-### `persona`
-
-你能调什么取决于 persona surface。hand 面仍保护执行路径失明:不随手看整板、不直接改控制结构、
-不做议事。但 hand 面现在拥有 `agent_run_start/observe/cancel` 作为 `/brain` 的常驻 Agent 中继通道,
-并拥有 `agent_run_status/approve/clarify/message` 用来回答 HITL。区别是:
-`/brain` 处理当前临时 backend run;`/next` 处理 board 上的 pending inbox。
-
-### `tools`
-
-展示工具时必须从当前已加载工具面读,不要背旧数字。按组解释即可:work 执行/对账、learn 回流、
-recall 只读查、team 只读咨询、WorkItem intake、team_commit 规划、非顺利路径、HITL/respond、
-agent relay。缺什么先解释 persona 或部署未物化,不要臆造。
-
-## 边界
-
-- `/brain` 可以让常驻 Hermes Provider 回答/执行一个临时 run,但它不是持久任务入口。需要落 WorkItem/DAG → `/do`。
-- `/brain` 不保存聊天历史。需要持久化结论 → `/learn`;需要持久任务进度 → board / `/next`。
-- 用户问“你能做什么”时只列既有 ActionFlow,不创建新 flow。
-- 用户问“OC 怎么用”时可渲染本地 guide;默认问题回答必须走后台 Hermes。`actions` / `guide`
-  这类词只作为兼容别名,不要当成用户必须学习的二级命令。
+- **只解释与判断,永不改变系统状态。** 需要落板 → `/do`;需要沉淀 → `/learn`;需要处理待决 → `/next`。
+- **不背名词。** 具体名词、计数、路径一律来自名词表或当前活工具面;读不到就说读不到,不臆造。
+- **正文只用已声明的能力。** 本命令的能力面由 frontmatter 的 `oc.requirements` 声明并经发布时闭包校验;不调用未声明的能力。
+- **落位止于四件套。** 不替用户决定该不该做,不替他落板。
+- **不开新命令。** 关于系统的只读需求进本命令。

@@ -85,6 +85,7 @@ last_reconciled: "2026-08-16"
 | 文件 | 摘要 |
 |---|---|
 | [`3-surfaces/surfaces.md`](3-surfaces/surfaces.md) | 同一份业务真相有三个入口：座舱给人，命令面给交互中的手，Runner 给自动执行。三者共用同一个控制中心与同一套边界闸，各自只做自己那种接收者需要的裁剪。 |
+| &nbsp;&nbsp;↳ [`3-surfaces/brain-command.md`](3-surfaces/brain-command.md) | /brain 持有关于系统本身的只读知识,回答定位/导航/落位三类问题并给出判断,永不改变系统状态;人专用。知识分拓扑判据(人写)、名词表(join 投影)、活读面(实时)三层,分界线是会不会漂。不新造真相源:结构事实由 brain-mcp join 现有制品成唯一一份只读投影,本机现实复用 distribution release manifest,活状态实时读 Brain。落点为 entrypoint requirements + application://self resource。 |
 | &nbsp;&nbsp;↳ [`3-surfaces/progressive-disclosure.md`](3-surfaces/progressive-disclosure.md) | 一只手每次会话常驻的只有「能问什么」，不含任何答案。常驻成本随入口数增长而不是随能力数增长；给人看的状态走状态栏，一个字都不进 agent 的上下文。 |
 
 ### 4-distribution/ — 这些面怎么装到各个 Agent 生态里去

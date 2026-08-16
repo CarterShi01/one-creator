@@ -2,6 +2,7 @@
 doc: design
 title: "Goal · Project · Project Intent — 为什么做、在哪条线上做、这条线内部什么该是什么样"
 status: current
+domains: [project, goal, project-intent]
 canon_ref: citizens
 summary: "三个公民回答工作之前的三个问题。Goal 持注意力配额与终点，Project 持工作线与成员边界，Project Intent 持项目内部的规范图；三者都不持完成态。"
 last_reconciled: "2026-08-16"

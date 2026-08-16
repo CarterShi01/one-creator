@@ -1,20 +1,24 @@
 #!/usr/bin/env python3
-"""G8 — the newcomer acceptance gate.
+"""The newcomer spot check — an aid, deliberately not a gate.
 
 A design chapter is a truth source only if someone outside the system can check
 it. Every other gate here is structural: it can tell that a chapter has anchors,
 sits in a branch and avoids narrating history, and say nothing about whether the
 prose actually explains anything. This one asks the target receiver.
 
-Each branch's canon chapter declares five `acceptance_questions`. The gate feeds
+Each branch's canon chapter declares five `acceptance_questions`. The check feeds
 a zero-context model the design README plus that one branch — nothing else, no
-repo, no other branch — and requires it to answer all five. An unanswerable
-question means the branch is missing something a newcomer needs, which is the
-finding; the model is the instrument, not the judge of style.
+repo, no other branch — and asks it to answer all five. An unanswerable question
+usually means the branch is missing something a newcomer needs; the model is the
+instrument, not the judge of style.
 
-Because the model call costs money and needs credentials, the runner is
-pluggable and the gate skips (exit 0) when none is configured. CI wires it on
-changed branches only.
+This is **not** a gate and must not be wired as one. A model answering questions
+is judged subjectively and is not reproducible run to run, so a red here is a
+prompt to go look, never a verdict that blocks a merge. What CI does enforce is
+the structural half: that every branch has a canon chapter carrying exactly five
+questions, so the check stays runnable by hand.
+
+The runner is pluggable and skips (exit 0) when unconfigured.
 
 Usage:
   check_newcomer_acceptance.py [DESIGN_DIR] [--branch <dir>] [--print]
@@ -135,11 +139,11 @@ def main():
     if "--print" in flags:
         return 0
     if failures:
-        print("\n✗ 新人验收闸未过:")
+        print("\n· 新人抽查发现缺口(供人判断,不阻塞合并):")
         for f in failures:
             print(f"  - {f}")
-        print("\n答不出不是模型的问题,是这一枝缺了外人需要的东西。补进对应章节,别改问题。")
-        return 1
+        print("\n答不出多半是这一枝缺了外人需要的东西 —— 去看一眼再补进对应章节,别改问题。"
+              "判分主观、不可复现,故不返回失败。")
     return 0
 
 

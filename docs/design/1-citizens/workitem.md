@@ -2,6 +2,7 @@
 doc: design
 title: "WorkItem — 一次完整业务改变，从建卡到验收"
 status: current
+domains: [workitem]
 canon_ref: citizens
 summary: "WorkItem 是「这件事做完了没有」的唯一答案所在：它持目标与验收，用只增不改的台账记过程，用卡片图拆执行，由不绑定具体手的 Runner 领租约执行。"
 last_reconciled: "2026-08-16"
