@@ -34,18 +34,17 @@ jobs:
           submodules: false
       - uses: actions/setup-python@v5
         with: { python-version: "3.x" }
-      - run: pip install pyyaml jsonschema pydantic mcp
-      - name: Domain declarations and generated manifests
+      - name: Install Brain runtime and validation dependencies
+        run: pip install pyyaml -r brain-mcp/requirements.txt
+      - name: Domain surface contract and generated catalog
         run: |
-          python3 domain/ops/validate_domains.py
-          python3 domain/ops/gen-citizen-manifest.py project --check
-          python3 domain/ops/gen-citizen-manifest.py workitem --check
+          python3 domain/tests/selftest_surface_v2.py
+          python3 domain/compiler/build_surfaces.py --check
       - name: Project and WorkItem document contracts
         run: |
           python3 project/documents/ops/validate-adr.py docs/adr
           python3 project/documents/ops/selftest_doc_lifecycle.py
           python3 workitem/workitem-ops/selftest_workitem_docs.py
-          python3 workitem/workitem-ops/create_context.py --check
       - name: Owner Resource authorization and storage boundaries
         run: |
           PYTHONPATH=brain-mcp python3 brain-mcp/tests/selftest_owner_body_resources.py

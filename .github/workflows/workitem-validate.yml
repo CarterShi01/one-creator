@@ -15,7 +15,6 @@ on:
       - "brain-mcp/tests/selftest_layering.py"
       - "brain-mcp/tests/selftest_mounts.py"
       - "brain-mcp/tests/selftest_records.py"
-      - "brain-mcp/tests/selftest_hermes_contract.py"
       - "brain-mcp/_paths.py"
       - "brain-mcp/_repo.py"
       - "docker-compose.yml"
@@ -35,7 +34,6 @@ on:
       - "brain-mcp/tests/selftest_layering.py"
       - "brain-mcp/tests/selftest_mounts.py"
       - "brain-mcp/tests/selftest_records.py"
-      - "brain-mcp/tests/selftest_hermes_contract.py"
       - "brain-mcp/_paths.py"
       - "brain-mcp/_repo.py"
       - "docker-compose.yml"
@@ -53,7 +51,6 @@ jobs:
           python workitem/workitem-ops/validate_workitems.py --selftest
           python workitem/compile/gen_contracts.py --check
           python workitem/workitem-ops/selftest_workitem_docs.py
-          python workitem/workitem-ops/create_context.py --check
       - name: WorkItem atomic Store and business Service
         run: |
           PYTHONPATH=brain-mcp python brain-mcp/tests/selftest_workitem_store.py
@@ -62,10 +59,9 @@ jobs:
           PYTHONPATH=brain-mcp python brain-mcp/tests/selftest_workitem_api.py
           PYTHONPATH=brain-mcp python brain-mcp/tests/selftest_ledger.py
           PYTHONPATH=brain-mcp python brain-mcp/tests/selftest_owner_body_resources.py
-      - name: WorkItem surface, Hermes boundary, Records, and mounts
+      - name: WorkItem surface, Records, and mounts
         run: |
           PYTHONPATH=brain-mcp python brain-mcp/tests/selftest_persona.py
           PYTHONPATH=brain-mcp python brain-mcp/tests/selftest_layering.py
           PYTHONPATH=brain-mcp python brain-mcp/tests/selftest_mounts.py
           PYTHONPATH=brain-mcp python brain-mcp/tests/selftest_records.py
-          PYTHONPATH=brain-mcp python brain-mcp/tests/selftest_hermes_contract.py

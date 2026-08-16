@@ -16,7 +16,7 @@ audiences: [founder, partner]
 exposure: public
 source_refs:
   - docs/design/3-surfaces/surfaces.md
-  - docs/adr/0079-cockpit-bot-scoped-function-orchestrator-and-semantic-projection.md
+  - docs/adr/archive/0079-cockpit-bot-scoped-function-orchestrator-and-semantic-projection.md
   - brain-mcp/tests/selftest_handbook.py
 relations:
   part_of: [concept.system.cockpit]

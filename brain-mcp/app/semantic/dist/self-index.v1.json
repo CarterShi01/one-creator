@@ -11,7 +11,7 @@
     },
     {
       "artifact": ".gen/mcp-client-manifest.v1.json",
-      "digest": "sha256:3f624706bce43aeeea8385a4c562f1fe22d09bf3234936232b34f73489983294"
+      "digest": "sha256:510e5bf467eab2c23efda9dbbd2c4ed5876bac7eb35bffc045e48ebb580547cd"
     },
     {
       "artifact": "agent-profile/.gen/release/catalog.json",
@@ -67,7 +67,7 @@
     },
     {
       "artifact": "brain-mcp/app/semantic/cards/system/concept.system.cockpit.yaml",
-      "digest": "sha256:277de56280270275a1e61f44a74fe6e1fda2177197ee6115a03f91ca5dc1b1b0"
+      "digest": "sha256:9c0d9755d56f27dc889bd94a599f7de90e9c4f244ddbeea68edcb7098c368001"
     },
     {
       "artifact": "brain-mcp/app/semantic/cards/system/concept.system.one-creator.yaml",
@@ -75,7 +75,7 @@
     },
     {
       "artifact": "brain-mcp/app/semantic/cards/system/concept.system.semantic-catalog.yaml",
-      "digest": "sha256:871de8eecadd6e861fcd9a08f4577e031dedb5113208896bfc821eccf340c530"
+      "digest": "sha256:c9ec3506830f907db95c1ebbeaa090af0adc24ed456e4b849e1e05413bc1cdba"
     },
     {
       "artifact": "brain-mcp/app/semantic/cards/system/surface.system.cockpit.yaml",
@@ -83,7 +83,7 @@
     },
     {
       "artifact": "brain-mcp/app/semantic/cards/task/concept.task.card.yaml",
-      "digest": "sha256:a8d2a6574f0408ae1c48a5235830f11003820e6a985ab2f782256e4f19ad209b"
+      "digest": "sha256:3296dabeb930a4a11082d9adffac15160e8d946c578b1f3edc853d40a230b107"
     },
     {
       "artifact": "brain-mcp/app/semantic/cards/task/concept.task.record.yaml",
@@ -2434,6 +2434,17 @@
       }
     },
     {
+      "ref": "application://self/resource/system-index",
+      "layer": "L1a",
+      "primitive": "resource",
+      "server": "mcp-server://brain",
+      "uri_template": "system://index",
+      "provenance": {
+        "artifact": ".gen/mcp-client-manifest.v1.json",
+        "pointer": "resources[4]"
+      }
+    },
+    {
       "ref": "domain://team/resource/roster",
       "layer": "L1a",
       "primitive": "resource",
@@ -2441,7 +2452,7 @@
       "uri_template": "team://roster",
       "provenance": {
         "artifact": ".gen/mcp-client-manifest.v1.json",
-        "pointer": "resources[4]"
+        "pointer": "resources[5]"
       }
     },
     {
@@ -2452,7 +2463,7 @@
       "uri_template": "area://{area}",
       "provenance": {
         "artifact": ".gen/mcp-client-manifest.v1.json",
-        "pointer": "resources[5]"
+        "pointer": "resources[6]"
       }
     },
     {
@@ -2463,7 +2474,7 @@
       "uri_template": "artifact://{workitem}/{artifact}",
       "provenance": {
         "artifact": ".gen/mcp-client-manifest.v1.json",
-        "pointer": "resources[6]"
+        "pointer": "resources[7]"
       }
     },
     {
@@ -2474,7 +2485,7 @@
       "uri_template": "board://{project}/mine",
       "provenance": {
         "artifact": ".gen/mcp-client-manifest.v1.json",
-        "pointer": "resources[7]"
+        "pointer": "resources[8]"
       }
     },
     {
@@ -2485,7 +2496,7 @@
       "uri_template": "desk://{principal}/{path}",
       "provenance": {
         "artifact": ".gen/mcp-client-manifest.v1.json",
-        "pointer": "resources[8]"
+        "pointer": "resources[9]"
       }
     },
     {
@@ -2496,7 +2507,7 @@
       "uri_template": "goal://{goal}",
       "provenance": {
         "artifact": ".gen/mcp-client-manifest.v1.json",
-        "pointer": "resources[9]"
+        "pointer": "resources[10]"
       }
     },
     {
@@ -2507,7 +2518,7 @@
       "uri_template": "goal://{goal}/context",
       "provenance": {
         "artifact": ".gen/mcp-client-manifest.v1.json",
-        "pointer": "resources[10]"
+        "pointer": "resources[11]"
       }
     },
     {
@@ -2518,7 +2529,7 @@
       "uri_template": "goal://{goal}/session",
       "provenance": {
         "artifact": ".gen/mcp-client-manifest.v1.json",
-        "pointer": "resources[11]"
+        "pointer": "resources[12]"
       }
     },
     {
@@ -2529,7 +2540,7 @@
       "uri_template": "memory://global/{name}",
       "provenance": {
         "artifact": ".gen/mcp-client-manifest.v1.json",
-        "pointer": "resources[12]"
+        "pointer": "resources[13]"
       }
     },
     {
@@ -2540,7 +2551,7 @@
       "uri_template": "memory://project/{project}",
       "provenance": {
         "artifact": ".gen/mcp-client-manifest.v1.json",
-        "pointer": "resources[13]"
+        "pointer": "resources[14]"
       }
     },
     {
@@ -2551,7 +2562,7 @@
       "uri_template": "notebook://{path}",
       "provenance": {
         "artifact": ".gen/mcp-client-manifest.v1.json",
-        "pointer": "resources[14]"
+        "pointer": "resources[15]"
       }
     },
     {
@@ -2562,7 +2573,7 @@
       "uri_template": "project-intent://{project}",
       "provenance": {
         "artifact": ".gen/mcp-client-manifest.v1.json",
-        "pointer": "resources[15]"
+        "pointer": "resources[16]"
       }
     },
     {
@@ -2573,7 +2584,7 @@
       "uri_template": "project-intent://{project}/{node}",
       "provenance": {
         "artifact": ".gen/mcp-client-manifest.v1.json",
-        "pointer": "resources[16]"
+        "pointer": "resources[17]"
       }
     },
     {
@@ -2584,7 +2595,7 @@
       "uri_template": "project://{project}",
       "provenance": {
         "artifact": ".gen/mcp-client-manifest.v1.json",
-        "pointer": "resources[17]"
+        "pointer": "resources[18]"
       }
     },
     {
@@ -2595,7 +2606,7 @@
       "uri_template": "project://{project}/context",
       "provenance": {
         "artifact": ".gen/mcp-client-manifest.v1.json",
-        "pointer": "resources[18]"
+        "pointer": "resources[19]"
       }
     },
     {
@@ -2606,7 +2617,7 @@
       "uri_template": "project://{project}/session",
       "provenance": {
         "artifact": ".gen/mcp-client-manifest.v1.json",
-        "pointer": "resources[19]"
+        "pointer": "resources[20]"
       }
     },
     {
@@ -2617,7 +2628,18 @@
       "uri_template": "repo://{project}/{path}",
       "provenance": {
         "artifact": ".gen/mcp-client-manifest.v1.json",
-        "pointer": "resources[20]"
+        "pointer": "resources[21]"
+      }
+    },
+    {
+      "ref": "application://self/resource/system-layer-layer",
+      "layer": "L1a",
+      "primitive": "resource-template",
+      "server": "mcp-server://brain",
+      "uri_template": "system://layer/{layer}",
+      "provenance": {
+        "artifact": ".gen/mcp-client-manifest.v1.json",
+        "pointer": "resources[22]"
       }
     },
     {
@@ -2628,7 +2650,7 @@
       "uri_template": "team://resources/{project}/{hand}",
       "provenance": {
         "artifact": ".gen/mcp-client-manifest.v1.json",
-        "pointer": "resources[21]"
+        "pointer": "resources[23]"
       }
     },
     {
@@ -2639,7 +2661,7 @@
       "uri_template": "team://roster/{role}",
       "provenance": {
         "artifact": ".gen/mcp-client-manifest.v1.json",
-        "pointer": "resources[22]"
+        "pointer": "resources[24]"
       }
     },
     {
@@ -2650,7 +2672,7 @@
       "uri_template": "team://surface/{project}",
       "provenance": {
         "artifact": ".gen/mcp-client-manifest.v1.json",
-        "pointer": "resources[23]"
+        "pointer": "resources[25]"
       }
     },
     {
@@ -2661,7 +2683,7 @@
       "uri_template": "team://surface/{project}/{scope}",
       "provenance": {
         "artifact": ".gen/mcp-client-manifest.v1.json",
-        "pointer": "resources[24]"
+        "pointer": "resources[26]"
       }
     },
     {
@@ -2672,7 +2694,7 @@
       "uri_template": "work://{project}/{path}",
       "provenance": {
         "artifact": ".gen/mcp-client-manifest.v1.json",
-        "pointer": "resources[25]"
+        "pointer": "resources[27]"
       }
     },
     {
@@ -2683,7 +2705,7 @@
       "uri_template": "workitem://{project}/{workitem}/context",
       "provenance": {
         "artifact": ".gen/mcp-client-manifest.v1.json",
-        "pointer": "resources[26]"
+        "pointer": "resources[28]"
       }
     },
     {
@@ -3958,7 +3980,6 @@
         "不是第二个 Task、Project 或 Memory Store。"
       ],
       "source_refs": [
-        "docs/design/3-surfaces/surfaces.md",
         "docs/design/3-surfaces/surfaces.md"
       ],
       "provenance": {
@@ -4006,7 +4027,7 @@
       ],
       "source_refs": [
         "docs/design/3-surfaces/surfaces.md",
-        "docs/adr/0079-cockpit-bot-scoped-function-orchestrator-and-semantic-projection.md",
+        "docs/adr/archive/0079-cockpit-bot-scoped-function-orchestrator-and-semantic-projection.md",
         "brain-mcp/tests/selftest_handbook.py"
       ],
       "provenance": {
@@ -4047,7 +4068,6 @@
         "不是 Run；Card 是稳定工作节点，Run 是一次带租约的执行尝试。"
       ],
       "source_refs": [
-        "docs/design/1-citizens/workitem.md",
         "docs/design/1-citizens/workitem.md"
       ],
       "provenance": {
@@ -4323,5 +4343,5 @@
       "gap": "chapter declares no domains"
     }
   ],
-  "content_digest": "sha256:eda941d0dd784374fded1a01a2a7e4e9573137d7b67634c3567c112626beb7e3"
+  "content_digest": "sha256:01a21aed76f2a1cfbbfc4ec1dcfb069e62a8cddee2b5ff8da5aa7eadb7e4e621"
 }

@@ -88,7 +88,8 @@ def commands() -> List[str]:
 
 def current_design() -> List[str]:
     result = []
-    for path in sorted((REPO_ROOT / "docs" / "design").glob("*.md")):
+    root = REPO_ROOT / "docs" / "design"
+    for path in sorted(root.rglob("*.md")):
         if path.name.lower() == "readme.md":
             continue
         match = FM_RE.match(path.read_text(encoding="utf-8"))
@@ -96,7 +97,7 @@ def current_design() -> List[str]:
             continue
         frontmatter = yaml.safe_load(match.group(1)) or {}
         if frontmatter.get("status") == "current":
-            result.append(path.name)
+            result.append(path.relative_to(root).as_posix())
     return result
 
 

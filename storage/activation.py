@@ -12,6 +12,7 @@ from __future__ import annotations
 import json
 import os
 import tempfile
+from contextlib import contextmanager
 from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any
@@ -30,6 +31,29 @@ _MODES = {"migrated", "fresh"}
 
 class StorageActivationError(StorageError):
     """The selected root lacks valid, verified cutover evidence."""
+
+
+@contextmanager
+def temporary_activated_root(scopes: tuple[str, ...], *, source_digest: str):
+    """Provide an activated disposable root when no runtime root is configured."""
+    from .api import configured
+
+    if configured():
+        yield
+        return
+
+    previous = os.environ.get("OC_STORAGE_ROOT")
+    with tempfile.TemporaryDirectory(prefix="oc-storage-build-") as temporary:
+        os.environ["OC_STORAGE_ROOT"] = temporary
+        try:
+            for scope in scopes:
+                activate_scope(scope, mode="fresh", source_digest=source_digest)
+            yield
+        finally:
+            if previous is None:
+                os.environ.pop("OC_STORAGE_ROOT", None)
+            else:
+                os.environ["OC_STORAGE_ROOT"] = previous
 
 
 def _write_manifest(document: dict[str, Any], selected: StorageCatalog) -> None:

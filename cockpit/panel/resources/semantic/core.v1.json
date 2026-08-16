@@ -555,7 +555,6 @@
       },
       "schema_version": 1,
       "source_refs": [
-        "docs/design/3-surfaces/surfaces.md",
         "docs/design/3-surfaces/surfaces.md"
       ],
       "summary": "系统在人的吸收上限上的生命周期投影；把无界底层压成收件箱、运行、记录、地图和常驻意图入口。",
@@ -639,7 +638,7 @@
       "schema_version": 1,
       "source_refs": [
         "docs/design/3-surfaces/surfaces.md",
-        "docs/adr/0079-cockpit-bot-scoped-function-orchestrator-and-semantic-projection.md",
+        "docs/adr/archive/0079-cockpit-bot-scoped-function-orchestrator-and-semantic-projection.md",
         "brain-mcp/tests/selftest_handbook.py"
       ],
       "summary": "当前系统真相面向 Cockpit Bot 的有界语义投影；按问题检索少量概念、页面、动作和后台 trace 卡片。",
@@ -685,7 +684,6 @@
       },
       "schema_version": 1,
       "source_refs": [
-        "docs/design/1-citizens/workitem.md",
         "docs/design/1-citizens/workitem.md"
       ],
       "summary": "Storage Work Unit 内的细粒度执行节点；Backlog markdown 持有状态、依赖边、评论与结果。",
@@ -1121,9 +1119,9 @@
       "title": "Cockpit 工作面"
     }
   ],
-  "content_sha256": "bdd9ff4f3c6b16dffb7a5ebd79b94070148cd986201a413f7c2dc1ae89a36eb3",
+  "content_sha256": "64d44c5fddf34244c73887616a544d59d80c1b4d365967478a8d7fc366d14ffc",
   "package": "one-creator-core",
   "schema_version": 1,
   "source_repo": "one-creator",
-  "source_revision": "sha256:bdd9ff4f3c6b16dffb7a5ebd79b94070148cd986201a413f7c2dc1ae89a36eb3"
+  "source_revision": "sha256:64d44c5fddf34244c73887616a544d59d80c1b4d365967478a8d7fc366d14ffc"
 }

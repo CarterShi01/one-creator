@@ -1,3 +1,11 @@
+---
+doc: runbook
+title: "Context / WorkItem P13 fresh-cut runbook"
+status: current
+summary: "Safely inventory, freeze, back up, and remove legacy Context and WorkItem state"
+last_reconciled: "2026-08-16"
+---
+
 # Context / WorkItem P13 fresh-cut runbook
 
 This runbook is the operator companion to

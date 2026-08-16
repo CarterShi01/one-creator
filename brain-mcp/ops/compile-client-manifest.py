@@ -22,9 +22,15 @@ import _paths  # noqa: E402,F401
 
 def render() -> str:
     os.environ.setdefault("OC_MCP_TRANSPORT", "stdio")
-    import server  # noqa: E402
-    from surface_client_manifest import build_client_manifest  # noqa: E402
-    manifest = build_client_manifest(server._surface_registry)
+    import _repo  # noqa: E402
+    storage = _repo.storage_api()
+    scopes = (storage.MEMORY_WORK_SCOPE, storage.OC_CORE_SCOPE,
+              storage.OBJECT_DB_SCOPE)
+    with storage.temporary_activated_root(
+            scopes, source_digest="sha256:client-manifest-build"):
+        import server  # noqa: E402
+        from surface_client_manifest import build_client_manifest  # noqa: E402
+        manifest = build_client_manifest(server._surface_registry)
     return json.dumps(manifest, ensure_ascii=False, indent=2, sort_keys=True) + "\n"
 
 
