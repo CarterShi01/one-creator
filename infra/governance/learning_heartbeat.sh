@@ -14,7 +14,7 @@
 #   ③ 账本最新 reflect_run 事件 > 8d      → 同上双保险(含"从未跑过")
 #
 # 宿主 crontab 注册(创始人已 opt-in,2026-07-02):
-#   30 9 * * * /home/claude-user/workspace/one-creator/infra/infra-ops/learning-heartbeat.sh >> /tmp/learning-heartbeat.log 2>&1
+#   30 9 * * * /home/claude-user/workspace/one-creator/infra/governance/learning_heartbeat.sh >> /tmp/learning-heartbeat.log 2>&1
 #
 # 地址统一由 Storage health-path adapter 解析；阈值仍可用 OC_HB_* 覆盖。
 set -u

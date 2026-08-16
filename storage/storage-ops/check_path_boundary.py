@@ -56,7 +56,7 @@ PROVIDER_PATHS = {
     "tools/verify_goal_layer.py",
 }
 STORAGE_INTEGRATION_PATHS = {
-    "infra/infra-ops/doctor.py",
+    "infra/governance/doctor.py",
     "tools/workitem_fresh_cut.py",
 }
 

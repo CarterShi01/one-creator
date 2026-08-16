@@ -9,15 +9,15 @@ check 类型:
   port:<host>:<port>  path:<相对路径>  storage:cutover  declared(只声明不检)
 
 用法:
-    python3 infra/infra-ops/doctor.py            # 体检,红则退出 1 + lark 告警(除非 --no-alert)
-    python3 infra/infra-ops/doctor.py --no-alert # 只打印不告警
-    python3 infra/infra-ops/doctor.py --selftest # 离线红绿例(不碰真环境)
+    python3 infra/governance/doctor.py            # 体检,红则退出 1 + lark 告警(除非 --no-alert)
+    python3 infra/governance/doctor.py --no-alert # 只打印不告警
+    python3 infra/governance/doctor.py --selftest # 离线红绿例(不碰真环境)
 只读:doctor 报告漂移,绝不自动修(修是人/runbook 的事;自动修=又一个可能坏的执行面)。
 """
 import json, os, re, sys, subprocess, tempfile, time
 
 HERE = os.path.dirname(os.path.abspath(__file__))
-REPO = os.path.dirname(os.path.dirname(HERE))   # infra/infra-ops/ → 仓库根
+REPO = os.path.dirname(os.path.dirname(HERE))   # infra/governance/ → 仓库根
 if REPO not in sys.path:
     sys.path.insert(0, REPO)
 

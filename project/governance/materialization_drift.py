@@ -41,7 +41,10 @@ def drift_findings():
     findings, skipped = [], 0
     for declaration in declarations.load_projects():
         slug = declaration.get("slug")
-        record = registry.read(slug)
+        try:
+            record = registry.read(slug)
+        except RuntimeError as error:
+            return [], skipped, False, "Storage project.registry 不可达:%s" % error
         if record is None:
             skipped += 1
             continue

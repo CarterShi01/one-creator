@@ -50,8 +50,10 @@ infra/
     *.schema.json           三类声明的 Draft 2020-12 schema
   build/                    build:镜像 overlay(← 旧 docker/)+ patches/(← 旧 hermes-patches/,vendor 补丁同属 build 期)
   compose/                  run(副栈):derper.yml · happy.yml(独立生命周期,不进主 compose)
-  deploy/                   run(公网面):nginx(← 旧 deploy/)
-  infra-ops/                operate:up.sh · validate.py · doctor.py · gen-system-view.py · ensure-api-server.sh
+  infra-ops/                contract:validate.py · selftest_*.py
+  views/                    read model:gen_system_view.py · infra_view.py
+  governance/               health:doctor.py · learning_heartbeat.sh
+  deploy/                   run:up.sh · ensure_api_server.sh · nginx/
   .state/                   doctor 等运行态缓存(gitignored)
 ```
 
@@ -67,7 +69,8 @@ infra/
 
 | 旧 scripts/ 内容 | 真实身份 | 归位 |
 |---|---|---|
-| up.sh · ensure-api-server.sh · learning-heartbeat.sh | infra operate 动词 | `infra/infra-ops/` |
+| up.sh · ensure-api-server.sh | Infra 部署执行 | `infra/deploy/` |
+| learning-heartbeat.sh | Infra 健康治理 | `infra/governance/` |
 | notebook-{backup,fold-now,public-up}.sh · notion-import.py · mac/ | notebook 功能区宿主侧 glue | `external/notebook/` |
 | lark-refresh.sh | lark 功能区 glue | `external/mcp/lark/` |
 | oc | 产品前门(见 §4) | 并入 ADR 0055 `oc` 客户端 |
@@ -76,7 +79,7 @@ infra/
 
 设计初稿曾拟用 compose `include:` 把 external 各功能区 compose 聚进主栈"一键起停"。**2026-07-03 核实各 compose 后否决**:agentgateway 把 `hermes-net` 声明为 **external 网络**(期望预存),rsshub/dmz-proxy/langbot 各自默认网络隔离——`include` 合进同一 project 会**改运行网络语义**(external-net 变自建、独立栈落进主 project 默认网),违反本章"联邦不吞并"不变式。故:
 - **拓扑声明 = `infra/core/` 三类对象**(不是合并 compose);各功能区 compose **原地不动、自持网络**。
-- **一键起停 = `infra/infra-ops/up.sh` 编排**(起主栈,按需起副栈),各栈保留自己的 `docker compose -f` 与网络拓扑。
+- **一键起停 = `infra/deploy/up.sh` 编排**(起主栈,按需起副栈),各栈保留自己的 `docker compose -f` 与网络拓扑。
 - 这与"联邦记忆引用不吞并"、materialize 的 api 门"聚合不搬家"同构:门做索引,不改被索引者的运行语义。
 
 ## 3. Infra 协议与运维闭环
@@ -90,7 +93,7 @@ infra/
   Component 依赖;对外提供 `machines/hands/components/resources/resolve`。
   Brain、Cockpit projection 与 infra-ops **不得深读 YAML**。
 - **③ `gen-system-view.py`(生成)**:`infra.api.resources()` → 按五层分组的全景表,等价 TEAM.md 之于 team。
-- **④ `infra/infra-ops/doctor.py`(校验)**:对统一资源逐条查现实(`docker ps`/`crontab -l`/
+- **④ `infra/governance/doctor.py`(校验)**:对统一资源逐条查现实(`docker ps`/`crontab -l`/
   `hermes gateway list`/备份 commit 年龄/端口探活/env-map 对照),漂移即红 + lark 告警。
   **Phase 0 的 9 天停摆,在此设计下 = doctor 首日一行红。**
 - **⑤ `infra-manager`(人机管理入口)**:创始人通过 profile 管理 Machine/Hand/Component;
@@ -140,10 +143,10 @@ Provider snapshot + secret → derived/cache 重建 → Storage/Brain/Provider �
 **毕业门不变**:能力建设中 = 项目,建成承重 = 基建(§2 入选判据"换机必重建、坏了会疼"照旧是闸,
   硬件/账号也只登记承重项,防灌水)。
 
-**`infra/infra-ops/infra_view.py`(声明读面,产能视角)**:经 `infra.api.resources()` 按
+**`infra/views/infra_view.py`(声明读面,产能视角)**:经 `infra.api.resources()` 按
 `category`(+`domain`)分组产出 Cockpit 基础设施 tab 的 read-model,两组同构字段——
 说明书(`what/category/domain/layer/declared_in/recover_how`)+
-管理指标(`presence/health/critical/freshness`)。`health` 直接 `import doctor` 复用 `run_check`,
+管理指标(`presence/health/critical/freshness`)。`health` 经 `infra.governance.doctor` 明确导入复用 `run_check`,
 零逻辑分叉;不改 `doctor.py` 的漂移检测与 `gen-system-view.py` 的拓扑全景(新条目自然出现)。
 这是 cockpit 侧读取产能存量的**唯一入口**;dumper 侧接线不在本设计范围。
 

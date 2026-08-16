@@ -20,9 +20,9 @@ Read-only over declarations. The three core declarations are composed once throu
 infra.api, so this file is unaware of the YAML layout.
 
 Usage:
-    python3 infra/infra-ops/infra_view.py           # human view grouped by category, probing live
-    python3 infra/infra-ops/infra_view.py --json    # build()'s JSON
-    python3 infra/infra-ops/infra_view.py --landed  # no probing; read what was persisted
+    python3 infra/views/infra_view.py           # human view grouped by category, probing live
+    python3 infra/views/infra_view.py --json    # build()'s JSON
+    python3 infra/views/infra_view.py --landed  # no probing; read what was persisted
 """
 import json
 import os
@@ -34,12 +34,15 @@ except ImportError:
     sys.exit("ERROR: 需要 PyYAML")
 
 HERE = os.path.dirname(os.path.abspath(__file__))
-REPO = os.path.dirname(os.path.dirname(HERE))   # infra/infra-ops/ → repo root
+REPO = os.path.dirname(os.path.dirname(HERE))   # infra/views/ → repo root
 
-sys.path.insert(0, HERE)
 sys.path.insert(0, REPO)
-import doctor  # noqa: E402  same-directory doctor.py; run_check is reused, never forked
-from infra import api as infra_api  # noqa: E402
+if __package__:
+    from ..governance import doctor  # noqa: E402
+    from .. import api as infra_api  # noqa: E402
+else:
+    from infra.governance import doctor  # noqa: E402
+    from infra import api as infra_api  # noqa: E402
 
 CATEGORY_ORDER = ["machine", "hand", "mechanism", "hardware", "account"]
 CATEGORY_LABEL = {"machine": "机器", "hand": "手", "hardware": "硬件",
@@ -67,7 +70,7 @@ def _landed_results():
     """
     if not os.path.isfile(doctor.STATE_PATH):
         raise FileNotFoundError(
-            "体检结果不存在 —— 先在宿主跑一次 `python3 infra/infra-ops/doctor.py`"
+            "体检结果不存在 —— 先在宿主跑一次 `python3 infra/governance/doctor.py`"
             "(它会写 infra/.state/health.json)")
     with open(doctor.STATE_PATH, encoding="utf-8") as f:
         return (json.load(f) or {}).get("results") or {}

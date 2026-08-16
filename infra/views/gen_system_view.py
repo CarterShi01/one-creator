@@ -4,8 +4,9 @@
 The same relation as gen-adr-index / gen-design-index have to their own domains:
 the list is the declaration, the view is its projection, and a CI diff holds it.
 
-Usage: python3 infra/infra-ops/gen-system-view.py
+Usage: python3 infra/views/gen_system_view.py
 """
+import argparse
 import os, re, sys
 
 HERE = os.path.dirname(os.path.abspath(__file__))
@@ -50,19 +51,29 @@ def build(core_dir=None):
 
 
 def main():
-    core_dir = sys.argv[1] if len(sys.argv) > 1 else None
+    parser = argparse.ArgumentParser()
+    parser.add_argument("core_dir", nargs="?")
+    parser.add_argument("--check", action="store_true")
+    args = parser.parse_args()
+    core_dir = args.core_dir
     block, n, ncrit = build(core_dir)
     wrapped = f"{START}\n{block}\n{END}"
     readme = os.path.join(INFRA, "README.md")
     header = ("# infra/ — 系统拓扑(build · compose · deploy · operate)\n\n"
-              "> ★全景自动生成★(`infra/infra-ops/gen-system-view.py`,勿手编)= `infra/core/` 投影。\n"
-              "> 模型见 [`../docs/design/system-topology.md`](../docs/design/system-topology.md);体检 `infra/infra-ops/doctor.py`。\n")
+              "> ★全景自动生成★(`infra/views/gen_system_view.py`,勿手编)= `infra/core/` 投影。\n"
+              "> 模型见 [`../docs/design/system-topology.md`](../docs/design/system-topology.md);体检 `infra/governance/doctor.py`。\n")
     if os.path.isfile(readme):
         text = open(readme, encoding="utf-8").read()
         new = BLOCK_RE.sub(lambda _: wrapped, text) if BLOCK_RE.search(text) \
             else header + "\n" + wrapped + "\n"
     else:
         new = header + "\n" + wrapped + "\n"
+    if args.check:
+        current = open(readme, encoding="utf-8").read() if os.path.isfile(readme) else None
+        if current != new:
+            raise SystemExit("FAIL Infra system view is stale; run infra/views/gen_system_view.py")
+        print("PASS Infra system view is current")
+        return
     open(readme, "w", encoding="utf-8").write(new)
     print(f"✓ 写出 {readme}(系统全景 {n} 对象,{ncrit} 关键)")
 

@@ -28,7 +28,7 @@ services:
   # ── 常驻 Hermes provider / Hand ─────────────────────────────────────────
   hermes-agent:
     build:
-      context: ./infra/build/hermes-agent   # CC overlay; FROM one-creator/hermes-agent:base (infra/infra-ops/up.sh builds base from vendor/)
+      context: ./infra/build/hermes-agent   # CC overlay; FROM one-creator/hermes-agent:base (infra/deploy/up.sh builds base from vendor/)
     image: one-creator/hermes-agent:cc
     container_name: oc-hermes-agent
     command: gateway run
@@ -224,7 +224,7 @@ services:
   # ── 看板 ────────────────────────────────────────────────────────────────
   hermes-webui:
     build:
-      context: ./infra/build/hermes-webui   # CC overlay; FROM one-creator/hermes-webui:base (infra/infra-ops/up.sh builds base from vendor/)
+      context: ./infra/build/hermes-webui   # CC overlay; FROM one-creator/hermes-webui:base (infra/deploy/up.sh builds base from vendor/)
     image: one-creator/hermes-webui:cc
     container_name: oc-hermes-webui
     depends_on:

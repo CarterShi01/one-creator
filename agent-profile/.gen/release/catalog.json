@@ -3,7 +3,7 @@
     "max_reader": 1,
     "min_reader": 1
   },
-  "content_digest": "sha256:41a1ecae7f81742c4cefe212d11cb2ade16e2cb1182de75f41b2a45da84b4533",
+  "content_digest": "sha256:de134c9ecd28edb01072999e19fefba78aa16ba9473b3e4bd11b7618d0d03c5c",
   "contents": [
     {
       "digest": "sha256:86790832ff864c46f6bae545c1517621b032b5d224188c4b1c02fb734d177d42",
@@ -13,11 +13,11 @@
       "size": 589
     },
     {
-      "digest": "sha256:3383c9c06e9587f061fcee08e0357f4dcea246093ec6fb3677aff736ef55093b",
+      "digest": "sha256:f498228b46419435ca5e421cfe603cd7c1b090a0138ef59df58c16e0111b1868",
       "media_type": "text/markdown",
       "provenance": "domain-operator+legacy-system-policy",
       "ref": "content://agent-profile/policy/infra-manager",
-      "size": 3810
+      "size": 3896
     },
     {
       "digest": "sha256:186c8f00ec6fe952ab69c935a29c9f317f34f6e6c395209d467fed5f7a389135",
@@ -62,11 +62,11 @@
       "size": 1058
     },
     {
-      "digest": "sha256:f93084173af527c3aa519922a509607434af7a4b41c33bc5c8e5c3766301bf2a",
+      "digest": "sha256:7118a1c8452257722f21aa132c62bc0338b940dee612ccd5691b40b257b47aff",
       "media_type": "text/markdown",
       "provenance": "legacy-system-skill",
       "ref": "content://agent-profile/skill/infra-ops-lifecycle",
-      "size": 3267
+      "size": 3264
     },
     {
       "digest": "sha256:458df8f28a427fce63cb6fa31dc8abbba7116f7b88e69508b7fcccb036202b5a",

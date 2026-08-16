@@ -108,7 +108,7 @@ def main():
         api._declared_target("storage://provider.hermes.home/cron/jobs.json")
         == "storage://provider.hermes.home/cron/jobs.json")
     chk("缺席的 gitignored 目录仍识别为 gitignored",
-        api._is_gitignored("notebook"))
+        api._is_gitignored("external/router/cli-proxy-api/auths/oc-probe-missing"))
 
     print("── ⑦ bridge 端口解析 ─────────────────────────────────────")
     component_names = _component_names()

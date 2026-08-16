@@ -62,11 +62,6 @@ def ensure_usage():
         raise RuntimeError("team/governance/usage 不存在")
 
 
-def ensure_infra_ops():
-    if not _add(REPO, "infra", "infra-ops"):
-        raise RuntimeError("infra/infra-ops 不存在")
-
-
 def _public_api(alias, *parts):
     """Load a domain public API under a collision-free module name.
 
@@ -178,6 +173,16 @@ def team_public_api():
 
 def infra_api():
     return _public_api("oc_infra_api", "infra", "api.py")
+
+
+def infra_view():
+    """Load the Infra read model without colliding with Brain's flat ``infra.py``."""
+    return _domain_module("oc_infra_domain", "infra", "views.infra_view")
+
+
+def infra_doctor():
+    """Load Infra governance through the same collision-free package alias."""
+    return _domain_module("oc_infra_domain", "infra", "governance.doctor")
 
 
 def infra_manager():

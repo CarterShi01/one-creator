@@ -145,8 +145,8 @@ cp external/router/cli-proxy-api/config.example.yaml \
 现有部署必须先完成 Storage runbook 和 Doctor gate，再执行：
 
 ```bash
-./infra/infra-ops/up.sh
-./infra/infra-ops/ensure-api-server.sh
+./infra/deploy/up.sh
+./infra/deploy/ensure_api_server.sh
 ```
 
 `docker compose` 的仓内 `./oc-storage` 只用于开发 fallback，不是生产默认，也不能拿一个自动创建的空目录

@@ -86,12 +86,7 @@ def main():
     chk("至少有一个节点挂了 2 条断言", bool(multi), multi)
 
     print("── ④ 最坏优先 ─────────────────────────────────────────")
-    sys.path.insert(0, os.path.join(REPO, "infra", "infra-ops"))
-    import importlib.util                                          # noqa: PLC0415
-    spec = importlib.util.spec_from_file_location(
-        "oc_doctor", os.path.join(REPO, "infra", "infra-ops", "doctor.py"))
-    doctor = importlib.util.module_from_spec(spec)
-    spec.loader.exec_module(doctor)
+    from infra.governance import doctor
 
     green = {"name": "g", "probe": {"kind": "cmd", "args": ["true"]}, "severity": "warn"}
     red = {"name": "r", "probe": {"kind": "cmd", "args": ["false"]}, "severity": "warn"}

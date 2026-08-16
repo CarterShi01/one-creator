@@ -59,7 +59,7 @@ last_reconciled: "2026-08-11"
 | 三张表**共有字段** | 7:`name area critical declared_in doctor presence recovery` |
 | Component 的条件字段 | `presence` 3/36 · `surfaces` 1/36 · `depends_on_refs` 1/36 |
 | Component 缺 `title`/`description` | machine/hand 有,component **完全没有** |
-| `recovery.how = "infra/infra-ops/up.sh"` | **重复 9 次** |
+| `recovery.how = "infra/deploy/up.sh"` | **重复 9 次** |
 | `doctor.check: declared` | **14 个节点**(全表) |
 | probe 的"类型" | 7 种前缀按字符串分发;`components.yaml:10–17` **那段注释就是类型定义** |
 | `depends_on_refs` 值域 | 只能指 Component(`api.py` 剥 `infra://` 后只查组件名)——**实现意外** |

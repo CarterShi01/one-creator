@@ -1,7 +1,7 @@
 """brain-mcp - projection/adapters/infra: a read-only adapter over the capability registry.
 
 Source of truth: `infra/core/` for declarations, plus the `.state/health.json` that
-`infra/infra-ops/doctor.py` writes for live metrics.
+`infra/governance/doctor.py` writes for live metrics.
 
 This module doesn't rebuild a read surface: the infra line already exposes a "five-bucket capacity
 view" via `infra_view.build()`. This module just imports it as a library and clips the result through
@@ -34,13 +34,12 @@ Known read-only coupling: `infra_view.build()` isn't something outside the decla
 it's the entry point the infra line declares specifically for cockpit. `selftest()` has a contract
 test watching its return shape.
 """
-import _repo
 import egress as W
+import _repo
 
 
 def _view():
-    _repo.ensure_infra_ops()
-    import infra_view as V
+    V = _repo.infra_view()
     if not hasattr(V, "build"):
         raise RuntimeError("infra_view.build 不存在:上游读面变了,infra 适配器需跟进")
     return V
@@ -88,7 +87,7 @@ def selftest():
     import tempfile
 
     V = _view()
-    import doctor as D
+    D = _repo.infra_doctor()
 
     # The upstream must still support the live flag -- without it we fall back to probing on every request.
     assert "live" in inspect.signature(V.build).parameters, \
