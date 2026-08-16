@@ -1,14 +1,9 @@
----
-doc: design
-title: "行动面 — 双向上下文编译器的输入端:主动 Action × Hermes Gateway 运行时 × Notebook 四接点"
-status: draft
-summary: "Cockpit 此前只有输出端(把无界系统状态压缩成人能看的 exception-first 摘要),缺输入端;行动面补上放大端——把人的一句模糊话编译成 agent 能吃的保真上下文。三层模型 L0 工具/L1 行动/L2 会话;推理编排交给 Hermes Gateway 的 /v1/runs + SSE + approval 并经 brain-mcp 中继(Gateway :8643 只在内网);A 原生操作保留直连,B Action Chat 与 Hermes WebUI 的 run 交互同构,写操作在 Chat 内经 runtime HITL 后调用 Brain typed mutation;Notebook 以读/写/觉/浏览四接点接入。"
-canon: action-plane
-adrs: ["0005", "0033", "0071", "0072", "0079", "0081", "0082", "0088", "0090"]
-last_reconciled: "2026-08-13"
----
+# 行动面 — 双向上下文编译器的输入端:主动 Action × Hermes Gateway 运行时 × Notebook 四接点
 
-# 行动面(Action Plane)
+> **状态:设计草案,未落地。** 本文描述的是**提议中的**形态,不是系统现状。
+> 系统现状见 [`docs/design/`](../design/README.md);本文落地后其终态描述并入对应枝干章节,本文即废。
+
+---
 
 > 🟡 **draft — 骨架已落地,细化仍在写。**
 >

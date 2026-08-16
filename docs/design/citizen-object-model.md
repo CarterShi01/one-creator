@@ -4,7 +4,6 @@ title: "一级公民对象模型 — Model、Manager、DomainSurface 与双投�
 status: current
 summary: "一级公民以 typed model/definition 表达事实，以 Manager 表达操作，经 DomainSurface v2 同时投影到 Brain wire 与 Agent System Profile。"
 canon: citizen-object-model
-adrs: ["0115", "0108", "0107", "0106", "0105", "0104", "0103", "0102"]
 last_reconciled: "2026-08-15"
 ---
 

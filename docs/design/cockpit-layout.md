@@ -4,15 +4,14 @@ title: "cockpit/ 顶层目录设计 — 五件套 · 两个不互相 import 的�
 status: current
 summary: "cockpit/ 的模块骨架:contract/shared 是公共契约(含由 brain 生成的三份闭集:面/看板动作/审批 mutation),panel 与 gateway 是两个独立进程按受众分(创始人浏览器 vs 任意机器上的手),web 是 oneshot 构建产物交 nginx 发;人只写 one-creator,机器把 cockpit/ 子树单向投影到公网仓,公网机 ff-only pull"
 canon: cockpit-layout
-adrs: ["0062", "0063", "0064", "0072", "0079", "0082", "0083", "0088", "0099", "0091"]
 last_reconciled: "2026-08-08"
 ---
 
 # cockpit/ 顶层目录设计
 
 > **本章讲 `cockpit/` 由哪几件东西组成、进程怎么切、代码怎么出仓。**
-> 频道 IA 与产品语义 → [`opc-cockpit.md`](opc-cockpit.md)。
-> 行动面三层模型 → [`action-plane.md`](action-plane.md)。中继事件词汇 → [`agent-relay.md`](agent-relay.md)。
+> 频道 IA 与产品语义 → [`docs/briefs/opc-cockpit-draft-design.md`](../briefs/opc-cockpit-draft-design.md)。
+> 行动面三层模型 → [`docs/briefs/action-plane-draft-design.md`](../briefs/action-plane-draft-design.md)。中继事件词汇 → [`agent-relay.md`](agent-relay.md)。
 > 怎么发版 → `cockpit/DEPLOY.md`。
 
 ## 1. 它是什么
@@ -157,8 +156,8 @@ one-creator/cockpit/  ──subtree split──▶  公网 oc-cockpit 仓  ─�
 
 | 想知道 | 去哪 |
 |---|---|
-| 频道 IA:收件箱 / 运行 / 记录 / 地图 | [`opc-cockpit.md`](opc-cockpit.md) |
-| L0 工具 / L1 行动 / L2 会话三层模型 | [`action-plane.md`](action-plane.md) |
+| 频道 IA:收件箱 / 运行 / 记录 / 地图 | [`docs/briefs/opc-cockpit-draft-design.md`](../briefs/opc-cockpit-draft-design.md) |
+| L0 工具 / L1 行动 / L2 会话三层模型 | [`docs/briefs/action-plane-draft-design.md`](../briefs/action-plane-draft-design.md) |
 | 中继事件词汇、断线续传、审批卡 | [`agent-relay.md`](agent-relay.md) |
 | bot 分流规则与写权限边界 | [`cockpit-bot.md`](cockpit-bot.md) |
 | 上游那三个面各是什么 | [`brain-mcp-architecture.md`](brain-mcp-architecture.md) · [`control-plane.md`](control-plane.md) |

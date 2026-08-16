@@ -4,7 +4,6 @@ title: "Agent 中继 — 座舱只做导航与讲解,一切「问 OC / 让 OC �
 status: current
 summary: "Action Chat 经 Panel→Brain relay 到固定 oc-cockpit Hermes backend。Gateway /events 实际是一次性消费 SSE queue且无 cursor；Brain 是唯一消费者，以有界 journal 分配单调 seq/cursor供 Panel 轮询和浏览器重放。approval/clarify/steer/queue 复用 Hermes 原生原语，Panel 只把 MCP 轮询投成浏览器 SSE。"
 canon: agent-relay
-adrs: ["0011", "0033", "0034", "0062", "0072", "0079", "0082", "0088"]
 last_reconciled: "2026-08-13"
 ---
 
@@ -24,7 +23,7 @@ last_reconciled: "2026-08-13"
 > **chat 的 run 交互体感与现在的 hermes-webui chat 一样**(多轮、工具、审批、澄清);
 > **差别只在:webui 是本地实现,这里是 remote 经 Gateway API。**
 
-这条原则推翻了 [`action-plane.md`](action-plane.md) 的两处旧结论,见 §7。
+这条原则推翻了 [`docs/briefs/action-plane-draft-design.md`](../briefs/action-plane-draft-design.md) 的两处旧结论,见 §7。
 
 ### 0.1 为什么这条原则是对的
 
@@ -269,7 +268,7 @@ Gateway 这条路有四种失败,**每种都要能被区分**,不能都糊成「
 
 ## 相关
 
-- [`action-plane.md`](action-plane.md) — 行动面(本章修正它的 §5.10 / §6 / §9)
-- [`opc-cockpit.md`](opc-cockpit.md) — 座舱被动面
+- [`docs/briefs/action-plane-draft-design.md`](../briefs/action-plane-draft-design.md) — 行动面(本章修正它的 §5.10 / §6 / §9)
+- [`docs/briefs/opc-cockpit-draft-design.md`](../briefs/opc-cockpit-draft-design.md) — 座舱被动面
 - `infra/build/patches/0001-api-server-run-interactions.patch` — 缺失 API 适配的受管上游 patch
 - `cockpit/docs/AGENT-CHAT-PARITY.md` — WebUI/Action Chat 能力账本

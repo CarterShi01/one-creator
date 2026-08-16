@@ -4,7 +4,6 @@ title: "/ask — 人→agent 的编译前端:重建摩擦 · 四维可判定 · 
 status: current
 summary: "落地之前推敲一个想法：先读 Project Intent 判断是否符合项目内部 larger picture，再以业务 Goal、WorkItem、Memory、repo 补证据；枚举隐含前提并按返工代价排分歧点。主产物是 agent prompt，只有会改变决策的内容才进入；Ask 零存储。视角维分自己换/召集两档，议事面 `/ask discuss` 同步跑、不落卡。"
 canon: ask-command
-adrs: ["0111", "0109", "0095", "0093", "0032"]
 last_reconciled: "2026-08-11"
 ---
 

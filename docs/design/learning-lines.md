@@ -3,7 +3,6 @@ doc: design
 title: "学习这条线(大白话版):统一入口,多落点,一个能力资源中心"
 status: current
 canon_ref: learning-loop
-adrs: ["0113", "0112", "0098", "0021"]
 last_reconciled: "2026-08-11"
 ---
 
@@ -11,7 +10,7 @@ last_reconciled: "2026-08-11"
 
 > 2026-08-06 reconciliation:本文记录的是当前已落地学习线。新架构将 `/learn` 从
 > "人工确认后直入资源中心"收敛为"生成 `team_resource_draft`,经 `/next` 或
-> `oc-cockpit` 审批后晋级"。见 [`team-resource-drafts.md`](team-resource-drafts.md)。
+> `oc-cockpit` 审批后晋级"。见 [`docs/briefs/team-resource-drafts-draft-design.md`](../briefs/team-resource-drafts-draft-design.md)。
 
 > 目标:让手(CC/codex)干活中学到的东西,按形态落到该去的地方。skill 只是其中一种结果,
 > 不是 `/learn` 的同义词。

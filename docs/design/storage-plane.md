@@ -4,7 +4,6 @@ title: "Storage Plane — 唯一实例根、中央 Object DB 与可恢复 Author
 status: current
 summary: "Storage Catalog v2 统一物理地址、backend、custody 与 recovery；中央 Object DB 是结构化业务/运行 authority，durable Git、Desk、Notebook 与 Provider Home 各按 owner 恢复，legacy principal DB 与 exports 永不成为正常读面。"
 canon: storage-plane
-adrs: ["0115", "0113", "0112", "0110", "0102", "0101", "0100", "0099", "0098", "0097", "0096", "0091", "0086", "0081", "0066", "0062", "0049", "0033", "0021", "0005"]
 last_reconciled: "2026-08-15"
 ---
 

@@ -4,7 +4,6 @@ title: "Cockpit 操作面与常驻 Hermes 后端 — 原生确定性操作 × Ac
 status: current
 summary: "Cockpit 对同一份 OC 业务真相提供两种独立入口:A 是原生页面/表单经 Panel→Brain 直接确定性操作,B 是 Action Tab 经 Agent Relay 交给常驻 Hermes 理解和执行;B 若调用写工具,直接复用 Hermes WebUI 的 run 内 HITL approval 卡,确认后原 run 继续调用 Brain。没有 B→A、mutation draft 或第二套表单协议。"
 canon_ref: cockpit-bot
-adrs: ["0071", "0072", "0075", "0082", "0083", "0088", "0091", "0113"]
 last_reconciled: "2026-08-13"
 ---
 

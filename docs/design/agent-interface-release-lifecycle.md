@@ -4,7 +4,6 @@ title: "Agent 接口终态关系与 Release 生命周期"
 status: current
 summary: "Domain 持业务语义，Brain MCP 与 Agent Profile 从同一 DomainSurface 平级编译机器面和身份面，Distribution 以同源摘要 join 后适配各 Hand；本文固定从事实变化到用户端收敛的生成、触发和原子发布边界。"
 canon_ref: agent-interface-compilation
-adrs: ["0117", "0115", "0113", "0112", "0110", "0103", "0101", "0099", "0055", "0045", "0046", "0036", "0034"]
 last_reconciled: "2026-08-16"
 ---
 

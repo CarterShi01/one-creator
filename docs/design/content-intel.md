@@ -3,7 +3,6 @@ doc: design
 title: "内容情报流水线 — 原始case · extract · oc-content-intel · 三入口 · 视频分析"
 canon_ref: info-interaction
 status: current
-adrs: ["0044"]
 last_reconciled: "2026-08-08"
 ---
 

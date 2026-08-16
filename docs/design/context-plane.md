@@ -4,7 +4,6 @@ title: "Context Plane — 宿主协议、按需 Resources 与 SessionEnvelope"
 status: current
 summary: "Context Plane 由宿主 ContextProtocol、按需 owner Resources 和 application SessionEnvelope 组成；WorkItem 生命周期负责单期沉淀，Memory 等 owner 负责长期沉淀，A2A 负责协作传递。"
 canon: context
-adrs: ["0115", "0113", "0112", "0110", "0100", "0096", "0095", "0086", "0085", "0081", "0080", "0069", "0062", "0061", "0057", "0049"]
 last_reconciled: "2026-08-15"
 ---
 

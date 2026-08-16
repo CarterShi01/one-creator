@@ -4,7 +4,6 @@ title: "领域与目标层 — 两个海拔 · 注意力配额的真相源 · �
 status: current
 summary: "第五频道「目标」的声明层:areas.yaml(永不结束·持配额)与 goals.yaml(有终点·持 horizon)两张表 · 项目归属唯一使错配度不再均分 · 阈值与基准 · FocusFrame 降为派生"
 canon_ref: concept-hierarchy
-adrs: ["0076", "0073", "0074", "0065", "0069"]
 last_reconciled: "2026-08-08"
 ---
 
@@ -162,7 +161,7 @@ goals:
 | 财务跑道 | Runway / Position / Threshold |
 | 健康精力 | Metric / Habit / Checkup |
 
-**机制不是新造的**:[`opc-cockpit.md`](opc-cockpit.md) §7 早写着"不同类型的项目会各带一小组
+**机制不是新造的**:[`docs/briefs/opc-cockpit-draft-design.md`](../briefs/opc-cockpit-draft-design.md) §7 早写着"不同类型的项目会各带一小组
 一等对象……由项目自己声明",0076 只把声明位置**从项目上提到领域**(对象语汇按域稳定)。
 同章还留了一句被验证的预言:**"代码里要先有这些名字,否则前端会退化成系统监控面板。"**
 

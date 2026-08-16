@@ -4,7 +4,6 @@ title: "项目声明层 — as-code 声明、中央对象投影与可弃物化"
 status: current
 summary: "Project as-code 声明经单向编译进入中央 Object DB；Project Model/Manager 是结构化接口，Project owner Resources 提供 repo documents，运行 Work Unit/Memory 位于 Storage，Hand 物化始终可弃。"
 canon_ref: concept-hierarchy
-adrs: ["0115", "0113", "0112", "0106", "0076", "0075", "0074", "0073", "0072", "0071", "0069", "0066", "0065", "0041", "0040", "0039", "0004", "0077"]
 last_reconciled: "2026-08-15"
 ---
 

@@ -3,7 +3,6 @@ doc: design
 title: "交互对齐 — Hand ↔ Brain 的统一语义面"
 status: current
 summary: "Hermes/Claude Code/Codex 是平级 Hand；Hermes 另具 Resident Agent Provider lifecycle。所有持久业务读写统一经 Brain MCP，Provider Home 只保留原生运行态。"
-adrs: ["0113", "0112", "0110", "0094", "0093", "0091", "0089", "0009"]
 last_reconciled: "2026-08-12"
 ---
 

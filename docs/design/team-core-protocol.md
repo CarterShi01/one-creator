@@ -3,7 +3,6 @@ doc: design
 title: "Team Core Protocol — Business Role、经验资源与 Hand 适用性"
 status: current
 canon_ref: team-abstraction
-adrs: ["0034", "0036", "0047", "0048", "0099"]
 last_reconciled: "2026-08-15"
 ---
 

@@ -2,7 +2,6 @@
 doc: design
 title: "多 Hand 平台投影 — Distribution target adapter"
 status: current
-adrs: ["0007", "0011", "0013", "0016", "0024", "0029", "0034", "0036"]
 last_reconciled: "2026-08-15"
 ---
 

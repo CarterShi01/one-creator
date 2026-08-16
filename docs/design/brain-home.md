@@ -4,7 +4,6 @@ title: "Hermes Provider Home — 常驻 Hand 的原生状态 · 最小挂载 · 
 status: current
 summary: "Hermes 是 OC 的常驻 provider/Hand，不是 Brain 或业务数据之家；其原生 HERMES_HOME 物理纳入 OC_STORAGE_ROOT/providers/hermes/home，由 Storage 管位置、contract、备份与恢复，Hermes 继续拥有 config/cron/session/private-memory/profile 语义。OC DB、Memory、Backlog、Project 与 Desk 均在 sibling stores，Agent/WebUI 只挂 provider 子树。"
 canon: brain-home
-adrs: ["0113", "0112", "0110", "0098", "0097", "0004", "0021", "0039", "0041", "0055"]
 last_reconciled: "2026-08-12"
 ---
 

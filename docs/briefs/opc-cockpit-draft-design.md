@@ -1,14 +1,9 @@
----
-doc: design
-title: "OC Cockpit — 收件箱/运行/记录/地图 · WorkItem 业务视图 · Card 按需下钻"
-status: draft
-summary: "座舱 = 概念层级在【人分辨率】上的 UI 投影:收件箱/运行/记录/地图按生命周期组织;运行看 WorkItem 与异常优先摘要,Card 按需下钻;Brain MCP 是统一控制入口,Cockpit 不持真相"
-canon_ref: concept-hierarchy
-adrs: ["0113", "0112", "0110", "0062", "0063", "0064", "0065", "0073", "0076", "0077", "0081", "0082", "0083"]
-last_reconciled: "2026-08-12"
----
+# OC Cockpit — 收件箱/运行/记录/地图 · WorkItem 业务视图 · Card 按需下钻
 
-# OPC Cockpit
+> **状态:设计草案,未落地。** 本文描述的是**提议中的**形态,不是系统现状。
+> 系统现状见 [`docs/design/`](../design/README.md);本文落地后其终态描述并入对应枝干章节,本文即废。
+
+---
 
 > **ADR 0112 current 边界:**运行页业务对象是 WorkItem。Cockpit 展示 WorkItem、
 > Context/Artifact、root graph 压缩摘要,并按需读 Backlog Card 正文/评论与 `oc.db` Run 投影;

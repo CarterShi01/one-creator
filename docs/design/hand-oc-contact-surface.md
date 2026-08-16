@@ -3,7 +3,6 @@ doc: design
 title: "手 ↔ OC 接触面 —— 渐进式暴露"
 status: current
 summary: "OC 对手的接触面按渐进式暴露组织:常驻只留入口,内容在需要时进入 context,给人看的状态走 statusline 而不塞进 agent context;MCP 薄面是清单收窄不是权限收窄"
-adrs: ["0111", "0095", "0091", "0092", "0050", "0038", "0013"]
 last_reconciled: "2026-08-08"
 ---
 

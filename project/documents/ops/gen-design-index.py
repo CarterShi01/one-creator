@@ -40,9 +40,8 @@ def _fm(path):
 def _row(base, fm, indent=False):
     title = fm.get("summary") or fm.get("title") or base
     st = STATUS_TAG.get(fm.get("status"), "")
-    adrs = " · ".join(fm.get("adrs", []) or [])
     pad = "&nbsp;&nbsp;↳ " if indent else ""
-    return f"| {pad}[`{base}`]({base}) | {title}{(' — ' + st) if st else ''} | {adrs} |"
+    return f"| {pad}[`{base}`]({base}) | {title}{(' — ' + st) if st else ''} |"
 
 
 def gen_design(design_dir):
@@ -65,7 +64,7 @@ def gen_design(design_dir):
             attendants.setdefault(dom, []).append(b)
         else:
             unfiled.append(b)
-    lines = ["| 文件 | 摘要 | ADR |", "|---|---|---|"]
+    lines = ["| 文件 | 摘要 |", "|---|---|"]
     for dom in sorted(canon_by_domain):
         cb = canon_by_domain[dom]
         lines.append(_row(cb, files[cb]))                      # canonical main row

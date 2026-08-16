@@ -4,7 +4,6 @@ title: "Backlog Card 的输入源 — WorkItem 绑定 · 手侧规划 · 显式�
 status: current
 summary: "OC Card authority 只有 Storage work.unit 内 Backlog markdown；WorkItem root、手侧规划与显式写卡均经 Brain 的 Backlog 单写链，board_ref 与 work_ref 同构为 <project>/<unit>。Workflow 作为独立卡源已随 ADR 0116 退役。"
 canon: card-sources
-adrs: ["0116", "0113", "0112", "0110", "0020", "0019", "0004", "0081", "0089"]
 last_reconciled: "2026-08-14"
 ---
 

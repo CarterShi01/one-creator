@@ -1,9 +1,8 @@
----
-doc: design
-title: "Team resource drafts: 统一候选、审批、晋级"
-status: draft
-summary: "把 skill/命令/role/binding 等 team 资源变更收敛成统一的 draft → 审批 → 晋级队列;部分取代 learning-lines 的『人工确认后直入资源中心』"
-last_reconciled: "2026-08-13"
+# Team resource drafts: 统一候选、审批、晋级
+
+> **状态:设计草案,未落地。** 本文描述的是**提议中的**形态,不是系统现状。
+> 系统现状见 [`docs/design/`](../design/README.md);本文落地后其终态描述并入对应枝干章节,本文即废。
+
 ---
 
 > 📌 **命名换算(ADR 0099,2026-08-08)**:本章旧称的统一资源注册表 `resources.yaml` 已从 team 搬出、升级为**全局能力目录** `team/core/catalog.yaml`(122 条);schema 同步为 `team/core/catalog.schema.json`。语义一字未改 —— Team 从此只留 role/profile/binding。

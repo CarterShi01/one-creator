@@ -4,7 +4,6 @@ title: "Domain 模块骨架 — 公共协议统一，内部目录按生命周期
 status: current
 summary: "Domain 不再强制 core/api/materialize/ops 四段同构；统一的是 Manager、DomainDefinition、DomainSurface 与校验契约。"
 canon: declaration-modules
-adrs: ["0113", "0112", "0103", "0102", "0101", "0073", "0076"]
 last_reconciled: "2026-08-15"
 ---
 

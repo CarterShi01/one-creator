@@ -4,7 +4,6 @@ title: "Context Layers — Subject、Source、Environment 与 Disclosure"
 status: current
 summary: "Context 不再维护全局 carrier 表；每个宿主 ContextProtocol 声明 typed Source/Sink/Channel，ContextEnvironment 提供认证现场，Disclosure 决定能力和内容如何进入接收方。"
 canon: context-layers
-adrs: ["0115", "0113", "0101", "0021", "0057", "0061", "0062", "0069", "0080", "0081", "0085", "0086", "0091", "0095", "0096", "0098", "0099", "0100"]
 last_reconciled: "2026-08-15"
 ---
 

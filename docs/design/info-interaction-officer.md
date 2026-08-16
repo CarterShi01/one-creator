@@ -3,7 +3,6 @@ doc: design
 title: "信息交互官 — charter · 四步职责 · 门 · 物化与 active profile 绑定"
 canon_ref: info-interaction
 status: current
-adrs: ["0113", "0112", "0044"]
 last_reconciled: "2026-08-12"
 ---
 

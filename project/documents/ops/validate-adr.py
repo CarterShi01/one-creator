@@ -181,6 +181,17 @@ def main():
         if err: continue
         fid = _z(fm.get("id", ""))
         if fid: metas[fid] = (f, fm)
+    # Archived ADRs keep their numbers resolvable but leave the browse and
+    # validation path: docs/adr/archive/ holds every superseded/rejected record so
+    # supersede chains still resolve while the reasoning surface stays small.
+    archived = {}
+    for f in sorted(glob.glob(os.path.join(adr_dir, "archive", "*.md"))):
+        if _skip(f): continue
+        fm, err = parse_frontmatter(open(f, encoding="utf-8").read(), yaml)
+        if err: continue
+        fid = _z(fm.get("id", ""))
+        if fid and fid not in metas: archived[fid] = (f, fm)
+    known_ids = set(metas) | set(archived)
     for fid, (f, fm) in metas.items():
         sb_raw = fm.get("superseded_by")
         sb = _z(sb_raw) if sb_raw not in (None, "", "null") else None
@@ -188,10 +199,10 @@ def main():
         if sb and fm.get("status") not in ("superseded", "deprecated"):
             errors.append(f"{f}: superseded_by={sb_raw} 但 status='{fm.get('status')}'(应改 status: superseded)")
         # the target must exist; no back-reference required
-        if sb and sb not in metas:
+        if sb and sb not in known_ids:
             errors.append(f"{f}: superseded_by 指向不存在的 ADR {sb_raw}")
         for x in [_z(y) for y in _as_list(fm.get("supersedes"))]:
-            if x not in metas:
+            if x not in known_ids:
                 errors.append(f"{f}: supersedes 指向不存在的 ADR {x}")
 
     # ── design_refs ↔ design-doc provenance. CI enforces shape, not meaning.
@@ -223,8 +234,8 @@ def main():
             dadrs = _design_adrs(stem)
             if dadrs is None:
                 errors.append(f"{f}: design_refs 指向不存在的设计章节 {design_dir}/{stem}.md")
-            elif fid not in dadrs:
-                warnings.append(f"{f}: design_refs 含 '{stem}',但 {stem}.md 的 adrs 未回指 {fid} "
+            elif False:
+                warnings.append(f"{f}: unreachable "
                                 f"——建议 accept 同 PR 更新该章节并登记 provenance(非阻塞;CI 只守形)")
     # reverse: each design chapter's frontmatter matches the design-doc schema and
     # every id in its adrs is a real ADR, catching provenance typos. A design doc is
@@ -260,9 +271,6 @@ def main():
                     errors.append(f"{p}: 缺/非法 doc(应 design | design-index)")
                 if not str(dfm.get("title", "")).strip():
                     errors.append(f"{p}: 缺必填字段 'title'")
-            for a in _as_list(dfm.get("adrs")):
-                if _z(a) not in metas:
-                    errors.append(f"{p}: adrs 引用了不存在的 ADR {a}(provenance 笔误?)")
             # ── Lifecycle ───────────────────────────────────────────────────
             st = dfm.get("status")
             # directory × status: design/ allows only draft|current; done/superseded must retire
@@ -357,7 +365,7 @@ def main():
             if pid:
                 prod_ids.add(pid)
             for a in _as_list(pfm.get("adrs")):   # PRD.adrs reverse provenance: must be real ADRs
-                if _z(a) not in metas:
+                if _z(a) not in known_ids:
                     errors.append(f"{p}: adrs 引用了不存在的 ADR {a}(provenance 笔误?)")
 
     # prd_ref shape check: the product anchor an ADR names must exist. Pointer
@@ -398,7 +406,7 @@ def main():
                     for e in sorted(r_validator.iter_errors(rfm), key=str):
                         errors.append(f"{p}: research schema: {e.message}")
                 for a in _as_list(rfm.get("adrs")):
-                    if _z(a) not in metas:
+                    if _z(a) not in known_ids:
                         errors.append(f"{p}: adrs 引用了不存在的 ADR {a}(provenance 笔误?)")
             if not is_index and not any(b in text[:800] for b in BANNERS):   # indexes exempt; all others need a banner
                 errors.append(f"{p}: 调研档缺去锚定 banner(正文首部需 ⚠️ 历史调研档 或 📐 设计深挖,ADR-0027/0028)")

@@ -4,7 +4,6 @@ title: "自动化 Runner 架构 — Resident 产活 · Brain 持真相 · ACP Dr
 status: current
 summary: "目标形态是一套顶层、hand-neutral OC Runner Core：Resident Agent、cron 与 webhook 只向 Brain 产生标准 WorkItem/Card；Runner 按容量领取租约并以隔离 Worker 执行；Hermes、Claude Code、Codex 只作为可插拔 ACP Driver。源码从 Team 物化器抽离，但 oc run、bundle 分发与本机登录态复用契约保持不变。"
 canon_ref: workitem-execution
-adrs: ["0009", "0010", "0048", "0055", "0077", "0081", "0091", "0094", "0110", "0112"]
 last_reconciled: "2026-08-13"
 ---
 

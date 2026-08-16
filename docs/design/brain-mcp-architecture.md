@@ -4,7 +4,6 @@ title: "brain-mcp 架构 — 域优先 · 用例编排 · 共享内核 · 组装
 status: current
 summary: "brain-mcp 是按域组织的控制中心:domain 拥有业务不变量,usecase 编排跨域次序,kernel 提供身份/出境/Storage 端口,app 是组装根;Backlog + oc.db 是执行面,Hermes 只保留 Gateway/cron/Provider 适配。"
 canon: brain-mcp-architecture
-adrs: ["0113", "0112", "0110", "0100", "0099", "0098", "0097", "0091", "0081", "0062", "0034", "0033", "0011", "0009"]
 last_reconciled: "2026-08-11"
 ---
 

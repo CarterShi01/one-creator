@@ -3,7 +3,6 @@ doc: design
 title: "每项目运行空间 — 声明在 repo、中心数据在 Storage、手侧只物化"
 status: current
 summary: "项目声明、中心运行数据、项目代码与手侧缓存四者分层:声明住 one-creator repo,运行数据由 Storage 按 project 托管,工作交付住项目 repo,手侧 .oc 只是可弃物化。"
-adrs: ["0113", "0112", "0110", "0098", "0097", "0069", "0041", "0040", "0039", "0004"]
 last_reconciled: "2026-08-11"
 ---
 

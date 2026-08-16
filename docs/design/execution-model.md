@@ -2,7 +2,6 @@
 doc: design
 title: "执行模型 — Backlog 卡 + oc.db 定序 · profile worker · 拉模型外部手"
 status: current
-adrs: ["0009", "0010", "0081", "0089", "0094", "0110", "0111", "0112"]
 last_reconciled: "2026-08-12"
 ---
 

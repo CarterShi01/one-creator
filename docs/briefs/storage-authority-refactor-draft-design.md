@@ -1,11 +1,8 @@
----
-doc: design
-title: "Storage Authority 重构 — Authority · Port · Adapter · Medium 四层与 Custody 控制面"
-status: draft
-summary: "Authority/Port/Adapter/Medium 拆分、Storage Catalog v2、Memory/Desk/Notebook 一级 Authority、Cockpit 管理面与 Notebook Project 退役已经落地；旧 Context 一级公民的最终删除仍受生产 P13 人工门约束。"
-canon_ref: storage-plane
-adrs: []
-last_reconciled: "2026-08-14"
+# Storage Authority 重构 — Authority · Port · Adapter · Medium 四层与 Custody 控制面
+
+> **状态:设计草案,未落地。** 本文描述的是**提议中的**形态,不是系统现状。
+> 系统现状见 [`docs/design/`](../design/README.md);本文落地后其终态描述并入对应枝干章节,本文即废。
+
 ---
 
 <!-- markdownlint-disable-next-line MD025 -->

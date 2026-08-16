@@ -4,7 +4,6 @@ title: "Cockpit Bot 终态 — Semantic Projection · Scoped Function Calling ·
 status: current
 summary: "Brain 持有 Bot MCP surface 与核心语义投影，Panel 按 principal/页面/意图编译 Function Manifest 并运行 tool loop，Web 只执行 UI Effect；读写均复用 authority，完成必须有 Observation/Receipt"
 canon: semantic-handbook
-adrs: ["0079", "0072", "0077"]
 last_reconciled: "2026-08-08"
 ---
 

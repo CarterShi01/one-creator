@@ -2,7 +2,6 @@
 doc: design
 title: "接入与初始化 — oc join/sync 与项目锚"
 status: current
-adrs: ["0113", "0112", "0110", "0061", "0040", "0039", "0038", "0007", "0094"]
 last_reconciled: "2026-08-15"
 ---
 

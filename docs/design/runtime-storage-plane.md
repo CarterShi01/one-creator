@@ -4,7 +4,6 @@ title: "运行期存储面 — 中央 Object DB、Backlog 文件与 Recovery 隔
 status: current
 summary: "所有生产 WorkItem/Record/Session/lease/event/execution/node 状态统一位于中央 Object DB；Card/DAG 正文位于 durable Work Unit Backlog。旧 principal DB/export 只作 recovery evidence，normal runtime 不能解析。"
 canon: runtime-storage-plane
-adrs: ["0115", "0113", "0112", "0110", "0098", "0097", "0081", "0091", "0033", "0087"]
 last_reconciled: "2026-08-15"
 ---
 

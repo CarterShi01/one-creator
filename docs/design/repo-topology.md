@@ -4,7 +4,6 @@ title: "存储与仓拓扑 — 产品源码 · Storage Durable · Notebook · Sn
 status: current
 summary: "OC 的源码/声明、中心 durable authority、个人 Notebook 与任意文件快照有意分开：one-creator 是产品与声明仓，OC_STORAGE_ROOT/durable/git 是只向远端推送的中心数据仓，oc-notebook-bus 是独立双向个人知识库；Desk 与 Hermes Provider Home 不建 Git，分别走全量/白名单 snapshot。分仓判据仍是分发面、敏感度、写入模型与恢复故障域。"
 canon: repo-topology
-adrs: ["0113", "0112", "0110", "0098", "0096", "0072", "0082", "0049"]
 last_reconciled: "2026-08-11"
 ---
 

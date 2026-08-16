@@ -4,7 +4,6 @@ title: "系统目录功能视图 — Domain、双投影、Distribution 与运行
 status: current
 summary: "源码按 Domain 真相、Brain/Agent Profile 双投影、Distribution 交付和独立运行底座分组；生产数据始终位于仓外 Storage。"
 canon: system-directory-functional-view
-adrs: ["0113", "0112", "0110", "0103", "0102", "0101", "0099", "0098"]
 last_reconciled: "2026-08-15"
 ---
 

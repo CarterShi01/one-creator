@@ -4,7 +4,6 @@ title: "控制面 — Brain MCP 认证编排、owner Resources 与单写路径"
 status: current
 summary: "Brain MCP 负责认证、persona 能力面、跨域用例次序与补偿；业务事实和正文归 owner，所有结构化运行态写中央 Object DB，Card/DAG 写 Backlog。Context 只经宿主 compiler/Resources 进入 Session。"
 canon: control-plane
-adrs: ["0115", "0113", "0112", "0111", "0110", "0100", "0099", "0098", "0011", "0008", "0009", "0034", "0041", "0079", "0080", "0081", "0083", "0088", "0089", "0090", "0091"]
 last_reconciled: "2026-08-15"
 ---
 

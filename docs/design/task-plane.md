@@ -4,7 +4,6 @@ title: "Task Plane(迁移指针:WorkItem × Backlog × oc.db 已取代旧 Task S
 status: current
 summary: "迁移指针:WorkItem/Task/Run/Workflow/A2A 的 current 边界见 workitem-execution.md;本页不再拥有 canon。"
 canon_ref: workitem-execution
-adrs: ["0113", "0112", "0110", "0081", "0077"]
 last_reconciled: "2026-08-11"
 ---
 

@@ -3,7 +3,6 @@ doc: design
 title: "Agent 接口安装与分发架构 — Distribution v2 与 oc 动词"
 status: current
 canon: install-distribution
-adrs: ["0094", "0040", "0013", "0007", "0064"]
 last_reconciled: "2026-08-15"
 ---
 

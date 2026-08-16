@@ -4,7 +4,6 @@ title: "OC Agent 接口编译架构 — Domain / Brain MCP / Agent Profile / Dis
 status: current
 summary: "已实施的 Agent 接口编译架构：Domain 语义面、Brain MCP 机器面、Agent Profile 身份面与 Distribution 安装面，以及安装事务、验证门和迁移证据。"
 canon: agent-interface-compilation
-adrs: ["0117", "0115", "0113", "0112", "0110", "0103", "0101", "0099", "0055", "0045", "0046", "0036", "0034"]
 last_reconciled: "2026-08-16"
 ---
 

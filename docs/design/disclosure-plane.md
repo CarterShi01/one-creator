@@ -4,7 +4,6 @@ title: "Disclosure Plane — DomainSurface、MCP Wire 与 Agent Profile 的分�
 status: current
 summary: "语义发现、可调用线协议、Agent 身份说明和目标入口分四层披露；授权与数据可见性保持正交。"
 canon: disclosure-plane
-adrs: ["0117", "0115", "0101", "0100", "0091", "0095", "0094"]
 last_reconciled: "2026-08-16"
 ---
 

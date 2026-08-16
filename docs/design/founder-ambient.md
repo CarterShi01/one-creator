@@ -4,7 +4,6 @@ title: "founder-ambient/ — 数字孪生:只记录不判断的事实层"
 status: current
 summary: "founder-ambient 是两个孪生主体(创始人 / OC 系统)的事实底座:声明式 markdown,无 schema、无采集管线、无端点;数据层只记录,推理只允许在消费层(角色)发生,只读挂载让这条边界在文件系统上兑现"
 canon: founder-ambient
-adrs: ["0044", "0058", "0065"]
 last_reconciled: "2026-08-08"
 ---
 

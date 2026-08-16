@@ -2,7 +2,6 @@
 doc: design
 title: "Team 资源管理总门户 UI(从 0 重设计 · resource-centric · webui Team tab)"
 status: current
-adrs: ["0034", "0036", "0037"]
 last_reconciled: "2026-08-08"
 ---
 

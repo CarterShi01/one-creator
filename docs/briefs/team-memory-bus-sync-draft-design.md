@@ -1,13 +1,9 @@
----
-doc: design
-title: "team + 项目 memory 的公网化与双向同步 — dumper 意图流实现契约(窄范围)"
-status: draft
-summary: "bus 意图流字段白名单(memory 已实现/team 落 .oc-suggestions.json)+ 公网 bundle 只读端点契约 + 私域侧 materialize 暴露改动清单"
-adrs: ["0055", "0062", "0063", "0064"]
-last_reconciled: "2026-08-08"
----
+# team + 项目 memory 的公网化与双向同步 — dumper 意图流实现契约(窄范围)
 
-# team + 项目 memory 的公网化与双向同步(线 B 实现设计)
+> **状态:设计草案,未落地。** 本文描述的是**提议中的**形态,不是系统现状。
+> 系统现状见 [`docs/design/`](../design/README.md);本文落地后其终态描述并入对应枝干章节,本文即废。
+
+---
 
 > ## ⚠️ 部分去锚定(2026-07-28)
 >

@@ -4,7 +4,6 @@ title: "Context Protocol — 宿主成员、运行环境与可重建 ContextPack
 status: current
 summary: "Context 是 Goal、Project、WorkItem 的 required member；实例只持久化 ContextConfig，运行句柄只进入 ContextEnvironment，ContextPack 由各 owner Context Protocol 经唯一 application compiler 确定性生成。顶层 Context 公民、聚合读面与 carrier catalog 已退役。"
 canon: context-interface
-adrs: ["0115"]
 last_reconciled: "2026-08-15"
 ---
 

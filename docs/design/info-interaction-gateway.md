@@ -3,7 +3,6 @@ doc: design
 title: "B线工具枢纽 — 三客户端共指一端点 · L1/L2 · agentgateway · 扁平+前缀"
 canon_ref: info-interaction
 status: current
-adrs: ["0044"]
 last_reconciled: "2026-08-08"
 ---
 

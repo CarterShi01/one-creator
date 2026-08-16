@@ -3,7 +3,6 @@ doc: design
 title: "资源模型 — 底座/资源/profile 三层 · profile 自包含分发 · 两使用模式(A严/B松)"
 canon: resource-model
 status: current
-adrs: ["0113", "0112", "0110", "0045", "0046", "0047", "0048", "0034", "0036", "0044", "0024", "0051", "0052", "0053", "0060", "0077"]
 last_reconciled: "2026-08-12"
 ---
 

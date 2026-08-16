@@ -4,7 +4,6 @@ title: "OC 能力地图 — 四层主干与横切基座"
 status: current
 summary: "OC 的主干是交互手与座舱、Brain 控制中心、业务域、Storage 托管底座四层;Provider、Context、Identity、Observability 是横切边界,不再把 Hermes 当成系统母体。"
 canon: capability-map
-adrs: ["0113", "0112", "0110", "0109", "0100", "0099", "0098", "0091", "0081", "0062"]
 last_reconciled: "2026-08-12"
 ---
 

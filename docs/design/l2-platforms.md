@@ -2,7 +2,6 @@
 doc: design
 title: "L2 通用平台 — 特性与约束(可投影/可移植性模型)"
 status: current
-adrs: ["0024", "0009", "0016"]
 last_reconciled: "2026-08-08"
 ---
 

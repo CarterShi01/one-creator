@@ -1,13 +1,9 @@
----
-doc: design
-title: "project 治理闭环 — project-learner · 四层传感器 · 三层失配诊断 · cron 哨兵 · 三入口一份逻辑"
-status: draft
-summary: "project 的定期+按需治理:S1-S4 零 LLM 传感器(纯派生器,不新建采集)· D1-D3 诊断维度 · 只产建议是能力闸 · cron 静默为默认 · 输出三层分辨率与上浮规则"
-adrs: ["0074", "0073", "0075", "0069", "0065"]
-last_reconciled: "2026-08-12"
----
+# project 治理闭环 — project-learner · 四层传感器 · 三层失配诊断 · cron 哨兵 · 三入口一份逻辑
 
-# project 治理闭环(project-governance-loop)
+> **状态:设计草案,未落地。** 本文描述的是**提议中的**形态,不是系统现状。
+> 系统现状见 [`docs/design/`](../design/README.md);本文落地后其终态描述并入对应枝干章节,本文即废。
+
+---
 
 > 当前状态:**设计已定稿,代码未落地**(ADR-0074 accepted;实施见
 > `docs/briefs/project-checkup-spec-and-plan.md` 与 `docs/briefs/project-learner-spec-and-plan.md`)。

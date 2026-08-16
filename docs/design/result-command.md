@@ -4,7 +4,6 @@ title: "/result — agent→人 的编译后端:按人当初的关注点为轴 �
 status: current
 summary: "链路上每一份摘要的接收者都是 agent,人是在偷听;/result 是唯一一份写给人的:以人当初写下的关注点为轴逐条给 met/shifted/broken/new 四态判定,其余黑盒;听得懂靠词汇约束(主语必须是用户原词)而非祈使;broken 上浮成 /next 第 5 类,是问错问题在执行期唯一的现形机会"
 canon: result-command
-adrs: ["0095", "0093", "0094"]
 last_reconciled: "2026-08-08"
 ---
 

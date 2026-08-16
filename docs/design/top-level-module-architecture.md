@@ -4,7 +4,6 @@ title: "OC 顶层模块架构 — Domain 真相 · Brain MCP/Agent Profile 双�
 status: current
 summary: "OC 顶层代码按三层组织：各 Domain 持有事实与操作语义；brain-mcp 与 agent-profile 平级地投影机器可调用面和 Agent 身份面；distribution 只消费两者的公开制品并适配 Claude Code、Codex、Cursor、Hermes 等 Hand。Team 保持 Role/Skill/Resource/selector/binding/hand 核心抽象，System Profile 不再绕经 Team。"
 canon: top-level-module-architecture
-adrs: ["0117", "0115", "0113", "0112", "0110", "0103", "0101", "0099", "0055", "0036", "0034"]
 last_reconciled: "2026-08-16"
 ---
 

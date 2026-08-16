@@ -4,7 +4,6 @@ title: "用量遥测 — 交易从业务真相联邦读、资源遥测落 Storag
 status: current
 summary: "Role 使用是派卡交易,从 Execution 联邦读;资源使用是遥测,用中性事件信封落 Storage ledger.usage;两者只统一读面,不复制真相。"
 canon: usage-telemetry
-adrs: ["0113", "0112", "0110", "0059", "0053", "0051", "0056"]
 last_reconciled: "2026-08-11"
 ---
 

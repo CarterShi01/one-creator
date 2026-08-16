@@ -4,7 +4,6 @@ title: "Principal 与租户边界 — 中央行级 owner、共享 visibility 与
 status: current
 summary: "Principal、Role、Hand/Provider、Project 四轴正交；结构化运行态集中在中央 Object DB 并以 owner_ref 行级隔离，Desk 按 principal 物理分区，Project Memory/Work Unit 按 project 布局。旧 principal DB 仅为 recovery evidence。"
 canon: tenancy
-adrs: ["0115", "0113", "0112", "0110", "0011", "0033", "0034", "0055", "0072", "0079", "0080", "0081", "0091", "0097", "0098"]
 last_reconciled: "2026-08-15"
 ---
 

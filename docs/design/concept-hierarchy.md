@@ -4,14 +4,13 @@ title: "概念层级 — 五海拔(使命/领域/目标/项目/WorkItem)+ 两横
 status: current
 summary: "OC 顶层概念的单一真相源:使命/领域/目标/项目/WorkItem 五海拔 + 消息与记忆两横切；Project Intent 是 Project 内部规范图，不新增业务海拔；WorkItem 是业务改变与共享 Context 的最小持久单元。"
 canon: concept-hierarchy
-adrs: ["0113", "0112", "0110", "0109", "0062", "0065", "0069", "0073", "0074", "0075", "0076", "0077", "0081", "0086"]
 last_reconciled: "2026-08-11"
 ---
 
 # 概念层级(concept-hierarchy)
 
 > **本章 = OC 顶层概念的单一真相源。** 想知道"这个系统按什么分层、每一层里装什么" → 读这里。
-> 决策史在 ADR;座舱把它渲染成什么样见 [`opc-cockpit.md`](opc-cockpit.md)(本章的 UI 投影);
+> 决策史在 ADR;座舱把它渲染成什么样见 [`docs/briefs/opc-cockpit-draft-design.md`](../briefs/opc-cockpit-draft-design.md)(本章的 UI 投影);
 > agent 那一路的编译产物见 [`../abstraction-layers-overview.md`](../abstraction-layers-overview.md)。
 >
 > 一句话:**产品导航是人的生命周期语言,不是概念层级。概念是五海拔 + 两横切；执行 Task 是
@@ -100,7 +99,7 @@ WorkItem 引用，同一个 WorkItem 也可以服务多个 Intent；不把两边
 | 健康精力 | `Metric / Habit / Checkup` |
 
 **每个领域带自己的一等对象**,由 `areas.yaml` 的 `objects` 声明。机制不是新造的 ——
-[`opc-cockpit.md`](opc-cockpit.md) §7 早就写着"不同类型的项目会各带一小组一等对象……由项目自己声明",
+[`docs/briefs/opc-cockpit-draft-design.md`](../briefs/opc-cockpit-draft-design.md) §7 早就写着"不同类型的项目会各带一小组一等对象……由项目自己声明",
 本章只是把声明位置从项目上提到领域(因为对象语汇是**按域**稳定的,不是按项目)。
 
 同章还留了一句被验证过的预言:

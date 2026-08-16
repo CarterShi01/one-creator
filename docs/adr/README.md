@@ -5,36 +5,25 @@
 | # | 决策 | 状态 | 日期 | Deciders | 演化 |
 |---|---|---|---|---|---|
 | [0001](0001-record-architecture-decisions.md) | 用 ADR-as-code 记录本项目的架构决策 | ✅ accepted | 2026-06-09 | founder, architect |  |
-| [0002](0002-recenter-on-claude-code-hermes-as-thinking-mcp-brain.md) | 中心移到 Claude Code;Hermes 变成在非 Anthropic LLM 上思考的 MCP 大脑 | ↩️ superseded | 2026-06-10 | founder, architect | → 0009 |
 | [0003](0003-brain-mcp-exposure-tailnet-now-oauth-public-later.md) | brain-mcp 暴露与鉴权:现 tailnet-only,OAuth-public 为未来并存的第二模式 | ✅ accepted | 2026-06-10 | founder, architect |  |
 | [0004](0004-project-centric-consistency-scope-axis.md) | 项目为核心的一致性:project = 唯一 scope 轴,roots 自动 + 显式覆盖 | ✅ accepted | 2026-06-10 | founder, architect |  |
 | [0005](0005-oc-positioning-pluggable-personal-context-and-boundaries.md) | OC 定位:可插拔个人上下文层 + 三层归属边界;workspace 保留为 OC 自进化工作区(暂休眠) | ✅ accepted | 2026-06-10 | founder, architect |  |
-| [0006](0006-leverage-loop-planning-entries-and-execution-feedback.md) | 杠杆环:plan 双入口(在场=CC/Max,离场=可插拔①/Opus-API)+ 主厨边做边写的看板回流 | ↩️ superseded | 2026-06-10 | founder, architect | → 0009 |
-| [0007](0007-team-redesign-unified-capability-model-and-oc-connector.md) | team 从 0 重设计:统一 capability 模型(声明/发现/物化三层)+ OC 双身份(积攒者+链接者) | ↩️ superseded | 2026-06-10 | founder, architect | → 0016 |
 | [0008](0008-nested-react-loops-inner-outer-boundary-and-control-plane-single-writer.md) | 动态系统的内外双环:内/外环边界契约 + 控制平面单写者(OC 独占外环)+ dispatcher 劈半 | ✅ accepted | 2026-06-11 | founder, architect |  |
-| [0009](0009-hermes-centric-orchestration-external-hands-as-async-subagents.md) | 回到 Hermes 为中心:chat 即编排环、外部手=异步 subagent、MCP 退化为薄手层(修正 ADR 0002 过切) | ↩️ superseded | 2026-06-11 | founder, architect | → 0077 |
 | [0010](0010-run-id-scoped-consistency-and-cancel-channel-for-external-hands.md) | 外部手的 run-id 作用域一致性 + cooperative cancel 通道(嫁接 Hermes 已解的 run-id 守卫) | ✅ accepted | 2026-06-11 | founder, architect |  |
-| [0011](0011-hand-surface-narrowing-enforcement-and-semantic-overlap-boundary.md) | 在 CC/外部手上重建 Hermes 的三道执行收窄(窄能力·失明·一卡一作用域)= 把 0009 薄手从政策落成机制;及语义重叠不可机制根治的边界 | ↩️ superseded | 2026-06-11 | founder, architect | → 0091 |
-| [0012](0012-team-boundary-by-deliverable-ownership-not-capability.md) | team 边界按『交付物所有权(owns/does_not)』切,不按能力 —— 让 OC 能切出不相交的卡 | ↩️ superseded | 2026-06-11 | founder, architect | → 0016 |
 | [0013](0013-subagent-as-per-card-narrowing-unit-and-daily-operating-path.md) | subagent = CC 上 per-卡收窄单元(工具按 owns 最小授权,含内置工具)+ 日常操作路径(flat Max:driver CC + /work + role-subagent + hook 回写;并行用 in-session/Agent-Teams,避开 tmux+headless=③) | ✅ accepted | 2026-06-11 | founder, architect |  |
-| [0014](0014-team-abstraction-simplification-catalog-assignment-split.md) | team 抽象简化:卸自治工厂遗骸 + 目录/分配分离(对齐一个脑·人驱动手·按 profile 打包) | ↩️ superseded | 2026-06-11 | founder, architect | → 0016 |
 | [0015](0015-team-directory-reorg-and-role-flattening.md) | team 目录重组 + role 扁平化(catalog/roles/docs 分层 + 物化时生成样板,学 oh-my-codex) | ✅ accepted | 2026-06-11 | founder, architect |  |
 | [0016](0016-radical-realignment-to-native-hermes.md) | 彻底对齐原生 Hermes:删自造 team/eval 抽象,角色=原生 profile,路由/评测/优化全交原生,唯一 OC 增量=external_bridge work | ✅ accepted | 2026-06-11 | founder, architect | 取代 ['0007', '0012', '0014'] |
 | [0017](0017-team-ops-design-time-roster-governance.md) | team-ops = 设计时 roster 治理元层(测行为 vs 改设计:与 eval 正交,消费不重算) | ✅ accepted | 2026-06-12 | founder, architect |  |
 | [0018](0018-mobile-cc-feishu-notify-vs-interactive-remote-drive.md) | 移动端操作 CC:飞书做免费通知+审批,交互式远程做编码驱动 | ✅ accepted | 2026-06-13 | founder, architect |  |
-| [0019](0019-workflow-definition-declarative-orchestration-layer.md) | 工作流定义:OC 的声明式可复用编排模板层(workflow.yaml + 原生 swarm 泛化) | ↩️ superseded | 2026-06-13 | founder, architect | → 0116 |
-| [0020](0020-interaction-plane-on-hand-control-plane-on-brain.md) | 交互面落手 / 控制面落脑:手(CC)升为主座舱、大脑 webui 降为仪表盘+审批;新增 plan_request/plan_commit 意图通道 + consult 咨询面 | ↩️ superseded | 2026-06-13 | founder, architect |  |
 | [0021](0021-learning-plane-reflux-to-brain.md) | 学习面回流回脑:嘴在手上时,把记忆/skill/用户模型的喂养闭合回大脑(可移植),不让思维资产锁进 CC | ✅ accepted | 2026-06-13 | founder, architect |  |
 | [0022](0022-design-doc-as-living-single-source-of-truth.md) | 设计文档作为当前状态单一真相源 + ADR↔章节双向 provenance(docs/design/) | ✅ accepted | 2026-06-15 | founder, architect |  |
 | [0023](0023-adr-lightweight-archive-not-context.md) | ADR 轻量化 + 去锚定:ADR 降为按需查的决策档案,现状归设计文档 | ✅ accepted | 2026-06-15 |  |  |
-| [0024](0024-skills-mcp-agents-federated-per-project-capability-bundle.md) | 能力三面(skill/MCP/agents)联邦分层:项目层落 hermes-home/projects/<slug>/,build 时统一激活,profile 守正交 | ↩️ superseded | 2026-06-15 | founder, architect | → 0039 |
 | [0025](0025-team-management-as-chat-driven-agent-ops-profile.md) | 团队管理 = 对话式 agent-ops profile(team-ops 全生命链路的唯一入口) | ✅ accepted | 2026-06-16 | founder, architect |  |
 | [0026](0026-design-docs-first-class-in-records-standard.md) | 设计文档纳入记录标准成第一类:install 同时 scaffold docs/design/ + schema/CI(决策 diff 与设计 integral 一对) | ✅ accepted | 2026-06-18 | founder, architect |  |
 | [0027](0027-research-docs-as-fourth-tier-deanchored-archive.md) | 调研档 = 文档体系第四类:去锚定,归 docs/research/ | ✅ accepted | 2026-06-18 | founder, architect |  |
 | [0028](0028-research-docs-machine-enforced-de-anchoring.md) | 调研档去锚定上机器牙:research-doc schema + banner-presence lint(L1→L3,补全 ADR-0027) | ✅ accepted | 2026-06-18 | founder, architect |  |
 | [0029](0029-brain-mcp-three-layer-intent-api-vertical-slicing.md) | brain-mcp 严格三层 + 纵切意图 API:30 铺平工具 → 12 意图工具,两 persona 条件注册焊死失明 | ✅ accepted | 2026-06-18 | founder, architect |  |
 | [0030](0030-readme-vs-design-doc-governance.md) | README ↔ 设计文档 治理:README=局部操作面(reference+how-to+指针)/ design=系统解释;单一真相 + 顶部指针约定 + 指针完整性校验 | ✅ accepted | 2026-06-18 | founder, architect |  |
-| [0031](0031-workflow-engine-build-vs-buy.md) | workflow 引擎 build-vs-buy:留薄声明层 workflow.py 编排 profile,不上 n8n/外部引擎(约束驱动) | ↩️ superseded | 2026-06-18 | founder, architect | → 0116 |
 | [0032](0032-deliberation-plane-thin-council-primitive-not-autogen.md) | 议事面缺口:新增薄 council/deliberate 原语(真 profile 经 brain-mcp 状态机轮流议事),偷 AutoGen 的 speaker-selection + termination,不接 AutoGen 框架 | 🟡 proposed | 2026-06-19 | founder, architect |  |
 | [0033](0033-narrow-hermes-internal-coupling-before-facade.md) | 先收窄对 Hermes 内部接口的强耦合(消私有面 + 转公开 CLI),避不开的再用 facade + 契约测试兜底 | ✅ accepted | 2026-06-19 | founder, architect |  |
 | [0034](0034-team-meta-model-v2-neutral-apex-axes-labels-selectors.md) | team 元模型 v2 —— 中立顶点 + 2 硬轴 + 标签 + selector 绑定 + A2A 名片 | ✅ accepted | 2026-06-20 |  |  |
@@ -45,8 +34,6 @@
 | [0039](0039-per-project-assets-centralized-brain-slug-anchor.md) | 每项目资产中心化:脑侧 projects/<slug>/ 权威 + 统一 .oc/ slug 锚 + 手侧物化(扛跨机 + 非 git) | 🟡 proposed | 2026-06-22 | founder, architect |  |
 | [0040](0040-anchor-driven-onboarding-and-oc-init-two-verb.md) | 锚驱动的项目接入与隔离 + oc-init 两动词模型(接入 / --fresh) | ✅ accepted | 2026-06-22 | founder, architect |  |
 | [0041](0041-oc-local-cache-and-readonly-team-consultation-not-blind.md) | .oc/ = 项目本地 OC 缓存(锚 + team/squad 视图)+ 只读团队咨询不受失明约束 | ✅ accepted | 2026-06-22 | founder, architect |  |
-| [0042](0042-im-inbound-sensing-langbot-dumb-pipe-frontdoor.md) | IM 入站感知层:LangBot 当哑管前门(多 IM 入站归一化 → 落卡),复用 oc-revolution 分析 | ↩️ superseded | 2026-06-22 | founder, architect | → 0044 |
-| [0043](0043-im-inbound-routing-capability-mesh.md) | IM 入站路由 + 能力网格:消息→认证分级→(固定流|现场规划)→受限资源执行(薄路由器,复用既有引擎) | ↩️ superseded | 2026-06-23 | founder, architect | → 0044 |
 | [0044](0044-external-info-interaction-two-planes-hub-and-mcp-gateway.md) | 外部信息交互:A/B 双线 + 信息交互官枢纽 + 单 MCP gateway(三客户端共指,L1/L2/L3) | ✅ accepted | 2026-06-23 | founder, architect | 取代 ['0042', '0043'] |
 | [0045](0045-capability-kind-two-families-hand-fused-materializer.md) | 能力 kind 二族(标准件/个性化)+ hand-fused 命名 + (kind×hand) 物化器 | ✅ accepted | 2026-06-24 | founder, architect |  |
 | [0046](0046-reverse-projection-gated-skill-promote.md) | 能力反向投射 + 有门 skill-promote(手商店 → 中心抽象) | ✅ accepted | 2026-06-24 | founder, architect |  |
@@ -57,7 +44,6 @@
 | [0051](0051-resource-governance-two-fields-tier-priority-usage-popcon.md) | 资源治理双字段:声明 tier(Priority)+ 实测 usage(popcon);tier-0 = profile-less 共享货架 | ✅ accepted | 2026-06-30 | founder, architect |  |
 | [0052](0052-external-learning-source-provenance-registry-and-subagent-eval-gate.md) | 外部学习源溯源(provenance)+ 学习源注册表 + 入册前 subagent 评估门(扩 0046) | ✅ accepted | 2026-06-30 | founder, architect |  |
 | [0053](0053-usage-telemetry-three-tier-convergence-otel-neutral-event.md) | 用量遥测:三层收敛(leaf-mcp→gateway / role→board / skill→per-hand OTel adapter)+ OTel 对齐 + 中立 event | ✅ accepted | 2026-07-01 | founder, architect |  |
-| [0054](0054-workflow-v2-two-layer-orchestration-over-kanban-agent-runner.md) | workflow v2 二层架构:业务编排层(v2 图)骑执行层(kanban)+ agent runner 委派,不造第二异步引擎 | ↩️ superseded | 2026-07-01 | founder, architect | → 0116 |
 | [0055](0055-install-plane-client-server-distribution-and-materialize-engine-api.md) | 安装/分发平面:脑=编译器+分发服务器(bundle over HTTP,git 退役运输队)+ materialize 引擎库化(api 唯一门)+ oc 客户端动词 | ✅ accepted | 2026-07-02 | founder, architect |  |
 | [0056](0056-learning-loop-observability-funnel-report-heartbeat.md) | 学习环可观测性:漏斗账本(经 api 门骑 oc_usage)+ 学习周报 + 宿主独立心跳 + 借原生 usage/curator | ✅ accepted | 2026-07-02 | founder, architect |  |
 | [0057](0057-doc-lifecycle-status-canon-generated-index-toplevel-docs.md) | 文档生命周期:status 受控字段 + canon 唯一仲裁 + 索引生成化 + 顶层 docs 纳管(runbook 升一等 kind;ADR 子系统零改动) | ✅ accepted | 2026-07-03 | founder, architect |  |
@@ -77,11 +63,7 @@
 | [0072](0072-cross-domain-tunnel-replaces-bus-as-primary-path.md) | 跨域主路换成 tailnet 隧道:读写都直连私域 brain-mcp · bus 退出主路 · team-service 退役 · dumper 换入口续用 | ✅ accepted | 2026-07-26 | founder, architect |  |
 | [0073](0073-goal-layer-fifth-channel-attention-budget-truth-source.md) | 目标层:第五频道 · 注意力配额的真相源 · 焦点顶条降为派生投影 · budget 任何工具不可写 | ✅ accepted | 2026-07-26 | founder, architect |  |
 | [0074](0074-project-governance-loop-project-learner-three-layer-mismatch.md) | project 治理闭环:project-learner 与三层失配诊断 · 机械发现+LLM解释 · cron 降级为哨兵 · 只产建议是能力闸 | ✅ accepted | 2026-07-26 | founder, architect |  |
-| [0075](0075-cockpit-bot-synchronous-profile-ask-capability-gate.md) | 座舱 bot 同步直调 hermes profile(profile_ask):能力闸取代 prompt 纪律 · bot 是编译器不是执行器 · 修订 0063 的理由 | ↩️ superseded | 2026-07-26 | founder, architect | → 0079 |
 | [0076](0076-area-goal-two-horizons-content-domains-gap-cards.md) | 领域层:Area 与 Goal 拆成两个海拔 · 七内容域各带一等对象 · 频道内部是 gap 卡片 · 概念层收口成 canon | ✅ accepted | 2026-07-27 | founder, architect |  |
-| [0077](0077-a2a-task-plane-peer-agents-brain-mcp-control-kernel.md) | Task Plane:A2A Task 为标准工作对象 · Brain MCP 承载控制入口 · Hermes 从永久主脑拆成平级 Agent/可选协调者/Kanban backend | ↩️ superseded | 2026-07-28 | founder, architect | → 0081 |
-| [0078](0078-cockpit-local-semantic-catalog-runtime-context-and-action-registry.md) | Cockpit 本地语义目录：构建时联邦导出 · 运行时正文按权读取 · 动作绑定确定性 Registry | ↩️ superseded | 2026-07-29 | founder, architect | → 0079 |
-| [0079](0079-cockpit-bot-scoped-function-orchestrator-and-semantic-projection.md) | Cockpit Bot 终态：Panel 按轮编译 Function · Brain MCP Bot Surface 裁决 · Semantic 归投影层 | ↩️ superseded | 2026-07-29 | founder, architect | → 0088 |
 | [0080](0080-context-plane-first-class-carriers-registry.md) | Context 立为一级模块:承载注册表 carriers.yaml · records 收编为 carrier · 横切面不是第六域 | ✅ accepted | 2026-07-30 | founder, architect |  |
 | [0081](0081-workitem-business-context-hermes-single-task-authority.md) | WorkItem 业务层 + Hermes 单一 Task authority + A2A 按需边界 | ✅ accepted | 2026-07-30 | founder, architect | 取代 0077 |
 | [0082](0082-reach-tiering-open-controlled-uncontrolled-surfaces.md) | 穿透分级 —— 按写入内容可控性定二级系统通道:公网自治面 / 私域可控面 / 私域不可控面;档位挂在面上;UI 不可切协议可切 | ✅ accepted | 2026-07-31 | founder, architect |  |
@@ -94,7 +76,6 @@
 | [0089](0089-pluggable-planner-fifth-axis-hand-surface-team-commit.md) | 规划权是第五根正交轴 —— `team_commit` 进手面,`planner_ref` 落点,拆卡契约显式化 | ✅ accepted | 2026-08-04 | founder, architect |  |
 | [0090](0090-notebook-read-only-page-in-cockpit.md) | notebook 在座舱有自己的页面 —— 只读浏览面,推翻「它没有页面」;`recall_notebook` 进 Panel 面但 founder-only | ✅ accepted | 2026-08-04 | founder, architect |  |
 | [0091](0091-authentication-as-the-only-authorization-boundary.md) | 认证是唯一的权限边界 —— 退役 hand/orchestrator 双面与 partner 分级;能力无差别、数据按归属隔离 | ✅ accepted | 2026-08-05 | founder, architect | 取代 0011 |
-| [0092](0092-ocgo-pull-runner-first-party-cli-declarative-escalation.md) | ocgo runner —— 手侧 pull runner:第一方 CLI 驱动 · 声明式升级门 · 装是无条件的、开是两道合取 | ↩️ superseded | 2026-08-05 | founder, architect | → 0094 |
 | [0093](0093-command-surface-v2-do-next-two-faces.md) | 命令面 v2 —— `/do` × `/next` 取代 `/team` × `/work`;按方向切而非按域切;CLI 与座舱是一套设计 | 🟡 proposed | 2026-08-05 | founder, architect | 取代 0038 |
 | [0094](0094-runner-acp-first-kanban-glue.md) | Runner 改为 ACP-first —— Hermes 先行,Kanban 保持任务真相,/do 启动执行,/next 统一注意力队列 | 🟡 proposed | 2026-08-06 | founder, architect | 取代 0092 |
 | [0095](0095-context-compiler-ask-result-front-and-back-end.md) | 上下文编译器补齐编译列 —— /ask(人→agent 意图保真)与 /result(agent→人 理解翻译),关注点台账落 WorkItem | ✅ accepted | 2026-08-06 | founder, architect |  |

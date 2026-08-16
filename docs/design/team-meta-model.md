@@ -3,7 +3,6 @@ doc: design
 title: "Team 元模型 — Business Role、资源绑定与 Hand 适用范围"
 status: current
 canon: team-abstraction
-adrs: ["0113", "0112", "0102", "0034", "0036", "0077", "0081"]
 last_reconciled: "2026-08-15"
 ---
 

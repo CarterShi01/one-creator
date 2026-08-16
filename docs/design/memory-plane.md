@@ -4,7 +4,6 @@ title: "Memory 面 — 中心化 markdown · owner 记录 / members 可见 · Ba
 status: current
 summary: "OC 的中心正文层由 Storage Catalog 定址：project.memory 存项目长期记忆，work.unit 存单期 Context/Backlog/产出，memory.global 存跨项目精选事实。owner 记归属，project.members 判 visibility；手侧只有可丢弃 cache，写回经 Brain MCP。Hermes private memories 是独立 provider authority，不与 OC Memory 双写。"
 canon: memory-plane
-adrs: ["0113", "0110", "0100", "0099", "0098", "0096", "0091", "0090", "0086", "0082", "0066", "0062", "0049", "0021", "0005"]
 last_reconciled: "2026-08-12"
 ---
 

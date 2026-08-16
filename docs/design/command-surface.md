@@ -2,7 +2,6 @@
 doc: design
 title: "命令面 — 编译列(/ask · /result)× 收敛列(/do · /next)· Kanban/ACP 薄胶水"
 status: current
-adrs: ["0005", "0007", "0008", "0009", "0010", "0081", "0083", "0084", "0089", "0093", "0094", "0095", "0099"]
 last_reconciled: "2026-08-13"
 ---
 

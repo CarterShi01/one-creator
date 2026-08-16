@@ -4,14 +4,13 @@ title: "座舱 Bot — 一条中继、一个会话面、一个常量 profile"
 status: current
 summary: "座舱当前态:Panel 本地 Function Calling 编排器已退役；A 原生确定性操作直接进 Brain，B Action Chat 经 relay 到固定 oc-cockpit Hermes backend。B 只消费 roster 精确白名单中的 Brain typed tools，业务写在同一 Chat 内通过 WebUI 同构的 clarify/approval HITL 后执行，没有 B→A。"
 canon: cockpit-bot
-adrs: ["0011", "0037", "0072", "0075", "0079", "0082", "0083", "0088"]
 last_reconciled: "2026-08-13"
 ---
 
 # 座舱 Bot(Cockpit Bot)
 
 > **这是现状文档。** 决策档案在 [ADR 0088](../adr/0088-cockpit-bot-single-relay-surface-oc-cockpit-profile-retire-panel-orchestrator.md);
-> 中继的链路细节在 [`agent-relay.md`](agent-relay.md);行动面(L1/L0)的设计在 [`action-plane.md`](action-plane.md)。
+> 中继的链路细节在 [`agent-relay.md`](agent-relay.md);行动面(L1/L0)的设计在 [`docs/briefs/action-plane-draft-design.md`](../briefs/action-plane-draft-design.md)。
 > 本章回答一个问题:**「座舱的 bot 现在到底是什么」**。
 >
 > **目标修正（2026-08-13）：**现状中的「bot 永不业务写、只预填原生门」不再是终态。下一阶段采用
@@ -35,7 +34,7 @@ last_reconciled: "2026-08-13"
 
 旧设计把「需不需要判断」同时当作写权限判据；现在只保留它解释 A 为什么必须存在：明确点击不该被迫
 增加一整轮模型延迟。它**不能再推出 B 禁写**。B 的前提改为 principal 沿 relay 贯穿、只调 Brain typed
-authority、approval/clarify 与 WebUI 同构；详见 `action-plane.md` §5.9。
+authority、approval/clarify 与 WebUI 同构；详见 `docs/briefs/action-plane-draft-design.md` §5.9。
 
 ## 2. 现在长什么样
 
@@ -63,7 +62,7 @@ panel→brain-mcp 是因为 **:8643 不发布端口**,公网机物理够不到;b
 
 `ChatRail`(常驻窄栏)与 `ActionConversation`(行动流程内)都已删除。
 
-`action-plane.md` §6 当年给过保留浮窗的两条正当理由(导航天然全局、canvas 需要宽空间),
+`docs/briefs/action-plane-draft-design.md` §6 当年给过保留浮窗的两条正当理由(导航天然全局、canvas 需要宽空间),
 但它们跑在本地编排器上;编排器退役后再造一个"窄栏版中继"等于把同一个会话面实现两遍。
 **「浮窗零写权限」这条边界因此不再需要代码去守** —— 规则②把它结构性接管了。
 「升舱」这个概念也随之消失:没有窄栏,就没有从窄栏升上去这回事。
@@ -111,7 +110,7 @@ run 运行时提权。
 
 ## 5. L0 / L1 现在是什么
 
-三层模型(`action-plane.md` §3)保留,但每层的含义都被澄清过:
+三层模型(`docs/briefs/action-plane-draft-design.md` §3)保留,但每层的含义都被澄清过:
 
 | 层 | 是什么 | 住哪 |
 |---|---|---|

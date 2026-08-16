@@ -4,7 +4,6 @@ title: "external/ 顶层目录设计 — 按执行层功能角色分区,不按�
 status: current
 summary: "external/ 是『第三方·预构建/只配置』这个桶,内部按执行层功能角色切六个功能区(cli/mcp/router/gateway/connectors/notebook);分区判据是『跟谁同生共死』而非『谁写的』,所以自研薄 glue 也住功能区内;同一角色永远同一区、具体实现随时可换"
 canon: external-layout
-adrs: ["0044", "0060", "0024", "0016"]
 last_reconciled: "2026-08-08"
 ---
 

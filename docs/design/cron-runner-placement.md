@@ -4,7 +4,6 @@ title: "Cron 生产者迁移与 Runner Execution Placement"
 status: current
 summary: "Hermes cron 只保留确定性触发与 Provider 本地维护；业务流程幂等地产生 mode-a WorkItem。Brain 复用 Team Role、WorkItem policy、runner_node 心跳和 work_lease，在服务端选择原生 Hand 或显式 fallback，心跳只影响新租约，不迁移在飞任务。"
 canon_ref: workitem-execution
-adrs: ["0019", "0034", "0048", "0055", "0091", "0097", "0110", "0112", "0113"]
 last_reconciled: "2026-08-13"
 ---
 

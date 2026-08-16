@@ -4,7 +4,6 @@ title: "Domain Resource Protocol — DomainSurface v2、Owner 与 MCP Resource"
 status: current
 summary: "一级公民通过公共 Manager 协议发布 DomainSurface；Brain 与 Agent Profile 分别反射 wire 和 System Profile。"
 canon: domain-resource-protocol
-adrs: ["0115", "0113", "0112", "0110", "0107", "0106", "0105", "0104"]
 last_reconciled: "2026-08-15"
 ---
 
