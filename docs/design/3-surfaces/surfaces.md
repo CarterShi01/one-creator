@@ -21,7 +21,7 @@ last_reconciled: "2026-08-16"
 **交互中的 agent** 要恰好保真的现场；**自动执行器**要一份明确的任务和一个隔离的工作区。
 
 如果只做一个入口去伺候三者，结果一定是三边都别扭。所以有三条路——
-但它们共用同一个控制中心和同一套[边界闸](../2-interfaces/boundaries.md)，
+但它们共用同一个 [Brain MCP](../glossary.md#brain-mcp) 与同一套[边界闸](../2-interfaces/boundaries.md)，
 **不同的只有裁剪方式**。
 
 ## 一、座舱：给人的那条路
@@ -80,7 +80,7 @@ panel 服务创始人的浏览器，gateway 服务任意机器上的[手](../glo
 
 ## 三、Runner：给自动执行那条路
 
-`runner/` 是**不绑定具体手**的执行器（`runner/README.md`）。它是控制中心的拉取式消费者，
+[Runner](../glossary.md#runner)（`runner/`）是**不绑定具体手**的执行器（`runner/README.md`）。它是控制中心的拉取式消费者，
 **不拥有任何业务真相**，装完默认关闭。
 
 一次自动执行：
@@ -104,7 +104,7 @@ work_lease 表裁决谁拿到              brain-mcp/kernel/oc_store.py:103
 - **每张卡一个隔离的工作区**，默认是独立的 git 工作树——否则两件并行的活会互相污染。
 - **工具策略按卡下发**（`runner/oc_runner/tool_policy.py:15`）——一张卡能用什么工具，
   由派卡时决定，不由执行时的手自己决定。
-- **需要人确认时挂起并可冷恢复**——机器重启不该让一件等确认的活消失。
+- **需要 [approval](../glossary.md#approval) 时挂起并可冷恢复**——机器重启不该让一件等确认的活消失。
 
 ## 换一只手要改什么
 
