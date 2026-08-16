@@ -20,10 +20,11 @@ can be pointed at. Declaring them addressable would add three schemes to the
 manifest's `refs.schemes` that nothing can resolve, which `selftest_ref_schemes`
 exists to catch.
 
-Only axes and their two edge kinds are declared here; everything else is
-derived. Copying any node's facts into this file is what turns architecture into
-a mother domain, so `Axis.citizens` and `Axis.modules` are edges, not node facts
-— they say which axis owns something, never what that citizen is.
+Only axes, open vocabulary, and classification edges are declared here;
+everything else is derived. Copying any indexed node's facts into this file is
+what turns architecture into a mother domain, so `Axis.citizens` and
+`Axis.modules` are edges, not node facts — they say which axis owns something,
+never what that citizen is.
 
 Dependencies: stdlib + PyYAML.
 """

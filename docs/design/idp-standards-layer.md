@@ -16,7 +16,7 @@ last_reconciled: "2026-08-14"
 >
 > | | 管什么 |
 > |---|---|
-> | **本章**(canon `doc-standard`) | **标准件怎么分发进项目**:装 vs 跑 · paved-road · `install-context.sh` · 分发模型 |
+> | **本章**(canon `doc-standard`) | **标准件怎么分发进项目**:装 vs 跑 · paved-road · Project documents installer · 分发模型 |
 > | [`context-layers.md`](context-layers.md)(canon `context-layers`) | **六文种作为上下文怎么活**:怎么积累、精简、上浮、frontmatter 契约、索引 |
 > | [`disclosure-plane.md`](disclosure-plane.md) | 它**怎么到 LLM 手里**(`exposure`) |
 >
@@ -30,7 +30,10 @@ last_reconciled: "2026-08-14"
 
 ## 0. 一句话
 
-**OC = 一人公司的 AI 操作系统 = IDP(标准层,被 install)+ runtime(Hermes 脑,在 run)+ glue。** 本章设计 IDP 层:① 认下 `team/`+`records/`+`workflows/` 是 OC 的 paved-road 标准层(业界成熟模式,非臆想);② `adr/` 正名 `records/`(它管的是四类记录,ADR 只是一类);③ 补 **product/PRD 根**(产品真相的缺失层,是"决策悬在空中"的总根因);④ CI **只守形、判断交 review**;⑤ skill(食谱)消费 records 契约,**schema 不进 skill**;⑥ 分发先 vendor、N 大再 reference-by-version。
+**OC = 一人公司的 AI 操作系统 = IDP(标准件,被 install)+ runtime(Brain/Runner,在 run)+ glue。**
+本章保留的承重结论是“装 vs 跑”：Project documents、Agent Profile 与 entrypoint spec 是标准源，
+由 installer/Distribution 投影到项目或 Hand；Brain/Runner 只运行，不充当标准件仓库。旧
+`context/`/`workflows/` 顶层和 `records/` 改名设想已经退役，现行文档根仍是 `docs/{adr,design,product,work}`。
 
 ## 1. 分层模型:装 vs 跑(承重边界)
 
@@ -39,9 +42,9 @@ one-creator 的自我定义是 **AI 操作系统**(不是 platform)。一个 OS 
 ```
 one-creator(AI 操作系统)
 ├─ IDP 层 = 标准件        声明→install→进项目/profile;版本钉、可 vendored、每项目隔离
-│    context/ · team/ · workflows/
-│    (ADR 0080 后伮目录 idp-standards/ 已退役;records 收编为 Context 的一个承载,
-│     分发面由 context/materialize/install/ 承担——“装 vs 跑”这条边界本身不变)
+│    Project documents · Agent Profile · Distribution entrypoints
+│    (旧 context/workflows 顶层已退役；标准件分别由 owner 发布，Distribution/installer 负责安装，
+│     “装 vs 跑”这条边界本身不变)
 ├─ runtime 层 = 脑+控制面  一个常驻 Hermes 实例;跑卡、单写者、学习回路、手桥;不"装进项目"
 └─ glue = 把上面缝起来的薄层
         ↑ 全程配合 skill(食谱)+ profile(角色)消费
@@ -129,7 +132,8 @@ architect(解的真相 owner) ── skill: write-adr(已有) · write-design-do
 
 ## 5. 分发模型
 
-现状 `context/materialize/install/install-context.sh <repo>`(历史名 `install-adr.sh` → `install-records.sh`)= **vendor**:把 schema+validator+CI 拷进每个项目 repo。旧名在同目录留有转发壳(过渡期)。
+现状 `project/documents/materialize/install-project-documents.sh <repo>` = **vendor**:把
+schema+validator+CI 拷进每个项目 repo。旧 `install-context.sh` 与它的转发壳已经退役。
 
 - **远端 CC 怎么指向**:CC 的 cwd 就在项目 repo,标准已 install 进去 → skill 只写 repo 相对路径 `python docs/adr/scripts/validate-adr.py docs/adr`,**零网络、零远端解析、每项目版本自钉**。三方(本地/远端/CI)跑同一个 repo 内同一个 validator。
 - **代价**:vendor 快照会**版本漂移**,中央修 bug 要重跑 install 传播。小 N 成本低,**保持现状**。
@@ -195,7 +199,8 @@ architect(解的真相 owner) ── skill: write-adr(已有) · write-design-do
 
 ### 9.2 业界知名 skill(调研 + 已下载)
 
-**确认非臆想**:ADR/PRD 两类都有成熟开源 skill。已 vendored(见 [`context/reference/skills/README.md`](../../context/reference/skills/README.md)):
+**确认非臆想**:ADR/PRD 两类都有成熟开源 skill。外部参考统一登记在
+[`team/reference/sources.yaml`](../../team/reference/sources.yaml),已采用的经验进入 Team Skill：
 
 - **ADR**:`affaan-m/everything-claude-code` 的 architecture-decision-records skill —— 决策侦测 + MADR 模板 + proposed→accepted→superseded 生命周期 + docs/adr 索引。**是 OC 现有 skill 的子集**。
 - **PRD**:① `deanpeters/Product-Manager-Skills`(52 技能框架,**金标准** `prd-development`:8 阶段 + template.md + 示例,JTBD/OKR/epic-hypothesis/user-story+Gherkin/out-of-scope);② `jamesrochabrun/prd-generator`(13 段);③ `iannuttall/prd-writer`(10 段 + US-NNN)。
@@ -338,12 +343,12 @@ Task/时间/人审仍需成立的正文。
 
 | 件 | 落点 | 干什么 |
 |---|---|---|
-| Context 注册表 | 各域 `domain.yaml` 的 `carriers[]`(schema `context/core/carrier.schema.json`;旧 `context-registry.yaml` 已随 ADR 0100 M6 删除) | 条目的出生控制;单期文档 `doc:` 必须在册(validator 强制)。**ADR 0086 起 `genres.yaml` 与 `carriers.yaml` 合并成一表**,`plane` 字段删除 —— 两面由 `tier`+`form` 判定(`tier1∧doc` = 旧 plane:work,`tier2∧doc` = 旧 plane:knowledge)。**ADR 0100 再改一次**:组织轴换成 `subject`,`tier` 降为 `f(subject, medium)` 的派生值。**2026-08-08 又简化一次**:`kind`/`form` 两个派生值连同旧 entry 兼容视图一并删除 —— 文种判别式就是「**有 `schema` ⟺ 是文种**」本身,不需要 `form` 这个中间层;模型收成 Source + `exposure` 两个概念(见 [`context-layers.md`](context-layers.md))。读门 `context/api.py::doc_ids()` 的签名始终没变,故本表的规则一条没改 |
+| WorkItem 文档声明 | `workitem/core/documents.yaml` + `workitem/core/work-doc.schema.json` | 单期文档与 harvest token 的 owner 声明；ContextProtocol 不再持有全局文种注册表 |
 | 工作面 schema | `core/work-doc.schema.json` | 共用一个 schema,`doc` 字段区分文种(合法值单源在注册表,schema 不硬编码枚举);done/integrated 条件必填 harvest;spec 条件必填 prd_ref。**harvest 闭集也在注册表**(0086:派生自 entry 的 `harvest` token + `harvest_specials`),schema 只守形状 |
 | validator 刀头 | `scripts/validate-adr.py`(工作面节,present 时才校验) | 缺 frontmatter/文种不在册/integrated 滞留/done 无 harvest = 红;spec 空 prd_ref = warn;`workitem_ref`↔目录名 = warn；legacy `card` 仅一版只读告警。★harvest 闭集与 report_kind **无条件执法**(不在「无 jsonschema」分支里) |
 | 工作面索引 | `scripts/gen-work-index.py` → `docs/work/README.md` | 递归投影嵌套 Context/outputs/reports 的状态与 owner；缺 spec/integrated/workitem_ref 不符可见；不读取 Hermes 进度 |
-| selftest | `scripts/selftest_doc_lifecycle.py` + `selftest_workitem_docs.py` + `context-ops/validate_registry.py --selftest` | 原生命周期矩阵 + WorkItem ref/legacy/tasks 退役/嵌套索引/scaffold 红绿例 + 注册表 11 条不变量红绿例 |
-| CI | `ci/adr-validate.yml`(+本仓 workflow) | paths 加 `docs/work/**`;生成物 diff 门加工作面索引;**自装件不漂门**在 `context-validate.yml` |
+| selftest | `scripts/selftest_doc_lifecycle.py` + `selftest_workitem_docs.py` + WorkItem owner validators | 生命周期矩阵 + WorkItem ref/legacy/tasks 退役/嵌套索引/scaffold 红绿例 |
+| CI | `ci/adr-validate.yml`(+本仓 workflow) | paths 加 `docs/work/**`;生成物 diff 门加工作面索引;安装源归 Project documents owner |
 
 模板(源侧 `materialize/templates/single/`,装到项目侧仍叫 `<ADR>/templates/work/` —— ADR 0049 D1
 项目侧不改名):spec/plan/acceptance/report + Artifact Index；`create-workitem-context.py` 从已有

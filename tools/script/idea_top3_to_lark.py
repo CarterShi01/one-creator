@@ -11,7 +11,7 @@
 
 Hermes cron(装好后):
   hermes cron create --schedule "0 9 * * *" --no-agent \
-    --script "python3 /one-creator/workflows/scripts/idea_top3_to_lark.py"
+    --script "python3 /one-creator/tools/script/idea_top3_to_lark.py"
 """
 import json
 import os
@@ -21,7 +21,7 @@ import urllib.request
 
 # 复用现成的飞书发送模块
 _HERE = os.path.dirname(os.path.abspath(__file__))
-_REPO = os.path.dirname(os.path.dirname(_HERE))  # workflows/scripts → repo 根
+_REPO = os.path.dirname(os.path.dirname(_HERE))  # tools/script → repo root
 sys.path.insert(0, os.path.join(_REPO, "brain-mcp", "offline", "housekeeping"))
 import lark_notify  # noqa: E402
 

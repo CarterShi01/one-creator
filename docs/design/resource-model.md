@@ -3,7 +3,7 @@ doc: design
 title: "资源模型 — 底座/资源/profile 三层 · profile 自包含分发 · 两使用模式(A严/B松)"
 canon: resource-model
 status: current
-adrs: ["0113", "0112", "0110", "0047", "0048", "0034", "0036", "0044", "0024", "0051", "0052", "0053", "0060", "0077"]
+adrs: ["0113", "0112", "0110", "0045", "0046", "0047", "0048", "0034", "0036", "0044", "0024", "0051", "0052", "0053", "0060", "0077"]
 last_reconciled: "2026-08-12"
 ---
 
@@ -50,11 +50,13 @@ last_reconciled: "2026-08-12"
 ## 2. 资源两族:内容件 vs 服务件
 
 > ★**本节 = "物化两性质"的术语词库**(2026-07-04 重构定):同一区分在姊妹篇有别名——
-> [`team-paradigm.md`](team-paradigm.md) §2 的「标准件/个性化」按*标准化程度*切、
-> [`team-core-protocol.md`](team-core-protocol.md) §3.4.2 的「内容搬运/指针握手」按*物化机制*切;
+> 历史设计的「标准件/个性化」按*标准化程度*切、
+> [`team-core-protocol.md`](team-core-protocol.md) 的「内容搬运/指针握手」按*物化机制*切;
 > 三者视角不同但指同一根区分,**命名以本节为准,姊妹篇留指针不另造词**。
 
-延续 [`team-paradigm.md`](team-paradigm.md) §2 的 `标准件物化 vs 声明式共享` 轴,从"包含关系"再投影一次:
+沿用 `标准件物化 vs 声明式共享` 轴,从"包含关系"再投影一次；当前编译与安装边界以
+[`agent-interface-compilation.md`](agent-interface-compilation.md) 为准：Team 只提供业务经验，
+Agent Profile 组装 target-neutral release，Distribution 才做 Hand 适配。
 
 | 族 | 本质 | 与 profile 的包含 | 分发 | 判据(数据里就有) |
 |---|---|---|---|---|
@@ -271,5 +273,5 @@ workflow 跟 team 一样有**消费侧**和**建设侧**两个对称面,各自�
 ---
 
 ## 关联
-- [`team-meta-model.md`](team-meta-model.md)(抽象骨架:节点/硬轴/selector/A2A)· [`team-paradigm.md`](team-paradigm.md)(标准件/个性化 · labels/axes/kind)· [`capability-materialization.md`](capability-materialization.md)(kind×hand 物化)· [`l2-platforms.md`](l2-platforms.md)(平台两轴/约束)· [`info-interaction-gateway.md`](info-interaction-gateway.md)(agentgateway)。
+- [`team-meta-model.md`](team-meta-model.md)(业务抽象骨架)· [`team-core-protocol.md`](team-core-protocol.md)(Team 公共协议)· [`agent-interface-compilation.md`](agent-interface-compilation.md)(Profile/Distribution 编译边界)· [`l2-platforms.md`](l2-platforms.md)(平台约束)· [`info-interaction-gateway.md`](info-interaction-gateway.md)(agentgateway)。
 - 落地见 [`resource-model-execution-plan.md`](resource-model-execution-plan.md)(资源模型 E1-E6 + tier/usage/provenance E7-E11)· [`resource-kind-convergence-execution-plan.md`](resource-kind-convergence-execution-plan.md)(§10 kind 收敛:删 toolset + tags:system 落地)。ADR 0047 / 0048 / 0051 / 0052。

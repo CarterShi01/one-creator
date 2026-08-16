@@ -2,7 +2,7 @@
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "$id": "https://one-creator.local/schema/architecture-model.schema.json",
   "title": "System Model — 节点与边",
-  "description": "系统全景模型的字段闭集。★ 出生控制:除 `kind: axis` 外,**每个节点必须有 source_ref 指向别处的声明源** —— 这条是 architecture 不变成母域的唯一保证。它只声明「轴」与两类边(module→axis · citizen→axis),其余节点与边全部从各自的声明源 join 进来。`kind` 与 `rel` 刻意**不设 enum**:开放词汇登记在 core/vocabulary.yaml,加一类东西是加一行、不是改 schema —— 这是本模型全部扩展性的来源。",
+  "description": "系统全景模型的字段闭集。★ 出生控制:除 `kind: axis` 外,**每个节点必须有 source_ref 指向别处且已进入 Git 的声明源** —— 这条是 architecture 不变成母域的唯一保证。它只声明轴、开放词汇与分类边,其余节点与边全部从各自的声明源 join 进来。`kind` 与 `rel` 刻意**不设 enum**:开放词汇登记在 core/vocabulary.yaml,加一类东西是加一行、不是改 schema —— 这是本模型全部扩展性的来源。",
   "type": "object",
   "additionalProperties": false,
   "required": [
@@ -57,7 +57,7 @@
             "type": "string"
           },
           "source_ref": {
-            "description": "★ 它**自己的**声明源(仓内相对路径)。除 kind:axis 外必填,且文件必须存在 —— 这是出生控制那道闸读的字段。",
+            "description": "★ 它**自己的**声明源(仓内相对路径)。除 kind:axis 外必填,且路径必须存在并已进入 Git —— 这是出生控制那道闸读的字段。",
             "type": "string",
             "minLength": 1
           },

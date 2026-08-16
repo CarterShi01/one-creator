@@ -5,7 +5,7 @@ card. This is the sibling of promote-learned (which sources from session learnin
 share the same learn-skill disk write and the same approval-gated tail, and differ only in where the
 object comes from (session learning uses the Hermes candidate area; this one uses a hand's own store).
 
-Three possible destinations (per the capability-materialization criteria: something that becomes part
+Three possible destinations (per the Agent Profile/Distribution criteria: something that becomes part
 of a role's identity is equipment, something with its own loop and entry point I call into is a peer):
   - A projectable atom (a skill, in the cross-L2 standard SKILL.md format) -> registered into
     resources and bound to a role (which P5 then reflects into the A2A card). Fully implemented here.

@@ -640,12 +640,6 @@
       "why": "axes.yaml: axes[].modules[]"
     },
     {
-      "from": "module.context",
-      "rel": "serves",
-      "to": "axis.context",
-      "why": "axes.yaml: axes[].modules[]"
-    },
-    {
       "from": "module.distribution",
       "rel": "serves",
       "to": "axis.command",
@@ -661,6 +655,12 @@
       "from": "module.domain",
       "rel": "serves",
       "to": "axis.declaration",
+      "why": "axes.yaml: axes[].modules[]"
+    },
+    {
+      "from": "module.domain.context.py",
+      "rel": "serves",
+      "to": "axis.context",
       "why": "axes.yaml: axes[].modules[]"
     },
     {
@@ -701,7 +701,7 @@
       "meta": {
         "canon": "context-layers",
         "name_en": "Context",
-        "note": "两个概念没有第三个:carrier 是「真实存在、有地址的东西」,exposure 说它怎么到 LLM 手里。 ⚠️ exposure 的**语义归属是 disclosure**(④),字段声明在这里只因为它跟着被描述的对象走。",
+        "note": "Context 不是独立 authority。Goal/Project/WorkItem 等宿主编译有界 ContextPack，正文仍由 Project/WorkItem/Memory/Desk/Notebook 等 owner Resource 按稳定 ref 提供。",
         "ordinal": 2
       },
       "summary": "工作过程中**产生了什么**,以及这一类东西的基本操作",
@@ -737,7 +737,7 @@
       "meta": {
         "canon": "team-abstraction",
         "name_en": "Governance",
-        "note": "治理工具箱是**各公民自己的 `*-ops/`**,不是只有 team 的: goal-ops · team-ops · project-ops · infra-ops · workitem-ops · context/ops · architecture-ops · project-intent-ops —— 8 公民 8 套,一一对应。",
+        "note": "治理工具箱是**各公民自己的 `*-ops/`**,不是只有 team 的: architecture-ops · desk-ops · goal-ops · infra-ops · memory-ops · notebook-ops · project-ops · project-intent-ops · team-ops · workitem-ops；按各自生命周期选择，不强迫目录同构。",
         "ordinal": 6
       },
       "summary": "**谁来管** + **用什么管**",
@@ -1697,16 +1697,6 @@
       "title": "brain-mcp/kernel/oc_store.py"
     },
     {
-      "id": "module.context",
-      "kind": "module",
-      "meta": {
-        "role": "owner"
-      },
-      "source_ref": "context",
-      "summary": "总-分-分:总持协议与读门,分是 component(documents/workitem/memory/session)。",
-      "title": "context"
-    },
-    {
       "id": "module.distribution",
       "kind": "module",
       "meta": {
@@ -1735,6 +1725,16 @@
       "source_ref": "domain",
       "summary": "① 的**出生控制** —— DomainDefinition/Manager/OperationSpec 定义一级公民公共协议；DomainSurface 是编译产物。",
       "title": "domain"
+    },
+    {
+      "id": "module.domain.context.py",
+      "kind": "module",
+      "meta": {
+        "role": "protocol"
+      },
+      "source_ref": "domain/context.py",
+      "summary": "共享 ContextProtocol；具体 ContextConfig/Source/Sink 归宿主和正文 owner。",
+      "title": "domain/context.py"
     },
     {
       "id": "module.storage",

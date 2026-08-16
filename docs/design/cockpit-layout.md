@@ -127,7 +127,7 @@ one-creator/cockpit/  ──subtree split──▶  公网 oc-cockpit 仓  ─�
 ```
 
 **分仓的承重理由不是仓库的公开/私有标记,是投递介质**:公网机上要跑 `git pull`,
-而把 one-creator 整个 clone 过去,等于把 `goal/ project/ team/ context/ infra/` 与全部决策档
+而把 one-creator 整个 clone 过去,等于把 `goal/ project/ team/ infra/` 与全部决策档
 一起放进一台公网机的磁盘。
 
 两条性质撑着这个方案:

@@ -79,30 +79,14 @@ $OC_STORAGE_ROOT/durable/git/
 寻址仍是 `work://<project>/<wi_id>-<slug>`(ADR 0096 建的 scheme,身份恒定)。tier3 用
 `memory://<project>/<note>`。
 
-**两道校验刻意分开、缺一不减**:`context/api.py::parse_ref()` 守**语法**(scheme 在白名单里),
-`memory_space.parse_work_ref()` 守**布局**(单元名合式 + 无 `..` 穿越);`resolve()` 再用
+**校验按 owner 分层**:`domain/context.py` 只守 Context 中必须是稳定逻辑 URI、不能夹带物理路径；
+`memory_space.parse_work_ref()` 守 `work://` 的**具体布局**(单元名合式 + 无 `..` 穿越);`resolve()` 再用
 `Path.resolve()` + `relative_to(root)` 兜第二道防穿越。负例一律返回 `None` —— 穿越 / 非法单元 /
-未注册 scheme **同貌**,不泄漏"存在但不给你看"。
+非法 ref **同貌**,不泄漏"存在但不给你看"。
 
-> ⚠️ **加一个 ref scheme 必须五处同时登记,否则静默失效。** 闸在
-> `brain-mcp/tests/selftest_ref_schemes.py`(「要么五处都在,要么哪儿都不在」):
-> ① Context derived view 的 `templates[]`(**声明源**)· ② 样例 · ③
-> `brain-mcp/app/context_reader.py` 的 handler 表 · ④
-> `brain-mcp/kernel/boundary/egress.py::WORKITEM_REF_SCHEMES` · ⑤ 对应的 `@mcp.resource`。
->
-> 历史:`work://` 2026-08-06 进 `workitem.schema.json` 就算"上线",三个消费口一个都没接,
-> 后果是 `context_read` 一律 `not_found` 且**座舱里每个新 WorkItem 的 `context_ref` 恒为 null**,
-> 而三处失效全是静默的。**同一个坑 `egress.py` 隔 160 行踩过两次** —— 说明它不是个人疏忽,
-> 是这个动作当时没有闸。M1a 起 `work://` 五处齐备,闸也建了。
->
-> **另有一道范围更小的声明侧闸**:`context/ops/validate_registry.py --scheme-registration`
-> 只查前三处(声明源 · reader handler 表 · `WORKITEM_REF_SCHEMES` 单向包含)。
-> 两道合起来才是一圈,别把其中一道当成全部。
->
-> 判据方向别写反:**context read scheme ⊆ `WORKITEM_REF_SCHEMES`**(不是相等)——
-> 后者还含 `agent`/`goal`/`kanban`/`principal`/`workitem` 这些**不是可读正文承载**的 ref 族。
-> `read_schemes()` 今天从 `templates[].uriTemplate` 的前缀**派生**,不再是独立字段:
-> 少一个字段 = 少一个漂移面。
+> ⚠️ 新增 scheme 不再改一张全局 Context 白名单。它由 owner 的 Model/Manager/MCP Resource 声明，
+> 编译进 DomainSurface 与 McpClientManifest；Brain 和 Distribution 只消费公共发布物。ContextProtocol
+> 负责组合已有 Resource，不成为各 owner ref 语法的注册中心。
 
 ## 3. owner × visibility:两根轴,不是一根
 
@@ -141,7 +125,7 @@ ADR 0091 §2 原话:**owner(排他)→ 谁能改/撤/领;visibility(可共享)�
 
 ```yaml
 ---
-doc: spec | plan | acceptance | report | note   # 文种,闭集来自 context/api.py::doc_ids()
+doc: spec | plan | acceptance | report | note   # Work Unit 闭集由 workitem/core/documents.yaml 拥有
 tier: 1 | 3                                      # TIERS = (1, 3),没有 2
 owner: <user-id>                                 # 谁写的(只记录),必填且非空
 workitem_ref: workitem://<project>/<wi_id>       # tier1 必填;tier3 可空但给了就得是 workitem://
@@ -157,9 +141,9 @@ workitem_ref: workitem://<project>/<wi_id>       # tier1 必填;tier3 可空但�
 **tier 是字段,不是目录语义。** 于是关单收割那一步从"跨物理面搬运"降成 **改 `tier: 1 → 3` + 移出单期目录**,
 两个可回滚的动作。这是 §0 那个"收割从没跑通"的直接修法。
 
-文种闭集**沿用 context 域的声明**,不引入第二套词汇(见 §5 边界三)。⚠️ 声明源自 ADR 0100 起
-是各域 `domain.yaml` 的 `carriers[]`,经 `context/api.py::doc_ids()` 派生 ——
-旧的 ~~context/core/context-registry.yaml~~(已删) 已随 registry 退役删除,别再引它。
+文种不再由全局 Context 域统一登记。Work Unit 的文种闭集归 WorkItem owner
+(`workitem/core/documents.yaml`);Project documents、Memory 等其他 owner 各守自己的 schema，
+ContextProtocol 只组合它们的稳定 Resource ref。
 
 ## 5. 引擎:Basic Memory,以及三条边界
 
@@ -219,8 +203,8 @@ memory 域内部刻意分三层,**换引擎只动第三层**:
 
 ### 边界三:只用它的存储 + 索引 + wikilink,不用它的 observation 类型系统
 
-它有一套 `[decision]` / `[requirement]` 类型化 observations。OC 已有自己的文种闭集
-(`context/api.py::doc_ids()`,派生自各域 `carriers[]`),**两套词汇会立刻产生歧义**。
+它有一套 `[decision]` / `[requirement]` 类型化 observations。OC 各 owner 已有自己的文档契约，
+再引入一套跨 owner observation 词汇会立刻产生歧义。
 故只取存储层能力,语义层保持 OC 唯一。
 
 ### 运维:安装方式与 reindex 成本(核心机实测,2026-08-08)
@@ -321,12 +305,11 @@ notebook 今天没事是因为**人写人读**;若拿它当 agent 主写的 Memo
 - **owner 只记录,visibility 才控读。** 运行期资源恒有唯一 owner;共享的只是可见性。
 - **引擎只被 brain-mcp 消费**,租户闸在业务层 —— 引擎自己没有租户模型。
 - **写路径唯一,经 `bm_engine`。** 理由不是防竞态(M0 实测推翻了),是让"换引擎"是一处改动。
-- **只取引擎的存储/索引/链接能力**,语义词汇保持 OC 唯一(`context/api.py::doc_ids()`)。
+- **只取引擎的存储/索引/链接能力**,语义词汇由 OC 各 owner 契约拥有。
 - **手侧只有 cache**:可删、不备份、不进 git、按 visibility 下发(中心按 `project.members` 判,
   **不是全量拷贝**)。
 - **tier 是字段** —— 收割 = 改字段 + 移目录,不是跨存储搬运。
-- **新增 ref scheme 必须同时登记五处**(templates / 样例 / reader handler / egress / `@mcp.resource`),
-  否则静默失效;闸是 `selftest_ref_schemes.py`。
+- **新增 ref scheme 由 owner 声明并编译进公共发布物**,不复活全局 Context scheme 注册表。
 - **③ 与 ④ 分开,判据是接收者**;单向边 ④→③,禁 ③→④。
 - **引擎进 `components.yaml` 且带 doctor** —— 装上不等于接上。
 

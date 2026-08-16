@@ -9,7 +9,7 @@
 #
 # 分仓的承重理由**不是** GitHub 的 public/private 标记,是**投递介质**:
 # `tools/oc-cockpit-release.beijing-root.sh:66` 在北京公网机上跑 `git pull --ff-only`。
-# 把 one-creator clone 到那台机 = 把 `goal/ project/ team/ context/ notebook/ infra/`
+# 把 one-creator clone 到那台机 = 把 `goal/ project/ team/ notebook/ infra/`
 # 与全部 ADR 放进一台公网机的磁盘。合仓不改变这一条:**人只写 one-creator,
 # 机器把 `cockpit/` 子树投影出去。**
 #

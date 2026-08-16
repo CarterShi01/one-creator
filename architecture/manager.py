@@ -14,7 +14,7 @@ identical for every surface because it is signposting, not anyone's private data
 
 Dependencies: stdlib + PyYAML.
 """
-from domain import DomainDefinition, Manager, compile, read
+from domain import DomainDefinition, Manager, read
 from architecture import api as _api
 from architecture.model import Axis, EdgeRel, NodeKind
 
@@ -61,17 +61,5 @@ class ArchitectureManager(
         One hop only — two hops reaches nearly the whole graph, which is no
         information at all."""
         return _api.impact(query)
-
-    @compile(status="planned")
-    def review(self):
-        """Compile material for a model review: axis completeness, orphan nodes,
-        vocabulary drift.
-
-        Status is planned and there is no implementation yet. It is declared so
-        that what the manager claims to do matches what it can do, rather than
-        leaving the operation out of the DomainSurface entirely.
-        """
-        raise NotImplementedError
-
 
 __all__ = ["ArchitectureManager"]

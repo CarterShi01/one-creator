@@ -32,7 +32,7 @@ last_reconciled: "2026-08-11"
 ### 1.2 根因
 
 ```
-仓库顶层:  goal/  project/  team/  infra/  workitem/  context/    ← 全是域
+仓库顶层:  goal/  project/  team/  infra/  workitem/  memory/ …   ← 按 owner 分域
 brain-mcp: gate/  registry/  native/  intent/  projection/  serve/ ← 全是机制
 ```
 
@@ -114,11 +114,10 @@ domains/<d>/
 **13 个域不是膨胀**:改造前 `native/` 有 12 个子目录、`projection/adapters/` 有 13 个 ——
 这一版只是让**同一套词在每一层都一致**。
 
-> ⚠️ **`context` 没有独立域目录,这是有意的。** 它的两半分别落在别处:
-> Memory 空间那半在 `domains/memory/`,读面与 ref 解析那半在
-> `app/context_reader.py` / `context_resources.py` / `context_ref_resolver.py` ——
-> 后者按不变量 2f 被显式列进 `allowed_app_resources` 白名单,作为**跨域组合**留在 app,
-> 不是漏迁。声明侧的 context 真相在仓库顶层 `context/`(schema + carriers),不在 brain-mcp。
+> ⚠️ **`context` 没有独立域目录,这是有意的。** 公共协议位于 `domain/context.py`，具体
+> ContextProtocol 归 Goal/Project/WorkItem 等宿主，正文与 mutation 归 Memory/Desk/Notebook/Project/
+> WorkItem 等 owner；Brain application 只把它们编译成一次运行使用的 SessionEnvelope。不存在顶层
+> Context authority，也不在 Brain 内重建一份 carrier catalog。
 
 `agent` 那行的「无 store」把此前查出的**飞地**变成结构上可见:
 它是唯一一个既无自持真相、又无归属记录的域。
@@ -222,7 +221,9 @@ kernel/
 ```
 
 **没有 `db.py` / `refs.py` / `errors.py` 这三个文件** —— 早期草案的命名,实际落成上表。
-ref 语法的真相源不在 kernel,而在声明侧 `context/api.py`(见 `memory-plane.md` §2 的五处登记)。
+ref 语法的真相源不在 kernel。`domain/context.py` 只守通用逻辑 ref 形状;每种稳定 scheme 的
+具体语法与解析归对应 owner Domain/MCP Resource。Brain 只消费发布后的 resource contract,
+不再维护一张全局 scheme 登记表。
 
 ### 6.2 依赖倒置:kernel 需要域数据时怎么办
 

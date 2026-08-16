@@ -58,20 +58,21 @@ provider/Hand。常驻不等于 Brain，也不等于 Card authority。
 
 ### 2.1 Declaration：系统里有什么
 
-七个业务/协议公民各有 `domain.yaml + core/ + manager + *-ops/`：
+当前十个 Domain owner 通过统一 DomainSurface 协议发布事实与操作面：
 
 ```text
-goal · team · project · infra · workitem · context · architecture
+architecture · desk · goal · infra · memory · notebook
+project · project-intent · team · workitem
 ```
 
-`domain/` 提供“什么算公民”的元规范与生成/校验，不是第八个业务公民。`storage/` 是基础 custody，
-刻意不带 `domain.yaml`，避免成为拥有所有业务的母域。
+`domain/` 提供“什么算 Domain”的元规范、ContextProtocol 与生成/校验，不是业务 owner。`storage/` 是
+基础 custody，刻意不成为拥有所有业务的母域。
 
 ### 2.2 Context：产生了什么、怎样成为上下文
 
-`context/` 管 carrier、ref scheme、读取模板与生命周期；真相 owner 可以是其他领域或 provider。
-当前载体包含 repo 文档、Work Unit、Project/Global Memory、Runlog、Artifact、Central Desk 与 Hermes
-private memory 等。Context 只声明如何进入人/Agent 窗口，不复制 authority。
+Context 不是独立公民。`domain/context.py` 定义共享协议；Goal/Project/WorkItem 等宿主声明本次工作需要的
+Context，Memory/Desk/Notebook/Project/WorkItem 等 owner 提供稳定 Resource 和 mutation，Brain application
+确定性编译 ContextPack/SessionEnvelope。Context 只声明如何进入人/Agent 窗口，不复制 authority。
 
 展开见 [`context-layers.md`](context-layers.md)。
 
@@ -131,7 +132,7 @@ Storage 的治理者是 system/infra 运维角色，工具在 `storage/storage-o
 
 | 问题 | 落点 |
 |---|---|
-| 声明/契约 | `workitem/domain.yaml` + `workitem/core/` |
+| 声明/契约 | `workitem/model.py` + `workitem/manager.py` + `workitem/core/` |
 | Context | `work://` Work Unit 与 Artifact refs |
 | Control | Brain `workitem_*` usecases |
 | Command | `/do`、`/work`、`/result` |
@@ -194,7 +195,7 @@ Brain MCP 负责：
 
 ## 6. 系统模型可查询
 
-`architecture/core/axes.yaml` 与各 `domain.yaml`、语义卡、Canon frontmatter 一起编成系统图：
+`architecture/core/axes.yaml` 与 DomainSurfaceCatalog、语义卡、Canon frontmatter 一起编成系统图：
 
 ```bash
 python3 architecture/materialize/compile/model.py

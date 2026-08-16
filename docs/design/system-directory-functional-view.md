@@ -33,7 +33,6 @@ one-creator/
 ├── runner/                                  独立自动执行 component
 ├── storage/                                 custody/address/backup 基础设施
 ├── cockpit/                                 人的全局工作面
-├── workflows/                               可复用 DAG 声明
 ├── external/ vendor/                        第三方服务 glue / 钉版本源码
 ├── docs/ tools/ e2e/ .github/               Canon、工具、验收与 CI
 └── docker-compose.yml                       主栈标准发现位

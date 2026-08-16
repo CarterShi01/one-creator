@@ -36,7 +36,7 @@ Dify 节点是同一引擎上下文内的内联 LLM/代码(单 app 引擎内编�
 | | 在哪一层 | 路由面感知? |
 |---|---|---|
 | **OC kanban-workflow**(yaml→卡) | Brain 规划→Backlog Card DAG | ✅ 路由面按 role 路由 |
-| **手内 workflow**(如 CC `.claude/workflows/`) | L2 手 loop **内** | ❌ 执行不感知,当 1.5 公民资产(见 [`capability-materialization.md`](capability-materialization.md)) |
+| **手内 workflow**(如 Provider 原生 workflow) | L2 Hand loop **内** | ❌ 执行不感知；作为 Profile requirement 经 Distribution 适配(见 [`agent-interface-compilation.md`](agent-interface-compilation.md)) |
 | **Dify-workflow-as-MCP** | L3 叶子工具 | ❌ 当 MCP 工具条目 |
 
 ## 3. idea-factory 联动:不重建,加 `dify` 后端插进既有缝
@@ -135,6 +135,6 @@ OC 对 idea-factory 的关系 = **代码(git→GitHub→北京,单向)+ 编排(k
 
 ## 关联
 - [ADR-0031](../adr/0031-*)(不上外部 workflow 引擎 / n8n 仅 headless 边缘适配器)· [ADR-0042](../adr/0042-im-inbound-sensing-langbot-dumb-pipe-frontdoor.md)(LangBot 哑管,同原则的 IM 子类)· [ADR-0009](../adr/)(Hermes 中心单写者)。
-- [`workflow.md`](workflow.md)(OC 自有声明式卡源 · 不上外部引擎的上游论证)· [`capability-materialization.md`](capability-materialization.md)(手内 workflow 当 1.5 公民)· [`l2-platforms.md`](l2-platforms.md)(MCP 总闸)。
+- [`workflow.md`](workflow.md)(OC 自有声明式卡源 · 不上外部引擎的上游论证)· [`agent-interface-compilation.md`](agent-interface-compilation.md)(Agent Profile/Distribution 边界)· [`l2-platforms.md`](l2-platforms.md)(MCP 总闸)。
 - 安全分区:`core-exposed-security-zoning`(核心私域永不公网 + 暴露区不可回攻 + 两区只经 GitHub 单向流)——**no-straddle 是它的一条推论,凡涉及公网/部署链路先看那条**。
 </content>

@@ -1,12 +1,12 @@
-# architecture/core/axes.yaml —— 六根功能轴的**唯一**声明源。
+# architecture/core/axes.yaml —— 六根功能轴及其分类边的**唯一**声明源。
 #
-# ★ 出生控制:本文件是 `architecture/` 里**唯一**手写的事实声明。
+# ★ 出生控制:本文件只手写轴与归属边；图语言另由 `vocabulary.yaml` 声明。
 #   其余节点(公民 / 概念 / canon / 模块)都从**它们自己的声明源** join 进来 ——
 #   citizen ← DomainSurface v2 · concept ← 语义卡 · canon ← 设计章 frontmatter。
 #   往这里抄任何一个节点的事实,就是让 architecture 变成母域(本仓已犯过三次:
 #   team 装过全系统能力、context 装过 domain 协议、capability 半套骨架)。
 #
-# 判据:**只声明「轴」与两类边(citizen→axis · module→axis),其余全推。**
+# 判据:**只声明轴、开放词汇与分类边(citizen→axis · module→axis),其余全推。**
 #
 # canon:docs/design/system-model.md(canon: system-axes)
 
@@ -38,14 +38,14 @@ axes:
     name_en: Context
     question: 工作过程中**产生了什么**,以及这一类东西的基本操作
     canon: context-layers
-    citizens: [context]
+    citizens: []
     modules:
-      - path: context
-        role: owner
-        note: "总-分-分:总持协议与读门,分是 component(documents/workitem/memory/session)。"
+      - path: domain/context.py
+        role: protocol
+        note: "共享 ContextProtocol；具体 ContextConfig/Source/Sink 归宿主和正文 owner。"
     note: >-
-      两个概念没有第三个:carrier 是「真实存在、有地址的东西」,exposure 说它怎么到 LLM 手里。
-      ⚠️ exposure 的**语义归属是 disclosure**(④),字段声明在这里只因为它跟着被描述的对象走。
+      Context 不是独立 authority。Goal/Project/WorkItem 等宿主编译有界 ContextPack，正文仍由
+      Project/WorkItem/Memory/Desk/Notebook 等 owner Resource 按稳定 ref 提供。
 
   - id: control
     ordinal: 3
@@ -122,8 +122,8 @@ axes:
         note: "系统模型自己的治理工具箱(system-architect 用)。"
     note: >-
       治理工具箱是**各公民自己的 `*-ops/`**,不是只有 team 的:
-      goal-ops · team-ops · project-ops · infra-ops · workitem-ops · context/ops ·
-      architecture-ops · project-intent-ops —— 8 公民 8 套,一一对应。
+      architecture-ops · desk-ops · goal-ops · infra-ops · memory-ops · notebook-ops ·
+      project-ops · project-intent-ops · team-ops · workitem-ops；按各自生命周期选择，不强迫目录同构。
 
 # ── 语义卡的 domain 取值 → 轴(推 concept→axis 边用)────────────────────────────
 #

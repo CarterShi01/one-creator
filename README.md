@@ -177,7 +177,7 @@ bash brain-mcp/run-selftests.sh
 
 ```bash
 python3 architecture/architecture-ops/validate_model.py
-python3 context/ops/validate_carriers.py --carriers --scheme-registration
+python3 domain/ops/selftest_context_protocol.py
 python3 infra/infra-ops/validate.py
 python3 docs/adr/scripts/validate-adr.py
 python3 docs/adr/scripts/gen-design-index.py
@@ -193,8 +193,8 @@ python3 docs/adr/scripts/gen-design-index.py --ops
 | `brain-mcp/` | 控制中心：认证、策略、用例编排、领域投影与 MCP 面 |
 | `storage/` | 数据托管：Catalog、Desk、迁移、备份、恢复与 Doctor |
 | `goal/` · `project/` · `workitem/` | 注意力链与业务契约 |
-| `context/` · `project-intent/` | 上下文协议与项目规范图 |
-| `domain/` | 一级公民的共同定义、Manager 协议与 DomainSurface 编译 |
+| `project-intent/` | Project 内 Constraint、Decision、Assumption 与 Intent 的规范图 |
+| `domain/` | 一级公民共同定义、Manager/ContextProtocol 协议与 DomainSurface 编译 |
 | `team/` | 用户积累的 Business Role、Skill、资源绑定与 Hand 适用范围 |
 | `agent-profile/` | 把 Domain System Operator 与 Team Business Role 编译成统一 AgentProfileRelease |
 | `distribution/` | 用户入口、target adapter、release 打包、安装 ledger 与事务协调 |

@@ -3,7 +3,7 @@
     "max_reader": 2,
     "min_reader": 2
   },
-  "content_digest": "sha256:3d32b47924e8707ca007b6fb439cc024fc5242ba72527721fe7a886359319151",
+  "content_digest": "sha256:0f26692b3f91a92fee15053e342f86bda874a5eadbbd507558c48fce0a7aa371",
   "domains": [
     {
       "objects": [
@@ -326,30 +326,6 @@
           "status": "implemented",
           "validators": [],
           "writes": []
-        },
-        {
-          "approval": "none",
-          "contract_kind": "query",
-          "effects": [
-            "reads-domain-truth"
-          ],
-          "implemented_by": "",
-          "input_schema": {
-            "properties": {},
-            "type": "object"
-          },
-          "input_schema_digest": "sha256:efddc7bd8bbcef73a14eb1ace1ffdaec81e518ef1e13c1e9271d0b8acb694a49",
-          "kind": "compile",
-          "publication": "public",
-          "ref": "domain://architecture/operation/review",
-          "result_schema": {},
-          "result_schema_digest": "sha256:44136fa355b3678a1146ad16f7e8649e94fb4fc21fe77e8310c060f61caaff8a",
-          "risk": "read-only",
-          "schema_status": "typed",
-          "source_name": "review",
-          "status": "planned",
-          "validators": [],
-          "writes": []
         }
       ],
       "operator": {
@@ -365,7 +341,7 @@
       },
       "ref": "domain://architecture",
       "resources": [],
-      "source_digest": "sha256:2df438e9d5d47496405dde881728d2ef62ccd12682d2b980250ee7872a929d1f",
+      "source_digest": "sha256:1483299a3b18307baed57a477a71f7e3b44ee88313cf5622cb54782ddc0dc417",
       "summary": "系统全景模型:六根功能轴的定义、概念图与模块边界;把散在各处的声明 join 成一张可查询的图。",
       "title": "Architecture",
       "truth": {
@@ -6097,5 +6073,5 @@
     }
   ],
   "schema": "oc.domain-surface-catalog/2",
-  "source_revision": "sha256:1e13bc79efd16274e946ebbc9c12ce71048fd405a4e1f3d1728064e9b9067a9a"
+  "source_revision": "sha256:2e95880a744dde97e809cd57af67b93f3b3ddbcda70bad14892d6765fffd86c9"
 }

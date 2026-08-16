@@ -1,4 +1,4 @@
-# `architecture/` — 系统全景模型
+# `architecture/` — 系统全景只读索引
 
 <!-- design-ref: system-model -->
 > 🧭 架构/现状见 [`docs/design/system-model.md`](../docs/design/system-model.md)(canon `system-axes`)。
@@ -7,7 +7,11 @@
 ## 它答哪个问题
 
 **"这个系统怎么组织的、这东西归哪、改它要动哪些地方"** —— 一个可查询的全景模型,
-让 `/brain` 与座舱行动窗口有**第一落点**,不必每次都去读 68 篇设计文档。
+让 `/brain` 与座舱行动窗口有**第一落点**,不必每次都扫描全部设计文档。
+
+它使用 Domain/Manager 协议发布查询操作,但不是业务 authority:**只拥有六轴、开放词汇与
+归属关系这些系统级分类决策**,不拥有任何业务对象或运行事实。更准确的定位是
+"跨 authority 的只读 meta-index",不是 Brain 的子模块,也不是第二份系统真相。
 
 ```bash
 python3 -c "import sys;sys.path.insert(0,'.');from architecture import api
@@ -16,13 +20,14 @@ print(api.locate('carrier'))           # X 是什么/归哪根轴/canon 在哪/�
 print(api.impact('context'))           # 改 X 要动哪些地方"
 ```
 
-MCP 面上是三个只读工具:`architecture_map` · `architecture_locate` · `architecture_impact`,
-**三面都给**(手/座舱/公网 panel)。
+MCP 面上是三个只读工具:`architecture_map` · `architecture_locate` · `architecture_impact`。
+当前 Brain 发布面是**三面都给**(手/座舱/公网 panel);各端最终是否常驻展示,由
+Agent Profile requirement 与 Distribution 安装适配决定,不在本目录复制三套行为。
 
 ## ★ 出生控制:它为什么不会变成母域
 
-> **只声明「轴」与两类边,不声明任何节点的事实。**
-> 每个非 `axis` 节点必须能追到**别处**的声明源;追不到的节点不许存在。
+> **只声明轴、开放词汇与分类边,不声明任何被索引节点的事实。**
+> 每个非 `axis` 节点必须能追到**别处且已进入 Git**的声明源;追不到的节点不许存在。
 
 闸:`architecture-ops/validate_model.py` 规则 1。这条是本模块存在的**前提**,不是装饰 ——
 本仓已经犯过三次同一个错:team 装过全系统能力(ADR 0099 拆的)· context 装过 domain 协议
@@ -37,12 +42,13 @@ MCP 面上是三个只读工具:`architecture_map` · `architecture_locate` · `
 ```
 architecture/
 ├── core/
-│   ├── axes.yaml          ★ 六根轴 —— 本模块**唯一**手写的事实
-│   ├── vocabulary.yaml    node.kind 与 edge.rel 的**开放词汇表**
+│   ├── axes.yaml          ★ 六根轴 + 公民/模块归属边
+│   ├── vocabulary.yaml    node.kind 与 edge.rel 的开放词汇表
 │   └── model.schema.json  节点/边的字段闭集(kind/rel 刻意不设 enum)
+├── model.py               Axis/NodeKind/EdgeRel 类型化声明
+├── manager.py             三个只读 operation 的 Domain Manager
 ├── api.py                 唯一读门:map() · locate() · impact()
-├── domain.yaml            它自己也是一级公民(三条判据齐)
-├── materialize/compile/model.py    join 五份声明 → 图
+├── materialize/compile/model.py    join 四类声明 → 图
 ├── architecture-ops/validate_model.py   出生控制闸 + 红绿例
 └── .gen/system-model.v1.json       派生全图,--check 守漂移
 ```
@@ -52,24 +58,24 @@ architecture/
 加一类节点或一类边 = **在 `core/vocabulary.yaml` 加一行**,`model.schema.json` 不动。
 
 这不是理论 —— 闸第一次跑就抓到:语义卡的 `kind` 有 4 个值(`concept`/`surface`/`action`/`trace`),
-而我建词汇表时只登了 `concept`。补两行就好了,**没动 schema**。
+而最初词汇表只登了 `concept`。补词汇行即可,不需要改 schema。
 
-## 图从哪来:五份已有声明的 join
+## 图从哪来:四类已有声明的 join
 
 ```
-architecture/core/axes.yaml          6 根轴          ← 唯一新增
-<citizen>/domain.yaml                7 个一级公民    ← 公民自己声明的
-brain-mcp/app/semantic/cards/*       29 张语义卡     ← 概念自己声明的
-docs/design/*.md 的 frontmatter      35 篇 canon     ← 章节自己声明的
-        ↓ join(不重抄一条)
-architecture/.gen/system-model.v1.json    94 节点 · 100 边
+architecture/core/axes.yaml          轴与归属边       ← 本模块自己的分类决策
+.gen/domain-surfaces.v2.json         一级公民         ← 各 Manager 编译的公共面
+brain-mcp/app/semantic/cards/*       语义概念         ← 当前语义卡声明
+docs/design/*.md 的 frontmatter      canon 章节       ← 章节自己声明
+        ↓ join(不重抄节点事实)
+architecture/.gen/system-model.v1.json    节点数/边数由编译器报告
 ```
 
 **大部分边是推出来的**:`concept→axis` 经卡的 `domain` 推 · `meta-role→citizen` 经
-`domain.yaml` 的 `manager` 推 · `canon→concept` 经卡自己 `source_refs` 里指的设计章推 ·
+DomainSurface 的 `operator` 推 · `canon→concept` 经卡自己 `source_refs` 里指的设计章推 ·
 `part_of`/`contains` 直接来自卡的 `relations`。
-只有 `axis` 与 `module→axis` 是声明的。**改一个公民的 manager,改它自己的 `domain.yaml`,
-图自动跟着变 —— 不要来这里改第二遍。**
+只有 `axis` 与分类边是本目录声明的。**改一个公民的 manager/truth,改它自己的类型化
+Manager/Model 后重编 DomainSurface,图自动跟着变 —— 不要来这里改第二遍。**
 
 ## 怎么跑
 
@@ -77,19 +83,21 @@ architecture/.gen/system-model.v1.json    94 节点 · 100 边
 python3 architecture/materialize/compile/model.py            # 重编图
 python3 architecture/materialize/compile/model.py --check    # 漂移门
 python3 architecture/architecture-ops/validate_model.py      # 出生控制闸
-python3 architecture/architecture-ops/validate_model.py --selftest   # 红绿例(8 条)
+python3 architecture/architecture-ops/validate_model.py --selftest   # 出生控制红绿例
 ```
 
 ## 谁管
 
-`system-architect`(meta role,`team/core/roster.yaml`)。
+`system-architect`(System Profile,`agent-profile/system/policies/system-architect.md`)。
 
-⚠️ **与 roster 里的 `architect` 是两回事,别混**:那个是写代码那条线的系统架构师
+⚠️ **与 Team Business Role 里的 `architect` 是两回事,别混**:那个是写代码那条线的系统架构师
 (选型 · 接口契约 · 技术路线 · 架构评审);这个管的是**系统模型本身**(六轴 · 概念图 · 边界)。
-前者产出一次具体设计,后者产出「系统怎么组织」的真相。
+前者产出一次具体设计,后者维护「系统怎么组织」的索引决策。
 
-## 已知缺口(模型自己报出来的)
+## 边界与已知缺口
 
-- **10 张语义卡没有 canon 章节** —— 它们的 `source_refs` 里没有任何 `docs/design/*.md`。
-  这不是模型的缺陷,是**卡的声明缺口**,修法是给那些卡补 `source_refs`。
-- **33 篇设计章没有 `canon:` 字段**,进不了图。要不要补是 `system-architect` 的判断。
+- 语义概念当前仍从 `brain-mcp/app/semantic/cards/` 读取,这是迁移后尚未完全公共化的上游边界;
+  终态应消费发布后的语义目录,而不是让本模块理解 Brain 内部实现。
+- 没有 canon 引用的语义卡、没有 `canon:` frontmatter 的设计章不会被猜测关联。缺口应回到
+  各自声明源补齐,不能在 architecture 里手抄映射。
+- 本模块永远不提供写口或运行存储;改变系统要改变对应 authority 的声明源,再重编索引。

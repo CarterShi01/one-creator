@@ -480,8 +480,6 @@ Distribution 给 Hand 安装身份、内容和 MCP 客户端接线。它不负�
 | `storage/` | address、backend、custody、backup/restore 底座 | 被 Domain/Brain 经 port 使用；不拥有业务语义 |
 | `runner/` | hand-neutral 无人值守 Supervisor 与 Driver | 源码独立；可由 Distribution 运输到 Hand |
 | `cockpit/` | 人的全局接触面 | 调 Brain、读 Agent/Profile 路由视图；不持业务 truth |
-| `context/` | 过渡期共享 Context 工具/兼容目录 | 终态公共协议在 `domain/context.py`，宿主定义归各 Domain |
-| `workflows/` | 可复用 DAG/生产者模板 | 经 Brain 生成工作，不持第二套运行 authority |
 | `founder-ambient/` | 创始人与 OC 的声明式环境事实 | 被 Profile/Context 按需消费，不主动推理 |
 | `external/` | 第三方预构建服务配置与薄 glue | 由 Infra 运行；不是 OC 业务 Domain |
 | `vendor/` | 本地从源码构建的钉版本上游 | 可重建依赖，不是业务 truth |
@@ -489,7 +487,7 @@ Distribution 给 Hand 安装身份、内容和 MCP 客户端接线。它不负�
 | `tools/` | 跨模块开发/校验工具 | 不成为业务依赖层 |
 | `e2e/` | 端到端验收 | 验证公共契约，不被生产代码 import |
 | `.gen/`、各模块 `.gen/` | 可重建生成物 | 允许作为漂移基线，永不手改 |
-| `hermes-home/`、`oc-runner-home/` | 本机/过渡期运行物化 | 不是顶层产品模块或 authority |
+| `hermes-home/`、`oc-runner-home/`（若本机存在） | legacy/开发期运行物化 | 不进入 Git 顶层源码树，也不是产品模块或 authority |
 
 ## 8. 核心概念定位
 
