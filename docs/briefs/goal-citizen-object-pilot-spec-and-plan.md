@@ -1,6 +1,6 @@
 # goal 公民对象化 —— 打样执行计划
 
-> 机制 [`docs/design/citizen-object-model.md`](../design/citizen-object-model.md)
+> 机制 [`docs/design/1-citizens/citizens.md`](../design/citizen-object-model.md)
 > 决策 [ADR-0103](../adr/0103-citizen-as-object-model-and-manifest-reflection.md)
 > 前置 [`declaration-modules.md`](../design/declaration-modules.md) · [`disclosure-plane.md`](../design/disclosure-plane.md) · [`brain-mcp-architecture.md`](../design/brain-mcp-architecture.md)
 >

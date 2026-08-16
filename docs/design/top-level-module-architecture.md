@@ -657,8 +657,8 @@ Team materialize compiler、旧 bundle path 与旧 profile 生成器已删除；
 |---|---|
 | 系统职责轴与运行关系 | [`system-model.md`](system-model.md) |
 | 当前物理目录视图 | [`system-directory-functional-view.md`](system-directory-functional-view.md) |
-| Domain 对象与反射 | [`citizen-object-model.md`](citizen-object-model.md) |
-| Domain Manifest/Resource 协议 | [`domain-resource-protocol.md`](domain-resource-protocol.md) |
+| Domain 对象与反射 | [`citizen-object-model.md`](1-citizens/citizens.md) |
+| Domain Manifest/Resource 协议 | [`domain-resource-protocol.md`](1-citizens/citizens.md) |
 | Brain 内部结构 | [`brain-mcp-architecture.md`](brain-mcp-architecture.md) |
 | Team 当前目录与迁移基线 | [`team-layout.md`](team-layout.md) |
 | 安装/分发动词现状 | [`install-architecture.md`](install-architecture.md) |

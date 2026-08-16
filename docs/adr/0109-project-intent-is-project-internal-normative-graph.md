@@ -8,7 +8,7 @@ tags: [project-intent, graph, ask, dream, brain-mcp]
 project: "one-creator"
 decision: "新增 project-intent 一级公民，以五类节点和五类 typed links 表达 Project 内部可演进的规范图；Brain MCP 是唯一 canonical mutation surface，Ask 先读该图，Hermes Dream 只提案。"
 why: "Goal 只回答业务层为什么投资源，repo、Memory 与 WorkItem 又只保存证据或执行事实；系统缺少一个稳定对象表达 Project 当前相信什么、受什么约束、决定过什么以及局部 idea 是否仍符合 larger picture。"
-design_refs: [project-intent, ask-command, concept-hierarchy]
+design_refs: ["project-goal-intent", "ask-command", "citizens"]
 supersedes: null
 superseded_by: null
 depends_on: ["0103", "0095"]

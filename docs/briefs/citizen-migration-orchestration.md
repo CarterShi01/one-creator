@@ -154,7 +154,7 @@ feat(X): 补齐 <某操作>       面【有意】变化,带出处,单独验收
 | `brain-mcp/kernel/boundary/citizen_reflect.py` | **Lane A 独占** | 同上 |
 | `<citizen>/**` | **谁迁谁独占** | 见 §2 的认领表 |
 | `.gen/domain-capabilities.v1.json` | **唯一真冲突点** | 各人只跑 `gen-citizen-manifest.py <自己的域>`;**全局的 `gen-domain-capabilities.py` 只由 Lane A 跑**,B 发现它过期就在交接槽说一声 |
-| `docs/design/citizen-object-model.md` | 追加式 | 各写各的节,不改对方的段 |
+| `docs/design/1-citizens/citizens.md` | 追加式 | 各写各的节,不改对方的段 |
 | 本文 · 摸排文档 | 追加式回填 | 同上 |
 
 ### 5.2 git 纪律

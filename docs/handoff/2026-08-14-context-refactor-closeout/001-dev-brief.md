@@ -313,13 +313,13 @@ Resource read、ContextPack 编译、WorkItem close/harvest 均须有正反例�
 docs/design/context-interface.md
 docs/design/context-plane.md
 docs/design/context-layers.md
-docs/design/citizen-object-model.md
-docs/design/domain-resource-protocol.md
+docs/design/1-citizens/citizens.md
+docs/design/1-citizens/citizens.md
 docs/design/storage-plane.md
 docs/design/runtime-storage-plane.md
 docs/design/tenancy.md
-docs/design/project-declaration-layer.md
-docs/design/workitem-execution.md
+docs/design/1-citizens/project-goal-intent.md
+docs/design/1-citizens/workitem.md
 docs/design/disclosure-plane.md
 docs/design/control-plane.md
 ```

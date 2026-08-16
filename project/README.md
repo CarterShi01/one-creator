@@ -1,13 +1,13 @@
 # project/ — 项目声明层
 
-> 🧭 架构/现状见 [`docs/design/project-declaration-layer.md`](../docs/design/project-declaration-layer.md)。**本文只讲怎么用。**
-<!-- design-ref: project-declaration-layer -->
+> 🧭 架构/现状见 [`docs/design/1-citizens/project-goal-intent.md`](../docs/design/1-citizens/project-goal-intent.md)。**本文只讲怎么用。**
+<!-- design-ref: project-goal-intent -->
 
 **声明在 repo(单向下行)· 运行态在 server(横向同步)· 物化在每只手(可弃)。**
 
 与 [`team/`](../team) 严格对称:`core/` 声明源 → `.gen/` 派生视图 → `materialize/` 编译校验。
 
-设计见 [`docs/design/project-declaration-layer.md`](../docs/design/project-declaration-layer.md),
+设计见 [`docs/design/1-citizens/project-goal-intent.md`](../docs/design/1-citizens/project-goal-intent.md),
 决策史见 [ADR 0069](../docs/adr/0069-project-declaration-layer-three-tier-separation.md)。
 
 ## 这里放什么 / 不放什么

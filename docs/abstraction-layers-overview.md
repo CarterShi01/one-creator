@@ -9,7 +9,7 @@ last_reconciled: "2026-07-27"
 # 运行时抽象轴(agent 分辨率的编译产物结构)
 
 > ⚠️ **本章不是全局分层总览。**(2026-07-27 归位,ADR 0076)
-> OC 的顶层概念层级见 [`docs/design/concept-hierarchy.md`](design/concept-hierarchy.md)(canon)。
+> OC 的顶层概念层级见 [`docs/design/1-citizens/citizens.md`](design/concept-hierarchy.md)(canon)。
 >
 > **本章是那一层的对偶**:同一批声明(领域/目标/项目/能力)编译出两路输出 ——
 > 编译给**人**的那一路是座舱五频道([`design/opc-cockpit.md`](design/opc-cockpit.md)),

@@ -1,8 +1,8 @@
 # `workitem/` — WorkItem business contract
 
-> 🧭 Architecture and current state: [`docs/design/workitem-execution.md`](../docs/design/workitem-execution.md).
+> 🧭 Architecture and current state: [`docs/design/1-citizens/workitem.md`](../docs/design/1-citizens/workitem.md).
 > This file is the local operating surface only.
-<!-- design-ref: workitem-execution -->
+<!-- design-ref: workitem -->
 
 WorkItem is one complete business change with shared Context and one overall
 acceptance boundary. It may span multiple Hermes Cards, Roles, Hands, and Runs.

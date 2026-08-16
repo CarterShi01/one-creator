@@ -11,7 +11,7 @@ last_reconciled: "2026-08-08"
 
 > **本章 = `/result` 这条命令的单一真相源。** 命令面里的位置见
 > [`command-surface.md`](command-surface.md);台账字段见
-> [`workitem-execution.md`](workitem-execution.md) §2.5;决策档在
+> [`workitem-execution.md`](1-citizens/workitem.md) §2.5;决策档在
 > [ADR 0095](../adr/0095-context-compiler-ask-result-front-and-back-end.md)。
 
 ## 0. 它解决什么

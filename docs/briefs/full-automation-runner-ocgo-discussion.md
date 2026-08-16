@@ -30,7 +30,7 @@
 
 | 来源 | 说法 |
 |---|---|
-| `docs/design/execution-model.md:51` | headless `claude -p` 被 `cc.sh lock` —— **「封号红线」** |
+| `docs/design/1-citizens/workitem.md:51` | headless `claude -p` 被 `cc.sh lock` —— **「封号红线」** |
 | `team/materialize/compile/cc/cc.sh:2-15` | 「headless `claude -p`, **which bills the capped Agent-SDK credit pool**」;`lock` 是 **compliance-independent**,作用是「**no credential => no spend, period**」 |
 
 `cc.sh` 本体通篇讲的是 **spend / credit pool**,它是一把**预算闸**。
@@ -240,4 +240,4 @@ CLAUDE.md 已经警告过:
 - 姊妹篇:[`usage-depth-and-command-surface-spec-and-plan.md`](usage-depth-and-command-surface-spec-and-plan.md)(自治档位在那里定义)
 - 姊妹篇:[`unhappy-path-and-surface-opening-spec-and-plan.md`](unhappy-path-and-surface-opening-spec-and-plan.md)(停摆升级、取消协议)
 - 相关既有决策:ADR 0048(严格度随自治度 —— Mode A 的严格要求正是第 3 级的前置)
-- 待修的陈述:`docs/design/execution-model.md:51`(hand 分布 + 封号/预算定性)
+- 待修的陈述:`docs/design/1-citizens/workitem.md:51`(hand 分布 + 封号/预算定性)

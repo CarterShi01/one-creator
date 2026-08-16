@@ -175,7 +175,7 @@ git diff --exit-code -- docs/adr/README.md docs/design/README.md   # 索引已�
 | 回归 | `selftest_doc_lifecycle` PASS · `validate_roster` PASS · `records_sweep --selftest` PASS · `validate_carriers` 绿 |
 | submodule | `context/reference/{spec-kit,bmad}` sha 未变(`bba473c` / `ce65425`) |
 
-> 💡 **顺手抳到的旧 rot**:路径锚点白名单加了 `task` 后,`docs/design/task-plane.md` 里
+> 💡 **顺手抳到的旧 rot**:路径锚点白名单加了 `task` 后,`docs/design/1-citizens/workitem.md` 里
 > `task/backends.yaml` 被报为死锚点(warn,非阻塞)。属 task-plane 自己的遗留,本轮不代修。
 
 ---

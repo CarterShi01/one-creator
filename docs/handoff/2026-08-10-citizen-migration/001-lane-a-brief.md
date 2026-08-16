@@ -13,7 +13,7 @@ date: 2026-08-10
 2. [`docs/briefs/citizen-migration-shape-survey.md`](../../briefs/citizen-migration-shape-survey.md) — 形状摸排,为什么是这个次序
 3. [`docs/briefs/goal-citizen-object-pilot-spec-and-plan.md`](../../briefs/goal-citizen-object-pilot-spec-and-plan.md) — 已跑通的样本(goal),8 步套路照它
 
-机制在 [`docs/design/citizen-object-model.md`](../../design/citizen-object-model.md),决策在
+机制在 [`docs/design/1-citizens/citizens.md`](../../design/citizen-object-model.md),决策在
 [ADR-0103](../../adr/0103-citizen-as-object-model-and-manifest-reflection.md)。
 
 ## 角色

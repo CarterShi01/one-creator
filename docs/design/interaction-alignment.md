@@ -88,6 +88,6 @@ Brain 可将 Hermes `MEMORY.md`/`USER.md` 作为可选精选输入，但不得�
 
 - [Storage Custody](storage-plane.md)
 - [Control Plane](control-plane.md)
-- [Execution Model](execution-model.md)
+- [Execution Model](1-citizens/workitem.md)
 - [Team Meta Model](team-meta-model.md)
 - [Command Surface](command-surface.md)

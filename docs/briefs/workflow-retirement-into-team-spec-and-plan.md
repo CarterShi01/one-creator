@@ -153,7 +153,7 @@ parents 存在且无环 / 输入占位符全声明),但输入源改为"从 SKILL
 
 | 文件 | 改动 |
 |---|---|
-| [`docs/design/card-sources.md`](../design/card-sources.md) | §2 四源表删第 3 行;§5「Workflow 的目标形状」整节删;§7 不变量第 6 条去掉 "Workflow";frontmatter `adrs` 加 `0116`(provenance 回指);刷新 `last_reconciled` |
+| [`docs/design/1-citizens/workitem.md`](../design/card-sources.md) | §2 四源表删第 3 行;§5「Workflow 的目标形状」整节删;§7 不变量第 6 条去掉 "Workflow";frontmatter `adrs` 加 `0116`(provenance 回指);刷新 `last_reconciled` |
 | [`docs/design/README.md`](../design/README.md) | 跑 `gen-design-index.py` 重生成(有 diff 门) |
 | [`docs/adr/README.md`](../adr/README.md) | 跑 `gen-adr-index.py` 重生成(有 diff 门) |
 | `team/core/skills/oc-execution-model.md` | 删掉"**Workflow** = 可复用的 Card DAG 模板"那一条 |

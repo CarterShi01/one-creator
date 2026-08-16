@@ -3,7 +3,7 @@ doc: plan
 title: "历史执行计划 — bus/M0-M6(已由生命周期 P0-P7 计划取代)"
 status: superseded
 date: 2026-07-28
-superseded_by: "docs/PRODUCT-DESIGN.md + one-creator docs/design/workitem-execution.md"
+superseded_by: "docs/PRODUCT-DESIGN.md + one-creator docs/design/1-citizens/workitem.md"
 authority:
   - "one-creator: docs/design/opc-cockpit.md"
   - "one-creator: docs/adr/0062-opc-cockpit-boundary-truth-source-bandwidth-cross-domain-sensing.md"

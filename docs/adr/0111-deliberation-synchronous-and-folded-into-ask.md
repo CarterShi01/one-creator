@@ -5,7 +5,7 @@ status: accepted
 date: 2026-08-11
 decision: "① `team_discuss` 从**异步建卡**改为**同步跑完返回纪要**——议事循环一轮不少,退役的是那张 `skills=[discuss]` 议事卡、dispatcher 的 handoff 路由与 `oc-discuss --card-worker`。② 它由独立工具收归 **`/ask` 的视角维(⑤)的「召集」档**,与「自己换」档并列;`/ask` 的**零存储不变式对议事面同样成立**。③ 座舱专属边界重划:判据从「借别的 profile 的注意力 = 控制动作」收窄为「**是否在本次对话之外占用注意力**」——同步议事因此放开到手面,`profile_ask` 一并放开;异步、建卡、写 board 结构的一切仍座舱专属。"
 why: "视角维(Design It Twice)此前只存在于文档:`ask-command.md` 自述四维含「视角对不对」,六个步骤里却没有一步在做它,Design It Twice 被压缩成文末出处的一句「要有立场」。而 `team_discuss` 恰好就是这一维的重档实现,却因为是独立命令而从不在推敲流程里被想起——两边的缺口是同一个。收归之后视角维有了执行面,议事也从「一条要单独记得的命令」变成推敲的自然一步。同步化不是为了省事:议事的异步**从来不是议事需要的**,是当年借 Hermes worker 生命周期(claim/heartbeat/reclaim)的代价,而 `oc-discuss.py --question` 本就是一条独立同步路径。ADR 0110 让 Hermes 不再是看板 authority 之后,那笔代价没有理由继续付。"
-design_refs: ["ask-command", "control-plane", "execution-model", "hand-oc-contact-surface"]
+design_refs: ["ask-command", "control-plane", "workitem", "hand-oc-contact-surface"]
 superseded_by: null
 deciders: [founder, architect]
 tags: [architecture, command-surface, deliberation, persona, ask]

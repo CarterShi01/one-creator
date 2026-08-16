@@ -41,7 +41,7 @@ CLAUDE.md 已声明四根正交轴(User/Principal × Role/Profile × Hand/Engine
 状态(Card/DAG/Run)恒有唯一 authority,这是 ADR 0081 的不变式。
 
 用错这个词的实际风险:会诱导实现者去建根本不需要的 quorum/merge 机械。
-本 repo 已因类似误判吃过一次亏 —— `docs/design/task-plane.md` 记着一套从未部署就被删掉的
+本 repo 已因类似误判吃过一次亏 —— `docs/design/1-citizens/workitem.md` 记着一套从未部署就被删掉的
 第二份 Task authority。
 
 ### 1.2 正确的名字:存算分离 · 单写者定序 · 规划者可插拔

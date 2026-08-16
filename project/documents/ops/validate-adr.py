@@ -154,7 +154,7 @@ def _glossary_terms(design_dir):
         m = re.match(r"^###\s+(.+?)\s*$", ln)
         if m:
             term = m.group(1).strip().strip("`")
-            out[term] = re.sub(r"[^a-z0-9]+", "-", term.lower()).strip("-")
+            out[term] = re.sub(r"[^0-9a-z\u4e00-\u9fff]+", "-", term.lower()).strip("-")
     return out
 
 
@@ -735,7 +735,7 @@ def main():
             if not m:
                 continue   # unmarked READMEs are out of scope (opt-in)
             stem = m.group(1)
-            if not os.path.isfile(os.path.join(design_dir, f"{stem}.md")):
+            if not glob.glob(os.path.join(design_dir, "**", f"{stem}.md"), recursive=True):
                 errors.append(f"{rp}: README design-ref 指向不存在的设计章节 "
                               f"{design_dir}/{stem}.md(改名/删除致指针悬空?ADR-0030)")
 

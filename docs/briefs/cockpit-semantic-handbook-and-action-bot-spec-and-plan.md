@@ -189,7 +189,7 @@ implementation_status: verified
 deployment_status: not_deployed
 audiences: [founder, partner]
 source_refs:
-  - docs/design/task-plane.md
+  - docs/design/1-citizens/workitem.md
   - task/core/task-plane.yaml
 ```
 

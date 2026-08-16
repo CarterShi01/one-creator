@@ -11,7 +11,7 @@ last_reconciled: "2026-08-11"
 
 > **本章 = `/ask` 这条命令的单一真相源。** 它在命令面里的位置(2×2)见
 > [`command-surface.md`](command-surface.md);它的产物落哪见
-> [`workitem-execution.md`](workitem-execution.md) §2.5;决策档在
+> [`workitem-execution.md`](1-citizens/workitem.md) §2.5;决策档在
 > [ADR 0095](../adr/0095-context-compiler-ask-result-front-and-back-end.md)。
 
 ## 0. 它解决什么
@@ -60,7 +60,7 @@ last_reconciled: "2026-08-11"
 读取顺序固定为 **Project Intent（项目内部规范）→ Goal（业务上游）→ TODO / WorkItem /
 design canon**。两层不能互相替代：Goal 回答为什么投入这个 Project；Project Intent 回答项目
 内部当前往哪逼近。若图为空或存储端口未接，必须明说“Project Intent 尚未建立/不可用”再降级；
-**缺失不是对当前 idea 的默许**。协议与生命周期见 [`project-intent.md`](project-intent.md)。
+**缺失不是对当前 idea 的默许**。协议与生命周期见 [`project-intent.md`](1-citizens/project-goal-intent.md)。
 
 ### 2.2 视角维的两档 —— 议事面收归 `/ask`([ADR 0111](../adr/0111-deliberation-synchronous-and-folded-into-ask.md))
 
@@ -90,7 +90,7 @@ Design It Twice 被压缩成文末出处里的一句"要有立场"。这一节�
 `/ask` 的**零存储不变式对议事面同样成立**。纪要要留下来走 `/learn` 或 `/do`。
 
 > 连带后果:议事不再需要 bridge,而那是 bridge 最后一个非 Hermes-shim 的职责
-> (`bridge.py` 的 skill 分流)。**`bridge.py` 已于 2026-08-11 删除**,见 [`execution-model.md`](execution-model.md) §2.b。
+> (`bridge.py` 的 skill 分流)。**`bridge.py` 已于 2026-08-11 删除**,见 [`execution-model.md`](1-citizens/workitem.md) §2.b。
 
 ## 3. 四象限:补的是后两个
 

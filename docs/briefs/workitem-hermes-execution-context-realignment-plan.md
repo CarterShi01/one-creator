@@ -642,8 +642,8 @@ Cockpit 切到 `workitems` 后，下一阶段删除 `tasks`。由于 A2A Task Pl
 
 1. 新建 ADR 0081，supersede ADR 0077；只修正 ADR 0079 中 `task_send`/A2A WorkItem 部分，不整体
    supersede Bot 架构。
-2. 新建 canonical `docs/design/workitem-execution.md`。
-3. 将 `docs/design/task-plane.md` 改为 superseded 指针页，保留旧 URL，禁止继续当 current canon。
+2. 新建 canonical `docs/design/1-citizens/workitem.md`。
+3. 将 `docs/design/1-citizens/workitem.md` 改为 superseded 指针页，保留旧 URL，禁止继续当 current canon。
 4. 冻结本计划 §0 的六条不变量。
 5. 核查生产 `OC_TASK_DB`、Task receipt、Task backup 是否存在真实数据；若有，先导出清单和 metadata-only
    Record，再删除；若无，留下“零数据”验收证据。

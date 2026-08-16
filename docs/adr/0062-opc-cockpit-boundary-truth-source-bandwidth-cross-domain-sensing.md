@@ -5,7 +5,7 @@ status: accepted
 date: 2026-07-24
 decision: "给 OPC Cockpit(docs/design/opc-cockpit.md)定三条边界宪法,治『上层面板与无界底层基建之间如何解耦、且不让面板退化成第三真相源或监控墙』:①【无源对象裁决 A】§7 一等对象里底层暂无真相源的(机会链 Opportunity/Bet/Experiment/Outcome),其 system-of-record 只能长在底层基建流程(idea-factory 侧机会域 / 未来 opportunity-store),不在 Cockpit 落地;底层没建到则 Cockpit 侧先留空(对象名先在、数据后接),底层建全再逐步接源——『Cockpit 不做第三真相源』对全部对象无一例外成立,有源的投影现状、无源的空占位等底层。②【带宽第一 B】带宽第一是纯设计原则、非运行时机制:不存在中央『冒头/salience 算法』,每个模块在设计时自行遵守 exception-first 保持精简;冰山越大上层越克制、人的单点才不成瓶颈——故只约束设计、不落地成代码。③【跨信任域感知 C】Cockpit 未来部署在北京公网、而大脑 Hermes 在私域,同步感知遵循安全铁律『门永远从私域往外开、不往里开:私域只出不进,公网只读不控』:私域主动 push 只读快照(metadata-only,绝不含记忆/凭证)到中立总线(复用已在用的 git——私域只需出站、不开入站端口,commit 时间即数据新鲜度/liveness),公网 Cockpit 只读那份快照;数据按刷新方式分两类(手动 commit / cron-live dump+push),写侧两种、读侧统一一份;控制侧=路由跳转指引,创始人经自身安全通道(tailnet)进私域操作,面板不回连私域。硬边界:tip 只投影不持真相、私域只出不进、公网只读不控。"
 why: "第一性:上层面板贴创始人有限带宽、底层基建无界增长,二者必须解耦,否则面板可用性=底层各源可用性之乘积(idea-factory 在北京经手动 socat 中继会断、reflux v2 未验证),且无源对象无处安放。三条边界各斩一个耦合:①无源裁决划清『投影 vs 真相源』——projection 无法从不存在的源派生,硬塞会让 Cockpit 偷偷长成第三真相源(撞 tip 立身之本『遥控器不是数据库』);故对象名先行占位、真相源随底层基建长出再接。②带宽作原则而非机制,因『什么该冒头』贴每个创始人的注意力经济学、借不来也算不准,中央算法会僵化并随底层演进不断返工;让它约束设计比编码更抗变。③跨域用单向 push 而非公网拉,是安全逼出的唯一方向:让公网面板连进私域=把大脑的门(记忆/凭证/控制权)开到公网,违反私域纪律与 env 消毒纪律(大脑 .env 绝不带绕过 router 的键);git 当总线复用 OC 已验证的跨机 git 总线(CC↔Codex 交接 / notebook 备份),私域只需出站即满足『只出不进』,且 commit 时间自带 liveness(直接治 ADR-0059 记载的 gateway_scrape『建好从没被调度=死件』复发)。三条共识:Cockpit 是薄 glue、冰山露头的 tip,tip 以下全借。注:本 ADR 背书的是方向定稿,实现(opc/)未启动,故 opc-cockpit.md 的 status 仍 draft(current=现状真相须与代码对齐,ADR-0057)。"
-design_refs: ["concept-hierarchy"]
+design_refs: ["citizens"]
 deciders: [founder, architect]
 project: "one-creator"
 tags: [architecture, opc-cockpit, projection, truth-source, bandwidth, cross-domain, private-public-boundary, glue-only, sensing]

@@ -333,7 +333,7 @@ git rev-parse HEAD
 
 # 只读核对，不改代码、不迁数据
 sed -n '24,225p' docs/design/storage-plane.md
-sed -n '114,166p' docs/design/domain-resource-protocol.md
+sed -n '114,166p' docs/design/1-citizens/citizens.md
 sed -n '1,360p' context/domain.yaml
 sed -n '1,260p' workitem/domain.yaml
 sed -n '1,260p' storage/api.py

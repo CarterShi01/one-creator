@@ -141,7 +141,7 @@
 - `grep -rn 'OC_CARD_BACKEND' --include=*.py brain-mcp/` 只剩历史注释
 - `grep -rn 'kanban_priority\|board.priority' brain-mcp/ cockpit/` 只剩历史注释
 - `python3 context/documents/ops/validate-adr.py` 与 `selftest_doc_lifecycle.py` 仍 PASS
-- **`docs/design/execution-model.md` 同步**(它是现状真相源;§2.b 已描述拉模型,
+- **`docs/design/1-citizens/workitem.md` 同步**(它是现状真相源;§2.b 已描述拉模型,
   退役完成后要把"Hermes 仍是回滚路径"那些话改掉)
 
 ## 7. 收尾要落的档

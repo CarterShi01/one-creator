@@ -109,7 +109,7 @@ git diff --check
 - `docs/design/storage-authority-refactor.md`
 - `docs/design/storage-plane.md`
 - `docs/design/runtime-storage-plane.md`
-- `docs/design/domain-resource-protocol.md`
+- `docs/design/1-citizens/citizens.md`
 - `docs/design/context-interface.md`
 - `docs/notebook-manager.md`
 - `storage/README.md`

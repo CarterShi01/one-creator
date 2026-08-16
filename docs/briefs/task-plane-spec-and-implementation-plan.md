@@ -3,7 +3,7 @@
 > **状态:P0-P8 已完成;Task source/Cockpit/Records closure 已实现,尚未部署,生产运行路径未变。**
 >
 > **给谁**:后续逐阶段实施的 architect/dev。本文负责“怎么落”;架构与不变量的权威是
-> [`docs/design/task-plane.md`](../design/task-plane.md),决策增量是
+> [`docs/design/1-citizens/workitem.md`](../design/task-plane.md),决策增量是
 > [ADR 0077](../adr/0077-a2a-task-plane-peer-agents-brain-mcp-control-kernel.md)。冲突时 canonical 优先。
 >
 > **跨仓范围**:`one-creator`(协议/运行时/Infra/投影) + `oc-cockpit`(人分辨率契约与 UI)。

@@ -72,7 +72,7 @@ bash brain-mcp/run-selftests.sh
 
 它红 = **回退分支不存在**。结合"桥在本次修复前从不写 `summary`",意味着:
 **过去每一张外部执行的卡,其下游子卡的 parent-handoff 一直是空的。**
-而 OC 的叶子角色几乎全是 `hand: claude-code`(`docs/design/execution-model.md:51`),
+而 OC 的叶子角色几乎全是 `hand: claude-code`(`docs/design/1-citizens/workitem.md:51`),
 所以受影响的是**主路径**,不是边缘情况。
 → 请**立刻停在这里回报**(贴 ①的完整输出 + ②的 grep 结果),别继续往下推部署,我这边要改设计。
 

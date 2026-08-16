@@ -15,7 +15,7 @@ last_reconciled: "2026-08-12"
 
 ## 0. 它填的是哪个缺口
 
-[`concept-hierarchy.md`](concept-hierarchy.md) §2 把"记忆"命名为两横切之一并标 🚧 未建。真实缺口比
+[`concept-hierarchy.md`](1-citizens/citizens.md) §2 把"记忆"命名为两横切之一并标 🚧 未建。真实缺口比
 "整层未建"精确得多 —— memory 今天**已有**索引出境、ref 编译、MCP 读面(`recall_memory` / `context_read`),
 **唯独没有人面读面**。按使命句(OC = 给人 / 给 agent 两种分辨率的编译器),**这一层只编译出了 agent 那一份**。
 
@@ -318,7 +318,7 @@ notebook 今天没事是因为**人写人读**;若拿它当 agent 主写的 Memo
 |---|---|
 | 六种介质、三条不变量、字段终态归属 | [`storage-plane.md`](storage-plane.md) |
 | 上下文生命周期、溢出与收单、持久度四档 | [`context-plane.md`](context-plane.md) |
-| WorkItem / Card / Run 的执行语义 | [`workitem-execution.md`](workitem-execution.md) |
+| WorkItem / Card / Run 的执行语义 | [`workitem-execution.md`](1-citizens/workitem.md) |
 | 归属与隔离的判据 | [`tenancy.md`](tenancy.md) |
 | 学习回流怎么进 team/core | [`learning-loop.md`](learning-loop.md) |
 | 怎么落地 | [`../briefs/storage-convergence-spec-and-plan.md`](../briefs/storage-convergence-spec-and-plan.md) |

@@ -16,8 +16,8 @@ last_reconciled: "2026-08-13"
 > ACP/Gateway-v1 adapter，未配置时在领卡前 fail-closed。
 >
 > WorkItem/Card/DAG/lease 的 current Canon 见
-> [`workitem-execution.md`](workitem-execution.md)，当前领取与回写机械见
-> [`execution-model.md`](execution-model.md)，已有实现计划见
+> [`workitem-execution.md`](1-citizens/workitem.md)，当前领取与回写机械见
+> [`execution-model.md`](1-citizens/workitem.md)，已有实现计划见
 > [`ocgo-runner-spec-and-plan.md`](../briefs/ocgo-runner-spec-and-plan.md)。
 > Cron/Profile 迁移、Runner 心跳自动降级与 Role Execution Placement 的当前契约见
 > [`cron-runner-placement.md`](cron-runner-placement.md)。

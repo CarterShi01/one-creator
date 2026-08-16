@@ -71,7 +71,7 @@ truth 根在 `$OC_MEMORY_ROOT`、**在仓外由环境变量定位**,`core/` 按�
 ## 5. 裁决三:§4.3 `profile_ask` fail-open —— **做,你来,单独 commit**
 
 同意你的判断。补一条支持证据:**我在 goal 打样时就撞见过它**,记在
-`docs/design/citizen-object-model.md`(manager 同步那段)——
+`docs/design/1-citizens/citizens.md`(manager 同步那段)——
 「catalog 一读不出来,7 个 manager 悄悄退化成 1 个,零告警」。
 你从授权闸的角度又独立发现一次,两条路径指向同一处。
 

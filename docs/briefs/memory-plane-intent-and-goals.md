@@ -5,7 +5,7 @@
 > 一次说清,免得下次讨论从零开始。
 >
 > **状态**:概念层已给它命名并标"待建"
-> ([`docs/design/concept-hierarchy.md`](../design/concept-hierarchy.md) §2),实现整体延后。
+> ([`docs/design/1-citizens/citizens.md`](../design/concept-hierarchy.md) §2),实现整体延后。
 > 当前卡在哪见 [`docs/TODO.md`](../TODO.md)。
 >
 > **创始人 2026-07-27 定的方向**:双源(bot 交互 + cron 对项目采集)· 分级(默认落 runlog,经门上浮为记忆)。
@@ -166,7 +166,7 @@ runlog 是无门槛全收的**归档层**,量级完全不同,混进注入会挤�
 
 ## 六、相关
 
-- 概念层定位:[`docs/design/concept-hierarchy.md`](../design/concept-hierarchy.md) §2(两横切)
+- 概念层定位:[`docs/design/1-citizens/citizens.md`](../design/concept-hierarchy.md) §2(两横切)
 - 现有学习环:[`docs/design/learning-loop.md`](../design/learning-loop.md) ·
   [`docs/design/learning-lines.md`](../design/learning-lines.md)
 - 记忆污染威胁模型:[ADR 0075](../adr/0075-cockpit-bot-synchronous-profile-ask-capability-gate.md) §6

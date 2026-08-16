@@ -13,7 +13,7 @@ metadata:
 
 Project Intent 是 **Project 内部规范图**；业务 Goal 是上游，WorkItem 是执行下游。先读
 `project-intent/domain.yaml`、`project-intent/core/protocol.yaml` 和
-`docs/design/project-intent.md`，不要把三个层级混成一套“目标”。
+`docs/design/1-citizens/project-goal-intent.md`，不要把三个层级混成一套“目标”。
 
 ## 节点与边
 

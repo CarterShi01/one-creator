@@ -224,11 +224,11 @@ python3 architecture/architecture-ops/validate_model.py
 
 | 主题 | Canon |
 |---|---|
-| 声明与公民 | [`declaration-modules.md`](declaration-modules.md) · [`domain-resource-protocol.md`](domain-resource-protocol.md) |
+| 声明与公民 | [`declaration-modules.md`](1-citizens/citizens.md) · [`domain-resource-protocol.md`](1-citizens/citizens.md) |
 | Context | [`context-layers.md`](context-layers.md) · [`context-plane.md`](context-plane.md) |
 | Control/Command | [`control-plane.md`](control-plane.md) · [`command-surface.md`](command-surface.md) |
 | Storage | [`storage-plane.md`](storage-plane.md) · [`runtime-storage-plane.md`](runtime-storage-plane.md) |
-| WorkItem/Execution | [`workitem-execution.md`](workitem-execution.md) · [`execution-model.md`](execution-model.md) |
+| WorkItem/Execution | [`workitem-execution.md`](1-citizens/workitem.md) · [`execution-model.md`](1-citizens/workitem.md) |
 | Team/Hand | [`team-meta-model.md`](team-meta-model.md) |
 | Infra | [`system-topology.md`](system-topology.md) |
 | Runner | [`automation-runner.md`](automation-runner.md) |
