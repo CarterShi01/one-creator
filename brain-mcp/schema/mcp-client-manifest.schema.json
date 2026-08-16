@@ -12,7 +12,23 @@
     "compatibility": {"type": "object"},
     "surface": {"type": "object"},
     "servers": {"type": "array", "minItems": 1},
-    "connectors": {"type": "array", "items": {"type": "object", "required": ["ref", "server"]}},
+    "connectors": {"type": "array", "items": {
+      "type": "object",
+      "required": ["ref", "server", "operations"],
+      "properties": {
+        "ref": {"type": "string"},
+        "server": {"type": "string"},
+        "operations": {"type": "array", "items": {
+          "type": "object",
+          "required": ["ref", "wire_name", "primitive"],
+          "properties": {
+            "ref": {"type": "string", "pattern": "^connector://.+/operation/.+$"},
+            "wire_name": {"type": "string", "minLength": 1},
+            "primitive": {"const": "tool"}
+          }
+        }}
+      }
+    }},
     "operations": {"type": "array", "items": {"type": "object", "required": ["ref", "server", "primitive", "wire_name", "input_schema_digest"]}},
     "resources": {"type": "array", "items": {"type": "object", "required": ["ref", "server", "primitive", "uri_template", "input_schema_digest"]}}
   }

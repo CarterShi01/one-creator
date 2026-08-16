@@ -1,6 +1,18 @@
 ---
 description: "用你自己的话讲清一张卡到底发生了什么:按你当初写下的关注点逐条给判定,其余是黑盒"
 argument-hint: "<card ref / workitem ref / 卡号>"
+oc:
+  schema: oc.entrypoint/1
+  ref: entrypoint://oc/result
+  requirements:
+    profiles: []
+    operations:
+    - application://workitem/operation/workitem-get
+    - application://work/operation/work-context
+    - application://cockpit/operation/kanban-card
+    - application://cockpit/operation/kanban-subgraph
+    - application://workitem/operation/workitem-ledger
+    resources: []
 # surfaces 退役(flat-artifact-kinds):投哪些手 = capability catalog hand label + capability-matrix。Hermes 不生成 slash command，但可直接调用同一 Brain 意图面。
 ---
 

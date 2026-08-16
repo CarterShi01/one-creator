@@ -1,6 +1,19 @@
 ---
 description: "调用 OC 常驻 Agent:把自然语言问题经 Brain MCP 中继给 Hermes Provider;本地手册只是隐藏兜底"
 argument-hint: "[自然语言问题]"
+oc:
+  schema: oc.entrypoint/1
+  ref: entrypoint://oc/brain
+  requirements:
+    profiles: []
+    operations:
+    - application://agent/operation/agent-run-start
+    - application://agent/operation/agent-run-observe
+    - application://agent/operation/agent-run-cancel
+    - application://agent/operation/agent-run-approve
+    - application://agent/operation/agent-run-clarify
+    - application://agent/operation/agent-run-message
+    resources: []
 # surfaces 退役(flat-artifact-kinds):投哪些手 = capability catalog hand label + capability-matrix。
 ---
 

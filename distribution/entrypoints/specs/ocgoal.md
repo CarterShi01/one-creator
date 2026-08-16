@@ -1,6 +1,21 @@
 ---
 description: "OC 目标域入口:查看 area/goal/focus,审查 Project 与目标链,起草或更新 Goal/Area 声明"
 argument-hint: "[areas | goals | focus | goal <slug> | area <slug> | new <目标> | area new <领域> | review | check]"
+oc:
+  schema: oc.entrypoint/1
+  ref: entrypoint://oc/ocgoal
+  requirements:
+    profiles: []
+    operations:
+    - domain://goal/operation/upsert
+    - domain://goal/operation/area-upsert
+    resources:
+    - domain://goal/resource/focus
+    - domain://goal/resource/areas
+    - domain://goal/resource/goals
+    - domain://goal/resource/goal
+    - domain://goal/resource/area
+    - domain://project/resource/index
 # surfaces 退役(flat-artifact-kinds):投哪些手 = capability catalog hand label + capability-matrix。注意:这里的 ocgoal 不是 Codex thread goal。
 ---
 

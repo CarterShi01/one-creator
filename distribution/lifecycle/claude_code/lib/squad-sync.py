@@ -29,7 +29,7 @@ import sys
 
 _HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, _HERE)
-sys.path.insert(0, os.path.normpath(os.path.join(_HERE, "..", "..", "..", "_shared")))
+sys.path.insert(0, os.path.normpath(os.path.join(_HERE, "..", "..", "policy")))
 import oc_mcp   # the production-side shared brain-mcp client
 import oc_project  # anchor-driven slug criterion, shared with oc-gate/squad_gate
 from squad_policy import KIND_TO_KEY  # kind → cache plural-key mapping, the single source shared with the gate

@@ -4,7 +4,7 @@ title: "OC 交互使用与成本优化——用户视角、命令流程与渐进
 status: proposed
 owner: architect
 summary: "从用户只感知 curl oc、oc 命令和当前 Hand session 出发，统一研究交互流程、命令心智、Agent Profile 激活、MCP Tool View、上下文成本与 E2E 费用；以外向内推导替代从内部模块拼 UI。"
-design_refs: ["command-surface", "disclosure-plane", "agent-interface-compilation", "context-interface", "top-level-module-architecture"]
+design_refs: ["command-surface", "hand-oc-contact-surface", "disclosure-plane", "agent-interface-compilation", "context-interface", "top-level-module-architecture"]
 last_reconciled: "2026-08-16"
 ---
 
@@ -14,6 +14,13 @@ last_reconciled: "2026-08-16"
 >
 > 新 session 应先从用户流程和真实成本建立基线，再向内推导 Agent Profile、Brain MCP、Distribution、
 > Domain、Team 与 Runner 的改动。不要从“怎样把 125 个 tools 分组”开始，那会再次由内部结构反推用户界面。
+>
+> **2026-08-16 证据修订与实施状态：**迁移后审计见
+> [`../research/post-migration-progressive-disclosure-audit.md`](../research/post-migration-progressive-disclosure-audit.md)。
+> 它否定了“125 份 schema 在 Claude Code 每轮常驻”和“约 ¥5.72 是可追溯当前成本基线”两个前提，并
+> 修订 ADR 0117：逻辑披露属于既有 `InstallationPlan`，不新增 Brain `ToolView` owner 或平行
+> `DisclosurePlan`。本轮已完成上游 refs、语义 plan/render 分离和三端静态/安装期适配；同会话动态刷新、
+> provider-aware receipt 与付费 golden journeys 仍未完成。
 
 ## 0. 先给结论
 
@@ -26,12 +33,10 @@ Domain / Team truth
   → Claude Code / Codex / Hermes
 ```
 
-这一轮要解决的是它的下一层问题：**编译后的 Agent 接口虽然边界清楚了，但交互披露仍然过宽。**
-
-当前 OC 把完整 Brain 注册表作为每个目标 Hand 的基础依赖。以 Claude Code 为例，一个真实 OC session
-实际发现 160 个 tools，其中 125 个来自 Brain MCP；Brain 这 125 个 tool descriptor 的紧凑 JSON 已有
-105,616 bytes，粗略约 2.6 万 tokens。它们通常在 session 启动时发现一次，但会作为可用工具定义参与
-后续模型请求；稳定前缀可能命中缓存，仍然占上下文并产生缓存 token。
+这一轮要解决的是它的下一层问题：**编译后的 Agent 接口边界已清楚，但迁移时没有把 Profile/Entrypoint
+requirements 穿透成可审计的逻辑披露 view。** Full Registry 的 125 个工具是兼容/审计规模，不等于每轮
+context 税：Claude Code 与 Hermes 已有 schema defer/Tool Search，Codex 有原生 allowlist。真实回归是
+短描述、入口依赖、connector operation 和 lifecycle policy 没有完整穿过 resolve → plan → adapter。
 
 因此，本主题的目标不是简单“省 token”，而是同时优化四件互相约束的事：
 
@@ -64,8 +69,8 @@ Domain / Team truth
 | 问题 | 当前缺口 |
 |---|---|
 | 用户为什么需要知道某个命令 | 缺少统一的用户工作模型与交互预算 |
-| 一个 cold session 首先应该知道什么 | 当前主要由目标客户端和全量插件决定 |
-| 选中 Profile 后应新增看到什么 | Profile requirement 尚未编译成 session Tool View |
+| 一个 cold session 首先应该知道什么 | 逻辑 base/entrypoint view 已编译；真实 loaded schema receipt 尚缺 |
+| 选中 Profile 后应新增看到什么 | Profile logical view 已编译；三端同会话 refresh 尚未证实 |
 | 进入某张 Card 后工具面怎样再收窄 | Card tool policy 主要限制本机执行工具，未统一 MCP 披露 |
 | 成本超预算时谁阻止继续跑 | 尚无统一 request/token/cost gate |
 | E2E 应该验证用户价值还是反复烧完整 Agent | 测试层级与费用层级尚未真正分离 |
@@ -91,30 +96,32 @@ Domain / Team truth
 
 ### 2.1 Brain 与 Hand 的实际披露
 
-当前线上/发布基线：
+迁移后审计得到的基线：
 
 - Brain MCP：125 tools、22 resource templates；
 - Claude Code 一次真实 Mode B session：160 个可用 tools，其中 Brain MCP 125 个；
 - 同一 session 初始化了 15 个 MCP servers，除 Brain 外还包括 Context7、GitHub、Chrome、a11y、
   Playwright、Serena、shadcn 等；
 - 仅 Brain 125 个 tool descriptors：99,078 characters / 105,616 UTF-8 bytes；
-- Claude Code 的 `--allowedTools`、OC 的 PreToolUse squad gate 可以拦调用，但**不会从模型上下文删除
-  已发现的 tool schema**。
+- Claude Code `/context` 对 172 个 MCP tools 报告 0 常驻 token；其 MCP Tool Search 延迟具体 schema；
+- Hermes 也会把非核心 tools 折叠到 Tool Search，实测出现 71–77 个 deferred tools；
+- Codex `enabled_tools` 探针会真实收窄 `/mcp` 可见工具，但官方没有承诺 Skill 选中后的同会话动态刷新。
 
 这些数字可以从以下真相复核：
 
 - Brain 数量：[inventory.json](../../brain-mcp/app/semantic/dist/inventory.json)
 - MCP wire fixture：[mcp-wire-baseline.v1.json](../../brain-mcp/tests/fixtures/mcp-wire-baseline.v1.json)
-- Brain 被强制作为每个 Profile 的基础依赖：
-  [release_resolver.py](../../distribution/resolve/release_resolver.py)
-- Claude/Codex 把所有适用 Profile 的 server 合并成一个目标级 `.mcp.json`：
+- 统一逻辑 view 与 target conformance：
+  [planner.py](../../distribution/plan/planner.py)
+- 目标配置、短入口与 lifecycle adapter：
   [renderer.py](../../distribution/render/renderer.py)
-- 当前两阶段策略明确是“全局物化在先、PreToolUse 再收窄”：
-  [team.md](../../distribution/entrypoints/specs/team.md)
+- 跨端 exact logical golden：
+  [selftest_v2.py](../../distribution/tests/selftest_v2.py)
 
 ### 2.2 当前费用样本
 
-`e2e/report/mode-b/final-green-2-20260816` 的真实 Claude Code result receipts 汇总：
+原 topic 引用的 `e2e/report/mode-b/final-green-2-20260816` 当前不存在，无法复核 provider、adapter、
+accounting 或逐 case receipt。下面的数字只保留为**未证实历史估算**，不得再作为 before 基线：
 
 | 项目 | tokens |
 |---|---:|
@@ -123,12 +130,12 @@ Domain / Team truth
 | 输出 | 70,974 |
 | 原始合计 | 9,920,575 |
 
-当前 `tc-code` 与 `brain-model` 都路由到腾讯 TokenHub `hy3`。按 2026-08-16 官方价格
+当时按腾讯 TokenHub `hy3` 价格
 （普通输入 1 元/百万、缓存 0.25 元/百万、输出 4 元/百万）估算，这一轮约 5.72 元；若套餐按原始
 token 扣额度，则一轮约消耗 992 万额度。此前同日 `final-green-1` 又消耗约 941 万原始 tokens。
 
-这不是“一个测试问答”的费用。Mode B 内含多条真实用户旅程、resume、子 Agent 和工具循环；单个执行
-可达 19～23 turns。Runner full、Hermes 定向验证、Hand smoke 与失败重试还会继续增加请求。
+可复核的 2026-08-12 M1–M9 receipt 已在迁移后审计 §7 单独重算；在 provider + accounting provenance
+补齐前只报告 token/turn，不报告人民币成本。
 
 官方计费参考：<https://cloud.tencent.com/document/product/1823/130055>
 
@@ -138,8 +145,8 @@ token 扣额度，则一轮约消耗 992 万额度。此前同日 `final-green-1
 Hermes/OpenAI-compatible 路径没有统一把上游 usage 写进 Runner/E2E receipt；路由访问日志能数请求，不能
 可靠还原每个 suite 的 token。
 
-因此，上述数字足以证明量级和结构问题，却还不能形成长期成本账本。新 topic 的第一步必须补观测，不能
-边改边靠账单猜测。
+因此，Full Registry bytes、客户端实际 loaded schema、provider token 与现金/订阅额度必须分账。下一步
+仍是补 provider-aware Interaction Receipt，不能拿 wire fixture 大小或缺 provenance 的聚合数冒充成本。
 
 ## 3. 从用户侧开始，而不是从 125 个 tools 开始
 
@@ -165,7 +172,7 @@ Hermes/OpenAI-compatible 路径没有统一把上游 usage 写进 Runner/E2E rec
 
 ### 3.2 先枚举用户任务，不先枚举命令
 
-下一 session 先用真实用户语言建立任务表：
+P4 先用真实用户语言建立固定任务表：
 
 | 用户任务 | 用户真正想得到的结果 | 当前可能入口 |
 |---|---|---|
@@ -259,50 +266,37 @@ Session Tool View（最小可见面）
 
 ## 6. 当前架构为什么没有自然收窄
 
-### 6.1 Agent Profile 已有需求，但没有编译成 Tool View
+### 6.1 Agent Profile 与 Entrypoint requirements 已进入逻辑 view
 
-System Profile 已经包含稳定的 Domain operation refs。例如 `project-manager` 只要求
-`domain://project/operation/upsert` 与 `context-update`；`goal-manager` 也有自己的有限 operation 集。
+System Profile 的 Domain operation refs、Business Profile 的 connector operation refs，以及 10 个
+Entrypoint 的 Profile/Operation/Resource requirements 已统一 resolve 到稳定逻辑身份。悬空 ref、wire binding
+漂移和 connector allow 不对等都会在发布前 fail closed。
 
-但 Distribution 当前只用这些 refs 验证依赖闭合，再把对应 server 加入目标配置。由于 Brain 被规定为每个
-Profile 的基础依赖，最终粒度停在“是否连接 Brain server”，没有继续编译到“在这个 session 里披露 Brain
-的哪些 tools/resources/templates”。
+### 6.2 Plan 与 Render 已恢复边界
 
-Business Profile 同样只描述业务角色、Skill、服务件和适用 Hand，没有统一声明 OC worker/control 操作需求。
-结果是基础 Brain connector 替所有 Business Profile 暴露完整 wire。
+`InstallationPlan` 只含 profiles、entrypoints、logical views、operation filters、lifecycle、conformance、
+health/rollback，不再携带目标文件 bytes；`RenderedTree` 才拥有 path/body/mode。三端 entrypoint logical view
+逐项相等；Codex/Hermes 的初始 Brain 面编译为入口依赖 allowlist，Hermes 的 10 个入口只安装一份并由各
+Profile 通过原生 `skills.external_dirs` 共享。
 
-### 6.2 目标 adapter 做的是 server union
+### 6.3 剩余缺口是运行期精确刷新与收据
 
-Claude/Codex renderer 会把所有适用 Profile 的 server 合并成一个 `.mcp.json`。这保证了安装完整和 no-op
-协调，却把“安装可用”与“session 全部可见”绑定在一起。
+三个 target descriptor 目前都把 `session_refresh` 明确标为 `unsupported`：安装期/冷启动投影已收窄，
+但选中 Profile/Entrypoint 后能否在同一宿主 session 中精确切换 tool view 尚无共同原语。Claude Code 的
+PreToolUse 与 Brain auth/scope/approval 继续只守执行边界，不能被误记为披露实现。
 
-Hermes 已能给每个 Profile 生成自己的 `config.overrides.yaml`，因此 leaf MCP server 比 CC/Codex 更窄；
-但其中的 Brain 仍是完整单端点，进入 Brain 后仍看到 125 个 tools。
-
-### 6.3 运行期 gate 太晚
-
-PreToolUse squad gate、principal auth、project scope、Card policy 都很重要，但发生在模型已经看见并选择工具
-之后。它们解决“能不能执行”，不解决“模型为什么需要先读到这 125 份说明”。
-
-## 7. 候选终态：Full Registry 与 Session Tool View
+## 7. 终态：Full Registry 与 InstallationPlan logical view
 
 ### 7.1 保留完整权威，增加可见投影
 
 ```text
-Brain SurfaceRegistry（完整 125+ 注册表）
+Brain McpClientManifest + AgentProfileRelease + EntrypointSpec
         │
-        ├── Full Wire Contract / audit / compatibility
-        │
-        └── Tool View Compiler
-              inputs:
-                principal
-                hand
-                project
-                intent/command
-                active profiles
-                optional WorkItem/Card policy
-              output:
-                session-visible tools/resources/templates
+        └── Distribution resolve / plan
+              ├── target-neutral logical views
+              ├── target conformance + degradation
+              └── target renderer/runtime adapter
+                    → session-visible tools/resources/content
 ```
 
 建议先用下面两条公式统一讨论：
@@ -340,15 +334,15 @@ Executable = Disclosed
 
 一个真实 session 应只拿这些组的并集，而不是因为安装了 OC 就拿完整 Registry。
 
-### 7.3 仍需调研的协议落点
+### 7.3 仍需调研的运行期落点
 
-下一 session 不要直接决定实现方式，先对 CC、Codex、Hermes 做最小原型比较：
+安装期选择已经确定为 client/adapter 侧编译；仅对同会话精确刷新继续做最小原型比较：
 
 | 方案 | 形状 | 优点 | 风险/待证实 |
 |---|---|---|---|
 | A. Brain 动态 `tools/list` | 同一端点按 scoped session/credential 返回不同 view | 保留单端点与单一 wire owner | MCP client 如何传稳定 profile/session 身份；list change 支持差异 |
 | B. 逻辑 MCP views | 同一 Brain 服务暴露少量逻辑 server/view | 客户端兼容性直观 | 容易重新长成多个端点/重复 API；切换与安装复杂 |
-| C. adapter/client 侧过滤 | Distribution 生成 Hand 原生 allowlist | Brain 无需感知厂商 | 各 Hand 支持不一致；可能只拦调用不删 schema |
+| C. adapter/client 侧过滤 | Distribution 生成 Hand 原生 allowlist | **已用于 cold/base view** | 同会话切换能力不一致 |
 | D. 小 base + 按需连接 | cold session 只连 base，需要时加载 view | 成本最低、渐进感最强 | session 热加载能力与 UX 需要逐 Hand 验证 |
 
 选择标准按顺序是：用户无感、协议正确、单一权威、服务端可审计、三 Hand 可实现、token 实测下降、失败可回滚。
@@ -361,7 +355,7 @@ Executable = Disclosed
 - view 只引用稳定 operation/tool identity，不复制 handler；
 - Full Wire 仍用于兼容性、审计和管理员诊断；
 - session view 是同一 Registry 的投影，不是第二套 MCP API；
-- Distribution 只消费版本化 view contract，不读取 Brain 源码。
+- Distribution 只消费版本化 Brain/Profile release 与 EntrypointSpec，不读取 Brain 源码。
 
 ## 8. 命令流程应该怎样进入披露编译
 
@@ -379,7 +373,7 @@ Executable = Disclosed
 同一个 `/do` 在“预演计划”和“当前 session 执行 Card”阶段需要不同 view；同一个 `oc.worker` 又可由
 `/next` 人工接手或 Runner 自动领取触发。
 
-### 8.2 下一 session 要重新检查命令心智，但不从删命令开始
+### 8.2 P4 要重新检查命令心智，但不从删命令开始
 
 当前命令面有四个默认交互入口：`/ask`、`/do`、`/result`、`/next`；有 `/learn`、`/brain` 两个横切入口；
 还有 `/team`、`/work`、`/project`、`/ocgoal` 四个显式 Domain 前门。
@@ -432,22 +426,11 @@ result: pass
 收据必须来自 adapter/router/provider 的真实 usage，不能用字符数估算冒充账单真值。估算可以作为缺失时的
 降级，但要标 `estimated:true`。
 
-### 9.2 初始预算假设
+### 9.2 预算必须从可复核 receipt 产生
 
-以下是新 session 用来做实验的目标，不是未经实测就锁死的产品常量：
-
-| 指标 | 当前样本 | 第一阶段目标假设 |
-|---|---:|---:|
-| cold OC session 的 Brain tools | 125 | ≤ 12 |
-| cold Brain descriptor 粗略 tokens | ~26k | ≤ 8k |
-| 普通 Profile session tools | 125 + leaf | ≤ 25 |
-| Mode B full raw tokens | ~9.9M | ≤ 3M |
-| Mode B 现金估算 | ~¥5.72 | ≤ ¥2 |
-| 每次提交的 required E2E 模型费用 | 不稳定 | ¥0，全部 offline/dry |
-| PR/部署 live smoke | 多条真实链混跑 | 固定 request/token/cost 上限 |
-
-预算需要按“用户任务是否完成”校准。若 12 个 base tools 无法稳定路由，就调整 view，而不是为了指标让用户
-承担更多步骤。
+不再把 cold ≤12 tools、Mode B ≤3M tokens 或 ≤¥2 当作先验产品常量。第一轮只钉两条硬门：required
+deterministic gate 为零模型调用；live smoke 必须显式声明 request/token/latency 上限。其余阈值在五条固定
+journey 上做 Full/Native/Projected 对照后批准，并同时守任务成功率与用户操作预算。
 
 ### 9.3 测试费用分层
 
@@ -482,25 +465,25 @@ Tier 5  endurance/provider matrix  条件触发，不属于普通全量
 
 - 成为 ProfileNeeds 的主要编译输入；
 - System Profile 可直接由已有 Domain operation/resource refs 产生 domain view；
-- Business Profile 需要明确最小 OC 交互需求，但仍以稳定 intent/group/ref 表示；
+- Business Profile 的 connector 需求已使用稳定 OperationRef；基础交互需求由 Entrypoint view 组合；
 - 保持 `identity`、`requirements`、`applicability.hands` 的核心边界；
 - 不放 endpoint、secret、厂商路径。
 
 ### 10.4 Brain MCP
 
 - SurfaceRegistry 继续持有 Full Registry；
-- 新增或明确版本化 Tool View projection/compiler；
-- 研究按 session/principal/profile/project 返回 `tools/list` 子集的协议方式；
+- 继续发布 OperationRef/ResourceRef 到 wire name/schema 的完整版本化 manifest；
+- 只有客户端刷新原型证明必要且可互操作时，才研究按 session 返回 `tools/list` 子集；
 - handler、auth、scope、approval、audit 继续只有一份；
 - Full Wire fixture 与 view fixture 分开验证，不能用 view 替换全局兼容基线。
 
 ### 10.5 Distribution
 
-- 继续只消费 AgentProfileRelease + Brain manifest/view contract；
-- 从“把所有 server union 到目标”演进到“安装完整 connector，激活时表达最小 view”；
+- 继续消费 AgentProfileRelease + Brain manifest + Distribution-owned EntrypointSpec；
+- 安装完整 connector，并在 plan/adapter 中表达最小 cold/base view；
 - CC/Codex/Hermes adapter 分别验证原生支持，不能假设同一种热加载机制；
 - 用户文件保护、owned ledger、no-op、upgrade、rollback 不退化；
-- runtime 不执行 source compiler。
+- runtime 不执行 source compiler；InstallationPlan 与 RenderedTree 保持类型分离。
 
 ### 10.6 Runner / WorkItem
 
@@ -515,98 +498,76 @@ Tier 5  endurance/provider matrix  条件触发，不属于普通全量
 
 - 用户 command spec 目前属于 Distribution entrypoint；
 - ProfileNeeds 属于 Agent Profile；
-- Tool View projection 属于 Brain；
+- logical view compilation 属于 Distribution plan；Brain 只持有 wire binding；
 - target activation 属于 Distribution；
 - usage receipt 可能属于独立 verification/observability contract。
 
 只有出现一个有独立真相、生命周期和消费者边界的新对象时，才新增一级模块；不要为了把文件放整齐先造概念。
 
-## 11. 推荐实施顺序
+## 11. 修订后的实施顺序与状态
 
-### W0：只补观测，不改变行为
+### P0：事实与架构校正 —— 已完成
 
-产物：
+- 复核三端真实 schema defer/allowlist 行为，撤销“wire bytes = 每轮成本”前提；
+- 修订 ADR 0117 和现行设计，明确逻辑披露落入既有 Distribution plan；
+- 保留 Full Registry、Disclosure 与 Authorization 三条边界。
 
-- 三 Hand 的 session-init inventory：servers/tools/schema bytes；
-- 每个真实 invocation 的 request/turn/token/cache/output/cost receipt；
-- Mode B、Runner、release smoke 按 case 的成本瀑布；
-- 能把 provider 账单时间窗与本地 run-id 对上的审计字段。
+### P1：上游逻辑契约 —— 已完成
 
-退出门：同一 run 的客户端、路由和 provider 三方数值差异可解释；缺 usage 时响亮降级。
+- Profile 增加有界 `discovery_description`；
+- Team connector allow 编译为稳定 OperationRef，Brain manifest 持有 wire binding；
+- 10 个 EntrypointSpec 声明 Profile/Operation/Resource requirements；
+- dangling ref、描述预算和 connector parity 均有 fail-closed 校验。
 
-### W1：用户任务与命令交互契约
+### P2：resolve → plan → render —— 已完成
 
-产物：
+- 新增 `ResolvedEntrypoint`，不新增顶层模块；
+- `InstallationPlan` 只持有语义 intent，`RenderedTree` 才持有 bytes；
+- `oc.target/2` 细分 native/emulated/unsupported capability；
+- 三端用同一 entrypoint logical golden，自验证 plan digest。
 
-- 用户任务清单、触发方式、首次有用反馈和操作预算；
-- `/ask` `/do` `/result` `/next`、横切入口与 Domain 前门的去留判据；
-- CC/Codex/Hermes 同语义、不同原生形态的交互矩阵；
-- 典型失败、取消、恢复和能力缺口流程。
+### P3：安装期与 cold/base adapter —— 已完成第一阶段
 
-退出门：不提内部模块名也能完整讲清用户如何接入、推进、理解结果和处理待决项。
+- target-neutral lifecycle policy 已从 Claude Code 私有目录提出；
+- Codex 生成官方 `.mcp.json`/`enabled_tools` 形状并安装 SessionStart plugin hook；
+- Hermes 初始 Brain view 有界，Entrypoint Skill 安装一份后由各 Profile 原生共享；
+- Claude Code 复用原生 schema defer；精确 operation filter 与 human status 明确记为 unsupported，不伪装成 emulation；
+- 三端 package 的 apply/no-op/upgrade/rollback/native discovery 已验证。
 
-### W2：Tool View 契约与 shadow compiler
+### P4：Interaction Receipt 与用户 golden journeys —— 收据第一阶段完成，journey 待实施
 
-产物：
+- `e2e/lib/interaction_receipt.py` 已定义 `oc.interaction-receipt/1`，从真实 Claude
+  stream-json transcript 规范化 provider/accounting、cache/input/output usage、turn、latency
+  与结果；未知 accounting 只记 token，不估现金；只有明确 `provider-cash` 才保留 provider
+  报告的 USD cost；subscription 也保留 `provider_reported_cost_usd` 作为原始 provider meter，
+  不把它升级成 OC 的现金估算；
+- Mode-B actor 已在每步旁路写入 `${label}.receipt.json`，不把成本混进给人看的 condensed transcript；
+- `e2e/tests/selftest_interaction_receipt.py` 覆盖 cache 字段、subscription usage-only、provider-cash
+  cost 与负数 fail-closed；
+- `e2e/tests/selftest_golden_journeys.py` 已固定首次上手、`ask`、`do`、`next`、worker 领卡五条
+  用户语言 journey，并验证每条绑定一个现存短入口；这只是 deterministic gate，尚未冒充 live
+  模型体验结果；
+- `e2e/tests/selftest_golden_journey_targets.py` 已把五条 journey 绑定到三端实际
+  `InstallationPlan.disclosure.views`，验证逻辑 view 跨端一致，差异只能发生在 renderer/adapter；
+- 已完成一次真实 Claude Code `/one-creator:do` smoke：5 turns、provider-reported `$0.3805175`，
+  收据记录为 subscription usage-only；结果因 fixture/权限门失败而非命令包加载失败。真实 smoke
+  同时确认 Claude plugin 的原生命令调用是 namespaced，不能在 `--plugin-dir` 路径把 `/do` 当作有效
+  命令；后续 live journey 按 target-native invocation 记录；
+- 同时记录操作预算、首次有用反馈、loaded body/schema、turn/token/latency；
+- 验证待决/漂移/进度是否通过各端 human UI 到达用户；缺失时再设计 target status adapter；
+- 默认 deterministic gate 零模型，live journey 显式预算并可中止。
 
-- `ToolView` schema、stable ref、digest、source provenance；
-- Base/Profile/Intent/Task/Extension 五类输入的合并规则；
-- System Profile 与 Business Profile 代表样本；
-- Full Registry → view 的 drift/closure/golden tests。
+### P5：同会话精确刷新 —— 有条件实施
 
-shadow 阶段只生成和比较，不改变线上 `tools/list`。
-
-退出门：十个 Domain operator 与核心 Business Profile 都能产生非空、闭合、确定性的最小 view；任何未解析
-operation fail closed。
-
-### W3：Brain runtime disclosure canary
-
-先在隔离 endpoint/session 做一种方案的协议原型，至少验证：
-
-- MCP initialize / tools-list / list-changed 行为；
-- 同 principal 不同 profile 的 view 隔离；
-- view 缩小不改变服务端 auth 结果；
-- reconnect/resume 后 view identity 不漂；
-- 无 view/伪造 view/过期 view fail closed 或回到明确的安全基础面，不能静默 full fallback。
-
-退出门：真实客户端看到的工具数和 schema bytes 与 receipt 一致，模型仍能完成代表任务。
-
-### W4：按 Hand 逐个接入
-
-建议顺序：
-
-1. Hermes：已有 per-profile config，最适合验证 profile view；
-2. Claude Code：插件、subagent、resume、PreToolUse 和缓存行为最完整；
-3. Codex：验证 plugin/skill 与 MCP 配置的原生边界；
-4. Cursor/future Hand：只在公共契约稳定后接入。
-
-每只 Hand 都要独立证明 install/no-op/upgrade/rollback/session restart，不允许一个 adapter 的能力定义公共语义。
-
-### W5：命令流程接入渐进披露
-
-在 W1 语义稳定后，让 intent/command 驱动 view 切换；先做 `/do` 和 `/next` 两条高频、工具差异明显的链，
-再扩展 `/ask` `/result`、横切入口和 Domain 前门。
-
-退出门：用户操作预算不增加，首次有用反馈更快，工具数和 token 显著下降。
-
-### W6：E2E 分层与费用硬门
-
-- 默认 `run-all` 不得隐式进入 Tier 4；
-- live suite 必须显式 flag、run-id、provider、预算；
-- budget 超限立即停止后续模型请求，但保留清场和 receipt；
-- retry 只重跑失败 case，不重跑已绿的大批次；
-- required deterministic gate 不能因“省钱”变成 skip。
-
-### W7：生产切换与旧全量 union 退役
-
-按 Hermes → CC → Codex canary 切换。观察至少一个完整发布周期后，删除 runtime full fallback 和不再使用的
-全量 server union 路径；保留显式管理员 Full Wire 诊断入口。
+三个 target 当前都诚实声明 `session_refresh: unsupported`。先用 P4 收据判断 cold/base view 是否已解决主要
+成本；只有 selected Profile/Entrypoint 的缺工具或无关 schema 成为显著瓶颈，才实现共享 filter/proxy 或
+经过真实客户端验证的 refresh adapter。它消费 InstallationPlan，不成为新真相源，也不改变 Brain auth。
 
 ## 12. 测试矩阵
 
 | 层 | 必测内容 | 是否调用模型 |
 |---|---|---:|
-| schema/unit | ToolView 合并、闭包、digest、错误输入 | 否 |
+| schema/unit | logical view 合并、闭包、digest、错误输入 | 否 |
 | compiler/golden | Domain/System、Team/Business 代表 Profile | 否 |
 | protocol | initialize、tools/list、list change、auth 负例 | 否 |
 | adapter install | CC/Codex/Hermes 目标文件与回滚 | 否 |
@@ -633,7 +594,7 @@ operation fail closed。
 
 1. 用户只感知 `curl oc`、`oc`、稳定命令/自然语言和结果，不感知内部编译链；
 2. Brain 保持单一 handler/auth/audit 权威；
-3. Tool View 是 Full Registry 投影，不复制 API 实现；
+3. logical view 是 Full Registry 投影，不复制 API 实现；
 4. Team Core 的 Role/Skill/Resource/selector/binding/hand 不因成本优化改模；
 5. Domain concrete Manager 派生与 DomainSurface 不受 Hand 逻辑污染；
 6. Agent Profile 不持有 endpoint/secret/vendor 路径；
@@ -678,32 +639,18 @@ operation fail closed。
 14. 限制 turns 与缩小 tools 哪个对成功率/成本的 Pareto 更好？
 15. 一次 PR smoke 和一次 release full 的人民币预算分别应该是多少？
 
-## 15. 新 session 的建议开场顺序
+## 15. 下一 session 的建议开场顺序
 
-不要从头重做上一轮架构摸排。按以下顺序继续：
+不要重做 P0–P3，也不要另建 ToolView/Disclosure 模块。直接从 P4 开始：
 
-1. 读本文件；
-2. 读 [command-surface.md](../design/command-surface.md) 与
-   [disclosure-plane.md](../design/disclosure-plane.md)；
-3. 读 [agent-interface-compilation.md](../design/agent-interface-compilation.md) 中 Agent Profile、Brain、
-   Distribution 边界；
-4. 直接采集一份 CC、Codex、Hermes 的 session-init/tool inventory；
-5. 用现有 Mode B receipt 建立按 case 的成本瀑布；
-6. 先交付 W0 baseline 与 W1 用户任务图，再讨论 ToolView schema；
-7. 任何代码改动前写一份小 ADR，明确选择的是协议机制还是仅实验 adapter。
+1. 读本文件的实施 ledger、[disclosure-plane.md](../design/disclosure-plane.md) 与迁移后审计；
+2. 定义 `InteractionReceipt` 的 provider/accounting provenance 和零模型 fixture；
+3. 固定首次上手、`ask`、`do`、`next`、worker 领卡五条用户 journey；
+4. 先跑 deterministic logical-view/安装行为，再显式申请并限制 live smoke 预算；
+5. 用收据决定是否进入 P5；没有显著瓶颈就不增加 proxy/runtime 层。
 
-新 session 的第一个可交付物建议是：
-
-```text
-《OC 用户交互与 Session 披露基线》
-  A. 8 条用户任务 journey
-  B. 三 Hand 当前启动/每轮上下文构成
-  C. 每条 journey 的操作预算与机器预算
-  D. 125 tools 的真实使用频率/归属/必要阶段
-  E. 3 种 Tool View 协议原型的可行性矩阵
-```
-
-在这份基线完成前，不修改 Brain 的生产 `tools/list`，不删除命令，不改变 Agent Profile 核心 schema。
+在 P4 完成前，不修改 Brain 生产 `tools/list`，不删除命令，也不把 `session_refresh: unsupported` 改成未经
+真实客户端证明的 emulation。
 
 ## 16. 主题完成标准
 

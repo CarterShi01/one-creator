@@ -1,6 +1,27 @@
 ---
 description: "OC 工作模式(活的事):/work 领卡执行 · /work new 起草并建 WorkItem · /work items 看业务项 · /work plan 拆卡落板(软分派/硬落卡)· /work <卡号> 干指定卡"
 argument-hint: "[new <目标> | items | plan [<orchestrator>] <目标> | <卡号> | [n] [project]]"
+oc:
+  schema: oc.entrypoint/1
+  ref: entrypoint://oc/work
+  requirements:
+    profiles: []
+    operations:
+    - application://work/operation/work-next
+    - application://work/operation/work-context
+    - application://work/operation/work-signal
+    - application://work/operation/work-report
+    - application://work/operation/work-changes
+    - application://work/operation/work-pending
+    - domain://workitem/operation/create
+    - application://workitem/operation/workitem-get
+    - application://workitem/operation/workitem-list
+    - application://workitem/operation/workitem-ledger
+    - application://dispatch/operation/team-commit
+    resources:
+    - domain://team/resource/surface
+    - domain://workitem/resource/board-mine
+    - domain://workitem/resource/workitem-context
 # surfaces 退役(flat-artifact-kinds):投哪些手 = capability catalog hand label + capability-matrix。Hermes 直接使用同一 Brain MCP 面；plan 段任何手可跑。
 ---
 

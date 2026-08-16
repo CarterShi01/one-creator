@@ -81,9 +81,15 @@ def codex(temp: Path) -> None:
     run(["codex", "plugin", "add", "one-creator@one-creator-local", "--json"], env=env)
     listed = json.loads(run(["codex", "plugin", "list", "--json"], env=env).stdout)
     assert "one-creator" in json.dumps(listed)
+    project = temp / "codex-anchor-only-project"
+    (project / ".oc").mkdir(parents=True)
+    (project / ".oc" / "project").write_text("algorithm_practice\n", encoding="utf-8")
+    hook = root / "plugins" / "one-creator" / "hooks" / "session-start.sh"
+    context = run([str(hook)], env=env, cwd=project).stdout
+    assert "【项目】algorithm_practice(`algorithm_practice`)" in context
     run(["codex", "plugin", "remove", "one-creator@one-creator-local", "--json"], env=env)
     run(["codex", "plugin", "marketplace", "remove", "one-creator-local", "--json"], env=env)
-    print("✓ Codex: package apply/noop + local marketplace add/install/list/remove")
+    print("✓ Codex: package apply/noop + local marketplace + project identity hook")
 
 
 def hermes(temp: Path) -> None:
@@ -113,6 +119,9 @@ def hermes(temp: Path) -> None:
         profiles = json.loads((package / "package.json").read_text())["profiles"]
         assert profiles and all((home / "profiles" / ref.rsplit("/", 1)[-1] / "SOUL.md").is_file()
                                 for ref in profiles)
+        assert len(list((home / "oc" / "entrypoints").glob("oc-command-*/SKILL.md"))) == 10
+        sample = home / "profiles" / profiles[0].rsplit("/", 1)[-1] / "config.yaml"
+        assert "../../oc/entrypoints" in sample.read_text(encoding="utf-8")
         print("✓ Hermes: package apply/noop + native profile install/info")
     finally:
         # Native Hermes writes as its container UID. Return only the isolated

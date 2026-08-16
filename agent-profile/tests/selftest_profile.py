@@ -24,12 +24,23 @@ def main():
     try:
         AgentProfile(ref="profile://business/bad", kind="business",
                      source_ref="team://role/bad", display_name="Bad",
+                     discovery_description="Bad role",
                      routing_description="bad", instructions=("content://x/y/z",),
                      hands=(), primary_hand=None)
     except ValueError:
         print("  ✓ missing Hand applicability fails closed")
     else:
         raise AssertionError("profile without Hand accepted")
+    try:
+        AgentProfile(ref="profile://business/verbose", kind="business",
+                     source_ref="team://role/verbose", display_name="Verbose",
+                     discovery_description="x" * 181,
+                     routing_description="bad", instructions=("content://x/y/z",),
+                     hands=("codex",), primary_hand="codex")
+    except ValueError:
+        print("  ✓ discovery advertisement is bounded")
+    else:
+        raise AssertionError("overlong discovery description accepted")
     try:
         Requirement("not-a-ref")
     except ValueError:

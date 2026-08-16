@@ -6,9 +6,10 @@ from pathlib import Path
 import yaml
 
 DIST=Path(__file__).resolve().parents[1];REPO=DIST.parent
-for p in (DIST,DIST/"model",DIST/"resolve",DIST/"render",DIST/"apply",DIST/"package"):
+for p in (DIST,DIST/"model",DIST/"resolve",DIST/"plan",DIST/"render",DIST/"apply",DIST/"package"):
     sys.path.insert(0,str(p))
 from release_resolver import resolve
+from planner import plan as compile_plan
 from renderer import render,TARGET_HAND
 from transaction import apply,doctor
 from build_release import build
@@ -33,23 +34,104 @@ def unpack(archive,destination):
 def main():
     release=REPO/"agent-profile"/".gen"/"release";manifest=REPO/".gen"/"mcp-client-manifest.v1.json"
     with tempfile.TemporaryDirectory() as td:
-        base=Path(td)
+        base=Path(td);entrypoint_golden=None;profile_golden={}
         for target,hand in TARGET_HAND.items():
-            profiles,digest,_,_=resolve(release,manifest,hand);plan=render(target,release,profiles,digest)
-            chk(f"{target}: profiles resolve",bool(profiles));chk(f"{target}: unique files",len(plan.files)==len({x.path for x in plan.files}))
+            profiles,entrypoints,digest,_,_=resolve(release,manifest,hand)
+            plan=compile_plan(target,profiles,entrypoints,digest)
+            tree=render(plan,release,profiles,entrypoints)
+            chk(f"{target}: profiles resolve",bool(profiles))
+            chk(f"{target}: entrypoints resolve",len(entrypoints)==10)
+            chk(f"{target}: plan has no rendered bytes",not hasattr(plan,"files"))
+            canonical=json.dumps(plan.to_dict(False),ensure_ascii=False,sort_keys=True,
+                                 separators=(",",":")).encode()
+            chk(f"{target}: semantic plan digest is self-verifying",
+                plan.release_digest=="sha256:"+hashlib.sha256(canonical).hexdigest())
+            chk(f"{target}: unique files",len(tree.files)==len({x.path for x in tree.files}))
+            chk(f"{target}: short advertisement",
+                all(len(item["description"])<=180 for item in plan.disclosure["advertised"]))
+            logical_entrypoints={item["ref"]:{
+                "operations":item["operations"],"resources":item["resources"],
+                "contents":item["contents"]}
+                for item in plan.disclosure["views"] if item["kind"]=="entrypoint"}
+            if entrypoint_golden is None: entrypoint_golden=logical_entrypoints
+            chk(f"{target}: entrypoint logical views match cross-target golden",
+                logical_entrypoints==entrypoint_golden)
+            logical_profiles={item["ref"]:{
+                "operations":item["operations"],"resources":item["resources"],
+                "contents":item["contents"]}
+                for item in plan.disclosure["views"] if item["kind"]=="profile"}
+            shared={ref for ref in logical_profiles if ref in profile_golden}
+            chk(f"{target}: shared Profile refs preserve target-neutral logical views",
+                all(logical_profiles[ref]==profile_golden[ref] for ref in shared))
+            profile_golden.update(logical_profiles)
+            if target=="claude-code":
+                modes={item["feature"]:item["mode"] for item in plan.conformance}
+                chk("Claude adapter does not misreport schema defer as exact filtering",
+                    modes["mcp_schema_defer"]=="native"
+                    and modes["mcp_operation_filter"]=="unsupported")
+                github_filter=next(item for item in plan.operation_filters
+                    if item["view"]=="profile://business/dev"
+                    and item["server"]=="mcp-server://team/github-mcp")
+                chk("Business connector allow compiles to logical include filter",
+                    github_filter["mode"]=="include"
+                    and "connector://github-mcp/operation/create-pull-request"
+                        in github_filter["operations"])
+            if target=="hermes":
+                ambient=next(item for item in tree.files
+                    if item.path=="profiles/ambient-officer/config.overrides.yaml")
+                native=yaml.safe_load(ambient.body)["mcp_servers"]["brain"]["tools"]["include"]
+                chk("Hermes adapter emits bounded entrypoint base view",
+                    "work_next" in native and "architecture_map" not in native
+                    and len(native)<125)
+                chk("Hermes adapter preserves entrypoint body-load behavior",
+                    sum(item.path.startswith("oc/entrypoints/oc-command-")
+                        and item.path.endswith("/SKILL.md") for item in tree.files)==10)
+                override=yaml.safe_load(ambient.body)
+                chk("Hermes profiles share the installed entrypoint library",
+                    override["skills"]["external_dirs"]==["../../oc/entrypoints"])
+            if target=="codex":
+                mcp_file=next(item for item in tree.files
+                    if item.path=="plugins/one-creator/.mcp.json")
+                codex_mcp=json.loads(mcp_file.body)["mcp_servers"]
+                chk("Codex adapter emits official bundled MCP shape",
+                    "brain" in codex_mcp and "url" in codex_mcp["brain"]
+                    and "type" not in codex_mcp["brain"])
+                chk("Codex adapter starts from bounded entrypoint tool view",
+                    "work_next" in codex_mcp["brain"]["enabled_tools"]
+                    and "architecture_map" not in codex_mcp["brain"]["enabled_tools"]
+                    and len(codex_mcp["brain"]["enabled_tools"])<125)
+                plugin_file=next(item for item in tree.files
+                    if item.path=="plugins/one-creator/.codex-plugin/plugin.json")
+                plugin=json.loads(plugin_file.body)
+                chk("Codex lifecycle adapter is installed as a plugin hook",
+                    plugin["hooks"]=="./hooks/hooks.json"
+                    and any(item.path=="plugins/one-creator/hooks/session-start.sh"
+                            for item in tree.files))
             root=base/target;state=base/f"{target}.state.json";root.mkdir()
-            chk(f"{target}: first apply",apply(plan,root,state)=="applied")
-            before=state.read_bytes();chk(f"{target}: sync no-op",apply(plan,root,state)=="noop" and state.read_bytes()==before)
+            chk(f"{target}: first apply",apply(tree,root,state)=="applied")
+            if target=="codex":
+                project=base/"codex-project";(project/".oc").mkdir(parents=True)
+                (project/".oc"/"project").write_text("progressive-disclosure\n")
+                hook=root/"plugins/one-creator/hooks/session-start.sh"
+                result=subprocess.run([str(hook)],cwd=project,capture_output=True,
+                                      text=True,check=True)
+                context=json.loads(result.stdout)["hookSpecificOutput"]
+                chk("Codex lifecycle hook loads the shared project identity delta",
+                    context["hookEventName"]=="SessionStart"
+                    and "【项目】progressive-disclosure" in context["additionalContext"])
+            before=state.read_bytes();chk(f"{target}: sync no-op",apply(tree,root,state)=="noop" and state.read_bytes()==before)
             chk(f"{target}: doctor",doctor(state,root)["ok"])
         # Refuse unowned overwrite.
-        profiles,digest,_,_=resolve(release,manifest,"claude-code");plan=render("claude-code",release,profiles,digest)
-        conflict=base/"conflict";conflict.mkdir();p=conflict/plan.files[0].path;p.parent.mkdir(parents=True);p.write_text("user")
-        try: apply(plan,conflict,base/"conflict.json")
+        profiles,entrypoints,digest,_,_=resolve(release,manifest,"claude-code")
+        plan=compile_plan("claude-code",profiles,entrypoints,digest)
+        tree=render(plan,release,profiles,entrypoints)
+        conflict=base/"conflict";conflict.mkdir();p=conflict/tree.files[0].path;p.parent.mkdir(parents=True);p.write_text("user")
+        try: apply(tree,conflict,base/"conflict.json")
         except RuntimeError: chk("unowned file is protected",p.read_text()=="user")
         else: raise AssertionError("unowned overwrite accepted")
         # Injected failure rolls back every touched path.
         rollback=base/"rollback";rollback.mkdir()
-        try: apply(plan,rollback,base/"rollback.json",fail_after=2)
+        try: apply(tree,rollback,base/"rollback.json",fail_after=2)
         except RuntimeError: chk("failure rolls back",not any(p.is_file() for p in rollback.rglob("*")))
         else: raise AssertionError("failure injection ignored")
         # A mismatched Brain/Profile view must fail before rendering.

@@ -76,6 +76,8 @@ def main() -> int:
         chk(f"{name}: profile exists", profile is not None)
         chk(f"{name}: routing description parity",
             profile["identity"]["routing_description"] == role["description"])
+        chk(f"{name}: discovery description is bounded",
+            0 < len(profile["identity"]["discovery_description"]) <= 180)
         chk(f"{name}: primary Hand parity",
             profile["applicability"]["primary_hand"] == f"hand://{role['hand']}")
         requirements = profile["requirements"]
@@ -85,6 +87,14 @@ def main() -> int:
         profile_mcp = {item.get("source_name") for item in requirements["resources"]
                        if item.get("source_name")}
         chk(f"{name}: MCP parity", profile_mcp == set(role.get("mcp") or ()))
+        expected_connector_ops = {
+            team_api.connector_operation_ref(connector, wire_name)
+            for connector, allow in (role.get("mcp_grants") or {}).items()
+            for wire_name in allow or ()
+        }
+        chk(f"{name}: connector operation parity",
+            {item["ref"] for item in requirements["operations"]
+             if item["ref"].startswith("connector://")} == expected_connector_ops)
         chk(f"{name}: plugin parity",
             {item.get("source_name") for item in requirements["plugins"]}
             == set(role.get("plugins") or ()))

@@ -18,14 +18,16 @@ else
 fi
 command -v python3 >/dev/null 2>&1 || exit 0
 
-python3 - "$SCRIPT_ROOT/lib" 2>/dev/null <<'PY' || exit 0
+python3 - "$SCRIPT_ROOT/lib" "$SCRIPT_ROOT/../policy" 2>/dev/null <<'PY' || exit 0
 import json, os, sys, time, urllib.request
 
 # 1) board slug + 该项目 .oc/ 目录:复用 oc_project(与 oc-gate/squad_gate/session-start 同一份判据,
 #    DRY)。之前这里自带一份"从 cwd 上溯找 .oc/project"的重实现,与 oc_project.oc_slug()(只认精确
 #    cwd,不上溯)判据不一致;因为 gate-B 已先用 oc_slug 把关,这份上溯分支其实永远走不到 —— 死代码,
 #    删掉重实现,直接复用同一份(2026-08-07)。
-sys.path.insert(0, sys.argv[1])
+for path in sys.argv[1:]:
+    if os.path.isdir(path):
+        sys.path.insert(0, path)
 import oc_project
 board = oc_project.oc_slug()
 if not board:

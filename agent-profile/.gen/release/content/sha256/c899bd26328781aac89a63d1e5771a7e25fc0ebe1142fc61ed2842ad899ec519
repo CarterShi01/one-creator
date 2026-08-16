@@ -31,14 +31,15 @@ MCP 面上是三个工具:`architecture_map` · `architecture_locate` · `archit
 
 **有 as-code 声明源(`core/`)· 有自己的 manager · 有自己的 `*-ops/`。**
 
-缺一条就不是公民。历史上按这条删过四个顶层(ADR 0101):`capability/` 只占第一条,
-`memory/` 与 `execution/` 一条都不占(各只有一份 manifest,是为了给 carrier 一个落点才建的)。
+公民全集不靠本文枚举,以 `.gen/domain-surfaces.v2.json` 为准。一个目录存在不等于它是公民;
+`capability/`、旧 `context/`、旧 `workflows/` 都已经退役,而 Memory/Desk/Notebook 后来因拥有
+自己的类型化声明、Manager 与 ops 成为真正 authority。
 
 ## 本角色最大的风险:让 architecture 变成母域
 
 **`architecture/` 只声明「轴」与两类边,不声明任何节点的事实。**
 
-每个非 `axis` 节点必须能追到**别处**的声明源;追不到的节点不许存在
+每个非 `axis` 节点必须能追到**别处且已进入 Git**的声明源;追不到的节点不许存在
 (闸:`architecture/architecture-ops/validate_model.py` 规则 1)。
 
 本仓已犯过三次同样的错 —— team 装过全系统能力(ADR 0099 拆的)、context 装过 domain 协议
@@ -54,7 +55,7 @@ MCP 面上是三个工具:`architecture_map` · `architecture_locate` · `archit
 |---|---|
 | 一根轴的定义 / 落点 | `architecture/core/axes.yaml` |
 | 加一类节点或边 | `architecture/core/vocabulary.yaml`(加一行,**不动 schema**) |
-| 一个公民的 manager / truth | 那个公民的 `<citizen>/domain.yaml` |
+| 一个公民的 manager / truth | 那个公民的类型化 Model/Manager,然后重编 DomainSurface |
 | 一个概念的含义 | 它自己的语义卡 |
 | 某一面的当前状态 | 那一面的 canon 章节 |
 

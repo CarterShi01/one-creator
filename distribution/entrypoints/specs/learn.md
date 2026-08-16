@@ -1,6 +1,16 @@
 ---
 description: "把这次 session 值得复利的东西分流到项目记忆、项目资料、共享 resource 或 team 资源 draft"
 argument-hint: "(无需参数;可选:一句话提示这次想沉淀什么;或 `workflow [提示]` = 明说这次沉淀一套跨角色流程)"
+oc:
+  schema: oc.entrypoint/1
+  ref: entrypoint://oc/learn
+  requirements:
+    profiles: []
+    operations:
+    - domain://memory/operation/learn-deposit
+    - application://team-draft/operation/team-draft-create
+    - application://team-draft/operation/team-draft-decide
+    resources: []
 # surfaces 退役(flat-artifact-kinds):投哪些手 = capability catalog hand label + capability-matrix。codex 无 slash → adapter 降级成 AGENTS.md 指令(读本 spec 照做)
 ---
 

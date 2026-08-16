@@ -23,7 +23,9 @@ import sys
 import time
 import urllib.request
 
-sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+_HERE = os.path.dirname(os.path.abspath(__file__))
+sys.path.insert(0, _HERE)
+sys.path.insert(0, os.path.normpath(os.path.join(_HERE, "..", "..", "policy")))
 from oc_project import oc_slug, oc_dir  # noqa: E402  the anchor-driven criterion, shared with squad_gate
 
 LIVE = {"todo", "ready", "running", "blocked"}

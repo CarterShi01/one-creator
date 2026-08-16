@@ -5,6 +5,7 @@
 # 本文件由 Distribution 打进 Claude Code plugin，并经 hooks.json 原生注册。
 set -euo pipefail
 SCRIPT_ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+SOURCE_POLICY_ROOT="$SCRIPT_ROOT/../policy"
 
 # gate-B(#1):board 有活卡(todo/ready/running/blocked)才激活,否则静默(= 原生 CC);
 # 空队列天然闭嘴。slug→查 brain-mcp 的 helper 由 projector 装到 hooks/lib/oc-gate.py。OC_SESSION=1 显式覆盖。
@@ -25,37 +26,19 @@ CTX=""
 # `<cwd>/.oc/project` 是 `oc join` 写入的最小、权威本地身份；可选的
 # `<cwd>/.oc/project.json` 只补充标题/归类等可弃元数据。新接入项目不能因为尚未
 # 拉到元数据缓存就丢掉 slug，否则 agent 会把系统名误判成当前项目名。
-# CC 有 hook(hands.yaml ambient.supported=true)→ 走 native 策略:项目身份从这里读,
-# **不必**把它写进 repo 内 CLAUDE.md 随 git travel。无 hook 的手(codex)才走 rules_file 降级。
+# 支持 SessionStart hook 的 Hand 都从本地锚读取项目身份，不必把会话态写进
+# repo 内规则文件随 git travel；事件协议和安装位置由各自的 target adapter 翻译。
 # 元数据缓存缺失 = 仍注入锚中的 slug；绝不阻断会话。
-PROJ="$(python3 - "$SCRIPT_ROOT/lib" <<'PY' 2>/dev/null
-import json, os, sys
-sys.path.insert(0, sys.argv[1])
+PROJ="$(python3 - "$SCRIPT_ROOT/lib" "$SOURCE_POLICY_ROOT" <<'PY' 2>/dev/null
+import os, sys
+for path in sys.argv[1:]:
+    if os.path.isdir(path):
+        sys.path.insert(0, path)
 try:
-    import oc_project                      # 与 oc-gate/squad_gate 同一份判据(DRY)
+    import project_context
 except Exception:
     raise SystemExit(0)
-# oc_dir 仅当 cwd 的锚 == slug 才给目录 —— 防 OC_PROJECT env 覆盖时读到别的项目的缓存。
-slug = oc_project.oc_slug()
-d = oc_project.oc_dir(slug)
-if not d or not slug:
-    raise SystemExit(0)
-try:
-    p = json.load(open(os.path.join(d, "project.json"), encoding="utf-8"))
-except Exception:
-    p = {}
-if not isinstance(p, dict):
-    p = {}
-slug = p.get("slug") or slug
-meta = [f"归类 {p['category']}"] if p.get("category") else []
-if p.get("division"):
-    meta.append(f"职能 {p['division']}")
-if p.get("exposure"):
-    meta.append(f"出境 {p['exposure']}")
-desc = " ".join(str(p.get("description") or "").split())
-inside = f"`{slug}`" + (f";{' · '.join(meta)}" if meta else "")
-print(f"【项目】{p.get('title') or slug}({inside})"
-      + (f" {desc}" if desc else ""))
+print(project_context.render())
 PY
 )"
 if [ -n "$PROJ" ]; then CTX="$PROJ $CTX"; fi

@@ -420,6 +420,12 @@ def role_view(role, roster):
         },
         "skills": res["skill"],
         "mcp": res["mcp"],
+        # Keep connector selection and connector leaf grants separate.  ``mcp``
+        # answers which logical connectors belong to the role; ``mcp_grants``
+        # answers which named operations may be disclosed for connectors that
+        # declared an allow-list.  ``None`` deliberately means the connector is
+        # unfiltered, not an empty operation set.
+        "mcp_grants": resolve_mcp_allow(role, roster),
         "plugins": res["cc-plugin"],
         "toolsets": res.get("toolset", []),   # toolset is no longer a resource kind; kept empty for v1 compatibility
         "is_orchestrator": "kanban-orchestrator" in res["skill"],   # being able to decompose is the capability

@@ -1,6 +1,16 @@
 ---
 description: "落地之前先推敲:这个要求合不合理、时机对不对、视角对不对、天花板在哪;产物是一份丰富到位的 agent prompt。议事面 `/ask discuss` 召集多角色辩一轮"
 argument-hint: "<一个想法 / 一个问题 / 一句要求>;或 discuss <题目> 走议事面"
+oc:
+  schema: oc.entrypoint/1
+  ref: entrypoint://oc/ask
+  requirements:
+    profiles: []
+    operations:
+    - application://workitem/operation/workitem-list
+    resources:
+    - domain://team/resource/surface
+    - domain://workitem/resource/board-mine
 # surfaces 退役(flat-artifact-kinds):投哪些手 = capability catalog hand label + capability-matrix。Hermes 直接使用同一 Brain MCP 面，不生成 slash command。
 ---
 

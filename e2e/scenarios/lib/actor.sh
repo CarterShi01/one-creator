@@ -117,3 +117,14 @@ print(json.dumps({"ok": rc==0, "rc": rc, "session": sid, "turns": turns,
                   "tools": tools, "tool_errors": errs, "result": result,
                   "persona": persona or None}, ensure_ascii=False))
 PY
+
+# Keep usage/cost evidence out-of-band from the condensed human transcript.
+# Provider/accounting are explicit inputs; unknown accounting intentionally
+# produces usage-only receipts and never a fabricated cash amount.
+python3 "$E2E_DIR/lib/interaction_receipt.py" "$TRANSCRIPT" \
+  --out "$OUT_DIR/steps/${LABEL}.receipt.json" \
+  --run-id "${E2E_RUN_ID}:${LABEL}" --case "$LABEL" \
+  --hand "${OC_E2E_HAND:-claude-code}" --adapter "${OC_E2E_ADAPTER:-host-cli}" \
+  --provider "${OC_E2E_PROVIDER:-anthropic}" \
+  --accounting "${OC_E2E_ACCOUNTING:-unknown}" --model "$MODEL" \
+  || echo "actor: interaction receipt unavailable" >&2

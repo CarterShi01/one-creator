@@ -22,7 +22,7 @@ import sys
 
 _HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, _HERE)                                              # deployed: _shared/*.py lives alongside this file
-sys.path.insert(0, os.path.normpath(os.path.join(_HERE, "..", "..", "..", "_shared")))  # source tree layout
+sys.path.insert(0, os.path.normpath(os.path.join(_HERE, "..", "..", "policy")))  # source tree layout
 import squad_policy as policy  # noqa: E402  the hand-neutral policy kernel
 import squad_runtime as rt  # noqa: E402  hand-neutral runtime I/O, reading .oc/
 from oc_project import oc_slug, oc_dir  # noqa: E402  the anchor-driven slug criterion, shared with the other gates

@@ -1,12 +1,22 @@
-schema: oc.target/1
+schema: oc.target/2
 target: hermes
 hand: hermes
-features:
-  profiles: native
-  skills: native
-  mcp: native
-  commands: emulated
-  hooks: native
+capabilities:
+  profile_discovery: native
+  profile_body_load: native
+  skill_body_load: native
+  entrypoint_discovery: emulated
+  entrypoint_body_load: emulated
+  mcp_registration: native
+  mcp_operation_filter: native
+  mcp_schema_defer: native
+  session_refresh: unsupported
+  lifecycle_bindings: native
+  human_status: native
+  usage_receipt: native
+adapters:
+  entrypoint_discovery: entrypoint-as-profile-skill
+  entrypoint_body_load: entrypoint-as-profile-skill
 project_context: {strategy: registry, rules_file: SOUL.md}
 install:
   root_env: HERMES_HOME

@@ -62,7 +62,7 @@ last_reconciled: "2026-08-13"
 | [`control-plane.md`](control-plane.md) | Brain MCP 负责认证、persona 能力面、跨域用例次序与补偿；业务事实和正文归 owner，所有结构化运行态写中央 Object DB，Card/DAG 写 Backlog。Context 只经宿主 compiler/Resources 进入 Session。 | 0115 · 0113 · 0112 · 0111 · 0110 · 0100 · 0099 · 0098 · 0011 · 0008 · 0009 · 0034 · 0041 · 0079 · 0080 · 0081 · 0083 · 0088 · 0089 · 0090 · 0091 |
 | [`cross-domain-data-plane.md`](cross-domain-data-plane.md) | 跨域数据面 — team 产物与项目 memory/squad 的公私双活:exposure 分级 · append-only 回流 · bus 载荷契约 · 手双栈接入 — 🟡draft | 0113 · 0112 · 0075 · 0072 · 0071 · 0066 · 0064 · 0063 · 0062 · 0055 · 0050 · 0039 · 0096 |
 | [`declaration-modules.md`](declaration-modules.md) | Domain 不再强制 core/api/materialize/ops 四段同构；统一的是 Manager、DomainDefinition、DomainSurface 与校验契约。 | 0113 · 0112 · 0103 · 0102 · 0101 · 0073 · 0076 |
-| [`disclosure-plane.md`](disclosure-plane.md) | 语义发现、可调用线协议、Agent 身份说明和目标入口分四层披露；授权与数据可见性保持正交。 | 0115 · 0101 · 0100 · 0091 · 0095 · 0094 |
+| [`disclosure-plane.md`](disclosure-plane.md) | 语义发现、可调用线协议、Agent 身份说明和目标入口分四层披露；授权与数据可见性保持正交。 | 0117 · 0115 · 0101 · 0100 · 0091 · 0095 · 0094 |
 | [`idp-standards-layer.md`](idp-standards-layer.md) | IDP 标准层 + records 标准 — 装 vs 跑分层、记录六类+工作面、生命周期与 canon 仲裁、skill/契约/review 三分、分发模型 | 0101 · 0049 · 0057 · 0061 · 0086 |
 | [`domain-resource-protocol.md`](domain-resource-protocol.md) | 一级公民通过公共 Manager 协议发布 DomainSurface；Brain 与 Agent Profile 分别反射 wire 和 System Profile。 | 0115 · 0113 · 0112 · 0110 · 0107 · 0106 · 0105 · 0104 |
 | [`external-layout.md`](external-layout.md) | external/ 是『第三方·预构建/只配置』这个桶,内部按执行层功能角色切六个功能区(cli/mcp/router/gateway/connectors/notebook);分区判据是『跟谁同生共死』而非『谁写的』,所以自研薄 glue 也住功能区内;同一角色永远同一区、具体实现随时可换 | 0044 · 0060 · 0024 · 0016 |

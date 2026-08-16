@@ -85,6 +85,28 @@ Role。这样 Team 仍是与 Goal、Project、WorkItem 正交的领域经验一�
 双写。部署产物必须带 source revision、两份上游 release digest、目标 adapter version 和内容 hash，支持
 原子 apply、reconcile 与回滚。
 
+### 6. 2026-08-16 修订：披露契约属于既有 Distribution plan
+
+大迁移后的渐进式披露不新增 `DisclosureRelease`、`DisclosurePlan` 或顶层 `disclosure/`。它补完本 ADR
+已经规定的 join 与 Distribution 阶段：Agent Profile identity 增加有界 short discovery；Team connector
+allow 经稳定 `connector://.../operation/...` 投影；Brain connector manifest 绑定 logical ref → wire name；
+Distribution 自有 EntrypointSpec 声明 Profile/Operation/Resource refs。
+
+编译边界固定为：
+
+```text
+AgentProfileRelease + McpClientManifest + EntrypointSpec
+  → ResolvedProfile + ResolvedEntrypoint
+  → InstallationPlan（logical disclosure / filters / lifecycle / conformance；无 bytes）
+  → RenderedTree（paths / bytes / mode / owner）
+  → package → apply/reconcile
+```
+
+三个当前 Hand 和未来 Hand 比较同一 `Installed → ProjectSet → Advertised → Disclosed → Executable`
+逻辑集合与状态转换；文件名、宿主 system prompt 和原生 API 可以不同。客户端 filter 只优化披露与激活，
+不能成为 Brain authorization/scope/approval 的替代安全边界。required capability 为 `unsupported` 时 plan
+fail closed；`emulated` 必须命名 adapter 并写入 conformance/degradation receipt。
+
 ## 明确拒绝
 
 | 方案 | 拒绝原因 |

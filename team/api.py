@@ -20,6 +20,21 @@ import resolver  # noqa: E402
 CORE_ROSTER = TEAM / "core" / "roster.yaml"
 
 
+def connector_operation_ref(connector: str, wire_name: str) -> str:
+    """Return Team's stable logical ref for one connector leaf operation.
+
+    Team owns connector declarations and role grants, while Brain owns the wire
+    binding.  Both projections call this helper so a wire name never becomes the
+    cross-module join key by accident.
+    """
+    def segment(value: str) -> str:
+        return str(value).strip().lower().replace("_", "-").replace("/", "-")
+
+    if not connector or not wire_name or any(ch in wire_name for ch in "*?["):
+        raise ValueError(f"connector operation must be an exact name: {connector}:{wire_name}")
+    return f"connector://{segment(connector)}/operation/{segment(wire_name)}"
+
+
 def roster(path=None) -> dict[str, object]:
     """Return the resolved Team roster; ``path`` is only for test fixtures."""
     return resolver.load_roster(str(path or CORE_ROSTER))
@@ -110,7 +125,7 @@ def skill_body(name: str) -> bytes | None:
 
 
 __all__ = [
-    "agents", "hands", "hands_document", "resource", "resources", "resources_document", "resolver",
+    "agents", "connector_operation_ref", "hands", "hands_document", "resource", "resources", "resources_document", "resolver",
     "role_body", "role_by_name", "role_view", "role_views", "roster",
     "skill_body", "tools_view",
 ]

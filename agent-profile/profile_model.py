@@ -30,6 +30,7 @@ class AgentProfile:
     kind: str
     source_ref: str
     display_name: str
+    discovery_description: str
     routing_description: str
     instructions: tuple[str, ...]
     hands: tuple[str, ...]
@@ -43,8 +44,10 @@ class AgentProfile:
     def __post_init__(self):
         if self.kind not in ("system", "business"):
             raise ValueError(f"invalid profile kind: {self.kind}")
-        if not self.routing_description or not self.instructions:
+        if not self.discovery_description or not self.routing_description or not self.instructions:
             raise ValueError(f"profile identity incomplete: {self.ref}")
+        if len(self.discovery_description) > 180 or "\n" in self.discovery_description:
+            raise ValueError(f"profile discovery description is not short: {self.ref}")
         if not self.hands:
             raise ValueError(f"profile has no Hand applicability: {self.ref}")
         if self.primary_hand and self.primary_hand not in self.hands:
@@ -61,6 +64,7 @@ class AgentProfile:
             "source": {"ref": self.source_ref},
             "identity": {
                 "display_name": self.display_name,
+                "discovery_description": self.discovery_description,
                 "routing_description": self.routing_description,
                 "instructions": list(self.instructions),
             },

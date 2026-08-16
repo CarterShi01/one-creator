@@ -59,6 +59,9 @@ dry 全程不调计量模型:走真线的 MCP 调用是 Zone-0(免费),team 层 
 > Agent-SDK 额度池**(订阅不再覆盖)。`live` 会真花钱。默认用 sonnet
 > (`E2E_CC_MODEL=claude-sonnet-4-6`)省钱;请用 `--only` 限定范围。
 
+真实 LLM journey 默认最多 30 个工具往返，并带每条调用 `$2.00` 的 provider budget
+硬闸（可用 `OC_E2E_LLM_MAX_TURNS` / `OC_E2E_LLM_MAX_BUDGET_USD` 覆盖）。
+
 `run.sh live` 自动在本轮临时根中创建成本门，设置 `OC_E2E_ALLOW_CC=1`，并在
 exit/INT/TERM 时精确删除临时根。它不再写 live repo 的 `team/.cc-allow-headless`。
 
@@ -74,7 +77,12 @@ pure-chat 渲染、看板 UI、team 面板、DAG 这类 UI 用例,经 Windows �
 
 ## 读报告
 
-每次 `dry`/`live` 跑完会自动渲染报告;也可单独渲染:
+每次 `dry`/`live` 跑完会自动渲染报告;live actor 的每一步还会旁路写出
+`steps/<label>.receipt.json`。这是 provider-aware 的机器收据（usage、cache、turn、latency
+和 provenance），不把 token 或成本塞进给人看的 condensed transcript；subscription/unknown
+accounting 只报告 usage，不伪造现金成本。
+
+也可单独渲染:
 
 ```bash
 ./run.sh report                                   # 渲染最近一次结果

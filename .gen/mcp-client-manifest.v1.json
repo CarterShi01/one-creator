@@ -6,111 +6,510 @@
   "connectors": [
     {
       "description": "驱动远程 Windows 浏览器(网页操作/截图)",
+      "operations": [],
       "ref": "team://resource/a-browser",
       "server": "mcp-server://team/a-browser"
     },
     {
       "description": "computer-use:屏幕 + 鼠标键盘",
+      "operations": [],
       "ref": "team://resource/a-cu",
       "server": "mcp-server://team/a-cu"
     },
     {
       "description": "Windows GUI 自动化(UIA)",
+      "operations": [],
       "ref": "team://resource/a-win",
       "server": "mcp-server://team/a-win"
     },
     {
       "description": "axe-core 无障碍审计 MCP(priyankark):对 URL 跑 WCAG2a/2aa/21 审计 + agentic 修复环 + HTML 修复片段。frontend/designer/qa 的\"可访问性\"职责当前零覆盖。47★ MPL-2.0。",
+      "operations": [],
       "ref": "team://resource/a11y-mcp",
       "server": "mcp-server://team/a11y-mcp"
     },
     {
       "description": "OC 业务数据与声明的统一 typed 入口；oc-cockpit 只消费 roster 显式白名单，写调用由 profile 本地原生审批插件逐次门控。",
+      "operations": [
+        {
+          "primitive": "tool",
+          "ref": "connector://brain-mcp/operation/architecture-impact",
+          "wire_name": "architecture_impact"
+        },
+        {
+          "primitive": "tool",
+          "ref": "connector://brain-mcp/operation/architecture-locate",
+          "wire_name": "architecture_locate"
+        },
+        {
+          "primitive": "tool",
+          "ref": "connector://brain-mcp/operation/architecture-map",
+          "wire_name": "architecture_map"
+        },
+        {
+          "primitive": "tool",
+          "ref": "connector://brain-mcp/operation/cron-create",
+          "wire_name": "cron_create"
+        },
+        {
+          "primitive": "tool",
+          "ref": "connector://brain-mcp/operation/cron-delete",
+          "wire_name": "cron_delete"
+        },
+        {
+          "primitive": "tool",
+          "ref": "connector://brain-mcp/operation/cron-get",
+          "wire_name": "cron_get"
+        },
+        {
+          "primitive": "tool",
+          "ref": "connector://brain-mcp/operation/cron-pause",
+          "wire_name": "cron_pause"
+        },
+        {
+          "primitive": "tool",
+          "ref": "connector://brain-mcp/operation/cron-resume",
+          "wire_name": "cron_resume"
+        },
+        {
+          "primitive": "tool",
+          "ref": "connector://brain-mcp/operation/cron-run-now",
+          "wire_name": "cron_run_now"
+        },
+        {
+          "primitive": "tool",
+          "ref": "connector://brain-mcp/operation/cron-run-output",
+          "wire_name": "cron_run_output"
+        },
+        {
+          "primitive": "tool",
+          "ref": "connector://brain-mcp/operation/cron-runs",
+          "wire_name": "cron_runs"
+        },
+        {
+          "primitive": "tool",
+          "ref": "connector://brain-mcp/operation/cron-status",
+          "wire_name": "cron_status"
+        },
+        {
+          "primitive": "tool",
+          "ref": "connector://brain-mcp/operation/cron-update",
+          "wire_name": "cron_update"
+        },
+        {
+          "primitive": "tool",
+          "ref": "connector://brain-mcp/operation/goal-upsert",
+          "wire_name": "goal_upsert"
+        },
+        {
+          "primitive": "tool",
+          "ref": "connector://brain-mcp/operation/infra-query",
+          "wire_name": "infra_query"
+        },
+        {
+          "primitive": "tool",
+          "ref": "connector://brain-mcp/operation/kanban-block",
+          "wire_name": "kanban_block"
+        },
+        {
+          "primitive": "tool",
+          "ref": "connector://brain-mcp/operation/kanban-cancel",
+          "wire_name": "kanban_cancel"
+        },
+        {
+          "primitive": "tool",
+          "ref": "connector://brain-mcp/operation/kanban-card",
+          "wire_name": "kanban_card"
+        },
+        {
+          "primitive": "tool",
+          "ref": "connector://brain-mcp/operation/kanban-complete",
+          "wire_name": "kanban_complete"
+        },
+        {
+          "primitive": "tool",
+          "ref": "connector://brain-mcp/operation/kanban-reassign",
+          "wire_name": "kanban_reassign"
+        },
+        {
+          "primitive": "tool",
+          "ref": "connector://brain-mcp/operation/kanban-subgraph",
+          "wire_name": "kanban_subgraph"
+        },
+        {
+          "primitive": "tool",
+          "ref": "connector://brain-mcp/operation/kanban-unblock",
+          "wire_name": "kanban_unblock"
+        },
+        {
+          "primitive": "tool",
+          "ref": "connector://brain-mcp/operation/project-intent-ask-context",
+          "wire_name": "project_intent_ask_context"
+        },
+        {
+          "primitive": "tool",
+          "ref": "connector://brain-mcp/operation/project-intent-get",
+          "wire_name": "project_intent_get"
+        },
+        {
+          "primitive": "tool",
+          "ref": "connector://brain-mcp/operation/project-intent-query",
+          "wire_name": "project_intent_query"
+        },
+        {
+          "primitive": "tool",
+          "ref": "connector://brain-mcp/operation/project-intent-validate",
+          "wire_name": "project_intent_validate"
+        },
+        {
+          "primitive": "tool",
+          "ref": "connector://brain-mcp/operation/project-upsert",
+          "wire_name": "project_upsert"
+        },
+        {
+          "primitive": "tool",
+          "ref": "connector://brain-mcp/operation/recall-board",
+          "wire_name": "recall_board"
+        },
+        {
+          "primitive": "tool",
+          "ref": "connector://brain-mcp/operation/recall-memory",
+          "wire_name": "recall_memory"
+        },
+        {
+          "primitive": "tool",
+          "ref": "connector://brain-mcp/operation/recall-notebook",
+          "wire_name": "recall_notebook"
+        },
+        {
+          "primitive": "tool",
+          "ref": "connector://brain-mcp/operation/team-resources",
+          "wire_name": "team_resources"
+        },
+        {
+          "primitive": "tool",
+          "ref": "connector://brain-mcp/operation/team-roster",
+          "wire_name": "team_roster"
+        },
+        {
+          "primitive": "tool",
+          "ref": "connector://brain-mcp/operation/team-surface",
+          "wire_name": "team_surface"
+        },
+        {
+          "primitive": "tool",
+          "ref": "connector://brain-mcp/operation/work-pending",
+          "wire_name": "work_pending"
+        },
+        {
+          "primitive": "tool",
+          "ref": "connector://brain-mcp/operation/work-respond",
+          "wire_name": "work_respond"
+        },
+        {
+          "primitive": "tool",
+          "ref": "connector://brain-mcp/operation/workitem-abandon",
+          "wire_name": "workitem_abandon"
+        },
+        {
+          "primitive": "tool",
+          "ref": "connector://brain-mcp/operation/workitem-accept",
+          "wire_name": "workitem_accept"
+        },
+        {
+          "primitive": "tool",
+          "ref": "connector://brain-mcp/operation/workitem-cancel",
+          "wire_name": "workitem_cancel"
+        },
+        {
+          "primitive": "tool",
+          "ref": "connector://brain-mcp/operation/workitem-create",
+          "wire_name": "workitem_create"
+        },
+        {
+          "primitive": "tool",
+          "ref": "connector://brain-mcp/operation/workitem-get",
+          "wire_name": "workitem_get"
+        },
+        {
+          "primitive": "tool",
+          "ref": "connector://brain-mcp/operation/workitem-ledger",
+          "wire_name": "workitem_ledger"
+        },
+        {
+          "primitive": "tool",
+          "ref": "connector://brain-mcp/operation/workitem-list",
+          "wire_name": "workitem_list"
+        },
+        {
+          "primitive": "tool",
+          "ref": "connector://brain-mcp/operation/workitem-update",
+          "wire_name": "workitem_update"
+        }
+      ],
       "ref": "team://resource/brain-mcp",
       "server": "mcp-server://team/brain-mcp"
     },
     {
       "description": "Chrome DevTools 官方 MCP(Google):40+ 工具——性能 trace + insights、网络/console/heap 快照、source-mapped 栈、设备模拟。补 playwright(动作/截图)缺的性能/调试层。44.5k★ Apache-2.0。",
+      "operations": [],
       "ref": "team://resource/chrome-devtools",
       "server": "mcp-server://team/chrome-devtools"
     },
     {
       "description": "仓库级结构索引/代码图谱(DeusData/codebase-memory-mcp):tree-sitter AST+调用/导入图+内置嵌入模型,index/search_graph/trace_path/get_architecture 等 14 工具,结构问答替代逐文件 grep(读侧 token −99%,arXiv 实测)。只读,与 serena(符号级写/改)互补。单 C 静态二进制,零依赖零 API 费。25.1k★ MIT。",
+      "operations": [],
       "ref": "team://resource/codebase-memory",
       "server": "mcp-server://team/codebase-memory"
     },
     {
       "description": "版本精确的库/框架实时文档(upstash/context7):resolve-library-id + query-docs,杀掉过期 API 幻觉。58k★ MIT。",
+      "operations": [],
       "ref": "team://resource/context7",
       "server": "mcp-server://team/context7"
     },
     {
       "description": "私域 Dify canary chatbot(hy3-preview)—— L3 承载机 → agentgateway 接线验证件",
+      "operations": [],
       "ref": "team://resource/dify-canary",
       "server": "mcp-server://team/dify-canary"
     },
     {
       "description": "Framelink Figma-Context-MCP(GLips):粘 Figma 链接→蒸馏布局/样式→一发出框架代码,仅需 Figma API token(比官方 Dev Mode 免付费席位)。15.2k★ MIT。frontend+designer 共享。",
+      "operations": [],
       "ref": "team://resource/figma-context",
       "server": "mcp-server://team/figma-context"
     },
     {
       "description": "GitHub 官方 MCP(github/github-mcp-server):Issues/PR/Actions-CI/code-scanning/release/projects 的实时 API。补 `skill:github`(gh CLI)够不到的活 CI 遥测、PR review 线程、issue 写回。30.9k★ MIT。",
+      "operations": [
+        {
+          "primitive": "tool",
+          "ref": "connector://github-mcp/operation/add-issue-comment",
+          "wire_name": "add_issue_comment"
+        },
+        {
+          "primitive": "tool",
+          "ref": "connector://github-mcp/operation/create-issue",
+          "wire_name": "create_issue"
+        },
+        {
+          "primitive": "tool",
+          "ref": "connector://github-mcp/operation/create-pending-pull-request-review",
+          "wire_name": "create_pending_pull_request_review"
+        },
+        {
+          "primitive": "tool",
+          "ref": "connector://github-mcp/operation/create-pull-request",
+          "wire_name": "create_pull_request"
+        },
+        {
+          "primitive": "tool",
+          "ref": "connector://github-mcp/operation/get-file-contents",
+          "wire_name": "get_file_contents"
+        },
+        {
+          "primitive": "tool",
+          "ref": "connector://github-mcp/operation/get-issue",
+          "wire_name": "get_issue"
+        },
+        {
+          "primitive": "tool",
+          "ref": "connector://github-mcp/operation/get-job-logs",
+          "wire_name": "get_job_logs"
+        },
+        {
+          "primitive": "tool",
+          "ref": "connector://github-mcp/operation/get-pull-request",
+          "wire_name": "get_pull_request"
+        },
+        {
+          "primitive": "tool",
+          "ref": "connector://github-mcp/operation/get-pull-request-diff",
+          "wire_name": "get_pull_request_diff"
+        },
+        {
+          "primitive": "tool",
+          "ref": "connector://github-mcp/operation/get-pull-request-files",
+          "wire_name": "get_pull_request_files"
+        },
+        {
+          "primitive": "tool",
+          "ref": "connector://github-mcp/operation/get-workflow-run",
+          "wire_name": "get_workflow_run"
+        },
+        {
+          "primitive": "tool",
+          "ref": "connector://github-mcp/operation/list-commits",
+          "wire_name": "list_commits"
+        },
+        {
+          "primitive": "tool",
+          "ref": "connector://github-mcp/operation/list-issues",
+          "wire_name": "list_issues"
+        },
+        {
+          "primitive": "tool",
+          "ref": "connector://github-mcp/operation/list-pull-requests",
+          "wire_name": "list_pull_requests"
+        },
+        {
+          "primitive": "tool",
+          "ref": "connector://github-mcp/operation/list-workflow-jobs",
+          "wire_name": "list_workflow_jobs"
+        },
+        {
+          "primitive": "tool",
+          "ref": "connector://github-mcp/operation/list-workflow-runs",
+          "wire_name": "list_workflow_runs"
+        },
+        {
+          "primitive": "tool",
+          "ref": "connector://github-mcp/operation/search-code",
+          "wire_name": "search_code"
+        },
+        {
+          "primitive": "tool",
+          "ref": "connector://github-mcp/operation/search-issues",
+          "wire_name": "search_issues"
+        },
+        {
+          "primitive": "tool",
+          "ref": "connector://github-mcp/operation/submit-pending-pull-request-review",
+          "wire_name": "submit_pending_pull_request_review"
+        },
+        {
+          "primitive": "tool",
+          "ref": "connector://github-mcp/operation/update-issue",
+          "wire_name": "update_issue"
+        }
+      ],
       "ref": "team://resource/github-mcp",
       "server": "mcp-server://team/github-mcp"
     },
     {
       "description": "idea-factory 当天 top-3 精选创业 idea（DMZ 消毒代理：L3 核心区拉北京暴露区 /api/top3、结构化消毒后暴露）",
+      "operations": [],
       "ref": "team://resource/idea-factory-top3",
       "server": "mcp-server://team/idea-factory-top3"
     },
     {
       "description": "飞书 IM / 文档 / 多维表格",
+      "operations": [],
       "ref": "team://resource/lark",
       "server": "mcp-server://team/lark"
     },
     {
       "description": "Grafana 官方 k6 负载/性能 MCP:校验+执行 k6 脚本(VU/时长)、NL→脚本、k6 文档。qa 当前零 load/perf 覆盖。41★ AGPL-3.0(工具经 MCP 调用,非链接)。",
+      "operations": [],
       "ref": "team://resource/mcp-k6",
       "server": "mcp-server://team/mcp-k6"
     },
     {
       "description": "Invariant/Snyk mcp-scan:扫 MCP 服务端/agent skill 的 prompt-injection、tool-poisoning、tool-shadowing、rug-pull(工具固定);proxy 模式可运行时护栏。OC 本身=MCP+skill+plugin 重组装,这是当前零覆盖的自有攻击面。Apache-2.0。",
+      "operations": [],
       "ref": "team://resource/mcp-scan",
       "server": "mcp-server://team/mcp-scan"
     },
     {
       "description": "Notion 文档读写",
+      "operations": [],
       "ref": "team://resource/notion",
       "server": "mcp-server://team/notion"
     },
     {
       "description": "本地浏览器自动化(headless)",
+      "operations": [
+        {
+          "primitive": "tool",
+          "ref": "connector://playwright/operation/browser-click",
+          "wire_name": "browser_click"
+        },
+        {
+          "primitive": "tool",
+          "ref": "connector://playwright/operation/browser-fill-form",
+          "wire_name": "browser_fill_form"
+        },
+        {
+          "primitive": "tool",
+          "ref": "connector://playwright/operation/browser-hover",
+          "wire_name": "browser_hover"
+        },
+        {
+          "primitive": "tool",
+          "ref": "connector://playwright/operation/browser-navigate",
+          "wire_name": "browser_navigate"
+        },
+        {
+          "primitive": "tool",
+          "ref": "connector://playwright/operation/browser-navigate-back",
+          "wire_name": "browser_navigate_back"
+        },
+        {
+          "primitive": "tool",
+          "ref": "connector://playwright/operation/browser-press-key",
+          "wire_name": "browser_press_key"
+        },
+        {
+          "primitive": "tool",
+          "ref": "connector://playwright/operation/browser-resize",
+          "wire_name": "browser_resize"
+        },
+        {
+          "primitive": "tool",
+          "ref": "connector://playwright/operation/browser-select-option",
+          "wire_name": "browser_select_option"
+        },
+        {
+          "primitive": "tool",
+          "ref": "connector://playwright/operation/browser-snapshot",
+          "wire_name": "browser_snapshot"
+        },
+        {
+          "primitive": "tool",
+          "ref": "connector://playwright/operation/browser-take-screenshot",
+          "wire_name": "browser_take_screenshot"
+        },
+        {
+          "primitive": "tool",
+          "ref": "connector://playwright/operation/browser-type",
+          "wire_name": "browser_type"
+        },
+        {
+          "primitive": "tool",
+          "ref": "connector://playwright/operation/browser-wait-for",
+          "wire_name": "browser_wait_for"
+        }
+      ],
       "ref": "team://resource/playwright",
       "server": "mcp-server://team/playwright"
     },
     {
       "description": "LSP 支撑的语义代码检索+编辑(40+ 语言):find-symbol/find-referencing-symbols/调用层级/项目级影响分析。给编码 agent 装上\"符号级 IDE\",改既有代码的头号力量倍增器。25.8k★ MIT。",
+      "operations": [],
       "ref": "team://resource/serena",
       "server": "mcp-server://team/serena"
     },
     {
       "description": "shadcn/ui v4 组件源/blocks/demo MCP(Jpisnice):React/Svelte5/Vue/RN 多框架,设计系统组件即取即用。2.8k★ MIT。",
+      "operations": [],
       "ref": "team://resource/shadcn-ui",
       "server": "mcp-server://team/shadcn-ui"
     },
     {
       "description": "team-builder 的工具层(team-ops 流水线 typed 工具):team_discover(搜外部)/ team_evaluate(deps.dev 健康)/ team_vet(第三方安全扫)/ team_checkup(团队体检)/ team_roster_read(读真相源)/ team_apply(提交+脑侧部署)。把 pipeline/* 脚本包成函数调用,team-builder 不再从 prose 重构 bash(R1,docs/design/team-builder-agent.md)。",
+      "operations": [],
       "ref": "team://resource/team-ops",
       "server": "mcp-server://team/team-ops"
     },
     {
       "description": "Aqua Trivy 一体化扫描 MCP(`trivy mcp`):依赖/SCA CVE + 容器镜像 + IaC 配置错误 + secret + SBOM,一把覆盖 security 角色\"依赖 CVE 审\"四类缺口。36.6k★ Apache-2.0(需 trivy 二进制)。",
+      "operations": [],
       "ref": "team://resource/trivy",
       "server": "mcp-server://team/trivy"
     }
   ],
-  "content_digest": "sha256:27b08c5735793deb621b88dea2c673e67296a292307f7fbcb4b63e19f531f8e7",
+  "content_digest": "sha256:9796f99d16ee7d243449313353c1edccc2946f050fd473767a64a666411b15f4",
   "operations": [
     {
       "approval": "runtime-policy",
@@ -1506,15 +1905,7 @@
           "area": {
             "anyOf": [
               {
-                "enum": [
-                  "amplifier",
-                  "growth",
-                  "health",
-                  "learning",
-                  "network",
-                  "runway",
-                  "venture"
-                ],
+                "pattern": "^[a-z0-9](?:[a-z0-9._-]{0,30}[a-z0-9])?$",
                 "type": "string"
               },
               {
@@ -1600,7 +1991,7 @@
         "title": "goal_upsertArguments",
         "type": "object"
       },
-      "input_schema_digest": "sha256:fc826fde0784aa8a4332603a99470c6c8868b06dda6ad572470a6acbd74a0441",
+      "input_schema_digest": "sha256:ab724993a2d56f635e8fa072b95f9913a6a08ee2e52aa285eef9aabdaff26bcb",
       "primitive": "tool",
       "ref": "domain://goal/operation/upsert",
       "result_schema": {},
@@ -8333,7 +8724,7 @@
       ]
     }
   ],
-  "source_revision": "sha256:3d32b47924e8707ca007b6fb439cc024fc5242ba72527721fe7a886359319151",
+  "source_revision": "sha256:0f26692b3f91a92fee15053e342f86bda874a5eadbbd507558c48fce0a7aa371",
   "surface": {
     "principal": "founder",
     "role": "worker"

@@ -1,6 +1,25 @@
 ---
 description: "把当前需要人的事压缩成可决项:先对账,再给出人工卡/HITL/team draft/验收"
 argument-hint: "(通常直接回车即可)"
+oc:
+  schema: oc.entrypoint/1
+  ref: entrypoint://oc/next
+  requirements:
+    profiles: []
+    operations:
+    - application://work/operation/work-changes
+    - application://work/operation/work-pending
+    - application://workitem/operation/workitem-list
+    - application://team-draft/operation/team-draft-list
+    - application://team-draft/operation/team-draft-get
+    - application://records/operation/approval-prepare
+    - application://team-draft/operation/team-draft-decide
+    - application://work/operation/work-next
+    - application://work/operation/work-context
+    - application://work/operation/work-signal
+    - application://work/operation/work-alive
+    resources:
+    - domain://workitem/resource/board-mine
 # surfaces 退役(flat-artifact-kinds):投哪些手 = capability catalog 的 hand label + hands.yaml capability-matrix,不再写 frontmatter。Hermes 直接使用同一 Brain MCP 面，不生成 slash command。
 ---
 

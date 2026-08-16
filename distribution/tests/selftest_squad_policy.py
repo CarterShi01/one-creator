@@ -3,7 +3,7 @@
 import sys
 from pathlib import Path
 
-LIB = Path(__file__).resolve().parents[1] / "lifecycle" / "claude_code" / "lib"
+LIB = Path(__file__).resolve().parents[1] / "lifecycle" / "policy"
 sys.path.insert(0, str(LIB))
 import squad_policy as policy  # noqa: E402
 

@@ -48,7 +48,8 @@ _REF = re.compile(
     re.VERBOSE,
 )
 _DOMAIN_REF = re.compile(
-    r"_domain_module\(\s*[\"'][^\"']+[\"']\s*,\s*[\"']([^\"'/]+)[\"']")
+    r"_domain_module\(\s*[\"'][^\"']+[\"']\s*,\s*[\"']([^\"'/]+)[\"']"
+)
 
 _results = []
 

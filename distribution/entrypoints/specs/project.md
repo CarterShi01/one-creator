@@ -1,6 +1,18 @@
 ---
 description: "OC 项目域入口:看项目身份/归属/成员/路由面,起草或更新 Project 声明,按需物化到当前手"
 argument-hint: "[list | <project> | new <描述> | upsert <project> <变更> | check | materialize <project>]"
+oc:
+  schema: oc.entrypoint/1
+  ref: entrypoint://oc/project
+  requirements:
+    profiles: []
+    operations:
+    - domain://project/operation/upsert
+    resources:
+    - domain://project/resource/index
+    - domain://project/resource/project
+    - domain://goal/resource/areas
+    - domain://goal/resource/goals
 # surfaces 退役(flat-artifact-kinds):投哪些手 = capability catalog hand label + capability-matrix。写声明只走 project_upsert,且 exposure 不可由工具写。
 ---
 

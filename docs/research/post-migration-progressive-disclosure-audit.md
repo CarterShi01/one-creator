@@ -372,6 +372,21 @@ result: pass | fail | budget-stopped
 
 没有 provider + accounting provenance 时，只报告使用量，不报告人民币成本。
 
+当前实现落在验证平 `e2e/lib/interaction_receipt.py`：Mode-B actor 每步旁路写出
+`steps/<label>.receipt.json`；`e2e/tests/selftest_interaction_receipt.py` 覆盖 cache、订阅
+usage-only、provider-cash 与 fail-closed。五条用户语言旅程及其三端
+`InstallationPlan.disclosure.views` 绑定分别由
+`selftest_golden_journeys.py` 与 `selftest_golden_journey_targets.py` 做 deterministic gate。
+这仍不等价于 live 成功率/成本结论；live suite 必须在显式预算下运行。
+
+2026-08-16 已完成一次真实 Claude Code smoke（使用隔离的当前 Claude release，不写入用户安装）：
+`/one-creator:do` 进入新命令包并实际调用 Brain，5 turns，provider-reported meter
+`$0.3805175`，receipt 为 `subscription-quota` usage-only。由于 fixture 没有 `array/`/CMake，
+且 Bash 不在白名单，结果按硬门记为 fail；这不是成本或披露回归，而是测试输入/权限门的预期结果。
+同轮发现 Claude 官方 plugin 的 slash command 必然带 plugin namespace（`/one-creator:do`），
+不能把 `--plugin-dir` smoke 中的 `/do` 当作有效调用；这属于 target-native invocation 事实，
+后续 live journey 必须使用该命名空间或另行提供 standalone alias。
+
 ## 8. 重新定义披露契约
 
 不要先定义七个内部阶段或 12/25 个 tools 的目标值。先按**接收者 × 生命周期**分类：

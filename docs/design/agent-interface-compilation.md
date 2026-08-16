@@ -991,7 +991,7 @@ Distribution 可以运输 component release，但只验证其通用 manifest/dig
 
 ### 9.3 Distribution IR
 
-编译分两级 IR：
+编译使用两个 resolve IR、一个语义 plan 和一个物理 render 输出：
 
 ```text
 ResolvedProfile
@@ -999,12 +999,22 @@ ResolvedProfile
   + OperationRef → server/primitive/wire mapping
   + ResourceRef → server/URI mapping
 
+ResolvedEntrypoint
+  short discovery + body
+  + Profile/Operation/Resource refs → manifest binding
+
 InstallationPlan
-  target + scope + selected profiles
-  + rendered files
-  + MCP registrations
+  target + scope + selected profiles/entrypoints
+  + content placement intent（不含文件 bytes）
+  + advertised/disclosed logical views
+  + MCP registrations + per-view operation filters
   + lifecycle bindings
-  + ownership/diff/health/rollback plan
+  + native/emulated/unsupported conformance
+  + health/rollback intent
+
+RenderedTree
+  target-native paths + bytes + mode + owner
+  + plan digest + rendered-tree digest
 ```
 
 示例：
@@ -1016,20 +1026,39 @@ scope: user
 release_digest: sha256:...
 profiles:
 - profile://system/project-manager
-files:
-- logical_owner: profile://system/project-manager
-  target: agents/project-manager.md
-  content_digest: sha256:...
-mcp:
+entrypoints:
+- entrypoint://oc/project
+content_placements:
+- ref: content://agent-profile/policy/project-manager
+  kind: instructions
+  consumer: profile://system/project-manager
+mcp_registrations:
 - server: mcp-server://brain
   endpoint_template: "${OC_BRAIN}/mcp"
-lifecycle:
+operation_filters:
+- view: entrypoint://oc/project
+  server: mcp-server://brain
+  mode: include
+  operations: [domain://project/operation/upsert]
+lifecycle_bindings:
 - intent: session-start
   strategy: native-hook
-health:
-- kind: plugin-validate
-- kind: mcp-initialize
+health: {intent: verify-owned-files-native-discovery-and-logical-view-load}
+rollback: {intent: restore-previous-owned-tree-and-adapter-state}
 ```
+
+披露采用同一组跨 Hand 逻辑集合：
+
+```text
+Installed   = target-applicable package capabilities
+ProjectSet  = Installed ∩ current project squad
+Advertised  = short(base entrypoints + ProjectSet profiles)
+Disclosed   = base + selected Profile + selected Entrypoint + explicit expansion
+Executable  = Disclosed ∩ Brain auth/scope/approval
+```
+
+`Advertised` 只允许短导航；Profile、Skill、Entrypoint 正文与 tool schema 进入选中后的 view。未披露不是
+禁止，已披露也不是授权。服务端 auth/scope/approval 不得被客户端 filter 取代。
 
 ### 9.4 目标 capability matrix
 
@@ -1074,9 +1103,9 @@ Agent Plugin（skills + MCP）和带 rules/agents/commands/hooks 的 Cursor Plug
 
 | 阶段 | 精确动词 | 输入 → 输出 | 是否改目标机 |
 |---|---|---|---:|
-| 逻辑合并 | `resolve` | 两份 release → ResolvedProfile | 否 |
-| 计划 | `plan` | ResolvedProfile + target policy → InstallationPlan | 否 |
-| 渲染 | `render` | plan → target-native file tree | 否 |
+| 逻辑合并 | `resolve` | 两份 release + EntrypointSpec → ResolvedProfile + ResolvedEntrypoint | 否 |
+| 计划 | `plan` | resolved IR + target policy → 无 bytes 的 InstallationPlan | 否 |
+| 渲染 | `render` | plan + resolved content → RenderedTree | 否 |
 | 包装 | `package` | file tree + applier metadata → bundle/plugin | 否 |
 | 发布 | `publish` | package → artifact store/HTTP | 否 |
 | 初装 | `install/apply` | package + local env → installed state | 是 |

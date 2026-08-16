@@ -1,6 +1,19 @@
 ---
 description: "把一句意图放大成结构:系统判断要不要上板/建活/拆图/配队,一次摊开、一次点头落地,当前 session 立即推进"
 argument-hint: "<一句话>"
+oc:
+  schema: oc.entrypoint/1
+  ref: entrypoint://oc/do
+  requirements:
+    profiles: []
+    operations:
+    - domain://workitem/operation/create
+    - application://workitem/operation/workitem-get
+    - application://workitem/operation/workitem-list
+    - application://dispatch/operation/team-commit
+    - application://work/operation/work-changes
+    resources:
+    - domain://team/resource/surface
 # surfaces 退役(flat-artifact-kinds):投哪些手 = capability catalog hand label + capability-matrix。Hermes 直接使用同一 Brain MCP 面，不生成 slash command。
 ---
 

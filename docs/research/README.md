@@ -39,7 +39,7 @@ OC 文档原本只分三类(代码 / `design/` 现状 / `adr/` 决策),但 `docs
 - [`learning-hermes-execution-model.md`](learning-hermes-execution-model.md) — 学习 Hermes 执行模型的回顾(「组织图≠指挥链」依据)。
 
 ### Hand 交互 / 渐进式披露
-- [`post-migration-progressive-disclosure-audit.md`](post-migration-progressive-disclosure-audit.md) — Distribution / Agent Profile / Team 大迁移后的披露面回归审计：恢复“短入口 + 按需正文 + 按接收者分通道”旧原则，复核迁移提交链与既有 `ResolvedProfile → InstallationPlan` 分层，定位 operations/entrypoint/lifecycle 语义未穿透，结论是补完统一 logical disclosure 的 `plan → render → adapter`，不新增平行 Disclosure 层（2026-08-16，待 ADR）。
+- [`post-migration-progressive-disclosure-audit.md`](post-migration-progressive-disclosure-audit.md) — Distribution / Agent Profile / Team 大迁移后的披露面回归审计：恢复“短入口 + 按需正文 + 按接收者分通道”旧原则，复核迁移提交链与既有 `ResolvedProfile → InstallationPlan` 分层，定位 operations/entrypoint/lifecycle 语义未穿透，结论是补完统一 logical disclosure 的 `plan → render → adapter`，不新增平行 Disclosure 层（2026-08-16；ADR 0117 已修订，P1/P2 与三端 cold/base adapter 已落地；provider-aware receipt 第一阶段与五条 deterministic golden journey 已落地；同会话精确刷新与 live journey 仍待实施）。
 
 ### 评测体系
 - [`team-eval-system-research.md`](team-eval-system-research.md) — team 评估体系深度调研(自造件已被 ADR 0016 删;**§4–7 的成本/记忆版本化/10pp 阈值仍是未落地开放债**)。

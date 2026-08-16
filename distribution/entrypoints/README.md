@@ -1,9 +1,15 @@
 # OC 用户入口规范
 
-本目录 `distribution/entrypoints/specs/*.md` 是 OC 十个用户入口的唯一正文：
+本目录 `distribution/entrypoints/specs/*.md` 是 OC 十个用户入口的唯一正文与逻辑依赖声明：
 `/ask` `/do` `/next` `/result` `/learn` `/brain` 与显式域入口
 `/team` `/work` `/project` `/ocgoal`。入口属于 Distribution，不是 Team resource，也不参与
 Business Role selector。Distribution adapter 把同一份规范翻译成目标原生形态。
+
+每份 spec 的原生 `description`/`argument-hint` 旁有 `oc.entrypoint/1` frontmatter，声明稳定
+`EntrypointRef` 及所需 Profile/Operation/Resource refs。`resolve` 先把这些 refs 与
+`McpClientManifest` join 成 `ResolvedEntrypoint`；renderer 只向目标文件写该目标认识的原生
+frontmatter，不把 OC 编译元数据塞进用户 prompt。新增入口必须通过
+[`entrypoint.schema.json`](entrypoint.schema.json) 与跨 target logical golden。
 
 **一张 2×2 + 两个横切(ADR 0093 + 0095):** OC 是上下文编译器,命令按**方向 × 算子**排:
 

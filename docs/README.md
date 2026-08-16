@@ -39,7 +39,7 @@
 | [`inner-outer-loop-contract.md`](inner-outer-loop-contract.md) | 内外环 + run-id 一致性 |
 | [`kanban-worker-discipline.md`](kanban-worker-discipline.md) | Kanban-worker 执行纪律(#2 草案)— 让'主厨边做边写'自动发生 |
 | [`nesting-subagent-vs-profile.md`](nesting-subagent-vs-profile.md) | subagent vs profile / delegate vs Kanban |
-| [`notebook-manager.md`](notebook-manager.md) | NotebookManager —— 笔记管家 profile |
+| [`notebook-manager.md`](notebook-manager.md) | 旧 Notebook Manager Project/profile 的历史说明；活契约已迁入 Notebook Authority |
 | [`orthogonal-layers-and-orchestration.md`](orthogonal-layers-and-orchestration.md) | 一份给'超级个体'的心智模型 |
 | [`role-capability-and-decision-records.md`](role-capability-and-decision-records.md) | 角色能力 与 决策记录 —— 落地约定(谁住哪) |
 | [`role-team-setup.md`](role-team-setup.md) | 把 role-team 调研变成可跑的团队 |

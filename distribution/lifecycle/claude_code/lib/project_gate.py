@@ -35,6 +35,7 @@ import sys
 _HERE = os.path.dirname(os.path.abspath(__file__))
 if _HERE not in sys.path:
     sys.path.insert(0, _HERE)
+sys.path.insert(0, os.path.normpath(os.path.join(_HERE, "..", "..", "policy")))
 
 import oc_project  # noqa: E402  the anchor is the only criterion; never add a second
 

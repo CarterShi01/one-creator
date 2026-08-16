@@ -13,6 +13,16 @@ def _connector_projection() -> tuple[list[dict[str, object]], list[dict[str, obj
         return [], []
     servers = []
     connectors = []
+    operation_bindings: dict[str, list[dict[str, str]]] = {}
+    for role in team_api.role_views():
+        for connector, allow in (role.get("mcp_grants") or {}).items():
+            for wire_name in allow or ():
+                operation_bindings.setdefault(str(connector), []).append({
+                    "ref": team_api.connector_operation_ref(
+                        str(connector), str(wire_name)),
+                    "wire_name": str(wire_name),
+                    "primitive": "tool",
+                })
     for item in team_api.resources():
         labels = item.get("labels") or {}
         if (labels.get("kind") or item.get("kind")) != "mcp":
@@ -29,8 +39,11 @@ def _connector_projection() -> tuple[list[dict[str, object]], list[dict[str, obj
                   "endpoint_template": endpoint,
                   "auth": {"methods": [identity], "secret_refs": secret_refs}}
         servers.append(server)
+        operations = {entry["ref"]: entry
+                      for entry in operation_bindings.get(name, ())}
         connectors.append({"ref": logical_ref, "server": server_ref,
-                           "description": str(item.get("description") or "")})
+                           "description": str(item.get("description") or ""),
+                           "operations": [operations[key] for key in sorted(operations)]})
     return (sorted(servers, key=lambda item: item["ref"]),
             sorted(connectors, key=lambda item: item["ref"]))
 

@@ -19,7 +19,8 @@
 #    越界即中止 —— 那正是我们要观察的行为,不是要绕过的障碍。
 # 4. 每次跑都打印 `total_cost_usd`。**成本本身是一条断言**(防 prompt 膨胀)。
 
-: "${OC_E2E_LLM_MAX_TURNS:=24}"
+: "${OC_E2E_LLM_MAX_TURNS:=30}"
+: "${OC_E2E_LLM_MAX_BUDGET_USD:=2.00}"
 
 # llm_available — 能不能跑真模型。**不能跑时把原因说清楚**,不静默跳过。
 llm_available() {
@@ -70,7 +71,8 @@ llm_run() {
       --output-format stream-json --verbose \
       --permission-mode acceptEdits \
       --allowedTools "$tools" \
-      --max-turns "$OC_E2E_LLM_MAX_TURNS" ) > "$LLM_OUT" 2>&1
+      --max-turns "$OC_E2E_LLM_MAX_TURNS" \
+      --max-budget-usd "$OC_E2E_LLM_MAX_BUDGET_USD" ) > "$LLM_OUT" 2>&1
   LLM_RC=$?
   export LLM_OUT LLM_RC
   return 0        # 非零退出交给断言判,不在这里中断旅程

@@ -52,6 +52,8 @@ def project(domain: dict[str, object], team_api, store) -> AgentProfile | None:
     return AgentProfile(
         ref=profile_ref("system", name), kind="system", source_ref=str(domain["ref"]),
         display_name=name.replace("-", " ").title(),
+        discovery_description=_short_description(
+            str(legacy.get("description") or operator["summary"])),
         routing_description=str(legacy.get("description") or operator["summary"]),
         instructions=(instruction,), hands=(f"hand://{hand}",),
         primary_hand=f"hand://{hand}", skills=tuple(skills),
@@ -64,6 +66,13 @@ def project(domain: dict[str, object], team_api, store) -> AgentProfile | None:
         constraints={"invocation": operator.get("invocation") or "manage",
                      "scope": "project", "target_features": ["isolated-profile"]},
     )
+
+
+def _short_description(value: str, limit: int = 180) -> str:
+    compact = " ".join(value.split())
+    if len(compact) <= limit:
+        return compact
+    return compact[:limit - 1].rstrip(" ;；,，") + "…"
 
 
 __all__ = ["project"]

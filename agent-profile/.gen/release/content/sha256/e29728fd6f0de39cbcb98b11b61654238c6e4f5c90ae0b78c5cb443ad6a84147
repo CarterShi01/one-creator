@@ -16,7 +16,7 @@ recovery export 是派生恢复格式，在线逻辑禁止回读。
 
 ## 流程
 
-1. 先读 `workitem/domain.yaml`、`workitem/core/workitem.schema.json`、`workitem/core/labels.yaml`。
+1. 先读 `workitem/model.py`、`workitem/manager.py`、`workitem/core/workitem.schema.json`、`workitem/core/labels.yaml`。
 2. 业务实例的创建、更新、验收、作废、关注点台账只走 WorkItem service 暴露的 mutation。
 3. 协议变更后跑 `python3 workitem/workitem-ops/validate_workitems.py`。
 4. 涉及上下文文档时同步跑 `python3 workitem/workitem-ops/selftest_workitem_docs.py`。

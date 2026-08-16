@@ -438,7 +438,13 @@ ResolvedProfile
   + target-independent constraints
                     │
                     ▼
-Runtime Adapter
+ResolvedEntrypoint（Distribution 自有入口与逻辑依赖）
+                    │
+                    ▼
+InstallationPlan（logical disclosure / MCP filter / lifecycle；无文件 bytes）
+                    │
+                    ▼
+RenderedTree → Runtime Adapter
 ```
 
 缺失 OperationRef、重复 tool mapping、目标 Hand 不支持某种内容件或 schema 版本不兼容时，Distribution
@@ -448,9 +454,10 @@ Runtime Adapter
 
 | 动词 | 语义 |
 |---|---|
-| `resolve` | 两份制品 join，得到目标无关 ResolvedProfile |
+| `resolve` | 两份制品与 EntrypointSpec join，得到 ResolvedProfile + ResolvedEntrypoint |
 | `validate` | 校验引用、兼容性、安全和目标支持矩阵 |
-| `render` | ResolvedProfile → 某 Agent Runtime 原生文件 |
+| `plan` | resolved IR + target policy → 无 bytes 的 InstallationPlan |
+| `render` | InstallationPlan → 带 owner/mode/bytes 的 RenderedTree |
 | `bundle` | 把 apply 所需内容打成无 secret、自足制品 |
 | `distribute` | 发布或下载 bundle，不修改目标 Runtime |
 | `apply/install` | 在目标 Runtime 产生本地副作用 |

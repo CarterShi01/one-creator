@@ -5,6 +5,8 @@ import hashlib
 import json
 from pathlib import Path
 
+from entrypoints.loader import ROOT as ENTRYPOINT_ROOT, load_all as load_entrypoints
+from model.resolved_entrypoint import ResolvedEntrypoint
 from model.resolved_profile import ResolvedProfile
 
 
@@ -31,11 +33,20 @@ def load(profile_release: Path, manifest_path: Path):
     return catalog, manifest
 
 
-def resolve(profile_release: Path, manifest_path: Path, target_hand: str):
+def resolve(profile_release: Path, manifest_path: Path, target_hand: str,
+            entrypoint_root: Path = ENTRYPOINT_ROOT):
     catalog, manifest = load(profile_release, manifest_path)
     operations = {item["ref"]: item for item in manifest["operations"]}
     resources = {item["ref"]: item for item in manifest["resources"]}
     connectors = {item["ref"]: item for item in manifest.get("connectors", [])}
+    for connector in connectors.values():
+        for operation in connector.get("operations") or ():
+            record = {**operation, "server": connector["server"],
+                      "connector": connector["ref"]}
+            previous = operations.get(record["ref"])
+            if previous and previous != record:
+                raise ValueError(f"duplicate operation binding: {record['ref']}")
+            operations[record["ref"]] = record
     descriptors = {item["ref"]: item for item in catalog.get("resources", [])}
     servers = {item["ref"]: item for item in manifest["servers"]}
     contents = {item["ref"]: item for item in catalog["contents"]}
@@ -72,9 +83,34 @@ def resolve(profile_release: Path, manifest_path: Path, target_hand: str):
                                    tuple(resolved_resources), tuple(plugins), resolved_servers))
     if not out:
         raise ValueError(f"no profiles applicable to hand://{target_hand}")
+    applicable_profiles = {item.ref for item in out}
+    entrypoints = []
+    entrypoint_specs = load_entrypoints(entrypoint_root)
+    for spec in entrypoint_specs:
+        required_profiles = tuple(spec["profiles"])
+        missing_profiles = sorted(set(required_profiles) - applicable_profiles)
+        if missing_profiles:
+            raise ValueError(
+                f"entrypoint {spec['ref']} requires profiles unavailable on "
+                f"hand://{target_hand}: {missing_profiles}")
+        resolved_operations = tuple(
+            _one({"ref": ref}, operations, "entrypoint operation")
+            for ref in spec["operations"])
+        resolved_resources = tuple(
+            _one({"ref": ref}, resources, "entrypoint resource")
+            for ref in spec["resources"])
+        entrypoints.append(ResolvedEntrypoint(
+            ref=spec["ref"], name=spec["name"],
+            discovery_description=spec["discovery_description"],
+            argument_hint=spec["argument_hint"], body=spec["body"],
+            profiles=required_profiles, operations=resolved_operations,
+            resources=resolved_resources,
+        ))
     release_digest = _digest({"agent_profile": catalog["content_digest"],
-                              "mcp": manifest["content_digest"], "hand": target_hand})
-    return tuple(out), release_digest, catalog, manifest
+                              "mcp": manifest["content_digest"],
+                              "entrypoints": entrypoint_specs,
+                              "hand": target_hand})
+    return tuple(out), tuple(entrypoints), release_digest, catalog, manifest
 
 
 def _one(requirement, table, kind):

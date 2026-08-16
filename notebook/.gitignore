@@ -1,0 +1,6 @@
+# SilverBullet 本地认证态(密钥,勿提交)
+.silverbullet.auth.json
+.silverbullet.db*
+# Obsidian 工作区本地态(可选保留 .obsidian/ 的配置,排除缓存)
+.obsidian/workspace*.json
+.trash/

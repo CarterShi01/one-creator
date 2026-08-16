@@ -3,7 +3,7 @@
     "max_reader": 1,
     "min_reader": 1
   },
-  "content_digest": "sha256:f68a9a5e5f1753c0a2afedefb2fcf9e28e365a96d665e4b3864de519fa9de2ca",
+  "content_digest": "sha256:a10c8f99b45ea193a2bdae138a4931230d976a430f886edba33ff84caedaea99",
   "contents": [
     {
       "digest": "sha256:86790832ff864c46f6bae545c1517621b032b5d224188c4b1c02fb734d177d42",
@@ -111,11 +111,11 @@
       "size": 3445
     },
     {
-      "digest": "sha256:4184d82c7591d04e05ad7faaa31c25abfc3504adcd1d8f2a4a860d64d4f0dff4",
+      "digest": "sha256:c899bd26328781aac89a63d1e5771a7e25fc0ebe1142fc61ed2842ad899ec519",
       "media_type": "text/markdown",
       "provenance": "legacy-system-skill",
       "ref": "content://agent-profile/skill/system-architecture",
-      "size": 3389
+      "size": 3503
     },
     {
       "digest": "sha256:98a0bf5b778f0932380174aa3c12d892a6e0b08d52acfa66bb85545e5f9017fb",
@@ -125,11 +125,11 @@
       "size": 7357
     },
     {
-      "digest": "sha256:35c45966e349cfa99e60b8231b11ce8d0a678557ad8d5e6d832971aeaf6fd2ae",
+      "digest": "sha256:e29728fd6f0de39cbcb98b11b61654238c6e4f5c90ae0b78c5cb443ad6a84147",
       "media_type": "text/markdown",
       "provenance": "legacy-system-skill",
       "ref": "content://agent-profile/skill/workitem-governance",
-      "size": 1270
+      "size": 1291
     },
     {
       "digest": "sha256:e25ea7b3e20c3afe85de74fde82662aa366a1e45439a419dd588f4584392d6aa",
@@ -511,7 +511,7 @@
     }
   ],
   "inputs": {
-    "domain_surface": "sha256:3d32b47924e8707ca007b6fb439cc024fc5242ba72527721fe7a886359319151"
+    "domain_surface": "sha256:0f26692b3f91a92fee15053e342f86bda874a5eadbbd507558c48fce0a7aa371"
   },
   "profiles": [
     {
@@ -527,6 +527,7 @@
         "scope": "*"
       },
       "identity": {
+        "discovery_description": "态势感知官:读创始人手写的物理世界声明文件 founder-ambient/ambient.local.md(人设/工作环境/人际/系统构建环境/投资),关联到他当下要做的事,产出结合 ambient 的建议/提醒/规划应对提案。消费=直接读文件,与文件同机、无端点无 MCP。",
         "display_name": "Ambient Officer",
         "instructions": [
           "content://team/role/ambient-officer"
@@ -564,6 +565,7 @@
         "scope": "*"
       },
       "identity": {
+        "discovery_description": "系统架构师:选型、接口契约、技术路线、架构评审",
         "display_name": "Architect",
         "instructions": [
           "content://team/role/architect"
@@ -683,6 +685,7 @@
         "scope": "*"
       },
       "identity": {
+        "discovery_description": "独立代码评审(独立第二人,非作者):代码质量/可维护性/最佳实践,不跑运行测试",
         "display_name": "Code Reviewer",
         "instructions": [
           "content://team/role/code-reviewer"
@@ -692,7 +695,48 @@
       "kind": "business",
       "ref": "profile://business/code-reviewer",
       "requirements": {
-        "operations": [],
+        "operations": [
+          {
+            "mode": "required",
+            "ref": "connector://github-mcp/operation/create-pending-pull-request-review",
+            "source_name": "create_pending_pull_request_review"
+          },
+          {
+            "mode": "required",
+            "ref": "connector://github-mcp/operation/get-file-contents",
+            "source_name": "get_file_contents"
+          },
+          {
+            "mode": "required",
+            "ref": "connector://github-mcp/operation/get-pull-request",
+            "source_name": "get_pull_request"
+          },
+          {
+            "mode": "required",
+            "ref": "connector://github-mcp/operation/get-pull-request-diff",
+            "source_name": "get_pull_request_diff"
+          },
+          {
+            "mode": "required",
+            "ref": "connector://github-mcp/operation/get-pull-request-files",
+            "source_name": "get_pull_request_files"
+          },
+          {
+            "mode": "required",
+            "ref": "connector://github-mcp/operation/list-pull-requests",
+            "source_name": "list_pull_requests"
+          },
+          {
+            "mode": "required",
+            "ref": "connector://github-mcp/operation/search-code",
+            "source_name": "search_code"
+          },
+          {
+            "mode": "required",
+            "ref": "connector://github-mcp/operation/submit-pending-pull-request-review",
+            "source_name": "submit_pending_pull_request_review"
+          }
+        ],
         "plugins": [
           {
             "mode": "required",
@@ -773,6 +817,7 @@
         "scope": "*"
       },
       "identity": {
+        "discovery_description": "第二意见代码评审(Codex/GPT 系,非 Anthropic 模型交叉验证):与 code-reviewer 结对复审同一 diff,专抓单模型盲区/成见;高风险 diff 建议双评审都过",
         "display_name": "Code Reviewer Codex",
         "instructions": [
           "content://team/role/code-reviewer-codex"
@@ -837,6 +882,7 @@
         "scope": "*"
       },
       "identity": {
+        "discovery_description": "内容创作:种草/科普/文案内容草稿,品牌嗓音",
         "display_name": "Content Writer",
         "instructions": [
           "content://team/role/content-writer"
@@ -890,6 +936,7 @@
         "scope": "*"
       },
       "identity": {
+        "discovery_description": "路由型总指挥(通用/默认业务编排角色,能力 slug `kanban-orchestrator` 仅为兼容名):拆目标→形成 DAG→经 Brain `team_commit` 创建 WorkItem/Backlog Card→按 Role/Hand 路由→升级/日报;自己不执行,也不直接写 Backlog/oc.db",
         "display_name": "Cto",
         "instructions": [
           "content://team/role/cto"
@@ -927,6 +974,7 @@
         "scope": "*"
       },
       "identity": {
+        "discovery_description": "数据/ML 工程:表格与数据集整理、格式转换、数据采集/清洗管线、质量评估、模型训练输入与(后续)微调流水线",
         "display_name": "Data",
         "instructions": [
           "content://team/role/data"
@@ -985,6 +1033,7 @@
         "scope": "*"
       },
       "identity": {
+        "discovery_description": "UX/UI 设计:交互、视觉、信息架构、可访问性",
         "display_name": "Designer",
         "instructions": [
           "content://team/role/designer"
@@ -1085,6 +1134,7 @@
         "scope": "*"
       },
       "identity": {
+        "discovery_description": "后端实现:修复 bug、实现业务逻辑/算法/API/数据库,挑顶票→choose-engine 委派 Claude Code/Codex→开 draft PR",
         "display_name": "Dev",
         "instructions": [
           "content://team/role/dev"
@@ -1094,7 +1144,48 @@
       "kind": "business",
       "ref": "profile://business/dev",
       "requirements": {
-        "operations": [],
+        "operations": [
+          {
+            "mode": "required",
+            "ref": "connector://github-mcp/operation/create-pull-request",
+            "source_name": "create_pull_request"
+          },
+          {
+            "mode": "required",
+            "ref": "connector://github-mcp/operation/get-file-contents",
+            "source_name": "get_file_contents"
+          },
+          {
+            "mode": "required",
+            "ref": "connector://github-mcp/operation/get-issue",
+            "source_name": "get_issue"
+          },
+          {
+            "mode": "required",
+            "ref": "connector://github-mcp/operation/get-pull-request",
+            "source_name": "get_pull_request"
+          },
+          {
+            "mode": "required",
+            "ref": "connector://github-mcp/operation/list-commits",
+            "source_name": "list_commits"
+          },
+          {
+            "mode": "required",
+            "ref": "connector://github-mcp/operation/list-issues",
+            "source_name": "list_issues"
+          },
+          {
+            "mode": "required",
+            "ref": "connector://github-mcp/operation/list-pull-requests",
+            "source_name": "list_pull_requests"
+          },
+          {
+            "mode": "required",
+            "ref": "connector://github-mcp/operation/search-code",
+            "source_name": "search_code"
+          }
+        ],
         "plugins": [
           {
             "mode": "required",
@@ -1175,6 +1266,7 @@
         "scope": "*"
       },
       "identity": {
+        "discovery_description": "targeted 实现手(Codex/GPT 系):1-3 文件的小步修复、快速原型/spike、第二模型实现对照;大规模实现/多模块改造走 dev",
         "display_name": "Dev Codex",
         "instructions": [
           "content://team/role/dev-codex"
@@ -1239,6 +1331,7 @@
         "scope": "*"
       },
       "identity": {
+        "discovery_description": "运维:部署/监控/通知/回滚",
         "display_name": "Devops",
         "instructions": [
           "content://team/role/devops"
@@ -1248,7 +1341,43 @@
       "kind": "business",
       "ref": "profile://business/devops",
       "requirements": {
-        "operations": [],
+        "operations": [
+          {
+            "mode": "required",
+            "ref": "connector://github-mcp/operation/get-file-contents",
+            "source_name": "get_file_contents"
+          },
+          {
+            "mode": "required",
+            "ref": "connector://github-mcp/operation/get-job-logs",
+            "source_name": "get_job_logs"
+          },
+          {
+            "mode": "required",
+            "ref": "connector://github-mcp/operation/get-pull-request",
+            "source_name": "get_pull_request"
+          },
+          {
+            "mode": "required",
+            "ref": "connector://github-mcp/operation/get-workflow-run",
+            "source_name": "get_workflow_run"
+          },
+          {
+            "mode": "required",
+            "ref": "connector://github-mcp/operation/list-commits",
+            "source_name": "list_commits"
+          },
+          {
+            "mode": "required",
+            "ref": "connector://github-mcp/operation/list-workflow-jobs",
+            "source_name": "list_workflow_jobs"
+          },
+          {
+            "mode": "required",
+            "ref": "connector://github-mcp/operation/list-workflow-runs",
+            "source_name": "list_workflow_runs"
+          }
+        ],
         "plugins": [
           {
             "mode": "required",
@@ -1338,6 +1467,7 @@
         "scope": "*"
       },
       "identity": {
+        "discovery_description": "财务测算:成本/定价假设/runway/融资测算(草稿,创始人决策)",
         "display_name": "Finance",
         "instructions": [
           "content://team/role/finance"
@@ -1396,6 +1526,7 @@
         "scope": "*"
       },
       "identity": {
+        "discovery_description": "前端:Web/移动端实现,交互/可视化/分享/可访问性",
         "display_name": "Frontend",
         "instructions": [
           "content://team/role/frontend"
@@ -1405,7 +1536,68 @@
       "kind": "business",
       "ref": "profile://business/frontend",
       "requirements": {
-        "operations": [],
+        "operations": [
+          {
+            "mode": "required",
+            "ref": "connector://playwright/operation/browser-click",
+            "source_name": "browser_click"
+          },
+          {
+            "mode": "required",
+            "ref": "connector://playwright/operation/browser-fill-form",
+            "source_name": "browser_fill_form"
+          },
+          {
+            "mode": "required",
+            "ref": "connector://playwright/operation/browser-hover",
+            "source_name": "browser_hover"
+          },
+          {
+            "mode": "required",
+            "ref": "connector://playwright/operation/browser-navigate",
+            "source_name": "browser_navigate"
+          },
+          {
+            "mode": "required",
+            "ref": "connector://playwright/operation/browser-navigate-back",
+            "source_name": "browser_navigate_back"
+          },
+          {
+            "mode": "required",
+            "ref": "connector://playwright/operation/browser-press-key",
+            "source_name": "browser_press_key"
+          },
+          {
+            "mode": "required",
+            "ref": "connector://playwright/operation/browser-resize",
+            "source_name": "browser_resize"
+          },
+          {
+            "mode": "required",
+            "ref": "connector://playwright/operation/browser-select-option",
+            "source_name": "browser_select_option"
+          },
+          {
+            "mode": "required",
+            "ref": "connector://playwright/operation/browser-snapshot",
+            "source_name": "browser_snapshot"
+          },
+          {
+            "mode": "required",
+            "ref": "connector://playwright/operation/browser-take-screenshot",
+            "source_name": "browser_take_screenshot"
+          },
+          {
+            "mode": "required",
+            "ref": "connector://playwright/operation/browser-type",
+            "source_name": "browser_type"
+          },
+          {
+            "mode": "required",
+            "ref": "connector://playwright/operation/browser-wait-for",
+            "source_name": "browser_wait_for"
+          }
+        ],
         "plugins": [
           {
             "mode": "required",
@@ -1490,6 +1682,7 @@
         "scope": "*"
       },
       "identity": {
+        "discovery_description": "增长执行机制:转化漏斗、老带新裂变路径、留存、可度量增长实验",
         "display_name": "Growth",
         "instructions": [
           "content://team/role/growth"
@@ -1543,6 +1736,7 @@
         "scope": "*"
       },
       "identity": {
+        "discovery_description": "信息交互官:Hermes Resident Provider 上专管外部交互(IM/RSS/webhook)的角色。甄别→闲聊直答或把规范化 intent 提交 Brain,由 WorkItem/Backlog/Execution 接管；对外回复经 adapter 与授权门回原线程并归档。",
         "display_name": "Info Interaction Officer",
         "instructions": [
           "content://team/role/info-interaction-officer"
@@ -1585,6 +1779,7 @@
         "scope": "*"
       },
       "identity": {
+        "discovery_description": "营销策略:品牌定位、拉新方向、渠道与活动 campaign 策略草稿(产方向草案,不统筹/不指挥他人)",
         "display_name": "Marketing Lead",
         "instructions": [
           "content://team/role/marketing-lead"
@@ -1643,6 +1838,7 @@
         "scope": "*"
       },
       "identity": {
+        "discovery_description": "接线验证件(throwaway,验完删):绑私域 Dify canary MCP,验 L3 承载机 → agentgateway 端到端接线;不干业务活。",
         "display_name": "Mcp Canary",
         "instructions": [
           "content://team/role/mcp-canary"
@@ -1686,6 +1882,7 @@
         "scope": "monge-ai"
       },
       "identity": {
+        "discovery_description": "传统蒙文(Hudum)编码/整形/转写专家:Unicode 整形 · FVS/MVS · Menksoft 互操作;编码回归 block merge(仅 monge-ai 投影)",
         "display_name": "Mongolist",
         "instructions": [
           "content://team/role/mongolist"
@@ -1723,6 +1920,7 @@
         "scope": "*"
       },
       "identity": {
+        "discovery_description": "Notebook Authority 编辑助手(全局能力):在 CC 里交互帮你捕获/编辑/搜索/建链/整理配置的 Vault(Obsidian 主力);你驱动,它用 claude-obsidian 干活",
         "display_name": "Notebook Editor",
         "instructions": [
           "content://team/role/notebook-editor"
@@ -1765,6 +1963,7 @@
         "scope": "*"
       },
       "identity": {
+        "discovery_description": "Notebook Authority 园丁(全局能力):巡检配置的 Vault，找孤儿/断链/重复/缺标签/该连未连并出园丁报告",
         "display_name": "Notebook Gardener",
         "instructions": [
           "content://team/role/notebook-gardener"
@@ -1803,6 +2002,7 @@
         "scope": "*"
       },
       "identity": {
+        "discovery_description": "Notebook Authority 知识综合者(全局能力):读近期+跨 Vault 笔记,提炼主题/连接/正在成形的想法+下一步/线头,写周复盘",
         "display_name": "Notebook Synthesizer",
         "instructions": [
           "content://team/role/notebook-synthesizer"
@@ -1841,6 +2041,7 @@
         "scope": "*"
       },
       "identity": {
+        "discovery_description": "座舱主理(Action Tab 的常驻 Hermes backend):答 OC 全景问题并仅经 Brain typed 工具读取或写入业务数据；业务写先走当前 run 的原生 HITL 选项卡，A 页面操作仍直接走确定性 API",
         "display_name": "Oc Cockpit",
         "instructions": [
           "content://team/role/oc-cockpit"
@@ -1850,7 +2051,223 @@
       "kind": "business",
       "ref": "profile://business/oc-cockpit",
       "requirements": {
-        "operations": [],
+        "operations": [
+          {
+            "mode": "required",
+            "ref": "connector://brain-mcp/operation/architecture-impact",
+            "source_name": "architecture_impact"
+          },
+          {
+            "mode": "required",
+            "ref": "connector://brain-mcp/operation/architecture-locate",
+            "source_name": "architecture_locate"
+          },
+          {
+            "mode": "required",
+            "ref": "connector://brain-mcp/operation/architecture-map",
+            "source_name": "architecture_map"
+          },
+          {
+            "mode": "required",
+            "ref": "connector://brain-mcp/operation/cron-create",
+            "source_name": "cron_create"
+          },
+          {
+            "mode": "required",
+            "ref": "connector://brain-mcp/operation/cron-delete",
+            "source_name": "cron_delete"
+          },
+          {
+            "mode": "required",
+            "ref": "connector://brain-mcp/operation/cron-get",
+            "source_name": "cron_get"
+          },
+          {
+            "mode": "required",
+            "ref": "connector://brain-mcp/operation/cron-pause",
+            "source_name": "cron_pause"
+          },
+          {
+            "mode": "required",
+            "ref": "connector://brain-mcp/operation/cron-resume",
+            "source_name": "cron_resume"
+          },
+          {
+            "mode": "required",
+            "ref": "connector://brain-mcp/operation/cron-run-now",
+            "source_name": "cron_run_now"
+          },
+          {
+            "mode": "required",
+            "ref": "connector://brain-mcp/operation/cron-run-output",
+            "source_name": "cron_run_output"
+          },
+          {
+            "mode": "required",
+            "ref": "connector://brain-mcp/operation/cron-runs",
+            "source_name": "cron_runs"
+          },
+          {
+            "mode": "required",
+            "ref": "connector://brain-mcp/operation/cron-status",
+            "source_name": "cron_status"
+          },
+          {
+            "mode": "required",
+            "ref": "connector://brain-mcp/operation/cron-update",
+            "source_name": "cron_update"
+          },
+          {
+            "mode": "required",
+            "ref": "connector://brain-mcp/operation/goal-upsert",
+            "source_name": "goal_upsert"
+          },
+          {
+            "mode": "required",
+            "ref": "connector://brain-mcp/operation/infra-query",
+            "source_name": "infra_query"
+          },
+          {
+            "mode": "required",
+            "ref": "connector://brain-mcp/operation/kanban-block",
+            "source_name": "kanban_block"
+          },
+          {
+            "mode": "required",
+            "ref": "connector://brain-mcp/operation/kanban-cancel",
+            "source_name": "kanban_cancel"
+          },
+          {
+            "mode": "required",
+            "ref": "connector://brain-mcp/operation/kanban-card",
+            "source_name": "kanban_card"
+          },
+          {
+            "mode": "required",
+            "ref": "connector://brain-mcp/operation/kanban-complete",
+            "source_name": "kanban_complete"
+          },
+          {
+            "mode": "required",
+            "ref": "connector://brain-mcp/operation/kanban-reassign",
+            "source_name": "kanban_reassign"
+          },
+          {
+            "mode": "required",
+            "ref": "connector://brain-mcp/operation/kanban-subgraph",
+            "source_name": "kanban_subgraph"
+          },
+          {
+            "mode": "required",
+            "ref": "connector://brain-mcp/operation/kanban-unblock",
+            "source_name": "kanban_unblock"
+          },
+          {
+            "mode": "required",
+            "ref": "connector://brain-mcp/operation/project-intent-ask-context",
+            "source_name": "project_intent_ask_context"
+          },
+          {
+            "mode": "required",
+            "ref": "connector://brain-mcp/operation/project-intent-get",
+            "source_name": "project_intent_get"
+          },
+          {
+            "mode": "required",
+            "ref": "connector://brain-mcp/operation/project-intent-query",
+            "source_name": "project_intent_query"
+          },
+          {
+            "mode": "required",
+            "ref": "connector://brain-mcp/operation/project-intent-validate",
+            "source_name": "project_intent_validate"
+          },
+          {
+            "mode": "required",
+            "ref": "connector://brain-mcp/operation/project-upsert",
+            "source_name": "project_upsert"
+          },
+          {
+            "mode": "required",
+            "ref": "connector://brain-mcp/operation/recall-board",
+            "source_name": "recall_board"
+          },
+          {
+            "mode": "required",
+            "ref": "connector://brain-mcp/operation/recall-memory",
+            "source_name": "recall_memory"
+          },
+          {
+            "mode": "required",
+            "ref": "connector://brain-mcp/operation/recall-notebook",
+            "source_name": "recall_notebook"
+          },
+          {
+            "mode": "required",
+            "ref": "connector://brain-mcp/operation/team-resources",
+            "source_name": "team_resources"
+          },
+          {
+            "mode": "required",
+            "ref": "connector://brain-mcp/operation/team-roster",
+            "source_name": "team_roster"
+          },
+          {
+            "mode": "required",
+            "ref": "connector://brain-mcp/operation/team-surface",
+            "source_name": "team_surface"
+          },
+          {
+            "mode": "required",
+            "ref": "connector://brain-mcp/operation/work-pending",
+            "source_name": "work_pending"
+          },
+          {
+            "mode": "required",
+            "ref": "connector://brain-mcp/operation/work-respond",
+            "source_name": "work_respond"
+          },
+          {
+            "mode": "required",
+            "ref": "connector://brain-mcp/operation/workitem-abandon",
+            "source_name": "workitem_abandon"
+          },
+          {
+            "mode": "required",
+            "ref": "connector://brain-mcp/operation/workitem-accept",
+            "source_name": "workitem_accept"
+          },
+          {
+            "mode": "required",
+            "ref": "connector://brain-mcp/operation/workitem-cancel",
+            "source_name": "workitem_cancel"
+          },
+          {
+            "mode": "required",
+            "ref": "connector://brain-mcp/operation/workitem-create",
+            "source_name": "workitem_create"
+          },
+          {
+            "mode": "required",
+            "ref": "connector://brain-mcp/operation/workitem-get",
+            "source_name": "workitem_get"
+          },
+          {
+            "mode": "required",
+            "ref": "connector://brain-mcp/operation/workitem-ledger",
+            "source_name": "workitem_ledger"
+          },
+          {
+            "mode": "required",
+            "ref": "connector://brain-mcp/operation/workitem-list",
+            "source_name": "workitem_list"
+          },
+          {
+            "mode": "required",
+            "ref": "connector://brain-mcp/operation/workitem-update",
+            "source_name": "workitem_update"
+          }
+        ],
         "plugins": [],
         "resources": [
           {
@@ -1878,6 +2295,7 @@
         "scope": "*"
       },
       "identity": {
+        "discovery_description": "OC 自我进化架构师:持有 OC 的 mission/架构原理/升级手册(真相源 CLAUDE.md · docs/adr/ · README · docs/*runbook*),据外部情报判断市场新理念能否融入 OC、怎么融、风险,产出 ADR 草案级优化决策报告。作用于本仓 one-creator(自己优化自己)。",
         "display_name": "Oc Revolution",
         "instructions": [
           "content://team/role/oc-revolution"
@@ -1926,6 +2344,7 @@
         "scope": "*"
       },
       "identity": {
+        "discovery_description": "Office 文档产出(Codex 原生 $slides/$doc/$pdf/$spreadsheet system skills,零安装):把素材/大纲/数据变成排版好的 pptx/docx/pdf/xlsx 交付件(汇报 deck/报告/表格),带渲染自检",
         "display_name": "Office Docs Codex",
         "instructions": [
           "content://team/role/office-docs-codex"
@@ -1973,6 +2392,7 @@
         "scope": "*"
       },
       "identity": {
+        "discovery_description": "个人助理:创始人日常闲聊/随手问的默认身份,查个人生产力工具里的内容(如 TicNote 会议记录)、答个人事务类问题",
         "display_name": "Personal Assistant",
         "instructions": [
           "content://team/role/personal-assistant"
@@ -2011,6 +2431,7 @@
         "scope": "*"
       },
       "identity": {
+        "discovery_description": "产品经理:需求澄清、优先级、写清票;不实现",
         "display_name": "Pm",
         "instructions": [
           "content://team/role/pm"
@@ -2020,7 +2441,43 @@
       "kind": "business",
       "ref": "profile://business/pm",
       "requirements": {
-        "operations": [],
+        "operations": [
+          {
+            "mode": "required",
+            "ref": "connector://github-mcp/operation/add-issue-comment",
+            "source_name": "add_issue_comment"
+          },
+          {
+            "mode": "required",
+            "ref": "connector://github-mcp/operation/create-issue",
+            "source_name": "create_issue"
+          },
+          {
+            "mode": "required",
+            "ref": "connector://github-mcp/operation/get-issue",
+            "source_name": "get_issue"
+          },
+          {
+            "mode": "required",
+            "ref": "connector://github-mcp/operation/list-issues",
+            "source_name": "list_issues"
+          },
+          {
+            "mode": "required",
+            "ref": "connector://github-mcp/operation/list-pull-requests",
+            "source_name": "list_pull_requests"
+          },
+          {
+            "mode": "required",
+            "ref": "connector://github-mcp/operation/search-issues",
+            "source_name": "search_issues"
+          },
+          {
+            "mode": "required",
+            "ref": "connector://github-mcp/operation/update-issue",
+            "source_name": "update_issue"
+          }
+        ],
         "plugins": [
           {
             "mode": "required",
@@ -2087,6 +2544,7 @@
         "scope": "*"
       },
       "identity": {
+        "discovery_description": "组合层主理(项目频道的治理者,对称 team-builder):定期+按需梳理全部项目,算『目标↔项目↔消息』三层失配 —— 注意力错配(实际份额 vs budget)/ 异常淤积 / 配额冲突,判停哪个·补哪个·改哪个",
         "display_name": "Project Learner",
         "instructions": [
           "content://team/role/project-learner"
@@ -2118,6 +2576,7 @@
         "scope": "*"
       },
       "identity": {
+        "discovery_description": "测试/质量保障:复现用户缺陷与偶发故障、回归验证,审 PR 的 build/健康/运行正确性→人话总结,如实报失败(测运行行为,不评代码质量)",
         "display_name": "Qa",
         "instructions": [
           "content://team/role/qa"
@@ -2226,6 +2685,7 @@
         "scope": "*"
       },
       "identity": {
+        "discovery_description": "深度研究:对一个明确问题做多源检索+对抗核验+带引用综合(含市场/竞品/用户调研与分析,已并入 market-researcher),产出独立研究报告;只供证据不替人决策",
         "display_name": "Researcher",
         "instructions": [
           "content://team/role/researcher"
@@ -2269,6 +2729,7 @@
         "scope": "idea-factory"
       },
       "identity": {
+        "discovery_description": "毒辣早期投资人(项目级:idea-factory):对一条创业 idea 做 founder-fit 优先的极限拷打,默认拒投,挑致命毛病",
         "display_name": "Ruthless Vc",
         "instructions": [
           "content://team/role/ruthless-vc"
@@ -2306,6 +2767,7 @@
         "scope": "*"
       },
       "identity": {
+        "discovery_description": "销售/BD:合作线索、商务方案草稿(对外承诺=人工门)",
         "display_name": "Sales",
         "instructions": [
           "content://team/role/sales"
@@ -2359,6 +2821,7 @@
         "scope": "*"
       },
       "identity": {
+        "discovery_description": "安全:PR secret/OWASP/依赖 CVE 审,Critical block merge",
         "display_name": "Security",
         "instructions": [
           "content://team/role/security"
@@ -2466,6 +2929,7 @@
         "scope": "*"
       },
       "identity": {
+        "discovery_description": "SEO/ASO:搜索/应用商店排名、竞品排名变化、关键词、内容结构与优化",
         "display_name": "Seo",
         "instructions": [
           "content://team/role/seo"
@@ -2524,6 +2988,7 @@
         "scope": "*"
       },
       "identity": {
+        "discovery_description": "社媒运营:小红书/抖音/视频号/公众号的发布、评论区互动与回复、种草与社区(中国平台)",
         "display_name": "Social Media",
         "instructions": [
           "content://team/role/social-media"
@@ -2572,6 +3037,7 @@
         "scope": "*"
       },
       "identity": {
+        "discovery_description": "客服:意图分类、回复草稿、升级规则",
         "display_name": "Support",
         "instructions": [
           "content://team/role/support"
@@ -2620,6 +3086,7 @@
         "scope": "*"
       },
       "identity": {
+        "discovery_description": "团队咨询顾问(/team 咨询面的 Hermes 常驻投影):经 Brain 读实时 roster,给一件事推荐最合适的 profile(及其配套 skill/mcp/plugin 建议)+介绍 team 架构+指能力缺口;只读不执行(真装能力走 /team equip)",
         "display_name": "Team Consult",
         "instructions": [
           "content://team/role/team-consult"
@@ -2651,6 +3118,7 @@
         "scope": "*"
       },
       "identity": {
+        "discovery_description": "议事主持(/team discuss 面的 Hermes 常驻投影 · council chair):中立挑 panel、组织多 profile 就一个开放问题轮流辩论、收敛出会议纪要 memo;不必产出可执行 Card",
         "display_name": "Team Discuss",
         "instructions": [
           "content://team/role/team-discuss"
@@ -2684,6 +3152,7 @@
         ]
       },
       "identity": {
+        "discovery_description": "OC Area、Goal 与 Focus 的注意力声明域。",
         "display_name": "Goal Manager",
         "instructions": [
           "content://agent-profile/policy/goal-manager"
@@ -2770,6 +3239,7 @@
         ]
       },
       "identity": {
+        "discovery_description": "Machine、Hand 与 Component 的基础设施 as-code 声明域。",
         "display_name": "Infra Manager",
         "instructions": [
           "content://agent-profile/policy/infra-manager"
@@ -2815,6 +3285,7 @@
         ]
       },
       "identity": {
+        "discovery_description": "Project 内部可演进的规范意图图；Goal 是业务上游，WorkItem 是执行下游。",
         "display_name": "Project Intent Manager",
         "instructions": [
           "content://agent-profile/policy/project-intent-manager"
@@ -2909,6 +3380,7 @@
         ]
       },
       "identity": {
+        "discovery_description": "项目身份、归属 Area/Goal、成员可见性与物化落点的声明域。",
         "display_name": "Project Manager",
         "instructions": [
           "content://agent-profile/policy/project-manager"
@@ -2979,6 +3451,7 @@
         ]
       },
       "identity": {
+        "discovery_description": "系统全景模型:六根功能轴的定义、概念图与模块边界;把散在各处的声明 join 成一张可查询的图。",
         "display_name": "System Architect",
         "instructions": [
           "content://agent-profile/policy/system-architect"
@@ -3032,6 +3505,7 @@
         ]
       },
       "identity": {
+        "discovery_description": "Agent 身份、角色路由、能力绑定与 team-owned 内容件的声明域。",
         "display_name": "Team Builder",
         "instructions": [
           "content://agent-profile/policy/team-builder"
@@ -3132,6 +3606,7 @@
         ]
       },
       "identity": {
+        "discovery_description": "业务工作项、验收、关注点台账与执行图绑定的运行态资源域。",
         "display_name": "Workitem Manager",
         "instructions": [
           "content://agent-profile/policy/workitem-manager"
@@ -3981,5 +4456,5 @@
     }
   ],
   "schema": "oc.agent-profile-catalog/1",
-  "source_revision": "sha256:7b9b161f993bdcfe51ba9ae53bbb81ad034677d10ae7fe9fbf34716052f5db2c"
+  "source_revision": "sha256:b55267b019c32f967dfc1a18a275d624ba104860da0b33444edebe441017be05"
 }

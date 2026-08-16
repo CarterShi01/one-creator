@@ -29,11 +29,20 @@ def project(role: dict[str, object], team_api, store) -> AgentProfile:
         if fallback not in hand_names:
             hand_names.append(str(fallback))
     hands = tuple(f"hand://{hand}" for hand in hand_names)
+    operations = []
+    for connector, allow in sorted((role.get("mcp_grants") or {}).items()):
+        for wire_name in allow or ():
+            operations.append(Requirement(
+                team_api.connector_operation_ref(str(connector), str(wire_name)),
+                source_name=str(wire_name),
+            ))
     return AgentProfile(
         ref=profile_ref("business", name), kind="business",
         source_ref=f"team://role/{name}", display_name=name.replace("-", " ").title(),
+        discovery_description=_short_description(str(role["description"])),
         routing_description=str(role["description"]), instructions=(instruction,),
         hands=hands, primary_hand=hands[0], skills=tuple(skills),
+        operations=tuple(operations),
         resources=tuple(Requirement(team_resource_ref(item), source_name=item)
                         for item in role.get("mcp") or ()),
         plugins=tuple(Requirement(team_resource_ref(item), source_name=item)
@@ -41,6 +50,15 @@ def project(role: dict[str, object], team_api, store) -> AgentProfile:
         constraints={"invocation": "execute", "scope": role.get("project") or "*",
                      "division": role.get("division")},
     )
+
+
+def _short_description(value: str, limit: int = 180) -> str:
+    compact = " ".join(value.split())
+    for marker in ("【交付物】", "【不做】"):
+        compact = compact.split(marker, 1)[0].rstrip(" ;；,，")
+    if len(compact) <= limit:
+        return compact
+    return compact[:limit - 1].rstrip(" ;；,，") + "…"
 
 
 __all__ = ["project"]

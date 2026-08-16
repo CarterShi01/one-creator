@@ -13,15 +13,19 @@ from pathlib import Path
 
 DIST = Path(__file__).resolve().parents[1]
 REPO = DIST.parent
-for path in (DIST, DIST / "model", DIST / "resolve", DIST / "render", DIST / "targets"):
+for path in (DIST, DIST / "model", DIST / "resolve", DIST / "plan",
+             DIST / "render", DIST / "targets"):
     if str(path) not in sys.path: sys.path.insert(0, str(path))
 
 from release_resolver import resolve  # noqa:E402
+from planner import plan as compile_plan  # noqa:E402
 from renderer import TARGET_HAND, render  # noqa:E402
 
 def build(target: str, out: Path, profile_release: Path, mcp_manifest: Path):
-    profiles, digest, _, _ = resolve(profile_release, mcp_manifest, TARGET_HAND[target])
-    plan = render(target, profile_release, profiles, digest)
+    profiles, entrypoints, digest, _, _ = resolve(
+        profile_release, mcp_manifest, TARGET_HAND[target])
+    plan = compile_plan(target, profiles, entrypoints, digest)
+    tree = render(plan, profile_release, profiles, entrypoints)
     applier = (DIST / "apply" / ("hermes_package_applier.py" if target == "hermes"
                                   else "package_applier.py"))
     applier_body = applier.read_bytes()
@@ -30,20 +34,23 @@ def build(target: str, out: Path, profile_release: Path, mcp_manifest: Path):
     package_release = _sha(json.dumps({
         "schema": "oc.distribution-release/2",
         "installation_plan": plan.release_digest,
+        "rendered_tree": tree.release_digest,
         "adapter_digest": _sha(applier_body + migration_body),
         "adapter_version": 2,
     }, sort_keys=True, separators=(",", ":")).encode())
-    files = {f"payload/{item.path}": item.body for item in plan.files}
-    payload_modes = {f"payload/{item.path}": item.mode for item in plan.files}
+    files = {f"payload/{item.path}": item.body for item in tree.files}
+    payload_modes = {f"payload/{item.path}": item.mode for item in tree.files}
     package = {"schema": "oc.distribution-package/2", "target": target,
                "release_digest": package_release,
                "installation_plan_digest": plan.release_digest,
+               "rendered_tree_digest": tree.release_digest,
                "adapter_digest": _sha(applier_body + migration_body), "adapter_version": 2,
                "profiles": list(plan.profiles),
+               "entrypoints": list(plan.entrypoints),
                "files": [{"path": item.path, "digest": _sha(item.body), "owner": item.owner,
                           "mode": item.mode}
-                         for item in plan.files],
-               "mcp_servers": [s["ref"] for s in plan.mcp_servers],
+                         for item in tree.files],
+               "mcp_servers": [s["ref"] for s in plan.mcp_registrations],
                "degradations": list(plan.degradations)}
     files["package.json"] = (json.dumps(package, ensure_ascii=False, indent=2, sort_keys=True)+"\n").encode()
     files["apply.py"] = applier_body
