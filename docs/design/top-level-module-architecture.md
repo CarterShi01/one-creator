@@ -120,7 +120,7 @@ brain-mcp / agent-profile / build tools → domain protocol → concrete Domain
 ```text
 domain/ 元协议
   → <domain>/model.py + manager.py + DomainDefinition
-  → domain/ops/compile-surfaces.py
+  → domain/compiler/build_surfaces.py
   → .gen/domain-surfaces.v2.json
   ├→ Brain SurfaceRegistry/McpClientManifest
   ├→ Agent Profile System projector

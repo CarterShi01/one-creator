@@ -97,5 +97,5 @@ Team 的 Business Role 另走 Team public API → Business Profile。
 python3 domain/ops/selftest_domain_kernel.py
 python3 domain/ops/selftest_context_protocol.py
 python3 domain/tests/selftest_surface_v2.py
-python3 domain/ops/compile-surfaces.py --check
+python3 domain/compiler/build_surfaces.py --check
 ```

@@ -33,7 +33,7 @@ jobs:
           python3 domain/ops/selftest_write_kinds.py
           python3 domain/ops/selftest_context_protocol.py
           python3 domain/tests/selftest_surface_v2.py
-          python3 domain/ops/check-surface-drift.py
+          python3 domain/ops/check_surface_drift.py
       - name: Team business truth
         run: |
           python3 team/team-ops/validate.py

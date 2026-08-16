@@ -40,6 +40,6 @@ jobs:
       - name: DomainSurface v2 contract and drift
         run: |
           python3 domain/tests/selftest_surface_v2.py
-          python3 domain/ops/compile-surfaces.py --check
+          python3 domain/compiler/build_surfaces.py --check
       - name: Top-level dependency direction
         run: python3 tools/verification/check_agent_interface_dependencies.py

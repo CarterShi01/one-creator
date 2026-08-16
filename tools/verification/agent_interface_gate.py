@@ -16,7 +16,7 @@ REPO = Path(__file__).resolve().parents[2]
 def commands(mode: str, report: Path) -> list[tuple[str, list[str], int]]:
     py = sys.executable
     offline = [
-        ("domain-surface-drift", [py, "domain/ops/compile-surfaces.py", "--check"], 180),
+        ("domain-surface-drift", [py, "domain/compiler/build_surfaces.py", "--check"], 180),
         ("domain-surface-contract", [py, "domain/tests/selftest_surface_v2.py"], 180),
         ("domain-kernel", [py, "domain/ops/selftest_domain_kernel.py"], 180),
         ("domain-context", [py, "domain/ops/selftest_context_protocol.py"], 180),

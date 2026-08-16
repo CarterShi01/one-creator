@@ -34,8 +34,8 @@ python3 domain/ops/selftest_domain_kernel.py
 python3 domain/ops/selftest_write_kinds.py
 python3 domain/ops/selftest_context_protocol.py
 python3 domain/tests/selftest_surface_v2.py
-python3 domain/ops/compile-surfaces.py --check
+python3 domain/compiler/build_surfaces.py --check
 ```
 
-新增 Domain 时先声明稳定 identity、truth 与 Manager/Provider，再让 `surface_compile/discover.py` 发现它；
+新增 Domain 时先声明稳定 identity、truth 与 Manager/Provider，再让 `compiler/discover.py` 发现它；
 不要手写 Brain tool 清单或 Team System Role。

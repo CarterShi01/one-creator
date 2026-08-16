@@ -25,12 +25,12 @@ identity · summary · entities · refs · reads · mutations · operator · val
 ```
 
 `domain.manager.DomainManager` 负责归一化，`domain.surface.DomainSurface` 负责不可变值对象，
-`domain.surface_compile` 负责发现和反射。已有 Goal、Project、Project Intent、WorkItem、Team、Infra、
+`domain.compiler` 负责发现和反射。已有 Goal、Project、Project Intent、WorkItem、Team、Infra、
 Architecture Manager 保持原派生关系；Desk、Memory、Notebook 的小型声明通过同一适配入口进入目录。
 
 ```bash
-python3 domain/ops/compile-surfaces.py
-python3 domain/ops/compile-surfaces.py --check
+python3 domain/compiler/build_surfaces.py
+python3 domain/compiler/build_surfaces.py --check
 ```
 
 唯一发现产物是 `.gen/domain-surfaces.v2.json`。

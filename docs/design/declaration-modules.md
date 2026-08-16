@@ -67,7 +67,7 @@ Brain manifest + AgentProfileRelease → Distribution
 release 输入就必须 content-addressed，并由 `--check` 阻止漂移。
 
 ```bash
-python3 domain/ops/compile-surfaces.py --check
+python3 domain/compiler/build_surfaces.py --check
 python3 tools/verification/check_agent_interface_dependencies.py
 ```
 

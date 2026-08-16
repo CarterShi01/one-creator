@@ -13,8 +13,8 @@ REPO = Path(__file__).resolve().parents[2]
 if str(REPO) not in sys.path:
     sys.path.insert(0, str(REPO))
 
-from domain.surface_compile.catalog import compile_catalog  # noqa: E402
-from domain.surface_compile.discover import manager_class, manifests  # noqa: E402
+from domain.compiler.catalog import compile_catalog  # noqa: E402
+from domain.compiler.discover import manager_class, manifests  # noqa: E402
 from domain.operation import WRITE_KINDS  # noqa: E402
 from domain.refs import RefError, operation_ref  # noqa: E402
 

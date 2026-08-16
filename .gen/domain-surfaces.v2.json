@@ -3,7 +3,7 @@
     "max_reader": 2,
     "min_reader": 2
   },
-  "content_digest": "sha256:aaabe1b805d78f03e2b8c3448e9b8d348c56c5cb675a99ec55b8188e3a2823cc",
+  "content_digest": "sha256:5fb53e04b708bd59e35747bd8b31c96cf750f5cbfca6abc159a177400a09ea43",
   "domains": [
     {
       "objects": [
@@ -2032,7 +2032,7 @@
       },
       "ref": "domain://infra",
       "resources": [],
-      "source_digest": "sha256:6fb27610fc25b11e5530b63f6ac48f2be20e1ceedc213d304c336d5de075e1fd",
+      "source_digest": "sha256:867dbf714aae2f3156b1e19f140153f32b1142315031310366efe24ad4e95feb",
       "summary": "Machine、Hand 与 Component 的基础设施 as-code 声明域。",
       "title": "Infra",
       "truth": {

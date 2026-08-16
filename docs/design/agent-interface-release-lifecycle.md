@@ -133,7 +133,7 @@ TargetDescriptor/feature matrix。不能因为某端历史上容易塞文件，�
 当前生成是显式 build，不是常驻 watcher，也不是 `oc sync` 时在用户机临时编译：
 
 ```text
-1. python3 domain/ops/compile-surfaces.py
+1. python3 domain/compiler/build_surfaces.py
 
 2a. python3 brain-mcp/ops/compile-client-manifest.py   ┐
 2b. python3 agent-profile/ops/compile.py               ┴ 可并行
@@ -206,7 +206,7 @@ source-valid → compiled → cross-compatible → packaged
 
 ## 7. 代码锚点
 
-- DomainSurface 编译：`domain/ops/compile-surfaces.py`
+- DomainSurface 编译：`domain/compiler/build_surfaces.py`
 - Agent Profile 编译：`agent-profile/ops/compile.py`
 - Brain Client Manifest 编译：`brain-mcp/ops/compile-client-manifest.py`
 - Distribution 同源 join：`distribution/resolve/release_resolver.py`

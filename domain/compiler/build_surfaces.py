@@ -10,8 +10,8 @@ REPO = Path(__file__).resolve().parents[2]
 if str(REPO) not in sys.path:
     sys.path.insert(0, str(REPO))
 
-from domain.surface_compile.catalog import compile_catalog  # noqa: E402
-from domain.surface_compile.serialize import pretty_json  # noqa: E402
+from domain.compiler.catalog import compile_catalog  # noqa: E402
+from domain.compiler.serialize import pretty_json  # noqa: E402
 
 
 def main() -> int:

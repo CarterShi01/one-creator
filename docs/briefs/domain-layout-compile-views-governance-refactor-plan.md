@@ -437,14 +437,18 @@ Infra 专项验收额外包含：
 
 ```text
 domain/surface_compile/
-  → domain/compile/
+  → domain/compiler/
 
 domain/ops/compile-surfaces.py
-  → domain/compile/build_surfaces.py
+  → domain/compiler/build_surfaces.py
 
 domain/ops/check-surface-drift.py
   → domain/ops/check_surface_drift.py
 ```
+
+实施审计发现 `domain.compile` 已是 concrete Manager 广泛使用的公开操作装饰器；Python 加载同名
+`domain/compile/` 子包会覆盖该属性并破坏 `from domain import compile`。因此终态使用名词
+`domain/compiler/`，职责不变且不增加兼容层。
 
 根级 `.gen/domain-surfaces.v2.json` 与 `.gen/mcp-client-manifest.v1.json` 本轮不移动。它们是跨 Domain、
 Brain、Agent Profile、Distribution 的 release artifact；迁移它们属于 release protocol 变更，不应混进
