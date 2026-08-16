@@ -45,7 +45,7 @@ jobs:
           python3 project/documents/ops/validate-adr.py docs/adr
           python3 project/documents/ops/selftest_doc_lifecycle.py
           python3 workitem/workitem-ops/selftest_workitem_docs.py
-          python3 workitem/materialize/create-context.py --check
+          python3 workitem/workitem-ops/create_context.py --check
       - name: Owner Resource authorization and storage boundaries
         run: |
           PYTHONPATH=brain-mcp python3 brain-mcp/tests/selftest_owner_body_resources.py

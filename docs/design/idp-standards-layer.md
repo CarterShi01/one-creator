@@ -132,7 +132,7 @@ architect(解的真相 owner) ── skill: write-adr(已有) · write-design-do
 
 ## 5. 分发模型
 
-现状 `project/documents/materialize/install-project-documents.sh <repo>` = **vendor**:把
+现状 `project/documents/install/install-project-documents.sh <repo>` = **vendor**:把
 schema+validator+CI 拷进每个项目 repo。旧 `install-context.sh` 与它的转发壳已经退役。
 
 - **远端 CC 怎么指向**:CC 的 cwd 就在项目 repo,标准已 install 进去 → skill 只写 repo 相对路径 `python docs/adr/scripts/validate-adr.py docs/adr`,**零网络、零远端解析、每项目版本自钉**。三方(本地/远端/CI)跑同一个 repo 内同一个 validator。
@@ -350,7 +350,7 @@ Task/时间/人审仍需成立的正文。
 | selftest | `scripts/selftest_doc_lifecycle.py` + `selftest_workitem_docs.py` + WorkItem owner validators | 生命周期矩阵 + WorkItem ref/legacy/tasks 退役/嵌套索引/scaffold 红绿例 |
 | CI | `ci/adr-validate.yml`(+本仓 workflow) | paths 加 `docs/work/**`;生成物 diff 门加工作面索引;安装源归 Project documents owner |
 
-模板(源侧 `materialize/templates/single/`,装到项目侧仍叫 `<ADR>/templates/work/` —— ADR 0049 D1
+模板(源侧 `workitem/templates/single/`,装到项目侧仍叫 `<ADR>/templates/work/` —— ADR 0049 D1
 项目侧不改名):spec/plan/acceptance/report + Artifact Index；`create-workitem-context.py` 从已有
 WorkItem ref 幂等物化目录。`tasks.md`/`write-tasks` 已退役，任务切片编译进 Backlog Card brief，DAG 只落
 `task_links`。owner↔roster-bind 一致性检查在 team 侧 `validate_roster`。

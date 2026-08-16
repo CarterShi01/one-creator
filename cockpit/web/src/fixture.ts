@@ -1052,7 +1052,7 @@ export const fixture = {
           name: "project-declaration-drift",
           domain: "知识·存储",
           layer: "host",
-          declared_in: "project/materialize/compile/apply.py",
+          declared_in: "distribution/apply/project_context.py",
           presence: true,
           health: "ok",
           critical: false,

@@ -137,7 +137,7 @@ last_reconciled: "2026-08-13"
 设计文档不只是 ADR provenance 的"另一端",它和 ADR 是**一对、同一标准管**(`adr/`:决策 diff + 设计 integral):
 
 - **schema**:章节 frontmatter 合 `project/documents/schemas/design-doc.schema.json`(`doc` ∈ {design, design-index}、`title`、`adrs`、`last_reconciled`);`validate-adr.py` 强制(CI 守)。`design-index` 仅本 README 用,普通章节用 `design`。
-- **install**:`project/documents/materialize/install-project-documents.sh <project>` **同时 scaffold**
+- **install**:`project/documents/install/install-project-documents.sh <project>` **同时 scaffold**
   `docs/design/`(本体系索引种子 + `design-chapter-template.md` 章节模板)和 `docs/adr/`——装一次两半齐备。
 - **不生成**:设计索引/章节**人工精选维护**(integral 拼不出);机制只保证 schema + 双向 provenance + 漂移纪律(`last_reconciled`)。ADR 索引/横幅才由 `gen-adr-index.py` 生成。
 

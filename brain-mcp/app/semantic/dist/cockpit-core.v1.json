@@ -443,7 +443,7 @@
         "partner"
       ],
       "deployment_evidence": [
-        "project/project-ops/checkup.py"
+        "project/governance/checkup.py"
       ],
       "deployment_status": "deployed",
       "domain": "project",

@@ -25,8 +25,8 @@
 #
 # 改完跑:
 #   python3 goal/goal-ops/validate_goals.py
-#   python3 project/materialize/model/validate_projects.py
-#   python3 project/materialize/compile/views/gen-projects-view.py
+#   python3 project/project-ops/validate_projects.py
+#   python3 project/views/gen_projects.py
 version: 1
 areas:
 - slug: venture

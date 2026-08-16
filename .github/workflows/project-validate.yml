@@ -5,9 +5,9 @@
 name: project-validate
 on:
   pull_request:
-    paths: ["project/**", "team/core/labels.yaml", "team/core/hands.yaml"]
+    paths: ["project/**", "goal/**", "distribution/**", "team/core/labels.yaml", "team/core/hands.yaml"]
   push:
-    paths: ["project/**", "team/core/labels.yaml", "team/core/hands.yaml"]
+    paths: ["project/**", "goal/**", "distribution/**", "team/core/labels.yaml", "team/core/hands.yaml"]
 jobs:
   validate:
     runs-on: ubuntu-latest
@@ -17,11 +17,10 @@ jobs:
         with: { python-version: "3.x" }
       - run: pip install pyyaml jsonschema
       - name: 声明层一致性闸(schema · 文件名=slug · 闭集 label · board 唯一 · team project 轴对账)
-        run: python3 project/materialize/model/validate_projects.py
-      - name: 物化器自检(策略取自 hands.yaml · 幂等 · 单向下行 · 托管块不吃人手内容)
-        run: python3 project/materialize/compile/apply.py --selftest
+        run: python3 project/project-ops/validate_projects.py
+      - name: Distribution Project context 自检(策略取自 target descriptor · 幂等 · 单向下行 · 托管块不吃人手内容)
+        run: python3 distribution/tests/selftest_project_context.py
       - name: 派生视图 in-sync(生成物应已提交)
         run: |
-          python3 project/materialize/compile/views/gen-projects-view.py
-          git diff --exit-code project/.gen/projects.v1.json \
-            || (echo "::error::project/.gen/projects.v1.json 过期,跑 gen-projects-view.py 并提交"; exit 1)
+          python3 project/views/gen_projects.py --check
+          python3 goal/views/gen_goals.py --check

@@ -48,9 +48,9 @@ architecture/
 ├── model.py               Axis/NodeKind/EdgeRel 类型化声明
 ├── manager.py             三个只读 operation 的 Domain Manager
 ├── api.py                 唯一读门:map() · locate() · impact()
-├── materialize/compile/model.py    join 四类声明 → 图
+├── views/gen_system_model.py       join 四类声明 → 只读图
 ├── architecture-ops/validate_model.py   出生控制闸 + 红绿例
-└── .gen/system-model.v1.json       派生全图,--check 守漂移
+└── .gen/views/system-model.v1.json 派生全图,--check 守漂移
 ```
 
 ## 扩展性从哪来:开放词汇,不是 enum
@@ -68,7 +68,7 @@ architecture/core/axes.yaml          轴与归属边       ← 本模块自己�
 brain-mcp/app/semantic/cards/*       语义概念         ← 当前语义卡声明
 docs/design/*.md 的 frontmatter      canon 章节       ← 章节自己声明
         ↓ join(不重抄节点事实)
-architecture/.gen/system-model.v1.json    节点数/边数由编译器报告
+architecture/.gen/views/system-model.v1.json  节点数/边数由生成器报告
 ```
 
 **大部分边是推出来的**:`concept→axis` 经卡的 `domain` 推 · `meta-role→citizen` 经
@@ -80,8 +80,8 @@ Manager/Model 后重编 DomainSurface,图自动跟着变 —— 不要来这里�
 ## 怎么跑
 
 ```bash
-python3 architecture/materialize/compile/model.py            # 重编图
-python3 architecture/materialize/compile/model.py --check    # 漂移门
+python3 architecture/views/gen_system_model.py            # 重编图
+python3 architecture/views/gen_system_model.py --check    # 漂移门
 python3 architecture/architecture-ops/validate_model.py      # 出生控制闸
 python3 architecture/architecture-ops/validate_model.py --selftest   # 出生控制红绿例
 ```

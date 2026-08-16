@@ -603,8 +603,8 @@ separate ingress selftest covers validation only, never execution).
                     if os.path.isfile(p):
                         os.remove(p)
                 subprocess.run([sys.executable,
-                                os.path.join(_repo.REPO, "project", "materialize",
-                                             "compile", "views", "gen-projects-view.py")],
+                                os.path.join(_repo.REPO, "project", "views",
+                                             "gen_projects.py")],
                                capture_output=True, text=True, timeout=60)
 
             # goal is a third declaration table. This group of cases guards
@@ -678,8 +678,8 @@ separate ingress selftest covers validation only, never execution).
                     with open(goals_path, "w", encoding="utf-8") as f:
                         f.write(goals_before)          # the selftest leaves no trace
                     subprocess.run([sys.executable,
-                                    os.path.join(_repo.REPO, "project", "materialize",
-                                                 "compile", "views", "gen-projects-view.py")],
+                                    os.path.join(_repo.REPO, "goal", "views",
+                                                 "gen_goals.py")],
                                    capture_output=True, text=True, timeout=60)
                 chk("goal 自检后 goals.yaml 字节级还原",
                     open(goals_path, encoding="utf-8").read() == goals_before)
@@ -733,8 +733,8 @@ separate ingress selftest covers validation only, never execution).
                     with open(areas_path, "w", encoding="utf-8") as f:
                         f.write(areas_before)          # the selftest leaves no trace
                     subprocess.run([sys.executable,
-                                    os.path.join(_repo.REPO, "project", "materialize",
-                                                 "compile", "views", "gen-projects-view.py")],
+                                    os.path.join(_repo.REPO, "goal", "views",
+                                                 "gen_goals.py")],
                                    capture_output=True, text=True, timeout=60)
                 chk("area 自检后 areas.yaml 字节级还原",
                     open(areas_path, encoding="utf-8").read() == areas_before)

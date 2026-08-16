@@ -316,7 +316,7 @@ PARA 指出的动力问题:只看永不结束的领域,会让人"年复一年醒
 | 7 | `standard` 含 `TODO(...)` 占位 | 软(同 project 的 description 纪律) |
 
 **跨两份名册的对账**归
-[`validate_projects.py`](../../project/materialize/model/validate_projects.py) 第 9-12 条:
+[`validate_projects.py`](../../project/project-ops/validate_projects.py) 第 9-12 条:
 
 | # | 不变式 | 级别 | 为什么 |
 |---|---|---|---|
@@ -334,8 +334,8 @@ PARA 指出的动力问题:只看永不结束的领域,会让人"年复一年醒
 
 ```
 goal/core/areas.yaml + goals.yaml
-   ↓ project/materialize/compile/views/gen-projects-view.py(顺带输出)
-project/.gen/projects.v1.json   { projects: [...], areas: [...], goals: [...] }
+   ↓ project/views/gen_projects.py(顺带输出)
+project/.gen/views/projects.v1.json   { projects: [...], areas: [...], goals: [...] }
    ↓ dumper/adapters/projects.py
 BrainSnapshot 的领域/目标键
    ↓ oc-cockpit/panel/src/project.ts

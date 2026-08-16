@@ -25,7 +25,7 @@ def commands(mode: str, report: Path) -> list[tuple[str, list[str], int]]:
         ("agent-profile-drift", [py, "agent-profile/ops/compile.py", "--check"], 300),
         ("agent-profile-contract", [py, "agent-profile/ops/validate.py"], 300),
         ("brain-contract", ["bash", "brain-mcp/run-selftests.sh"], 1800),
-        ("architecture-drift", [py, "architecture/materialize/compile/model.py", "--check"], 180),
+        ("architecture-drift", [py, "architecture/views/gen_system_model.py", "--check"], 180),
         ("architecture-contract", [py, "architecture/architecture-ops/validate_model.py"], 180),
         ("semantic-cards", [py, "brain-mcp/app/semantic/compiler/validate.py"], 180),
         ("semantic-package-drift", [py, "brain-mcp/app/semantic/compiler/build.py", "--check"], 180),

@@ -122,7 +122,7 @@ services:
       - ./brain-mcp:/one-creator/brain-mcp:ro
       - ./.gen:/one-creator/.gen:ro              # Brain disclosure catalog（生成物，启动期必读）
       - ./architecture:/one-creator/architecture:ro # Architecture 公民契约/manager
-      # project-learner 的机械脊柱 project/project-ops/checkup.py 要读项目/目标声明与 infra 快照输入。
+      # project-learner 的机械脊柱 project/governance/checkup.py 要读项目/目标声明与 infra 快照输入。
       # Resident Agent 只读这些声明层,业务写入仍只经 brain-mcp-orchestrator。
       - ./infra:/one-creator/infra:ro
       - ./project:/one-creator/project:ro

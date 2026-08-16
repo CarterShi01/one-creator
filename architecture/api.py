@@ -23,7 +23,7 @@ import os
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 REPO = os.path.dirname(HERE)
-MODEL = os.path.join(HERE, ".gen", "system-model.v1.json")
+MODEL = os.path.join(HERE, ".gen", "views", "system-model.v1.json")
 
 _CACHE = {}
 
@@ -43,7 +43,7 @@ def load(path=None):
         except OSError as error:
             raise ArchitectureModelError(
                 "系统模型读不到:%s(%s)—— 先跑 "
-                "`python3 architecture/materialize/compile/model.py`" % (target, error)) from error
+                "`python3 architecture/views/gen_system_model.py`" % (target, error)) from error
     return _CACHE[target]
 
 

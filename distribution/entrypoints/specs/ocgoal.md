@@ -41,7 +41,7 @@ Area 是注意力预算的分母;Goal 是一个周期内要拿下的结果;Focus
 1. 优先读 MCP Resources:`goal://focus`、`area://index`、`goal://index`、`project://index`。
 2. 需要写 Goal 才调用 `goal_upsert`;需要写 Area 才调用 `area_upsert`。
 3. 只有资源/tool 不可用且当前目录是 one-creator repo 时,才读 `goal/core/*.yaml` 与
-   `project/.gen/projects.v1.json`。
+   `goal/.gen/views/goals.v1.json` 与 `project/.gen/views/projects.v1.json`。
 
 不要调用 Codex 的 `create_goal` / `update_goal` 来改 OC Goal。那两个只管当前对话线程。
 
@@ -136,8 +136,9 @@ Area 不是 Context-enabled host,不得创建假 Context。
 
 ```bash
 python3 goal/goal-ops/validate_goals.py
-python3 project/materialize/compile/views/gen-projects-view.py
-python3 project/materialize/model/validate_projects.py
+python3 goal/views/gen_goals.py
+python3 project/views/gen_projects.py
+python3 project/project-ops/validate_projects.py
 ```
 
 不在 repo 或没有 shell 权限时,用资源做轻量检查并说明覆盖范围。

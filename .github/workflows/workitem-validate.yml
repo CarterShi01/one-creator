@@ -51,9 +51,9 @@ jobs:
       - name: WorkItem contract red/green examples and generated contract
         run: |
           python workitem/workitem-ops/validate_workitems.py --selftest
-          python workitem/materialize/compile/gen-contracts.py --check
+          python workitem/compile/gen_contracts.py --check
           python workitem/workitem-ops/selftest_workitem_docs.py
-          python workitem/materialize/create-context.py --check
+          python workitem/workitem-ops/create_context.py --check
       - name: WorkItem atomic Store and business Service
         run: |
           PYTHONPATH=brain-mcp python brain-mcp/tests/selftest_workitem_store.py

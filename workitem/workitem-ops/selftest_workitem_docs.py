@@ -17,7 +17,7 @@ if REPO not in sys.path:
 CORE = os.path.abspath(os.path.join(HERE, "..", "core"))
 VALIDATOR = os.path.join(REPO, "project", "documents", "ops", "validate-adr.py")
 INDEXER = os.path.join(HERE, "gen-work-index.py")
-SCAFFOLDER = os.path.abspath(os.path.join(HERE, "..", "materialize", "create-context.py"))
+SCAFFOLDER = os.path.abspath(os.path.join(HERE, "create_context.py"))
 
 
 def _write(path, content):
@@ -283,9 +283,9 @@ def _closeout_contract():
     root = tempfile.mkdtemp(prefix="oc-workitem-closeout-")
     try:
         core = os.path.join(root, "workitem", "core")
-        templates = os.path.join(root, "workitem", "materialize", "templates", "single")
+        templates = os.path.join(root, "workitem", "templates", "single")
         shutil.copytree(CORE, core)
-        shutil.copytree(os.path.join(REPO, "workitem", "materialize", "templates", "single"),
+        shutil.copytree(os.path.join(REPO, "workitem", "templates", "single"),
                         templates)
         registry_path = os.path.join(core, "documents.yaml")
         with open(registry_path, encoding="utf-8") as stream:

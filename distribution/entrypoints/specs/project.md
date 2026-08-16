@@ -36,7 +36,7 @@ Project 管的是“这件长期对象是谁、归哪个 area/goal、用哪块 b
 1. 优先读 MCP Resources:`project://index`、`project://{project}`、`area://index`、`goal://index`。
 2. 需要写 Project 声明时才调用 `project_upsert`。
 3. 只有 MCP resource/tool 都不可用、且你确认当前目录就是 one-creator repo 时,才读
-   `project/.gen/projects.v1.json`、`project/core/<slug>.yaml`、`goal/core/*.yaml`。
+   `project/.gen/views/projects.v1.json`、`goal/.gen/views/goals.v1.json` 与对应 `core/*.yaml`。
 
 不要从本地 `project/core` 猜运行态路径、remote、密钥或私域备注。Project 声明层不存这些。
 
@@ -95,8 +95,9 @@ Project 管的是“这件长期对象是谁、归哪个 area/goal、用哪块 b
 如果在 one-creator repo 内,运行:
 
 ```bash
-python3 project/materialize/compile/views/gen-projects-view.py
-python3 project/materialize/model/validate_projects.py
+python3 project/views/gen_projects.py
+python3 goal/views/gen_goals.py
+python3 project/project-ops/validate_projects.py
 python3 goal/goal-ops/validate_goals.py
 ```
 
@@ -110,7 +111,7 @@ python3 goal/goal-ops/validate_goals.py
 优先在 one-creator repo 里执行:
 
 ```bash
-python3 project/materialize/compile/apply.py <slug> --hand <hand> --workdir <path>
+python3 distribution/apply/project_context.py <slug> --hand <hand> --workdir <path>
 ```
 
 如果要带规则,加 `--rules`。缺 hand/path 时按当前执行器和 cwd 推断;推不出就问一个问题。

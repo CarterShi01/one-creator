@@ -27,7 +27,7 @@ OC 的持久文档是共享 Context，不是 Card 运行状态。**WorkItem 是�
 1. 读 Card body 中的 `WorkItem ref`、当前 Task 目标、Role、成功判据、硬约束、context refs、期望输出与验证标准；缺任一关键项就 blocked，不猜。
 2. Card brief 应自足；只有它明确给出 `work://<project>/<unit>/...` 时才读取相关 `context/spec.md`、`context/plan.md` 或上游角色产出，不把整个项目文档灌进上下文。
 3. Card 内容/结果写 Backlog，lease/run-event 写 principal `oc.db`；只有需跨 Card/时间/人审复用的正文，才按 owner 写 Work Unit 的 `outputs/<role>/` 或 `reports/<role>/`，并回传 `work://` refs。
-4. WorkItem 创建路径会物化 `context.sources` 中唯一 required `work-unit` ref；若显式修复，使用 `workitem/materialize/create-context.py` 并指向已激活 Storage，不得按 Card 号另开目录。
+4. WorkItem 创建路径会创建 `context.sources` 中唯一 required `work-unit` ref；若显式修复，使用 `workitem/workitem-ops/create_context.py` 并指向已激活 Storage，不得按 Card 号另开目录。
 
 ## 3. frontmatter 速查(读到就懂)
 

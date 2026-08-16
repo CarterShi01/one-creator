@@ -42,7 +42,7 @@ auto-company 那批提案已有出处(见「目标层/组合层治理」节的�
 - **S4 当前那个份额是估算,且它的自检是死的**:`cards-only` 分支下 `tokens={}`,
   使 `S3-attribution-poor`(专门喊"归属不可信"的告警)恒不触发 —— 即**归属最差的档位里,
   查归属的告警关着**。屏上 `basis_note` 会说明是卡动估算;别把那个百分比当 token 份额读。
-  引用:`project/project-ops/sensors.py:281-345` · `project/project-ops/thresholds.yaml`(0.7/0.3)。
+  引用:`project/governance/sensors.py:281-345` · `project/governance/thresholds.yaml`(0.7/0.3)。
 
 ---
 
@@ -314,7 +314,7 @@ root 派给 team-builder,带 source_role + digest"。解耦后 `workflow.py` 与
     最细标签是 role 不是 project);router `cli-proxy-api` 只能覆盖大脑 `think`,**看不见 CC 手**
     —— 手是 `claude -p` 带 OAuth 直连 Anthropic(`team/core/hands.yaml:129-133` 那道 COST GATE 即为此存在),
     而手才是大头。
-  - **消费端已建好在空转**:`project/project-ops/sensors.py` 的 `cost+cards` 分支完整存在,
+  - **消费端已建好在空转**:`project/governance/sensors.py` 的 `cost+cards` 分支完整存在,
     归属函数 `brain-mcp/domains/project/project_scope.py::slug_from_path()` 也成熟。
     喂进 `cost.by_project`,**`sensors.py` 一行不用改**就活。
   - **动工前先 spike 两个未知量**:装着的 CC 版本 metrics 里有没有 token 字段;
@@ -326,7 +326,7 @@ root 派给 team-builder,带 source_role + digest"。解耦后 `workflow.py` 与
     (construct 式,不列会静默丢)。
   ⚠️ 设计时一并考虑阶段 3 的另一个消费者(per-step / per-workflow),别建完 per-project 再返工 ·
   引用:[`docs/briefs/project-instance-attribution-spec-and-plan.md` §1.3](briefs/project-instance-attribution-spec-and-plan.md)。
-- **阈值未经真实数据校准**:`project/project-ops/thresholds.yaml` 的 7 个阈值是**拍的**
+- **阈值未经真实数据校准**:`project/governance/thresholds.yaml` 的 7 个阈值是**拍的**
   (idle 30/90 · mismatch 15/30 · blocked 14 · 归属 20%)。第一版必然要么太吵要么太哑。
   状态:待观察 · 归属:创始人 · 堵点:B5 已落地,现在缺的是**时间** —— 核心机连续跑 4-6 周 ·
   下一步:按实际噪声率调一次(**改 yaml 不改代码**)。

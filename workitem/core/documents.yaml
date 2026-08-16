@@ -3,19 +3,19 @@
 # required close/open documents, and the harvest destination closed set.
 documents:
   - id: spec
-    template: materialize/templates/single/spec.md
+    template: templates/single/spec.md
     path: context/spec.md
     required: true
   - id: plan
-    template: materialize/templates/single/plan.md
+    template: templates/single/plan.md
     path: context/plan.md
     required: true
   - id: report
-    template: materialize/templates/single/report.md
+    template: templates/single/report.md
     path: reports/report-{kind}.md
     report_kinds: [qa, review, handoff]
   - id: report
-    template: materialize/templates/single/acceptance.md
+    template: templates/single/acceptance.md
     path: context/acceptance.md
     report_kinds: [acceptance]
     required: true

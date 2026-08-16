@@ -447,13 +447,13 @@ components:
     area: records
     category: mechanism
     domain: knowledge-storage
-    declared_in: project/materialize/compile/apply.py
+    declared_in: distribution/apply/project_context.py
     critical: false
     # ADR 0069:声明是真相、物化是可弃副本。改了 project/core/<slug>.yaml 后各手已物化的
     # .oc/project.json 会**静默变陈** —— 没这道检查没人会发现。方向是【物化 ↔ 声明】,
     # 与 records-substrate-drift 的【声明 ↔ 现实】互补(后者查 substrate 推导缓存,仍成立)。
-    doctor: { check: "cmd:python3 project/materialize/compile/apply.py --drift" }
-    recovery: { how: "对漂移项目重跑 project/materialize/compile/apply.py <slug> --hand <hand> --workdir <dir>", data: none }
+    doctor: { check: "cmd:python3 distribution/apply/project_context.py --drift" }
+    recovery: { how: "对漂移项目重跑 distribution/apply/project_context.py <slug> --hand <hand> --workdir <dir>", data: none }
   - name: cockpit-data-endpoint
     layer: compose
     area: brain

@@ -198,7 +198,7 @@ Brain MCP 负责：
 `architecture/core/axes.yaml` 与 DomainSurfaceCatalog、语义卡、Canon frontmatter 一起编成系统图：
 
 ```bash
-python3 architecture/materialize/compile/model.py
+python3 architecture/views/gen_system_model.py
 python3 architecture/architecture-ops/validate_model.py
 ```
 

@@ -69,7 +69,7 @@ Project documents 与 Work Unit 是不同 Resource scheme，不能因都在 Git 
 
 ## 5. 编译与校验
 
-`project/materialize/compile/projector.py` 与 `apply.py` 生成/应用派生投影；生成器可在显式离线模式跳过
+`distribution/plan/project_context.py` 与 `apply.py` 生成/应用派生投影；生成器可在显式离线模式跳过
 外部 MCP registration，但不能伪造远端成功。`project/project-ops/` 验证 schema、closed set、生命周期和
 传感器 honesty。
 

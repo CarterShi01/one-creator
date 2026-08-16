@@ -26,9 +26,9 @@ import yaml
 HERE = os.path.dirname(os.path.abspath(__file__))
 ARCH = os.path.dirname(HERE)
 REPO = os.path.dirname(ARCH)
-sys.path.insert(0, os.path.join(ARCH, "materialize", "compile"))
+sys.path.insert(0, os.path.join(ARCH, "views"))
 
-import model as compiler  # noqa: E402
+import gen_system_model as compiler  # noqa: E402
 
 _ok = []
 

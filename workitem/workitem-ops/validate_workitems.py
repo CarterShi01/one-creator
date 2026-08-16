@@ -17,8 +17,9 @@ import yaml
 HERE = os.path.dirname(os.path.abspath(__file__))
 WORKITEM_DIR = os.path.dirname(HERE)
 REPO_DIR = os.path.dirname(WORKITEM_DIR)
-GENERATOR = os.path.join(WORKITEM_DIR, "materialize", "compile", "gen-contracts.py")
-CONTRACT = os.path.join(WORKITEM_DIR, ".gen", "workitem-contract.v1.json")
+GENERATOR = os.path.join(WORKITEM_DIR, "compile", "gen_contracts.py")
+CONTRACT = os.path.join(
+    WORKITEM_DIR, ".gen", "contracts", "workitem-contract.v1.json")
 if REPO_DIR not in sys.path:
     sys.path.insert(0, REPO_DIR)
 
@@ -51,7 +52,7 @@ def public_api(alias, *parts):
 def authorities():
     project_model = citizen_module("project.model")   # the read gate is the class
     goal_model = citizen_module("goal.model")      # the read gate is the class
-    team_api = public_api("wi_team_api", "team", "materialize", "api.py")
+    team_api = public_api("wi_team_api", "team", "api.py")
     infra_api = public_api("wi_infra_api", "infra", "api.py")
     return {
         "project_refs": project_model.Project.refs(),

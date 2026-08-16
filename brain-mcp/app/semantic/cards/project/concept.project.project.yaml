@@ -18,7 +18,7 @@ source_refs:
   - docs/design/project-declaration-layer.md
   - project/model.py
 deployment_evidence:
-  - project/project-ops/checkup.py
+  - project/governance/checkup.py
 relations:
   belongs_to: [concept.goal.area]
   serves: [concept.goal.goal]

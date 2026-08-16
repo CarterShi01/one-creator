@@ -24,22 +24,25 @@ def index():
     return [W.project_record(r) for r in P.list_all()]
 
 
-# Derived view from declarative layer: normalized once, read-only.
-_GEN = os.path.join(_repo.REPO, "project", ".gen", "projects.v1.json")
+# Domain-owned derived views: normalized once, read-only.
+_PROJECT_GEN = os.path.join(
+    _repo.REPO, "project", ".gen", "views", "projects.v1.json")
+_GOAL_GEN = os.path.join(
+    _repo.REPO, "goal", ".gen", "views", "goals.v1.json")
 
 
-def _gen():
-    if not os.path.isfile(_GEN):
+def _gen(path, command):
+    if not os.path.isfile(path):
         return None
-    with open(_GEN, encoding="utf-8") as f:
+    with open(path, encoding="utf-8") as f:
         return json.load(f)
 
 
 def areas():
     """Attention quota declarations. Missing key is error, not empty array."""
-    d = _gen()
+    d = _gen(_GOAL_GEN, "goal/views/gen_goals.py")
     if d is None:
-        raise RuntimeError(f"{_GEN} missing: run gen-projects-view.py first")
+        raise RuntimeError(f"{_GOAL_GEN} missing: run goal/views/gen_goals.py first")
     if "areas" not in d:
         raise RuntimeError("areas key missing from view: domain layer not yet live")
     return [W.area_record(a) for a in (d.get("areas") or [])]
@@ -47,9 +50,9 @@ def areas():
 
 def goals():
     """Goal declarations. Missing key is error (layer not live), not empty array (zero goals)."""
-    d = _gen()
+    d = _gen(_GOAL_GEN, "goal/views/gen_goals.py")
     if d is None:
-        raise RuntimeError(f"{_GEN} missing: run gen-projects-view.py first")
+        raise RuntimeError(f"{_GOAL_GEN} missing: run goal/views/gen_goals.py first")
     if "goals" not in d:
         raise RuntimeError("goals key missing from view: goal layer not yet live")
     return [W.goal_record(g) for g in (d.get("goals") or [])]
@@ -60,7 +63,7 @@ def project_attention():
 
     Reads declarative layer, distinct from registry (physical materialization).
     """
-    d = _gen() or {}
+    d = _gen(_PROJECT_GEN, "project/views/gen_projects.py") or {}
     return {p["slug"]: {"area": p.get("area") or None,
                         "goals": list(p.get("goals") or []),
                         "status": p.get("status") or "active"}
