@@ -1,8 +1,8 @@
 {
-  "_comment": "docs/design/ 的天花板。只降不升 —— 每完成一枝重写就把这里调低,CI 守住不回弹。目标终值 max_files 20 / max_lines 4000。 strict_per_file 在 P4 翻成 true。",
-  "max_files": 26,
-  "max_lines": 2950,
+  "_comment": "docs/design/ 的天花板。只降不升 —— 新增一篇必须合并或删除一篇。",
+  "max_files": 16,
+  "max_lines": 1648,
   "max_lines_canon": 400,
   "max_lines_attached": 250,
-  "strict_per_file": false
+  "strict_per_file": true
 }

@@ -13,12 +13,12 @@
 ## 结构化注册表 + per-source miner(ADR 0052/E9)
 本 README 的散文清单已结构化进 **`sources.yaml`**(过 `sources.schema.json`):每源 = `id/repository/ref/license/mined_for/status/miner_skill`,`id` 是 `provenance.derived_from` 的**外键靶子**(`validate_roster` 4e 校验)。
 - **每源配一个 per-source miner skill**(`team/core/skills/learn-from-<id>.md`)= **这个源的挖矿方法沉淀地**(搜索方法 + 融合方法 + 历次决策/坑)。骨架见 [`reference-miner-template.md`](reference-miner-template.md)。
-- **挖什么是异质的**(`mined_for` = 四面,ADR 0052 §入向学习):**resource**(资源公民 role/skill/mcp/cc-plugin→core,数据面·自助闭环)· **team-ops-method / materialize-method / eval-method**(方法论/物化抽象/真值预言机→治理/编译器/验证,代码面·只提案)。一源可多面(如 agency-agents=resource(role);yao-meta-skill=resource(skill)+team-ops-method)。**判据:webui 能完成=数据面(resource)· 只提案=机制面(三 `-method`)**。详见 [`docs/design/team-layout.md`](../../docs/design/team-layout.md) §2.2。
+- **挖什么是异质的**(`mined_for` = 四面,ADR 0052 §入向学习):**resource**(资源公民 role/skill/mcp/cc-plugin→core,数据面·自助闭环)· **team-ops-method / materialize-method / eval-method**(方法论/物化抽象/真值预言机→治理/编译器/验证,代码面·只提案)。一源可多面(如 agency-agents=resource(role);yao-meta-skill=resource(skill)+team-ops-method)。**判据:webui 能完成=数据面(resource)· 只提案=机制面(三 `-method`)**。详见 [`docs/design/1-citizens/team.md`](../../docs/design/1-citizens/team.md) §2.2。
 - 刷镜像:`./sync-source.sh <id>`(或 `--all`)→ 拉上游 + 回写 ref。
 - **来一个 team 项目就加一个 = 三步**:① `sources.yaml` 注册一行 ② `git submodule add` 镜像 ③ 照模板写 `learn-from-<id>.md`。
 
 ## 已登记源(真相在 `sources.yaml`;四面 · 只挖不跑)
-> 详细「挖什么/SKIP 什么/坑」全在 `sources.yaml` 的 `mined_for`+`note`;下表仅速览。四面定义见 [`docs/design/team-layout.md`](../../docs/design/team-layout.md) §2.2。
+> 详细「挖什么/SKIP 什么/坑」全在 `sources.yaml` 的 `mined_for`+`note`;下表仅速览。四面定义见 [`docs/design/1-citizens/team.md`](../../docs/design/1-citizens/team.md) §2.2。
 
 | id | 命中面 | status | 一句话 |
 |---|---|---|---|

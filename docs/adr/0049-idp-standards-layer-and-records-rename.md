@@ -5,7 +5,7 @@ status: accepted
 date: 2026-06-25
 decision: "把 OC 那批'声明一次→install→进每项目'的标准件(team/records/workflows)正式认作一个 IDP 标准层(与 runtime 脑分开);把中央模块 adr/ 正名 records/(它管四类记录,ADR 只一类);补 docs/product/ 产品根(PM 拥有,ADR 用 prd_ref 回指当'为什么'锚点);CI 收回到'只守形'(design_refs 回指降 warning,prd_ref 只校验存在);写作劳动落 skill(write-prd/write-design-doc)挂 2 个真相 owner(PM/architect),schema/CI 不进 skill;伞目录名锁定 standards/ 暂不建。"
 why: "ADR 与 CC 交流'悬在空中'的根因 = ① 模块名 adr/ 误导(实管四类记录,被当纯决策档喂 LLM 锚定);② 缺产品真相根 —— design/adr/research 求的都是'解',没东西钉住'题',架构 agent 每 session 凭空重发明'为什么'→ 飘移;③ CI 的语义双向硬门(design_refs↔adrs 回指)超出业界常规、必假阳性、劝退写文档。调研证实'一族 skill 共享中央安装标准底座'是业界最成熟模式(ESLint shareable config / Vale styles / Backstage golden path = paved road),OC 只在'agent 当安装器'是新增量。ADR 侧 OC 现有机制已是业界 skill 的超集(不替换,只松 CI);PRD 侧无旧机制可删,纯补缺,采 deanpeters prd-development 8 阶段为蓝本。"
-design_refs: ["idp-standards-layer"]
+design_refs: ["selfcheck"]
 deciders: [founder, architect]
 consulted: [pm]
 tags: [idp, records, paved-road, prd, product-root, ci-form-only, glue-only, governance, rename]
@@ -38,7 +38,7 @@ session: "2026-06-24/25 IDP 标准层设计 + records 正名 + product 根 + CI 
 
 ## 为什么 / 取舍
 
-- **业界对齐(非臆想)**:"一族 skill 共享中央安装的标准底座" = paved road / golden path,成熟二十年(ESLint shareable config、Vale styles、Backstage `catalog-info.yaml`+scaffolder)。OC 直接抄底座,只在"agent 当安装器"是新增量。详见 `docs/design/idp-standards-layer.md` §2/§9。
+- **业界对齐(非臆想)**:"一族 skill 共享中央安装的标准底座" = paved road / golden path,成熟二十年(ESLint shareable config、Vale styles、Backstage `catalog-info.yaml`+scaffolder)。OC 直接抄底座,只在"agent 当安装器"是新增量。详见 `docs/design/7-selfcheck/selfcheck.md` §2/§9。
 - **schema 不进 skill**:被一族 skill 共享 + CI 必须在项目 repo 的 GitHub Actions 跑(大脑侧 skill 装不下)。判别尺:只在 agent 会话内跑→可 bundle;要在 CI/pre-commit 独立跑或被多 skill 共享→独立 installed 模块。
 - **2 个真相 owner 不是 5 个文书角色**:文员/裁决/调研是"活动/程序"=skill,不是身份;按真相归属塌缩成 PM(产品)+ architect(解)。skill 攒到需要独立卡队列才升格子角色。
 - **删旧前体检(§9.3 对账)**:ADR 侧不删(OC 是业界 skill 超集),只松 CI——砍的是 OC 自造门,不丢任何业界普适 ADR 目标;PRD 侧纯补缺,采 deanpeters 蓝本。
@@ -47,5 +47,5 @@ session: "2026-06-24/25 IDP 标准层设计 + records 正名 + product 根 + CI 
 
 - **好**:决策有产品锚点(悬空根因被焊死);名实相符;CI 不再误报劝退;写作劳动可复用、可演进。
 - **代价**:一次正名 churn(已做,git 识别为 rename);多一类 product 记录要 PM 维护;`standards/` 伞目录推迟(N≥4 触发)。
-- **改了哪些设计章节**:新增 `docs/design/idp-standards-layer.md`(本决策的现状 integral;含 §7 实施计划 + §9 调研对账)。
+- **改了哪些设计章节**:新增 `docs/design/7-selfcheck/selfcheck.md`(本决策的现状 integral;含 §7 实施计划 + §9 调研对账)。
 - **落地**:Phase 1(正名 + CI 收形)+ Phase 2(product 根 + skill)代码已实现并测试通过(端到端 7/7、OC 自身 43/43 green、install 通、validate_roster PASS)。

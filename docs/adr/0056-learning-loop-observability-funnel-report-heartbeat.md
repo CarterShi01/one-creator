@@ -5,7 +5,7 @@ status: accepted
 date: 2026-07-02
 decision: "给学习环(reflux v2,ADR 0021)装表而非重建:①五个漏斗事件(learn_deposit/reflect_run/skill_candidate/skill_promoted/skill_activated)全部经 materialize 唯一公共门 api.usage.record 落 ADR 0053 中性账本,读端补 kind 过滤;②补齐 0053 层③ Hermes 格子 = 读原生 profiles/<role>/skills/.usage.json 的 delta 镜像 adapter(脑侧 skill 激活真值);③每周学习周报(漏斗+复利榜+curator 代谢+健康),notebook + lark_notify 投递;④独立心跳落宿主 crontab(刻意在 Hermes/OC 调度体系之外),日检备份 commit/pending 队列/reflect_run 三个年龄,超限飞书告警;⑤候选区日常保洁交原生 curator,promote 审批面标注原生 use_count 使用证据。北极星指标 = promote 的 skill 30 天内被激活的比例。"
 why: "OC 使命第一条'能力持续放大=复利积累'的引擎(学习环)是全系统唯一无度量的关键链路:deposit→候选→promote→被复用全程无账,候选 promote 后即删、历史不可恢复。2026-07-02 现场取证坐实风险:原生 cron 调度器 6-23 起停摆,39 条 deposit 积压 10 天无人察觉,连每 10 分钟的 hermes-home 备份 commit 都一并静默停——'没学到东西'与'学习环坏了'外观完全一样。同时 Hermes 原生'越用越聪明'的另一半(skill 用量边车 .usage.json、curator 生命周期治理)现成却从未被接,接上即闭合'promote 的 skill 有没有让你变强'这最后一环,几乎零新代码。"
-design_refs: ["learning-loop"]
+design_refs: ["learning"]
 deciders: [founder, architect]
 consulted: [dev]
 informed: [pm, qa, devops]
@@ -63,7 +63,7 @@ kanban: ""
   reflect 脚本向 hermes-home 的单源部署焊进部署入口(0055 后 = install-team.sh 的 bundle/部署原子刷新段;
   它日后若溶解进 `api.deploy()`,该步随之迁移);portal 使用证据落 views 现位置。
 - **运维前置(非本 ADR 内容,已另行处置)**:live 原生 cron 调度器停摆的排障与 39 条积压的一次性 reflect 清欠。
-- 改动的设计章节:`docs/design/learning-loop.md` §观测与度量(同 PR 更新);实施步骤见
+- 改动的设计章节:`docs/design/7-selfcheck/learning.md` §观测与度量(同 PR 更新);实施步骤见
   `docs/design/learning-loop-execution-plan.md`。
 
 ## Verification

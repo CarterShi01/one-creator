@@ -92,7 +92,7 @@ AgentProfileRelease + McpClientManifest + EntrypointSpec     ← 上游三份发
 
 ## 这一层不许读什么
 
-Distribution **不读** [Team](../glossary.md#team)、公民或 [Brain MCP](../glossary.md#brain-mcp)
+[Distribution](../glossary.md#distribution) **不读** [Team](../glossary.md#team)、公民或 [Brain MCP](../glossary.md#brain-mcp)
 的源码，也不部署任何内部服务，更不拥有 Runner 的源码。它只消费上游的发布物。
 
 反过来，上游也不许知道目标路径与插件形状（见 [`../2-interfaces/interfaces.md`](../2-interfaces/interfaces.md)）。

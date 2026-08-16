@@ -80,13 +80,13 @@ WorkItem 自己**不执行任何东西**。它只持业务事实；跑起来这�
 WorkItem（业务事实）
    │ 拆
    ▼
-Backlog.md（卡片与依赖图，住 Work Unit）    ← brain-mcp/domains/execution/backlog_backend.py:1
+[Backlog](../glossary.md#backlog)（卡片与依赖图，住 Work Unit）    ← brain-mcp/domains/execution/backlog_backend.py:1
    │ 排序与定序
    ▼
 oc.db（work_lease 租约表）                  ← brain-mcp/kernel/oc_store.py:103
    │ 领
    ▼
-Runner（不绑定具体手）                       ← runner/oc_runner/supervisor.py
+[Runner](../glossary.md#runner)（不绑定具体[手](../glossary.md#hand)）                       ← runner/oc_runner/supervisor.py
    │ 驱动
    ▼
 Hand（Claude Code / Codex / Hermes，可换）   ← runner/oc_runner/drivers/

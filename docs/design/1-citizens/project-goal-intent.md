@@ -36,7 +36,7 @@ last_reconciled: "2026-08-16"
 就能靠调配额让差值归零，整个诊断退化成噪声。**指标不能被被测者修改。**
 
 对象与操作：`goal/manager.py` 里三个对象（`area` / `goal` / `focus`）、五个操作。
-`review`（`goal/manager.py:279`）是唯一 `approval: none` 的——它只算不写。
+`review`（`goal/manager.py:279`）是唯一 [approval](../glossary.md#approval) 为 `none` 的——它只算不写。
 
 ## Project — 在哪条线上做
 
@@ -76,7 +76,7 @@ last_reconciled: "2026-08-16"
 它和 `ask-context`（`:159`）共用同一个纯推理核：给定当前的图，推出"还缺什么"。
 把提议和写入分开，是为了让 agent 可以放开了想，而写入仍然必须过人确认。
 
-`truth` 是 `adapter-external`——图本身由外部适配层持有，公民只负责协议与校验。
+[truth](../glossary.md#truth) 是 `adapter-external`——图本身由外部适配层持有，公民只负责协议与校验。
 
 ## 三者都没有完成态
 

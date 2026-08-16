@@ -7,7 +7,7 @@ deciders: [founder, architect]
 tags: [team, interaction-planes, brain-as-resource-manager, profile-alignment, consult, discuss, naming, glue-only]
 decision: "把'大脑 Hermes = 所有 L2 手的资源管理器(管 skill/mcp/plugin/profile 四类资源,手侧统一经 /team 命令消费)'确立为 team 交互的心智模型,并让每个 /team 面与一个大脑侧 profile 一一对齐:① chief-consultant 一身二职(只读咨询 + 议事 chair)拆成 team-consult(咨询面 /team <目标> 的大脑侧对齐,只读推荐 profile/架构/缺口)+ team-discuss(议事面 /team discuss 的 council chair);② /team cto 正名为 /team <profile>——能拆卡由 kanban-orchestrator 能力决定,cto 只是位置最高/默认的 orchestrator,非唯一;③ meta 治理 profile(agent-ops/oc-revolution)= 大脑独占,hand:none、不投影 L2 手侧,oc-revolution 补 hand:none(此前缺省落 claude-code 会被误投手侧)。team_discuss/oc-discuss.py/team.md 的默认 chair 从 chief-consultant 改指 team-discuss。"
 why: "ADR 0035 把交互理顺成三正交面后,'咨询'能力仍碎在三处(CC 内联 /team <目标> · brain consult() 引擎 · chief-consultant 的 .md prose),且 chief-consultant 名为 consultant、唯一硬接线却是议事 chair(team_discuss(chair=) 默认值)——名实不符、两侧(手 /team {consult,discuss} 与大脑 profile)不对齐。同时 /team cto 把'拆卡'这一面绑死在某个角色名上,与 ADR 0034'能力决定行为'(能拆卡=有 kanban-orchestrator 能力,非角色专属)相悖。再者 oc-revolution 作为治理 OC 自身的 meta profile 却缺 hand 标签→缺省落 claude-code→被投影成 CC subagent,违背'治理资源本身的活归大脑、手只经 /team 消费'的资源管理器模型。把这些一次对齐:一能力↔一 profile↔两侧入口,名字镜像 /team 子命令(team-consult/team-discuss),消除碎片与名实不符;面命名去角色化(/team <profile>);meta profile 收归大脑独占。全程只加不减:咨询/议事/拆卡/装备四面能力悉数保留,仅更清晰地归位 + 新增 team-discuss 专职 chair profile。"
-design_refs: ["team-roster"]
+design_refs: ["team"]
 superseded_by: null
 depends_on: ["0034", "0035"]
 related_to: ["0024", "0025", "0032", "0036"]

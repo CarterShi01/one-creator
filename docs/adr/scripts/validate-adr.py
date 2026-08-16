@@ -291,6 +291,11 @@ def main():
     # reverse: each design chapter's frontmatter matches the design-doc schema and
     # every id in its adrs is a real ADR, catching provenance typos. A design doc is
     # the integral (current state), an ADR the diff; one standard governs both.
+    # Gates flip from advisory to blocking once a project declares the tree.
+    # A project that has not adopted it still validates on the older rules, so the
+    # standard stays installable elsewhere.
+    _tree = bool(_load_branches(design_dir))
+    _gate = errors if _tree else warnings
     canon_holders = {}   # domain -> [(file, status)]  canon claims, checked for uniqueness after the loop
     canon_refs = []      # [(file, domain)]  canon_ref claims, checked for existence after the loop
     design_chapters = {}  # path -> frontmatter, for the tree/budget/glossary gates below
@@ -379,9 +384,9 @@ def main():
                         _dead.append(ap)
             if _dead:
                 uniq = sorted(set(_dead))[:6]
-                warnings.append(f"{p}: {len(set(_dead))} 个路径锚点指向不存在的文件(锚点搬家/失效?):"
+                _gate.append(f"{p}: {len(set(_dead))} 个路径锚点指向不存在的文件(锚点搬家/失效?):"
                                 f"{' · '.join(uniq)}{' …' if len(set(_dead)) > 6 else ''}"
-                                f"(现场核对后刷新;非阻塞,warn 起步)")
+                                f"(现场核对后刷新)")
             # G4 floor: a chapter that cannot hold three live anchors has no ground
             # truth under it — that is the delete signal, not a formatting nit.
             _live = {m.group(1).rstrip(".") for ln in dtext.splitlines()
@@ -389,7 +394,7 @@ def main():
                      if not any(ch in m.group(1) for ch in "<>{}*")
                      and os.path.exists(os.path.join(_repo, m.group(1).rstrip(".")))}
             if len(_live) < 3:
-                warnings.append(f"{p}: 只有 {len(_live)} 个活代码锚点(要求 ≥3 个仓根相对 path:line)"
+                _gate.append(f"{p}: 只有 {len(_live)} 个活代码锚点(要求 ≥3 个仓根相对 path:line)"
                                 f"——挂不住锚点的章节没有地面真相")
             # G9: only the end state. The same rule already governs code comments
             # (code-comment-convention.md); design was the one artifact exempt, and
@@ -409,7 +414,7 @@ def main():
                 if re.search(_pat, _body):
                     _hist.append(_label)
             if _hist:
-                warnings.append(f"{p}: 正文含{' · '.join(_hist)}——设计文档只写终态"
+                _gate.append(f"{p}: 正文含{' · '.join(_hist)}——设计文档只写终态"
                                 f"(决策史在 docs/adr/,变更史在 git blame;"
                                 f"同规则见 code-comment-convention.md)")
     # ── The design tree ────────────────────────────────────────────────────
@@ -438,7 +443,7 @@ def main():
             br = _bdir.get(top)
             c, cref = dfm2.get("canon"), dfm2.get("canon_ref")
             if br is None:
-                warnings.append(f"{p2}: 未归枝——章节必须住在七根枝干目录之一"
+                _gate.append(f"{p2}: 未归枝——章节必须住在七根枝干目录之一"
                                 f"({' · '.join(b['dir'] for b in _branches)});现状不由平铺文件描述")
                 continue
             by_branch.setdefault(br["id"], []).append((p2, dfm2))
@@ -496,7 +501,7 @@ def main():
             missing = [t for t, anchor in _terms.items()
                        if t in body2 and f"glossary.md#{anchor}" not in body2]
             if missing:
-                warnings.append(f"{f2}: 用了 {len(missing)} 个术语但没链到词表:"
+                _gate.append(f"{f2}: 用了 {len(missing)} 个术语但没链到词表:"
                                 f"{' · '.join(sorted(missing)[:6])}"
                                 f"{' …' if len(missing) > 6 else ''}"
                                 f"(不懂 OC 的人读到这里就断了;首次出现应链 glossary.md#<anchor>)")

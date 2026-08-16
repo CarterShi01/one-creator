@@ -108,25 +108,10 @@ last_reconciled: "2026-08-16"
 
 ### 7-selfcheck/ — 系统怎么知道自己没坏、谁来管它
 
-> 待建。
-
-### 未归枝(11 篇,待消化)
-
-> 这些章节还没有进入任何一根枝干。它们不是现状的一部分,只是尚未重写完。
-
 | 文件 | 摘要 |
 |---|---|
-| [`code-comment-convention.md`](code-comment-convention.md) | 代码注释只记终态,不记历史:ADR 号与日期戳不进源码(它们在 docs/adr/ 与 git blame 里已有家),约束改写成祈使句现在时,复述设计文档的压成一行指针,会漂移的事实改成断言。全仓统一英文,注释预算硬约束,增量由 CI 守。 |
-| [`idp-standards-layer.md`](idp-standards-layer.md) | IDP 标准层 + records 标准 — 装 vs 跑分层、记录六类+工作面、生命周期与 canon 仲裁、skill/契约/review 三分、分发模型 |
-| [`learning-lines.md`](learning-lines.md) | 学习这条线(大白话版):统一入口,多落点,一个能力资源中心 |
-| [`learning-loop.md`](learning-loop.md) | 学习回流 — reflux v2(记忆按项目共享 / skill 按职责私有)+ 学习漏斗观测(ADR 0056) |
-| [`team-core-protocol.md`](team-core-protocol.md) | Team Core Protocol — Business Role、经验资源与 Hand 适用性 |
-| [`team-layout.md`](team-layout.md) | Team 保留 Business Role、Skill、Resource、Binding 与 Hand；System Profile、command、hook、安装和分发均由上层模块所有。 |
-| [`team-meta-model.md`](team-meta-model.md) | Team 元模型 — Business Role、资源绑定与 Hand 适用范围 |
-| [`team-roster.md`](team-roster.md) | 团队 — team-as-code 与 Business Role×Hand 模型 |
-| [`team-suggestions.md`](team-suggestions.md) | team-builder 定期检查 roster/边界/装备/scope/执行，建议写 Storage team.operations，座舱只读浮现；机器不自动改 Team truth，定时 Workflow 经统一 Backlog graph writer 执行。 |
-| [`usage-telemetry.md`](usage-telemetry.md) | Role 使用是派卡交易,从 Execution 联邦读;资源使用是遥测,用中性事件信封落 Storage ledger.usage;两者只统一读面,不复制真相。 |
-| [`verification-plane.md`](verification-plane.md) | 系统怎么知道自己没坏:一条『声明契约↔现实漂移即编译失败』的主线贯穿五档——按 paths 触发的十道模块闸、把人手抄第二遍改成生成器 + --check、跟代码同目录的离线 selftest、e2e 的功能断言层/旅程层/全景层三层、以及发布侧的构造式白名单;默认档位不花钱 |
+| [`7-selfcheck/selfcheck.md`](7-selfcheck/selfcheck.md) | 一条主线贯穿五档验证：声明与现实一旦对不上就编译失败。生成物带漂移门、每个模块带离线红绿例、端到端分三层、文档标准与注释纪律同样由机器守。默认档位不花钱。 |
+| &nbsp;&nbsp;↳ [`7-selfcheck/learning.md`](7-selfcheck/learning.md) | 一次工作结束时学到的东西经同一个入口分流：项目记忆、项目资料或团队候选。用量是中性事件写进台账，只统一读面、不复制真相。两者都要求显式，不做自动沉淀。 |
 <!-- DOC-INDEX:END -->
 
 ## 命根子

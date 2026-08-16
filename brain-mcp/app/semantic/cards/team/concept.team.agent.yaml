@@ -17,7 +17,7 @@ audiences: [founder, partner]
 exposure: public
 source_refs:
   - docs/design/2-interfaces/interfaces.md
-  - docs/design/team-meta-model.md
+  - docs/design/1-citizens/team.md
 deployment_evidence:
   - team/core/roster.yaml
 relations:

@@ -9,7 +9,7 @@ Exits 0 when every path is semantically identical to its version at <git-ref>,
 1 otherwise (offending paths are printed). Python is checked by comparing
 docstring-stripped ASTs; TS/JS by comparing comment-stripped token streams.
 
-See docs/design/code-comment-convention.md §6.
+See docs/design/7-selfcheck/selfcheck.md §6.
 """
 import ast
 import subprocess

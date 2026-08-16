@@ -5,7 +5,7 @@ status: accepted
 date: 2026-06-16
 decision: "把'团队管理'本身做成一个特殊 profile —— `agent-ops`(L2 Agent,division meta,hand:none + terminal/file,在容器内跑),创始人 chat 即驱动全生命链路:搜内部(advisor)→搜外部→评估复用业界vs自写→写/取(as-code)→vet→安装/部署(install-team/project.sh/gen-team)→体检(checkup/score_native)→维护合并下线(STEWARDSHIP)。它串既有工具,不重写;能力封装在 `team/skills/team-ops-lifecycle.md`。"
 why: "team-ops 此前是散件:advisor 能推荐、STEWARDSHIP 是 playbook、checkup 能体检、install-team/project.sh 能部署 —— 但缺一个把它们缝成一条可对话驱动链的【入口】。按既定原则'profile = 第一公民 = 业界 L2 Agent',团队管理也该是一个 profile(你跟它聊就把队伍建好),而非散落的 CLI + 你脑子里记命令。chief-consultant 只做只读推荐,真正能写/装/部署/体检的'正主'(agent-ops)一直未建 —— 本 ADR 补上。"
-design_refs: ["team-roster"]
+design_refs: ["team"]
 deciders: [founder, architect]
 tags: [team-ops, agent-ops, profile, capability-lifecycle, glue-only, chat-driven]
 depends_on: ["0007", "0017", "0024"]

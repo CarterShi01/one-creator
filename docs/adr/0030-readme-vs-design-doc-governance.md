@@ -52,7 +52,7 @@ session: "2026-06-18 README↔design 去重叠 + 治理标准化"
   README 只留 identity + 用法 + 目录内容;架构真相一律下沉 design、此处引用。design 章节**不写** how-to(那是 README 的活)。
 - **校验(teeth,declaration→instance)**:`validate-adr.py` 扫 repo 内 README(排除 vendor/.gen/reference),**带 `<!-- design-ref: <stem> -->` 标记者,其指向的 `docs/design/<stem>.md` 必须存在**,否则红。**opt-in**(不强制每个 README 都有标记)——主要挡"设计章节改名/删除致 README 指针悬空"。这是 README 侧的 `design_refs↔adrs` 不变量同款。
 - **install**:`install-records.sh` 已带 validator;约定写进 `adr/README.md` + `docs/design/README.md`。
-- **首例**:`team/README.md` 的"概念对齐"整段(三层 + 逐框架表 + hand 第四维 + 复用红利)收进 `docs/design/team-roster.md §三层概念`,README 改一行指针 + 标记。
+- **首例**:`team/README.md` 的"概念对齐"整段(三层 + 逐框架表 + hand 第四维 + 复用红利)收进 `docs/design/1-citizens/team.md §三层概念`,README 改一行指针 + 标记。
 
 ## 影响
 

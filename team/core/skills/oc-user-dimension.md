@@ -60,4 +60,4 @@ Hermes 在这里有且只有两个身份：与 CC/Codex 平级的 Hand，以及�
 - profile 是运行配置隔离，不是文件系统安全沙箱；真正隔离靠最小挂载、sandbox、principal-scoped handle 与领域 visibility。
 - Hermes Provider Home 的私有 memory/session 不得冒充 OC Memory/Session authority。
 
-Canonical 设计见 `docs/design/5-storage/storage.md`、`docs/design/2-interfaces/boundaries.md`、`docs/design/team-meta-model.md`；实施史见 `docs/briefs/user-dimension-implementation-plan.md`。
+Canonical 设计见 `docs/design/5-storage/storage.md`、`docs/design/2-interfaces/boundaries.md`、`docs/design/1-citizens/team.md`；实施史见 `docs/briefs/user-dimension-implementation-plan.md`。

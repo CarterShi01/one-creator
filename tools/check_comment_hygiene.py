@@ -7,7 +7,7 @@ Usage:
 Only *added* lines are inspected, so the existing backlog never blocks a PR
 while new drift always does. Escape hatch: append `noqa: comment-hygiene`.
 
-See docs/design/code-comment-convention.md §5.
+See docs/design/7-selfcheck/selfcheck.md §5.
 """
 import re
 import subprocess
@@ -58,7 +58,7 @@ def main(argv):
     if problems:
         print(f"\n{len(problems)} violation(s). Comments record the end state "
               f"only — ADR rationale lives in docs/adr/, history in git blame.\n"
-              f"See docs/design/code-comment-convention.md")
+              f"See docs/design/7-selfcheck/selfcheck.md")
         return 1
     print("comment hygiene: clean")
     return 0

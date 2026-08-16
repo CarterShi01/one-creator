@@ -33,22 +33,22 @@ last_reconciled: "2026-08-16"
 
 | 公民 | 它拥有的事实 | [truth](../glossary.md#truth) 介质 | 操作数 | 读面数 |
 |---|---|---|---|---|
-| `workitem` | 一次完整业务改变：目标、验收、台账 | `sqlite-store` | 8 | 5 |
-| `project` | 一条持续工作线及其成员边界 | `sqlite-store` | 6 | 5 |
-| `goal` | 有终点的业务目标与永续领域 | `sqlite-store` | 5 | 7 |
-| `project-intent` | 项目内部的规范图（节点 + 带类型的连边） | `adapter-external` | 12 | 2 |
+| [`workitem`](../glossary.md#workitem) | 一次完整业务改变：目标、验收、台账 | `sqlite-store` | 8 | 5 |
+| [`project`](../glossary.md#project) | 一条持续工作线及其成员边界 | `sqlite-store` | 6 | 5 |
+| [`goal`](../glossary.md#goal) | 有终点的业务目标与永续领域 | `sqlite-store` | 5 | 7 |
+| [`project-intent`](../glossary.md#project-intent) | 项目内部的规范图（节点 + 带类型的连边） | `adapter-external` | 12 | 2 |
 | `team` | 角色与它们的装备 | `declaration-yaml` | 2 | 5 |
-| `memory` | 项目记忆、全局记忆与单期正文 | `file-tree` | 5 | 2 |
+| `memory` | 项目记忆、全局记忆与单期正文（[Work Unit](../glossary.md#work-unit)） | `file-tree` | 5 | 2 |
 | `notebook` | 个人知识库正文 | `external-system` | 1 | 1 |
-| `desk` | principal 私有的文件树 | `file-tree` | 5 | 1 |
+| `desk` | [principal](../glossary.md#principal) 私有的文件树 | `file-tree` | 5 | 1 |
 | `infra` | 机器、组件、期望与规程的声明 | `declaration-yaml` | 1 | 0 |
 
 `infra` 的形态与其余八个差别较大（只读、图结构、零写口），单独成枝：见
 [`../6-infra/infra.md`](../6-infra/infra.md)。
 
-**不是公民的：** `brain-mcp` 与 `agent-profile` 是公民的两个投影（[`../2-interfaces/`](../2-interfaces/)），
-`cockpit` 与 `runner` 是触达面（[`../3-surfaces/`](../3-surfaces/)），
-`storage` 只管字节住哪、不懂业务（[`../5-storage/`](../5-storage/)）。
+**不是公民的：** [Brain MCP](../glossary.md#brain-mcp)（`brain-mcp`）与 [Agent Profile](../glossary.md#agent-profile)（`agent-profile`）是公民的两个投影（[`../2-interfaces/`](../2-interfaces/)），
+[Cockpit](../glossary.md#cockpit)（`cockpit`）与 [Runner](../glossary.md#runner)（`runner`）是触达面（[`../3-surfaces/`](../3-surfaces/)），
+[Storage](../glossary.md#storage)（`storage`）只管字节住哪、不懂业务（[`../5-storage/`](../5-storage/)）。
 它们都不拥有业务事实，所以都不发布 DomainSurface。
 
 ## 一个公民怎么声明自己
@@ -132,7 +132,7 @@ input/result schema、[approval](../glossary.md#approval)）、**resources**（�
 ## 公民之间怎么串起来
 
 ```
-Goal          为什么要做          有终点
+[Goal](../glossary.md#goal)  为什么要做          有终点
  └─ Project   在哪条线上做        持续，划定成员与可见性
      ├─ Project Intent  这条线内部什么该是什么样    规范图，不新增层级
      └─ WorkItem        一次完整的业务改变          有验收，做完即闭

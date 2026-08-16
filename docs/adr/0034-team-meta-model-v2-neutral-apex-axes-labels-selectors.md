@@ -5,7 +5,7 @@ status: accepted
 date: 2026-06-20
 decision: "把 team/ 重构成平台中立顶点:profile 是节点,资源(skill/mcp/plugin/toolset)经 selector 绑定+编译期压平挂到节点;只保留 hand+project 两根硬轴(改它资源解析变),其余维度(division/tier/autonomy)降为扁平标签;role 能力面用 A2A-native 描述符单源,编译期渲染成 Hermes description 字符串 + A2A Agent Card;Hermes 降为与 cc/codex 平级的一个物化 adapter;删 spawn;persona env-var 换成 role 的能力清单端点。"
 why: "v0.1.0 team 尚未真用,趁早奔最佳终态:把散落的维度/特例(division_plugins/defaults.plugins/per-role + spawn + 按实例绑 persona)收敛成一套借自 OS/分布式的通用机制(namespace 判据 + K8s 标签/selector/RBAC + OverlayFS 继承 + capability 委派),既补行业空白(组级共享+覆盖),又对齐唯一事实标准(A2A Agent Card),保持可移植不锁死、可扩展兼容未来框架。"
-design_refs: ["team-meta-model", "team-roster", "distribution", "interfaces"]
+design_refs: ["team", "distribution", "interfaces"]
 superseded_by: null
 related_to: ["0007", "0011", "0013", "0016", "0019", "0021", "0024", "0029"]
 ---
@@ -41,7 +41,7 @@ OS / 分布式系统几十年前就解过这道"多租户分层资源 scope"题�
 - **好**:一套通用机制替掉一堆特例+死字段;加资源/加手/加维度都局部化;补"组级共享+覆盖"行业空白;对齐 A2A;team/ 不再锁死 Hermes。
 - **坏/代价**:一次大重构,几乎触及每个自研一级目录(team/ · brain-mcp/ · workflows/ · docs/ · e2e/ · .github/);greenfield 重写 roster,无向后兼容。
 - **缓释**:执行清单以《保功能契约表》为第一节(10 个真功能逐条钉新家+验证它的 test);每阶段 selftest + e2e 保功能;运行时 100% 原生不动。
-- **改了哪些设计章节(=`design_refs`)**:新增 `docs/design/team-meta-model.md`;accept 时同步更新 `team-roster.md` / `platform-projection.md` / `control-plane.md`(CI 守回指)。
+- **改了哪些设计章节(=`design_refs`)**:新增 `docs/design/1-citizens/team.md`;accept 时同步更新 `team-roster.md` / `platform-projection.md` / `control-plane.md`(CI 守回指)。
 - **后续**:详尽分阶段执行见 `docs/design/team-refactor-v2-execution-plan.md`。
 
 > 注:这是**决策档案**,不是现状参考。系统**现在**怎么样看 `docs/design/`;本文过期会被加历史 banner。

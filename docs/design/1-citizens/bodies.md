@@ -20,7 +20,7 @@ typed 对象模型是徒劳的——问"它有哪些字段"这个问题本身就
 
 ## 为什么用 `domain.yaml` 而不是 typed Manager
 
-其余六个公民在 `manager.py` 里用装饰器声明操作（见 [`citizens.md`](citizens.md)）。
+其余六个公民在 `manager.py` 里用 [Manager](../glossary.md#manager) 的装饰器声明操作（见 [`citizens.md`](citizens.md)）。
 这三个改为在 `<公民>/domain.yaml` 里直接声明，因为装饰器的价值来自**它绑定的对象模型**
 （改哪些字段、什么不变量、要不要 CAS），而这里没有对象模型可绑。
 
@@ -37,7 +37,7 @@ typed 对象模型是徒劳的——问"它有哪些字段"这个问题本身就
 
 | 写口 | 干什么 | approval |
 |---|---|---|
-| `memory_unit_open` | 开一个 [Work Unit](../glossary.md#work-unit) 目录 | WorkItem 作用域 |
+| `memory_unit_open` | 开一个 [Work Unit](../glossary.md#work-unit) 目录 | [WorkItem](../glossary.md#workitem) 作用域 |
 | `memory_doc_write` | 写这一期的文档 | WorkItem 作用域 |
 | `learn_deposit` | 把这次学到的东西沉淀进项目记忆 | WorkItem 作用域 |
 | `memory_write` | 往项目记忆或全局记忆追加一条 | **人确认** |
