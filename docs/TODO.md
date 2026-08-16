@@ -4,7 +4,7 @@
 > 规矩:一项一行块,写清 **状态 · 归属 · 堵点 · 下一步 · 引用**;做完就删(不留已完成噪音,历史在 git)。
 > 详情各归其位(ADR / runbook / design),这里只放指针 + 当前卡在哪。**不写真 IP/凭证**(见 [[dont-commit-ips-acl-to-git]])。
 
-最近更新:2026-08-14
+最近更新:2026-08-16
 
 ---
 
@@ -43,6 +43,24 @@ auto-company 那批提案已有出处(见「目标层/组合层治理」节的�
   使 `S3-attribution-poor`(专门喊"归属不可信"的告警)恒不触发 —— 即**归属最差的档位里,
   查归属的告警关着**。屏上 `basis_note` 会说明是卡动估算;别把那个百分比当 token 份额读。
   引用:`project/project-ops/sensors.py:281-345` · `project/project-ops/thresholds.yaml`(0.7/0.3)。
+
+---
+
+## `oc-release`：Agent 接口统一 release orchestrator
+
+- **状态**:⛔ 等前置，不开工 · **归属**:distribution / release engineering ·
+  **前置**:[一级公民目录职责收敛与 materialize 退役实施计划](briefs/domain-layout-compile-views-governance-refactor-plan.md)
+  完成全部验收，现役 `materialize/` 代码与目录退出，compile/views/governance/Distribution 的生产者路径稳定。
+- **优化方向**:提供一个仓库级 `oc-release` 入口，按制品摘要执行
+  DomainSurface →（Brain Manifest ∥ Agent Profile Release）→ Distribution 全目标 package/gate → 原子 publish；
+  它只编排已有 compiler，不成为第五个 authority，不新增编译层，也不让 `oc sync` 或普通业务 CRUD 隐式构建。
+- **为什么现在不做**:materialize 退役正在改变编译器和 target adapter 的 owner/path；现在接总编排会把迁移过渡态
+  固化成公共 API，并在目录收敛后立即返工。
+- **重新启动条件 / 下一步**:上述实施计划的旧路径零命中、全域 gate、三端真实安装和文档验收全部通过后，重新
+  调研 `oc-release` 的 CLI 契约、digest 增量图、CI/manual trigger、staging + atomic publish、Hermes reconcile
+  与 CC/Codex `oc sync` 通知策略；届时另立实施计划，不直接照本条施工。
+- **引用**:[Agent 接口终态关系与 Release 生命周期](design/agent-interface-release-lifecycle.md) ·
+  [Agent 接口编译架构](design/agent-interface-compilation.md)
 
 ---
 

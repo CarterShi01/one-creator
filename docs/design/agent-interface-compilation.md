@@ -1287,6 +1287,9 @@ Brain 不读取 `dev` Profile 决定注册什么；Agent Profile 也不读取 Br
 
 ## 11. 编译、发布与运行状态机
 
+本节固定协议级状态机；从 source change 到各 Hand 收敛的完整触发矩阵、同源摘要与原子发布边界见
+[`agent-interface-release-lifecycle.md`](agent-interface-release-lifecycle.md)。
+
 ### 11.1 Build graph
 
 ```text
