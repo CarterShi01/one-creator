@@ -1,6 +1,6 @@
 # brain-mcp 重构 —— 执行计划
 
-> 机制 [`docs/design/brain-mcp-architecture.md`](../design/brain-mcp-architecture.md)
+> 机制 [`docs/design/2-interfaces/interfaces.md`](../design/brain-mcp-architecture.md)
 > 前置 [`storage-plane.md`](../design/storage-plane.md) · [`memory-plane.md`](../design/memory-plane.md)
 >
 > **本文写给执行者(可能是能力较弱的 agent)。** 每一步都是可直接粘贴的命令 +
@@ -422,7 +422,7 @@ git add -A && git commit -m "refactor(brain-mcp): W3 —— 删空目录 + 引�
 文件内容:
 
 ```python
-"""brain-mcp · 四条结构不变量(docs/design/brain-mcp-architecture.md §8)。
+"""brain-mcp · 四条结构不变量(docs/design/2-interfaces/interfaces.md §8)。
 
 ★ 用 KNOWN_VIOLATIONS 让它先绿:这四条现在一定有违规(W5/W6 才修)。
   已知的列出来 = 债务可枚举;**新增的当场红**。
@@ -712,9 +712,9 @@ git add -A && git commit -m "refactor(brain-mcp): W6 —— kernel 端口注入,
 
 | 文档 | 动作 |
 |---|---|
-| `docs/design/brain-mcp-architecture.md` | `status: draft` → `current`;刷 `last_reconciled` |
+| `docs/design/2-interfaces/interfaces.md` | `status: draft` → `current`;刷 `last_reconciled` |
 | `docs/design/brain-mcp-layout.md` | **删除**(它讲的是改造前的八桶;历史在 git) |
-| `docs/design/control-plane.md` | 路径引用更新 |
+| `docs/design/2-interfaces/interfaces.md` | 路径引用更新 |
 | `docs/design/5-storage/storage.md` · `memory-plane.md` | 路径引用更新 |
 | `brain-mcp/README.md` | 目录说明重写 |
 | 新 ADR | 记这次结构决策 |

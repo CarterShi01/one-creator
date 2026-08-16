@@ -116,7 +116,7 @@ Panel 拿到这份名单后只负责把 `approval_prepare` 返回的三元组**�
 
 `contract/scoping.ts` 用同样的手法钉住另一件事:**快照每个字段归谁**。规则表以
 `Record<keyof CockpitSnapshot, …>` 声明,**加字段而不定规则就编译不过** ——
-逼加字段的人当场回答"这东西算谁的"。详见 [`tenancy.md`](tenancy.md)。
+逼加字段的人当场回答"这东西算谁的"。详见 [`tenancy.md`](2-interfaces/boundaries.md)。
 
 ## 6. 出仓:人写一处,机器单向投影
 
@@ -160,7 +160,7 @@ one-creator/cockpit/  ──subtree split──▶  公网 oc-cockpit 仓  ─�
 | L0 工具 / L1 行动 / L2 会话三层模型 | [`docs/briefs/action-plane-draft-design.md`](../briefs/action-plane-draft-design.md) |
 | 中继事件词汇、断线续传、审批卡 | [`agent-relay.md`](agent-relay.md) |
 | bot 分流规则与写权限边界 | [`cockpit-bot.md`](cockpit-bot.md) |
-| 上游那三个面各是什么 | [`brain-mcp-architecture.md`](brain-mcp-architecture.md) · [`control-plane.md`](control-plane.md) |
+| 上游那三个面各是什么 | [`brain-mcp-architecture.md`](2-interfaces/interfaces.md) · [`control-plane.md`](2-interfaces/interfaces.md) |
 | 语义卡怎么编译、运输副本怎么验 | [`semantic-handbook.md`](semantic-handbook.md) |
 
 ---

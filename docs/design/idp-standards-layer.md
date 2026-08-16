@@ -16,8 +16,8 @@ last_reconciled: "2026-08-14"
 > | | 管什么 |
 > |---|---|
 > | **本章**(canon `doc-standard`) | **标准件怎么分发进项目**:装 vs 跑 · paved-road · Project documents installer · 分发模型 |
-> | [`context-layers.md`](context-layers.md)(canon `context-layers`) | **六文种作为上下文怎么活**:怎么积累、精简、上浮、frontmatter 契约、索引 |
-> | [`disclosure-plane.md`](disclosure-plane.md) | 它**怎么到 LLM 手里**(`exposure`) |
+> | [`context-layers.md`](2-interfaces/context.md)(canon `context-layers`) | **六文种作为上下文怎么活**:怎么积累、精简、上浮、frontmatter 契约、索引 |
+> | [`disclosure-plane.md`](2-interfaces/interfaces.md) | 它**怎么到 LLM 手里**(`exposure`) |
 >
 > **0080 原来的分法是「文种规则归本章 / 承载归 context」,ADR 0101 改了这一半**:
 > 六文种是**标准的上下文工程** —— 工作过程中产生、持续累积、被喂进每一次推理,
@@ -83,7 +83,7 @@ one-creator(AI 操作系统)
 > (`core/` 声明与 schema · `materialize/` 模板与分发 · `context-ops/` validator · `reference/` miner)。
 > **名字没变、规则零改动**,变的是海拔:records 成为 **Context 平面的一个承载**
 > (另有 memory/runlog/artifact/semantic 与它平级)。横切面定位与承载注册表见
-> [`context-plane.md`](context-plane.md);项目内 runtime 目录 `docs/adr/` **两次正名都不改名**。
+> [`context-plane.md`](2-interfaces/context.md);项目内 runtime 目录 `docs/adr/` **两次正名都不改名**。
 
 四类记录(同一套 schema+validator+CI 守同一条铁律 = **现状只有一个真相源**):
 
@@ -354,7 +354,7 @@ Task/时间/人审仍需成立的正文。
 WorkItem ref 幂等物化目录。`tasks.md`/`write-tasks` 已退役，任务切片编译进 Backlog Card brief，DAG 只落
 `task_links`。owner↔roster-bind 一致性检查在 team 侧 `validate_roster`。
 
-> 🧭 **文种的持久度归属见 [`context-plane.md`](context-plane.md) §2.4**(卡内 / 单期 / 长期,
+> 🧭 **文种的持久度归属见 [`context-plane.md`](2-interfaces/context.md) §2.4**(卡内 / 单期 / 长期,
 > 每档分 archive 与 curated)。本章只管 records **内部**规则(§3/§10/§11),不拥有持久度轴 ——
 > 两个 canon 的分工不因这次合并而模糊(§7 边界不变)。
 

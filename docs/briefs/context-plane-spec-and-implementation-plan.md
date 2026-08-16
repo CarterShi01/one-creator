@@ -4,7 +4,7 @@
 > 剩下的只有 **oc-cockpit 侧消费**,见 §6 末尾的交接清单 —— **另起单子**。
 >
 > **给谁**:逐阶段实施的 architect/dev。本文负责「怎么落」;架构与不变量的权威是
-> [`docs/design/context-plane.md`](../design/context-plane.md),决策增量是
+> [`docs/design/2-interfaces/context.md`](../design/context-plane.md),决策增量是
 > [ADR 0080](../adr/0080-context-plane-first-class-carriers-registry.md)。冲突时 canonical 优先。
 >
 > **范围**:本轮只动 `one-creator`。`oc-cockpit` 侧(C6)在 `.gen` 契约稳定后另起单子。
@@ -253,7 +253,7 @@ git diff --exit-code -- docs/adr/README.md docs/design/README.md   # 索引已�
 **门**:`validate.py` 30 卡 · `build.py --check` 绿 · `inventory.py --check` 绿 ·
 `selftest_handbook.py` 30 卡 · `validate_carriers.py --selftest` 21 例 · `gen-contracts.py --check` 绿。
 
-> 💡 顺手修了 C1/C2 遗留:新增 `docs/design/context-plane.md` 使 `inventory.json` 漂了(它枚举
+> 💡 顺手修了 C1/C2 遗留:新增 `docs/design/2-interfaces/context.md` 使 `inventory.json` 漂了(它枚举
 > `docs/design/` 章节),本轮重生并提交。**改设计章节要记得刷 inventory** —— 它不在 adr-validate 的门里。
 
 ### 交接清单 → oc-cockpit(另起单子)
@@ -268,7 +268,7 @@ git diff --exit-code -- docs/adr/README.md docs/design/README.md   # 索引已�
 
 ## 7. 进度(就地勾)
 
-- [x] **C0** 冻结结论 + ADR 0080 + `docs/design/context-plane.md`
+- [x] **C0** 冻结结论 + ADR 0080 + `docs/design/2-interfaces/context.md`
 - [x] **C1** `context/` 骨架 + `carriers.yaml` + `api.py` + validator
 - [x] **C2** 中央源迁移(gitlink 搬家 + 路径修复 + `idp-standards/` 退役)
 - [x] **C3** 分发与 oc-init 双名过渡(并入 C2)

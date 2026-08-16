@@ -397,6 +397,11 @@ def main():
             # notes, until a chapter had to warn readers that parts of its own body
             # describe dead machinery.
             _body = dtext[dtext.index("---", 3) + 3:] if dtext.startswith("---") else dtext
+            # Identifiers are not narration: a store id like `recovery.legacy-provider`
+            # or a path under a directory named `legacy/` is the end state, so code
+            # spans and fenced blocks are stripped before the scan.
+            _body = re.sub(r"```.*?```", "", _body, flags=re.S)
+            _body = re.sub(r"`[^`\n]*`", "", _body)
             _hist = []
             for _pat, _label in ((r"ADR[ \-]?\d{4}|\bADR-\d+", "ADR 编号"),
                                  (r"\b20\d{2}-\d{2}-\d{2}\b", "日期戳"),

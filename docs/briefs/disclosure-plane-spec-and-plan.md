@@ -1,6 +1,6 @@
 # 暴露面 —— 执行计划
 
-> 机制 [`docs/design/disclosure-plane.md`](../design/disclosure-plane.md)
+> 机制 [`docs/design/2-interfaces/interfaces.md`](../design/disclosure-plane.md)
 > 前置 [`hand-oc-contact-surface.md`](../design/hand-oc-contact-surface.md) · [`brain-mcp-architecture.md`](../design/brain-mcp-architecture.md) · [`control-plane.md`](../design/control-plane.md)
 >
 > **本文写给执行者(可能是能力较弱的 agent)。** 每一步都是可直接粘贴的命令 +
@@ -330,7 +330,7 @@ team:// board:// notebook:// 三个 scheme 按域新增(与既有 memory:// work
 recall_board 的 view 拆分顺带结清了 hand-oc-contact-surface §4a 标为
 「待单独设计」的粒度问题 —— 手面走 URI、座舱面走 tool,两者语法上天然分开。
 
-设计 docs/design/disclosure-plane.md · 计划 docs/briefs/disclosure-plane-spec-and-plan.md"
+设计 docs/design/2-interfaces/interfaces.md · 计划 docs/briefs/disclosure-plane-spec-and-plan.md"
 ```
 
 **不要 push 到 master。** 推工作分支,由 dev 侧合。

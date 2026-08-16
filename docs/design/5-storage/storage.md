@@ -21,7 +21,7 @@ last_reconciled: "2026-08-16"
 典型的坏法是：某个模块顺手在自己旁边建了个目录存东西，备份脚本不知道它，换台机器就没了；
 或者反过来，一份早就没用的旧数据还在被当成真相读。
 
-这一枝的做法是：**所有物理位置集中声明在一份地址簿里**，每一条都必须说清楚四件事——
+[Storage](../glossary.md#storage) 这一枝的做法是：**所有物理位置集中声明在一份地址簿里**，每一条都必须说清楚四件事——
 它住哪、什么介质、是权威还是副本、坏了怎么恢复。没登记的位置不许存东西。
 
 ## 一份地址簿
@@ -30,7 +30,7 @@ last_reconciled: "2026-08-16"
 指定的根下（`storage/api.py:24`），根必须是绝对路径。
 
 代码只能通过 `storage/api.py` 拿路径——`location()`（`storage/api.py:208`）按逻辑 id
-（如 `work.unit`）解析出实际位置，中间会代入 `{principal}` `{project}` `{unit}` 这些占位。
+（如 `work.unit`，也就是一个 [Work Unit](../glossary.md#work-unit) 的目录）解析出实际位置，中间会代入 `{principal}` `{project}` `{unit}` 这些占位。
 **不许自己拼路径**，`storage/storage-ops/check_path_boundary.py:90` 会扫出越界的写。
 
 六个物理根，按"变化速度和恢复方式"分：
@@ -47,7 +47,7 @@ last_reconciled: "2026-08-16"
 
 ## 四种托管角色
 
-每条登记项带一个 `custody.role`。**这是整份地址簿里最重要的一个字段**，因为它决定了
+每条登记项带一个 `custody.role`，与公民自己声明的 [truth](../glossary.md#truth) 是两回事——前者说保管方式，后者说介质与归属。**这是整份地址簿里最重要的一个字段**，因为它决定了
 这份数据能不能被正常读：
 
 | 角色 | 条数 | 含义 | 正常运行时可读 |
@@ -106,8 +106,8 @@ last_reconciled: "2026-08-16"
 
 ## Storage 明确不管什么
 
-- **不懂业务语义**。它知道 `work.unit` 这个位在哪、怎么备份，不知道 Work Unit 里
-  装的是什么、什么时候该写。业务归 [`../1-citizens/`](../1-citizens/)。
+- **不懂业务语义**。它知道 `work.unit` 这个位在哪、怎么备份，不知道一个 [WorkItem](../glossary.md#workitem) 的
+  这一期里装的是什么、什么时候该写。业务归 [`../1-citizens/`](../1-citizens/)。
 - **不做上下文编译**。
 - **不决定谁能读**。授权在 [`../2-interfaces/`](../2-interfaces/)；Storage 只提供位置。
 

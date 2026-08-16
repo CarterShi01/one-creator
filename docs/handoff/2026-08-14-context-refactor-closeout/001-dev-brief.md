@@ -310,18 +310,18 @@ Resource read、ContextPack 编译、WorkItem close/harvest 均须有正反例�
 按实际终态更新下列 current design，并刷新 `last_reconciled` 与代码锚点：
 
 ```text
-docs/design/context-interface.md
-docs/design/context-plane.md
-docs/design/context-layers.md
+docs/design/2-interfaces/context.md
+docs/design/2-interfaces/context.md
+docs/design/2-interfaces/context.md
 docs/design/1-citizens/citizens.md
 docs/design/1-citizens/citizens.md
 docs/design/5-storage/storage.md
 docs/design/5-storage/storage.md
-docs/design/tenancy.md
+docs/design/2-interfaces/boundaries.md
 docs/design/1-citizens/project-goal-intent.md
 docs/design/1-citizens/workitem.md
-docs/design/disclosure-plane.md
-docs/design/control-plane.md
+docs/design/2-interfaces/interfaces.md
+docs/design/2-interfaces/interfaces.md
 ```
 
 `context-interface.md` 从 draft 升为 current/接替旧 Context Canon；历史 research/brief/ADR 不重写。

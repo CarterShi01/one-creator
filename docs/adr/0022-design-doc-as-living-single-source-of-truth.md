@@ -45,7 +45,7 @@ kanban: ""
 
 选 **A**。落地(Phase 0):
 
-1. **`docs/design/` = 当前状态单一真相源**(章节化)。种子 = `docs/design/system-model.md`(由系统核对文档正名迁入);索引 + 机制说明 = `docs/design/README.md`。**人工精选维护,ADR 喂它不生成它。**
+1. **`docs/design/` = 当前状态单一真相源**(章节化)。种子 = `docs/design/2-interfaces/interfaces.md`(由系统核对文档正名迁入);索引 + 机制说明 = `docs/design/README.md`。**人工精选维护,ADR 喂它不生成它。**
 2. **双向 provenance 链路**:ADR frontmatter 加 `design_refs: [<章节 stem>]`(本决策改了哪些章节);设计章节 frontmatter 加 `adrs: [<id>]`(本章由哪些 ADR 塑造)。
 3. **一条 CI 不变量**(`validate-adr.py`,复用 supersede 链同款双向不变式):
    - 正向:每篇 **`accepted`** ADR 的 `design_refs` 章节**必存在**且其 `adrs` **回指本 ADR** → accept 却没更文档 = **红**。
@@ -64,6 +64,6 @@ kanban: ""
 
 ## Links
 
-- 设计文档体系:`docs/design/README.md` · 种子章节:`docs/design/system-model.md`
+- 设计文档体系:`docs/design/README.md` · 种子章节:`docs/design/2-interfaces/interfaces.md`
 - 机制代码:`idp-standards/records/schema/adr.schema.json`(+`docs/adr/` 运行态)· `idp-standards/records/scripts/validate-adr.py` 的 design_refs 双向块
 - 依赖:ADR-0001(ADR 机制本身)· 关联:ADR-0017(as-code 治理)

@@ -212,15 +212,15 @@ python3 docs/adr/scripts/gen-design-index.py --ops
 
 ## 关键 Canon
 
-- [系统模型](docs/design/system-model.md)
-- [Brain MCP 架构](docs/design/brain-mcp-architecture.md)
-- [控制面](docs/design/control-plane.md)
+- [系统模型](docs/design/2-interfaces/interfaces.md)
+- [Brain MCP 架构](docs/design/2-interfaces/interfaces.md)
+- [控制面](docs/design/2-interfaces/interfaces.md)
 - [执行模型](docs/design/1-citizens/workitem.md)
 - [WorkItem 与执行](docs/design/1-citizens/workitem.md)
 - [Storage Custody](docs/design/5-storage/storage.md)
 - [Hermes Provider Home](docs/design/5-storage/repos-and-homes.md)
-- [Memory 面](docs/design/memory-plane.md)
-- [租户边界](docs/design/tenancy.md)
+- [Memory 面](docs/design/1-citizens/bodies.md)
+- [租户边界](docs/design/2-interfaces/boundaries.md)
 - [仓与恢复拓扑](docs/design/5-storage/repos-and-homes.md)
 
 升级钉版本见 [`docs/upgrading.md`](docs/upgrading.md)，完整 runbook/reference 索引见

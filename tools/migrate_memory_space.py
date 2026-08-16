@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Migrate bodies scattered across three places into the central Memory space.
 
-See docs/design/memory-plane.md.
+See docs/design/1-citizens/bodies.md.
 
 What moves:
 

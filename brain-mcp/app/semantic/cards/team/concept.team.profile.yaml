@@ -15,7 +15,7 @@ deployment_status: deployed
 audiences: [founder]
 exposure: private
 source_refs:
-  - docs/design/system-model.md
+  - docs/design/2-interfaces/interfaces.md
   - docs/abstraction-layers-overview.md
 deployment_evidence:
   - team/core/roster.yaml

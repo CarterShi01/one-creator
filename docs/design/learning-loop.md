@@ -67,7 +67,7 @@ learn_deposit → reflect_run → skill_candidate → skill_promoted → skill_a
 
 ## 能力分层 — 项目域落 profile 轴,skill/MCP 随 profile(精化 ADR 0024)
 
-> **演进说明**:ADR 0024 原把项目域设计成"skill/MCP/agents 三轴各自联邦";复盘后收敛为**单轴** —— **项目域只落 profile/角色,skill/MCP 是它的装备随它走**(skill/MCP 从不被独立派卡,只在 agent loop 内消费;派活/路由的颗粒是 profile)。脊柱框架见 [`system-model.md`](system-model.md)。ADR 0024 已补 2026-06-16 修订对齐。
+> **演进说明**:ADR 0024 原把项目域设计成"skill/MCP/agents 三轴各自联邦";复盘后收敛为**单轴** —— **项目域只落 profile/角色,skill/MCP 是它的装备随它走**(skill/MCP 从不被独立派卡,只在 agent loop 内消费;派活/路由的颗粒是 profile)。脊柱框架见 [`system-model.md`](2-interfaces/interfaces.md)。ADR 0024 已补 2026-06-16 修订对齐。
 
 - **单位 = profile/角色**:项目专属能力 = **roster 里打 `project: <slug>` 标签的角色**(+ 共享的全局角色);skill/MCP 挂角色下、随它进项目。**联邦,非每项目克隆整队**;skill 内容住共享 registry(`team/core/skills/`),roster 按 slug **分配**给角色(零重复)。
 - **统一管理 + 部署(OC 全程不感知具体项目、不碰项目 repo)**:

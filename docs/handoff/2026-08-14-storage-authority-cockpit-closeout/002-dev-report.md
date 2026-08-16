@@ -110,7 +110,7 @@ git diff --check
 - `docs/design/5-storage/storage.md`
 - `docs/design/5-storage/storage.md`
 - `docs/design/1-citizens/citizens.md`
-- `docs/design/context-interface.md`
+- `docs/design/2-interfaces/context.md`
 - `docs/notebook-manager.md`
 - `storage/README.md`
 - `notebook/README.md`

@@ -224,7 +224,7 @@ HAND_HITL_INTENTS = frozenset({
 # 交给后台 Hermes 回答/执行。必须用具名集合承载,避免把 agent 控制面和 HITL 回复混成一类。
 BRAIN_ASK_INTENTS = frozenset({"agent_run_start", "agent_run_observe", "agent_run_cancel"})
 
-# ── 中心 Memory 空间(storage-convergence M1c · docs/design/memory-plane.md)────
+# ── 中心 Memory 空间(storage-convergence M1c · docs/design/1-citizens/bodies.md)────
 #
 # **进手面**,判据接在既有链之后(0011 失明 → 0041 只读咨询 → 0084 intake vs 变更
 # → 0089 规划在执行路径之外 → W1 创建/撤销对称):

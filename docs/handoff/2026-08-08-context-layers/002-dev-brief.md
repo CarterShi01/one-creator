@@ -32,7 +32,7 @@ one-creator@05bbd773   master —— M1–M5 全部已合;五道 CI 闸 + 23 条
 | M4 | `usecases/compact_context.py` + `usecases/promote_context.py` · 孤儿闸接进 `accept()` · resolver 收口到声明源 |
 | M5 | `materialize/compile/carriers.py` + `context/.gen/carrier-catalog.yaml` · `--registry-parity` 13/13 |
 
-四条创始人裁决已写进 `docs/design/context-layers.md`:§5.1(契约字段 ≠ 登记字段)·
+四条创始人裁决已写进 `docs/design/2-interfaces/context.md`:§5.1(契约字段 ≠ 登记字段)·
 §5.2(根按 `(subject, medium)` 数)· §5.3(`kind`/`form` 降为派生)。**改设计回那一章改,别在本单改。**
 
 ---

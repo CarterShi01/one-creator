@@ -163,7 +163,7 @@ grep -ho '^tc_[A-Za-z0-9_]*' e2e/cases/*.sh | sort -u | wc -l
 | 记录标准、生命周期、canon 仲裁 | [`idp-standards-layer.md`](idp-standards-layer.md) |
 | 系统体检与裸机恢复 | [`system-topology.md`](system-topology.md) |
 | 闭集生成在 cockpit 侧的形态 | [`cockpit-layout.md`](cockpit-layout.md) |
-| 分层不变量在 brain-mcp 侧守什么 | [`brain-mcp-architecture.md`](brain-mcp-architecture.md) |
+| 分层不变量在 brain-mcp 侧守什么 | [`brain-mcp-architecture.md`](2-interfaces/interfaces.md) |
 
 ---
 *维护:这一面有新取舍就**就地更新本章 + 刷新 `last_reconciled`**;别新开第二处讲同一面。*

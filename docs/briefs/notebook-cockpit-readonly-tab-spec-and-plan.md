@@ -117,7 +117,7 @@
   删「它没有自己的页面」,改为「有一个只读页;编辑仍在 Obsidian」。
 - `cockpit/contract/notebook.ts`:那两条 ❌ 改写 —— 保留「不做编辑器」,删「不铺列表页」,
   并指向 ADR 0090。
-- `docs/design/control-plane.md`:`PANEL_SURFACE` 43 → 44。
+- `docs/design/2-interfaces/interfaces.md`:`PANEL_SURFACE` 43 → 44。
 - `docs/design/cockpit-layout.md`:新增 notebook 视图。
 - ADR 0090 翻 `accepted`。
 

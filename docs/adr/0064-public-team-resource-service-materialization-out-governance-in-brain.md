@@ -16,7 +16,7 @@ related_to: ["0062", "0063", "0035", "0019", "0025", "0034"]
 kanban: ""
 ---
 
-> ⚠️ **2026-08-06(ADR 0096)**:本文提到的 `oc-cockpit-bus` 仓已改名 **`oc-work-bus`**并改作 WorkItem 过程文件的跨机总线。本 ADR 正文 append-only、不改;读到那个名字时请按新名理解,现状见 ADR 0096 与 `docs/design/context-plane.md`。
+> ⚠️ **2026-08-06(ADR 0096)**:本文提到的 `oc-cockpit-bus` 仓已改名 **`oc-work-bus`**并改作 WorkItem 过程文件的跨机总线。本 ADR 正文 append-only、不改;读到那个名字时请按新名理解,现状见 ADR 0096 与 `docs/design/2-interfaces/context.md`。
 
 # 0064. 公网 team 资源服务(物化出私域 · 治理留大脑 · 一机两服务 · 全量+准入)
 

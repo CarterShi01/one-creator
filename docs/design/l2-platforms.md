@@ -7,7 +7,7 @@ last_reconciled: "2026-08-08"
 
 # L2 通用平台 · 特性与约束
 
-> **OC 当前状态设计章节。** L2 = 三层能力栈(见 [`system-model.md`](system-model.md) §工具层抽象)里的**通用平台层**:
+> **OC 当前状态设计章节。** L2 = 三层能力栈(见 [`system-model.md`](2-interfaces/interfaces.md) §工具层抽象)里的**通用平台层**:
 > Claude Code · OpenAI Codex · Cursor · Windsurf · Cline · GitHub Copilot · Google Antigravity · Gemini CLI · OpenCode · Goose … 这类**配置文件驱动的编码助手**(~30 个,ruler 名单)。
 > 本章定义它们的共性特征、约束,以及"把一只手(如 CC)的能力平移到另一平台"的可移植性判据。
 
@@ -116,4 +116,4 @@ last_reconciled: "2026-08-08"
 - **姊妹章 [`platform-projection.md`](platform-projection.md)** —— 互补：那章讲 Agent Profile +
   McpClientManifest 如何经 Distribution adapter 投影；本章讲平台能力与降级边界。
 - ★ [`resource-model.md`](resource-model.md)(ADR 0047/0048)—— 资源**底座/资源(内容件·服务件)/profile 三层** + profile 自包含分发 + 两使用模式;本章"L2 平台两轴/1.5 公民"在那里被分层精化(底座=普遍前提、不进 roster)。
-- [`system-model.md`](system-model.md)(三层能力栈 · profile 第一公民 · 两条投影路径)· [`team-roster.md`](team-roster.md)(1.5 公民)· [`../research/capability-projection-plan.md`](../research/capability-projection-plan.md)(投影层实施)· ADR 0024(能力联邦)· 0009(Hermes 中心 + 外部手)· 0029(L2 引擎抽象)· 0021(reflux)。
+- [`system-model.md`](2-interfaces/interfaces.md)(三层能力栈 · profile 第一公民 · 两条投影路径)· [`team-roster.md`](team-roster.md)(1.5 公民)· [`../research/capability-projection-plan.md`](../research/capability-projection-plan.md)(投影层实施)· ADR 0024(能力联邦)· 0009(Hermes 中心 + 外部手)· 0029(L2 引擎抽象)· 0021(reflux)。

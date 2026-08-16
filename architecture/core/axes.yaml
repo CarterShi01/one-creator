@@ -8,7 +8,7 @@
 #
 # 判据:**只声明轴、开放词汇与分类边(citizen→axis · module→axis),其余全推。**
 #
-# canon:docs/design/system-model.md(canon: system-axes)
+# canon:docs/design/2-interfaces/interfaces.md(canon: system-axes)
 
 schema_version: 1
 

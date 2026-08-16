@@ -5,7 +5,7 @@ status: accepted
 date: 2026-07-03
 decision: "让 gen-profiles 及各 adapter 对【gateway 可聚合的 http leaf MCP】不再把原始 upstream URL 写进手 config,改写成该 profile 的 per-profile 网关路由 `http://agentgateway:<port>/<profile>/mcp`(把该 profile 所有 http leaf 聚合成一个收窄端点);stdio MCP 与底座 MCP 不受影响、仍直连。以此把 ADR 0047 已决的『gateway per-profile 工具收窄』从『设计闭合未接线』落到运行期数据路径,顺带让脱耦型 http MCP 进 ADR 0059 用量账本、凭证集中在网关。"
 why: "0047 决策 + resource-model §4 早已要求 gateway 按 profile bound leaf 子集 per-consumer 收窄,但核代码(gen-profiles.py:56 `cfg={'url':ep}`)证实:手 config 写的是原始 upstream(live 实证 lark 手侧 `url: http://lark-mcp:3000/mcp`),手全程绕过 agentgateway 直连 upstream。capability-map.md:114 亦自标『未部署』。即『都经 agentgateway 统一服务』是意图非现状——缺的正是这层 URL 改写物化。"
-design_refs: [resource-model, capability-map]
+design_refs: ["resource-model", "interfaces"]
 related_to: ["0047", "0044", "0059", "0055"]
 depends_on: ["0047"]
 deciders: [founder, architect]
@@ -25,7 +25,7 @@ project: one-creator
 | 网关生成器**已**能产 per-profile 路由(`/<profile>/mcp` + 工具级 authz) | `external/gateway/agentgateway/gen-gateway-config.py:69-91` |
 | 但手 config 写的是**原始 upstream**,不是网关路由 | `team/materialize/compile/hermes/gen-profiles.py:56` `cfg={"url": ep}`(无网关改写) |
 | live 实证:手绕过网关直连 upstream | `dev/config.yaml` → `lark: {url: http://lark-mcp:3000/mcp}`(= lark-mcp 容器,非 agentgateway) |
-| 官方自标网关枢纽「未部署」 | `docs/design/capability-map.md:114` 🔵 设计闭合·选型已锁定·未部署 |
+| 官方自标网关枢纽「未部署」 | `docs/design/2-interfaces/interfaces.md:114` 🔵 设计闭合·选型已锁定·未部署 |
 
 **结论**:agentgateway 目前是给 L3 top3 `/cto`、外部客户端用的**平行面**;OC 自己的手从未走它。缺的不是网关本身,是**物化层把手侧 URL 指向网关**这一步。
 

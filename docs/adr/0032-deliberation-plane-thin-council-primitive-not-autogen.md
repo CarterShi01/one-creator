@@ -5,7 +5,7 @@ status: accepted
 date: 2026-06-19
 decision: "为 OC 补上缺失的【议事面】:新增一个薄自建原语 team_discuss(question, panel, rounds, mode)(或等价的 ADR-0019 workflow 模板 council-discuss)——由一个 moderator profile 主持,按 speaker-selection 轮流调用 panel 里的【真 Hermes profile】(经 brain-mcp,带各自 SOUL/记忆/skill),共享 transcript 喂下一位,每轮判 termination,收敛后产出【议事纪要(共识 + 保留意见/分歧点)】作为 artifact 落卡/进 notebook/回流记忆。只偷 AutoGen 的两个模式(speaker-selection 谁下一个说 + termination condition 何时停),不把 AutoGen(或 CrewAI)当框架接进来。议事面与编排面并列、都落脑、都让 Hermes 当单写者;议事面只产出决策建议,不自己派活、不路由手。"
 why: "OC 有编排面(kanban orchestrator,回答'谁来干',形状=DAG handoff)但没有议事面(回答'我们该怎么决定',形状=多方轮流发言、循环到收敛)。现状只有 chief-consultant(单个顾问)+ plan_tools(单个规划者意图通道)+ kanban(卡间是 handoff summary,不是辩论)——没有任何'多 profile 围坐互驳到共识'的原语。这块能力是真缺口(ADR 评审、idea-factory 魔鬼代言人 critique、设计取舍都在等它)。AutoGen 的独特价值恰好就是这个形状,但接 AutoGen 当框架有结构性失分:要让【真 profile】参与辩论,每轮发言必须是一次真实 Hermes profile 调用,而 AutoGen 只能把 agent 降成 system-prompt+model——于是要么把 profile 掏空成空壳(丢记忆/身份/skill,违背'多 profile 讨论'本意),要么让 AutoGen 每轮回调真 profile、自己退化成 loop 驱动器(而 loop 驱动器 OC 已有=ADR-0019 workflow 层 + brain-mcp profile 调用)。叠加 glue-only / 单写者 / 学习回流三条硬约束:AutoGen 里跑的辩论对 kanban/记忆/run-id 不可见,绕过单写者、断学习回流(护城河)。故借模式不接框架。"
-design_refs: ["system-model"]
+design_refs: ["interfaces"]
 deciders: [founder, architect]
 tags: [architecture, deliberation-plane, control-plane, multi-agent, autogen, build-vs-buy, glue-only, brain-mcp, council]
 project: "one-creator"
@@ -76,7 +76,7 @@ OC 当前两个"面"只补齐了一个:
 - **不变量(验收红线)**:① 议事原语**只产出 artifact,绝不写 board 控制结构、不派活**(否则=第二个编排器,撞 0009/0010);② panel 成员是**真 profile**(经 brain-mcp 调用),非空壳;③ 议事过程/纪要回流脑(0021),不跑在大脑看不见处;④ 三层成本 / run-id / 单写者不动。
 - **记忆模型(2026-06-19 定,a 案)**:`hermes chat -q --quiet` 无 skip-memory flag → 各轮以 `skip_memory=False` 跑,**不强求 skip_memory=True**。后果=各 panelist 记自己那部分、主持人 chief-consultant 累积全局议事史(=主持人记得它主持过的会),接受 background_review 据此造 skill。判定:低频"开会"功能下**无害且有用**(角色按视角积累经验),非污染。最终 memo 仍经 `learn_deposit` 回流项目记忆(v1)。
 - **AutoGen-依赖 tripwire(主动留的复查条件)**:仅当辩论参与者**不是真 profile 而是大量一次性可抛弃角色**(典型=idea-factory 源③ 的"深度模拟用户专家组",见该项目演进岔路),且需要成熟 auto speaker-selection、不在乎 Hermes 记忆/身份时,再评估把 AutoGen 作为**那一个有界黑盒 worker**(L3,藏在一个 MCP tool 后面)接入——**仍不作编排器**。现在不需要,别提前上。
-- 改了设计章节(=`design_refs`):accept 时在 `docs/design/system-model.md` 补"议事面"节(与 §2.6 控制面并列),或新建 `docs/design/deliberation.md`;同 PR 落地。
+- 改了设计章节(=`design_refs`):accept 时在 `docs/design/2-interfaces/interfaces.md` 补"议事面"节(与 §2.6 控制面并列),或新建 `docs/design/deliberation.md`;同 PR 落地。
 
 ## Verification(accept 时补)
 

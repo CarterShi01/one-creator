@@ -1,7 +1,7 @@
 # `architecture/` — 系统全景只读索引
 
-<!-- design-ref: system-model -->
-> 🧭 架构/现状见 [`docs/design/system-model.md`](../docs/design/system-model.md)(canon `system-axes`)。
+<!-- design-ref: interfaces -->
+> 🧭 架构/现状见 [`docs/design/2-interfaces/interfaces.md`](../docs/design/2-interfaces/interfaces.md)(canon `system-axes`)。
 > 本文只答"这个目录里有什么、怎么跑"。
 
 ## 它答哪个问题

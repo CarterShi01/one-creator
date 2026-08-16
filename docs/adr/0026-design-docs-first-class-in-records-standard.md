@@ -50,7 +50,7 @@ ADR-0022 立"设计文档=integral(当前状态真相源)、ADR=diff",ADR-0023 �
   `validate-adr.py` 加设计 frontmatter schema 校验(模板文件按 basename 含 `template` 跳过);
   CI(`idp-standards/records/ci/adr-validate.yml` + 本仓 `.github/workflows/adr-validate.yml`)触发面加 `docs/design/**`。
 - **设计文档仍人工精选、不生成**:`gen-adr-index.py` 只管 ADR 索引/横幅;设计索引 `docs/design/README.md` 人工维护(ADR-0022 原则:integral 拼不出,只能精选)。
-- **顺手修**:`docs/design/system-model.md` 的 `doc:` 由误标 `design-index` 改回 `design`(`design-index` 仅体系索引 README 用)。
+- **顺手修**:`docs/design/2-interfaces/interfaces.md` 的 `doc:` 由误标 `design-index` 改回 `design`(`design-index` 仅体系索引 README 用)。
 - **代价**:`adr/` 目录名略名不副实(已作为显式取舍记录);设计章节多一道 frontmatter 校验。
 - **改了哪些设计章节(=`design_refs`)**:`docs/design/README.md`(机制章节补"设计文档 install/schema 化"一段 + 本 ADR 回指)。
 

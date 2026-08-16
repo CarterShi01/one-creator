@@ -5,7 +5,7 @@ status: accepted
 date: 2026-08-11
 decision: "① **Hermes kanban 不再是受支持的回滚路径**,整套实现从 `kanban_tools` 删除,`OC_CARD_BACKEND` 开关一并拆掉——不再有第二条路可选。② **Hermes 不是整体退役**:`hermes_native.cron_jobs()`(cron 真相源)与 `domains/agent/gateway_client`(agent run,独立耦合线)**都留**。③ 随之退役的是那些**只在 Hermes 语义下才成立**的件:`claim`(领卡改走租约)、`open_connection`(新后端没有连接)、`instantiate_template_graph`(模板图是 Hermes 独有)、`housekeeping.sweep`(它做的两件事在新执行面上都有更好的接班人)、`kanban_export`、`workitem_boards.live_boards()`(它补偿的伤口在源头消失了)。④ **卡级 `priority` 整个删掉**——写了没人读,而且 0–5 → High/Medium/Low 的映射一直是有损的。"
 why: "ADR 0110 把卡的真相源换成 Backlog + `oc.db` 之后,Hermes kanban 作为「受支持的回滚路径」保留了下来。这个保留有它当时的道理(切换要可回滚),但它同时把系统钉在一个**说得通、跑不通**的状态里:默认后端已经是 backlog,而没有 Backlog 实现的那几个函数(`claim`)仍然指向 Hermes 的库——工具按下去不报错,只是写去了没人读的地方。这类**跨后端串写**在保留期内只会越积越多,而且每一条都是静默的。真正压垮它的是:那条回滚路径**从来没有被验证过**——11 个钉死 `hermes` 的选测在裸 host 上直接 SKIP,`selftest_project` Section B 甚至因为一句 `import hermes_native` 缺失而**从未跑过**。一条没人跑的回滚路径不是安全网,是一个让人以为有安全网的东西。卡级 priority 是同一类问题的小号版本:它被写、被有损转换、被记录在注释里说明有损,唯独**没有被任何人读**。"
-design_refs: ["workitem", "control-plane"]
+design_refs: ["workitem", "interfaces"]
 superseded_by: null
 deciders: [founder, architect]
 tags: [architecture, execution, kanban, retirement, hermes]

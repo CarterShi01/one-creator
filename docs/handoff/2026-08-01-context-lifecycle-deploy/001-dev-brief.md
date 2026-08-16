@@ -167,6 +167,6 @@ curl -s -o /dev/null -w '%{http_code}\n' http://127.0.0.1:8932/cockpit/snapshot
 ③ `WorkItemService` 增加两个**派生读模型**(共享 Context 物化检测、关单汇总),
 不存储、不回写、不拦 accept。
 
-权威设计:[`docs/design/context-plane.md`](../../design/context-plane.md)(canon: context);
+权威设计:[`docs/design/2-interfaces/context.md`](../../design/context-plane.md)(canon: context);
 决策:[ADR 0085](../../adr/0085-context-three-layer-attribution-a2a-mcp-lifecycle.md);
 实施记录与未做项:[`docs/briefs/context-lifecycle-spec-and-plan.md`](../../briefs/context-lifecycle-spec-and-plan.md) §7。

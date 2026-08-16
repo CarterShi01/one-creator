@@ -16,7 +16,7 @@ related_to: ["0062", "0059", "0044", "0021"]
 kanban: ""
 ---
 
-> ⚠️ **2026-08-06(ADR 0096)**:本文提到的 `oc-cockpit-bus` 仓已改名 **`oc-work-bus`**并改作 WorkItem 过程文件的跨机总线。本 ADR 正文 append-only、不改;读到那个名字时请按新名理解,现状见 ADR 0096 与 `docs/design/context-plane.md`。
+> ⚠️ **2026-08-06(ADR 0096)**:本文提到的 `oc-cockpit-bus` 仓已改名 **`oc-work-bus`**并改作 WorkItem 过程文件的跨机总线。本 ADR 正文 append-only、不改;读到那个名字时请按新名理解,现状见 ADR 0096 与 `docs/design/2-interfaces/context.md`。
 
 # 0063. Cockpit 升级为双向操作面(bus 双向 · bot 去 persona · 历史有界)
 

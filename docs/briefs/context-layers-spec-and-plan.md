@@ -1,6 +1,6 @@
 # 上下文分层 —— 执行计划
 
-> 机制 [`docs/design/context-layers.md`](../design/context-layers.md) ·
+> 机制 [`docs/design/2-interfaces/context.md`](../design/context-layers.md) ·
 > 决策 [ADR 0100](../adr/0100-context-layers-subject-axis-root-branch-compact-promote.md)
 > 上游协议 [`domain-resource-protocol.md`](../design/domain-resource-protocol.md) ·
 > 相邻 [`memory-plane.md`](../design/memory-plane.md) · [`storage-plane.md`](../design/storage-plane.md)

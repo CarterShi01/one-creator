@@ -282,7 +282,7 @@ goal + subject      → 「我要做这件事,现在差什么」
 | 反射模式怎么按域选 | [ADR-0114](../adr/0114-reflection-mode-per-domain.md) |
 | infra 为什么零写口 | [ADR-0104](../adr/0104-infra-write-model-profile-direct-edit-without-contract.md) |
 | 一级公民的类/反射机制本身 | [`citizen-object-model.md`](1-citizens/citizens.md) |
-| 四层披露的判据与降级 | [`disclosure-plane.md`](disclosure-plane.md) |
+| 四层披露的判据与降级 | [`disclosure-plane.md`](2-interfaces/interfaces.md) |
 | 这些结论怎么调研出来的(Palantir 对照) | [`../research/palantir-ontology-and-oc-citizen-model.md`](../research/palantir-ontology-and-oc-citizen-model.md) |
 
 ---

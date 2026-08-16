@@ -268,7 +268,7 @@ def unit_path(root, project, unit_name):
     Splitting directories by owner would hide two project members' conclusions from
     each other, halving the compounding. Ownership is recorded in each file's
     frontmatter `owner`, and visibility goes through `project.members`. See
-    docs/design/memory-plane.md §3.
+    docs/design/1-citizens/bodies.md §3.
     """
     storage = _storage()
     if storage is not None and os.path.abspath(root) == _storage_work_root(storage):

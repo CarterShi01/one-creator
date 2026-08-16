@@ -5,7 +5,7 @@ status: accepted
 date: 2026-08-14
 decision: "Context 不再是独立一级公民，而是 Citizen/Manager 旁的第三元协议；Goal、Project、WorkItem 持 required ContextConfig 并统一进入中心 Object DB，ContextPack 经既有 MCP Resource 和显式 Session boundary 暴露。"
 why: "独立 Context 会复制宿主 ID、生命周期和写面，并把 Memory、Desk、Notebook、Project 文档等不同 authority 混成母域。宿主内 required 配置保留实例差异，类型级 guide/instructions 留在代码，一个 compiler 同时服务 Resource access 与 Session injection，能把 harness 保持为薄 glue。"
-design_refs: ["context-interface"]
+design_refs: ["context"]
 deciders: [founder]
 tags: [context, domain, sqlite, mcp]
 ---

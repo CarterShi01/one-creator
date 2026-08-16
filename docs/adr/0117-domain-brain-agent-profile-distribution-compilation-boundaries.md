@@ -5,7 +5,7 @@ status: accepted
 date: 2026-08-15
 decision: "Domain 与 Team 持有源真相；每个 Domain 的公共 Surface 分别投影为 Brain MCP 机器调用面和 Agent Profile System 身份面，Team 只额外投影 Business Profile。brain-mcp/ 与 agent-profile/ 是平级一级模块，distribution/ 只消费 McpClientManifest 与 AgentProfileRelease，不读取上游源码。Team 保留 Role/Skill/Resource/labels/selector/binding/hand，System Role、command、hook、materialize/install 逐步迁出。"
 why: "旧链路把 Domain 操作先反射进 Team System Role，再由 Team 物化 MCP、命令、Hook 和 Hand 文件，导致业务组织模型成为机器 API 的假上游，Team/Brain/安装代码双向对账且职责无法独立演进。MCP API 与 Agent 的角色说明其实是同一 Domain Surface 的两种平级投影；以稳定 OperationRef/ResourceRef 联结两份发布物，才能让 Team 保持业务经验域、让 Brain 独立守运行时安全、让 Distribution 专注目标适配和安装。"
-design_refs: ["top-level-module-architecture", "agent-interface-compilation"]
+design_refs: ["interfaces"]
 deciders: [founder, architect]
 tags: [architecture, domain, brain-mcp, agent-profile, distribution, team, compiler]
 ---
@@ -145,8 +145,8 @@ fail closed；`emulated` 必须命名 adapter 并写入 conformance/degradation 
 
 ## Links
 
-- 顶层定位：[`docs/design/top-level-module-architecture.md`](../design/top-level-module-architecture.md)
-- 联合详细设计：[`docs/design/agent-interface-compilation.md`](../design/agent-interface-compilation.md)
+- 顶层定位：[`docs/design/2-interfaces/interfaces.md`](../design/top-level-module-architecture.md)
+- 联合详细设计：[`docs/design/2-interfaces/interfaces.md`](../design/agent-interface-compilation.md)
 - 全局实施计划：[`docs/briefs/agent-interface-compilation-implementation-plan.md`](../briefs/agent-interface-compilation-implementation-plan.md)
 - 前序安装平面决策：[ADR 0055](0055-install-plane-client-server-distribution-and-materialize-engine-api.md)
 - Domain 反射基线：[ADR 0103](0103-citizen-as-object-model-and-manifest-reflection.md)

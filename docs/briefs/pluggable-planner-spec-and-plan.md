@@ -280,4 +280,4 @@ planner 是能力绑定。合并了就没法让 A 帮 B 拆 B 的活。
 - 判据链:ADR 0011(失明)→ 0041(只读团队咨询开放)→ 0084(WorkItem intake 开放)→ 本轮(规划开放)
 - 不变式来源:ADR 0009(单写者)· 0081(Hermes 单 Task authority)· 0087(一活一板)
 - 撞墙裁决:ADR 0083 §3(看板写动作闭集)
-- 设计章节:`docs/design/control-plane.md` · `execution-model.md` · `command-surface.md` · `workitem-execution.md`
+- 设计章节:`docs/design/2-interfaces/interfaces.md` · `execution-model.md` · `command-surface.md` · `workitem-execution.md`

@@ -3,7 +3,7 @@
 > **状态**:设计定稿,待创始人过目后开 ADR。**尚未动一行代码。**
 >
 > **本文负责什么**:`context/` 模块的重新定位与落法。架构不变量在 P0 落地后由重写的
-> [`docs/design/context-plane.md`](../design/context-plane.md)(`canon: context`)持有。**冲突时 canonical 优先。**
+> [`docs/design/2-interfaces/context.md`](../design/context-plane.md)(`canon: context`)持有。**冲突时 canonical 优先。**
 >
 > **一条纪律贯穿全文**:OC 自己那半**必须保持小**。凡 A2A 或 MCP 已有的,一律不自造。
 
@@ -227,7 +227,7 @@ git 确认两个单元 2026-07-04 同日建同日退,commit 写明"退役(integr
 
 ### 5.6 正典
 
-- 重写 `docs/design/context-plane.md`(canon 值 `context` 不变,内容换成三层归属 + 生命周期)
+- 重写 `docs/design/2-interfaces/context.md`(canon 值 `context` 不变,内容换成三层归属 + 生命周期)
 
 > **本轮刻意不解决的两件事**(诊断过程中查实,但不属于本 ADR 的决定范围):
 >
@@ -323,4 +323,4 @@ Cockpit 后,Panel 迁完再删。
 
 ---
 
-*维护:设计取舍有变 → 改 P0 落地的 `docs/design/context-plane.md`,不改本文;本文只就地勾进度。*
+*维护:设计取舍有变 → 改 P0 落地的 `docs/design/2-interfaces/context.md`,不改本文;本文只就地勾进度。*

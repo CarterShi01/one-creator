@@ -1211,18 +1211,18 @@ board_ref_for_context
 至少更新：
 
 ```text
-docs/design/context-interface.md          draft → current / 接替旧 Context Canon
-docs/design/context-plane.md
-docs/design/context-layers.md
+docs/design/2-interfaces/context.md          draft → current / 接替旧 Context Canon
+docs/design/2-interfaces/context.md
+docs/design/2-interfaces/context.md
 docs/design/1-citizens/citizens.md
 docs/design/1-citizens/citizens.md
 docs/design/5-storage/storage.md
 docs/design/5-storage/storage.md
-docs/design/tenancy.md
+docs/design/2-interfaces/boundaries.md
 docs/design/1-citizens/project-goal-intent.md
 docs/design/1-citizens/workitem.md
-docs/design/disclosure-plane.md
-docs/design/control-plane.md
+docs/design/2-interfaces/interfaces.md
+docs/design/2-interfaces/interfaces.md
 ```
 
 旧 research/brief 继续作为历史，不当 current truth。

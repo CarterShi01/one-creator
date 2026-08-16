@@ -81,6 +81,6 @@ Operation/Resource 协议。新增 Agent Profile 没有改变 Domain kernel；�
 相关 Canon：
 
 - [Team 元模型](team-meta-model.md)
-- [Agent 接口编译架构](agent-interface-compilation.md)
+- [Agent 接口编译架构](2-interfaces/interfaces.md)
 - [多 Hand 平台投影](platform-projection.md)
-- [顶层模块架构](top-level-module-architecture.md)
+- [顶层模块架构](2-interfaces/interfaces.md)

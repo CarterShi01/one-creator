@@ -31,7 +31,7 @@ MARKERS = ["ADR 0036", "0036", "ADR 0034", "0034", "旧", "合一", "合并", "�
 ACTIVE_DOCS = [
     "docs/design/team-meta-model.md",
     "docs/design/platform-projection.md",
-    "docs/design/system-model.md",
+    "docs/design/2-interfaces/interfaces.md",
     "docs/design/team-roster.md",
     "team/README.md",
     "team/docs/HANDS.md",
@@ -42,7 +42,7 @@ ACTIVE_DOCS = [
     "agent-profile/system/skills/infra-ops-lifecycle.md",
     "agent-profile/system/policies/infra-manager.md",
     "distribution/entrypoints/README.md",
-    "docs/design/top-level-module-architecture.md",
+    "docs/design/2-interfaces/interfaces.md",
     "domain/README.md",
     "agent-profile/README.md",
     "distribution/README.md",

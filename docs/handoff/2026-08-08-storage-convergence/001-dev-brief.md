@@ -15,7 +15,7 @@ one-creator@a7b9748d   存储收敛 M0-M4 全部代码 + 配套三道闸 + ADR 0
 ```
 
 设计:[`docs/design/5-storage/storage.md`](../../design/storage-plane.md) ·
-[`docs/design/memory-plane.md`](../../design/memory-plane.md)
+[`docs/design/1-citizens/bodies.md`](../../design/memory-plane.md)
 计划:[`docs/briefs/storage-convergence-spec-and-plan.md`](../../briefs/storage-convergence-spec-and-plan.md)
 决策:[ADR 0098](../../adr/0098-memory-centralization-position-is-a-constant.md)
 

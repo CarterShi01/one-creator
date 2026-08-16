@@ -13,7 +13,7 @@ side: dev
 **7 类永久硬门 + 分级 HITL 整体退役。** 创始人判定当前阶段不需要风险审批门。
 
 执行层其实早在 2026-06-15 就已删空(`governance_check` / `HARD_GATES` / sticky-block
-overlay,见 `docs/design/control-plane.md`「已移除」节),只剩注入文本靠自觉 ——
+overlay,见 `docs/design/2-interfaces/interfaces.md`「已移除」节),只剩注入文本靠自觉 ——
 **摩擦全留、保护为零**;且设计中「按证据单调放宽」的棘轮从未建成,系统永久冻在最保守档。
 本次把剩下的**文本层与数据通路**一并删干净。
 

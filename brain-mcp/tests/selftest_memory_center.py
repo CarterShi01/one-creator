@@ -2,7 +2,7 @@
 storage-convergence effort.
 
 Guards the four load-bearing invariants from
-`docs/design/memory-plane.md`:
+`docs/design/1-citizens/bodies.md`:
 
 1. **owner is determined by caller identity, never by a self-declared
    argument** (a direct application of the lesson in `tenancy.md` §7)

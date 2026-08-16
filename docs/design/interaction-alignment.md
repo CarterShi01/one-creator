@@ -87,7 +87,7 @@ Brain 可将 Hermes `MEMORY.md`/`USER.md` 作为可选精选输入，但不得�
 ## 相邻真相源
 
 - [Storage Custody](../5-storage/storage.md)
-- [Control Plane](control-plane.md)
+- [Control Plane](2-interfaces/interfaces.md)
 - [Execution Model](1-citizens/workitem.md)
 - [Team Meta Model](team-meta-model.md)
 - [Command Surface](command-surface.md)
