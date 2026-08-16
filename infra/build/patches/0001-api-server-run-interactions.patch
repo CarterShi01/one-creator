@@ -1,46 +1,109 @@
 diff --git a/gateway/platforms/api_server.py b/gateway/platforms/api_server.py
-index 42ff0b5817..f419073e7a 100644
+index 42ff0b5817cf73c8787a31670ca25eaec97a9ebd..a3a06d136bde19f6784361eb3eb2ab127479decb 100644
 --- a/gateway/platforms/api_server.py
 +++ b/gateway/platforms/api_server.py
-@@ -20,0 +21,2 @@ Exposes an HTTP server with endpoints:
+@@ -18,6 +18,8 @@ Exposes an HTTP server with endpoints:
+ - GET  /v1/runs/{run_id}           — retrieve current run status
+ - GET  /v1/runs/{run_id}/events    — SSE stream of structured lifecycle events
+ - POST /v1/runs/{run_id}/approval — resolve a pending run approval
 +- POST /v1/runs/{run_id}/clarifications/{clarify_id}/respond — answer native clarify
 +- POST /v1/runs/{run_id}/messages — steer now or queue a follow-up turn
-@@ -42,0 +45 @@ import sqlite3
+ - POST /v1/runs/{run_id}/stop       — interrupt a running agent
+ - GET  /health                     — health check
+ - GET  /health/detailed            — rich status for cross-container dashboard probing
+@@ -40,6 +42,7 @@ import os
+ import socket as _socket
+ import re
+ import sqlite3
 +import threading
-@@ -731,0 +735,5 @@ class APIServerAdapter(BasePlatformAdapter):
+ import time
+ import uuid
+ from pathlib import Path
+@@ -729,6 +732,11 @@ class APIServerAdapter(BasePlatformAdapter):
+         # resolves requests by session key, while API clients address the
+         # in-flight run by run_id.
+         self._run_approval_sessions: Dict[str, str] = {}
 +        # Interactive run controls. Clarify IDs are ownership-scoped to a run;
 +        # queued messages are consumed by the same agent thread after the current turn.
 +        self._run_control_lock = threading.RLock()
 +        self._run_clarify_ids: Dict[str, set[str]] = {}
 +        self._run_queued_messages: Dict[str, List[str]] = {}
-@@ -976,0 +985,3 @@ class APIServerAdapter(BasePlatformAdapter):
+         self._session_db: Optional[Any] = None  # Lazy-init SessionDB for session continuity
+
+     @staticmethod
+@@ -974,6 +982,9 @@ class APIServerAdapter(BasePlatformAdapter):
+         tool_start_callback=None,
+         tool_complete_callback=None,
+         gateway_session_key: Optional[str] = None,
 +        enabled_toolsets_override: Optional[List[str]] = None,
 +        working_dir_override: Optional[str] = None,
 +        clarify_callback=None,
-@@ -1002 +1013,4 @@ class APIServerAdapter(BasePlatformAdapter):
+     ) -> Any:
+         """
+         Create an AIAgent instance using the gateway's runtime config.
+@@ -999,7 +1010,10 @@ class APIServerAdapter(BasePlatformAdapter):
+         model = _resolve_gateway_model()
+
+         user_config = _load_gateway_config()
 -        enabled_toolsets = sorted(_get_platform_tools(user_config, "api_server"))
 +        configured_toolsets = sorted(_get_platform_tools(user_config, "api_server"))
 +        enabled_toolsets = (sorted(set(enabled_toolsets_override))
 +                            if enabled_toolsets_override is not None
 +                            else configured_toolsets)
-@@ -1027,0 +1042 @@ class APIServerAdapter(BasePlatformAdapter):
+
+         max_iterations = int(os.getenv("HERMES_MAX_ITERATIONS", "90"))
+
+@@ -1025,7 +1039,12 @@ class APIServerAdapter(BasePlatformAdapter):
+             fallback_model=fallback_model,
+             reasoning_config=reasoning_config,
+             gateway_session_key=gateway_session_key,
 +            clarify_callback=clarify_callback,
-@@ -1028,0 +1044,4 @@ class APIServerAdapter(BasePlatformAdapter):
+         )
 +        if working_dir_override:
 +            from agent.subdirectory_hints import SubdirectoryHintTracker
 +            agent._subdirectory_hints = SubdirectoryHintTracker(
 +                working_dir=working_dir_override)
-@@ -1119,0 +1139,3 @@ class APIServerAdapter(BasePlatformAdapter):
+         return agent
+
+     # ------------------------------------------------------------------
+@@ -1117,6 +1136,9 @@ class APIServerAdapter(BasePlatformAdapter):
+                 "run_events_sse": True,
+                 "run_stop": True,
+                 "run_approval_response": True,
 +                "run_clarification_response": True,
 +                "run_messages": True,
 +                "run_message_modes": ["steer", "queue"],
-@@ -1145,0 +1168,5 @@ class APIServerAdapter(BasePlatformAdapter):
+                 "tool_progress_events": True,
+                 "approval_events": True,
+                 "session_resources": True,
+@@ -1143,6 +1165,11 @@ class APIServerAdapter(BasePlatformAdapter):
+                 "run_status": {"method": "GET", "path": "/v1/runs/{run_id}"},
+                 "run_events": {"method": "GET", "path": "/v1/runs/{run_id}/events"},
+                 "run_approval": {"method": "POST", "path": "/v1/runs/{run_id}/approval"},
 +                "run_clarification": {
 +                    "method": "POST",
 +                    "path": "/v1/runs/{run_id}/clarifications/{clarify_id}/respond",
 +                },
 +                "run_messages": {"method": "POST", "path": "/v1/runs/{run_id}/messages"},
-@@ -3596,0 +3624,49 @@ class APIServerAdapter(BasePlatformAdapter):
+                 "run_stop": {"method": "POST", "path": "/v1/runs/{run_id}/stop"},
+                 "skills": {"method": "GET", "path": "/v1/skills"},
+                 "toolsets": {"method": "GET", "path": "/v1/toolsets"},
+@@ -3511,6 +3538,11 @@ class APIServerAdapter(BasePlatformAdapter):
+             "run_id": run_id,
+             "status": status,
+             "updated_at": now,
++            # GET /v1/runs is the durable, multi-poller observation surface.
++            # Give every status mutation a monotonic cursor so an external
++            # runner can checkpoint real progress without consuming the
++            # Gateway's single-subscriber SSE queue.
++            "cursor": str(int(current.get("cursor") or 0) + 1),
+         })
+         current.setdefault("created_at", fields.pop("created_at", now))
+         current.update(fields)
+@@ -3594,6 +3626,55 @@ class APIServerAdapter(BasePlatformAdapter):
+         if not user_message:
+             return web.json_response(_openai_error("No user message found in input"), status=400)
+
 +        # A server-side run must not acknowledge a workspace it cannot use.
 +        # Silently falling back to the Gateway process cwd defeats per-Card
 +        # worktree isolation while leaving a misleading durable receipt.
@@ -90,14 +153,38 @@ index 42ff0b5817..f419073e7a 100644
 +                    status=403,
 +                )
 +
-@@ -3653,0 +3730,3 @@ class APIServerAdapter(BasePlatformAdapter):
+         instructions = body.get("instructions")
+         previous_response_id = body.get("previous_response_id")
+
+@@ -3651,6 +3732,9 @@ class APIServerAdapter(BasePlatformAdapter):
+         self._run_streams[run_id] = q
+         self._run_streams_created[run_id] = created_at
+         self._run_approval_sessions[run_id] = approval_session_key
 +        with self._run_control_lock:
 +            self._run_clarify_ids[run_id] = set()
 +            self._run_queued_messages[run_id] = []
-@@ -3676,0 +3756,2 @@ class APIServerAdapter(BasePlatformAdapter):
+
+         event_cb = self._make_run_event_callback(run_id, loop)
+
+@@ -3674,32 +3758,91 @@ class APIServerAdapter(BasePlatformAdapter):
+             created_at=created_at,
+             session_id=session_id,
+             model=body.get("model", self._model_name),
 +            toolsets=requested_toolsets,
 +            workspace=run_workspace,
-@@ -3681,0 +3763,55 @@ class APIServerAdapter(BasePlatformAdapter):
+         )
+
+         async def _run_and_close():
+             try:
+                 self._set_run_status(run_id, "running")
+-                agent = self._create_agent(
+-                    ephemeral_system_prompt=ephemeral_system_prompt,
+-                    session_id=session_id,
+-                    stream_delta_callback=_text_cb,
+-                    tool_progress_callback=event_cb,
+-                    gateway_session_key=gateway_session_key,
+-                )
+-                self._active_run_agents[run_id] = agent
 +
 +                def _clarify_callback(question: str, choices) -> str:
 +                    """Reuse Hermes' native blocking clarify primitive for /v1/runs."""
@@ -152,12 +239,9 @@ index 42ff0b5817..f419073e7a 100644
 +                    except Exception:
 +                        pass
 +                    return response
-+
-@@ -3687,0 +3824,3 @@ class APIServerAdapter(BasePlatformAdapter):
-+                    enabled_toolsets_override=requested_toolsets,
-+                    working_dir_override=run_workspace,
-+                    clarify_callback=_clarify_callback,
-@@ -3692,0 +3832,7 @@ class APIServerAdapter(BasePlatformAdapter):
+
+                 def _approval_notify(approval_data: Dict[str, Any]) -> None:
+                     event = dict(approval_data or {})
 +                    approval_id = str(
 +                        event.get("approval_id") or event.get("request_id") or run_id
 +                    )
@@ -165,30 +249,83 @@ index 42ff0b5817..f419073e7a 100644
 +                        event.get("question") or event.get("summary")
 +                        or event.get("command") or "Hermes is awaiting approval"
 +                    )
-@@ -3696,0 +3843,2 @@ class APIServerAdapter(BasePlatformAdapter):
+                     event.update({
+                         "event": "approval.request",
+                         "run_id": run_id,
+                         "timestamp": time.time(),
 +                        "approval_id": approval_id,
 +                        "question": question,
-@@ -3701 +3849 @@ class APIServerAdapter(BasePlatformAdapter):
+                         "choices": ["once", "session", "always", "deny"],
+                     })
+                     self._set_run_status(
+                         run_id,
 -                        "waiting_for_approval",
 +                        "awaiting_approval",
-@@ -3702,0 +3851,2 @@ class APIServerAdapter(BasePlatformAdapter):
+                         last_event="approval.request",
 +                        pending_approval_id=approval_id,
 +                        question=question,
-@@ -3716,0 +3867,4 @@ class APIServerAdapter(BasePlatformAdapter):
+                     )
+                     try:
+                         loop.call_soon_threadsafe(q.put_nowait, event)
+@@ -3714,11 +3857,25 @@ class APIServerAdapter(BasePlatformAdapter):
+                         set_current_session_key,
+                         unregister_gateway_notify,
+                     )
 +                    from tools.terminal_tool import (
 +                        clear_task_env_overrides,
 +                        register_task_env_overrides,
 +                    )
-@@ -3721,0 +3876,3 @@ class APIServerAdapter(BasePlatformAdapter):
+
+                     effective_task_id = session_id or run_id
+                     approval_token = None
+                     session_tokens = []
+                     try:
 +                        if run_workspace:
 +                            register_task_env_overrides(
-+                                effective_task_id, {"cwd": run_workspace})
-@@ -3731,5 +3888,30 @@ class APIServerAdapter(BasePlatformAdapter):
++                                effective_task_id, {
++                                    "cwd": run_workspace,
++                                    # file_tools uses this explicit key as a
++                                    # hard boundary. A cwd alone controls
++                                    # relative paths but cannot stop a model
++                                    # from emitting an absolute stale path.
++                                    "workspace_root": run_workspace,
++                                })
+                         # Bind approval/session identity for this API run via
+                         # contextvars so concurrent runs do not share process
+                         # environment state.
+@@ -3726,13 +3883,60 @@ class APIServerAdapter(BasePlatformAdapter):
+                         session_tokens = set_session_vars(
+                             platform="api_server",
+                             session_key=approval_session_key,
++                            # The context/prompt layer must see the same cwd as
++                            # terminal and file tools. Otherwise the model is
++                            # told the daemon's /workspace and may emit an
++                            # absolute path that bypasses the task override.
++                            cwd=run_workspace or "",
+                         )
+-                        register_gateway_notify(approval_session_key, _approval_notify)
 -                        r = agent.run_conversation(
 -                            user_message=user_message,
 -                            conversation_history=conversation_history,
 -                            task_id=effective_task_id,
--                        )
++                        # Construct the Agent only after the per-run cwd is
++                        # bound. AIAgent builds parts of its system prompt and
++                        # tool context during __init__; creating it earlier
++                        # leaks the daemon cwd (for example /opt/data) to the
++                        # model, which can then emit an absolute path that
++                        # bypasses the Card worktree.
++                        agent = self._create_agent(
++                            ephemeral_system_prompt=ephemeral_system_prompt,
++                            session_id=session_id,
++                            stream_delta_callback=_text_cb,
++                            tool_progress_callback=event_cb,
++                            gateway_session_key=gateway_session_key,
++                            enabled_toolsets_override=requested_toolsets,
++                            working_dir_override=run_workspace,
++                            clarify_callback=_clarify_callback,
+                         )
++                        self._active_run_agents[run_id] = agent
++                        register_gateway_notify(approval_session_key, _approval_notify)
 +                        next_message = user_message
 +                        turn_history = list(conversation_history)
 +                        while True:
@@ -219,10 +356,22 @@ index 42ff0b5817..f419073e7a 100644
 +                                "timestamp": time.time(),
 +                                "message_count": len(queued),
 +                            })
-@@ -3749,0 +3932,2 @@ class APIServerAdapter(BasePlatformAdapter):
+                     finally:
+                         try:
+                             unregister_gateway_notify(approval_session_key)
+@@ -3747,6 +3951,8 @@ class APIServerAdapter(BasePlatformAdapter):
+                                     clear_session_vars(session_tokens)
+                                 except Exception:
+                                     pass
 +                            if run_workspace:
 +                                clear_task_env_overrides(effective_task_id)
-@@ -3834,0 +4019,8 @@ class APIServerAdapter(BasePlatformAdapter):
+                     u = {
+                         "input_tokens": getattr(agent, "session_prompt_tokens", 0) or 0,
+                         "output_tokens": getattr(agent, "session_completion_tokens", 0) or 0,
+@@ -3832,6 +4038,14 @@ class APIServerAdapter(BasePlatformAdapter):
+                     unregister_gateway_notify(approval_session_key)
+                 except Exception:
+                     pass
 +                try:
 +                    from tools.clarify_gateway import clear_session as clear_clarify_session
 +                    clear_clarify_session(approval_session_key)
@@ -231,7 +380,13 @@ index 42ff0b5817..f419073e7a 100644
 +                with self._run_control_lock:
 +                    self._run_clarify_ids.pop(run_id, None)
 +                    self._run_queued_messages.pop(run_id, None)
-@@ -4014,0 +4207,84 @@ class APIServerAdapter(BasePlatformAdapter):
+                 # Sentinel: signal SSE stream to close
+                 try:
+                     q.put_nowait(None)
+@@ -4012,6 +4226,90 @@ class APIServerAdapter(BasePlatformAdapter):
+             "resolved": resolved,
+         })
+
 +    async def _handle_run_clarify(self, request: "web.Request") -> "web.Response":
 +        """Resolve one native clarify request owned by this run."""
 +        auth_err = self._check_auth(request)
@@ -316,7 +471,13 @@ index 42ff0b5817..f419073e7a 100644
 +            "accepted": True,
 +        }, status=202)
 +
-@@ -4074,0 +4351,8 @@ class APIServerAdapter(BasePlatformAdapter):
+     async def _handle_stop_run(self, request: "web.Request") -> "web.Response":
+         """POST /v1/runs/{run_id}/stop — interrupt a running agent."""
+         auth_err = self._check_auth(request)
+@@ -4072,11 +4370,22 @@ class APIServerAdapter(BasePlatformAdapter):
+                         unregister_gateway_notify(approval_session_key)
+                 except Exception:
+                     pass
 +                try:
 +                    from tools.clarify_gateway import clear_session as clear_clarify_session
 +
@@ -325,29 +486,54 @@ index 42ff0b5817..f419073e7a 100644
 +                        clear_clarify_session(approval_session_key)
 +                except Exception:
 +                    pass
-@@ -4079,0 +4364,3 @@ class APIServerAdapter(BasePlatformAdapter):
+                 self._run_streams.pop(run_id, None)
+                 self._run_streams_created.pop(run_id, None)
+                 self._active_run_agents.pop(run_id, None)
+                 self._active_run_tasks.pop(run_id, None)
+                 self._run_approval_sessions.pop(run_id, None)
 +                with self._run_control_lock:
 +                    self._run_clarify_ids.pop(run_id, None)
 +                    self._run_queued_messages.pop(run_id, None)
-@@ -4138,0 +4426,5 @@ class APIServerAdapter(BasePlatformAdapter):
+
+             stale_statuses = [
+                 run_id
+@@ -4136,6 +4445,11 @@ class APIServerAdapter(BasePlatformAdapter):
+             self._app.router.add_get("/v1/runs/{run_id}", self._handle_get_run)
+             self._app.router.add_get("/v1/runs/{run_id}/events", self._handle_run_events)
+             self._app.router.add_post("/v1/runs/{run_id}/approval", self._handle_run_approval)
 +            self._app.router.add_post(
 +                "/v1/runs/{run_id}/clarifications/{clarify_id}/respond",
 +                self._handle_run_clarify,
 +            )
 +            self._app.router.add_post("/v1/runs/{run_id}/messages", self._handle_run_message)
+             self._app.router.add_post("/v1/runs/{run_id}/stop", self._handle_stop_run)
+             # Store the adapter after native routes are registered. Local Hermes-Relay
+             # bootstrap shims use this key as a feature-detection hook; registering
 diff --git a/tests/gateway/test_api_server_runs.py b/tests/gateway/test_api_server_runs.py
-index d6e1e58850..1340ed169e 100644
+index d6e1e588506ae7ad1fd8fe59592f3892fa878310..496812b5b09e3455eb4c01184918bd742160ffab 100644
 --- a/tests/gateway/test_api_server_runs.py
 +++ b/tests/gateway/test_api_server_runs.py
-@@ -46,0 +47 @@ def _create_runs_app(adapter: APIServerAdapter) -> web.Application:
+@@ -44,10 +44,16 @@ def _create_runs_app(adapter: APIServerAdapter) -> web.Application:
+     mws = [mw for mw in (cors_middleware, security_headers_middleware) if mw is not None]
+     app = web.Application(middlewares=mws)
+     app["api_server_adapter"] = adapter
 +    app.router.add_get("/v1/capabilities", adapter._handle_capabilities)
-@@ -50,0 +52,5 @@ def _create_runs_app(adapter: APIServerAdapter) -> web.Application:
+     app.router.add_post("/v1/runs", adapter._handle_runs)
+     app.router.add_get("/v1/runs/{run_id}", adapter._handle_get_run)
+     app.router.add_get("/v1/runs/{run_id}/events", adapter._handle_run_events)
+     app.router.add_post("/v1/runs/{run_id}/approval", adapter._handle_run_approval)
 +    app.router.add_post(
 +        "/v1/runs/{run_id}/clarifications/{clarify_id}/respond",
 +        adapter._handle_run_clarify,
 +    )
 +    app.router.add_post("/v1/runs/{run_id}/messages", adapter._handle_run_message)
-@@ -153,0 +160,13 @@ class TestStartRun:
+     app.router.add_post("/v1/runs/{run_id}/stop", adapter._handle_stop_run)
+     return app
+
+@@ -151,6 +157,56 @@ class TestStartRun:
+             resp = await cli.post("/v1/runs", json={"input": ""})
+         assert resp.status == 400
+
 +    @pytest.mark.asyncio
 +    async def test_start_rejects_unavailable_workspace_before_allocating(self, adapter, tmp_path):
 +        app = _create_runs_app(adapter)
@@ -361,7 +547,63 @@ index d6e1e58850..1340ed169e 100644
 +        assert adapter._run_streams == {}
 +        assert adapter._run_statuses == {}
 +
-@@ -372,0 +392,68 @@ class TestRunEvents:
++    @pytest.mark.asyncio
++    async def test_start_binds_workspace_into_session_context(self, adapter, tmp_path):
++        app = _create_runs_app(adapter)
++        from gateway.session_context import set_session_vars as real_set_session_vars
++
++        seen = {}
++        with patch.object(adapter, "_create_agent") as mock_create, \
++             patch("gateway.session_context.set_session_vars",
++                   wraps=real_set_session_vars) as set_vars:
++            mock_agent = MagicMock()
++            mock_agent.run_conversation.return_value = {"final_response": "done"}
++            mock_agent.session_prompt_tokens = 0
++            mock_agent.session_completion_tokens = 0
++            mock_agent.session_total_tokens = 0
++
++            def create_agent_in_bound_context(**kwargs):
++                from agent.runtime_cwd import resolve_agent_cwd
++
++                seen["cwd_at_agent_init"] = str(resolve_agent_cwd())
++                return mock_agent
++
++            mock_create.side_effect = create_agent_in_bound_context
++
++            async with TestClient(TestServer(app)) as cli:
++                resp = await cli.post(
++                    "/v1/runs", json={"input": "hello", "workspace": str(tmp_path)})
++                run_id = (await resp.json())["run_id"]
++                for _ in range(20):
++                    status = await (await cli.get(f"/v1/runs/{run_id}")).json()
++                    if status["status"] == "completed":
++                        break
++                    await asyncio.sleep(0.05)
++
++        assert resp.status == 202
++        assert set_vars.call_args.kwargs["cwd"] == str(tmp_path.resolve())
++        assert seen["cwd_at_agent_init"] == str(tmp_path.resolve())
++
+     @pytest.mark.asyncio
+     async def test_start_invalid_history_does_not_allocate_run(self, adapter):
+         app = _create_runs_app(adapter)
+@@ -196,6 +252,12 @@ class TestStartRun:
+
+
+ class TestRunStatus:
++    def test_status_cursor_increments_monotonically(self, adapter):
++        first = adapter._set_run_status("run_cursor", "queued")["cursor"]
++        second = adapter._set_run_status("run_cursor", "running")["cursor"]
++
++        assert int(second) > int(first) >= 1
++
+     @pytest.mark.asyncio
+     async def test_status_completed_run_includes_output_and_usage(self, adapter):
+         app = _create_runs_app(adapter)
+@@ -370,6 +432,74 @@ class TestRunEvents:
+         assert resp.status == 401
+
+
 +class TestRunInteractionControls:
 +    @pytest.mark.asyncio
 +    async def test_capabilities_advertise_interaction_endpoints(self, adapter):
@@ -430,11 +672,17 @@ index d6e1e58850..1340ed169e 100644
 +        assert closed.status == 409
 +
 +
+ # ---------------------------------------------------------------------------
+ # POST /v1/runs/{run_id}/stop — interrupt a running agent
+ # ---------------------------------------------------------------------------
 diff --git a/tests/gateway/test_api_server_toolset.py b/tests/gateway/test_api_server_toolset.py
-index add2ce2734..1bad910e1a 100644
+index add2ce27345a8efc3d477373028d593b0b33d238..1bad910e1af25ff6f9a10efe7b349cc137ca5d7c 100644
 --- a/tests/gateway/test_api_server_toolset.py
 +++ b/tests/gateway/test_api_server_toolset.py
-@@ -67,0 +68,23 @@ class TestApiServerAdapterToolset:
+@@ -65,6 +65,29 @@ class TestApiServerPlatformConfig:
+
+
+ class TestApiServerAdapterToolset:
 +    @patch("gateway.platforms.api_server.AIOHTTP_AVAILABLE", True)
 +    def test_create_agent_accepts_per_run_narrowing_override(self):
 +        """Runner's durable per-Card receipt reaches AIAgent exactly."""
@@ -458,11 +706,17 @@ index add2ce2734..1bad910e1a 100644
 +            assert mock_agent_cls.call_args.kwargs["enabled_toolsets"] == ["search"]
 +            assert str(mock_agent_cls.return_value._subdirectory_hints.working_dir) == "/tmp/worktree"
 +
+     @patch("gateway.platforms.api_server.AIOHTTP_AVAILABLE", True)
+     def test_create_agent_reads_config_toolsets(self):
+         """API server resolves toolsets from config like all other platforms."""
 diff --git a/tests/tools/test_file_tools_cwd_resolution.py b/tests/tools/test_file_tools_cwd_resolution.py
-index 6bb7c1bf37..c5eabdcf04 100644
+index 6bb7c1bf37fdbcbbf282a2afa250bd2017b493fe..2e0ffd6e9f931956d136d3fd973896d8b4c5f3cd 100644
 --- a/tests/tools/test_file_tools_cwd_resolution.py
 +++ b/tests/tools/test_file_tools_cwd_resolution.py
-@@ -80,0 +81,14 @@ def test_live_tracking_cwd_wins_over_relative_terminal_cwd(_isolated_cwd, monkey
+@@ -78,6 +78,20 @@ def test_live_tracking_cwd_wins_over_relative_terminal_cwd(_isolated_cwd, monkey
+     assert resolved == (workspace / "target.py")
+
+
 +def test_registered_task_cwd_is_visible_before_terminal_env_exists(tmp_path, monkeypatch):
 +    """Gateway workspace binding must cover file tools before terminal is used."""
 +    from tools import terminal_tool
@@ -477,16 +731,154 @@ index 6bb7c1bf37..c5eabdcf04 100644
 +    assert ft._resolve_path_for_task("artifact.txt", task_id) == tmp_path / "artifact.txt"
 +
 +
+ def test_absolute_terminal_cwd_used_verbatim(_isolated_cwd, monkeypatch):
+     """An absolute TERMINAL_CWD is the resolution base (no live tracking)."""
+     workspace, decoy = _isolated_cwd
+@@ -99,6 +113,39 @@ def test_absolute_input_path_ignores_base(_isolated_cwd, monkeypatch):
+     assert resolved == Path(abs_target).resolve()
+
+
++def test_server_workspace_rejects_absolute_path_outside_root(_isolated_cwd, monkeypatch):
++    """A server-managed Card may not bypass its worktree with an absolute path."""
++    workspace, decoy = _isolated_cwd
++    monkeypatch.setattr(ft, "_get_explicit_workspace_root", lambda task_id="default": workspace)
++
++    with pytest.raises(ft.WorkspaceBoundaryError, match="outside the active workspace"):
++        ft._resolve_path_for_task(str(decoy / "target.py"), task_id="api-run")
++
++
++def test_server_workspace_allows_absolute_path_inside_root(_isolated_cwd, monkeypatch):
++    workspace, decoy = _isolated_cwd
++    monkeypatch.setattr(ft, "_get_explicit_workspace_root", lambda task_id="default": workspace)
++
++    resolved = ft._resolve_path_for_task(str(workspace / "target.py"), task_id="api-run")
++
++    assert resolved == (workspace / "target.py").resolve()
++
++
++def test_patch_reports_workspace_boundary_denial(_isolated_cwd, monkeypatch):
++    workspace, decoy = _isolated_cwd
++    monkeypatch.setattr(ft, "_get_explicit_workspace_root", lambda task_id="default": workspace)
++
++    import json
++    out = json.loads(ft.patch_tool(
++        mode="replace", path=str(decoy / "target.py"),
++        old_string="DECOY_ORIGINAL", new_string="MUST_NOT_WRITE",
++        task_id="api-run",
++    ))
++
++    assert "outside the active workspace" in out.get("error", "")
++    assert (decoy / "target.py").read_text() == "DECOY_ORIGINAL\n"
++
++
+ def test_resolution_base_always_absolute_no_terminal_cwd(_isolated_cwd, monkeypatch):
+     """With TERMINAL_CWD unset, the base falls back to an ABSOLUTE process cwd."""
+     workspace, decoy = _isolated_cwd
+@@ -194,4 +241,3 @@ def test_patch_reports_resolved_absolute_path(_isolated_cwd, monkeypatch):
+     assert "WORKSPACE_PATCHED" in (workspace / "target.py").read_text()
+     # And the decoy copy is untouched.
+     assert (decoy / "target.py").read_text() == "DECOY_ORIGINAL\n"
+-
 diff --git a/tools/file_tools.py b/tools/file_tools.py
-index 45186ae6cf..feeac572ac 100644
+index 45186ae6cf27624693d1f610b8fdcb6f152c5c32..5999f4114151455463771951516481b66986f155 100644
 --- a/tools/file_tools.py
 +++ b/tools/file_tools.py
-@@ -106 +106,2 @@ def _get_live_tracking_cwd(task_id: str = "default") -> str | None:
+@@ -23,6 +23,10 @@ logger = logging.getLogger(__name__)
+
+ _EXPECTED_WRITE_ERRNOS = {errno.EACCES, errno.EPERM, errno.EROFS}
+
++
++class WorkspaceBoundaryError(PermissionError):
++    """A server-managed task tried to address a path outside its workspace."""
++
+ # ---------------------------------------------------------------------------
+ # Read-size guard: cap the character count returned to the model.
+ # We're model-agnostic so we can't count tokens; characters are a safe proxy.
+@@ -103,13 +107,18 @@ def _get_live_tracking_cwd(task_id: str = "default") -> str | None:
+             return live_cwd
+
+     try:
 -        from tools.terminal_tool import _active_environments, _env_lock
 +        from tools.terminal_tool import (
 +            _active_environments, _env_lock, _task_env_overrides)
-@@ -112,0 +114,4 @@ def _get_live_tracking_cwd(task_id: str = "default") -> str | None:
+
+         with _env_lock:
+             env = _active_environments.get(container_key) or _active_environments.get(task_id)
+             live_cwd = getattr(env, "cwd", None) if env is not None else None
+         if live_cwd:
+             return live_cwd
 +        overrides = _task_env_overrides.get(container_key) or _task_env_overrides.get(task_id)
 +        override_cwd = overrides.get("cwd") if isinstance(overrides, dict) else None
 +        if override_cwd:
 +            return str(override_cwd)
+     except Exception:
+         pass
+
+@@ -147,6 +156,26 @@ def _resolve_base_dir(task_id: str = "default") -> Path:
+     return base.resolve()
+
+
++def _get_explicit_workspace_root(task_id: str = "default") -> Path | None:
++    """Return the infrastructure-pinned root, if this task has one.
++
++    Normal CLI sessions intentionally retain their historical ability to read
++    absolute paths. Server-managed runs opt into the stricter boundary by
++    registering ``workspace_root`` alongside their per-task cwd.
++    """
++    try:
++        from tools.terminal_tool import _resolve_container_task_id, _task_env_overrides
++
++        container_key = _resolve_container_task_id(task_id)
++        overrides = _task_env_overrides.get(container_key) or _task_env_overrides.get(task_id)
++        raw = overrides.get("workspace_root") if isinstance(overrides, dict) else None
++        if isinstance(raw, str) and raw.strip():
++            return Path(raw).expanduser().resolve()
++    except Exception:
++        pass
++    return None
++
++
+ def _resolve_path_for_task(filepath: str, task_id: str = "default") -> Path:
+     """Resolve *filepath* against the task's absolute base directory.
+
+@@ -154,9 +183,17 @@ def _resolve_path_for_task(filepath: str, task_id: str = "default") -> Path:
+     paths are returned resolved-but-unanchored.
+     """
+     p = Path(filepath).expanduser()
+-    if p.is_absolute():
+-        return p.resolve()
+-    return (_resolve_base_dir(task_id) / p).resolve()
++    resolved = p.resolve() if p.is_absolute() else (_resolve_base_dir(task_id) / p).resolve()
++    workspace_root = _get_explicit_workspace_root(task_id)
++    if workspace_root is not None:
++        try:
++            resolved.relative_to(workspace_root)
++        except ValueError as error:
++            raise WorkspaceBoundaryError(
++                f"Path {str(resolved)!r} is outside the active workspace "
++                f"{str(workspace_root)!r}. Use a path inside the Card workspace."
++            ) from error
++    return resolved
+
+
+ def _path_resolution_warning(filepath: str, resolved: Path, task_id: str = "default") -> str | None:
+@@ -1068,6 +1105,8 @@ def write_file_tool(path: str, content: str, task_id: str = "default",
+         # check below still runs.
+         try:
+             _resolved = str(_resolve_path_for_task(path, task_id))
++        except WorkspaceBoundaryError as error:
++            return tool_error(str(error))
+         except Exception:
+             _resolved = None
+
+@@ -1159,6 +1198,10 @@ def patch_tool(mode: str = "replace", path: str = None, old_string: str = None,
+             cross_warning = _check_cross_profile_path(_p, task_id)
+             if cross_warning:
+                 return tool_error(cross_warning)
++        try:
++            _resolve_path_for_task(_p, task_id)
++        except WorkspaceBoundaryError as error:
++            return tool_error(str(error))
+     try:
+         # Resolve paths for locking.  Ordered + deduplicated so concurrent
+         # callers lock in the same order — prevents deadlock on overlapping

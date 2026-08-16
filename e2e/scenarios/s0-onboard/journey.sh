@@ -49,9 +49,11 @@ if want S0_JOIN; then
   _r "mkdir -p ~/$PROJ && cd ~/$PROJ && git init -q 2>/dev/null; echo '# s0 demo' > README.md" 30
   _r "export PATH=\$PATH:~/.local/bin; cd ~/$PROJ && oc join" 120 > "$OUT/steps/S0_JOIN.log" 2>&1
   anchor="$(_r "cat ~/$PROJ/.oc/project 2>/dev/null" 30)"
-  cmds="$(_r 'ls ~/.claude/skills/one-creator/commands/{work,team,learn,brain}.md 2>/dev/null | wc -l' 30)"
+  # Distribution 的当前主入口是方向 × 算子的 2×2（ask/do/result/next）。
+  # team/work 等仍可作为显式域兼容入口，但不再拿它们冒充新用户的核心心智模型。
+  cmds="$(_r 'ls ~/.claude/skills/one-creator/commands/{ask,do,result,next}.md 2>/dev/null | wc -l' 30)"
   if [ "$anchor" = "$PROJ" ] && [ "${cmds:-0}" = 4 ]; then
-    rec S0_JOIN pass "零 env join:锚=$anchor + Distribution plugin 四个核心入口可发现"
+    rec S0_JOIN pass "零 env join:锚=$anchor + Distribution plugin 2×2 主入口可发现"
   elif [ "${cmds:-0}" = 4 ]; then
     rec S0_JOIN fail "env 物化成但锚='$anchor'(远端接入语义仍缺?)见 S0_JOIN.log"
   else rec S0_JOIN fail "join 未完成(锚='$anchor' 命令=$cmds/4),见 S0_JOIN.log"; fi
@@ -69,8 +71,11 @@ fi
 if want S0_BRAIN; then
   outp="$(_r "export PATH=\$PATH:~/.local/bin; cd ~/$PROJ && claude -p '我第一次用这套 one-creator,给我讲讲平时怎么用?' --model '${E2E_CC_MODEL:-haiku}' --permission-mode bypassPermissions --max-turns 12 2>&1 | tail -8" 420)"
   printf '%s\n' "$outp" > "$OUT/steps/S0_BRAIN.md"
-  if grep -qE '(/|:)(brain|work|team|learn)' "$OUT/steps/S0_BRAIN.md"; then
-    rec S0_BRAIN pass "新机自助上手指到四命令"
+  # 新用户应先看到统一的人机入口，而不是被迫按内部 Domain 分类。至少要求
+  # /do（推进）以及 2×2 中另一个方向入口；显式 /team、/work 不再是通过条件。
+  if grep -qE '(^|[^[:alnum:]_])/do([^[:alnum:]_]|$)' "$OUT/steps/S0_BRAIN.md" \
+     && grep -qE '(^|[^[:alnum:]_])/(ask|next|result)([^[:alnum:]_]|$)' "$OUT/steps/S0_BRAIN.md"; then
+    rec S0_BRAIN pass "新机自助上手指到 /do 与 2×2 配套入口"
   else rec S0_BRAIN fail "上手引导缺失" ; fi
 fi
 

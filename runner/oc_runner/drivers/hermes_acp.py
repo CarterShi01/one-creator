@@ -65,10 +65,12 @@ def _build_prompt(card, context, engine="hermes"):
     title = card.get("title") or (context.get("title") if isinstance(context, dict) else "") or card.get("id")
     policy = card.get("_tool_policy") if isinstance(card.get("_tool_policy"), dict) else {}
     policy_line = str(policy.get("effective_digest") or "legacy-uncompiled")
+    workdir = str(card.get("workdir") or "(missing)")
     return f"""你是 OC runner 通过 {engine} ACP 执行的一次 card run。
 
 规则:
 - 只做本卡 scope 内的事。
+- 本卡唯一允许访问和修改的仓库根目录是 `{workdir}`。所有文件路径必须相对该目录，或使用该目录内的绝对路径；即使 profile/记忆提到 `/workspace` 或其他旧路径，也不得访问。
 - 不要直改 Backlog Card 控制态;完成/失败由 oc runner 通过 work_signal 回写。
 - 运行中需要批准、澄清或设计选择时,使用 Hermes/ACP 原生 approval/clarify 机制,不要在普通正文里等待用户。
 - 输出最终结果时给一行 result 和一段可交接给下游卡的 summary。
@@ -80,6 +82,7 @@ Card:
 - assignee: {card.get('assignee')}
 - title: {title}
 - tool_policy: {policy_line}
+- workspace: {workdir}
 
 Context:
 {ctx_text}

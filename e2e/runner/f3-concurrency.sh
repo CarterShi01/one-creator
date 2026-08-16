@@ -40,7 +40,7 @@ for i in 0 1 2; do
   cat > "$body" <<EOF
 这是同项目三 Node 并发隔离探针。只执行下面这一条 shell/terminal 命令，等待完成后就结束：
 
-\`sleep $delay && printf '%s\\n' '$marker' >> e2e/runner/CANARY.md\`
+\`mkdir -p e2e/runner && sleep $delay && printf '%s\\n' '$marker' >> e2e/runner/CANARY.md\`
 
 只改隔离 worktree 内的 \`e2e/runner/CANARY.md\`，不要改其他文件、不要 commit、不要 push。
 不要省略 sleep，也不要在 sleep 结束前提前报告完成。

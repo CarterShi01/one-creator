@@ -107,6 +107,12 @@ def main():
               {"id": "t-context"}, legacy_context),
           (PROCESS._prompt({"id": "t-context"}, legacy_context, "codex"),
            hermes_acp._build_prompt({"id": "t-context"}, legacy_context)))
+    workspace_prompt = hermes_acp._build_prompt(
+        {"id": "t-workspace", "workdir": "/tmp/card-worktree"}, legacy_context)
+    check("Hermes Card prompt 明示唯一 workspace authority,压过 profile 旧路径",
+          "workspace: /tmp/card-worktree" in workspace_prompt
+          and "即使 profile/记忆提到 `/workspace`" in workspace_prompt,
+          workspace_prompt)
     with open(cfg_path, "w", encoding="utf-8") as f:
         f.write(
             "enabled: true\n"
