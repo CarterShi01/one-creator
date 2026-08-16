@@ -51,8 +51,8 @@ metadata:
 ## 3. 四道交付门
 
 1. `python3 infra/infra-ops/validate.py`
-2. `python3 infra/infra-ops/gen-system-view.py`
-3. `python3 infra/infra-ops/doctor.py --selftest`
+2. `python3 infra/views/gen_system_view.py`
+3. `python3 infra/governance/doctor.py --selftest`
 4. 检查 diff:core 声明、自动全景、必要的消费者/文档是否原子一致
 
 真实 doctor 依赖宿主环境。开发机不能探的项目应诚实保持未检;不要把“探不到”改写成正常。

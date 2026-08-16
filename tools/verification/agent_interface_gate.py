@@ -16,16 +16,17 @@ REPO = Path(__file__).resolve().parents[2]
 def commands(mode: str, report: Path) -> list[tuple[str, list[str], int]]:
     py = sys.executable
     offline = [
-        ("domain-surface-drift", [py, "domain/ops/compile-surfaces.py", "--check"], 180),
+        ("domain-layout", [py, "tools/verification/check_domain_layout.py"], 60),
+        ("domain-surface-drift", [py, "domain/compiler/build_surfaces.py", "--check"], 180),
         ("domain-surface-contract", [py, "domain/tests/selftest_surface_v2.py"], 180),
         ("domain-kernel", [py, "domain/ops/selftest_domain_kernel.py"], 180),
         ("domain-context", [py, "domain/ops/selftest_context_protocol.py"], 180),
-        ("team-contract", [py, "team/ops/validate.py"], 300),
-        ("team-lifecycle", ["bash", "team/team-ops/selftest_lifecycle.sh"], 300),
+        ("team-contract", [py, "team/team-ops/validate.py"], 300),
+        ("team-lifecycle", ["bash", "team/governance/tests/selftest_lifecycle.sh"], 300),
         ("agent-profile-drift", [py, "agent-profile/ops/compile.py", "--check"], 300),
         ("agent-profile-contract", [py, "agent-profile/ops/validate.py"], 300),
         ("brain-contract", ["bash", "brain-mcp/run-selftests.sh"], 1800),
-        ("architecture-drift", [py, "architecture/materialize/compile/model.py", "--check"], 180),
+        ("architecture-drift", [py, "architecture/views/gen_system_model.py", "--check"], 180),
         ("architecture-contract", [py, "architecture/architecture-ops/validate_model.py"], 180),
         ("semantic-cards", [py, "brain-mcp/app/semantic/compiler/validate.py"], 180),
         ("semantic-package-drift", [py, "brain-mcp/app/semantic/compiler/build.py", "--check"], 180),

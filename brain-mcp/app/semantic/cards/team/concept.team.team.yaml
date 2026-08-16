@@ -18,7 +18,7 @@ source_refs:
   - docs/design/1-citizens/team.md
   - team/core/roster.yaml
 deployment_evidence:
-  - team/team-ops/checkup.py
+  - team/governance/checkup.py
 relations:
   contains: [concept.team.agent, concept.team.profile]
 last_reconciled: "2026-07-29"

@@ -5,7 +5,7 @@
 > **权威决策:** [ADR 0083](../adr/0083-board-capability-projection-into-cockpit.md)(看板切能力)、
 > [ADR 0082](../adr/0082-reach-tiering-open-controlled-uncontrolled-surfaces.md)(穿透分级)。
 > **现状真相层:** [`docs/design/opc-cockpit.md`](../design/opc-cockpit.md) §4.3、
-> [`docs/design/system-topology.md`](../design/system-topology.md) §7。
+> [`docs/design/6-infra/infra.md`](../design/system-topology.md) §7。
 >
 > **本计划包含:** 看板读投影(板/图/卡详情)、四动作写闭集、Brain 侧面门扩展、Cockpit 契约/投影/前端、验收门。
 >

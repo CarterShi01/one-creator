@@ -17,9 +17,9 @@ last_reconciled: "2026-08-16"
 
 ## 这一枝解决什么问题
 
-一个系统长大以后，最先烂掉的不是功能，是**"这件事归谁管"没有答案**。同一个事实被两个地方
-各存一份，改的时候只改了一处；或者某个模块开始顺手保存别人的数据，慢慢长成谁都绕不开的
-中心。这两种病都源于同一件事：所有权没有被明确声明过。
+一个系统长大以后，最先烂掉的不是功能，是**"这件事归谁管"没有答案**：同一个事实两处各存
+一份、改时只改了一处；或者某个模块顺手保存别人的数据，长成谁都绕不开的中心。
+两种病同源：所有权没有被明确声明过。
 
 这一枝的做法是：把系统里的业务事实切成九块，每块指定唯一的所有者，并且**强制所有者用一种
 统一的格式把"我拥有什么、能对它做什么"公开出来**。这份公开声明由代码编译得到，不是手写的
@@ -29,7 +29,7 @@ last_reconciled: "2026-08-16"
 
 一个模块要成为[一级公民](../glossary.md#一级公民)，判据只有一条：**它向外发布了一份
 [DomainSurface](../glossary.md#domainsurface)**。发布名单在
-`domain/surface_compile/discover.py:9`，编译产物是仓根的 `.gen/domain-surfaces.v2.json`。
+`domain/compiler/discover.py:9`，编译产物是仓根的 `.gen/domain-surfaces.v2.json`。
 
 | 公民 | 它拥有的事实 | [truth](../glossary.md#truth) 介质 | 操作数 | 读面数 |
 |---|---|---|---|---|
@@ -109,10 +109,9 @@ domain.yaml 的声明   ┘                               └→ Agent Profile �
 input/result schema、[approval](../glossary.md#approval)）、**resources**（读面及其 URI 模板）、
 以及可选的 **[operator](../glossary.md#operator)**。
 
-**不能进 Surface 的：** 具体是哪只[手](../glossary.md#hand)、endpoint 地址、安装目标路径、
-插件与钩子、任何密钥。这些都是消费侧的事——公民不知道自己会被谁调用，这正是它可以被换掉的
-前提。相关定义见 `domain/definition.py:11`（TruthSpec）、`domain/definition.py:24`（OperatorSpec）、
-`domain/definition.py:42`（DomainDefinition）。
+**不能进 Surface 的：** 具体是哪只[手](../glossary.md#hand)、endpoint、安装路径、插件与钩子、
+任何密钥——公民不知道自己会被谁调用，这正是它可以被换掉的前提。
+类型定义见 `domain/definition.py:11`、`:24`、`:42`。
 
 ## 一次操作要不要人确认
 
@@ -126,8 +125,8 @@ input/result schema、[approval](../glossary.md#approval)）、**resources**（�
 | `writer-has-workitem-scope` | 写入者须持有该 WorkItem 的作用域 | `workitem/ledger-append` `memory/doc-write` |
 | `explicit-human-confirmation` | 必须由人明确确认 | 所有 `upsert` / `accept` / `cancel` / `archive` |
 
-判据是**这次写会不会改变系统对"该做什么"的判断**。台账追加不会（它记录已发生的事），
-所以是 scope 档；创建一个 WorkItem 会（它凭空多出一件要做的事），所以必须人确认。
+判据是**这次写会不会改变系统对"该做什么"的判断**：台账追加只记录已发生的事，
+而创建一个 WorkItem 凭空多出一件要做的事。
 
 ## 公民之间怎么串起来
 
@@ -151,13 +150,17 @@ input/result schema、[approval](../glossary.md#approval)）、**resources**（�
 
 1. 想清楚它拥有什么、**明确不拥有什么**——后者写不出来就说明边界还没想清楚，不要往下走。
 2. 选声明方式：有结构化对象用 typed Manager，是无界正文用 `domain.yaml`。
-3. 登记进 `domain/surface_compile/discover.py:9`；用 typed Manager 的还要登记
+3. 登记进 `domain/compiler/discover.py:9`；用 typed Manager 的还要登记
    `discover.py:14` 的类路径。
-4. 重编 Surface 并跑校验：
+4. 按职责建目录——**`<公民>-ops/` 装机械契约（确定性校验），`governance/` 装需要判断的
+   治理，`views/` 装生成的投影**。目标端安装不归公民，归
+   [Distribution](../glossary.md#distribution)。布局由 `tools/verification/check_domain_layout.py:10` 守。
+5. 重编 Surface 并跑校验：
 
 ```bash
-python3 domain/ops/compile-surfaces.py --check
+python3 domain/compiler/build_surfaces.py --check
 python3 domain/tests/selftest_surface_v2.py
+python3 tools/verification/check_domain_layout.py
 ```
 
 **最容易犯的错是让一个公民开始拥有比它自己大的东西。** 判断方法：想往公民 X 里加的那个

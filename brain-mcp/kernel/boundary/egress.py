@@ -990,7 +990,7 @@ def _portal_names(values, limit=200):
 
 
 def team_portal(doc):
-    """`team/.gen/portal.json` → Cockpit 四镜头的构造式白名单。
+    """`team/.gen/views/portal.json` → Cockpit 四镜头的构造式白名单。
 
     只放行 stats / roles / resources / health。原文件里的 marketplaces 明细、planes、
     lifecycle、candidates、suggestions 均不 pick,因此不可能随快照出境。

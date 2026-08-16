@@ -575,9 +575,8 @@ def selftest():
     # 为什么打桩而不是扫代码里有没有那几个字符串:间接调用绕得过文本扫描,绕不过打桩。
     # 而这两条恰恰都是**经好几层间接**才踩到的(snapshot → infra → infra_view → doctor)。
     probed, swept = [], []
-    _repo.ensure_infra_ops()
     _repo.ensure_usage()
-    import doctor as _D
+    _D = _repo.infra_doctor()
     import sweep as _S
     _o_check, _o_sweep = _D.run_check, _S.sweep
     _D.run_check = lambda *a, **kw: (probed.append(a), ("ok", "stub"))[1]
@@ -616,7 +615,7 @@ def selftest():
 #   python3 brain-mcp/app/snapshot.py --dry-run     # 打印快照(裸 host 也能跑)
 #
 # ⚠️ 本模块有了 `__main__` = 「裸跑会建 snapshot」的入口。
-#    `infra/infra-ops/doctor.py::SNAPSHOT_ENTRYPOINTS` 必须收录本文件路径,
+#    `infra/governance/doctor.py::SNAPSHOT_ENTRYPOINTS` 必须收录本文件路径,
 #    否则 2026-07-27 那条 fork bomb 的防线对新路径失效。
 def main(argv=None):
     import argparse

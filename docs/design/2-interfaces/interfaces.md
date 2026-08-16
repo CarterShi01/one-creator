@@ -29,7 +29,7 @@ last_reconciled: "2026-08-16"
 
 ```
 各公民的 Manager / domain.yaml
-          │ 编译
+          │ 编译  domain/compiler/
           ▼
   .gen/domain-surfaces.v2.json          ← 唯一的中间真相
        ├──────────────┬──────────────┐
@@ -47,8 +47,8 @@ last_reconciled: "2026-08-16"
 
 **两者平级，谁都不经过谁。** [Brain MCP](../glossary.md#brain-mcp) 回答"这个工具怎么调"，
 [Agent Profile](../glossary.md#agent-profile) 回答"这个 agent 是谁、需要哪些工具"。
-把身份面塞进控制中心，会让"换一套 agent 人格"变成改控制中心的代码；
-反过来把工具注册塞进身份面，会让每个 agent 各自维护一份工具表。
+身份面塞进控制中心，换一套 agent 人格就要改控制中心；工具注册塞进身份面，
+每个 agent 就各自维护一份工具表。
 
 ## Brain MCP — 机器可调用面
 
@@ -107,7 +107,7 @@ last_reconciled: "2026-08-16"
 ## 自检
 
 ```bash
-python3 domain/ops/compile-surfaces.py --check    # 中间真相有没有漂
+python3 domain/compiler/build_surfaces.py --check    # 中间真相有没有漂
 python3 agent-profile/ops/compile.py              # 重编身份面
 python3 agent-profile/ops/check_drift.py          # 发布物与源是否一致
 ```

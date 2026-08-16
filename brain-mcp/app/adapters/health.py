@@ -107,7 +107,7 @@ def components(path=None):
     results, at = read_state(path)
     if results is None:
         raise FileNotFoundError(
-            "体检结果不存在 —— 先在宿主跑一次 `python3 infra/infra-ops/doctor.py`"
+            "体检结果不存在 —— 先在宿主跑一次 `python3 infra/governance/doctor.py`"
             "(它会写 infra/.state/health.json)")
 
     age = time.time() - at
@@ -187,8 +187,7 @@ def selftest():
     # a newer key the doctor writes, relied on by the cockpit's own
     # infra capacity view — if upstream ever removes it, this fails
     # first, loudly
-    _repo.ensure_infra_ops()
-    import doctor as D
+    D = _repo.infra_doctor()
     assert hasattr(D, "freshness_hours"), "doctor 不再产出 freshness_hours,infra 产能视角会空"
     # two independent definitions of the same file path must stay in
     # sync. This module assembles its own path rather than importing the

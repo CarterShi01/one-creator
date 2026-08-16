@@ -28,7 +28,7 @@ services:
   # ── 常驻 Hermes provider / Hand ─────────────────────────────────────────
   hermes-agent:
     build:
-      context: ./infra/build/hermes-agent   # CC overlay; FROM one-creator/hermes-agent:base (infra/infra-ops/up.sh builds base from vendor/)
+      context: ./infra/build/hermes-agent   # CC overlay; FROM one-creator/hermes-agent:base (infra/deploy/up.sh builds base from vendor/)
     image: one-creator/hermes-agent:cc
     container_name: oc-hermes-agent
     command: gateway run
@@ -122,7 +122,7 @@ services:
       - ./brain-mcp:/one-creator/brain-mcp:ro
       - ./.gen:/one-creator/.gen:ro              # Brain disclosure catalog（生成物，启动期必读）
       - ./architecture:/one-creator/architecture:ro # Architecture 公民契约/manager
-      # project-learner 的机械脊柱 project/project-ops/checkup.py 要读项目/目标声明与 infra 快照输入。
+      # project-learner 的机械脊柱 project/governance/checkup.py 要读项目/目标声明与 infra 快照输入。
       # Resident Agent 只读这些声明层,业务写入仍只经 brain-mcp-orchestrator。
       - ./infra:/one-creator/infra:ro
       - ./project:/one-creator/project:ro
@@ -224,7 +224,7 @@ services:
   # ── 看板 ────────────────────────────────────────────────────────────────
   hermes-webui:
     build:
-      context: ./infra/build/hermes-webui   # CC overlay; FROM one-creator/hermes-webui:base (infra/infra-ops/up.sh builds base from vendor/)
+      context: ./infra/build/hermes-webui   # CC overlay; FROM one-creator/hermes-webui:base (infra/deploy/up.sh builds base from vendor/)
     image: one-creator/hermes-webui:cc
     container_name: oc-hermes-webui
     depends_on:
@@ -449,7 +449,7 @@ services:
     image: one-creator/hermes-agent:cc
     container_name: oc-otel-ingest
     entrypoint: ["/opt/hermes/.venv/bin/python"]
-    command: ["/one-creator/team/team-ops/usage/otel_ingest.py", "--port", "4318"]
+    command: ["/one-creator/team/governance/usage/otel_ingest.py", "--port", "4318"]
     user: "${UID:-1000}:${GID:-1000}"
     environment:
       - PYTHONUNBUFFERED=1

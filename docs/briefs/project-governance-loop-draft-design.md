@@ -65,7 +65,7 @@ ADR-0065 裁决 A:**实例归项目**。cron / 手 / token 消耗全落在项目
 
 ## 4. 机械脊柱:四层传感器(全部零 LLM)
 
-`project/project-ops/checkup.py` = 读快照 + 读声明层 + 读物化落点的**纯派生器**。
+`project/governance/checkup.py` = 读快照 + 读声明层 + 读物化落点的**纯派生器**。
 
 | 层 | 信号 | 数据源 | 现状 |
 |---|---|---|---|

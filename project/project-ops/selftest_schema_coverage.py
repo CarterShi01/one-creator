@@ -241,8 +241,7 @@ def main():
     print("── 旧路确实没了 ────────────────────────────────────────────")
     chk("⑲ `project/core/project.schema.json` 已删",
         not os.path.isfile(os.path.join(REPO, "project", "core", "project.schema.json")))
-    validator = os.path.join(REPO, "project", "materialize", "model",
-                             "validate_projects.py")
+    validator = os.path.join(REPO, "project", "project-ops", "validate_projects.py")
     with open(validator, encoding="utf-8") as stream:
         text = stream.read()
     chk("⑲ 校验器改用 `Project` 判形状,不再 jsonschema.validate 项目声明",

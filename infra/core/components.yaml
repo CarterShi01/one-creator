@@ -80,7 +80,7 @@ components:
     area: substrate
     category: mechanism
     domain: scheduling
-    declared_in: infra/infra-ops/doctor.py
+    declared_in: infra/governance/doctor.py
     critical: false   # doctor 查别人;它自己断了由 heartbeat/人发现(不做双向依赖)
     doctor: { check: "host-cron:doctor.py" }
     # 两个节奏,别合并(2026-07-27):
@@ -92,15 +92,15 @@ components:
     # 为什么是每小时而不是更密(2026-07-27 创始人定):doctor 查的全是**慢变量**
     # (容器在不在、cron 在不在、备份多久前),秒级实时零意义;容器级故障本应由
     # restart policy 兜底。doctor 是**低频体检**,不是监控。
-    recovery: { how: "crontab 加两行:0 * * * * python3 <repo>/infra/infra-ops/doctor.py --no-alert >> /tmp/oc-doctor-refresh.log 2>&1 与 0 10 * * * python3 <repo>/infra/infra-ops/doctor.py >> /tmp/oc-doctor.log 2>&1", data: "脚本随 repo" }
+    recovery: { how: "crontab 加两行:0 * * * * python3 <repo>/infra/governance/doctor.py --no-alert >> /tmp/oc-doctor-refresh.log 2>&1 与 0 10 * * * python3 <repo>/infra/governance/doctor.py >> /tmp/oc-doctor.log 2>&1", data: "脚本随 repo" }
   - name: host-cron-learning-heartbeat
     layer: host
     area: learning
     category: mechanism
     domain: scheduling
-    declared_in: infra/infra-ops/learning-heartbeat.sh
+    declared_in: infra/governance/learning_heartbeat.sh
     critical: true
-    doctor: { check: "host-cron:learning-heartbeat.sh" }
+    doctor: { check: "host-cron:learning_heartbeat.sh" }
     recovery: { how: "crontab 加行(ADR 0056)", data: "脚本随 repo" }
   # 删于 2026-07-28:`host-cron-bus-sync`(bus 双向同步,ADR 0062/0063)。
   # bus 已于 2026-07-26 完全退出(ADR 0072 §7),`dumper/cron.sh` 连同 `dump_bundle.py` 已删。
@@ -126,7 +126,7 @@ components:
     declared_in: docker-compose.yml
     critical: true
     doctor: { check: "container:oc-hermes-agent" }
-    recovery: { how: "infra/infra-ops/up.sh", data: "Storage provider 白名单 snapshot + 独立凭证 runbook" }
+    recovery: { how: "infra/deploy/up.sh", data: "Storage provider 白名单 snapshot + 独立凭证 runbook" }
     agent_provider_contract:
       provider: hermes
       identities: [hand, resident-agent-provider]
@@ -153,7 +153,7 @@ components:
     declared_in: docker-compose.yml
     critical: true
     doctor: { check: "container:oc-hermes-webui" }
-    recovery: { how: "infra/infra-ops/up.sh", data: "Storage provider 白名单 snapshot + 独立凭证 runbook" }
+    recovery: { how: "infra/deploy/up.sh", data: "Storage provider 白名单 snapshot + 独立凭证 runbook" }
     surfaces: [hermes-webui://chat]
   # 删于 2026-08-11:`brain-mcp`(:8930 的 thin 面)。它已随 **ADR 0091** 于 2026-08-05 退役
   # ——认证成为唯一权限边界后,hand/orchestrator 双面合并,`docker-compose.yml` 里只留退役说明。
@@ -170,7 +170,7 @@ components:
     declared_in: docker-compose.yml
     critical: true   # :8932 座舱面(founder 的 CC 靠它连脑;review 补漏)
     doctor: { check: "container:oc-brain-mcp-orchestrator" }
-    recovery: { how: "infra/infra-ops/up.sh", data: "无状态" }
+    recovery: { how: "infra/deploy/up.sh", data: "无状态" }
   - name: brain-mcp-cockpit-bot
     layer: compose
     area: brain
@@ -179,7 +179,7 @@ components:
     declared_in: docker-compose.yml
     critical: true   # :8933 公网 Panel 专用 Function surface(ADR 0079);挂了公网面板写不进声明
     doctor: { check: "container:oc-brain-mcp-cockpit-bot" }
-    recovery: { how: "infra/infra-ops/up.sh", data: "无状态(OC_MCP_PRINCIPAL=founder 由部署写死)" }
+    recovery: { how: "infra/deploy/up.sh", data: "无状态(OC_MCP_PRINCIPAL=founder 由部署写死)" }
   - name: silverbullet
     layer: compose
     area: notebook
@@ -188,7 +188,7 @@ components:
     declared_in: docker-compose.yml
     critical: false
     doctor: { check: "container:oc-silverbullet" }
-    recovery: { how: "infra/infra-ops/up.sh", data: "notebook(独立 git repo)" }
+    recovery: { how: "infra/deploy/up.sh", data: "notebook(独立 git repo)" }
   - name: lark-mcp
     layer: compose
     area: info-gateway
@@ -197,7 +197,7 @@ components:
     declared_in: docker-compose.yml
     critical: false
     doctor: { check: "container:oc-lark-mcp" }
-    recovery: { how: "infra/infra-ops/up.sh", data: "named volume lark-data + .env 凭证" }
+    recovery: { how: "infra/deploy/up.sh", data: "named volume lark-data + .env 凭证" }
   - name: playwright-mcp
     layer: compose
     area: hands
@@ -206,7 +206,7 @@ components:
     declared_in: docker-compose.yml
     critical: false
     doctor: { check: "container:oc-playwright-mcp" }
-    recovery: { how: "infra/infra-ops/up.sh", data: none }
+    recovery: { how: "infra/deploy/up.sh", data: none }
   - name: cli-proxy-api
     layer: compose
     area: router
@@ -215,20 +215,20 @@ components:
     declared_in: docker-compose.yml
     critical: true
     doctor: { check: "container:oc-cli-proxy-api" }
-    recovery: { how: "infra/infra-ops/up.sh", data: "external/router/cli-proxy-api/config.yaml(gitignored,含 key)" }
+    recovery: { how: "infra/deploy/up.sh", data: "external/router/cli-proxy-api/config.yaml(gitignored,含 key)" }
   - name: usage-sweep
     layer: host
     area: usage
     category: mechanism
     domain: scheduling
-    declared_in: team/team-ops/usage/sweep.py
+    declared_in: team/governance/usage/sweep.py
     critical: false   # 采集断了修剪数据变陈,但不影响系统运行;doctor 报即可
     doctor: { check: "host-cron:sweep.py" }
     # ★ 2026-07-27:座舱快照的 usage 源已改成**读**这条 cron 落的盘。
     #   原来是每个快照请求直接调 sweep() —— 而 sweep 会推进 last-seen 游标,
     #   于是面板和这条 cron **抢同一份增量**,谁先跑谁消费掉(账本可能因为有人开面板而少记)。
     #   现在只有这条 cron 会推进游标;它断了 = 座舱的用量数字变陈(会带过期标注),不是变 0。
-    recovery: { how: "crontab 加行:45 9 * * * docker exec oc-brain-mcp-orchestrator python3 /one-creator/team/team-ops/usage/sweep.py", data: "探头 side-state + 采集结果落 Storage ledger.usage" }
+    recovery: { how: "crontab 加行:45 9 * * * docker exec oc-brain-mcp-orchestrator python3 /one-creator/team/governance/usage/sweep.py", data: "探头 side-state + 采集结果落 Storage ledger.usage" }
   - name: otel-ingest
     layer: compose
     area: usage
@@ -237,7 +237,7 @@ components:
     declared_in: docker-compose.yml
     critical: false
     doctor: { check: "container:oc-otel-ingest" }
-    recovery: { how: "infra/infra-ops/up.sh", data: none }
+    recovery: { how: "infra/deploy/up.sh", data: none }
   - name: agentgateway
     layer: compose
     area: info-gateway
@@ -280,7 +280,7 @@ components:
     declared_in: docker-compose.yml
     critical: false   # 与 playwright-mcp 同档:工具面断了疼,但不瘫痪系统
     doctor: { check: "container:oc-bridge-socat-browser" }
-    recovery: { how: "infra/infra-ops/up.sh;IP 变了先核 Windows 端 `tailscale ip -4`", data: none }
+    recovery: { how: "infra/deploy/up.sh;IP 变了先核 Windows 端 `tailscale ip -4`", data: none }
   - name: bridge-socat-win
     layer: compose
     area: hands
@@ -289,7 +289,7 @@ components:
     declared_in: docker-compose.yml
     critical: false
     doctor: { check: "container:oc-bridge-socat-win" }
-    recovery: { how: "infra/infra-ops/up.sh;IP 变了先核 Windows 端 `tailscale ip -4`", data: none }
+    recovery: { how: "infra/deploy/up.sh;IP 变了先核 Windows 端 `tailscale ip -4`", data: none }
   - name: bridge-socat-cu
     layer: compose
     area: hands
@@ -298,7 +298,7 @@ components:
     declared_in: docker-compose.yml
     critical: false
     doctor: { check: "container:oc-bridge-socat-cu" }
-    recovery: { how: "infra/infra-ops/up.sh;IP 变了先核 Windows 端 `tailscale ip -4`", data: none }
+    recovery: { how: "infra/deploy/up.sh;IP 变了先核 Windows 端 `tailscale ip -4`", data: none }
 
   # ── L3 常驻 HTTP 能力桥(2026-08-12 core-host 实证)──────────────────────────
   # catalog 的 Dify / Idea Factory 端点并不是无主的 172.18.0.1 端口；它们由
@@ -447,13 +447,13 @@ components:
     area: records
     category: mechanism
     domain: knowledge-storage
-    declared_in: project/materialize/compile/apply.py
+    declared_in: project/governance/materialization_drift.py
     critical: false
     # ADR 0069:声明是真相、物化是可弃副本。改了 project/core/<slug>.yaml 后各手已物化的
     # .oc/project.json 会**静默变陈** —— 没这道检查没人会发现。方向是【物化 ↔ 声明】,
     # 与 records-substrate-drift 的【声明 ↔ 现实】互补(后者查 substrate 推导缓存,仍成立)。
-    doctor: { check: "cmd:python3 project/materialize/compile/apply.py --drift" }
-    recovery: { how: "对漂移项目重跑 project/materialize/compile/apply.py <slug> --hand <hand> --workdir <dir>", data: none }
+    doctor: { check: "cmd:python3 project/governance/materialization_drift.py" }
+    recovery: { how: "对漂移项目重跑 distribution/apply/project_context.py <slug> --hand <hand> --workdir <dir>", data: none }
   - name: cockpit-data-endpoint
     layer: compose
     area: brain

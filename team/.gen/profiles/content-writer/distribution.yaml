@@ -1,0 +1,9 @@
+name: content-writer
+description: 内容创作:种草/科普/文案内容草稿,品牌嗓音
+version: 0.1.0
+hermes_requires: '>=0.13.0'
+author: one-creator
+license: MIT
+distribution_owned:
+- SOUL.md
+- skills/

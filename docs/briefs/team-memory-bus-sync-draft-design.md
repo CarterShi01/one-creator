@@ -16,7 +16,7 @@
 > | bus 分支契约 / `dump_bundle.py` 推送 / 10 分钟 cron | ⛔ **作废**,改走隧道直调 |
 > | 公网 bundle 只读端点 | ⛔ 改由大脑 `GET /bundle/*` 直发(ADR 0055) |
 > | **意图流字段白名单**(§4) | ✅ **仍然有效** —— 落在 `dumper/intents.py` |
-> | **SLUG_RE 规则**(§4) | ✅ **仍然有效** —— `project/materialize/model/project_resolver.py` 引它 |
+> | **SLUG_RE 规则**(§4) | ✅ **仍然有效** —— `project/declarations.py` 引它 |
 >
 > 权威现状见 [ADR 0072](../adr/0072-cross-domain-tunnel-replaces-bus-as-primary-path.md)。
 

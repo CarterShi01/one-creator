@@ -18,7 +18,7 @@ source_refs:
   - docs/design/1-citizens/project-goal-intent.md
   - project/model.py
 deployment_evidence:
-  - project/project-ops/checkup.py
+  - project/governance/checkup.py
 relations:
   belongs_to: [concept.goal.area]
   serves: [concept.goal.goal]

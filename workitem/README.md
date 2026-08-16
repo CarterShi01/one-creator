@@ -14,7 +14,9 @@ It is not an alias for Task and does not own a second Task/DAG/Run state machine
 | `core/artifact-index.schema.json` | Named formal deliverables and refs |
 | `core/labels.yaml` | Controlled business-classification values |
 | `api.py` | Public read/validation boundary |
-| `.gen/workitem-contract.v1.json` | Deterministic Cockpit-facing contract |
+| `compile/gen_contracts.py` | Generate the target-neutral machine contract |
+| `.gen/contracts/workitem-contract.v1.json` | Deterministic Cockpit-facing contract |
+| `templates/single/` | Work Unit document templates |
 | `workitem-ops/validate_workitems.py` | Contract and manifest validation |
 
 Instance locations are deliberately outside this declaration module:
@@ -31,5 +33,6 @@ Validation:
 
 ```bash
 python workitem/workitem-ops/validate_workitems.py --selftest
-python workitem/materialize/compile/gen-contracts.py --check
+python workitem/compile/gen_contracts.py --check
+python workitem/workitem-ops/create_context.py --check
 ```

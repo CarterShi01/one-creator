@@ -1,0 +1,34 @@
+{
+  "name": "dev",
+  "description": "后端/实现:挑顶票→choose-engine 委派 Claude Code/Codex→开 draft PR;【交付物】后端实现 / draft-PR;【不做】写测试 / 改接口契约 / merge / 部署",
+  "version": "0.1.0",
+  "skills": [
+    {
+      "id": "autonomous-ai-agents",
+      "name": "autonomous-ai-agents",
+      "description": "构建自治 AI agent 的方法论:目标分解、工具设计、ReAct 循环、护栏与失败兜底。",
+      "tags": [
+        "skill",
+        "engineering"
+      ]
+    },
+    {
+      "id": "software-development",
+      "name": "software-development",
+      "description": "软件开发工程方法:架构设计、实现、写测试、代码评审的全流程纪律。工程角色的底座手艺。",
+      "tags": [
+        "skill",
+        "engineering"
+      ]
+    },
+    {
+      "id": "writing-plans",
+      "name": "writing-plans",
+      "description": "把目标拆成有序、可执行的实施计划(步骤/依赖/验收)。本地自建 skill。",
+      "tags": [
+        "skill",
+        "engineering"
+      ]
+    }
+  ]
+}

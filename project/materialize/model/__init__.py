@@ -1,1 +1,0 @@
-"""Internal Project declaration models."""

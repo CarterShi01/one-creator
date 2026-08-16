@@ -42,7 +42,7 @@ auto-company 那批提案已有出处(见「目标层/组合层治理」节的�
 - **S4 当前那个份额是估算,且它的自检是死的**:`cards-only` 分支下 `tokens={}`,
   使 `S3-attribution-poor`(专门喊"归属不可信"的告警)恒不触发 —— 即**归属最差的档位里,
   查归属的告警关着**。屏上 `basis_note` 会说明是卡动估算;别把那个百分比当 token 份额读。
-  引用:`project/project-ops/sensors.py:281-345` · `project/project-ops/thresholds.yaml`(0.7/0.3)。
+  引用:`project/governance/sensors.py:281-345` · `project/governance/thresholds.yaml`(0.7/0.3)。
 
 ---
 
@@ -195,8 +195,8 @@ root 派给 team-builder,带 source_role + digest"。解耦后 `workflow.py` 与
   与真实物化根可能不是同一个，或报告生成于物化之前；不能再把该 skip 解释成“声明在、现实没有”。
 - **下一步**:在核心机以 E2E 实际 actor HOME 重跑 CC05 → 报告应 pass；若仍 skip，输出其解析到的
   `OC_CC_HOME`/HOME 与 hook 根（只报路径，不读凭证），修测试环境定位。
-- **引用**:`e2e/cases/cc-collab.sh::tc_CC05` · `team/materialize/compile/cc/apply.sh` ·
-  `team/core/catalog.yaml`
+- **引用**:`e2e/cases/cc-collab.sh::tc_CC05` · `distribution/tests/selftest_native_install.py` ·
+  `distribution/apply/package_applier.py` · `team/core/catalog.yaml`
 
 ## board-view 已修复，但完整守卫仍未进 CI
 
@@ -302,7 +302,7 @@ root 派给 team-builder,带 source_role + digest"。解耦后 `workflow.py` 与
   不重跑已绿的 T0/T1 当作进展 ·
   引用:[`docs/handoff/2026-07-27-goal-layer-acceptance/004-core-report.md`](handoff/2026-07-27-goal-layer-acceptance/004-core-report.md) ·
   [`docs/briefs/project-learner-spec-and-plan.md` §9.9](briefs/project-learner-spec-and-plan.md)
-- **阻塞根源:全仓没有 per-project token 成本源**。B5 实施时核实:`team/team-ops/usage/sweep.py` 的两个探头
+- **阻塞根源:全仓没有 per-project token 成本源**。B5 实施时核实:`team/governance/usage/sweep.py` 的两个探头
   (`hermes_usage_scrape` = skill 激活计数 · `gateway_scrape` = 网关 prometheus)与 `otel_ingest`
   (只折叠 skill 事件)**都不是 token、也都没有 project 维度**。
   所以 S4 的注意力份额现在只能跑 `cards-only` 基准(按卡动估算,已在输出里显式标明精度低),
@@ -314,19 +314,19 @@ root 派给 team-builder,带 source_role + digest"。解耦后 `workflow.py` 与
     最细标签是 role 不是 project);router `cli-proxy-api` 只能覆盖大脑 `think`,**看不见 CC 手**
     —— 手是 `claude -p` 带 OAuth 直连 Anthropic(`team/core/hands.yaml:129-133` 那道 COST GATE 即为此存在),
     而手才是大头。
-  - **消费端已建好在空转**:`project/project-ops/sensors.py` 的 `cost+cards` 分支完整存在,
+  - **消费端已建好在空转**:`project/governance/sensors.py` 的 `cost+cards` 分支完整存在,
     归属函数 `brain-mcp/domains/project/project_scope.py::slug_from_path()` 也成熟。
     喂进 `cost.by_project`,**`sensors.py` 一行不用改**就活。
   - **动工前先 spike 两个未知量**:装着的 CC 版本 metrics 里有没有 token 字段;
     `OTEL_RESOURCE_ATTRIBUTES` 会不会挂到 metrics 上。当前 `otel_ingest.py:101` 只收 `/v1/logs`,
     且全仓**没有任何地方设过 `OTEL_METRICS_EXPORTER`** —— metrics 管道两头都没接。
   - 之后约六处窄改动:`hands.yaml` 加 metrics 导出 + 注入 project 属性 → `otel_ingest` 加 `/v1/metrics` 分支
-    与 token fold → `team/materialize/state/oc_usage.py:72 record()` 加 project/token 字段 →
+    与 token fold → `team/usage.py::record()` 加 project/token 字段 →
     投影发 `cost.by_project`/`cost.unattributed` → `brain-mcp/kernel/boundary/egress.py` 白名单放行
     (construct 式,不列会静默丢)。
   ⚠️ 设计时一并考虑阶段 3 的另一个消费者(per-step / per-workflow),别建完 per-project 再返工 ·
   引用:[`docs/briefs/project-instance-attribution-spec-and-plan.md` §1.3](briefs/project-instance-attribution-spec-and-plan.md)。
-- **阈值未经真实数据校准**:`project/project-ops/thresholds.yaml` 的 7 个阈值是**拍的**
+- **阈值未经真实数据校准**:`project/governance/thresholds.yaml` 的 7 个阈值是**拍的**
   (idle 30/90 · mismatch 15/30 · blocked 14 · 归属 20%)。第一版必然要么太吵要么太哑。
   状态:待观察 · 归属:创始人 · 堵点:B5 已落地,现在缺的是**时间** —— 核心机连续跑 4-6 周 ·
   下一步:按实际噪声率调一次(**改 yaml 不改代码**)。
@@ -554,7 +554,8 @@ root 派给 team-builder,带 source_role + digest"。解耦后 `workflow.py` 与
 - **堵点/why**:仅当"24×7 在线"约束改变、决定迁 Mac 时才激活;当前不适用。
 - **下一步**:若将来决定迁移,按该评估档 §八 清单执行。
 
-> 注(P3.4 triage):`docs/research/super-team-blueprint.md` 里的 seat-validator/gen-profiles.py 待办**已过时**(seat-validator 方案已废弃,见记忆 `routing-surface-is-description-owns-retired`;gen-profiles.py 现存于 `team/materialize/compile/hermes/`),不收割。
+> 注(P3.4 triage):`docs/research/super-team-blueprint.md` 里的 seat-validator/gen-profiles.py 待办**已过时**；
+> seat-validator 方案与旧 Team profile generator 均已退役，不收割。
 
 ---
 

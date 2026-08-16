@@ -99,7 +99,7 @@ ADR 0075 §6 已指出:`profile_ask` 的每次调用都会写进该 profile 的�
 
 ### 3.1 ⚠️ 硬前置:cron 必须先可观测
 
-`docs/design/learning-loop.md` 记着一次实证:
+`docs/design/7-selfcheck/learning.md` 记着一次实证:
 
 > 2026-07-02:原生 cron 调度器 6-23 起停摆 → deposit 队列(`.reflux/pending.md`)
 > **只进不出 10 天、39 条积压**;同期 hermes-home 每 10 分钟备份 commit 一并停 ——
@@ -167,7 +167,7 @@ runlog 是无门槛全收的**归档层**,量级完全不同,混进注入会挤�
 ## 六、相关
 
 - 概念层定位:[`docs/design/1-citizens/citizens.md`](../design/concept-hierarchy.md) §2(两横切)
-- 现有学习环:[`docs/design/learning-loop.md`](../design/learning-loop.md) ·
+- 现有学习环:[`docs/design/7-selfcheck/learning.md`](../design/learning-loop.md) ·
   [`docs/design/learning-lines.md`](../design/learning-lines.md)
 - 记忆污染威胁模型:[ADR 0075](../adr/0075-cockpit-bot-synchronous-profile-ask-capability-gate.md) §6
 - 出境纪律:[`docs/design/cross-domain-data-plane.md`](../design/cross-domain-data-plane.md)

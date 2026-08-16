@@ -19,9 +19,7 @@ jobs:
         run: |
           python3 infra/infra-ops/validate.py
       - name: doctor selftest(check 分发红绿例,离线)
-        run: python3 infra/infra-ops/doctor.py --selftest
+        run: python3 infra/governance/doctor.py --selftest
       - name: Infra API 可解析 + 全景视图 in-sync(生成物应已提交)
         run: |
-          python3 infra/infra-ops/gen-system-view.py
-          git diff --exit-code infra/README.md \
-            || (echo "::error::infra/README.md 全景过期,跑 gen-system-view.py 并提交"; exit 1)
+          python3 infra/views/gen_system_view.py --check

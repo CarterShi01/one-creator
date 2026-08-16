@@ -1,0 +1,13 @@
+{
+  "skills": [
+    "productivity",
+    "research"
+  ],
+  "plugins": [
+    "anthropics-skills/document-skills",
+    "knowledge-work/marketing",
+    "marketingskills"
+  ],
+  "mcp": [],
+  "toolsets": []
+}

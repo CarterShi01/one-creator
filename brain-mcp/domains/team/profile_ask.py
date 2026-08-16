@@ -585,8 +585,8 @@ Never actually calls hermes."""
         globals()["_SPEC_SOURCE_ERROR"] = _orig_err
 
     # tool surface
-    chk("CONSULT 在座舱面、不在手面",
-        "profile_ask" in PERSONA.COCKPIT_SURFACE and "profile_ask" not in PERSONA.HAND_SURFACE)
+    chk("CONSULT 同时在手面与座舱面(ADR 0111)",
+        "profile_ask" in PERSONA.COCKPIT_SURFACE and "profile_ask" in PERSONA.HAND_SURFACE)
 
     print(f"\nprofile_ask selftest: {sum(ok)} 过 · {len(ok) - sum(ok)} 败")
     return all(ok)

@@ -1,7 +1,7 @@
 # team/eval — 执行真值核验(测『工作』,不是测团队)
 
 > **范围(拆分后)**:eval 只回答**「这件交付的工作对不对」**——对 agent 产出的**独立**真值核验。
-> **路由/设计评测(score_native · bench · gate · 探针)已迁到 `team/team-ops/routing/`**(那是"测团队",
+> **路由/设计评测(score_native · bench · gate · 探针)已迁到 `team/governance/routing/`**(那是"测团队",
 > 属团队健康闭环);本目录只留"测工作"的执行 validators。边界见 `team/team-ops/README.md`。
 
 ## 为什么独立成一层
@@ -34,4 +34,4 @@ team/eval/validators/dev.sh --selftest
 
 - **不用 LLM 裁判**:执行对错要可复算、可审计,故只信客观真值源。
 - **没真值源 → SKIP,不 PASS**:graceful degradation,诚实于覆盖度(security.sh 的 ABC 清单)。
-- 路由/团队设计的评测**不在这里**——去 `team/team-ops/routing/`(测团队是另一个交付物)。
+- 路由/团队设计的评测**不在这里**——去 `team/governance/routing/`(测团队是另一个交付物)。

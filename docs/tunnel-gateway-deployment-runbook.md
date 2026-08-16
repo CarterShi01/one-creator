@@ -4,7 +4,7 @@ title: "隧道网关部署 runbook — 核心机 tag:brain + 北京机 tag:publi
 status: current
 summary: "把跨域主路从 bus 邮筒切到 tailnet 隧道:核心机打 tag:brain 只开 :8932,北京机以容器内 userspace tailscaled 加入 tailnet 做网关。含 ACL 快照/回滚与一键掐断。"
 design_ref: cross-domain-data-plane
-last_reconciled: "2026-07-26"
+last_reconciled: "2026-08-16"
 ---
 
 # 隧道网关部署 runbook
@@ -47,9 +47,9 @@ cd ~/one-creator && git pull
 docker compose up -d brain-mcp brain-mcp-orchestrator
 docker compose restart brain-mcp-orchestrator
 
-# ★ 生成手的装备(oc join 拉的就是它)—— 不能省
-python3 distribution/bundle/build_bundle.py
-ls -la team/.gen/bundles/     # 必须看到 cc.tar.gz / codex.tar.gz + 各自的 .manifest.json
+# ★ 编译三个 target release（oc join 拉 CC/Codex；Hermes 由受控部署消费）—— 不能省
+python3 distribution/package/build_release.py
+ls -la distribution/.gen/releases/  # 必须看到 claude-code/codex/hermes 的 tar.gz + manifest
 
 # 自检(离线,不需要网络)
 python3 brain-mcp/serve/cockpit_routes.py      # 快照构建器 + 9 个源
@@ -62,35 +62,9 @@ python3 brain-mcp/intent/control/declare_api.py   # 声明层写工具
 > 仍返回 `Not Found`、`/admission` 仍 404 —— 因为跑的是旧进程(已 Up 12 天)。
 > 而 `:8932/bundle/cc` 却是 200(旧进程就有那条路由),**这种"一半好一半坏"最容易误判**。
 
-> ⚠️ **`team/.gen/bundles/` 在 `.gitignore` 里 —— 产物不入库,`git pull` 拉不来。**
+> ⚠️ **`distribution/.gen/releases/` 是本机构建产物，不入库，`git pull` 拉不来。**
 > 不生成的话 `/bundle/<hand>` 永远 404,接入页第 2 步 `oc join` 直接死在拉装备。
-> 而 `install-team.sh` 里这一步是 `|| echo "⚠️ …(非致命)"` —— **失败只打一行警告**,
-> 于是一切看起来正常,直到第一个人接入才炋。所以这里显式跑并 `ls` 确认。
-
-> ⚠️ **`git pull` 报 `unable to unlink ... Permission denied` —— 先看 `team/.gen/` 的属主。**
->
-> ```text
-> error: unable to unlink old 'team/.gen/hands/codex/global-resources.json': Permission denied
-> ```
->
-> 原因:`hermes-webui` 容器**以 root 跑**(上游 init 需要 root,靠 `WANTED_UID/WANTED_GID`
-> 内部降权),且 RW 挂着 `./team`。降权若没覆盖到某次写,产物就落成 `root:root`,
-> 于是宿主用户既不能删也不能替换 —— **`git pull` 会半途失败,仓停在半拉取状态**。
->
-> 这不是偶发:2026-07-27 部署时 `.gen/hands/*` 撞了一次;
-> [`docs/TODO.md`](TODO.md) 里还记着更早的一次 `.gen/profiles/security`。**同一个病,两处。**
->
-> 恢复(不需要宿主 sudo —— 借已在跑的 root 容器):
->
-> ```bash
-> docker compose exec -T -u root hermes-webui chown -R "$(id -u):$(id -g)" /one-creator/team/.gen
-> git reset --mixed origin/master     # 收敛半拉取状态
-> git restore team/.gen               # 丢掉属主变更引起的伪 diff
-> git status --short --branch         # 确认干净且与 origin 平齐
-> ```
->
-> **不要 `sudo chown`** —— 核心机的 deploy 用户没有免密 sudo,而上面这条借的是
-> 已经以 root 运行、且已挂载该路径的容器,不需要任何新权限。
+> 所以这里显式编译并检查三个 manifest；Brain 只读发布这些 release，不再触发编译。
 
 ## A2. 确认端点活着 —— 用**实际绑定地址**
 
@@ -99,7 +73,7 @@ TS=$(tailscale ip -4)
 curl -s http://$TS:8932/cockpit/health          # → ok
 curl -s http://$TS:8932/cockpit/snapshot | head -c 200
 curl -s http://$TS:8932/admission              # → {"keys":[...]}
-curl -s -o /dev/null -w '%{http_code}\n' http://$TS:8932/bundle/cc   # → 200(404 = build_bundle 没跑)
+curl -s -o /dev/null -w '%{http_code}\n' http://$TS:8932/bundle/cc   # → 200(404 = build_release 没跑)
 ```
 
 > compose 里绑的是 `"${OC_TS_IP}:8932:8932"` —— **只监听 tailnet 地址,不监听 127.0.0.1**。

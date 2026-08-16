@@ -20,7 +20,6 @@
 | [`notion-import.md`](notion-import.md) | 从 Notion 导入笔记 —— Hermes 脑遥控(MCP 那条腿) |
 | [`partner-handbook.md`](partner-handbook.md) | Partner 手册 —— 合伙人上机 + 日常操作(OC × CC) |
 | [`remote-access.md`](remote-access.md) | 哪些面允许暴露、按 ADR 0082 穿透分级怎么暴露 |
-| [`resource-model-deploy-runbook.md`](resource-model-deploy-runbook.md) | tier/usage/eval 的 live 接线(ADR 0051/0052) |
 | [`subscription.md`](subscription.md) | OAuth-Haiku shim |
 | [`tunnel-gateway-deployment-runbook.md`](tunnel-gateway-deployment-runbook.md) | 把跨域主路从 bus 邮筒切到 tailnet 隧道:核心机打 tag:brain 只开 :8932,北京机以容器内 userspace tailscaled 加入 tailnet 做网关。含 ACL 快照/回滚与一键掐断。 |
 | [`upgrading.md`](upgrading.md) | 跟进社区最新版(改钉子,不是自动) |
@@ -41,10 +40,8 @@
 | [`nesting-subagent-vs-profile.md`](nesting-subagent-vs-profile.md) | subagent vs profile / delegate vs Kanban |
 | [`notebook-manager.md`](notebook-manager.md) | 旧 Notebook Manager Project/profile 的历史说明；活契约已迁入 Notebook Authority |
 | [`orthogonal-layers-and-orchestration.md`](orthogonal-layers-and-orchestration.md) | 一份给'超级个体'的心智模型 |
-| [`role-capability-and-decision-records.md`](role-capability-and-decision-records.md) | 角色能力 与 决策记录 —— 落地约定(谁住哪) |
 | [`role-team-setup.md`](role-team-setup.md) | 把 role-team 调研变成可跑的团队 |
 | [`super-team-map.md`](super-team-map.md) | 一人公司全景(L0–L6 · 权威整合版) |
-| [`team-hand-layer.md`](team-hand-layer.md) | hand + config(逐域已验证的最佳实践套件,带出处) |
 | [`team-references.md`](team-references.md) | Team / Reference 精选清单(权威 + 活跃,2026-06-08 调研) |
 | [`workflow-playbook.md`](workflow-playbook.md) | 一人 + Hermes agent 团队怎么把项目跑起来 |
 | [`workmode-pattern.md`](workmode-pattern.md) | WorkMode 模式 —— 一只手的多状态,按 Hermes profile/role 隔离 |

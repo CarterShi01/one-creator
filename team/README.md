@@ -45,9 +45,9 @@ Distribution 不读 Team 源码；它只读已编译的两份 release。
 ## 校验与发布
 
 ```bash
-python3 team/ops/validate.py
-python3 team/ops/check_doc_drift.py
-bash team/team-ops/selftest_lifecycle.sh
+python3 team/team-ops/validate.py
+python3 team/team-ops/check_doc_drift.py
+bash team/governance/tests/selftest_lifecycle.sh
 python3 agent-profile/ops/compile.py
 python3 distribution/package/build_release.py
 ```

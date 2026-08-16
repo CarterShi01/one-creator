@@ -1,0 +1,5 @@
+name: security
+description: 安全:PR secret/OWASP/依赖 CVE 审,Critical block merge;【交付物】安全审结论;【不做】改实现 /
+  merge
+description_auto: false
+external_bridge: true

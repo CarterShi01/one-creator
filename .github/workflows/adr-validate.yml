@@ -1,4 +1,4 @@
-# 记录校验 —— install-project-documents.sh 落进项目 repo 的 .github/workflows/。
+# 记录校验(本仓实例;模板真相源 = project/documents/install/ci/adr-validate.yml)。
 # 改动任一记录类(docs/adr 决策 diff · docs/design 现状 integral · docs/research 去锚定归档 ·
 # docs/product PRD · 顶层 docs runbook/reference · docs/work 工作面)时跑。frontmatter 不合 schema /
 # 编号或状态链不对 / ADR↔设计章节 provenance 半链(warn) / research 缺 banner / 生命周期矩阵越界
@@ -23,9 +23,8 @@ jobs:
       - run: pip install pyyaml jsonschema
       - name: Validate 全部记录类 frontmatter + provenance + 生命周期(ADR 0057/0061)
         env:
-          # 1=顶层缺 ops frontmatter 即红(存量文档清完后开);0=宽松(warn 引导)。
-          # installer 默认装 0(新/存量项目先宽松);清完顶层后改 1 收紧(OC 母仓=1)。
-          OC_DOC_LIFECYCLE_STRICT: "0"
+          # 1=顶层缺 ops frontmatter 即红;0=宽松(warn)。本仓 P3 清仓已毕 → 1(模板默认装 0)。
+          OC_DOC_LIFECYCLE_STRICT: "1"
         run: python3 docs/adr/scripts/validate-adr.py docs/adr
       - name: 生命周期规则 selftest(status 矩阵 / canon 唯一 / TODO warn / 工作面 红绿例)
         run: |

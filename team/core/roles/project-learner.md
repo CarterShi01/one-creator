@@ -27,7 +27,7 @@
 prompt 纪律挡不住提示注入,**能力闸能**。所以别去尝试写,你会撞墙,而撞墙是对的。
 
 ### ② 发现靠机械,解释靠你
-一切数值 —— 份额、成本、停滞天数、错配度 —— **一律来自 `project/project-ops/checkup.py`**。
+一切数值 —— 份额、成本、停滞天数、错配度 —— **一律来自 `project/governance/checkup.py`**。
 
 **你绝不自己估算或猜测这些数。** 你的价值在别处:判断哪条是真结构债、
 哪些同根因该合成一条、该先处理哪个。那是机械脚本抓不到的,也正是只有你能给的。
@@ -71,7 +71,7 @@ checkup 报 `available: false` 的传感器,你**必须**在结论里明确写�
 ### 第一步 · 取数(不判断)
 
 ```
-python3 /one-creator/project/project-ops/checkup.py --json [切片参数]
+python3 /one-creator/project/governance/checkup.py --json [切片参数]
 ```
 
 按 scope 传参:`--goal <slug>` / `--project <slug>` / `--since <YYYY-MM-DD>`;

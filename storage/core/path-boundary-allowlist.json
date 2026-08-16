@@ -16,7 +16,7 @@
     {"path":"brain-mcp/domains/work/workitem_store.py","line":97,"rule":"direct-legacy-child-override","fingerprint":"sha256:0f9d6de34d575f9f","owner":"work","reason":"Coordinates an explicitly injected test root with its private SQLite fixture."},
     {"path":"brain-mcp/kernel/oc_store.py","line":235,"rule":"direct-legacy-child-override","fingerprint":"sha256:0f9d6de34d575f9f","owner":"brain-kernel","reason":"Explicit SQLite fixture pin; production resolves only the central oc.object-db authority."},
     {"path":"brain-mcp/kernel/oc_store.py","line":259,"rule":"direct-legacy-child-override","fingerprint":"sha256:0f9d6de34d575f9f","owner":"brain-kernel","reason":"Companion read for the explicit compatibility fixture pin; normal connections delegate to object_store."},
-    {"path":"project/materialize/model/validate_projects.py","line":69,"rule":"direct-legacy-child-override","fingerprint":"sha256:a58370499e946196","owner":"project","reason":"Optional validator fixture pin; no value means the runtime-only cross-check is skipped, never guessed."},
-    {"path":"project/materialize/model/validate_projects.py","line":94,"rule":"direct-legacy-child-override","fingerprint":"sha256:8ab23838be39d310","owner":"project","reason":"Optional validator fixture pin; no value means materialized-project warning is skipped, never guessed."}
+    {"path":"project/project-ops/validate_projects.py","line":71,"rule":"direct-legacy-child-override","fingerprint":"sha256:a58370499e946196","owner":"project","reason":"Optional validator fixture pin; no value means the runtime-only cross-check is skipped, never guessed."},
+    {"path":"project/project-ops/validate_projects.py","line":96,"rule":"direct-legacy-child-override","fingerprint":"sha256:8ab23838be39d310","owner":"project","reason":"Optional validator fixture pin; no value means materialized-project warning is skipped, never guessed."}
   ]
 }

@@ -56,4 +56,4 @@ OC 文档原本只分三类(代码 / `design/` 现状 / `adr/` 决策),但 `docs
 
 ## 仍在 docs/ 顶层的「活参考」(不在这里,因为还在用)
 区别:**活参考 = 你还在 shop 的菜单 / 仍成立的机制规范**,留 `docs/` 顶层(带「活参考」头);本目录 = 一次性快照。
-活参考清单:`team-references.md`(OSS 对标菜单)· `team-hand-layer.md`(逐域插件配置)· `super-team-map.md`(L0–L6 全景)· `hermes-orchestration-mechanics.md`(Hermes 机制)· `orthogonal-layers-and-orchestration.md`(心智模型)· `nesting-subagent-vs-profile.md`(嵌套机制)· `role-capability-and-decision-records.md`(profile-distribution 决策)· `workmode-pattern.md`(CC 隔离机制)· `role-team-setup.md`(落地导览)。
+历史参考清单:`team-hand-layer.md`(旧逐域插件配置)· `role-capability-and-decision-records.md`(旧 profile-distribution 决策)；现行 Team/Distribution 边界以 `docs/design/` canon 为准。

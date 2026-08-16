@@ -1,0 +1,10 @@
+model:
+  default: tc-code
+agent:
+  disabled_toolsets:
+  - kanban
+  - terminal
+  - file
+  - code_execution
+  - web
+  - browser

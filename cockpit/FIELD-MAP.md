@@ -79,7 +79,7 @@ authority:
 
 | 字段 | 真相源 | 读取方式 | 分类 |
 |---|---|---|---|
-| 各对象 ok/red | `infra/core/` + `infra/infra-ops/doctor.py` | Brain health projection 读取 doctor 落盘结果 | **有源** |
+| 各对象 ok/red | `infra/core/` + `infra/governance/doctor.py` | Brain health projection 读取 doctor 落盘结果 | **有源** |
 
 `infra.api.resources()` 提供 Machine/Hand/Component 的统一声明读面;doctor 把结构化结果落到
 `infra/.state/health.json`,Brain projection 只读该结果,不在页面请求路径实时探测。
@@ -128,7 +128,7 @@ ADR-0062 裁决 A 已明确:`Opportunity/Bet/Experiment/Outcome` 的 system-of-r
 
 ### 2.2 Infra 健康读面 —— 已由 Brain projection 接管
 
-声明消费者只经 `infra/api.py`;运维探测由 `infra/infra-ops/doctor.py` 定时落盘。Brain 的
+声明消费者只经 `infra/api.py`;运维探测由 `infra/governance/doctor.py` 定时落盘。Brain 的
 health/infra adapters 读取同一份落盘状态并分别投拓扑与产能视角。Panel 不解析 YAML、stdout
 或 doctor 私有函数。
 

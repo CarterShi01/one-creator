@@ -1,0 +1,1 @@
+"""Deterministic Infra read models."""

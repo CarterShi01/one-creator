@@ -14,7 +14,7 @@ last_reconciled: "2026-07-03"
 > 它不是 Claude Code 专用的招,而是一条通用原理的实例。任何"有状态的手"
 >(CC、Codex、做 PPT 的、做视频的……)都能套这套,区别只在"用哪根杠杆"。
 
-相关:[role-capability-and-decision-records](role-capability-and-decision-records.md)(role/profile 怎么分)、
+历史相关:[role-capability-and-decision-records](research/role-capability-and-decision-records.md)(role/profile 怎么分)、
 CLAUDE.md 的"多项目组织:一个脑、N 个 workspace + 两层记忆"。
 
 ---

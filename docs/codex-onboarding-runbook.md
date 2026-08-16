@@ -3,7 +3,7 @@ doc: runbook
 title: "Codex onboarding runbook —— 把 Codex(创始人 Mac)接成 OC 的第二只手"
 status: current
 summary: "Codex onboarding runbook —— Mac(核心 tailnet)上的 Codex 接入 OC:brain-mcp 注册、work-mode 物化、领卡闭环;Windows 时代实证留附录"
-last_reconciled: "2026-07-03"
+last_reconciled: "2026-08-16"
 ---
 
 # Codex onboarding runbook —— 把 Codex(创始人 Mac)接成 OC 的第二只手
@@ -11,7 +11,7 @@ last_reconciled: "2026-07-03"
 > **2026-07-03 落点变更**:Codex 从 Windows VPS 改到**创始人 Mac**(核心 tailnet 成员,信任等同核心机)。
 > 席位已建:**dev-codex**(targeted 修复/原型)+ **code-reviewer-codex**(第二意见交叉评审),派发链路已通
 > (dispatcher→bridge 等待+飞书提醒,Mac 端领卡经 brain-mcp :8930)。
-> 真相源:`team/core/hands.yaml` codex 描述符 · `team/materialize/compile/codex/apply.sh` · `distribution/cli/oc`。
+> 真相源：Team 的业务角色/资源、Agent Profile Release、Distribution target/编译链与 `distribution/cli/oc`。
 > Windows 时代的 wire 实证(9 意图/work-loop)仍有效——协议层与机器无关,见附录 A。
 
 ## 0. 事实基线(实测 codex-cli 0.138.0;协议事实与 OS 无关)
@@ -27,8 +27,9 @@ last_reconciled: "2026-07-03"
 ## 1. 【CC 侧 · Ubuntu】—— 已完成(随 repo 走,不用贴给 Codex)
 - roster 席位 `dev-codex` / `code-reviewer-codex`(hand: codex,engineering)+ SOUL(`team/core/roles/*-codex.md`)。
 - handoff_roles 已含两席位并 live(hermes-agent 已重启);codex 卡 → bridge 等待 + 飞书提醒 → 等 Mac 领。
-- codex bundle 持续生成:`team/.gen/bundles/codex.tar.gz`(install-team 顺带产;brain-mcp `GET /oc/bundle/codex` 静态发)。
-- adapter:`team/materialize/compile/codex/apply.sh`(AGENTS.md + skills + `codex mcp add` 命令)。
+- Codex release 由 `distribution/package/build_release.py --target codex` 编译到
+  `distribution/.gen/releases/codex.tar.gz`，brain-mcp `GET /bundle/codex` 只读发布。
+- adapter 位于 Distribution 的 `resolve/plan/render/apply` 分层；Team 不再拥有 target 安装器。
 
 ## 1.5 【founder · tailnet 检查】—— Mac → 脑 :8930 可达性(一次性)
 > Mac 已是核心 tailnet 成员;需确认 ACL 放行 Mac-peer → 脑 `:8930`(Windows 时代已给 Windows-peer 开过同款)。二选一:
@@ -45,11 +46,15 @@ last_reconciled: "2026-07-03"
 mkdir -p ~/oc && cd ~/oc
 git clone git@github.com:CarterShi01/one-creator.git && cd one-creator
 
-# (2) 物化 work-mode:AGENTS.md + skills + MCP 注册命令(oc 客户端路①:有 repo 直读)
-OC_TS_IP=<脑tailnet IP> OC_BRAIN_PORT=8930 bash team/materialize/compile/codex/apply.sh
+# (2) 编译并安装 Codex target release（repo fast-path）
+export OC_HAND=codex
+export OC_TS_IP=<脑tailnet IP>
+export OC_BRAIN=http://$OC_TS_IP:8930
+python3 distribution/package/build_release.py --target codex
+distribution/cli/oc join
 
-# (3) 注册 brain-mcp 手面(上一步会打印;或直接)
-codex mcp add brain-mcp --url http://$OC_TS_IP:8930/mcp
+# (3) 上一步已按 release 注册 brain-mcp；这里只做显式核对，缺失时再补
+codex mcp get brain-mcp >/dev/null 2>&1 || codex mcp add brain-mcp --url "$OC_BRAIN/mcp"
 
 # (4) 验证:9 个意图工具 = 能当 OC 手(work_*/learn_deposit/recall_*,无 team_*/写原语)
 codex mcp list && codex mcp get brain-mcp

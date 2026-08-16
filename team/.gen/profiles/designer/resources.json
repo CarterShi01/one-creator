@@ -1,0 +1,22 @@
+{
+  "skills": [
+    "creative",
+    "diagramming"
+  ],
+  "plugins": [
+    "anthropics-skills/document-skills",
+    "designer-skills/design-research",
+    "designer-skills/design-systems",
+    "designer-skills/interaction-design",
+    "designer-skills/ui-design",
+    "designer-skills/ux-strategy",
+    "designer-skills/visual-critique",
+    "knowledge-work/design",
+    "official/frontend-design"
+  ],
+  "mcp": [
+    "a11y-mcp",
+    "figma-context"
+  ],
+  "toolsets": []
+}

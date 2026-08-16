@@ -245,7 +245,7 @@ resources:
   description: idea-factory 当天 top-3 精选创业 idea（DMZ 消毒代理：L3 核心区拉北京暴露区 /api/top3、结构化消毒后暴露）
   mcp: {transport: http, endpoint: http://172.18.0.1:8100/mcp}
   metadata:
-    source: docs/briefs/dify-integration-draft-design.md
+    source: docs/design/dify-integration.md
     note: 由统一 DMZ 消毒代理 external/mcp/dmz-proxy 提供的工具之一(容器 oc-dmz-proxy);outbound 拉北京+消毒,加工具=加函数不加容器。✅ 已落 L3 承载机独立盒(L3→大脑 tailnet default-deny=更严格隔离),经 l3-bridge-top3(172.18.0.1:8100→L3:8100)+ agentgateway /cto 消费。安全=纵深栈(L1 网络单向隔离+L5 结构化提案与验证兜底,proxy 减面),见 dify-integration §4a + docs/l3-dmz-proxy-deployment-runbook.md
 - name: notion
   labels:
@@ -272,7 +272,7 @@ resources:
     tier: 0
     tags: [system]
   description: team-builder 的工具层(team-ops 流水线 typed 工具):team_discover(搜外部)/ team_evaluate(deps.dev 健康)/ team_vet(第三方安全扫)/ team_checkup(团队体检)/ team_roster_read(读真相源)/ team_apply(提交+脑侧部署)。把 pipeline/* 脚本包成函数调用,team-builder 不再从 prose 重构 bash(R1,docs/design/1-citizens/team.md)。
-  mcp: {transport: stdio, endpoint: python3 /one-creator/team/team-ops/mcp/server.py, identity: none}
+  mcp: {transport: stdio, endpoint: python3 /one-creator/team/governance/mcp/server.py, identity: none}
   metadata:
     note: stdio MCP descriptor retained by Team and consumed by Agent Profile System; tier-0 shared shelf.
 
@@ -550,11 +550,11 @@ resources:
 #     引擎默认全开(model_tools.py 规则#3),非可分发资源;收窄靠 profile 的 disabled_toolsets passthrough。
 # ── team-ops 生态 glue(ecosystem-glue-plan;team-builder 用,bind 在 roster)──
 # 注:发现/评估/vet 的 CLI(oc-discover/oss-health/vet + 扫描器 skill-scanner/mcp-scanner/gitleaks/
-#     promptfoo)+ gh 不再登记为 cli 资源 —— 它们是底座/team-ops 内部二进制,由 team/team-ops/pipeline/*
+#     promptfoo)+ gh 不再登记为 cli 资源 —— 它们是底座/team-ops 内部二进制,由 team/governance/pipeline/*
 #     按名直接调(vet.sh `have <bin>` 未装即降级),不绑角色、不进 gateway,故移出资源注册表。
 # ════════════════════════════════════════════════════════════════════════════
 # 研发部门 Phase-1 增量(rnd-team-buildout-phase1;2026-06-27)。
-# 全部经 GitHub API 核验真实存在/活跃/许可证(见 docs/design/README.md §验证)。
+# 全部经 GitHub API 核验真实存在/活跃/许可证(见 docs/design/rnd-team-buildout-phase1.md §验证)。
 # mcp 多为 stdio(claude-code 手本地拉起,不进 agentgateway);endpoint 为部署时参考命令,
 # 真实安装/启动 = Distribution apply/reconcile 门(创始人 review 后跑)。
 # ════════════════════════════════════════════════════════════════════════════

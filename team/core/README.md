@@ -16,7 +16,7 @@ System Profile 正文在 `agent-profile/system/`；用户 workflow、hook 与目
 修改后运行：
 
 ```bash
-python3 team/ops/validate.py
-python3 team/ops/views/gen_roster.py
+python3 team/team-ops/validate.py
+python3 team/views/gen_roster.py
 python3 agent-profile/ops/compile.py
 ```

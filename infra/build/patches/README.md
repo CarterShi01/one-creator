@@ -10,7 +10,7 @@ Apply / re-apply (from repo root):
 git apply --unidiff-zero --directory=vendor/hermes-agent infra/build/patches/*.patch
 ```
 
-`infra/infra-ops/up.sh` performs the same operation idempotently before building and
+`infra/deploy/up.sh` performs the same operation idempotently before building and
 fails closed when the pinned vendor has drifted. A skipped patch must never produce an
 apparently successful image.
 

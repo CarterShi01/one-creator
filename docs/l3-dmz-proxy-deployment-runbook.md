@@ -71,8 +71,18 @@ grant `大脑 → L3:8100` 已在 Tailscale 控制台加上;`L3→大脑 deny`(�
 
 ## 5. 核心消费侧(与网络无关,可先做 / CC 可代做)
 
-roster 已给 `cto` 绑 `{mcp: idea-factory-top3}`,但还需物化:
-- `docker compose exec -u hermes hermes-agent bash /one-creator/team/materialize/install/install-team.sh`(重跑 gen-profiles + 装 profile)。
+roster 已给 `cto` 绑 `{mcp: idea-factory-top3}`,但还需通过 Distribution release 协调到 Hermes:
+
+```bash
+python3 distribution/package/build_release.py --target hermes
+docker compose exec -u hermes hermes-agent bash -lc '
+  pkg=$(mktemp -d)
+  tar -xzf /one-creator/distribution/.gen/releases/hermes.tar.gz -C "$pkg"
+  python "$pkg/apply.py" --root "${HERMES_HOME:-$HOME/.hermes}" \
+    --state "$HOME/.oc/installations/hermes/user.json" --adopt --native-mode auto
+'
+```
+
 - 确认核心 Hermes `config.yaml` 的 mcp_servers 指向能命中 `/cto`(现只有一条 agentgateway 指 `/mcp`,无 `/cto` 消费端点 —— 需补)。
 
 ## 6. 提醒:数据新鲜度

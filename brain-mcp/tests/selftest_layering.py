@@ -375,6 +375,7 @@ check("reassign 拒绝 running 卡(不造『看起来归 A、实际 B 在跑』�
 try:
     from mcp.server.fastmcp import FastMCP  # noqa: E402
     import work_api, learn_api, recall_api, architecture_api, team_read, dispatch, squad_api  # noqa: E402
+    import memory_api, team_draft_api  # noqa: E402
     import project_intent_api, desk_api  # noqa: E402
     import declare_api, profile_ask, cockpit_api, records_api  # noqa: E402
     import notebook_api, sessions_api  # noqa: E402
@@ -395,6 +396,9 @@ try:
             learn_api.register(m, io=_io, persona=persona_val)
         if P.RECALL_INTENTS <= surf:
             recall_api.register(m, io=_io, persona=persona_val)
+        if P.MEMORY_SPACE & surf:
+            memory_api.register(m, io=_io, persona=persona_val,
+                                tools=P.MEMORY_SPACE & surf)
         if P.ARCHITECTURE <= surf:
             architecture_api.register(m, io=_io, persona=persona_val)
         notebook_tools = set(P.BOT_NOTEBOOK & surf)
@@ -441,6 +445,9 @@ try:
             users_api.register(m, io=_io, persona=persona_val, tools=P.USER_INTENTS & surf)
         if P.HAND_INTENTS & surf:
             hands_api.register(m, io=_io, persona=persona_val, tools=P.HAND_INTENTS & surf)
+        if P.TEAM_DRAFTS & surf:
+            team_draft_api.register(m, io=_io, persona=persona_val,
+                                    tools=P.TEAM_DRAFTS & surf)
         tm = getattr(m, "_tool_manager", None)
         names = None
         if tm is not None:
@@ -455,9 +462,11 @@ try:
     if hand_set is None or cock_set is None or bot_set is None:
         print("⏭️  #8 运行档跳过(FastMCP 工具枚举 API 不可用)——静态档已守住声明面")
     else:
-        check("hand 注册集 == HAND_SURFACE(wire 上失明)", hand_set == HAND, str(hand_set ^ HAND))
-        check("orchestrator 注册集 == COCKPIT_SURFACE", cock_set == COCK, str(cock_set ^ COCK))
-        check("cockpit-bot 注册集 == PANEL_SURFACE", bot_set == BOT, str(bot_set ^ BOT))
+        full = set(P.FULL_SURFACE)
+        check("hand 注册集 == FULL_SURFACE(ADR 0091 能力无差别)",
+              hand_set == full, str(hand_set ^ full))
+        check("orchestrator 注册集 == FULL_SURFACE", cock_set == full, str(cock_set ^ full))
+        check("cockpit-bot 注册集 == FULL_SURFACE", bot_set == full, str(bot_set ^ full))
 except Exception as e:  # noqa: BLE001
     print(f"⏭️  #8 运行档跳过(无 mcp 包 / import 失败:{e})——静态档已守住声明面")
 

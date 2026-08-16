@@ -66,7 +66,7 @@ def main() -> int:
         "Runtime target payload has no source compiler invocation": text_refs(
             [REPO / "distribution" / "lifecycle"], {
                 "runtime invokes source compiler": re.compile(
-                    r"(?:agent-profile|domain|brain-mcp|distribution)/(?:ops|package|surface_compile)/")}),
+                    r"(?:agent-profile|domain|brain-mcp|distribution)/(?:ops|package|compiler)/")}),
         "Temporary rollout flags are retired": text_refs(
             [REPO / "domain", REPO / "brain-mcp", REPO / "agent-profile",
              REPO / "distribution", REPO / "team"], {

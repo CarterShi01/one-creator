@@ -11,7 +11,7 @@ metadata:
 # write-adr-from-decision
 
 把"看板卡上各角色现场意见(机器层)"蒸馏成"耐久、可校验、可溯源的 ADR(人读层)"。
-标准 = one-creator Project documents 中的 `adr/`(schema:`docs/adr/adr.schema.json`;模板:`docs/adr/adr-template.md`,由 `project/documents/materialize/install-project-documents.sh` 装入项目)。
+标准 = one-creator Project documents 中的 `adr/`(schema:`docs/adr/adr.schema.json`;模板:`docs/adr/adr-template.md`,由 `project/documents/install/install-project-documents.sh` 装入项目)。
 
 > **ADR 是按需查的决策档案,不是现状参考(ADR-0023)。** 它记"**当时**为什么这么定";系统**现在**怎么设计的归 `docs/design/`(integral,唯一真相源)。所以:写完 ADR 后,凡这次决策**改变了系统现状**的,必须同 PR 更新对应设计章节(下方步骤 5)——否则 integral 会悄悄过期、或 CI 报 provenance 半链红。
 

@@ -174,7 +174,7 @@ with open(led, "w", encoding="utf-8") as f:
                 "learned_at": "2026-06-22", "note": "测试来源"}], f)
 
 # 直测 _candidates()(不跑 build/不写真 portal.json → 零副作用)
-s = u.spec_from_file_location("g", repo + "/team/ops/views/gen_portal.py")
+s = u.spec_from_file_location("g", repo + "/team/views/gen_portal.py")
 g = u.module_from_spec(s); s.loader.exec_module(g)
 c = g._candidates(set())
 ok = bool(c) and c[0]["skill"] == "ln07-cand" and "XYZ-marker" in (c[0].get("content") or "") \
@@ -272,7 +272,7 @@ tc_LN10() {
     export OC_BRAIN_MCP_DIR=/one-creator/brain-mcp OC_REFLUX_MAX_TURNS=12 OC_REFLUX_TIMEOUT=240 HERMES_HOME=/home/hermes/.hermes
     timeout 300 python3 /one-creator/brain-mcp/offline/sourcing/oc-reflux-reflect.py 2>&1 | tail -1' 2>&1)"
   # 3) 断言:reflect 记了候选(本次 ran 带 candidates)+ portal pending_promote ≥ 1
-  local pend; pend="$(python3 -c "import json,os;p='$REPO_DIR/team/.gen/portal.json';print(json.load(open(p))['stats'].get('pending_promote',0) if os.path.isfile(p) else 0)" 2>/dev/null || echo 0)"
+  local pend; pend="$(python3 -c "import json,os;p='$REPO_DIR/team/.gen/views/portal.json';print(json.load(open(p))['stats'].get('pending_promote',0) if os.path.isfile(p) else 0)" 2>/dev/null || echo 0)"
 	  if printf '%s' "$r" | grep -q '"drafts"' && [ "${pend:-0}" -ge 1 ]; then
 	    case_pass "真链通(强):reflect 本轮炼出新候选(ran.drafts)+ portal pending_promote=$pend"
   elif printf '%s' "$r" | grep -q '"ok": *true'; then

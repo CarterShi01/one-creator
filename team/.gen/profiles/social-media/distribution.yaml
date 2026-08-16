@@ -1,0 +1,9 @@
+name: social-media
+description: 社媒运营:小红书/抖音/视频号/公众号 种草与社区(中国平台)
+version: 0.1.0
+hermes_requires: '>=0.13.0'
+author: one-creator
+license: MIT
+distribution_owned:
+- SOUL.md
+- skills/

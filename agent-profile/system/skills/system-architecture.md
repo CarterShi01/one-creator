@@ -62,9 +62,9 @@ MCP 面上是三个工具:`architecture_map` · `architecture_locate` · `archit
 改完必跑:
 
 ```bash
-python3 architecture/materialize/compile/model.py          # 重编图
+python3 architecture/views/gen_system_model.py          # 重编图
 python3 architecture/architecture-ops/validate_model.py    # 出生控制闸
-python3 architecture/materialize/compile/model.py --check  # 漂移门
+python3 architecture/views/gen_system_model.py --check  # 漂移门
 ```
 
 ## 不做

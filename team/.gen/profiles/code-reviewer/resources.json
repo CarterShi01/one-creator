@@ -1,0 +1,20 @@
+{
+  "skills": [
+    "github",
+    "software-development",
+    "write-report"
+  ],
+  "plugins": [
+    "anthropics-skills/document-skills",
+    "official/code-review",
+    "official/pr-review-toolkit",
+    "superpowers/superpowers"
+  ],
+  "mcp": [
+    "codebase-memory",
+    "context7",
+    "github-mcp",
+    "serena"
+  ],
+  "toolsets": []
+}

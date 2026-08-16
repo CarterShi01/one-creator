@@ -254,8 +254,8 @@ def main():
     components = open(os.path.join(REPO, "infra", "core", "components.yaml"),
                       encoding="utf-8").read()
     check("usage-sweep 在 Brain 写 Storage ledger，不借 Hermes Agent 回流 authority",
-          "docker exec oc-brain-mcp-orchestrator python3 /one-creator/team/team-ops/usage/sweep.py"
-          in components and "docker exec oc-hermes-agent python3 <repo>/team/team-ops/usage/sweep.py"
+          "docker exec oc-brain-mcp-orchestrator python3 /one-creator/team/governance/usage/sweep.py"
+          in components and "docker exec oc-hermes-agent python3 <repo>/team/governance/usage/sweep.py"
           not in components)
 
     check("compose 不再挂载 task/ 或注入 OC_TASK_*",

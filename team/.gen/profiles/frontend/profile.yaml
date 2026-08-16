@@ -1,0 +1,4 @@
+name: frontend
+description: 前端:Web/移动端实现,交互/可视化/分享/可访问性;【交付物】前端实现 / draft-PR;【不做】写测试 / merge / 部署
+description_auto: false
+external_bridge: true

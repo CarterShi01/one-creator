@@ -107,6 +107,44 @@ def _class_invariants(errs):
     except ImportError as error:                       # pragma: no cover
         errs.append("[model] goal/model.py 导入失败:%s" % error)
         return
+    class DeclarationRows:
+        """Read-only adapter for validating hand-written declaration snapshots.
+
+        Production still binds the same contracts to the center Object DB. This
+        local adapter exists only so direct YAML edits pass through the Domain
+        fields/invariants instead of requiring a production storage root.
+        """
+
+        label = "declaration://goal"
+
+        def __init__(self, rows, key="slug"):
+            self._rows = {str(row.get(key)): dict(row) for row in rows if row.get(key)}
+
+        def rows(self):
+            return [dict(row) for row in self._rows.values()]
+
+        def get_row(self, key):
+            row = self._rows.get(str(key))
+            return dict(row) if row else None
+
+    def with_center_metadata(rows, *, goal=False):
+        """Fill fields owned by the center writer, not by repo declarations."""
+        enriched = []
+        for source in rows:
+            row = dict(source)
+            row.setdefault("owner_ref", "principal://founder")
+            row.setdefault("revision", 1)
+            row.setdefault("created_at", "1970-01-01T00:00:00Z")
+            row.setdefault("updated_at", "1970-01-01T00:00:00Z")
+            if goal:
+                from domain import default_context_config
+                row.setdefault("context", default_context_config(
+                    memory_scopes=("project",), inheritance=("project",)))
+            enriched.append(row)
+        return enriched
+
+    Area.__store__.bind(DeclarationRows(with_center_metadata(areas())))
+    Goal.__store__.bind(DeclarationRows(with_center_metadata(goals(), goal=True)))
     for cls in (Area, Goal):
         cls.__store__.invalidate()
         errs.extend("[model] %s" % e for e in cls.check_all())

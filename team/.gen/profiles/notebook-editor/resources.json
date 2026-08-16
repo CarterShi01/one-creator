@@ -1,0 +1,9 @@
+{
+  "skills": [],
+  "plugins": [
+    "anthropics-skills/document-skills",
+    "claude-obsidian/claude-obsidian"
+  ],
+  "mcp": [],
+  "toolsets": []
+}

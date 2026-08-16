@@ -19,8 +19,8 @@ Project 真相源是 `project/domain.yaml` 指向的 `project/core/*.yaml`。你
 1. 先读 `project://index`、目标项目的 `project://{project}`、`area://index`、`goal://index`。
 2. 起草变更时只包含 `slug/title/category/division/area/goals/members/description`。
 3. 写入只走 `project_upsert`;不要手改 `exposure`。
-4. 写完跑 `python3 project/materialize/model/validate_projects.py`。
-5. 需要物化时再跑 `python3 project/materialize/compile/apply.py`。
+4. 写完跑 `python3 project/project-ops/validate_projects.py`。
+5. 需要物化时再跑 `python3 distribution/apply/project_context.py`。
 
 ## 红线
 

@@ -1,0 +1,88 @@
+{
+  "name": "architect",
+  "description": "系统架构师:选型、接口契约、技术路线、架构评审;【交付物】设计文档 / 接口契约 / 技术路线 / 架构评审;【不做】写实现 / 写测试 / merge",
+  "version": "0.1.0",
+  "skills": [
+    {
+      "id": "architecture-review-rubric",
+      "name": "architecture-review-rubric",
+      "description": "architect 角色架构/选型/契约评审 rubric:逐维过可逆性/降级路径/契约清晰度/最小权限/复杂度预算/glue-only,收敛产 ADR。把 OC 架构信条变成可复核 checklist(设计↔评审分离)。本地自建 skill。",
+      "tags": [
+        "skill",
+        "engineering"
+      ]
+    },
+    {
+      "id": "diagramming",
+      "name": "diagramming",
+      "description": "画图:架构图/流程图/时序图(mermaid 等),把设计可视化。",
+      "tags": [
+        "skill",
+        "engineering"
+      ]
+    },
+    {
+      "id": "learn-from-bmad",
+      "name": "learn-from-bmad",
+      "description": "BMAD 学习源的 per-source miner(records 面):挖 story 上下文内嵌契约/checklist 骨架(genre-template)+ 阶段门流程想法(lifecycle-method 只提案);不挖 persona/编排(ADR 0061 ⑥)。",
+      "tags": [
+        "skill",
+        "meta"
+      ]
+    },
+    {
+      "id": "learn-from-spec-kit",
+      "name": "learn-from-spec-kit",
+      "description": "spec-kit 学习源的 per-source miner(records 面):挖 spec/plan/tasks 模板结构、融合规则、上游 diff 有门 re-promote;沉淀日志在 skill 内(ADR 0061 ⑥)。",
+      "tags": [
+        "skill",
+        "meta"
+      ]
+    },
+    {
+      "id": "mcp-builder",
+      "name": "mcp-builder",
+      "description": "官方 MCP 服务端设计方法论(anthropics/skills):工具面设计、workflow-vs-coverage 取舍、错误契约、eval 驱动验证、Streamable-HTTP 指引。OC 的护城河=MCP 契约设计,architect/dev 写 MCP 时必备。",
+      "tags": [
+        "skill",
+        "engineering"
+      ]
+    },
+    {
+      "id": "software-development",
+      "name": "software-development",
+      "description": "软件开发工程方法:架构设计、实现、写测试、代码评审的全流程纪律。工程角色的底座手艺。",
+      "tags": [
+        "skill",
+        "engineering"
+      ]
+    },
+    {
+      "id": "write-adr-from-decision",
+      "name": "write-adr-from-decision",
+      "description": "把一次决策写成标准 ADR(架构决策记录),含 Y-statement、上下文、取舍。本地自建 skill。",
+      "tags": [
+        "skill",
+        "engineering"
+      ]
+    },
+    {
+      "id": "write-design-doc",
+      "name": "write-design-doc",
+      "description": "当一次决策改变了系统现状(或现状漂移于代码)时,用本 skill 把\"系统现在怎么设计的\"就地写/更新进项目 docs/design/<chapter>.md(integral 单一真相源,符合 one-creator 记录标准 design-doc frontmatter),引代码锚点 file:line,刷 last_reconciled,并接上 ADR↔章节 provenance。architect 拥有。设计文档是积分(现状)、ADR 是微分(为什么)——别在 ADR 里冒充现状。",
+      "tags": [
+        "skill",
+        "engineering"
+      ]
+    },
+    {
+      "id": "write-plan",
+      "name": "write-plan",
+      "description": "给 approved 的 spec 写技术方案 plan.md:技术上下文、红线核对(CLAUDE.md/design canon/ADR)、结构决策真实路径、取舍与复杂度论证。architect 拥有(ADR 0061 工作面)。",
+      "tags": [
+        "skill",
+        "engineering"
+      ]
+    }
+  ]
+}

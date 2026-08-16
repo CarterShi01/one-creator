@@ -52,11 +52,11 @@ PROVIDER_PATHS = {
     "external/notebook/notebook-fold-now.sh",
     "external/notebook/notion-import.py",
     "team/core/hands.yaml",
-    "team/team-ops/pipeline/apply/apply.sh",
+    "team/governance/pipeline/apply/apply.sh",
     "tools/verify_goal_layer.py",
 }
 STORAGE_INTEGRATION_PATHS = {
-    "infra/infra-ops/doctor.py",
+    "infra/governance/doctor.py",
     "tools/workitem_fresh_cut.py",
 }
 
@@ -373,7 +373,7 @@ def _selftest() -> int:
         root = Path(tmp)
         bad = root / "brain-mcp" / "domains" / "bad.py"
         good = root / "brain-mcp" / "adapters" / "provider_home.py"
-        integration = root / "infra" / "infra-ops" / "doctor.py"
+        integration = root / "infra" / "governance" / "doctor.py"
         bad.parent.mkdir(parents=True)
         good.parent.mkdir(parents=True)
         integration.parent.mkdir(parents=True)

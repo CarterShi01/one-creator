@@ -50,7 +50,7 @@ oc:
 	   - resource → 调 `learn_deposit(destination=resource, domain=tools|domains|meetings|references|..., path=..., title=...)`。
 	   - 若是 skill,用官方 skill-creator 最佳实践写成型 `SKILL.md`:description 主动、只写 agent 不知道的、讲 why、渐进披露、name 小写连字符。
 	   - **若这套经验要跨多个 Role**(`workflow` 旁路必然如此):在 SKILL.md 正文里带一个**编排块**,
-	     照 [`team/team-ops/methodology/orchestration-schema.md`](../../team-ops/methodology/orchestration-schema.md) 写
+	     照 [`team/governance/methodology/orchestration-schema.md`](../../../team/governance/methodology/orchestration-schema.md) 写
 	     —— ` ```yaml ` 块,只含 `tasks[]`(`id`/`role`/`prompt`/`parents`/`skills`)与可选 `inputs`,一个 skill 至多一个。
 	     ⚠️ **单角色的流程不要写编排块** —— coordinator 会照着拆成多张卡,把一次连贯思考切碎、
 	     每段接缝丢上下文(ADR 0116 退役 workflow 的直接证据之一)。步骤多不是理由,角色多才是。

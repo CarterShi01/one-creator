@@ -43,7 +43,7 @@
 | 7 | `infra/core/components.yaml:305` · `infra/README.md:29` | `records-sweep` 机制 recovery 文案 | 声明 | C4 |
 | 8 | `brain-mcp/registry/records_sweep.py:54` | 提示串「install-records 补装」 | 文案 | C4 |
 | 9 | `workflows/scripts/install-workflow.sh:3` | 注释「与 install-records.sh 同范式」 | 注释 | C4 |
-| 10 | `docs/design/idp-standards-layer.md` | §1 分层图 · §3 · §5 分发模型 ×9 处 | **canon,需重划边界** | C4 |
+| 10 | `docs/design/7-selfcheck/selfcheck.md` | §1 分层图 · §3 · §5 分发模型 ×9 处 | **canon,需重划边界** | C4 |
 | 11 | `docs/design/3-surfaces/surfaces.md:51` · `team-layout.md:98` | 路径引用 | 设计章 | C4 |
 | 12 | `.github/workflows/adr-validate.yml:1` | 注释指模板真相源 | 注释 | C3 |
 | 13 | `idp-standards/records/**` 自引用 | schema `$id` · README · genres 注释 · sources.yaml 头 | 自身 | C2 |
@@ -195,7 +195,7 @@ git diff --exit-code -- docs/adr/README.md docs/design/README.md   # 索引已�
 已改:`validate_roster.py`(双 sources.yaml 靶 + genres 靶)· 6 个 write-*/learn-from-* skill ·
 `records_sweep.py` · `infra/core/components.yaml` + `infra/README.md` · `workflows/scripts/install-workflow.sh` ·
 `docs/design/{onboarding,team-layout,README}.md` · `docs/TODO.md` · `.github/workflows/adr-validate.yml`。
-`docs/design/idp-standards-layer.md` 的**现状陈述**(§1 分层图/§3/§5 分发模型/关键不变量)已改;
+`docs/design/7-selfcheck/selfcheck.md` 的**现状陈述**(§1 分层图/§3/§5 分发模型/关键不变量)已改;
 §7 实施订存日志(✅ 勾选项)**保留作历史不改写**,D7 已标删除线 + “已被 ADR 0080 取代”。
 
 **canon 重划的结论:两个 canon 并存,不合并也不搬家。**

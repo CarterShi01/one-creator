@@ -23,7 +23,7 @@ export function TeamDomain({
     return (
       <section className="grid gap-3">
         <DomainHeading title="团队" />
-        <EmptyNotice text="Team Portal 对象投影不可用。已拒绝回退到角色计数;请修复 team/.gen/portal.json 或 Brain Team 源。" />
+        <EmptyNotice text="Team Portal 对象投影不可用。已拒绝回退到角色计数;请修复 team/.gen/views/portal.json 或 Brain Team 源。" />
       </section>
     );
   }
