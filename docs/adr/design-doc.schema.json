@@ -47,6 +47,15 @@
       "type": "string",
       "pattern": "^[a-z0-9-]+$"
     },
+    "domains": {
+      "description": "本章讲哪个/哪些一级公民 Domain 的真相(取 .gen/domain-surfaces.v2.json 的 domain id)。各章自己声明,不集中维护映射表;CI 校验每个 id 是真 Domain。命令章、协议章与跨层章可不填。",
+      "type": "array",
+      "uniqueItems": true,
+      "items": {
+        "type": "string",
+        "pattern": "^[a-z0-9](?:[a-z0-9-]{0,62}[a-z0-9])?$"
+      }
+    },
     "adrs": {
       "description": "塑造本章的 ADR(4 位编号,图的边)。CI:每个 id 必是真 ADR;accepted 且 design_refs 指向本章的 ADR 应出现在此(半链=warning,ADR 0049 form-only)。",
       "type": "array",

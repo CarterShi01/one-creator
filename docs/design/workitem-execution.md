@@ -4,6 +4,7 @@ title: "WorkItem 与执行模型 — 中央业务对象、Work Unit、Backlog DA
 status: current
 summary: "WorkItem 管完整业务改变和整体验收；中央 Object DB 持 WorkItem/Record/lease/event/execution，Storage Work Unit 持 Context/Artifact/Backlog Card DAG。Runner/Provider 只执行，不拥有业务状态。"
 canon: workitem-execution
+domains: [workitem]
 adrs: ["0115", "0113", "0112", "0110", "0108", "0081", "0010", "0019", "0044", "0061", "0080", "0084", "0089", "0095", "0096", "0097", "0098", "0099", "0100"]
 last_reconciled: "2026-08-15"
 ---

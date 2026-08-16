@@ -4,6 +4,7 @@ title: "概念层级 — 五海拔(使命/领域/目标/项目/WorkItem)+ 两横
 status: current
 summary: "OC 顶层概念的单一真相源:使命/领域/目标/项目/WorkItem 五海拔 + 消息与记忆两横切；Project Intent 是 Project 内部规范图，不新增业务海拔；WorkItem 是业务改变与共享 Context 的最小持久单元。"
 canon: concept-hierarchy
+domains: [goal, project, workitem]
 adrs: ["0113", "0112", "0110", "0109", "0062", "0065", "0069", "0073", "0074", "0075", "0076", "0077", "0081", "0086"]
 last_reconciled: "2026-08-11"
 ---

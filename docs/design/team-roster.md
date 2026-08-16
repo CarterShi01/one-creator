@@ -3,6 +3,7 @@ doc: design
 title: "团队 — team-as-code 与 Business Role×Hand 模型"
 status: current
 canon_ref: team-abstraction
+domains: [team]
 adrs: ["0113", "0112", "0110", "0037", "0036", "0034", "0025", "0007"]
 last_reconciled: "2026-08-15"
 ---

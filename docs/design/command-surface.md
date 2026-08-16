@@ -105,6 +105,9 @@ Cockpit 与 `/next` 因此只是同一 draft ledger 的两个触发面,不是两
 | `/ask` | 落地**之前**推敲:主线冲突(带出处)· 前提 · 分歧点 · 天花板;产物是一份给 agent 的 prompt,**零存储** | [`ask-command.md`](ask-command.md) |
 | `/result` | 按**人当初写下的关注点**为轴汇报一张卡,四态闭集 `met/shifted/broken/new`,其余黑盒 | [`result-command.md`](result-command.md) |
 
+横切的 `/brain` 同样有专章:它是**系统的导航手**,回答关于系统本身的定位/导航/落位三类问题,
+只解释与判断、永不改变系统状态,见 [`brain-command.md`](brain-command.md)。本章不复述。
+
 两者共用一张表:`/ask` 列出的关注点由 `/do` 写进 WorkItem 的 `ask{verbatim,premises,not_this}`,
 `/result` 照着它逐条汇报、写进 `ledger[]`,`broken` 上浮成 `/next` 的第 5 类。
 

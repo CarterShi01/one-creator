@@ -4,6 +4,7 @@ title: "Infra 的 ontology 化 — 节点不动 · 边全派生 · 断言与规�
 status: current
 summary: "infra 曾是三张平表,用 layer×area×category×domain 四根重叠分类轴替类型系统干活(实测 category 89% 取同一个值、19% 的组件没有真检查、9 份重复的恢复散文)。现落地的设计不是切更多类型——45 个对象上那是纯成本——而是把关系和断言从属性里拿出来:三张节点表一个字节不动,六种边由 api.edges() 全部派生(其中 backed_by 与 checked_via 此前完全不可见),断言升为 Expectation 公民(一个节点终于能挂多条检查),规程升为 Procedure 公民(produces − 现状 = 你还差什么,exemplar 差集恒为空是它的自校验),agent 面按 ADR 0114 只有一个 infra_query。零写口(ADR 0104)不变"
 canon: infra-ontology
+domains: [infra]
 adrs: ["0114", "0104", "0103", "0058", "0068", "0091", "0044", "0079"]
 last_reconciled: "2026-08-11"
 ---

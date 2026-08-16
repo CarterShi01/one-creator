@@ -4,6 +4,7 @@ title: "OC 系统模型 — 四层依赖 · 六根功能轴 · 两根工作轴 �
 status: current
 summary: "OC 同时用四层依赖、六根功能轴、两根工作轴和四根执行轴描述系统。Hermes 是常驻 Hand，顶层 Runner 是 hand-neutral 的自动执行 Supervisor，Backlog+oc.db 仍是本地执行 authority，Storage 只统一 custody。"
 canon: system-axes
+domains: [architecture]
 adrs: ["0113", "0112", "0110", "0102", "0009", "0010", "0021", "0033", "0034", "0079", "0080", "0081", "0083", "0097", "0098", "0099", "0100", "0101", "0035"]
 last_reconciled: "2026-08-12"
 ---

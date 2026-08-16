@@ -3,6 +3,7 @@ doc: design
 title: "team/ 顶层目录设计 — 纯业务经验 Domain"
 status: current
 canon: team-layout
+domains: [team]
 summary: "Team 保留 Business Role、Skill、Resource、Binding 与 Hand；System Profile、command、hook、安装和分发均由上层模块所有。"
 adrs: ["0016", "0034", "0036", "0047", "0048", "0021", "0039", "0099"]
 last_reconciled: "2026-08-15"

@@ -1,0 +1,6282 @@
+{
+  "schema": "oc.self-index/1",
+  "sources": [
+    {
+      "artifact": "storage/core/layout.yaml",
+      "digest": "sha256:595b038b2a0560ec1f064568613ba653456af154887ba456fc306a3d4ec55b2f"
+    },
+    {
+      "artifact": ".gen/domain-surfaces.v2.json",
+      "digest": "sha256:c2f88b0a537f11871c67adae015d29ca3cdec13a994882b25c60cf1d667c2275"
+    },
+    {
+      "artifact": ".gen/mcp-client-manifest.v1.json",
+      "digest": "sha256:3f624706bce43aeeea8385a4c562f1fe22d09bf3234936232b34f73489983294"
+    },
+    {
+      "artifact": "agent-profile/.gen/release/catalog.json",
+      "digest": "sha256:a29405c039cbbc0e1d3c715b5445bf133748eb92857c9b40e7781197637522af"
+    },
+    {
+      "artifact": "brain-mcp/app/semantic/cards/cockpit/concept.cockpit.snapshot.yaml",
+      "digest": "sha256:59c5ddc460efe61687017305cd745a48eec5dbae4289b6721032e88db34e2823"
+    },
+    {
+      "artifact": "brain-mcp/app/semantic/cards/goal/concept.goal.area.yaml",
+      "digest": "sha256:ffc45d8c9c6c1e19010b73f5273cf030bf76d73868a40f9de9c1fc36d5d756d2"
+    },
+    {
+      "artifact": "brain-mcp/app/semantic/cards/goal/concept.goal.goal.yaml",
+      "digest": "sha256:477d122cf460569e54bedaae63e515bfdaff830955053e5122560866c639b2ce"
+    },
+    {
+      "artifact": "brain-mcp/app/semantic/cards/infra/concept.infra.component.yaml",
+      "digest": "sha256:799cfb09e571205e2ca5c25106a0319bc245475fce3993b3a249bf5c2240afff"
+    },
+    {
+      "artifact": "brain-mcp/app/semantic/cards/infra/concept.infra.hand.yaml",
+      "digest": "sha256:3e5e0736c6a009eeb70b6c593e1efa5450d90d114cec0724f8d3759419e7f27a"
+    },
+    {
+      "artifact": "brain-mcp/app/semantic/cards/infra/concept.infra.infra.yaml",
+      "digest": "sha256:7d62dd4b851902630ce5b9462a45e4207a862fd3b544f90c8c978396f816e569"
+    },
+    {
+      "artifact": "brain-mcp/app/semantic/cards/infra/concept.infra.machine.yaml",
+      "digest": "sha256:e411836cd4d0c21955183898eb32be1d560bef422fd7b2b949389b519d8d6460"
+    },
+    {
+      "artifact": "brain-mcp/app/semantic/cards/memory/concept.memory.artifact.yaml",
+      "digest": "sha256:bf4c74cd1a2bc9637fa5037204d33984ae112c7bec40c0c049910df00ad5968d"
+    },
+    {
+      "artifact": "brain-mcp/app/semantic/cards/memory/concept.memory.memory.yaml",
+      "digest": "sha256:caefff8776477514d310fecb4351eb09a3641cc039dd95ae7e328ceec6942b08"
+    },
+    {
+      "artifact": "brain-mcp/app/semantic/cards/memory/concept.memory.runlog.yaml",
+      "digest": "sha256:6486b1f4febfe06b20e30d472cc20844acb6653f79e21dcfb674f7be831f9416"
+    },
+    {
+      "artifact": "brain-mcp/app/semantic/cards/project/concept.project.project.yaml",
+      "digest": "sha256:d2f43d0e9676ffcd0aacd6c6eee97ff0fb0f5b488ed6ed421978be143d97c70b"
+    },
+    {
+      "artifact": "brain-mcp/app/semantic/cards/system/concept.system.brain-mcp.yaml",
+      "digest": "sha256:6ec115e8b23d5e1f4e84876f6489cd27e3c84645d3792b27a0e2ac078b2771d9"
+    },
+    {
+      "artifact": "brain-mcp/app/semantic/cards/system/concept.system.cockpit.yaml",
+      "digest": "sha256:6968d361a2de1cd21f88ecc9b9528140fa156dcd2a296ff0b963fe668f8c3a60"
+    },
+    {
+      "artifact": "brain-mcp/app/semantic/cards/system/concept.system.one-creator.yaml",
+      "digest": "sha256:ecedee81c173eab1e3920d0927e52ae88267dcf6c1a9d972ab42533c0c9e765f"
+    },
+    {
+      "artifact": "brain-mcp/app/semantic/cards/system/concept.system.semantic-catalog.yaml",
+      "digest": "sha256:f004f58a935969f94e2980f3b22e463e7beb68613ded3af763fdd0e4e3237c29"
+    },
+    {
+      "artifact": "brain-mcp/app/semantic/cards/system/surface.system.cockpit.yaml",
+      "digest": "sha256:9940c18042c7037a910ce7a3e67b3bee67afe6ba886d80f1e0d5fe36d3f428eb"
+    },
+    {
+      "artifact": "brain-mcp/app/semantic/cards/task/concept.task.card.yaml",
+      "digest": "sha256:cecf3256746f5d6e367f8690415cc0f4885fede27b908224c919fac458c63275"
+    },
+    {
+      "artifact": "brain-mcp/app/semantic/cards/task/concept.task.record.yaml",
+      "digest": "sha256:4f0d3bd0126d456ada571ac4754ea9de6453fea0a743ca072cb62b1b8611d8f7"
+    },
+    {
+      "artifact": "brain-mcp/app/semantic/cards/task/concept.task.run.yaml",
+      "digest": "sha256:569b0ff0a3729d63bf51a2d85e6862af463ae414a48a8a00337a1c4b37fd6591"
+    },
+    {
+      "artifact": "brain-mcp/app/semantic/cards/task/concept.task.task.yaml",
+      "digest": "sha256:305ef82a4b67b88ffc70465fb17a1babcd2c8cf7983d5dd99c6dd47d2cb51135"
+    },
+    {
+      "artifact": "brain-mcp/app/semantic/cards/task/concept.task.work-item.yaml",
+      "digest": "sha256:ec409df55e15c284d982921ccae0ac32e98619e92d6e94042d357195992fed54"
+    },
+    {
+      "artifact": "brain-mcp/app/semantic/cards/team/concept.team.agent.yaml",
+      "digest": "sha256:a0f96a03e6b2d01aff5b3295ae82de53e0803a2309e34b54f320c70cdc7afe2c"
+    },
+    {
+      "artifact": "brain-mcp/app/semantic/cards/team/concept.team.engine.yaml",
+      "digest": "sha256:d510c02f1c548629edc00489b60ca503e49945238183418b15a27285a8c0aedf"
+    },
+    {
+      "artifact": "brain-mcp/app/semantic/cards/team/concept.team.profile.yaml",
+      "digest": "sha256:86844fc7b457d40579c258fcce7d7c5570f0d2b3795cd283bad6f7e86b9ab720"
+    },
+    {
+      "artifact": "brain-mcp/app/semantic/cards/team/concept.team.team.yaml",
+      "digest": "sha256:c04038e9f7ff6502f4da2b1f46d69cc15fff297fd1784c3c75822acfb4a258e7"
+    },
+    {
+      "artifact": "docs/design/README.md",
+      "digest": "sha256:2e6838e10e9bf5c7660b40a130af6a8dc2dbdeaa21299f9c1a3bb608ae8a7acc"
+    },
+    {
+      "artifact": "docs/design/action-plane.md",
+      "digest": "sha256:cc8d262539f0afb8d62849570da13865de04cf401614ea5dc592e75666c36638"
+    },
+    {
+      "artifact": "docs/design/agent-interface-compilation.md",
+      "digest": "sha256:afc1fa1dca2b1697c8f0b1d76f9532cef4bd77d1d1ccf312a43aac4448d4a669"
+    },
+    {
+      "artifact": "docs/design/agent-interface-release-lifecycle.md",
+      "digest": "sha256:d99836a5302d6d800c7d5f8d4625ffdc013cee276618d8d9101989bf47ea3d7e"
+    },
+    {
+      "artifact": "docs/design/agent-relay.md",
+      "digest": "sha256:482db5ec2b9662b4af83b0ac6ee7cb1b65ad4bb802b18ee71b5f2c91125b68d7"
+    },
+    {
+      "artifact": "docs/design/ask-command.md",
+      "digest": "sha256:b8e7020d587d932920731aa4ff82e0e09377cb8d3069e7014e1a9ba07a3555a9"
+    },
+    {
+      "artifact": "docs/design/automation-runner.md",
+      "digest": "sha256:856254c904995e4743287ed0867904a60e84ea44f2213b1f8b257dd9295d3920"
+    },
+    {
+      "artifact": "docs/design/brain-command.md",
+      "digest": "sha256:cf55c9efc22c83ca4c0695d6b181c4c6643a38ad968ec40b124e3c25757b9818"
+    },
+    {
+      "artifact": "docs/design/brain-home.md",
+      "digest": "sha256:18670be4ddbf65c6de2bfd0e9347a6e602cdfff347a9bde1fc8cdd38e021ad17"
+    },
+    {
+      "artifact": "docs/design/brain-mcp-architecture.md",
+      "digest": "sha256:7f7f51ed7f8a6fa81f48a5c7e26baa4b7f655e200becfba08b4c590b14b9b44e"
+    },
+    {
+      "artifact": "docs/design/capability-map.md",
+      "digest": "sha256:380144041973579b6188b1260d694366c2edc9e209220157ebfed246aad46c87"
+    },
+    {
+      "artifact": "docs/design/card-sources.md",
+      "digest": "sha256:7af676a88e0c68bf0d491a1272e8b521f15834d7f9bcf2145c924f70c329c70d"
+    },
+    {
+      "artifact": "docs/design/citizen-object-model.md",
+      "digest": "sha256:71f5d28942f77f220e7bb9b2774f31ac5d55e584b077e78ae4009564fc19aa3f"
+    },
+    {
+      "artifact": "docs/design/cockpit-bot.md",
+      "digest": "sha256:0c8c5225b41f283a7546050ca954cdba68f6244ab201c47d3649e8693d07a354"
+    },
+    {
+      "artifact": "docs/design/cockpit-layout.md",
+      "digest": "sha256:15bb98944516d93dfecb14983de3da895682ae0f02244ca557a6e626f887a9e1"
+    },
+    {
+      "artifact": "docs/design/cockpit-operations-hermes-backend.md",
+      "digest": "sha256:511cdc0da03ad6b48ef4aab776f997223524187694b40354cb2d959d6aa1d2c9"
+    },
+    {
+      "artifact": "docs/design/code-comment-convention.md",
+      "digest": "sha256:a5553156b7d14a5e3e1dfcdd43fe4590c8d71b357eb904c5857b01c4b0181a23"
+    },
+    {
+      "artifact": "docs/design/command-surface.md",
+      "digest": "sha256:998910b586c3b740c3e67c136fb8b2359c7245f636d4141bf5150f66d85672a8"
+    },
+    {
+      "artifact": "docs/design/concept-hierarchy.md",
+      "digest": "sha256:47472825d22838dcb2e5a1bb3d9aceb986e69aee04f3abf0a06df2b86d74801c"
+    },
+    {
+      "artifact": "docs/design/content-intel.md",
+      "digest": "sha256:7cd5041d38bae28b16b008f9926bff1868d4c7d3299a63e82d551bafb91ed281"
+    },
+    {
+      "artifact": "docs/design/context-interface.md",
+      "digest": "sha256:e533baa5c8c6912b31c6f201d1ecd1029ad420c63f5288ec1a60832bf8d0a79a"
+    },
+    {
+      "artifact": "docs/design/context-layers.md",
+      "digest": "sha256:b9b2b0af079e08b7d391478f8a27035249e0ef635c4dffa8ead67a6ce73e7566"
+    },
+    {
+      "artifact": "docs/design/context-plane.md",
+      "digest": "sha256:15ee09831728351325321a7b09da59bc201a960a4a35c8cda82c8918afd8d7de"
+    },
+    {
+      "artifact": "docs/design/control-plane.md",
+      "digest": "sha256:6501d0d5e933ebaae76ef9ffcbc139b4be5cfa01cc2e609cf0c128296b505273"
+    },
+    {
+      "artifact": "docs/design/cron-runner-placement.md",
+      "digest": "sha256:fb2808109631b9a9625d92f204c7f38339778f753675537eae2ee785ff7b4021"
+    },
+    {
+      "artifact": "docs/design/cross-domain-data-plane.md",
+      "digest": "sha256:ddc2b56b8ecd29083d180f7d93819435b1ce8611ac32aab59693bea2c758da2c"
+    },
+    {
+      "artifact": "docs/design/declaration-modules.md",
+      "digest": "sha256:d85da872a37581b718eecdc343eda2da7d4829cdbf6a71e7a7d72c7a7ea37549"
+    },
+    {
+      "artifact": "docs/design/design-chapter-template.md",
+      "digest": "sha256:81ad041b0047fcf808148da7d11bdd4bddcf7996df0edf71f4ad31e818827e7a"
+    },
+    {
+      "artifact": "docs/design/dify-integration.md",
+      "digest": "sha256:5faedb8aea2da55a452d39e2e59a21e478fafb411f402cf52705d3830b541ebd"
+    },
+    {
+      "artifact": "docs/design/disclosure-plane.md",
+      "digest": "sha256:e6b0d234aa68af35604b14651323fe3b371089d26859d26a8ede777ccaa39a70"
+    },
+    {
+      "artifact": "docs/design/domain-resource-protocol.md",
+      "digest": "sha256:ead7cb1f9e25fe9703f21b3620e981563fb3501a8021bc10de12dec78dc9e272"
+    },
+    {
+      "artifact": "docs/design/execution-model.md",
+      "digest": "sha256:13971d731ae1887b694d8446f989a7243a379ee939acfbcb88538da3908e68b3"
+    },
+    {
+      "artifact": "docs/design/external-layout.md",
+      "digest": "sha256:9aba449707f5e01e515f856220fe3c4276bfa7f3d04bf92dd68d8f2535f1ce42"
+    },
+    {
+      "artifact": "docs/design/founder-ambient.md",
+      "digest": "sha256:ea8081517c627ad69cb59e56d1de1e34155d59412e82ec7be192593c32402d2e"
+    },
+    {
+      "artifact": "docs/design/goal-attention-layer.md",
+      "digest": "sha256:bf320021f041eafd39fb34321d277b5a791c4d73a9e449dabb223f6adfbe7a02"
+    },
+    {
+      "artifact": "docs/design/hand-oc-contact-surface.md",
+      "digest": "sha256:75e8d0ab97dfc74c512ca61c1f095081f54bda8620246856e1e36299cdd64721"
+    },
+    {
+      "artifact": "docs/design/idp-standards-layer.md",
+      "digest": "sha256:98b5dd773b9b5f8dae066707f6193c032c6b8fd244fa41f0217bd9f4ad6c873b"
+    },
+    {
+      "artifact": "docs/design/info-interaction-gateway.md",
+      "digest": "sha256:d51e15c0bf78c320bd39902dbd951e78495f03ad33f532b8ac4b2df14acf61be"
+    },
+    {
+      "artifact": "docs/design/info-interaction-inbound.md",
+      "digest": "sha256:781b4296660a261a78c20e5311f1ec69ecb0a201299e10fb7949dc92f7e7f61f"
+    },
+    {
+      "artifact": "docs/design/info-interaction-officer.md",
+      "digest": "sha256:a651e8c7782413f630e1dfa0037ed66837e3304e0bc6c006c1e0ed9952a4c065"
+    },
+    {
+      "artifact": "docs/design/info-interaction.md",
+      "digest": "sha256:8ab2f2b2d7bc8b78c4f7a77b930b0f084520e4127cdd103d58244e080c8d803d"
+    },
+    {
+      "artifact": "docs/design/infra-ontology.md",
+      "digest": "sha256:153df82c61467d787611b0e30aad3ad911cdabe51b3470ef3f3c6d060d488ccc"
+    },
+    {
+      "artifact": "docs/design/install-architecture.md",
+      "digest": "sha256:cd79184f1f43160083841395f2b3190e64c4c4b219bcb35cac4ec33e28113129"
+    },
+    {
+      "artifact": "docs/design/interaction-alignment.md",
+      "digest": "sha256:09ed6f855d1ea95d3a8790d63951f68a7893d94f9acb68116af3a3e089e0b43a"
+    },
+    {
+      "artifact": "docs/design/l2-platforms.md",
+      "digest": "sha256:f179a66639b0ef5b05f2c7501f714841681defbbadbad3d75bb02d70d4f39422"
+    },
+    {
+      "artifact": "docs/design/learning-lines.md",
+      "digest": "sha256:f881823dd0f386459f755c9e0cc022a6f3441de94c5a150842875367ae88418d"
+    },
+    {
+      "artifact": "docs/design/learning-loop.md",
+      "digest": "sha256:52d9088e6fc254a9be208a9b7a881acbda50237e21693c6756bd5d13c1a72144"
+    },
+    {
+      "artifact": "docs/design/memory-plane.md",
+      "digest": "sha256:8a20637a0011c24b23567abef67e3f0440851b6af72afecb50b881d0ae53ae8a"
+    },
+    {
+      "artifact": "docs/design/onboarding.md",
+      "digest": "sha256:715f1ecd6e93ba128881875f970e20a78c2bccbdd467d1548be5b450d830948d"
+    },
+    {
+      "artifact": "docs/design/opc-cockpit.md",
+      "digest": "sha256:565ba47934a61de11b7b906368a0ce1b1a1e336a1d32d8b413202d56917171f0"
+    },
+    {
+      "artifact": "docs/design/per-project-home.md",
+      "digest": "sha256:07816cf40fdcbe099c4bd8fb08e917a8e21f6961287468308c3efa40fdceeb59"
+    },
+    {
+      "artifact": "docs/design/platform-projection.md",
+      "digest": "sha256:bc4915c9d4ff62a9539a7420be5009764f5dbe1252cee3c69169522fdacf67b5"
+    },
+    {
+      "artifact": "docs/design/project-declaration-layer.md",
+      "digest": "sha256:d133f08539fa1aeb7b9b5b996620e024db17c19a761fd5c10cf8727539688f7c"
+    },
+    {
+      "artifact": "docs/design/project-governance-loop.md",
+      "digest": "sha256:dac5f622fcc94a0b8bc0b9d562750cbb0d8f451dec2f80625a7d57d0a699d8cb"
+    },
+    {
+      "artifact": "docs/design/project-intent.md",
+      "digest": "sha256:aeec88730d0e8d3844af309e77fbef852a06abceb802a2ebc22ef6497d2264d6"
+    },
+    {
+      "artifact": "docs/design/repo-topology.md",
+      "digest": "sha256:0eeeaee1b12ff1de45cc4a0dea6373678320af7d1d61f99400fa3cc881e58795"
+    },
+    {
+      "artifact": "docs/design/resource-model.md",
+      "digest": "sha256:f9a010b9e98a6728bc4f293532332d2cd7837d648c86169dc9bda47d6c5f410a"
+    },
+    {
+      "artifact": "docs/design/result-command.md",
+      "digest": "sha256:90fc5e41f61126ebb69274ea0e7f2f5f81c8470a2ec1c24fd8687c047f254508"
+    },
+    {
+      "artifact": "docs/design/runtime-storage-plane.md",
+      "digest": "sha256:0af35e60fd93f87bdc484119692776efa8586408a82cc940c80b1bd6536e89d5"
+    },
+    {
+      "artifact": "docs/design/semantic-handbook.md",
+      "digest": "sha256:a03f405c3a6a3cfef0e9a8a2b668ee34bed8f70b3d8225f06302c9a48df4a045"
+    },
+    {
+      "artifact": "docs/design/storage-authority-refactor.md",
+      "digest": "sha256:6f59a7119513f0202522e74ff1c71b9c43dc91b16bc9a0f739bd05c3c5a390fa"
+    },
+    {
+      "artifact": "docs/design/storage-plane.md",
+      "digest": "sha256:3fbc64f2955e52c195165332a17bd594fba3bd07b522535336f8caec7d5eeec6"
+    },
+    {
+      "artifact": "docs/design/system-directory-functional-view.md",
+      "digest": "sha256:86a7f24430af6000d031ccc6a5abf157fc835a375272bd24f1c6330ffc92c7e4"
+    },
+    {
+      "artifact": "docs/design/system-model.md",
+      "digest": "sha256:f8831eee231e8259d5948c626dc89d5a9e5d2329aacde96c05ad27aab6dd9d96"
+    },
+    {
+      "artifact": "docs/design/system-topology.md",
+      "digest": "sha256:708dab095f56519def7bb56b1d54b2c2a4e4f585ed1a94268b403991731f9561"
+    },
+    {
+      "artifact": "docs/design/task-plane.md",
+      "digest": "sha256:90c9ed10bd6ded5b5ad396acc043aa6eccaac982e5862dc0f86df02c90572a1d"
+    },
+    {
+      "artifact": "docs/design/team-core-protocol.md",
+      "digest": "sha256:10ab1fcafe5a9ba8034d6db496a1745d51b6226f66d684f90a5191b845a20012"
+    },
+    {
+      "artifact": "docs/design/team-layout.md",
+      "digest": "sha256:26e72a192b884f201af0ea3c99d0f0b811e72d36aa2d6ea754847383193b7e89"
+    },
+    {
+      "artifact": "docs/design/team-memory-bus-sync.md",
+      "digest": "sha256:2a5d11064d3e5c025699b9d2d08ce4d8d16ce318af71f471fefe4cc94c872a6b"
+    },
+    {
+      "artifact": "docs/design/team-meta-model.md",
+      "digest": "sha256:eb9b9b4a70b9cecb71e07bb8fd384866d380b3550a205d561edfb0dcdb97aa31"
+    },
+    {
+      "artifact": "docs/design/team-portal-ui.md",
+      "digest": "sha256:ccec5e99bdcf34498932faeeaf7995eb1629f46984b8d1d587757cf280b813e5"
+    },
+    {
+      "artifact": "docs/design/team-resource-drafts.md",
+      "digest": "sha256:96270338dd70d378b95a10ad97806dd18004806dd089b9425c27b39358f3bc25"
+    },
+    {
+      "artifact": "docs/design/team-roster.md",
+      "digest": "sha256:b9115ed551b940936fd1612504de1d6ca34112cc4d6d5531d5027bf7c95f3b32"
+    },
+    {
+      "artifact": "docs/design/team-suggestions.md",
+      "digest": "sha256:a4a26320c7692102fce39f67cceb6d1544cfeec483553ccf31f7fa4a4f2ad1fe"
+    },
+    {
+      "artifact": "docs/design/tenancy.md",
+      "digest": "sha256:40c8aaad63ed31d2840c014715cd3c32c8063a375624ac97806be40f2b950905"
+    },
+    {
+      "artifact": "docs/design/top-level-module-architecture.md",
+      "digest": "sha256:43bc14730d170f23c78bd16cb0883b87124e6416557743040514be3512019883"
+    },
+    {
+      "artifact": "docs/design/usage-telemetry.md",
+      "digest": "sha256:c7971c10dabcace03de141bb3d0673cbe849d3b617fe40a92b8e7fec9dc7611d"
+    },
+    {
+      "artifact": "docs/design/verification-plane.md",
+      "digest": "sha256:996315180bf8f047affd01d29a19cccbb655054e51309074e94174bef544d580"
+    },
+    {
+      "artifact": "docs/design/workitem-execution.md",
+      "digest": "sha256:0f90f2d01bf8c4a02e0534310d58fa2b6197f5c3d9a041597c1c74fdd8ea26c8"
+    },
+    {
+      "artifact": "distribution/entrypoints/specs/ask.md",
+      "digest": "sha256:8443145737b71512e5f122d19b544c12d9a409f7c0d02a82078327f891d96e8b"
+    },
+    {
+      "artifact": "distribution/entrypoints/specs/brain.md",
+      "digest": "sha256:c2eb48a1f0ff236a94f534d8a07bd22e9b67b06d8445e12b9003fcf46f477794"
+    },
+    {
+      "artifact": "distribution/entrypoints/specs/do.md",
+      "digest": "sha256:75905853e3e56bdc4c2171596fb27aaad9182d1f1adbfc0505cf2f2795fc5c82"
+    },
+    {
+      "artifact": "distribution/entrypoints/specs/learn.md",
+      "digest": "sha256:cdef423f05a4ffb765398ccbf9a4a632bb65e9b5bf4f99b070ee12f977b58bfe"
+    },
+    {
+      "artifact": "distribution/entrypoints/specs/next.md",
+      "digest": "sha256:7ab8304a03245a399e5e0d1b3e82d78f1d1a48a5493f4ab3371cf9c4a0902e18"
+    },
+    {
+      "artifact": "distribution/entrypoints/specs/ocgoal.md",
+      "digest": "sha256:f21360824f7885ee8805e7d893cfe8f5b2bb5c1580c12338f921f3e951dd1f21"
+    },
+    {
+      "artifact": "distribution/entrypoints/specs/project.md",
+      "digest": "sha256:4cf33f4ef88412ee924f94c6fed493aa423466de52bd6520c7178189ce8e82a2"
+    },
+    {
+      "artifact": "distribution/entrypoints/specs/result.md",
+      "digest": "sha256:26f146e05edfcf171aee896cd3ccc002c6e39bcb02b3641785bdfce0c902fa5f"
+    },
+    {
+      "artifact": "distribution/entrypoints/specs/team.md",
+      "digest": "sha256:6724d26983f756fac45e8a2c7ef3424c90e266ea74a476d3fa9c61b31f9610f5"
+    },
+    {
+      "artifact": "distribution/entrypoints/specs/work.md",
+      "digest": "sha256:701d29b78f0e9fac0f70a63b4555a91bd0555b91d4c1c4bb25476a8d716b7ab0"
+    }
+  ],
+  "layers": [
+    {
+      "id": "L-1",
+      "answers": "数据在哪个 store,谁托管,挂了怎么恢复"
+    },
+    {
+      "id": "L0",
+      "answers": "哪个一级公民,归谁管,有什么对象与操作"
+    },
+    {
+      "id": "L1a",
+      "answers": "线上实际暴露哪个能力,属于哪台服务"
+    },
+    {
+      "id": "L1b",
+      "answers": "哪个 Agent 身份该做这件事"
+    },
+    {
+      "id": "L3",
+      "answers": "用户从哪条命令进入,那条命令要什么能力"
+    },
+    {
+      "id": "concept",
+      "answers": "这个词是什么、不是什么"
+    },
+    {
+      "id": "canon",
+      "answers": "权威章节在哪,由哪些 ADR 塑造"
+    }
+  ],
+  "entries": [
+    {
+      "ref": "store://storage.repository",
+      "layer": "L-1",
+      "authority": "storage",
+      "scope": "global",
+      "path": "durable/git",
+      "custody": "authority",
+      "durability": "recoverable",
+      "recovery": "git-push",
+      "provenance": {
+        "artifact": "storage/core/layout.yaml",
+        "pointer": "stores[0]"
+      }
+    },
+    {
+      "ref": "store://storage.activation",
+      "layer": "L-1",
+      "authority": "storage",
+      "scope": "global",
+      "path": "durable/git/_storage/activation.json",
+      "custody": "authority",
+      "durability": "authoritative",
+      "recovery": "git-push",
+      "provenance": {
+        "artifact": "storage/core/layout.yaml",
+        "pointer": "stores[1]"
+      }
+    },
+    {
+      "ref": "store://platform.users",
+      "layer": "L-1",
+      "authority": "oc",
+      "scope": "platform",
+      "path": "durable/git/platform/users.json",
+      "custody": "authority",
+      "durability": "authoritative",
+      "recovery": "git-push",
+      "provenance": {
+        "artifact": "storage/core/layout.yaml",
+        "pointer": "stores[2]"
+      }
+    },
+    {
+      "ref": "store://platform.ownership",
+      "layer": "L-1",
+      "authority": "oc",
+      "scope": "platform",
+      "path": "durable/git/platform/ownership.json",
+      "custody": "authority",
+      "durability": "authoritative",
+      "recovery": "git-push",
+      "provenance": {
+        "artifact": "storage/core/layout.yaml",
+        "pointer": "stores[3]"
+      }
+    },
+    {
+      "ref": "store://recovery.legacy-runtime-db",
+      "layer": "L-1",
+      "authority": "oc",
+      "scope": "principal",
+      "path": "state/tenants/{principal}/oc.db",
+      "custody": "recovery",
+      "durability": "recoverable",
+      "recovery": "sqlite-export",
+      "provenance": {
+        "artifact": "storage/core/layout.yaml",
+        "pointer": "stores[4]"
+      }
+    },
+    {
+      "ref": "store://oc.object-db",
+      "layer": "L-1",
+      "authority": "oc",
+      "scope": "global",
+      "path": "state/oc.db",
+      "custody": "authority",
+      "durability": "authoritative",
+      "recovery": "sqlite-export",
+      "provenance": {
+        "artifact": "storage/core/layout.yaml",
+        "pointer": "stores[5]"
+      }
+    },
+    {
+      "ref": "store://project.registry",
+      "layer": "L-1",
+      "authority": "project",
+      "scope": "project",
+      "path": "durable/git/projects/{project}/project.yaml",
+      "custody": "authority",
+      "durability": "authoritative",
+      "recovery": "git-push",
+      "provenance": {
+        "artifact": "storage/core/layout.yaml",
+        "pointer": "stores[6]"
+      }
+    },
+    {
+      "ref": "store://project.squad",
+      "layer": "L-1",
+      "authority": "team",
+      "scope": "project",
+      "path": "durable/git/projects/{project}/squad.yaml",
+      "custody": "authority",
+      "durability": "authoritative",
+      "recovery": "git-push",
+      "provenance": {
+        "artifact": "storage/core/layout.yaml",
+        "pointer": "stores[7]"
+      }
+    },
+    {
+      "ref": "store://project.about",
+      "layer": "L-1",
+      "authority": "project",
+      "scope": "project",
+      "path": "durable/git/projects/{project}/about.yaml",
+      "custody": "authority",
+      "durability": "authoritative",
+      "recovery": "git-push",
+      "provenance": {
+        "artifact": "storage/core/layout.yaml",
+        "pointer": "stores[8]"
+      }
+    },
+    {
+      "ref": "store://project.suggestions",
+      "layer": "L-1",
+      "authority": "project",
+      "scope": "project",
+      "path": "durable/git/projects/{project}/suggestions.json",
+      "custody": "authority",
+      "durability": "authoritative",
+      "recovery": "git-push",
+      "provenance": {
+        "artifact": "storage/core/layout.yaml",
+        "pointer": "stores[9]"
+      }
+    },
+    {
+      "ref": "store://project.memory",
+      "layer": "L-1",
+      "authority": "memory",
+      "scope": "project",
+      "path": "durable/git/projects/{project}/memory",
+      "custody": "authority",
+      "durability": "authoritative",
+      "recovery": "git-push",
+      "provenance": {
+        "artifact": "storage/core/layout.yaml",
+        "pointer": "stores[10]"
+      }
+    },
+    {
+      "ref": "store://project.intent",
+      "layer": "L-1",
+      "authority": "project-intent",
+      "scope": "project",
+      "path": "durable/git/projects/{project}/intent",
+      "custody": "authority",
+      "durability": "authoritative",
+      "recovery": "git-push",
+      "provenance": {
+        "artifact": "storage/core/layout.yaml",
+        "pointer": "stores[11]"
+      }
+    },
+    {
+      "ref": "store://project.docs",
+      "layer": "L-1",
+      "authority": "resources",
+      "scope": "project",
+      "path": "durable/git/projects/{project}/docs",
+      "custody": "authority",
+      "durability": "authoritative",
+      "recovery": "git-push",
+      "provenance": {
+        "artifact": "storage/core/layout.yaml",
+        "pointer": "stores[12]"
+      }
+    },
+    {
+      "ref": "store://project.notes",
+      "layer": "L-1",
+      "authority": "resources",
+      "scope": "project",
+      "path": "durable/git/projects/{project}/notes",
+      "custody": "authority",
+      "durability": "authoritative",
+      "recovery": "git-push",
+      "provenance": {
+        "artifact": "storage/core/layout.yaml",
+        "pointer": "stores[13]"
+      }
+    },
+    {
+      "ref": "store://project.resources",
+      "layer": "L-1",
+      "authority": "resources",
+      "scope": "project",
+      "path": "durable/git/projects/{project}/resources",
+      "custody": "authority",
+      "durability": "authoritative",
+      "recovery": "git-push",
+      "provenance": {
+        "artifact": "storage/core/layout.yaml",
+        "pointer": "stores[14]"
+      }
+    },
+    {
+      "ref": "store://memory.global",
+      "layer": "L-1",
+      "authority": "memory",
+      "scope": "global",
+      "path": "durable/git/global/memory",
+      "custody": "authority",
+      "durability": "authoritative",
+      "recovery": "git-push",
+      "provenance": {
+        "artifact": "storage/core/layout.yaml",
+        "pointer": "stores[15]"
+      }
+    },
+    {
+      "ref": "store://resource.common",
+      "layer": "L-1",
+      "authority": "resources",
+      "scope": "global",
+      "path": "durable/git/global/resources",
+      "custody": "authority",
+      "durability": "authoritative",
+      "recovery": "git-push",
+      "provenance": {
+        "artifact": "storage/core/layout.yaml",
+        "pointer": "stores[16]"
+      }
+    },
+    {
+      "ref": "store://work.unit",
+      "layer": "L-1",
+      "authority": "execution",
+      "scope": "workitem",
+      "path": "durable/git/projects/{project}/work/{unit}",
+      "custody": "authority",
+      "durability": "authoritative",
+      "recovery": "git-push",
+      "provenance": {
+        "artifact": "storage/core/layout.yaml",
+        "pointer": "stores[17]"
+      }
+    },
+    {
+      "ref": "store://ledger.audit",
+      "layer": "L-1",
+      "authority": "oc",
+      "scope": "global",
+      "path": "durable/git/ledgers/audit",
+      "custody": "authority",
+      "durability": "authoritative",
+      "recovery": "git-push",
+      "provenance": {
+        "artifact": "storage/core/layout.yaml",
+        "pointer": "stores[18]"
+      }
+    },
+    {
+      "ref": "store://ledger.usage",
+      "layer": "L-1",
+      "authority": "oc",
+      "scope": "global",
+      "path": "durable/git/ledgers/usage",
+      "custody": "authority",
+      "durability": "authoritative",
+      "recovery": "git-push",
+      "provenance": {
+        "artifact": "storage/core/layout.yaml",
+        "pointer": "stores[19]"
+      }
+    },
+    {
+      "ref": "store://ledger.reflux",
+      "layer": "L-1",
+      "authority": "memory",
+      "scope": "global",
+      "path": "durable/git/ledgers/reflux",
+      "custody": "authority",
+      "durability": "authoritative",
+      "recovery": "git-push",
+      "provenance": {
+        "artifact": "storage/core/layout.yaml",
+        "pointer": "stores[20]"
+      }
+    },
+    {
+      "ref": "store://team.operations",
+      "layer": "L-1",
+      "authority": "team",
+      "scope": "global",
+      "path": "durable/git/global/team",
+      "custody": "authority",
+      "durability": "authoritative",
+      "recovery": "git-push",
+      "provenance": {
+        "artifact": "storage/core/layout.yaml",
+        "pointer": "stores[21]"
+      }
+    },
+    {
+      "ref": "store://recovery.workitem-export",
+      "layer": "L-1",
+      "authority": "recovery",
+      "scope": "principal",
+      "path": "durable/git/exports/tenants/{principal}/workitems",
+      "custody": "recovery",
+      "durability": "recoverable",
+      "recovery": "git-push",
+      "provenance": {
+        "artifact": "storage/core/layout.yaml",
+        "pointer": "stores[22]"
+      }
+    },
+    {
+      "ref": "store://recovery.record-export",
+      "layer": "L-1",
+      "authority": "recovery",
+      "scope": "principal",
+      "path": "durable/git/exports/tenants/{principal}/records",
+      "custody": "recovery",
+      "durability": "recoverable",
+      "recovery": "git-push",
+      "provenance": {
+        "artifact": "storage/core/layout.yaml",
+        "pointer": "stores[23]"
+      }
+    },
+    {
+      "ref": "store://recovery.legacy-provider",
+      "layer": "L-1",
+      "authority": "recovery",
+      "scope": "global",
+      "path": "recovery/legacy/providers/hermes",
+      "custody": "recovery",
+      "durability": "recoverable",
+      "recovery": "provider-policy",
+      "provenance": {
+        "artifact": "storage/core/layout.yaml",
+        "pointer": "stores[24]"
+      }
+    },
+    {
+      "ref": "store://desk.files",
+      "layer": "L-1",
+      "authority": "desk",
+      "scope": "principal",
+      "path": "durable/desks/{principal}",
+      "custody": "authority",
+      "durability": "authoritative",
+      "recovery": "snapshot",
+      "provenance": {
+        "artifact": "storage/core/layout.yaml",
+        "pointer": "stores[25]"
+      }
+    },
+    {
+      "ref": "store://provider.hermes.home",
+      "layer": "L-1",
+      "authority": "provider-hermes",
+      "scope": "provider",
+      "path": "providers/hermes/home",
+      "custody": "authority",
+      "durability": "recoverable",
+      "recovery": "provider-policy",
+      "provenance": {
+        "artifact": "storage/core/layout.yaml",
+        "pointer": "stores[26]"
+      }
+    },
+    {
+      "ref": "store://cache.local",
+      "layer": "L-1",
+      "authority": "cache",
+      "scope": "global",
+      "path": "cache",
+      "custody": "cache",
+      "durability": "ephemeral",
+      "recovery": "none",
+      "provenance": {
+        "artifact": "storage/core/layout.yaml",
+        "pointer": "stores[27]"
+      }
+    },
+    {
+      "ref": "store://derived.indexes",
+      "layer": "L-1",
+      "authority": "derived",
+      "scope": "global",
+      "path": "derived/indexes",
+      "custody": "derived",
+      "durability": "rebuildable",
+      "recovery": "none",
+      "provenance": {
+        "artifact": "storage/core/layout.yaml",
+        "pointer": "stores[28]"
+      }
+    },
+    {
+      "ref": "domain://architecture",
+      "layer": "L0",
+      "owner": "architecture",
+      "title": "Architecture",
+      "summary": "系统全景模型:六根功能轴的定义、概念图与模块边界;把散在各处的声明 join 成一张可查询的图。",
+      "truth": {
+        "kind": "declaration-yaml",
+        "paths": [
+          "architecture/core/axes.yaml",
+          "architecture/core/vocabulary.yaml",
+          "architecture/core/model.schema.json"
+        ]
+      },
+      "operator": "system-architect",
+      "wire": [
+        "domain://architecture/operation/impact",
+        "domain://architecture/operation/locate",
+        "domain://architecture/operation/map"
+      ],
+      "profiles": [
+        "profile://system/system-architect"
+      ],
+      "canon": [
+        "canon://system-axes"
+      ],
+      "provenance": {
+        "artifact": ".gen/domain-surfaces.v2.json",
+        "pointer": "domains[0]"
+      }
+    },
+    {
+      "ref": "domain://desk",
+      "layer": "L0",
+      "owner": "desk",
+      "title": "Desk",
+      "summary": "Principal-owned Central Desk 文件正文写入协议。",
+      "truth": {
+        "kind": "file-tree",
+        "paths": [
+          "storage://desk.files"
+        ]
+      },
+      "stores": [
+        {
+          "ref": "store://desk.files",
+          "authority": "desk",
+          "scope": "principal",
+          "path": "durable/desks/{principal}",
+          "custody": "authority",
+          "durability": "authoritative",
+          "recovery": "snapshot"
+        }
+      ],
+      "wire": [
+        "domain://desk/operation/mkdir",
+        "domain://desk/operation/move",
+        "domain://desk/operation/restore",
+        "domain://desk/operation/trash",
+        "domain://desk/operation/write",
+        "domain://desk/resource/central-desk"
+      ],
+      "provenance": {
+        "artifact": ".gen/domain-surfaces.v2.json",
+        "pointer": "domains[1]"
+      }
+    },
+    {
+      "ref": "domain://goal",
+      "layer": "L0",
+      "owner": "goal",
+      "title": "Goal",
+      "summary": "OC Area、Goal 与 Focus 的注意力声明域。",
+      "truth": {
+        "kind": "sqlite-store",
+        "paths": [
+          "storage://oc.object-db#area",
+          "storage://oc.object-db#goal",
+          "storage://oc.object-db#focus"
+        ]
+      },
+      "stores": [
+        {
+          "ref": "store://oc.object-db",
+          "authority": "oc",
+          "scope": "global",
+          "path": "state/oc.db",
+          "custody": "authority",
+          "durability": "authoritative",
+          "recovery": "sqlite-export"
+        }
+      ],
+      "operator": "goal-manager",
+      "wire": [
+        "domain://goal/operation/area-upsert",
+        "domain://goal/operation/context-update",
+        "domain://goal/operation/focus-update",
+        "domain://goal/operation/upsert",
+        "domain://goal/resource/area",
+        "domain://goal/resource/areas",
+        "domain://goal/resource/focus",
+        "domain://goal/resource/goal",
+        "domain://goal/resource/goal-context",
+        "domain://goal/resource/goal-session",
+        "domain://goal/resource/goals"
+      ],
+      "profiles": [
+        "profile://system/goal-manager"
+      ],
+      "canon": [
+        "canon://concept-hierarchy"
+      ],
+      "concepts": [
+        "concept://concept.goal.area",
+        "concept://concept.goal.goal"
+      ],
+      "provenance": {
+        "artifact": ".gen/domain-surfaces.v2.json",
+        "pointer": "domains[2]"
+      }
+    },
+    {
+      "ref": "domain://infra",
+      "layer": "L0",
+      "owner": "infra",
+      "title": "Infra",
+      "summary": "Machine、Hand 与 Component 的基础设施 as-code 声明域。",
+      "truth": {
+        "kind": "declaration-yaml",
+        "paths": [
+          "infra/core/machines.yaml",
+          "infra/core/hands.yaml",
+          "infra/core/components.yaml",
+          "infra/core/expectations.yaml",
+          "infra/core/procedures.yaml"
+        ]
+      },
+      "operator": "infra-manager",
+      "wire": [
+        "domain://infra/operation/query"
+      ],
+      "profiles": [
+        "profile://system/infra-manager"
+      ],
+      "canon": [
+        "canon://infra-ontology",
+        "canon://system-topology"
+      ],
+      "concepts": [
+        "concept://concept.infra.component",
+        "concept://concept.infra.hand",
+        "concept://concept.infra.infra",
+        "concept://concept.infra.machine"
+      ],
+      "provenance": {
+        "artifact": ".gen/domain-surfaces.v2.json",
+        "pointer": "domains[3]"
+      }
+    },
+    {
+      "ref": "domain://memory",
+      "layer": "L0",
+      "owner": "memory",
+      "title": "Memory",
+      "summary": "Project、global 与 Work Unit 的持久正文写入协议。",
+      "truth": {
+        "kind": "file-tree",
+        "paths": [
+          "storage://project.memory",
+          "storage://memory.global",
+          "storage://work.unit",
+          "storage://ledger.reflux"
+        ]
+      },
+      "stores": [
+        {
+          "ref": "store://ledger.reflux",
+          "authority": "memory",
+          "scope": "global",
+          "path": "durable/git/ledgers/reflux",
+          "custody": "authority",
+          "durability": "authoritative",
+          "recovery": "git-push"
+        },
+        {
+          "ref": "store://memory.global",
+          "authority": "memory",
+          "scope": "global",
+          "path": "durable/git/global/memory",
+          "custody": "authority",
+          "durability": "authoritative",
+          "recovery": "git-push"
+        },
+        {
+          "ref": "store://project.memory",
+          "authority": "memory",
+          "scope": "project",
+          "path": "durable/git/projects/{project}/memory",
+          "custody": "authority",
+          "durability": "authoritative",
+          "recovery": "git-push"
+        },
+        {
+          "ref": "store://work.unit",
+          "authority": "execution",
+          "scope": "workitem",
+          "path": "durable/git/projects/{project}/work/{unit}",
+          "custody": "authority",
+          "durability": "authoritative",
+          "recovery": "git-push"
+        }
+      ],
+      "wire": [
+        "domain://memory/operation/doc-write",
+        "domain://memory/operation/ingest-adr",
+        "domain://memory/operation/learn-deposit",
+        "domain://memory/operation/unit-open",
+        "domain://memory/operation/write",
+        "domain://memory/resource/global-memory",
+        "domain://memory/resource/project-memory"
+      ],
+      "canon": [
+        "canon://cross-domain-data-plane",
+        "canon://learning-loop",
+        "canon://memory-plane"
+      ],
+      "concepts": [
+        "concept://concept.memory.artifact",
+        "concept://concept.memory.memory",
+        "concept://concept.memory.runlog"
+      ],
+      "provenance": {
+        "artifact": ".gen/domain-surfaces.v2.json",
+        "pointer": "domains[4]"
+      }
+    },
+    {
+      "ref": "domain://notebook",
+      "layer": "L0",
+      "owner": "notebook",
+      "title": "Notebook",
+      "summary": "Federated Markdown knowledge authority with explicit Vault configuration.",
+      "truth": {
+        "kind": "external-system",
+        "paths": [
+          "$OC_NOTEBOOK_DIR"
+        ]
+      },
+      "wire": [
+        "domain://notebook/operation/capture",
+        "domain://notebook/resource/notebook-document"
+      ],
+      "provenance": {
+        "artifact": ".gen/domain-surfaces.v2.json",
+        "pointer": "domains[5]"
+      }
+    },
+    {
+      "ref": "domain://project",
+      "layer": "L0",
+      "owner": "project",
+      "title": "Project",
+      "summary": "项目身份、归属 Area/Goal、成员可见性与物化落点的声明域。",
+      "truth": {
+        "kind": "sqlite-store",
+        "paths": [
+          "storage://oc.object-db#project",
+          "storage://oc.object-db#project_member",
+          "project/documents/schemas/*.json",
+          "project/documents/templates/*/*.md"
+        ]
+      },
+      "stores": [
+        {
+          "ref": "store://oc.object-db",
+          "authority": "oc",
+          "scope": "global",
+          "path": "state/oc.db",
+          "custody": "authority",
+          "durability": "authoritative",
+          "recovery": "sqlite-export"
+        }
+      ],
+      "operator": "project-manager",
+      "wire": [
+        "domain://project/operation/context-update",
+        "domain://project/operation/upsert",
+        "domain://project/resource/index",
+        "domain://project/resource/project",
+        "domain://project/resource/project-context",
+        "domain://project/resource/project-document",
+        "domain://project/resource/project-session"
+      ],
+      "profiles": [
+        "profile://system/project-manager"
+      ],
+      "canon": [
+        "canon://concept-hierarchy"
+      ],
+      "concepts": [
+        "concept://concept.project.project"
+      ],
+      "provenance": {
+        "artifact": ".gen/domain-surfaces.v2.json",
+        "pointer": "domains[6]"
+      }
+    },
+    {
+      "ref": "domain://project-intent",
+      "layer": "L0",
+      "owner": "project-intent",
+      "title": "Project Intent",
+      "summary": "Project 内部可演进的规范意图图；Goal 是业务上游，WorkItem 是执行下游。",
+      "truth": {
+        "kind": "adapter-external",
+        "paths": [
+          "$OC_PROJECT_INTENT_STORE"
+        ]
+      },
+      "operator": "project-intent-manager",
+      "wire": [
+        "domain://project-intent/operation/accept",
+        "domain://project-intent/operation/archive",
+        "domain://project-intent/operation/ask-context",
+        "domain://project-intent/operation/create",
+        "domain://project-intent/operation/dream",
+        "domain://project-intent/operation/get",
+        "domain://project-intent/operation/patch",
+        "domain://project-intent/operation/query",
+        "domain://project-intent/operation/reject",
+        "domain://project-intent/operation/supersede",
+        "domain://project-intent/operation/validate",
+        "domain://project-intent/resource/project-intent-graph",
+        "domain://project-intent/resource/project-intent-node"
+      ],
+      "profiles": [
+        "profile://system/project-intent-manager"
+      ],
+      "canon": [
+        "canon://project-intent"
+      ],
+      "provenance": {
+        "artifact": ".gen/domain-surfaces.v2.json",
+        "pointer": "domains[7]"
+      }
+    },
+    {
+      "ref": "domain://team",
+      "layer": "L0",
+      "owner": "team",
+      "title": "Team",
+      "summary": "Agent 身份、角色路由、能力绑定与 team-owned 内容件的声明域。",
+      "truth": {
+        "kind": "declaration-yaml",
+        "paths": [
+          "team/core/roster.yaml",
+          "team/core/catalog.yaml",
+          "team/core/hands.yaml",
+          "team/core/roles/*.md",
+          "team/core/skills/*.md"
+        ]
+      },
+      "operator": "team-builder",
+      "wire": [
+        "domain://team/resource/resources",
+        "domain://team/resource/role",
+        "domain://team/resource/roster",
+        "domain://team/resource/surface",
+        "domain://team/resource/surface-scoped"
+      ],
+      "canon": [
+        "canon://cross-domain-data-plane",
+        "canon://team-abstraction",
+        "canon://team-layout"
+      ],
+      "concepts": [
+        "concept://concept.team.agent",
+        "concept://concept.team.engine",
+        "concept://concept.team.profile",
+        "concept://concept.team.team"
+      ],
+      "provenance": {
+        "artifact": ".gen/domain-surfaces.v2.json",
+        "pointer": "domains[8]"
+      }
+    },
+    {
+      "ref": "domain://workitem",
+      "layer": "L0",
+      "owner": "workitem",
+      "title": "WorkItem",
+      "summary": "业务工作项、验收、关注点台账与执行图绑定的运行态资源域。",
+      "truth": {
+        "kind": "sqlite-store",
+        "paths": [
+          "storage://oc.object-db#workitem",
+          "workitem/core/workitem.schema.json",
+          "workitem/core/artifact-index.schema.json",
+          "workitem/core/labels.yaml",
+          "workitem/core/documents.yaml",
+          "workitem/core/work-doc.schema.json"
+        ]
+      },
+      "stores": [
+        {
+          "ref": "store://oc.object-db",
+          "authority": "oc",
+          "scope": "global",
+          "path": "state/oc.db",
+          "custody": "authority",
+          "durability": "authoritative",
+          "recovery": "sqlite-export"
+        }
+      ],
+      "operator": "workitem-manager",
+      "wire": [
+        "domain://workitem/operation/accept",
+        "domain://workitem/operation/cancel",
+        "domain://workitem/operation/create",
+        "domain://workitem/operation/update",
+        "domain://workitem/resource/artifact-resource",
+        "domain://workitem/resource/board-mine",
+        "domain://workitem/resource/work-unit-resource",
+        "domain://workitem/resource/workitem-context"
+      ],
+      "profiles": [
+        "profile://system/workitem-manager"
+      ],
+      "canon": [
+        "canon://card-sources",
+        "canon://concept-hierarchy",
+        "canon://workitem-execution"
+      ],
+      "provenance": {
+        "artifact": ".gen/domain-surfaces.v2.json",
+        "pointer": "domains[9]"
+      }
+    },
+    {
+      "ref": "application://agent/operation/agent-run-approve",
+      "layer": "L1a",
+      "primitive": "tool",
+      "server": "mcp-server://brain",
+      "wire_name": "agent_run_approve",
+      "provenance": {
+        "artifact": ".gen/mcp-client-manifest.v1.json",
+        "pointer": "operations[0]"
+      }
+    },
+    {
+      "ref": "application://agent/operation/agent-run-cancel",
+      "layer": "L1a",
+      "primitive": "tool",
+      "server": "mcp-server://brain",
+      "wire_name": "agent_run_cancel",
+      "provenance": {
+        "artifact": ".gen/mcp-client-manifest.v1.json",
+        "pointer": "operations[1]"
+      }
+    },
+    {
+      "ref": "application://agent/operation/agent-run-clarify",
+      "layer": "L1a",
+      "primitive": "tool",
+      "server": "mcp-server://brain",
+      "wire_name": "agent_run_clarify",
+      "provenance": {
+        "artifact": ".gen/mcp-client-manifest.v1.json",
+        "pointer": "operations[2]"
+      }
+    },
+    {
+      "ref": "application://agent/operation/agent-run-message",
+      "layer": "L1a",
+      "primitive": "tool",
+      "server": "mcp-server://brain",
+      "wire_name": "agent_run_message",
+      "provenance": {
+        "artifact": ".gen/mcp-client-manifest.v1.json",
+        "pointer": "operations[3]"
+      }
+    },
+    {
+      "ref": "application://agent/operation/agent-run-observe",
+      "layer": "L1a",
+      "primitive": "tool",
+      "server": "mcp-server://brain",
+      "wire_name": "agent_run_observe",
+      "provenance": {
+        "artifact": ".gen/mcp-client-manifest.v1.json",
+        "pointer": "operations[4]"
+      }
+    },
+    {
+      "ref": "application://agent/operation/agent-run-start",
+      "layer": "L1a",
+      "primitive": "tool",
+      "server": "mcp-server://brain",
+      "wire_name": "agent_run_start",
+      "provenance": {
+        "artifact": ".gen/mcp-client-manifest.v1.json",
+        "pointer": "operations[5]"
+      }
+    },
+    {
+      "ref": "application://agent/operation/agent-run-status",
+      "layer": "L1a",
+      "primitive": "tool",
+      "server": "mcp-server://brain",
+      "wire_name": "agent_run_status",
+      "provenance": {
+        "artifact": ".gen/mcp-client-manifest.v1.json",
+        "pointer": "operations[6]"
+      }
+    },
+    {
+      "ref": "application://records/operation/approval-prepare",
+      "layer": "L1a",
+      "primitive": "tool",
+      "server": "mcp-server://brain",
+      "wire_name": "approval_prepare",
+      "provenance": {
+        "artifact": ".gen/mcp-client-manifest.v1.json",
+        "pointer": "operations[7]"
+      }
+    },
+    {
+      "ref": "domain://architecture/operation/impact",
+      "layer": "L1a",
+      "primitive": "tool",
+      "server": "mcp-server://brain",
+      "wire_name": "architecture_impact",
+      "provenance": {
+        "artifact": ".gen/mcp-client-manifest.v1.json",
+        "pointer": "operations[8]"
+      }
+    },
+    {
+      "ref": "domain://architecture/operation/locate",
+      "layer": "L1a",
+      "primitive": "tool",
+      "server": "mcp-server://brain",
+      "wire_name": "architecture_locate",
+      "provenance": {
+        "artifact": ".gen/mcp-client-manifest.v1.json",
+        "pointer": "operations[9]"
+      }
+    },
+    {
+      "ref": "domain://architecture/operation/map",
+      "layer": "L1a",
+      "primitive": "tool",
+      "server": "mcp-server://brain",
+      "wire_name": "architecture_map",
+      "provenance": {
+        "artifact": ".gen/mcp-client-manifest.v1.json",
+        "pointer": "operations[10]"
+      }
+    },
+    {
+      "ref": "domain://goal/operation/area-upsert",
+      "layer": "L1a",
+      "primitive": "tool",
+      "server": "mcp-server://brain",
+      "wire_name": "area_upsert",
+      "provenance": {
+        "artifact": ".gen/mcp-client-manifest.v1.json",
+        "pointer": "operations[11]"
+      }
+    },
+    {
+      "ref": "application://cron/operation/cron-create",
+      "layer": "L1a",
+      "primitive": "tool",
+      "server": "mcp-server://brain",
+      "wire_name": "cron_create",
+      "provenance": {
+        "artifact": ".gen/mcp-client-manifest.v1.json",
+        "pointer": "operations[12]"
+      }
+    },
+    {
+      "ref": "application://cron/operation/cron-delete",
+      "layer": "L1a",
+      "primitive": "tool",
+      "server": "mcp-server://brain",
+      "wire_name": "cron_delete",
+      "provenance": {
+        "artifact": ".gen/mcp-client-manifest.v1.json",
+        "pointer": "operations[13]"
+      }
+    },
+    {
+      "ref": "application://cron/operation/cron-get",
+      "layer": "L1a",
+      "primitive": "tool",
+      "server": "mcp-server://brain",
+      "wire_name": "cron_get",
+      "provenance": {
+        "artifact": ".gen/mcp-client-manifest.v1.json",
+        "pointer": "operations[14]"
+      }
+    },
+    {
+      "ref": "application://cron/operation/cron-pause",
+      "layer": "L1a",
+      "primitive": "tool",
+      "server": "mcp-server://brain",
+      "wire_name": "cron_pause",
+      "provenance": {
+        "artifact": ".gen/mcp-client-manifest.v1.json",
+        "pointer": "operations[15]"
+      }
+    },
+    {
+      "ref": "application://cron/operation/cron-resume",
+      "layer": "L1a",
+      "primitive": "tool",
+      "server": "mcp-server://brain",
+      "wire_name": "cron_resume",
+      "provenance": {
+        "artifact": ".gen/mcp-client-manifest.v1.json",
+        "pointer": "operations[16]"
+      }
+    },
+    {
+      "ref": "application://cron/operation/cron-run-now",
+      "layer": "L1a",
+      "primitive": "tool",
+      "server": "mcp-server://brain",
+      "wire_name": "cron_run_now",
+      "provenance": {
+        "artifact": ".gen/mcp-client-manifest.v1.json",
+        "pointer": "operations[17]"
+      }
+    },
+    {
+      "ref": "application://cron/operation/cron-run-output",
+      "layer": "L1a",
+      "primitive": "tool",
+      "server": "mcp-server://brain",
+      "wire_name": "cron_run_output",
+      "provenance": {
+        "artifact": ".gen/mcp-client-manifest.v1.json",
+        "pointer": "operations[18]"
+      }
+    },
+    {
+      "ref": "application://cron/operation/cron-runs",
+      "layer": "L1a",
+      "primitive": "tool",
+      "server": "mcp-server://brain",
+      "wire_name": "cron_runs",
+      "provenance": {
+        "artifact": ".gen/mcp-client-manifest.v1.json",
+        "pointer": "operations[19]"
+      }
+    },
+    {
+      "ref": "application://cron/operation/cron-status",
+      "layer": "L1a",
+      "primitive": "tool",
+      "server": "mcp-server://brain",
+      "wire_name": "cron_status",
+      "provenance": {
+        "artifact": ".gen/mcp-client-manifest.v1.json",
+        "pointer": "operations[20]"
+      }
+    },
+    {
+      "ref": "application://cron/operation/cron-update",
+      "layer": "L1a",
+      "primitive": "tool",
+      "server": "mcp-server://brain",
+      "wire_name": "cron_update",
+      "provenance": {
+        "artifact": ".gen/mcp-client-manifest.v1.json",
+        "pointer": "operations[21]"
+      }
+    },
+    {
+      "ref": "application://desk/operation/desk-list",
+      "layer": "L1a",
+      "primitive": "tool",
+      "server": "mcp-server://brain",
+      "wire_name": "desk_list",
+      "provenance": {
+        "artifact": ".gen/mcp-client-manifest.v1.json",
+        "pointer": "operations[22]"
+      }
+    },
+    {
+      "ref": "domain://desk/operation/mkdir",
+      "layer": "L1a",
+      "primitive": "tool",
+      "server": "mcp-server://brain",
+      "wire_name": "desk_mkdir",
+      "provenance": {
+        "artifact": ".gen/mcp-client-manifest.v1.json",
+        "pointer": "operations[23]"
+      }
+    },
+    {
+      "ref": "domain://desk/operation/move",
+      "layer": "L1a",
+      "primitive": "tool",
+      "server": "mcp-server://brain",
+      "wire_name": "desk_move",
+      "provenance": {
+        "artifact": ".gen/mcp-client-manifest.v1.json",
+        "pointer": "operations[24]"
+      }
+    },
+    {
+      "ref": "application://desk/operation/desk-read",
+      "layer": "L1a",
+      "primitive": "tool",
+      "server": "mcp-server://brain",
+      "wire_name": "desk_read",
+      "provenance": {
+        "artifact": ".gen/mcp-client-manifest.v1.json",
+        "pointer": "operations[25]"
+      }
+    },
+    {
+      "ref": "domain://desk/operation/restore",
+      "layer": "L1a",
+      "primitive": "tool",
+      "server": "mcp-server://brain",
+      "wire_name": "desk_restore",
+      "provenance": {
+        "artifact": ".gen/mcp-client-manifest.v1.json",
+        "pointer": "operations[26]"
+      }
+    },
+    {
+      "ref": "application://desk/operation/desk-stat",
+      "layer": "L1a",
+      "primitive": "tool",
+      "server": "mcp-server://brain",
+      "wire_name": "desk_stat",
+      "provenance": {
+        "artifact": ".gen/mcp-client-manifest.v1.json",
+        "pointer": "operations[27]"
+      }
+    },
+    {
+      "ref": "domain://desk/operation/trash",
+      "layer": "L1a",
+      "primitive": "tool",
+      "server": "mcp-server://brain",
+      "wire_name": "desk_trash",
+      "provenance": {
+        "artifact": ".gen/mcp-client-manifest.v1.json",
+        "pointer": "operations[28]"
+      }
+    },
+    {
+      "ref": "domain://desk/operation/write",
+      "layer": "L1a",
+      "primitive": "tool",
+      "server": "mcp-server://brain",
+      "wire_name": "desk_write",
+      "provenance": {
+        "artifact": ".gen/mcp-client-manifest.v1.json",
+        "pointer": "operations[29]"
+      }
+    },
+    {
+      "ref": "domain://goal/operation/focus-update",
+      "layer": "L1a",
+      "primitive": "tool",
+      "server": "mcp-server://brain",
+      "wire_name": "focus_update",
+      "provenance": {
+        "artifact": ".gen/mcp-client-manifest.v1.json",
+        "pointer": "operations[30]"
+      }
+    },
+    {
+      "ref": "domain://goal/operation/context-update",
+      "layer": "L1a",
+      "primitive": "tool",
+      "server": "mcp-server://brain",
+      "wire_name": "goal_context_update",
+      "provenance": {
+        "artifact": ".gen/mcp-client-manifest.v1.json",
+        "pointer": "operations[31]"
+      }
+    },
+    {
+      "ref": "domain://goal/operation/upsert",
+      "layer": "L1a",
+      "primitive": "tool",
+      "server": "mcp-server://brain",
+      "wire_name": "goal_upsert",
+      "provenance": {
+        "artifact": ".gen/mcp-client-manifest.v1.json",
+        "pointer": "operations[32]"
+      }
+    },
+    {
+      "ref": "application://hands/operation/hand-issue",
+      "layer": "L1a",
+      "primitive": "tool",
+      "server": "mcp-server://brain",
+      "wire_name": "hand_issue",
+      "provenance": {
+        "artifact": ".gen/mcp-client-manifest.v1.json",
+        "pointer": "operations[33]"
+      }
+    },
+    {
+      "ref": "application://hands/operation/hand-list",
+      "layer": "L1a",
+      "primitive": "tool",
+      "server": "mcp-server://brain",
+      "wire_name": "hand_list",
+      "provenance": {
+        "artifact": ".gen/mcp-client-manifest.v1.json",
+        "pointer": "operations[34]"
+      }
+    },
+    {
+      "ref": "application://hands/operation/hand-revoke",
+      "layer": "L1a",
+      "primitive": "tool",
+      "server": "mcp-server://brain",
+      "wire_name": "hand_revoke",
+      "provenance": {
+        "artifact": ".gen/mcp-client-manifest.v1.json",
+        "pointer": "operations[35]"
+      }
+    },
+    {
+      "ref": "domain://infra/operation/query",
+      "layer": "L1a",
+      "primitive": "tool",
+      "server": "mcp-server://brain",
+      "wire_name": "infra_query",
+      "provenance": {
+        "artifact": ".gen/mcp-client-manifest.v1.json",
+        "pointer": "operations[36]"
+      }
+    },
+    {
+      "ref": "application://cockpit/operation/kanban-block",
+      "layer": "L1a",
+      "primitive": "tool",
+      "server": "mcp-server://brain",
+      "wire_name": "kanban_block",
+      "provenance": {
+        "artifact": ".gen/mcp-client-manifest.v1.json",
+        "pointer": "operations[37]"
+      }
+    },
+    {
+      "ref": "application://cockpit/operation/kanban-cancel",
+      "layer": "L1a",
+      "primitive": "tool",
+      "server": "mcp-server://brain",
+      "wire_name": "kanban_cancel",
+      "provenance": {
+        "artifact": ".gen/mcp-client-manifest.v1.json",
+        "pointer": "operations[38]"
+      }
+    },
+    {
+      "ref": "application://cockpit/operation/kanban-card",
+      "layer": "L1a",
+      "primitive": "tool",
+      "server": "mcp-server://brain",
+      "wire_name": "kanban_card",
+      "provenance": {
+        "artifact": ".gen/mcp-client-manifest.v1.json",
+        "pointer": "operations[39]"
+      }
+    },
+    {
+      "ref": "application://cockpit/operation/kanban-complete",
+      "layer": "L1a",
+      "primitive": "tool",
+      "server": "mcp-server://brain",
+      "wire_name": "kanban_complete",
+      "provenance": {
+        "artifact": ".gen/mcp-client-manifest.v1.json",
+        "pointer": "operations[40]"
+      }
+    },
+    {
+      "ref": "application://cockpit/operation/kanban-reassign",
+      "layer": "L1a",
+      "primitive": "tool",
+      "server": "mcp-server://brain",
+      "wire_name": "kanban_reassign",
+      "provenance": {
+        "artifact": ".gen/mcp-client-manifest.v1.json",
+        "pointer": "operations[41]"
+      }
+    },
+    {
+      "ref": "application://cockpit/operation/kanban-subgraph",
+      "layer": "L1a",
+      "primitive": "tool",
+      "server": "mcp-server://brain",
+      "wire_name": "kanban_subgraph",
+      "provenance": {
+        "artifact": ".gen/mcp-client-manifest.v1.json",
+        "pointer": "operations[42]"
+      }
+    },
+    {
+      "ref": "application://cockpit/operation/kanban-unblock",
+      "layer": "L1a",
+      "primitive": "tool",
+      "server": "mcp-server://brain",
+      "wire_name": "kanban_unblock",
+      "provenance": {
+        "artifact": ".gen/mcp-client-manifest.v1.json",
+        "pointer": "operations[43]"
+      }
+    },
+    {
+      "ref": "domain://memory/operation/learn-deposit",
+      "layer": "L1a",
+      "primitive": "tool",
+      "server": "mcp-server://brain",
+      "wire_name": "learn_deposit",
+      "provenance": {
+        "artifact": ".gen/mcp-client-manifest.v1.json",
+        "pointer": "operations[44]"
+      }
+    },
+    {
+      "ref": "application://memory/operation/memory-cache-pull",
+      "layer": "L1a",
+      "primitive": "tool",
+      "server": "mcp-server://brain",
+      "wire_name": "memory_cache_pull",
+      "provenance": {
+        "artifact": ".gen/mcp-client-manifest.v1.json",
+        "pointer": "operations[45]"
+      }
+    },
+    {
+      "ref": "application://memory/operation/memory-doc-read",
+      "layer": "L1a",
+      "primitive": "tool",
+      "server": "mcp-server://brain",
+      "wire_name": "memory_doc_read",
+      "provenance": {
+        "artifact": ".gen/mcp-client-manifest.v1.json",
+        "pointer": "operations[46]"
+      }
+    },
+    {
+      "ref": "domain://memory/operation/doc-write",
+      "layer": "L1a",
+      "primitive": "tool",
+      "server": "mcp-server://brain",
+      "wire_name": "memory_doc_write",
+      "provenance": {
+        "artifact": ".gen/mcp-client-manifest.v1.json",
+        "pointer": "operations[47]"
+      }
+    },
+    {
+      "ref": "application://memory/operation/memory-find",
+      "layer": "L1a",
+      "primitive": "tool",
+      "server": "mcp-server://brain",
+      "wire_name": "memory_find",
+      "provenance": {
+        "artifact": ".gen/mcp-client-manifest.v1.json",
+        "pointer": "operations[48]"
+      }
+    },
+    {
+      "ref": "domain://memory/operation/ingest-adr",
+      "layer": "L1a",
+      "primitive": "tool",
+      "server": "mcp-server://brain",
+      "wire_name": "memory_ingest_adr",
+      "provenance": {
+        "artifact": ".gen/mcp-client-manifest.v1.json",
+        "pointer": "operations[49]"
+      }
+    },
+    {
+      "ref": "application://memory/operation/memory-unit-list",
+      "layer": "L1a",
+      "primitive": "tool",
+      "server": "mcp-server://brain",
+      "wire_name": "memory_unit_list",
+      "provenance": {
+        "artifact": ".gen/mcp-client-manifest.v1.json",
+        "pointer": "operations[50]"
+      }
+    },
+    {
+      "ref": "domain://memory/operation/unit-open",
+      "layer": "L1a",
+      "primitive": "tool",
+      "server": "mcp-server://brain",
+      "wire_name": "memory_unit_open",
+      "provenance": {
+        "artifact": ".gen/mcp-client-manifest.v1.json",
+        "pointer": "operations[51]"
+      }
+    },
+    {
+      "ref": "domain://memory/operation/write",
+      "layer": "L1a",
+      "primitive": "tool",
+      "server": "mcp-server://brain",
+      "wire_name": "memory_write",
+      "provenance": {
+        "artifact": ".gen/mcp-client-manifest.v1.json",
+        "pointer": "operations[52]"
+      }
+    },
+    {
+      "ref": "domain://notebook/operation/capture",
+      "layer": "L1a",
+      "primitive": "tool",
+      "server": "mcp-server://brain",
+      "wire_name": "notebook_capture",
+      "provenance": {
+        "artifact": ".gen/mcp-client-manifest.v1.json",
+        "pointer": "operations[53]"
+      }
+    },
+    {
+      "ref": "application://profile-ask/operation/profile-ask",
+      "layer": "L1a",
+      "primitive": "tool",
+      "server": "mcp-server://brain",
+      "wire_name": "profile_ask",
+      "provenance": {
+        "artifact": ".gen/mcp-client-manifest.v1.json",
+        "pointer": "operations[54]"
+      }
+    },
+    {
+      "ref": "domain://project/operation/context-update",
+      "layer": "L1a",
+      "primitive": "tool",
+      "server": "mcp-server://brain",
+      "wire_name": "project_context_update",
+      "provenance": {
+        "artifact": ".gen/mcp-client-manifest.v1.json",
+        "pointer": "operations[55]"
+      }
+    },
+    {
+      "ref": "domain://project-intent/operation/accept",
+      "layer": "L1a",
+      "primitive": "tool",
+      "server": "mcp-server://brain",
+      "wire_name": "project_intent_accept",
+      "provenance": {
+        "artifact": ".gen/mcp-client-manifest.v1.json",
+        "pointer": "operations[56]"
+      }
+    },
+    {
+      "ref": "domain://project-intent/operation/archive",
+      "layer": "L1a",
+      "primitive": "tool",
+      "server": "mcp-server://brain",
+      "wire_name": "project_intent_archive",
+      "provenance": {
+        "artifact": ".gen/mcp-client-manifest.v1.json",
+        "pointer": "operations[57]"
+      }
+    },
+    {
+      "ref": "domain://project-intent/operation/ask-context",
+      "layer": "L1a",
+      "primitive": "tool",
+      "server": "mcp-server://brain",
+      "wire_name": "project_intent_ask_context",
+      "provenance": {
+        "artifact": ".gen/mcp-client-manifest.v1.json",
+        "pointer": "operations[58]"
+      }
+    },
+    {
+      "ref": "domain://project-intent/operation/create",
+      "layer": "L1a",
+      "primitive": "tool",
+      "server": "mcp-server://brain",
+      "wire_name": "project_intent_create",
+      "provenance": {
+        "artifact": ".gen/mcp-client-manifest.v1.json",
+        "pointer": "operations[59]"
+      }
+    },
+    {
+      "ref": "domain://project-intent/operation/dream",
+      "layer": "L1a",
+      "primitive": "tool",
+      "server": "mcp-server://brain",
+      "wire_name": "project_intent_dream",
+      "provenance": {
+        "artifact": ".gen/mcp-client-manifest.v1.json",
+        "pointer": "operations[60]"
+      }
+    },
+    {
+      "ref": "domain://project-intent/operation/get",
+      "layer": "L1a",
+      "primitive": "tool",
+      "server": "mcp-server://brain",
+      "wire_name": "project_intent_get",
+      "provenance": {
+        "artifact": ".gen/mcp-client-manifest.v1.json",
+        "pointer": "operations[61]"
+      }
+    },
+    {
+      "ref": "application://project-intent/operation/project-intent-link",
+      "layer": "L1a",
+      "primitive": "tool",
+      "server": "mcp-server://brain",
+      "wire_name": "project_intent_link",
+      "provenance": {
+        "artifact": ".gen/mcp-client-manifest.v1.json",
+        "pointer": "operations[62]"
+      }
+    },
+    {
+      "ref": "domain://project-intent/operation/patch",
+      "layer": "L1a",
+      "primitive": "tool",
+      "server": "mcp-server://brain",
+      "wire_name": "project_intent_patch",
+      "provenance": {
+        "artifact": ".gen/mcp-client-manifest.v1.json",
+        "pointer": "operations[63]"
+      }
+    },
+    {
+      "ref": "domain://project-intent/operation/query",
+      "layer": "L1a",
+      "primitive": "tool",
+      "server": "mcp-server://brain",
+      "wire_name": "project_intent_query",
+      "provenance": {
+        "artifact": ".gen/mcp-client-manifest.v1.json",
+        "pointer": "operations[64]"
+      }
+    },
+    {
+      "ref": "domain://project-intent/operation/reject",
+      "layer": "L1a",
+      "primitive": "tool",
+      "server": "mcp-server://brain",
+      "wire_name": "project_intent_reject",
+      "provenance": {
+        "artifact": ".gen/mcp-client-manifest.v1.json",
+        "pointer": "operations[65]"
+      }
+    },
+    {
+      "ref": "domain://project-intent/operation/supersede",
+      "layer": "L1a",
+      "primitive": "tool",
+      "server": "mcp-server://brain",
+      "wire_name": "project_intent_supersede",
+      "provenance": {
+        "artifact": ".gen/mcp-client-manifest.v1.json",
+        "pointer": "operations[66]"
+      }
+    },
+    {
+      "ref": "domain://project-intent/operation/validate",
+      "layer": "L1a",
+      "primitive": "tool",
+      "server": "mcp-server://brain",
+      "wire_name": "project_intent_validate",
+      "provenance": {
+        "artifact": ".gen/mcp-client-manifest.v1.json",
+        "pointer": "operations[67]"
+      }
+    },
+    {
+      "ref": "domain://project/operation/upsert",
+      "layer": "L1a",
+      "primitive": "tool",
+      "server": "mcp-server://brain",
+      "wire_name": "project_upsert",
+      "provenance": {
+        "artifact": ".gen/mcp-client-manifest.v1.json",
+        "pointer": "operations[68]"
+      }
+    },
+    {
+      "ref": "application://recall/operation/recall-board",
+      "layer": "L1a",
+      "primitive": "tool",
+      "server": "mcp-server://brain",
+      "wire_name": "recall_board",
+      "provenance": {
+        "artifact": ".gen/mcp-client-manifest.v1.json",
+        "pointer": "operations[69]"
+      }
+    },
+    {
+      "ref": "application://recall/operation/recall-memory",
+      "layer": "L1a",
+      "primitive": "tool",
+      "server": "mcp-server://brain",
+      "wire_name": "recall_memory",
+      "provenance": {
+        "artifact": ".gen/mcp-client-manifest.v1.json",
+        "pointer": "operations[70]"
+      }
+    },
+    {
+      "ref": "application://recall/operation/recall-notebook",
+      "layer": "L1a",
+      "primitive": "tool",
+      "server": "mcp-server://brain",
+      "wire_name": "recall_notebook",
+      "provenance": {
+        "artifact": ".gen/mcp-client-manifest.v1.json",
+        "pointer": "operations[71]"
+      }
+    },
+    {
+      "ref": "application://records/operation/record-append",
+      "layer": "L1a",
+      "primitive": "tool",
+      "server": "mcp-server://brain",
+      "wire_name": "record_append",
+      "provenance": {
+        "artifact": ".gen/mcp-client-manifest.v1.json",
+        "pointer": "operations[72]"
+      }
+    },
+    {
+      "ref": "application://records/operation/record-list",
+      "layer": "L1a",
+      "primitive": "tool",
+      "server": "mcp-server://brain",
+      "wire_name": "record_list",
+      "provenance": {
+        "artifact": ".gen/mcp-client-manifest.v1.json",
+        "pointer": "operations[73]"
+      }
+    },
+    {
+      "ref": "application://sessions/operation/session-append-turn",
+      "layer": "L1a",
+      "primitive": "tool",
+      "server": "mcp-server://brain",
+      "wire_name": "session_append_turn",
+      "provenance": {
+        "artifact": ".gen/mcp-client-manifest.v1.json",
+        "pointer": "operations[74]"
+      }
+    },
+    {
+      "ref": "application://sessions/operation/session-create",
+      "layer": "L1a",
+      "primitive": "tool",
+      "server": "mcp-server://brain",
+      "wire_name": "session_create",
+      "provenance": {
+        "artifact": ".gen/mcp-client-manifest.v1.json",
+        "pointer": "operations[75]"
+      }
+    },
+    {
+      "ref": "application://sessions/operation/session-delete",
+      "layer": "L1a",
+      "primitive": "tool",
+      "server": "mcp-server://brain",
+      "wire_name": "session_delete",
+      "provenance": {
+        "artifact": ".gen/mcp-client-manifest.v1.json",
+        "pointer": "operations[76]"
+      }
+    },
+    {
+      "ref": "application://sessions/operation/session-get",
+      "layer": "L1a",
+      "primitive": "tool",
+      "server": "mcp-server://brain",
+      "wire_name": "session_get",
+      "provenance": {
+        "artifact": ".gen/mcp-client-manifest.v1.json",
+        "pointer": "operations[77]"
+      }
+    },
+    {
+      "ref": "application://sessions/operation/session-list",
+      "layer": "L1a",
+      "primitive": "tool",
+      "server": "mcp-server://brain",
+      "wire_name": "session_list",
+      "provenance": {
+        "artifact": ".gen/mcp-client-manifest.v1.json",
+        "pointer": "operations[78]"
+      }
+    },
+    {
+      "ref": "application://squad/operation/squad-get",
+      "layer": "L1a",
+      "primitive": "tool",
+      "server": "mcp-server://brain",
+      "wire_name": "squad_get",
+      "provenance": {
+        "artifact": ".gen/mcp-client-manifest.v1.json",
+        "pointer": "operations[79]"
+      }
+    },
+    {
+      "ref": "application://squad/operation/squad-set",
+      "layer": "L1a",
+      "primitive": "tool",
+      "server": "mcp-server://brain",
+      "wire_name": "squad_set",
+      "provenance": {
+        "artifact": ".gen/mcp-client-manifest.v1.json",
+        "pointer": "operations[80]"
+      }
+    },
+    {
+      "ref": "application://dispatch/operation/team-commit",
+      "layer": "L1a",
+      "primitive": "tool",
+      "server": "mcp-server://brain",
+      "wire_name": "team_commit",
+      "provenance": {
+        "artifact": ".gen/mcp-client-manifest.v1.json",
+        "pointer": "operations[81]"
+      }
+    },
+    {
+      "ref": "application://dispatch/operation/team-discuss",
+      "layer": "L1a",
+      "primitive": "tool",
+      "server": "mcp-server://brain",
+      "wire_name": "team_discuss",
+      "provenance": {
+        "artifact": ".gen/mcp-client-manifest.v1.json",
+        "pointer": "operations[82]"
+      }
+    },
+    {
+      "ref": "application://team-draft/operation/team-draft-apply",
+      "layer": "L1a",
+      "primitive": "tool",
+      "server": "mcp-server://brain",
+      "wire_name": "team_draft_apply",
+      "provenance": {
+        "artifact": ".gen/mcp-client-manifest.v1.json",
+        "pointer": "operations[83]"
+      }
+    },
+    {
+      "ref": "application://team-draft/operation/team-draft-create",
+      "layer": "L1a",
+      "primitive": "tool",
+      "server": "mcp-server://brain",
+      "wire_name": "team_draft_create",
+      "provenance": {
+        "artifact": ".gen/mcp-client-manifest.v1.json",
+        "pointer": "operations[84]"
+      }
+    },
+    {
+      "ref": "application://team-draft/operation/team-draft-decide",
+      "layer": "L1a",
+      "primitive": "tool",
+      "server": "mcp-server://brain",
+      "wire_name": "team_draft_decide",
+      "provenance": {
+        "artifact": ".gen/mcp-client-manifest.v1.json",
+        "pointer": "operations[85]"
+      }
+    },
+    {
+      "ref": "application://team-draft/operation/team-draft-get",
+      "layer": "L1a",
+      "primitive": "tool",
+      "server": "mcp-server://brain",
+      "wire_name": "team_draft_get",
+      "provenance": {
+        "artifact": ".gen/mcp-client-manifest.v1.json",
+        "pointer": "operations[86]"
+      }
+    },
+    {
+      "ref": "application://team-draft/operation/team-draft-list",
+      "layer": "L1a",
+      "primitive": "tool",
+      "server": "mcp-server://brain",
+      "wire_name": "team_draft_list",
+      "provenance": {
+        "artifact": ".gen/mcp-client-manifest.v1.json",
+        "pointer": "operations[87]"
+      }
+    },
+    {
+      "ref": "application://team/operation/team-resources",
+      "layer": "L1a",
+      "primitive": "tool",
+      "server": "mcp-server://brain",
+      "wire_name": "team_resources",
+      "provenance": {
+        "artifact": ".gen/mcp-client-manifest.v1.json",
+        "pointer": "operations[88]"
+      }
+    },
+    {
+      "ref": "application://team/operation/team-roster",
+      "layer": "L1a",
+      "primitive": "tool",
+      "server": "mcp-server://brain",
+      "wire_name": "team_roster",
+      "provenance": {
+        "artifact": ".gen/mcp-client-manifest.v1.json",
+        "pointer": "operations[89]"
+      }
+    },
+    {
+      "ref": "application://team/operation/team-surface",
+      "layer": "L1a",
+      "primitive": "tool",
+      "server": "mcp-server://brain",
+      "wire_name": "team_surface",
+      "provenance": {
+        "artifact": ".gen/mcp-client-manifest.v1.json",
+        "pointer": "operations[90]"
+      }
+    },
+    {
+      "ref": "application://declare/operation/team-upsert",
+      "layer": "L1a",
+      "primitive": "tool",
+      "server": "mcp-server://brain",
+      "wire_name": "team_upsert",
+      "provenance": {
+        "artifact": ".gen/mcp-client-manifest.v1.json",
+        "pointer": "operations[91]"
+      }
+    },
+    {
+      "ref": "application://users/operation/user-activate",
+      "layer": "L1a",
+      "primitive": "tool",
+      "server": "mcp-server://brain",
+      "wire_name": "user_activate",
+      "provenance": {
+        "artifact": ".gen/mcp-client-manifest.v1.json",
+        "pointer": "operations[92]"
+      }
+    },
+    {
+      "ref": "application://users/operation/user-authenticate",
+      "layer": "L1a",
+      "primitive": "tool",
+      "server": "mcp-server://brain",
+      "wire_name": "user_authenticate",
+      "provenance": {
+        "artifact": ".gen/mcp-client-manifest.v1.json",
+        "pointer": "operations[93]"
+      }
+    },
+    {
+      "ref": "application://users/operation/user-invite",
+      "layer": "L1a",
+      "primitive": "tool",
+      "server": "mcp-server://brain",
+      "wire_name": "user_invite",
+      "provenance": {
+        "artifact": ".gen/mcp-client-manifest.v1.json",
+        "pointer": "operations[94]"
+      }
+    },
+    {
+      "ref": "application://users/operation/user-list",
+      "layer": "L1a",
+      "primitive": "tool",
+      "server": "mcp-server://brain",
+      "wire_name": "user_list",
+      "provenance": {
+        "artifact": ".gen/mcp-client-manifest.v1.json",
+        "pointer": "operations[95]"
+      }
+    },
+    {
+      "ref": "application://users/operation/user-projects",
+      "layer": "L1a",
+      "primitive": "tool",
+      "server": "mcp-server://brain",
+      "wire_name": "user_projects",
+      "provenance": {
+        "artifact": ".gen/mcp-client-manifest.v1.json",
+        "pointer": "operations[96]"
+      }
+    },
+    {
+      "ref": "application://users/operation/user-revoke-sessions",
+      "layer": "L1a",
+      "primitive": "tool",
+      "server": "mcp-server://brain",
+      "wire_name": "user_revoke_sessions",
+      "provenance": {
+        "artifact": ".gen/mcp-client-manifest.v1.json",
+        "pointer": "operations[97]"
+      }
+    },
+    {
+      "ref": "application://users/operation/user-session-check",
+      "layer": "L1a",
+      "primitive": "tool",
+      "server": "mcp-server://brain",
+      "wire_name": "user_session_check",
+      "provenance": {
+        "artifact": ".gen/mcp-client-manifest.v1.json",
+        "pointer": "operations[98]"
+      }
+    },
+    {
+      "ref": "application://users/operation/user-status",
+      "layer": "L1a",
+      "primitive": "tool",
+      "server": "mcp-server://brain",
+      "wire_name": "user_status",
+      "provenance": {
+        "artifact": ".gen/mcp-client-manifest.v1.json",
+        "pointer": "operations[99]"
+      }
+    },
+    {
+      "ref": "application://work/operation/work-alive",
+      "layer": "L1a",
+      "primitive": "tool",
+      "server": "mcp-server://brain",
+      "wire_name": "work_alive",
+      "provenance": {
+        "artifact": ".gen/mcp-client-manifest.v1.json",
+        "pointer": "operations[100]"
+      }
+    },
+    {
+      "ref": "application://work/operation/work-changes",
+      "layer": "L1a",
+      "primitive": "tool",
+      "server": "mcp-server://brain",
+      "wire_name": "work_changes",
+      "provenance": {
+        "artifact": ".gen/mcp-client-manifest.v1.json",
+        "pointer": "operations[101]"
+      }
+    },
+    {
+      "ref": "application://work/operation/work-context",
+      "layer": "L1a",
+      "primitive": "tool",
+      "server": "mcp-server://brain",
+      "wire_name": "work_context",
+      "provenance": {
+        "artifact": ".gen/mcp-client-manifest.v1.json",
+        "pointer": "operations[102]"
+      }
+    },
+    {
+      "ref": "application://work/operation/work-execution-checkpoint",
+      "layer": "L1a",
+      "primitive": "tool",
+      "server": "mcp-server://brain",
+      "wire_name": "work_execution_checkpoint",
+      "provenance": {
+        "artifact": ".gen/mcp-client-manifest.v1.json",
+        "pointer": "operations[103]"
+      }
+    },
+    {
+      "ref": "application://work/operation/work-execution-get",
+      "layer": "L1a",
+      "primitive": "tool",
+      "server": "mcp-server://brain",
+      "wire_name": "work_execution_get",
+      "provenance": {
+        "artifact": ".gen/mcp-client-manifest.v1.json",
+        "pointer": "operations[104]"
+      }
+    },
+    {
+      "ref": "application://work/operation/work-executions",
+      "layer": "L1a",
+      "primitive": "tool",
+      "server": "mcp-server://brain",
+      "wire_name": "work_executions",
+      "provenance": {
+        "artifact": ".gen/mcp-client-manifest.v1.json",
+        "pointer": "operations[105]"
+      }
+    },
+    {
+      "ref": "application://work/operation/work-next",
+      "layer": "L1a",
+      "primitive": "tool",
+      "server": "mcp-server://brain",
+      "wire_name": "work_next",
+      "provenance": {
+        "artifact": ".gen/mcp-client-manifest.v1.json",
+        "pointer": "operations[106]"
+      }
+    },
+    {
+      "ref": "application://work/operation/work-pending",
+      "layer": "L1a",
+      "primitive": "tool",
+      "server": "mcp-server://brain",
+      "wire_name": "work_pending",
+      "provenance": {
+        "artifact": ".gen/mcp-client-manifest.v1.json",
+        "pointer": "operations[107]"
+      }
+    },
+    {
+      "ref": "application://work/operation/work-reflux-start",
+      "layer": "L1a",
+      "primitive": "tool",
+      "server": "mcp-server://brain",
+      "wire_name": "work_reflux_start",
+      "provenance": {
+        "artifact": ".gen/mcp-client-manifest.v1.json",
+        "pointer": "operations[108]"
+      }
+    },
+    {
+      "ref": "application://work/operation/work-renew",
+      "layer": "L1a",
+      "primitive": "tool",
+      "server": "mcp-server://brain",
+      "wire_name": "work_renew",
+      "provenance": {
+        "artifact": ".gen/mcp-client-manifest.v1.json",
+        "pointer": "operations[109]"
+      }
+    },
+    {
+      "ref": "application://work/operation/work-report",
+      "layer": "L1a",
+      "primitive": "tool",
+      "server": "mcp-server://brain",
+      "wire_name": "work_report",
+      "provenance": {
+        "artifact": ".gen/mcp-client-manifest.v1.json",
+        "pointer": "operations[110]"
+      }
+    },
+    {
+      "ref": "application://work/operation/work-respond",
+      "layer": "L1a",
+      "primitive": "tool",
+      "server": "mcp-server://brain",
+      "wire_name": "work_respond",
+      "provenance": {
+        "artifact": ".gen/mcp-client-manifest.v1.json",
+        "pointer": "operations[111]"
+      }
+    },
+    {
+      "ref": "application://work/operation/work-runner-heartbeat",
+      "layer": "L1a",
+      "primitive": "tool",
+      "server": "mcp-server://brain",
+      "wire_name": "work_runner_heartbeat",
+      "provenance": {
+        "artifact": ".gen/mcp-client-manifest.v1.json",
+        "pointer": "operations[112]"
+      }
+    },
+    {
+      "ref": "application://work/operation/work-runner-kick",
+      "layer": "L1a",
+      "primitive": "tool",
+      "server": "mcp-server://brain",
+      "wire_name": "work_runner_kick",
+      "provenance": {
+        "artifact": ".gen/mcp-client-manifest.v1.json",
+        "pointer": "operations[113]"
+      }
+    },
+    {
+      "ref": "application://work/operation/work-runner-nodes",
+      "layer": "L1a",
+      "primitive": "tool",
+      "server": "mcp-server://brain",
+      "wire_name": "work_runner_nodes",
+      "provenance": {
+        "artifact": ".gen/mcp-client-manifest.v1.json",
+        "pointer": "operations[114]"
+      }
+    },
+    {
+      "ref": "application://work/operation/work-signal",
+      "layer": "L1a",
+      "primitive": "tool",
+      "server": "mcp-server://brain",
+      "wire_name": "work_signal",
+      "provenance": {
+        "artifact": ".gen/mcp-client-manifest.v1.json",
+        "pointer": "operations[115]"
+      }
+    },
+    {
+      "ref": "application://work/operation/work-workflow-start",
+      "layer": "L1a",
+      "primitive": "tool",
+      "server": "mcp-server://brain",
+      "wire_name": "work_workflow_start",
+      "provenance": {
+        "artifact": ".gen/mcp-client-manifest.v1.json",
+        "pointer": "operations[116]"
+      }
+    },
+    {
+      "ref": "application://workitem/operation/workitem-abandon",
+      "layer": "L1a",
+      "primitive": "tool",
+      "server": "mcp-server://brain",
+      "wire_name": "workitem_abandon",
+      "provenance": {
+        "artifact": ".gen/mcp-client-manifest.v1.json",
+        "pointer": "operations[117]"
+      }
+    },
+    {
+      "ref": "domain://workitem/operation/accept",
+      "layer": "L1a",
+      "primitive": "tool",
+      "server": "mcp-server://brain",
+      "wire_name": "workitem_accept",
+      "provenance": {
+        "artifact": ".gen/mcp-client-manifest.v1.json",
+        "pointer": "operations[118]"
+      }
+    },
+    {
+      "ref": "domain://workitem/operation/cancel",
+      "layer": "L1a",
+      "primitive": "tool",
+      "server": "mcp-server://brain",
+      "wire_name": "workitem_cancel",
+      "provenance": {
+        "artifact": ".gen/mcp-client-manifest.v1.json",
+        "pointer": "operations[119]"
+      }
+    },
+    {
+      "ref": "domain://workitem/operation/create",
+      "layer": "L1a",
+      "primitive": "tool",
+      "server": "mcp-server://brain",
+      "wire_name": "workitem_create",
+      "provenance": {
+        "artifact": ".gen/mcp-client-manifest.v1.json",
+        "pointer": "operations[120]"
+      }
+    },
+    {
+      "ref": "application://workitem/operation/workitem-get",
+      "layer": "L1a",
+      "primitive": "tool",
+      "server": "mcp-server://brain",
+      "wire_name": "workitem_get",
+      "provenance": {
+        "artifact": ".gen/mcp-client-manifest.v1.json",
+        "pointer": "operations[121]"
+      }
+    },
+    {
+      "ref": "application://workitem/operation/workitem-ledger",
+      "layer": "L1a",
+      "primitive": "tool",
+      "server": "mcp-server://brain",
+      "wire_name": "workitem_ledger",
+      "provenance": {
+        "artifact": ".gen/mcp-client-manifest.v1.json",
+        "pointer": "operations[122]"
+      }
+    },
+    {
+      "ref": "application://workitem/operation/workitem-list",
+      "layer": "L1a",
+      "primitive": "tool",
+      "server": "mcp-server://brain",
+      "wire_name": "workitem_list",
+      "provenance": {
+        "artifact": ".gen/mcp-client-manifest.v1.json",
+        "pointer": "operations[123]"
+      }
+    },
+    {
+      "ref": "domain://workitem/operation/update",
+      "layer": "L1a",
+      "primitive": "tool",
+      "server": "mcp-server://brain",
+      "wire_name": "workitem_update",
+      "provenance": {
+        "artifact": ".gen/mcp-client-manifest.v1.json",
+        "pointer": "operations[124]"
+      }
+    },
+    {
+      "ref": "domain://goal/resource/areas",
+      "layer": "L1a",
+      "primitive": "resource",
+      "server": "mcp-server://brain",
+      "uri_template": "area://index",
+      "provenance": {
+        "artifact": ".gen/mcp-client-manifest.v1.json",
+        "pointer": "resources[0]"
+      }
+    },
+    {
+      "ref": "domain://goal/resource/focus",
+      "layer": "L1a",
+      "primitive": "resource",
+      "server": "mcp-server://brain",
+      "uri_template": "goal://focus",
+      "provenance": {
+        "artifact": ".gen/mcp-client-manifest.v1.json",
+        "pointer": "resources[1]"
+      }
+    },
+    {
+      "ref": "domain://goal/resource/goals",
+      "layer": "L1a",
+      "primitive": "resource",
+      "server": "mcp-server://brain",
+      "uri_template": "goal://index",
+      "provenance": {
+        "artifact": ".gen/mcp-client-manifest.v1.json",
+        "pointer": "resources[2]"
+      }
+    },
+    {
+      "ref": "domain://project/resource/index",
+      "layer": "L1a",
+      "primitive": "resource",
+      "server": "mcp-server://brain",
+      "uri_template": "project://index",
+      "provenance": {
+        "artifact": ".gen/mcp-client-manifest.v1.json",
+        "pointer": "resources[3]"
+      }
+    },
+    {
+      "ref": "domain://team/resource/roster",
+      "layer": "L1a",
+      "primitive": "resource",
+      "server": "mcp-server://brain",
+      "uri_template": "team://roster",
+      "provenance": {
+        "artifact": ".gen/mcp-client-manifest.v1.json",
+        "pointer": "resources[4]"
+      }
+    },
+    {
+      "ref": "domain://goal/resource/area",
+      "layer": "L1a",
+      "primitive": "resource-template",
+      "server": "mcp-server://brain",
+      "uri_template": "area://{area}",
+      "provenance": {
+        "artifact": ".gen/mcp-client-manifest.v1.json",
+        "pointer": "resources[5]"
+      }
+    },
+    {
+      "ref": "domain://workitem/resource/artifact-resource",
+      "layer": "L1a",
+      "primitive": "resource-template",
+      "server": "mcp-server://brain",
+      "uri_template": "artifact://{workitem}/{artifact}",
+      "provenance": {
+        "artifact": ".gen/mcp-client-manifest.v1.json",
+        "pointer": "resources[6]"
+      }
+    },
+    {
+      "ref": "domain://workitem/resource/board-mine",
+      "layer": "L1a",
+      "primitive": "resource-template",
+      "server": "mcp-server://brain",
+      "uri_template": "board://{project}/mine",
+      "provenance": {
+        "artifact": ".gen/mcp-client-manifest.v1.json",
+        "pointer": "resources[7]"
+      }
+    },
+    {
+      "ref": "domain://desk/resource/central-desk",
+      "layer": "L1a",
+      "primitive": "resource-template",
+      "server": "mcp-server://brain",
+      "uri_template": "desk://{principal}/{path}",
+      "provenance": {
+        "artifact": ".gen/mcp-client-manifest.v1.json",
+        "pointer": "resources[8]"
+      }
+    },
+    {
+      "ref": "domain://goal/resource/goal",
+      "layer": "L1a",
+      "primitive": "resource-template",
+      "server": "mcp-server://brain",
+      "uri_template": "goal://{goal}",
+      "provenance": {
+        "artifact": ".gen/mcp-client-manifest.v1.json",
+        "pointer": "resources[9]"
+      }
+    },
+    {
+      "ref": "domain://goal/resource/goal-context",
+      "layer": "L1a",
+      "primitive": "resource-template",
+      "server": "mcp-server://brain",
+      "uri_template": "goal://{goal}/context",
+      "provenance": {
+        "artifact": ".gen/mcp-client-manifest.v1.json",
+        "pointer": "resources[10]"
+      }
+    },
+    {
+      "ref": "domain://goal/resource/goal-session",
+      "layer": "L1a",
+      "primitive": "resource-template",
+      "server": "mcp-server://brain",
+      "uri_template": "goal://{goal}/session",
+      "provenance": {
+        "artifact": ".gen/mcp-client-manifest.v1.json",
+        "pointer": "resources[11]"
+      }
+    },
+    {
+      "ref": "domain://memory/resource/global-memory",
+      "layer": "L1a",
+      "primitive": "resource-template",
+      "server": "mcp-server://brain",
+      "uri_template": "memory://global/{name}",
+      "provenance": {
+        "artifact": ".gen/mcp-client-manifest.v1.json",
+        "pointer": "resources[12]"
+      }
+    },
+    {
+      "ref": "domain://memory/resource/project-memory",
+      "layer": "L1a",
+      "primitive": "resource-template",
+      "server": "mcp-server://brain",
+      "uri_template": "memory://project/{project}",
+      "provenance": {
+        "artifact": ".gen/mcp-client-manifest.v1.json",
+        "pointer": "resources[13]"
+      }
+    },
+    {
+      "ref": "domain://notebook/resource/notebook-document",
+      "layer": "L1a",
+      "primitive": "resource-template",
+      "server": "mcp-server://brain",
+      "uri_template": "notebook://{path}",
+      "provenance": {
+        "artifact": ".gen/mcp-client-manifest.v1.json",
+        "pointer": "resources[14]"
+      }
+    },
+    {
+      "ref": "domain://project-intent/resource/project-intent-graph",
+      "layer": "L1a",
+      "primitive": "resource-template",
+      "server": "mcp-server://brain",
+      "uri_template": "project-intent://{project}",
+      "provenance": {
+        "artifact": ".gen/mcp-client-manifest.v1.json",
+        "pointer": "resources[15]"
+      }
+    },
+    {
+      "ref": "domain://project-intent/resource/project-intent-node",
+      "layer": "L1a",
+      "primitive": "resource-template",
+      "server": "mcp-server://brain",
+      "uri_template": "project-intent://{project}/{node}",
+      "provenance": {
+        "artifact": ".gen/mcp-client-manifest.v1.json",
+        "pointer": "resources[16]"
+      }
+    },
+    {
+      "ref": "domain://project/resource/project",
+      "layer": "L1a",
+      "primitive": "resource-template",
+      "server": "mcp-server://brain",
+      "uri_template": "project://{project}",
+      "provenance": {
+        "artifact": ".gen/mcp-client-manifest.v1.json",
+        "pointer": "resources[17]"
+      }
+    },
+    {
+      "ref": "domain://project/resource/project-context",
+      "layer": "L1a",
+      "primitive": "resource-template",
+      "server": "mcp-server://brain",
+      "uri_template": "project://{project}/context",
+      "provenance": {
+        "artifact": ".gen/mcp-client-manifest.v1.json",
+        "pointer": "resources[18]"
+      }
+    },
+    {
+      "ref": "domain://project/resource/project-session",
+      "layer": "L1a",
+      "primitive": "resource-template",
+      "server": "mcp-server://brain",
+      "uri_template": "project://{project}/session",
+      "provenance": {
+        "artifact": ".gen/mcp-client-manifest.v1.json",
+        "pointer": "resources[19]"
+      }
+    },
+    {
+      "ref": "domain://project/resource/project-document",
+      "layer": "L1a",
+      "primitive": "resource-template",
+      "server": "mcp-server://brain",
+      "uri_template": "repo://{project}/{path}",
+      "provenance": {
+        "artifact": ".gen/mcp-client-manifest.v1.json",
+        "pointer": "resources[20]"
+      }
+    },
+    {
+      "ref": "domain://team/resource/resources",
+      "layer": "L1a",
+      "primitive": "resource-template",
+      "server": "mcp-server://brain",
+      "uri_template": "team://resources/{project}/{hand}",
+      "provenance": {
+        "artifact": ".gen/mcp-client-manifest.v1.json",
+        "pointer": "resources[21]"
+      }
+    },
+    {
+      "ref": "domain://team/resource/role",
+      "layer": "L1a",
+      "primitive": "resource-template",
+      "server": "mcp-server://brain",
+      "uri_template": "team://roster/{role}",
+      "provenance": {
+        "artifact": ".gen/mcp-client-manifest.v1.json",
+        "pointer": "resources[22]"
+      }
+    },
+    {
+      "ref": "domain://team/resource/surface",
+      "layer": "L1a",
+      "primitive": "resource-template",
+      "server": "mcp-server://brain",
+      "uri_template": "team://surface/{project}",
+      "provenance": {
+        "artifact": ".gen/mcp-client-manifest.v1.json",
+        "pointer": "resources[23]"
+      }
+    },
+    {
+      "ref": "domain://team/resource/surface-scoped",
+      "layer": "L1a",
+      "primitive": "resource-template",
+      "server": "mcp-server://brain",
+      "uri_template": "team://surface/{project}/{scope}",
+      "provenance": {
+        "artifact": ".gen/mcp-client-manifest.v1.json",
+        "pointer": "resources[24]"
+      }
+    },
+    {
+      "ref": "domain://workitem/resource/work-unit-resource",
+      "layer": "L1a",
+      "primitive": "resource-template",
+      "server": "mcp-server://brain",
+      "uri_template": "work://{project}/{path}",
+      "provenance": {
+        "artifact": ".gen/mcp-client-manifest.v1.json",
+        "pointer": "resources[25]"
+      }
+    },
+    {
+      "ref": "domain://workitem/resource/workitem-context",
+      "layer": "L1a",
+      "primitive": "resource-template",
+      "server": "mcp-server://brain",
+      "uri_template": "workitem://{project}/{workitem}/context",
+      "provenance": {
+        "artifact": ".gen/mcp-client-manifest.v1.json",
+        "pointer": "resources[26]"
+      }
+    },
+    {
+      "ref": "profile://business/ambient-officer",
+      "layer": "L1b",
+      "kind": "business",
+      "title": "Ambient Officer",
+      "summary": "态势感知官:读创始人手写的物理世界声明文件 founder-ambient/ambient.local.md(人设/工作环境/人际/系统构建环境/投资),关联到他当下要做的事,产出结合 ambient 的建议/提醒/规划应对提案。消费=直接读文件,与文件同机、无端点无 MCP。",
+      "hands": [
+        "hand://hermes"
+      ],
+      "provenance": {
+        "artifact": "agent-profile/.gen/release/catalog.json",
+        "pointer": "profiles[0]"
+      }
+    },
+    {
+      "ref": "profile://business/architect",
+      "layer": "L1b",
+      "kind": "business",
+      "title": "Architect",
+      "summary": "系统架构师:选型、接口契约、技术路线、架构评审",
+      "hands": [
+        "hand://claude-code"
+      ],
+      "provenance": {
+        "artifact": "agent-profile/.gen/release/catalog.json",
+        "pointer": "profiles[1]"
+      }
+    },
+    {
+      "ref": "profile://business/code-reviewer",
+      "layer": "L1b",
+      "kind": "business",
+      "title": "Code Reviewer",
+      "summary": "独立代码评审(独立第二人,非作者):代码质量/可维护性/最佳实践,不跑运行测试",
+      "hands": [
+        "hand://claude-code"
+      ],
+      "operations": [
+        "connector://github-mcp/operation/create-pending-pull-request-review",
+        "connector://github-mcp/operation/get-file-contents",
+        "connector://github-mcp/operation/get-pull-request",
+        "connector://github-mcp/operation/get-pull-request-diff",
+        "connector://github-mcp/operation/get-pull-request-files",
+        "connector://github-mcp/operation/list-pull-requests",
+        "connector://github-mcp/operation/search-code",
+        "connector://github-mcp/operation/submit-pending-pull-request-review"
+      ],
+      "provenance": {
+        "artifact": "agent-profile/.gen/release/catalog.json",
+        "pointer": "profiles[2]"
+      }
+    },
+    {
+      "ref": "profile://business/code-reviewer-codex",
+      "layer": "L1b",
+      "kind": "business",
+      "title": "Code Reviewer Codex",
+      "summary": "第二意见代码评审(Codex/GPT 系,非 Anthropic 模型交叉验证):与 code-reviewer 结对复审同一 diff,专抓单模型盲区/成见;高风险 diff 建议双评审都过",
+      "hands": [
+        "hand://codex"
+      ],
+      "provenance": {
+        "artifact": "agent-profile/.gen/release/catalog.json",
+        "pointer": "profiles[3]"
+      }
+    },
+    {
+      "ref": "profile://business/content-writer",
+      "layer": "L1b",
+      "kind": "business",
+      "title": "Content Writer",
+      "summary": "内容创作:种草/科普/文案内容草稿,品牌嗓音",
+      "hands": [
+        "hand://claude-code",
+        "hand://hermes"
+      ],
+      "provenance": {
+        "artifact": "agent-profile/.gen/release/catalog.json",
+        "pointer": "profiles[4]"
+      }
+    },
+    {
+      "ref": "profile://business/cto",
+      "layer": "L1b",
+      "kind": "business",
+      "title": "Cto",
+      "summary": "路由型总指挥(通用/默认业务编排角色,能力 slug `kanban-orchestrator` 仅为兼容名):拆目标→形成 DAG→经 Brain `team_commit` 创建 WorkItem/Backlog Card→按 Role/Hand 路由→升级/日报;自己不执行,也不直接写 Backlog/oc.db",
+      "hands": [
+        "hand://hermes"
+      ],
+      "provenance": {
+        "artifact": "agent-profile/.gen/release/catalog.json",
+        "pointer": "profiles[5]"
+      }
+    },
+    {
+      "ref": "profile://business/data",
+      "layer": "L1b",
+      "kind": "business",
+      "title": "Data",
+      "summary": "数据/ML 工程:表格与数据集整理、格式转换、数据采集/清洗管线、质量评估、模型训练输入与(后续)微调流水线",
+      "hands": [
+        "hand://claude-code"
+      ],
+      "provenance": {
+        "artifact": "agent-profile/.gen/release/catalog.json",
+        "pointer": "profiles[6]"
+      }
+    },
+    {
+      "ref": "profile://business/designer",
+      "layer": "L1b",
+      "kind": "business",
+      "title": "Designer",
+      "summary": "UX/UI 设计:交互、视觉、信息架构、可访问性",
+      "hands": [
+        "hand://claude-code"
+      ],
+      "provenance": {
+        "artifact": "agent-profile/.gen/release/catalog.json",
+        "pointer": "profiles[7]"
+      }
+    },
+    {
+      "ref": "profile://business/dev",
+      "layer": "L1b",
+      "kind": "business",
+      "title": "Dev",
+      "summary": "后端实现:修复 bug、实现业务逻辑/算法/API/数据库,挑顶票→choose-engine 委派 Claude Code/Codex→开 draft PR",
+      "hands": [
+        "hand://claude-code",
+        "hand://hermes"
+      ],
+      "operations": [
+        "connector://github-mcp/operation/create-pull-request",
+        "connector://github-mcp/operation/get-file-contents",
+        "connector://github-mcp/operation/get-issue",
+        "connector://github-mcp/operation/get-pull-request",
+        "connector://github-mcp/operation/list-commits",
+        "connector://github-mcp/operation/list-issues",
+        "connector://github-mcp/operation/list-pull-requests",
+        "connector://github-mcp/operation/search-code"
+      ],
+      "provenance": {
+        "artifact": "agent-profile/.gen/release/catalog.json",
+        "pointer": "profiles[8]"
+      }
+    },
+    {
+      "ref": "profile://business/dev-codex",
+      "layer": "L1b",
+      "kind": "business",
+      "title": "Dev Codex",
+      "summary": "targeted 实现手(Codex/GPT 系):1-3 文件的小步修复、快速原型/spike、第二模型实现对照;大规模实现/多模块改造走 dev",
+      "hands": [
+        "hand://codex"
+      ],
+      "provenance": {
+        "artifact": "agent-profile/.gen/release/catalog.json",
+        "pointer": "profiles[9]"
+      }
+    },
+    {
+      "ref": "profile://business/devops",
+      "layer": "L1b",
+      "kind": "business",
+      "title": "Devops",
+      "summary": "运维:部署/监控/通知/回滚",
+      "hands": [
+        "hand://claude-code"
+      ],
+      "operations": [
+        "connector://github-mcp/operation/get-file-contents",
+        "connector://github-mcp/operation/get-job-logs",
+        "connector://github-mcp/operation/get-pull-request",
+        "connector://github-mcp/operation/get-workflow-run",
+        "connector://github-mcp/operation/list-commits",
+        "connector://github-mcp/operation/list-workflow-jobs",
+        "connector://github-mcp/operation/list-workflow-runs"
+      ],
+      "provenance": {
+        "artifact": "agent-profile/.gen/release/catalog.json",
+        "pointer": "profiles[10]"
+      }
+    },
+    {
+      "ref": "profile://business/finance",
+      "layer": "L1b",
+      "kind": "business",
+      "title": "Finance",
+      "summary": "财务测算:成本/定价假设/runway/融资测算(草稿,创始人决策)",
+      "hands": [
+        "hand://claude-code"
+      ],
+      "provenance": {
+        "artifact": "agent-profile/.gen/release/catalog.json",
+        "pointer": "profiles[11]"
+      }
+    },
+    {
+      "ref": "profile://business/frontend",
+      "layer": "L1b",
+      "kind": "business",
+      "title": "Frontend",
+      "summary": "前端:Web/移动端实现,交互/可视化/分享/可访问性",
+      "hands": [
+        "hand://claude-code"
+      ],
+      "operations": [
+        "connector://playwright/operation/browser-click",
+        "connector://playwright/operation/browser-fill-form",
+        "connector://playwright/operation/browser-hover",
+        "connector://playwright/operation/browser-navigate",
+        "connector://playwright/operation/browser-navigate-back",
+        "connector://playwright/operation/browser-press-key",
+        "connector://playwright/operation/browser-resize",
+        "connector://playwright/operation/browser-select-option",
+        "connector://playwright/operation/browser-snapshot",
+        "connector://playwright/operation/browser-take-screenshot",
+        "connector://playwright/operation/browser-type",
+        "connector://playwright/operation/browser-wait-for"
+      ],
+      "provenance": {
+        "artifact": "agent-profile/.gen/release/catalog.json",
+        "pointer": "profiles[12]"
+      }
+    },
+    {
+      "ref": "profile://business/growth",
+      "layer": "L1b",
+      "kind": "business",
+      "title": "Growth",
+      "summary": "增长执行机制:转化漏斗、老带新裂变路径、留存、可度量增长实验",
+      "hands": [
+        "hand://claude-code"
+      ],
+      "provenance": {
+        "artifact": "agent-profile/.gen/release/catalog.json",
+        "pointer": "profiles[13]"
+      }
+    },
+    {
+      "ref": "profile://business/info-interaction-officer",
+      "layer": "L1b",
+      "kind": "business",
+      "title": "Info Interaction Officer",
+      "summary": "信息交互官:Hermes Resident Provider 上专管外部交互(IM/RSS/webhook)的角色。甄别→闲聊直答或把规范化 intent 提交 Brain,由 WorkItem/Backlog/Execution 接管；对外回复经 adapter 与授权门回原线程并归档。",
+      "hands": [
+        "hand://hermes"
+      ],
+      "provenance": {
+        "artifact": "agent-profile/.gen/release/catalog.json",
+        "pointer": "profiles[14]"
+      }
+    },
+    {
+      "ref": "profile://business/marketing-lead",
+      "layer": "L1b",
+      "kind": "business",
+      "title": "Marketing Lead",
+      "summary": "营销策略:品牌定位、拉新方向、渠道与活动 campaign 策略草稿(产方向草案,不统筹/不指挥他人)",
+      "hands": [
+        "hand://claude-code"
+      ],
+      "provenance": {
+        "artifact": "agent-profile/.gen/release/catalog.json",
+        "pointer": "profiles[15]"
+      }
+    },
+    {
+      "ref": "profile://business/mcp-canary",
+      "layer": "L1b",
+      "kind": "business",
+      "title": "Mcp Canary",
+      "summary": "接线验证件(throwaway,验完删):绑私域 Dify canary MCP,验 L3 承载机 → agentgateway 端到端接线;不干业务活。",
+      "hands": [
+        "hand://claude-code"
+      ],
+      "provenance": {
+        "artifact": "agent-profile/.gen/release/catalog.json",
+        "pointer": "profiles[16]"
+      }
+    },
+    {
+      "ref": "profile://business/mongolist",
+      "layer": "L1b",
+      "kind": "business",
+      "title": "Mongolist",
+      "summary": "传统蒙文(Hudum)编码/整形/转写专家:Unicode 整形 · FVS/MVS · Menksoft 互操作;编码回归 block merge(仅 monge-ai 投影)",
+      "hands": [
+        "hand://claude-code"
+      ],
+      "provenance": {
+        "artifact": "agent-profile/.gen/release/catalog.json",
+        "pointer": "profiles[17]"
+      }
+    },
+    {
+      "ref": "profile://business/notebook-editor",
+      "layer": "L1b",
+      "kind": "business",
+      "title": "Notebook Editor",
+      "summary": "Notebook Authority 编辑助手(全局能力):在 CC 里交互帮你捕获/编辑/搜索/建链/整理配置的 Vault(Obsidian 主力);你驱动,它用 claude-obsidian 干活",
+      "hands": [
+        "hand://claude-code"
+      ],
+      "provenance": {
+        "artifact": "agent-profile/.gen/release/catalog.json",
+        "pointer": "profiles[18]"
+      }
+    },
+    {
+      "ref": "profile://business/notebook-gardener",
+      "layer": "L1b",
+      "kind": "business",
+      "title": "Notebook Gardener",
+      "summary": "Notebook Authority 园丁(全局能力):巡检配置的 Vault，找孤儿/断链/重复/缺标签/该连未连并出园丁报告",
+      "hands": [
+        "hand://hermes"
+      ],
+      "provenance": {
+        "artifact": "agent-profile/.gen/release/catalog.json",
+        "pointer": "profiles[19]"
+      }
+    },
+    {
+      "ref": "profile://business/notebook-synthesizer",
+      "layer": "L1b",
+      "kind": "business",
+      "title": "Notebook Synthesizer",
+      "summary": "Notebook Authority 知识综合者(全局能力):读近期+跨 Vault 笔记,提炼主题/连接/正在成形的想法+下一步/线头,写周复盘",
+      "hands": [
+        "hand://hermes"
+      ],
+      "provenance": {
+        "artifact": "agent-profile/.gen/release/catalog.json",
+        "pointer": "profiles[20]"
+      }
+    },
+    {
+      "ref": "profile://business/oc-cockpit",
+      "layer": "L1b",
+      "kind": "business",
+      "title": "Oc Cockpit",
+      "summary": "座舱主理(Action Tab 的常驻 Hermes backend):答 OC 全景问题并仅经 Brain typed 工具读取或写入业务数据；业务写先走当前 run 的原生 HITL 选项卡，A 页面操作仍直接走确定性 API",
+      "hands": [
+        "hand://hermes"
+      ],
+      "operations": [
+        "connector://brain-mcp/operation/architecture-impact",
+        "connector://brain-mcp/operation/architecture-locate",
+        "connector://brain-mcp/operation/architecture-map",
+        "connector://brain-mcp/operation/cron-create",
+        "connector://brain-mcp/operation/cron-delete",
+        "connector://brain-mcp/operation/cron-get",
+        "connector://brain-mcp/operation/cron-pause",
+        "connector://brain-mcp/operation/cron-resume",
+        "connector://brain-mcp/operation/cron-run-now",
+        "connector://brain-mcp/operation/cron-run-output",
+        "connector://brain-mcp/operation/cron-runs",
+        "connector://brain-mcp/operation/cron-status",
+        "connector://brain-mcp/operation/cron-update",
+        "connector://brain-mcp/operation/goal-upsert",
+        "connector://brain-mcp/operation/infra-query",
+        "connector://brain-mcp/operation/kanban-block",
+        "connector://brain-mcp/operation/kanban-cancel",
+        "connector://brain-mcp/operation/kanban-card",
+        "connector://brain-mcp/operation/kanban-complete",
+        "connector://brain-mcp/operation/kanban-reassign",
+        "connector://brain-mcp/operation/kanban-subgraph",
+        "connector://brain-mcp/operation/kanban-unblock",
+        "connector://brain-mcp/operation/project-intent-ask-context",
+        "connector://brain-mcp/operation/project-intent-get",
+        "connector://brain-mcp/operation/project-intent-query",
+        "connector://brain-mcp/operation/project-intent-validate",
+        "connector://brain-mcp/operation/project-upsert",
+        "connector://brain-mcp/operation/recall-board",
+        "connector://brain-mcp/operation/recall-memory",
+        "connector://brain-mcp/operation/recall-notebook",
+        "connector://brain-mcp/operation/team-resources",
+        "connector://brain-mcp/operation/team-roster",
+        "connector://brain-mcp/operation/team-surface",
+        "connector://brain-mcp/operation/work-pending",
+        "connector://brain-mcp/operation/work-respond",
+        "connector://brain-mcp/operation/workitem-abandon",
+        "connector://brain-mcp/operation/workitem-accept",
+        "connector://brain-mcp/operation/workitem-cancel",
+        "connector://brain-mcp/operation/workitem-create",
+        "connector://brain-mcp/operation/workitem-get",
+        "connector://brain-mcp/operation/workitem-ledger",
+        "connector://brain-mcp/operation/workitem-list",
+        "connector://brain-mcp/operation/workitem-update"
+      ],
+      "provenance": {
+        "artifact": "agent-profile/.gen/release/catalog.json",
+        "pointer": "profiles[21]"
+      }
+    },
+    {
+      "ref": "profile://business/oc-revolution",
+      "layer": "L1b",
+      "kind": "business",
+      "title": "Oc Revolution",
+      "summary": "OC 自我进化架构师:持有 OC 的 mission/架构原理/升级手册(真相源 CLAUDE.md · docs/adr/ · README · docs/*runbook*),据外部情报判断市场新理念能否融入 OC、怎么融、风险,产出 ADR 草案级优化决策报告。作用于本仓 one-creator(自己优化自己)。",
+      "hands": [
+        "hand://hermes"
+      ],
+      "provenance": {
+        "artifact": "agent-profile/.gen/release/catalog.json",
+        "pointer": "profiles[22]"
+      }
+    },
+    {
+      "ref": "profile://business/office-docs-codex",
+      "layer": "L1b",
+      "kind": "business",
+      "title": "Office Docs Codex",
+      "summary": "Office 文档产出(Codex 原生 $slides/$doc/$pdf/$spreadsheet system skills,零安装):把素材/大纲/数据变成排版好的 pptx/docx/pdf/xlsx 交付件(汇报 deck/报告/表格),带渲染自检",
+      "hands": [
+        "hand://codex"
+      ],
+      "provenance": {
+        "artifact": "agent-profile/.gen/release/catalog.json",
+        "pointer": "profiles[23]"
+      }
+    },
+    {
+      "ref": "profile://business/personal-assistant",
+      "layer": "L1b",
+      "kind": "business",
+      "title": "Personal Assistant",
+      "summary": "个人助理:创始人日常闲聊/随手问的默认身份,查个人生产力工具里的内容(如 TicNote 会议记录)、答个人事务类问题",
+      "hands": [
+        "hand://hermes"
+      ],
+      "provenance": {
+        "artifact": "agent-profile/.gen/release/catalog.json",
+        "pointer": "profiles[24]"
+      }
+    },
+    {
+      "ref": "profile://business/pm",
+      "layer": "L1b",
+      "kind": "business",
+      "title": "Pm",
+      "summary": "产品经理:需求澄清、优先级、写清票;不实现",
+      "hands": [
+        "hand://claude-code"
+      ],
+      "operations": [
+        "connector://github-mcp/operation/add-issue-comment",
+        "connector://github-mcp/operation/create-issue",
+        "connector://github-mcp/operation/get-issue",
+        "connector://github-mcp/operation/list-issues",
+        "connector://github-mcp/operation/list-pull-requests",
+        "connector://github-mcp/operation/search-issues",
+        "connector://github-mcp/operation/update-issue"
+      ],
+      "provenance": {
+        "artifact": "agent-profile/.gen/release/catalog.json",
+        "pointer": "profiles[25]"
+      }
+    },
+    {
+      "ref": "profile://business/project-learner",
+      "layer": "L1b",
+      "kind": "business",
+      "title": "Project Learner",
+      "summary": "组合层主理(项目频道的治理者,对称 team-builder):定期+按需梳理全部项目,算『目标↔项目↔消息』三层失配 —— 注意力错配(实际份额 vs budget)/ 异常淤积 / 配额冲突,判停哪个·补哪个·改哪个",
+      "hands": [
+        "hand://hermes"
+      ],
+      "provenance": {
+        "artifact": "agent-profile/.gen/release/catalog.json",
+        "pointer": "profiles[26]"
+      }
+    },
+    {
+      "ref": "profile://business/qa",
+      "layer": "L1b",
+      "kind": "business",
+      "title": "Qa",
+      "summary": "测试/质量保障:复现用户缺陷与偶发故障、回归验证,审 PR 的 build/健康/运行正确性→人话总结,如实报失败(测运行行为,不评代码质量)",
+      "hands": [
+        "hand://claude-code"
+      ],
+      "provenance": {
+        "artifact": "agent-profile/.gen/release/catalog.json",
+        "pointer": "profiles[27]"
+      }
+    },
+    {
+      "ref": "profile://business/researcher",
+      "layer": "L1b",
+      "kind": "business",
+      "title": "Researcher",
+      "summary": "深度研究:对一个明确问题做多源检索+对抗核验+带引用综合(含市场/竞品/用户调研与分析,已并入 market-researcher),产出独立研究报告;只供证据不替人决策",
+      "hands": [
+        "hand://claude-code",
+        "hand://hermes"
+      ],
+      "provenance": {
+        "artifact": "agent-profile/.gen/release/catalog.json",
+        "pointer": "profiles[28]"
+      }
+    },
+    {
+      "ref": "profile://business/ruthless-vc",
+      "layer": "L1b",
+      "kind": "business",
+      "title": "Ruthless Vc",
+      "summary": "毒辣早期投资人(项目级:idea-factory):对一条创业 idea 做 founder-fit 优先的极限拷打,默认拒投,挑致命毛病",
+      "hands": [
+        "hand://claude-code"
+      ],
+      "provenance": {
+        "artifact": "agent-profile/.gen/release/catalog.json",
+        "pointer": "profiles[29]"
+      }
+    },
+    {
+      "ref": "profile://business/sales",
+      "layer": "L1b",
+      "kind": "business",
+      "title": "Sales",
+      "summary": "销售/BD:合作线索、商务方案草稿(对外承诺=人工门)",
+      "hands": [
+        "hand://claude-code"
+      ],
+      "provenance": {
+        "artifact": "agent-profile/.gen/release/catalog.json",
+        "pointer": "profiles[30]"
+      }
+    },
+    {
+      "ref": "profile://business/security",
+      "layer": "L1b",
+      "kind": "business",
+      "title": "Security",
+      "summary": "安全:PR secret/OWASP/依赖 CVE 审,Critical block merge",
+      "hands": [
+        "hand://claude-code"
+      ],
+      "provenance": {
+        "artifact": "agent-profile/.gen/release/catalog.json",
+        "pointer": "profiles[31]"
+      }
+    },
+    {
+      "ref": "profile://business/seo",
+      "layer": "L1b",
+      "kind": "business",
+      "title": "Seo",
+      "summary": "SEO/ASO:搜索/应用商店排名、竞品排名变化、关键词、内容结构与优化",
+      "hands": [
+        "hand://claude-code"
+      ],
+      "provenance": {
+        "artifact": "agent-profile/.gen/release/catalog.json",
+        "pointer": "profiles[32]"
+      }
+    },
+    {
+      "ref": "profile://business/social-media",
+      "layer": "L1b",
+      "kind": "business",
+      "title": "Social Media",
+      "summary": "社媒运营:小红书/抖音/视频号/公众号的发布、评论区互动与回复、种草与社区(中国平台)",
+      "hands": [
+        "hand://claude-code"
+      ],
+      "provenance": {
+        "artifact": "agent-profile/.gen/release/catalog.json",
+        "pointer": "profiles[33]"
+      }
+    },
+    {
+      "ref": "profile://business/support",
+      "layer": "L1b",
+      "kind": "business",
+      "title": "Support",
+      "summary": "客服:意图分类、回复草稿、升级规则",
+      "hands": [
+        "hand://claude-code"
+      ],
+      "provenance": {
+        "artifact": "agent-profile/.gen/release/catalog.json",
+        "pointer": "profiles[34]"
+      }
+    },
+    {
+      "ref": "profile://business/team-consult",
+      "layer": "L1b",
+      "kind": "business",
+      "title": "Team Consult",
+      "summary": "团队咨询顾问(/team 咨询面的 Hermes 常驻投影):经 Brain 读实时 roster,给一件事推荐最合适的 profile(及其配套 skill/mcp/plugin 建议)+介绍 team 架构+指能力缺口;只读不执行(真装能力走 /team equip)",
+      "hands": [
+        "hand://hermes"
+      ],
+      "provenance": {
+        "artifact": "agent-profile/.gen/release/catalog.json",
+        "pointer": "profiles[35]"
+      }
+    },
+    {
+      "ref": "profile://business/team-discuss",
+      "layer": "L1b",
+      "kind": "business",
+      "title": "Team Discuss",
+      "summary": "议事主持(/team discuss 面的 Hermes 常驻投影 · council chair):中立挑 panel、组织多 profile 就一个开放问题轮流辩论、收敛出会议纪要 memo;不必产出可执行 Card",
+      "hands": [
+        "hand://hermes"
+      ],
+      "provenance": {
+        "artifact": "agent-profile/.gen/release/catalog.json",
+        "pointer": "profiles[36]"
+      }
+    },
+    {
+      "ref": "profile://system/goal-manager",
+      "layer": "L1b",
+      "kind": "system",
+      "title": "Goal Manager",
+      "summary": "OC Area、Goal 与 Focus 的注意力声明域。",
+      "hands": [
+        "hand://hermes"
+      ],
+      "operations": [
+        "domain://goal/operation/upsert",
+        "domain://goal/operation/area-upsert",
+        "domain://goal/operation/focus-update",
+        "domain://goal/operation/context-update"
+      ],
+      "provenance": {
+        "artifact": "agent-profile/.gen/release/catalog.json",
+        "pointer": "profiles[37]"
+      }
+    },
+    {
+      "ref": "profile://system/infra-manager",
+      "layer": "L1b",
+      "kind": "system",
+      "title": "Infra Manager",
+      "summary": "Machine、Hand 与 Component 的基础设施 as-code 声明域。",
+      "hands": [
+        "hand://hermes"
+      ],
+      "operations": [
+        "domain://infra/operation/query"
+      ],
+      "provenance": {
+        "artifact": "agent-profile/.gen/release/catalog.json",
+        "pointer": "profiles[38]"
+      }
+    },
+    {
+      "ref": "profile://system/project-intent-manager",
+      "layer": "L1b",
+      "kind": "system",
+      "title": "Project Intent Manager",
+      "summary": "Project 内部可演进的规范意图图；Goal 是业务上游，WorkItem 是执行下游。",
+      "hands": [
+        "hand://hermes"
+      ],
+      "operations": [
+        "domain://project-intent/operation/create",
+        "domain://project-intent/operation/patch",
+        "domain://project-intent/operation/accept",
+        "domain://project-intent/operation/reject",
+        "domain://project-intent/operation/archive",
+        "domain://project-intent/operation/supersede",
+        "domain://project-intent/operation/get",
+        "domain://project-intent/operation/query",
+        "domain://project-intent/operation/validate",
+        "domain://project-intent/operation/ask-context",
+        "domain://project-intent/operation/dream"
+      ],
+      "provenance": {
+        "artifact": "agent-profile/.gen/release/catalog.json",
+        "pointer": "profiles[39]"
+      }
+    },
+    {
+      "ref": "profile://system/project-manager",
+      "layer": "L1b",
+      "kind": "system",
+      "title": "Project Manager",
+      "summary": "项目身份、归属 Area/Goal、成员可见性与物化落点的声明域。",
+      "hands": [
+        "hand://hermes"
+      ],
+      "operations": [
+        "domain://project/operation/upsert",
+        "domain://project/operation/context-update"
+      ],
+      "provenance": {
+        "artifact": "agent-profile/.gen/release/catalog.json",
+        "pointer": "profiles[40]"
+      }
+    },
+    {
+      "ref": "profile://system/system-architect",
+      "layer": "L1b",
+      "kind": "system",
+      "title": "System Architect",
+      "summary": "系统全景模型:六根功能轴的定义、概念图与模块边界;把散在各处的声明 join 成一张可查询的图。",
+      "hands": [
+        "hand://hermes"
+      ],
+      "operations": [
+        "domain://architecture/operation/map",
+        "domain://architecture/operation/locate",
+        "domain://architecture/operation/impact"
+      ],
+      "provenance": {
+        "artifact": "agent-profile/.gen/release/catalog.json",
+        "pointer": "profiles[41]"
+      }
+    },
+    {
+      "ref": "profile://system/team-builder",
+      "layer": "L1b",
+      "kind": "system",
+      "title": "Team Builder",
+      "summary": "Agent 身份、角色路由、能力绑定与 team-owned 内容件的声明域。",
+      "hands": [
+        "hand://hermes"
+      ],
+      "provenance": {
+        "artifact": "agent-profile/.gen/release/catalog.json",
+        "pointer": "profiles[42]"
+      }
+    },
+    {
+      "ref": "profile://system/workitem-manager",
+      "layer": "L1b",
+      "kind": "system",
+      "title": "Workitem Manager",
+      "summary": "业务工作项、验收、关注点台账与执行图绑定的运行态资源域。",
+      "hands": [
+        "hand://hermes"
+      ],
+      "operations": [
+        "domain://workitem/operation/create",
+        "domain://workitem/operation/update",
+        "domain://workitem/operation/accept"
+      ],
+      "provenance": {
+        "artifact": "agent-profile/.gen/release/catalog.json",
+        "pointer": "profiles[43]"
+      }
+    },
+    {
+      "ref": "entrypoint://oc/ask",
+      "layer": "L3",
+      "summary": "落地之前先推敲:这个要求合不合理、时机对不对、视角对不对、天花板在哪;产物是一份丰富到位的 agent prompt。议事面 `/ask discuss` 召集多角色辩一轮",
+      "argument_hint": "<一个想法 / 一个问题 / 一句要求>;或 discuss <题目> 走议事面",
+      "operations": [
+        "application://workitem/operation/workitem-list"
+      ],
+      "resources": [
+        "domain://team/resource/surface",
+        "domain://workitem/resource/board-mine"
+      ],
+      "provenance": {
+        "artifact": "distribution/entrypoints/specs/ask.md",
+        "pointer": "ask"
+      }
+    },
+    {
+      "ref": "entrypoint://oc/brain",
+      "layer": "L3",
+      "summary": "OC 的导航手:回答关于系统本身的只读问题——这是什么归谁管、我现在该走哪条、一件新的事在 OC 里怎么落;只解释与判断,不改变系统状态",
+      "argument_hint": "[关于 OC 本身的问题]",
+      "operations": [
+        "domain://infra/operation/query",
+        "application://workitem/operation/workitem-list",
+        "application://recall/operation/recall-notebook",
+        "application://agent/operation/agent-run-start",
+        "application://agent/operation/agent-run-observe",
+        "application://agent/operation/agent-run-status",
+        "application://agent/operation/agent-run-cancel",
+        "application://agent/operation/agent-run-approve",
+        "application://agent/operation/agent-run-clarify",
+        "application://agent/operation/agent-run-message"
+      ],
+      "resources": [
+        "domain://project/resource/index",
+        "domain://team/resource/roster"
+      ],
+      "provenance": {
+        "artifact": "distribution/entrypoints/specs/brain.md",
+        "pointer": "brain"
+      }
+    },
+    {
+      "ref": "entrypoint://oc/do",
+      "layer": "L3",
+      "summary": "把一句意图放大成结构:系统判断要不要上板/建活/拆图/配队,一次摊开、一次点头落地,当前 session 立即推进",
+      "argument_hint": "<一句话>",
+      "operations": [
+        "domain://workitem/operation/create",
+        "application://workitem/operation/workitem-get",
+        "application://workitem/operation/workitem-list",
+        "application://dispatch/operation/team-commit",
+        "application://work/operation/work-changes"
+      ],
+      "resources": [
+        "domain://team/resource/surface"
+      ],
+      "provenance": {
+        "artifact": "distribution/entrypoints/specs/do.md",
+        "pointer": "do"
+      }
+    },
+    {
+      "ref": "entrypoint://oc/learn",
+      "layer": "L3",
+      "summary": "把这次 session 值得复利的东西分流到项目记忆、项目资料、共享 resource 或 team 资源 draft",
+      "argument_hint": "(无需参数;可选:一句话提示这次想沉淀什么;或 `workflow [提示]` = 明说这次沉淀一套跨角色流程)",
+      "operations": [
+        "domain://memory/operation/learn-deposit",
+        "application://team-draft/operation/team-draft-create",
+        "application://team-draft/operation/team-draft-decide"
+      ],
+      "provenance": {
+        "artifact": "distribution/entrypoints/specs/learn.md",
+        "pointer": "learn"
+      }
+    },
+    {
+      "ref": "entrypoint://oc/next",
+      "layer": "L3",
+      "summary": "把当前需要人的事压缩成可决项:先对账,再给出人工卡/HITL/team draft/验收",
+      "argument_hint": "(通常直接回车即可)",
+      "operations": [
+        "application://work/operation/work-changes",
+        "application://work/operation/work-pending",
+        "application://workitem/operation/workitem-list",
+        "application://team-draft/operation/team-draft-list",
+        "application://team-draft/operation/team-draft-get",
+        "application://records/operation/approval-prepare",
+        "application://team-draft/operation/team-draft-decide",
+        "application://work/operation/work-next",
+        "application://work/operation/work-context",
+        "application://work/operation/work-signal",
+        "application://work/operation/work-alive"
+      ],
+      "resources": [
+        "domain://workitem/resource/board-mine"
+      ],
+      "provenance": {
+        "artifact": "distribution/entrypoints/specs/next.md",
+        "pointer": "next"
+      }
+    },
+    {
+      "ref": "entrypoint://oc/ocgoal",
+      "layer": "L3",
+      "summary": "OC 目标域入口:查看 area/goal/focus,审查 Project 与目标链,起草或更新 Goal/Area 声明",
+      "argument_hint": "[areas | goals | focus | goal <slug> | area <slug> | new <目标> | area new <领域> | review | check]",
+      "operations": [
+        "domain://goal/operation/upsert",
+        "domain://goal/operation/area-upsert"
+      ],
+      "resources": [
+        "domain://goal/resource/focus",
+        "domain://goal/resource/areas",
+        "domain://goal/resource/goals",
+        "domain://goal/resource/goal",
+        "domain://goal/resource/area",
+        "domain://project/resource/index"
+      ],
+      "provenance": {
+        "artifact": "distribution/entrypoints/specs/ocgoal.md",
+        "pointer": "ocgoal"
+      }
+    },
+    {
+      "ref": "entrypoint://oc/project",
+      "layer": "L3",
+      "summary": "OC 项目域入口:看项目身份/归属/成员/路由面,起草或更新 Project 声明,按需物化到当前手",
+      "argument_hint": "[list | <project> | new <描述> | upsert <project> <变更> | check | materialize <project>]",
+      "operations": [
+        "domain://project/operation/upsert"
+      ],
+      "resources": [
+        "domain://project/resource/index",
+        "domain://project/resource/project",
+        "domain://goal/resource/areas",
+        "domain://goal/resource/goals"
+      ],
+      "provenance": {
+        "artifact": "distribution/entrypoints/specs/project.md",
+        "pointer": "project"
+      }
+    },
+    {
+      "ref": "entrypoint://oc/result",
+      "layer": "L3",
+      "summary": "用你自己的话讲清一张卡到底发生了什么:按你当初写下的关注点逐条给判定,其余是黑盒",
+      "argument_hint": "<card ref / workitem ref / 卡号>",
+      "operations": [
+        "application://workitem/operation/workitem-get",
+        "application://work/operation/work-context",
+        "application://cockpit/operation/kanban-card",
+        "application://cockpit/operation/kanban-subgraph",
+        "application://workitem/operation/workitem-ledger"
+      ],
+      "provenance": {
+        "artifact": "distribution/entrypoints/specs/result.md",
+        "pointer": "result"
+      }
+    },
+    {
+      "ref": "entrypoint://oc/team",
+      "layer": "L3",
+      "summary": "团队统一前门(队伍的事):看团队 · 咨询(默认,含该开什么推荐)· 议事 · enable/disable 配本地队 —— 一条对话共享上下文",
+      "argument_hint": "[<问题> | discuss <议题> | enable <资源…> | disable <资源…>]",
+      "operations": [
+        "application://team/operation/team-surface",
+        "application://team/operation/team-roster",
+        "application://team/operation/team-resources",
+        "application://dispatch/operation/team-discuss",
+        "application://squad/operation/squad-get",
+        "application://squad/operation/squad-set"
+      ],
+      "resources": [
+        "domain://team/resource/surface",
+        "domain://team/resource/surface-scoped",
+        "domain://team/resource/roster",
+        "domain://team/resource/role",
+        "domain://team/resource/resources"
+      ],
+      "provenance": {
+        "artifact": "distribution/entrypoints/specs/team.md",
+        "pointer": "team"
+      }
+    },
+    {
+      "ref": "entrypoint://oc/work",
+      "layer": "L3",
+      "summary": "OC 工作模式(活的事):/work 领卡执行 · /work new 起草并建 WorkItem · /work items 看业务项 · /work plan 拆卡落板(软分派/硬落卡)· /work <卡号> 干指定卡",
+      "argument_hint": "[new <目标> | items | plan [<orchestrator>] <目标> | <卡号> | [n] [project]]",
+      "operations": [
+        "application://work/operation/work-next",
+        "application://work/operation/work-context",
+        "application://work/operation/work-signal",
+        "application://work/operation/work-report",
+        "application://work/operation/work-changes",
+        "application://work/operation/work-pending",
+        "domain://workitem/operation/create",
+        "application://workitem/operation/workitem-get",
+        "application://workitem/operation/workitem-list",
+        "application://workitem/operation/workitem-ledger",
+        "application://dispatch/operation/team-commit"
+      ],
+      "resources": [
+        "domain://team/resource/surface",
+        "domain://workitem/resource/board-mine",
+        "domain://workitem/resource/workitem-context"
+      ],
+      "provenance": {
+        "artifact": "distribution/entrypoints/specs/work.md",
+        "pointer": "work"
+      }
+    },
+    {
+      "ref": "canon://action-plane",
+      "layer": "canon",
+      "path": "docs/design/action-plane.md",
+      "title": "行动面 — 双向上下文编译器的输入端:主动 Action × Hermes Gateway 运行时 × Notebook 四接点",
+      "summary": "Cockpit 此前只有输出端(把无界系统状态压缩成人能看的 exception-first 摘要),缺输入端;行动面补上放大端——把人的一句模糊话编译成 agent 能吃的保真上下文。三层模型 L0 工具/L1 行动/L2 会话;推理编排交给 Hermes Gateway 的 /v1/runs + SSE + ap…",
+      "status": "draft",
+      "canonical": true,
+      "adrs": [
+        "0005",
+        "0033",
+        "0071",
+        "0072",
+        "0079",
+        "0081",
+        "0082",
+        "0088",
+        "0090"
+      ],
+      "provenance": {
+        "artifact": "docs/design/action-plane.md",
+        "pointer": "action-plane"
+      }
+    },
+    {
+      "ref": "canon://agent-interface-compilation",
+      "layer": "canon",
+      "path": "docs/design/agent-interface-compilation.md",
+      "title": "OC Agent 接口编译架构 — Domain / Brain MCP / Agent Profile / Distribution 联合详细设计",
+      "summary": "已实施的 Agent 接口编译架构：Domain 语义面、Brain MCP 机器面、Agent Profile 身份面与 Distribution 安装面，以及安装事务、验证门和迁移证据。",
+      "status": "current",
+      "canonical": true,
+      "adrs": [
+        "0117",
+        "0115",
+        "0113",
+        "0112",
+        "0110",
+        "0103",
+        "0101",
+        "0099",
+        "0055",
+        "0045",
+        "0046",
+        "0036",
+        "0034"
+      ],
+      "provenance": {
+        "artifact": "docs/design/agent-interface-compilation.md",
+        "pointer": "agent-interface-compilation"
+      }
+    },
+    {
+      "ref": "canon://agent-interface-compilation",
+      "layer": "canon",
+      "path": "docs/design/agent-interface-release-lifecycle.md",
+      "title": "Agent 接口终态关系与 Release 生命周期",
+      "summary": "Domain 持业务语义，Brain MCP 与 Agent Profile 从同一 DomainSurface 平级编译机器面和身份面，Distribution 以同源摘要 join 后适配各 Hand；本文固定从事实变化到用户端收敛的生成、触发和原子发布边界。",
+      "status": "current",
+      "canonical": false,
+      "adrs": [
+        "0117",
+        "0115",
+        "0113",
+        "0112",
+        "0110",
+        "0103",
+        "0101",
+        "0099",
+        "0055",
+        "0045",
+        "0046",
+        "0036",
+        "0034"
+      ],
+      "provenance": {
+        "artifact": "docs/design/agent-interface-release-lifecycle.md",
+        "pointer": "agent-interface-compilation"
+      }
+    },
+    {
+      "ref": "canon://agent-relay",
+      "layer": "canon",
+      "path": "docs/design/agent-relay.md",
+      "title": "Agent 中继 — 座舱只做导航与讲解,一切「问 OC / 让 OC 干活」经 MCP 路由到后台 Hermes",
+      "summary": "Action Chat 经 Panel→Brain relay 到固定 oc-cockpit Hermes backend。Gateway /events 实际是一次性消费 SSE queue且无 cursor；Brain 是唯一消费者，以有界 journal 分配单调 seq/cursor供 Panel 轮询和浏览…",
+      "status": "current",
+      "canonical": true,
+      "adrs": [
+        "0011",
+        "0033",
+        "0034",
+        "0062",
+        "0072",
+        "0079",
+        "0082",
+        "0088"
+      ],
+      "provenance": {
+        "artifact": "docs/design/agent-relay.md",
+        "pointer": "agent-relay"
+      }
+    },
+    {
+      "ref": "canon://ask-command",
+      "layer": "canon",
+      "path": "docs/design/ask-command.md",
+      "title": "/ask — 人→agent 的编译前端:重建摩擦 · 四维可判定 · 产物是一份 agent prompt",
+      "summary": "落地之前推敲一个想法：先读 Project Intent 判断是否符合项目内部 larger picture，再以业务 Goal、WorkItem、Memory、repo 补证据；枚举隐含前提并按返工代价排分歧点。主产物是 agent prompt，只有会改变决策的内容才进入；Ask 零存储。视角维分自己换/召集两档…",
+      "status": "current",
+      "canonical": true,
+      "adrs": [
+        "0111",
+        "0109",
+        "0095",
+        "0093",
+        "0032"
+      ],
+      "provenance": {
+        "artifact": "docs/design/ask-command.md",
+        "pointer": "ask-command"
+      }
+    },
+    {
+      "ref": "canon://workitem-execution",
+      "layer": "canon",
+      "path": "docs/design/automation-runner.md",
+      "title": "自动化 Runner 架构 — Resident 产活 · Brain 持真相 · ACP Driver 消费",
+      "summary": "目标形态是一套顶层、hand-neutral OC Runner Core：Resident Agent、cron 与 webhook 只向 Brain 产生标准 WorkItem/Card；Runner 按容量领取租约并以隔离 Worker 执行；Hermes、Claude Code、Codex 只作为可插拔 AC…",
+      "status": "current",
+      "canonical": false,
+      "adrs": [
+        "0009",
+        "0010",
+        "0048",
+        "0055",
+        "0077",
+        "0081",
+        "0091",
+        "0094",
+        "0110",
+        "0112"
+      ],
+      "provenance": {
+        "artifact": "docs/design/automation-runner.md",
+        "pointer": "workitem-execution"
+      }
+    },
+    {
+      "ref": "canon://brain-command",
+      "layer": "canon",
+      "path": "docs/design/brain-command.md",
+      "title": "/brain — 系统的导航手:三类问题 · 三层知识 · 零新增真相源",
+      "summary": "/brain 持有关于系统本身的只读知识,回答定位/导航/落位三类问题并给出判断,永不改变系统状态;人专用。知识分拓扑判据(人写)、名词表(join 投影)、活读面(实时)三层,分界线是会不会漂。不新造真相源:结构事实由 brain-mcp join 现有制品成唯一一份只读投影,本机现实复用 distribution…",
+      "status": "draft",
+      "canonical": true,
+      "adrs": [
+        "0117",
+        "0115",
+        "0102",
+        "0095",
+        "0093",
+        "0088",
+        "0084"
+      ],
+      "provenance": {
+        "artifact": "docs/design/brain-command.md",
+        "pointer": "brain-command"
+      }
+    },
+    {
+      "ref": "canon://brain-home",
+      "layer": "canon",
+      "path": "docs/design/brain-home.md",
+      "title": "Hermes Provider Home — 常驻 Hand 的原生状态 · 最小挂载 · 恢复边界",
+      "summary": "Hermes 是 OC 的常驻 provider/Hand，不是 Brain 或业务数据之家；其原生 HERMES_HOME 物理纳入 OC_STORAGE_ROOT/providers/hermes/home，由 Storage 管位置、contract、备份与恢复，Hermes 继续拥有 config/cron/…",
+      "status": "current",
+      "canonical": true,
+      "adrs": [
+        "0113",
+        "0112",
+        "0110",
+        "0098",
+        "0097",
+        "0004",
+        "0021",
+        "0039",
+        "0041",
+        "0055"
+      ],
+      "provenance": {
+        "artifact": "docs/design/brain-home.md",
+        "pointer": "brain-home"
+      }
+    },
+    {
+      "ref": "canon://brain-mcp-architecture",
+      "layer": "canon",
+      "path": "docs/design/brain-mcp-architecture.md",
+      "title": "brain-mcp 架构 — 域优先 · 用例编排 · 共享内核 · 组装根",
+      "summary": "brain-mcp 是按域组织的控制中心:domain 拥有业务不变量,usecase 编排跨域次序,kernel 提供身份/出境/Storage 端口,app 是组装根;Backlog + oc.db 是执行面,Hermes 只保留 Gateway/cron/Provider 适配。",
+      "status": "current",
+      "canonical": true,
+      "adrs": [
+        "0113",
+        "0112",
+        "0110",
+        "0100",
+        "0099",
+        "0098",
+        "0097",
+        "0091",
+        "0081",
+        "0062",
+        "0034",
+        "0033",
+        "0011",
+        "0009"
+      ],
+      "provenance": {
+        "artifact": "docs/design/brain-mcp-architecture.md",
+        "pointer": "brain-mcp-architecture"
+      }
+    },
+    {
+      "ref": "canon://capability-map",
+      "layer": "canon",
+      "path": "docs/design/capability-map.md",
+      "title": "OC 能力地图 — 四层主干与横切基座",
+      "summary": "OC 的主干是交互手与座舱、Brain 控制中心、业务域、Storage 托管底座四层;Provider、Context、Identity、Observability 是横切边界,不再把 Hermes 当成系统母体。",
+      "status": "current",
+      "canonical": true,
+      "adrs": [
+        "0113",
+        "0112",
+        "0110",
+        "0109",
+        "0100",
+        "0099",
+        "0098",
+        "0091",
+        "0081",
+        "0062"
+      ],
+      "provenance": {
+        "artifact": "docs/design/capability-map.md",
+        "pointer": "capability-map"
+      }
+    },
+    {
+      "ref": "canon://card-sources",
+      "layer": "canon",
+      "path": "docs/design/card-sources.md",
+      "title": "Backlog Card 的输入源 — WorkItem 绑定 · 手侧规划 · 显式写卡",
+      "summary": "OC Card authority 只有 Storage work.unit 内 Backlog markdown；WorkItem root、手侧规划与显式写卡均经 Brain 的 Backlog 单写链，board_ref 与 work_ref 同构为 <project>/<unit>。Workflow 作为独立…",
+      "status": "current",
+      "canonical": true,
+      "domains": [
+        "workitem"
+      ],
+      "adrs": [
+        "0116",
+        "0113",
+        "0112",
+        "0110",
+        "0020",
+        "0019",
+        "0004",
+        "0081",
+        "0089"
+      ],
+      "provenance": {
+        "artifact": "docs/design/card-sources.md",
+        "pointer": "card-sources"
+      }
+    },
+    {
+      "ref": "canon://citizen-object-model",
+      "layer": "canon",
+      "path": "docs/design/citizen-object-model.md",
+      "title": "一级公民对象模型 — Model、Manager、DomainSurface 与双投影",
+      "summary": "一级公民以 typed model/definition 表达事实，以 Manager 表达操作，经 DomainSurface v2 同时投影到 Brain wire 与 Agent System Profile。",
+      "status": "current",
+      "canonical": true,
+      "adrs": [
+        "0115",
+        "0108",
+        "0107",
+        "0106",
+        "0105",
+        "0104",
+        "0103",
+        "0102"
+      ],
+      "provenance": {
+        "artifact": "docs/design/citizen-object-model.md",
+        "pointer": "citizen-object-model"
+      }
+    },
+    {
+      "ref": "canon://cockpit-bot",
+      "layer": "canon",
+      "path": "docs/design/cockpit-bot.md",
+      "title": "座舱 Bot — 一条中继、一个会话面、一个常量 profile",
+      "summary": "座舱当前态:Panel 本地 Function Calling 编排器已退役；A 原生确定性操作直接进 Brain，B Action Chat 经 relay 到固定 oc-cockpit Hermes backend。B 只消费 roster 精确白名单中的 Brain typed tools，业务写在同一 Cha…",
+      "status": "current",
+      "canonical": true,
+      "adrs": [
+        "0011",
+        "0037",
+        "0072",
+        "0075",
+        "0079",
+        "0082",
+        "0083",
+        "0088"
+      ],
+      "provenance": {
+        "artifact": "docs/design/cockpit-bot.md",
+        "pointer": "cockpit-bot"
+      }
+    },
+    {
+      "ref": "canon://cockpit-layout",
+      "layer": "canon",
+      "path": "docs/design/cockpit-layout.md",
+      "title": "cockpit/ 顶层目录设计 — 五件套 · 两个不互相 import 的服务 · 单向子树投影",
+      "summary": "cockpit/ 的模块骨架:contract/shared 是公共契约(含由 brain 生成的三份闭集:面/看板动作/审批 mutation),panel 与 gateway 是两个独立进程按受众分(创始人浏览器 vs 任意机器上的手),web 是 oneshot 构建产物交 nginx 发;人只写 one-cr…",
+      "status": "current",
+      "canonical": true,
+      "adrs": [
+        "0062",
+        "0063",
+        "0064",
+        "0072",
+        "0079",
+        "0082",
+        "0083",
+        "0088",
+        "0099",
+        "0091"
+      ],
+      "provenance": {
+        "artifact": "docs/design/cockpit-layout.md",
+        "pointer": "cockpit-layout"
+      }
+    },
+    {
+      "ref": "canon://cockpit-bot",
+      "layer": "canon",
+      "path": "docs/design/cockpit-operations-hermes-backend.md",
+      "title": "Cockpit 操作面与常驻 Hermes 后端 — 原生确定性操作 × Action Chat",
+      "summary": "Cockpit 对同一份 OC 业务真相提供两种独立入口:A 是原生页面/表单经 Panel→Brain 直接确定性操作,B 是 Action Tab 经 Agent Relay 交给常驻 Hermes 理解和执行;B 若调用写工具,直接复用 Hermes WebUI 的 run 内 HITL approval 卡,…",
+      "status": "current",
+      "canonical": false,
+      "adrs": [
+        "0071",
+        "0072",
+        "0075",
+        "0082",
+        "0083",
+        "0088",
+        "0091",
+        "0113"
+      ],
+      "provenance": {
+        "artifact": "docs/design/cockpit-operations-hermes-backend.md",
+        "pointer": "cockpit-bot"
+      }
+    },
+    {
+      "ref": "canon://concept-hierarchy",
+      "layer": "canon",
+      "path": "docs/design/concept-hierarchy.md",
+      "title": "概念层级 — 五海拔(使命/领域/目标/项目/WorkItem)+ 两横切 · Task 下沉执行域",
+      "summary": "OC 顶层概念的单一真相源:使命/领域/目标/项目/WorkItem 五海拔 + 消息与记忆两横切；Project Intent 是 Project 内部规范图，不新增业务海拔；WorkItem 是业务改变与共享 Context 的最小持久单元。",
+      "status": "current",
+      "canonical": true,
+      "domains": [
+        "goal",
+        "project",
+        "workitem"
+      ],
+      "adrs": [
+        "0113",
+        "0112",
+        "0110",
+        "0109",
+        "0062",
+        "0065",
+        "0069",
+        "0073",
+        "0074",
+        "0075",
+        "0076",
+        "0077",
+        "0081",
+        "0086"
+      ],
+      "provenance": {
+        "artifact": "docs/design/concept-hierarchy.md",
+        "pointer": "concept-hierarchy"
+      }
+    },
+    {
+      "ref": "canon://info-interaction",
+      "layer": "canon",
+      "path": "docs/design/content-intel.md",
+      "title": "内容情报流水线 — 原始case · extract · oc-content-intel · 三入口 · 视频分析",
+      "status": "current",
+      "canonical": false,
+      "adrs": [
+        "0044"
+      ],
+      "provenance": {
+        "artifact": "docs/design/content-intel.md",
+        "pointer": "info-interaction"
+      }
+    },
+    {
+      "ref": "canon://context-interface",
+      "layer": "canon",
+      "path": "docs/design/context-interface.md",
+      "title": "Context Protocol — 宿主成员、运行环境与可重建 ContextPack",
+      "summary": "Context 是 Goal、Project、WorkItem 的 required member；实例只持久化 ContextConfig，运行句柄只进入 ContextEnvironment，ContextPack 由各 owner Context Protocol 经唯一 application compile…",
+      "status": "current",
+      "canonical": true,
+      "adrs": [
+        "0115"
+      ],
+      "provenance": {
+        "artifact": "docs/design/context-interface.md",
+        "pointer": "context-interface"
+      }
+    },
+    {
+      "ref": "canon://context-layers",
+      "layer": "canon",
+      "path": "docs/design/context-layers.md",
+      "title": "Context Layers — Subject、Source、Environment 与 Disclosure",
+      "summary": "Context 不再维护全局 carrier 表；每个宿主 ContextProtocol 声明 typed Source/Sink/Channel，ContextEnvironment 提供认证现场，Disclosure 决定能力和内容如何进入接收方。",
+      "status": "current",
+      "canonical": true,
+      "adrs": [
+        "0115",
+        "0113",
+        "0101",
+        "0021",
+        "0057",
+        "0061",
+        "0062",
+        "0069",
+        "0080",
+        "0081",
+        "0085",
+        "0086",
+        "0091",
+        "0095",
+        "0096",
+        "0098",
+        "0099",
+        "0100"
+      ],
+      "provenance": {
+        "artifact": "docs/design/context-layers.md",
+        "pointer": "context-layers"
+      }
+    },
+    {
+      "ref": "canon://context",
+      "layer": "canon",
+      "path": "docs/design/context-plane.md",
+      "title": "Context Plane — 宿主协议、按需 Resources 与 SessionEnvelope",
+      "summary": "Context Plane 由宿主 ContextProtocol、按需 owner Resources 和 application SessionEnvelope 组成；WorkItem 生命周期负责单期沉淀，Memory 等 owner 负责长期沉淀，A2A 负责协作传递。",
+      "status": "current",
+      "canonical": true,
+      "adrs": [
+        "0115",
+        "0113",
+        "0112",
+        "0110",
+        "0100",
+        "0096",
+        "0095",
+        "0086",
+        "0085",
+        "0081",
+        "0080",
+        "0069",
+        "0062",
+        "0061",
+        "0057",
+        "0049"
+      ],
+      "provenance": {
+        "artifact": "docs/design/context-plane.md",
+        "pointer": "context"
+      }
+    },
+    {
+      "ref": "canon://control-plane",
+      "layer": "canon",
+      "path": "docs/design/control-plane.md",
+      "title": "控制面 — Brain MCP 认证编排、owner Resources 与单写路径",
+      "summary": "Brain MCP 负责认证、persona 能力面、跨域用例次序与补偿；业务事实和正文归 owner，所有结构化运行态写中央 Object DB，Card/DAG 写 Backlog。Context 只经宿主 compiler/Resources 进入 Session。",
+      "status": "current",
+      "canonical": true,
+      "adrs": [
+        "0115",
+        "0113",
+        "0112",
+        "0111",
+        "0110",
+        "0100",
+        "0099",
+        "0098",
+        "0011",
+        "0008",
+        "0009",
+        "0034",
+        "0041",
+        "0079",
+        "0080",
+        "0081",
+        "0083",
+        "0088",
+        "0089",
+        "0090",
+        "0091"
+      ],
+      "provenance": {
+        "artifact": "docs/design/control-plane.md",
+        "pointer": "control-plane"
+      }
+    },
+    {
+      "ref": "canon://workitem-execution",
+      "layer": "canon",
+      "path": "docs/design/cron-runner-placement.md",
+      "title": "Cron 生产者迁移与 Runner Execution Placement",
+      "summary": "Hermes cron 只保留确定性触发与 Provider 本地维护；业务流程幂等地产生 mode-a WorkItem。Brain 复用 Team Role、WorkItem policy、runner_node 心跳和 work_lease，在服务端选择原生 Hand 或显式 fallback，心跳只影响新租约…",
+      "status": "current",
+      "canonical": false,
+      "adrs": [
+        "0019",
+        "0034",
+        "0048",
+        "0055",
+        "0091",
+        "0097",
+        "0110",
+        "0112",
+        "0113"
+      ],
+      "provenance": {
+        "artifact": "docs/design/cron-runner-placement.md",
+        "pointer": "workitem-execution"
+      }
+    },
+    {
+      "ref": "canon://cross-domain-data-plane",
+      "layer": "canon",
+      "path": "docs/design/cross-domain-data-plane.md",
+      "title": "跨域数据面 — team 产物与项目 memory/squad 的公私双活:exposure 分级 · append-only 回流 · bus 载荷契约 · 手双栈接入",
+      "status": "draft",
+      "canonical": true,
+      "domains": [
+        "team",
+        "memory"
+      ],
+      "adrs": [
+        "0113",
+        "0112",
+        "0075",
+        "0072",
+        "0071",
+        "0066",
+        "0064",
+        "0063",
+        "0062",
+        "0055",
+        "0050",
+        "0039",
+        "0096"
+      ],
+      "provenance": {
+        "artifact": "docs/design/cross-domain-data-plane.md",
+        "pointer": "cross-domain-data-plane"
+      }
+    },
+    {
+      "ref": "canon://declaration-modules",
+      "layer": "canon",
+      "path": "docs/design/declaration-modules.md",
+      "title": "Domain 模块骨架 — 公共协议统一，内部目录按生命周期选择",
+      "summary": "Domain 不再强制 core/api/materialize/ops 四段同构；统一的是 Manager、DomainDefinition、DomainSurface 与校验契约。",
+      "status": "current",
+      "canonical": true,
+      "adrs": [
+        "0113",
+        "0112",
+        "0103",
+        "0102",
+        "0101",
+        "0073",
+        "0076"
+      ],
+      "provenance": {
+        "artifact": "docs/design/declaration-modules.md",
+        "pointer": "declaration-modules"
+      }
+    },
+    {
+      "ref": "canon://disclosure-plane",
+      "layer": "canon",
+      "path": "docs/design/disclosure-plane.md",
+      "title": "Disclosure Plane — DomainSurface、MCP Wire 与 Agent Profile 的分层披露",
+      "summary": "语义发现、可调用线协议、Agent 身份说明和目标入口分四层披露；授权与数据可见性保持正交。",
+      "status": "current",
+      "canonical": true,
+      "adrs": [
+        "0117",
+        "0115",
+        "0101",
+        "0100",
+        "0091",
+        "0095",
+        "0094"
+      ],
+      "provenance": {
+        "artifact": "docs/design/disclosure-plane.md",
+        "pointer": "disclosure-plane"
+      }
+    },
+    {
+      "ref": "canon://domain-resource-protocol",
+      "layer": "canon",
+      "path": "docs/design/domain-resource-protocol.md",
+      "title": "Domain Resource Protocol — DomainSurface v2、Owner 与 MCP Resource",
+      "summary": "一级公民通过公共 Manager 协议发布 DomainSurface；Brain 与 Agent Profile 分别反射 wire 和 System Profile。",
+      "status": "current",
+      "canonical": true,
+      "adrs": [
+        "0115",
+        "0113",
+        "0112",
+        "0110",
+        "0107",
+        "0106",
+        "0105",
+        "0104"
+      ],
+      "provenance": {
+        "artifact": "docs/design/domain-resource-protocol.md",
+        "pointer": "domain-resource-protocol"
+      }
+    },
+    {
+      "ref": "canon://external-layout",
+      "layer": "canon",
+      "path": "docs/design/external-layout.md",
+      "title": "external/ 顶层目录设计 — 按执行层功能角色分区,不按作者分区",
+      "summary": "external/ 是『第三方·预构建/只配置』这个桶,内部按执行层功能角色切六个功能区(cli/mcp/router/gateway/connectors/notebook);分区判据是『跟谁同生共死』而非『谁写的』,所以自研薄 glue 也住功能区内;同一角色永远同一区、具体实现随时可换",
+      "status": "current",
+      "canonical": true,
+      "adrs": [
+        "0044",
+        "0060",
+        "0024",
+        "0016"
+      ],
+      "provenance": {
+        "artifact": "docs/design/external-layout.md",
+        "pointer": "external-layout"
+      }
+    },
+    {
+      "ref": "canon://founder-ambient",
+      "layer": "canon",
+      "path": "docs/design/founder-ambient.md",
+      "title": "founder-ambient/ — 数字孪生:只记录不判断的事实层",
+      "summary": "founder-ambient 是两个孪生主体(创始人 / OC 系统)的事实底座:声明式 markdown,无 schema、无采集管线、无端点;数据层只记录,推理只允许在消费层(角色)发生,只读挂载让这条边界在文件系统上兑现",
+      "status": "current",
+      "canonical": true,
+      "adrs": [
+        "0044",
+        "0058",
+        "0065"
+      ],
+      "provenance": {
+        "artifact": "docs/design/founder-ambient.md",
+        "pointer": "founder-ambient"
+      }
+    },
+    {
+      "ref": "canon://concept-hierarchy",
+      "layer": "canon",
+      "path": "docs/design/goal-attention-layer.md",
+      "title": "领域与目标层 — 两个海拔 · 注意力配额的真相源 · 错配度 · 焦点派生",
+      "summary": "第五频道「目标」的声明层:areas.yaml(永不结束·持配额)与 goals.yaml(有终点·持 horizon)两张表 · 项目归属唯一使错配度不再均分 · 阈值与基准 · FocusFrame 降为派生",
+      "status": "current",
+      "canonical": false,
+      "domains": [
+        "goal"
+      ],
+      "adrs": [
+        "0076",
+        "0073",
+        "0074",
+        "0065",
+        "0069"
+      ],
+      "provenance": {
+        "artifact": "docs/design/goal-attention-layer.md",
+        "pointer": "concept-hierarchy"
+      }
+    },
+    {
+      "ref": "canon://doc-standard",
+      "layer": "canon",
+      "path": "docs/design/idp-standards-layer.md",
+      "title": "IDP 标准层 + records 标准 — 装 vs 跑分层、记录六类+工作面、生命周期与 canon 仲裁、skill/契约/review 三分、分发模型",
+      "status": "current",
+      "canonical": true,
+      "adrs": [
+        "0101",
+        "0049",
+        "0057",
+        "0061",
+        "0086"
+      ],
+      "provenance": {
+        "artifact": "docs/design/idp-standards-layer.md",
+        "pointer": "doc-standard"
+      }
+    },
+    {
+      "ref": "canon://info-interaction",
+      "layer": "canon",
+      "path": "docs/design/info-interaction-gateway.md",
+      "title": "B线工具枢纽 — 三客户端共指一端点 · L1/L2 · agentgateway · 扁平+前缀",
+      "status": "current",
+      "canonical": false,
+      "adrs": [
+        "0044"
+      ],
+      "provenance": {
+        "artifact": "docs/design/info-interaction-gateway.md",
+        "pointer": "info-interaction"
+      }
+    },
+    {
+      "ref": "canon://info-interaction",
+      "layer": "canon",
+      "path": "docs/design/info-interaction-inbound.md",
+      "title": "A线入站 — 原生 adapter · 单写者总线 · 连接器(原生/LangBot/RSSHub)",
+      "status": "current",
+      "canonical": false,
+      "adrs": [
+        "0044"
+      ],
+      "provenance": {
+        "artifact": "docs/design/info-interaction-inbound.md",
+        "pointer": "info-interaction"
+      }
+    },
+    {
+      "ref": "canon://info-interaction",
+      "layer": "canon",
+      "path": "docs/design/info-interaction-officer.md",
+      "title": "信息交互官 — charter · 四步职责 · 门 · 物化与 active profile 绑定",
+      "status": "current",
+      "canonical": false,
+      "adrs": [
+        "0113",
+        "0112",
+        "0044"
+      ],
+      "provenance": {
+        "artifact": "docs/design/info-interaction-officer.md",
+        "pointer": "info-interaction"
+      }
+    },
+    {
+      "ref": "canon://info-interaction",
+      "layer": "canon",
+      "path": "docs/design/info-interaction.md",
+      "title": "外部信息交互 — 总览(A/B双线 · 种类×方向 · L1/L2/L3 · 三角色)",
+      "status": "current",
+      "canonical": true,
+      "adrs": [
+        "0044",
+        "0042",
+        "0043"
+      ],
+      "provenance": {
+        "artifact": "docs/design/info-interaction.md",
+        "pointer": "info-interaction"
+      }
+    },
+    {
+      "ref": "canon://infra-ontology",
+      "layer": "canon",
+      "path": "docs/design/infra-ontology.md",
+      "title": "Infra 的 ontology 化 — 节点不动 · 边全派生 · 断言与规程各升一等 · agent 面只有一个 query",
+      "summary": "infra 曾是三张平表,用 layer×area×category×domain 四根重叠分类轴替类型系统干活(实测 category 89% 取同一个值、19% 的组件没有真检查、9 份重复的恢复散文)。现落地的设计不是切更多类型——45 个对象上那是纯成本——而是把关系和断言从属性里拿出来:三张节点表一个字节不…",
+      "status": "current",
+      "canonical": true,
+      "domains": [
+        "infra"
+      ],
+      "adrs": [
+        "0114",
+        "0104",
+        "0103",
+        "0058",
+        "0068",
+        "0091",
+        "0044",
+        "0079"
+      ],
+      "provenance": {
+        "artifact": "docs/design/infra-ontology.md",
+        "pointer": "infra-ontology"
+      }
+    },
+    {
+      "ref": "canon://install-distribution",
+      "layer": "canon",
+      "path": "docs/design/install-architecture.md",
+      "title": "Agent 接口安装与分发架构 — Distribution v2 与 oc 动词",
+      "status": "current",
+      "canonical": true,
+      "adrs": [
+        "0094",
+        "0040",
+        "0013",
+        "0007",
+        "0064"
+      ],
+      "provenance": {
+        "artifact": "docs/design/install-architecture.md",
+        "pointer": "install-distribution"
+      }
+    },
+    {
+      "ref": "canon://learning-loop",
+      "layer": "canon",
+      "path": "docs/design/learning-lines.md",
+      "title": "学习这条线(大白话版):统一入口,多落点,一个能力资源中心",
+      "status": "current",
+      "canonical": false,
+      "adrs": [
+        "0113",
+        "0112",
+        "0098",
+        "0021"
+      ],
+      "provenance": {
+        "artifact": "docs/design/learning-lines.md",
+        "pointer": "learning-loop"
+      }
+    },
+    {
+      "ref": "canon://learning-loop",
+      "layer": "canon",
+      "path": "docs/design/learning-loop.md",
+      "title": "学习回流 — reflux v2(记忆按项目共享 / skill 按职责私有)+ 学习漏斗观测(ADR 0056)",
+      "status": "current",
+      "canonical": true,
+      "domains": [
+        "memory"
+      ],
+      "adrs": [
+        "0113",
+        "0112",
+        "0098",
+        "0021",
+        "0005",
+        "0024",
+        "0056"
+      ],
+      "provenance": {
+        "artifact": "docs/design/learning-loop.md",
+        "pointer": "learning-loop"
+      }
+    },
+    {
+      "ref": "canon://memory-plane",
+      "layer": "canon",
+      "path": "docs/design/memory-plane.md",
+      "title": "Memory 面 — 中心化 markdown · owner 记录 / members 可见 · Basic Memory 只被 brain-mcp 消费",
+      "summary": "OC 的中心正文层由 Storage Catalog 定址：project.memory 存项目长期记忆，work.unit 存单期 Context/Backlog/产出，memory.global 存跨项目精选事实。owner 记归属，project.members 判 visibility；手侧只有可丢弃 cac…",
+      "status": "current",
+      "canonical": true,
+      "domains": [
+        "memory"
+      ],
+      "adrs": [
+        "0113",
+        "0110",
+        "0100",
+        "0099",
+        "0098",
+        "0096",
+        "0091",
+        "0090",
+        "0086",
+        "0082",
+        "0066",
+        "0062",
+        "0049",
+        "0021",
+        "0005"
+      ],
+      "provenance": {
+        "artifact": "docs/design/memory-plane.md",
+        "pointer": "memory-plane"
+      }
+    },
+    {
+      "ref": "canon://concept-hierarchy",
+      "layer": "canon",
+      "path": "docs/design/opc-cockpit.md",
+      "title": "OC Cockpit — 收件箱/运行/记录/地图 · WorkItem 业务视图 · Card 按需下钻",
+      "summary": "座舱 = 概念层级在【人分辨率】上的 UI 投影:收件箱/运行/记录/地图按生命周期组织;运行看 WorkItem 与异常优先摘要,Card 按需下钻;Brain MCP 是统一控制入口,Cockpit 不持真相",
+      "status": "draft",
+      "canonical": false,
+      "adrs": [
+        "0113",
+        "0112",
+        "0110",
+        "0062",
+        "0063",
+        "0064",
+        "0065",
+        "0073",
+        "0076",
+        "0077",
+        "0081",
+        "0082",
+        "0083"
+      ],
+      "provenance": {
+        "artifact": "docs/design/opc-cockpit.md",
+        "pointer": "concept-hierarchy"
+      }
+    },
+    {
+      "ref": "canon://concept-hierarchy",
+      "layer": "canon",
+      "path": "docs/design/project-declaration-layer.md",
+      "title": "项目声明层 — as-code 声明、中央对象投影与可弃物化",
+      "summary": "Project as-code 声明经单向编译进入中央 Object DB；Project Model/Manager 是结构化接口，Project owner Resources 提供 repo documents，运行 Work Unit/Memory 位于 Storage，Hand 物化始终可弃。",
+      "status": "current",
+      "canonical": false,
+      "domains": [
+        "project"
+      ],
+      "adrs": [
+        "0115",
+        "0113",
+        "0112",
+        "0106",
+        "0076",
+        "0075",
+        "0074",
+        "0073",
+        "0072",
+        "0071",
+        "0069",
+        "0066",
+        "0065",
+        "0041",
+        "0040",
+        "0039",
+        "0004",
+        "0077"
+      ],
+      "provenance": {
+        "artifact": "docs/design/project-declaration-layer.md",
+        "pointer": "concept-hierarchy"
+      }
+    },
+    {
+      "ref": "canon://project-intent",
+      "layer": "canon",
+      "path": "docs/design/project-intent.md",
+      "title": "Project Intent — Project 内部的可演进规范图",
+      "summary": "Goal 是业务上游，Project Intent 是项目内部 larger picture；五类节点、五类 typed links、CAS 生命周期、Ask 编译视图与 propose-only Dream 共用一个纯推理核，Brain MCP 是唯一写入口，存储只留注入端口。",
+      "status": "current",
+      "canonical": true,
+      "domains": [
+        "project-intent"
+      ],
+      "adrs": [
+        "0109",
+        "0095",
+        "0103"
+      ],
+      "provenance": {
+        "artifact": "docs/design/project-intent.md",
+        "pointer": "project-intent"
+      }
+    },
+    {
+      "ref": "canon://repo-topology",
+      "layer": "canon",
+      "path": "docs/design/repo-topology.md",
+      "title": "存储与仓拓扑 — 产品源码 · Storage Durable · Notebook · Snapshot",
+      "summary": "OC 的源码/声明、中心 durable authority、个人 Notebook 与任意文件快照有意分开：one-creator 是产品与声明仓，OC_STORAGE_ROOT/durable/git 是只向远端推送的中心数据仓，oc-notebook-bus 是独立双向个人知识库；Desk 与 Hermes P…",
+      "status": "current",
+      "canonical": true,
+      "adrs": [
+        "0113",
+        "0112",
+        "0110",
+        "0098",
+        "0096",
+        "0072",
+        "0082",
+        "0049"
+      ],
+      "provenance": {
+        "artifact": "docs/design/repo-topology.md",
+        "pointer": "repo-topology"
+      }
+    },
+    {
+      "ref": "canon://resource-model",
+      "layer": "canon",
+      "path": "docs/design/resource-model.md",
+      "title": "资源模型 — 底座/资源/profile 三层 · profile 自包含分发 · 两使用模式(A严/B松)",
+      "status": "current",
+      "canonical": true,
+      "adrs": [
+        "0113",
+        "0112",
+        "0110",
+        "0045",
+        "0046",
+        "0047",
+        "0048",
+        "0034",
+        "0036",
+        "0044",
+        "0024",
+        "0051",
+        "0052",
+        "0053",
+        "0060",
+        "0077"
+      ],
+      "provenance": {
+        "artifact": "docs/design/resource-model.md",
+        "pointer": "resource-model"
+      }
+    },
+    {
+      "ref": "canon://result-command",
+      "layer": "canon",
+      "path": "docs/design/result-command.md",
+      "title": "/result — agent→人 的编译后端:按人当初的关注点为轴 · 四态闭集 · 词汇约束换黑盒授权",
+      "summary": "链路上每一份摘要的接收者都是 agent,人是在偷听;/result 是唯一一份写给人的:以人当初写下的关注点为轴逐条给 met/shifted/broken/new 四态判定,其余黑盒;听得懂靠词汇约束(主语必须是用户原词)而非祈使;broken 上浮成 /next 第 5 类,是问错问题在执行期唯一的现形机会",
+      "status": "current",
+      "canonical": true,
+      "adrs": [
+        "0095",
+        "0093",
+        "0094"
+      ],
+      "provenance": {
+        "artifact": "docs/design/result-command.md",
+        "pointer": "result-command"
+      }
+    },
+    {
+      "ref": "canon://runtime-storage-plane",
+      "layer": "canon",
+      "path": "docs/design/runtime-storage-plane.md",
+      "title": "运行期存储面 — 中央 Object DB、Backlog 文件与 Recovery 隔离",
+      "summary": "所有生产 WorkItem/Record/Session/lease/event/execution/node 状态统一位于中央 Object DB；Card/DAG 正文位于 durable Work Unit Backlog。旧 principal DB/export 只作 recovery evidence，n…",
+      "status": "current",
+      "canonical": true,
+      "adrs": [
+        "0115",
+        "0113",
+        "0112",
+        "0110",
+        "0098",
+        "0097",
+        "0081",
+        "0091",
+        "0033",
+        "0087"
+      ],
+      "provenance": {
+        "artifact": "docs/design/runtime-storage-plane.md",
+        "pointer": "runtime-storage-plane"
+      }
+    },
+    {
+      "ref": "canon://semantic-handbook",
+      "layer": "canon",
+      "path": "docs/design/semantic-handbook.md",
+      "title": "Cockpit Bot 终态 — Semantic Projection · Scoped Function Calling · Observation Loop",
+      "summary": "Brain 持有 Bot MCP surface 与核心语义投影，Panel 按 principal/页面/意图编译 Function Manifest 并运行 tool loop，Web 只执行 UI Effect；读写均复用 authority，完成必须有 Observation/Receipt",
+      "status": "current",
+      "canonical": true,
+      "adrs": [
+        "0079",
+        "0072",
+        "0077"
+      ],
+      "provenance": {
+        "artifact": "docs/design/semantic-handbook.md",
+        "pointer": "semantic-handbook"
+      }
+    },
+    {
+      "ref": "canon://storage-plane",
+      "layer": "canon",
+      "path": "docs/design/storage-authority-refactor.md",
+      "title": "Storage Authority 重构 — Authority · Port · Adapter · Medium 四层与 Custody 控制面",
+      "summary": "Authority/Port/Adapter/Medium 拆分、Storage Catalog v2、Memory/Desk/Notebook 一级 Authority、Cockpit 管理面与 Notebook Project 退役已经落地；旧 Context 一级公民的最终删除仍受生产 P13 人工门约束。",
+      "status": "draft",
+      "canonical": false,
+      "provenance": {
+        "artifact": "docs/design/storage-authority-refactor.md",
+        "pointer": "storage-plane"
+      }
+    },
+    {
+      "ref": "canon://storage-plane",
+      "layer": "canon",
+      "path": "docs/design/storage-plane.md",
+      "title": "Storage Plane — 唯一实例根、中央 Object DB 与可恢复 Authority",
+      "summary": "Storage Catalog v2 统一物理地址、backend、custody 与 recovery；中央 Object DB 是结构化业务/运行 authority，durable Git、Desk、Notebook 与 Provider Home 各按 owner 恢复，legacy principal DB…",
+      "status": "current",
+      "canonical": true,
+      "adrs": [
+        "0115",
+        "0113",
+        "0112",
+        "0110",
+        "0102",
+        "0101",
+        "0100",
+        "0099",
+        "0098",
+        "0097",
+        "0096",
+        "0091",
+        "0086",
+        "0081",
+        "0066",
+        "0062",
+        "0049",
+        "0033",
+        "0021",
+        "0005"
+      ],
+      "provenance": {
+        "artifact": "docs/design/storage-plane.md",
+        "pointer": "storage-plane"
+      }
+    },
+    {
+      "ref": "canon://system-directory-functional-view",
+      "layer": "canon",
+      "path": "docs/design/system-directory-functional-view.md",
+      "title": "系统目录功能视图 — Domain、双投影、Distribution 与运行底座",
+      "summary": "源码按 Domain 真相、Brain/Agent Profile 双投影、Distribution 交付和独立运行底座分组；生产数据始终位于仓外 Storage。",
+      "status": "current",
+      "canonical": true,
+      "adrs": [
+        "0113",
+        "0112",
+        "0110",
+        "0103",
+        "0102",
+        "0101",
+        "0099",
+        "0098"
+      ],
+      "provenance": {
+        "artifact": "docs/design/system-directory-functional-view.md",
+        "pointer": "system-directory-functional-view"
+      }
+    },
+    {
+      "ref": "canon://system-axes",
+      "layer": "canon",
+      "path": "docs/design/system-model.md",
+      "title": "OC 系统模型 — 四层依赖 · 六根功能轴 · 两根工作轴 · 四根执行轴",
+      "summary": "OC 同时用四层依赖、六根功能轴、两根工作轴和四根执行轴描述系统。Hermes 是常驻 Hand，顶层 Runner 是 hand-neutral 的自动执行 Supervisor，Backlog+oc.db 仍是本地执行 authority，Storage 只统一 custody。",
+      "status": "current",
+      "canonical": true,
+      "domains": [
+        "architecture"
+      ],
+      "adrs": [
+        "0113",
+        "0112",
+        "0110",
+        "0102",
+        "0009",
+        "0010",
+        "0021",
+        "0033",
+        "0034",
+        "0079",
+        "0080",
+        "0081",
+        "0083",
+        "0097",
+        "0098",
+        "0099",
+        "0100",
+        "0101",
+        "0035"
+      ],
+      "provenance": {
+        "artifact": "docs/design/system-model.md",
+        "pointer": "system-axes"
+      }
+    },
+    {
+      "ref": "canon://system-topology",
+      "layer": "canon",
+      "path": "docs/design/system-topology.md",
+      "title": "系统拓扑 — 五层异构模型 + Infra core/API/ops + doctor 体检 + 裸机恢复",
+      "summary": "系统由五层异构生命周期组成：宿主、常驻栈、容器内动态、跨机节点、Storage/外部数据。L1 现包含默认关闭、与 Hermes Resident 独立生命周期的 oc-runner-hermes；Hermes 仍只是常驻 provider/Hand。",
+      "status": "current",
+      "canonical": true,
+      "domains": [
+        "infra"
+      ],
+      "adrs": [
+        "0113",
+        "0112",
+        "0110",
+        "0058",
+        "0055",
+        "0056",
+        "0057",
+        "0068",
+        "0081",
+        "0082",
+        "0097",
+        "0098"
+      ],
+      "provenance": {
+        "artifact": "docs/design/system-topology.md",
+        "pointer": "system-topology"
+      }
+    },
+    {
+      "ref": "canon://workitem-execution",
+      "layer": "canon",
+      "path": "docs/design/task-plane.md",
+      "title": "Task Plane(迁移指针:WorkItem × Backlog × oc.db 已取代旧 Task Store/Hermes Kanban)",
+      "summary": "迁移指针:WorkItem/Task/Run/Workflow/A2A 的 current 边界见 workitem-execution.md;本页不再拥有 canon。",
+      "status": "current",
+      "canonical": false,
+      "adrs": [
+        "0113",
+        "0112",
+        "0110",
+        "0081",
+        "0077"
+      ],
+      "provenance": {
+        "artifact": "docs/design/task-plane.md",
+        "pointer": "workitem-execution"
+      }
+    },
+    {
+      "ref": "canon://team-abstraction",
+      "layer": "canon",
+      "path": "docs/design/team-core-protocol.md",
+      "title": "Team Core Protocol — Business Role、经验资源与 Hand 适用性",
+      "status": "current",
+      "canonical": false,
+      "adrs": [
+        "0034",
+        "0036",
+        "0047",
+        "0048",
+        "0099"
+      ],
+      "provenance": {
+        "artifact": "docs/design/team-core-protocol.md",
+        "pointer": "team-abstraction"
+      }
+    },
+    {
+      "ref": "canon://team-layout",
+      "layer": "canon",
+      "path": "docs/design/team-layout.md",
+      "title": "team/ 顶层目录设计 — 纯业务经验 Domain",
+      "summary": "Team 保留 Business Role、Skill、Resource、Binding 与 Hand；System Profile、command、hook、安装和分发均由上层模块所有。",
+      "status": "current",
+      "canonical": true,
+      "domains": [
+        "team"
+      ],
+      "adrs": [
+        "0016",
+        "0034",
+        "0036",
+        "0047",
+        "0048",
+        "0021",
+        "0039",
+        "0099"
+      ],
+      "provenance": {
+        "artifact": "docs/design/team-layout.md",
+        "pointer": "team-layout"
+      }
+    },
+    {
+      "ref": "canon://team-abstraction",
+      "layer": "canon",
+      "path": "docs/design/team-meta-model.md",
+      "title": "Team 元模型 — Business Role、资源绑定与 Hand 适用范围",
+      "status": "current",
+      "canonical": true,
+      "domains": [
+        "team"
+      ],
+      "adrs": [
+        "0113",
+        "0112",
+        "0102",
+        "0034",
+        "0036",
+        "0077",
+        "0081"
+      ],
+      "provenance": {
+        "artifact": "docs/design/team-meta-model.md",
+        "pointer": "team-abstraction"
+      }
+    },
+    {
+      "ref": "canon://team-abstraction",
+      "layer": "canon",
+      "path": "docs/design/team-roster.md",
+      "title": "团队 — team-as-code 与 Business Role×Hand 模型",
+      "status": "current",
+      "canonical": false,
+      "domains": [
+        "team"
+      ],
+      "adrs": [
+        "0113",
+        "0112",
+        "0110",
+        "0037",
+        "0036",
+        "0034",
+        "0025",
+        "0007"
+      ],
+      "provenance": {
+        "artifact": "docs/design/team-roster.md",
+        "pointer": "team-abstraction"
+      }
+    },
+    {
+      "ref": "canon://tenancy",
+      "layer": "canon",
+      "path": "docs/design/tenancy.md",
+      "title": "Principal 与租户边界 — 中央行级 owner、共享 visibility 与 Provider 正交",
+      "summary": "Principal、Role、Hand/Provider、Project 四轴正交；结构化运行态集中在中央 Object DB 并以 owner_ref 行级隔离，Desk 按 principal 物理分区，Project Memory/Work Unit 按 project 布局。旧 principal DB 仅为…",
+      "status": "current",
+      "canonical": true,
+      "adrs": [
+        "0115",
+        "0113",
+        "0112",
+        "0110",
+        "0011",
+        "0033",
+        "0034",
+        "0055",
+        "0072",
+        "0079",
+        "0080",
+        "0081",
+        "0091",
+        "0097",
+        "0098"
+      ],
+      "provenance": {
+        "artifact": "docs/design/tenancy.md",
+        "pointer": "tenancy"
+      }
+    },
+    {
+      "ref": "canon://top-level-module-architecture",
+      "layer": "canon",
+      "path": "docs/design/top-level-module-architecture.md",
+      "title": "OC 顶层模块架构 — Domain 真相 · Brain MCP/Agent Profile 双投影 · Distribution 交付",
+      "summary": "OC 顶层代码按三层组织：各 Domain 持有事实与操作语义；brain-mcp 与 agent-profile 平级地投影机器可调用面和 Agent 身份面；distribution 只消费两者的公开制品并适配 Claude Code、Codex、Cursor、Hermes 等 Hand。Team 保持 Role…",
+      "status": "current",
+      "canonical": true,
+      "adrs": [
+        "0117",
+        "0115",
+        "0113",
+        "0112",
+        "0110",
+        "0103",
+        "0101",
+        "0099",
+        "0055",
+        "0036",
+        "0034"
+      ],
+      "provenance": {
+        "artifact": "docs/design/top-level-module-architecture.md",
+        "pointer": "top-level-module-architecture"
+      }
+    },
+    {
+      "ref": "canon://usage-telemetry",
+      "layer": "canon",
+      "path": "docs/design/usage-telemetry.md",
+      "title": "用量遥测 — 交易从业务真相联邦读、资源遥测落 Storage ledger",
+      "summary": "Role 使用是派卡交易,从 Execution 联邦读;资源使用是遥测,用中性事件信封落 Storage ledger.usage;两者只统一读面,不复制真相。",
+      "status": "current",
+      "canonical": true,
+      "adrs": [
+        "0113",
+        "0112",
+        "0110",
+        "0059",
+        "0053",
+        "0051",
+        "0056"
+      ],
+      "provenance": {
+        "artifact": "docs/design/usage-telemetry.md",
+        "pointer": "usage-telemetry"
+      }
+    },
+    {
+      "ref": "canon://verification-plane",
+      "layer": "canon",
+      "path": "docs/design/verification-plane.md",
+      "title": "验证面 — 生成物 in-sync · 形检红绿例 · 就地 selftest · e2e 两层 · 发布白名单",
+      "summary": "系统怎么知道自己没坏:一条『声明契约↔现实漂移即编译失败』的主线贯穿五档——按 paths 触发的十道模块闸、把人手抄第二遍改成生成器 + --check、跟代码同目录的离线 selftest、e2e 的功能断言层/旅程层/全景层三层、以及发布侧的构造式白名单;默认档位不花钱",
+      "status": "current",
+      "canonical": true,
+      "adrs": [
+        "0019",
+        "0022",
+        "0026",
+        "0028",
+        "0030",
+        "0034",
+        "0055",
+        "0057",
+        "0060",
+        "0061",
+        "0072",
+        "0079",
+        "0086",
+        "0099",
+        "0100"
+      ],
+      "provenance": {
+        "artifact": "docs/design/verification-plane.md",
+        "pointer": "verification-plane"
+      }
+    },
+    {
+      "ref": "canon://workitem-execution",
+      "layer": "canon",
+      "path": "docs/design/workitem-execution.md",
+      "title": "WorkItem 与执行模型 — 中央业务对象、Work Unit、Backlog DAG 与 Runner",
+      "summary": "WorkItem 管完整业务改变和整体验收；中央 Object DB 持 WorkItem/Record/lease/event/execution，Storage Work Unit 持 Context/Artifact/Backlog Card DAG。Runner/Provider 只执行，不拥有业务状态。",
+      "status": "current",
+      "canonical": true,
+      "domains": [
+        "workitem"
+      ],
+      "adrs": [
+        "0115",
+        "0113",
+        "0112",
+        "0110",
+        "0108",
+        "0081",
+        "0010",
+        "0019",
+        "0044",
+        "0061",
+        "0080",
+        "0084",
+        "0089",
+        "0095",
+        "0096",
+        "0097",
+        "0098",
+        "0099",
+        "0100"
+      ],
+      "provenance": {
+        "artifact": "docs/design/workitem-execution.md",
+        "pointer": "workitem-execution"
+      }
+    },
+    {
+      "ref": "concept://concept.cockpit.snapshot",
+      "layer": "concept",
+      "title": "CockpitSnapshot",
+      "summary": "多个私域 authority 经白名单与人分辨率投影后的实时 metadata read-model；null、空数组与零保留不同含义。",
+      "domain": "cockpit",
+      "aliases": [
+        "座舱快照",
+        "实时读模型"
+      ],
+      "not": [
+        "不包含 Memory/runlog/Artifact 正文；正文走动态上下文读面。",
+        "不是业务 Store，不能回写或反推未知值。"
+      ],
+      "source_refs": [
+        "brain-mcp/app/snapshot.py",
+        "docs/design/opc-cockpit.md"
+      ],
+      "provenance": {
+        "artifact": "brain-mcp/app/semantic/cards/cockpit/concept.cockpit.snapshot.yaml",
+        "pointer": "concept.cockpit.snapshot"
+      }
+    },
+    {
+      "ref": "concept://concept.goal.area",
+      "layer": "concept",
+      "title": "Area",
+      "summary": "永不结束的长期领域；持有注意力配额、健康标准和一等对象语汇，不会进入 done。",
+      "domain": "goal",
+      "aliases": [
+        "领域",
+        "长期责任域"
+      ],
+      "not": [
+        "不是有截止日期的 Goal；Area 的生命周期只有 active、paused、archived。",
+        "不是项目 category；Area 表达注意力归属，category 表达项目类型。"
+      ],
+      "source_refs": [
+        "docs/design/concept-hierarchy.md",
+        "goal/model.py"
+      ],
+      "provenance": {
+        "artifact": "brain-mcp/app/semantic/cards/goal/concept.goal.area.yaml",
+        "pointer": "concept.goal.area"
+      }
+    },
+    {
+      "ref": "concept://concept.goal.goal",
+      "layer": "concept",
+      "title": "Goal",
+      "summary": "有 horizon 和可验证 success 的阶段性成果；属于一个 Area，可完成、放弃或到期复盘。",
+      "domain": "goal",
+      "aliases": [
+        "目标",
+        "阶段成果"
+      ],
+      "not": [
+        "不是 Area；Goal 没有注意力 budget，并且可以 done。",
+        "不是 Project；Goal 定义结果，Project 承载多步交付。"
+      ],
+      "source_refs": [
+        "docs/design/concept-hierarchy.md",
+        "goal/model.py"
+      ],
+      "provenance": {
+        "artifact": "brain-mcp/app/semantic/cards/goal/concept.goal.goal.yaml",
+        "pointer": "concept.goal.goal"
+      }
+    },
+    {
+      "ref": "concept://concept.infra.component",
+      "layer": "concept",
+      "title": "Component",
+      "summary": "Infra 中非 Machine/Hand 的机制、硬件或账号能力原子；声明提供什么、依赖什么、健康和恢复方式。",
+      "domain": "infra",
+      "aliases": [
+        "基础设施组件",
+        "机制"
+      ],
+      "not": [
+        "不是业务实例；只登记换机必须重建或坏了会疼的承重能力。",
+        "不是 Team resource；skill、MCP、plugin 的能力分发归 Team。"
+      ],
+      "source_refs": [
+        "infra/core/README.md",
+        "infra/core/components.yaml"
+      ],
+      "provenance": {
+        "artifact": "brain-mcp/app/semantic/cards/infra/concept.infra.component.yaml",
+        "pointer": "concept.infra.component"
+      }
+    },
+    {
+      "ref": "concept://concept.infra.hand",
+      "layer": "concept",
+      "title": "Hand",
+      "summary": "某个 Engine 在某台 Machine 上可实际执行的具体席位；Role 的 Engine/Hand 绑定说明工作由哪个席位完成。",
+      "domain": "infra",
+      "aliases": [
+        "手",
+        "执行席位"
+      ],
+      "not": [
+        "不是 Agent；Agent 是“谁”，Hand 是“在哪个执行席位”。",
+        "不是 Engine；同一 Engine 可在多台 Machine 上形成多个 Hand。"
+      ],
+      "source_refs": [
+        "infra/core/README.md",
+        "infra/core/hands.yaml"
+      ],
+      "provenance": {
+        "artifact": "brain-mcp/app/semantic/cards/infra/concept.infra.hand.yaml",
+        "pointer": "concept.infra.hand"
+      }
+    },
+    {
+      "ref": "concept://concept.infra.infra",
+      "layer": "concept",
+      "title": "Infra",
+      "summary": "系统可调动的产能和运行资源声明域；回答“靠什么跑”，并提供 Machine、Hand、Component 的唯一读门。",
+      "domain": "infra",
+      "aliases": [
+        "基础设施",
+        "产能层"
+      ],
+      "not": [
+        "不是 Team；Infra 管产能和承载，Team 管 Agent 身份与能力。",
+        "不持有 Task 状态；Task 只引用所用 backend/Hand。"
+      ],
+      "source_refs": [
+        "infra/README.md",
+        "docs/design/system-topology.md"
+      ],
+      "provenance": {
+        "artifact": "brain-mcp/app/semantic/cards/infra/concept.infra.infra.yaml",
+        "pointer": "concept.infra.infra"
+      }
+    },
+    {
+      "ref": "concept://concept.infra.machine",
+      "layer": "concept",
+      "title": "Machine",
+      "summary": "可承载 Engine、服务与数据的计算节点；描述平台、位置、健康和恢复方式，不是 Task 的执行身份。",
+      "domain": "infra",
+      "aliases": [
+        "机器",
+        "节点"
+      ],
+      "not": [
+        "不是 Hand；Machine 不表达哪种 Engine 在这里可执行。",
+        "不是 Agent；Task 不直接分配给机器。"
+      ],
+      "source_refs": [
+        "infra/core/README.md",
+        "infra/core/machines.yaml"
+      ],
+      "provenance": {
+        "artifact": "brain-mcp/app/semantic/cards/infra/concept.infra.machine.yaml",
+        "pointer": "concept.infra.machine"
+      }
+    },
+    {
+      "ref": "concept://concept.memory.artifact",
+      "layer": "concept",
+      "title": "Artifact",
+      "summary": "WorkItem 正式接受的逻辑交付物；Artifact Index 只保存 refs 与生产/验证元数据，正文留在原 authority。",
+      "domain": "memory",
+      "aliases": [
+        "交付物",
+        "产物"
+      ],
+      "not": [
+        "不是 Record；Record 只索引 Artifact ref，不复制内容。",
+        "不是 Memory；Artifact 是交付结果，是否沉淀为记忆需要另行选择。",
+        "不是 Hermes attachment；运行附件只有显式进入 Artifact Index 才成为正式 Artifact。"
+      ],
+      "source_refs": [
+        "docs/design/workitem-execution.md",
+        "workitem/core/artifact-index.schema.json",
+        "brain-mcp/domains/work/workitem_resources.py"
+      ],
+      "provenance": {
+        "artifact": "brain-mcp/app/semantic/cards/memory/concept.memory.artifact.yaml",
+        "pointer": "concept.memory.artifact"
+      }
+    },
+    {
+      "ref": "concept://concept.memory.memory",
+      "layer": "concept",
+      "title": "Memory",
+      "summary": "为未来上下文编译保留的精选、累积知识；全局层跟人走，项目层随项目作用域隔离。",
+      "domain": "memory",
+      "aliases": [
+        "记忆",
+        "项目记忆"
+      ],
+      "not": [
+        "不是对话流水；运行细节应先留在 runlog。",
+        "不是 Record；Record 是结果索引，Memory 是未来推理材料。"
+      ],
+      "source_refs": [
+        "CLAUDE.md",
+        "brain-mcp/domains/memory/memory_tools.py"
+      ],
+      "provenance": {
+        "artifact": "brain-mcp/app/semantic/cards/memory/concept.memory.memory.yaml",
+        "pointer": "concept.memory.memory"
+      }
+    },
+    {
+      "ref": "concept://concept.memory.runlog",
+      "layer": "concept",
+      "title": "Runlog",
+      "summary": "对话和运行细节的项目级流水层；用于追溯与后续筛选上浮，不应全部灌入有界长期 Memory。",
+      "domain": "memory",
+      "aliases": [
+        "运行日志",
+        "对话流水"
+      ],
+      "not": [
+        "不是长期精选 Memory；只有会改变未来决策的结论才上浮。",
+        "不是 Task 或 Record authority。"
+      ],
+      "source_refs": [
+        "CLAUDE.md",
+        "docs/briefs/memory-plane-intent-and-goals.md"
+      ],
+      "provenance": {
+        "artifact": "brain-mcp/app/semantic/cards/memory/concept.memory.runlog.yaml",
+        "pointer": "concept.memory.runlog"
+      }
+    },
+    {
+      "ref": "concept://concept.project.project",
+      "layer": "concept",
+      "title": "Project",
+      "summary": "有终点的多步交付与唯一归属容器；单值属于 Area，可同时服务多个 Goal，但不保存快变 Card 列表。",
+      "domain": "project",
+      "aliases": [
+        "项目",
+        "工作归属"
+      ],
+      "not": [
+        "不是 Goal；Project 负责怎样交付，不定义长期领域或最终成果本身。",
+        "不是 WorkItem；Project 不持有每次业务改变的快变状态。"
+      ],
+      "source_refs": [
+        "docs/design/project-declaration-layer.md",
+        "project/model.py"
+      ],
+      "provenance": {
+        "artifact": "brain-mcp/app/semantic/cards/project/concept.project.project.yaml",
+        "pointer": "concept.project.project"
+      }
+    },
+    {
+      "ref": "concept://concept.system.brain-mcp",
+      "layer": "concept",
+      "title": "Brain MCP",
+      "summary": "OC 的中央协议、身份、权限、WorkItem、Context、Command、Event 与投影控制内核；它不是中央规划 Agent，也不持本地 Task runtime。",
+      "domain": "system",
+      "aliases": [
+        "控制内核",
+        "大脑协议面"
+      ],
+      "not": [
+        "不是所有工作的永久 coordinator。",
+        "不是新的业务真相仓库；各域继续持有自己的 authority。"
+      ],
+      "source_refs": [
+        "docs/design/system-model.md",
+        "brain-mcp/server.py"
+      ],
+      "provenance": {
+        "artifact": "brain-mcp/app/semantic/cards/system/concept.system.brain-mcp.yaml",
+        "pointer": "concept.system.brain-mcp"
+      }
+    },
+    {
+      "ref": "concept://concept.system.cockpit",
+      "layer": "concept",
+      "title": "OC Cockpit",
+      "summary": "系统在人的吸收上限上的生命周期投影；把无界底层压成收件箱、运行、记录、地图和常驻意图入口。",
+      "domain": "cockpit",
+      "aliases": [
+        "座舱",
+        "人分辨率投影"
+      ],
+      "not": [
+        "不是 Hermes WebUI 的替代品；细粒度 backend 调试仍回原生工作面。",
+        "不是第二个 Task、Project 或 Memory Store。"
+      ],
+      "source_refs": [
+        "docs/design/opc-cockpit.md",
+        "docs/design/semantic-handbook.md"
+      ],
+      "provenance": {
+        "artifact": "brain-mcp/app/semantic/cards/system/concept.system.cockpit.yaml",
+        "pointer": "concept.system.cockpit"
+      }
+    },
+    {
+      "ref": "concept://concept.system.one-creator",
+      "layer": "concept",
+      "title": "One-Creator",
+      "summary": "超级个体的上下文操作系统；在人与 Agent 的边界上把上下文编译到接收者恰好能吸收、又不丢核心意图的分辨率。",
+      "domain": "system",
+      "aliases": [
+        "OC",
+        "上下文操作系统"
+      ],
+      "not": [
+        "不是中央规划智能；Brain MCP 统一协议和状态，不替所有 Agent 思考。",
+        "不是一人公司专用工具；创业只是超级个体的一种输入场景。"
+      ],
+      "source_refs": [
+        "CLAUDE.md",
+        "docs/design/system-model.md"
+      ],
+      "provenance": {
+        "artifact": "brain-mcp/app/semantic/cards/system/concept.system.one-creator.yaml",
+        "pointer": "concept.system.one-creator"
+      }
+    },
+    {
+      "ref": "concept://concept.system.semantic-catalog",
+      "layer": "concept",
+      "title": "Semantic Catalog",
+      "summary": "当前系统真相面向 Cockpit Bot 的有界语义投影；按问题检索少量概念、页面、动作和后台 trace 卡片。",
+      "domain": "cockpit",
+      "aliases": [
+        "语义说明书",
+        "系统说明书",
+        "Runtime Catalog"
+      ],
+      "not": [
+        "不是业务 authority，也不复制整份 design、Memory、runlog 或 Artifact 正文。",
+        "不是向量数据库或第二套知识库。"
+      ],
+      "source_refs": [
+        "docs/design/semantic-handbook.md",
+        "docs/adr/0079-cockpit-bot-scoped-function-orchestrator-and-semantic-projection.md",
+        "brain-mcp/tests/selftest_handbook.py"
+      ],
+      "provenance": {
+        "artifact": "brain-mcp/app/semantic/cards/system/concept.system.semantic-catalog.yaml",
+        "pointer": "concept.system.semantic-catalog"
+      }
+    },
+    {
+      "ref": "concept://surface.system.cockpit",
+      "layer": "concept",
+      "title": "Cockpit 工作面",
+      "summary": "面向人的统一入口；读取生命周期页和对象页，并从右侧意图栏发起问、定、派、控、记。",
+      "domain": "cockpit",
+      "aliases": [
+        "座舱首页"
+      ],
+      "source_refs": [
+        "docs/design/opc-cockpit.md"
+      ],
+      "provenance": {
+        "artifact": "brain-mcp/app/semantic/cards/system/surface.system.cockpit.yaml",
+        "pointer": "surface.system.cockpit"
+      }
+    },
+    {
+      "ref": "concept://concept.task.card",
+      "layer": "concept",
+      "title": "Backlog Card",
+      "summary": "Storage Work Unit 内的细粒度执行节点；Backlog markdown 持有状态、依赖边、评论与结果。",
+      "domain": "task",
+      "aliases": [
+        "Card",
+        "Kanban Card",
+        "执行卡"
+      ],
+      "not": [
+        "不是 WorkItem；Card 是细粒度执行，不拥有业务目标或整体验收。",
+        "不是 Run；Card 是稳定工作节点，Run 是一次带租约的执行尝试。"
+      ],
+      "source_refs": [
+        "docs/design/workitem-execution.md",
+        "docs/design/execution-model.md"
+      ],
+      "provenance": {
+        "artifact": "brain-mcp/app/semantic/cards/task/concept.task.card.yaml",
+        "pointer": "concept.task.card"
+      }
+    },
+    {
+      "ref": "concept://concept.task.record",
+      "layer": "concept",
+      "title": "Record",
+      "summary": "metadata-only 的持久回执索引；保存发生了什么、谁做、结果、证据引用和 domain mutation approval receipt，不复制源正文或草案 payload。",
+      "domain": "task",
+      "aliases": [
+        "记录",
+        "回执"
+      ],
+      "not": [
+        "不是 Memory、runlog 或 Artifact 仓库；正文由其原 authority 持有。",
+        "不是执行状态机；Record 只记录结果与证据。",
+        "不是 domain mutation 草案正文仓库；approval_prepare 只记录确认元数据。"
+      ],
+      "source_refs": [
+        "docs/briefs/cockpit-records-authority.md",
+        "docs/design/domain-resource-protocol.md",
+        "brain-mcp/domains/record/records_tools.py"
+      ],
+      "provenance": {
+        "artifact": "brain-mcp/app/semantic/cards/task/concept.task.record.yaml",
+        "pointer": "concept.task.record"
+      }
+    },
+    {
+      "ref": "concept://concept.task.run",
+      "layer": "concept",
+      "title": "Run",
+      "summary": "Backlog Card 的一次具体执行尝试；由 principal oc.db 的 lease/run-event 持有并发与事件事实。",
+      "domain": "task",
+      "aliases": [
+        "运行",
+        "执行实例"
+      ],
+      "not": [
+        "不是 Task/Card；ready/blocked 的节点也不能仅因进入页面就被当成 Run。",
+        "不是 Backlog Card；同一 Card 可以有多次 Run。"
+      ],
+      "source_refs": [
+        "docs/design/execution-model.md",
+        "brain-mcp/domains/execution/kanban_backlog_facade.py",
+        "brain-mcp/domains/work/work_lease.py"
+      ],
+      "provenance": {
+        "artifact": "brain-mcp/app/semantic/cards/task/concept.task.run.yaml",
+        "pointer": "concept.task.run"
+      }
+    },
+    {
+      "ref": "concept://concept.task.task",
+      "layer": "concept",
+      "title": "Task",
+      "summary": "OC 的本地执行单元；物理形态是 Storage Work Unit 内的 Backlog Card，依赖关系也落在 Backlog markdown。",
+      "domain": "task",
+      "aliases": [
+        "本地任务",
+        "执行任务"
+      ],
+      "not": [
+        "不是 WorkItem；WorkItem 管业务目标、共享 Context 和整体验收。",
+        "不是 Run；同一 Task/Card 可以有多次 Run。"
+      ],
+      "source_refs": [
+        "docs/design/workitem-execution.md",
+        "brain-mcp/domains/execution/kanban_backlog_facade.py"
+      ],
+      "provenance": {
+        "artifact": "brain-mcp/app/semantic/cards/task/concept.task.task.yaml",
+        "pointer": "concept.task.task"
+      }
+    },
+    {
+      "ref": "concept://concept.task.work-item",
+      "layer": "concept",
+      "title": "WorkItem",
+      "summary": "一次完整业务改变及其 Project 级共享 Context、执行约束、正式 Artifact 与整体验收对象。",
+      "domain": "task",
+      "aliases": [
+        "工作项",
+        "业务改变"
+      ],
+      "not": [
+        "不是 Backlog Card 或 Workflow 节点；它跨越多张 Card 并做整体验收。",
+        "不是 A2A Task；真实远端 Task authority 出现前不维护本地 A2A Store。"
+      ],
+      "source_refs": [
+        "workitem/core/workitem.schema.json",
+        "docs/design/workitem-execution.md",
+        "brain-mcp/domains/work/workitem_store.py"
+      ],
+      "provenance": {
+        "artifact": "brain-mcp/app/semantic/cards/task/concept.task.work-item.yaml",
+        "pointer": "concept.task.work-item"
+      }
+    },
+    {
+      "ref": "concept://concept.team.agent",
+      "layer": "concept",
+      "title": "Agent",
+      "summary": "可被 Backlog Card 分配职责的逻辑身份；通过 Team Role/AgentCard 表达，与具体 Engine、Hand 和 Machine 解耦。",
+      "domain": "team",
+      "aliases": [
+        "智能体",
+        "逻辑执行身份"
+      ],
+      "not": [
+        "不是 Engine；Engine 是执行软件类型。",
+        "不是 Hand；Hand 是某 Engine 在某 Machine 上的具体席位。",
+        "不是 profile 文件；profile 是一种平台物化形式。"
+      ],
+      "source_refs": [
+        "docs/design/system-model.md",
+        "docs/design/team-meta-model.md"
+      ],
+      "provenance": {
+        "artifact": "brain-mcp/app/semantic/cards/team/concept.team.agent.yaml",
+        "pointer": "concept.team.agent"
+      }
+    },
+    {
+      "ref": "concept://concept.team.engine",
+      "layer": "concept",
+      "title": "Engine",
+      "summary": "执行 Agent 的软件类型，例如 Hermes、Claude Code 或 Codex；可替换，不等于逻辑 Agent 或具体运行席位。",
+      "domain": "team",
+      "aliases": [
+        "执行引擎",
+        "L2 平台"
+      ],
+      "not": [
+        "不是 Agent 身份；同一 Engine 可承载多个 Agent。",
+        "不是 Machine；Engine 是软件能力，Machine 是计算节点。"
+      ],
+      "source_refs": [
+        "docs/design/system-model.md",
+        "team/core/hands.yaml"
+      ],
+      "provenance": {
+        "artifact": "brain-mcp/app/semantic/cards/team/concept.team.engine.yaml",
+        "pointer": "concept.team.engine"
+      }
+    },
+    {
+      "ref": "concept://concept.team.profile",
+      "layer": "concept",
+      "title": "Profile",
+      "summary": "Agent 身份在某平台上的配置包；组合 SOUL、模型、记忆、skills、工具和凭据，但不是文件系统安全沙箱。",
+      "domain": "team",
+      "aliases": [
+        "角色配置",
+        "Hermes profile"
+      ],
+      "not": [
+        "不是项目 workspace；同一 profile 可在不同项目工作。",
+        "不是安全边界；目录隔离必须依赖 sandbox、cwd 或独立实例。"
+      ],
+      "source_refs": [
+        "docs/design/system-model.md",
+        "docs/abstraction-layers-overview.md"
+      ],
+      "provenance": {
+        "artifact": "brain-mcp/app/semantic/cards/team/concept.team.profile.yaml",
+        "pointer": "concept.team.profile"
+      }
+    },
+    {
+      "ref": "concept://concept.team.team",
+      "layer": "concept",
+      "title": "Team",
+      "summary": "管理 Agent 身份、角色路由和可分发能力资源的声明域；回答“谁能做、缺什么本事”。",
+      "domain": "team",
+      "aliases": [
+        "团队",
+        "资源管理器"
+      ],
+      "not": [
+        "不持有 Task 列表；Task 单向引用 Agent。",
+        "不持有 Machine/Hand 运行资源；那些属于 Infra。"
+      ],
+      "source_refs": [
+        "docs/design/team-meta-model.md",
+        "team/core/roster.yaml"
+      ],
+      "provenance": {
+        "artifact": "brain-mcp/app/semantic/cards/team/concept.team.team.yaml",
+        "pointer": "concept.team.team"
+      }
+    }
+  ],
+  "ambiguities": [
+    {
+      "ref": "domain://architecture",
+      "gap": "no semantic card declares this domain"
+    },
+    {
+      "ref": "domain://desk",
+      "gap": "no design chapter declares this domain"
+    },
+    {
+      "ref": "domain://desk",
+      "gap": "no semantic card declares this domain"
+    },
+    {
+      "ref": "domain://notebook",
+      "gap": "no design chapter declares this domain"
+    },
+    {
+      "ref": "domain://notebook",
+      "gap": "no semantic card declares this domain"
+    },
+    {
+      "ref": "domain://project-intent",
+      "gap": "no semantic card declares this domain"
+    },
+    {
+      "ref": "domain://workitem",
+      "gap": "no semantic card declares this domain"
+    },
+    {
+      "ref": "concept-domain://cockpit",
+      "gap": "semantic cards declare a domain that is not a Domain id"
+    },
+    {
+      "ref": "concept-domain://system",
+      "gap": "semantic cards declare a domain that is not a Domain id"
+    },
+    {
+      "ref": "concept-domain://task",
+      "gap": "semantic cards declare a domain that is not a Domain id"
+    },
+    {
+      "ref": "canon://action-plane",
+      "gap": "chapter declares no domains"
+    },
+    {
+      "ref": "canon://agent-interface-compilation",
+      "gap": "chapter declares no domains"
+    },
+    {
+      "ref": "canon://agent-relay",
+      "gap": "chapter declares no domains"
+    },
+    {
+      "ref": "canon://ask-command",
+      "gap": "chapter declares no domains"
+    },
+    {
+      "ref": "canon://brain-command",
+      "gap": "chapter declares no domains"
+    },
+    {
+      "ref": "canon://brain-home",
+      "gap": "chapter declares no domains"
+    },
+    {
+      "ref": "canon://brain-mcp-architecture",
+      "gap": "chapter declares no domains"
+    },
+    {
+      "ref": "canon://capability-map",
+      "gap": "chapter declares no domains"
+    },
+    {
+      "ref": "canon://citizen-object-model",
+      "gap": "chapter declares no domains"
+    },
+    {
+      "ref": "canon://cockpit-bot",
+      "gap": "chapter declares no domains"
+    },
+    {
+      "ref": "canon://cockpit-layout",
+      "gap": "chapter declares no domains"
+    },
+    {
+      "ref": "canon://concept-hierarchy",
+      "gap": "chapter declares no domains"
+    },
+    {
+      "ref": "canon://context",
+      "gap": "chapter declares no domains"
+    },
+    {
+      "ref": "canon://context-interface",
+      "gap": "chapter declares no domains"
+    },
+    {
+      "ref": "canon://context-layers",
+      "gap": "chapter declares no domains"
+    },
+    {
+      "ref": "canon://control-plane",
+      "gap": "chapter declares no domains"
+    },
+    {
+      "ref": "canon://declaration-modules",
+      "gap": "chapter declares no domains"
+    },
+    {
+      "ref": "canon://disclosure-plane",
+      "gap": "chapter declares no domains"
+    },
+    {
+      "ref": "canon://doc-standard",
+      "gap": "chapter declares no domains"
+    },
+    {
+      "ref": "canon://domain-resource-protocol",
+      "gap": "chapter declares no domains"
+    },
+    {
+      "ref": "canon://external-layout",
+      "gap": "chapter declares no domains"
+    },
+    {
+      "ref": "canon://founder-ambient",
+      "gap": "chapter declares no domains"
+    },
+    {
+      "ref": "canon://info-interaction",
+      "gap": "chapter declares no domains"
+    },
+    {
+      "ref": "canon://install-distribution",
+      "gap": "chapter declares no domains"
+    },
+    {
+      "ref": "canon://learning-loop",
+      "gap": "chapter declares no domains"
+    },
+    {
+      "ref": "canon://repo-topology",
+      "gap": "chapter declares no domains"
+    },
+    {
+      "ref": "canon://resource-model",
+      "gap": "chapter declares no domains"
+    },
+    {
+      "ref": "canon://result-command",
+      "gap": "chapter declares no domains"
+    },
+    {
+      "ref": "canon://runtime-storage-plane",
+      "gap": "chapter declares no domains"
+    },
+    {
+      "ref": "canon://semantic-handbook",
+      "gap": "chapter declares no domains"
+    },
+    {
+      "ref": "canon://storage-plane",
+      "gap": "chapter declares no domains"
+    },
+    {
+      "ref": "canon://system-directory-functional-view",
+      "gap": "chapter declares no domains"
+    },
+    {
+      "ref": "canon://team-abstraction",
+      "gap": "chapter declares no domains"
+    },
+    {
+      "ref": "canon://tenancy",
+      "gap": "chapter declares no domains"
+    },
+    {
+      "ref": "canon://top-level-module-architecture",
+      "gap": "chapter declares no domains"
+    },
+    {
+      "ref": "canon://usage-telemetry",
+      "gap": "chapter declares no domains"
+    },
+    {
+      "ref": "canon://verification-plane",
+      "gap": "chapter declares no domains"
+    },
+    {
+      "ref": "canon://workitem-execution",
+      "gap": "chapter declares no domains"
+    }
+  ],
+  "content_digest": "sha256:5876ceec1d9365645e8b2d0d910e44685496aaa64448054dc6a292c907fdfc59"
+}

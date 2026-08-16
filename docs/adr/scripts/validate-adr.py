@@ -224,6 +224,16 @@ def main():
     # 设计文档 = integral(当前状态真相源),与 ADR(diff)成对、同一标准管(ADR-0026)。
     canon_holders = {}   # domain -> [(file, status)]  收集 canon 声明,循环后查唯一性(ADR 0057)
     canon_refs = []      # [(file, domain)]  canon_ref 声明,循环后查存在性
+    # domains 闭包:章节自己声明它讲哪个一级公民 Domain,id 必须是真 Domain。
+    # 治的病:章节与 Domain 之间过去只有散文关联,任何机读定位都连不上(旧解法是手写一张
+    # 全局分类表 = 又一份真相源)。让各章自己声明 + 这道门,join 就免费且不会漂。
+    known_domains = set()
+    _cat = os.path.join(os.path.dirname(os.path.dirname(os.path.normpath(adr_dir))) or ".",
+                        ".gen", "domain-surfaces.v2.json")
+    if os.path.isfile(_cat):
+        import json as _json2
+        known_domains = {str(d.get("truth", {}).get("owner"))
+                         for d in _json2.load(open(_cat, encoding="utf-8")).get("domains", [])}
     if os.path.isdir(design_dir):
         d_schema_path = find_design_schema()
         d_validator = None
@@ -270,6 +280,12 @@ def main():
                 canon_holders.setdefault(c, []).append((p, st))
             if cref:
                 canon_refs.append((p, cref))
+            # ── domains 闭包(章节 ↔ 一级公民)──────────────────────────────────
+            if known_domains:
+                for dom in dfm.get("domains") or []:
+                    if dom not in known_domains:
+                        errors.append(f"{p}: domains 含 '{dom}',但它不是真 Domain"
+                                      f"(取值须是 .gen/domain-surfaces.v2.json 的 domain id)")
             # "单一真相源"字样承重转注册表:含此字样但无 canon 字段 → warn(引导迁移)
             if c is None and re.search(r"(单一|唯一)真相源", dtext):
                 warnings.append(f"{p}: 正文含'单一/唯一真相源'字样但 frontmatter 无 canon 声明"

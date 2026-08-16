@@ -556,6 +556,32 @@ Storage ─X→ 解释业务状态机
 | Claude Code 具体写哪些文件 | Distribution Claude Code adapter |
 | Brain MCP 服务部署在哪 | Infra 声明/部署 |
 
+### 9.4 扩展点：一件新事落在哪一层
+
+§9.3 回答"已有的事实归谁"，本节回答它的逆问题：**一个还不存在的诉求，该往哪一层加、改什么声明、过哪道门。**
+这是 `/brain` 回答"落位"类问题（见 [`brain-command.md`](brain-command.md)）时的唯一判据来源，不另立第二份。
+
+| 你想加的东西 | 落在哪 | 改什么声明 | 门 |
+|---|---|---|---|
+| 一类新的业务事实（新一级公民） | L0 新 Domain | `<domain>/model.py` + `manager.py` + `DomainDefinition` | `domain/ops/compile-surfaces.py --check` |
+| 给已有公民加一个操作 | L0 该 Domain 的 Manager | `OperationSpec` | 同上 + Brain wire fixture |
+| 一个新的数据落盘位置 | L-1 Storage | `storage/core/layout.yaml` 增 store | `custody` 与 `recovery` 必填 |
+| 一个新的 Agent 身份 | L1b `agent-profile/` | System Profile（Domain 派生）或 Business Profile（Team 派生） | `agent-profile/ops/compile.py --check` |
+| 一个新的业务角色、经验或外部工具接入 | L0 `team/` | BusinessRole / BusinessSkill / BusinessResource | **先落 draft，经人工晋级** |
+| 一个新的用户命令 | L3 `distribution/entrypoints/specs/` | 命令 spec + `oc.requirements` | 封顶法：先证明它对应人的一个真实动作 |
+| 给已有命令加一项能力 | L3 该命令的 frontmatter | `oc.requirements.operations/resources` | `release_resolver` 闭包校验，查不到即 fail |
+| 一个新的定时或外部事件触发 | Hermes Provider（cron / Gateway） | cron 声明 | 不新建第二套调度 |
+| 一只新的 Hand | L2 `distribution/` | renderer + applier 各一 | install / no-op / upgrade / rollback 全绿 |
+| **只是想问或查一件事** | **不加东西** | — | 先确认既有面答不了，再谈新增 |
+
+最后一行是 CLAUDE.md `glue-only` 总纲在本章的落地形态：**"能不能不加"永远是第一个要问的问题。**
+
+三条不变量约束这张表本身：
+
+1. 新增只能发生在**恰好一层**。同一个诉求要在两层各加一半，说明层的划分错了，先改层不改诉求。
+2. 表中每一行的"门"必须是**已存在的确定性校验**。新增一类扩展点若没有对应的门，先补门。
+3. 本表只说"落在哪"，不说"值不值得做"。后者是 `/ask` 的事，不进本章。
+
 ## 10. 生成与运行时链路
 
 ### 10.1 编译时

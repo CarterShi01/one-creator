@@ -46,6 +46,7 @@ import team_resources_api  # noqa: E402 (disclosure-plane ①:team:// stable rea
 import project_resources_api  # noqa: E402 (disclosure-plane:project:// stable read resources)
 import goal_resources_api  # noqa: E402 (disclosure-plane:area:// + goal:// stable read resources)
 import workitem_resources_api  # noqa: E402 (WorkItem /context stable resource)
+import self_resources_api  # noqa: E402 (system:// 定位索引 —— 唯一不属于任何 Domain 的 Resource)
 import board_resources_api  # noqa: E402 (disclosure-plane ①:board:// stable read resources)
 import notebook_resources_api  # noqa: E402 (disclosure-plane ①:notebook:// stable read resources)
 import team_read  # noqa: E402  (模式 A 资源中心:team 只读咨询,任何手可读 ADR 0041)
@@ -151,6 +152,10 @@ if PERSONA.ARCHITECTURE <= _surface:
     # Panel 只拿 recall_notebook，不含 recall_memory/recall_board，但明确声明了四件系统路标。
     # 若继续嵌在上面的分支，清单看似有能力，wire 实际少四件。
     architecture_api.register(mcp, io=_io, persona=_per)
+# system:// 定位索引:每个面都登记,不设闸。它只讲结构(谁管什么、数据在哪个 store、哪条命令要什么),
+# 不含任何业务数据 —— 藏住"某个 Domain 住在哪"保护不了任何东西,授权仍发生在被定位的那个操作上。
+# 它是 Resource 不是 tool:Resource 不进 tools/list,故这份落点的常驻成本≈0(disclosure-plane §3)。
+_register_mcp_resources(self_resources_api, "SelfIndex")
 # 笔记面(行动面 §8):写(notebook_capture)给座舱 + Panel Bot,**不给手** —— 手的沉淀走
 # learn_deposit 落项目记忆,个人笔记是创始人的资产,不是执行手的写入目标。
 # 读(recall_notebook)在座舱面已由 recall_api 登记;Bot 面只要笔记这一样、不吃整组 RECALL,

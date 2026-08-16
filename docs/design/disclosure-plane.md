@@ -95,6 +95,7 @@ Tool Search、静态 allowlist 或执行 gate 冒充热刷新。
 ```bash
 python3 domain/compiler/build_surfaces.py --check
 python3 brain-mcp/ops/compile-client-manifest.py --check
+python3 brain-mcp/ops/compile-self-index.py --check
 python3 agent-profile/ops/compile.py --check
 python3 distribution/tests/selftest_v2.py
 ```

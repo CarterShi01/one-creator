@@ -4,6 +4,7 @@ title: "系统拓扑 — 五层异构模型 + Infra core/API/ops + doctor 体检
 status: current
 summary: "系统由五层异构生命周期组成：宿主、常驻栈、容器内动态、跨机节点、Storage/外部数据。L1 现包含默认关闭、与 Hermes Resident 独立生命周期的 oc-runner-hermes；Hermes 仍只是常驻 provider/Hand。"
 canon: system-topology
+domains: [infra]
 adrs: ["0113", "0112", "0110", "0058", "0055", "0056", "0057", "0068", "0081", "0082", "0097", "0098"]
 last_reconciled: "2026-08-12"
 ---

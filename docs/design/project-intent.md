@@ -4,6 +4,7 @@ title: "Project Intent — Project 内部的可演进规范图"
 status: current
 summary: "Goal 是业务上游，Project Intent 是项目内部 larger picture；五类节点、五类 typed links、CAS 生命周期、Ask 编译视图与 propose-only Dream 共用一个纯推理核，Brain MCP 是唯一写入口，存储只留注入端口。"
 canon: project-intent
+domains: [project-intent]
 adrs: ["0109", "0095", "0103"]
 last_reconciled: "2026-08-11"
 ---
