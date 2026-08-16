@@ -3,7 +3,7 @@
     "max_reader": 2,
     "min_reader": 2
   },
-  "content_digest": "sha256:0f26692b3f91a92fee15053e342f86bda874a5eadbbd507558c48fce0a7aa371",
+  "content_digest": "sha256:aaabe1b805d78f03e2b8c3448e9b8d348c56c5cb675a99ec55b8188e3a2823cc",
   "domains": [
     {
       "objects": [
@@ -2032,7 +2032,7 @@
       },
       "ref": "domain://infra",
       "resources": [],
-      "source_digest": "sha256:6cbd0a21ab99655ccf7008bf3035b5959e2e092893a94adfdfba373e1a92880a",
+      "source_digest": "sha256:6fb27610fc25b11e5530b63f6ac48f2be20e1ceedc213d304c336d5de075e1fd",
       "summary": "Machine、Hand 与 Component 的基础设施 as-code 声明域。",
       "title": "Infra",
       "truth": {
@@ -4164,7 +4164,7 @@
           "source_name": "resource_upsert",
           "status": "implemented",
           "validators": [
-            "python3 team/ops/validate.py"
+            "python3 team/team-ops/validate.py"
           ],
           "writes": [
             "team/core/catalog.yaml"
@@ -4237,7 +4237,7 @@
           "source_name": "role_upsert",
           "status": "implemented",
           "validators": [
-            "python3 team/ops/validate.py"
+            "python3 team/team-ops/validate.py"
           ],
           "writes": [
             "team/core/roster.yaml"
@@ -4300,7 +4300,7 @@
           "visibility": "scoped"
         }
       ],
-      "source_digest": "sha256:a774849fb9c816b08082490b93b0caa2064cdd3876c0e04c31782fa8bc4419f8",
+      "source_digest": "sha256:0ef14a79656f86680c6a3a2714afb63ca5285a5dc967b7c71439919263f72a1f",
       "summary": "Agent 身份、角色路由、能力绑定与 team-owned 内容件的声明域。",
       "title": "Team",
       "truth": {
@@ -6055,7 +6055,7 @@
           "visibility": "scoped"
         }
       ],
-      "source_digest": "sha256:624dcd6dbdb3e92de838b5ecd31a8991b967c9cad377bcf8f3d6df0fdbd5e36b",
+      "source_digest": "sha256:7762a9ae53d7bfd22e86bef2b42ecf4cabe056197390a24dda7c80dcbb5f7850",
       "summary": "业务工作项、验收、关注点台账与执行图绑定的运行态资源域。",
       "title": "WorkItem",
       "truth": {
@@ -6073,5 +6073,5 @@
     }
   ],
   "schema": "oc.domain-surface-catalog/2",
-  "source_revision": "sha256:2e95880a744dde97e809cd57af67b93f3b3ddbcda70bad14892d6765fffd86c9"
+  "source_revision": "sha256:d75199c1f607beafc465b2d681f2934ba3bf3443a5602e1357be0db2cc64db9e"
 }

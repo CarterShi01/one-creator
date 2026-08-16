@@ -1047,7 +1047,7 @@
         "partner"
       ],
       "deployment_evidence": [
-        "team/team-ops/checkup.py"
+        "team/governance/checkup.py"
       ],
       "deployment_status": "deployed",
       "domain": "team",

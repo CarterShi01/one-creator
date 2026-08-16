@@ -54,7 +54,7 @@ team/core/
 ```
 
 派生视图写入 `team/.gen/`，不得反向成为真相源。外部学习材料放在 `team/reference/`，治理过程放在
-`team/team-ops/`，机械校验放在 `team/ops/`。
+`team/governance/`，机械校验统一放在 `team/team-ops/`。
 
 ## 3. 唯一公共接触协议
 
@@ -73,7 +73,7 @@ Agent Profile 是 Team 的直接下游：它通过公共 API 编译 Business Pro
 
 ```text
 Team truth
-  → team/ops/validate.py
+  → team/team-ops/validate.py
   → Agent Profile Business Profile compiler
   → AgentProfileRelease
   → Distribution target package
@@ -95,9 +95,9 @@ Team truth
 ## 6. 验证
 
 ```bash
-python3 team/ops/validate.py
-python3 team/ops/check_doc_drift.py
-bash team/team-ops/selftest_lifecycle.sh
+python3 team/team-ops/validate.py
+python3 team/team-ops/check_doc_drift.py
+bash team/governance/tests/selftest_lifecycle.sh
 python3 agent-profile/ops/compile.py --check
 ```
 

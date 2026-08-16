@@ -557,7 +557,7 @@ function deadProbes(snap: BrainSnapshot): MessageItem[] {
       severity: "info" as Severity,
       group: "cost" as const,
       summary: `${name} 成本探头无产出,成本视图缺这一路`,
-      evidence_ref: { label: `probe:${name}`, href: `repo://one-creator/team/team-ops/usage` },
+      evidence_ref: { label: `probe:${name}`, href: `repo://one-creator/team/governance/usage` },
       guide: "要么接活探头,要么把它从口径里显式摘掉 —— 别让它长期半死不活",
     }));
 }

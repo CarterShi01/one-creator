@@ -4,7 +4,7 @@ Source of truth: `team/core/*.yaml`, read through
 `brain-mcp/domains/team/team_tools.py`.
 
 Outputs a shallow roster plus the four declared lenses of
-`team/.gen/portal.json`. Responsibilities, resource inventories, and
+`team/.gen/views/portal.json`. Responsibilities, resource inventories, and
 resolved bindings belong to the Team declaration; prompts, notes,
 candidates, suggestions, conversations, and credentials never leave it.
 """
@@ -49,7 +49,7 @@ def portal():
     """The four-lens resource portal. A missing build artifact is a Team-source failure, not something to fall back to a shallow count for."""
     path = os.environ.get("OC_TEAM_PORTAL", _PORTAL)
     if not os.path.isfile(path):
-        raise RuntimeError("team/.gen/portal.json 不存在 —— 先运行 team/ops/views/gen_portal.py")
+        raise RuntimeError("team/.gen/views/portal.json 不存在 —— 先运行 team/views/gen_portal.py")
     with open(path, encoding="utf-8") as stream:
         return W.team_portal(json.load(stream))
 

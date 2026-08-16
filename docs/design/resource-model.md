@@ -222,7 +222,7 @@ workflow 跟 team 一样有**消费侧**和**建设侧**两个对称面,各自�
 
 **★选择性投影(用已有 `trigger.type`,非新概念)★**:只投 `trigger ∈ {event, manual}` 的流(被消息/手动触发、该上 LLM 路由面);`trigger == cron` 的定时流(weekly 等)**不投成 per-workflow 工具**(避免污染信息交互官工具面),但仍在 `list_workflows` 可见、`run_workflow` 可泛调、cron 自触发。**没引入新字段**——`trigger.type` 是 workflow yaml 本就有的。
 
-**作用域纪律**:per-workflow run 工具只随 `oc-workflows` 给 **info-interaction-officer**(roster 只此一处 bind);workflow-ops 管理工具只随 **workflow-builder**。两个 mcp 各自只 bind 一个 profile → 其它 profile 全不生效。**无 core 新概念**:全是已有的 role/mcp/bind/trigger;实现纯在 mcp server 端(`workflows/mcp/{server,ops_server}.py`,均 **stdio** 内部 MCP=profile 拉起、不进 agentgateway,同 team-ops),`team/core/` 只各加一行 role + 一条 mcp 登记。**放置规则**:MCP server 与其 wrap 的子系统同住(workflow MCP 在 `workflows/mcp/`,对称 team-ops 在 `team/team-ops/mcp/`);`external/mcp/` 留给通向外部/第三方服务的连接器。真相源代码:`workflows/mcp/server.py`(per-workflow 投影 + `_tool_specs` 选择性)· `ops_server.py`(workflow-ops)· `selftest_workflows.py`。
+**作用域纪律**:per-workflow run 工具只随 `oc-workflows` 给 **info-interaction-officer**(roster 只此一处 bind);workflow-ops 管理工具只随 **workflow-builder**。两个 mcp 各自只 bind 一个 profile → 其它 profile 全不生效。**无 core 新概念**:全是已有的 role/mcp/bind/trigger;实现纯在 mcp server 端(`workflows/mcp/{server,ops_server}.py`,均 **stdio** 内部 MCP=profile 拉起、不进 agentgateway,同 team-ops),`team/core/` 只各加一行 role + 一条 mcp 登记。**放置规则**:MCP server 与其 wrap 的子系统同住(workflow MCP 在 `workflows/mcp/`,对称 team-ops 在 `team/governance/mcp/`);`external/mcp/` 留给通向外部/第三方服务的连接器。真相源代码:`workflows/mcp/server.py`(per-workflow 投影 + `_tool_specs` 选择性)· `ops_server.py`(workflow-ops)· `selftest_workflows.py`。
 
 ### 10.5 历史:旧 Hermes 拆卡为实例级能力(已被 ADR 0112 取代)
 

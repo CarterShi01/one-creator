@@ -272,7 +272,7 @@ resources:
     tier: 0
     tags: [system]
   description: team-builder 的工具层(team-ops 流水线 typed 工具):team_discover(搜外部)/ team_evaluate(deps.dev 健康)/ team_vet(第三方安全扫)/ team_checkup(团队体检)/ team_roster_read(读真相源)/ team_apply(提交+脑侧部署)。把 pipeline/* 脚本包成函数调用,team-builder 不再从 prose 重构 bash(R1,docs/design/team-builder-agent.md)。
-  mcp: {transport: stdio, endpoint: python3 /one-creator/team/team-ops/mcp/server.py, identity: none}
+  mcp: {transport: stdio, endpoint: python3 /one-creator/team/governance/mcp/server.py, identity: none}
   metadata:
     note: stdio MCP descriptor retained by Team and consumed by Agent Profile System; tier-0 shared shelf.
 
@@ -550,7 +550,7 @@ resources:
 #     引擎默认全开(model_tools.py 规则#3),非可分发资源;收窄靠 profile 的 disabled_toolsets passthrough。
 # ── team-ops 生态 glue(ecosystem-glue-plan;team-builder 用,bind 在 roster)──
 # 注:发现/评估/vet 的 CLI(oc-discover/oss-health/vet + 扫描器 skill-scanner/mcp-scanner/gitleaks/
-#     promptfoo)+ gh 不再登记为 cli 资源 —— 它们是底座/team-ops 内部二进制,由 team/team-ops/pipeline/*
+#     promptfoo)+ gh 不再登记为 cli 资源 —— 它们是底座/team-ops 内部二进制,由 team/governance/pipeline/*
 #     按名直接调(vet.sh `have <bin>` 未装即降级),不绑角色、不进 gateway,故移出资源注册表。
 # ════════════════════════════════════════════════════════════════════════════
 # 研发部门 Phase-1 增量(rnd-team-buildout-phase1;2026-06-27)。

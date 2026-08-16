@@ -73,7 +73,7 @@ metadata:
 - **skill 质量**是独立一条线(不进 checkup):装上某 skill 是否真提升任务表现 → skill-creator eval / promptfoo(`ecosystem-glue-plan` ⑧;装时 人工评审)。
 
 ## 9. 维护 / 合并 / 下线
-照 `team/team-ops/methodology/STEWARDSHIP.md`:用量低/重叠/过时 → 合并或退役。
+照 `team/governance/methodology/STEWARDSHIP.md`:用量低/重叠/过时 → 合并或退役。
 - `team_checkup("usage")` —— 对 board 聚合派工量 + 0 派工角色(动态下线候选)。
 - **下线 = disable 或删**:软 disable = roster `tier: optional` / 解 binding；硬删 = 删 roster/resources 条目 → `team_apply` 后 Distribution ledger 只 prune 已认领文件。
 

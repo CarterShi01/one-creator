@@ -31,7 +31,7 @@ from team.model import Resource, Role
 # validate_roster checks schema, selector keys, resource existence, explicit hard
 # axes, card ↔ string same-source, acyclic routing and more — stricter than any
 # hand-written field allowlist.
-ROSTER_VALIDATOR = ValidatorSpec("roster", ("team/ops/validate.py",))
+ROSTER_VALIDATOR = ValidatorSpec("roster", ("team/team-ops/validate.py",))
 _WRITE_VALIDATORS = (ROSTER_VALIDATOR,)
 
 # After a successful write, refresh only the roster view.
@@ -40,7 +40,7 @@ _WRITE_VALIDATORS = (ROSTER_VALIDATOR,)
 # state (each profile's pending skills, the suggestion ledger). Regenerating it on
 # a machine that cannot reach those sources zeroes out `candidates` and
 # `pending_*`. It is refreshed on the host by the installer, not on this path.
-_ROSTER_VIEW = "team/ops/views/gen_roster.py"
+_ROSTER_VIEW = "team/views/gen_roster.py"
 
 
 def _refresh_view():

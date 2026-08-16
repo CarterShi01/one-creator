@@ -57,15 +57,8 @@ __pycache__/
 /team/.cc-allow-headless
 *.credentials.json.disabled
 
-# ADR 0015: generated Hermes-distribution staging (rebuilt by gen-profiles.py each install).
-# .gen/TEAM.md (the committed org-chart snapshot) is NOT ignored.
-/team/.gen/profiles/
-/team/.gen/agent-cards/
-/team/.gen/surfaces/
-/team/.gen/ruler/
-/team/.gen/portal.json
-# ADR 0055: 分发 bundle 制品(build_bundle.py 每次重建;tar.gz 不进 git)
-/team/.gen/bundles/
+# Team runtime portal view is rebuilt from Team declarations and Storage ledgers.
+/team/.gen/views/portal.json
 
 # Happy 自托管 relay 真实环境(含 master secret / DB 密码),勿提交;模板见 .env.happy.example
 /.env.happy

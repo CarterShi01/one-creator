@@ -33,7 +33,7 @@
 | `records-substrate-drift` | mechanism | records |  | brain-mcp/offline/housekeeping/records_sweep.py | 对漂移项目重跑 domains/project/projects_registry.py ensure <slug> <workdir>(声明=推导缓存) |
 | `records-sweep` | mechanism | records |  | brain-mcp/offline/housekeeping/records_sweep.py | fail 项目按 sweep 明细就地修记录;未装项目 install-context 补装 |
 | `ticnote-recorder` | hardware | recording |  | team/core/skills/ticnote-api.md | 购置/找回硬件;云端账号见 ticnote-api skill |
-| `usage-sweep` | mechanism | usage |  | team/team-ops/usage/sweep.py | crontab 加行:45 9 * * * docker exec oc-brain-mcp-orchestrator python3 /one-creator/team/team-ops/usage/sweep.py |
+| `usage-sweep` | mechanism | usage |  | team/governance/usage/sweep.py | crontab 加行:45 9 * * * docker exec oc-brain-mcp-orchestrator python3 /one-creator/team/governance/usage/sweep.py |
 
 ### L1 常驻栈
 

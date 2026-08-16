@@ -49,7 +49,7 @@ learn_deposit → reflect_run → skill_candidate → skill_promoted → skill_a
 - 事件仍是 metadata-only(`{name, kind, hand, outcome, ts}`);读端 `usage_counts()` 补按 `kind` 过滤,防学习事件混进资源 popularity。
 - **脑侧激活 adapter** = 补齐 ADR 0053 层③ 的 Hermes 格子:扫各 `profiles/<role>/skills/.usage.json`(**原生**用量边车,`skill_view`/`skill_manage` 自动 bump),delta 镜像成 `kind=skill, hand=hermes` 事件(样式同 `gateway_scrape.py`)。
 
-**② 学习周报**(`team/team-ops/learning_report.py`,周 cron,零前端):本周漏斗数(deposit 按 role/project、reflect 成败、新候选、promote 数)+ **复利榜**(已 promote skill 的激活数;零激活点名;北极星=30 天激活率)+ **代谢**(原生 curator 的 state/pinned 计数)+ **健康**(上次 reflect 成功时间、pending 最老条目年龄、备份 commit 年龄)。投递 = notebook(`reports/`)+ `lark_notify`(零 token)。
+**② 学习周报**(`team/governance/learning_report.py`,周 cron,零前端):本周漏斗数(deposit 按 role/project、reflect 成败、新候选、promote 数)+ **复利榜**(已 promote skill 的激活数;零激活点名;北极星=30 天激活率)+ **代谢**(原生 curator 的 state/pinned 计数)+ **健康**(上次 reflect 成功时间、pending 最老条目年龄、备份 commit 年龄)。投递 = notebook(`reports/`)+ `lark_notify`(零 token)。
 
 **③ 独立心跳**(宿主 crontab,~30 行零 LLM,**刻意在 Hermes/OC 调度体系之外**——看门狗不与被看的狗共用调度器):每日查三个年龄(备份 commit >1h / pending 最老 >8d / 账本最新 `reflect_run` >8d),超限 `lark_notify` 告警。
 

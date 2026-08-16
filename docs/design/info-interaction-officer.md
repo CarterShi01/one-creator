@@ -42,7 +42,7 @@ last_reconciled: "2026-08-12"
 `provider.hermes.home/profiles/<role>/`：
 1. `team/core/roster.yaml` 加条目(`name` + `labels` + `description` + `bind: [{mcp: oc-workflows}, {mcp: lark}, {mcp: notion}]`)。
 2. `team/core/roles/info-interaction-officer.md` = charter(物化成 `SOUL.md`)。
-3. `team/ops/validate.py` 校验 → `agent-profile/ops/compile.py` → Distribution Hermes package/apply。
+3. `team/team-ops/validate.py` 校验 → `agent-profile/ops/compile.py` → Distribution Hermes package/apply。
 
 ## 5. 上线 = 设为网关 active profile
 

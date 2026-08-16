@@ -21,9 +21,9 @@ def _load(name, path):
 
 def main():
     team = _load("oc_write_team_suggestions",
-                 REPO / "team/team-ops/write_team_suggestions.py")
+                 REPO / "team/governance/write_team_suggestions.py")
     project = _load("oc_write_project_suggestions",
-                    REPO / "team/team-ops/write_project_suggestions.py")
+                    REPO / "project/governance/write_project_suggestions.py")
     checks = []
 
     def check(name, condition, got=None):

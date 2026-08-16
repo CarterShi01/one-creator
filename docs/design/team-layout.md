@@ -23,8 +23,9 @@ team/
 ├── catalog_api.py    Resource catalog 门
 ├── resolver.py       selector / binding / Hand 解析
 ├── manager.py        Domain Manager 薄适配
-├── ops/              校验与确定性业务视图
-├── team-ops/         team-builder 治理工具箱
+├── team-ops/         机械校验与契约自测
+├── views/            roster / portal 读取视图
+├── governance/       team-builder 运营与治理工具箱
 ├── eval/             Team 交付物评测
 ├── reference/        外部参考，不进入发布物
 └── .gen/             可重建视图
@@ -50,8 +51,9 @@ Brain MCP 与 Agent Profile 平级：前者发布可调用的线协议，后者�
 | 目录 | 所有内容 | 不所有内容 |
 |---|---|---|
 | `core/` | Role、Skill、Resource、labels、selector、binding、hand | command、hook、System Profile、安装路径 |
-| `ops/` | schema/语义校验、派生视图 | target renderer、发布和 apply |
-| `team-ops/` | Team 搜索、评估、写入、维护与回流治理 | Agent Runtime 生命周期 |
+| `team-ops/` | schema/语义校验、契约与文档漂移自测 | 治理判断、target renderer、发布和 apply |
+| `views/` | roster / portal 派生读取模型 | 写入、治理与安装 |
+| `governance/` | Team 搜索、评估、路由观测、写入、维护与回流治理 | Agent Runtime 安装生命周期 |
 | `eval/` | Team 交付物质量门 | Distribution 原生安装 conformance |
 | `reference/` | 可追溯学习材料 | runtime package 内容 |
 
@@ -67,8 +69,8 @@ Brain MCP 与 Agent Profile 平级：前者发布可调用的线协议，后者�
 ## 4. 变更工作流
 
 ```bash
-python3 team/ops/validate.py
-bash team/team-ops/selftest_lifecycle.sh
+python3 team/team-ops/validate.py
+bash team/governance/tests/selftest_lifecycle.sh
 python3 agent-profile/ops/compile.py
 python3 distribution/package/build_release.py
 ```

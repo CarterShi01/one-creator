@@ -58,8 +58,8 @@ def ensure_brain_mcp():
 
 
 def ensure_usage():
-    if not _add(REPO, "team", "team-ops", "usage"):
-        raise RuntimeError("team/team-ops/usage 不存在")
+    if not _add(REPO, "team", "governance", "usage"):
+        raise RuntimeError("team/governance/usage 不存在")
 
 
 def ensure_infra_ops():

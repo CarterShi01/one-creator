@@ -3,7 +3,7 @@
     "max_reader": 1,
     "min_reader": 1
   },
-  "content_digest": "sha256:a10c8f99b45ea193a2bdae138a4931230d976a430f886edba33ff84caedaea99",
+  "content_digest": "sha256:41a1ecae7f81742c4cefe212d11cb2ade16e2cb1182de75f41b2a45da84b4533",
   "contents": [
     {
       "digest": "sha256:86790832ff864c46f6bae545c1517621b032b5d224188c4b1c02fb734d177d42",
@@ -55,11 +55,11 @@
       "size": 583
     },
     {
-      "digest": "sha256:a577ff5e55bb5069c29c2f5536455b4bde7d01dd533e36b119a571c4bace99c8",
+      "digest": "sha256:c4fa63b38b2ee7eaf0e9dd5e5afee1ff4223d3ea54ddfa3c6a152f843d71679a",
       "media_type": "text/markdown",
       "provenance": "legacy-system-skill",
       "ref": "content://agent-profile/skill/goal-governance",
-      "size": 1064
+      "size": 1058
     },
     {
       "digest": "sha256:f93084173af527c3aa519922a509607434af7a4b41c33bc5c8e5c3766301bf2a",
@@ -83,11 +83,11 @@
       "size": 6938
     },
     {
-      "digest": "sha256:a10c913f613ce1b1069fd2c29367ff10386c284980b38cfee93a1479e1a22cc7",
+      "digest": "sha256:d3617b0fd5808848921a9f72f874dc2046ca361ad9bb8720a267918c321fd8f2",
       "media_type": "text/markdown",
       "provenance": "legacy-system-skill",
       "ref": "content://agent-profile/skill/project-governance",
-      "size": 1209
+      "size": 1204
     },
     {
       "digest": "sha256:561c89653f75c6b48b0d4d6345acfa30a2cc4a1c46a75eab29ba5a2a96211a17",
@@ -111,18 +111,18 @@
       "size": 3445
     },
     {
-      "digest": "sha256:c899bd26328781aac89a63d1e5771a7e25fc0ebe1142fc61ed2842ad899ec519",
+      "digest": "sha256:045775a96b02269f435ed0512cc85e9be7ab78ce0269207aec37942357afd382",
       "media_type": "text/markdown",
       "provenance": "legacy-system-skill",
       "ref": "content://agent-profile/skill/system-architecture",
-      "size": 3503
+      "size": 3497
     },
     {
-      "digest": "sha256:98a0bf5b778f0932380174aa3c12d892a6e0b08d52acfa66bb85545e5f9017fb",
+      "digest": "sha256:84b3bd5a7151654859fb057c2a7c2d64ff1120757079444cfa492dab3b682701",
       "media_type": "text/markdown",
       "provenance": "legacy-system-skill",
       "ref": "content://agent-profile/skill/team-ops-lifecycle",
-      "size": 7357
+      "size": 7359
     },
     {
       "digest": "sha256:e29728fd6f0de39cbcb98b11b61654238c6e4f5c90ae0b78c5cb443ad6a84147",
@@ -314,11 +314,11 @@
       "size": 5084
     },
     {
-      "digest": "sha256:43ac5800018c1d06a5ed682a59d20b1239055ef2e30f5c74edb2e7dd7cb0dd27",
+      "digest": "sha256:d19c82bab50092691a27197ce734d062f7f26de038e9a6a978fb70543d6ec78e",
       "media_type": "text/markdown",
       "provenance": "team-business-role",
       "ref": "content://team/role/project-learner",
-      "size": 8731
+      "size": 8729
     },
     {
       "digest": "sha256:9d7fd01693e0aee265f870f196c76ed1b11f4368fdf32556851069be9a111079",
@@ -419,11 +419,11 @@
       "size": 4942
     },
     {
-      "digest": "sha256:4f1623f5ced730fff9a0eec04d1d36cf59e9e7b571b57ae770438c6581cfc92a",
+      "digest": "sha256:b8cbcb118e4a1dd36204a3010739701c8560cc34d8da4e2674d22989d39bd6e5",
       "media_type": "text/markdown",
       "provenance": "team-business-skill",
       "ref": "content://team/skill/learn-from-spec-kit",
-      "size": 4416
+      "size": 4380
     },
     {
       "digest": "sha256:9c6987264e7c0e9f562a41a4414e6c2a317cf956aeaaad4e6897e757564ef4c3",
@@ -461,18 +461,18 @@
       "size": 5297
     },
     {
-      "digest": "sha256:4374b04844831a94be5208fce9ea33c946ab74451588de681856d114b0d98287",
+      "digest": "sha256:b46330b5c6eea16a733e036cad8080a006e870649ccd824f69e7b70488ac7f84",
       "media_type": "text/markdown",
       "provenance": "team-business-skill",
       "ref": "content://team/skill/write-adr-from-decision",
-      "size": 4516
+      "size": 4512
     },
     {
-      "digest": "sha256:d8b9e8451c06a2f4214423479edef6279ead0ddb8669d4cb245d479d1b2eb767",
+      "digest": "sha256:3e460dab56ac2e01a1ea04ac808fcc99e08b50a83db8038b25ce5578705a3f19",
       "media_type": "text/markdown",
       "provenance": "team-business-skill",
       "ref": "content://team/skill/write-design-doc",
-      "size": 4884
+      "size": 4880
     },
     {
       "digest": "sha256:24985a8a85a4243fcc67b922d2e8d856bbfe5c6c98895a2300df2950171d81fd",
@@ -482,11 +482,11 @@
       "size": 2086
     },
     {
-      "digest": "sha256:393dabb3ef35377b7ad79384a2d858374c3a575fb36b70927772000061b7f87e",
+      "digest": "sha256:c3800105dc26bca677f88eb021f0f6f80ac4a54f5a4183c84f6fe6a250e11834",
       "media_type": "text/markdown",
       "provenance": "team-business-skill",
       "ref": "content://team/skill/write-prd",
-      "size": 4305
+      "size": 4301
     },
     {
       "digest": "sha256:b4d000117da62b0ca84208c58de725bf6f05f66164f5117b5801c40b1e0f82cd",
@@ -496,11 +496,11 @@
       "size": 1999
     },
     {
-      "digest": "sha256:04af8dfe06b8c1065185319e91dc22918d49bed162a6424569fb2daf2c729e7e",
+      "digest": "sha256:93c56407bb8467d267f9f8a8d72ca1774b36e8152baad0429aec07b81dc01cde",
       "media_type": "text/markdown",
       "provenance": "team-business-skill",
       "ref": "content://team/skill/write-spec",
-      "size": 2454
+      "size": 2455
     },
     {
       "digest": "sha256:289cc7401e14ae7d8b9e9ad64eae830c2cfbb8e9a29beb536e6ce417483f4018",
@@ -511,7 +511,7 @@
     }
   ],
   "inputs": {
-    "domain_surface": "sha256:0f26692b3f91a92fee15053e342f86bda874a5eadbbd507558c48fce0a7aa371"
+    "domain_surface": "sha256:aaabe1b805d78f03e2b8c3448e9b8d348c56c5cb675a99ec55b8188e3a2823cc"
   },
   "profiles": [
     {
@@ -4456,5 +4456,5 @@
     }
   ],
   "schema": "oc.agent-profile-catalog/1",
-  "source_revision": "sha256:b55267b019c32f967dfc1a18a275d624ba104860da0b33444edebe441017be05"
+  "source_revision": "sha256:8ab1393bcd2d0462bf28ede48b732876bb9df3c3ebfb22623ddfb92615c5a228"
 }

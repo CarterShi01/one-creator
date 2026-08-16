@@ -29,13 +29,13 @@ TEXT_GLOBS = (
     "distribution/**/*.sh",
     "team/core/**/*.md",
     "team/core/**/*.yaml",
-    "team/materialize/**/*.md",
-    "team/materialize/**/*.py",
-    "team/materialize/**/*.sh",
-    "team/materialize/**/*.yaml",
     "team/team-ops/**/*.md",
     "team/team-ops/**/*.py",
     "team/team-ops/**/*.sh",
+    "team/governance/**/*.md",
+    "team/governance/**/*.py",
+    "team/governance/**/*.sh",
+    "team/views/**/*.py",
     "cockpit/DEPLOY.md",
     "cockpit/contract/**/*.ts",
     "cockpit/gateway/**/*.md",
@@ -88,8 +88,6 @@ FORBIDDEN_CODE = re.compile(
 ALLOW = {
     Path("brain-mcp/_paths.py"),  # explicitly documents the pre-restructure hardcoded list
     Path("brain-mcp/tests/selftest_restructured_paths.py"),
-    Path("team/team-ops/mcp/server.py"),  # legacy fallback path for old checkouts
-    Path("team/team-ops/selftest_lifecycle.sh"),  # legacy fallback path for old checkouts
 }
 
 

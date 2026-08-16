@@ -221,14 +221,14 @@ components:
     area: usage
     category: mechanism
     domain: scheduling
-    declared_in: team/team-ops/usage/sweep.py
+    declared_in: team/governance/usage/sweep.py
     critical: false   # 采集断了修剪数据变陈,但不影响系统运行;doctor 报即可
     doctor: { check: "host-cron:sweep.py" }
     # ★ 2026-07-27:座舱快照的 usage 源已改成**读**这条 cron 落的盘。
     #   原来是每个快照请求直接调 sweep() —— 而 sweep 会推进 last-seen 游标,
     #   于是面板和这条 cron **抢同一份增量**,谁先跑谁消费掉(账本可能因为有人开面板而少记)。
     #   现在只有这条 cron 会推进游标;它断了 = 座舱的用量数字变陈(会带过期标注),不是变 0。
-    recovery: { how: "crontab 加行:45 9 * * * docker exec oc-brain-mcp-orchestrator python3 /one-creator/team/team-ops/usage/sweep.py", data: "探头 side-state + 采集结果落 Storage ledger.usage" }
+    recovery: { how: "crontab 加行:45 9 * * * docker exec oc-brain-mcp-orchestrator python3 /one-creator/team/governance/usage/sweep.py", data: "探头 side-state + 采集结果落 Storage ledger.usage" }
   - name: otel-ingest
     layer: compose
     area: usage

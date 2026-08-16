@@ -104,7 +104,7 @@ Team 只进入 business projector。两路在 `AgentProfileRelease` 合并，因
 验证入口：
 
 ```bash
-python3 team/ops/validate.py
-python3 team/ops/check_doc_drift.py
+python3 team/team-ops/validate.py
+python3 team/team-ops/check_doc_drift.py
 python3 agent-profile/ops/validate.py
 ```

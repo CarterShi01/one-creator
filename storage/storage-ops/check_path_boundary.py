@@ -52,7 +52,7 @@ PROVIDER_PATHS = {
     "external/notebook/notebook-fold-now.sh",
     "external/notebook/notion-import.py",
     "team/core/hands.yaml",
-    "team/team-ops/pipeline/apply/apply.sh",
+    "team/governance/pipeline/apply/apply.sh",
     "tools/verify_goal_layer.py",
 }
 STORAGE_INTEGRATION_PATHS = {

@@ -302,7 +302,7 @@ root 派给 team-builder,带 source_role + digest"。解耦后 `workflow.py` 与
   不重跑已绿的 T0/T1 当作进展 ·
   引用:[`docs/handoff/2026-07-27-goal-layer-acceptance/004-core-report.md`](handoff/2026-07-27-goal-layer-acceptance/004-core-report.md) ·
   [`docs/briefs/project-learner-spec-and-plan.md` §9.9](briefs/project-learner-spec-and-plan.md)
-- **阻塞根源:全仓没有 per-project token 成本源**。B5 实施时核实:`team/team-ops/usage/sweep.py` 的两个探头
+- **阻塞根源:全仓没有 per-project token 成本源**。B5 实施时核实:`team/governance/usage/sweep.py` 的两个探头
   (`hermes_usage_scrape` = skill 激活计数 · `gateway_scrape` = 网关 prometheus)与 `otel_ingest`
   (只折叠 skill 事件)**都不是 token、也都没有 project 维度**。
   所以 S4 的注意力份额现在只能跑 `cards-only` 基准(按卡动估算,已在输出里显式标明精度低),

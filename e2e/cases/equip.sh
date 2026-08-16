@@ -65,7 +65,7 @@ tc_EQ05() {
 
 CASE EQ06 equip brain1 "equip.py 为任务从本项目作用域(rres)推最小 skill/tool 子集(LLM 推荐)"
 tc_EQ06() {
-  local out; out="$( cd "$REPO_DIR" && python3 team/team-ops/recommend/equip.py one-creator - "整理笔记库,找孤儿和断链" 2>&1 )"
+  local out; out="$( cd "$REPO_DIR" && python3 team/governance/recommend/equip.py one-creator - "整理笔记库,找孤儿和断链" 2>&1 )"
   if printf '%s' "$out" | grep -qiE "notebook-gardening|skills=|推荐"; then case_pass "equip 推荐返回(scope 内子集)"
   else case_skip "equip 不可用(proxy?): $(printf '%s' "$out" | head -c 140)"; fi
 }
@@ -258,7 +258,7 @@ PY
 
 CASE EQ17 equip auto "equip --any 逃生舱:从全资源注册表 selector 选候选(绕 roster)+ 强制写理由"
 tc_EQ17() {
-  local out; out="$( cd "$REPO_DIR" && OC_BRAIN_LLM_BASE_URL=http://127.0.0.1:1 python3 team/team-ops/recommend/equip.py --any "kind == skill and division ~ engineering" "实现后端" 2>&1 )"
+  local out; out="$( cd "$REPO_DIR" && OC_BRAIN_LLM_BASE_URL=http://127.0.0.1:1 python3 team/governance/recommend/equip.py --any "kind == skill and division ~ engineering" "实现后端" 2>&1 )"
   # LLM 不可达会降级列候选;关键断言:逃生舱标识 + 候选含工程 skill
   if printf '%s' "$out" | grep -q "逃生舱" && printf '%s' "$out" | grep -qE "software-development|autonomous-ai-agents|候选"; then
     case_pass "equip --any 从全注册表选(逃生舱 + 工程 skill 候选)"
@@ -268,7 +268,7 @@ tc_EQ17() {
 CASE EQ18 equip auto "资源治理:checkup resource_health(孤儿/缺描述/重复/膨胀)随审计零-LLM 跑"
 tc_EQ18() {
   local G; G="$(mktemp -d)"
-  local out; out="$( cd "$REPO_DIR" && OC_TEAM_GEN_DIR="$G" python3 team/team-ops/checkup.py --no-run 2>&1 )"
+  local out; out="$( cd "$REPO_DIR" && OC_TEAM_GEN_DIR="$G" python3 team/governance/checkup.py --no-run 2>&1 )"
   rm -rf "$G"
   if printf '%s' "$out" | grep -q "资源治理" && printf '%s' "$out" | grep -qE "资源注册表健康|孤儿|缺 does"; then
     case_pass "checkup 资源治理跑出(底座对称:resource 与 role 同族治理)"

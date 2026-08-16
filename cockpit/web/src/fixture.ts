@@ -944,7 +944,7 @@ export const fixture = {
           name: "usage-sweep",
           domain: "调度·编排",
           layer: "host",
-          declared_in: "team/team-ops/usage/sweep.py",
+          declared_in: "team/governance/usage/sweep.py",
           presence: true,
           health: "ok",
           critical: false,

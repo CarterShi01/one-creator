@@ -63,7 +63,7 @@ Team Business Role。
 修改 Team 后按以下链路：
 
 ```bash
-python3 team/ops/validate.py
+python3 team/team-ops/validate.py
 python3 agent-profile/ops/compile.py
 python3 agent-profile/ops/validate.py
 python3 distribution/package/build_release.py

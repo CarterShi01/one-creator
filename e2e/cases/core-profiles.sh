@@ -5,7 +5,7 @@ PROBE="${OC_E2E_PROBE:-probe-20.csv}"
 
 CASE CP01 core-profiles brain1 "routing regression gate: native routing >= floor on $PROBE"
 tc_CP01() {
-  local out; out="$( cd "$REPO_DIR/team/team-ops/routing" && python3 gate.py "$PROBE" 2>&1 )"
+  local out; out="$( cd "$REPO_DIR/team/governance/routing" && python3 gate.py "$PROBE" 2>&1 )"
   local rc=$?
   if [ "$rc" = 0 ]; then case_pass "routing gate PASS ($(printf '%s' "$out" | tail -c 80 | tr '\n' ' '))"
   elif printf '%s' "$out" | grep -qi "proxy\|connect\|unreachable"; then case_skip "router proxy unreachable: $(printf '%s' "$out" | tail -c 100)"
@@ -14,7 +14,7 @@ tc_CP01() {
 
 CASE CP02 core-profiles brain1 "score_native classify yields accuracy + confusion on $PROBE"
 tc_CP02() {
-  local out; out="$( cd "$REPO_DIR/team/team-ops/routing" && python3 score_native.py "$PROBE" 2>&1 )"
+  local out; out="$( cd "$REPO_DIR/team/governance/routing" && python3 score_native.py "$PROBE" 2>&1 )"
   if printf '%s' "$out" | grep -qiE "准确率|accuracy|[0-9]+\.[0-9]+%|[0-9]+%"; then case_pass "score produced accuracy: $(printf '%s' "$out" | grep -oiE '[0-9.]+%' | head -1)"
   else case_skip "score_native unavailable: $(printf '%s' "$out" | tail -c 120)"; fi
 }

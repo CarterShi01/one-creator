@@ -68,7 +68,7 @@ tc_TM05() {
 CASE TM08 team-mgmt auto "checkup.py --no-run audits descriptions (team-health, zero-LLM)"
 tc_TM08() {
   local G; G="$(mktemp -d)"
-  local out; out="$( cd "$REPO_DIR" && OC_TEAM_GEN_DIR="$G" python3 team/team-ops/checkup.py --no-run 2>&1 )"
+  local out; out="$( cd "$REPO_DIR" && OC_TEAM_GEN_DIR="$G" python3 team/governance/checkup.py --no-run 2>&1 )"
   local rc=$?
   rm -rf "$G"
   if [ "$rc" = 0 ]; then case_pass "checkup audit ran (no-run/zero-LLM)"

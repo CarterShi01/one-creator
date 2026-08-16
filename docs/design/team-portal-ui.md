@@ -11,7 +11,7 @@ last_reconciled: "2026-08-08"
 # Team 资源管理总门户 UI
 
 > **取代** ~~docs/team-panel-design.md~~(旧设计,已随 ADR 0057 P3.2 出清)(role-centric org-chart 旧设计,v2 元模型前);旧 4 视图(Graph/Roster/Reuse/Calibrate)作为镜头之一并入本设计。
-> 状态:**已实现并部署(创始人 2026-07-04 确认):数据层(`gen-portal-view.py`→`team/.gen/portal.json`)+ webui 前端 8 镜头均已就绪可看**;本章保留设计论证与信息架构作现状真相。 缘起:v2 元模型(ADR 0034/0036/0037)后 team 的中心从"角色"变成"资源",且 team = 我所有 agent 工具的**资源管理器**(治理资源 + 分发到下游手)。webui 的 Team tab 要重做成一个**独立的资源管理总门户**,从不同视角看同一真相源。
+> 状态:**已实现并部署(创始人 2026-07-04 确认):数据层(`gen-portal-view.py`→`team/.gen/views/portal.json`)+ webui 前端 8 镜头均已就绪可看**;本章保留设计论证与信息架构作现状真相。 缘起:v2 元模型(ADR 0034/0036/0037)后 team 的中心从"角色"变成"资源",且 team = 我所有 agent 工具的**资源管理器**(治理资源 + 分发到下游手)。webui 的 Team tab 要重做成一个**独立的资源管理总门户**,从不同视角看同一真相源。
 > 调研:现有 UI(原 team-panel-design,已退役删除 + `gen-roster-view.py`)+ 业界资源门户范式(Backstage/Port/DataHub/AWS Resource Explorer/npm·crates + 矩阵/血缘可视化论文,2026-06 subagent 实证)。
 
 ## 1. 心智转向:role-centric → resource-centric(为什么从 0)
@@ -37,8 +37,8 @@ last_reconciled: "2026-08-08"
 真相源不在 webui(铁律)。前端**永不在 JS 复刻 v2 binding/selector 逻辑**(避免声明↔现实漂移,延续 `gen-roster-view` 原则)。新增一个 gen 步把全部视图所需数据一次性派生:
 
 ```
-roster.yaml + team/core/catalog.yaml ──(gen 期跑 Python,持 selector 引擎)──▶ team/.gen/portal.json
-                                  team/ops/views/gen_portal.py
+roster.yaml + team/core/catalog.yaml ──(gen 期跑 Python,持 selector 引擎)──▶ team/.gen/views/portal.json
+                                  team/views/gen_portal.py
                                   复用 team.resolver + checkup
 team_routes.py  GET /api/team/portal  ──▶ portal.json(整包)
                 GET /api/kanban/board ──▶ 实时态(已有)
@@ -144,7 +144,7 @@ golden set task→role → 混淆矩阵 + per-role precision/recall。off-diagon
 ## 7. 实现路径(glue-only,建在现有 webui fork)
 
 - **底座不变**:vendor/hermes-webui fork(无构建 vanilla JS + cytoscape+dagre + js-yaml 已 vendored)。Team tab 的 rail/panel/切换 plumbing **已存在**(team-panel-design.md §6),本设计是**数据模型 + 视图的演进**,非新框架。
-- **数据 plumbing**:`team/ops/views/gen_portal.py` 通过 Team 公共 resolver/checkup 生成 `portal.json`，
+- **数据 plumbing**:`team/views/gen_portal.py` 通过 Team 公共 resolver/checkup 生成 `portal.json`，
   team_routes 提供 `GET /api/team/portal`。**前端零绑定逻辑**，CI 检查 portal/roster 生成漂移。
 - **真相源单向**:门户只读;改 team 仍改 repo 的 roster/resources(bindings)。
 - **代码 + commit 全英文**(社区可回流,同 kanban-graph)。

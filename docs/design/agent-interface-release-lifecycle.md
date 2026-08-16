@@ -213,6 +213,6 @@ source-valid → compiled → cross-compatible → packaged
 - Distribution 构建：`distribution/package/build_release.py`
 - bundle 只读发布面：`brain-mcp/app/http/bundle_routes.py`
 - 当前漂移门：`.github/workflows/domain-validate.yml`、`.github/workflows/team-roster-validate.yml`
-- 当前局部发布入口：`tools/release-cockpit.sh`、`team/team-ops/pipeline/apply/apply.sh`
+- 当前局部发布入口：`tools/release-cockpit.sh`、`team/governance/pipeline/apply/apply.sh`
 
 这些锚点描述当前地面事实；第 6 节的 `oc-release` 是明确延期的优化方向，不得从本文推断它已经存在。

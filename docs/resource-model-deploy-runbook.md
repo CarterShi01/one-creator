@@ -74,8 +74,8 @@ E7 货架在没有 `tier:0` 资源时是空的。先在 `team/core/resources.yam
 | **Codex** | OTel-logs(`exec` 有 logs 无 metrics,issue #12913) | 从 Codex OTLP logs 的 tool-result 事件派生 → record;或先留缺口(`planned` 状态) | 后 |
 - **VERIFY**:CC 开 OTel 后用 skill → collector fold → `counts` 见该 skill。**ROLLBACK**:关 OTLP export / 停 collector。
 
-**CC adapter 具体件(已实现)**:`team/team-ops/usage/otel_ingest.py` —— 轻 OTLP/HTTP-JSON 接收器,fold CC 的 `claude_code.skill_activated`(属性 `skill.name`)+ `tool_result{tool_name=Skill}` → `oc_usage.record(kind=skill, hand=claude-code)`。**不数 MCP**(层①网关,免双计)。
-- **起接收器**(daemon,靠近 CC 手的网络位):`python3 team/team-ops/usage/otel_ingest.py --port 4318`(或塞进 hermes-agent 容器 / 一个 sidecar)。
+**CC adapter 具体件(已实现)**:`team/governance/usage/otel_ingest.py` —— 轻 OTLP/HTTP-JSON 接收器,fold CC 的 `claude_code.skill_activated`(属性 `skill.name`)+ `tool_result{tool_name=Skill}` → `oc_usage.record(kind=skill, hand=claude-code)`。**不数 MCP**(层①网关,免双计)。
+- **起接收器**(daemon,靠近 CC 手的网络位):`python3 team/governance/usage/otel_ingest.py --port 4318`(或塞进 hermes-agent 容器 / 一个 sidecar)。
 - **CC 侧开关**(OC 的 CC 手 env — 容器 `hermes-agent` 或 spawn CC 的 invoke 模板):
   ```bash
   CLAUDE_CODE_ENABLE_TELEMETRY=1  OTEL_LOGS_EXPORTER=otlp  OTEL_LOG_TOOL_DETAILS=1

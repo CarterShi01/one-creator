@@ -6,7 +6,8 @@ on:
       - "domain/**"
       - "*/manager.py"
       - "team/core/**"
-      - "team/ops/**"
+      - "team/views/**"
+      - "team/governance/**"
       - "team/team-ops/**"
       - "agent-profile/**"
       - "brain-mcp/kernel/**"
@@ -35,9 +36,10 @@ jobs:
           python3 domain/ops/check-surface-drift.py
       - name: Team business truth
         run: |
-          python3 team/ops/validate.py
-          python3 team/ops/check_doc_drift.py
-          bash team/team-ops/selftest_lifecycle.sh
+          python3 team/team-ops/validate.py
+          python3 team/team-ops/check_doc_drift.py
+          bash team/team-ops/selftest_contracts.sh
+          bash team/governance/tests/selftest_lifecycle.sh
       - name: Agent Profile and Brain client manifest
         run: |
           python3 agent-profile/ops/compile.py --check

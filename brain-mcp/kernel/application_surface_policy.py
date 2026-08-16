@@ -10,7 +10,7 @@ APPLICATION_MUTATIONS = {
         "domain": "team", "kind": "scoped-upsert", "publication": "public",
         "writes": ["team/core/roster.yaml", "team/core/catalog.yaml"],
         "approval": "explicit-human-confirmation",
-        "validators": ["python3 team/ops/validate.py"],
+        "validators": ["python3 team/team-ops/validate.py"],
         "implemented_by": "brain-mcp/app/declare_api.py",
     },
     "workitem_ledger": {

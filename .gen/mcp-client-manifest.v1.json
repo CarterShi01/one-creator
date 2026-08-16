@@ -509,7 +509,7 @@
       "server": "mcp-server://team/trivy"
     }
   ],
-  "content_digest": "sha256:9796f99d16ee7d243449313353c1edccc2946f050fd473767a64a666411b15f4",
+  "content_digest": "sha256:25045047d35dbae2b390b70f34d74f8ac585472557efabc182e2ec89573db129",
   "operations": [
     {
       "approval": "runtime-policy",
@@ -8702,7 +8702,7 @@
         ],
         "secret_refs": []
       },
-      "endpoint_template": "python3 /one-creator/team/team-ops/mcp/server.py",
+      "endpoint_template": "python3 /one-creator/team/governance/mcp/server.py",
       "protocol": "mcp",
       "ref": "mcp-server://team/team-ops",
       "transports": [
@@ -8724,7 +8724,7 @@
       ]
     }
   ],
-  "source_revision": "sha256:0f26692b3f91a92fee15053e342f86bda874a5eadbbd507558c48fce0a7aa371",
+  "source_revision": "sha256:aaabe1b805d78f03e2b8c3448e9b8d348c56c5cb675a99ec55b8188e3a2823cc",
   "surface": {
     "principal": "founder",
     "role": "worker"

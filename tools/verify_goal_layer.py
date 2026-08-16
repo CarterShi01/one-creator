@@ -200,7 +200,7 @@ def _subpy(body, timeout=120):
 
 T0_CHECKS = [
     ("T0-01", "ADR 校验", [PY, "docs/adr/scripts/validate-adr.py", "docs/adr"]),
-    ("T0-02", "roster 不变式", [PY, "team/ops/validate.py"]),
+    ("T0-02", "roster 不变式", [PY, "team/team-ops/validate.py"]),
     ("T0-03", "目标声明", [PY, "goal/goal-ops/validate_goals.py"]),
     ("T0-04", "项目声明", [PY, "project/project-ops/validate_projects.py"]),
     ("T0-05", "checkup 自检", [PY, "project/governance/checkup.py", "--selftest"]),

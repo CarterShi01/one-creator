@@ -1,6 +1,6 @@
 """brain-mcp - projection/adapters/usage: a read-only adapter over cost/usage data.
 
-Source of truth: what the merged usage probes (`team/team-ops/usage/sweep.py`) have written to disk,
+Source of truth: what the merged usage probes (`team/governance/usage/sweep.py`) have written to disk,
 not the probes themselves.
 
 ## This module no longer runs sweep; it reads what cron has already written
@@ -63,7 +63,7 @@ def read():
     results, at = S.read_state()
     if results is None:
         raise FileNotFoundError(
-            "用量采集结果不存在 —— 先跑一次 `python3 team/team-ops/usage/sweep.py`"
+            "用量采集结果不存在 —— 先跑一次 `python3 team/governance/usage/sweep.py`"
             "(它会落盘到 Storage ledger.usage)")
     age = time.time() - at
     return {"at": at, "results": results, "age_s": age, "stale": age > STALE_S}
