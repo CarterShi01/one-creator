@@ -40,6 +40,40 @@ last_reconciled: "2026-08-17"
 **panel 和 gateway 是两个独立进程，按受众分**，不是按技术分层分：
 panel 服务创始人的浏览器，gateway 服务任意机器上的[手](../glossary.md#hand)。
 
+### 一个项目是一个工作台
+
+[项目](../glossary.md#project)页是四个标签：概览、意图、记忆、工作项（`cockpit/web/src/components/project/ProjectWorkspace.tsx:37`）。
+活动标签住在 URL 里（同文件 `:76`），所以「某个项目的意图图」是一个可收藏、可转发的位置。
+
+概览承担一眼：身份、存量、关系，以及当前活动——工作项与该项目发出的消息。
+其余三个标签各是一处会待一会儿的地方，它们各自有真实深度，共用一根滚动条就等于
+每块都被压成自己的缩略图。
+
+**属于一个项目的是它的记忆与 [Work Unit](../glossary.md#work-unit)**，两者都是 project scope、归 Memory 权威、按项目寻址
+（`storage/core/layout.yaml:74`）。[Central Desk](../glossary.md#desk) 是 [principal](../glossary.md#principal) scope
+（同文件 `:172`），装的是未整理的与 common 的东西——**不属于任何项目的那些**。
+这条边界决定了项目页里没有文件标签：把 Desk 的某个子目录当成某项目的文件，
+等于断言一条存储模型里不存在的绑定，也等于依赖一个 Desk 权威从不强制的目录约定。
+
+导航上 Desk 自成一段，既不在真相域里（它从不承载异常，而域徽标只回答「有几条需要你」），
+也不在「已想明白的东西」那一段里（笔记与记忆是结论，存储是字节住的地方，
+在干活中途打开而不是干完之后查阅）。
+
+### 意图与记忆按同一条纪律出境
+
+[Project Intent](../glossary.md#project-intent) 图以**索引**进快照，节点正文按需单取，与笔记完全同构。
+出境白名单显式剔掉 `body`（`brain-mcp/kernel/boundary/egress.py:1142`），
+正文走自己的端点（`cockpit/panel/src/server.ts:1002`）；否则每刷一次快照就广播一遍全部节点全文。
+
+图的持久化在中心 Object DB（`brain-mcp/kernel/project_intent_rows.py:59`），
+与其余中心公民同处一库；投影侧逐项目过域自己的 scope 闸后才查图
+（`brain-mcp/app/adapters/project_intent.py:19`）。
+
+**读不到与确认为空是两个状态，全链路分开**：一个项目的图缺席意味着读不到（源不可达、
+存储未接、或越权），`nodes: []` 才是权威确认没有。把前者渲染成后者，
+与把未接线的看板显示成 0 张卡是同一类谎。记忆同理：一个项目的记忆是**一份**文档，
+权威用整个项目一个 ref 寻址，所以那一页直接渲染正文，不给一份文档配选择器。
+
 ## 网关只转发，不理解
 
 `cockpit/gateway/` 是唯一被允许经隧道触碰私域核心机的进程，它的纪律写在自己的说明里：

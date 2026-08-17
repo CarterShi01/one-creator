@@ -178,67 +178,6 @@ WorkItem 目标 · 业务状态 · root graph 摘要 · 异常/持球者 · 下�
 **两个入口共用同一组件**:运行页的列表 ↔ 看板切换;WorkItem 详情页经 `runtime.root_card_ref`
 下钻子图(该字段为 `null` 时 **fail-soft**,不报错、不空白页)。
 
-### 4.4 项目工作台(五标签)与中心存储
-
-**项目详情不是一页 section,是一个工作台。** 单页纵向堆叠在"项目卡 = 四个计数 + 两串链接"
-的年代成立;一旦每块都有真实深度(意图图、可读的记忆正文、工作项列表、文件树),它们
-共用一根滚动条就等于每块都被压成自己的缩略图。标签闭集与落点:
-
-| 标签 | 答什么 | 数据 |
-|---|---|---|
-| 概览 | 身份、存量、关系 | `ProjectCard` 声明字段 + `boards` 计数 |
-| 意图 | 这个项目想逼近什么、哪些前提还没裁决 | `project_intent` 索引 + 正文按需 |
-| 记忆 | 这个项目积累了什么 | `memory_refs` + `/api/memory/read` |
-| 工作项 | 名下有哪些可验收改变 | `workitems` 过滤,**行可点** → WorkItem 详情 |
-
-活动标签进 URL(`ptab`):"monge-ai 的意图图"是值得收藏与转发的位置。
-
-**Project Intent 此前在座舱里根本不存在**(ADR 0109)。它有协议、manager、Storage Catalog
-条目与整套 MCP 工具,而契约链上从头到尾没有一个字段——于是"这个项目要往哪走"恰好是项目页
-唯一看不到的东西。该缺口是结构性的,不是没画 UI。补法与 notebook 同构:
-**索引进快照、正文按需**(`egress.project_intent_snapshot` 显式剔掉 `body`)。
-
-⚠️ `CockpitSnapshot.intents` 是**公网侧待应用的声明写提案队列**,与 Project Intent 同名不同物,
-永不合并。
-
-**工作项那条是修断链**:旧"当前活动"把 WorkItem 渲染成纯文本行,而人接下来想做的一切
-(打开它、看板、看为什么阻塞)都在一次点击之外——项目页与任务页是展示同一批对象的两个
-不通世界。现在行落到任务频道打开的同一个详情视图:**只有一个 WorkItem 面,没有真的那个和
-装饰的那个**。
-
-**属于项目的是记忆,不是 Desk。** 这条边界值得写死,因为初版在项目页建过一个「文件」标签、
-锚定到 Desk 的 `projects/<slug>` —— 那是**模型层的错**不只是 UI 的错:
-
-- `desk.files` 的 scope 是 **principal**(`durable/desks/{principal}`),存放**未整理的**与
-  **common** 文件,即**不属于任何项目**的东西。这正是它的定位。
-- 项目自己的正文是 `project.memory`(tier3 项目长期)与 `work.unit`(tier1 单期 Context/产出),
-  scope 是 **project**,归 Memory authority,按项目寻址。
-- 那个标签因此凭空发明了一条 project↔Desk 绑定,并指向一个**没有任何代码强制**的 Desk 目录约定。
-
-故项目工作台**四个标签,没有文件页**;Desk 只作为独立的中心存储面存在。
-
-**Central Desk 从"已想明白的东西"那一段独立出来。** 那一段(`LoreKey`)的定义是笔记、记忆、
-先验——都是结论;中心存储不是结论,它是字节住的地方,在干活中途打开而不是干完之后查阅。
-归错段的后果是它读起来像笔记的附属品而不是存储面。故拆出 `StoreKey`,标签由「文件」改为
-「存储」——这一栏每一项点进去都是某种文件,用内容命名区分不了任何东西。
-
-它仍**不进真相域**(`DomainKey`),理由未变:域徽标只回答"有几条需要你",而存储从不承载异常。
-
-Desk 面板**不做分区导航**:`desk.files` 是 `arbitrary-files`,Authority 不强制任何目录约定,
-凭空造分区就是断言一个不存在的结构。面包屑 + 搜索 + 排序承担导航。
-**回收站没有可浏览版本**:Desk Authority 刻意把 trash 排除在目录投影外且不提供枚举能力,
-故只列本次会话中亲手回收的条目(id 来自真实发生过的操作),不伪造一个看起来完整的回收站。
-
-**记忆页按"一份文档"渲染,不是清单。** Memory Authority 的公开 ref 是
-`memory://project/<slug>`——**整个项目一个**(`memory/model.py:38` 的 `parse_memory_ref` 拒绝
-多段路径),markdown adapter 解析到单个 `memory.md`(`memory/adapters/markdown.py:22`)。
-给一份文档配一列选择器,是在暗示一个不存在的选择。
-
-> ⚠️ **已知漂移(先于本轮,未修)**:`storage/core/layout.yaml` 把 `project.memory` 声明成
-> `format: markdown-tree`,[`memory-plane.md`](memory-plane.md) §2 也描述按 note 寻址
-> (`memory://<project>/<note>`),而**实现是每项目单文件**。声明与实现不一致,应另开一卡裁决
-> 往哪边收敛。
-
 ### 4.2 四个页面与五个管理域
 
 | 人面 | 管理域投影 |
