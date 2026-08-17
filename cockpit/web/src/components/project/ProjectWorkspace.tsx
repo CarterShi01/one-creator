@@ -6,7 +6,8 @@ import { RefLink } from "../RefLink";
 import { IntentTab } from "./IntentTab";
 import { MemoryTab } from "./MemoryTab";
 import { WorkItemTab } from "./WorkItemTab";
-import type { CockpitSnapshot, ProjectCard, Ref } from "../../types";
+import type { CockpitSnapshot, MessageItem, ProjectCard, Ref } from "../../types";
+import type { WorkItemProjection } from "../../../../contract/work-item";
 
 /**
  * One project, as a workspace rather than a page of sections.
@@ -42,6 +43,17 @@ const TABS = [
 
 type TabKey = (typeof TABS)[number]["key"];
 
+const WORKITEM_STATE: Record<WorkItemProjection["execution_state"], string> = {
+  pending: "绑定中",
+  ready: "待启动",
+  running: "进行中",
+  blocked: "阻塞",
+  "awaiting-acceptance": "待整体验收",
+  completed: "已完成",
+  canceled: "已取消",
+  unknown: "未知",
+};
+
 const SUBSTRATE_LABEL: Record<string, string> = {
   t0: "t0 裸目录",
   t1: "t1 本地 git",
@@ -67,6 +79,11 @@ export function ProjectWorkspace({
   const area = snapshot.areas.find((item) => item.slug === project.area);
   const goals = snapshot.goals.filter((goal) => project.goals?.includes(goal.slug));
   const gap = project.attention?.note;
+  // messages this project raised, matched the same way the other object pages
+  // match theirs
+  const messages = snapshot.messages.filter(
+    (message) => message.origin?.kind === "project" && message.origin.slug === project.slug,
+  );
 
   // badge counts sit on the tab labels, so the reason to open a tab is visible
   // without opening it. `null` sources contribute nothing rather than a zero —
@@ -74,9 +91,10 @@ export function ProjectWorkspace({
   const unsettled = (project.project_intent?.nodes ?? []).filter(
     (node) => node.kind === "assumption" && (node.truth === "unknown" || node.truth === "refuted"),
   ).length;
-  const workitemCount = snapshot.workitems?.filter(
+  const activity = snapshot.workitems?.filter(
     (item) => item.project.href === `project://${project.slug}`,
-  ).length;
+  ) ?? [];
+  const workitemCount = snapshot.workitems == null ? undefined : activity.length;
 
   const badge: Partial<Record<TabKey, { count: number; tone?: boolean; title: string }>> = {
     intent: unsettled > 0
@@ -158,7 +176,15 @@ export function ProjectWorkspace({
 
       <div className="oc-object-body">
         {tab === "overview" && (
-          <OverviewTab project={project} area={area} goals={goals} onOpen={onOpen} />
+          <OverviewTab
+            project={project}
+            area={area}
+            goals={goals}
+            messages={messages}
+            activity={activity}
+            onOpen={onOpen}
+            onOpenWorkItem={onOpenWorkItem}
+          />
         )}
         {tab === "intent" && <IntentTab graph={project.project_intent} slug={project.slug} />}
         {tab === "memory" && <MemoryTab refs={project.memory_refs} slug={project.slug} />}
@@ -188,12 +214,18 @@ function OverviewTab({
   project,
   area,
   goals,
+  messages,
+  activity,
   onOpen,
+  onOpenWorkItem,
 }: {
   project: ProjectCard;
   area?: { slug: string; title: string };
   goals: { slug: string; title: string }[];
+  messages: MessageItem[];
+  activity: WorkItemProjection[];
   onOpen: (ref: ResourceObjectRef) => void;
+  onOpenWorkItem?: (id: string) => void;
 }) {
   const cardsKnown = project.running != null;
   return (
@@ -252,6 +284,42 @@ function OverviewTab({
         <Section title="资源目录">
           <div className="grid gap-1.5">
             {project.resource_refs.map((item: Ref) => <RefLink key={item.href} refItem={item} />)}
+          </div>
+        </Section>
+      )}
+
+      {/* What is happening right now, without a click.
+          The work-item tab holds the full list — roles, exceptions, a row you
+          can open. This is the glance: landing on a project and having to pick
+          a tab before learning anything is in motion would make the page worse
+          than the stacked version it replaced, and a contract test rightly
+          holds this page to showing its current activity. Summary and detail,
+          the same relation the board counts have with the board itself. */}
+      {(activity.length > 0 || messages.length > 0) && (
+        <Section title="当前活动">
+          <div className="grid gap-2">
+            {activity.map((item) => (
+              <button
+                key={item.id}
+                type="button"
+                className="oc-object-row w-full text-left"
+                onClick={() => onOpenWorkItem?.(item.id)}
+                disabled={!onOpenWorkItem}
+              >
+                <span style={{ color: "var(--ink)" }}>{item.title}</span>
+                <span>
+                  {WORKITEM_STATE[item.execution_state]}
+                  {" · "}
+                  {item.current_roles?.map((role) => role.label).join("、") || "Role 不可知"}
+                </span>
+              </button>
+            ))}
+            {messages.map((message) => (
+              <div key={message.id} className="oc-object-row">
+                <span style={{ color: "var(--warn)" }}>{message.summary}</span>
+                <span>消息</span>
+              </div>
+            ))}
           </div>
         </Section>
       )}
