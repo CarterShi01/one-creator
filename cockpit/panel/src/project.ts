@@ -732,6 +732,18 @@ function toProjectCard(
       state: (["running", "blocked", "ready", "dead"].includes(i.state) ? i.state : "ready") as ProjectInstance["state"],
       detail: i.detail,
     })),
+    // The intent graph index (ADR 0109).
+    //
+    // Three distinct upstream states collapse to exactly two rendered ones,
+    // and the collapse is deliberate: the whole source being unreachable and
+    // this one project's graph failing to read are both "can't know" (null),
+    // while an entry that is actually present is the only thing allowed to
+    // mean "confirmed". Never let a missing key become an empty graph — that
+    // would render an unbound store as "this project has no intent", the same
+    // lie as reporting an unwired board as zero cards.
+    project_intent: snap.project_intents == null
+      ? null
+      : snap.project_intents[rec.slug] ?? null,
     memory_ref: memoryRefs[0],
     memory_refs: memoryRefs.length > 0
       ? memoryRefs

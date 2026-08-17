@@ -1,0 +1,356 @@
+import { useCallback, useEffect, useMemo, useState } from "react";
+import { ArrowUpFromLine, File, Folder, FolderPlus, RefreshCw, Search, Trash2, Undo2, Upload } from "lucide-react";
+import {
+  ApiError, listDesk, mkdirDesk, moveDesk, readDesk, restoreDesk, statDesk,
+  trashDesk, writeDesk, type DeskEntry,
+} from "../../api";
+import type { DeskProjection } from "../../types";
+
+/**
+ * The Central Desk browser, shared by the standalone storage panel and each
+ * project's file tab.
+ *
+ * One component with a `rootPath` rather than two browsers: the project tab and
+ * the storage panel differ only in where they start, and writing the second
+ * copy is how the two would drift into disagreeing about path handling — the
+ * one part of this surface where a mistake escapes the principal's own space.
+ *
+ * `rootPath` is a hard floor, not a starting hint: navigation can never climb
+ * above it, so a project's file tab cannot wander into another project's tree.
+ *
+ * The previous version had none of the ordinary affordances of a file browser —
+ * no breadcrumb (only an "up" button), no search, no sorting despite mtime
+ * being in the snapshot all along, `window.prompt` for creating a directory,
+ * and a restore box demanding a hand-typed 32-character id.
+ */
+
+type SortKey = "name" | "size" | "mtime";
+
+/** A trash receipt from this session. The Desk authority deliberately keeps the
+ trash area out of directory listings and exposes no way to enumerate it, so a
+ browsable recycle bin cannot be built honestly. What can be built is this: the
+ ids come from operations that actually happened in front of you, which makes
+ the case that matters — undoing what you just deleted — one click instead of
+ an id you never had. */
+interface TrashReceipt {
+  trashId: string;
+  path: string;
+  at: number;
+}
+
+export function DeskBrowser({
+  rootPath = "",
+  desk,
+  dense,
+}: {
+  /** Hard navigation floor. "" is the principal's Desk root. */
+  rootPath?: string;
+  /** `null` = Desk Authority unreachable, which is not the same as empty. */
+  desk?: DeskProjection | null;
+  dense?: boolean;
+}) {
+  const [rel, setRel] = useState("");
+  const [entries, setEntries] = useState<DeskEntry[]>([]);
+  const [active, setActive] = useState<DeskEntry | null>(null);
+  const [content, setContent] = useState<string | null>(null);
+  const [query, setQuery] = useState("");
+  const [sort, setSort] = useState<SortKey>("name");
+  const [moveTarget, setMoveTarget] = useState("");
+  const [newDir, setNewDir] = useState<string | null>(null);
+  const [trashed, setTrashed] = useState<TrashReceipt[]>([]);
+  const [error, setError] = useState<string | null>(null);
+
+  /** Absolute Desk path for a path relative to the root. */
+  const absolute = useCallback(
+    (relative: string) => [rootPath, relative].filter(Boolean).join("/"),
+    [rootPath],
+  );
+
+  const refresh = useCallback(async (next = rel) => {
+    setError(null);
+    try {
+      const result = await listDesk(absolute(next));
+      if (!result.ok) throw new Error("Desk 拒绝列目录");
+      setRel(next);
+      setEntries(result.entries ?? []);
+      setActive(null);
+      setContent(null);
+    } catch (reason) {
+      setError(reason instanceof ApiError ? `${reason.status}:${reason.message}` : String(reason));
+    }
+  }, [rel, absolute]);
+
+  useEffect(() => {
+    if (desk === null) return;
+    void refresh("");
+    // re-anchoring on a new root must reset the cursor, not keep the old
+    // relative path pointing into a tree that no longer contains it
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [rootPath, desk]);
+
+  async function open(entry: DeskEntry) {
+    const next = [rel, String(entry.name ?? "")].filter(Boolean).join("/");
+    if (entry.kind === "directory") return refresh(next);
+    setActive(entry);
+    setContent(null);
+    setError(null);
+    try {
+      const result = await readDesk(absolute(next));
+      const file = result.file;
+      setContent(file?.encoding === "base64"
+        ? `[binary base64]\n${file.content ?? ""}`
+        : file?.content ?? "");
+      // the list projection carries no strong etag; mutations need one, so the
+      // selected entry is upgraded to the authoritative record after opening
+      const strong = await statDesk(absolute(next));
+      if (strong.entry) setActive(strong.entry);
+    } catch (reason) {
+      setError(reason instanceof ApiError ? `${reason.status}:${reason.message}` : String(reason));
+    }
+  }
+
+  async function mutate(run: () => Promise<unknown>) {
+    setError(null);
+    try {
+      await run();
+      await refresh(rel);
+    } catch (reason) {
+      setError(reason instanceof ApiError ? `${reason.status}:${reason.message}` : String(reason));
+    }
+  }
+
+  async function upload(file: globalThis.File) {
+    const encoded = await new Promise<string>((resolve, reject) => {
+      const reader = new FileReader();
+      reader.onerror = () => reject(reader.error ?? new Error("读取上传文件失败"));
+      reader.onload = () => {
+        const result = String(reader.result ?? "");
+        const comma = result.indexOf(",");
+        if (comma < 0) reject(new Error("上传文件编码失败"));
+        else resolve(result.slice(comma + 1));
+      };
+      reader.readAsDataURL(file);
+    });
+    await mutate(() => writeDesk(absolute([rel, file.name].filter(Boolean).join("/")), encoded, "base64"));
+  }
+
+  async function trash(entry: DeskEntry) {
+    const path = [rel, String(entry.name ?? "")].filter(Boolean).join("/");
+    setError(null);
+    try {
+      const result = await trashDesk(absolute(path), String(entry.etag)) as { trash_id?: string };
+      if (result?.trash_id) {
+        setTrashed((prior) => [{ trashId: result.trash_id!, path, at: Date.now() }, ...prior].slice(0, 10));
+      }
+      await refresh(rel);
+    } catch (reason) {
+      setError(reason instanceof ApiError ? `${reason.status}:${reason.message}` : String(reason));
+    }
+  }
+
+  const crumbs = useMemo(() => {
+    const parts = rel ? rel.split("/") : [];
+    return parts.map((name, index) => ({ name, path: parts.slice(0, index + 1).join("/") }));
+  }, [rel]);
+
+  const rows = useMemo(() => {
+    const needle = query.trim().toLowerCase();
+    const filtered = needle
+      ? entries.filter((entry) => String(entry.name ?? "").toLowerCase().includes(needle))
+      : entries;
+    // directories first — a mixed listing sorted purely by name makes a large
+    // tree unreadable
+    return [...filtered].sort((a, b) => {
+      const dir = Number(b.kind === "directory") - Number(a.kind === "directory");
+      if (dir !== 0) return dir;
+      if (sort === "size") return (b.size ?? 0) - (a.size ?? 0);
+      if (sort === "mtime") return (b.mtime_ns ?? 0) - (a.mtime_ns ?? 0);
+      return String(a.name ?? "").localeCompare(String(b.name ?? ""));
+    });
+  }, [entries, query, sort]);
+
+  if (desk === null) {
+    return <p className="oc-empty">Desk Authority 不可达，不等于目录为空。</p>;
+  }
+
+  const selectedPath = active ? [rel, String(active.name ?? "")].filter(Boolean).join("/") : "";
+
+  return (
+    <div className="grid gap-2.5">
+      <div className="flex flex-wrap items-center gap-x-1.5 gap-y-1 text-xs">
+        <button
+          type="button"
+          className="oc-chip mono"
+          onClick={() => void refresh("")}
+          title={`desk://${rootPath || "根"}`}
+        >
+          {rootPath ? rootPath.split("/").pop() : "Desk"}
+        </button>
+        {crumbs.map((crumb) => (
+          <span key={crumb.path} className="inline-flex items-center gap-1.5">
+            <span style={{ color: "var(--muted)" }}>/</span>
+            <button type="button" className="oc-chip mono" onClick={() => void refresh(crumb.path)}>
+              {crumb.name}
+            </button>
+          </span>
+        ))}
+      </div>
+
+      <div className="oc-lensbar">
+        <div className="flex flex-wrap gap-1.5">
+          {rel && (
+            <button
+              type="button"
+              className="oc-btn"
+              onClick={() => void refresh(rel.split("/").slice(0, -1).join("/"))}
+            >
+              <ArrowUpFromLine size={13} aria-hidden />上一级
+            </button>
+          )}
+          <button type="button" className="oc-btn" onClick={() => void refresh()}>
+            <RefreshCw size={13} aria-hidden />刷新
+          </button>
+          <button type="button" className="oc-btn" onClick={() => setNewDir("")}>
+            <FolderPlus size={13} aria-hidden />新建目录
+          </button>
+          <label className="oc-btn">
+            <Upload size={13} aria-hidden />上传
+            <input
+              className="sr-only"
+              type="file"
+              onChange={(event) => {
+                const file = event.target.files?.[0];
+                if (file) void upload(file);
+              }}
+            />
+          </label>
+          {(["name", "size", "mtime"] as SortKey[]).map((key) => (
+            <button
+              key={key}
+              type="button"
+              className="oc-lens"
+              aria-selected={sort === key}
+              onClick={() => setSort(key)}
+            >
+              {key === "name" ? "按名称" : key === "size" ? "按大小" : "按时间"}
+            </button>
+          ))}
+        </div>
+        <span className="inline-flex items-center gap-1.5">
+          <Search size={13} aria-hidden style={{ color: "var(--muted)" }} />
+          <input
+            className="oc-search"
+            value={query}
+            onChange={(event) => setQuery(event.target.value)}
+            placeholder="在本目录中搜索…"
+            aria-label="搜索文件"
+          />
+        </span>
+      </div>
+
+      {newDir !== null && (
+        <div className="flex flex-wrap gap-2">
+          <input
+            className="oc-input"
+            autoFocus
+            value={newDir}
+            onChange={(event) => setNewDir(event.target.value)}
+            onKeyDown={(event) => {
+              if (event.key === "Escape") setNewDir(null);
+              if (event.key === "Enter" && newDir.trim()) {
+                void mutate(() => mkdirDesk(absolute([rel, newDir.trim()].filter(Boolean).join("/"))));
+                setNewDir(null);
+              }
+            }}
+            placeholder="新目录名，回车创建，Esc 取消"
+            aria-label="新目录名"
+          />
+          <button type="button" className="oc-btn" onClick={() => setNewDir(null)}>取消</button>
+        </div>
+      )}
+
+      {error && <p className="m-0 text-xs" style={{ color: "var(--danger)" }}>{error}</p>}
+
+      <div className="oc-notebook" style={dense ? { minHeight: "18rem" } : undefined}>
+        <div className="oc-notebook-index">
+          {rows.length === 0 && (
+            <p className="oc-empty">
+              {query ? `本目录没有名字包含“${query}”的条目` : "这个目录是空的。"}
+            </p>
+          )}
+          {rows.map((entry) => (
+            <button
+              type="button"
+              key={entry.ref ?? entry.name}
+              className={entry.name === active?.name ? "oc-notebook-item is-active" : "oc-notebook-item"}
+              onClick={() => void open(entry)}
+            >
+              {entry.kind === "directory"
+                ? <Folder size={14} aria-hidden />
+                : <File size={14} aria-hidden />}
+              <span className="min-w-0 flex-1 truncate">{entry.name}</span>
+              <small>{entry.kind === "directory" ? "" : `${entry.size ?? 0} B`}</small>
+            </button>
+          ))}
+        </div>
+        <div className="oc-notebook-body">
+          {content !== null
+            ? <pre className="oc-notebook-text">{content}</pre>
+            : <p className="oc-empty">选择文件按需读取；目录不会递归扫描正文。</p>}
+        </div>
+      </div>
+
+      {active && active.kind === "file" && (
+        <div className="flex flex-wrap gap-2">
+          <input
+            className="oc-input"
+            value={moveTarget}
+            onChange={(event) => setMoveTarget(event.target.value)}
+            placeholder={rootPath ? `移动到（相对 ${rootPath}/）` : "移动到 Desk 路径"}
+            aria-label="移动目标路径"
+          />
+          <button
+            type="button"
+            className="oc-btn"
+            disabled={!moveTarget || !active.etag}
+            onClick={() => void mutate(() =>
+              moveDesk(absolute(selectedPath), absolute(moveTarget), String(active.etag)))}
+          >
+            移动 / 归档
+          </button>
+          <button
+            type="button"
+            className="oc-btn"
+            disabled={!active.etag}
+            onClick={() => void trash(active)}
+          >
+            <Trash2 size={13} aria-hidden />回收
+          </button>
+        </div>
+      )}
+
+      {trashed.length > 0 && (
+        <div className="grid gap-1.5">
+          <span className="oc-eyebrow" title="Desk 不提供枚举回收区的能力，所以这里只列本次会话中你亲手回收的条目">
+            本次会话回收的（可撤销）
+          </span>
+          {trashed.map((receipt) => (
+            <div key={receipt.trashId} className="oc-object-row">
+              <span className="mono min-w-0 flex-1 truncate">{receipt.path}</span>
+              <button
+                type="button"
+                className="oc-btn"
+                onClick={() => void mutate(async () => {
+                  await restoreDesk(receipt.trashId);
+                  setTrashed((prior) => prior.filter((item) => item.trashId !== receipt.trashId));
+                })}
+              >
+                <Undo2 size={13} aria-hidden />撤销
+              </button>
+            </div>
+          ))}
+        </div>
+      )}
+    </div>
+  );
+}

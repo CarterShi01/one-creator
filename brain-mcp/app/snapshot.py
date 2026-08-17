@@ -29,6 +29,7 @@ from adapters import kanban as A_kanban
 from adapters import memory as A_memory
 from adapters import desk as A_desk
 from adapters import notebook as A_notebook
+from adapters import project_intent as A_project_intent
 from adapters import projects as A_projects
 from adapters import records as A_records
 from adapters import runners as A_runners
@@ -267,6 +268,7 @@ def _build(board=None, since_event_id=0, generator="brain-projection", applied_i
     team_view, sources["team"] = probe(A_team.view)
     mem, sources["memory"] = probe(A_memory.index, principal=principal)
     desk, sources["desk"] = probe(A_desk.index, principal=principal)
+    pintents, sources["project_intents"] = probe(A_project_intent.index, principal=principal)
     storage_health, sources["storage"] = probe(A_storage_health.read)
     nb, sources["notebook"] = probe(A_notebook.index)
     resources, sources["resources"] = probe(A_resources.index)
@@ -319,6 +321,13 @@ def _build(board=None, since_event_id=0, generator="brain-projection", applied_i
                      for p in (projects or [])],
         "memory": mem,
         "desk": desk,
+
+        # 逐 project 的意图图**索引**(ADR 0109)。正文永不在此 —— 与 notebook 同一条纪律。
+        # ★ 键缺失 = 那个项目的图读不到(源不可达/未绑 $OC_PROJECT_INTENT_STORE/越权),
+        #   `nodes: []` = 权威确认这个项目一条意图都没有。**两者渲染必须不同**:
+        #   把"读不到"显示成"没有意图",与把未接线看板显示成 0 张卡是同一类谎。
+        # ⚠️ 与 `applied_intents` / 公网写提案队列同名不同物,永不合并。
+        "project_intents": pintents,
         "storage": storage_health,
         "learning": {"notebook": nb or [], "resources": resources or []},
         # Team 是对象域:完整源必须同时有浅层 roster 与资源门户。portal 缺失时源标红,
@@ -395,7 +404,8 @@ def selftest():
     expected = {"kanban", "blocked", "pending", "boards", "boards_detail", "runs",
                 "board_graphs", "workitems",
                 "records", "cron", "usage", "health", "infra", "projects", "areas", "goals",
-                "team", "memory", "desk", "storage", "notebook", "resources", "focus", "runners"}
+                "team", "memory", "desk", "storage", "notebook", "resources", "focus", "runners",
+                "project_intents"}
     # boards_detail 与 cron 是后加的源,当时漏了同步本断言(正是上面那条纪律要防的事)。
     # 补上时按纪律逐个想过降级语义,两者都取**缺席**:
     #   boards_detail 失败 → 顶层 `boards_detail` 缺席(:185 `is not None` 守着)
@@ -522,8 +532,13 @@ def selftest():
             "boards_detail": [{"board": "wi_a"}, {"board": "wi_b"}],
             "board_graphs": [{"board": "wi_a"}, {"board": "wi_b"}],
             "work_pipeline": {"board": "wi_b", "ready": [1]},
-            # 声明期的三块:**绝不许被裁**
+            # 声明期的几块:**绝不许被裁**
+            # project_intents 也在此列(ADR 0109 的图住 durable git、authority 是
+            # project-intent)。它的隔离在 adapters/project_intent.py 里由
+            # projects_for_member + _guard 完成 —— 在这里再裁一次就是第二份判据,
+            # 正是本函数 docstring 警告的那类不一致。
             "projects": [{"slug": "p"}], "goals": [{"slug": "g"}], "team": {"roster": [1]},
+            "project_intents": {"p": {"nodes": [], "edges": []}},
         }
         orig = globals()["_visibility"]
         globals()["_visibility"] = lambda who: (lambda slug: slug in allow)
@@ -542,8 +557,29 @@ def selftest():
         and [x["board"] for x in s["boards_detail"]] == ["wi_a"]
         and [x["board"] for x in s["board_graphs"]] == ["wi_a"])
     chk("看不见的单板摘要整块清空,不留半截计数", s["work_pipeline"]["ready"] == [])
-    chk("声明期的一律不裁(projects/goals/team)",
-        s["projects"] and s["goals"] and s["team"]["roster"])
+    chk("声明期的一律不裁(projects/goals/team/project_intents)",
+        s["projects"] and s["goals"] and s["team"]["roster"]
+        and s["project_intents"] == {"p": {"nodes": [], "edges": []}})
+
+    # ── Project Intent 出境纪律(ADR 0109 + 0062)────────────────────────────────
+    #
+    # `body` 是节点的正文。它进快照就等于每次刷新都广播全部节点全文 ——
+    # notebook 契约早已裁掉的同一种失败。这里用**行为断言**盯死,不靠读代码。
+    pi = W.project_intent_snapshot({
+        "project_ref": "project://demo", "fingerprint": "sha256:x",
+        "nodes": [{"ref": "project-intent://demo/I-001", "kind": "intent",
+                   "state": "accepted", "title": "标题",
+                   "body": "这段正文绝不许出境", "revision": 3,
+                   "secret_field": "也不许"}],
+        "edges": [{"source": "project-intent://demo/I-001", "relation": "refined_by",
+                   "target": "project-intent://demo/I-002", "extra": "不许"}],
+        "root_intents": ["project-intent://demo/I-001"], "errors": [],
+    })
+    chk("intent 节点正文不出境", all("body" not in n for n in pi["nodes"]))
+    chk("intent 节点只放行白名单字段",
+        set(pi["nodes"][0]) == {"ref", "kind", "state", "title", "revision"})
+    chk("intent 边只放行 source/relation/target",
+        set(pi["edges"][0]) == {"source", "relation", "target"})
 
     orig_vis = _visibility
     globals()["_visibility"] = lambda who: None

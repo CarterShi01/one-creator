@@ -1,26 +1,17 @@
-import { useState } from "react";
 import { BookOpen, FileText } from "lucide-react";
-import { ApiError, readMemory } from "../api";
+import { readMemory } from "../api";
+import { useResourceBody } from "../useResourceBody";
 import type { CockpitSnapshot } from "../types";
 
 export function MemoryDomain({ snapshot }: { snapshot: CockpitSnapshot }) {
-  const [active, setActive] = useState<string | null>(null);
-  const [body, setBody] = useState<string | null>(null);
-  const [error, setError] = useState<string | null>(null);
-  const [loading, setLoading] = useState(false);
+  // the open/loading/error machine is shared with the project workspace's own
+  // memory and intent tabs — three copies had begun to diverge in how they
+  // reported failure, which is how one surface ends up silently swallowing an
+  // error the others show
+  const { active, body, error, loading, open } = useResourceBody(readMemory);
   const rows = snapshot.memory
     ? [...snapshot.memory.global, ...snapshot.memory.projects]
     : [];
-
-  async function open(ref: string) {
-    setActive(ref); setBody(null); setError(null); setLoading(true);
-    try {
-      const result = await readMemory(ref);
-      setBody(result.content + (result.truncated ? "\n…(truncated)" : ""));
-    } catch (reason) {
-      setError(reason instanceof ApiError ? `${reason.status}:${reason.message}` : String(reason));
-    } finally { setLoading(false); }
-  }
 
   if (snapshot.memory === null) {
     return <section className="oc-page"><h1>Memory</h1><p className="oc-empty">Memory Authority 不可达，不等于没有记忆。</p></section>;

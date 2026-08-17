@@ -1139,6 +1139,40 @@ def desk_snapshot(raw):
             "entries": entries, "truncated": bool(source.get("truncated"))}
 
 
+def project_intent_snapshot(raw):
+    """Project Intent graph index (ADR 0109). Node bodies have no output slot.
+
+    `body` is the one field deliberately absent from the allowlist below: it
+    is the node's prose, and letting it through would broadcast every node's
+    full text on every snapshot refresh -- the exact failure the notebook
+    contract already rules out. Bodies travel one node at a time, on demand.
+
+    ⚠️ Not to be confused with the public-side write proposal queue that also
+    calls itself "intents". That one is a queue of pending declaration writes;
+    this is a Project's internal normative graph. Same word, unrelated objects.
+    """
+    source = raw or {}
+    nodes = []
+    for item in (source.get("nodes") or [])[:500]:
+        item = item or {}
+        nodes.append({key: item.get(key) for key in
+                      ("ref", "kind", "state", "title", "truth",
+                       "refinement_mode", "ordinal", "revision")
+                      if item.get(key) is not None})
+    edges = []
+    for edge in (source.get("edges") or [])[:2000]:
+        edge = edge or {}
+        edges.append({key: edge.get(key) for key in ("source", "relation", "target")
+                      if edge.get(key) is not None})
+    return {"project_ref": str(source.get("project_ref") or "")[:2048],
+            "fingerprint": str(source.get("fingerprint") or "")[:128],
+            "nodes": nodes,
+            "edges": edges,
+            "root_intents": [str(ref)[:2048]
+                             for ref in (source.get("root_intents") or [])[:200]],
+            "errors": [str(err)[:512] for err in (source.get("errors") or [])[:50]]}
+
+
 def storage_health(raw):
     """Receipt-only Storage health egress.
 

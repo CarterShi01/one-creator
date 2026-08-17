@@ -386,6 +386,9 @@ export function Shell({
               sharedProjects={false}
               onCreateProject={() => setCreateKind("project")}
               onTeamNote={(title) => setComposer({ target: "team", title })}
+              // the project workspace's work-item tab lands on the same detail
+              // view the tasks channel opens — one WorkItem surface, not two
+              onOpenWorkItem={openWorkItemById}
             />
           )}
           {active === "notebook" && <NotebookDomain snapshot={snapshot} />}

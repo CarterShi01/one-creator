@@ -65,7 +65,7 @@ import { ACTION_FLOWS, actionFlowById, actionFlowsFor } from "./actions/registry
 import { approvalArgs } from "./approval.js";
 import { acceptAgentStart } from "./agent.js";
 import { boundedText, deskMutationRequest, deskPath, deskReadRequest,
-  memoryReadRequest } from "./authority.js";
+  memoryReadRequest, projectIntentReadRequest } from "./authority.js";
 
 /**
  * 投影层 + bot 层冒烟测试 —— 不需要 bus、不需要私域、**不需要真 LLM key**,
@@ -172,6 +172,31 @@ check("语义 prompt:最多六卡且不超过 6000 字节",
   check("Desk list/read budgets are closed and text truncation is disclosed",
     'error' in deskReadRequest(new URL("http://x/api/desk/list?limit=1001"), "list")
     && boundedText("你好世界", 6).truncated);
+
+  // Project Intent node bodies (ADR 0109). The index is scoped in the snapshot
+  // adapter; this endpoint hands out prose by ref, so it carries its own check.
+  const okRef = "project-intent://public/I-0A1B2C3D4E5F";
+  check("Project Intent read accepts a well-formed scoped ref",
+    !('error' in projectIntentReadRequest(
+      new URL(`http://x/api/project-intent/read?ref=${okRef}`), partner)));
+  const foreign = projectIntentReadRequest(
+    new URL("http://x/api/project-intent/read?ref=project-intent://secret/I-0A1B2C3D4E5F"), partner);
+  check("Project Intent denies unauthorized projects as not_found",
+    'error' in foreign && foreign.error === "not_found"
+    && !('error' in projectIntentReadRequest(
+      new URL("http://x/api/project-intent/read?ref=project-intent://secret/I-0A1B2C3D4E5F"), founder)));
+  check("Project Intent rejects traversal, malformed node ids, and oversized budgets",
+    [
+      "project-intent://../secret/I-0A1B2C3D4E5F",
+      "project-intent://public/../../etc/passwd",
+      "project-intent://public/I-notxhex1234",
+      "project-intent://public/X-0A1B2C3D4E5F",
+      "project-intent://public/I-0A1B2C3D4E5",
+      "memory://project/public",
+    ].every((ref) => 'error' in projectIntentReadRequest(
+      new URL(`http://x/api/project-intent/read?ref=${encodeURIComponent(ref)}`), founder))
+    && 'error' in projectIntentReadRequest(
+      new URL(`http://x/api/project-intent/read?ref=${okRef}&byte_budget=999999`), founder));
 }
 // ── 座舱这一面的待人项与跨活板计数(2026-08-06)──────────────────────────────
 //

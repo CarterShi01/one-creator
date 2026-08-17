@@ -34,6 +34,38 @@ export function memoryReadRequest(
   return { ref, byteBudget: budget };
 }
 
+/**
+ * A Project Intent node read request (ADR 0109).
+ *
+ * The ref pattern mirrors the private side's own `_REF_RE` in
+ * `project-intent/model.py` — slug plus a `[ICADE]-` prefixed 12-hex node id.
+ * Loosening it here would let a traversal-shaped ref reach the tool call.
+ *
+ * ★ The project authorization check is the same one memory reads use, and it
+ * has to be here rather than only in the snapshot adapter: the adapter scopes
+ * which graphs get *indexed*, while this endpoint fetches a node **body** by
+ * ref. Without this check a non-founder who learned a ref could read the prose
+ * of any project's intent — the index scoping would be decorative.
+ */
+export function projectIntentReadRequest(
+  url: URL,
+  principal: PrincipalScope,
+): { ref: string; byteBudget: number } | { error: string } {
+  const ref = (url.searchParams.get("ref") ?? "").trim();
+  const budget = Number(url.searchParams.get("byte_budget") ?? "65536");
+  if (!Number.isInteger(budget) || budget < 1 || budget > MAX_MEMORY_BYTES) {
+    return { error: "invalid_byte_budget" };
+  }
+  const match = /^project-intent:\/\/([^/?#]+)\/([ICADE]-[A-F0-9]{12})$/.exec(ref);
+  if (!match || !SLUG.test(match[1])) return { error: "not_found" };
+  if (principal.kind !== "founder" && !(principal.projects ?? []).includes(match[1])) {
+    // "not_found" rather than "forbidden": an unauthorized project must not be
+    // distinguishable from a nonexistent one, same as the memory endpoint
+    return { error: "not_found" };
+  }
+  return { ref, byteBudget: budget };
+}
+
 export function deskPath(value: unknown, allowRoot = false): string | null {
   if (typeof value !== "string") return null;
   const path = value.trim();

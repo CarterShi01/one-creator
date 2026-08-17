@@ -34,7 +34,23 @@ export type GuideKey = "onboarding";
  * editor" rule intact. Writes go through the existing capture path (bot
  * and the action plane).
  */
-export type LoreKey = "notebook" | "memory" | "desk" | "storage";
+export type LoreKey = "notebook" | "memory" | "storage";
+
+/**
+ * Central Desk — the principal's file space under Storage custody.
+ *
+ * Split out of the lore keys rather than left among them. That group's own
+ * definition, stated above, is "what I've already figured out": a notebook, a
+ * memory, a prior. Central storage is not a conclusion, it is where bytes
+ * live — a place you put things and fetch things, used in the middle of work
+ * rather than consulted after it. Filing it under conclusions was the reason
+ * it read as a minor accessory to the notebook instead of a storage surface.
+ *
+ * It stays out of the domain keys for the unchanged reason given there: it
+ * never carries an exception, and a domain badge answers only "how many need
+ * you." Its own section is the only honest place left.
+ */
+export type StoreKey = "desk";
 
 /**
  * The left column's first section: the human-agent boundary. Two
@@ -64,7 +80,7 @@ export type FlowKey = "runs" | "cron";
 
 /** The left column's clickable navigation items, excluding map drill-down
  and detail sub-routes. */
-export type RailKey = EdgeKey | FlowKey | LoreKey;
+export type RailKey = EdgeKey | FlowKey | LoreKey | StoreKey;
 
 /** The active surface, listed separately since the mobile bottom bar and
  command palette need to reference it on its own. */

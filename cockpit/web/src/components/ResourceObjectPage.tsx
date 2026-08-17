@@ -13,11 +13,9 @@ import type {
   TeamRole,
 } from "../types";
 import type { WorkItemProjection } from "../../../contract/work-item";
-import {
-  PROJECT_CATEGORY_LABEL,
-  type ResourceObjectRef,
-} from "../resource-object";
+import { type ResourceObjectRef } from "../resource-object";
 import { RefLink } from "./RefLink";
+import { ProjectWorkspace } from "./project/ProjectWorkspace";
 
 export function ResourceObjectPage({
   snapshot,
@@ -25,12 +23,16 @@ export function ResourceObjectPage({
   onBack,
   onOpen,
   onTeamNote,
+  onOpenWorkItem,
 }: {
   snapshot: CockpitSnapshot;
   objectRef: ResourceObjectRef;
   onBack: () => void;
   onOpen: (ref: ResourceObjectRef) => void;
   onTeamNote?: (title: string) => void;
+  /** Lands on the same WorkItem detail view the tasks channel opens, so the
+   project page links into the real surface rather than restating it. */
+  onOpenWorkItem?: (id: string) => void;
 }) {
   if (objectRef.kind === "area") {
     const area = snapshot.areas.find((item) => item.slug === objectRef.id);
@@ -42,7 +44,9 @@ export function ResourceObjectPage({
   }
   if (objectRef.kind === "project") {
     const project = snapshot.projects.flatMap((group) => group.projects).find((item) => item.slug === objectRef.id);
-    return project ? <ProjectObject snapshot={snapshot} project={project} onBack={onBack} onOpen={onOpen} /> : <MissingObject objectRef={objectRef} onBack={onBack} />;
+    return project
+      ? <ProjectWorkspace snapshot={snapshot} project={project} onBack={onBack} onOpen={onOpen} onOpenWorkItem={onOpenWorkItem} />
+      : <MissingObject objectRef={objectRef} onBack={onBack} />;
   }
   if (objectRef.kind === "role") {
     const role = snapshot.team.portal?.roster.find((item) => item.name === objectRef.id);
@@ -163,86 +167,6 @@ function GoalObject({
         onOpen={onOpen}
       />
       <RelatedActivity snapshot={snapshot} projectSlugs={projects.map((project) => project.slug)} messages={messagesFor(snapshot, "goal", goal.slug)} />
-    </ObjectShell>
-  );
-}
-
-function ProjectObject({
-  snapshot,
-  project,
-  onBack,
-  onOpen,
-}: {
-  snapshot: CockpitSnapshot;
-  project: ProjectCard;
-  onBack: () => void;
-  onOpen: (ref: ResourceObjectRef) => void;
-}) {
-  const area = snapshot.areas.find((item) => item.slug === project.area);
-  const goals = snapshot.goals.filter((goal) => project.goals?.includes(goal.slug));
-  const cardsKnown = project.running != null;
-  return (
-    <ObjectShell
-      type="项目"
-      title={project.title}
-      id={project.slug}
-      summary={project.description}
-      summaryFallback="项目声明缺少 description，当前没有可用于派活的路由面"
-      tags={[
-        PROJECT_CATEGORY_LABEL[project.category] ?? project.category,
-        project.exposure === "public" ? "公开" : "私域",
-        project.substrate,
-      ]}
-      gap={project.attention?.note}
-      evidence={{ label: "项目声明", href: `repo://one-creator/project/core/${project.slug}.yaml` }}
-      onBack={onBack}
-    >
-      <ObjectSection title="基本信息">
-        <PropertyGrid>
-          <Property label="项目性质" value={PROJECT_CATEGORY_LABEL[project.category] ?? project.category} />
-          <Property label="归属职能" value={project.division ?? "未归属"} />
-          <Property label="可达性" value={project.substrate} />
-          <Property label="暴露面" value={project.exposure === "public" ? "公开" : "私域"} />
-          <Property label="看板" value={project.board ?? "未接线"} />
-        </PropertyGrid>
-      </ObjectSection>
-      <ObjectSection title="工作存量">
-        <MetricGrid>
-          <Metric label="运行" value={cardsKnown ? String(project.running) : "未知"} />
-          <Metric label="阻塞" value={cardsKnown ? String(project.blocked) : "未知"} tone={(project.blocked ?? 0) > 0} />
-          <Metric label="待办" value={cardsKnown ? String(project.ready) : "未知"} />
-          <Metric label="运行实例" value={String(project.instances?.length ?? 0)} />
-        </MetricGrid>
-        {project.instances && project.instances.length > 0 && (
-          <div className="mt-3 grid gap-1.5">
-            {project.instances.map((instance) => (
-              <div key={`${instance.kind}:${instance.name}`} className="oc-object-row">
-                <span className="mono">{instance.name}</span>
-                <span>{instance.kind} · {instance.state}</span>
-                {instance.detail && <span className="truncate" title={instance.detail}>{instance.detail}</span>}
-              </div>
-            ))}
-          </div>
-        )}
-      </ObjectSection>
-      <Relations
-        groups={[
-          { label: "战略归属", items: area ? [{ label: area.title, ref: { kind: "area", id: area.slug } }] : [] },
-          { label: "服务目标", items: goals.map((goal) => ({ label: goal.title, ref: { kind: "goal", id: goal.slug } })) },
-        ]}
-        onOpen={onOpen}
-      />
-      {project.memory_refs && project.memory_refs.length > 0 && (
-        <ObjectSection title="记忆目录">
-          <RefList refs={project.memory_refs} />
-        </ObjectSection>
-      )}
-      {project.resource_refs && project.resource_refs.length > 0 && (
-        <ObjectSection title="资源目录">
-          <RefList refs={project.resource_refs} />
-        </ObjectSection>
-      )}
-      <RelatedActivity snapshot={snapshot} projectSlugs={[project.slug]} messages={messagesFor(snapshot, "project", project.slug)} />
     </ObjectShell>
   );
 }
@@ -591,14 +515,6 @@ function ActivityRow({ title, meta, tone }: { title: string; meta: string; tone?
     <div className="oc-object-row">
       <span style={{ color: tone ? "var(--warn)" : "var(--ink)" }}>{title}</span>
       <span>{meta}</span>
-    </div>
-  );
-}
-
-function RefList({ refs }: { refs: Ref[] }) {
-  return (
-    <div className="grid gap-1.5">
-      {refs.map((ref) => <RefLink key={ref.href} refItem={ref} />)}
     </div>
   );
 }

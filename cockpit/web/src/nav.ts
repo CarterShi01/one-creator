@@ -9,10 +9,11 @@ import {
   type LoreKey,
   type NavKey,
   type RailKey,
+  type StoreKey,
 } from "../../contract/surface";
 
 export { NAV_KEYS };
-export type { ActKey, DomainKey, EdgeKey, FlowKey, GuideKey, LoreKey, NavKey, RailKey };
+export type { ActKey, DomainKey, EdgeKey, FlowKey, GuideKey, LoreKey, NavKey, RailKey, StoreKey };
 
 interface RailEntry<K extends string> {
   key: K;
@@ -106,8 +107,21 @@ export const GUIDES: { key: GuideKey; label: string; Icon: LucideIcon }[] = [
  * entry for why mixing them in would corrupt the badge's meaning.
  */
 export const LORE: { key: LoreKey; label: string; Icon: LucideIcon }[] = [
-  { key: "desk", label: "文件", Icon: FolderOpen },
   { key: "memory", label: "记忆", Icon: Library },
   { key: "notebook", label: "笔记", Icon: FileText },
   { key: "storage", label: "存储健康", Icon: Database },
+];
+
+/**
+ * Central storage, on its own.
+ *
+ * It used to sit in the section above, first in the list, labeled 文件. Two
+ * things were wrong with that. The label named the contents rather than the
+ * thing — every entry in this rail leads to files of some sort — and the
+ * section's stated meaning is "what I've already figured out", which storage
+ * is not: it is where bytes live, opened mid-task rather than consulted after
+ * one. See `LoreKey` and `StoreKey` in the surface contract for the full split.
+ */
+export const STORE: { key: StoreKey; label: string; Icon: LucideIcon }[] = [
+  { key: "desk", label: "存储", Icon: FolderOpen },
 ];

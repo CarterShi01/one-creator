@@ -3,7 +3,7 @@ import type { RecordProjection } from "./receipt.js";
 import type { WorkItemProjection } from "./work-item.js";
 import type { BoardProjection, CardGraph, CronJobProjection } from "./board.js";
 import type { BrainRunnerNode, DeskProjection, IndexEntry, MemoryProjection,
-  StorageHealthProjection } from "./snapshot.js";
+  ProjectIntentGraph, StorageHealthProjection } from "./snapshot.js";
 
 /**
  * Read-model 契约(脊柱)—— 逐字落自
@@ -14,6 +14,13 @@ import type { BrainRunnerNode, DeskProjection, IndexEntry, MemoryProjection,
  *
  * 前端只消费 `GET /api/cockpit` 返回的 CockpitSnapshot;不写任何真相源(§0 法则 2)。
  */
+
+/**
+ * Project Intent 的三个形状原生住在 `snapshot.ts`(它们是私域快照的形状)。
+ * 在此再导出一次,是因为前端的契约入口 `web/src/types.ts` 只 re-export
+ * 本文件 —— 让意图页不必绕过入口去直接 import 私域快照契约。
+ */
+export type { DeskProjection, ProjectIntentEdge, ProjectIntentGraph, ProjectIntentNode } from "./snapshot.js";
 
 export interface CockpitSnapshot {
   generated_at: string; // ISO;新鲜度"什么时候"
@@ -265,6 +272,18 @@ export interface ProjectCard {
   instances?: ProjectInstance[];
   /** 该项目服务哪些目标(多对多、**可空**,ADR 0073)。空 = 维护型项目,只挂领域。 */
   goals?: string[];
+  /**
+   * 该项目的**意图图索引**(ADR 0109)—— 这个项目想逼近什么、哪些边界不可破、
+   * 哪些判断还只是前提、哪些决定已经生效。metadata-only,不含节点正文。
+   *
+   * ★ `null` = **读不到**(源不可达 / 未绑 `$OC_PROJECT_INTENT_STORE` / 越权);
+   *   `{nodes: []}` = 权威确认这个项目一条意图都没有。**二者渲染必须不同** ——
+   *   与 `running` 的 null/0 同一条纪律。
+   *
+   * ⚠️ 与 `CockpitSnapshot.intents`(`IntentStatus`)**同名不同物**:那个是公网侧
+   *   待应用的**声明写提案队列**,这个是 Project 内部的规范图。永不合并。
+   */
+  project_intent?: ProjectIntentGraph | null;
   memory_ref?: Ref; // 项目 memory(team/memory 线)
   /** 项目 brain-side home 下的记忆/文档索引。metadata-only,不含正文。 */
   memory_refs?: Ref[];

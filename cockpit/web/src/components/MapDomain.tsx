@@ -16,6 +16,7 @@ export function MapDomain({
   onOpenObject,
   onBackObject,
   onTeamNote,
+  onOpenWorkItem,
   onCreateProject,
   sharedProjects = false,
 }: {
@@ -25,6 +26,7 @@ export function MapDomain({
   onOpenObject: (ref: ResourceObjectRef) => void;
   onBackObject: () => void;
   onTeamNote?: (title: string) => void;
+  onOpenWorkItem?: (id: string) => void;
   onCreateProject?: () => void;
   sharedProjects?: boolean;
 }) {
@@ -36,6 +38,7 @@ export function MapDomain({
         onOpen={onOpenObject}
         onBack={onBackObject}
         onTeamNote={onTeamNote}
+        onOpenWorkItem={onOpenWorkItem}
       />
     );
   }

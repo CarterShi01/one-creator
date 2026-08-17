@@ -374,6 +374,17 @@ export function readMemory(ref: string, byteBudget = 64 * 1024): Promise<MemoryB
   return call(`/api/memory/read?ref=${encodeURIComponent(ref)}&byte_budget=${byteBudget}`);
 }
 
+/**
+ * One Project Intent node's body, on demand (ADR 0109).
+ *
+ * The snapshot carries only the graph index — kind, state, title, edges. Prose
+ * is fetched a node at a time, exactly as memory and notebook bodies are, so a
+ * snapshot refresh never broadcasts every node's full text.
+ */
+export function readProjectIntentNode(ref: string, byteBudget = 64 * 1024): Promise<MemoryBody> {
+  return call(`/api/project-intent/read?ref=${encodeURIComponent(ref)}&byte_budget=${byteBudget}`);
+}
+
 export interface DeskEntry {
   ref?: string; path?: string; name?: string; kind?: "file" | "directory";
   size?: number; mtime_ns?: number; mime_type?: string | null; etag?: string | null;

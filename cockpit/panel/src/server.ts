@@ -24,7 +24,7 @@ import {
 } from "./principal.js";
 import { callTool, fetchSnapshot, readResource, tunnelEnabled, tunnelOptions, TunnelUnreachable } from "./tunnel.js";
 import { boundedText, deskMutationRequest, deskReadRequest, MAX_DESK_WRITE_BYTES,
-  memoryReadRequest } from "./authority.js";
+  memoryReadRequest, projectIntentReadRequest } from "./authority.js";
 import {
   acceptAgentStart,
   acceptApproval,
@@ -986,6 +986,32 @@ async function handle(req: IncomingMessage, res: ServerResponse): Promise<void> 
     try {
       const text = await readResource(checked.ref, tunnelAs(principal));
       return send(res, 200, { ref: checked.ref, ...boundedText(text, checked.byteBudget) });
+    } catch (error) {
+      if (error instanceof TunnelUnreachable) {
+        return send(res, 503, { error: "brain_unreachable", detail: error.detail });
+      }
+      return send(res, 404, { error: "not_found" });
+    }
+  }
+
+  // ── Project Intent node bodies, one at a time ──────────────────────────
+  //
+  // The snapshot carries only the graph index; prose lives here, fetched when
+  // a person actually opens a node. Structurally identical to memory reads,
+  // including the "not_found" answer for an unauthorized project.
+  if (path === "/api/project-intent/read") {
+    if (req.method !== "GET") return send(res, 405, { error: "method_not_allowed" });
+    const checked = projectIntentReadRequest(url, principal);
+    if ("error" in checked) {
+      return send(res, checked.error === "not_found" ? 404 : 400, { error: checked.error });
+    }
+    try {
+      const node = await callTool(
+        "project_intent_get", { node_ref: checked.ref }, tunnelAs(principal),
+      ) as { body?: string | null; ok?: boolean };
+      // a node with no body is a legitimate state (title-only), so an empty
+      // string is a real answer here, not a failure
+      return send(res, 200, { ref: checked.ref, ...boundedText(String(node?.body ?? ""), checked.byteBudget) });
     } catch (error) {
       if (error instanceof TunnelUnreachable) {
         return send(res, 503, { error: "brain_unreachable", detail: error.detail });

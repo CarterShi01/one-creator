@@ -1,6 +1,6 @@
 import { Activity, Inbox, LogOut, Map, ShieldAlert, type LucideIcon } from "lucide-react";
 import { ExceptionBadge } from "./ExceptionBadge";
-import { DOMAINS, EDGE, FLOW, GUIDES, LORE, ACT, type DomainKey, type NavKey } from "../nav";
+import { DOMAINS, EDGE, FLOW, GUIDES, LORE, STORE, ACT, type DomainKey, type NavKey } from "../nav";
 import type { DomainAttention } from "../attention";
 import type { CockpitSnapshot } from "../types";
 import type { ResourceObjectRef } from "../resource-object";
@@ -115,6 +115,18 @@ export function LeftRail({
       <hr className="oc-rail-sep" />
 
       <div className="oc-rail-stack">
+        {/* central storage leads this block: it is neither a conclusion nor a
+            path, it is where bytes live, and it gets opened in the middle of
+            work rather than consulted after it */}
+        {STORE.map((g) => (
+          <RailItem
+            key={g.key}
+            label={g.label}
+            Icon={g.Icon}
+            active={active === g.key}
+            onSelect={() => onSelect(g.key)}
+          />
+        ))}
         {/* notebook and onboarding share a section: both never carry an
             exception, so neither belongs in the truth domains. Notebook
             comes first — it's a prior that might be checked daily, while
