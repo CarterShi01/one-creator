@@ -250,28 +250,71 @@ def wire_project_intent_citizen(store=None, id_allocator=None, ordinal_allocator
         store=store, id_allocator=id_allocator, ordinal_allocator=ordinal_allocator)
 
 
-def _wire_project_intent_citizen(store=None, id_allocator=None, ordinal_allocator=None):
-    """Wire non-storage Project Intent ports; persistence remains deliberately absent.
+def _project_intent_allocators(rows):
+    """Production id and ordinal allocators for Project Intent.
 
-    Production calls this with no adapter, so the MCP surface exists and returns
-    ``project-intent-storage-unavailable`` instead of creating a temporary truth.
-    The future shared Backlog/Markdown/DB migration supplies all three optional
-    arguments together.
+    The id is derived, not random. `project_intent_create` is idempotent on
+    `request_id`, and idempotency only means anything if a retry lands on the
+    same identity — so the id is a UUID5 over
+    (project_ref, kind, created_by_ref, request_id), making a repeated request
+    resolve to the row it already created rather than a second node saying the
+    same thing. A random id would leave the caller unable to tell a retry from
+    a duplicate.
+
+    The ordinal continues from what is stored rather than an in-process
+    counter: a counter restarts at the beginning after a restart and collides
+    with every node already there. Steps of 1000 leave room to insert between
+    two siblings without renumbering them.
+    """
+    import importlib
+    import uuid
+
+    module = importlib.import_module("project-intent.manager")
+
+    def allocate(project_ref, kind, created_by_ref, request_id):
+        seed = "%s\0%s\0%s\0%s" % (project_ref, kind, created_by_ref,
+                                   request_id or uuid.uuid4())
+        digest = uuid.uuid5(uuid.NAMESPACE_URL, seed).hex[:12].upper()
+        return "%s-%s" % (module.KIND_PREFIX[kind], digest)
+
+    def ordinal(project_ref, kind):
+        return rows.max_ordinal(project_ref, kind) + 1000
+
+    return allocate, ordinal
+
+
+def _wire_project_intent_citizen(store=None, id_allocator=None, ordinal_allocator=None):
+    """Wire the Project Intent ports, persistence included.
+
+    Truth lives in the central Object DB alongside the other center-backed
+    citizens, through `project_intent_node`. The table already existed and was
+    never bound to anything, which is why every Project Intent call used to
+    fail with ``project-intent-storage-unavailable`` — the surface was
+    registered and had nowhere to write.
+
+    Callers may still inject all three (tests do); production supplies none and
+    gets the Object DB store with allocators derived from it.
     """
     import importlib
     import workitem_service
     from project.model import Project
+    from project_intent_rows import ProjectIntentRows
 
     module = importlib.import_module("project-intent.manager")
-    ports = {
-        "clock": workitem_service.utc_now,
-        "project_refs": lambda: {"project://%s" % slug for slug in Project.keys()},
-    }
-    if id_allocator is not None:
-        ports["id_allocator"] = id_allocator
-    if ordinal_allocator is not None:
-        ports["ordinal_allocator"] = ordinal_allocator
-    module.configure_ports(store=store, **ports)
+    if store is None:
+        store = ProjectIntentRows()
+    if id_allocator is None or ordinal_allocator is None:
+        derived_id, derived_ordinal = _project_intent_allocators(store)
+        id_allocator = id_allocator or derived_id
+        ordinal_allocator = ordinal_allocator or derived_ordinal
+
+    module.configure_ports(
+        store=store,
+        clock=workitem_service.utc_now,
+        project_refs=lambda: {"project://%s" % slug for slug in Project.keys()},
+        id_allocator=id_allocator,
+        ordinal_allocator=ordinal_allocator,
+    )
 
 
 def _retire_context(manifest):

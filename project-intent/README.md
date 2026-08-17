@@ -8,4 +8,10 @@ Project 内部的规范性意图图。业务 Goal 是它的上游，不是它的
 - `project-intent-ops/`：协议验证、Dream packet 工具与后续存储适配器接点。
 - `materialize/`：Hermes profile/cron 的派生配置，不保存 canonical graph。
 
-本阶段没有存储实现。未绑定 `$OC_PROJECT_INTENT_STORE` 时，Brain MCP 必须 fail closed。
+存储真相在中心 Object DB 的 `project_intent_node` 表，与 area/goal/focus/project/workitem
+同处一库；行存实现是 `brain-mcp/kernel/project_intent_rows.py`，在 brain-mcp 的 composition
+root(`wiring.py::_wire_project_intent_citizen`)绑定。**声明层不自带该实现**——本目录的依赖面
+仍是 stdlib + yaml + domain。
+
+未绑定 store 时 Brain MCP 仍必须 fail closed(返回 `project-intent-storage-unavailable`),
+不得静默落到临时文件或内存。这条在隔离测试里仍然成立并被断言。

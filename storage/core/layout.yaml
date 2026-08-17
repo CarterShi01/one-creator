@@ -78,13 +78,6 @@ stores:
     backend: {kind: filesystem, format: markdown-tree, versioning: git}
     custody: {role: authority, durability: authoritative, normal_read: true, secret_policy: scan}
     recovery: {strategy: git-push}
-  - id: project.intent
-    authority: project-intent
-    scope: project
-    path: durable/git/projects/{project}/intent
-    backend: {kind: filesystem, format: json-document, versioning: git}
-    custody: {role: authority, durability: authoritative, normal_read: true, secret_policy: scan}
-    recovery: {strategy: git-push}
   - id: project.docs
     authority: resources
     scope: project

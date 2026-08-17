@@ -61,14 +61,18 @@ def validate_protocol():
 def main():
     parser = argparse.ArgumentParser()
     parser.add_argument("--protocol-only", action="store_true",
-                        help="document the intentional no-storage validation mode")
+                        help="validate the protocol declaration only (the default)")
     parser.parse_args()
     errors = validate_protocol()
     if errors:
         for error in errors:
             print("✗", error)
         raise SystemExit(1)
-    print("✓ project-intent protocol aligned (storage adapter intentionally deferred)")
+    # Persistence lives in the central Object DB (`project_intent_node`), bound
+    # at brain-mcp's composition root. This validator stays protocol-only:
+    # the declaration is the thing it owns, and reaching into a database to
+    # check it would make a declaration-layer tool depend on a runtime.
+    print("✓ project-intent protocol aligned")
 
 
 if __name__ == "__main__":
