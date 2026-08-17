@@ -1,7 +1,7 @@
 # Team mechanical operations
 
 <!-- design-ref: team -->
-> 🧭 架构/现状见 [`docs/design/1-citizens/team.md`](../../docs/design/1-citizens/team.md)。**本文只讲怎么跑。**
+> 🧭 架构/现状见 [`docs/design/2-citizens/team.md`](../../docs/design/2-citizens/team.md)。**本文只讲怎么跑。**
 
 `team-ops/` is Team's deterministic contract boundary. It validates declarations,
 schema coverage, documentation drift, and orchestration blocks; it does not decide

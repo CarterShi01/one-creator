@@ -1,5 +1,5 @@
 """brain-mcp - learn_api: the LEARN vertical slice (L2 intent layer; see
-docs/design/3-surfaces/surfaces.md sec 9).
+docs/design/5-surfaces/cockpit.md sec 9).
 
 Closes the learning loop back into the brain (portable) whenever a mouth
 is attached to a hand, rather than locking it into local CC state.

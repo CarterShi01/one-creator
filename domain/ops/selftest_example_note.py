@@ -7,7 +7,7 @@ of declaration.
 A selftest rather than a code block in a design doc, because an example in a doc
 rots — change a base signature and the example never goes red. As a selftest it is
 both the example and the proof that it has not expired.
-`docs/design/1-citizens/citizens.md` references this file instead of copying it.
+`docs/design/2-citizens/citizens.md` references this file instead of copying it.
 
 One `Note` citizen plus four operations. None of the following is hand-written:
 

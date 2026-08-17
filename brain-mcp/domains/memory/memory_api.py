@@ -1,6 +1,6 @@
 """brain-mcp - domains/memory/memory_api: the MCP surface for the central Memory space.
 
-See [`docs/design/1-citizens/bodies.md`](../../../docs/design/1-citizens/bodies.md) for the design.
+See [`docs/design/2-citizens/memory.md`](../../../docs/design/2-citizens/memory.md) for the design.
 
 ## Why the write surface lives here too, instead of a separate usecase door
 

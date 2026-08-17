@@ -3,6 +3,7 @@ doc: design
 title: "Storage — 真相住在哪、由谁保管、坏了怎么恢复"
 status: current
 canon: storage
+owns: [storage]
 summary: "一份 29 条的地址簿把每一份真相的物理位置、介质、托管角色与恢复策略统一声明出来。Storage 只管字节住哪，不懂任何业务语义；哪些位在正常运行时根本不该被读，也在同一份声明里。"
 acceptance_questions:
   - "系统的数据一共分几类存法，各自用什么介质、怎么恢复？"
@@ -10,7 +11,7 @@ acceptance_questions:
   - "结构化数据和无界正文分别住哪，为什么不用同一种存法？"
   - "Storage 和业务公民的分工边界在哪，Storage 明确不管什么？"
   - "换一台机器、或数据丢了，靠什么恢复回来？"
-last_reconciled: "2026-08-16"
+last_reconciled: "2026-08-17"
 ---
 
 # Storage
@@ -105,9 +106,9 @@ last_reconciled: "2026-08-16"
 ## Storage 明确不管什么
 
 - **不懂业务语义**。它知道 `work.unit` 这个位在哪、怎么备份，不知道一个 [WorkItem](../glossary.md#workitem) 的
-  这一期里装的是什么、什么时候该写。业务归 [`../1-citizens/`](../1-citizens/)。
+  这一期里装的是什么、什么时候该写。业务归 [`../2-citizens/`](../2-citizens/)。
 - **不做上下文编译**。
-- **不决定谁能读**。授权在 [`../2-interfaces/`](../2-interfaces/)；Storage 只提供位置。
+- **不决定谁能读**。授权在 [`../3-control/`](../3-control/)；Storage 只提供位置。
 
 反过来也成立：**公民不许自己决定物理位置**。公民声明的 `truth.paths` 写的是逻辑位
 （如 `storage://project.memory`），实际路径由这份地址簿解析。

@@ -1,7 +1,7 @@
 """brain-mcp · Cockpit L2 session storage -- index plus each round's
 original question text, **never the answer text**.
 
-Authoritative design: `docs/design/3-surfaces/surfaces.md` §3 (the
+Authoritative design: `docs/design/5-surfaces/cockpit.md` §3 (the
 three-layer model), §5.4 (where sessions are stored), §7.3 (the three
 boundaries). Storage layer: migrated from a single `index.json` file
 (read/written as a whole) to `oc.db`'s `session` table (one row per
@@ -40,7 +40,7 @@ surface. Question text is unreviewed free-form input; only
 conclusions that pass through the promotion gate are allowed into
 long-term Memory. The `session` table currently isn't exported;
 off-machine backup is tracked as a Storage backup TODO (see
-`docs/design/5-storage/storage.md` §4 and `docs/TODO.md`).
+`docs/design/1-storage/storage.md` §4 and `docs/TODO.md`).
 
 ## What the storage migration didn't change
 

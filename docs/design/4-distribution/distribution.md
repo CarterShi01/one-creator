@@ -3,6 +3,7 @@ doc: design
 title: "分发 — 把同一份发布物装进形态各异的 agent 生态"
 status: current
 canon: distribution
+owns: [distribution]
 summary: "六段流水线把两份与目标无关的发布物装到 Claude Code、Codex、Hermes 上。目标能力被逐项声明为原生、模拟或不支持，安装是带回滚的文件事务，未知文件永不触碰。"
 acceptance_questions:
   - "OC 装到一个 agent 生态里，中间经过哪几步？"
@@ -10,7 +11,7 @@ acceptance_questions:
   - "安装失败或装到一半中断了会怎样，用户自己的配置会不会被弄坏？"
   - "分发层能不能读业务代码，为什么？"
   - "第三方件放在哪，按什么分类？"
-last_reconciled: "2026-08-16"
+last_reconciled: "2026-08-17"
 ---
 
 # 分发
@@ -90,7 +91,7 @@ AgentProfileRelease + McpClientManifest + EntrypointSpec     ← 上游三份发
 [Distribution](../glossary.md#distribution) **不读** [Team](../glossary.md#team)、公民或 [Brain MCP](../glossary.md#brain-mcp)
 的源码，也不部署任何内部服务，更不拥有 Runner 的源码。它只消费上游的发布物。
 
-反过来，上游也不许知道目标路径与插件形状（见 [`../2-interfaces/interfaces.md`](../2-interfaces/interfaces.md)）。
+反过来，上游也不许知道目标路径与插件形状（见 [`../3-control/brain-mcp.md`](../3-control/brain-mcp.md)）。
 **两边各自不知道对方，中间只有发布物**——这是加一个新目标只需要加一份目标声明的原因。
 
 ## 第三方件放哪

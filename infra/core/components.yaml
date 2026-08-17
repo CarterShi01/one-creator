@@ -397,7 +397,7 @@ components:
     critical: false
     doctor: { check: "backup-age:notebook:24" }
     recovery: { how: "按 Notebook Authority 的 Vault backup/restore runbook 恢复", data: "git 备份 ✓" }
-  # ── 中心 Memory 空间(storage-convergence M1 · docs/design/1-citizens/bodies.md)──
+  # ── 中心 Memory 空间(storage-convergence M1 · docs/design/2-citizens/memory.md)──
   # tier1 单期 Context + tier3 项目长期记忆合并成的一个中心化 markdown 空间。
   # 它是**介质**(storage-plane.md §1 规则 3:介质必进备份),纯文件,由 Storage 托管。
   - name: memory-space

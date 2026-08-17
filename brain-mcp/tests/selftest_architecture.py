@@ -1,5 +1,5 @@
 """brain-mcp - four structural invariants (see
-docs/design/2-interfaces/interfaces.md sec 8).
+docs/design/3-control/brain-mcp.md sec 8).
 
 KNOWN_VIOLATIONS must stay empty: the four structural invariants are a
 line of defense, not a ledger of accepted debt.

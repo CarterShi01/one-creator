@@ -1,7 +1,7 @@
 """brain-mcp · Cockpit L2 session API -- a founder-only session index
 surface.
 
-Authoritative design: `docs/design/3-surfaces/surfaces.md` §3 / §5.4 / §7.3. Its
+Authoritative design: `docs/design/5-surfaces/cockpit.md` §3 / §5.4 / §7.3. Its
 shape is copied directly from `records_api.py` in the same directory.
 
 ## Three boundaries, all enforced in code, not just documented

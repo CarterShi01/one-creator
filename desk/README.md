@@ -6,4 +6,4 @@ and content-free audit. Storage supplies filesystem containment and Catalog addr
 <!-- design-ref: storage -->
 
 Architecture and current-state boundaries are documented in
-[`docs/design/5-storage/storage.md`](../docs/design/5-storage/storage.md).
+[`docs/design/1-storage/storage.md`](../docs/design/1-storage/storage.md).

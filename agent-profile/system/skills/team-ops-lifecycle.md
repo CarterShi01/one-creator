@@ -29,13 +29,13 @@ metadata:
 
 ## 0. 铁律
 - **一切落 as-code**(`team/` 下),`git diff` 即变更记录;**绝不手塞项目 repo 的 `.claude`**(那是仓主自管的;OC 角色走 roster→投影)。
-- **能力分三层**(`docs/design/1-citizens/team.md`):**L2 profile=Agent 角色** / **L1 skill·mcp·plugin·cli=装备** / **L3 team=编排**。"加能力"先判是哪一层。
+- **能力分三层**(`docs/design/2-citizens/team.md`):**L2 profile=Agent 角色** / **L1 skill·mcp·plugin·cli=装备** / **L3 team=编排**。"加能力"先判是哪一层。
 - **你能直接做**:改 `team/` 真相源 + `team_apply`(提交+部署)。做完报告即可。
 - **第三方 = 不可信代码**:入库前过第 6 站 vet。
 
 ## 1. 澄清需求 + 加载情境
 - 听清:是"做某类活缺人"(→ L2 角色)还是"某角色缺个本事"(→ L1 装备)?内部已有还是全新?哪个项目用(全局 / 某 `project:<slug>`)?
-- **聊具体项目就先 `team_roster_read("squad", slug)`** 拿该项目启用了哪些角色/装备 —— 据**该项目实况**判断,别泛泛而谈。(project/hand 情境感知已落地:`team_hands()`/`team_project_context()`,现状见 `docs/design/1-citizens/team.md` §team-ops 现状。)
+- **聊具体项目就先 `team_roster_read("squad", slug)`** 拿该项目启用了哪些角色/装备 —— 据**该项目实况**判断,别泛泛而谈。(project/hand 情境感知已落地:`team_hands()`/`team_project_context()`,现状见 `docs/design/2-citizens/team.md` §team-ops 现状。)
 
 ## 2. 搜内部(先看自己有没有)
 `team_roster_read("roster")` 读全表(~28 角色)+ `team_roster_read("resources")` 读装备 → 你(Opus)整表判断队里有没有合适的。

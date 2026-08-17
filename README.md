@@ -48,7 +48,7 @@ OC 同时服务两个带宽有限的接收者：
 | Agent → 人 | `/result` 对齐验收与边界 | `/next` 压成当前可行动项 |
 
 `/learn` 负责把稳定结论回流，`/brain` 负责查询系统认知。命令面详见
-[`command-surface.md`](docs/design/3-surfaces/surfaces.md)。
+[`command-surface.md`](docs/design/5-surfaces/cockpit.md)。
 
 ## Storage Custody
 
@@ -77,7 +77,7 @@ desk://<principal>/<path>
 Hermes Agent/WebUI 只挂 `providers/hermes/home` 子树，不获得 OC Storage 全根。外部 Hand 通过 Brain MCP
 工具和 Context Resource 访问 Memory、Work Unit 与 Desk。
 
-完整设计见 [`storage-plane.md`](docs/design/5-storage/storage.md)，实现/命令见
+完整设计见 [`storage-plane.md`](docs/design/1-storage/storage.md)，实现/命令见
 [`storage/README.md`](storage/README.md)。
 
 ## Authority 与恢复
@@ -212,16 +212,16 @@ python3 docs/adr/scripts/gen-design-index.py --ops
 
 ## 关键 Canon
 
-- [系统模型](docs/design/2-interfaces/interfaces.md)
-- [Brain MCP 架构](docs/design/2-interfaces/interfaces.md)
-- [控制面](docs/design/2-interfaces/interfaces.md)
-- [执行模型](docs/design/1-citizens/workitem.md)
-- [WorkItem 与执行](docs/design/1-citizens/workitem.md)
-- [Storage Custody](docs/design/5-storage/storage.md)
-- [Hermes Provider Home](docs/design/5-storage/repos-and-homes.md)
-- [Memory 面](docs/design/1-citizens/bodies.md)
-- [租户边界](docs/design/2-interfaces/boundaries.md)
-- [仓与恢复拓扑](docs/design/5-storage/repos-and-homes.md)
+- [系统模型](docs/design/3-control/brain-mcp.md)
+- [Brain MCP 架构](docs/design/3-control/brain-mcp.md)
+- [控制面](docs/design/3-control/boundaries.md)
+- [执行模型](docs/design/2-citizens/workitem.md)
+- [WorkItem 与执行](docs/design/2-citizens/workitem.md)
+- [Storage Custody](docs/design/1-storage/storage.md)
+- [Hermes Provider Home](docs/design/1-storage/repos-and-homes.md)
+- [Memory 面](docs/design/2-citizens/memory.md)
+- [租户边界](docs/design/3-control/boundaries.md)
+- [仓与恢复拓扑](docs/design/1-storage/repos-and-homes.md)
 
 升级钉版本见 [`docs/upgrading.md`](docs/upgrading.md)，完整 runbook/reference 索引见
 [`docs/README.md`](docs/README.md)。

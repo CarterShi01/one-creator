@@ -2,9 +2,9 @@
 doc: design
 title: "边界闸 — 谁在调、能不能调、看得见谁的数据、什么能出境"
 status: current
-canon_ref: interfaces
+canon_ref: control
 summary: "七道横切闸各守一个问题，每道恰好一个实现。「一条规则一份实现」不是洁癖：同一条规则抄两遍，抄错的那次代价是跨租户泄漏。"
-last_reconciled: "2026-08-16"
+last_reconciled: "2026-08-17"
 ---
 
 # 边界闸
@@ -72,7 +72,7 @@ last_reconciled: "2026-08-16"
 
 **手这一轴不带权限**——换一只手不会让谁多看见或少看见任何东西。这是"手可替换"的前提。
 
-物理位置层面的分区见 [`../5-storage/storage.md`](../5-storage/storage.md)。
+物理位置层面的分区见 [`../1-storage/storage.md`](../1-storage/storage.md)。
 
 ## 每次写都要留下什么
 
@@ -80,7 +80,7 @@ last_reconciled: "2026-08-16"
 存储写入 → `audit`。
 
 [approval](../glossary.md#approval) 那一档由公民自己声明（见
-[`../1-citizens/citizens.md`](../1-citizens/citizens.md)），Brain 只负责**执行**这个声明——
+[`../2-citizens/citizens.md`](../2-citizens/citizens.md)），Brain 只负责**执行**这个声明——
 它不决定某个操作要不要人确认，那是公民的语义。
 
 写的契约本身在 `brain-mcp/kernel/mutation_contract.py:15`：一次写要说清楚它改了什么、

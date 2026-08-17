@@ -7,7 +7,7 @@ deciders: [founder, architect]
 tags: [cockpit, goal, attention, information-architecture, declaration-layer, focus, goodhart]
 decision: "在 ADR-0065 的四频道之上**新增第五个正交频道「目标」**,位于 消息 ↔ 项目 之间,并为它建一张与 team/project 同构的声明表 `goal/core/goals.yaml`(单文件,3-5 条)。四条裁决:①【目标 ≠ category,不合并】两者作者不同(`category` 是项目自己知道的类型分类、单值;`goal` 是只有创始人知道的注意力轴、**多对多**),强行合并会造出 ADR-0065 花力气斩掉的那种重叠标签。②【归属公理不破】目标声明住在 one-creator repo(= 某个项目的 git)里,与 `team/core/roster.yaml`、`project/core/<slug>.yaml` 并排;目标不是交付物、是**分配轴**,所以『一切皆项目』的归属公理照旧成立,五频道仍然全是投影。③【焦点顶条降为派生】`FocusFrame` 的 `mainline`/`weekly`/`notdoing` 不再独立填写,改为从目标层派生(mainline ← budget 最高的 active goal;weekly ← 该目标下本周有动静的项目;notdoing ← paused 目标 + 被降配额项目)—— 消掉一个第二真相源。④【`budget` / `status` 任何工具不可写】只有创始人在私域手改,`goal_upsert` 与任何 agent 都不得触碰,理由是 Goodhart:整个注意力模型的核心指标是『错配度 = |实际份额 − budget|』,**指标不能被被测者修改**,否则 agent 可以通过改配额让错配自动消失。"
 why: "第一性:CLAUDE.md 已把 OC 定义成一台上下文编译器,而编译器必须有一个**参照系**才能判断『这段上下文值不值得占带宽』。ADR-0065 建了四频道,但四个问句里没有一个回答『我为什么值得花时间在这上面』—— 于是所有注意力判断只能拿 `focus.week_top` 当尺子,那是一个**周变量、无配额、人工维护的软标**:它能说『本周想干这三件』,却说不出『我说要创业,可 80% 的 token 烧在基础设施上』。缺的不是一个 tab,是**注意力的分母**。把目标建成一张 as-code 声明表而不是几个前端标签,是因为目标有自己的慢变量真相(为什么要它 / 成功什么样 / 给多少配额 / 何时到期复盘),这些不属于任何单个项目 —— 塞进 project 的 label 会让目标的定义碎在 N 个文件里、无处 review,而 team/ 与 project/ 已经把『声明表 + schema + CI 闸 + 派生视图』这条编译器管线跑通了两遍,第三遍是**应用已验证的模式**,不是造新轮子(glue-only)。选单文件 `goals.yaml` 而非每目标一文件,是因为目标基数极小(3-5),照 `roster.yaml` 的形态比照 `project/core/<slug>.yaml` 的形态更省。焦点降为派生与 budget 不可写这两条不是附带的整洁癖:前者消掉的是**第二真相源**(ADR-0062/0065 反复守的那条线),后者堵的是**自我满足的指标**(治理型 agent 一旦能改自己被考核的分母,整个 ADR-0074 的诊断就退化成噪声)。"
-design_refs: ["project-goal-intent"]
+design_refs: ["goal"]
 supersedes: null
 superseded_by: null
 depends_on: ["0065", "0069"]

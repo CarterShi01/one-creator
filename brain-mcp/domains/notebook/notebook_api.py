@@ -1,7 +1,7 @@
 """brain-mcp · notebook_api — the notebook surface (capture, plus a read-only registration for
 the bot side; L2 intent layer).
 
-Design: `docs/design/3-surfaces/surfaces.md` sections 4.1 / 4.4 / 8.2.
+Design: `docs/design/5-surfaces/cockpit.md` sections 4.1 / 4.4 / 8.2.
 
 ## Why the write surface is its own module instead of living in recall_api
 

@@ -309,6 +309,6 @@ def export_cache(project, principal, *, unit=None, base=None):
             "- 真相在中心 Memory 空间;这里随时可删、不备份、不进 git。\n"
             "- 改动要生效,**必须经 `memory_doc_write` 回中心** —— 直接改这里不会有任何效果。\n"
             "- 换机零迁移:重新下发即可。\n\n"
-            "见 `docs/design/1-citizens/bodies.md` §6。\n")
+            "见 `docs/design/2-citizens/memory.md` §6。\n")
     return {"project_ref": "project://%s" % project, "root": target_root,
             "files": len(written), "units": wanted}

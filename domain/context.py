@@ -3,7 +3,7 @@
 Persistent configuration stores instance differences only. Runtime handles stay
 in ``ContextEnvironment`` and compiled packs stay derived.
 
-See docs/design/2-interfaces/context.md.
+See docs/design/3-control/context.md.
 """
 
 from __future__ import annotations

@@ -1,7 +1,7 @@
 {
   "counts": {
     "axis": 6,
-    "canon": 45,
+    "canon": 8,
     "citizen": 10,
     "concept": 24,
     "meta-role": 7,
@@ -208,147 +208,117 @@
       "why": "axes.yaml: card_domain_axis[cockpit]"
     },
     {
-      "from": "canon.brain-mcp-architecture",
-      "rel": "canon_of",
-      "to": "axis.control",
-      "why": "axes.yaml: axes[].canon"
-    },
-    {
-      "from": "canon.concept-hierarchy",
-      "rel": "canon_of",
-      "to": "concept.goal.area",
-      "why": "语义卡 source_refs 指向该设计章"
-    },
-    {
-      "from": "canon.concept-hierarchy",
-      "rel": "canon_of",
-      "to": "concept.goal.goal",
-      "why": "语义卡 source_refs 指向该设计章"
-    },
-    {
-      "from": "canon.context-layers",
-      "rel": "canon_of",
-      "to": "axis.context",
-      "why": "axes.yaml: axes[].canon"
-    },
-    {
-      "from": "canon.disclosure-plane",
-      "rel": "canon_of",
-      "to": "axis.command",
-      "why": "axes.yaml: axes[].canon"
-    },
-    {
-      "from": "canon.domain-resource-protocol",
-      "rel": "canon_of",
-      "to": "concept.task.record",
-      "why": "语义卡 source_refs 指向该设计章"
-    },
-    {
-      "from": "canon.project-intent",
-      "rel": "canon_of",
-      "to": "citizen.project-intent",
-      "why": "canon 名与公民同名"
-    },
-    {
-      "from": "canon.semantic-handbook",
-      "rel": "canon_of",
-      "to": "concept.system.cockpit",
-      "why": "语义卡 source_refs 指向该设计章"
-    },
-    {
-      "from": "canon.semantic-handbook",
-      "rel": "canon_of",
-      "to": "concept.system.semantic-catalog",
-      "why": "语义卡 source_refs 指向该设计章"
-    },
-    {
-      "from": "canon.storage-plane",
-      "rel": "canon_of",
-      "to": "axis.storage",
-      "why": "axes.yaml: axes[].canon"
-    },
-    {
-      "from": "canon.system-axes",
+      "from": "canon.citizens",
       "rel": "canon_of",
       "to": "axis.declaration",
       "why": "axes.yaml: axes[].canon"
     },
     {
-      "from": "canon.system-axes",
+      "from": "canon.citizens",
+      "rel": "canon_of",
+      "to": "concept.goal.area",
+      "why": "语义卡 source_refs 指向该设计章"
+    },
+    {
+      "from": "canon.citizens",
+      "rel": "canon_of",
+      "to": "concept.goal.goal",
+      "why": "语义卡 source_refs 指向该设计章"
+    },
+    {
+      "from": "canon.citizens",
+      "rel": "canon_of",
+      "to": "concept.task.record",
+      "why": "语义卡 source_refs 指向该设计章"
+    },
+    {
+      "from": "canon.control",
+      "rel": "canon_of",
+      "to": "axis.control",
+      "why": "axes.yaml: axes[].canon"
+    },
+    {
+      "from": "canon.control",
       "rel": "canon_of",
       "to": "concept.system.brain-mcp",
       "why": "语义卡 source_refs 指向该设计章"
     },
     {
-      "from": "canon.system-axes",
+      "from": "canon.control",
       "rel": "canon_of",
       "to": "concept.system.one-creator",
       "why": "语义卡 source_refs 指向该设计章"
     },
     {
-      "from": "canon.system-axes",
+      "from": "canon.control",
       "rel": "canon_of",
       "to": "concept.team.agent",
       "why": "语义卡 source_refs 指向该设计章"
     },
     {
-      "from": "canon.system-axes",
+      "from": "canon.control",
       "rel": "canon_of",
       "to": "concept.team.engine",
       "why": "语义卡 source_refs 指向该设计章"
     },
     {
-      "from": "canon.system-axes",
+      "from": "canon.control",
       "rel": "canon_of",
       "to": "concept.team.profile",
       "why": "语义卡 source_refs 指向该设计章"
     },
     {
-      "from": "canon.system-topology",
+      "from": "canon.infra",
+      "rel": "canon_of",
+      "to": "citizen.infra",
+      "why": "canon 名与公民同名"
+    },
+    {
+      "from": "canon.infra",
       "rel": "canon_of",
       "to": "concept.infra.infra",
       "why": "语义卡 source_refs 指向该设计章"
     },
     {
-      "from": "canon.team-abstraction",
+      "from": "canon.selfcheck",
       "rel": "canon_of",
       "to": "axis.governance",
       "why": "axes.yaml: axes[].canon"
     },
     {
-      "from": "canon.team-abstraction",
+      "from": "canon.storage",
       "rel": "canon_of",
-      "to": "concept.team.agent",
+      "to": "axis.storage",
+      "why": "axes.yaml: axes[].canon"
+    },
+    {
+      "from": "canon.surfaces",
+      "rel": "canon_of",
+      "to": "axis.command",
+      "why": "axes.yaml: axes[].canon"
+    },
+    {
+      "from": "canon.surfaces",
+      "rel": "canon_of",
+      "to": "concept.cockpit.snapshot",
       "why": "语义卡 source_refs 指向该设计章"
     },
     {
-      "from": "canon.team-abstraction",
+      "from": "canon.surfaces",
       "rel": "canon_of",
-      "to": "concept.team.team",
+      "to": "concept.system.cockpit",
       "why": "语义卡 source_refs 指向该设计章"
     },
     {
-      "from": "canon.workitem-execution",
+      "from": "canon.surfaces",
       "rel": "canon_of",
-      "to": "concept.memory.artifact",
+      "to": "concept.system.semantic-catalog",
       "why": "语义卡 source_refs 指向该设计章"
     },
     {
-      "from": "canon.workitem-execution",
+      "from": "canon.surfaces",
       "rel": "canon_of",
-      "to": "concept.task.card",
-      "why": "语义卡 source_refs 指向该设计章"
-    },
-    {
-      "from": "canon.workitem-execution",
-      "rel": "canon_of",
-      "to": "concept.task.task",
-      "why": "语义卡 source_refs 指向该设计章"
-    },
-    {
-      "from": "canon.workitem-execution",
-      "rel": "canon_of",
-      "to": "concept.task.work-item",
+      "to": "surface.system.cockpit",
       "why": "语义卡 source_refs 指向该设计章"
     },
     {
@@ -687,7 +657,7 @@
       "id": "axis.command",
       "kind": "axis",
       "meta": {
-        "canon": "disclosure-plane",
+        "canon": "surfaces",
         "name_en": "Command",
         "note": "常驻只给路标、下钻按需;常驻成本 = O(域数) 不是 O(能力数)。",
         "ordinal": 4
@@ -699,7 +669,7 @@
       "id": "axis.context",
       "kind": "axis",
       "meta": {
-        "canon": "context-layers",
+        "canon": "control",
         "name_en": "Context",
         "note": "Context 不是独立 authority。Goal/Project/WorkItem 等宿主编译有界 ContextPack，正文仍由 Project/WorkItem/Memory/Desk/Notebook 等 owner Resource 按稳定 ref 提供。",
         "ordinal": 2
@@ -711,7 +681,7 @@
       "id": "axis.control",
       "kind": "axis",
       "meta": {
-        "canon": "brain-mcp-architecture",
+        "canon": "control",
         "name_en": "Control",
         "note": "动作四类:CRUD · 状态机 · append · 正文写。domain-resource-protocol §2.2 原话 「操作统一为 Mutation Contract,不统一为 CRUD」。",
         "ordinal": 3
@@ -723,7 +693,7 @@
       "id": "axis.declaration",
       "kind": "axis",
       "meta": {
-        "canon": "system-axes",
+        "canon": "citizens",
         "name_en": "Declaration",
         "note": "2026-08-11(ADR 0109)新增 project-intent:它有协议声明、manager 与 ops 三条完整判据； 2026-08-15 后公民清单直接来自 DomainSurface；Memory/Notebook/Desk 的 Authority 面也进入统一目录。",
         "ordinal": 1
@@ -735,7 +705,7 @@
       "id": "axis.governance",
       "kind": "axis",
       "meta": {
-        "canon": "team-abstraction",
+        "canon": "selfcheck",
         "name_en": "Governance",
         "note": "治理工具箱是**各公民自己的 `*-ops/`**,不是只有 team 的: architecture-ops · desk-ops · goal-ops · infra-ops · memory-ops · notebook-ops · project-ops · project-intent-ops · team-ops · workitem-ops；按各自生命周期选择，不强迫目录同构。",
         "ordinal": 6
@@ -747,7 +717,7 @@
       "id": "axis.storage",
       "kind": "axis",
       "meta": {
-        "canon": "storage-plane",
+        "canon": "storage",
         "name_en": "Storage",
         "note": "形态由四问推导(谁写 · 增长有没有界 · 归谁 · 谁读),不由技术偏好选。 Storage 统一托管位置/介质/事务/恢复,不把 SQLite、Git 文本、普通目录与 provider Home 压成一种。",
         "ordinal": 5
@@ -756,364 +726,68 @@
       "title": "存储面"
     },
     {
-      "id": "canon.action-plane",
+      "id": "canon.citizens",
       "kind": "canon",
-      "source_ref": "docs/design/action-plane.md",
-      "status": "draft",
-      "summary": "Cockpit 此前只有输出端(把无界系统状态压缩成人能看的 exception-first 摘要),缺输入端;行动面补上放大端——把人的一句模糊话编译成 agent 能吃的保真上下文。三层模型 L0 工具/L1 行动/L2 会话;推理编排交给 Hermes Gateway 的 /v1/runs + SSE + approval 并经 brain-mcp 中继(Gateway :8643 只在内网);A 原生操作保留直连,B Action Chat 与 Hermes WebUI 的 run 交互同构,写操作在 Chat 内经 runtime HITL 后调用 Brain typed mutation;Notebook 以读/写/觉/浏览四接点接入。",
-      "title": "行动面 — 双向上下文编译器的输入端:主动 Action × Hermes Gateway 运行时 × Notebook 四接点"
-    },
-    {
-      "id": "canon.agent-interface-compilation",
-      "kind": "canon",
-      "source_ref": "docs/design/agent-interface-compilation.md",
+      "source_ref": "docs/design/2-citizens/citizens.md",
       "status": "current",
-      "summary": "已实施的 Agent 接口编译架构：Domain 语义面、Brain MCP 机器面、Agent Profile 身份面与 Distribution 安装面，以及安装事务、验证门和迁移证据。",
-      "title": "OC Agent 接口编译架构 — Domain / Brain MCP / Agent Profile / Distribution 联合详细设计"
+      "summary": "九个一级公民各自拥有一类业务事实。每个公民用两种方式之一声明自己：typed Manager 或 domain.yaml；两者都编译成同一份 DomainSurface，成为系统里唯一的对外面。",
+      "title": "一级公民 — 谁拥有业务事实，以及它怎么把事实公开出来"
     },
     {
-      "id": "canon.agent-relay",
+      "id": "canon.control",
       "kind": "canon",
-      "source_ref": "docs/design/agent-relay.md",
+      "source_ref": "docs/design/3-control/brain-mcp.md",
       "status": "current",
-      "summary": "Action Chat 经 Panel→Brain relay 到固定 oc-cockpit Hermes backend。Gateway /events 实际是一次性消费 SSE queue且无 cursor；Brain 是唯一消费者，以有界 journal 分配单调 seq/cursor供 Panel 轮询和浏览器重放。approval/clarify/steer/queue 复用 Hermes 原生原语，Panel 只把 MCP 轮询投成浏览器 SSE。",
-      "title": "Agent 中继 — 座舱只做导航与讲解,一切「问 OC / 让 OC 干活」经 MCP 路由到后台 Hermes"
+      "summary": "Brain MCP 把 DomainSurface 编译成机器可调用面，按域组织不按技术分层，usecases/ 承担跨域写的次序，让各域仍然只懂自己的事。",
+      "title": "Brain MCP — 机器可调用面"
     },
     {
-      "id": "canon.ask-command",
+      "id": "canon.distribution",
       "kind": "canon",
-      "source_ref": "docs/design/ask-command.md",
+      "source_ref": "docs/design/4-distribution/distribution.md",
       "status": "current",
-      "summary": "落地之前推敲一个想法：先读 Project Intent 判断是否符合项目内部 larger picture，再以业务 Goal、WorkItem、Memory、repo 补证据；枚举隐含前提并按返工代价排分歧点。主产物是 agent prompt，只有会改变决策的内容才进入；Ask 零存储。视角维分自己换/召集两档，议事面 `/ask discuss` 同步跑、不落卡。",
-      "title": "/ask — 人→agent 的编译前端:重建摩擦 · 四维可判定 · 产物是一份 agent prompt"
+      "summary": "六段流水线把两份与目标无关的发布物装到 Claude Code、Codex、Hermes 上。目标能力被逐项声明为原生、模拟或不支持，安装是带回滚的文件事务，未知文件永不触碰。",
+      "title": "分发 — 把同一份发布物装进形态各异的 agent 生态"
     },
     {
-      "id": "canon.brain-home",
+      "id": "canon.founder",
       "kind": "canon",
-      "source_ref": "docs/design/brain-home.md",
+      "source_ref": "docs/design/0-founder/founder-ambient.md",
       "status": "current",
-      "summary": "Hermes 是 OC 的常驻 provider/Hand，不是 Brain 或业务数据之家；其原生 HERMES_HOME 物理纳入 OC_STORAGE_ROOT/providers/hermes/home，由 Storage 管位置、contract、备份与恢复，Hermes 继续拥有 config/cron/session/private-memory/profile 语义。OC DB、Memory、Backlog、Project 与 Desk 均在 sibling stores，Agent/WebUI 只挂 provider 子树。",
-      "title": "Hermes Provider Home — 常驻 Hand 的原生状态 · 最小挂载 · 恢复边界"
+      "summary": "founder-ambient/ 是创始人物理世界的纯记录，不判断、不推理、不下结论；数据层没有写口、没有 schema、没有采集管线，推理只允许发生在消费它的角色那一层。",
+      "title": "founder-ambient — 创始人的数字孪生"
     },
     {
-      "id": "canon.brain-mcp-architecture",
+      "id": "canon.infra",
       "kind": "canon",
-      "source_ref": "docs/design/brain-mcp-architecture.md",
+      "source_ref": "docs/design/6-infra/infra.md",
       "status": "current",
-      "summary": "brain-mcp 是按域组织的控制中心:domain 拥有业务不变量,usecase 编排跨域次序,kernel 提供身份/出境/Storage 端口,app 是组装根;Backlog + oc.db 是执行面,Hermes 只保留 Gateway/cron/Provider 适配。",
-      "title": "brain-mcp 架构 — 域优先 · 用例编排 · 共享内核 · 组装根"
+      "summary": "机器、组件、手三张声明表描述系统跑在什么之上；断言与规程是独立的一级对象，所以一个东西可以挂多条检查，而「没人看着」的表达是没有断言。关系全部从声明派生，一处也不手抄。",
+      "title": "基础设施 — 系统跑在什么之上，以及怎么知道它还好着"
     },
     {
-      "id": "canon.capability-map",
+      "id": "canon.selfcheck",
       "kind": "canon",
-      "source_ref": "docs/design/capability-map.md",
+      "source_ref": "docs/design/7-selfcheck/selfcheck.md",
       "status": "current",
-      "summary": "OC 的主干是交互手与座舱、Brain 控制中心、业务域、Storage 托管底座四层;Provider、Context、Identity、Observability 是横切边界,不再把 Hermes 当成系统母体。",
-      "title": "OC 能力地图 — 四层主干与横切基座"
+      "summary": "一条主线贯穿五档验证：声明与现实一旦对不上就编译失败。生成物带漂移门、每个模块带离线红绿例、端到端分三层、文档标准与注释纪律同样由机器守。默认档位不花钱。",
+      "title": "自省 — 系统怎么知道自己没坏，谁来管它"
     },
     {
-      "id": "canon.card-sources",
+      "id": "canon.storage",
       "kind": "canon",
-      "source_ref": "docs/design/card-sources.md",
+      "source_ref": "docs/design/1-storage/storage.md",
       "status": "current",
-      "summary": "OC Card authority 只有 Storage work.unit 内 Backlog markdown；WorkItem root、手侧规划与显式写卡均经 Brain 的 Backlog 单写链，board_ref 与 work_ref 同构为 <project>/<unit>。Workflow 作为独立卡源已随 ADR 0116 退役。",
-      "title": "Backlog Card 的输入源 — WorkItem 绑定 · 手侧规划 · 显式写卡"
+      "summary": "一份 29 条的地址簿把每一份真相的物理位置、介质、托管角色与恢复策略统一声明出来。Storage 只管字节住哪，不懂任何业务语义；哪些位在正常运行时根本不该被读，也在同一份声明里。",
+      "title": "Storage — 真相住在哪、由谁保管、坏了怎么恢复"
     },
     {
-      "id": "canon.citizen-object-model",
+      "id": "canon.surfaces",
       "kind": "canon",
-      "source_ref": "docs/design/citizen-object-model.md",
+      "source_ref": "docs/design/5-surfaces/cockpit.md",
       "status": "current",
-      "summary": "一级公民以 typed model/definition 表达事实，以 Manager 表达操作，经 DomainSurface v2 同时投影到 Brain wire 与 Agent System Profile。",
-      "title": "一级公民对象模型 — Model、Manager、DomainSurface 与双投影"
-    },
-    {
-      "id": "canon.cockpit-bot",
-      "kind": "canon",
-      "source_ref": "docs/design/cockpit-bot.md",
-      "status": "current",
-      "summary": "座舱当前态:Panel 本地 Function Calling 编排器已退役；A 原生确定性操作直接进 Brain，B Action Chat 经 relay 到固定 oc-cockpit Hermes backend。B 只消费 roster 精确白名单中的 Brain typed tools，业务写在同一 Chat 内通过 WebUI 同构的 clarify/approval HITL 后执行，没有 B→A。",
-      "title": "座舱 Bot — 一条中继、一个会话面、一个常量 profile"
-    },
-    {
-      "id": "canon.cockpit-layout",
-      "kind": "canon",
-      "source_ref": "docs/design/cockpit-layout.md",
-      "status": "current",
-      "summary": "cockpit/ 的模块骨架:contract/shared 是公共契约(含由 brain 生成的三份闭集:面/看板动作/审批 mutation),panel 与 gateway 是两个独立进程按受众分(创始人浏览器 vs 任意机器上的手),web 是 oneshot 构建产物交 nginx 发;人只写 one-creator,机器把 cockpit/ 子树单向投影到公网仓,公网机 ff-only pull",
-      "title": "cockpit/ 顶层目录设计 — 五件套 · 两个不互相 import 的服务 · 单向子树投影"
-    },
-    {
-      "id": "canon.concept-hierarchy",
-      "kind": "canon",
-      "source_ref": "docs/design/concept-hierarchy.md",
-      "status": "current",
-      "summary": "OC 顶层概念的单一真相源:使命/领域/目标/项目/WorkItem 五海拔 + 消息与记忆两横切；Project Intent 是 Project 内部规范图，不新增业务海拔；WorkItem 是业务改变与共享 Context 的最小持久单元。",
-      "title": "概念层级 — 五海拔(使命/领域/目标/项目/WorkItem)+ 两横切 · Task 下沉执行域"
-    },
-    {
-      "id": "canon.context",
-      "kind": "canon",
-      "source_ref": "docs/design/context-plane.md",
-      "status": "current",
-      "summary": "Context Plane 由宿主 ContextProtocol、按需 owner Resources 和 application SessionEnvelope 组成；WorkItem 生命周期负责单期沉淀，Memory 等 owner 负责长期沉淀，A2A 负责协作传递。",
-      "title": "Context Plane — 宿主协议、按需 Resources 与 SessionEnvelope"
-    },
-    {
-      "id": "canon.context-interface",
-      "kind": "canon",
-      "source_ref": "docs/design/context-interface.md",
-      "status": "current",
-      "summary": "Context 是 Goal、Project、WorkItem 的 required member；实例只持久化 ContextConfig，运行句柄只进入 ContextEnvironment，ContextPack 由各 owner Context Protocol 经唯一 application compiler 确定性生成。顶层 Context 公民、聚合读面与 carrier catalog 已退役。",
-      "title": "Context Protocol — 宿主成员、运行环境与可重建 ContextPack"
-    },
-    {
-      "id": "canon.context-layers",
-      "kind": "canon",
-      "source_ref": "docs/design/context-layers.md",
-      "status": "current",
-      "summary": "Context 不再维护全局 carrier 表；每个宿主 ContextProtocol 声明 typed Source/Sink/Channel，ContextEnvironment 提供认证现场，Disclosure 决定能力和内容如何进入接收方。",
-      "title": "Context Layers — Subject、Source、Environment 与 Disclosure"
-    },
-    {
-      "id": "canon.control-plane",
-      "kind": "canon",
-      "source_ref": "docs/design/control-plane.md",
-      "status": "current",
-      "summary": "Brain MCP 负责认证、persona 能力面、跨域用例次序与补偿；业务事实和正文归 owner，所有结构化运行态写中央 Object DB，Card/DAG 写 Backlog。Context 只经宿主 compiler/Resources 进入 Session。",
-      "title": "控制面 — Brain MCP 认证编排、owner Resources 与单写路径"
-    },
-    {
-      "id": "canon.cross-domain-data-plane",
-      "kind": "canon",
-      "source_ref": "docs/design/cross-domain-data-plane.md",
-      "status": "draft",
-      "summary": "",
-      "title": "跨域数据面 — team 产物与项目 memory/squad 的公私双活:exposure 分级 · append-only 回流 · bus 载荷契约 · 手双栈接入"
-    },
-    {
-      "id": "canon.declaration-modules",
-      "kind": "canon",
-      "source_ref": "docs/design/declaration-modules.md",
-      "status": "current",
-      "summary": "Domain 不再强制 core/api/materialize/ops 四段同构；统一的是 Manager、DomainDefinition、DomainSurface 与校验契约。",
-      "title": "Domain 模块骨架 — 公共协议统一，内部目录按生命周期选择"
-    },
-    {
-      "id": "canon.disclosure-plane",
-      "kind": "canon",
-      "source_ref": "docs/design/disclosure-plane.md",
-      "status": "current",
-      "summary": "语义发现、可调用线协议、Agent 身份说明和目标入口分四层披露；授权与数据可见性保持正交。",
-      "title": "Disclosure Plane — DomainSurface、MCP Wire 与 Agent Profile 的分层披露"
-    },
-    {
-      "id": "canon.doc-standard",
-      "kind": "canon",
-      "source_ref": "docs/design/idp-standards-layer.md",
-      "status": "current",
-      "summary": "",
-      "title": "IDP 标准层 + records 标准 — 装 vs 跑分层、记录六类+工作面、生命周期与 canon 仲裁、skill/契约/review 三分、分发模型"
-    },
-    {
-      "id": "canon.domain-resource-protocol",
-      "kind": "canon",
-      "source_ref": "docs/design/domain-resource-protocol.md",
-      "status": "current",
-      "summary": "一级公民通过公共 Manager 协议发布 DomainSurface；Brain 与 Agent Profile 分别反射 wire 和 System Profile。",
-      "title": "Domain Resource Protocol — DomainSurface v2、Owner 与 MCP Resource"
-    },
-    {
-      "id": "canon.external-layout",
-      "kind": "canon",
-      "source_ref": "docs/design/external-layout.md",
-      "status": "current",
-      "summary": "external/ 是『第三方·预构建/只配置』这个桶,内部按执行层功能角色切六个功能区(cli/mcp/router/gateway/connectors/notebook);分区判据是『跟谁同生共死』而非『谁写的』,所以自研薄 glue 也住功能区内;同一角色永远同一区、具体实现随时可换",
-      "title": "external/ 顶层目录设计 — 按执行层功能角色分区,不按作者分区"
-    },
-    {
-      "id": "canon.founder-ambient",
-      "kind": "canon",
-      "source_ref": "docs/design/founder-ambient.md",
-      "status": "current",
-      "summary": "founder-ambient 是两个孪生主体(创始人 / OC 系统)的事实底座:声明式 markdown,无 schema、无采集管线、无端点;数据层只记录,推理只允许在消费层(角色)发生,只读挂载让这条边界在文件系统上兑现",
-      "title": "founder-ambient/ — 数字孪生:只记录不判断的事实层"
-    },
-    {
-      "id": "canon.info-interaction",
-      "kind": "canon",
-      "source_ref": "docs/design/info-interaction.md",
-      "status": "current",
-      "summary": "",
-      "title": "外部信息交互 — 总览(A/B双线 · 种类×方向 · L1/L2/L3 · 三角色)"
-    },
-    {
-      "id": "canon.infra-ontology",
-      "kind": "canon",
-      "source_ref": "docs/design/infra-ontology.md",
-      "status": "current",
-      "summary": "infra 曾是三张平表,用 layer×area×category×domain 四根重叠分类轴替类型系统干活(实测 category 89% 取同一个值、19% 的组件没有真检查、9 份重复的恢复散文)。现落地的设计不是切更多类型——45 个对象上那是纯成本——而是把关系和断言从属性里拿出来:三张节点表一个字节不动,六种边由 api.edges() 全部派生(其中 backed_by 与 checked_via 此前完全不可见),断言升为 Expectation 公民(一个节点终于能挂多条检查),规程升为 Procedure 公民(produces − 现状 = 你还差什么,exemplar 差集恒为空是它的自校验),agent 面按 ADR 0114 只有一个 infra_query。零写口(ADR 0104)不变",
-      "title": "Infra 的 ontology 化 — 节点不动 · 边全派生 · 断言与规程各升一等 · agent 面只有一个 query"
-    },
-    {
-      "id": "canon.install-distribution",
-      "kind": "canon",
-      "source_ref": "docs/design/install-architecture.md",
-      "status": "current",
-      "summary": "",
-      "title": "Agent 接口安装与分发架构 — Distribution v2 与 oc 动词"
-    },
-    {
-      "id": "canon.learning-loop",
-      "kind": "canon",
-      "source_ref": "docs/design/learning-loop.md",
-      "status": "current",
-      "summary": "",
-      "title": "学习回流 — reflux v2(记忆按项目共享 / skill 按职责私有)+ 学习漏斗观测(ADR 0056)"
-    },
-    {
-      "id": "canon.memory-plane",
-      "kind": "canon",
-      "source_ref": "docs/design/memory-plane.md",
-      "status": "current",
-      "summary": "OC 的中心正文层由 Storage Catalog 定址：project.memory 存项目长期记忆，work.unit 存单期 Context/Backlog/产出，memory.global 存跨项目精选事实。owner 记归属，project.members 判 visibility；手侧只有可丢弃 cache，写回经 Brain MCP。Hermes private memories 是独立 provider authority，不与 OC Memory 双写。",
-      "title": "Memory 面 — 中心化 markdown · owner 记录 / members 可见 · Basic Memory 只被 brain-mcp 消费"
-    },
-    {
-      "id": "canon.project-intent",
-      "kind": "canon",
-      "source_ref": "docs/design/project-intent.md",
-      "status": "current",
-      "summary": "Goal 是业务上游，Project Intent 是项目内部 larger picture；五类节点、五类 typed links、CAS 生命周期、Ask 编译视图与 propose-only Dream 共用一个纯推理核，Brain MCP 是唯一写入口，存储只留注入端口。",
-      "title": "Project Intent — Project 内部的可演进规范图"
-    },
-    {
-      "id": "canon.repo-topology",
-      "kind": "canon",
-      "source_ref": "docs/design/repo-topology.md",
-      "status": "current",
-      "summary": "OC 的源码/声明、中心 durable authority、个人 Notebook 与任意文件快照有意分开：one-creator 是产品与声明仓，OC_STORAGE_ROOT/durable/git 是只向远端推送的中心数据仓，oc-notebook-bus 是独立双向个人知识库；Desk 与 Hermes Provider Home 不建 Git，分别走全量/白名单 snapshot。分仓判据仍是分发面、敏感度、写入模型与恢复故障域。",
-      "title": "存储与仓拓扑 — 产品源码 · Storage Durable · Notebook · Snapshot"
-    },
-    {
-      "id": "canon.resource-model",
-      "kind": "canon",
-      "source_ref": "docs/design/resource-model.md",
-      "status": "current",
-      "summary": "",
-      "title": "资源模型 — 底座/资源/profile 三层 · profile 自包含分发 · 两使用模式(A严/B松)"
-    },
-    {
-      "id": "canon.result-command",
-      "kind": "canon",
-      "source_ref": "docs/design/result-command.md",
-      "status": "current",
-      "summary": "链路上每一份摘要的接收者都是 agent,人是在偷听;/result 是唯一一份写给人的:以人当初写下的关注点为轴逐条给 met/shifted/broken/new 四态判定,其余黑盒;听得懂靠词汇约束(主语必须是用户原词)而非祈使;broken 上浮成 /next 第 5 类,是问错问题在执行期唯一的现形机会",
-      "title": "/result — agent→人 的编译后端:按人当初的关注点为轴 · 四态闭集 · 词汇约束换黑盒授权"
-    },
-    {
-      "id": "canon.runtime-storage-plane",
-      "kind": "canon",
-      "source_ref": "docs/design/runtime-storage-plane.md",
-      "status": "current",
-      "summary": "所有生产 WorkItem/Record/Session/lease/event/execution/node 状态统一位于中央 Object DB；Card/DAG 正文位于 durable Work Unit Backlog。旧 principal DB/export 只作 recovery evidence，normal runtime 不能解析。",
-      "title": "运行期存储面 — 中央 Object DB、Backlog 文件与 Recovery 隔离"
-    },
-    {
-      "id": "canon.semantic-handbook",
-      "kind": "canon",
-      "source_ref": "docs/design/semantic-handbook.md",
-      "status": "current",
-      "summary": "Brain 持有 Bot MCP surface 与核心语义投影，Panel 按 principal/页面/意图编译 Function Manifest 并运行 tool loop，Web 只执行 UI Effect；读写均复用 authority，完成必须有 Observation/Receipt",
-      "title": "Cockpit Bot 终态 — Semantic Projection · Scoped Function Calling · Observation Loop"
-    },
-    {
-      "id": "canon.storage-plane",
-      "kind": "canon",
-      "source_ref": "docs/design/storage-plane.md",
-      "status": "current",
-      "summary": "Storage Catalog v2 统一物理地址、backend、custody 与 recovery；中央 Object DB 是结构化业务/运行 authority，durable Git、Desk、Notebook 与 Provider Home 各按 owner 恢复，legacy principal DB 与 exports 永不成为正常读面。",
-      "title": "Storage Plane — 唯一实例根、中央 Object DB 与可恢复 Authority"
-    },
-    {
-      "id": "canon.system-axes",
-      "kind": "canon",
-      "source_ref": "docs/design/system-model.md",
-      "status": "current",
-      "summary": "OC 同时用四层依赖、六根功能轴、两根工作轴和四根执行轴描述系统。Hermes 是常驻 Hand，顶层 Runner 是 hand-neutral 的自动执行 Supervisor，Backlog+oc.db 仍是本地执行 authority，Storage 只统一 custody。",
-      "title": "OC 系统模型 — 四层依赖 · 六根功能轴 · 两根工作轴 · 四根执行轴"
-    },
-    {
-      "id": "canon.system-directory-functional-view",
-      "kind": "canon",
-      "source_ref": "docs/design/system-directory-functional-view.md",
-      "status": "current",
-      "summary": "源码按 Domain 真相、Brain/Agent Profile 双投影、Distribution 交付和独立运行底座分组；生产数据始终位于仓外 Storage。",
-      "title": "系统目录功能视图 — Domain、双投影、Distribution 与运行底座"
-    },
-    {
-      "id": "canon.system-topology",
-      "kind": "canon",
-      "source_ref": "docs/design/system-topology.md",
-      "status": "current",
-      "summary": "系统由五层异构生命周期组成：宿主、常驻栈、容器内动态、跨机节点、Storage/外部数据。L1 现包含默认关闭、与 Hermes Resident 独立生命周期的 oc-runner-hermes；Hermes 仍只是常驻 provider/Hand。",
-      "title": "系统拓扑 — 五层异构模型 + Infra core/API/ops + doctor 体检 + 裸机恢复"
-    },
-    {
-      "id": "canon.team-abstraction",
-      "kind": "canon",
-      "source_ref": "docs/design/team-meta-model.md",
-      "status": "current",
-      "summary": "",
-      "title": "Team 元模型 — Business Role、资源绑定与 Hand 适用范围"
-    },
-    {
-      "id": "canon.team-layout",
-      "kind": "canon",
-      "source_ref": "docs/design/team-layout.md",
-      "status": "current",
-      "summary": "Team 保留 Business Role、Skill、Resource、Binding 与 Hand；System Profile、command、hook、安装和分发均由上层模块所有。",
-      "title": "team/ 顶层目录设计 — 纯业务经验 Domain"
-    },
-    {
-      "id": "canon.tenancy",
-      "kind": "canon",
-      "source_ref": "docs/design/tenancy.md",
-      "status": "current",
-      "summary": "Principal、Role、Hand/Provider、Project 四轴正交；结构化运行态集中在中央 Object DB 并以 owner_ref 行级隔离，Desk 按 principal 物理分区，Project Memory/Work Unit 按 project 布局。旧 principal DB 仅为 recovery evidence。",
-      "title": "Principal 与租户边界 — 中央行级 owner、共享 visibility 与 Provider 正交"
-    },
-    {
-      "id": "canon.top-level-module-architecture",
-      "kind": "canon",
-      "source_ref": "docs/design/top-level-module-architecture.md",
-      "status": "current",
-      "summary": "OC 顶层代码按三层组织：各 Domain 持有事实与操作语义；brain-mcp 与 agent-profile 平级地投影机器可调用面和 Agent 身份面；distribution 只消费两者的公开制品并适配 Claude Code、Codex、Cursor、Hermes 等 Hand。Team 保持 Role/Skill/Resource/selector/binding/hand 核心抽象，System Profile 不再绕经 Team。",
-      "title": "OC 顶层模块架构 — Domain 真相 · Brain MCP/Agent Profile 双投影 · Distribution 交付"
-    },
-    {
-      "id": "canon.usage-telemetry",
-      "kind": "canon",
-      "source_ref": "docs/design/usage-telemetry.md",
-      "status": "current",
-      "summary": "Role 使用是派卡交易,从 Execution 联邦读;资源使用是遥测,用中性事件信封落 Storage ledger.usage;两者只统一读面,不复制真相。",
-      "title": "用量遥测 — 交易从业务真相联邦读、资源遥测落 Storage ledger"
-    },
-    {
-      "id": "canon.verification-plane",
-      "kind": "canon",
-      "source_ref": "docs/design/verification-plane.md",
-      "status": "current",
-      "summary": "系统怎么知道自己没坏:一条『声明契约↔现实漂移即编译失败』的主线贯穿五档——按 paths 触发的十道模块闸、把人手抄第二遍改成生成器 + --check、跟代码同目录的离线 selftest、e2e 的功能断言层/旅程层/全景层三层、以及发布侧的构造式白名单;默认档位不花钱",
-      "title": "验证面 — 生成物 in-sync · 形检红绿例 · 就地 selftest · e2e 两层 · 发布白名单"
-    },
-    {
-      "id": "canon.workitem-execution",
-      "kind": "canon",
-      "source_ref": "docs/design/workitem-execution.md",
-      "status": "current",
-      "summary": "WorkItem 管完整业务改变和整体验收；中央 Object DB 持 WorkItem/Record/lease/event/execution，Storage Work Unit 持 Context/Artifact/Backlog Card DAG。Runner/Provider 只执行，不拥有业务状态。",
-      "title": "WorkItem 与执行模型 — 中央业务对象、Work Unit、Backlog DAG 与 Runner"
+      "summary": "同一份业务真相有三个入口：座舱给人，命令面给交互中的手，Runner 给自动执行。三者共用同一个控制中心与同一套边界闸，各自只做自己那种接收者需要的裁剪；座舱本身是四个按受众分开的进程。",
+      "title": "触达面 — 人、手、执行器三条进来的路"
     },
     {
       "id": "citizen.architecture",

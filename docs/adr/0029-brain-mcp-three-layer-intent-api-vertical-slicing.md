@@ -5,7 +5,7 @@ status: accepted
 date: 2026-06-18
 decision: "brain-mcp 从 30 个横向铺平工具重构为按能力纵切的 12 个意图工具(work_*/team_*/learn_*/recall_*);写/家务原语下沉 cockpit;两 persona 条件注册让 thin 手只见 9 个执行意图(失明在 wire 上成立)。"
 why: "30 工具混了意图/原语/脑侧家务,~16 个裸工具被手直调、绕过 /work·/team·/learn 前门,调用链无纵深;且旧 persona split 漏(手仍有 complete/block/claim/comment)。纵切 + 条件注册把分层从纪律变机制。"
-design_refs: ["surfaces"]
+design_refs: ["cockpit"]
 deciders: [founder, architect]
 consulted: [dev]
 informed: [qa, pm]

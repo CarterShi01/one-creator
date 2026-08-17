@@ -54,17 +54,18 @@ cockpit / gate / projection / 记忆分层都是它的部件。
 **ADR 是 diff,设计文档是积分。** 推理现状从 `docs/design/` 出发,不从 ADR 堆出发——
 把几十篇 ADR 当 live 约束会锚定你去捍卫旧架构。
 
-`docs/design/` 是一棵**七枝干的树**,按问题切、不按抽象名词切,读法是
-**[`README.md`](docs/design/README.md) → 认一根枝 → 读那一枝的 canon 篇 → 需要才下钻**;
-常驻成本 O(7) 而非 O(章节数)。不认识的词查 [`glossary.md`](docs/design/glossary.md)。
+`docs/design/` 是一棵**按数据流分层的树**,一级目录对应一根枝干,不按抽象名词切,读法是
+**[`README.md`](docs/design/README.md) → 认一层 → 读那一枝的 canon 篇 → 需要才下钻**;
+常驻成本 O(层数) 而非 O(章节数)。不认识的词查 [`glossary.md`](docs/design/glossary.md)。
 
 | 枝干 | 回答什么 |
 |---|---|
-| `1-citizens/` | 有哪些一级公民,各自是什么、怎么活 |
-| `2-interfaces/` | 业务语义怎么编译成机器可调用面与 agent 身份 |
-| `3-surfaces/` | 人与 agent 怎么触达系统 |
+| `0-founder/` | 创始人物理世界的信息与状态,系统只记录不推理 |
+| `1-storage/` | 真相住在哪、由谁保管、怎么恢复 |
+| `2-citizens/` | 有哪些一级公民,各自是什么、怎么活 |
+| `3-control/` | 业务语义怎么编译成机器可调用面与 agent 身份 |
 | `4-distribution/` | 这些面怎么装到各 agent 生态里 |
-| `5-storage/` | 真相住在哪、由谁保管、怎么恢复 |
+| `5-surfaces/` | 人与 agent 怎么触达系统 |
 | `6-infra/` | 系统跑在什么之上 |
 | `7-selfcheck/` | 系统怎么知道自己没坏、谁来管它 |
 
@@ -79,7 +80,7 @@ cockpit / gate / projection / 记忆分层都是它的部件。
 本文件只留**每个会话都为真**的内容(使命/glue-only)。以下四段原是常驻段,2026-08-07 曾搬成
 tier:0 skill 自动注入每只手;因触发条件近乎恒为真(「按需」是幻觉,正文照样全量进上下文,
 还多付一次 tool call),**2026-08-11 从 `team/core/catalog.yaml` 摘除,不再注入任何手**。
-正文原样留在仓里,当普通文档按需 Read(设计见 [`docs/design/3-surfaces/progressive-disclosure.md`](docs/design/3-surfaces/progressive-disclosure.md)):
+正文原样留在仓里,当普通文档按需 Read(设计见 [`docs/design/5-surfaces/progressive-disclosure.md`](docs/design/5-surfaces/progressive-disclosure.md)):
 
 - 碰 WorkItem / Card / Hermes Task / Brain MCP / Cockpit / 执行层架构 → 读 [`team/core/skills/oc-execution-model.md`](team/core/skills/oc-execution-model.md)(原 §WorkItem × Hermes 执行,ADR 0081/0097)
 - 要往 memory 写东西、或 auto memory 提醒"要不要记住" → 读 [`team/core/skills/oc-memory-tiering.md`](team/core/skills/oc-memory-tiering.md)(原 §记忆分层)

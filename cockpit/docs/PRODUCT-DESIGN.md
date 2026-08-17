@@ -5,10 +5,10 @@ status: current
 date: 2026-07-31
 authority:
   - "one-creator: CLAUDE.md"
-  - "one-creator: docs/design/1-citizens/citizens.md"
-  - "one-creator: docs/design/3-surfaces/surfaces.md"
-  - "one-creator: docs/design/1-citizens/workitem.md"
-  - "one-creator: docs/design/3-surfaces/surfaces.md"
+  - "one-creator: docs/design/2-citizens/citizens.md"
+  - "one-creator: docs/design/5-surfaces/cockpit.md"
+  - "one-creator: docs/design/2-citizens/workitem.md"
+  - "one-creator: docs/design/5-surfaces/cockpit.md"
   - "one-creator: docs/adr/0079-cockpit-bot-scoped-function-orchestrator-and-semantic-projection.md"
   - "one-creator: docs/adr/0081-workitem-business-context-hermes-single-task-authority.md"
   - "one-creator: docs/adr/0083-cockpit-hermes-kanban-native-board-surface.md"

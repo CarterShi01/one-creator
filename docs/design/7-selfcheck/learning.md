@@ -4,7 +4,7 @@ title: "回流与用量 — 一次工作学到的东西往哪去，以及什么�
 status: current
 canon_ref: selfcheck
 summary: "一次工作结束时学到的东西经同一个入口分流：项目记忆、项目资料或团队候选。用量是中性事件写进台账，只统一读面、不复制真相。两者都要求显式，不做自动沉淀。"
-last_reconciled: "2026-08-16"
+last_reconciled: "2026-08-17"
 ---
 
 # 回流与用量
@@ -39,10 +39,10 @@ last_reconciled: "2026-08-16"
 ## 什么不许自动发生
 
 **编译上下文时看过的东西不会自动变成记忆。** 读是读，写是写，两条通道不共用
-（见 [`../2-interfaces/context.md`](../2-interfaces/context.md)）。
+（见 [`../3-control/context.md`](../3-control/context.md)）。
 
 **往长期记忆写要人确认**，往这一期的工作区写只要作用域
-（见 [`../1-citizens/bodies.md`](../1-citizens/bodies.md)）。
+（见 [`../2-citizens/memory.md`](../2-citizens/memory.md)）。
 分界是范围：影响这一期的，下一期就没事了；影响长期的，会作用于此后每一次工作。
 
 ## 用量：中性事件，只统一读面
@@ -61,7 +61,9 @@ last_reconciled: "2026-08-16"
 ## 它和注意力配额的关系
 
 用量数据最终服务于一个判断：**实际花的注意力和打算花的对不对得上**
-（见 [`../1-citizens/project-goal-intent.md`](../1-citizens/project-goal-intent.md)）。
+（见 [`../2-citizens/goal.md`](../2-citizens/goal.md)）。
 
 这也是为什么配额本身**任何工具都不许写**：被考核的东西不能修改考核它的指标。
-用量只提供"实际是多少"，"应该是多少"只有人能改。
+用量只提供"实际是多少"，"应该是多少"只有人能改——回流本身不做诊断、不下结论，
+它只负责把学到的东西送到该去的地方，判断值不值得沉淀是分流那一步的人工确认，
+不是这条链自己决定的。

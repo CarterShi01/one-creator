@@ -5,7 +5,7 @@ Hermes 另具 Resident Agent Provider 生命周期，但不拥有业务 authorit
 ADR 0011 says the hand must be 失明 (can't see the whole board/team) +
 can't write control structure. Brain 是统一业务写入门，Backlog/oc.db 是执行状态 authority。
 
-三层纵切(docs/design/3-surfaces/surfaces.md §9):brain-mcp = L2 意图层；Project Intent
+三层纵切(docs/design/5-surfaces/cockpit.md §9):brain-mcp = L2 意图层；Project Intent
 增加一组 Project 内部规范图工具（读面供 Ask，Dream/写面由座舱治理），原生原语下沉为 cockpit-only。机制(最小、零 Hermes
 侵入):服务按 env `OC_MCP_PERSONA`(默认 `hand`)跑成 ONE persona,server.py **条件注册**——
 手 persona 只注册 `HAND_SURFACE` 声明的窄面；其中看板写原语仅保留按创建/作废对称
@@ -224,7 +224,7 @@ HAND_HITL_INTENTS = frozenset({
 # 交给后台 Hermes 回答/执行。必须用具名集合承载,避免把 agent 控制面和 HITL 回复混成一类。
 BRAIN_ASK_INTENTS = frozenset({"agent_run_start", "agent_run_observe", "agent_run_cancel"})
 
-# ── 中心 Memory 空间(storage-convergence M1c · docs/design/1-citizens/bodies.md)────
+# ── 中心 Memory 空间(storage-convergence M1c · docs/design/2-citizens/memory.md)────
 #
 # **进手面**,判据接在既有链之后(0011 失明 → 0041 只读咨询 → 0084 intake vs 变更
 # → 0089 规划在执行路径之外 → W1 创建/撤销对称):
@@ -424,7 +424,7 @@ CRON_WRITE = frozenset({"cron_create", "cron_update", "cron_delete",
                         "cron_pause", "cron_resume", "cron_run_now"})
 CRON_INTENTS = CRON_READ | CRON_WRITE
 
-# ── Agent 中继面(docs/design/3-surfaces/surfaces.md)────────────────────────────────
+# ── Agent 中继面(docs/design/5-surfaces/cockpit.md)────────────────────────────────
 #
 # **总原则(创始人 2026-08-03):座舱只做页面导航与讲解;其余一切「问 OC / 让 OC 干活」
 # 都经这一面路由到后台 Hermes**。Hermes 具有推理/shell/MCP 执行能力，
@@ -450,7 +450,7 @@ AGENT_INTENTS = frozenset({
     "agent_run_cancel", "agent_run_approve", "agent_run_clarify", "agent_run_message",
 })
 
-# ── Notebook 面(docs/design/3-surfaces/surfaces.md §8)──────────────────────────────
+# ── Notebook 面(docs/design/5-surfaces/cockpit.md §8)──────────────────────────────
 #
 # notebook 不是第六个域,是**横切在五域上的一层先验**:cockpit 的其它面全是"当下与应然"
 # (在跑什么 / 该在乎什么 / 刚发生什么),唯独没有「我过去想明白了什么」。缺了它,

@@ -29,6 +29,10 @@
       "path": "content/sha256/1d947dad832377354c279e9b250ede0d266efbfef995d329298d8a2bf31b4a4d"
     },
     {
+      "digest": "sha256:2063fdfba3f4bcd0246df9fa3be1ad0117d706b6ddf221c5f6c14310715e1664",
+      "path": "content/sha256/2063fdfba3f4bcd0246df9fa3be1ad0117d706b6ddf221c5f6c14310715e1664"
+    },
+    {
       "digest": "sha256:23a4c6305109adac69e9fc89118e28dda925841b1722ded6397cd9af17061a2d",
       "path": "content/sha256/23a4c6305109adac69e9fc89118e28dda925841b1722ded6397cd9af17061a2d"
     },
@@ -63,6 +67,10 @@
     {
       "digest": "sha256:425afa8468c16c3cb0c562d04bafeb8a187c4b1af51922bf66d243caef2c4c6f",
       "path": "content/sha256/425afa8468c16c3cb0c562d04bafeb8a187c4b1af51922bf66d243caef2c4c6f"
+    },
+    {
+      "digest": "sha256:444a38b1d591e74d89f3e3db7e6ec2e4cdd3afe45e58a8f89f8a2e76b62bd843",
+      "path": "content/sha256/444a38b1d591e74d89f3e3db7e6ec2e4cdd3afe45e58a8f89f8a2e76b62bd843"
     },
     {
       "digest": "sha256:449c12941ddf388ead53a2d67528a4b149038c4fb595e8c23182cb0228710c4d",
@@ -105,6 +113,10 @@
       "path": "content/sha256/695fa814c082d245147fe94d40d05e11d3f819ca97e1f08c58ef4a516d576968"
     },
     {
+      "digest": "sha256:6ac4b28b695c1b45a35e59c3805400f2716be722f9407375b5a84be5bdad0d3e",
+      "path": "content/sha256/6ac4b28b695c1b45a35e59c3805400f2716be722f9407375b5a84be5bdad0d3e"
+    },
+    {
       "digest": "sha256:6b782a5496a48f8a9ef3bb2c154aa5c4d2bc9e0a7988e000c41718501f6d3bec",
       "path": "content/sha256/6b782a5496a48f8a9ef3bb2c154aa5c4d2bc9e0a7988e000c41718501f6d3bec"
     },
@@ -129,20 +141,12 @@
       "path": "content/sha256/86790832ff864c46f6bae545c1517621b032b5d224188c4b1c02fb734d177d42"
     },
     {
-      "digest": "sha256:87e8d2821b300a4d921c2a6693ace9344ae090f72a7f8c804019bc88ae62aaf2",
-      "path": "content/sha256/87e8d2821b300a4d921c2a6693ace9344ae090f72a7f8c804019bc88ae62aaf2"
-    },
-    {
       "digest": "sha256:8f9358c3c3fe23f37cf576cf99e76df294f49df21feed6b5bc277227fd02abd1",
       "path": "content/sha256/8f9358c3c3fe23f37cf576cf99e76df294f49df21feed6b5bc277227fd02abd1"
     },
     {
       "digest": "sha256:93c56407bb8467d267f9f8a8d72ca1774b36e8152baad0429aec07b81dc01cde",
       "path": "content/sha256/93c56407bb8467d267f9f8a8d72ca1774b36e8152baad0429aec07b81dc01cde"
-    },
-    {
-      "digest": "sha256:94574fce25dd0a5f180eb457e144821e678f420fd5486a886d35276edd81d190",
-      "path": "content/sha256/94574fce25dd0a5f180eb457e144821e678f420fd5486a886d35276edd81d190"
     },
     {
       "digest": "sha256:9b09c82fa22ca3e55b565226c43a5cbf85d044a42fda6fe97246ca4c6c828e3c",
@@ -211,10 +215,6 @@
     {
       "digest": "sha256:c4fa63b38b2ee7eaf0e9dd5e5afee1ff4223d3ea54ddfa3c6a152f843d71679a",
       "path": "content/sha256/c4fa63b38b2ee7eaf0e9dd5e5afee1ff4223d3ea54ddfa3c6a152f843d71679a"
-    },
-    {
-      "digest": "sha256:c61ba0680ee99d364f4d9eecedfc16ac50d82b8177b7ecf5ee72b169ad0a16e1",
-      "path": "content/sha256/c61ba0680ee99d364f4d9eecedfc16ac50d82b8177b7ecf5ee72b169ad0a16e1"
     },
     {
       "digest": "sha256:d19c82bab50092691a27197ce734d062f7f26de038e9a6a978fb70543d6ec78e",
@@ -290,16 +290,16 @@
     }
   ],
   "catalog": {
-    "digest": "sha256:38e50e8dc6d49e94ddc9de33dbb6f072d66914c6e2b840f0ad084d4cf462d98e",
+    "digest": "sha256:35253fea70998560c4189238a7f1542dd7035c9e4d8fcc87cf3277ad9888482f",
     "path": "catalog.json"
   },
   "compatibility": {
     "max_reader": 1,
     "min_reader": 1
   },
-  "content_digest": "sha256:a0433038a6f0f6e320cead3869378048a16bc12c814b39e76592d198994142bc",
+  "content_digest": "sha256:468565992c4d0d90543142ab2f571b3208e9de3e3fd7034d43e57a9e4e3b1060",
   "kind": "agent-profile",
   "schema": "oc.release/1",
-  "source_revision": "sha256:03a4d3dd503549fc6ce4d79f90586dfbb1d2ad934c463e4678176a587cefaa88",
-  "version": "sha256:c73513402afbaebee063a9d4dcb0398fd0ee1e0856e424a76a8280029ee340bf"
+  "source_revision": "sha256:e18471dbbaf27972df6d02b364ff5f49e77a643379e3053adc4e9c8630968c6a",
+  "version": "sha256:859e4a14fc469bc88d07e6904b5b786b5fd9e11f8537d65b3947e0303207dad2"
 }

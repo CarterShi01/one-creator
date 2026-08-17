@@ -29,4 +29,4 @@ python3 domain/ops/validate_domains.py
 <!-- design-ref: storage -->
 
 Architecture and current-state boundaries are documented in
-[`docs/design/5-storage/storage.md`](../docs/design/5-storage/storage.md).
+[`docs/design/1-storage/storage.md`](../docs/design/1-storage/storage.md).

@@ -96,7 +96,7 @@ def main():
           str(sorted(P.WORKITEM_MUTATIONS)))
     # 2026-08-07(storage-convergence M1c):32 → 37,+5 = `MEMORY_SPACE`(中心 Memory 空间)。
     # ★ 判据不是"多给一点权限",是**这个存储形态成立的前提**:手侧只有可丢弃 cache,
-    #   不给这一组,手就没有任何办法把产物送回中心(docs/design/1-citizens/bodies.md §6)。
+    #   不给这一组,手就没有任何办法把产物送回中心(docs/design/2-citizens/memory.md §6)。
     #   作用域是它自己那件活的 Context 单元,且每次调用都过 `memory_center.can_see()`
     #   (项目成员关系)—— 比失明更窄,不是更宽。
     # ★ +3 = architecture_{map,locate,impact}(系统全景查询,只读零副作用)。

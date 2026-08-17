@@ -4,6 +4,7 @@ title: "一级公民 — 谁拥有业务事实，以及它怎么把事实公开�
 status: current
 domains: [architecture, desk, goal, infra, memory, notebook, project, project-intent, team, workitem]
 canon: citizens
+owns: [domain]
 summary: "九个一级公民各自拥有一类业务事实。每个公民用两种方式之一声明自己：typed Manager 或 domain.yaml；两者都编译成同一份 DomainSurface，成为系统里唯一的对外面。"
 acceptance_questions:
   - "系统里有哪些一级公民，凭什么说某个目录是公民而另一个不是？"
@@ -11,7 +12,7 @@ acceptance_questions:
   - "typed Manager 和 domain.yaml 两种声明方式的区别是什么，各有哪些公民用？"
   - "一次写操作要不要人确认，这件事声明在哪里、有哪几档？"
   - "WorkItem 和 Project、Goal 之间是什么关系？"
-last_reconciled: "2026-08-16"
+last_reconciled: "2026-08-17"
 ---
 
 # 一级公民
@@ -47,9 +48,9 @@ last_reconciled: "2026-08-16"
 `infra` 的形态与其余八个差别较大（只读、图结构、零写口），单独成枝：见
 [`../6-infra/infra.md`](../6-infra/infra.md)。
 
-**不是公民的：** [Brain MCP](../glossary.md#brain-mcp)（`brain-mcp`）与 [Agent Profile](../glossary.md#agent-profile)（`agent-profile`）是公民的两个投影（[`../2-interfaces/`](../2-interfaces/)），
-[Cockpit](../glossary.md#cockpit)（`cockpit`）与 [Runner](../glossary.md#runner)（`runner`）是触达面（[`../3-surfaces/`](../3-surfaces/)），
-[Storage](../glossary.md#storage)（`storage`）只管字节住哪、不懂业务（[`../5-storage/`](../5-storage/)）。
+**不是公民的：** [Brain MCP](../glossary.md#brain-mcp)（`brain-mcp`）与 [Agent Profile](../glossary.md#agent-profile)（`agent-profile`）是公民的两个投影（[`../3-control/`](../3-control/)），
+[Cockpit](../glossary.md#cockpit)（`cockpit`）与 [Runner](../glossary.md#runner)（`runner`）是触达面（[`../5-surfaces/`](../5-surfaces/)），
+[Storage](../glossary.md#storage)（`storage`）只管字节住哪、不懂业务（[`../1-storage/`](../1-storage/)）。
 它们都不拥有业务事实，所以都不发布 DomainSurface。
 
 ## 一个公民怎么声明自己
@@ -144,8 +145,8 @@ input/result schema、[approval](../glossary.md#approval)）、**resources**（�
 不拥有任何工作事实。
 
 各公民的细节：
-[`workitem.md`](workitem.md) · [`project-goal-intent.md`](project-goal-intent.md) ·
-[`team.md`](team.md) · [`bodies.md`](bodies.md)
+[`workitem.md`](workitem.md) · [`goal.md`](goal.md) · [`project.md`](project.md) · [`project-intent.md`](project-intent.md) ·
+[`team.md`](team.md) · [`memory.md`](memory.md) · [`notebook.md`](notebook.md) · [`desk.md`](desk.md)
 
 ## 加一个新公民
 

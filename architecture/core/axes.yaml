@@ -8,7 +8,7 @@
 #
 # 判据:**只声明轴、开放词汇与分类边(citizen→axis · module→axis),其余全推。**
 #
-# canon:docs/design/2-interfaces/interfaces.md(canon: system-axes)
+# canon:docs/design/3-control/brain-mcp.md(canon: citizens)
 
 schema_version: 1
 
@@ -18,7 +18,7 @@ axes:
     name: 声明面
     name_en: Declaration
     question: 系统里**有哪些**一级公民,各自是什么
-    canon: system-axes
+    canon: citizens
     # 一级公民的三条判据(缺一不是公民):as-code 声明源 + 自己的 manager + 自己的 *-ops/
     citizens: [architecture, desk, goal, infra, memory, notebook, project, project-intent, team, workitem]
     modules:
@@ -37,7 +37,7 @@ axes:
     name: 上下文面
     name_en: Context
     question: 工作过程中**产生了什么**,以及这一类东西的基本操作
-    canon: context-layers
+    canon: control
     citizens: []
     modules:
       - path: domain/context.py
@@ -52,7 +52,7 @@ axes:
     name: 控制面
     name_en: Control
     question: "**怎么操作** —— 所有控制动作(不只是 CRUD)"
-    canon: brain-mcp-architecture
+    canon: control
     citizens: []
     modules:
       - path: brain-mcp
@@ -67,7 +67,7 @@ axes:
     name: 命令面
     name_en: Command
     question: 人与手**怎么触达** —— 渐进披露体现在命令的设计上
-    canon: disclosure-plane
+    canon: surfaces
     citizens: []
     modules:
       - path: agent-profile
@@ -87,7 +87,7 @@ axes:
     name: 存储面
     name_en: Storage
     question: 真相**住在哪** —— sqlite · 本地文件 · markdown
-    canon: storage-plane
+    canon: storage
     citizens: []
     modules:
       - path: storage
@@ -108,7 +108,7 @@ axes:
     name: 治理面
     name_en: Governance
     question: "**谁来管** + **用什么管**"
-    canon: team-abstraction
+    canon: selfcheck
     citizens: []
     modules:
       - path: agent-profile/system

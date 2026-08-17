@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """brain-mcp · MCP server — one-creator's brain, exposed to Claude Code over MCP.
 
-三层纵切(docs/design/3-surfaces/surfaces.md §9):本文件 = **瘦装配器**,按 persona 条件注册
+三层纵切(docs/design/5-surfaces/cockpit.md §9):本文件 = **瘦装配器**,按 persona 条件注册
 L2 意图模块;所有 `@mcp.tool()` 意图体住在能力模块(work_api/team_read/dispatch/learn_api/recall_api/cockpit_api),
 各模块薄包装 L3 适配层(Backlog/lease/team/routing/memory/notebook/reflux/plan)。
 Brain 是 Card mutation 单写入口，手通过意图面提交动作，不直写 Storage authority。
@@ -258,7 +258,7 @@ if PERSONA.SESSIONS & _surface:
 # ⚠️ `CRON_INTENTS` 不在 `PANEL_SURFACE` 里,所以 Bot persona 下这里恒不成立 —— 那是刻意的。
 if PERSONA.CRON_INTENTS & _surface:
     cron_api.register(mcp, io=_io, persona=_per, tools=PERSONA.CRON_INTENTS & _surface)
-# Agent 中继(docs/design/3-surfaces/surfaces.md):Action bot 与 `/brain` 的问 OC 通天窗都经后台 Hermes。
+# Agent 中继(docs/design/5-surfaces/cockpit.md):Action bot 与 `/brain` 的问 OC 通天窗都经后台 Hermes。
 # 闸键用 `&`(同 WorkItem/cron 那条教训);不同 surface 用 tools= 交集收窄。
 if PERSONA.AGENT_INTENTS & _surface:
     import action_session

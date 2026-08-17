@@ -1,4 +1,4 @@
-"""brain-mcp · cockpit_api — 原始工具(L2,docs/design/3-surfaces/surfaces.md §9)。
+"""brain-mcp · cockpit_api — 原始工具(L2,docs/design/5-surfaces/cockpit.md §9)。
 
 从手面**移出**的写/家务原语,保留旧名。绝大多数**只 cockpit(orchestrator)注册**
 (server.py 条件注册 + 此处 call-time 兜底);它们是 founder 控制台的手动兜底。

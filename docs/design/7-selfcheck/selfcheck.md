@@ -3,6 +3,7 @@ doc: design
 title: "自省 — 系统怎么知道自己没坏，谁来管它"
 status: current
 canon: selfcheck
+owns: []
 summary: "一条主线贯穿五档验证：声明与现实一旦对不上就编译失败。生成物带漂移门、每个模块带离线红绿例、端到端分三层、文档标准与注释纪律同样由机器守。默认档位不花钱。"
 acceptance_questions:
   - "系统怎么发现自己的某处声明和实际代码对不上了？"
@@ -10,7 +11,7 @@ acceptance_questions:
   - "端到端测试分几层，各自验什么？"
   - "每个业务模块的治理工具放在哪，为什么不集中？"
   - "文档和注释也被机器守吗，怎么守？"
-last_reconciled: "2026-08-16"
+last_reconciled: "2026-08-17"
 ---
 
 # 自省
@@ -131,17 +132,17 @@ python3 brain-mcp/ops/compile-client-manifest.py      # 可调用工具清单
 
 上面回答"已有的事归谁管"，这里回答它的逆问题：**一个还不存在的诉求，该往哪一枝加、
 改什么声明、过哪道门。** `/brain` 回答"落位"类问题时以此为唯一判据，不另立第二份
-（见 [`../3-surfaces/brain-command.md`](../3-surfaces/brain-command.md)）。
+（见 [`../5-surfaces/brain-command.md`](../5-surfaces/brain-command.md)）。
 
 | 想加的东西 | 落在哪一枝 | 改什么声明 | 门 |
 |---|---|---|---|
-| 一类新的业务事实 | `1-citizens/` | 新 Domain 的 model + [Manager](../glossary.md#manager) | `domain/compiler/build_surfaces.py --check` |
-| 给已有公民加一个操作 | `1-citizens/` | 该 Manager 的 `OperationSpec` | 同上 + Brain wire fixture |
-| 一个新的数据落盘位置 | `5-storage/` | `storage/core/layout.yaml` 增一条 | `custody` 与 `recovery` 必填 |
-| 一个新的 agent 身份 | `2-interfaces/` | System Profile（公民派生）或 Business Profile（[Team](../glossary.md#team) 派生） | `agent-profile/ops/compile.py --check` |
-| 一个新的业务角色或外部工具 | `1-citizens/` | Team 的 Role / Skill / Resource | **先落 draft，经人工晋级** |
-| 一个新的用户命令 | `3-surfaces/` | 命令 spec + `oc.requirements` | 先证明它对应人的一个真实动作 |
-| 给已有命令加一项能力 | `3-surfaces/` | 该命令的 `oc.requirements` | `release_resolver` 闭包校验 |
+| 一类新的业务事实 | `2-citizens/` | 新 Domain 的 model + [Manager](../glossary.md#manager) | `domain/compiler/build_surfaces.py --check` |
+| 给已有公民加一个操作 | `2-citizens/` | 该 Manager 的 `OperationSpec` | 同上 + Brain wire fixture |
+| 一个新的数据落盘位置 | `1-storage/` | `storage/core/layout.yaml` 增一条 | `custody` 与 `recovery` 必填 |
+| 一个新的 agent 身份 | `3-control/` | System Profile（公民派生）或 Business Profile（[Team](../glossary.md#team) 派生） | `agent-profile/ops/compile.py --check` |
+| 一个新的业务角色或外部工具 | `2-citizens/` | Team 的 Role / Skill / Resource | **先落 draft，经人工晋级** |
+| 一个新的用户命令 | `5-surfaces/` | 命令 spec + `oc.requirements` | 先证明它对应人的一个真实动作 |
+| 给已有命令加一项能力 | `5-surfaces/` | 该命令的 `oc.requirements` | `release_resolver` 闭包校验 |
 | 一只新的 [Hand](../glossary.md#hand) | `4-distribution/` | renderer + applier 各一 | install / no-op / upgrade / rollback 全绿 |
 | **只是想问或查一件事** | **不加东西** | — | 先确认既有面答不了 |
 
@@ -156,9 +157,9 @@ python3 brain-mcp/ops/compile-client-manifest.py      # 可调用工具清单
 ## 谁来管
 
 系统侧的职责由各公民的 [operator](../glossary.md#operator) 承担
-（见 [`../2-interfaces/interfaces.md`](../2-interfaces/interfaces.md)），
+（见 [`../3-control/brain-mcp.md`](../3-control/brain-mcp.md)），
 业务侧的职责由 [Team](../glossary.md#team) 的角色承担
-（见 [`../1-citizens/team.md`](../1-citizens/team.md)）。
+（见 [`../2-citizens/team.md`](../2-citizens/team.md)）。
 
 **两者不是同一个东西，也不该合并**：一个管"这个公民的模型该长什么样"，
 一个管"这条业务线上的活谁来干"。同名的角色分属两边，是最容易混的一处。

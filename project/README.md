@@ -1,14 +1,14 @@
 # project/ — 项目声明层
 
-> 🧭 架构/现状见 [`docs/design/1-citizens/project-goal-intent.md`](../docs/design/1-citizens/project-goal-intent.md)。**本文只讲怎么用。**
-<!-- design-ref: project-goal-intent -->
+> 🧭 架构/现状见 [`docs/design/2-citizens/project.md`](../docs/design/2-citizens/project.md)。**本文只讲怎么用。**
+<!-- design-ref: project -->
 
 **声明在 repo(单向下行)· 运行态在 server(横向同步)· Distribution 安装到每只手(可弃)。**
 
 本域只保留 `core/` 声明源、`views/` 读取模型、`project-ops/` 机械门与 `governance/` 体检；
 Hand target plan/render/apply 由 [`distribution/`](../distribution) 持有。
 
-设计见 [`docs/design/1-citizens/project-goal-intent.md`](../docs/design/1-citizens/project-goal-intent.md),
+设计见 [`docs/design/2-citizens/project.md`](../docs/design/2-citizens/project.md),
 决策史见 [ADR 0069](../docs/adr/0069-project-declaration-layer-three-tier-separation.md)。
 
 ## 这里放什么 / 不放什么

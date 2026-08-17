@@ -1,7 +1,7 @@
 """brain-mcp - intent/cockpit/agent_api: the MCP surface (cockpit-only) that
 relays through the Hermes Gateway.
 
-General principle (see design doc `docs/design/3-surfaces/surfaces.md` sec 0): the
+General principle (see design doc `docs/design/5-surfaces/cockpit.md` sec 0): the
 cockpit relays LLM-needing ad-hoc Q&A/runs through Brain to the resident
 Hermes Provider. Hermes may only use Brain MCP business surfaces it has
 been authorized for; it holds no Storage data and no business authority.

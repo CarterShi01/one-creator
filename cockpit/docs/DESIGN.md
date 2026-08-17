@@ -3,7 +3,7 @@ doc: design-overview
 title: "历史设计总览 — 四频道与 bus 时代(已由隧道/生命周期/WorkItem 取代)"
 status: superseded
 date: 2026-07-28
-superseded_by: "PRODUCT-DESIGN.md + one-creator docs/design/1-citizens/workitem.md"
+superseded_by: "PRODUCT-DESIGN.md + one-creator docs/design/2-citizens/workitem.md"
 ---
 
 # OC Cockpit 设计总览
@@ -12,7 +12,7 @@ superseded_by: "PRODUCT-DESIGN.md + one-creator docs/design/1-citizens/workitem.
 > 已由“收件箱 / 运行 / 记录 / 地图”取代;运行对象现由 ADR 0081 定义为业务 WorkItem。
 > 当前产品面见 [`PRODUCT-DESIGN.md`](PRODUCT-DESIGN.md),实施见
 > [`PRODUCT-EXECUTION-PLAN.md`](PRODUCT-EXECUTION-PLAN.md),系统权威见 one-creator
-> `docs/design/1-citizens/workitem.md`。下文仅保留历史背景。
+> `docs/design/2-citizens/workitem.md`。下文仅保留历史背景。
 
 > **当前产品设计**已从“数据频道平铺”演进为
 > “收件箱 / 运行 / 记录 / 地图 + Task Plane + 全局意图栏”。设计见
@@ -28,7 +28,7 @@ superseded_by: "PRODUCT-DESIGN.md + one-creator docs/design/1-citizens/workitem.
 
 | 权威文档(one-creator) | 定了什么 |
 |---|---|
-| `docs/design/3-surfaces/surfaces.md` | 活的设计:tip 定位、四频道 IA、边界宪法 |
+| `docs/design/5-surfaces/cockpit.md` | 活的设计:tip 定位、四频道 IA、边界宪法 |
 | **ADR-0062** | 边界宪法:真相源 / 带宽第一 / 跨信任域单向 push |
 | **ADR-0063** | 双向 bus:team/memory 经中立 bus 双向 · bot 去 persona · 历史有界 |
 | **ADR-0064** | 公网 team 资源服务:物化产物出私域、治理留大脑 |

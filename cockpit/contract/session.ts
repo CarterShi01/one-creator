@@ -1,5 +1,5 @@
 /**
- * L2 会话契约 —— 权威设计见 `one-creator/docs/design/3-surfaces/surfaces.md` §5.4。
+ * L2 会话契约 —— 权威设计见 `one-creator/docs/design/5-surfaces/cockpit.md` §5.4。
  *
  * ## 一句话:panel **一个字节都不存**
  *

@@ -4,8 +4,9 @@ title: "Team — 角色、装备，与「谁来做」怎么和「做什么」保
 status: current
 domains: [team]
 canon_ref: citizens
+owns: [team]
 summary: "Team 声明角色与它们的装备，用带优先级的 selector 把资源匹配给角色。它回答谁来做，不拥有任何工作事实，也不知道自己会被装到哪只手上。"
-last_reconciled: "2026-08-16"
+last_reconciled: "2026-08-17"
 ---
 
 # Team
@@ -75,4 +76,4 @@ Team 也**不拥有任何工作事实**：没有任务、没有卡片、没有�
 
 Team 更不是"全系统能力目录"。它只管**业务角色这条线的经验**；
 系统侧职责（谁维护某个公民）走 [operator](../glossary.md#operator)，
-在 [`../2-interfaces/`](../2-interfaces/)。
+在 [`../3-control/`](../3-control/)。

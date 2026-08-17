@@ -4,8 +4,9 @@ title: "WorkItem — 一次完整业务改变，从建卡到验收"
 status: current
 domains: [workitem]
 canon_ref: citizens
+owns: [workitem]
 summary: "WorkItem 是「这件事做完了没有」的唯一答案所在：它持目标与验收，用只增不改的台账记过程，用卡片图拆执行，由不绑定具体手的 Runner 领租约执行。"
-last_reconciled: "2026-08-16"
+last_reconciled: "2026-08-17"
 ---
 
 # WorkItem
@@ -108,5 +109,5 @@ worker 线程不碰这件事——避免多个线程同时去抢同一张卡。�
 ## 边界
 
 WorkItem **不拥有**：卡片正文（归 Backlog）、租约与运行事件（归 `oc.db`）、
-上下文正文（归 [`bodies.md`](bodies.md) 里的 memory）、谁来做（归 [`team.md`](team.md)）。
+上下文正文（归 [`memory.md`](memory.md)）、谁来做（归 [`team.md`](team.md)）。
 它拥有的只有"要什么、做完没有、过程里发生过什么"。

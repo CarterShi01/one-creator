@@ -15,7 +15,7 @@ deployment_status: deployed
 audiences: [founder, partner]
 exposure: public
 source_refs:
-  - docs/design/2-interfaces/interfaces.md
+  - docs/design/3-control/brain-mcp.md
   - brain-mcp/server.py
 deployment_evidence:
   - brain-mcp/README.md

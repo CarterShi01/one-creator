@@ -7,27 +7,27 @@
     },
     {
       "artifact": ".gen/domain-surfaces.v2.json",
-      "digest": "sha256:ee77521ec83b331f48fa9c36fd9aeee2ff72693bb2b0b4466676b16941af93ce"
+      "digest": "sha256:5da46aa03baf5226b4d917599b5c7862db6514c54f83534ced26dd687c84785f"
     },
     {
       "artifact": ".gen/mcp-client-manifest.v1.json",
-      "digest": "sha256:510e5bf467eab2c23efda9dbbd2c4ed5876bac7eb35bffc045e48ebb580547cd"
+      "digest": "sha256:789eaa14dbb51ef7f1795f80f8d1110cf15dec750b8dd9601fc2253c1b711337"
     },
     {
       "artifact": "agent-profile/.gen/release/catalog.json",
-      "digest": "sha256:cc373613c595f44266e3f5f7cdf6b2ac37129e47850d6a1fc2da7224030f5f66"
+      "digest": "sha256:66d530ffece184acdb0d16d0e60725496adac162b7bef74b9a5fcdeeebbf4b3e"
     },
     {
       "artifact": "brain-mcp/app/semantic/cards/cockpit/concept.cockpit.snapshot.yaml",
-      "digest": "sha256:20e2690a374c9e3549c71d4ad9e73c39bd82b2b7caca07aecfe16647f029d542"
+      "digest": "sha256:92f5c6d9fb384a341406693c7d446e1b8ee8438ae894896555613880295dfacf"
     },
     {
       "artifact": "brain-mcp/app/semantic/cards/goal/concept.goal.area.yaml",
-      "digest": "sha256:a52c718fa5b4b2b1924acc8ffed2e8aeccd9a50d60bc02d4714fb7b0205bf212"
+      "digest": "sha256:5d4b5aa86325b40c9ae3f65a81ab7e5af2e72eb9c258a8517d19b51a4b0c2549"
     },
     {
       "artifact": "brain-mcp/app/semantic/cards/goal/concept.goal.goal.yaml",
-      "digest": "sha256:fed3e55fc86c71d50b2ba3a9572805e8637dceec3db0aac55e98d6bde79fc7b0"
+      "digest": "sha256:4c185753942cd4692b695b9ed05fd18ca6937410ed06e8c2e1fadc8b51863222"
     },
     {
       "artifact": "brain-mcp/app/semantic/cards/infra/concept.infra.component.yaml",
@@ -47,7 +47,7 @@
     },
     {
       "artifact": "brain-mcp/app/semantic/cards/memory/concept.memory.artifact.yaml",
-      "digest": "sha256:2bb4f6ca65bb2f20516ffb2fc7701b81eec51b090783a95056fbb508fb158c0c"
+      "digest": "sha256:d78ae7fd68bf84f33bbcbdf8604bbd950bed7fd9130edc60285afbd1dfdf571c"
     },
     {
       "artifact": "brain-mcp/app/semantic/cards/memory/concept.memory.memory.yaml",
@@ -59,67 +59,67 @@
     },
     {
       "artifact": "brain-mcp/app/semantic/cards/project/concept.project.project.yaml",
-      "digest": "sha256:39a3a6089d8dc561736cb3ee10a8e53627b79d5c82bd87d884bf6f562974f984"
+      "digest": "sha256:555ccab1f524a26eed36e2e6d9e21728d4a0f867c34aa38d543aa338abf806ea"
     },
     {
       "artifact": "brain-mcp/app/semantic/cards/system/concept.system.brain-mcp.yaml",
-      "digest": "sha256:30d0008207fe277ecb880448c392c2ebb0c52e096f08815c83faa711829827e1"
+      "digest": "sha256:d97ee6cc0683793b31c92e68d65f183aedd042263e4267803d459f5019967822"
     },
     {
       "artifact": "brain-mcp/app/semantic/cards/system/concept.system.cockpit.yaml",
-      "digest": "sha256:9c0d9755d56f27dc889bd94a599f7de90e9c4f244ddbeea68edcb7098c368001"
+      "digest": "sha256:6c45a0d9b0b9bfb6ffbd1fdec4430f9e47f0daa311141842a169108e3aa32049"
     },
     {
       "artifact": "brain-mcp/app/semantic/cards/system/concept.system.one-creator.yaml",
-      "digest": "sha256:40c4022a833437bf6801bfee3ebd7b9b5bc5d1b8f690369ec58810f95ff24644"
+      "digest": "sha256:36bdf9c34af959017ddd8b0991b717c16bda1f9575d1d9a2d819540ffb46e84a"
     },
     {
       "artifact": "brain-mcp/app/semantic/cards/system/concept.system.semantic-catalog.yaml",
-      "digest": "sha256:c9ec3506830f907db95c1ebbeaa090af0adc24ed456e4b849e1e05413bc1cdba"
+      "digest": "sha256:9fad13f1a62d16cf397f61d124ada2dd2b441cf8b76b094384413170b0a28351"
     },
     {
       "artifact": "brain-mcp/app/semantic/cards/system/surface.system.cockpit.yaml",
-      "digest": "sha256:60efa6814995f866225aaaf16a05ae875b56284eec3178de0e0c414e9b7b6017"
+      "digest": "sha256:68fac1fb57363fbf3bab4a5632ec58cc5981458b78e791d265ddc63e9812e82f"
     },
     {
       "artifact": "brain-mcp/app/semantic/cards/task/concept.task.card.yaml",
-      "digest": "sha256:3296dabeb930a4a11082d9adffac15160e8d946c578b1f3edc853d40a230b107"
+      "digest": "sha256:e090db94e72a0246972e69a460b065f74a08097ef23dc5d0c26c6e4d37050a74"
     },
     {
       "artifact": "brain-mcp/app/semantic/cards/task/concept.task.record.yaml",
-      "digest": "sha256:86ab3b853cda3e81340470a6a850d8185c9ab22761f62db8a3e8126f659ca812"
+      "digest": "sha256:6eb5648eed4f069e99e7feec86bce2fdf884c50bd2fe1d3eaddac399f426c954"
     },
     {
       "artifact": "brain-mcp/app/semantic/cards/task/concept.task.run.yaml",
-      "digest": "sha256:cba5b013445bb126db5cd8e1372d2616542225022f6c8501774efae489ef6e14"
+      "digest": "sha256:e5765b5e21de964d2678c518c7f4ca10e119e8abca14a68f143379e6472babd9"
     },
     {
       "artifact": "brain-mcp/app/semantic/cards/task/concept.task.task.yaml",
-      "digest": "sha256:dbc2112b0d7ee5ca577b00ae26487b4409eec24d7d54415bc964a8dd98fc1692"
+      "digest": "sha256:5e202ba99fc8007c756aa5b298b1770ca0e8fe1c1c39dbf0dd6b64fc437805c4"
     },
     {
       "artifact": "brain-mcp/app/semantic/cards/task/concept.task.work-item.yaml",
-      "digest": "sha256:6b60dc4f642011786c29d5de18220873aba4f73e087b7890ac3ababb18279e40"
+      "digest": "sha256:c19b1ddfb3d5088fc48187e3d5916f5d64f79726aecd9b23e1d1ee8413969417"
     },
     {
       "artifact": "brain-mcp/app/semantic/cards/team/concept.team.agent.yaml",
-      "digest": "sha256:8b9ece5284b50b28dbea5496fa5390704a8d731a3be3cd834c441ca74e86e34b"
+      "digest": "sha256:ba00453de3a1a736513a72ef61e5d7970fb4ab605ed37519cf642372a9294f42"
     },
     {
       "artifact": "brain-mcp/app/semantic/cards/team/concept.team.engine.yaml",
-      "digest": "sha256:1c1da0f560caa916b22439a1282991aab572daa1c4216a2649b9b4b6c7c3cb76"
+      "digest": "sha256:2c14bd746433d4749652a5e4e089798747ce803db5db53b07248d6d7b2d9466c"
     },
     {
       "artifact": "brain-mcp/app/semantic/cards/team/concept.team.profile.yaml",
-      "digest": "sha256:a1d0288cb42298c80c4a9c20f0b477dd22fe736350a8a2b542be2da72c162fee"
+      "digest": "sha256:f1b6601dd427f5302c0ae51d38d9365c44d6b32729e9172cdbc0fb67d2cd6e60"
     },
     {
       "artifact": "brain-mcp/app/semantic/cards/team/concept.team.team.yaml",
-      "digest": "sha256:caff2e2e85e5317eceabdd864c146764c5ad7d4f737ab47620b2c0755a25652f"
+      "digest": "sha256:151e878e944294fc0a2dbc6c06382e4aacb12cf7ec18fa592f3116213da3c8f5"
     },
     {
       "artifact": "docs/design/README.md",
-      "digest": "sha256:856bc43e4b669c49e1f2a40580db4bfc4179af0bcfe0d5e7b410db5e581b2e8f"
+      "digest": "sha256:51d155eded5a90983b035bfb658e829a17dfdfda95a676a20fa0e2afa97097a0"
     },
     {
       "artifact": "docs/design/design-chapter-template.md",
@@ -3703,7 +3703,7 @@
       ],
       "source_refs": [
         "brain-mcp/app/snapshot.py",
-        "docs/design/3-surfaces/surfaces.md"
+        "docs/design/5-surfaces/cockpit.md"
       ],
       "provenance": {
         "artifact": "brain-mcp/app/semantic/cards/cockpit/concept.cockpit.snapshot.yaml",
@@ -3725,7 +3725,7 @@
         "不是项目 category；Area 表达注意力归属，category 表达项目类型。"
       ],
       "source_refs": [
-        "docs/design/1-citizens/citizens.md",
+        "docs/design/2-citizens/citizens.md",
         "goal/model.py"
       ],
       "provenance": {
@@ -3748,7 +3748,7 @@
         "不是 Project；Goal 定义结果，Project 承载多步交付。"
       ],
       "source_refs": [
-        "docs/design/1-citizens/citizens.md",
+        "docs/design/2-citizens/citizens.md",
         "goal/model.py"
       ],
       "provenance": {
@@ -3864,7 +3864,7 @@
         "不是 Hermes attachment；运行附件只有显式进入 Artifact Index 才成为正式 Artifact。"
       ],
       "source_refs": [
-        "docs/design/1-citizens/workitem.md",
+        "docs/design/2-citizens/workitem.md",
         "workitem/core/artifact-index.schema.json",
         "brain-mcp/domains/work/workitem_resources.py"
       ],
@@ -3934,7 +3934,7 @@
         "不是 WorkItem；Project 不持有每次业务改变的快变状态。"
       ],
       "source_refs": [
-        "docs/design/1-citizens/project-goal-intent.md",
+        "docs/design/2-citizens/project.md",
         "project/model.py"
       ],
       "provenance": {
@@ -3957,7 +3957,7 @@
         "不是新的业务真相仓库；各域继续持有自己的 authority。"
       ],
       "source_refs": [
-        "docs/design/2-interfaces/interfaces.md",
+        "docs/design/3-control/brain-mcp.md",
         "brain-mcp/server.py"
       ],
       "provenance": {
@@ -3980,7 +3980,7 @@
         "不是第二个 Task、Project 或 Memory Store。"
       ],
       "source_refs": [
-        "docs/design/3-surfaces/surfaces.md"
+        "docs/design/5-surfaces/cockpit.md"
       ],
       "provenance": {
         "artifact": "brain-mcp/app/semantic/cards/system/concept.system.cockpit.yaml",
@@ -4003,7 +4003,7 @@
       ],
       "source_refs": [
         "CLAUDE.md",
-        "docs/design/2-interfaces/interfaces.md"
+        "docs/design/3-control/brain-mcp.md"
       ],
       "provenance": {
         "artifact": "brain-mcp/app/semantic/cards/system/concept.system.one-creator.yaml",
@@ -4026,7 +4026,7 @@
         "不是向量数据库或第二套知识库。"
       ],
       "source_refs": [
-        "docs/design/3-surfaces/surfaces.md",
+        "docs/design/5-surfaces/cockpit.md",
         "docs/adr/archive/0079-cockpit-bot-scoped-function-orchestrator-and-semantic-projection.md",
         "brain-mcp/tests/selftest_handbook.py"
       ],
@@ -4045,7 +4045,7 @@
         "座舱首页"
       ],
       "source_refs": [
-        "docs/design/3-surfaces/surfaces.md"
+        "docs/design/5-surfaces/cockpit.md"
       ],
       "provenance": {
         "artifact": "brain-mcp/app/semantic/cards/system/surface.system.cockpit.yaml",
@@ -4068,7 +4068,7 @@
         "不是 Run；Card 是稳定工作节点，Run 是一次带租约的执行尝试。"
       ],
       "source_refs": [
-        "docs/design/1-citizens/workitem.md"
+        "docs/design/2-citizens/workitem.md"
       ],
       "provenance": {
         "artifact": "brain-mcp/app/semantic/cards/task/concept.task.card.yaml",
@@ -4092,7 +4092,7 @@
       ],
       "source_refs": [
         "docs/briefs/cockpit-records-authority.md",
-        "docs/design/1-citizens/citizens.md",
+        "docs/design/2-citizens/citizens.md",
         "brain-mcp/domains/record/records_tools.py"
       ],
       "provenance": {
@@ -4115,7 +4115,7 @@
         "不是 Backlog Card；同一 Card 可以有多次 Run。"
       ],
       "source_refs": [
-        "docs/design/1-citizens/workitem.md",
+        "docs/design/2-citizens/workitem.md",
         "brain-mcp/domains/execution/kanban_backlog_facade.py",
         "brain-mcp/domains/work/work_lease.py"
       ],
@@ -4139,7 +4139,7 @@
         "不是 Run；同一 Task/Card 可以有多次 Run。"
       ],
       "source_refs": [
-        "docs/design/1-citizens/workitem.md",
+        "docs/design/2-citizens/workitem.md",
         "brain-mcp/domains/execution/kanban_backlog_facade.py"
       ],
       "provenance": {
@@ -4163,7 +4163,7 @@
       ],
       "source_refs": [
         "workitem/core/workitem.schema.json",
-        "docs/design/1-citizens/workitem.md",
+        "docs/design/2-citizens/workitem.md",
         "brain-mcp/domains/work/workitem_store.py"
       ],
       "provenance": {
@@ -4187,8 +4187,8 @@
         "不是 profile 文件；profile 是一种平台物化形式。"
       ],
       "source_refs": [
-        "docs/design/2-interfaces/interfaces.md",
-        "docs/design/1-citizens/team.md"
+        "docs/design/3-control/brain-mcp.md",
+        "docs/design/2-citizens/team.md"
       ],
       "provenance": {
         "artifact": "brain-mcp/app/semantic/cards/team/concept.team.agent.yaml",
@@ -4210,7 +4210,7 @@
         "不是 Machine；Engine 是软件能力，Machine 是计算节点。"
       ],
       "source_refs": [
-        "docs/design/2-interfaces/interfaces.md",
+        "docs/design/3-control/brain-mcp.md",
         "team/core/hands.yaml"
       ],
       "provenance": {
@@ -4233,7 +4233,7 @@
         "不是安全边界；目录隔离必须依赖 sandbox、cwd 或独立实例。"
       ],
       "source_refs": [
-        "docs/design/2-interfaces/interfaces.md",
+        "docs/design/3-control/brain-mcp.md",
         "docs/abstraction-layers-overview.md"
       ],
       "provenance": {
@@ -4256,7 +4256,7 @@
         "不持有 Machine/Hand 运行资源；那些属于 Infra。"
       ],
       "source_refs": [
-        "docs/design/1-citizens/team.md",
+        "docs/design/2-citizens/team.md",
         "team/core/roster.yaml"
       ],
       "provenance": {
@@ -4343,5 +4343,5 @@
       "gap": "chapter declares no domains"
     }
   ],
-  "content_digest": "sha256:01a21aed76f2a1cfbbfc4ec1dcfb069e62a8cddee2b5ff8da5aa7eadb7e4e621"
+  "content_digest": "sha256:2e630087f55f3bf5c6e402191ad74f5d10ea38634f88859c755833e8c8481a0a"
 }

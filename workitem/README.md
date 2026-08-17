@@ -1,6 +1,6 @@
 # `workitem/` — WorkItem business contract
 
-> 🧭 Architecture and current state: [`docs/design/1-citizens/workitem.md`](../docs/design/1-citizens/workitem.md).
+> 🧭 Architecture and current state: [`docs/design/2-citizens/workitem.md`](../docs/design/2-citizens/workitem.md).
 > This file is the local operating surface only.
 <!-- design-ref: workitem -->
 
@@ -24,7 +24,7 @@ Instance locations are deliberately outside this declaration module:
 - business index and Hermes binding — authoritative in `$HERMES_HOME/oc.db`
   (ADR 0097, `workitem` table); write-time exported to
   `$HERMES_HOME/projects/<project>/workitems/<id>.yaml` (backup format, not the
-  source of truth — see [`docs/design/5-storage/storage.md`](../docs/design/5-storage/storage.md));
+  source of truth — see [`docs/design/1-storage/storage.md`](../docs/design/1-storage/storage.md));
 - shared Context and deliverable bodies:
   `<project>/docs/work/<id>-<slug>/`;
 - local Task/DAG/Run truth: Hermes Kanban.

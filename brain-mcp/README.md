@@ -1,8 +1,8 @@
 # brain-mcp — one-creator 的第一方 MCP 服务层
 
-> 🧭 模块架构见 [`docs/design/2-interfaces/interfaces.md`](../docs/design/2-interfaces/interfaces.md);
-> authority 边界与能力面见 [`docs/design/2-interfaces/interfaces.md`](../docs/design/2-interfaces/interfaces.md)。**本文只讲怎么用。**
-<!-- design-ref: interfaces -->
+> 🧭 模块架构见 [`docs/design/3-control/brain-mcp.md`](../docs/design/3-control/brain-mcp.md);
+> authority 边界与能力面见 [`docs/design/3-control/brain-mcp.md`](../docs/design/3-control/brain-mcp.md)。**本文只讲怎么用。**
+<!-- design-ref: brain-mcp -->
 
 > 把 OC 的 **Zone-0 数据操作以 MCP 工具暴露给 Hermes / Claude Code / Codex 等手消费**。
 > brain-mcp 是第一方控制中心与 glue：Card/DAG authority 在 Storage Work Unit 的 Backlog，

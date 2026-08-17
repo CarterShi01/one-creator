@@ -4,14 +4,14 @@ title: "/brain — 系统的导航手:三类问题 · 三层知识 · 零新增�
 status: current
 summary: "/brain 持有关于系统本身的只读知识,回答定位/导航/落位三类问题并给出判断,永不改变系统状态;人专用。知识分拓扑判据(人写)、名词表(join 投影)、活读面(实时)三层,分界线是会不会漂。不新造真相源:结构事实由 brain-mcp join 现有制品成唯一一份只读投影,本机现实复用 distribution release manifest,活状态实时读 Brain。落点为 entrypoint requirements + application://self resource。"
 canon_ref: surfaces
-last_reconciled: "2026-08-16"
+last_reconciled: "2026-08-17"
 ---
 
 # `/brain`
 
-> 命令面里的位置见 [`surfaces.md`](surfaces.md);扩展点见
+> 命令面里的位置见 [`hand-agent.md`](hand-agent.md);扩展点见
 > [`../7-selfcheck/selfcheck.md`](../7-selfcheck/selfcheck.md);披露纪律见
-> [`../2-interfaces/boundaries.md`](../2-interfaces/boundaries.md)。
+> [`../3-control/boundaries.md`](../3-control/boundaries.md)。
 
 ## 0. 一句话
 
@@ -240,11 +240,11 @@ distribution release_resolver ── 闭包校验:查不到即 fail           (�
 2. **人专用。** 不作为模型可自触的能力暴露。
 3. **不新造真相源。** 每个事实仍归各自 authority;`/brain` 的一切知识都是投影或实时读。
 4. **A 层不含可编译事实**,B 层不含正文与推测出来的边。
-5. **未披露不等于禁止,已披露不等于授权** —— 沿用 [`../2-interfaces/boundaries.md`](../2-interfaces/boundaries.md),`/brain` 的读面不替代 authorization。
+5. **未披露不等于禁止,已披露不等于授权** —— 沿用 [`../3-control/boundaries.md`](../3-control/boundaries.md),`/brain` 的读面不替代 authorization。
 6. **落位止于四件套**,不越界到"该不该做"(`/ask`)与"落板"(`/do`)。
 7. **不开新命令。** 关于系统的只读需求进本命令,封顶法不破。
 
 ## 10. 相邻章节
 
-[`surfaces.md`](surfaces.md)(命令面的位置)· [`progressive-disclosure.md`](progressive-disclosure.md)(四档披露的通则)·
-[`../2-interfaces/boundaries.md`](../2-interfaces/boundaries.md)(披露不等于授权)
+[`hand-agent.md`](hand-agent.md)(命令面的位置)· [`progressive-disclosure.md`](progressive-disclosure.md)(四档披露的通则)·
+[`../3-control/boundaries.md`](../3-control/boundaries.md)(披露不等于授权)

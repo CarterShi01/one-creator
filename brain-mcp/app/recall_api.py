@@ -1,4 +1,4 @@
-"""brain-mcp · recall_api — RECALL 横切只读(L2 意图层,docs/design/3-surfaces/surfaces.md §9)。
+"""brain-mcp · recall_api — RECALL 横切只读(L2 意图层,docs/design/5-surfaces/cockpit.md §9)。
 
 只读召回:记忆(recall_memory)/ 笔记本(recall_notebook)/ 看板(recall_board)。按总原则
 **只读 recall 可直调**(无副作用,hook 也靠它注入)。薄包装 L3 适配层(memory_tools/notebook_tools/

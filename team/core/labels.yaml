@@ -6,7 +6,7 @@
 #
 # selector 语义:遵循 K8s label selector(== / != / in)+ OC 两处明示扩展:
 #   · 布尔组合 and/or/not/()        · `~` 子树匹配(值取 division 树节点,匹配该节点+子孙)
-# 详见 docs/design/1-citizens/team.md §3。
+# 详见 docs/design/2-citizens/team.md §3。
 #
 # 加新值 = 加一行(刻意注册):新项目 → project 加一行(同建 board);新执行手 → hand 加一行(同写 hands.yaml 条目)。
 

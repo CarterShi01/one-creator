@@ -29,10 +29,10 @@ MARKERS = ["ADR 0036", "0036", "ADR 0034", "0034", "旧", "合一", "合并", "�
 
 # Only these active-truth docs are scanned, relative to the repo root.
 ACTIVE_DOCS = [
-    "docs/design/1-citizens/team.md",
+    "docs/design/2-citizens/team.md",
     "docs/design/4-distribution/distribution.md",
-    "docs/design/2-interfaces/interfaces.md",
-    "docs/design/1-citizens/team.md",
+    "docs/design/3-control/brain-mcp.md",
+    "docs/design/2-citizens/team.md",
     "team/README.md",
     "team/docs/HANDS.md",
     # the team-ops / team-builder operating surface is active truth too
@@ -42,7 +42,7 @@ ACTIVE_DOCS = [
     "agent-profile/system/skills/infra-ops-lifecycle.md",
     "agent-profile/system/policies/infra-manager.md",
     "distribution/entrypoints/README.md",
-    "docs/design/2-interfaces/interfaces.md",
+    "docs/design/3-control/brain-mcp.md",
     "domain/README.md",
     "agent-profile/README.md",
     "distribution/README.md",

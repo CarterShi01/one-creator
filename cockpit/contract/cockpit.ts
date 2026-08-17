@@ -283,7 +283,7 @@ export interface TeamSummary {
   roles: number;
   divisions: { key: string; label: string; count: number }[];
   /**
-   * 资源门户(one-creator `docs/design/3-surfaces/surfaces.md`)在座舱里的落地面。
+   * 资源门户(one-creator `docs/design/5-surfaces/cockpit.md`)在座舱里的落地面。
    *
    * 心智铉死在那份设计里:**team = 资源管理器**——资源是一等公民,角色是消费者。
    * 故这里既给 roster(我有谁)也给 resources(我有什么本事)+ 两者的复用关系。

@@ -497,7 +497,7 @@
       "server": "mcp-server://team/shadcn-ui"
     },
     {
-      "description": "team-builder 的工具层(team-ops 流水线 typed 工具):team_discover(搜外部)/ team_evaluate(deps.dev 健康)/ team_vet(第三方安全扫)/ team_checkup(团队体检)/ team_roster_read(读真相源)/ team_apply(提交+脑侧部署)。把 pipeline/* 脚本包成函数调用,team-builder 不再从 prose 重构 bash(R1,docs/design/1-citizens/team.md)。",
+      "description": "team-builder 的工具层(team-ops 流水线 typed 工具):team_discover(搜外部)/ team_evaluate(deps.dev 健康)/ team_vet(第三方安全扫)/ team_checkup(团队体检)/ team_roster_read(读真相源)/ team_apply(提交+脑侧部署)。把 pipeline/* 脚本包成函数调用,team-builder 不再从 prose 重构 bash(R1,docs/design/2-citizens/team.md)。",
       "operations": [],
       "ref": "team://resource/team-ops",
       "server": "mcp-server://team/team-ops"
@@ -509,7 +509,7 @@
       "server": "mcp-server://team/trivy"
     }
   ],
-  "content_digest": "sha256:78a981acb7d7f5398a2946f072d462a95fefc707426d714e11cc012e7bf157da",
+  "content_digest": "sha256:7d3157d7b537e6fee58e2fe33c6a5b0e71f13dc4634c9ad174ff00b45856e5bc",
   "operations": [
     {
       "approval": "runtime-policy",
@@ -8757,7 +8757,7 @@
       ]
     }
   ],
-  "source_revision": "sha256:36ee8aa6135751e07a58cd67b43e9f22ee90656bc5041973a0648cb3d217b78e",
+  "source_revision": "sha256:5c895b7ba82f4f327bfd563bc77e37a951c4a5d1e8f8f8268b48c2fd91d4eef2",
   "surface": {
     "principal": "founder",
     "role": "worker"

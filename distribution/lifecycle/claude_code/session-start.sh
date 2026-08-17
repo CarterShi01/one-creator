@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# SessionStart hook — 渐进式暴露(2026-08-07,docs/design/3-surfaces/progressive-disclosure.md):
+# SessionStart hook — 渐进式暴露(2026-08-07,docs/design/5-surfaces/progressive-disclosure.md):
 # 只报【项目】身份这一项有用 delta。release 漂移由 `oc doctor` 对
 # InstalledState 与 Distribution manifest 判断；runtime hook 不读取源码仓库。
 # 本文件由 Distribution 打进 Claude Code plugin，并经 hooks.json 原生注册。
@@ -20,7 +20,7 @@ CTX=""
 
 # 面身份注入 —— 已删(2026-08-07,渐进式暴露重设计 P0):ADR 0091(accepted, 2026-08-05)
 # 已退役 hand/orchestrator 双面(persona 32 面闭集塌成一份工具清单),这条注入的是已死模型的
-# 能力分级信息。见 docs/design/3-surfaces/progressive-disclosure.md §2 与 docs/adr/0091-*.md。
+# 能力分级信息。见 docs/design/5-surfaces/progressive-disclosure.md §2 与 docs/adr/0091-*.md。
 
 # 项目身份注入(ADR 0069 落地阶段 ④ 接线)——「我在哪个项目、它是什么」。
 # `<cwd>/.oc/project` 是 `oc join` 写入的最小、权威本地身份；可选的

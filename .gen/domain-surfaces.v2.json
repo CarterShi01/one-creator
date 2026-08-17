@@ -3,7 +3,7 @@
     "max_reader": 2,
     "min_reader": 2
   },
-  "content_digest": "sha256:36ee8aa6135751e07a58cd67b43e9f22ee90656bc5041973a0648cb3d217b78e",
+  "content_digest": "sha256:5c895b7ba82f4f327bfd563bc77e37a951c4a5d1e8f8f8268b48c2fd91d4eef2",
   "domains": [
     {
       "objects": [
@@ -341,7 +341,7 @@
       },
       "ref": "domain://architecture",
       "resources": [],
-      "source_digest": "sha256:e5ec4da07f012bbccd12e0c7e823f16b16c81117e6f1c5d2424edf356611bfb7",
+      "source_digest": "sha256:902d1b830426eaaa50383e80b814e7f6d7424ef07987c58df40b42fc10c194bf",
       "summary": "系统全景模型:六根功能轴的定义、概念图与模块边界;把散在各处的声明 join 成一张可查询的图。",
       "title": "Architecture",
       "truth": {
@@ -2032,7 +2032,7 @@
       },
       "ref": "domain://infra",
       "resources": [],
-      "source_digest": "sha256:f35fca76e78494a00fd5d18a04ec80d3845b76156c27fc247990f2e78265999c",
+      "source_digest": "sha256:99cd09aacf1cc9caae10c2fe53196a1d06c0e07bbc94ab95e0351d0267d90822",
       "summary": "Machine、Hand 与 Component 的基础设施 as-code 声明域。",
       "title": "Infra",
       "truth": {
@@ -3172,7 +3172,7 @@
           "visibility": "scoped"
         }
       ],
-      "source_digest": "sha256:4fe211c9b6a28efc04db1ff3032db4f34c1c22b6693fcf32c5af6c58ada9600b",
+      "source_digest": "sha256:57e66640571a50974b8e1369165f0d891875db98accaf4613f9322fae8c33070",
       "summary": "项目身份、归属 Area/Goal、成员可见性与物化落点的声明域。",
       "title": "Project",
       "truth": {
@@ -4300,7 +4300,7 @@
           "visibility": "scoped"
         }
       ],
-      "source_digest": "sha256:8f0801b6ce8ad675b6a486165f4d8f87638d5fc084605d0142cf795eb6b3e291",
+      "source_digest": "sha256:409d4dc0bfb5236cabe7ccd4fa7603bdebbd59ca0f5965bf17aa445ee8a55d14",
       "summary": "Agent 身份、角色路由、能力绑定与 team-owned 内容件的声明域。",
       "title": "Team",
       "truth": {

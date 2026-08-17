@@ -145,7 +145,7 @@ root 派给 team-builder,带 source_role + digest"。解耦后 `workflow.py` 与
 - **下一步**:配置 `OC_STORAGE_SNAPSHOT_ROOT` 或对象存储 adapter → 定时 snapshot → 空根 restore drill →
   给 Doctor 写 verified receipt 并恢复严格 `--require-backups` 门。
 - **引用**:`storage/storage-ops/backup_snapshot.py` · `storage/storage-ops/doctor.py` ·
-  `docs/design/5-storage/storage.md` §6
+  `docs/design/1-storage/storage.md` §6
 
 ## `oc run` runner 的生产启用与在线故障演练
 
@@ -253,7 +253,7 @@ root 派给 team-builder,带 source_role + digest"。解耦后 `workflow.py` 与
   决定删除、改名或保留 `audiences/exposure`；同时清理已退役 Partner 能力分级的术语。
 - **引用**:[ADR 0091](adr/0091-authentication-as-the-only-authorization-boundary.md) ·
   [ADR 0078](adr/0078-cockpit-local-semantic-catalog-runtime-context-and-action-registry.md) ·
-  `cockpit/panel/src/semantic/catalog.ts` · [`docs/design/3-surfaces/surfaces.md`](design/semantic-handbook.md)
+  `cockpit/panel/src/semantic/catalog.ts` · [`docs/design/5-surfaces/cockpit.md`](design/semantic-handbook.md)
 
 ---
 
@@ -363,7 +363,7 @@ root 派给 team-builder,带 source_role + digest"。解耦后 `workflow.py` 与
   ④ 一并裁 `brain-mcp/domains/` 是否要与顶层一级公民目录对齐。
 - **引用**:`storage/core/layout.yaml` · `context/manager.py:222` ·
   `docs/briefs/context-protocol-object-db-spec-and-plan.md` P14 ·
-  `docs/design/2-interfaces/context.md` §12
+  `docs/design/3-control/context.md` §12
 
 ## Memory 人侧正文读面与 Provider profile 记忆清理
 
@@ -373,7 +373,7 @@ root 派给 team-builder,带 source_role + digest"。解耦后 `workflow.py` 与
   真正缺的是**给人看的正文面**：现有 UI 只能展示 ref，不能在授权后按需浏览/搜索正文。
   状态:待设计 · 归属:创始人 + architect · 下一步:在“独立 Memory 页”与“Project/WorkItem 横切抽屉”间
   选最小形态 → 正文仍经 Brain 权限读、按需取、不进快照 → 补跨 principal 同貌负例与浏览器 E2E ·
-  引用:[`docs/design/1-citizens/bodies.md`](design/memory-plane.md) §0/§6 ·
+  引用:[`docs/design/2-citizens/memory.md`](design/memory-plane.md) §0/§6 ·
   `brain-mcp/domains/memory/memory_center.py` · `cockpit/panel/src/project.ts`
 
 - **Provider profile 记忆缺少按来源清理机制**:Hermes CLI 调 profile 默认会写该 profile 的原生记忆；

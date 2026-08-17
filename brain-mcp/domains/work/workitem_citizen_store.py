@@ -3,7 +3,7 @@
 Bridges shape mismatch: adds ref field (not stored), dispatches put_row to create/replace,
 wraps NotFound → None. Does not cache, validate, or duplicate logic.
 
-See docs/design/1-citizens/workitem.md.
+See docs/design/2-citizens/workitem.md.
 """
 from workitem_errors import WorkItemNotFound
 import workitem_store

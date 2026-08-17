@@ -16,7 +16,7 @@ audiences: [founder, partner]
 exposure: scoped
 source_refs:
   - brain-mcp/app/snapshot.py
-  - docs/design/3-surfaces/surfaces.md
+  - docs/design/5-surfaces/cockpit.md
 deployment_evidence:
   - brain-mcp/app/snapshot.py
 relations:

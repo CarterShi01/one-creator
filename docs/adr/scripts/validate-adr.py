@@ -478,6 +478,48 @@ def main():
                 errors.append(f"枝干 '{bid}' 有 {len(holders)} 篇争夺 canon:{holders}(每枝恰好一篇)")
             elif not holders and by_branch.get(bid):
                 errors.append(f"枝干 '{bid}' 有章节但没有 canon 篇({b['dir']}/ 缺一篇持 canon:{bid})")
+        # ── G_owns: module coverage —— non-overlap + completeness ──────────
+        # canon answers "who narrates this branch"; owns answers "who is on the
+        # hook for module X" — additive across every chapter in the branch, not
+        # exclusive to the canon holder. A branch can have modules with zero
+        # narrative canon debate but still leave a module unclaimed (the
+        # architecture/ hole this gate exists to catch): canon uniqueness alone
+        # never notices, because it only ever asks about the branch as a whole.
+        # Cross-cutting chapters (boundaries.md, learning.md, ...) legitimately
+        # own nothing new and simply omit `owns`.
+        # Completeness is enforced per branch, not globally: a corpus that predates
+        # `owns` (older fixtures, an installed project that has not adopted it yet)
+        # has zero chapters declaring it, and must keep validating on canon alone.
+        # The moment one chapter in a branch opts in, that branch's coverage must
+        # be exact — adoption is per-branch and, once started, non-optional.
+        _claimed = {}          # module -> [file, ...]
+        _branch_uses_owns = set()
+        for p2, dfm2 in design_chapters.items():
+            rel = os.path.relpath(p2, design_dir)
+            top = rel.split(os.sep)[0] if os.sep in rel else None
+            br = _bdir.get(top)
+            if br is None:
+                continue
+            owns2 = _as_list(dfm2.get("owns"))
+            if owns2:
+                _branch_uses_owns.add(br["id"])
+            for owned in owns2:
+                if owned not in (br.get("modules") or []):
+                    errors.append(f"{p2}: owns 声明了 '{owned}',但它不在所在枝干 '{br['id']}' 的 "
+                                  f"modules 列表里(owns 只能领所在枝干已声明要覆盖的模块)")
+                    continue
+                _claimed.setdefault(owned, []).append(p2)
+        for bid, b in _bid.items():
+            if bid not in _branch_uses_owns:
+                continue
+            for mod in b.get("modules") or []:
+                holders2 = _claimed.get(mod, [])
+                if len(holders2) > 1:
+                    errors.append(f"模块 '{mod}' 被 {len(holders2)} 篇同时 owns:{holders2}"
+                                  f"(owns 不许重叠——一个模块只能有一篇声明拥有它)")
+                elif not holders2:
+                    errors.append(f"枝干 '{bid}' 的模块 '{mod}' 没有任何章节 owns 它"
+                                  f"(覆盖洞——新增/迁移目录后必须有一篇认领,不能靠人数模块列表发现)")
     else:
         for domain, holders in canon_holders.items():
             current = [f for f, st2 in holders if st2 == "current"]

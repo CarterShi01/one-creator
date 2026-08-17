@@ -34,7 +34,7 @@ CORE = os.path.join(ARCH, "core")
 OUT = os.path.join(ARCH, ".gen", "views", "system-model.v1.json")
 
 CARDS_GLOB = os.path.join(REPO, "brain-mcp", "app", "semantic", "cards", "*", "*.yaml")
-DESIGN_GLOB = os.path.join(REPO, "docs", "design", "*.md")
+DESIGN_GLOB = os.path.join(REPO, "docs", "design", "**", "*.md")
 
 
 def _yaml(path):
@@ -169,7 +169,7 @@ def build():
     # ── 4. Canon chapters, declared by design frontmatter ───────────────────
     axis_canon = {a.get("canon"): "axis.%s" % a["id"] for a in axes if a.get("canon")}
     canon_by_file = {}
-    for path in sorted(glob.glob(DESIGN_GLOB)):
+    for path in sorted(glob.glob(DESIGN_GLOB, recursive=True)):
         front = _frontmatter(path)
         canon = front.get("canon")
         if not canon or canon.startswith("<"):        # skip template placeholders

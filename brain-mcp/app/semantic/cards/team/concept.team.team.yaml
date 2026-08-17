@@ -15,7 +15,7 @@ deployment_status: deployed
 audiences: [founder, partner]
 exposure: public
 source_refs:
-  - docs/design/1-citizens/team.md
+  - docs/design/2-citizens/team.md
   - team/core/roster.yaml
 deployment_evidence:
   - team/governance/checkup.py

@@ -3,7 +3,7 @@
 Business repositories own row semantics. This module owns only location,
 connections, transactions, schema, and versioning.
 
-See docs/design/2-interfaces/context.md §5.
+See docs/design/3-control/context.md §5.
 """
 
 from __future__ import annotations

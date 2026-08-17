@@ -49,13 +49,15 @@ def _anchors(d):
 _QUESTIONS = ("acceptance_questions:\n" + "".join(f'  - "问题 {i} 够长吗"\n' for i in range(1, 6)))
 
 
-def _chapter(d, title, *, canon=None, canon_ref=None, status="current", body="", anchors=True):
+def _chapter(d, title, *, canon=None, canon_ref=None, owns=None, status="current", body="", anchors=True):
     fm = [f"doc: design", f"title: {title}", f"status: {status}"]
     if canon:
         fm.append(f"canon: {canon}")
         fm.append(_QUESTIONS.rstrip("\n"))
     if canon_ref:
         fm.append(f"canon_ref: {canon_ref}")
+    if owns:
+        fm.append("owns: [" + ", ".join(owns) + "]")
     return "---\n" + "\n".join(fm) + "\n---\n# " + title + "\n" + (_anchors(d) if anchors else "") + body
 
 
@@ -104,7 +106,7 @@ def main():
     # red (G4): a dead path anchor. A chapter whose anchors do not resolve is
     # describing something that is not there any more.
     d = _scaffold()
-    _write(os.path.join(d, "design", "1-citizens", "anchored.md"),
+    _write(os.path.join(d, "design", "2-citizens", "anchored.md"),
            _chapter(d, "anchored", canon_ref="citizens",
                     body="看 `" + os.path.basename(os.path.normpath(d)) + "/anchors/nowhere.py` 这个锚点。\n"))
     rc, out = _run(d)
@@ -113,7 +115,7 @@ def main():
 
     # red (G4): fewer than three live anchors — no ground truth under the chapter
     d = _scaffold()
-    _write(os.path.join(d, "design", "1-citizens", "bare.md"),
+    _write(os.path.join(d, "design", "2-citizens", "bare.md"),
            _chapter(d, "bare", canon_ref="citizens", anchors=False))
     rc, out = _run(d)
     chk("红:活代码锚点 < 3 → rc!=0", rc != 0 and "活代码锚点" in out, out)
@@ -121,7 +123,7 @@ def main():
 
     # red (G9): design docs state the end state; decision history lives elsewhere
     d = _scaffold()
-    _write(os.path.join(d, "design", "1-citizens", "hist.md"),
+    _write(os.path.join(d, "design", "2-citizens", "hist.md"),
            _chapter(d, "hist", canon_ref="citizens", body="这个部件已退役,见 ADR 0042。\n"))
     rc, out = _run(d)
     chk("红:正文含历史叙述/ADR 编号 → rc!=0", rc != 0 and "只写终态" in out, out)
@@ -129,7 +131,7 @@ def main():
 
     # green (G9): the same words inside code spans are identifiers, not narration
     d = _scaffold()
-    _write(os.path.join(d, "design", "1-citizens", "ident.md"),
+    _write(os.path.join(d, "design", "2-citizens", "ident.md"),
            _chapter(d, "ident", canon_ref="citizens", body="存储位 `recovery.legacy-provider` 的备份策略。\n"))
     rc, out = _run(d)
     chk("绿:代码 span 里的 legacy 等词不误报 → rc=0", rc == 0, out)
@@ -137,7 +139,7 @@ def main():
 
     # red: a done/superseded chapter must not linger in design/
     d = _scaffold()
-    _write(os.path.join(d, "design", "1-citizens", "b.md"),
+    _write(os.path.join(d, "design", "2-citizens", "b.md"),
            _chapter(d, "done plan", canon_ref="citizens", status="done"))
     rc, out = _run(d)
     chk("红:design status != current → rc!=0", rc != 0 and "只放现状" in out, out)
@@ -145,7 +147,7 @@ def main():
 
     # red (G1): two chapters in one branch claiming canon
     d = _scaffold()
-    _write(os.path.join(d, "design", "1-citizens", "dupe.md"),
+    _write(os.path.join(d, "design", "2-citizens", "dupe.md"),
            _chapter(d, "dupe", canon="citizens"))
     rc, out = _run(d)
     chk("红:一枝两篇争夺 canon → rc!=0", rc != 0 and "争夺 canon" in out, out)
@@ -153,7 +155,7 @@ def main():
 
     # red (G2): canon_ref pointing across branches
     d = _scaffold()
-    _write(os.path.join(d, "design", "1-citizens", "cross.md"),
+    _write(os.path.join(d, "design", "2-citizens", "cross.md"),
            _chapter(d, "cross", canon_ref="storage"))
     rc, out = _run(d)
     chk("红:canon_ref 跨枝 → rc!=0", rc != 0 and "附属只能附属于自己所在的枝" in out, out)
@@ -166,9 +168,42 @@ def main():
     chk("红:未归枝的平铺章节 → rc!=0", rc != 0 and "未归枝" in out, out)
     shutil.rmtree(d)
 
+    # red (G_owns): two chapters in one branch both claim the same module
+    d = _scaffold()
+    _write(os.path.join(d, "design", "3-control", "control.md"),
+           _chapter(d, "control", canon="control", owns=["brain-mcp", "agent-profile", "architecture"]))
+    _write(os.path.join(d, "design", "3-control", "dupe-owns.md"),
+           _chapter(d, "dupe-owns", canon_ref="control", owns=["brain-mcp"]))
+    rc, out = _run(d)
+    chk("红:owns 重叠 → rc!=0", rc != 0 and "owns 不许重叠" in out, out)
+    shutil.rmtree(d)
+
+    # red (G_owns): a branch adopts owns but leaves a declared module unclaimed
+    d = _scaffold()
+    _write(os.path.join(d, "design", "3-control", "control.md"),
+           _chapter(d, "control", canon="control", owns=["brain-mcp"]))
+    rc, out = _run(d)
+    chk("红:owns 覆盖洞(遗漏模块) → rc!=0", rc != 0 and "覆盖洞" in out, out)
+    shutil.rmtree(d)
+
+    # green (G_owns): owns exactly covers the branch's modules, no gap, no overlap
+    d = _scaffold()
+    _write(os.path.join(d, "design", "3-control", "control.md"),
+           _chapter(d, "control", canon="control", owns=["brain-mcp", "agent-profile", "architecture"]))
+    rc, out = _run(d)
+    chk("绿:owns 完整覆盖无重叠 → rc=0", rc == 0, out)
+    shutil.rmtree(d)
+
+    # green (G_owns): a branch that never adopts owns keeps validating on canon
+    # alone — adoption is per-branch, not retroactive.
+    d = _scaffold()
+    rc, out = _run(d)
+    chk("绿:未采用 owns 的枝不受该闸约束 → rc=0", rc == 0, out)
+    shutil.rmtree(d)
+
     # red: canon and canon_ref are mutually exclusive
     d = _scaffold()
-    _write(os.path.join(d, "design", "1-citizens", "both.md"),
+    _write(os.path.join(d, "design", "2-citizens", "both.md"),
            "---\ndoc: design\ntitle: both\nstatus: current\ncanon: citizens\ncanon_ref: citizens\n---\n# b\n")
     rc, out = _run(d)
     chk("红:同持 canon 与 canon_ref → rc!=0", rc != 0 and "互斥" in out, out)
@@ -176,7 +211,7 @@ def main():
 
     # red: a canon chapter without its five acceptance questions has no G8 input
     d = _scaffold()
-    _write(os.path.join(d, "design", "1-citizens", "citizens.md"),
+    _write(os.path.join(d, "design", "2-citizens", "citizens.md"),
            "---\ndoc: design\ntitle: c\nstatus: current\ncanon: citizens\n---\n# c\n" + _anchors(d))
     rc, out = _run(d)
     chk("红:canon 篇缺 5 条 acceptance_questions → rc!=0", rc != 0 and "acceptance_questions" in out, out)
@@ -194,7 +229,7 @@ def main():
     # red (G6): a term used but never linked to its one definition
     d = _scaffold()
     _write(os.path.join(d, "design", "glossary.md"), "# 术语表\n\n### 一级公民\n\n定义。\n")
-    _write(os.path.join(d, "design", "1-citizens", "term.md"),
+    _write(os.path.join(d, "design", "2-citizens", "term.md"),
            _chapter(d, "term", canon_ref="citizens", body="这里提到一级公民但没链过去。\n"))
     rc, out = _run(d)
     chk("红:术语未链词表 → rc!=0", rc != 0 and "没链到词表" in out, out)

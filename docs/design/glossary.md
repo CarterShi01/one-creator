@@ -11,7 +11,7 @@ OC 专有名词的**唯一定义处**。各章节首次用到某个词时链到�
 
 系统里一个自己拥有业务事实、并把这些事实的读写操作公开出来的模块。判据是它向外发布了
 一份 [DomainSurface](#domainsurface)；不是"有个目录"就算。当前有九个。详见
-[`1-citizens/citizens.md`](1-citizens/citizens.md)。
+[`2-citizens/citizens.md`](2-citizens/citizens.md)。
 
 ### DomainSurface
 

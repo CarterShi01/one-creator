@@ -2,9 +2,9 @@
 doc: design
 title: "上下文编译 — 把无界的现场裁成刚好够用的一份"
 status: current
-canon_ref: interfaces
+canon_ref: control
 summary: "每个宿主声明自己的 ContextProtocol，编译器按接收者与预算把它编成一份有界的 ContextPack。上下文没有全局表，也没有第二份正文——它永远是即时编译的产物。"
-last_reconciled: "2026-08-16"
+last_reconciled: "2026-08-17"
 ---
 
 # 上下文编译
@@ -85,7 +85,7 @@ WorkItem，编译出有界的 envelope，把这张卡的工具策略作为运行
 
 一次工作结束时，编译时引用过的东西不会自动变成长期记忆。**沉淀是显式的**：
 `learn_deposit` 往项目记忆写，走 WorkItem 作用域；往长期记忆写要人确认
-（见 [`../1-citizens/bodies.md`](../1-citizens/bodies.md)）。
+（见 [`../2-citizens/memory.md`](../2-citizens/memory.md)）。
 
 **编译是读，沉淀是写，两者不共用通道。** 如果编译顺手就把看过的东西存下来，
 长期记忆会被过程噪音淹掉——而它恰恰是最需要精选的那一层。

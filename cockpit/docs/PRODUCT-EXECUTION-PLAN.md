@@ -4,7 +4,7 @@ title: "历史产品执行计划 — 生命周期界面 + 已退役 Task Plane P
 status: superseded
 date: 2026-07-28
 design: "PRODUCT-DESIGN.md"
-task_authority: "superseded by one-creator docs/design/1-citizens/workitem.md + ADR 0081"
+task_authority: "superseded by one-creator docs/design/2-citizens/workitem.md + ADR 0081"
 branch: "per-phase worktree"
 worktree: "do not reuse the completed intent-lifecycle worktree"
 superseded_by: "ADR 0079 terminal Function Calling migration"

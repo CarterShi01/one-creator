@@ -15,7 +15,7 @@ deployment_status: deployed
 audiences: [founder]
 exposure: private
 source_refs:
-  - docs/design/1-citizens/workitem.md
+  - docs/design/2-citizens/workitem.md
 deployment_evidence:
   - brain-mcp/domains/execution/kanban_backlog_facade.py
   - storage/storage-ops/selftest_backlog_seam.py

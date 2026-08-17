@@ -15,7 +15,7 @@ deployment_status: deployed
 audiences: [founder, partner]
 exposure: scoped
 source_refs:
-  - docs/design/1-citizens/project-goal-intent.md
+  - docs/design/2-citizens/project.md
   - project/model.py
 deployment_evidence:
   - project/governance/checkup.py

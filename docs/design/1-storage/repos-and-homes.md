@@ -4,7 +4,7 @@ title: "四种落点 — 声明仓、数据仓、Provider 家目录、手侧缓�
 status: current
 canon_ref: storage
 summary: "同一个项目的东西散落在四个物理落点，分法不是随意的：按分发面、敏感度、写入模型与恢复故障域切。只有前两个是真相，后两个随时可丢。"
-last_reconciled: "2026-08-16"
+last_reconciled: "2026-08-17"
 ---
 
 # 四种落点
@@ -75,4 +75,4 @@ last_reconciled: "2026-08-16"
 
 个人知识库住 `$OC_NOTEBOOK_DIR`，是一个独立的双向同步库。
 OC 只往它的 `inbox` 投递（`notebook/domain.yaml` 的写口），**不备份它、不管它住哪**——
-见 [`../1-citizens/bodies.md`](../1-citizens/bodies.md)。它是人的东西，不是系统的。
+见 [`../2-citizens/notebook.md`](../2-citizens/notebook.md)。它是人的东西，不是系统的。

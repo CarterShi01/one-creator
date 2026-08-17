@@ -12,7 +12,7 @@ import sys
 ROOT = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 CMD = os.path.join(ROOT, "distribution", "entrypoints", "specs")
 CMD_README = os.path.join(ROOT, "distribution", "entrypoints", "README.md")
-DESIGN = os.path.join(ROOT, "docs", "design", "command-surface.md")
+DESIGN = os.path.join(ROOT, "docs", "design", "5-surfaces", "cockpit.md")
 
 results = []
 
