@@ -7,16 +7,18 @@ import {
 import type { DeskProjection } from "../../types";
 
 /**
- * The Central Desk browser, shared by the standalone storage panel and each
- * project's file tab.
+ * The Central Desk browser.
  *
- * One component with a `rootPath` rather than two browsers: the project tab and
- * the storage panel differ only in where they start, and writing the second
- * copy is how the two would drift into disagreeing about path handling — the
- * one part of this surface where a mistake escapes the principal's own space.
+ * Desk is **principal-scoped and deliberately not project-scoped**: it holds
+ * the unsorted and the common — files that belong to no project. An earlier
+ * revision took a `rootPath` so a project page could mount `projects/<slug>`
+ * as that project's files. That was wrong at the model level, not merely in
+ * the UI: it invented a project↔Desk binding the storage layout does not have,
+ * and pointed at a Desk directory convention no code enforces. What belongs to
+ * a project is its memory (`project.memory`) and its work units (`work.unit`),
+ * both under the Memory authority and addressed by project.
  *
- * `rootPath` is a hard floor, not a starting hint: navigation can never climb
- * above it, so a project's file tab cannot wander into another project's tree.
+ * So there is exactly one root, the principal's own, and no caller re-anchors it.
  *
  * The previous version had none of the ordinary affordances of a file browser —
  * no breadcrumb (only an "up" button), no search, no sorting despite mtime
@@ -39,15 +41,10 @@ interface TrashReceipt {
 }
 
 export function DeskBrowser({
-  rootPath = "",
   desk,
-  dense,
 }: {
-  /** Hard navigation floor. "" is the principal's Desk root. */
-  rootPath?: string;
   /** `null` = Desk Authority unreachable, which is not the same as empty. */
   desk?: DeskProjection | null;
-  dense?: boolean;
 }) {
   const [rel, setRel] = useState("");
   const [entries, setEntries] = useState<DeskEntry[]>([]);
@@ -60,16 +57,10 @@ export function DeskBrowser({
   const [trashed, setTrashed] = useState<TrashReceipt[]>([]);
   const [error, setError] = useState<string | null>(null);
 
-  /** Absolute Desk path for a path relative to the root. */
-  const absolute = useCallback(
-    (relative: string) => [rootPath, relative].filter(Boolean).join("/"),
-    [rootPath],
-  );
-
   const refresh = useCallback(async (next = rel) => {
     setError(null);
     try {
-      const result = await listDesk(absolute(next));
+      const result = await listDesk(next);
       if (!result.ok) throw new Error("Desk 拒绝列目录");
       setRel(next);
       setEntries(result.entries ?? []);
@@ -78,15 +69,13 @@ export function DeskBrowser({
     } catch (reason) {
       setError(reason instanceof ApiError ? `${reason.status}:${reason.message}` : String(reason));
     }
-  }, [rel, absolute]);
+  }, [rel]);
 
   useEffect(() => {
     if (desk === null) return;
     void refresh("");
-    // re-anchoring on a new root must reset the cursor, not keep the old
-    // relative path pointing into a tree that no longer contains it
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [rootPath, desk]);
+  }, [desk]);
 
   async function open(entry: DeskEntry) {
     const next = [rel, String(entry.name ?? "")].filter(Boolean).join("/");
@@ -95,14 +84,14 @@ export function DeskBrowser({
     setContent(null);
     setError(null);
     try {
-      const result = await readDesk(absolute(next));
+      const result = await readDesk(next);
       const file = result.file;
       setContent(file?.encoding === "base64"
         ? `[binary base64]\n${file.content ?? ""}`
         : file?.content ?? "");
       // the list projection carries no strong etag; mutations need one, so the
       // selected entry is upgraded to the authoritative record after opening
-      const strong = await statDesk(absolute(next));
+      const strong = await statDesk(next);
       if (strong.entry) setActive(strong.entry);
     } catch (reason) {
       setError(reason instanceof ApiError ? `${reason.status}:${reason.message}` : String(reason));
@@ -131,14 +120,14 @@ export function DeskBrowser({
       };
       reader.readAsDataURL(file);
     });
-    await mutate(() => writeDesk(absolute([rel, file.name].filter(Boolean).join("/")), encoded, "base64"));
+    await mutate(() => writeDesk([rel, file.name].filter(Boolean).join("/"), encoded, "base64"));
   }
 
   async function trash(entry: DeskEntry) {
     const path = [rel, String(entry.name ?? "")].filter(Boolean).join("/");
     setError(null);
     try {
-      const result = await trashDesk(absolute(path), String(entry.etag)) as { trash_id?: string };
+      const result = await trashDesk(path, String(entry.etag)) as { trash_id?: string };
       if (result?.trash_id) {
         setTrashed((prior) => [{ trashId: result.trash_id!, path, at: Date.now() }, ...prior].slice(0, 10));
       }
@@ -182,9 +171,9 @@ export function DeskBrowser({
           type="button"
           className="oc-chip mono"
           onClick={() => void refresh("")}
-          title={`desk://${rootPath || "根"}`}
+          title="Desk 根"
         >
-          {rootPath ? rootPath.split("/").pop() : "Desk"}
+          Desk
         </button>
         {crumbs.map((crumb) => (
           <span key={crumb.path} className="inline-flex items-center gap-1.5">
@@ -258,7 +247,7 @@ export function DeskBrowser({
             onKeyDown={(event) => {
               if (event.key === "Escape") setNewDir(null);
               if (event.key === "Enter" && newDir.trim()) {
-                void mutate(() => mkdirDesk(absolute([rel, newDir.trim()].filter(Boolean).join("/"))));
+                void mutate(() => mkdirDesk([rel, newDir.trim()].filter(Boolean).join("/")));
                 setNewDir(null);
               }
             }}
@@ -271,7 +260,7 @@ export function DeskBrowser({
 
       {error && <p className="m-0 text-xs" style={{ color: "var(--danger)" }}>{error}</p>}
 
-      <div className="oc-notebook" style={dense ? { minHeight: "18rem" } : undefined}>
+      <div className="oc-notebook">
         <div className="oc-notebook-index">
           {rows.length === 0 && (
             <p className="oc-empty">
@@ -306,7 +295,7 @@ export function DeskBrowser({
             className="oc-input"
             value={moveTarget}
             onChange={(event) => setMoveTarget(event.target.value)}
-            placeholder={rootPath ? `移动到（相对 ${rootPath}/）` : "移动到 Desk 路径"}
+            placeholder="移动到 Desk 路径"
             aria-label="移动目标路径"
           />
           <button
@@ -314,7 +303,7 @@ export function DeskBrowser({
             className="oc-btn"
             disabled={!moveTarget || !active.etag}
             onClick={() => void mutate(() =>
-              moveDesk(absolute(selectedPath), absolute(moveTarget), String(active.etag)))}
+              moveDesk(selectedPath, moveTarget, String(active.etag)))}
           >
             移动 / 归档
           </button>

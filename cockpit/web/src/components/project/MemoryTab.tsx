@@ -1,32 +1,73 @@
-import { BookOpen, FileText } from "lucide-react";
+import { useEffect } from "react";
+import { FileText } from "lucide-react";
 import { readMemory } from "../../api";
 import { useResourceBody } from "../../useResourceBody";
 import { EmptyState } from "../States";
 import type { Ref } from "../../types";
 
 /**
- * A project's memory, readable in place.
+ * The project's memory — the thing that actually belongs to a project.
  *
- * The project page has carried a "记忆目录" section for a while, but it rendered
- * `memory_refs` as a list of links and nothing else — you could see that four
- * memory documents existed and could not read a word of any of them without
- * leaving for the global Memory page and finding them again by name. The read
- * endpoint and its on-demand discipline already existed; this surface simply
- * had never been wired to it.
+ * The design doc for this layer names the gap exactly: memory already had an
+ * index projection, ref compilation and an MCP read surface, and no human-
+ * facing read surface at all. Against a mission of compiling context at two
+ * resolutions, only the agent's copy had ever been built. This tab is the
+ * other one.
+ *
+ * **A project's memory is one document, not a corpus.** The authority
+ * addresses a whole project with a single `memory://project/<slug>` ref, and
+ * the markdown adapter resolves it to one `memory.md`. So this renders the
+ * body directly rather than making a person click through a one-item picker —
+ * a list control implies a choice that does not exist.
+ *
+ * (The storage layout declares this store as `markdown-tree` and the design
+ * chapter describes per-note addressing, which the implementation does not
+ * have. That drift is pre-existing and upstream of this surface; if the tree
+ * form lands, the multi-ref branch below is already the right shape for it.)
  */
 export function MemoryTab({ refs, slug }: { refs?: Ref[]; slug: string }) {
   const { active, body, error, loading, open } = useResourceBody(readMemory);
   const rows = refs ?? [];
+  const only = rows.length === 1 ? rows[0] : undefined;
+
+  // one document means there is nothing to choose — open it on arrival
+  useEffect(() => {
+    if (only) void open(only.href);
+  }, [only?.href, open]);
 
   if (rows.length === 0) {
     return (
       <EmptyState
         title="这个项目还没有记忆"
-        hint={`${slug} 的 brain-side home 下没有已索引的记忆文档。`}
+        hint={`${slug} 的 project.memory 下没有已索引的文档。记忆是项目长期结论的落点。`}
       />
     );
   }
 
+  const pane = (
+    <>
+      {loading && <p style={{ color: "var(--muted)" }}>读取中…</p>}
+      {error && <p style={{ color: "var(--danger)" }}>{error}</p>}
+      {body !== null && (
+        body.trim()
+          ? <pre className="oc-notebook-text">{body}</pre>
+          : <p className="oc-empty">这份记忆还是空的。</p>
+      )}
+    </>
+  );
+
+  if (only) {
+    return (
+      <div className="grid gap-2">
+        <span className="mono text-[11px]" style={{ color: "var(--muted)" }} title={only.href}>
+          {only.label}
+        </span>
+        {pane}
+      </div>
+    );
+  }
+
+  // more than one document: a picker is warranted again
   return (
     <div className="oc-notebook">
       <div className="oc-notebook-index">
@@ -44,15 +85,8 @@ export function MemoryTab({ refs, slug }: { refs?: Ref[]; slug: string }) {
         ))}
       </div>
       <div className="oc-notebook-body">
-        {!active && (
-          <p className="oc-empty">
-            <BookOpen size={18} aria-hidden />
-            选择一份记忆查看原文。快照只带索引，正文按需读取。
-          </p>
-        )}
-        {loading && <p>读取中…</p>}
-        {error && <p style={{ color: "var(--danger)" }}>{error}</p>}
-        {body !== null && <pre className="oc-notebook-text">{body}</pre>}
+        {!active && <p className="oc-empty">选择一份记忆查看原文。</p>}
+        {pane}
       </div>
     </div>
   );

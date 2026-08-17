@@ -190,7 +190,6 @@ WorkItem 目标 · 业务状态 · root graph 摘要 · 异常/持球者 · 下�
 | 意图 | 这个项目想逼近什么、哪些前提还没裁决 | `project_intent` 索引 + 正文按需 |
 | 记忆 | 这个项目积累了什么 | `memory_refs` + `/api/memory/read` |
 | 工作项 | 名下有哪些可验收改变 | `workitems` 过滤,**行可点** → WorkItem 详情 |
-| 文件 | 这个项目的 Desk 子树 | `DeskBrowser` 锚在 `projects/<slug>` |
 
 活动标签进 URL(`ptab`):"monge-ai 的意图图"是值得收藏与转发的位置。
 
@@ -207,6 +206,17 @@ WorkItem 目标 · 业务状态 · root graph 摘要 · 异常/持球者 · 下�
 不通世界。现在行落到任务频道打开的同一个详情视图:**只有一个 WorkItem 面,没有真的那个和
 装饰的那个**。
 
+**属于项目的是记忆,不是 Desk。** 这条边界值得写死,因为初版在项目页建过一个「文件」标签、
+锚定到 Desk 的 `projects/<slug>` —— 那是**模型层的错**不只是 UI 的错:
+
+- `desk.files` 的 scope 是 **principal**(`durable/desks/{principal}`),存放**未整理的**与
+  **common** 文件,即**不属于任何项目**的东西。这正是它的定位。
+- 项目自己的正文是 `project.memory`(tier3 项目长期)与 `work.unit`(tier1 单期 Context/产出),
+  scope 是 **project**,归 Memory authority,按项目寻址。
+- 那个标签因此凭空发明了一条 project↔Desk 绑定,并指向一个**没有任何代码强制**的 Desk 目录约定。
+
+故项目工作台**四个标签,没有文件页**;Desk 只作为独立的中心存储面存在。
+
 **Central Desk 从"已想明白的东西"那一段独立出来。** 那一段(`LoreKey`)的定义是笔记、记忆、
 先验——都是结论;中心存储不是结论,它是字节住的地方,在干活中途打开而不是干完之后查阅。
 归错段的后果是它读起来像笔记的附属品而不是存储面。故拆出 `StoreKey`,标签由「文件」改为
@@ -214,10 +224,20 @@ WorkItem 目标 · 业务状态 · root graph 摘要 · 异常/持球者 · 下�
 
 它仍**不进真相域**(`DomainKey`),理由未变:域徽标只回答"有几条需要你",而存储从不承载异常。
 
-Desk 面板按 Storage Catalog 的语义分区给顶部导航(`project.docs` / `notes` / `resources`)——
-物理布局仍单一声明在 `storage/core/layout.yaml`,分区只是锚点,不是第二真相源。
+Desk 面板**不做分区导航**:`desk.files` 是 `arbitrary-files`,Authority 不强制任何目录约定,
+凭空造分区就是断言一个不存在的结构。面包屑 + 搜索 + 排序承担导航。
 **回收站没有可浏览版本**:Desk Authority 刻意把 trash 排除在目录投影外且不提供枚举能力,
 故只列本次会话中亲手回收的条目(id 来自真实发生过的操作),不伪造一个看起来完整的回收站。
+
+**记忆页按"一份文档"渲染,不是清单。** Memory Authority 的公开 ref 是
+`memory://project/<slug>`——**整个项目一个**(`memory/model.py:38` 的 `parse_memory_ref` 拒绝
+多段路径),markdown adapter 解析到单个 `memory.md`(`memory/adapters/markdown.py:22`)。
+给一份文档配一列选择器,是在暗示一个不存在的选择。
+
+> ⚠️ **已知漂移(先于本轮,未修)**:`storage/core/layout.yaml` 把 `project.memory` 声明成
+> `format: markdown-tree`,[`memory-plane.md`](memory-plane.md) §2 也描述按 note 寻址
+> (`memory://<project>/<note>`),而**实现是每项目单文件**。声明与实现不一致,应另开一卡裁决
+> 往哪边收敛。
 
 ### 4.2 四个页面与五个管理域
 

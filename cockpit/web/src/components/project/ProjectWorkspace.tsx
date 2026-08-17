@@ -3,7 +3,6 @@ import type { ReactNode } from "react";
 import { useParam } from "../../url";
 import { PROJECT_CATEGORY_LABEL, type ResourceObjectRef } from "../../resource-object";
 import { RefLink } from "../RefLink";
-import { DeskBrowser } from "../desk/DeskBrowser";
 import { IntentTab } from "./IntentTab";
 import { MemoryTab } from "./MemoryTab";
 import { WorkItemTab } from "./WorkItemTab";
@@ -14,13 +13,20 @@ import type { CockpitSnapshot, ProjectCard, Ref } from "../../types";
  *
  * The project page used to stack every section vertically, which worked while a
  * project card was four counts and two link lists. It stops working the moment
- * each section has real depth: an intent graph, readable memory bodies, a work
- * item list and a file tree cannot share one scroll column without every one of
- * them being squeezed into a preview of itself.
+ * each section has real depth: an intent graph, a memory document and a work
+ * item list cannot share one scroll column without each being squeezed into a
+ * preview of itself.
  *
- * Tabs also make the actual ask expressible — "in one project I should see its
+ * Tabs make the actual ask expressible — "in one project I should see its
  * memory, its intent, its work items" — because each of those is a place you go
  * to and stay in for a while, not a strip you glance at on the way past.
+ *
+ * **What belongs to a project is memory**, plus its intent graph and its work
+ * items. Central Desk deliberately does not appear here: it is a principal-
+ * scoped space for unsorted and common files that are explicitly *not* a
+ * project's, so anchoring a tab into it would invent a project↔Desk binding
+ * the storage model does not have. A project's own documents live in
+ * `project.memory` and `work.unit`, both owned by the Memory authority.
  *
  * The active tab lives in the URL for the same reason the project list's
  * grouping dimension does: "monge-ai's intent graph" is a thing worth
@@ -32,7 +38,6 @@ const TABS = [
   { key: "intent", label: "意图" },
   { key: "memory", label: "记忆" },
   { key: "workitem", label: "工作项" },
-  { key: "file", label: "文件" },
 ] as const;
 
 type TabKey = (typeof TABS)[number]["key"];
@@ -163,11 +168,6 @@ export function ProjectWorkspace({
             slug={project.slug}
             onOpenWorkItem={onOpenWorkItem}
           />
-        )}
-        {/* the project's own Desk subtree; the browser cannot navigate above
-            this root, so one project's tab can never wander into another's */}
-        {tab === "file" && (
-          <DeskBrowser rootPath={`projects/${project.slug}`} desk={snapshot.desk} dense />
         )}
       </div>
 

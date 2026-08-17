@@ -1,41 +1,25 @@
-import { useState } from "react";
 import { DeskBrowser } from "./desk/DeskBrowser";
 import type { CockpitSnapshot } from "../types";
 
 /**
- * Central Desk: the principal's file space under Storage custody.
+ * Central Desk: the principal's own file space under Storage custody.
  *
- * This page used to be a bare directory listing with no sense of place — a
- * tree of names with nothing saying which part of the storage plane you were
- * standing in. The Storage Catalog already partitions this space semantically
- * (`project.docs`, `project.notes`, `project.resources`, `work.unit`), and
- * those names are the difference between "a folder called docs" and "the
- * project documentation store, owned by Resources, backed by durable git".
+ * What lives here is what has **not been filed** — loose inbound files — and
+ * what is **common**, belonging to no particular project. That definition is
+ * the whole point of the surface, and it is also what keeps it out of the
+ * project workspace: a project's own material is its memory and its work
+ * units, addressed by project under the Memory authority, not a folder in
+ * someone's Desk.
  *
- * The zones below are navigation shortcuts, not a second source of truth: each
- * simply anchors the browser at the prefix that catalog entry resolves to. The
- * physical layout stays declared in one place, `storage/core/layout.yaml`.
+ * An earlier revision of this page carried zone tabs — 全部 / 项目 / 收件 —
+ * anchoring the browser at `projects/` and `inbox/` prefixes. Both were
+ * invented. The Desk authority enforces no directory convention whatsoever
+ * (`desk.files` is `arbitrary-files` over a principal-scoped root), so those
+ * tabs asserted a structure that does not exist, and the 项目 one additionally
+ * contradicted what Desk is for. A flat space gets a flat browser; the
+ * breadcrumb, search and sort carry the navigation instead.
  */
-
-const ZONES: { key: string; label: string; path: string; hint: string }[] = [
-  { key: "root", label: "全部", path: "", hint: "Desk 根：这个 principal 的完整文件空间" },
-  {
-    key: "projects",
-    label: "项目",
-    path: "projects",
-    hint: "按项目分区的资料区（project.docs / notes / resources）",
-  },
-  {
-    key: "inbox",
-    label: "收件",
-    path: "inbox",
-    hint: "尚未归位的入站文件",
-  },
-];
-
 export function DeskDomain({ snapshot }: { snapshot: CockpitSnapshot }) {
-  const [zone, setZone] = useState(ZONES[0]);
-
   return (
     <section className="oc-page">
       <header className="oc-page-head">
@@ -49,28 +33,11 @@ export function DeskDomain({ snapshot }: { snapshot: CockpitSnapshot }) {
           ? "Desk Authority 不可达。"
           : `${snapshot.desk.root_ref}${snapshot.desk.truncated ? "（索引已截断，目录内容按需读取）" : ""}`}
       </p>
+      <p className="oc-muted">
+        放未整理的与 common 文件。属于某个项目的东西不放这里 —— 那是项目记忆与 Work Unit 的位置。
+      </p>
 
-      <div className="oc-lensbar" role="tablist" aria-label="存储分区">
-        <div className="flex flex-wrap gap-1.5">
-          {ZONES.map((item) => (
-            <button
-              key={item.key}
-              type="button"
-              role="tab"
-              aria-selected={zone.key === item.key}
-              className="oc-lens"
-              title={item.hint}
-              onClick={() => setZone(item)}
-            >
-              {item.label}
-            </button>
-          ))}
-        </div>
-      </div>
-
-      {/* remounting on zone change resets the browser's cursor to the new root,
-          rather than carrying a relative path into a tree that may not have it */}
-      <DeskBrowser key={zone.key} rootPath={zone.path} desk={snapshot.desk} />
+      <DeskBrowser desk={snapshot.desk} />
     </section>
   );
 }
