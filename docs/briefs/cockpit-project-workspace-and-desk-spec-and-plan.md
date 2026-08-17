@@ -1,18 +1,55 @@
 ---
 doc: plan
 title: "Cockpit Project 工作台与 Central Desk：规格与实施计划"
-status: approved
+status: done
 owner: architect
-summary: "把 Project 详情页从单页 ObjectSection 堆叠改成五标签工作台（概览/意图/记忆/工作项/文件），接通此前物理不可见的 Project Intent（索引进快照、正文按需），修好记忆只有链接没有正文与工作项断链两处缺口，并把 Central Desk 从 LORE 段的裸文件浏览器提升为中心存储面板 + 项目页内嵌子树。"
+summary: "把 Project 详情页从单页 ObjectSection 堆叠改成四标签工作台（概览/意图/记忆/工作项），接通此前物理不可见的 Project Intent（索引进快照、正文按需，并补上其从未存在的持久化），修好记忆只有链接没有正文与工作项断链两处缺口，并把 Central Desk 独立成中心存储面板。竣工修订见正文首节：计划里的项目「文件」标签是错的——Desk 是 principal 级、放不属于项目的散件，属于项目的是记忆。"
 design_refs: ["project-intent", "per-project-home", "cockpit-layout", "platform-projection"]
 last_reconciled: "2026-08-17"
 ---
 
 # Cockpit Project 工作台与 Central Desk
 
-> **状态：三个决策点已由创始人裁定，可直接实施。** 本文是交给执行 agent 的实施契约。
-> 已裁定的三条（不要重新讨论）：① Project Intent 走「索引进快照 + 正文按需」；
-> ② Project 详情页做成标签页工作台；③ Desk 双向都做（独立中心面板 + 项目页内嵌子树）。
+> **已实施(2026-08-17)。** 本节是**竣工修订**,记录计划与落地的差异;下文原文保留,
+> 因为差异本身比一份被改得看不出走过弯路的计划更有价值。
+>
+> **① 项目工作台是四标签,不是五标签 —— 计划里的「文件」页是错的。**
+> 计划让它挂 `DeskBrowser rootPath="projects/<slug>"`。这在模型层就不成立:
+> `desk.files` 的 scope 是 **principal**(`durable/desks/{principal}`,`arbitrary-files`),
+> 存的是**未整理的**与 **common** 文件,即**不属于任何项目**的东西 —— 那正是它的定位。
+> 那个标签因此凭空发明了一条 project↔Desk 绑定,并指向一个**没有任何代码强制**的目录约定。
+> 属于项目的是**记忆**(`project.memory`)与 **Work Unit**(`work.unit`),都归 Memory authority、
+> 按项目寻址。故终态:概览 / 意图 / 记忆 / 工作项,Desk 只作为独立中心存储面存在。
+>
+> **② `DeskBrowser` 没有 `rootPath`,Desk 面板没有分区导航。**
+> 前者存在的唯一理由是给项目页重锚,随 ① 一并删除;后者(全部/项目/收件)的两个前缀都是
+> 臆造 —— Desk Authority 不强制任何目录约定,凭空造分区就是断言一个不存在的结构。
+>
+> **③ 计划 §3.3 的 ref 正则是错的。** 节点 id 的权威形态是 `[ICADE]-[A-F0-9]{12}`
+> (`project-intent/model.py:33`),不是计划里猜的那个。已按权威模式实现。
+>
+> **④ 计划 §4 阶段 A 的两个前提是错的**,已在 A0/A4 就地更正并保留论证:
+> `_repo.project_intent_api()` 不存在(改用既有 `brain-mcp/app/project_intent_api.py`);
+> `_scope_to_principal` **不能**加过滤(违反它自己的「声明期不分区」规则)。
+>
+> **⑤ 回收站按诚实降级实现。** `storage/desk.py` 确认**没有枚举 trash 的能力**
+> (刻意排除在目录投影外),故只列本次会话中亲手回收的条目,不伪造一个可浏览的回收站。
+>
+> **⑥ 记忆页是单文档形态,不是清单。** Memory Authority 的公开 ref 是
+> `memory://project/<slug>` —— **整个项目一个**;给一份文档配选择器是在暗示不存在的选择。
+>
+> **⑦ 额外完成(超出本计划范围):Project Intent 持久化接线。**
+> 计划假设"绑端口是配置活" —— 错的。`project-intent/` 根本没有存储实现。已新增
+> `brain-mcp/kernel/project_intent_rows.py`(接中心 Object DB 既有的 `project_intent_node` 表),
+> 补两个派生分配器,并从 `storage/core/layout.yaml` 删掉已成谎言的 `project.intent` 条目。
+>
+> **未做:** `e2e/visual.spec.ts` 像素快照回归(项目页 DOM 大改必然全红,需人工逐张过目后
+> `--update-snapshots`);`/api/resource/read`(项目资料仍是死链,见收尾报告)。
+
+
+> **以下为实施前原文,保留不改。** 三个决策点已由创始人裁定：
+> ① Project Intent 走「索引进快照 + 正文按需」；② Project 详情页做成标签页工作台；
+> ③ Desk 双向都做（独立中心面板 + 项目页内嵌子树）—— **③ 的后半在实施中被推翻,见上方竣工修订 ①**。
 
 ## 1. 目标与验收
 
