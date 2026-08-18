@@ -14,7 +14,7 @@
 
 - 刷镜像:`./sync-source.sh <id>`(或 `--all`)→ 拉上游 + 回写 ref;**上游 diff 经 `learn-from-<id>` miner 有门 re-promote,不自动跟随**。
 - 加一源三步:① sources.yaml 注册 ② `git submodule add` 镜像 ③ 照 `team/reference/reference-miner-template.md` 写 miner skill。
-- vendored 产物(`../../../workitem/templates/single/*.md`)头部带 provenance 注释(`source: <id>@<sha>:<path>`)。
+- vendored 产物(`../../../project/workitem/templates/single/*.md`)头部带 provenance 注释(`source: <id>@<sha>:<path>`)。
 
 ## ② 指针参考(需要时再 vendored)
 
