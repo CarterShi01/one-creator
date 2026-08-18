@@ -33,7 +33,7 @@ def main():
     assert actual == expected, "DomainSurface release drift"
     document = json.loads(actual)
     assert document["schema"] == "oc.domain-surface-catalog/2"
-    assert len(document["domains"]) == 10
+    assert len(document["domains"]) == 11
 
     yaml_domains = {path.parent.name for path in REPO.glob("*/domain.yaml")}
     assert yaml_domains == {"desk", "memory", "notebook"}, yaml_domains

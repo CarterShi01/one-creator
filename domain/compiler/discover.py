@@ -7,11 +7,12 @@ import yaml
 
 
 DOMAIN_DIRS = (
-    "architecture", "desk", "goal", "infra", "memory", "notebook",
+    "activity", "architecture", "desk", "goal", "infra", "memory", "notebook",
     "project", "project-intent", "team", "workitem",
 )
 
 MANAGERS = {
+    "activity": "activity.manager:ActivityManager",
     "architecture": "architecture.manager:ArchitectureManager",
     "goal": "goal.manager:GoalManager",
     "infra": "infra.manager:InfraManager",

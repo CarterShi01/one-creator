@@ -33,7 +33,7 @@ def main() -> int:
           first.content_digest == second.content_digest)
     document = first.to_dict()
     check("catalog schema is v2", document["schema"] == "oc.domain-surface-catalog/2")
-    check("all ten concrete Domains are present", len(first.domains) == 10)
+    check("all eleven concrete Domains are present", len(first.domains) == 11)
 
     v1 = {str(doc["domain"]): doc for _, doc in manifests(REPO)}
     for surface in first.domains:

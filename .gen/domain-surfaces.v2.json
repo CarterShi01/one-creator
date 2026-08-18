@@ -3,8 +3,559 @@
     "max_reader": 2,
     "min_reader": 2
   },
-  "content_digest": "sha256:5c895b7ba82f4f327bfd563bc77e37a951c4a5d1e8f8f8268b48c2fd91d4eef2",
+  "content_digest": "sha256:ad2e68c8d0708649c6938ae8ed21e81694191cc969c4138488e8d7014cca99ea",
   "domains": [
+    {
+      "objects": [
+        {
+          "ref": "domain://activity/object/agent-node",
+          "schema": {
+            "additionalProperties": false,
+            "properties": {
+              "active": {
+                "maximum": 64,
+                "minimum": 0,
+                "type": "integer"
+              },
+              "capacity": {
+                "maximum": 64,
+                "minimum": 0,
+                "type": "integer"
+              },
+              "driver": {
+                "maxLength": 80,
+                "type": "string"
+              },
+              "executor": {
+                "maxLength": 80,
+                "type": "string"
+              },
+              "hand_ref": {
+                "pattern": "^hand://[a-z0-9](?:[a-z0-9._-]{0,62}[a-z0-9])?$",
+                "type": "string"
+              },
+              "health": {
+                "enum": [
+                  "ok",
+                  "degraded",
+                  "blocked",
+                  "unknown"
+                ],
+                "type": "string"
+              },
+              "kind": {
+                "enum": [
+                  "runner",
+                  "interactive"
+                ],
+                "type": "string"
+              },
+              "last_error": {
+                "maxLength": 500,
+                "type": "string"
+              },
+              "last_seen": {
+                "type": "string"
+              },
+              "machine_ref": {
+                "pattern": "^machine://[a-z0-9](?:[a-z0-9._-]{0,62}[a-z0-9])?$",
+                "type": "string"
+              },
+              "node_id": {
+                "minLength": 1,
+                "pattern": "^[A-Za-z0-9][A-Za-z0-9._:-]{0,126}[A-Za-z0-9]$",
+                "type": "string"
+              },
+              "project": {
+                "pattern": "^[a-z0-9](?:[a-z0-9._-]{0,62}[a-z0-9])?$",
+                "type": "string"
+              },
+              "projects": {
+                "items": {
+                  "pattern": "^[a-z0-9](?:[a-z0-9._-]{0,62}[a-z0-9])?$",
+                  "type": "string"
+                },
+                "maxItems": 100,
+                "type": "array",
+                "uniqueItems": true
+              },
+              "renew_errors": {
+                "minimum": 0,
+                "type": "integer"
+              },
+              "updated_at": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "node_id",
+              "kind",
+              "driver",
+              "executor",
+              "projects",
+              "capacity",
+              "active",
+              "health",
+              "renew_errors",
+              "last_error",
+              "last_seen",
+              "updated_at"
+            ],
+            "type": "object"
+          },
+          "schema_digest": "sha256:0a104abd3714d1da4634cb124d4b27325c44c74d93875fc1a2a074a7fad5007e",
+          "status": "implemented"
+        },
+        {
+          "ref": "domain://activity/object/machine-activity",
+          "schema": {
+            "additionalProperties": false,
+            "properties": {
+              "dismissals": {
+                "items": {
+                  "additionalProperties": false,
+                  "properties": {
+                    "at": {
+                      "maxLength": 64,
+                      "minLength": 1,
+                      "type": "string"
+                    },
+                    "reason": {
+                      "maxLength": 400,
+                      "type": "string"
+                    },
+                    "repo_root": {
+                      "maxLength": 1024,
+                      "minLength": 1,
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "repo_root",
+                    "at"
+                  ],
+                  "type": "object"
+                },
+                "maxItems": 500,
+                "type": "array"
+              },
+              "machine": {
+                "minLength": 1,
+                "pattern": "^[a-z0-9](?:[a-z0-9._-]{0,62}[a-z0-9])?$",
+                "type": "string"
+              },
+              "machine_ref": {
+                "pattern": "^machine://[a-z0-9](?:[a-z0-9._-]{0,62}[a-z0-9])?$",
+                "type": "string"
+              },
+              "scanned_at": {
+                "type": "string"
+              },
+              "sightings": {
+                "items": {
+                  "additionalProperties": false,
+                  "properties": {
+                    "cwd": {
+                      "maxLength": 1024,
+                      "minLength": 1,
+                      "type": "string"
+                    },
+                    "engine": {
+                      "enum": [
+                        "claude-code",
+                        "codex",
+                        "hermes",
+                        "unknown"
+                      ],
+                      "type": "string"
+                    },
+                    "first_at": {
+                      "maxLength": 64,
+                      "minLength": 1,
+                      "type": "string"
+                    },
+                    "git_branch": {
+                      "maxLength": 200,
+                      "type": "string"
+                    },
+                    "head_line": {
+                      "maxLength": 200,
+                      "type": "string"
+                    },
+                    "last_at": {
+                      "maxLength": 64,
+                      "minLength": 1,
+                      "type": "string"
+                    },
+                    "project": {
+                      "pattern": "^[a-z0-9](?:[a-z0-9._-]{0,62}[a-z0-9])?$",
+                      "type": "string"
+                    },
+                    "repo_root": {
+                      "maxLength": 1024,
+                      "minLength": 1,
+                      "type": "string"
+                    },
+                    "session_id": {
+                      "maxLength": 128,
+                      "minLength": 1,
+                      "type": "string"
+                    },
+                    "size_bytes": {
+                      "minimum": 0,
+                      "type": "integer"
+                    },
+                    "turns": {
+                      "minimum": 0,
+                      "type": "integer"
+                    }
+                  },
+                  "required": [
+                    "session_id",
+                    "engine",
+                    "cwd",
+                    "repo_root",
+                    "first_at",
+                    "last_at"
+                  ],
+                  "type": "object"
+                },
+                "maxItems": 500,
+                "type": "array"
+              },
+              "updated_at": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "machine",
+              "machine_ref",
+              "sightings",
+              "dismissals",
+              "scanned_at",
+              "updated_at"
+            ],
+            "type": "object"
+          },
+          "schema_digest": "sha256:eb5b728f8d1369af0d05b03c5817630a463c507d003c408e414ef4fa4a9fd9ca",
+          "status": "implemented"
+        }
+      ],
+      "operations": [
+        {
+          "approval": "authenticated-principal",
+          "contract_kind": "upsert",
+          "effects": [
+            "writes-domain-truth"
+          ],
+          "implemented_by": "activity/manager.py",
+          "input_schema": {
+            "properties": {
+              "active": {
+                "maximum": 64,
+                "minimum": 0,
+                "type": "integer"
+              },
+              "capacity": {
+                "maximum": 64,
+                "minimum": 0,
+                "type": "integer"
+              },
+              "driver": {
+                "maxLength": 80,
+                "type": "string"
+              },
+              "executor": {
+                "maxLength": 80,
+                "type": "string"
+              },
+              "hand_ref": {
+                "pattern": "^hand://[a-z0-9](?:[a-z0-9._-]{0,62}[a-z0-9])?$",
+                "type": "string"
+              },
+              "health": {
+                "enum": [
+                  "ok",
+                  "degraded",
+                  "blocked",
+                  "unknown"
+                ],
+                "type": "string"
+              },
+              "kind": {
+                "enum": [
+                  "runner",
+                  "interactive"
+                ],
+                "type": "string"
+              },
+              "last_error": {
+                "maxLength": 500,
+                "type": "string"
+              },
+              "machine_ref": {
+                "pattern": "^machine://[a-z0-9](?:[a-z0-9._-]{0,62}[a-z0-9])?$",
+                "type": "string"
+              },
+              "node_id": {
+                "minLength": 1,
+                "pattern": "^[A-Za-z0-9][A-Za-z0-9._:-]{0,126}[A-Za-z0-9]$",
+                "type": "string"
+              },
+              "project": {
+                "pattern": "^[a-z0-9](?:[a-z0-9._-]{0,62}[a-z0-9])?$",
+                "type": "string"
+              },
+              "projects": {
+                "items": {
+                  "pattern": "^[a-z0-9](?:[a-z0-9._-]{0,62}[a-z0-9])?$",
+                  "type": "string"
+                },
+                "maxItems": 100,
+                "type": "array",
+                "uniqueItems": true
+              },
+              "renew_errors": {
+                "minimum": 0,
+                "type": "integer"
+              }
+            },
+            "required": [
+              "node_id"
+            ],
+            "type": "object"
+          },
+          "input_schema_digest": "sha256:05658e0e956b62b1b0dffbeee6e7195c8dc3aea8b07613cb72fb624f7a931370",
+          "kind": "mutation",
+          "publication": "public",
+          "ref": "domain://activity/operation/beat",
+          "result_schema": {},
+          "result_schema_digest": "sha256:44136fa355b3678a1146ad16f7e8649e94fb4fc21fe77e8310c060f61caaff8a",
+          "risk": "controlled-write",
+          "schema_status": "typed",
+          "source_name": "activity_beat",
+          "status": "implemented",
+          "validators": [
+            "python3 activity/activity-ops/validate.py"
+          ],
+          "writes": [
+            "storage://oc.object-db#agent_node"
+          ]
+        },
+        {
+          "approval": "authenticated-principal",
+          "contract_kind": "append-dismissals",
+          "effects": [
+            "writes-domain-truth"
+          ],
+          "implemented_by": "activity/manager.py",
+          "input_schema": {
+            "properties": {
+              "entries": {
+                "type": "string"
+              },
+              "machine": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "machine",
+              "entries"
+            ],
+            "type": "object"
+          },
+          "input_schema_digest": "sha256:b6e0de92be298e533ad4f5795e5963fb513887aee5bfb90242c1a9057f82d3ab",
+          "kind": "mutation",
+          "publication": "public",
+          "ref": "domain://activity/operation/dismiss",
+          "result_schema": {},
+          "result_schema_digest": "sha256:44136fa355b3678a1146ad16f7e8649e94fb4fc21fe77e8310c060f61caaff8a",
+          "risk": "controlled-write",
+          "schema_status": "typed",
+          "source_name": "activity_dismiss",
+          "status": "implemented",
+          "validators": [
+            "python3 activity/activity-ops/validate.py"
+          ],
+          "writes": [
+            "storage://oc.object-db#machine_activity"
+          ]
+        },
+        {
+          "approval": "none",
+          "contract_kind": "query",
+          "effects": [
+            "reads-domain-truth"
+          ],
+          "implemented_by": "",
+          "input_schema": {
+            "properties": {
+              "kind": {
+                "type": "string"
+              },
+              "machine": {
+                "type": "string"
+              },
+              "view": {
+                "type": "string"
+              }
+            },
+            "type": "object"
+          },
+          "input_schema_digest": "sha256:1f7e52db7e1c8ddbea8e570c4b51cf77517ae4ce1544d1050dba567b520a7dd0",
+          "kind": "compile",
+          "publication": "public",
+          "ref": "domain://activity/operation/query",
+          "result_schema": {},
+          "result_schema_digest": "sha256:44136fa355b3678a1146ad16f7e8649e94fb4fc21fe77e8310c060f61caaff8a",
+          "risk": "read-only",
+          "schema_status": "typed",
+          "source_name": "activity_query",
+          "status": "implemented",
+          "validators": [],
+          "writes": []
+        },
+        {
+          "approval": "authenticated-principal",
+          "contract_kind": "upsert",
+          "effects": [
+            "writes-domain-truth"
+          ],
+          "implemented_by": "activity/manager.py",
+          "input_schema": {
+            "properties": {
+              "machine": {
+                "minLength": 1,
+                "pattern": "^[a-z0-9](?:[a-z0-9._-]{0,62}[a-z0-9])?$",
+                "type": "string"
+              },
+              "machine_ref": {
+                "pattern": "^machine://[a-z0-9](?:[a-z0-9._-]{0,62}[a-z0-9])?$",
+                "type": "string"
+              },
+              "sightings": {
+                "items": {
+                  "additionalProperties": false,
+                  "properties": {
+                    "cwd": {
+                      "maxLength": 1024,
+                      "minLength": 1,
+                      "type": "string"
+                    },
+                    "engine": {
+                      "enum": [
+                        "claude-code",
+                        "codex",
+                        "hermes",
+                        "unknown"
+                      ],
+                      "type": "string"
+                    },
+                    "first_at": {
+                      "maxLength": 64,
+                      "minLength": 1,
+                      "type": "string"
+                    },
+                    "git_branch": {
+                      "maxLength": 200,
+                      "type": "string"
+                    },
+                    "head_line": {
+                      "maxLength": 200,
+                      "type": "string"
+                    },
+                    "last_at": {
+                      "maxLength": 64,
+                      "minLength": 1,
+                      "type": "string"
+                    },
+                    "project": {
+                      "pattern": "^[a-z0-9](?:[a-z0-9._-]{0,62}[a-z0-9])?$",
+                      "type": "string"
+                    },
+                    "repo_root": {
+                      "maxLength": 1024,
+                      "minLength": 1,
+                      "type": "string"
+                    },
+                    "session_id": {
+                      "maxLength": 128,
+                      "minLength": 1,
+                      "type": "string"
+                    },
+                    "size_bytes": {
+                      "minimum": 0,
+                      "type": "integer"
+                    },
+                    "turns": {
+                      "minimum": 0,
+                      "type": "integer"
+                    }
+                  },
+                  "required": [
+                    "session_id",
+                    "engine",
+                    "cwd",
+                    "repo_root",
+                    "first_at",
+                    "last_at"
+                  ],
+                  "type": "object"
+                },
+                "maxItems": 500,
+                "type": "array"
+              }
+            },
+            "required": [
+              "machine"
+            ],
+            "type": "object"
+          },
+          "input_schema_digest": "sha256:db91c2f5c80a93802f7b33e8173e34958a89c5a2ed497a34572d3b6816a75eba",
+          "kind": "mutation",
+          "publication": "public",
+          "ref": "domain://activity/operation/scan",
+          "result_schema": {},
+          "result_schema_digest": "sha256:44136fa355b3678a1146ad16f7e8649e94fb4fc21fe77e8310c060f61caaff8a",
+          "risk": "controlled-write",
+          "schema_status": "typed",
+          "source_name": "activity_scan",
+          "status": "implemented",
+          "validators": [
+            "python3 activity/activity-ops/validate.py"
+          ],
+          "writes": [
+            "storage://oc.object-db#machine_activity"
+          ]
+        }
+      ],
+      "operator": {
+        "id": "activity-manager",
+        "invocation": "manage",
+        "operations": [
+          "domain://activity/operation/beat",
+          "domain://activity/operation/scan",
+          "domain://activity/operation/dismiss",
+          "domain://activity/operation/query"
+        ],
+        "resources": [],
+        "summary": "执行席位的在场观测与机器上的 agent 会话痕迹 —— Infra 声明期望，本域记录实测。"
+      },
+      "ref": "domain://activity",
+      "resources": [],
+      "source_digest": "sha256:b613565f195adb4e0a37bc1a9d72a00edfed2a305cb9d94a03a180de258b1b26",
+      "summary": "执行席位的在场观测与机器上的 agent 会话痕迹 —— Infra 声明期望，本域记录实测。",
+      "title": "Activity",
+      "truth": {
+        "kind": "sqlite-store",
+        "owner": "activity",
+        "paths": [
+          "storage://oc.object-db#agent_node",
+          "storage://oc.object-db#machine_activity",
+          "activity/core/scan.yaml"
+        ]
+      }
+    },
     {
       "objects": [
         {
@@ -6073,5 +6624,5 @@
     }
   ],
   "schema": "oc.domain-surface-catalog/2",
-  "source_revision": "sha256:d75199c1f607beafc465b2d681f2934ba3bf3443a5602e1357be0db2cc64db9e"
+  "source_revision": "sha256:7cbf11a30e3fdb6c8ac9f0e677882913641963ca84cf5ded1f40e4b9495e6336"
 }

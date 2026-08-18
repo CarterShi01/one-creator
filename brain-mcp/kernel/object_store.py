@@ -16,7 +16,7 @@ import threading
 import storage_port
 
 
-SCHEMA_VERSION = 2
+SCHEMA_VERSION = 3
 _BUSY_TIMEOUT_MS = 10000
 _INITIALIZED = set()
 _INIT_LOCK = threading.Lock()
@@ -224,6 +224,49 @@ CREATE TABLE IF NOT EXISTS runner_kick (
   PRIMARY KEY(owner_ref, project)
 );
 
+-- ── ACTIVITY(observed twin of Infra)────────────────────────────────────────
+-- Infra declares which seats *should* exist; these two tables record what was
+-- observed. Neither carries a `revision` column, and that is the point: presence
+-- is disposable telemetry with a TTL, so two concurrent beats are not a conflict
+-- to arbitrate — the later one is simply the truth. Adding CAS here would force
+-- a read before every beat for a row that expires in 90 seconds.
+--
+-- `last_seen` is TEXT (ISO-8601), unlike `work_lease`'s REAL epoch seconds: this
+-- column is stamped by the *server* on receipt and only ever compared against
+-- other ISO stamps, so there is no arithmetic to lose. The reporting machine's
+-- own clock never lands in a comparable column — a skewed host would otherwise
+-- look permanently fresh.
+CREATE TABLE IF NOT EXISTS agent_node (
+  node_id     TEXT PRIMARY KEY,
+  owner_ref   TEXT NOT NULL DEFAULT 'principal://founder',
+  kind        TEXT NOT NULL DEFAULT 'runner',
+  hand_ref    TEXT,
+  machine_ref TEXT,
+  health      TEXT NOT NULL DEFAULT 'unknown',
+  last_seen   TEXT NOT NULL DEFAULT '',
+  updated_at  TEXT NOT NULL DEFAULT '',
+  doc         TEXT NOT NULL
+);
+CREATE INDEX IF NOT EXISTS ix_agent_node_seen ON agent_node(owner_ref, last_seen DESC);
+CREATE INDEX IF NOT EXISTS ix_agent_node_kind ON agent_node(owner_ref, kind, last_seen DESC);
+
+-- One row per machine, holding that machine's whole session inventory plus the
+-- dismissals a person made about it. One row rather than one row per session:
+-- the machine reports its inventory wholesale (it is the only authority on its
+-- own disk), and the candidate difference reads every machine anyway, so a
+-- per-session table would buy indexes no query needs while making a partial
+-- report indistinguishable from a deletion.
+CREATE TABLE IF NOT EXISTS machine_activity (
+  machine     TEXT PRIMARY KEY,
+  owner_ref   TEXT NOT NULL DEFAULT 'principal://founder',
+  machine_ref TEXT,
+  scanned_at  TEXT NOT NULL DEFAULT '',
+  updated_at  TEXT NOT NULL DEFAULT '',
+  doc         TEXT NOT NULL
+);
+CREATE INDEX IF NOT EXISTS ix_machine_activity_seen
+  ON machine_activity(owner_ref, scanned_at DESC);
+
 CREATE TABLE IF NOT EXISTS export_state (
   entity       TEXT NOT NULL,
   ref          TEXT NOT NULL,
@@ -239,7 +282,7 @@ TABLES = (
     "area", "goal", "focus", "project", "project_member",
     "project_intent_node", "project_intent_link", "workitem", "record",
     "work_lease", "session", "run_event", "runner_execution", "runner_node",
-    "runner_kick", "export_state",
+    "runner_kick", "agent_node", "machine_activity", "export_state",
 )
 
 

@@ -1,0 +1,66 @@
+schema_version: 1
+
+# activity/core/scan.yaml — the human-written, slow-changing policy for this domain.
+# Everything here is a judgement about how much observation is enough; none of it
+# is a runtime fact. The probe reads it, and so do the candidate and presence
+# projections, so a threshold has exactly one definition.
+
+presence:
+  # How long a beat stays meaningful. Two thresholds because the two kinds of
+  # seat fail differently: an unattended Runner beats every poll, so 90 seconds
+  # of silence really is a fault; a person walks away from an interactive seat
+  # for a meeting, and calling that "offline" after 90 seconds would make the
+  # panorama cry wolf several times an hour.
+  #
+  # Stale never means "offline" — it means unknown. The projection labels it as
+  # such, and nothing schedules on it either way.
+  runner_seconds: 90
+  interactive_seconds: 300
+  # An interactive seat re-beats no more often than this. The stamp file lives
+  # at ~/.oc/activity/.beat-stamp on the reporting machine.
+  interactive_beat_min_interval_seconds: 60
+
+scan:
+  # Where agent sessions live, per engine. `~` expands on the reporting machine;
+  # a root that does not exist is skipped in silence, which is how a machine with
+  # only one of the two engines behaves correctly without extra configuration.
+  roots:
+    claude-code:
+      - ~/.claude/projects
+    codex:
+      - ~/.codex/sessions
+  # Directories whose sessions are never reported at all. These are OC's own
+  # scratch and worktree areas: reporting them would turn the system's internal
+  # machinery into candidate projects.
+  ignore_path_globs:
+    - "*/.oc-worktrees/*"
+    - "*/oc-workspaces/claude-exec-*"
+    - "/tmp/*"
+    - "*/node_modules/*"
+  # Rows older than this are dropped by the probe before sending, and swept from
+  # a machine's document on the next successful scan. The candidate window below
+  # uses the same number on purpose: a wider window would rank directories whose
+  # evidence has already been deleted.
+  retention_days: 90
+  # A single scan never reads more than this many session files, newest first.
+  # Measured need: one real machine holds 211 files / 122 MB, and only the head
+  # and tail of each file are ever read.
+  max_files_per_scan: 2000
+  # Refuse to spend longer than this on one scan; report what was gathered and
+  # say how many files were skipped. A probe that can hang is a probe people
+  # disable.
+  max_seconds_per_scan: 30
+
+candidates:
+  # What makes an unanchored directory worth a person's attention. Both must
+  # hold. A directory touched once for two turns is noise; surfacing it costs
+  # more attention than it can possibly return.
+  min_turns: 10
+  window_days: 90
+  # Never put more than this many candidates in front of a person at once.
+  # The queue is a decision surface, not an inbox to clear.
+  max_open: 5
+  # Capture the first human line of a candidate session (200 chars, never for an
+  # already-anchored project). Set false to send paths only — the candidate list
+  # still works, it just becomes much harder to decide on.
+  capture_head_line: true
