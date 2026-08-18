@@ -452,9 +452,34 @@ cmd_activity_install() {
     --state "${OC_ACTIVITY_INSTALL_STATE:-$HOME/.oc/installations/activity/user.json}" \
     --config "${OC_ACTIVITY_CONFIG:-$HOME/.oc/activity/config.json}"
   # 烙下脑地址:探针自己不认识 `_brain_base` 的那套优先级,装机时定一次就够。
-  mkdir -p "${OC_ACTIVITY_HOME:-$HOME/.oc/activity}"
-  printf '%s\n' "$(_brain_base)" > "${OC_ACTIVITY_HOME:-$HOME/.oc/activity}/brain"
+  local home="${OC_ACTIVITY_HOME:-$HOME/.oc/activity}"
+  mkdir -p "$home"
+  printf '%s\n' "$(_brain_base)" > "$home/brain"
+  _activity_schedule "$home"
   echo "✅ 观测探针已安装。它只上报「这台机上有席位在动」,不读会话正文、不搬凭证。"
+  echo "   在场随会话钩子自动上报;会话痕迹每天扫一次(oc activity scan 可手动跑一次)。"
+}
+
+_activity_schedule() {
+  # 每天一次的扫描定时。装不上不是错误 —— 没有 systemd 的机器(容器、macOS、
+  # 某些 WSL)照样能用探针,只是要么手动 `oc activity scan`,要么自己挂一条 cron。
+  # 所以这里全程 best-effort,并且**如实说**装没装上,不假装成功。
+  local home="$1" unitdir="$HOME/.config/systemd/user"
+  if [ ! -d "$home/service" ]; then return 0; fi
+  if ! command -v systemctl >/dev/null 2>&1; then
+    echo "· 没有 systemd:扫描定时未安装。手动跑 oc activity scan,或自行加一条 cron:"
+    echo "    0 3 * * * python3 $home/__main__.py scan"
+    return 0
+  fi
+  mkdir -p "$unitdir" || return 0
+  cp "$home/service/oc-activity-scan.service" "$unitdir/" 2>/dev/null || return 0
+  cp "$home/service/oc-activity-scan.timer" "$unitdir/" 2>/dev/null || return 0
+  if systemctl --user daemon-reload 2>/dev/null \
+     && systemctl --user enable --now oc-activity-scan.timer 2>/dev/null; then
+    echo "· 扫描定时已启用(每天一次,错过会补跑)"
+  else
+    echo "· 定时未能启用(user systemd 不可用?)。手动:python3 $home/__main__.py scan"
+  fi
 }
 
 cmd_activity() {

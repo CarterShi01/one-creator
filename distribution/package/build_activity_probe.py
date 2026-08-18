@@ -32,12 +32,19 @@ if str(DIST / "package") not in sys.path:
 import component_release  # noqa: E402
 
 PROBE = REPO / "activity" / "probe"
+SERVICE = REPO / "activity" / "service"
 SHARED_CLIENT = REPO / "runner" / "oc_runner" / "mcp_client.py"
 
 
 def sources() -> dict[str, bytes]:
     payload = component_release.collect(PROBE, (PROBE,))
     payload["mcp_client.py"] = SHARED_CLIENT.read_bytes()
+    # The schedule units travel with the component rather than being written by
+    # the installer: a unit generated at install time is one nobody can review,
+    # and it drifts per machine depending on which version installed it.
+    for path in sorted(SERVICE.glob("*")):
+        if path.is_file():
+            payload["service/%s" % path.name] = path.read_bytes()
     return payload
 
 

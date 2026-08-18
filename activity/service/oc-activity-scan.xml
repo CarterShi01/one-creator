@@ -1,0 +1,26 @@
+<?xml version="1.0" encoding="UTF-16"?>
+<!-- Windows 计划任务:与 systemd timer 同一条纪律 —— 每天一次、错过补跑。
+     由 `oc activity install` 在 Windows 上注册;Linux/macOS 走 .timer。 -->
+<Task version="1.2" xmlns="http://schemas.microsoft.com/windows/2004/02/mit/task">
+  <RegistrationInfo>
+    <Description>OC activity scan —— 上报本机 agent 会话痕迹(只读元数据)</Description>
+  </RegistrationInfo>
+  <Triggers>
+    <CalendarTrigger>
+      <StartBoundary>2026-01-01T03:00:00</StartBoundary>
+      <ScheduleByDay><DaysInterval>1</DaysInterval></ScheduleByDay>
+      <RandomDelay>PT30M</RandomDelay>
+    </CalendarTrigger>
+  </Triggers>
+  <Settings>
+    <StartWhenAvailable>true</StartWhenAvailable>
+    <MultipleInstancesPolicy>IgnoreNew</MultipleInstancesPolicy>
+    <ExecutionTimeLimit>PT10M</ExecutionTimeLimit>
+  </Settings>
+  <Actions>
+    <Exec>
+      <Command>python3</Command>
+      <Arguments>%USERPROFILE%\.oc\activity\__main__.py scan</Arguments>
+    </Exec>
+  </Actions>
+</Task>

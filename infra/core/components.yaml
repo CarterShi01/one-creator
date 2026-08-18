@@ -145,6 +145,19 @@ components:
     doctor: { check: "path:runner/oc_runner.py" }
     recovery: { how: "恢复 runner/ 与独立 Runner Home；配置 Brain token/Gateway/workdir 后再显式 enabled", data: "runner.yaml/state/runlog/worktree 在独立 Runner Home；业务真相在 Brain" }
     presence: "installed，默认 disabled；启用后以独立 oc-runner-hermes 容器消费 mode-a Card"
+  - name: activity-probe
+    layer: compose
+    area: execution
+    category: mechanism
+    domain: scheduling
+    declared_in: distribution/package/build_activity_probe.py
+    critical: false
+    # `path:` 而不是 container/cron-hit:探针是**每台机各装一份**的组件,而这张图
+    # 描述的是核心机。这里只核验它在仓里还构建得出来;「哪台机多久没上报了」是判断题,
+    # 归 activity/governance/doctor.py —— 那是判断该住的地方,不是这张声明表。
+    doctor: { check: "path:activity/probe/__main__.py" }
+    recovery: { how: "在目标机重跑 oc activity install（脑端 distribution/.gen/releases/activity.tar.gz 需先构建）", data: "无 —— 观测是可重建的派生物，丢了下一次扫描就补回来" }
+    presence: "installed；在场随会话钩子上报，会话痕迹每天一次 systemd user timer"
   - name: hermes-webui
     layer: compose
     area: agent-provider

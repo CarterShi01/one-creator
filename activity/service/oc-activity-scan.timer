@@ -1,0 +1,18 @@
+# oc-activity-scan.timer —— 每天一次,不是每小时。
+#
+# 判据是这份数据的变化速度:「哪些目录在被 agent 动」是以天计的事实,按小时扫只是
+# 把同一个答案重算 24 遍,还让每台机每小时醒一次。
+#
+# Persistent=true:机器关着的时候错过的那次,开机后补跑一次。少了它,一台每天只开
+# 几小时的笔记本可能永远撞不上那个时刻,于是它的活动永远不进图 —— 而那恰恰是最该
+# 被看见的一类机器。
+[Unit]
+Description=每天扫一次本机 agent 会话痕迹
+
+[Timer]
+OnCalendar=daily
+RandomizedDelaySec=30m
+Persistent=true
+
+[Install]
+WantedBy=timers.target
