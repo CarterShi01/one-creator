@@ -34,11 +34,19 @@ import component_release  # noqa: E402
 PROBE = REPO / "activity" / "probe"
 SERVICE = REPO / "activity" / "service"
 SHARED_CLIENT = REPO / "runner" / "oc_runner" / "mcp_client.py"
+ANCHOR_POLICY = REPO / "distribution" / "lifecycle" / "policy" / "oc_project.py"
 
 
 def sources() -> dict[str, bytes]:
     payload = component_release.collect(PROBE, (PROBE,))
     payload["mcp_client.py"] = SHARED_CLIENT.read_bytes()
+    # The anchor policy travels with the probe for the same reason the client
+    # does: one source in the repository, vendored into both consumers. Relying
+    # on the Claude Code plugin having installed its own copy would make "which
+    # project is this session in" depend on which *other* component happens to
+    # be present — and when it is absent the probe answers "no project" for every
+    # directory, silently, which is exactly what a real install revealed.
+    payload["oc_project.py"] = ANCHOR_POLICY.read_bytes()
     # The schedule units travel with the component rather than being written by
     # the installer: a unit generated at install time is one nobody can review,
     # and it drifts per machine depending on which version installed it.

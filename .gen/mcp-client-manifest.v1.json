@@ -509,8 +509,459 @@
       "server": "mcp-server://team/trivy"
     }
   ],
-  "content_digest": "sha256:7d3157d7b537e6fee58e2fe33c6a5b0e71f13dc4634c9ad174ff00b45856e5bc",
+  "content_digest": "sha256:dcbebd981346c8a6d1bdff458d91eb1f6a23b57a421c70ff7885a344e582cc32",
   "operations": [
+    {
+      "approval": "authenticated-principal",
+      "input_schema": {
+        "properties": {
+          "active": {
+            "anyOf": [
+              {
+                "maximum": 64,
+                "minimum": 0,
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Active"
+          },
+          "approval_choice": {
+            "anyOf": [
+              {
+                "description": "approval_prepare 返回的选择(once 等)",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Approval Choice"
+          },
+          "approval_ref": {
+            "anyOf": [
+              {
+                "description": "approval_prepare 返回的回执 ref",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Approval Ref"
+          },
+          "approval_source": {
+            "anyOf": [
+              {
+                "description": "command:/<name> 或 cockpit:<name>",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Approval Source"
+          },
+          "capacity": {
+            "anyOf": [
+              {
+                "maximum": 64,
+                "minimum": 0,
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Capacity"
+          },
+          "driver": {
+            "anyOf": [
+              {
+                "maxLength": 80,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Driver"
+          },
+          "executor": {
+            "anyOf": [
+              {
+                "maxLength": 80,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Executor"
+          },
+          "hand_ref": {
+            "anyOf": [
+              {
+                "pattern": "^hand://[a-z0-9](?:[a-z0-9._-]{0,62}[a-z0-9])?$",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Hand Ref"
+          },
+          "health": {
+            "anyOf": [
+              {
+                "enum": [
+                  "ok",
+                  "degraded",
+                  "blocked",
+                  "unknown"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Health"
+          },
+          "kind": {
+            "anyOf": [
+              {
+                "enum": [
+                  "runner",
+                  "interactive"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Kind"
+          },
+          "last_error": {
+            "anyOf": [
+              {
+                "maxLength": 500,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Last Error"
+          },
+          "machine_ref": {
+            "anyOf": [
+              {
+                "pattern": "^machine://[a-z0-9](?:[a-z0-9._-]{0,62}[a-z0-9])?$",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Machine Ref"
+          },
+          "node_id": {
+            "minLength": 1,
+            "pattern": "^[A-Za-z0-9][A-Za-z0-9._:-]{0,126}[A-Za-z0-9]$",
+            "title": "Node Id",
+            "type": "string"
+          },
+          "project": {
+            "anyOf": [
+              {
+                "pattern": "^[a-z0-9](?:[a-z0-9._-]{0,62}[a-z0-9])?$",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Project"
+          },
+          "projects": {
+            "anyOf": [
+              {
+                "items": {
+                  "pattern": "^[a-z0-9](?:[a-z0-9._-]{0,62}[a-z0-9])?$",
+                  "type": "string"
+                },
+                "maxItems": 100,
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Projects"
+          },
+          "renew_errors": {
+            "anyOf": [
+              {
+                "minimum": 0,
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Renew Errors"
+          }
+        },
+        "required": [
+          "node_id"
+        ],
+        "title": "activity_beatArguments",
+        "type": "object"
+      },
+      "input_schema_digest": "sha256:327fe01dafa857f006613ac8d91ab46d9dfc2e619b1a5811ecb3c28cb8979a05",
+      "primitive": "tool",
+      "ref": "domain://activity/operation/beat",
+      "result_schema": {},
+      "result_schema_digest": "sha256:44136fa355b3678a1146ad16f7e8649e94fb4fc21fe77e8310c060f61caaff8a",
+      "risk": "controlled-write",
+      "server": "mcp-server://brain",
+      "wire_name": "activity_beat"
+    },
+    {
+      "approval": "authenticated-principal",
+      "input_schema": {
+        "properties": {
+          "approval_choice": {
+            "anyOf": [
+              {
+                "description": "approval_prepare 返回的选择(once 等)",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Approval Choice"
+          },
+          "approval_ref": {
+            "anyOf": [
+              {
+                "description": "approval_prepare 返回的回执 ref",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Approval Ref"
+          },
+          "approval_source": {
+            "anyOf": [
+              {
+                "description": "command:/<name> 或 cockpit:<name>",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Approval Source"
+          },
+          "entries": {
+            "title": "Entries",
+            "type": "string"
+          },
+          "machine": {
+            "title": "Machine",
+            "type": "string"
+          }
+        },
+        "required": [
+          "machine",
+          "entries"
+        ],
+        "title": "activity_dismissArguments",
+        "type": "object"
+      },
+      "input_schema_digest": "sha256:883dd77b3c241990bfe4e733c69548e9133ebc79b1fc55373965b3e8d98e59d7",
+      "primitive": "tool",
+      "ref": "domain://activity/operation/dismiss",
+      "result_schema": {},
+      "result_schema_digest": "sha256:44136fa355b3678a1146ad16f7e8649e94fb4fc21fe77e8310c060f61caaff8a",
+      "risk": "controlled-write",
+      "server": "mcp-server://brain",
+      "wire_name": "activity_dismiss"
+    },
+    {
+      "approval": "none",
+      "input_schema": {
+        "properties": {
+          "kind": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Kind"
+          },
+          "machine": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Machine"
+          },
+          "view": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "View"
+          }
+        },
+        "title": "activity_queryArguments",
+        "type": "object"
+      },
+      "input_schema_digest": "sha256:81400ddf42dd68c839642476d9f60753c200e58e5fb486fad9e326f2d6b94cc1",
+      "primitive": "tool",
+      "ref": "domain://activity/operation/query",
+      "result_schema": {},
+      "result_schema_digest": "sha256:44136fa355b3678a1146ad16f7e8649e94fb4fc21fe77e8310c060f61caaff8a",
+      "risk": "read-only",
+      "server": "mcp-server://brain",
+      "wire_name": "activity_query"
+    },
+    {
+      "approval": "authenticated-principal",
+      "input_schema": {
+        "properties": {
+          "approval_choice": {
+            "anyOf": [
+              {
+                "description": "approval_prepare 返回的选择(once 等)",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Approval Choice"
+          },
+          "approval_ref": {
+            "anyOf": [
+              {
+                "description": "approval_prepare 返回的回执 ref",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Approval Ref"
+          },
+          "approval_source": {
+            "anyOf": [
+              {
+                "description": "command:/<name> 或 cockpit:<name>",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Approval Source"
+          },
+          "machine": {
+            "minLength": 1,
+            "pattern": "^[a-z0-9](?:[a-z0-9._-]{0,62}[a-z0-9])?$",
+            "title": "Machine",
+            "type": "string"
+          },
+          "machine_ref": {
+            "anyOf": [
+              {
+                "pattern": "^machine://[a-z0-9](?:[a-z0-9._-]{0,62}[a-z0-9])?$",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Machine Ref"
+          },
+          "sightings": {
+            "anyOf": [
+              {
+                "items": {
+                  "additionalProperties": true,
+                  "type": "object"
+                },
+                "maxItems": 500,
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Sightings"
+          }
+        },
+        "required": [
+          "machine"
+        ],
+        "title": "activity_scanArguments",
+        "type": "object"
+      },
+      "input_schema_digest": "sha256:9b32053e608aed1b7e790273eb9d48d6937c2eeb8cd3fe39ee20b76711dcc4a7",
+      "primitive": "tool",
+      "ref": "domain://activity/operation/scan",
+      "result_schema": {},
+      "result_schema_digest": "sha256:44136fa355b3678a1146ad16f7e8649e94fb4fc21fe77e8310c060f61caaff8a",
+      "risk": "controlled-write",
+      "server": "mcp-server://brain",
+      "wire_name": "activity_scan"
+    },
     {
       "approval": "runtime-policy",
       "input_schema": {
@@ -3171,6 +3622,82 @@
       "risk": "controlled-write",
       "server": "mcp-server://brain",
       "wire_name": "profile_ask"
+    },
+    {
+      "approval": "explicit-human-confirmation",
+      "input_schema": {
+        "properties": {
+          "approval_choice": {
+            "anyOf": [
+              {
+                "description": "approval_prepare 返回的选择(once 等)",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Approval Choice"
+          },
+          "approval_ref": {
+            "anyOf": [
+              {
+                "description": "approval_prepare 返回的回执 ref",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Approval Ref"
+          },
+          "approval_source": {
+            "anyOf": [
+              {
+                "description": "command:/<name> 或 cockpit:<name>",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Approval Source"
+          },
+          "components": {
+            "additionalProperties": true,
+            "title": "Components",
+            "type": "object"
+          },
+          "expected_revision": {
+            "title": "Expected Revision",
+            "type": "integer"
+          },
+          "slug": {
+            "minLength": 1,
+            "pattern": "^[a-z0-9](?:[a-z0-9._-]{0,62}[a-z0-9])?$",
+            "title": "Slug",
+            "type": "string"
+          }
+        },
+        "required": [
+          "slug",
+          "components",
+          "expected_revision"
+        ],
+        "title": "project_components_updateArguments",
+        "type": "object"
+      },
+      "input_schema_digest": "sha256:0c088de2503a75954ae22b7baaeb119fbbafac9e96275cf117fecc130103df4b",
+      "primitive": "tool",
+      "ref": "domain://project/operation/components-update",
+      "result_schema": {},
+      "result_schema_digest": "sha256:44136fa355b3678a1146ad16f7e8649e94fb4fc21fe77e8310c060f61caaff8a",
+      "risk": "controlled-write",
+      "server": "mcp-server://brain",
+      "wire_name": "project_components_update"
     },
     {
       "approval": "explicit-human-confirmation",
@@ -8757,7 +9284,7 @@
       ]
     }
   ],
-  "source_revision": "sha256:5c895b7ba82f4f327bfd563bc77e37a951c4a5d1e8f8f8268b48c2fd91d4eef2",
+  "source_revision": "sha256:c3f7c6d6e8138f75fc81d955c1ac20e75f174715aa079417eebe8daa08116012",
   "surface": {
     "principal": "founder",
     "role": "worker"

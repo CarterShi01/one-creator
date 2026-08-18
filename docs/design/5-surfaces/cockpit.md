@@ -26,6 +26,12 @@ last_reconciled: "2026-08-17"
 [`runner.md`](runner.md)）给自动执行——但它们共用同一个 [Brain MCP](../glossary.md#brain-mcp)
 与同一套[边界闸](../3-control/boundaries.md)，**不同的只有裁剪方式**。
 
+`/do` 有一条落地时最容易被改坏的约束：**人点头之后，当前 session 先推**——
+它自己直接执行当下能安全做的那一张/那一批，而不是把活丢给别处再等。
+Runner 只在健康覆盖时才被提起（读 `work_runner_nodes`、用 `work_runner_kick` 叫醒，
+不给本机命令），**不作为主路径承诺**：承诺一条当前这台机验证不了的自动化，
+等于把"我以为它在跑"变成常态。
+
 ## 座舱：给人的那条路
 
 [Cockpit](../glossary.md#cockpit) 是四个部分：

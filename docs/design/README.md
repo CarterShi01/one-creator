@@ -108,7 +108,7 @@ last_reconciled: "2026-08-17"
 | &nbsp;&nbsp;↳ [`2-citizens/memory.md`](2-citizens/memory.md) | Memory 拥有系统的长期事实，横跨项目记忆、全局记忆、单期正文与学习回流台账四个存储位；写口按影响范围分两档 approval，只有写进长期记忆的那两个需要人确认。 |
 | &nbsp;&nbsp;↳ [`2-citizens/notebook.md`](2-citizens/notebook.md) | Notebook 是唯一一个 truth 在系统之外的公民：系统只投递和按地址读取，不备份、不管它住哪、不管编辑器的会话状态。 |
 | &nbsp;&nbsp;↳ [`2-citizens/project-intent.md`](2-citizens/project-intent.md) | Project Intent 是一个项目内部的规范图，不新增业务层级；12 个操作里 dream 和 ask-context 共用同一个纯推理核，只提议不落盘，把提议和写入分开让 agent 能放开想、写入仍须人确认。 |
-| &nbsp;&nbsp;↳ [`2-citizens/project.md`](2-citizens/project.md) | Project 是一条持续工作线，给 WorkItem 提供归属并划定成员边界；归属单值必填、exposure 只能单向放开，都是为了不让配额和可见性被一次顺手的写坏掉。 |
+| &nbsp;&nbsp;↳ [`2-citizens/project.md`](2-citizens/project.md) | Project 是一条持续工作线，给 WorkItem 提供归属并划定成员边界，并声明这条线带哪些项目维度的能力；归属单值必填、exposure 只能单向放开、组件名是闭集，都是为了不让配额、可见性与能力被一次顺手的写坏掉。 |
 | &nbsp;&nbsp;↳ [`2-citizens/team.md`](2-citizens/team.md) | Team 声明角色与它们的装备，用带优先级的 selector 把资源匹配给角色。它回答谁来做，不拥有任何工作事实，也不知道自己会被装到哪只手上。 |
 | &nbsp;&nbsp;↳ [`2-citizens/workitem.md`](2-citizens/workitem.md) | WorkItem 是「这件事做完了没有」的唯一答案所在：它持目标与验收，用只增不改的台账记过程，用卡片图拆执行，由不绑定具体手的 Runner 领租约执行。 |
 

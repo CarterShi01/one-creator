@@ -58,7 +58,8 @@ def check(desc, cond, got=None):
 
 
 def fixture():
-    module = runpy.run_path(os.path.join(REPO, "workitem", "workitem-ops", "validate_workitems.py"))
+    module = runpy.run_path(os.path.join(REPO, "project", "workitem",
+                                        "workitem-ops", "validate_workitems.py"))
     return module["fixture"]()
 
 

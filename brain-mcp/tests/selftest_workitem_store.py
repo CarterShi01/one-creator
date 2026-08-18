@@ -21,7 +21,7 @@ from workitem_store import IDENTITY_FIELDS, WorkItemStore  # noqa: E402
 
 def fixture():
     module = runpy.run_path(os.path.join(
-        REPO, "workitem", "workitem-ops", "validate_workitems.py"))
+        REPO, "project", "workitem", "workitem-ops", "validate_workitems.py"))
     return module["fixture"]()
 
 

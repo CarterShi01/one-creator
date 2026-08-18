@@ -11,7 +11,7 @@
     },
     {
       "artifact": ".gen/mcp-client-manifest.v1.json",
-      "digest": "sha256:789eaa14dbb51ef7f1795f80f8d1110cf15dec750b8dd9601fc2253c1b711337"
+      "digest": "sha256:7a64b2e9809a18cf3e930172a57424e3af9476fabf88bb6b56cc20c6da340f0d"
     },
     {
       "artifact": "agent-profile/.gen/release/catalog.json",
@@ -743,6 +743,12 @@
         }
       ],
       "operator": "activity-manager",
+      "wire": [
+        "domain://activity/operation/beat",
+        "domain://activity/operation/dismiss",
+        "domain://activity/operation/query",
+        "domain://activity/operation/scan"
+      ],
       "profiles": [
         "profile://system/activity-manager"
       ],
@@ -1048,6 +1054,7 @@
       ],
       "operator": "project-manager",
       "wire": [
+        "domain://project/operation/components-update",
         "domain://project/operation/context-update",
         "domain://project/operation/upsert",
         "domain://project/resource/index",
@@ -1198,6 +1205,50 @@
       }
     },
     {
+      "ref": "domain://activity/operation/beat",
+      "layer": "L1a",
+      "primitive": "tool",
+      "server": "mcp-server://brain",
+      "wire_name": "activity_beat",
+      "provenance": {
+        "artifact": ".gen/mcp-client-manifest.v1.json",
+        "pointer": "operations[0]"
+      }
+    },
+    {
+      "ref": "domain://activity/operation/dismiss",
+      "layer": "L1a",
+      "primitive": "tool",
+      "server": "mcp-server://brain",
+      "wire_name": "activity_dismiss",
+      "provenance": {
+        "artifact": ".gen/mcp-client-manifest.v1.json",
+        "pointer": "operations[1]"
+      }
+    },
+    {
+      "ref": "domain://activity/operation/query",
+      "layer": "L1a",
+      "primitive": "tool",
+      "server": "mcp-server://brain",
+      "wire_name": "activity_query",
+      "provenance": {
+        "artifact": ".gen/mcp-client-manifest.v1.json",
+        "pointer": "operations[2]"
+      }
+    },
+    {
+      "ref": "domain://activity/operation/scan",
+      "layer": "L1a",
+      "primitive": "tool",
+      "server": "mcp-server://brain",
+      "wire_name": "activity_scan",
+      "provenance": {
+        "artifact": ".gen/mcp-client-manifest.v1.json",
+        "pointer": "operations[3]"
+      }
+    },
+    {
       "ref": "application://agent/operation/agent-run-approve",
       "layer": "L1a",
       "primitive": "tool",
@@ -1205,7 +1256,7 @@
       "wire_name": "agent_run_approve",
       "provenance": {
         "artifact": ".gen/mcp-client-manifest.v1.json",
-        "pointer": "operations[0]"
+        "pointer": "operations[4]"
       }
     },
     {
@@ -1216,7 +1267,7 @@
       "wire_name": "agent_run_cancel",
       "provenance": {
         "artifact": ".gen/mcp-client-manifest.v1.json",
-        "pointer": "operations[1]"
+        "pointer": "operations[5]"
       }
     },
     {
@@ -1227,7 +1278,7 @@
       "wire_name": "agent_run_clarify",
       "provenance": {
         "artifact": ".gen/mcp-client-manifest.v1.json",
-        "pointer": "operations[2]"
+        "pointer": "operations[6]"
       }
     },
     {
@@ -1238,7 +1289,7 @@
       "wire_name": "agent_run_message",
       "provenance": {
         "artifact": ".gen/mcp-client-manifest.v1.json",
-        "pointer": "operations[3]"
+        "pointer": "operations[7]"
       }
     },
     {
@@ -1249,7 +1300,7 @@
       "wire_name": "agent_run_observe",
       "provenance": {
         "artifact": ".gen/mcp-client-manifest.v1.json",
-        "pointer": "operations[4]"
+        "pointer": "operations[8]"
       }
     },
     {
@@ -1260,7 +1311,7 @@
       "wire_name": "agent_run_start",
       "provenance": {
         "artifact": ".gen/mcp-client-manifest.v1.json",
-        "pointer": "operations[5]"
+        "pointer": "operations[9]"
       }
     },
     {
@@ -1271,7 +1322,7 @@
       "wire_name": "agent_run_status",
       "provenance": {
         "artifact": ".gen/mcp-client-manifest.v1.json",
-        "pointer": "operations[6]"
+        "pointer": "operations[10]"
       }
     },
     {
@@ -1282,7 +1333,7 @@
       "wire_name": "approval_prepare",
       "provenance": {
         "artifact": ".gen/mcp-client-manifest.v1.json",
-        "pointer": "operations[7]"
+        "pointer": "operations[11]"
       }
     },
     {
@@ -1293,7 +1344,7 @@
       "wire_name": "architecture_impact",
       "provenance": {
         "artifact": ".gen/mcp-client-manifest.v1.json",
-        "pointer": "operations[8]"
+        "pointer": "operations[12]"
       }
     },
     {
@@ -1304,7 +1355,7 @@
       "wire_name": "architecture_locate",
       "provenance": {
         "artifact": ".gen/mcp-client-manifest.v1.json",
-        "pointer": "operations[9]"
+        "pointer": "operations[13]"
       }
     },
     {
@@ -1315,7 +1366,7 @@
       "wire_name": "architecture_map",
       "provenance": {
         "artifact": ".gen/mcp-client-manifest.v1.json",
-        "pointer": "operations[10]"
+        "pointer": "operations[14]"
       }
     },
     {
@@ -1326,7 +1377,7 @@
       "wire_name": "area_upsert",
       "provenance": {
         "artifact": ".gen/mcp-client-manifest.v1.json",
-        "pointer": "operations[11]"
+        "pointer": "operations[15]"
       }
     },
     {
@@ -1337,7 +1388,7 @@
       "wire_name": "cron_create",
       "provenance": {
         "artifact": ".gen/mcp-client-manifest.v1.json",
-        "pointer": "operations[12]"
+        "pointer": "operations[16]"
       }
     },
     {
@@ -1348,7 +1399,7 @@
       "wire_name": "cron_delete",
       "provenance": {
         "artifact": ".gen/mcp-client-manifest.v1.json",
-        "pointer": "operations[13]"
+        "pointer": "operations[17]"
       }
     },
     {
@@ -1359,7 +1410,7 @@
       "wire_name": "cron_get",
       "provenance": {
         "artifact": ".gen/mcp-client-manifest.v1.json",
-        "pointer": "operations[14]"
+        "pointer": "operations[18]"
       }
     },
     {
@@ -1370,7 +1421,7 @@
       "wire_name": "cron_pause",
       "provenance": {
         "artifact": ".gen/mcp-client-manifest.v1.json",
-        "pointer": "operations[15]"
+        "pointer": "operations[19]"
       }
     },
     {
@@ -1381,7 +1432,7 @@
       "wire_name": "cron_resume",
       "provenance": {
         "artifact": ".gen/mcp-client-manifest.v1.json",
-        "pointer": "operations[16]"
+        "pointer": "operations[20]"
       }
     },
     {
@@ -1392,7 +1443,7 @@
       "wire_name": "cron_run_now",
       "provenance": {
         "artifact": ".gen/mcp-client-manifest.v1.json",
-        "pointer": "operations[17]"
+        "pointer": "operations[21]"
       }
     },
     {
@@ -1403,7 +1454,7 @@
       "wire_name": "cron_run_output",
       "provenance": {
         "artifact": ".gen/mcp-client-manifest.v1.json",
-        "pointer": "operations[18]"
+        "pointer": "operations[22]"
       }
     },
     {
@@ -1414,7 +1465,7 @@
       "wire_name": "cron_runs",
       "provenance": {
         "artifact": ".gen/mcp-client-manifest.v1.json",
-        "pointer": "operations[19]"
+        "pointer": "operations[23]"
       }
     },
     {
@@ -1425,7 +1476,7 @@
       "wire_name": "cron_status",
       "provenance": {
         "artifact": ".gen/mcp-client-manifest.v1.json",
-        "pointer": "operations[20]"
+        "pointer": "operations[24]"
       }
     },
     {
@@ -1436,7 +1487,7 @@
       "wire_name": "cron_update",
       "provenance": {
         "artifact": ".gen/mcp-client-manifest.v1.json",
-        "pointer": "operations[21]"
+        "pointer": "operations[25]"
       }
     },
     {
@@ -1447,7 +1498,7 @@
       "wire_name": "desk_list",
       "provenance": {
         "artifact": ".gen/mcp-client-manifest.v1.json",
-        "pointer": "operations[22]"
+        "pointer": "operations[26]"
       }
     },
     {
@@ -1458,7 +1509,7 @@
       "wire_name": "desk_mkdir",
       "provenance": {
         "artifact": ".gen/mcp-client-manifest.v1.json",
-        "pointer": "operations[23]"
+        "pointer": "operations[27]"
       }
     },
     {
@@ -1469,7 +1520,7 @@
       "wire_name": "desk_move",
       "provenance": {
         "artifact": ".gen/mcp-client-manifest.v1.json",
-        "pointer": "operations[24]"
+        "pointer": "operations[28]"
       }
     },
     {
@@ -1480,7 +1531,7 @@
       "wire_name": "desk_read",
       "provenance": {
         "artifact": ".gen/mcp-client-manifest.v1.json",
-        "pointer": "operations[25]"
+        "pointer": "operations[29]"
       }
     },
     {
@@ -1491,7 +1542,7 @@
       "wire_name": "desk_restore",
       "provenance": {
         "artifact": ".gen/mcp-client-manifest.v1.json",
-        "pointer": "operations[26]"
+        "pointer": "operations[30]"
       }
     },
     {
@@ -1502,7 +1553,7 @@
       "wire_name": "desk_stat",
       "provenance": {
         "artifact": ".gen/mcp-client-manifest.v1.json",
-        "pointer": "operations[27]"
+        "pointer": "operations[31]"
       }
     },
     {
@@ -1513,7 +1564,7 @@
       "wire_name": "desk_trash",
       "provenance": {
         "artifact": ".gen/mcp-client-manifest.v1.json",
-        "pointer": "operations[28]"
+        "pointer": "operations[32]"
       }
     },
     {
@@ -1524,7 +1575,7 @@
       "wire_name": "desk_write",
       "provenance": {
         "artifact": ".gen/mcp-client-manifest.v1.json",
-        "pointer": "operations[29]"
+        "pointer": "operations[33]"
       }
     },
     {
@@ -1535,7 +1586,7 @@
       "wire_name": "focus_update",
       "provenance": {
         "artifact": ".gen/mcp-client-manifest.v1.json",
-        "pointer": "operations[30]"
+        "pointer": "operations[34]"
       }
     },
     {
@@ -1546,7 +1597,7 @@
       "wire_name": "goal_context_update",
       "provenance": {
         "artifact": ".gen/mcp-client-manifest.v1.json",
-        "pointer": "operations[31]"
+        "pointer": "operations[35]"
       }
     },
     {
@@ -1557,7 +1608,7 @@
       "wire_name": "goal_upsert",
       "provenance": {
         "artifact": ".gen/mcp-client-manifest.v1.json",
-        "pointer": "operations[32]"
+        "pointer": "operations[36]"
       }
     },
     {
@@ -1568,7 +1619,7 @@
       "wire_name": "hand_issue",
       "provenance": {
         "artifact": ".gen/mcp-client-manifest.v1.json",
-        "pointer": "operations[33]"
+        "pointer": "operations[37]"
       }
     },
     {
@@ -1579,7 +1630,7 @@
       "wire_name": "hand_list",
       "provenance": {
         "artifact": ".gen/mcp-client-manifest.v1.json",
-        "pointer": "operations[34]"
+        "pointer": "operations[38]"
       }
     },
     {
@@ -1590,7 +1641,7 @@
       "wire_name": "hand_revoke",
       "provenance": {
         "artifact": ".gen/mcp-client-manifest.v1.json",
-        "pointer": "operations[35]"
+        "pointer": "operations[39]"
       }
     },
     {
@@ -1601,7 +1652,7 @@
       "wire_name": "infra_query",
       "provenance": {
         "artifact": ".gen/mcp-client-manifest.v1.json",
-        "pointer": "operations[36]"
+        "pointer": "operations[40]"
       }
     },
     {
@@ -1612,7 +1663,7 @@
       "wire_name": "kanban_block",
       "provenance": {
         "artifact": ".gen/mcp-client-manifest.v1.json",
-        "pointer": "operations[37]"
+        "pointer": "operations[41]"
       }
     },
     {
@@ -1623,7 +1674,7 @@
       "wire_name": "kanban_cancel",
       "provenance": {
         "artifact": ".gen/mcp-client-manifest.v1.json",
-        "pointer": "operations[38]"
+        "pointer": "operations[42]"
       }
     },
     {
@@ -1634,7 +1685,7 @@
       "wire_name": "kanban_card",
       "provenance": {
         "artifact": ".gen/mcp-client-manifest.v1.json",
-        "pointer": "operations[39]"
+        "pointer": "operations[43]"
       }
     },
     {
@@ -1645,7 +1696,7 @@
       "wire_name": "kanban_complete",
       "provenance": {
         "artifact": ".gen/mcp-client-manifest.v1.json",
-        "pointer": "operations[40]"
+        "pointer": "operations[44]"
       }
     },
     {
@@ -1656,7 +1707,7 @@
       "wire_name": "kanban_reassign",
       "provenance": {
         "artifact": ".gen/mcp-client-manifest.v1.json",
-        "pointer": "operations[41]"
+        "pointer": "operations[45]"
       }
     },
     {
@@ -1667,7 +1718,7 @@
       "wire_name": "kanban_subgraph",
       "provenance": {
         "artifact": ".gen/mcp-client-manifest.v1.json",
-        "pointer": "operations[42]"
+        "pointer": "operations[46]"
       }
     },
     {
@@ -1678,7 +1729,7 @@
       "wire_name": "kanban_unblock",
       "provenance": {
         "artifact": ".gen/mcp-client-manifest.v1.json",
-        "pointer": "operations[43]"
+        "pointer": "operations[47]"
       }
     },
     {
@@ -1689,7 +1740,7 @@
       "wire_name": "learn_deposit",
       "provenance": {
         "artifact": ".gen/mcp-client-manifest.v1.json",
-        "pointer": "operations[44]"
+        "pointer": "operations[48]"
       }
     },
     {
@@ -1700,7 +1751,7 @@
       "wire_name": "memory_cache_pull",
       "provenance": {
         "artifact": ".gen/mcp-client-manifest.v1.json",
-        "pointer": "operations[45]"
+        "pointer": "operations[49]"
       }
     },
     {
@@ -1711,7 +1762,7 @@
       "wire_name": "memory_doc_read",
       "provenance": {
         "artifact": ".gen/mcp-client-manifest.v1.json",
-        "pointer": "operations[46]"
+        "pointer": "operations[50]"
       }
     },
     {
@@ -1722,7 +1773,7 @@
       "wire_name": "memory_doc_write",
       "provenance": {
         "artifact": ".gen/mcp-client-manifest.v1.json",
-        "pointer": "operations[47]"
+        "pointer": "operations[51]"
       }
     },
     {
@@ -1733,7 +1784,7 @@
       "wire_name": "memory_find",
       "provenance": {
         "artifact": ".gen/mcp-client-manifest.v1.json",
-        "pointer": "operations[48]"
+        "pointer": "operations[52]"
       }
     },
     {
@@ -1744,7 +1795,7 @@
       "wire_name": "memory_ingest_adr",
       "provenance": {
         "artifact": ".gen/mcp-client-manifest.v1.json",
-        "pointer": "operations[49]"
+        "pointer": "operations[53]"
       }
     },
     {
@@ -1755,7 +1806,7 @@
       "wire_name": "memory_unit_list",
       "provenance": {
         "artifact": ".gen/mcp-client-manifest.v1.json",
-        "pointer": "operations[50]"
+        "pointer": "operations[54]"
       }
     },
     {
@@ -1766,7 +1817,7 @@
       "wire_name": "memory_unit_open",
       "provenance": {
         "artifact": ".gen/mcp-client-manifest.v1.json",
-        "pointer": "operations[51]"
+        "pointer": "operations[55]"
       }
     },
     {
@@ -1777,7 +1828,7 @@
       "wire_name": "memory_write",
       "provenance": {
         "artifact": ".gen/mcp-client-manifest.v1.json",
-        "pointer": "operations[52]"
+        "pointer": "operations[56]"
       }
     },
     {
@@ -1788,7 +1839,7 @@
       "wire_name": "notebook_capture",
       "provenance": {
         "artifact": ".gen/mcp-client-manifest.v1.json",
-        "pointer": "operations[53]"
+        "pointer": "operations[57]"
       }
     },
     {
@@ -1799,7 +1850,18 @@
       "wire_name": "profile_ask",
       "provenance": {
         "artifact": ".gen/mcp-client-manifest.v1.json",
-        "pointer": "operations[54]"
+        "pointer": "operations[58]"
+      }
+    },
+    {
+      "ref": "domain://project/operation/components-update",
+      "layer": "L1a",
+      "primitive": "tool",
+      "server": "mcp-server://brain",
+      "wire_name": "project_components_update",
+      "provenance": {
+        "artifact": ".gen/mcp-client-manifest.v1.json",
+        "pointer": "operations[59]"
       }
     },
     {
@@ -1810,7 +1872,7 @@
       "wire_name": "project_context_update",
       "provenance": {
         "artifact": ".gen/mcp-client-manifest.v1.json",
-        "pointer": "operations[55]"
+        "pointer": "operations[60]"
       }
     },
     {
@@ -1821,7 +1883,7 @@
       "wire_name": "project_intent_accept",
       "provenance": {
         "artifact": ".gen/mcp-client-manifest.v1.json",
-        "pointer": "operations[56]"
+        "pointer": "operations[61]"
       }
     },
     {
@@ -1832,7 +1894,7 @@
       "wire_name": "project_intent_archive",
       "provenance": {
         "artifact": ".gen/mcp-client-manifest.v1.json",
-        "pointer": "operations[57]"
+        "pointer": "operations[62]"
       }
     },
     {
@@ -1843,7 +1905,7 @@
       "wire_name": "project_intent_ask_context",
       "provenance": {
         "artifact": ".gen/mcp-client-manifest.v1.json",
-        "pointer": "operations[58]"
+        "pointer": "operations[63]"
       }
     },
     {
@@ -1854,7 +1916,7 @@
       "wire_name": "project_intent_create",
       "provenance": {
         "artifact": ".gen/mcp-client-manifest.v1.json",
-        "pointer": "operations[59]"
+        "pointer": "operations[64]"
       }
     },
     {
@@ -1865,7 +1927,7 @@
       "wire_name": "project_intent_dream",
       "provenance": {
         "artifact": ".gen/mcp-client-manifest.v1.json",
-        "pointer": "operations[60]"
+        "pointer": "operations[65]"
       }
     },
     {
@@ -1876,7 +1938,7 @@
       "wire_name": "project_intent_get",
       "provenance": {
         "artifact": ".gen/mcp-client-manifest.v1.json",
-        "pointer": "operations[61]"
+        "pointer": "operations[66]"
       }
     },
     {
@@ -1887,7 +1949,7 @@
       "wire_name": "project_intent_link",
       "provenance": {
         "artifact": ".gen/mcp-client-manifest.v1.json",
-        "pointer": "operations[62]"
+        "pointer": "operations[67]"
       }
     },
     {
@@ -1898,7 +1960,7 @@
       "wire_name": "project_intent_patch",
       "provenance": {
         "artifact": ".gen/mcp-client-manifest.v1.json",
-        "pointer": "operations[63]"
+        "pointer": "operations[68]"
       }
     },
     {
@@ -1909,7 +1971,7 @@
       "wire_name": "project_intent_query",
       "provenance": {
         "artifact": ".gen/mcp-client-manifest.v1.json",
-        "pointer": "operations[64]"
+        "pointer": "operations[69]"
       }
     },
     {
@@ -1920,7 +1982,7 @@
       "wire_name": "project_intent_reject",
       "provenance": {
         "artifact": ".gen/mcp-client-manifest.v1.json",
-        "pointer": "operations[65]"
+        "pointer": "operations[70]"
       }
     },
     {
@@ -1931,7 +1993,7 @@
       "wire_name": "project_intent_supersede",
       "provenance": {
         "artifact": ".gen/mcp-client-manifest.v1.json",
-        "pointer": "operations[66]"
+        "pointer": "operations[71]"
       }
     },
     {
@@ -1942,7 +2004,7 @@
       "wire_name": "project_intent_validate",
       "provenance": {
         "artifact": ".gen/mcp-client-manifest.v1.json",
-        "pointer": "operations[67]"
+        "pointer": "operations[72]"
       }
     },
     {
@@ -1953,7 +2015,7 @@
       "wire_name": "project_upsert",
       "provenance": {
         "artifact": ".gen/mcp-client-manifest.v1.json",
-        "pointer": "operations[68]"
+        "pointer": "operations[73]"
       }
     },
     {
@@ -1964,7 +2026,7 @@
       "wire_name": "recall_board",
       "provenance": {
         "artifact": ".gen/mcp-client-manifest.v1.json",
-        "pointer": "operations[69]"
+        "pointer": "operations[74]"
       }
     },
     {
@@ -1975,7 +2037,7 @@
       "wire_name": "recall_memory",
       "provenance": {
         "artifact": ".gen/mcp-client-manifest.v1.json",
-        "pointer": "operations[70]"
+        "pointer": "operations[75]"
       }
     },
     {
@@ -1986,7 +2048,7 @@
       "wire_name": "recall_notebook",
       "provenance": {
         "artifact": ".gen/mcp-client-manifest.v1.json",
-        "pointer": "operations[71]"
+        "pointer": "operations[76]"
       }
     },
     {
@@ -1997,7 +2059,7 @@
       "wire_name": "record_append",
       "provenance": {
         "artifact": ".gen/mcp-client-manifest.v1.json",
-        "pointer": "operations[72]"
+        "pointer": "operations[77]"
       }
     },
     {
@@ -2008,7 +2070,7 @@
       "wire_name": "record_list",
       "provenance": {
         "artifact": ".gen/mcp-client-manifest.v1.json",
-        "pointer": "operations[73]"
+        "pointer": "operations[78]"
       }
     },
     {
@@ -2019,7 +2081,7 @@
       "wire_name": "session_append_turn",
       "provenance": {
         "artifact": ".gen/mcp-client-manifest.v1.json",
-        "pointer": "operations[74]"
+        "pointer": "operations[79]"
       }
     },
     {
@@ -2030,7 +2092,7 @@
       "wire_name": "session_create",
       "provenance": {
         "artifact": ".gen/mcp-client-manifest.v1.json",
-        "pointer": "operations[75]"
+        "pointer": "operations[80]"
       }
     },
     {
@@ -2041,7 +2103,7 @@
       "wire_name": "session_delete",
       "provenance": {
         "artifact": ".gen/mcp-client-manifest.v1.json",
-        "pointer": "operations[76]"
+        "pointer": "operations[81]"
       }
     },
     {
@@ -2052,7 +2114,7 @@
       "wire_name": "session_get",
       "provenance": {
         "artifact": ".gen/mcp-client-manifest.v1.json",
-        "pointer": "operations[77]"
+        "pointer": "operations[82]"
       }
     },
     {
@@ -2063,7 +2125,7 @@
       "wire_name": "session_list",
       "provenance": {
         "artifact": ".gen/mcp-client-manifest.v1.json",
-        "pointer": "operations[78]"
+        "pointer": "operations[83]"
       }
     },
     {
@@ -2074,7 +2136,7 @@
       "wire_name": "squad_get",
       "provenance": {
         "artifact": ".gen/mcp-client-manifest.v1.json",
-        "pointer": "operations[79]"
+        "pointer": "operations[84]"
       }
     },
     {
@@ -2085,7 +2147,7 @@
       "wire_name": "squad_set",
       "provenance": {
         "artifact": ".gen/mcp-client-manifest.v1.json",
-        "pointer": "operations[80]"
+        "pointer": "operations[85]"
       }
     },
     {
@@ -2096,7 +2158,7 @@
       "wire_name": "team_commit",
       "provenance": {
         "artifact": ".gen/mcp-client-manifest.v1.json",
-        "pointer": "operations[81]"
+        "pointer": "operations[86]"
       }
     },
     {
@@ -2107,7 +2169,7 @@
       "wire_name": "team_discuss",
       "provenance": {
         "artifact": ".gen/mcp-client-manifest.v1.json",
-        "pointer": "operations[82]"
+        "pointer": "operations[87]"
       }
     },
     {
@@ -2118,7 +2180,7 @@
       "wire_name": "team_draft_apply",
       "provenance": {
         "artifact": ".gen/mcp-client-manifest.v1.json",
-        "pointer": "operations[83]"
+        "pointer": "operations[88]"
       }
     },
     {
@@ -2129,7 +2191,7 @@
       "wire_name": "team_draft_create",
       "provenance": {
         "artifact": ".gen/mcp-client-manifest.v1.json",
-        "pointer": "operations[84]"
+        "pointer": "operations[89]"
       }
     },
     {
@@ -2140,7 +2202,7 @@
       "wire_name": "team_draft_decide",
       "provenance": {
         "artifact": ".gen/mcp-client-manifest.v1.json",
-        "pointer": "operations[85]"
+        "pointer": "operations[90]"
       }
     },
     {
@@ -2151,7 +2213,7 @@
       "wire_name": "team_draft_get",
       "provenance": {
         "artifact": ".gen/mcp-client-manifest.v1.json",
-        "pointer": "operations[86]"
+        "pointer": "operations[91]"
       }
     },
     {
@@ -2162,7 +2224,7 @@
       "wire_name": "team_draft_list",
       "provenance": {
         "artifact": ".gen/mcp-client-manifest.v1.json",
-        "pointer": "operations[87]"
+        "pointer": "operations[92]"
       }
     },
     {
@@ -2173,7 +2235,7 @@
       "wire_name": "team_resources",
       "provenance": {
         "artifact": ".gen/mcp-client-manifest.v1.json",
-        "pointer": "operations[88]"
+        "pointer": "operations[93]"
       }
     },
     {
@@ -2184,7 +2246,7 @@
       "wire_name": "team_roster",
       "provenance": {
         "artifact": ".gen/mcp-client-manifest.v1.json",
-        "pointer": "operations[89]"
+        "pointer": "operations[94]"
       }
     },
     {
@@ -2195,7 +2257,7 @@
       "wire_name": "team_surface",
       "provenance": {
         "artifact": ".gen/mcp-client-manifest.v1.json",
-        "pointer": "operations[90]"
+        "pointer": "operations[95]"
       }
     },
     {
@@ -2206,7 +2268,7 @@
       "wire_name": "team_upsert",
       "provenance": {
         "artifact": ".gen/mcp-client-manifest.v1.json",
-        "pointer": "operations[91]"
+        "pointer": "operations[96]"
       }
     },
     {
@@ -2217,7 +2279,7 @@
       "wire_name": "user_activate",
       "provenance": {
         "artifact": ".gen/mcp-client-manifest.v1.json",
-        "pointer": "operations[92]"
+        "pointer": "operations[97]"
       }
     },
     {
@@ -2228,7 +2290,7 @@
       "wire_name": "user_authenticate",
       "provenance": {
         "artifact": ".gen/mcp-client-manifest.v1.json",
-        "pointer": "operations[93]"
+        "pointer": "operations[98]"
       }
     },
     {
@@ -2239,7 +2301,7 @@
       "wire_name": "user_invite",
       "provenance": {
         "artifact": ".gen/mcp-client-manifest.v1.json",
-        "pointer": "operations[94]"
+        "pointer": "operations[99]"
       }
     },
     {
@@ -2250,7 +2312,7 @@
       "wire_name": "user_list",
       "provenance": {
         "artifact": ".gen/mcp-client-manifest.v1.json",
-        "pointer": "operations[95]"
+        "pointer": "operations[100]"
       }
     },
     {
@@ -2261,7 +2323,7 @@
       "wire_name": "user_projects",
       "provenance": {
         "artifact": ".gen/mcp-client-manifest.v1.json",
-        "pointer": "operations[96]"
+        "pointer": "operations[101]"
       }
     },
     {
@@ -2272,7 +2334,7 @@
       "wire_name": "user_revoke_sessions",
       "provenance": {
         "artifact": ".gen/mcp-client-manifest.v1.json",
-        "pointer": "operations[97]"
+        "pointer": "operations[102]"
       }
     },
     {
@@ -2283,7 +2345,7 @@
       "wire_name": "user_session_check",
       "provenance": {
         "artifact": ".gen/mcp-client-manifest.v1.json",
-        "pointer": "operations[98]"
+        "pointer": "operations[103]"
       }
     },
     {
@@ -2294,7 +2356,7 @@
       "wire_name": "user_status",
       "provenance": {
         "artifact": ".gen/mcp-client-manifest.v1.json",
-        "pointer": "operations[99]"
+        "pointer": "operations[104]"
       }
     },
     {
@@ -2305,7 +2367,7 @@
       "wire_name": "work_alive",
       "provenance": {
         "artifact": ".gen/mcp-client-manifest.v1.json",
-        "pointer": "operations[100]"
+        "pointer": "operations[105]"
       }
     },
     {
@@ -2316,7 +2378,7 @@
       "wire_name": "work_changes",
       "provenance": {
         "artifact": ".gen/mcp-client-manifest.v1.json",
-        "pointer": "operations[101]"
+        "pointer": "operations[106]"
       }
     },
     {
@@ -2327,7 +2389,7 @@
       "wire_name": "work_context",
       "provenance": {
         "artifact": ".gen/mcp-client-manifest.v1.json",
-        "pointer": "operations[102]"
+        "pointer": "operations[107]"
       }
     },
     {
@@ -2338,7 +2400,7 @@
       "wire_name": "work_execution_checkpoint",
       "provenance": {
         "artifact": ".gen/mcp-client-manifest.v1.json",
-        "pointer": "operations[103]"
+        "pointer": "operations[108]"
       }
     },
     {
@@ -2349,7 +2411,7 @@
       "wire_name": "work_execution_get",
       "provenance": {
         "artifact": ".gen/mcp-client-manifest.v1.json",
-        "pointer": "operations[104]"
+        "pointer": "operations[109]"
       }
     },
     {
@@ -2360,7 +2422,7 @@
       "wire_name": "work_executions",
       "provenance": {
         "artifact": ".gen/mcp-client-manifest.v1.json",
-        "pointer": "operations[105]"
+        "pointer": "operations[110]"
       }
     },
     {
@@ -2371,7 +2433,7 @@
       "wire_name": "work_next",
       "provenance": {
         "artifact": ".gen/mcp-client-manifest.v1.json",
-        "pointer": "operations[106]"
+        "pointer": "operations[111]"
       }
     },
     {
@@ -2382,7 +2444,7 @@
       "wire_name": "work_pending",
       "provenance": {
         "artifact": ".gen/mcp-client-manifest.v1.json",
-        "pointer": "operations[107]"
+        "pointer": "operations[112]"
       }
     },
     {
@@ -2393,7 +2455,7 @@
       "wire_name": "work_reflux_start",
       "provenance": {
         "artifact": ".gen/mcp-client-manifest.v1.json",
-        "pointer": "operations[108]"
+        "pointer": "operations[113]"
       }
     },
     {
@@ -2404,7 +2466,7 @@
       "wire_name": "work_renew",
       "provenance": {
         "artifact": ".gen/mcp-client-manifest.v1.json",
-        "pointer": "operations[109]"
+        "pointer": "operations[114]"
       }
     },
     {
@@ -2415,7 +2477,7 @@
       "wire_name": "work_report",
       "provenance": {
         "artifact": ".gen/mcp-client-manifest.v1.json",
-        "pointer": "operations[110]"
+        "pointer": "operations[115]"
       }
     },
     {
@@ -2426,7 +2488,7 @@
       "wire_name": "work_respond",
       "provenance": {
         "artifact": ".gen/mcp-client-manifest.v1.json",
-        "pointer": "operations[111]"
+        "pointer": "operations[116]"
       }
     },
     {
@@ -2437,7 +2499,7 @@
       "wire_name": "work_runner_heartbeat",
       "provenance": {
         "artifact": ".gen/mcp-client-manifest.v1.json",
-        "pointer": "operations[112]"
+        "pointer": "operations[117]"
       }
     },
     {
@@ -2448,7 +2510,7 @@
       "wire_name": "work_runner_kick",
       "provenance": {
         "artifact": ".gen/mcp-client-manifest.v1.json",
-        "pointer": "operations[113]"
+        "pointer": "operations[118]"
       }
     },
     {
@@ -2459,7 +2521,7 @@
       "wire_name": "work_runner_nodes",
       "provenance": {
         "artifact": ".gen/mcp-client-manifest.v1.json",
-        "pointer": "operations[114]"
+        "pointer": "operations[119]"
       }
     },
     {
@@ -2470,7 +2532,7 @@
       "wire_name": "work_signal",
       "provenance": {
         "artifact": ".gen/mcp-client-manifest.v1.json",
-        "pointer": "operations[115]"
+        "pointer": "operations[120]"
       }
     },
     {
@@ -2481,7 +2543,7 @@
       "wire_name": "work_workflow_start",
       "provenance": {
         "artifact": ".gen/mcp-client-manifest.v1.json",
-        "pointer": "operations[116]"
+        "pointer": "operations[121]"
       }
     },
     {
@@ -2492,7 +2554,7 @@
       "wire_name": "workitem_abandon",
       "provenance": {
         "artifact": ".gen/mcp-client-manifest.v1.json",
-        "pointer": "operations[117]"
+        "pointer": "operations[122]"
       }
     },
     {
@@ -2503,7 +2565,7 @@
       "wire_name": "workitem_accept",
       "provenance": {
         "artifact": ".gen/mcp-client-manifest.v1.json",
-        "pointer": "operations[118]"
+        "pointer": "operations[123]"
       }
     },
     {
@@ -2514,7 +2576,7 @@
       "wire_name": "workitem_cancel",
       "provenance": {
         "artifact": ".gen/mcp-client-manifest.v1.json",
-        "pointer": "operations[119]"
+        "pointer": "operations[124]"
       }
     },
     {
@@ -2525,7 +2587,7 @@
       "wire_name": "workitem_create",
       "provenance": {
         "artifact": ".gen/mcp-client-manifest.v1.json",
-        "pointer": "operations[120]"
+        "pointer": "operations[125]"
       }
     },
     {
@@ -2536,7 +2598,7 @@
       "wire_name": "workitem_get",
       "provenance": {
         "artifact": ".gen/mcp-client-manifest.v1.json",
-        "pointer": "operations[121]"
+        "pointer": "operations[126]"
       }
     },
     {
@@ -2547,7 +2609,7 @@
       "wire_name": "workitem_ledger",
       "provenance": {
         "artifact": ".gen/mcp-client-manifest.v1.json",
-        "pointer": "operations[122]"
+        "pointer": "operations[127]"
       }
     },
     {
@@ -2558,7 +2620,7 @@
       "wire_name": "workitem_list",
       "provenance": {
         "artifact": ".gen/mcp-client-manifest.v1.json",
-        "pointer": "operations[123]"
+        "pointer": "operations[128]"
       }
     },
     {
@@ -2569,7 +2631,7 @@
       "wire_name": "workitem_update",
       "provenance": {
         "artifact": ".gen/mcp-client-manifest.v1.json",
-        "pointer": "operations[124]"
+        "pointer": "operations[129]"
       }
     },
     {
@@ -5044,5 +5106,5 @@
       "gap": "chapter declares no domains"
     }
   ],
-  "content_digest": "sha256:bcb36b6ac209dcb8fa1f6cca294424d745381411631160a71c9bc8052672fdeb"
+  "content_digest": "sha256:9e934fb885db253161da372d71a0c87d5c369ea971d4ae41ecbbfa5fd28e9d9c"
 }

@@ -90,7 +90,7 @@ def _wire_fake_runtime():
     port set; both selftests now share the same one.
     """
     repo = os.path.dirname(os.path.dirname(HERE))          # tests → brain-mcp → repo
-    ops = os.path.join(repo, "workitem", "workitem-ops")
+    ops = os.path.join(repo, "project", "workitem", "workitem-ops")
     if ops not in sys.path:
         sys.path.insert(0, ops)
     import selftest_manager as HARNESS                       # noqa: PLC0415

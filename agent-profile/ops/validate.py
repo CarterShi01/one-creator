@@ -55,8 +55,11 @@ def main() -> int:
     release_resources = {item["ref"]: item for item in catalog["resources"]}
     system = [item for item in profiles if item["kind"] == "system"]
     business = [item for item in profiles if item["kind"] == "business"]
-    chk("44 legacy identities are represented", len(profiles) == 44, len(profiles))
-    chk("7 Domain operators compile directly to System Profile", len(system) == 7, len(system))
+    # 44 → 45,7 → 8:activity 域带自己的 operator(`activity-manager`),
+    # 与其余七个域一样直接编译成 System Profile。改这两个数**必须同时**改 ——
+    # 只改总数会让「多出来的那一个是 system 还是 business」失去判据。
+    chk("45 legacy identities are represented", len(profiles) == 45, len(profiles))
+    chk("8 Domain operators compile directly to System Profile", len(system) == 8, len(system))
     chk("remaining roles compile to Business Profile", len(business) == 37, len(business))
     required_team_resources = {item["ref"] for profile in profiles
                                for group in ("resources", "plugins")

@@ -118,8 +118,12 @@ the roster; scope=resource writes the capability catalog."""
     reflect.register_tools(mcp, GoalManager, io=io,
                            only={"goal_upsert", "area_upsert", "focus_update",
                                  "goal_context_update"})
+    # `only=` 是白名单,所以**加一个写口就必须同时加到这里** —— 漏了不是少一个工具:
+    # persona 面里有它、registry 里没有,`server.py:285` 的 registry/wire 对账会让
+    # Brain **拒绝启动**。这条路径此前没被发现,是因为漏的那次没人能起 Brain。
     reflect.register_tools(mcp, ProjectManager, io=io,
-                           only={"project_upsert", "project_context_update"})
+                           only={"project_upsert", "project_context_update",
+                                 "project_components_update"})
     # team is deliberately not registered through the reflector here:
     # its two typed writes are marked internal exposure, never reaching
     # the tool surface — the only verb exposed on the hand surface is

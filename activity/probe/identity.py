@@ -4,9 +4,9 @@ Three rules, each of which exists because its opposite produces a plausible lie:
 
   · the machine name comes from installation, not from the hostname alone — two
     laptops called `mbp` would otherwise share one row and overwrite each other
-  · the project comes from the `.oc/project` anchor and nowhere else, reusing the
-    policy module Distribution already installs; a directory-name guess binds a
-    session to the wrong project's state
+  · the project comes from the `.oc/project` anchor and nowhere else, through the
+    one policy module the repository owns (vendored into this component at build
+    time); a directory-name guess binds a session to the wrong project's state
   · a session id, when the caller can supply one, becomes part of the seat id, so
     two concurrent sessions on one machine are two seats rather than one row they
     take turns overwriting
@@ -87,11 +87,10 @@ def node_id(session_id=None):
 def project(cwd=None):
     """The project slug from the `.oc/project` anchor, or empty outside one.
 
-    Delegates to the module Distribution installs on every machine
-    (`distribution/lifecycle/policy/oc_project.py`), which already refuses every
-    heuristic fallback. A second implementation here would be a second answer to
-    "which project is this", and the wrong one binds a session to another
-    project's memory.
+    Delegates to `distribution/lifecycle/policy/oc_project.py`, which already
+    refuses every heuristic fallback. A second implementation here would be a
+    second answer to "which project is this", and the wrong one binds a session
+    to another project's memory.
     """
     module = _anchor_module()
     if module is None:
@@ -103,10 +102,17 @@ def project(cwd=None):
 
 
 def _anchor_module():
+    """Locate the shared anchor policy: vendored beside this file, else in a checkout.
+
+    The installed component ships its own copy (the packaging step vendors it),
+    so the first candidate always hits in production. The repository path is for
+    running out of a checkout. There is deliberately no third fallback and no
+    inline reimplementation — a probe that cannot read the anchor must report no
+    project, never guess one from the directory name.
+    """
     here = os.path.dirname(os.path.abspath(__file__))
     repo = os.path.dirname(os.path.dirname(here))
     candidates = [here,
-                  os.path.expanduser("~/.claude/hooks/lib"),
                   os.path.join(repo, "distribution", "lifecycle", "policy")]
     for directory in candidates:
         if os.path.isfile(os.path.join(directory, "oc_project.py")):
