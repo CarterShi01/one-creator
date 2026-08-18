@@ -7,6 +7,16 @@ set -euo pipefail
 SCRIPT_ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 SOURCE_POLICY_ROOT="$SCRIPT_ROOT/../policy"
 
+# 在场上报,**放在下面那道 gate 之前**:gate 在「板上没有活卡」时静默退出,而最该被
+# 看见的恰恰是那类会话 —— 人正在探索、还没有卡。放到 gate 之后就永远观测不到它们。
+#
+# 三条纪律,缺一条都会让观测反过来伤到被观测的工作:后台跑、吞掉全部输出、永不改变
+# 本 hook 的退出码。探针自己也保证失败静默,这里是第二道。
+_OC_PROBE="${OC_ACTIVITY_HOME:-$HOME/.oc/activity}/__main__.py"
+if [ -f "$_OC_PROBE" ] && command -v python3 >/dev/null 2>&1; then
+  (python3 "$_OC_PROBE" beat --cwd "$PWD" >/dev/null 2>&1 &) || true
+fi
+
 # gate-B(#1):board 有活卡(todo/ready/running/blocked)才激活,否则静默(= 原生 CC);
 # 空队列天然闭嘴。slug→查 brain-mcp 的 helper 由 projector 装到 hooks/lib/oc-gate.py。OC_SESSION=1 显式覆盖。
 _OC_GATE="$SCRIPT_ROOT/lib/oc-gate.py"

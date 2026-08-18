@@ -2,6 +2,6 @@
   "component": "runner",
   "schema": "oc.component-release/1",
   "tar": "runner.tar.gz",
-  "tar_digest": "sha256:65ba1316b3619e43bb31aaf55b83ca17979d27a1dae74466a64e5d8e5af53f2a",
-  "version": "sha256:0aadd4c5dd116da0bfc9155908d4d825eea6e5ae7710fc3fe693af67ce93939c"
+  "tar_digest": "sha256:3119d2b6e4b2bceb11375c0a8f063a23a093e8b4dd2c57a669490552b9156832",
+  "version": "sha256:bc8c1e1bc5e65cd79d86af81956ce8335f2eb09056dfde344ee62af01d1ad7e8"
 }

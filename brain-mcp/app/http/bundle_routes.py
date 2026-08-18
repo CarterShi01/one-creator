@@ -80,6 +80,12 @@ def register(mcp):
         if hand == "runner":
             return _serve_file(os.path.join(_REPO, "runner", ".gen", "release",
                                             "runner.tar.gz"), "application/gzip")
+        # The observation probe is a component, not a hand: it is served by the
+        # same two routes because the install mechanism is identical, and it is
+        # named separately because nothing about it is a place work executes.
+        if hand == "activity":
+            return _serve_file(os.path.join(_bundles_dir(), "activity.tar.gz"),
+                               "application/gzip")
         if hand not in _HANDS:
             return PlainTextResponse("unknown hand\n", status_code=404)
         return _serve_file(os.path.join(_bundles_dir(), f"{_HANDS[hand]}.tar.gz"), "application/gzip")
@@ -90,6 +96,9 @@ def register(mcp):
         if hand == "runner":
             return _serve_file(os.path.join(_REPO, "runner", ".gen", "release",
                                             "runner.manifest.json"), "application/json")
+        if hand == "activity":
+            return _serve_file(os.path.join(_bundles_dir(), "activity.manifest.json"),
+                               "application/json")
         if hand not in _HANDS:
             return PlainTextResponse("unknown hand\n", status_code=404)
         return _serve_file(os.path.join(_bundles_dir(), f"{_HANDS[hand]}.manifest.json"), "application/json")
