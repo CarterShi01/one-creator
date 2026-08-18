@@ -1,52 +1,95 @@
 #!/usr/bin/env python3
-"""Runner Node presence/kick persistence contract."""
+"""Kick persistence, and the compatibility path old Runners still call.
+
+Presence itself moved to the Activity domain and is covered by
+`activity/activity-ops/selftest_presence.py` (freshness, kinds, invariants) and
+`selftest_store.py` (the row store). What is asserted here is what stayed and
+what bridges:
+
+  · the kick sequence is monotonic per project and scoped per principal — it is
+    dispatch's own signal, not an observation, so it did not move
+  · `work_runner_heartbeat`'s two halves still compose: a beat lands in Activity
+    while the kick water marks come back from work, in one round trip
+  · an already-installed Runner, which names its owner explicitly, still writes
+    that owner's rows rather than the process default
+"""
 import os
 import sys
 import tempfile
-import time
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 ROOT = os.path.dirname(HERE)
-for path in (ROOT, os.path.join(ROOT, "kernel"), os.path.join(ROOT, "domains", "work")):
+REPO = os.path.dirname(ROOT)
+for path in (ROOT, os.path.join(ROOT, "kernel"), os.path.join(ROOT, "kernel", "boundary"),
+             os.path.join(ROOT, "domains", "work"), os.path.join(ROOT, "domains", "activity"),
+             REPO):
     if path not in sys.path:
         sys.path.insert(0, path)
 
+# Only the object DB is pinned, which is exactly the production shape: `oc_store`
+# delegates to `object_store` unless `OC_DB_PATH` overrides it, so both halves
+# meet in one file under one migration. Pinning both would run two migrations
+# over the same file and stamp two different schema versions on it.
+tmp = tempfile.mkdtemp(prefix="oc-runner-node-")
+os.environ["OC_OBJECT_DB_PATH"] = os.path.join(tmp, "oc.db")
+
+import activity_runtime as ACTIVITY  # noqa: E402
 import oc_store  # noqa: E402
 import runner_node as R  # noqa: E402
 
-
-tmp = tempfile.mkdtemp(prefix="oc-runner-node-")
-os.environ["OC_DB_PATH"] = os.path.join(tmp, "oc.db")
 oc_store.reset_init_cache()
+ACTIVITY.configure()
 checks = []
 
 
-def check(name, value):
+def check(name, value, detail=None):
     checks.append(bool(value))
-    print(("✅" if value else "❌") + " " + name)
+    print(("✅" if value else "❌") + " " + name
+          + (" — %r" % (detail,) if not value and detail is not None else ""))
 
 
-first = R.heartbeat(owner="alice", runner_id="node-1", driver="codex-exec",
-                    executor="codex", projects=["one-creator", "one-creator"],
-                    capacity=2, active=1, health="ok")
-check("首次心跳创建节点并返回零 kick 水位",
-      first["ok"] and first["kicks"] == {"one-creator": 0})
-kick = R.kick("alice", "one-creator")
-second = R.heartbeat(owner="alice", runner_id="node-1", driver="codex-exec",
-                     executor="codex", projects=["one-creator"], capacity=2,
-                     active=0, health="degraded", renew_errors=2,
-                     last_error="renew timeout")
-check("kick 单调递增且心跳可见", kick["seq"] == 1 and second["kicks"]["one-creator"] == 1)
-nodes = R.list_nodes("alice")
-check("节点投影保留槽位/续租健康且不串 owner",
-      len(nodes) == 1 and nodes[0]["capacity"] == 2 and nodes[0]["active"] == 0
-      and nodes[0]["renew_errors"] == 2 and R.list_nodes("bob") == [])
-with oc_store.connect_closing() as conn:
-    conn.execute("UPDATE runner_node SET last_seen=? "
-                 "WHERE owner_ref='principal://alice' AND runner_id='node-1'",
-                 (time.time() - 1000,))
-check("陈旧心跳只投影 offline，不删除节点也不改任务", R.list_nodes("alice")[0]["online"] is False)
-check("schema v5 含中央 owner_ref runner_node/kick", oc_store.SCHEMA_VERSION == 5)
+# ── The kick sequence stayed with dispatch ──────────────────────────────────
+levels = R.kick_levels("alice", ["one-creator"])
+check("未 kick 过的项目水位是 0", levels == {"one-creator": 0}, levels)
+first = R.kick("alice", "one-creator")
+second = R.kick("alice", "one-creator")
+check("kick 单调递增", (first["seq"], second["seq"]) == (1, 2), (first, second))
+check("kick 不串 owner", R.kick_levels("bob", ["one-creator"]) == {"one-creator": 0})
+check("未声明的项目不凭空出现水位", R.kick_levels("alice", []) == {})
+
+# ── The compatibility path ──────────────────────────────────────────────────
+beat = ACTIVITY.heartbeat(owner="alice", runner_id="node-1", driver="codex-exec",
+                          executor="codex", projects=["one-creator", "one-creator"],
+                          capacity=2, active=1, health="ok", renew_errors=2,
+                          last_error="renew timeout")
+check("旧名心跳仍然成功", beat["ok"], beat)
+
+nodes = ACTIVITY.list_nodes("alice")
+check("旧词汇的节点投影保留槽位与续租健康",
+      len(nodes) == 1 and nodes[0]["capacity"] == 2 and nodes[0]["active"] == 1
+      and nodes[0]["renew_errors"] == 2, nodes)
+check("旧词汇仍然给出 online 布尔", nodes[0]["online"] is True, nodes[0])
+check("重复的项目名被折叠", nodes[0]["projects"] == ["one-creator"], nodes[0])
+check("显式 owner 决定写谁的行,不落到进程默认身份",
+      ACTIVITY.list_nodes("bob") == [], ACTIVITY.list_nodes("bob"))
+
+# An interactive seat exists only in the new vocabulary. Surfacing one through
+# the old surface would let an existing consumer count a person's live session as
+# spare Runner capacity.
+ACTIVITY.configure()
+with ACTIVITY.as_principal("alice"):
+    from activity.manager import ActivityManager
+    ActivityManager().invoke("activity_beat", "laptop:claude-code:s1",
+                             kind="interactive", capacity=0, health="ok")
+check("交互席位不出现在旧的 Runner 清单里",
+      [row["runner_id"] for row in ACTIVITY.list_nodes("alice")] == ["node-1"],
+      ACTIVITY.list_nodes("alice"))
+check("但它确实被观测到了",
+      len(ACTIVITY.presence("alice")) == 2, ACTIVITY.presence("alice"))
+
+import object_store  # noqa: E402
+check("中央库 schema 含 activity 两张表",
+      {"agent_node", "machine_activity"} <= set(object_store.TABLES))
 
 print("\n== %d/%d checks passed ==" % (sum(checks), len(checks)))
 raise SystemExit(0 if all(checks) else 1)

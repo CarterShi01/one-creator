@@ -106,8 +106,13 @@ def main():
     #   从异步建卡改成同步返回纪要之后,「是否在本次对话之外占用注意力」这条判据不再指向它。
     #   两件都不写 board、不占 worker、预算花在人眼前且可中止。
     # ★ +1 = infra_query(基础设施声明图/规程差集,只读零副作用)。
-    check("HAND_SURFACE = 65(含 Runner control 与两个固定 Workflow producer)",
-          len(HAND) == 65, str(len(HAND)))
+    # ★ +3 = activity 三件。判据与上面那条同源、方向相反:`activity_query` 与
+    #   `infra_query` 成对(期望 ↔ 实测),只读零副作用;`activity_beat`/`activity_scan`
+    #   是**机器侧上报**,调它们的是装在这只手所在机器上的探针,带的就是这只手的准入
+    #   token —— 它们不建卡、不占 worker、不创建任何业务对象,写的只有本机的观测行。
+    #   dismiss(人对候选的处置)**不在**手面,它是一次决定,归座舱。
+    check("HAND_SURFACE = 68(含 Runner control、两个固定 Workflow producer 与观测三件)",
+          len(HAND) == 68, str(len(HAND)))
     check("HAND_SURFACE 恰好 = 既有手面 + Project Intent 只读四件 + 议事/咨询 + 系统路标 + Desk",
           HAND == {"work_next", "work_context", "work_signal", "work_alive", "work_changes", "work_report",
                    "work_pending", "work_respond",
@@ -128,6 +133,7 @@ def main():
                    "approval_prepare",
                    "architecture_map", "architecture_locate", "architecture_impact",
                    "infra_query",
+                   "activity_query", "activity_beat", "activity_scan",
                    "project_intent_get", "project_intent_query", "project_intent_validate",
                    "project_intent_ask_context",
                    "team_discuss", "profile_ask",
@@ -168,8 +174,10 @@ def main():
     # ⚠️ 它是在**重生 `.gen` 之后**才现形的:本断言经 `disclosure_catalog` 读派生名录,
     #    名录不刷就看不见新 mutation。加面的人跑不到这条闸,只有跑全局生成器的人跑得到。
     # Host ContextConfig updates are explicit L3 mutations, so both remain visible here.
-    check("PANEL_SURFACE 恰好 69(含两个 ContextConfig CAS mutation)",
-          len(BOT) == 69 and DESK <= BOT
+    # +1 = activity_query。公网 panel 只拿只读的那一件:上报归机器侧的手面,
+    # dismiss 归座舱面,panel 两样都不该有。
+    check("PANEL_SURFACE 恰好 70(含两个 ContextConfig CAS mutation 与只读观测)",
+          len(BOT) == 70 and DESK <= BOT
             and "recall_notebook" in BOT
             and TEAM_DRAFTS <= BOT
             and {"memory_write", "record_append",
@@ -257,9 +265,12 @@ def main():
     # 中心 Memory 五件是**手侧无状态**这个存储形态的前提,不是顺手放宽(见 HAND_SURFACE 那条注释)。
     # 2026-08-11:非意图集 +CONSULT(profile_ask,ADR 0111)。同性质 —— 判过的例外:
     # 它是 N=1、同步、不建卡的咨询,按新判据不属于座舱专属。
-    check("ⓐ 手面里的非意图工具**恰好**是作废 + HITL 回复/解阻 + `/brain` 后台问答 + 中心 Memory + approval_prepare + architecture/infra 路标 + 咨询(都是判过的例外,不是漂移)",
+    # 2026-08-18:非意图集 +ACTIVITY_PROBE。同性质的判过的例外:上报是机器对自己的
+    # 观测,不改变系统对「该做什么」的判断;把它挡在手面外的后果是在场恒为 unknown,
+    # 无人值守派卡整条链停摆。
+    check("ⓐ 手面里的非意图工具**恰好**是作废 + HITL 回复/解阻 + `/brain` 后台问答 + 中心 Memory + approval_prepare + architecture/infra 路标 + 咨询 + 观测上报(都是判过的例外,不是漂移)",
           (HAND - INT) == (UNDO | HAND_HITL | BRAIN_ASK | P.MEMORY_SPACE | APPROVAL
-                           | P.ARCHITECTURE | P.CONSULT),
+                           | P.ARCHITECTURE | P.CONSULT | P.ACTIVITY_PROBE),
           str(sorted(HAND - INT)))
     check("ⓑ 其余降级原语仍全在手面之外(claim/sweep/complete/block/改图/写记忆)",
           (DEM - UNDO - {"kanban_unblock"}).isdisjoint(HAND),
@@ -283,7 +294,8 @@ def main():
     check("COCKPIT_SURFACE = HAND + 全部 cockpit capability",
           COCK == HAND | TEAM | DEM | SQUAD | DECLARE | CONSULT | RECORDS | WORKITEM
                   | APPROVAL | NOTEBOOK_W | SESSIONS | CRON | AGENT | USER_ADMIN | USER_AUTH
-                  | HANDS | TEAM_DRAFTS | PROJECT_DREAM | PROJECT_MUTATIONS)
+                  | HANDS | TEAM_DRAFTS | PROJECT_DREAM | PROJECT_MUTATIONS
+                  | P.ACTIVITY_TRIAGE)
     # ★ 账号面的两条边界(实施计划 W0)。判据与 cron 写面同款,而且更硬:
     #   cron 写的是"未来要执行的指令",账号写的是**"未来谁能进来"** ——
     #   一次注入就能给自己开一个长期账号,且它绕过的是整个身份体系而不是某一个资源。

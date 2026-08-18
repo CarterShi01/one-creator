@@ -66,8 +66,11 @@ def main():
     rows = founder.rows()
     check("repeated beats never conflict and never duplicate", len(rows) == 1, len(rows))
     check("the newest beat wins", rows[0]["active"] == 1, rows[0])
-    check("a list field survives the round trip",
-          rows[0]["projects"] == ["one-creator", "monge-ai"], rows[0].get("projects"))
+    # Normalized, not merely stored: the beat sorts and dedupes its project list,
+    # so two seats reporting the same set produce the same row regardless of the
+    # order their config happened to be written in.
+    check("a list field survives the round trip, normalized",
+          rows[0]["projects"] == ["monge-ai", "one-creator"], rows[0].get("projects"))
     check("an untouched field keeps its value",
           rows[0]["machine_ref"] == "machine://core-host", rows[0])
 

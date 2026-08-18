@@ -3,7 +3,7 @@
     "max_reader": 2,
     "min_reader": 2
   },
-  "content_digest": "sha256:ad2e68c8d0708649c6938ae8ed21e81694191cc969c4138488e8d7014cca99ea",
+  "content_digest": "sha256:2d1be889433211a207f69b056be398314bd843c6978bbcc2d233c2eada9843c9",
   "domains": [
     {
       "objects": [
@@ -543,7 +543,7 @@
       },
       "ref": "domain://activity",
       "resources": [],
-      "source_digest": "sha256:b613565f195adb4e0a37bc1a9d72a00edfed2a305cb9d94a03a180de258b1b26",
+      "source_digest": "sha256:367423c21f32c3038546a867cee517858c0cf83cb092610655de1eb0dc4ca83e",
       "summary": "执行席位的在场观测与机器上的 agent 会话痕迹 —— Infra 声明期望，本域记录实测。",
       "title": "Activity",
       "truth": {
@@ -6624,5 +6624,5 @@
     }
   ],
   "schema": "oc.domain-surface-catalog/2",
-  "source_revision": "sha256:7cbf11a30e3fdb6c8ac9f0e677882913641963ca84cf5ded1f40e4b9495e6336"
+  "source_revision": "sha256:c5fc7da9c78ac3a6781af719f5779c65061baed5653f69e0d7bc70cc615b9569"
 }

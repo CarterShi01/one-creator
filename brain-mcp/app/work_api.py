@@ -21,6 +21,7 @@ import workitem_boards as BOARDS
 import workitem_dispatch as DISPATCH
 import runner_policy as RUNNER_POLICY
 import runner_execution as RUNNER_EXECUTION
+import activity_runtime as ACTIVITY
 import runner_node as RUNNER_NODE
 from mcp.server.fastmcp import Context
 
@@ -540,21 +541,34 @@ def register(mcp, *, io, persona=None):
                                     health: str = "ok", renew_errors: int = 0,
                                     last_error: str = "",
                                     ctx: Context | None = None) -> dict:
-        """Runner 节点心跳；只写当前 principal 的短租约式投影并返回 kick 水位。"""
+        """Runner 节点心跳；只写当前 principal 的短租约式投影并返回 kick 水位。
+
+        **兼容入口。** 在场已归 Activity 域(`activity_beat`),这里保留一个 release:
+        别的机器上已装好的 Runner 不会与 Brain 同步升级,按名字调的是这个工具。
+        它把两件分属两个域的事拼在一次往返里 —— 在场(Activity)与 kick 水位(work) ——
+        自己不持任何逻辑。
+        """
         if VIEWER.is_anonymous():
             return VIEWER.deny("work_runner_heartbeat")
-        return await io(
-            RUNNER_NODE.heartbeat, owner=VIEWER.resolve(), runner_id=runner_id,
+        result = await io(
+            ACTIVITY.heartbeat, owner=VIEWER.resolve(), runner_id=runner_id,
             driver=driver, executor=executor, hand_ref=hand_ref, projects=projects,
             capacity=capacity, active=active, health=health,
             renew_errors=renew_errors, last_error=last_error)
+        kicks = await io(RUNNER_NODE.kick_levels, VIEWER.resolve(), projects or [])
+        return {**result, "kicks": kicks}
 
     @mcp.tool()
     async def work_runner_nodes(limit: int = 100, ctx: Context | None = None) -> dict:
-        """列出当前 principal 的 Runner 节点；online 由心跳新鲜度派生。"""
+        """列出当前 principal 的 Runner 节点；online 由心跳新鲜度派生。
+
+        兼容入口,同 `work_runner_heartbeat`:只返回 Runner 席位,不返回交互席位 ——
+        旧词汇里没有后者,把人正在用的会话报进来会被当成空闲容量。
+        全景请用 `activity_query(view='panorama')`。
+        """
         if VIEWER.is_anonymous():
             return VIEWER.deny("work_runner_nodes")
-        nodes = await io(RUNNER_NODE.list_nodes, VIEWER.resolve(), limit=limit)
+        nodes = await io(ACTIVITY.list_nodes, VIEWER.resolve(), limit=limit)
         return {"ok": True, "count": len(nodes), "nodes": nodes}
 
     @mcp.tool()

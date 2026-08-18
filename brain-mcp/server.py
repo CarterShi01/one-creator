@@ -35,6 +35,7 @@ import work_api  # noqa: E402   (EXECUTE 纵切)
 import squad_api  # noqa: E402  (每项目 squad 中心化读写,ADR 0039;座舱面 — /team enable/disable 是 founder 动作,不破 worker 9-意图失明 ADR 0011;worker JIT 物化是否需 squad_get 待 P2)
 import learn_api  # noqa: E402  (LEARN 纵切)
 import architecture_api  # noqa: E402 (系统全景查询,只读)
+import activity_api  # noqa: E402 (观测面:在场/全景/存量入口 —— infra 的实测孪生)
 import recall_api  # noqa: E402 (RECALL 横切只读)
 import notebook_api  # noqa: E402 (行动面 §8:笔记收件箱写入面,座舱/Bot only)
 import memory_api  # noqa: E402 (storage-convergence M1c:中心 Memory 空间 —— 手侧 cache 的写回口)
@@ -152,6 +153,12 @@ if PERSONA.ARCHITECTURE <= _surface:
     # Panel 只拿 recall_notebook，不含 recall_memory/recall_board，但明确声明了四件系统路标。
     # 若继续嵌在上面的分支，清单看似有能力，wire 实际少四件。
     architecture_api.register(mcp, io=_io, persona=_per)
+# 观测面。与上面成对(期望 ↔ 实测),但**注册条件不同**:`activity_query` 三面都有,
+# 而上报(手面)与 dismiss(座舱面)各自只在自己的面上。所以按交集注册,不跟着
+# ARCHITECTURE 整块走 —— 面只含子集时整块判断会静默漏掉另外三件。
+_activity_tools = set(activity_api.ALL_TOOLS & _surface)
+if _activity_tools:
+    activity_api.register(mcp, io=_io, persona=_per, tools=frozenset(_activity_tools))
 # system:// 定位索引:每个面都登记,不设闸。它只讲结构(谁管什么、数据在哪个 store、哪条命令要什么),
 # 不含任何业务数据 —— 藏住"某个 Domain 住在哪"保护不了任何东西,授权仍发生在被定位的那个操作上。
 # 它是 Resource 不是 tool:Resource 不进 tools/list,故这份落点的常驻成本≈0(disclosure-plane §3)。

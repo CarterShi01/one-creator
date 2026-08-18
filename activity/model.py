@@ -41,6 +41,7 @@ MACHINE_STORE = InjectedStore("machine_activity", key="machine")
 # One machine reports at most this many live sessions per scan.  The probe
 # already prunes by retention; this is the structural ceiling that keeps one
 # machine's document from growing without bound.
+MAX_PROJECTS = 100
 MAX_SIGHTINGS = 500
 MAX_DISMISSALS = 500
 
@@ -68,7 +69,7 @@ class AgentNode(Citizen, store=NODE_STORE, key="node_id",
     #             `.oc/project` anchor in its working directory.
     # Reading the first as "what it is doing" is the single easiest mistake to
     # make with this data, so they are separate fields with separate names.
-    projects: list = field(factory=list, maxitems=100, uniqueitems=True,
+    projects: list = field(factory=list, maxitems=MAX_PROJECTS, uniqueitems=True,
                            item=item(pattern=SLUG, annotation=str))
     project: str | None = field(None, pattern=SLUG)
     capacity: int = field(0, minimum=0, maximum=64)
@@ -185,5 +186,6 @@ class MachineActivity(Citizen, store=MACHINE_STORE, key="machine"):
 
 
 __all__ = ["AgentNode", "MachineActivity", "NODE_STORE", "MACHINE_STORE",
-           "KINDS", "HEALTHS", "ENGINES", "MAX_SIGHTINGS", "MAX_DISMISSALS",
+           "KINDS", "HEALTHS", "ENGINES", "MAX_PROJECTS", "MAX_SIGHTINGS",
+           "MAX_DISMISSALS",
            "SLUG", "MACHINE_REF", "HAND_REF", "NODE_ID"]

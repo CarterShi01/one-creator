@@ -1,7 +1,7 @@
 {
   "cockpit_revision": "sha256:b20489d47d546c101df7630df83774558fd562af9db4c5c9ab68cdbaeb320d70",
   "counts": {
-    "brain_tools": 125,
+    "brain_tools": 129,
     "cockpit_nav_keys": 16,
     "commands": 10,
     "current_design": 31,
@@ -10,6 +10,10 @@
   },
   "discovered": {
     "brain_tools": [
+      "activity_beat",
+      "activity_dismiss",
+      "activity_query",
+      "activity_scan",
       "agent_run_approve",
       "agent_run_cancel",
       "agent_run_clarify",
@@ -275,5 +279,5 @@
     ]
   },
   "schema_version": 1,
-  "source_revision": "sha256:077aa67cb6ff5a3221bb3265ca85ccdbd6fa9430cbd1308ab748d226c82d0f13"
+  "source_revision": "sha256:c5c23feb69e097712aa7f0aa4940c8817aa7d5c71a791db834794997d0ed6e50"
 }

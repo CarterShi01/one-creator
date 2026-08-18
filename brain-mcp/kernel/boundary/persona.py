@@ -91,9 +91,21 @@ RECALL_INTENTS = frozenset({"recall_memory", "recall_notebook", "recall_board"})
 
 # 系统全景查询(只读,零副作用)。**三面都给** —— 手、座舱、公网 panel 都可能需要先问
 # 「这属于哪根轴、谁管」再决定下一步;不给等于让每只手自己去读 68 篇设计文档。
+#
+# `activity_query` 与 `infra_query` 成对:一个答期望(声明了哪些机器与席位),
+# 一个答实测(它们此刻在干什么、哪些目录还不是项目)。两个都只读、都零副作用。
 ARCHITECTURE = frozenset({
     "architecture_map", "architecture_locate", "architecture_impact", "infra_query",
+    "activity_query",
 })
+
+# 机器侧观测上报。**只在手面**:调它的是装在某台机上的探针与 Runner,带着那只手的
+# 准入 token;座舱与公网 panel 不上报观测,它们只读全景。
+# 三件都不创建任何业务对象 —— 由候选变成 Project 的那一步走 project 自己的写口。
+ACTIVITY_PROBE = frozenset({"activity_beat", "activity_scan"})
+
+# 人对候选的处置。座舱面:它是一次决定,不是一次观测。
+ACTIVITY_TRIAGE = frozenset({"activity_dismiss"})
 
 WORKITEM_MUTATIONS = frozenset(DISCLOSURE.mutation_tools(domains={"workitem"}))
 WORKITEM_READ_TOOLS = frozenset({"workitem_get", "workitem_list"})
@@ -296,7 +308,7 @@ HAND_SURFACE = frozenset({
     "work_pending", "work_respond",
     "learn_deposit",
     "recall_memory", "recall_notebook", "recall_board",
-}) | RUNNER_CONTROL | WORKFLOW_PRODUCER | READ_TEAM | HAND_WORKITEM_INTENTS | PLAN_INTENTS | UNDO_INTENTS | HAND_ACCEPT_INTENTS | HAND_HITL_INTENTS | BRAIN_ASK_INTENTS | MEMORY_SPACE | DESK | APPROVAL | ARCHITECTURE | PROJECT_INTENT_READ | TEAM_INTENTS | CONSULT
+}) | RUNNER_CONTROL | WORKFLOW_PRODUCER | READ_TEAM | HAND_WORKITEM_INTENTS | PLAN_INTENTS | UNDO_INTENTS | HAND_ACCEPT_INTENTS | HAND_HITL_INTENTS | BRAIN_ASK_INTENTS | MEMORY_SPACE | DESK | APPROVAL | ARCHITECTURE | ACTIVITY_PROBE | PROJECT_INTENT_READ | TEAM_INTENTS | CONSULT
 
 # 降级原语 = 从手面移出的写/家务原始工具,保留旧名,只 cockpit 注册(founder 控制台)。
 # 注:看板只读 list/list_ready/boards/digest 与 my_work 不在此 —— 它们折进 recall_board(persona-aware)。
@@ -573,7 +585,7 @@ PANEL_SURFACE = (DECLARE | TEAM_DRAFTS | BOT_RECORDS | APPROVAL | BOT_WORKITEM_I
 #    座舱经 `HAND_SURFACE` 并集拿到它们,不重复列。
 COCKPIT_ONLY = (DEMOTED | SQUAD | DECLARE | TEAM_DRAFTS | RECORDS | APPROVAL
                 | WORKITEM_INTENTS | NOTEBOOK_WRITE | SESSIONS | CRON_INTENTS
-                | AGENT_INTENTS | USER_INTENTS | HAND_INTENTS
+                | AGENT_INTENTS | USER_INTENTS | HAND_INTENTS | ACTIVITY_TRIAGE
                 | PROJECT_INTENT_DREAM | PROJECT_INTENT_MUTATIONS)
 COCKPIT_SURFACE = HAND_SURFACE | COCKPIT_ONLY
 

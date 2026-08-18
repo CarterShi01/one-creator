@@ -141,6 +141,7 @@ def presence(rows, *, now=None, policy_document=None, kind=None):
             "capacity": int(row.get("capacity") or 0),
             "active": int(row.get("active") or 0),
             "health": str(row.get("health") or "unknown"),
+            "renew_errors": int(row.get("renew_errors") or 0),
             "last_error": str(row.get("last_error") or ""),
             "last_seen": str(row.get("last_seen") or ""),
             "age_seconds": None if age is None else round(age, 1),
@@ -342,8 +343,9 @@ def _absent_presence():
     """The presence projection of a seat that has never reported."""
     return {"node_id": None, "kind": None, "driver": "", "executor": "",
             "hand_ref": None, "machine_ref": None, "projects": [], "project": None,
-            "capacity": 0, "active": 0, "health": "unknown", "last_error": "",
-            "last_seen": "", "age_seconds": None, "freshness": UNKNOWN, "known": False}
+            "capacity": 0, "active": 0, "health": "unknown", "renew_errors": 0,
+            "last_error": "", "last_seen": "", "age_seconds": None,
+            "freshness": UNKNOWN, "known": False}
 
 
 def _panorama_row(row, seat, work_by_node, roles, undeclared=False):

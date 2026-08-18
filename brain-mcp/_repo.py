@@ -171,6 +171,28 @@ def team_public_api():
     return team_api()
 
 
+def activity_api():
+    """Read Activity through its own boundary, with the repo root on sys.path.
+
+    Loaded as the real package rather than by path (as `project_api` is, and for
+    the same reason): `activity/model.py` does `from domain import ...`, which a
+    load-by-path never resolves. There is no flat `activity.py` inside brain-mcp
+    to collide with, so no private alias is needed.
+    """
+    if REPO not in sys.path:
+        sys.path.append(REPO)          # append -- see kernel/atomic_file.py for the reasoning
+    import activity.api
+    return activity.api
+
+
+def activity_manager():
+    """The Activity operation surface, for the composition root and the API layer."""
+    if REPO not in sys.path:
+        sys.path.append(REPO)
+    from activity.manager import ActivityManager
+    return ActivityManager
+
+
 def infra_api():
     return _public_api("oc_infra_api", "infra", "api.py")
 

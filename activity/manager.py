@@ -27,7 +27,7 @@ from domain import (DomainDefinition, Manager, ValidatorSpec, append, compile,
                     write)
 
 from . import api
-from .model import AgentNode, MachineActivity
+from .model import MAX_PROJECTS, AgentNode, MachineActivity
 
 
 class AuthenticatedPrincipal:
@@ -153,6 +153,14 @@ class ActivityManager(
         permanently fresh.
         """
         now = _now()
+        # Normalize rather than reject. `projects` is a set in meaning, and a
+        # Runner that repeats a name or lists more than the ceiling is reporting
+        # the same fact clumsily, not lying. Refusing the beat would trade a
+        # cosmetic input flaw for "this seat is unknown", which stops dispatch —
+        # the model still stores a unique, bounded list either way.
+        if projects is not None:
+            projects = sorted({str(value).strip() for value in projects
+                               if str(value).strip()})[:MAX_PROJECTS]
         changes = {
             "kind": kind, "driver": driver, "executor": executor,
             "hand_ref": hand_ref, "machine_ref": machine_ref,

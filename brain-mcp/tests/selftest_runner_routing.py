@@ -1,16 +1,28 @@
 #!/usr/bin/env python3
-"""Runner placement selection: native, fallback, preference and lease recovery."""
+"""Runner placement selection: native, fallback, preference and lease recovery.
+
+Placement no longer decides whether a seat is *usable* — freshness, health and
+free capacity are the Activity domain's rule, and this module consumes seats that
+already passed it (`activity/activity-ops/selftest_presence.py` owns those cases).
+
+So the fixtures here feed placement through the real presence projection rather
+than hand-writing "schedulable" rows: that keeps the two halves honest about the
+seam, and a regression on either side fails here as well as in its own file.
+"""
 import os
 import sys
 
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 ROOT = os.path.dirname(HERE)
-for path in (ROOT, os.path.join(ROOT, "kernel"), os.path.join(ROOT, "domains", "work")):
+REPO = os.path.dirname(ROOT)
+for path in (ROOT, os.path.join(ROOT, "kernel"), os.path.join(ROOT, "domains", "work"),
+             REPO):
     if path not in sys.path:
         sys.path.insert(0, path)
 
 import runner_routing as R  # noqa: E402
+from activity import api as ACTIVITY  # noqa: E402
 
 
 checks = []
@@ -41,13 +53,22 @@ POLICY = {BOARD: {"allowed_hand_refs": (), "preferred_hand_refs": ()}}
 
 
 def node(runner_id, executor, hand_ref, *, online=True, health="ok", capacity=1, active=0):
-    return {"runner_id": runner_id, "executor": executor, "hand_ref": hand_ref,
-            "projects": ["one-creator"], "online": online, "health": health,
-            "capacity": capacity, "active": active}
+    """One raw presence row, as a seat would have reported it."""
+    return {"node_id": runner_id, "kind": "runner", "driver": executor,
+            "executor": executor, "hand_ref": hand_ref, "machine_ref": None,
+            "projects": ["one-creator"], "project": None,
+            "last_seen": ACTIVITY.iso() if online else "2000-01-01T00:00:00Z",
+            "health": health, "capacity": capacity, "active": active,
+            "renew_errors": 0, "last_error": ""}
 
 
 CC = node("cc-1", "claude-code", "hand://cc-core")
 HERMES = node("hermes-1", "hermes", "hand://hermes-core")
+
+
+def schedulable(rows):
+    """Exactly what the wired presence port hands to placement in production."""
+    return ACTIVITY.schedulable(rows)
 
 
 def route(cards, who, nodes, policies=POLICY, owned=()):
@@ -57,7 +78,8 @@ def route(cards, who, nodes, policies=POLICY, owned=()):
     }[who]
     return R.filter_by_placement(
         cards, owner="founder", runner_id=who, executor=executor, hand_ref=hand,
-        project="one-creator", owned_keys=owned, nodes=nodes, policies=policies)
+        project="one-creator", owned_keys=owned, nodes=schedulable(nodes),
+        policies=policies)
 
 
 kept, stats = route([DEV], "cc-1", [CC, HERMES])
@@ -102,6 +124,27 @@ wrong_id = node("hermes-other", "hermes", "hand://hermes-core")
 kept, stats = route([DEV], "hermes-1", [offline_cc, wrong_id])
 check("同 executor/hand_ref 但 runner_id 不同不能借别人心跳领卡",
       kept == [] and stats["runner_not_schedulable"] == 1, (kept, stats))
+
+# 交互席位:人正坐在那儿。在场那层永不把它报成可调度,这里再拒一次 ——
+# 唯一一个「派错了就撤不回来」的失败,两处都守。
+human = dict(CC, node_id="cc-session-1", kind="interactive", capacity=0)
+check("在场层不会把交互席位报成可调度", schedulable([human]) == [], schedulable([human]))
+kept, stats = R.filter_by_placement(
+    [DEV], owner="founder", runner_id="cc-session-1", executor="claude-code",
+    hand_ref="hand://cc-core", project="one-creator",
+    nodes=[dict(human, known=True)], policies=POLICY)
+check("即便有人硬塞一行交互席位,派卡仍然拒绝", kept == [], (kept, stats))
+
+# 在场不可达 = 不派卡。未注入端口时必须走这条路,而不是当成「没有可用节点」。
+saved = R._PORTS.get("presence")
+R._PORTS._values.pop("presence", None)
+kept, stats = R.filter_by_placement(
+    [DEV], owner="founder", runner_id="cc-1", executor="claude-code",
+    hand_ref="hand://cc-core", project="one-creator", policies=POLICY)
+check("在场端口未注入时不派卡,并如实报 presence_unavailable",
+      kept == [] and stats["presence_unavailable"], (kept, stats))
+if saved is not None:
+    R.register_presence(saved)
 
 print("\n== %d/%d checks passed ==" % (sum(checks), len(checks)))
 raise SystemExit(0 if all(checks) else 1)

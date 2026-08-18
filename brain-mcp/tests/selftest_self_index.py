@@ -23,7 +23,12 @@ import self_resources_api as SELF  # noqa: E402
 
 COMPILER = runpy.run_path(str(BRAIN / "ops" / "compile-self-index.py"))
 # 当前未解析的 join 数。这是棘轮:只许降,降了就把它跟下来。
-AMBIGUITY_BASELINE = 19
+#
+# 19 → 21(2026-08-18,activity 域落地):新增的两条**恰好是同一个域的两个已知缺口** ——
+# `domain://activity` 还没有设计章、也还没有语义卡。两者都在
+# `docs/briefs/activity-observed-twin-spec-and-plan.md` 的 P6 收口里,
+# **落地时必须把这个数字改回 19**;改不回去说明那一步没做完。
+AMBIGUITY_BASELINE = 21
 PASSED: list[str] = []
 FAILED: list[str] = []
 

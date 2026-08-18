@@ -72,11 +72,13 @@ check("len(INTENTS)==59(加 Runner control 与两个固定 Workflow producer；o
       len(INT) == 59 and PROJECT_INTENT <= INT and DESK <= INT)
 # ★ 旧断言 `HAND_SURFACE ⊆ INTENTS` 被非顺利路径与 ADR 0094 HITL 回复作废。
 #   不得只删不补:钉住「漏进来的**恰好**是具名例外」,多一件少一件都红。
-check("HAND_SURFACE 里的非意图工具恰好 = UNDO + HAND_HITL + BRAIN_ASK + MEMORY_SPACE + APPROVAL + ARCHITECTURE + CONSULT(都是判过的例外,不是漂移)",
+# 2026-08-18:非意图集 +ACTIVITY_PROBE(观测上报两件)。判过的例外,判据同 ARCHITECTURE:
+#   只读那件与 infra_query 成对,上报两件只写本机观测行、不建卡、不创建任何业务对象。
+check("HAND_SURFACE 里的非意图工具恰好 = UNDO + HAND_HITL + BRAIN_ASK + MEMORY_SPACE + APPROVAL + ARCHITECTURE + CONSULT + ACTIVITY_PROBE(都是判过的例外,不是漂移)",
       (HAND - INT) == (UNDO | HAND_HITL | BRAIN_ASK | MEMORY_SPACE | APPROVAL | ARCHITECTURE
-                       | P.CONSULT), str(sorted(HAND - INT)))
+                       | P.CONSULT | P.ACTIVITY_PROBE), str(sorted(HAND - INT)))
 # 2026-08-11:46 → 48(+team_discuss +profile_ask,ADR 0111 议事同步化并收归 /ask 视角维)。
-check("HAND_SURFACE 恰好 65(加 Runner control 与两个固定 Workflow producer)",
+check("HAND_SURFACE 恰好 68(加 Runner control、两个固定 Workflow producer 与观测三件)",
       HAND == {"work_next", "work_context", "work_signal", "work_alive", "work_changes", "work_report",
                "work_pending", "work_respond",
                "work_renew", "work_execution_checkpoint", "work_execution_get", "work_executions",
@@ -95,6 +97,7 @@ check("HAND_SURFACE 恰好 65(加 Runner control 与两个固定 Workflow produc
            "approval_prepare",
            "architecture_map", "architecture_locate", "architecture_impact",
            "infra_query",
+           "activity_query", "activity_beat", "activity_scan",
            "project_intent_get", "project_intent_query", "project_intent_validate",
            "project_intent_ask_context",
            "team_discuss", "profile_ask",

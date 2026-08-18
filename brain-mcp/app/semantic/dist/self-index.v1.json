@@ -3,11 +3,11 @@
   "sources": [
     {
       "artifact": "storage/core/layout.yaml",
-      "digest": "sha256:595b038b2a0560ec1f064568613ba653456af154887ba456fc306a3d4ec55b2f"
+      "digest": "sha256:412741434aff84393a5ac4b887f37522701139ff582ebf551db5cfd0ed74ca1c"
     },
     {
       "artifact": ".gen/domain-surfaces.v2.json",
-      "digest": "sha256:5da46aa03baf5226b4d917599b5c7862db6514c54f83534ced26dd687c84785f"
+      "digest": "sha256:16abb31e0e4945c9ce0570268a08b22692884f87e353f833ac645e15d3cf8eaf"
     },
     {
       "artifact": ".gen/mcp-client-manifest.v1.json",
@@ -356,20 +356,6 @@
       }
     },
     {
-      "ref": "store://project.intent",
-      "layer": "L-1",
-      "authority": "project-intent",
-      "scope": "project",
-      "path": "durable/git/projects/{project}/intent",
-      "custody": "authority",
-      "durability": "authoritative",
-      "recovery": "git-push",
-      "provenance": {
-        "artifact": "storage/core/layout.yaml",
-        "pointer": "stores[11]"
-      }
-    },
-    {
       "ref": "store://project.docs",
       "layer": "L-1",
       "authority": "resources",
@@ -380,7 +366,7 @@
       "recovery": "git-push",
       "provenance": {
         "artifact": "storage/core/layout.yaml",
-        "pointer": "stores[12]"
+        "pointer": "stores[11]"
       }
     },
     {
@@ -394,7 +380,7 @@
       "recovery": "git-push",
       "provenance": {
         "artifact": "storage/core/layout.yaml",
-        "pointer": "stores[13]"
+        "pointer": "stores[12]"
       }
     },
     {
@@ -408,7 +394,7 @@
       "recovery": "git-push",
       "provenance": {
         "artifact": "storage/core/layout.yaml",
-        "pointer": "stores[14]"
+        "pointer": "stores[13]"
       }
     },
     {
@@ -422,7 +408,7 @@
       "recovery": "git-push",
       "provenance": {
         "artifact": "storage/core/layout.yaml",
-        "pointer": "stores[15]"
+        "pointer": "stores[14]"
       }
     },
     {
@@ -436,7 +422,7 @@
       "recovery": "git-push",
       "provenance": {
         "artifact": "storage/core/layout.yaml",
-        "pointer": "stores[16]"
+        "pointer": "stores[15]"
       }
     },
     {
@@ -450,7 +436,7 @@
       "recovery": "git-push",
       "provenance": {
         "artifact": "storage/core/layout.yaml",
-        "pointer": "stores[17]"
+        "pointer": "stores[16]"
       }
     },
     {
@@ -464,7 +450,7 @@
       "recovery": "git-push",
       "provenance": {
         "artifact": "storage/core/layout.yaml",
-        "pointer": "stores[18]"
+        "pointer": "stores[17]"
       }
     },
     {
@@ -478,7 +464,7 @@
       "recovery": "git-push",
       "provenance": {
         "artifact": "storage/core/layout.yaml",
-        "pointer": "stores[19]"
+        "pointer": "stores[18]"
       }
     },
     {
@@ -492,7 +478,7 @@
       "recovery": "git-push",
       "provenance": {
         "artifact": "storage/core/layout.yaml",
-        "pointer": "stores[20]"
+        "pointer": "stores[19]"
       }
     },
     {
@@ -506,7 +492,7 @@
       "recovery": "git-push",
       "provenance": {
         "artifact": "storage/core/layout.yaml",
-        "pointer": "stores[21]"
+        "pointer": "stores[20]"
       }
     },
     {
@@ -520,7 +506,7 @@
       "recovery": "git-push",
       "provenance": {
         "artifact": "storage/core/layout.yaml",
-        "pointer": "stores[22]"
+        "pointer": "stores[21]"
       }
     },
     {
@@ -534,7 +520,7 @@
       "recovery": "git-push",
       "provenance": {
         "artifact": "storage/core/layout.yaml",
-        "pointer": "stores[23]"
+        "pointer": "stores[22]"
       }
     },
     {
@@ -548,7 +534,7 @@
       "recovery": "provider-policy",
       "provenance": {
         "artifact": "storage/core/layout.yaml",
-        "pointer": "stores[24]"
+        "pointer": "stores[23]"
       }
     },
     {
@@ -562,7 +548,7 @@
       "recovery": "snapshot",
       "provenance": {
         "artifact": "storage/core/layout.yaml",
-        "pointer": "stores[25]"
+        "pointer": "stores[24]"
       }
     },
     {
@@ -576,7 +562,7 @@
       "recovery": "provider-policy",
       "provenance": {
         "artifact": "storage/core/layout.yaml",
-        "pointer": "stores[26]"
+        "pointer": "stores[25]"
       }
     },
     {
@@ -590,7 +576,7 @@
       "recovery": "none",
       "provenance": {
         "artifact": "storage/core/layout.yaml",
-        "pointer": "stores[27]"
+        "pointer": "stores[26]"
       }
     },
     {
@@ -604,7 +590,38 @@
       "recovery": "none",
       "provenance": {
         "artifact": "storage/core/layout.yaml",
-        "pointer": "stores[28]"
+        "pointer": "stores[27]"
+      }
+    },
+    {
+      "ref": "domain://activity",
+      "layer": "L0",
+      "owner": "activity",
+      "title": "Activity",
+      "summary": "执行席位的在场观测与机器上的 agent 会话痕迹 —— Infra 声明期望，本域记录实测。",
+      "truth": {
+        "kind": "sqlite-store",
+        "paths": [
+          "storage://oc.object-db#agent_node",
+          "storage://oc.object-db#machine_activity",
+          "activity/core/scan.yaml"
+        ]
+      },
+      "stores": [
+        {
+          "ref": "store://oc.object-db",
+          "authority": "oc",
+          "scope": "global",
+          "path": "state/oc.db",
+          "custody": "authority",
+          "durability": "authoritative",
+          "recovery": "sqlite-export"
+        }
+      ],
+      "operator": "activity-manager",
+      "provenance": {
+        "artifact": ".gen/domain-surfaces.v2.json",
+        "pointer": "domains[0]"
       }
     },
     {
@@ -632,7 +649,7 @@
       ],
       "provenance": {
         "artifact": ".gen/domain-surfaces.v2.json",
-        "pointer": "domains[0]"
+        "pointer": "domains[1]"
       }
     },
     {
@@ -668,7 +685,7 @@
       ],
       "provenance": {
         "artifact": ".gen/domain-surfaces.v2.json",
-        "pointer": "domains[1]"
+        "pointer": "domains[2]"
       }
     },
     {
@@ -719,7 +736,7 @@
       ],
       "provenance": {
         "artifact": ".gen/domain-surfaces.v2.json",
-        "pointer": "domains[2]"
+        "pointer": "domains[3]"
       }
     },
     {
@@ -753,7 +770,7 @@
       ],
       "provenance": {
         "artifact": ".gen/domain-surfaces.v2.json",
-        "pointer": "domains[3]"
+        "pointer": "domains[4]"
       }
     },
     {
@@ -825,7 +842,7 @@
       ],
       "provenance": {
         "artifact": ".gen/domain-surfaces.v2.json",
-        "pointer": "domains[4]"
+        "pointer": "domains[5]"
       }
     },
     {
@@ -846,7 +863,7 @@
       ],
       "provenance": {
         "artifact": ".gen/domain-surfaces.v2.json",
-        "pointer": "domains[5]"
+        "pointer": "domains[6]"
       }
     },
     {
@@ -893,7 +910,7 @@
       ],
       "provenance": {
         "artifact": ".gen/domain-surfaces.v2.json",
-        "pointer": "domains[6]"
+        "pointer": "domains[7]"
       }
     },
     {
@@ -929,7 +946,7 @@
       ],
       "provenance": {
         "artifact": ".gen/domain-surfaces.v2.json",
-        "pointer": "domains[7]"
+        "pointer": "domains[8]"
       }
     },
     {
@@ -964,7 +981,7 @@
       ],
       "provenance": {
         "artifact": ".gen/domain-surfaces.v2.json",
-        "pointer": "domains[8]"
+        "pointer": "domains[9]"
       }
     },
     {
@@ -1011,7 +1028,7 @@
       ],
       "provenance": {
         "artifact": ".gen/domain-surfaces.v2.json",
-        "pointer": "domains[9]"
+        "pointer": "domains[10]"
       }
     },
     {
@@ -4267,6 +4284,14 @@
   ],
   "ambiguities": [
     {
+      "ref": "domain://activity",
+      "gap": "no design chapter declares this domain"
+    },
+    {
+      "ref": "domain://activity",
+      "gap": "no semantic card declares this domain"
+    },
+    {
       "ref": "domain://architecture",
       "gap": "no design chapter declares this domain"
     },
@@ -4343,5 +4368,5 @@
       "gap": "chapter declares no domains"
     }
   ],
-  "content_digest": "sha256:2e630087f55f3bf5c6e402191ad74f5d10ea38634f88859c755833e8c8481a0a"
+  "content_digest": "sha256:1c4a85f058e928bd5bdde0def87907431f5a6ac7661d4c34889d66f9973520e5"
 }

@@ -32,6 +32,8 @@ def wire(*, required_storage=False):
     import project_scope
     import records_tools
     import resource_tools
+    import activity_runtime
+    import runner_execution
     import runner_routing
     import scope
     import surface
@@ -63,6 +65,14 @@ def wire(*, required_storage=False):
     workitem_dispatch.register_project_members(projects_registry.members_of)
     workitem_dispatch.register_role_hand(team_tools.role_hand)
     runner_routing.register_role_placements(team_tools.role_placements)
+    # Presence moved to the Activity domain, which owns the observation and the
+    # rule for when one is still meaningful. Placement asks for seats that
+    # already passed that rule; it no longer carries a second copy of it.
+    # 观测域自己不 import 别的域(不变量 2)。当前执行属于 work、角色放置属于 team,
+    # 两者由组装层传进去 —— 与上面 `register_role_placements` 同一条纪律。
+    activity_runtime.configure(work_source=runner_execution.list_active,
+                               role_placements=team_tools.role_placements)
+    runner_routing.register_presence(activity_runtime.schedulable_nodes)
     # ⚠️ **这是「哪些 Role 进入统一 Runner 候选面」的唯一注册点。** 改造前它与下面 `register_run_plane(
     #    external_executor=…)` 并存,各写各的状态(`kanban_tools._PORTS` vs
     #    `kanban_backlog_run._PLANE`),只改一处就会让门面与执行面对同一个角色给出不同答案

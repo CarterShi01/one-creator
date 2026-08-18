@@ -1,22 +1,38 @@
 """Server-side Runner execution placement.
 
 This is a claim pre-filter, not a scheduler and not a second queue.  It combines
-the declared Role placement order with the owner-scoped Runner Node
-presence projection.  ``work_lease`` remains the authority and resolves races.
+the declared Role placement order with the presence projection owned by the
+Activity domain.  ``work_lease`` remains the authority and resolves races.
+
+**Usability is not decided here.**  Whether a seat is fresh enough, healthy and
+has room is presence's own rule, and this module asks for the seats that already
+passed it.  A local copy of that rule was the previous shape; two copies of one
+predicate drift, and the drift is invisible until a Runner is either starved or
+handed a card it cannot run.  What stays here is genuinely work's: role tiers,
+board policy, and whether the calling Runner is the one that should take a card.
 """
 from __future__ import annotations
 
 from ports import PortSet
 
-import runner_node
 import runner_policy
 
 
-_PORTS = PortSet(role_placements=lambda _role: [])
+_PORTS = PortSet(role_placements=lambda _role: [], presence=None)
 
 
 def register_role_placements(fn):
     _PORTS.configure(role_placements=fn)
+
+
+def register_presence(fn):
+    """Bind the presence source: ``() -> [schedulable node projection]``.
+
+    Unbound means presence is unavailable, and unavailable means no card is
+    dispatched.  That is deliberate: the alternative — assuming every seat is
+    usable — dispatches unattended work to nodes nobody can confirm exist.
+    """
+    _PORTS.configure(presence=fn)
 
 
 def _placements(role):
@@ -32,13 +48,15 @@ def _project_allowed(node, project):
     return bool(wanted and wanted in projects)
 
 
-def _schedulable(node, *, project, allowed_hands):
-    if not node.get("online") or node.get("health") != "ok":
-        return False
-    try:
-        if int(node.get("capacity") or 0) <= int(node.get("active") or 0):
-            return False
-    except (TypeError, ValueError):
+def _eligible(node, *, project, allowed_hands):
+    """Work's own half of the filter, over seats presence already vouched for.
+
+    The ``kind`` check is redundant with presence, which never reports a
+    non-Runner as schedulable, and it stays anyway: dispatching unattended work
+    into a session a person is sitting in is the one failure here that cannot be
+    undone by retrying, so it is refused in both places.
+    """
+    if str(node.get("kind") or "runner") != "runner":
         return False
     if not _project_allowed(node, project):
         return False
@@ -72,8 +90,12 @@ def filter_by_placement(cards, *, owner, runner_id, executor, hand_ref, project,
         return [], stats
 
     if nodes is None:
+        source = _PORTS.get("presence")
+        if source is None:
+            stats["presence_unavailable"] = True
+            return [], stats
         try:
-            nodes = runner_node.list_nodes(owner)
+            nodes = source(owner)
         except Exception:  # noqa: BLE001 -- presence is required for unattended placement
             stats["presence_unavailable"] = True
             return [], stats
@@ -99,7 +121,7 @@ def filter_by_placement(cards, *, owner, runner_id, executor, hand_ref, project,
         policy = policies.get(str((card or {}).get("board") or "")) or {}
         allowed = {str(value) for value in (policy.get("allowed_hand_refs") or ()) if value}
         candidates = [node for node in nodes
-                      if _schedulable(node, project=project, allowed_hands=allowed)]
+                      if _eligible(node, project=project, allowed_hands=allowed)]
 
         preferred = {str(value) for value in (policy.get("preferred_hand_refs") or ()) if value}
         preferred_nodes = [node for node in candidates if node.get("hand_ref") in preferred]
@@ -119,7 +141,7 @@ def filter_by_placement(cards, *, owner, runner_id, executor, hand_ref, project,
             continue
 
         mine = any(
-            str(node.get("runner_id") or "") == stable_runner
+            str(node.get("node_id") or node.get("runner_id") or "") == stable_runner
             and str(node.get("executor") or "") == requested_executor
             and str(node.get("hand_ref") or "") == requested_hand
             for node in selected)
@@ -132,4 +154,4 @@ def filter_by_placement(cards, *, owner, runner_id, executor, hand_ref, project,
     return kept, stats
 
 
-__all__ = ["filter_by_placement", "register_role_placements"]
+__all__ = ["filter_by_placement", "register_presence", "register_role_placements"]

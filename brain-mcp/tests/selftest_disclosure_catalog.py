@@ -20,9 +20,10 @@ def check(label, condition, detail=None):
 
 def main():
     domains = {item["domain"]: item for item in disclosure_catalog.domain_summaries()}
-    check("all ten Domains are disclosed",
+    check("all eleven Domains are disclosed",
           set(domains) == {"team", "project", "goal", "infra", "memory", "desk",
-                           "notebook", "workitem", "architecture", "project-intent"},
+                           "notebook", "workitem", "architecture", "project-intent",
+                           "activity"},
           sorted(domains))
     check("commands are outside Brain", disclosure_catalog.command_bundle("project") is None)
     check("implemented resources come from v2",
