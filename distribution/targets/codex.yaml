@@ -29,3 +29,13 @@ plugin:
   manifest: plugins/one-creator/.codex-plugin/plugin.json
   discovery: local-marketplace
   marketplace_name: one-creator-local
+uninstall:
+  # See claude-code.yaml for the root vocabulary and why runtime paths must be
+  # declared: the ledger only knows what apply wrote.
+  runtime_paths:
+  - {root: hand_home, path: oc-commands, why: entrypoint spec copies owned by OC alone}
+  - {root: runner_home, path: runner, why: oc run runner component, shared: true}
+  - {root: runner_home, path: runner.yaml, why: runner configuration, shared: true}
+  - {root: runner_home, path: runlogs, why: runner logs, shared: true}
+  - {root: runner_home, path: work, why: workspace symlink — the link is dropped and never its target, shared: true}
+  - {root: project, path: .oc, why: project anchor and cache}

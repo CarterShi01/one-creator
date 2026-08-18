@@ -4,6 +4,8 @@
 # partner 全程只碰这一个命令。前提:已登录自己的 CC/Codex(oc 只检测,绝不搬运凭证 = 封号线)。
 #
 #   oc join [slug]   接入本项目(建锚 + registry + board + 惰性确保机器前置)。= 旧 oc-init 语义。
+#   oc leave [--yes] 离开本机(join 的逆动词)。只读装机账本 + 声明的运行期路径;
+#                    默认 dry-run,--yes 才动手,先备份再删,账本归档不删。
 #   oc sync          拉取并协调最新 Agent 接口 release(相同 release 则 no-op)。
 #   oc doctor        自检:手检测 / 脑连接 / 版本戳漂移 / MCP 注册。
 #   oc chat [...]    跟大脑对话(= 旧 scripts/oc,仅脑宿主;透传 hermes CLI)。
@@ -332,6 +334,64 @@ cmd_doctor() {
   fi
 }
 
+_native_deregister() { # target root —— 原生面的反向 adapter(_native_reconcile 的镜像)
+  local target="$1" root="$2"
+  case "$target" in
+    codex)
+      command -v codex >/dev/null 2>&1 || return 0
+      CODEX_HOME="${CODEX_HOME:-$HOME/.codex}" codex plugin remove one-creator@one-creator-local --json >/dev/null 2>&1 || true
+      CODEX_HOME="${CODEX_HOME:-$HOME/.codex}" codex plugin marketplace remove one-creator-local --json >/dev/null 2>&1 || true
+      ;;
+    claude-code) : ;;   # skills-dir plugin:目录没了就不再被发现,无注册表可摘
+  esac
+}
+
+cmd_leave() {
+  # oc leave —— join 的逆动词。**只读账本**:装的时候写下什么就摘什么,
+  # 外加 target 描述符声明的运行期路径(账本天然claim不到,因为不是 apply 写的)。
+  # 三条底线由 uninstall.py 守:凭证不碰、目录空了才收、symlink 只摘链接。
+  local yes=0 hand target root state remover repo tmp rules="" proj=""
+  while [ $# -gt 0 ]; do case "$1" in
+    --yes) yes=1; shift;;
+    --dry-run) yes=0; shift;;
+    --hand) hand="${2:?--hand 需要 cc|codex}"; shift 2;;
+    --project) proj="${2:?--project 需要目录}"; shift 2;;
+    *) echo "用法:oc leave [--yes] [--hand cc|codex] [--project <dir>]" >&2; return 64;;
+  esac; done
+  hand="${hand:-$(_detect_hand)}"
+  case "$hand" in
+    cc) target="claude-code"; root="${OC_CC_PLUGIN_ROOT:-${CLAUDE_CONFIG_DIR:-$HOME/.claude}/skills/one-creator}"; rules="CLAUDE.md" ;;
+    codex) target="codex"; root="${OC_CODEX_MARKETPLACE_ROOT:-$HOME/.oc/marketplaces/one-creator}"; rules="AGENTS.md" ;;
+    *) echo "✗ 未检测到 claude 或 codex —— 用 --hand cc|codex 指定" >&2; return 1 ;;
+  esac
+  state="${OC_INSTALL_STATE:-$HOME/.oc/installations/$target/user.json}"
+  [ -f "$state" ] || { echo "✗ 没有装机账本($state)—— 本机没 join 过,或已经 leave 过" >&2; return 1; }
+  _check_pydeps || return 1
+
+  # 卸载器三处找:装机时留在账本旁的副本(离线可用,首选)→ repo → 远端 bundle。
+  remover="$(dirname "$state")/uninstall.py"
+  if [ ! -f "$remover" ] && repo="$(_find_repo)"; then remover="$repo/distribution/apply/uninstall.py"; fi
+  if [ ! -f "$remover" ]; then
+    tmp="$(mktemp -d)"; trap 'rm -rf "${tmp:-}"' RETURN
+    curl -fsSL ${OC_TOKEN:+-H "Authorization: Bearer $OC_TOKEN"} \
+      "$(_brain_base)/bundle/$hand" -o "$tmp/bundle.tar.gz" 2>/dev/null \
+      && tar -xzf "$tmp/bundle.tar.gz" -C "$tmp" uninstall.py 2>/dev/null \
+      && remover="$tmp/uninstall.py"
+  fi
+  [ -f "$remover" ] || { echo "✗ 找不到卸载器(账本旁 / repo / bundle 都没有)" >&2; return 1; }
+
+  [ -z "$proj" ] && [ -f .oc/project ] && proj="$(pwd)"
+  set -- --state "$state" --install-root "$root" --target "$target"
+  [ -n "$proj" ] && set -- "$@" --project "$proj" --rules-file "$proj/$rules"
+  if [ "$yes" = 0 ]; then
+    python3 "$remover" "$@"
+    return
+  fi
+  python3 "$remover" "$@" --yes || return 1
+  _native_deregister "$target" "$root"
+  echo "✅ 已离开($target)。备份与归档账本都在 ${OC_RUNNER_HOME:-$HOME/.oc}/ 下,可手工回滚。"
+}
+
 _runner_exec() {
   # oc run —— 手侧 pull runner(ADR 0094)。只做一件事:把 OC_BRAIN 解析好(复用 _brain_base
   # 的既有优先级:OC_BRAIN > 烙印 > IP:PORT)、OC_TOKEN 原样透传,exec 给 Python 侧。
@@ -398,6 +458,7 @@ cmd_chat() {
 
 case "${1:-}" in
   join)   shift; cmd_join "$@" ;;
+  leave|uninstall) shift; cmd_leave "$@" ;;
   sync)   shift; cmd_sync "$@" ;;
   doctor) shift; cmd_doctor "$@" ;;
   chat)   shift; cmd_chat "$@" ;;
@@ -405,5 +466,5 @@ case "${1:-}" in
   run)    shift; cmd_run "$@" ;;
   ""|-h|--help)
     sed -n '2,22p' "$0" | sed 's/^# \{0,1\}//' ;;
-  *) echo "未知动词:$1(用 join / sync / doctor / chat / runner / run)" >&2; exit 2 ;;
+  *) echo "未知动词:$1(用 join / leave / sync / doctor / chat / runner / run)" >&2; exit 2 ;;
 esac

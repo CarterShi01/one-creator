@@ -100,6 +100,9 @@ def prepare(config: Path, state: Path) -> str:
                   *(config / lane / f"{name}.md" for lane in ("agents", "agents-library")
                     for name in agents),
                   *(config / "hooks" / "lib" / name for name in HOOK_LIB),
+                  # Retiring only the sources strands their bytecode: the lib
+                  # directory then survives every removal as an orphan cache.
+                  *(config / "hooks" / "lib" / "__pycache__").glob("*.pyc"),
                   config / "oc" / "harness-version", config / "oc" / "statusline.sh"]
     hooks_dir = config / "hooks"
     if hooks_dir.is_dir():

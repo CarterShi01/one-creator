@@ -126,7 +126,7 @@ last_reconciled: "2026-08-17"
 
 | 文件 | 摘要 |
 |---|---|
-| [`4-distribution/distribution.md`](4-distribution/distribution.md) | 六段流水线把两份与目标无关的发布物装到 Claude Code、Codex、Hermes 上。目标能力被逐项声明为原生、模拟或不支持，安装是带回滚的文件事务，未知文件永不触碰。 |
+| [`4-distribution/distribution.md`](4-distribution/distribution.md) | 六段流水线把两份与目标无关的发布物装到 Claude Code、Codex、Hermes 上。目标能力被逐项声明为原生、模拟或不支持，安装是带回滚的文件事务，未知文件永不触碰，卸载读同一本账。 |
 | &nbsp;&nbsp;↳ [`4-distribution/external.md`](4-distribution/external.md) | external/ 装预构建、只配置、不自己 build 的三方件，六个功能区按角色分（手·工具端点·推理路由·出站枢纽·入站连接器·知识库壳），分区判据是跟谁同生共死，不是谁写的——同一角色永远同一个区，具体实现随时可换。 |
 
 ### 5-surfaces/ — 人与 agent 怎么触达系统

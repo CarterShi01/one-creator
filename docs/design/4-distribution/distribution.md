@@ -4,14 +4,14 @@ title: "分发 — 把同一份发布物装进形态各异的 agent 生态"
 status: current
 canon: distribution
 owns: [distribution]
-summary: "六段流水线把两份与目标无关的发布物装到 Claude Code、Codex、Hermes 上。目标能力被逐项声明为原生、模拟或不支持，安装是带回滚的文件事务，未知文件永不触碰。"
+summary: "六段流水线把两份与目标无关的发布物装到 Claude Code、Codex、Hermes 上。目标能力被逐项声明为原生、模拟或不支持，安装是带回滚的文件事务，未知文件永不触碰，卸载读同一本账。"
 acceptance_questions:
   - "OC 装到一个 agent 生态里，中间经过哪几步？"
   - "不同 agent 生态能力不一样，这件事怎么被表达而不是被掩盖？"
-  - "安装失败或装到一半中断了会怎样，用户自己的配置会不会被弄坏？"
+  - "装到一半失败、或者要整个卸掉，凭什么既不碰用户自己的东西、清单又不会过期？"
   - "分发层能不能读业务代码，为什么？"
   - "第三方件放在哪，按什么分类？"
-last_reconciled: "2026-08-17"
+last_reconciled: "2026-08-18"
 ---
 
 # 分发
@@ -83,6 +83,29 @@ AgentProfileRelease + McpClientManifest + EntrypointSpec     ← 上游三份发
 判据是：**这台机器上有用户自己的东西，而我们不知道那是什么。**
 所以边界不是"小心一点"，而是"只动自己登记过的文件"。
 
+## 卸载读同一本账
+
+`oc leave` 是 `oc join` 的逆动词（`distribution/cli/oc`），实现是
+`distribution/apply/uninstall.py`：**装的时候写下什么，卸的时候就摘什么**。
+
+对称性靠的是"认领方式与安装方式同源"。一份手工维护的删除清单必然随安装面演进而腐烂，
+而账本不会——它就是安装写下的那一份。所以卸载不认文件名、不认正文签名、不猜。
+
+账本天然claim不到一类东西：**运行期才产生的状态**（squad 缓存、版本戳、runner 目录、项目锚）——
+它们不是 apply 写的，永远不会出现在 owned_files 里。这类路径由目标声明里的
+`uninstall.runtime_paths` 逐条写明（`distribution/targets/claude-code.yaml`），
+装机时烙进账本，于是**卸载只读一个文件就够，不需要 repo、不需要脑、不需要网络**。
+卸载器本身也在装机时留在账本旁——装得上就该卸得掉，且离线可卸。
+
+四条边界：
+
+- **凭证永不认领。** 登录态、`auth.json` 一类在描述符校验期就被拒，是解析错误而不是代码评审。
+- **目录空了才收。** 用户自己的文件还在，目录就原样留着。
+- **软链只摘链接**，不跟进去动目标；路径中间出现软链的一律不认领。
+- **共享路径要等最后一个目标走。** Runner 是 hand-neutral 的，还有别的目标装着就不动它。
+
+删除前整棵备份，账本归档而不删除——**卸载留得下回滚的余地**。
+
 [Runner](../glossary.md#runner) 是独立的不透明组件，只由显式命令安装，
 **不随基础接入偷偷装上**——它会在这台机器上跑别的东西，不该是默认后果。
 
@@ -114,7 +137,10 @@ AgentProfileRelease + McpClientManifest + EntrypointSpec     ← 上游三份发
 
 ```bash
 python3 distribution/package/build_release.py
-python3 distribution/tests/selftest_v2.py     # 打包/安装/升级/篡改/回滚 契约
+python3 distribution/tests/selftest_v2.py          # 打包/安装/升级/篡改/回滚 契约
+python3 distribution/tests/selftest_uninstall.py   # 卸载对称性：只摘账本认的，红线一条不越
 ```
 
 **篡改与回滚有专门的红绿例**，因为它们是那种平时跑不到、真出事时才用的路径。
+卸载同理：`e2e/scenarios/lib/wipe.sh` 卸完会按签名再扫一遍，**扫到残留就红**——
+它的作用是暴露"声明缺了一条"，不是替账本把活干了。

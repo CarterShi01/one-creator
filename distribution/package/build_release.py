@@ -20,6 +20,7 @@ for path in (DIST, DIST / "model", DIST / "resolve", DIST / "plan",
 from release_resolver import resolve  # noqa:E402
 from planner import plan as compile_plan  # noqa:E402
 from renderer import TARGET_HAND, render  # noqa:E402
+import loader as target_loader  # noqa:E402
 
 def build(target: str, out: Path, profile_release: Path, mcp_manifest: Path):
     profiles, entrypoints, digest, _, _ = resolve(
@@ -31,12 +32,18 @@ def build(target: str, out: Path, profile_release: Path, mcp_manifest: Path):
     applier_body = applier.read_bytes()
     migration = (DIST / "apply" / "claude_code_v1_migration.py") if target == "claude-code" else None
     migration_body = migration.read_bytes() if migration else b""
+    remover_body = (DIST / "apply" / "uninstall.py").read_bytes()
+    # Removal ships with the install: a machine that can be joined offline must
+    # be leavable offline, so the runtime-path declaration and the remover both
+    # travel inside the package rather than living only in the repo.
+    runtime_paths = list((target_loader.load(target).get("uninstall") or {}).get("runtime_paths") or [])
     package_release = _sha(json.dumps({
         "schema": "oc.distribution-release/2",
         "installation_plan": plan.release_digest,
         "rendered_tree": tree.release_digest,
-        "adapter_digest": _sha(applier_body + migration_body),
+        "adapter_digest": _sha(applier_body + migration_body + remover_body),
         "adapter_version": 2,
+        "runtime_paths": runtime_paths,
     }, sort_keys=True, separators=(",", ":")).encode())
     files = {f"payload/{item.path}": item.body for item in tree.files}
     payload_modes = {f"payload/{item.path}": item.mode for item in tree.files}
@@ -44,7 +51,8 @@ def build(target: str, out: Path, profile_release: Path, mcp_manifest: Path):
                "release_digest": package_release,
                "installation_plan_digest": plan.release_digest,
                "rendered_tree_digest": tree.release_digest,
-               "adapter_digest": _sha(applier_body + migration_body), "adapter_version": 2,
+               "adapter_digest": _sha(applier_body + migration_body + remover_body), "adapter_version": 2,
+               "runtime_paths": runtime_paths,
                "profiles": list(plan.profiles),
                "entrypoints": list(plan.entrypoints),
                "files": [{"path": item.path, "digest": _sha(item.body), "owner": item.owner,
@@ -54,6 +62,7 @@ def build(target: str, out: Path, profile_release: Path, mcp_manifest: Path):
                "degradations": list(plan.degradations)}
     files["package.json"] = (json.dumps(package, ensure_ascii=False, indent=2, sort_keys=True)+"\n").encode()
     files["apply.py"] = applier_body
+    files["uninstall.py"] = remover_body
     if migration:
         files["migrate-v1.py"] = migration_body
     out.mkdir(parents=True, exist_ok=True)
@@ -63,7 +72,7 @@ def build(target: str, out: Path, profile_release: Path, mcp_manifest: Path):
         for name, body in sorted(files.items()):
             info=tarfile.TarInfo(name);info.size=len(body);info.mtime=0;info.uid=info.gid=0
             info.uname=info.gname=""
-            info.mode = (0o755 if name in {"apply.py", "migrate-v1.py"}
+            info.mode = (0o755 if name in {"apply.py", "migrate-v1.py", "uninstall.py"}
                          else payload_modes.get(name, 0o644))
             tar.addfile(info,io.BytesIO(body))
     with tar_path.open("wb") as fp:

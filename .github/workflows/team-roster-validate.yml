@@ -51,6 +51,7 @@ jobs:
         run: |
           python3 distribution/tests/selftest_v2.py
           python3 distribution/tests/selftest_squad_policy.py
+          python3 distribution/tests/selftest_uninstall.py
           python3 runner/tests/selftest_release.py
       - name: Downstream projections
         run: |

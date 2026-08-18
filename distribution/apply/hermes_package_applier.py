@@ -158,6 +158,8 @@ def prepare(root: Path, state: Path, *, adopt: bool, native_mode: str,
             "release_digest": manifest["release_digest"], "adapter_version": 2,
             "profiles": manifest["profiles"], "owned_files": records,
             "mcp_servers": manifest["mcp_servers"],
+            # Baked in so removal needs the ledger and nothing else. See apply/uninstall.py.
+            "runtime_paths": manifest.get("runtime_paths", []),
             "managed_config": managed_config, "native_status": "validated",
             "applied_at": datetime.now(timezone.utc).isoformat(),
         }
@@ -226,6 +228,10 @@ def commit(root: Path, state: Path) -> str:
     if not healthy(desired, root.resolve()):
         raise RuntimeError("cannot commit unhealthy Hermes tree")
     atomic_json(state.resolve(), desired)
+    remover = HERE / "uninstall.py"
+    if remover.is_file():   # an installation that cannot be removed offline is not fully installed
+        shutil.copy2(remover, state.resolve().parent / "uninstall.py")
+        (state.resolve().parent / "uninstall.py").chmod(0o755)
     _discard(receipt, state.resolve()); pending.unlink()
     return "applied"
 

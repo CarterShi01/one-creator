@@ -106,6 +106,9 @@ def prepare(root: Path, state: Path, fail_after: int | None = None) -> str:
             "scope": "user", "release_digest": manifest["release_digest"],
             "adapter_version": 2, "profiles": manifest["profiles"],
             "owned_files": records, "mcp_servers": manifest["mcp_servers"],
+            # Baked in so removal needs the ledger and nothing else: no repo, no
+            # brain, no network. See apply/uninstall.py.
+            "runtime_paths": manifest.get("runtime_paths", []),
             "applied_at": datetime.now(timezone.utc).isoformat(),
             "native_status": "validated",
         }
@@ -153,6 +156,7 @@ def commit(root: Path, state: Path) -> str:
     if not healthy(desired, root.resolve()):
         raise RuntimeError("cannot commit unhealthy prepared tree")
     atomic_json(state.resolve(), desired)
+    _leave_remover(state.resolve())
     _discard_backup(receipt, state.resolve())
     pending.unlink()
     return "applied"
@@ -178,6 +182,15 @@ def rollback(root: Path, state: Path) -> str:
     _discard_backup(receipt, state.resolve())
     pending.unlink()
     return "rolled-back"
+
+
+def _leave_remover(state: Path) -> None:
+    """An installation that cannot be removed offline is not fully installed."""
+    source = HERE / "uninstall.py"
+    if source.is_file():
+        destination = state.parent / "uninstall.py"
+        shutil.copy2(source, destination)
+        destination.chmod(0o755)
 
 
 def _discard_backup(receipt: dict, state: Path) -> None:

@@ -12,6 +12,16 @@ from pathlib import Path
 from model.installed_state import InstalledState
 
 
+def _runtime_paths(target: str) -> tuple[dict, ...]:
+    """Removal's declaration, read from the descriptor at install time."""
+    try:
+        import loader as target_loader
+    except ImportError:
+        return ()
+    section = target_loader.load(target).get("uninstall") or {}
+    return tuple(section.get("runtime_paths") or ())
+
+
 def apply(plan, target_root: Path, state_path: Path, fail_after: int | None = None):
     target_root = target_root.resolve()
     state_path = state_path.resolve()
@@ -48,7 +58,8 @@ def apply(plan, target_root: Path, state_path: Path, fail_after: int | None = No
                       for item in plan.files)
         state = InstalledState(plan.target, plan.scope, plan.release_digest, plan.profiles,
                                owned, tuple(s["ref"] for s in plan.mcp_servers),
-                               datetime.now(timezone.utc).isoformat())
+                               datetime.now(timezone.utc).isoformat(),
+                               _runtime_paths(plan.target))
         state_path.parent.mkdir(parents=True, exist_ok=True)
         tmp = state_path.with_suffix(".tmp")
         tmp.write_text(json.dumps(state.to_dict(), ensure_ascii=False, indent=2, sort_keys=True)+"\n")

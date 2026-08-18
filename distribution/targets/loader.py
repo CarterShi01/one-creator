@@ -8,6 +8,11 @@ import yaml
 
 ROOT = Path(__file__).resolve().parent
 FEATURE_VALUES = {"native", "emulated", "unsupported"}
+UNINSTALL_ROOTS = {"install_root", "hand_home", "runner_home", "project"}
+# Credential files are the one thing removal may never claim, whatever a
+# descriptor says. Naming them here makes the red line a parse error rather
+# than a code review someone has to remember.
+CREDENTIAL_NAMES = {".credentials.json", "auth.json", ".claude.json", "config.toml"}
 CAPABILITIES = (
     "profile_discovery", "profile_body_load", "skill_body_load",
     "entrypoint_discovery", "entrypoint_body_load", "mcp_registration",
@@ -32,11 +37,37 @@ def load(target: str) -> dict[str, object]:
                         if value == "emulated" and not adapters.get(key)]
     if missing_adapters:
         raise ValueError(f"target {target} has unnamed emulations: {missing_adapters}")
+    validate_uninstall(target, document.get("uninstall") or {})
     return document
+
+
+def validate_uninstall(target: str, section: dict) -> list[dict]:
+    """Runtime paths are removal's declaration; a bad one must fail at load."""
+    entries = section.get("runtime_paths")
+    if entries is None:
+        raise ValueError(f"target {target} declares no uninstall.runtime_paths")
+    if not isinstance(entries, list):
+        raise ValueError(f"target {target} has a non-list uninstall.runtime_paths")
+    for entry in entries:
+        if not isinstance(entry, dict):
+            raise ValueError(f"target {target} has a non-mapping runtime path: {entry!r}")
+        unknown = set(entry) - {"root", "path", "why", "shared"}
+        if unknown:
+            raise ValueError(f"target {target} runtime path has unknown keys: {sorted(unknown)}")
+        if entry.get("root") not in UNINSTALL_ROOTS:
+            raise ValueError(f"target {target} runtime path has unknown root: {entry.get('root')!r}")
+        path = entry.get("path")
+        if not isinstance(path, str) or not path or path.startswith("/") or ".." in Path(path).parts:
+            raise ValueError(f"target {target} has an unsafe runtime path: {path!r}")
+        if Path(path).name in CREDENTIAL_NAMES:
+            raise ValueError(f"target {target} runtime path claims a credential file: {path}")
+        if not entry.get("why"):
+            raise ValueError(f"target {target} runtime path {path} carries no reason")
+    return entries
 
 
 def all_targets() -> dict[str, dict[str, object]]:
     return {path.stem: load(path.stem) for path in sorted(ROOT.glob("*.yaml"))}
 
 
-__all__ = ["CAPABILITIES", "all_targets", "load"]
+__all__ = ["CAPABILITIES", "UNINSTALL_ROOTS", "all_targets", "load", "validate_uninstall"]

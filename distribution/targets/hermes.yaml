@@ -23,3 +23,8 @@ install:
   default_root: .hermes
   native_validator: [hermes, profile, info]
 plugin: {discovery: provider-profile}
+uninstall:
+  # Hermes keeps its own home; only OC-materialised lanes are reclaimed. Memory,
+  # sessions and profiles are Hermes data, never Distribution property.
+  runtime_paths:
+  - {root: install_root, path: .oc, why: Distribution ledger materialised inside the Hermes home}

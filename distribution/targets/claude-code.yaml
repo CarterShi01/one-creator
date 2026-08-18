@@ -35,3 +35,19 @@ marketplaces:
   claude-obsidian: {type: github, repo: AgriciDaniel/claude-obsidian, name: agricidaniel-claude-obsidian}
   designer-skills: {type: github, repo: Owl-Listener/designer-skills, name: designer-skills}
   product-on-purpose: {type: github, repo: product-on-purpose/pm-skills, name: pm-skills-marketplace}
+uninstall:
+  # Runtime paths are what `oc leave` cannot learn from the ledger: nothing here
+  # was written by apply, so no owned_files entry will ever claim them. Declaring
+  # them is what keeps removal symmetric with installation instead of heuristic.
+  # root ∈ {install_root, hand_home, runner_home, project}; shared paths survive
+  # while another target is still installed.
+  runtime_paths:
+  - {root: hand_home, path: .oc-squad, why: squad cache written at runtime by lifecycle/claude_code/lib/squad-sync.py}
+  - {root: hand_home, path: oc, why: harness stamp and statusline}
+  - {root: hand_home, path: hooks/lib, why: hook helper library and its __pycache__}
+  - {root: hand_home, path: agents-library, why: role library directory owned by OC alone}
+  - {root: runner_home, path: runner, why: oc run runner component, shared: true}
+  - {root: runner_home, path: runner.yaml, why: runner configuration, shared: true}
+  - {root: runner_home, path: runlogs, why: runner logs, shared: true}
+  - {root: runner_home, path: work, why: workspace symlink — the link is dropped and never its target, shared: true}
+  - {root: project, path: .oc, why: project anchor and cache}
