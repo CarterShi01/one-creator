@@ -39,6 +39,20 @@ last_reconciled: "2026-08-18"
 它守着的那个源就会静悄悄消失（`project/components.py:74`）。默认全开：没说过话的项目
 不算放弃过任何东西，这套设计给的深度在于**它能往窄里收到多细**，不在于用起来之前得先开多少东西。
 
+### 目录跟着能力走，但只走到判据为止
+
+四样里三样的代码住在 `project/` 下面：`project/workitem/` · `project/intent/` ·
+`project/documents/`。判据是**这个公民有没有一个不带项目的实例**——`workitem://<project>/<id>`
+与 `project-intent://<project>/<node>` 都没有，所以目录跟着走；落点在
+`domain/compiler/discover.py:31` 声明一次，域名、ref、schema、工具名一个都不跟着动。
+
+**Memory 不搬，而且不是因为工程量。** 它拥有四个真相位，只有一个是项目维度的
+（`memory/domain.yaml:8`：`project.memory` 是 `scope: project`，`memory.global` 与
+`ledger.reflux` 是 `scope: global`，`work.unit` 是 `scope: workitem`），读面上
+`memory://global/{name}` 根本没有项目这一段。把它挪进 `project/` 会让目录说一句假话。
+项目记忆是 Project 的一个组件，**Memory 这个公民不是**——组件说的是能力，公民说的是谁拥有事实，
+这里正好是两者分开的地方。
+
 **每个组件是一个对象，不是一个布尔。** 今天里面只有 `enabled`，写成布尔更短——但那个形状长不大。
 组件级配置（一个项目的记忆要不要跟着进 Git、是不是中心托管）是真问题，只是系统里还**没有任何一处读它**；
 没人读的开关是一个等着和真相打架的第二真相源。对象形状是为了将来读它的人出现时，
