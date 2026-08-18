@@ -82,6 +82,24 @@ def team_upsert(scope, name, body, intent_id=None,
                                 intent_id)
 
 
+def _declared_tools(domain):
+    """Which of one domain's writes belong on the tool surface.
+
+    Read from the derived catalog, never listed here. `persona.DECLARE` is
+    already `mutation_tools(domains={project, team, goal})`, so a hand-written
+    twin at this end would be a second source for a single fact — and the two
+    diverge the moment a citizen grows a write: persona has it, the registry
+    does not, `server.py`'s registry/wire reconciliation finds one missing, and
+    Brain refuses to start. The cost of that shape is not a missing tool. It is
+    that the whole process stops, at startup, nowhere near the line responsible,
+    and everything that has to boot Brain to be rebuilt stops with it.
+
+    Both ends now read the same catalog, so a new write appears on both or on
+    neither.
+    """
+    import disclosure_catalog
+    return set(disclosure_catalog.mutation_tools(domains={domain},
+                                                 command_exposure="l3"))
 
 
 def register(mcp, *, io, persona=None):
@@ -115,15 +133,8 @@ the roster; scope=resource writes the capability catalog."""
     import citizen_reflect as reflect
     from goal.manager import GoalManager
     from project.manager import ProjectManager
-    reflect.register_tools(mcp, GoalManager, io=io,
-                           only={"goal_upsert", "area_upsert", "focus_update",
-                                 "goal_context_update"})
-    # `only=` 是白名单,所以**加一个写口就必须同时加到这里** —— 漏了不是少一个工具:
-    # persona 面里有它、registry 里没有,`server.py:285` 的 registry/wire 对账会让
-    # Brain **拒绝启动**。这条路径此前没被发现,是因为漏的那次没人能起 Brain。
-    reflect.register_tools(mcp, ProjectManager, io=io,
-                           only={"project_upsert", "project_context_update",
-                                 "project_components_update"})
+    reflect.register_tools(mcp, GoalManager, io=io, only=_declared_tools("goal"))
+    reflect.register_tools(mcp, ProjectManager, io=io, only=_declared_tools("project"))
     # team is deliberately not registered through the reflector here:
     # its two typed writes are marked internal exposure, never reaching
     # the tool surface — the only verb exposed on the hand surface is
@@ -139,6 +150,25 @@ correct."""
     def chk(d, c, got=None):
         print(("  ✓ " if c else "  ✗ ") + d + ("" if c else f"  | got: {got!r}"))
         ok.append(bool(c))
+
+    # The reconciliation `server.py` performs at startup, done here without
+    # starting anything. Every tool the disclosure catalog says this domain
+    # puts on the surface must be one the reflector will actually bind; a name
+    # the reflector drops (unimplemented, `internal` exposure, or an addressed
+    # read) is one persona expects and the registry will not have.
+    #
+    # This runs offline on purpose. The real check needs the MCP dependency and
+    # so only fires where Brain can boot — which is exactly the machine that
+    # then cannot boot it. `tool_specs` needs nothing, so the same judgment is
+    # available on any machine, before the failure has anywhere to hide.
+    import citizen_reflect as _reflect
+    from goal.manager import GoalManager as _Goal
+    from project.manager import ProjectManager as _Project
+    for _domain, _manager in (("goal", _Goal), ("project", _Project)):
+        _declared = _declared_tools(_domain)
+        _bindable = {s["name"] for s in _reflect.tool_specs(_manager, only=_declared)}
+        chk("%s:声明要上面的写口,反射都绑得出来" % _domain, _bindable == _declared,
+            sorted(_declared - _bindable))
 
     A, I = _appliers()
     # watches for "not a second implementation" — this assertion's
