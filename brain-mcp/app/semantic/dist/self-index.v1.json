@@ -7,7 +7,7 @@
     },
     {
       "artifact": ".gen/domain-surfaces.v2.json",
-      "digest": "sha256:aa479fbaeb2d1887ae2df932cf8f135487e82629ea44b0d455703244b4ab098e"
+      "digest": "sha256:4c2feabe6a9b6adf7c7b745159fe23b17cdb8fd2db46531bee9ed0f7ee5b479f"
     },
     {
       "artifact": ".gen/mcp-client-manifest.v1.json",
@@ -15,7 +15,7 @@
     },
     {
       "artifact": "agent-profile/.gen/release/catalog.json",
-      "digest": "sha256:6ad66945fcd81f4e4e9367e40d544e69d67d39a3aebe4fd505f787cfb26eaccc"
+      "digest": "sha256:39d301ee0ba4a307fb3f6866262b233b8a88f24255af57bbfe25be87e08bfa32"
     },
     {
       "artifact": "brain-mcp/app/semantic/cards/activity/concept.activity.activity.yaml",
@@ -743,6 +743,9 @@
         }
       ],
       "operator": "activity-manager",
+      "profiles": [
+        "profile://system/activity-manager"
+      ],
       "canon": [
         "canon://infra"
       ],
@@ -3507,6 +3510,26 @@
       }
     },
     {
+      "ref": "profile://system/activity-manager",
+      "layer": "L1b",
+      "kind": "system",
+      "title": "Activity Manager",
+      "summary": "执行席位的在场观测与机器上的 agent 会话痕迹 —— Infra 声明期望，本域记录实测。",
+      "hands": [
+        "hand://hermes"
+      ],
+      "operations": [
+        "domain://activity/operation/beat",
+        "domain://activity/operation/scan",
+        "domain://activity/operation/dismiss",
+        "domain://activity/operation/query"
+      ],
+      "provenance": {
+        "artifact": "agent-profile/.gen/release/catalog.json",
+        "pointer": "profiles[37]"
+      }
+    },
+    {
       "ref": "profile://system/goal-manager",
       "layer": "L1b",
       "kind": "system",
@@ -3523,7 +3546,7 @@
       ],
       "provenance": {
         "artifact": "agent-profile/.gen/release/catalog.json",
-        "pointer": "profiles[37]"
+        "pointer": "profiles[38]"
       }
     },
     {
@@ -3540,7 +3563,7 @@
       ],
       "provenance": {
         "artifact": "agent-profile/.gen/release/catalog.json",
-        "pointer": "profiles[38]"
+        "pointer": "profiles[39]"
       }
     },
     {
@@ -3567,7 +3590,7 @@
       ],
       "provenance": {
         "artifact": "agent-profile/.gen/release/catalog.json",
-        "pointer": "profiles[39]"
+        "pointer": "profiles[40]"
       }
     },
     {
@@ -3586,7 +3609,7 @@
       ],
       "provenance": {
         "artifact": "agent-profile/.gen/release/catalog.json",
-        "pointer": "profiles[40]"
+        "pointer": "profiles[41]"
       }
     },
     {
@@ -3605,7 +3628,7 @@
       ],
       "provenance": {
         "artifact": "agent-profile/.gen/release/catalog.json",
-        "pointer": "profiles[41]"
+        "pointer": "profiles[42]"
       }
     },
     {
@@ -3619,7 +3642,7 @@
       ],
       "provenance": {
         "artifact": "agent-profile/.gen/release/catalog.json",
-        "pointer": "profiles[42]"
+        "pointer": "profiles[43]"
       }
     },
     {
@@ -3638,7 +3661,7 @@
       ],
       "provenance": {
         "artifact": "agent-profile/.gen/release/catalog.json",
-        "pointer": "profiles[43]"
+        "pointer": "profiles[44]"
       }
     },
     {
@@ -5021,5 +5044,5 @@
       "gap": "chapter declares no domains"
     }
   ],
-  "content_digest": "sha256:8233efb7eb9410c9460520f0a56f2469f75d29b1faf1138ca4e62269e3a6f244"
+  "content_digest": "sha256:bcb36b6ac209dcb8fa1f6cca294424d745381411631160a71c9bc8052672fdeb"
 }

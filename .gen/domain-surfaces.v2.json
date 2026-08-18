@@ -3,7 +3,7 @@
     "max_reader": 2,
     "min_reader": 2
   },
-  "content_digest": "sha256:05a472168eeb62f732200d40ef4071a04b4c0dc58615c1d2d524977b351076f1",
+  "content_digest": "sha256:c3f7c6d6e8138f75fc81d955c1ac20e75f174715aa079417eebe8daa08116012",
   "domains": [
     {
       "objects": [
@@ -892,7 +892,7 @@
       },
       "ref": "domain://architecture",
       "resources": [],
-      "source_digest": "sha256:7ba95cd8dc62b1c7c3eb20c37bf7ded3409c33d7843bf64b4eb8d4ffd03722e0",
+      "source_digest": "sha256:25b7f32bda8f738a81c61a38e6472ddf4d712aa0450eb927a59687b5b91cbd84",
       "summary": "系统全景模型:六根功能轴的定义、概念图与模块边界;把散在各处的声明 join 成一张可查询的图。",
       "title": "Architecture",
       "truth": {

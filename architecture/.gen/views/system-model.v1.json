@@ -2,13 +2,19 @@
   "counts": {
     "axis": 6,
     "canon": 8,
-    "citizen": 10,
-    "concept": 24,
-    "meta-role": 7,
+    "citizen": 11,
+    "concept": 27,
+    "meta-role": 8,
     "module": 13,
     "surface": 1
   },
   "edges": [
+    {
+      "from": "citizen.activity",
+      "rel": "belongs_to",
+      "to": "axis.declaration",
+      "why": "axes.yaml: axes[].citizens[]"
+    },
     {
       "from": "citizen.architecture",
       "rel": "belongs_to",
@@ -68,6 +74,24 @@
       "rel": "belongs_to",
       "to": "axis.declaration",
       "why": "axes.yaml: axes[].citizens[]"
+    },
+    {
+      "from": "concept.activity.activity",
+      "rel": "belongs_to",
+      "to": "axis.declaration",
+      "why": "axes.yaml: card_domain_axis[activity]"
+    },
+    {
+      "from": "concept.activity.agent-node",
+      "rel": "belongs_to",
+      "to": "axis.declaration",
+      "why": "axes.yaml: card_domain_axis[activity]"
+    },
+    {
+      "from": "concept.activity.candidate",
+      "rel": "belongs_to",
+      "to": "axis.declaration",
+      "why": "axes.yaml: card_domain_axis[activity]"
     },
     {
       "from": "concept.cockpit.snapshot",
@@ -324,6 +348,12 @@
     {
       "from": "module.domain",
       "rel": "constrains",
+      "to": "citizen.activity",
+      "why": "axes.yaml: modules[].role == meta-spec"
+    },
+    {
+      "from": "module.domain",
+      "rel": "constrains",
       "to": "citizen.architecture",
       "why": "axes.yaml: modules[].role == meta-spec"
     },
@@ -432,6 +462,12 @@
     {
       "from": "module.architecture",
       "rel": "describes",
+      "to": "citizen.activity",
+      "why": "axes.yaml: modules[].role == model"
+    },
+    {
+      "from": "module.architecture",
+      "rel": "describes",
       "to": "citizen.architecture",
       "why": "axes.yaml: modules[].role == model"
     },
@@ -490,6 +526,12 @@
       "why": "axes.yaml: modules[].role == model"
     },
     {
+      "from": "meta-role.activity-manager",
+      "rel": "manages",
+      "to": "citizen.activity",
+      "why": "DomainSurface.operator"
+    },
+    {
       "from": "meta-role.goal-manager",
       "rel": "manages",
       "to": "citizen.goal",
@@ -530,6 +572,18 @@
       "rel": "manages",
       "to": "citizen.workitem",
       "why": "DomainSurface.operator"
+    },
+    {
+      "from": "concept.activity.agent-node",
+      "rel": "part_of",
+      "to": "concept.activity.activity",
+      "why": "brain-mcp/app/semantic/cards/activity/concept.activity.agent-node.yaml: relations.part_of"
+    },
+    {
+      "from": "concept.activity.candidate",
+      "rel": "part_of",
+      "to": "concept.activity.activity",
+      "why": "brain-mcp/app/semantic/cards/activity/concept.activity.candidate.yaml: relations.part_of"
     },
     {
       "from": "concept.infra.component",
@@ -707,7 +761,7 @@
       "meta": {
         "canon": "selfcheck",
         "name_en": "Governance",
-        "note": "治理工具箱是**各公民自己的 `*-ops/`**,不是只有 team 的: architecture-ops · desk-ops · goal-ops · infra-ops · memory-ops · notebook-ops · project-ops · project-intent-ops · team-ops · workitem-ops；按各自生命周期选择，不强迫目录同构。",
+        "note": "治理工具箱是**各公民自己的 `*-ops/`**,不是只有 team 的: architecture-ops · desk-ops · goal-ops · infra-ops · memory-ops · notebook-ops · project-ops · project/intent 的 intent-ops · team-ops · workitem-ops；按各自生命周期选择，不强迫目录同构。",
         "ordinal": 6
       },
       "summary": "**谁来管** + **用什么管**",
@@ -746,7 +800,7 @@
       "kind": "canon",
       "source_ref": "docs/design/4-distribution/distribution.md",
       "status": "current",
-      "summary": "六段流水线把两份与目标无关的发布物装到 Claude Code、Codex、Hermes 上。目标能力被逐项声明为原生、模拟或不支持，安装是带回滚的文件事务，未知文件永不触碰。",
+      "summary": "六段流水线把两份与目标无关的发布物装到 Claude Code、Codex、Hermes 上。目标能力被逐项声明为原生、模拟或不支持，安装是带回滚的文件事务，未知文件永不触碰，卸载读同一本账。",
       "title": "分发 — 把同一份发布物装进形态各异的 agent 生态"
     },
     {
@@ -788,6 +842,16 @@
       "status": "current",
       "summary": "同一份业务真相有三个入口：座舱给人，命令面给交互中的手，Runner 给自动执行。三者共用同一个控制中心与同一套边界闸，各自只做自己那种接收者需要的裁剪；座舱本身是四个按受众分开的进程。",
       "title": "触达面 — 人、手、执行器三条进来的路"
+    },
+    {
+      "id": "citizen.activity",
+      "kind": "citizen",
+      "meta": {
+        "truth_kind": "sqlite-store"
+      },
+      "source_ref": ".gen/domain-surfaces.v2.json",
+      "summary": "执行席位的在场观测与机器上的 agent 会话痕迹 —— Infra 声明期望，本域记录实测。",
+      "title": "Activity"
     },
     {
       "id": "citizen.architecture",
@@ -888,6 +952,51 @@
       "source_ref": ".gen/domain-surfaces.v2.json",
       "summary": "业务工作项、验收、关注点台账与执行图绑定的运行态资源域。",
       "title": "WorkItem"
+    },
+    {
+      "id": "concept.activity.activity",
+      "kind": "concept",
+      "meta": {
+        "aliases": [
+          "观测面",
+          "实测孪生"
+        ],
+        "domain": "activity"
+      },
+      "source_ref": "brain-mcp/app/semantic/cards/activity/concept.activity.activity.yaml",
+      "status": "verified",
+      "summary": "Infra 声明期望的席位，Activity 记录这些席位的实测：谁在哪儿、在做什么，以及哪些目录有真实 agent 活动却还不是 OC 项目。",
+      "title": "Activity"
+    },
+    {
+      "id": "concept.activity.agent-node",
+      "kind": "concept",
+      "meta": {
+        "aliases": [
+          "在场",
+          "席位心跳"
+        ],
+        "domain": "activity"
+      },
+      "source_ref": "brain-mcp/app/semantic/cards/activity/concept.activity.agent-node.yaml",
+      "status": "verified",
+      "summary": "一个执行席位自报的在场；有 TTL 的一次性遥测，不是任务真相。",
+      "title": "Agent Node"
+    },
+    {
+      "id": "concept.activity.candidate",
+      "kind": "concept",
+      "meta": {
+        "aliases": [
+          "存量入口",
+          "候选目录"
+        ],
+        "domain": "activity"
+      },
+      "source_ref": "brain-mcp/app/semantic/cards/activity/concept.activity.candidate.yaml",
+      "status": "verified",
+      "summary": "有真实 agent 活动、却还没有 .oc/project 锚的工作目录 —— 存量工作进入 OC 的入口。",
+      "title": "Candidate"
     },
     {
       "id": "concept.cockpit.snapshot",
@@ -1250,6 +1359,13 @@
       "status": "verified",
       "summary": "管理 Agent 身份、角色路由和可分发能力资源的声明域；回答“谁能做、缺什么本事”。",
       "title": "Team"
+    },
+    {
+      "id": "meta-role.activity-manager",
+      "kind": "meta-role",
+      "source_ref": "agent-profile/system/policies/activity-manager.md",
+      "summary": "管 activity 的 meta role",
+      "title": "activity-manager"
     },
     {
       "id": "meta-role.goal-manager",

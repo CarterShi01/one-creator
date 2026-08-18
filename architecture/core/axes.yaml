@@ -20,7 +20,7 @@ axes:
     question: 系统里**有哪些**一级公民,各自是什么
     canon: citizens
     # 一级公民的三条判据(缺一不是公民):as-code 声明源 + 自己的 manager + 自己的 *-ops/
-    citizens: [architecture, desk, goal, infra, memory, notebook, project, project-intent, team, workitem]
+    citizens: [activity, architecture, desk, goal, infra, memory, notebook, project, project-intent, team, workitem]
     modules:
       - path: architecture
         role: model
@@ -136,6 +136,7 @@ card_domain_axis:
   project: declaration
   team: governance       # team 的卡讲的是角色与装备治理
   infra: declaration
+  activity: declaration  # infra 声明期望的席位,activity 声明实测 —— 同一根轴的两半
   task: control          # WorkItem/Card/Run 的执行语义
   cockpit: command       # 座舱是人触达系统的一个面
   system: null           # 跨轴的系统级概念(one-creator / brain-mcp / semantic-catalog),不挂单轴
