@@ -61,7 +61,11 @@ def mutations(catalog=None):
                 "writes": list(operation.get("writes") or []),
                 "approval": operation.get("approval") or "none",
                 "validators": list(operation.get("validators") or []),
-                "implemented_by": operation.get("implemented_by") or f"{name}/manager.py",
+                # No fallback: every compiled mutation carries this, and guessing
+                # `<domain>/manager.py` would satisfy `mutation_contract.require`
+                # with a path that is only right while a citizen's directory
+                # happens to be its name.
+                "implemented_by": operation.get("implemented_by") or "",
                 "status": operation.get("status") or "implemented",
             }
     for name, value in APPLICATION_MUTATIONS.items():

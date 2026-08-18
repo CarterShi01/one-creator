@@ -173,16 +173,21 @@ def main():
     # 这是**有意**加的面,不是漂移 —— `focus.yaml` 此前只能手改,而它是 `/ocgoal` 的第一落点。
     # ⚠️ 它是在**重生 `.gen` 之后**才现形的:本断言经 `disclosure_catalog` 读派生名录,
     #    名录不刷就看不见新 mutation。加面的人跑不到这条闸,只有跑全局生成器的人跑得到。
+    # 69 → 70:`project_components_update`。项目带哪些一级能力(WorkItem/Intent/
+    # Memory/Document)是项目级声明,关掉一个的后果是它此后不进任何一次编译 ——
+    # 这种改动必须由人在座舱里做,不是手在会话里顺手翻的开关。
     # Host ContextConfig updates are explicit L3 mutations, so both remain visible here.
-    # +1 = activity_query。公网 panel 只拿只读的那一件:上报归机器侧的手面,
-    # dismiss 归座舱面,panel 两样都不该有。
-    check("PANEL_SURFACE 恰好 70(含两个 ContextConfig CAS mutation 与只读观测)",
-          len(BOT) == 70 and DESK <= BOT
+    # 69 → 71,两边各加一件:`project_components_update`(项目能力开关)与
+    # `activity_query`(只读观测)。公网 panel 只拿观测里只读的那一件 ——
+    # 上报归机器侧的手面,dismiss 归座舱面,panel 两样都不该有。
+    check("PANEL_SURFACE 恰好 71(含两个 ContextConfig 与一个 components CAS mutation,加只读观测)",
+          len(BOT) == 71 and DESK <= BOT
             and "recall_notebook" in BOT
             and TEAM_DRAFTS <= BOT
             and {"memory_write", "record_append",
                   "approval_prepare",
                   "goal_context_update", "project_context_update",
+                  "project_components_update",
                   "team_draft_create", "team_draft_list", "team_draft_get",
                   "team_draft_decide", "team_draft_apply",
                   "workitem_create", "workitem_get", "workitem_list", "workitem_accept",

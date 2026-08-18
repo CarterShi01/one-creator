@@ -8,7 +8,7 @@ ResourceSurfaceUnavailable = RESOURCE.ResourceSurfaceUnavailable
 
 
 def register(mcp, *, io, principal, role, resources=None, cockpit_principals=None):
-    from workitem.manager import WorkItemManager
+    from project.workitem.manager import WorkItemManager
     del resources
     workitem_resources._manager()
     return reflect.register_resources(

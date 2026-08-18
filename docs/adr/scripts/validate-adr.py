@@ -73,7 +73,7 @@ def find_work_schema():
 def load_workitem_declarations():
     """Work document kinds plus the harvest closed set from their owner.
 
-    In the source repo this reads `workitem/api.py`. Installed into another
+    In the source repo this reads `project/workitem/api.py`. Installed into another
     project there is no one-creator source tree, so it falls back to the owner
     contract's current stable closed set.
     """
@@ -84,12 +84,12 @@ def load_workitem_declarations():
         roots.append(cursor)
         cursor = os.path.dirname(cursor)
     for root in roots:
-        if not os.path.isfile(os.path.join(root, "workitem", "api.py")):
+        if not os.path.isfile(os.path.join(root, "project", "workitem", "api.py")):
             continue
         if root not in sys.path:
             sys.path.insert(0, root)
         try:
-            from workitem import api as workitem_api  # type: ignore
+            from project.workitem import api as workitem_api  # type: ignore
             return (set(workitem_api.document_kinds()),
                     set(workitem_api.harvest_destinations()),
                     "WorkItem documents registry")

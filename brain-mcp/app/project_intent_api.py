@@ -19,7 +19,7 @@ import projects_registry
 
 ResourceSurfaceUnavailable = RESOURCE.ResourceSurfaceUnavailable
 ProjectIntentManager = importlib.import_module(
-    "project-intent.manager").ProjectIntentManager
+    "project.intent.manager").ProjectIntentManager
 
 
 class ProjectIntentScopeDenied(RuntimeError):
@@ -27,8 +27,8 @@ class ProjectIntentScopeDenied(RuntimeError):
 
 
 def _modules():
-    manager = importlib.import_module("project-intent.manager")
-    model = importlib.import_module("project-intent.model")
+    manager = importlib.import_module("project.intent.manager")
+    model = importlib.import_module("project.intent.model")
     return manager, model
 
 

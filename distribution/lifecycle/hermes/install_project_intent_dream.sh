@@ -32,8 +32,8 @@ if [[ "$GRAPH_EXPORT" != /* || ! -r "$GRAPH_EXPORT" ]]; then
   exit 3
 fi
 REPO_ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/../../.." && pwd)"
-PROMPT_FILE="$REPO_ROOT/project-intent/governance/dream_prompt.md"
-python3 "$REPO_ROOT/project-intent/governance/dream.py" \
+PROMPT_FILE="$REPO_ROOT/project/intent/governance/dream_prompt.md"
+python3 "$REPO_ROOT/project/intent/governance/dream.py" \
   --project "$PROJECT" --input "$GRAPH_EXPORT" >/dev/null
 PROMPT="$(<"$PROMPT_FILE")"
 PROMPT="${PROMPT//\{\{PROJECT\}\}/$PROJECT}"

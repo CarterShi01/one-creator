@@ -3,16 +3,25 @@
 from __future__ import annotations
 
 import subprocess
+import sys
 from pathlib import Path
 
 
 REPO = Path(__file__).resolve().parents[2]
+if str(REPO) not in sys.path:
+    sys.path.insert(0, str(REPO))
+
+from domain.compiler.discover import domain_dir  # noqa: E402
+
+# Each citizen's mechanical-contract directory, named relative to the citizen's
+# own home rather than to the repo root: where that home is, is the compiler's
+# declaration to make, not a second copy of it kept here.
 CITIZENS = {
     "architecture": "architecture-ops",
     "goal": "goal-ops",
     "infra": "infra-ops",
     "project": "project-ops",
-    "project-intent": "project-intent-ops",
+    "project-intent": "intent-ops",
     "team": "team-ops",
     "workitem": "workitem-ops",
 }
@@ -40,10 +49,11 @@ def main() -> int:
         errors.append("tracked materialize paths:\n  " + "\n  ".join(materialize))
 
     for citizen, ops in CITIZENS.items():
-        root = REPO / citizen
+        root = domain_dir(REPO, citizen)
         expected = root / ops
         if not expected.is_dir():
-            errors.append(f"missing mechanical contract directory: {citizen}/{ops}")
+            errors.append("missing mechanical contract directory: "
+                          f"{expected.relative_to(REPO).as_posix()}")
         live_materialize = root / "materialize"
         if live_materialize.exists():
             errors.append(f"retired directory still exists: {live_materialize.relative_to(REPO)}")

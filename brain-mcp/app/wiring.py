@@ -172,8 +172,8 @@ def _wire_workitem_citizen(service=None, store=None):
     import object_repository
     import storage_port
 
-    from workitem.manager import configure_ports
-    from workitem.model import WorkItem
+    from project.workitem.manager import configure_ports
+    from project.workitem.model import WorkItem
 
     # Production has one WorkItem writer in the central Object DB. Isolated
     # tests may still inject a complete store explicitly.
@@ -279,7 +279,7 @@ def _project_intent_allocators(rows):
     import importlib
     import uuid
 
-    module = importlib.import_module("project-intent.manager")
+    module = importlib.import_module("project.intent.manager")
 
     def allocate(project_ref, kind, created_by_ref, request_id):
         seed = "%s\0%s\0%s\0%s" % (project_ref, kind, created_by_ref,
@@ -310,7 +310,7 @@ def _wire_project_intent_citizen(store=None, id_allocator=None, ordinal_allocato
     from project.model import Project
     from project_intent_rows import ProjectIntentRows
 
-    module = importlib.import_module("project-intent.manager")
+    module = importlib.import_module("project.intent.manager")
     if store is None:
         store = ProjectIntentRows()
     if id_allocator is None or ordinal_allocator is None:
@@ -334,7 +334,7 @@ def _retire_context(manifest):
     """
     import memory_space
 
-    from workitem.model import work_unit_ref
+    from project.workitem.model import work_unit_ref
 
     try:
         unit_ref = work_unit_ref((manifest or {}).get("context"))

@@ -21,7 +21,7 @@ sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.dirname(
     os.path.dirname(os.path.abspath(__file__))))))
 import snapshot  # noqa: E402
 import egress as W  # noqa: E402
-from workitem.model import workitem_context_config  # noqa: E402
+from project.workitem.model import workitem_context_config  # noqa: E402
 
 
 def _now():

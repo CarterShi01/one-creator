@@ -155,7 +155,7 @@ def main():
 
         duplicate = copy.deepcopy(item)
         duplicate["project_ref"] = "project://other"
-        from workitem.model import workitem_context_config
+        from project.workitem.model import workitem_context_config
         duplicate["context"] = workitem_context_config(
             "work://other/%s-test" % item["id"])
         duplicate["runtime"]["board_ref"] = "kanban://other/%s-test" % item["id"]
@@ -190,8 +190,8 @@ def _check_record_planner():
     import workitem_citizen_store
     import workitem_service
 
-    from workitem.manager import WorkItemManager, configure_ports
-    from workitem.model import WorkItem
+    from project.workitem.manager import WorkItemManager, configure_ports
+    from project.workitem.model import WorkItem
 
     root = tempfile.mkdtemp(prefix="oc-workitem-planner-")
     try:
@@ -233,7 +233,7 @@ def _check_record_planner():
         # can't even appear in the method signature, so "try passing it" isn't something you can even
         # attempt. That's stronger than before: the old check verified runtime enforcement, the new
         # one verifies the write is inexpressible in the first place.
-        from workitem.manager import WorkItemManager                  # noqa: PLC0415
+        from project.workitem.manager import WorkItemManager                  # noqa: PLC0415
         editable = dict(WorkItemManager.methods())["workitem_update"].__operation__.patch_fields
         assert "planner_ref" not in editable, sorted(editable)
     finally:

@@ -17,7 +17,7 @@ from object_repository import ObjectRows  # noqa: E402
 from workitem_object_store import WorkItemObjectStore  # noqa: E402
 from workitem_errors import WorkItemConflict, WorkItemNotFound  # noqa: E402
 from workitem_service import WorkItemService  # noqa: E402
-from workitem.model import workitem_context_config  # noqa: E402
+from project.workitem.model import workitem_context_config  # noqa: E402
 
 
 def main():

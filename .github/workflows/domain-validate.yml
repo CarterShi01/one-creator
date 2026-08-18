@@ -8,9 +8,7 @@ on:
       - "goal/**"
       - "infra/**"
       - "project/**"
-      - "project-intent/**"
       - "team/**"
-      - "workitem/**"
       - ".github/workflows/domain-validate.yml"
   push:
     paths:
@@ -19,9 +17,7 @@ on:
       - "goal/**"
       - "infra/**"
       - "project/**"
-      - "project-intent/**"
       - "team/**"
-      - "workitem/**"
       - ".github/workflows/domain-validate.yml"
 jobs:
   validate:

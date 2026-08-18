@@ -127,7 +127,7 @@ def _citizen(service):
     """
     import wiring                                              # noqa: PLC0415
     wiring.wire_workitem_citizen(service=service)
-    from workitem.manager import WorkItemManager                # noqa: PLC0415
+    from project.workitem.manager import WorkItemManager                # noqa: PLC0415
     return WorkItemManager()
 
 
@@ -138,7 +138,7 @@ def _wire(service):
 
 
 def _artifact_ref(item):
-    from workitem.model import artifact_index_ref_for_work_unit, work_unit_ref
+    from project.workitem.model import artifact_index_ref_for_work_unit, work_unit_ref
     return artifact_index_ref_for_work_unit(work_unit_ref(item["context"]))
 
 
@@ -162,7 +162,7 @@ def main():
         ref = "workitem://one-creator/%s" % item["id"]
         assert item["runtime"]["binding_state"] == "bound"
         # The Board and the Context/Storage Work Unit share the same project/unit.
-        from workitem.model import board_ref_for_work_unit, work_unit_ref
+        from project.workitem.model import board_ref_for_work_unit, work_unit_ref
         assert item["runtime"]["board_ref"] == board_ref_for_work_unit(
             work_unit_ref(item["context"]))
         assert item["runtime"]["root_card_ref"] == "%s/41" % item["runtime"]["board_ref"]

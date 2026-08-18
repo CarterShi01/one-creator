@@ -3,7 +3,7 @@
     "max_reader": 2,
     "min_reader": 2
   },
-  "content_digest": "sha256:88045e8278ea72629b1a47f6f74c2767367fa176422b7812b28924fa5cdd6b1b",
+  "content_digest": "sha256:05a472168eeb62f732200d40ef4071a04b4c0dc58615c1d2d524977b351076f1",
   "domains": [
     {
       "objects": [
@@ -892,7 +892,7 @@
       },
       "ref": "domain://architecture",
       "resources": [],
-      "source_digest": "sha256:902d1b830426eaaa50383e80b814e7f6d7424ef07987c58df40b42fc10c194bf",
+      "source_digest": "sha256:7ba95cd8dc62b1c7c3eb20c37bf7ded3409c33d7843bf64b4eb8d4ffd03722e0",
       "summary": "系统全景模型:六根功能轴的定义、概念图与模块边界;把散在各处的声明 join 成一张可查询的图。",
       "title": "Architecture",
       "truth": {
@@ -2846,6 +2846,72 @@
                 "minLength": 1,
                 "type": "string"
               },
+              "components": {
+                "additionalProperties": false,
+                "properties": {
+                  "document": {
+                    "additionalProperties": false,
+                    "properties": {
+                      "enabled": {
+                        "type": "boolean"
+                      }
+                    },
+                    "required": [
+                      "enabled"
+                    ],
+                    "type": "object"
+                  },
+                  "intent": {
+                    "additionalProperties": false,
+                    "properties": {
+                      "enabled": {
+                        "type": "boolean"
+                      }
+                    },
+                    "required": [
+                      "enabled"
+                    ],
+                    "type": "object"
+                  },
+                  "memory": {
+                    "additionalProperties": false,
+                    "properties": {
+                      "enabled": {
+                        "type": "boolean"
+                      }
+                    },
+                    "required": [
+                      "enabled"
+                    ],
+                    "type": "object"
+                  },
+                  "version": {
+                    "maximum": 1,
+                    "minimum": 1,
+                    "type": "integer"
+                  },
+                  "workitem": {
+                    "additionalProperties": false,
+                    "properties": {
+                      "enabled": {
+                        "type": "boolean"
+                      }
+                    },
+                    "required": [
+                      "enabled"
+                    ],
+                    "type": "object"
+                  }
+                },
+                "required": [
+                  "version",
+                  "workitem",
+                  "intent",
+                  "memory",
+                  "document"
+                ],
+                "type": "object"
+              },
               "context": {
                 "additionalProperties": false,
                 "properties": {
@@ -3162,7 +3228,7 @@
             ],
             "type": "object"
           },
-          "schema_digest": "sha256:0350f8bc7baa2092227bdf7a97088d77360bb290a1e85c861963a2aada61dae7",
+          "schema_digest": "sha256:051145e4a5da2063969406bd145a2425e7342f609c809ee09ee538bc43860373",
           "status": "implemented"
         }
       ],
@@ -3198,6 +3264,114 @@
           "risk": "controlled-write",
           "schema_status": "typed",
           "source_name": "project_archive",
+          "status": "implemented",
+          "validators": [
+            "python3 project/project-ops/validate_project_objects.py"
+          ],
+          "writes": [
+            "storage://oc.object-db#project"
+          ]
+        },
+        {
+          "approval": "explicit-human-confirmation",
+          "contract_kind": "cas-update",
+          "effects": [
+            "writes-domain-truth"
+          ],
+          "implemented_by": "project/manager.py",
+          "input_schema": {
+            "properties": {
+              "components": {
+                "additionalProperties": false,
+                "properties": {
+                  "document": {
+                    "additionalProperties": false,
+                    "properties": {
+                      "enabled": {
+                        "type": "boolean"
+                      }
+                    },
+                    "required": [
+                      "enabled"
+                    ],
+                    "type": "object"
+                  },
+                  "intent": {
+                    "additionalProperties": false,
+                    "properties": {
+                      "enabled": {
+                        "type": "boolean"
+                      }
+                    },
+                    "required": [
+                      "enabled"
+                    ],
+                    "type": "object"
+                  },
+                  "memory": {
+                    "additionalProperties": false,
+                    "properties": {
+                      "enabled": {
+                        "type": "boolean"
+                      }
+                    },
+                    "required": [
+                      "enabled"
+                    ],
+                    "type": "object"
+                  },
+                  "version": {
+                    "maximum": 1,
+                    "minimum": 1,
+                    "type": "integer"
+                  },
+                  "workitem": {
+                    "additionalProperties": false,
+                    "properties": {
+                      "enabled": {
+                        "type": "boolean"
+                      }
+                    },
+                    "required": [
+                      "enabled"
+                    ],
+                    "type": "object"
+                  }
+                },
+                "required": [
+                  "version",
+                  "workitem",
+                  "intent",
+                  "memory",
+                  "document"
+                ],
+                "type": "object"
+              },
+              "expected_revision": {
+                "type": "integer"
+              },
+              "slug": {
+                "minLength": 1,
+                "pattern": "^[a-z0-9](?:[a-z0-9._-]{0,62}[a-z0-9])?$",
+                "type": "string"
+              }
+            },
+            "required": [
+              "slug",
+              "components",
+              "expected_revision"
+            ],
+            "type": "object"
+          },
+          "input_schema_digest": "sha256:9f0f2538619b4bbeac43d00999ed400b724496e0a1b632948d59a47866aec992",
+          "kind": "mutation",
+          "publication": "public",
+          "ref": "domain://project/operation/components-update",
+          "result_schema": {},
+          "result_schema_digest": "sha256:44136fa355b3678a1146ad16f7e8649e94fb4fc21fe77e8310c060f61caaff8a",
+          "risk": "controlled-write",
+          "schema_status": "typed",
+          "source_name": "project_components_update",
           "status": "implemented",
           "validators": [
             "python3 project/project-ops/validate_project_objects.py"
@@ -3669,6 +3843,7 @@
         "invocation": "manage",
         "operations": [
           "domain://project/operation/upsert",
+          "domain://project/operation/components-update",
           "domain://project/operation/context-update"
         ],
         "resources": [
@@ -3723,7 +3898,7 @@
           "visibility": "scoped"
         }
       ],
-      "source_digest": "sha256:57e66640571a50974b8e1369165f0d891875db98accaf4613f9322fae8c33070",
+      "source_digest": "sha256:aab3a6a8623a66786288f0277189aa292ace19f6549f55204ab74452dd1ca14e",
       "summary": "项目身份、归属 Area/Goal、成员可见性与物化落点的声明域。",
       "title": "Project",
       "truth": {
@@ -3913,7 +4088,7 @@
             "writes-domain-truth",
             "external-effect"
           ],
-          "implemented_by": "project-intent/manager.py",
+          "implemented_by": "project/intent/manager.py",
           "input_schema": {
             "properties": {
               "expected_revision": {
@@ -3936,7 +4111,7 @@
           "source_name": "project_intent_accept",
           "status": "implemented",
           "validators": [
-            "python3 project-intent/project-intent-ops/validate_project_intent.py --protocol-only"
+            "python3 project/intent/intent-ops/validate_project_intent.py --protocol-only"
           ],
           "writes": [
             "$OC_PROJECT_INTENT_STORE"
@@ -3949,7 +4124,7 @@
             "writes-domain-truth",
             "external-effect"
           ],
-          "implemented_by": "project-intent/manager.py",
+          "implemented_by": "project/intent/manager.py",
           "input_schema": {
             "properties": {
               "expected_revision": {
@@ -3972,7 +4147,7 @@
           "source_name": "project_intent_archive",
           "status": "implemented",
           "validators": [
-            "python3 project-intent/project-intent-ops/validate_project_intent.py --protocol-only"
+            "python3 project/intent/intent-ops/validate_project_intent.py --protocol-only"
           ],
           "writes": [
             "$OC_PROJECT_INTENT_STORE"
@@ -4016,7 +4191,7 @@
             "writes-domain-truth",
             "external-effect"
           ],
-          "implemented_by": "project-intent/manager.py",
+          "implemented_by": "project/intent/manager.py",
           "input_schema": {
             "properties": {
               "body": {
@@ -4079,7 +4254,7 @@
           "source_name": "project_intent_create",
           "status": "implemented",
           "validators": [
-            "python3 project-intent/project-intent-ops/validate_project_intent.py --protocol-only"
+            "python3 project/intent/intent-ops/validate_project_intent.py --protocol-only"
           ],
           "writes": [
             "$OC_PROJECT_INTENT_STORE"
@@ -4154,7 +4329,7 @@
             "writes-domain-truth",
             "external-effect"
           ],
-          "implemented_by": "project-intent/manager.py",
+          "implemented_by": "project/intent/manager.py",
           "input_schema": {
             "properties": {
               "body": {
@@ -4208,7 +4383,7 @@
           "source_name": "project_intent_patch",
           "status": "implemented",
           "validators": [
-            "python3 project-intent/project-intent-ops/validate_project_intent.py --protocol-only"
+            "python3 project/intent/intent-ops/validate_project_intent.py --protocol-only"
           ],
           "writes": [
             "$OC_PROJECT_INTENT_STORE"
@@ -4264,7 +4439,7 @@
             "writes-domain-truth",
             "external-effect"
           ],
-          "implemented_by": "project-intent/manager.py",
+          "implemented_by": "project/intent/manager.py",
           "input_schema": {
             "properties": {
               "expected_revision": {
@@ -4287,7 +4462,7 @@
           "source_name": "project_intent_reject",
           "status": "implemented",
           "validators": [
-            "python3 project-intent/project-intent-ops/validate_project_intent.py --protocol-only"
+            "python3 project/intent/intent-ops/validate_project_intent.py --protocol-only"
           ],
           "writes": [
             "$OC_PROJECT_INTENT_STORE"
@@ -4300,7 +4475,7 @@
             "writes-domain-truth",
             "external-effect"
           ],
-          "implemented_by": "project-intent/manager.py",
+          "implemented_by": "project/intent/manager.py",
           "input_schema": {
             "properties": {
               "conflicts_with": {
@@ -4370,7 +4545,7 @@
           "source_name": "project_intent_set_links",
           "status": "implemented",
           "validators": [
-            "python3 project-intent/project-intent-ops/validate_project_intent.py --protocol-only"
+            "python3 project/intent/intent-ops/validate_project_intent.py --protocol-only"
           ],
           "writes": [
             "$OC_PROJECT_INTENT_STORE"
@@ -4383,7 +4558,7 @@
             "writes-domain-truth",
             "external-effect"
           ],
-          "implemented_by": "project-intent/manager.py",
+          "implemented_by": "project/intent/manager.py",
           "input_schema": {
             "properties": {
               "expected_revision": {
@@ -4409,7 +4584,7 @@
           "source_name": "project_intent_supersede",
           "status": "implemented",
           "validators": [
-            "python3 project-intent/project-intent-ops/validate_project_intent.py --protocol-only"
+            "python3 project/intent/intent-ops/validate_project_intent.py --protocol-only"
           ],
           "writes": [
             "$OC_PROJECT_INTENT_STORE"
@@ -4488,7 +4663,7 @@
           "visibility": "founder"
         }
       ],
-      "source_digest": "sha256:0bc2f617663521f2fb409206e95c70cb55e38a7214c53122463464232657eac8",
+      "source_digest": "sha256:8de1470a50b9ad51cb9f65747955e83f8cacf1c346e60baa5073da36805dee7c",
       "summary": "Project 内部可演进的规范意图图；Goal 是业务上游，WorkItem 是执行下游。",
       "title": "Project Intent",
       "truth": {
@@ -4851,7 +5026,7 @@
           "visibility": "scoped"
         }
       ],
-      "source_digest": "sha256:409d4dc0bfb5236cabe7ccd4fa7603bdebbd59ca0f5965bf17aa445ee8a55d14",
+      "source_digest": "sha256:3a86976c252256d5adcb4f19322b9e291e2f9f9da7bc6e17647c8e1d1df1b918",
       "summary": "Agent 身份、角色路由、能力绑定与 team-owned 内容件的声明域。",
       "title": "Team",
       "truth": {
@@ -5597,7 +5772,7 @@
           "effects": [
             "writes-domain-truth"
           ],
-          "implemented_by": "workitem/manager.py",
+          "implemented_by": "project/workitem/manager.py",
           "input_schema": {
             "properties": {
               "artifact_index_ref": {
@@ -5626,7 +5801,7 @@
           "source_name": "workitem_accept",
           "status": "implemented",
           "validators": [
-            "python3 workitem/workitem-ops/validate_workitems.py"
+            "python3 project/workitem/workitem-ops/validate_workitems.py"
           ],
           "writes": [
             "storage://oc.object-db#workitem"
@@ -5638,7 +5813,7 @@
           "effects": [
             "writes-domain-truth"
           ],
-          "implemented_by": "workitem/manager.py",
+          "implemented_by": "project/workitem/manager.py",
           "input_schema": {
             "properties": {
               "expected_revision": {
@@ -5666,7 +5841,7 @@
           "source_name": "bind_runtime",
           "status": "implemented",
           "validators": [
-            "python3 workitem/workitem-ops/validate_workitems.py"
+            "python3 project/workitem/workitem-ops/validate_workitems.py"
           ],
           "writes": [
             "storage://oc.object-db#workitem"
@@ -5678,7 +5853,7 @@
           "effects": [
             "writes-domain-truth"
           ],
-          "implemented_by": "workitem/manager.py",
+          "implemented_by": "project/workitem/manager.py",
           "input_schema": {
             "properties": {
               "expected_revision": {
@@ -5704,7 +5879,7 @@
           "source_name": "workitem_cancel",
           "status": "implemented",
           "validators": [
-            "python3 workitem/workitem-ops/validate_workitems.py"
+            "python3 project/workitem/workitem-ops/validate_workitems.py"
           ],
           "writes": [
             "storage://oc.object-db#workitem"
@@ -5716,7 +5891,7 @@
           "effects": [
             "writes-domain-truth"
           ],
-          "implemented_by": "workitem/manager.py",
+          "implemented_by": "project/workitem/manager.py",
           "input_schema": {
             "properties": {
               "ask": {
@@ -6059,7 +6234,7 @@
           "source_name": "workitem_create",
           "status": "implemented",
           "validators": [
-            "python3 workitem/workitem-ops/validate_workitems.py"
+            "python3 project/workitem/workitem-ops/validate_workitems.py"
           ],
           "writes": [
             "storage://oc.object-db#workitem"
@@ -6071,7 +6246,7 @@
           "effects": [
             "writes-domain-truth"
           ],
-          "implemented_by": "workitem/manager.py",
+          "implemented_by": "project/workitem/manager.py",
           "input_schema": {
             "properties": {
               "expected_revision": {
@@ -6100,7 +6275,7 @@
           "source_name": "ledger_ack",
           "status": "implemented",
           "validators": [
-            "python3 workitem/workitem-ops/validate_workitems.py"
+            "python3 project/workitem/workitem-ops/validate_workitems.py"
           ],
           "writes": [
             "storage://oc.object-db#workitem"
@@ -6112,7 +6287,7 @@
           "effects": [
             "writes-domain-truth"
           ],
-          "implemented_by": "workitem/manager.py",
+          "implemented_by": "project/workitem/manager.py",
           "input_schema": {
             "properties": {
               "card_ref": {
@@ -6144,7 +6319,7 @@
           "source_name": "ledger_append",
           "status": "implemented",
           "validators": [
-            "python3 workitem/workitem-ops/validate_workitems.py"
+            "python3 project/workitem/workitem-ops/validate_workitems.py"
           ],
           "writes": [
             "storage://oc.object-db#workitem"
@@ -6156,7 +6331,7 @@
           "effects": [
             "writes-domain-truth"
           ],
-          "implemented_by": "workitem/manager.py",
+          "implemented_by": "project/workitem/manager.py",
           "input_schema": {
             "properties": {
               "workitem_ref": {
@@ -6181,7 +6356,7 @@
           "source_name": "record_planner",
           "status": "implemented",
           "validators": [
-            "python3 workitem/workitem-ops/validate_workitems.py"
+            "python3 project/workitem/workitem-ops/validate_workitems.py"
           ],
           "writes": [
             "storage://oc.object-db#workitem"
@@ -6193,7 +6368,7 @@
           "effects": [
             "writes-domain-truth"
           ],
-          "implemented_by": "workitem/manager.py",
+          "implemented_by": "project/workitem/manager.py",
           "input_schema": {
             "properties": {
               "ask": {
@@ -6540,7 +6715,7 @@
           "source_name": "workitem_update",
           "status": "implemented",
           "validators": [
-            "python3 workitem/workitem-ops/validate_workitems.py"
+            "python3 project/workitem/workitem-ops/validate_workitems.py"
           ],
           "writes": [
             "storage://oc.object-db#workitem"
@@ -6606,7 +6781,7 @@
           "visibility": "scoped"
         }
       ],
-      "source_digest": "sha256:7762a9ae53d7bfd22e86bef2b42ecf4cabe056197390a24dda7c80dcbb5f7850",
+      "source_digest": "sha256:0e171e8609cf1ec33ea26d6a1b5161648c6a9d7e31c988e59b713093383fd1df",
       "summary": "业务工作项、验收、关注点台账与执行图绑定的运行态资源域。",
       "title": "WorkItem",
       "truth": {
@@ -6614,15 +6789,15 @@
         "owner": "workitem",
         "paths": [
           "storage://oc.object-db#workitem",
-          "workitem/core/workitem.schema.json",
-          "workitem/core/artifact-index.schema.json",
-          "workitem/core/labels.yaml",
-          "workitem/core/documents.yaml",
-          "workitem/core/work-doc.schema.json"
+          "project/workitem/core/workitem.schema.json",
+          "project/workitem/core/artifact-index.schema.json",
+          "project/workitem/core/labels.yaml",
+          "project/workitem/core/documents.yaml",
+          "project/workitem/core/work-doc.schema.json"
         ]
       }
     }
   ],
   "schema": "oc.domain-surface-catalog/2",
-  "source_revision": "sha256:90b6b6d8476b7b22386cade5ec1700b3e6e0e69bbb64e9821f9606257df9ecb7"
+  "source_revision": "sha256:b83238200f6bc6ac602743ac87dc552aa3b87369666a70e5a2895ad3c5204e39"
 }

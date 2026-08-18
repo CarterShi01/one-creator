@@ -7,7 +7,7 @@
     },
     {
       "artifact": ".gen/domain-surfaces.v2.json",
-      "digest": "sha256:ac2d31c82749b514249e818522aac924f6c3d18ffdd96f5bc45835cd60920177"
+      "digest": "sha256:aa479fbaeb2d1887ae2df932cf8f135487e82629ea44b0d455703244b4ab098e"
     },
     {
       "artifact": ".gen/mcp-client-manifest.v1.json",
@@ -15,7 +15,7 @@
     },
     {
       "artifact": "agent-profile/.gen/release/catalog.json",
-      "digest": "sha256:66d530ffece184acdb0d16d0e60725496adac162b7bef74b9a5fcdeeebbf4b3e"
+      "digest": "sha256:6ad66945fcd81f4e4e9367e40d544e69d67d39a3aebe4fd505f787cfb26eaccc"
     },
     {
       "artifact": "brain-mcp/app/semantic/cards/activity/concept.activity.activity.yaml",
@@ -59,7 +59,7 @@
     },
     {
       "artifact": "brain-mcp/app/semantic/cards/memory/concept.memory.artifact.yaml",
-      "digest": "sha256:d78ae7fd68bf84f33bbcbdf8604bbd950bed7fd9130edc60285afbd1dfdf571c"
+      "digest": "sha256:883945bde8953e3cb7b21898921448a8e31fe54522af7a65b617063c93ad5786"
     },
     {
       "artifact": "brain-mcp/app/semantic/cards/memory/concept.memory.memory.yaml",
@@ -111,7 +111,7 @@
     },
     {
       "artifact": "brain-mcp/app/semantic/cards/task/concept.task.work-item.yaml",
-      "digest": "sha256:c19b1ddfb3d5088fc48187e3d5916f5d64f79726aecd9b23e1d1ee8413969417"
+      "digest": "sha256:edea31d79b9cedd8398ff275b6c2a8125c65dbf0529dd5ac278cfd5ab25e73d0"
     },
     {
       "artifact": "brain-mcp/app/semantic/cards/team/concept.team.agent.yaml",
@@ -171,7 +171,7 @@
     },
     {
       "artifact": "docs/design/2-citizens/project.md",
-      "digest": "sha256:173c009fadf544711e88124b8623f8e37d63d021b539518f169f52f30a7cae16"
+      "digest": "sha256:7d088595ff377da180e41be69dc74ff7293aa703b188e31fc22aaaee33ed2f24"
     },
     {
       "artifact": "docs/design/2-citizens/team.md",
@@ -1154,11 +1154,11 @@
         "kind": "sqlite-store",
         "paths": [
           "storage://oc.object-db#workitem",
-          "workitem/core/workitem.schema.json",
-          "workitem/core/artifact-index.schema.json",
-          "workitem/core/labels.yaml",
-          "workitem/core/documents.yaml",
-          "workitem/core/work-doc.schema.json"
+          "project/workitem/core/workitem.schema.json",
+          "project/workitem/core/artifact-index.schema.json",
+          "project/workitem/core/labels.yaml",
+          "project/workitem/core/documents.yaml",
+          "project/workitem/core/work-doc.schema.json"
         ]
       },
       "stores": [
@@ -3581,6 +3581,7 @@
       ],
       "operations": [
         "domain://project/operation/upsert",
+        "domain://project/operation/components-update",
         "domain://project/operation/context-update"
       ],
       "provenance": {
@@ -4029,7 +4030,7 @@
       "layer": "canon",
       "path": "docs/design/2-citizens/project.md",
       "title": "Project — 在哪条线上做",
-      "summary": "Project 是一条持续工作线，给 WorkItem 提供归属并划定成员边界；归属单值必填、exposure 只能单向放开，都是为了不让配额和可见性被一次顺手的写坏掉。",
+      "summary": "Project 是一条持续工作线，给 WorkItem 提供归属并划定成员边界，并声明这条线带哪些项目维度的能力；归属单值必填、exposure 只能单向放开、组件名是闭集，都是为了不让配额、可见性与能力被一次顺手的写坏掉。",
       "status": "current",
       "canonical": false,
       "domains": [
@@ -4562,7 +4563,7 @@
       ],
       "source_refs": [
         "docs/design/2-citizens/workitem.md",
-        "workitem/core/artifact-index.schema.json",
+        "project/workitem/core/artifact-index.schema.json",
         "brain-mcp/domains/work/workitem_resources.py"
       ],
       "provenance": {
@@ -4859,7 +4860,7 @@
         "不是 A2A Task；真实远端 Task authority 出现前不维护本地 A2A Store。"
       ],
       "source_refs": [
-        "workitem/core/workitem.schema.json",
+        "project/workitem/core/workitem.schema.json",
         "docs/design/2-citizens/workitem.md",
         "brain-mcp/domains/work/workitem_store.py"
       ],
@@ -5020,5 +5021,5 @@
       "gap": "chapter declares no domains"
     }
   ],
-  "content_digest": "sha256:9b78580ccaaca53e329bbfea792c6c044b6776f60d9eb95250fafa3e63795d77"
+  "content_digest": "sha256:8233efb7eb9410c9460520f0a56f2469f75d29b1faf1138ca4e62269e3a6f244"
 }

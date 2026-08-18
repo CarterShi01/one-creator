@@ -9,8 +9,8 @@ from goal.context import GoalContext
 from goal.model import Goal
 from project.context import ProjectContext
 from project.model import Project
-from workitem.context import WorkItemContext
-from workitem.model import WORKITEM_REF, WorkItem
+from project.workitem.context import WorkItemContext
+from project.workitem.model import WORKITEM_REF, WorkItem
 
 _SLUG = r"[a-z0-9](?:[a-z0-9._-]{0,62}[a-z0-9])?"
 _PROJECT = re.compile(r"^project://(%s)$" % _SLUG)

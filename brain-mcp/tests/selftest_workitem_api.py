@@ -14,7 +14,7 @@ import _paths  # noqa: F401,E402
 import citizen_reflect as REFLECT  # noqa: E402
 import mutation_contract as MUTATION  # noqa: E402
 import workitem_api  # noqa: E402
-from workitem.manager import WorkItemManager  # noqa: E402
+from project.workitem.manager import WorkItemManager  # noqa: E402
 from workitem_errors import WorkItemConflict  # noqa: E402
 
 
@@ -94,8 +94,8 @@ def _wire_fake_runtime():
     if ops not in sys.path:
         sys.path.insert(0, ops)
     import selftest_manager as HARNESS                       # noqa: PLC0415
-    from workitem.manager import configure_ports             # noqa: PLC0415
-    from workitem.model import WorkItem                      # noqa: PLC0415
+    from project.workitem.manager import configure_ports             # noqa: PLC0415
+    from project.workitem.model import WorkItem                      # noqa: PLC0415
 
     runtime = HARNESS.FakeRuntime()
     WorkItem.__store__.bind(HARNESS.MemoryRows())
@@ -229,7 +229,7 @@ def main():
                    and r.get("approval_choice") == "once"
                    and r.get("approval_source") == "cockpit:workitem"
                    for r in rows), rows
-        from workitem.model import artifact_index_ref_for_work_unit, work_unit_ref
+        from project.workitem.model import artifact_index_ref_for_work_unit, work_unit_ref
         artifact_ref = artifact_index_ref_for_work_unit(work_unit_ref(entry["context"]))
         accepted = await cockpit.tools["workitem_accept"](
             workitem_ref=ref, artifact_index_ref=artifact_ref,

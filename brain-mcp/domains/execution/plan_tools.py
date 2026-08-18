@@ -144,7 +144,7 @@ def _record_planner(board, planner_ref):
         # inverted into making an already-successful card creation look
         # like it failed
         import citizen_reflect as reflect                      # noqa: PLC0415
-        from workitem.manager import WorkItemManager            # noqa: PLC0415
+        from project.workitem.manager import WorkItemManager            # noqa: PLC0415
         saved = reflect.call_write(WorkItemManager, "record_planner",
                                    {"workitem_ref": ref, "planner_ref": planner_ref})
         return {"recorded": True, "workitem_ref": ref,

@@ -47,6 +47,23 @@ serialize.py  确定性 JSON 输出（content_digest 稳定，同输入必同输
 **只读声明，不导入消费者模块**——这条边界让 discover 阶段本身保持轻量，不会因为某个公民
 的运行时依赖（数据库连接、外部服务客户端）而失败。
 
+### 域名不是目录名
+
+一个域的身份是扁平 kebab-case id（`domain/refs.py:13` 的 `_ID_RE`），**装不下路径分隔符**——
+`domain://a/b` 构造不出来。所以一个公民的目录可以搬，而它的 ref、schema、工具名一个都不用跟着搬。
+
+这份自由的前提是**落点只声明一次**：`DOMAIN_PATHS`（`domain/compiler/discover.py:31`）记录
+目录与域名不同的那些公民——今天是 `project-intent`，它住 `project/intent/`——
+`domain_dir()`（同文件 `:41`）是唯一的解析口，reflect 与
+`tools/verification/check_domain_layout.py:14` 都从这里取。在每个用到的地方各写一次
+`repo / <域名>`，就等于把「这个域叫 X」偷偷变成「这个域住在 ./X」，搬家时两者必须一起改，
+而漏掉哪一处不会有人告诉你。
+
+漏掉的后果是静默的：找不到源文件的公民，`source_digest` 会算成**空输入的哈希**——一个常数，
+此后任何改动都不会让它变，漂移门于是永远绿着盯住一个空集合。因此 reflect 在算摘要前先要求
+typed Manager 公民的 `manager.py` 真的在它声明的家里（`domain/compiler/reflect.py:229`），
+红绿例在 `domain/tests/selftest_surface_v2.py:79`。
+
 ## catalog：跨公民闭包检查
 
 `domain/compiler/catalog.py:17` 的 `_declared_stores` 读 `storage/core/layout.yaml` 拿到

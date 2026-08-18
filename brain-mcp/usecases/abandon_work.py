@@ -36,7 +36,7 @@ def run_cancel(workitem_ref, expected_revision):
     layer).
     """
     import citizen_reflect as reflect
-    from workitem.manager import WorkItemManager
+    from project.workitem.manager import WorkItemManager
     return reflect.call_write(WorkItemManager, "workitem_cancel", {
         "workitem_ref": workitem_ref,
         "expected_revision": expected_revision,

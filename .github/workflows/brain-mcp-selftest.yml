@@ -17,7 +17,7 @@ on:
     # 连触发都不会触发,而那正是让 board_ref 结构不兼容那个 bug 藏了一段时间的缺口。
     paths: &paths ["brain-mcp/**", "goal/**", "domain/**", "docs/handbook/**",
                    "storage/**", "project/**", "team/**", "tools/**", "infra/**",
-                   "workitem/**", "docker-compose.yml", ".github/workflows/brain-mcp-selftest.yml"]
+                   "docker-compose.yml", ".github/workflows/brain-mcp-selftest.yml"]
   push:
     paths: *paths
 jobs:

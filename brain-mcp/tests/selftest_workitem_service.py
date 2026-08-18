@@ -72,8 +72,8 @@ def _citizen_create(service):
     """
     import workitem_citizen_store                              # noqa: PLC0415
 
-    from workitem.manager import WorkItemManager, configure_ports   # noqa: PLC0415
-    from workitem.model import WorkItem                         # noqa: PLC0415
+    from project.workitem.manager import WorkItemManager, configure_ports   # noqa: PLC0415
+    from project.workitem.model import WorkItem                         # noqa: PLC0415
     WorkItem.__store__.bind(workitem_citizen_store.WorkItemRows(store=service.store))
     configure_ports(clock=service.clock, authorities=service.authority_provider,
                     context_unit=lambda manifest, by: None,
@@ -104,7 +104,7 @@ def main():
         assert first["deduped"] is False
         item = first["workitem"]
         ref = "workitem://one-creator/%s" % item["id"]
-        from workitem.model import board_ref_for_work_unit, work_unit_ref
+        from project.workitem.model import board_ref_for_work_unit, work_unit_ref
         unit_ref = work_unit_ref(item["context"])
         board_ref = board_ref_for_work_unit(unit_ref)
         # One WorkItem, one board; the board and the Storage Work Unit share the same project/unit.
@@ -156,7 +156,7 @@ def main():
         #   three assertions moved along with it. **This is not a loss
         #   of coverage** -- the same three properties live in the
         #   citizen's own red/green cases, and more completely:
-        #     `workitem/workitem-ops/selftest_manager.py`
+        #     `project/workitem/workitem-ops/selftest_manager.py`
         #       4. the change actually landed + revision advanced by
         #          one + **not a single unsupplied field was lost**
         #          (merge semantics)

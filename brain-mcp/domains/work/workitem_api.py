@@ -125,7 +125,7 @@ def register(mcp, *, io, principal, role, service=None, tools=None):
         is likewise managed by that outer layer.
         """
         import citizen_reflect as reflect                      # noqa: PLC0415
-        from workitem.manager import WorkItemManager           # noqa: PLC0415
+        from project.workitem.manager import WorkItemManager           # noqa: PLC0415
         try:
             fn = dict(WorkItemManager.methods())[name]
             args = reflect.coerce_args(WorkItemManager, fn, kwargs)
@@ -315,7 +315,7 @@ def register(mcp, *, io, principal, role, service=None, tools=None):
     # all three hooks below are cross-cutting security boundaries
     # belonging to brain-mcp, never to the citizen:
     import citizen_reflect as reflect
-    from workitem.manager import WorkItemManager
+    from project.workitem.manager import WorkItemManager
 
     def _guard(name, kwargs):
         """The ownership gate: editing something that isn't yours returns the
@@ -333,7 +333,7 @@ def register(mcp, *, io, principal, role, service=None, tools=None):
         if not ref or not owner:
             return
         try:
-            from workitem.model import WorkItem
+            from project.workitem.model import WorkItem
             manifest = WorkItem.get(ref).to_dict()
         except Exception:                     # noqa: BLE001 -- unreadable
         # is left to downstream error handling

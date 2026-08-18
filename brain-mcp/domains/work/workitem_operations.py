@@ -73,7 +73,7 @@ def open_with_root(service, draft, created_by_ref="principal://founder", request
     import uuid                                                # noqa: PLC0415
 
     import citizen_reflect as reflect                          # noqa: PLC0415
-    from workitem.manager import WorkItemManager                # noqa: PLC0415
+    from project.workitem.manager import WorkItemManager                # noqa: PLC0415
 
     # Unknown keys are **rejected on the spot** (never silently
     # dropped) -- reuses the same `workitem_model.CREATE_FIELDS`

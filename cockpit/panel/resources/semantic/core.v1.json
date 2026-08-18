@@ -466,7 +466,7 @@
       "schema_version": 1,
       "source_refs": [
         "docs/design/2-citizens/workitem.md",
-        "workitem/core/artifact-index.schema.json",
+        "project/workitem/core/artifact-index.schema.json",
         "brain-mcp/domains/work/workitem_resources.py"
       ],
       "summary": "WorkItem 正式接受的逻辑交付物；Artifact Index 只保存 refs 与生产/验证元数据，正文留在原 authority。",
@@ -1010,7 +1010,7 @@
       },
       "schema_version": 1,
       "source_refs": [
-        "workitem/core/workitem.schema.json",
+        "project/workitem/core/workitem.schema.json",
         "docs/design/2-citizens/workitem.md",
         "brain-mcp/domains/work/workitem_store.py"
       ],
@@ -1246,9 +1246,9 @@
       "title": "Cockpit 工作面"
     }
   ],
-  "content_sha256": "f195a558fcd374775a28e0d6082e437b71d079c2d8230af6cefc236aa64b0c41",
+  "content_sha256": "cd69445ea1d8b5a17e63c2fcb9908119d16128fefd53a2db76dbb741c5bcd20f",
   "package": "one-creator-core",
   "schema_version": 1,
   "source_repo": "one-creator",
-  "source_revision": "sha256:f195a558fcd374775a28e0d6082e437b71d079c2d8230af6cefc236aa64b0c41"
+  "source_revision": "sha256:cd69445ea1d8b5a17e63c2fcb9908119d16128fefd53a2db76dbb741c5bcd20f"
 }

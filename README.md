@@ -192,8 +192,8 @@ python3 docs/adr/scripts/gen-design-index.py --ops
 |---|---|
 | `brain-mcp/` | 控制中心：认证、策略、用例编排、领域投影与 MCP 面 |
 | `storage/` | 数据托管：Catalog、Desk、迁移、备份、恢复与 Doctor |
-| `goal/` · `project/` · `workitem/` | 注意力链与业务契约 |
-| `project-intent/` | Project 内 Constraint、Decision、Assumption 与 Intent 的规范图 |
+| `goal/` · `project/` · `project/workitem/` | 注意力链与业务契约 |
+| `project/intent/` | Project 内 Constraint、Decision、Assumption 与 Intent 的规范图 |
 | `domain/` | 一级公民共同定义、Manager/ContextProtocol 协议与 DomainSurface 编译 |
 | `team/` | 用户积累的 Business Role、Skill、资源绑定与 Hand 适用范围 |
 | `agent-profile/` | 把 Domain System Operator 与 Team Business Role 编译成统一 AgentProfileRelease |

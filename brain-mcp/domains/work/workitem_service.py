@@ -188,7 +188,7 @@ class WorkItemService:
         remains intact; this read lets the producer verify and adopt its own already
         durable run instead of weakening WorkItem-wide idempotency semantics.
         """
-        from workitem.manager import _derive_id                 # noqa: PLC0415
+        from project.workitem.manager import _derive_id                 # noqa: PLC0415
 
         workitem_id = _derive_id(created_by_ref, request_id)
         return self.store.get(self.contract.workitem_ref(project_ref, workitem_id))
@@ -313,7 +313,7 @@ this work and converges the root to done.
         return runtime["board_ref"][len("kanban://"):], root_ref.rsplit("/", 1)[1]
 
     def _root_body(self, manifest):
-        from workitem.model import work_unit_ref
+        from project.workitem.model import work_unit_ref
 
         policy = manifest.get("execution_policy") or {}
         lines = [
@@ -356,7 +356,7 @@ this work and converges the root to done.
         """
         import citizen_reflect as reflect                      # noqa: PLC0415
 
-        from workitem.manager import WorkItemManager            # noqa: PLC0415
+        from project.workitem.manager import WorkItemManager            # noqa: PLC0415
         ref = self.contract.workitem_ref(manifest["project_ref"], manifest["id"])
         saved = reflect.call_write(WorkItemManager, "bind_runtime", {
             "workitem_ref": ref,
@@ -456,7 +456,7 @@ centralized, this is the brain's own job.
         rebuildable directory skeleton would be wildly disproportionate.
         The gap stays visible: a state check reports materialized: false.
         """
-        from workitem.model import work_unit_ref
+        from project.workitem.model import work_unit_ref
 
         try:
             unit_ref = work_unit_ref(manifest.get("context"))
@@ -519,7 +519,7 @@ materialized.
         same shape used elsewhere. Which documents should exist comes from
         the WorkItem owner's document registry.
         """
-        from workitem.model import work_unit_ref
+        from project.workitem.model import work_unit_ref
 
         try:
             ref = work_unit_ref(manifest.get("context"))

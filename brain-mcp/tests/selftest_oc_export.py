@@ -27,7 +27,7 @@ import _paths  # noqa: F401,E402
 import oc_store as S  # noqa: E402
 import oc_export as X  # noqa: E402
 import yaml  # noqa: E402
-from workitem.model import workitem_context_config  # noqa: E402
+from project.workitem.model import workitem_context_config  # noqa: E402
 
 _ok = []
 

@@ -207,8 +207,8 @@ def main():
 
     fields = dict(Project.__fields__)
     fields[Project.__key__] = Project.__key_field__
-    added_after_snapshot = {"status", "context", "owner_ref", "revision",
-                            "created_at", "updated_at"}
+    added_after_snapshot = {"status", "context", "components", "owner_ref",
+                            "revision", "created_at", "updated_at"}
     for name, spec in sorted(fields.items()):
         if name in added_after_snapshot:
             continue                                  # added after the snapshot; see below
@@ -227,10 +227,11 @@ def main():
         chk("⑯ %s 只在已知加严处不同" % name, not extra,
             {k: (mine.get(k), theirs.get(k)) for k in extra})
 
-    # Lifecycle plus central-store custody/context fields were deliberately added
+    # Lifecycle, central-store custody, and the two declaration fields whose
+    # shape is owned elsewhere (`context`, `components`) were deliberately added
     # after the deleted hand-written schema snapshot. Exact-set equality keeps a
     # future addition from disappearing into this exception.
-    chk("⑰ 字段集合只多出已登记的 lifecycle/context/custody 字段",
+    chk("⑰ 字段集合只多出已登记的 lifecycle/context/components/custody 字段",
         set(fields) - set(hand["properties"]) == added_after_snapshot
         and not set(hand["properties"]) - set(fields),
         sorted(set(fields) ^ set(hand["properties"])))

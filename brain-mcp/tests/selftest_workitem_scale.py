@@ -73,7 +73,7 @@ try:
 
     t0 = time.perf_counter()
     for i in range(N):
-        from workitem.model import workitem_context_config
+        from project.workitem.model import workitem_context_config
         doc = copy.deepcopy(template)
         wid = "wi_scale%026d" % i
         doc["id"] = wid

@@ -13,7 +13,7 @@ second implementation.
 """
 
 import citizen_reflect as reflect
-from workitem.manager import WorkItemManager
+from project.workitem.manager import WorkItemManager
 
 
 def run(workitem_ref, artifact_index_ref, expected_revision):

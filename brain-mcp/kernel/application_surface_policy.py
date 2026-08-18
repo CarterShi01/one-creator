@@ -17,14 +17,14 @@ APPLICATION_MUTATIONS = {
         "domain": "workitem", "kind": "append-audit", "publication": "hidden",
         "writes": ["storage://oc.object-db#workitem"],
         "approval": "writer-has-workitem-scope",
-        "validators": ["python3 workitem/workitem-ops/validate_workitems.py"],
+        "validators": ["python3 project/workitem/workitem-ops/validate_workitems.py"],
         "implemented_by": "brain-mcp/domains/work/workitem_api.py",
     },
     "workitem_abandon": {
         "domain": "workitem", "kind": "converge-plan", "publication": "public",
         "writes": ["storage://oc.object-db#workitem"],
         "approval": "explicit-human-confirmation",
-        "validators": ["python3 workitem/workitem-ops/validate_workitems.py"],
+        "validators": ["python3 project/workitem/workitem-ops/validate_workitems.py"],
         "implemented_by": "brain-mcp/domains/work/workitem_api.py",
     },
     "project_intent_link": {
@@ -32,7 +32,7 @@ APPLICATION_MUTATIONS = {
         "writes": ["$OC_PROJECT_INTENT_STORE"],
         "approval": "explicit-human-confirmation",
         "validators": [
-            "python3 project-intent/project-intent-ops/validate_project_intent.py --protocol-only"
+            "python3 project/intent/intent-ops/validate_project_intent.py --protocol-only"
         ],
         "implemented_by": "brain-mcp/app/project_intent_api.py",
     },

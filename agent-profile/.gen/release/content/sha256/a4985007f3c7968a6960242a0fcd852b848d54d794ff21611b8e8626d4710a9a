@@ -1,0 +1,9 @@
+# activity-manager
+
+执行席位的在场观测与机器上的 agent 会话痕迹 —— Infra 声明期望，本域记录实测。
+
+## Logical operations
+- `domain://activity/operation/beat`
+- `domain://activity/operation/scan`
+- `domain://activity/operation/dismiss`
+- `domain://activity/operation/query`

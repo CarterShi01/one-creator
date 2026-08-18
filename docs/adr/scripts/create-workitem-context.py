@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Create the Storage Work Unit Context for one existing WorkItem.
 
-The normal creation path calls the same materialization logic through Brain's
+The normal creation path calls the same deterministic repair logic through Brain's
 `context_unit` port, with the target resolved by the Storage Catalog. This CLI is
 for administrator repair and standalone testing only; production accepts no
 repo/Hermes-Home fallback.
@@ -38,7 +38,7 @@ import sys
 
 
 HERE = os.path.dirname(os.path.abspath(__file__))
-REPO = os.path.dirname(os.path.dirname(HERE))
+REPO = os.path.dirname(os.path.dirname(os.path.dirname(HERE)))
 if REPO not in sys.path:
     sys.path.insert(0, REPO)
 WORKITEM_REF = re.compile(
@@ -201,15 +201,15 @@ def render(template_dir, name, workitem_ref, manifest=None):
     return content
 
 
-# ── Materialization ─────────────────────────────────────────────────────────
+# ── Work Unit creation / repair ─────────────────────────────────────────────
 
 def _templates():
     # Source layout and installed layout use different names, deliberately:
-    #   source  materialize/templates/single/  = the tier-1 single-period docs
+    #   source  project/workitem/templates/single/      = the tier-1 single-period docs
     #   project <ADR>/templates/work/          = runtime, never renamed
     candidates = [
         os.environ.get("OC_WORKITEM_TEMPLATES"),
-        os.path.join(HERE, "templates", "single"),
+        os.path.join(HERE, "..", "templates", "single"),
         os.path.join(HERE, "..", "templates", "work"),
     ]
     for candidate in candidates:
@@ -268,7 +268,7 @@ def unit_path(root, project, unit_name):
     Splitting directories by owner would hide two project members' conclusions from
     each other, halving the compounding. Ownership is recorded in each file's
     frontmatter `owner`, and visibility goes through `project.members`. See
-    docs/design/1-citizens/bodies.md §3.
+    docs/design/2-citizens/memory.md §3.
     """
     storage = _storage()
     if storage is not None and os.path.abspath(root) == _storage_work_root(storage):
@@ -452,7 +452,7 @@ def backfill(root, manifests=None, statuses=("active",)):
     """Backfill materialization for existing WorkItems. An explicit action, on no
     automatic path."""
     import yaml
-    from workitem.model import work_unit_ref
+    from project.workitem.model import work_unit_ref
     manifest_dir = manifest_root(manifests)
     if not manifest_dir:
         raise ContextError("找不到 WorkItem manifest 目录(给 --manifests 或配置存储根)")

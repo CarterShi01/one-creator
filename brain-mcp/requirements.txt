@@ -22,7 +22,7 @@ mcp>=1.28,<2
 
 # ── 校验器(2026-08-09 补声明)────────────────────────────────────────────────
 #
-# `jsonschema` 是 `workitem/api.py` 与 `infra/api.py` 的**硬依赖**,不是可选增强:
+# `jsonschema` 是 `project/workitem/api.py` 与 `infra/api.py` 的**硬依赖**,不是可选增强:
 # 没有它,WorkItem 契约校验与 Infra 声明校验一条都跑不了。
 #
 # 补这一行的原因:它此前**哪儿都没声明** —— 只散在 6 个 CI workflow 的

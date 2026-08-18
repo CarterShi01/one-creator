@@ -4,7 +4,6 @@ on:
   pull_request:
     paths:
       - "project/**"
-      - "workitem/**"
       - "brain-mcp/app/project_resources_api.py"
       - "brain-mcp/app/workitem_resources_api.py"
       - "brain-mcp/domains/project/project_resources.py"
@@ -16,7 +15,6 @@ on:
   push:
     paths:
       - "project/**"
-      - "workitem/**"
       - "brain-mcp/app/project_resources_api.py"
       - "brain-mcp/app/workitem_resources_api.py"
       - "brain-mcp/domains/project/project_resources.py"
@@ -44,7 +42,7 @@ jobs:
         run: |
           python3 project/documents/ops/validate-adr.py docs/adr
           python3 project/documents/ops/selftest_doc_lifecycle.py
-          python3 workitem/workitem-ops/selftest_workitem_docs.py
+          python3 project/workitem/workitem-ops/selftest_workitem_docs.py
       - name: Owner Resource authorization and storage boundaries
         run: |
           PYTHONPATH=brain-mcp python3 brain-mcp/tests/selftest_owner_body_resources.py

@@ -131,7 +131,7 @@ def _abs(path):
 
 
 def _stat_key(path):
-    """mtime + size as the cache key, as in `workitem/api.py`."""
+    """mtime + size as the cache key, as in `project/workitem/api.py`."""
     try:
         st = os.stat(path)
     except OSError:

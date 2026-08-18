@@ -156,7 +156,11 @@ input/result schema、[approval](../glossary.md#approval)）、**resources**（�
    `discover.py:14` 的类路径。
 4. 按职责建目录——**`<公民>-ops/` 装机械契约（确定性校验），`governance/` 装需要判断的
    治理，`views/` 装生成的投影**。目标端安装不归公民，归
-   [Distribution](../glossary.md#distribution)。布局由 `tools/verification/check_domain_layout.py:10` 守。
+   [Distribution](../glossary.md#distribution)。布局由 `tools/verification/check_domain_layout.py:19` 守。
+   目录**不必**叫域名——不同名就在 `discover.py:31` 的 `DOMAIN_PATHS` 里登记落点
+   （`project-intent` 住 `project/intent/`，ops 目录相应是 `intent-ops/`：
+   限定词是相对公民的家，不是相对仓根），见
+   [`domain-surface.md`](domain-surface.md) §域名不是目录名。
 5. 重编 Surface 并跑校验：
 
 ```bash

@@ -28,7 +28,7 @@ last_reconciled: "2026-08-17"
 守着它。以 `migrate_workitems_to_db.py` 为例：它的目标是把
 [WorkItem](../glossary.md#workitem)（见 [`workitem.md`](../2-citizens/workitem.md)）从 YAML
 迁进 `oc.db`；WorkItem 的 [truth](../glossary.md#truth) 声明现在已经是
-`truth_kind="sqlite-store"`（`workitem/manager.py:201`），迁移目标早已是现状——
+`truth_kind="sqlite-store"`（`project/workitem/manager.py:201`），迁移目标早已是现状——
 这个脚本理论上已经可以删除了，
 只是没有闸会提醒任何人这件事。三类里第三类现在有 4 个，这正是这条规则缺失的代价。
 

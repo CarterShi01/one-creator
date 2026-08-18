@@ -10,7 +10,7 @@ ResourceNotFound = RESOURCE.ResourceNotFound
 
 
 def _manager():
-    return importlib.import_module("project-intent.manager").ProjectIntentManager
+    return importlib.import_module("project.intent.manager").ProjectIntentManager
 
 
 def templates():

@@ -15,7 +15,7 @@ import object_scope  # noqa: E402
 import object_store  # noqa: E402
 from domain import ConflictError, default_context_config  # noqa: E402
 from object_repository import ObjectRows  # noqa: E402
-from workitem.model import workitem_context_config  # noqa: E402
+from project.workitem.model import workitem_context_config  # noqa: E402
 
 
 CHECKS = []
