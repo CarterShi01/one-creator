@@ -111,8 +111,9 @@ services:
       - ./team:/one-creator/team
       - ./agent-profile:/one-creator/agent-profile
       - ./distribution:/one-creator/distribution
-      - ./workitem:/one-creator/workitem:ro       # Resident/Profile 工具读 WorkItem 契约；cron 写入仍经 Brain
-      - ./project-intent:/one-creator/project-intent:ro # Dream 协议/脚本；canonical store 尚未接入
+      # WorkItem 与 Project Intent 的源码住 ./project 之下(公民目录收拢),随上面那条
+      # `./project` 一起进来 —— 单独再挂一次会挂到一个不存在的路径上,docker 会
+      # 悄悄建一个空目录顶上去,于是容器里看到的是"这个公民没有代码"。
       - ./domain:/one-creator/domain:ro           # 一级公民共享值对象/端口；Project Intent 模型运行时依赖
       # external/mcp/inbound:内容抽取(extract.py VLM/文章/抖音文案/转写 + asr + skills)→ 信息交互官
       # 内容素材分支可调(ADR-0044)。★只挂 inbound,绝不挂 external/router(真实 key)。
@@ -538,8 +539,8 @@ services:
         source: ${OC_STORAGE_ROOT:-./oc-storage}
         target: /var/lib/one-creator/storage
       - ./team:/one-creator/team                  # ★RW:team_upsert 写声明层
-      - ./workitem:/one-creator/workitem:ro       # WorkItem contract；业务实例经 Storage work.unit/DB
-      - ./project-intent:/one-creator/project-intent:ro # 仅协议/推理代码；不挂未实现的 store
+      - ./activity:/one-creator/activity:ro       # 观测域:启动期注册 activity_query 等四件
+      # WorkItem / Project Intent 随 ./project 一起进来(公民目录收拢),不再单独挂。
       - ./domain:/one-creator/domain:ro           # ProjectIntentManager 共享内核依赖
       - ./distribution:/one-creator/distribution:ro # HTTP bundle route 只读发布物/客户端
       - ./runner:/one-creator/runner:ro             # 独立 Runner component release route
@@ -605,8 +606,8 @@ services:
         source: ${OC_STORAGE_ROOT:-./oc-storage}
         target: /var/lib/one-creator/storage
       - ./team:/one-creator/team
-      - ./workitem:/one-creator/workitem:ro
-      - ./project-intent:/one-creator/project-intent:ro
+      - ./activity:/one-creator/activity:ro
+      # WorkItem / Project Intent 随 ./project 一起进来(公民目录收拢),不再单独挂。
       - ./domain:/one-creator/domain:ro
       - ./distribution:/one-creator/distribution:ro # 与 orchestrator 共用 bundle route 契约
       - ./runner:/one-creator/runner:ro             # 独立 Runner component release route
