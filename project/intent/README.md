@@ -1,12 +1,12 @@
-# project-intent
+# project-intent(`project/intent/`)
 
 Project 内部的规范性意图图。业务 Goal 是它的上游，不是它的同义词。
 
 - `core/protocol.yaml`：人写的协议词汇与关系约束。
 - `model.py`：节点契约与纯图推理，是公共读边界。
 - `manager.py`：唯一领域操作面；存储、时钟、ID 与 Project 闭集由运行时注入。
-- `project-intent-ops/`：协议验证、Dream packet 工具与后续存储适配器接点。
-- `materialize/`：Hermes profile/cron 的派生配置，不保存 canonical graph。
+- `intent-ops/`：协议验证、Dream packet 工具与后续存储适配器接点。
+- `governance/`：Dream 的推理核与它的 prompt，只提议、不落盘。
 
 存储真相在中心 Object DB 的 `project_intent_node` 表，与 area/goal/focus/project/workitem
 同处一库；行存实现是 `brain-mcp/kernel/project_intent_rows.py`，在 brain-mcp 的 composition

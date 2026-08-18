@@ -19,7 +19,7 @@ from .model import (KIND_PREFIX, KINDS, NODE_REF_PATTERN, ProjectIntent, RELATIO
 
 _VALIDATORS = (ValidatorSpec(
     "project-intent",
-    ("project-intent/project-intent-ops/validate_project_intent.py", "--protocol-only"),
+    ("project/intent/intent-ops/validate_project_intent.py", "--protocol-only"),
 ),)
 _WRITES = ("$OC_PROJECT_INTENT_STORE",)
 _SEMANTIC_FIELDS = frozenset({"title", "body", "truth", "refinement_mode"})

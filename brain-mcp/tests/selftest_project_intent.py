@@ -157,7 +157,7 @@ def _check_wired_store(check):
     try:
         store.bind(object_repository.ObjectRows("project", path=path))
         wiring.wire_project_intent_citizen(store=ProjectIntentRows(path=path))
-        manager = importlib.import_module("project-intent.manager").ProjectIntentManager()
+        manager = importlib.import_module("project.intent.manager").ProjectIntentManager()
 
         def create(kind, title, request_id):
             return manager.invoke("project_intent_create", project_ref="project://demo",
@@ -178,7 +178,7 @@ def _check_wired_store(check):
         # rewiring stands in for a restart: an in-process counter would restart
         # at the first ordinal and collide with everything already stored
         wiring.wire_project_intent_citizen(store=ProjectIntentRows(path=path))
-        manager = importlib.import_module("project-intent.manager").ProjectIntentManager()
+        manager = importlib.import_module("project.intent.manager").ProjectIntentManager()
         third = create("intent", "重启后", "r3")
         check("ordinal continues from stored state across a rewire",
               third["entry"]["ordinal"] > second["entry"]["ordinal"])

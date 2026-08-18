@@ -3,7 +3,7 @@
     "max_reader": 1,
     "min_reader": 1
   },
-  "content_digest": "sha256:9264cde8a10fa596ef6f91debe420550bb2b5164c25344f0db7aff17a6516d37",
+  "content_digest": "sha256:4fc26b0e359debba514fdef8f6e11627a102f4078630c80cbac8674f40320361",
   "contents": [
     {
       "digest": "sha256:86790832ff864c46f6bae545c1517621b032b5d224188c4b1c02fb734d177d42",
@@ -90,11 +90,11 @@
       "size": 1204
     },
     {
-      "digest": "sha256:2063fdfba3f4bcd0246df9fa3be1ad0117d706b6ddf221c5f6c14310715e1664",
+      "digest": "sha256:1c762a8bbf4900bbd58c3ef21be5dfef0530f2d2f6041a048295dc1ed0d1cec1",
       "media_type": "text/markdown",
       "provenance": "legacy-system-skill",
       "ref": "content://agent-profile/skill/project-intent-governance",
-      "size": 2389
+      "size": 2388
     },
     {
       "digest": "sha256:17433f38526a604ca6cc62863263f6ffd0d77c60b97b6253bfc66746ecc19fe4",
@@ -511,7 +511,7 @@
     }
   ],
   "inputs": {
-    "domain_surface": "sha256:85b706d9259c6a2c6be4b5d80c62a1d27f546588c46ca441a5921b50abb68291"
+    "domain_surface": "sha256:b45030eb7088240421f92f5e594d3daa854c1fbd377ccc583872d3ae2e2176d2"
   },
   "profiles": [
     {
@@ -4460,5 +4460,5 @@
     }
   ],
   "schema": "oc.agent-profile-catalog/1",
-  "source_revision": "sha256:73af0c20efaecd3ed195b5b1b85f491c3c186b9e9e986c1dad7e333132fe75f7"
+  "source_revision": "sha256:65b1f5f61867007855a8e9baaa9fdebf4b2a773aed936418e161fe8351d6e593"
 }

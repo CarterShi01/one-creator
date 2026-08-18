@@ -12,14 +12,14 @@ import importlib
 import os
 import sys
 
-REPO = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
+REPO = os.path.dirname(os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__)))))
 if REPO not in sys.path:
     sys.path.insert(0, REPO)
 
 from domain import ConflictError, InvariantError  # noqa: E402
 
-manager_module = importlib.import_module("project-intent.manager")
-model = importlib.import_module("project-intent.model")
+manager_module = importlib.import_module("project.intent.manager")
+model = importlib.import_module("project.intent.model")
 
 OK = []
 CLOCK = "2026-08-11T00:00:00Z"

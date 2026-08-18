@@ -269,7 +269,7 @@ def _project_intent_allocators(rows):
     import importlib
     import uuid
 
-    module = importlib.import_module("project-intent.manager")
+    module = importlib.import_module("project.intent.manager")
 
     def allocate(project_ref, kind, created_by_ref, request_id):
         seed = "%s\0%s\0%s\0%s" % (project_ref, kind, created_by_ref,
@@ -300,7 +300,7 @@ def _wire_project_intent_citizen(store=None, id_allocator=None, ordinal_allocato
     from project.model import Project
     from project_intent_rows import ProjectIntentRows
 
-    module = importlib.import_module("project-intent.manager")
+    module = importlib.import_module("project.intent.manager")
     if store is None:
         store = ProjectIntentRows()
     if id_allocator is None or ordinal_allocator is None:

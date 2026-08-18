@@ -16,7 +16,7 @@ MANAGERS = {
     "goal": "goal.manager:GoalManager",
     "infra": "infra.manager:InfraManager",
     "project": "project.manager:ProjectManager",
-    "project-intent": "project-intent.manager:ProjectIntentManager",
+    "project-intent": "project.intent.manager:ProjectIntentManager",
     "team": "team.manager:TeamManager",
     "workitem": "workitem.manager:WorkItemManager",
 }
@@ -28,7 +28,14 @@ MANAGERS = {
 # while the location is stated in one place: spelling `repo / <domain>` at each
 # use site turns "the domain is named X" into "the domain lives at ./X", and the
 # two then have to be moved together in every file that assumed it.
-DOMAIN_PATHS: dict[str, str] = {}
+DOMAIN_PATHS: dict[str, str] = {
+    # Project Intent is a graph of one project's internal norms: every node
+    # it can hold is addressed `project-intent://<project>/<node>`, so there
+    # is no such thing as one outside a project. It keeps its own truth and
+    # its own surface — living under `project/` says where it belongs, not
+    # who owns it.
+    "project-intent": "project/intent",
+}
 
 
 def domain_dir(repo: Path, domain: str) -> Path:

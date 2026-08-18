@@ -21,7 +21,7 @@ CITIZENS = {
     "goal": "goal-ops",
     "infra": "infra-ops",
     "project": "project-ops",
-    "project-intent": "project-intent-ops",
+    "project-intent": "intent-ops",
     "team": "team-ops",
     "workitem": "workitem-ops",
 }

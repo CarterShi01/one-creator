@@ -53,7 +53,8 @@ serialize.py  确定性 JSON 输出（content_digest 稳定，同输入必同输
 `domain://a/b` 构造不出来。所以一个公民的目录可以搬，而它的 ref、schema、工具名一个都不用跟着搬。
 
 这份自由的前提是**落点只声明一次**：`DOMAIN_PATHS`（`domain/compiler/discover.py:31`）记录
-目录与域名不同的那些公民，`domain_dir()`（同文件 `:34`）是唯一的解析口，reflect 与
+目录与域名不同的那些公民——今天是 `project-intent`，它住 `project/intent/`——
+`domain_dir()`（同文件 `:41`）是唯一的解析口，reflect 与
 `tools/verification/check_domain_layout.py:14` 都从这里取。在每个用到的地方各写一次
 `repo / <域名>`，就等于把「这个域叫 X」偷偷变成「这个域住在 ./X」，搬家时两者必须一起改，
 而漏掉哪一处不会有人告诉你。

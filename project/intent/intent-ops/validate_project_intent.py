@@ -9,14 +9,14 @@ import sys
 
 import yaml
 
-REPO = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
+REPO = os.path.dirname(os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__)))))
 if REPO not in sys.path:
     sys.path.insert(0, REPO)
 
 
 def validate_protocol():
-    model = importlib.import_module("project-intent.model")
-    path = os.path.join(REPO, "project-intent", "core", "protocol.yaml")
+    model = importlib.import_module("project.intent.model")
+    path = os.path.join(REPO, "project", "intent", "core", "protocol.yaml")
     with open(path, encoding="utf-8") as stream:
         protocol = yaml.safe_load(stream) or {}
     errors = []

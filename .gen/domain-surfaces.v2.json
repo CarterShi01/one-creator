@@ -3,7 +3,7 @@
     "max_reader": 2,
     "min_reader": 2
   },
-  "content_digest": "sha256:85b706d9259c6a2c6be4b5d80c62a1d27f546588c46ca441a5921b50abb68291",
+  "content_digest": "sha256:b45030eb7088240421f92f5e594d3daa854c1fbd377ccc583872d3ae2e2176d2",
   "domains": [
     {
       "objects": [
@@ -341,7 +341,7 @@
       },
       "ref": "domain://architecture",
       "resources": [],
-      "source_digest": "sha256:902d1b830426eaaa50383e80b814e7f6d7424ef07987c58df40b42fc10c194bf",
+      "source_digest": "sha256:7ba95cd8dc62b1c7c3eb20c37bf7ded3409c33d7843bf64b4eb8d4ffd03722e0",
       "summary": "系统全景模型:六根功能轴的定义、概念图与模块边界;把散在各处的声明 join 成一张可查询的图。",
       "title": "Architecture",
       "truth": {
@@ -3537,7 +3537,7 @@
             "writes-domain-truth",
             "external-effect"
           ],
-          "implemented_by": "project-intent/manager.py",
+          "implemented_by": "project/intent/manager.py",
           "input_schema": {
             "properties": {
               "expected_revision": {
@@ -3560,7 +3560,7 @@
           "source_name": "project_intent_accept",
           "status": "implemented",
           "validators": [
-            "python3 project-intent/project-intent-ops/validate_project_intent.py --protocol-only"
+            "python3 project/intent/intent-ops/validate_project_intent.py --protocol-only"
           ],
           "writes": [
             "$OC_PROJECT_INTENT_STORE"
@@ -3573,7 +3573,7 @@
             "writes-domain-truth",
             "external-effect"
           ],
-          "implemented_by": "project-intent/manager.py",
+          "implemented_by": "project/intent/manager.py",
           "input_schema": {
             "properties": {
               "expected_revision": {
@@ -3596,7 +3596,7 @@
           "source_name": "project_intent_archive",
           "status": "implemented",
           "validators": [
-            "python3 project-intent/project-intent-ops/validate_project_intent.py --protocol-only"
+            "python3 project/intent/intent-ops/validate_project_intent.py --protocol-only"
           ],
           "writes": [
             "$OC_PROJECT_INTENT_STORE"
@@ -3640,7 +3640,7 @@
             "writes-domain-truth",
             "external-effect"
           ],
-          "implemented_by": "project-intent/manager.py",
+          "implemented_by": "project/intent/manager.py",
           "input_schema": {
             "properties": {
               "body": {
@@ -3703,7 +3703,7 @@
           "source_name": "project_intent_create",
           "status": "implemented",
           "validators": [
-            "python3 project-intent/project-intent-ops/validate_project_intent.py --protocol-only"
+            "python3 project/intent/intent-ops/validate_project_intent.py --protocol-only"
           ],
           "writes": [
             "$OC_PROJECT_INTENT_STORE"
@@ -3778,7 +3778,7 @@
             "writes-domain-truth",
             "external-effect"
           ],
-          "implemented_by": "project-intent/manager.py",
+          "implemented_by": "project/intent/manager.py",
           "input_schema": {
             "properties": {
               "body": {
@@ -3832,7 +3832,7 @@
           "source_name": "project_intent_patch",
           "status": "implemented",
           "validators": [
-            "python3 project-intent/project-intent-ops/validate_project_intent.py --protocol-only"
+            "python3 project/intent/intent-ops/validate_project_intent.py --protocol-only"
           ],
           "writes": [
             "$OC_PROJECT_INTENT_STORE"
@@ -3888,7 +3888,7 @@
             "writes-domain-truth",
             "external-effect"
           ],
-          "implemented_by": "project-intent/manager.py",
+          "implemented_by": "project/intent/manager.py",
           "input_schema": {
             "properties": {
               "expected_revision": {
@@ -3911,7 +3911,7 @@
           "source_name": "project_intent_reject",
           "status": "implemented",
           "validators": [
-            "python3 project-intent/project-intent-ops/validate_project_intent.py --protocol-only"
+            "python3 project/intent/intent-ops/validate_project_intent.py --protocol-only"
           ],
           "writes": [
             "$OC_PROJECT_INTENT_STORE"
@@ -3924,7 +3924,7 @@
             "writes-domain-truth",
             "external-effect"
           ],
-          "implemented_by": "project-intent/manager.py",
+          "implemented_by": "project/intent/manager.py",
           "input_schema": {
             "properties": {
               "conflicts_with": {
@@ -3994,7 +3994,7 @@
           "source_name": "project_intent_set_links",
           "status": "implemented",
           "validators": [
-            "python3 project-intent/project-intent-ops/validate_project_intent.py --protocol-only"
+            "python3 project/intent/intent-ops/validate_project_intent.py --protocol-only"
           ],
           "writes": [
             "$OC_PROJECT_INTENT_STORE"
@@ -4007,7 +4007,7 @@
             "writes-domain-truth",
             "external-effect"
           ],
-          "implemented_by": "project-intent/manager.py",
+          "implemented_by": "project/intent/manager.py",
           "input_schema": {
             "properties": {
               "expected_revision": {
@@ -4033,7 +4033,7 @@
           "source_name": "project_intent_supersede",
           "status": "implemented",
           "validators": [
-            "python3 project-intent/project-intent-ops/validate_project_intent.py --protocol-only"
+            "python3 project/intent/intent-ops/validate_project_intent.py --protocol-only"
           ],
           "writes": [
             "$OC_PROJECT_INTENT_STORE"
@@ -4112,7 +4112,7 @@
           "visibility": "founder"
         }
       ],
-      "source_digest": "sha256:0bc2f617663521f2fb409206e95c70cb55e38a7214c53122463464232657eac8",
+      "source_digest": "sha256:8de1470a50b9ad51cb9f65747955e83f8cacf1c346e60baa5073da36805dee7c",
       "summary": "Project 内部可演进的规范意图图；Goal 是业务上游，WorkItem 是执行下游。",
       "title": "Project Intent",
       "truth": {
@@ -6248,5 +6248,5 @@
     }
   ],
   "schema": "oc.domain-surface-catalog/2",
-  "source_revision": "sha256:5689bb849d41d5e4c312d51dabc9005877b46b75ef147ffbae17d7b04b4c82c1"
+  "source_revision": "sha256:f5f1285873d91c999dc3f5ab61bad3557623e864291f4d27b8eb3f21671b6941"
 }
