@@ -32,6 +32,7 @@ from adapters import notebook as A_notebook
 from adapters import project_intent as A_project_intent
 from adapters import projects as A_projects
 from adapters import records as A_records
+from adapters import activity_panorama as A_activity
 from adapters import runners as A_runners
 from adapters import resources as A_resources
 from adapters import team_projection as A_team
@@ -274,6 +275,7 @@ def _build(board=None, since_event_id=0, generator="brain-projection", applied_i
     resources, sources["resources"] = probe(A_resources.index)
     foc, sources["focus"] = probe(A_focus.read)
     runner_nodes, sources["runners"] = probe(A_runners.nodes, principal=principal)
+    panorama, sources["activity"] = probe(A_activity.panorama, principal=principal)
 
     snap = {
         "schema_version": SCHEMA_VERSION,
@@ -339,6 +341,11 @@ def _build(board=None, since_event_id=0, generator="brain-projection", applied_i
     }
     if runner_nodes is not None:
         snap["runners"] = W.runner_nodes(runner_nodes)
+    # 观测全景。源失败时**省略键**,与 runs/board_graphs 同一条降级纪律:
+    # 空对象会被前端读成「一个席位都没有、一个候选都没有」,而那正是这块数据
+    # 最不该说的谎 —— 看不见和看见了没有,是两件事。
+    if panorama is not None:
+        snap["activity"] = W.activity(panorama)
     # 活跃 Run 是 Backlog Card + `work.runtime-db` lease/event 的只读投影。
     # 源失败时省略键,不拿 [] 冒充“没有运行”。
     if active_runs is not None:
@@ -405,7 +412,7 @@ def selftest():
                 "board_graphs", "workitems",
                 "records", "cron", "usage", "health", "infra", "projects", "areas", "goals",
                 "team", "memory", "desk", "storage", "notebook", "resources", "focus", "runners",
-                "project_intents"}
+                "project_intents", "activity"}
     # boards_detail 与 cron 是后加的源,当时漏了同步本断言(正是上面那条纪律要防的事)。
     # 补上时按纪律逐个想过降级语义,两者都取**缺席**:
     #   boards_detail 失败 → 顶层 `boards_detail` 缺席(:185 `is not None` 守着)

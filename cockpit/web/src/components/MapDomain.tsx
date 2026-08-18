@@ -1,4 +1,4 @@
-import type { CockpitSnapshot } from "../types";
+import type { BrainActivityCandidate, CockpitSnapshot } from "../types";
 import type { DomainKey } from "../nav";
 import { GoalDomain } from "./GoalDomain";
 import { InfraDomain } from "./InfraDomain";
@@ -18,6 +18,7 @@ export function MapDomain({
   onTeamNote,
   onOpenWorkItem,
   onCreateProject,
+  onDismissCandidate,
   sharedProjects = false,
 }: {
   kind: DomainKey;
@@ -28,6 +29,8 @@ export function MapDomain({
   onTeamNote?: (title: string) => void;
   onOpenWorkItem?: (id: string) => void;
   onCreateProject?: () => void;
+  /** 记下「这个目录不会变成项目」。不传 = 只读视图(公网 panel 就是这样)。 */
+  onDismissCandidate?: (candidate: BrainActivityCandidate) => void;
   sharedProjects?: boolean;
 }) {
   if (objectRef && domainForResourceObject(objectRef) === kind) {
@@ -56,5 +59,13 @@ export function MapDomain({
     );
   }
   if (kind === "team") return <TeamDomain team={snapshot.team} onOpenObject={onOpenObject} />;
-  return <InfraDomain groups={snapshot.infra} findings={snapshot.infraFindings} onOpenObject={onOpenObject} />;
+  return (
+    <InfraDomain
+      groups={snapshot.infra}
+      findings={snapshot.infraFindings}
+      activity={snapshot.activity}
+      onDismiss={onDismissCandidate}
+      onOpenObject={onOpenObject}
+    />
+  );
 }

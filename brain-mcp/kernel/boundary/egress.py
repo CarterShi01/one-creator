@@ -309,6 +309,71 @@ def runner_nodes(raw):
     return out
 
 
+def activity(raw):
+    """观测全景出境裁剪:席位在场 + 项目活动 + 存量候选。
+
+    三处刻意的裁剪,每一处都对应一类不该出境的东西:
+
+    · **绝对路径**。候选是「哪个目录还不是项目」,人需要看见路径才能判断,所以它是
+      唯一保留完整路径的一块;席位那边一个路径都不带 —— 在场不需要路径,而带上就等于
+      把每台机的目录结构送出去。
+    · **会话正文**。只有候选行带一句 `head_line`(200 字),没有它人只能看见一条路径、
+      无从决定;已接入项目的行一个字都不带,域侧另有不变式守着。
+    · **freshness 不重算**。`known=false` 已经说了「说不准」,在这里按时间戳再判一次
+      等于对同一个问题给出第二个答案,而这块数据存在的全部意义就是诚实回答它。
+    """
+    raw = raw or {}
+    seats = []
+    for item in (raw.get("seats") or [])[:200]:
+        freshness = str(item.get("freshness") or "unknown")
+        seats.append({
+            "node_id": str(item.get("node_id") or "")[:160] or None,
+            "kind": str(item.get("kind") or "")[:32] or None,
+            "engine": str(item.get("engine") or "")[:80] or None,
+            "title": str(item.get("title") or "")[:120] or None,
+            "hand_ref": str(item.get("hand_ref") or "")[:160] or None,
+            "machine_ref": str(item.get("machine_ref") or "")[:160] or None,
+            "project": str(item.get("project") or "")[:160] or None,
+            "projects": [str(x)[:160] for x in (item.get("projects") or [])[:100]],
+            "capacity": max(0, int(item.get("capacity") or 0)),
+            "active": max(0, int(item.get("active") or 0)),
+            "health": (str(item.get("health") or "unknown")
+                       if str(item.get("health")) in {"ok", "degraded", "blocked", "unknown"}
+                       else "unknown"),
+            "freshness": freshness if freshness in {"fresh", "stale", "unknown"} else "unknown",
+            "known": bool(item.get("known")),
+            "last_seen": _ts(item.get("last_seen")),
+            "age_seconds": (None if item.get("age_seconds") is None
+                            else max(0, int(float(item.get("age_seconds"))))),
+            "last_error": error_text(item.get("last_error") or "", limit=200),
+            "undeclared": bool(item.get("undeclared")),
+            "doing": [{"card_ref": str(job.get("card_ref") or "")[:200] or None,
+                       "project": str(job.get("project") or "")[:160] or None,
+                       "state": str(job.get("state") or "")[:40] or None,
+                       "role": str(job.get("role") or "")[:80] or None}
+                      for job in (item.get("doing") or [])[:20]],
+        })
+    projects = [{"project": str(item.get("project") or "")[:160],
+                 "sessions": max(0, int(item.get("sessions") or 0)),
+                 "turns": max(0, int(item.get("turns") or 0)),
+                 "machines": [str(x)[:80] for x in (item.get("machines") or [])[:20]],
+                 "last_at": _ts(item.get("last_at"))}
+                for item in (raw.get("projects") or [])[:200]]
+    candidates = [{"machine": str(item.get("machine") or "")[:80],
+                   "machine_ref": str(item.get("machine_ref") or "")[:160] or None,
+                   "repo_root": str(item.get("repo_root") or "")[:1024],
+                   "sessions": max(0, int(item.get("sessions") or 0)),
+                   "turns": max(0, int(item.get("turns") or 0)),
+                   "engines": [str(x)[:40] for x in (item.get("engines") or [])[:5]],
+                   "first_at": _ts(item.get("first_at")),
+                   "last_at": _ts(item.get("last_at")),
+                   "head_line": str(item.get("head_line") or "")[:200]}
+                  for item in (raw.get("candidates") or [])[:50]]
+    return {"at": _ts(raw.get("at")), "seats": seats, "projects": projects,
+            "candidates": candidates,
+            "unknown_seats": max(0, int(raw.get("unknown_seats") or 0))}
+
+
 # ── 看板图(Card 层执行子图,ADR 0083)──────────────────────────────────────────
 # `kanban_tools.subgraph(root)` = 根卡 + 它**依赖的**全部祖先卡(边 parent→child = child 依赖 parent)。
 # 出境只留 metadata:id/title/assignee/status/depth + 边。**正文(body/comments/result)一律不出**

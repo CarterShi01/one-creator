@@ -24,6 +24,7 @@ if HERE not in sys.path:
     sys.path.insert(0, HERE)
 
 import identity                                                     # noqa: E402
+import sessions                                                     # noqa: E402
 import transport                                                    # noqa: E402
 
 # An interactive seat re-beats no more often than this. Mirrors
@@ -31,6 +32,15 @@ import transport                                                    # noqa: E402
 # the probe cannot read that file (it ships without the repository), so the
 # value is carried in the installed config and this is the fallback.
 DEFAULT_BEAT_INTERVAL = 60
+
+# Where sessions live when installation did not say otherwise. Mirrors
+# `activity/core/scan.yaml: scan.roots`; a root that does not exist is skipped in
+# silence, which is how a machine with only one engine behaves correctly with no
+# extra configuration.
+DEFAULT_SCAN_ROOTS = {
+    "claude-code": ["~/.claude/projects"],
+    "codex": ["~/.codex/sessions"],
+}
 
 
 def _stamp_path():
@@ -112,9 +122,76 @@ def cmd_beat(args):
 
 
 def cmd_scan(args):
-    """Report this machine's session inventory. Implemented in the scan phase."""
-    del args
-    return {"ok": False, "error": "scan-not-implemented"}
+    """Report this machine's whole session inventory.
+
+    Wholesale, not incremental: the machine is the only authority on what its own
+    disk holds, so a full report is idempotent and self-healing — a deleted
+    session file simply stops being reported. An incremental one would leave
+    deleted sessions in the record forever and turn "recent activity" into
+    "activity that ever happened".
+
+    Retention and candidate thresholds are **not applied here**. They are policy a
+    person tunes, they live on the server side, and a machine carrying its own
+    copy would keep answering with last quarter's numbers.
+    """
+    config = identity.config()
+    roots = config.get("scan_roots") or DEFAULT_SCAN_ROOTS
+    rows, stats = sessions.collect(
+        roots,
+        max_files=int(config.get("max_files_per_scan") or 2000),
+        deadline_seconds=int(config.get("max_seconds_per_scan") or 30))
+
+    capture_head_line = bool(config.get("capture_head_line", True))
+    sightings = []
+    for row in rows:
+        cwd = row.get("cwd") or ""
+        repo_root = _repo_root(cwd)
+        project = identity.project(cwd)
+        entry = {
+            "session_id": row["session_id"], "engine": row["engine"], "cwd": cwd,
+            "repo_root": repo_root, "first_at": row["first_at"],
+            "last_at": row["last_at"], "turns": int(row.get("turns") or 0),
+            "size_bytes": int(row.get("size_bytes") or 0),
+        }
+        if row.get("git_branch"):
+            entry["git_branch"] = row["git_branch"]
+        if project:
+            # An anchored session contributes evidence, never text: the one
+            # argument for keeping a line of body is that a *candidate* is
+            # undecidable without it, and that does not apply here.
+            entry["project"] = project
+        elif capture_head_line and row.get("head_line"):
+            entry["head_line"] = row["head_line"]
+        sightings.append(entry)
+
+    if args.dry_run:
+        return {"ok": True, "dry_run": True, "machine": identity.machine(),
+                "sightings": len(sightings), "stats": stats,
+                "candidates_preview": sorted(
+                    {row["repo_root"] for row in sightings if "project" not in row})[:20]}
+
+    arguments = {"machine": identity.machine(), "sightings": sightings}
+    if identity.machine_ref():
+        arguments["machine_ref"] = identity.machine_ref()
+    outcome = transport.report("activity_scan", arguments)
+    return {**outcome, "sightings": len(sightings), "stats": stats}
+
+
+def _repo_root(cwd):
+    """The git top level containing `cwd`, or `cwd` itself when there is none.
+
+    Walked in Python rather than shelled out to git: a scan touches hundreds of
+    directories, and this must not fork a process per session. A bare directory
+    is a legitimate answer — plenty of real work happens outside a repository.
+    """
+    path = os.path.abspath(os.path.expanduser(str(cwd or "")))
+    while True:
+        if os.path.exists(os.path.join(path, ".git")):
+            return path
+        parent = os.path.dirname(path)
+        if parent == path:
+            return os.path.abspath(os.path.expanduser(str(cwd or ""))) or path
+        path = parent
 
 
 def cmd_status(args):

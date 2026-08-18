@@ -52,6 +52,16 @@ export interface BrainSnapshot {
   pending?: BrainPendingItem[];
   /** Runner Node 心跳投影。缺省 = 源不可达；[] = 确认没有已登记节点。 */
   runners?: BrainRunnerNode[];
+  /**
+   * 观测全景：声明的席位 × 在场 × 此刻在做什么，外加存量候选目录。
+   *
+   * 缺省 = 源不可达（前端渲染源故障），而不是「一个席位都没有」——这块数据存在的
+   * 全部意义就是分清「看不见」与「看见了没有」，用空对象占位会把前者说成后者。
+   *
+   * 与 `runners` 并存而不合并：那一块是 Runner 自己的词汇（`runner_id` / `online`），
+   * 已有消费者按它的字段名读；这一块是更宽的问题，且对陈旧一律答 `unknown`。
+   */
+  activity?: BrainActivityPanorama;
   /** P5 metadata-only receipt index. Missing = source unavailable or private side not upgraded. */
   records?: BrainRecord[];
   /**
@@ -246,6 +256,78 @@ export interface BrainRunnerNode {
   last_error: string;
   last_seen: string | null;
   online: boolean;
+}
+
+/**
+ * 一个席位在图上的一行。
+ *
+ * `freshness` 有三态而没有布尔：`stale` 的意思是「说不准」，不是「离线」——
+ * 两者 justify 的动作不同，而只有前者是这里能诚实给出的。`known` 是消费者唯一
+ * 该分支的字段。
+ *
+ * 声明了却从没上报过的席位**也在这张表里**（`node_id: null`、`freshness:
+ * "unknown"`）：那正是最值得看见的一行，只列上报过的会恰好把它藏起来。
+ */
+export interface BrainActivitySeat {
+  node_id: string | null;
+  kind: "runner" | "interactive" | null;
+  engine: string | null;
+  title: string | null;
+  hand_ref: string | null;
+  machine_ref: string | null;
+  /** 交互席位此刻所在项目（来自 `.oc/project` 锚）；Runner 恒为 null。 */
+  project: string | null;
+  /** Runner 的**允许清单**，不是「正在做什么」。两者刻意不同名。 */
+  projects: string[];
+  capacity: number;
+  active: number;
+  health: "ok" | "degraded" | "blocked" | "unknown";
+  freshness: "fresh" | "stale" | "unknown";
+  known: boolean;
+  last_seen: string | null;
+  age_seconds: number | null;
+  last_error: string;
+  /** 上报了但 Infra 没声明过的席位。报出来而不是丢掉——该被注意到。 */
+  undeclared: boolean;
+  doing: BrainActivityJob[];
+}
+
+export interface BrainActivityJob {
+  card_ref: string | null;
+  project: string | null;
+  state: string | null;
+  role: string | null;
+}
+
+/** 已接入项目最近真的被动过的证据（声明层答不了这个问题）。 */
+export interface BrainActivityProjectPulse {
+  project: string;
+  sessions: number;
+  turns: number;
+  machines: string[];
+  last_at: string | null;
+}
+
+/** 有真实 agent 活动、但还不是 OC 项目的目录。一次差集，不是一张存起来的清单。 */
+export interface BrainActivityCandidate {
+  machine: string;
+  machine_ref: string | null;
+  repo_root: string;
+  sessions: number;
+  turns: number;
+  engines: string[];
+  first_at: string | null;
+  last_at: string | null;
+  /** 候选会话的首句人类输入（≤200 字）。已接入项目的行恒为空。 */
+  head_line: string;
+}
+
+export interface BrainActivityPanorama {
+  at: string | null;
+  seats: BrainActivitySeat[];
+  projects: BrainActivityProjectPulse[];
+  candidates: BrainActivityCandidate[];
+  unknown_seats: number;
 }
 
 export interface BrainWorkItemRecord {

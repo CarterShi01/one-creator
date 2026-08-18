@@ -671,6 +671,53 @@ test("第四镜头按能力列出撑着它的组件,后端故障时徽标带数"
 });
 
 /**
+ * 实测面 —— 声明面下面那一块。三条断言各守一种会骗人的画法。
+ *
+ * 最要紧的是第三条:**声明了却从没上报过的席位必须占一行**。只列上报过的席位,
+ * 会恰好把「装完就再没动静」的那台藏起来 —— 而那正是唯一需要人去看一眼的一行。
+ */
+test("实测面把在场画成三态,并且给没上报过的席位留一行", async ({ page }) => {
+  await page.goto("/?v=infra");
+  const table = page.locator(".oc-table").filter({ hasText: "在做什么" });
+  await expect(table).toBeVisible();
+
+  const runner = table.locator("tbody tr").filter({ hasText: "Codex on Core Host" });
+  await expect(runner).toContainText("自动");
+  await expect(runner, "在跑的卡要看得见,不能只显示一个『忙』").toContainText("one-creator");
+
+  const human = table.locator("tbody tr").filter({ hasText: "Claude Code on Local Windows" });
+  await expect(human).toContainText("人在开");
+  await expect(human, "交互席位报的是它此刻在哪个项目").toContainText("monge-ai");
+
+  const silent = table.locator("tbody tr").filter({ hasText: "Hermes Core Hand" });
+  await expect(silent, "声明了但没上报过的席位照样在表里").toBeVisible();
+  await expect(silent, "没上报过 ≠ 离线,措辞不许说成后者").toContainText("没上报过");
+  await expect(silent).not.toContainText("离线");
+});
+
+/**
+ * 存量入口默认折叠 —— 它按定义永远不空(人总在没接入的目录里干活),
+ * 而基建页的主问题是「我的系统还好吗」。展开当默认会把主问题挤下去。
+ *
+ * 展开后必须给得出下一步:一条能直接复制的接入命令,加一个「不是项目」。
+ * 只列不给出路的清单会变成第二个收件箱。
+ */
+test("存量入口默认折叠,展开后每条都给得出下一步", async ({ page }) => {
+  await page.goto("/?v=infra");
+  const band = page.getByRole("button", { name: "存量入口" });
+  await expect(band).toBeVisible();
+  await expect(band).toHaveAttribute("aria-expanded", "false");
+  await expect(band, "fixture 里有 1 个候选目录").toContainText("1");
+
+  await band.click();
+  await expect(band).toHaveAttribute("aria-expanded", "true");
+  const card = page.locator(".oc-surface").filter({ hasText: "crawler-rewrite" });
+  await expect(card).toContainText("oc join");
+  await expect(card, "首句人类输入是这条候选唯一可判断的线索").toContainText("把这个爬虫改成异步的");
+  await expect(card.getByRole("button", { name: "不是项目" })).toBeVisible();
+});
+
+/**
  * 异常带「波及面排序」—— severity 同档时,单靠红/黄分不出先修哪个。
  * `bridge-socat-browser` 挂了会让 `a-browser` 静默失能,这条数必须显式露出来,
  * 不能压进一句"故障"里让人自己猜严重程度。

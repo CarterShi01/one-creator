@@ -33,7 +33,8 @@ import {
   parseResourceObjectRef,
   type ResourceObjectRef,
 } from "../resource-object";
-import { LIVE_DEBUG, type PrincipalInfo } from "../api";
+import { LIVE_DEBUG, dismissCandidate, type PrincipalInfo } from "../api";
+import { useToast } from "../toast";
 import { linkMessagesToWorkItems } from "../message-links";
 import { executeUiAction } from "../actions/registry";
 
@@ -88,6 +89,7 @@ export function Shell({
    */
   const [boardCard, setBoardCard] = useState<{ board: string; cardId: string } | null>(null);
   const { status, snapshot, error, reload, offline } = useSnapshot();
+  const toast = useToast();
 
   // the time dimension: a few scalars from each snapshot are kept locally,
   // giving "getting better or worse" somewhere to be answered
@@ -385,6 +387,18 @@ export function Shell({
               onBackObject={() => setParams({ obj: null }, { replace: true })}
               sharedProjects={false}
               onCreateProject={() => setCreateKind("project")}
+              // 撤下一条建议后立刻重取:候选是一次差集,不是一张存起来的清单,
+              // 本地划掉一行会让界面和那个差集当场对不上。
+              onDismissCandidate={(candidate) => {
+                void dismissCandidate(candidate.machine, candidate.repo_root)
+                  .then(() => {
+                    toast({ message: "记下了 —— 以后不再问这个目录", tone: "ok",
+                            key: "activity-dismiss" });
+                    reload();
+                  })
+                  .catch(() => toast({ message: "没记下 —— 稍后再试", tone: "warn",
+                                       key: "activity-dismiss" }));
+              }}
               onTeamNote={(title) => setComposer({ target: "team", title })}
               // the project workspace's work-item tab lands on the same detail
               // view the tasks channel opens — one WorkItem surface, not two

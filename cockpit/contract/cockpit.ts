@@ -2,8 +2,8 @@ import type { RunProjection } from "./run.js";
 import type { RecordProjection } from "./receipt.js";
 import type { WorkItemProjection } from "./work-item.js";
 import type { BoardProjection, CardGraph, CronJobProjection } from "./board.js";
-import type { BrainRunnerNode, DeskProjection, IndexEntry, MemoryProjection,
-  ProjectIntentGraph, StorageHealthProjection } from "./snapshot.js";
+import type { BrainActivityPanorama, BrainRunnerNode, DeskProjection, IndexEntry,
+  MemoryProjection, ProjectIntentGraph, StorageHealthProjection } from "./snapshot.js";
 
 /**
  * Read-model 契约(脊柱)—— 逐字落自
@@ -21,6 +21,8 @@ import type { BrainRunnerNode, DeskProjection, IndexEntry, MemoryProjection,
  * 本文件 —— 让意图页不必绕过入口去直接 import 私域快照契约。
  */
 export type { DeskProjection, ProjectIntentEdge, ProjectIntentGraph, ProjectIntentNode } from "./snapshot.js";
+export type { BrainActivityCandidate, BrainActivityJob, BrainActivityPanorama,
+  BrainActivityProjectPulse, BrainActivitySeat } from "./snapshot.js";
 
 export interface CockpitSnapshot {
   generated_at: string; // ISO;新鲜度"什么时候"
@@ -80,6 +82,13 @@ export interface CockpitSnapshot {
   projects: ProjectGroup[];
   team: TeamSummary;
   infra: InfraGroup[];
+  /**
+   * 观测全景 —— infra 的实测孪生:声明的席位现在真的在跑吗、在做什么,
+   * 以及哪些目录有真实 agent 活动却还不是 OC 项目。
+   *
+   * `null` = 源不可达(渲染源故障),不是「没有席位」。
+   */
+  activity: BrainActivityPanorama | null;
   /** 基建**声明**层的结构性问题(与运行时的红分开:那个去重启,这个去改 YAML)。 */
   infraFindings: string[];
   intents: IntentStatus[];

@@ -29,12 +29,18 @@ scan:
       - ~/.claude/projects
     codex:
       - ~/.codex/sessions
-  # Directories whose sessions are never reported at all. These are OC's own
-  # scratch and worktree areas: reporting them would turn the system's internal
-  # machinery into candidate projects.
+  # Directories whose sessions are never kept. These are OC's own scratch,
+  # worktree and per-card execution areas: reporting them would turn the
+  # system's own machinery into candidate projects, and there are hundreds of
+  # them — on one real machine they were 90% of everything observed.
+  #
+  # Applied on the server side when a scan is stored, so this list has exactly
+  # one definition. A probe carrying its own copy would keep filtering by
+  # whatever was true the day it was installed.
   ignore_path_globs:
-    - "*/.oc-worktrees/*"
-    - "*/oc-workspaces/claude-exec-*"
+    - "*/.oc/workspaces/*"        # per-card Runner execution copies
+    - "*/.oc/*"                   # everything else under OC's machine-local state
+    - "*/.claude/worktrees/*"     # agent worktrees, used once and discarded
     - "/tmp/*"
     - "*/node_modules/*"
   # Rows older than this are dropped by the probe before sending, and swept from

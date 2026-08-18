@@ -2,6 +2,6 @@
   "component": "activity",
   "schema": "oc.component-release/1",
   "tar": "activity.tar.gz",
-  "tar_digest": "sha256:d2509e390ce8248a70973f41a099af6075088f8cdb9254e70bf252ca5704160f",
-  "version": "sha256:9cdda98abaae8294b6697d0c377fe1eb68384da371f571c6b422ce064942ea49"
+  "tar_digest": "sha256:06de8f5c0a4fa0f79169c29bd9dfa74e1a2b3b4819dfbeceee0dfb785f2eaf82",
+  "version": "sha256:7fab8dbc07affa8fb3aec2597544772298a8e27da583489234a7a0b851736667"
 }

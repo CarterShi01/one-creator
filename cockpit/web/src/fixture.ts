@@ -1274,6 +1274,49 @@ export const fixture = {
 
   // declaration-layer structural findings, kept separate from infra health
   // (runtime alerts). Taken from the graph-findings API's real output.
+  // 实测面样例:一个自动席位在跑卡、一个人正开着的会话、一个装完就没动静的席位。
+  // 第三行是这块 fixture 最要紧的一行 —— 它证明「声明了却没上报」照样占位。
+  activity: {
+    at: "2026-08-18T09:00:00Z",
+    seats: [
+      {
+        node_id: "core-host:codex", kind: "runner", engine: "codex",
+        title: "Codex on Core Host", hand_ref: "hand://codex-core",
+        machine_ref: "machine://core-host", project: null,
+        projects: ["one-creator"], capacity: 1, active: 1, health: "ok",
+        freshness: "fresh", known: true, last_seen: "2026-08-18T08:59:40Z",
+        age_seconds: 20, last_error: "", undeclared: false,
+        doing: [{ card_ref: "card://one-creator/wi_activity/c-12", project: "one-creator",
+                  state: "running", role: "dev" }],
+      },
+      {
+        node_id: "windows-dev:claude-code:a1b2", kind: "interactive", engine: "claude-code",
+        title: "Claude Code on Local Windows", hand_ref: "hand://cc-windows-dev",
+        machine_ref: "machine://windows-dev", project: "monge-ai",
+        projects: [], capacity: 0, active: 0, health: "ok",
+        freshness: "fresh", known: true, last_seen: "2026-08-18T08:58:10Z",
+        age_seconds: 110, last_error: "", undeclared: false, doing: [],
+      },
+      {
+        node_id: null, kind: null, engine: "hermes", title: "Hermes Core Hand",
+        hand_ref: "hand://hermes-core", machine_ref: "machine://core-host",
+        project: null, projects: [], capacity: 0, active: 0, health: "unknown",
+        freshness: "unknown", known: false, last_seen: null, age_seconds: null,
+        last_error: "", undeclared: false, doing: [],
+      },
+    ],
+    projects: [
+      { project: "one-creator", sessions: 12, turns: 480,
+        machines: ["core-host", "windows-dev"], last_at: "2026-08-18T08:40:00Z" },
+    ],
+    candidates: [
+      { machine: "windows-dev", machine_ref: "machine://windows-dev",
+        repo_root: "/home/founder/work/crawler-rewrite", sessions: 3, turns: 41,
+        engines: ["claude-code"], first_at: "2026-08-02T10:00:00Z",
+        last_at: "2026-08-17T21:30:00Z", head_line: "把这个爬虫改成异步的,现在太慢了" },
+    ],
+    unknown_seats: 1,
+  },
   infraFindings: [
     "declared_by 指向仓内不存在、且未被 gitignore 的路径:infra://notebook → notebook",
     "能力 dify-canary 是 transport:http 但落不到任何 infra 对象",

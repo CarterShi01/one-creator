@@ -122,6 +122,11 @@ export function project(snap: BrainSnapshot, pending: Intent[] = []): CockpitSna
     workitems: buildWorkItems(snap),
     runs: buildRuns(snap),
     runners: Array.isArray(snap.runners) ? snap.runners : null,
+    // The panorama passes through untouched. Unreachable stays null rather than
+    // becoming an empty panorama: "we cannot see the machines" and "no seat is
+    // doing anything" look identical once flattened, and only one of them should
+    // ever calm anyone down.
+    activity: snap.activity ?? null,
     records: buildRecords(snap),
     board_graphs: buildBoardGraphs(snap),
     boards_detail: buildBoards(snap),

@@ -27,7 +27,7 @@ from domain import (DomainDefinition, Manager, ValidatorSpec, append, compile,
                     write)
 
 from . import api
-from .model import MAX_PROJECTS, AgentNode, MachineActivity
+from .model import MAX_PROJECTS, MAX_SIGHTINGS, AgentNode, MachineActivity
 
 
 class AuthenticatedPrincipal:
@@ -187,9 +187,22 @@ class ActivityManager(
 
         Rows past the retention window are dropped here rather than at the probe
         alone, so a probe that has not been updated cannot keep old rows alive.
+        One session reported as several files is merged into one row first: that
+        is how the format actually behaves, not a defect to reject.
         """
         now = _now()
-        rows = api.prune(sightings or [], now=api.parse(now) or api.now_utc())
+        moment = api.parse(now) or api.now_utc()
+        policy = api.policy()
+        # Two server-side filters on ingest, both because the policy behind them
+        # is tuned here and must have exactly one definition:
+        #   · retention — a probe that has not been updated cannot keep old rows
+        #     alive by simply continuing to report them
+        #   · ignored paths — OC's own scratch and per-card execution copies were
+        #     90% of everything one real machine observed; storing them would
+        #     crowd real directories out of a bounded document
+        rows = [row for row in api.prune(api.merge_sightings(sightings), now=moment,
+                                         policy_document=policy)
+                if not api.ignored(row.get("repo_root"), policy)][:MAX_SIGHTINGS]
         given = {"sightings": rows}
         if machine_ref is not None:
             given["machine_ref"] = machine_ref

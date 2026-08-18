@@ -103,6 +103,12 @@ export const SNAPSHOT_SCOPE: Record<keyof CockpitSnapshot, ScopeDecision> = {
     rule: "per-user",
     why: "Runner Node 是 principal 的运行期执行容量与续租健康投影,不得跨用户显示。",
   },
+  activity: {
+    rule: "per-user",
+    why: "观测全景是运行期事实:某人的机器上此刻有哪些席位在动、在做什么,"
+      + "以及他自己机器上还没接入的目录(**含绝对路径与一句会话首行**)。"
+      + "它比 runners 更敏感 —— 那边只有槽位数,这边能画出一个人的工作现场。",
+  },
   board_graphs: { rule: "per-user", why: "Card 执行子图;板按活切(ADR 0087),归属随活走。" },
   boards_detail: { rule: "per-user", why: "同上 —— 六列看板是板的投影。" },
   cron: {

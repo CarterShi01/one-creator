@@ -158,6 +158,23 @@ export function issueHand(
   return call("/api/hands", { method: "POST", body: JSON.stringify({ label, engine }) });
 }
 
+/**
+ * 记下「这个目录不会变成项目」。
+ *
+ * 只撤下一条建议,不创建也不删除任何东西 —— 反向的那一步(接入)要建 Project,
+ * 走 project 自己要人确认的写口,不在这条路上。
+ */
+export function dismissCandidate(
+  machine: string,
+  repoRoot: string,
+  reason?: string,
+): Promise<{ ok: true }> {
+  return call("/api/activity/dismiss", {
+    method: "POST",
+    body: JSON.stringify({ machine, repo_root: repoRoot, reason: reason ?? "" }),
+  });
+}
+
 export function revokeHand(label: string): Promise<{ ok: true; note: string }> {
   return call(`/api/hands/${encodeURIComponent(label)}`, { method: "DELETE" });
 }

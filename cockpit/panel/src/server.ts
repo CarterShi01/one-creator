@@ -722,6 +722,29 @@ async function handle(req: IncomingMessage, res: ServerResponse): Promise<void> 
   // cockpit side makes no model calls at all, and no compatibility route is
   // kept, so nobody mistakes this as still reachable.
 
+  // ── 存量入口的处置 ─────────────────────────────────────────────────────
+  //
+  //   POST /api/activity/dismiss   记下「这个目录不会变成项目」
+  //
+  // 只有这一条写路由,而且它只做减法:撤下一条建议。反向的那一步(把候选变成
+  // Project)不在这里 —— 那要建对象、要人确认、area 必填,走 project 自己的写口。
+  // 观测面永不创建业务对象,这条边界在这里同样成立。
+  if (path === "/api/activity/dismiss" && req.method === "POST") {
+    const body = (await readBody(req)) as {
+      machine?: unknown; repo_root?: unknown; reason?: unknown;
+    };
+    const machine = String(body.machine ?? "").trim();
+    const repoRoot = String(body.repo_root ?? "").trim();
+    if (!machine || !repoRoot) return send(res, 400, { error: "machine_and_repo_root_required" });
+    const out = await callTool("activity_dismiss", {
+      machine,
+      entries: [{ repo_root: repoRoot, reason: String(body.reason ?? "").slice(0, 400) }],
+    }, tunnelAs(principal)) as Record<string, unknown>;
+    return out?.ok === true
+      ? send(res, 200, { ok: true })
+      : send(res, 502, { error: String(out?.error ?? "dismiss_failed") });
+  }
+
   // ── "My hands" ─────────────────────────────────────────────────────────
   //
   // The complete flow for onboarding a machine lives on these three routes,

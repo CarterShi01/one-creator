@@ -221,11 +221,17 @@ def candidates(machines, *, now=None, policy_document=None):
             entry["turns"] += int(row.get("turns") or 0)
             entry["engines"].add(str(row.get("engine") or "unknown"))
             last_at = str(row.get("last_at") or "")
+            line = str(row.get("head_line") or "")
+            # The most recent session's opening line, not the first ever: what
+            # someone is doing there now is what makes the decision. On a tie —
+            # or when the newest session has no line — an older line still beats
+            # showing nothing, since a candidate with only a path is one a person
+            # cannot decide on at all.
             if last_at > entry["last_at"]:
                 entry["last_at"] = last_at
-                # The most recent session's opening line, not the first ever:
-                # what someone is doing there now is what makes the decision.
-                entry["head_line"] = str(row.get("head_line") or "")
+                entry["head_line"] = line or entry["head_line"]
+            elif line and not entry["head_line"]:
+                entry["head_line"] = line
             first_at = str(row.get("first_at") or "")
             if not entry["first_at"] or (first_at and first_at < entry["first_at"]):
                 entry["first_at"] = first_at
@@ -376,6 +382,42 @@ def _panorama_row(row, seat, work_by_node, roles, undeclared=False):
     }
 
 
+def merge_sightings(rows):
+    """Collapse one session's several files into one row.
+
+    Claude Code splits a long or resumed session across files, and real data
+    confirms it: on one machine, 12 of 280 sessions appeared more than once. So a
+    repeated id is a fact about the format, not a probe bug — rejecting the scan
+    over it would make every real machine fail to report anything.
+
+    Reconciliation keeps the whole session's shape: turns and bytes add up, the
+    window spans from the earliest start to the latest activity, and the
+    descriptive fields come from the most recent file, which is the one that
+    reflects where the work ended up.
+    """
+    merged = {}
+    for row in rows or []:
+        key = (str(row.get("engine") or ""), str(row.get("session_id") or ""))
+        if not key[1]:
+            continue
+        current = merged.get(key)
+        if current is None:
+            merged[key] = dict(row)
+            continue
+        newer = str(row.get("last_at") or "") >= str(current.get("last_at") or "")
+        base = dict(row if newer else current)
+        base["turns"] = int(current.get("turns") or 0) + int(row.get("turns") or 0)
+        base["size_bytes"] = (int(current.get("size_bytes") or 0)
+                              + int(row.get("size_bytes") or 0))
+        first = [value for value in (current.get("first_at"), row.get("first_at")) if value]
+        base["first_at"] = min(first) if first else base.get("first_at")
+        last = [value for value in (current.get("last_at"), row.get("last_at")) if value]
+        base["last_at"] = max(last) if last else base.get("last_at")
+        merged[key] = base
+    return sorted(merged.values(), key=lambda item: str(item.get("last_at") or ""),
+                  reverse=True)
+
+
 def prune(sightings, *, now=None, policy_document=None):
     """Drop sightings past the retention window; the caller writes the result back."""
     now = now or now_utc()
@@ -392,5 +434,5 @@ def prune(sightings, *, now=None, policy_document=None):
 
 
 __all__ = ["ActivityDeclarationError", "FRESH", "STALE", "UNKNOWN", "candidates",
-           "freshness", "ignored", "iso", "now_utc", "panorama", "parse", "policy",
-           "presence", "project_activity", "prune", "schedulable"]
+           "freshness", "ignored", "iso", "merge_sightings", "now_utc", "panorama",
+           "parse", "policy", "presence", "project_activity", "prune", "schedulable"]
