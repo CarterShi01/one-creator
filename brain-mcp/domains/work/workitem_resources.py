@@ -137,7 +137,7 @@ class WorkItemBodyResources:
 
 
 def _manager():
-    from workitem.manager import WorkItemManager, configure_ports
+    from project.workitem.manager import WorkItemManager, configure_ports
     surface = WorkItemBodyResources()
     configure_ports(work_unit_resource=surface.work_unit,
                     artifact_resource=surface.artifact)

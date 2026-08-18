@@ -11,7 +11,7 @@ import yaml
 
 
 HERE = os.path.dirname(os.path.abspath(__file__))
-REPO = os.path.dirname(os.path.dirname(HERE))
+REPO = os.path.dirname(os.path.dirname(os.path.dirname(HERE)))
 if REPO not in sys.path:
     sys.path.insert(0, REPO)
 CORE = os.path.abspath(os.path.join(HERE, "..", "core"))
@@ -135,7 +135,7 @@ def _scaffold_context():
         shutil.rmtree(root, ignore_errors=True)
 
 
-from workitem.model import workitem_context_config
+from project.workitem.model import workitem_context_config
 
 
 MANIFEST = {
@@ -276,7 +276,7 @@ def _generated_blocks():
 
 def _closeout_contract():
     """Positive and negative owner-declaration cases for the acceptance gate."""
-    from workitem import api
+    from project.workitem import api
 
     current = api.closeout_contract_errors()
     out = [("owner closeout declaration is complete", current == [], current)]
@@ -285,7 +285,7 @@ def _closeout_contract():
         core = os.path.join(root, "workitem", "core")
         templates = os.path.join(root, "workitem", "templates", "single")
         shutil.copytree(CORE, core)
-        shutil.copytree(os.path.join(REPO, "workitem", "templates", "single"),
+        shutil.copytree(os.path.join(REPO, "project", "workitem", "templates", "single"),
                         templates)
         registry_path = os.path.join(core, "documents.yaml")
         with open(registry_path, encoding="utf-8") as stream:

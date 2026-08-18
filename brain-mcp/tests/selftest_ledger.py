@@ -149,7 +149,7 @@ class CitizenLedger:
 
     def __init__(self, service):
         _wire_citizen(service)
-        from workitem.manager import WorkItemManager                  # noqa: PLC0415
+        from project.workitem.manager import WorkItemManager                  # noqa: PLC0415
         self._manager = WorkItemManager()
 
     def append(self, ref, entries, expected, card_ref=None):
@@ -168,8 +168,8 @@ class CitizenLedger:
         """
         import uuid                                             # noqa: PLC0415
 
-        from workitem.manager import configure_ports            # noqa: PLC0415
-        from workitem.model import WorkItem                     # noqa: PLC0415
+        from project.workitem.manager import configure_ports            # noqa: PLC0415
+        from project.workitem.model import WorkItem                     # noqa: PLC0415
         configure_ports(bind_root=lambda ref: WorkItem.get(ref).to_dict())
         return self._manager.invoke(
             "workitem_create", request_id=str(uuid.uuid4()),
@@ -199,8 +199,8 @@ def _wire_citizen(service):
     """
     import workitem_citizen_store
 
-    from workitem.manager import configure_ports
-    from workitem.model import WorkItem
+    from project.workitem.manager import configure_ports
+    from project.workitem.model import WorkItem
 
     WorkItem.__store__.bind(workitem_citizen_store.WorkItemRows(store=service.store))
     configure_ports(
@@ -487,7 +487,7 @@ def main():
         # fields argument, and ledger isn't in it — allowing it would
         # mean one patch could overwrite the entire history, the same
         # criterion applied to the planner reference
-        from workitem.manager import WorkItemManager                  # noqa: PLC0415
+        from project.workitem.manager import WorkItemManager                  # noqa: PLC0415
         editable = dict(WorkItemManager.methods())["workitem_update"].__operation__.patch_fields
         check("ledger 不在 workitem_update 的可写字段里(改不了 = 表达不出来)",
               "ledger" not in editable, str(sorted(editable)))

@@ -10,11 +10,11 @@ import sys
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 WORKITEM_DIR = os.path.dirname(HERE)
-REPO_DIR = os.path.dirname(WORKITEM_DIR)
+REPO_DIR = os.path.dirname(os.path.dirname(WORKITEM_DIR))
 if REPO_DIR not in sys.path:
     sys.path.insert(0, REPO_DIR)
 
-from workitem import api  # noqa: E402
+from project.workitem import api  # noqa: E402
 
 
 CONTRACT_PATH = os.path.join(

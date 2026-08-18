@@ -162,8 +162,8 @@ def _wire_workitem_citizen(service=None, store=None):
     import object_repository
     import storage_port
 
-    from workitem.manager import configure_ports
-    from workitem.model import WorkItem
+    from project.workitem.manager import configure_ports
+    from project.workitem.model import WorkItem
 
     # Production has one WorkItem writer in the central Object DB. Isolated
     # tests may still inject a complete store explicitly.
@@ -324,7 +324,7 @@ def _retire_context(manifest):
     """
     import memory_space
 
-    from workitem.model import work_unit_ref
+    from project.workitem.model import work_unit_ref
 
     try:
         unit_ref = work_unit_ref((manifest or {}).get("context"))

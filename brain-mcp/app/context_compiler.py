@@ -35,8 +35,8 @@ def compile_workitem_session(card, board, *, principal, receiver="assistant",
                              budget=12, store=None):
     """Resolve a Card's WorkItem host and compile one bounded SessionEnvelope."""
     import workitem_boards
-    from workitem.context import WorkItemContext
-    from workitem.model import WorkItem, workitem_ref
+    from project.workitem.context import WorkItemContext
+    from project.workitem.model import WorkItem, workitem_ref
 
     manifest = workitem_boards.workitem_for_board(board, store=store)
     if manifest is None:

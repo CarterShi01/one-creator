@@ -21,7 +21,7 @@
 
 `configure_ports()` 比 project 那次大得多(那次只有一个出境裁剪器),
 但纪律一样:**端口不给默认实现**。没注入就响亮失败,不静默降级 ——
-静默降级正是 `workitem/api.py::SchemaValidatorMissing` 那段 docstring 记的教训。
+静默降级正是 `project/workitem/api.py::SchemaValidatorMissing` 那段 docstring 记的教训。
 
 ## 六条与写族 kind 的对应(A1a 纸上映射的落点)
 
@@ -46,14 +46,14 @@ import uuid
 
 from domain import (ConflictError, DomainDefinition, HumanConfirmation, InvariantError, Manager,
                     ValidatorSpec, amend, append, cas, read, transition, write)
-from workitem.context import WorkItemContext
-from workitem.model import (LEDGER_IDENTITY, WorkItem, artifact_index_ref_for_work_unit,
+from project.workitem.context import WorkItemContext
+from project.workitem.model import (LEDGER_IDENTITY, WorkItem, artifact_index_ref_for_work_unit,
                             board_ref_for_work_unit, work_unit_ref,
                             workitem_context_config, workitem_ref)
-from workitem.tool_policy import compile_policy
+from project.workitem.tool_policy import compile_policy
 
 # 写后校验(规则 8)。与既有 manifest 的 `validate_after` 逐字相同。
-_VALIDATORS = (ValidatorSpec("workitem", ("workitem/workitem-ops/validate_workitems.py",)),)
+_VALIDATORS = (ValidatorSpec("workitem", ("project/workitem/workitem-ops/validate_workitems.py",)),)
 
 # 领域声明只记录稳定 Store 身份，不泄漏当前 provider Home 或物理文件名。
 _WRITES = ("storage://oc.object-db#workitem",)
@@ -200,11 +200,11 @@ class WorkItemManager(
             summary="业务工作项、验收、关注点台账与执行图绑定的运行态资源域。",
             truth_kind="sqlite-store",
             truth_paths=("storage://oc.object-db#workitem",
-                         "workitem/core/workitem.schema.json",
-                         "workitem/core/artifact-index.schema.json",
-                         "workitem/core/labels.yaml",
-                         "workitem/core/documents.yaml",
-                         "workitem/core/work-doc.schema.json"),
+                         "project/workitem/core/workitem.schema.json",
+                         "project/workitem/core/artifact-index.schema.json",
+                         "project/workitem/core/labels.yaml",
+                         "project/workitem/core/documents.yaml",
+                         "project/workitem/core/work-doc.schema.json"),
             operator_id="workitem-manager")):
     """业务工作项 —— 一件活的范围、验收判据、关注点台账与执行图绑定。"""
 

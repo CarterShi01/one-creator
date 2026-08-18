@@ -18,7 +18,7 @@ MANAGERS = {
     "project": "project.manager:ProjectManager",
     "project-intent": "project.intent.manager:ProjectIntentManager",
     "team": "team.manager:TeamManager",
-    "workitem": "workitem.manager:WorkItemManager",
+    "workitem": "project.workitem.manager:WorkItemManager",
 }
 
 # Where a domain's files live, for the domains whose directory is not simply the
@@ -35,6 +35,11 @@ DOMAIN_PATHS: dict[str, str] = {
     # its own surface — living under `project/` says where it belongs, not
     # who owns it.
     "project-intent": "project/intent",
+    # A WorkItem is keyed `workitem://<project>/<id>`: it always belongs to
+    # one line of work. The directory says which line, not who owns the
+    # facts — WorkItem alone answers "is this done", and Project holds none
+    # of that.
+    "workitem": "project/workitem",
 }
 
 

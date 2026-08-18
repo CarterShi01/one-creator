@@ -158,7 +158,7 @@ def notebook_resources():
 
 def workitem_api():
     """Load the WorkItem business contract under a collision-free alias."""
-    return _public_api("oc_workitem_api", "workitem", "api.py")
+    return _public_api("oc_workitem_api", "project", "workitem", "api.py")
 
 
 def team_api():

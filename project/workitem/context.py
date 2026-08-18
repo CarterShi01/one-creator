@@ -2,7 +2,7 @@
 
 from domain import (ContextChannel, ContextConfig, ContextGuide, ContextInstructions,
                     ContextInventory, ContextSink, ContextSource, compile_context)
-from workitem.model import WorkItem, work_unit_ref
+from project.workitem.model import WorkItem, work_unit_ref
 
 
 class WorkItemContext:

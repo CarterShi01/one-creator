@@ -29,7 +29,7 @@ from project.context import ProjectContext  # noqa: E402
 from project.manager import ProjectManager, configure_ports as configure_project  # noqa: E402
 from project.model import Project  # noqa: E402
 from object_repository import ObjectRows  # noqa: E402
-from workitem.model import WorkItem, workitem_context_config  # noqa: E402
+from project.workitem.model import WorkItem, workitem_context_config  # noqa: E402
 
 
 CHECKS = []

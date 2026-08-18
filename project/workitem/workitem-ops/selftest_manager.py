@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """End-to-end smoke test of the WorkItem operation interface.
 
-    python3 workitem/workitem-ops/selftest_manager.py
+    python3 project/workitem/workitem-ops/selftest_manager.py
 
 Drives all six write paths of `WorkItemManager` from invoke down to store:
 idempotent create, CAS update, deduped ledger append, ack, accept (state and
@@ -21,15 +21,15 @@ import copy
 import os
 import sys
 
-REPO = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
+REPO = os.path.dirname(os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__)))))
 if REPO not in sys.path:
     sys.path.insert(0, REPO)
 
 from domain import ConflictError, InvariantError                      # noqa: E402
 from domain import ContextEnvironment                                # noqa: E402
 from domain.citizen import CitizenError                               # noqa: E402
-from workitem.manager import WorkItemManager, configure_ports         # noqa: E402
-from workitem.model import (WorkItem, artifact_index_ref_for_work_unit,
+from project.workitem.manager import WorkItemManager, configure_ports         # noqa: E402
+from project.workitem.model import (WorkItem, artifact_index_ref_for_work_unit,
                             board_ref_for_work_unit, work_unit_ref,
                             workitem_ref)                             # noqa: E402
 

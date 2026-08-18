@@ -17,14 +17,14 @@ APPLICATION_MUTATIONS = {
         "domain": "workitem", "kind": "append-audit", "publication": "hidden",
         "writes": ["storage://oc.object-db#workitem"],
         "approval": "writer-has-workitem-scope",
-        "validators": ["python3 workitem/workitem-ops/validate_workitems.py"],
+        "validators": ["python3 project/workitem/workitem-ops/validate_workitems.py"],
         "implemented_by": "brain-mcp/domains/work/workitem_api.py",
     },
     "workitem_abandon": {
         "domain": "workitem", "kind": "converge-plan", "publication": "public",
         "writes": ["storage://oc.object-db#workitem"],
         "approval": "explicit-human-confirmation",
-        "validators": ["python3 workitem/workitem-ops/validate_workitems.py"],
+        "validators": ["python3 project/workitem/workitem-ops/validate_workitems.py"],
         "implemented_by": "brain-mcp/domains/work/workitem_api.py",
     },
     "project_intent_link": {

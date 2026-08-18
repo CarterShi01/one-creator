@@ -16,14 +16,14 @@ import yaml
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 WORKITEM_DIR = os.path.dirname(HERE)
-REPO_DIR = os.path.dirname(WORKITEM_DIR)
+REPO_DIR = os.path.dirname(os.path.dirname(WORKITEM_DIR))
 GENERATOR = os.path.join(WORKITEM_DIR, "compile", "gen_contracts.py")
 CONTRACT = os.path.join(
     WORKITEM_DIR, ".gen", "contracts", "workitem-contract.v1.json")
 if REPO_DIR not in sys.path:
     sys.path.insert(0, REPO_DIR)
 
-from workitem import api  # noqa: E402
+from project.workitem import api  # noqa: E402
 
 
 def citizen_module(dotted):
@@ -69,7 +69,7 @@ def authorities():
 
 
 def fixture():
-    from workitem.model import workitem_context_config
+    from project.workitem.model import workitem_context_config
 
     return {
         "schema_version": 1,

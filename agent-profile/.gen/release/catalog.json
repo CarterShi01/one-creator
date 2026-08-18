@@ -3,7 +3,7 @@
     "max_reader": 1,
     "min_reader": 1
   },
-  "content_digest": "sha256:4fc26b0e359debba514fdef8f6e11627a102f4078630c80cbac8674f40320361",
+  "content_digest": "sha256:c5ac910cf776902c5b7d36b3ef9b25547086468607339bff675d7b950ed646a2",
   "contents": [
     {
       "digest": "sha256:86790832ff864c46f6bae545c1517621b032b5d224188c4b1c02fb734d177d42",
@@ -125,11 +125,11 @@
       "size": 7373
     },
     {
-      "digest": "sha256:e29728fd6f0de39cbcb98b11b61654238c6e4f5c90ae0b78c5cb443ad6a84147",
+      "digest": "sha256:3fa9d50f2871ce52ab9519512379c61a44efa7fa36c4f9084bf6f90cc7016ac2",
       "media_type": "text/markdown",
       "provenance": "legacy-system-skill",
       "ref": "content://agent-profile/skill/workitem-governance",
-      "size": 1291
+      "size": 1339
     },
     {
       "digest": "sha256:e25ea7b3e20c3afe85de74fde82662aa366a1e45439a419dd588f4584392d6aa",
@@ -419,11 +419,11 @@
       "size": 4942
     },
     {
-      "digest": "sha256:b8cbcb118e4a1dd36204a3010739701c8560cc34d8da4e2674d22989d39bd6e5",
+      "digest": "sha256:01effa5afd0b19efc005532030bf0a43ae531cf84c443dbb1f144646a402652d",
       "media_type": "text/markdown",
       "provenance": "team-business-skill",
       "ref": "content://team/skill/learn-from-spec-kit",
-      "size": 4380
+      "size": 4404
     },
     {
       "digest": "sha256:9c6987264e7c0e9f562a41a4414e6c2a317cf956aeaaad4e6897e757564ef4c3",
@@ -475,11 +475,11 @@
       "size": 4880
     },
     {
-      "digest": "sha256:24985a8a85a4243fcc67b922d2e8d856bbfe5c6c98895a2300df2950171d81fd",
+      "digest": "sha256:9618db9eeb83f73ca3af67855bc6d2d8487cdd14ae684df9c3d0094e5ebcdc9f",
       "media_type": "text/markdown",
       "provenance": "team-business-skill",
       "ref": "content://team/skill/write-plan",
-      "size": 2086
+      "size": 2094
     },
     {
       "digest": "sha256:c3800105dc26bca677f88eb021f0f6f80ac4a54f5a4183c84f6fe6a250e11834",
@@ -489,18 +489,18 @@
       "size": 4301
     },
     {
-      "digest": "sha256:b4d000117da62b0ca84208c58de725bf6f05f66164f5117b5801c40b1e0f82cd",
+      "digest": "sha256:81f0b4c73e5b05636c87365e1c650853428f4e8b6ea76c5490d98c0563c6dea9",
       "media_type": "text/markdown",
       "provenance": "team-business-skill",
       "ref": "content://team/skill/write-report",
-      "size": 1999
+      "size": 2007
     },
     {
-      "digest": "sha256:93c56407bb8467d267f9f8a8d72ca1774b36e8152baad0429aec07b81dc01cde",
+      "digest": "sha256:e1445df3ab86ef520eaa5885cec347ffaeb9ad69e823c7caa2f618178e16636f",
       "media_type": "text/markdown",
       "provenance": "team-business-skill",
       "ref": "content://team/skill/write-spec",
-      "size": 2455
+      "size": 2479
     },
     {
       "digest": "sha256:289cc7401e14ae7d8b9e9ad64eae830c2cfbb8e9a29beb536e6ce417483f4018",
@@ -511,7 +511,7 @@
     }
   ],
   "inputs": {
-    "domain_surface": "sha256:b45030eb7088240421f92f5e594d3daa854c1fbd377ccc583872d3ae2e2176d2"
+    "domain_surface": "sha256:4a7b5d8ef8e06177c60e32f665793422d22c8ccf96a8d31476b557cd51fb5fa7"
   },
   "profiles": [
     {
@@ -4460,5 +4460,5 @@
     }
   ],
   "schema": "oc.agent-profile-catalog/1",
-  "source_revision": "sha256:65b1f5f61867007855a8e9baaa9fdebf4b2a773aed936418e161fe8351d6e593"
+  "source_revision": "sha256:0d0f793705b4fc0051663d748efa047d797b3c9283cb8852a555758523e6ef40"
 }

@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Constructive disproof of the WorkItem data interface.
 
-    python3 workitem/workitem-ops/selftest_model.py
+    python3 project/workitem/workitem-ops/selftest_model.py
 
 For every schema constraint, construct a violation and assert `WorkItem.check()`
 catches it. Running existing data through proves only that current data is legal,
@@ -16,11 +16,11 @@ import json
 import os
 import sys
 
-REPO = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
+REPO = os.path.dirname(os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__)))))
 if REPO not in sys.path:
     sys.path.insert(0, REPO)
 
-from workitem.model import WorkItem, workitem_context_config          # noqa: E402
+from project.workitem.model import WorkItem, workitem_context_config          # noqa: E402
 
 OK = []
 REF = "workitem://oc/wi_000000000000000000000000000000aa"
@@ -162,7 +162,7 @@ def _norm(frag, defs):
 def schema_parity():
     print("── 反射出的 schema == workitem.schema.json(删它的前置)────────")
     from domain import schema as reflect                            # noqa: PLC0415
-    path = os.path.join(REPO, "workitem", "core", "workitem.schema.json")
+    path = os.path.join(REPO, "project", "workitem", "core", "workitem.schema.json")
     with open(path, encoding="utf-8") as stream:
         hand = json.load(stream)
     defs = hand["$defs"]

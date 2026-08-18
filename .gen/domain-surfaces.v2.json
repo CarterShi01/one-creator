@@ -3,7 +3,7 @@
     "max_reader": 2,
     "min_reader": 2
   },
-  "content_digest": "sha256:b45030eb7088240421f92f5e594d3daa854c1fbd377ccc583872d3ae2e2176d2",
+  "content_digest": "sha256:4a7b5d8ef8e06177c60e32f665793422d22c8ccf96a8d31476b557cd51fb5fa7",
   "domains": [
     {
       "objects": [
@@ -4475,7 +4475,7 @@
           "visibility": "scoped"
         }
       ],
-      "source_digest": "sha256:409d4dc0bfb5236cabe7ccd4fa7603bdebbd59ca0f5965bf17aa445ee8a55d14",
+      "source_digest": "sha256:3a86976c252256d5adcb4f19322b9e291e2f9f9da7bc6e17647c8e1d1df1b918",
       "summary": "Agent 身份、角色路由、能力绑定与 team-owned 内容件的声明域。",
       "title": "Team",
       "truth": {
@@ -5221,7 +5221,7 @@
           "effects": [
             "writes-domain-truth"
           ],
-          "implemented_by": "workitem/manager.py",
+          "implemented_by": "project/workitem/manager.py",
           "input_schema": {
             "properties": {
               "artifact_index_ref": {
@@ -5250,7 +5250,7 @@
           "source_name": "workitem_accept",
           "status": "implemented",
           "validators": [
-            "python3 workitem/workitem-ops/validate_workitems.py"
+            "python3 project/workitem/workitem-ops/validate_workitems.py"
           ],
           "writes": [
             "storage://oc.object-db#workitem"
@@ -5262,7 +5262,7 @@
           "effects": [
             "writes-domain-truth"
           ],
-          "implemented_by": "workitem/manager.py",
+          "implemented_by": "project/workitem/manager.py",
           "input_schema": {
             "properties": {
               "expected_revision": {
@@ -5290,7 +5290,7 @@
           "source_name": "bind_runtime",
           "status": "implemented",
           "validators": [
-            "python3 workitem/workitem-ops/validate_workitems.py"
+            "python3 project/workitem/workitem-ops/validate_workitems.py"
           ],
           "writes": [
             "storage://oc.object-db#workitem"
@@ -5302,7 +5302,7 @@
           "effects": [
             "writes-domain-truth"
           ],
-          "implemented_by": "workitem/manager.py",
+          "implemented_by": "project/workitem/manager.py",
           "input_schema": {
             "properties": {
               "expected_revision": {
@@ -5328,7 +5328,7 @@
           "source_name": "workitem_cancel",
           "status": "implemented",
           "validators": [
-            "python3 workitem/workitem-ops/validate_workitems.py"
+            "python3 project/workitem/workitem-ops/validate_workitems.py"
           ],
           "writes": [
             "storage://oc.object-db#workitem"
@@ -5340,7 +5340,7 @@
           "effects": [
             "writes-domain-truth"
           ],
-          "implemented_by": "workitem/manager.py",
+          "implemented_by": "project/workitem/manager.py",
           "input_schema": {
             "properties": {
               "ask": {
@@ -5683,7 +5683,7 @@
           "source_name": "workitem_create",
           "status": "implemented",
           "validators": [
-            "python3 workitem/workitem-ops/validate_workitems.py"
+            "python3 project/workitem/workitem-ops/validate_workitems.py"
           ],
           "writes": [
             "storage://oc.object-db#workitem"
@@ -5695,7 +5695,7 @@
           "effects": [
             "writes-domain-truth"
           ],
-          "implemented_by": "workitem/manager.py",
+          "implemented_by": "project/workitem/manager.py",
           "input_schema": {
             "properties": {
               "expected_revision": {
@@ -5724,7 +5724,7 @@
           "source_name": "ledger_ack",
           "status": "implemented",
           "validators": [
-            "python3 workitem/workitem-ops/validate_workitems.py"
+            "python3 project/workitem/workitem-ops/validate_workitems.py"
           ],
           "writes": [
             "storage://oc.object-db#workitem"
@@ -5736,7 +5736,7 @@
           "effects": [
             "writes-domain-truth"
           ],
-          "implemented_by": "workitem/manager.py",
+          "implemented_by": "project/workitem/manager.py",
           "input_schema": {
             "properties": {
               "card_ref": {
@@ -5768,7 +5768,7 @@
           "source_name": "ledger_append",
           "status": "implemented",
           "validators": [
-            "python3 workitem/workitem-ops/validate_workitems.py"
+            "python3 project/workitem/workitem-ops/validate_workitems.py"
           ],
           "writes": [
             "storage://oc.object-db#workitem"
@@ -5780,7 +5780,7 @@
           "effects": [
             "writes-domain-truth"
           ],
-          "implemented_by": "workitem/manager.py",
+          "implemented_by": "project/workitem/manager.py",
           "input_schema": {
             "properties": {
               "workitem_ref": {
@@ -5805,7 +5805,7 @@
           "source_name": "record_planner",
           "status": "implemented",
           "validators": [
-            "python3 workitem/workitem-ops/validate_workitems.py"
+            "python3 project/workitem/workitem-ops/validate_workitems.py"
           ],
           "writes": [
             "storage://oc.object-db#workitem"
@@ -5817,7 +5817,7 @@
           "effects": [
             "writes-domain-truth"
           ],
-          "implemented_by": "workitem/manager.py",
+          "implemented_by": "project/workitem/manager.py",
           "input_schema": {
             "properties": {
               "ask": {
@@ -6164,7 +6164,7 @@
           "source_name": "workitem_update",
           "status": "implemented",
           "validators": [
-            "python3 workitem/workitem-ops/validate_workitems.py"
+            "python3 project/workitem/workitem-ops/validate_workitems.py"
           ],
           "writes": [
             "storage://oc.object-db#workitem"
@@ -6230,7 +6230,7 @@
           "visibility": "scoped"
         }
       ],
-      "source_digest": "sha256:7762a9ae53d7bfd22e86bef2b42ecf4cabe056197390a24dda7c80dcbb5f7850",
+      "source_digest": "sha256:0e171e8609cf1ec33ea26d6a1b5161648c6a9d7e31c988e59b713093383fd1df",
       "summary": "业务工作项、验收、关注点台账与执行图绑定的运行态资源域。",
       "title": "WorkItem",
       "truth": {
@@ -6238,15 +6238,15 @@
         "owner": "workitem",
         "paths": [
           "storage://oc.object-db#workitem",
-          "workitem/core/workitem.schema.json",
-          "workitem/core/artifact-index.schema.json",
-          "workitem/core/labels.yaml",
-          "workitem/core/documents.yaml",
-          "workitem/core/work-doc.schema.json"
+          "project/workitem/core/workitem.schema.json",
+          "project/workitem/core/artifact-index.schema.json",
+          "project/workitem/core/labels.yaml",
+          "project/workitem/core/documents.yaml",
+          "project/workitem/core/work-doc.schema.json"
         ]
       }
     }
   ],
   "schema": "oc.domain-surface-catalog/2",
-  "source_revision": "sha256:f5f1285873d91c999dc3f5ab61bad3557623e864291f4d27b8eb3f21671b6941"
+  "source_revision": "sha256:c9c65235cdc42b7b01e6c444885762ab77761cd89e1d26f21ba60a05deca0b39"
 }

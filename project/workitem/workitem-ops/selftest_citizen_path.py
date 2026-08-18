@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Regression gate: nothing may write `WorkItemStore` directly, bypassing the citizen.
 
-    python3 workitem/workitem-ops/selftest_citizen_path.py
+    python3 project/workitem/workitem-ops/selftest_citizen_path.py
 
 Every write goes through the citizen, so `EXPECTED` is empty and must stay
 empty. This is asserted rather than written down because a conclusion in a doc
@@ -14,7 +14,7 @@ import ast
 import os
 import sys
 
-REPO = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
+REPO = os.path.dirname(os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__)))))
 WORK = os.path.join(REPO, "brain-mcp", "domains", "work")
 
 # Methods that still write `WorkItemStore` directly, and why each is allowed.
@@ -74,13 +74,13 @@ def main():
 
     # `workitem.schema.json` stays even though no direct-write path needs it any
     # more, for two other reasons: it is the source of
-    # `workitem/api.py::validation_errors()`, this domain's public validation
+    # `project/workitem/api.py::validation_errors()`, this domain's public validation
     # surface used by readers too; and it carries the written reasoning behind ten
     # constraints, which the class fields do not have and generating a schema from
     # the class would erase. Class-vs-schema drift is pinned field by field in
     # `selftest_model.py` instead.
     remaining = {k for k in actual if k[0] != "workitem_citizen_store.py"}
-    schema = os.path.join(REPO, "workitem", "core", "workitem.schema.json")
+    schema = os.path.join(REPO, "project", "workitem", "core", "workitem.schema.json")
     chk("★ 非公民写路径恒为零(ADR 0103 G8 已收尾;新增直写在这里当场红)",
         not remaining, sorted(remaining))
     chk("`workitem.schema.json` 留着 —— 它是公共校验面的来源 + 成文推理的载体"

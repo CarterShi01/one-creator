@@ -55,7 +55,7 @@ LEDGER_REF = r"^(new|(?:success|constraint|premise|not_this):[0-9]{1,3})$"
 ARTIFACT_INDEX_REF = (r"^work://%s/%s/artifact-index\.yaml$" %
                       (PROJECT_SLUG_EXPR, WORK_UNIT_EXPR))
 
-# ── The label dimensions, reconciled against workitem/core/labels.yaml ──────
+# ── The label dimensions, reconciled against project/workitem/core/labels.yaml ──────
 KINDS = ("requirement", "feature", "bugfix", "research", "experiment", "decision",
          "operation", "maintenance", "migration", "incident", "security", "compliance",
          "documentation", "refactor", "performance", "quality", "support", "content",

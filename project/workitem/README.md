@@ -32,7 +32,7 @@ Instance locations are deliberately outside this declaration module:
 Validation:
 
 ```bash
-python workitem/workitem-ops/validate_workitems.py --selftest
-python workitem/compile/gen_contracts.py --check
-python workitem/workitem-ops/create_context.py --check
+python project/workitem/workitem-ops/validate_workitems.py --selftest
+python project/workitem/compile/gen_contracts.py --check
+python project/workitem/workitem-ops/create_context.py --check
 ```

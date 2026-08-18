@@ -15,7 +15,7 @@ import workitems as source  # noqa: E402
 
 
 def manifest(workitem_id="wi_projection", status="active", binding="bound"):
-    from workitem.model import workitem_context_config
+    from project.workitem.model import workitem_context_config
     unit = "%s-work" % workitem_id
     board_ref = "kanban://one-creator/%s" % unit
     return {

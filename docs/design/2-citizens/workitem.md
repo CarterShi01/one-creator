@@ -28,22 +28,26 @@ last_reconciled: "2026-08-17"
 
 ## 事实模型
 
-对象定义在 `workitem/model.py`，23 个字段。核心的几组：
+它住 `project/workitem/`：主键就是 `workitem://<project>/<id>`，**没有哪个 WorkItem 在项目之外**。
+目录说的是它归属哪条线，不是谁拥有它——[Project](../glossary.md#project)（见 [`project.md`](project.md)）没有完成态，
+「做完了没有」的答案只在这里，租约、卡片图与 Runner 也全挂在这里。
+
+对象定义在 `project/workitem/model.py`，23 个字段。核心的几组：
 
 - **要什么**：`objective` · `ask`（含 `success_criteria` 与 `not_this`）。
-  类上有一条不变量强制 `not_this` 不许复述 `success_criteria`（`workitem/model.py:293`）——
+  类上有一条不变量强制 `not_this` 不许复述 `success_criteria`（`project/workitem/model.py:293`）——
   把"不要什么"写成"要什么"的同义反复，等于没有排除项。
 - **归属**：`project_ref` · `goal_refs`。
 - **状态**：`status`，只有三个值 `active` / `accepted` / `canceled`，且只能经状态迁移操作
-  改（`workitem/model.py:193`）。没有 in-progress——**开了就是在做，没有第四种情况**。
+  改（`project/workitem/model.py:193`）。没有 in-progress——**开了就是在做，没有第四种情况**。
 - **执行绑定**：`binding_state`（`pending` / `bound` / `failed`）· `board_ref` · `root_card_ref`
-  （`workitem/model.py:187`）。类上有一条三方一致性不变量（`workitem/model.py:356`）：
+  （`project/workitem/model.py:187`）。类上有一条三方一致性不变量（`project/workitem/model.py:356`）：
   绑定状态、卡片根引用与错误信息三者不许互相矛盾。
 - **台账**：`ledger`，只增不改。
 
 ## 能做什么
 
-八个操作，定义在 `workitem/manager.py`：
+八个操作，定义在 `project/workitem/manager.py`：
 
 | 操作 | 形式 | [approval](../glossary.md#approval) |
 |---|---|---|
@@ -56,19 +60,19 @@ last_reconciled: "2026-08-17"
 | `record-planner` | `@write`，内部字段 | WorkItem 作用域 |
 | `bind-runtime` | `@write`，内部字段 | WorkItem 作用域 |
 
-**注意 `create` 的形式是 `mode="create"` 而不是 upsert**（`workitem/manager.py:267`）：
+**注意 `create` 的形式是 `mode="create"` 而不是 upsert**（`project/workitem/manager.py:267`）：
 建 WorkItem 只能建、不能顺手改一个已存在的。台账只能经 `@append` 长——
 显式把 `changes` 塞进 `update` 会被拒，这是有意的。
 
 ## 读面
 
 五个稳定地址：`workitem://{project}/{workitem}` · `workitem://{project}/{workitem}/context` ·
-`board://{project}/mine`（我的看板，`workitem/manager.py:231`）·
+`board://{project}/mine`（我的看板，`project/workitem/manager.py:231`）·
 `work://{project}/{path}`（Work Unit 里的文件）· `artifact://{workitem}/{artifact}`。
 
 ## 这一期的文档
 
-一个 Work Unit 里该有哪些文档，由 `workitem/core/documents.yaml` 声明，不是约定俗成：
+一个 Work Unit 里该有哪些文档，由 `project/workitem/core/documents.yaml` 声明，不是约定俗成：
 Work Unit 的 `context/` 下 `spec.md`、`plan.md` 与 `acceptance.md` 必备，
 `reports/` 下按需产出报告（kind 限于 `qa` / `review` / `handoff`）。收尾时这些内容往哪沉淀，也在同一份声明里
 （`harvest_destinations`）。

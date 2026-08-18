@@ -12,7 +12,7 @@ import re
 
 import yaml
 
-from workitem.model import (artifact_index_ref_for_work_unit, board_ref_for_work_unit,
+from project.workitem.model import (artifact_index_ref_for_work_unit, board_ref_for_work_unit,
                             work_unit_ref)
 
 

@@ -7,7 +7,7 @@ workitem_ref: ""
 report_kind: acceptance
 summary: ""
 # harvest: []           # done/integrated 必填。每条 '<去向>: <内容>';
-#                        去向闭集由 workitem/core/documents.yaml 持有。
+#                        去向闭集由 project/workitem/core/documents.yaml 持有。
 #                        这是关单汇总的载体,不是门 —— 不拦 accept(ADR 0085 ④)
 ---
 <!-- 用法:cp 为 docs/work/<workitem-id>-<slug>/context/acceptance.md。root Card done 后，对照 WorkItem 成功判据和 Artifact Index 写最终证据；WorkItem 的 accepted 状态仍由 workitem_accept 原子提交。 -->

@@ -13,7 +13,7 @@ import workflow as W  # noqa: E402
 import idea_top3_to_workitem as IDEA  # noqa: E402
 import workflow_trigger as TRIGGER  # noqa: E402
 from workitem_errors import WorkItemConflict  # noqa: E402
-from workitem.model import workitem_context_config  # noqa: E402
+from project.workitem.model import workitem_context_config  # noqa: E402
 
 
 class FakeWorkItems:
