@@ -17,6 +17,7 @@ from domain import (
     server_managed,
     transition_only,
 )
+from project.components import components_field
 
 _SLUG = r"^[a-z0-9](?:[a-z0-9._-]{0,30}[a-z0-9])?$"
 
@@ -76,10 +77,30 @@ class Project(Citizen,
                                            desk_policy="explicit-refs",
                                            notebook_policy="explicit-refs",
                                            inheritance=("goals",)))
+    # Which Project-dimension capabilities this project carries. Separate from
+    # `context` on purpose: this says what the project *has*, context says what
+    # of it travels into a given pack. See `project/components.py`.
+    #
+    # `| None` so that absence stays legal and means "never narrowed" — the
+    # declaration files, and any row written before this field existed, are
+    # complete projects, not broken ones, and reading either gives back the
+    # default. An explicit `null` is different and is bad data, the same way an
+    # explicit `goals: []` is: it is neither a declaration nor the absence of
+    # one, and the invariant below rejects it.
+    components: dict | None = components_field()
     owner_ref: str = server_managed("principal://founder", pattern=r"^principal://[a-z][a-z0-9-]*$")
     revision: int = server_managed(1, minimum=1)
     created_at: str = server_managed()
     updated_at: str = server_managed()
+
+    @invariant
+    def components_are_valid(self):
+        """Reject declarations that pass shape checks but violate the contract."""
+        from project.components import ComponentsConfig, ComponentsContractError
+        try:
+            ComponentsConfig.from_mapping(self.components)
+        except ComponentsContractError as error:
+            assert False, str(error)
 
     @invariant
     def context_is_valid(self):

@@ -5,8 +5,8 @@ status: current
 domains: [project]
 canon_ref: citizens
 owns: [project]
-summary: "Project 是一条持续工作线，给 WorkItem 提供归属并划定成员边界；归属单值必填、exposure 只能单向放开，都是为了不让配额和可见性被一次顺手的写坏掉。"
-last_reconciled: "2026-08-17"
+summary: "Project 是一条持续工作线，给 WorkItem 提供归属并划定成员边界，并声明这条线带哪些项目维度的能力；归属单值必填、exposure 只能单向放开、组件名是闭集，都是为了不让配额、可见性与能力被一次顺手的写坏掉。"
+last_reconciled: "2026-08-18"
 ---
 
 # Project
@@ -26,6 +26,35 @@ last_reconciled: "2026-08-17"
   允许一个项目分属两个领域，错配度就会在两边各摊一半，谁都不顶格，于是永远不报警。
 - `goals`：服务哪些[目标](goal.md)，多对多可选，可跨领域。
 - `exposure`：这条线的正文出不出私域。
+- `components`：这条线带哪些项目维度的能力，见下。
+
+## 一个项目带哪些能力，是它自己的声明
+
+按项目寻址的能力有四样：[WorkItem](../glossary.md#workitem)、[Project Intent](../glossary.md#project-intent)、
+项目 [Memory](../glossary.md#memory)、项目文档。**每样都由自己的公民拥有，Project 不持有其中任何一份事实**——
+它只持有一句话：**这条线到底带不带这样能力**（`project/components.py:44` 的闭集，
+`project/model.py:90` 的字段）。关掉一样，它此后不出现在这个项目的任何一次编译里。
+
+四个名字是闭集，写错一个是错误而不是"顺便关掉了"——一个拼错的组件名如果读成 `False`，
+它守着的那个源就会静悄悄消失（`project/components.py:74`）。默认全开：没说过话的项目
+不算放弃过任何东西，这套设计给的深度在于**它能往窄里收到多细**，不在于用起来之前得先开多少东西。
+
+**每个组件是一个对象，不是一个布尔。** 今天里面只有 `enabled`，写成布尔更短——但那个形状长不大。
+组件级配置（一个项目的记忆要不要跟着进 Git、是不是中心托管）是真问题，只是系统里还**没有任何一处读它**；
+没人读的开关是一个等着和真相打架的第二真相源。对象形状是为了将来读它的人出现时，
+加一个键不用迁移每一份声明。
+
+### 与 Context 是两个字段，不是一个
+
+`components` 说这个项目**有什么**，`context`（`domain/context.py:210`）说这一次为这个接收者、
+在这个预算下**带走什么**。前者在两次编译之间恒为真，后者每次现编，而且宿主不一定是 Project。
+
+两者**单向复合**：没带的组件对任何接收者都无可奉献，所以它在读 context 配置之前就被排除掉了；
+带了的只是有资格（`project/context.py:55`）。把后者折进前者，`ContextConfig` 的闭集就得
+每多一样能力长一个成员，一个公共抽象会变成 Project 存自己设置的地方。
+
+Memory 是唯一两边都有话说的一样，也就是混淆这两者时最先出事的地方：组件关了，
+`memory_scopes` 还写着 `project` 也不会带上。红绿例见 `project/project-ops/selftest_components.py:113`。
 
 ## 容易被顺手改坏的字段不给写口
 
@@ -36,7 +65,7 @@ last_reconciled: "2026-08-17"
 
 ## 退出轴与读面
 
-三个状态迁移：`archive`（`project/manager.py:202`）· `pause`（`:223`）· `resume`（`:236`），
+三个状态迁移：`archive`（`project/manager.py:202`）· `pause`（`:223`）· `resume`（`:241`），
 全部要求 `expected_revision`——并发下不会有人覆盖掉别人刚做的决定。
 
 五个读面：`project://index` · `project://{project}` · `project://{project}/context` ·

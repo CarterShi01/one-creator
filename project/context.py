@@ -5,6 +5,7 @@ Document bodies remain in Git and are listed rather than copied into the pack.
 
 from domain import (ContextConfig, ContextGuide, ContextInstructions, ContextInventory,
                     ContextSink, ContextSource, compile_context)
+from project.components import ComponentsConfig
 from project.model import Project
 
 
@@ -35,25 +36,40 @@ class ProjectContext:
         return ContextGuide("Project context", "Start from the Project model, then follow only task-relevant intent, documents, memory, goals, and work.")
 
     def inventory(self, subject, environment):
+        """Compile one project's readable sources.
+
+        Two gates, asked in this order and never merged: a component the project
+        does not carry has nothing to offer any receiver, so it is absent before
+        the context configuration is consulted at all; what a carried component
+        then contributes is the configuration's call. Goals are not gated — they
+        are the project's own `goals` field, not a Project-dimension capability
+        that a project may decline to have.
+        """
         config = ContextConfig.from_mapping(subject.context, host_kind="project")
+        components = ComponentsConfig.from_mapping(subject.components)
         slug = subject.key
         sources = [
             ContextSource("project", "project", Project.ref_of(subject.key), "Project facts",
                           "Read before project-scoped work", required=True),
-            ContextSource("intent", "project-intent", "project-intent://%s/index" % slug,
-                          "Project Intent", "Read when interpreting scope"),
-            ContextSource("documents", "project-documents", "repo://%s/docs" % slug,
-                          "Project documents", "Read the relevant document type on demand"),
         ]
-        if "project" in config.environment.memory_scopes:
+        if components.has("intent"):
+            sources.append(ContextSource("intent", "project-intent",
+                                         "project-intent://%s/index" % slug,
+                                         "Project Intent", "Read when interpreting scope"))
+        if components.has("document"):
+            sources.append(ContextSource("documents", "project-documents",
+                                         "repo://%s/docs" % slug, "Project documents",
+                                         "Read the relevant document type on demand"))
+        if components.has("memory") and "project" in config.environment.memory_scopes:
             sources.append(ContextSource("memory", "memory", "memory://%s/index" % slug,
                                          "Project memory", "Read durable learning only when needed"))
         for goal in subject.goals or []:
             sources.append(ContextSource("goal-%s" % goal, "goal", "goal://%s" % goal,
                                          "Related Goal", "Read when checking strategic alignment"))
-        sources.append(ContextSource("workitems", "workitems",
-                                     "workitem://%s/index" % slug, "Active WorkItems",
-                                     "Read when checking execution"))
+        if components.has("workitem"):
+            sources.append(ContextSource("workitems", "workitems",
+                                         "workitem://%s/index" % slug, "Active WorkItems",
+                                         "Read when checking execution"))
         sources.extend(_explicit_sources(config))
         return ContextInventory(tuple(sources), self.default_sinks, self.default_channels)
 

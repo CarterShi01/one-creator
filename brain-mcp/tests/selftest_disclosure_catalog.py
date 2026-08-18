@@ -32,7 +32,8 @@ def main():
           set(disclosure_catalog.mutation_tools(
               domains={"team", "project", "goal"}, command_exposure="l3"))
           == {"team_upsert", "project_upsert", "goal_upsert", "area_upsert",
-              "focus_update", "project_context_update", "goal_context_update"})
+              "focus_update", "project_components_update",
+              "project_context_update", "goal_context_update"})
     check("WorkItem mutation façade includes hidden Brain application operations",
           set(disclosure_catalog.mutation_tools(domains={"workitem"}))
           == {"workitem_create", "workitem_update", "workitem_accept",

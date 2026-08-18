@@ -3,7 +3,7 @@
     "max_reader": 1,
     "min_reader": 1
   },
-  "content_digest": "sha256:859e4a14fc469bc88d07e6904b5b786b5fd9e11f8537d65b3947e0303207dad2",
+  "content_digest": "sha256:9264cde8a10fa596ef6f91debe420550bb2b5164c25344f0db7aff17a6516d37",
   "contents": [
     {
       "digest": "sha256:86790832ff864c46f6bae545c1517621b032b5d224188c4b1c02fb734d177d42",
@@ -511,7 +511,7 @@
     }
   ],
   "inputs": {
-    "domain_surface": "sha256:5c895b7ba82f4f327bfd563bc77e37a951c4a5d1e8f8f8268b48c2fd91d4eef2"
+    "domain_surface": "sha256:85b706d9259c6a2c6be4b5d80c62a1d27f546588c46ca441a5921b50abb68291"
   },
   "profiles": [
     {
@@ -3397,6 +3397,10 @@
           },
           {
             "mode": "required",
+            "ref": "domain://project/operation/components-update"
+          },
+          {
+            "mode": "required",
             "ref": "domain://project/operation/context-update"
           }
         ],
@@ -4456,5 +4460,5 @@
     }
   ],
   "schema": "oc.agent-profile-catalog/1",
-  "source_revision": "sha256:e18471dbbaf27972df6d02b364ff5f49e77a643379e3053adc4e9c8630968c6a"
+  "source_revision": "sha256:73af0c20efaecd3ed195b5b1b85f491c3c186b9e9e986c1dad7e333132fe75f7"
 }

@@ -290,16 +290,16 @@
     }
   ],
   "catalog": {
-    "digest": "sha256:35253fea70998560c4189238a7f1542dd7035c9e4d8fcc87cf3277ad9888482f",
+    "digest": "sha256:14c843ff0458ee47e87e965a0e4978089ecfad6d3a8595939282494d92667d7e",
     "path": "catalog.json"
   },
   "compatibility": {
     "max_reader": 1,
     "min_reader": 1
   },
-  "content_digest": "sha256:468565992c4d0d90543142ab2f571b3208e9de3e3fd7034d43e57a9e4e3b1060",
+  "content_digest": "sha256:02153dd41e42c7d6e893c8e76d929d5820ff89734777a34ea123a0097adccd59",
   "kind": "agent-profile",
   "schema": "oc.release/1",
-  "source_revision": "sha256:e18471dbbaf27972df6d02b364ff5f49e77a643379e3053adc4e9c8630968c6a",
-  "version": "sha256:859e4a14fc469bc88d07e6904b5b786b5fd9e11f8537d65b3947e0303207dad2"
+  "source_revision": "sha256:73af0c20efaecd3ed195b5b1b85f491c3c186b9e9e986c1dad7e333132fe75f7",
+  "version": "sha256:9264cde8a10fa596ef6f91debe420550bb2b5164c25344f0db7aff17a6516d37"
 }

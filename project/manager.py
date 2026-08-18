@@ -250,6 +250,27 @@ class ProjectManager(
         return Project.transition(slug, expected=expected_revision,
                                   bump=_server(old, expected_revision))
 
+    @write(target=Project, fields=("components",), precondition=cas(),
+            approval=HumanConfirmation, revalidate=_WRITE_VALIDATORS,
+            writes=("storage://oc.object-db#project",))
+    def project_components_update(self, slug: str, components: dict,
+                                  expected_revision: int):
+        """Set which Project-dimension capabilities this project carries.
+
+        The whole declaration is replaced, not merged: a component list is a
+        closed set, and a merge would make "I did not mention `document`" and
+        "I turned `document` off" the same request. `HumanConfirmation` for the
+        same reason `project_upsert` needs it — turning a component off changes
+        what every later compilation of this project can even see.
+        """
+        existing = next((row for row in _rows() if row.get("slug") == slug), None)
+        if existing is None:
+            raise KeyError("project://%s" % slug)
+        result = Project.upsert(slug, {"components": components},
+                                expected=expected_revision,
+                                server=_server(existing, expected_revision))
+        return {"ok": True, "slug": slug, "revision": result["entry"]["revision"]}
+
     @write(target=Project, fields=("context",), precondition=cas(),
             approval=HumanConfirmation, revalidate=_WRITE_VALIDATORS,
             writes=("storage://oc.object-db#project",))

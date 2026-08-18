@@ -3,7 +3,7 @@
     "max_reader": 2,
     "min_reader": 2
   },
-  "content_digest": "sha256:5c895b7ba82f4f327bfd563bc77e37a951c4a5d1e8f8f8268b48c2fd91d4eef2",
+  "content_digest": "sha256:85b706d9259c6a2c6be4b5d80c62a1d27f546588c46ca441a5921b50abb68291",
   "domains": [
     {
       "objects": [
@@ -2295,6 +2295,72 @@
                 "minLength": 1,
                 "type": "string"
               },
+              "components": {
+                "additionalProperties": false,
+                "properties": {
+                  "document": {
+                    "additionalProperties": false,
+                    "properties": {
+                      "enabled": {
+                        "type": "boolean"
+                      }
+                    },
+                    "required": [
+                      "enabled"
+                    ],
+                    "type": "object"
+                  },
+                  "intent": {
+                    "additionalProperties": false,
+                    "properties": {
+                      "enabled": {
+                        "type": "boolean"
+                      }
+                    },
+                    "required": [
+                      "enabled"
+                    ],
+                    "type": "object"
+                  },
+                  "memory": {
+                    "additionalProperties": false,
+                    "properties": {
+                      "enabled": {
+                        "type": "boolean"
+                      }
+                    },
+                    "required": [
+                      "enabled"
+                    ],
+                    "type": "object"
+                  },
+                  "version": {
+                    "maximum": 1,
+                    "minimum": 1,
+                    "type": "integer"
+                  },
+                  "workitem": {
+                    "additionalProperties": false,
+                    "properties": {
+                      "enabled": {
+                        "type": "boolean"
+                      }
+                    },
+                    "required": [
+                      "enabled"
+                    ],
+                    "type": "object"
+                  }
+                },
+                "required": [
+                  "version",
+                  "workitem",
+                  "intent",
+                  "memory",
+                  "document"
+                ],
+                "type": "object"
+              },
               "context": {
                 "additionalProperties": false,
                 "properties": {
@@ -2611,7 +2677,7 @@
             ],
             "type": "object"
           },
-          "schema_digest": "sha256:0350f8bc7baa2092227bdf7a97088d77360bb290a1e85c861963a2aada61dae7",
+          "schema_digest": "sha256:051145e4a5da2063969406bd145a2425e7342f609c809ee09ee538bc43860373",
           "status": "implemented"
         }
       ],
@@ -2647,6 +2713,114 @@
           "risk": "controlled-write",
           "schema_status": "typed",
           "source_name": "project_archive",
+          "status": "implemented",
+          "validators": [
+            "python3 project/project-ops/validate_project_objects.py"
+          ],
+          "writes": [
+            "storage://oc.object-db#project"
+          ]
+        },
+        {
+          "approval": "explicit-human-confirmation",
+          "contract_kind": "cas-update",
+          "effects": [
+            "writes-domain-truth"
+          ],
+          "implemented_by": "project/manager.py",
+          "input_schema": {
+            "properties": {
+              "components": {
+                "additionalProperties": false,
+                "properties": {
+                  "document": {
+                    "additionalProperties": false,
+                    "properties": {
+                      "enabled": {
+                        "type": "boolean"
+                      }
+                    },
+                    "required": [
+                      "enabled"
+                    ],
+                    "type": "object"
+                  },
+                  "intent": {
+                    "additionalProperties": false,
+                    "properties": {
+                      "enabled": {
+                        "type": "boolean"
+                      }
+                    },
+                    "required": [
+                      "enabled"
+                    ],
+                    "type": "object"
+                  },
+                  "memory": {
+                    "additionalProperties": false,
+                    "properties": {
+                      "enabled": {
+                        "type": "boolean"
+                      }
+                    },
+                    "required": [
+                      "enabled"
+                    ],
+                    "type": "object"
+                  },
+                  "version": {
+                    "maximum": 1,
+                    "minimum": 1,
+                    "type": "integer"
+                  },
+                  "workitem": {
+                    "additionalProperties": false,
+                    "properties": {
+                      "enabled": {
+                        "type": "boolean"
+                      }
+                    },
+                    "required": [
+                      "enabled"
+                    ],
+                    "type": "object"
+                  }
+                },
+                "required": [
+                  "version",
+                  "workitem",
+                  "intent",
+                  "memory",
+                  "document"
+                ],
+                "type": "object"
+              },
+              "expected_revision": {
+                "type": "integer"
+              },
+              "slug": {
+                "minLength": 1,
+                "pattern": "^[a-z0-9](?:[a-z0-9._-]{0,62}[a-z0-9])?$",
+                "type": "string"
+              }
+            },
+            "required": [
+              "slug",
+              "components",
+              "expected_revision"
+            ],
+            "type": "object"
+          },
+          "input_schema_digest": "sha256:9f0f2538619b4bbeac43d00999ed400b724496e0a1b632948d59a47866aec992",
+          "kind": "mutation",
+          "publication": "public",
+          "ref": "domain://project/operation/components-update",
+          "result_schema": {},
+          "result_schema_digest": "sha256:44136fa355b3678a1146ad16f7e8649e94fb4fc21fe77e8310c060f61caaff8a",
+          "risk": "controlled-write",
+          "schema_status": "typed",
+          "source_name": "project_components_update",
           "status": "implemented",
           "validators": [
             "python3 project/project-ops/validate_project_objects.py"
@@ -3118,6 +3292,7 @@
         "invocation": "manage",
         "operations": [
           "domain://project/operation/upsert",
+          "domain://project/operation/components-update",
           "domain://project/operation/context-update"
         ],
         "resources": [
@@ -3172,7 +3347,7 @@
           "visibility": "scoped"
         }
       ],
-      "source_digest": "sha256:57e66640571a50974b8e1369165f0d891875db98accaf4613f9322fae8c33070",
+      "source_digest": "sha256:aab3a6a8623a66786288f0277189aa292ace19f6549f55204ab74452dd1ca14e",
       "summary": "项目身份、归属 Area/Goal、成员可见性与物化落点的声明域。",
       "title": "Project",
       "truth": {
@@ -6073,5 +6248,5 @@
     }
   ],
   "schema": "oc.domain-surface-catalog/2",
-  "source_revision": "sha256:d75199c1f607beafc465b2d681f2934ba3bf3443a5602e1357be0db2cc64db9e"
+  "source_revision": "sha256:5689bb849d41d5e4c312d51dabc9005877b46b75ef147ffbae17d7b04b4c82c1"
 }
