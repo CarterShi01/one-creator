@@ -37,6 +37,24 @@ cockpit / gate / projection / 记忆分层都是它的部件。
 能用开源就极大限度复用,自己只写让流程跑通的 glue;任何"自研一个模块"的冲动,
 先停下来找开源件,万不得已才造轮子。
 
+## Contexture —— 通用层的去处
+
+glue-only 的推论:**通用的那层 glue 不留在 OC。**
+[Contexture](https://github.com/CarterShi01/Contexture) 是正在长的底层框架——声明 → IR →
+按接收者投影;role 是类,context 是类成员,渐进披露与分发是编译步骤。
+**OC 是它的第一个应用方,依赖方向单向,而今天这个依赖是 0** ——不要 import,也不要为它改造现状。
+
+日常只有两条纪律:
+
+- 做完一件事,若某个机制**与业务无关**(它不认识 workitem/project/hermes 这些词),
+  把**规范沉淀过去,不搬代码**:写进 Contexture 仓,OC 这边照旧跑。
+- **两个调用方规则**:只有一个调用方需要的东西,留在那个调用方里,不进 Contexture——
+  只服务过一个应用的框架,会把这个应用的偶然选择固化成 API。
+
+真依赖要等迁移标准:内核 v0.1 + 一致性测试 + 被第二个形态验证过。
+到那天第一条迁的缝是 `team/resolver.py`(stdlib-only,业务无关性肉眼可验),不是 `domain/`。
+设计与调研见 [`docs/briefs/context-kernel-framework.md`](docs/briefs/context-kernel-framework.md)。
+
 
 ## 项目里有哪些文档,各是什么(exposure: documented)
 
